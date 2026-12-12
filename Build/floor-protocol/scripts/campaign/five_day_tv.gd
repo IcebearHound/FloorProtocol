@@ -21,13 +21,11 @@ var sessions={}
 var pulse=0.0
 var record_page=0
 var reading=false
-var record_status: Label
-var record_segments: Array[ColorRect]=[]
-var record_overview: Label
+var transport: Control
+var from_tuner=false
+var tuner: Control
 var record_finish: Button
 var record_next: Button
-var record_gap: Button
-var record_available: Button
 var record_complete_view=false
 var cinema=preload("res://scripts/campaign/five_day_tv_camera.gd").new()
 var cinema_sessions={}
@@ -86,7 +84,7 @@ func restore():
 	if is_instance_valid(ready_video): ready_video.stop()
 	for binding in bindings:
 		if is_instance_valid(binding.node): binding.node.set_surface_override_material(binding.surface,binding.original)
-	bindings=[]; screens=[]; sessions={}; cinema_sessions={}; viewport=null; film=null; ready_video=null; reading=false; record_segments.clear(); record_status=null; record_overview=null; record_next=null; record_gap=null; record_available=null; record_finish=null; record_complete_view=false; south_tv=null
+	bindings=[]; screens=[]; sessions={}; cinema_sessions={}; viewport=null; film=null; ready_video=null; reading=false; transport=null; from_tuner=false; tuner=null; record_next=null; record_finish=null; record_complete_view=false; south_tv=null
 
 func duration() -> float: return Film.duration((c.model.data if c.game.authority else c.public).five_day.codes)
 func programme_shots() -> Array: return Film.shots(c.model.data.five_day.codes)
@@ -167,9 +165,9 @@ func cinematic_viewer(id: int) -> bool:
 	return not p.downed and not p.hidden and not p.traversing
 
 func guard() -> String:
-	if state().is_empty() or not state().get("finished",false): return "请先看完完整电视通告；个人查阅不会快进全队节目。"
+	if state().is_empty() or not state().get("finished",false): return "电视还在播。个人回放不会快进全队的节目。"
 	for id in c.game.players:
-		if not qualified(int(id)): return "还有队员未收到完整通告，可继续在电视前观看或在通告记录中逐页补看。"
+		if not qualified(int(id)): return "有人漏听了。去电视回放里看一眼，没亮绿灯的就是漏段。"
 	return ""
 
 func tick(delta: float):
@@ -189,7 +187,9 @@ func tick(delta: float):
 			else:
 				var key=str(session.page); var shot=programme_shots()[int(session.page)]
 				r.reading[key]=minf(60,float(r.reading.get(key,0))+clampf(delta,0,.25))
-				if float(r.reading[key])>=maxf(4,str(shot.narration).length()/12.0) and int(shot.id) not in r.seen: r.seen.append(int(shot.id)); w.commit()
+				if float(r.reading[key])>=read_time(shot) and int(shot.id) not in r.seen: r.seen.append(int(shot.id)); w.commit()
+				# A tuner covers the live set. Credit only the displayed preset.
+				continue
 		if c.model.data.five_day.event!="D5-01" or float(s.elapsed)<LEAD or float(s.elapsed)>LEAD+duration() or not (watching_tv(int(id)) or cinematic_viewer(int(id))): continue
 		# Split boundary frames between the sections actually shown. A stalled
 		# rendering frame cannot grant several seconds of unobserved material.
@@ -226,14 +226,8 @@ func missed_record_pages(r: Dictionary,shots: Array,aired: int) -> Array:
 func local_record(s: Dictionary) -> Dictionary:
 	return s.get("receipts",{}).get(c.game.reconnect_token.sha256_text(),{})
 
-func record_page_status(r: Dictionary,shot: Dictionary,index: int) -> String:
-	var id=int(shot.id)
-	if id not in r.get("seen",[]):
-		var remaining=maxf(4,str(shot.narration).length()/12.0)-float(r.get("reading",{}).get(str(index),0))
-		return "正在阅读    ·    还需 %d 秒"%maxi(1,ceili(remaining))
-	if float(r.get("seconds",{}).get(str(id),0))>=float(shot.end)-float(shot.start)-.3: return "已收看"
-	if float(r.get("reading",{}).get(str(index),0))>=maxf(4,str(shot.narration).length()/12.0): return "已补读"
-	return "已确认"
+static func read_time(shot: Dictionary) -> float:
+	return maxf(4,str(shot.narration).length()/12.0)
 
 func next_record_gap(gaps: Array) -> int:
 	for index in gaps:
@@ -245,7 +239,9 @@ func next_record_gap(gaps: Array) -> int:
 func show_record_page(index: int):
 	cinema.finish()
 	record_page=index
-	c.open_panel("five_broadcast_record")
+	if is_instance_valid(tuner) and tuner.is_inside_tree() and c.modal_key=="five_broadcast_record":
+		update_record_controls(c.public.five_day.world.broadcast,Film.shots(c.public.five_day.codes))
+	else: c.open_panel("five_broadcast_record")
 
 func open_record():
 	record_complete_view=false
@@ -280,102 +276,36 @@ func open_next_record_gap():
 	if target>=0: show_record_page(target)
 
 func update_record_controls(s: Dictionary,shots: Array):
-	var aired=aired_record_pages(s,shots)
+	if not is_instance_valid(tuner) or not tuner.is_inside_tree(): return
+	var available=shots.size() if record_complete_view else aired_record_pages(s,shots)
 	var r=local_record(s)
-	var gaps=missed_record_pages(r,shots,shots.size() if record_complete_view else aired)
-	if is_instance_valid(record_finish): record_finish.visible=gaps.is_empty() and not s.get("finished",false) and solo_reading()
-	if is_instance_valid(record_overview):
-		var confirmed="%d / %d 段已确认"%[r.get("seen",[]).size(),shots.size()]
-		var pending=" · %d 段待补看"%gaps.size() if not gaps.is_empty() else ""
-		var live=" · 节目仍在播出" if not s.get("finished",false) else ""
-		if record_complete_view and live!="":
-			live=(" · 读完所有段落后可结束收看" if not gaps.is_empty() else " · 通告已收齐") if solo_reading() else " · 联机通告同步播放"
-		record_overview.text=confirmed+pending+live
-		for index in record_segments.size():
-			var marker=record_segments[index]
-			if not is_instance_valid(marker): continue
-			marker.color=Color("f2ba88") if index==record_page else Color("9dd4c0") if int(shots[index].id) in r.get("seen",[]) else Color("3c4346")
-	if is_instance_valid(record_available): record_available.disabled=aired==0
-	if is_instance_valid(record_next): record_next.visible=record_page+1<(shots.size() if record_complete_view else aired)
-	if is_instance_valid(record_gap):
-		var gap=next_record_gap(gaps)
-		record_gap.visible=gap>=0 and gap!=record_page+1
-	if is_instance_valid(record_status): record_status.text=record_page_status(r,shots[record_page],record_page)
+	tuner.refresh(s,r,available,missed_record_pages(r,shots,available))
 
 func panel(key: String) -> bool:
 	if key=="five_broadcast_master":
 		var ready=Media.matches(c.public.five_day.codes)
-		c.paragraph({"main":"国家应急广播 · 防范通告","night":"有线端 · 提前撤离通知","correction":"正式频道 · 更正通告","morning":"国家应急广播 · 清晨撤离通知"}[replay_kind] if ready else "国家应急广播 · 先前存档成片（示例编号）")
-		var video=VideoStreamPlayer.new(); video.stream=load(Media.path(replay_kind) if ready else "res://assets/five-day/authored/broadcast-master.ogv"); video.expand=true; video.bus="Voice"; video.custom_minimum_size=Vector2(640,480); c.panel_body.add_child(video); video.play()
+		var title={"main":"国家应急广播 · 防范通告","night":"有线端 · 提前撤离通知","correction":"正式频道 · 更正通告","morning":"国家应急广播 · 清晨撤离通知"}[replay_kind] if ready else "先前存档成片（示例编号）"
+		var video=VideoStreamPlayer.new()
+		video.stream=load(Media.path(replay_kind) if ready else "res://assets/five-day/authored/broadcast-master.ogv")
+		video.expand=true; video.bus="Voice"; video.custom_minimum_size=Vector2(924,693)
+		video.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		transport=preload("res://scripts/campaign/broadcast_transport.gd").new()
+		transport.setup(self,video,title); c.panel_body.add_child(video); video.play()
 		return true
 	if key!="five_broadcast_record": return false
-	var codes=c.public.five_day.codes
-	var s=c.public.five_day.world.get("broadcast",{})
-	var shots=Film.shots(codes)
-	var aired=aired_record_pages(s,shots)
-	var apps=c.handbook.phone.apps
-	record_status=null; record_next=null; record_gap=null; record_available=null; record_finish=null
-	var replay_text="播放广播成片" if Media.matches(codes) else "播放先前成片（示例编号）"
-	record_segments.clear()
-	var station=c.label("国家应急广播    /    通告记录",22)
-	station.add_theme_color_override("font_color",Color("abdfca")); c.panel_body.add_child(station)
-	record_overview=c.label("",17); c.panel_body.add_child(record_overview)
-	var available=shots.size() if record_complete_view else aired
-	if available==0:
-		if reading: c.request("five_broadcast","stop","")
-		reading=false
-		c.paragraph("已播完的段落会收录在这里。")
-		var entry_actions=HBoxContainer.new(); entry_actions.add_theme_constant_override("separation",8); c.panel_body.add_child(entry_actions)
-		record_available=apps.action(entry_actions,"查看已播段落",open_record)
-		apps.action(entry_actions,"浏览完整通告",browse_complete_record)
-		apps.action(entry_actions,replay_text,func(): local_action("master"))
-		cinema.options()
-		update_record_controls(s,shots)
-		return true
-
-	record_page=clampi(record_page,0,available-1)
-	var shot=shots[record_page]
-	var strip=HBoxContainer.new(); strip.add_theme_constant_override("separation",5); c.panel_body.add_child(strip)
-	for index in shots.size():
-		var marker=ColorRect.new(); marker.custom_minimum_size.y=5; marker.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		strip.add_child(marker); record_segments.append(marker)
-	var info=HBoxContainer.new(); c.panel_body.add_child(info)
-	var title=c.label("%02d    %s"%[record_page+1,shot.title],24); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; info.add_child(title)
-	record_status=c.label("",17); record_status.autowrap_mode=TextServer.AUTOWRAP_OFF; record_status.add_theme_color_override("font_color",Color("f2ba88")); info.add_child(record_status)
-	var paper=PanelContainer.new(); var box=StyleBoxFlat.new(); box.bg_color=Color("23282b")
-	box.border_color=Color("abdfca"); box.border_width_left=3
-	box.content_margin_left=18; box.content_margin_right=18; box.content_margin_top=14; box.content_margin_bottom=14
-	paper.add_theme_stylebox_override("panel",box); c.panel_body.add_child(paper)
-	var narration=c.label(Film.format_text(str(shot.narration),codes),22)
-	narration.add_theme_constant_override("line_spacing",4); paper.add_child(narration)
-	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",8); c.panel_body.add_child(row)
-	record_gap=apps.action(row,"补看下一处",open_next_record_gap)
-	if not record_complete_view and not s.get("finished",false):
-		apps.action(row,"浏览完整通告",browse_complete_record)
-	elif record_page>0:
-		apps.action(row,"从头浏览",show_record_page.bind(0))
-	if record_page>0: apps.action(row,"上一页",show_record_page.bind(record_page-1))
-	record_next=apps.action(row,"下一页",func(): local_action("next"))
-	apps.action(row,replay_text,func(): local_action("master"))
-	if solo_reading() and record_complete_view and not s.get("finished",false):
-		record_finish=apps.action(c.panel_body,"已读完，结束收看",finish_reading)
-		record_finish.name="FinishReading"; record_finish.theme_type_variation="PhonePrimary"
-	if record_page==shots.size()-1:
-		var summary=c.label(Film.format_text("槐荫片区　{notice}　/　预计次日 00:30 撤离，是否启动以正式更新为准\n指定入口 → 核验区 → 站台 → SAFE-07\n正式更新频道：{frequency}　请保持联络，等候撤离通知",codes),17)
-		summary.add_theme_color_override("font_color",Color("abdfca")); c.panel_body.add_child(summary)
-	cinema.options()
-	reading=true
-	c.request("five_broadcast","read",str(record_page))
-	update_record_controls(s,shots)
+	tuner=preload("res://scripts/campaign/broadcast_tuner.gd").new()
+	tuner.setup(self)
 	return true
 
 func local_action(action: String,value: String="") -> bool:
-	if action=="master": replay_kind="main"; c.open_panel("five_broadcast_master"); return true
+	if action=="master":
+		from_tuner=c.modal_key=="five_broadcast_record"
+		replay_kind="main"; c.open_panel("five_broadcast_master"); return true
 	if action=="video" and Media.matches(c.public.five_day.codes) and value in ["main","night","correction","morning"]:
 		if value=="night" and not c.public.five_day.world.has("refuge_radio"): return true
 		if value=="correction" and not c.public.five_day.correction_published: return true
 		if value=="morning" and c.public.five_day.event not in ["E-01","E-02"] and c.public.stage not in ["intake","safe_night"]: return true
-		replay_kind=value; c.open_panel("five_broadcast_master"); return true
+		from_tuner=false; replay_kind=value; c.open_panel("five_broadcast_master"); return true
 	if action not in ["next","previous"]: return false
 	var shots=Film.shots(c.public.five_day.codes)
 	var aired=aired_record_pages(c.public.five_day.world.get("broadcast",{}),shots)

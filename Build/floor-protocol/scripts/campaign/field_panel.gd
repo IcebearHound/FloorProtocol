@@ -25,6 +25,10 @@ static func casing(c,width: float,height: float):
 
 func begin(c,key: String):
 	var base=c.Layout.base_key(key)
+	if key=="five_broadcast_master":
+		casing(c,988,836)
+		c.panel.position.x=(c.panel.get_parent().size.x-c.panel.size.x)*.5
+		return
 	if key=="five_archive":
 		owner=key; casing(c,942,662)
 		c.panel.position.x=(c.panel.get_parent().size.x-c.panel.size.x)*.5

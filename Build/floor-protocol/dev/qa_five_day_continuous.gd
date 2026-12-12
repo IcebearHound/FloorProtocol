@@ -2392,7 +2392,7 @@ func fifth_day_blueprint_route():
 				if not check(c.modal_key=="five_broadcast_record" and c.five_day.tv.record_page==i,"actual broadcast record page: "+str(i+1)): return
 				if int(shots[i].id) not in c.five_day.tv.receipt(1).seen:
 					await step(ceili(maxf(4,str(shots[i].narration).length()/12.0)*60)+10)
-				if i<shots.size()-1 and not await actual_button("下一页"): return
+				if i<shots.size()-1 and not await actual_button("下一段"): return
 		if not await wait_story_fact("D5-01","broadcast"): return
 		if not check(c.public.five_day.event=="D5-02" or c.public.five_day.done.has("broadcast"),"actual per-member broadcast evidence and programme duration accepted"): return
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)

@@ -831,6 +831,9 @@ func close_panel():
 	if modal_key=="five_evac_record": five_day.evacuation.observation.close()
 	camera_install.c=self; camera_install.cancel()
 	if actions.mandatory() and active and not failure: return
+	if modal_key=="five_broadcast_record":
+		# Hiding the panel alone leaves a playing decoder and a muted room.
+		clear_panel()
 	if modal_key=="five_broadcast_master":
 		for video in panel_body.find_children("*","VideoStreamPlayer",true,false):
 			video.stop(); video.get_parent().remove_child(video); video.queue_free()
@@ -1421,6 +1424,8 @@ func dispatch_input(event: InputEvent) -> bool:
 		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
 		if modal_key=="lift_control" and elevator.key_input(event): return true
 		if field_panel.input(self,event): return true
+		if modal_key=="five_broadcast_master" and is_instance_valid(five_day.tv.transport) and five_day.tv.transport.key_input(event): return true
+		if modal_key=="five_broadcast_record" and is_instance_valid(five_day.tv.tuner) and five_day.tv.tuner.key_input(event): return true
 		if modal_key=="five_intrusion_replay" and is_instance_valid(five_day.intrusion.replay_deck) and five_day.intrusion.replay_deck.key_input(event): return true
 		if modal_key=="five_group_replay" and is_instance_valid(five_day.group_visit.replay_deck) and five_day.group_visit.replay_deck.key_input(event): return true
 		if modal_key in ["five_refuge_radio","five_evac_record"] and is_instance_valid(five_day.refuge_radio.deck) and five_day.refuge_radio.deck.key_input(event): return true

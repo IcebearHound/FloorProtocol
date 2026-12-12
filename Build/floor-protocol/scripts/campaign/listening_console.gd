@@ -105,7 +105,7 @@ func build(owner):
 	if approval and not clip.is_empty():
 		button(KEY_R,"R","重播原片",toggle_film,"播放清晨撤离广播" if page=="dawn" else "播放本段广播")
 	if page in ["wire","archive"]:
-		button(KEY_T,"T","电视记录",c.request.bind("five_refuge_radio_page","full",""),"逐页查看完整电视通告")
+		button(KEY_T,"T","电视回放",c.request.bind("five_refuge_radio_page","full",""),"电视回放")
 	if page!="radio": button(KEY_C,"C","查看原文",toggle_text)
 	timer=c.public.total_time
 	visibility_changed.connect(on_hide)

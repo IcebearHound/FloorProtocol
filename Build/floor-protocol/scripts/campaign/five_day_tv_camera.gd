@@ -31,10 +31,11 @@ func input(event: InputEvent) -> bool:
 		if code in [KEY_C,KEY_ESCAPE]: finish(); return true
 	return not event.is_action_pressed("fullscreen")
 
-func options():
-	var option=CheckBox.new(); option.text="减弱电视运镜（固定机位切换）"; option.button_pressed=reduced; c.panel_body.add_child(option)
+func options(parent: Control) -> CheckBox:
+	var option=CheckBox.new(); option.text="固定机位"; option.tooltip_text="减弱电视运镜，改用固定机位切换"; option.button_pressed=reduced; parent.add_child(option)
 	option.toggled.connect(func(value):
 		reduced=value; var prefs=ConfigFile.new(); prefs.load(PREFS); prefs.set_value("camera","reduced_tv_motion",value); prefs.save(PREFS))
+	return option
 
 func start():
 	# The loading sequence first creates a temporary spawn, then restores the
@@ -96,7 +97,7 @@ func frame(elapsed: float):
 			transform=view if reduced else living.interpolate_with(view,smoothstep(tv.LEAD+tv.duration(),tv.LEAD+tv.duration()+3,elapsed))
 	camera.global_transform=transform; camera.current=true
 	var left=maxi(0,ceili(tv.LEAD+tv.duration()-elapsed))
-	caption.text="R · 改读文字通告     /     C 或 Esc · 返回      %02d:%02d"%[left/60,left%60] if left>0 else "C / Esc · 返回"
+	caption.text="R · 选段回看     /     C 或 Esc · 返回      %02d:%02d"%[left/60,left%60] if left>0 else "C / Esc · 返回"
 	if elapsed<tv.LEAD: subtitle.text="清晨 · 供电恢复\n卧室电视转入国家应急广播。"
 	elif elapsed<tv.LEAD+tv.duration():
 		var shot=tv.Film.frame(elapsed-tv.LEAD,c.public.five_day.codes)

@@ -181,10 +181,30 @@ func reading_route(c):
 	tv.cinema.start()
 	await snap("air")
 	var event=InputEventKey.new(); event.keycode=KEY_R; event.pressed=true
-	if not tv.cinema.input(event) or not tv.record_complete_view: push_error("R did not switch to transcript"); return
+	if not tv.cinema.input(event) or not tv.record_complete_view: push_error("R did not switch to the tuner"); return
 	tv.request(1,"end_reading","")
 	if tv.state().finished: push_error("unread film was skipped")
 	await snap("reading")
+	var deck=tv.tuner
+	deck.more.pressed.emit(); await snap("tuning")
+	if deck.available!=0 or not tv.record_next.disabled or tv.reading or not deck.presets[0].disabled:
+		push_error("unbroadcast segment granted in aired-only view"); return
+	deck.more.pressed.emit()
+	if not deck.chain.visible or not deck.missed.visible: push_error("missing gap controls"); return
+	deck.missed.pressed.emit()
+	if deck.segment!=1 or not tv.receipt(1).seen.is_empty(): push_error("jumping presets granted a receipt"); return
+	deck.presets[0].pressed.emit()
+	deck.chain.pressed.emit()
+	var deadline=Time.get_ticks_msec()+20000
+	while deck.segment==0 and Time.get_ticks_msec()<deadline:
+		await process_frame
+	if not deck.continuous or deck.segment!=1 or not deck.playing or 1 not in tv.receipt(1).seen:
+		push_error("did not play the missing recording through the next unconfirmed segment"); return
+	await snap("listening")
+	deck.chain.pressed.emit()
+	if deck.playing or deck.continuous: push_error("continuous replay did not stop"); return
+	print("TUNER preview, limits, next missing segment and continuous playback")
+	deck.presets[0].pressed.emit()
 	for idx in tv.programme_shots().size():
 		var shot=tv.programme_shots()[idx]
 		for t in 120:

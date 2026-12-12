@@ -234,7 +234,7 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 			elif not action.is_empty() and action.id==task.id and action.mode=="hold" and Workflow.zone(f.event,task.id)!="":
 				var amount=float(held.get("progress",0))
 				apps.text(body,"按住 E"+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""),16,apps.MUTED)
-	if f.event=="D5-01" and task.id=="broadcast": button.call(body,"打开完整通告记录",func(): c.five_day.tv.open_record())
+	if f.event=="D5-01" and task.id=="broadcast": button.call(body,"电视回放",func(): c.five_day.tv.open_record())
 	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
 		var yard=task.station=="outdoor_monitor"
 		var monitor=yard or task.station=="fixed_alarm"

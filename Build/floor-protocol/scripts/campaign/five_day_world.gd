@@ -458,7 +458,7 @@ func _interaction_hint(key: String) -> String:
 	if not observation_hint.is_empty(): lines.push_front(observation_hint)
 	if key=="spider_dock": lines.append("[ F ] 配对部署  [ R ] 接入机器狗实景遥控")
 	if key=="spiderbot": lines.append("[ R ] 接入机器狗实景遥控")
-	if key=="television" and c.public.five_day.world.has("broadcast"): lines.append("[ F ] 查阅完整通告记录")
+	if key=="television" and c.public.five_day.world.has("broadcast"): lines.append("[ F ] 电视回放")
 	if key=="five_siege_window" and c.public.five_day.world.has("siege"): lines.append("[ F ] 从封板缝隙观察街面")
 	if key==underground.CABINET: lines.append("[ F ] 打开原柜抽屉 · 下层旧检修资料")
 	if key in underground.lock_anchors: lines.append("[ F ] 检查此处固定点")
