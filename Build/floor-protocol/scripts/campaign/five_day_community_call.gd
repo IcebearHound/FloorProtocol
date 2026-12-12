@@ -77,9 +77,12 @@ func people_report(id: int,s: Dictionary) -> String:
 	else: answer+="我这里没发现受伤。"
 	return answer
 
+const INCOMING_OPEN="喂，张阿姨让你帮忙拿快递，是吧？我是社区值班的。"
+const CALLBACK_OPEN="社区值守台，你好。"
+
 func incoming_lines(id: int,s: Dictionary) -> Array:
 	return [
-		npc("喂，张阿姨让你帮忙拿快递，是吧？我是社区值班的。"),
+		npc(INCOMING_OPEN),
 		reply("刚才有人来过，跟她长得一样。"),
 		npc("开门没有？"),reply(door_report()),
 		npc("家里人都在吧？有没有伤着？"),reply(people_report(id,s)),
@@ -95,7 +98,7 @@ func callback_lines(id: int,s: Dictionary) -> Array:
 	var c=w.c; var f=c.model.data.five_day; var pane=f.world.get("window",{})
 	var same=s.first_token==str(c.member_tokens.get(id,""))
 	var lines=[
-		npc("社区值守台，你好。"),
+		npc(CALLBACK_OPEN),
 		reply("刚才你打过电话，让我用原来存的号码回拨。" if same else "刚才家里接到来电，让我们用原来存的号码回拨。"),
 		npc("对，受理号 "+s.incident+"。代取一〇一的包裹，门外有人冒充张阿姨，是这件事吧？"),
 		reply("是这件事。"),
@@ -163,6 +166,7 @@ func advance_line(s: Dictionary):
 	# phone Records page; no extra prompt, information card or choice is added.
 	w.c.model.data.dialogue_log.back()["community_call"]=s.incident
 	w.c.model.data.dialogue_log.back()["call_token"]=s.token
+	w.c.model.data.dialogue_log.back()["call_leg"]=s.phase
 	s["dialogue"]=int(w.c.model.data.dialogue_log.back().id)
 	var clip=Voice.lookup(str(line[0]),str(line[1]))
 	s.remaining=line_duration(str(line[1]).length(),float(clip.get("seconds",0)))

@@ -1,4 +1,5 @@
 extends RefCounted
+const Records=preload("res://scripts/campaign/record_index.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 const TOAST_MSEC=2800
 const TOAST_GAP_MSEC=600
@@ -6,6 +7,8 @@ const ENTER_SECONDS=.14
 const EXIT_SECONDS=.12
 var services
 var entries=[]
+var inbox_filter="全部"
+var expanded_notice=""
 var seen={}
 var balance=0
 var primed=false
@@ -34,7 +37,7 @@ var ring_next=0
 # the answer. A fact can be available before the corresponding audio starts.
 const CALL_FACTS=["five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback"]
 func reset():
-	entries.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
+	inbox_filter="全部"; expanded_notice=""; entries.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
 	next_toast_at=0
 	ring_event=""; ring_count=0; ring_next=0
 	clear_toast()
@@ -205,7 +208,7 @@ func observe():
 	for key in facts:
 		var fact=facts[key]
 		var person=c.State.RESIDENTS[int(fact.person)][0] if int(fact.get("person",-1)) in range(6) else str(fact.source)
-		var identity="fact:"+key if key in c.State.SAFE07_MORNING_RECORDS.values() else ""
+		var identity="fact:"+key
 		# Already reading the restored text? Keep the archive without
 		# obscuring its controls with a second copy of the same text.
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
@@ -341,6 +344,8 @@ func open_notification(page_key: String,person: String,identity: String="") -> b
 		if not apps.contacts().any(func(item): return str(item.key)==contact_key): contact_key=""
 		apps.contact=contact_key
 		phone.juxin.showing_code=false; phone.juxin.world_show=false; phone.juxin.unavailable_code=""; phone.juxin.transfer_peer=0
+	if page_key in ["evidence","dialogue"]:
+		phone.apps.record_target=identity
 	c.handbook.open(page_key)
 	return c.modal_key=="handbook" and c.panel.visible or phone.pickup_page==page_key
 func source_app(page_key: String,person: String) -> String:
@@ -356,22 +361,103 @@ func add_source_icon(parent: Control,page_key: String,person: String,identity: S
 	icon.texture=services.c.handbook.phone.app_icons.get(source_app(page_key,person))
 	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	parent.add_child(icon); return icon
+func visit(thread: Dictionary):
+	var item=thread.items[0]
+	for row in thread.items: row.read=true
+	save(); services.revision+=1
+	if thread.archive:
+		expanded_notice="" if expanded_notice==thread.target else thread.target
+		services.c.handbook.phone.open("notifications",false)
+		return
+	expanded_notice=""
+	open_notification(str(item.page),str(item.person),thread.target)
+
+func inbox() -> Array:
+	# A long call has one place in the inbox, not one alert per sentence.
+	# Keep all of its rows in the ledger and in the conversation itself.
+	var history=Records.new()
+	history.add_log(services.c.public.get("dialogue_log",[]),false)
+	var groups={}
+	var facts=services.facts()
+	var five=five_day_route()
+	for item in entries:
+		var key=Records.normalize(str(item.key))
+		if five and key.begins_with("notice:"): continue
+		var group=key
+		var archive=false
+		var target=key if item.page in ["evidence","dialogue"] else ""
+		var title=str(item.title)
+		if key.begins_with("npc-sms:"):
+			target="npc:"+str(item.person)
+			title=str(item.person)
+		if item.page=="evidence":
+			var source=key.trim_prefix("fact:")
+			title=Records.LABELS.get(source,title.trim_prefix("新证据 · "))
+			archive=not facts.has(source)
+		if item.page=="dialogue":
+			title=Textbox.display_name(str(item.person))
+			# After log eviction or a branch rewind the original alert may be
+			# all that remains. Never open an unrelated line in its place.
+			archive=not history.rows.has(key) or history.rows[key].entry.text!=item.body
+			if not archive:
+				var reel=history.rows[key].reel
+				group=reel.ids[0]
+				title=reel.title
+		if not groups.has(group): groups[group]={"title":title,"target":target,"items":[],"archive":archive}
+		groups[group].items.append(item)
+	return groups.values()
+
 func page(phone):
-	var a=phone.apps
-	a.heading("通知中心","证据、消息、设备与配送动态")
-	a.action(a.c.panel_body,"全部标为已读",func():
+	var a=phone.apps; var root=a.c.panel_body
+	var nav=a.row(root); nav.add_theme_constant_override("separation",6)
+	var filters={"全部":"","线索":"evidence","对话":"dialogue"}
+	for title in filters:
+		var b=a.action(nav,title,func():
+			inbox_filter=title; expanded_notice=""
+			phone.open("notifications",false)
+			root.get_parent().set_deferred("scroll_vertical",0))
+		b.custom_minimum_size.x=62
+		if title==inbox_filter: b.theme_type_variation=&"PhonePrimary"
+	var mark=a.action(nav,"全部已读",func():
 		for item in entries: item.read=true
 		save(); services.revision+=1; phone.open("notifications",false))
-	var visible_entries=entries.filter(func(entry): return not five_day_route() or not str(entry.get("key","")).begins_with("notice:"))
-	if visible_entries.is_empty(): a.text(a.c.panel_body,"暂时没有通知。")
-	for entry in visible_entries:
-		var card=a.card(a.c.panel_body); preload("res://scripts/campaign/phone_glass_theme.gd").apply_notification(card.get_parent(),16); card.get_parent().tooltip_text=entry.body; var row=a.row(card)
-		add_source_icon(row,str(entry.page),str(entry.person),"npc:"+str(entry.person) if str(entry.key).begins_with("npc-sms:") else "",40)
-		var content=VBoxContainer.new(); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(content)
-		var title=str(entry.title)
-		var suffix=" 与 "+str(entry.person)
-		if str(entry.key).begins_with("dialogue:") and str(entry.person)=="真实快递员" and title.ends_with(suffix): title=title.trim_suffix(suffix)+" 与 "+Textbox.display_name(str(entry.person))
-		a.text(content,("● " if not entry.read else "")+title,19); a.text(content,entry.body,16); a.text(content,"第 %s 天 · %s"%[entry.day,entry.time],13,a.MUTED)
-		a.action(card,"查看",func():
-			entry.read=true; save(); services.revision+=1
-			open_notification(str(entry.page),str(entry.person),"npc:"+str(entry.person) if str(entry.key).begins_with("npc-sms:") else ""))
+	mark.custom_minimum_size.x=110; mark.disabled=unread()==0
+	var count=0
+	for thread in inbox():
+		var item=thread.items[0]
+		if inbox_filter!="全部" and item.page!=filters[inbox_filter]: continue
+		count+=1
+		var fresh=thread.items.any(func(entry):return not entry.read)
+		var unfolded=thread.archive and expanded_notice==thread.target
+		var button=phone.button("",visit.bind(thread))
+		button.icon=null; button.name="Notice"+str(count)
+		button.custom_minimum_size.y=94; button.set_meta("target",thread.target)
+		button.accessibility_name=thread.title+"  "+str(item.body)
+		button.tooltip_text=button.accessibility_name+"\n本机记录  "+str(item.get("time",""))
+		button.add_theme_stylebox_override("normal",a.Glass.style("notification" if fresh else "panel",5))
+		root.add_child(button)
+		var row=a.row(button); row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		row.offset_left=12; row.offset_right=-9; row.offset_top=9; row.offset_bottom=-7
+		var icon=add_source_icon(row,"records" if item.page=="dialogue" else str(item.page),item.person,thread.target,38)
+		if item.page=="dialogue":
+			icon.texture=a.Glass.glyph("juxin")
+			icon.modulate=Color("95d6c3") if fresh else a.MUTED
+		icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		var body=VBoxContainer.new(); row.add_child(body)
+		body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		var top=a.row(body); top.add_theme_constant_override("separation",4)
+		var title=a.text(top,thread.title,18,a.ACCENT if fresh else a.INK)
+		title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.clip_text=true
+		title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		var stamp="仅存通知" if thread.archive else "D%02d"%int(item.day)
+		if thread.items.size()>1: stamp=str(thread.items.size())+" 句   "+stamp
+		var date=a.text(top,stamp,14,a.MUTED)
+		date.autowrap_mode=TextServer.AUTOWRAP_OFF; date.size_flags_horizontal=Control.SIZE_SHRINK_END
+		var preview=a.text(body,str(item.body).replace("\n"," "),16,a.INK if fresh else a.MUTED)
+		if unfolded:
+			button.custom_minimum_size.y=70+ceilf(str(item.body).length()/16.)*26
+		else:
+			preview.max_lines_visible=2; preview.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		for node in row.find_children("*","Control",true,false): node.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	if count==0: a.text(root,"暂时没有通知。" if inbox_filter=="全部" else "还没有"+inbox_filter+"。",18,a.MUTED)

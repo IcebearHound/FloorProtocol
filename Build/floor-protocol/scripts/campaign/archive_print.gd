@@ -41,16 +41,18 @@ func setup(id: String,title: String,height: int,priority: bool=false):
 	cover.resized.connect(layout_cover)
 
 func recording(saved: Dictionary,day: bool):
-	var frames=saved.get("frames",[])
 	stamp="早晨" if day else "深夜"
-	if frames.is_empty(): return
+	paired=saved.get("pair",[]).size()==2
+	still=recorded_frame(saved)
+
+static func recorded_frame(saved: Dictionary) -> Texture2D:
+	var frames=saved.get("frames",[])
 	var pair=saved.get("pair",[])
-	paired=pair.size()==2
-	var take=int(pair[0][0]) if paired else 0
-	if take<0 or take>=frames.size(): return
+	var take=int(pair[0][0]) if pair.size()==2 else 0
+	if take<0 or take>=frames.size(): return null
 	var frame=Image.new()
-	if frame.load_jpg_from_buffer(Marshalls.base64_to_raw(frames[take].jpeg))==OK:
-		still=ImageTexture.create_from_image(frame)
+	if frame.load_jpg_from_buffer(Marshalls.base64_to_raw(frames[take].jpeg))!=OK: return null
+	return ImageTexture.create_from_image(frame)
 
 func broadcast(codes: Dictionary):
 	film=Screen.new()
@@ -59,9 +61,12 @@ func broadcast(codes: Dictionary):
 	layout_cover()
 
 func blueprint():
+	still=plan_print()
+
+static func plan_print() -> Texture2D:
 	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="570" height="396" viewBox="0 0 190 132"><g fill="none" stroke="#c5e2ef" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+Plan.HATCH_VIEW_MARKS+'</g></svg>'
 	var page=Image.new()
-	if page.load_svg_from_string(svg)==OK: still=ImageTexture.create_from_image(page)
+	return ImageTexture.create_from_image(page) if page.load_svg_from_string(svg)==OK else null
 
 func layout_cover():
 	if is_instance_valid(film):

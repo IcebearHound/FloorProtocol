@@ -1,0 +1,367 @@
+extends VBoxContainer
+## The desk is local and read-only. Its two positions refer to actual
+## evidence keys or individual logged lines, never unissued quest data.
+const Index=preload("res://scripts/campaign/record_index.gd")
+const Art=preload("res://scripts/campaign/record_media.gd")
+const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
+const Ink=preload("res://scripts/registry_skin.gd")
+const Horror=preload("res://scripts/horror_typography.gd")
+const AMBER=Color("f7b47d")
+const GREEN=Color("95d6c3")
+const PAGE=6
+var apps
+var c
+var state: Dictionary
+var book=Index.new()
+var mode=""
+var selected=""
+var fixed=""
+var zoom=""
+var samples={}
+var track=""
+var voice
+var captures={}
+var voice_art: Control
+var voice_key: Button
+
+func setup(owner_apps,history: bool):
+	name="RecordDesk"
+	apps=owner_apps; c=apps.c
+	size_flags_horizontal=SIZE_EXPAND_FILL
+	add_theme_constant_override("separation",16)
+	book.collect(c)
+	state=apps.record_state
+	mode="facts" if not history else "activity" if state.get("activity",false) else "speech"
+	if history and book.reels[mode].is_empty(): mode="speech" if mode=="activity" else "activity"
+	var target=Index.normalize(apps.record_target)
+	apps.record_target=""
+	if book.rows.has(target) and history==(book.rows[target].reel.mode!="facts"):
+		mode=book.rows[target].reel.mode
+		state[mode]=target
+		state.erase("zoom")
+		state.activity=mode=="activity"
+	select_mode()
+	render()
+
+func select_mode():
+	var list=book.reels[mode]
+	selected=state.get(mode,"")
+	if not book.rows.has(selected) or book.rows[selected].reel.mode!=mode:
+		selected="" if list.is_empty() else list[0]
+	fixed=state.get("pin","")
+	if not book.rows.has(fixed): fixed=""
+	if selected==fixed and not selected.is_empty():
+		if list.size()>1: selected=list[1] if list[0]==fixed else list[0]
+		else: fixed=""
+	zoom=state.get("zoom","") if state.get("zoom","") in [selected,fixed] else ""
+
+func control(parent: Control,id: String,label: String,fn: Callable,width=0) -> Button:
+	var b=apps.action(parent,label,fn)
+	b.name=id; b.clip_text=true; b.autowrap_mode=TextServer.AUTOWRAP_OFF
+	if width>0:
+		b.custom_minimum_size.x=width; b.size_flags_horizontal=SIZE_FILL
+	b.custom_minimum_size.y=48
+	return b
+
+func hint(parent: Control,label: String,px: int,color: Color=Ink.MUTED) -> Label:
+	var node=apps.text(parent,label,px,color)
+	node.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	return node
+
+func change(id: String):
+	if id==fixed: fixed=""
+	selected=id; zoom=""
+	render()
+
+func wind(dir: int):
+	var list=book.reels[mode]
+	if list.size()<2: return
+	var index=list.find(book.rows[selected].reel.ids[0])
+	for i in range(1,list.size()+1):
+		var other=list[posmod(index+i*dir,list.size())]
+		if other!=fixed:
+			change(other); return
+
+func line_step(dir: int):
+	if book.rows[selected].reel.ids.size()<=1: wind(dir)
+	else: change(book.neighbor(selected,dir))
+
+func pin():
+	if not fixed.is_empty():
+		fixed=""; zoom=""; render(); return
+	var list=book.reels[mode]
+	if list.size()<2: return
+	fixed=selected
+	wind(1)
+
+func toggle_zoom(id: String):
+	zoom="" if zoom==id else id
+	render()
+
+func filter():
+	mode="speech" if mode=="activity" else "activity"
+	state.activity=mode=="activity"; state.erase("zoom")
+	select_mode(); render()
+
+func _input(event):
+	if not is_visible_in_tree() or c.paused or c.failure or not c.game.pointer.owns_focus() or c.modal_key!="handbook" or c.handbook.page!="records": return
+	if not event is InputEventKey or not event.pressed or event.echo or event.alt_pressed or event.is_command_or_control_pressed(): return
+	if selected.is_empty(): return
+	var key=event.physical_keycode if event.physical_keycode else event.keycode
+	if not zoom.is_empty():
+		if key not in [KEY_F,KEY_ESCAPE]: return
+		toggle_zoom(zoom)
+	else:
+		match key:
+			KEY_Q: pin()
+			KEY_LEFT: line_step(-1)
+			KEY_RIGHT: line_step(1)
+			KEY_A: wind(-1)
+			KEY_D: wind(1)
+			KEY_R:
+				if not samples.has(selected): return
+				samples[selected].button.pressed.emit()
+			KEY_F:
+				if not captures.get(selected): return
+				toggle_zoom(selected)
+			_: return
+	get_viewport().set_input_as_handled()
+
+func render():
+	stop_audio()
+	samples.clear()
+	for child in get_children():
+		if child==voice: continue
+		remove_child(child); child.queue_free()
+	state[mode]=selected; state.pin=fixed; state.zoom=zoom
+	if selected.is_empty():
+		var note=hint(self,"还没有留下线索。" if mode=="facts" else "还没和人说过话。",24)
+		note.custom_minimum_size.y=340; note.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		return
+	for id in captures.keys():
+		if id not in [selected,fixed]: captures.erase(id)
+	if not zoom.is_empty() and picture(zoom):
+		var large=Art.new(); add_child(large)
+		large.prepare(c,book.rows[zoom],picture(zoom)); large.custom_minimum_size.y=570
+		var bottom=apps.row(self)
+		hint(bottom,book.rows[zoom].source,20,Ink.INK)
+		control(bottom,"FoldPhoto","F    收起照片",toggle_zoom.bind(zoom),174)
+		return
+	var rack=selected in book.work_orders and fixed.is_empty()
+	if rack: device_copies()
+	else:
+		var main=apps.row(self); main.add_theme_constant_override("separation",24)
+		if not fixed.is_empty(): exhibit(main,fixed,true)
+		exhibit(main,selected,false)
+	var tools=apps.row(self)
+	if rack and picture(selected): control(tools,"RightPhoto","F    查看现场",toggle_zoom.bind(selected),168)
+	if mode!="facts" and not book.reels.activity.is_empty() and not book.reels.speech.is_empty():
+		control(tools,"HistorySwitch","听对话" if mode=="activity" else "看行动记录",filter,150)
+	var list=book.reels[mode]
+	var i=list.find(book.rows[selected].reel.ids[0])
+	var title={"facts":"线索","speech":"交谈","activity":"行动"}[mode]
+	hint(tools,"A  /  D    选检修端    ·    "+book.rows[selected].source if rack else "%s    %02d / %02d"%[title,i+1,list.size()],18)
+	if list.size()>1 or not fixed.is_empty():
+		var compare=control(tools,"PinRecord","Q    并排对照" if fixed.is_empty() else "Q    结束对照",pin,184)
+		compare.theme_type_variation=&"PhonePrimary"
+	if not rack or list.size()!=book.work_orders.size(): rail(list,i)
+
+func picture(id: String) -> Texture2D:
+	if not captures.has(id):
+		var key=book.rows[id].fact
+		captures[id]=c.services.photo(key) if c.services.photos.has(key) else null
+	return captures[id]
+
+func exhibit(host: Control,id: String,held: bool):
+	var row=book.rows[id]
+	var reel=row.reel
+	var pair=not fixed.is_empty()
+	var sheet=VBoxContainer.new() if pair else HBoxContainer.new()
+	sheet.name="PinnedRecord" if held else "CurrentRecord"
+	sheet.size_flags_horizontal=SIZE_EXPAND_FILL
+	sheet.add_theme_constant_override("separation",12 if pair else 34)
+	host.add_child(sheet)
+	var media=Art.new(); sheet.add_child(media)
+	var original=row.fact in ["five_blueprint","five_group_camera","five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction","five_plate","five_aunt_sms"]
+	media.prepare(c,row,null if original else picture(id))
+	media.custom_minimum_size.y=264 if pair else 456
+	media.size_flags_stretch_ratio=1.48
+	var lines=VBoxContainer.new()
+	lines.add_theme_constant_override("separation",10 if pair else 16)
+	lines.size_flags_horizontal=SIZE_EXPAND_FILL
+	sheet.add_child(lines)
+	var head=apps.row(lines)
+	var day="DAY %02d"%reel.day if reel.day else "SAFE-07"
+	var mark="    /    ".join([day,reel.kind])
+	if held: mark="已固定    /    "+mark
+	var band=hint(head,mark,17,GREEN if held else AMBER)
+	band.name="SourceMark"
+	if reel.ids.size()>1:
+		var position=hint(head,"%02d  /  %02d"%[reel.ids.find(id)+1,reel.ids.size()],17)
+		position.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var title=hint(lines,"自称"+row.source if reel.kind=="来电" and row.source=="社区值班员" else row.source,24 if pair else 29,Ink.INK)
+	title.name="Speaker"
+	if row.fact.begins_with("resident_") or int(row.entry.get("person",-1)) in range(6): title.text=reel.title+"   /   "+title.text
+	var text=hint(lines,str(row.entry.text),21 if pair else 24,Ink.INK)
+	text.name="Words"; text.size_flags_vertical=SIZE_EXPAND_FILL
+	if pair: text.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	text.custom_minimum_size.y=84 if pair else 140
+	text.add_theme_constant_override("line_spacing",5)
+	if row.fact.begins_with("rule:"): Horror.apply(text); Horror.apply(title)
+	var buttons=apps.row(lines)
+	var prefix="Left" if held else "Right"
+	if picture(id):
+		var photo_text="查看现场" if original else "放大照片"
+		control(buttons,prefix+"Photo",photo_text if held else "F    "+photo_text,toggle_zoom.bind(id))
+	if not held and book.quotes.has(row.fact):
+		control(buttons,"FindQuote","找到原话",open_quote.bind(book.quotes[row.fact]))
+	if c.active and c.five_day.enabled():
+		var f=c.public.five_day
+		if row.fact=="five_tv_baseline" and f.world.has("broadcast"):
+			control(buttons,prefix+"Original","查看通告",c.five_day.tv.open_record)
+		elif row.fact=="five_group_camera" and not f.world.get("group_visit",{}).get("frames",[]).is_empty():
+			control(buttons,prefix+"Original","回看录像",c.five_day.group_visit.open_replay)
+		elif row.fact=="five_blueprint" and f.items.get("blueprint",false):
+			control(buttons,prefix+"Original","展开图纸",c.five_day.underground.open_archive)
+	if reel.ids.size()>1 and not held:
+		control(buttons,"PrevLine","←  上一句" if mode=="speech" else "←  上一条",line_step.bind(-1))
+		control(buttons,"NextLine","下一句  →" if mode=="speech" else "下一条  →",line_step.bind(1))
+	if replayable(id):
+		var b=control(buttons,prefix+"Play","听原声" if held else "R    听原声",play.bind(id))
+		b.add_theme_color_override("font_color",GREEN)
+		samples[id]={"button":b,"media":media,"label":b.text}
+	if buttons.get_child_count()==0: buttons.hide()
+
+func open_quote(id: String):
+	apps.record_target=id
+	apps.phone.open("dialogue",false)
+
+func rail(list: Array,index: int):
+	var strip=apps.row(self)
+	strip.name="ReelStrip"; strip.add_theme_constant_override("separation",10)
+	var first=clampi(index-2,0,maxi(0,list.size()-PAGE))
+	for dir in [-1,1]:
+		if list.size()>1:
+			var key=control(strip,"PrevReel" if dir<0 else "NextReel","‹  A" if dir<0 else "D  ›",wind.bind(dir),68)
+			key.accessibility_name="上一份" if dir<0 else "下一份"
+		if dir>0: break
+		for n in range(first,mini(list.size(),first+PAGE)):
+			var id=list[n]
+			var reel=book.rows[id].reel
+			var hot=n==index
+			var pinned=fixed in reel.ids
+			var b=control(strip,"Reel"+str(n),"",change.bind(id))
+			b.custom_minimum_size.y=102; b.set_meta("record_id",id)
+			var tint=GREEN if pinned else AMBER if hot else Ink.MUTED
+			b.add_theme_stylebox_override("normal",apps.Glass.style("selected" if hot else "panel",8))
+			var box=VBoxContainer.new(); b.add_child(box)
+			box.mouse_filter=MOUSE_FILTER_IGNORE
+			box.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			box.offset_left=14; box.offset_right=-9; box.offset_top=10
+			var type="固定" if pinned else reel.kind
+			var day="D%02d"%reel.day if reel.day else "07"
+			var meta=hint(box,day+"   "+type+("   ×%d"%reel.ids.size() if reel.ids.size()>1 else ""),16,tint)
+			meta.autowrap_mode=TextServer.AUTOWRAP_OFF; meta.clip_text=true
+			var subtitle=str(book.rows[id].entry.text) if mode=="activity" else reel.title.get_slice(" · ",0)
+			var label=hint(box,subtitle,19,Ink.INK)
+			label.autowrap_mode=TextServer.AUTOWRAP_OFF; label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+			label.clip_text=true
+			b.accessibility_name=day+"  "+reel.kind+"  "+reel.title
+			b.tooltip_text=b.accessibility_name
+			var scale=Control.new(); box.add_child(scale); scale.mouse_filter=MOUSE_FILTER_IGNORE
+			scale.custom_minimum_size.y=21
+			scale.draw.connect(draw_ticks.bind(scale,reel,tint))
+
+func draw_ticks(canvas: Control,reel: Dictionary,tint: Color):
+	var count=reel.ids.size()
+	var stride=canvas.size.x/count
+	for i in count:
+		var active=reel.ids[i] in [selected,fixed]
+		canvas.draw_rect(Rect2(i*stride,5,maxf(1,stride-3),6 if active else 3),tint if active else Color(tint,.42))
+
+func device_copies():
+	# The panel mirrors installed knobs and acquired codes. Only a key
+	# pressed at the physical console can send a digit or change a setting.
+	var copies=GridContainer.new(); add_child(copies)
+	copies.columns=mini(3,book.work_orders.size())
+	copies.add_theme_constant_override("h_separation",16)
+	copies.add_theme_constant_override("v_separation",16)
+	for id in book.work_orders:
+		var row=book.rows[id]
+		var number=int(row.fact.get_slice(":",1))
+		var job=c.game.state.orders[number]
+		var b=control(copies,"ConsoleCopy"+str(number),"",change.bind(id))
+		b.custom_minimum_size.y=232
+		b.accessibility_name=row.source+"  "+row.entry.text
+		var selected_copy=id==selected
+		var tint=GREEN if job.done else AMBER
+		var surface=StyleBoxFlat.new()
+		surface.bg_color=Color("252b2c"); surface.set_corner_radius_all(8)
+		surface.set_border_width_all(2 if selected_copy else 1)
+		surface.border_color=AMBER if selected_copy else Color("454849")
+		b.add_theme_stylebox_override("normal",surface)
+		var copy=VBoxContainer.new()
+		b.add_child(copy); copy.mouse_filter=MOUSE_FILTER_IGNORE
+		copy.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		copy.offset_top=16; copy.offset_bottom=-14; copy.offset_left=20; copy.offset_right=-20
+		copy.add_theme_constant_override("separation",10)
+		var top=apps.row(copy); top.mouse_filter=MOUSE_FILTER_IGNORE
+		hint(top,"%02d   %s"%[number+1,row.source],22,Ink.INK)
+		var room=hint(top,c.game.orders.ROOMS[number],18,tint)
+		room.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		var value=hint(copy,str(row.entry.text).get_slice("\n",0),23 if number%2 else 29,tint)
+		value.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; value.custom_minimum_size.y=56
+		value.add_theme_stylebox_override("normal",apps.Glass.style("field",3))
+		var knobs=Control.new(); copy.add_child(knobs); knobs.custom_minimum_size.y=86
+		knobs.mouse_filter=MOUSE_FILTER_IGNORE
+		knobs.draw.connect(draw_knobs.bind(knobs,job,number%2==1))
+
+func draw_knobs(face: Control,job: Dictionary,rotary: bool):
+	for n in 3:
+		var at=Vector2(face.size.x*(n+.5)/3.,33)
+		var done=job.done or job.step>n
+		var value=int(job.values[n]) if rotary else int(done)
+		face.draw_circle(at+Vector2(0,4),26,Color("111519"),true,-1,true)
+		var tint=Color("79ad92") if done else Color("535e58")
+		for tick in 4:
+			var normal=Vector2.UP.rotated(tick*PI*.5)
+			face.draw_line(at+normal*28,at+normal*31,Ink.MUTED,2,true)
+		face.draw_circle(at,23,tint.darkened(.3),true,-1,true)
+		face.draw_circle(at-Vector2(0,2),21,tint,true,-1,true)
+		face.draw_arc(at-Vector2(0,2),20,PI*1.11,PI*1.62,16,tint.lightened(.44),1.5,true)
+		var axis=Vector2.UP.rotated(value*PI*.5)
+		face.draw_line(at+axis*6,at+axis*20,Color("dcd7ad"),4,true)
+		var caption="%s  %d"%["ABC"[n],value] if rotary else str(n+1)
+		face.draw_string(Ink.BODY,at+Vector2(-40,51),caption,HORIZONTAL_ALIGNMENT_CENTER,80,17,Ink.INK)
+
+func replayable(id: String) -> bool:
+	var row=book.rows[id]
+	if row.reel.mode!="speech" or id.begins_with("facility:"): return false
+	if int(row.entry.get("actor",0)) not in [0,c.game.multiplayer.get_unique_id()]: return false
+	var clip=Voice.lookup(str(row.entry.speaker),str(row.entry.text))
+	var files=clip.get("files",[clip.get("file","")])
+	return not files.is_empty() and files.all(func(file): return not str(file).is_empty() and ResourceLoader.exists(Voice.DIRECTORY+file))
+
+func play(id: String):
+	var same=track==id
+	stop_audio()
+	if same or not is_visible_in_tree() or c.paused or c.failure: return
+	var entry=book.rows[id].entry
+	if not is_instance_valid(voice):
+		voice=Voice.new(); add_child(voice)
+	if voice.play_line(str(entry.speaker),str(entry.text)):
+		track=id; voice_key=samples[id].button; voice_art=samples[id].media
+		voice_key.text="停止"
+		set_process(true)
+
+func stop_audio():
+	if is_instance_valid(voice): voice.stop()
+	if is_instance_valid(voice_key) and samples.has(track): voice_key.text=samples[track].label
+	voice_key=null; voice_art=null; track=""
+	set_process(false)
+
+func _process(delta):
+	if track.is_empty() or not voice.active or not is_visible_in_tree() or c.paused or c.failure or not c.game.pointer.focused:
+		stop_audio(); return
+	if voice.player.playing:
+		voice_art.rotation_phase+=delta*2.3; voice_art.queue_redraw()

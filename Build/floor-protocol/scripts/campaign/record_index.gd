@@ -1,0 +1,109 @@
+extends RefCounted
+## A read-only index. Stable row ids survive a sync, even when the oldest
+## line is evicted. Never merge a visitor with the voice on the telephone.
+const Call=preload("res://scripts/campaign/five_day_community_call.gd")
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
+const LABELS={
+	"five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
+	"five_community_callback":"社区回电","five_courier_station":"快递站","five_hospital_callback":"护士站",
+	"five_group_callback":"入户工单","five_group_camera":"门前录像","five_tv_baseline":"电视通告",
+	"five_blueprint":"旧图纸","five_bypass_indicator":"指示窗","five_plate":"铭牌拓印",
+	"five_wire_notice":"有线扩音端","five_radio_standby":"收音机","five_correction":"更正广播",
+	"five_dawn_broadcast":"清晨报时","five_evac_batch":"接应员证件","five_evac_route":"入口段号",
+	"five_evac_answer":"社区回电","five_evac_terminal":"站内终端","five_evac_train":"车身铭牌"
+}
+var rows={}
+var reels={"facts":[],"speech":[],"activity":[]}
+var work_orders=[]
+var quotes={}
+
+static func normalize(id: String) -> String:
+	# Some old notification indexes serialized integral ids with a .0.
+	if id.begins_with("dialogue:") and id.ends_with(".0"): return id.trim_suffix(".0")
+	return id
+
+func collect(c):
+	var facts=c.services.facts()
+	var order=LABELS.keys()
+	var keys=facts.keys()
+	# Saves can be serialized alphabetically; the event clock restarts
+	# at scene changes and is not a reliable ordering within a day.
+	keys.reverse()
+	keys.sort_custom(func(a,b):
+		var day_a=int(facts[a].day); var day_b=int(facts[b].day)
+		if day_a!=day_b: return day_a>day_b
+		if a.begins_with("order:") and b.begins_with("order:"): return a<b
+		if a.begins_with("order:")!=b.begins_with("order:"): return a.begins_with("order:")
+		return order.find(a)>order.find(b))
+	for key in keys:
+		var f=facts[key]
+		var source=str(f.source)
+		var person=int(f.get("person",-1))
+		if person<0 and key.begins_with("resident_"): person=int(key.get_slice("_",1))
+		if key=="five_blueprint" and source=="Day1起就在柜内的旧图纸": source="第一天就放在柜里的旧图纸"
+		var title=LABELS.get(key,source.get_slice(" · ",0))
+		if person in range(6): title=c.State.RESIDENTS[person][0]
+		var kind="记录"
+		if key=="five_plate": kind="拓印"
+		elif key=="five_blueprint": kind="图纸"
+		elif key.ends_with("_callback") or key in ["five_courier_station","five_evac_answer"]: kind="电话"
+		elif key=="five_aunt_sms": kind="短信"
+		elif key in ["five_tv_baseline","five_wire_notice","five_radio_standby","five_correction","five_dawn_broadcast"]: kind="广播"
+		elif key=="five_group_camera": kind="录像"
+		elif key.begins_with("tape:"): kind="录音"
+		elif key.begins_with("rule:"): kind="守则"
+		elif key.begins_with("order:"): kind="检修"
+		var id="fact:"+key
+		var reel={"title":title,"day":int(f.day),"kind":kind,"mode":"facts","ids":[id]}
+		rows[id]={"reel":reel,"source":source,"fact":key,"entry":f}
+		reels.facts.append(id)
+		if kind=="检修": work_orders.append(id)
+	add_log(c.public.get("dialogue_log",[]),false)
+	if not c.active: add_log(c.game.state.get("dialogue_log",[]),true)
+	reels.speech.reverse(); reels.activity.reverse()
+
+func add_log(log: Array,facility: bool):
+	var previous={}; var current={}
+	var leg=""
+	for i in log.size():
+		var entry=log[i]
+		var source=Textbox.display_name(str(entry.speaker))
+		var id="facility:"+str(i) if facility else "dialogue:"+str(int(entry.get("id",i)))
+		var day=0 if facility else int(entry.get("day",1))
+		var station=entry.get("station","")
+		var audible=entry.get("voice_source","")
+		var activity=not facility and Rules.procedural_history(entry)
+		var mode="activity" if activity else "speech"
+		var call=entry.has("call_token") or audible=="phone" or (audible=="" and ("电话" in source or station=="phone"))
+		var kind="行动" if activity else "通话" if call else "广播" if audible=="device" else "现场"
+		if entry.has("community_call"):
+			if entry.text==Call.INCOMING_OPEN: leg="incoming"
+			if entry.text==Call.CALLBACK_OPEN: leg="callback"
+			kind={"incoming":"来电","callback":"回拨"}.get(entry.get("call_leg",leg),"通话")
+		var group=[day,kind,station,entry.get("call_token",""),int(entry.get("actor",0))]
+		# Consecutive answers by the player belong to the same exchange.
+		# Actions are kept in their own rolls instead of passing as speech.
+		if activity: group=[day,source]
+		elif station=="" or not entry.has("community_call") and call: group.append(source)
+		if group!=previous.get(mode):
+			var title={"来电":"陌生来电","回拨":"社区值守"}.get(kind,source)
+			current[mode]={"title":title,"day":day,"kind":kind,"mode":mode,"ids":[]}
+			reels[mode].append(id)
+		var reel=current[mode]
+		if reel.title in ["你","玩家"] and source not in ["你","玩家"]: reel.title=source
+		reel.ids.append(id)
+		rows[id]={"reel":reel,"source":source,"fact":"","entry":entry}
+		previous[mode]=group
+		if activity:
+			# An action can separate two visits to the same door.
+			previous.erase("speech")
+		elif audible=="phone":
+			if kind=="回拨" and entry.get("community_call","") in entry.text: quotes.five_community_callback=id
+			elif source=="张阿姨 · 原号码": quotes.five_aunt_callback=id
+			elif source=="物业值班员 · 原号码": quotes.five_repair_callback=id
+			elif source=="快递站 · 原号码": quotes.five_courier_station=id
+
+func neighbor(id: String,step: int) -> String:
+	var ids=rows[id].reel.ids
+	return ids[posmod(ids.find(id)+step,ids.size())]

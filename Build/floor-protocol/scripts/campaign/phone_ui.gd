@@ -223,7 +223,7 @@ func open(page: String,sound: bool=true):
 		juxin.tab={"messages":"chat","wallet":"wallet","character":"role","upgrades":"role"}[page]
 		if page=="upgrades": juxin.role_page="training"
 		page="juxin"
-	if page in ["evidence","dialogue"]: apps.records_tab="核验报告" if page=="evidence" else "对话与通话"; page="records"
+	if page in ["evidence","dialogue"]: apps.records_tab="线索对照" if page=="evidence" else "对话与通话"; page="records"
 	if page=="pets": apps.store_section="宠物寄养"; page="shop"
 	if page not in ["juxin","scan"]: juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
 	page=lock.gate(page)
@@ -249,6 +249,13 @@ func open(page: String,sound: bool=true):
 	var was_phone=device.raised
 	var was_open=c.panel.visible
 	var previous_page=c.handbook.page
+	if page=="notifications" and (not was_open or previous_page!="notifications"):
+		c.services.notifications.inbox_filter="全部"
+		c.services.notifications.expanded_notice=""
+	if page=="records":
+		if not was_open or previous_page!="records": apps.record_state.clear()
+		previous_scroll=0
+	elif page not in ["setup","lock"]: apps.record_target=""
 	if page!="tasks" or not was_open or previous_page!="tasks": task_sheet.reset()
 	if previous_page=="settings" and page!="settings": settings.section=""; settings.version_taps.reset(); settings.clear_view()
 	var was_bag=c.panel.visible and c.modal_key=="handbook" and c.handbook.page in ["inventory","fridge"]
@@ -325,14 +332,6 @@ func open(page: String,sound: bool=true):
 		"messages": messages()
 		"tasks": tasks()
 		"map": map_page()
-		"dialogue":
-			if not c.active:
-				var current=c.game.state.get("dialogue_log",[]).duplicate(); current.reverse()
-				for entry in current: c.game.speech.Textbox.history(c.panel_body,"SAFE–07 · "+c.game.speech.Textbox.display_name(str(entry.speaker)),str(entry.text))
-			var entries=c.public.get("dialogue_log",[]).duplicate(); entries.reverse()
-			if entries.is_empty(): line("暂无通话与交谈记录。与邻居交谈后自动保存。")
-			for entry in entries: c.game.speech.Textbox.history(c.panel_body,"第 %s 天 · %s"%[entry.day,c.game.speech.Textbox.display_name(str(entry.speaker))],str(entry.text))
-		"evidence": apps.evidence()
 		"notifications": c.services.notifications.page(self)
 		"wallet": wallet()
 		"upgrades": upgrades()

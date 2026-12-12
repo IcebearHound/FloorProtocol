@@ -1,5 +1,12 @@
 extends "res://scripts/shift_qa.gd"
 
+# Render the same injected presses as the headless run. Never engage the
+# desktop pointer, and never apply this to the game or a network session.
+class DeviceReviewPointer extends "res://scripts/pointer_policy.gd":
+	func _window_has_focus() -> bool: return true
+	func _desktop_capture_allowed() -> bool: return false
+	func gameplay() -> bool: return owns_focus()
+
 func press(code: int,echo: bool=false):
 	game.pointer.focused=true; game.pointer.engaged=true
 	var event=InputEventKey.new(); event.physical_keycode=code; event.keycode=code; event.pressed=true; event.echo=echo
@@ -12,6 +19,9 @@ func _ready():
 	output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR") if OS.has_environment("FLOOR_PROTOCOL_QA_DIR") else "res://qa/v088-field-devices"; DirAccess.make_dir_recursive_absolute(output_dir)
 	if game.boot_args.has("--field-devices-net-host") or game.boot_args.has("--field-devices-net-client"):
 		await device_network(); return
+	if OS.get_cmdline_args().has("--unfocusable") and DisplayServer.get_name()!="headless":
+		game.pointer=DeviceReviewPointer.new(); game.pointer.game=game
+		print("FIELD_DEVICE_QA offscreen input, native desktop capture disabled")
 	game.campaign.model.save_path="user://qa-field-devices-v088.json"
 	game.campaign.model.begin(1234); game.campaign.public=game.campaign.model.public_view()
 	await wait(.3); game.start_solo(); game.set_physics_process(false)
@@ -92,6 +102,11 @@ func _ready():
 	for n in game.campaign.panel_body.find_children("*","Label",true,false): texts.append(n.text)
 	check("\n".join(texts).contains("3 → 3 → 2"),"open phone refreshes synchronized clue changes")
 	s.orders[0].code=[2,1,3]; game.campaign.phone_facility.tick(.1)
+	game.campaign.handbook.phone.tick()
+	await wait(.12)
+	var copies=game.campaign.panel_body.find_children("ConsoleCopy*","Button",true,false)
+	var screen=game.campaign.panel_body.get_parent().get_global_rect().grow(1)
+	check(copies.size()==6 and copies.all(func(b):return screen.encloses(b.get_global_rect())),"six physical readouts fit together without scrolling")
 	await shot("phone-records"); game.campaign.close_panel(); game.campaign.enabled=false
 	game.hud.open_modal("power"); check(game.hud.modal.is_empty(),"obsolete power panel unavailable")
 	game.hud.open_modal("order_console_1"); check(game.hud.modal.is_empty(),"obsolete order panel unavailable")

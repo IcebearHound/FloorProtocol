@@ -19,7 +19,8 @@ var task_parent: Control
 var pending_message=""
 var pending_contact=""
 var pending_nonce=0
-var selected_fact=""
+var record_state={}
+var record_target=""
 var task_filter="进行中"
 var shop_filter="全部"
 var shop_query=""
@@ -27,7 +28,7 @@ var shop_search: LineEdit
 var products: GridContainer
 var product_cards={}
 var wallet_filter="全部"
-var records_tab="核验报告"
+var records_tab="线索对照"
 var line_page=preload("res://scripts/campaign/night_line_page.gd").new()
 var store_section="商城"
 
@@ -286,22 +287,34 @@ func cellular_store():
 	text(c.panel_body,"按秒扣时。暂停、断网或连上可用 Wi-Fi 时停计。",15,MUTED)
 
 func records():
-	var sections=["核验报告","对话与通话","回拨与资料"]
+	var sections=["线索对照","对话与通话","回拨与资料"]
 	var rolls=line_page.Tape.available(c.public) if c.public.has("five_day") else []
 	if not rolls.is_empty(): sections.append(line_page.TAB)
-	if records_tab not in sections: records_tab="核验报告"
-	tabs(c.panel_body,sections,records_tab,func(value): records_tab=value; line_page.confirm=""; phone.open("records",false))
+	if records_tab not in sections: records_tab=sections[0]
+	var header=c.panel_body.get_node("PhoneAppHeader")
+	var nav=HBoxContainer.new()
+	header.add_child(nav)
+	header.move_child(nav,phone.wide_clock.get_index())
+	nav.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	nav.add_theme_constant_override("separation",8)
+	for title in sections:
+		var b=action(nav,title,func():
+			records_tab=title; line_page.confirm=""; record_state.erase("zoom")
+			phone.open("records",false))
+		b.custom_minimum_size.x=128
+		b.autowrap_mode=TextServer.AUTOWRAP_OFF
+		var normal=StyleBoxFlat.new(); normal.bg_color=Color.TRANSPARENT
+		if records_tab==title:
+			normal.border_width_bottom=3; normal.border_color=ACCENT
+		b.add_theme_stylebox_override("normal",normal)
+		b.add_theme_color_override("font_color",ACCENT if records_tab==title else MUTED)
 	if records_tab==line_page.TAB: line_page.render(self,rolls); return
-	if records_tab=="核验报告": evidence(); return
 	if records_tab=="回拨与资料":
 		if c.five_day.enabled(): c.five_day.phone.render(self,"records")
 		else: text(c.panel_body,"现场电话的回拨记录保存在这里。",17,MUTED)
 		return
-	var entries=c.public.get("dialogue_log",[]).duplicate(); entries.reverse()
-	if not c.active: entries.append_array(c.game.state.get("dialogue_log",[]))
-	if entries.is_empty(): card(c.panel_body,"暂无记录","现场交谈与社区电话通话会自动留存。")
-	for entry in entries:
-		var body=card(c.panel_body,c.game.speech.Textbox.display_name(str(entry.speaker)),"第 %s 天"%entry.get("day",1)); text(body,str(entry.text),17)
+	var desk=preload("res://scripts/campaign/record_desk.gd").new()
+	c.panel_body.add_child(desk); desk.setup(self,records_tab=="对话与通话")
 
 func family():
 	heading("我的家庭", "")
@@ -433,29 +446,3 @@ func refresh_chat():
 func scroll_chat(scroll: ScrollContainer):
 	await c.get_tree().process_frame
 	if is_instance_valid(scroll): scroll.scroll_vertical=int(scroll.get_v_scroll_bar().max_value)
-
-func evidence():
-	var facts=c.services.facts()
-	heading("核验报告", "%s 条线索 · 以独立来源核验身份"%facts.size())
-	text(c.panel_body,"姓名与门牌来自住户登记。证据中的冲突需要你判断。",14,MUTED)
-	if facts.is_empty(): card(c.panel_body,"尚无核验材料","询问来访者、回拨值守电话或请保安核对记录。"); return
-	var keys=facts.keys(); keys.reverse()
-	for key in keys:
-		var fact=facts[key]; var person=int(fact.get("person",-1))
-		if person<0 and str(key).begins_with("resident_"): person=int(str(key).get_slice("_",1))
-		var identity=c.State.RESIDENTS[person][0] if person in range(6) else str(fact.source)
-		var body=card(c.panel_body); var top=row(body)
-		preload("res://scripts/campaign/person_portrait.gd").add(top,preload("res://scripts/campaign/person_portrait.gd").skin_for(identity),66)
-		var summary=VBoxContainer.new(); summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(summary)
-		var fact_title=text(summary,identity.get_slice(" · ",0),23)
-		if str(key).begins_with("rule:"): preload("res://scripts/horror_typography.gd").apply(fact_title)
-		text(summary,"门牌 / "+identity.get_slice(" · ",1) if identity.contains(" · ") else "公共来源",15,ACCENT)
-		text(summary,"第 %s 天 · %s"%[fact.day,fact.source],13,MUTED)
-		var fact_body=text(body,str(fact.text),18)
-		if str(key).begins_with("rule:"): preload("res://scripts/horror_typography.gd").apply(fact_body)
-		if c.services.photos.has(key):
-			action(body,"展开现场附图" if selected_fact!=key else "收起现场附图",func(): selected_fact="" if selected_fact==key else key; phone.open("evidence",false))
-			if selected_fact==key:
-				var photo=c.services.photo(key)
-				if photo!=null:
-					var frame=TextureRect.new(); frame.texture=photo; frame.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; frame.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; frame.custom_minimum_size.y=210; body.add_child(frame)

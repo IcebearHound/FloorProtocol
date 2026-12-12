@@ -21,6 +21,7 @@ func converse(phase: String) -> bool:
 		var row=c.dialogue_audio.current
 		var stamp=str(call.incident)
 		if not check(is_instance_valid(face()) and face().mine and not face().button.visible,"no second answer action while speaking: "+str(last)): return false
+		if not check(row.get("call_leg","")==phase,"logged line has the actual call direction"): return false
 		if stamp in row.text:
 			official=true
 			if phase=="incoming" and not check(face().incident.is_empty(),"no reference is shown ahead of the caller"): return false

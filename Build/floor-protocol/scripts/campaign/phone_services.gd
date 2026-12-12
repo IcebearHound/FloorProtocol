@@ -91,6 +91,7 @@ func _process(_delta):
 	if session!=c.boot_generation:
 		session=c.boot_generation; notifications.reset(); messages.clear(); unread.clear(); cooldowns.clear(); revision+=1; initialized=false
 		var apps=c.handbook.phone.apps
+		apps.record_state.clear(); apps.record_target=""
 		apps.contact=""; apps.drafts.clear(); apps.pending_message=""; error=""
 	if not initialized:
 		album="user://evidence/"+str(c.public.get("evidence_album",c.public.get("seed",0)))
