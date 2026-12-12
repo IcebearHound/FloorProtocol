@@ -1,0 +1,182 @@
+extends RefCounted
+## Campaign/night-shift adapters; only local attempt presentation may invalidate.
+const HatchEscape=preload("res://scripts/campaign/five_day_hatch_escape.gd")
+static func hold(id: String,title: String,seconds: float,progress: float,active: bool,source: String) -> Dictionary:
+	return {"id":id,"source":source,"kind":"hold","key":"E","title":title,"seconds":seconds,"progress":clampf(progress/maxf(.001,seconds),0,1),"status":"active" if active else "paused" if progress>0 else "idle","tip":"松键暂停 · 保持对准操作位置"}
+
+static func campaign(c,key: String) -> Dictionary:
+	# A special owner can outlive its card (e.g. rescue cancellation in flight).
+	# Invalidate local presentation before choosing any HUD; task truth is untouched.
+	c.five_day.refresh_hold_attempt(key)
+	var p=c.game.local_player; var id=p.peer_id
+	var patient=c.vitals.target(p)
+	if is_instance_valid(patient):
+		var data=hold(str(patient.peer_id),"救援 "+patient.name_tag,c.vitals.REVIVE_TIME,p.revive_progress*c.vitals.REVIVE_TIME,Input.is_action_pressed("interact"),"revive")
+		data.tip="起搏器 ×1 · 松键或离开会中断救援"
+		if int(c.public.get("supplies",{}).get("defibrillator",0))<1: data.status="blocked"; data.status_text="需要起搏器"; data.tip="可从医院药房或医院委托取得"
+		return data
+	if c.access.riders.has(id): return ladder(c,p,c.access.riders[id])
+	if not c.five_day.enabled(): return {}
+	var w=c.five_day; var f=c.public.five_day; var world=f.get("world",{}); var s=world.get("hatch_struggle",{}); var escape=s.get("escape",{})
+	if f.event=="D5-06" and s.get("grabbed",false) and not escape.is_empty():
+		if id==int(f.injury.get("actor",0)):
+			var phase=mini(2,int(escape.phase)); var pressed=-1; var arrows=["←","↑","→"]
+			var hold_mode=escape.mode=="hold"
+			var progress=float(escape.progress)
+			var data=hold("release","借力抽回手臂" if hold_mode else ["向左侧移肩","向上抬起前臂","向右抽回手臂"][phase],1.5,progress,false,"escape")
+			data.event=str(f.event); data.kind="qte"; data.step=int(escape.phase); data.pressure=float(f.pressure)
+			data.seconds=0 # Live assistance changes the rate; show measured segment progress.
+			data.step_keys=["","",""] if hold_mode else arrows
+			if not hold_mode:
+				data.key=arrows[phase]
+				for i in 3:
+					if Input.is_physical_key_pressed(HatchEscape.CODES[i]): pressed=i; break
+			var held=Input.is_physical_key_pressed(KEY_E) if hold_mode else pressed==phase
+			var wrong=pressed>=0 and pressed!=phase
+			data.status="wrong" if wrong else "active" if held else "paused" if progress>0 else "idle"
+			if hold_mode: data.status_text="连续按住 E · 不用换键"
+			elif wrong: data.status_text="松开 %s · 按住 %s"%[arrows[pressed],data.key]
+			else: data.status_text="继续按住 %s"%data.key if held else "按住方向键 %s"%data.key
+			data.tip=HatchEscape.mode_instruction(hold_mode,progress)
+			if w.hatch_struggle.participants().size()>1: data.tip+=" · 同伴可拉扶加速"
+			data.tip+=" · 压力满时失败"
+			return data
+		if key=="five_final_pin":
+			var helping=Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_Q)
+			var data=hold("assist","协助伤者挣脱",4.5,int(escape.phase)*1.5+float(escape.progress),helping,"assist")
+			data.key="E / Q"; data.pressure=float(f.pressure); data.tip="按住 E 拉扶 · 按住 Q 用垫片撑握（材料 ×1）"
+			data.seconds=0
+			return data
+	var lift=world.get("well_lift",{})
+	if not lift.is_empty() and lift.get("riding",false) and int(lift.get("owner",0))==id:
+		var down=Input.is_physical_key_pressed(KEY_F); var up=Input.is_physical_key_pressed(KEY_C); var geometry=w.underground.lift.geometry
+		var span=maxf(.001,geometry.CENTER.y-geometry.BOTTOM); var progress=clampf((geometry.CENTER.y-float(lift.height))/span,0,1)
+		var data=hold("well_lift","手动检修舱 · "+("上行" if up else "下行"),span/1.2,(1-progress if up else progress)*span/1.2,down or up,"lift")
+		data.key="C" if up else "F"; data.tip="按住 F 下行 · 按住 C 上行 · 松键即停，可中途返回"; return data
+	if p.traversing: return {}
+	if key=="five_lower_stock" and w.preparation.reserve.packing.active(): return w.preparation.reserve.packing.feedback()
+	if f.event=="D5-06" and key in w.hatch_struggle.edges:
+		var started=not f.done.has("press"); var held=f.holds.get("press",{})
+		var solo=w.hatch_struggle.participants().size()==1
+		var data=hold("press","压住盖板 · 固定止挡" if solo and started else "持续压住盖板",3,float(held.get("progress",0)),w.hatch_struggle.local_edge==key and Input.is_physical_key_pressed(KEY_E),"five_day" if started else "pressure")
+		data.event=str(f.event); data.pressure=float(f.pressure)
+		if not started and s.get("stop",false) and w.hatch_struggle.required()==1:
+			data.status="secured"; data.title="止挡已卡住"; data.key="✓"; data.show_progress=false; data.seconds=0
+			data.status_text="可以松开 E"; data.tip="盖板由止挡承力" if f.done.has("bar") else "去工具架取横杆"
+			return data
+		if not started: data.seconds=0; data.progress=1-float(f.pressure)/100; data.status_text="正在压板" if data.status=="active" else "按住 E 压板"
+		data.tip="压力越低越安全 · 满100%失败"+(" · 松手前先卡住止挡" if solo else " · 同伴取杆时继续压住")
+		return data
+	var task=w.interaction.primary(key)
+	if task.is_empty() or task.get("mode","")!="hold" or str(f.event)=="D5-07" and str(task.id)=="rest": return {}
+	# Pressure edges and escape have their own physical input owners above.
+	if str(f.event)=="D5-06" and str(task.id) in ["press","release"]: return {}
+	if w.conversation(key) or key==w.operable_door(key): return {}
+	if not w.charge_blocker_hint(task).is_empty(): return {}
+	var held=f.holds.get(str(task.id),{}); var progress=float(held.get("progress",0))
+	var requested=w.local_hold==str(task.id) and w.hold_event==str(f.event) and Input.is_physical_key_pressed(KEY_E)
+	var attempt=w.hold_attempt
+	var matching=requested and attempt.get("live",false) and int(attempt.get("actor",0))==id and str(attempt.get("event",""))==str(f.event) and str(attempt.get("task",""))==str(task.id)
+	if str(f.event)=="D3-02" and str(task.id) in ["trolley","wheelchair"]:
+		return w.clinic.push_feedback(str(task.id),id,attempt if matching else {})
+	var accepted=matching and attempt.get("state","")=="accepted"
+	var owns_hold=not held.is_empty() and int(held.get("actor",0))==id and not held.get("released",false)
+	var data=hold(str(task.id),str(task.title),float(task.get("seconds",1)),progress,accepted and owns_hold,"five_day")
+	data.event=str(f.event)
+	if w.Rules.SkillCheck.selected(str(f.event),str(task.id)):
+		data.kind="skill_check"; data.tip="保持 E 操作 · 圆盘白区按空格成功，金区完美 · 松键暂停"
+		var skill=w.skill_checks.view(task,held) if not Input.is_physical_key_pressed(KEY_E) or accepted and owns_hold else {}
+		if not skill.is_empty():
+			data.skill_check=skill
+			if skill.phase in ["warning","active"]:
+				data.status_text="检定中 · 操作进度暂停" if skill.running else "检定已暂停 · 按住 E 继续"
+			elif skill.phase=="miss": data.status="retry"; data.status_text="检定失误 · 准备重试"
+			elif skill.phase in ["good","great"]: data.status_text="完美检定 · 操作继续" if skill.phase=="great" else "检定成功 · 操作继续"
+	if not held.is_empty() and int(held.actor)!=id and not held.get("released",false): data.status="waiting"; data.tip="等待同伴完成此处操作"
+	elif data.progress>=1: data.status_text="工时已满 · 等待现场条件满足"; data.seconds=0
+	if str(f.event)=="D3-04" and str(task.id)=="close": data.progress=1-float(c.public.get("compound_gates",{}).get(w.camp.KEY,{}).get("opening",1)); data.seconds=0; data.tip="松键停门 · 请让开门轨，确认同伴进入内侧"
+	if str(f.event)=="D3-04" and float(f.get("gate_remaining",-1))>=0: data.deadline=float(f.gate_remaining)
+	# Input intent, accepted/rejected feedback and public progress are separate facts.
+	if data.status=="waiting":
+		data.erase("status_text"); data.erase("skill_check"); data.tip="等待同伴完成此处操作"
+	elif matching and not accepted:
+		data.erase("skill_check"); data.status="blocked" if matching and attempt.get("state","")=="rejected" else "pending"
+		data.status_text="暂时无法操作" if data.status=="blocked" else "等待现场确认"
+		data.tip=str(attempt.get("reason","")) if data.status=="blocked" else "保持 E · 等待现场接受操作"
+	elif matching and not owns_hold:
+		data.erase("skill_check"); data.status="pending"; data.status_text="操作已接受 · 等待进度同步"
+		data.tip="保持 E · 进度以现场记录为准"
+	return data
+
+static func ladder(c,p,rail: Dictionary) -> Dictionary:
+	var total=float(rail.lengths[-1]); var distance=float(rail.distance)
+	if not c.game.authority:
+		# Clients receive the player's actual rail position, not host distance.
+		var nearest=INF
+		for i in range(1,rail.points.size()):
+			var start=rail.points[i-1]; var segment=rail.points[i]-start
+			var ratio=clampf((p.position-start).dot(segment)/maxf(.001,segment.length_squared()),0,1)
+			var gap=p.position.distance_squared_to(start+segment*ratio)
+			if gap<nearest: nearest=gap; distance=float(rail.lengths[i-1])+segment.length()*ratio
+	var up=Input.get_axis("back","forward")>0
+	var held=absf(Input.get_axis("back","forward"))>.001 and rail.phase=="climbing"
+	var initial_down=bool(c.targets[str(rail.key)].get_meta("descending",true)) if c.targets.has(str(rail.key)) else true
+	if not held: up=not initial_down
+	var travelled=distance if up else total-distance
+	var data=hold(str(rail.key),"梯道 · "+("上行" if up else "下行"),total/c.access.SPEED,travelled/c.access.SPEED,held,"ladder")
+	data.key="W" if up else "S"; data.phase=str(rail.phase); data.tip="按住 W 上行 · 按住 S 下行 · 松键停留，可反向返回"
+	if rail.phase!="climbing": data.seconds=0; data.status_text="正在打开盖板" if rail.phase=="opening" else "已到出口 · 正在合盖"
+	return data
+
+static func facility(g,key: String) -> Dictionary:
+	var p=g.local_player; var s=g.state; var duration=0.0; var status=""; var tip="松键或移开视线会重置进度"
+	if g.facilities.JOBS.has(key):
+		if s.get("facility_done",{}).get(key,false): return {}
+		duration=float(g.facilities.JOBS[key].duration); status=g.facilities.blocked_reason(key)
+	elif key.begins_with("relay_"):
+		if s.get("wing_relays",{}).get(key,false): return {}
+		duration=4.0
+		if not s.get("power_done",false) or not g.facilities.ready_for(key): status="先完成供电与前置检修"
+	elif key in ["archive","dossier","exit","rescue","charge"]:
+		if key=="archive" and s.get("archive_done",false) or key=="dossier" and not s.get("case_ground",false): return {}
+		duration=(2.5 if p.role==0 else 4.0) if key=="rescue" else .8 if key=="dossier" else 2.0 if key=="exit" else 3.0
+		if key=="rescue" and not g.players.values().any(func(ally): return ally.captured): return {}
+	elif key in ["campaign_manifest","campaign_service","campaign_neighbor"]:
+		if key=="campaign_manifest" and s.get("campaign_manifest",false): return {}
+		if key=="campaign_neighbor" and (s.get("campaign_help",false) or s.get("campaign_neighbors",[]).is_empty()): return {}
+		if key=="campaign_service":
+			if not s.get("power_done",false): status="先恢复主配电"
+			elif not s.get("campaign_manifest",false): status="先核对原始转运名单"
+			elif not s.get("wing_relays",{}).get("relay_pump",false): status="先重启泵房旁路"
+		duration=3.0
+	elif key.begins_with("supply_"): duration=2.0
+	elif key.begins_with("tape_") or key in ["valve","medical_station"]:
+		if key.begins_with("tape_") and key in s.get("tapes",[]): return {}
+		duration=1.6 if key=="valve" and p.role==2 else 2.6
+	elif key in g.subway.FACTS or key in ["metro_register","metro_skip","metro_depart"] or key.begins_with("person_"):
+		if not g.subway.active() or s.metro.stage!="docked": return {}
+		duration=2.0 if key in ["metro_skip","metro_depart"] else 1.3
+	if duration<=0 or not g.world.targets.has(key): return {}
+	var data=hold(key,str(g.world.targets[key].title).split(" · 按住")[0].split(" · 长按")[0],duration,p.hold_progress if p.hold_key==key else 0,p.task_hold and p.task_target==key,"facility")
+	data.tip=tip
+	if key=="charge": data.progress=p.battery/100.0; data.seconds=0; data.status_text="按住 E 为终端充电"; data.tip="电量 %d%% · 松键停止充电"%roundi(p.battery)
+	if not status.is_empty(): data.status="blocked"; data.status_text=status
+	return data
+
+static func outcome(g,previous: Dictionary) -> String:
+	if previous.is_empty() or previous.get("status","") in ["complete","failed"]: return ""
+	var source=str(previous.get("source","")); var id=str(previous.get("id","")); var c=g.campaign
+	if source=="revive":
+		var patient=g.players.get(int(id)); return "complete" if is_instance_valid(patient) and not patient.downed else ""
+	if source=="ladder" and previous.get("phase","")=="closing" and not c.access.riders.has(g.local_player.peer_id): return "complete"
+	if source in ["five_day","escape"]:
+		var f=c.public.get("five_day",{})
+		if f.get("failed",false): return "failed"
+		if f.get("done",{}).has(id) or str(previous.get("event","")) in f.get("history",[]): return "complete"
+	if source=="facility":
+		var s=g.state
+		if s.get("facility_done",{}).get(id,false) or s.get("wing_relays",{}).get(id,false) or id in s.get("tapes",[]): return "complete"
+		if id=="archive" and s.get("archive_done",false) or id=="dossier" and not s.get("case_ground",false): return "complete"
+		if id=="rescue" and not g.players.values().any(func(p): return p.captured): return "complete"
+		if id.begins_with("supply_") and g.local_player.storage_key==id: return "complete"
+	return ""

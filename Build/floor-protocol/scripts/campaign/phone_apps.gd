@@ -1,0 +1,457 @@
+extends RefCounted
+const UI=preload("res://scripts/icon_ui.gd")
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
+const Avatar=preload("res://scripts/campaign/phone_avatar.gd")
+const INK=Glass.INK
+const MUTED=Glass.MUTED
+const ACCENT=Glass.BLUE
+var phone
+var c
+var contact=""
+var drafts={}
+var entry: LineEdit
+var chat_body: VBoxContainer
+var chat_scroll: ScrollContainer
+var chat_revision=-1
+var contact_signature=0
+var task_parent: Control
+var pending_message=""
+var pending_contact=""
+var pending_nonce=0
+var selected_fact=""
+var task_filter="进行中"
+var shop_filter="全部"
+var shop_query=""
+var shop_search: LineEdit
+var products: GridContainer
+var product_cards={}
+var wallet_filter="全部"
+var records_tab="核验报告"
+var line_page=preload("res://scripts/campaign/night_line_page.gd").new()
+var store_section="商城"
+
+static func box(_color: Color,border: Color=Color("304256"),padding: int=16) -> StyleBox:
+	return Glass.style("selected" if border==ACCENT else "panel",padding)
+
+func skin():
+	c.panel.theme=Glass.create(c.game.hud.theme.default_font); c.panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	c.panel.add_theme_stylebox_override("panel",Glass.base())
+
+func text(parent: Control,value: String,size: int=17,color: Color=INK) -> Label:
+	var label=Label.new(); label.text=value; label.add_theme_font_size_override("font_size",size); label.add_theme_color_override("font_color",color)
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; label.mouse_filter=Control.MOUSE_FILTER_IGNORE; parent.add_child(label); return label
+
+func card(parent: Control,title: String="",subtitle: String="") -> VBoxContainer:
+	var panel=PanelContainer.new(); panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL; panel.add_theme_stylebox_override("panel",box(Color("19283a"))); parent.add_child(panel)
+	var body=VBoxContainer.new(); body.add_theme_constant_override("separation",12); panel.add_child(body)
+	if not title.is_empty(): text(body,title,22)
+	if not subtitle.is_empty(): text(body,subtitle,15,MUTED)
+	return body
+
+func row(parent: Control) -> HBoxContainer:
+	var node=HBoxContainer.new(); node.add_theme_constant_override("separation",14); node.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(node); return node
+
+func grid(parent: Control,minimum: int=340) -> GridContainer:
+	var node=GridContainer.new(); node.columns=1; node.size_flags_horizontal=Control.SIZE_EXPAND_FILL; node.add_theme_constant_override("h_separation",16); node.add_theme_constant_override("v_separation",16); parent.add_child(node)
+	node.resized.connect(func(): node.columns=maxi(1,int(node.size.x/float(minimum))))
+	return node
+
+func action(parent: Control,title: String,callback: Callable,icon: String="") -> Button:
+	var button=phone.button(title,callback)
+	if icon.is_empty(): button.icon=null
+	else:
+		UI.decorate(button,icon,title)
+		if Glass.icon(icon)!=null: button.icon=Glass.icon(icon)
+	parent.add_child(button); return button
+
+func action_detached(title: String,callback: Callable) -> Button:
+	var button=phone.button(title,callback); button.icon=null; return button
+
+func tabs(parent: Control,items: Array,selected: String,callback: Callable,disabled: Array=[]):
+	var flow=HFlowContainer.new(); flow.add_theme_constant_override("h_separation",10); parent.add_child(flow)
+	for item in items:
+		var b=action(flow,item,callback.bind(item)); b.custom_minimum_size.x=105; b.disabled=item in disabled
+		if item==selected: b.add_theme_stylebox_override("normal",box(Color("28514f"),ACCENT,10))
+
+func heading(title: String,subtitle: String):
+	text(c.panel_body,title,28); text(c.panel_body,subtitle,16,MUTED)
+
+func map_search(parent: Control=null,include_navigation: bool=true):
+	if parent==null: parent=c.panel_body
+	var search=LineEdit.new(); search.name="MapPlaceQuery"; search.placeholder_text="搜索地点，如保安、快递、医院"; search.custom_minimum_size.y=42; parent.add_child(search)
+	var places=HFlowContainer.new(); places.add_theme_constant_override("h_separation",8); parent.add_child(places)
+	for place in [["保安亭","records"],["快递站","parcel_desk"],["便利店","shop"],["医院","hospital_pharmacy"],["回家","home_door"]]:
+		var button=action(places,place[0],func():
+			c.handbook.tracked_place=place[1]; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
+			c.handbook.clear_approach_intent()
+			phone.open("map",false))
+		button.custom_minimum_size.x=72; button.add_theme_font_size_override("font_size",14)
+		search.text_changed.connect(func(value): button.visible=value.is_empty() or str(place[0]).contains(value))
+	if include_navigation: action(parent,"导航当前任务",navigate_current_task)
+
+func navigate_current_task():
+	c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
+	c.handbook.select_current_approach()
+	phone.open("tasks" if c.five_day.enabled() and c.handbook.destination().is_empty() else "map",false)
+
+func tasks():
+	if c.five_day.enabled(): c.five_day.phone.render(self,"tasks"); return
+	heading("邻里互助", "邻居委托 · 社区兼职 · 跑腿服务")
+	if not c.active:
+		var layout=grid(c.panel_body,440)
+		for job in c.game.guidance.catalogue():
+			var body=card(layout,job.label,"可选任务" if job.optional else "撤离主线")
+			action(body,"追踪这项任务",func(): c.game.guidance.selected=job.key; c.game.guidance.route_at=0; c.close_panel(),"track")
+		return
+	tabs(c.panel_body,["进行中","已完成","全部"],task_filter,func(value): task_filter=value; phone.open("tasks",false))
+	var layout=grid(c.panel_body,460)
+	task_parent=layout
+	phone.task_card("main","当前主线",c.goal_text(),"track",false)
+	if not c.public.get("home_tasks",{}).get("parcel_done",false): phone.task_card("main","包裹交接","到快递站领取包裹，再送往 101 住户。","parcel",false)
+	if c.Layout.active(c):
+		for key in c.State.Civic.JOBS:
+			var job=c.State.Civic.JOBS[key]
+			phone.task_card("civic:"+key,job.title,c.State.Civic.label(c.public,key),job.item,c.State.Civic.state(c.public,key).get("paid",false),c.State.Civic.destination(c.public,key).is_empty())
+	phone.task_card("spiderbot","窗外检修","窗边检修 → 开窗放出 → 室外检修 → 收回底座","spiderbot",c.public.get("spiderbot",{}).get("paid",false))
+	for key in c.State.Jobs.ORDER:
+		var job=c.State.Jobs.JOBS[key]
+		phone.task_card(key,job.title,c.State.Jobs.label(c.public,key),job.item,c.State.Jobs.done(c.public,key),c.State.Jobs.destination(c.public,key).is_empty())
+	if layout.get_child_count()==0: text(c.panel_body,"暂无此类任务。",18,MUTED)
+
+func task_card(key: String,title: String,hint: String,icon: String,done: bool,unavailable: bool):
+	if task_filter=="进行中" and done or task_filter=="已完成" and not done: return
+	var body=card(task_parent if is_instance_valid(task_parent) else c.panel_body)
+	var top=row(body); UI.image(top,icon,34); text(top,title,21)
+	text(body,"已完成" if done else "正在追踪" if c.handbook.tracked_job==key else "等待条件" if unavailable else "进行中",14,ACCENT if done else MUTED)
+	text(body,hint,17)
+	var b=action(body,"已完成" if done else "暂不可追踪" if unavailable else "在地图中追踪",func(): c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"; c.handbook.tracked_job=key; phone.open("map",false),"save" if done else "track")
+	b.disabled=done or unavailable
+
+func upgrades():
+	heading("能力训练", "团队共享成长 · 每项 3 级 · 当前余额 ¥%s"%c.social.money())
+	var layout=grid(c.panel_body,370)
+	for key in c.Progression.NAMES:
+		var tier=c.Progression.level(c.public,key)
+		var body=card(layout)
+		body.add_theme_constant_override("separation",8)
+		var top=row(body); UI.image(top,{"health":"character","stamina":"shadow","speed":"track","attack":"danger","sense":"fx"}[key],44); text(top,c.Progression.NAMES[key],22)
+		text(body,"等级 %s / 3"%tier,15,ACCENT)
+		var bar=ProgressBar.new(); bar.max_value=3; bar.value=tier; bar.show_percentage=false; bar.custom_minimum_size.y=12; body.add_child(bar)
+		text(body,"当前 · "+c.Progression.describe(c.public,key),16)
+		var preview=c.public.duplicate(true); preview["upgrades"]=preview.get("upgrades",{}).duplicate(); preview.upgrades[key]=mini(3,tier+1)
+		text(body,("下一级 · " if tier<3 else "已完成 · ")+c.Progression.describe(preview,key),16,ACCENT)
+		var price=c.Progression.PRICES[tier] if tier<3 else 0
+		var b=action(body,"已达最高等级" if tier==3 else "训练 · ¥%s"%price,func(): c.request("upgrade",key+":"+str(tier)),"upgrades")
+		b.disabled=tier==3 or c.social.money()<price or c.paused or c.failure or not c.active
+		if tier<3 and c.social.money()<price: text(body,"还差 ¥%s，可通过邻里委托获得。"%(price-c.social.money()),14,MUTED)
+
+func wallet():
+	var balance=card(c.panel_body,"槐荫钱包","我的零钱")
+	text(balance,"¥ %s.00"%c.social.money(),48,ACCENT)
+	var shortcuts=row(balance); action(shortcuts,"商店",phone.open.bind("shop"),"shop"); action(shortcuts,"能力训练",phone.open.bind("upgrades"),"upgrades")
+	var ledger=c.public.get("wallet_log",[]).duplicate(); ledger.reverse()
+	var income=0; var expense=0
+	for item in ledger:
+		if item.delta>0: income+=int(item.delta)
+		else: expense-=int(item.delta)
+	text(balance,"已记录收入 +¥%s     已记录支出 −¥%s"%[income,expense],16,MUTED)
+	tabs(c.panel_body,["全部","收入","支出"],wallet_filter,func(value): wallet_filter=value; phone.open("wallet",false))
+	var shown=0
+	for item in ledger:
+		if wallet_filter=="收入" and item.delta<=0 or wallet_filter=="支出" and item.delta>=0: continue
+		shown+=1; var body=card(c.panel_body); var top=row(body)
+		text(top,str(item.title),19); var amount=text(top,("+" if item.delta>0 else "−")+"¥%s"%absi(int(item.delta)),22,ACCENT if item.delta>0 else INK); amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		text(body,"第 %s 天 · 已入账    交易后余额 ¥%s"%[item.day,item.balance],14,MUTED)
+	if shown==0: text(c.panel_body,"暂无此类账单。",18,MUTED)
+
+func shop():
+	var online=phone.online()
+	if not online: store_section="蜂窝时长"
+	tabs(c.panel_body,["商城","宠物寄养","蜂窝时长"],store_section,func(value): store_section=value; phone.open("shop",false),["商城","宠物寄养"] if not online else [])
+	if store_section=="蜂窝时长": cellular_store(); return
+	if not online: offline(); return
+	if store_section=="宠物寄养": pets(); return
+	if c.five_day.enabled(): c.five_day.phone.render(self,"shop"); return
+	heading("槐荫到家", "团队共用购物车 · 每单运费 ¥2 · 次日到驿站    钱包 ¥%s"%c.social.money())
+	if not online: text(c.panel_body,"当前配送已停止，可以查看商品与历史订单。",17,Color("f3bf85"))
+	tabs(c.panel_body,["全部","食品饮水","工具补给","团队购物车","我的订单"],shop_filter,func(value): shop_filter=value; phone.open("shop",false))
+	if shop_filter=="团队购物车":
+		shop_search=null
+		var cart=c.public.get("team_cart",{}); var subtotal=0
+		for key in cart:
+			var quantity=int(cart[key]); subtotal+=int(Catalog.DEFINITIONS[key].price)*quantity
+			var item=card(c.panel_body,Catalog.title(key),"数量 ×%s · ¥%s"%[quantity,int(Catalog.DEFINITIONS[key].price)*quantity])
+			action(item,"移除一件",func(): c.request("cart_remove",key))
+		if cart.is_empty(): text(c.panel_body,"购物车为空。全队添加的商品都会显示在这里。")
+		else:
+			text(c.panel_body,"商品 ¥%s + 运费 ¥%s = 合计 ¥%s · 第 %s 天到达驿站"%[subtotal,c.Delivery.SHIPPING,subtotal+c.Delivery.SHIPPING,int(c.public.day)+1])
+			var version=str(c.public.get("cart_revision",0))
+			var button=action(c.panel_body,"确认团队订单并付款",func(): c.request("cart_checkout",version))
+			button.disabled=not online or c.social.money()<subtotal+c.Delivery.SHIPPING or c.paused or c.failure
+		return
+	if shop_filter=="我的订单":
+		var orders=c.public.get("phone_orders",[]).duplicate(); orders.reverse()
+		if orders.is_empty(): text(c.panel_body,"还没有订单。",18,MUTED)
+		for order in orders:
+			var body=card(c.panel_body,Catalog.title(order.item),c.Delivery.status(order)); text(body,"实付 ¥%s   数量 ×1   第 %s 天"%[int(order.price)+int(order.get("shipping",0)),order.get("day",1)])
+		return
+	shop_search=LineEdit.new(); shop_search.placeholder_text="搜索商品"; shop_search.text=shop_query; shop_search.custom_minimum_size.y=46; c.panel_body.add_child(shop_search)
+	products=grid(c.panel_body,320); product_cards.clear()
+	for key in Catalog.DEFINITIONS:
+		var info=Catalog.DEFINITIONS[key]
+		if not info.has("price") or info.has("vendor"): continue
+		var food=key in Catalog.Food.DEFINITIONS
+		if shop_filter=="食品饮水" and not food or shop_filter=="工具补给" and food: continue
+		var body=card(products); product_cards[key]=body.get_parent()
+		var icon=TextureRect.new(); icon.texture=Catalog.ui_icon(key); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.custom_minimum_size=Vector2(0,78); icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; body.add_child(icon)
+		text(body,info.name,21); text(body,"¥%s"%info.price,26,ACCENT)
+		var benefit=Catalog.Food.benefit(key); text(body,benefit if not benefit.is_empty() else "日常探索与应急补给",15,MUTED)
+		if key=="powerbank": text(body,"停电可用 · 每个可充满手机两次
+拿到手中后按 E 连接手机。
+约 50 秒充满，可边走边充。",14,MUTED)
+		var count=int(c.public.supplies.get(key,0)); text(body,"背包 %s / 12 · 团队购物车 %s"%[count,c.public.get("team_cart",{}).get(key,0)],14,MUTED)
+		var owned=key=="spiderbot" and c.public.get("spiderbot",{}).get("owned",false)
+		var reason="配送暂停" if not online else "已拥有" if owned else "库存已满" if count>=12 else "余额不足" if c.social.money()<info.price else "加入团队购物车 · ¥%s"%info.price
+		var b=action(body,reason,func(): c.request("phone_buy",key),"shop"); b.disabled=not online or owned or count>=12 or c.social.money()<info.price or c.paused or c.failure
+	shop_search.text_changed.connect(func(value): shop_query=value; filter_products())
+	filter_products()
+
+func filter_products():
+	for key in product_cards: product_cards[key].visible=shop_query.is_empty() or Catalog.title(key).contains(shop_query)
+
+func pets():
+	heading("毛孩子", "宠物档案 · 今日照护 · 位置查找")
+	var rules=preload("res://scripts/campaign/companion_rules.gd")
+	var layout=grid(c.panel_body,430)
+	for kind in rules.KINDS:
+		var pet=c.public.get("companions",{}).get(kind,{})
+		var body=card(layout); var top=row(body); UI.image(top,"pets",56); text(top,rules.NAMES[kind],25)
+		if pet.is_empty():
+			text(body,"等待领养",16,ACCENT); text(body,"到公园照护角见见它，领养费用 ¥%s。"%rules.PRICES[kind])
+			action(body,"查看公园位置",locate_pet.bind({}),"map"); continue
+		var fed=int(pet.fed_day)==int(c.public.day)
+		text(body,"已加入家庭",16,ACCENT); text(body,"今日喂食："+("已完成" if fed else "待喂食"),21)
+		text(body,"当前位置\n"+phone.pet_location(pet.position),17,MUTED)
+		text(body,"陪伴状态："+str({"stay":"原地等候","follow":"跟随主人"}.get(pet.get("mode",""),"陪伴中")),17)
+		action(body,"在地图中寻找",locate_pet.bind(pet),"map")
+	var care=card(c.panel_body,"面对宠物时","靠近后进行照护，让互动真实发生在它身边。")
+	text(care,"E 抚摸    Q 跟随    C 等待    V 喂食",19)
+
+func locate_pet(pet: Dictionary):
+	if not pet.is_empty(): c.handbook.map_center=Vector2(pet.position[0],pet.position[2]); c.handbook.map_zoom=3
+	elif c.targets.has("pet_keeper") and is_instance_valid(c.map):
+		var at=c.map.to_local(c.targets.pet_keeper.global_position); c.handbook.map_center=Vector2(at.x,at.z); c.handbook.map_zoom=3
+	phone.open("map")
+
+func contacts() -> Array:
+	var result=[{"key":"team","name":"队伍群聊","note":"%s 人在线"%c.game.players.size()},{"key":"notice","name":"社区值守","note":"社区通知与停供提醒"},{"key":"delivery","name":"槐荫配送","note":"订单与送达回执"}]
+	if c.five_day.enabled() and c.public.five_day.event=="D1-01":
+		result.append({"key":c.five_day.phone_intro.CONTACT,"name":"周师傅 · 通讯录","note":"103 · 网络维修"})
+	for peer in c.game.players:
+		if peer==c.game.multiplayer.get_unique_id(): continue
+		result.append({"key":"peer:"+str(peer),"name":str(c.game.roster.get(peer,{}).get("name",c.game.players[peer].name_tag)),"note":"在线 · 玩家"})
+	for message in c.services.messages:
+		if int(message.to)==0: continue
+		var peer=int(message.to) if int(message.from)==c.game.multiplayer.get_unique_id() else int(message.from)
+		var key="peer:"+str(peer)
+		if not result.any(func(item): return item.key==key): result.append({"key":key,"name":str(message.name) if int(message.from)==peer else "玩家 "+str(peer),"note":"离线"})
+	for item in c.public.get("five_day",{}).get("messages",[]):
+		var key="npc:"+str(item.from)
+		if not result.any(func(person): return person.key==key): result.append({"key":key,"name":str(item.from),"note":"短信"})
+	for friend in c.social.own.get("friends",[]):
+		var peer=int(friend.get("peer",0))
+		var key="peer:"+str(peer) if peer>0 else "friend:"+str(friend.token)
+		var note="已添加 · 在线" if friend.get("online",false) else "已添加 · 手机离线" if peer>0 else "已添加 · 离线"
+		var existing=result.filter(func(person): return person.key==key)
+		if existing.is_empty(): result.append({"key":key,"name":str(friend.name),"note":note})
+		else: existing[0].name=str(friend.name); existing[0].note=note
+	return result
+
+func cellular_store():
+	heading("蜂窝流量包", "我的零钱 "+c.social.formatted())
+	text(c.panel_body,"剩余 %s 秒 · Wi-Fi 联网时暂停消耗"%ceili(c.phone_power.cellular_remaining()),16,ACCENT)
+	if c.five_day.enabled() and c.five_day.phone_intro.current(c.public)=="repair_sms" and phone.cellular_online():
+		var next=action(c.panel_body,"联系周师傅报修",c.five_day.phone_intro.navigate.bind(phone,"repair_sms"))
+		next.name="OpenRepairChat"
+	for minutes in c.social.PACKS:
+		var pack=c.social.PACKS[minutes]; var body=card(c.panel_body,minutes+" 分钟",c.social.Accounts.money(int(pack.price)))
+		text(body,"游戏运行时按秒计费；暂停、断网和 Wi-Fi 联网期间不扣时长。",14,MUTED)
+		var b=action(body,"购买",func(): c.social.request("pack",minutes))
+		b.name="BuyDataPack_"+minutes
+		b.disabled=c.social.cents()<int(pack.price) or c.paused or c.failure or not c.phone_power.voice_online()
+
+func records():
+	var sections=["核验报告","对话与通话","回拨与资料"]
+	var rolls=line_page.Tape.available(c.public) if c.public.has("five_day") else []
+	if not rolls.is_empty(): sections.append(line_page.TAB)
+	if records_tab not in sections: records_tab="核验报告"
+	tabs(c.panel_body,sections,records_tab,func(value): records_tab=value; line_page.confirm=""; phone.open("records",false))
+	if records_tab==line_page.TAB: line_page.render(self,rolls); return
+	if records_tab=="核验报告": evidence(); return
+	if records_tab=="回拨与资料":
+		if c.five_day.enabled(): c.five_day.phone.render(self,"records")
+		else: text(c.panel_body,"现场电话的回拨记录保存在这里。",17,MUTED)
+		return
+	var entries=c.public.get("dialogue_log",[]).duplicate(); entries.reverse()
+	if not c.active: entries.append_array(c.game.state.get("dialogue_log",[]))
+	if entries.is_empty(): card(c.panel_body,"暂无记录","现场交谈与社区电话通话会自动留存。")
+	for entry in entries:
+		var body=card(c.panel_body,c.game.speech.Textbox.display_name(str(entry.speaker)),"第 %s 天"%entry.get("day",1)); text(body,str(entry.text),17)
+
+func family():
+	heading("我的家庭", "")
+	var router=card(c.panel_body,"路由器",c.phone_power.wifi_status())
+	text(router,"House Wi-Fi",18,ACCENT); action(router,"网络设置",func(): phone.settings.navigate("network"),"settings")
+	var cams=c.public.get("cameras",{})
+	var camera=card(c.panel_body,"摄像头","%s 台设备"%cams.size())
+	action(camera,"打开实时画面",phone.open.bind("monitor"),"camera")
+	var robot=c.public.get("spiderbot",{})
+	if robot.get("owned",false):
+		var bot=card(c.panel_body,"SpiderBot","已损毁" if robot.get("destroyed",false) else "已配对" if robot.get("paired",false) else "等待配对")
+		text(bot,"电量 %s%%"%roundi(float(robot.get("battery",100))),16,ACCENT); action(bot,"查看设备",phone.open.bind("spiderbot"))
+	var prep=c.public.get("five_day",{}).get("world",{}).get("preparation",{})
+	if prep.get("stock_received",false):
+		var alarm=card(c.panel_body,"独立电池警报器","正在鸣响" if prep.get("alarm_on",false) else "待机")
+		text(alarm,"电量 %s%% · %s"%[roundi(float(prep.get("alarm_energy",100))),"已通过测试" if prep.get("alarm_tested",false) else "待测试"],16,ACCENT)
+		if c.targets.has("five_fixed_alarm"): action(alarm,"定位设备",func(): c.handbook.tracked_place="five_fixed_alarm"; phone.open("map"),"map")
+func offline():
+	card(c.panel_body,"无法连接网络","连接已修好的 Wi-Fi，或使用已购买的蜂窝时长包。")
+	action(c.panel_body,"网络设置",func(): phone.settings.navigate("network"),"settings")
+
+func contacts_revision() -> int:
+	var appearances=[]
+	for p in c.game.players.values(): appearances.append([p.peer_id,p.avatar.appearance,p.home_outfit])
+	return hash([contacts(),c.services.unread,appearances])
+
+func contact_heading(parent: Control,person: Dictionary):
+	var top=row(parent); Avatar.add(top,c,str(person.key),str(person.name),48)
+	var summary=VBoxContainer.new(); summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(summary)
+	text(summary,str(person.name),20); text(summary,str(person.note),14,MUTED)
+
+func messages():
+	contact_signature=contacts_revision()
+	var selected={}
+	for person in contacts():
+		if person.key==contact: selected=person
+	if selected.is_empty():
+		for person in contacts():
+			var count=int(c.services.unread.get(person.key,0))
+			var b=action(c.panel_body,"",func(): contact=person.key; c.services.unread.erase(contact); phone.open("messages",false)); b.name=("JuxinConversation_"+str(person.key)).validate_node_name(); b.custom_minimum_size.y=90; b.tooltip_text=person.name
+			var margin=MarginContainer.new(); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); margin.offset_left=14; margin.offset_right=-14; margin.offset_top=12; margin.offset_bottom=-12; margin.mouse_filter=Control.MOUSE_FILTER_IGNORE; b.add_child(margin)
+			var top=row(margin); Avatar.add(top,c,str(person.key),str(person.name),48)
+			var summary=VBoxContainer.new(); summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(summary); text(summary,person.name,19); text(summary,person.note,13,MUTED)
+			if count>0:
+				var unread_label=text(top,str(count),15,ACCENT); unread_label.size_flags_horizontal=Control.SIZE_SHRINK_END; unread_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			for child in b.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		return
+	var right=phone.juxin.conversation_workspace()
+	chat_scroll=ScrollContainer.new(); chat_scroll.name="JuxinMessageScroll"; chat_scroll.custom_minimum_size=Vector2(0,80); chat_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; chat_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; chat_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(chat_scroll)
+	var drag=phone.juxin.Drag.new(); chat_scroll.add_child(drag); drag.setup(chat_scroll)
+	chat_body=VBoxContainer.new(); chat_body.name="JuxinMessages"; chat_body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; chat_body.add_theme_constant_override("separation",12); chat_scroll.add_child(chat_body)
+	refresh_chat()
+	if c.five_day.enabled(): c.five_day.phone_intro.compose(self,right)
+	if contact=="team" or contact.begins_with("peer:"):
+		var compose=row(right); compose.name="JuxinComposer"; compose.add_theme_constant_override("separation",8)
+		var extras=VBoxContainer.new(); extras.name="JuxinQuickReplies"; right.add_child(extras); extras.hide()
+		var toggle=action(compose,"",func(): extras.visible=not extras.visible); toggle.name="JuxinEmojiToggle"; toggle.tooltip_text="快捷语与表情"; toggle.custom_minimum_size=Vector2(44,46); toggle.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; toggle.icon=load("res://assets/ui/phone_emoji/smile.svg"); toggle.add_theme_constant_override("icon_max_width",24); toggle.toggle_mode=true
+		entry=LineEdit.new(); entry.name="PhoneMessageInput"; entry.placeholder_text="输入消息…"; entry.max_length=160; entry.custom_minimum_size.y=46; entry.size_flags_horizontal=Control.SIZE_EXPAND_FILL; entry.text=drafts.get(contact,""); compose.add_child(entry)
+		entry.text_changed.connect(func(value): drafts[contact]=value)
+		entry.text_submitted.connect(func(value): send_message(value))
+		var send=action(compose,"发送",func(): send_message(entry.text)); send.name="JuxinSend"; send.autowrap_mode=TextServer.AUTOWRAP_OFF; send.size_flags_horizontal=Control.SIZE_SHRINK_END; send.custom_minimum_size.x=64
+		entry.editable=phone.online(); send.disabled=not phone.online()
+		entry.tooltip_text="Enter 发送；私聊发给所选玩家，群聊发给在线队伍。"
+		var quick=HFlowContainer.new(); extras.add_child(quick)
+		for value in c.services.QUICK: action(quick,value,func(): send_message(value))
+		var emoji_row=HFlowContainer.new(); emoji_row.add_theme_constant_override("h_separation",8); extras.add_child(emoji_row)
+		for key in c.services.EMOJI:
+			var b=action(emoji_row,"",func(): send_message("",key)); b.icon=load("res://assets/ui/phone_emoji/"+key+".svg"); b.add_theme_constant_override("icon_max_width",30); b.custom_minimum_size=Vector2(48,44); b.tooltip_text=c.services.EMOJI[key][0]
+	elif contact=="delivery":
+		action(right,"小方，请把驿站物资送到我家门口",func(): c.request("delivery_send"),"talk")
+		text(right,"物资到门口后，在房门处按 V 签收。",14,MUTED)
+
+func send_message(value: String,emoji: String=""):
+	if value.strip_edges().is_empty() and emoji.is_empty(): return
+	pending_message=value; pending_contact=contact
+	pending_nonce=c.services.send(0 if contact=="team" else int(contact.trim_prefix("peer:")),value,emoji)
+	# Keep the draft until an authoritative delivery acknowledges it.
+
+func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: int=0):
+	var line=row(chat_body)
+	line.name="JuxinMessageRow"; line.add_theme_constant_override("separation",8)
+	var key="peer:"+str(peer) if peer>0 else contact
+	if not own: Avatar.add(line,c,key,speaker,38)
+	var column=VBoxContainer.new(); column.size_flags_horizontal=Control.SIZE_EXPAND_FILL; column.add_theme_constant_override("separation",4); line.add_child(column)
+	var stamp=text(column,speaker if contact=="team" else speaker.get_slice(" · ",speaker.get_slice_count(" · ")-1) if speaker.contains(" · ") else speaker,12,MUTED)
+	stamp.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT if own else HORIZONTAL_ALIGNMENT_LEFT
+	var frame=PanelContainer.new(); frame.name="JuxinMessageBubble"; frame.size_flags_horizontal=Control.SIZE_EXPAND_FILL; column.add_child(frame)
+	var style=StyleBoxFlat.new(); style.bg_color=Color("#694b40") if own else Color("#303136"); style.set_corner_radius_all(16); style.set_content_margin_all(12); frame.add_theme_stylebox_override("panel",style)
+	var node=VBoxContainer.new(); node.add_theme_constant_override("separation",6); frame.add_child(node)
+	if not body.is_empty(): text(node,body,18)
+	if c.services.EMOJI.has(emoji):
+		var icon=TextureRect.new(); icon.texture=load("res://assets/ui/phone_emoji/"+emoji+".svg"); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.custom_minimum_size=Vector2(50,50); icon.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; node.add_child(icon)
+	if own: Avatar.add(line,c,key,speaker,38)
+
+func refresh_chat():
+	if not is_instance_valid(chat_body): return
+	var at_bottom=chat_scroll.scroll_vertical>=chat_scroll.get_v_scroll_bar().max_value-chat_scroll.get_v_scroll_bar().page-12
+	for child in chat_body.get_children(): chat_body.remove_child(child); child.queue_free()
+	if contact=="notice":
+		var messages=c.public.get("five_day",{}).get("messages",[])
+		for item in messages: bubble(str(item.from)+" · "+str(item.time),str(item.text))
+		c.services.notifications.mark_npc_sms_read(messages)
+	elif contact=="delivery":
+		for order in c.public.get("phone_orders",[]): bubble("槐荫配送",Catalog.title(order.item)+" ×1\n"+c.Delivery.status(order)+" · 实付 ¥%s"%order.price)
+	elif contact.begins_with("npc:"):
+		if c.five_day.enabled() and contact==c.five_day.phone_intro.CONTACT and c.public.five_day.branches.get("repair_sms_sent",false):
+			bubble("你",c.five_day.phone_intro.REPORT,"",true)
+		var messages=c.public.get("five_day",{}).get("messages",[]).filter(func(item): return str(item.from)==contact.trim_prefix("npc:"))
+		for item in messages: bubble(str(item.from)+" · "+str(item.time),str(item.text))
+		c.services.notifications.mark_npc_sms_read(messages)
+		if c.five_day.enabled() and c.public.five_day.event=="D1-02" and not c.public.five_day.done.has("sms") and contact=="npc:张阿姨 · 通讯录":
+			c.request.call_deferred("five_sms_read","D1-02/sms","phone")
+	else:
+		var self_id=c.game.multiplayer.get_unique_id(); var peer=int(contact.trim_prefix("peer:")) if contact!="team" else 0
+		for item in c.services.messages:
+			if contact=="team" and int(item.to)!=0: continue
+			if contact!="team" and not (int(item.to)!=0 and peer in [int(item.from),int(item.to)]): continue
+			var own=int(item.from)==self_id
+			bubble(("你" if own else str(item.name))+" · "+str(item.time),str(item.body),str(item.emoji),own,int(item.from))
+			if own and int(item.get("nonce",0))==pending_nonce and pending_contact==contact and not pending_message.is_empty() and c.services.error.is_empty():
+				if drafts.get(contact,"")==pending_message: drafts[contact]=""
+				if is_instance_valid(entry) and entry.text==pending_message: entry.text=""
+				pending_message=""
+	if chat_body.get_child_count()==0: text(chat_body,"暂无消息，向对方打个招呼吧。",17,MUTED)
+	if not c.services.error.is_empty(): text(chat_body,c.services.error,15,Color("f3bf85"))
+	chat_revision=c.services.revision
+	if at_bottom: scroll_chat.call_deferred(chat_scroll)
+
+func scroll_chat(scroll: ScrollContainer):
+	await c.get_tree().process_frame
+	if is_instance_valid(scroll): scroll.scroll_vertical=int(scroll.get_v_scroll_bar().max_value)
+
+func evidence():
+	var facts=c.services.facts()
+	heading("核验报告", "%s 条线索 · 以独立来源核验身份"%facts.size())
+	text(c.panel_body,"姓名与门牌来自住户登记。证据中的冲突需要你判断。",14,MUTED)
+	if facts.is_empty(): card(c.panel_body,"尚无核验材料","询问来访者、回拨值守电话或请保安核对记录。"); return
+	var keys=facts.keys(); keys.reverse()
+	for key in keys:
+		var fact=facts[key]; var person=int(fact.get("person",-1))
+		if person<0 and str(key).begins_with("resident_"): person=int(str(key).get_slice("_",1))
+		var identity=c.State.RESIDENTS[person][0] if person in range(6) else str(fact.source)
+		var body=card(c.panel_body); var top=row(body)
+		preload("res://scripts/campaign/person_portrait.gd").add(top,preload("res://scripts/campaign/person_portrait.gd").skin_for(identity),66)
+		var summary=VBoxContainer.new(); summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(summary)
+		var fact_title=text(summary,identity.get_slice(" · ",0),23)
+		if str(key).begins_with("rule:"): preload("res://scripts/horror_typography.gd").apply(fact_title)
+		text(summary,"门牌 / "+identity.get_slice(" · ",1) if identity.contains(" · ") else "公共来源",15,ACCENT)
+		text(summary,"第 %s 天 · %s"%[fact.day,fact.source],13,MUTED)
+		var fact_body=text(body,str(fact.text),18)
+		if str(key).begins_with("rule:"): preload("res://scripts/horror_typography.gd").apply(fact_body)
+		if c.services.photos.has(key):
+			action(body,"展开现场附图" if selected_fact!=key else "收起现场附图",func(): selected_fact="" if selected_fact==key else key; phone.open("evidence",false))
+			if selected_fact==key:
+				var photo=c.services.photo(key)
+				if photo!=null:
+					var frame=TextureRect.new(); frame.texture=photo; frame.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; frame.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; frame.custom_minimum_size.y=210; body.add_child(frame)

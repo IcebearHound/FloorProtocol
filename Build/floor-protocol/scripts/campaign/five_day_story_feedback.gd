@@ -1,0 +1,133 @@
+extends RefCounted
+## Authored event/task routing. No punctuation or keyword-based speech guessing.
+const Sequences=preload("res://scripts/dialogue/story_speech_sequence.gd")
+const SPOKEN={
+	"D1-01/ask":[["周师傅","家里有人吧？修网的，老周。住一〇三那个。物业说你这儿连不上。"]],
+	"D1-01/pliers_request":[["周师傅","扣子断了，卡不住了。换个头就行。钳子递我一下……一〇一昨晚有人说抄表，她没敢开门。我赶下去时楼道已经空了。"]],
+	"D1-01/network":[["周师傅","行了。有事再找我。"]],
+	"D1-02/parcel":[["驿站快递员","取件码对，101面单。箱子有点大，你用两只手抱好。"]],
+	"D1-02/question":[["张阿姨？","回来了呀。来，阿姨给你开门。拿回来啦？放我家，进来喝杯茶，歇会儿。"]],
+	"D1-02/pressure":[["玩家","短信不是让我放我家？"],["张阿姨？","都到这儿了，还搬回去干什么？给我吧。"]],
+	"D1-02/excuse":[["张阿姨？","有什么急事？喝口水再走……那你一会儿过来啊。"]],
+	"D1-02/private_call":[["张阿姨 · 原号码","拿到了？先放你那儿啊，我今天肯定回不来。"]],
+	"D1-03/ask":[["张阿姨？","是我。你拿回来那个快递，给我吧。我都过来了。开一下门，就拿个东西。"]],
+	"D1-04/incoming":[["社区值班员","喂，张阿姨让你帮忙拿快递，是吧？我是社区值班的。家里人都在吧？有没有伤着？你用原来存的那个号，挂了打过来，今天我值班。"]],
+	"D1-04/callback":[["社区值班员","张阿姨还在城西。那边有她的登记，我刚跟她通完电话，人没回来。没有摄像头的话装两个吧，一个照门口，一个照侧边窗户。"]],
+	"D1-05/flashlight":[["许店长","电池装好了，你按一下。"]],
+	"D1-05/flashlight_lit":[["许店长","别照我眼睛。对，就这个。"]],
+	"D1-05/refuse":[["许店长","你先把东西举高。"]],
+	"D1-05/paper_map":[["许店长","认得回去的路吧？这个拿着。"]],
+	"D2-01/delivery_spoken":[["真实快递员",Sequences.COURIER[2].text]],
+	"D2-01/label":[["快递员？","箱子是借的。隔着门哪看得清，你开一下。"]],
+	"D2-02/ticket":[["洗衣房管理员","票给你，4号。外套放自助机，帆布就在旁边干衣机里。"]],
+	"D2-02/load":[["玩家","帆布我等机器停了再取。"]],
+	"D2-02/machine_stop":[["员工间内 · 未核验的声音","洗好了，进来拿吧。"],["洗衣房管理员","谁在里面？"]],
+	"D2-02/echo":[["员工间内 · 未核验的声音","你的衣服在这儿，进来拿。帆布我等机器停了再取。"]],
+	"D2-02/wedge":[["洗衣房管理员","听见声音，也先看看人在哪儿。"]],
+	"D2-03/register":[["加油站值班员","应急电源给你们留着。先帮我把外头那箱移到窗口旁。价牌屏坏了，那上面的数不对。"]],
+	"D2-03/cart":[["检修位 · 未核验的声音","这儿漏了！来个人！"],["加油站值班员","等会儿，那边谁在？"],["旧对讲器 · 未核验的声音","这儿漏了！来个人！"]],
+	"D2-03/tag":[["加油站值班员","电都拔了啊。"]],
+	"D2-03/power":[["加油站值班员","回去先充满。带手机、摄像头够了，大电器带不动啊。"]],
+	"D2-04/call":[["周师傅 · 电话指导","灯又坏了。我这边还没弄完，走不开。换的东西都在维修箱里，你到了给我打电话，我跟你说怎么弄。"]],
+	"D2-04/isolate":[["周师傅 · 电话指导","等它亮了再拆。"]],
+	"D2-04/module":[["周师傅 · 电话指导","对，卡扣往你这边扳。"]],
+	"D2-04/light":[["周师傅 · 电话指导","亮了吗？"]],
+	"D2-04/chase_call":[["玩家","有人追我！"],["周师傅 · 电话指导","怎么了？喂？往便利店跑！到大路上去！"]],
+	"D2-04/escape":[["周师傅 · 电话指导","人都出来了吗？先回家。四处门都检查一下，我把要修的位置发给你。"]],
+	"D3-01/ask":[["医院后勤","来领社区预约的干净帆布。领取单 H03-17……证件淋湿了。你打总机转护士站，林护士知道，我等着。"]],
+	"D3-01/hospital":[["林护士 · 医院内线","今天在征集帆布，H03-17 是我们派出的后勤人员。他早上帮忙搬伤员，衣服还没来得及换。你们方便捐的话放门外就行。"]],
+	"D3-01/donate":[["医院后勤","谢谢，我退到小路上，你放门外就好。"]],
+	"D3-01/close":[["林护士 · 原频道","方便的话帮我们送一箱社区留下的密封用品，医院洁净桌这边正等着。"]],
+	"D3-01/decline":[["医院后勤","没关系，我问问下一家。"],["林护士 · 原频道","方便的话帮我们送一箱社区留下的密封用品，医院洁净桌这边正等着。"]],
+	"D3-02/trolley":[["林护士","放这张桌子。那边别放，脏的还没收。谢了，正等这个。有抓伤的，也有自己摔的。你往边上让让，车要过。"]],
+	"D3-02/lane":[["林护士","被咬了会怎样还不知道，现在都先留院观察。"]],
+	"D3-02/wheelchair":[["轮椅病人","护士，我老婆找着没有？她知不知道我在这儿？"],["林护士","先把门拉上。"]],
+	"D3-02/extension":[["内线护士","病人的妻子在另一隔离区，正在接受观察，没有到这扇门外来。"]],
+	"D3-02/record":[["林护士","要是真伤着了，记一下几点。送来时给我们看。"]],
+	"D3-02/kit":[["林护士","这个带上。里面有张卡，怎么用都画着，别扔。这包是给住户备的，你拿着。"]],
+	"D3-03/gather":[["披萨店主","坐吧，趁热吃。今天这些总得分掉。"]],
+	"D3-03/pack":[["披萨店主","明天不开门了，这些带回去。你慢慢说，谁进去了？"]],
+	"D3-03/window":[["社区广播","附近居民尽快返回小区，从东侧折叠门进入。"]],
+	"D3-04/survivor":[["幸存居民","救助队里有几个声音和熟人一模一样，围栏就是这样开的……"]],
+	"D3-05/weakness":[["周师傅 · 照片回访","玻璃旁边也得挡一下，从这儿能伸手进去。"]],
+	"D3-05/release":[["周师傅 · 照片回访","外头那锁，罩子都烂了，得换。"]],
+	"D4-01/ask":[["工作人员？","社区入户检查，旧通告还在这儿。"],["邻居？","都是一个小区的，我认识他。"],["登记员？","给谁打电话？我们就是社区来的，后面还有好多家。"]],
+	"D4-01/callback":[["社区值班员","今天只做室外巡查，没有入户工单。你说的这三个人，不是我们派过去的。"]],
+	"D4-02/route":[["社区值班员","早上的三名来人已经离开。饭店、便利店和驿站这条有限路线可通行，办好就回家。主折叠门保持关闭，巡查已开放南侧人行门，夜间收回。现货当天自取，外地订单明早才到。"]],
+	"D4-02/pickup":[["驿站员","设备都在这儿，单子对一下。封窗的木条也装好了。检修工具箱在车库西侧，沿导索能送到井口。"]],
+	"E-02/receiver_stop":[["槐荫站接应员","先别过线。你们几个人？"]],
+	"E-02/receiver_id":[["槐荫站接应员","槐荫站接应组。这是证件，编号在下面。"]],
+	"E-02/receiver_wait":[["槐荫站接应员","好，你对。后面的人也都站到灯下来。"]],
+	"E-02/train_pa":[["车内广播","本次列车开往 SAFE-07 安全区。请各位坐稳，行李放在座位下。需要医护人员帮助的乘客，请举手示意。"]]
+}
+const MIXED_ACTIVITY={
+	"D1-02/threshold":"杯子里没有水。门后的脚步正在靠近。",
+	"D1-02/enter":"", # Genuine contact owns the original notice, not task commitment.
+	"D1-02/private_call":"原通讯录拨通；面前的人没有接听，电话里是真张阿姨。",
+	"D1-05/bag":"灯光照清了店外顾客手中的两节散装电池，没有手电筒。",
+	"D1-05/receipt":"许店长翻出当日收银记录。",
+	"D1-05/refuse":"店外的人看向玩家，离开窗前并沿街走远。",
+	"D1-05/paper_map":"纸质街区简图已收入随身记录，手机没电也可查看。",
+	"D2-01/label":"旧食品面单：速冻披萨。",
+	"D2-02/ticket":"取衣票：4号自助机，无员工间领取流程。",
+	"D2-02/load":"4号机器开始最后一段运转。",
+	"D2-02/admin":"真管理员始终在柜台旁，员工间同时传来相同声音。",
+	"D2-02/voice":"员工间复述了先前在公共区说过的话。",
+	"D2-02/wedge":"帆布与门楔已带出。洗衣房内传来一声拖动。",
+	"D2-03/cart":"电源箱已移到窗口旁，检修位与旧对讲器传来求助声。",
+	"D2-03/tag":"对讲支路标签显示已断开，接头断开，指示灯熄灭。",
+	"D2-03/power":"已领取电源、测试器和备用固定带。",
+	"D2-04/call":"手机地图已标记便利店东侧巷道。",
+	"D2-04/isolate":"测试器确认断路，许可指示亮起。",
+	"D2-04/module":"封装快拆模块接口匹配，卡扣已锁定。",
+	"D2-04/light":"第一盏灯亮起。",
+	"D2-04/escape":"全队脱险；前门、后门、车库卷帘门和室内小门待检查。",
+	"D3-01/close":"后勤人员上前领取门外帆布。",
+	"D3-02/lane":"急救床已通过大厅通道。",
+	"D3-02/wheelchair":"轮椅进入隔离门内，门外随即出现相同询问声。",
+	"D3-02/record":"护士翻到记录页，示范记录受伤时间。",
+	"D3-02/kit":"应急医疗包、图示卡与护士站频道已收入随身记录。",
+	"D3-03/pack":"留餐已装袋；每名在场玩家一份披萨，放入共享库存。",
+	"D3-03/window":"东侧街口的人群从营地方向跑来。",
+	"D3-04/survivor":"跌倒居民已扶起，沿撤退路线跑向小区。",
+	"D3-05/weakness":"后门玻璃旁锁扣可从缺口触及，明日补板。",
+	"D3-05/release":"车库外部释放机构旧锁罩失去保护，明日更换。"
+}
+const SOURCES={
+	"周师傅":["actor","repair"],"张阿姨？":["actor","aunt"],
+	"驿站快递员":["node","parcel_courier"],"张阿姨 · 原号码":["phone","phone"],
+	"物业值班员 · 原号码":["phone","phone"],"社区值班员":["phone","phone"],
+	"许店长":["node","shop_staff"],"店外顾客？":["actor","shop_customer"],
+	"快递员？":["actor","fake_courier"],"真实快递员":["actor","real_courier"],"快递站 · 原号码":["phone","phone"],
+	"洗衣房管理员":["actor","laundry_admin"],"员工间内 · 未核验的声音":["device","five_laundry_back"],"玩家":["player","operator"],
+	"加油站值班员":["actor","fuel_staff"],"检修位 · 未核验的声音":["site","fuel_inspection"],"旧对讲器 · 未核验的声音":["device","fuel_intercom"],
+	"周师傅 · 电话指导":["phone","phone"],"周师傅 · 照片回访":["phone","phone"],
+	"医院后勤":["actor","hospital_logistics"],"林护士 · 医院内线":["phone","phone"],"林护士 · 原频道":["phone","phone"],
+	"林护士":["node","clinic_nurse"],"轮椅病人":["node","clinic_patient"],"内线护士":["phone","five_medical_phone"],
+	"披萨店主":["node","pizza_host"],"社区广播":["device","pizza_radio"],"幸存居民":["actor","camp_survivor"],
+	"槐荫站接应员":["actor","evac_receiver"],"车内广播":["device","train_pa"],
+	"工作人员？":["actor","group_0"],"邻居？":["actor","group_2"],"登记员？":["actor","group_1"],"驿站员":["node","parcel_courier"]
+}
+static func handles(event: String,task: String="") -> bool:
+	return event.begins_with("D1-") or event.begins_with("D2-") or event.begins_with("D3-") or event.begins_with("D4-") or event=="E-02" and task in ["receiver_stop","receiver_id","receiver_wait","train_pa"]
+
+static func record(model,event: String,task: String,narrative: String,who: Dictionary,station: String) -> Dictionary:
+	var key=event+"/"+task
+	if key in ["D1-04/incoming","D1-04/callback"]: return {"activity":"","speech":[]}
+	var speech=SPOKEN.get(key,[])
+	if key=="D1-03/ask" and model.data.five_day.branches.get("aunt_exposed",false): speech=[["张阿姨？","东西给我。"]]
+	# Keep the true per-campaign identifier in the utterance and evidence.
+	if key=="D1-01/slip": speech=[["周师傅",Sequences.sentence("repair_slip",str(model.data.five_day.codes.repair))]]
+	if key=="D1-01/callback": speech=[["物业值班员 · 原号码",Sequences.sentence("repair_callback",str(model.data.five_day.codes.repair))]]
+	# These existing bodies contain only the authored utterance, including the
+	# current order suffix. Their routing is explicit rather than text-derived.
+	var courier_speakers={"D2-01/ask":"快递员？","D2-01/station":"快递站 · 原号码"}
+	if courier_speakers.has(key): speech=[[courier_speakers[key],narrative]]
+	var activity=str(MIXED_ACTIVITY.get(key,"" if not speech.is_empty() else narrative))
+	if not activity.is_empty(): model.record_activity("现场记录",activity,int(who.id),station)
+	for line in speech:
+		var source=SOURCES.get(str(line[0]),[])
+		assert(source.size()==2,"Authored speech needs an explicit source: "+str(line[0]))
+		var actor=0 if str(line[0]) in ["社区广播","车内广播","槐荫站接应员"] or key=="D2-01/delivery_spoken" else int(who.id)
+		model.record_dialogue(str(line[0]),str(line[1]),actor,station,str(source[0]),str(source[1]))
+	return {"activity":activity,"speech":speech}

@@ -1,0 +1,434 @@
+extends RefCounted
+## SAFE-07 uses ordinary E interactions. Host work is interruptible, personal
+## care is token-owned, and only physically settled peers enter the sleep shot.
+const CounterService=preload("res://scripts/campaign/safe07_counter_service.gd")
+const VERSION=1
+const BED_KEYS=["sleep","safe_bed_1","safe_bed_2","safe_bed_3","safe_bed_4","safe_bed_5","safe_bed_6","safe_bed_7"]
+const BED_POINTS=[Vector3(-8,.82,-4.7),Vector3(-5.4,.82,-4.7),Vector3(6,.82,-4.7),Vector3(8.6,.82,-4.7),Vector3(-8,.82,-6.9),Vector3(-5.4,.82,-6.9),Vector3(6,.82,-6.9),Vector3(8.6,.82,-6.9)]
+const DOORS=["safe_room_left","safe_room_right"]
+const DURATIONS={"register":2.4,"medical":4.8,"take":1.0,"eat":3.4}
+const LINES={
+	"register":["接待员","把清单副联放在桌上，我念一遍，你对一下姓名和物件。"],
+	"medical":["陈医生","手臂伸过来。伤口在哪里？我先看一下，再换干净的敷料。"],
+	"take":["配餐员","给，热的，小心烫。配餐单收着，明早还按这张核对。"],
+	"medical_routine":["陈医生","来，站近一点。先做个常规检查，哪里不舒服就跟我说。"],
+	"medical_routine_done":["陈医生","体检结束了，今晚好好休息。我明早八点到九点在隔离区复诊，公共区有事找林护士。"],
+	"medical_done":["陈医生","伤口处理好了，今晚好好休息。我明早八点到九点在隔离区复诊，公共区有事找林护士。"]
+}
+var c
+var map_id=0
+var work={}
+var ready={}
+var bowls={}
+var serving_bowls=[]
+var actors={}
+var actor_serials={}
+var fittings
+var counters: Node3D
+var pending_serving={}
+
+static func export_lines() -> Array:
+	var result=[]
+	for line in LINES.values(): result.append({"speaker":line[0],"text":line[1]})
+	return result
+
+func enabled() -> bool:
+	return c!=null and c.active and c.map_kind=="intake" and c.public.get("stage","") in ["intake","safe_night","morning"]
+
+static func valid(data: Dictionary) -> bool:
+	if not data.has("safe07"): return true
+	var s=data.safe07
+	if not s is Dictionary or s.get("version")!=VERSION: return false
+	if not s.get("profiles") is Dictionary or s.profiles.size()>256: return false
+	if not s.get("live") is Dictionary or s.live.size()>8: return false
+	if not s.get("activities") is Dictionary or s.activities.size()>8: return false
+	var legacy=s.get("legacy",{})
+	if not legacy is Dictionary: return false
+	for field in ["register","medical","meal"]:
+		if not legacy.get(field) is bool: return false
+	for token in s.profiles:
+		if not token is String or token.length()!=64: return false
+		var row=s.profiles[token]
+		if not row is Dictionary: return false
+		for field in ["register","medical","meal_taken","meal"]:
+			if not row.get(field) is bool: return false
+		if row.meal and not row.meal_taken: return false
+		if not row.get("bed") is int and not row.get("bed") is float: return false
+		if float(row.get("bed"))!=floor(float(row.get("bed"))) or row.get("bed")<-1 or row.get("bed")>7: return false
+		var injury=row.get("injury",{})
+		if not injury is Dictionary: return false
+		for field in ["before","after"]:
+			var health=injury.get(field,0)
+			if not (health is int or health is float) or not is_finite(float(health)) or health<0 or health>160: return false
+		if not injury.get("arrival_record",{}) is Dictionary: return false
+		var examined=injury.get("examined_at",0)
+		if not (examined is int or examined is float) or not is_finite(float(examined)) or examined<0: return false
+	var slots={}
+	for peer in s.live:
+		if not peer is String or not peer.is_valid_int() or int(peer)<1: return false
+		var row=s.live[peer]
+		if not row is Dictionary: return false
+		for field in ["register","medical","meal_taken","meal","ready"]:
+			if not row.get(field) is bool: return false
+		var bed=row.get("bed")
+		if not (bed is int or bed is float) or not is_finite(float(bed)) or bed!=floor(float(bed)) or bed<0 or bed>7 or slots.has(int(bed)): return false
+		slots[int(bed)]=true
+	for peer in s.activities:
+		if not peer is String or not peer.is_valid_int() or int(peer)<1: return false
+		var task=s.activities[peer]
+		if not task is Dictionary: return false
+		var action=task.get("action","")
+		if action not in DURATIONS or task.get("station","")!={"register":"register","medical":"medical","take":"meal","eat":"safe_meal_table"}[action]: return false
+		var started=task.get("started")
+		if not (started is int or started is float) or not is_finite(float(started)) or started<0: return false
+	var scene=data.get("sleep_scene",{})
+	if scene is Dictionary and scene.has("safe07_points"):
+		var points=scene.safe07_points
+		if not points is Dictionary or points.size()>8: return false
+		for peer in points:
+			if not peer is String or not peer.is_valid_int() or int(peer)<1: return false
+			var at=points[peer]
+			if not at is Array or at.size()!=3: return false
+			for coordinate in at:
+				if not (coordinate is int or coordinate is float) or not is_finite(float(coordinate)): return false
+		for field in ["started","serial","duration"]:
+			var number=scene.get(field)
+			if not (number is int or number is float) or not is_finite(float(number)) or number<0: return false
+		if scene.duration>10 or scene.get("nightmare")!=false: return false
+	return true
+
+func reset():
+	if is_instance_valid(fittings): fittings.queue_free()
+	fittings=null
+	if is_instance_valid(counters): counters.queue_free()
+	counters=null; pending_serving.clear()
+	for dish in bowls.values()+serving_bowls:
+		if is_instance_valid(dish): dish.queue_free()
+	map_id=0; work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); actor_serials.clear()
+
+func setup(chapter):
+	c=chapter
+	if not enabled() or not is_instance_valid(c.map): return
+	if map_id==c.map.get_instance_id(): return
+	map_id=c.map.get_instance_id(); work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); actor_serials.clear()
+	for actor in c.map.get_children():
+		if actor.has_meta("resident_index"): actors[int(actor.get_meta("resident_index"))]=actor
+	if c.game.authority:
+		migrate()
+		c.model.data.safe07.activities={}; c.model.data.safe07.live={}
+		# Saved peer ids and camera positions are not valid consent in a new
+		# session. The completed safe stage survives; everyone settles again.
+		if c.model.data.get("sleep_scene",{}).has("safe07_points"): c.model.data.erase("sleep_scene")
+		# The initial room doors start open. Existing night saves resume with
+		# the doors closed but require fresh personal bed consent after loading.
+		for door in DOORS:
+			if not c.model.data.flags.has(door+"_open"):
+				c.model.data.flags[door+"_open"]=c.model.data.stage=="intake"
+				c.model.data.flags[door+"_angle"]=PI*.5 if c.model.data.stage=="intake" else 0.0
+		refresh_live()
+		c.public=c.model.public_view()
+	fittings=preload("res://scripts/campaign/safe07_fittings.gd").new()
+	c.map.add_child(fittings); fittings.install(c)
+	counters=CounterService.new(); c.map.add_child(counters); counters.setup(actors)
+	pending_serving.clear()
+	for slot in range(8):
+		var dish=bowl(); c.map.add_child(dish); dish.position=rack_position(slot); serving_bowls.append(dish)
+
+func migrate():
+	if c.model.data.has("safe07"): return
+	# Legacy checkpoint completion is preserved; new arrivals have no such
+	# flags and must sign, be examined, collect a bowl, and eat it in person.
+	var flags=c.model.data.flags
+	c.model.data["safe07"]={"version":VERSION,"profiles":{},"live":{},"activities":{},"legacy":{"register":bool(flags.get("register",false)),"medical":bool(flags.get("medical",false)),"meal":bool(flags.get("meal",false))}}
+
+func token(id: int) -> String:
+	return str(c.member_tokens.get(id,"")) if c.game.players.has(id) else ""
+
+func profile(id: int) -> Dictionary:
+	var stable=token(id)
+	if stable.length()!=64: return {}
+	var s=c.model.data.safe07
+	if not s.profiles.has(stable):
+		var legacy=s.legacy
+		s.profiles[stable]={"register":legacy.register,"medical":legacy.medical,"meal_taken":legacy.meal,"meal":legacy.meal,"bed":-1,"injury":{}}
+	return s.profiles[stable]
+
+func live_row(id: int) -> Dictionary:
+	return c.public.get("safe07",{}).get("live",{}).get(str(id),{})
+
+func refresh_live() -> bool:
+	var s=c.model.data.safe07; var previous=s.live.duplicate(true); var claimed={}; var next={}
+	var ids=c.game.players.keys(); ids.sort()
+	for id in ids:
+		var row=profile(id)
+		if row.is_empty(): continue
+		var bed=int(row.bed)
+		if bed<0 or claimed.has(bed):
+			bed=-1
+			for slot in range(8):
+				if not claimed.has(slot): bed=slot; break
+		if bed<0: continue
+		claimed[bed]=true; row.bed=bed
+		next[str(id)]={"register":row.register,"medical":row.medical,"meal_taken":row.meal_taken,"meal":row.meal,"bed":bed,"ready":ready.has(id)}
+	s.live=next
+	if c.model.data.stage=="intake":
+		for field in ["register","medical","meal"]:
+			c.model.data.flags[field]=not next.is_empty() and next.values().all(func(row):return row[field])
+	return previous!=next
+
+func owns_station(action: String,station: String) -> bool:
+	return {"register":"register","medical":"medical","take":"meal","eat":"safe_meal_table"}.get(action,"")==station or action=="bed" and station in BED_KEYS
+
+func operable(id: int,station: String,range_limit: float=2.0) -> bool:
+	if not enabled() or c.paused or c.failure or not c.game.players.has(id): return false
+	if token(id).length()!=64 or not c.targets.has(station): return false
+	if id!=1 and not c.ready_peers.has(id): return false
+	var p=c.game.players[id]
+	if p.downed or p.captured or p.hidden or p.traversing or p.lift_riding or p.revive_target!=0 or p.health<=0: return false
+	return c.targets[station].is_visible_in_tree() and c.Reach.accessible(p,c.targets[station],range_limit)
+
+func handles(action: String) -> bool:
+	return enabled() and action in ["safe07","intake","sleep","wake"]
+
+func perform(id: int,action: String,value: String,station: String):
+	if not c.game.authority: return
+	if action!="safe07":
+		c.send_message(id,"请在接待台、医务台、餐桌和床边亲手办理。"); return
+	if c.model.data.stage=="morning" or not owns_station(value,station) or not operable(id,station): return
+	refresh_live()
+	var row=profile(id)
+	if row.is_empty(): return
+	if work.has(id): return
+	if value in ["register","medical","take"] and work.values().any(func(task):return task.station==station):
+		c.send_message(id,"医护正在照看同伴，稍等一下。" if value=="medical" else "工作人员正在接待同伴，稍等一下。"); return
+	if value=="bed": settle(id,station); return
+	if c.model.data.stage!="intake": return
+	if value=="register" and row.register: c.send_message(id,"接待员：登记副联在你手里，去陈医生那里检查一下。"); return
+	if value!="register" and not row.register: c.send_message(id,"先到接待员那里核对保管清单。"); return
+	if value=="medical" and row.medical: c.send_message(id,"陈医生：体检结束，去领一碗热饭吧。"); return
+	if value in ["take","eat"] and not row.medical: c.send_message(id,"配餐员：先接受陈医生检查，饭给你留着。"); return
+	if value=="take":
+		if row.meal_taken: c.send_message(id,"配餐员：你那一份已经领过了，端到餐桌上慢慢吃。"); return
+	if value=="eat" and (not row.meal_taken or row.meal):
+		c.send_message(id,"先到配餐员面前领热饭。" if not row.meal_taken else "热饭吃完了，回寝室休息吧。"); return
+	if c.Household.carrying(c.model.data,id): c.send_message(id,"先把手中的东西放下。"); return
+	work[id]={"token":token(id),"action":value,"station":station,"elapsed":0.0,"position":c.game.players[id].global_position}
+	c.model.data.safe07.activities[str(id)]={"action":value,"station":station,"started":float(c.model.data.total_time)}
+	var speech=value
+	if value=="medical" and CounterService.record_for(c.model.data,token(id)).is_empty():
+		speech="medical_routine"
+	if LINES.has(speech): say(id,LINES[speech][0],LINES[speech][1],station)
+	commit()
+
+func finish_work(id: int,task: Dictionary):
+	var row=profile(id); var p=c.game.players[id]
+	match task.action:
+		"register":
+			row.register=true
+			preload("res://scripts/campaign/night_line.gd").register(c.model)
+			if c.model.flag("convoy_relief_credit") and not c.model.flag("convoy_credit_claimed"):
+				c.model.data.custody.aid=int(c.model.data.custody.get("aid",0))+1; c.model.data.flags.convoy_credit_claimed=true
+			c.model.fact("receipt","SAFE-07 接待","登记号 S-%s；已签名者的 B-07 保管清单可取回。陈医生当班，南侧是备用维护出口。"%c.model.data.code)
+			say(id,"接待员",preload("res://scripts/dialogue/story_speech_sequence.gd").sentence("safe07_registration",str(c.model.data.code)),"register")
+		"medical":
+			var injury=c.model.data.get("five_day",{}).get("injury",{}).duplicate(true)
+			if str(injury.get("token",""))!=token(id): injury={}
+			var before=float(p.health)
+			row.injury={"before":before,"after":p.max_health(),"arrival_record":injury,"examined_at":float(c.model.data.total_time)}
+			p.health=p.max_health(); p.stamina=p.max_stamina(); c.vitals.remember(p); row.medical=true
+			c.model.fact("medic","陈医生 / 体检签名","陈医生已完成体检；明日 08:00–09:00 在隔离区复诊，公共区由林护士负责。")
+			var summary=LINES.medical_routine_done if CounterService.record_for(c.model.data,token(id)).is_empty() else LINES.medical_done
+			say(id,summary[0],summary[1],"medical")
+		"take": row.meal_taken=true
+		"eat":
+			row.meal=true
+			var n=c.Nutrition.state(c.model.data,id)
+			n.hunger=minf(100,float(n.hunger)+55); n.hydration=minf(100,float(n.hydration)+45)
+			p.health=minf(p.max_health(),p.health+12); p.stamina=p.max_stamina(); c.vitals.remember(p)
+			c.model.fact("meal","餐厅配餐单","本批 12 人，含你们与转运邻居。领取热饭时收下的配餐单，明早凭同批名单核对。寝室由独立门禁守护。")
+			c.send_message(id,"热饭吃完，身上暖和了。配餐单已经收好。"); c.game.sound.spatial("cloth",p.global_position,-27)
+
+func say(id: int,speaker: String,text: String,station: String):
+	c.model.record_dialogue(speaker,text,id,station)
+
+func commit():
+	refresh_live()
+	c.model.data.revision=int(c.model.data.get("revision",0))+1
+	c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
+
+func room_for(bed: int) -> String:
+	return "safe_room_left" if bed in [0,1,4,5] else "safe_room_right"
+
+func inside_room(p,bed: int) -> bool:
+	var at=c.map.to_local(p.global_position)
+	return absf(at.y)<.65 and at.z< -2.25 and at.z> -7.85 and (at.x> -10.65 and at.x< -3.25 if room_for(bed)=="safe_room_left" else at.x>3.25 and at.x<10.65)
+
+func door_closed(door: String) -> bool:
+	var pivot=c.door_pivot(door)
+	return is_instance_valid(pivot) and not c.model.flag(door+"_open") and absf(pivot.rotation.y)<.06
+
+func settle(id: int,station: String):
+	var row=profile(id); var bed=int(row.bed)
+	if bed<0 or station!=BED_KEYS[bed]: c.send_message(id,"这张床留给同伴，你的床在另一侧。"); return
+	if not row.register or not row.medical or not row.meal: c.send_message(id,"先核对清单、检查伤口并吃过热饭，再安心睡觉。"); return
+	if not inside_room(c.game.players[id],bed): return
+	if not door_closed(room_for(bed)): c.send_message(id,"先亲手关好寝室门，再上床休息。"); return
+	if ready.has(id): ready.erase(id); c.send_message(id,"你暂时起身，床还留着。")
+	else: ready[id]={"token":token(id),"bed":bed}; c.send_message(id,"你在自己的床边安顿好，等同伴一起休息。")
+	commit()
+
+func door_changed(id: int,key: String):
+	if not enabled() or key not in DOORS or not c.game.authority: return
+	for peer in ready.keys():
+		if room_for(int(ready[peer].bed))==key: ready.erase(peer)
+	commit()
+
+func begin_sleep():
+	var points={}
+	for id in c.game.players:
+		var bed=int(profile(id).bed); var at=c.map.to_global(BED_POINTS[bed])
+		points[str(id)]=[at.x,at.y,at.z]
+	# This is the sole legacy stage transition. All individual care, physical
+	# door closure and fresh bed consent have already passed the host checks.
+	if c.model.data.stage=="intake": c.model.act("sleep","",{"id":1,"station":"sleep"})
+	c.model.data["sleep_scene"]={"serial":float(c.model.data.total_time),"started":float(c.model.data.total_time),"duration":7.2,"nightmare":false,"station":"sleep","owner":0,"safe07_points":points}
+	ready.clear(); commit(); c.update_stage()
+
+func sleep_point(p) -> Vector3:
+	var points=c.public.get("sleep_scene",{}).get("safe07_points",{})
+	var at=points.get(str(p.peer_id),[])
+	return Vector3(at[0],at[1],at[2]) if at.size()==3 else p.global_position+Vector3.UP*.6
+
+func tick(delta: float):
+	if not enabled(): return
+	if c.game.authority:
+		var dirty=refresh_live()
+		for id in work.keys():
+			var task=work[id]
+			if token(id)!=task.token or not operable(id,task.station) or c.game.players[id].global_position.distance_to(task.position)>.9:
+				work.erase(id); c.model.data.safe07.activities.erase(str(id)); dirty=true; continue
+			task.elapsed+=delta
+			if task.elapsed>=DURATIONS[task.action]:
+				finish_work(id,task); work.erase(id); c.model.data.safe07.activities.erase(str(id)); dirty=true
+		for id in ready.keys():
+			var slot=int(ready[id].bed)
+			if token(id)!=ready[id].token or not operable(id,BED_KEYS[slot],1.75) or not inside_room(c.game.players[id],slot) or not door_closed(room_for(slot)):
+				ready.erase(id); dirty=true
+		if dirty: commit()
+		var scene=c.model.data.get("sleep_scene",{})
+		if c.model.data.stage=="safe_night" and scene.has("safe07_points"):
+			if float(c.model.data.total_time)-float(scene.started)>=float(scene.duration):
+				c.model.act("wake","",{}); commit(); c.update_stage()
+		elif c.model.data.stage in ["intake","safe_night"] and not c.game.players.is_empty() and c.game.players.keys().all(func(id):return ready.has(id)):
+			if c.model.data.flags.get("register",false) and c.model.data.flags.get("medical",false) and c.model.data.flags.get("meal",false): begin_sleep()
+	visuals(delta)
+
+func hint(key: String) -> String:
+	if not enabled(): return ""
+	if c.public.stage=="morning": return "" # Existing second-act investigation owns these targets.
+	if key not in ["register","medical","meal","safe_meal_table"] and key not in BED_KEYS: return ""
+	var id=c.game.multiplayer.get_unique_id()
+	var row=live_row(id)
+	if row.is_empty(): return "等候分配床位"
+	var activity=c.public.safe07.get("activities",{}).get(str(id),{})
+	if not activity.is_empty() and activity.station==key: return "正在办理 · 请留在这里"
+	if key!="register" and not row.get("register",false): return "先到接待台登记"
+	if key not in ["register","medical"] and not row.get("medical",false): return "先到医务台找陈医生"
+	if key=="register": return "[ E ] 核对清单并签名" if not row.get("register",false) else "登记副联已收好"
+	if key=="medical": return "[ E ] 接受陈医生检查" if not row.get("medical",false) else "体检已完成"
+	if key=="meal": return "[ E ] 领取热饭和配餐单" if not row.get("meal_taken",false) else "端到餐桌吃饭" if not row.get("meal",false) else "热饭已吃完"
+	if key=="safe_meal_table": return "先到配餐台领饭" if not row.get("meal_taken",false) else "[ E ] 放下饭碗吃饭" if not row.get("meal",false) else "热饭已吃完"
+	if key in BED_KEYS:
+		if BED_KEYS.find(key)!=int(row.get("bed",-1)): return "同伴的床"
+		if not row.get("meal",false): return "吃过热饭，再回床边休息"
+		if c.public.flags.get(room_for(int(row.bed))+"_open",false): return "先从里面关好寝室门"
+		return "[ E ] 起身" if row.get("ready",false) else "[ E ] 上床休息"
+	return ""
+
+func input(key: String,code: int) -> bool:
+	if not enabled() or code!=KEY_E or c.public.stage=="morning": return false
+	var action={"register":"register","medical":"medical","meal":"take","safe_meal_table":"eat"}.get(key,"")
+	if key in BED_KEYS: action="bed"
+	if action.is_empty(): return false
+	c.request("safe07",action,key); return true
+
+func bowl() -> Node3D:
+	var root=Node3D.new()
+	var dish=MeshInstance3D.new(); var mesh=CylinderMesh.new(); mesh.top_radius=.135; mesh.bottom_radius=.075; mesh.height=.07; dish.mesh=mesh
+	var material=StandardMaterial3D.new(); material.albedo_color=Color(.79,.77,.68); material.roughness=.8; dish.material_override=material; root.add_child(dish)
+	CounterService.fill_bowl(root)
+	return root
+
+func visuals(_delta: float):
+	if is_instance_valid(fittings): fittings.sync(c.public)
+	var live=c.public.get("safe07",{}).get("live",{}); var active_work=c.public.get("safe07",{}).get("activities",{})
+	var taken=live.values().filter(func(row):return row.get("meal_taken",false)).size()
+	# The particular serving moved by the attendant becomes this player's
+	# carried bowl only after the host has committed that real portion.
+	if not pending_serving.is_empty():
+		var peer=int(pending_serving.peer)
+		var row=live.get(str(peer),{})
+		var slot=int(pending_serving.slot)
+		if row.get("meal_taken",false) and not row.get("meal",false) and c.game.players.has(peer) and not bowls.has(peer):
+			bowls[peer]=serving_bowls[slot]
+			serving_bowls[slot]=bowl(); c.map.add_child(serving_bowls[slot])
+		if not active_work.has(str(peer)) or active_work[str(peer)].action!="take":
+			pending_serving.clear()
+	for slot in range(serving_bowls.size()):
+		if is_instance_valid(serving_bowls[slot]):
+			serving_bowls[slot].position=rack_position(slot)
+			if c.public.stage=="morning":
+				var facts=c.public.evidence
+				serving_bowls[slot].visible=slot==0 and not facts.has("morning_stub") and not (facts.has("morning_bowl") and facts.has("morning_log"))
+			else: serving_bowls[slot].visible=slot>=taken
+	for id in bowls.keys():
+		if not c.game.players.has(id) or not live.has(str(id)) or not live[str(id)].meal_taken or live[str(id)].meal:
+			if is_instance_valid(bowls[id]): bowls[id].queue_free()
+			bowls.erase(id)
+	for id in c.game.players:
+		var row=live.get(str(id),{}); var p=c.game.players[id]
+		if not row.get("meal_taken",false) or row.get("meal",false): continue
+		if not is_instance_valid(bowls.get(id)):
+			# A reconnect reconstructs only an already-authorized uneaten dish.
+			bowls[id]=bowl(); c.map.add_child(bowls[id])
+		var yaw=p.yaw if p.local else p.target_yaw
+		var task=active_work.get(str(id),{})
+		var at=p.global_position+Vector3(.20,1.02,-.32).rotated(Vector3.UP,yaw)
+		if task.get("action","")=="eat":
+			var approach=p.global_position-c.map.to_global(Vector3(0,0,-3.1)); approach.y=0
+			at=c.map.to_global(Vector3(0,.96,-3.1))+approach.normalized()*.5
+		bowls[id].global_position=at; bowls[id].visible=not p.downed and not p.hidden
+	var medical_active=false; var meal_active=false
+	for id in active_work:
+		var task=active_work[id]
+		if task.action=="eat":
+			# A diner at the table is not being served at the distant counter.
+			continue
+		var index=0 if task.action=="register" else 1 if task.action=="medical" else 2
+		var actor=actors.get(index); var serial=str(task.started)+":"+task.action
+		if not is_instance_valid(actor): continue
+		if actor_serials.get(int(id),"")!=serial:
+			actor_serials[int(id)]=serial
+			actor.play_action("inspect" if index==1 else "offer",DURATIONS[task.action])
+		if not is_instance_valid(counters): continue
+		var age=maxf(0,float(c.public.total_time)-float(task.started))
+		if index==1:
+			medical_active=true
+			var f=c.public.get("five_day",{})
+			var patient=token(int(id)) if c.game.authority else str(f.get("world",{}).get("evacuation",{}).get("live",{}).get(id,""))
+			if not c.game.authority and int(id)==c.game.multiplayer.get_unique_id():
+				patient=c.game.reconnect_token.sha256_text()
+			counters.mark_medical(actor,c.game.players.get(int(id)),CounterService.record_for(c.public,patient),age,DURATIONS.medical)
+		elif index==2 and taken<serving_bowls.size():
+			meal_active=true
+			pending_serving={"peer":int(id),"slot":taken}
+			counters.serve(actor,serving_bowls[taken],rack_position(taken),age,DURATIONS.take)
+	if is_instance_valid(counters):
+		if not medical_active: counters.idle(1,actors.get(1))
+		if not meal_active: counters.idle(2,actors.get(2))
+
+func rack_position(slot: int) -> Vector3:
+	# Inner first, then outer; all eight fit the same service counter while
+	# keeping the bowl being handled visible from the normal approach.
+	var x=[-.24,.24,-.69,.69][slot%4]
+	return Vector3(x,.988,-5.29+floorf(slot/4.0)*.28)

@@ -1,0 +1,128 @@
+extends SceneTree
+## Two SceneMultiplayer branches, one local ENet connection. Production chapter
+## snapshots, actors' public projections and cue controls. Map/roster, the
+## sound sink and the health debit are fixtures; no full scene is required.
+const Pursuit=preload("res://scripts/campaign/five_day_pursuit.gd")
+class Chapter extends "res://scripts/campaign/chapter_director.gd":
+	func update_stage(_force: bool=false): pass
+class Game extends Node3D:
+	var authority=false
+	var players={}
+	var roster={}
+	var local_player
+	var practice=false
+	var state={"elapsed":0.0}
+	var sound=self
+	var cues=[]
+	func spatial(key,pos,_level): cues.append([key,pos])
+	func clear_line(a: Vector3,b: Vector3) -> bool:
+		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,9)).is_empty()
+class Health extends RefCounted:
+	func damage(player,amount,_source):
+		player.health-=amount
+		return true
+class Visitor extends Node3D:
+	var moving=false
+	var hopping=false
+	var velocity=Vector3.ZERO
+	var avatar={"animation":null,"locomotion":"idle"}
+	var pursuit=Pursuit.new()
+	var actions=[]
+	func play_action(key,_duration): actions.append(key)
+
+var host
+var guest
+var remote=0
+var failed=[]
+var checks=0
+var peers=[]
+func _initialize(): call_deferred("run")
+func check(ok: bool,why: String) -> bool:
+	checks+=1
+	if not ok: failed.append(why); print("FAIL ",why)
+	return ok
+
+func branch(server: bool):
+	var game=Game.new(); game.authority=server; game.name="Host" if server else "Guest"
+	game.process_mode=Node.PROCESS_MODE_DISABLED; root.add_child(game)
+	var api=SceneMultiplayer.new(); set_multiplayer(api,game.get_path())
+	var c=Chapter.new(); c.name="Chapter"; c.game=game; game.add_child(c)
+	c.enabled=true; c.active=true; c.furniture.c=c; c.wardrobe.c=c; c.wardrobe.reset()
+	c.five_day.c=c; c.vitals=Health.new()
+	c.panel=PanelContainer.new(); c.add_child(c.panel); c.panel.hide()
+	c.model.begin_five_day(8911)
+	var f=c.model.data.five_day
+	f.world={"actors":{"visitor":{"phase":"waiting","hit_at":-100.0,"chasing":true}}}
+	var body=Visitor.new(); game.add_child(body); c.five_day.actors.visitor=body
+	var screen=Control.new(); game.add_child(screen)
+	c.survival.close_call=preload("res://scripts/campaign/close_call.gd").new(); c.survival.close_call.setup(c,screen)
+	c.public=c.model.public_view()
+	return c
+
+func roster(c):
+	for id in [1,remote]:
+		var p=preload("res://scripts/player.gd").new()
+		p.peer_id=id; p.game=c.game; p.local=id==c.multiplayer.get_unique_id()
+		if p.local: c.game.local_player=p
+		c.game.add_child(p); p.position=Vector3(0,0,1.2); p.health=100
+		c.game.players[id]=p; c.game.roster[id]={}
+	host.ready_peers[remote]=true
+
+func sync(reliable=false):
+	host.sync_state(reliable)
+	for i in 150:
+		await process_frame
+		if guest.received_clock_sequence==host.session_clock_sequence: break
+	check(guest.received_clock_sequence==host.session_clock_sequence,"client consumed snapshot %d"%host.session_clock_sequence)
+	for c in [host,guest]:
+		var b=c.five_day.actors.visitor
+		b.pursuit.present(c,b,c.public.five_day.world.actors.visitor)
+		c.survival.close_call.present(c,c.game.local_player,true)
+
+func act(now: float):
+	var b=host.five_day.actors.visitor; var row=host.model.data.five_day.world.actors.visitor
+	host.model.data.total_time=now
+	b.pursuit.present_target(host,b,host.game.players[remote],1.6)
+	b.pursuit.resolve(host.five_day,"visitor",b,row)
+
+func run():
+	host=branch(true); guest=branch(false)
+	var server=ENetMultiplayerPeer.new(); var client=ENetMultiplayerPeer.new(); peers=[server,client]
+	var port=31000+OS.get_process_id()%15000
+	server.set_bind_ip("127.0.0.1")
+	if not check(server.create_server(port,2,8)==OK,"local server bind"): finish(); return
+	host.multiplayer.multiplayer_peer=server
+	if not check(client.create_client("127.0.0.1",port,8)==OK,"local client starts"): finish(); return
+	guest.multiplayer.multiplayer_peer=client
+	for i in 180:
+		if host.multiplayer.get_peers().size()==1 and client.get_connection_status()==MultiplayerPeer.CONNECTION_CONNECTED: break
+		await process_frame
+	remote=guest.multiplayer.get_unique_id()
+	if not check(remote>1 and remote in host.multiplayer.get_peers(),"connected as an independent ENet peer"): finish(); return
+	roster(host); roster(guest)
+	await sync(true)
+	act(10.0); await sync()
+	check(guest.survival.close_call.visible and not host.survival.close_call.visible,"only the intended person gets the prompt")
+	check(guest.five_day.actors.visitor.actions==["windup"] and guest.game.cues.size()==1,"guest hears and sees one buildup")
+	await sync()
+	check(guest.game.cues.size()==1,"repeated snapshots do not repeat the breath")
+	host.game.players[remote].position.z=3
+	act(10.6); await sync()
+	check(guest.game.local_player.health==100 and guest.public.five_day.world.actors.visitor.tell.phase=="miss","defender leaves reach; miss arrives without damage")
+	check(guest.game.cues.back()[0]=="cloth" and host.game.local_player.health==100,"miss does not spill over to a nearer player")
+	act(11.5); await sync()
+	check(not guest.survival.close_call.visible,"recovery removes local cue")
+	host.game.players[remote].position.z=1.2
+	act(12.6); await sync()
+	check(guest.survival.close_call.visible and guest.game.local_player.health==100,"a second attempt gets its own warning")
+	act(13.2); await sync(true)
+	check(not guest.survival.close_call.visible and guest.game.local_player.health==75 and host.game.local_player.health==100,"hit and health agree on both sides")
+	check(host.game.cues.back()[0]=="attack_hit" and guest.game.cues.back()[0]=="attack_breath","only observers need the remote impact sound")
+	finish()
+
+func finish():
+	print("CLOSE_CALL_ENET ",checks," checks, failures=",failed)
+	for p in peers: p.close()
+	for c in [guest,host]:
+		c.five_day.c=null; c.game.free()
+	quit(0 if failed.is_empty() else 1)

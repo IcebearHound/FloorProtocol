@@ -1,0 +1,133 @@
+extends Node
+## Phone traffic is separate from audible world speech. Only the host routes it.
+const EMOJI={"smile":["微笑","Grinning face"],"joy":["开心","Face with tears of joy"],"love":["喜欢","Smiling face with heart-eyes"],"worry":["担心","Worried face"],"shock":["惊讶","Face screaming in fear"],"sleep":["困了","Sleeping face"]}
+const QUICK=["我在这里，过来集合。","收到，马上到。","发现线索了。","附近有危险，小心。"]
+var c
+var messages=[]
+var unread={}
+var cooldowns={}
+var revision=0
+var error=""
+var album=""
+var known={}
+var photos={}
+var initialized=false
+var session=-1
+var next_nonce=0
+var notification_clock=0.0
+var notifications=preload("res://scripts/campaign/phone_notifications.gd").new()
+
+func _init():
+	notifications.services=self
+
+func send(to: int,body: String,emoji: String="") -> int:
+	error=""
+	next_nonce+=1
+	if multiplayer.is_server(): route(multiplayer.get_unique_id(),to,body,emoji,next_nonce)
+	else: submit.rpc_id(1,to,body,emoji,next_nonce)
+	return next_nonce
+
+@rpc("any_peer","call_remote","reliable")
+func submit(to: int,body: String,emoji: String,nonce: int):
+	if multiplayer.is_server(): route(multiplayer.get_remote_sender_id(),to,body,emoji,nonce)
+
+func route(sender: int,to: int,body: String,emoji: String,nonce: int):
+	if not c.enabled or c.game.phase!="playing" or not c.game.players.has(sender): return
+	if c.phone_power.docked(sender): reject(sender,"手机在充电座上，请先拿起。"); return
+	if not c.phone_power.online(sender): reject(sender,"手机网络不可用，请在设置中检查 Wi-Fi、蜂窝与低电量模式。"); return
+	if to!=0 and (not c.game.players.has(to) or to==sender): reject(sender,"该联系人已离线。"); return
+	if to!=0 and not c.phone_power.online(to): reject(sender,"对方手机当前离线。"); return
+	if not emoji.is_empty() and not EMOJI.has(emoji): reject(sender,"表情不存在。"); return
+	var clean=""
+	for ch in body.left(480):
+		if ch.unicode_at(0)>=32 and ch.unicode_at(0)!=127: clean+=ch
+	clean=clean.strip_edges().left(160)
+	if clean.is_empty() and emoji.is_empty(): return
+	var now=Time.get_ticks_msec()
+	if now<int(cooldowns.get(sender,0)): reject(sender,"发送太快，请稍后重试。"); return
+	cooldowns[sender]=now+600
+	var entry={"from":sender,"to":to,"nonce":nonce,"name":str(c.game.roster.get(sender,{}).get("name",c.game.players[sender].name_tag)).left(24),"body":clean,"emoji":emoji,"time":Time.get_time_string_from_system().left(5)}
+	for id in c.game.players:
+		if to!=0 and id not in [sender,to]: continue
+		if not c.phone_power.online(id): continue
+		if id==multiplayer.get_unique_id(): delivered(entry)
+		elif id in multiplayer.get_peers(): delivered.rpc_id(id,entry)
+
+func reject(peer: int,reason: String):
+	if peer==multiplayer.get_unique_id(): rejected(reason)
+	else: rejected.rpc_id(peer,reason)
+
+@rpc("authority","call_remote","reliable")
+func rejected(reason: String):
+	error=reason; revision+=1
+
+@rpc("authority","call_remote","reliable")
+func delivered(entry: Dictionary):
+	notifications.services=self
+	messages.append(entry)
+	if int(entry.from)!=multiplayer.get_unique_id():
+		var preview=str(entry.body)
+		if preview.is_empty() and EMOJI.has(str(entry.emoji)): preview="["+str(EMOJI[str(entry.emoji)][0])+"]"
+		notifications.push("sms:%s:%s:%s"%[entry.from,entry.get("nonce",0),entry.time],"新短信 · "+str(entry.name),preview,"messages",str(entry.name),true,"peer:"+str(entry.from))
+	if messages.size()>300: messages.pop_front()
+	var key="team" if int(entry.to)==0 else "peer:"+str(entry.to if int(entry.from)==multiplayer.get_unique_id() else entry.from)
+	var phone=c.handbook.phone
+	if int(entry.from)!=multiplayer.get_unique_id() and not (c.panel.visible and c.handbook.page=="juxin" and phone.juxin.tab=="chat" and not phone.juxin.showing_code and phone.apps.contact==key): unread[key]=int(unread.get(key,0))+1
+	error=""; revision+=1
+
+func facts() -> Dictionary:
+	var result=c.public.get("evidence",{}).duplicate(true)
+	if not c.active:
+		for key in c.game.state.get("rules",[]): result["rule:"+str(key)]={"source":c.game.RULES[key][0],"text":c.game.RULES[key][1],"day":c.public.get("day",1)}
+		for key in c.game.state.get("tapes",[]): result["tape:"+str(key)]={"source":"录音线索","text":c.game.expedition.RECORDS[int(str(key).trim_prefix("tape_"))],"day":c.public.get("day",1)}
+		for i in range(c.game.state.get("orders",[]).size()):
+			var job=c.game.state.orders[i]
+			if job.active and job.seen: result["order:"+str(i)]={"source":c.game.orders.NAMES[i],"text":c.game.orders.clue(i)+"\n操作地点："+c.game.orders.ROOMS[i],"day":c.public.get("day",1)}
+	return result
+
+func _process(_delta):
+	notifications.services=self
+	if not is_instance_valid(c) or not c.enabled or c.public.is_empty() or c.game.phase!="playing": initialized=false; return
+	if session!=c.boot_generation:
+		session=c.boot_generation; notifications.reset(); messages.clear(); unread.clear(); cooldowns.clear(); revision+=1; initialized=false
+		var apps=c.handbook.phone.apps
+		apps.contact=""; apps.drafts.clear(); apps.pending_message=""; error=""
+	if not initialized:
+		album="user://evidence/"+str(c.public.get("evidence_album",c.public.get("seed",0)))
+		DirAccess.make_dir_recursive_absolute(album)
+		photos={}
+		if FileAccess.file_exists(album+"/index.json"):
+			var saved=JSON.parse_string(FileAccess.get_file_as_string(album+"/index.json"))
+			if saved is Dictionary: photos=saved
+		known=facts(); initialized=true; notifications.init(); return
+	notification_clock+=_delta
+	if notification_clock>=.1: notification_clock=0; notifications.observe()
+	var current=facts(); var fresh=[]
+	for key in current:
+		if not known.has(key): fresh.append(key)
+	known=current
+	if not fresh.is_empty(): capture(fresh)
+
+func capture(keys: Array):
+	if DisplayServer.get_name()=="headless": return
+	var source=c.game.get_viewport().get_camera_3d()
+	if not is_instance_valid(source): return
+	# A dedicated world-only viewport preserves the discovery view without UI.
+	var target_album=album; var target_session=session
+	var view=SubViewport.new(); view.size=Vector2i(960,540); view.world_3d=source.get_world_3d(); view.render_target_update_mode=SubViewport.UPDATE_ONCE; add_child(view)
+	var camera=Camera3D.new(); view.add_child(camera); camera.global_transform=source.global_transform; camera.fov=source.fov; camera.near=source.near; camera.far=source.far; camera.cull_mask=source.cull_mask; camera.environment=source.environment; camera.current=true
+	await RenderingServer.frame_post_draw
+	var shot=view.get_texture().get_image(); view.queue_free()
+	if shot==null or shot.is_empty() or session!=target_session: return
+	for key in keys:
+		var path=target_album+"/"+str(key).sha256_text()+".png"
+		if shot.save_png(path)==OK: photos[key]={"path":path,"time":Time.get_datetime_string_from_system(),"view":"本机发现时视角"}
+	var file=FileAccess.open(target_album+"/index.json",FileAccess.WRITE)
+	if file: file.store_string(JSON.stringify(photos))
+	revision+=1
+
+func photo(key: String) -> Texture2D:
+	var path=str(photos.get(key,{}).get("path",""))
+	if path.is_empty() or not FileAccess.file_exists(path): return null
+	var image=Image.load_from_file(path)
+	return ImageTexture.create_from_image(image) if image!=null and not image.is_empty() else null

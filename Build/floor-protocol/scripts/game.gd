@@ -1,0 +1,1523 @@
+extends Node3D
+
+const PORT = 24572
+var listen_port=PORT
+const VERSION = "0.10.0-dev.20261212"
+const NETWORK_PROTOCOL = 90
+const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
+const RenderQuality = preload("res://scripts/render_quality.gd")
+const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
+const ROLES = ["接待员", "安保", "维修工", "临时员工"]
+const RULES = {
+	"bell": ["第二声铃响后，停止移动。", "首铃预告 4 秒；第二声后在走廊静止 4 秒。房间内可继续工作。"],
+	"quiet": ["静默时段，请勿开启有声设备。", "每 72 秒的最后 20 秒为静默时段；开启咖啡机、广播或诱饵会留下破绽。"],
+	"light": ["黄灯期间，请关闭手电。", "走廊灯变黄后有 2 秒准备；在线摄像机会记录亮着的手电。按 F 关闭。"],
+	"crouch": ["经过红框门时，保持低姿。", "北侧红色门框处由感应器核验姿态。按住 Ctrl 低姿通过。"]
+}
+var world: Node3D
+var facility_ready=false
+var hud: CanvasLayer
+var sound: Node
+var campaign: Node
+var pointer=preload("res://scripts/pointer_policy.gd").new()
+var display_settings=preload("res://scripts/display_settings.gd").new()
+var campaign_loading=preload("res://scripts/campaign/loading_screen.gd").new()
+var facilities: Node
+var guidance: Node
+var spectator: Node
+var storage=preload("res://scripts/storage.gd").new()
+var expedition: Node
+var director: Node
+var orders: Node
+var field_devices: Node
+var reception: Node
+var monsters: Node
+var subway: Node
+var speech: Node
+var monitoring: Node
+var lockers: Node
+var local_player
+var players = {}
+var roster = {}
+var state = {}
+var phase = "menu"
+var ui_block = false
+var sensitivity = .00185
+var game_brightness=1.0
+var display_adjustment
+var head_bob = true
+var horror_fx = true
+var graphics_quality = 1
+var render_quality_ticket
+var neighborhood_shadows = 0
+var selected_role = 3
+var selected_skin=""
+var selected_difficulty=1
+var cast=load("res://scripts/cast.gd")
+var display_name = "夜班员工"
+var reconnect_token=""
+var connection_tokens={}
+var authority = true
+var practice = true
+var preview_camera: Camera3D
+var menu_stage: Node3D
+var film: ShaderMaterial
+var net_clock=0.0
+var input_clock=0.0
+var history_clock=0.0
+var history: Array = []
+var rng=RandomNumberGenerator.new()
+var nav=AStarGrid2D.new()
+var nav_ready=false
+var nav_subway_enabled=false
+var nav_clock=0.0
+var warden_path: PackedVector2Array = PackedVector2Array()
+var patrol_index=0
+var patrol_points=[Vector3(0,0,-15),Vector3(.7,0,-7),Vector3(-.5,0,2),Vector3(.5,0,10),Vector3(-.7,0,3),Vector3(0,0,-9)]
+var chase_peer=0
+var last_seen=0.0
+var practice_rescue_at=0.0
+var practice_rescue_used=false
+var events: Array = []
+var boot_args: PackedStringArray
+var qa_mode=false
+var target_role=3
+var join_address=""
+var connecting_endpoint=""
+var network_error=""
+var network_entry_mode=""
+var network_session: Node
+var connection_deadline=0
+var net_test_stage=0
+var net_test_log: Array=[]
+var snapshot_max_bytes=0
+var snapshot_sequence=0
+var last_snapshot_sequence=0
+var net_cast_acks={}
+var net_monitor_acks={}
+var quitting=false
+var boot_ready=false
+
+func request_quit():
+	if has_meta("boot_loader"):
+		get_meta("boot_loader").close()
+		return
+	if quitting: return
+	var previous_phase=phase
+	var previous_process_mode=process_mode
+	quitting=true; phase="closing"; process_mode=Node.PROCESS_MODE_DISABLED
+	pointer.suspend()
+	# The coordinator outlives this scene so deferred deletion and renderer
+	# updates can finish before shared caches and engine servers are released.
+	var shutdown=load("res://scripts/game_shutdown.gd").new()
+	shutdown.name="GameShutdown"
+	get_tree().root.add_child(shutdown)
+	shutdown.finish(self,previous_phase,previous_process_mode)
+
+func _exit_tree():
+	if render_quality_ticket!=null:
+		render_quality_ticket.cancel()
+		render_quality_ticket=null
+	if not quitting: load("res://scripts/resource_cache_lifecycle.gd").release()
+
+func startup_preparation_allowed() -> bool:
+	return get_tree().current_scene==self and DisplayServer.get_name()!="headless" and not Array(boot_args).any(func(arg): return "-qa" in arg or "-test" in arg or "-net-" in arg or arg in ["--performance","--solo","--metro-demo","--facilities"])
+
+func _ready():
+	var boot_trace=preload("res://scripts/campaign/loading_trace.gd").new("boot_ready")
+	# GL's 16-bit spot-shadow depth causes bands on distant hospital walls.
+	# Keep the real flashlight shadows and default bias; only increase depth
+	# precision on the affected renderer (4096 atlas: about 32 MiB extra).
+	if RenderingServer.get_current_rendering_method()=="gl_compatibility":
+		get_tree().root.positional_shadow_atlas_16_bits=false
+		get_viewport().positional_shadow_atlas_16_bits=false
+	boot_args=OS.get_cmdline_user_args()
+	if boot_args.has("--street-map-v8"):
+		set_physics_process(false)
+		get_tree().change_scene_to_file.call_deferred("res://scenes/neighborhood/huaiyin_v8_preview.tscn")
+		return
+	# Menu preparation shares one cancellable job with the Start curtain.
+	get_tree().set_auto_accept_quit(false)
+	get_window().close_requested.connect(request_quit)
+	qa_mode=boot_args.has("--qa") or boot_args.has("--net-test")
+	storage.game=self
+	pointer.setup(self)
+	_register_inputs()
+	preload("res://scripts/sound.gd").ensure_buses()
+	_load_settings()
+	RenderQuality.viewport(get_viewport(),graphics_quality)
+	boot_trace.mark("settings")
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 初始化场景",87)
+	world=load("res://scripts/world.gd").new()
+	world.game=self
+	add_child(world)
+	if OS.has_environment("FLOOR_BAKE_MAP"):
+		world.build(); return
+	boot_trace.mark("world")
+	expedition=load("res://scripts/expedition.gd").new()
+	expedition.game=self
+	add_child(expedition)
+	director=load("res://scripts/night_director.gd").new()
+	director.game=self
+	add_child(director)
+	director.set_process(false)
+	orders=load("res://scripts/work_orders.gd").new()
+	orders.game=self
+	add_child(orders)
+	monsters=load("res://scripts/encounters.gd").new()
+	monsters.game=self
+	add_child(monsters)
+	lockers=load("res://scripts/locker_pressure.gd").new()
+	lockers.game=self; add_child(lockers)
+	monitoring=load("res://scripts/monitor_system.gd").new()
+	monitoring.game=self
+	add_child(monitoring)
+	sound=load("res://scripts/sound.gd").new()
+	sound.game=self
+	add_child(sound)
+	boot_trace.mark("services")
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 布置值班室",89)
+	preview_camera=Camera3D.new()
+	preview_camera.position=preload("res://scripts/floor_plan.gd").SPAWN+Vector3(.6,1.67,0)
+	preview_camera.fov=75
+	add_child(preview_camera)
+	preview_camera.look_at(Vector3(-.2,1.6,-6))
+	preview_camera.current=true
+	boot_trace.mark("camera")
+	menu_stage=load("res://scripts/menu_stage.gd").new(); add_child(menu_stage)
+	if has_meta("boot_loader"): await menu_stage.build_async(self,get_meta("boot_loader"))
+	else: menu_stage.build(self)
+	boot_trace.mark("menu_build")
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 准备主界面控件",92)
+	menu_stage.update_view(0,Vector2.ZERO) # The first draw already uses the menu camera pose.
+	var fx=CanvasLayer.new()
+	fx.layer=1
+	add_child(fx)
+	var rect=ColorRect.new()
+	rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	rect.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	film=ShaderMaterial.new()
+	film.shader=load("res://shaders/film.gdshader")
+	rect.material=film
+	fx.add_child(rect)
+	display_adjustment=preload("res://scripts/display_adjustment.gd").new(); add_child(display_adjustment); display_adjustment.set_brightness(game_brightness)
+	boot_trace.mark("effects")
+	hud=load("res://scripts/hud.gd").new()
+	hud.game=self
+	add_child(hud)
+	boot_trace.mark("hud")
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 初始化交互系统",94)
+	subway=load("res://scripts/subway.gd").new(); subway.name="Subway"; subway.game=self; add_child(subway)
+	field_devices=load("res://scripts/field_devices.gd").new(); field_devices.game=self; add_child(field_devices)
+	speech=load("res://scripts/speech.gd").new(); speech.name="Speech"; speech.game=self; add_child(speech)
+	reception=load("res://scripts/reception_dialogue.gd").new(); reception.name="ReceptionDialogue"; reception.game=self; add_child(reception)
+	facilities=load("res://scripts/facility_tasks.gd").new(); facilities.game=self; add_child(facilities)
+	guidance=load("res://scripts/task_guidance.gd").new(); guidance.game=self; add_child(guidance)
+	spectator=load("res://scripts/spectator.gd").new(); spectator.game=self; add_child(spectator)
+	boot_trace.mark("gameplay_services")
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 初始化剧情系统",96)
+	campaign=load("res://scripts/campaign/chapter_director.gd").new(); campaign.name="Campaign"; campaign.game=self; add_child(campaign)
+	boot_trace.mark("chapter")
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 完成初始化",98)
+	add_child(campaign_loading); campaign_loading.setup(self)
+	var horror=preload("res://scripts/campaign/horror_presentation.gd").new(); horror.name="HorrorPresentation"; horror.game=self; add_child(horror)
+	if boot_args.has("--development"): campaign.model.save_path="user://campaign-five-day-v2-dev.json"
+	preload("res://scripts/bloodlines_menu.gd").sync_resume(menu_stage)
+	multiplayer.peer_connected.connect(_peer_connected)
+	network_session=preload("res://scripts/network_session.gd").new(); network_session.setup(self); add_child(network_session)
+	multiplayer.peer_disconnected.connect(_peer_disconnected)
+	multiplayer.connected_to_server.connect(_connected)
+	multiplayer.connection_failed.connect(_connection_failed)
+	multiplayer.server_disconnected.connect(_server_disconnected)
+	boot_trace.mark("network")
+	# Explicit QA entries may inspect the facility before starting a round.
+	if Array(boot_args).any(func(arg): return "-qa" in arg or "-test" in arg or "-net-" in arg): ensure_facility()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if facility_ready: _build_navigation()
+	# Sample facility collisions before suspending the unused subtree. The
+	# same static navigation grid is reused when the second act resumes it.
+	world.hide()
+	if boot_args.has("--neighborhood-qa"):
+		var qa=load("res://scripts/campaign/neighborhood_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--access-qa"):
+		var qa=load("res://scripts/campaign/access_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--street-qa"):
+		var qa=load("res://scripts/campaign/street_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--phone-qa"):
+		var qa=load("res://scripts/campaign/phone_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--wardrobe-qa"):
+		var qa=load("res://scripts/campaign/wardrobe_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--elevator-qa"):
+		var qa=load("res://scripts/campaign/elevator_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--spiderbot-control-qa"):
+		var test=load("res://scripts/campaign/spiderbot_control_qa.gd").new(); test.game=self; add_child(test)
+	elif boot_args.has("--field-devices-qa") or boot_args.has("--field-devices-net-host") or boot_args.has("--field-devices-net-client"):
+		var test=load("res://scripts/field_devices_qa.gd").new(); test.name="FieldDevicesQA"; test.game=self; add_child(test)
+	elif boot_args.has("--speech-qa"):
+		var test=load("res://scripts/speech_qa.gd").new(); test.name="SpeechQA"; test.game=self; add_child(test)
+	elif boot_args.has("--reception-qa") or boot_args.has("--reception-net-host") or boot_args.has("--reception-net-client"):
+		var test=load("res://scripts/reception_qa.gd").new(); test.name="ReceptionQA"; test.game=self; add_child(test)
+	elif boot_args.has("--spiderbot-qa"):
+		var test=load("res://scripts/campaign/spiderbot_qa.gd").new(); test.game=self; add_child(test)
+	elif boot_args.has("--companions-qa"):
+		var test=load("res://scripts/campaign/companions_qa.gd").new(); test.game=self; add_child(test)
+	elif boot_args.has("--laundry-qa"):
+		var test=load("res://scripts/campaign/laundry_qa.gd").new(); test.game=self; add_child(test)
+	elif boot_args.has("--services-qa"):
+		var qa=load("res://scripts/campaign/services_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--progression-qa"):
+		var qa=load("res://scripts/campaign/progression_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--neighbor-jobs-qa"):
+		var qa=load("res://scripts/campaign/neighbor_jobs_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--neighbor-routes-qa"):
+		var qa=load("res://scripts/campaign/neighbor_routes_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--lobby-qa"):
+		var qa=load("res://scripts/campaign/lobby_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--home-qa"):
+		var qa=load("res://scripts/campaign/home_upgrade_qa.gd").new(); qa.game=self; add_child(qa)
+	elif boot_args.has("--campaign") or boot_args.has("--five-day-v8"):
+		await campaign_loading.begin(false)
+	elif boot_args.has("--shift-qa") or boot_args.has("--shift-net-host") or boot_args.has("--shift-net-client"):
+		var test=load("res://scripts/shift_qa.gd").new(); test.name="ShiftQA"; test.game=self; add_child(test)
+	elif boot_args.has("--endpoint-qa"):
+		var test=load("res://scripts/endpoint_qa.gd").new(); test.name="EndpointQA"; test.game=self; add_child(test)
+	elif boot_args.has("--metro-qa") or boot_args.has("--metro-net-host") or boot_args.has("--metro-net-client"):
+		var test=load("res://scripts/metro_qa.gd").new(); test.name="MetroQA"; test.game=self; add_child(test)
+	elif boot_args.has("--metro-demo"):
+		start_metro_demo()
+	elif boot_args.has("--qa"):
+		var test=load("res://scripts/qa.gd").new()
+		test.game=self
+		add_child(test)
+	elif boot_args.has("--facilities"):
+		var test=load("res://scripts/facility_qa.gd").new()
+		test.game=self
+		add_child(test)
+	elif boot_args.has("--monitor-qa"):
+		var test=load("res://scripts/monitor_qa.gd").new()
+		test.game=self
+		add_child(test)
+	elif boot_args.has("--door-qa") or boot_args.has("--door-net-host") or boot_args.has("--door-net-client"):
+		var test=load("res://scripts/door_qa.gd").new()
+		test.game=self; add_child(test)
+	elif boot_args.has("--floor-qa") or boot_args.has("--floor-net-host") or boot_args.has("--floor-net-client"):
+		var test=load("res://scripts/floor_qa.gd").new()
+		test.name="FloorQA"; test.game=self; add_child(test)
+	elif boot_args.has("--execution-qa") or boot_args.has("--execution-net-host") or boot_args.has("--execution-net-client"):
+		var test=load("res://scripts/execution_qa.gd").new()
+		test.game=self; add_child(test)
+	elif boot_args.has("--upgrade-qa") or boot_args.has("--upgrade-net-host") or boot_args.has("--upgrade-net-client"):
+		var test=load("res://scripts/upgrade_qa.gd").new()
+		test.game=self; add_child(test)
+	elif boot_args.has("--inventory-qa") or boot_args.has("--inventory-net-host") or boot_args.has("--inventory-net-client"):
+		var test=load("res://scripts/inventory_qa.gd").new()
+		test.game=self; add_child(test)
+	elif boot_args.has("--hands-qa"):
+		var test=load("res://scripts/hands_qa.gd").new()
+		test.game=self
+		add_child(test)
+	elif boot_args.has("--host-test"):
+		host_game()
+	elif boot_args.has("--join-test"):
+		display_name="QA-%s" % OS.get_process_id()
+		join_game("127.0.0.1")
+	elif boot_args.has("--solo"):
+		start_solo()
+	elif boot_args.has("--performance"):
+		var benchmark=load("res://scripts/performance.gd").new()
+		benchmark.game=self
+		add_child(benchmark)
+	boot_trace.mark("await_ready")
+	print("FLOOR_PROTOCOL_READY ",Engine.get_version_info().string)
+	apply_render_quality()
+	boot_ready=true
+	if phase=="menu" and startup_preparation_allowed():
+		campaign_loading.prime(self)
+		campaign_loading.startup.call_deferred()
+
+func _register_inputs():
+	var keys={"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"crouch":KEY_CTRL,"flashlight":KEY_F,"terminal":KEY_TAB,"rules":KEY_R,"badge":KEY_Q,"interact":KEY_E,"verify":KEY_V,"tool":KEY_G,"camera_1":KEY_1,"camera_2":KEY_2,"camera_3":KEY_3,"camera_4":KEY_4,"camera_5":KEY_5,"camera_6":KEY_6,"camera_7":KEY_7,"camera_8":KEY_8,"pause":KEY_ESCAPE,"fullscreen":KEY_F11,"battery_item":KEY_B,"aid_item":KEY_H,"lure_item":KEY_X,"scan":KEY_Z,"drop_case":KEY_J,"inventory":KEY_I}
+	for key in keys:
+		if not InputMap.has_action(key): InputMap.add_action(key)
+		var event=InputEventKey.new()
+		event.physical_keycode=keys[key]
+		InputMap.action_add_event(key,event)
+
+func _load_settings(path: String="user://preferences.cfg"):
+	if path=="user://preferences.cfg" and OS.has_feature("five-day-original-v6-preview"): path="user://preferences-five-day-v6-preview.cfg"
+	var config=ConfigFile.new()
+	config.load(path)
+	display_settings.read(config,get_window())
+	reconnect_token=config.get_value("identity","reconnect_token","")
+	if reconnect_token.length()<32:
+		reconnect_token=Crypto.new().generate_random_bytes(24).hex_encode()
+		config.set_value("identity","reconnect_token",reconnect_token); config.save(path)
+	if config.load(path)==OK:
+		sensitivity=clampf(config.get_value("control","sensitivity",.00185),.0006,.004)
+		head_bob=config.get_value("control","head_bob",true)
+		horror_fx=config.get_value("graphics","horror_fx",true)
+		game_brightness=clampf(float(config.get_value("graphics","brightness",1.0)),.65,1.5)
+		graphics_quality=clampi(int(config.get_value("graphics","quality",1)),0,2)
+		neighborhood_shadows=clampi(int(config.get_value("graphics","neighborhood_shadows",[2,1,0][graphics_quality])),0,2)
+		selected_skin=config.get_value("identity","skin","")
+		join_address=str(config.get_value("network","last_address",""))
+		display_name=str(config.get_value("identity","name",display_name)).strip_edges().left(16)
+		if display_name.is_empty(): display_name="夜班员工"
+		if not cast.allowed(selected_skin): selected_skin=""
+		AudioServer.set_bus_volume_db(0,linear_to_db(config.get_value("audio","volume",.8)))
+	else: AudioServer.set_bus_volume_db(0,linear_to_db(.8))
+	for bus in ["Music","SFX","UI","Voice"]:
+		var bus_volume=clampf(float(config.get_value("audio",bus.to_lower(),1.0)),0.0,1.0)
+		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus),linear_to_db(bus_volume))
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"),not bool(config.get_value("audio","music_enabled",true)))
+	if not cast.allowed(selected_skin): selected_skin=cast.pool("staff")[selected_role].key
+	if is_instance_valid(world): apply_render_quality()
+	if is_instance_valid(display_adjustment): display_adjustment.set_brightness(game_brightness)
+
+func save_settings(path: String="user://preferences.cfg"):
+	if path=="user://preferences.cfg" and OS.has_feature("five-day-original-v6-preview"): path="user://preferences-five-day-v6-preview.cfg"
+	var config=ConfigFile.new()
+	display_settings.write(config)
+	config.set_value("control","sensitivity",sensitivity)
+	config.set_value("control","head_bob",head_bob)
+	config.set_value("graphics","horror_fx",horror_fx)
+	config.set_value("graphics","brightness",game_brightness)
+	config.set_value("graphics","quality",graphics_quality)
+	config.set_value("graphics","neighborhood_shadows",neighborhood_shadows)
+	config.set_value("identity","skin",selected_skin)
+	config.set_value("identity","name",display_name)
+	config.set_value("identity","reconnect_token",reconnect_token)
+	config.set_value("network","last_address",join_address)
+	config.set_value("audio","volume",db_to_linear(AudioServer.get_bus_volume_db(0)))
+	for bus in ["Music","SFX","UI","Voice"]:
+		config.set_value("audio",bus.to_lower(),db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index(bus))))
+	config.set_value("audio","music_enabled",not AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")))
+	return config.save(path)
+
+func set_game_brightness(value: float):
+	game_brightness=clampf(value,.65,1.5)
+	if is_instance_valid(display_adjustment): display_adjustment.set_brightness(game_brightness)
+
+func set_graphics_quality(value: int):
+	graphics_quality=clampi(value,0,2)
+	neighborhood_shadows=[2,1,0][graphics_quality]
+	apply_render_quality(true)
+
+func apply_render_quality(defer_scene: bool=false):
+	if render_quality_ticket!=null:
+		render_quality_ticket.cancel()
+		render_quality_ticket=null
+	RenderQuality.viewport(get_viewport(),graphics_quality)
+	if defer_scene:
+		render_quality_ticket=DeferredQuality.scene_deferred(self,graphics_quality)
+	else:
+		RenderQuality.scene(self,graphics_quality)
+	apply_neighborhood_graphics()
+
+func set_neighborhood_shadows(value: int):
+	neighborhood_shadows=clampi(value,0,2)
+	apply_neighborhood_graphics()
+
+func apply_neighborhood_graphics():
+	if not is_instance_valid(campaign) or not is_instance_valid(campaign.map): return
+	if campaign.map.get_meta("layout_revision","")!="huaiyin-v6": return
+	load("res://scripts/campaign/huaiyin_render_budget.gd").set_quality(campaign.map,graphics_quality)
+	var sun=campaign.map.get_node_or_null("Sun")
+	if not sun: return
+	sun.shadow_enabled=neighborhood_shadows!=2
+	sun.directional_shadow_max_distance=30.0 if neighborhood_shadows==1 else 55.0
+
+func start_solo():
+	if is_instance_valid(campaign): campaign.stop()
+	_reset_network()
+	authority=true
+	practice=true
+	roster={1:{"name":display_name,"role":selected_role,"skin":selected_skin}}
+	start_round()
+
+func host_game():
+	if phase in ["connecting","lobby"]: return
+	if campaign_loading.preloading: campaign.stop()
+	network_entry_mode="host"
+	_reset_network()
+	network_error=""
+	var peer=ENetMultiplayerPeer.new()
+	if boot_args.has("--host-test"): peer.set_bind_ip("127.0.0.1")
+	var error=peer.create_server(listen_port,7)
+	if error!=OK:
+		_network_failed("创建房间失败：端口 %s 可能被占用。关闭本机其他房间后重试。" % PORT)
+		return
+	multiplayer.multiplayer_peer=peer
+	authority=true
+	practice=false
+	roster={1:{"name":display_name,"role":selected_role,"skin":selected_skin}}
+	phase="lobby"
+	hud.show_menu()
+	hud.notify("房间已创建 · UDP 24572。内网穿透请映射此端口，队友填写外网域名:端口。",8)
+	print("HOST_LISTENING ",listen_port)
+
+func join_game(address: String):
+	if phase in ["connecting","lobby"]: return
+	network_entry_mode="join"
+	join_address=address.strip_edges()
+	var endpoint=JoinEndpoint.parse(join_address,PORT)
+	if not endpoint.error.is_empty():
+		_network_failed(endpoint.error)
+		return
+	if campaign_loading.preloading: campaign.stop()
+	_reset_network()
+	network_error=""
+	save_settings()
+	connecting_endpoint=endpoint.display
+	var peer=ENetMultiplayerPeer.new()
+	var error=peer.create_client(endpoint.host,endpoint.port)
+	if error!=OK:
+		_network_failed("无法连接 "+connecting_endpoint+"。请检查域名解析与 UDP 映射。")
+		return
+	multiplayer.multiplayer_peer=peer
+	authority=false
+	practice=false
+	phase="connecting"
+	connection_deadline=Time.get_ticks_msec()+20000
+	hud.show_menu()
+	hud.notify("正在连接 "+connecting_endpoint+"（UDP）…",10)
+
+func _reset_network():
+	if is_instance_valid(network_session): network_session.reset()
+	connection_deadline=0
+	if multiplayer.multiplayer_peer: multiplayer.multiplayer_peer.close()
+	multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new()
+	# All gameplay traffic goes through the host, including the replicated roster.
+	# Disable automatic peer-to-peer relays and their redundant disconnect packets.
+	multiplayer.server_relay=false
+	for p in players.values(): p.queue_free()
+	players.clear()
+	local_player=null
+	roster.clear()
+	connection_tokens.clear()
+	state.clear()
+	preview_camera.current=true
+
+func _connected():
+	# A client does not necessarily receive peer_connected(1) when relay is
+	# disabled. Configure the server endpoint explicitly before its cold boot.
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,120000,120000)
+	if boot_args.has("--join-test"): selected_skin=cast.pool("staff")[OS.get_process_id()%81].key
+	_register_employee.rpc_id(1,display_name,selected_role,NETWORK_PROTOCOL,selected_skin,reconnect_token)
+
+func _connection_failed():
+	if phase!="connecting": return
+	_network_failed("连接失败："+connecting_endpoint+"。检查房主是否已创建房间、UDP 地址与防火墙设置。")
+
+func _network_failed(message: String):
+	_reset_network()
+	phase="menu"
+	network_error=message
+	hud.show_menu()
+	if is_instance_valid(menu_stage): menu_stage.present_network(hud,network_entry_mode)
+	hud.notify(message,10)
+	if startup_preparation_allowed(): campaign_loading.startup.call_deferred()
+
+func _server_disconnected():
+	if phase=="menu": return
+	if "--profile-loading" in boot_args: print("NETWORK_SERVER_DISCONNECTED phase=",phase," loading=",campaign_loading.busy)
+	if is_instance_valid(campaign): campaign.stop()
+	if boot_args.has("--join-test"):
+		print("NET_CLIENT_COMPLETE verified=",state.get("verified",0)," power=",state.get("power_done",false))
+		get_tree().quit(0)
+		return
+	_network_failed("与房主的连接已断开。可检查地址后重新加入。")
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func _peer_connected(id):
+	# Imported campaign scenes can take several seconds on a cold cache.
+	# Keep the transport alive during that bounded loading pause.
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		multiplayer.multiplayer_peer.get_peer(id).set_timeout(32,120000,120000)
+
+func _peer_disconnected(id):
+	if not authority: return
+	if not roster.has(id) and not players.has(id): return
+	if is_instance_valid(campaign) and campaign.active: campaign.furniture.release(id,false)
+	if is_instance_valid(campaign): campaign.release_fridges(id)
+	if is_instance_valid(campaign): campaign.ready_peers.erase(id)
+	if is_instance_valid(campaign):
+		var facility=campaign.facility_story
+		if campaign.enabled and not campaign.active and is_instance_valid(facility) and facility.should_keep_departure_live(id):
+			facility.keep_departure_live(id)
+		else: campaign.remember_member(id)
+	if is_instance_valid(campaign): campaign.member_tokens.erase(id)
+	if is_instance_valid(campaign): campaign.access.c=campaign; campaign.access.finish(id,true)
+	if is_instance_valid(campaign) and campaign.active:
+		campaign.model.data.get("nutrition",{}).erase(str(id))
+		campaign.public=campaign.model.public_view()
+	if is_instance_valid(campaign): campaign.release_cargo(id)
+	roster.erase(id)
+	connection_tokens.erase(id)
+	if players.has(id):
+		director.drop_case(players[id])
+		expedition.exit_hiding(players[id])
+		players[id].queue_free()
+		players.erase(id)
+	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story):
+		# Commit shared containers and the dropped unique case with the saved
+		# departing inventory, so disconnect cannot duplicate a recent pickup.
+		campaign.facility_story.checkpoint()
+	# ENet can deliver several disconnections in one poll. Broadcast after that
+	# poll has removed all closed peers, not from inside its disconnect callback.
+	_sync_lobby.call_deferred()
+	_refresh_campaign_housing.call_deferred()
+	if phase=="lobby": hud.show_menu()
+	log_event("员工离线",str(id))
+
+func _refresh_campaign_housing():
+	if authority and is_instance_valid(campaign) and campaign.enabled: campaign.rebalance_team()
+
+func _sync_lobby():
+	if not authority or not multiplayer.has_multiplayer_peer() or multiplayer.get_peers().is_empty(): return
+	_lobby_update.rpc(roster,phase)
+
+@rpc("any_peer","call_remote","reliable")
+func _register_employee(employee_name: String,role: int,protocol_version: int=1,skin: String="",resume_token: String=""):
+	if not authority: return
+	var id=multiplayer.get_remote_sender_id()
+	if protocol_version!=NETWORK_PROTOCOL:
+		_message.rpc_id(id,"游戏协议不同。请使用 "+VERSION+" 版试玩包。",12)
+		return
+	if id<=1: return
+	if roster.has(id): return
+	if resume_token.length()<32 or resume_token.length()>128:
+		_message.rpc_id(id,"缺少有效客户端身份，请使用当前版本。",8); return
+	if network_session.removing.has(id) or network_session.blocked(resume_token):
+		_message.rpc_id(id,"该客户端已被房主封禁，请联系房主解除封禁。",10); return
+	if roster.size()>=8:
+		_message.rpc_id(id,"房间已满（8 / 8）。请等待空位后重试。",8)
+		return
+	if is_instance_valid(campaign) and campaign.enabled and not campaign.token_available(id,resume_token):
+		_message.rpc_id(id,"该战役身份仍在线，或缺少有效重连凭证。请使用独立客户端身份。",8)
+		return
+	if is_instance_valid(campaign) and campaign.enabled and not load("res://scripts/campaign/neighborhood_layout.gd").night_admission(campaign,resume_token):
+		_message.rpc_id(id,"正在夜袭，入口修复后可加入。本夜已参加的身份可使用原凭证重连。",12)
+		return
+	roster[id]={"name":employee_name.strip_edges().left(16),"role":clampi(role,0,3),"skin":skin if cast.allowed(skin) else ""}
+	connection_tokens[id]=resume_token
+	if is_instance_valid(campaign) and campaign.enabled:
+		var saved=campaign.member_identity(resume_token)
+		if not saved.is_empty(): roster[id]=saved
+	_lobby_update.rpc(roster,phase)
+	if phase=="playing":
+		_spawn_player(id)
+		_round_boot.rpc_id(id,roster,state,practice)
+		if is_instance_valid(campaign) and campaign.enabled:
+			campaign.attach_member(id,resume_token)
+			campaign.rebalance_team()
+			campaign._boot.rpc_id(id,campaign.network_view(campaign.public))
+	elif phase=="lobby": hud.show_menu()
+	print("EMPLOYEE_JOINED ",id," count=",roster.size())
+	if boot_args.has("--host-test") and roster.size()==8:
+		print("NET_TEST_EIGHT_CONNECTED")
+		start_round(1947)
+
+@rpc("authority","call_remote","reliable")
+func _lobby_update(data: Dictionary,server_phase: String):
+	roster=data
+	if server_phase=="lobby":
+		phase="lobby"
+		connection_deadline=0
+		hud.show_menu()
+	for id in players.keys():
+		if not roster.has(id):
+			players[id].queue_free()
+			players.erase(id)
+
+func _spawn_player(id: int):
+	if players.has(id): return
+	var p=load("res://scripts/player.gd").new()
+	p.game=self
+	p.peer_id=id
+	p.local=id==multiplayer.get_unique_id()
+	p.role=int(roster[id].role)
+	p.skin=roster[id].get("skin","")
+	if not cast.allowed(p.skin):
+		p.skin=cast.pool("staff")[p.role].key
+		roster[id].skin=p.skin
+	p.name_tag=roster[id].name
+	p.position=(subway.refs.arrival.global_position if is_instance_valid(subway) and subway.active() else world.layout.SPAWN)+Vector3((players.size()%4-1.5)*.65,0,floorf(players.size()/4.0)*1.1)
+	if is_instance_valid(campaign) and campaign.active and is_instance_valid(campaign.map):
+		p.position=campaign.map.get_node("Spawn").global_position+Vector3((players.size()%4)*.65,0,floorf(players.size()/4.0)*.85)
+	add_child(p)
+	p.build()
+	players[id]=p
+	if p.local:
+		local_player=p
+		preview_camera.current=false
+
+func ensure_facility():
+	if facility_ready: return
+	world.build()
+	director.build(); director.set_process(true)
+	orders.build(); subway.setup(); facilities.build(); field_devices.build()
+	monitoring.build_regions(); world.add_monitor_screen()
+	facility_ready=true
+	world.hide()
+
+func start_round(round_seed: int=0,residential_entry: bool=false):
+	if not authority: return
+	ensure_facility()
+	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		multiplayer.multiplayer_peer.refuse_new_connections=false
+	hud.backpack.close(false)
+	rng.seed=round_seed if round_seed!=0 else int(Time.get_unix_time_from_system())%2147483647
+	var seed_value=rng.seed
+	var rule_pool=["bell","light","crouch","quiet"]
+	var selected: Array=[]
+	for i in range(2):
+		var index=rng.randi_range(0,rule_pool.size()-1)
+		selected.append(rule_pool.pop_at(index))
+	var sequences=[[1,3,2],[2,1,3],[3,2,1],[2,3,1]]
+	state={"seed":seed_value,"elapsed":0.0,"remaining":720.0,"rules":selected,"power_done":false,"archive_done":false,"reception_done":false,"repair_step":0,"sequence":sequences[rng.randi_range(0,3)],"repair_next":0.0,"visitor_index":0,"visitor_checked":false,"visitor_number":rng.randi_range(170,990),"parity":rng.randi_range(0,1),"warden":Vector3(0,-100,0),"warden_yaw":0.0,"warden_moving":false,"mimic":Vector3(0,0,-7),"mimic_yaw":0.0,"mimic_active":false,"polluted_channel":rng.randi_range(0,7),"pollution":false,"lamp_tests":{},"replay_entities":[],"result":"","captures":0,"violations":0,"verified":0,"doors":{"door_archive":false,"door_power":false}}
+	state.doors.clear()
+	# The shared round still owns the roster, equipment, doors and legacy
+	# state, but a residential arrival is not a facility shift announcement.
+	# Travel with the existing boot packet, including for late joiners.
+	if residential_entry: state["residential_entry"]=true
+	for key in world.doors: state.doors[key]=false
+	lockers.reset()
+	expedition.reset()
+	storage.reset()
+	director.reset()
+	orders.reset()
+	world.wing.reset()
+	monsters.reset()
+	monitoring.reset()
+	subway.reset(); speech.reset(); reception.reset(); facilities.reset()
+	state.remaining=1080.0 if selected_difficulty==0 else 720.0 if selected_difficulty==2 else 900.0
+	practice_rescue_used=false
+	net_test_stage=0
+	net_cast_acks.clear()
+	net_monitor_acks.clear()
+	practice_rescue_at=0
+	patrol_index=0
+	chase_peer=0
+	history.clear()
+	events.clear()
+	for p in players.values(): p.queue_free()
+	players.clear()
+	local_player=null
+	for id in roster: _spawn_player(id)
+	_apply_round_start()
+	if not practice: _round_boot.rpc(roster,state,practice)
+	log_event("街区入住" if residential_entry else "夜班开始","种子 %s；%s 人" % [seed_value,roster.size()])
+
+@rpc("authority","call_remote","reliable")
+func _round_boot(data: Dictionary,initial: Dictionary,is_practice: bool):
+	ensure_facility()
+	roster=data
+	state=initial
+	practice=is_practice
+	for p in players.values(): p.queue_free()
+	players.clear()
+	local_player=null
+	for id in roster: _spawn_player(id)
+	_apply_round_start()
+
+func _apply_round_start():
+	guidance.prefer_maintenance=false; guidance.manual_target=""
+	var residential=state.get("residential_entry",false)
+	world.visible=not residential
+	subway.clear_views(); speech.close()
+	hud.backpack.storage_seen=-1
+	hud.backpack.container=""
+	hud.backpack.visible=false
+	pointer.release()
+	snapshot_sequence=0
+	last_snapshot_sequence=0
+	phase="playing"
+	ui_block=false
+	for key in world.doors:
+		world.doors[key].opened=false
+		world.doors[key].amount=0.0
+		load("res://scripts/sliding_door.gd").tick(world.doors[key],0)
+	hud.show_game()
+	hud.rules_visible=false
+	hud.rules_until=0
+	if residential: return
+	pointer.refresh()
+	sound.effect("bell",-18,.8)
+	hud.notify("已抵达末班车站。R 查阅候车须知；先登记本人签章，再检查列车和同行者。" if subway.active() else "交接完成。R 随时查阅本层须知；先到接待处开始工作。",9)
+	_refresh_round_navigation.call_deferred()
+	if boot_args.has("--join-test"):
+		local_player.monitor=true
+		local_player.channel=2
+		request_action("check_visit")
+		request_action("repair_digit","1")
+		request_action("extra","emf")
+
+func _input(event):
+	if not pointer.owns_focus():
+		# Returning alone still lets background events reach GUI and player nodes.
+		get_viewport().set_input_as_handled()
+		return
+	if campaign_loading.busy or campaign_loading.foreground_claimed: get_viewport().set_input_as_handled(); return
+	if not is_instance_valid(hud): return
+	if hud.modal==hud.CAMPAIGN_OVERWRITE:
+		if hud.input_campaign_overwrite(event): get_viewport().set_input_as_handled()
+		return # Leave native buttons/focus navigation to the modal's Controls only.
+	if is_instance_valid(campaign) and campaign.enabled and campaign.handbook.phone.lock.input(event):
+		get_viewport().set_input_as_handled(); return
+	if is_instance_valid(campaign) and campaign.enabled and campaign.services.notifications.quick_open_input(event):
+		get_viewport().set_input_as_handled(); return
+	if is_instance_valid(campaign) and campaign.enabled and is_instance_valid(campaign.handbook.phone.camera_app) and campaign.handbook.phone.camera_app.live:
+		if campaign.handbook.phone.camera_app.input(event): get_viewport().set_input_as_handled(); return
+		if campaign.campaign_inventory.input(event): get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(campaign) and campaign.enabled and campaign.survival.input(event): get_viewport().set_input_as_handled(); return
+	if is_instance_valid(menu_stage) and menu_stage.input(event): get_viewport().set_input_as_handled(); return
+	if is_instance_valid(speech) and speech.is_open():
+		if speech.input(event): get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(campaign) and campaign.enabled and campaign.phone_power.input(event): get_viewport().set_input_as_handled(); return
+	if is_instance_valid(campaign) and campaign.active:
+		if campaign.input(event): get_viewport().set_input_as_handled()
+		return
+	if is_instance_valid(reception) and reception.input(event): get_viewport().set_input_as_handled(); return
+	if is_instance_valid(field_devices) and field_devices.input(event): get_viewport().set_input_as_handled(); return
+	if is_instance_valid(campaign) and campaign.enabled and campaign.phone_facility.input(event): get_viewport().set_input_as_handled(); return
+	if is_instance_valid(speech):
+		if speech.input(event): get_viewport().set_input_as_handled(); return
+		if speech.is_open(): return
+	if is_instance_valid(spectator) and spectator.input(event): get_viewport().set_input_as_handled(); return
+	if is_instance_valid(guidance) and pointer.focused and guidance.input(event): get_viewport().set_input_as_handled(); return
+	if pointer.input(event): get_viewport().set_input_as_handled(); return
+	if not pointer.focused: return
+	if hud.backpack.input(event): get_viewport().set_input_as_handled(); return
+	if phase!="playing" or ui_block or not pointer.gameplay() or not is_instance_valid(local_player): return
+	var p=local_player
+	if p.hidden or p.captured or p.monitor or p.death_until>state.get("elapsed",0) or hud.rules_visible: return
+	if event is InputEventMouseButton and event.pressed:
+		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			var choices=p.inventory.ORDER.filter(func(k): return k not in ["fuse","tapes","case","terminal","badge"] and p.inventory.available(k,p))
+			var index=choices.find(p.inventory.equipped)
+			request_action("inventory_equip",choices[posmod(index+(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),choices.size())])
+			get_viewport().set_input_as_handled()
+		elif event.button_index==MOUSE_BUTTON_LEFT:
+			var key=p.inventory.equipped
+			if p.inventory.USE_ACTIONS.has(key): request_action(p.inventory.USE_ACTIONS[key],key if key in ["battery","aid","lure"] else "")
+			elif key=="flashlight": p.toggle_flashlight(); sound.effect("switch",-25)
+			elif key=="terminal": toggle_monitor()
+			elif key=="badge": p.badge_until=state.elapsed+2.5; sound.effect("cloth",-25)
+			get_viewport().set_input_as_handled()
+
+func _unhandled_input(event):
+	if is_instance_valid(campaign) and campaign.active: return
+	if not pointer.owns_focus(): return
+	if phase=="playing" and not pointer.gameplay() and not event.is_action_pressed("pause") and not event.is_action_pressed("fullscreen") and not (is_instance_valid(local_player) and local_player.monitor): return
+	if phase=="playing" and is_instance_valid(local_player) and local_player.death_until>state.get("elapsed",0): return
+	if phase=="playing" and not ui_block and is_instance_valid(local_player):
+		if event.is_action_pressed("drop_case"): request_action("drop_case")
+		for pair in [["battery_item","battery"],["aid_item","aid"],["lure_item","lure"]]:
+			if event.is_action_pressed(pair[0]): request_action("use_supply",pair[1])
+		if event.is_action_pressed("scan"): request_action("scan")
+	if event.is_action_pressed("tool") and phase=="playing" and not ui_block:
+		request_action("tool")
+	if event.is_action_pressed("fullscreen"):
+		display_settings.toggle(get_window()); save_settings()
+	if event.is_action_pressed("pause") and phase=="playing":
+		if hud.modal!="": hud.close_modal()
+		elif is_instance_valid(local_player) and local_player.monitor:
+			local_player.monitor=false
+			local_player.stationary_monitor=false
+		else: hud.toggle_pause()
+	if event.is_action_pressed("interact") and phase=="playing" and not ui_block and is_instance_valid(local_player) and not local_player.captured:
+		if load("res://scripts/campaign/physical_items.gd").peer_target(campaign,local_player)>0:
+			request_action("inventory_give",local_player.inventory.equipped); return
+		if local_player.monitor:
+			if local_player.stationary_monitor: toggle_monitor()
+			return
+		if local_player.hidden:
+			request_action("extra",local_player.hide_key)
+			return
+		var key=local_player.aim_target()
+		if key=="security":
+			hud.rules_visible=false
+			local_player.monitor=not local_player.monitor
+			local_player.stationary_monitor=local_player.monitor
+			if is_instance_valid(campaign) and campaign.enabled: campaign.handbook.open("terminal")
+			sound.ui("open" if local_player.monitor else "close")
+		elif key=="power" and not state.fuses_installed: request_action("install_fuse")
+		elif key.begins_with("supply_") and state.searched.has(key): request_action("container_collect",key)
+		elif key.begins_with("door_"): request_action("door",key)
+		elif key.begins_with("hide_") or key in ["emf","coffee","radio"]: request_action("extra",key)
+
+func toggle_monitor():
+	if is_instance_valid(campaign) and campaign.enabled and not campaign.active:
+		if campaign.modal_key=="handbook": campaign.close_panel()
+		else: campaign.handbook.open("terminal")
+		return
+	if not is_instance_valid(local_player) or phase!="playing": return
+	if local_player.hidden or local_player.captured or local_player.death_until>state.get("elapsed",0): return
+	hud.rules_visible=false
+	if local_player.monitor:
+		local_player.monitor=false
+		local_player.stationary_monitor=false
+	elif local_player.battery>0:
+		local_player.monitor=true
+		local_player.stationary_monitor=false
+	else: hud.notify("终端电量耗尽。安保室可免费查看并充电。",4)
+	sound.ui("open" if local_player.monitor else "close")
+
+func _physics_process(delta):
+	if phase=="connecting" and connection_deadline>0 and Time.get_ticks_msec()>=connection_deadline:
+		_network_failed("连接超时："+connecting_endpoint+"。确认房主在线、房间未满且双方联机协议一致。")
+		return
+	if phase!="playing": return
+	if is_instance_valid(campaign_loading) and campaign_loading.busy: return
+	var campaign_trace=preload("res://scripts/campaign/loading_trace.gd").new("game_fixed_tick") if is_instance_valid(campaign) and campaign.loading_trace_ticks>0 else null
+	if is_instance_valid(campaign) and campaign.enabled: campaign.survival.tick(delta)
+	if campaign_trace: campaign_trace.mark("survival")
+	if is_instance_valid(campaign) and campaign.active:
+		campaign.tick(delta)
+		if campaign_trace: campaign_trace.mark("campaign")
+		return
+	if is_instance_valid(local_player):
+		input_clock+=delta
+		if input_clock>=.05:
+			input_clock=0
+			var p=local_player
+			var packet={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"yaw":p.yaw,"pitch":p.pitch,"busy":ui_block or hud.rules_visible or not pointer.gameplay(),"badge":p.badge,"crouch":p.crouching,"flashlight":p.flashlight,"monitor":p.monitor,"stationary":p.stationary_monitor,"channel":p.channel,"hold":pointer.gameplay() and Input.is_action_pressed("interact") and not ui_block and not p.inventory.busy(p),"target":p.aim_target() if not ui_block else ""}
+			if authority: _accept_input(p.peer_id,packet)
+			else: _input_packet.rpc_id(1,packet)
+		film.set_shader_parameter("danger",local_player.exposure/100.0)
+	if not authority: return
+	state.elapsed+=delta
+	subway.tick(delta); speech.tick(delta)
+	if phase!="playing": return
+	state.remaining=maxf(0,state.remaining-delta)
+	state.pollution=state.elapsed>float(state.get("clean_until",0)) and state.elapsed>24 and fmod(state.elapsed,64.0)>20 and fmod(state.elapsed,64.0)<48
+	storage.tick()
+	if not subway.active():
+		director.tick(delta)
+		lockers.tick(delta)
+		expedition.tick(delta)
+	_tick_players(delta)
+	monsters.tick(delta)
+	monitoring.tick(delta)
+	_tick_mimic(delta)
+	history_clock+=delta
+	if history_clock>.25:
+		history_clock=0
+		history.append({"entities":_live_entities(),"time":state.elapsed})
+		if history.size()>44: history.pop_front()
+		if history.size()>28:
+			state.replay_entities=history[history.size()-29].entities
+			state.replay_time=history[history.size()-29].time
+	if state.remaining<=0: finish(false,"末班车停运。站台广播开始点你的名字。" if subway.active() else "封楼时间已到。所有临时身份已失效。")
+	net_clock+=delta
+	if net_clock>=.066:
+		net_clock=0
+		if not practice:
+			var raw=var_to_bytes([state,_player_snapshots()])
+			var payload=PackedByteArray()
+			payload.resize(8)
+			snapshot_sequence+=1
+			payload.encode_u32(0,raw.size())
+			payload.encode_u32(4,snapshot_sequence)
+			payload.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
+			snapshot_max_bytes=maxi(snapshot_max_bytes,payload.size())
+			if payload.size()<1150: _snapshot.rpc(payload)
+			else: _snapshot_reliable.rpc(payload)
+	if boot_args.has("--host-test") and state.elapsed>3 and not state.get("net_supply_check",false):
+		state["net_supply_check"]=true
+		state.blackout=true
+		state.case_ground=true
+		state.case_pos=Vector3(0,0,10)
+		for id in players:
+			if id!=1:
+				players[id].supplies.battery=1
+				players[id].battery=40
+	if boot_args.has("--host-test") and state.elapsed>12:
+		var ok=players.size()==8 and not state.visitor_checked
+		var drained=0
+		var inventory_consumed=0
+		var invalid_pickups=0
+		for id in players:
+			if id!=1 and players[id].battery<97: drained+=1
+			if id!=1 and players[id].supplies.battery==0 and players[id].battery>60: inventory_consumed+=1
+			if id!=1 and players[id].detector: invalid_pickups+=1
+		ok=ok and drained==7
+		ok=ok and inventory_consumed==7 and invalid_pickups==0
+		ok=ok and net_cast_acks.size()==7
+		ok=ok and net_monitor_acks.size()==7
+		print("NET_TEST_COMPLETE players=",players.size()," drained_clients=",drained," snapshot_bytes=",snapshot_max_bytes," remote_invalid_rejected=",not state.visitor_checked," passed=",ok)
+		var qa_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR") if OS.has_environment("FLOOR_PROTOCOL_QA_DIR") else "res://qa"
+		DirAccess.make_dir_recursive_absolute(qa_dir)
+		var f=FileAccess.open(qa_dir.path_join("network-report.json"),FileAccess.WRITE)
+		f.store_string(JSON.stringify({"players":players.size(),"clients_with_authoritative_battery_drain":drained,"clients_with_replicated_item_consumption":inventory_consumed,"clients_verified_cast_and_night_state":net_cast_acks.size(),"clients_verified_monitor_marks_and_probes":net_monitor_acks.size(),"invalid_remote_equipment_pickups_rejected":invalid_pickups==0,"invalid_remote_interactions_rejected":not state.visitor_checked,"snapshot_max_bytes":snapshot_max_bytes,"reliable_fallback_threshold":1150,"passed":ok},"  "))
+		get_tree().quit(0 if ok else 1)
+
+@rpc("any_peer","call_remote","reliable")
+func _test_cast_ack(skin: String,monster_keys: Array,ground: bool,blackout: bool):
+	if not authority or not boot_args.has("--host-test"): return
+	var id=multiplayer.get_remote_sender_id()
+	var expected=state.monsters.map(func(m): return m.key)
+	if players.has(id) and skin==roster[id].get("skin","") and cast.allowed(skin) and monster_keys==expected and ground and blackout:
+		net_cast_acks[id]=true
+
+@rpc("any_peer","call_remote","reliable")
+func _test_monitor_ack(ch: int,mark_seen: bool,result: String):
+	if not authority or not boot_args.has("--host-test"): return
+	var id=multiplayer.get_remote_sender_id()
+	var probe=state.monitor_probes.get(ch,{})
+	if mark_seen and result=="live" and state.monitor_marks.has(id) and probe.get("by",0)==id and probe.get("result","")=="live":
+		net_monitor_acks[id]=true
+
+@rpc("any_peer","call_remote","unreliable_ordered",1)
+func _input_packet(packet: Dictionary):
+	if not authority: return
+	_accept_input(multiplayer.get_remote_sender_id(),packet)
+
+func _accept_input(id: int,packet: Dictionary):
+	if not players.has(id): return
+	var p=players[id]
+	if subway.frozen(): return
+	var now=Time.get_ticks_msec()/1000.0
+	if not p.local and int(packet.get("revision",p.position_revision))!=p.position_revision: return
+	if not p.local and not p.downed and not p.captured and not p.hidden and p.death_until<=state.elapsed:
+		var candidate=packet.get("pos",p.last_safe)
+		if not candidate is Vector3 or not candidate.is_finite(): return
+		if not is_finite(float(packet.get("yaw",p.yaw))) or not is_finite(float(packet.get("pitch",0))): return
+		var dt=clampf(now-p.last_packet,.02,.2)
+		if candidate.y<-.5 or candidate.y>1.2 or not p.motion_guard.accept(p,p.last_safe,candidate,dt,5.2*p.speed_multiplier(),now):
+			_correct_position.rpc_id(id,p.last_safe)
+			return
+		if not clear_line(p.last_safe+Vector3(0,.85,0),candidate+Vector3(0,.85,0)):
+			_correct_position.rpc_id(id,p.last_safe)
+			return
+		p.velocity=(candidate-p.last_safe)/maxf(.02,dt)
+		p.last_safe=candidate
+		p.target_pos=candidate
+		# Render rotation interpolates to target_yaw, but authoritative physical
+		# interactions need the actual aim of the accepted packet, not spawn yaw.
+		p.target_yaw=float(packet.get("yaw",p.yaw))
+		p.yaw=p.target_yaw
+	p.last_packet=now
+	p.pitch=clampf(float(packet.get("pitch",0)),-1.4,1.4)
+	p.focus_blocked=bool(packet.get("busy",false))
+	p.badge=bool(packet.get("badge",false))
+	p.crouching=bool(packet.get("crouch",false))
+	p.flashlight=bool(packet.get("flashlight",true))
+	p.monitor=bool(packet.get("monitor",false)) and p.battery>0 and not p.captured
+	p.stationary_monitor=bool(packet.get("stationary",false)) and _near(p,"security",4.6)
+	if p.stationary_monitor: p.monitor=bool(packet.get("monitor",false)) and not p.captured
+	p.channel=clampi(int(packet.get("channel",0)),0,7)
+	p.task_hold=bool(packet.get("hold",false)) and not p.captured and not p.inventory.bag_open and not p.inventory.busy(p)
+	p.task_target=str(packet.get("target",""))
+	if p.revive_target!=0: p.task_hold=false
+	if p.downed or p.hidden or p.death_until>state.elapsed:
+		p.monitor=false
+		p.flashlight=false
+		p.task_hold=false
+
+@rpc("authority","call_remote","reliable")
+func _correct_position(pos: Vector3):
+	if is_instance_valid(local_player): local_player.position=pos
+
+func _player_snapshots() -> Dictionary:
+	var data={}
+	for id in players:
+		var p=players[id]
+		data[id]={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"pitch":p.pitch,"flashlight":p.flashlight,"yaw":p.rotation.y,"exposure":p.exposure,"battery":p.battery,"captured":p.captured,"hold_key":p.hold_key,"hold_progress":p.hold_progress,"badge":p.badge,"crouch":p.crouching,"inventory":p.inventory.snapshot(),"hidden":p.hidden,"hide_yaw":p.hide_yaw,"hide_return":p.hide_return,"hide_key":p.hide_key,"hide_cabinet":p.hide_cabinet,"emf_signal":p.emf_signal,"emf_until":p.emf_until,"coffee_until":p.coffee_until,"death_until":p.death_until,"death_source":p.death_source}
+		data[id].merge({"death_started":p.death_started,"death_actor":p.death_actor,"death_style":p.death_style,"death_serial":p.death_serial})
+		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress})
+		data[id].merge({"gaze":p.gaze,"safe_until":p.safe_until,"hide_pressure":p.hide_pressure})
+	return data
+
+@rpc("authority","call_remote","unreliable_ordered",2)
+func _snapshot(payload: PackedByteArray):
+	_apply_snapshot(payload)
+
+@rpc("authority","call_remote","reliable",3)
+func _snapshot_reliable(payload: PackedByteArray):
+	_apply_snapshot(payload)
+
+func _apply_snapshot(payload: PackedByteArray):
+	if payload.size()<9: return
+	var decoded_size=payload.decode_u32(0)
+	var sequence=payload.decode_u32(4)
+	if decoded_size<4 or decoded_size>65536 or sequence<=last_snapshot_sequence: return
+	var raw=payload.slice(8).decompress(decoded_size,FileAccess.COMPRESSION_ZSTD)
+	if raw.size()!=decoded_size: return
+	var decoded=bytes_to_var(raw)
+	if not decoded is Array or decoded.size()!=2: return
+	if not state.is_empty() and decoded[0].get("seed",0)!=state.get("seed",0): return
+	last_snapshot_sequence=sequence
+	state=decoded[0]
+	var poses=decoded[1]
+	for id in poses:
+		if not players.has(id) and roster.has(id): _spawn_player(id)
+		if not players.has(id): continue
+		var p=players[id]
+		var s=poses[id]
+		p.exposure=s.exposure
+		p.downed=bool(s.get("downed",false)); p.revive_target=int(s.get("revive_target",0)); p.revive_progress=float(s.get("revive_progress",0)); p.health=float(s.get("health",p.max_health())); p.hurt_until=float(s.get("hurt_until",0))
+		p.battery=s.battery
+		p.hold_progress=s.hold_progress
+		p.hold_key=s.get("hold_key","")
+		p.inventory.apply(s.inventory)
+		p.storage_key=s.storage_key; p.storage_serial=s.storage_serial
+		if p.hidden!=s.hidden: p.position=s.pos
+		p.hidden=s.hidden
+		p.hide_pressure=s.get("hide_pressure",0.0)
+		p.hide_yaw=s.get("hide_yaw",0.0)
+		p.hide_key=s.get("hide_key","")
+		p.hide_cabinet=s.get("hide_cabinet",{})
+		if p.hidden: p.position=s.pos; p.yaw=s.yaw
+		p.hide_return=s.get("hide_return",Vector3.ZERO)
+		p.collision_mask=0 if p.hidden else 9
+		p.emf_signal=s.emf_signal
+		p.emf_until=s.emf_until
+		p.coffee_until=s.coffee_until
+		p.gaze=s.gaze
+		p.safe_until=s.safe_until
+		if p.captured!=s.captured or p.position_revision!=s.get("revision",0):
+			p.position=s.pos; p.target_pos=s.pos; p.last_safe=s.pos; p.velocity=Vector3.ZERO
+			if p.local:
+				hud.backpack.close(false); hud.close_modal(); hud.rules_visible=false; pointer.release()
+		p.position_revision=s.get("revision",0)
+		p.captured=s.captured
+		p.death_until=s.get("death_until",0.0)
+		p.death_source=s.get("death_source",Vector3.ZERO)
+		p.death_started=s.get("death_started",0.0)
+		p.death_actor=s.get("death_actor","characters/employee")
+		p.death_style=s.get("death_style","grab")
+		p.death_serial=s.get("death_serial",0)
+		if not p.local:
+			p.velocity=(s.pos-p.target_pos)/.066
+			p.grounded=s.get("grounded",true)
+			p.target_pos=s.pos
+			p.target_yaw=s.yaw
+			p.pitch=s.get("pitch",0.0); p.flashlight=s.get("flashlight",false)
+			p.badge=s.badge
+			p.crouching=s.crouch
+		if p.local and p.battery<=0 and not p.stationary_monitor: p.monitor=false
+	for key in state.get("doors",{}): world.doors[key].opened=state.doors[key]
+	if boot_args.has("--join-test") and state.get("net_supply_check",false) and net_test_stage==0 and is_instance_valid(local_player) and local_player.supplies.battery>0:
+		net_test_stage=1
+		request_action("use_supply","battery")
+	if boot_args.has("--join-test") and net_test_stage==1 and monsters.views.size()==state.get("monsters",[]).size():
+		net_test_stage=2
+		var keys=[]
+		for i in range(state.monsters.size()): keys.append(monsters.views[str(i)].appearance if monsters.views[str(i)].animated_bones>0 else "")
+		_test_cast_ack.rpc_id(1,local_player.avatar.appearance,keys,state.get("case_ground",false),state.get("blackout",false))
+		var monitor_channel=roster.keys().find(local_player.peer_id)%8
+		request_action("monitor_alert",str(monitor_channel))
+		request_action("verify",str(monitor_channel))
+	if boot_args.has("--join-test") and net_test_stage==2:
+		var monitor_channel=roster.keys().find(local_player.peer_id)%8
+		var probe=state.get("monitor_probes",{}).get(monitor_channel,{})
+		if probe.get("result","")=="live" and state.get("monitor_marks",{}).has(local_player.peer_id):
+			net_test_stage=3
+			_test_monitor_ack.rpc_id(1,monitor_channel,true,probe.result)
+
+func _tick_players(delta):
+	var alive=0
+	for id in players:
+		var p=players[id]
+		if p.captured: continue
+		alive+=1
+		if p.death_until>state.elapsed or p.hidden: continue
+		if not p.local and Time.get_ticks_msec()/1000.0-p.last_packet>.5:
+			p.task_hold=false
+			p.monitor=false
+			p.focus_blocked=true
+			p.velocity=Vector3.ZERO
+		if p.monitor and not p.stationary_monitor:
+			p.battery=maxf(0,p.battery-delta*(.67 if p.role==3 else .86))
+			if p.battery<=0: p.monitor=false
+		var corridor=world.layout.at(p.position).ch==0 and world.layout.at(p.position).id!="elevator"
+		var breaking=""
+		var part=fmod(state.elapsed,48.0)
+		if state.rules.has("bell") and part>=40 and part<44 and corridor and Vector2(p.velocity.x,p.velocity.z).length()>.35:
+			breaking="第二声铃响后仍在移动。"
+		if is_yellow() and part>=32 and corridor and p.effective_flashlight():
+			breaking="黄灯期间的手电被摄像机记录。"
+		var gate=absf(p.position.z-world.layout.GATE.z)<.4 and absf(p.position.x-world.layout.GATE.x)<1.6
+		if state.rules.has("crouch") and gate and not p.gate_inside and not p.crouching:
+			violate(p,25,"红框门记录到未按低姿通行。")
+		p.gate_inside=gate
+		var distance=monsters.nearest_distance(p.position)
+		if breaking!="":
+			if p.current_violation!=breaking:
+				state.violations+=1
+				log_event("身份破绽",p.name_tag+"："+breaking)
+			p.exposure=minf(100,p.exposure+delta*13)
+			if int(state.elapsed*2)!=int((state.elapsed-delta)*2): notify_player(id,breaking,1.2)
+		elif distance>7 and p.exposure<65:
+			p.exposure=maxf(0,p.exposure-delta*1.9)
+		p.current_violation=breaking
+		if p.task_hold and _near(p,p.task_target,4.6):
+			var key=p.task_target
+			if p.hold_key!=key:
+				p.hold_progress=0
+				p.hold_key=key
+			if subway.hold(p,key,delta): continue
+			if is_instance_valid(campaign) and campaign.facility_hold(p,key,delta): continue
+			if facilities.hold(p,key,delta): continue
+			if world.wing.hold(p,key,delta): continue
+			if director.on_hold(p,key,delta): continue
+			if expedition.on_hold(p,key,delta): continue
+			if key in ["charge","rescue"]:
+				p.hold_progress+=delta
+				if key=="charge": p.battery=minf(100,p.battery+delta*(24 if p.role==2 else 18))
+				if key=="rescue" and p.hold_progress>=(2.5 if p.role==0 else 4):
+					for other in players.values():
+						if other.captured: release_player(other)
+					p.hold_progress=0
+					p.exposure=maxf(0,p.exposure-delta*20)
+			else: p.hold_progress=0
+		else:
+			p.hold_progress=0
+			p.hold_key=""
+	if alive==0 and players.size()>0:
+		if practice and not practice_rescue_used:
+			if practice_rescue_at==0:
+				practice_rescue_at=state.elapsed+7
+				broadcast("练习班次：应急复核将在 7 秒后释放你，并扣除 60 秒。",8)
+			elif state.elapsed>practice_rescue_at:
+				practice_rescue_used=true
+				state.remaining=maxf(0,state.remaining-60)
+				for p in players.values(): release_player(p)
+		else: finish(false,"本层已无有效员工。夜班交接失败。")
+
+func is_yellow() -> bool:
+	return not state.is_empty() and not state.get("blackout",false) and state.get("rules",[]).has("light") and fmod(float(state.get("elapsed",0)),48.0)>=30 and fmod(float(state.get("elapsed",0)),48.0)<39
+
+func clear_line(from: Vector3,to: Vector3) -> bool:
+	if from.distance_to(to)<.015: return true
+	var q=PhysicsRayQueryParameters3D.create(from,to,9)
+	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+
+func _near(p,key: String,distance: float=4.6) -> bool:
+	if not world.targets.has(key) or p.captured: return false
+	var target=world.targets[key].position
+	if p.position.distance_to(target-Vector3(0,target.y,0))>distance: return false
+	if key.begins_with("door_"): return true
+	return clear_line(p.position+Vector3(0,1.45,0),target)
+
+func request_action(action: String,value: String=""):
+	if not is_instance_valid(local_player): return
+	# Disconnect cleanup may close a UI after transport loss but before reset.
+	# A client action is valid only while its server transport is connected.
+	if not authority and (not multiplayer.has_multiplayer_peer() or multiplayer.multiplayer_peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED): return
+	if authority: _action(local_player.peer_id,action,value)
+	else: _action_rpc.rpc_id(1,action,value)
+
+@rpc("any_peer","call_remote","reliable")
+func _action_rpc(action: String,value: String):
+	if authority: _action(multiplayer.get_remote_sender_id(),action,value)
+
+func _action(id: int,action: String,value: String):
+	if phase!="playing" or not players.has(id): return
+	var p=players[id]
+	if p.downed or p.revive_target!=0 or p.captured or p.death_until>state.elapsed or subway.frozen(): return
+	if speech.action(p,action,value): return
+	if action=="drop_case":
+		director.drop_case(p)
+		return
+	if storage.action(p,action,value): return
+	if p.inventory.handle(p,action,value): return
+	if expedition.action(p,action,value): return
+	if p.hidden: return
+	if reception.action(p,action,value): return
+	if monitoring.action(p,action,value): return
+	if orders.action(p,action,value): return
+	match action:
+		"door":
+			if world.doors.has(value) and _near(p,value,4.6):
+				if world.doors[value].locked:
+					notify_player(id,"收容门由复核系统控制。请使用门外复核面板。",3); return
+				world.doors[value].opened=not world.doors[value].opened
+				state.doors[value]=world.doors[value].opened
+				p.inventory.begin(p,"interact")
+				broadcast_sound("door",world.targets[value].position)
+				_update_door_navigation(value)
+		"install_fuse":
+			if state.fuses_installed or p.inventory.equipped!="fuse" or p.inventory.amount("fuse",p)<1 or p.inventory.busy(p) or p.inventory.bag_open: return
+			if not load("res://scripts/campaign/physical_items.gd").aimed(p,world.targets.get("power",{}).get("area"),4.6): return
+			p.inventory.counts.fuse-=1; state.team_fuses-=1; state["fuses_inserted"]=int(state.get("fuses_inserted",0))+1
+			if p.inventory.counts.fuse==0: p.inventory.equipped="none"
+			state.fuses_installed=state.fuses_inserted>=2; p.inventory.begin(p,"interact")
+			notify_player(id,"保险丝已安装 %s / 2"%state.fuses_inserted,3)
+		"repair_digit":
+			if not _near(p,"power") or state.power_done or state.elapsed<state.repair_next: return
+			if value not in ["1","2","3"]: return
+			if not state.fuses_installed:
+				notify_player(id,"先从背包拿出保险丝，对准配电面板按 E 安装两枚。",5)
+				return
+			p.inventory.begin(p,"interact")
+			state.repair_next=state.elapsed+(.55 if p.role==2 else .95)
+			var digit=int(value)
+			if digit==state.sequence[state.repair_step]:
+				state.repair_step+=1
+				if state.repair_step>=3:
+					state.power_done=true
+					broadcast("备用配电已接通。电梯等待其余两项许可。",6)
+					log_event("任务完成","配电校准")
+			else:
+				state.repair_step=0
+				violate(p,16,"错误的校准触发了设施警报。回路已复位。")
+				expedition.noise(p,world.targets.power.position)
+				director.add_pressure(15)
+		"tool":
+			if p.inventory.busy(p) and p.inventory.action!="bag": return
+			if p.tool_charges<=0:
+				notify_player(id,"本班职业工具已用完。",3)
+				return
+			if p.role==1:
+				var repelled=director.repel(p)
+				repelled=monsters.repel(p) or repelled
+				if not repelled:
+					notify_player(id,"视线内没有可驱散的异常。",4)
+					return
+			else:
+				p.battery=minf(100,p.battery+40)
+				notify_player(id,"备用电池已接入。终端恢复 40% 电量。",4)
+			p.tool_charges-=1
+			p.inventory.begin(p,"tool")
+
+func violate(p,amount: float,reason: String):
+	p.exposure=minf(100,p.exposure+amount)
+	state.violations+=1
+	log_event("身份破绽",p.name_tag+"："+reason)
+	notify_player(p.peer_id,reason,5)
+	if p.local: sound.effect("threat",-18)
+
+func objectives_done() -> bool:
+	return state.get("power_done",false) and state.get("archive_done",false) and state.get("reception_done",false) and state.get("orders_done",0)>=state.get("orders_required",0) and world.wing.complete()
+
+func _refresh_round_navigation():
+	# Round resets do not change the static floor geometry. Keep its already
+	# sampled grid; switching metro collision geometry still requires a rebuild.
+	if nav_ready and nav_subway_enabled==subway.enabled: return
+	if not nav_ready:
+		# A lazy facility has just entered the physics world. Sample only after
+		# its new bodies have synchronized, as the old eager startup did.
+		await get_tree().physics_frame
+		await get_tree().physics_frame
+		if quitting: return
+	_build_navigation()
+
+func _build_navigation():
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("facility_navigation")
+	nav.region=Rect2i(-76,-134,154,276)
+	nav.cell_size=Vector2(.5,.5)
+	nav.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	nav.update()
+	var shape=BoxShape3D.new()
+	shape.size=Vector3(.44,1.0,.44)
+	var query=PhysicsShapeQueryParameters3D.new()
+	query.shape=shape
+	query.collision_mask=1
+	for x in range(nav.region.position.x,nav.region.end.x):
+		for z in range(nav.region.position.y,nav.region.end.y):
+			var pos=Vector3(x*.5,.85,z*.5)
+			var valid=_inside_floor(Vector2(pos.x,pos.z))
+			if valid:
+				query.transform=Transform3D(Basis.IDENTITY,pos)
+				valid=get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
+			nav.set_point_solid(Vector2i(x,z),not valid)
+	nav_ready=true
+	nav_subway_enabled=subway.enabled
+	trace.mark("rebuild")
+
+func _inside_floor(p: Vector2) -> bool:
+	return world.layout.contains(p) or (is_instance_valid(subway) and subway.contains(p))
+
+func _update_door_navigation(_key):
+	# Operable doors remain traversable in path planning, but block physics and sight.
+	# AI opens a reached door and waits for the physical slab to clear.
+	pass
+
+func try_ai_door(from: Vector3,to: Vector3):
+	for key in world.doors:
+		var d=world.doors[key]
+		if d.locked or d.opened or state.elapsed<float(d.ai_next): continue
+		var center=world.targets[key].position; center.y=0
+		if center.distance_to(from)>2.5: continue
+		var toward=to-from
+		if toward.dot(center-from)<0: continue
+		d.opened=true; state.doors[key]=true; d.ai_next=state.elapsed+3
+		broadcast_sound("door",center)
+
+func sees_player(_p) -> bool:
+	return false
+
+func reachable_cell(pos: Vector3) -> Vector2i:
+	var center=Vector2i(roundi(pos.x*2),roundi(pos.z*2))
+	var chosen=center
+	var closest=INF
+	for dx in range(-4,5):
+		for dz in range(-4,5):
+			var cell=center+Vector2i(dx,dz)
+			if not nav.is_in_boundsv(cell) or nav.is_point_solid(cell): continue
+			var distance=Vector2(cell).distance_squared_to(Vector2(pos.x*2,pos.z*2))
+			if distance<closest:
+				chosen=cell
+				closest=distance
+	return chosen
+
+func _tick_warden(_delta):
+	pass
+
+func _tick_mimic(delta):
+	director.tick_mimic(delta)
+
+func clear_interaction_state(p):
+	storage.close(p)
+	p.inventory.action_until=0
+	p.inventory.action=""
+	p.task_hold=false; p.task_target=""; p.hold_key=""; p.hold_progress=0
+	p.monitor=false; p.stationary_monitor=false; p.badge=false
+	p.velocity=Vector3.ZERO; p.collision_mask=9
+	p.position_revision+=1
+	if p.local:
+		hud.backpack.close(false); hud.rules_visible=false; hud.close_modal(); pointer.release()
+
+func capture_player(p):
+	if p.captured or p.death_until>state.elapsed: return
+	p.death_until=0
+	director.drop_case(p)
+	expedition.exit_hiding(p)
+	p.captured=true
+	clear_interaction_state(p)
+	p.monitor=false
+	p.task_hold=false
+	p.hold_progress=0
+	p.position=world.layout.CUSTODY
+	p.target_pos=p.position
+	p.last_safe=p.position
+	p.velocity=Vector3.ZERO
+	state.captures+=1
+	chase_peer=0
+	if p.local:
+		hud.close_modal()
+		sound.effect("threat",-8)
+	broadcast("%s 已被收容。到西侧待核验室门外，按住 E 办理解封。" % p.name_tag,8)
+	log_event("员工收容",p.name_tag)
+
+func release_player(p):
+	if not p.captured: return
+	state.rescues+=1
+	p.safe_until=state.elapsed+12
+	if practice: practice_rescue_at=0
+	p.captured=false
+	clear_interaction_state(p)
+	p.exposure=18
+	p.health=p.max_health(); p.hurt_until=0
+	p.position=world.layout.RELEASE
+	p.target_pos=p.position
+	p.last_safe=p.position
+	p.velocity=Vector3.ZERO
+	broadcast("%s 的临时身份已恢复。" % p.name_tag,5)
+	log_event("救援完成",p.name_tag)
+
+func finish(success: bool,reason: String):
+	if phase!="playing": return
+	state.result="success" if success else "failed"
+	state.shift_grade=director.grade()
+	state.result_reason=reason
+	if is_instance_valid(campaign): campaign.record_ending(success,reason)
+	phase="result"
+	ui_block=true
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	hud.show_result()
+	sound.effect("success" if success else "threat",-12)
+	log_event("夜班结束",reason)
+	if not practice: _finish_rpc.rpc(state)
+	var file=FileAccess.open("user://last-round.json",FileAccess.WRITE)
+	if file: file.store_string(JSON.stringify({"seed":state.seed,"result":state.result,"elapsed":state.elapsed,"players":roster.size(),"events":events},"  "))
+
+@rpc("authority","call_remote","reliable")
+func _finish_rpc(data: Dictionary):
+	state=data
+	phase="result"
+	ui_block=true
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	hud.show_result()
+
+func return_menu():
+	reception.finish(false)
+	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story): campaign.facility_story.checkpoint()
+	# Send the departure before unloading the map, which can stall on cold
+	# resources. Keep the roster and peer identity until cleanup is complete.
+	var transport=multiplayer.multiplayer_peer as ENetMultiplayerPeer
+	if transport:
+		for id in multiplayer.get_peers(): transport.disconnect_peer(id)
+		transport.host.flush()
+	if is_instance_valid(campaign): campaign.stop()
+	hud.notice_until=0
+	network_error=""
+	_reset_network()
+	phase="menu"
+	ui_block=false
+	world.hide()
+	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+	hud.show_menu()
+	if startup_preparation_allowed(): campaign_loading.startup.call_deferred()
+
+func start_campaign(resume: bool=false, local_facility_resume: RefCounted=null):
+	var use_facility_resume=phase=="menu" and resume and local_facility_resume!=null
+	if phase!="lobby":
+		_reset_network()
+		authority=true; practice=true
+		roster={1:{"name":display_name,"role":selected_role,"skin":selected_skin}}
+	if use_facility_resume: campaign.start(true,false,local_facility_resume)
+	else: campaign.start(resume)
+
+func log_event(kind: String,message: String):
+	events.append({"t":snappedf(float(state.get("elapsed",0)),.1),"kind":kind,"message":message})
+
+func notify_player(id: int,message: String,duration: float=4):
+	if id==multiplayer.get_unique_id(): hud.notify(message,duration)
+	elif not practice: _message.rpc_id(id,message,duration)
+
+func broadcast(message: String,duration: float=5):
+	hud.notify(message,duration)
+	if not practice: _message.rpc(message,duration)
+
+@rpc("authority","call_remote","reliable")
+func _message(message: String,duration: float):
+	if phase=="connecting":
+		_connection_rejected.call_deferred(message)
+		return
+	hud.notify(message,duration)
+
+func _connection_rejected(message: String):
+	if phase=="connecting": _network_failed(message)
+
+func broadcast_sound(key: String,pos: Vector3):
+	sound.spatial(key,pos)
+	if not practice: _spatial_sound.rpc(key,pos)
+
+@rpc("authority","call_remote","reliable")
+func _spatial_sound(key: String,pos: Vector3):
+	sound.spatial(key,pos)
+
+func _live_entities() -> Array:
+	var entities: Array=[]
+	for p in players.values():
+		if p.hidden: continue
+		entities.append({"pos":p.position,"peer":p.peer_id,"type":"player","crouch":p.crouching,"badge":p.badge,"moving":Vector2(p.velocity.x,p.velocity.z).length()>.2})
+	for m in state.get("monsters",[]): entities.append({"pos":m.pos,"type":"monster","moving":m.mode in ["walk","run","charge"]})
+	if not state.get("reception_done",false): entities.append({"pos":world.reception_npc.position,"type":"visitor","moving":false})
+	if state.get("mimic_active",false) and not monitoring.mimic_cloaked(): entities.append({"pos":state.get("mimic",Vector3(0,0,-7)),"type":"mimic","moving":true})
+	return entities
+
+func feed_entities(channel: int) -> Array:
+	return monitoring.feed(channel).entities
+
+func start_metro_demo():
+	start_solo()
+	subway.begin(true)

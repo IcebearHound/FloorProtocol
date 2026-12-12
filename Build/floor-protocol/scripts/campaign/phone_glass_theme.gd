@@ -1,0 +1,81 @@
+extends RefCounted
+## Handset controls share the registry's inks, with softer corners and a
+## smaller type scale than the non-diegetic HUD. Resources are reused on open.
+const Registry=preload("res://scripts/registry_skin.gd")
+const BACKGROUND=Color("#191a1e")
+const INK=Registry.INK
+const MUTED=Registry.MUTED
+const BLUE=Color("#ecb59b")
+const GREEN=Color("#aec5da")
+const PATHS={
+	"back":"M30 10L17 23l13 13", "close":"M14 14l20 20m0-20L14 34", "plus":"M24 10v28M10 24h28",
+	"juxin":"M8 10h28v21H21l-9 6v-6H8z M18 18h11 M19 37h9l7 5v-6h5V20",
+	"camera":"M6 15h10l3-6h10l3 6h10v23H6z M32 25a8 8 0 1 1-16 0 8 8 0 0 1 16 0",
+	"news":"M8 8h28v31H10q-2 0-2-3z M36 16h5v20q0 3-4 3 M14 15h16m-16 7h7v8h-7z M25 23h5m-5 6h5",
+	"map":"M6 12l12-5 12 5 12-5v29l-12 5-12-5-12 5z M18 8v28m12-24v28",
+	"tasks":"M16 10h-5v31h26V10h-5 M18 6h12v8H18z M16 26l5 5 11-12",
+	"records":"M8 12h13l4 5h15v21H8z M15 23h16m-16 7h11",
+	"terminal":"M5 23L24 7l19 16 M11 20v19h26V20 M21 39V27h7v12",
+	"shop":"M10 17h28l3 23H7z M18 19v-6a6 6 0 0 1 12 0v6",
+	"inventory":"M12 19q0-9 12-9t12 9v21H12z M18 10V7h12v3 M17 25h14v10H17z M18 18h12",
+	"notifications":"M11 33h26l-4-7v-7a9 9 0 0 0-18 0v7z M20 38q4 6 8 0",
+	"network":"M18 6h12v9H18z M6 32h12v9H6z M30 32h12v9H30z M24 15v9m-12 8v-8h24v8",
+	"settings":"M8 13h11m7 0h14 M8 24h21m7 0h4 M8 35h5m7 0h20 M19 8h7v10h-7z M29 19h7v10h-7z M13 30h7v10h-7z"
+}
+static var textures={}
+static var styles={}
+static var themes={}
+
+static func glyph(key: String,tile: bool=false) -> Texture2D:
+	var id=key+("/tile" if tile else "")
+	if textures.has(id): return textures[id]
+	if not PATHS.has(key): return null
+	var surface=""
+	if tile:
+		surface='<rect x="1" y="1" width="46" height="46" rx="10" fill="%s"/>'%("#884739" if key in ["juxin","notifications"] else "#504a45" if key in ["tasks","records","news"] else "#393d45")
+	var shape='<path d="%s" fill="none" stroke="#f3eee6" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>'%PATHS[key]
+	if tile: shape='<g transform="translate(6 6) scale(.75)">'+shape+'</g>'
+	var image=Image.new(); image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48">'+surface+shape+'</svg>')
+	textures[id]=ImageTexture.create_from_image(image); return textures[id]
+
+static func icon(key: String) -> Texture2D: return glyph(key)
+
+static func style(key: String,padding: int=12) -> StyleBoxFlat:
+	var id=key+str(padding)
+	if styles.has(id): return styles[id]
+	var s=StyleBoxFlat.new(); s.set_content_margin_all(padding); s.set_corner_radius_all(8)
+	s.bg_color=Color("#292a2e")
+	if key=="base": s.bg_color=BACKGROUND; s.set_corner_radius_all(22)
+	elif key in ["selected","primary","confirm"]: s.bg_color=Color("#683e34"); s.border_width_left=2; s.border_color=BLUE
+	elif key=="notification":
+		s.bg_color=Color("#28282bf9"); s.border_width_left=3; s.border_color=BLUE
+	elif key=="focus":
+		s.bg_color=Color.TRANSPARENT; s.border_color=BLUE; s.set_border_width_all(2)
+	elif key=="field": s.bg_color=Color("#101114")
+	elif key=="hover": s.bg_color=Color("#454044")
+	elif key=="disabled": s.bg_color=Color("#232327")
+	styles[id]=s; return s
+
+static func base() -> StyleBoxFlat: return style("base",14)
+
+static func create(font: Font) -> Theme:
+	var id=font.get_instance_id()
+	if themes.has(id): return themes[id]
+	var theme=Registry.THEME.duplicate(); theme.default_font=font
+	for type in ["Button","MenuButton","OptionButton"]:
+		for pair in [["normal","button"],["hover","hover"],["pressed","selected"],["hover_pressed","selected"],["disabled","disabled"],["focus","focus"]]:
+			theme.set_stylebox(pair[0],type,style(pair[1],8))
+	for type in ["PhonePrimary","PhoneConfirm"]:
+		theme.set_type_variation(type,"Button"); theme.set_stylebox("normal",type,style("primary",8))
+	for type in ["PanelContainer","PopupMenu"]: theme.set_stylebox("panel",type,style("panel",12))
+	theme.set_stylebox("normal","LineEdit",style("field",10))
+	themes[id]=theme; return theme
+
+static func apply_notification(panel: PanelContainer,padding: int=18):
+	panel.add_theme_stylebox_override("panel",style("notification",padding))
+	panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+
+static func circle(button: Button,key: String):
+	button.icon=glyph(key); button.expand_icon=true; button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; button.add_theme_constant_override("icon_max_width",24)
+	button.custom_minimum_size=Vector2(44,44)
+	button.add_theme_stylebox_override("normal",StyleBoxEmpty.new())

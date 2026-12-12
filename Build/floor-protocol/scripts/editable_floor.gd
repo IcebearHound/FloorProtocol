@@ -1,0 +1,71 @@
+extends Node3D
+
+@export var registry: Dictionary={}
+@export var forward_effects: bool=true
+@export_multiline var editor_notes="本层须知 / 实际运行地图。Areas 内可编辑墙壁、碰撞、家具、灯光和交互区域。运行 main.tscn 进入游戏。门整体移动请编辑 Door_*；物资箱整体移动请编辑 Supply_*。不要删除交互节点的 interaction 元数据。"
+
+func decode(value):
+	if value is NodePath: return get_node(value)
+	if value is Dictionary:
+		var result={}
+		for key in value: result[key]=decode(value[key])
+		return result
+	if value is Array:
+		var result=[]
+		for item in value: result.append(decode(item))
+		return result
+	return value
+
+func bind(world):
+	var data=decode(registry)
+	for key in ["mats","targets","doors","fixtures","labels","layout","architecture","dressing","wing"]: world.set(key,data[key])
+	world.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+	world.library.instances=registry.asset_counts
+	for part in [world.layout,world.architecture,world.dressing,world.wing]: part.world=world
+	world.dressing.library=world.library
+	world.architecture.surfaces=data.surfaces
+	for key in data.layout_data:
+		if world.layout.get(key) is Array: world.layout.get(key).assign(data.layout_data[key])
+		else: world.layout.set(key,data.layout_data[key])
+	world.wing.ROUTE_POINTS=world.layout.routes
+	world.wing.relays=data.relays
+	world.order_labels=data.get("order_labels",{})
+	for key in data.dressing_data: world.dressing.set(key,data.dressing_data[key])
+	for key in world.targets:
+		var target=world.targets[key]
+		var delta=target.area.global_position-target.position
+		target.position=target.area.global_position
+		if target.has("inside"): target.inside+=delta
+	world.dressing.upgrade_baked_lockers()
+	for portal in world.layout.portals:
+		var door=world.doors[portal.key]
+		portal.pos=door.root.global_position
+		portal.angle=door.root.global_rotation.y
+		portal.normal=Vector2(cos(portal.angle),-sin(portal.angle))
+	# Designer-adjusted fixture energy/color/position are the runtime defaults.
+	for i in range(world.fixtures.size()):
+		var fixture=world.fixtures[i]; var light=fixture.light
+		fixture.pos=light.global_position+Vector3(0,.27,0)
+		fixture.base=light.light_energy; fixture.color=light.light_color
+		var compatibility=RenderingServer.get_current_rendering_method()=="gl_compatibility"
+		light.shadow_enabled=i in ([0,6] if compatibility else [0,3,6,12,20,26])
+		light.omni_shadow_mode=OmniLight3D.SHADOW_CUBE if compatibility else OmniLight3D.SHADOW_DUAL_PARABOLOID
+	world.reception_npc=load("res://scripts/staff_avatar.gd").new(); world.add_child(world.reception_npc)
+	world.reception_npc.build(false,0); world.reception_npc.global_transform=data.reception_spawn.global_transform
+	world.spawn_threat_views()
+
+func _ready():
+	if registry.is_empty(): return
+	preload("res://scripts/horror_typography.gd").apply_scene_signs(self,"floor")
+	# Store renderer-neutral resources; enable advanced effects only after load.
+	# Otherwise loading the scene itself warns before Compatibility can disable them.
+	if has_node("Atmosphere") and forward_effects and RenderingServer.get_current_rendering_method()=="forward_plus":
+		var environment=get_node("Atmosphere").environment
+		environment.ssao_enabled=true
+		environment.volumetric_fog_enabled=true
+		environment.glow_enabled=true
+	# Opening this scene alone is also safe; the main game binds the controllers.
+	for path in ["layout","architecture","dressing","wing"]:
+		if registry.has(path): get_node(registry[path]).set_process(false)
+	if get_parent().get_script()==load("res://scripts/world.gd"):
+		for path in ["layout","architecture","dressing","wing"]: get_node(registry[path]).set_process(true)

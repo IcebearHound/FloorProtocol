@@ -1,0 +1,63 @@
+extends RefCounted
+## Optional receipt for a completed campaign. Rolling facility state is never
+## a source for reconstituting a finished train: it predates the closed doors.
+const FIELDS=["train_checks","registered_aboard","transfer_aboard","signature_refused","trains_declined","facility_seconds","supplies_used"]
+const GRADES=["S / 无痕交接","A / 可靠员工","B / 带险交接","C / 幸存记录"]
+const ROUTES={"elevator":"正门电梯","maintenance":"泵房维护通道"}
+
+static func count(value: Variant, maximum: int=2147483647) -> int:
+	if not (value is int or value is float) or not is_finite(float(value)) or value<0 or value>maximum or value!=floor(value): return -1
+	return int(value)
+
+static func sanitize(raw: Variant) -> Dictionary:
+	var receipt={}
+	if not raw is Dictionary: return receipt
+	for key in FIELDS:
+		var value=count(raw.get(key),3 if key=="train_checks" else 2147483647)
+		if value>=0 and (key!="facility_seconds" or value>0): receipt[key]=value
+	if raw.get("grade") in GRADES: receipt.grade=raw.grade
+	return receipt
+
+static func at_completion(departure: Dictionary,state: Dictionary) -> Dictionary:
+	if departure.is_empty(): return {}
+	var receipt=departure.duplicate()
+	var elapsed=state.get("elapsed")
+	if (elapsed is int or elapsed is float) and is_finite(float(elapsed)) and elapsed>=1: receipt.facility_seconds=floor(elapsed)
+	# Expedition increments only after a battery, aid pack or lure is actually consumed.
+	var supplies=count(state.get("supplies_used"))
+	if supplies>=0: receipt.supplies_used=supplies
+	receipt.grade=state.get("shift_grade")
+	return sanitize(receipt)
+
+static func present(data: Dictionary) -> Dictionary:
+	var receipt=sanitize(data.get("facility_closeout"))
+	var overview=[]
+	var details=[]
+	var grade=str(receipt.get("grade",""))
+	var route=ROUTES.get(data.get("route"),"")
+	if not route.is_empty(): overview.append(["撤离路线",route])
+	if not grade.is_empty(): overview.append(["交接评级",grade])
+	if receipt.has("facility_seconds"):
+		var seconds:int=receipt.facility_seconds
+		overview.append(["设施用时","%02d:%02d"%[floori(seconds/60.0),seconds%60]])
+	if receipt.has("train_checks"): details.append(["发车前车况核对","%d / 3"%receipt.train_checks])
+	if receipt.has("registered_aboard") and receipt.has("transfer_aboard"):
+		details.append(["已核验登车","%d 人"%(receipt.registered_aboard+receipt.transfer_aboard)])
+	if receipt.get("signature_refused",0)>0: details.append(["签章异常拒乘","%d 人"%receipt.signature_refused])
+	if receipt.has("trains_declined"): details.append(["放弃班次","%d 班"%receipt.trains_declined])
+	if receipt.has("supplies_used"): details.append(["设施补给使用","%d 次"%receipt.supplies_used])
+	var archived=[]
+	var neighbors=count(data.get("rescues"))
+	if neighbors>=0: archived.append("互助邻居 %d 位"%neighbors)
+	if data.get("evidence") is Dictionary: archived.append("留存证据 %d 条"%data.evidence.size())
+	var page={"overview":overview,"details":details,"grade":grade,"summary":" · ".join(archived)}
+	var note=preload("res://scripts/campaign/night_line.gd").postscript(data)
+	if note.is_empty():
+		var evidence=data.get("evidence",{})
+		if evidence.has("morning_bowl") or evidence.has("morning_stub"): page["chapter"]="第十三份早餐"
+		if evidence.has("morning_bowl"):
+			note="到站后，行李里多了一只碗。碗底有两个圈。一个是我画的，另一个还没干。"
+		elif evidence.has("morning_stub"):
+			note="车停了。有人从座椅背后递来半张餐票，撕口跟我手上的严丝合缝。"
+	if not note.is_empty(): page["postscript"]=note
+	return page

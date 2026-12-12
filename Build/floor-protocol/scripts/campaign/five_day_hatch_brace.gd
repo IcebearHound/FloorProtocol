@@ -1,0 +1,74 @@
+extends RefCounted
+## Optional pre-installed brace; material is consumed only when seated in place.
+const KEY="five_brace_stock"
+const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Struggle=preload("res://scripts/campaign/five_day_hatch_struggle.gd")
+var STOCK:
+	get: return Space.point(c,"A02",Vector3(-11.36,1.19,-29.17))
+var SEATED:
+	get: return Space.point(c,"A02",Vector3(-11.91205,.62,-27.93884))
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+var c
+var body: StaticBody3D
+var caption: Label3D
+func state() -> Dictionary: return c.model.data.five_day.world.get("hatch_brace",{})
+func setup(world):
+	_world=weakref(world); c=w.c
+	body=StaticBody3D.new(); w.root.add_child(body); body.name="OptionalHatchBrace"; body.collision_layer=0
+	var model=preload("res://scripts/asset_library.gd").new().instantiate("urban/pipe"); w.root.add_child(model); model.global_transform=Transform3D.IDENTITY
+	w.underground.well.fitted(model,body,Vector3(.075,1.25,.075),Vector3(-.0375,-.625,-.0375)); model.free()
+	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.075,1.25,.075); body.add_child(shape)
+	w.anchor(KEY,"备用横杆 · 可选预加固",STOCK,Space.point(c,"A02",Vector3(-11.95,.57,-29.0)))
+	c.targets[KEY].get_child(0).shape.size=Vector3(.16,1.20,.16)
+	caption=Label3D.new(); w.root.add_child(caption); caption.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); caption.font_size=20; caption.pixel_size=.002; caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+func initialize():
+	if c.model.data.five_day.event=="D5-04" and state().is_empty():
+		c.model.data.five_day.world.hatch_brace={"mode":"ready","holder":0,"token":""}
+		c.model.data.five_day.branches.erase("extra_bar"); c.model.data.five_day.done.erase("bar")
+func request(id: int):
+	if c.model.data.five_day.event!="D5-04" or state().is_empty() or state().mode!="ready" or w.request_context(id,KEY).is_empty() or str(c.member_tokens.get(id,"")).is_empty(): return
+	if not c.model.data.five_day.done.has("cache"): c.send_message(id,"先把检修图纸、工具和必需物资存好，再取备用横杆。"); return
+	if not preload("res://scripts/campaign/physical_items.gd").aimed(c.game.players.get(id),c.targets.get(KEY),2.5): return
+	state().mode="carried"; state().holder=id; state().token=c.member_tokens[id]; w.commit()
+	c.send_message(id,"已取备用横杆。到活地板固定位置按住 E 安装，完成时消耗一组储备材料；不安装也可继续集合。")
+func guard(id: int) -> String:
+	var s=state()
+	if s.get("mode","")!="carried" or s.holder!=id or s.token!=c.member_tokens.get(id,"!"): return "请先从卫生间储备旁取起实体备用横杆，由取杆者安装。"
+	if int(w.preparation.reserve.state().goods.get("parts",0))<2: return "预加固要消耗一组材料，并为最终锁销保留一组。也可保留材料，直接集合。"
+	return ""
+func effect():
+	w.preparation.reserve.state().goods.parts-=1
+	state().mode="installed"; state().holder=0; state().token=""
+func tick():
+	var s=state()
+	if s.get("mode","")!="carried": return
+	var p=c.game.players.get(int(s.holder))
+	if not is_instance_valid(p) or p.downed or s.token!=c.member_tokens.get(int(s.holder),"!"):
+		s.mode="ready"; s.holder=0; s.token=""; c.model.data.five_day.holds.erase("bar")
+func visuals():
+	if not is_instance_valid(body): return
+	var f=c.public.five_day; var s=f.world.get("hatch_brace",{}); var mode=s.get("mode","")
+	body.visible=mode in ["ready","installed"]
+	var stowed=body.visible and Struggle.dawn_braces_stowed(f)
+	var seated=mode=="installed" and not stowed
+	var progress=clampf(float(f.holds.get("bar",{}).get("progress",0))/3,0,1) if f.event=="D5-04" else 0.0
+	if mode=="carried" and progress>0:
+		body.visible=true; body.position=SEATED+Vector3.UP*.3*(1-progress); body.rotation.z=PI/2
+	else:
+		body.position=Struggle.spare_dock(c.targets.five_final_bar.position) if stowed else SEATED if seated else STOCK
+		body.rotation.z=PI/2 if seated else 0.0
+	# A parked tool uses the same nonblocking stock convention as before.
+	# The installed spare remains a solid barrier until authorized opening.
+	body.collision_layer=1 if seated else 0
+	c.targets[KEY].collision_layer=4 if f.event=="D5-04" and mode=="ready" else 0
+	caption.position=(SEATED if mode=="installed" else STOCK)+Vector3.UP*(.20 if mode=="installed" else .8)
+	caption.visible=f.event=="D5-04" and not s.is_empty()
+	caption.text="预加固已固定 · 增加抗顶余量" if mode=="installed" else "备用横杆 · E 取起\n安装消耗材料 ×1，保留最终锁销材料"
+func restore(): body=null; caption=null
+static func valid(s: Variant) -> bool:
+	if not s is Dictionary or s.get("mode") not in ["ready","carried","installed"] or not s.get("token") is String: return false
+	var n=s.get("holder")
+	if not (n is int or n is float) or not is_finite(float(n)) or n<0 or n!=floor(n) or s.token.length()>64: return false
+	return n>0 and not s.token.is_empty() if s.mode=="carried" else n==0 and s.token.is_empty()

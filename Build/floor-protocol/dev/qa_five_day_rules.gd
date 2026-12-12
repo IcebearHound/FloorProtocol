@@ -1,0 +1,201 @@
+extends SceneTree
+const State=preload("res://scripts/campaign/campaign_state.gd")
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+var failures: Array=[]
+var checks=0
+
+func _initialize():
+	call_deferred("run")
+
+func check(ok: bool,message: String):
+	checks+=1
+	if not ok: failures.append(message); push_error(message)
+
+func fresh():
+	var model=State.new(); model.begin_five_day(26140929); model.data.five_day.world={}
+	return model
+
+func context(task: Dictionary,actor: int=1) -> Dictionary:
+	return {"id":actor,"station":task.station,"online":[1],"all_here":true,"pressure_held":true,"assisting":true,"token":"qa-player"}
+
+func execute(model,task_id: String,actor: int=1) -> Dictionary:
+	var task=Rules.find_task(model.data,task_id); var who=context(task,actor)
+	if task.mode!="interact":
+		var started=Rules.start_hold(model,model.data.five_day.event,task_id,who)
+		if not started.ok: return started
+		var inputs={actor:who.duplicate(true)}
+		inputs[actor].held=true; inputs[actor].task=task_id
+		for i in ceili(float(task.seconds)/.25): Rules.hold_tick(model,.25,inputs)
+	return Rules.act(model,model.data.five_day.event,task_id,who)
+
+func run():
+	var m=fresh()
+	for key in ["home_door","hall_door","bedroom_door","bath_door","bath_window","service_Diner_Door_03"]:
+		check(not Rules.other_exit_locked(m.data,key),"daily gate leaves story entrance and indoor routes available: "+key)
+	for day in range(1,5):
+		for key in Rules.OTHER_EXITS: m.data.flags[key+"_open"]=true
+		Rules.enter(m,Rules.FIRST_KNOCK[day])
+		check(Rules.OTHER_EXITS.all(func(key): return Rules.other_exit_locked(m.data,key) and not m.flag(key+"_open")),"day "+str(day)+" relocks exits left open the previous night")
+		m.data.five_day.history.append(Rules.FIRST_KNOCK[day])
+		check(Rules.OTHER_EXITS.all(func(key): return not Rules.other_exit_locked(m.data,key)),"day "+str(day)+" unlocks only after its first visit is recorded complete")
+	m=fresh()
+	check(m.valid(m.data),"new v2 campaign passes campaign save validation")
+	check(Rules.catalog().size()==28,"all 28 original numbered events exist")
+	check(not Rules.act(m,"D1-01","admit",context(Rules.find_task(m.data,"admit"))).ok,"cannot admit repairman before verification")
+	check(not Rules.act(m,"D1-01","wifi_check",{"id":1,"station":"shop"}).ok,"wrong station is refused")
+	check(not Rules.act(m,"D1-02","wifi_check",{"id":1,"station":"phone"}).ok,"stale phase request is refused")
+	check(execute(m,"wifi_check").ok,"confirm offline router")
+	check(not execute(m,"wifi_check").ok,"duplicate request does not replay effects")
+	for key in ["data_pack","repair_sms","ask","slip","callback","admit","pliers","network","close"]: check(execute(m,key).ok,"repair tutorial "+key)
+	Rules.enter(m,"D1-03")
+	for key in ["ask","refuse","window"]: check(execute(m,key).ok,"window tutorial "+key)
+	var t=Rules.find_task(m.data,"board")
+	check(not Rules.act(m,"D1-03","board",context(t)).ok,"hold action cannot be spoofed as instant click")
+	check(Rules.start_hold(m,"D1-03","board",context(t)).ok,"start timed boarding")
+	Rules.hold_tick(m,20,{1:{"task":"board","held":true,"station":t.station}})
+	check(is_equal_approx(float(m.data.five_day.holds.board.progress),.25),"host delta is bounded against time jumps")
+	for branch in ["safe","open"]:
+		for count in [1,2,4,8]: await golden_path(branch,count)
+	await edge_cases()
+	var broadcast=preload("res://scripts/campaign/five_day_broadcast.gd")
+	var codes=fresh().data.five_day.codes
+	check(broadcast.shots(codes).size()==12 and is_equal_approx(broadcast.duration(codes),191.83333333333334),"twelve narration shots cover the approved v19 duration")
+	check(broadcast.frame(172.059,codes).id==11 and broadcast.frame(172.06,codes).id==12,"television shot boundaries use authoritative v19 seconds")
+	check(broadcast.card(codes).contains(codes.notice) and broadcast.card(codes).contains(codes.frequency),"television card interpolates session notice and channel")
+	check(broadcast.text("correction",codes).contains(codes.update) and not broadcast.text("correction",codes).contains("〔"),"correction uses actual new notice, no sample placeholder")
+	check(broadcast.text("dawn",codes).contains(codes.batch) and broadcast.text("dawn",codes).contains(codes.answer),"dawn uses same batch and answer as story")
+	check(broadcast.subtitles(codes).contains("00:02:52,060 --> 00:03:11,833"),"independent subtitles match approved final shot interval")
+	check(["main","night","correction","morning"].all(func(kind): return FileAccess.file_exists(broadcast.Media.path(kind)) and FileAccess.file_exists(broadcast.Media.audio(kind))),"all approved broadcast films and supplied voice tracks have real files")
+	var report={"checks":checks,"failures":failures,"scope":"Model rules only. Does not certify scenes, chase geometry, audiovisuals, or network transport."}
+	var file=FileAccess.open("user://five-day-rules.json",FileAccess.WRITE); file.store_string(JSON.stringify(report,"\t")); file.close()
+	print("FIVE_DAY_RULES ",JSON.stringify(report))
+	quit(0 if failures.is_empty() else 1)
+
+func golden_path(branch: String,count: int):
+	var m=fresh(); var actions=0
+	while Rules.active(m.data) and actions<280:
+		var event=str(m.data.five_day.event); var choices=Rules.tasks(m.data)
+		var chosen={}
+		for task in choices:
+			if task.has("group"):
+				var select={"invitation":"excuse" if branch=="safe" else "accuse","door":"refuse" if branch=="safe" else "open","courier":"reject" if branch=="safe" else "open","donation":"donate" if branch=="safe" else "decline","visitors":"reject" if branch=="safe" else "open","broadcast_choice":"wait","power_priority":"power_light"}
+				if task.id==select[task.group]: chosen=task; break
+			elif task.required or (event=="D1-02" and branch=="open" and task.id=="question"): chosen=task; break
+		if chosen.is_empty() and event=="D5-05":
+			for id in ["archive","radio"]:
+				if not m.data.five_day.done.has(id): chosen=Rules.find_task(m.data,id); break
+			if chosen.is_empty():
+				for i in ceili(Rules.Film.correction_delay(m.data.five_day)*4): Rules.tick(m,.25,range(1,count+1))
+				if m.data.five_day.correction_published and not Rules.available(m.data,Rules.find_task(m.data,"correction")): check(false,"correction was not actionable"); break
+				continue
+		if chosen.is_empty(): check(false,"unreachable progression "+event+" "+branch); break
+		var who=context(chosen); who.online=range(1,count+1)
+		if chosen.mode!="interact":
+			Rules.start_hold(m,event,chosen.id,who)
+			var inputs={1:who.duplicate(true)}; inputs[1].held=true; inputs[1].task=chosen.id
+			for i in ceili(float(chosen.seconds)/.25): Rules.hold_tick(m,.25,inputs)
+		if event=="D4-01" and chosen.id=="slit":
+			check(not Rules.act(m,event,chosen.id,who).ok,"hold alone cannot prove departure")
+			var world=m.data.five_day.world
+			world.group_visit={"slit":true}
+			world.actors={"group_a":{"phase":"left"},"group_b":{"phase":"left"},"group_c":{"phase":"leaving"}}
+			check(not Rules.act(m,event,chosen.id,who).ok,"two of three leaving is not safe")
+			world.actors.group_c.phase="left"
+		var result=Rules.act(m,event,chosen.id,who)
+		check(result.ok,"path "+branch+" n="+str(count)+" "+event+"/"+chosen.id+" "+result.text)
+		if not result.ok: break
+		var pending=str(m.data.five_day.event) in ["D1-01","D2-01","D3-01","D4-01"]
+		check(Rules.OTHER_EXITS.all(func(key): return Rules.other_exit_locked(m.data,key)==pending),"daily exit gate follows whole-event completion: "+event+"/"+chosen.id)
+		check(m.valid(m.data),"save validity at "+event+"/"+chosen.id)
+		# Round-trip actual JSON at every accepted interaction.
+		var restored=m.normalize_json(JSON.parse_string(JSON.stringify(m.data)))
+		check(m.valid(restored),"JSON roundtrip at "+event+"/"+chosen.id)
+		m.data=restored; actions+=1
+		check(Rules.OTHER_EXITS.all(func(key): return Rules.other_exit_locked(m.data,key)==pending),"daily exit gate survives JSON restore: "+event+"/"+chosen.id)
+	check(m.data.stage=="intake","all five days lead to SAFE-07 for "+branch+" n="+str(count))
+	check(m.data.five_day.history.size()==28,"all story events recorded once")
+	if m.data.stage!="intake": return
+	check(m.data.five_day.injury.treated,"actual pin operator receives a treated injury")
+	check(m.data.five_day.items.medical_record,"medical record survives train arrival")
+	check(m.data.five_day.items.parcel_stored,"aunt parcel remains in House")
+	check(m.data.five_day.branches.get("glass_repaired",false)==(branch=="safe"),"glass repair only exists after broken-window branch")
+	check(not m.data.five_day.items.has("contaminated_food"),"contaminated bundle never becomes food")
+	check(m.data.five_day.correction_published,"real channel published correction")
+
+func edge_cases():
+	var m=fresh(); Rules.enter(m,"D5-03")
+	check(execute(m,"cage").ok,"single operator takes cage")
+	Rules.tick(m,.25,[2])
+	check(m.data.five_day.cage_claim==0 and not m.data.five_day.done.has("cage"),"disconnect resets cage and returns module")
+	var cage=Rules.find_task(m.data,"cage"); var who=context(cage,2); who.online=[2]
+	check(Rules.act(m,"D5-03","cage",who).ok,"another online operator can take over")
+	m=fresh(); Rules.enter(m,"D3-04")
+	for i in 400: Rules.tick(m,.25,[1])
+	check(not m.data.five_day.failed,"camp timer does not begin before arrival")
+	execute(m,"arrive")
+	for i in 180: Rules.tick(m,.25,[1])
+	check(m.data.five_day.failed,"camp timeout produces failure")
+	m.restore_checkpoint()
+	check(m.data.five_day.event=="D3-04" and not m.data.five_day.failed,"camp retry does not replay hospital or meal")
+	m=fresh(); Rules.enter(m,"D5-05"); execute(m,"wire")
+	var delay=Rules.Film.correction_delay(m.data.five_day)
+	for i in roundi(delay*4)-1: Rules.tick(m,.25,[1])
+	check(not m.data.five_day.correction_published,"correction not early on the last tick before airtime")
+	execute(m,"descend"); execute(m,"inspect")
+	Rules.tick(m,.25,[1])
+	check(m.data.five_day.correction_published and m.has_fact("five_correction")!=(m.data.five_day.has("correction_delay")),"transmission alone does not count as evidence in current broadcasts")
+	check(not execute(m,"correction").ok,"correction does not teleport a false-platform player into hatch QTE")
+	execute(m,"back")
+	check(m.data.five_day.branches.broadcast_choice=="wait","players may retreat before false platform barrier")
+	check(execute(m,"correction").ok and m.data.five_day.event=="D5-06" and m.has_fact("five_correction"),"safe retreat allows continuation")
+	m=fresh(); Rules.enter(m,"D5-05"); execute(m,"wire"); execute(m,"descend"); execute(m,"inspect")
+	var cross=Rules.find_task(m.data,"cross"); who=context(cross); who.online=[1,2]; who.all_here=false
+	check(not Rules.act(m,"D5-05","cross",who).ok and not m.data.five_day.failed,"one player cannot kill teammates remaining in House")
+	who.all_here=true
+	check(Rules.act(m,"D5-05","cross",who).ok and m.data.five_day.failed,"whole party crossing false platform triggers scripted death")
+	m.restore_checkpoint(); check(m.data.five_day.event=="D5-05" and m.data.five_day.wire_finished_at<0,"false broadcast checkpoint resets its own timer")
+	for count in [1,2,4,8]: check(Rules.required_pressers(count,false)<=maxi(1,count-1),"pressure roles leave a helper or single-player stop n="+str(count))
+	check(Rules.required_pressers(8,true)<Rules.required_pressers(8,false),"prior reinforcement has actual mechanical benefit")
+	var care_model=fresh(); Rules.enter(care_model,"D5-07")
+	for key in ["surface","light","kit"]: care_model.data.five_day.done[key]=true
+	var caregiver="caregiver-original".sha256_text()
+	var helper={"id":2,"station":"injured_player","online":[1,2],"token":caregiver,"task":"dress","held":true}
+	check(Rules.start_hold(care_model,"D5-07","dress",helper).ok,"caregiver starts bandage work")
+	Rules.hold_tick(care_model,.25,{2:helper}); Rules.tick(care_model,.25,[1])
+	check(care_model.data.five_day.holds.has("dress") and care_model.data.five_day.holds.dress.progress==.25,"offline medical caregiver preserves completed work")
+	check(care_model.valid(care_model.data),"offline partial medical work remains save-valid")
+	var care_path="user://qa-five-day-caregiver-roundtrip.json"
+	check(care_model.save_game(care_path),"write interrupted medical work")
+	var care_loaded=State.new(); check(care_loaded.load_game(care_path),"reload interrupted medical work")
+	helper.id=7; helper.online=[1,7]
+	check(Rules.start_hold(care_loaded,"D5-07","dress",helper).ok and care_loaded.data.five_day.holds.dress.actor==7 and care_loaded.data.five_day.holds.dress.progress==.25,"same caregiver new peer resumes saved work")
+	var substitute={"id":3,"station":"injured_player","online":[1,3,7],"token":"substitute".sha256_text()}
+	check(not Rules.start_hold(care_loaded,"D5-07","dress",substitute).ok,"online caregiver retains exclusive treatment custody")
+	care_loaded.data.five_day.holds.dress.released=true
+	Rules.hold_tick(care_loaded,.25,{7:helper})
+	check(care_loaded.data.five_day.holds.dress.progress==.25,"released medical work cannot advance from leftover held input")
+	check(Rules.start_hold(care_loaded,"D5-07","dress",substitute).ok and not care_loaded.data.five_day.holds.dress.released,"explicit release permits online caregiver handoff")
+	helper.online=[1,7]; check(Rules.start_hold(care_loaded,"D5-07","dress",helper).ok,"offline replacement permits return to original caregiver")
+	substitute.online=[1,3]; check(Rules.start_hold(care_loaded,"D5-07","dress",substitute).ok and care_loaded.data.five_day.holds.dress.progress==.25,"another caregiver can continue after original caregiver disconnects")
+	var bad_care=care_loaded.data.duplicate(true); bad_care.five_day.holds.dress.token=17
+	check(not care_loaded.valid(bad_care),"malformed saved caregiver token is rejected")
+	bad_care=care_loaded.data.duplicate(true); bad_care.five_day.holds.dress.released="false"
+	check(not care_loaded.valid(bad_care),"malformed saved caregiver release is rejected")
+	m=fresh(); Rules.enter(m,"D5-06")
+	for i in 20: Rules.tick(m,.25,[1],1)
+	check(m.data.five_day.pressure==0,"held pressure prevents hatch failure")
+	for i in 120: Rules.tick(m,.25,[1],0)
+	check(m.data.five_day.failed,"unheld hatch eventually fails")
+	m=fresh(); var corrupt=m.data.duplicate(true); corrupt.five_day.elapsed="invalid"
+	check(not m.valid(corrupt),"malformed story clocks rejected at load")
+	corrupt=m.data.duplicate(true); corrupt.five_day.holds={"notice":{"actor":1,"progress":"bad","station":"repair_notice"}}
+	check(not m.valid(corrupt),"malformed hold progress rejected at load")
+	var legacy=State.new(); legacy.begin(123)
+	check(legacy.data.has("five_day") and legacy.valid(legacy.data),"default new game enters the current story")
+	var clock_model=fresh()
+	for pair in [["D4-02",false],["D4-03",true],["E-01",false]]:
+		Rules.enter(clock_model,pair[0]); check(preload("res://scripts/campaign/household_tasks.gd").evening(clock_model.data)==pair[1],"five-day world lighting follows authored clock "+pair[0])
+	var path="user://qa-five-day-roundtrip.json"
+	check(m.save_game(path),"write real atomic v2 save file")
+	var loaded=State.new(); check(loaded.load_game(path),"load real v2 save file")
+	check(loaded.data.five_day.codes==m.data.five_day.codes,"session codes persist through actual disk save")

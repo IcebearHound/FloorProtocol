@@ -1,0 +1,104 @@
+extends RefCounted
+## Local receipt of authoritative completions. No economy, saves or RPCs.
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
+const UNLOCKS={"paper_map":"纸质地图","medical_kit":"应急医疗包","portable_power":"便携电源","tester":"测试器","wedge":"门楔","blueprint":"检修图纸","nurse_channel":"护士站频道","medical_record":"伤情记录卡","plate_rubbing":"铭牌拓印"}
+const SUPPLIES={"flashlight":"手电筒","camera":"摄像头","pizza":"留餐"}
+const FIRST_VISIBLE_SECONDS=2.0
+var previous={}
+var text=""
+var remaining=0.0
+var presented=false
+var money_text=""
+var money_remaining=0.0
+var money_presented=false
+var wallet_scope={}
+var wallet_id=0
+
+func reset():
+	previous={}; text=""; remaining=0.0; presented=false
+	money_text=""; money_remaining=0.0; money_presented=false; wallet_scope={}; wallet_id=0
+
+func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={}) -> String:
+	remaining=maxf(0.0,remaining-delta)
+	money_remaining=maxf(0.0,money_remaining-delta)
+	if not Rules.active(view): reset(); return ""
+	var f=view.five_day
+	var snapshot={"seed":view.get("seed",0),"event":str(f.event),"done":f.done.duplicate(),"history":f.history.duplicate(),"elapsed":float(f.get("elapsed",0)),"items":f.get("items",{}).duplicate(),"supplies":view.get("supplies",{}).duplicate(),"evidence":view.get("evidence",{}).size()}
+	var committed=false
+	var rebaseline_wallet=false
+	if not previous.is_empty() and snapshot.seed==previous.seed and snapshot.elapsed>=previous.elapsed:
+		if snapshot.event==previous.event and snapshot.history==previous.history:
+			# A checkpoint rollback removes done keys. Rebaseline without a reward.
+			if previous.done.keys().all(func(key): return snapshot.done.has(key)):
+				var added=[]
+				for task in Rules.current(view).tasks:
+					if snapshot.done.has(task.id) and not previous.done.has(task.id): added.append(task.title)
+				if not added.is_empty():
+					text="✓ "+str(added.back()) if added.size()==1 else "✓ 已完成 %s 项行动"%added.size()
+					remaining=4.5
+					committed=true
+			else: text=""; remaining=0.0; rebaseline_wallet=true
+		elif snapshot.history.size()==previous.history.size()+1 and snapshot.history.slice(0,-1)==previous.history and snapshot.history.back()==previous.event:
+			text="✓ 完成 · "+str(Rules.catalog()[previous.event].title); remaining=5.0
+			committed=true
+		else:
+			text=""; remaining=0.0
+			# Skipping forward across tasks must not swallow an unrelated income.
+			rebaseline_wallet=snapshot.history.size()<previous.history.size() or snapshot.history.slice(0,previous.history.size())!=previous.history
+	else:
+		text=""; remaining=0.0
+		rebaseline_wallet=not previous.is_empty()
+	if committed:
+		presented=false
+		var gains=[]
+		for key in UNLOCKS:
+			if snapshot.items.get(key,false) and not previous.items.get(key,false): gains.append(UNLOCKS[key])
+		for key in SUPPLIES:
+			var quantity=int(snapshot.supplies.get(key,0))-int(previous.supplies.get(key,0))
+			if quantity>0: gains.append(SUPPLIES[key]+" +%s"%quantity)
+		if gains.is_empty() and snapshot.evidence>previous.evidence: gains.append("新记录 +%s"%(snapshot.evidence-previous.evidence))
+		if not gains.is_empty(): text+="\n"+" · ".join(gains.slice(0,3))
+	observe_wallet(wallet,rebaseline_wallet)
+	previous=snapshot
+	# Hidden receipts still expire; only an unseen, live receipt gets one readable window.
+	if remaining>0 and can_present and not presented:
+		remaining=maxf(remaining,FIRST_VISIBLE_SECONDS); presented=true
+	if money_remaining>0 and can_present and not money_presented:
+		money_remaining=maxf(money_remaining,FIRST_VISIBLE_SECONDS); money_presented=true
+	var lines=[]
+	if remaining>0 and can_present: lines.append(text)
+	if money_remaining>0 and can_present: lines.append(money_text)
+	return "\n".join(lines)
+
+func observe_wallet(context: Dictionary,rebaseline: bool):
+	if context.is_empty():
+		money_text=""; money_remaining=0.0; money_presented=false
+		return
+	var scope={"generation":context.generation,"identity":context.identity}
+	var latest=int(context.latest_id)
+	if scope!=wallet_scope:
+		wallet_scope=scope; wallet_id=int(context.baseline_id)
+		money_text=""; money_remaining=0.0; money_presented=false
+	if rebaseline or latest<wallet_id:
+		wallet_id=latest; money_text=""; money_remaining=0.0; money_presented=false
+		return
+	if latest==wallet_id: return
+	# Consume actual personal transactions independently of task RPC arrival.
+	# Debits advance the watermark but never cancel a separately granted income.
+	var income=0; var sources=[]; var added={}
+	for row in context.wallet.get("ledger",[]):
+		if not row is Dictionary: continue
+		var entry_id=row.get("id",0)
+		if not Accounts.integer(entry_id) or entry_id<=wallet_id or entry_id>latest: continue
+		var id=int(entry_id)
+		if added.has(id): continue
+		added[id]=true
+		var amount=row.get("delta",0)
+		if not Accounts.integer(amount) or amount<=0 or not row.get("title") is String: continue
+		income+=int(amount); sources.append(str(row.title))
+	wallet_id=latest
+	if income<=0: return
+	var source=str(sources[0]) if sources.size()==1 else "%s 笔入账"%sources.size()
+	money_text="个人入账 +"+Accounts.money(income).replace(" ","")+" · "+source
+	money_remaining=4.5; money_presented=false

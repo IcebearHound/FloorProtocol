@@ -1,0 +1,46 @@
+extends RefCounted
+const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
+## Shared authoritative space rules for the authored apartment and street.
+func bounds(chapter) -> AABB:
+	if chapter.map_kind=="intake": return AABB(Vector3(-11,-.6,-8),Vector3(22,1.8,16))
+	if preload("res://scripts/campaign/campaign_space.gd").active(chapter):
+		return AABB(Vector3(-122,-12,-116),Vector3(244,21,232))
+	var district=chapter.map.get_node_or_null("District")
+	if district:
+		var area: AABB=district.get_meta("street_bounds")
+		area.position+=district.position
+		if not Layout.active(chapter): area.position.y=-10.5; area.size.y=17.0
+		return area
+	return AABB(Vector3(-8,-.6,-8),Vector3(28,1.8,20))
+func contains(chapter,pos: Vector3) -> bool:
+	return pos.is_finite() and bounds(chapter).has_point(pos-chapter.ORIGIN)
+func query(at: Vector3) -> PhysicsShapeQueryParameters3D:
+	var q=PhysicsShapeQueryParameters3D.new(); q.shape=CapsuleShape3D.new()
+	q.shape.radius=.26; q.shape.height=1.68; q.transform=Transform3D(Basis.IDENTITY,at+Vector3(0,.89,0)); q.collision_mask=9; q.margin=.001
+	return q
+func supported(chapter,pos: Vector3) -> bool:
+	var ray=PhysicsRayQueryParameters3D.create(pos+Vector3(0,.2,0),pos-Vector3(0,.45,0),9)
+	var hit=chapter.game.get_world_3d().direct_space_state.intersect_ray(ray)
+	return not hit.is_empty() and hit.normal.y>.65
+func clear_position(chapter,pos: Vector3) -> bool:
+	if not contains(chapter,pos): return false
+	return chapter.game.get_world_3d().direct_space_state.intersect_shape(query(pos),1).is_empty() and supported(chapter,pos)
+func valid_motion(chapter,from: Vector3,to: Vector3) -> bool:
+	if not clear_position(chapter,to): return false
+	var q=query(from); q.motion=to-from
+	var cast=chapter.game.get_world_3d().direct_space_state.cast_motion(q)
+	return cast.size()==2 and cast[0]>.995
+func restore_position(chapter,pos: Vector3,fallback: Vector3) -> Vector3:
+	if clear_position(chapter,pos): return pos
+	# Nearby supported positions preserve a valid saved floor without leaving
+	# players embedded in new furniture or suspended over the removed terrace.
+	if contains(chapter,pos):
+		for radius in [.5,1.0,1.5]:
+			for angle in range(8):
+				var next=pos+Vector3(cos(angle*PI/4),0,sin(angle*PI/4))*radius
+				if clear_position(chapter,next): return next
+	return fallback
+func inside_home(chapter,pos: Vector3) -> bool:
+	if Layout.active(chapter): return Layout.contains_home(chapter,pos)
+	var at=pos-chapter.ORIGIN
+	return absf(at.y)<.45 and at.x> -7.8 and at.x<7.8 and at.z> -7.8 and at.z<5.9

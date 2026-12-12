@@ -1,0 +1,63 @@
+extends RefCounted
+## Shared by the map author and runtime repair of already baked packages.
+const Library=preload("res://scripts/asset_library.gd")
+const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
+const Radio=preload("res://scripts/radio_prop.gd")
+
+static func local_bounds(g: Node3D,node: MeshInstance3D) -> AABB:
+	return g.global_transform.affine_inverse()*node.global_transform*node.mesh.get_aabb()
+
+static func interaction(g: Node3D,house: String,key: String,box: AABB,approach: Vector3):
+	for area in g.find_children("*","Area3D",true,false):
+		if area.get_meta("campaign_target","")!=Layout.scoped(house,key): continue
+		area.position=box.get_center(); area.set_meta("approach",approach)
+		for shape in area.get_children():
+			if shape is CollisionShape3D:
+				shape.shape=BoxShape3D.new(); shape.shape.size=box.size+Vector3(.04,.06,.04); shape.position=Vector3.ZERO
+
+static func apply(map: Node3D):
+	if map.get_meta("layout_revision","")!="huaiyin-v6": return
+	for house in Layout.HOUSES:
+		apply_house(map.get_node("Buildings/"+house),map.get_node("Buildings/"+("A02" if house=="HouseA" else "A03")))
+	Radio.refresh_baked(map)
+
+static func apply_house(home: Node3D,visual: Node3D):
+	var g=home.get_node("Gameplay")
+	var revision=int(g.get_meta("home_props_revision",0))
+	if revision>=3: return
+	var lib=Library.new()
+	# Seat the receiver on the free front strip of the TV cabinet. The
+	# cabinet and TV are original meshes; never infer support from old markers.
+	var cabinet=local_bounds(g,visual.get_node("Table_35"))
+	var at=Vector3(cabinet.position.x+.10,cabinet.end.y,cabinet.position.z+.30)
+	var old=g.get_node("PortableRadio"); old.free()
+	var radio=Radio.place(g,at,-PI/2); radio.name="PortableRadio"
+	radio.set_meta("bathroom_yaw",PI/2)
+	g.get_node("RadioLiving").position=at
+	var box=Radio.body_bounds(radio)
+	interaction(g,str(home.name),"portable_radio",box,Vector3(cabinet.position.x-.85,.57,at.z))
+	# Use the existing washing-machine lid instead of the floating box shelf.
+	var shelf=local_bounds(g,visual.get_node("Washing_machine_d_02"))
+	g.get_node("RadioBathroom").position=Vector3(shelf.get_center().x,shelf.end.y,shelf.get_center().z)
+	var bath_box=box; bath_box.position=g.get_node("RadioBathroom").position-Vector3(box.size.x*.5,0,box.size.z*.5)
+	interaction(g,str(home.name),"pipe",bath_box,Vector3(shelf.end.x+.65,.57,shelf.get_center().z))
+	for area in g.find_children("*","Area3D",true,false):
+		if area.get_meta("campaign_target","")==Layout.scoped(str(home.name),"pipe"):
+			area.set_meta("title","水管与无线联络点")
+	# These old solid-colour placeholders are not the interaction areas.
+	for key in ["RadioShelf","VentFrame"]:
+		var placeholder=g.get_node_or_null(key)
+		if placeholder: placeholder.free()
+	g.set_meta("home_props_revision",3)
+	if revision>=2: return
+	# Lay the archive case flat on the existing magazines instead of leaving
+	# the old placeholder floating over the table.
+	var journal=g.get_node_or_null("Journal")
+	if journal: journal.free()
+	var pages=local_bounds(g,visual.get_node("Magazines"))
+	journal=preload("res://scripts/campaign/psx_case.gd").model(); journal.name="Journal"; g.add_child(journal)
+	journal.rotation_degrees=Vector3(-90,0,8)
+	var journal_box=lib.bounds(journal)
+	journal.position=Vector3(pages.get_center().x,pages.end.y,pages.get_center().z)-Vector3(journal_box.get_center().x,journal_box.position.y,journal_box.get_center().z)
+	interaction(g,str(home.name),"journal",lib.bounds(journal),Vector3(pages.end.x+.65,.57,pages.get_center().z))
+	g.set_meta("home_props_revision",3)

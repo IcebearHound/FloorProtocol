@@ -1,0 +1,41 @@
+# Local engines, original material collections and standalone games
+/Build/tools/
+/Build/external-archive/
+/Build/exports/
+/Library/
+/本层须知本地存档/
+/Tools/game/diagnostics/
+/Tools/game/vendor/
+
+# Godot import cache and regenerable graphics bakes
+**/.godot/
+**/.import/
+**/export_credentials.cfg
+/Build/floor-protocol/assets/prepared/startup_*
+/Build/floor-protocol/assets/prepared/thermal_*
+/Build/floor-protocol/assets/prepared/world_*
+/Build/floor-protocol/qa/*
+!/Build/floor-protocol/qa/.gdignore
+/Build/floor-protocol/playable*/
+/Build/floor-protocol/backups/
+/Build/floor-protocol/revisions/
+
+# Local builds, editor droppings, saves and credentials
+*.exe
+*.pck
+*.zip
+*.log
+*.bak
+*.tmp
+*.pyc
+__pycache__/
+.vscode/
+.idea/
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+UserData/
+Thumbs.db
+.DS_Store

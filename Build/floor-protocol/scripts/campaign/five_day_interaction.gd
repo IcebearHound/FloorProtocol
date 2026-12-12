@@ -1,0 +1,152 @@
+extends RefCounted
+const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+## World facts complete from sight, movement and real door leaves. Choices
+## still belong to the player; this adapter never decides whom to trust.
+const OBSERVE={
+	"D1-01/slip":1.2,
+	"D1-03/window":1.0,"D1-05/bag":1.2,"D1-05/receipt":1.2,
+	"D2-01/label":1.2,"D2-01/real_label":1.2,
+	"D2-03/tag":1.2,"D2-03/empty":1.2,"D3-03/window":1.0,
+	"D3-06/breach":1.0,"D5-02/indicator":1.2,
+	"D5-03/plate":1.2,"D5-03/mark":1.5,
+	"D5-05/inspect":1.5,"E-01/steps":1.2,"E-01/sign":1.2,
+	"E-02/train":1.5
+}
+const OUTCOMES=["D1-01/close","D1-02/escape","D1-03/isolate","D1-05/refuse","D1-05/map","D1-05/store",
+	"D2-01/escape","D2-04/escape","D3-01/close","D3-02/lane",
+	"D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
+	"E-01/observe","E-01/bridge","E-02/board"]
+const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
+const PASSIVE=["D2-02/admin","D2-02/voice","D3-06/chicken","D4-04/clear"] # Their adapters own sight and sound evidence.
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+var observed={}
+var last_event=""
+var interval=0.0
+
+func grip_exit_hint(view: Dictionary,peer: int,yaw: float) -> String:
+	var story: Dictionary=view.get("five_day",{})
+	if story.get("event","")!="D1-02": return ""
+	if not w or not w.invitation: return ""
+	var grip: Dictionary=w.invitation.contact.presentation_state()
+	if grip.get("contact_phase","")!="holding" or int(grip.get("grabbed",0))!=peer: return ""
+	if not w.invitation.contact.presentation_identity_matches(peer,str(grip.get("grab_token",""))): return ""
+	var unit=w.invitation.unit
+	if not is_instance_valid(unit): return ""
+	# The actual escape test uses the doorway's outward axis, not the S key.
+	# Express that same axis in the player's horizontal movement frame.
+	var local=unit.global_basis.x.rotated(Vector3.UP,-yaw)
+	var action=("right" if local.x>0 else "left") if absf(local.x)>absf(local.z) else ("back" if local.z>0 else "forward")
+	var direction={"forward":"向前","back":"后退","left":"向左","right":"向右"}[action]
+	for binding in InputMap.action_get_events(action):
+		if binding is InputEventKey:
+			var code=binding.keycode if binding.physical_keycode==0 else DisplayServer.keyboard_get_keycode_from_physical(binding.physical_keycode)
+			if code!=0: return "[ 按住 %s ] %s，朝门外挣脱"%[OS.get_keycode_string(code),direction]
+	return direction+"移动，朝门外挣脱"
+
+func setup(world): _world=weakref(world); reset()
+func reset(): observed.clear(); last_event=""; interval=0.0
+func task_key(event: String,task: Dictionary) -> String: return event+"/"+str(task.id)
+func automatic(event: String,task: Dictionary,view: Dictionary={}) -> bool:
+	var key=task_key(event,task)
+	if key=="D4-01/slit":
+		var facts=w.c.public if view.is_empty() else view
+		return facts.get("five_day",{}).get("world",{}).get("group_visit",{}).get("slit",false)
+	return w.invitation.owns(event,str(task.id)) or key in PASSIVE or OBSERVE.has(key) or key in OUTCOMES or (event=="D3-05" and str(task.id).ends_with("_test")) or Workflow.inspection_seconds(w.c.public if view.is_empty() else view,str(task.id))>0
+func door_action(event: String,task: Dictionary) -> bool: return task_key(event,task) in DOOR_ACTIONS
+
+func primary(key: String) -> Dictionary:
+	var event=str(w.c.public.five_day.event)
+	for task in w.tasks_for(key):
+		if event=="D5-05" and task.id=="cross": continue # The physical line is crossed on foot, never by pressing E.
+		if not automatic(event,task) and not door_action(event,task) and task.mode not in ["broadcast","ride"]:
+			if event=="D5-02" and task.id=="lock" and w.c.public.five_day.world.get("underground",{}).get("locks",[]).size()==3:
+				var confirm=task.duplicate()
+				confirm.title="完成现场核对 · 转入午间检修准备"
+				return confirm
+			return task
+	return {}
+
+func looking(p,target: Node3D) -> bool:
+	if not is_instance_valid(p) or not is_instance_valid(target) or p.downed or p.hidden or p.traversing: return false
+	# The host receives this existing busy flag for remote menus/focus loss.
+	# Checking only game.ui_block would let remote inspections finish in UI.
+	if p.get("focus_blocked")==true: return false
+	if p.local and w.c.game.ui_block: return false
+	if not w.c.Reach.accessible(p,target): return false
+	var eye=p.global_position+Vector3.UP*1.5
+	var direction=target.global_position-eye
+	if direction.length_squared()<.01: return true
+	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
+	return forward.dot(direction.normalized())>.94
+
+func ready_outcome(key: String) -> bool:
+	var c=w.c
+	match key:
+		"D1-01/close","D1-02/escape","D1-03/isolate","D1-05/store","D2-01/escape","D3-01/close","D5-03/return":
+			return closed("home_door")
+		"D4-04/close":
+			return w.reinforcement.DOORS.values().all(func(door): return closed(door))
+		"D3-02/lane": return c.model.data.five_day.world.get("clinic",{}).get("bed_clear",false)
+		"D5-04/gather": return closed("bath_door")
+		"D5-05/wait": return c.model.data.five_day.correction_published and not c.model.data.five_day.world.get("false_platform",{}).get("opened",false)
+	return true
+
+func closed(key: String) -> bool:
+	var c=w.c; var pivot=c.door_pivot(key)
+	if not is_instance_valid(pivot) or c.model.flag(key+"_open"): return false
+	if pivot.get_meta("door_motion","") in ["sliding","shutter"]: return float(pivot.get_meta("opening",1))<.025
+	return absf(pivot.rotation.y-float(pivot.get_meta("closed_angle",0)))<.025
+
+func hint(key: String) -> String:
+	var event=str(w.c.public.five_day.event)
+	for task in w.tasks_for(key):
+		var name=task_key(event,task)
+		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近并看清原封板 · 完整时无需维修"
+		if name=="D1-05/bag": return "用手电照清袋中物品"
+		if name=="D4-01/slit" and w.c.public.five_day.world.get("group_visit",{}).get("slit",false): return "观察缝已合上 · 可以松开 E，等来人沿路离开"
+		if name=="D3-06/face":
+			var viewer=w.c.game.local_player
+			if is_instance_valid(viewer) and not viewer.effective_flashlight():
+				if viewer.inventory.amount("flashlight",viewer)<1: return "需要手电照清窗外"
+				if viewer.inventory.equipped in ["none","flashlight"]: return "F 打开手电，再查看窗外"
+				return "B 背包拿出手电 · F 开灯，再查看窗外"
+		if event=="D3-05" and str(task.id).ends_with("_test"): return "操作门把手，完整开合一次"
+		if OBSERVE.has(name): return "靠近并保持注视 · "+str(task.title)
+	return ""
+
+func tick(delta: float):
+	var c=w.c
+	if not c.game.authority or not w.enabled(): return
+	var f=c.model.data.five_day; var event=str(f.event)
+	if event!=last_event: observed.clear(); last_event=event
+	interval+=delta
+	if interval<.1: return
+	var dt=minf(interval,.25); interval=0.0
+	for task in w.Rules.tasks(c.model.data):
+		var name=task_key(event,task)
+		if name in PASSIVE or w.invitation.owns(event,str(task.id)): continue
+		if not automatic(event,task,c.model.data): continue
+		if name in OUTCOMES and not ready_outcome(name): continue
+		if event=="D3-05" and str(task.id).ends_with("_test") and not w.reinforcement.test_complete(str(task.id).get_slice("_",0)): continue
+		var target=w.station_target(str(task.station))
+		for id in c.game.players:
+			var source=name+"/"+str(c.member_tokens.get(id,""))
+			var who=w.request_context(int(id),str(task.station))
+			# Optical outcomes use their authoritative camera/session evidence,
+			# including the broadcast's fixed window shot away from the avatar.
+			if name in ["D1-05/map","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+				var p=c.game.players[id]
+				if not p.downed and not p.hidden and not p.traversing:
+					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}
+			if who.is_empty() or not w.world_guard(event,str(task.id),who).is_empty(): observed.erase(source); continue
+			var seconds=maxf(float(OBSERVE.get(name,0)),Workflow.inspection_seconds(c.model.data,str(task.id)))
+			if seconds>0:
+				var visible=w.visitors.peek.observing(int(id),name) if name in ["D1-01/slip","D2-01/label","D2-01/real_label"] else looking(c.game.players[id],target)
+				if name=="D2-03/empty": visible=w.fuel.observing_empty(int(id))
+				if not visible: observed.erase(source); continue
+				observed[source]=float(observed.get(source,0))+dt
+				if observed[source]<seconds: continue
+			w.finish_task(event,str(task.id),who)
+			return # Re-query after a transition; do not reuse the previous event.

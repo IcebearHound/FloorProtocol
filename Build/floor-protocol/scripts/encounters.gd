@@ -1,0 +1,306 @@
+extends Node
+
+const Timeline=preload("res://scripts/execution_timeline.gd")
+var game: Node
+var automatic=true
+var views={}
+var paths={}
+var path_clocks={}
+var deck: Array=[]
+var cursor=0
+var old_modes={}
+var round_id=-1
+const MELEE_REACH=1.65
+const SPAWNS=[Vector3(-17,0,-33),Vector3(28,0,-39),Vector3(8,0,-54)]
+const HINTS={"borrower":"它借用了同事的脸。用监控雷达核对登记身份，别只相信外貌。","listener":"它在听。松开 Shift，低姿离开；诱饵能转移它。", "watcher":"它朝着光走来。关闭手电，离开视线。", "brute":"它正在蓄力。躲到侧面或墙后。", "stalker":"它盯上了落单者。与同事会合，或用感应仪争取时间。"}
+
+func kind_for(key: String) -> String:
+	if "wrapper" in key: return "listener"
+	if "watcher" in key: return "watcher"
+	if "frankie" in key or "juggernaut" in key: return "brute"
+	if "Monster" in key: return "listener" if key.hash()%2==0 else "watcher"
+	return "stalker"
+
+func reset():
+	deck=game.cast.pool("threat").map(func(e): return e.key)
+	# Every source monster is in the encounter deck, without repeating until exhausted.
+	for i in range(deck.size()-1,0,-1):
+		var j=game.rng.randi_range(0,i)
+		var tmp=deck[i]; deck[i]=deck[j]; deck[j]=tmp
+	cursor=0
+	paths.clear(); path_clocks.clear(); old_modes.clear()
+	game.state["monsters"]=[]
+	game.state["monster_seen"]=[]
+	game.state["monster_rotation_at"]=85.0
+	for slot in range(3): spawn_slot(slot)
+	spawn_borrower()
+
+func spawn_slot(slot: int):
+	var s=game.state
+	var key=deck[cursor%deck.size()]
+	cursor+=1
+	var pos=SPAWNS[slot]
+	if game.nav_ready:
+		var c=game.reachable_cell(pos); pos=Vector3(c.x*.5,0,c.y*.5)
+	var item={"key":key,"kind":kind_for(key),"pos":pos,"yaw":0.0,"mode":"idle","until":s.elapsed+5,"target":0,"home":slot,"spawned":s.elapsed,"seen":s.elapsed,"serial":cursor,"heading":Vector3.ZERO,"hit":false,"patrol":slot*17,"patrol_until":s.elapsed+25}
+	if s.monsters.size()<=slot: s.monsters.append(item)
+	else: s.monsters[slot]=item
+	if key not in s.monster_seen: s.monster_seen.append(key)
+	paths.erase(slot); path_clocks.erase(slot)
+
+func spawn_borrower():
+	var pool=game.cast.pool("staff")
+	var item={"key":pool[game.rng.randi_range(0,pool.size()-1)].key,"kind":"borrower","pos":Vector3(-22,0,-13),"yaw":0.0,"mode":"idle","until":game.state.elapsed+5,"target":0,"home":3,"spawned":game.state.elapsed,"seen":game.state.elapsed,"serial":100000,"heading":Vector3.ZERO,"hit":false,"patrol":42,"patrol_until":game.state.elapsed+25,"copied_peer":0,"disguise_target":-1}
+	game.state.monsters.append(item)
+
+func borrow_face(m,victim):
+	if m.get("disguise_target",-1)==victim.peer_id: return
+	var allies=[]
+	for ally in game.players.values():
+		if ally.peer_id!=victim.peer_id and not ally.captured and game.cast.allowed(ally.skin): allies.append(ally)
+	if not allies.is_empty():
+		var ally=allies[game.rng.randi_range(0,allies.size()-1)]
+		m.key=ally.skin; m.copied_peer=ally.peer_id
+	else:
+		var pool=game.cast.pool("staff")
+		m.key=pool[game.rng.randi_range(0,pool.size()-1)].key; m.copied_peer=0
+	m.disguise_target=victim.peer_id
+
+func eligible(p) -> bool:
+	return not p.downed and not p.captured and not p.hidden and p.death_until<=game.state.elapsed and p.safe_until<=game.state.elapsed
+
+func visible_to(m,p) -> bool:
+	return eligible(p) and p.position.distance_to(m.pos)<14 and game.clear_line(m.pos+Vector3(0,1.4,0),p.position+Vector3(0,1.3,0))
+
+func sees(p) -> bool:
+	for m in game.state.get("monsters",[]):
+		if visible_to(m,p) and p.position.distance_to(m.pos)<10: return true
+	return false
+
+func nearest_distance(pos: Vector3) -> float:
+	var d=100.0
+	for m in game.state.get("monsters",[]): d=minf(d,pos.distance_to(m.pos))
+	return d
+
+func select_target(m):
+	var best=null
+	var score=0.0
+	for p in game.players.values():
+		if not eligible(p): continue
+		var distance=p.position.distance_to(m.pos)
+		if distance>17: continue
+		var visible=visible_to(m,p)
+		var value=30.0 if visible and distance<MELEE_REACH else 0.0
+		match m.kind:
+			"listener":
+				var speed=Vector2(p.velocity.x,p.velocity.z).length()
+				if not p.crouching and speed>1.8 and distance<12: value=20-distance
+				if distance<2.2 and visible: value=25
+			"watcher":
+				if p.effective_flashlight() and visible: value=22-distance
+				if distance<1.8 and visible: value=25
+			"borrower":
+				if visible: value=20-distance
+			"brute":
+				if visible: value=20-distance
+			"stalker":
+				var alone=true
+				for ally in game.players.values():
+					if ally!=p and eligible(ally) and ally.position.distance_to(p.position)<4: alone=false
+				if visible and (alone or distance<3): value=18-distance
+		if value>score: score=value; best=p
+	return best
+
+func move_actor(slot: int,m,destination: Vector3,speed: float,delta: float):
+	path_clocks[slot]=float(path_clocks.get(slot,1.0))+delta
+	if path_clocks[slot]>.45:
+		path_clocks[slot]=0.0
+		var start=game.reachable_cell(m.pos); var goal=game.reachable_cell(destination)
+		if not game.nav.is_in_boundsv(start) or not game.nav.is_in_boundsv(goal): return
+		paths[slot]=game.nav.get_point_path(start,goal,true)
+	var path=paths.get(slot,PackedVector2Array())
+	if path.size()<2: return
+	var target=Vector3(path[1].x,0,path[1].y)
+	game.try_ai_door(m.pos,target)
+	var next=m.pos.move_toward(target,speed*delta)
+	if game.clear_line(m.pos+Vector3(0,.9,0),next+Vector3(0,.9,0)):
+		var direction=target-m.pos
+		if direction.length()>.02: m.yaw=atan2(direction.x,direction.z)
+		m.pos=next
+	if m.pos.distance_to(target)<.08: path.remove_at(0)
+	paths[slot]=path
+
+func begin_execution(p,source: Vector3,attacker: Dictionary={}) -> bool:
+	if not eligible(p): return false
+	if is_instance_valid(game.campaign) and game.campaign.enabled:
+		game.campaign.vitals.down(p); return true
+	# Resolve locker attackers as well as ordinary contact hits.
+	if attacker.is_empty():
+		for m in game.state.get("monsters",[]):
+			if m.pos.distance_to(source)<.35: attacker=m; break
+	var is_mimic=attacker.is_empty()
+	p.death_started=game.state.elapsed
+	p.death_until=p.death_started+Timeline.DURATION
+	p.death_source=source+Vector3(0,1.65,0)
+	p.death_actor=game.world.mimic.appearance if is_mimic else attacker.key
+	p.death_style="grab" if is_mimic else Timeline.style(attacker.kind)
+	p.death_serial=-1 if is_mimic else attacker.serial
+	p.monitor=false; p.stationary_monitor=false; p.badge=false; p.task_hold=false; p.hold_progress=0; p.velocity=Vector3.ZERO
+	game.storage.close(p)
+	p.inventory.bag_open=false; p.inventory.action_until=0.0; p.inventory.action=""; p.badge_until=0
+	if not is_mimic:
+		attacker.mode="kill"; attacker.until=p.death_until; attacker.target=p.peer_id; attacker.hit=true
+		var facing=p.position-source
+		attacker.yaw=atan2(facing.x,facing.z)
+	else:
+		game.state.mimic_active=false
+		game.state.mimic_repel_until=p.death_until+10
+		game.state["mimic_execute_until"]=p.death_until
+		game.state["mimic_execution_started"]=p.death_started
+		game.state["mimic_execution_target"]=p.peer_id
+		game.state["mimic_reveal_until"]=p.death_until
+	game.director.drop_case(p)
+	game.broadcast_sound("attack_grab",source)
+	if p.local: game.hud.close_modal()
+	return true
+
+func tick(delta: float):
+	var s=game.state
+	for p in game.players.values():
+		if p.death_until>0 and s.elapsed>=p.death_until:
+			p.death_until=0
+			game.capture_player(p)
+	if not automatic or not game.nav_ready: return
+	var forced_still=s.rules.has("bell") and fmod(s.elapsed,48)>=40 and fmod(s.elapsed,48)<44
+	for slot in range(s.monsters.size()):
+		var m=s.monsters[slot]
+		for p in game.players.values():
+			if game.director.observing(p,m.pos): m.seen=s.elapsed
+		var locker_id="monster_"+str(m.serial)
+		if forced_still:
+			game.lockers.review(locker_id,m.pos,delta,true)
+			continue
+		if m.mode in ["kill","stun","recover"]:
+			game.lockers.cancel(locker_id)
+			if s.elapsed<m.until: continue
+			m.mode="idle"
+		if m.mode=="windup":
+			if s.elapsed<m.until: continue
+			m.mode="charge" if m.kind=="brute" else "attack"
+			m.until=s.elapsed+(1.25 if m.kind=="brute" else .42)
+			m.hit=false
+		if m.mode in ["attack","charge"]:
+			if m.mode=="charge":
+				var next=m.pos+m.heading*7.0*delta
+				var c=Vector2i(roundi(next.x*2),roundi(next.z*2))
+				if not game.nav.is_in_boundsv(c) or game.nav.is_point_solid(c) or not game.clear_line(m.pos+Vector3(0,1,0),next+Vector3(0,1,0)):
+					m.mode="recover"; m.until=s.elapsed+3
+					game.broadcast_sound("door",m.pos)
+					continue
+				m.pos=next
+			var p=game.players.get(m.target)
+			if p and eligible(p) and not m.hit and p.position.distance_to(m.pos)<MELEE_REACH and visible_to(m,p) and (m.mode=="charge" or m.until-s.elapsed<=.42-Timeline.HIT_DELAY):
+				if is_instance_valid(game.campaign) and game.campaign.enabled: game.campaign.survival.contact(p,m)
+				else: begin_execution(p,m.pos,m)
+			elif s.elapsed>=m.until:
+				m.mode="recover"; m.until=s.elapsed+2.3
+			continue
+		var p=select_target(m)
+		var inspection=game.lockers.review(locker_id,m.pos,delta,false,p!=null)
+		if not inspection.is_empty():
+			m.target=inspection.peer; m.mode="inspect"
+			var facing=inspection.door-m.pos; m.yaw=atan2(facing.x,facing.z)
+			if inspection.stage=="approach": move_actor(slot,m,inspection.front,.9,delta)
+			continue
+		if m.mode=="kill": continue # A locker inspection can start an execution above.
+		if p:
+			if m.kind=="borrower": borrow_face(m,p)
+			if m.target!=p.peer_id: _announce_acquisition(p.peer_id,m.kind)
+			m.target=p.peer_id
+			var distance=p.position.distance_to(m.pos)
+			if distance<(8.0 if m.kind=="brute" else MELEE_REACH) and visible_to(m,p):
+				m.mode="windup"; m.until=s.elapsed+(Timeline.BRUTE_WINDUP if m.kind=="brute" else Timeline.WINDUP)
+				m.heading=(p.position-m.pos).normalized(); m.yaw=atan2(m.heading.x,m.heading.z)
+				game.broadcast_sound("threat",m.pos)
+			else:
+				m.mode="run"
+				move_actor(slot,m,p.position,3.5 if m.kind=="listener" else 2.7,delta)
+		else:
+			m.target=0; m.mode="walk"
+			var route=game.world.layout.routes
+			if not m.has("patrol"): m.patrol=slot*17; m.patrol_until=s.elapsed+25
+			var destination=route[int(m.patrol)%route.size()]
+			if m.pos.distance_to(destination)<1.1 or s.elapsed>m.patrol_until:
+				m.patrol=(int(m.patrol)+7)%route.size(); m.patrol_until=s.elapsed+35
+				destination=route[m.patrol]
+			if s.get("noise_active",false) and m.kind=="listener" and m.pos.distance_to(s.noise_pos)<26: destination=s.noise_pos
+			move_actor(slot,m,destination,1.0,delta)
+	# Replace only unseen, unengaged entities, away from every player.
+	if s.elapsed>s.monster_rotation_at:
+		for slot in range(mini(3,s.monsters.size())):
+			var m=s.monsters[slot]
+			if m.target!=0 or m.mode not in ["walk","idle"] or s.elapsed-m.seen<12: continue
+			var safe=true
+			for p in game.players.values():
+				if p.position.distance_to(SPAWNS[slot])<10 or p.position.distance_to(m.pos)<8: safe=false
+			if safe: spawn_slot(slot); s.monster_rotation_at=s.elapsed+40; break
+
+func _announce_acquisition(peer: int,kind: String):
+	if game.guidance.campaign_facility() and kind in ["listener","stalker"]:
+		game.campaign.send_message(peer,HINTS[kind],"facility_listener" if kind=="listener" else "facility_isolated")
+	else: game.notify_player(peer,HINTS[kind],4)
+
+func repel(p) -> bool:
+	var hit=false
+	for m in game.state.get("monsters",[]):
+		if p.position.distance_to(m.pos)<7 and visible_to(m,p):
+			m.mode="stun"; m.until=game.state.elapsed+4; m.target=0
+			hit=true
+	if hit: game.notify_player(p.peer_id,"脉冲打断异常动作。利用这 4 秒离开。",4)
+	return hit
+
+func _process(delta):
+	# Residential/convoy/intake scenes own their cast. Do not build the hidden
+	# facility's monsters from the generated round state during campaign entry.
+	if is_instance_valid(game.campaign) and game.campaign.active:
+		for v in views.values(): v.visible=false
+		return
+	var s=game.state
+	if s.is_empty():
+		for v in views.values(): v.visible=false
+		return
+	var live=[]
+	for m in s.get("monsters",[]):
+		var id=str(m.home)
+		live.append(id)
+		if not views.has(id):
+			var actor=load("res://scripts/staff_avatar.gd").new()
+			game.world.add_child(actor)
+			actor.build(true,3,m.key)
+			views[id]=actor
+			actor.position=m.pos
+		var v=views[id]
+		if v.appearance!=m.key: v.change_appearance(m.key,true); v.position=m.pos
+		v.visible=game.phase!="menu"
+		if is_instance_valid(game.local_player):
+			var victim=game.local_player
+			if victim.death_until>s.elapsed and victim.death_serial==m.serial: v.visible=false
+		v.position=v.position.lerp(m.pos,minf(1,delta*16))
+		v.rotation.y=lerp_angle(v.rotation.y,m.yaw,minf(1,delta*9))
+		v.locomotion="run" if m.mode in ["run","charge"] else "walk" if m.mode=="walk" else "inspect" if m.mode=="inspect" else "idle"
+		if m.mode=="kill":
+			var victim=game.players.get(m.target)
+			if victim and victim.death_until>s.elapsed:
+				var clip="motion/kill_"+victim.death_style
+				v.action="kill_"+victim.death_style; v.action_until=v.clock+maxf(.01,victim.death_until-s.elapsed)
+				if v.animation.current_animation!=clip: v.animation.play(clip,.035)
+				v.animation.speed_scale=1
+				v.animation.seek(clampf(s.elapsed-victim.death_started,0,Timeline.DURATION),true)
+				v.weapon.sync(); v.weapon.execution_time(s.elapsed-victim.death_started)
+				continue
+		var token=str(m.serial)+m.mode+str(m.until)
+		if old_modes.get(id,"")!=token:
+			old_modes[id]=token
+			if m.mode in ["windup","attack","kill","stun","recover"]:
+				v.play_action("hurt" if m.mode=="recover" else m.mode,maxf(.05,m.until-s.elapsed))
+	for id in views: if id not in live: views[id].visible=false

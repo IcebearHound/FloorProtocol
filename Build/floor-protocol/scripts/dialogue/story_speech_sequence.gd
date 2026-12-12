@@ -1,0 +1,43 @@
+extends RefCounted
+## Fixed utterance pieces around the actual four-digit per-campaign identifier.
+## A complete match is required; unrelated numbers/text never borrow a clip.
+const DIGITS="零一二三四五六七八九"
+const RULES={
+	"repair_slip":{"speaker":"周师傅","prefix":"看得清吗？底下，","suffix":"。你要打电话问，就问，我等着。"},
+	"repair_callback":{"speaker":"物业值班员 · 原号码","prefix":"今天有这张维修单，尾号","suffix":"，周师傅上门检查 House 网络。"},
+	"order_callback":{"speaker":"快递站 · 原号码","prefix":"到你门口了？不对吧，送件的刚走。你那件是个灰纸箱，尾号 ","suffix":"。你再看看。"},
+	"safe07_registration":{"speaker":"接待员","prefix":"登记号 S-","suffix":"，东西存 B-07，按清单可以取回。陈医生在右边，检查后到餐厅领饭。","digits":3}
+}
+const COURIER=[
+	{"speaker":"快递员？","text":"快递。开下门。摄像头，两个。都这儿了。"},
+	{"speaker":"快递员？","text":"快递。开下门。摄像头，两个。还有块玻璃，都这儿了。"},
+	{"speaker":"真实快递员","text":"放这儿了啊，单子朝上，你自己看。以后件到了就放站里吧，我也不敢这么挨家跑了。你要搬不动，给站里打个电话，我再送。"}
+]
+static func sentence(key: String,number: String) -> String:
+	var rule=RULES[key]
+	return str(rule.prefix)+number+str(rule.suffix)
+static func export_lines() -> Array:
+	var lines=COURIER.duplicate(true)
+	for rule in RULES.values():
+		lines.append({"speaker":rule.speaker,"text":str(rule.prefix).strip_edges()})
+		lines.append({"speaker":rule.speaker,"text":str(rule.suffix).strip_edges()})
+		for digit in DIGITS: lines.append({"speaker":rule.speaker,"text":digit})
+	return lines
+static func compose(catalog: Dictionary,speaker: String,text: String) -> Dictionary:
+	for rule in RULES.values():
+		if speaker!=rule.speaker or not text.begins_with(rule.prefix) or not text.ends_with(rule.suffix): continue
+		var number=text.substr(str(rule.prefix).length(),text.length()-str(rule.prefix).length()-str(rule.suffix).length())
+		if number.length()!=int(rule.get("digits",4)): return {}
+		var parts=[str(rule.prefix).strip_edges()]
+		for character in number:
+			if character not in "0123456789": return {}
+			parts.append(DIGITS[int(character)])
+		parts.append(str(rule.suffix).strip_edges())
+		var files=[]; var seconds=0.0
+		for part in parts:
+			var clip=catalog.get("lines",{}).get((speaker+"\n"+str(part)).sha256_text(),{})
+			var file=str(clip.get("file",""))
+			if file.is_empty() or file.get_file()!=file: return {}
+			files.append(file); seconds+=float(clip.get("seconds",0))
+		return {"files":files,"seconds":seconds,"text":text,"name":speaker}
+	return {}

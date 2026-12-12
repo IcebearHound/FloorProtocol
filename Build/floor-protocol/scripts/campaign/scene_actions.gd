@@ -1,0 +1,489 @@
+extends RefCounted
+## World interactions keep their shortcuts; conversations use a shared choice menu.
+const KEYS=[KEY_E,KEY_Q,KEY_C,KEY_V,KEY_Z,KEY_X,KEY_H,KEY_J,KEY_K,KEY_L,KEY_U,KEY_O,KEY_P,KEY_Y]
+const NAMES=["E","Q","C","V","Z","X","H","J","K","L","U","O","P","Y"]
+var c
+var gathering=false
+var options=[]
+var descriptions=[]
+var talking=""
+var speaker: Label
+var subtitle: RichTextLabel
+var textbox
+var dialogue_actor: Node3D
+const DialogueActor=preload("res://scripts/dialogue/dialogue_actor.gd")
+const CabinetPolicy=preload("res://scripts/campaign/cabinet_policy.gd")
+var camera: Camera3D
+var transcript_until=0
+var invitation_call_caption_layout={}
+var community_call_caption_layer={}
+var receipt_caption_layout={}
+var receipt_caption_retained=false
+func mandatory() -> bool:
+	if talking.is_empty(): return false
+	return c.targets.has(talking) and c.targets[talking].get_meta("mandatory_dialogue",false)
+
+var cached_key=""
+var cached_revision=-1
+var cache_time=-1
+
+func setup(chapter,screen: Control):
+	c=chapter
+	textbox=preload("res://scripts/dialogue/ev_textbox.gd").new(); textbox.name="EvMeshProCampaign"
+	textbox.silent=true; textbox.voiced=false
+	textbox.position=Vector2(200,575); textbox.size=Vector2(1040,0); textbox.bottom_limit=865; screen.add_child(textbox)
+	speaker=textbox.speaker; subtitle=textbox.body; textbox.hide()
+	textbox.enable_choices(); textbox.choices.confirmed.connect(submit_choice)
+	screen.move_child(textbox,c.panel.get_index())
+	screen.move_child(textbox.choices,c.panel.get_index())
+
+func conversation(key: String) -> bool:
+	if c.safe07.enabled() and c.public.stage!="morning" and key in ["register","medical","meal"]: return false
+	if c.five_day.enabled() and c.five_day.conversation(key): return true
+	key=c.Layout.base_key(key)
+	if c.State.Civic.SALES.has(key) or c.State.Civic.JOBS.values().any(func(j):return j.giver==key): return true
+	return key.begins_with("neighbor_") or key in ["pet_keeper","phone","records","parcel_desk","register","medical","meal","alarm","visitor","vent"]
+
+func collect(key: String,force: bool=false) -> Array:
+	var revision=int(c.public.get("revision",0)); var time=int(c.public.get("clock",0))
+	if not force and key==cached_key and revision==cached_revision and time==cache_time: return options
+	cached_key=key; cached_revision=revision; cache_time=time; options=[]; descriptions=[]
+	if key.is_empty(): return options
+	gathering=true
+	if c.five_day.enabled() and c.five_day.conversation(key): c.five_day.dialogue_options(key)
+	else: c.build_content(key)
+	gathering=false
+	return options
+
+func add(text: String,action: String,value: String,station: String):
+	if action=="close": return
+	var physical=preload("res://scripts/campaign/physical_items.gd")
+	if action=="five_act" and (physical.GRANTS.has(value) or physical.REQUIRED.has(value)): return
+	if action in ["job_work","radio","help","civic_visit"]: return
+	if action=="job_visit" and not c.five_day.enabled(): return
+	options.append({"text":text,"action":action,"value":value,"station":station if not station.is_empty() else cached_key})
+
+static func has_shortcut(text: String,shortcut: String) -> bool:
+	var regex=RegEx.new(); regex.compile("\\[([^]]+)\\]")
+	for match in regex.search_all(text):
+		for key in match.get_string(1).split("/"):
+			if key.strip_edges()==shortcut: return true
+	return false
+
+func context_hints(key: String) -> String:
+	var text=hints(key) if c.targets.has(key) else ""
+	# The aimed interaction owns its keys; nearby peephole is only a fallback.
+	if not has_shortcut(text,"Q") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and c.near_peephole():
+		text+=("\n" if not text.is_empty() else "")+"[ Q ] 猫眼 / 来访核验"
+	return text
+
+func hints(key: String) -> String:
+	var safe_hint=c.safe07.hint(key)
+	if not safe_hint.is_empty(): return safe_hint
+	if key.begins_with("charger_"): return c.phone_power.dock_hint(key)
+	var light_hint=c.home_lighting.hint(key)
+	if not light_hint.is_empty(): return light_hint
+	var furniture_hint=c.furniture.hint(key)
+	if not furniture_hint.is_empty(): return furniture_hint
+	if key.begins_with("water_") and c.Nutrition.drawn(c.public,c.game.multiplayer.get_unique_id(),key):
+		return "已取水 · 每人每台仅一次"
+	var cabinet=c.wardrobe.cabinets.rig(key)
+	if is_instance_valid(cabinet):
+		CabinetPolicy.apply(cabinet)
+		if cabinet.can_hide and c.five_day.enabled() and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()):
+			return "[ J ] 放下包裹后可躲藏"
+		return "[ Q ] 进入躲藏" if cabinet.can_hide else "[ E / C ] 储物" if CabinetPolicy.storage(key) else "[ E ] 检修柜" if CabinetPolicy.network(key) else ""
+	if key.begins_with("access_"): return "[ E ] "+str(c.targets[key].get_meta("title","使用梯道"))
+	var station=key; key=c.Layout.base_key(key)
+	if key=="lift_control": return "[ E ] 选择楼层"
+	if key=="records" and talking.is_empty(): return "[ 鼠标左键 / E ] 点选登记记录，与保安核对"
+	if key=="bath_window": return "[ E ] 开关窗  [ Q ] 从窗户放出机器狗  [ C ] 收回窗边机器狗"
+	if station in c.door_keys():
+		if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.public,station):
+			return "门已锁定 · "+c.State.FiveDay.EXIT_LOCK_MESSAGE
+		if c.door_pivot(station).get_meta("door_obstructed",false):
+			return "[ E ] 反向操作 · 请让开门板滑动路径" if c.door_pivot(station).get_meta("door_motion","")=="sliding" else "[ E ] 反向操作 · 请让开门板下方"
+		if c.Layout.active(c) and not c.State.Jobs.door_job(c.public,station).is_empty(): return "[ E ] 开关门  [ Q ] 敲门 / 邻里委托"
+		return "[ E ] 开关门"+("  [ V ] 签收快递" if key=="home_door" and c.public.get("phone_orders",[]).any(func(o): return o.get("status","")=="door" and o.get("house","HouseA")==c.Layout.house_for_key(station)) else "")+("  [ Q ] 猫眼 / 询问  [ C ] 加固门框" if key=="home_door" and c.near_peephole() else "")
+	if key=="fridge": return "[ E ] 打开冰箱 / 整理冷藏区"
+	if key=="bath_storage": return "[ E ] 打开储备柜"
+	if key=="journal": return "[ E ] 查看通讯录与留存录像"
+	if key=="computer": return "[ E ] 家用电脑 / 监控"
+	if key=="wardrobe": return "[ E ] 角色面板　[ Q ] 躲藏"
+	if key=="parcel_desk" and not c.public.get("home_tasks",{}).get("parcel_done",false): return "[ E ] 拿起包裹  [ Q ] 与配送员核对面单"
+	if key=="errand_cargo": return "[ E ] 接手现场货物"
+	if conversation(key) and talking.is_empty(): return "[ E ] 交谈"
+	var actions=collect(station); var parts=[]
+	for i in range(mini(actions.size(),KEYS.size())): parts.append("[ %s ] %s"%[NAMES[i],actions[i].text])
+	return "   ".join(parts)+( "\n[ Esc ] 结束交谈" if not talking.is_empty() else "")
+
+func input(event: InputEvent) -> bool:
+	if c.life_view.sleeping: return true
+	if event.is_action_pressed("jump") and not c.game.ui_block and c.Layout.active(c) and not c.fence_vault.fence_hit(c.game.local_player).is_empty(): c.request("fence_vault"); return true
+	if not talking.is_empty():
+		if not c.game.pointer.focused: return true
+		if event.is_action_pressed("fullscreen"): return false
+		refresh_choices()
+		if textbox.choices.input(event): return true
+		if event is InputEventKey and event.pressed and not event.echo:
+			var key=event.physical_keycode if event.physical_keycode else event.keycode
+			if key==KEY_ESCAPE: c.game.sound.ui("close"); finish()
+			elif key==KEY_SPACE:
+				if textbox.complete(): c.game.sound.ui("tab")
+		return true
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not c.game.ui_block and c.aim()=="records":
+		begin("records"); return true
+	if not event is InputEventKey or not event.pressed or event.echo: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if code not in KEYS: return false
+	if c.game.ui_block and talking.is_empty(): return false
+	var key=talking if not talking.is_empty() else c.aim()
+	var base=c.Layout.base_key(key)
+	if c.safe07.input(key,code): return true
+	var cabinet=c.wardrobe.cabinets.rig(key)
+	if is_instance_valid(cabinet):
+		CabinetPolicy.apply(cabinet)
+		if code in [KEY_E,KEY_C] and CabinetPolicy.storage(key): c.wardrobe.cabinets.open_storage(key); return true
+		if code==KEY_E and CabinetPolicy.network(key): c.request("cabinet","toggle",key); return true
+		if code==KEY_Q and cabinet.can_hide: c.request("cabinet","hide",key); return true
+		if cabinet.can_hide and code in [KEY_E,KEY_C,KEY_V]: return true
+		return false
+	if key=="lift_control":
+		if code==KEY_E: c.open_panel("lift_control"); return true
+		return false
+	if code==KEY_J and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()) and talking.is_empty(): c.request("home_drop"); return true
+	if key in c.door_keys():
+		if code==KEY_E: c.request_door(key); return true
+		if base=="home_door" and code==KEY_V: c.request("delivery_claim","",key); return true
+		if base=="bath_window":
+			if code==KEY_Q: c.request("spider","window_out",key); return true
+			if code==KEY_C: c.request("spider","window_in",key); return true
+			return false
+		if code==KEY_Q and c.Layout.active(c):
+			var job=c.State.Jobs.door_job(c.public,key)
+			if not job.is_empty(): c.request("job_visit",job,key); return true
+		if base=="home_door" and code==KEY_Q and c.near_peephole(): c.open_panel(c.peephole_key()); return true
+		if base=="home_door" and code==KEY_C: c.request("reinforce","",key); return true
+		return false
+	if base=="bath_storage" and code==KEY_E: c.open_panel(key); return true
+	if base=="journal" and code==KEY_E:
+		c.item_intro.show_journal()
+		return true
+	if base=="fridge" and code==KEY_E:
+		c.request("fridge","open",key); c.open_panel(key); return true
+	if base=="computer" and code==KEY_E: c.open_panel("monitor"); return true
+	if base=="wardrobe" and code==KEY_E: c.handbook.open("character"); return true
+	if base=="wardrobe" and code==KEY_Q: c.request("wardrobe","hide",key); return true
+	if code==KEY_E and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()) and c.game.local_player.inventory.equipped in ["parcel","water_cargo"]:
+		if base=="pantry": c.request("home_unload","",key); return true
+	if conversation(key) and talking.is_empty():
+		if code==KEY_E:
+			begin(key)
+			return true
+		return false
+	var index=KEYS.find(code)
+	if index>=0:
+		collect(key)
+		if index<options.size(): execute(index); return true
+	return false
+
+func execute(index: int):
+	var action=options[index].duplicate()
+	if action.action=="install": c.camera_install.c=c; c.camera_install.begin(action.station); return
+	c.request(action.action,action.value,action.station)
+	collect(talking if not talking.is_empty() else cached_key,true)
+
+static func choice_id(option: Dictionary) -> String:
+	return JSON.stringify([option.station,option.action,option.value])
+
+func refresh_choices():
+	if talking.is_empty(): return
+	collect(talking)
+	# A resolved visit has no further choices, on both the host and peers.
+	if c.Layout.base_key(talking)=="visitor" and options.is_empty() and not c.five_day.enabled():
+		finish(); return
+	var rows=[]
+	for option in options: rows.append({"id":choice_id(option),"text":option.text})
+	if not mandatory(): rows.append({"id":"__end","text":"结束交谈"})
+	textbox.choices.context_active=true
+	textbox.choices.set_options(rows)
+	textbox.details(visitor_guidance(),"↑ / ↓ 选择 · Enter 确认 · 鼠标点击确认 · 空格 显示全文"+(" · 请先完成剧情选项" if mandatory() else " · Esc 返回"))
+	# The active conversation owns the caption's lifetime. Passive speech
+	# deadlines cannot hide the dialogue while its camera/input remain locked.
+	textbox.show()
+
+func visitor_guidance() -> String:
+	if not c.five_day.enabled() or c.Layout.base_key(talking)!="visitor" or str(c.public.five_day.event)!="D1-01": return ""
+	var done=c.public.five_day.done
+	var tasks=c.State.FiveDay.current(c.public).tasks
+	if tasks.any(func(task): return task.id=="repair_sms") and not done.has("repair_sms"): return "结束交谈，在手机里完成联网设置并给周师傅发短信。"
+	if tasks.any(func(task): return task.id=="notice") and not done.has("notice"): return "结束交谈，先阅读玄关维修通知与登记号码。"
+	if not done.has("ask"): return "隔门问清来意，再查看维修单。"
+	if not done.has("slip"): return "保持门镜视角，看清周师傅展示的维修单。"
+	if not done.has("callback"): return "维修单已看清。结束交谈，打开手机回拨物业核对预约。"
+	if not done.has("admit"): return "预约已核对。结束交谈，按 E 开门请周师傅进屋。"
+	return "周师傅已进屋，结束交谈后到弱电柜旁继续维修。"
+
+func submit_choice(id: String):
+	if talking.is_empty() or not c.game.pointer.focused: return
+	if id=="__end": finish(); return
+	if not c.targets.has(talking) or not c.Reach.accessible(c.game.local_player,c.targets[talking]): finish(); return
+	collect(talking,true)
+	for i in options.size():
+		if choice_id(options[i])==id:
+			textbox.complete(); execute(i); refresh_choices(); return
+	refresh_choices() # The authoritative state removed this option while selecting.
+
+func begin(key: String):
+	restore_invitation_call_caption_layout()
+	c.game.sound.ui("open")
+	if c.panel.visible: c.close_panel()
+	finish();
+	if not talking.is_empty(): return
+	talking=key; c.game.ui_block=true; c.game.pointer.suspend()
+	var base=c.Layout.base_key(key)
+	speaker.text=str(c.targets[key].get_meta("title","交谈")) if c.targets.has(key) else "交谈"
+	if base=="phone": speaker.text="社区值守台 · 通话中"
+	var character_name=c.State.Voice.speaker(base)
+	if c.five_day.enabled():
+		character_name=c.five_day.speaker(str(c.public.five_day.event))
+		if base=="shop" and c.day4_shop_service(): character_name="便利店 · 许店长"
+		if base=="visitor" and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): character_name="快递员 · 预约配送"
+	if not character_name.is_empty(): speaker.text=character_name
+	collect(key,true)
+	var greeting=c.State.Voice.greeting(base,c.public)
+	if c.five_day.enabled(): greeting=""
+	textbox.present(speaker.text,greeting if not greeting.is_empty() else str(descriptions[0]) if not descriptions.is_empty() else "" if c.five_day.enabled() and base=="visitor" else "[选择交谈内容]",key); textbox.show()
+	if not c.five_day.enabled(): c.request("dialogue_begin","",key)
+	refresh_choices()
+	if talking.is_empty(): return
+	if base in ["visitor","vent"]:
+		camera=Camera3D.new(); camera.near=.04; camera.far=240; camera.environment=c.environment; camera.cull_mask=5; c.add_child(camera)
+		camera.global_position=c.ORIGIN+(Vector3(0,1.59,6.14) if key=="visitor" else Vector3(6.85,1.87,-1.88))
+		camera.fov=105 if key=="visitor" else 75
+		camera.look_at(c.ORIGIN+(Vector3(.65,1.55,8) if key=="visitor" else Vector3(4,1.35,.3)))
+		if c.Layout.active(c):
+			var home=c.Layout.house_for_key(key)
+			camera.global_position=c.Layout.home_point(c,"Peephole" if base=="visitor" else "VentEye",home)
+			camera.look_at(c.Layout.home_point(c,"Visitor" if base=="visitor" else "VentLook",home)+Vector3.UP*(1.5 if base=="visitor" else 0))
+		camera.current=true; bind_actor(); return
+	if base=="phone": return # Remain with the physical receiver, no invented remote portrait.
+	var target=c.targets.get(key)
+	if key=="parcel_desk" and is_instance_valid(c.household_view.courier): target=c.household_view.courier
+	if key=="pet_keeper" and is_instance_valid(c.companions.keeper): target=c.companions.keeper
+	if key=="records" and is_instance_valid(c.household_view.security_guard): target=c.household_view.security_guard; speaker.text="槐荫里公寓 · 值守保安"
+	if not is_instance_valid(target): return
+	var p=c.game.local_player
+	camera=Camera3D.new(); camera.fov=56; camera.near=.06; camera.far=240; camera.environment=c.environment; camera.cull_mask=1; c.add_child(camera)
+	camera.global_position=p.camera.global_position
+	var face=target.global_position
+	if target is Area3D: face.y=target.get_parent().global_position.y+1.55 if key.begins_with("neighbor_") else face.y+.25
+	else: face.y+=1.55
+	var civic_face=c.civic_view.face(c,key)
+	if not civic_face.is_empty(): face=civic_face.position; speaker.text=civic_face.name
+	if face.distance_to(camera.global_position)>.1: camera.look_at(face)
+	camera.current=true
+	bind_actor()
+
+func bind_actor():
+	if talking=="shop" and c.day4_shop_service():
+		# Bind the real resident for this shift, never the nearest passerby.
+		var area=c.targets.get("neighbor_3")
+		var keeper=area.get_parent() if is_instance_valid(area) else null
+		dialogue_actor=keeper if is_instance_valid(keeper) and keeper.is_visible_in_tree() and int(keeper.get_meta("resident_index",-1))==3 else null
+	else: dialogue_actor=DialogueActor.for_station(c,talking)
+	if is_instance_valid(dialogue_actor):
+		dialogue_actor.begin_dialogue(camera if is_instance_valid(camera) else c.game.local_player.camera)
+		if is_instance_valid(camera) and c.Layout.base_key(talking) not in ["visitor","vent"]:
+			var face=DialogueActor.eye(dialogue_actor)
+			if camera.global_position.distance_to(face)>.1: camera.look_at(face)
+
+func reply(text: String,kind: String=""):
+	if kind=="activity": return
+	if talking.is_empty(): return
+	var records=c.public.get("dialogue_log",[])
+	if not records.is_empty() and records.back().text==text:
+		if preload("res://scripts/campaign/five_day_rules.gd").procedural_history(records.back()): return
+		speaker.text=records.back().speaker
+	textbox.present(speaker.text,text,str(c.public.get("revision",0)))
+
+func transcript(entry: Dictionary):
+	if preload("res://scripts/campaign/five_day_rules.gd").procedural_history(entry): return
+	if not talking.is_empty():
+		# Another nearby conversation cannot replace this speaker while retaining
+		# the current choices/camera. Its audio and phone history stay available.
+		if str(entry.get("station",""))!=talking: return
+		textbox.present(str(entry.speaker),str(entry.text),str(entry.id)); textbox.show()
+		transcript_until=Time.get_ticks_msec()+maxi(6500,str(entry.text).length()*85); return
+	if c.life_view.sleeping: return
+	var receipt_caption=int(entry.id)==c.item_intro.visible_caption_id() and int(entry.get("actor",0))==c.game.multiplayer.get_unique_id()
+	var community_caption=preload("res://scripts/campaign/five_day_community_call.gd").caption_allowed(c,entry)
+	# A short optical replay leaves a dedicated clear lane for the nearby
+	# visitors and the caller's original independent response. Do not restart
+	# the audio queue or narrate the recorded evidence over the images.
+	var group_caption=c.panel.visible and c.modal_key=="five_group_replay" and c.public.five_day.event=="D4-01" and int(entry.get("day",0))==4 and (
+		str(entry.get("source_key","")).begins_with("group_") or
+		entry.get("voice_source","")=="phone" and entry.get("station","")=="phone")
+	if c.panel.visible and not community_caption and not group_caption and not receipt_caption: return
+	if not receipt_caption: restore_receipt_caption_layout()
+	if community_caption:
+		if community_call_caption_layer.is_empty(): community_call_caption_layer={"z":textbox.z_index}
+		textbox.z_index=c.panel.z_index+1
+	else: restore_community_call_caption_layer()
+	restore_invitation_call_caption_layout()
+	textbox.choices.set_options([]); textbox.details("","")
+	textbox.present(str(entry.speaker),str(entry.text),str(entry.id)); textbox.show()
+	transcript_until=Time.get_ticks_msec()+maxi(6500,str(entry.text).length()*85)
+	if receipt_caption: layout_receipt_caption()
+
+func finish(force: bool=false):
+	if talking.is_empty() or mandatory() and not force: return
+	if is_instance_valid(dialogue_actor): dialogue_actor.end_dialogue()
+	dialogue_actor=null
+	talking=""
+	if is_instance_valid(camera): camera.queue_free()
+	camera=null
+	if is_instance_valid(c.game.local_player): c.game.local_player.camera.current=true
+	if is_instance_valid(textbox):
+		textbox.choices.context_active=false; textbox.hide(); textbox.choices.set_options([])
+	c.game.ui_block=false; c.game.pointer.resume_from_ui()
+
+func restore_invitation_call_caption_layout(restore_details: bool=true):
+	if invitation_call_caption_layout.is_empty(): return
+	var previous=invitation_call_caption_layout; invitation_call_caption_layout={}
+	if not is_instance_valid(textbox): return
+	textbox.bottom_limit=previous.bottom_limit
+	textbox.position=previous.position; textbox.size=previous.size
+	# Another caption/conversation owns its new details. Restore ours only when
+	# the exact same passive caption still carries the cleared presentation.
+	if restore_details and str(textbox.identity)==str(previous.identity) and talking.is_empty() and textbox.facts.text.is_empty() and textbox.hints.text.is_empty():
+		textbox.details(previous.facts,previous.hints)
+
+func invitation_danger(f: Dictionary,id: int) -> bool:
+	var world=f.get("world",{})
+	var visitor=world.get("actors",{}).get("aunt",{})
+	if visitor.get("chasing",false) and int(visitor.get("target",0))==id: return true
+	var s=world.get("invitation",{})
+	return s.get("contact_phase","")=="holding" and int(s.get("grabbed",0))==id and str(s.get("grab_token",""))==str(c.game.reconnect_token).sha256_text()
+
+func held_invitation_call_caption() -> Dictionary:
+	if not c.active or c.paused or c.failure or not talking.is_empty() or c.panel.visible or not is_instance_valid(textbox) or not textbox.is_visible_in_tree(): return {}
+	var f=c.public.get("five_day",{})
+	if str(f.get("event",""))!="D1-02" or not f.get("done",{}).has("private_call") or not c.public.get("evidence",{}).has("five_aunt_callback"): return {}
+	var id=c.game.multiplayer.get_unique_id()
+	if not invitation_danger(f,id): return {}
+	var player=c.game.players.get(id)
+	if not c.game.roster.has(id) or not is_instance_valid(player) or player!=c.game.local_player or int(player.peer_id)!=id: return {}
+	var authored=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN.get("D1-02/private_call",[])
+	if authored.size()!=1: return {}
+	var entry={}
+	for record in c.public.get("dialogue_log",[]):
+		if str(record.get("id",0))==str(textbox.identity): entry=record; break
+	if entry.is_empty() or int(entry.get("actor",0))!=id or str(entry.get("voice_source",""))!="phone" or str(entry.get("source_key",""))!="phone": return {}
+	if str(entry.get("speaker",""))!=str(authored[0][0]) or str(entry.get("text",""))!=str(authored[0][1]) or textbox.source_text!=str(entry.text): return {}
+	var current=c.dialogue_audio.current
+	if int(current.get("id",0))!=int(entry.id) or int(current.get("actor",0))!=id or str(current.get("voice_source",""))!="phone" or str(current.get("source_key",""))!="phone": return {}
+	if str(current.get("speaker",""))!=str(entry.speaker) or str(current.get("text",""))!=str(entry.text): return {}
+	return entry
+
+func layout_held_invitation_call_caption():
+	var entry=held_invitation_call_caption()
+	if entry.is_empty():
+		restore_invitation_call_caption_layout(is_instance_valid(textbox) and textbox.is_visible_in_tree()); return
+	if not invitation_call_caption_layout.is_empty() and str(invitation_call_caption_layout.identity)!=str(textbox.identity): restore_invitation_call_caption_layout()
+	if invitation_call_caption_layout.is_empty():
+		invitation_call_caption_layout={"identity":textbox.identity,"position":textbox.position,"size":textbox.size,"bottom_limit":textbox.bottom_limit,"facts":textbox.facts.text,"hints":textbox.hints.text}
+	# Keep this same textbox, full original line and reveal state. No present(),
+	# complete(), hide(), audio call, transcript deadline or gameplay write.
+	textbox.details("","")
+	textbox.bottom_limit=0
+	var top=156.0
+	if is_instance_valid(c.objective_hud): top=maxf(top,c.objective_hud.position.y+c.objective_hud.size.y+12.0)
+	if is_instance_valid(c.milestone_receipt) and c.milestone_receipt.is_visible_in_tree():
+		top=maxf(top,c.milestone_receipt.global_position.y+c.milestone_receipt.size.y+8.0)
+	textbox.position=Vector2(36,top); textbox.size=Vector2(560,0)
+
+func dismiss_completed_invitation_call():
+	# Only retire the passive tail of this completed original phone evidence.
+	# An active call/conversation, unrevealed text or any other caption remains.
+	if not talking.is_empty() or c.panel.visible or not is_instance_valid(textbox) or not textbox.is_visible_in_tree() or textbox.reveal: return
+	var f=c.public.get("five_day",{})
+	if str(f.get("event",""))!="D1-02" or not f.get("done",{}).has("private_call") or not c.public.get("evidence",{}).has("five_aunt_callback"): return
+	var id=c.game.multiplayer.get_unique_id()
+	if not invitation_danger(f,id): return
+	var player=c.game.players.get(id)
+	if not c.game.roster.has(id) or not is_instance_valid(player) or player!=c.game.local_player or int(player.peer_id)!=id: return
+	var authored=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN.get("D1-02/private_call",[])
+	if authored.size()!=1: return
+	var entry={}
+	for record in c.public.get("dialogue_log",[]):
+		if str(record.get("id",0))==str(textbox.identity): entry=record; break
+	if entry.is_empty() or int(entry.get("actor",0))!=id or str(entry.get("voice_source",""))!="phone" or str(entry.get("source_key",""))!="phone": return
+	if str(entry.get("speaker",""))!=str(authored[0][0]) or str(entry.get("text",""))!=str(authored[0][1]) or textbox.source_text!=str(entry.text): return
+	var audio=c.dialogue_audio
+	for pending_entry in audio.pending:
+		if int(pending_entry.get("id",0))==int(entry.id): return
+	var voice=audio.voices.get(str(entry.speaker)+"/phone/"+str(entry.source_key))
+	# Natural voice completion retains its stream. A cancelled/missing clip has
+	# no stream, and an asynchronous load remains active until the real finish.
+	if not is_instance_valid(voice) or voice.active or not voice.pending_path.is_empty() or voice.single_request!=0 or not voice.sequence_requests.is_empty(): return
+	if not is_instance_valid(voice.player) or voice.player.playing or voice.player.stream==null: return
+	textbox.hide(); textbox.details("",""); transcript_until=0
+
+func restore_community_call_caption_layer():
+	if community_call_caption_layer.is_empty(): return
+	if is_instance_valid(textbox): textbox.z_index=int(community_call_caption_layer.z)
+	community_call_caption_layer={}
+
+func layout_receipt_caption():
+	var serial=c.item_intro.visible_caption_id()
+	if serial<=0 or not talking.is_empty() or not textbox.is_visible_in_tree() or str(textbox.identity)!=str(serial):
+		restore_receipt_caption_layout()
+		return
+	if receipt_caption_layout.is_empty():
+		receipt_caption_layout={"position":textbox.position,"size":textbox.size,"bottom_limit":textbox.bottom_limit,"identity":textbox.identity}
+		textbox.bottom_limit=0
+	# The existing compact receipt may settle once its single row is measured.
+	textbox.position=c.panel.position+Vector2(0,c.panel.size.y+14)
+	textbox.size.x=c.panel.size.x
+	# RichTextLabel can briefly report a line wrapped at its pre-layout width.
+	# Refresh height as the existing bottom anchor does; keep our position put.
+	textbox.size.y=textbox.get_combined_minimum_size().y
+
+func restore_receipt_caption_layout():
+	if receipt_caption_layout.is_empty(): return
+	# The live part of the line follows the player out of the receipt. A line
+	# kept for reading after playback belongs only to this open receipt.
+	if receipt_caption_retained and textbox.identity==receipt_caption_layout.identity: textbox.hide()
+	textbox.bottom_limit=receipt_caption_layout.bottom_limit
+	textbox.position=receipt_caption_layout.position; textbox.size=receipt_caption_layout.size
+	receipt_caption_layout={}; receipt_caption_retained=false
+
+func tick():
+	layout_receipt_caption()
+	if not textbox.is_visible_in_tree() or not preload("res://scripts/campaign/five_day_community_call.gd").caption_allowed(c,c.dialogue_audio.current): restore_community_call_caption_layer()
+	layout_held_invitation_call_caption()
+	if talking.is_empty():
+		dismiss_completed_invitation_call()
+		if not textbox.is_visible_in_tree(): restore_invitation_call_caption_layout(false)
+		if transcript_until>0 and Time.get_ticks_msec()>transcript_until:
+			if not receipt_caption_layout.is_empty():
+				var audio=c.dialogue_audio
+				if str(audio.current.get("id",0))==textbox.identity and is_instance_valid(audio.current_voice) and audio.current_voice.active: return
+				# It is still the same caption, not a separate replay or a copy
+				# in the item list. Give readers the rest of the receipt visit.
+				textbox.details("","")
+				textbox.size.y=0
+				receipt_caption_retained=true
+			else:
+				textbox.hide()
+				restore_invitation_call_caption_layout(false)
+			transcript_until=0
+		return
+	if c.failure or not c.active or not c.targets.has(talking): finish(true); return
+	if not c.game.pointer.focused: return
+	refresh_choices()
+	if talking.is_empty(): return
+	if not is_instance_valid(dialogue_actor): bind_actor()
+	var target=c.targets[talking]
+	if not c.Reach.accessible(c.game.local_player,target): finish()

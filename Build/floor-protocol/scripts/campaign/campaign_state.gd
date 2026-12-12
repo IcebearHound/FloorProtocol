@@ -1,0 +1,507 @@
+extends RefCounted
+## Serializable campaign truth. This object stays on the host; public_view only
+## includes facts already observed. Every resource mutation is checked here.
+const SCHEMA=1
+const FiveDay=preload("res://scripts/campaign/five_day_rules.gd")
+const Progression=preload("res://scripts/campaign/progression.gd")
+const Jobs=preload("res://scripts/campaign/neighborhood_jobs.gd")
+const Civic=preload("res://scripts/campaign/civic_jobs.gd")
+const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
+const Companions=preload("res://scripts/campaign/companion_rules.gd")
+const Household=preload("res://scripts/campaign/household_tasks.gd")
+const Voice=preload("res://scripts/campaign/narrative_voice.gd")
+const SAVE="user://campaign-five-day-v2.json"
+const RESIDENTS=[
+	["张阿姨 · 101","上午买菜，右手提篮；替 103 代收包裹。","菜篮借给了 103；今天空手回家很正常。"],
+	["林护士 · 102","19 点出门上夜班，回家先换鞋；由陈医生接班。","临时调为白班；值班表上有陈医生签名。"],
+	["周师傅 · 103","敲两下再报来意；最近修的是住户楼电梯灯。","工具借给便利店；空手并不能说明身份。"],
+	["许店长 · 便利店","每天 16 点收配送单；记得住户买什么。","原品牌饮水停供，今天只有另一种包装。"],
+	["小陈 · 202","18 点带女儿回家，钥匙上挂红绳。","女儿暂住外婆家，单独回来有家人留言。"],
+	["老何 · 203","清晨收音机报时；替林护士照看盆栽。","收音机没电了；电池购买记录在店里。"]]
+const STAGES=["home","intake","safe_night","morning","facility","complete"]
+const NEIGHBOR_REQUESTS=[
+	["给 101 留一份饮水","她要把水送给楼上腿脚不便的住户。","water","parts"],
+	["把一份急救用品放在 102 门前","值班点用品短缺，林护士愿意换一组电池。","aid","battery"],
+	["借给 103 一份维修材料","周师傅会修好电梯灯，并留下加固件。","parts","parts"],
+	["帮便利店运送一份水","许店长让你留下配送签收联，作为独立时间记录。","water","food"],
+	["给 202 留一份食物","小陈会帮你照看楼道，并留下一次往返记录。","food","battery"],
+	["替 203 换一组电池","老何的收音机恢复后会记下救援联络频道。","battery","water"]]
+var data={}
+var error=""
+var save_path=SAVE
+var projection_cache={}
+
+func begin(seed_value: int):
+	var rng=RandomNumberGenerator.new(); rng.seed=seed_value
+	var candidates=[0,1,2,3,4,5]; var replaced=[]
+	for i in range(3): replaced.append(candidates.pop_at(rng.randi_range(0,candidates.size()-1)))
+	data={"schema":SCHEMA,"seed":seed_value,"stage":"home","day":1,"clock":0.0,"total_time":0.0,"supplies":{"food":5,"water":6,"parts":4,"battery":3,"aid":2,"camera":0},"funds":18,"evidence":{},"flags":{"radio_location":"living"},"choices":[],"neighbors":[],"replaced":replaced,"visitor":0,"code":rng.randi_range(210,890),"frequency":rng.randi_range(1,8),"door":100.0,"reinforcement":0,"power":180.0,"cameras":{},"health":100,"saved_neighbors":[],"custody":{},"route":"","checkpoint":{},"outcome":"","rescues":0}
+	data["evidence_album"]=str(seed_value)+"-"+str(Time.get_ticks_usec())
+	data.spiderbot=preload("res://scripts/campaign/spiderbot_rules.gd").initial()
+	data.visitor=2
+	data["home_tasks"]={"intro_required":true,"power_route":"balanced"}; data["cargo"]={}
+	FiveDay.begin(self)
+
+var local_wallet_token=""
+var wallet_actor=""
+var wallet_baseline=0
+var wallet_legacy=0
+var wallet_log_start=0
+const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
+func begin_wallet(token: String):
+	if token.is_empty() or not wallet_actor.is_empty(): return
+	wallet_actor=token; wallet_legacy=int(data.get("funds",0)); wallet_log_start=data.get("wallet_log",[]).size()
+	data.funds=int(Accounts.ensure(data,token).cents/100); wallet_baseline=int(data.funds)
+func settle_wallet():
+	if wallet_actor.is_empty(): return
+	var delta=(int(data.funds)-wallet_baseline)*100
+	if delta==0: return
+	var ledger=data.get("wallet_log",[])
+	var title=str(ledger.back().get("title","社区交易")) if ledger.size()>wallet_log_start else "社区交易"
+	Accounts.credit(data,wallet_actor,delta,title)
+	wallet_baseline=int(data.funds); wallet_log_start=ledger.size()
+func end_wallet():
+	settle_wallet(); wallet_actor=""; data.funds=wallet_legacy
+
+func _freeze_projection(value):
+	if value is Dictionary:
+		for child in value.values(): _freeze_projection(child)
+		value.make_read_only()
+	elif value is Array:
+		for child in value: _freeze_projection(child)
+		value.make_read_only()
+
+func _cached_projection(source,previous: Dictionary) -> Dictionary:
+	if not previous.is_empty() and previous.value==source: return previous
+	# Never freeze or retain a mutable authoritative container. Only this owned
+	# copy is shared between public snapshots; consumers can duplicate to edit.
+	var value=source.duplicate(true)
+	_freeze_projection(value)
+	return {"value":value}
+
+func _history_projection(source: Array) -> Array:
+	var previous=projection_cache.get("history",{})
+	if not previous.is_empty() and previous.value==source: return previous.value
+	var value: Array=[]; var tail=false
+	if not previous.is_empty() and not source.is_empty():
+		var prefix=source.slice(0,source.size()-1)
+		if source.size()==previous.value.size()+1 and prefix==previous.value:
+			value=previous.value.duplicate(); tail=true
+		elif source.size()==previous.value.size() and prefix==previous.value.slice(0,previous.value.size()-1):
+			value=previous.value.slice(0,previous.value.size()-1); tail=true
+		elif source.size()==previous.value.size() and prefix==previous.value.slice(1):
+			value=previous.value.slice(1); tail=true
+	if tail:
+		value.append(_cached_projection(source.back(),{}).value)
+		value.make_read_only()
+	else: value=_cached_projection(source,{}).value
+	projection_cache.history={"value":value}
+	return value
+
+func _actor_projection(source: Dictionary) -> Dictionary:
+	var previous=projection_cache.get("actor_tree",{})
+	if not previous.is_empty() and previous.value==source: return previous.value
+	var moving=0
+	for row in source.values():
+		if row.get("moving",false) or row.get("chasing",false): moving+=1
+		if moving>3: break
+	if moving>3:
+		# A busy chase favors native bulk copying over freezing many changed rows.
+		projection_cache.erase("actors"); projection_cache.erase("actor_tree")
+		return source.duplicate(true)
+	var entries={}; var values={}; var old_entries=projection_cache.get("actors",{})
+	for key in source:
+		entries[key]=_cached_projection(source[key],old_entries.get(key,{}))
+		values[key]=entries[key].value
+	values.make_read_only()
+	projection_cache.actors=entries; projection_cache.actor_tree={"value":values}
+	return values
+
+func public_view() -> Dictionary:
+	settle_wallet()
+	# Select before copying: private histories/checkpoints can grow throughout
+	# the campaign and used to be deep-copied then discarded every fixed tick.
+	var view=data.duplicate(false)
+	for key in ["personal_wallets","phone_profiles","replaced","checkpoint","members","nutrition_profiles","vitals_profiles","facility_snapshot","facility_players","facility_peers","facility_runtime","convoy_seats"]: view.erase(key)
+	# Large, mostly stable branches use independent read-only copies. Everything
+	# else keeps the existing mutable deep-copy contract and refreshes every call.
+	var history=data.get("dialogue_log")
+	if history is Array: view.erase("dialogue_log")
+	var actors=data.get("five_day",{}).get("world",{}).get("actors")
+	if actors is Dictionary:
+		view.five_day=view.five_day.duplicate(false)
+		view.five_day.world=view.five_day.world.duplicate(false)
+		view.five_day.world.erase("actors")
+	view=view.duplicate(true)
+	if history is Array: view.dialogue_log=_history_projection(history)
+	else: projection_cache.erase("history")
+	if actors is Dictionary: view.five_day.world.actors=_actor_projection(actors)
+	else: projection_cache.erase("actors"); projection_cache.erase("actor_tree")
+	if not local_wallet_token.is_empty():
+		view.funds=Accounts.ensure(data,local_wallet_token).cents/100.0
+		view.wallet_log=[]
+	# A completion can expose the observed aggregation, never raw train identities.
+	if view.has("facility_closeout"):
+		var receipt=preload("res://scripts/campaign/facility_closeout.gd").sanitize(view.facility_closeout) if view.stage=="complete" else {}
+		if receipt.is_empty(): view.erase("facility_closeout")
+		else: view.facility_closeout=receipt
+	if view.has("cargo"): view.cargo.erase("token")
+	view.get("five_day",{}).get("world",{}).get("cargo",{}).erase("token")
+	var repair_tool=view.get("five_day",{}).get("world",{}).get("repair_tool",{})
+	repair_tool.erase("token"); repair_tool.erase("operator_token")
+	for pet in view.get("companions",{}).values(): pet.erase("leader")
+	if view.has("spiderbot"): view.spiderbot.erase("token")
+	if view.get("five_day",{}).has("delivery"):
+		view.five_day.delivery=preload("res://scripts/campaign/five_day_delivery.gd").public_ledger(view.five_day.delivery)
+	return view
+
+func begin_five_day(seed_value: int):
+	begin(seed_value)
+
+const SAFE07_MORNING_RECORDS={"list":"morning_list","withdraw":"morning_list","log":"morning_log"}
+const SAFE07_TRANSCRIBED="这条记录已抄下，可在证据页复查。"
+
+func has_fact(key: String) -> bool:
+	return data.evidence.has(key)
+
+func fact(key: String,source: String,body: String):
+	if has_fact(key): return
+	data.evidence[key]={"day":data.day,"time":snappedf(data.clock,1),"source":source,"text":body,"person":int(data.visitor) if key.begins_with("d%s_"%data.day) else int(key.get_slice("_",1)) if key.begins_with("resident_") or key.begins_with("personal_") or key.begins_with("help_") else -1}
+
+func flag(key: String) -> bool:
+	return bool(data.flags.get(key,false))
+
+func spend(key: String,count: int=1) -> bool:
+	if int(data.supplies.get(key,0))<count: return false
+	if data.has("physical_items") and not wallet_actor.is_empty():
+		var owned=preload("res://scripts/campaign/physical_items.gd").bag(data,wallet_actor)
+		if int(owned.get(key,0))<count: return false
+		owned[key]-=count
+	data.supplies[key]-=count
+	return true
+
+func record_dialogue(speaker: String,body: String,actor: int=1,station: String="",voice_source: String="",source_key: String=""):
+	_record_history("dialogue",speaker,body,actor,station,voice_source,source_key)
+
+func record_activity(title: String,body: String,actor: int=1,station: String=""):
+	_record_history("activity",title,body,actor,station)
+
+func _record_history(kind: String,speaker: String,body: String,actor: int,station: String,voice_source: String="",source_key: String=""):
+	if not data.has("dialogue_log"): data.dialogue_log=[]
+	data["dialogue_serial"]=int(data.get("dialogue_serial",0))+1
+	data.dialogue_log.append({"id":data.dialogue_serial,"day":data.day,"time":snappedf(data.clock,.1),"speaker":speaker,"text":body,"actor":actor,"station":station,"kind":kind})
+	if not voice_source.is_empty(): data.dialogue_log.back()["voice_source"]=voice_source
+	if not source_key.is_empty(): data.dialogue_log.back()["source_key"]=source_key
+	if data.dialogue_log.size()>200: data.dialogue_log.pop_front()
+
+func act(action: String,value: String="",who: Dictionary={}) -> String:
+	var before_funds=int(data.funds)
+	var response=_act(action,value,who)
+	if int(data.funds)!=before_funds:
+		if not data.has("wallet_log"): data.wallet_log=[]
+		data["wallet_serial"]=int(data.get("wallet_serial",0))+1
+		data.wallet_log.append({"day":data.day,"delta":int(data.funds)-before_funds,"balance":int(data.funds),"title":("采购 · "+preload("res://scripts/campaign/item_catalog.gd").title(value)) if action=="buy" else Jobs.JOBS[value].title if action=="job_visit" and Jobs.JOBS.has(value) else "邻里委托奖励"})
+		if action=="pet": data.wallet_log.back().title="宠物接回 · "+Companions.NAMES.get(value.get_slice(":",1),"寄养点")
+		if action=="civic_buy": data.wallet_log.back().title="现场采购 · "+preload("res://scripts/campaign/item_catalog.gd").title(value)
+		if action=="civic_visit" and Civic.JOBS.has(value): data.wallet_log.back().title=Civic.JOBS[value].title
+		data.wallet_log.back()["id"]=data.wallet_serial
+		if data.wallet_log.size()>100: data.wallet_log.pop_front()
+	if action in ["talk","help","intake","morning","job_visit","civic_visit","civic_info"] or action=="pet" and (value=="intro" or value.begins_with("buy:")):
+		var speaker="社区交谈"
+		var body=response
+		if action in ["talk","help"] and value.is_valid_int() and int(value)>=0 and int(value)<RESIDENTS.size(): speaker=RESIDENTS[int(value)][0]
+		if action=="job_visit" and Jobs.JOBS.has(value):
+			var person=int(Jobs.JOBS[value].person); speaker="驿站小方" if person<0 else RESIDENTS[person][0]
+			if Jobs.JOBS[value].has("speaker"): speaker=Jobs.JOBS[value].speaker
+		if action=="pet": speaker="寄养员 · 阿岚"
+		if action=="civic_visit" and Civic.JOBS.has(value): speaker=Civic.JOBS[value].speaker
+		if action=="civic_info": speaker="药师陈姐"
+		if action=="intake": speaker={"register":"接待员","medical":"陈医生","meal":"配餐员"}.get(value,"接待员")
+		if action=="morning": speaker="入口值守台" if value=="alarm" else "调查记录"
+		# A written record is not a new person speaking. Keep its history,
+		# without queuing a large passive dialogue over the evidence receipt.
+		if action=="morning" and SAFE07_MORNING_RECORDS.has(value) and body==SAFE07_TRANSCRIBED:
+			record_activity(speaker,body,int(who.get("id",1)))
+		else: record_dialogue(speaker,body,int(who.get("id",1)))
+		return body
+	return response
+
+func _act(action: String,value: String="",who: Dictionary={}) -> String:
+	error=""
+	if action.begins_with("civic_"): return Civic.act(self,action,value,who)
+	var stage=str(data.stage)
+	if action=="job_visit": return Jobs.visit(self,value)
+	if action=="job_work": return Jobs.work(self,value,who)
+	if action=="pet": return Companions.act(self,value,who)
+	if action in ["fridge","radio","block_power","cache"] or (who.get("house","")=="HouseB" and action in ["reinforce","cache"]): return preload("res://scripts/campaign/domestic.gd").act(self,action,value,who.get("house","HouseA"))
+	if action.begins_with("home_"): return Household.act(self,action,value,who)
+	if action in ["talk","help"] and stage=="home":
+		if not value.is_valid_int() or int(value)<0 or int(value)>=RESIDENTS.size(): return "没有这个住户。"
+		var index=int(value); var profile=RESIDENTS[index]; var request=NEIGHBOR_REQUESTS[index]
+		if action=="talk":
+			fact("personal_%s"%index,"面对面 / "+profile[0],profile[1]); return Voice.RESIDENTS[index].greet
+		if flag("help_%s"%index): return Voice.RESIDENTS[index].repeat
+		if index==2 and data.get("home_tasks",{}).get("lamp_fixed",false): return "灯修好了。材料你留着，回去把门框再紧一紧。"
+		if not spend(request[2]): return "共用物资里缺少所需用品。"
+		data.supplies[request[3]]+=2 if index==2 else 1
+		data.flags["help_%s"%index]=true
+		if index==2:
+			Household.ready(self); data.home_tasks.lamp_fixed=true; data.home_tasks.isolated=false
+		if index not in data.saved_neighbors: data.saved_neighbors.append(index)
+		fact("help_%s"%index,"互助凭证 / "+profile[0],request[0]+"已完成，对方留下凭证与约定的回礼。")
+		return Voice.RESIDENTS[index].help
+	if action=="buy" and stage=="home" and data.day<=5:
+		var catalog=preload("res://scripts/campaign/item_catalog.gd").DEFINITIONS
+		if value in ["camera","spiderbot"]: return "这类设备仅支持手机网购，请加入团队购物车后结账。"
+		if who.get("station","")=="shop" and value not in preload("res://scripts/campaign/item_catalog.gd").SHOP_ITEMS: return "便利店不出售这种商品。"
+		if not catalog.get(value,{}).has("price"): return "货架上没有这种物品。"
+		if catalog[value].has("vendor") and catalog[value].vendor!=who.get("vendor",who.get("station","")):
+			return "手电筒需要到便利店现场试灯购买。" if value=="flashlight" else "这件物品请到医院药房现场购买。"
+		var price=int(catalog[value].price)
+		if value=="flashlight":
+			Household.ready(self)
+			if int(data.supplies.get(value,0))>0: return "背包里已经有手电筒，无需重复购买。"
+			if data.day==1 and not Household.evening(data): return "许店长正在整理照明用品。先替张阿姨送完包裹，傍晚再来。"
+			if data.funds<price: return "手电筒 ¥3；先完成 101 的代收包裹，可领取 ¥3 跑腿费。"
+			data.funds-=price; data.supplies[value]=1; data.home_tasks.flashlight_bought=true
+			fact("flashlight_receipt","便利店 / 首日照明采购","许店长当面试亮手电并装好电池，收款 ¥3。手电已放进背包；从快捷格或背包拿出，F 开关。")
+			return "手电筒已放入背包，夜间准备完成。按对应快捷格数字键拿出，或 B 打开背包装备；F 开关灯。"
+		if Household.needs_flashlight(data) and data.funds-price<3: return "先预留 ¥3 购买首日任务的手电筒，再采购其他用品。"
+		if data.funds<price: return "余额不足。可查看家中储备，或完成委托赚取报酬。"
+		if value=="spiderbot":
+			if not data.has("spiderbot"): data.spiderbot=preload("res://scripts/campaign/spiderbot_rules.gd").initial()
+			if data.spiderbot.get("owned",true): return "已经拥有一台机器狗，无需重复购买。"
+			data.funds-=price; data.spiderbot.owned=true; data.spiderbot.packed=true
+			return "机器狗已送入背包。到充电座部署并配对。"
+		if data.supplies.get(value,0)>=12: return "携带数量已满。"
+		data.funds-=price; data.supplies[value]=int(data.supplies.get(value,0))+1; return "采购完成，已放入共用物资。"
+	if action=="install" and stage=="home":
+		if not preload("res://scripts/campaign/neighborhood_layout.gd").camera_allowed(value): return "这里无法安装。"
+		if data.cameras.has(value): return "此处已安装；可在现场拆回。"
+		if not spend("camera"): return "没有备用摄像头。可拆回一台或在手机团队购物车中订购，次日送达。"
+		data.flags.terminal_unlocked=true
+		data.cameras[value]={"battery":120.0,"online":true,"installed_at":data.total_time}; return "摄像头已接通。可在手机或电脑查看画面，留意墙角盲区。"
+	if action=="camera_battery" and data.cameras.has(value) and stage=="home":
+		if data.power>=480: return "备用供电充足，保留电池。"
+		if not spend("battery"): return "没有备用电池。通风口和管道不依赖供电。"
+		data.power=minf(600,data.power+120); return "电池已更换，基础续航增加 120 秒。"
+	if action=="remove" and data.cameras.has(value) and stage=="home":
+		data.cameras.erase(value); data.supplies.camera+=1; return "设备已拆回。"
+	if action=="reinforce" and stage=="home":
+		if data.reinforcement>=3: return "门框已达到可加固上限。请保留退路。"
+		if not spend("parts"): return "缺少维修材料。"
+		data.reinforcement+=1; data.door+=35; return "增加一道门框固定件，破门时可多争取 14 秒。"
+	if action=="ups" and stage=="home":
+		if flag("ups"): return "备用电源已经接好。"
+		if not spend("battery"): return "需要一份电池。"
+		data.flags.ups=true; data.power+=180; return "备用电源已接通，监控续航增加。"
+	if action=="intake" and stage=="intake":
+		if value not in ["register","medical","meal"]: return "请依指示前往登记、体检或餐厅。"
+		if flag(value): return "这项已经办好了，凭证请收好。"
+		data.flags[value]=true
+		if value=="register": fact("receipt","SAFE-07 接待","登记号 S-%s；保管箱 B-07，清单可取回；陈医生当班，南侧为备用维护出口。"%data.code)
+		if value=="medical": data.health=Progression.health(data); fact("medic","陈医生 / 体检签名","体检完成。明日陈医生 08:00–09:00 在隔离区复诊，公共区由林护士负责。")
+		if value=="meal": fact("meal","餐厅配餐单","本批 12 人，含你们与转运邻居。明早凭同批名单核对；寝室今晚由独立门禁守护。")
+		return {"register":"登记号 S-%s，东西存 B-07，按清单可以取回。陈医生今天当班。南侧还有一道维护出口，位置先记着。"%data.code,"medical":"伤口处理好了，今晚好好休息。我明早八点到九点在隔离区复诊，公共区有事找林护士。","meal":"这一批十二个人，名单对上了。给，热的，小心烫。配餐单自己收着，明早还按这张核对。寝室今晚有独立门禁，可以睡个整觉。"}[value]
+	if action=="sleep" and stage=="intake":
+		if not flag("register") or not flag("medical") or not flag("meal"): return "先完成登记、体检和用餐，再到寝室休息。"
+		transition("safe_night"); return "门禁落了锁，走廊有人值守。今晚可以安心睡觉了。"
+	if action=="wake" and stage=="safe_night":
+		var heard="我是陈医生。把门开一点，我只看一眼。" if not has_fact("line_brake") else "我是陈医生。把门开一点。夏禾，你也在里面吧？"
+		fact("morning_knock","08:20 · 寝室门外","门把手压了下去。有人贴着门说：「"+heard+"」")
+		record_dialogue("08:20  ·  寝室门外",heard,0,"safe_wake")
+		transition("morning")
+		return "08:20。门外有人说：「"+heard+"」"
+	if action=="morning" and stage=="morning":
+		if value in ["list","withdraw"]:
+			# This is a shared counter. A second interaction cannot change the first decision.
+			if not has_fact("morning_list"):
+				var left=value=="list"
+				var note="第十三份留在台上。我在碗底画了一个圈。" if left else "我请她收走第十三份，把那张餐票夹进登记副联。"
+				fact("morning_list","早餐纸质名单","配餐数从 12 改为 13，新增的人却使用了你的登记号 S-%s。"%data.code+note)
+				fact("morning_bowl" if left else "morning_stub","第十三份",note)
+		elif value=="log": fact("morning_log","独立医务门禁记录","08:20 陈医生正在隔离区内签入，与寝区门外的自我介绍冲突。")
+		elif value=="alarm":
+			if not has_fact("morning_list") or not has_fact("morning_log"): return "先核对早餐名单与独立医务门禁。"
+			if has_fact("morning_bowl"): fact("morning_return","值守台 · 失物登记","我没离开过门禁台。值守员却说，他看着我端走了那碗饭。")
+			elif has_fact("morning_stub"): fact("morning_return","值守台 · 餐票存根","值守员说那半张餐票刚刚有人拿来领过饭。可它还夹在我的登记副联里。")
+			transition("facility"); return "收到，名单和门禁记录我都看到了。隔离区的锁已经失效，我们正组织撤离。请帮忙恢复供电，核清要走的人。你们的东西还在 B-07。"
+		return SAFE07_TRANSCRIBED
+	return "现在还不能这样做。"
+
+func transition(next_stage: String):
+	if next_stage not in STAGES: return
+	data.stage=next_stage; data.clock=0.0
+	_checkpoint()
+
+func _checkpoint():
+	settle_wallet()
+	var snapshot=data.duplicate(true); snapshot.erase("checkpoint")
+	data.checkpoint=snapshot
+
+func facility_snapshot_wiped() -> bool:
+	if data.get("stage","")!="facility" or not data.get("facility_snapshot") is String or data.facility_snapshot.is_empty(): return false
+	var peers=data.get("facility_peers",{})
+	var players=data.get("facility_players",{})
+	if not peers is Dictionary or not players is Dictionary or peers.is_empty(): return false
+	# Only the recorded active roster participates. A disconnected member's
+	# historical row is neither proof of a living teammate nor of a team wipe.
+	for token in peers.values():
+		var row=players.get(token,{})
+		if not row is Dictionary or row.get("downed")!=true or row.get("health")!=0: return false
+	return true
+
+func can_recover_facility_entry(host_token: String) -> bool:
+	if not facility_snapshot_wiped() or host_token.is_empty() or data.facility_peers.get("1","")!=host_token: return false
+	var entry=data.get("checkpoint",{})
+	if not entry is Dictionary or entry.get("stage","")!="facility" or entry.get("seed")!=data.seed or entry.has("facility_snapshot"): return false
+	var vitals=entry.get("vitals_profiles",{})
+	if not vitals is Dictionary: return false
+	var host=vitals.get(host_token,{})
+	if not host is Dictionary or host.get("downed")!=false or not (host.get("health") is int or host.get("health") is float) or host.health<=0: return false
+	var playable=entry.duplicate(false)
+	playable["checkpoint"]={}
+	return valid(playable)
+
+func restore_checkpoint():
+	if data.get("checkpoint",{}).is_empty(): return
+	var snapshot=data.checkpoint
+	if snapshot.get("stage","") not in STAGES or not FiveDay.valid(snapshot.get("five_day",{})): return
+	data=data.checkpoint.duplicate(true); data.outcome=""; _checkpoint()
+
+func save_game(path: String="") -> bool:
+	settle_wallet()
+	if path.is_empty(): path=save_path
+	var file=FileAccess.open(path+".tmp",FileAccess.WRITE)
+	if not file: error="无法写入战役存档。旧存档仍保留。"; return false
+	file.store_string(JSON.stringify(data,"",true,true)); file.flush(); file.close()
+	var full=ProjectSettings.globalize_path(path)
+	if FileAccess.file_exists(path):
+		var backup=DirAccess.copy_absolute(full,full+".bak")
+		if backup!=OK: error="无法备份旧存档，本次未替换。"; return false
+	var code=DirAccess.rename_absolute(full+".tmp",full)
+	if code!=OK: error="存档替换失败，可从备份恢复。"; return false
+	return true
+
+func load_game(path: String="") -> bool:
+	if path.is_empty(): path=save_path
+	for candidate in [path,path+".bak"]:
+		if not FileAccess.file_exists(candidate): continue
+		var parsed=JSON.parse_string(FileAccess.get_file_as_string(candidate))
+		if parsed is Dictionary:
+			var lift=preload("res://scripts/campaign/elevator.gd")
+			lift.recover_inactive_legacy_stop(parsed)
+			# The real facility transition checkpoint carries the same dormant
+			# lift, while a prior residential checkpoint must stay strict.
+			if parsed.get("checkpoint") is Dictionary: lift.recover_inactive_legacy_stop(parsed.checkpoint)
+		if not valid(parsed): continue
+		data=normalize_json(parsed)
+		# Later-day saves retain their previous torch as an owned inventory item.
+		if int(data.day)>1 and not data.supplies.has("flashlight"): data.supplies["flashlight"]=1
+		return true
+	error="没有可用的战役存档，或存档版本不兼容。"; return false
+
+func valid(value: Variant) -> bool:
+	if not value is Dictionary or value.get("schema",0)!=SCHEMA or value.get("stage","") not in STAGES: return false
+	if not preload("res://scripts/campaign/physical_items.gd").valid(value): return false
+	if not Accounts.valid(value): return false
+	if not value.has("five_day") or not FiveDay.valid(value.five_day): return false
+	if value.get("five_day",{}).has("delivery") and not preload("res://scripts/campaign/five_day_delivery.gd").valid(value.five_day.delivery): return false
+	if not preload("res://scripts/campaign/emergency_storage.gd").valid(value): return false
+	if not preload("res://scripts/campaign/safe07_intake.gd").valid(value): return false
+	if not preload("res://scripts/campaign/fridge_storage.gd").valid(value): return false
+	if not preload("res://scripts/campaign/compound_gates.gd").valid(value): return false
+	if not Nutrition.valid(value) or not preload("res://scripts/campaign/vitals.gd").valid(value): return false
+	if value.has("house_flags"):
+		if not value.house_flags is Dictionary: return false
+		for house in value.house_flags:
+			if house!="HouseB" or not value.house_flags[house] is Dictionary: return false
+			var f=value.house_flags[house]
+			if f.has("radio_location") and f.radio_location not in ["living","packed","bathroom"]: return false
+			for field in ["fridge_food","reinforcement"]:
+				var number=f.get(field,0)
+				if not (number is int or number is float) or not is_finite(float(number)) or number!=floor(number) or number<0 or number>(6 if field=="fridge_food" else 3): return false
+			for field in ["fridge_open","bath_cache"]:
+				if f.has(field) and not f[field] is bool: return false
+	if not Progression.valid(value.get("upgrades",{})): return false
+	if value.has("neighbor_jobs") and not Jobs.valid(value.neighbor_jobs): return false
+	if value.has("civic_jobs") and not Civic.valid(value.civic_jobs): return false
+	if value.has("companions") and not Companions.valid(value.companions): return false
+	if value.has("spiderbot") and not preload("res://scripts/campaign/spiderbot_rules.gd").valid(value.spiderbot): return false
+	if value.has("elevator"):
+		var lift=value.elevator
+		if not lift is Dictionary or lift.get("phase","") not in ["idle","closing","moving","opening"]: return false
+		var old_apartment=lift.get("layout_revision","")=="huaiyin-v6-apartment-1"
+		var apartment=lift.get("layout_revision","") in ["huaiyin-v6-apartment-2","huaiyin-v6-apartment-3","huaiyin-v6-apartment-4"]
+		var v6=apartment or old_apartment or lift.get("layout_revision","")=="huaiyin-v6"
+		var stop_count=7 if apartment else 8 if old_apartment else 2 if v6 else 5
+		for field in ["floor","target"]:
+			var number=lift.get(field)
+			if not (number is int or number is float) or not is_finite(float(number)) or number!=floor(number) or number<0 or number>=stop_count: return false
+		for field in ["y","door"]:
+			if not (lift.get(field) is int or lift.get(field) is float) or not is_finite(float(lift[field])): return false
+		if lift.y<(.149 if v6 else -9.601) or lift.y>(24.151 if apartment else 24.651 if old_apartment else 3.351 if v6 else 3.201) or lift.door<0 or lift.door>1: return false
+		var dwell=lift.get("dwell",0)
+		if not (dwell is int or dwell is float) or not is_finite(float(dwell)) or dwell<0 or dwell>2.5: return false
+		if not lift.get("queue") is Array or lift.queue.size()>stop_count: return false
+		var stops=[]
+		for stop in lift.queue:
+			if not (stop is int or stop is float) or not is_finite(float(stop)) or stop!=floor(stop) or stop<0 or stop>=stop_count or stop in stops: return false
+			stops.append(stop)
+	for field in ["wallet_log","phone_orders"]:
+		if not value.has(field): continue
+		if not value[field] is Array or value[field].size()>100: return false
+		for entry in value[field]:
+			if not entry is Dictionary or not (entry.get("day") is int or entry.get("day") is float): return false
+			if field=="wallet_log":
+				if not entry.get("title") is String or not (entry.get("delta") is int or entry.get("delta") is float) or not (entry.get("balance") is int or entry.get("balance") is float): return false
+			else:
+				if not entry.get("item") is String or not preload("res://scripts/campaign/item_catalog.gd").DEFINITIONS.get(entry.item,{}).has("price") or not (entry.get("price") is int or entry.get("price") is float): return false
+	if value.has("dialogue_log"):
+		if not value.dialogue_log is Array: return false
+		for entry in value.dialogue_log:
+			if not entry is Dictionary or not entry.get("text") is String or not entry.get("speaker") is String or not (entry.get("day") is int or entry.get("day") is float) or not (entry.get("time") is int or entry.get("time") is float): return false
+			if entry.has("kind") and entry.kind not in ["dialogue","activity"]: return false
+			for field in ["voice_source","source_key"]:
+				if entry.has(field) and not entry[field] is String: return false
+	if value.has("home_tasks") and not value.home_tasks is Dictionary: return false
+	if value.has("cargo"):
+		if not value.cargo is Dictionary: return false
+		if not value.cargo.is_empty():
+			var cargo_item=str(value.cargo.get("item",""))
+			if cargo_item not in ["parcel","water"] and not (cargo_item.begins_with("civic:") and Civic.JOBS.has(cargo_item.trim_prefix("civic:")) and Civic.JOBS[cargo_item.trim_prefix("civic:")].mode=="carry"): return false
+			var pos=value.cargo.get("position",[])
+			if not pos is Array or pos.size()!=3: return false
+			for number in pos:
+				if not (number is float or number is int) or not is_finite(float(number)): return false
+			if not (value.cargo.get("holder") is float or value.cargo.get("holder") is int) or value.cargo.holder<0: return false
+	for key in ["supplies","evidence","flags","cameras","custody","checkpoint"]:
+		if not value.get(key) is Dictionary: return false
+	if value.flags.has("radio_location") and value.flags.radio_location not in ["living","packed","bathroom"]: return false
+	if value.flags.has("fridge_food"):
+		var count=value.flags.fridge_food
+		if not (count is int or count is float) or count!=int(count) or count<0 or count>6: return false
+	for key in ["replaced","saved_neighbors","choices"]:
+		if not value.get(key) is Array: return false
+	for key in ["seed","day","clock","total_time","funds","visitor","code","frequency","door","reinforcement","power","health"]:
+		if not (value.get(key) is float or value.get(key) is int): return false
+	for key in ["food","water","parts","battery","aid","camera"]:
+		if not (value.supplies.get(key) is float or value.supplies.get(key) is int) or value.supplies[key]<0: return false
+	for key in value.supplies:
+		var count=value.supplies[key]
+		if not key is String or not preload("res://scripts/campaign/item_catalog.gd").DEFINITIONS.get(key,{}).has("price"): return false
+		if not (count is int or count is float) or not is_finite(float(count)) or count!=floor(count) or count<0 or count>10000: return false
+	return value.day>=1 and value.day<=8 and value.visitor>=0 and value.visitor<6
+
+func normalize_json(value: Variant,personal_inventory: bool=false) -> Variant:
+	# JSON numbers decode as floats. Identity indexes/day keys must survive
+	# save/load without becoming d2.0_* or changing dictionary comparisons.
+	if value is float and value==floor(value): return int(value)
+	if value is Dictionary:
+		for key in value:
+			# Saved inventory clocks remain floats; counts/serial still normalize.
+			if personal_inventory and key in ["start","until"] and value[key] is float: continue
+			value[key]=normalize_json(value[key],key=="personal_inventory")
+	elif value is Array:
+		for i in range(value.size()): value[i]=normalize_json(value[i])
+	return value

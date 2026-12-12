@@ -1,0 +1,549 @@
+extends RefCounted
+## The host records physical observation, independent checks and passenger
+## custody. Ride time advances only while the current roster remains aboard.
+const BINDINGS={"hatch_observation":"five_evac_view","underground_window":"five_evac_steps","underground_junction":"five_evac_sign","underground_bridge":"five_evac_bridge","station_receiver":"five_evac_receiver","station_phone":"five_evac_phone","station_terminal":"five_evac_terminal","train_door":"five_evac_train","station_medic":"five_evac_medic","train_interior":"five_evac_inside"}
+const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Library=preload("res://scripts/asset_library.gd")
+const Checks=preload("res://scripts/campaign/five_day_evacuation_checks.gd")
+const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
+var route=preload("res://scripts/campaign/five_day_evacuation_route.gd").new()
+var observation=preload("res://scripts/campaign/five_day_evacuation_observation.gd").new()
+var receiver=preload("res://scripts/campaign/five_day_station_receiver.gd").new()
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+var c
+var props: Node3D
+var signs={}
+var staff=[]
+var observed={}
+var train_copy: MeshInstance3D
+var train_source: MeshInstance3D
+var train_layers={}
+var door_records=[]
+var interior: AABB
+var entry: Vector3
+var bridge: Vector3
+var bar: StaticBody3D
+var threshold: MeshInstance3D
+var train_frame: Node3D
+var transit_masks={}
+var train_parts=[]
+var last_offset=0.0
+var transit_pulse=0.0
+var train_original_visible=true
+var journey_lights=[]
+var sound_boarded=false
+var sound_departed=false
+var sound_arrived=false
+var pa_speaker: Node3D
+var record_key=""
+var station_solids=[]
+var waiting_signature=""
+var ride=preload("res://scripts/campaign/five_day_train_ride.gd").new()
+var platform_link: NavigationLink3D
+var train_doors=[]
+var door_open=0.0
+var doors_initialized=false
+var visuals_initialized=false
+var visuals_active=false
+func active(view: Dictionary) -> bool: return view.get("five_day",{}).get("event","") in ["E-01","E-02"] and view.get("stage","")=="home"
+func state() -> Dictionary: return c.model.data.five_day.world.get("evacuation",{})
+func setup(world):
+	visuals_initialized=false; visuals_active=false
+	_world=weakref(world); c=w.c; observed={}; signs={}; staff=[]; train_layers={}; door_records=[]
+	props=Node3D.new(); props.name="DawnEvacuation"; w.root.add_child(props)
+	var at=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")
+	w.anchor("five_evac_view","下方观察端 · 市政隔离栅",at+Vector3(-.3,.45,-.2),at+Vector3(-.7,0,.4))
+	var steps=Vector3(-9,-10,-30) if Space.active(c) else Vector3(-2.15,-9.305532,-35)
+	var junction=Vector3(-9,-10,-40) if Space.active(c) else Vector3(-2.15,-9.305532,-46)
+	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
+	for row in [["five_evac_steps","闸后额外脚步 · 停步核查",steps],["five_evac_sign","维护区段 · 图纸与拓印",junction],["five_evac_bridge","浅水桥 · 全员传递物资",bridge]]:
+		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2]); label(row[0],{"five_evac_steps":"闸后观察窗","five_evac_sign":"维护区段","five_evac_bridge":"维护步道"}[row[0]],row[2]+Vector3(0,2,0))
+	var receiver=Space.point(c,"B10",Vector3(20,-10.05139,-72.7))
+	for row in [["five_evac_receiver","核验岗 · 黄线后",receiver],["five_evac_phone","独立回拨终端",receiver+Vector3(-1.2,0,1)],["five_evac_terminal","列车信息终端",receiver+Vector3(1.2,0,1)],["five_evac_medic","医务交接 · 全员点名",receiver+Vector3(0,0,1.8)]]:
+		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2]); label(row[0],"",row[2]+Vector3(0,2.05,0))
+	station_solids=[]
+	for x in [-1.2,1.2]:
+		var desk=Library.new().instantiate("office/desk2_weathered"); props.add_child(desk); var bounds=Library.new().bounds(desk)
+		desk.scale=Vector3(1.4,.78,.65)/bounds.size; desk.position=receiver+Vector3(x,0,-.35)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*desk.scale
+		for mesh in desk.find_children("*","MeshInstance3D",true,false): station_solids.append(collision_for(mesh))
+	for row in [["office/computer_monitor",receiver+Vector3(1.2,.79,-.35),.38],["office/desk_phone_with_cable",receiver+Vector3(-1.2,.79,-.35),.16]]:
+		# Missing entries stay empty; the indexed monitor is a native reusable asset.
+		var model=Library.new().instantiate(row[0]); props.add_child(model); var b=Library.new().bounds(model)
+		if b.size.length()>0: model.scale=Vector3.ONE*(row[2]/maxf(b.size.y,.01)); model.position=row[1]-Vector3(b.get_center().x,b.position.y,b.get_center().z)*model.scale
+	var line=MeshInstance3D.new(); props.add_child(line); var strip=PlaneMesh.new(); strip.size=Vector2(4.5,.08); line.mesh=strip; line.position=receiver+Vector3(0,.03,2.1)
+	var yellow=StandardMaterial3D.new(); yellow.albedo_color=Color("c1a53e"); strip.material=yellow
+	for i in 2:
+		var actor=load("res://scripts/staff_avatar.gd").new(); props.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=receiver+Vector3(-1.5+i*3,0,-.8); staff.append(actor)
+	self.receiver.setup(self)
+	build_train()
+	# The baked station still contains the old closed end cap. Join the two
+	# real standing-floor polygons through the opened passage, rather than
+	# letting its path detour onto the rail-edge lip. A link only supplies
+	# guidance; players still traverse every metre with normal collisions.
+	platform_link=NavigationLink3D.new(); platform_link.name="OriginalStandingPlatformPassage"
+	props.add_child(platform_link); platform_link.bidirectional=true; platform_link.enabled=false
+	platform_link.start_position=Vector3(23,-10.0,-74)
+	platform_link.end_position=Vector3(entry.x,-10.0,-74)
+	platform_link.set_navigation_map(c.map.get_node("Navigation").neighborhood_map)
+	route.setup(self)
+	observation.setup(self)
+func build_train():
+	train_frame=Node3D.new(); train_frame.name="MovingNativeTrain"; props.add_child(train_frame); train_parts=[]; last_offset=0.0; transit_masks={}
+	train_source=c.map.get_node("Underground/B10/subway_car")
+	train_original_visible=train_source.visible; journey_lights=[]; sound_boarded=false; sound_departed=false; sound_arrived=false
+	var b=Library.new().bounds(train_source,c.map.get_node("Underground/B10").global_transform); b.position-=c.ORIGIN
+	# Use the train's actual northern doorway; no train scale or new carriage.
+	var best=INF; var selected=AABB()
+	for node in c.map.get_node("Underground/B10").get_children():
+		if not node is MeshInstance3D or not str(node.name).begins_with("Door"): continue
+		var db=node.global_transform*node.mesh.get_aabb(); db.position-=c.ORIGIN
+		if not b.grow(.2).has_point(db.get_center()): continue
+		door_records.append({"node":node,"visible":node.visible,"layers":{}})
+		for body in node.find_children("*","PhysicsBody3D",true,false): door_records[-1].layers[body]=body.collision_layer
+		var distance=absf(db.get_center().z-b.end.z)*8+absf(db.get_center().x-b.get_center().x)
+		if distance<best: best=distance; selected=db
+	entry=Vector3(selected.get_center().x,-10.00145,b.end.z+.10)
+	if best==INF: entry=Vector3(b.get_center().x,-10.00145,b.end.z+.10)
+	interior=AABB(Vector3(b.position.x+.8,entry.y-.18,b.position.z+.4),Vector3(b.size.x-1.6,2.4,b.size.z-.8))
+	train_copy=train_source.duplicate(); train_frame.add_child(train_copy); train_copy.global_transform=train_source.global_transform
+	for record in w.false_platform.train:
+		if record.node==train_source or str(record.node.name).begins_with("Door"): continue
+		var copy=record.node.duplicate(); train_frame.add_child(copy); copy.global_transform=record.node.global_transform
+		train_parts.append({"source":record.node,"visible":record.visible,"layers":record.layers})
+	for body in train_source.find_children("*","PhysicsBody3D",true,false): train_layers[body]=body.collision_layer
+	# The source shell remains unchanged; only this event's duplicate opens.
+	var cut=AABB(c.ORIGIN+Vector3(entry.x-.68,entry.y-.05,b.end.z-.40),Vector3(1.36,2.7,.9))
+	preload("res://scripts/campaign/vent_geometry_cut.gd").cut(self,train_copy,cut,false,true)
+	train_doors=[]; doors_initialized=false
+	for record in door_records:
+		var copy=record.node.duplicate(); train_frame.add_child(copy); copy.global_transform=record.node.global_transform
+		var bounds=record.node.global_transform*record.node.mesh.get_aabb()
+		var boarding=bounds.intersects(cut)
+		var bodies=copy.find_children("*","PhysicsBody3D",true,false)
+		for body in bodies: body.collision_layer=0 if boarding else 1
+		train_doors.append({"node":copy,"closed":copy.position,"boarding":boarding,"side":-1.0 if bounds.get_center().x<c.ORIGIN.x+entry.x else 1.0,"bodies":bodies})
+	# Bridge only the measured rail gap at the open doorway. The existing
+	# platform and carriage floor have different heights; players must have
+	# continuous physical support instead of falling onto the track below.
+	threshold=MeshInstance3D.new(); threshold.name="BoardingThreshold"; props.add_child(threshold)
+	# The native carriage floor is entry.y-.03, 45 mm above the platform.
+	# Meet that floor at the inner end of the slab; leaving a lower shelf
+	# directly against the cut shell traps its rounded floor contact on exit.
+	threshold.position=Vector3(entry.x,entry.y-.09,entry.z+.05)
+	var slab=BoxMesh.new(); slab.size=Vector3(1.36,.12,1.0); slab.material=train_source.get_active_material(0); threshold.mesh=slab
+	collision_for(threshold)
+	w.anchor("five_evac_train","列车车身铭牌",entry+Vector3(0,1.25,.20),entry+Vector3(0,-.04,.65))
+	# A carriage-sized interaction contains the camera, so ordinary selection
+	# rays starting inside it never hit its surface. Keep passenger custody in
+	# the interior AABB and put the usable confirmation on the rear notice.
+	var manifest_at=Vector3(entry.x,entry.y+1.2,interior.position.z+.25)
+	w.anchor("five_evac_inside","全员登车 / 乘车抵达",manifest_at,Vector3(entry.x,entry.y,interior.get_center().z))
+	c.targets.five_evac_inside.get_child(0).shape.size=Vector3(.7,.5,.18)
+	label("five_evac_inside","接应员在车内清点人数",manifest_at+Vector3.UP*.4)
+	signs.five_evac_inside.reparent(train_frame,true)
+	for key in ["five_evac_inside","five_evac_train"]: c.targets[key].reparent(train_frame,true); c.targets[key].set_meta("approach",train_frame.to_local(c.ORIGIN+(Vector3(entry.x,entry.y,interior.get_center().z) if key=="five_evac_inside" else entry+Vector3(0,-.04,.65))))
+	label("five_evac_train","",entry+Vector3(0,2.6,.10))
+	bar=StaticBody3D.new(); train_frame.add_child(bar); bar.position=entry+Vector3(0,1.2,0); bar.collision_layer=1
+	var shape=CollisionShape3D.new(); bar.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(1.36,2.4,.12)
+	pa_speaker=Node3D.new(); pa_speaker.name="CarriagePASpeaker"; train_frame.add_child(pa_speaker)
+	var speaker=w.Assets.instantiate("wired_speaker"); pa_speaker.add_child(speaker)
+	var speaker_bounds=Library.new().bounds(speaker)
+	speaker.position-=speaker_bounds.get_center()
+	pa_speaker.scale=Vector3.ONE*(.23/maxf(speaker_bounds.size.y,.001))
+	pa_speaker.position=Vector3(entry.x,entry.y+2.05,interior.get_center().z)
+	# Physical luminous wall fixtures stay outside the carriage. Their
+	# apparent speed rises naturally with the same smooth train displacement.
+	var housing_material=StandardMaterial3D.new(); housing_material.albedo_color=Color("363b40")
+	var glow_material=StandardMaterial3D.new(); glow_material.albedo_color=Color("e9dcc0"); glow_material.emission_enabled=true; glow_material.emission=Color("f4dfb0"); glow_material.emission_energy_multiplier=2.0
+	for i in ceili((b.size.x+Departure.DISTANCE+8)/4):
+		var fixture=Node3D.new(); props.add_child(fixture); fixture.position=Vector3(b.position.x-4+i*4,entry.y+1.5,b.position.z-.45); fixture.visible=false; journey_lights.append(fixture)
+		var housing=MeshInstance3D.new(); fixture.add_child(housing); housing.mesh=BoxMesh.new(); housing.mesh.size=Vector3(.48,.24,.10); housing.material_override=housing_material
+		var lens=MeshInstance3D.new(); fixture.add_child(lens); lens.mesh=BoxMesh.new(); lens.mesh.size=Vector3(.40,.16,.025); lens.position.z=.07; lens.material_override=glow_material
+		var light=OmniLight3D.new(); fixture.add_child(light); light.position.z=.15; light.light_energy=.7; light.omni_range=3.2; light.light_color=Color("f4dfb0")
+	ride.setup(self)
+func collision_for(mesh: MeshInstance3D):
+	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); body.add_child(shape); shape.shape=mesh.mesh.create_trimesh_shape()
+	return body
+func label(key: String,value: String,at: Vector3):
+	var n=Label3D.new(); props.add_child(n); n.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); n.font_size=22; n.pixel_size=.0035; n.billboard=BaseMaterial3D.BILLBOARD_ENABLED; n.position=at; n.text=value; signs[key]=n
+func initialize():
+	if not active(c.model.data): return
+	var f=c.model.data.five_day
+	if state().is_empty():
+		f.world.evacuation={"observations":{},"batch":str(f.codes.batch),"section":str(f.codes.section),"answer":str(f.codes.answer),"car":"HY-07-"+str(f.codes.batch),"destination":"SAFE-07","manifest":{},"medical":{},"boarded":false,"ride_seconds":0.0,"departed":false,"arrived":false,"observed_train":false,"municipal_goal":0.0,"metro_goal":0.0}
+	# The reception team closes the municipal isolation grille at dawn;
+	# the player still watches its actual leaf settle before opening metro.
+	if f.event=="E-01" and not f.done.has("observe"): state().municipal_goal=0.0
+	# Additive save migration; existing observations and passenger custody survive.
+	if not state().has("sources"): state()["sources"]=Checks.create(c)
+	if not state().has("route"): state()["route"]=route.create()
+	route.adopt_toolbox()
+	if not state().has("waiting"): state()["waiting"]=[]
+	receiver.initialize()
+	state()["live"]={}
+	for id in c.game.players:
+		var token=c.member_tokens.get(id,"")
+		if not token.is_empty(): state().live[str(id)]=token
+func identity(view: Dictionary,id: int) -> String:
+	if c.member_tokens.has(id): return c.member_tokens[id]
+	if is_instance_valid(c.game.local_player) and c.game.local_player.peer_id==id: return c.game.reconnect_token.sha256_text()
+	return view.get("five_day",{}).get("world",{}).get("evacuation",{}).get("live",{}).get(str(id),"")
+func route_waypoints(key: String,from: Vector3) -> Array:
+	if c.public.get("five_day",{}).get("event","")!="E-02" or key not in ["five_evac_train","five_evac_inside"] or Space.active(c): return []
+	var point=from-c.ORIGIN
+	if point.y> -9 or point.x<11 or point.x>entry.x+2: return []
+	# The standing platform bends after the last public stair. Consume the
+	# lateral approach once feet reach the platform lane; otherwise the next
+	# waypoint would keep targeting the player's own x and never lead onward.
+	var stops=[]
+	if point.x<22.45 and point.z> -73.55:
+		stops.append(c.ORIGIN+Vector3(23,-10.05139,-71.95))
+	if point.x<entry.x-.65:
+		if absf(point.z+74)>.45:
+			stops.append(c.ORIGIN+Vector3(maxf(23,point.x),-10.05139,-74))
+		stops.append(c.ORIGIN+Vector3(entry.x,-10.05139,-74))
+	return stops
+func register(id: int):
+	if not active(c.model.data) or c.model.data.five_day.event!="E-02" or w.request_context(id,"station_phone").is_empty(): return
+	var token=c.member_tokens.get(id,"")
+	if token.is_empty(): return
+	state().sources.callback.registry[token]=true; c.remember_member(id); w.commit()
+func request(id: int,action: String):
+	if not active(c.model.data) or c.model.data.five_day.event!="E-01" or action!="municipal_close": return
+	if w.request_context(id,"hatch_observation").is_empty(): return
+	state().municipal_goal=0.0; w.commit()
+func input(event: InputEvent) -> bool:
+	if not active(c.public) or not event is InputEventKey or not event.pressed or event.echo: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if route.input(event): return true
+	if code==KEY_E and c.aim()=="pipe" and c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio"):
+		record_key="pipe"; c.open_panel("five_evac_record"); return true
+	if code==KEY_F and c.aim() in ["pipe","five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_train","five_evac_medic"]:
+		record_key=c.aim(); c.open_panel("five_evac_record"); return true
+	if code==KEY_F and c.aim()=="five_evac_view": record_key="five_evac_view"; c.open_panel("five_evac_record"); return true
+	if code==KEY_E and c.aim()=="five_hatch" and c.public.five_day.event=="E-01" and c.public.five_day.done.has("open"):
+		if c.game.authority: c.access.request(1,"access_A02_Bathroom_down")
+		else: c._access_request.rpc_id(1,"access_A02_Bathroom_down")
+		return true
+	return false
+func travel(s: Dictionary) -> float: return Departure.displacement(float(s.get("ride_seconds",0)))
+func restore_passenger(id: int):
+	if not c.game.authority or not state().get("boarded",false) or state().get("arrived",false): return
+	var p=c.game.players.get(id)
+	if not is_instance_valid(p): return
+	state().manifest[c.member_tokens.get(id,"")]=true; ride.prepare()
+	var index=int(state().seats.get(c.member_tokens.get(id,""),-1))
+	if index<0 or index>=ride.seats.size(): return
+	c.rehouse_player(id,ride.point(index,float(state().ride_seconds)))
+func aboard(p) -> bool:
+	return not p.downed and not p.hidden and (not p.traversing or state().get("boarded",false)) and interior.has_point(p.global_position-c.ORIGIN-Vector3(travel(state()),0,0))
+func all_aboard() -> bool:
+	if c.game.players.is_empty(): return false
+	for p in c.game.players.values():
+		if not aboard(p): return false
+	var injured=c.model.data.five_day.injury.get("token","")
+	if not injured.is_empty() and injured not in c.member_tokens.values(): return false
+	return true
+func route_position(pos: Vector3) -> bool:
+	if not active(c.model.data) or state().get("boarded",false): return false
+	var at=pos-c.ORIGIN
+	return preload("res://scripts/campaign/huaiyin_metro_layout.gd").contains(c.map,pos) or AABB(Vector3(-22,-11,-57),Vector3(27,4,32)).has_point(at)
+func restore_position(pos: Vector3,fallback: Vector3) -> Vector3:
+	var local=pos-c.ORIGIN
+	# Prefer the actual standing platform over its lower rail-edge lip. A
+	# capsule can fit on that lip yet cannot step diagonally back onto the
+	# platform; certify the nearby upper floor with the controller's support
+	# probe before using it as a recovery landing.
+	if local.x>11 and local.x<72 and local.z> -79 and local.z< -70 and local.y< -10.20 and local.y> -10.55:
+		for radius in [0.0,.35,.7]:
+			for angle in 8:
+				var landing=c.ORIGIN+Vector3(local.x+cos(angle*PI/4)*radius,-10.05139,local.z+sin(angle*PI/4)*radius)
+				if clear_landing(landing) and is_instance_valid(c.game.local_player) and c.game.local_player.motion_guard.supported(c.game.local_player,landing): return landing
+	for radius in [0.0,.35,.7]:
+		for angle in 8:
+			var next=pos+Vector3(cos(angle*PI/4),0,sin(angle*PI/4))*radius
+			if clear_landing(next): return next
+	# A saved foot pose on the sloped platform edge may be slightly below the
+	# standing floor. Project only onto a nearby real, unobstructed floor;
+	# do not send a station checkpoint back to the upstairs bedroom.
+	var space=c.game.get_world_3d().direct_space_state
+	for radius in [0.0,.35,.7]:
+		for angle in 8:
+			var next=pos+Vector3(cos(angle*PI/4),0,sin(angle*PI/4))*radius
+			var ray=PhysicsRayQueryParameters3D.create(next+Vector3.UP*.6,next-Vector3.UP*.5,9)
+			var hit=space.intersect_ray(ray)
+			if hit.is_empty() or hit.normal.y<=.65: continue
+			var landing=hit.position+Vector3.UP*.025
+			if absf(landing.y-pos.y)>.5: continue
+			if clear_landing(landing): return landing
+	return fallback
+func clear_landing(at: Vector3) -> bool:
+	if not route_position(at) or not c.residential_space.supported(c,at): return false
+	# Match the player's full standing collider rather than the deliberately
+	# smaller motion-validation probe, which can fit against a rail edge the
+	# real capsule cannot leave after loading.
+	var query=c.residential_space.query(at)
+	query.shape.radius=.27; query.shape.height=1.72
+	query.transform.origin=at+Vector3.UP*.88; query.margin=.005
+	if not c.game.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return false
+	var player=c.game.local_player
+	if is_instance_valid(player):
+		var pose=player.global_transform; pose.origin=at
+		var hit=KinematicCollision3D.new()
+		if player.test_move(pose,Vector3.ZERO,hit,.001,true,8):
+			for i in hit.get_collision_count():
+				if hit.get_normal(i).y<.65: return false
+	return true
+func record_hint(key: String) -> String:
+	if not active(c.public) or c.public.five_day.event!="E-02": return ""
+	if key not in ["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_train","five_evac_medic"]: return ""
+	var s=c.public.five_day.get("world",{}).get("evacuation",{})
+	if s.get("sources",{}).is_empty(): return ""
+	var target=c.targets.get(key)
+	if not is_instance_valid(target): return ""
+	return "[ F ] 复查 · "+str(target.get_meta("title","现场记录"))
+
+func panel(key: String) -> bool:
+	if not active(c.public) or key!="five_evac_record": return false
+	key=record_key
+	if key=="five_evac_view": observation.panel(); return true
+	var s=c.public.five_day.world.get("evacuation",{})
+	var content=Checks.content(key,s,c.public.five_day)
+	if content.is_empty(): return false
+	c.paragraph(content)
+	if key=="pipe" and w.tv.Media.matches(c.public.five_day.codes): c.option("播放清晨撤离广播","five_broadcast","video","morning")
+	if key=="five_evac_phone": c.option("通过原社区号码补核我的队伍登记","five_evac_register","","")
+	for task in w.tasks_for(key):
+		if task.mode=="interact" and not w.interaction.automatic(str(c.public.five_day.event),task): c.option(task.title,"five_act",c.public.five_day.event+"/"+task.id,task.station)
+	return true
+func all_near(at: Vector3,radius: float) -> bool:
+	for p in c.game.players.values():
+		if p.downed or p.hidden or p.traversing or (p.global_position-c.ORIGIN).distance_to(at)>radius: return false
+	return not c.game.players.is_empty()
+func guard(event: String,task: String,id: int) -> String:
+	if event not in ["E-01","E-02"]: return ""
+	var f=c.model.data.five_day; var s=state(); var token=c.member_tokens.get(id,"")
+	if s.is_empty(): return "正式撤离现场尚未准备。"
+	if task=="radio" and not w.preparation.reserve.state().get("radio_cell",false): return "独立收音机尚未接入电池。先在原收音机处补齐电池。"
+	if task=="observe":
+		if float(s.observations.get(token,{}).get("clear",0))<3: return "先在观察端看清下方双闸与通路。"
+		if float(w.underground.state().gates.municipal)>=.01 or float(w.underground.state().gates.metro)>=.01: return "等下方双闸合实后，再核查通路净空。"
+	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先恢复地铁闸低压旁路并完成机械闭锁。"
+	if task=="open" and s.route.cargo.mode!="held": return "出发前先按 E 取起卫生间储备旁的原封板工具箱。工具箱需随队下梯，在浅水桥上传递；可用 J 放下再接手。"
+	if task in ["steps","sign","train"] and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
+	if task=="sign" and (not f.items.get("blueprint",false) or not f.items.get("plate_rubbing",false)): return "需携带原图与现场拓印，不能仅凭岔口的熟人声选择路线。"
+	if task=="steps" and not s.route.get("gate_secured",false): return "等待最后一名队员实际过闸，闭锁身后的地铁闸后再核查多余脚步。"
+	if task=="bridge":
+		var reason=route.guard()
+		if not reason.is_empty(): return reason
+	if task in ["batch","route","answer","terminal","train"]:
+		var reason=Checks.mismatch(task,s,f,c.member_tokens.values())
+		if not reason.is_empty(): return reason
+	if task=="medical":
+		if not all_near(w.approach("station_medic")-c.ORIGIN,5): return "医务岗需要当场清点全员。"
+		if not f.items.get("medical_record",false) or not f.injury.get("treated",false): return "先交接已包扎伤者的完整医疗记录。"
+		if f.injury.get("token","") not in c.member_tokens.values(): return "伤者尚未重连，医疗人员不能代替离线伤者通过检查。"
+	if task in ["board","arrive"]:
+		if not Checks.boarding_cleared(f): return "先完成医疗交接，再核对实际列车铭牌与独立终端；两项齐全后开放车门。"
+		if ride.seats.size()<8: return "请等车内座位准备好。"
+		if not all_aboard(): return "等全队和伤者进入车厢后再出发。"
+		if task=="board" and not route.boarding_ready(): return "把工具箱带进车厢，放到座位下再出发。"
+		if task=="arrive" and (not s.boarded or float(s.ride_seconds)<35): return "列车还在转运途中。"
+	return ""
+func effect(event: String,task: String,id: int):
+	if event not in ["E-01","E-02"]: return
+	var s=state(); var f=c.model.data.five_day
+	match task:
+		"observe": w.underground.state().gates.municipal=0.0
+		"open": s.metro_goal=1.0; c.model.data.flags.five_bath_locked=false
+		"train": s.observed_train=true
+		"bridge": s.route.support=""
+		"medical": s.medical=f.world.get("medical_care",{}).get("record",f.injury).duplicate(true)
+		"board":
+			s.boarded=true; s.departed=true
+			for peer in c.game.players: s.manifest[c.member_tokens.get(peer,"")]=true
+			ride.prepare(); route.stow()
+		"arrive": s.arrived=true; release_passengers()
+	if task in ["batch","route","answer","terminal","train"]:
+		var source={"batch":"five_evac_receiver","route":"five_evac_receiver","answer":"five_evac_phone","terminal":"five_evac_terminal","train":"five_evac_train"}[task]
+		w.Rules.evidence(c.model,"evac_"+task,"清晨独立核验 · "+task,Checks.content(source,s,f))
+func release_passengers():
+	if not is_instance_valid(c) or not is_instance_valid(c.game):
+		transit_masks={}; return
+	for p in c.game.players.values(): ride.release(p)
+	for id in transit_masks:
+		var p=c.game.players.get(id)
+		if not is_instance_valid(p): continue
+		p.traversing=false; p.collision_mask=transit_masks[id]; p.velocity=Vector3.ZERO; p.campaign_pose_history.clear()
+		if c.game.authority and id!=1 and c.game.multiplayer.has_multiplayer_peer(): c._evacuation_release.rpc_id(id)
+	transit_masks={}
+func tick(delta: float):
+	if not active(c.model.data): return
+	initialize(); var s=state(); var f=c.model.data.five_day; var dt=clampf(delta,0,.25)
+	receiver.tick(dt)
+	route.tick(dt)
+	for key in ["municipal","metro"]: w.underground.state().gates[key]=move_toward(float(w.underground.state().gates[key]),float(s.get(key+"_goal",0)),dt*.35)
+	# Gate controls remain independent. Inspecting one cannot close the other.
+	for id in c.game.players:
+		var p=c.game.players[id]; var token=c.member_tokens.get(id,""); var eye=p.global_position+Vector3.UP*1.5
+		if token.is_empty(): continue
+		if not s.observations.has(token): s.observations[token]={}
+		var row=s.observations[token]
+		for name in ["clear","steps","sign","train"]:
+			var key={"clear":"five_evac_view","steps":"five_evac_steps","sign":"five_evac_sign","train":"five_evac_train"}[name]
+			var target=c.targets.get(key)
+			var forward=Vector3(-sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.pitch))
+			var looking=is_instance_valid(target) and not p.downed and not p.hidden and not p.traversing and c.Reach.accessible(p,target) and forward.dot((target.global_position-eye).normalized())>.90
+			if name=="clear": looking=observation.observing(id) and float(w.underground.state().gates.municipal)<.01 and float(w.underground.state().gates.metro)<.01
+			if looking: row[name]=minf(3,float(row.get(name,0))+dt)
+	if f.event=="E-02" and s.boarded and not s.arrived:
+		ride.prepare()
+		var present={}
+		for peer in c.game.players:
+			if peer==1 or c.ready_peers.has(peer): present[c.member_tokens.get(peer,"")]=true
+		s.waiting=s.manifest.keys().filter(func(token): return not present.has(token))
+		if not s.waiting.is_empty():
+			var signature="|".join(s.waiting)
+			if signature!=waiting_signature:
+				waiting_signature=signature
+				for peer in c.game.players: c.send_message(int(peer),"转运暂停：等待已登记队员用原身份重连。伤情、座位与物资均保留，不会将伤势转给替代队员。")
+			return
+		waiting_signature=""
+		if not all_aboard(): return
+		s.ride_seconds=minf(35,float(s.ride_seconds)+dt)
+		Departure.announce(c.model,s)
+		if float(s.ride_seconds)>=5: s.card_return.returned=true
+		transit_pulse-=dt
+		for peer in c.game.players:
+			var p=c.game.players[peer]
+			if not transit_masks.has(peer): transit_masks[peer]=ride.poses.get(peer,{}).get("mask",p.collision_mask if p.collision_mask>0 else 9)
+			var index=int(s.seats.get(c.member_tokens.get(peer,""),-1))
+			if index<0 or index>=ride.seats.size(): return
+			p.traversing=true; p.collision_mask=0; p.velocity=Vector3.ZERO; p.position=ride.point(index,float(s.ride_seconds)); p.target_pos=p.position; p.last_safe=p.position
+			if peer!=1 and c.game.multiplayer.has_multiplayer_peer() and transit_pulse<=0: c._evacuation_pose.rpc_id(peer,p.position)
+		if transit_pulse<=0: transit_pulse=.1
+		if s.ride_seconds>=35:
+			var id=int(c.game.players.keys()[0]); var who={"id":id,"station":"train_interior","token":c.member_tokens.get(id,""),"online":c.game.players.keys(),"all_here":true}
+			f.holds.arrive={"actor":id,"station":"train_interior","progress":35.0}
+			w.finish_task("E-02","arrive",who)
+func visuals(delta: float=0):
+	if not is_instance_valid(props): return
+	var visible=active(c.public); var s=c.public.get("five_day",{}).get("world",{}).get("evacuation",{})
+	# Apply the inactive state once, including every collision volume. A
+	# dormant train must not dirty its whole hierarchy on every display frame.
+	if visuals_initialized and not visible and not visuals_active: return
+	visuals_initialized=true; visuals_active=visible
+	props.visible=visible
+	if is_instance_valid(platform_link): platform_link.enabled=visible
+	route.visuals()
+	observation.visuals()
+	receiver.visuals()
+	threshold.visible=visible
+	# Resolve the final collision policy before notifying the physics server.
+	# Broad train solids include the boarding leaves and entry bar; writing
+	# their intermediate layer first would toggle them again every frame.
+	var layers={}; var solid_layer=1 if visible else 0
+	for body in threshold.get_children():
+		if body is PhysicsBody3D: layers[body]=solid_layer
+	for body in station_solids: layers[body]=solid_layer
+	var offset=travel(s)
+	if train_frame.position.x!=offset: train_frame.position.x=offset
+	for key in BINDINGS.values(): layers[c.targets[key]]=4 if visible else 0
+	for body in train_frame.find_children("*","PhysicsBody3D",true,false): layers[body]=solid_layer
+	var opening=1.0 if Checks.boarding_cleared(c.public.five_day) and not s.get("boarded",false) else 0.0
+	if not doors_initialized: door_open=opening; doors_initialized=true
+	elif not c.paused: door_open=move_toward(door_open,opening,maxf(0,delta)*1.25)
+	for leaf in train_doors:
+		var door_position=leaf.closed+Vector3(leaf.side*.74*door_open if leaf.boarding else 0.0,0,0)
+		if leaf.node.position!=door_position: leaf.node.position=door_position
+		for body in leaf.bodies: layers[body]=1 if visible and not leaf.boarding else 0
+	train_copy.visible=visible
+	for light in journey_lights: light.visible=visible and s.get("boarded",false)
+	if visible:
+		train_source.hide()
+		for body in train_layers: layers[body]=0
+		for record in door_records:
+			record.node.hide()
+			for body in record.layers: layers[body]=0
+		for record in train_parts:
+			record.source.hide()
+			for body in record.layers: layers[body]=0
+	layers[bar]=1 if visible and (door_open<.99 or s.get("boarded",false)) else 0
+	for body in layers:
+		if body.collision_layer!=layers[body]: body.collision_layer=layers[body]
+	if visible and s.get("boarded",false) and not sound_boarded:
+		sound_boarded=true; c.game.sound.spatial("metro_chime",train_frame.to_global(entry),-17)
+	if visible and s.get("boarded",false) and float(s.get("ride_seconds",0))>=Departure.CLOSE_SECONDS and not sound_departed:
+		sound_departed=true; c.game.sound.spatial("metro_depart",train_frame.to_global(entry),-20)
+	if visible:
+		signs.five_evac_inside.text="SAFE-07 · 转运中\n已完成全员点名，请坐稳" if s.get("boarded",false) else "工具箱随队带进车厢\n全员登车后清点人数"
+		c.targets.five_evac_inside.set_meta("title","列车转运 · SAFE-07" if s.get("boarded",false) else "车内点名 / 全员登车")
+	for key in ["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_train","five_evac_medic"]:
+		# Passenger/card staging has no modal interaction and retains the same
+		# physical seat while the roster waits for a disconnected original identity.
+		if not signs.has(key): continue
+		var r=s.get("sources",{})
+		if r.is_empty(): continue
+		signs[key].text={"five_evac_receiver":"06:30 · 接应组 HY-M07\n第 "+str(r.staff.batch)+" 批","five_evac_phone":"原社区号码 · 独立回拨","five_evac_terminal":"列车信息终端\n"+r.terminal.car+" / "+r.terminal.destination,"five_evac_train":"车号 "+r.plate.car+"\n"+r.plate.carriage+" 车厢 → "+r.plate.destination+"\n"+("转运中，请坐稳" if s.get("boarded",false) else "核验与医务交接后开放"),"five_evac_medic":"医务交接 · 全员清点"}[key]
+	ride.visuals()
+func restore():
+	visuals_initialized=false; visuals_active=false
+	route.clear_hands()
+	receiver.restore()
+	ride.restore()
+	release_passengers()
+	observation.sessions={}
+	for viewport in observation.views:
+		if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	observation.views=[]
+	if is_instance_valid(train_source): train_source.visible=train_original_visible
+	for record in train_parts:
+		if is_instance_valid(record.source): record.source.visible=record.visible
+		for body in record.layers:
+			if is_instance_valid(body): body.collision_layer=record.layers[body]
+	for body in train_layers:
+		if is_instance_valid(body): body.collision_layer=train_layers[body]
+	for record in door_records:
+		if is_instance_valid(record.node): record.node.visible=record.visible
+		for body in record.layers:
+			if is_instance_valid(body): body.collision_layer=record.layers[body]
+	props=null; train_copy=null; train_source=null; pa_speaker=null; signs={}; staff=[]; train_layers={}; door_records=[]; train_parts=[]; train_doors=[]; doors_initialized=false; journey_lights=[]; station_solids=[]; platform_link=null
+static func valid(s: Variant) -> bool:
+	if not s is Dictionary: return false
+	if s.has("pa_announced") and (not s.pa_announced is bool or s.pa_announced and (not s.get("boarded",false) or float(s.get("ride_seconds",0))<Departure.PA_AT)): return false
+	if s.has("receiver") and not preload("res://scripts/campaign/five_day_station_receiver.gd").valid(s.receiver): return false
+	if not preload("res://scripts/campaign/five_day_train_ride.gd").valid(s): return false
+	if s.has("live"):
+		if not s.live is Dictionary or s.live.size()>128: return false
+		for id in s.live:
+			if not id is String or not id.is_valid_int() or int(id)<=0 or not s.live[id] is String or s.live[id].is_empty() or s.live[id].length()>64: return false
+	if s.has("waiting"):
+		if not s.waiting is Array or s.waiting.size()>128: return false
+		for token in s.waiting:
+			if not token is String or not s.get("manifest",{}).has(token): return false
+	if s.has("sources") and not Checks.valid(s.sources): return false
+	if s.has("route") and not preload("res://scripts/campaign/five_day_evacuation_route.gd").valid(s.route): return false
+	for key in ["batch","section","answer","car","destination"]:
+		if not s.get(key) is String or s[key].is_empty(): return false
+	if s.destination!="SAFE-07": return false
+	for key in ["observations","manifest","medical"]:
+		if not s.get(key) is Dictionary or s[key].size()>128: return false
+	for key in ["boarded","departed","arrived","observed_train"]:
+		if not s.get(key) is bool: return false
+	var seconds=s.get("ride_seconds")
+	if not (seconds is int or seconds is float) or not is_finite(float(seconds)) or seconds<0 or seconds>35: return false
+	for token in s.observations:
+		if not token is String or token.is_empty() or token.length()>64 or not s.observations[token] is Dictionary: return false
+		if not s.observations[token].keys().all(func(key): return key in ["clear","steps","sign","train"]): return false
+		for value in s.observations[token].values():
+			if not (value is int or value is float) or not is_finite(float(value)) or value<0 or value>3: return false
+	for token in s.manifest:
+		if not token is String or token.is_empty() or token.length()>64 or not s.manifest[token] is bool or not s.manifest[token]: return false
+	for key in ["metro_goal","municipal_goal"]:
+		if s.has(key) and s[key] not in [0,1,0.0,1.0]: return false
+	if s.car!="HY-07-"+s.batch or s.boarded!=s.departed: return false
+	if s.boarded and (s.manifest.is_empty() or s.medical.is_empty() or not s.observed_train): return false
+	if not s.boarded and (seconds!=0 or not s.manifest.is_empty()): return false
+	return not s.arrived or (s.boarded and seconds>=35)

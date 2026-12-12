@@ -1,0 +1,2755 @@
+{
+  "version": 2,
+  "events": [
+    {
+      "id": "D1-01",
+      "day": 1,
+      "minute": 480,
+      "title": "周师傅修网络",
+      "tasks": [
+        {
+          "id": "wifi_check",
+          "station": "phone",
+          "title": "进入设置查看 Wi-Fi 连接状态",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "data_pack",
+          "station": "phone",
+          "title": "Wi-Fi 不可用，在手机商店购买流量包",
+          "needs": [
+            "wifi_check"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "repair_sms",
+          "station": "phone",
+          "title": "给周师傅发短信，请他修复网络",
+          "needs": [
+            "data_pack"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "ask",
+          "station": "visitor",
+          "title": "隔门问清来意",
+          "needs": [
+            "repair_sms"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "slip",
+          "station": "visitor",
+          "title": "从门镜看清维修单",
+          "needs": [
+            "ask"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "callback",
+          "station": "phone",
+          "title": "回拨物业，核对本次预约",
+          "needs": [
+            "slip"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "admit",
+          "station": "home_door",
+          "title": "核验完成，请周师傅进门",
+          "needs": [
+            "callback"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "pliers",
+          "station": "repairer",
+          "title": "把钳子递给周师傅",
+          "needs": [
+            "admit"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "network",
+          "station": "phone",
+          "title": "在手机设置查看 House Wi-Fi",
+          "needs": [
+            "pliers"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "close",
+          "station": "home_door",
+          "title": "送客后亲手关好前门",
+          "needs": [
+            "network"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D1-02"
+    },
+    {
+      "id": "D1-02",
+      "day": 1,
+      "minute": 660,
+      "title": "张阿姨的短信与回程邀约",
+      "tasks": [
+        {
+          "id": "sms",
+          "station": "phone",
+          "title": "查看张阿姨三条带时间戳的短信",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "parcel",
+          "station": "parcel_desk",
+          "title": "核对取件码和101面单，抱起纸箱",
+          "needs": [
+            "sms"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "question",
+          "station": "aunt_junction",
+          "title": "你不是说今天不回来吗？",
+          "needs": [
+            "parcel"
+          ],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "pressure",
+          "station": "aunt_junction",
+          "title": "短信不是让我放我家？",
+          "needs": [
+            "parcel"
+          ],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "excuse",
+          "station": "aunt_junction",
+          "title": "我先回去，等会儿再送来",
+          "needs": [
+            "parcel"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "invitation"
+        },
+        {
+          "id": "private_call",
+          "station": "phone",
+          "title": "私下拨打已存的张阿姨号码",
+          "needs": [
+            "parcel"
+          ],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "accuse",
+          "station": "aunt_junction",
+          "title": "别过来，你到底是谁？",
+          "needs": [
+            "question"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "invitation"
+        },
+        {
+          "id": "speaker",
+          "station": "aunt_junction",
+          "title": "将真张阿姨的电话外放",
+          "needs": [
+            "private_call"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "invitation"
+        },
+        {
+          "id": "threshold",
+          "station": "aunt_threshold",
+          "title": "随她走到101门槛，查看杯子与影子",
+          "needs": [
+            "question"
+          ],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "enter",
+          "station": "aunt_threshold",
+          "title": "继续进屋",
+          "needs": [
+            "question"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "invitation"
+        },
+        {
+          "id": "retreat",
+          "station": "aunt_threshold",
+          "title": "退步离开",
+          "needs": [
+            "threshold"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "invitation"
+        },
+        {
+          "id": "escape",
+          "station": "home_door",
+          "title": "沿可行道路回家，隔断追逐",
+          "needs": [
+            "@invitation"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "store",
+          "station": "parcel_shelf",
+          "title": "把包裹暂存家中",
+          "needs": [
+            "escape"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [
+        "invitation"
+      ],
+      "next": "D1-03"
+    },
+    {
+      "id": "D1-03",
+      "day": 1,
+      "minute": 900,
+      "title": "家门外的张阿姨",
+      "tasks": [
+        {
+          "id": "ask",
+          "station": "visitor",
+          "title": "隔门回应来取包裹的人",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "refuse",
+          "station": "visitor",
+          "title": "保持门锁，不开门",
+          "needs": [
+            "ask"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "door"
+        },
+        {
+          "id": "open",
+          "station": "home_door",
+          "title": "打开前门",
+          "needs": [
+            "ask"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "door"
+        },
+        {
+          "id": "isolate",
+          "station": "home_door",
+          "title": "利用室内回环引出威胁，关门隔开",
+          "needs": [
+            "open"
+          ],
+          "required": true,
+          "mode": "interact",
+          "when": {
+            "door": "open"
+          }
+        },
+        {
+          "id": "window",
+          "station": "side_window",
+          "title": "查看玻璃碎落方向与侧窗破口",
+          "needs": [
+            "refuse"
+          ],
+          "required": true,
+          "mode": "interact",
+          "when": {
+            "door": "refuse"
+          }
+        },
+        {
+          "id": "board",
+          "station": "side_window",
+          "title": "用应急板临时封住侧窗",
+          "needs": [
+            "window"
+          ],
+          "required": true,
+          "mode": "hold",
+          "when": {
+            "door": "refuse"
+          },
+          "seconds": 3
+        },
+        {
+          "id": "measure",
+          "station": "side_window",
+          "title": "量取破损窗框尺寸",
+          "needs": [
+            "board"
+          ],
+          "required": true,
+          "mode": "interact",
+          "when": {
+            "door": "refuse"
+          }
+        }
+      ],
+      "groups": [
+        "door"
+      ],
+      "next": "D1-04"
+    },
+    {
+      "id": "D1-04",
+      "day": 1,
+      "minute": 1020,
+      "title": "社区电话与网购",
+      "tasks": [
+        {
+          "id": "incoming",
+          "station": "phone",
+          "title": "接听社区来电，报告家人和伤势",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "callback",
+          "station": "phone",
+          "title": "挂断后独立回拨登记号码",
+          "needs": [
+            "incoming"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "checkout",
+          "station": "phone_shop",
+          "title": "核对两台摄像头及条件玻璃订单，首单次晨送门口",
+          "needs": [
+            "callback"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D1-05"
+    },
+    {
+      "id": "D1-05",
+      "day": 1,
+      "minute": 1140,
+      "title": "停电便利店",
+      "tasks": [
+        {
+          "id": "map",
+          "station": "phone_map",
+          "title": "设定便利店与回家标点",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "flashlight",
+          "station": "shop",
+          "title": "购买并试亮首支手电",
+          "needs": [
+            "map"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "bag",
+          "station": "shop_window",
+          "title": "用手电照清透明袋里的物品",
+          "needs": [
+            "flashlight"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "receipt",
+          "station": "shop_register",
+          "title": "查看店内收银记录",
+          "needs": [
+            "flashlight"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "refuse",
+          "station": "shop_window",
+          "title": "留在店内，看对方沿街离开",
+          "needs": [
+            "bag",
+            "receipt"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "paper_map",
+          "station": "shop",
+          "title": "收好店长给的纸质地图",
+          "needs": [
+            "refuse"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "store",
+          "station": "home_door",
+          "title": "带好手电回家，关好前门",
+          "needs": [
+            "paper_map"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "rest",
+          "station": "bed",
+          "title": "结束第一天",
+          "needs": [
+            "store"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D2-01"
+    },
+    {
+      "id": "D2-01",
+      "day": 2,
+      "minute": 480,
+      "title": "两个快递员",
+      "tasks": [
+        {
+          "id": "ask",
+          "station": "visitor",
+          "title": "询问包裹内容",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "label",
+          "station": "visitor",
+          "title": "看清来人的包装与面单",
+          "needs": [
+            "ask"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "station",
+          "station": "phone",
+          "title": "独立拨快递站，核对包装和当局单号",
+          "needs": [
+            "ask"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "reject",
+          "station": "visitor",
+          "title": "拒收门口的保温箱",
+          "needs": [
+            "label",
+            "station"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "courier"
+        },
+        {
+          "id": "open",
+          "station": "home_door",
+          "title": "打开门让来人进来",
+          "needs": [
+            "ask"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "courier"
+        },
+        {
+          "id": "escape",
+          "station": "home_door",
+          "title": "引出并隔断错误放行的威胁",
+          "needs": [
+            "open"
+          ],
+          "required": true,
+          "mode": "interact",
+          "when": {
+            "courier": "open"
+          }
+        },
+        {
+          "id": "real_label",
+          "station": "visitor",
+          "title": "查看后到灰纸箱的单号与站点记录",
+          "needs": [
+            "@courier"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "receive",
+          "station": "delivered_parcel",
+          "title": "取回门边已核对的快递箱",
+          "needs": [
+            "real_label"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "entry_camera",
+          "station": "camera_entry",
+          "title": "安装并预览门前摄像头",
+          "needs": [
+            "receive"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "side_camera",
+          "station": "camera_backyard",
+          "title": "安装并预览侧院摄像头",
+          "needs": [
+            "receive"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "shards",
+          "station": "side_window",
+          "title": "清理碎玻璃",
+          "needs": [
+            "receive"
+          ],
+          "required": true,
+          "mode": "interact",
+          "when": {
+            "broken_window": true
+          }
+        },
+        {
+          "id": "glass",
+          "station": "side_window",
+          "title": "安装实测尺寸玻璃并移除临时板",
+          "needs": [
+            "shards"
+          ],
+          "required": true,
+          "mode": "hold",
+          "when": {
+            "broken_window": true
+          },
+          "seconds": 4
+        }
+      ],
+      "groups": [
+        "courier"
+      ],
+      "next": "D2-02"
+    },
+    {
+      "id": "D2-02",
+      "day": 2,
+      "minute": 660,
+      "title": "洗衣房：门后的人",
+      "tasks": [
+        {
+          "id": "ticket",
+          "station": "laundry_counter",
+          "title": "核对机号和领取票",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "load",
+          "station": "laundry_washer",
+          "title": "按票号将外套放入4号洗衣机",
+          "needs": [
+            "ticket"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "cloth",
+          "station": "laundry_dryer",
+          "title": "等机器停止，从指定干衣机取防尘帆布",
+          "needs": [
+            "load"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "admin",
+          "station": "laundry_counter",
+          "title": "确认柜台管理员的位置",
+          "needs": [
+            "cloth"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "voice",
+          "station": "laundry_back",
+          "title": "听见门后复述此前说过的话",
+          "needs": [
+            "admin"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "latch",
+          "station": "laundry_back",
+          "title": "从外侧扣好员工间门闩",
+          "needs": [
+            "voice"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "wedge",
+          "station": "laundry_exit",
+          "title": "与管理员退出洗衣房，带走帆布与门楔",
+          "needs": [
+            "latch"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D2-03"
+    },
+    {
+      "id": "D2-03",
+      "day": 2,
+      "minute": 840,
+      "title": "加油站：断电的声音",
+      "tasks": [
+        {
+          "id": "register",
+          "station": "fuel_counter",
+          "title": "出示社区便携电源预约",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "cart",
+          "station": "fuel_cart",
+          "title": "按住推车把手，跟随电源箱移到窗口旁",
+          "needs": [
+            "register"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 7
+        },
+        {
+          "id": "tag",
+          "station": "fuel_panel",
+          "title": "查看已断开的对讲支路标签",
+          "needs": [
+            "cart"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "empty",
+          "station": "fuel_window",
+          "title": "查看检修位里是否有人",
+          "needs": [
+            "cart"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "isolate",
+          "station": "fuel_gate",
+          "title": "从外侧拉下隔离栅",
+          "needs": [
+            "tag",
+            "empty"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "power",
+          "station": "fuel_counter",
+          "title": "领取电源、测试器与备用固定带",
+          "needs": [
+            "isolate"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "charge",
+          "station": "kitchen_charge",
+          "title": "将便携电源充满",
+          "needs": [
+            "power"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 5
+        }
+      ],
+      "groups": [],
+      "next": "D2-04"
+    },
+    {
+      "id": "D2-04",
+      "day": 2,
+      "minute": 1140,
+      "title": "巷灯照见笑脸",
+      "tasks": [
+        {
+          "id": "call",
+          "station": "phone",
+          "title": "接周师傅电话，前往后巷",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "isolate",
+          "station": "alley_panel",
+          "title": "用测试器确认断路",
+          "needs": [
+            "call"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "module",
+          "station": "alley_panel",
+          "title": "对照接口更换封装快拆模块",
+          "needs": [
+            "isolate"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "cover",
+          "station": "alley_panel",
+          "title": "关好盖板",
+          "needs": [
+            "module"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "light",
+          "station": "alley_panel",
+          "title": "合闸，观察三盏灯依次亮起",
+          "needs": [
+            "cover"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "wedge",
+          "station": "alley_gate",
+          "title": "全员通过后，关门并卡入门楔暂时阻挡",
+          "needs": [
+            "light"
+          ],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "escape",
+          "station": "shop_safe",
+          "title": "向便利店大路逃离，隔断追逐",
+          "needs": [
+            "light"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "rest",
+          "station": "bed",
+          "title": "收到四处门体维修建议，回家休息",
+          "needs": [
+            "escape"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D3-01"
+    },
+    {
+      "id": "D3-01",
+      "day": 3,
+      "minute": 480,
+      "title": "受伤的医院后勤",
+      "tasks": [
+        {
+          "id": "ask",
+          "station": "visitor",
+          "title": "隔门询问帆布领取事由",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "hospital",
+          "station": "phone",
+          "title": "拨医院总机转护士站，核对人员与领取单",
+          "needs": [
+            "ask"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "donate",
+          "station": "visitor",
+          "title": "同意捐赠，请后勤人员退后等候",
+          "needs": [
+            "hospital"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "donation"
+        },
+        {
+          "id": "place",
+          "station": "linen_drop",
+          "title": "将干净帆布放到门外交接处",
+          "needs": [
+            "donate"
+          ],
+          "required": true,
+          "mode": "interact",
+          "when": {
+            "donation": "donate"
+          }
+        },
+        {
+          "id": "close",
+          "station": "home_door",
+          "title": "全队回屋关门，让后勤人员上前领取",
+          "needs": [
+            "place"
+          ],
+          "required": true,
+          "mode": "interact",
+          "when": {
+            "donation": "donate"
+          }
+        },
+        {
+          "id": "decline",
+          "station": "visitor",
+          "title": "婉拒捐赠，接取社区医院求助",
+          "needs": [
+            "hospital"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "donation"
+        }
+      ],
+      "groups": [
+        "donation"
+      ],
+      "next": "D3-02"
+    },
+    {
+      "id": "D3-02",
+      "day": 3,
+      "minute": 600,
+      "title": "医院里的人",
+      "tasks": [
+        {
+          "id": "cargo",
+          "station": "community_crate",
+          "title": "领取密封医疗用品箱",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "trolley",
+          "station": "hospital_trolley",
+          "title": "把用品车推到指定洁净桌旁",
+          "needs": [
+            "cargo"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 10
+        },
+        {
+          "id": "lane",
+          "station": "hospital_lane",
+          "title": "让开担架通道",
+          "needs": [
+            "trolley"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "label",
+          "station": "hospital_table",
+          "title": "核对送达标签",
+          "needs": [
+            "lane"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "wheelchair",
+          "station": "hospital_wheelchair",
+          "title": "帮助病人越过隔离门内短路线",
+          "needs": [
+            "label"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 5
+        },
+        {
+          "id": "door",
+          "station": "hospital_isolation",
+          "title": "拉上走廊隔离门",
+          "needs": [
+            "wheelchair"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "extension",
+          "station": "hospital_phone",
+          "title": "独立内线确认家属所在隔离区",
+          "needs": [
+            "door"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "surface",
+          "station": "nurse",
+          "title": "跟随护士腾出洁净操作面",
+          "needs": [
+            "extension"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "supplies",
+          "station": "nurse",
+          "title": "练习递取密封用品",
+          "needs": [
+            "surface"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "record",
+          "station": "nurse",
+          "title": "按图示卡记录示范受伤时间",
+          "needs": [
+            "supplies"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "kit",
+          "station": "nurse",
+          "title": "收好医疗包、图示卡与护士站联系频道",
+          "needs": [
+            "record"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D3-03"
+    },
+    {
+      "id": "D3-03",
+      "day": 3,
+      "minute": 1020,
+      "title": "一顿吃完的披萨",
+      "tasks": [
+        {
+          "id": "gather",
+          "station": "pizza_table",
+          "title": "全队到桌边就座",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "share",
+          "station": "pizza_table",
+          "title": "分享切片，恢复体力",
+          "needs": [
+            "gather"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "pack",
+          "station": "pizza_counter",
+          "title": "装袋留餐，和到场邻居聊两句",
+          "needs": [
+            "share"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "window",
+          "station": "pizza_window",
+          "title": "餐后从窗边查看营地路口",
+          "needs": [
+            "pack"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D3-04"
+    },
+    {
+      "id": "D3-04",
+      "day": 3,
+      "minute": 1140,
+      "title": "营地撤退与折叠门",
+      "tasks": [
+        {
+          "id": "survivor",
+          "station": "camp_survivor",
+          "title": "扶起撤退路线旁的幸存者",
+          "needs": [],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "arrive",
+          "station": "compound_gate",
+          "title": "抵达门区，确认追击者越过警示线",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "track",
+          "station": "compound_track",
+          "title": "挪开卡住门轨的小车",
+          "needs": [
+            "arrive"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "close",
+          "station": "compound_gate",
+          "title": "拉动折叠门",
+          "needs": [
+            "track"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 6
+        },
+        {
+          "id": "lock",
+          "station": "compound_gate",
+          "title": "确认全员进入内侧后落锁",
+          "needs": [
+            "close"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        }
+      ],
+      "groups": [],
+      "next": "D3-05"
+    },
+    {
+      "id": "D3-05",
+      "day": 3,
+      "minute": 1260,
+      "title": "四处门都要加固",
+      "tasks": [
+        {
+          "id": "materials",
+          "station": "repair_crate",
+          "title": "领取周师傅预留的维修材料",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "front_check",
+          "station": "front_frame",
+          "title": "检查前门框",
+          "needs": [
+            "materials"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "front_fit",
+          "station": "front_frame",
+          "title": "安装前门固定螺栓",
+          "needs": [
+            "front_check"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "front_test",
+          "station": "front_frame",
+          "title": "试开合前门",
+          "needs": [
+            "front_fit"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "front",
+          "station": "front_frame",
+          "title": "锁好前门",
+          "needs": [
+            "front_test"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 1
+        },
+        {
+          "id": "back_check",
+          "station": "back_door",
+          "title": "检查后门框",
+          "needs": [
+            "materials"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "back_fit",
+          "station": "back_door",
+          "title": "安装后门框固定螺栓",
+          "needs": [
+            "back_check"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "back_test",
+          "station": "back_door",
+          "title": "试开合后门",
+          "needs": [
+            "back_fit"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "back",
+          "station": "back_door",
+          "title": "锁好后门",
+          "needs": [
+            "back_test"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 1
+        },
+        {
+          "id": "shutter_check",
+          "station": "garage_shutter",
+          "title": "检查车库卷帘轨道",
+          "needs": [
+            "materials"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "shutter_fit",
+          "station": "garage_shutter",
+          "title": "安装卷帘轨道固定螺栓",
+          "needs": [
+            "shutter_check"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "shutter_test",
+          "station": "garage_shutter",
+          "title": "试开合卷帘门",
+          "needs": [
+            "shutter_fit"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "shutter",
+          "station": "garage_shutter",
+          "title": "锁好卷帘门",
+          "needs": [
+            "shutter_test"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 1
+        },
+        {
+          "id": "inner_check",
+          "station": "garage_inner",
+          "title": "检查车库内门框",
+          "needs": [
+            "materials"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "inner_fit",
+          "station": "garage_inner",
+          "title": "安装车库内门固定螺栓",
+          "needs": [
+            "inner_check"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "inner_test",
+          "station": "garage_inner",
+          "title": "试开合车库内门",
+          "needs": [
+            "inner_fit"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "inner",
+          "station": "garage_inner",
+          "title": "锁好车库内门",
+          "needs": [
+            "inner_test"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 1
+        },
+        {
+          "id": "weakness",
+          "station": "back_door",
+          "title": "拍下后门玻璃边锁扣",
+          "needs": [
+            "front",
+            "back",
+            "shutter",
+            "inner"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "release",
+          "station": "garage_release",
+          "title": "查看外部释放机构与旧锁罩",
+          "needs": [
+            "weakness"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "rest",
+          "station": "bed",
+          "title": "全队回卧室休息",
+          "needs": [
+            "release"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D3-06"
+    },
+    {
+      "id": "D3-06",
+      "day": 3,
+      "minute": 1380,
+      "title": "夜里车库的动静",
+      "tasks": [
+        {
+          "id": "breach",
+          "station": "back_door",
+          "title": "留意后门附近的动静",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "chicken",
+          "station": "garage_inner",
+          "title": "和队友留在屋内，查看车库内门",
+          "needs": [
+            "breach"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "wrap",
+          "station": "chicken",
+          "title": "用帆布包裹污染物",
+          "needs": [
+            "chicken"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "dispose",
+          "station": "contaminated_bin",
+          "title": "移入院内带盖容器",
+          "needs": [
+            "wrap"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "shutter",
+          "station": "garage_shutter",
+          "title": "关好卷帘门并加内侧止挡",
+          "needs": [
+            "dispose"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "glass",
+          "station": "back_door",
+          "title": "临时封堵后门玻璃",
+          "needs": [
+            "dispose"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "bolt",
+          "station": "garage_inner",
+          "title": "补上断裂插销",
+          "needs": [
+            "dispose"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "rest",
+          "station": "bed",
+          "title": "回卧室休息",
+          "needs": [
+            "shutter",
+            "glass",
+            "bolt"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "face",
+          "station": "bedroom_window",
+          "title": "被气声惊醒，查看窗外",
+          "needs": [
+            "rest"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D4-01"
+    },
+    {
+      "id": "D4-01",
+      "day": 4,
+      "minute": 480,
+      "title": "三人互相作证",
+      "tasks": [
+        {
+          "id": "ask",
+          "station": "visitor",
+          "title": "隔门询问三名来人",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "callback",
+          "station": "phone",
+          "title": "独立回拨社区，核对今日入户工单",
+          "needs": [
+            "ask"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "camera",
+          "station": "computer",
+          "title": "回看三名来人的门前来路录像",
+          "needs": [
+            "ask"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "reject",
+          "station": "visitor",
+          "title": "保持关闭，拒绝入户",
+          "needs": [
+            "callback",
+            "camera"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "visitors"
+        },
+        {
+          "id": "open",
+          "station": "home_door",
+          "title": "开门让三人入户",
+          "needs": [
+            "ask"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "visitors"
+        },
+        {
+          "id": "escape",
+          "station": "home_door",
+          "title": "引出入侵者，重新关闭入口",
+          "needs": [
+            "open"
+          ],
+          "required": true,
+          "mode": "interact",
+          "when": {
+            "visitors": "open"
+          }
+        },
+        {
+          "id": "slit",
+          "station": "side_window",
+          "title": "关闭侧边观察缝并确认他们离开",
+          "needs": [
+            "@visitors"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 1.5
+        }
+      ],
+      "groups": [
+        "visitors"
+      ],
+      "next": "D4-02"
+    },
+    {
+      "id": "D4-02",
+      "day": 4,
+      "minute": 660,
+      "title": "最后采购与设备演练",
+      "tasks": [
+        {
+          "id": "route",
+          "station": "phone",
+          "title": "核对社区巡查与现场摄像：有限采购路开放",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "food",
+          "station": "restaurant",
+          "title": "按人数购入整夜可即食常温食品",
+          "needs": [
+            "route"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "water",
+          "station": "shop",
+          "title": "补足饮水与备用电池",
+          "needs": [
+            "route"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "order",
+          "station": "phone_shop",
+          "title": "订购社区现货机器狗、室内监控和独立警报",
+          "needs": [
+            "route"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "pickup",
+          "station": "parcel_desk",
+          "title": "核对当日现货单并领取设备",
+          "needs": [
+            "order"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "board_west_front",
+          "station": "five_board_west_front",
+          "title": "封住西卧室北窗",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_south",
+          "station": "five_board_south",
+          "title": "封住南卧室外窗",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_west",
+          "station": "five_board_west",
+          "title": "封住西卧室西窗",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_east",
+          "station": "five_board_east",
+          "title": "封住客厅东侧落地窗",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_north",
+          "station": "five_board_north",
+          "title": "封住客厅北侧落地窗",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_entry_side",
+          "station": "five_board_entry_side",
+          "title": "封住玄关侧玻璃",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_north_room",
+          "station": "five_board_north_room",
+          "title": "封住北卧室外窗",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_bath",
+          "station": "five_board_bath",
+          "title": "关闭并封住二楼卫生间外窗",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_latch",
+          "station": "five_board_latch",
+          "title": "强化后门玻璃旁锁扣防护",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "board_release",
+          "station": "five_board_release",
+          "title": "更换车库外部紧急释放锁罩",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "windows",
+          "station": "side_window",
+          "title": "复核全屋封窗与两处锁扣防护",
+          "needs": [
+            "board_west_front",
+            "board_south",
+            "board_west",
+            "board_east",
+            "board_north",
+            "board_entry_side",
+            "board_north_room",
+            "board_bath",
+            "board_latch",
+            "board_release"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "cameras",
+          "station": "indoor_camera",
+          "title": "覆盖每间已入住卧室门外、室外和车库",
+          "needs": [
+            "pickup"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "power",
+          "station": "pantry",
+          "title": "接入备用供电，查看监控时间与死角",
+          "needs": [
+            "cameras"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "alarm",
+          "station": "fixed_alarm",
+          "title": "测试固定警报的声域与能耗",
+          "needs": [
+            "power"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "fetch",
+          "station": "spider_dock",
+          "title": "遥控机器狗取回小件物资并返回充电座",
+          "needs": [
+            "power"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "lure",
+          "station": "spider_lure",
+          "title": "走通车库、侧院与北侧诱导通道，测试警报并返回",
+          "needs": [
+            "fetch"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "cache",
+          "station": "bath_storage",
+          "title": "到一楼卫生间备好过夜物资",
+          "needs": [
+            "food",
+            "water",
+            "windows",
+            "alarm",
+            "lure"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "rest",
+          "station": "bed",
+          "title": "全队入睡",
+          "needs": [
+            "cache"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D4-03"
+    },
+    {
+      "id": "D4-03",
+      "day": 4,
+      "minute": 1380,
+      "title": "床头与门外",
+      "tasks": [
+        {
+          "id": "wake",
+          "station": "bed",
+          "title": "静止床头身影后醒来",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "record",
+          "station": "phone",
+          "title": "查看车库入口离线与破坏记录",
+          "needs": [
+            "wake"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "live",
+          "station": "bedroom_monitor",
+          "title": "接入实时监控，确认各房门前实际威胁",
+          "needs": [
+            "record"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D4-04"
+    },
+    {
+      "id": "D4-04",
+      "day": 4,
+      "minute": 1400,
+      "title": "机器狗把它们带走",
+      "tasks": [
+        {
+          "id": "fixed",
+          "station": "bedroom_monitor",
+          "title": "远程启动楼下固定警报",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "clear",
+          "station": "bedroom_monitor",
+          "title": "看清所有房门前净空，并确认威胁进入楼下",
+          "needs": [
+            "fixed"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "bot",
+          "station": "spider_lure",
+          "title": "遥控机器狗从测试通道到车库外，开启机载警报",
+          "needs": [
+            "clear"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "handoff",
+          "station": "fixed_alarm",
+          "title": "关闭固定警报，让机器狗持续发声",
+          "needs": [
+            "bot"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "outside",
+          "station": "outdoor_monitor",
+          "title": "确认全部入侵者穿过车库出口",
+          "needs": [
+            "handoff"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "distance",
+          "station": "spider_lure",
+          "title": "沿北侧通道把来客引离住宅",
+          "needs": [
+            "outside"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "signal",
+          "station": "spider_lure",
+          "title": "机器狗被掀翻，画面无信号",
+          "needs": [
+            "distance"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "close",
+          "station": "garage_shutter",
+          "title": "趁威胁离开关闭住宅入口",
+          "needs": [
+            "outside"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "repair_shutter",
+          "station": "garage_shutter",
+          "title": "修复卷帘轨道与固定件（维修材料×1）",
+          "needs": [
+            "signal",
+            "close"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 4
+        },
+        {
+          "id": "repair_inner",
+          "station": "garage_inner",
+          "title": "修复车库内门框与锁扣（维修材料×1）",
+          "needs": [
+            "signal",
+            "close"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 4
+        },
+        {
+          "id": "patch_back",
+          "station": "back_door",
+          "title": "检查后门破窗，必要时补牢封板",
+          "needs": [
+            "signal",
+            "close"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 4
+        },
+        {
+          "id": "patch_side",
+          "station": "side_window",
+          "title": "检查侧窗破口，必要时清理并补板",
+          "needs": [
+            "signal",
+            "close"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 4
+        },
+        {
+          "id": "sweep_lower",
+          "station": "five_clear_lower",
+          "title": "现场检查客厅与楼梯净空",
+          "needs": [
+            "repair_shutter",
+            "repair_inner"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "sweep_0",
+          "station": "five_clear_room_0",
+          "title": "现场检查西卧室净空",
+          "needs": [
+            "sweep_lower"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "sweep_1",
+          "station": "five_clear_room_1",
+          "title": "现场检查南卧室净空",
+          "needs": [
+            "sweep_lower"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "sweep_2",
+          "station": "five_clear_room_2",
+          "title": "现场检查北卧室净空",
+          "needs": [
+            "sweep_lower"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 2
+        },
+        {
+          "id": "repair",
+          "station": "repair_crate",
+          "title": "复核入口修复、破窗防护和全屋净空",
+          "needs": [
+            "repair_shutter",
+            "repair_inner",
+            "patch_back",
+            "patch_side",
+            "sweep_lower",
+            "sweep_0",
+            "sweep_1",
+            "sweep_2"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "cache",
+          "station": "bath_storage",
+          "title": "回储备柜清点夜里用掉的物资",
+          "needs": [
+            "repair"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "rest",
+          "station": "bed",
+          "title": "安全修复结束，继续休息",
+          "needs": [
+            "cache"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D5-01"
+    },
+    {
+      "id": "D5-01",
+      "day": 5,
+      "minute": 420,
+      "title": "国家应急广播",
+      "tasks": [
+        {
+          "id": "broadcast",
+          "station": "television",
+          "title": "收看完整防范通告，保存编号与正式频道",
+          "needs": [],
+          "required": true,
+          "mode": "broadcast",
+          "seconds": 191
+        },
+        {
+          "id": "siege",
+          "station": "living_window",
+          "title": "透过封板缝隙观察屋外围困者",
+          "needs": [
+            "broadcast"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D5-02"
+    },
+    {
+      "id": "D5-02",
+      "day": 5,
+      "minute": 540,
+      "title": "柜子里的图纸",
+      "tasks": [
+        {
+          "id": "folder",
+          "station": "blue_folder",
+          "title": "从一楼柜子下层取出旧检修图纸",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "indicator",
+          "station": "bypass_indicator",
+          "title": "查看机械失电指示窗",
+          "needs": [
+            "folder"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "route",
+          "station": "hatch",
+          "title": "沿图核对活地板、干支路、两道不同闸门",
+          "needs": [
+            "indicator"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "lock",
+          "station": "hatch",
+          "title": "检查三点固定与腐蚀旧锁座",
+          "needs": [
+            "route"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D5-03"
+    },
+    {
+      "id": "D5-03",
+      "day": 5,
+      "minute": 720,
+      "title": "接通检修井旁路",
+      "tasks": [
+        {
+          "id": "cage",
+          "station": "service_well",
+          "title": "确认原图与机械指示，一人进入手动梯笼",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "plate",
+          "station": "well_plate",
+          "title": "核对实体铭牌上的维护区段号",
+          "needs": [
+            "cage"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "module",
+          "station": "well_module",
+          "title": "插入与图纸对应的低压旁路模块",
+          "needs": [
+            "plate"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "mark",
+          "station": "well_mark",
+          "title": "观察机械回位标记；近场呼叫来源不明",
+          "needs": [
+            "module"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "crank",
+          "station": "well_crank",
+          "title": "手摇完成末段闭锁",
+          "needs": [
+            "mark"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "rubbing",
+          "station": "well_rubbing",
+          "title": "带走实体区段铭牌拓印",
+          "needs": [
+            "crank"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "return",
+          "station": "home_door",
+          "title": "借监控与警报窗口安全返回",
+          "needs": [
+            "rubbing"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D5-04"
+    },
+    {
+      "id": "D5-04",
+      "day": 5,
+      "minute": 1200,
+      "title": "转移卫生间",
+      "tasks": [
+        {
+          "id": "delay",
+          "station": "fixed_alarm",
+          "title": "利用已测试的警报与可复位门挡延缓靠近",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "cache",
+          "station": "bath_storage",
+          "title": "把食水、图纸和工具搬入卫生间，手电随身",
+          "needs": [
+            "delay"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "bar",
+          "station": "hatch",
+          "title": "给旧锁座加横杆，增加抗顶余量",
+          "needs": [
+            "cache"
+          ],
+          "required": false,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "gather",
+          "station": "bath",
+          "title": "全队进入一楼卫生间，锁好内门",
+          "needs": [
+            "cache"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "D5-05"
+    },
+    {
+      "id": "D5-05",
+      "day": 5,
+      "minute": 1428,
+      "title": "提前抵达的有线通知",
+      "tasks": [
+        {
+          "id": "wire",
+          "station": "wired_speaker",
+          "title": "听完有线端撤离通知",
+          "needs": [],
+          "required": true,
+          "mode": "broadcast",
+          "seconds": 25
+        },
+        {
+          "id": "archive",
+          "station": "broadcast_record",
+          "title": "复查白天通告：先核验，保持联络",
+          "needs": [
+            "wire"
+          ],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "radio",
+          "station": "portable_radio",
+          "title": "查看独立正式频道：仍在待命",
+          "needs": [
+            "wire"
+          ],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "wait",
+          "station": "hatch",
+          "title": "保持活地板闭锁，等待正式更新",
+          "needs": [
+            "archive",
+            "radio"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "broadcast_choice"
+        },
+        {
+          "id": "descend",
+          "station": "hatch",
+          "title": "打开活地板，先去集合区看看",
+          "needs": [
+            "wire"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "broadcast_choice"
+        },
+        {
+          "id": "inspect",
+          "station": "false_platform",
+          "title": "在栅栏线外观察轨道、批次屏与安检区",
+          "needs": [
+            "descend"
+          ],
+          "required": false,
+          "mode": "interact",
+          "when": {
+            "broadcast_choice": "descend"
+          }
+        },
+        {
+          "id": "back",
+          "station": "hatch",
+          "title": "全员从栅栏线外退回卫生间",
+          "needs": [
+            "descend"
+          ],
+          "required": false,
+          "mode": "interact"
+        },
+        {
+          "id": "cross",
+          "station": "false_platform",
+          "title": "越过站台内侧栅栏线",
+          "needs": [
+            "inspect"
+          ],
+          "required": false,
+          "mode": "interact",
+          "when": {
+            "broadcast_choice": "descend"
+          }
+        },
+        {
+          "id": "correction",
+          "station": "portable_radio",
+          "title": "接收并复查新的更正通告编号",
+          "needs": [
+            "wire"
+          ],
+          "required": true,
+          "mode": "broadcast",
+          "seconds": 30
+        }
+      ],
+      "groups": [
+        "broadcast_choice"
+      ],
+      "next": "D5-06"
+    },
+    {
+      "id": "D5-06",
+      "day": 6,
+      "minute": 32,
+      "title": "活地板争夺",
+      "tasks": [
+        {
+          "id": "press",
+          "station": "hatch_edge",
+          "title": "压住受力边，或踩下单人止挡",
+          "needs": [],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "bar",
+          "station": "hatch_tools",
+          "title": "趁其余受力位稳定取来横杆",
+          "needs": [
+            "press"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "pin",
+          "station": "hatch_pin",
+          "title": "俯身插入低沿最终固定销",
+          "needs": [
+            "bar"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        },
+        {
+          "id": "release",
+          "station": "hatch_pin",
+          "title": "伤者方向挣脱；同伴可撑开抓握，单人用撬杆",
+          "needs": [
+            "pin"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 4
+        },
+        {
+          "id": "latch",
+          "station": "hatch",
+          "title": "共同落闩，锁住两侧支座",
+          "needs": [
+            "release"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 3
+        }
+      ],
+      "groups": [],
+      "next": "D5-07"
+    },
+    {
+      "id": "D5-07",
+      "day": 6,
+      "minute": 60,
+      "title": "把人照顾好",
+      "tasks": [
+        {
+          "id": "surface",
+          "station": "medical_surface",
+          "title": "腾出洁净操作面，污染物放另一侧",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "light",
+          "station": "medical_lamp",
+          "title": "固定手电或由同伴照亮操作面",
+          "needs": [
+            "surface"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "kit",
+          "station": "medical_surface",
+          "title": "按图示卡取出密封医疗用品",
+          "needs": [
+            "light"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "dress",
+          "station": "injured_player",
+          "title": "稳定处理伤口并包扎",
+          "needs": [
+            "kit"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 6
+        },
+        {
+          "id": "record",
+          "station": "medical_card",
+          "title": "记录受伤时间、部位与已用物品",
+          "needs": [
+            "dress"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "power_light",
+          "station": "bath_power",
+          "title": "剩余电力优先照明；电台保留独立电池",
+          "needs": [
+            "record"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "power_priority"
+        },
+        {
+          "id": "power_camera",
+          "station": "bath_power",
+          "title": "剩余电力优先外部监控；电台保留独立电池",
+          "needs": [
+            "record"
+          ],
+          "required": false,
+          "mode": "interact",
+          "group": "power_priority"
+        },
+        {
+          "id": "comfort",
+          "station": "injured_player",
+          "title": "照料伤者：递饮水或调整姿势",
+          "needs": [
+            "@power_priority"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "rest",
+          "station": "bath",
+          "title": "安顿好伤者，全队交替休息到天亮",
+          "needs": [
+            "comfort"
+          ],
+          "required": true,
+          "mode": "hold",
+          "seconds": 8
+        }
+      ],
+      "groups": [
+        "power_priority"
+      ],
+      "next": "E-01"
+    },
+    {
+      "id": "E-01",
+      "day": 6,
+      "minute": 360,
+      "title": "清晨地下出发",
+      "tasks": [
+        {
+          "id": "radio",
+          "station": "portable_radio",
+          "title": "复听清晨启动批次、区段与当次问答",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "observe",
+          "station": "hatch_observation",
+          "title": "确认市政侧隔离栅已闭锁，通路净空",
+          "needs": [
+            "radio"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "open",
+          "station": "hatch",
+          "title": "受控开启地铁方向分隔闸",
+          "needs": [
+            "observe"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "steps",
+          "station": "underground_window",
+          "title": "停步核查多出的脚步，观察闸后",
+          "needs": [
+            "open"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "sign",
+          "station": "underground_junction",
+          "title": "用图纸与拓印核对岔口段号",
+          "needs": [
+            "steps"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "bridge",
+          "station": "underground_bridge",
+          "title": "传递重物并扶伤者通过浅水过桥",
+          "needs": [
+            "sign"
+          ],
+          "required": true,
+          "mode": "interact"
+        }
+      ],
+      "groups": [],
+      "next": "E-02"
+    },
+    {
+      "id": "E-02",
+      "day": 6,
+      "minute": 390,
+      "title": "再确认一次",
+      "tasks": [
+        {
+          "id": "batch",
+          "station": "station_receiver",
+          "title": "黄线后核对岗位、当前时间与批次",
+          "needs": [],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "route",
+          "station": "station_receiver",
+          "title": "对照原图、拓印与现场维护区段",
+          "needs": [
+            "batch"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "answer",
+          "station": "station_phone",
+          "title": "独立回拨，核对当次问答与队伍登记",
+          "needs": [
+            "route"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "terminal",
+          "station": "station_terminal",
+          "title": "查询列车车号、开放车厢、目的地SAFE-07",
+          "needs": [
+            "answer"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "medical",
+          "station": "station_medic",
+          "title": "交接医疗记录并核对全员人数",
+          "needs": [
+            "terminal"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "train",
+          "station": "train_door",
+          "title": "查看列车和车厢，与终端比对",
+          "needs": [
+            "terminal"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "board",
+          "station": "train_interior",
+          "title": "全员登车，核验员清点后关门",
+          "needs": [
+            "medical",
+            "train"
+          ],
+          "required": true,
+          "mode": "interact"
+        },
+        {
+          "id": "arrive",
+          "station": "train_interior",
+          "title": "到达 SAFE-07 后登记",
+          "needs": [
+            "board"
+          ],
+          "required": true,
+          "mode": "ride",
+          "seconds": 35
+        }
+      ],
+      "groups": [],
+      "next": "intake"
+    }
+  ]
+}

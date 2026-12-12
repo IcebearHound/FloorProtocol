@@ -1,0 +1,187 @@
+extends RefCounted
+
+# Close-up arm assets are deliberately omitted. Equipment retains its own
+# depth buffer, action motion, lighting and execution drop presentation.
+const Props=preload("res://scripts/held_prop_factory.gd")
+# Initial 25 cm presentation size; final on-screen size awaits pixel review.
+const LIGHT_SCALE=1.25
+const LIGHT_POSITION=Vector3(.30,-.255,-.54)
+var player: Node3D
+var viewport: SubViewport
+var stage: Node3D
+var view_camera: Camera3D
+var overlay: CanvasLayer
+var surface: TextureRect
+var fill: DirectionalLight3D
+var clock=0.0
+var sway=Vector2.ZERO
+var last_look=Vector2.ZERO
+var light_obstructed=false
+var item_models={}
+var shown_item="flashlight"
+
+func build(p):
+	player=p
+	viewport=SubViewport.new()
+	viewport.name="HandsViewport"
+	viewport.own_world_3d=true
+	viewport.transparent_bg=true
+	viewport.handle_input_locally=false
+	viewport.msaa_3d=Viewport.MSAA_2X
+	viewport.mesh_lod_threshold=0.0
+	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	player.add_child(viewport)
+	stage=Node3D.new(); viewport.add_child(stage)
+	view_camera=Camera3D.new(); stage.add_child(view_camera)
+	# Equipment uses a separate depth buffer and a stable close-up lens.
+	view_camera.fov=58; view_camera.near=.02; view_camera.far=3
+	view_camera.position.y=-.028
+	view_camera.cull_mask=3; view_camera.current=true
+	var environment=WorldEnvironment.new()
+	var settings=Environment.new()
+	settings.background_mode=Environment.BG_CLEAR_COLOR
+	settings.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	settings.ambient_light_color=Color("8b969c")
+	settings.ambient_light_energy=.24
+	environment.environment=settings; stage.add_child(environment)
+	fill=DirectionalLight3D.new(); stage.add_child(fill)
+	fill.rotation_degrees=Vector3(-32,-28,0)
+	fill.light_color=Color("d3ccbb"); fill.light_energy=1.1; fill.light_cull_mask=2
+	fill.shadow_enabled=true
+	fill.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+	fill.directional_shadow_max_distance=2.0
+	fill.shadow_bias=.015
+	var rim=DirectionalLight3D.new(); stage.add_child(rim)
+	rim.rotation_degrees=Vector3(12,155,0); rim.light_color=Color("738b9b")
+	rim.light_energy=.3; rim.light_cull_mask=2
+	overlay=CanvasLayer.new(); overlay.layer=0; player.add_child(overlay)
+	surface=TextureRect.new(); overlay.add_child(surface)
+	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	surface.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	surface.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	surface.texture=viewport.get_texture()
+	resize()
+	player.get_viewport().size_changed.connect(resize)
+	var library=player.game.world.library
+	# Keep a mesh-free lifecycle anchor for the existing player/execution API.
+	player.held_arms=Node3D.new(); player.held_arms.name="EquipmentAnchor"; stage.add_child(player.held_arms); player.held_arms.hide()
+	player.held_light=Props.create("flashlight",library); stage.add_child(player.held_light)
+	player.held_detector=library.place(stage,"exploration/EMF_Detector",Vector3.ZERO,.19,-1)
+	for model in [player.held_light,player.held_detector]: player.prepare_viewmodel(model)
+	for pair in [["aid","scifi/Prop_HealthPack",.18],["lure","exploration/Voice_Recorder",.14],["badge","scifi/Prop_KeyCard",.12],["battery","survival/Battery",.078],["tool","exploration/Spirit_Box",.19],["terminal","exploration/Thermal_Camera",.23]]:
+		var holder=Node3D.new(); stage.add_child(holder)
+		var mesh=library.place(holder,pair[1],Vector3.ZERO,pair[2],-1)
+		mesh.position-=library.bounds(mesh).get_center()
+		player.prepare_viewmodel(holder); holder.hide(); item_models[pair[0]]=holder
+	var bank=preload("res://scripts/powerbank_model.gd").create(); stage.add_child(bank); player.prepare_viewmodel(bank); bank.hide(); item_models.powerbank=bank
+	last_look=Vector2(player.yaw,player.pitch)
+	update(0)
+
+func resize(): viewport.size=Vector2i(player.get_viewport().get_visible_rect().size)
+func dispose():
+	viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; surface.texture=null
+	if player.get_viewport().size_changed.is_connected(resize): player.get_viewport().size_changed.disconnect(resize)
+func conceal():
+	for model in item_models.values(): model.hide()
+	overlay.hide(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	player.held_arms.hide(); player.held_light.hide(); player.held_detector.hide()
+	last_look=Vector2(player.yaw,player.pitch); sway=Vector2.ZERO
+func execution_pose(t: float,dropped: Transform3D):
+	for model in item_models.values(): model.hide()
+	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	player.held_arms.hide(); player.held_detector.hide()
+	var falling=maxf(0,t-.3)
+	player.held_light.transform=dropped
+	player.held_light.position+=Vector3(.35*falling,-.8*falling-3.5*falling*falling,.08*falling)
+	player.held_light.basis=dropped.basis*Basis.from_euler(Vector3(falling*4,falling*2,-falling*3))
+	player.held_light.visible=t<.85
+func update(delta: float,running: bool=false,speed: float=0):
+	# Equipment belongs to the player's eyes. A fixed observation or narrative
+	# camera has no first-person hands layered over its image.
+	if player.get_viewport().get_camera_3d()!=player.camera: conceal(); return
+	var chapter=player.game.campaign
+	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible: conceal(); return
+	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,player.peer_id): conceal(); return
+	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="well_bypass" and preload("res://scripts/campaign/five_day_well_repair.gd").carrying(chapter.public,player.peer_id): conceal(); return
+	if is_instance_valid(chapter) and is_instance_valid(chapter.handbook.phone.camera_app) and chapter.handbook.phone.camera_app.live: conceal(); return
+	if is_instance_valid(player.game.reception) and player.game.reception.talking: conceal(); return
+	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
+	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
+	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; player.held_arms.hide()
+	var bag=player.inventory; var acting=bag.busy(player); var progress=bag.progress(player)
+	var action=bag.action if acting else ""
+	var item=player.held_item.current; shown_item=item
+	var meal={}
+	if item=="nutrition" and is_instance_valid(chapter) and chapter.active:
+		var fx=chapter.nutrition_view.effects.get(player.peer_id,{})
+		if not fx.is_empty() and fx.station.is_empty() and fx.item!="pizza" and fx.item in chapter.Nutrition.FOODS:
+			meal=fx; item=meal.item
+	if item not in ["none","flashlight","detector","nutrition","cargo","revival","well_bypass","window_boards"] and not item_models.has(item):
+		var prop=preload("res://scripts/held_prop_factory.gd").create(item,player.game.world.library); stage.add_child(prop); player.prepare_viewmodel(prop); prop.hide(); item_models[item]=prop
+	var scanning=item=="detector"
+	clock+=delta
+	var blend=1-exp(-delta*12); var look=Vector2(player.yaw,player.pitch)
+	sway=sway.lerp(Vector2(angle_difference(last_look.x,look.x),look.y-last_look.y).limit_length(.08)*.3,blend); last_look=look
+	var amount=minf(speed/3,1) if player.game.head_bob else 0.0
+	var shift=Vector3(-sway.x,sway.y+sin(clock*1.7)*.002,0)+Vector3(sin(player.bob*.5)*.004,sin(player.bob)*.004,0)*amount
+	var reach=sin(progress*PI) if acting else 0.0
+	var lower=Vector3(0,-.16,.06)*reach if action in ["equip","bag"] else Vector3(0,.02,-.02)*reach
+	lower+=Vector3(0,-.65,.18)*smoothstep(0,1,player.held_item.lowered)
+	var counter=clampf((float(player.get_meta("counterstrike_until",0))-Time.get_ticks_msec())/380.0,0,1)
+	lower+=Vector3(-.14,.04,-.20)*sin(counter*PI)
+	var light_at=LIGHT_POSITION+shift+lower+Vector3(0,-.025,.01)*(1.0 if running else 0.0)
+	player.held_light.transform=Props.at_grip(player.held_light,Basis.looking_at(Vector3(0,0,-7)-light_at).scaled(Vector3.ONE*LIGHT_SCALE),light_at)
+	player.held_light.visible=player.held_item.shows("flashlight") and not bag.bag_open
+	player.held_detector.transform=Transform3D(Basis(Vector3.RIGHT,1.15)*Basis(Vector3.UP,PI),Vector3(-.22,-.22,-.49)+shift+lower)
+	player.held_detector.visible=player.held_item.shows("detector") and not player.monitor and not bag.bag_open
+	for key in item_models:
+		var model=item_models[key]
+		model.visible=player.held_item.shows(key) and not player.monitor and not bag.bag_open and not (key=="powerbank" and player.game.ui_block)
+		model.transform=Transform3D(Basis.from_euler(Vector3(.12,-PI/2 if key=="lure" else PI,-.08)),Vector3(-.21,-.20,-.48)+shift+lower+Vector3(.02,.015,-.035)*reach)
+		if preload("res://scripts/story_document_model.gd").supports(key):
+			model.transform=preload("res://scripts/story_document_model.gd").first_person_pose()
+			model.position+=shift+lower+Vector3(.02,.015,-.035)*reach
+			if is_instance_valid(chapter) and chapter.active: preload("res://scripts/story_document_model.gd").update(model,chapter.public)
+		if not meal.is_empty() and key==item:
+			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
+			model.transform=ration_pose(key,float(meal.time),shift+lower)
+		if key=="pizza": model.rotation=Vector3(-.55,PI,.08)
+		if key=="powerbank": model.position.x=.24+shift.x+lower.x
+		if key=="phone":
+			var code=chapter.social.payload(player.peer_id) if is_instance_valid(chapter) and chapter.social.views.get(player.peer_id,{}).get("kind","")!="" else ""
+			var screen=model.get_node("PhoneItemScreen") as MeshInstance3D
+			if model.get_meta("code","")!=code:
+				model.set_meta("code",code); screen.material_override.albedo_texture=chapter.social.QR.texture(code) if not code.is_empty() else null; screen.material_override.albedo_color=Color.WHITE if not code.is_empty() else Color("191c22")
+			var sharing=is_instance_valid(chapter) and chapter.handbook.phone.juxin.world_show and not code.is_empty()
+			model.transform=Transform3D(Basis.from_euler(Vector3(-.10,PI-.12 if sharing else -.12,.06)),Vector3(.23,-.14 if sharing else -.20,-.58 if sharing else -.53)+shift+lower)
+			model.visible=model.visible and not (is_instance_valid(chapter) and chapter.panel.visible and chapter.modal_key=="handbook")
+		if key=="lure" and action=="lure":
+			model.position.z-=.16*reach
+			if progress>.68: model.hide()
+	var lens=player.held_light.global_transform*Props.marker_transform(player.held_light,"Lens")
+	var origin=overlay_to_world(lens.origin)
+	var forward=overlay_to_world(lens*Vector3(0,0,-.05))-origin
+	var up=overlay_to_world(lens*Vector3(0,.05,0))-origin
+	player.lamp.global_transform=Transform3D(Basis.looking_at(forward.normalized(),up.normalized()),origin)
+	var query=PhysicsRayQueryParameters3D.create(player.camera.global_position,player.lamp.global_position,9)
+	var hit=player.get_world_3d().direct_space_state.intersect_ray(query); light_obstructed=not hit.is_empty()
+	if light_obstructed: player.lamp.global_position=hit.position+hit.normal*.025
+	player.lamp.visible=player.effective_flashlight()
+	fill.light_energy=lerpf(fill.light_energy,1.1 if player.flashlight else .45,blend)
+
+func ration_pose(item: String,t: float,offset: Vector3) -> Transform3D:
+	var raise=smoothstep(.13,.83,t)*(1.0-smoothstep(1.05,1.47,t))
+	var start=Vector3(-.21,-.21,-.48)
+	var end=Vector3(-.045,-.125,-.20) if item=="water" else Vector3(-.05,-.25,-.286)
+	var tilt=.14+raise*(1.40+.09*smoothstep(.85,1.04,t)) if item=="water" else .1
+	var pose=Basis(Vector3.BACK,-.10+raise*.18)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.UP,PI)
+	return Transform3D(pose,start.lerp(end,raise)+offset*(1.0-.85*raise)+Vector3.DOWN*.44*smoothstep(1.16,1.5,t))
+
+func overlay_to_world(point: Vector3) -> Vector3:
+	# Match normalized screen coordinates at the same camera-space depth.
+	# Camera APIs include each viewport's aspect/keep mode and the overlay's
+	# -0.028 m camera offset; the main 79->83 degree FOV is read every call.
+	var rect=player.camera.get_viewport().get_visible_rect()
+	var uv=view_camera.unproject_position(point)/Vector2(viewport.size)
+	var depth=-(view_camera.get_camera_transform().affine_inverse()*point).z
+	return player.camera.project_position(rect.position+uv*rect.size,depth)

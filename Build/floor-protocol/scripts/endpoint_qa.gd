@@ -1,0 +1,34 @@
+extends "res://scripts/floor_qa.gd"
+
+func _ready():
+	if OS.has_environment("FLOOR_PROTOCOL_QA_DIR"): output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
+	DirAccess.make_dir_recursive_absolute(output_dir)
+	await wait(.3)
+	var valid=[
+		["","127.0.0.1",24572], [" 192.168.1.20 ","192.168.1.20",24572],
+		["127.0.0.1:30000","127.0.0.1",30000], ["frp.example.net:45678","frp.example.net",45678],
+		["frp.example.net","frp.example.net",24572], ["localhost:31000","localhost",31000],
+		["udp://frp.example.net:45678","frp.example.net",45678], ["UDP://frp.example.net:45678/","frp.example.net",45678],
+		["frp.example.net：45678","frp.example.net",45678], ["[::1]:30000","::1",30000],
+		["[2001:db8::1]","2001:db8::1",24572], ["2001:db8::1","2001:db8::1",24572],
+		["example.net:1","example.net",1], ["example.net:65535","example.net",65535]
+	]
+	for i in range(valid.size()):
+		var test=valid[i]; var result=game.JoinEndpoint.parse(test[0])
+		check(result.error.is_empty() and result.get("host","")==test[1] and result.get("port",0)==test[2],"parse_supported_endpoint_"+str(i),result)
+	var invalid=["example.net:",":30000","example.net:0","example.net:65536","example.net:-1","example.net:+80","example.net:abc","tcp://example.net:30000","https://example.net:30000","example.net/path","bad host:4000","[::1]:","[::1]garbage","[hello]:30000","foo:bar:30000","999.999.1.1","example..net:80","-bad.example:80"]
+	for i in range(invalid.size()): check(not game.JoinEndpoint.parse(invalid[i]).error.is_empty(),"reject_invalid_endpoint_"+str(i),invalid[i])
+	game.join_address="frp.example.net:45678"; game.hud.show_menu()
+	check(game.hud.ip_field.text==game.join_address,"menu_retains_tunnel_address")
+	await shot("00-join-address")
+	game.host_game()
+	var server=game.multiplayer.multiplayer_peer
+	game.join_game("tcp://example.net:4000")
+	check(game.phase=="lobby" and game.multiplayer.multiplayer_peer==server,"invalid_endpoint_does_not_destroy_open_room")
+	await shot("01-udp-host-lobby")
+	game.return_menu()
+	game.join_game("127.0.0.1:65123")
+	check(game.phase=="connecting" and game.connecting_endpoint=="127.0.0.1:65123","client_uses_custom_target_port")
+	game._connection_failed()
+	check(game.phase=="menu" and game.multiplayer.multiplayer_peer is OfflineMultiplayerPeer and game.hud.ip_field.text=="127.0.0.1:65123","failed_connection_cleans_up_and_keeps_address")
+	finish("endpoint-report")

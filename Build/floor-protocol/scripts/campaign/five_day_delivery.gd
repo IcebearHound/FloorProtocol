@@ -1,0 +1,468 @@
+extends RefCounted
+## Optional orders have their own ledger and visitor; story tasks never consume it.
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const SHIPPING=2
+const ACTOR="optional_courier"
+const PICKUP="five_extra_pickup"
+const PACKAGE="five_extra_package"
+const WAIT_SECONDS=18.0
+const OBSERVE_SECONDS=1.2
+const WINDOWS=["D2-02","D2-03","D3-02","D3-03","D4-02"]
+const GOODS=["water","food","bread","battery","parts","aid","camera","powerbank","spiderbot"]
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+	set(value): _world=weakref(value)
+var c
+var parcel: Node3D
+var label: Label3D
+var carried: Node3D
+var carried_id=""
+var carried_label: Label3D
+var station_parcel: Node3D
+var station_label: Label3D
+var observed={}
+
+static func initial() -> Dictionary:
+	return {"cart":{},"revision":0,"serial":0,"orders":[],"visit":{}}
+static func state(data: Dictionary) -> Dictionary:
+	if not data.five_day.has("delivery"): data.five_day["delivery"]=initial()
+	return data.five_day.delivery
+static func selling(data: Dictionary) -> bool:
+	return data.get("stage","")=="home" and int(data.day)<5 and data.five_day.has("order")
+static func operating(data: Dictionary) -> bool:
+	return data.get("stage","")=="home" and int(data.day)<5
+static func total_owned(data: Dictionary,item: String) -> int:
+	return int(data.supplies.get(item,0))+int(data.five_day.get("world",{}).get("reserve",{}).get("goods",{}).get(item,0))
+static func available(data: Dictionary,item: String,extra: int=1) -> bool:
+	if item not in GOODS: return false
+	var s=state(data); var count=total_owned(data,item)+int(s.cart.get(item,0))+extra
+	for row in s.orders:
+		if row.status not in ["claimed","refunded"]: count+=int(row.goods.get(item,0))
+	if item=="spiderbot": return not data.spiderbot.get("owned",false) and count<=1
+	return count<=12
+static func add(model,item: String) -> String:
+	if not selling(model.data): return "普通网购次晨到驿站；首单核验后可下单，第五天停供。已付订单与停供退款记录保留。"
+	if not available(model.data,item): return "已有物资、购物车与待领取货物合计已达上限；机器狗已有时无需重复购买。"
+	var s=state(model.data); s.cart[item]=int(s.cart.get(item,0))+1; s.revision+=1
+	return "已加入额外订单购物车，尚未扣款。"
+static func remove(model,item: String) -> String:
+	var s=state(model.data)
+	if not s.cart.has(item): return "购物车已经更新。"
+	s.cart[item]-=1
+	if s.cart[item]<=0: s.cart.erase(item)
+	s.revision+=1; return "已移除一件。"
+static func checkout(model,revision: String) -> String:
+	var d=model.data; var s=state(d)
+	if not selling(d): return "现在不再接普通外地订单；已付货物与社区现货记录仍保留。"
+	if not revision.is_valid_int() or int(revision)!=int(s.revision): return "队友已修改购物车，请核对后再付款。"
+	if s.cart.is_empty(): return "购物车为空。"
+	if s.orders.size()>=60: return "订单记录已满，请使用已有物资。"
+	var cost=SHIPPING
+	for item in s.cart:
+		if not available(d,item,0): return "已有物资或待取货数量已变化，请调整购物车。"
+		cost+=int(Catalog.DEFINITIONS[item].price)*int(s.cart[item])
+	# The first torch and fixed camera/glass order remain affordable.
+	if int(d.funds)-cost<3 and int(d.day)==1 and int(d.supplies.get("flashlight",0))<=0: return "请留出首晚手电筒的 ¥3。"
+	if int(d.funds)<cost: return "余额不足，含运费合计 ¥%s。"%cost
+	s.serial+=1; d.funds-=cost
+	var number="HY-EX-%s-%03d"%[str(d.five_day.codes.order),int(s.serial)]
+	s.orders.append({"id":s.serial,"number":number,"day":int(d.day),"delivery_day":int(d.day)+1,"goods":s.cart.duplicate(),"paid":cost,"status":"ordered","attempts":0,"payer_wallet":model.wallet_actor})
+	s.cart={}; s.revision+=1
+	if not d.has("wallet_log"): d.wallet_log=[]
+	d.wallet_log.append({"day":d.day,"title":"额外网购 "+number+"（含运费）","delta":-cost,"balance":d.funds})
+	if d.wallet_log.size()>100: d.wallet_log.pop_front()
+	mirror_checkpoint(model,-cost)
+	return "订单 "+number+" 已付款 ¥%s；第%s天到驿站，默认自提。需送到门口请用原通讯录预约，来访仍需核验。"%[cost,int(d.day)+1]
+static func order(data: Dictionary,id: int) -> Dictionary:
+	for row in state(data).orders:
+		if int(row.id)==id: return row
+	return {}
+static func arrive(model) -> bool:
+	var changed=false; var d=model.data
+	for row in state(d).orders:
+		if row.status=="ordered" and int(d.day)>=int(row.delivery_day): row.status="station"; changed=true
+	return changed
+static func describe(goods: Dictionary) -> String:
+	var names=[]
+	for key in goods: names.append(Catalog.title(key)+" ×"+str(goods[key]))
+	return "、".join(names)
+static func claim(model,row: Dictionary) -> String:
+	if not operating(model.data): return "当前配送与驿站领取已停止。未领取的额外订单含运费退款。"
+	if row.is_empty() or row.status not in ["station","door"]: return "没有可以领取的订单；无需重复付款。"
+	var d=model.data; var equipment_credit=0; var granted=row.goods.duplicate()
+	for item in row.goods:
+		if item=="spiderbot" and d.spiderbot.get("owned",false):
+			equipment_credit=int(Catalog.DEFINITIONS.spiderbot.price); granted.erase(item)
+		if item!="spiderbot" and total_owned(d,item)+int(row.goods[item])>12: return "共用库存已满，订单原样保留，腾出空间后再领取。"
+		var cp=d.get("checkpoint",{})
+		if item!="spiderbot" and cp.has("five_day") and total_owned(cp,item)+int(row.goods[item])>12: return "这批物资暂无法全部收妥，请先完成当前行动再来领取；货物继续为你保留。"
+	for item in granted:
+		if item=="spiderbot": d.spiderbot.owned=true; d.spiderbot.packed=true
+		else: d.supplies[item]=int(d.supplies.get(item,0))+int(granted[item])
+	if equipment_credit>0:
+		d.funds+=equipment_credit; row["equipment_credit"]=equipment_credit
+		if not d.has("wallet_log"): d.wallet_log=[]
+		d.wallet_log.append({"day":d.day,"title":"已有设备抵扣 "+row.number,"delta":equipment_credit,"balance":d.funds})
+		if d.wallet_log.size()>100: d.wallet_log.pop_front()
+	row.status="claimed"; mirror_checkpoint(model,equipment_credit,granted)
+	return "已领取 "+row.number+"："+describe(granted)+"。仅交付一次，放入家庭共用物资。"+("已有合格机器狗，设备价 ¥%s 已退回；原设备状态保留。"%equipment_credit if equipment_credit>0 else "")
+static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
+	# Keep paid entitlements through a later story retry without changing its
+	# event, actor positions or story completion. Unclaimed goods remain real.
+	var cp=model.data.get("checkpoint",{})
+	if not cp.has("five_day"): return
+	model.settle_wallet()
+	if not model.wallet_actor.is_empty():
+		if not cp.has("personal_wallets"): cp.personal_wallets={}
+		cp.personal_wallets[model.wallet_actor]=preload("res://scripts/campaign/phone_accounts.gd").ensure(model.data,model.wallet_actor).duplicate(true)
+	var ledger=state(model.data).duplicate(true); ledger.visit={}
+	for row in ledger.orders:
+		if row.status in ["queued","reserved","door"]: row.status="station"
+	cp.five_day["delivery"]=ledger; cp.funds=int(cp.funds)+funds_delta
+	if funds_delta!=0 and not model.data.get("wallet_log",[]).is_empty():
+		if not cp.has("wallet_log"): cp.wallet_log=[]
+		cp.wallet_log.append(model.data.wallet_log[-1].duplicate(true))
+		if cp.wallet_log.size()>100: cp.wallet_log.pop_front()
+	for item in goods:
+		if item=="spiderbot": cp.spiderbot.owned=true; cp.spiderbot.packed=true
+		else: cp.supplies[item]=int(cp.supplies.get(item,0))+int(goods[item])
+	if cp.five_day.get("world",{}).has("actors"): cp.five_day.world.actors.erase(ACTOR)
+static func public_ledger(ledger: Dictionary) -> Dictionary:
+	var view=ledger.duplicate(true)
+	view.get("visit",{}).erase("mimic")
+	for row in view.get("orders",[]): row.erase("payer_wallet")
+	return view
+static func valid(value: Variant) -> bool:
+	if not value is Dictionary or not value.get("cart") is Dictionary or not value.get("orders") is Array or not value.get("visit") is Dictionary: return false
+	if value.orders.size()>60: return false
+	for field in ["revision","serial"]:
+		if not integer(value.get(field),0,100000): return false
+	if not valid_goods(value.cart,true): return false
+	var seen=[]
+	for row in value.orders:
+		if not row is Dictionary or not integer(row.get("id"),1,100000) or row.id in seen or row.id>value.serial: return false
+		seen.append(row.id)
+		if not row.get("number") is String or not row.number.begins_with("HY-EX-") or not valid_goods(row.get("goods"),false): return false
+		if row.get("status") not in ["ordered","station","queued","reserved","door","claimed","refunded"]: return false
+		if not integer(row.get("day"),1,4) or row.get("delivery_day")!=row.day+1 or not integer(row.get("attempts"),0,10000): return false
+		if not integer(row.get("paid"),2,10000): return false
+		var paid=SHIPPING
+		for item in row.goods: paid+=int(Catalog.DEFINITIONS[item].price)*int(row.goods[item])
+		if int(row.paid)!=paid: return false
+		if row.has("equipment_credit") and (row.status!="claimed" or row.equipment_credit!=Catalog.DEFINITIONS.spiderbot.price or not row.goods.has("spiderbot")): return false
+		if row.has("station_examined") and not row.station_examined is bool: return false
+	var visit=value.visit
+	if not visit.is_empty():
+		if not integer(visit.get("order"),1,100000) or visit.order not in seen or not visit.get("mimic") is bool: return false
+		if not visit.get("examined") is bool or not visit.get("checked") is bool or not visit.get("event") is String or visit.event not in WINDOWS: return false
+	return true
+static func integer(value: Variant,low: int,high: int) -> bool:
+	return (value is int or value is float) and is_finite(float(value)) and value==floor(value) and value>=low and value<=high
+static func valid_goods(value: Variant,empty: bool) -> bool:
+	if not value is Dictionary or value.size()>GOODS.size() or (not empty and value.is_empty()): return false
+	for item in value:
+		if item not in GOODS or not integer(value[item],1,1 if item=="spiderbot" else 12): return false
+	return true
+
+func setup(world):
+	w=world; c=w.c
+	var desk=c.targets.parcel_desk; var at=desk.global_position-c.ORIGIN+Vector3(.7,0,0)
+	var approach=desk.get_parent().to_global(desk.get_meta("approach",desk.position))-c.ORIGIN
+	w.anchor(PICKUP,"额外订单 · 驿站自提",at,approach)
+	var doorstep=w.visitors.doorstep()
+	w.anchor(PACKAGE,"额外订单 · 门外包裹",doorstep+Vector3(0,.2,0),doorstep+Vector3(0,-.3,1))
+	parcel=w.visitors.asset("district/CopyPaperBox",.45); w.root.add_child(parcel)
+	label=Label3D.new(); label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=23; label.pixel_size=.002; label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; w.root.add_child(label)
+	station_parcel=w.visitors.asset("district/CopyPaperBox",.45); w.root.add_child(station_parcel)
+	station_label=Label3D.new(); station_label.font=label.font; station_label.font_size=label.font_size; station_label.pixel_size=label.pixel_size; station_label.billboard=label.billboard; w.root.add_child(station_label)
+	if c.game.authority: state(c.model.data)
+func restore(): parcel=null; label=null; carried=null; carried_id=""; carried_label=null; station_parcel=null; station_label=null; observed.clear()
+func safe_window(data: Dictionary) -> bool:
+	if not operating(data) or data.five_day.event not in WINDOWS: return false
+	for key in data.five_day.get("world",{}).get("actors",{}):
+		if key==ACTOR: continue
+		var actor=data.five_day.world.actors[key]
+		if actor.get("chasing",false): return false
+		# Delivery windows start on D2. Completed D1 actors may retain a
+		# historical departure pose beside the side window in older saves.
+		if (key in ["fake_courier","real_courier","hospital_logistics"] or str(key).begins_with("group_")) and actor.get("phase","") not in ["left","departed"]: return false
+	return true
+func dispatch(model,id: int) -> String:
+	var d=model.data; var s=state(d); var row=order(d,id)
+	if not operating(d): return "第五天配送暂停；已付订单保留，不扣掉真实货物。"
+	if row.is_empty() or row.status!="station": return "该订单尚未到站、已经预约，或已领取。"
+	if not safe_window(d) or not s.visit.is_empty():
+		row.status="queued"; mirror_checkpoint(model)
+		return "预约已登记，当前门口正在忙。将等主线来访结束后的白天安全时段依次送来；货物仍由驿站保管，可随时取消预约自提。"
+	return launch(model,row)
+func launch(model,row: Dictionary) -> String:
+	var d=model.data; var s=state(d)
+	if not s.visit.is_empty(): return "已有一位预约来访正在处理，请先核验、签收或拒收。"
+	var rng=RandomNumberGenerator.new(); rng.randomize()
+	var mimic=int(row.attempts)==0 and rng.randf()<.5
+	row.attempts+=1; row.status="reserved"
+	s.visit={"order":int(row.id),"mimic":mimic,"examined":false,"checked":false,"event":str(d.five_day.event),"box":"旧食品保温箱" if mimic else "灰纸箱"}
+	w.spawn_actor(ACTOR,4,c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(0,0,5),"arriving")
+	mirror_checkpoint(model)
+	return "已用原通讯录预约 "+row.number+"。请在门内核对面单、实物与站点记录；开门本身不会自动签收。"
+func phone_allowed(id: int) -> bool:
+	var p=c.game.players.get(id)
+	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and c.phone_power.online(id)
+func reachable(id: int,key: String) -> bool:
+	var p=c.game.players.get(id); var target=c.targets.get(key)
+	var reach=2.2 if key in [PICKUP,PACKAGE] else c.Reach.RANGE
+	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and is_instance_valid(target) and c.Reach.accessible(p,target,reach)
+func optical_props() -> Dictionary:
+	var s=c.public.five_day.get("delivery",initial()); var visit=s.visit
+	if visit.is_empty(): return {}
+	var rows=s.orders.filter(func(row): return int(row.id)==int(visit.order))
+	if rows.is_empty(): return {}
+	return {"box":parcel,"label":label} if rows[0].status=="door" else {"box":carried,"label":carried_label}
+func seeing_label(id: int,key: String,face: Label3D) -> bool:
+	var p=c.game.players.get(id)
+	if not is_instance_valid(p) or not is_instance_valid(face) or not face.is_visible_in_tree() or not reachable(id,key): return false
+	if p.local and c.game.ui_block: return false
+	var eye=p.global_position+Vector3.UP*1.5; var direction=face.global_position-eye
+	if direction.length_squared()<.01: return true
+	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
+	var query=PhysicsRayQueryParameters3D.create(eye,face.global_position,9); query.exclude=[p.get_rid()]
+	return forward.dot(direction.normalized())>.94 and p.get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+func observe(delta: float) -> bool:
+	var d=c.model.data; var s=state(d); var changed=false
+	if not operating(d): observed.clear(); return false
+	var rows=s.orders.filter(func(row): return row.status=="station")
+	var first=rows[0] if not rows.is_empty() else {}
+	for id in c.game.players:
+		var token=str(c.member_tokens.get(id,""))
+		if token.is_empty(): continue
+		var source="station/"+str(first.get("id",0))+"/"+token
+		if not first.is_empty() and not first.get("station_examined",false) and seeing_label(int(id),PICKUP,station_label):
+			observed[source]=float(observed.get(source,0))+clampf(delta,0,.25)
+			if float(observed[source])>=OBSERVE_SECONDS: first["station_examined"]=true; changed=true
+		else: observed.erase(source)
+		if s.visit.is_empty() or s.visit.examined: continue
+		var row=order(d,int(s.visit.order)); var actor=d.five_day.world.actors.get(ACTOR,{})
+		if row.is_empty() or row.status not in ["reserved","door"] or actor.get("chasing",false) or actor.get("phase","") not in ["waiting","backing","leaving","left"]: continue
+		var optical=w.visitors.peek.observing(int(id),"extra/"+str(row.id))
+		var physical=row.status=="door" and seeing_label(int(id),PACKAGE,label)
+		source="door/"+str(row.id)+"/"+token
+		if optical or physical:
+			observed[source]=float(observed.get(source,0))+clampf(delta,0,.25)
+			if float(observed[source])>=OBSERVE_SECONDS:
+				s.visit.examined=true; s.visit["observed"]=clue(d); c.model.fact("extra_waybill_"+str(row.id)+"_"+str(row.attempts),"现场面单",str(s.visit.observed)); changed=true
+		else: observed.erase(source)
+	return changed
+func request(id: int,value: String,station: String):
+	var d=c.model.data; var s=state(d); var verb=value.get_slice(":",0); var argument=value.get_slice(":",1); var response=""
+	if verb in ["add","remove","checkout","dispatch","cancel","callback"] and not phone_allowed(id): c.send_message(id,"请用有电且联网的随身手机联系原站点。"); return
+	if verb in ["add","remove","checkout"]:
+		response=add(c.model,argument) if verb=="add" else remove(c.model,argument) if verb=="remove" else checkout(c.model,argument)
+	elif verb=="dispatch":
+		arrive(c.model); response=dispatch(c.model,int(argument))
+	elif verb=="cancel":
+		var row=order(d,int(argument))
+		if row.is_empty() or row.status!="queued": response="当前没有等待中的预约。到门口的来访请现场拒收。"
+		else: row.status="station"; response="已取消等待中的预约，原货可到驿站自提。"; mirror_checkpoint(c.model)
+	elif verb=="pickup":
+		if not operating(d) or station!=PICKUP or not reachable(id,PICKUP): c.send_message(id,"请在开放的驿站柜台前领取订单。"); return
+		var row=order(d,int(argument))
+		if row.is_empty() or row.status!="station": c.send_message(id,"本单不在柜台待取。请先正常取消或拒收预约来访，原货随后回站。"); return
+		var waiting=s.orders.filter(func(entry): return entry.status=="station")
+		if waiting.is_empty() or int(waiting[0].id)!=int(row.id) or not row.get("station_examined",false): c.send_message(id,"先看清柜台上这只箱子的面单。"); return
+		response=claim(c.model,row)
+	elif verb in ["examine","reject","admit","callback","door_claim"]:
+		if s.visit.is_empty(): c.send_message(id,"当前没有额外预约来访。"); return
+		var visit=s.visit; var row=order(d,int(visit.order)); var actor=d.five_day.world.actors.get(ACTOR,{})
+		var retained=not visit.mimic and row.status=="door" and actor.get("phase","") in ["waiting","leaving","left"]
+		if not operating(d) or (visit.event!=d.five_day.event and not retained): c.send_message(id,"剧情与配送时段已更新，请关闭旧面板重新核对订单。"); return
+		if row.status in ["claimed","refunded"] and verb!="callback": c.send_message(id,"该订单已经完成，不能再次领取或退回驿站。"); return
+		if actor.get("chasing",false) and verb!="callback": c.send_message(id,"来人正在追逐，不能靠对话取消。请先真实退开、引出并关门隔断。"); return
+		if verb!="callback" and (station not in ["visitor","home_door",PACKAGE] or not reachable(id,station)): c.send_message(id,"请到原家门内侧或实际门边包裹前操作。"); return
+		if actor.get("phase","") not in ["waiting","backing","leaving","left"]: c.send_message(id,"来人还在路上或危险尚未隔断，请先保持距离。"); return
+		match verb:
+			"examine": return # Only real sight or the native Q optical session records the waybill.
+			"callback":
+				visit.checked=true
+				response="原通讯录 · 快递站："+("这单真实灰纸箱还在站内，没有派出送件员。你门外那个保温箱不是本单；原货保留，可拒收后自提或重新预约。" if visit.mimic else "本单已派出。灰纸箱，House，单号 "+row.number+"；内容为 "+describe(row.goods)+"，可请他放下后退再检查。")
+				c.model.fact("extra_callback_"+str(row.id)+"_"+str(row.attempts),"原通讯录 · 快递站",response)
+			"reject":
+				actor.chasing=false; actor.phase="leaving"; row.status="station"; response="来人沿路离开。订单真实货物保留在驿站，可自提或重新预约，无需再次付款。"; mirror_checkpoint(c.model)
+			"admit":
+				w.set_door("home_door",true,id)
+				if visit.mimic: actor.chasing=true; actor.target=id; actor.until=float(d.total_time)+.7; response="门外来人突然冲向门口。请退开，利用真实出口引出并关门隔断；原订单仍在驿站。"
+				else: response="快递员：箱子放这儿了，我往后退，你自己核对。"
+			"door_claim":
+				if station!=PACKAGE or not reachable(id,PACKAGE): c.send_message(id,"请到门边实际灰纸箱前取件。"); return
+				if visit.mimic or row.status!="door": c.send_message(id,"包装与订单不符，无法签收。本单真实货物仍在驿站。"); return
+				if not visit.examined or not visit.checked: c.send_message(id,"请先查看面单并用原站点号码核对本次配送。"); return
+				if actor.get("phase","") not in ["waiting","leaving","left"]: c.send_message(id,"先等快递员放下箱子并实际后退。"); return
+				response=claim(c.model,row)
+				if row.status=="claimed" and actor.get("phase","")!="left": actor.phase="leaving"
+	else: return
+	c.send_message(id,response); c.model.record_dialogue("额外订单",response,id); w.commit()
+	if c.panel.visible and c.modal_key in [PICKUP,"visitor",PACKAGE]: c.open_panel(c.modal_key)
+	elif c.panel.visible and c.modal_key=="handbook": c.handbook.open(c.handbook.page,false)
+func clue(data: Dictionary) -> String:
+	var s=state(data); var row=order(data,int(s.visit.get("order",0)))
+	if row.is_empty(): return "暂无包裹。"
+	return "门外保温箱：旧食品面单，速冻披萨。来人：借个箱子装的，你先开门。\n你的订单："+describe(row.goods)+"；单号 "+row.number if s.visit.mimic else "灰纸箱：House · "+row.number+"。\n面单货物："+describe(row.goods)+"。快递员愿意放下箱子，退到门外小路等候。"
+func hint(key: String) -> String:
+	if key==PICKUP and operating(c.public): return "[ E ] 取柜台包裹"
+	if key==PACKAGE and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): return "[ E ] 取门边包裹"
+	return ""
+func input(event: InputEvent) -> bool:
+	if not event is InputEventKey or not event.pressed or event.echo: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if code not in [KEY_E,KEY_F]: return false
+	var key=c.aim()
+	if key not in [PICKUP,PACKAGE] or hint(key).is_empty(): return false
+	if code==KEY_E:
+		if key==PACKAGE: c.request("five_delivery","door_claim",PACKAGE)
+		else:
+			for row in c.public.five_day.get("delivery",initial()).orders:
+				if row.status=="station": c.request("five_delivery","pickup:"+str(row.id),PICKUP); break
+		return true
+	if code==KEY_F: c.open_panel(key); return true
+	return false
+func panel(key: String) -> bool:
+	var s=c.public.five_day.get("delivery",initial())
+	if key==PICKUP:
+		c.paragraph("额外订单默认次晨到站。核对本柜台面单后领取；拒收来访不扣掉货物。")
+		for row in s.orders:
+			if row.status=="station":
+				c.paragraph(row.number+" · "+describe(row.goods))
+		if not s.orders.any(func(row):return row.status=="station"): c.paragraph("当前没有可以自提的额外订单。")
+		return true
+	if key not in ["visitor",PACKAGE] or s.visit.is_empty(): return false
+	if key=="visitor": c.build_peephole()
+	c.paragraph("原家门实时视野 · 额外预约来访。先核对订单与原站点记录。")
+	var actor=c.public.five_day.world.actors.get(ACTOR,{})
+	if actor.get("phase","")=="arriving": c.paragraph("脚步正在靠近，请稍等。")
+	else:
+		if s.visit.examined:
+			# Display only observed text, never the host's hidden classification.
+			c.paragraph(str(s.visit.get("observed","已看清，记录见手机。")))
+		c.option("独立回拨原快递站号码","five_delivery","callback","phone")
+		c.option("保持关门，拒收来访","five_delivery","reject",key)
+	return true
+func tick(delta: float):
+	var d=c.model.data; var s=state(d); var changed=arrive(c.model)
+	if observe(delta): changed=true
+	# An old save may retain a completed D1 departure stuck at the boarded
+	# side window. Retire that past-day actor, never an active chase.
+	if int(d.day)>=2:
+		for key in ["aunt","repair"]:
+			var old=d.five_day.world.actors.get(key,{})
+			if old.get("phase","")=="leaving" and not old.get("chasing",false): old.phase="left"; changed=true
+	if not s.visit.is_empty():
+		var row=order(d,int(s.visit.order)); var actor=d.five_day.world.actors.get(ACTOR,{})
+		if not operating(d) or s.visit.event!=d.five_day.event:
+			if operating(d) and not s.visit.mimic and row.status=="door" and not actor.get("chasing",false):
+				# A delivered box stays on the real porch after the daytime event.
+				if actor.get("phase","")!="left": actor.phase="left"; changed=true
+			else:
+				if row.status not in ["claimed","refunded"]: row.status="station"
+				if not actor.is_empty(): actor.phase="left"; actor.chasing=false
+				s.visit={}; changed=true
+		elif actor.get("chasing",false):
+			if w.isolated(): actor.chasing=false; actor.phase="leaving"; row.status="station"; changed=true
+		elif actor.get("phase","")=="waiting" and s.visit.mimic and c.model.flag("home_door_open"):
+			actor.chasing=true; actor.target=int(c.game.players.keys()[0]); actor.until=float(d.total_time)+.7; changed=true
+		elif actor.get("phase","")=="left":
+			if row.status!="door":
+				if row.status not in ["claimed","refunded"]: row.status="station"
+				s.visit={}; changed=true
+		if not s.visit.is_empty() and s.visit.examined: s.visit["observed"]=clue(d)
+	if not operating(d):
+		for row in s.orders:
+			if row.status not in ["claimed","refunded"]:
+				row.status="refunded"
+				var payer=str(row.get("payer_wallet",c.model.local_wallet_token))
+				if payer.is_empty(): payer=c.model.local_wallet_token
+				preload("res://scripts/campaign/phone_accounts.gd").credit(d,payer,int(row.paid)*100,"配送停供退款 "+row.number)
+				if d.get("checkpoint",{}) is Dictionary and not d.checkpoint.is_empty(): preload("res://scripts/campaign/phone_accounts.gd").credit(d.checkpoint,payer,int(row.paid)*100,"配送停供退款 "+row.number)
+				mirror_checkpoint(c.model,int(row.paid)); changed=true
+	elif s.visit.is_empty() and safe_window(d):
+		for row in s.orders:
+			if row.status=="queued": launch(c.model,row); changed=true; break
+	if changed: w.commit()
+func move(body: CharacterBody3D,actor: Dictionary,delta: float):
+	var s=state(c.model.data); var visit=s.visit
+	if visit.is_empty(): actor.phase="left"; return
+	var goal=c.Layout.home_point(c,"Visitor"); body.travel_speed=1.5
+	if actor.phase in ["backing","leaving"]: goal+=Vector3(0,0,8 if actor.phase=="leaving" and not visit.mimic else 4)
+	if actor.phase in ["arriving","backing","leaving"]:
+		body.travel(c,goal,delta)
+		if body.near(goal,.5):
+			if actor.phase=="arriving":
+				c.game.sound.spatial("door",body.global_position,-25)
+				actor.phase="waiting" if visit.mimic else "backing"
+				if not visit.mimic: order(c.model.data,int(visit.order)).status="door"
+			elif actor.phase=="backing": actor.phase="waiting"; actor["delivery_wait_seconds"]=0.0
+			else: actor.phase="left"
+	else:
+		body.moving=false
+		if actor.phase=="waiting" and not visit.mimic:
+			actor["delivery_wait_seconds"]=minf(WAIT_SECONDS,float(actor.get("delivery_wait_seconds",0))+clampf(delta,0,.25))
+			if float(actor.delivery_wait_seconds)>=WAIT_SECONDS: actor.phase="leaving"
+func visuals():
+	if not is_instance_valid(parcel): return
+	var s=c.public.five_day.get("delivery",initial()); var station=s.orders.filter(func(row):return row.status=="station")
+	var visit=s.visit; var actor=c.public.five_day.world.actors.get(ACTOR,{})
+	var door=not visit.is_empty() and s.orders.any(func(row):return int(row.id)==int(visit.order) and row.status=="door")
+	c.targets[PICKUP].collision_layer=4 if operating(c.public) and not station.is_empty() else 0
+	c.targets[PACKAGE].collision_layer=4 if operating(c.public) and door else 0
+	parcel.visible=operating(c.public) and door
+	parcel.position=c.targets[PACKAGE].position-Vector3(0,.2,0)
+	label.visible=parcel.visible; label.position=parcel.position+Vector3.UP*.45
+	if parcel.visible:
+		var row=s.orders.filter(func(row):return int(row.id)==int(visit.order))[0]
+		label.text=row.number+"\nHouse · "+describe(row.goods)
+	station_parcel.visible=operating(c.public) and not station.is_empty(); station_parcel.position=c.targets[PICKUP].position-Vector3(0,.4,0)
+	station_label.visible=station_parcel.visible; station_label.position=station_parcel.position+Vector3.UP*.45
+	if station_parcel.visible: station_label.text=station[0].number+"\nHouse · "+describe(station[0].goods)
+	var body=w.actors.get(ACTOR)
+	if is_instance_valid(body) and body.visible and not visit.is_empty():
+		# The observed package description is part of the visible scene, not an
+		# identity flag. Before examination both visitors have neutral UI labels.
+		var kind="food" if visit.get("box","")=="旧食品保温箱" else "paper"
+		var contents=kind+"/"+str(visit.order)
+		if carried_id!=contents or not is_instance_valid(carried):
+			if is_instance_valid(carried): carried.queue_free()
+			carried=preload("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box") if kind=="food" else w.visitors.asset("district/CopyPaperBox",.5)
+			body.add_child(carried); carried.position=Vector3(0,1,-.35); carried_id=contents
+			carried_label=Label3D.new(); carried_label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); carried_label.text="速冻披萨 · 旧面单" if kind=="food" else "House · "+str(s.orders.filter(func(row):return int(row.id)==int(visit.order))[0].number); carried_label.font_size=25; carried_label.pixel_size=.002; carried_label.position=Vector3(0,.25,.25); carried_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; carried.add_child(carried_label)
+		carried.visible=not door and actor.phase not in ["leaving","left"]
+
+func render_shop(apps):
+	var data=c.public; var s=data.five_day.get("delivery",initial())
+	apps.heading("额外网购与站点预约","普通外地货次晨到驿站，默认自提；首单与社区当天现货按上方主线处理。")
+	if selling(data):
+		var items=apps.card(c.panel_body,"可选应急补给","手电仍由首晚便利店教学取得。")
+		for item in GOODS:
+			var button=apps.action(items,"加入："+Catalog.title(item)+" · ¥"+str(Catalog.DEFINITIONS[item].price),func(): c.request("five_delivery","add:"+item,"phone_shop"))
+			button.icon=Catalog.ui_icon(item); button.expand_icon=true
+			button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+			button.add_theme_constant_override("icon_max_width",32)
+			button.disabled=not apps.phone.online() or not available(data,item)
+	else: apps.text(c.panel_body,"普通订单在首单核验后开放；第四天社区现货当天领取、普通外地货仍次晨到站。第五天停止采购与配送，未领取的额外订单含运费自动退款，记录保留。")
+	if not s.cart.is_empty():
+		var cart=apps.card(c.panel_body,"额外订单购物车","全队共用，确认后一次付款。")
+		var cost=SHIPPING
+		for item in s.cart:
+			cost+=int(Catalog.DEFINITIONS[item].price)*int(s.cart[item])
+			apps.text(cart,Catalog.title(item)+" ×"+str(s.cart[item])); apps.action(cart,"移除："+Catalog.title(item),func(): c.request("five_delivery","remove:"+item,"phone_shop"))
+		apps.text(cart,"商品与运费合计 ¥%s（运费 ¥%s）；第%s天到驿站。"%[cost,SHIPPING,int(data.day)+1])
+		var button=apps.action(cart,"支付额外订单 ¥%s"%cost,func():c.request("five_delivery","checkout:"+str(s.revision),"phone_shop"))
+		button.disabled=not selling(data) or not apps.phone.online() or apps.c.social.money()<cost
+	for row in s.orders:
+		var status={"ordered":"已付款 · 第%s天到站"%row.delivery_day,"station":"已到驿站 · 可自提或预约","queued":"预约已登记 · 等待门口空闲","reserved":"预约来访处理中 · 真实货物保留","door":"灰纸箱已送至门边 · 等待核验签收","claimed":"已领取","refunded":"配送停供 · 已含运费全额退款"}[row.status]
+		var body=apps.card(c.panel_body,row.number,status); apps.text(body,describe(row.goods)+" · 实付 ¥"+str(row.paid))
+		if operating(data) and row.status=="station":
+			apps.action(body,"地图追踪自提 "+row.number,func():c.handbook.tracked_place=PICKUP; c.handbook.map_route_mode="task"; apps.phone.open("map",false))
+			var button=apps.action(body,"原站点预约送货 "+row.number,func():c.request("five_delivery","dispatch:"+str(row.id),"phone")); button.disabled=not apps.phone.online()
+		if operating(data) and row.status=="queued": apps.action(body,"取消预约，改为自提 "+row.number,func():c.request("five_delivery","cancel:"+str(row.id),"phone"))
+	if not s.visit.is_empty():
+		apps.action(c.panel_body,"独立回拨本次预约的原快递站号码",func():c.request("five_delivery","callback","phone"))
+		if s.visit.get("observed","")!="": apps.text(c.panel_body,"现场记录："+str(s.visit.observed))

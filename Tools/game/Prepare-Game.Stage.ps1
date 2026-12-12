@@ -1,0 +1,174 @@
+function Wait-EngineFence([string]$OwnedLog,[int]$WrapperId) {
+    # On Windows the console wrapper can return while the child is still
+    # retiring. Wait briefly, but never terminate or overlap another engine.
+    $deadline=[DateTime]::UtcNow.AddSeconds(8)
+    do {
+        $present=@(Get-CimInstance Win32_Process | Where-Object {
+            if ($_.Name -notmatch '^(Godot.*|windows_release_x86_64|FloorProtocol.*)\.exe$') { return $false }
+            if ($OwnedLog) {
+                return $_.ParentProcessId -eq $WrapperId -or ($_.CommandLine -and $_.CommandLine.Replace('/','\').Contains($OwnedLog.Replace('/','\')))
+            }
+            return !$_.CommandLine -or $_.CommandLine -notmatch '(^|[ "\t])--headless(?=[ "\t]|$)'
+        })
+        if (!$present.Count) { return }
+        if ([DateTime]::UtcNow -ge $deadline) {
+            throw "Need exclusive preparation; running engine PIDs: $($present.ProcessId -join ', '). No process was stopped."
+        }
+        Start-Sleep -Milliseconds 250
+    } while ($true)
+}
+
+function Invoke-Preparation([string]$Name,[string[]]$EngineArguments,[string]$SuccessMarker,[string]$Root=$ProjectRoot,[string]$Runner=$Godot,[switch]$ProjectEntry) {
+    Wait-EngineFence
+    $log = Join-Path $bakeLogs "$Name.log"
+    $stdout = Join-Path $bakeLogs "$Name.stdout.log"
+    $stderr = Join-Path $bakeLogs "$Name.stderr.log"
+    $parameters=@('--log-file',$log)
+    if (!$ProjectEntry) { $parameters+=@('--path',$Root) }
+    $parameters+=$EngineArguments
+    $line=($parameters | ForEach-Object { if ($_ -match '\s') {'"'+$_+'"'} else {$_} }) -join ' '
+    $oldApp=$env:APPDATA; $oldLocal=$env:LOCALAPPDATA
+    try {
+        $env:APPDATA=[IO.Directory]::CreateDirectory((Join-Path $profileRoot "$Name/appdata")).FullName
+        $env:LOCALAPPDATA=[IO.Directory]::CreateDirectory((Join-Path $profileRoot "$Name/localappdata")).FullName
+        Write-Host "Preparing $Name"
+        $proc=Start-Process -FilePath $Runner -WorkingDirectory $Root -ArgumentList $line -WindowStyle Hidden -RedirectStandardOutput $stdout -RedirectStandardError $stderr -PassThru
+        $null=$proc.Handle
+    } finally {
+        $env:APPDATA=$oldApp; $env:LOCALAPPDATA=$oldLocal
+    }
+    $proc.WaitForExit()
+    $exitCode=$proc.ExitCode
+    @{name=$Name;processExit=$exitCode;log=$log;stdout=$stdout;stderr=$stderr} |
+        ConvertTo-Json | Set-Content -LiteralPath (Join-Path $bakeLogs "$Name.exit.json") -Encoding utf8
+    Wait-EngineFence $log $proc.Id
+    $bakeText=(@($log,$stdout,$stderr) | Where-Object {Test-Path -LiteralPath $_} | ForEach-Object {Get-Content -LiteralPath $_ -Raw}) -join "`n"
+    if ($exitCode -ne 0 -or $bakeText -match 'ERROR:|SCRIPT ERROR|Parse Error|Assertion failed|Failed loading resource|Cannot open file|RID allocations|leaked at exit|resources still in use|never freed|Pages in use|Leaked instance dependency|Buffer with GL ID|Texture with GL ID|CrashHandlerException' -or ($SuccessMarker -and $bakeText -notmatch $SuccessMarker)) {
+        throw "Preparation failed: $Name. Inspect $log. Export cancelled."
+    }
+}
+
+function New-PreparedAssetStage([string]$SourceRoot) {
+    $temp=[IO.Path]::GetFullPath([IO.Path]::GetTempPath())
+    $stage=Join-Path $temp ('FloorProtocol-prepare-'+[guid]::NewGuid().ToString('N'))
+    $view=Join-Path $stage 'project'
+    $prepared=Join-Path $view 'assets/prepared'
+    $null=New-Item -ItemType Directory -Path @($prepared,(Join-Path $view '.godot'))
+    Copy-Item -LiteralPath (Join-Path $SourceRoot 'project.godot') -Destination $view
+    foreach ($path in 'scripts','shaders','data','scenes','addons','huaiyin_v6','dev','.godot/imported') {
+        $null=New-Item -ItemType Junction -Path (Join-Path $view $path) -Target (Join-Path $SourceRoot $path)
+    }
+    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'assets') -Force) {
+        if ($file.Name -eq 'prepared') { continue }
+        if ($file.PSIsContainer) {
+            $null=New-Item -ItemType Junction -Path (Join-Path $view ('assets/'+$file.Name)) -Target $file.FullName
+        } else {
+            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $view 'assets')
+        }
+    }
+    foreach ($name in '.gdignore','uid_cache.bin','global_script_class_cache.cfg','extension_list.cfg','scene_groups_cache.cfg') {
+        Copy-Item -LiteralPath (Join-Path $SourceRoot ".godot/$name") -Destination (Join-Path $view '.godot')
+    }
+    foreach ($name in 'handset.scn','interactions.res','portraits.res') {
+        Copy-Item -LiteralPath (Join-Path $SourceRoot "assets/prepared/$name") -Destination $prepared
+    }
+    return @{Root=$stage; Project=$view; Prepared=$prepared; Recovery=(Join-Path $stage 'previous-products')}
+}
+
+# Official 4.9 templates run the project alongside the executable, without
+# --path or --script. Share the private bake's data, including the exact
+# project.godot used for cache validation, but keep QA entry settings local.
+function Initialize-ReleaseProbe([hashtable]$Stage,[string]$Template) {
+    $probe=Join-Path $Stage.Root 'native-probe'
+    $null=New-Item -ItemType Directory -Path $probe -ErrorAction Stop
+    foreach ($name in 'scripts','shaders','data','scenes','addons','huaiyin_v6','dev','.godot','assets') {
+        $null=New-Item -ItemType Junction -Path (Join-Path $probe $name) -Target (Join-Path $Stage.Project $name)
+    }
+    Copy-Item -LiteralPath (Join-Path $Stage.Project 'project.godot') -Destination $probe
+    Copy-Item -LiteralPath $Template -Destination (Join-Path $probe 'FloorProtocolReleaseProbe.exe')
+    @('[gd_scene format=3]','[node name="NativeProbe" type="Node"]') | Set-Content -LiteralPath (Join-Path $probe 'NativeProbe.tscn') -Encoding ascii
+    $Stage.Probe=$probe
+}
+
+function Invoke-StagedReleaseProbe(
+    [hashtable]$Stage,[string]$Name,
+    [ValidateSet('FloorReleaseIdentityProbe','FloorThermalReopenProbe')][string]$Loop,
+    [string[]]$Arguments,[string]$Marker
+) {
+    $root=$Stage.Probe
+    @('[application]',('run/main_loop_type="'+$Loop+'"'),'run/main_scene="res://NativeProbe.tscn"') | Set-Content -LiteralPath (Join-Path $root 'override.cfg') -Encoding ascii
+    Invoke-Preparation $Name $Arguments $Marker $root (Join-Path $root 'FloorProtocolReleaseProbe.exe') -ProjectEntry
+}
+
+function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$Template) {
+    foreach ($renderer in 'forward_plus','gl_compatibility') {
+        $native=@('--rendering-method',$renderer,'--audio-driver','Dummy','--unfocusable','--windowed','--resolution','640x400','--position','-12000,-12000')
+        Invoke-Preparation "world-$renderer" ($native+@('--script','res://dev/build_offline_preparation.gd')) '(?s)OFFLINE_WORLD_BOUNDARY entry=static complete=true.*OFFLINE_PREPARATION_BUILT.*result=0.*OFFLINE_WORLD_SHUTDOWN complete=true' $Stage.Project $Godot
+        Invoke-Preparation "startup-$renderer" ($native+@('--script','res://dev/verify_startup_world_use.gd')) ('(?s)OFFLINE_WORLD_CONSUMED renderer='+$renderer+' hits=\d+ expected=\d+ misses=0.*STARTUP_BAKE complete renderer='+$renderer+'\b') $Stage.Project $Godot
+        $candidate=Join-Path $Stage.Root "thermal_$renderer.res"
+        $destination=Join-Path $Stage.Prepared "thermal_$renderer.res"
+        Invoke-Preparation "thermal-$renderer" ($native+@('--script','res://dev/build_thermal_preparation.gd','--',"--thermal-output=$candidate")) ("THERMAL_PREPARATION_BUILT renderer=$renderer maps=\d+ result=0 strict_binding=true") $Stage.Project $Godot
+        if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { throw "No accepted thermal output: $candidate" }
+        if (Test-Path -LiteralPath $destination) { throw "Private stage contained an unexpected thermal at $destination" }
+        Move-Item -LiteralPath $candidate -Destination $destination
+        if ($Template) {
+            Invoke-StagedReleaseProbe $Stage "reopen-$renderer" FloorThermalReopenProbe ($native+@('--','--release-template')) ("(?s)THERMAL_REOPEN_ENTRY template_release=true.*THERMAL_REOPEN_COMPLETE renderer=$renderer maps=\d+ result=0")
+        }
+    }
+    Invoke-Preparation 'verify' @('--rendering-method','forward_plus','--audio-driver','Dummy','--unfocusable','--script','res://dev/verify_prepared_resources.gd') 'PREPARED_RESOURCES_VERIFIED failures=0' $Stage.Project $Godot
+}
+
+function Publish-PreparedAssets([hashtable]$Stage,[string]$Destination) {
+    $names=@(foreach ($renderer in 'forward_plus','gl_compatibility') {
+        "world_$renderer.res"; "startup_$renderer.res"; "startup_$renderer.res.json"; "thermal_$renderer.res"
+    })
+    $null=New-Item -ItemType Directory -Path $Stage.Recovery
+    foreach ($name in $names) {
+        $from=Join-Path $Stage.Prepared $name
+        $to=Join-Path $Destination $name
+        if (!(Test-Path -LiteralPath $from -PathType Leaf)) { throw "Incomplete prepared pair, refusing publication: $from" }
+        if (Test-Path -LiteralPath $to -PathType Leaf) { Copy-Item -LiteralPath $to -Destination (Join-Path $Stage.Recovery $name) }
+    }
+    $pages=Get-ChildItem -LiteralPath $Stage.Prepared -Directory | Where-Object Name -Match '^startup_(forward_plus|gl_compatibility)_pages_\d+_\d+$'
+    foreach ($renderer in 'forward_plus','gl_compatibility') {
+        if (@($pages | Where-Object Name -Like "startup_${renderer}_pages_*").Count -ne 1) { throw "Missing unique new page directory: $renderer" }
+    }
+    foreach ($page in $pages) {
+        if (Test-Path -LiteralPath (Join-Path $Destination $page.Name)) { throw "New page path is already occupied: $($page.Name)" }
+    }
+    foreach ($page in $pages) { Copy-Item -LiteralPath $page.FullName -Destination $Destination -Recurse }
+    $installed=[Collections.Generic.List[string]]::new()
+    $tempSuffix='.'+[guid]::NewGuid().ToString('N')+'.tmp'
+    try {
+        foreach ($name in $names) {
+            $to=Join-Path $Destination $name
+            $temporary=$to+$tempSuffix
+            Copy-Item -LiteralPath (Join-Path $Stage.Prepared $name) -Destination $temporary
+            if ([IO.File]::Exists($to)) {
+                [IO.File]::Replace($temporary,$to,[NullString]::Value)
+            } else {
+                [IO.File]::Move($temporary,$to)
+            }
+            $installed.Add($name)
+        }
+    } catch {
+        $failure=$_
+        $rollbackFailures=@()
+        foreach ($name in $installed) {
+            try {
+                $to=Join-Path $Destination $name
+                $prior=Join-Path $Stage.Recovery $name
+                if (Test-Path -LiteralPath $prior -PathType Leaf) {
+                    $temporary=$to+$tempSuffix+'.restore'
+                    Copy-Item -LiteralPath $prior -Destination $temporary
+                    [IO.File]::Replace($temporary,$to,[NullString]::Value)
+                } else {
+                    Remove-Item -LiteralPath $to
+                }
+            } catch { $rollbackFailures+= $name+': '+$_ }
+        }
+        if ($rollbackFailures.Count) { throw "Prepared publication failed; restore $($Stage.Recovery). Rollback: $rollbackFailures. Cause: $failure" }
+        throw "Prepared publication failed; prior published paths restored. Recovery: $($Stage.Recovery). Cause: $failure"
+    }
+}
+

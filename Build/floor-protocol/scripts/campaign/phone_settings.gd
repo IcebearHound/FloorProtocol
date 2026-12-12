@@ -1,0 +1,247 @@
+extends RefCounted
+const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
+const INK=Glass.INK
+const MUTED=Glass.MUTED
+const BLUE=Glass.BLUE
+const GROUP=Glass.BACKGROUND
+const Icons=preload("res://scripts/campaign/phone_settings_icons.gd")
+const Switch=preload("res://scripts/campaign/phone_settings_switch.gd")
+const TITLES={"":"设置","network":"网络与连接","battery":"电池","display":"显示与亮度","sound":"声音","controls":"操作与辅助","security":"密码与安全","general":"通用","about":"关于本机"}
+const SEARCH_ITEMS=[
+	["网络与连接","network","Wi-Fi wifi House 联网 互联网"],["飞行模式","network","无线"],["蜂窝数据","network","4G 流量 网络"],
+	["Wi-Fi","network","wifi House 互联网"],["House Wi-Fi","network","wifi House 住宅 路由器"],
+	["电池","battery","电量 充电 充电宝"],["低电量模式","battery","省电 蜂窝"],
+	["显示与亮度","display","屏幕 画面"],["屏幕亮度","display","手机 耗电"],["游戏亮度","display","画面"],["画质","display","图像 性能"],["街区阴影","display","渲染"],["恐怖画面滤镜","display","效果"],
+	["声音","sound","音频 音量"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
+	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["镜头起伏","controls","晃动"],
+	["密码与安全","security","密码 安全 PIN Face ID 人脸"],["更改密码","security","password pin 修改密码"],["录入人脸","security","Face ID 人脸识别 扫描"],["删除人脸","security","Face ID 人脸识别"],
+	["通用","general","系统"],["关于本机","about","名称 版本 机型"],["系统版本号","about","开发者 调试"],["名称","about","手机"],["机型","about","手机"],["游戏版本","about","版本"]
+]
+var phone
+var section=""
+var rows=[]
+var groups=[]
+var bindings=[]
+var battery_label: Label
+var battery_bar: ProgressBar
+var network_label: Label
+var network_note: Label
+var target_title=""
+var version_taps=preload("res://scripts/campaign/phone_version_taps.gd").new()
+func setup(owner_phone):
+	phone=owner_phone; version_taps.secret_spam_triggered.connect(func(): phone.c.game.sound.ui("confirm"); phone.open("debug"))
+func navigate(value: String,focus_title: String=""):
+	if section=="security" and value!="security": phone.lock.security.reset()
+	section=value; target_title=focus_title; version_taps.reset(); phone.open("settings")
+	if not focus_title.is_empty(): reveal_setting(focus_title)
+func reveal_setting(title: String):
+	var body=phone.c.panel_body
+	await phone.c.get_tree().process_frame
+	if not is_instance_valid(body) or phone.c.handbook.page!="settings" or target_title!=title: return
+	var nodes=body.find_children("*","Control",true,false).filter(func(item): return item.get_meta("setting_title","")==title)
+	if not nodes.is_empty():
+		var target=nodes[0]
+		# Reveal the complete setting, including the slider or choices below its label.
+		if target.get_parent().get_parent() is PanelContainer: target=target.get_parent().get_parent()
+		body.get_parent().ensure_control_visible(target)
+func back(): navigate("general" if section=="about" else "")
+func clear_view():
+	if phone!=null: phone.lock.security.reset()
+	bindings.clear(); rows.clear(); groups.clear(); battery_label=null; battery_bar=null; network_label=null; network_note=null; target_title=""
+func skin():
+	phone.apps.skin()
+static func box(color: Color,radius: int,padding: int) -> StyleBoxFlat:
+	var b=StyleBoxFlat.new(); b.bg_color=color; b.set_corner_radius_all(radius); b.set_content_margin_all(padding); return b
+func text(parent: Control,value: String,size: int=17,color: Color=INK) -> Label:
+	var label=Label.new(); label.text=value; label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; label.size_flags_horizontal=Control.SIZE_EXPAND_FILL; label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	label.add_theme_font_size_override("font_size",size); label.add_theme_color_override("font_color",color); parent.add_child(label); return label
+func group(title: String="") -> VBoxContainer:
+	var parent=phone.c.panel_body
+	if not title.is_empty(): text(parent,title,13,MUTED)
+	var panel=PanelContainer.new(); panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL; panel.add_theme_stylebox_override("panel",phone.apps.Glass.style("panel",12)); parent.add_child(panel)
+	var body=VBoxContainer.new(); body.add_theme_constant_override("separation",0); body.mouse_filter=Control.MOUSE_FILTER_PASS; panel.add_child(body); groups.append([panel,body]); return body
+func icon(parent: Control,title: String):
+	var tile=PanelContainer.new(); tile.name="SettingIcon"; tile.set_meta("setting_icon",title); tile.custom_minimum_size=Vector2(30,30); tile.size_flags_vertical=Control.SIZE_SHRINK_CENTER; tile.add_theme_stylebox_override("panel",box(Icons.color(title),7,3)); tile.mouse_filter=Control.MOUSE_FILTER_IGNORE; parent.add_child(tile)
+	var mark=TextureRect.new(); mark.texture=Icons.icon(title); mark.custom_minimum_size=Vector2(24,24); mark.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; mark.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; mark.mouse_filter=Control.MOUSE_FILTER_IGNORE; tile.add_child(mark)
+func row(parent: Control,title: String) -> HBoxContainer:
+	if parent.get_child_count()>0: parent.add_child(HSeparator.new())
+	var r=HBoxContainer.new(); r.set_meta("setting_title",title); r.add_theme_constant_override("separation",12); r.custom_minimum_size.y=52; r.size_flags_horizontal=Control.SIZE_EXPAND_FILL; r.mouse_filter=Control.MOUSE_FILTER_PASS; parent.add_child(r); icon(r,title); return r
+func caption(parent: Control,title: String,subtitle: String="") -> VBoxContainer:
+	var body=VBoxContainer.new(); body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; body.size_flags_vertical=Control.SIZE_SHRINK_CENTER; body.add_theme_constant_override("separation",2); body.mouse_filter=Control.MOUSE_FILTER_IGNORE; parent.add_child(body)
+	text(body,title,16)
+	if not subtitle.is_empty(): text(body,subtitle,12,MUTED)
+	return body
+func link(parent: Control,title: String,value: String,callback: Callable) -> Button:
+	if parent.get_child_count()>0: parent.add_child(HSeparator.new())
+	var b=Button.new(); b.name="Settings_"+title; b.set_meta("setting_title",title); b.custom_minimum_size.y=48; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND; b.pressed.connect(callback); parent.add_child(b)
+	for state in ["normal","hover","pressed","focus"]: b.add_theme_stylebox_override(state,box(Color("ffffff",.04) if state in ["hover","focus"] else Color("000000",0),10,0))
+	var margin=MarginContainer.new(); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); margin.add_theme_constant_override("margin_left",2); margin.add_theme_constant_override("margin_right",2); b.add_child(margin)
+	var r=HBoxContainer.new(); r.add_theme_constant_override("separation",12); margin.add_child(r); icon(r,title)
+	var label=text(r,title,16); label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var detail=text(r,value,13,MUTED); detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL; detail.size_flags_stretch_ratio=.75; detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; detail.autowrap_mode=TextServer.AUTOWRAP_OFF; detail.clip_text=true; detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var chevron=text(r,"›",24,Color("636366")); chevron.size_flags_horizontal=Control.SIZE_SHRINK_END; chevron.autowrap_mode=TextServer.AUTOWRAP_OFF; chevron.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	for child in b.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	b.tooltip_text=title+(" · "+value if not value.is_empty() else ""); rows.append([b,title]); return b
+func live_label(parent: Control,read: Callable,size: int=13,color: Color=MUTED) -> Label:
+	var label=text(parent,str(read.call()),size,color); bindings.append({"control":label,"read":read}); return label
+func value_row(parent: Control,title: String,value: String,read: Callable=Callable()) -> Label:
+	var body=caption(row(parent,title),title); var label=text(body,value,13,MUTED)
+	if read.is_valid(): bindings.append({"control":label,"read":read})
+	return label
+func switch_row(parent: Control,title: String,name: String,read: Callable,write: Callable,status: Callable=Callable()):
+	var r=row(parent,title); var body=caption(r,title)
+	if status.is_valid(): live_label(body,status,12)
+	var switch=Switch.new(); switch.name=name; switch.sync(bool(read.call())); switch.tooltip_text=title; r.add_child(switch)
+	bindings.append({"control":switch,"read":read}); switch.toggled.connect(write)
+	# The full row is clickable; the switch retains native keyboard focus.
+	r.mouse_filter=Control.MOUSE_FILTER_STOP; r.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	r.gui_input.connect(func(event):
+		if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed and not switch.disabled:
+			var previous=switch.button_pressed; switch.button_pressed=not previous
+			# Row edits emit toggled, not pressed. Claim the action before focus
+			# enters so one neutral request cue also suppresses incidental hover.
+			if switch.button_pressed!=previous: phone.c.game.sound.ui("tab")
+			switch.grab_focus(); r.accept_event())
+func toggle(parent: Control,title: String,key: String):
+	switch_row(parent,title,"PhoneToggle_"+key,func(): return phone.c.phone_power.preference(key),func(on): phone.c.phone_power.request("setting",key+":"+("1" if on else "0")),func(): return toggle_status(key))
+func toggle_status(key: String) -> String:
+	var power=phone.c.phone_power; var on=bool(power.preference(key))
+	if key=="wifi": return power.wifi_status()
+	if key=="cellular":
+		if not on: return "已关闭"
+		if power.preference("airplane"): return "已开启 · 飞行模式暂停连接"
+		if power.preference("low_power"): return "已开启 · 低电量模式暂停连接"
+		return "已开启 · 4G 可用" if phone.cellular_online() else "已开启 · 无服务"
+	return ("已开启" if on else "已关闭")+{"airplane":" · 暂停所有无线连接" if on else "","low_power":" · 耗电减少 45%" if on else "","quiet":" · 通知仍会保存" if on else ""}.get(key,"")
+func game_toggle(parent: Control,title: String,key: String):
+	switch_row(parent,title,"GameToggle_"+key,func(): return phone.c.game.get(key),func(on): phone.c.game.set(key,on); phone.c.game.save_settings())
+func slider(parent: Control,title: String,low: float,high: float,value: float,callback: Callable,suffix: String="%",read: Callable=Callable()):
+	var r=row(parent,title); text(r,title,16)
+	var number=text(r,"",14,MUTED); number.size_flags_horizontal=Control.SIZE_SHRINK_END; number.custom_minimum_size.x=56; number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var s=HSlider.new(); s.name="PhoneSlider_"+title; s.min_value=low; s.max_value=high; s.step=.00005 if high<.01 else .01; s.value=value; s.custom_minimum_size=Vector2(0,40); s.size_flags_horizontal=Control.SIZE_EXPAND_FILL; s.tooltip_text=title; parent.add_child(s)
+	var display=func(v): number.text=str(snappedf(v/.00185,.01))+"×" if high<.01 else str(roundi(v*100))+suffix
+	display.call(value); s.value_changed.connect(func(v): display.call(v); callback.call(v))
+	s.drag_started.connect(func(): s.set_meta("dragging",true)); s.drag_ended.connect(func(_changed): s.set_meta("dragging",false))
+	if read.is_valid(): bindings.append({"control":s,"read":read,"display":display})
+func note(value: String) -> Label: return text(phone.c.panel_body,value,13,MUTED)
+func choices(parent: Control,title: String,names: Array,read: Callable,callback: Callable):
+	caption(row(parent,title),title)
+	var r=HBoxContainer.new(); r.add_theme_constant_override("separation",4); parent.add_child(r)
+	var selection=ButtonGroup.new()
+	for i in names.size():
+		var b=Button.new(); b.text=names[i]; b.tooltip_text=title+" · "+str(names[i]); b.custom_minimum_size.y=44; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.toggle_mode=true; b.button_group=selection; b.set_pressed_no_signal(i==int(read.call())); r.add_child(b)
+		b.add_theme_stylebox_override("pressed",phone.apps.Glass.style("selected",8)); b.pressed.connect(func(): callback.call(i))
+		bindings.append({"control":b,"read":func(): return int(read.call())==i})
+func search_home(search: LineEdit):
+	var normal=phone.c.panel_body.get_children().filter(func(node): return node!=search and node is Control and not node is HBoxContainer and not node is HSeparator and not (node is Label and node.text==TITLES[section]))
+	var results=group(); var result_panel=results.get_parent(); result_panel.hide()
+	var matches=[]
+	for item in SEARCH_ITEMS:
+		var b=link(results,item[0],TITLES[item[1]],navigate.bind(item[1],item[0])); matches.append([b,item])
+	var empty=note("没有匹配的设置。可试试“Wi-Fi”“背景音乐”或“亮度”。"); empty.hide()
+	search.text_changed.connect(func(query):
+		query=query.strip_edges().to_lower()
+		for node in normal: node.visible=query.is_empty()
+		result_panel.visible=not query.is_empty(); var count=0
+		for item in matches:
+			item[0].visible=not query.is_empty() and (str(item[1][0])+" "+str(item[1][2])).to_lower().contains(query)
+			if item[0].visible: count+=1
+		var seen=false
+		for i in results.get_child_count():
+			var node=results.get_child(i)
+			if node is HSeparator: node.visible=seen and results.get_child(i+1).visible
+			elif node.visible: seen=true
+		empty.visible=not query.is_empty() and count==0)
+func page():
+	skin(); rows=[]; groups=[]; bindings=[]; battery_label=null; battery_bar=null; network_label=null; network_note=null
+	var c=phone.c; var g=c.game; var p=c.panel_body
+	if not section.is_empty(): text(p,TITLES.get(section,"设置"),26)
+	match section:
+		"":
+			var search=LineEdit.new(); search.name="PhoneSettingsSearch"; search.placeholder_text="搜索设置"; search.custom_minimum_size.y=44; search.clear_button_enabled=true; p.add_child(search)
+			link(group(),"槐荫居民",str(g.display_name),func(): phone.open("character"))
+			link(group(),"网络与连接","",navigate.bind("network")).set_meta("summary",true)
+			var hardware=group(); link(hardware,"电池","",navigate.bind("battery")).set_meta("summary",true); link(hardware,"显示与亮度","",navigate.bind("display")); link(hardware,"声音","",navigate.bind("sound"))
+			var system=group(); link(system,"密码与安全","",navigate.bind("security")); link(system,"操作与辅助","",navigate.bind("controls")); link(system,"通用","",navigate.bind("general"))
+			search_home(search)
+		"security": phone.lock.security.page()
+		"network":
+			var body=group(); toggle(body,"飞行模式","airplane"); toggle(body,"Wi-Fi","wifi"); toggle(body,"蜂窝数据","cellular")
+			value_row(group("住宅网络"),"House Wi-Fi","",func(): return c.phone_power.wifi_status())
+			network_label=live_label(p,network_text,15,BLUE); network_note=note("")
+			if c.five_day.enabled(): c.five_day.phone_intro.shortcut(phone,p,false)
+			note("Wi-Fi 在 House 内自动连接，离开或路由器断电后断开。蜂窝数据独立工作，第六天起无服务。")
+			value_row(group(),"蜂窝时长","",func(): return str(ceili(c.phone_power.cellular_remaining()))+" 秒")
+			var buy=Button.new(); buy.text="购买蜂窝时长包"; buy.custom_minimum_size.y=44; p.add_child(buy); buy.pressed.connect(func(): phone.apps.store_section="蜂窝时长"; phone.open("shop"))
+		"battery":
+			var body=group(); caption(row(body,"电池"),"电池"); battery_label=text(body,"",34); battery_bar=ProgressBar.new(); battery_bar.custom_minimum_size.y=12; battery_bar.show_percentage=false; body.add_child(battery_bar)
+			toggle(group(),"低电量模式","low_power")
+			note("暂停蜂窝连接，减少 45% 耗电；保留 Wi-Fi、相机、地图和本地记录。关闭后恢复原蜂窝设置。")
+			var tips=group("充电"); value_row(tips,"床头或餐桌无线充电","按 E 放下或取回手机。市电下每 8 秒补 10%，接备用电源时降为慢充。")
+			value_row(tips,"充电宝","从背包拿到手中，按 E 连接；每个可充满两次。")
+		"display":
+			slider(group("手机屏幕"),"屏幕亮度",.15,1,float(c.phone_power.preference("brightness")),func(v): c.phone_power.request("setting","brightness:"+str(v)); apply_screen(v),"%",func(): return c.phone_power.preference("brightness"))
+			note("屏幕亮度越低，手机耗电越少。")
+			preload("res://scripts/settings_ui.gd").display_rows(group("显示"),g)
+			slider(group("游戏画面"),"游戏亮度",.65,1.5,g.game_brightness,func(v): g.set_game_brightness(v); g.save_settings(),"%",func(): return g.game_brightness)
+			var body=group(); choices(body,"画质",g.RenderQuality.NAMES,func(): return g.graphics_quality,func(i): g.set_graphics_quality(i); g.save_settings())
+			choices(body,"街区阴影",["完整","近景","关闭"],func(): return g.neighborhood_shadows,func(i): g.set_neighborhood_shadows(i); g.save_settings())
+			game_toggle(body,"恐怖画面滤镜","horror_fx"); note("游戏亮度改变场景显示；手机亮度改变随身屏幕。F11 切换全屏。")
+		"sound":
+			var music_bus=AudioServer.get_bus_index("Music")
+			switch_row(group(),"播放背景音乐","Toggle_music_enabled",func(): return not AudioServer.is_bus_mute(music_bus),func(on): AudioServer.set_bus_mute(music_bus,not on); g.save_settings())
+			for spec in [["主音量","Master"],["背景音乐","Music"],["环境与动作","SFX"],["界面音效","UI"],["对话与配音","Voice"]]:
+				var bus=AudioServer.get_bus_index(spec[1]); slider(group(),spec[0],0,1,db_to_linear(AudioServer.get_bus_volume_db(bus)),func(v):
+					AudioServer.set_bus_volume_db(bus,linear_to_db(v))
+					if spec[1]!="Music": AudioServer.set_bus_mute(bus,false)
+					g.save_settings(),"%",func(): return db_to_linear(AudioServer.get_bus_volume_db(bus)))
+			toggle(group(),"勿扰模式","quiet"); note("关闭背景音乐会保留音量。勿扰关闭手机横幅与提示音，消息仍保存在通知中心。")
+		"controls":
+			slider(group(),"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v; g.save_settings(),"",func(): return g.sensitivity)
+			game_toggle(group(),"镜头起伏","head_bob"); note("灵敏度以默认值为 1×。")
+			note("WASD 移动 · Shift 奔跑 · Ctrl 蹲下\nE 互动 · F 手电 · I 背包\nTab 手机 · Esc 收起 / 游戏设置")
+		"general":
+			link(group(),"关于本机","槐荫 Phone",navigate.bind("about")); note("设备设置随个人手机存档；画面、声音和操作偏好自动保存在本机。")
+		"about":
+			var body=group(); value_row(body,"名称","槐荫 Phone")
+			var version=row(body,"系统版本号"); caption(version,"系统版本号","槐荫 OS 1.0"); version.name="Settings_系统版本号"; version.mouse_filter=Control.MOUSE_FILTER_STOP
+			version.gui_input.connect(func(event):
+				if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed: version_taps.interact(Time.get_ticks_msec()); version.accept_event())
+			value_row(body,"游戏版本",g.VERSION); value_row(body,"机型","槐荫 Phone Pro"); note("居民随身终端 · 本地资料在离线时可用。")
+	update()
+func network_text() -> String:
+	var power=phone.c.phone_power
+	if power.preference("airplane"): return "飞行模式"
+	if phone.wifi_online(): return "House Wi-Fi · 已联网"
+	if phone.wifi_connected(): return "House Wi-Fi · 无互联网连接"+(" · 蜂窝 4G 可用" if phone.cellular_online() else "")
+	return "蜂窝 4G" if phone.cellular_online() else "离线"
+func network_summary() -> String:
+	if phone.wifi_connected(): return "House Wi-Fi · "+("已联网" if phone.wifi_online() else "无互联网连接")
+	return "Wi-Fi · "+("已关闭" if not phone.c.phone_power.preference("wifi") else "未连接")
+func update():
+	var c=phone.c
+	if section=="network" and c.modal_key=="handbook" and c.panel.visible and c.handbook.page=="settings" and c.five_day.enabled() and c.public.five_day.event=="D1-01" and c.public.five_day.done.has("pliers") and not c.public.five_day.done.has("network") and phone.wifi_online():
+		c.request("five_network_view","D1-01/network","phone")
+	for binding in bindings:
+		var control=binding.control
+		if not is_instance_valid(control): continue
+		var value=binding.read.call()
+		if control is Switch: control.sync(bool(value))
+		elif control is Label: control.text=str(value)
+		elif control is HSlider:
+			if not control.get_meta("dragging",false) and not control.has_focus(): control.set_value_no_signal(float(value)); binding.display.call(control.value)
+		elif control is Button: control.set_pressed_no_signal(bool(value))
+	if section=="" and phone.c.handbook.page=="settings":
+		for item in rows:
+			if not is_instance_valid(item[0]) or not item[0].get_meta("summary",false): continue
+			var value=network_summary() if item[1]=="网络与连接" else str(roundi(phone.c.phone_power.level()))+"%"
+			var labels=item[0].find_children("*","Label",true,false); labels[1].text=value; item[0].tooltip_text=item[1]+" · "+value
+	if is_instance_valid(battery_label):
+		var charging=not str(phone.c.phone_power.state().get("source","")).is_empty()
+		battery_label.text=str(roundi(phone.c.phone_power.level()))+"%"+(" · 充电中" if charging else ""); battery_bar.value=phone.c.phone_power.level()
+		battery_label.add_theme_color_override("font_color",Color("a9c8df") if charging else Color("ffd60a") if phone.c.phone_power.preference("low_power") else INK)
+	if is_instance_valid(network_note):
+		network_note.text="完成网络修补任务后，House Wi-Fi 才能访问互联网。" if not phone.c.phone_power.wifi_repaired() else "House 网络已修补，Wi-Fi 可在住宅供电时使用。"
+func apply_screen(value: float=-1):
+	if value<0: value=float(phone.c.phone_power.preference("brightness"))
+	phone.c.panel.modulate=Color(1,1,1).darkened((1-value)*.4)

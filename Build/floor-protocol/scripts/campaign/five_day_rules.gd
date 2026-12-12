@@ -1,0 +1,691 @@
+extends RefCounted
+## Host-owned story state. World adapters prove reach, held inputs, geometry,
+## safe routes and actor positions before submitting a task. UI owns no truth.
+const VERSION=2
+const Tape=preload("res://scripts/campaign/night_line.gd")
+const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
+const SkillCheck=preload("res://scripts/campaign/five_day_skill_check.gd")
+const CATALOG="res://data/five_day_events.json"
+const FIRST_KNOCK={1:"D1-01",2:"D2-01",3:"D3-01",4:"D4-01"}
+const OTHER_EXITS=["garden_door_left","garden_door_right","garage_front","garage_rear"]
+const EXIT_LOCK_MESSAGE="先完成今天的首个敲门任务，再从这扇门出门。"
+const LEGACY_TASK_HISTORY={
+	"停电便利店":["照向透明袋：只有两节散装电池","查看收银记录：今天只卖出一支手电"],
+	"两个快递员":["查看速冻披萨旧面单与保温箱"],
+	"洗衣房：门后的人":["看见真管理员始终在柜台"],
+	"加油站：断电的声音":["查看无人检修位"],
+	"四处门都要加固":["领取周师傅保留的最低维修材料"],
+	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离"],
+	"单人检修井任务":["确认原图与机械指示，一人进入手动梯笼","核对实体铭牌上的维护区段号","插入与图纸对应的低压旁路模块","观察机械回位标记；近场呼叫来源不明","手摇完成末段闭锁","带走实体区段铭牌拓印","借监控与警报窗口安全返回"],
+	"转移卫生间":["全队进入一楼卫生间，落锁并保存准备快照"],
+	"把人照顾好":["稳定处理与包扎，允许中断","确认最低生存条件，全队交替休息至黎明"],
+	"再确认一次":["实地观察实际列车及车厢，与终端比对","列车驶向SAFE-07，进入第二幕登记"]
+}
+static var _events: Dictionary={}
+static var _order: Array=[]
+
+static func catalog() -> Dictionary:
+	if _events.is_empty():
+		var source=JSON.parse_string(FileAccess.get_file_as_string(CATALOG))
+		assert(source is Dictionary and int(source.version)==VERSION)
+		for entry in source.events:
+			_events[entry.id]=entry; _order.append(entry.id)
+	return _events
+
+static func active(data: Dictionary) -> bool:
+	return data.get("five_day",{}).get("version",0)==VERSION and data.get("stage","")=="home"
+
+static func other_exit_locked(data: Dictionary,key: String) -> bool:
+	if key not in OTHER_EXITS or not active(data): return false
+	var first=str(FIRST_KNOCK.get(int(data.get("day",0)),""))
+	return not first.is_empty() and first not in data.five_day.get("history",[])
+
+static func close_other_exits(data: Dictionary):
+	for key in OTHER_EXITS:
+		if other_exit_locked(data,key):
+			data.flags[key+"_open"]=false; data.flags[key+"_angle"]=0.0
+
+static func begin(model):
+	catalog()
+	var rng=RandomNumberGenerator.new(); rng.seed=int(model.data.seed)
+	model.data.five_day={"version":VERSION,"event":"D1-01","done":{},"history":[],"branches":{},"items":{},"holds":{},"operator":0,"injury":{},"failed":false,"failure":"","event_seconds":0.0,"elapsed":0.0,"wire_finished_at":-1.0,"correction_published":false,"pressure":0.0,"grace":0.0,"gate_remaining":-1.0,"cage_claim":0,"codes":{"repair":str(rng.randi_range(1000,9999)),"parcel":str(rng.randi_range(100000,999999)),"order":str(rng.randi_range(1000,9999)),"notice":"HY-"+str(rng.randi_range(100,799)),"update":"HY-"+str(rng.randi_range(800,899)),"batch":str(rng.randi_range(11,99)),"section":"M-"+str(rng.randi_range(21,89)),"answer":"青灯 "+str(rng.randi_range(100,999)),"frequency":"F-"+str(model.data.frequency)}}
+	# These broadcast identifiers are spoken and drawn in the approved films.
+	# Repair/order/parcel/section identifiers remain generated per campaign.
+	model.data.five_day.codes.merge(load("res://scripts/campaign/five_day_broadcast_media.gd").codes(),true)
+	model.data.stage="home"; model.data.day=1; model.data.clock=0.0
+	model.data.funds=10
+	model.data.home_tasks={"intro_required":false,"power_route":"balanced"}
+	model.data.visitor=2; model.data.cargo={}
+	close_other_exits(model.data)
+	model._checkpoint()
+
+static func current(data: Dictionary) -> Dictionary:
+	return catalog().get(data.get("five_day",{}).get("event",""),{})
+
+static func procedural_history(entry: Dictionary) -> bool:
+	if entry.has("kind"): return entry.kind=="activity"
+	var speaker=str(entry.get("speaker",""))
+	if entry.get("text","") in LEGACY_TASK_HISTORY.get(speaker,[]): return true
+	# Older saves used the event/task headings as dialogue. Preserve those
+	# history rows, but do not stage them as spoken lines on existing peers.
+	for event in catalog().values():
+		if entry.get("speaker","")!=event.title: continue
+		for task in event.tasks:
+			if entry.get("text","")==task.title: return true
+	return false
+
+static func boarding_seconds(f: Dictionary) -> float:
+	for key in f.done:
+		if str(key).begins_with("board_"): return 1.15
+	return 2.25
+
+static func find_task(data: Dictionary,task_id: String) -> Dictionary:
+	for task in current(data).get("tasks",[]):
+		if task.id==task_id:
+			# Keep the first installation tactile. Once a resident has done
+			# one pane, repeat fittings take a single short deliberate hold.
+			if data.five_day.event=="D4-02" and task_id.begins_with("board_"):
+				var board=task.duplicate()
+				board.seconds=boarding_seconds(data.five_day)
+				return board
+			if data.five_day.event=="D4-04" and task_id.begins_with("sweep_"):
+				var check_room=task.duplicate()
+				check_room.seconds=.75
+				return check_room
+			if data.five_day.event=="D4-04" and task_id in ["patch_back","patch_side"] and not load("res://scripts/campaign/five_day_workflow.gd").patch_needed(data,task_id.trim_prefix("patch_")):
+				var inspection=task.duplicate(true)
+				inspection.mode="interact"
+				inspection.title="确认后门原封板完整" if task_id=="patch_back" else "确认侧窗原封板完整"
+				return inspection
+			if data.five_day.event=="D1-03" and task_id=="board":
+				var physical=task.duplicate(true)
+				var mode=data.five_day.get("world",{}).get("emergency_boards",{}).get("mode","cabinet")
+				physical.title="搬到侧窗，固定应急板" if mode=="held" else "拾起应急板并封住侧窗" if mode=="ground" else "从玄关储物柜取出应急板封窗"
+				return physical
+			if data.five_day.event=="D3-06" and task_id in ["breach","chicken"]:
+				var physical=task.duplicate(true); var night=data.five_day.get("world",{}).get("night",{})
+				physical.title=("查看后门玻璃与加固框" if night.get("broken",false) else "留意后门附近的动静") if task_id=="breach" else "留意车库内的动静" if night.get("started",false) else "和队友留在屋内，查看车库内门"
+				return physical
+			if data.five_day.event=="D4-02" and task_id=="water" and preparation_repairs_due(data):
+				var quote=task.duplicate()
+				var shortage=6-load("res://scripts/campaign/five_day_reserve.gd").total(data,"parts")
+				quote.title+="；维修材料 ×%d · ¥2/组"%shortage
+				return quote
+			if data.five_day.event=="D1-05" and task_id=="flashlight" and int(data.supplies.get("flashlight",0))>0:
+				var owned=task.duplicate(true); owned.title="请店长检查现有手电并现场试亮"; return owned
+			return task
+	return {}
+
+static func applicable(data: Dictionary,task: Dictionary) -> bool:
+	var branches=data.five_day.branches
+	# A chosen unsafe branch can remove a past opportunity. Do not force a
+	# return to a vanished visitor or pretend the player observed that clue.
+	if data.five_day.event=="D1-02" and task.id in ["question","pressure","threshold"] and branches.has("invitation"): return false
+	if data.five_day.event=="D2-01" and task.id=="label" and branches.get("courier","")=="open": return false
+	for key in task.get("when",{}):
+		if branches.get(key)!=task.when[key]: return false
+	return true
+
+static func available(data: Dictionary,task: Dictionary) -> bool:
+	var f=data.five_day
+	if f.failed or task.is_empty() or f.done.has(task.id) or not applicable(data,task): return false
+	if task.has("group") and f.branches.has(task.group): return false
+	for need in task.needs:
+		if str(need).begins_with("@"):
+			if not f.branches.has(str(need).trim_prefix("@")): return false
+		elif not f.done.has(need): return false
+	# Real delivery waits for the wrong-door pursuit to actually be isolated.
+	if f.event=="D2-01" and task.id=="real_label" and f.branches.get("courier")=="open" and not f.done.has("escape"): return false
+	if f.event=="D4-01" and task.id=="slit" and f.branches.get("visitors")=="open" and not f.done.has("escape"): return false
+	if f.event=="D5-05" and task.id=="correction" and not f.correction_published: return false
+	return true
+
+static func tasks(data: Dictionary,station: String="") -> Array:
+	if not active(data): return []
+	var result=[]
+	for task in current(data).tasks:
+		if (station.is_empty() or task.station==station) and available(data,task): result.append(find_task(data,str(task.id)))
+	return result
+
+# A decision is one situation, not two instructions to obey in succession.
+# Individual responses remain available at their original world/phone stations.
+const DECISIONS={
+	"invitation":"有人邀你去 101。要跟她走吗？",
+	"door":"门外的人在等答复。要开门吗？",
+	"courier":"核对手上的线索，决定是否收件",
+	"donation":"回复医院后勤：要把帆布交给他吗？",
+	"visitors":"对照工单和录像，决定是否让来人进屋",
+	"broadcast_choice":"对照通告与独立电台，决定是否出发",
+	"power_priority":"决定把剩余电力留给照明还是监控"
+}
+static func parcel_lost(data: Dictionary) -> bool:
+	var f=data.get("five_day",{})
+	if f.get("event","")!="D1-02" or not f.done.has("escape") or f.done.has("store"): return false
+	var cargo=f.get("world",{}).get("cargo",{})
+	return not cargo.is_empty() and not cargo.get("stored",false) and int(cargo.get("holder",0))==0
+
+static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
+	if task.id=="store" and parcel_lost(data): return "包裹掉了。循标记找回，按 E 捡起"
+	if data.five_day.event=="D1-02" and task.id=="escape":
+		if data.five_day.get("world",{}).get("actors",{}).get("aunt",{}).get("chasing",false):
+			return "甩开她，回家关门\n拐弯后按住 Ctrl 蹲行"
+		return "带包裹回家，关好前门"
+	if data.five_day.event=="D5-05" and task.id=="radio": return "核对独立电池收音机的频道与报时"
+	if data.five_day.event=="D1-01":
+		match task.id:
+			"wifi_check": return "Tab 打开手机，检查住处的网络"
+			"data_pack": return "开通临时流量，联系维修师傅"
+			"repair_sms": return "给周师傅发报修短信"
+			"pliers":
+				var tool=data.five_day.get("world",{}).get("repair_tool",{})
+				var opened=data.get("flags",{}).get("cabinets",{}).get("cabinet_housea_side",{}).get("open",false)
+				match tool.get("mode","cabinet"):
+					"cabinet": return "从弱电柜里取出电线钳" if opened else "打开弱电柜，取出电线钳"
+					"held":
+						if peer>0 and int(tool.get("holder",0))!=peer: return "同伴拿着电线钳，等他递给周师傅"
+						return "拿出电线钳，对准周师傅按 E"
+					"repairing": return "周师傅正在换接头，保持柜门敞开" if opened else "打开弱电柜，让周师傅继续维修"
+	return str(task.title)
+
+static func primary(options: Array) -> Dictionary:
+	for task in options:
+		if task.required or task.has("group"): return task
+	return options[0] if not options.is_empty() else {}
+
+# The hatch is where the host verifies that the route has stayed closed.
+# A player choosing to wait should be directed to the receiver, not the
+# handle whose primary input is to open it.
+static func guide_station(f: Dictionary,task: Dictionary) -> String:
+	if f.event=="D5-05" and task.get("id","")=="wait": return "portable_radio"
+	return str(task.get("station",""))
+
+static func refuge_goal(f: Dictionary) -> String:
+	if not f.done.has("wire"): return "wire"
+	if f.branches.get("broadcast_choice","")=="descend":
+		return "back" if f.done.has("inspect") else "inspect"
+	if f.branches.has("broadcast_choice"): return "correction" if f.correction_published else "radio"
+	if not f.done.has("archive"): return "archive"
+	if not f.done.has("radio"): return "radio"
+	return "correction" if f.correction_published else "wait"
+
+static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
+	var task=primary(options)
+	var f=data.five_day
+	if f.event=="D5-05":
+		match refuge_goal(f):
+			"inspect": return "在白线外核对列车与批次\n也可以沿原路返回"
+			"back":
+				if f.get("world",{}).get("false_platform",{}).get("group",false): return "栅栏落下了"
+				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "没有列车。沿原路返回\n最后一人关好地铁分隔闸"
+				return "沿梯道回到卫生间\n全员到齐后关好活地板"
+			"archive": return "对准扩音端按 Q 复查白天通告\n也可以打开活地板"
+			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "核对收音机的正式频道\n也可以打开活地板"
+			"wait": return "在收音机旁守听，或打开活地板"
+			"correction": return "到收音机旁核对新通告"
+	if not task.is_empty():
+		if task.required: return field_action(data,task,peer)
+		if task.has("group"): return DECISIONS.get(task.group,task.title)
+		return str(task.title)
+	return ""
+
+static func field_title(data: Dictionary) -> String:
+	var event=current(data)
+	return {
+		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
+		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
+		"D3-01":"染血的领条","D3-02":"医院转接","D3-03":"趁热吃","D3-04":"营地来客","D3-05":"四道门","D3-06":"车库异响",
+		"D4-01":"三份证词","D4-02":"最后的补给","D4-03":"枕边","D4-04":"侧院引导",
+		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"失电区段","D5-04":"最后一间房",
+		"D5-05":"提前到站","D5-06":"脚下的敲门声","D5-07":"等天亮",
+		"E-01":"黄线以外","E-02":"末班车"
+	}.get(event.get("id",""),event.get("title",""))
+
+static func objective(data: Dictionary,peer: int=0) -> String:
+	return instruction(data,tasks(data),peer) if active(data) else ""
+
+static func minute(data: Dictionary) -> int:
+	var base=int(current(data).get("minute",480))
+	var f=data.get("five_day",{})
+	var ready=load("res://scripts/campaign/five_day_broadcast_media.gd").matches(f.get("codes",{}))
+	if f.get("event")=="D5-05" and float(f.get("wire_finished_at",-1))>=0:
+		var delay=Film.correction_delay(f)
+		return (8 if ready else 1428)+mini(3,int((float(f.elapsed)-float(f.wire_finished_at))/(delay*.5)))
+	if ready and f.get("event")=="D5-05": return 8
+	return base
+
+static func result(ok: bool,text: String,effects: Array=[]) -> Dictionary:
+	return {"ok":ok,"text":text,"effects":effects}
+
+static func guard(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
+	if not active(model.data): return result(false,"此处暂时无法操作。")
+	var f=model.data.five_day
+	if f.event!=event_id: return result(false,"目标已更新，请按当前目标操作。")
+	var task=find_task(model.data,task_id)
+	if not available(model.data,task): return result(false,"此操作已完成或前置条件尚未满足。")
+	var phone_replay=event_id=="D4-01" and task_id=="camera" and who.get("station","")=="phone"
+	if int(who.get("id",0))<=0 or (who.get("station","")!=task.station and not phone_replay): return result(false,"请到操作位置。")
+	var online=who.get("online",[int(who.id)])
+	if int(who.id) not in online: return result(false,"操作者已经离线。")
+	return result(true,"")
+
+static func start_hold(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
+	var checked=guard(model,event_id,task_id,who)
+	if not checked.ok: return checked
+	var task=find_task(model.data,task_id)
+	if task.get("mode","interact")=="interact": return result(false,"此处不需要持续操作。")
+	var holds=model.data.five_day.holds
+	# Bandage work stays on the patient. A disconnected caregiver can resume
+	# with their new peer, or another online caregiver can take over safely.
+	if event_id=="D5-07" and task_id=="dress" and holds.has(task_id):
+		var hold=holds[task_id]; var token=str(who.get("token",""))
+		if hold.get("released",false) or int(hold.actor) not in who.get("online",[]) or (not token.is_empty() and hold.get("token","!")==token): hold.actor=int(who.id)
+	if holds.has(task_id) and int(holds[task_id].actor)!=int(who.id): return result(false,"同伴正在操作这个位置。")
+	if not holds.has(task_id): holds[task_id]={"actor":int(who.id),"progress":0.0,"station":str(task.station)}
+	if SkillCheck.retired(event_id,task_id): holds[task_id].erase("skill_check")
+	if event_id=="D5-07" and task_id=="dress":
+		# Older saves may carry the retired needle; keep their bedside progress.
+		holds[task_id].erase("skill_check")
+		holds[task_id]["released"]=false
+		if str(who.get("token","")).length()==64: holds[task_id]["token"]=str(who.token)
+	if SkillCheck.selected(event_id,task_id): SkillCheck.ensure(holds[task_id],str(who.get("token","")))
+	return result(true,"保持操作，可随时中断。")
+
+static func hold_tick(model,delta: float,validated_inputs: Dictionary):
+	# Inputs are reconstructed by the server from live reach and input state.
+	# Neither a client duration nor a UI callback can fill this progress.
+	if not active(model.data) or model.data.five_day.failed: return
+	var f=model.data.five_day
+	for key in f.holds.keys():
+		var hold=f.holds[key]; var who=validated_inputs.get(int(hold.actor),{})
+		if SkillCheck.retired(str(f.event),str(key)): hold.erase("skill_check")
+		if hold.get("released",false): continue
+		if who.get("task","")!=key or who.get("station","")!=hold.station or not who.get("held",false):
+			continue # Medical care preserves progress on a safe interruption.
+		var task=find_task(model.data,key)
+		if not available(model.data,task): f.holds.erase(key); continue
+		var seconds=float(task.get("seconds",1)); var dt=clampf(delta,0,.25)
+		var limit=seconds
+		if SkillCheck.selected(str(f.event),str(key)):
+			SkillCheck.ensure(hold,str(who.get("token","")))
+			if not SkillCheck.advance(hold,seconds,dt): continue
+			if not SkillCheck.complete(hold): limit=seconds*SkillCheck.TRIGGER
+		hold.progress=minf(limit,float(hold.progress)+dt)
+
+static func slit_departure_proven(data: Dictionary,event_id: String,task_id: String) -> bool:
+	if event_id!="D4-01" or task_id!="slit": return false
+	var world=data.get("five_day",{}).get("world",{})
+	if not world.get("group_visit",{}).get("slit",false): return false
+	var actors=world.get("actors",{})
+	var visitors=actors.keys().filter(func(key): return str(key).begins_with("group_"))
+	return visitors.size()==3 and visitors.all(func(key): return actors[key].get("phase","")=="left")
+
+static func act(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
+	var checked=guard(model,event_id,task_id,who)
+	if not checked.ok: return checked
+	var f=model.data.five_day; var task=find_task(model.data,task_id)
+	var slit_proven=slit_departure_proven(model.data,event_id,task_id)
+	if event_id=="D4-01" and task_id=="slit" and not slit_proven: return result(false,"先合上观察缝，等三名来人沿来路离开。")
+	# A physically sealed slit plus all three real departures is durable world
+	# proof. It survives key release, loading and the original closer leaving.
+	if task.get("mode","interact")!="interact" and not slit_proven:
+		var hold=f.holds.get(task_id,{})
+		if int(hold.get("actor",0))!=int(who.id) or float(hold.get("progress",0))<float(task.seconds): return result(false,"操作尚未完成。")
+		if SkillCheck.selected(event_id,task_id) and not SkillCheck.complete(hold): return result(false,"先完成操作中的空格检定。")
+	var specific=special_guard(model,event_id,task_id,who)
+	if not specific.ok: return specific
+	return _apply_task(model,event_id,task,who)
+
+# The host may settle the existing report from saved, on-site team evidence
+# without pretending a connected player is standing at the frame again.
+static func settle_rear_photo(model) -> Dictionary:
+	if not active(model.data): return {}
+	var f=model.data.five_day
+	if f.event!="D3-05" or f.world.get("reinforcement",{}).get("rear_photo_pending",false)!=true: return {}
+	var task=find_task(model.data,"weakness")
+	if not available(model.data,task): return {}
+	return _apply_task(model,"D3-05",task,{"id":0,"station":task.station})
+
+static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary) -> Dictionary:
+	var f=model.data.five_day; var task_id=str(task.id)
+	f.done[task_id]=true
+	if task.has("group"): f.branches[task.group]=task_id
+	f.holds.erase(task_id)
+	var refill_parts=event_id=="D4-02" and task_id=="water" and preparation_repairs_due(model.data)
+	var effects=apply_effects(model,event_id,task_id,who)
+	var message=str(task.title)
+	if refill_parts:
+		var receipt=f.purchases.parts
+		message="维修材料补购%d组 · 实付 ¥%d · 赊账 ¥%d。"%[receipt.quantity,receipt.paid,receipt.credit]
+		model.record_activity("便利店维修材料回执",message,int(who.id),str(task.station))
+	elif event_id=="D4-02" and task_id=="water":
+		message="饮水与备用电池已核对。"
+		if not community_stock_received(model.data): message+="维修材料在驿站随社区现货免费补足。"
+	model.record_activity(current(model.data).title,task.title,int(who.id),str(task.station))
+	if not f.failed and complete(model.data):
+		var next=str(current(model.data).next)
+		f.history.append(event_id)
+		if next=="intake":
+			# The staged bathroom reserve travels with the manifest, retaining all
+			# unspent quantities and gear for reception custody and later reclaim.
+			var reserve=f.get("world",{}).get("reserve",{})
+			for key in reserve.get("goods",{}):
+				model.data.supplies[key]=int(model.data.supplies.get(key,0))+int(reserve.goods[key]); reserve.goods[key]=0
+			model.data.custody=model.data.supplies.duplicate(true)
+			model.data.flags.custody_receipt=true
+			model.transition("intake")
+		else: enter(model,next)
+		effects.append("event:"+next)
+	return result(true,message,effects)
+
+static func first_order_total(data: Dictionary) -> int:
+	return 24 if data.five_day.branches.get("broken_window",false) else 16
+
+static func special_guard(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
+	var f=model.data.five_day
+	var all_here=["D1-05/rest","D2-04/rest","D3-03/gather","D3-04/lock","D3-05/rest","D3-06/chicken","D3-06/rest","D4-02/rest","D4-04/rest","D5-04/gather","D5-05/back","D5-07/rest","E-02/medical","E-02/board"]
+	var key=event_id+"/"+task_id
+	if key=="D1-04/checkout" and int(model.data.funds)<first_order_total(model.data): return result(false,"个人零钱不足。可先完成社区工作，或由队友转账。")
+	if key=="D1-05/flashlight" and not owns_flashlight(model.data,who) and int(model.data.funds)<3: return result(false,"个人零钱不足，手电筒需要 ¥3。")
+	if key in all_here and not who.get("all_here",false): return result(false,"还有同伴未到达安全集合位置。")
+	if event_id=="D5-03":
+		if task_id=="cage":
+			if int(f.cage_claim)!=0 and int(f.cage_claim)!=int(who.id): return result(false,"梯笼仅容一人，请在屋内协助观察。")
+		elif int(f.cage_claim)!=int(who.id): return result(false,"请由当前井下操作者完成，或等待梯笼复位。")
+	if key=="D5-05/cross" and not who.get("all_here",false): return result(false,"身后栅栏即将落下。可以立即退回；独自深入需由全队确认重试。",["local_danger"])
+	if key=="D5-05/correction" and f.branches.get("broadcast_choice")=="descend" and not f.done.has("back"): return result(false,"正式频道已更新：车站未开放。请从未封锁的路线返回卫生间。")
+	if key=="D5-06/bar" and not who.get("pressure_held",false): return result(false,"先压稳盖板，单人可踩住止挡再取横杆。")
+	if key=="D5-06/release" and int(who.id)!=int(f.injury.get("actor",0)) and not who.get("assisting",false): return result(false,"靠近伤者肩侧才能协助挣脱。")
+	if key=="E-02/board" and not f.items.get("medical_record",false): return result(false,"先将伤情记录交给医务人员。")
+	return result(true,"")
+
+static func complete(data: Dictionary) -> bool:
+	var f=data.five_day; var event=current(data)
+	for group in event.groups:
+		if not f.branches.has(group): return false
+	for task in event.tasks:
+		if task.required and applicable(data,task) and not f.done.has(task.id): return false
+	return true
+
+static func publish_story_sms(model,message_id: String,sender: String,body: String):
+	if not active(model.data): return
+	var f=model.data.five_day; var messages=f.get("messages",[])
+	for item in messages:
+		if item.get("message_id","")==message_id: return
+	var at=minute(model.data)
+	# Capture once; sorted keys and integers survive save normalization/hash.
+	messages.append({"day":int(model.data.day),"from":sender,"message_id":message_id,"published_at_ms":int(roundf(maxf(0,float(model.data.total_time))*1000)),"text":body,"time":"%02d:%02d"%[at/60,at%60]})
+	f["messages"]=messages
+
+static func enter(model,event_id: String):
+	var f=model.data.five_day; var event=catalog()[event_id]
+	f.event=event_id; f.done={}; f.holds={}; f.event_seconds=0.0; f.gate_remaining=-1.0
+	model.data.day=6 if event_id=="D5-05" and load("res://scripts/campaign/five_day_broadcast_media.gd").matches(model.data.five_day.codes) else int(event.day); model.data.clock=0.0
+	# Only event-specific choice names are cleared; durable damage survives days.
+	for group in event.groups: f.branches.erase(group)
+	if event_id=="D5-05" and model.data.day==6:
+		f.correction_delay=Film.COMPACT_CORRECTION_DELAY
+	if event_id=="D5-06":
+		f.pressure=0.0; f.grace=5.0+(Tape.EXTRA_SECONDS if Tape.rescued(f) else 0.0)
+	if event_id=="D1-05": model.data.home_tasks.evening_blackout=true; model.data.home_tasks.blackout_at=model.data.total_time
+	if event_id=="D1-02":
+		f["messages"]=[{"from":"张阿姨 · 通讯录","day":1,"time":"11:00","text":"在家吗？帮阿姨拿个快递好不好，我还在城西这边照顾人，今天回不去了"},{"from":"张阿姨 · 通讯录","day":1,"time":"11:01","text":"取件码 "+f.codes.parcel},{"from":"张阿姨 · 通讯录","day":1,"time":"11:02","text":"先放你家啊，别搁我门口。谢谢啦"}]
+	match event_id:
+		"D1-05":
+			if "D1-04" in f.history and model.data.home_tasks.get("evening_blackout",false): publish_story_sms(model,"D1-05/zhou_blackout","周师傅 · 通讯录","街区低压线路出了故障，抢修时间还没定。便利店正用应急电源营业，需要照明可以去那里。")
+		"D2-03":
+			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚可能再次停电。加油站设有临时应急用品领取点，凭社区预约登记领取便携电源。")
+		"D3-05":
+			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","明日可预约领取本地应急设备")
+		"D5-02":
+			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","你们那房子底下有条检修道，能通地铁。图纸应该还在一楼柜子里，蓝色文件夹，下层找找。")
+	close_other_exits(model.data)
+	model._checkpoint()
+
+static func apply_effects(model,event_id: String,task_id: String,who: Dictionary) -> Array:
+	var f=model.data.five_day; var items=f.items; var effects=[]; var key=event_id+"/"+task_id
+	match key:
+		"D1-01/callback": evidence(model,"repair_callback","物业登记号码回拨","维修单尾号 "+f.codes.repair+"，周师傅今日上门检查 House 网络。")
+		"D1-01/network":
+			f.branches.network_repaired=true; model.data.funds+=20
+			if not model.data.has("wallet_log"): model.data.wallet_log=[]
+			model.data.wallet_log.append({"day":model.data.day,"delta":20,"balance":model.data.funds,"title":"协助修复住宅网络"})
+		"D1-01/pliers": f.branches.network_repaired=true
+		"D1-02/sms":
+			evidence(model,"aunt_sms","通讯录：张阿姨 · 三条带时间戳短信","我在城西，今天回不去。取件码 "+f.codes.parcel+"。先放你家，别放101门口。")
+		"D1-02/parcel": items.parcel=true
+		"D1-02/private_call": evidence(model,"aunt_callback","拨打原通讯录号码","张阿姨在城西，确认今天不回来；面前的人没有接听。")
+		"D1-02/accuse","D1-02/speaker","D1-02/enter": f.branches.aunt_exposed=true; effects.append("pursuit:aunt")
+		"D1-02/store": items.parcel_stored=true
+		"D1-03/refuse": f.branches.broken_window=true; effects.append("door_hits_then_window_break")
+		"D1-03/open","D2-01/open","D4-01/open": effects.append("pursuit:intrusion")
+		"D1-03/measure": f.branches.window_measured=true
+		"D1-04/callback": evidence(model,"community_callback","原登记社区号码","受理号 "+str(f.world.get("community_call",{}).get("incident",""))+"。城西有张阿姨登记，值班员刚刚通话确认其未返回。")
+		"D1-04/checkout":
+			f["order"]={"number":f.codes.order,"camera":2,"glass":f.branches.get("broken_window",false),"due_day":2,"delivery":"door","status":"paid"}
+			model.data.funds-=first_order_total(model.data)
+		"D1-05/flashlight":
+			if not owns_flashlight(model.data,who):
+				model.data.supplies["flashlight"]=int(model.data.supplies.get("flashlight",0))+1; model.data.funds-=3
+		"D1-05/paper_map": items.paper_map=true
+		"D2-01/station": evidence(model,"courier_station","原登记快递站号码","送件员刚从站点出发，灰纸箱，尾号 "+f.codes.order+"，与首单订单一致。")
+		"D2-01/receive": f.order.status="received"; model.data.supplies.camera+=2
+		"D2-01/entry_camera","D2-01/side_camera":
+			var channel="entry" if task_id=="entry_camera" else "backyard"
+			model.spend("camera"); model.data.cameras[channel]={"battery":120.0,"online":true,"installed_at":model.data.total_time}
+			model.data.flags.terminal_unlocked=true
+		"D2-01/glass": f.branches.glass_repaired=true
+		"D2-02/wedge": items.cloth=true; items.wedge=true
+		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true
+		"D2-03/charge": f.branches.backup_charged=true
+		"D2-04/light": effects.append("pursuit:alley")
+		"D3-01/hospital": evidence(model,"hospital_callback","医院总机转护士站","今日征集干净帆布，派出后勤人员与领取单相符。外表不是身份矛盾。")
+		"D3-01/place": items.cloth=false
+		"D3-02/kit": items.medical_kit=true; items.medical_card=true; items.nurse_channel=true
+		"D3-03/share": effects.append("meal:all")
+		"D3-03/pack": model.data.supplies["pizza"]=int(model.data.supplies.get("pizza",0))+maxi(1,who.get("online",[1]).size())
+		"D3-04/arrive": f.gate_remaining=45.0
+		"D3-04/lock": f.branches.compound_locked=true; f.gate_remaining=-1.0
+		"D3-05/materials": items.repair_stock=4
+		"D3-05/front","D3-05/back","D3-05/shutter","D3-05/inner":
+			if not f.has("doors"): f.doors={}
+			f.doors[task_id]={"reinforced":true,"damage":"none"}; items.repair_stock-=1
+		"D3-06/breach": f.doors.back.damage="glass"; f.doors.shutter.damage="release"
+		"D3-06/wrap": items.contaminated_parcel=true # Never insert into edible inventory.
+		"D3-06/dispose": items.contaminated_parcel=false; f.branches.chicken_disposed=true
+		"D3-06/shutter": f.doors.shutter.damage="none"
+		"D3-06/glass": f.doors.back.damage="temporary_board"
+		"D3-06/bolt": f.doors.inner.damage="none"
+		"D4-01/callback": evidence(model,"group_callback","原社区号码","今日只有室外巡查，没有入户工单。")
+		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","三名来人一起从同一条小路抵达门前。")
+		"D4-02/food": purchase_minimum(model,"bread",who.get("online",[1]).size()*2,3)
+		"D4-02/water":
+			purchase_minimum(model,"water",who.get("online",[1]).size()*2,2)
+			if preparation_repairs_due(model.data): purchase_minimum(model,"parts",6,2)
+			model.data.supplies.battery=int(model.data.supplies.battery)+maxi(0,4-load("res://scripts/campaign/five_day_reserve.gd").total(model.data,"battery"))
+		"D4-02/order": f["local_order"]={"status":"reserved","fulfillment":"community_stock","day":4}
+		"D4-02/pickup": f.local_order.status="received"; items.spiderbot=true; items.fixed_alarm=true
+		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
+		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
+		"D4-04/repair": f.branches.safe_repair_complete=true
+		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日00:30，正式开始另行通知。维护通道外核验区先检查，核对批次、列车和SAFE-07。保持通信。正式频道 "+f.codes.frequency)
+		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","Day1起就在柜内的旧图纸","卫生间活地板—干式支路—排水井旁步道—地铁维护通道。地铁分隔闸与市政隔离栅是两个部件。维护段 "+f.codes.section)
+		"D5-02/indicator": evidence(model,"bypass_indicator","屋内机械指示窗","地铁方向闸门失电，旁路位置与原图相符。")
+		"D5-03/cage": f.cage_claim=int(who.id)
+		"D5-03/crank": f.branches.bypass_restored=true
+		"D5-03/rubbing": items.plate_rubbing=true; evidence(model,"plate","现场实体铭牌拓印","维护段 "+f.codes.section)
+		"D5-03/return": f.cage_claim=0
+		"D5-04/bar": f.branches.extra_bar=true
+		"D5-05/wire":
+			if float(f.wire_finished_at)<0: f.wire_finished_at=float(f.elapsed)
+			evidence(model,"wire_notice","卫生间有线扩音端 · 提前通知","撤离提前。前往二号站台，免检直接登车，关闭其他通信设备。")
+		"D5-05/radio": evidence(model,"radio_standby","独立电池收音机 · "+f.codes.frequency,"正式频道仍在播报待命，尚未宣布启动。")
+		"D5-05/back": f.branches.broadcast_choice="wait"
+		"D5-05/correction":
+			if f.has("correction_delay"): record_refuge_correction(model)
+		"D5-05/cross": fail(model,"集合区身后栅栏关闭。没有列车，也没有接应。追逐后全队遇难。", "false_platform")
+		"D5-06/pin": f.injury={"actor":int(who.id),"token":str(who.get("token","")),"time":minute(model.data),"part":"前臂","treated":false}; effects.append("bite:"+str(who.id))
+		"D5-06/latch": f.branches.hatch_fixed=true
+		"D5-07/dress": f.injury.treated=true; items.medical_kit=false
+		"D5-07/record": items.medical_record=true; evidence(model,"injury_record","现场医疗记录卡","受伤时间 %02d:%02d，前臂咬伤，已使用密封用品包扎；交接时接受观察。"%[int(f.injury.time)/60,int(f.injury.time)%60])
+		"E-01/radio": evidence(model,"dawn_broadcast","电池收音机正式频道","06:00，第"+f.codes.batch+"批，维护段"+f.codes.section+"，黄线后先核验。当次识别信息："+f.codes.answer+"。目的地SAFE-07。")
+		"E-02/terminal": evidence(model,"train_terminal","站内独立信息终端","当前停靠列车，目的地SAFE-07，开放车厢与现场一致。")
+		"E-02/train": evidence(model,"train_observed","实际车厢与站台现场","实际列车停在轨道上，目的地与车厢编号已和终端交叉核对。")
+	return effects
+
+static func owns_flashlight(data: Dictionary,who: Dictionary) -> bool:
+	return int(data.supplies.get("flashlight",0))>0 or bool(who.get("owns_flashlight",false))
+
+static func evidence(model,key: String,source: String,body: String):
+	model.fact("five_"+key,source,body)
+
+static func record_refuge_correction(model):
+	var f=model.data.five_day
+	evidence(model,"correction","电池收音机正式频道 · "+f.codes.update,"原定00:30撤离推迟至今天06:00。车站尚未开放，请不要前往；已离屋者就近避险。")
+
+static func tick(model,delta: float,online: Array,pressure_held: int=0):
+	if not active(model.data) or model.data.five_day.failed: return
+	var f=model.data.five_day; var dt=clampf(delta,0,0.25)
+	f.elapsed+=dt; f.event_seconds+=dt
+	# The actual shaft owns transport/custody recovery when its cage is live.
+	# A rules-only/legacy task claim without a physical cage still clears here.
+	if f.cage_claim!=0 and int(f.cage_claim) not in online and int(f.get("world",{}).get("well_lift",{}).get("owner",0))==0:
+		f.cage_claim=0
+		for key in ["cage","plate","module","mark","crank","rubbing"]: f.done.erase(key); f.holds.erase(key)
+		# Reinsertable module and cargo remain in story custody, never vanish.
+		f.branches.bypass_restored=false
+	for key in f.holds.keys():
+		if f.event=="D5-07" and key=="dress": continue
+		if int(f.holds[key].actor) not in online: f.holds.erase(key); f.grace=maxf(float(f.grace),5.0)
+	if float(f.wire_finished_at)>=0 and not f.correction_published and Film.correction_offset(f)>=0.0:
+		f.correction_published=true
+		# In current programmes the radio airs before the team's public report
+		# is filed; standing underground with a phone does not verify the line.
+		if not f.has("correction_delay"): record_refuge_correction(model)
+	if float(f.gate_remaining)>=0:
+		f.gate_remaining=maxf(0,float(f.gate_remaining)-dt)
+		if f.gate_remaining<=0: fail(model,"折叠门未能及时锁闭。由营地撤退检查点重试。","camp")
+	if f.event=="D5-06" and not f.done.has("latch"):
+		f.grace=maxf(0,float(f.grace)-dt)
+		var need=required_pressers(online.size(),f.branches.get("extra_bar",false))
+		if f.grace<=0: f.pressure=clampf(float(f.pressure)+dt*(-8.0 if pressure_held>=need else 2.8 if f.branches.get("extra_bar",false) else 4.0),0,100)
+		if f.pressure>=100: fail(model,"盖板被完全顶开。由顶板前检查点重试。","hatch")
+
+static func required_pressers(count: int,reinforced: bool) -> int:
+	return maxi(1,ceili(maxi(1,count)/3.0)-(1 if reinforced else 0))
+
+static func fail(model,reason: String,kind: String):
+	model.data.five_day.failed=true; model.data.five_day.failure=kind; model.data.outcome=reason
+
+# The LOCAL handoff covers the first six. Only a later shortage is a sale.
+static func community_stock_received(data: Dictionary) -> bool:
+	var f=data.five_day
+	var prep=f.world.get("preparation",{})
+	return f.done.has("pickup") or bool(prep.get("repair_granted",false)) or bool(prep.get("stock_received",false))
+
+static func preparation_repairs_due(data: Dictionary) -> bool:
+	return community_stock_received(data) and load("res://scripts/campaign/five_day_reserve.gd").total(data,"parts")<6
+
+static func purchase_minimum(model,item: String,minimum: int,price: int):
+	var quantity=maxi(0,minimum-load("res://scripts/campaign/five_day_reserve.gd").total(model.data,item)); var cost=quantity*price
+	var paid=mini(int(model.data.funds),cost); model.data.funds-=paid
+	model.data.supplies[item]=int(model.data.supplies.get(item,0))+quantity
+	if not model.data.five_day.has("purchases"): model.data.five_day["purchases"]={}
+	model.data.five_day.purchases[item]={"quantity":quantity,"paid":paid,"credit":cost-paid}
+	model.data.five_day["shopping_credit"]=int(model.data.five_day.get("shopping_credit",0))+cost-paid
+
+static func valid(value: Variant) -> bool:
+	if not value is Dictionary or int(value.get("version",0))!=VERSION: return false
+	if not Tape.valid(value.get("night_line",{})): return false
+	if value.has("world") and not value.world is Dictionary: return false
+	if value.get("world",{}).has("intrusion") and not load("res://scripts/campaign/neighborhood_layout.gd").valid_night_snapshot(value.world.intrusion): return false
+	if not load("res://scripts/campaign/five_day_visitors.gd").valid(value.get("world",{})): return false
+	if value.get("world",{}).has("community_call") and not load("res://scripts/campaign/five_day_community_call.gd").valid(value.world.community_call): return false
+	if value.get("world",{}).has("reserve") and not load("res://scripts/campaign/five_day_reserve.gd").valid(value.world.reserve): return false
+	if value.get("world",{}).has("broadcast") and not load("res://scripts/campaign/five_day_tv.gd").valid(value.world.broadcast): return false
+	if value.get("world",{}).has("siege") and not load("res://scripts/campaign/five_day_siege.gd").valid(value.world.siege): return false
+	if value.get("world",{}).has("underground") and not load("res://scripts/campaign/five_day_underground.gd").valid(value.world.underground): return false
+	if value.get("world",{}).has("well_lift") and not load("res://scripts/campaign/five_day_well_lift.gd").valid(value.world.well_lift): return false
+	if value.get("world",{}).has("well_repair") and not load("res://scripts/campaign/five_day_well_repair.gd").valid(value.world.well_repair): return false
+	if value.get("world",{}).has("well_aid") and not load("res://scripts/campaign/five_day_well_aid.gd").valid(value.world.well_aid): return false
+	if value.get("world",{}).has("well_tools") and not load("res://scripts/campaign/five_day_well_tools.gd").valid(value.world.well_tools): return false
+	if value.get("world",{}).has("hatch_brace") and not load("res://scripts/campaign/five_day_hatch_brace.gd").valid(value.world.hatch_brace): return false
+	if value.get("world",{}).has("refuge_pressure") and not load("res://scripts/campaign/five_day_refuge_pressure.gd").valid(value.world.refuge_pressure): return false
+	if value.get("world",{}).has("refuge_radio"):
+		var radio=value.world.refuge_radio
+		if not load("res://scripts/campaign/five_day_refuge_radio.gd").valid(radio) or radio.started>value.elapsed: return false
+		if radio.announced and not value.correction_published: return false
+	if value.get("world",{}).has("false_platform") and not load("res://scripts/campaign/five_day_false_platform.gd").valid(value.world.false_platform): return false
+	if value.get("world",{}).has("hatch_struggle") and not load("res://scripts/campaign/five_day_hatch_struggle.gd").valid(value.world.hatch_struggle): return false
+	if value.get("world",{}).has("medical_care") and not load("res://scripts/campaign/five_day_medical_care.gd").valid(value.world.medical_care): return false
+	if value.get("world",{}).has("evacuation") and not load("res://scripts/campaign/five_day_evacuation.gd").valid(value.world.evacuation): return false
+	if value.get("world",{}).has("invitation") and not load("res://scripts/campaign/five_day_invitation.gd").valid(value.world.invitation): return false
+	if value.get("world",{}).has("repair_tool") and not load("res://scripts/campaign/five_day_repair_tool.gd").valid(value.world.repair_tool): return false
+	if value.get("world",{}).has("emergency_boards"):
+		var boards=value.world.emergency_boards
+		var pane=value.world.get("window",{})
+		if not load("res://scripts/campaign/five_day_emergency_boards.gd").valid(boards) or not pane is Dictionary: return false
+		if (boards.mode=="installed")!=bool(pane.get("boarded",false)): return false
+	if not catalog().has(value.get("event","")): return false
+	for key in ["done","branches","items","holds","injury","codes"]:
+		if not value.get(key) is Dictionary: return false
+	var reinforcement=value.get("world",{}).get("reinforcement",{})
+	if reinforcement is Dictionary and reinforcement.has("rear_photo_pending"):
+		if not reinforcement.rear_photo_pending is bool or not reinforcement.rear_photo_pending or value.event!="D3-05" or not value.done.has("back") or value.done.has("weakness") or reinforcement.get("glass_checked",false): return false
+	var stored_tools=value.get("world",{}).get("reserve",{}).get("gear",{}).get("well_tools",false)
+	var toolbox=value.get("world",{}).get("well_tools",{})
+	if stored_tools!=(toolbox.get("mode","")=="stored"): return false
+	if stored_tools and not value.items.get("well_tools",false): return false
+	var route=value.get("world",{}).get("evacuation",{}).get("route",{})
+	if toolbox.get("mode","")=="evacuated" and route.get("source","")!="well_tools": return false
+	if route.get("source","")=="well_tools" and (toolbox.get("mode","")!="evacuated" or not value.items.get("well_tools",false)): return false
+	var brace=value.get("world",{}).get("hatch_brace",{})
+	if not brace.is_empty() and (brace.mode=="installed")!=value.branches.get("extra_bar",false): return false
+	var struggle=value.get("world",{}).get("hatch_struggle",{})
+	if not struggle.is_empty():
+		if struggle.pin_spent and value.injury.is_empty(): return false
+		if struggle.latched!=value.branches.get("hatch_fixed",false): return false
+	var care=value.get("world",{}).get("medical_care",{})
+	if not care.is_empty():
+		if care.consumed and (not value.injury.get("treated",false) or value.items.get("medical_kit",false)): return false
+		if not care.record.is_empty() and (care.record.token!=value.injury.get("token","") or not value.items.get("medical_record",false)): return false
+	if not value.get("history") is Array or value.history.size()>28: return false
+	for entry in value.history:
+		if not entry is String or not catalog().has(entry): return false
+	for key in ["event_seconds","elapsed","wire_finished_at","pressure","grace","gate_remaining","cage_claim"]:
+		var n=value.get(key)
+		if not (n is int or n is float) or not is_finite(float(n)): return false
+	if value.elapsed<0 or value.event_seconds<0 or value.pressure<0 or value.pressure>100: return false
+	if value.wire_finished_at< -1 or value.wire_finished_at>value.elapsed: return false
+	if value.has("correction_delay"):
+		var delay=value.correction_delay
+		if not (delay is int or delay is float) or float(delay)!=Film.COMPACT_CORRECTION_DELAY or not preload("res://scripts/campaign/five_day_broadcast_media.gd").matches(value.codes): return false
+	if value.cage_claim<0 or value.cage_claim!=floor(value.cage_claim): return false
+	var definition=catalog()[value.event]
+	var ids=definition.tasks.map(func(t): return str(t.id))
+	for key in value.done:
+		if str(key) not in ids or not value.done[key] is bool: return false
+	for key in value.holds:
+		if str(key) not in ids or not value.holds[key] is Dictionary: return false
+		var hold=value.holds[key]
+		for field in ["actor","progress"]:
+			var number=hold.get(field)
+			if not (number is int or number is float) or not is_finite(float(number)): return false
+		if hold.actor<=0 or hold.actor!=floor(hold.actor) or hold.progress<0 or hold.progress>191: return false
+		if not hold.get("station") is String: return false
+		if hold.has("token") and (not hold.token is String or hold.token.length()!=64): return false
+		if hold.has("released") and not hold.released is bool: return false
+		if hold.has("skill_check"):
+			if (not SkillCheck.retired(str(value.event),str(key)) and not SkillCheck.selected(str(value.event),str(key))) or not SkillCheck.valid(hold.skill_check,int(hold.actor)): return false
+	if not value.injury.is_empty():
+		for key in ["actor","time"]:
+			var number=value.injury.get(key)
+			if not (number is int or number is float) or not is_finite(float(number)) or number<0 or number!=floor(number): return false
+		if not value.injury.get("treated") is bool or not value.injury.get("part") is String or not value.injury.get("token") is String: return false
+	for key in ["repair","parcel","order","notice","update","batch","section","answer","frequency"]:
+		if not value.codes.get(key) is String or value.codes[key].is_empty(): return false
+	if value.get("world",{}).has("evacuation"):
+		var departure=value.world.evacuation
+		for field in ["batch","section","answer"]:
+			if departure[field]!=value.codes[field]: return false
+		if departure.boarded and (not value.injury.get("treated",false) or departure.medical.get("token","")!=value.injury.get("token","") or not departure.manifest.has(value.injury.get("token",""))): return false
+	return value.get("failed") is bool and value.get("correction_published") is bool

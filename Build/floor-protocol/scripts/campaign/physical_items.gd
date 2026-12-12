@@ -1,0 +1,395 @@
+extends RefCounted
+## Custody adapters share the existing quest objects; loose items use saved token bags.
+const CatalogPath="res://scripts/campaign/item_catalog.gd"
+const TITLES={"evac_toolbox":"撤离工具箱","clinic_crate":"密封医疗用品箱","repair_pliers":"电线钳","window_boards":"应急板束","well_bypass":"低压旁路模块","well_toolbox":"侧院工具箱","hatch_brace":"备用横杆","hatch_bar":"最终横杆","contaminated_parcel":"封好的污染包","cloth":"干净帆布","laundry_ticket":"4号取衣票","dirty_sheet":"待洗外套","paper_map":"纸质地图","portable_power":"便携电源","tester":"测电笔","strap":"固定带","wedge":"门楔","medical_kit":"密封医疗包","medical_card":"医疗记录卡","medical_record":"已填写伤情记录","blueprint":"旧检修图纸","plate_rubbing":"铭牌拓印","repair_stock":"四门固定配件","alley_module":"备用线路模块","replacement_glass":"替换玻璃","fixed_alarm":"固定警报器","care_kit":"床边医疗包","care_dressing":"密封敷料","care_water":"床边饮水","dirty_canvas":"污染帆布"}
+const ASSETS={"evac_toolbox":"well_toolbox","clinic_crate":"insulated_box","dirty_laundry":"canvas","clean_laundry":"canvas","cloth":"canvas","dirty_sheet":"canvas","dirty_canvas":"canvas","laundry_ticket":"medical_card","paper_map":"blue_folder","portable_power":"portable_power","tester":"power_tester","strap":"fixed_strap","wedge":"door_wedge","medical_kit":"medical_kit","medical_card":"medical_card","medical_record":"medical_card","blueprint":"blue_folder","plate_rubbing":"blue_folder","repair_stock":"frame_bolt","alley_module":"bypass_module","replacement_glass":"replacement_glass","fixed_alarm":"fixed_alarm","well_toolbox":"well_toolbox","hatch_brace":"hatch_brace_pipe","hatch_bar":"hatch_brace_pipe","care_kit":"medical_kit","care_dressing":"sealed_dressing","care_water":"water","contaminated_parcel":"insulated_box"}
+const PICKUPS={"D1-02/parcel":"parcel","D1-05/flashlight":"flashlight","D3-03/pack":"pizza","D4-02/food":"bread"}
+const GRANTS={"D1-02/parcel":{},"D1-05/flashlight":{},"D3-03/pack":{},"D4-02/food":{},"D1-05/paper_map":{"paper_map":1},"D2-01/receive":{"replacement_glass":1},"D2-02/ticket":{"laundry_ticket":1,"dirty_sheet":1},"D2-02/cloth":{"cloth":1},"D2-02/wedge":{"wedge":2},"D2-03/power":{"portable_power":1,"tester":1,"strap":1,"alley_module":1},"D3-02/cargo":{"clinic_crate":1},"D3-02/kit":{"medical_kit":1,"medical_card":1},"D3-05/materials":{"repair_stock":4},"D4-02/pickup":{"fixed_alarm":1},"D5-02/folder":{"blueprint":1},"D5-03/rubbing":{"plate_rubbing":1},"D5-07/record":{"medical_record":1}}
+const REQUIRED={"D2-01/entry_camera":"camera","D2-01/side_camera":"camera","D4-04/repair_shutter":"parts","D4-04/repair_inner":"parts","D1-03/board":"window_boards","D5-03/module":"well_bypass","D1-02/store":"parcel","D2-01/glass":"replacement_glass","D2-02/load":"dirty_sheet","D2-04/module":"alley_module","D2-04/wedge":"wedge","D2-03/charge":"portable_power","D3-01/place":"cloth","D3-02/trolley":"clinic_crate","D3-05/front_fit":"repair_stock","D3-05/back_fit":"repair_stock","D3-05/shutter_fit":"repair_stock","D3-05/inner_fit":"repair_stock","D3-06/dispose":"contaminated_parcel","D4-02/power":"portable_power","D4-02/alarm":"fixed_alarm","D5-04/bar":"hatch_brace","D5-06/pin":"hatch_bar","E-02/route":"blueprint","E-02/medical":"medical_record"}
+const CONSUME=["D2-01/glass","D2-02/load","D2-04/module","D2-04/wedge","D3-01/place","D3-02/trolley","D3-05/front_fit","D3-05/back_fit","D3-05/shutter_fit","D3-05/inner_fit","D4-02/power","D4-02/alarm","E-02/medical"]
+const CARE={"medical_kit":"care_kit","dressing":"care_dressing","water":"care_water","dirty_canvas":"dirty_canvas"}
+static func grants(view: Dictionary,path: String) -> Dictionary:
+	# The paid order owns this optional line in presentation, handoff and
+	# flag-only save migration. The receipt itself still grants two cameras.
+	if path=="D2-01/receive" and not view.get("five_day",{}).get("order",{}).get("glass",false): return {}
+	if path=="D4-02/pickup":
+		# A new bedroom reopens collection for cameras, not another fixed
+		# alarm. Check both the installed unit and saved custody (even offline).
+		var preparation=view.get("five_day",{}).get("world",{}).get("preparation",{})
+		if preparation.get("alarm_tested",false): return {}
+		for inventory in view.get("physical_items",{}).get("bags",{}).values():
+			if int(inventory.get("fixed_alarm",0))>0: return {}
+	if path=="D5-03/rubbing":
+		# A legacy interrupted repair may have cleared its task flag but
+		# retained the original rubbing in another member's saved custody.
+		var reserve=view.get("five_day",{}).get("world",{}).get("reserve",{}).get("gear",{})
+		if reserve.get("plate_rubbing",false): return {}
+		for inventory in view.get("physical_items",{}).get("bags",{}).values():
+			if int(inventory.get("plate_rubbing",0))>0: return {}
+	return GRANTS.get(path,{})
+static func bag(data: Dictionary,token: String) -> Dictionary:
+	if not data.has("physical_items"): data.physical_items={"bags":{},"members":{}}
+	if not data.physical_items.bags.has(token): data.physical_items.bags[token]={}
+	return data.physical_items.bags[token]
+static func sources(w):
+	if not is_instance_valid(w.root): return
+	var event=str(w.c.public.five_day.event)
+	var shown={}; var library=null
+	for path in GRANTS:
+		if path.get_slice("/",0)!=event or path in ["D3-02/cargo","D3-02/kit","D5-07/record"]: continue
+		var task=w.Rules.find_task(w.c.public,path.get_slice("/",1))
+		if task.is_empty() or not w.Rules.available(w.c.public,task): continue
+		var target=w.station_target(str(task.station))
+		if not is_instance_valid(target): continue
+		var index=0
+		for item in ([PICKUPS[path]] if PICKUPS.has(path) else grants(w.c.public,path).keys()):
+			var name=path+"/"+item; var node=w.physical_sources.get(name)
+			if not is_instance_valid(node):
+				if library==null: library=load("res://scripts/asset_library.gd").new()
+				node=load("res://scripts/held_prop_factory.gd").create(item,library); w.root.add_child(node); w.physical_sources[name]=node
+			var at=target.global_position+Vector3((index-.5)*.22,.035,.035)
+			if node.global_position!=at: node.global_position=at
+			shown[node]=true
+			if not node.visible: node.show()
+			index+=1
+	# Preserve event/availability transitions without hiding and showing the
+	# same complete prop hierarchy on every settled presentation frame.
+	for node in w.physical_sources.values():
+		if is_instance_valid(node) and node.visible and not shown.has(node): node.hide()
+static func owned(view: Dictionary,id: int) -> Dictionary:
+	var state=view.get("physical_items",{}); var token=str(state.get("members",{}).get(str(id),""))
+	var out=state.get("bags",{}).get(token,{}).duplicate()
+	var robot=view.get("spiderbot",{})
+	if robot.get("owned",false) and robot.get("packed",false) and robot.get("inventory_holder","")==token and not token.is_empty(): out.spiderbot=1
+	var phone=view.get("phone_profiles",{}).get(token,{})
+	if int(phone.get("bank_uses",0))>0 or phone.get("source","")=="bank" or (not view.has("phone_profiles") and state.get("charged_banks",{}).get(str(id),false)): out.powerbank=int(out.get("powerbank",0))+1
+	var world=view.get("five_day",{}).get("world",{})
+	for spec in [["repair_tool","held","repair_pliers"],["emergency_boards","held","window_boards"],["well_tools","taken","well_toolbox"],["hatch_brace","carried","hatch_brace"]]:
+		var row=world.get(spec[0],{})
+		if row.get("mode","")==spec[1] and int(row.get("holder",0))==id: out[spec[2]]=1
+	var cargo=world.get("cargo",{}) if view.has("five_day") else view.get("cargo",{})
+	if int(cargo.get("holder",0))==id and not cargo.get("stored",false): out["parcel" if cargo.get("item","parcel")!="water" else "water_cargo"]=1
+	var night=world.get("night",{})
+	if int(night.get("carrier",0))==id and night.get("wrapped",false) and not night.get("disposed",false): out.contaminated_parcel=1
+	var bar=world.get("hatch_struggle",{})
+	if bar.get("bar","")=="carried" and int(bar.get("holder",0))==id: out.hatch_bar=1
+	var well=world.get("well_repair",{}); var lift=world.get("well_lift",{})
+	if int(well.get("holder",lift.get("owner",0)))==id and int(well.get("selected",0))>0 and not well.get("inserted",false): out.well_bypass=1
+	for item in world.get("medical_care",{}).get("supplies",{}):
+		var row=world.medical_care.supplies[item]
+		if row.get("mode","")=="held" and row.get("holder","")==token and not token.is_empty(): out[CARE[item]]=1
+	var evacuation=world.get("evacuation",{}).get("route",{}).get("cargo",{})
+	if evacuation.get("mode","")=="held" and evacuation.get("holder","")==token and not token.is_empty():
+		out.evac_toolbox=1
+		for document in ["blueprint","plate_rubbing","medical_card"]:
+			if world.get("reserve",{}).get("gear",{}).get(document,false): out[document]=1
+	return out
+static func reconcile(c,actor: int=0):
+	if not c.game.authority or c.member_tokens.is_empty(): return
+	var token=str(c.member_tokens.get(actor,c.member_tokens.values()[0])); var data=c.model.data
+	if actor==0 and not c.model.wallet_actor.is_empty(): token=c.model.wallet_actor
+	var inventory=bag(data,token); var ledger=data.physical_items
+	var robot=data.get("spiderbot",{})
+	if robot.get("owned",false) and robot.get("packed",false) and str(robot.get("inventory_holder","")).is_empty(): robot.inventory_holder=token
+	ledger.members={}
+	ledger.charged_banks={}
+	for id in c.member_tokens:
+		ledger.members[str(id)]=str(c.member_tokens[id]); bag(data,str(c.member_tokens[id]))
+		var phone=data.get("phone_profiles",{}).get(str(c.member_tokens[id]),{})
+		ledger.charged_banks[str(id)]=int(phone.get("bank_uses",0))>0 or phone.get("source","")=="bank"
+	# Quantities remain compatible with existing storage and quest spending.
+	# Every change to shared totals is assigned to the actual transaction actor.
+	for key in data.get("supplies",{}):
+		var total=0
+		for items in ledger.bags.values(): total+=int(items.get(key,0))
+		var delta=int(data.supplies[key])-total
+		if delta>0: inventory[key]=int(inventory.get(key,0))+delta
+		elif delta<0:
+			var remaining=-delta
+			for owner in [token]+ledger.bags.keys().filter(func(x): return x!=token):
+				var items=ledger.bags[owner]; var take=mini(remaining,int(items.get(key,0))); items[key]=int(items.get(key,0))-take; remaining-=take
+	# Migrate already acquired flag-only objects once, without duplicating them.
+	if not ledger.has("migrated"):
+		ledger.migrated=true
+		for key in ["paper_map","cloth","portable_power","tester","strap","wedge","medical_kit","medical_card","blueprint","plate_rubbing","medical_record","fixed_alarm"]:
+			var five=data.get("five_day",{}); var world=five.get("world",{})
+			var stored=world.get("reserve",{}).get("gear",{}).get(key,false)
+			var installed=(key=="portable_power" and world.get("preparation",{}).get("backup_connected",false)) or (key=="fixed_alarm" and world.get("preparation",{}).get("alarm_tested",false))
+			if five.get("items",{}).get(key,false) and not stored and not installed: inventory[key]=1
+		var stock=int(data.get("five_day",{}).get("items",{}).get("repair_stock",0))
+		if stock>0: inventory.repair_stock=stock
+		var five=data.get("five_day",{}); var world=five.get("world",{})
+		if five.get("order",{}).get("status","")=="received" and grants(data,"D2-01/receive").has("replacement_glass") and not five.get("branches",{}).get("glass_repaired",false): inventory.replacement_glass=1
+		if five.get("event","")=="D2-02" and five.get("done",{}).has("ticket") and not five.done.has("load"): inventory.laundry_ticket=1; inventory.dirty_sheet=1
+		if world.get("clinic",{}).get("collected",false) and not world.clinic.get("delivered",false) and not world.clinic.get("crate_loaded",false): inventory.clinic_crate=1
+		for key in data.get("flags",{}):
+			if key.ends_with("_key") and data.flags[key]: inventory[key]=1
+		var laundry=data.get("neighbor_jobs",{}).get("laundry",{})
+		if not laundry.get("paid",false):
+			if laundry.get("completed",[]).size()==1: inventory.dirty_laundry=1
+			if laundry.get("completed",[]).size()==3: inventory.clean_laundry=1
+		if data.get("flags",{}).get("radio_location","")=="packed": inventory.radio=1
+	# One story crate is either carried, loaded or delivered. Repair old saves
+	# which already persisted a duplicate before the migration guard existed.
+	var clinic_state=data.get("five_day",{}).get("world",{}).get("clinic",{})
+	if clinic_state.get("crate_loaded",false) or clinic_state.get("delivered",false):
+		for carried in ledger.bags.values():
+			if carried.has("clinic_crate"): carried.clinic_crate=0
+static func live(p) -> bool:
+	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and not p.captured
+static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
+	if not live(p) or not is_instance_valid(target): return false
+	var eye=p.global_position+Vector3.UP*(1.1 if p.crouching else 1.64)
+	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
+	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*range_limit,13); query.collide_with_areas=true; query.exclude=[p.get_rid()]
+	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
+	# The cabinet's broad UI volume spans its open mouth. Ignore only that
+	# interaction area, retaining every solid leaf, shelf and wall in the ray.
+	if not hit.is_empty() and hit.collider is Area3D and target.has_meta("cabinet_proxy") and hit.collider.get_meta("campaign_target","")==target.get_meta("cabinet_proxy"):
+		var excluded=query.exclude; excluded.append(hit.collider.get_rid()); query.exclude=excluded
+		hit=p.get_world_3d().direct_space_state.intersect_ray(query)
+	# Match Chapter.query_aim for precise story props behind the original bath
+	# and radio areas. Only the three care stock props may also pass through
+	# the reserve area, and only during D5-07. Solids and other areas remain.
+	var target_key=str(target.get_meta("campaign_target",""))
+	if target_key.begins_with("five_") and p.get("game")!=null and p.game.get("campaign")!=null:
+		var view=p.game.campaign.public
+		var care=view.get("five_day",{})
+		if view.get("stage","")=="home" and int(care.get("version",0))==2:
+			var care_stock=care.get("event","")=="D5-07"
+			for _layer in (3 if care_stock else 2):
+				if hit.is_empty() or not hit.collider is Area3D or hit.collider==target or target.is_ancestor_of(hit.collider): break
+				var broad_key=str(hit.collider.get_meta("campaign_target",""))
+				if broad_key not in ["bath","pipe"] and not (care_stock and broad_key=="five_lower_stock" and target_key in ["five_care_kit","five_care_dressing","five_care_water"]): break
+				var excluded=query.exclude; excluded.append(hit.collider.get_rid()); query.exclude=excluded
+				hit=p.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty(): return false
+	var collider=hit.collider
+	return collider==target or target.is_ancestor_of(collider) or collider.get_meta("campaign_target","")==target.get_meta("campaign_target","!")
+static func held(c,id: int,key: String) -> bool:
+	var p=c.game.players.get(id)
+	return live(p) and not p.inventory.bag_open and not p.monitor and p.inventory.equipped==key and int(owned(c.model.data,id).get(key,0))>0 and not p.inventory.busy(p)
+static func task_guard(w,event: String,task: String,id: int) -> String:
+	var key=REQUIRED.get(event+"/"+task,"")
+	if event+"/"+task=="D5-07/comfort":
+		if w.c.model.data.five_day.world.get("medical_care",{}).get("comfort_method","water")=="position": return ""
+		key="care_water"
+	if event+"/"+task=="D5-07/record":
+		var data=w.c.model.data; var card=int(owned(data,id).get("medical_card",0))
+		for token in data.get("physical_items",{}).get("bags",{}):
+			if token!=str(w.c.member_tokens.get(id,"")) and int(data.physical_items.bags[token].get("medical_card",0))>0: return "原医疗卡在队友背包里，请先交回后填写。"
+		if not held(w.c,id,"medical_card"): return "先从背包或储备区取出原医疗卡，拿在手里对准记录处按 E。"
+	if event+"/"+task=="D3-02/trolley":
+		if not w.c.model.data.five_day.world.get("clinic",{}).get("crate_loaded",false): return "先拿出密封医疗箱，对准用品车按 E 放上车，再握住把手推车。"
+		return ""
+	var job=w.Rules.find_task(w.c.model.data,task)
+	if key.is_empty():
+		if GRANTS.has(event+"/"+task) and not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station",""))),4.6): return "对准实际物品 / 领取处，靠近后按 E 领取。"
+		return ""
+	if not held(w.c,id,key): return "从背包选中「"+load(CatalogPath).title(key)+"」，拿稳后对准交接处按 E。"
+	if not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station",""))),4.6): return "对准实际交接处，靠近后按 E。"
+	return ""
+static func effect(w,event: String,task: String,id: int):
+	var c=w.c; var token=str(c.member_tokens.get(id,"")); var inventory=bag(c.model.data,token); var path=event+"/"+task
+	if GRANTS.has(path):
+		var received=grants(c.model.data,path)
+		for key in received: inventory[key]=int(inventory.get(key,0))+int(received[key])
+	if path in CONSUME and path!="D3-02/trolley":
+		var key=REQUIRED[path]; inventory[key]=maxi(0,int(inventory.get(key,0))-1)
+	if path=="D2-02/load": inventory.laundry_ticket=0
+	if path=="D4-02/power": w.preparation.reserve.state().gear.portable_power=true
+	if path=="D5-07/record":
+		inventory.medical_card=0
+		w.preparation.reserve.state().gear.erase("medical_card")
+	reconcile(c,id)
+	# Installing or handing over the last copy empties the hand. Never
+	# discard a surviving stack or another item selected during a team job.
+	if REQUIRED.has(path):
+		var item=REQUIRED[path]; var player=c.game.players.get(id)
+		if is_instance_valid(player) and player.inventory.equipped==item and int(owned(c.model.data,id).get(item,0))==0:
+			player.inventory.equipped="none"
+static func peer_target(c,p) -> int:
+	if not live(p): return 0
+	var eye=p.camera.global_position if p.local else p.global_position+Vector3.UP*(1.1 if p.crouching else 1.64)
+	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
+	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*2.5,15); query.collide_with_areas=true; query.exclude=[p.get_rid()]
+	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
+	if hit.is_empty(): return 0
+	for id in c.game.players:
+		var other=c.game.players[id]
+		if other!=p and live(other) and (hit.collider==other or other.is_ancestor_of(hit.collider)): return int(id)
+	return 0
+static func transfer(c,id: int,to: int,key: String) -> bool:
+	if not c.game.authority or id==to or key in ["none","phone"] or not c.member_tokens.has(id) or not c.member_tokens.has(to): return false
+	var p=c.game.players.get(id); var other=c.game.players.get(to)
+	if not live(other) or not held(c,id,key) or peer_target(c,p)!=to: return false
+	var world=c.model.data.get("five_day",{}).get("world",{})
+	var row={}; var field="holder"; var token_field="token"; var moved_bank=false
+	match key:
+		"spiderbot":
+			row=c.model.data.get("spiderbot",{})
+			if not row.get("packed",false) or row.get("inventory_holder","")!=str(c.member_tokens[id]): return false
+			row.inventory_holder=str(c.member_tokens[to]); field=""
+		"repair_pliers": row=world.get("repair_tool",{})
+		"window_boards": row=world.get("emergency_boards",{})
+		"well_toolbox": row=world.get("well_tools",{})
+		"hatch_brace": row=world.get("hatch_brace",{})
+		"hatch_bar": row=world.get("hatch_struggle",{})
+		"parcel","water_cargo": row=world.get("cargo",{}) if c.model.data.has("five_day") else c.model.data.get("cargo",{})
+		"contaminated_parcel": row=world.get("night",{}); field="carrier"; token_field=""
+		"well_bypass": row=world.get("well_repair",{})
+		"evac_toolbox":
+			row=world.get("evacuation",{}).get("route",{}).get("cargo",{})
+			if row.get("holder","")!=str(c.member_tokens[id]) or owned(c.model.data,to).get("evac_toolbox",0)>0 or other.carrying_cargo(): return false
+			row.holder=str(c.member_tokens[to]); field=""
+		"care_kit","care_dressing","care_water","dirty_canvas":
+			row=world.get("medical_care",{}).get("supplies",{}).get(CARE.find_key(key),{})
+			if row.get("holder","")!=str(c.member_tokens[id]): return false
+			if not c.five_day.medical_care.supplies.carried(str(c.member_tokens[to])).is_empty(): return false
+			row.holder=str(c.member_tokens[to]); field=""
+	if not row.is_empty() and not field.is_empty():
+		if int(row.get(field,0))!=id or int(owned(c.model.data,to).get(key,0))>0 or other.carrying_cargo(): return false
+		if not token_field.is_empty() and row.get(token_field,"")!=str(c.member_tokens[id]): return false
+		row[field]=to
+		if not token_field.is_empty(): row[token_field]=str(c.member_tokens[to])
+	elif row.is_empty():
+		var from=bag(c.model.data,str(c.member_tokens[id])); var destination=bag(c.model.data,str(c.member_tokens[to]))
+		if int(from.get(key,0))<1:
+			if key=="powerbank":
+				var source=c.phone_power.ensure(id); var receiver=c.phone_power.ensure(to)
+				if source.get("source","")=="bank" or int(source.get("bank_uses",0))<=0 or int(receiver.get("bank_uses",0))>0 or receiver.get("source","")=="bank": return false
+				receiver.bank_uses=source.bank_uses; source.bank_uses=0; moved_bank=true
+				c.phone_power.publish()
+			elif key in ["blueprint","plate_rubbing","medical_card"] and owned(c.model.data,id).get("evac_toolbox",0)>0 and world.get("reserve",{}).get("gear",{}).get(key,false): world.reserve.gear.erase(key)
+			else: return false
+		else: from[key]-=1
+		if not moved_bank: destination[key]=int(destination.get(key,0))+1
+	# Receiving never equips automatically. Old held-work ownership is released.
+	p.inventory.equipped="none"; p.inventory.begin(p,"interact")
+	if c.model.data.has("five_day"):
+		for task in c.model.data.five_day.holds.keys():
+			if int(c.model.data.five_day.holds[task].get("actor",0))==id: c.model.data.five_day.holds.erase(task)
+	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
+	c.send_message(id,"已递出："+load(CatalogPath).title(key),"activity"); c.send_message(to,"收到："+load(CatalogPath).title(key)+" · 从背包选中后拿出。","activity")
+	return true
+static func input(c,event: InputEvent) -> bool:
+	if not c.active or c.failure or c.paused or c.game.ui_block or not c.actions.talking.is_empty() or not c.game.pointer.gameplay(): return false
+	if not event is InputEventKey or not event.pressed or event.echo: return false
+	if (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_E: return false
+	var p=c.game.local_player; var to=peer_target(c,p)
+	if to>0:
+		c.request("physical_give",p.inventory.equipped,str(to)); return true
+	var legacy=legacy_action(c,c.aim())
+	if not legacy.is_empty(): c.request(legacy[0],legacy[1],c.aim()); return true
+	if not c.five_day.enabled(): return false
+	var aimed_key=c.aim(); var w=c.five_day; var task=w.interaction.primary(aimed_key)
+	if aimed_key=="five_lower_stock":
+		var selected=str(c.get_meta("physical_pickup",""))
+		if not selected.is_empty(): c.remove_meta("physical_pickup"); c.request("physical_reserve",selected,aimed_key); return true
+		var item=p.inventory.equipped; var reserve=w.preparation.reserve
+		var gear="well_tools" if item=="well_toolbox" else item
+		# A completed deposit can leave its old selection equipped. Only an
+		# actually owned item may take E away from the current storage task.
+		if int(owned(c.public,p.peer_id).get(item,0))>0:
+			if gear in reserve.gear_names(): c.request("physical_reserve","gear_put:"+gear,aimed_key); return true
+			if item=="radio": c.request("physical_reserve","radio",aimed_key); return true
+			if item in reserve.GOODS: c.request("physical_reserve","put:"+item,aimed_key); return true
+	if task.is_empty(): return false
+	var path=str(c.public.five_day.event)+"/"+str(task.id)
+	if path=="D3-02/trolley" and not c.public.five_day.world.get("clinic",{}).get("crate_loaded",false): c.request("physical_clinic_load","",str(task.station)); return true
+	if not GRANTS.has(path) and not REQUIRED.has(path): return false
+	if task.id in ["entry_camera","side_camera"]: return false
+	if task.mode=="hold": return false
+	c.request("five_act",path,str(task.station)); return true
+static func hint(c) -> String:
+	var p=c.game.local_player
+	if not is_instance_valid(p): return ""
+	var to=peer_target(c,p)
+	if to>0: return "[ E ] 递给队友："+load(CatalogPath).title(p.inventory.equipped) if p.inventory.equipped!="none" else "从背包选中物品，拿出后对准队友按 E"
+	# This is read-only HUD work. Reuse the same camera-pose query as the
+	# prompt, rather than scanning every district target a second time.
+	if not legacy_action(c,c.presentation_aim()).is_empty(): return "[ E ] 领取 / 交接实体物品 · 递出前从背包选中拿出"
+	return ""
+static func legacy_action(c,station: String) -> Array:
+	var base=c.Layout.base_key(station)
+	if base=="spiderbot" and not c.public.get("spiderbot",{}).get("packed",false): return ["spider","pack"]
+	if base=="spider_dock" and c.public.get("spiderbot",{}).get("packed",false) and c.game.local_player.inventory.equipped=="spiderbot": return ["spider","dock"]
+	if base=="portable_radio" and c.Domestic.radio_location(c.public,c.Layout.house_for_key(station))=="living": return ["radio","pickup"]
+	if base=="pipe":
+		var location=c.Domestic.radio_location(c.public,c.Layout.house_for_key(station))
+		if location=="packed": return ["radio","place"]
+		if location=="bathroom" and c.public.stage=="home":
+			var story=c.public.get("five_day",{})
+			if c.five_day.enabled() and (story.get("event","")=="D5-05" or story.get("event","")=="E-01" and not story.get("done",{}).has("radio")): return []
+			return ["radio","pack"]
+	if c.five_day.enabled(): return []
+	if base.begins_with("neighbor_"):
+		var index=int(base.trim_prefix("neighbor_"))
+		if index>=0 and index<c.State.NEIGHBOR_REQUESTS.size() and not c.public.flags.get("help_"+str(index),false) and c.game.local_player.inventory.equipped==c.State.NEIGHBOR_REQUESTS[index][2]: return ["help",str(index)]
+	var parsed=c.State.Jobs.parse_target(station)
+	if not parsed.is_empty(): return ["job_work",station]
+	for key in c.State.Jobs.JOBS:
+		var job=c.State.Jobs.JOBS[key]
+		if station==job.giver and c.State.Jobs.available(c.public,key) and not c.State.Jobs.done(c.public,key): return ["job_visit",key]
+	var civic=c.State.Civic.parse_target(station)
+	if not civic.is_empty() and c.State.Civic.JOBS[civic[0]].mode=="carry": return ["civic_work",station]
+	for key in c.State.Civic.JOBS:
+		if station==c.State.Civic.JOBS[key].giver and c.State.Civic.open(c.public) and not c.State.Civic.state(c.public,key).get("paid",false): return ["civic_visit",key]
+	return []
+static func legacy_guard(c,id: int,action: String,value: String,station: String) -> String:
+	var key=""
+	if action=="help" and value.is_valid_int() and int(value)>=0 and int(value)<c.State.NEIGHBOR_REQUESTS.size(): key=c.State.NEIGHBOR_REQUESTS[int(value)][2]
+	if action=="home_delivery": key="parcel"
+	if action in ["home_unload","home_donate"]: key="water_cargo"
+	if action=="civic_work":
+		var parsed=c.State.Civic.parse_target(value)
+		if not parsed.is_empty() and parsed[1]==1 and c.State.Civic.JOBS[parsed[0]].mode=="carry": key="parcel"
+	if action=="job_work" and value=="job_laundry_1": key="dirty_laundry"
+	if action=="job_visit" and value=="laundry" and c.model.data.get("neighbor_jobs",{}).get("laundry",{}).get("completed",[]).size()==3: key="clean_laundry"
+	if action=="radio" and value=="place": key="radio"
+	if key.is_empty():
+		if action in ["home_parcel","home_water","home_pickup","job_visit","job_work","civic_visit","civic_work","radio"] and not aimed(c.game.players.get(id),c.targets.get(station),4.6): return "对准实际物品或交接人，靠近后按 E。"
+		return ""
+	if not held(c,id,key) or not aimed(c.game.players.get(id),c.targets.get(station),4.6): return "从背包选中「"+load(CatalogPath).title(key)+"」，对准实际交接处按 E。"
+	return ""
+static func legacy_effect(c,id: int,before: Dictionary):
+	if not c.member_tokens.has(id): return
+	var inventory=bag(c.model.data,str(c.member_tokens[id])); var flags=c.model.data.get("flags",{})
+	for key in flags:
+		if key.ends_with("_key") and flags[key] and not before.get("flags",{}).get(key,false): inventory[key]=1
+	if flags.get("radio_location","")!=before.get("flags",{}).get("radio_location",""):
+		inventory.radio=1 if flags.get("radio_location","")=="packed" else 0
+	var old=before.get("neighbor_jobs",{}).get("laundry",{}); var next=c.model.data.get("neighbor_jobs",{}).get("laundry",{})
+	var steps=next.get("completed",[]).size()
+	if steps!=old.get("completed",[]).size():
+		inventory.dirty_laundry=1 if steps==1 else 0; inventory.clean_laundry=1 if steps==3 else 0
+	if next.get("paid",false): inventory.clean_laundry=0
+static func facility_give(p,key: String) -> bool:
+	if not live(p) or p.inventory.equipped!=key or p.inventory.busy(p) or p.inventory.bag_open or p.monitor: return false
+	var c=p.game.campaign; var to=peer_target(c,p)
+	if to<=0: return false
+	var other=p.game.players[to]
+	if key=="case" and int(p.game.state.get("case_carrier",0))==p.peer_id:
+		p.game.state.case_carrier=to
+		p.game.state.case_last_owner=to; p.game.state.case_handoffs=int(p.game.state.get("case_handoffs",0))+1
+	elif key=="tapes" and not p.inventory.tape_ids.is_empty():
+		other.inventory.tape_ids.append(p.inventory.tape_ids.pop_front())
+	elif key in ["battery","aid","lure","fuse"] and p.inventory.amount(key,p)>0 and other.inventory.amount(key,other)<(2 if key=="fuse" else 3):
+		p.inventory.counts[key]-=1; other.inventory.counts[key]=int(other.inventory.counts.get(key,0))+1
+	else: return false
+	p.inventory.equipped="none"; p.inventory.begin(p,"interact")
+	p.game.notify_player(p.peer_id,"已递给队友："+p.inventory.NAMES.get(key,key),3)
+	p.game.notify_player(to,"收到物品："+p.inventory.NAMES.get(key,key)+" · 从背包选中拿出。",3)
+	return true
+static func valid(data: Dictionary) -> bool:
+	if not data.has("physical_items"): return true
+	var ledger=data.physical_items
+	if not ledger is Dictionary or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
+	for token in ledger.bags:
+		if not token is String or token.length()!=64 or not ledger.bags[token] is Dictionary or ledger.bags[token].size()>128: return false
+		for key in ledger.bags[token]:
+			var amount=ledger.bags[token][key]
+			if not key is String or not (amount is int or amount is float) or not is_finite(float(amount)) or amount!=floor(amount) or amount<0 or amount>10000: return false
+	for id in ledger.members:
+		if not id is String or not id.is_valid_int() or not ledger.members[id] is String or not ledger.bags.has(ledger.members[id]): return false
+	return true

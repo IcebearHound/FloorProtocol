@@ -1,0 +1,11 @@
+/.godot/
+/playable/
+__pycache__/
+*.tmp
+preferences.cfg
+
+# Generated local releases and development results.
+/playable*/
+/qa/
+/backups/
+/revisions/

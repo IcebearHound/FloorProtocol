@@ -1,0 +1,473 @@
+extends RefCounted
+const Rules=preload("res://scripts/campaign/spiderbot_rules.gd")
+var c
+var actor
+var map_id=0
+var model_binding: WeakRef
+var viewport: SubViewport
+var camera: Camera3D
+var status: Label
+var team_status: Label
+var motion_hint: Label
+var input_vector=Vector3.ZERO
+var received_at=0.0
+var sessions={} # Host-only identity, input heartbeat and momentary actions.
+var send_clock=0.0
+var window_transfer={}
+var dock_visuals={}
+var control_buttons={}
+func reset():
+	if is_instance_valid(viewport): viewport.queue_free()
+	# Checkpoint retry can reset controllers while keeping the same map alive.
+	# The previous robot body belongs to this controller, not to the new run.
+	if is_instance_valid(actor): actor.queue_free()
+	viewport=null; camera=null; actor=null; map_id=0; model_binding=null; input_vector=Vector3.ZERO; status=null; team_status=null; motion_hint=null; window_transfer.clear(); sessions.clear(); dock_visuals.clear(); control_buttons.clear()
+func state() -> Dictionary: return c.public.get("spiderbot",Rules.initial())
+func home() -> String:
+	return str((c.model.data.spiderbot if c.game.authority else state()).get("house","HouseA"))
+func dock(house: String="") -> Vector3:
+	if c.Layout.active(c): return c.map.to_local(c.Layout.home_point(c,"SpiderDock",home() if house.is_empty() else house))
+	return Rules.DOCK
+func relay_node(key: String,house: String="") -> Node3D:
+	var path="Buildings/"+(home() if house.is_empty() else house)+"/Gameplay/SpiderbotDuct/" if c.Layout.active(c) else "SpiderbotDuct/"
+	var node=c.map.get_node_or_null(path.replace("SpiderbotDuct/","SpiderbotRoute/")+key)
+	return node if node else c.map.get_node_or_null(path+key)
+func setup(chapter):
+	c=chapter
+	if c.map_kind!="home" or not is_instance_valid(c.map):
+		if map_id!=0: reset()
+		return
+	if map_id==c.map.get_instance_id() and is_instance_valid(actor):
+		# The prepared map already has a robot seeded from the scratch model.
+		# Adopt the real model once without rebuilding its body or reapplying a
+		# saved pose during ordinary input, updates or disconnects.
+		if c.game.authority and (model_binding==null or model_binding.get_ref()!=c.model):
+			bind_model_pose()
+		return
+	reset(); map_id=c.map.get_instance_id()
+	load("res://scripts/campaign/spiderbot_dock.gd").apply(c.map)
+	for house in ["HouseA","HouseB"]:
+		var visual=c.map.get_node_or_null("Buildings/"+house+"/Gameplay/Dock")
+		if visual and visual.has_node("StatusLamp"): dock_visuals[house]=visual
+	actor=load("res://scripts/campaign/spiderbot_actor.gd").new(); actor.name="SpiderBot"; c.map.add_child(actor); actor.build()
+	c.targets.spiderbot=actor.area
+	bind_model_pose()
+
+func bind_model_pose():
+	if c.game.authority:
+		model_binding=weakref(c.model)
+		if not c.model.data.has("spiderbot"): c.model.data.spiderbot=Rules.initial()
+		c.model.data.spiderbot.operator=0; c.model.data.spiderbot.token=""; c.model.data.spiderbot["inputs"]={}
+		var saved=c.model.data.spiderbot
+		if not saved.get("destroyed",false) and c.Layout.active(c) and saved.get("layout_revision","")!=c.Layout.REVISION:
+			saved.house="HouseA"; saved.layout_revision=c.Layout.REVISION
+			var at=dock(); saved.position=[at.x,at.y,at.z]
+			if not saved.paid: saved.checked=[]
+		if not saved.get("destroyed",false) and c.map.has_meta("device_fittings_revision"):
+			var gameplay=c.map.get_node("Buildings/"+home()+"/Gameplay")
+			var old_dock=c.map.to_local(gameplay.to_global(gameplay.get_meta("previous_dock")))
+			var saved_position=Vector3(saved.position[0],saved.position[1],saved.position[2])
+			# Move parked robots with the charger; preserve robots deployed elsewhere.
+			var previous_v1=c.map.to_local(gameplay.to_global(gameplay.get_meta("previous_dock_v1",gameplay.get_meta("previous_dock"))))
+			var ensuite=c.map.to_local(gameplay.to_global(gameplay.get_meta("previous_ensuite_dock",gameplay.get_meta("previous_dock"))))
+			if saved_position.distance_to(old_dock)<.85 or saved_position.distance_to(previous_v1)<.85 or saved_position.distance_to(ensuite)<3.0:
+				var at=dock(); saved.position=[at.x,at.y,at.z]
+		c.public=c.model.public_view()
+	var s=state(); actor.position=Vector3(s.position[0],s.position[1],s.position[2]); actor.rotation.y=s.yaw; actor.safe=actor.global_position
+	actor.velocity=Vector3.ZERO
+	actor.cancel_jump()
+	actor.ready_to_restore=true
+	if c.game.authority and not c.model.data.spiderbot.get("destroyed",false) and c.map.has_meta("bathroom_refinement") and not c.model.data.spiderbot.get("window_route_revision",false):
+		var g=c.map.get_node("Buildings/"+home()+"/Gameplay")
+		var point=g.get_node("BathroomWindowRoute/Inside").global_position
+		var old_vent=AABB(Vector3(point.x-.1,point.y-1.15,point.z-.55),Vector3(2.3,.85,1.1))
+		if old_vent.has_point(actor.global_position):
+			actor.position=dock(); actor.safe=actor.global_position
+			c.model.data.spiderbot.position=[actor.position.x,actor.position.y,actor.position.z]
+		c.model.data.spiderbot.window_route_revision=true; c.public=c.model.public_view()
+func usable(id: int) -> bool:
+	if not c.active or c.map_kind!="home" or c.paused or c.failure or not c.game.players.has(id) or not is_instance_valid(actor): return false
+	var p=c.game.players[id]
+	return not p.downed and not p.hidden and not p.captured and not p.lift_riding and not p.dev_flying and not p.dev_noclip and p.death_until<=c.game.state.elapsed
+func controls(id: int) -> bool:
+	if not usable(id) or not local_link(id): return false
+	var s=c.model.data.spiderbot
+	return not s.get("destroyed",false) and s.paired and not s.packed and sessions.has(id) and sessions[id].token==c.member_tokens.get(id,"!") and s.battery>0 and c.game.players[id].position.distance_to(actor.global_position)<=Rules.RANGE
+func local_link(id: int=0) -> bool:
+	return is_instance_valid(actor) and c.phone_power.device_link(actor.global_position,Rules.RANGE,id)
+func connected(id: int) -> bool: return state().get("inputs",{}).has(str(id))
+func release(id: int):
+	if not c.game.authority or not c.model.data.has("spiderbot"): return
+	if id==0: sessions.clear()
+	else: sessions.erase(id)
+	mix_inputs()
+	if sessions.is_empty() and is_instance_valid(actor): actor.cancel_jump()
+func mix_inputs():
+	input_vector=Vector3.ZERO
+	var display={}; var now=float(c.model.data.total_time)
+	for id in sessions.keys():
+		if not controls(id) or now-float(sessions[id].at)>.75:
+			sessions.erase(id); continue
+		var entry=sessions[id]; var motion: Vector3=entry.motion
+		input_vector+=motion
+		display[str(id)]={"motion":[motion.x,motion.y,motion.z],"action":entry.action if now<float(entry.action_until) else ""}
+		if entry.has("pilot"): display[str(id)].returning=true
+	input_vector=Vector3(clampf(input_vector.x,-1,1),clampf(input_vector.y,-1,1),clampf(input_vector.z,-1,1))
+	var s=c.model.data.spiderbot; s["inputs"]=display
+	# Retain the legacy field only as a presence indicator for old saved data.
+	s.operator=0 if sessions.is_empty() else sessions.keys()[0]; s.token=""
+func submit(id: int,motion: Vector3):
+	if not controls(id) or not motion.is_finite() or absf(motion.x)>1 or absf(motion.y)>1 or absf(motion.z)>1: return
+	if not motion.is_zero_approx():
+		for entry in sessions.values(): entry.erase("pilot")
+	sessions[id].motion=motion; sessions[id].at=float(c.model.data.total_time)
+	received_at=sessions[id].at; mix_inputs()
+func mark_action(id: int,text: String):
+	if not controls(id): return
+	sessions[id].action=text; sessions[id].action_until=float(c.model.data.total_time)+1.0
+	mix_inputs()
+static func motion_text(motion: Array) -> String:
+	var labels=[]
+	if motion[0]!=0: labels.append("右移" if motion[0]>0 else "左移")
+	if motion[1]!=0: labels.append("后退" if motion[1]>0 else "前进")
+	if motion[2]!=0: labels.append("左转" if motion[2]>0 else "右转")
+	return "、".join(labels) if not labels.is_empty() else "待命"
+func team_text(s: Dictionary) -> String:
+	var lines=[]
+	for id in c.game.players:
+		var entry=s.get("inputs",{}).get(str(id),{})
+		var who=str(c.game.roster.get(id,{}).get("name","队员"))
+		lines.append(who+"："+("未接入" if entry.is_empty() else motion_text(entry.motion)+( " · "+entry.action if not entry.action.is_empty() else "")))
+	return "\n".join(lines)
+func commit(id: int,response: String,save: bool=true):
+	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.sync_state()
+	if save: c.model.save_game()
+	if not response.is_empty(): c.send_message(id,response)
+func transact(id: int,value: String,station: String):
+	if not c.game.authority or not is_instance_valid(actor): return
+	if value=="release": release(id); commit(id,"",false); return
+	if value in ["connect","jump","lamp","inspect","alarm","report"] and not local_link(id): c.send_message(id,"无法连接机器狗，请检查手机电量、Wi-Fi 开关和设备距离。"); return
+	if not usable(id): return
+	var s=c.model.data.spiderbot; var p=c.game.players[id]
+	if value=="dock" and s.get("packed",false):
+		var physical=load("res://scripts/campaign/physical_items.gd")
+		if not physical.held(c,id,"spiderbot") or not physical.aimed(p,c.targets.get(station),4.6): c.send_message(id,"先从背包拿出机器狗，对准充电座按 E 部署。"); return
+	if value=="pack" and not load("res://scripts/campaign/physical_items.gd").aimed(p,c.targets.get(station),4.6): return
+	if s.get("destroyed",false): c.send_message(id,"机器狗已损毁。最后坐标与任务记录仍可查看，今夜无需取回。"); return
+	if not s.get("owned",true): c.send_message(id,"尚未拥有机器狗。请在手机社区商店购买后再部署。"); return
+	if value in ["window_out","window_in"]:
+		transfer_at_window(id,value,station); return
+	if not window_transfer.is_empty(): c.send_message(id,"机器狗正在通过窗户，请稍候。"); return
+	if value in ["dock","report","pack","battery"] or value=="connect" and not station.is_empty():
+		var expected="spider_dock" if value in ["dock","report"] else "spiderbot"
+		if c.Layout.base_key(station)!=expected or not c.targets.has(station) or not c.Reach.accessible(p,c.targets[station]): c.send_message(id,"请到设备旁操作。"); return
+		if expected=="spiderbot" and s.packed: return
+		if c.Layout.active(c) and expected=="spider_dock" and not s.packed and c.Layout.house_for_key(station)!=home(): c.send_message(id,"请先收起机器狗，再换到另一栋的充电座部署。"); return
+	match value:
+		"dock":
+			if c.Layout.active(c):
+				var house=c.Layout.house_for_key(station)
+				if house!=home() and not s.paid: s.checked=[]
+				s.house=house
+			s.paired=true; c.model.data.flags.terminal_unlocked=true
+			if s.packed:
+				var at=dock(); s.packed=false; actor.position=at; actor.velocity=Vector3.ZERO; actor.rotation.y=-PI/2; actor.safe=actor.global_position; s.position=[at.x,at.y,at.z]; s.yaw=-PI/2
+			if c.five_day.enabled(): commit(id,"SpiderBot 已配对部署。手机接入实景镜头，按当前剧情标记完成取物、返回和诱导路线演练。"); return
+			commit(id,"SpiderBot 已配对。手机「摄像头」可接入实景镜头；检修窗边与室外的两处继电器；开窗后可放出机器狗，下楼收回并带回充电座上传报告，奖励 ¥8 与维修材料。"); return
+		"connect":
+			if not s.paired or s.packed: c.send_message(id,"先到家中的充电座配对并部署机器狗。"); return
+			if s.battery<=0 or p.position.distance_to(actor.global_position)>Rules.RANGE: c.send_message(id,"设备无电或超出 60 米连接范围。"); return
+			sessions[id]={"token":c.member_tokens.get(id,""),"motion":Vector3.ZERO,"at":float(c.model.data.total_time),"action":"","action_until":0.0}; mix_inputs()
+			commit(id,"已加入全队操控，方向输入叠加。WASD 移动与爬楼梯，空格小跳，左右方向键转向，E 检修，F 灯光，Q 释放。",false)
+			if id==c.game.multiplayer.get_unique_id(): c.handbook.open("spiderbot")
+			else: c._spider_open.rpc_id(id)
+			return
+		"pack":
+			release(0); s.packed=true; s.inventory_holder=str(c.member_tokens.get(id,""))
+			if c.five_day.enabled(): c.five_day.preparation.robot.packed()
+			commit(id,"机器狗已放入背包。回家中的充电座按 E 部署。"); return
+		"battery":
+			if s.battery>=95: c.send_message(id,"电量充足，保留电池。"); return
+			if not c.model.spend("battery"): c.send_message(id,"背包里没有备用电池。"); return
+			s.battery=minf(100,s.battery+60); commit(id,"已更换备用电池。"); return
+		"report":
+			if s.paid: c.send_message(id,"检修报告已结算，不会重复领奖。"); return
+			if s.checked.size()!=2 or s.packed or actor.position.distance_to(dock())>.85: c.send_message(id,"先检修两处继电器，再把机器狗驶回充电座。"); return
+			s.paid=true; c.model.data.funds+=8; c.model.data.supplies.parts+=1
+			if not c.model.data.has("wallet_log"): c.model.data.wallet_log=[]
+			c.model.data.wallet_log.append({"day":c.public.day,"delta":8,"balance":c.model.data.funds,"title":"窗外检修报告"})
+			if c.model.data.wallet_log.size()>100: c.model.data.wallet_log.pop_front()
+			c.model.fact("spiderbot_report","物业检修回执","本栋窗边与室外继电器正常。已支付 ¥8 和维修材料。")
+			commit(id,"报告已上传，到账 ¥8 与维修材料一份。"); return
+		"jump":
+			if controls(id):
+				for entry in sessions.values(): entry.erase("pilot")
+				actor.request_jump(); mark_action(id,"小跳")
+		"lamp":
+			if controls(id): s.lamp=not s.lamp; mark_action(id,"切换灯光"); commit(id,"",false)
+		"inspect":
+			if not controls(id): return
+			if c.five_day.enabled() and c.five_day.preparation.robot.robot_action(id,"inspect"): return
+			mark_action(id,"检修")
+			for key in Rules.RELAYS:
+				var target=relay_node(key)
+				if not target: continue
+				var at=target.global_position
+				if actor.global_position.distance_to(at)>.85 or not c.game.clear_line(actor.to_global(Vector3(0,.28,-.22)),at): continue
+				if key in s.checked: c.send_message(id,"此处继电器已经核验。"); return
+				s.checked.append(key); c.model.fact("spiderbot_"+key,"机器狗检修镜头","已现场核验"+("窗边继电器。" if key=="duct_relay" else "室外继电器。")); commit(id,"继电器已复位，检查进度 %s / 2。"%s.checked.size()); return
+			c.send_message(id,"请把机器狗驶到继电器旁，E 进行检修。")
+		"alarm":
+			if c.five_day.enabled(): c.five_day.preparation.robot.robot_action(id,"alarm")
+func viewing() -> bool: return c.active and c.modal_key=="handbook" and c.handbook.page=="spiderbot" and c.panel.visible
+
+func transfer_at_window(id: int,value: String,station: String):
+	if c.model.data.spiderbot.get("destroyed",false): return
+	if not c.Layout.active(c) or c.Layout.base_key(station)!="bath_window" or not c.targets.has(station) or not window_transfer.is_empty(): return
+	var p=c.game.players[id]; var house=c.Layout.house_for_key(station); var g=c.map.get_node("Buildings/"+house+"/Gameplay")
+	if not c.Reach.accessible(p,c.targets[station]) or not g.get_parent().get_meta("upper_bathroom_bounds").has_point(g.get_parent().to_local(p.global_position)):
+		c.send_message(id,"请在二楼卫生间窗前操作。"); return
+	var pivot=c.door_pivot(station)
+	if not c.model.data.flags.get(station+"_open",false) or float(pivot.get_meta("opening",0))<.95:
+		c.send_message(id,"请先把窗户完全打开。"); return
+	var s=c.model.data.spiderbot
+	var route=g.get_node("BathroomWindowRoute"); var inside=route.get_node("Inside").global_position; var outside=route.get_node("Outside").global_position
+	if value=="window_in":
+		if s.packed or house!=home() or actor.global_position.distance_to(outside)>.85:
+			c.send_message(id,"机器狗不在窗边。落到室外后，可下楼到设备旁收回。"); return
+	else:
+		if not s.packed and (house!=home() or actor.global_position.distance_to(inside)>1.8):
+			c.send_message(id,"请先把机器狗带到窗边，或收进背包。"); return
+	var from=inside if value=="window_out" else outside; var to=outside if value=="window_out" else inside
+	var query=PhysicsShapeQueryParameters3D.new(); query.shape=actor.get_node("Chassis").shape; query.collision_mask=9; query.exclude=[actor.get_rid()]
+	query.transform=Transform3D(Basis.IDENTITY,from+Vector3.UP*.205); query.motion=to-from; query.margin=.004
+	var space=actor.get_world_3d().direct_space_state
+	if not space.intersect_shape(query,1).is_empty() or space.cast_motion(query)[0]<.995:
+		c.send_message(id,"窗前有遮挡，请让开窗扇和窗台。"); return
+	release(0); s.house=house; s.paired=true; s.packed=false; s.yaw=-PI/2; s.speed=0; c.model.data.flags.terminal_unlocked=true
+	actor.global_position=from; actor.rotation.y=s.yaw; actor.velocity=Vector3.ZERO; actor.ready_to_restore=false
+	s.position=[actor.position.x,actor.position.y,actor.position.z]
+	window_transfer={"from":from,"to":to,"time":0.0,"id":id,"pack":value=="window_in"}
+	commit(id,"正在从窗户放出机器狗。" if value=="window_out" else "正在从窗边收回机器狗。",false)
+
+func advance_window_transfer(delta: float):
+	if window_transfer.is_empty(): return
+	window_transfer.time=minf(.8,window_transfer.time+delta)
+	actor.global_position=window_transfer.from.lerp(window_transfer.to,smoothstep(0,1,window_transfer.time/.8))
+	actor.velocity=Vector3.ZERO
+	var s=c.model.data.spiderbot; s.position=[actor.position.x,actor.position.y,actor.position.z]
+	if window_transfer.time>=.8:
+		var id=int(window_transfer.id); s.packed=window_transfer.pack; s.window_drop_pending=not s.packed; window_transfer.clear(); actor.safe=actor.global_position
+		commit(id,"机器狗已收进背包。" if s.packed else "机器狗已从窗户放出，手机摄像头可接入操控。")
+func leave():
+	if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	if not is_instance_valid(c) or not c.active: return
+	# server_disconnected tears down the GUI after ENet is already inactive.
+	# Even querying its local ID then raises an error; local cleanup still runs.
+	var peer=c.game.multiplayer.multiplayer_peer
+	if not peer or peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED: return
+	# Departure can close ENet channels before its next multiplayer poll.
+	if not c.game.authority and peer is ENetMultiplayerPeer:
+		if 1 not in c.game.multiplayer.get_peers(): return
+		var server_peer=(peer as ENetMultiplayerPeer).get_peer(1)
+		if server_peer==null or server_peer.get_state()!=ENetPacketPeer.STATE_CONNECTED: return
+	if connected(c.game.multiplayer.get_unique_id()): c.request("spider","release","")
+func input(event: InputEvent) -> bool:
+	if not viewing() or not c.game.pointer.focused: return false
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key=event.physical_keycode if event.physical_keycode else event.keycode
+		if key==KEY_R and c.five_day.enabled(): c.request("spider","alarm",""); return true
+		if key in [KEY_Q,KEY_E,KEY_F,KEY_SPACE]:
+			var space_action="jump" if connected(c.game.multiplayer.get_unique_id()) else "connect"
+			c.request("spider",{KEY_Q:"release",KEY_E:"inspect",KEY_F:"lamp",KEY_SPACE:space_action}[key],""); return true
+	return event is InputEventKey and event.physical_keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_LEFT,KEY_RIGHT]
+func page(phone):
+	if not is_instance_valid(actor) or not state().paired: phone.line("到家中的充电座按 E 配对机器狗。"); return
+	if not is_instance_valid(viewport):
+		viewport=SubViewport.new(); viewport.name="SpiderOptics"; viewport.size=Vector2i(640,360); viewport.world_3d=c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; c.add_child(viewport)
+		load("res://scripts/campaign/horror_presentation.gd").camera_fx(viewport,c.game.horror_fx)
+		camera=Camera3D.new(); camera.fov=85; camera.near=.025; camera.far=140; camera.cull_mask=5; camera.environment=c.device_optical_environment(); viewport.add_child(camera)
+	status=phone.line("连接现场镜头…",17)
+	if c.five_day.enabled() and c.public.five_day.event=="D4-04":
+		var relay=phone.button("关闭固定警报，查看侧院",c.five_day.lure.handoff_and_watch)
+		relay.name="WatchRelay"; relay.theme_type_variation="PhonePrimary"
+		relay.icon=phone.UI.icon("camera"); relay.tooltip_text=""
+		c.panel_body.add_child(relay); control_buttons["handoff"]=relay
+	var feed=HBoxContainer.new(); feed.add_theme_constant_override("separation",18); c.panel_body.add_child(feed)
+	var image=TextureRect.new(); image.texture=viewport.get_texture(); image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; image.custom_minimum_size=Vector2(0,464); image.size_flags_horizontal=Control.SIZE_EXPAND_FILL; feed.add_child(image)
+	team_status=c.label("全队操作",17); team_status.custom_minimum_size.x=270; team_status.add_theme_color_override("font_color",phone.apps.INK); feed.add_child(team_status)
+	team_status.visible=c.game.players.size()>1
+	if c.five_day.enabled() and state().get("destroyed",false):
+		c.five_day.lure.loss.page(image)
+		return
+	var controls=HFlowContainer.new(); controls.alignment=FlowContainer.ALIGNMENT_CENTER
+	controls.add_theme_constant_override("h_separation",10); controls.add_theme_constant_override("v_separation",6)
+	c.panel_body.add_child(controls)
+	var ui=load("res://scripts/icon_ui.gd")
+	control_buttons.clear()
+	motion_hint=c.label("WASD 移动  ·  ← → 转向",17)
+	motion_hint.autowrap_mode=TextServer.AUTOWRAP_OFF
+	motion_hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	motion_hint.custom_minimum_size.y=44
+	motion_hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	motion_hint.add_theme_color_override("font_color",phone.apps.INK)
+	controls.add_child(motion_hint)
+	for item in [["Space","play","加入操控","connect"],["Q","pause","退出操控","release"],["E","parts","检修","inspect"],["F","flashlight","灯光","lamp"],["Space","track","小跳","jump"]]:
+		var button=ui.keycap(controls,item[0]+" · "+item[2],item[1],item[2]); button.pressed.connect(c.request.bind("spider",item[3],""))
+		control_buttons[item[3]]=button
+	if c.five_day.enabled():
+		var alarm=ui.keycap(controls,"R · 开启机载警报","sound","机载警报")
+		alarm.pressed.connect(c.request.bind("spider","alarm","")); control_buttons["alarm"]=alarm
+		c.five_day.lure.loss.page(image)
+	update_controls()
+
+func update_controls() -> Dictionary:
+	var available={}
+	if viewing():
+		var local=c.game.multiplayer.get_unique_id(); var s=state(); var joined=connected(local)
+		if joined: available["release"]=true
+		var live=usable(local) and local_link(local) and s.get("owned",true) and not s.get("destroyed",false) and s.paired and not s.packed and s.battery>0 and c.game.players[local].position.distance_to(actor.global_position)<=Rules.RANGE and window_transfer.is_empty()
+		if live:
+			if not joined: available["connect"]=true
+			else:
+				for action in ["jump","lamp","move","turn"]: available[action]=true
+				var f=c.public.get("five_day",{}); var practice=f.get("world",{}).get("preparation",{})
+				if c.five_day.enabled() and f.event=="D4-02":
+					if f.done.has("power") and not practice.get("escape_practiced",false) and not practice.get("lure_tested",false) and not practice.get("cargo",false) and not practice.get("fetch_returned",false) and actor.position.distance_to(c.five_day.preparation.robot.FETCH)<=.65 and c.game.clear_line(actor.global_position+Vector3.UP*.28,c.ORIGIN+c.five_day.preparation.robot.FETCH): available["inspect"]=true
+					if f.done.has("power") and practice.get("fetch_returned",false): available["alarm"]=true
+					if practice.get("escape_practiced",false) and (actor.position.distance_to(dock())>.7 or c.five_day.preparation.robot.returning(s)):
+						available["inspect"]=true; available["return"]=true
+				elif c.five_day.enabled() and f.event=="D4-04":
+					if f.done.has("clear"): available["alarm"]=true
+					if f.done.has("bot") and not f.done.has("handoff") and practice.get("alarm_on",false) and practice.get("bot_alarm",false): available["handoff"]=true
+				else:
+					for key in Rules.RELAYS:
+						var target=relay_node(key)
+						if target and key not in s.checked and actor.global_position.distance_to(target.global_position)<=.85 and c.game.clear_line(actor.to_global(Vector3(0,.28,-.22)),target.global_position): available["inspect"]=true
+	if is_instance_valid(motion_hint): motion_hint.visible=available.has("move")
+	for action in control_buttons:
+		var button=control_buttons[action]
+		if not is_instance_valid(button): continue
+		button.visible=available.has(action)
+		var title=""
+		var key=""
+		if action=="lamp":
+			key="F"; title="关闭灯光" if state().lamp else "开启灯光"
+		elif action=="alarm":
+			key="R"; title="停止机载警报" if c.public.get("five_day",{}).get("world",{}).get("preparation",{}).get("bot_alarm",false) else "开启机载警报"
+		elif action=="inspect":
+			key="E"; title="取件" if c.five_day.enabled() and c.public.five_day.event=="D4-02" else "检修"
+			if available.has("return"): title="手动接管" if c.five_day.preparation.robot.returning(state()) else "自动回充"
+		if not title.is_empty():
+			var label=key+" · "+title
+			if button.text!=label: button.text=label; button.tooltip_text=title
+	return available
+
+func update_dock_lights(s: Dictionary):
+	for house in dock_visuals:
+		var visual=dock_visuals[house]
+		if not is_instance_valid(visual): continue
+		var at=dock(house)
+		var grounded=actor.grounded() if c.game.authority else absf(actor.position.y-at.y)<.08
+		var charging=s.get("owned",true) and not s.get("destroyed",false) and not s.packed and home()==house and grounded and actor.position.distance_to(at)<.7 and s.speed<.1
+		var display="charged" if charging and s.battery>=99.99 else "charging" if charging else "standby"
+		load("res://scripts/campaign/spiderbot_dock.gd").set_status(visual,display)
+
+func tick(delta: float):
+	if not is_instance_valid(c) or not c.active: return
+	setup(c)
+	if not is_instance_valid(actor): return
+	update_controls()
+	var s=c.model.data.spiderbot if c.game.authority else state()
+	update_dock_lights(s)
+	if s.get("destroyed",false) and c.five_day.enabled():
+		c.five_day.lure.loss.wreck_tick(delta,s); return
+	if not s.get("owned",true):
+		actor.hide(); actor.area.collision_layer=0; actor.collision_layer=0; actor.light.hide(); return
+	actor.visible=not s.packed; actor.area.collision_layer=0 if s.packed else 4; actor.collision_layer=0 if s.packed else 2; actor.light.visible=not s.packed and s.battery>0 and s.lamp
+	if c.game.authority:
+		mix_inputs()
+		if not c.paused and not c.failure and not s.packed:
+			if not window_transfer.is_empty():
+				advance_window_transfer(delta); return
+			if actor.ready_to_restore:
+				# Check the robot's own capsule: a human capsule cannot fit its duct.
+				var query=PhysicsShapeQueryParameters3D.new(); query.shape=actor.get_node("Chassis").shape; query.transform=Transform3D(Basis.IDENTITY,actor.global_position+Vector3.UP*.205); query.collision_mask=9
+				var ground=PhysicsRayQueryParameters3D.create(actor.global_position+Vector3.UP*.2,actor.global_position-Vector3.UP*.4,9)
+				var dropping=false
+				if s.get("window_drop_pending",false) and c.Layout.active(c):
+					var outside=c.map.get_node("Buildings/"+home()+"/Gameplay/BathroomWindowRoute/Outside").global_position
+					dropping=Vector2(actor.global_position.x-outside.x,actor.global_position.z-outside.z).length()<.8 and actor.global_position.y<=outside.y+.1 and actor.global_position.y>0
+				if not c.residential_space.contains(c,actor.global_position) or not c.game.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty() or (not dropping and c.game.get_world_3d().direct_space_state.intersect_ray(ground).is_empty()): actor.position=dock()
+				actor.safe=actor.global_position; actor.ready_to_restore=false
+			var motion=input_vector
+			for id in sessions:
+				var entry=sessions[id]
+				if not entry.has("pilot"): continue
+				if motion.is_zero_approx() and c.five_day.enabled():
+					motion=c.five_day.preparation.robot.assist(delta,entry,id,actor)
+				else: entry.erase("pilot")
+				break
+			var before=actor.position; actor.drive(Vector2(motion.x,motion.y),motion.z,delta)
+			s.speed=minf(2,Vector2(actor.position.x-before.x,actor.position.z-before.z).length()/maxf(delta,.001))
+			if not c.residential_space.contains(c,actor.global_position): actor.global_position=actor.safe; actor.velocity=Vector3.ZERO; release(0)
+			elif actor.grounded(): actor.safe=actor.global_position
+			if actor.grounded() and actor.position.distance_to(dock())<.7 and s.speed<.1: s.battery=minf(100,s.battery+delta*3)
+			elif s.operator!=0: s.battery=maxf(0,s.battery-delta*(.12+(.04 if s.lamp else 0)))
+			s.position=[actor.position.x,actor.position.y,actor.position.z]; s.yaw=actor.rotation.y
+			if s.get("window_drop_pending",false) and actor.is_on_floor():
+				s.window_drop_pending=false; commit(0,"",true)
+	elif not s.packed:
+		actor.position=actor.position.lerp(Vector3(s.position[0],s.position[1],s.position[2]),minf(1,delta*15)); actor.rotation.y=lerp_angle(actor.rotation.y,s.yaw,minf(1,delta*15))
+		if not c.paused and not c.failure: actor.animate(delta,s.speed)
+	var local=c.game.multiplayer.get_unique_id()
+	if connected(local):
+		if not viewing() or not c.game.pointer.focused or c.paused or c.failure: leave()
+		else:
+			send_clock-=delta
+			if send_clock<=0:
+				send_clock=.08
+				var vector=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)),float(Input.is_physical_key_pressed(KEY_LEFT))-float(Input.is_physical_key_pressed(KEY_RIGHT)))
+				if c.game.authority: submit(local,vector)
+				else: c._spider_drive.rpc_id(1,vector)
+	if is_instance_valid(viewport):
+		var available=update_controls()
+		var online=local_link(local) and viewing() and s.paired and not s.packed and s.battery>0
+		viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if online else SubViewport.UPDATE_DISABLED
+		if online:
+			camera.environment=c.device_optical_environment()
+			camera.global_transform=actor.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,.28,-.245))
+		if is_instance_valid(status):
+			var title="操控中" if connected(local) else "空格接入操控"
+			if not online: title="设备收起" if s.packed else "设备无电" if s.battery<=0 else "连接中断"
+			status.text=title+" · %s%%\n"%ceili(s.battery)+("实时画面" if online else "画面中断")
+			if online and c.five_day.enabled() and c.public.five_day.event in ["D4-02","D4-04"]:
+				var f=c.public.five_day
+				var practice=f.world.get("preparation",{})
+				var ready=f.done.has("power") if f.event=="D4-02" else f.done.has("clear")
+				if ready and connected(local):
+					var actions=[]
+					if available.has("return"): actions.append("E 手动接管" if c.five_day.preparation.robot.returning(s) else "E 自动回充")
+					elif available.has("inspect"): actions.append("E 取件")
+					if f.event=="D4-02":
+						var alarm_feedback=c.five_day.preparation.robot.drill_alarm_feedback()
+						if not alarm_feedback.is_empty(): actions.append(alarm_feedback)
+					elif available.has("alarm"):
+						actions.append("R 警报 · "+("警报开启" if practice.get("bot_alarm",false) else "警报关闭"))
+					if not actions.is_empty(): status.text+="\n"+" · ".join(actions)
+					status.text+=c.five_day.preparation.robot.guidance()
+			if is_instance_valid(team_status):
+				team_status.visible=c.game.players.size()>1
+				team_status.text="协作操控\n"+team_text(s)
+			if online and not s.paid and not c.five_day.enabled():
+				var next="duct_relay" if "duct_relay" not in s.checked else "landing_relay" if "landing_relay" not in s.checked else ""
+				var at=relay_node(next).global_position if not next.is_empty() and relay_node(next) else c.ORIGIN+dock()
+				var vector=at-actor.global_position; vector.y=0; var bearing=Vector3.FORWARD.rotated(Vector3.UP,actor.rotation.y).signed_angle_to(vector.normalized(),Vector3.UP)
+				var arrow="↑" if absf(bearing)<.5 else "↓" if absf(bearing)>2.5 else "←" if bearing>0 else "→"
+				status.text+="\n%s %s · %s m"%[arrow,"返回充电座" if next.is_empty() else "继电器",roundi(vector.length())]
+	for house in c.Layout.HOUSES if c.Layout.active(c) else ["HouseA"]:
+		for key in Rules.RELAYS:
+			var relay=relay_node(key,house)
+			if not relay: continue
+			var indicator=relay.get_node("Indicator")
+			indicator.material_override.albedo_color=Color("71b9a0") if house==home() and key in s.checked else Color("ae6941")

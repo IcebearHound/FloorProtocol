@@ -1,0 +1,153 @@
+extends PanelContainer
+## A passive view: progress and outcomes always come from the interaction owner.
+const Chrome=preload("res://scripts/registry_skin.gd")
+const PAPER=Color("f1ede6")
+const MUTED=Color("b7b2ad")
+const AMBER=Color("e3c6a6")
+const RED=Color("f07b62")
+const GREEN=Color("b9cde0")
+var current: Dictionary={}
+var result_until=0.0
+var key_label: Label
+var title_label: Label
+var status_label: Label
+var amount_label: Label
+var tip_label: Label
+var steps: HBoxContainer
+var bar: ProgressBar
+var pressure_row: HBoxContainer
+var pressure_label: Label
+var pressure_bar: ProgressBar
+var skill_circle: Control
+var card_layout=""
+var campaign_caption: Control
+
+func _ready():
+	name="InteractionIndicator"
+	set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+	offset_left=-290; offset_right=290; offset_top=-410; offset_bottom=-220
+	var chrome=Chrome.box("panel").duplicate()
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]: chrome.set_content_margin(side,0)
+	add_theme_stylebox_override("panel",chrome)
+	var margin=MarginContainer.new(); add_child(margin)
+	for side in ["left","right"]: margin.add_theme_constant_override("margin_"+side,18)
+	for side in ["top","bottom"]: margin.add_theme_constant_override("margin_"+side,12)
+	var body=VBoxContainer.new(); body.add_theme_constant_override("separation",7); margin.add_child(body)
+	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",16); body.add_child(row)
+	var key_box=PanelContainer.new(); key_box.custom_minimum_size=Vector2(62,62)
+	var key_chrome=Chrome.box("field").duplicate()
+	for side in [SIDE_LEFT,SIDE_TOP,SIDE_RIGHT,SIDE_BOTTOM]: key_chrome.set_content_margin(side,0)
+	key_box.add_theme_stylebox_override("panel",key_chrome); row.add_child(key_box)
+	key_label=make_label(key_box,30,PAPER); key_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; key_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var description=VBoxContainer.new(); description.size_flags_horizontal=Control.SIZE_EXPAND_FILL; description.add_theme_constant_override("separation",3); row.add_child(description)
+	title_label=make_label(description,20,PAPER); title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	status_label=make_label(description,16,AMBER)
+	amount_label=make_label(description,14,MUTED)
+	steps=HBoxContainer.new(); steps.add_theme_constant_override("separation",8); body.add_child(steps)
+	for direction in ["←","↑","→"]:
+		var step=make_label(steps,18,MUTED); step.size_flags_horizontal=Control.SIZE_EXPAND_FILL; step.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; step.text=direction
+	bar=make_bar(body,7)
+	pressure_row=HBoxContainer.new(); pressure_row.add_theme_constant_override("separation",10); body.add_child(pressure_row)
+	pressure_label=make_label(pressure_row,14,MUTED)
+	pressure_bar=make_bar(pressure_row,5); pressure_bar.size_flags_horizontal=Control.SIZE_EXPAND_FILL; pressure_bar.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	tip_label=make_label(body,14,MUTED); tip_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	# Overlays must never consume mouse capture, movement or QTE input.
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	for control in find_children("*","Control",true,false): control.mouse_filter=Control.MOUSE_FILTER_IGNORE; control.focus_mode=Control.FOCUS_NONE
+	skill_circle=preload("res://scripts/skill_check_indicator.gd").new(); get_parent().add_child(skill_circle)
+	tree_exiting.connect(func(): if is_instance_valid(skill_circle): skill_circle.queue_free())
+	hide()
+
+func make_label(parent: Node,font_size: int,color: Color) -> Label:
+	var label=Label.new(); label.add_theme_font_size_override("font_size",font_size); label.add_theme_color_override("font_color",color); parent.add_child(label); return label
+
+func make_bar(parent: Node,height: float) -> ProgressBar:
+	var progress=ProgressBar.new(); progress.custom_minimum_size.y=height; progress.max_value=1; progress.show_percentage=false
+	var background=StyleBoxFlat.new(); background.bg_color=Color(0.296,0.289,0.294,.45)
+	var fill=StyleBoxFlat.new(); fill.bg_color=AMBER
+	progress.add_theme_stylebox_override("background",background); progress.add_theme_stylebox_override("fill",fill); parent.add_child(progress); return progress
+
+func reset():
+	current={}; result_until=0; hide(); skill_circle.reset()
+
+func present(data: Dictionary,outcome: String=""):
+	var now=Time.get_ticks_msec()/1000.0
+	# A bite or a nearby downed teammate needs its cue immediately, even if
+	# the preceding hold just completed on the same authoritative snapshot.
+	if not data.is_empty() and (data.get("status","")=="secured" and current.get("id","")=="press" or (data.get("kind","")=="qte" or data.get("source","")=="revive") and data.get("source","")!=current.get("source","") or not data.get("skill_check",{}).is_empty() and data.get("id","")!=current.get("id","")):
+		result_until=0; current=data; render(current); return
+	if not outcome.is_empty() and not current.is_empty() and result_until==0:
+		current=current.duplicate(true); current.status=outcome
+		current.progress=1.0 if outcome=="complete" else current.get("progress",0.0)
+		current.tip="可以继续下一步" if outcome=="complete" else "按现场提示重试"
+		result_until=now+1.0
+	if result_until>now: render(current); return
+	result_until=0; current=data
+	if current.is_empty(): hide(); skill_circle.reset(); return
+	render(current)
+
+func follow_campaign_caption(box: Control):
+	campaign_caption=box
+	# Narrated captions can appear between successive HUD updates.
+	box.visibility_changed.connect(func():
+		if current.get("kind","")=="push_route" or clinic_door(current): layout_card(current))
+
+func clinic_door(data: Dictionary) -> bool:
+	return data.get("event","")=="D3-02" and data.get("id","")=="door"
+
+func layout_card(data: Dictionary):
+	# Keep the nurse's demonstration and the wounded forearm visible while
+	# the player works. The ordinary hold panel stays beside these actions.
+	var beside_care=data.get("source","")=="packing" or (data.get("event","")=="D3-02" and data.get("id","") in ["surface","supplies","record"]) or (data.get("event","")=="D5-07" and data.get("id","")=="dress")
+	var push=data.get("kind","")=="push_route"
+	var caption_visible=is_instance_valid(campaign_caption) and campaign_caption.is_visible_in_tree()
+	beside_care=beside_care or (clinic_door(data) and caption_visible)
+	var by_caption=push and caption_visible
+	var layout="push_side" if by_caption else "push" if push else "care" if beside_care else ""
+	if layout!=card_layout:
+		card_layout=layout
+		set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT if beside_care or by_caption else Control.PRESET_CENTER_BOTTOM)
+		if by_caption:
+			# Below the task list and to the left of the grip/door sightline.
+			offset_left=36; offset_right=420; offset_top=-244; offset_bottom=-94
+		elif push:
+			# Below the hands and corridor, above the campaign notice line.
+			offset_left=-220; offset_right=220; offset_top=-310; offset_bottom=-160
+		else:
+			offset_left=18 if beside_care else -290; offset_right=388 if beside_care else 290
+			offset_top=-90 if beside_care else -410; offset_bottom=100 if beside_care else -220
+func render(data: Dictionary):
+	layout_card(data)
+	var push=data.get("kind","")=="push_route"
+	show()
+	var status=str(data.get("status","idle"))
+	var color=RED if status in ["wrong","blocked","failed","retry"] else GREEN if status in ["complete","secured"] else AMBER
+	key_label.text=str(data.get("key","E")); key_label.add_theme_color_override("font_color",color)
+	title_label.text=str(data.get("title","持续交互"))
+	var names={"idle":"长按 · 持续按住","active":"长按 · 正在操作","paused":"已暂停 · 再次按住继续","waiting":"同伴正在操作","wrong":"方向错误 · 进度正在回退","blocked":"暂时无法操作","complete":"✓ 已完成","failed":"操作失败"}
+	status_label.text=str(data.get("status_text",names.get(status,"持续操作"))) if status not in ["complete","failed"] else names[status]
+	status_label.add_theme_color_override("font_color",color)
+	var progress=clampf(float(data.get("progress",0)),0,1)
+	var seconds=float(data.get("seconds",0))
+	amount_label.visible=bool(data.get("show_progress",not push or data.has("progress")))
+	bar.visible=amount_label.visible
+	if push:
+		amount_label.text="路程 <1%" if progress>0 and progress<.01 else "路程 %d%%"%floori(progress*100)
+	else: amount_label.text="%d%%"%roundi(progress*100)
+	if seconds>0 and status not in ["complete","failed"]: amount_label.text+="  ·  还需 %.1f 秒"%maxf(0,seconds*(1-progress))
+	if data.has("deadline") and status not in ["complete","failed"]: amount_label.text+="  ·  剩余 %d 秒"%ceili(maxf(0,float(data.deadline)))
+	bar.value=progress; bar.get_theme_stylebox("fill").bg_color=color
+	steps.visible=data.get("kind","")=="qte"
+	if steps.visible:
+		var phase=clampi(int(data.get("step",0)),0,3)
+		var keys=data.get("step_keys",["←","↑","→"])
+		for i in 3:
+			var symbol=str(keys[i]); var marker="✓ " if i<phase else "▶ " if i==phase else ""
+			var label=steps.get_child(i); label.text=marker+(symbol+"  " if not symbol.is_empty() else "")+"第%d段"%(i+1)
+			label.add_theme_color_override("font_color",GREEN if i<phase else color if i==phase else MUTED)
+	pressure_row.visible=data.has("pressure") and status not in ["complete","failed"]
+	if pressure_row.visible:
+		var pressure=clampf(float(data.pressure),0,100); pressure_label.text="盖板压力 %d%%"%roundi(pressure); pressure_bar.value=pressure/100
+		pressure_bar.get_theme_stylebox("fill").bg_color=RED if pressure>=65 else AMBER
+	tip_label.text=str(data.get("tip","松键暂停 · 保持对准操作位置"))
+	skill_circle.present(data.get("skill_check",{}) if status not in ["complete","failed"] else {})

@@ -1,0 +1,196 @@
+extends Node3D
+
+const Motion=preload("res://scripts/actor_motion.gd")
+var weapon: Node3D
+var moving=false
+var uncanny=false
+var head: Node3D
+var skeleton: Skeleton3D
+var model: Node3D
+var appearance=""
+var animation: AnimationPlayer
+@export var locomotion="idle"
+var action=""
+var action_until=0.0
+var clock=0.0
+var animated_bones=0
+var native_player: AnimationPlayer
+var native_clips={}
+var dialogue_camera: Camera3D
+var dialogue_yaw=0.0
+var dialogue_active=false
+var animation_sleeping=false
+var animation_sleep_time=0.0
+var animation_resume_active=true
+var animation_resume_mode=Node.PROCESS_MODE_INHERIT
+var motion_visibility: VisibleOnScreenNotifier3D
+
+func _ready():
+	add_to_group("dialogue_actors")
+	process_priority=100 # Apply view-facing pose after scene/network presentation updates.
+	# Packed NPCs already contain their model and baked clips. Restore transient
+	# references without rebuilding meshes or animation libraries on scene entry.
+	if animation: return
+	var baked=get_node_or_null("Motion") as AnimationPlayer
+	if not baked: return # Runtime actors call build() after add_child().
+	for child in get_children():
+		if child is Node3D and child.has_meta("asset_key"):
+			model=child; appearance=str(child.get_meta("asset_key")); break
+	if not model: return
+	find_nodes(model)
+	animation=baked
+	var rigs=[]; Motion.find_rigs(model,rigs)
+	for rig in rigs:
+		for bone in rig.get_bone_count():
+			if Motion.tag(rig.get_bone_name(bone))!="": animated_bones+=1
+	if native_player:
+		native_player.stop(); native_player.active=false
+	# Older packed seated actors can contain an already-lowered model root.
+	# Rebuilding from that pose subtracts the seated drop for a second time.
+	var legacy_seated=locomotion=="seated" and not model.has_meta("equipment_rest_transform")
+	if int(baked.get_meta("motion_revision",0))<Motion.REVISION or legacy_seated:
+		baked.stop(); remove_child(baked); baked.queue_free()
+		for rig in rigs: rig.reset_bone_poses()
+		if model.has_meta("equipment_rest_transform"):
+			model.transform=model.get_meta("equipment_rest_transform")
+		else:
+			# Keep the fitted scale and horizontal placement. Only recover the
+			# original standing floor baseline before generating action offsets.
+			var bounds=preload("res://scripts/cast.gd").posed_bounds(model,self)
+			if bounds.size.length_squared()>.0001: model.position.y-=bounds.position.y
+			model.set_meta("equipment_rest_transform",model.transform)
+		var refreshed=Motion.build(self)
+		animation=refreshed.player; animated_bones=refreshed.bones
+	if animation.has_animation("motion/"+locomotion):
+		animation.play("motion/"+locomotion); animation.seek(0,true)
+
+func build(threat: bool=false,role: int=0,skin: String=""):
+	animation_sleeping=false
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("avatar "+skin)
+	uncanny=threat
+	head=Node3D.new()
+	add_child(head)
+	appearance=skin if skin!="" else "characters/"+["receptionist","security","technician","employee"][role%4]
+	model=load("res://scripts/asset_library.gd").new().instantiate(appearance)
+	model.set_meta("asset_key",appearance)
+	add_child(model)
+	trace.mark("model")
+	if appearance.begins_with("cast/"): load("res://scripts/cast.gd").fit(model,appearance,2.05 if threat and not load("res://scripts/cast.gd").allowed(appearance) else 1.82)
+	trace.mark("fit")
+	find_nodes(model)
+	if native_player:
+		native_player.stop()
+		native_player.active=false
+	# Generated clips are fully in-place and share timing with server hit windows.
+	model.set_meta("equipment_rest_transform",model.transform)
+	var result=Motion.build(self)
+	trace.mark("motion")
+	animation=result.player
+	animated_bones=result.bones
+	if not skeleton:
+		var rigs=[]; Motion.find_rigs(model,rigs)
+		if not rigs.is_empty(): skeleton=rigs[0]
+	animation.play("motion/idle")
+	animation.seek(0,true)
+	if threat:
+		weapon=load("res://scripts/actor_weapon.gd").new(); add_child(weapon); weapon.build(self)
+
+func find_nodes(n: Node):
+	if n is MeshInstance3D: preload("res://scripts/asset_library.gd").bind_parent_skin(n)
+	if n is Skeleton3D: skeleton=n
+	if n is AnimationPlayer: native_player=n
+	for c in n.get_children(): find_nodes(c)
+
+func change_appearance(key: String,threat: bool=false):
+	if key==appearance: return
+	for c in get_children():
+		# Gameplay anchors belong to the actor, not to the replaceable costume.
+		if c is CollisionObject3D or c.has_meta("preserve_on_appearance"): continue
+		remove_child(c)
+		c.queue_free()
+	animation=null; skeleton=null; native_player=null; weapon=null
+	action=""; action_until=0
+	build(threat,3,key)
+
+func play_action(value: String,duration: float=-1.0):
+	if not Motion.DURATIONS.has(value): return
+	if action==value and clock<action_until: return
+	action=value
+	action_until=clock+(Motion.DURATIONS[value] if duration<0 else duration)
+	if animation:
+		if animation_sleeping: animation_sleep_time=clock
+		animation.play("motion/"+value,.035 if value in ["windup","attack"] else .07)
+		animation.speed_scale=Motion.DURATIONS[value]/maxf(.05,action_until-clock)
+
+func begin_dialogue(view: Camera3D):
+	if not dialogue_active: dialogue_yaw=rotation.y
+	dialogue_active=true
+	dialogue_camera=view
+	face_dialogue()
+
+func end_dialogue():
+	if dialogue_active: rotation.y=dialogue_yaw
+	dialogue_camera=null; dialogue_active=false
+
+func face_dialogue():
+	if not is_instance_valid(dialogue_camera):
+		if dialogue_active: end_dialogue()
+		return
+	var toward=dialogue_camera.global_position-global_position; toward.y=0
+	if toward.length_squared()>.0001:
+		# Staff rigs use +Z as their authored forward axis; yaw only keeps feet level.
+		global_rotation.y=atan2(toward.x,toward.z)
+
+func animation_visible() -> bool:
+	if not is_visible_in_tree(): return false
+	if not is_instance_valid(model): return true
+	if not is_instance_valid(motion_visibility) or motion_visibility.get_parent()!=self:
+		motion_visibility=get_node_or_null("__AnimationVisibility") as VisibleOnScreenNotifier3D
+		if not is_instance_valid(motion_visibility):
+			motion_visibility=VisibleOnScreenNotifier3D.new(); motion_visibility.name="__AnimationVisibility"
+			# Imported bind bounds can be sideways. Also include the fitted body
+			# and generous action reach, so a visible head/hand never sleeps.
+			var library=preload("res://scripts/asset_library.gd").new()
+			var bounds=library.bounds(model).merge(AABB(Vector3(-1,-.7,-1),Vector3(2,3.6,2)))
+			if is_instance_valid(weapon):
+				for child in weapon.get_children():
+					if child is Node3D and not child is CPUParticles3D: bounds=bounds.merge(library.bounds(child,weapon.transform))
+			motion_visibility.aabb=bounds.grow(.75)
+			# Any active viewport may observe this rig, including CCTV and phone
+			# cameras with different layer masks in the same World3D.
+			motion_visibility.layers=(1<<20)-1
+			add_child(motion_visibility)
+		motion_visibility.set_meta("grace_frame",Engine.get_process_frames())
+		return true
+	# The renderer needs a frame to assess a newly registered notifier.
+	if Engine.get_process_frames()-int(motion_visibility.get_meta("grace_frame",0))<2: return true
+	return motion_visibility.is_on_screen()
+
+func _process(delta):
+	clock+=delta
+	var rendered=true
+	if animation:
+		rendered=animation_visible()
+		if not rendered:
+			if not animation_sleeping:
+				animation_sleeping=true; animation_sleep_time=clock; animation_resume_active=animation.active
+				# In 4.5, inactive mixers discard every bone-track cache. Pausing
+				# only automatic processing keeps CCTV's short wakes inexpensive.
+				animation_resume_mode=animation.process_mode
+				animation.process_mode=Node.PROCESS_MODE_DISABLED
+		elif animation_sleeping:
+			animation_sleeping=false; animation.process_mode=animation_resume_mode; animation.active=animation_resume_active
+			# Generated clips contain pose tracks only. Catch up the current
+			# clip before showing it; story/action deadlines kept advancing.
+			if animation_resume_active: animation.advance(maxf(0,clock-animation_sleep_time))
+	if rendered: face_dialogue()
+	if not animation: return
+	if clock<action_until: return
+	action=""
+	var next=locomotion if locomotion!="idle" else "walk" if moving else "idle"
+	if is_instance_valid(dialogue_camera) and next not in ["offer","seated","death","stun"]: next="interact"
+	if not Motion.DURATIONS.has(next): next="idle"
+	animation.speed_scale=1.0
+	if animation.current_animation!="motion/"+next or not animation.is_playing():
+		if animation_sleeping: animation_sleep_time=clock
+		animation.play("motion/"+next,.16)

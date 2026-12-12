@@ -1,0 +1,446 @@
+extends RefCounted
+const Action=preload("res://scripts/action_ui.gd")
+const Registry=preload("res://scripts/registry_skin.gd")
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Case=preload("res://scripts/campaign/psx_case.gd")
+const DESCRIPTIONS={
+	"parcel":"核对面单后送到一楼 101，由张阿姨签收。搬运途中按 E 可放下，队友也可在现场接手。",
+	"water_cargo":"三份装饮水箱。搬到厨房工作台入库后，饮水才会进入背包；也可转交社区。",
+	"dirty_laundry":"202 小陈交来的待洗衣物。带到洗衣店，在洗衣机前按 E 清洗。",
+	"clean_laundry":"衣物已经洗净。带回 202，当面交还小陈并领取报酬。",
+	"radio":"便携电池收音机。带到卫生间洗衣机旁的联络点放置，用于独立频段核验。",
+	"spiderbot":"检修机器狗。到二楼大卫生间充电座部署，检查窗边继电器，开窗放出后遥控到室外检修点；下楼收回并带回底座上传。",
+	"flashlight":"放入快捷格后按数字键拿出，F 开关灯。傍晚楼道断电后可用于照明。",
+	"parts":"维修材料，可用于更换配电箱熔断片或加固家门。",
+	"battery":"可为备用电源、摄像头及检修机器狗补充电力。",
+	"camera":"在摄像头安装座部署，通过手机或家用电脑查看实时画面。"
+}
+const STORY_DESCRIPTIONS={
+	"fixed_alarm":"住宅用独立电池警报。接好备用电源后，从背包拿出，对准屋内警报位按住 E 测试 3 秒。",
+	"repair_pliers":"从弱电柜取出的电线钳。拿在手里，对准正在维修的周师傅按 E 递交。",
+	"parcel":"张阿姨原短信要求：先放你家，别放101门口。拿在手里再搬运；J 放下，队友也可接手。收起后，可按 B 选中包裹重新拿出。",
+	"window_boards":"应急板束。拿在手里，对准破损侧窗按住 E 安装。",
+	"laundry_ticket":"4号取衣票。外套放4号自助机，帆布在旁边的指定干衣机。票上写明：无员工间领取流程。",
+	"dirty_sheet":"待洗外套。拿在手里，对准4号洗衣机按 E 装入。按取衣票核对机号，等机器停止后再领取。",
+	"spiderbot":"社区检修机器狗。先拿在手里，对准车库充电座按 E 部署，再按 R 接入手机遥控。对准机器狗按 E 会收进背包。演练后驶回底座充电，夜间保持部署。",
+	"portable_power":"便携备用电源。拿在手里可接入屋内工作台，为手机和监控准备供电；带不动大电器。",
+	"tester":"测电笔。周师傅已备好后巷配电箱的测试接点；到场先按任务核对断路，再更换封装模块。",
+	"strap":"备用固定带。已收入背包，可按 B 查看或拿出；与帆布、线路模块分别收纳。",
+	"alley_module":"备用线路模块。前往后巷后，先完成断路检查，再拿在手里对准配电箱按住 E 更换。",
+	"repair_stock":"四组门框固定配件，每处门用一组。施工前可先打开车库、客厅和厨房的墙灯，再拿出配件；检查门框后分别安装，装好还需实际开合并落锁。",
+	"well_bypass":"检修井旁路模块。先对照原图与铭牌核对 BP 编号，再拿在手里；对准旁路插座按住 E 装入。装稳后查看机械回位标记，再手摇闭锁。",
+	"well_toolbox":"侧院导索送达的原封板工具箱。检修后拿在手里，对准卫生间储备处按 E 存放；清晨撤离仍携带同一个箱子。",
+	"evac_toolbox":"原封板工具箱。拿在手里搬运，J 放下，空手时可按 E 接手。带伤独自过浅水桥时，蹲下靠近栏杆，按 Q 扶栏慢行。",
+	"hatch_brace":"备用横杆。拿在手里，对准卫生间活地板按住 E 预加固；装好消耗储备材料 ×1，并须为最终锁销保留材料 ×1。也可保留材料，直接集合。",
+	"hatch_bar":"最终横杆。由取杆者拿在手里，对准活地板低沿按住 E 插入最终销；随后按现场提示脱离，再扣好止退扣。",
+	"camera":"摄像头。拿在手里，对准已有安装座按 E 安装，再用手机或家用电脑查看画面。",
+	"medical_kit":"密封医疗用品。受伤时按护士图示卡处理；可预先存入一楼卫生间的应急储备。",
+	"clinic_crate":"密封医疗用品箱。拿在手里，对准医院用品车按 E 放上车；箱子放稳后，再按住 E 握把推送。",
+	"medical_card":"护士随包交付的图示卡。保留原卡，处理伤口时核对步骤并记录伤情。",
+	"dirty_canvas":"台上的污染帆布。拿在手里，对准另一侧的污染物放置处按 E 放下，腾出洁净操作面；与密封用品分开放置。",
+	"care_kit":"从原储备取出的床边医疗包。先把污染帆布移到另一侧，再拿在手里，对准洁净操作面按 E 放好，按护士或图示卡的步骤处理。",
+	"care_dressing":"密封敷料。拿在手里，对准洁净操作面按 E 放好；与污染帆布分开放置，处理时按护士或图示卡的步骤使用。",
+	"care_water":"已为伤者预留的一份饮水。拿在手里，对准洁净操作面按 E 放好，再到伤者处按现场提示照护。",
+	"paper_map":"纸质街区简图已收入记录。手机没电时仍可查看，核对商铺与回家路线。"
+}
+const TAKE_OUT=["parcel","dirty_sheet","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
+# First-time handoffs which need an explicit equip choice on arrival. The
+# larger TAKE_OUT list still governs every selectable item in a grouped receipt.
+const IMMEDIATE=["well_bypass","repair_pliers","window_boards","portable_power","well_toolbox","evac_toolbox","clinic_crate","parcel","dirty_sheet","alley_module","repair_stock","spiderbot","hatch_brace","hatch_bar","blueprint","dirty_canvas","care_kit","care_dressing","care_water"]
+const PASSIVE_MS=3600
+var c
+var pending=[]
+var current={}
+var shown={}
+var boot=-1
+var recent={}
+var until=0
+var pickup: PanelContainer
+var pickup_stack: VBoxContainer
+var selected_key=""
+var equip: Button
+var receipt_dismiss: Button
+var receipt_bag: Button
+var tiles: Dictionary={}
+
+func visible_caption_id() -> int:
+	if not c.active or not c.panel.visible or c.modal_key!="item_intro": return 0
+	return int(current.get("caption_id",0))
+
+func tick():
+	if boot!=c.boot_generation:
+		boot=c.boot_generation; shown.clear(); recent.clear(); until=0
+		if is_instance_valid(pickup): pickup.hide()
+	if not c.active and not c.phone_facility.active():
+		pending.clear(); current={}; recent.clear(); until=0
+		if is_instance_valid(pickup): pickup.hide()
+		return
+	var now=Time.get_ticks_msec()
+	if is_instance_valid(pickup):
+		if now>=until: recent.clear()
+		pickup.visible=not recent.is_empty() and unobstructed()
+	if pending.is_empty() or c.failure or c.paused or c.panel.visible or c.actions.mandatory(): return
+	var first: Dictionary=pending.front()
+	var rows=[first]
+	var serial=int(first.get("caption_id",0))
+	var facility=bool(first.get("facility",false))
+	if str(first.get("key",""))!="journal":
+		for i in range(1,pending.size()):
+			var next: Dictionary=pending[i]
+			if str(next.get("key",""))=="journal" or bool(next.get("facility",false))!=facility or int(next.get("caption_id",0))!=serial: break
+			rows.append(next)
+	var count=rows.size()
+	rows=merge_rows(rows)
+	var featured=first_primary(rows)
+	var modal=str(first.get("key",""))=="journal" or not featured.is_empty()
+	if modal:
+		# Bound D2/D4 utterances get the existing caption lane; free-standing
+		# conversations or unrelated captions must never be closed by loot.
+		if not c.actions.talking.is_empty(): return
+		var box=c.actions.textbox
+		if is_instance_valid(box) and box.is_visible_in_tree() and serial!=int(box.identity): return
+	for _i in count: pending.pop_front()
+	if not modal:
+		show_passive(rows,now)
+		return
+	current=first.duplicate(true)
+	current["entries"]=rows
+	for row in rows:
+		shown[str(row.key)]=true
+	selected_key=featured
+	build()
+
+func merge_rows(rows: Array) -> Array:
+	var by_key={}
+	for entry in rows:
+		var key=str(entry.key)
+		if by_key.has(key): by_key[key].count=int(by_key[key].count)+int(entry.get("count",1))
+		else: by_key[key]=entry.duplicate(true)
+	return by_key.values()
+
+func first_primary(rows: Array) -> String:
+	for key in IMMEDIATE:
+		if shown.has(key): continue
+		var player=c.game.local_player
+		if is_instance_valid(player) and player.inventory.equipped==key: continue
+		if rows.any(func(row):return str(row.key)==key and not row.get("facility",false)) and can_take(key): return key
+	return ""
+
+func can_take(key: String) -> bool:
+	if not c.active or key not in TAKE_OUT: return false
+	var p=c.game.local_player
+	return is_instance_valid(p) and not p.downed and not p.hidden and not p.captured and p.inventory.amount(key,p)>0
+
+func unobstructed() -> bool:
+	var p=c.game.local_player
+	if c.panel.visible or c.game.ui_block or c.failure or c.paused or not c.actions.talking.is_empty() or not is_instance_valid(p) or p.downed or p.captured or p.hidden: return false
+	var box=c.actions.textbox
+	return not (is_instance_valid(pickup) and is_instance_valid(box) and box.is_visible_in_tree() and pickup.get_global_rect().intersects(box.get_global_rect()))
+
+func show_passive(rows: Array,now: int):
+	if now>=until: recent.clear()
+	for entry in rows:
+		var key=str(entry.key)
+		var row: Dictionary=recent.get(key,entry.duplicate(true))
+		if recent.has(key): row.count=int(row.get("count",0))+int(entry.get("count",1))
+		recent[key]=row
+	until=now+PASSIVE_MS
+	if not is_instance_valid(pickup):
+		pickup=PanelContainer.new(); pickup.name="PickupReceipt"; pickup.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var bg=receipt_surface(Color("#191c20ef"),Color("#3d3f42"))
+		bg.content_margin_left=10; bg.content_margin_right=10; bg.content_margin_top=6; bg.content_margin_bottom=6
+		pickup.add_theme_stylebox_override("panel",bg)
+		c.panel.get_parent().add_child(pickup)
+		pickup.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+		pickup.grow_horizontal=Control.GROW_DIRECTION_BEGIN; pickup.grow_vertical=Control.GROW_DIRECTION_END
+		pickup.custom_minimum_size.x=267
+		pickup.minimum_size_changed.connect(pickup.reset_size)
+		pickup.offset_left=-299; pickup.offset_right=-32; pickup.offset_top=416; pickup.offset_bottom=416
+		pickup_stack=VBoxContainer.new(); pickup_stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		pickup_stack.add_theme_constant_override("separation",4)
+		pickup.add_child(pickup_stack)
+	for child in pickup_stack.get_children():
+		pickup_stack.remove_child(child); child.queue_free()
+	var keys=recent.keys()
+	for i in mini(4,keys.size()):
+		var entry: Dictionary=recent[keys[i]]
+		var row=HBoxContainer.new(); row.name="Pickup_"+str(entry.key); row.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		row.add_theme_constant_override("separation",9)
+		pickup_stack.add_child(row)
+		row.add_child(item_icon(entry,34))
+		var title=receipt_type(item_title(entry),15)
+		title.custom_minimum_size.x=150
+		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		row.add_child(title)
+		var quantity=receipt_type("×"+str(int(entry.get("count",1))),14,Registry.MUTED)
+		quantity.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; row.add_child(quantity)
+		if i==3 and keys.size()>4:
+			pickup_stack.add_child(receipt_label("另 %s 种 · 背包可查"%(keys.size()-4),14))
+	pickup.reset_size()
+	pickup.visible=unobstructed()
+
+func show_journal():
+	current={"key":"journal","count":1}; build()
+static func description(key: String,view: Dictionary) -> String:
+	if view.has("five_day") and STORY_DESCRIPTIONS.has(key): return STORY_DESCRIPTIONS[key]
+	return DESCRIPTIONS.get(key,"可在背包中查看和使用，也可存入卫生间储备柜。")
+func take_out(key: String):
+	if c.modal_key!="item_intro" or not c.panel.visible: return
+	if not current.get("entries",[current]).any(func(row): return str(row.key)==key and not row.get("facility",false)) or not can_take(key): return
+	c.close_panel()
+	c.campaign_inventory.equip(key)
+
+func item_title(entry: Dictionary) -> String:
+	var title=c.campaign_inventory.receipt_title(str(entry.key))
+	var cargo=str(entry.get("cargo",""))
+	if cargo.begins_with("civic:"): title=c.State.Civic.JOBS[cargo.trim_prefix("civic:")].parcel
+	return title
+
+func row_title(entry: Dictionary) -> String:
+	return item_title(entry)+" ×"+str(entry.get("count",1))
+
+func receipt_label(text: String,pt: int) -> Label:
+	var label=c.label(text,pt)
+	label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	return label
+
+func item_icon(entry: Dictionary,extent: int) -> TextureRect:
+	var icon=TextureRect.new(); icon.name="ItemIcon"
+	var key=str(entry.key)
+	icon.texture=c.campaign_inventory.item_icon(key) if entry.get("facility",false) else Catalog.ui_icon(key)
+	icon.custom_minimum_size=Vector2(extent,extent)
+	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return icon
+
+static func receipt_surface(fill: Color, edge: Color, radius: int=6) -> StyleBoxFlat:
+	var style=StyleBoxFlat.new()
+	style.bg_color=fill; style.border_color=edge
+	style.set_border_width_all(1); style.set_corner_radius_all(radius)
+	return style
+
+func receipt_type(text: String,pt: int,ink: Color=Registry.INK) -> Label:
+	var label=Label.new()
+	Registry.type(label,Registry.BODY,pt,ink)
+	label.text=text; label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return label
+
+func skin_receipt_controls(control: Button,choice: bool):
+	var normal=receipt_surface(Color("#24272b") if choice else Color("#25282d"),Color("#3b4044"))
+	normal.shadow_color=Color("#0a0c1080"); normal.shadow_size=2; normal.shadow_offset=Vector2(0,1)
+	var hover=receipt_surface(Color("#30363b"),Color("#748087"))
+	hover.shadow_color=normal.shadow_color; hover.shadow_size=3; hover.shadow_offset=Vector2(0,2)
+	var selected=receipt_surface(Color("#342b2a"),Registry.RED)
+	var pressed=receipt_surface(Color("#202329"),Color("#777e80"))
+	if choice:
+		# A held pointer can enter Button's pressed draw mode before the
+		# release changes selected_key. Only the committed selection is warm.
+		control.set_meta("receipt_idle_press",pressed)
+		control.set_meta("receipt_selected_press",selected)
+	else:
+		# Move the button's text baseline by two pixels, never its hit rectangle.
+		normal.content_margin_top=1; normal.content_margin_bottom=1
+		hover.content_margin_top=1; hover.content_margin_bottom=1
+		pressed.content_margin_top=5; pressed.content_margin_bottom=1
+	var focus=receipt_surface(Color.TRANSPARENT,Color("#e0d7cb"))
+	focus.set_border_width_all(2)
+	control.add_theme_stylebox_override("normal",normal)
+	control.add_theme_stylebox_override("hover",hover)
+	control.add_theme_stylebox_override("pressed",pressed)
+	control.add_theme_stylebox_override("hover_pressed",pressed)
+	control.add_theme_stylebox_override("focus",focus)
+	control.add_theme_stylebox_override("disabled",receipt_surface(Color("#1d2023"),Color("#363a41")))
+	control.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	if not choice:
+		control.add_theme_font_override("font",Registry.BODY)
+		control.add_theme_font_size_override("font_size",16)
+		control.add_theme_color_override("font_color",Registry.INK)
+		control.add_theme_color_override("font_hover_color",Color.WHITE)
+		control.add_theme_color_override("font_focus_color",Color.WHITE)
+		control.add_theme_color_override("font_pressed_color",Registry.INK)
+		control.add_theme_color_override("font_disabled_color",Color("#909597"))
+
+func press_item_visual(icon: TextureRect,held_down: bool):
+	if icon.has_meta("receipt_press"):
+		var previous=icon.get_meta("receipt_press") as Tween
+		if is_instance_valid(previous): previous.kill()
+	icon.pivot_offset=icon.size*.5
+	var pulse=icon.create_tween()
+	pulse.set_trans(Tween.TRANS_CUBIC); pulse.set_ease(Tween.EASE_OUT)
+	pulse.tween_property(icon,"scale",Vector2(.94,.94) if held_down else Vector2.ONE,.075 if held_down else .13)
+	icon.set_meta("receipt_press",pulse)
+
+func tile(entry: Dictionary) -> Button:
+	var key=str(entry.key); var control=Button.new(); control.name="ReceiptItem_"+key; control.toggle_mode=true
+	control.custom_minimum_size=Vector2(88,112); control.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	control.tooltip_text=row_title(entry)
+	skin_receipt_controls(control,true)
+
+	var icon=item_icon(entry,0); control.add_child(icon)
+	icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	icon.offset_left=8; icon.offset_right=-8; icon.offset_top=3; icon.offset_bottom=-30
+	control.button_down.connect(press_item_visual.bind(icon,true))
+	control.button_up.connect(press_item_visual.bind(icon,false))
+
+	# Quantities have their own lane and never participate in name wrapping.
+	var count=receipt_type("×"+str(int(entry.get("count",1))),14)
+	count.name="ItemQuantity"; count.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; count.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var chip=receipt_surface(Color("#171a1e"),Color("#3b4044"),4)
+	chip.content_margin_left=5; chip.content_margin_right=5
+	count.add_theme_stylebox_override("normal",chip)
+	count.custom_minimum_size=Vector2(32,23)
+	var badges=HBoxContainer.new(); badges.name="QuantityLane"; badges.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	badges.alignment=BoxContainer.ALIGNMENT_END
+	control.add_child(badges); badges.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	badges.offset_left=8; badges.offset_right=-8; badges.offset_top=8; badges.offset_bottom=31
+	badges.add_child(count)
+
+	var label=receipt_type("检修机器狗" if key=="spiderbot" else item_title(entry),16)
+	label.name="ItemName"; label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	label.clip_text=true; label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	control.add_child(label); label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	label.anchor_top=1; label.offset_top=-32; label.offset_bottom=-5; label.offset_left=7; label.offset_right=-7
+	control.pressed.connect(select_item.bind(key))
+	tiles[key]=control
+	return control
+
+func receipt_stack(name: String) -> VBoxContainer:
+	var stack=VBoxContainer.new(); stack.name=name; stack.add_theme_constant_override("separation",10)
+	c.panel_body.add_child(stack)
+	# The receipt-specific surface must never survive into another modal.
+	var panel: PanelContainer=c.panel
+	var prior=panel.get_theme_stylebox("panel")
+	var surface=receipt_surface(Color("#191c20f8"),Color("#3d3f42"),8)
+	surface.set_content_margin_all(7)
+	panel.add_theme_stylebox_override("panel",surface)
+	stack.tree_exiting.connect(func():
+		if is_instance_valid(panel) and panel.get_theme_stylebox("panel")==surface: panel.add_theme_stylebox_override("panel",prior)
+	)
+	return stack
+
+func grouped_receipt(rows: Array) -> VBoxContainer:
+	var stack=receipt_stack("GroupedReceipt")
+	var header=HBoxContainer.new(); header.name="ReceiptHeader"; stack.add_child(header)
+	var title=receipt_type("领取物品",23); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	var types=receipt_type("%s 种"%rows.size(),14,Registry.MUTED)
+	types.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; header.add_child(types)
+	var grid=GridContainer.new(); grid.name="ReceiptItems"; grid.columns=mini(4,rows.size())
+	grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",8)
+	stack.add_child(grid)
+	for entry in rows: grid.add_child(tile(entry))
+	return stack
+
+func select_item(key: String):
+	selected_key=key
+	for item in tiles:
+		var card: Button=tiles[item]
+		var selected=item==key
+		card.set_pressed_no_signal(selected)
+		var surface: StyleBox=card.get_meta("receipt_selected_press" if selected else "receipt_idle_press")
+		card.add_theme_stylebox_override("pressed",surface)
+		card.add_theme_stylebox_override("hover_pressed",surface)
+	if is_instance_valid(equip):
+		equip.name="TakeOut_"+key
+		equip.disabled=not can_take(key)
+		equip.focus_neighbor_top=equip.get_path_to(tiles[key]) if tiles.has(key) else NodePath()
+		link_receipt_focus(receipt_dismiss)
+
+func link_receipt_focus(close: Button):
+	# Tab remains the campaign phone shortcut; use deliberate directional GUI focus.
+	close.focus_neighbor_left=close.get_path_to(equip if not equip.disabled else receipt_bag)
+	close.focus_neighbor_top=close.get_path_to(tiles[selected_key]) if tiles.has(selected_key) else NodePath()
+	equip.focus_neighbor_right=equip.get_path_to(close)
+	equip.focus_neighbor_left=equip.get_path_to(receipt_bag)
+	receipt_bag.focus_neighbor_right=receipt_bag.get_path_to(equip if not equip.disabled else close)
+	receipt_bag.focus_neighbor_top=receipt_bag.get_path_to(tiles[selected_key]) if tiles.has(selected_key) else NodePath()
+	var items=tiles.values()
+	var columns=mini(4,items.size())
+	for index in items.size():
+		var button: Button=items[index]
+		if index%columns>0: button.focus_neighbor_left=button.get_path_to(items[index-1])
+		if index%columns<columns-1 and index+1<items.size(): button.focus_neighbor_right=button.get_path_to(items[index+1])
+		if index>=columns: button.focus_neighbor_top=button.get_path_to(items[index-columns])
+		button.focus_neighbor_bottom=button.get_path_to(items[index+columns] if index+columns<items.size() else close if equip.disabled else equip)
+
+func build():
+	if current.is_empty() or c.actions.mandatory(): return
+	if is_instance_valid(pickup): pickup.hide()
+	c.actions.finish(); c.handbook.phone.reset_layout(); c.clear_panel()
+	c.modal_key="item_intro"; c.ui.show(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
+	var rows=current.get("entries",[current])
+	var journal=str(current.key)=="journal"
+	var stack: VBoxContainer=c.panel_body
+	tiles={}; equip=null; receipt_bag=null
+	if journal:
+		c.heading("通讯录与留存录像")
+		Case.preview(c.panel_body)
+		c.paragraph("住户通讯录 · 六户居民的日常习惯")
+		for resident in c.State.RESIDENTS: c.paragraph(resident[0]+"："+resident[1])
+		c.heading("101 留存的门外录像")
+		c.paragraph("录像里，住户反锁内门，喊了声「别进来」。跟进屋的那个人停在门外，先后换了三种声音叫门，始终没碰门板。外门的破门者没有停下。")
+		c.paragraph("内容已保存在手机证据页，可按 R 复查。")
+	else:
+		if rows.size()==1:
+			stack=receipt_stack("SingleReceipt")
+			var entry: Dictionary=rows[0]
+			var row=HBoxContainer.new(); row.name="ReceiptSingle"; row.add_theme_constant_override("separation",14); stack.add_child(row)
+			row.add_child(item_icon(entry,76))
+			var lines=VBoxContainer.new(); lines.size_flags_vertical=Control.SIZE_SHRINK_CENTER; lines.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(lines)
+			var title=receipt_type(row_title(entry),22)
+			title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; lines.add_child(title)
+			if str(entry.key)=="well_bypass": lines.add_child(receipt_type("对照原图与铭牌核对 BP 编号。",16,Registry.MUTED))
+		else:
+			stack=grouped_receipt(rows)
+		equip=Button.new(); equip.text="拿在手里"; equip.theme_type_variation=&"BloodlinesPrimary"
+		equip.custom_minimum_size=Vector2(136,42)
+		equip.pressed.connect(func(): take_out(selected_key))
+	var close=Button.new(); close.name="ItemIntroDismiss"; close.text="继续" if journal else "稍后"
+	close.custom_minimum_size=Vector2(88,42); close.pressed.connect(c.close_panel)
+	if journal:
+		Action.bind(close,&"continue","继续"); Action.show_title(close)
+		c.panel_body.add_child(close)
+		return
+	var actions=HBoxContainer.new(); actions.name="ReceiptActions"; actions.add_theme_constant_override("separation",8); stack.add_child(actions)
+	equip.theme_type_variation=&""
+	skin_receipt_controls(equip,false); skin_receipt_controls(close,false)
+	equip.custom_minimum_size=Vector2(48,44); close.custom_minimum_size=Vector2(48,44)
+	var space=Control.new(); space.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	Action.bind(equip,&"equip","拿在手里",null,Vector2(136,44))
+	Action.bind(close,&"bag","收进背包",null,Vector2(136,44))
+	Action.show_title(equip); Action.show_title(close)
+	receipt_bag=Button.new(); receipt_bag.name="ReceiptOpenBackpack"
+	skin_receipt_controls(receipt_bag,false)
+	receipt_bag.pressed.connect(func(): c.handbook.open("inventory"))
+	Action.bind(receipt_bag,&"bag","打开背包",null,Vector2(136,44))
+	Action.show_title(receipt_bag)
+	actions.add_child(receipt_bag); actions.add_child(space)
+	actions.add_child(equip); actions.add_child(close)
+	receipt_dismiss=close
+	select_item(selected_key if not selected_key.is_empty() else str(rows[0].key))
+	close.grab_focus.call_deferred()
+	var scroll=c.panel_body.get_parent() as ScrollContainer
+	scroll.set_deferred("scroll_vertical",0)
+	# The caption continues to belong to the original textbox; keep the
+	# receipt stable while its controls first settle, and never restart audio.
+	layout_receipt(close)
+	close.item_rect_changed.connect(layout_receipt.bind(close),CONNECT_DEFERRED)
+	if visible_caption_id()>0: c.actions.layout_receipt_caption()
+
+func layout_receipt(dismiss: Button):
+	if not is_instance_valid(c) or c.is_queued_for_deletion() or not is_instance_valid(dismiss) or dismiss.is_queued_for_deletion() or c.modal_key!="item_intro" or not dismiss.is_visible_in_tree(): return
+	var panel=c.panel; var body=c.panel_body
+	if not panel.is_ancestor_of(body) or not body.is_ancestor_of(dismiss): return
+	var scroll=body.get_parent() as ScrollContainer
+	var margin=scroll.get_parent() as MarginContainer
+	if margin==null: return
+	var screen=panel.get_parent().size
+	var width=minf(728,screen.x-48)
+	var chrome=panel.get_theme_stylebox("panel").get_minimum_size().y+margin.get_theme_constant("margin_top")+margin.get_theme_constant("margin_bottom")
+	var height=clampf(body.get_combined_minimum_size().y+chrome,166,350)
+	var bound=visible_caption_id()>0
+	panel.size=Vector2(width,height)
+	panel.position=Vector2((screen.x-width)*.5,66) if bound else Vector2(44,maxf(140,screen.y-height-138))

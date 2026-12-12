@@ -1,0 +1,94 @@
+extends RefCounted
+const Icons=preload("res://scripts/item_icons.gd")
+const Physical=preload("res://scripts/campaign/physical_items.gd")
+const Food=preload("res://scripts/campaign/food_catalog.gd")
+static var icon_cache: Dictionary={}
+const STORY_ICONS=["portable_power","tester","strap","alley_module","repair_stock","evac_toolbox","window_boards","well_bypass","well_toolbox","hatch_brace","hatch_bar","contaminated_parcel","cloth","paper_map","wedge","medical_kit","medical_card","medical_record","blueprint","plate_rubbing","replacement_glass","fixed_alarm","care_kit","care_dressing","care_water","dirty_canvas"]
+static func survival_icon(key: String) -> Texture2D:
+	return Icons.survival_texture(key)
+const SHOP_ITEMS=["flashlight","food","water","bread","sandwich","muffin","battery","bandage"]
+const DEFINITIONS={
+	"phone":{"name":"手机","icon":"phone"},
+	"powerbank":{"name":"充电宝 · 两次满充","icon":"powerbank","price":8},
+	"flashlight":{"name":"手电筒","icon":"flashlight","price":3,"vendor":"shop"},
+	"medicine":{"name":"生命恢复药","icon":"aid","price":6,"heal":55,"vendor":"pharmacy"},
+	"defibrillator":{"name":"便携起搏器","icon":"aid","price":18,"vendor":"pharmacy"},
+	"spiderbot":{"name":"SpiderBot 检修机器狗","icon":"spiderbot","price":12},
+	"food":Food.DEFINITIONS.food,
+	"water":Food.DEFINITIONS.water,
+	"parts":{"name":"维修材料","icon":"parts","price":2},
+	"battery":{"name":"电池","icon":"battery","price":2},
+	"aid":{"name":"急救用品","icon":"aid","price":2,"heal":35},
+	"camera":{"name":"摄像头","icon":"terminal","price":3},
+	"bread":Food.DEFINITIONS.bread,
+	"dumplings":Food.DEFINITIONS.dumplings,
+	"noodle_soup":Food.DEFINITIONS.noodle_soup,
+	"pizza":Food.DEFINITIONS.pizza,
+	"sandwich":Food.DEFINITIONS.sandwich,
+	"muffin":Food.DEFINITIONS.muffin,
+	"curry":Food.DEFINITIONS.curry,
+	"bandage":{"name":"绷带","icon":"aid","price":3,"heal":22},
+	"radio":{"name":"电池收音机","icon":"radio"},
+	"dirty_laundry":{"name":"202 待洗衣物","icon":"dirty_laundry"},
+	"clean_laundry":{"name":"202 洗净衣物","icon":"clean_laundry"},
+	"parcel":{"name":"待送包裹","icon":"parcel"},
+	"water_cargo":{"name":"搬运饮水箱","icon":"water"}
+}
+static func title(key: String) -> String:
+	if Physical.TITLES.has(key): return Physical.TITLES[key]
+	if key.begins_with("npc_") and key.ends_with("_key"): return key.trim_prefix("npc_").trim_suffix("_key").to_upper()+" 房门钥匙"
+	return DEFINITIONS.get(key,{}).get("name",key)
+static func contents(view: Dictionary,peer: int=1) -> Dictionary:
+	var out={}
+	if view.get("spiderbot",{}).get("owned",true) and view.get("spiderbot",{}).get("packed",false): out.spiderbot=1
+	for key in view.get("supplies",{}):
+		if view.supplies[key]>0: out[key]=int(view.supplies[key])
+	var flags=view.get("flags",{})
+	var laundry=view.get("neighbor_jobs",{}).get("laundry",{})
+	if not laundry.get("paid",false):
+		var steps=laundry.get("completed",[]).size()
+		if steps==1: out.dirty_laundry=1
+		elif steps==3: out.clean_laundry=1
+	if flags.get("radio_location","")=="packed": out.radio=1
+	for house in view.get("house_flags",{}).values():
+		if house.get("radio_location","")=="packed": out.radio=int(out.get("radio",0))+1
+	for key in flags:
+		if key.begins_with("npc_") and key.ends_with("_key") and flags[key]: out[key]=1
+	var cargo=view.get("cargo",{})
+	if int(cargo.get("holder",0))==peer and not cargo.is_empty(): out["parcel" if cargo.get("item")=="parcel" or str(cargo.get("item","")).begins_with("civic:") else "water_cargo"]=1
+	if view.has("physical_items"):
+		out.erase("spiderbot")
+		for key in view.get("supplies",{}): out.erase(key)
+		for key in out.keys():
+			if key in ["dirty_laundry","clean_laundry","radio"] or key.ends_with("_key"): out.erase(key)
+	var owned=Physical.owned(view,peer)
+	for key in owned:
+		var quantity=int(owned[key])
+		if quantity>0: out[key]=quantity
+		else: out.erase(key)
+	return out
+# The existing icon also feeds world billboards and held-prop prints.
+# Keep that contract; only explicitly 2D item consumers opt into the new art.
+static func ui_icon(key: String) -> Texture2D:
+	var field=Icons.field_texture(key)
+	return field if field!=null else icon(key)
+
+static func icon(key: String) -> Texture2D:
+	if key in STORY_ICONS:
+		var story="story_prop:"+key
+		if not icon_cache.has(story): icon_cache[story]=load("res://assets/phone/icons/five_"+key+".res")
+		return icon_cache[story]
+	if Food.DEFINITIONS.get(key,{}).has("sprite"):
+		if not icon_cache.has("dish:"+key): icon_cache["dish:"+key]=Food.icon(key)
+		return icon_cache["dish:"+key]
+	var survival=survival_icon(key)
+	if survival!=null: return survival
+	if key=="upgrades": key="parts"
+	var name="key" if key.ends_with("_key") else {"dirty_sheet":"dirty_laundry","laundry_ticket":"tasks","clinic_crate":"parcel"}.get(key,DEFINITIONS.get(key,{}).get("icon",key))
+	if icon_cache.has(name): return icon_cache[name]
+	if name=="food":
+		var atlas=AtlasTexture.new(); atlas.atlas=load("res://assets/phone/food_sheet.png"); atlas.region=Rect2(0,0,48,48); icon_cache[name]=atlas; return atlas
+	var path="res://assets/phone/icons/"+name+".png"
+	if not ResourceLoader.exists(path): path="res://assets/phone/icons/"+name+".svg"
+	icon_cache[name]=load(path) if ResourceLoader.exists(path) else load("res://assets/phone/icons/inventory.png")
+	return icon_cache[name]

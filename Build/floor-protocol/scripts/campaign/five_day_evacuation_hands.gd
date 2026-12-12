@@ -1,0 +1,287 @@
+extends SkeletonModifier3D
+## Runs after EquipmentPose on the existing rig. Only final skinned contacts
+## certify support; the scene case follows the original palm, not the pawn.
+var _route: WeakRef
+var route:
+	get: return _route.get_ref() if _route else null
+var player
+var rig: Skeleton3D
+var equipment
+var surfaces=[]
+var snapshot={}
+var targets={}
+var approach={}
+var pose_role=""
+var arm_root: Node3D
+var arm_meshes=[]
+var view_rigs={}
+var view_targets={}
+
+static func closest_triangle(point: Vector3,a: Vector3,b: Vector3,c: Vector3) -> Vector3:
+	# Closest point in each Voronoi region of the original visible triangle.
+	var ab=b-a; var ac=c-a; var ap=point-a; var d1=ab.dot(ap); var d2=ac.dot(ap)
+	if d1<=0 and d2<=0: return a
+	var bp=point-b; var d3=ab.dot(bp); var d4=ac.dot(bp)
+	if d3>=0 and d4<=d3: return b
+	var vc=d1*d4-d3*d2
+	if vc<=0 and d1>=0 and d3<=0: return a+ab*(d1/(d1-d3))
+	var cp=point-c; var d5=ab.dot(cp); var d6=ac.dot(cp)
+	if d6>=0 and d5<=d6: return c
+	var vb=d5*d2-d1*d6
+	if vb<=0 and d2>=0 and d6<=0: return a+ac*(d2/(d2-d6))
+	var va=d3*d6-d5*d4
+	if va<=0 and d4-d3>=0 and d5-d6>=0: return b+(c-b)*((d4-d3)/((d4-d3)+(d5-d6)))
+	var denominator=1/(va+vb+vc)
+	return a+ab*(vb*denominator)+ac*(vc*denominator)
+
+func build(owner,p):
+	_route=weakref(owner); player=p; equipment=p.equipment; rig=equipment.rig; name="EvacuationHandContacts"
+	cache_skin()
+	rig.skeleton_updated.connect(capture)
+
+func usable() -> bool:
+	return route!=null and route.e!=null and is_instance_valid(route.props) and route.props.is_inside_tree() and route.e.c.active and route.e.active(route.e.c.public) and route.live_player(player,true) and is_instance_valid(equipment) and is_instance_valid(rig) and player.equipment==equipment and equipment.rig==rig
+
+func descendant(bone: int,ancestor: int) -> bool:
+	while bone>=0:
+		if bone==ancestor: return true
+		bone=rig.get_bone_parent(bone)
+	return false
+
+func cache_skin():
+	if player.local: build_view_rigs()
+	var meshes=[]; player.avatar.Motion.collect_meshes(player.avatar.model,meshes)
+	for mesh in meshes:
+		if not mesh.mesh or not mesh.skin or mesh.get_node_or_null(mesh.skeleton)!=rig: continue
+		var binds=[]
+		for bind in mesh.skin.get_bind_count():
+			var bone=mesh.skin.get_bind_bone(bind)
+			if bone<0: bone=rig.find_bone(mesh.skin.get_bind_name(bind))
+			binds.append(bone)
+		for surface in mesh.mesh.get_surface_count():
+			if mesh.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
+			var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
+			if vertices==null or vertices.is_empty() or bones==null or weights==null: continue
+			var stride=int(bones.size()/vertices.size())
+			if stride not in [4,8] or weights.size()!=bones.size(): continue
+			var rows=[]; var keep={}; var used={}; var source_indices=arrays[Mesh.ARRAY_INDEX]
+			if source_indices!=null and not source_indices.is_empty():
+				for vertex in source_indices: used[int(vertex)]=true
+			for vertex in vertices.size():
+				if not used.is_empty() and not used.has(vertex): continue
+				var parts=[]; var tags={}; var valid=true
+				for j in stride:
+					var slot=vertex*stride+j; var weight=float(weights[slot]); var bind=int(bones[slot])
+					if weight<=0: continue
+					if bind<0 or bind>=binds.size() or binds[bind]<0 or binds[bind]>=rig.get_bone_count(): valid=false; break
+					var bone=int(binds[bind]); parts.append([bone,mesh.skin.get_bind_pose(bind)*vertices[vertex],weight])
+					for side in equipment.chains:
+						if descendant(bone,equipment.chains[side].arm): tags[side]=float(tags.get(side,0))+weight
+						if descendant(bone,equipment.chains[side].hand): tags[side+"_hand"]=float(tags.get(side+"_hand",0))+weight
+						if bone==equipment.chains[side].hand: tags[side+"_palm"]=float(tags.get(side+"_palm",0))+weight
+				if not valid or not tags.values().any(func(weight): return weight>=.35): continue
+				rows.append({"parts":parts,"tags":tags}); keep[vertex]=0
+				for side in equipment.chains:
+					if float(tags.get(side,0))>=.35: keep[vertex]|=1 if side=="left" else 2
+			if rows.is_empty(): continue
+			surfaces.append({"source":weakref(mesh),"skin":mesh.skin,"mesh":mesh.mesh,"rows":rows})
+			# First person uses the same source Skin and arm triangles; the body
+			# itself retains its original camera layer and material assignments.
+			if not player.local: continue
+			if not is_instance_valid(arm_root): arm_root=Node3D.new(); arm_root.name="EvacuationOriginalArms"; player.add_child(arm_root)
+			var indices=arrays[Mesh.ARRAY_INDEX]
+			if indices==null or indices.is_empty():
+				indices=PackedInt32Array()
+				for vertex in vertices.size(): indices.append(vertex)
+			for side in view_rigs:
+				var bit=1 if side=="left" else 2; var selected=PackedInt32Array()
+				for triangle in int(indices.size()/3):
+					var a=int(indices[triangle*3]); var b=int(indices[triangle*3+1]); var c=int(indices[triangle*3+2])
+					if int(keep.get(a,0))&int(keep.get(b,0))&int(keep.get(c,0))&bit: selected.append_array(PackedInt32Array([a,b,c]))
+				if selected.is_empty(): continue
+				var shown_arrays=arrays.duplicate(); shown_arrays[Mesh.ARRAY_INDEX]=selected
+				var extracted=ArrayMesh.new(); extracted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,shown_arrays,[],{},mesh.mesh.surface_get_format(surface)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+				var copy=MeshInstance3D.new(); arm_root.add_child(copy); copy.mesh=extracted; copy.skin=mesh.skin; copy.skeleton=copy.get_path_to(view_rigs[side].rig); copy.layers=1; copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				copy.set_surface_override_material(0,mesh.get_active_material(surface)); arm_meshes.append({"source":weakref(mesh),"copy":copy,"surface":surface,"side":side})
+	if is_instance_valid(arm_root): arm_root.hide()
+
+func primary(side: String):
+	for row in surfaces:
+		var source=row.source.get_ref()
+		if is_instance_valid(source) and row.rows.any(func(vertex): return float(vertex.tags.get(side+"_hand",0))>=.5): return source
+	return null
+
+func final_points(tag: String) -> PackedVector3Array:
+	var points=PackedVector3Array(); var bones={}
+	for row in surfaces:
+		var source=row.source.get_ref()
+		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: continue
+		for vertex in row.rows:
+			if float(vertex.tags.get(tag,0))<.35: continue
+			var point=Vector3.ZERO
+			for part in vertex.parts:
+				if not bones.has(part[0]): bones[part[0]]=rig.get_bone_global_pose(part[0])
+				point+=(bones[part[0]]*part[1])*part[2]
+			points.append(source.global_transform*point)
+	return points
+
+func nearest(points: PackedVector3Array,to: Vector3) -> Vector3:
+	var result=points[0]; var distance=INF
+	for point in points:
+		var gap=point.distance_squared_to(to)
+		if gap<distance: distance=gap; result=point
+	return result
+
+func skin_hand(side: String) -> Transform3D:
+	var source=primary(side)
+	return source.global_transform*rig.get_bone_global_pose(equipment.chains[side].hand) if is_instance_valid(source) else Transform3D.IDENTITY
+
+func skin_shoulder(side: String) -> Vector3:
+	var source=primary(side)
+	return (source.global_transform*rig.get_bone_global_pose(equipment.chains[side].arm)).origin if is_instance_valid(source) else player.global_position+Vector3.UP
+
+func reach(side: String,point: Vector3,normal: Vector3):
+	if not equipment.chains.has(side) or not equipment.palms.has(side): return
+	var source=primary(side)
+	if not is_instance_valid(source): return
+	var hand=skin_hand(side); var old=snapshot.get("hands",{}).get(side,{})
+	var offset=old.get("offset",Vector3.ZERO)
+	var fingers=player.avatar.global_basis*Vector3.BACK
+	fingers=(fingers-normal*fingers.dot(normal)).normalized()
+	if fingers.length_squared()<.5: fingers=normal.cross(Vector3.UP).normalized()
+	var frame=Basis(normal,fingers,normal.cross(fingers)).orthonormalized()
+	var wrist_basis=frame*equipment.palms[side].frame.inverse()*Basis.from_scale(hand.basis.get_scale())
+	var wrist=point-wrist_basis*offset
+	# Animate only the initial reach. Starting from the locomotion wrist
+	# afresh every frame would stop the hand permanently short of contact.
+	if not approach.has(side): approach[side]={"from":player.to_local(hand.origin),"ticks":Time.get_ticks_msec()}
+	var fraction=clampf((Time.get_ticks_msec()-int(approach[side].ticks))/250.0,0,1)
+	wrist=player.to_global(approach[side].from).lerp(wrist,smoothstep(0,1,fraction))
+	var converted=rig.global_transform*(source.global_transform.affine_inverse()*wrist)
+	equipment.solve(side,converted)
+	equipment.orient(equipment.chains[side].hand,(rig.global_basis*source.global_basis.inverse()*wrist_basis).orthonormalized())
+	for finger in equipment.palms[side].fingers:
+		# Start from source joint rests, rather than accumulating last frame's
+		# curl or a competing equipment grip on the same finger chain.
+		rig.set_bone_pose_rotation(finger[0],rig.get_bone_rest(finger[0]).basis.orthonormalized().get_rotation_quaternion())
+	for finger in equipment.palms[side].fingers:
+		var axis=(rig.global_basis*source.global_basis.inverse()*(-frame.z)).normalized()
+		equipment.orient(finger[0],Basis(axis,[0,.20,.50,.30][mini(int(finger[1]),3)])*equipment.world_pose(finger[0]).basis.orthonormalized())
+	targets[side]=point
+
+func _process_modification():
+	targets={}
+	if not usable(): return
+	var f=route.e.c.public.five_day; var s=f.world.get("evacuation",{}).get("route",{})
+	if f.event not in ["E-01","E-02"] or s.is_empty(): return
+	var token=route.e.identity(route.e.c.public,player.peer_id)
+	var carrying=s.cargo.mode=="held" and s.cargo.holder==token and player.inventory.equipped=="evac_toolbox"
+	var role=("carry" if carrying else "")+("support" if s.support==token else "")
+	if role!=pose_role: approach={}; pose_role=role
+	if carrying and equipment.chains.has("right"):
+		var sign_x=signf(player.avatar.to_local(equipment.world_pose(equipment.chains.right.arm).origin).x)
+		reach("right",player.avatar.to_global(Vector3(sign_x*.25,1.10-(.36 if player.crouching else 0),.25)),player.avatar.global_basis*Vector3.DOWN)
+	if s.support==token:
+		var contacts=route.support_targets(player,true)
+		for side in contacts: reach(side,contacts[side].point,contacts[side].normal)
+	for side in approach.keys():
+		if not targets.has(side): approach.erase(side)
+
+func capture():
+	if not usable(): snapshot={}; update_arms(false); return
+	var hands={}; var body={}
+	for side in equipment.chains:
+		var points=final_points(side+"_palm"); var hand=skin_hand(side)
+		if points.is_empty(): continue
+		var reference=targets.get(side,hand.origin+player.avatar.global_basis*Vector3(0,.025,.025))
+		var center=nearest(points,reference)
+		hands[side]={"point":center,"offset":hand.basis.inverse()*(center-hand.origin),"target":targets.get(side,center),"error":center.distance_to(targets.get(side,center))}
+		var arm_points=final_points(side)
+		if not arm_points.is_empty():
+			var source=primary(side)
+			body[side]={"points":arm_points,"shoulder":(source.global_transform*rig.get_bone_global_pose(equipment.chains[side].arm)).origin,"forearm":(source.global_transform*rig.get_bone_global_pose(equipment.chains[side].forearm)).origin}
+	snapshot={"hands":hands,"body":body,"ticks":Time.get_ticks_msec(),"rig":rig.get_instance_id(),"targets":targets.duplicate()}
+	var f=route.e.c.public.five_day; var s=f.world.get("evacuation",{}).get("route",{}); var token=route.e.identity(route.e.c.public,player.peer_id)
+	var carrying=not s.is_empty() and s.cargo.mode=="held" and s.cargo.holder==token and player.inventory.equipped=="evac_toolbox"
+	var engaged=f.event in ["E-01","E-02"] and not s.is_empty() and (carrying or s.support==token)
+	if engaged and carrying and hands.has("right"): route.bind_case(player,hands.right.point)
+	if engaged and s.support==token:
+		# Both original hands belong to the shoulder/forearm contact here;
+		# their previously selected handheld equipment resumes on release.
+		for holder in equipment.items.values(): holder.hide()
+	update_arms(engaged)
+
+func fresh() -> bool:
+	return usable() and not snapshot.is_empty() and snapshot.rig==rig.get_instance_id() and Time.get_ticks_msec()-int(snapshot.ticks)<250
+
+func touching(required: Array) -> bool:
+	if not fresh(): return false
+	for side in required:
+		if not snapshot.targets.has(side) or not snapshot.hands.has(side) or float(snapshot.hands[side].error)>.055: return false
+	return true
+
+func build_view_rigs():
+	arm_root=Node3D.new(); arm_root.name="EvacuationOriginalArms"; player.add_child(arm_root)
+	for side in equipment.chains:
+		var skeleton=Skeleton3D.new(); arm_root.add_child(skeleton)
+		for bone in rig.get_bone_count():
+			skeleton.add_bone(rig.get_bone_name(bone)); skeleton.set_bone_parent(bone,rig.get_bone_parent(bone)); skeleton.set_bone_rest(bone,rig.get_bone_rest(bone))
+		var solver=equipment.get_script().new(); skeleton.add_child(solver)
+		solver.active=false; solver.process_mode=Node.PROCESS_MODE_DISABLED; solver.rig=skeleton; solver.actor=player.camera; solver.chains=equipment.chains
+		view_rigs[side]={"rig":skeleton,"solver":solver,"delta":Transform3D.IDENTITY}
+
+func update_view_rigs():
+	var camera=player.camera; var size=camera.get_viewport().get_visible_rect().size
+	var horizontal=tan(deg_to_rad(camera.fov)*.5)*(size.x/maxf(size.y,1) if camera.keep_aspect==Camera3D.KEEP_HEIGHT else 1.0)
+	var rotation=camera.global_basis*player.global_basis.inverse()
+	for side in view_rigs:
+		var chain=equipment.chains[side]; var hand=equipment.world_pose(chain.hand); var shoulder=equipment.world_pose(chain.arm).origin
+		view_targets[side]=hand
+		var side_x=signf(camera.to_local(shoulder).x); var local_hand=camera.to_local(hand.origin)
+		# Keep the complete sleeve opening beyond the side frustum. Choose a
+		# reachable shoulder there rather than stretching or clipping its mesh.
+		var normal=Vector3(side_x,0,horizontal)
+		var closest=local_hand+normal*maxf(0,(.14-normal.dot(local_hand))/normal.length_squared())
+		var reach=shoulder.distance_to(equipment.world_pose(chain.forearm).origin)+equipment.world_pose(chain.forearm).origin.distance_to(hand.origin)-.005
+		var tangent=Vector3(side_x*.40,-.22,-.16)-closest; tangent-=normal*(tangent.dot(normal)/normal.length_squared())
+		var radius=sqrt(maxf(0,reach*reach-closest.distance_squared_to(local_hand)))
+		var anchor=camera.to_global(closest+tangent.limit_length(radius))
+		var delta=Transform3D(rotation,anchor-rotation*shoulder); var entry=view_rigs[side]; var skeleton: Skeleton3D=entry.rig
+		entry.delta=delta; skeleton.global_transform=delta*rig.global_transform
+		for bone in rig.get_bone_count():
+			skeleton.set_bone_pose_position(bone,rig.get_bone_pose_position(bone)); skeleton.set_bone_pose_rotation(bone,rig.get_bone_pose_rotation(bone)); skeleton.set_bone_pose_scale(bone,rig.get_bone_pose_scale(bone))
+		solve_view_arm(entry,side,hand.origin); entry.solver.orient(chain.hand,hand.basis.orthonormalized())
+
+func solve_view_arm(entry: Dictionary,side: String,target: Vector3):
+	var chain=equipment.chains[side]; var solver=entry.solver
+	var shoulder=solver.world_pose(chain.arm).origin; var elbow=solver.world_pose(chain.forearm).origin; var wrist=solver.world_pose(chain.hand).origin
+	var a=shoulder.distance_to(elbow); var b=elbow.distance_to(wrist); var vector=target-shoulder; var direction=vector.normalized()
+	var distance=clampf(vector.length(),absf(a-b)+.002,a+b-.002); var along=(a*a-b*b+distance*distance)/(2*distance); var height=sqrt(maxf(0,a*a-along*along))
+	# Approach the handle from its outer/top side, keeping the forearm clear
+	# of the same physical case while its final wrist/palm retain source pose.
+	var side_x=signf(player.camera.to_local(shoulder).x)
+	var pole=player.camera.global_basis*Vector3(side_x*1.5,.45,.1)
+	if side=="right" and pose_role.begins_with("carry"): pole=player.camera.global_basis*Vector3(side_x*1.5,0,.1)+Vector3.UP
+	pole=(pole-direction*pole.dot(direction)).normalized()
+	solver.swing(chain.arm,chain.forearm,shoulder+direction*along+pole*height); solver.swing(chain.forearm,chain.hand,target)
+
+func update_arms(engaged: bool):
+	if not is_instance_valid(arm_root): return
+	arm_root.visible=engaged and player.local and not player.dev_third_person and player.get_viewport().get_camera_3d()==player.camera and player.avatar.is_visible_in_tree()
+	if not arm_root.visible: return
+	player.arm_motion.conceal()
+	update_view_rigs()
+	for row in arm_meshes:
+		var source=row.source.get_ref()
+		if not is_instance_valid(source): row.copy.hide(); continue
+		row.copy.global_transform=view_rigs[row.side].delta*source.global_transform; row.copy.set_surface_override_material(0,source.get_active_material(row.surface)); row.copy.visible=source.is_visible_in_tree()
+
+func release():
+	targets={}; snapshot={}; approach={}; pose_role=""
+	update_arms(false)
+	if is_instance_valid(rig) and rig.skeleton_updated.is_connected(capture): rig.skeleton_updated.disconnect(capture)
+	active=false
+
+func _exit_tree():
+	if is_instance_valid(rig) and rig.skeleton_updated.is_connected(capture): rig.skeleton_updated.disconnect(capture)
+	if is_instance_valid(arm_root): arm_root.queue_free()

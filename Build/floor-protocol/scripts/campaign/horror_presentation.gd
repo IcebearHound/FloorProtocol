@@ -1,0 +1,109 @@
+extends Node
+## Local presentation reads public state only; it never changes gameplay truth.
+const VHS = preload("res://addons/retro_horror_fx/components/retro_vhs_fx.tscn")
+const WORN_TAPE = preload("res://addons/retro_horror_fx/presets/vhs_worn_tape.tres")
+const CCTV = preload("res://addons/retro_horror_fx/components/retro_security_camera_fx.tscn")
+const CCTV_PRESET = preload("res://addons/retro_horror_fx/presets/cctv_abandoned_facility.tres")
+const Household = preload("res://scripts/campaign/household_tasks.gd")
+const Experience = preload("res://scripts/campaign/five_day_experience.gd")
+var game
+var vhs
+var screen_copy: BackBufferCopy
+var tension := 0.0
+var burst := 0.0
+var last_cue := ""
+var sample_clock := 0.0
+
+func _ready():
+	vhs = VHS.instantiate()
+	vhs.name = "RetroHorrorVHS"
+	vhs.layer = 2 # Above film (1), below HUD (4) and campaign UI (8).
+	vhs.effect_enabled = false
+	add_child(vhs)
+	vhs.apply_preset(WORN_TAPE)
+	vhs.set_parameter(&"intensity", 0.0)
+	vhs.set_parameter(&"flicker_amount", 0.0)
+	# A fresh screen copy preserves the existing film pass underneath this one.
+	screen_copy = BackBufferCopy.new()
+	screen_copy.name = "PreserveFilm"
+	screen_copy.copy_mode = BackBufferCopy.COPY_MODE_DISABLED
+	vhs.add_child(screen_copy)
+	vhs.move_child(screen_copy, 0)
+
+## Never consult impostor identities, train truth or enemies through walls.
+static func profile(home_active: bool, view: Dictionary, state: Dictionary) -> Dictionary:
+	if home_active:
+		var stage := str(view.get("stage", "home"))
+		if stage == "home":
+			var story=Experience.pacing(view)
+			if not story.is_empty(): return story
+			var day := clampi(int(view.get("day", 1)), 1, 5)
+			return {"tension": .26 if Household.evening(view) else (.08 if day == 1 else .16 + (day - 2) * .055), "cue": "home"}
+		var levels := {"intake": .10, "safe_night": .06, "morning": .24, "facility": .62}
+		return {"tension": levels.get(stage, .08), "cue": stage}
+	var metro := str(state.get("metro", {}).get("stage", "floor"))
+	if metro != "floor":
+		var levels := {"arriving": .38, "docked": .30, "departing": .12, "ambush": 1.0}
+		return {"tension": levels.get(metro, .20), "cue": metro}
+	var night := str(state.get("night_phase", "calm"))
+	var level := float({"calm": .22, "omen": .50, "hunt": .82, "recovery": .16}.get(night, .22))
+	var blackout := bool(state.get("blackout", false))
+	return {"tension": maxf(level, .68) if blackout else level, "cue": "blackout" if blackout else night}
+
+func _process(delta: float):
+	if not is_instance_valid(game): return
+	sample_clock -= delta
+	if sample_clock <= 0.0:
+		sample_clock = .1
+		for fx in get_tree().get_nodes_in_group("retro_optical_fx"):
+			if fx.effect_enabled != game.horror_fx: fx.set_effect_enabled(game.horror_fx)
+	var c = game.campaign
+	var quality := 0 if game.graphics_quality == 0 else 1
+	if vhs.quality != quality: vhs.quality = quality
+	var active: bool = game.horror_fx and game.phase == "playing" and not c.paused
+	if not active:
+		tension = 0.0
+		burst = 0.0
+		last_cue = ""
+		vhs.set_effect_enabled(false)
+		screen_copy.copy_mode = BackBufferCopy.COPY_MODE_DISABLED
+		return
+	var target := profile(c.active, c.public, game.state)
+	var cue := str(target.cue)
+	if last_cue != "" and cue != last_cue and cue in ["blackout", "hunt", "ambush", "story_danger"]:
+		burst = 1.0
+	last_cue = cue
+	burst = move_toward(burst, 0.0, delta / 1.25)
+	tension = lerpf(tension, float(target.tension), 1.0 - exp(-delta * 1.5))
+	# Let the picture settle between threats. The tape tears on the cue,
+	# not on every glance at a label or a distant silhouette.
+	var strength := .025 + smoothstep(.24,.94,tension)*.35 + burst*.28
+	if game.ui_block: strength *= .30
+	vhs.set_effect_enabled(true)
+	screen_copy.copy_mode = BackBufferCopy.COPY_MODE_VIEWPORT
+	vhs.set_parameter(&"intensity", strength)
+	vhs.set_parameter(&"noise_amount", .012 + tension * .035 + burst * .055)
+	vhs.set_parameter(&"scanline_amount", .045 + tension * .075)
+	vhs.set_parameter(&"tracking_amount", .0002 + tension * .0012 + burst * .006)
+	vhs.set_parameter(&"color_bleed", .0001 + tension * .0008)
+	vhs.set_parameter(&"vignette_amount", .08 + tension * .20)
+	vhs.set_parameter(&"signal_speed", .65 + tension * .5)
+
+static func camera_fx(view: SubViewport, enabled: bool = true):
+	if view.has_node("RetroSecurityCamera"): return
+	var fx = CCTV.instantiate()
+	fx.name = "RetroSecurityCamera"
+	fx.layer = 2
+	fx.effect_enabled = enabled
+	fx.hud_visible = false
+	view.add_child(fx)
+	fx.apply_preset(CCTV_PRESET)
+	fx.quality = 0
+	fx.add_to_group("retro_optical_fx")
+	fx.set_parameter(&"intensity", .58)
+	fx.set_parameter(&"monochrome_amount", .66)
+	fx.set_parameter(&"noise_amount", .055)
+	fx.set_parameter(&"interference_amount", .075)
+	fx.set_parameter(&"lens_distortion", .012)
+	fx.set_parameter(&"zoom_amount", 0.0)
+	fx.set_parameter(&"vignette_amount", .18)

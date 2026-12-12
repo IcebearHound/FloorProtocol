@@ -1,0 +1,579 @@
+extends RefCounted
+const Space=preload("res://scripts/campaign/campaign_space.gd")
+## Existing station and maintenance passages; no scene teleport on the false route.
+const Library=preload("res://scripts/asset_library.gd")
+const Containment=preload("res://scripts/campaign/false_platform_containment.gd")
+const FLOOR=-10.07639
+var WAIT:
+	get: return Space.point(c,"B10",Vector3(23,FLOOR+.025,-74))
+const LINE=28.0
+const BINDINGS={"false_platform":"five_false_platform"}
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+var c
+var train=[]
+var targets=[]
+var labels=[]
+var gate: AnimatableBody3D
+var screen: Node3D
+var near_line={}
+var heard_step=false
+var crowd=[]
+var prompted=false
+var retry_status: Label
+var retry_confirm: Button
+const RETRY_CONSENT="同意全队从广播前恢复"
+var portal: MeshInstance3D
+var portal_original={}
+var platform_support: StaticBody3D
+var platform_shapes=[]
+var containment
+var visuals_initialized=false
+var visuals_active=false
+var visuals_passage=false
+const CROWD=8
+const WARNING=5.0
+const CHASE=12.0
+func state() -> Dictionary: return c.model.data.five_day.world.get("false_platform",{})
+func active(view: Dictionary) -> bool: return view.five_day.event=="D5-05"
+func setup(world):
+	visuals_initialized=false
+	_world=weakref(world); c=w.c; train=[]; targets=[]; labels=[]; crowd=[]; prompted=false
+	var station=c.map.get_node("Underground/B10"); var lib=Library.new()
+	# The imported repeated platform segment has a solid end cap at x=29.1.
+	# Open only that cap; retain the source floor, roof, wall materials and rail edge.
+	var original=station.get_node("St_02")
+	portal_original={"node":original,"visible":original.visible,"layers":{}}
+	for body in original.find_children("*","PhysicsBody3D",true,false): portal_original.layers[body]=body.collision_layer
+	portal=original.duplicate(); portal.name="FalsePlatformPassage"; w.root.add_child(portal); portal.global_transform=original.global_transform
+	# Open the cap down through its toe, not 3.5 cm above the floor. That
+	# residual lip catches the returning capsule; the standing slab below
+	# supplies the floor removed by this narrow doorway cut.
+	preload("res://scripts/campaign/vent_geometry_cut.gd").cut(self,portal,AABB(c.ORIGIN+Space.point(c,"B10",Vector3(28.8,FLOOR-.025,-79.1)),Vector3(.7,3.18,8.5)),false,true)
+	if not Space.active(c):
+		# The native flat platform is rendered at FLOOR. Its coplanar thin
+		# triangle seams can recover the capsule below the one-sided surface.
+		# Support only that measured standing slab, ending before the rail lip;
+		# keep the source walls, sloped edge, end cap and track collisions.
+		platform_support=StaticBody3D.new(); platform_support.name="NativeStandingPlatformSupport"; w.root.add_child(platform_support)
+		platform_support.position=Vector3((23.9873+70.7658)*.5,FLOOR-.1,(-78.55-70.185)*.5)
+		var support_shape=CollisionShape3D.new(); platform_support.add_child(support_shape)
+		support_shape.shape=BoxShape3D.new(); support_shape.shape.size=Vector3(70.7658-23.9873,.2,78.55-70.185)
+		platform_support.collision_layer=0
+		var cut=AABB(c.ORIGIN+Vector3(23.9873,FLOOR-.02,-78.55),Vector3(70.7658-23.9873,.04,78.55-70.185))
+		platform_shapes=[]
+		for floor_mesh in [portal,station.get_node("St_02"),station.get_node("St_01"),station.get_node("St"),station.get_node("St_03"),c.map.get_node("Underground/MetroEnclosure/UnusedBayFloor")]:
+			platform_shapes.append_array(preload("res://scripts/campaign/platform_collision.gd").replace(floor_mesh,cut))
+		platform_support.collision_layer=1
+	var box=lib.bounds(station.get_node("subway_car"),station.global_transform).grow(.08)
+	for node in station.get_children():
+		if not node is MeshInstance3D or str(node.name).begins_with("St"): continue
+		var bounds=lib.bounds(node,station.global_transform)
+		if box.has_point(bounds.get_center()):
+			var record={"node":node,"visible":node.visible,"layers":{}}
+			for body in node.find_children("*","PhysicsBody3D",true,false): record.layers[body]=body.collision_layer
+			train.append(record)
+	w.anchor("five_false_platform","二号站台 · 内侧栅栏线外",WAIT+Vector3(0,1.3,0),WAIT); targets.append("five_false_platform")
+
+	gate=AnimatableBody3D.new(); gate.name="FalsePlatformInnerGate"; gate.sync_to_physics=false; gate.collision_layer=1; gate.collision_mask=2; w.root.add_child(gate)
+	gate.position=Space.point(c,"B10",Vector3(LINE,FLOOR,-73.8))
+	var source=w.Assets.instantiate("isolation_grid"); w.root.add_child(source); source.global_transform=Transform3D(Basis(Vector3.UP,PI/2),Vector3.ZERO)
+	w.underground.well.fitted(source,gate,Vector3(.08,2.55,10),Vector3(-.04,0,-5)); source.free()
+	w.underground.well.body_shape(gate,Vector3(0,1.275,0),Vector3(.08,2.55,10))
+	# A gate partly lowered from the lintel leaves a visible standing passage.
+	gate.position.y=FLOOR+2.05
+	mount_gate_notice()
+	containment=Containment.new(); containment.setup(self)
+	screen=mount_batch_station(lib)
+	for i in CROWD:
+		var actor=w.Actor.new(); actor.name="FalseQueue_"+str(i); w.root.add_child(actor)
+		actor.build(c.RESIDENT_SKINS[i%c.RESIDENT_SKINS.size()]); actor.position=queue_point(i); actor.rotation.y=PI/2
+		actor.travel_speed=9.0; actor.precise_steps=true; crowd.append(actor)
+
+func batch_piece(parent: Node3D,title: String,at: Vector3,size: Vector3,finish: Material) -> MeshInstance3D:
+	var model=MeshInstance3D.new(); model.name=title
+	var mesh=BoxMesh.new(); mesh.size=size; mesh.material=finish; model.mesh=mesh
+	parent.add_child(model); model.position=at
+	return model
+
+func mount_gate_notice():
+	# Mount the stencil on the moving steel gate, above the actual passage.
+	# No interaction shape or invisible fence on the painted waiting line.
+	var board=Node3D.new(); board.name="CheckInLane02"; gate.add_child(board)
+	board.position=Vector3(-.105,.412,-.2); board.rotation.y=-PI*.5
+	var enamel=StandardMaterial3D.new(); enamel.albedo_color=Color("182629"); enamel.roughness=.68
+	var paint=StandardMaterial3D.new(); paint.albedo_color=Color("dda962")
+	paint.emission_enabled=true; paint.emission=Color("d49147"); paint.emission_energy_multiplier=.48
+	batch_piece(board,"Enamel",Vector3.ZERO,Vector3(4.6,.49,.045),enamel)
+	batch_piece(board,"Line",Vector3(0,-.226,.025),Vector3(4.57,.028,.006),paint)
+	batch_piece(board,"RouteIndex",Vector3(-1.96,.012,.025),Vector3(.62,.43,.006),paint)
+	batch_piece(board,"Divider",Vector3(-.402,.012,.025),Vector3(.014,.254,.006),paint)
+	for spec in [["02",-1.955,.0069],["核验区",-1.01,.0057],["请在白线外等候",.94,.00535]]:
+		var letters=label(spec[0],Vector3.ZERO,0)
+		letters.reparent(board,false); letters.position=Vector3(spec[1],.02,.031)
+		letters.font=preload("res://scripts/registry_skin.gd").INDEX if spec[0]=="02" else preload("res://scripts/registry_skin.gd").BODY
+		letters.font_size=44; letters.pixel_size=spec[2]; letters.outline_size=0
+		letters.modulate=Color("151b19") if spec[0]=="02" else Color("e1e9df")
+		letters.double_sided=false
+
+func mount_batch_station(lib) -> Node3D:
+	var fixture=Node3D.new(); fixture.name="PlatformBatchFixture"; w.root.add_child(fixture)
+	# The inside face of the original tiled bay wall. Everything stays
+	# above standing/jumping headroom; the bay itself stays traversable.
+	const BACK=-70.185
+	const SHELF=3.18
+	fixture.position=Space.point(c,"B10",Vector3(25.88,FLOOR+SHELF,BACK))
+	var steel=StandardMaterial3D.new(); steel.albedo_color=Color("#526462"); steel.roughness=.76
+	var enamel=StandardMaterial3D.new(); enamel.albedo_color=Color("#242e2c"); enamel.roughness=.83
+	batch_piece(fixture,"WallMountPlate",Vector3(0,.16,-.015),Vector3(.80,.42,.035),steel)
+	batch_piece(fixture,"ScreenShelf",Vector3(0,.015,-.355),Vector3(.76,.03,.710),steel)
+	for side in [-1,1]:
+		var support=batch_piece(fixture,"DiagonalShelfBrace",Vector3(side*.29,-.015,-.244),Vector3(.06,.065,.52),steel)
+		support.rotation.x=.25
+	var monitor=lib.instantiate("office/computer_monitor")
+	monitor.name="BatchCRT"; fixture.add_child(monitor)
+	var original=lib.bounds(monitor)
+	monitor.scale=Vector3.ONE*(.40/original.size.y)
+	monitor.rotation.y=PI*.5+.28
+	var adjusted=lib.bounds(monitor)
+	monitor.position=Vector3(-adjusted.get_center().x,.03-adjusted.position.y,-.357-adjusted.get_center().z)
+	# The printed batch designation is part of the metal face, not a
+	# separate floating label. The original signal surface remains blank.
+	var batch_plate=batch_piece(fixture,"BatchPlate",Vector3(0,.060,-.720),Vector3(.754,.134,.022),enamel)
+	batch_plate.rotation.x=-.24
+	var plate_text=label("批次：——",Vector3.ZERO,PI)
+	plate_text.reparent(batch_plate,false)
+	plate_text.position=Vector3(0,0,-.012)
+	plate_text.pixel_size=.0046
+	# Use worn white stops along the actual drop plane, separate from the
+	# original continuous yellow stripe on the rail edge. No extra collider.
+	var paint=StandardMaterial3D.new(); paint.albedo_color=Color("#deddd1"); paint.roughness=1
+	var stripe=Node3D.new(); stripe.name="InnerGateStopMarks"; fixture.add_child(stripe)
+	stripe.global_position=w.root.to_global(Space.point(c,"B10",Vector3(LINE-.04,FLOOR+.008,-74.30)))
+	# Keep the row inside the actual tiled waiting bay, before the track side.
+	for i in range(3,12):
+		batch_piece(stripe,"FadedStopMark",Vector3(0,0,(i-5.5)*.59),Vector3(.14,.0025,.43),paint)
+	return fixture
+
+func queue_point(i: int) -> Vector3: return Space.point(c,"B10",Vector3(34+(i/2)*2,FLOOR+.025,-73-(i%2)*2))
+
+func collision_for(mesh: MeshInstance3D):
+	var body=StaticBody3D.new(); mesh.add_child(body)
+	var shape=CollisionShape3D.new(); shape.shape=mesh.mesh.create_trimesh_shape(); body.add_child(shape)
+
+func label(text: String,at: Vector3,angle: float) -> Label3D:
+	var node=Label3D.new(); w.root.add_child(node); node.text=text; node.position=at; node.rotation.y=angle
+	node.font=preload("res://scripts/horror_typography.gd").FONT; node.font_size=24; node.pixel_size=.007; node.double_sided=true; labels.append(node)
+	return node
+
+func online_event_cohort() -> Dictionary:
+	var tokens={}
+	for id in c.game.players:
+		var token=str(c.member_tokens.get(id,""))
+		if not token.is_empty(): tokens[token]=true
+	return tokens
+
+func extend_event_cohort(s: Dictionary):
+	# Migration cannot reconstruct unseen past attendance. Retain every recorded
+	# danger token plus current real online identities; never claim past quorum.
+	if not s.has("cohort"):
+		s.cohort=online_event_cohort(); s.cohort_origin="legacy_current_plus_recorded_danger"
+		for token in s.danger: s.cohort[token]=true
+	if s.group: return
+	for token in online_event_cohort(): s.cohort[token]=true
+	# A disconnect removes member_tokens/players but never removes this token.
+
+func closed_inner_gate_box():
+	if not is_instance_valid(gate) or gate.collision_layer==0 or gate.collision_mask==0: return null
+	var found=null
+	for node in gate.get_children():
+		if not node is CollisionShape3D or node.disabled: continue
+		if not node.shape is BoxShape3D or is_instance_valid(found): return null
+		found=node
+	return found
+
+func closed_inner_gate_transform(box: CollisionShape3D) -> Transform3D:
+	var at=gate.position; at.y=FLOOR
+	return gate.get_parent().global_transform*Transform3D(gate.basis,at)*box.transform
+
+func unscaled_orthogonal(basis: Basis) -> bool:
+	return absf(basis.x.length()-1)<.0001 and absf(basis.y.length()-1)<.0001 and absf(basis.z.length()-1)<.0001 and absf(basis.x.dot(basis.y))<.0001 and absf(basis.x.dot(basis.z))<.0001 and absf(basis.y.dot(basis.z))<.0001
+
+func whole_body_past_closed_gate(p,box: CollisionShape3D,closed: Transform3D) -> bool:
+	if not p is CharacterBody3D or p.downed or p.hidden or p.traversing or not inside(p) or not p.has_floor_support(): return false
+	if (p.collision_layer & gate.collision_mask)==0 or (p.collision_mask & gate.collision_layer)==0: return false
+	var count=0; var half=box.shape.size*.5
+	for owner in p.get_shape_owners():
+		if p.is_shape_owner_disabled(owner): continue
+		var world=p.global_transform*p.shape_owner_get_transform(owner)
+		if not unscaled_orthogonal(world.basis): return false
+		for index in p.shape_owner_get_shape_count(owner):
+			var shape=p.shape_owner_get_shape(owner,index)
+			if not shape is CapsuleShape3D: return false
+			var local=closed.affine_inverse()*world
+			var segment=maxf(0,shape.height*.5-shape.radius)
+			var row=Vector3(local.basis.x.x,local.basis.y.x,local.basis.z.x)
+			var extent=shape.radius*row.length()+segment*absf(local.basis.y.x)
+			if local.origin.x-extent<=half.x+maxf(.01,p.safe_margin): return false
+			# Certify the complete capsule against all three standing grids too.
+			# A legacy pose on the track or past the blind end cannot count as a
+			# member safely enclosed on the original platform slab.
+			if local.origin.x+extent>=Containment.END-LINE-.04-maxf(.01,p.safe_margin): return false
+			var z_row=Vector3(local.basis.x.z,local.basis.y.z,local.basis.z.z)
+			var z_extent=shape.radius*z_row.length()+segment*absf(local.basis.y.z)
+			if local.origin.z-z_extent<=Containment.RAIL+73.8+.04+maxf(.01,p.safe_margin): return false
+			if local.origin.z+z_extent>=Containment.WALL+73.8-.04-maxf(.01,p.safe_margin): return false
+			count+=1
+	return count>0
+
+func safe_group_can_close(s: Dictionary) -> bool:
+	if s.cohort.is_empty() or s.cohort.size()>128: return false
+	# Existing online sessions have at most eight members and eight pursuers.
+	# The physical side/end grids must already be present before the original
+	# door closes; sealing must never fabricate a blocker around a player.
+	if containment==null or not containment.enabled or s.cohort.size()>crowd.size(): return false
+	var box=closed_inner_gate_box()
+	if not is_instance_valid(box): return false
+	var closed=closed_inner_gate_transform(box)
+	# Current original box local +X is inward. Unknown scale/orientation fails
+	# conservatively; no constant center threshold substitutes for real bodies.
+	if not unscaled_orthogonal(closed.basis) or closed.basis.x.dot(gate.get_parent().global_transform.basis.x)<.9999: return false
+	var online={}
+	for id in c.game.players:
+		var token=str(c.member_tokens.get(id,""))
+		if token.is_empty() or online.has(token) or not s.cohort.has(token): return false
+		online[token]=c.game.players[id]
+	for token in s.cohort:
+		if not online.has(token) or s.danger.get(token,{}).get("phase","")=="caught": return false
+		if not whole_body_past_closed_gate(online[token],box,closed): return false
+	# Query the existing original box in its proposed closed transform. All
+	# bodies selected by the actual gate mask must be clear, not only centers.
+	var query=PhysicsShapeQueryParameters3D.new()
+	query.shape=box.shape; query.transform=closed; query.collision_mask=gate.collision_mask
+	query.exclude=[gate.get_rid()]; query.collide_with_bodies=true; query.collide_with_areas=false; query.margin=.01
+	return gate.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
+
+func initialize():
+	if not active(c.model.data) or not state().is_empty(): return
+	var rows=[]
+	for i in CROWD:
+		var at=queue_point(i); rows.append({"position":[at.x,at.y,at.z],"yaw":PI/2,"moving":false})
+	c.model.data.five_day.world.false_platform={"gate_goal":0.0,"seen":{},"opened":false,"returned":false,"danger":{},"votes":{},"group":false,"gate":0.0,"crowd":rows,"cohort":online_event_cohort(),"cohort_origin":"event_current_online"}
+
+func inside(p) -> bool:
+	var at=Space.legacy(c,"B10",p.global_position-c.ORIGIN)
+	return at.x>LINE+.25 and at.x<72 and at.y>FLOOR-.6 and at.y<FLOOR+1.8 and at.z> -80 and at.z< -70
+
+func caught(id: int) -> bool:
+	if c.game.authority: return state().get("danger",{}).get(c.member_tokens.get(id,""),{}).get("phase","")=="caught"
+	return c.public.five_day.world.get("false_platform",{}).get("danger",{}).values().any(func(row): return int(row.get("peer",0))==id and row.phase=="caught")
+
+func route_position(pos: Vector3) -> bool:
+	if not active(c.model.data) or not state().get("opened",false): return false
+	var at=pos-c.ORIGIN
+	if Space.active(c): return Space.underground(c,pos)
+	return preload("res://scripts/campaign/huaiyin_metro_layout.gd").contains(c.map,pos) or AABB(Vector3(-14,-11,-57),Vector3(19,4,32)).has_point(at)
+
+func restorable_route_position(pos: Vector3) -> bool:
+	if not route_position(pos): return false
+	if not state().get("group",false): return true
+	var platform=Space.legacy(c,"B10",pos-c.ORIGIN)
+	# Route classification stays broad so the director actually calls this
+	# position repair for an old underground pose outside the new side grids.
+	return platform.x>LINE+.45 and platform.x<Containment.END-.35 and platform.z>Containment.RAIL+.35 and platform.z<Containment.WALL-.35 and absf(platform.y-FLOOR)<.2
+
+func restore_position(pos: Vector3,fallback: Vector3) -> Vector3:
+	# Chapter's generic bathroom restore clamps all underground saves upstairs.
+	# A false-route save instead keeps its real, supported and unobstructed floor.
+	for radius in [0.0,.35,.7]:
+		for angle in 8:
+			var next=pos+Vector3(cos(angle*PI/4),0,sin(angle*PI/4))*radius
+			if restorable_route_position(next) and c.residential_space.supported(c,next) and c.game.get_world_3d().direct_space_state.intersect_shape(c.residential_space.query(next),1).is_empty(): return next
+	if state().get("group",false):
+		# Only a save-position repair uses these supported original queue spots;
+		# the live chase never relocates either a player or a pursuer.
+		for i in CROWD:
+			var next=c.ORIGIN+queue_point(i)
+			if restorable_route_position(next) and c.residential_space.supported(c,next) and c.game.get_world_3d().direct_space_state.intersect_shape(c.residential_space.query(next),1).is_empty(): return next
+	return fallback
+
+func guard(task: String,id: int) -> String:
+	var f=c.model.data.five_day
+	if task=="descend":
+		if not w.underground.state().get("metro_power",false): return "检修旁路尚未恢复，地下通路不能使用。"
+		if not c.Layout.in_bathroom(c,c.game.players[id].global_position): return "请在原卫生间活地板旁操作。"
+	if task=="inspect":
+		if float(state().get("seen",{}).get(c.member_tokens.get(id,""),0))<3: return "请在内侧栅栏线外停下，实际观察空轨道、空批次与无人值守的核验岗。"
+	if task=="back":
+		if not state().get("danger",{}).is_empty(): return "仍有队员在危险区。请先撤回；已有队员遇难时请由全队选择统一重试。"
+		for p in c.game.players.values():
+			if p.downed or p.traversing or not c.Layout.in_bathroom(c,p.global_position): return "通路仍可返回。请让全队沿原路爬回卫生间，再关好活地板。"
+		if float(w.underground.state().gates.metro)>.01: return "请由最后一位队员在下方关好地铁方向分隔闸，再沿干式支路回到卫生间。"
+	if task=="cross": return "轨道上没有列车，核验岗也没人。沿来路还能返回。"
+	return ""
+
+func effect(task: String,who: Dictionary):
+	if task=="descend":
+		state().opened=true
+		c.send_message(int(who.id),"横杆已移到盖板旁。对准原梯道按 E，然后按住 S 下行，W可反向返回。地铁方向分隔闸可用 E 开合。")
+	elif task=="back": state().returned=true; state().opened=false
+
+func request(id: int,value: String,key: String):
+	if not c.game.players.has(id) or not active(c.model.data): return
+	if value=="gate": gate_request(id,key); return
+	if value!="vote" or not state().danger.values().any(func(row): return row.phase=="caught"): return
+	var token=str(c.member_tokens.get(id,""))
+	if token.is_empty(): return
+	state().votes[token]=true
+	for peer in c.game.players:
+		if not state().votes.has(c.member_tokens.get(peer,"!")): w.commit(); c.send_message(id,"已提交同意。在线名单变动后需重新确认。"); return
+	w.Rules.fail(c.model,"深入者已遇难。全体在线队员同意从假广播前恢复人员与物资。","false_platform_local")
+	w.commit(); c.call_deferred("perform",1,"retry","","")
+
+func input(event: InputEvent) -> bool:
+	if not active(c.public) or not event is InputEventKey or not event.pressed or event.echo: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if code==KEY_J and c.public.five_day.world.get("false_platform",{}).get("danger",{}).values().any(func(row): return row.phase=="caught"):
+		c.open_panel("five_false_retry"); return true
+	if code==KEY_E and c.aim() in ["five_gate_metro_near","five_gate_metro_far"]:
+		c.request("five_false_platform","gate",c.aim()); return true
+	if code==KEY_E and c.aim()=="five_hatch":
+		var f=c.public.five_day
+		if not f.world.get("false_platform",{}).get("opened",false):
+			if w.Rules.available(c.public,w.Rules.find_task(c.public,"descend")): c.request("five_act","D5-05/descend","hatch")
+			return true
+		if w.Rules.available(c.public,w.Rules.find_task(c.public,"back")) and c.game.players.values().all(func(p): return c.Layout.in_bathroom(c,p.global_position)) and float(f.world.underground.gates.metro)<.01:
+			c.request("five_act","D5-05/back","hatch"); return true
+		var key="access_"+w.underground.SHAFT+"_down"
+		if c.game.authority: c.access.request(1,key)
+		else: c._access_request.rpc_id(1,key)
+		return true
+	return false
+
+func panel(key: String) -> bool:
+	if key!="five_false_retry": return false
+	c.heading("统一重试")
+	c.paragraph("有队员在假站台遇难。安全队员的生命和物资仍保留；只有当前在线队员全体同意，才会一起恢复到假广播前。")
+	c.paragraph("在线名单变动后，所有人都要重新确认。")
+	retry_status=c.label("",19)
+	c.panel_body.add_child(retry_status)
+	c.option(RETRY_CONSENT,"five_false_platform","vote","")
+	retry_confirm=c.panel_body.get_child(-1) as Button
+	c.option("关闭 · 保留现场（J 重开）","close","","")
+	refresh_retry_panel()
+	return true
+
+func refresh_retry_panel():
+	if c.modal_key!="five_false_retry" or not c.panel.visible or not is_instance_valid(retry_status) or not is_instance_valid(retry_confirm): return
+	var s=c.public.five_day.world.get("false_platform",{})
+	if not active(c.public) or not s.get("danger",{}).values().any(func(row): return row.phase=="caught"):
+		c.close_panel(); return
+	var votes=s.get("votes",{})
+	var token: String
+	var confirmed: int
+	var total: int
+	if c.game.authority:
+		# Match request(): only identities with a body in the current team count.
+		total=c.game.players.size()
+		token=str(c.member_tokens.get(c.game.multiplayer.get_unique_id(),""))
+		for id in c.game.players:
+			if votes.has(c.member_tokens.get(id,"!")): confirmed+=1
+	else:
+		var online=c.public.get("team_requirements",{}).get("online",[])
+		# Lobby and campaign messages can arrive in different frames. Wait for
+		# the already-replicated roster that votes were rebased against.
+		if online.size()!=c.game.roster.size() or not online.all(func(id): return c.game.roster.has(int(id))):
+			retry_status.text="正在同步在线名单…"
+			retry_confirm.disabled=true; retry_confirm.text=RETRY_CONSENT
+			return
+		total=online.size()
+		confirmed=votes.size() # TeamScaling clears all prior votes on a roster change.
+		token=c.game.reconnect_token.sha256_text()
+	var voted=votes.has(token)
+	var waiting=voted and confirmed<total
+	var text="在线队员已同意：%d / %d\n%s"%[confirmed,total,"你已同意，等待其他在线队员。" if waiting else "你已同意。" if voted else "你尚未同意。"]
+	if retry_status.text!=text: retry_status.text=text
+	retry_confirm.disabled=waiting
+	retry_confirm.text="已同意" if waiting else RETRY_CONSENT
+	retry_confirm.tooltip_text=retry_confirm.text
+
+func gate_request(id: int,key: String):
+	if not active(c.model.data) or not state().get("opened",false) or key not in ["five_gate_metro_near","five_gate_metro_far"] or w.request_context(id,key).is_empty(): return
+	if not w.underground.state().metro_power: return
+	state().gate_goal=0.0 if float(state().gate_goal)>.5 else 1.0; w.commit()
+	c.send_message(id,"地铁方向分隔闸正在开启，市政侧隔离栅未改变。" if state().gate_goal>.5 else "地铁方向分隔闸正在落下，最后一位队员返回前请确认合实。")
+
+func tick(delta: float):
+	if not active(c.model.data) or state().is_empty(): return
+	var dt=clampf(delta,0,.25); var u=w.underground.state()
+	containment.advance(dt)
+	extend_event_cohort(state())
+	if state().opened:
+		u.gates.metro=move_toward(float(u.gates.metro),float(state().gate_goal),dt*.35)
+		u.metro_latched=float(u.gates.metro)<.01
+	for id in c.game.players:
+		var p=c.game.players[id]; var token=str(c.member_tokens.get(id,""))
+		if token.is_empty() or p.downed or p.hidden or p.traversing: continue
+		var at=p.global_position-c.ORIGIN
+		var lane=Space.legacy(c,"B10",at)
+		if lane.x<LINE-5 or not state().opened: near_line.erase(token)
+		if state().opened and lane.x>LINE-3.6 and lane.x<LINE and absf(lane.y-FLOOR)<1.8 and lane.z> -80 and lane.z< -70 and not near_line.has(token):
+			near_line[token]=true
+			c.send_message(int(id),"白线正上方的栅栏在响。全员过线，退路就会被封死。")
+		if at.distance_to(WAIT)<3 and at.x<LINE+Space.offset(c,"B10").x and c.game.clear_line(p.global_position+Vector3.UP*1.5,c.ORIGIN+Space.point(c,"B10",Vector3(27,FLOOR+1,-75))):
+			state().seen[token]=minf(3,float(state().seen.get(token,0))+dt)
+		if state().opened and inside(p) and not state().danger.has(token):
+			state().danger[token]={"phase":"warning","elapsed":0.0,"peer":id}
+			c.send_message(int(id),"人群转过来了。趁栅栏还没落下，退回白线外！")
+	var s=state()
+	if not s.opened: return
+	# A disconnected identity keeps its existing danger; it cannot freeze a
+	# committed group chase or donate that state to a replacement identity.
+	var online_tokens=c.game.players.keys().map(func(id): return c.member_tokens.get(id,""))
+	for token in s.danger:
+		if token in online_tokens: continue
+		var row=s.danger[token]; row.peer=0; row.elapsed=minf(CHASE+WARNING,float(row.elapsed)+dt)
+		if row.phase=="warning" and row.elapsed>=WARNING: row.phase="chase"; row.elapsed=0.0
+		elif row.phase=="chase" and row.elapsed>=CHASE: row.phase="caught"
+	if not s.group and safe_group_can_close(s):
+		# Actual original leaf is closed in this same tick before group/chase.
+		# No await, body push, teleport, freeze or immunity between query/commit.
+		gate.position.y=FLOOR; s.gate=1.0; s.group=true
+		for id in c.game.players:
+			var token=str(c.member_tokens.get(id,"")); s.danger[token]={"phase":"chase","elapsed":0.0,"peer":id}
+			c.send_message(int(id),"身后栅栏猛然合上。人群同时转头，朝你们扑来。")
+	var group_sealed=s.group and is_instance_valid(gate) and gate.collision_layer!=0 and gate.position.y<=FLOOR+.025
+	for id in c.game.players:
+		var token=str(c.member_tokens.get(id,"")); var p=c.game.players[id]
+		if not s.danger.has(token): continue
+		var row=s.danger[token]; row.peer=id
+		# Before safe full-party commitment, actual living retreat remains available.
+		# Old already-committed saves retain their existing gradual gate phase.
+		# Caught or disconnected identities never donate or erase their danger.
+		if not group_sealed and row.phase in ["warning","chase"] and not p.downed and not p.hidden and not p.traversing and Space.legacy(c,"B10",p.global_position-c.ORIGIN).x<LINE-.3:
+			s.danger.erase(token); s.votes.clear(); c.send_message(int(id),"已退回内线外。沿原路返回卫生间后仍可补听正式更正。"); continue
+		row.elapsed=minf(CHASE+WARNING,float(row.elapsed)+dt)
+		if row.phase=="warning" and row.elapsed>=WARNING: row.phase="chase"; row.elapsed=0.0; c.send_message(int(id),"深入停留过久，人群正在追来。只有你的角色进入绝境；屋内队友不受此失败伤害。")
+		if row.phase=="chase":
+			var contact=crowd.any(func(actor): return actor.global_position.distance_to(p.global_position)<1.05 and c.game.clear_line(actor.global_position+Vector3.UP,p.global_position+Vector3.UP))
+			# Online bodies are caught by the actual crowd, never a remote timer.
+			if row.elapsed>=2.5 and contact:
+				row.phase="caught"; c.vitals.down(p); s.votes.clear()
+				for peer in c.game.players: c.send_message(int(peer),"假站台内已有队员遇难，按 J 选择全队统一恢复。")
+	var close_gate=s.group
+	s.gate=move_toward(float(s.gate),1.0 if close_gate else 0.0,dt*.8)
+	# Assign each living danger identity its own original queue body. Eight
+	# online members cannot all draw the same nearest pursuer away from one
+	# survivor. No pursuer spawns beside, jumps to or remotely kills a target.
+	var chasers=[]
+	for id in c.game.players:
+		var token=str(c.member_tokens.get(id,"")); var p=c.game.players[id]
+		if s.danger.get(token,{}).get("phase","")=="chase" and not p.downed: chasers.append({"token":token,"player":p})
+	chasers.sort_custom(func(left,right): return left.token<right.token)
+	for i in crowd.size():
+		var actor=crowd[i]; var target=null
+		if not chasers.is_empty(): target=chasers[i%chasers.size()].player
+		if target:
+			# The same physical speed advantage applies after save/reconnect and
+			# to progression-enhanced sprinting. It does not depend on elapsed.
+			var sprint=5.0*target.speed_multiplier()
+			actor.travel_speed=maxf(9.0,sprint+4.0); actor.avatar.locomotion="run"
+			actor.move_direct(containment.chase_goal(i,actor,target),dt)
+		else:
+			actor.moving=false
+			if not s.danger.is_empty(): actor.rotation.y=-PI/2
+			elif i==0 and s.seen.values().any(func(t): return t>=2.0):
+				# One person breaks ranks before the rest, while there is still
+				# room to reconsider. Facing is replicated through the crowd row.
+				actor.rotation.y=rotate_toward(actor.rotation.y,-PI*.5,dt*2.35)
+		var at=actor.position; s.crowd[i]={"position":[at.x,at.y,at.z],"yaw":actor.rotation.y,"moving":actor.moving}
+	# The correction deadline is owned by Rules and keeps advancing during this scene.
+	# An empty table or an escaped survivor is not a whole-party death.
+	var all_caught=not s.cohort.is_empty() and s.cohort.keys().all(func(token): return s.danger.get(token,{}).get("phase","")=="caught")
+	var gate_closed=is_instance_valid(gate) and gate.collision_layer!=0 and gate.position.y<=FLOOR+.025
+	if s.group and all_caught and gate_closed:
+		w.Rules.fail(c.model,"栅栏已经合实，深入站台的队员在追逐中遇难。可恢复至假广播前。","false_platform"); w.commit()
+
+func visuals():
+	var visible=active(c.public); var f=c.public.five_day; var s=f.world.get("false_platform",{})
+	var passage=visible or f.event in ["E-01","E-02"]
+	# The later real-platform passage still gets its own transition. Once
+	# inactive, leave the settled source geometry and colliders alone.
+	if visuals_initialized and not visible and not visuals_active and passage==visuals_passage: return
+	visuals_initialized=true; visuals_active=visible; visuals_passage=passage
+	portal_original.node.visible=not passage and portal_original.visible; portal.visible=passage
+	for body in portal_original.layers: body.collision_layer=0 if passage else portal_original.layers[body]
+	for body in portal.find_children("*","PhysicsBody3D",true,false): body.collision_layer=1 if passage else 0
+	for record in train:
+		if is_instance_valid(record.node): record.node.visible=false if visible else record.visible
+		for body in record.layers:
+			if is_instance_valid(body): body.collision_layer=0 if visible else record.layers[body]
+	for key in targets: c.targets[key].collision_layer=4 if visible else 0
+	for node in labels: node.visible=visible
+	gate.visible=visible; gate.collision_layer=1 if visible else 0; screen.visible=visible
+	containment.visuals(visible)
+	gate.position.y=FLOOR+2.05*(1-float(s.get("gate",0)))
+	for i in crowd.size():
+		var actor=crowd[i]; actor.visible=visible; actor.collision_layer=2 if visible else 0
+		if visible and s.get("crowd",[]).size()==CROWD:
+			var row=s.crowd[i]; actor.position=Vector3(row.position[0],row.position[1],row.position[2]); actor.rotation.y=row.yaw; actor.moving=row.moving
+	if visible and not heard_step and not crowd.is_empty() and s.get("danger",{}).is_empty() and absf(angle_difference(crowd[0].rotation.y,PI*.5))>1.25:
+		heard_step=true
+		c.game.sound.spatial("step_scrape",crowd[0].global_position,-13)
+	var local_failed=visible and s.get("danger",{}).values().any(func(row): return row.phase=="caught") and not s.get("group",false)
+	if local_failed and not prompted and not c.failure:
+		prompted=true; c.open_panel("five_false_retry")
+	if not local_failed: prompted=false
+	refresh_retry_panel()
+	if visible and s.get("opened",false) and f.world.get("hatch_brace",{}).get("mode","")=="installed":
+		var rod=w.underground.brace.body; rod.position=w.underground.brace.STOCK; rod.rotation.z=0; rod.collision_layer=0
+
+func restore():
+	visuals_initialized=false; near_line.clear(); heard_step=false
+	if containment!=null: containment.restore(); containment=null
+	preload("res://scripts/campaign/platform_collision.gd").restore(platform_shapes); platform_shapes=[]
+	if is_instance_valid(portal_original.get("node")):
+		portal_original.node.visible=portal_original.visible
+		for body in portal_original.layers:
+			if is_instance_valid(body): body.collision_layer=portal_original.layers[body]
+	for record in train:
+		if is_instance_valid(record.node): record.node.visible=record.visible
+		for body in record.layers:
+			if is_instance_valid(body): body.collision_layer=record.layers[body]
+	train=[]; targets=[]; labels=[]; gate=null; screen=null; crowd=[]; prompted=false; portal=null; portal_original={}; platform_support=null
+
+static func valid(s: Variant) -> bool:
+	if not s is Dictionary or not s.get("opened") is bool or not s.get("returned") is bool or not s.get("seen") is Dictionary or s.seen.size()>128: return false
+	var n=s.get("gate_goal")
+	if not (n is float or n is int) or not is_finite(float(n)) or (float(n)!=0 and float(n)!=1): return false
+	if s.returned and s.opened: return false
+	for token in s.seen:
+		if not token is String or token.is_empty() or token.length()>64: return false
+		n=s.seen[token]
+		if not (n is float or n is int) or not is_finite(float(n)) or n<0 or n>3: return false
+	if not s.get("group") is bool or not s.get("votes") is Dictionary or not s.get("danger") is Dictionary or s.danger.size()>128 or s.votes.size()>128: return false
+	n=s.get("gate")
+	if not (n is float or n is int) or not is_finite(float(n)) or n<0 or n>1: return false
+	for token in s.danger:
+		if not token is String or token.is_empty() or token.length()>64: return false
+		var row=s.danger[token]
+		if not row is Dictionary or row.get("phase") not in ["warning","chase","caught"]: return false
+		if row.has("peer"):
+			var peer=row.peer
+			if not (peer is float or peer is int) or not is_finite(float(peer)) or peer<0 or peer>2147483647 or peer!=floor(peer): return false
+		n=row.get("elapsed")
+		if not (n is float or n is int) or not is_finite(float(n)) or n<0 or n>CHASE+WARNING: return false
+	for token in s.votes:
+		if not token is String or token.is_empty() or token.length()>64 or not s.votes[token] is bool or not s.votes[token]: return false
+	if not s.get("crowd") is Array or s.crowd.size()!=CROWD: return false
+	for row in s.crowd:
+		if not row is Dictionary or not row.get("position") is Array or row.position.size()!=3 or not row.get("moving") is bool: return false
+		for value in row.position+[row.get("yaw")]:
+			if not (value is float or value is int) or not is_finite(float(value)) or absf(value)>500: return false
+	if s.has("cohort"):
+		if not s.cohort is Dictionary or s.cohort.size()>128 or s.get("cohort_origin") not in ["event_current_online","legacy_current_plus_recorded_danger"]: return false
+		for token in s.cohort:
+			if not token is String or token.is_empty() or token.length()>64 or not s.cohort[token] is bool or not s.cohort[token]: return false
+	if s.returned and not s.danger.is_empty(): return false
+	return true

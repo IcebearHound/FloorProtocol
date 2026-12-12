@@ -1,0 +1,325 @@
+extends RefCounted
+const Action=preload("res://scripts/action_ui.gd")
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Slot=preload("res://scripts/campaign/inventory_slot.gd")
+const QuietHud=preload("res://scripts/campaign/quiet_hud.gd")
+var c
+var selected=0
+var slots: HBoxContainer
+var buttons=[]
+var order=[]
+var quick=[]
+var settings=ConfigFile.new()
+var cached_contents={}
+var context="layout"
+var bag_buttons=[]
+var quick_buttons=[]
+var icon_cache={}
+var cached_phone_task=""
+var layout_path="user://inventory-layout.cfg"
+var initialized=false
+var quiet_hud: RefCounted
+var quiet_layout=false
+func setup(chapter,screen: Control):
+	c=chapter; settings.load(layout_path)
+	context="layout" if c.active else "facility"
+	order=Array(settings.get_value(context,"bag",[])); quick=Array(settings.get_value(context,"quick",[])); quick.resize(6)
+	if not settings.has_section_key(context,"quick"): quick[0]="phone"
+	for i in range(6):
+		if not quick[i] is String: quick[i]=""
+	order=order.filter(func(x): return x is String)
+	slots=HBoxContainer.new(); slots.position=Vector2(908,782); slots.add_theme_constant_override("separation",6); screen.add_child(slots)
+	for i in range(6):
+		var b=make_slot("",0,i,"quick",Vector2(72,72)); b.mouse_filter=Control.MOUSE_FILTER_IGNORE; slots.add_child(b); buttons.append(b)
+func contents() -> Dictionary:
+	if c.active:
+		var stock=Catalog.contents(c.public,c.game.multiplayer.get_unique_id())
+		if c.public.has("physical_items"):
+			var token=str(c.public.physical_items.members.get(str(c.game.multiplayer.get_unique_id()),""))
+			stock.powerbank=int(c.public.physical_items.bags.get(token,{}).get("powerbank",0))+(1 if c.phone_power.state().get("bank_uses",0)>0 or c.phone_power.state().get("source","")=="bank" else 0)
+		elif c.phone_power.state().get("bank_uses",0)>0 or c.phone_power.state().get("source","")=="bank": stock.powerbank=int(stock.get("powerbank",0))+1
+		stock.phone=1; return stock
+	var out={}; var p=c.game.local_player
+	if is_instance_valid(p):
+		for key in p.inventory.ORDER:
+			if p.inventory.amount(key,p)>0: out[key]=p.inventory.amount(key,p)
+	return out
+func item_title(key: String) -> String:
+	if key=="powerbank":
+		var token=str(c.public.get("physical_items",{}).get("members",{}).get(str(c.game.multiplayer.get_unique_id()),""))
+		var fresh=c.public.get("physical_items",{}).get("bags",{}).get(token,{}).get("powerbank",0) if c.public.has("physical_items") else c.public.get("supplies",{}).get("powerbank",0)
+		return "充电宝 · 个人剩余 %s 次 / 未拆封 %s 个"%[c.phone_power.state().get("bank_uses",0),fresh]
+	if c.active and key=="parcel" and str(c.public.get("cargo",{}).get("item","")).begins_with("civic:"):
+		return c.State.Civic.JOBS[str(c.public.cargo.item).trim_prefix("civic:")].parcel
+	return Catalog.title(key) if c.active else preload("res://scripts/inventory.gd").NAMES.get(key,Catalog.title(key))
+func receipt_title(key: String) -> String:
+	# This is the number physically held, not the answer on the locked plate.
+	if key=="well_bypass" and c.active:
+		var world=c.public.get("five_day",{}).get("world",{})
+		var module=world.get("well_repair",{})
+		var owner=int(module.get("holder",world.get("well_lift",{}).get("owner",0)))
+		var slot=int(module.get("selected",0))
+		if owner==c.game.multiplayer.get_unique_id() and slot in [1,2,3] and not module.get("inserted",false):
+			return item_title(key)+" · BP-"+str(slot)
+	return item_title(key)
+func has_inventory_use(key: String) -> bool:
+	if not c.active: return true
+	# For hands-only equipment, the old Use path merely printed a sentence.
+	# Keep all actual Use/equip entry points; surface the actual action here.
+	if key in ["phone","blueprint","flashlight","powerbank"] or Catalog.Food.DEFINITIONS.has(key): return true
+	return c.public.get("stage","")=="home" and (key=="battery" or Catalog.DEFINITIONS.get(key,{}).has("heal"))
+func use_places_in_hand(key: String) -> bool:
+	# The same dedicated Use action opens the phone or toggles these items in
+	# both modes. A second equip control never adds a distinct item effect.
+	return key in ["flashlight","powerbank","phone"]
+func inventory_notes(key: String) -> String:
+	if not c.active:
+		return preload("res://scripts/inventory.gd").DESCRIPTIONS.get(key,"")
+	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"
+	var cargo=str(c.public.get("cargo",{}).get("item",""))
+	if key=="parcel" and cargo.begins_with("civic:"):
+		return c.State.Civic.JOBS[cargo.trim_prefix("civic:")].brief+" 搬运途中按 E 可放下。"
+	return load("res://scripts/campaign/item_introduction.gd").description(key,c.public)
+func item_icon(key: String) -> Texture2D:
+	var cache_key=context+":"+key
+	if icon_cache.has(cache_key): return icon_cache[cache_key]
+	var field=Catalog.Icons.field_texture(key)
+	if field!=null:
+		icon_cache[cache_key]=field; return field
+	var survival=Catalog.survival_icon(key)
+	if survival!=null:
+		icon_cache[cache_key]=survival; return survival
+	var path="res://assets/ui/items/"+key+".png"
+	icon_cache[cache_key]=load(path) if not c.active and ResourceLoader.exists(path) else Catalog.icon(key)
+	return icon_cache[cache_key]
+func use(key: String):
+	if key=="phone": c.handbook.phone.open("home"); return
+	if key=="blueprint" and c.active:
+		var reader=c.game.local_player
+		if not c.failure and not c.paused and is_instance_valid(reader) and not reader.downed and not reader.captured and not reader.hidden and not reader.traversing and reader.inventory.amount(key,reader)>0:
+			c.five_day.underground.open_archive()
+		return
+	if key in ["flashlight","powerbank"]:
+		var p=c.game.local_player
+		if not is_instance_valid(p) or p.inventory.amount(key,p)<=0: return
+		# Both handhelds share the physical equip path. Taking out a light
+		# during a blackout must return movement just like taking out a tool.
+		equip("none" if p.inventory.equipped==key else key)
+		return
+	if c.active: c.request("use_item",key)
+	else: c.phone_facility.use_item(key)
+func equip(key: String):
+	var p=c.game.local_player
+	if not is_instance_valid(p) or (key!="none" and p.inventory.amount(key,p)<=0): return
+	if key=="phone": c.handbook.phone.open("home"); return
+	c.handbook.phone.stow_for_item(key)
+	if c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="inventory": c.close_panel()
+	if c.active: c.request("equip_item",key)
+	else: c.game.request_action("inventory_equip",key)
+func play(key: String):
+	c.game.sound.ui(key)
+func inventory_ready() -> bool:
+	if c.game.phase!="playing" or not is_instance_valid(c.game.local_player): return false
+	# A guest can receive the chapter before its identity-to-bag snapshot.
+	# That temporary empty view is not an authoritative loss of ownership.
+	if c.active and c.public.has("physical_items"):
+		return c.public.physical_items.get("members",{}).has(str(c.game.multiplayer.get_unique_id()))
+	return not c.active or not c.public.is_empty()
+func reconcile():
+	if not inventory_ready(): return
+	var next_context="layout" if c.active else "facility"
+	if context!=next_context:
+		if initialized: save_layout()
+		context=next_context
+		order=Array(settings.get_value(context,"bag",[])); quick=Array(settings.get_value(context,"quick",[])); quick.resize(6)
+		if not settings.has_section_key(context,"quick"): quick[0]="phone"
+	var held=contents()
+	order.resize(mini(order.size(),60))
+	# Both arrays partition the same owned stacks. Migrate old shortcut copies
+	# by preserving the quick slot and clearing its former backpack duplicate.
+	var seen=[]
+	for list in [quick,order]:
+		for i in range(list.size()):
+			if not list[i] is String or list[i] not in held or list[i] in seen: list[i]=""
+			elif not list[i].is_empty(): seen.append(list[i])
+	for key in held:
+		if key in seen: continue
+		var empty=order.find("")
+		if empty>=0: order[empty]=key
+		else: order.append(key)
+	cached_contents=held; initialized=true
+	refresh_slots(); save_layout()
+func save_layout():
+	if not initialized: return
+	settings.set_value(context,"bag",order); settings.set_value(context,"quick",quick); settings.save(layout_path)
+func assign(kind: String,index: int,data: Dictionary):
+	var item=str(data.get("item",""))
+	if item not in contents() or kind not in ["quick","bag"] or index<0 or index>=(6 if kind=="quick" else 60): return
+	var source_kind=str(data.get("kind","quick" if item in quick else "bag"))
+	if source_kind not in ["quick","bag"]: return
+	var source=quick if source_kind=="quick" else order
+	var source_index=int(data.get("index",source.find(item)))
+	if source_index<0 or source_index>=source.size() or source[source_index]!=item: return
+	if source_kind==kind and source_index==index: return
+	var destination=quick if kind=="quick" else order
+	while destination.size()<=index: destination.append("")
+	var old=destination[index]; destination[index]=item; source[source_index]=old
+	refresh_slots(); save_layout(); play("move")
+func return_to_bag(index: int):
+	if index<0 or index>=quick.size() or quick[index].is_empty(): return
+	var empty=order.find("")
+	if empty<0: empty=order.size()
+	assign("bag",empty,{"item":quick[index],"kind":"quick","index":index})
+func quick_transfer(kind: String,index: int):
+	if kind=="quick":
+		return_to_bag(index); return
+	if kind!="bag" or index<0 or index>=order.size() or order[index].is_empty(): return
+	var empty=quick.find("")
+	if empty<0:
+		c.message("快捷栏已满，请先腾出一个格子。")
+		return
+	assign("quick",empty,{"item":order[index],"kind":"bag","index":index})
+func phone_task_reminder() -> String:
+	if not c.active or not c.five_day.enabled(): return ""
+	var tasks=[]
+	for task in c.State.FiveDay.current(c.public).get("tasks",[]):
+		if task.station in c.five_day.phone.STATIONS and c.State.FiveDay.available(c.public,task):
+			tasks.append(c.State.FiveDay.find_task(c.public,str(task.id)))
+	if tasks.is_empty(): return ""
+	var hint="手机任务 · "+str(tasks[0].title)
+	if tasks.size()>1: hint+="\n另有 %s 项手机任务"%(tasks.size()-1)
+	return hint
+func refresh_slots():
+	cached_phone_task=phone_task_reminder()
+	for list in [buttons,bag_buttons,quick_buttons]:
+		for b in list:
+			if not is_instance_valid(b): continue
+			var items=quick if b.kind=="quick" else order
+			var item=items[b.slot_index] if b.slot_index<items.size() else ""
+			set_slot(b,item,int(cached_contents.get(item,0)),b.slot_index,b.kind)
+			if b.kind=="bag": b.visible=b.slot_index<maxi(24,ceili(order.size()/6.0)*6)
+func make_slot(item: String,count: int,index: int,kind: String,dimensions: Vector2) -> Button:
+	var b=Slot.new(); b.inventory=self; b.item=item; b.slot_index=index; b.kind=kind; b.custom_minimum_size=dimensions
+	b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	if kind=="quick": b.keycap(index)
+	for spec in [["normal","normal"],["hover","hover"],["pressed","selected"],["focus","focus"],["disabled","normal"]]:
+		b.add_theme_stylebox_override(spec[0],preload("res://scripts/campaign/inventory_skin.gd").slot(spec[1]))
+	b.add_theme_font_size_override("font_size",13); b.add_theme_color_override("font_color",Color("cec8bf"))
+	set_slot(b,item,count,index,kind)
+	return b
+func set_slot(b: Button,item: String,count: int,index: int,kind: String):
+	var reminder=cached_phone_task if item=="phone" else ""
+	var signature=[context,item,count,index,kind,reminder]
+	if b.get_meta("slot_content",[])==signature and b.item==item: return
+	b.set_meta("slot_content",signature)
+	b.item=item; b.show_item(null if item.is_empty() else item_icon(item),count)
+	b.show_task_reminder(reminder)
+	b.tooltip_text="空格" if item.is_empty() else item_title(item)+"\n右键使用 · Shift + 左键移动到另一栏 · 对准交接处 / 队友按 E 递交"
+	if c.active and not Catalog.Food.benefit(item).is_empty(): b.tooltip_text+="\n"+Catalog.Food.benefit(item)
+	if kind=="quick": b.tooltip_text+=" · 快捷键 "+str(index+1)
+	if not reminder.is_empty(): b.tooltip_text+="\n"+reminder
+	if kind=="bag":
+		Action.describe(b,b.tooltip_text)
+	elif kind=="quick" and b not in buttons:
+		Action.describe(b,b.tooltip_text+"\n确认 / 左键收回背包" if not item.is_empty() else b.tooltip_text)
+func allows_food_right_click(item: String) -> bool:
+	return c.active and c.game.phase=="playing" and c.public.get("stage","")=="home" and Catalog.Food.DEFINITIONS.has(item)
+func input(event: InputEvent) -> bool:
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not c.game.ui_block and c.game.pointer.gameplay() and is_instance_valid(c.game.local_player):
+		var held=c.game.local_player.inventory.equipped
+		if held!="none" and held!="phone" and c.game.local_player.inventory.available(held,c.game.local_player):
+			use(held); return true
+	if not event is InputEventKey or not event.pressed or event.echo: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if c.game.ui_block and not (c.modal_key=="handbook" and c.handbook.page not in ["inventory","fridge","setup","lock"] and not c.get_viewport().gui_get_focus_owner() is LineEdit and code>=KEY_1 and code<=KEY_6): return false
+	if code>=KEY_1 and code<=KEY_6:
+		selected=code-KEY_1
+		if quiet_layout: quiet_hud.reveal(Time.get_ticks_msec())
+		c.game.sound.ui("tab")
+		equip("none" if quick[selected].is_empty() else quick[selected])
+		return true
+	if code==KEY_T:
+		if not quick[selected].is_empty() and quick[selected]!="powerbank": use(quick[selected])
+		return true
+	return false
+func tick():
+	if not inventory_ready(): slots.hide(); return
+	if contents()!=cached_contents or context!=("layout" if c.active else "facility"): reconcile()
+	elif phone_task_reminder()!=cached_phone_task: refresh_slots()
+	slots.visible=not c.panel.visible and c.actions.talking.is_empty()
+	if quiet_layout!=c.active:
+		quiet_layout=c.active
+		if quiet_layout:
+			if quiet_hud==null: quiet_hud=QuietHud.new()
+			quiet_hud.install(slots,buttons,c.handbook.quickbar)
+		else: quiet_hud.uninstall(slots,buttons,c.handbook.quickbar)
+	var held_key=c.game.local_player.inventory.equipped
+	var held_slot=quick.find(held_key)
+	if held_slot>=0: selected=held_slot
+	for list in [buttons,quick_buttons]:
+		for b in list:
+			if not is_instance_valid(b): continue
+			var i=b.slot_index
+			set_slot(b,quick[i],int(cached_contents.get(quick[i],0)),i,"quick")
+			var active=i==held_slot and not quick[i].is_empty()
+			if not b.has_meta("selected") or b.get_meta("selected")!=active:
+				b.set_meta("selected",active)
+				if not quiet_layout or b.get_parent()!=slots:
+					b.add_theme_stylebox_override("normal",preload("res://scripts/campaign/inventory_skin.gd").slot("selected" if active else "normal"))
+	var footer_cue=quick_cue(held_key)
+	if quiet_layout:
+		if slots.visible:
+			var notifications=c.services.notifications
+			var banner=is_instance_valid(notifications.toast) and not notifications.toast_fading
+			quiet_hud.update(self,held_key,held_slot,Time.get_ticks_msec(),banner,footer_cue)
+	else:
+		c.handbook.quickbar.text=str(footer_cue.label)+"   ·   B 背包   ·   TAB 手机"
+		Action.draw_footer(c.handbook.quickbar,[footer_cue,Action.cue(&"bag","B"),Action.cue(&"phone","Tab")])
+		c.handbook.quickbar.position=Vector2(680,858); c.handbook.quickbar.size=Vector2(680,22)
+	attach_backpacks()
+func quick_hint(held: String) -> String:
+	return str(quick_cue(held).label)
+
+func quick_cue(held: String) -> Dictionary:
+	var item: String=quick[selected]
+	var player=c.game.local_player
+	if held=="blueprint" and player.inventory.amount(held,player)>0: return Action.cue(&"read","RMB","右键展开旧检修图纸")
+	if held=="powerbank" and player.inventory.amount(held,player)>0:
+		return Action.cue(&"charge","E","E 连接充电 · "+item_title(held),item_title(held))
+	if item=="powerbank":
+		return Action.cue(&"equip",str(selected+1),"按快捷栏数字键拿出充电宝")
+	if item=="flashlight":
+		return Action.cue(&"light_toggle","F","F 开关手电筒") if held==item else Action.cue(&"equip","T","T 拿出手电筒")
+	if not item.is_empty():
+		var title=item_title(item)
+		if not c.active: return Action.cue(&"use","RMB|T","右键 / T 使用 "+title,title)
+		if allows_food_right_click(item):
+			var id: StringName=&"soup" if item=="food" else &"drink" if item=="water" else &"eat"
+			return Action.cue(id,"RMB|T" if held==item else "T",("右键 / T 使用 " if held==item else "T 使用 ")+title,title)
+		if Catalog.DEFINITIONS.get(item,{}).has("heal") or (item=="battery" and c.public.get("stage")=="home"):
+			return Action.cue(&"use","T","T 使用 "+title,title)
+	# The held object name is real state, not a function label.
+	if held not in ["none","blueprint"] and not quick.has(held) and cached_contents.get(held,0)>0:
+		return Action.cue(&"held","","手中 · "+item_title(held),item_title(held))
+	return Action.cue(&"empty_slot") if item.is_empty() else Action.cue(&"","",item_title(item),item_title(item))
+func attach_backpacks():
+	for p in c.game.players.values():
+		if p.has_node("CarriedBackpack"): continue
+		var n=preload("res://scripts/carried_backpack.gd").new(); n.name="CarriedBackpack"; n.player=p; p.add_child(n)
+static func use_item(model,key: String) -> String:
+	if preload("res://scripts/campaign/nutrition_rules.gd").FOODS.has(key): return preload("res://scripts/campaign/nutrition_rules.gd").consume(model,1,key)
+	if key=="defibrillator": return "起搏器用于救援倒地队友，请对准队友进行救援。"
+	if key=="spiderbot": return "到充电座部署机器狗，然后通过手机遥控。"
+	if key in ["dirty_laundry","clean_laundry"]: return "待洗衣物在洗衣店机器前按 E 使用；洗净衣物请面对面交还 202 小陈。"
+	if key not in Catalog.DEFINITIONS: return "这个物品需要在对应地点使用。"
+	if key in ["radio","parcel","water_cargo"]: return "对准放置点使用 E，搬运物品使用 E 放下。"
+	if model.data.stage not in ["home"]: return "当前阶段请按现场流程交接物资。"
+	if key in ["parts","camera"]: return "对准配电箱、工作台或摄像头安装座，使用对应按键。"
+	if key=="battery":
+		if model.data.power>=600: return "备用电源已满。"
+		if not model.spend(key): return "背包没有电池。"
+		model.data.power=minf(600,model.data.power+90); return "已换入电池，备用电力 +90。"
+	if model.data.health>=model.Progression.health(model.data): return "状态良好，保留这份补给。"
+	if not model.spend(key): return "背包里没有这份补给。"
+	model.data.health=mini(model.Progression.health(model.data),model.data.health+int(Catalog.DEFINITIONS[key].get("heal",0)))
+	return "已使用"+Catalog.title(key)+"，健康恢复到 %s。"%model.data.health

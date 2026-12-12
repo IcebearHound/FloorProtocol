@@ -1,0 +1,144 @@
+extends RefCounted
+## Host owns aperture; clients render the same articulated scissor geometry.
+const TRAVEL_SECONDS=6.0
+const HOLD_SECONDS=8.0
+const CELLS=12
+var c
+var map_id=0
+var gates={}
+var pressed={}
+
+func setup(chapter):
+	c=chapter
+	if c.map_kind!="home" or not is_instance_valid(c.map): gates.clear(); map_id=0; return
+	if map_id==c.map.get_instance_id(): return
+	gates.clear(); pressed.clear(); map_id=c.map.get_instance_id()
+	var root=c.map.get_node_or_null("CompoundGates")
+	if not root: return
+	for gate in root.get_children():
+		if str(gate.name) in ["G-N","G-S","G-E","G-W"]: build(gate)
+
+func state(key: String) -> Dictionary:
+	var data=c.model.data if c.game.authority else c.public
+	return data.get("compound_gates",{}).get(key,{"opening":1.0,"target":1.0,"pressure":0.0,"forced_until":0.0})
+
+func build(gate: Node3D):
+	if preload("res://scripts/campaign/campaign_space.gd").active(c) and str(gate.name) in ["G-E","G-W"]:
+		# Express source posts in the local X articulation frame, preserving world poses.
+		var poses={}
+		for child in gate.get_children():
+			if child is Node3D: poses[child]=child.global_transform
+		gate.rotation.y=PI/2
+		for child in poses: child.global_transform=poses[child]
+	var key="compound_"+str(gate.name)
+	var bounds=AABB(); var first=true; var metal: Material
+	for mesh in gate.find_children("*","MeshInstance3D",true,false):
+		var box=(gate.global_transform.affine_inverse()*mesh.global_transform)*mesh.get_aabb()
+		bounds=box if first else bounds.merge(box); first=false
+		if not metal: metal=mesh.get_active_material(0)
+		mesh.hide()
+	for shape in gate.find_children("*","CollisionShape3D",true,false): shape.disabled=true
+	var left=bounds.position.x; var right=bounds.end.x; var middle=(left+right)*.5
+	var row={"node":gate,"leaves":[],"left":left,"right":right,"middle":middle}
+	for side in [-1,1]:
+		var anchor=left if side<0 else right
+		var leaf=Node3D.new(); leaf.name="FoldingLeft" if side<0 else "FoldingRight"; gate.add_child(leaf)
+		var span=absf(middle-anchor)
+		var parts={"node":leaf,"anchor":anchor,"sign":-side,"span":span,"posts":[],"bars":[]}
+		for i in CELLS+1:
+			parts.posts.append(box(leaf,Vector3(.055,1.5,.07),metal))
+		for i in CELLS:
+			for z in [-.16,.16]:
+				for diagonal in [-1,1]:
+					var bar=box(leaf,Vector3(.035,1,.035),metal)
+					parts.bars.append({"mesh":bar,"cell":i,"z":z,"diagonal":diagonal})
+		var head=box(leaf,Vector3(.23,1.55,.52),metal); parts.head=head
+		var body=AnimatableBody3D.new(); body.name="GateBarrier"; body.collision_layer=1; body.collision_mask=0; body.sync_to_physics=false; body.set_meta("compound_gate",key); leaf.add_child(body)
+		var collider=CollisionShape3D.new(); collider.shape=BoxShape3D.new(); body.add_child(collider); parts.body=body; parts.collider=collider
+		row.leaves.append(parts)
+		var area=Area3D.new(); area.name="GateSwitchLeft" if side<0 else "GateSwitchRight"; area.collision_layer=4; area.collision_mask=0; area.position=Vector3(anchor,1,0)
+		area.set_meta("campaign_target",key); area.set_meta("title","小区折叠门 · 缓慢开关"); gate.add_child(area)
+		var trigger=CollisionShape3D.new(); trigger.shape=BoxShape3D.new(); trigger.shape.size=Vector3(.65,1.7,1.3); area.add_child(trigger)
+		# A broad interaction area covers both faces; keep the nearer switch selectable.
+		if side<0: c.targets[key]=area
+		else:
+			area.set_meta("campaign_target",key+"_right"); c.targets[key+"_right"]=area
+	gates[key]=row
+	if c.game.authority:
+		if not c.model.data.has("compound_gates"): c.model.data.compound_gates={}
+		if not c.model.data.compound_gates.has(key): c.model.data.compound_gates[key]=state(key).duplicate()
+	pose(row,float(state(key).opening))
+
+func box(parent: Node3D,size: Vector3,material: Material) -> MeshInstance3D:
+	var mesh=MeshInstance3D.new(); mesh.mesh=BoxMesh.new(); mesh.mesh.size=size; mesh.material_override=material; parent.add_child(mesh); return mesh
+
+func pose(row: Dictionary,opening: float):
+	if row.get("last_opening",-1.0)==opening: return
+	row.last_opening=opening
+	for leaf in row.leaves:
+		var span=lerpf(float(leaf.span),.65,opening); var step=span/CELLS
+		for i in CELLS+1: leaf.posts[i].position=Vector3(leaf.anchor+leaf.sign*step*i,.8,0)
+		# Crossed rigid bars pivot as the wheeled uprights draw together.
+		var length=sqrt(pow(float(leaf.span)/CELLS,2)+.72*.72)
+		var height=sqrt(maxf(.01,length*length-step*step))
+		for bar in leaf.bars:
+			bar.mesh.position=Vector3(leaf.anchor+leaf.sign*step*(bar.cell+.5),.8,bar.z)
+			bar.mesh.scale.y=length
+			bar.mesh.rotation.z=-atan2(leaf.sign*step,bar.diagonal*height)
+		leaf.head.position=Vector3(leaf.anchor+leaf.sign*span,.8,0)
+		leaf.body.position=Vector3(leaf.anchor+leaf.sign*span*.5,.8,0)
+		leaf.collider.shape.size=Vector3(span+.23,1.6,.52)
+
+func obstructed(row: Dictionary,opening: float) -> bool:
+	for leaf in row.leaves:
+		var span=lerpf(float(leaf.span),.65,opening)
+		var query=PhysicsShapeQueryParameters3D.new(); query.shape=BoxShape3D.new(); query.shape.size=Vector3(span+.3,1.65,.65); query.collision_mask=2
+		query.transform=row.node.global_transform*Transform3D(Basis.IDENTITY,Vector3(leaf.anchor+leaf.sign*span*.5,.85,0))
+		if not row.node.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return true
+	return false
+
+func request(id: int,station: String):
+	var key=station.trim_suffix("_right")
+	if c.five_day.camp.intercept(id,key): return
+	if not c.game.authority or not gates.has(key) or c.paused or c.failure or not c.game.players.has(id) or not c.targets.has(station): return
+	var p=c.game.players[id]
+	if p.downed or p.hidden or p.captured or not c.Reach.accessible(p,c.targets[station]): return
+	var s=state(key)
+	if float(c.model.data.total_time)<float(s.forced_until): c.send_message(id,"门机正在复位，暂时无法关门。"); return
+	s.target=0.0 if float(s.target)>.5 else 1.0
+	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.sync_state(); c.model.save_game()
+	c.send_message(id,"折叠门正在缓慢关闭，关严后可暂时阻挡伪人。" if s.target==0 else "折叠门正在缓慢开启。")
+
+func contact(body: CharacterBody3D):
+	for i in body.get_slide_collision_count():
+		var other=body.get_slide_collision(i).get_collider()
+		if is_instance_valid(other) and other.has_meta("compound_gate"): pressed[other.get_meta("compound_gate")]=true
+
+func tick(delta: float):
+	setup(c)
+	for key in gates:
+		if c.game.authority:
+			if not c.model.data.has("compound_gates"): c.model.data.compound_gates={}
+			if not c.model.data.compound_gates.has(key): c.model.data.compound_gates[key]=state(key).duplicate()
+		var s=state(key); var row=gates[key]
+		if c.game.authority and not c.paused and not c.failure and not c.five_day.camp.owns_gate(key):
+			if pressed.has(key) and float(s.opening)<.95:
+				s.pressure=minf(HOLD_SECONDS,float(s.pressure)+delta)
+				if s.pressure>=HOLD_SECONDS: s.target=1.0; s.forced_until=float(c.model.data.total_time)+10; s.pressure=0
+			else: s.pressure=maxf(0,float(s.pressure)-delta)
+			var next=move_toward(float(s.opening),float(s.target),delta/TRAVEL_SECONDS)
+			if next>=float(s.opening) or not obstructed(row,next): s.opening=next
+		pose(row,float(s.opening))
+	pressed.clear()
+
+static func valid(data: Dictionary) -> bool:
+	var saved=data.get("compound_gates",{})
+	if not saved is Dictionary or saved.size()>4: return false
+	for key in saved:
+		if key not in ["compound_G-N","compound_G-S","compound_G-E","compound_G-W"] or not saved[key] is Dictionary: return false
+		var row=saved[key]
+		for field in ["opening","target","pressure","forced_until"]:
+			var value=row.get(field)
+			if not (value is float or value is int) or not is_finite(float(value)) or value<0: return false
+		if row.opening>1 or (row.target!=0 and row.target!=1) or row.pressure>HOLD_SECONDS: return false
+	return true

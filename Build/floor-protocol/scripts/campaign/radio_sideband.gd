@@ -1,0 +1,215 @@
+extends Control
+## The public station stays locked throughout. This is leakage from the
+## house switchboard, not an alternative way of earning a broadcast receipt.
+const Registry=preload("res://scripts/registry_skin.gd")
+const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
+const MINT=Color("aad8c4")
+const GOLD=Color("f4be7d")
+const LOCK=.72
+const TOLERANCE=3
+const COUNT=3
+const WATCH_RATE=9.0
+const FACT="switchboard_leak"
+
+static func parts(f: Dictionary) -> int:
+	return int(f.world.get("refuge_radio",{}).get("fragments",0))
+
+static func peak(f: Dictionary,n: int) -> int:
+	var parcel=str(f.codes.parcel)
+	return [16,74,42][n]+int(parcel.substr(n,1))
+
+static func script_lines(f: Dictionary) -> Array:
+	var tail=str(f.codes.parcel).right(4)
+	var line="送到一〇一。麻烦您再说一遍，跟刚才一模一样。"
+	if f.branches.get("visitors","")=="open": line="门口那三位，劳驾再进一次门。这回别踩出声。"
+	return ["总机　　尾号 "+tail+" 的包裹，收件人一直没挂电话。",
+		"一〇一　"+line,
+		"夏禾　　我把那头的线拔了。你听，电话还在你家地板底下响。"]
+
+static func open_line(f: Dictionary) -> bool:
+	return f.event=="D5-05" and not f.failed and f.done.has("wire") and not f.correction_published and not f.branches.has("broadcast_choice") and not f.world.get("false_platform",{}).get("opened",false)
+
+static func can_watch(f: Dictionary) -> bool:
+	return open_line(f) and parts(f)==COUNT and f.done.has_all(["radio","archive"]) and float(f.wire_finished_at)>=0
+
+# Called after the receiver has revalidated identity, location, power and
+# heartbeat. Only the dial is supplied by the player, never elapsed time.
+static func hear(model,session: Dictionary,dt: float) -> bool:
+	var f=model.data.five_day; var n=parts(f)
+	if not open_line(f) or n>=COUNT or session.kind!="radio": return false
+	if session.get("part",-1)!=n or absi(int(session.get("dial",-100))-peak(f,n))>TOLERANCE:
+		session["part"]=n; session["stable"]=0.0; return false
+	session["stable"]=float(session.get("stable",0.0))+dt
+	if session.stable<LOCK: return false
+	f.world.refuge_radio["fragments"]=n+1
+	if n+1==COUNT:
+		model.fact(FACT,"07 回线 · 夹在电台里的电话","\n".join(script_lines(f)))
+	return true
+
+static func watch(f: Dictionary,players: Dictionary,sessions: Dictionary,dt: float):
+	if players.is_empty() or not can_watch(f): return
+	for id in players:
+		var live=sessions.get(id,{})
+		if live.get("kind","")!="radio" or not live.get("watch",false): return
+	# A short narrative time lapse. Neither field simulation nor listening
+	# credit is advanced. Stop before the first syllable of the new programme;
+	# Rules.tick alone publishes the actual correction on the next frame.
+	var skip=minf(dt*(WATCH_RATE-1.0),maxf(0.0,-Film.correction_offset(f)))
+	f.elapsed+=skip; f.event_seconds+=skip
+
+var receiver
+var dial=50
+var dragging=false
+var watching=false
+var seen=0
+var clock=0.0
+var lock_time=0.0
+var strength=0.0
+var last_touched=-10.0
+var watch_button: Button
+var hiss: AudioStreamPlayer
+
+func build(owner,parent: Control):
+	receiver=owner
+	var c=receiver.c
+	name="SwitchboardLeak"; custom_minimum_size.y=257
+	mouse_filter=Control.MOUSE_FILTER_STOP
+	parent.add_child(self)
+	watch_button=Button.new(); watch_button.custom_minimum_size=Vector2(213,43)
+	watch_button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	watch_button.add_theme_font_size_override("font_size",18)
+	for state in ["normal","hover","pressed","focus"]:
+		var border=StyleBoxFlat.new(); border.bg_color=GOLD if state=="normal" else Registry.INK
+		watch_button.add_theme_stylebox_override(state,border)
+	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		watch_button.add_theme_color_override(state,Color("141719"))
+	watch_button.pressed.connect(toggle_watch)
+	add_child(watch_button); watch_button.hide()
+	hiss=AudioStreamPlayer.new(); hiss.bus="SFX"; add_child(hiss)
+	visibility_changed.connect(silence)
+	seen=parts(c.public.five_day)
+	update_view()
+
+func silence():
+	if is_visible_in_tree(): return
+	if is_instance_valid(hiss): hiss.stop()
+	dragging=false; watching=false; lock_time=0
+
+func toggle_watch():
+	if not can_watch(receiver.c.public.five_day) or not is_visible_in_tree(): return
+	watching=not watching
+	receiver.c.request("five_refuge_radio","pulse",position_message())
+	update_view()
+
+func position_message() -> String:
+	if not is_visible_in_tree(): return "radio"
+	if watching: return "radio:watch"
+	return "radio:"+str(dial) if last_touched>=0 else "radio"
+
+func move_dial(value: int):
+	if seen>=COUNT: return
+	dial=clampi(value,0,100)
+	last_touched=clock
+	queue_redraw()
+
+func key_input(e: InputEvent) -> bool:
+	if not is_visible_in_tree() or not e is InputEventKey or not e.pressed: return false
+	var code=e.physical_keycode if e.physical_keycode else e.keycode
+	if code in [KEY_LEFT,KEY_RIGHT] and seen<COUNT:
+		move_dial(dial+(-2 if code==KEY_LEFT else 2)); return true
+	if code in [KEY_ENTER,KEY_KP_ENTER] and not e.echo and watch_button.visible:
+		toggle_watch(); return true
+	return false
+
+func _gui_input(e: InputEvent):
+	if seen>=COUNT: return
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT:
+		dragging=e.pressed and e.position.y>=34 and e.position.y<=155
+		if not dragging: return
+	elif not (e is InputEventMouseMotion and dragging): return
+	move_dial(roundi((e.position.x-24)*100.0/(size.x-48)))
+	accept_event()
+
+static func static_loop() -> AudioStreamWAV:
+	var sound=AudioStreamWAV.new(); sound.mix_rate=16000
+	sound.format=AudioStreamWAV.FORMAT_16_BITS
+	var data=PackedByteArray(); data.resize(32000)
+	var rng=RandomNumberGenerator.new(); rng.seed=701
+	var last=0.0; var body=0.0
+	for i in 16000:
+		var sample=rng.randf_range(-1,1)
+		body=.74*body+.26*sample; last=.96*last+.04*sample
+		data.encode_s16(2*i,roundi(15000*(body-last)+1300*sin(TAU*424*i/16000.0)))
+	sound.data=data; sound.loop_mode=AudioStreamWAV.LOOP_FORWARD; sound.loop_end=16000
+	return sound
+
+func _process(delta: float):
+	if not is_visible_in_tree(): return
+	clock+=delta
+	if seen<COUNT:
+		if last_touched>=0 and absi(dial-peak(receiver.c.public.five_day,seen))<=TOLERANCE: lock_time=minf(LOCK,lock_time+delta)
+		else: lock_time=0
+		if clock-last_touched<1.25:
+			if not hiss.stream: hiss.stream=static_loop()
+			if not hiss.playing: hiss.play()
+			hiss.volume_db=-19.0-12.0*strength-42*smoothstep(.77,1.25,clock-last_touched)
+			hiss.pitch_scale=.85+dial*.003
+		elif hiss.playing: hiss.stop()
+	queue_redraw()
+
+func update_view():
+	var c=receiver.c; var f=c.public.five_day
+	visible=open_line(f) and receiver.powered(c.public)
+	if not visible: return
+	var n=parts(f)
+	if n!=seen:
+		seen=n; lock_time=0; hiss.stop()
+		c.game.sound.ui("confirm")
+		if n==COUNT: c.game.sound.spatial("locker_tap",c.targets.five_hatch.global_position,-13)
+	var distance=absi(peak(f,n)-dial) if n<COUNT else 0
+	strength=1.0-smoothstep(TOLERANCE,23,distance)
+	mouse_default_cursor_shape=Control.CURSOR_HSIZE if n<COUNT else Control.CURSOR_ARROW
+	watch_button.visible=can_watch(f)
+	if watch_button.visible:
+		watch_button.position=Vector2(size.x-235,196)
+		watch_button.text="停止守听   ↵" if watching else "守听到下次报时   ↵"
+
+func line(text: String,x: float,y: float,px: int,tint: Color,face: Font=Registry.BODY):
+	draw_string(face,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
+
+func _draw():
+	var f=receiver.c.public.five_day
+	var complete=seen>=COUNT
+	var right=size.x-24; var span=right-24; var goal=peak(f,seen) if not complete else dial
+	draw_rect(Rect2(Vector2.ZERO,size),Color("11191a"))
+	line("串音   /   07 回线",22,29,18,GOLD)
+	line("%02d   /   03"%seen,right-84,29,18,MINT,Registry.INDEX)
+	var active=complete or last_touched>=0 and absi(dial-goal)<=TOLERANCE
+	var points=PackedVector2Array()
+	for i in 321:
+		var u=i/3.2
+		var x=24+span*i/320
+		var noise=sin(1.97*i+.74*clock)*sin(3.7*i-clock)*sin(.38*i+clock)
+		var height=4.5+27*exp(-pow((u-goal)*.135,2))
+		if complete: height=2+10*sin(.05*i+clock)*sin(.05*i+clock)
+		points.append(Vector2(x,85+(noise+.34*sin(i*1.38))*height))
+	for i in 101:
+		var x=24+span*i/100
+		var major=i%10==0
+		if major:
+			draw_line(Vector2(x,46),Vector2(x,113),Color("243433"))
+			line(str(i),x-5 if i<100 else x-14,144,14,Registry.MUTED,Registry.INDEX)
+		draw_line(Vector2(x,116),Vector2(x,128 if major else 121),Color("798981"))
+	draw_polyline(points,MINT if active else Color("80aba1"),1.6,true)
+	var needle=24+span*dial/100
+	draw_line(Vector2(needle,45),Vector2(needle,130),GOLD,2)
+	draw_rect(Rect2(needle-5,42,10,6),GOLD)
+	if not complete and active: draw_rect(Rect2(24,151,span*lock_time/LOCK,2),GOLD)
+	line(script_lines(f)[seen-1] if seen else "电流声里，像是有人拿起了听筒。",22,183,19,Registry.INK)
+	var hint="点按波峰或用 ← → 移动黄线，停稳后接听。"
+	if complete:
+		hint="已记入证据。到扩音端按 Q 复查白天通告。" if not f.done.has("archive") else "已记入证据。守听可加快报时。"
+		if watching: hint="报时加快中。离开即停止。" if receiver.c.game.players.size()==1 else "全员守听后，报时会加快。"
+	elif active: hint="接通中，别动旋钮……"
+	elif seen>0: hint="信号偏了。把黄线移到新的波峰。"
+	line(hint,22,225,16,Registry.MUTED)

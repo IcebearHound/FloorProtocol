@@ -1,0 +1,257 @@
+extends Node
+## Host owns each reconnect identity's phone. Client requests contain intent only.
+const RATES={"standby":.006,"screen":.04,"camera":.10,"thermal":.18,"monitor":.12,"scan":.13}
+const CELLULAR_RATE=.035
+const PICKUP_RANGE=2.4
+# Mains only: 8 seconds buys 10% for a quick departure. During an
+# outage the current-limited backup still takes eight game hours.
+const MAINS_RATE=1.25
+const INITIAL_LEVEL=64.0
+const WIRELESS_GAME_HOURS_TO_FULL=8.0
+const WIRELESS_SECONDS_TO_FULL=preload("res://scripts/campaign/nutrition_rules.gd").DAY_SECONDS*WIRELESS_GAME_HOURS_TO_FULL/24.0
+const WIRELESS_RATE=100.0/WIRELESS_SECONDS_TO_FULL
+const DEFAULT_SETTINGS={"low_power":false,"airplane":false,"cellular":true,"wifi":true,"brightness":.75,"quiet":false}
+var c
+var peers={}
+var modes={}
+var mode=""
+var net_clock=0.0
+var save_clock=0.0
+var world
+var world_map
+var home_signature=-1
+var low_warned=false
+func state(id: int=0) -> Dictionary:
+ if id==0: id=c.game.multiplayer.get_unique_id()
+ return peers.get(id,{"level":100.0,"bank_uses":0,"source":""})
+func docked(id: int=0) -> bool:
+ return str(state(id).get("source","")).begins_with("charger_")
+func carried(id: int=0) -> bool: return not docked(id)
+func can_pickup(id: int=0) -> bool:
+ if id==0: id=c.game.multiplayer.get_unique_id()
+ var source=str(state(id).get("source",""))
+ return docked(id) and c.game.players.has(id) and c.targets.has(source) and is_instance_valid(c.targets[source]) and c.Reach.accessible(c.game.players[id],c.targets[source],PICKUP_RANGE)
+func level() -> float: return float(state().get("level",100))
+func ensure(id: int) -> Dictionary:
+ var token=str(c.member_tokens.get(id,""))
+ if token.is_empty(): return {}
+ if not c.model.data.has("phone_profiles"): c.model.data.phone_profiles={}
+ if not c.model.data.phone_profiles.has(token): c.model.data.phone_profiles[token]={"level":INITIAL_LEVEL,"bank_uses":0,"source":""}
+ var s=c.model.data.phone_profiles[token]
+ if not s.has("cellular_seconds"): s.cellular_seconds=0.0
+ if not s.get("settings") is Dictionary: s.settings=DEFAULT_SETTINGS.duplicate()
+ for key in DEFAULT_SETTINGS:
+  if not s.settings.has(key): s.settings[key]=DEFAULT_SETTINGS[key]
+ s.level=clampf(float(s.get("level",100)),0,100); s.bank_uses=clampi(int(s.get("bank_uses",0)),0,2)
+ if str(s.get("source","")).begins_with("charger_") and not peers.has(id): s.source=""
+ peers[id]=s
+ return s
+func preference(key: String,id: int=0):
+ return state(id).get("settings",{}).get(key,DEFAULT_SETTINGS.get(key))
+func service_available() -> bool:
+ return c.active and c.public.get("stage","")=="home" and int(c.public.get("day",1))<=5
+func cellular_online(id: int=0) -> bool:
+ return float(state(id).get("cellular_seconds",0))>0 and level_for(id)>0 and service_available() and preference("cellular",id) and not preference("airplane",id) and not preference("low_power",id)
+func voice_online(id: int=0) -> bool:
+ return level_for(id)>0 and service_available() and not preference("airplane",id)
+func cellular_remaining(id: int=0) -> float: return maxf(0,float(state(id).get("cellular_seconds",0)))
+func cellular_in_use(id: int=0) -> bool: return cellular_online(id) and not wifi_online(id)
+func wifi_connected(id: int=0) -> bool:
+ if id==0: id=c.game.multiplayer.get_unique_id()
+ return wireless_enabled(id) and router_powered() and c.Layout.active(c) and c.game.players.has(id) and c.Layout.contains_home(c,c.game.players[id].global_position)
+func wireless_enabled(id: int=0) -> bool:
+ return c.active and c.map_kind=="home" and level_for(id)>0 and preference("wifi",id) and not preference("airplane",id)
+func device_link(at: Vector3,radius: float,id: int=0) -> bool:
+ if id==0: id=c.game.multiplayer.get_unique_id()
+ return wireless_enabled(id) and c.game.players.has(id) and c.game.players[id].global_position.distance_to(at)<=radius
+func router_powered() -> bool:
+ var backup=c.public.get("five_day",{}).get("world",{}).get("preparation",{})
+ return mains(c.public) or (backup.get("backup_connected",false) and float(backup.get("backup_seconds",0))>0 and not backup.get("care_camera_paused",false))
+func household_link(id: int=0) -> bool:
+ return wifi_connected(id) and wifi_repaired()
+func wifi_repaired() -> bool:
+ var story=c.public.get("five_day",{})
+ # Campaigns without the five-day repair task retain their original service.
+ return story.is_empty() or bool(story.get("branches",{}).get("network_repaired",false))
+func wifi_online(id: int=0) -> bool:
+ return wifi_connected(id) and mains(c.public) and service_available() and wifi_repaired()
+func wifi_status(id: int=0) -> String:
+ if preference("airplane",id): return "飞行模式已开启"
+ if not preference("wifi",id): return "Wi-Fi 已关闭"
+ if level_for(id)<=0: return "手机电量耗尽"
+ if wifi_connected(id): return "已连接 · 互联网可用" if wifi_online(id) else "已连接 · 仅家庭设备" if household_link(id) else "已连接 · 无互联网连接"
+ if not router_powered(): return "House 路由器未供电"
+ return "不在 House 信号范围内"
+func online(id: int=0) -> bool: return cellular_online(id) or wifi_online(id)
+func level_for(id: int=0) -> float: return float(state(id).get("level",100))
+func drain_rate(id: int) -> float:
+ var rate=float(RATES.get(modes.get(id,"standby"),.006))
+ if cellular_in_use(id): rate+=CELLULAR_RATE
+ if modes.get(id,"standby")!="standby": rate*=lerpf(.55,1.15,float(preference("brightness",id)))
+ return rate*(.55 if preference("low_power",id) else 1.0)
+static func mains(view: Dictionary) -> bool:
+ var day=int(view.get("day",1))
+ var event=str(view.get("five_day",{}).get("event",""))
+ var supplied=day<4 or (day==4 and event in ["D4-01","D4-02"] and float(view.get("power",0))>0)
+ return view.get("stage","")=="home" and supplied and not preload("res://scripts/campaign/household_tasks.gd").evening(view) and not view.get("home_tasks",{}).get("isolated",false)
+static func chargers_powered(view: Dictionary) -> bool:
+ var backup=view.get("five_day",{}).get("world",{}).get("preparation",{})
+ return mains(view) or (view.get("stage","")=="home" and backup.get("backup_connected",false) and float(backup.get("backup_seconds",0))>0)
+# Resolve the local prerequisite without moving a teammate's phone,
+# overriding non-phone objectives, or changing the tracked story task.
+func needed_dock() -> String:
+ if not docked() or not c.five_day.enabled(): return ""
+ var key=str(state().source)
+ if not is_instance_valid(c.targets.get(key)): return ""
+ var workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+ var task=c.task_focus.current(c) if c.public.five_day.event in workflow.WORK_EVENTS else c.State.FiveDay.primary(c.State.FiveDay.tasks(c.public))
+ return key if task.get("station","") in c.five_day.phone.STATIONS else ""
+
+func dock_location() -> String:
+ var pad=c.targets.get(str(state().get("source","")))
+ if not is_instance_valid(pad): return "充电座"
+ return str(pad.get_meta("title","充电座")).get_slice(" · ",0)
+
+func dock_hint(key: String) -> String:
+ var source=str(state().get("source",""))
+ var powered=chargers_powered(c.public)
+ if not c.Reach.accessible(c.game.local_player,c.targets[key],PICKUP_RANGE): return "靠近床头充电座" if key!="charger_3" else "靠近充电座"
+ if source==key:
+  var label="已充满" if level()>=99.9 else ("充电中" if powered else "已停电")
+  return "[ E ] 拿回手机 · %s %d%%"%[label,roundi(level())]
+ if docked(): return "手机在另一处充电座上"
+ if not source.is_empty(): return "手机已连接充电宝"
+ if not powered: return "充电座没电了"
+ if peers.values().any(func(other): return other.get("source","")==key): return "队友正在使用充电座"
+ if level()>=99.9: return "手机已满电"
+ return "[ E ] 放上手机充电 · %d%%"%roundi(level())
+
+func request(action: String,value: String=""):
+ if c.game.authority: perform(c.game.multiplayer.get_unique_id(),action,value)
+ elif c.enabled: _request.rpc_id(1,action,value)
+@rpc("any_peer","call_remote","reliable")
+func _request(action: String,value: String): perform(multiplayer.get_remote_sender_id(),action,value)
+func perform(id: int,action: String,value: String):
+ if not c.enabled or not c.game.authority or not c.game.players.has(id) or c.game.phase!="playing": return
+ var s=ensure(id)
+ if s.is_empty(): return
+ if action=="mode":
+  if RATES.has(value) and (carried(id) or value=="standby"): modes[id]=value
+  return
+ if action=="setting":
+  if docked(id): return
+  var key=value.get_slice(":",0); var raw=value.get_slice(":",1)
+  if value.count(":")!=1 or not DEFAULT_SETTINGS.has(key): return
+  if key=="brightness":
+   if not raw.is_valid_float() or not is_finite(float(raw)): return
+   s.settings[key]=clampf(float(raw),.15,1.0)
+  else:
+   if raw not in ["0","1"]: return
+   s.settings[key]=raw=="1"
+  # Keep slider updates cheap; the normal save tick commits within one second.
+  save_clock=29.0; publish()
+  return
+ if c.paused or c.failure or c.game.players[id].downed: return
+ var message=""
+ if action=="pickup":
+  if not docked(id): return
+  if not can_pickup(id): c.send_message(id,"手机在充电座上，请靠近后再拿起。"); return
+  s.source=""; message="已拿起手机。"
+ elif action=="bank":
+  if c.game.players[id].inventory.equipped!="powerbank": c.send_message(id,"先从背包拿出充电宝，再按 E 连接手机。"); return
+  if not str(s.get("source","")).is_empty(): message="手机正在充电。"
+  elif s.level>=99.9: message="手机电量已满，不会消耗充电次数。"
+  else:
+   if s.bank_uses<=0 and spend_bank(id):
+    s.bank_uses=2
+   if s.bank_uses<=0: message="没有可用充电宝，请提前网购并签收。"
+   else:
+    s.bank_uses-=1; s.source="bank"; message="已连接充电宝 · 充满约需 50 秒 · 剩余 %s 次"%s.bank_uses
+ elif action=="dock":
+  if not c.targets.has(value) or not value.begins_with("charger_") or not c.Reach.accessible(c.game.players[id],c.targets[value],PICKUP_RANGE): return
+  if s.get("source","")==value: s.source=""; message="已拿起手机。"
+  elif not str(s.get("source","")).is_empty(): message="手机已连接其他电源。"
+  elif not chargers_powered(c.public):
+   var backup=c.public.get("five_day",{}).get("world",{}).get("preparation",{})
+   message="备用电源没电了。从卫生间储备取电池，到厨房物资台补电。" if backup.get("backup_connected",false) else "充电座没电。可接通住宅备用电源，或使用充电宝。"
+  elif peers.values().any(func(other): return other.get("source","")==value): message="充电器正在被队友使用。"
+  elif s.level>=99.9: message="手机电量已满。"
+  else:
+   s.source=value; modes[id]="standby"; c.social.perform(id,"pose","")
+   message="离开时记得拿手机，它会留在充电座上。"
+ else: return
+ c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state(); publish()
+ c.send_message(id,message)
+func spend_bank(id: int) -> bool:
+ var physical=preload("res://scripts/campaign/physical_items.gd")
+ var items=physical.bag(c.model.data,str(c.member_tokens.get(id,"")))
+ if int(items.get("powerbank",0))<=0 or int(c.model.data.supplies.get("powerbank",0))<=0: return false
+ items.powerbank-=1; c.model.data.supplies.powerbank-=1; return true
+func advance(id: int,delta: float):
+ var s=ensure(id)
+ if s.is_empty(): return
+ if cellular_in_use(id): s.cellular_seconds=maxf(0,float(s.get("cellular_seconds",0))-delta)
+ var source=str(s.get("source",""))
+ if source.begins_with("charger_"):
+  # Placement is independent of range, power and charge completion.
+  if c.map_kind=="home":
+   if chargers_powered(c.public) and c.targets.has(source):
+    var rate=MAINS_RATE if mains(c.public) else WIRELESS_RATE
+    s.level=minf(100,s.level+delta*rate)
+   else: s.level=maxf(0,s.level-delta*drain_rate(id))
+   return
+  s.source=""; source=""
+ if source=="bank":
+  s.level=minf(100,s.level+delta*2.0)
+  if s.level>=100: s.source=""
+ else: s.level=maxf(0,s.level-delta*drain_rate(id))
+func publish():
+ if not c.game.practice:
+  for id in c.ready_peers:
+   if int(id)!=multiplayer.get_unique_id() and c.game.players.has(id): _view.rpc_id(int(id),peers)
+@rpc("authority","call_remote","reliable")
+func _view(data: Dictionary): peers=data
+func reset():
+ peers={}; modes={}; mode=""; net_clock=0; save_clock=0; home_signature=-1; low_warned=false
+ if is_instance_valid(world): world.queue_free()
+ world=null; world_map=null
+func _process(delta: float):
+ if not c.enabled or c.game.phase!="playing" or c.game.campaign_loading.busy: return
+ if not is_instance_valid(world) or world_map!=c.map:
+  if is_instance_valid(world): world.queue_free()
+  world_map=c.map; world=preload("res://scripts/campaign/phone_chargers.gd").new(); world.power=self; c.add_child(world)
+  if is_instance_valid(c.map) and c.map_kind=="home": world.build()
+ var phone=c.handbook.phone
+ if docked() and (phone.camera_app.live or phone.juxin.world_show or c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["inventory","fridge"]):
+  phone.juxin.world_show=false; phone.juxin.showing_code=false; c.close_panel()
+ var next="scan" if phone.camera_app.live and phone.camera_app.scanning else "thermal" if phone.camera_app.live and phone.camera_app.thermal else "camera" if phone.camera_app.live else "monitor" if c.modal_key=="handbook" and c.panel.visible and c.handbook.page in ["monitor","spiderbot"] else "screen" if c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["inventory","fridge"] else "standby"
+ if next!=mode: mode=next; request("mode",mode)
+ if c.game.authority:
+  for id in peers.keys():
+   if not c.game.players.has(id): peers[id].source="" if str(peers[id].get("source","")).begins_with("charger_") else peers[id].get("source",""); peers.erase(id); modes.erase(id)
+  for id in c.game.players:
+   if not c.paused and not c.failure: advance(id,minf(delta,.25))
+   else: ensure(id)
+  net_clock+=delta; save_clock+=delta
+  if net_clock>=1: net_clock=0; publish()
+  if save_clock>=30: save_clock=0; c.model.save_game()
+ if level()<=0 and (phone.camera_app.live or (c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["home","inventory","fridge"])): phone.open("home",false)
+
+ if level()<=20 and not low_warned:
+  low_warned=true
+  var story=c.public.get("five_day",{})
+  var live_lure=story.get("event","")=="D4-04" and story.done.has("fixed") and not story.done.has("signal")
+  c.message("手机剩余 %d%% · 警报仍在耗电，尽快完成诱导。"%ceili(level()) if live_lure else "手机电量已低至 20% 以下，请及时充电。")
+ if level()>25: low_warned=false
+ var signature=hash([level()<=0,state().get("source",""),state().get("bank_uses",0)])
+ if signature!=home_signature:
+  home_signature=signature
+  if c.modal_key=="handbook" and c.panel.visible and c.handbook.page=="home": phone.open("home",false)
+
+func input(event: InputEvent) -> bool:
+ if not c.enabled or c.game.ui_block or c.paused or c.failure or not c.game.pointer.gameplay() or not c.actions.talking.is_empty() or c.life_view.sleeping: return false
+ if not event is InputEventKey or not event.pressed or event.echo: return false
+ var key=event.physical_keycode if event.physical_keycode else event.keycode
+ var p=c.game.local_player
+ if key!=KEY_E or not is_instance_valid(p) or p.hidden or p.downed or p.captured or p.inventory.equipped!="powerbank" or p.inventory.amount("powerbank",p)<=0: return false
+ request("bank"); return true

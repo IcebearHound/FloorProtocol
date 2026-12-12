@@ -1,0 +1,116 @@
+extends Node
+## Local-only feedback. Dynamically created controls join the same bounded pool.
+signal cue_accepted(key: String,group: StringName)
+signal cue_played(key: String)
+const LEVELS={"hover":-18.0,"confirm":-10.0,"cancel":-12.0,"open":-9.0,"close":-10.0,"tab":-16.0,"adjust":-20.0,"notify":-10.0,"error":-14.0,"move":-12.0,"success":-9.0}
+var game: Node
+var samples={}
+var pool: Array[AudioStreamPlayer]=[]
+var cursor=0
+var last_times={}
+var semantic_frame=-1
+var wallet_notify_frame=-1
+var last_notice=""
+var notice_at=-2000
+
+func _ready():
+	process_mode=Node.PROCESS_MODE_ALWAYS
+	if DisplayServer.get_name()!="headless" or OS.get_cmdline_user_args().has("--audio-qa"):
+		for key in LEVELS: samples[key]=load("res://assets/audio/indexed/ui_"+key+".wav")
+		samples["hover"]=preload("res://assets/ui/bloodlines/Audio/Hover Button SFX.wav")
+		samples["confirm"]=preload("res://assets/ui/bloodlines/Audio/Click Button SFX.wav")
+		for i in 8:
+			var player=AudioStreamPlayer.new(); player.bus="UI"; add_child(player); pool.append(player)
+	get_tree().node_added.connect(_added)
+	_scan.call_deferred(game)
+
+func _scan(node: Node):
+	if not is_instance_valid(node): return
+	if node is Control: _bind(node)
+	for child in node.get_children(): _scan(child)
+
+func _added(node: Node):
+	if node is Control: _bind_id.call_deferred(node.get_instance_id())
+
+func _bind_id(node_id: int):
+	if is_instance_id_valid(node_id): _bind(instance_from_id(node_id))
+
+func _bind(node: Node):
+	if not is_instance_valid(node) or not node.is_inside_tree() or not game.is_ancestor_of(node): return
+	if node.has_meta("ui_audio_bound"): return
+	node.set_meta("ui_audio_bound",true)
+	if node.has_signal("audio_feedback"): node.connect("audio_feedback",play)
+	if node is BaseButton:
+		node.mouse_entered.connect(_hover.bind(node))
+		node.focus_entered.connect(_hover.bind(node))
+		# Defer generic clicks so open/close/error feedback from the action wins.
+		node.pressed.connect(func(): _pressed.call_deferred(node.get_instance_id(),Engine.get_process_frames(),str(node.get_meta("ui_cue","confirm"))))
+		if node is OptionButton:
+			node.item_selected.connect(func(_index): play("confirm"))
+			node.get_popup().id_focused.connect(func(_id): play("hover"))
+	elif node is Slider or node is ScrollBar:
+		node.gui_input.connect(func(event):
+			if event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.button_mask!=0):
+				node.set_meta("ui_audio_input_at",Time.get_ticks_msec()))
+		node.value_changed.connect(func(_value):
+			if node.is_visible_in_tree() and Time.get_ticks_msec()-int(node.get_meta("ui_audio_input_at",-1000))<150: play("adjust"))
+	elif node is LineEdit:
+		node.focus_entered.connect(_hover.bind(node))
+		# Validation may reject Enter just as a button action can. Let its
+		# semantic result win instead of also reporting a successful submit.
+		node.text_submitted.connect(func(_value): _submitted.call_deferred(Engine.get_process_frames(),str(node.get_meta("ui_cue","confirm"))))
+	elif node is TabBar:
+		node.tab_clicked.connect(func(_index): play("tab"))
+
+func _hover(control: Control):
+	if not control.is_visible_in_tree() or control.mouse_filter==Control.MOUSE_FILTER_IGNORE: return
+	if control is BaseButton and control.disabled: return
+	# Screen rebuilds beneath a stationary pointer must remain silent.
+	if not control.has_focus() and Input.get_last_mouse_velocity().length_squared()<1: return
+	play("hover")
+
+func _pressed(control_id: int,frame: int,fallback: String):
+	var control=instance_from_id(control_id) if is_instance_id_valid(control_id) else null
+	if semantic_frame>=frame: return
+	# The callback may have replaced/freed the button; its activation still counts.
+	var key=fallback
+	if is_instance_valid(control):
+		if control.disabled: return
+		key=str(control.get_meta("ui_cue","open" if control is OptionButton else "confirm"))
+		if not control.has_meta("ui_cue"):
+			for word in ["返回","关闭","收起","取消","继续游戏","完成","×"]:
+				if word in control.text or word in control.tooltip_text: key="cancel"; break
+	play(key)
+
+func _submitted(frame: int,key: String):
+	if semantic_frame<frame: play(key)
+
+func play(key: String,group: StringName=&""):
+	if key not in LEVELS: return
+	var now=Time.get_ticks_msec()
+	# A rejected/accepted action still owns this frame when its sound is rate
+	# limited. Deferred generic clicks must not misreport a quiet error as success.
+	if key not in ["hover","adjust"]:
+		semantic_frame=Engine.get_process_frames(); last_times.action=now
+	var wallet_notify=key=="notify" and group==&"wallet"
+	var time_key="wallet_notify" if wallet_notify else key
+	var gap=100 if key in ["hover","adjust"] else 70
+	if now-int(last_times.get(time_key,-1000))<gap: return
+	# A slow/reentrant callback can exceed 70 ms without advancing the frame.
+	if wallet_notify and wallet_notify_frame==Engine.get_process_frames(): return
+	if key in ["hover","adjust"] and now-int(last_times.get("action",-1000))<120: return
+	last_times[time_key]=now
+	if pool.is_empty(): return
+	var player=pool[cursor]; cursor=(cursor+1)%pool.size()
+	player.stop(); player.stream=samples[key]; player.volume_db=LEVELS[key]; player.play()
+	if wallet_notify:
+		last_times.notify=now
+		wallet_notify_frame=Engine.get_process_frames()
+	cue_accepted.emit(key,group)
+	cue_played.emit(key)
+
+func notify(message: String):
+	var now=Time.get_ticks_msec()
+	if message.is_empty() or (message==last_notice and now-notice_at<2000): return
+	last_notice=message; notice_at=now
+	play("notify")

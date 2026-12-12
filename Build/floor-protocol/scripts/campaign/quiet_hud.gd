@@ -1,0 +1,157 @@
+extends RefCounted
+const Action=preload("res://scripts/action_ui.gd")
+## Campaign exploration footer. Backpack and facility keep their full cells.
+
+const InventorySkin = preload("res://scripts/campaign/inventory_skin.gd")
+const RevealMillis = 1350
+const SlotSide = 56
+const Gap = 8
+const RailWidth = 6 * SlotSide + 5 * Gap
+
+var reveal_until := 0
+var clear_cell := InventorySkin.slot("normal").duplicate() as StyleBoxFlat
+var revealed_cell := InventorySkin.slot("normal").duplicate() as StyleBoxFlat
+var selected_empty := InventorySkin.slot("normal").duplicate() as StyleBoxFlat
+var quiet_key := StyleBoxFlat.new()
+var selected_key := StyleBoxFlat.new()
+
+func _init():
+	clear_cell.bg_color = Color.TRANSPARENT
+	clear_cell.set_border_width_all(0)
+	revealed_cell.bg_color = Color("1a1b1f26")
+	revealed_cell.border_color = Color("b5ada66b")
+	revealed_cell.set_border_width_all(1)
+	selected_empty.bg_color = Color("1c1b1ddb")
+	selected_empty.border_color = Color("f07b62")
+	selected_empty.set_border_width_all(1)
+	selected_empty.border_width_bottom = 2
+	quiet_key.bg_color = Color("151618d6")
+	quiet_key.content_margin_left = 4
+	quiet_key.content_margin_right = 4
+	selected_key.bg_color = Color("f07b62")
+	selected_key.content_margin_left = 4
+	selected_key.content_margin_right = 4
+
+func install(rail: HBoxContainer, buttons: Array, footer: Label):
+	rail.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	rail.alignment=BoxContainer.ALIGNMENT_END
+	rail.offset_left = -52 - RailWidth
+	rail.offset_right = -52
+	rail.offset_top = -65 - SlotSide
+	rail.offset_bottom = -65
+	rail.add_theme_constant_override("separation", Gap)
+	rail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for b in buttons:
+		b.custom_minimum_size = Vector2(SlotSide, SlotSide)
+		b.size = b.custom_minimum_size
+		b.key_number.position = Vector2(3, 1)
+		b.item_image.offset_left = 6
+		b.item_image.offset_right = -6
+		b.item_image.offset_top = 6
+		b.item_image.offset_bottom = -6
+		b.quantity.offset_right = -4
+		b.quantity.offset_bottom = -1
+	layout_footer(footer)
+
+func uninstall(rail: HBoxContainer, buttons: Array, footer: Label):
+	reveal_until = 0
+	rail.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	rail.alignment=BoxContainer.ALIGNMENT_BEGIN
+	rail.position = Vector2(908, 782)
+	rail.add_theme_constant_override("separation", 6)
+	for b in buttons:
+		b.custom_minimum_size = Vector2(72, 72)
+		b.size = b.custom_minimum_size
+		b.item_image.offset_left = 8
+		b.item_image.offset_right = -8
+		b.item_image.offset_top = 7
+		b.item_image.offset_bottom = -10
+		b.quantity.offset_right = -8
+		b.quantity.offset_bottom = -5
+		b.show()
+		b.quantity.visible=not b.quantity.text.is_empty()
+		b.key_number.position = Vector2(5, 1)
+		plain_keycap(b.key_number)
+		b.remove_meta("quiet_hud_state")
+		b.remove_meta("selected")
+	footer.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+
+func layout_footer(footer: Label):
+	footer.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	footer.offset_left = -760
+	footer.offset_right = -52
+	footer.offset_top = -58
+	footer.offset_bottom = -33
+	footer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+func reveal(at: int):
+	reveal_until = at + RevealMillis
+
+func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_context: Dictionary):
+	var expanded := at < reveal_until
+	for b in inv.buttons:
+		# Collapse the *view*, never the slot array. Number keys retain
+		# their saved positions; touching any one reveals the entire rail.
+		b.visible = expanded or not b.item.is_empty()
+		b.quantity.visible = not b.quantity.text.is_empty() and not (b.quantity.text=="1" and b.item in ["phone","flashlight"])
+		var active: bool = b.slot_index == held_slot
+		var empty_selected: bool = b.item.is_empty() and held == "none" and b.slot_index == inv.selected
+		var state := ("empty-selected" if empty_selected else "empty-revealed" if expanded else "empty") if b.item.is_empty() else ("active" if active else "occupied")
+		if b.get_meta("quiet_hud_state", "") == state: continue
+		b.set_meta("quiet_hud_state", state)
+		b.add_theme_stylebox_override("normal", cell_style(state))
+		var keycap: Label = b.key_number
+		if b.item.is_empty():
+			keycap.add_theme_stylebox_override("normal", selected_key if empty_selected else quiet_key)
+			keycap.add_theme_color_override("font_color", Color("201713") if empty_selected else Color("e5d7c5"))
+			keycap.add_theme_constant_override("outline_size", 0)
+			keycap.reset_size()
+		else:
+			plain_keycap(keycap)
+	var context := base_context
+	var player=inv.c.game.local_player
+	var power=inv.c.phone_power
+	var free_hint=inv.c.prompt.text.is_empty() and not inv.c.game.ui_block
+	if held=="flashlight":
+		if free_hint:
+			var switch_text="关手电" if player.flashlight else "开手电"
+			context=Action.cue(&"light_toggle","F","F "+switch_text,switch_text)
+		else: context=Action.cue(&"held","","手电筒","手电筒")
+	elif held_slot < 0 and held != "none" and inv.cached_contents.get(held,0) > 0:
+		pass # The actual item in hand retains precedence over selected slot help.
+	elif inv.quick[inv.selected] == "phone":
+		context = Action.cue(&"phone","T","T 手机主页") if (expanded or has_banner) and not power.docked() else Action.cue(&"")
+	elif inv.quick[inv.selected].is_empty():
+		context = Action.cue(&"empty_hand") if held == "none" and expanded else Action.cue(&"")
+	if held=="none" and not expanded and free_hint and context.label.is_empty() and inv.cached_contents.get("flashlight",0)>0 and player.free_for_torch():
+		context=Action.cue(&"light_toggle","F","F 取出并打开手电","取手电")
+	var phone := "Tab 查看通知" if has_banner else "Tab 打开手机"
+	var phone_hint=Action.cue(&"phone_notifications" if has_banner else &"phone","Tab",phone,"通知" if has_banner else "手机")
+	if power.docked():
+		if power.can_pickup():
+			phone="Tab 取回手机"
+			phone_hint=Action.cue(&"phone","Tab",phone,"取回手机")
+		else:
+			phone="手机留在"+power.dock_location()
+			phone_hint=Action.cue(&"phone","",phone,phone)
+	var caption=str(context.label)
+	var footer: Label=inv.c.handbook.quickbar
+	footer.text=(caption+"   ·   " if not caption.is_empty() else "")+phone+"   ·   B 背包"
+	var cues=[context] if not caption.is_empty() else []
+	cues.append(phone_hint)
+	cues.append(Action.cue(&"bag","B","B 背包","背包"))
+	Action.draw_footer(footer,cues)
+
+func plain_keycap(keycap: Label):
+	keycap.remove_theme_stylebox_override("normal")
+	keycap.add_theme_color_override("font_color", Color("e5d7c5"))
+	keycap.add_theme_constant_override("outline_size", 3)
+	keycap.reset_size()
+
+func cell_style(state: String) -> StyleBoxFlat:
+	match state:
+		"empty-selected": return selected_empty
+		"empty-revealed": return revealed_cell
+		"empty": return clear_cell
+		"active": return InventorySkin.slot("selected")
+	return InventorySkin.slot("normal")

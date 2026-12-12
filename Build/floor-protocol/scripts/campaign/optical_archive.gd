@@ -1,0 +1,194 @@
+extends Node
+## Local optical frames, never inferred actor coordinates or hidden identities.
+class GpuFrameRequest extends RefCounted:
+	# Only RenderingDevice work runs on the render thread. A weak receiver and
+	# a monotonic channel token make delayed delivery safe across map changes.
+	var receiver: WeakRef
+	var key=""
+	var serial=0
+	var transparent=false
+	var source: Texture2D
+	var raw_format=Image.FORMAT_RGBA8
+	var target_format=Image.FORMAT_RGB8
+	var width=0
+	var height=0
+	var pixel_bytes=0
+	func submit(texture: RID):
+		var rd=RenderingServer.get_rendering_device()
+		if rd==null: queue_result(PackedByteArray(),false); return
+		var native=RenderingServer.texture_get_rd_texture(texture,false)
+		if not native.is_valid() or not rd.texture_is_valid(native): queue_result(PackedByteArray(),false); return
+		var format=rd.texture_get_format(native)
+		width=format.width; height=format.height
+		if format.texture_type!=RenderingDevice.TEXTURE_TYPE_2D or format.array_layers!=1 or format.samples!=RenderingDevice.TEXTURE_SAMPLES_1 or (format.usage_bits&RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT)==0:
+			queue_result(PackedByteArray(),false); return
+		if format.format in [RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM,RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB]:
+			raw_format=Image.FORMAT_RGBA8; target_format=Image.FORMAT_RGBA8 if transparent else Image.FORMAT_RGB8; pixel_bytes=4
+		elif format.format==RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT:
+			raw_format=Image.FORMAT_RGBAH; target_format=Image.FORMAT_RGBAH if transparent else Image.FORMAT_RGBH; pixel_bytes=8
+		else: queue_result(PackedByteArray(),false); return
+		if rd.texture_get_data_async(native,0,bytes_ready)!=OK: queue_result(PackedByteArray(),false)
+	func bytes_ready(bytes: PackedByteArray): queue_result(bytes,true)
+	func queue_result(bytes: PackedByteArray,ok: bool):
+		# Keep this ticket alive until main-thread delivery even if clear/free
+		# already released the archive's pending reference.
+		var job=self
+		var delivery=func(): job.deliver(bytes,ok)
+		delivery.call_deferred()
+	func deliver(bytes: PackedByteArray,ok: bool):
+		var owner=receiver.get_ref(); var image: Image
+		var expected=width*height*pixel_bytes
+		if ok and expected>0 and bytes.size()>=expected:
+			image=Image.create_from_data(width,height,false,raw_format,bytes.slice(0,expected))
+			if raw_format!=target_format: image.convert(target_format)
+		if is_instance_valid(owner): owner._receive_optical_frame(key,serial,image)
+		source=null
+
+const LIMIT=60
+const PhoneClock=preload("res://scripts/campaign/phone_clock.gd")
+var chapter
+var frames={}
+var sample_at={}
+var sample_stamps={}
+var selected=-1
+var feed: TextureRect
+var caption: Label
+var slider: HSlider
+var shown: Texture2D
+var shown_image: Image
+var _readback_pending={}
+var _readback_serial=0
+var _readback_sync={}
+
+func _ready():
+	if DisplayServer.get_name()!="headless": RenderingServer.frame_post_draw.connect(capture)
+
+func _exit_tree():
+	_readback_pending.clear()
+	if RenderingServer.frame_post_draw.is_connected(capture): RenderingServer.frame_post_draw.disconnect(capture)
+
+func clear():
+	_readback_pending.clear(); _readback_sync.clear()
+	frames.clear(); sample_at.clear(); sample_stamps.clear(); reset_replay()
+	if is_instance_valid(feed): feed.texture=null
+	if is_instance_valid(slider):
+		slider.set_value_no_signal(0); slider.max_value=0; slider.editable=false
+	if is_instance_valid(caption): caption.text="LIVE / 等待录像"
+
+func reset_replay():
+	selected=-1; shown=null; shown_image=null
+
+func remove_channel(key: String):
+	_readback_pending.erase(key); _readback_sync.erase(key)
+	frames.erase(key); sample_at.erase(key); sample_stamps.erase(key)
+	if key==chapter.channel:
+		reset_replay()
+		if is_instance_valid(feed): feed.texture=null
+		refresh()
+
+func note_sample(key: String,view: Dictionary):
+	# Bind the camera's story clock at the render request, not when delayed
+	# GPU readback arrives, or when the player later opens the timeline.
+	var sampled:=float(view.total_time)
+	if sampled-float(sample_at.get(key,-2))<1 or _readback_pending.has(key): return
+	var stamp={"total":sampled}
+	if int(view.get("day",0))>0 and view.has("stage") and view.has("clock"):
+		stamp["story_day"]=int(view.day)
+		stamp["story_clock"]=PhoneClock.text(view)
+	sample_stamps[key]=stamp
+
+func capture_stamp(key: String,sampled: float) -> Dictionary:
+	var stamp:Dictionary=sample_stamps.get(key,{})
+	return stamp if float(stamp.get("total",-1))==sampled else {"total":sampled}
+
+func capture():
+	if not chapter.active or chapter.map_kind!="home" or chapter.paused or chapter.failure: return
+	var view=chapter.public
+	if not chapter.Household.cameras_online(view): return
+	for key in chapter.optical_views:
+		if not chapter.Household.camera_online(view,key) or _readback_pending.has(key): continue
+		var time=float(view.total_time)
+		if time-float(sample_at.get(key,-2))<1: continue
+		if not chapter.optical_samples.has(key) or float(chapter.optical_samples[key])<=float(sample_at.get(key,-2)): continue
+		var viewport=chapter.optical_views[key]
+		var stamp=capture_stamp(str(key),float(chapter.optical_samples[key]))
+		if not _readback_sync.has(key) and RenderingServer.get_rendering_device()!=null:
+			_readback_serial+=1
+			var job=GpuFrameRequest.new()
+			job.receiver=weakref(self); job.key=str(key); job.serial=_readback_serial
+			job.transparent=viewport.transparent_bg; job.source=viewport.get_texture()
+			_readback_pending[key]={"id":_readback_serial,"stamp":stamp,"job":job}
+			RenderingServer.call_on_render_thread(job.submit.bind(job.source.get_rid()))
+			break
+		var img=viewport.get_texture().get_image()
+		if img==null or img.is_empty(): continue
+		_store_optical_frame(key,img,stamp)
+		break # At most one GPU readback per frame; all channels retain 1 Hz history.
+
+func _receive_optical_frame(key: String,id: int,img: Image):
+	var pending=_readback_pending.get(key,{})
+	if pending.is_empty() or int(pending.id)!=id: return
+	_readback_pending.erase(key)
+	if img==null or img.is_empty(): _readback_sync[key]=true; return
+	if not is_instance_valid(chapter) or not chapter.active or chapter.map_kind!="home": return
+	_store_optical_frame(key,img,pending.stamp)
+
+func _store_optical_frame(key: String,img: Image,stamp: Dictionary):
+	img.resize(320,180,Image.INTERPOLATE_BILINEAR)
+	if not frames.has(key): frames[key]=[]
+	var frame={"image":img,"total":stamp.total}
+	if stamp.has("story_day") and stamp.has("story_clock"):
+		frame["story_day"]=stamp.story_day
+		frame["story_clock"]=stamp.story_clock
+	frames[key].append(frame)
+	if frames[key].size()>LIMIT:
+		frames[key].pop_front()
+		if key==chapter.channel and selected>=0: selected=maxi(0,selected-1)
+	sample_at[key]=stamp.total
+	refresh()
+
+func build(parent: VBoxContainer,texture: TextureRect,status: Label=null):
+	feed=texture; reset_replay()
+	caption=chapter.label("",17)
+	if status!=null:
+		var labels=HBoxContainer.new()
+		labels.add_theme_constant_override("separation",12)
+		parent.add_child(labels)
+		caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		labels.add_child(caption)
+		labels.add_child(status)
+	else: parent.add_child(caption)
+	var row=HBoxContainer.new(); parent.add_child(row)
+	var button=Button.new(); button.text="返回实时"; button.custom_minimum_size=Vector2(130,36); row.add_child(button)
+	button.pressed.connect(func(): selected=-1; refresh())
+	slider=HSlider.new(); slider.custom_minimum_size=Vector2(0 if chapter.modal_key=="handbook" else 590,36); slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL; slider.step=1; row.add_child(slider)
+	slider.value_changed.connect(func(value): selected=int(value); refresh())
+	parent.add_child(chapter.label("拖动时间条回看最近一分钟。回看时世界继续运行；离开街区会清空录像。",16))
+	refresh()
+
+func refresh():
+	if not is_instance_valid(feed) or not is_instance_valid(slider) or chapter.modal_key not in ["monitor","computer","handbook"]: return
+	var list=frames.get(chapter.channel,[])
+	slider.max_value=maxi(0,list.size()-1); slider.editable=not list.is_empty()
+	if selected<0:
+		shown=null; shown_image=null
+		feed.texture=chapter.optical_views[chapter.channel].get_texture() if chapter.optical_views.has(chapter.channel) else null
+		slider.set_value_no_signal(slider.max_value)
+		caption.text="LIVE / 实时画面"+(" · 可拖动回看" if not list.is_empty() else " · 等待录像")
+		return
+	if list.is_empty(): return
+	selected=clampi(selected,0,list.size()-1)
+	var frame=list[selected]
+	# Capturing another channel must not re-upload an unchanged replay frame.
+	if shown_image!=frame.image:
+		shown_image=frame.image
+		if shown is ImageTexture: shown.update(shown_image)
+		else: shown=ImageTexture.create_from_image(shown_image)
+	feed.texture=shown
+	slider.set_value_no_signal(selected)
+	var recorded=""
+	if int(frame.get("story_day",0))>0 and not str(frame.get("story_clock","")).is_empty():
+		recorded="第 %s 天 %s · "%[frame.story_day,frame.story_clock]
+	caption.text="REPLAY / 历史帧 · "+recorded+"距今 %s 秒"%maxi(0,int(float(chapter.public.total_time)-frame.total))

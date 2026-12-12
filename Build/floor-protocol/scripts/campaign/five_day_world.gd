@@ -1,0 +1,1788 @@
+extends RefCounted
+class UndergroundOcclusionGroup extends Node3D:
+	var original_ranges=[]
+	func _exit_tree():
+		for row in original_ranges:
+			var source=row[0].get_ref()
+			if is_instance_valid(source): source.visibility_range_end=row[1]; source.visibility_range_end_margin=row[2]
+	func build(map: Node3D,excluded: Array):
+		var source=map.get_node_or_null("Underground")
+		if source==null: return
+		var groups={}; var inverse=global_transform.affine_inverse()
+		for mesh in source.find_children("*","MeshInstance3D",true,false):
+			if not mesh.mesh or mesh.skin or not mesh.is_visible_in_tree() or (mesh.layers&1)==0: continue
+			if mesh.transparency!=0 or mesh.visibility_range_begin!=0:
+				continue
+			var parent: Node=mesh; var moving=false
+			while parent!=map:
+				var name=str(parent.name).to_lower()
+				if parent in excluded or parent.get_script()!=null or parent.get_meta("hinge",false) or parent is CharacterBody3D or parent is RigidBody3D or ["door","gate","shutter","hatch","cover","train","subway"].any(func(word): return word in name): moving=true; break
+				parent=parent.get_parent()
+			if moving: continue
+			var pose=inverse*mesh.global_transform
+			if pose.basis.determinant()<=0: continue
+			var bounds: AABB=pose*mesh.mesh.get_aabb()
+			if bounds.size.length()<3: continue
+			var cell=(bounds.get_center()/Vector3(16,4,16)).floor(); var included=false
+			for surface in mesh.mesh.get_surface_count():
+				var mat=mesh.get_active_material(surface)
+				if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or mat.no_depth_test or mat.cull_mode==BaseMaterial3D.CULL_FRONT: continue
+				if mat.grow or mat.billboard_mode!=BaseMaterial3D.BILLBOARD_DISABLED or mat.proximity_fade_enabled or mat.distance_fade_mode!=BaseMaterial3D.DISTANCE_FADE_DISABLED: continue
+				var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var indices=arrays[Mesh.ARRAY_INDEX]
+				if indices==null or indices.is_empty(): indices=PackedInt32Array(range(vertices.size()))
+				for index in range(0,indices.size()-2,3):
+					var a=pose*vertices[indices[index]]; var b=pose*vertices[indices[index+1]]; var d=pose*vertices[indices[index+2]]
+					if (b-a).cross(d-a).length()<1.0: continue
+					if not groups.has(cell): groups[cell]=PackedVector3Array()
+					groups[cell].append_array(PackedVector3Array([a,b,d])); included=true
+			if included:
+				# Real opaque enclosure geometry must remain available wherever its
+				# exact triangles can occlude. Never leave a distance-hidden wall's
+				# invisible occluder active. Restore the source policy when removed.
+				original_ranges.append([weakref(mesh),mesh.visibility_range_end,mesh.visibility_range_end_margin])
+				mesh.visibility_range_end=0; mesh.visibility_range_end_margin=0
+		for vertices in groups.values():
+			var resource=ArrayOccluder3D.new(); resource.set_arrays(vertices,PackedInt32Array(range(vertices.size())))
+			var instance=OccluderInstance3D.new(); instance.occluder=resource; add_child(instance)
+
+const Space=preload("res://scripts/campaign/campaign_space.gd")
+## Physical adapter. Host validates target reach, active peers, live input and
+## scene outcomes. Rules is the only owner of narrative transitions.
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Actor=preload("res://scripts/campaign/five_day_actor.gd")
+const Assets=preload("res://scripts/campaign/five_day_assets.gd")
+const BINDINGS={"router":"five_router","visitor":"visitor","home_door":"home_door","phone":"phone","parcel_desk":"parcel_desk","aunt_junction":"five_aunt","aunt_threshold":"door_302","parcel_shelf":"five_parcel_shelf","side_window":"five_side_window","phone_shop":"phone","phone_map":"phone","shop":"shop","shop_window":"five_shop_window","shop_register":"five_shop_register","pantry":"pantry","kitchen_charge":"five_kitchen_charge","bed":"bed","camera_entry":"camera_entry","camera_backyard":"camera_backyard"}
+var c
+var phone_intro=preload("res://scripts/campaign/five_day_phone_intro.gd").new()
+var root: Node3D
+var map_id=0
+var physical_sources={}
+var actors={}
+var chase_lanes={}
+var inputs={}
+var local_hold=""
+var hold_event=""
+var pulse=0.0
+var hold_attempt={}
+var hold_attempt_nonce=""
+var hold_attempt_serial=0
+var hold_feedback_sent={}
+var last_event=""
+var last_message=""
+var parcel: Node3D
+var moving_parcel: Area3D
+var actor_accumulator=0.0
+var window=preload("res://scripts/campaign/five_day_window.gd").new()
+var phone=preload("res://scripts/campaign/five_day_phone.gd").new()
+var visitors=preload("res://scripts/campaign/five_day_visitors.gd").new()
+var delivery=preload("res://scripts/campaign/five_day_delivery.gd").new()
+var laundry=preload("res://scripts/campaign/five_day_laundry.gd").new()
+var fuel=preload("res://scripts/campaign/five_day_fuel.gd").new()
+var alley=preload("res://scripts/campaign/five_day_alley.gd").new()
+var hospital=preload("res://scripts/campaign/five_day_hospital.gd").new()
+var clinic=preload("res://scripts/campaign/five_day_clinic.gd").new()
+var pizza=preload("res://scripts/campaign/five_day_pizza.gd").new()
+var camp=preload("res://scripts/campaign/five_day_camp.gd").new()
+var reinforcement=preload("res://scripts/campaign/five_day_reinforcement.gd").new()
+var night=preload("res://scripts/campaign/five_day_night.gd").new()
+var group_visit=preload("res://scripts/campaign/five_day_group.gd").new()
+var preparation=preload("res://scripts/campaign/five_day_preparation.gd").new()
+var lure=preload("res://scripts/campaign/five_day_lure.gd").new()
+var intrusion=preload("res://scripts/campaign/five_day_intrusion.gd").new()
+var tv=preload("res://scripts/campaign/five_day_tv.gd").new()
+var siege=preload("res://scripts/campaign/five_day_siege.gd").new()
+var underground=preload("res://scripts/campaign/five_day_underground.gd").new()
+var refuge=preload("res://scripts/campaign/five_day_refuge_pressure.gd").new()
+var refuge_radio=preload("res://scripts/campaign/five_day_refuge_radio.gd").new()
+var false_platform=preload("res://scripts/campaign/five_day_false_platform.gd").new()
+var hatch_struggle=preload("res://scripts/campaign/five_day_hatch_struggle.gd").new()
+var medical_care=preload("res://scripts/campaign/five_day_medical_care.gd").new()
+var evacuation=preload("res://scripts/campaign/five_day_evacuation.gd").new()
+var foot_clocks={}
+var media=preload("res://scripts/campaign/five_day_media.gd").new()
+var wound_visuals=preload("res://scripts/campaign/five_day_wound_visuals.gd").new()
+var interaction=preload("res://scripts/campaign/five_day_interaction.gd").new()
+var skill_checks=preload("res://scripts/campaign/five_day_skill_input.gd").new()
+var invitation=preload("res://scripts/campaign/five_day_invitation.gd").new()
+var repair_tool=preload("res://scripts/campaign/five_day_repair_tool.gd").new()
+var community_call=preload("res://scripts/campaign/five_day_community_call.gd").new()
+
+func enabled() -> bool: return c!=null and Rules.active(c.public)
+
+var prepared_structure=false
+func prepared_for(scene: Node3D) -> bool:
+	return prepared_structure and is_instance_valid(scene) and map_id==scene.get_instance_id() and is_instance_valid(root)
+
+func begin_structure(chapter):
+	c=chapter; reset(); map_id=c.map.get_instance_id()
+	root=Node3D.new(); root.name="FiveDayStory"; c.map.add_child(root)
+
+func structure_steps() -> Array:
+	return [interaction.setup.bind(self),skill_checks.setup.bind(self),prepare_anchors,
+		laundry.setup.bind(self),fuel.setup.bind(self),alley.setup.bind(self),hospital.setup.bind(self),
+		clinic.setup.bind(self),pizza.setup.bind(self),camp.setup.bind(self),reinforcement.setup.bind(self),
+		night.setup.bind(self),group_visit.setup.bind(self),preparation.setup.bind(self),intrusion.setup.bind(self),
+		lure.setup.bind(self),tv.setup.bind(self),siege.setup.bind(self),underground.setup.bind(self),
+		refuge.setup.bind(self),refuge_radio.setup.bind(self),false_platform.setup.bind(self),
+		hatch_struggle.setup.bind(self),medical_care.setup.bind(self),evacuation.setup.bind(self),
+		media.setup.bind(self),wound_visuals.setup.bind(self),prepare_resident_policy]
+func finishing_steps() -> Array:
+	return [invitation.setup.bind(self),community_call.setup.bind(self),prepare_window,visitors.setup.bind(self),delivery.setup.bind(self)]
+
+func prepare_anchors():
+	setup_router()
+	anchor("five_aunt","张阿姨？",Space.point(c,"A01",Vector3(-42.0,1.45,-21.0)),Space.point(c,"A01",Vector3(-40.8,.19,-21.0)))
+	# Stand beside the original storage corner; the former approach was inside
+	# A02's native Trash_can_01_002 collider and projected away on navigation.
+	anchor("five_parcel_shelf","包裹暂存处",Space.point(c,"A02",Vector3(-7.1,1.15,-26.9)),Space.point(c,"A02",Vector3(-7.05,.57,-26.5)))
+	anchor("five_side_window","侧窗",Space.point(c,"A02",Vector3(-5.28,1.9,-25.0)),Space.point(c,"A02",Vector3(-6.25,.57,-25.0)))
+	anchor("five_shop_window","便利店玻璃外的顾客",Space.point(c,"B05",Vector3(5.0,1.8,-74.4)),Space.point(c,"B05",Vector3(5.0,.66,-75.7)))
+	anchor("five_shop_register","便利店收银记录",Space.point(c,"B05",Vector3(3.4,1.95,-78)),Space.point(c,"B05",Vector3(3.2,.66,-77.0)))
+
+func prepare_resident_policy():
+	# All source actors remain ordinary neighbours; the day's visitors are owned
+	# by this adapter so one aunt cannot appear simultaneously at two places.
+	for node in c.map.get_children():
+		if node.has_meta("resident_index"):
+			node.set_meta("five_day_ordinary",true)
+			if int(node.get_meta("resident_index")) in [0,2]: node.hide()
+			var conversation=node.get_node_or_null("Conversation")
+			if conversation: conversation.collision_layer=0
+
+func prepare_window():
+	window.setup(c,root)
+	var side=window.frame_bounds.get_center()+Vector3(0,0,.38)
+	c.targets.five_side_window.position=side+Vector3(-.18,0,0)
+	c.targets.five_side_window.set_meta("approach",Vector3(side.x-1,.57,side.z))
+
+func initialize_structure():
+	if c.game.authority:
+		if not c.model.data.five_day.has("world"): c.model.data.five_day.world={"actors":{},"cargo":{},"serial":0}
+		for row in c.model.data.five_day.world.get("actors",{}).values(): row.erase("tell")
+		initialize_event()
+		c.public=c.model.public_view()
+
+func setup(chapter):
+	c=chapter
+	if not enabled() or not is_instance_valid(c.map) or c.map_kind!="home": return
+	if map_id==c.map.get_instance_id() and is_instance_valid(root):
+		if prepared_structure:
+			prepared_structure=false; initialize_structure(); update_visuals(0)
+		prepare_underground_occlusion()
+		return
+	begin_structure(chapter)
+	for step in structure_steps(): step.call()
+	initialize_structure()
+	for step in finishing_steps(): step.call()
+	update_visuals(0)
+	prepare_underground_occlusion()
+
+func prepare_underground_occlusion():
+	# This runs after static_scene_prepared and the real event adapters, so
+	# source cuts/portals have their final geometry. No static bake is changed.
+	if not is_instance_valid(root) or root.has_node("OriginalUndergroundOcclusion"): return
+	if RenderingServer.get_current_rendering_method()!="forward_plus" or not root.get_viewport().use_occlusion_culling: return
+	var excluded=[]
+	for row in false_platform.train+evacuation.train_parts+evacuation.door_records:
+		var node=row.get("node",row.get("source"))
+		if is_instance_valid(node): excluded.append(node)
+	for node in [false_platform.portal_original.get("node"),evacuation.train_source]:
+		if is_instance_valid(node): excluded.append(node)
+	var group=UndergroundOcclusionGroup.new(); group.name="OriginalUndergroundOcclusion"; root.add_child(group)
+	group.build(c.map,excluded)
+
+func prepare(chapter,loading,ticket: int) -> bool:
+	c=chapter
+	if not enabled() or not is_instance_valid(c.map) or c.map_kind!="home": return false
+	begin_structure(chapter)
+	var instance_id=map_id
+	var steps=structure_steps()+finishing_steps()
+	for i in steps.size():
+		await c.get_tree().process_frame
+		if ticket!=loading.generation or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance_id: return false
+		loading.caption.text="正在准备入住 · 场景实体 %s/%s"%[i+1,steps.size()]
+		loading.progress.value=maxf(loading.progress.value,94.0+float(i+1)/steps.size()*3.0)
+		var trace=preload("res://scripts/campaign/loading_trace.gd").new("startup_entities")
+		if steps[i].get_object()==underground and steps[i].get_method()==&"setup":
+			if not await underground.setup_async(self,loading,ticket): return false
+		else: steps[i].call()
+		trace.mark(str(i+1))
+	prepared_structure=true
+	return ticket==loading.generation
+
+func reset():
+	clear_hold_attempt(); hold_feedback_sent={}
+	physical_sources.clear()
+	chase_lanes.clear()
+	prepared_structure=false
+	delivery.restore()
+	invitation.restore()
+	repair_tool.restore()
+	community_call.restore()
+	interaction.reset()
+	skill_checks.reset()
+	media.restore()
+	wound_visuals.restore()
+	evacuation.restore()
+	hatch_struggle.restore()
+	medical_care.restore()
+	laundry.restore()
+	fuel.restore()
+	alley.restore()
+	hospital.restore()
+	clinic.restore()
+	pizza.restore()
+	camp.restore()
+	reinforcement.restore()
+	night.restore()
+	group_visit.restore()
+	preparation.reserve.packing.clear()
+	if c!=null and c.has_meta("physical_pickup"): c.remove_meta("physical_pickup")
+	preparation.restore()
+	intrusion.restore()
+	lure.restore()
+	tv.restore()
+	siege.restore()
+	underground.restore()
+	refuge.restore()
+	refuge_radio.restore()
+	false_platform.restore()
+	window.restore()
+	if is_instance_valid(root):
+		for key in c.targets.keys():
+			if not is_instance_valid(c.targets[key]) or root.is_ancestor_of(c.targets[key]): c.targets.erase(key)
+		root.queue_free()
+	root=null; actors={}; inputs={}; map_id=0; local_hold=""; hold_event=""; last_event=""; parcel=null; moving_parcel=null
+
+func anchor(key: String,title: String,at: Vector3,approach: Vector3,asset: String=""):
+	var area=Area3D.new(); area.name=key; area.position=at; area.collision_layer=4; area.collision_mask=0
+	area.set_meta("campaign_target",key); area.set_meta("title",title); area.set_meta("approach",approach)
+	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.45,.42,.22); area.add_child(shape)
+	root.add_child(area); c.targets[key]=area
+	if not asset.is_empty():
+		var visual=Assets.instantiate(asset); root.add_child(visual); visual.position=at
+
+func station_target(station: String) -> Node3D:
+	return c.targets.get(physical_key(station))
+
+func setup_router():
+	var rig=c.wardrobe.cabinets.rig("cabinet_housea_side")
+	if not is_instance_valid(rig): return
+	preload("res://scripts/campaign/cabinet_policy.gd").apply(rig)
+	var at=rig.to_global(Vector3(0,.65,-rig.size.z*.6))-c.ORIGIN
+	anchor("five_router","弱电柜内 · 网络线路",at,rig.exit_position()-c.ORIGIN)
+	var router=Assets.instantiate("router"); router.name="RouterInsideCabinet"; rig.add_child(router)
+	router.position=Vector3(0,.65,-rig.size.z*.6)
+	c.targets.five_router.set_meta("cabinet_proxy",rig.key)
+	c.targets.five_router.get_child(0).shape.size=Vector3(.26,.14,.14)
+	repair_tool.setup(self,at+Vector3(.12,-.13,.10))
+
+func conversation(key: String) -> bool:
+	if not enabled(): return false
+	var tasks=tasks_for(key)
+	# These are one-time invitations. Their old interaction volumes can
+	# still be in the aiming ray when the visitor has turned hostile.
+	if key in ["five_aunt","door_302","five_group_visitor"] and tasks.is_empty(): return false
+	if not tasks.is_empty() and tasks.all(func(task): return interaction.automatic(str(c.public.five_day.event),task) or interaction.door_action(str(c.public.five_day.event),task)): return key=="visitor"
+	# A shared counter can first host dialogue, then a real latch or repair.
+	# Its physical work must keep E instead of reopening an empty choice menu.
+	if not tasks.is_empty() and not tasks.any(func(task): return task.mode=="interact" and not interaction.automatic(str(c.public.five_day.event),task)): return false
+	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_laundry_back","five_fuel_counter","five_clinic_nurse","five_medical_nurse","five_hospital_visitor","five_group_visitor","five_well_worker","five_evac_receiver","diner_service"]
+
+func dialogue_options(key: String):
+	if delivery.panel(key): return
+	for task in Rules.tasks(c.public):
+		if task.mode!="interact": continue
+		if task.station in phone.STATIONS: continue
+		if interaction.automatic(str(c.public.five_day.event),task) or interaction.door_action(str(c.public.five_day.event),task): continue
+		if physical_key(task.station)==key or key=="visitor" and task.station=="home_door":
+			c.option(task.title,"five_act",c.public.five_day.event+"/"+task.id,task.station)
+
+func route_waypoints(key: String,start: Vector3) -> Array:
+	var stops=fuel.route_waypoints(key,start)
+	stops.append_array(clinic.route_waypoints(key,start))
+	stops.append_array(preparation.boarding.route_waypoints(key,start))
+	stops.append_array(evacuation.route_waypoints(key,start))
+	return stops
+
+func navigation_goal(key: String,start: Vector3,destination: Vector3) -> Vector3:
+	return preparation.boarding.navigation_goal(key,start,destination)
+
+func physical_key(station: String) -> String:
+	if station=="repairer": return repair_tool.WORKER
+	if station=="delivered_parcel": return "five_delivered_parcel"
+	if station=="service_well" and c.public.five_day.event=="D5-03":
+		var lift=c.public.five_day.world.get("well_lift",{})
+		if int(lift.get("owner",0))==0 and absf(float(lift.get("height",underground.well.PARKED))-underground.well.CENTER.y)>.015: return underground.lift.CALL
+	if c.public.five_day.event in ["E-01","E-02"]:
+		if station in ["radio","portable_radio"]: return "pipe"
+		if evacuation.BINDINGS.has(station): return evacuation.BINDINGS[station]
+	if c.public.five_day.event=="D5-06" and hatch_struggle.BINDINGS.has(station): return hatch_struggle.BINDINGS[station]
+	if c.public.five_day.event=="D5-07" and medical_care.BINDINGS.has(station): return medical_care.BINDINGS[station]
+	if c.public.five_day.event=="D5-05" and false_platform.BINDINGS.has(station): return false_platform.BINDINGS[station]
+	if c.public.five_day.event=="D5-05" and refuge_radio.BINDINGS.has(station): return refuge_radio.BINDINGS[station]
+	if underground.repair.BINDINGS.has(station): return underground.repair.BINDINGS[station]
+	if underground.BINDINGS.has(station): return underground.BINDINGS[station]
+	if station=="living_window": return "five_siege_window"
+	for bindings in [BINDINGS,laundry.BINDINGS,fuel.BINDINGS,alley.BINDINGS,hospital.BINDINGS,clinic.BINDINGS,pizza.BINDINGS,camp.BINDINGS,reinforcement.BINDINGS,night.BINDINGS,preparation.BINDINGS]:
+		if bindings.has(station): return str(bindings[station])
+	return station
+
+func approach(station: String) -> Vector3:
+	if station in ["home_door","visitor"]: return c.Layout.home_point(c,"EntryInside")
+	var target=station_target(station)
+	return target.get_parent().to_global(target.get_meta("approach",target.position)) if is_instance_valid(target) else c.ORIGIN
+
+func tasks_for(key: String) -> Array:
+	var list=[]
+	if not enabled(): return list
+	if c.public.five_day.event in ["D3-05","D3-06","D4-02","D4-03","D4-04"] and key in preparation.sleep.BEDS: key="bed"
+	for task in Rules.tasks(c.public):
+		if task.station in phone.STATIONS: continue
+		if physical_key(task.station)==key: list.append(task)
+	return list
+
+func narrative_station(key: String) -> bool:
+	return key.begins_with("five_") or key in ["phone","visitor","parcel_desk","door_302","shop"] or key in laundry.BINDINGS.values()
+
+func owns(key: String) -> bool: return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
+
+func panel(key: String) -> bool:
+	if enabled() and delivery.panel(key): return true
+	if enabled() and evacuation.panel(key): return true
+	if enabled() and medical_care.panel(key): return true
+	if enabled() and false_platform.panel(key): return true
+	if enabled() and refuge_radio.panel(key): return true
+	if enabled() and underground.aid.panel(key): return true
+	if enabled() and underground.watch.panel(key): return true
+	if enabled() and underground.panel(key): return true
+	if enabled() and tv.panel(key): return true
+	if enabled() and intrusion.panel(key): return true
+	if enabled() and key=="five_lower_stock": preparation.reserve.panel(); return true
+	if enabled() and group_visit.panel(key): return true
+	if not enabled() or not narrative_station(key): return false
+	if key=="visitor":
+		c.build_peephole()
+		for task in Rules.tasks(c.public):
+			if task.station=="visitor" and task.mode=="interact" and not interaction.automatic(str(c.public.five_day.event),task): c.option(task.title,"five_act",c.public.five_day.event+"/"+task.id,task.station)
+	return true
+
+func hint(key: String) -> String:
+	var text=_interaction_hint(key)
+	var record_hint=evacuation.record_hint(key)
+	return text+("\n" if not text.is_empty() else "")+record_hint if not record_hint.is_empty() else text
+
+# Only the pantry's D2-03 charge task has this custody-aware preflight.
+# Read the same synced custody on host and client; host rules still own E.
+func charge_blocker_hint(task: Dictionary) -> String:
+	if c.public.five_day.event!="D2-03" or task.get("id","")!="charge": return ""
+	var p=c.game.local_player
+	var items=c.public.get("physical_items",{})
+	var bags=items.get("bags",{}); var members=items.get("members",{})
+	if int(bags.get(str(members.get(str(p.peer_id),"")),{}).get("portable_power",0))>0:
+		if p.inventory.equipped!="portable_power": return "[ B ] 从背包拿出便携电源"
+		if p.inventory.bag_open or p.monitor or p.inventory.busy(p): return "拿稳便携电源后再充电"
+		return ""
+	for peer in c.game.players:
+		if peer!=p.peer_id and int(bags.get(str(members.get(str(peer),"")),{}).get("portable_power",0))>0:
+			return "便携电源由队友携带 · 请让携带者来充电"
+	return "身上没有便携电源 · 先取回电源再充电"
+
+func _interaction_hint(key: String) -> String:
+	if key=="five_lower_stock": return preparation.reserve.hint()
+	var board_hint=window.emergency.hint(key)
+	if not board_hint.is_empty(): return board_hint
+	var tool_hint=repair_tool.hint(key)
+	if not tool_hint.is_empty(): return tool_hint
+	if key==underground.lift.CALL: return underground.lift.call_hint()
+	var extra_hint=delivery.hint(key)
+	if not extra_hint.is_empty(): return extra_hint
+	var evacuation_hint=evacuation.route.hint(key)
+	if not evacuation_hint.is_empty(): return evacuation_hint
+	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ F ] 观察下方双闸"
+	if c.public.five_day.event=="E-01" and key=="pipe": return "[ F ] 复查清晨撤离广播 · [ E ] 收起收音机" if c.public.five_day.done.has("radio") else "[ E / F ] 核对清晨撤离广播"
+	if c.public.five_day.event in ["E-01","E-02"] and key=="five_hatch" and c.public.five_day.done.has("open"): return "[ E ] 沿梯道下行 · W / S 攀爬"
+	var pressure_hint=hatch_struggle.hint(key)
+	if not pressure_hint.is_empty(): return pressure_hint
+	var supplies_hint=medical_care.supplies.hint(key)
+	if not supplies_hint.is_empty(): return supplies_hint
+	if c.public.five_day.event=="D5-07" and c.Layout.base_key(key)=="bath": return medical_care.rest.hint()+"\n[ F ] 休息确认 / 撤回"
+	if c.public.five_day.event=="D5-05":
+		if key in ["five_gate_metro_near","five_gate_metro_far"]: return "[ E ] 开关地铁方向分隔闸"
+		if key=="five_hatch":
+			var f=c.public.five_day
+			if not f.world.get("false_platform",{}).get("opened",false):
+				if not f.done.has("wire"): return "先听清有线端的通知"
+				if f.branches.has("broadcast_choice"): return "活地板已锁好 · 去收音机旁守听"
+				return "[ E ] 打开活地板，查看站台"
+			if Rules.available(c.public,Rules.find_task(c.public,"back")) and c.game.players.values().all(func(player):return c.Layout.in_bathroom(c,player.global_position)) and float(f.world.underground.gates.metro)<.01:
+				return "[ E ] 关好活地板 · 要下去请对准梯口"
+			return "[ E ] 沿梯道下行 · W / S 攀爬"
+		if key=="five_wired_speaker": return "[ E / F ] 查阅有线端记录  [ Q ] 复查白天通告"
+		if key=="pipe":
+			var f=c.public.five_day
+			if f.correction_published: return "[ E / F ] 收听更正通告"
+			if f.done.has("wire") and not f.branches.has("broadcast_choice"): return "[ E / F ] 守听正式频道 · 可调谐串音"
+			return "[ E / F ] 核对独立电池收音机 · 正式频道"
+	var camera_hint=preparation.surveillance.hint(key)
+	if not camera_hint.is_empty(): return camera_hint
+	var lines=[]
+	var linked_door=operable_door(key)
+	if key==linked_door: return "[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门"
+	var physical_task=interaction.primary(key)
+	if not physical_task.is_empty():
+		var charge_block=charge_blocker_hint(physical_task)
+		if not charge_block.is_empty(): return charge_block
+		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
+		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if physical.GRANTS.has(path) or physical.REQUIRED.has(path): return ("[ 按住 E ] " if physical_task.mode=="hold" else "[ E ] ")+str(physical_task.title)+(" · 背包选中后递交" if physical.REQUIRED.has(path) else "")
+	if conversation(key):
+		return "[ Q ] 猫眼 / 隔门询问" if key=="visitor" else "[ E ] 交谈"
+	if medical_care.supports_panel(key): lines.append("[ F ] 照料选项 / 用品与记录")
+	var medical_hint=medical_care.hint(key)
+	if key=="five_patient" and not medical_hint.is_empty(): return medical_hint+"\n[ F ] 选择照料方式"
+	if not medical_hint.is_empty(): lines.push_front(medical_hint)
+	if key=="five_medical_power": return "[ E ] 选择供电位置"
+	var task=interaction.primary(key)
+	if not task.is_empty(): lines.push_front(("[ 按住 E ] " if task.mode=="hold" else "[ E ] ")+task.title)
+	elif not linked_door.is_empty(): lines.push_front("[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门")
+	if reinforcement.rear_photo_offered(c.public,key):
+		lines.append(reinforcement.REAR_PHOTO_HINT)
+	var observation_hint=interaction.hint(key)
+	if not observation_hint.is_empty(): lines.push_front(observation_hint)
+	if key=="spider_dock": lines.append("[ F ] 配对部署  [ R ] 接入机器狗实景遥控")
+	if key=="spiderbot": lines.append("[ R ] 接入机器狗实景遥控")
+	if key=="television" and c.public.five_day.world.has("broadcast"): lines.append("[ F ] 查阅完整通告记录")
+	if key=="five_siege_window" and c.public.five_day.world.has("siege"): lines.append("[ F ] 从封板缝隙观察街面")
+	if key==underground.CABINET: lines.append("[ F ] 打开原柜抽屉 · 下层旧检修资料")
+	if key in underground.lock_anchors: lines.append("[ F ] 检查此处固定点")
+	if key in underground.repair.slots: lines.append("[ E ] 取起此旁路模块 · 对照原图及铭牌")
+	if key==underground.tools_line.KEY: lines.append("[ E ] 收起工具箱 · 随队保管")
+	if key==underground.brace.KEY: lines.append("[ E ] 取备用横杆 · 可选预加固")
+	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": lines.append("[ F ] 查看井口延时影像 · 至少延迟 2 秒")
+	if key in [underground.lift.CONTROL,underground.lift.DOOR]: lines.append(underground.lift.hint())
+	if key=="five_router" and interaction.primary(key).is_empty():
+		var repairing_connector=c.public.five_day.event=="D1-01" and c.public.five_day.world.get("repair_tool",{}).get("mode","")=="repairing"
+		if repairing_connector:
+			var cabinet_open=c.public.flags.get("cabinets",{}).get(repair_tool.CABINET,{}).get("open",false)
+			lines.append("[ E ] 关弱电柜门 · 关闭会暂停维修" if cabinet_open else "[ E ] 打开弱电柜门 · 打开后继续维修")
+		else: lines.append("[ E ] 关弱电柜门")
+	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-04": lines.append("[ F ] 更换警报电池 · 电池 ×1")
+	if key=="five_fixed_alarm" and c.public.five_day.event=="D5-03": lines.append("[ F ] 更换共用警报电池 · 电池 ×1")
+	if key=="five_fixed_alarm" and c.public.five_day.event=="D5-04": lines.append("[ E ] 开关外放  [ F ] 检查设备")
+	if key in refuge.targets.values(): lines.append("[ E ] 复位内侧止挡，先合实原门")
+	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-02": lines.append("[ F ] 试放服务侧外放 · 3秒后自动停止，与室内共用电池")
+	if key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false): lines.append("[ F ] 补充监控备用电量 · 电池 ×1")
+	if lines.is_empty(): return "[ E ] 打开手机 · 回拨与资料" if key=="phone" else ""
+	return "\n".join(lines)
+
+func operable_door(key: String) -> String:
+	var target=c.targets.get(key)
+	if not is_instance_valid(target): return ""
+	var door=str(target.get_meta("door_proxy",key))
+	return door if door in c.door_keys() and is_instance_valid(c.door_pivot(door)) else ""
+
+func input(event: InputEvent) -> bool:
+	if enabled() and tv.cinema.input(event): return true
+	if enabled() and siege.input(event): return true
+	if not enabled() or c.failure or c.paused or not c.game.pointer.gameplay() or c.game.ui_block: return false
+	if window.emergency.input(event): return true
+	if skill_checks.input(event): return true
+	if delivery.input(event): return true
+	if refuge_radio.input(event): return true
+	if false_platform.input(event): return true
+	if evacuation.input(event): return true
+	if hatch_struggle.input(event): return true
+	if medical_care.rest.input(event): return true
+	if medical_care.input(event): return true
+	if event is InputEventKey and event.pressed and not event.echo:
+		var code=event.physical_keycode if event.physical_keycode else event.keycode
+		if code not in [KEY_F,KEY_E,KEY_Q,KEY_C,KEY_R,KEY_J,KEY_SPACE]: return false
+		if code==KEY_F and medical_care.supports_panel(c.aim()): c.open_panel(c.aim()); return true
+		if code==KEY_E and c.aim()==underground.tools_line.KEY: c.request("five_well_tools","take",""); return true
+		if code==KEY_E and c.aim()==underground.brace.KEY: c.request("five_hatch_brace","take",""); return true
+		if c.public.five_day.event=="D5-04":
+			if c.aim()=="five_fixed_alarm" and code==KEY_E: c.request("five_refuge","alarm",""); return true
+			if c.aim()=="five_fixed_alarm" and code==KEY_F: c.open_panel("five_fixed_alarm"); return true
+			if code==KEY_E and c.aim() in refuge.targets.values(): c.request("five_refuge",str(refuge.targets.find_key(c.aim())),""); return true
+		if code==KEY_F and c.aim() in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": underground.watch.open(); return true
+		if code==KEY_E and c.aim() in underground.repair.slots: c.request("five_well_repair",str(underground.repair.slots.find(c.aim())+1),""); return true
+		if code==KEY_Q and c.aim()==underground.lift.CALL: c.request("five_well_lift","call",""); return true
+		if code==KEY_Q and (c.aim() in [underground.lift.CONTROL,underground.lift.DOOR] or underground.lift.riders.has(c.game.local_player.peer_id)): c.request("five_well_lift","door",""); return true
+		if code in [KEY_F,KEY_C] and underground.lift.riders.has(c.game.local_player.peer_id): c.request("five_well_lift","down" if code==KEY_F else "up",""); return true
+		if code==KEY_F and c.aim()==underground.CABINET: c.wardrobe.cabinets.open_storage(underground.CABINET); return true
+		if code==KEY_F and c.aim() in underground.lock_anchors: c.request("five_archive","lock_"+str(underground.lock_anchors.find(c.aim())),""); return true
+		if code==KEY_F and c.aim()=="five_siege_window" and c.public.five_day.world.has("siege"): siege.open_peek(); return true
+		if code==KEY_F and c.aim()=="television" and c.public.five_day.world.has("broadcast"): tv.open_record(); return true
+		if code==KEY_F and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
+		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-04": c.request("five_lure","battery",""); return true
+		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D5-03": c.request("five_well_aid","battery",""); return true
+		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02": c.request("five_well_aid","preview",""); return true
+		if code==KEY_F and c.aim()=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false): c.request("five_backup","recharge","pantry"); return true
+		if c.aim()=="five_camera_console":
+			if code==KEY_F: preparation.surveillance.mark_next(); return true
+			if code==KEY_R: c.handbook.open("terminal"); return true
+		if c.aim().begins_with("camera_") and not preparation.surveillance.hint(c.aim()).is_empty():
+			if code==KEY_E: c.camera_install.c=c; c.camera_install.begin(c.aim()); return true
+			if code==KEY_R: c.channel=c.aim().trim_prefix("camera_"); c.handbook.open("terminal"); return true
+		if (c.aim()=="spider_dock" and code in [KEY_F,KEY_R]) or (c.aim()=="spiderbot" and code==KEY_R):
+			c.request("spider","dock" if code==KEY_F else "connect","spider_dock" if code==KEY_F else ""); return true
+		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true
+		if code==KEY_J and night.carrying(c.game.multiplayer.get_unique_id()): c.request("five_night_cargo","drop"); return true
+		if code==KEY_E and c.aim()=="five_night_chicken" and c.public.five_day.world.get("night",{}).get("wrapped",false): c.request("five_night_cargo","pickup"); return true
+		if code==KEY_SPACE and pizza.seated(c.game.multiplayer.get_unique_id()): c.request("five_meal_cancel",""); return true
+		var aimed=c.aim()
+		if code==KEY_Q and reinforcement.rear_photo_offered(c.public,aimed):
+			c.request("five_rear_photo","D3-05","back_door"); return true
+		if code==KEY_E and aimed==repair_tool.TOOL: c.request("five_repair_tool","pickup",""); return true
+		# The ordinary interaction operates the real leaf and its linked frame.
+		if code==KEY_E and aimed in c.door_keys(): c.request_door(aimed); return true
+		if code==KEY_E and aimed=="five_medical_power": c.open_panel(aimed); return true
+		if code==KEY_Q and c.near_peephole() and not is_instance_valid(c.wardrobe.cabinets.rig(aimed)):
+			c.actions.begin(c.peephole_key()); return true
+		var item_task=interaction.primary(aimed)
+		var physical=preload("res://scripts/campaign/physical_items.gd")
+		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
+		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
+		if code==KEY_J and carrying(c.public,c.game.multiplayer.get_unique_id()): c.request("five_cargo","drop"); return true
+		if code==KEY_E and c.aim()=="five_cargo": c.request("five_cargo","pickup"); return true
+		if code!=KEY_E: return false
+		var task=interaction.primary(aimed)
+		if task.is_empty():
+			if aimed=="five_router": c.request("cabinet","toggle",str(c.targets.five_router.get_meta("cabinet_proxy"))); return true
+			var door=operable_door(aimed)
+			if not door.is_empty(): c.request_door(door,aimed); return true
+			if aimed=="phone": c.handbook.phone.apps.records_tab="回拨与资料"; c.handbook.open("records"); return true
+			return narrative_station(aimed)
+		if task.id in ["entry_camera","side_camera"]:
+			c.camera_install.c=c; c.camera_install.begin(task.station); return true
+		if task.mode=="hold": local_hold=task.id; hold_event=str(c.public.five_day.event); pulse=0; c.request("five_hold",hold_request_value(aimed),task.station)
+		else: c.request("five_act",c.public.five_day.event+"/"+task.id,task.station)
+		return true
+	return false
+
+func request_context(id: int,station: String) -> Dictionary:
+	var target=station_target(station); var p=c.game.players.get(id)
+	if station=="hatch_edge" and hatch_struggle.pressers.has(id): target=c.targets.get(hatch_struggle.pressers[id].key)
+	if station=="bed" and c.model.data.five_day.event in ["D3-05","D3-06","D4-02","D4-03","D4-04"]: target=preparation.sleep.target(id)
+	if not is_instance_valid(target) or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return {}
+	if not c.Reach.accessible(p,target): return {}
+	var all_here=true
+	for ally in c.game.players.values():
+		if ally.downed: all_here=false
+		elif station=="bed": all_here=all_here and c.residential_space.inside_home(c,ally.global_position)
+		else: all_here=all_here and ally.global_position.distance_to(target.global_position)<5.0
+	if station=="compound_gate": all_here=camp.all_inner()
+	if station=="garage_inner" and c.model.data.five_day.event=="D3-06": all_here=night.safe_group()
+	if station=="bed" and c.model.data.five_day.event in ["D3-05","D3-06","D4-02","D4-04"]: all_here=preparation.sleep.ready()
+	if station=="train_interior" and c.model.data.five_day.event=="E-02": all_here=evacuation.all_aboard()
+	var who={"id":id,"online":c.game.players.keys(),"station":station,"all_here":all_here,"token":c.member_tokens.get(id,"")}
+	who["owns_flashlight"]=p.inventory.amount("flashlight",p)>0
+	return hatch_struggle.context(id,who) if c.model.data.five_day.event=="D5-06" else who
+
+func record_map_pin(id: int,at: Vector2):
+	if not c.game.authority or c.model.data.five_day.event!="D1-05": return
+	var p=c.game.players.get(id)
+	if not is_instance_valid(p) or p.downed or c.phone_power.level_for(id)<=0: return
+	var world=c.model.data.five_day.world
+	if not world.has("map_places"): world["map_places"]=[]
+	var key=""
+	if c.Layout.contains_home(c,c.map.to_global(Vector3(at.x,.6,at.y))): key="home"
+	elif c.targets.has("shop"):
+		var shop=c.map.to_local(c.targets.shop.global_position)
+		if at.distance_to(Vector2(shop.x,shop.z))<=10: key="shop"
+	if not key.is_empty() and key not in world.map_places:
+		world.map_places.append(key); commit()
+
+func tracked_hold(event: String,task: Dictionary) -> bool:
+	return task.get("mode","")=="hold" and not (event=="D5-06" and str(task.id) in ["press","release"]) and not (event=="D5-07" and str(task.id)=="rest")
+
+func clear_hold_attempt(): hold_attempt={}
+
+func invalidate_hold_attempt() -> String:
+	# Retain only the wire id if an existing heartbeat outlives local control.
+	if not hold_attempt.is_empty(): hold_attempt.live=false; hold_attempt.state=""; hold_attempt.reason=""
+	return ""
+
+func next_hold_attempt() -> String:
+	if hold_attempt_nonce.is_empty(): hold_attempt_nonce=Crypto.new().generate_random_bytes(8).hex_encode()
+	hold_attempt_serial+=1
+	return hold_attempt_nonce+"-"+str(hold_attempt_serial)
+
+func refresh_hold_attempt(key: String) -> String:
+	if c==null or not enabled() or not c.active or c.game.phase!="playing" or c.paused or c.failure or c.game.ui_block or c.panel.visible or not c.actions.talking.is_empty() or not c.game.pointer.gameplay() or not Input.is_physical_key_pressed(KEY_E): return invalidate_hold_attempt()
+	if not c.game.authority and (not c.game.multiplayer.has_multiplayer_peer() or c.game.multiplayer.multiplayer_peer.get_connection_status()!=MultiplayerPeer.CONNECTION_CONNECTED): return invalidate_hold_attempt()
+	var p=c.game.local_player
+	if not is_instance_valid(p) or p.hidden or p.downed or p.captured or p.traversing or p.revive_target!=0 or p.monitor or p.lift_riding or p.death_until>c.game.state.get("elapsed",0): return invalidate_hold_attempt()
+	var task=Rules.find_task(c.public,local_hold)
+	if hold_event!=str(c.public.five_day.event) or not tracked_hold(hold_event,task) or not Rules.available(c.public,task) or physical_key(str(task.station))!=key: return invalidate_hold_attempt()
+	var scope=[p.peer_id,hold_event,local_hold,key,p.inventory.equipped,p.inventory.serial,p.inventory.busy(p),p.inventory.bag_open,p.monitor]
+	if not hold_attempt.get("live",false) or hold_attempt.get("scope",[])!=scope:
+		hold_attempt={"id":next_hold_attempt(),"live":true,"actor":p.peer_id,"event":hold_event,"task":local_hold,"scope":scope,"state":"requested","reason":""}
+	return str(hold_attempt.id)
+
+func hold_request_value(key: String) -> String:
+	var value=hold_event+"/"+local_hold; var task=Rules.find_task(c.public,local_hold)
+	if not tracked_hold(hold_event,task): return value
+	refresh_hold_attempt(key)
+	if hold_attempt.is_empty(): hold_attempt={"id":next_hold_attempt(),"live":false}
+	return value+"/"+str(hold_attempt.id)
+
+func receive_hold_feedback(text: String,kind: String) -> bool:
+	if not kind.begins_with("five_hold_feedback/"): return false
+	var parts=kind.split("/",true)
+	if c==null or parts.size()!=5 or parts[4] not in ["accepted","rejected"]: return true
+	refresh_hold_attempt(c.presentation_aim())
+	if not hold_attempt.get("live",false) or int(hold_attempt.get("actor",0))!=c.game.multiplayer.get_unique_id() or str(hold_attempt.get("event",""))!=parts[1] or str(hold_attempt.get("task",""))!=parts[2] or str(hold_attempt.get("id",""))!=parts[3]: return true
+	var new_rejection=parts[4]=="rejected" and (hold_attempt.get("state","")!="rejected" or hold_attempt.get("reason","")!=text)
+	hold_attempt.state=parts[4]; hold_attempt.reason=text if parts[4]=="rejected" else ""
+	if new_rejection: c.game.sound.ui("error")
+	return true
+
+func hold_feedback_attempt(action: String,value: String) -> String:
+	if action!="five_hold" or value.count("/")!=2: return ""
+	var attempt=value.get_slice("/",2); var bits=attempt.split("-",true)
+	if attempt.length()>64 or bits.size()!=2 or bits[0].length()!=16 or not bits[0].is_valid_hex_number(false) or not bits[1].is_valid_int() or bits[1].to_int()<=0: return ""
+	return attempt
+
+func send_hold_feedback(id: int,event: String,task: String,attempt: String,state: String,reason: String=""):
+	var feedback=[event,task,attempt,state,reason]
+	if hold_feedback_sent.get(id,[])==feedback: return
+	hold_feedback_sent[id]=feedback
+	c.send_message(id,reason,"five_hold_feedback/"+event+"/"+task+"/"+attempt+"/"+state)
+
+func task_refusal(id: int,action: String,event: String,task: String,attempt: String,text: String,kind: String=""):
+	if action=="five_hold" and not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"rejected",text)
+	else: c.send_message(id,text,kind)
+
+func transact(id: int,action: String,value: String,station: String):
+	if not enabled() or not c.game.authority or c.failure or c.paused: return
+	if action=="five_hold_stop":
+		# Releasing E ends this actor's pulse immediately. The timeout still covers disconnects.
+		var pending=inputs.get(id,{})
+		if not pending.is_empty() and value==str(pending.event)+"/"+str(pending.task):
+			inputs.erase(id)
+		return
+	if action=="five_line":
+		var actor=c.game.players.get(id)
+		if station!="phone" or value.count(":")!=1 or not is_instance_valid(actor): return
+		if actor.hidden or actor.downed or actor.captured or actor.traversing or actor.monitor or actor.lift_riding: return
+		var battery=c.phone_power.ensure(id)
+		if battery.is_empty() or c.phone_power.docked(id): return
+		var denial=Rules.Tape.restore(c.model,battery,value.get_slice(":",0),value.get_slice(":",1))
+		if not denial.is_empty(): c.send_message(id,denial); return
+		c.phone_power.publish()
+		commit()
+		return
+	if action=="five_rear_photo":
+		if value=="D3-05" and reinforcement.take_rear_photo(id,station):
+			commit()
+			c.send_message(id,"照片已留存","activity")
+		return
+	if action=="five_call_skip":
+		if station=="phone": community_call.skip_line(id,value)
+		return
+	if action=="five_repair_tool":
+		if value=="pickup": repair_tool.pickup(id)
+		return
+	if action=="five_skill_check": skill_checks.request(id,value,station); return
+	if action=="five_window_boards": window.emergency.request(id,value); return
+	if action=="five_delivery": delivery.request(id,value,station); return
+	if action=="five_delivery_peek": visitors.peek.request(id,value,station); return
+	if action=="five_reserve": preparation.reserve.request(id,value); return
+	if action=="five_lure": lure.request(id,value); return
+	if action=="five_broadcast": tv.request(id,value,station); return
+	if action=="five_refuge_radio": refuge_radio.request(id,value,station); return
+	if action=="five_false_platform": false_platform.request(id,value,station); return
+	if action=="five_hatch_pressure": hatch_struggle.request(id,value); return
+	if action=="five_hatch_escape": hatch_struggle.escape.request(id,value); return
+	if action=="five_medical": medical_care.request(id,value); return
+	if action=="five_evac_gate": evacuation.request(id,value); return
+	if action=="five_evac_route": evacuation.route.request(id,value); return
+	if action=="five_evac_observe": evacuation.observation.request(id,value); return
+	if action=="five_evac_register": evacuation.register(id); return
+	if action=="five_siege": siege.request(id,value); return
+	if action=="five_archive": underground.request(id,value); return
+	if action=="five_well_lift": underground.lift.request(id,value); return
+	if action=="five_well_repair": underground.repair.request(id,value); return
+	if action=="five_well_aid": underground.aid.request(id,value); return
+	if action=="five_well_tools": underground.tools_line.request(id,value); return
+	if action=="five_hatch_brace": underground.brace.request(id); return
+	if action=="five_refuge":
+		if value=="alarm": refuge.alarm(id)
+		else: refuge.door_action(id,value)
+		return
+	if action=="five_intrusion_view":
+		if c.game.players.has(id): intrusion.replay_sessions[id]={"at":float(c.model.data.total_time),"token":c.member_tokens.get(id,"")}
+		return
+	if action=="five_group_view":
+		var player=c.game.players.get(id)
+		if c.model.data.five_day.event!="D4-01" or c.model.data.five_day.world.group_visit.frames.size()<3 or not is_instance_valid(player) or player.downed or player.hidden or player.traversing: return
+		if station=="computer":
+			if request_context(id,station).is_empty(): return
+		elif station!="phone" or c.phone_power.level_for(id)<=0: return
+		group_visit.replay_sessions[id]={"at":float(c.model.data.total_time),"token":c.member_tokens.get(id,""),"station":station}
+		return
+	if action=="five_view": preparation.surveillance.viewed(id,value,station); return
+	if action=="five_backup" and value=="recharge": preparation.surveillance.recharge(id); return
+	if action=="five_meal_cancel": pizza.cancel(id); return
+	if action=="five_night_cargo": night.cargo(id,value); return
+	if action=="five_cargo":
+		if value=="drop": drop_cargo(id)
+		elif value=="pickup": pickup_cargo(id)
+		commit(); return
+	if action=="five_phone_intro": phone_intro.request(id,value); return
+	var event=value.get_slice("/",0); var task=value.get_slice("/",1)
+	# Handheld tasks cannot be completed through a world interaction request.
+	if action in ["five_act","five_hold"] and station in phone.STATIONS: return
+	var attempt=hold_feedback_attempt(action,value)
+	if event=="D1-01" and task in phone_intro.STEPS: return
+	if event=="D1-01" and task=="network" and action!="five_network_view": return
+	if event=="D1-01" and task=="network" and not c.phone_power.wifi_online(id): return
+	if event=="D1-02" and task=="sms" and action!="five_sms_read": return
+	var who=request_context(id,station)
+	if action in ["five_phone","five_network_view","five_sms_read","five_intrusion_confirm","five_group_confirm"] and station in phone.STATIONS:
+		var player=c.game.players.get(id)
+		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing or float(c.phone_power.state(id).get("level",100))<=0: return
+		who={"id":id,"online":c.game.players.keys(),"station":station,"all_here":false,"token":c.member_tokens.get(id,"")}
+	if who.is_empty(): task_refusal(id,action,event,task,attempt,"请到现场，在无遮挡的操作位置继续。"); return
+	if event=="D5-07" and task=="rest" and action in ["five_hold","five_act"]: medical_care.rest.request(id,true); return
+	var rule_check=Rules.guard(c.model,event,task,who)
+	if not rule_check.ok: task_refusal(id,action,event,task,attempt,rule_check.text); return
+	if event=="D1-04" and task in ["incoming","callback"] and action=="five_phone":
+		community_call.request(id,task,who); return
+	if event=="D1-01" and task=="pliers":
+		if action=="five_act": repair_tool.handoff(id)
+		return
+	if action=="five_hold":
+		var physical_reason=preload("res://scripts/campaign/physical_items.gd").task_guard(self,event,task,id)
+		if not physical_reason.is_empty(): task_refusal(id,action,event,task,attempt,physical_reason,"activity"); return
+		if event=="D1-03" and task=="board":
+			var reason=window.emergency.guard(id)
+			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
+		if event in ["D5-06","D5-07"]:
+			var reason=world_guard(event,task,who)
+			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
+		if event=="D5-04" and task=="bar" and not underground.brace.guard(id).is_empty(): task_refusal(id,action,event,task,attempt,underground.brace.guard(id)); return
+		if event=="D5-03":
+			var reason=underground.repair.guard(task,id)
+			if not reason.is_empty():
+				if not underground.repair.module_cache_pending(task,id): task_refusal(id,action,event,task,attempt,reason)
+				elif not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"rejected",reason)
+				return
+		if event=="D4-04":
+			var reason=lure.recovery.guard(task)
+			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
+		camp.claim_close(event,task,who)
+		reinforcement.claim_work(event,task,who)
+		group_visit.claim_work(event,task,who)
+		preparation.claim_work(event,task,who)
+		alley.prepare_hold(event,task,who)
+		clinic.prepare_hold(event,task,who)
+		lure.recovery.claim_work(event,task,who)
+		var started=Rules.start_hold(c.model,event,task,who)
+		if not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"accepted" if started.ok else "rejected","" if started.ok else str(started.text))
+		if started.ok or camp.assist_eligible(event,task,who): inputs[id]={"task":task,"event":event,"station":station,"held":true,"at":float(c.model.data.total_time)}
+		return
+	if action not in ["five_act","five_phone","five_network_view","five_sms_read","five_group_confirm","five_intrusion_confirm"]: return
+	if interaction.automatic(event,Rules.find_task(c.model.data,task)):
+		c.send_message(id,interaction.hint(physical_key(station))); return
+	if event=="D4-03" and task=="record":
+		if action!="five_intrusion_confirm":
+			if id==c.game.multiplayer.get_unique_id(): intrusion.open_replay()
+			elif c.game.multiplayer.has_multiplayer_peer(): c._five_intrusion_replay.rpc_id(id)
+			return
+		var replay=intrusion.replay_sessions.get(id,{})
+		if replay.get("token","!")!=c.member_tokens.get(id,"") or float(c.model.data.total_time)-float(replay.get("at",c.model.data.total_time))<maxf(6,1.5*c.model.data.five_day.world.intrusion.frames.size()): c.send_message(id,"先看完入口记录。"); return
+	if event=="D4-01" and task=="camera" and action!="five_group_confirm":
+		if id==c.game.multiplayer.get_unique_id(): group_visit.open_replay()
+		elif c.game.multiplayer.has_multiplayer_peer(): c._five_group_replay.rpc_id(id)
+		return
+	if event=="D4-01" and task=="camera":
+		var replay=group_visit.replay_sessions.get(id,{})
+		if replay.get("token","!")!=c.member_tokens.get(id,"") or replay.get("station","")!=station or float(c.model.data.total_time)-float(replay.get("at",c.model.data.total_time))<maxf(6,1.3*c.model.data.five_day.world.group_visit.frames.size()): return
+	if event=="D3-03" and task=="share": pizza.start(who); return
+	if event=="D3-06" and task=="face": night.begin_face(who); return
+	if event in ["D4-02","D4-04"] and task=="rest": preparation.sleep.start(who); return
+	if event=="D4-01" and task=="open": c.remember_members(); c.model._checkpoint()
+	finish_task(event,task,who)
+
+func finish_task(event: String,task: String,who: Dictionary):
+	var physical_reason=preload("res://scripts/campaign/physical_items.gd").task_guard(self,event,task,int(who.id))
+	if not physical_reason.is_empty(): c.send_message(int(who.id),physical_reason,"activity"); return
+	var why=world_guard(event,task,who)
+	if not why.is_empty():
+		if event!="D5-03" or not underground.repair.module_cache_pending(task,int(who.id)): c.send_message(int(who.id),why)
+		return
+	# Automatic completions run outside chapter.perform's transaction scope.
+	var owns_wallet=c.model.wallet_actor.is_empty()
+	if owns_wallet: c.model.begin_wallet(str(c.member_tokens.get(int(who.id),"")))
+	var response=Rules.act(c.model,event,task,who)
+	if owns_wallet: c.model.end_wallet()
+	if not response.ok: c.send_message(int(who.id),response.text); return
+	publish_finished_task(event,task,who,response)
+
+func settle_rear_photo():
+	if not c.game.authority or c.paused or c.failure: return
+	var response=Rules.settle_rear_photo(c.model)
+	if not response.is_empty():
+		publish_finished_task("D3-05","weakness",{"id":0,"station":"back_door"},response)
+
+func publish_finished_task(event: String,task: String,who: Dictionary,response: Dictionary):
+	apply_world_effect(event,task,who)
+	var actor=int(who.id)
+	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
+	if event=="D5-07" and task=="light": response.text="操作面已照亮。"
+	var line=dialogue(event,task)
+	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
+	if feedback.handles(event,task):
+		var routed=feedback.record(c.model,event,task,line,who,physical_key(str(who.station)))
+		c.model.data.five_day["last_line"]=str(routed.activity)
+		c.model.data.five_day["last_line_kind"]="activity"
+		if actor>0 and event+"/"+task not in ["D1-01/slip","D2-02/admin","D2-02/voice","D3-06/chicken"]:
+			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
+	else:
+		c.model.data.five_day["last_line"]=line
+		c.model.data.five_day["last_line_kind"]="dialogue" if not line.is_empty() else "activity"
+		if not line.is_empty():
+			c.model.record_dialogue(speaker(event),line,int(who.id),physical_key(str(who.station))); c.send_message(int(who.id),line)
+		else: c.send_message(int(who.id),response.text,"activity")
+	initialize_event()
+	if event in ["D5-06","D5-07"] and c.model.data.five_day.event!=event:
+		c.remember_members(); c.model._checkpoint()
+	commit()
+
+func world_guard(event: String,task: String,who: Dictionary) -> String:
+	var f=c.model.data.five_day; var world=f.world
+	if event=="D1-04" and task in ["incoming","callback"]: return community_call.guard(task)
+	if event=="D1-05" and task=="map" and not ["home","shop"].all(func(key): return key in world.get("map_places",[])): return "在手机地图上分别标记便利店和住所。"
+	if event=="D1-05" and task=="store":
+		if int(c.model.data.supplies.get("flashlight",0))<1: return "把手电带回家。"
+		if not c.game.players.values().all(func(p): return c.residential_space.inside_home(c,p.global_position)): return "等队友回到屋内。"
+		if not interaction.closed("home_door"): return "关好前门。"
+	if event in ["E-01","E-02"]: return evacuation.guard(event,task,int(who.id))
+	if event=="D5-06": return hatch_struggle.guard(task,int(who.id))
+	if event=="D5-07": return medical_care.guard(task,int(who.id))
+	if event=="D5-05":
+		var reason=false_platform.guard(task,int(who.id))
+		return reason if not reason.is_empty() else refuge_radio.guard(task,int(who.id))
+	if event=="D5-01" and task=="broadcast": return tv.guard()
+	if event=="D5-01" and task=="siege": return siege.guard(int(who.id))
+	if event=="D5-02": return underground.guard(task,int(who.id))
+	if event=="D5-03" and task=="cage": return underground.lift.guard(int(who.id))
+	if event=="D5-03": return underground.repair.guard(task,int(who.id))
+	if event=="D5-04" and task=="delay": return refuge.guard(task)
+	if event=="D5-04" and task=="bar" and not underground.brace.guard(int(who.id)).is_empty(): return underground.brace.guard(int(who.id))
+	if event=="D1-01":
+		var repair=world.actors.get("repair",{})
+		var tool_reason=repair_tool.guard(task)
+		if not tool_reason.is_empty(): return tool_reason
+		if task in ["ask","slip"] and repair.get("phase","")!="waiting": return "周师傅正沿门外小路走来。"
+		if task in ["pliers","network"] and repair.get("phase","")!="repairing": return "请让周师傅走到弱电柜旁。"
+		if task=="network" and not c.phone_power.wifi_online(int(who.id)): return "在 House 内连接 Wi-Fi，再查看网络状态。"
+		if task=="close" and repair.get("phase","")!="left": return "周师傅正在收工具离开，请留出门口。"
+	if event=="D1-02":
+		var invitation_reason=invitation.guard(task,int(who.id))
+		if not invitation_reason.is_empty(): return invitation_reason
+		if task=="store" and not carrying(c.model.data,int(who.id)): return "包裹需要实际抱到家里。掉落的包裹仍可接手。"
+		if task in ["question","excuse","accuse","speaker","threshold"] and not f.items.get("parcel",false): return "先到驿站核对面单并取件。"
+		if task=="escape":
+			if not c.game.players.values().all(func(p): return sheltered_inside_home(p)): return "先让全队回到 House。"
+			if c.model.flag("home_door_open"): return "先关好前门。"
+			if not isolated(): return "先与追逐者拉开距离，用关闭的门隔断追击。"
+	if event=="D1-03":
+		if task=="ask" and world.actors.get("aunt",{}).get("phase","")!="waiting": return "门外脚步正从侧路靠近。"
+		if task=="isolate" and not isolated(): return "利用客厅回环从另一出口引出它，再关闭入口。"
+		if task=="window" and world.actors.aunt.phase!="crouched": return "屋外脚步正在移向侧院，留意窗边的动静。"
+		if task=="board": return window.emergency.guard(int(who.id))
+	var visitor_reason=visitors.guard(event,task,who)
+	if not visitor_reason.is_empty(): return visitor_reason
+	var laundry_reason=laundry.guard(event,task,who)
+	if not laundry_reason.is_empty(): return laundry_reason
+	var fuel_reason=fuel.guard(event,task,who)
+	if not fuel_reason.is_empty(): return fuel_reason
+	var alley_reason=alley.guard(event,task,who)
+	if not alley_reason.is_empty(): return alley_reason
+	var hospital_reason=hospital.guard(event,task,who)
+	if not hospital_reason.is_empty(): return hospital_reason
+	var clinic_reason=clinic.guard(event,task,who)
+	if not clinic_reason.is_empty(): return clinic_reason
+	var pizza_reason=pizza.guard(event,task,who)
+	if not pizza_reason.is_empty(): return pizza_reason
+	var camp_reason=camp.guard(event,task,who)
+	if not camp_reason.is_empty(): return camp_reason
+	var reinforcement_reason=reinforcement.guard(event,task,who)
+	if not reinforcement_reason.is_empty(): return reinforcement_reason
+	var night_reason=night.guard(event,task,who)
+	if not night_reason.is_empty(): return night_reason
+	var group_reason=group_visit.guard(event,task,who)
+	if not group_reason.is_empty(): return group_reason
+	if event=="D4-04":
+		var finished=lure.recovery.finish_guard(task)
+		if not finished.is_empty(): return finished
+	var lure_reason=lure.guard(event,task,who)
+	if not lure_reason.is_empty(): return lure_reason
+	var intrusion_reason=intrusion.guard(event,task)
+	return intrusion_reason if not intrusion_reason.is_empty() else preparation.guard(event,task,who)
+
+func door_intercept(id: int,key: String) -> bool:
+	if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.model.data,key):
+		c.send_message(id,Rules.EXIT_LOCK_MESSAGE); return true
+	if enabled() and refuge.door_intercept(id,key): return true
+	if enabled() and key=="bath_door" and c.model.flag("five_bath_locked") and c.model.data.five_day.event in ["D5-05","D5-06","D5-07"]:
+		c.send_message(id,"卫生间内门已反锁。保持室内避险，通过收音机核对撤离安排。"); return true
+	if enabled() and intrusion.door_intercept(id,key): return true
+	if enabled() and preparation.boarding.door_intercept(id,key): return true
+	if enabled() and reinforcement.door_intercept(id,key): return true
+	if enabled() and night.door_intercept(id,key): return true
+	if enabled() and laundry.door_intercept(id,key): return true
+	if enabled() and hospital.door_intercept(id,key): return true
+	if enabled() and clinic.door_intercept(id,key): return true
+	if not enabled() or key!="home_door" or c.model.flag("home_door_open"): return false
+	var event=str(c.model.data.five_day.event)
+	if event=="D1-01" and not c.model.data.five_day.done.has("admit"):
+		if Rules.available(c.model.data,Rules.find_task(c.model.data,"admit")):
+			transact(id,"five_act",event+"/admit","home_door"); return true
+		c.send_message(id,"先在手机里完成联网设置并给周师傅发短信。" if not c.model.data.five_day.done.has("repair_sms") else "先隔门询问、查看维修单，并回拨原登记号码核对预约。"); return true
+	if event in ["D1-03","D2-01","D4-01"] and not c.model.data.five_day.done.has("open"):
+		if event=="D2-01" and c.model.data.five_day.done.has("real_label") and c.model.data.five_day.world.actors.get("fake_courier",{}).get("phase","")=="left": return false
+		var option=Rules.find_task(c.model.data,"open")
+		if Rules.available(c.model.data,option): transact(id,"five_act",event+"/open","home_door")
+		else: c.send_message(id,"先隔门回应这次来访；决定后可以操作门锁。")
+		return true
+	return false
+
+func commit():
+	c.model.data.revision=int(c.model.data.get("revision",0))+1
+	c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
+	if c.model.data.five_day.failed:
+		c.failure=true; c.open_panel("failure")
+	c.update_stage()
+
+func initialize_event():
+	phone_intro.w=self; phone_intro.migrate()
+	var f=c.model.data.five_day; var event=str(f.event)
+	fuel.charge_panel.migrate_hold(c.model.data)
+	refuge.c=c; refuge._world=weakref(self); refuge.initialize()
+	refuge_radio.c=c; refuge_radio._world=weakref(self); refuge_radio.initialize()
+	underground.initialize()
+	false_platform.c=c; false_platform._world=weakref(self); false_platform.initialize()
+	hatch_struggle.c=c; hatch_struggle._world=weakref(self); hatch_struggle.initialize()
+	medical_care.c=c; medical_care._world=weakref(self); medical_care.initialize()
+	evacuation.c=c; evacuation._world=weakref(self); evacuation.initialize()
+	if str(f.world.get("event",""))==event:
+		if event=="D5-01" and not f.world.has("broadcast"): tv.initialize(event)
+		if event=="D5-01": siege.initialize(event)
+		if event=="D4-04": lure.loss.initialize()
+		if event=="D4-04" and not f.world.has("lure"):
+			lure.initialize(event)
+			for task in ["fixed","clear"]: f.done.erase(task)
+		if event=="D4-03" and not f.world.has("intrusion"):
+			intrusion.initialize(event)
+			for task in ["wake","record","live"]: f.done.erase(task)
+			c.model._checkpoint()
+		return
+	f.world.event=event
+	match event:
+		"D1-01":
+			if f.done.has("repair_sms") and not f.world.actors.has("repair"):
+				spawn_actor("repair",2,c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(0,0,4),"arriving")
+		"D1-02":
+			spawn_actor("aunt",0,Space.point(c,"A01",Vector3(-42,.19,-21)),"inviting")
+		"D1-03":
+			if not f.world.actors.has("aunt"): spawn_actor("aunt",0,Space.point(c,"A01",Vector3(-42,.19,-21)),"arriving")
+			f.world.actors.aunt.phase="arriving"
+			f.world.actors.aunt.chasing=false
+			f.world.actors.aunt["front_path"]=false
+		"D1-05":
+			f.world["shop_visitor_spawned"]=false
+	if event=="D2-01":
+		# Setup also runs for a freshly loaded checkpoint before props exist.
+		visitors.w=self; visitors.c=c; visitors.initialize(event)
+	laundry.initialize(event)
+	fuel.initialize(event)
+	alley.initialize(event)
+	hospital.initialize(event)
+	clinic.initialize(event)
+	pizza.initialize(event)
+	camp.initialize(event)
+	reinforcement.initialize(event)
+	night.initialize(event)
+	group_visit.initialize(event)
+	preparation.initialize(event)
+	intrusion.initialize(event)
+	lure.initialize(event)
+	tv.initialize(event)
+	siege.initialize(event)
+	# Enter() snapshots rules before this adapter is run. Include the initial
+	# physical state in the same checkpoint so retry never inherits a chase.
+	if event in ["D5-03","D5-04","D5-05"]: c.remember_members()
+	c.model._checkpoint()
+
+func spawn_actor(key: String,person: int,at: Vector3,phase: String):
+	c.model.data.five_day.world.actors[key]={"skin":c.RESIDENT_SKINS[person],"position":[at.x,at.y,at.z],"yaw":PI,"phase":phase,"moving":false,"chasing":false,"target":0,"hit_at":-100.0,"until":0.0}
+
+func actor_node(key: String,state: Dictionary) -> CharacterBody3D:
+	if not is_instance_valid(actors.get(key)):
+		var actor=Actor.new(); actor.name="Story_"+key; root.add_child(actor); actor.build(state.skin)
+		if Space.active(c): actor.precise_steps=true; actor.max_step=.36
+		actor.position=Vector3(state.position[0],state.position[1],state.position[2]); actors[key]=actor
+		actor.rotation.y=float(state.yaw)
+	return actors[key]
+
+func tick(delta: float,chapter_owns_snapshot: bool=false):
+	if not enabled(): return
+	var local_snapshot_needed=true
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if c.loading_trace_ticks>0 else null
+	setup(c)
+	visitors.peek.local_tick(delta)
+	if trace: trace.mark("world/setup_peek")
+	if c.paused or c.failure:
+		clear_hold_attempt()
+		tv.cinema.finish(); siege.close_peek(); underground.watch.clear(); return
+	underground.lift.local_tick(delta)
+	hatch_struggle.local_tick(delta)
+	var held_task=Rules.find_task(c.public,local_hold)
+	if not c.game.pointer.gameplay() or c.game.ui_block or not Input.is_physical_key_pressed(KEY_E):
+		if not local_hold.is_empty(): c.request("five_hold_stop",hold_event+"/"+local_hold)
+		local_hold=""; hold_event=""; clear_hold_attempt()
+	elif hold_event==str(c.public.five_day.event) and not held_task.is_empty() and Rules.available(c.public,held_task) and physical_key(held_task.station)==c.presentation_aim():
+		pulse-=delta
+		if pulse<=0:
+			pulse=.1
+			c.request("five_hold",hold_request_value(c.presentation_aim()),held_task.station)
+	if trace: trace.mark("world/local_hold")
+	if c.game.authority:
+		for id in hold_feedback_sent.keys():
+			if not c.game.players.has(id): hold_feedback_sent.erase(id)
+		window.emergency.tick()
+		hatch_struggle.tick(delta)
+		medical_care.tick(delta)
+		evacuation.tick(delta)
+		if trace: trace.mark("world/emergency_medical_evacuation")
+		if not enabled(): return
+		var valid_inputs={}
+		for id in inputs.keys():
+			var input=inputs[id]
+			if not c.game.players.has(id) or float(c.model.data.total_time)-float(input.at)>.3: inputs.erase(id); continue
+			var who=request_context(id,input.station)
+			if who.is_empty() or input.event!=c.model.data.five_day.event: continue
+			if input.event=="D3-04" and input.task=="close" and int(c.model.data.five_day.holds.get("close",{}).get("actor",0))!=int(id) and not camp.assist_eligible(input.event,input.task,who): continue
+			if input.event=="D1-03" and input.task=="board" and not window.emergency.guard(int(id)).is_empty(): continue
+			if input.event in ["D5-06","D5-07"] and not world_guard(input.event,input.task,who).is_empty(): continue
+			if input.event=="D4-04" and not lure.recovery.guard(input.task).is_empty(): continue
+			if input.event=="D5-03" and not underground.repair.guard(input.task,int(id)).is_empty(): continue
+			if input.event=="D5-04" and input.task=="bar" and not underground.brace.guard(int(id)).is_empty(): continue
+			if (Rules.SkillCheck.selected(str(input.event),str(input.task)) or (input.event=="D5-03" and input.task=="module")) and not skill_checks.working(int(id),Rules.find_task(c.model.data,str(input.task))): continue
+			who.task=input.task; who.held=true; valid_inputs[id]=who
+		fuel.inputs(delta,valid_inputs)
+		clinic.inputs(delta,valid_inputs)
+		camp.inputs(delta,valid_inputs)
+		reinforcement.inputs(delta,valid_inputs)
+		night.inputs(delta,valid_inputs)
+		group_visit.inputs(delta,valid_inputs)
+		preparation.inputs(delta,valid_inputs)
+		lure.recovery.inputs(delta,valid_inputs)
+		Rules.hold_tick(c.model,delta,valid_inputs)
+		if trace: trace.mark("world/validated_hold_inputs")
+		for id in valid_inputs:
+			var who=valid_inputs[id]; var task=Rules.find_task(c.model.data,who.task)
+			var hold=c.model.data.five_day.holds.get(who.task,{})
+			if not task.is_empty() and float(hold.get("progress",0))>=float(task.get("seconds",1)):
+				finish_task(c.model.data.five_day.event,who.task,who); inputs.erase(id)
+		var pressure_members=hatch_struggle.participants() if c.model.data.five_day.event=="D5-06" else c.game.players.keys()
+		Rules.tick(c.model,delta,pressure_members,hatch_struggle.count())
+		if trace: trace.mark("world/rules")
+		if c.model.data.five_day.failed:
+			if c.model.data.five_day.failure=="camp": camp.tick(delta)
+			commit(); update_visuals(delta); return
+		move_actors(delta)
+		if trace: trace.mark("world/move_actors")
+		repair_tool.tick(delta)
+		community_call.tick(delta)
+		invitation.tick(delta)
+		if trace: trace.mark("world/repair_call_invitation")
+		refuge.tick(delta)
+		refuge_radio.tick(delta)
+		false_platform.tick(delta)
+		visitors.tick()
+		if trace: trace.mark("world/refuge_visitors")
+		delivery.tick(delta)
+		laundry.tick(delta)
+		alley.tick(delta)
+		if trace: trace.mark("world/delivery_laundry_alley")
+		clinic.tick(delta)
+		pizza.tick(delta)
+		camp.tick(delta)
+		if trace: trace.mark("world/clinic_pizza_camp")
+		night.tick(delta)
+		group_visit.tick(delta)
+		preparation.tick(delta)
+		intrusion.tick(delta)
+		if trace: trace.mark("world/night_group_preparation_intrusion")
+		lure.tick(delta)
+		tv.tick(delta)
+		siege.tick(delta)
+		if trace: trace.mark("world/lure_tv_siege")
+		underground.tick(delta)
+		if trace: trace.mark("world/underground")
+		update_cargo(delta)
+		interaction.tick(delta)
+		if c.model.data.five_day.event=="D3-05": settle_rear_photo()
+		if trace: trace.mark("world/cargo_interaction")
+		# The chapter publishes a fresh authoritative view after clock/vitals.
+		# Only an active local hold or sleep needs an earlier snapshot here.
+		# Direct callers keep the original complete-public-view contract.
+		var scene=c.model.data.get("sleep_scene",{})
+		var age=float(c.model.data.total_time)-float(scene.get("started",-100))
+		var sleep_active=not scene.is_empty() and age>=0 and age<float(scene.get("duration",0))
+		local_snapshot_needed=not chapter_owns_snapshot or not local_hold.is_empty() or c.life_view.sleeping or sleep_active
+		if local_snapshot_needed: c.public=c.model.public_view()
+		if trace: trace.mark("world/public_view" if local_snapshot_needed else "world/public_view_deferred_to_chapter")
+	if local_snapshot_needed:
+		skill_checks.tick()
+		c.life_view.tick(delta)
+	if trace: trace.mark("world/skill_life_view")
+	# The chapter presents the final state once per rendered frame. Repeating
+	# every visual adapter during physics catch-up dirties the same hierarchy
+	# several times before a single image can be displayed.
+
+func move_actors(delta: float):
+	var f=c.model.data.five_day
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if c.loading_trace_ticks>0 else null
+	for key in f.world.actors:
+		var state=f.world.actors[key]
+		if state.phase=="left":
+			# Departed actors keep their durable identity and pose. They must not
+			# pathfind, collide or strike while their presentation is hidden.
+			var retired=actors.get(key)
+			if is_instance_valid(retired): retired.velocity=Vector3.ZERO; retired.moving=false; retired.hopping=false
+			if state.has("tell") or state.chasing:
+				state.erase("tell"); state.erase("listening"); state.chasing=false
+				if is_instance_valid(retired): retired.pursuit.reset()
+			state.moving=false; state.hopping=false
+			if trace: trace.mark("actors/"+str(key)+"/left")
+			continue
+		var body=actor_node(key,state)
+		body.can_jump=bool(state.chasing)
+		var destination=body.global_position
+		if invitation.move(key,body,state,delta): pass
+		elif refuge.move(key,body,state,delta): pass
+		elif state.chasing:
+			chase(key,body,state,delta)
+		# This disjoint crowd prefix need not visit every task actor predicate.
+		# Invitation/refuge ownership and exposed pursuit retain their priority.
+		elif siege.owns(key): siege.move(body,state,delta)
+		elif key==delivery.ACTOR: delivery.move(body,state,delta)
+		elif key=="repair":
+			if state.phase=="arriving": destination=c.Layout.home_point(c,"Visitor")
+			elif state.phase=="entering": destination=c.wardrobe.cabinets.rig("cabinet_housea_side").exit_position()
+			elif state.phase=="leaving": destination=c.Layout.home_point(c,"Visitor")+Vector3(0,0,3)
+			body.travel_speed=1.35
+			if Space.active(c) and state.phase in ["entering","leaving"]:
+				var pivot=c.door_pivot("home_door")
+				if state.phase=="entering" and absf(pivot.rotation.y-(float(pivot.get_meta("closed_angle",0))+float(c.model.data.flags.get("home_door_angle",PI/2))))>.05:
+					body.moving=false
+					continue
+				# Explicit doorway legs cross the actual open leaf before asking
+				# the baked room island for a route. Movement remains swept.
+				var legs=[c.Layout.home_point(c,"EntryInside"),destination] if state.phase=="entering" else [c.Layout.home_point(c,"EntryInside"),c.Layout.home_point(c,"Visitor"),destination]
+				if state.phase=="leaving" and state.has("entry_trail"):
+					var trail=state.entry_trail.duplicate(); trail.reverse(); legs=[]
+					for point_ in trail: legs.append(c.ORIGIN+Vector3(point_[0],point_[1],point_[2]))
+					legs.append(c.Layout.home_point(c,"Visitor")); legs.append(destination)
+				var leg=int(state.get("door_leg",0))
+				if leg<legs.size():
+					body.move_direct(legs[leg],delta)
+					if state.phase=="entering":
+						if not state.has("entry_trail"): state.entry_trail=[]
+						var at=body.global_position-c.ORIGIN; var trail=state.entry_trail
+						if trail.is_empty() or at.distance_to(Vector3(trail[-1][0],trail[-1][1],trail[-1][2]))>.22: trail.append([at.x,at.y,at.z])
+					var diff=body.global_position-legs[leg]; diff.y=0
+					if diff.length()<.2: state.door_leg=leg+1
+			else: body.travel(c,destination,delta)
+			var remaining=body.global_position-destination
+			if Vector2(remaining.x,remaining.z).length()<.35 and absf(remaining.y)<.75:
+				if state.phase=="arriving": state.phase="waiting"; c.game.sound.spatial("door",body.global_position,-25)
+				elif state.phase=="entering":
+					state.phase="repairing"
+				elif state.phase=="leaving": state.phase="left"
+		elif key=="aunt":
+			if state.phase=="arriving":
+				destination=c.Layout.home_point(c,"Visitor")
+				body.travel_speed=1.7
+				if not state.get("front_path",false):
+					var path=destination+Vector3(0,0,3)
+					body.travel(c,path,delta)
+					if body.near(path,.5): state.front_path=true
+				else: body.move_direct(destination,delta)
+				if body.near(destination,.4): state.phase="waiting"; c.game.sound.spatial("door",body.global_position,-23)
+			elif state.phase=="leaving":
+				body.travel_speed=2; body.travel(c,c.ORIGIN+Space.point(c,"A02",Vector3(-22,.2,-13)),delta)
+				if body.near(c.ORIGIN+Space.point(c,"A02",Vector3(-22,.2,-13)),.5): state.phase="left"
+			elif state.phase in ["handle","knocking","sidewalk","window_approach","crouched","rising"]: window_actor(body,state,delta)
+		elif laundry.owns_actor(key): laundry.move(key,body,state,delta)
+		elif fuel.owns_actor(key): fuel.move(key,body,state,delta)
+		elif alley.owns_actor(key): alley.move(key,body,state,delta)
+		elif hospital.owns_actor(key): hospital.move(key,body,state,delta)
+		elif camp.owns_actor(key): camp.move(key,body,state,delta)
+		elif group_visit.owns_actor(key): group_visit.move(key,body,state,delta)
+		elif intrusion.owns_actor(key):
+			if not lure.move(key,body,state,delta): intrusion.move(key,body,state,delta)
+		elif lure.loss.owns(key): lure.loss.move(body,state,delta)
+		elif key==underground.aid.ACTOR: underground.aid.move(body,state,delta)
+		else: visitors.move(key,body,state,delta)
+		body.pursuit.resolve(self,key,body,state)
+		state.position=[body.position.x,body.position.y,body.position.z]; state.yaw=body.rotation.y; state.moving=body.moving; state.hopping=body.hopping
+		if trace: trace.mark("actors/"+str(key)+"/"+str(state.phase))
+
+func window_actor(body: CharacterBody3D,state: Dictionary,delta: float):
+	var w=c.model.data.five_day.world.window
+	w.elapsed=float(w.get("elapsed",0))+delta
+	body.moving=false
+	match str(state.phase):
+		"handle":
+			if float(w.elapsed)>2.8: state.phase="knocking"; w.elapsed=0.0
+		"knocking":
+			w.hits=mini(3,1+int(float(w.elapsed)/1.3))
+			if float(w.elapsed)>4.8: state.phase="sidewalk"; w.elapsed=0.0
+		"sidewalk":
+			var goal=c.ORIGIN+Vector3(window.frame_bounds.position.x+.95,.2,window.frame_bounds.get_center().z+.38)
+			body.travel_speed=1.8; body.travel(c,goal,delta)
+			if body.near(goal,.5):
+				state.phase="window_approach"
+		"window_approach":
+			var goal=c.ORIGIN+Vector3(window.frame_bounds.position.x+.46,.2,window.frame_bounds.get_center().z+.38)
+			body.travel_speed=1.2; body.move_direct(goal,delta)
+			if body.near(goal,.15):
+				state.phase="crouched"; w.broken=true; w.elapsed=0.0; body.rotation.y=-PI*.5
+		"rising":
+			if float(w.elapsed)>.9: state.phase="leaving"
+
+func window_pose(body: CharacterBody3D,state: Dictionary):
+	var w=c.public.five_day.world.get("window",{})
+	var crouch=1.1 if state.phase=="crouched" else 0.0
+	if state.phase=="rising": crouch=1.1*(1.0-clampf(float(w.get("elapsed",0))/.18,0,1))
+	body.avatar.position.y=-crouch
+
+func chase_door_segment(body,start: Vector3,end: Vector3) -> bool:
+	# Lift the probe off coplanar floor triangles; actual motion still uses the
+	# original capsule and controller. The whole route needs continuous floor.
+	var pose=body.global_transform; pose.origin=start
+	pose.origin.y+=.02
+	if body.test_move(pose,end-start): return false
+	var samples=maxi(1,ceili(start.distance_to(end)/.10))
+	for sample in range(samples+1):
+		if not body.step_guard.supported(body,start.lerp(end,float(sample)/samples)): return false
+	return true
+
+func leaf_clearance_segment(body,start: Vector3,end: Vector3,pivot: Node3D) -> bool:
+	# Native recovery can report an escaping sweep as clear while its initial
+	# capsule still touches a leaf. Do not steer further into that clearance.
+	var radius=capsule_radius(body)+.02
+	for shape in pivot.find_children("*","CollisionShape3D",true,false):
+		if shape.disabled or not shape.get_parent() is PhysicsBody3D: continue
+		var points=physical_leaf_points(shape.shape)
+		if points.is_empty(): continue
+		var bounds=AABB(points[0],Vector3.ZERO)
+		for point in points: bounds=bounds.expand(point)
+		var margin=Vector2(radius/shape.global_basis.x.length(),radius/shape.global_basis.z.length())
+		var rect=Rect2(Vector2(bounds.position.x,bounds.position.z)-margin,Vector2(bounds.size.x,bounds.size.z)+margin*2)
+		var local_start=shape.to_local(start); var local_end=shape.to_local(end)
+		var a=Vector2(local_start.x,local_start.z); var b=Vector2(local_end.x,local_end.z)
+		if rect.has_point(b): return false
+		if rect.has_point(a):
+			var distances=[a.x-rect.position.x,rect.end.x-a.x,a.y-rect.position.y,rect.end.y-a.y]
+			var nearest=0
+			for side in range(1,4):
+				if distances[side]<distances[nearest]: nearest=side
+			if (b-a).dot([Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN][nearest])<=.0001: return false
+		else:
+			var corners=[rect.position,Vector2(rect.end.x,rect.position.y),rect.end,Vector2(rect.position.x,rect.end.y)]
+			for side in 4:
+				if Geometry2D.segment_intersects_segment(a,b,corners[side],corners[(side+1)%4])!=null: return false
+	return true
+
+func chase_door_route(body,goal: Vector3,pivot: Node3D) -> Array:
+	# A baked navigation corner does not include a door's current open leaf.
+	# Route around its real shape, expanded by the original capsule radius.
+	var nodes=[body.global_position,Vector3(goal.x,body.global_position.y,goal.z)]
+	var clearance=capsule_radius(body)+.08
+	if clearance<.08: return []
+	# The invitation table can stand beside the moving leaf. Include its real
+	# collision corners so a grounded visitor can go around both obstacles.
+	for obstacle in [pivot,c.five_day.root.get_node_or_null("InvitationTeaTableCollision")]:
+		if not is_instance_valid(obstacle) or obstacle.global_position.distance_to(body.global_position)>6: continue
+		for shape in obstacle.find_children("*","CollisionShape3D",true,false):
+			if shape.disabled or not shape.get_parent() is PhysicsBody3D: continue
+			var points=physical_leaf_points(shape.shape)
+			if points.is_empty(): continue
+			var bounds=AABB(points[0],Vector3.ZERO)
+			for at in points: bounds=bounds.expand(at)
+			var margin=Vector3(clearance/shape.global_basis.x.length(),0,clearance/shape.global_basis.z.length())
+			for x in [bounds.position.x-margin.x,bounds.end.x+margin.x]:
+				for z in [bounds.position.z-margin.z,bounds.end.z+margin.z]:
+					var corner=shape.to_global(Vector3(x,0,z)); corner.y=body.global_position.y
+					nodes.append(corner)
+	var costs=[]; var previous=[]; var visited=[]
+	for i in nodes.size():
+		costs.append(0.0 if i==0 else INF); previous.append(-1); visited.append(false)
+	for iteration in nodes.size():
+		var nearest=-1
+		for i in nodes.size():
+			if not visited[i] and (nearest<0 or costs[i]<costs[nearest]): nearest=i
+		if nearest<0 or not is_finite(costs[nearest]): return []
+		if nearest==1: break
+		visited[nearest]=true
+		for j in nodes.size():
+			if visited[j]: continue
+			var cost=costs[nearest]+nodes[nearest].distance_to(nodes[j])
+			if cost>=costs[j]: continue
+			# Certify only useful outgoing edges of a reachable node. Escaping
+			# an initial contact never certifies the reverse entry direction.
+			if leaf_clearance_segment(body,nodes[nearest],nodes[j],pivot) and chase_door_segment(body,nodes[nearest],nodes[j]):
+				costs[j]=cost; previous[j]=nearest
+	if not is_finite(costs[1]): return []
+	var route=[]; var at=1
+	while at>0:
+		route.push_front(nodes[at]); at=previous[at]
+	return route
+
+func open_leaf_pivot(collider) -> Node3D:
+	var node=collider as Node
+	while is_instance_valid(node):
+		if node is Node3D:
+			if node.has_meta("closed_angle"):
+				return node if absf(node.rotation.y-float(node.get_meta("closed_angle",0)))>=.7 else null
+			var cabinet=node.get_parent()
+			if node.name in ["LeftDoor","RightDoor"] and is_instance_valid(cabinet) and cabinet.get_script()==preload("res://scripts/cabinet_rig.gd"):
+				return node if absf(node.rotation.y)>=.7 else null
+		node=node.get_parent()
+	return null
+
+func chase_door_waypoint(body,goal: Vector3) -> Vector3:
+	if body.hopping or absf(goal.y-body.global_position.y)>.35: return Vector3.INF
+	# A real floor can still support a capsule after a wall uses all slide
+	# iterations. Certify support without changing the controller's flags.
+	if not body.is_on_floor() and not body.step_guard.supported(body,body.global_position): return Vector3.INF
+	var key=body.get_instance_id(); var cached=chase_lanes.get(key,{})
+	if not cached.is_empty():
+		var pivot=cached.pivot.get_ref()
+		if is_instance_valid(pivot) and pivot.global_transform==cached.pose and cached.goal.distance_to(goal)<.4:
+			# Only leave a clearance corner when the next segment is clear from
+			# the actual body pose. A broad arrival radius can cut the leaf edge.
+			while not cached.route.is_empty() and body.near(cached.route[0],.02):
+				if cached.route.size()>1 and (not leaf_clearance_segment(body,body.global_position,cached.route[1],pivot) or not chase_door_segment(body,body.global_position,cached.route[1])): break
+				cached.route.pop_front()
+			if not cached.route.is_empty() and leaf_clearance_segment(body,body.global_position,cached.route[0],pivot) and chase_door_segment(body,body.global_position,cached.route[0]): return cached.route[0]
+		chase_lanes.erase(key)
+	if body.global_position.distance_to(goal)>=6: return Vector3.INF
+	var motion=goal-body.global_position; motion.y=0
+	var pivots=[]
+	# Motion queries can ignore their initial overlap. Include real nearby
+	# leaf contacts before asking the route graph for an outward first leg.
+	for contact in body.get_world_3d().direct_space_state.intersect_shape(body.step_guard.query(body.global_position,body),8):
+		var pivot=open_leaf_pivot(contact.collider)
+		if is_instance_valid(pivot) and pivot not in pivots: pivots.append(pivot)
+	for lift in [.24,1.15]:
+		var pose=body.global_transform; pose.origin.y+=lift
+		var hit=KinematicCollision3D.new()
+		if not body.test_move(pose,motion,hit) or hit.get_collision_count()==0: continue
+		var pivot=open_leaf_pivot(hit.get_collider())
+		if is_instance_valid(pivot) and pivot not in pivots: pivots.append(pivot)
+	for pivot in pivots:
+		var route=chase_door_route(body,goal,pivot)
+		if route.is_empty(): continue
+		chase_lanes[key]={"pivot":weakref(pivot),"pose":pivot.global_transform,"goal":goal,"route":route}
+		return route[0]
+	return Vector3.INF
+
+# Captions for sounds audible from inside the cabinet. Never reveal a
+# direction, a distant visitor, or a guarantee that the way out is safe.
+func closet_sound(p) -> String:
+	if not enabled(): return ""
+	var steps=false
+	var rows=c.public.five_day.get("world",{}).get("actors",{})
+	for key in rows:
+		var row=rows[key]
+		if not row.chasing or row.phase=="left": continue
+		var body=actors.get(key)
+		if not is_instance_valid(body) or body.global_position.distance_squared_to(p.global_position)>20.25: continue
+		if body.moving: steps=true
+		elif body.pursuit.listening and body.pursuit.scrape_until>float(c.public.total_time): return "鞋底蹭过地板。"
+	return "近处有脚步声。" if steps else ""
+
+func watched_at_closet(p) -> bool:
+	if not enabled() or not c.game.authority: return false
+	var rows=c.model.data.five_day.get("world",{}).get("actors",{})
+	for key in rows:
+		var body=actors.get(key)
+		if is_instance_valid(body) and body.pursuit.watching(c,body,p,rows[key]): return true
+	return false
+
+func chase(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
+	body.can_jump=true
+	body.pursuit.follow(self,body,state,delta)
+
+func chase_travel(body: CharacterBody3D,goal: Vector3,delta: float):
+	var door_waypoint=chase_door_waypoint(body,goal)
+	if door_waypoint.is_finite():
+		body.move_direct(door_waypoint,delta); c.compound_gates.contact(body)
+	else:
+		# A clear eye ray may graze a door while the original capsule cannot.
+		# Use the normal navigation path for that frame, keeping furniture vaults.
+		var allow_jump=body.can_jump
+		if body.global_position.distance_to(goal)<6:
+			var motion=goal-body.global_position; motion.y=0
+			var obstruction=KinematicCollision3D.new()
+			if body.test_move(body.global_transform,motion,obstruction) and obstruction.get_collision_count()>0:
+				var barrier=obstruction.get_collider() as Node
+				while is_instance_valid(barrier):
+					if barrier.has_meta("closed_angle"):
+						body.can_jump=false; break
+					barrier=barrier.get_parent()
+		body.travel(c,goal,delta)
+		body.can_jump=allow_jump
+
+func front_entry_geometry(at: Vector3) -> Dictionary:
+	# The home AABB includes the exterior steps. Resolve this one doorway
+	# from its real closed leaf and authored inside/outside anchors instead.
+	if not c.Layout.active(c) or not interaction.closed("home_door"): return {}
+	var house=c.Layout.house_node(c)
+	var target=c.targets.get("home_door")
+	var pivot=c.door_pivot("home_door")
+	if not is_instance_valid(house) or not is_instance_valid(target) or not is_instance_valid(pivot): return {}
+	if not house.has_node("Gameplay/EntryInside") or not house.has_node("Gameplay/Visitor"): return {}
+	var inside=c.Layout.home_point(c,"EntryInside")
+	var outward=c.Layout.home_point(c,"Visitor")-inside; outward.y=0
+	if outward.length_squared()<.01: return {}
+	outward=outward.normalized(); var side=Vector3(outward.z,0,-outward.x)
+	for shape in target.find_children("*","CollisionShape3D",true,false):
+		if not shape.shape is BoxShape3D or shape.disabled: continue
+		var half=shape.shape.size*.5; var basis=shape.global_basis
+		var width=absf(side.dot(basis.x))*half.x+absf(side.dot(basis.y))*half.y+absf(side.dot(basis.z))*half.z
+		var depth=absf(outward.dot(basis.x))*half.x+absf(outward.dot(basis.y))*half.y+absf(outward.dot(basis.z))*half.z
+		var height=absf(basis.x.y)*half.x+absf(basis.y.y)*half.y+absf(basis.z.y)*half.z
+		var relative=at-shape.global_position
+		var outer=-INF
+		for leaf in pivot.find_children("*","CollisionShape3D",true,false):
+			if leaf.disabled or not leaf.get_parent() is PhysicsBody3D or leaf.get_parent().get_meta("campaign_target","")!="home_door": continue
+			for vertex in physical_leaf_points(leaf.shape):
+				outer=maxf(outer,(leaf.to_global(vertex)-shape.global_position).dot(outward))
+		if not is_finite(outer): return {}
+		return {"inside":inside,"pivot":pivot,"distance":relative.dot(outward),"side":absf(relative.dot(side)),"width":width,"depth":depth,"outer":outer,"same_level":absf(relative.y+1.0)<height}
+	return {}
+
+func physical_leaf_points(shape: Shape3D) -> PackedVector3Array:
+	if shape is ConcavePolygonShape3D: return shape.get_faces()
+	if shape is ConvexPolygonShape3D: return shape.points
+	var points=PackedVector3Array()
+	if shape is BoxShape3D:
+		for x in [-1,1]:
+			for y in [-1,1]:
+				for z in [-1,1]: points.append(Vector3(x,y,z)*shape.size*.5)
+	return points
+
+func capsule_radius(body) -> float:
+	var radius=-1.0
+	for shape in body.find_children("*","CollisionShape3D",false,false):
+		if shape.shape is CapsuleShape3D and not shape.disabled:
+			radius=maxf(radius,shape.shape.radius*maxf(shape.global_basis.x.length(),shape.global_basis.z.length()))
+	return radius
+
+func outside_closed_front_entry(actor) -> bool:
+	var at=actor.global_position; var entry=front_entry_geometry(at)
+	var radius=capsule_radius(actor)
+	if entry.is_empty() or radius<0 or not entry.same_level or entry.side>entry.width: return false
+	# Include the entire swept body. The actual physical face avoids treating
+	# interaction padding as a wall; the native collision skin admits contact.
+	if entry.distance<entry.outer+radius-actor.safe_margin: return false
+	var ray=PhysicsRayQueryParameters3D.create(at+Vector3.UP,entry.inside+Vector3.UP,9)
+	var hit=c.game.get_world_3d().direct_space_state.intersect_ray(ray)
+	return not hit.is_empty() and hit.collider.get_meta("campaign_target","")=="home_door" and entry.pivot.is_ancestor_of(hit.collider)
+
+func sheltered_inside_home(player) -> bool:
+	if not c.residential_space.inside_home(c,player.global_position): return false
+	if not c.Layout.active(c): return true
+	var entry=front_entry_geometry(player.global_position)
+	if entry.is_empty(): return false
+	var radius=capsule_radius(player)
+	if radius<0: return false
+	if entry.same_level and entry.side<=entry.width+radius:
+		return entry.distance< -(entry.depth+radius+player.safe_margin)
+	return true
+
+func isolated() -> bool:
+	var world=c.model.data.five_day.world
+	for key in world.actors:
+		var state=world.actors[key]
+		if not state.chasing: continue
+		var actor=actors.get(key)
+		if not is_instance_valid(actor): return false
+		if c.residential_space.inside_home(c,actor.global_position) and not outside_closed_front_entry(actor): return false
+		if c.model.flag("home_door_open"): return false
+		for p in c.game.players.values():
+			if not sheltered_inside_home(p): return false
+			if c.game.clear_line(actor.global_position+Vector3.UP,p.global_position+Vector3.UP): return false
+	return true
+
+func apply_world_effect(event: String,task: String,who: Dictionary):
+	if event in ["E-01","E-02"]: evacuation.effect(event,task,int(who.id))
+	var f=c.model.data.five_day; var world=f.world; var id=int(who.id)
+	if event=="D5-06": hatch_struggle.effect(task,who)
+	if event=="D5-07": medical_care.effect(task,who)
+	if event=="D5-05": false_platform.effect(task,who)
+	if event=="D5-03" and task=="cage": underground.lift.claim(id)
+	elif event=="D5-03": underground.repair.effect(task,id)
+	if event=="D5-04" and task=="bar": underground.brace.effect()
+	match event+"/"+task:
+		"D1-01/pliers": repair_tool.effect(task)
+		"D1-01/admit":
+			set_door("home_door",true,id); world.actors.repair.phase="entering"
+			repair_tool.initialize(); repair_tool.state().operator=id; repair_tool.state().operator_token=c.member_tokens.get(id,"")
+		"D1-01/network": world.actors.repair.phase="leaving"; world.actors.repair.door_leg=0
+		"D1-01/close": set_door("home_door",false)
+		"D1-02/parcel":
+			var at=c.game.players[id].position-c.ORIGIN
+			world.cargo={"holder":id,"token":c.member_tokens.get(id,""),"position":[at.x,at.y,at.z],"stored":false}
+			# Retry starts after collection, with the real carrier and member poses.
+			c.remember_members(); c.model._checkpoint()
+		"D1-02/accuse","D1-02/speaker","D1-02/enter","D1-03/open":
+			world.actors.aunt.chasing=true; world.actors.aunt.target=id; world.actors.aunt.until=float(c.model.data.total_time)+1.0
+			if event=="D1-03": set_door("home_door",true,id)
+		"D1-02/escape","D1-03/isolate": world.actors.aunt.chasing=false; world.actors.aunt.phase="waiting" if event=="D1-02" else "leaving"
+		"D1-02/store": world.cargo.holder=0; world.cargo.token=""; world.cargo.stored=true
+		"D1-03/refuse":
+			world.actors.aunt.phase="handle"; world.window={"broken":false,"boarded":false,"hits":0,"elapsed":0.0,"face":false}; set_door("home_door",false)
+		"D1-03/window": world.actors.aunt.phase="rising"; world.window.elapsed=0.0; world.window.face=true
+		"D1-03/board": window.emergency.install(id)
+		"D1-03/measure":
+			world.window["measurement"]=[snappedf(window.frame_bounds.size.z,.01),snappedf(window.frame_bounds.size.y,.01)]
+		"D2-01/shards": world.window.clean=true
+		"D1-02/sms":
+			f["messages"]=[{"from":"张阿姨 · 通讯录","day":1,"time":"11:00","text":"在家吗？帮阿姨拿个快递好不好，我还在城西这边照顾人，今天回不去了"},{"from":"张阿姨 · 通讯录","day":1,"time":"11:01","text":"取件码 "+f.codes.parcel},{"from":"张阿姨 · 通讯录","day":1,"time":"11:02","text":"先放你家啊，别搁我门口。谢谢啦"}]
+	if event=="D1-02" and task!="parcel": invitation.effect(task,who)
+	visitors.effect(event,task,who)
+	laundry.effect(event,task,who)
+	fuel.effect(event,task,who)
+	alley.effect(event,task,who)
+	if c.game.authority and event=="D2-04" and task=="escape" and f.done.has("escape") and world.get("alley",{}).get("escaped",false):
+		Rules.publish_story_sms(c.model,"D2-04/zhou_four_doors","周师傅 · 通讯录","前门、后门、车库卷帘门和室内小门都要检查并加固。先回家休息，明天按门框、固定件、开合和落锁逐项检查。")
+	hospital.effect(event,task,who)
+	clinic.effect(event,task,who)
+	pizza.effect(event,task,who)
+	camp.effect(event,task,who)
+	reinforcement.effect(event,task,who)
+	night.effect(event,task,who)
+	group_visit.effect(event,task,who)
+	preparation.effect(event,task,who)
+	lure.effect(event,task,who)
+
+func set_door(key: String,opened: bool,actor_id: int=0):
+	c.model.data.flags[key+"_open"]=opened
+	var pivot=c.door_pivot(key)
+	if not is_instance_valid(pivot): return
+	var angle=float(pivot.get_meta("open_angle",PI*.5))
+	var actor=c.game.players.get(actor_id)
+	if opened and is_instance_valid(actor) and pivot.get_meta("door_motion","") not in ["overhead","shutter","sliding","bath_window"]:
+		angle=preload("res://scripts/campaign/door_swing.gd").opening_angle(pivot,c.targets[key],actor.global_position)
+	c.model.data.flags[key+"_angle"]=angle
+
+static func carrying(view: Dictionary,id: int) -> bool:
+	var cargo=view.get("five_day",{}).get("world",{}).get("cargo",{})
+	return not cargo.get("stored",false) and int(cargo.get("holder",0))==id
+
+func drop_cargo(id: int):
+	window.emergency.release(id,c.model.data)
+	if not carrying(c.model.data,id): return
+	var cargo=c.model.data.five_day.world.cargo; var p=c.game.players.get(id)
+	cargo.holder=0; cargo.token=""
+	if is_instance_valid(p):
+		var at=p.position-c.ORIGIN
+		cargo.position=[at.x,at.y+.15,at.z]
+
+func pickup_cargo(id: int):
+	var cargo=c.model.data.five_day.world.cargo; var p=c.game.players.get(id)
+	if cargo.is_empty() or cargo.get("stored",false) or int(cargo.get("holder",0))!=0 or not is_instance_valid(p): return
+	# Pickup enters before the director's generic incapacitation guard. Use the
+	# same live identity, physical context and free-hand checks as other props.
+	var token=str(c.member_tokens.get(id,""))
+	if id<=0 or int(p.peer_id)!=id or not c.game.roster.has(id) or token.length()!=64: return
+	if request_context(id,"five_cargo").is_empty() or p.captured or p.death_until>c.game.state.get("elapsed",0) or p.revive_target!=0: return
+	if p.inventory.bag_open or p.inventory.busy(p) or p.monitor: return
+	if p.carrying_cargo() or repair_tool.carrying(c.model.data,id) or preload("res://scripts/campaign/five_day_well_repair.gd").carrying(c.model.data,id): return
+	if is_instance_valid(moving_parcel) and c.Reach.accessible(p,moving_parcel,2.2):
+		cargo.holder=id; cargo.token=token
+
+func update_cargo(_delta: float):
+	var cargo=c.model.data.five_day.world.cargo
+	if cargo.is_empty() or cargo.get("stored",false): return
+	var holder=int(cargo.get("holder",0))
+	if holder>0:
+		var p=c.game.players.get(holder)
+		if not is_instance_valid(p) or (not str(cargo.get("token","")).is_empty() and cargo.token!=c.member_tokens.get(holder,"!")):
+			cargo.holder=0; cargo.token=""; return
+		var at=p.position-c.ORIGIN; cargo.position=[at.x,at.y+.7,at.z]
+	elif float(cargo.position[1])< -5:
+		var at=station_target("parcel_desk").global_position-c.ORIGIN
+		cargo.position=[at.x,at.y,at.z]
+		c.model.fact("five_parcel_recovered","快递站回收通知","关键包裹掉落在不可达位置，已收回原驿站，可重新领取。")
+
+func update_visuals(delta: float):
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if c.get_meta("profile_presentation",false) else null
+	preload("res://scripts/campaign/physical_items.gd").sources(self)
+	invitation.visuals()
+	repair_tool.visuals()
+	var world=c.public.five_day.get("world",{})
+	window.update()
+	if trace: trace.mark("visuals/physical_sources_window")
+	for key in world.get("actors",{}):
+		var state=world.actors[key]
+		var departed=state.phase=="left"
+		# Keep the saved identity without building an avatar just to hide it on resume.
+		if departed and not is_instance_valid(actors.get(key)): continue
+		var body=actor_node(key,state)
+		if not c.game.authority:
+			body.position=body.position.lerp(Vector3(state.position[0],state.position[1],state.position[2]),minf(1,delta*15))
+			body.rotation.y=lerp_angle(body.rotation.y,float(state.yaw),minf(1,delta*15)); body.moving=state.moving
+			if state.chasing: body.avatar.locomotion="jump" if state.get("hopping",false) else "run" if state.moving else "idle"
+		body.pursuit.present(c,body,state)
+		body.visible=not departed
+		var layer=2 if body.visible else 0
+		if body.collision_layer!=layer: body.collision_layer=layer
+		if key=="aunt": window_pose(body,state)
+		if body.visible and body.moving:
+			foot_clocks[key]=float(foot_clocks.get(key,0))+delta
+			if float(foot_clocks[key])>(.28 if state.chasing and body.avatar.locomotion=="run" else .55):
+				foot_clocks[key]=0.0; c.game.sound.spatial("step",body.global_position,-25 if state.chasing else -31)
+	if trace: trace.mark("visuals/story_actors")
+	visitors.visuals()
+	if trace: trace.mark("visuals/visitors")
+	delivery.visuals()
+	if trace: trace.mark("visuals/delivery")
+	laundry.visuals(delta)
+	if trace: trace.mark("visuals/laundry")
+	fuel.visuals()
+	if trace: trace.mark("visuals/fuel")
+	alley.visuals()
+	if trace: trace.mark("visuals/alley")
+	hospital.visuals()
+	if trace: trace.mark("visuals/hospital")
+	clinic.visuals()
+	if trace: trace.mark("visuals/clinic")
+	pizza.visuals()
+	if trace: trace.mark("visuals/pizza")
+	camp.visuals()
+	if trace: trace.mark("visuals/camp")
+	reinforcement.visuals()
+	if trace: trace.mark("visuals/reinforcement")
+	night.visuals()
+	if trace: trace.mark("visuals/night")
+	group_visit.visuals(delta)
+	if trace: trace.mark("visuals/group_visit")
+	preparation.visuals()
+	if trace: trace.mark("visuals/preparation")
+	intrusion.visuals(delta)
+	if trace: trace.mark("visuals/intrusion")
+	lure.visuals()
+	if trace: trace.mark("visuals/lure")
+	tv.visuals()
+	if trace: trace.mark("visuals/tv")
+	siege.visuals()
+	if trace: trace.mark("visuals/siege")
+	underground.visuals()
+	if trace: trace.mark("visuals/underground")
+	refuge.visuals()
+	if trace: trace.mark("visuals/refuge")
+	refuge_radio.visuals()
+	if trace: trace.mark("visuals/refuge_radio")
+	false_platform.visuals()
+	if trace: trace.mark("visuals/false_platform")
+	hatch_struggle.visuals()
+	if trace: trace.mark("visuals/hatch_struggle")
+	medical_care.visuals()
+	if trace: trace.mark("visuals/medical_care")
+	media.visuals()
+	if trace: trace.mark("visuals/media")
+	wound_visuals.visuals()
+	if trace: trace.mark("visuals/wound_visuals")
+	evacuation.visuals(delta)
+	if trace: trace.mark("visuals/evacuation")
+	var cargo=world.get("cargo",{})
+	if not cargo.is_empty():
+		if not is_instance_valid(parcel):
+			parcel=preload("res://scripts/asset_library.gd").new().instantiate("district/CopyPaperBox"); root.add_child(parcel)
+			var lib=preload("res://scripts/asset_library.gd").new(); var b=lib.bounds(parcel)
+			parcel.scale*=.5/maxf(.01,b.size.x)
+			moving_parcel=Area3D.new(); moving_parcel.name="ParcelPickup"; moving_parcel.collision_layer=4; moving_parcel.collision_mask=0; root.add_child(moving_parcel)
+			moving_parcel.set_meta("campaign_target","five_cargo"); moving_parcel.set_meta("title","张阿姨的包裹 / 接手")
+			var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.65,.55,.55); moving_parcel.add_child(shape); c.targets.five_cargo=moving_parcel
+		var at=Vector3(cargo.position[0],cargo.position[1],cargo.position[2])
+		if cargo.get("stored",false): at=station_target("parcel_shelf").global_position-c.ORIGIN
+		var owner=c.game.players.get(int(cargo.holder))
+		parcel.visible=not is_instance_valid(owner) or owner.inventory.equipped=="parcel"
+		if is_instance_valid(owner):
+			at=owner.position-c.ORIGIN+Vector3(0,.8,0)+Vector3(0,0,-.65).rotated(Vector3.UP,owner.yaw); parcel.rotation.y=owner.yaw
+		parcel.position=at; moving_parcel.position=at
+		var dropped=int(cargo.holder)==0 and not cargo.get("stored",false)
+		moving_parcel.collision_layer=4 if dropped else 0
+		# A dropped package is 15 cm above the floor, not at a standing
+		# interaction height. Project the navigation goal onto the same level.
+		if dropped: moving_parcel.set_meta("approach",at-Vector3.UP*.15)
+
+func speaker(event: String) -> String:
+	if event=="D1-01": return "周师傅 · 103"
+	if event in ["D1-02","D1-03"]: return "张阿姨？"
+	if event=="D1-04": return "社区值班员"
+	if event=="D1-05": return "便利店 · 许店长"
+	if event=="D2-01": return "配送核验"
+	if event=="D2-02": return "洗衣房 · 管理员"
+	if event=="D2-03": return "加油站 · 值班员"
+	if event=="D2-04": return "周师傅 · 电话指导"
+	if event=="D3-01": return "医院后勤与独立回拨"
+	if event=="D3-02": return "林护士 · 社区医院"
+	return "现场记录"
+
+func dialogue(event: String,task: String) -> String:
+	if event=="D2-02": return laundry.dialogue(task)
+	if event=="D2-03": return fuel.dialogue(task)
+	if event=="D2-04": return alley.dialogue(task)
+	if event=="D3-01": return hospital.dialogue(task)
+	if event=="D3-02": return clinic.dialogue(task)
+	if event=="D3-03": return pizza.dialogue(task)
+	if event=="D3-04": return camp.dialogue(task)
+	if event=="D3-05": return reinforcement.dialogue(task)
+	if event=="D3-06": return night.dialogue(task)
+	if event=="D4-01": return group_visit.dialogue(task)
+	if event=="D4-02": return preparation.dialogue(task)
+	if event=="D4-04": return lure.recovery.dialogue(task)
+	var codes=c.model.data.five_day.codes
+	match event+"/"+task:
+		"D1-01/ask": return "家里有人吧？修网的，老周。住一〇三那个。物业说你这儿连不上。"
+		"D1-01/slip": return "看得清吗？底下，"+codes.repair+"。你要打电话问，就问，我等着。"
+		"D1-01/callback": return "物业原登记号码：今天有这张维修单，尾号"+codes.repair+"，周师傅上门检查 House 网络。"
+		"D1-01/pliers": return "钳子已交给周师傅，接头重新卡牢。"
+		"D1-01/network": return "行了。有事再找我。"
+		"D1-02/sms": return "张阿姨：在家吗？帮阿姨拿个快递，我还在城西，今天回不去了。\n取件码 "+codes.parcel+"。\n先放你家啊，别搁我门口。谢谢啦。"
+		"D1-02/parcel": return "快递员：取件码对，101面单。箱子有点大，你用两只手抱好。"
+		"D1-02/question": return "回来了呀。来，阿姨给你开门。拿回来啦？放我家，进来喝杯茶，歇会儿。"
+		"D1-02/excuse": return "有什么急事？喝口水再走……那你一会儿过来啊。"
+		"D1-02/private_call": return "原通讯录拨通。电话里的张阿姨：拿到了？先放你那儿啊，我今天肯定回不来。面前的人没有接听。"
+		"D1-03/ask": return "是我。你拿回来那个快递，给我吧。我都过来了。开一下门，就拿个东西。"
+		"D1-03/measure":
+			var dimensions=c.model.data.five_day.world.window.measurement
+			return "窗框实测 %s × %s 米，已保存到玻璃订单。应急板今晚保留，等新玻璃安装后拆除。"%dimensions
+		"D1-04/incoming": return "喂，张阿姨让你帮忙拿快递，是吧？我是社区值班的。家里人都在吧？有没有伤着？你用原来存的那个号，挂了打过来，今天我值班。"
+		"D1-04/callback": return "张阿姨还在城西。那边有她的登记，我刚跟她通完电话，人没回来。没有摄像头的话装两个吧，一个照门口，一个照侧边窗户。"
+		"D1-04/checkout": return "首单已支付，单号尾号 "+codes.order+"。新住户首单免费送到门口；次日早上送达，仍需核对包装和原站点记录。"
+		"D1-05/flashlight": return "电池装好了，你按一下。"
+		"D1-05/bag": return "门外：老板，手电坏的，给我换一个。\n灯光照清了他手里的两节散装电池，没有手电筒。"
+		"D1-05/receipt": return "许店长翻过收银记录：今天只卖了一支手电，就是刚给你的这一支。电池单独卖过两节。"
+		"D1-05/refuse": return "许店长隔着玻璃：你先把东西举高。\n门外的人看向你，随后离开窗前，沿街走远。"
+		"D1-05/paper_map": return "认得回去的路吧？这个拿着。纸质街区简图已放入随身记录，手机没电也能看。"
+		"D2-01/ask": return "快递。开下门。摄像头，两个。"+("还有块玻璃，都这儿了。" if c.model.data.five_day.order.glass else "都这儿了。")
+		"D2-01/label": return "旧食品面单：速冻披萨。\n门外：箱子是借的。隔着门哪看得清，你开一下。"
+		"D2-01/station": return "到你门口了？不对吧，送件的刚走。你那件是个灰纸箱，尾号 "+codes.order+"。你再看看。"
+		"D2-01/real_label": return "灰纸箱 · House · 尾号 "+codes.order+"。包装、单号与原站点记录一致。"
+		"D2-01/receive": return "配送箱已收好，摄像头与订购物资已入库。"
+	return ""

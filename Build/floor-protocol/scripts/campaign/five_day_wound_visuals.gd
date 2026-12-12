@@ -1,0 +1,444 @@
+extends RefCounted
+## Presentation only. Injury identity and dressing consumption remain host owned.
+const Motion=preload("res://scripts/actor_motion.gd")
+const Identity=preload("res://scripts/campaign/five_day_care_identity.gd")
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+var grip: Node3D
+var forearm: Node3D
+var dressing: Node3D
+var view_light: OmniLight3D
+# Use the player's imported Skin and the existing right-arm extraction. Only
+# this first-person pose is separate; the original actor is not re-posed.
+var patient_arm: Node3D
+var view_rig: Skeleton3D
+var view_solver: SkeletonModifier3D
+var source_rig: Skeleton3D
+var meshes := []
+var bend_bones := []
+var pad_profiles := {}
+var local_cloth: MeshInstance3D
+var local_pad: MeshInstance3D
+var local_layers := false
+var skin_mark: StandardMaterial3D
+var original_mark: Mesh
+var original_mark_material: Material
+var thumb_joints := []
+const HAND_ROLL=.17
+const Layers=preload("res://scripts/render_layers.gd")
+var lit_bottle: Node3D
+var bottle_box: AABB
+var bottle_layers := {}
+var bottle_contact := Vector3.ZERO
+const DRESS_SECONDS=6.0
+var last_progress=-1.0
+var dress_stamp=-1000.0
+func setup(world):
+	_world=weakref(world)
+	grip=w.Assets.instantiate("hatch_grip"); w.root.add_child(grip)
+	forearm=w.Assets.instantiate("injury_forearm"); w.root.add_child(forearm)
+	dressing=w.Assets.instantiate("forearm_dressing"); w.root.add_child(dressing)
+	original_mark=forearm.get_node("Wound").mesh
+	original_mark_material=forearm.get_node("Wound").material_override
+	# The close-up injury shares the first-person layer, but remains in this
+	# world rather than the equipment viewport's separately lit world.
+	view_light=OmniLight3D.new(); w.root.add_child(view_light)
+	view_light.light_color=Color("e4e3c7"); view_light.light_energy=.85
+	view_light.omni_range=.85; view_light.shadow_enabled=false; view_light.light_cull_mask=2
+	view_light.hide()
+	grip.hide(); forearm.hide(); dressing.hide()
+func first_person_layers(local: bool):
+	local_layers=local
+	for object in [grip,forearm,dressing]:
+		for mesh in object.find_children("*","MeshInstance3D",true,false):
+			preload("res://scripts/render_layers.gd").set_mask(mesh,2 if local else 1)
+			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if local else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+func locomotion(p,normal: String) -> String:
+	if w==null or w.c==null: return normal
+	var f=w.c.public.get("five_day",{}); var injury=f.get("injury",{})
+	if injury.is_empty(): return normal
+	var hurt=int(injury.get("actor",0))==p.peer_id
+	var hold=f.get("holds",{}).get("dress",{})
+	if f.get("event","")=="D5-07" and float(hold.get("progress",0))>0 and Time.get_ticks_msec()/1000.0-dress_stamp<.4 and not injury.get("treated",false):
+		if hurt: return "bandage_patient"
+		if int(hold.get("actor",0))==p.peer_id: return "bandage_helper"
+	if hurt and normal=="idle" and not injury.get("treated",false): return "injured_guard"
+	return normal
+func arm_transform(p) -> Transform3D:
+	var rig=p.avatar.skeleton
+	if rig:
+		for i in rig.get_bone_count():
+			if Motion.tag(rig.get_bone_name(i))!="right_forearm": continue
+			var joint=rig.global_transform*rig.get_bone_global_pose(i)
+			var end=joint.origin+p.avatar.global_basis.orthonormalized()*Vector3(0,.10,.06)
+			for child in rig.get_bone_children(i):
+				if Motion.tag(rig.get_bone_name(child))=="right_hand": end=(rig.global_transform*rig.get_bone_global_pose(child)).origin; break
+			return Transform3D(Basis(Quaternion(Vector3.UP,(end-joint.origin).normalized())),joint.origin.lerp(end,.65))
+	return Transform3D(p.avatar.global_basis.orthonormalized(),p.global_position+Vector3(.25,.9,.2))
+func build_patient_arm(p) -> bool:
+	if is_instance_valid(patient_arm):
+		patient_arm.hide()
+		patient_arm.queue_free()
+	patient_arm=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear()
+	var equipment=p.equipment
+	source_rig=equipment.rig if is_instance_valid(equipment) else null
+	if not is_instance_valid(source_rig) or not equipment.chains.has("right") or not equipment.palms.has("right"): return false
+	var chain=equipment.chains.right
+	patient_arm=Node3D.new(); patient_arm.name="InjuryOriginalRightArm"; w.root.add_child(patient_arm); patient_arm.hide()
+	view_rig=Skeleton3D.new(); patient_arm.add_child(view_rig)
+	for bone in source_rig.get_bone_count():
+		view_rig.add_bone(source_rig.get_bone_name(bone))
+		view_rig.set_bone_parent(bone,source_rig.get_bone_parent(bone))
+		view_rig.set_bone_rest(bone,source_rig.get_bone_rest(bone))
+	view_rig.reset_bone_poses()
+	view_solver=equipment.get_script().new(); view_rig.add_child(view_solver)
+	view_solver.active=false; view_solver.process_mode=Node.PROCESS_MODE_DISABLED
+	view_solver.rig=view_rig; view_solver.actor=p.camera; view_solver.chains={"right":chain}
+	view_solver.palms={"right":equipment.palms.right}
+	for key in ["arm","forearm","hand"]: bend_bones.append(chain[key])
+	for finger in equipment.palms.right.fingers: bend_bones.append(finger[0])
+	for bone in view_rig.get_bone_count():
+		# The imported PSX thumb is separate from its grouped four-finger
+		# mesh. Let it curl toward the palm rather than sticking out at rest.
+		var label:=view_rig.get_bone_name(bone).to_lower()
+		if not ("righthandthumb1" in label or "righthandthumb2" in label): continue
+		thumb_joints.append(bone); bend_bones.append(bone)
+	for source in p.avatar.model.find_children("*","MeshInstance3D",true,false):
+		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=source_rig: continue
+		var extracted=equipment.build_well_arm_mesh(source)
+		if extracted.mesh.get_surface_count()==0: continue
+		var copy=MeshInstance3D.new(); patient_arm.add_child(copy)
+		copy.mesh=extracted.mesh; copy.skin=source.skin; copy.skeleton=copy.get_path_to(view_rig)
+		copy.layers=2; copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; copy.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+		meshes.append({"copy":copy,"source":weakref(source)})
+	return not meshes.is_empty()
+
+func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null) -> Transform3D:
+	var eye: Transform3D=p.camera.global_transform
+	var equipment=p.equipment
+	var chain=equipment.chains.right; var anatomy=equipment.palms.right
+	var arm: int=chain.arm; var elbow: int=chain.forearm; var hand: int=chain.hand
+	var avatar_frame: Transform3D=p.avatar.global_transform.affine_inverse()*source_rig.global_transform
+	view_rig.global_transform=eye*Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)*avatar_frame
+	# The off-screen right shoulder holds the upper arm. The elbow stays
+	# low and outboard; the original wrist, palm and fingers turn inward.
+	for bone in bend_bones: view_rig.reset_bone_pose(bone)
+	var shoulder: Vector3=view_solver.world_pose(arm).origin
+	var raised:=.035 if progress>0.0 and not treated else 0.0
+	var low:=.034 if resting else 0.0
+	var anchor: Vector3=eye*Vector3(.355,-.24,-.17)
+	view_rig.global_position+=anchor-shoulder
+	var wrist: Vector3=eye*Vector3(.215,-.160+raised-low-(.045 if bottle else 0.0),-.52)
+	view_solver.solve("right",wrist)
+	var elbow_at: Vector3=view_solver.world_pose(elbow).origin
+	var wrist_at: Vector3=view_solver.world_pose(hand).origin
+	var axis: Vector3=(wrist_at-elbow_at).normalized()
+	var y: Vector3=(axis+eye.basis*Vector3(-.62,.19,0)).normalized()
+	var top: Vector3=(eye.origin-wrist_at).normalized()
+	var x: Vector3=(Basis(y,HAND_ROLL)*(top-y*top.dot(y))).normalized()
+	# Imported palm frame x points inward. In this pose the back of the
+	# original hand is toward the eyes, the thumb is on the medial side.
+	var hand_frame:=Basis(-x,y,(-x).cross(y)).orthonormalized()
+	if bottle:
+		# Turn the same palm upwards to cradle the real bottle base. The
+		# uninjured scene equipment or a second authored hand is not needed.
+		y=(eye.basis*Vector3(-.83,.08,-.55)).normalized()
+		var support: Vector3=eye.basis*Vector3(.015,.92,.39)
+		var normal: Vector3=(support-y*support.dot(y)).normalized()
+		hand_frame=Basis(normal,y,normal.cross(y)).orthonormalized()
+	view_solver.orient(hand,hand_frame*anatomy.frame.inverse())
+	for i in thumb_joints.size():
+		var bone: int=thumb_joints[i]
+		var rest:=view_rig.get_bone_pose_rotation(bone)
+		view_rig.set_bone_pose_rotation(bone,rest*Quaternion(Vector3.RIGHT,deg_to_rad((-25.0 if i==0 else 11.0) if bottle else (-8.0 if i==0 else 15.0))))
+	for finger in anatomy.fingers:
+		var bone: int=finger[0]
+		var angle: float=([0.0,.12,.29,.19] if bottle else [0.0,.13,.27,.20])[mini(int(finger[1]),3)]
+		view_solver.orient(bone,Basis(-hand_frame.z,angle)*view_solver.world_pose(bone).basis.orthonormalized())
+	for row in meshes:
+		var source: MeshInstance3D=row.source.get_ref()
+		row.copy.global_transform=view_rig.global_transform*(source_rig.global_transform.affine_inverse()*source.global_transform)
+		row.copy.visible=source.visible
+	patient_arm.show()
+	if bottle: bind_bottle(bottle,eye.basis,hand_frame,hand)
+	var point: Vector3=elbow_at.lerp(wrist_at,.52)
+	var toward: Vector3=eye.origin-point
+	var normal: Vector3=(toward-axis*toward.dot(axis)).normalized()
+	return Transform3D(Basis(axis.cross(normal),axis,normal),point)
+
+func held_bottle(f: Dictionary,p) -> Node3D:
+	var row=f.get("world",{}).get("medical_care",{}).get("supplies",{}).get("water",{})
+	if row.get("mode","")!="held" or p.inventory.equipped!="care_water": return null
+	var token:=Identity.token(w.c,p.peer_id)
+	if token.is_empty() or row.get("holder","")!=token: return null
+	var model=w.medical_care.models.get("water")
+	return model if is_instance_valid(model) and model.is_visible_in_tree() else null
+
+func release_bottle():
+	if is_instance_valid(lit_bottle):
+		for mesh in bottle_layers:
+			if is_instance_valid(mesh): Layers.set_mask(mesh,bottle_layers[mesh])
+	lit_bottle=null; bottle_layers.clear()
+
+func bind_bottle(bottle: Node3D,eye: Basis,hand_frame: Basis,hand: int):
+	if bottle!=lit_bottle:
+		release_bottle()
+		lit_bottle=bottle
+		bottle_box=w.medical_care.supplies.mesh_bounds(bottle,bottle.transform.affine_inverse())
+		for mesh in bottle.find_children("*","MeshInstance3D",true,false):
+			bottle_layers[mesh]=mesh.layers; Layers.set_mask(mesh,mesh.layers|2)
+	# Move the one original visible world bottle to the measured surface of
+	# this pose's own palm. Neither its target volume nor its custody changes.
+	var y:=hand_frame.x
+	var z: Vector3=(eye.z-y*eye.z.dot(y)).normalized()
+	var basis:=Basis(y.cross(z),y,z)
+	var scale:=bottle.global_basis.get_scale()
+	var palm: Vector3=view_solver.palm_contact("right",basis,1,1)
+	var contact:=Vector3(bottle_box.get_center().x,bottle_box.position.y,bottle_box.get_center().z)*scale
+	var at: Vector3=view_solver.world_pose(hand).origin
+	bottle_contact=at+basis*(palm+Vector3.UP*.001)
+	bottle.global_transform=Transform3D(basis.scaled_local(scale),bottle_contact-basis*contact)
+
+func sample_skin(pose: Transform3D) -> Dictionary:
+	# Intersect the actual visible Skin with cross planes at the wrap edges.
+	# Cache only the three bedside poses per source rig, never scan per frame.
+	var levels=[-.047,0.0,.047]
+	var cuts: Array=[[],[],[]]
+	var foreground := PackedVector3Array()
+	var inverse=pose.affine_inverse()
+	for row in meshes:
+		var copy: MeshInstance3D=row.copy
+		var binds := []
+		for i in copy.skin.get_bind_count():
+			var bone:=copy.skin.get_bind_bone(i)
+			if bone<0: bone=view_rig.find_bone(copy.skin.get_bind_name(i))
+			binds.append(inverse*copy.global_transform*view_rig.get_bone_global_pose(bone)*copy.skin.get_bind_pose(i) if bone>=0 else Transform3D.IDENTITY)
+		for surface in copy.mesh.get_surface_count():
+			var geo=copy.mesh.surface_get_arrays(surface)
+			var vertices: PackedVector3Array=geo[Mesh.ARRAY_VERTEX]
+			var ids: PackedInt32Array=geo[Mesh.ARRAY_INDEX]
+			var slots: PackedInt32Array=geo[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array=geo[Mesh.ARRAY_WEIGHTS]
+			var stride:=int(slots.size()/vertices.size())
+			var seen := {}
+			for v in ids:
+				if seen.has(v): continue
+				var point:=Vector3.ZERO
+				for i in stride:
+					var j:=v*stride+i
+					if weights[j]>0: point+=(binds[slots[j]]*vertices[v])*weights[j]
+				seen[v]=point
+			for t in range(0,ids.size(),3):
+				var a0: Vector3=seen[ids[t]]; var b0: Vector3=seen[ids[t+1]]; var c0: Vector3=seen[ids[t+2]]
+				if minf(a0.y,minf(b0.y,c0.y))<.055 and maxf(a0.y,maxf(b0.y,c0.y))>-.031:
+					foreground.append_array(PackedVector3Array([a0,b0,c0]))
+				for edge in 3:
+					var a: Vector3=seen[ids[t+edge]]
+					var b: Vector3=seen[ids[t+(edge+1)%3]]
+					for i in levels.size():
+						var y: float=levels[i]
+						if (a.y<y)==(b.y<y): continue
+						cuts[i].append(a.lerp(b,(y-a.y)/(b.y-a.y)))
+	var profiles := []
+	for cut in cuts:
+		if cut.is_empty(): return {}
+		var box:=AABB(cut[0],Vector3.ZERO)
+		for point in cut: box=box.expand(point)
+		profiles.append(box)
+	return {"sections":profiles,"foreground":foreground}
+
+func create_wound_patch(triangles: PackedVector3Array,center: Vector3) -> ArrayMesh:
+	# Reuse the actual deformed skin triangles directly. The transparent
+	# pigment sits fractionally above the source surface on both renderers,
+	# not on the wraps, equipment or a standalone circular prop.
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var count:=0
+	for i in range(0,triangles.size(),3):
+		var a:=triangles[i]; var b:=triangles[i+1]; var c:=triangles[i+2]
+		var normal: Vector3=(c-a).cross(b-a).normalized()
+		if normal.z<.1: continue
+		if minf(a.x,minf(b.x,c.x))>center.x+.029 or maxf(a.x,maxf(b.x,c.x))<center.x-.029: continue
+		for hit in [a,b,c]:
+			var p: Vector3=hit-center
+			st.set_uv(Vector2(p.x/.055+.5,.5-p.y/.063))
+			st.set_normal(normal)
+			st.add_vertex(p+Vector3(0,0,.0007))
+			count+=1
+	return st.commit() if count>0 else null
+
+func create_cloth(section: Array) -> ArrayMesh:
+	# A continuous fabric cuff follows the measured tapered forearm. Thin
+	# laps change its silhouette, instead of separate hovering torus rings.
+	var st:=SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var rows: Array=[Vector2(-.047,.0005),Vector2(-.044,.002)]
+	for y in [-.029,-.014,.001,.016,.031]:
+		rows.append(Vector2(y-.001,.002)); rows.append(Vector2(y,.0034))
+	rows.append(Vector2(.045,.002)); rows.append(Vector2(.047,.0005))
+	for i in rows.size()-1:
+		for j in 24:
+			for offset in [Vector2i(0,0),Vector2i(1,0),Vector2i(1,1),Vector2i(0,0),Vector2i(1,1),Vector2i(0,1)]:
+				var row: Vector2=rows[i+offset.y]
+				var a:=TAU*float(j+offset.x)/24.0
+				var left: AABB=section[0 if row.x<0 else 1]
+				var right: AABB=section[1 if row.x<0 else 2]
+				var t:=(row.x-left.position.y)/(right.position.y-left.position.y)
+				var center:=left.get_center().lerp(right.get_center(),t)
+				var size:=left.size.lerp(right.size,t)
+				# The source wrist is not perfectly round: leave only a thin
+				# elliptical margin for the actual edges of the PSX skin.
+				var radius:=size*.5+Vector3.ONE*(row.y+.002)
+				st.set_uv(Vector2(float(j+offset.x)/24.0,(row.x+.047)/.094))
+				st.add_vertex(Vector3(center.x+sin(a)*radius.x,row.x,center.z+cos(a)*radius.z))
+	st.generate_normals()
+	return st.commit()
+
+func wound_texture() -> Texture2D:
+	# Uneven low-resolution pressure bruising and broken scab lines in the
+	# original rust-red range, projected into the surface rather than a disk.
+	var pixels:=Image.create(48,48,false,Image.FORMAT_RGBA8)
+	var grazes: Array[Vector2]=[Vector2(-.50,-.27),Vector2(-.17,-.46),Vector2(.18,-.44),Vector2(.49,-.20),Vector2(-.43,.38),Vector2(-.06,.50),Vector2(.36,.41)]
+	for y in 48:
+		for x in 48:
+			var at:=Vector2(x-23.5,y-23.5)/23.5
+			var r:=Vector2(at.x,at.y*1.08).length()
+			var noise:=sin(at.x*31.0+at.y*11.0)*sin(at.y*27.0-at.x*9.0)
+			var haze: float=.42*(1.0-smoothstep(.23,.97,r+noise*.11))
+			var scab:=0.0
+			for point in grazes:
+				var delta:=at-point; delta.x+=delta.y*.35
+				var shape:=Vector2(delta.x*1.9,delta.y).length()+noise*.018
+				scab=maxf(scab,1.0-smoothstep(.045,.134,shape))
+			var color:=Color("775044").lerp(Color("502822"),scab)
+			color.a=maxf(haze,.80*scab)
+			pixels.set_pixel(x,y,color)
+	return ImageTexture.create_from_image(pixels)
+
+func local_dressing(pose: Transform3D,mode: String,progress: float,treated: bool):
+	var wound:=forearm.get_node("Wound") as MeshInstance3D
+	if not pad_profiles.has(mode):
+		var profile=sample_skin(pose)
+		if profile.is_empty(): return
+		var sections: Array=profile.sections
+		var box: AABB=sections[1]
+		var back: AABB=sections[0]; var front: AABB=sections[2]
+		var center:=Vector3(box.get_center().x,.009,box.end.z)
+		pad_profiles[mode]={"cloth":create_cloth(sections),"bite":create_wound_patch(profile.foreground,center),"center":box.get_center(),"edge":box.end.z,"width":box.size.x,"tilt":atan2(front.end.z-back.end.z,.094)}
+	if not is_instance_valid(local_cloth):
+		local_cloth=MeshInstance3D.new(); local_cloth.name="FittedCloth"; dressing.add_child(local_cloth)
+		var cloth:=ShaderMaterial.new(); cloth.shader=Shader.new()
+		cloth.shader.code="""shader_type spatial;
+render_mode cull_disabled;
+uniform float wound_coverage = 1.0;
+uniform vec4 tint : source_color = vec4(0.765,0.737,0.635,1.0);
+void fragment() {
+	if (UV.y > wound_coverage) { discard; }
+	ALBEDO = tint.rgb * (0.97 + sin(UV.x*147.0)*sin(UV.y*214.0)*0.03);
+	ROUGHNESS = 0.97;
+}
+"""
+		local_cloth.material_override=cloth
+		local_pad=dressing.get_node("SealedPad").duplicate() as MeshInstance3D
+		local_pad.name="FittedPad"; dressing.add_child(local_pad)
+		first_person_layers(true)
+	var fit=pad_profiles[mode]
+	local_cloth.mesh=fit.cloth
+	local_pad.position=Vector3(fit.center.x,0,fit.edge+.007)
+	local_pad.rotation.x=fit.tilt
+	local_pad.scale=Vector3(clampf(fit.width/.065,.48,1.0),.92,.45)
+	for i in 6: dressing.get_node("Wrap"+str(i)).hide()
+	dressing.get_node("SealedPad").hide()
+	local_cloth.show(); local_pad.visible=treated
+	if not is_instance_valid(skin_mark):
+		skin_mark=StandardMaterial3D.new(); skin_mark.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+		skin_mark.albedo_texture=wound_texture(); skin_mark.texture_repeat=false; skin_mark.roughness=.94
+		skin_mark.cull_mode=BaseMaterial3D.CULL_DISABLED
+	wound.mesh=fit.bite; wound.material_override=skin_mark
+	wound.position=Vector3(fit.center.x,.009,fit.edge); wound.scale=Vector3.ONE
+	if treated or progress>0:
+		dressing.show(); dressing.global_transform=pose
+		var coverage:=1.0 if treated else clampf(progress,.08,1)
+		dressing.scale=Vector3(1,coverage,1)
+		# Reveal the proximal wraps in order, without shrinking the fitted
+		# contour into the skin. The unwrapped bite remains visible mid-hold.
+		local_cloth.scale.y=1.0/coverage
+		local_cloth.material_override.set_shader_parameter("wound_coverage",coverage)
+
+func original_dressing():
+	for i in 6: dressing.get_node("Wrap"+str(i)).show()
+	dressing.get_node("SealedPad").show()
+	if is_instance_valid(local_cloth): local_cloth.hide(); local_pad.hide()
+	var wound:=forearm.get_node("Wound") as MeshInstance3D
+	wound.mesh=original_mark; wound.material_override=original_mark_material; wound.position=Vector3(0,.05,.044); wound.scale=Vector3(.9,.35,.1)
+
+func visuals():
+	if not is_instance_valid(grip): return
+	grip.hide(); forearm.hide(); dressing.hide(); view_light.hide()
+	if is_instance_valid(patient_arm): patient_arm.hide()
+	var f=w.c.public.get("five_day",{}); var injury=f.get("injury",{}); var p=w.c.game.players.get(int(injury.get("actor",0)))
+	if not is_instance_valid(p) or injury.is_empty(): release_bottle(); return
+	var trapped=f.get("event","")=="D5-06" and f.get("world",{}).get("hatch_struggle",{}).get("grabbed",false)
+	var bedside=f.get("event","")=="D5-07"
+	var treated: bool=injury.get("treated",false)
+	if p.local and not trapped and not bedside: release_bottle(); return
+	var local_view: bool=p.local and (not bedside or (p.get_viewport().get_camera_3d()==p.camera and not p.dev_third_person))
+	if p.local and not local_view and not p.avatar.is_visible_in_tree(): return
+	var progress=float(f.get("holds",{}).get("dress",{}).get("progress",0))/DRESS_SECONDS
+	if progress!=last_progress:
+		last_progress=progress; dress_stamp=Time.get_ticks_msec()/1000.0
+	var pose: Transform3D
+	var resting:=false
+	var bottle: Node3D
+	if local_view:
+		if not local_layers: first_person_layers(true)
+		if bedside:
+			if p.hidden or p.captured or p.downed or p.traversing: release_bottle(); return
+			if w.c.panel.visible or p.inventory.bag_open or p.monitor: release_bottle(); return
+			var phone=w.c.handbook.phone.camera_app
+			if is_instance_valid(phone) and phone.live: release_bottle(); return
+			# These unchanged props occupy the lower-right grip. Lower the
+			# protected arm out of that slot, rather than rendering a second
+			# presentation through the phone body or flashlight barrel.
+			if treated and p.arm_motion.overlay.visible:
+				var item=p.held_item.current
+				var model=p.held_light if item=="flashlight" else p.arm_motion.item_models.get(item)
+				if item in ["phone","flashlight","powerbank"] and is_instance_valid(model) and model.is_visible_in_tree(): release_bottle(); return
+			if not is_instance_valid(p.equipment): return
+			if not is_instance_valid(patient_arm) or source_rig!=p.equipment.rig:
+				if not build_patient_arm(p): return
+			if meshes.is_empty(): return
+			resting=f.get("world",{}).get("medical_care",{}).get("rotation",{}).get("active",false)
+			bottle=held_bottle(f,p) if treated else null
+			if not bottle: release_bottle()
+			pose=patient_arm_pose(p,progress,treated,resting,bottle)
+			view_light.light_energy=.33
+			view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29))
+		else:
+			# The separate hatch-contact choreography retains its original pose.
+			pose=p.camera.global_transform*Transform3D(Basis(Quaternion(Vector3.UP,Vector3(-.8,.35,-.45).normalized())),Vector3(.16,-.16,-.52))
+			view_light.light_energy=.85
+			view_light.global_position=p.camera.to_global(Vector3(.08,-.03,-.18))
+		view_light.show()
+		forearm.show(); forearm.global_transform=pose
+		for part in ["Sleeve","Forearm","Hand"]: forearm.get_node(part).visible=not bedside
+		forearm.get_node("Wound").visible=not treated
+	else:
+		release_bottle()
+		if local_layers: first_person_layers(false)
+		pose=arm_transform(p)
+	if local_view and bedside:
+		local_dressing(pose,"water" if bottle else "rest" if resting else "treat" if progress>0 and not treated else "guard",progress,treated)
+		return
+	original_dressing()
+	if trapped:
+		grip.show(); grip.global_transform=pose; grip.global_position+=pose.basis*Vector3(0,.015,0)
+	if treated or progress>0:
+		dressing.show(); dressing.global_transform=pose; dressing.scale=Vector3(1,1 if treated else clampf(progress,.08,1),1)
+
+func restore():
+	release_bottle()
+	grip=null; forearm=null; dressing=null; view_light=null
+	patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; local_pad=null; local_layers=false; skin_mark=null; original_mark=null; original_mark_material=null
+	last_progress=-1.0; dress_stamp=-1000.0

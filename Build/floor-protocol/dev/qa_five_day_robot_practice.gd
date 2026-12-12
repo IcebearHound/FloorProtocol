@@ -1,0 +1,166 @@
+extends "res://dev/qa_five_day_world.gd"
+var bot
+func walk_to(at: Vector3):
+	var p=game.local_player; var goal=c.ORIGIN+preload("res://scripts/campaign/campaign_space.gd").point(c,"A02",at)
+	for i in 450:
+		var direction=goal-p.global_position; direction.y=0
+		if direction.length()<.15: break
+		p.velocity=direction.normalized()*minf(2.85,direction.length()*60)+Vector3.DOWN*(.5 if p.is_on_floor() else 6)
+		p.move_with_steps(1.0/60); await step()
+	check(Vector2(p.position.x-goal.x,p.position.z-goal.z).length()<.18,"player physically walks downstairs route "+str(at))
+	if Vector2(p.position.x-goal.x,p.position.z-goal.z).length()>=.18:
+		print("PLAYER_STUCK ",p.position-c.ORIGIN)
+		for i in p.get_slide_collision_count(): print("PLAYER_HIT ",p.get_slide_collision(i).get_collider().get_path())
+func drive_to(at: Vector3):
+	game.pointer.focused=true
+	if not c.spiderbot.controls(1): c.spiderbot.transact(1,"connect","")
+	for i in 650:
+		var toward=at-bot.position; toward.y=0
+		if toward.length()<.12: break
+		bot.rotation.y=atan2(-toward.x,-toward.z)
+		game.pointer.focused=true; c.spiderbot.send_clock=999
+		c.spiderbot.submit(1,Vector3(0,-minf(1,toward.length()/.026),0)); c.spiderbot.tick(1.0/60)
+		await step()
+	check(Vector2(bot.position.x,bot.position.z).distance_to(Vector2(at.x,at.z))<.16,"native controlled robot reaches "+str(at)+" actual "+str(bot.position))
+	if Vector2(bot.position.x,bot.position.z).distance_to(Vector2(at.x,at.z))>=.16:
+		for i in bot.get_slide_collision_count(): print("ROBOT_BLOCKER ",bot.get_slide_collision(i).get_collider().get_path())
+	c.spiderbot.submit(1,Vector3.ZERO)
+
+func approach(station: String) -> bool:
+	if station!="fixed_alarm": return await super.approach(station)
+	# Service side of the beacon, as reached on the continuous walking route.
+	var p=game.local_player
+	p.position=c.ORIGIN+preload("res://scripts/campaign/campaign_space.gd").point(c,"A02",Vector3(-11.86,.46,-25.17))
+	p.velocity=Vector3.ZERO
+	await frames()
+	check(c.Reach.accessible(p,c.five_day.station_target(station)),"reachable physical station "+station)
+	return true
+
+func hold_fixture(key: String,station: String):
+	# This test begins after collection. Give custody to the host and aim
+	# the real player at the device so the normal possession/ray guards run.
+	var p=game.local_player
+	var token=c.member_tokens[1]
+	preload("res://scripts/campaign/physical_items.gd").reconcile(c,1)
+	if key=="spiderbot": c.model.data.spiderbot.inventory_holder=token
+	else: preload("res://scripts/campaign/physical_items.gd").bag(c.model.data,token)[key]=1
+	p.inventory.equipped=key
+	var delta=c.five_day.station_target(station).global_position-p.global_position-Vector3.UP*1.64
+	p.yaw=atan2(-delta.x,-delta.z); p.pitch=asin(delta.normalized().y); p.rotation.y=p.yaw; p.camera.rotation=Vector3(p.pitch,0,0)
+	c.public=c.model.public_view()
+	await frames()
+	check(preload("res://scripts/campaign/physical_items.gd").held(c,1,key),"host has the collected device in hand: "+key)
+
+func run():
+	root.unfocusable=true
+	game=preload("res://dev/qa_isolated_game.gd").new(); root.add_child(game); await frames(); c=game.campaign
+	c.model.save_path="user://qa-five-day-robot-practice.json"; c.model.begin_five_day(26140929); c.model.save_game(); await game.campaign_loading.begin(true); await frames()
+	game.set_process(false); game.set_physics_process(false); c.set_process(false); game.local_player.set_physics_process(false)
+	Engine.physics_ticks_per_second=300; Engine.time_scale=5
+	c.model.begin_five_day(26140929); c.State.FiveDay.enter(c.model,"D4-02"); c.public=c.model.public_view(); c.Layout.assign(c); c.public=c.model.public_view(); c.update_stage(); c.paused=false; c.failure=false
+	c.five_day.reset(); await frames(); c.five_day.setup(c); c.public=c.model.public_view()
+	var f=c.model.data.five_day; var practice=c.five_day.preparation.robot; var s=f.world.preparation
+	# Isolated route test: purchases/cameras/power are prerequisite fixtures.
+	for key in ["route","food","water","order","pickup","cameras","power"]: f.done[key]=true
+	f.history.append("D4-01") # Morning visitor already resolved before errands.
+	f.branches.network_repaired=true
+	f.local_order={"status":"received","fulfillment":"community_stock","camera_count":3}
+	for key in c.five_day.preparation.surveillance.required(): c.model.data.cameras[key]={"battery":120.0,"online":true}
+	s.stock_received=true; c.model.data.spiderbot.owned=true; c.model.data.spiderbot.packed=true; c.public=c.model.public_view()
+	# Phone enrollment belongs to day one; this isolated day-four fixture uses
+	# that prerequisite while retaining the native device connection checks.
+	c.handbook.phone.lock.load_profile(); c.handbook.phone.lock.configured=true; c.handbook.phone.lock.unlocked=true
+	c.phone_power.ensure(1)["cellular_seconds"]=0.0
+	s["backup_connected"]=true; s["backup_seconds"]=1200.0
+	# Exercise fixed alarm first: its timer must not satisfy the later bot test.
+	c.model.data.power=0; await approach("fixed_alarm"); await hold_fixture("fixed_alarm","fixed_alarm")
+	for i in 40: c.five_day.transact(1,"five_hold","D4-02/alarm","fixed_alarm"); await step()
+	check(s.alarm_on and s.alarm_energy<100,"fixed alarm actually draws independent energy without mains")
+	for i in 25: await step()
+	var energy=s.alarm_energy
+	for i in 30: await step()
+	check(not s.alarm_on and is_equal_approx(s.alarm_energy,energy),"input release stops sound and battery drain")
+	await perform("alarm"); check(s.alarm_tested and not s.alarm_on,"fixed alarm requires three seconds of actual test")
+	await approach("spider_dock"); await hold_fixture("spiderbot","spider_dock"); c.spiderbot.transact(1,"dock","spider_dock"); bot=c.spiderbot.actor
+	check(not c.model.data.spiderbot.packed,"held unit is deployed through the charger interaction")
+	if c.model.data.spiderbot.packed: print("DOCK_DIAG ",c.notice.text); quit(1); return
+	check(bot.position.distance_to(practice.DOCK)<.1 and c.spiderbot.dock().distance_to(practice.DOCK)<.1,"marker and real deployed chassis use downstairs garage")
+	check(c.map.get_node("Buildings/HouseA/Gameplay/Dock").global_position.distance_to(c.ORIGIN+practice.DOCK)<.1,"rendered native charging cradle moved with marker")
+	game.pointer.focused=true; c.spiderbot.transact(1,"connect",""); c.handbook.open("spiderbot",false)
+	check(c.spiderbot.controls(1),"native authenticated controller connects")
+	check(c.model.data.power==0 and not c.phone_power.online(1) and c.spiderbot.controls(1),"local backup-powered robot connects without mains or a mobile internet package")
+	c.spiderbot.transact(1,"inspect",""); check(not s.get("cargo",false),"cannot collect practice battery from charger remotely")
+	check(not practice.guard("fetch").is_empty(),"cannot confirm return before actual pickup")
+	print("ROBOT_FIXTURE_MAP ",c.home_scene," active=",preload("res://scripts/campaign/campaign_space.gd").active(c)," local=",bot.position," global=",bot.global_position," ground=",bot.grounded()," safe=",bot.safe)
+	await drive_to(practice.FETCH)
+	var batteries=c.model.data.supplies.battery
+	c.spiderbot.transact(999,"inspect",""); check(not s.get("cargo",false),"unconnected peer cannot pick up")
+	c.spiderbot.transact(1,"inspect",""); check(s.get("cargo",false),"native E collects battery at physical item")
+	c.spiderbot.transact(1,"inspect",""); check(c.model.data.supplies.battery==batteries,"pickup is cargo rather than remote inventory grant")
+	practice.packed(); check(not s.cargo and not s.get("bot_alarm",false),"packing recovery immediately returns cargo instead of teleporting delivery")
+	c.spiderbot.transact(1,"inspect",""); check(s.cargo,"reset practice item can be picked up again without losing unique progression")
+	await drive_to(practice.DOCK)
+	for i in 12: game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()
+	check(s.fetch_returned and c.model.data.supplies.battery==batteries+1,"physical return unloads exactly one real battery")
+	check(f.done.has("fetch"),"real robot return completes fetching without a separate task confirmation")
+	c.spiderbot.transact(1,"connect",""); c.handbook.open("spiderbot",false)
+	c.five_day.set_door("garage_front",true)
+	for i in 150: await step()
+	for at in practice.ROUTE: await drive_to(at)
+	check(s.get("route_index",0)==3,"actual garage exit and side yard waypoints reached in order")
+	var power=c.model.data.spiderbot.battery
+	c.spiderbot.transact(1,"alarm","")
+	for i in 60: game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()
+	check(not s.lure_tested and s.bot_alarm,"earlier fixed alarm time cannot complete a one-second bot test")
+	for i in 130: game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()
+	check(s.lure_tested and not s.bot_alarm,"three-second side yard alarm test ends safely")
+	check(c.model.data.spiderbot.battery<power-1,"alarm consumes native robot battery")
+	check(not practice.guard("lure").is_empty(),"cannot finish while bot remains outside")
+	for at in c.five_day.lure.AWAY: await drive_to(at)
+	check(s.get("escape_practiced",false),"full north-side escape route is physically rehearsed")
+	if DisplayServer.get_name()!="headless":
+		var viewport=SubViewport.new(); viewport.size=Vector2i(1280,800); viewport.world_3d=c.map.get_world_3d(); root.add_child(viewport)
+		var camera=Camera3D.new(); viewport.add_child(camera); camera.cull_mask=1048571
+		camera.global_position=c.ORIGIN+c.five_day.lure.AWAY[-1]+Vector3(5,5,6); camera.look_at(bot.global_position); camera.current=true
+		viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; await frames(8); await RenderingServer.frame_post_draw
+		viewport.get_texture().get_image().save_png("res://qa/five-day-lure-north-end.png"); viewport.queue_free()
+	if "--assist" in OS.get_cmdline_user_args():
+		c.spiderbot.transact(1,"inspect","")
+		check(practice.returning(c.model.data.spiderbot),"operator can opt in after reaching the north end")
+		c.spiderbot.submit(1,Vector3.RIGHT)
+		check(not practice.returning(c.model.data.spiderbot),"manual input immediately cancels assistance")
+		c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.transact(1,"inspect","")
+		c.spiderbot.release(1)
+		check(not practice.returning(c.model.data.spiderbot),"lost operator cannot leave the motor running")
+		c.spiderbot.transact(1,"connect",""); c.spiderbot.transact(1,"inspect","")
+		for i in 3600:
+			game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()
+			if not practice.returning(c.model.data.spiderbot): break
+		print("PARKED ",bot.position," crossings=",s.get("return_index",0))
+		check(bot.position.distance_to(practice.DOCK)<.3 and s.get("return_index",0)==practice.return_route().size(),"assistance physically passes every return marker and docks")
+	else:
+		for at in practice.return_route(): await drive_to(at)
+	check(f.done.has("lure"),"full physical return completes rehearsal without a separate task confirmation")
+	var stock_guard=c.five_day.preparation
+	var bread=c.model.data.supplies.get("bread",0); c.model.data.supplies["bread"]=0
+	check(not stock_guard.guard("D4-02","rest",{}).is_empty(),"consumed reserves cannot be bypassed by an earlier completed cache")
+	c.model.data.supplies.bread=bread
+	check(c.model.valid(c.model.data),"practice state and robot inventory validate for saves")
+	var copy=JSON.parse_string(JSON.stringify(s)); check(copy.fetch_returned and copy.lure_tested,"finished practices survive JSON reconstruction")
+	await approach("bath_storage"); check(c.five_day.station_target("bath_storage").global_position.y<2,"story reserve is in ground-floor bathroom")
+	c.close_panel(); c.five_day.set_door("bath_door",true)
+	for i in 150: await step()
+	game.local_player.position=c.ORIGIN+preload("res://scripts/campaign/campaign_space.gd").point(c,"A02",Vector3(-11.9,.57,-25.5))
+	for at in [Vector3(-11.9,.57,-26.1),Vector3(-11.9,.57,-27.1),Vector3(-11.95,.57,-28.5)]: await walk_to(at)
+	check(c.Reach.accessible(game.local_player,c.five_day.station_target("bath_storage")),"walked player reaches actual downstairs stock")
+	if DisplayServer.get_name()!="headless":
+		c.close_panel(); c.five_day.set_door("bath_door",true)
+		for i in 150: await step()
+		var viewport=SubViewport.new(); viewport.size=Vector2i(1280,800); viewport.world_3d=c.map.get_world_3d(); root.add_child(viewport)
+		var camera=Camera3D.new(); camera.cull_mask=1048571; viewport.add_child(camera); camera.current=true; viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+		for shot in [["garage-dock",Vector3(-16,1.8,-20.8),Vector3(-15.7,.6,-25)],["lower-stock",Vector3(-11.8,1.9,-27),Vector3(-11.3,1,-28.5)]]:
+			camera.global_position=c.ORIGIN+shot[1]; camera.look_at(c.ORIGIN+shot[2]); await frames(10); await RenderingServer.frame_post_draw; viewport.get_texture().get_image().save_png("res://qa/five-day-"+shot[0]+".png")
+		viewport.queue_free()
+	FileAccess.open("user://qa-practice-result.json" if "--assist" in OS.get_cmdline_user_args() else "res://qa/five-day-robot-practice.json",FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
+	print("FIVE_DAY_ROBOT_PRACTICE ",checks," checks ",failures.size()," failures")
+	game.return_menu(); game.queue_free(); await frames(); quit(0 if failures.is_empty() else 1)

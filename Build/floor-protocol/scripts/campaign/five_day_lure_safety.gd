@@ -1,0 +1,68 @@
+extends RefCounted
+## Visible humans remain vulnerable; lost robot control must not destroy the tool.
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+	set(value): _world=weakref(value)
+var c
+func setup(world): w=world; c=w.c
+
+func viable(p) -> bool:
+	return is_instance_valid(p) and not p.downed and not p.hidden and not p.captured and not p.traversing
+
+func move(body: CharacterBody3D,state: Dictionary,delta: float) -> bool:
+	var f=c.model.data.five_day; var s=f.world.lure; var now=float(c.model.data.total_time)
+	if f.branches.get("safe_repair_complete",false): return false
+	var target=null; var distance=7.0 if s.source=="none" else 4.0
+	for p in c.game.players.values():
+		if not viable(p) or absf(p.global_position.y-body.global_position.y)>1.5: continue
+		var gap=p.global_position.distance_to(body.global_position)
+		if gap<distance and c.game.clear_line(body.global_position+Vector3.UP*1.1,p.global_position+Vector3.UP*1.1): target=p; distance=gap
+	if target!=null:
+		state["human_target"]=target.peer_id; state["human_token"]=c.member_tokens.get(target.peer_id,"")
+		state["human_until"]=now+2.5
+		var at=target.global_position-c.ORIGIN; state["human_last"]=[at.x,at.y,at.z]
+		if state.phase!="lure_chase":
+			state.phase="lure_chase"; s.heard_lower=false
+			c.send_message(target.peer_id,"它看见你了。退回房内关门，隔断视线；队友可重新启用固定警报协助。")
+	if state.phase!="lure_chase":
+		if now<float(state.get("escape_until",0)): body.moving=false; return true
+		return false
+	var p=c.game.players.get(int(state.get("human_target",0)))
+	if not viable(p) or c.member_tokens.get(int(state.get("human_target",0)),"!")!=state.get("human_token","") or now>float(state.get("human_until",0)):
+		state["human_target"]=0; w.lure.resume_actor(body,state); return false
+	body.precise_steps=true; body.max_step=.38 if body.position.y>1.2 else .48; body.travel_speed=3.5
+	body.avatar.locomotion="run"
+	var at=state.human_last
+	body.travel(c,c.ORIGIN+Vector3(at[0],at[1],at[2]),delta)
+	body.pursuit.present_target(c,body,p,1.45)
+	return true
+
+func tick(delta: float):
+	var f=c.model.data.five_day; var s=f.world.lure; var bot=c.spiderbot.actor; var robot=c.model.data.spiderbot
+	if s.source!="bot" or not is_instance_valid(bot) or f.done.has("signal"): return
+	var now=float(c.model.data.total_time)
+	if not c.spiderbot.sessions.is_empty():
+		s["pilot"]=int(c.spiderbot.sessions.keys()[0]); s["pilot_token"]=c.member_tokens.get(int(s.pilot),""); s["uncontrolled"]=0.0
+	else: s["uncontrolled"]=float(s.get("uncontrolled",0))+delta
+	var pilot=c.game.players.get(int(s.get("pilot",0)))
+	var lost=not viable(pilot) or s.get("pilot_token","!")!=c.member_tokens.get(int(s.get("pilot",0)),"")
+	# Deliberately releasing controls to watch the yard or close doors is
+	# normal solo play. Only loss of the pilot identity, packing or low charge
+	# invokes the fallback; elapsed idle time alone never recalls the threats.
+	var emergency=robot.packed or robot.battery<10 or (lost and float(s.get("uncontrolled",0))>3)
+	if emergency and not f.done.has("close") and float(f.world.preparation.alarm_energy)>0 and bot.position.distance_to(w.preparation.ALARM)<w.preparation.ALARM_RADIUS and w.lure.fixed_audible():
+		w.lure.start_fixed()
+		for task in ["clear","bot","handoff","outside","distance"]: f.done.erase(task)
+		s["recovery_reason"]="controller" if lost else "battery" if robot.battery<10 else "idle"
+		c.send_message(0,"诱导控制中断，备用固定警报接管。机器狗保留原位置与电量；先观察威胁重新聚到楼下，再接手遥控。"); w.commit(); return
+	# A short stagger creates a real driving opportunity before the authored
+	# minimum-distance outcome. No teleport, replacement bot or free battery.
+	if not f.done.has("distance") and now>=float(s.get("escape_cooldown",0)) and f.world.preparation.get("bot_alarm",false):
+		var close=[]
+		for key in w.intrusion.members():
+			if is_instance_valid(w.actors.get(key)) and w.actors[key].global_position.distance_to(bot.global_position)<1.6: close.append(key)
+		if not close.is_empty():
+			for key in close: f.world.actors[key]["escape_until"]=now+3
+			s["escape_cooldown"]=now+12; s["escape_count"]=int(s.get("escape_count",0))+1
+			c.send_message(0,"机载警报使近处来客的脚步短暂停顿。趁空隙沿已探过的北侧通道驶开。","activity")

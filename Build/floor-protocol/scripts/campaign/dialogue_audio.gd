@@ -1,0 +1,162 @@
+extends RefCounted
+## Replicated transcripts drive one positional voice per speaker on every peer.
+## VN presentation stays silent so it cannot duplicate the world voice.
+const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
+const Actor=preload("res://scripts/dialogue/dialogue_actor.gd")
+const Origin=preload("res://scripts/campaign/five_day_speech_origin.gd")
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Pace=preload("res://scripts/dialogue/dialogue_pace.gd")
+var replay=preload("res://scripts/campaign/repair_surveillance_cg.gd").new()
+var c
+var seen=-1
+var voices={}
+var pending: Array[Dictionary]=[]
+var current={}
+var current_voice
+var caption_until=0
+
+func reset():
+	replay.close(); replay.dismissed=false
+	for voice in voices.values():
+		if is_instance_valid(voice): voice.queue_free()
+	voices.clear(); pending.clear(); current={}; current_voice=null
+	caption_until=0; seen=-1
+
+func tick():
+	if c.failure: return
+	replay.c=c; replay.tick()
+	var records=c.public.get("dialogue_log",[])
+	if seen<0: seen=int(c.public.get("dialogue_serial",0)); return
+	for entry in records:
+		if int(entry.get("id",0))<=seen: continue
+		seen=int(entry.id)
+		if Rules.procedural_history(entry): continue
+		# A carried phone belongs to its caller; broadcasts explicitly use id 0.
+		if remote_call(entry) and int(entry.get("actor",0)) not in [0,c.game.multiplayer.get_unique_id()]: continue
+		if not str(entry.get("voice_source","")).is_empty() and not audible(entry): continue
+		enqueue(entry)
+	# The actor's physical attack supersedes her earlier spoken invitation.
+	# Keep the phone call, other speakers, and the original transcript intact.
+	var f: Dictionary=c.public.get("five_day",{})
+	var pursuing=f.get("world",{}).get("actors",{}).get("aunt",{}).get("chasing",false)
+	if f.get("event","")=="D1-02" and (pursuing or f.get("world",{}).get("invitation",{}).get("contact_phase","") in ["holding","released"]):
+		if not pending.is_empty(): pending=pending.filter(func(row):return not entrance_invitation(row))
+		if entrance_invitation(current): interrupt_presentation()
+	update_origin()
+	if not current.is_empty():
+		if is_instance_valid(current_voice) and current_voice.active: return
+		if Time.get_ticks_msec()<caption_until: return
+		current={}; current_voice=null
+	# The first morning transcript can arrive one frame before the sleep camera lets go.
+	if not pending.is_empty() and pending[0].get("station","")=="safe_wake" and c.life_view.sleeping: return
+	if not pending.is_empty(): play(pending.pop_front())
+
+func local_intake_line(entry: Dictionary) -> bool:
+	return int(entry.get("actor",0))==c.game.multiplayer.get_unique_id() and str(entry.get("station","")) in ["register","medical","meal"]
+
+func entrance_invitation(entry: Dictionary) -> bool:
+	return entry.get("voice_source","")=="actor" and entry.get("source_key","")=="aunt" and entry.get("station","")=="five_aunt"
+
+func interrupt_presentation():
+	if is_instance_valid(current_voice): current_voice.stop()
+	var box=c.actions.textbox
+	if is_instance_valid(box) and str(box.identity)==str(current.get("id",0)) and c.actions.talking.is_empty():
+		box.hide(); c.actions.transcript_until=0
+	current={}; current_voice=null; caption_until=0
+
+func enqueue(entry: Dictionary):
+	if entry.get("station","")=="safe_wake":
+		# The PA and counter conversations belong to yesterday. Their transcripts remain available.
+		pending.clear()
+		if not current.is_empty(): interrupt_presentation()
+	# Starting service at another counter interrupts only this patient's old
+	# counter speech. Accepted history, work, other patients and choices stay.
+	if c.public.get("stage","")=="intake" and c.map_kind=="intake" and local_intake_line(entry):
+		pending=pending.filter(func(row): return not local_intake_line(row) or row.get("station","")==entry.station)
+		if local_intake_line(current) and current.get("station","")!=entry.station:
+			interrupt_presentation()
+	pending.append(entry.duplicate(true))
+
+func update_origin():
+	if current.is_empty() or not is_instance_valid(current_voice) or not current.has("voice_source"): return
+	var origin=Origin.resolve(c,current)
+	if not origin.get("available",false):
+		current_voice.stop(); caption_until=0; return
+	if not origin.get("remote",false):
+		if not audible(current): current_voice.stop(); caption_until=0; return
+		current_voice.player.global_position=origin.at
+
+func audible(entry: Dictionary) -> bool:
+	var origin=Origin.resolve(c,entry)
+	if not origin.get("available",false): return int(entry.get("actor",0))==c.game.multiplayer.get_unique_id()
+	if origin.get("remote",false): return int(entry.get("actor",0)) in [0,c.game.multiplayer.get_unique_id()]
+	var listener=c.game.players.get(c.game.multiplayer.get_unique_id())
+	if not is_instance_valid(listener): return false
+	var camera=listener.get("camera")
+	var at=camera.global_position if is_instance_valid(camera) else listener.global_position+Vector3.UP*1.6
+	return at.distance_to(origin.at)<=18.0
+
+func remote_call(entry: Dictionary) -> bool:
+	var source=str(entry.get("voice_source",""))
+	if not source.is_empty(): return source=="phone"
+	return c.Layout.base_key(str(entry.get("station","")))=="phone" or "电话" in str(entry.get("speaker","")) or "回拨" in str(entry.get("speaker",""))
+
+func play(entry: Dictionary):
+	if Rules.procedural_history(entry): return
+	current=entry
+	caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length())
+	var explicit=not str(entry.get("voice_source","")).is_empty()
+	var wake=entry.get("station","")=="safe_wake" and int(entry.get("actor",-1))==0
+	var captioned=wake or int(entry.get("actor",0))==c.game.multiplayer.get_unique_id() or explicit and audible(entry)
+	if captioned:
+		c.actions.transcript(entry)
+		if c.actions.transcript_until>0: c.actions.transcript_until=caption_until
+		var box=c.actions.textbox
+		if is_instance_valid(box) and box.is_visible_in_tree() and str(box.identity)==str(entry.id):
+			if not box.hints.text.contains("Backspace"):
+				box.hints.text+=(" · " if not box.hints.text.is_empty() else "")+"Backspace 跳过对白"; box.hints.show()
+			c.services.notifications.services=c.services
+			c.services.notifications.dialogue_started(entry)
+	var origin=Origin.resolve(c,entry) if explicit else {}
+	if explicit and not origin.get("available",false): return
+	var station=str(entry.get("station",""))
+	if not explicit and station.is_empty():
+		for key in c.targets:
+			if c.State.Voice.speaker(c.Layout.base_key(key))==str(entry.speaker): station=key; break
+	var actor=Actor.for_station(c,station) if not explicit else null
+	var remote=bool(origin.get("remote",false)) if explicit else remote_call(entry)
+	if not explicit and not is_instance_valid(actor) and not remote: return
+	var tag=str(entry.speaker)+("/phone" if remote else "/world")+"/"+str(entry.get("source_key",""))
+	var voice=voices.get(tag)
+	if not is_instance_valid(voice):
+		voice=Voice.new(); voice.positional=not remote
+		if explicit and not remote: voice.voice_position=origin.at
+		elif is_instance_valid(actor): voice.voice_position=Actor.eye(actor); voice.emitter=weakref(actor)
+		c.add_child(voice); voices[tag]=voice
+	elif explicit:
+		voice.emitter=null
+		if not remote: voice.player.global_position=origin.at
+	elif is_instance_valid(actor): voice.emitter=weakref(actor); voice.player.global_position=Actor.eye(actor)
+	current_voice=voice
+	if voice.play_line(str(entry.speaker),str(entry.text)):
+		var clip=Voice.lookup(str(entry.speaker),str(entry.text))
+		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),float(clip.get("seconds",0)))
+	if captioned and c.actions.transcript_until>0:
+		c.actions.transcript_until=caption_until
+	replay.c=c; replay.on_line(entry,captioned)
+
+func skip_current(entry_id: int) -> bool:
+	if current.is_empty() or int(current.get("id",0))!=entry_id: return false
+	var call_line=not str(current.get("community_call","")).is_empty() and int(current.get("actor",0))==c.game.multiplayer.get_unique_id()
+	if is_instance_valid(current_voice): current_voice.stop()
+	var box=c.actions.textbox
+	if is_instance_valid(box) and str(box.identity)==str(entry_id):
+		box.complete()
+		if c.actions.talking.is_empty():
+			box.hide(); c.actions.transcript_until=0
+	# Ordinary dialogue skips presentation. A marked call line additionally
+	# asks its authority to advance this exact serial, never an entire task.
+	current={}; current_voice=null; caption_until=0
+	if call_line: c.request("five_call_skip",str(entry_id),"phone")
+	tick()
+	return true

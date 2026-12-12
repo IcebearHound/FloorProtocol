@@ -1,0 +1,423 @@
+extends RefCounted
+const Space=preload("res://scripts/campaign/campaign_space.gd")
+const BPFace=preload("res://scripts/campaign/five_day_bp_face.gd")
+const StatusPanel=preload("res://scripts/campaign/five_day_well_status_panel.gd")
+## Four physical maintenance stages share the lift's identity-bound operator.
+const BINDINGS={"well_plate":"five_well_plate","well_module":"five_well_module","well_mark":"five_well_mark","well_crank":"five_well_crank","well_rubbing":"five_well_rubbing"}
+var BENCH:
+	get: return Space.point(c,"well",Vector3(-18.6,-9.305532,-25.35))
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+var c
+var props: Node3D
+var plate: Label3D
+var status: StatusPanel
+var lever: Node3D
+var wheel: Node3D
+var paper: Node3D
+var paper_text: Label3D
+var slots=[]
+var module_visuals=[]
+var module_rest=[]
+var module_socket: Node3D
+var shown_module=0
+var shown_owner=0
+var pickup_started=0
+var pickup_from=Transform3D.IDENTITY
+var module_work_from=Transform3D.IDENTITY
+var module_work_contact=Vector3.ZERO
+var module_work_active=false
+var pickup_contact=Vector3.ZERO
+var pickup_hand_from=Vector3.ZERO
+var pickup_contact_ready=false
+var pickup_attached=false
+var pickup_lift_started=0
+const BENCH_APPROACH_Z=-.62
+const PICKUP_REACH_MSEC=300.0
+const PICKUP_LIFT_MSEC=550.0
+const CONTACT_DISTANCE=.018
+const SEAT_DISTANCE=.025
+const CONTACT_ANGLE=.08
+
+static func expected(data: Dictionary) -> int: return int(str(data.five_day.codes.section).trim_prefix("M-"))%3+1
+func state() -> Dictionary: return c.model.data.five_day.world.get("well_repair",{})
+
+func label(text: String,at: Vector3,pixel: float=.0025) -> Label3D:
+	var node=Label3D.new(); props.add_child(node); node.position=at; node.text=text; node.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); node.font_size=24; node.pixel_size=pixel; node.rotation.y=PI; node.outline_size=3; return node
+
+func asset(key: String,size: Vector3,at: Vector3,yaw: float=0,parent: Node3D=null):
+	var model=preload("res://scripts/asset_library.gd").new().instantiate(key); props.add_child(model); model.global_transform=Transform3D(Basis(Vector3.UP,yaw),Vector3.ZERO)
+	var result=w.underground.well.fitted(model,parent if parent else props,size,at); model.free(); return result
+
+func setup(world):
+	_world=weakref(world); c=w.c
+	props=Node3D.new(); props.name="LowVoltageMaintenance"; w.root.add_child(props)
+	asset("haunted/workbench",Vector3(1.65,.82,.65),BENCH+Vector3(-.825,0,-.325))
+	var solid=StaticBody3D.new(); props.add_child(solid); w.underground.well.body_shape(solid,BENCH+Vector3(0,.41,0),Vector3(1.65,.82,.65))
+	# A real raised tray supports all three modules at standing hand height.
+	# Its footprint stays on the .65 m tabletop, behind the existing front edge.
+	var rack=StaticBody3D.new(); rack.name="BypassModuleRack"; props.add_child(rack)
+	for bar in [[Vector3(-.47,1.27,-.21),Vector3(.70,.02,.21)],[Vector3(-.79,1.04,-.21),Vector3(.035,.44,.18)],[Vector3(-.15,1.04,-.21),Vector3(.035,.44,.18)]]:
+		var shelf=MeshInstance3D.new(); rack.add_child(shelf); shelf.position=BENCH+bar[0]
+		var box=BoxMesh.new(); box.size=bar[1]; shelf.mesh=box
+		var metal=StandardMaterial3D.new(); metal.albedo_color=Color("343b43"); metal.metallic=.7; metal.roughness=.55; shelf.material_override=metal
+		w.underground.well.body_shape(rack,BENCH+bar[0],bar[1])
+	# The measured source arm is .505 m long. Bring the original box face to
+	# the table's front working edge; +Z terminals now reach its z=-.23 face.
+	asset("haunted/fusebox",Vector3(.38,.58,.15),BENCH+Vector3(.27,.83,-.23),PI/2)
+	lever=Node3D.new(); props.add_child(lever); lever.position=BENCH+Vector3(.05,1.12,-.32)
+	asset("haunted/lever",Vector3(.04,.24,.04),Vector3(-.02,-.12,-.02),PI/2,lever)
+	wheel=Node3D.new(); props.add_child(wheel); wheel.position=BENCH+Vector3(.67,1.02,-.39)
+	asset("urban/valve_red_with_handle",Vector3(.28,.28,.07),Vector3(-.14,-.14,-.035),PI/2,wheel)
+	# Keep the original rubbing sheet on uncovered tabletop beside the tray.
+	# It must not be hidden underneath the newly supported module rack.
+	paper=asset("office/paper_single_sheet",Vector3(.30,.004,.21),BENCH+Vector3(-.10,.832,-.25))
+	paper_text=label("",BENCH+Vector3(.05,.840,-.13),.0013); paper_text.rotation=Vector3(-PI/2,0,0)
+	# The plate scene's origin is its lower edge. Face the real lettering
+	# towards the operator instead of drawing a second label through the steel.
+	var plaque=w.Assets.instantiate("maintenance_plate")
+	props.add_child(plaque)
+	plaque.rotation.y=PI
+	plaque.scale=Vector3.ONE*1.5
+	plaque.position=BENCH+Vector3(-.52,1.50-.075*plaque.scale.y,-.22)
+	plate=plaque.get_node("PlateLegend")
+	plate.font_size=36; plate.pixel_size=.00094; plate.outline_size=3
+	plate.modulate=Color("fff5da"); plate.outline_modulate=Color("2a2a2a")
+	status=StatusPanel.new(); status.install(props,BENCH)
+	var at={"well_plate":Vector3(-.52,1.5,-.22),"well_module":Vector3(.40,1.28,-.32),"well_mark":Vector3(.05,1.22,-.36),"well_crank":Vector3(.67,1.02,-.44),"well_rubbing":Vector3(.05,.86,-.13)}
+	for station in BINDINGS:
+		# Front edge -.325 + capsule radius .27 + .025 clearance = -.62.
+		# The right shoulder is offset toward -X when facing this workbench.
+		var key=BINDINGS[station]; w.anchor(key,"低压旁路 · "+{"well_plate":"区段铭牌","well_module":"模块插座","well_mark":"机械回位标记","well_crank":"末段手摇轮","well_rubbing":"实体拓印"}[station],BENCH+at[station],BENCH+Vector3(at[station].x+.18,.04,BENCH_APPROACH_Z))
+		c.targets[key].get_child(0).shape.size=Vector3(.20,.20,.10)
+	for i in 3:
+		var pos=BENCH+Vector3(-.70+i*.23,1.28,-.21); var key="five_bypass_module_"+str(i+1)
+		# Centre the body on the source object: a normal turn to walk away moves
+		# the imported right shoulder across X, so +.18 was unsafe for pickup.
+		w.anchor(key,"旁路模块 BP-"+str(i+1),pos,BENCH+Vector3(pos.x-BENCH.x,.04,BENCH_APPROACH_Z))
+		var module=w.Assets.instantiate("bypass_module"); props.add_child(module); module.position=pos
+		# Original label +Z faces the player; terminals -Z face the box (+Z).
+		# The real supporting wrist stays on the player's side of the housing.
+		module.rotation.y=PI
+		module.set_meta("bypass_number",i+1); module.get_node("ModuleID").text="BP-"+str(i+1)+"\n24V"
+		BPFace.install(module)
+		module_visuals.append(module); module_rest.append(module.transform)
+		c.targets[key].get_child(0).shape.size=Vector3(.18,.18,.10); slots.append(key)
+	module_socket=Marker3D.new(); module_socket.name="BypassSocketSeat"; props.add_child(module_socket)
+	# The authored module's terminals are -Z. Turn them toward the existing
+	# fusebox, at the original well_module target; the lip leaves its centre open.
+	module_socket.global_transform=Transform3D(Basis(Vector3.UP,PI),c.targets[BINDINGS.well_module].global_position)
+	for bar in [[Vector3(-.067,.045,-.091),Vector3(.012,.112,.014)],[Vector3(.067,.045,-.091),Vector3(.012,.112,.014)],[Vector3(0,-.006,-.091),Vector3(.146,.012,.014)],[Vector3(0,.096,-.091),Vector3(.146,.012,.014)]]:
+		var lip=MeshInstance3D.new(); module_socket.add_child(lip); lip.position=bar[0]
+		var box=BoxMesh.new(); box.size=bar[1]; lip.mesh=box
+		var metal=StandardMaterial3D.new(); metal.albedo_color=Color("343b43"); metal.metallic=.7; metal.roughness=.55; lip.material_override=metal
+
+
+## This is presentation of the host's existing selected/inserted custody. No
+## bone, interpolation clock or mesh transform writes task progress or effects.
+static func carrying(view: Dictionary,id: int) -> bool:
+	var f=view.get("five_day",{}); var s=f.get("world",{}).get("well_repair",{}); var lift=f.get("world",{}).get("well_lift",{})
+	return f.get("event","")=="D5-03" and int(s.get("selected",0)) in [1,2,3] and not s.get("inserted",false) and int(s.get("holder",lift.get("owner",0)))==id and not lift.get("resetting",false)
+
+func presenting(p) -> bool:
+	return is_instance_valid(p) and p.inventory.equipped=="well_bypass" and carrying(c.public,p.peer_id) and not p.downed and not p.hidden and not p.captured and not p.traversing and not p.inventory.bag_open and p.death_until<=p.game.state.get("elapsed",0) and is_instance_valid(p.equipment) and p.equipment.chains.has("right") and p.equipment.palms.has("right")
+
+func module_palm_pose(p) -> Transform3D:
+	# Callers must first establish cache availability. SkeletonModifier3D may
+	# restore its input bones after Skin submission; never read those here.
+	return p.equipment.well_module_pose.palm
+
+func module_pose_available(p) -> bool:
+	return is_instance_valid(p) and is_instance_valid(p.equipment) and not p.equipment.well_module_pose.is_empty() and p.equipment.well_module_pose.get("source","")=="skeleton_updated" and int(p.equipment.well_module_pose.get("rig_id",0))==p.equipment.rig.get_instance_id() and int(p.equipment.well_module_pose.get("model_id",0))==p.avatar.model.get_instance_id()
+
+func module_pose_ready(p) -> bool:
+	return module_pose_available(p) and Time.get_ticks_msec()-int(p.equipment.well_module_pose.ticks)<250
+
+func module_cache_pending(task: String,id: int) -> bool:
+	# Keep the physical guard rejection. A delayed final Skin callback does
+	# not mean that an already attached, fully lifted module was never held.
+	var p=c.game.players.get(id)
+	return task=="module" and operator(id) and presenting(p) and state().selected==expected(c.model.data) and pickup_attached and Time.get_ticks_msec()-pickup_lift_started>=int(PICKUP_LIFT_MSEC) and not module_pose_ready(p)
+
+func calibrate_module_grip(observed: Dictionary):
+	if pickup_contact_ready: return
+	# This is a static palm-local support offset from an observed final Skin,
+	# never a replacement for the next final Skin contact/age checks.
+	pickup_contact=observed.palm.basis.inverse()*(observed.palm.origin-observed.skin_hand.origin)
+	pickup_hand_from=observed.skin_hand.origin; pickup_contact_ready=true
+
+func pose_angle(a: Transform3D,b: Transform3D) -> float:
+	return a.basis.orthonormalized().get_rotation_quaternion().angle_to(b.basis.orthonormalized().get_rotation_quaternion())
+
+func module_target(p,skin_position: Vector3,skin_frame: Variant) -> Dictionary:
+	# Skin uses the original mesh world transform; solver bones use rig world.
+	# Map desired wrist/frame into solver space explicitly, while every object
+	# binding still consumes the observed Skin palm in actual world space.
+	var observed=p.equipment.well_module_pose
+	# Desired-space conversion reads current source/rig node transforms; only
+	# the static grip calibration persists across a delayed rendering frame.
+	var rig_world=p.equipment.rig.global_transform; var mesh_world=observed.mesh_world
+	for surface in p.equipment.well_palm_surfaces:
+		var source=surface.source.get_ref()
+		if is_instance_valid(source) and source.get_instance_id()==int(observed.palm_mesh_id): mesh_world=source.global_transform; break
+	var position=rig_world*(mesh_world.affine_inverse()*skin_position)
+	var frame: Variant=null
+	if skin_frame is Basis: frame=(rig_world.basis*mesh_world.basis.inverse()*skin_frame).orthonormalized()
+	return {"position":position,"frame":frame,"skin_position":skin_position,"skin_frame":skin_frame}
+
+func track_module(p):
+	var selected=int(c.public.five_day.world.well_repair.selected)
+	if selected==shown_module and p.peer_id==shown_owner: return
+	shown_module=selected; shown_owner=p.peer_id; pickup_started=Time.get_ticks_msec()
+	pickup_from=module_visuals[selected-1].global_transform; module_work_active=false
+	pickup_contact_ready=false; pickup_attached=false; pickup_lift_started=0
+
+func module_working(p) -> bool:
+	var hold=c.public.five_day.holds.get("module",{})
+	return int(hold.get("actor",0))==p.peer_id and float(hold.get("progress",0))>0 and w.skill_checks.working(p.peer_id,w.Rules.find_task(c.public,"module"))
+
+func module_hand_target(p) -> Dictionary:
+	track_module(p)
+	var eq=p.equipment
+	# Desired movement uses the rig's actual right shoulder side, like ordinary
+	# equipment, rather than hardcoding the opposite +X hand on imported rigs.
+	var sign_x=signf(p.avatar.to_local(eq.world_pose(eq.chains.right.arm).origin).x)
+	var nominal=p.avatar.to_global(Vector3(sign_x*.23,1.19-(.36 if p.crouching else 0),.33))
+	# A slow post-draw/screenshot must not discard a known static offset and
+	# send the wrist back to the opposite nominal pose during the reach.
+	if not module_pose_available(p): return {"position":nominal,"frame":null}
+	var observed=eq.well_module_pose
+	calibrate_module_grip(observed)
+	if not pickup_attached:
+		var reach=clampf(float(Time.get_ticks_msec()-pickup_started)/PICKUP_REACH_MSEC,0,1)
+		var hand=pickup_from.origin-pickup_from.basis*pickup_contact
+		return module_target(p,pickup_hand_from.lerp(hand,smoothstep(0,1,reach)),Basis(pickup_from.basis.y,-pickup_from.basis.z,-pickup_from.basis.x))
+	var lift=clampf(float(Time.get_ticks_msec()-pickup_lift_started)/PICKUP_LIFT_MSEC,0,1)
+	if not module_working(p) or lift<1:
+		module_work_active=false
+		var carry_basis=p.avatar.global_basis.orthonormalized()*Basis(Vector3.UP,PI)
+		var carried=Transform3D(carry_basis,nominal+carry_basis*pickup_contact)
+		var pose=pickup_from.interpolate_with(carried,smoothstep(0,1,lift))
+		return module_target(p,pose.origin-pose.basis*pickup_contact,Basis(pose.basis.y,-pose.basis.z,-pose.basis.x))
+	if not module_work_active:
+		module_work_from=module_palm_pose(p)
+		var hand=observed.skin_hand.origin
+		module_work_contact=module_work_from.basis.inverse()*(module_work_from.origin-hand)
+		module_work_active=true
+	var task=w.Rules.find_task(c.public,"module"); var progress=clampf(float(c.public.five_day.holds.get("module",{}).get("progress",0))/float(task.get("seconds",3)),0,1)
+	var seat=module_socket.global_transform; var entry=seat; entry.origin+=seat.basis*Vector3(0,0,.20)
+	# The first part aligns the actual carried module outside the socket.
+	# The rest pushes its four terminal contacts along the socket's axis.
+	var pose=module_work_from.interpolate_with(entry,smoothstep(0,.4,progress)) if progress<.4 else entry.interpolate_with(seat,smoothstep(.4,1,progress))
+	return module_target(p,pose.origin-pose.basis*module_work_contact,Basis(pose.basis.y,-pose.basis.z,-pose.basis.x))
+
+func sync_module_hand(p,_final_palm: Variant=null):
+	if not presenting(p): return
+	track_module(p)
+	if not module_pose_ready(p): return
+	# Calibrate at the first final Skin callback, before another frame can
+	# spend the only nearby pickup window waiting to initialise this offset.
+	calibrate_module_grip(p.equipment.well_module_pose)
+	# The callback argument documents its source; only the published Skin cache
+	# is authoritative here, including when ordinary visuals run again later.
+	var pose: Transform3D=module_palm_pose(p)
+	if not pickup_attached:
+		# The same object stays supported until the final rendered Skin palm
+		# actually touches it. No object interpolation can fake a pickup.
+		if not pickup_contact_ready or pose.origin.distance_to(pickup_from.origin)>CONTACT_DISTANCE or pose_angle(pose,pickup_from)>CONTACT_ANGLE: return
+		pickup_attached=true; pickup_lift_started=Time.get_ticks_msec()
+	module_visuals[shown_module-1].global_transform=pose
+
+func module_visuals_update(f: Dictionary,s: Dictionary):
+	var selected=int(s.get("selected",0)); var owner=int(s.get("holder",f.world.get("well_lift",{}).get("owner",0))); var p=c.game.players.get(owner)
+	for i in module_visuals.size():
+		var module=module_visuals[i]
+		module.show()
+		if selected!=i+1:
+			module.transform=module_rest[i]; continue
+		if s.get("inserted",false):
+			module.global_transform=module_socket.global_transform; continue
+		if presenting(p):
+			if module_pose_ready(p): sync_module_hand(p)
+		elif not is_instance_valid(p) or p.inventory.equipped!="well_bypass": module.hide()
+		elif not pickup_attached:
+			# Selected custody can be pending physical pickup. A bag/modal pause
+			# must not make its still-supported original object disappear.
+			module.transform=module_rest[i]
+		else: module.hide()
+	if selected==0 or s.get("inserted",false):
+		shown_module=0; shown_owner=0; module_work_active=false; pickup_contact_ready=false; pickup_attached=false
+
+func initialize():
+	if c.model.data.five_day.event=="D5-03" and state().is_empty():
+		c.model.data.five_day.world.well_repair={"selected":0,"inserted":false,"return_age":0.0,"plate_seen":0.0,"mark_seen":0.0,"turn":0.0,"latched":false,"call_sent":false,"surface_people":0}
+		# Old rules-only saves do not certify a physical maintenance stage.
+		for key in ["plate","module","mark","crank","rubbing"]: c.model.data.five_day.done.erase(key); c.model.data.five_day.holds.erase(key)
+		c.model.data.five_day.branches.bypass_restored=false
+
+func operator(id: int) -> bool:
+	var p=c.game.players.get(id); var lift=w.underground.lift.state()
+	return c.model.data.five_day.event=="D5-03" and is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and lift.get("owner",0)==id and lift.get("token","")==c.member_tokens.get(id,"!") and absf(p.position.y-BENCH.y)<1.0
+
+func request(id: int,action: String):
+	if not operator(id) or not action.is_valid_int() or not c.model.data.five_day.done.has("plate") or state().inserted: return
+	var index=int(action)
+	if index<1 or index>3 or w.request_context(id,slots[index-1]).is_empty(): return
+	if not preload("res://scripts/campaign/physical_items.gd").aimed(c.game.players.get(id),c.targets.get(slots[index-1]),2.4): return
+	if int(state().get("selected",0))>0 and int(state().get("holder",id))!=id: return
+	# Walking away before real contact leaves the same object on its support.
+	# Selecting it again must restart this presentation attempt, even though
+	# authoritative selected custody is already the same BP number.
+	if index==shown_module and id==shown_owner and not pickup_attached:
+		shown_module=0; pickup_contact_ready=false; module_work_active=false
+	state().selected=index; state().holder=id; state().token=c.member_tokens.get(id,""); w.commit(); c.send_message(id,"取起 BP-"+str(index)+"。请对照原图和铭牌，再在插座处装入。")
+
+func looking(id: int,key: String) -> bool:
+	var p=c.game.players.get(id)
+	if not is_instance_valid(p) or not c.Reach.accessible(p,c.targets[key],2.4): return false
+	var direction=(c.targets[key].global_position-p.position-Vector3.UP*1.64).normalized()
+	var forward=Vector3(-sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.pitch))
+	return direction.dot(forward)>.94
+
+func guard(task: String,id: int) -> String:
+	if task=="return":
+		var p=c.game.players.get(id); var lift=w.underground.lift.state(); var f=c.model.data.five_day
+		if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or lift.get("owner",0)!=id or lift.get("token","")!=c.member_tokens.get(id,"!"): return "请由本次下井的操作者带回拓印。"
+		if not state().get("latched",false) or not w.underground.state().metro_latched or not f.items.get("plate_rubbing",false): return "先完成末段闭锁并取回实际区段拓印。"
+		if not state().get("surfaced",false) or absf(lift.height-w.underground.well.CENTER.y)>.015: return "从维护舱手动上行到地面，再沿服务侧窄路返回。"
+		var entrance=c.Layout.home_point(c,"EntryInside"); var hinge=c.door_pivot("home_door").global_position
+		var inward=entrance-hinge; inward.y=0
+		# The broad home bounds include the entrance porch. Require the operator
+		# to cross the original threshold toward the authored interior anchor.
+		if not c.residential_space.inside_home(c,p.global_position) or (p.global_position-hinge).dot(inward.normalized())<.45: return "先实际进入House，再核对带回的拓印。"
+		return ""
+	if not operator(id): return "请由本次实际下井的操作者到操作台处理。"
+	var s=state()
+	if task=="plate" and s.plate_seen<2: return "看清铭牌上的维护区段与模块编号。"
+	if task=="module" and s.selected!=expected(c.model.data): return "所持模块与原图及铭牌不符。请取起标注的 BP-"+str(expected(c.model.data))+"，无需丢弃其他模块。"
+	if task=="module":
+		var p=c.game.players.get(id)
+		if not pickup_attached or Time.get_ticks_msec()-pickup_lift_started<int(PICKUP_LIFT_MSEC) or not module_pose_ready(p): return "先在操作台前实际握起模块。"
+		# Hold progress and custody still belong to the original host rules.
+		# Before their final tick, require the rendered palm to reach the seat;
+		# a solver target or a completed timer cannot certify physical contact.
+		var progress=float(c.model.data.five_day.holds.get("module",{}).get("progress",0))
+		var seconds=float(w.Rules.find_task(c.model.data,"module").get("seconds",3))
+		if progress>=seconds*.96:
+			var actual=module_palm_pose(p); var seat=module_socket.global_transform
+			if actual.origin.distance_to(seat.origin)>SEAT_DISTANCE or pose_angle(actual,seat)>CONTACT_ANGLE: return "靠近操作台，将模块实际推进插座。"
+	if task=="mark" and (not s.inserted or s.return_age<3 or s.mark_seen<1.5): return "观察拨杆完成实际回位；末段还没有机械闭锁。"
+	if task=="crank" and (not s.inserted or s.return_age<3 or s.mark_seen<1.5): return "先装入正确模块，再观察机械回位标记。"
+	if task=="rubbing" and (not s.latched or not w.underground.state().metro_latched): return "末段尚未闭锁，请先完成实际手摇。"
+	return ""
+
+func effect(task: String,id: int):
+	var s=state(); var u=w.underground.state()
+	if task=="return":
+		var lift=w.underground.lift; lift.release(id); lift.state().owner=0; lift.state().token=""; lift.state().resetting=false
+		w.underground.aid.state().alarm_on=false
+	if task=="module": s.inserted=true; s.return_age=0.0; u.metro_power=true
+	if task=="crank":
+		s.turn=1.0; s.latched=true; u.metro_latched=true; u.gates.metro=0.0
+		cough(id)
+		c.game.sound.spatial("door",w.underground.gates.metro.global_position,-18)
+		c.send_message(id,"末段已闭锁。屋内旁路指示已更新；市政侧隔离栅仍是独立部件。")
+
+func cough(id: int):
+	if state().get("cough_sent",false): return
+	state()["cough_sent"]=true
+	# Media adapter plays the authored spatial well-cough.wav alongside this
+	# accessible subtitle; it never records or replays a participant's microphone.
+	c.model.record_dialogue("维护舱外近场 · 来源无法确认","舱外近处一声短促的咳嗽。来源无法确认。",id)
+	c.send_message(id,"维护舱外近场 · 来源无法确认：一声短促的咳嗽。")
+
+func tick(delta: float):
+	var s=state()
+	if s.is_empty() or c.model.data.five_day.event!="D5-03": return
+	var dt=clampf(delta,0,.25); var lift=w.underground.lift.state(); var id=int(lift.get("owner",0))
+	s.surface_people=0
+	var people=c.game.players.values()+w.actors.values()
+	for person in c.map.get_children():
+		if person.has_meta("resident_index") and person is Node3D and person.visible: people.append(person)
+	var mouth=c.ORIGIN+w.underground.well.CENTER
+	for person in people:
+		if is_instance_valid(person) and person.is_visible_in_tree() and person.global_position.distance_to(mouth)<2.8 and absf(person.global_position.y-mouth.y)<1.4 and c.game.clear_line(w.underground.watch.eye(),person.global_position+Vector3.UP): s.surface_people+=1
+	if operator(id) and looking(id,BINDINGS.well_plate): s.plate_seen=minf(2,s.plate_seen+dt)
+	if s.inserted:
+		s.return_age=minf(3,s.return_age+dt)
+		if not s.call_sent and s.return_age>=1:
+			s.call_sent=true
+			c.model.record_dialogue("近场呼叫 · 来源无法确认","好了，上来吧。",id)
+			c.send_message(id,"近场呼叫 · 来源无法确认：『好了，上来吧。』\n操作台：机械尚在回位，末段未闭锁。请核对本地状态。")
+		if s.return_age>=3 and operator(id) and looking(id,BINDINGS.well_mark): s.mark_seen=minf(1.5,s.mark_seen+dt)
+	if not s.latched:
+		s.turn=clampf(float(c.model.data.five_day.holds.get("crank",{}).get("progress",0))/3.0,0,1)
+		w.underground.state().gates.metro=lerpf(.15,0,s.turn)
+	if s.turn>=.67: cough(id)
+
+func recover_interrupted():
+	var s=state()
+	if not s.get("inserted",false):
+		var f=c.model.data.five_day
+		for key in ["plate","module","mark","crank","rubbing"]: f.done.erase(key)
+		f.branches.bypass_restored=false
+		reset_attempt(); return
+	# Delivery of power, the finished latch and taken evidence belong to
+	# the world, not to the departing driver. Only incomplete motion resets.
+	w.underground.aid.reset_attempt()
+	w.underground.tools_line.reset_attempt()
+	cancel_unfinished_crank()
+
+func cancel_unfinished_crank():
+	var s=state()
+	if s.get("inserted",false) and not s.latched:
+		s.turn=0.0; s.erase("cough_sent")
+		w.underground.state().gates.metro=.15
+
+func reset_attempt():
+	if not is_instance_valid(c) or c.model.data.five_day.event!="D5-03" or state().is_empty(): return
+	w.underground.aid.reset_attempt()
+	w.underground.tools_line.reset_attempt()
+	c.model.data.five_day.world.erase("well_repair"); initialize()
+	var u=w.underground.state(); u.metro_power=false; u.metro_latched=false; u.gates.metro=.15
+	c.model.data.five_day.items.erase("plate_rubbing")
+
+func visuals():
+	if not is_instance_valid(props): return
+	var f=c.public.five_day; var s=f.world.get("well_repair",{})
+	plate.text="维护段 "+str(f.codes.section)+"\n旁路 BP-"+str(expected(c.public))
+	var enabled=f.event=="D5-03" and not s.is_empty()
+	module_visuals_update(f,s)
+	for station in BINDINGS:
+		var task={"well_plate":"plate","well_module":"module","well_mark":"mark","well_crank":"crank","well_rubbing":"rubbing"}[station]
+		c.targets[BINDINGS[station]].collision_layer=4 if enabled and not f.done.has(task) and w.Rules.available(c.public,w.Rules.find_task(c.public,task)) else 0
+	for i in slots.size():
+		c.targets[slots[i]].collision_layer=4 if enabled and f.done.has("plate") and not s.inserted else 0
+	lever.rotation.x=lerpf(-1.0,0,float(s.get("return_age",0))/3.0)
+	wheel.rotation.z=-float(s.get("turn",0))*TAU*2
+	status.update_state(s)
+	paper.visible=s.get("latched",false) and not f.items.get("plate_rubbing",false); paper_text.visible=paper.visible; paper_text.text=str(f.codes.section)
+
+func restore():
+	props=null; plate=null; status=null; lever=null; wheel=null; paper=null; paper_text=null; slots=[]
+	module_visuals=[]; module_rest=[]; module_socket=null; shown_module=0; shown_owner=0; module_work_active=false
+	pickup_contact_ready=false; pickup_attached=false; pickup_lift_started=0
+
+static func valid(s: Variant) -> bool:
+	if not s is Dictionary: return false
+	if s.has("surfaced") and (not s.surfaced is bool or (s.surfaced and not s.get("latched",false))): return false
+	if s.has("cough_sent") and not s.cough_sent is bool: return false
+	for key in ["inserted","latched","call_sent"]:
+		if not s.get(key) is bool: return false
+	for key in ["selected","return_age","plate_seen","mark_seen","turn","surface_people"]:
+		if not (s.get(key) is int or s.get(key) is float) or not is_finite(float(s[key])): return false
+	if s.inserted and s.selected==0: return false
+	if s.selected>0 and s.plate_seen<2: return false
+	if not s.inserted and (s.return_age>0 or s.mark_seen>0 or s.turn>0 or s.latched): return false
+	if s.mark_seen>0 and s.return_age<3: return false
+	if s.turn>0 and (s.return_age<3 or s.mark_seen<1.5): return false
+	if s.call_sent and (not s.inserted or s.return_age<1): return false
+	if s.get("cough_sent",false) and s.turn<.67: return false
+	if s.latched and (s.turn!=1 or s.return_age!=3): return false
+	return s.selected>=0 and s.selected<=3 and s.selected==floor(s.selected) and s.return_age>=0 and s.return_age<=3 and s.plate_seen>=0 and s.plate_seen<=2 and s.mark_seen>=0 and s.mark_seen<=1.5 and s.turn>=0 and s.turn<=1 and s.surface_people>=0 and s.surface_people<=128 and s.surface_people==floor(s.surface_people)

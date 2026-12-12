@@ -1,0 +1,80 @@
+extends RefCounted
+## Local recommendation for parallel work. Never completes a task or chooses
+## a trust branch. A selected station stays selected through its work steps.
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+var event=""
+var station=""
+var sample_signature=[]
+var selected={}
+
+func reset():
+	event=""; station=""; selected={}; sample_signature=[]
+
+static func choose(view: Dictionary,tasks: Array,positions: Dictionary,at: Vector3,peer: int,previous: String) -> Dictionary:
+	if tasks.is_empty(): return {}
+	if view.five_day.event=="D5-05":
+		var next=Rules.refuge_goal(view.five_day)
+		for task in tasks:
+			if task.id==next: return task
+	if str(view.five_day.event) not in Workflow.WORK_EVENTS: return tasks[0]
+	var candidates=tasks.filter(func(task): return task.required or task.has("group"))
+	if candidates.is_empty(): candidates=tasks
+	# Reserve free community stock before leaving on the same shopping trip.
+	for task in candidates:
+		if view.five_day.event=="D4-02" and task.id=="order": return task
+	var free=candidates.filter(func(task): return int(view.five_day.get("holds",{}).get(task.id,{}).get("actor",peer)) in [0,peer])
+	if not free.is_empty(): candidates=free
+	var best=candidates[0]; var distance=INF
+	for task in candidates:
+		if not positions.has(task.station): continue
+		var target: Vector3=positions[task.station]
+		# Prefer finishing this floor. This is a stable work recommendation;
+		# the existing navigation system still proves the actual walking route.
+		var score=at.distance_to(target)+absf(at.y-target.y)*4.0
+		if score<distance: distance=score; best=task
+	for task in candidates:
+		if task.station==previous and positions.has(previous):
+			var target: Vector3=positions[previous]
+			var score=at.distance_to(target)+absf(at.y-target.y)*4.0
+			if score<=distance+4.0: return task
+	return best
+
+func current(c) -> Dictionary:
+	if not Rules.active(c.public): reset(); return {}
+	var id=str(c.public.five_day.event)
+	var f=c.public.five_day
+	var signature=[Engine.get_process_frames(),c.public.get("seed",0),id,f.done.hash(),f.branches.hash(),f.holds.hash(),c.handbook.tracked_place,c.handbook.tracked_event]
+	if sample_signature==signature: return selected
+	sample_signature=signature
+	if event!=id: station=""; event=id
+	var tasks=Rules.tasks(c.public); var positions={}
+	var p=c.game.local_player
+	var peer=int(p.peer_id) if is_instance_valid(p) else 0
+	# A work-sheet destination is a route through one chosen area, not a
+	# request to reopen the phone after every pane. Exact selections win
+	# below; when the area is finished or claimed, resume ordinary guidance.
+	var zone=tracked_zone(c.handbook.tracked_event,c.handbook.tracked_place,id)
+	var candidates=tasks
+	if not zone.is_empty():
+		var nearby=tasks.filter(func(t):return Workflow.zone(id,t.id)==zone and int(f.holds.get(t.id,{}).get("actor",0)) in [0,peer])
+		if not nearby.is_empty(): candidates=nearby
+	if is_instance_valid(p):
+		for task in candidates:
+			var target=c.five_day.station_target(str(task.station))
+			if is_instance_valid(target):
+				positions[task.station]=target.get_parent().to_global(target.get_meta("approach",target.position)) if target.get_parent() is Node3D else target.global_position
+	selected=choose(c.public,candidates,positions,p.global_position if is_instance_valid(p) else Vector3.ZERO,peer,station)
+	if c.handbook.tracked_event==id:
+		for task in tasks:
+			if c.handbook.task_uses_route_key(task,c.handbook.tracked_place): selected=task; break
+	station=str(selected.get("station",""))
+	return selected
+
+static func tracked_zone(tracked_event: String,place: String,id: String) -> String:
+	return Workflow.zone(id,place.trim_prefix("five_")) if id=="D4-02" and tracked_event==id and place.begins_with("five_board_") else ""
+
+func ordered(c) -> Array:
+	var tasks=Rules.tasks(c.public); var first=current(c)
+	if first.is_empty(): return tasks
+	return [first]+tasks.filter(func(task): return task.id!=first.id)

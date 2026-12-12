@@ -1,0 +1,389 @@
+extends Node
+signal skill_check_cue(kind: String)
+
+var game: Node
+var samples={}
+var drone: AudioStreamPlayer
+var clock=0.0
+var pulse=0.0
+var last_bell=-1
+var music_a: AudioStreamPlayer
+var music_b: AudioStreamPlayer
+var music_mode=""
+var music_clock=0.0
+var ambient_clock=12.0
+var music_paths={}
+var music_streams={}
+var music_duck_left=0.0
+var ui_audio: Node
+var pending_music=""
+var pending_time=0.0
+var music_context=""
+const MIX_BUSES=["Music","SFX","UI","Voice"]
+const Household=preload("res://scripts/campaign/household_tasks.gd")
+var voices: Array=[]
+const EFFECT_VOICES=12
+const SPATIAL_VOICES=16
+var effect_pool: Array[AudioStreamPlayer]=[]
+var spatial_pool: Array[AudioStreamPlayer3D]=[]
+var voice_serial=0
+var movement_tracks={}
+var execution_tracks={}
+var sfx_ids=[4,6,7,8,13,17,18,19,21,22,31,33,37,40,47,53,55,66,71,75,77,78,79,83,87,95,98,99,101,108,112,116,123]
+
+func _ready():
+	ensure_buses()
+	ui_audio=preload("res://scripts/ui_sound.gd").new()
+	ui_audio.game=game
+	add_child(ui_audio)
+	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"):
+		set_process(false)
+		return
+	for key in ["roomtone","bell","step","click","door","threat","heart","success"]:
+		samples[key]=load("res://assets/audio/%s.wav" % key)
+	for id in sfx_ids:
+		samples["alien_%03d" % id]=load("res://assets/library/sfx/%03d.wav" % id)
+	for key in ["attack_grab","attack_hit","attack_fall","attack_breath"]:
+		samples[key]=load("res://assets/audio/%s.wav" % key)
+	for key in ["bag_open","bag_close","cloth","switch","battery_insert","bandage","recorder_arm","scanner","pickup","work","step_metal","step_heavy","step_scrape"]:
+		samples[key]=load("res://assets/audio/%s.wav" % key)
+	for key in ["metro_arrival","metro_chime","metro_depart"]: samples[key]=load("res://assets/audio/"+key+".wav")
+	samples["locker_tap"]=samples.click
+	samples["locker_rattle"]=samples.door
+	samples["radio"]=samples.alien_078
+	samples["record"]=samples.alien_021
+	prepare_effect_pools()
+	var audio_paths=JSON.parse_string(FileAccess.get_file_as_string("res://assets/library/manifest.json")).audio
+	for key in audio_paths:
+		if key.begins_with("alien_"): continue
+		if "Exploration" in key: music_paths.exploration=audio_paths[key]
+		elif "Tense" in key: music_paths.tense=audio_paths[key]
+		elif "victory" in key: music_paths.victory=audio_paths[key]
+		elif "Dark" in key: music_paths.dark=audio_paths[key]
+		elif "believe" in key: music_paths.menu=audio_paths[key]
+		elif "Zombies" in key: music_paths.lockdown=audio_paths[key]
+		else: music_paths.shadows=audio_paths[key]
+	music_paths.platform="res://assets/audio/indexed/platform.wav"
+	music_paths.terminal="res://assets/audio/indexed/terminal.wav"
+	# Cache library tracks before gameplay so a breach never loads a WAV on demand.
+	for key in music_paths:
+		var stream=load(music_paths[key]).duplicate()
+		if stream is AudioStreamWAV:
+			stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+			stream.loop_begin=0
+			stream.loop_end=int(stream.get_length()*stream.mix_rate)
+		music_streams[key]=stream
+	if AudioServer.get_bus_index("Music")<0:
+		AudioServer.add_bus()
+		AudioServer.set_bus_name(AudioServer.bus_count-1,"Music")
+		AudioServer.set_bus_send(AudioServer.bus_count-1,"Master")
+	music_a=AudioStreamPlayer.new()
+	music_b=AudioStreamPlayer.new()
+	music_a.bus="Music"
+	music_b.bus="Music"
+	add_child(music_a)
+	add_child(music_b)
+	music_a.volume_db=-70
+	music_b.volume_db=-70
+	drone=AudioStreamPlayer.new()
+	drone.bus="SFX"
+	drone.stream=samples.roomtone
+	drone.stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
+	drone.stream.loop_begin=0
+	drone.stream.loop_end=int(drone.stream.get_length()*drone.stream.mix_rate)
+	drone.volume_db=-26
+	add_child(drone)
+	drone.play()
+
+static func ensure_buses():
+	for bus in MIX_BUSES:
+		if AudioServer.get_bus_index(bus)>=0: continue
+		AudioServer.add_bus()
+		var index=AudioServer.bus_count-1
+		AudioServer.set_bus_name(index,bus)
+		AudioServer.set_bus_send(index,"Master")
+
+func ui(key: String,group: StringName=&""):
+	if is_instance_valid(ui_audio): ui_audio.play(key,group)
+
+func ui_notice(message: String):
+	if is_instance_valid(ui_audio): ui_audio.notify(message)
+
+func _exit_tree():
+	var pooled: Array=[]; pooled.append_array(effect_pool); pooled.append_array(spatial_pool)
+	for voice in pooled:
+		if is_instance_valid(voice):
+			voice.stop()
+			voice.stream=null
+	voices.clear(); effect_pool.clear(); spatial_pool.clear()
+	for player in [music_a,music_b]:
+		if is_instance_valid(player):
+			player.stop()
+			player.stream=null
+	if is_instance_valid(drone):
+		drone.stop()
+		drone.stream=null
+	samples.clear()
+	music_streams.clear()
+
+func prepare_effect_pools():
+	if not effect_pool.is_empty() or not spatial_pool.is_empty(): return
+	for index in EFFECT_VOICES:
+		var player=AudioStreamPlayer.new(); player.name="EffectVoice"+str(index); player.bus="SFX"
+		add_child(player); effect_pool.append(player)
+		player.finished.connect(finish_effect_voice.bind(player))
+	for index in SPATIAL_VOICES:
+		var player=AudioStreamPlayer3D.new(); player.name="SpatialVoice"+str(index); player.bus="SFX"
+		player.attenuation_model=AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
+		player.unit_size=3.0; player.max_distance=22
+		add_child(player); spatial_pool.append(player)
+		player.finished.connect(finish_effect_voice.bind(player))
+
+func finish_effect_voice(player):
+	voices.erase(player)
+	if is_instance_valid(player):
+		player.stream=null
+		player.set_meta("sfx_key",""); player.set_meta("sfx_priority",-1)
+
+static func effect_priority(key: String) -> int:
+	if key.begins_with("step") or key in ["work","cloth","click"]: return 0
+	if key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","metro_arrival","metro_chime","metro_depart"]: return 2
+	return 1
+
+func take_effect_voice(pool: Array,key: String,priority: int):
+	# Reuse idle voices; a busy pool may only replace an equal/lower priority
+	# noncritical voice. Short warning/attack/train cues cannot be cut by steps.
+	var idle=null; var oldest=null; var same=0
+	for player in pool:
+		if not is_instance_valid(player): continue
+		if not player.playing:
+			if player.stream!=null: finish_effect_voice(player)
+			if idle==null: idle=player
+			continue
+		if player.get_meta("sfx_key","")==key: same+=1
+		var existing=int(player.get_meta("sfx_priority",0))
+		if existing>=2 or existing>priority: continue
+		if oldest==null or existing<int(oldest.get_meta("sfx_priority",0)) or (existing==int(oldest.get_meta("sfx_priority",0)) and int(player.get_meta("sfx_serial",0))<int(oldest.get_meta("sfx_serial",0))): oldest=player
+	if same>=(4 if priority!=1 else 3): return null
+	var selected=idle if idle!=null else oldest
+	if selected==null: return null
+	if selected.playing: selected.stop()
+	finish_effect_voice(selected)
+	voice_serial+=1; selected.set_meta("sfx_key",key); selected.set_meta("sfx_priority",priority); selected.set_meta("sfx_serial",voice_serial)
+	voices.append(selected)
+	return selected
+
+func effect(key: String,volume: float=-15,pitch: float=1.0):
+	var priority=effect_priority(key)
+	if key=="threat" and not sfx_ids.is_empty():
+		key="alien_%03d" % sfx_ids.pick_random()
+		volume-=4
+	if not samples.has(key): return
+	var p=take_effect_voice(effect_pool,key,priority)
+	if p==null: return
+	duck_for_cue(key,samples[key].get_length())
+	p.stream=samples[key]
+	p.volume_db=volume
+	p.pitch_scale=pitch
+	p.play()
+
+func skill_check_sound(kind: String):
+	skill_check_cue.emit(kind)
+	if DisplayServer.get_name()=="headless": return
+	var key="skill_check_"+kind
+	if not samples.has(key):
+		# Short original tones distinguish the warning from the result without
+		# loading a library clip during a timing-sensitive interaction.
+		var duration=.26 if kind=="warning" else .18
+		var data=PackedByteArray(); var rate=22050
+		for i in int(duration*rate):
+			var t=float(i)/rate; var frequency=880.0 if kind=="warning" else 1046.5 if kind=="great" else 698.5 if kind=="good" else 220.0
+			var envelope=sin(PI*minf(1,t/duration))*exp(-t*8)
+			if kind=="warning": envelope*=0.0 if t>.10 and t<.14 else 1.0
+			var sample=int(sin(TAU*frequency*t)*envelope*16000)
+			data.append(sample & 255); data.append((sample >> 8) & 255)
+		var stream=AudioStreamWAV.new(); stream.format=AudioStreamWAV.FORMAT_16_BITS; stream.mix_rate=rate; stream.data=data
+		samples[key]=stream
+	effect(key,-13 if kind=="warning" else -18)
+
+func spatial(key: String,pos: Vector3,volume: float=-10):
+	var priority=effect_priority(key)
+	if key=="threat":
+		key="alien_%03d" % sfx_ids.pick_random()
+		volume-=7
+	if not samples.has(key): return
+	# Inaudible sources do not consume a voice or displace nearby feedback.
+	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)>22: return
+	var p=take_effect_voice(spatial_pool,key,priority)
+	if p==null: return
+	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)<14:
+		duck_for_cue(key,samples[key].get_length())
+	p.stream=samples[key]
+	p.pitch_scale=.65 if key.begins_with("locker_") else 1.0
+	p.volume_db=volume
+	p.global_position=pos
+	p.play()
+
+func _process(delta):
+	clock+=delta
+	music_clock+=delta
+	if is_instance_valid(music_a): update_music(delta)
+	if is_instance_valid(drone):
+		if game.phase=="playing" and not drone.playing: drone.play()
+		elif game.phase!="playing" and drone.playing: drone.stop()
+	if not game or game.phase!="playing" or not is_instance_valid(game.local_player): return
+	if is_instance_valid(game.campaign) and game.campaign.active:
+		drone.volume_db=lerpf(drone.volume_db,-39 if game.campaign.public.stage in ["intake","safe_night"] else -30,delta)
+		return
+	var player=game.local_player
+	movement_audio()
+	var zone=game.world.layout.at(player.position).id
+	var pitch=.68 if zone=="pump" else .8 if zone=="power" else .9 if zone in ["medical","ward"] else .73 if zone in ["dense","holding"] else 1.0
+	drone.pitch_scale=lerpf(drone.pitch_scale,pitch,minf(1,delta*.8))
+	var w=Vector3(0,0,-23)
+	var closest=INF
+	for m in game.state.get("monsters",[]):
+		if player.position.distance_to(m.pos)<closest:
+			closest=player.position.distance_to(m.pos); w=m.pos
+	var distance=player.position.distance_to(w)
+	if game.state.get("mimic_active",false): distance=minf(distance,player.position.distance_to(game.state.mimic))
+	drone.volume_db=lerpf(drone.volume_db,-26+clampf((12-distance)*.32,0,3),delta)
+	ambient_clock-=delta
+	if ambient_clock<=0:
+		ambient_clock=randf_range(12,23) if player.monitor else randf_range(18,30)
+		if distance<14 and not game.clear_line(player.position+Vector3(0,1.4,0),w+Vector3(0,1.4,0)):
+			spatial("alien_%03d" % sfx_ids.pick_random(),w,-28)
+	pulse+=delta
+	if pulse>lerpf(1.6,.66,maxf(player.exposure/100.0,player.hide_pressure/120.0 if player.hidden else 0)):
+		pulse=0
+		if player.exposure>30 or distance<5 or (player.hidden and player.hide_pressure>=20):
+			effect("heart",-24+minf(player.exposure*.08,7))
+	var period=int(game.state.get("elapsed",0))
+	if period!=last_bell:
+		last_bell=period
+		if period%48 in [36,40] and game.state.get("rules",[]).has("bell"):
+			effect("bell",-10,.78 if period%48==40 else 1.0)
+
+# Distance accumulator follows actual locomotion on every peer. Stationary
+# entities, blocked routes and teleports cannot create phantom footsteps.
+func moved(id: String,pos: Vector3,stride: float) -> bool:
+	if not movement_tracks.has(id): movement_tracks[id]={"pos":pos,"distance":0.0}; return false
+	var track=movement_tracks[id]
+	var d=Vector2(pos.x-track.pos.x,pos.z-track.pos.z).length()
+	track.pos=pos
+	if d>1.5: track.distance=0.0; return false
+	if d<.001: return false
+	track.distance+=d
+	if track.distance<stride: return false
+	track.distance=fmod(track.distance,stride)
+	return true
+
+func movement_audio():
+	var live=[]
+	for m in game.state.get("monsters",[]):
+		var id="monster_"+str(m.serial); live.append(id)
+		if moved(id,m.pos,.82 if m.kind=="brute" else .66) and m.mode not in ["kill","attack","windup","stun"]:
+			spatial("step_heavy" if m.kind=="brute" else "step_scrape",m.pos,-15 if m.kind=="brute" else -21)
+	for p in game.players.values():
+		if p.local: continue
+		if p.death_until>game.state.elapsed:
+			var token=str(p.peer_id)+":"+str(p.death_started)
+			var t=game.state.elapsed-p.death_started
+			var previous=execution_tracks.get(token,t-.05)
+			for pair in [[.78,"attack_hit"],[1.43,"attack_fall"]]:
+				if previous<pair[0] and t>=pair[0] and t-pair[0]<.2: spatial(pair[1],p.position,-16)
+			execution_tracks[token]=t
+		var id="peer_"+str(p.peer_id); live.append(id)
+		if moved(id,p.position,.64 if not p.crouching else .72) and not p.captured and not p.hidden and p.death_until<=game.state.elapsed:
+			spatial("step",p.position,-33 if p.crouching else -23)
+	if game.state.get("mimic_active",false):
+		live.append("mimic")
+		if moved("mimic",game.state.mimic,.66): spatial("step_scrape",game.state.mimic,-22)
+	for id in movement_tracks.keys():
+		if id not in live: movement_tracks.erase(id)
+	if execution_tracks.size()>24: execution_tracks.clear()
+
+func duck_for_cue(key: String,duration: float):
+	if key in ["door","locker_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_"):
+		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
+
+static func chapter_music(view: Dictionary) -> Dictionary:
+	var story=preload("res://scripts/campaign/five_day_experience.gd").pacing(view)
+	if not story.is_empty(): return {"track":story.track,"db":story.db}
+	var stage=str(view.get("stage","home"))
+	if stage=="home":
+		var day=int(view.get("day",1))
+		if Household.evening(view): return {"track":"dark","db":-32.0}
+		if day<=2: return {"track":"shadows","db":-35.0}
+		if day<=4: return {"track":"dark","db":-32.0}
+		return {"track":"shadows","db":-29.0}
+	match stage:
+		"intake","safe_night","morning": return {"track":"exploration","db":-35.0}
+		"complete": return {"track":"victory","db":-28.0}
+		"failed","failure": return {"track":"dark","db":-32.0}
+		_: return {"track":"dark","db":-30.0}
+
+static func facility_music(area: String,tense: bool,remaining: float,metro: bool=false,ambush: bool=false) -> String:
+	if remaining<75: return "lockdown"
+	if tense or ambush: return "tense"
+	if metro: return "platform"
+	if area in ["pump","power","medical"]: return "shadows"
+	if area in ["archive","holding","dense","ward"]: return "dark"
+	return "exploration"
+
+func music_selection() -> Dictionary:
+	var selection={"track":"menu","db":-28.0,"context":game.phase}
+	if game.phase in ["menu","lobby","connecting"]: selection.db=-20.0
+	var c=game.campaign
+	var chapter=is_instance_valid(c) and c.active and game.phase=="playing"
+	if game.phase=="result": selection.track="victory" if game.state.get("result","")=="success" else "dark"
+	elif chapter:
+		selection.merge(chapter_music(c.public),true)
+		selection.context="chapter:"+str(c.public.get("stage","home"))
+		if c.failure: selection.merge({"track":"dark","db":-34.0,"context":"chapter:failure"},true)
+	elif game.phase=="playing" and is_instance_valid(game.local_player):
+		var p=game.local_player
+		var tense=p.exposure>=55 or p.captured or game.monsters.nearest_distance(p.position)<7 or (game.state.get("mimic_active",false) and p.position.distance_to(game.state.mimic)<8)
+		var area=game.world.layout.at(p.position).id
+		var metro=is_instance_valid(game.subway) and game.subway.enabled and p.position.z>28
+		selection.track=facility_music(area,tense,float(game.state.get("remaining",999)),metro,metro and game.state.get("metro",{}).get("stage","")=="ambush")
+		selection.db=-26.0 if selection.track in ["tense","lockdown"] else -32.0 if metro else -30.0
+	return selection
+
+func update_music(delta: float):
+	music_duck_left=maxf(0.0,music_duck_left-delta)
+	var selection=music_selection()
+	var desired=str(selection.track)
+	if not music_streams.has(desired): return
+	if desired!=pending_music: pending_music=desired; pending_time=0.0
+	else: pending_time+=delta
+	var urgent=selection.context!=music_context or desired in ["tense","lockdown"]
+	# Immediate danger/lifecycle cues; require stable location for ambient changes.
+	if desired!=music_mode and (urgent or pending_time>=2.5 or music_mode==""):
+		music_clock=0
+		music_mode=desired
+		var old=music_a
+		music_a=music_b
+		music_b=old
+		# Reverse an in-flight fade without restarting the previous track.
+		if music_a.stream!=music_streams[desired] or not music_a.playing:
+			music_a.stop()
+			music_a.stream=music_streams[desired]
+			music_a.volume_db=-70
+			music_a.play()
+	music_context=selection.context
+	var c=game.campaign
+	var chapter=is_instance_valid(c) and c.active and game.phase=="playing"
+	var target=float(selection.db)
+	if game.phase=="menu" and is_instance_valid(game.hud) and game.hud.modal=="cg": target=-55.0
+	if game.phase=="playing" and game.ui_block: target-=7.0
+	if chapter:
+		if not game.ui_block and not c.actions.talking.is_empty(): target-=7.0
+		if c.paused: target=-55.0
+	if is_instance_valid(game.reception) and game.reception.talking: target-=7.0
+	if music_duck_left>0 or preload("res://scripts/dialogue/qwen_voice.gd").active_players>0: target-=9.0
+	# Let actual nearby movement cut through while the operator looks at a screen.
+	if game.phase=="playing" and is_instance_valid(game.local_player) and game.local_player.monitor: target-=5
+	music_a.volume_db=move_toward(music_a.volume_db,target,delta*30)
+	music_b.volume_db=move_toward(music_b.volume_db,-70,delta*30)
+	if music_b.volume_db<=-69 and music_b.playing: music_b.stop()

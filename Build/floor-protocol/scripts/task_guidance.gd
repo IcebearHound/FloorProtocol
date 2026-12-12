@@ -1,0 +1,268 @@
+extends Node
+
+var game
+var selected=""
+var entries: Array=[]
+var refresh_at=0.0
+var route_at=0.0
+var waypoint=Vector3.ZERO
+var routed=false
+var page=0
+var had_rescue=false
+var manual_target=""
+var prefer_maintenance=false
+
+func add_task(out: Array,key: String,label: String,optional: bool=false,hint: String="",cue: Dictionary={}):
+	if not game.world.targets.has(key): return
+	var job={"key":key,"label":label,"optional":optional,"pos":game.world.targets[key].position}
+	if not hint.is_empty(): job.hint=hint
+	if not cue.is_empty(): job.cue=cue
+	out.append(job)
+
+func campaign_facility() -> bool:
+	return game.phase=="playing" and game.state.get("campaign_mode",false) and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and not game.subway.active()
+
+func fuse_steps(out: Array,s: Dictionary,p):
+	if s.get("power_done",false): return
+	if s.get("fuses_installed",false):
+		add_task(out,"power","校准主配电",false,"在配电面板按显示的顺序校准。",{"area":"主配电面板"})
+		return
+	var inserted=clampi(int(s.get("fuses_inserted",0)),0,2)
+	var held=int(p.inventory.amount("fuse",p))
+	var ready=mini(2,inserted+int(s.get("team_fuses",0)))
+	if held>0:
+		add_task(out,"power","把保险丝装进配电面板",false,"从背包拿出保险丝，对准面板按 E。已安装 %d / 2。"%inserted,{"title":"安装保险丝","area":"主配电面板","detail":"从背包拿出保险丝 · 按 E","progress":"已装 %d/2"%inserted})
+	if ready<2:
+		for key in s.get("containers",{}):
+			if game.world.targets.has(key) and int(s.containers[key].items.get("fuse",0))>0:
+				var room=game.world.layout.at(game.world.targets[key].position).title
+				add_task(out,key,"找保险丝 · "+room,false,"对准物资箱，按住 E 搜索，拿走保险丝。全队已备 %d / 2（含已安装）。"%ready,{"title":"取保险丝","area":room,"detail":"对准箱子 · 按住 E 搜索","progress":"全队已备 %d/2（含已装）"%ready})
+	if held==0:
+		var label="去配电面板与同伴会合" if ready==2 else "查看配电面板"
+		add_task(out,"power",label,false,"需要两枚保险丝。已安装 %d / 2；你手上没有保险丝。"%inserted)
+
+func choose_route(maintenance: bool):
+	# A compass preference, not a vote to move the team or a bypass of a relay.
+	if not campaign_facility(): return
+	prefer_maintenance=maintenance
+	manual_target=""
+	refresh()
+
+func maintenance_target(s: Dictionary) -> String:
+	if not s.get("power_done",false): return "" # share the existing fuse sequence
+	if not s.get("campaign_manifest",false): return "campaign_manifest"
+	if not s.get("wing_relays",{}).get("relay_pump",false):
+		for key in game.facilities.DEPENDENCIES.relay_pump:
+			if not s.facility_done.get(key,false): return key
+		return "relay_pump"
+	return "campaign_service"
+
+func campaign_alternatives(out: Array,s: Dictionary):
+	if not s.get("campaign_manifest",false):
+		add_task(out,"campaign_manifest","核对原始转运名单 · 备用路线",false,"备用维护道的第一步。")
+	else:
+		var needs=[]
+		if not s.get("power_done",false): needs.append("供电")
+		if not s.get("wing_relays",{}).get("relay_pump",false): needs.append("泵房旁路")
+		var detail="沿备用维护道撤离。" if needs.is_empty() else "尚需"+"、".join(needs)+"。"
+		add_task(out,"campaign_service","备用维护路线",false,detail)
+	var stock=s.get("containers",{}).get("supply_campaign",{}).get("items",{})
+	if not s.searched.has("supply_campaign") and stock.values().any(func(amount): return int(amount)>0):
+		add_task(out,"supply_campaign","B-07 · 取回寄存物资",true)
+	if not s.get("campaign_help",false) and not s.get("campaign_neighbors",[]).is_empty():
+		add_task(out,"campaign_neighbor","同车邻居 · 联系后方支援",true,"请邻居争取接应时间，补充 B-07 的急救用品。")
+
+
+func catalogue() -> Array:
+	var out=[]; var s=game.state; var p=game.local_player
+	if s.is_empty() or not is_instance_valid(p): return out
+	if game.subway.active():
+		var m=s.metro
+		if m.stage!="docked": return out
+		for key in ["metro_destination","metro_lights","metro_window"]:
+			if not m.inspected.has(key): add_task(out,key,{"metro_destination":"核对列车目的地","metro_lights":"检查列车指示灯","metro_window":"检查窗内倒影"}[key])
+		if not m.verified.get("p"+str(p.peer_id),false): add_task(out,"metro_register","办理本人活体登记")
+		for ally in game.players.values():
+			if ally!=p and not ally.captured and not m.verified.get("p"+str(ally.peer_id),false): add_task(out,"person_p"+str(ally.peer_id),"核验同行者 · "+ally.name_tag)
+		for actor in m.actors:
+			if actor.verified=="" and actor.mode not in ["flee","gone"]: add_task(out,"person_n"+str(actor.id),"核验同行者 · "+actor.name)
+		# Never reveal hidden impostor truth or train facts before the physical checks.
+		if m.inspected.size()>=3:
+			add_task(out,"metro_skip","发现异常可拒乘 · 呼叫下一班")
+			add_task(out,"metro_depart","无异常时全员登车 · 确认发车")
+		return out
+	if game.players.values().any(func(ally): return ally.captured): add_task(out,"rescue","紧急 · 解救收容同事")
+	var expedition=campaign_facility()
+	if expedition: fuse_steps(out,s,p)
+	else:
+		if s.get("campaign_mode",false): campaign_alternatives(out,s)
+		if not s.power_done:
+			if not s.fuses_installed and s.team_fuses+int(s.get("fuses_inserted",0))<2:
+				for key in s.get("containers",{}):
+					if s.containers[key].items.get("fuse",0)>0: add_task(out,key,"保险丝 · "+game.world.layout.at(game.world.targets[key].position).title)
+			else: add_task(out,"power","安装保险丝 / 校准主配电")
+	if not s.reception_done: add_task(out,"reception","访客双重核验 · %s/%s" % [s.visitor_index,s.visitor_required])
+	for i in range(s.get("orders",[]).size()):
+		var job=s.orders[i]
+		if job.active and not job.done: add_task(out,("order_console_" if job.seen else "order_note_")+str(i),("检修 · " if job.seen else "查阅记录 · ")+game.orders.NAMES[i])
+	for relay in game.facilities.DEPENDENCIES:
+		if s.get("wing_relays",{}).get(relay,false): continue
+		if game.facilities.ready_for(relay): add_task(out,relay,game.world.wing.RELAY_NAMES[relay]+" · 重启中继")
+		else:
+			for key in game.facilities.DEPENDENCIES[relay]:
+				if not s.facility_done.get(key,false): add_task(out,key,game.facilities.JOBS[key].title+(" · 需供电" if not s.power_done else "")); break
+	if not s.archive_done: add_task(out,"archive","封存出楼档案")
+	elif s.case_ground: add_task(out,"dossier","找回遗落档案")
+	elif game.objectives_done(): add_task(out,"exit","护送档案 / 全员进入电梯")
+	if s.overheat: add_task(out,"valve","故障 · 冷却回路过热")
+	if expedition: campaign_alternatives(out,s)
+	for key in game.facilities.JOBS:
+		if not game.facilities.JOBS[key].required and not s.facility_done.get(key,false): add_task(out,key,game.facilities.JOBS[key].title,true)
+	for i in range(5):
+		var key="tape_"+str(i)
+		if not s.tapes.has(key): add_task(out,key,"可选 · 封存原始录音 %02d" % (i+1),true)
+	if p.battery<45: add_task(out,"charge","补给 · 终端充电",true)
+	if p.exposure>=10 and s.medical_uses>0: add_task(out,"medical_station","补给 · 稳定身份",true)
+	if not p.detector: add_task(out,"emf","装备 · 领取感应仪",true)
+	return out
+
+func current() -> Dictionary:
+	for job in entries:
+		if job.key==selected: return job
+	return {}
+
+func presentation_signature() -> int:
+	# Moving rescue targets and elapsed time do not rebuild the phone page.
+	return hash([selected,prefer_maintenance,entries.map(func(job):return [job.key,job.label,job.optional,job.get("hint",""),job.get("cue",{})])])
+
+func point_at(key: String):
+	if selected==key: return
+	selected=key; route_at=0; routed=false
+	if game.world.targets.has(key): waypoint=game.world.targets[key].position
+
+func track(key: String):
+	if campaign_facility():
+		if not entries.any(func(job):return job.key==key): return
+		if key!="rescue": manual_target=key
+		refresh()
+	else:
+		selected=key; route_at=0
+
+func refresh():
+	entries=catalogue()
+	var rescue=not entries.is_empty() and entries[0].key=="rescue"
+	if campaign_facility():
+		if not entries.any(func(job):return job.key==manual_target): manual_target=""
+		var target=manual_target
+		if target.is_empty() and prefer_maintenance:
+			var next=maintenance_target(game.state)
+			if entries.any(func(job):return job.key==next): target=next
+		if target.is_empty() and not entries.is_empty(): target=str(entries[0].key)
+		point_at("rescue" if rescue else target)
+	else:
+		manual_target=""
+		if not entries.any(func(job): return job.key==selected):
+			selected=entries[0].key if not entries.is_empty() else ""
+			route_at=0
+		if rescue and not had_rescue: selected="rescue"; route_at=0
+	had_rescue=rescue
+	page=clampi(page,0,maxi(0,(entries.size()-1)/9))
+
+
+func cycle(direction: int):
+	refresh()
+	if entries.is_empty(): return
+	var keys=entries.map(func(job): return job.key)
+	track(keys[posmod(keys.find(selected)+direction,keys.size())])
+
+func input(event: InputEvent) -> bool:
+	if game.phase!="playing" or not is_instance_valid(game.local_player) or game.local_player.captured or game.ui_block or game.local_player.monitor: return false
+	if event is InputEventKey and event.pressed and not event.echo:
+		var key=event.physical_keycode if event.physical_keycode else event.keycode
+		if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]: cycle(-1 if key==KEY_BRACKETLEFT else 1); return true
+		if game.hud.rules_visible and key==KEY_3: game.hud.journal_page=2; return true
+		if game.hud.rules_visible and game.hud.journal_page==2 and key in [KEY_PAGEUP,KEY_PAGEDOWN]:
+			page=clampi(page+(-1 if key==KEY_PAGEUP else 1),0,maxi(0,(entries.size()-1)/9)); return true
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and game.hud.rules_visible and game.hud.journal_page==2:
+		var point=event.position/game.hud.canvas.scale
+		for i in range(9):
+			var index=page*9+i
+			if index<entries.size() and Rect2(327,273+i*46,786,43).has_point(point): track(entries[index].key); return true
+	return false
+
+func _process(_delta):
+	if game.phase!="playing": manual_target=""; return
+	var now=Time.get_ticks_msec()/1000.0
+	if now>=refresh_at: refresh(); refresh_at=now+.3
+	if now>=route_at and selected!="" and is_instance_valid(game.local_player) and not game.local_player.captured:
+		update_route(); route_at=now+1.0
+
+func update_route():
+	routed=false
+	if not game.world.targets.has(selected): return
+	var target=game.world.targets[selected].position; waypoint=target
+	if game.subway.active() or not game.nav_ready: return
+	var p=game.local_player
+	if p.position.distance_to(target)<3: return
+	var from=game.reachable_cell(p.position)
+	var candidates=[]
+	for x in range(-4,5):
+		for z in range(-4,5):
+			var cell=Vector2i(roundi(target.x*2)+x,roundi(target.z*2)+z)
+			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
+			var pos=Vector3(cell.x*.5,0,cell.y*.5)
+			if game.world.layout.at(pos).id=="holding": continue
+			if not game.clear_line(pos+Vector3(0,1.45,0),target): continue
+			candidates.append({"cell":cell,"score":pos.distance_to(target)+pos.distance_to(p.position)*.05})
+	candidates.sort_custom(func(a,b): return a.score<b.score)
+	for candidate in candidates.slice(0,8):
+		var path=game.nav.get_id_path(from,candidate.cell)
+		if path.is_empty(): continue
+		if path.size()>1:
+			waypoint=Vector3(path[1].x*.5,1.25,path[1].y*.5); routed=true
+		for i in range(1,mini(path.size(),15)):
+			var pos=Vector3(path[i].x*.5,1.25,path[i].y*.5)
+			if not game.clear_line(p.position+Vector3(0,1.25,0),pos): break
+			waypoint=pos; routed=true
+		return
+
+func draw(h):
+	var p=game.local_player
+	if p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
+	if selected=="" or not game.world.targets.has(selected): return
+	var job={}
+	for entry in entries:
+		if entry.key==selected: job=entry; break
+	if job.is_empty(): return
+	var ink=Color("f07b62") if selected=="rescue" else Color("e3c6a6")
+	var delta=waypoint-p.position
+	var angle=wrapf(atan2(-delta.x,-delta.z)-p.yaw,-PI,PI)
+	var bearing="↑" if absf(angle)<.65 else "↓" if absf(angle)>2.45 else "←" if angle>0 else "→"
+	var range_hint="%d m  ·  %s"%[int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"]
+	if campaign_facility():
+		h.text(Vector2(55,168),bearing+"  "+range_hint,17,ink)
+		h.text(Vector2(55,192),"R 行动 / 现场规则    [ / ] 切换目标",13,Color("b7b2ad"))
+	else:
+		h.text(Vector2(55,172),bearing+"  "+job.label.left(27),17,ink)
+		h.text(Vector2(55,197),"%dm  ·  %s  ·  [ / ] 切换目标" % [int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"],13,Color("b7b2ad"))
+	var camera=p.camera
+	if not camera.is_position_behind(waypoint):
+		var screen=camera.unproject_position(waypoint)/h.canvas.scale
+		if Rect2(180,240,1080,370).has_point(screen):
+			h.line(screen+Vector2(0,-7),screen+Vector2(7,0),ink)
+			h.line(screen+Vector2(7,0),screen+Vector2(0,7),ink)
+			h.line(screen+Vector2(0,7),screen+Vector2(-7,0),ink)
+			h.line(screen+Vector2(-7,0),screen+Vector2(0,-7),ink)
+			h.text(screen+Vector2(13,5),"路线" if routed else "任务",12,ink)
+
+func journal(h):
+	h.text(Vector2(327,260),"任务导向 · 点击追踪目标",19,Color("e3c6a6"))
+	for i in range(9):
+		var index=page*9+i
+		if index>=entries.size(): break
+		var job=entries[index]; var y=300+i*46
+		var color=Color("e3c6a6") if job.key==selected else Color("b7b2ad") if job.optional else Color("f1ede6")
+		h.text(Vector2(327,y),("◆ " if job.key==selected else "◇ ")+job.label,17,color)
+		h.text(Vector2(960,y),"%dm" % int(game.local_player.position.distance_to(job.pos)),16,color)
+	h.text(Vector2(327,729),"PgUp / PgDn 翻页  %s / %s     [ / ] 切换追踪     R 收起" % [page+1,maxi(1,ceili(entries.size()/9.0))],14,Color("e3c6a6"))
+	h.text(Vector2(327,754),"1 规则    2 工单    3 任务导向    ·    灰色为可选任务",14,Color("b7b2ad"))

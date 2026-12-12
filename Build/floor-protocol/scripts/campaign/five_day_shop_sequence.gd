@@ -1,0 +1,75 @@
+extends RefCounted
+## The window conversation starts with the tried lamp, before either clue is
+## inspected. The existing interaction adapter still owns observation progress.
+const LINES=[
+	["店外顾客？","老板，手电坏的，给我换一个。","actor","shop_customer",5.0],
+	["许店长","什么时候买的？","node","shop_staff",3.0],
+	["店外顾客？","刚才啊。你出来看嘛。","actor","shop_customer",4.0],
+	["许店长","今天就卖了你这一支。","node","shop_staff",0.0]
+]
+var _visitor: WeakRef
+var v:
+	get: return _visitor.get_ref() if _visitor else null
+
+func setup(visitor): _visitor=weakref(visitor)
+func start(row: Dictionary):
+	row.shop_line=0; row.shop_next_at=float(v.c.model.data.total_time)+4.0
+
+func tick():
+	var c=v.c; var f=c.model.data.five_day
+	if f.event!="D1-05": return
+	var row=f.world.actors.get("shop_customer",{})
+	if row.is_empty() or row.get("phase","")!="trading": return
+	# Completed legacy observations remain completed on an additive upgrade.
+	if not row.has("shop_line"):
+		if f.done.has("bag") or f.done.has("receipt"): row.shop_line=LINES.size(); row.shop_next_at=0.0
+		else: start(row)
+	var index=int(row.shop_line)
+	if index>=LINES.size() or float(c.model.data.total_time)<float(row.shop_next_at): return
+	var body=v.w.actors.get("shop_customer")
+	if not is_instance_valid(body): return
+	var line=LINES[index]
+	if index==0: c.game.sound.spatial("door",v.c.targets.five_shop_window.global_position,-28)
+	c.model.record_dialogue(str(line[0]),str(line[1]),0,"five_shop_window",str(line[2]),str(line[3]))
+	row.shop_line=index+1; row.shop_next_at=float(c.model.data.total_time)+float(line[4])
+	v.w.commit()
+
+func inside(player) -> bool:
+	var c=v.c; var at=preload("res://scripts/campaign/campaign_space.gd").legacy(c,"B05",player.global_position-c.ORIGIN)
+	# These are the authored shop interior/threshold coordinates used by its
+	# existing counter and glass anchors, before the v8 site translation.
+	return at.z< -74.1 and at.z> -86.0 and at.x> -.5 and at.x<25.0 and at.y> -.1 and at.y<2.0
+
+func bag_lit(player) -> bool:
+	if not player.effective_flashlight() or not inside(player): return false
+	var c=v.c; var body=v.w.actors.get("shop_customer")
+	if not is_instance_valid(body) or not body.visible: return false
+	var bag=body.get_node_or_null("ShopEvidenceBag")
+	if not is_instance_valid(bag): return false
+	var eye=player.global_position+Vector3.UP*1.5
+	var direction=Vector3(0,0,-1).rotated(Vector3.RIGHT,player.pitch).rotated(Vector3.UP,player.yaw)
+	if is_instance_valid(player.lamp):
+		eye=player.lamp.global_position; direction=-player.lamp.global_basis.z
+	var offset=bag.global_position-eye
+	# Match the existing 38 degree spotlight rather than accepting a lamp
+	# switched on behind the player or currently lowered with another item.
+	return offset.length()<19.0 and offset.length()>.01 and direction.normalized().dot(offset.normalized())>cos(deg_to_rad(38.0)) and c.Reach.accessible(player,c.targets.five_shop_window)
+
+func guard(task: String,id: int) -> String:
+	var c=v.c; var row=c.model.data.five_day.world.actors.get("shop_customer",{})
+	if task in ["bag","receipt","refuse"]:
+		if row.is_empty(): return "留在柜台试亮手电。"
+		if int(row.get("shop_line",0))<LINES.size(): return "店长正在隔着玻璃问话。"
+		var player=c.game.players.get(id)
+		if not is_instance_valid(player) or not inside(player): return "先退回便利店内。"
+		if task=="bag" and not bag_lit(player): return "用手电照向玻璃外的透明袋。"
+	return ""
+
+static func valid(row: Dictionary) -> bool:
+	if row.has("shop_line"):
+		var line=row.shop_line
+		if not (line is int or line is float) or not is_finite(float(line)) or line!=floor(float(line)) or line<0 or line>LINES.size(): return false
+	if row.has("shop_next_at"):
+		var at=row.shop_next_at
+		if not (at is int or at is float) or not is_finite(float(at)) or at<0: return false
+	return true

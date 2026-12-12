@@ -1,0 +1,791 @@
+extends RefCounted
+const Action=preload("res://scripts/action_ui.gd")
+const UI=preload("res://scripts/icon_ui.gd")
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["network","联机管理"],["settings","设置"]]
+const WIDE_APPS=["map","news","records","monitor","spiderbot","gallery","network"]
+const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
+# Preview only source art tied to this item, not a generic catalogue glyph.
+const INSPECTION_ART=["water","flashlight","battery","portable_power","tester","strap","alley_module","repair_stock","wedge","fixed_alarm","evac_toolbox","well_toolbox"]
+const INSPECTION_HEIGHT=164.0
+static var backpack_preview_scene: PackedScene
+static var backpack_preview_bounds=AABB()
+var c
+var apps=preload("res://scripts/campaign/phone_apps.gd").new()
+var task_sheet=preload("res://scripts/campaign/task_action_sheet.gd").new()
+var settings=preload("res://scripts/campaign/phone_settings.gd").new()
+var network=preload("res://scripts/campaign/phone_network.gd").new()
+var juxin=preload("res://scripts/campaign/phone_juxin.gd").new()
+var lock=preload("res://scripts/campaign/phone_lock.gd").new()
+var app_icons={}
+var device
+var camera_app
+var news=preload("res://scripts/campaign/phone_news.gd").new()
+var status: Label
+var wide_clock: Label
+var wide_status: Control
+var revision=-1
+var selected_item=""
+var backdrop: ColorRect
+var content_signature=0
+var network_seen=false
+var pickup_page=""
+var pickup_sound=true
+var pickup_until=0
+var inventory_detail: Label
+var inventory_preview_box: Control
+var inventory_heading: Label
+var inventory_rule: HSeparator
+var inventory_picture: TextureRect
+var inventory_inspection: Panel
+var inventory_effect: Label
+var inventory_actions: HBoxContainer
+var inventory_quiet_action: StyleBoxEmpty
+var inventory_notes_panel: ScrollContainer
+var inventory_notes_text: Label
+var inventory_notes_button: Button
+var notes_for=""
+var inventory_use: Button
+var inventory_equip: Button
+var inventory_give: Button
+var inventory_view: VBoxContainer
+var inventory_count: Label
+var inventory_bag_slots=[]
+var inventory_quick_slots=[]
+var inventory_preview_viewport: SubViewport
+var response_profile={}
+var response_mark=0
+func trace_response(section: String):
+	if response_mark==0: return
+	var now=Time.get_ticks_usec()
+	response_profile[section]=(now-response_mark)/1000.0; response_mark=now
+static func prepare_inventory_preview():
+	if backpack_preview_scene!=null: return
+	backpack_preview_scene=load(preload("res://scripts/carried_backpack.gd").ASSET)
+	var model=backpack_preview_scene.instantiate()
+	backpack_preview_bounds=preload("res://scripts/asset_library.gd").new().bounds(model)
+	model.free()
+func dispose():
+	juxin.clear_chrome()
+	# RefCounted applications point back to this owner. Break those cycles
+	# when the chapter is destroyed, after its child views leave the tree.
+	for connection in settings.version_taps.secret_spam_triggered.get_connections():
+		settings.version_taps.secret_spam_triggered.disconnect(connection.callable)
+	settings.clear_view()
+	lock.security.lock=null
+	apps.phone=null; apps.c=null; news.phone=null; settings.phone=null; network.phone=null; juxin.phone=null; lock.phone=null
+	device=null; camera_app=null; backdrop=null; c=null
+
+func signature() -> int:
+	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()
+	var laundry=c.State.Jobs.state(c.public,"laundry")
+	var washing=ceili(maxf(0,float(laundry.get("ready_at",0))-float(c.public.get("total_time",0)))) if c.handbook.page=="tasks" and laundry.get("completed",[]).size()==2 else 0
+	var pets_clock=0
+	return hash([online(),device_online(c.handbook.page),c.services.revision,c.game.roster,washing,pets_clock,c.public.get("revision",0),c.campaign_inventory.contents(),c.game.state.get("dialogue_log",[]),c.game.state.get("monitor_log",[]),c.game.state.get("orders",[]),c.game.state.get("facility_done",{})])
+func setup(chapter,handbook):
+	c=chapter; apps.c=c; apps.phone=self; news.phone=self; settings.setup(self); network.phone=self; juxin.phone=self; lock.phone=self
+	for app in APPS: app_icons[app[0]]=apps.Glass.glyph(app[0],true)
+	device=preload("res://scripts/campaign/phone_device.gd").new(); c.panel.get_parent().add_child(device); c.panel.get_parent().move_child(device,c.panel.get_index()); device.setup(self)
+	prepare_camera(c)
+	backdrop=ColorRect.new(); backdrop.color=Color(0,0,0,.18); backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); backdrop.mouse_filter=Control.MOUSE_FILTER_STOP; c.panel.get_parent().add_child(backdrop); c.panel.get_parent().move_child(backdrop,device.get_index()); backdrop.hide()
+
+func prepare_camera(chapter):
+	c=chapter
+	if is_instance_valid(camera_app): return camera_app
+	camera_app=preload("res://scripts/campaign/phone_camera.gd").new(); camera_app.phone=self; c.add_child(camera_app)
+	return camera_app
+func warmup(loading,ticket: int,quiet: bool=false):
+	if c==null: return # A replaced phone owner can finish loading asynchronously.
+	# Load catalog, icons, glyphs and handset pipelines; quiet work stays offscreen.
+	var voice=preload("res://scripts/dialogue/qwen_voice.gd")
+	if not voice.catalog_loaded: voice.reload_catalog()
+	var chapter=loading.game.campaign
+	chapter.State.FiveDay.catalog()
+	await preload("res://scripts/story_document_model.gd").prepare(loading,ticket)
+	if ticket!=loading.generation: return
+	prepare_inventory_preview()
+	for index in Catalog.STORY_ICONS.size():
+		Catalog.icon(Catalog.STORY_ICONS[index])
+		if index%6==5:
+			await loading.get_tree().process_frame
+			if ticket!=loading.generation: return
+	# Ordinary supplies can arrive after the opening load. Prepare their same
+	# textures too, before a first backpack refresh needs several at once.
+	# A player may not exist yet, so this cannot depend on current ownership.
+	for key in Catalog.DEFINITIONS:
+		var before=Catalog.icon_cache.size()
+		Catalog.icon(key)
+		if Catalog.icon_cache.size()!=before:
+			await loading.get_tree().process_frame
+			if ticket!=loading.generation: return
+	# Imported 2D item art is separate from the existing billboard cache.
+	# Warm the edited inventory thumbnails in the same bounded batches as story art.
+	for index in Catalog.Icons.FIELD_IDS.size():
+		Catalog.ui_icon(Catalog.Icons.FIELD_IDS[index])
+		if index%6==5:
+			await loading.get_tree().process_frame
+			if ticket!=loading.generation: return
+	# Facility inventory keeps its original alternate artwork. Retain those
+	# textures in the existing chapter-cleared cache, using a separate prefix.
+	for key in preload("res://scripts/inventory.gd").ORDER:
+		var before=Catalog.icon_cache.size()
+		var path="res://assets/ui/items/"+key+".png"
+		var cache_key="facility:"+key
+		if Catalog.survival_icon(key)==null and ResourceLoader.exists(path) and not Catalog.icon_cache.has(cache_key): Catalog.icon_cache[cache_key]=load(path)
+		if Catalog.icon_cache.size()!=before:
+			await loading.get_tree().process_frame
+			if ticket!=loading.generation: return
+	if is_instance_valid(c.ui) and not is_instance_valid(inventory_view):
+		await build_inventory_view(loading,ticket)
+		if ticket!=loading.generation: return
+	for key in ["look","back","close"]: UI.icon(key)
+	for key in ["back","close"]:
+		apps.Glass.glyph(key)
+		await loading.get_tree().process_frame
+		if ticket!=loading.generation: return
+	if is_instance_valid(c.game.local_player):
+		for key in c.campaign_inventory.contents():
+			c.campaign_inventory.item_icon(key)
+			await loading.get_tree().process_frame
+			if ticket!=loading.generation: return
+	if app_icons.is_empty():
+		for app in APPS: app_icons[app[0]]=apps.Glass.glyph(app[0],true)
+	if DisplayServer.get_name()=="headless": return
+	var surface: SubViewport
+	if quiet:
+		surface=SubViewport.new(); surface.size=Vector2i(900,180); surface.render_target_update_mode=SubViewport.UPDATE_ONCE; chapter.add_child(surface)
+	var layer=CanvasLayer.new(); layer.layer=0
+	if quiet: surface.add_child(layer)
+	else: chapter.add_child(layer)
+	var row=HBoxContainer.new(); row.position=Vector2(32,32); layer.add_child(row)
+	for app in APPS:
+		var icon=TextureRect.new(); icon.texture=app_icons[app[0]]; icon.custom_minimum_size=Vector2(44,44); row.add_child(icon)
+	var glyphs=Label.new(); glyphs.text="巨信 聊天 联系人 角色 钱包 商店 家庭 记录与核验 设置 0123456789"; row.add_child(glyphs)
+	if is_instance_valid(device): device.show(); device.viewport.render_target_update_mode=SubViewport.UPDATE_ONCE
+	await RenderingServer.frame_post_draw
+	if is_instance_valid(device): device.hide(); device.viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	layer.queue_free()
+	if is_instance_valid(surface): surface.queue_free()
+	if ticket!=loading.generation: return
+func closed():
+	apps.line_page.confirm=""
+	if c.five_day.enabled(): c.five_day.phone_intro.clear_overlay()
+	pickup_page=""
+	juxin.clear_chrome()
+	lock.close()
+	if not juxin.world_show: juxin.showing_code=false
+	juxin.unavailable_code=""
+	settings.clear_view()
+	settings.section=""; settings.version_taps.reset(); c.panel.modulate=Color.WHITE
+	camera_app.stop(); device.dismiss()
+	if is_instance_valid(backdrop): backdrop.hide()
+	if not c.active and is_instance_valid(c.game.local_player):
+		c.game.local_player.monitor=false; c.game.local_player.stationary_monitor=false
+		c.game.request_action("inventory_bag","close")
+func stow_for_item(key: String):
+	if key=="phone": return
+	pickup_page=""
+	juxin.world_show=false; juxin.showing_code=false; juxin.transfer_peer=0
+	if c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["inventory","fridge"]: c.close_panel()
+	c.social.local_pose=""; c.social.request("pose","")
+func button(text: String,callback: Callable,width: float=0) -> Button:
+	var b=Button.new(); b.text=text; b.custom_minimum_size=Vector2(width,40); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL if width==0 else Control.SIZE_FILL; b.add_theme_font_size_override("font_size",17); b.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; b.pressed.connect(callback); UI.decorate(b,UI.infer(text),text)
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	if text.begins_with("确认") or text.begins_with("保存") or text in ["发送","支付","收款","开始录制"]: b.theme_type_variation="PhonePrimary"
+	return b
+func line(text: String,size: int=18):
+	var l=c.label(text,size); l.add_theme_color_override("font_color",apps.INK); c.panel_body.add_child(l); return l
+func reset_layout(reset_theme: bool=true):
+	juxin.clear_chrome()
+	c.panel.modulate=Color.WHITE
+	device.dismiss(false); camera_app.stop(); c.panel.scale=Vector2.ONE; c.panel.rotation=0
+	# Closed panels stay hidden; keep their immutable theme for the next open.
+	# Other panel builders use the default and still restore HUD inheritance.
+	if reset_theme: c.panel.theme=null
+	c.panel.texture_filter=CanvasItem.TEXTURE_FILTER_PARENT_NODE
+	if is_instance_valid(backdrop): backdrop.hide()
+	c.panel.position=Vector2(245,158); c.panel.size=Vector2(950,595); c.panel.custom_minimum_size=Vector2.ZERO
+	if reset_theme: c.panel.add_theme_stylebox_override("panel",c.game.hud.Adwit.box("panel"))
+func open(page: String,sound: bool=true):
+	response_profile={}; response_mark=Time.get_ticks_usec() if OS.get_environment("FLOOR_PROTOCOL_RESPONSE_PROBE")=="1" else 0
+	if page not in ["inventory","fridge"] and c.phone_power.docked():
+		if not c.phone_power.can_pickup():
+			if sound: c.message("手机在充电座上，请靠近后按 E 或 TAB 拿起。")
+			return
+		if not pickup_page.is_empty(): return
+		pickup_page=page; pickup_sound=sound; pickup_until=Time.get_ticks_msec()+3000
+		c.phone_power.request("pickup")
+		if c.phone_power.docked(): return # Guests wait for the authoritative pickup.
+		pickup_page=""
+	if page in ["messages","wallet","character","upgrades"]:
+		juxin.tab={"messages":"chat","wallet":"wallet","character":"role","upgrades":"role"}[page]
+		if page=="upgrades": juxin.role_page="training"
+		page="juxin"
+	if page in ["evidence","dialogue"]: apps.records_tab="核验报告" if page=="evidence" else "对话与通话"; page="records"
+	if page=="pets": apps.store_section="宠物寄养"; page="shop"
+	if page not in ["juxin","scan"]: juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
+	page=lock.gate(page)
+	if page!="records" or apps.records_tab!=apps.line_page.TAB: apps.line_page.confirm=""
+	var paper_map=c.five_day.enabled() and c.public.five_day.items.get("paper_map",false) and page=="map"
+	if c.phone_power.level()<=0 and page not in ["home","inventory","fridge"] and not paper_map: page="home"
+	if c.active and c.actions.mandatory() and not c.failure: return
+	# Opening a phone app really equips the handset, so the selected hotbar
+	# slot and the first-person/world equipment follow the same state.
+	if page not in ["inventory","fridge"] and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped!="phone":
+		if c.active: c.request("equip_item","phone")
+		else: c.game.request_action("inventory_equip","phone")
+	if c.panel.visible and (is_instance_valid(c.wardrobe.cabinets.rig(c.modal_key)) or c.Layout.base_key(c.modal_key)=="fridge"): c.close_panel()
+	if page=="fridge": c.open_panel(c.handbook.fridge_station); return
+	# Wide evidence pages use the right edge for tabs and the close button.
+	# Retire an already-visible preview, not its unread message or voice.
+	if page=="records": c.services.notifications.clear_toast()
+	c.game.hud.rules_visible=false
+	if is_instance_valid(c.game.reception): c.game.reception.finish(false)
+	if c.handbook.page=="spiderbot" and page!="spiderbot": c.spiderbot.leave()
+	var scroll=c.panel_body.get_parent() as ScrollContainer
+	var previous_scroll=scroll.scroll_vertical if c.modal_key=="handbook" and c.handbook.page==page else 0
+	var was_phone=device.raised
+	var was_open=c.panel.visible
+	var previous_page=c.handbook.page
+	if page!="tasks" or not was_open or previous_page!="tasks": task_sheet.reset()
+	if previous_page=="settings" and page!="settings": settings.section=""; settings.version_taps.reset(); settings.clear_view()
+	var was_bag=c.panel.visible and c.modal_key=="handbook" and c.handbook.page in ["inventory","fridge"]
+	trace_response("open_guards")
+	if not c.active and is_instance_valid(c.game.local_player):
+		if page!="monitor": c.game.local_player.monitor=false; c.game.local_player.stationary_monitor=false
+		c.game.request_action("inventory_bag","open" if page=="inventory" else "close")
+	trace_response("bag_action")
+	camera_app.stop()
+	juxin.clear_chrome()
+	apps.entry=null; apps.chat_body=null; apps.shop_search=null
+	lock.field=null; lock.dots=null; lock.message=null; lock.pin_submit=Callable()
+	c.actions.finish(); c.handbook.page=page; c.modal_key="handbook"; c.clear_panel(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
+	c.ui.show(); backdrop.show()
+	trace_response("clear_and_show")
+	var bag=page in ["inventory","fridge"]
+	var screen=c.panel.get_parent().size
+	if screen.x<100: screen=Vector2(1440,900)
+	var wide=page in WIDE_APPS
+	var desired=Vector2(988,680) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
+	desired=desired.min(screen-Vector2(32,32))
+	c.panel.position=(screen-desired)*.5
+	c.panel.size=desired; c.panel.custom_minimum_size=Vector2.ZERO
+	c.panel.set_deferred("size",desired)
+	status=null; wide_status=null; wide_clock=null
+	if bag:
+		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0
+		preload("res://scripts/campaign/inventory_skin.gd").apply(c.panel)
+	elif wide or page in ["camera","scan"]:
+		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0; apps.skin()
+	else:
+		apps.skin(); device.present(not was_phone); c.panel.set_deferred("size",device.SCREEN.size)
+	if page=="settings": settings.skin()
+	c.panel.modulate=Color.WHITE
+	if not bag: settings.apply_screen()
+	var top=HBoxContainer.new(); top.name="PhoneAppHeader"; top.add_theme_constant_override("separation",10); c.panel_body.add_child(top)
+	if page!="home":
+		var back=button("",func():
+			if page=="settings" and not settings.section.is_empty(): settings.back()
+			else: open("home"),42)
+		back.name="PhoneBack"; back.set_meta("ui_cue","cancel"); UI.decorate(back,"back","返回" if page=="settings" else "主屏幕",true); apps.Glass.circle(back,"back"); top.add_child(back)
+	var title=c.label("随身背包" if bag else "槐荫里" if page=="home" else app_title(page),32 if bag else 24); title.add_theme_color_override("font_color",apps.INK); title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; top.add_child(title)
+	if page=="records" and c.phone_facility.route_tasks_active():
+		title.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		var back_actions=apps.action_detached("返回行动",open.bind("tasks")); back_actions.custom_minimum_size.x=132
+		back_actions.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; back_actions.autowrap_mode=TextServer.AUTOWRAP_OFF
+		back_actions.name="FacilityBackToAction"; top.add_child(back_actions); top.add_spacer(false)
+	if bag: title.add_theme_font_override("font",preload("res://scripts/registry_skin.gd").DISPLAY)
+	if wide:
+		wide_clock=c.label(time_text(),16); wide_clock.autowrap_mode=TextServer.AUTOWRAP_OFF; wide_clock.custom_minimum_size.x=54; wide_clock.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; wide_clock.add_theme_color_override("font_color",apps.INK); top.add_child(wide_clock)
+		wide_status=preload("res://scripts/campaign/phone_status.gd").new(); wide_status.phone=self; wide_status.light=true; top.add_child(wide_status)
+	var close_button=button("",c.close_panel,42); apps.Glass.circle(close_button,"close"); close_button.tooltip_text="收起背包" if bag else "收起手机"; top.add_child(close_button)
+	var divider=HSeparator.new(); c.panel_body.add_child(divider)
+	trace_response("layout_skin_header")
+	match page:
+		"network": network.page()
+		"settings": settings.page()
+		"home": home()
+		"setup","lock": lock.page()
+		"juxin": juxin.page()
+		"records": apps.records()
+		"camera": camera_app.page()
+		"scan":
+			if online(): camera_app.page(true)
+			else: apps.offline()
+		"gallery": camera_app.gallery()
+		"news":
+			if online(): news.page()
+			else: apps.offline()
+		"character": c.character_panel.c=c; c.character_panel.page(self)
+		"messages": messages()
+		"tasks": tasks()
+		"map": map_page()
+		"dialogue":
+			if not c.active:
+				var current=c.game.state.get("dialogue_log",[]).duplicate(); current.reverse()
+				for entry in current: c.game.speech.Textbox.history(c.panel_body,"SAFE–07 · "+c.game.speech.Textbox.display_name(str(entry.speaker)),str(entry.text))
+			var entries=c.public.get("dialogue_log",[]).duplicate(); entries.reverse()
+			if entries.is_empty(): line("暂无通话与交谈记录。与邻居交谈后自动保存。")
+			for entry in entries: c.game.speech.Textbox.history(c.panel_body,"第 %s 天 · %s"%[entry.day,c.game.speech.Textbox.display_name(str(entry.speaker))],str(entry.text))
+		"evidence": apps.evidence()
+		"notifications": c.services.notifications.page(self)
+		"wallet": wallet()
+		"upgrades": upgrades()
+		"shop": shop()
+		"pets": pets()
+		"inventory": inventory()
+		"terminal": apps.family()
+		"monitor":
+			if not device_online(page): device_offline()
+			elif not c.active: c.phone_facility.terminal(self)
+			elif not c.public.flags.get("terminal_unlocked",false): line("摄像头尚未连接。
+安装第一台摄像头后启用远程监看。")
+			else:
+				var robot_entry: Button
+				if c.public.get("spiderbot",{}).get("paired",false): robot_entry=button("SpiderBot · 移动检修镜头",open.bind("spiderbot"))
+				c.build_monitor(robot_entry)
+		"spiderbot":
+			if ending_controller_pending(c.public): apps.card(c.panel_body,"SpiderBot","连接中")
+			elif device_online(page): c.spiderbot.page(self)
+			else: device_offline()
+		"debug": debug_page()
+	trace_response("page_build_tail")
+	revision=int(c.public.get("revision",0))
+	network_seen=device_online(page)
+	if c.five_day.enabled(): c.five_day.phone_intro.render(self)
+	content_signature=signature(); scroll.set_deferred("scroll_vertical",previous_scroll)
+	if bag and not was_bag and sound: c.campaign_inventory.play("open")
+	elif was_bag and not bag and sound: c.campaign_inventory.play("close")
+	elif sound and (not was_open or previous_page!=page): c.game.sound.ui("tab" if was_open else "open")
+	trace_response("signature_and_sound"); response_mark=0
+
+func map_page():
+	if c.active and c.public.stage in c.SafeGuide.STAGES:
+		preload("res://scripts/campaign/safe07_plan.gd").new().page(apps)
+		return
+	if c.five_day.enabled(): c.five_day.phone.actions(apps,c.panel_body,"phone_map")
+	var workspace=HBoxContainer.new(); workspace.add_theme_constant_override("separation",20); c.panel_body.add_child(workspace)
+	var sidebar=VBoxContainer.new(); sidebar.custom_minimum_size.x=260; sidebar.add_theme_constant_override("separation",14); workspace.add_child(sidebar)
+	var main=VBoxContainer.new(); main.size_flags_horizontal=Control.SIZE_EXPAND_FILL; workspace.add_child(main)
+	var map=load("res://scripts/campaign/phone_map.gd").new(); map.chapter=c; map.custom_minimum_size=Vector2(0,maxf(420,c.panel.size.y-180))
+	if c.Layout.active(c): map.external_readback=true
+	main.add_child(map)
+	if c.Layout.active(c): neighborhood_map_tools(sidebar,main,map)
+	else: legacy_map_sidebar(sidebar)
+
+func legacy_map_sidebar(sidebar: Control):
+	apps.map_search(sidebar)
+	var legend=HFlowContainer.new(); legend.add_theme_constant_override("h_separation",12); sidebar.add_child(legend)
+	for mark in [["●  目标",Color("#efb48e")],["▲  你",Color("#a7c5e7")],["●  犬",Color("#d6acec")]]:
+		var key=Label.new(); key.text=mark[0]; key.add_theme_color_override("font_color",mark[1]); key.add_theme_font_size_override("font_size",15); legend.add_child(key)
+	if c.active and c.targets.has(c.handbook.destination()): apps.text(sidebar,"正在追踪 · "+str(c.targets[c.handbook.destination()].get_meta("title","任务目标")),16)
+	apps.text(sidebar,"滚轮缩放 · 拖动平移\n左键标点 · 右键取消\n标点全队共享",15,apps.MUTED)
+
+func map_disclosure(sidebar: Control,title: String,button_name: String,icon: String) -> VBoxContainer:
+	var extra=VBoxContainer.new(); extra.add_theme_constant_override("separation",8)
+	var button=apps.action(sidebar,title,func(): pass,icon)
+	button.name=button_name; button.toggle_mode=true
+	button.toggled.connect(func(expanded): extra.visible=expanded)
+	sidebar.add_child(extra); extra.hide()
+	return extra
+
+func neighborhood_map_tools(sidebar: Control,main: Control,map):
+	var layer_label=apps.text(sidebar,"",15,apps.MUTED); layer_label.name="MapDisplayedLayer"
+	var card=apps.card(sidebar)
+	var title=apps.text(card,"",22); title.name="MapCurrentTarget"
+	var distance=apps.text(card,"",17); distance.name="MapRouteDistance"
+	var note=apps.text(card,"",16); note.name="MapRouteStatus"
+	var update=func(row: Dictionary):
+		layer_label.text=row.layer
+		title.text=row.title
+		distance.text=row.distance; distance.visible=not row.distance.is_empty()
+		note.text=row.note; note.visible=not row.note.is_empty()
+	map.readback_changed.connect(update)
+	update.call(map.route_readback())
+	var primary=apps.action(sidebar,"导航当前任务",apps.navigate_current_task,"track"); primary.name="MapCurrentTask"
+	primary.theme_type_variation="PhonePrimary"
+	var places=map_disclosure(sidebar,"找地点","MapFindPlace","map"); apps.map_search(places,false)
+	var help=map_disclosure(sidebar,"地图操作","MapControlsHelp","records")
+	apps.text(help,"滚轮：缩放\n左键拖动：平移\n左键点击：标点（全队可见）\n右键：取消自己的标点",16,apps.MUTED)
+	var zoom=apps.row(help)
+	for item in [["缩小",func(): map.zoom_at(.8,map.size*.5)],["放大",func(): map.zoom_at(1.25,map.size*.5)],["全图",map.reset_view]]: zoom.add_child(apps.action_detached(item[0],item[1]))
+	var tools=HBoxContainer.new(); main.add_child(tools)
+	var locate=apps.action_detached("定位",map.locate); locate.name="MapLocate"; tools.add_child(locate)
+	var next_layer=apps.action_detached("切换层",map.toggle_layer); next_layer.name="MapSwitchLayer"; tools.add_child(next_layer)
+
+func app_title(page: String) -> String:
+	if page=="tasks" and c.phone_facility.route_tasks_active(): return "撤离行动"
+	if c.active and c.public.stage in c.SafeGuide.STAGES:
+		if page=="tasks": return "接待单"
+		if page=="map": return "接待区平面图"
+	if page=="map" and c.five_day.enabled() and c.phone_power.level()<=0: return "纸质街区简图"
+	if page=="home": return ""
+	if page=="setup": return "欢迎"
+	if page=="lock": return "锁定屏幕"
+	if page=="monitor": return "家庭 · 实时镜头"
+	if page=="spiderbot": return "SpiderBot"
+	if page=="gallery": return "相册"
+	if page=="debug": return "开发者调试"
+	if page=="network": return "联机管理"
+	for a in APPS:
+		if a[0]==page: return a[1]
+	return "居民服务"
+func home():
+	if c.phone_power.level()<=0:
+		line("电量耗尽",32); line("连接电源以开机。实体背包仍可使用。",17)
+		if c.five_day.enabled() and c.public.five_day.items.get("paper_map",false): c.panel_body.add_child(button("展开纸质街区简图",open.bind("map")))
+		c.panel_body.add_child(button("打开实体背包",open.bind("inventory"))); return
+	if c.five_day.enabled(): c.five_day.phone_intro.shortcut(self,c.panel_body,true)
+	var count=c.services.notifications.unread()
+	var icon_surface=StyleBoxEmpty.new(); icon_surface.set_content_margin_all(10)
+	var grid=GridContainer.new(); grid.columns=4; grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",14); c.panel_body.add_child(grid)
+	for app in APPS:
+		if app[0]=="debug" and not c.developer_tools.available(): continue
+		var caption=app_title("tasks") if app[0]=="tasks" else str(app[1])
+		var b=button(caption+(" · "+str(count) if app[0]=="notifications" and count>0 else ""),open.bind(app[0]),88); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y=92; b.icon=app_icons[app[0]]; b.expand_icon=true; b.add_theme_constant_override("icon_max_width",44); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; b.add_theme_font_size_override("font_size",14); b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; grid.add_child(b)
+		b.flat=true
+		for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]: b.add_theme_stylebox_override(state,icon_surface)
+		b.add_theme_color_override("font_hover_color",apps.ACCENT); b.add_theme_color_override("font_focus_color",apps.ACCENT)
+	if c.five_day.enabled(): apps.line_page.shortcut(apps)
+func messages():
+	apps.messages()
+
+func tasks():
+	if c.phone_facility.route_tasks_active(): c.phone_facility.tasks(self)
+	elif c.active and c.public.stage in c.SafeGuide.STAGES: c.SafeGuide.task_page(apps)
+	else: apps.tasks()
+
+func task_card(key: String,title: String,hint: String,icon: String,done: bool,unavailable: bool=false):
+	apps.task_card(key,title,hint,icon,done,unavailable)
+
+func pets():
+	apps.pets()
+
+func reward_row(funds: int,item: String):
+	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",8); c.panel_body.add_child(row)
+	for reward in [["wallet","¥"+str(funds)],[item,"×1"]]:
+		var icon=TextureRect.new(); icon.texture=Catalog.ui_icon(reward[0]); icon.custom_minimum_size=Vector2(24,24); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.tooltip_text="金钱" if reward[0]=="wallet" else Catalog.title(reward[0]); row.add_child(icon)
+		var amount=c.label(reward[1],15); amount.autowrap_mode=TextServer.AUTOWRAP_OFF; amount.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; row.add_child(amount)
+
+func pet_location(at: Array) -> String:
+	if c.Layout.active(c): return preload("res://scripts/campaign/phone_map.gd").location(Vector3(at[0],at[1],at[2]))
+	var floor_label="地下车库" if at[1]< -7 else "%s 楼"%clampi(roundi((at[1]+6.4)/3.2)+1,1,4)
+	if at[0]> -8 and at[0]<16 and at[2]> -8 and at[2]<18: return "主楼 · "+floor_label
+	if at[0]> -32 and at[0]< -8 and at[2]> -28 and at[2]< -2: return "二栋 · "+floor_label
+	if at[2]< -29: return "移动住宅区"
+	if at[0]< -40 and at[2]<24: return "洗衣店一带"
+	if at[0]< -30 and at[2]>32: return "餐厅一带"
+	if at[0]>35 and at[2]<23: return "加油站一带"
+	return "槐荫里路"
+func upgrades():
+	apps.upgrades()
+
+func wallet():
+	apps.wallet()
+
+func shop():
+	apps.shop()
+
+func inventory():
+	var inv=c.campaign_inventory; inv.reconcile()
+	var held=inv.contents()
+	trace_response("inventory_stock")
+	if not is_instance_valid(inventory_view): build_inventory_view()
+	c.panel_body.move_child(inventory_view,c.panel_body.get_child_count()-1)
+	inventory_view.show()
+	trace_response("inventory_attach")
+	inventory_count.text="%02d  /  60"%inv.order.filter(func(item): return not str(item).is_empty()).size()
+	if selected_item.is_empty() or selected_item not in held:
+		var first=inv.order.filter(func(item): return item in held)
+		selected_item=str(first[0]) if not first.is_empty() else ""
+	inv.bag_buttons=inventory_bag_slots; inv.quick_buttons=inventory_quick_slots
+	notes_for=""
+	inv.refresh_slots(); trace_response("inventory_slots_refresh")
+	refresh_inventory_detail()
+	trace_response("inventory_reuse_refresh")
+func retain_inventory_view():
+	if not is_instance_valid(inventory_view) or inventory_view.get_parent()!=c.panel_body: return
+	inventory_view.hide(); inventory_preview_box.hide()
+	inventory_preview_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+func build_inventory_view(loading=null,ticket: int=0):
+	var inv=c.campaign_inventory
+	inventory_bag_slots=[]; inventory_quick_slots=[]
+	inventory_view=VBoxContainer.new(); inventory_view.name="PreparedInventory"; inventory_view.add_theme_constant_override("separation",12)
+	inventory_view.size_flags_horizontal=Control.SIZE_EXPAND_FILL; inventory_view.hide(); c.panel_body.add_child(inventory_view)
+	preload("res://scripts/campaign/inventory_skin.gd").apply(inventory_view)
+	var registry=preload("res://scripts/registry_skin.gd")
+	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",28); inventory_view.add_child(row)
+	var left=VBoxContainer.new(); left.custom_minimum_size.x=242; left.add_theme_constant_override("separation",8); row.add_child(left)
+	inventory_heading=c.label("PERSONAL   /   EQUIPMENT",15); registry.type(inventory_heading,registry.INDEX,15,registry.RED); left.add_child(inventory_heading)
+	backpack_preview(left)
+	inventory_preview_box=left.get_node("BackpackPreview")
+	inventory_preview_viewport=inventory_preview_box.get_child(0)
+	inventory_preview_box.hide()
+	inventory_inspection=Panel.new(); inventory_inspection.name="InventoryInspectionArt"
+	inventory_inspection.custom_minimum_size.y=INSPECTION_HEIGHT
+	inventory_inspection.mouse_filter=Control.MOUSE_FILTER_IGNORE; left.add_child(inventory_inspection); inventory_inspection.hide()
+	var mat=StyleBoxFlat.new(); mat.bg_color=Color("232323")
+	mat.border_color=Color("45403e"); mat.border_width_bottom=1
+	inventory_inspection.add_theme_stylebox_override("panel",mat)
+	inventory_picture=TextureRect.new(); inventory_picture.name="SelectedItemArt"
+	inventory_picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	inventory_picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	inventory_picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	inventory_inspection.add_child(inventory_picture)
+	inventory_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	inventory_picture.offset_top=8; inventory_picture.offset_bottom=-8
+	inventory_notes_panel=ScrollContainer.new(); inventory_notes_panel.name="InventoryNotesSpace"
+	inventory_notes_panel.custom_minimum_size=Vector2(240,310)
+	inventory_notes_panel.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	left.add_child(inventory_notes_panel)
+	inventory_notes_text=c.label("",17); inventory_notes_text.name="InventoryItemNotes"
+	inventory_notes_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	inventory_notes_panel.add_child(inventory_notes_text)
+	inventory_notes_panel.hide()
+	inventory_preview_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	var right=VBoxContainer.new(); right.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(right)
+	var head=HBoxContainer.new(); right.add_child(head)
+	var compartment=c.label("背包格位",20); compartment.autowrap_mode=TextServer.AUTOWRAP_OFF; compartment.size_flags_horizontal=Control.SIZE_EXPAND_FILL; head.add_child(compartment)
+	inventory_count=c.label("",17); inventory_count.autowrap_mode=TextServer.AUTOWRAP_OFF; registry.type(inventory_count,registry.INDEX,20,registry.MUTED); head.add_child(inventory_count)
+	var storage_scroll=ScrollContainer.new(); storage_scroll.custom_minimum_size=Vector2(0,300); storage_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; storage_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(storage_scroll)
+	var grid=GridContainer.new(); grid.columns=6; grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_theme_constant_override("h_separation",6); grid.add_theme_constant_override("v_separation",6); storage_scroll.add_child(grid)
+	for i in range(60):
+		var slot=inv.make_slot("",0,i,"bag",Vector2(76,64)); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_child(slot)
+		inventory_bag_slots.append(slot)
+		slot.pressed.connect(func():
+			if slot.was_dragged: return
+			selected_item=slot.item
+			refresh_inventory_detail())
+		if loading!=null and i%6==5:
+			await loading.get_tree().process_frame
+			if ticket!=loading.generation:
+				inventory_view.queue_free(); inventory_view=null; return
+	inventory_rule=HSeparator.new(); left.add_child(inventory_rule)
+	inventory_detail=c.label("",18); inventory_detail.name="InventorySelection"; left.add_child(inventory_detail)
+	inventory_effect=c.label("",17); inventory_effect.name="InventoryEffect"; left.add_child(inventory_effect); inventory_effect.hide()
+	inventory_use=button("使用",func(): inv.use(selected_item)); inventory_use.name="InventoryUse"; inventory_use.icon=null; left.add_child(inventory_use)
+	inventory_equip=button("拿在手里",func(): inv.equip(selected_item)); inventory_equip.name="InventoryEquip"; inventory_equip.icon=null; left.add_child(inventory_equip)
+	inventory_notes_button=button("操作说明",toggle_inventory_notes); inventory_notes_button.name="InventoryNotesToggle"; inventory_notes_button.icon=null; left.add_child(inventory_notes_button)
+	inventory_actions=HBoxContainer.new(); inventory_actions.name="InventorySupportingActions"
+	inventory_actions.add_theme_constant_override("separation",8); left.add_child(inventory_actions); inventory_actions.hide()
+	inventory_quiet_action=StyleBoxEmpty.new()
+	inventory_give=button("交给附近同伴",func(): c.game.request_action("inventory_give",selected_item)); left.add_child(inventory_give)
+	right.add_child(HSeparator.new()); right.add_child(c.label("快捷栏",20))
+	var bar=HBoxContainer.new(); right.add_child(bar)
+	for i in range(6):
+		var slot=inv.make_slot("",0,i,"quick",Vector2(76,64)); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; bar.add_child(slot)
+		inventory_quick_slots.append(slot)
+		slot.pressed.connect(func():
+			if not slot.was_dragged: inv.return_to_bag(slot.slot_index))
+	var legend=HBoxContainer.new(); legend.name="InventoryShortcutIcons"
+	legend.mouse_filter=Control.MOUSE_FILTER_PASS
+	legend.add_theme_constant_override("separation",16)
+	right.add_child(legend)
+	for spec in [[&"bag","LMB","点击快捷格收回背包"],[&"transfer","Shift+LMB","Shift + 左键移到另一栏"],[&"use","RMB","右键使用"]]:
+		var tip=Action.hint(spec[0],spec[1],spec[2],19)
+		tip.mouse_filter=Control.MOUSE_FILTER_PASS
+		legend.add_child(tip)
+		apps.text(legend,{"LMB":"收回","Shift+LMB":"移到另一栏","RMB":"使用"}[spec[1]],16,apps.MUTED)
+func refresh_inventory_detail():
+	if not is_instance_valid(inventory_detail): return
+	var inv=c.campaign_inventory; var held=inv.contents()
+	var available=selected_item in held and c.handbook.page!="fridge"
+	var inspect: bool=c.active and c.handbook.page=="inventory"
+	set_inventory_inspector_layout(inspect)
+	if inspect:
+		var occupied=0
+		for key in inv.order:
+			if not str(key).is_empty(): occupied+=1
+		inventory_count.text="%02d  /  60"%occupied
+	for slot in inventory_bag_slots:
+		var marked=available and slot.item==selected_item
+		if slot.get_meta("inspection_selected",false)==marked: continue
+		slot.set_meta("inspection_selected",marked)
+		slot.add_theme_stylebox_override("normal",InventorySkin.slot("selected" if marked else "normal"))
+	inventory_detail.text=inv.receipt_title(selected_item)+"  ×"+str(held[selected_item]) if available else "选择物品"
+	inventory_use.visible=available and inv.has_inventory_use(selected_item)
+	var player=c.game.local_player
+	var equipped: String=player.inventory.equipped if is_instance_valid(player) else ""
+	var use_id: StringName=&"use"
+	var use_label=""
+	match selected_item:
+		"phone": use_id=&"phone"
+		"blueprint": use_id=&"read"; use_label="展开图纸"
+		"terminal" when not c.active: use_id=&"open"; use_label="打开终端"
+		"flashlight":
+			use_id=&"stow" if equipped=="flashlight" else &"equip"
+			use_label="收起手电筒" if equipped=="flashlight" else "拿出手电筒"
+		"powerbank":
+			use_id=&"stow" if equipped=="powerbank" else &"equip"
+			use_label="收起充电宝" if equipped=="powerbank" else "拿到手中 · E 连接充电"
+	if inspect and available and Catalog.Food.DEFINITIONS.has(selected_item):
+		use_id=&"soup" if selected_item=="food" else &"drink" if selected_item=="water" else &"eat"
+	Action.bind(inventory_use,use_id,use_label)
+	inventory_equip.visible=available and not inv.use_places_in_hand(selected_item)
+	Action.bind(inventory_equip,&"equip")
+	inventory_give.visible=false
+	Action.bind(inventory_give,&"give")
+	var notes=inv.inventory_notes(selected_item) if available else ""
+	inventory_notes_button.visible=not notes.is_empty()
+	if notes_for!=selected_item or notes.is_empty(): notes_for=""
+	var opened=not notes_for.is_empty()
+	Action.bind(inventory_notes_button,&"hide_details" if opened else &"details")
+	# The inspection column has space for verbs. Do not make eating,
+	# equipping and inspecting a guessing game with icon-only buttons.
+	if inspect:
+		for action in [inventory_use,inventory_equip,inventory_notes_button]:
+			Action.show_title(action)
+	inventory_notes_panel.visible=opened
+	if opened: inventory_notes_text.text=notes
+	var effect=Catalog.Food.benefit(selected_item) if inspect and available else ""
+	inventory_effect.text=effect
+	inventory_effect.visible=not effect.is_empty()
+	var picture: Texture2D=inventory_inspection_art(selected_item) if inspect and available and not opened else null
+	if inventory_picture.texture!=picture:
+		inventory_picture.texture=picture
+		# New equipment thumbnails have 192 px backing; fit them inside the
+		# existing inspector well instead of clipping their larger source.
+		var fitted=selected_item=="blueprint" or not Catalog.Icons.field_asset_id(selected_item).is_empty()
+		inventory_picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED if fitted else TextureRect.STRETCH_KEEP_CENTERED
+	inventory_inspection.visible=picture!=null
+	if inspect:
+		inventory_actions.visible=inventory_equip.visible or inventory_notes_button.visible
+		var accent: StyleBox=inventory_quiet_action if inventory_use.visible else InventorySkin.slot("selected")
+		if inventory_equip.get_theme_stylebox("normal")!=accent: inventory_equip.add_theme_stylebox_override("normal",accent)
+	var show_shell=not opened and (not inspect or not available)
+	if inventory_preview_box.visible!=show_shell:
+		inventory_preview_box.visible=show_shell
+		inventory_preview_viewport.render_target_update_mode=SubViewport.UPDATE_ONCE if show_shell else SubViewport.UPDATE_DISABLED
+
+func set_inventory_inspector_layout(enabled: bool):
+	var left=inventory_detail.get_parent()
+	if enabled==(inventory_equip.get_parent()==inventory_actions): return
+	inventory_heading.visible=not enabled
+	inventory_rule.visible=not enabled
+	inventory_notes_panel.custom_minimum_size.y=INSPECTION_HEIGHT if enabled else 310.0
+	inventory_preview_box.custom_minimum_size.y=INSPECTION_HEIGHT if enabled else 310.0
+	if enabled:
+		left.move_child(inventory_detail,0)
+		inventory_detail.add_theme_font_size_override("font_size",22)
+		inventory_equip.reparent(inventory_actions,false)
+		inventory_notes_button.reparent(inventory_actions,false)
+		inventory_use.add_theme_stylebox_override("normal",InventorySkin.slot("selected"))
+		inventory_notes_button.add_theme_stylebox_override("normal",inventory_quiet_action)
+	else:
+		left.move_child(inventory_detail,inventory_rule.get_index())
+		inventory_detail.add_theme_font_size_override("font_size",18)
+		inventory_equip.reparent(left,false); left.move_child(inventory_equip,inventory_use.get_index()+1)
+		inventory_notes_button.reparent(left,false); left.move_child(inventory_notes_button,inventory_equip.get_index()+1)
+		for action in [inventory_use,inventory_equip,inventory_notes_button]: action.remove_theme_stylebox_override("normal")
+		inventory_actions.hide()
+
+func inventory_inspection_art(key: String) -> Texture2D:
+	if key=="blueprint": return preload("res://scripts/story_document_model.gd").art(key)
+	var field=Catalog.Icons.field_texture(key)
+	if field!=null: return field
+	if key in INSPECTION_ART or Catalog.Food.DEFINITIONS.get(key,{}).has("sprite"):
+		return c.campaign_inventory.item_icon(key)
+	return null
+
+func toggle_inventory_notes():
+	notes_for="" if notes_for==selected_item else selected_item
+	inventory_notes_panel.scroll_vertical=0
+	refresh_inventory_detail()
+func backpack_preview(parent: Control):
+	var box=SubViewportContainer.new(); box.name="BackpackPreview"; box.custom_minimum_size=Vector2(240,310); box.size_flags_vertical=Control.SIZE_SHRINK_CENTER; box.stretch=true; box.mouse_filter=Control.MOUSE_FILTER_IGNORE; parent.add_child(box)
+	var view=SubViewport.new(); view.size=Vector2i(240,310); view.own_world_3d=true; view.transparent_bg=true; view.render_target_update_mode=SubViewport.UPDATE_ONCE; box.add_child(view)
+	prepare_inventory_preview()
+	var n=backpack_preview_scene.instantiate(); view.add_child(n)
+	var bounds=backpack_preview_bounds; var distance=bounds.size.length()*1.3
+	var cam=Camera3D.new(); view.add_child(cam); cam.projection=Camera3D.PROJECTION_ORTHOGONAL; cam.size=bounds.size.y*1.7; cam.position=bounds.get_center()+Vector3(distance*.55,distance*.2,distance); cam.look_at(bounds.get_center())
+	var projected: AABB=cam.transform.affine_inverse()*bounds
+	cam.size=maxf(projected.size.y,projected.size.x*310.0/240.0)*1.18
+	var e=Environment.new(); e.background_mode=Environment.BG_COLOR; e.background_color=Color("141417"); e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color=Color("c9c4bc"); e.ambient_light_energy=.65; cam.environment=e
+	var light=DirectionalLight3D.new(); light.rotation_degrees=Vector3(-35,-35,0); light.light_energy=1.5; view.add_child(light)
+func debug_page():
+	if not c.developer_tools.available():
+		line("设备诊断",24); line("开发调试工具仅在单人本地模式可用。",16)
+		line("电量 %s%% · %s"%[roundi(c.phone_power.level()),settings.network_text()],16)
+		line("游戏 "+c.game.VERSION+" · 联机协议 "+str(c.game.NETWORK_PROTOCOL),14); return
+	var travel=c.developer_tools.teleport
+	line("地点传送",21)
+	line(travel.status,14)
+	var destinations=travel.destinations(c); var picker=OptionButton.new(); picker.name="TeleportDestination"; picker.custom_minimum_size.y=42; picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL; picker.fit_to_longest_item=false
+	for row in destinations:
+		picker.add_item(row.title); picker.set_item_metadata(picker.item_count-1,row.key)
+		if row.key==travel.selected: picker.select(picker.item_count-1)
+	if not destinations.is_empty(): travel.selected=picker.get_item_metadata(picker.selected)
+	picker.item_selected.connect(func(index): travel.selected=picker.get_item_metadata(index))
+	c.panel_body.add_child(picker)
+	var go=button("传送到所选地点",func(): c.developer_tools.travel(travel.selected)); go.name="TeleportGo"; go.disabled=destinations.is_empty(); c.panel_body.add_child(go)
+	for item in [["当前任务目标","task",travel.task_point(c).is_finite()],["地图标点","pin",travel.pin_point(c).is_finite()],["返回上次位置","back",travel.can_return(c)]]:
+		var b=button("传送 · "+item[0],c.developer_tools.travel.bind(item[1])); b.disabled=not item[2]; c.panel_body.add_child(b)
+	line("仅传送当前场景；地图标点按地面落点处理。",14)
+	line("飞行：WASD / Space 上升 / Ctrl 下降",16)
+	var p=c.game.local_player
+	for item in [["飞行："+str(p.dev_flying),"fly"],["穿透："+str(p.dev_noclip),"noclip"],["移速 ×"+str(p.dev_speed),"speed"],["第三人称："+str(p.dev_third_person),"third"],["回到住所","home"],["生成 / 移除 Jacob","jacob"]]:
+		c.panel_body.add_child(button(item[0],c.developer_tools.act.bind(item[1])))
+func wifi_online() -> bool:
+	return c.phone_power.wifi_online()
+func wifi_connected() -> bool:
+	return c.phone_power.wifi_connected()
+
+func cellular_online() -> bool: return c.phone_power.cellular_online()
+
+func online() -> bool:
+	return c.phone_power.online()
+func device_online(page: String) -> bool:
+	if page=="spiderbot": return c.spiderbot.local_link()
+	if page in ["monitor","terminal"]: return c.phone_power.household_link() or online()
+	return online()
+static func ending_controller_pending(view: Dictionary) -> bool:
+	var robot=view.get("spiderbot",{}); var story=view.get("five_day",{})
+	if not robot.get("owned",false) or not robot.get("destroyed",false) or int(story.get("version",0))!=2: return false
+	return view.get("stage","") in ["intake","safe_night"] or (story.get("event","")=="E-02" and story.get("world",{}).get("evacuation",{}).get("boarded",false))
+func device_offline():
+	apps.card(c.panel_body,"设备连接中断","请检查手机电量、Wi-Fi 开关和设备供电，并回到连接范围内。")
+	apps.action(c.panel_body,"网络设置",func(): settings.navigate("network"),"settings")
+func time_text() -> String:
+	return preload("res://scripts/campaign/phone_clock.gd").text(c.public,c.phone_facility.active(),float(c.game.state.get("elapsed",0)))
+
+func device_status_text() -> String:
+	var battery=100
+	battery=roundi(c.phone_power.level())
+	return "%s  ·  %s  ·  电量 %s%%"%[time_text(),settings.network_text(),battery]
+
+func tick():
+	if not pickup_page.is_empty():
+		if c.phone_power.carried():
+			var page=pickup_page; var sound=pickup_sound; pickup_page=""; open(page,sound)
+		elif not c.phone_power.can_pickup() or Time.get_ticks_msec()>pickup_until: pickup_page=""
+	if c.five_day.enabled(): c.five_day.phone_intro.tick(self)
+	news.sync()
+	if is_instance_valid(wide_clock): wide_clock.text=time_text()
+	if c.modal_key!="handbook" or not c.panel.visible: return
+	if c.handbook.page in ["setup","lock"]: lock.tick(); return
+	if c.handbook.page=="juxin": juxin.tick(); return
+	if c.handbook.page in ["news","terminal","monitor","spiderbot"] and network_seen!=device_online(c.handbook.page):
+		if c.handbook.page=="spiderbot" and not device_online("spiderbot"): c.spiderbot.leave()
+		open(c.handbook.page,false); return
+	if c.handbook.page=="settings":
+		if settings.section=="security": lock.tick()
+		settings.update(); settings.apply_screen(); return
+	if c.handbook.page=="network": network.tick(); return
+	# Do not rebuild a focused text field (including an unfinished IME composition)
+	# when a network log, clock, or inventory update arrives.
+	if c.handbook.page=="messages":
+		if c.five_day.enabled() and apps.contact.is_empty():
+			if content_signature!=signature(): open("messages",false)
+			return
+		if apps.chat_revision!=c.services.revision or content_signature!=signature(): apps.refresh_chat(); content_signature=signature()
+		if is_instance_valid(apps.entry) and apps.entry.has_focus(): return
+		if apps.contact_signature!=hash([apps.contacts(),c.services.unread]): open("messages",false)
+		return
+	if c.handbook.page=="shop" and is_instance_valid(apps.shop_search) and apps.shop_search.has_focus(): return
+	if is_instance_valid(status): status.text=time_text()
+	if c.handbook.page=="inventory":
+		if c.campaign_inventory.contents()!=c.campaign_inventory.cached_contents: c.campaign_inventory.reconcile()
+		refresh_inventory_detail(); return
+	if c.game.get_viewport().gui_is_dragging(): return
+	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","terminal","notifications","home"]:
+		open(c.handbook.page,false)

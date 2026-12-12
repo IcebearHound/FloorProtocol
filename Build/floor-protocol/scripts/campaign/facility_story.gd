@@ -1,0 +1,266 @@
+extends Node
+## Campaign-only facilities reuse the normal hold, storage and route UI.
+var game
+var chapter
+var scene: Node3D
+var save_clock=0.0
+var live_departures={}
+const SlidingDoor=preload("res://scripts/sliding_door.gd")
+const TARGETS={"supply_campaign":{"pos":Vector3(21,1.05,6),"title":"B-07 保管箱 · 按住 E 取回原物"},"campaign_manifest":{"pos":Vector3(-17,1.25,-6),"title":"转运原始名单 · 按住 E 核对"},"campaign_service":{"pos":Vector3(9,1.3,-58.4),"title":"备用维护出口 · 按住 E 联络接应"},"campaign_neighbor":{"pos":Vector3(12,1.25,17),"title":"同车邻居 · 按住 E 联系支援"}}
+
+func setup():
+	scene=load("res://scenes/campaign_facilities.tscn").instantiate(); game.world.add_child(scene)
+	# Players can approach these freestanding props from either side.
+	for label in scene.find_children("*","Label3D",true,false):
+		label.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
+	for key in TARGETS:
+		var area=scene.get_node(key)
+		game.world.targets[key]={"area":area,"position":area.global_position,"title":TARGETS[key].title}
+	if game.authority:
+		for p in game.players.values(): chapter.vitals.bind(p,chapter.member_tokens.get(p.peer_id,""))
+		game.state["campaign_mode"]=true
+		game.state["campaign_manifest"]=false
+		game.state["campaign_help"]=false
+		game.state["campaign_route"]="elevator"
+		var items={"battery":mini(10,int(chapter.public.custody.get("battery",0))),"aid":mini(8,int(chapter.public.custody.get("aid",0))),"lure":mini(3,chapter.public.cameras.size()),"tool":mini(3,int(chapter.public.custody.get("parts",0)))}
+		game.state.containers.supply_campaign={"items":items,"revision":0}
+		game.state.loot.supply_campaign="battery"
+		game.state["campaign_neighbors"]=chapter.public.saved_neighbors.duplicate()
+		game.state["campaign_evidence_count"]=chapter.public.evidence.size()
+
+func dispose():
+	for key in TARGETS: game.world.targets.erase(key)
+	if is_instance_valid(scene): scene.queue_free()
+	queue_free()
+
+func route_ready() -> bool:
+	return game.state.get("power_done",false) and game.state.get("wing_relays",{}).get("relay_pump",false) and game.state.get("campaign_manifest",false)
+
+func hold(p,key: String,delta: float) -> bool:
+	if not key.begins_with("campaign_"): return false
+	if (key=="campaign_manifest" and game.state.get("campaign_manifest",false)) or (key=="campaign_neighbor" and game.state.get("campaign_help",false)):
+		p.hold_progress=0
+		return true
+	if not TARGETS.has(key) or not game._near(p,key,4.6): p.hold_progress=0; return true
+	p.hold_progress+=delta
+	if p.hold_progress<3: return true
+	p.hold_progress=0
+	if key=="campaign_manifest":
+		if not game.state.get("campaign_manifest",false):
+			game.state.campaign_manifest=true
+			var finding="转运名单核对完毕，%s 条证据已归档。"%chapter.public.evidence.size()
+			if chapter.public.evidence.has("morning_bowl"): finding="档案照片：端走第十三份早餐的人穿着你的衣服。碗底有一个圈。"
+			elif chapter.public.evidence.has("morning_stub"): finding="转运名单上钉着另一半餐票。领餐人那一栏，填的是你的床号。"
+			var instruction="备用出口：恢复主配电，在泵房隔离、泄压并重启旁路。"
+			if game.state.power_done: instruction="去泵房关闭进水阀、泄压并重启旁路。" if not route_ready() else "维护出口已开通，请全员到泵房集合。"
+			game.broadcast(finding+"\n"+instruction,10)
+	elif key=="campaign_neighbor":
+		if game.state.get("campaign_help",false): game.notify_player(p.peer_id,"邻居已经完成这次支援，物资留在 B-07。",4); return true
+		if chapter.public.saved_neighbors.is_empty(): game.notify_player(p.peer_id,"这里没有你曾接纳的熟人。备用出口的资料仍可从档案室取得。",5); return true
+		game.state.campaign_help=true; game.state.remaining+=60+15*chapter.public.saved_neighbors.size()
+		game.state.containers.supply_campaign.items.aid=mini(10,game.state.containers.supply_campaign.items.aid+chapter.public.saved_neighbors.size())
+		game.broadcast("邻居接通了后方，接应会多等一会儿。急救用品已放进 B-07。",8)
+	elif key=="campaign_service":
+		if not route_ready(): game.notify_player(p.peer_id,"维护路线需要：恢复主配电、完成泵房隔离与泄压并重启旁路、在档案室核对转运名单。",8); return true
+		for ally in game.players.values():
+			if ally.captured or ally.death_until>game.state.elapsed or ally.position.distance_to(TARGETS.campaign_service.pos)>7:
+				game.notify_player(p.peer_id,"接应已经核实。先救回并叫齐所有同伴，在泵房维护口集合。",6); return true
+		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"
+		game.subway.begin(true)
+		game.broadcast("维护通道的压力已卸除，你们抵达了末班车站。接应批次相符，上车前还需检查列车与同行者。",9)
+	checkpoint()
+	return true
+
+# Only durable, token-owned records survive a process restart. In-flight UI
+# commands and input packets are intentionally never restored.
+const PLAYER_FIELDS=["downed","health","hurt_until","battery","exposure","yaw","pitch","stamina","captured","hidden","hide_key","hide_yaw","hide_pressure","hide_check_after","hide_witnessed","safe_until","coffee_until","death_until","death_started","death_actor","death_style","death_serial","flashlight","crouching"]
+const VECTOR_FIELDS=["position","hide_return","last_safe","death_source"]
+
+func can_record_rolling_party() -> bool:
+	# The rolling world snapshot and its identity rows must stay coherent,
+	# including when vitals remembers the final downed player immediately.
+	return game.players.is_empty() or game.players.values().any(func(member): return not member.downed)
+
+func player_record(p) -> Dictionary:
+	var record={"counts":p.supplies.duplicate(true)}
+	for key in PLAYER_FIELDS: record[key]=p.get(key)
+	for key in VECTOR_FIELDS:
+		var v=p.get(key); record[key]=[v.x,v.y,v.z]
+	return record
+
+func should_keep_departure_live(id: int) -> bool:
+	# Removing the last standing guest leaves no one able to commit a new
+	# rolling world. Never write their newer stock into the older world file.
+	var player=game.players.get(id)
+	return game.phase=="playing" and not game.subway.frozen() and is_instance_valid(player) and not player.downed and game.players.size()>1 and game.players.values().all(func(ally):return ally==player or ally.downed)
+
+func keep_departure_live(id: int):
+	if not chapter.member_tokens.has(id): return
+	live_departures[chapter.member_tokens[id]]=player_record(game.players[id])
+
+func remember_player(id: int):
+	if not can_record_rolling_party(): return
+	if not game.players.has(id) or not chapter.member_tokens.has(id): return
+	var p=game.players[id]; var token=chapter.member_tokens[id]
+	if not chapter.model.data.has("facility_players"): chapter.model.data.facility_players={}
+	var record=player_record(p)
+	chapter.model.data.facility_players[token]=record
+	if not chapter.model.data.has("members"): chapter.model.data.members={}
+	chapter.model.data.members[token]={"identity":game.roster[id].duplicate(true),"stage":"facility","position":record.position}
+
+func can_write_rolling_checkpoint() -> bool:
+	# Keep the last playable rolling snapshot. A single downed member still
+	# belongs in the save if a teammate can continue or come to their aid.
+	return game.authority and game.phase=="playing" and not game.subway.frozen() and can_record_rolling_party()
+
+func checkpoint():
+	if not can_write_rolling_checkpoint(): return
+	chapter.model.data["facility_snapshot"]=Marshalls.raw_to_base64(var_to_bytes(game.state))
+	chapter.model.data["facility_peers"]={}
+	for id in chapter.member_tokens:
+		if not game.players.has(id): continue
+		chapter.model.data.facility_peers[str(id)]=chapter.member_tokens[id]
+		remember_player(id)
+	chapter.model.data["facility_runtime"]=Marshalls.raw_to_base64(var_to_bytes({"metro_truth":game.subway.truth,"rng_state":game.rng.state,"director_automatic":game.director.automatic,"monsters_automatic":game.monsters.automatic}))
+	# Once play becomes recordable again, world debits and parked bags can
+	# move together. Before this gate only the live server sees these rows.
+	if not live_departures.is_empty():
+		if not chapter.model.data.has("facility_players"): chapter.model.data.facility_players={}
+		for token in live_departures: chapter.model.data.facility_players[token]=live_departures[token]
+	if chapter.model.save_game(): live_departures.clear()
+
+func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
+	if not game.authority or not game.players.has(id): return false
+	if live_reconnect:
+		var mapping={0:0}
+		for peer in game.players: mapping[peer]=peer
+		for peer in chapter.member_tokens:
+			if chapter.member_tokens[peer]==token: mapping[peer]=id
+		remap_peers(game.state,mapping)
+	var record=chapter.model.data.get("facility_players",{}).get(token,{})
+	if live_reconnect and live_departures.has(token):
+		record=live_departures[token]
+		live_departures.erase(token)
+	game.players[id].health=game.players[id].max_health(); game.players[id].hurt_until=0
+	if record.is_empty():
+		# A late joiner must arrive at the current region, including the platform.
+		if game.subway.active():
+			var p=game.players[id]; p.position=Vector3(-5,0,43); p.target_pos=p.position; p.last_safe=p.position; p.position_revision+=1
+		return false
+	var p=game.players[id]
+	p.supplies=record.counts.duplicate(true)
+	for key in PLAYER_FIELDS:
+		if record.has(key): p.set(key,record[key])
+	for key in VECTOR_FIELDS:
+		var xyz=record.get(key,[])
+		if xyz.size()==3: p.set(key,Vector3(xyz[0],xyz[1],xyz[2]))
+	# Disconnect releases a locker for other players. Do not put a reconnecting
+	# player inside an occupied locker or in the obsolete region of a prior act.
+	if p.hidden:
+		if game.state.get("hide_spots",{}).get(p.hide_key,0) in [0,id]: game.state.hide_spots[p.hide_key]=id
+		else: p.hidden=false; p.hide_key=""; p.position=p.hide_return
+	if game.subway.active() and not game.subway.contains(Vector2(p.position.x,p.position.z)):
+		p.position=Vector3(-5,0,43); p.hidden=false; p.hide_key=""; p.captured=false; p.death_until=0
+	p.target_pos=p.position; p.last_safe=p.position; p.velocity=Vector3.ZERO; p.position_revision+=1
+	return true
+
+func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
+	var mapping=explicit_mapping.duplicate()
+	mapping[0]=0
+	var old=chapter.model.data.get("facility_peers",{})
+	# 0.8.0 saves had no peer table. Only the stable host id is safe to retain.
+	if explicit_mapping.is_empty():
+		if old.is_empty(): mapping[1]=1
+		for old_id in old:
+			for id in chapter.member_tokens:
+				if chapter.member_tokens[id]==old[old_id] and game.players.has(id): mapping[int(old_id)]=id
+	var carrier=int(saved.get("case_carrier",0))
+	if carrier!=0 and not mapping.has(carrier):
+		saved.case_ground=true
+		var token=old.get(str(carrier),"")
+		var xyz=chapter.model.data.get("facility_players",{}).get(token,{}).get("position",[])
+		if xyz.size()==3: saved.case_pos=Vector3(xyz[0],xyz[1],xyz[2])
+	for key in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target"]:
+		if saved.has(key): saved[key]=mapping.get(int(saved[key]),0)
+	for key in ["monitor_marks","monitor_ping_next","lamp_tests"]:
+		if not saved.get(key) is Dictionary: continue
+		var mapped={}
+		for id in saved[key]:
+			if mapping.has(int(id)): mapped[mapping[int(id)]]=saved[key][id]
+		saved[key]=mapped
+	for key in ["hide_spots","searched"]:
+		if not saved.get(key) is Dictionary: continue
+		for entry in saved[key].keys():
+			var id=int(saved[key][entry])
+			if mapping.has(id): saved[key][entry]=mapping[id]
+			elif key=="hide_spots": saved[key].erase(entry)
+			else: saved[key][entry]=0
+	for m in saved.get("monsters",[]):
+		for key in ["target","copied_peer","disguise_target"]:
+			if m.has(key): m[key]=mapping.get(int(m[key]),0)
+	# Pending locker executions refer to old bodies and must reacquire them.
+	if saved.has("locker_checks"): saved.locker_checks={}
+	for probe in saved.get("monitor_probes",{}).values():
+		if probe.has("by"): probe.by=mapping.get(int(probe.by),0)
+	var metro=saved.get("metro",{})
+	if metro.has("verified"):
+		var verified={}
+		for key in metro.verified:
+			if str(key).begins_with("p"):
+				var id=int(str(key).substr(1))
+				if mapping.has(id): verified["p"+str(mapping[id])]=metro.verified[key]
+			else: verified[key]=metro.verified[key]
+		metro.verified=verified
+	for actor in metro.get("actors",[]): actor.claim=mapping.get(int(actor.get("claim",0)),0)
+
+func _restore_door_poses():
+	# The save stores target booleans only. Resolve those to the original
+	# settled geometry before the restored player can interact or be moved.
+	var saved_flags: Variant=game.state.get("doors")
+	var live_flags={}
+	for key in game.world.doors:
+		var door: Dictionary=game.world.doors[key]
+		var opened: Variant=saved_flags.get(key) if saved_flags is Dictionary else null
+		if opened is bool and not door.locked:
+			door.opened=opened
+			door.amount=1.0 if opened else 0.0
+			SlidingDoor.tick(door,0.0)
+		# Replicate only real doors and their actual targets, including locks and
+		# missing/legacy entries, through the existing boolean world snapshot.
+		live_flags[key]=door.opened
+	game.state["doors"]=live_flags
+
+func restore() -> bool:
+	if not game.authority or not chapter.model.data.has("facility_snapshot"): return false
+	var bytes=Marshalls.base64_to_raw(chapter.model.data.facility_snapshot)
+	if bytes.size()>262144: return false
+	var saved=bytes_to_var(bytes)
+	if not saved is Dictionary or not saved.get("campaign_mode",false) or not saved.has("monsters") or not saved.has("containers"): return false
+	remap_peers(saved)
+	game.state=saved
+	_restore_door_poses()
+	var runtime=bytes_to_var(Marshalls.base64_to_raw(chapter.model.data.get("facility_runtime",""))) if chapter.model.data.has("facility_runtime") else {}
+	if runtime is Dictionary:
+		game.subway.truth=runtime.get("metro_truth",{}).duplicate(true)
+		if runtime.has("rng_state"): game.rng.state=runtime.rng_state
+		game.director.automatic=runtime.get("director_automatic",not game.subway.active())
+		game.monsters.automatic=runtime.get("monsters_automatic",not game.subway.active())
+	if game.subway.active() and game.subway.truth.is_empty():
+		# Legacy 0.8.0 generated exactly one legitimate final actor. Recover
+		# that original rule instead of classifying every missing entry as fake.
+		var actors=game.state.metro.get("actors",[])
+		for actor in actors: game.subway.truth[int(actor.id)]=int(actor.id)<actors.size()-1
+	for id in game.players:
+		var token=chapter.member_tokens.get(id,game.reconnect_token.sha256_text() if id==1 else "")
+		restore_member(id,token)
+	game.director.update_case_target()
+	if game.subway.active(): game.subway.set_enabled(true); game._build_navigation()
+	return true
+
+func _process(delta: float):
+	if game.phase!="playing" or not chapter.enabled or chapter.active: return
+	chapter.phone_facility.tick(delta)
+	if game.world.targets.has("campaign_service"): game.world.targets.campaign_service.title=TARGETS.campaign_service.title+(" · 可集合撤离" if route_ready() else " · 需供电、泵房旁路和转运名单")
+	if game.authority:
+		save_clock+=delta
+		if save_clock>=45: save_clock=0; checkpoint()

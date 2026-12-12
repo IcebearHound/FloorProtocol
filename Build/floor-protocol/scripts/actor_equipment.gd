@@ -1,0 +1,692 @@
+extends SkeletonModifier3D
+## Apply hand targets after the locomotion animation, using each source rig's
+## own joint axes. Item contacts are measured from the skinned hand, rather
+## than putting the item's center inside the wrist.
+const Props=preload("res://scripts/held_prop_factory.gd")
+# Published only from the final original Skeleton3D/Skin callback.
+var flashlight_pose={}
+var pizza_face_cache={}
+var player
+var actor: Node3D
+var rig: Skeleton3D
+var chains={}
+var items={}
+var current_item=""
+var carrying=false
+var hand_error=0.0
+var palms={}
+var grip_bounds={}
+## Only skeleton_updated can publish this snapshot: modifier poses are
+## temporary and are restored before ordinary scene _process reads them.
+var well_module_pose={}
+var well_module_target={}
+var well_arm_root: Node3D
+var well_arm_meshes=[]
+var well_arm_error=""
+var well_palm_surfaces=[]
+var well_palm_cached=false
+var well_capture_bones={}
+var library=preload("res://scripts/asset_library.gd").new()
+
+func build(p,skeleton: Skeleton3D):
+	player=p; actor=p.avatar; rig=skeleton; name="EquipmentPose"
+	for side in ["left","right"]:
+		var indices={}
+		for i in range(rig.get_bone_count()):
+			var tag=actor.Motion.tag(rig.get_bone_name(i))
+			if tag.begins_with(side+"_"): indices[tag.trim_prefix(side+"_")]=i
+		if indices.has("arm") and indices.has("forearm") and indices.has("hand"): chains[side]=indices
+	for spec in [["flashlight","exploration/Flashlight",.20],["detector","exploration/EMF_Detector",.19],["badge","scifi/Prop_KeyCard",.12],["aid","scifi/Prop_HealthPack",.18],["battery","survival/Battery",.078],["lure","exploration/Voice_Recorder",.14],["tool","exploration/Spirit_Box",.19],["terminal","exploration/Thermal_Camera",.23]]:
+		var holder: Node3D
+		if spec[0]=="flashlight":
+			holder=Props.create("flashlight",library); actor.add_child(holder)
+		else:
+			holder=Node3D.new(); holder.name="Held_"+spec[0]; actor.add_child(holder)
+			var model=library.place(holder,spec[1],Vector3.ZERO,spec[2],-1)
+			model.position-=library.bounds(model).get_center()
+		holder.hide(); items[spec[0]]=holder
+	var bank=preload("res://scripts/powerbank_model.gd").create(); actor.add_child(bank); bank.hide(); items.powerbank=bank
+	cache_palms()
+	rig.skeleton_updated.connect(capture_final_pose)
+
+func well_repair():
+	if not is_instance_valid(player) or not is_instance_valid(player.game.campaign): return null
+	var chapter=player.game.campaign
+	var repair=chapter.five_day.underground.repair if chapter.active else null
+	return repair if repair!=null and is_instance_valid(repair.c) else null
+
+func well_arm_visible() -> bool:
+	var repair=well_repair()
+	return player.local and repair!=null and repair.presenting(player) and current_item=="well_bypass" and not well_module_pose.is_empty() and Time.get_ticks_msec()-int(well_module_pose.ticks)<=120 and not player.dev_third_person and player.get_viewport().get_camera_3d()==player.camera and actor.is_visible_in_tree()
+
+func arm_bone(bone: int) -> bool:
+	if not chains.has("right"): return false
+	while bone>=0:
+		if bone==int(chains.right.arm): return true
+		bone=rig.get_bone_parent(bone)
+	return false
+
+func build_well_arm_mesh(source: MeshInstance3D) -> Dictionary:
+	var result=ArrayMesh.new(); var surfaces=[]; var allowed={}
+	for bind in source.skin.get_bind_count():
+		var bone=source.skin.get_bind_bone(bind)
+		if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
+		if bone>=0 and bone<rig.get_bone_count() and arm_bone(bone): allowed[bind]=true
+	for surface in source.mesh.get_surface_count():
+		if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
+		var arrays=source.mesh.surface_get_arrays(surface)
+		var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
+		if vertices==null or vertices.is_empty() or bones==null or weights==null: continue
+		var stride=int(bones.size()/vertices.size())
+		if stride not in [4,8] or weights.size()!=bones.size(): continue
+		var keep={}
+		for vertex in vertices.size():
+			var amount=0.0
+			for influence in stride:
+				var slot=vertex*stride+influence
+				if allowed.has(int(bones[slot])): amount+=float(weights[slot])
+			if amount>.5: keep[vertex]=true
+		var indices=arrays[Mesh.ARRAY_INDEX]
+		if indices==null or indices.is_empty():
+			indices=PackedInt32Array()
+			for vertex in vertices.size(): indices.append(vertex)
+		var selected=PackedInt32Array()
+		for triangle in int(indices.size()/3):
+			var a=int(indices[triangle*3]); var b=int(indices[triangle*3+1]); var c=int(indices[triangle*3+2])
+			if keep.has(a) and keep.has(b) and keep.has(c): selected.append_array(PackedInt32Array([a,b,c]))
+		if selected.is_empty(): continue
+		# Keep source vertices, weights, bind indices, UVs and outfit colors.
+		# Only the triangle index list changes; no replacement hand geometry.
+		arrays=arrays.duplicate(); arrays[Mesh.ARRAY_INDEX]=selected
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},source.mesh.surface_get_format(surface)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
+		result.surface_set_material(result.get_surface_count()-1,source.get_active_material(surface))
+		surfaces.append(surface)
+	return {"mesh":result,"surfaces":surfaces}
+
+func build_well_arm():
+	well_arm_root=Node3D.new(); well_arm_root.name="WellOriginalRightArm"
+	# Stay outside avatar's layer-4 subtree; player/build_equipment assigns all
+	# avatar meshes layer 4 after this component's build has returned.
+	player.add_child(well_arm_root); well_arm_root.hide()
+	var sources=[]; actor.Motion.collect_meshes(actor.model,sources)
+	for source in sources:
+		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=rig: continue
+		var extracted=build_well_arm_mesh(source)
+		if extracted.mesh.get_surface_count()==0: continue
+		var copy=MeshInstance3D.new(); well_arm_root.add_child(copy)
+		copy.name="OriginalRightArm_"+str(well_arm_meshes.size())
+		copy.mesh=extracted.mesh; copy.skin=source.skin; copy.skeleton=copy.get_path_to(rig); copy.layers=1
+		copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		copy.global_transform=source.global_transform
+		well_arm_meshes.append({"source":weakref(source),"copy":copy,"mesh":source.mesh,"skin":source.skin,"surfaces":extracted.surfaces})
+	if well_arm_meshes.is_empty(): well_arm_error="Original right-arm Skin triangles unavailable"
+
+func update_well_arm():
+	var show_arm=well_arm_visible()
+	if show_arm and not is_instance_valid(well_arm_root): build_well_arm()
+	if not is_instance_valid(well_arm_root): return
+	well_arm_root.visible=show_arm
+	if not show_arm: return
+	for row in well_arm_meshes:
+		var source=row.source.get_ref(); var copy: MeshInstance3D=row.copy
+		if not is_instance_valid(source): copy.hide(); continue
+		if source.mesh!=row.mesh or source.skin!=row.skin:
+			var extracted=build_well_arm_mesh(source)
+			copy.mesh=extracted.mesh; copy.skin=source.skin
+			row.mesh=source.mesh; row.skin=source.skin; row.surfaces=extracted.surfaces
+		copy.global_transform=source.global_transform; copy.layers=1
+		copy.visible=source.is_visible_in_tree() and copy.mesh.get_surface_count()>0
+		for surface in row.surfaces.size(): copy.set_surface_override_material(surface,source.get_active_material(row.surfaces[surface]))
+
+func _process(_delta: float):
+	# Visibility may change independently of animation (camera, bag, custody).
+	# This path never reads bones, solves a pose or moves the scene module.
+	update_well_arm()
+
+func _exit_tree():
+	if is_instance_valid(well_arm_root): well_arm_root.queue_free()
+
+func cache_well_palm_skin():
+	well_palm_surfaces=[]; well_palm_cached=true; well_capture_bones={}
+	var sources=[]; actor.Motion.collect_meshes(actor.model,sources)
+	for source in sources:
+		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=rig: continue
+		var binds=[]
+		for bind in source.skin.get_bind_count():
+			var bone=source.skin.get_bind_bone(bind)
+			if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
+			binds.append(bone)
+		for surface in source.mesh.get_surface_count():
+			if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
+			var arrays=source.mesh.surface_get_arrays(surface)
+			var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
+			if vertices==null or vertices.is_empty() or bones==null or weights==null: continue
+			var stride=int(bones.size()/vertices.size()); var captured=[]
+			if stride not in [4,8] or weights.size()!=bones.size(): continue
+			var used={}; var indices=arrays[Mesh.ARRAY_INDEX]
+			if indices!=null and not indices.is_empty():
+				for index in indices: used[int(index)]=true
+			for vertex in vertices.size():
+				if not used.is_empty() and not used.has(vertex): continue
+				var amount=0.0; var arm_amount=0.0; var parts=[]; var valid=true
+				for influence in stride:
+					var index=vertex*stride+influence; var weight=float(weights[index]); var bind=int(bones[index])
+					if weight<=0: continue
+					if bind<0 or bind>=binds.size() or int(binds[bind])<0 or int(binds[bind])>=rig.get_bone_count(): valid=false; break
+					var bone=int(binds[bind]); var ancestor=bone
+					while ancestor>=0 and ancestor!=int(chains.right.hand): ancestor=rig.get_bone_parent(ancestor)
+					if ancestor==int(chains.right.hand): amount+=weight
+					if arm_bone(bone): arm_amount+=weight
+					parts.append([bone,source.skin.get_bind_pose(bind)*vertices[vertex],weight,bind])
+				if valid and arm_amount>.5:
+					for part in parts: well_capture_bones[part[0]]=true
+				if valid and amount>=.5: captured.append(parts)
+			if not captured.is_empty(): well_palm_surfaces.append({"source":weakref(source),"mesh":source.mesh,"skin":source.skin,"vertices":captured,"surface":surface})
+
+func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) -> Vector3:
+	# The authored housing begins at local Y=0. Its whole underface must be
+	# outside the complete original hand, not above a low central disk while
+	# the neighbouring finger vertices pass through the housing.
+	var inverse=basis.inverse(); var contact=inverse*(points[0]-origin)
+	for point in points:
+		var local=inverse*(point-origin)
+		if local.y>contact.y: contact=local
+	# This is one actual outer Skin vertex and the existing 1 mm clearance;
+	# the untouched housing bottom rests on the real open hand support plane.
+	return origin+basis*(contact+Vector3(0,.001,0))
+
+func capture_final_pose():
+	sync_items(true)
+	var repair=well_repair()
+	if repair==null or not repair.presenting(player) or current_item!="well_bypass":
+		well_module_pose={}; update_well_arm(); return
+	# Record the same final joint transforms consumed by original Skin. No
+	# additional solve here, and no generated palm fallback counts as actual.
+	var stale=not well_palm_cached
+	for row in well_palm_surfaces:
+		var source=row.source.get_ref()
+		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: stale=true; break
+	if stale: cache_well_palm_skin()
+	if well_palm_surfaces.is_empty():
+		well_module_pose={}; well_arm_error="Original skinned palm vertices unavailable"; update_well_arm(); return
+	var joint=world_pose(chains.right.hand); var bones={}; var bone_local={}; var skin_bind_world={}; var points=PackedVector3Array(); var mesh_poses={}
+	# Include every positive Skin influence needed by the original copied arm.
+	for bone in well_capture_bones:
+		bone_local[bone]=rig.get_bone_global_pose(bone); bones[bone]=rig.global_transform*bone_local[bone]
+	var primary: MeshInstance3D; var primary_count=0
+	for row in well_palm_surfaces:
+		var source: MeshInstance3D=row.source.get_ref()
+		if row.vertices.size()>primary_count: primary=source; primary_count=row.vertices.size()
+		mesh_poses[source.get_instance_id()]=source.global_transform
+		for vertex in row.vertices:
+			var point=Vector3.ZERO
+			for part in vertex:
+				if not bone_local.has(part[0]):
+					bone_local[part[0]]=rig.get_bone_global_pose(part[0]); bones[part[0]]=rig.global_transform*bone_local[part[0]]
+				var skin_key=str(source.get_instance_id())+":"+str(part[3])
+				if not skin_bind_world.has(skin_key): skin_bind_world[skin_key]=source.global_transform*bone_local[part[0]]*row.skin.get_bind_pose(part[3])
+				point+=(bone_local[part[0]]*part[1])*part[2]
+			# Godot submits bone_local * bind to the skin compute shader, then
+			# applies the MeshInstance's model matrix to the deformed vertex.
+			points.append(source.global_transform*point)
+	if not is_instance_valid(primary) or points.is_empty():
+		well_module_pose={}; well_arm_error="Original skinned palm source unavailable"; update_well_arm(); return
+	var skin_hand=primary.global_transform*rig.get_bone_global_pose(chains.right.hand)
+	var frame=skin_hand.basis.orthonormalized()*palms.right.frame
+	var basis=Basis(-frame.z,frame.x,-frame.y)
+	var palm=Transform3D(basis,well_palm_contact(points,basis,skin_hand.origin))
+	var shoulder=world_pose(chains.right.arm); var forearm=world_pose(chains.right.forearm)
+	well_module_pose={"hand":joint,"skin_hand":skin_hand,"palm":palm,"skin_points":points,"bone_world":bones,"bone_local":bone_local,"skin_bind_world":skin_bind_world,"mesh_poses":mesh_poses,"mesh_world":primary.global_transform,"rig_world":rig.global_transform,"shoulder":shoulder,"forearm":forearm,"arm_length":shoulder.origin.distance_to(forearm.origin)+forearm.origin.distance_to(joint.origin),"side_sign":signf(actor.to_local(shoulder.origin).x),"frame":Engine.get_process_frames(),"ticks":Time.get_ticks_msec(),"source":"skeleton_updated","rig_id":rig.get_instance_id(),"model_id":actor.model.get_instance_id(),"palm_mesh_id":primary.get_instance_id()}
+	if well_module_target.has("position"):
+		well_module_pose.desired_position=well_module_target.position
+		well_module_pose.hand_error=joint.origin.distance_to(well_module_target.position)
+		well_module_pose.desired_skin_position=well_module_target.get("skin_position",well_module_target.position)
+		well_module_pose.skin_hand_error=skin_hand.origin.distance_to(well_module_pose.desired_skin_position)
+	repair.sync_module_hand(player,palm)
+	update_well_arm()
+
+func cache_palms():
+	for side in chains:
+		var hand=chains[side].hand; var pose=world_pose(hand); var forward=Vector3.ZERO
+		for word in ["middle","index"]:
+			for child in rig.get_bone_children(hand):
+				if word in rig.get_bone_name(child).to_lower(): forward=pose.basis.inverse()*(world_pose(child).origin-pose.origin); break
+			if forward.length_squared()>.000001: break
+		if forward.length_squared()<.000001: forward=Vector3.UP
+		forward=forward.normalized()
+		var normal=pose.basis.inverse()*(actor.global_basis*Vector3.BACK)
+		normal=(normal-forward*normal.dot(forward)).normalized()
+		if normal.length_squared()<.5: normal=forward.cross(Vector3.RIGHT).normalized()
+		palms[side]={"frame":Basis(normal,forward,normal.cross(forward)).orthonormalized(),"points":PackedVector3Array(),"skin":[],"fingers":[]}
+		for bone in rig.get_bone_count():
+			var label=rig.get_bone_name(bone).to_lower()
+			if not ["index","middle","ring","pinky"].any(func(word): return word in label) or rig.get_bone_children(bone).is_empty(): continue
+			var depth=0; var ancestor=bone
+			while ancestor>=0 and ancestor!=hand: ancestor=rig.get_bone_parent(ancestor); depth+=1
+			if ancestor==hand and depth<=3: palms[side].fingers.append([bone,depth])
+		var meshes=[]; actor.Motion.collect_meshes(actor.model,meshes)
+		for mesh in meshes:
+			if not mesh.skin or mesh.get_node_or_null(mesh.skeleton)!=rig: continue
+			var binds=[]; var indices=[]
+			for bind in mesh.skin.get_bind_count():
+				var bone=mesh.skin.get_bind_bone(bind)
+				if bone<0: bone=rig.find_bone(mesh.skin.get_bind_name(bind))
+				indices.append(bone); binds.append(pose.affine_inverse()*world_pose(bone)*mesh.skin.get_bind_pose(bind) if bone>=0 else Transform3D.IDENTITY)
+			for surface in mesh.mesh.get_surface_count():
+				var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
+				if bones==null or weights==null or vertices.is_empty(): continue
+				var stride=int(bones.size()/vertices.size())
+				for v in vertices.size():
+					var weight=0.0; var point=Vector3.ZERO; var parts=[]
+					for j in stride:
+						var slot=bones[v*stride+j]; var part=weights[v*stride+j]
+						if slot>=binds.size(): continue
+						point+=(binds[slot]*vertices[v])*part
+						if part>.0001 and indices[slot]>=0: parts.append([indices[slot],mesh.skin.get_bind_pose(slot)*vertices[v],part])
+						var ancestor=indices[slot]
+						while ancestor>=0 and ancestor!=hand: ancestor=rig.get_bone_parent(ancestor)
+						if ancestor==hand: weight+=part
+					if weight>=.5: palms[side].points.append(point); palms[side].skin.append(parts)
+		# Generated rigs without separate hand weights still get a palm surface.
+		if palms[side].points.is_empty():
+			for x in [-.022,.022]:
+				for y in [.01,.07]:
+					for z in [-.026,.026]: palms[side].points.append(palms[side].frame*Vector3(x,y,z))
+		else:
+			# The actor's forward axis can run across an imported palm rather
+			# than out of it. Use the skinned hand's thinner transverse axis as
+			# its normal, so wrist roll and finger curl use the actual palm face.
+			var box=AABB(); var first=true; var inverse=palms[side].frame.inverse()
+			for point in palms[side].points:
+				var local=inverse*point
+				box=AABB(local,Vector3.ZERO) if first else box.expand(local); first=false
+			if box.size.z<box.size.x: normal=palms[side].frame.z
+			var inward=actor.global_basis*Vector3(-signf(actor.to_local(pose.origin).x),0,0)
+			if (pose.basis*normal).dot(inward)<0: normal=-normal
+			palms[side].frame=Basis(normal,forward,normal.cross(forward)).orthonormalized()
+
+func sharing_phone() -> bool:
+	return current_item=="phone" and not str(player.game.campaign.social.views.get(player.peer_id,{}).get("kind","")).is_empty()
+
+func orient_grip(side: String,frame_override: Variant=null):
+	if not palms.has(side) or carrying or current_item=="revival": return
+	if side=="right" and current_item=="pizza" and frame_override==null and pizza_equipment_pose(): orient_pizza_grip(); return
+	var normal=actor.global_basis*Vector3.UP
+	var fingers=actor.global_basis*Vector3.BACK
+	# A flashlight is held along the forearm while fingers wrap across its
+	# barrel. The generic prop frame points the digits along the barrel.
+	if current_item=="flashlight": fingers=actor.global_basis*Vector3.LEFT
+	if current_item=="water": normal=actor.global_basis*Vector3.RIGHT
+	if current_item=="phone":
+		normal=player.global_basis*Vector3(0,0,-1 if sharing_phone() else 1)
+		fingers=player.global_basis*Vector3.UP
+		var aim=(world_pose(chains[side].hand).origin-world_pose(chains[side].forearm).origin).normalized()
+		fingers=fingers.slerp(aim,smoothstep(0,1,player.held_item.lowered)).normalized()
+		normal=(normal-fingers*normal.dot(fingers)).normalized()
+	var frame: Basis=frame_override if frame_override is Basis else Basis(normal.normalized(),fingers.normalized(),normal.cross(fingers).normalized())
+	# Imported Skin uses the source MeshInstance model matrix, which can
+	# differ from rig.global_transform. Command the wrist and curl axis in
+	# rig coordinates so the rendered original palm receives this world frame.
+	var skin_to_rig=flashlight_skin_to_rig() if current_item=="flashlight" else Basis.IDENTITY
+	orient(chains[side].hand,skin_to_rig*frame*palms[side].frame.inverse())
+	if current_item=="well_bypass":
+		# This module rests on the original open hand. Generic curled equipment
+		# fingers bend upward through its housing; restore actual imported local
+		# finger rests, including the thumb, without changing any Skin geometry.
+		var open_bones: Array=Array(rig.get_bone_children(chains[side].hand))
+		while not open_bones.is_empty():
+			var bone=int(open_bones.pop_back())
+			var rotation=rig.get_bone_rest(bone).basis.orthonormalized().get_rotation_quaternion()
+			# Measured original Thumb1/Index1 opening: the hand body supports the
+			# module while its real digits extend below the complete support plane.
+			if rig.get_bone_parent(bone)==chains[side].hand:
+				var digit=rig.get_bone_name(bone).to_lower()
+				if "thumb" in digit: rotation=rotation*Quaternion(Vector3.RIGHT,deg_to_rad(-38.0))
+				elif "index" in digit: rotation=rotation*Quaternion(Vector3.RIGHT,deg_to_rad(-14.0))
+			rig.set_bone_pose_rotation(bone,rotation)
+			open_bones.append_array(Array(rig.get_bone_children(bone)))
+		return
+	# Bend the actual finger joints into a relaxed grip, using the palm's
+	# measured axes rather than assuming imported bones rotate around X.
+	var angles=[0,.12,.35,.20] if current_item=="phone" else [0,1.2,1.5,1.0] if current_item=="flashlight" else [0,.25,.65,.45]
+	for finger in palms[side].fingers:
+		orient(finger[0],Basis((skin_to_rig*-frame.z).normalized(),angles[finger[1]])*world_pose(finger[0]).basis.orthonormalized())
+
+func palm_points(side: String,basis: Basis) -> PackedVector3Array:
+	var hand=world_pose(chains[side].hand); var inverse=basis.inverse(); var points=PackedVector3Array()
+	var poses={}
+	for vertex in palms[side].skin:
+		var world=Vector3.ZERO
+		for part in vertex:
+			if not poses.has(part[0]): poses[part[0]]=world_pose(part[0])
+			world+=(poses[part[0]]*part[1])*part[2]
+		points.append(inverse*(world-hand.origin))
+	if points.is_empty():
+		for point in palms[side].points: points.append(inverse*(hand.basis*point))
+	return points
+
+func palm_bounds(side: String,basis: Basis) -> AABB:
+	var result=AABB(); var first=true
+	for point in palm_points(side,basis):
+		if first: result=AABB(point,Vector3.ZERO); first=false
+		else: result=result.expand(point)
+	return result
+
+func palm_contact(side: String,basis: Basis,axis: int,direction: float) -> Vector3:
+	var points=palm_points(side,basis); var box=AABB(points[0],Vector3.ZERO)
+	for point in points: box=box.expand(point)
+	var center=box.get_center(); var nearest=INF
+	for point in points:
+		var offset=point-center; offset[axis]=0
+		nearest=minf(nearest,offset.length_squared())
+	var contact=points[0]; var surface=-INF
+	# Select a real surface near the palm center, not an AABB corner
+	# assembled from unrelated fingertips (which floats thin props in midair).
+	for point in points:
+		var offset=point-center; offset[axis]=0
+		if offset.length_squared()>nearest+.000144: continue
+		if point[axis]*direction>surface: contact=point; surface=point[axis]*direction
+	return contact
+
+func world_pose(index: int) -> Transform3D: return rig.global_transform*rig.get_bone_global_pose(index)
+func orient(index: int,world_basis: Basis):
+	var parent=rig.get_bone_parent(index)
+	var basis=rig.global_basis if parent<0 else world_pose(parent).basis
+	rig.set_bone_pose_rotation(index,(basis.inverse()*world_basis).orthonormalized().get_rotation_quaternion())
+func swing(index: int,child: int,to: Vector3):
+	var at=world_pose(index)
+	var before=(world_pose(child).origin-at.origin).normalized()
+	var after=(to-at.origin).normalized()
+	orient(index,Basis(Quaternion(before,after))*at.basis.orthonormalized())
+# The short-armed rigs need a natural shoulder reach at the service rack.
+# Rotate the clavicle just enough for the existing two-link solver; do not
+# stretch a bone, move the object, or relax the physical contact tolerance.
+func reach_with_clavicle(chain: Dictionary,target: Vector3):
+	var clavicle=rig.get_bone_parent(chain.arm)
+	if clavicle<0 or not "shoulder" in rig.get_bone_name(clavicle).to_lower(): return
+	var pivot=world_pose(clavicle)
+	var shoulder=world_pose(chain.arm).origin
+	var elbow=world_pose(chain.forearm).origin
+	var reach=shoulder.distance_to(elbow)+elbow.distance_to(world_pose(chain.hand).origin)-.008
+	if shoulder.distance_to(target)<=reach: return
+	var lever=shoulder-pivot.origin; var goal=target-pivot.origin
+	var axis=lever.cross(goal)
+	if axis.length_squared()<.00000001: return
+	var cosine=(lever.length_squared()+goal.length_squared()-reach*reach)/(2.0*lever.length()*goal.length())
+	var angle=clampf(lever.angle_to(goal)-acos(clampf(cosine,-1.0,1.0)),0.0,.65)
+	orient(clavicle,Basis(axis.normalized(),angle)*pivot.basis.orthonormalized())
+
+func solve(side: String,target: Vector3):
+	if not chains.has(side): return
+	var c=chains[side]; var shoulder=world_pose(c.arm).origin; var elbow=world_pose(c.forearm).origin; var hand=world_pose(c.hand).origin
+	var a=shoulder.distance_to(elbow); var b=elbow.distance_to(hand)
+	var vector=target-shoulder; var direction=vector.normalized(); var distance=clampf(vector.length(),absf(a-b)+.002,a+b-.002)
+	var along=(a*a-b*b+distance*distance)/(2*distance); var height=sqrt(maxf(0,a*a-along*along))
+	var side_sign=signf(actor.to_local(shoulder).x)
+	var pole=actor.global_basis*Vector3(side_sign*.65,-1,-.18); pole=(pole-direction*pole.dot(direction)).normalized()
+	swing(c.arm,c.forearm,shoulder+direction*along+pole*height); swing(c.forearm,c.hand,target)
+	# Retain source wrist roll and align it with the forearm, avoiding a fold.
+	var hand_basis=world_pose(c.hand).basis.orthonormalized()
+	var palm=-1
+	for child in rig.get_bone_children(c.hand):
+		# Imported child order commonly starts with the thumb. Using it as the
+		# palm axis rolled the wrist sideways and detached the visible grip.
+		if "middle" in rig.get_bone_name(child).to_lower(): palm=child; break
+	if palm>=0:
+		var finger_axis=(world_pose(palm).origin-world_pose(c.hand).origin).normalized()
+		var aim=(world_pose(c.hand).origin-world_pose(c.forearm).origin).normalized()
+		if finger_axis.length()>.5: orient(c.hand,Basis(Quaternion(finger_axis,aim))*hand_basis)
+	hand_error=maxf(hand_error,world_pose(c.hand).origin.distance_to(target))
+
+func _process_modification():
+	if not is_instance_valid(player) or not is_instance_valid(actor): return
+	if actor.get_meta("sleep_pose",false):
+		current_item=""; carrying=false; sync_items(); return
+	if is_instance_valid(player.game.campaign) and player.game.campaign.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(player.game.campaign.public,player.peer_id):
+		current_item="window_boards"; carrying=false; hand_error=0.0
+		# The subsequent board modifier poses the existing hands and moves the
+		# scene kit. Creating an inventory prop here would duplicate its timber.
+		sync_items(); return
+	var repair=well_repair()
+	if repair!=null and repair.presenting(player):
+		# One scene module is held by the real hand; never create a second
+		# inventory/world copy through held_prop_factory for this story item.
+		current_item="well_bypass"; carrying=false; hand_error=0.0
+		var target=repair.module_hand_target(player)
+		well_module_target=target.duplicate()
+		reach_with_clavicle(chains.right,target.position)
+		solve("right",target.position); orient_grip("right",target.frame)
+		sync_items(); return
+	var state=player.game.state; var bag=player.inventory
+	carrying=player.held_item.shows("cargo")
+	current_item=player.held_item.current if player.held_item.lowered<.999 else ""
+	if not items.has(current_item) and current_item not in ["","none","phone","nutrition","cargo","revival","well_bypass"]:
+		var prop=preload("res://scripts/held_prop_factory.gd").create(current_item,library); actor.add_child(prop); prop.hide(); items[current_item]=prop
+		if player.local and player.game.campaign.enabled: player.game.campaign.mesh_layers(prop,4)
+	if not items.has(current_item) and not carrying and current_item!="revival": sync_items(); return
+	hand_error=0
+	for side in chains:
+		if side=="left" and not carrying and current_item not in ["aid","terminal","revival"]: continue
+		var sign_x=signf(actor.to_local(world_pose(chains[side].arm).origin).x)
+		var at=Vector3(sign_x*(.22 if carrying else .23),1.10 if carrying else 1.19,.32 if carrying else .33)
+		at.y-=.36 if player.crouching else 0.0
+		at.y-=.45*smoothstep(0,1,player.held_item.lowered)
+		if current_item=="phone": at+=Vector3(0,.25+(.05 if sharing_phone() else 0),-.08)*(1-player.held_item.lowered)
+		if current_item=="revival": at=Vector3(sign_x*.2,.45,.50)
+		if bag.busy(player): at+=Vector3(0,.04,-.035)*sin(bag.progress(player)*PI)
+		solve(side,actor.to_global(at))
+		orient_grip(side)
+
+func flashlight_skin_to_rig() -> Basis:
+	var stale=not well_palm_cached
+	for row in well_palm_surfaces:
+		var source=row.source.get_ref()
+		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: stale=true; break
+	if stale: cache_well_palm_skin()
+	var primary: MeshInstance3D; var best=0
+	for row in well_palm_surfaces:
+		var count=0
+		for vertex in row.vertices:
+			var weight=0.0
+			for part in vertex:
+				if int(part[0])==int(chains.right.hand): weight+=float(part[2])
+			if weight>=.5: count+=1
+		if count>best: best=count; primary=row.source.get_ref()
+	return (rig.global_basis*primary.global_basis.inverse()).orthonormalized() if is_instance_valid(primary) else Basis.IDENTITY
+
+func flashlight_skin_contact() -> Dictionary:
+	# Reuse the source-aware original right-palm Skin cache used by the well
+	# module. Keep its bind identities, all positive influences and source mesh.
+	var stale=not well_palm_cached
+	for row in well_palm_surfaces:
+		var source=row.source.get_ref()
+		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: stale=true; break
+	if stale: cache_well_palm_skin()
+	var points=PackedVector3Array(); var spans=[]; var poses={}
+	var primary: MeshInstance3D; var primary_count=0
+	for row in well_palm_surfaces:
+		var source: MeshInstance3D=row.source.get_ref()
+		# Contact is on the palm body, not a curled fingertip that can cross
+		# the palm's center and lift the entire barrel as its joints bend.
+		var eligible=[]
+		for vertex in row.vertices:
+			var weight=0.0
+			for influence in vertex:
+				if int(influence[0])==int(chains.right.hand): weight+=float(influence[2])
+			if weight>=.5: eligible.append(vertex)
+		if eligible.is_empty(): continue
+		if eligible.size()>primary_count: primary=source; primary_count=eligible.size()
+		spans.append([points.size(),source,row,eligible])
+		for vertex in eligible:
+			var local=Vector3.ZERO
+			for part in vertex:
+				if not poses.has(part[0]): poses[part[0]]=rig.get_bone_global_pose(part[0])
+				local+=(poses[part[0]]*part[1])*part[2]
+			points.append(source.global_transform*local)
+	if not is_instance_valid(primary) or points.is_empty(): return {}
+	var hand=primary.global_transform*rig.get_bone_global_pose(chains.right.hand)
+	var frame=hand.basis.orthonormalized()*palms.right.frame
+	var basis=Basis(frame.y,frame.x,-frame.z)
+	var inverse=basis.inverse(); var locals=PackedVector3Array(); var box=AABB()
+	for point in points:
+		var local=inverse*(point-hand.origin); locals.append(local)
+		box=AABB(local,Vector3.ZERO) if locals.size()==1 else box.expand(local)
+	var center=box.get_center(); var nearest=INF
+	for point in locals:
+		var transverse=point-center; transverse.y=0; nearest=minf(nearest,transverse.length_squared())
+	var selected=-1; var height=-INF
+	for index in locals.size():
+		var point=locals[index]; var transverse=point-center; transverse.y=0
+		if transverse.length_squared()<=nearest+.000144 and point.y>height: selected=index; height=point.y
+	# Build evidence only for the selected vertex, not every palm vertex.
+	var record={}
+	for span in spans:
+		var offset=int(span[0]); var row=span[2]
+		if selected<offset or selected>=offset+span[3].size(): continue
+		var source: MeshInstance3D=span[1]
+		record={"mesh_world":source.global_transform,"skin":row.skin,"parts":span[3][selected-offset],"surface":row.surface,"mesh_id":source.get_instance_id()}
+		break
+	# One real deformed original vertex, plus the existing 1 mm clearance.
+	return {"basis":basis,"contact":points[selected]+basis*Vector3(0,.001,0),"vertex":points[selected],"record":record,"bone_local":poses,"skin_hand":hand,"rig_world":rig.global_transform,"points":points}
+
+func sync_items(final_pose: bool=false):
+	if final_pose: flashlight_pose={}
+
+	for key in items:
+		var item=items[key]; item.visible=key==current_item and not carrying and not actor.get_meta("sleep_pose",false)
+		if not item.visible or not chains.has("right"): continue
+		if preload("res://scripts/story_document_model.gd").supports(key) and is_instance_valid(player.game.campaign) and player.game.campaign.active:
+			preload("res://scripts/story_document_model.gd").update(item,player.game.campaign.public)
+		if key=="flashlight":
+			# Intermediate modifier passes set visibility only. Position and evidence
+			# come from the final skeleton_updated pose consumed by original Skin.
+			if not final_pose: continue
+			var pose=flashlight_skin_contact()
+			if pose.is_empty(): item.hide(); continue
+			item.global_transform=Props.at_grip(item,pose.basis,pose.contact)
+			pose.item_world=item.global_transform
+			pose.grip_world=item.global_transform*Props.marker_transform(item,"Grip")
+			pose.source="skeleton_updated"; pose.frame=Engine.get_process_frames()
+			flashlight_pose=pose; continue
+		if key=="pizza" and pizza_equipment_pose():
+			if not final_pose: continue
+			var basis=actor.global_basis.orthonormalized(); var support=pizza_skin_support(basis)
+			if support.is_empty(): item.hide(); continue
+			var box=library.bounds(item,item.transform.affine_inverse())
+			item.global_transform=Transform3D(basis,support.point-basis*Vector3(box.end.x-.025,box.position.y,box.get_center().z)); continue
+		var hand=world_pose(chains.right.hand).origin
+		# Derive the item's axes from the final modified wrist. Actor-space
+		# axes leave props upright when another pose rolls the hand.
+		var frame=world_pose(chains.right.hand).basis.orthonormalized()*palms.right.frame
+		var basis=Basis(-frame.z,frame.x,-frame.y)
+		if key=="water": basis=Basis(-frame.x,-frame.z,-frame.y)
+		if not grip_bounds.has(key): grip_bounds[key]=library.bounds(item,item.transform.affine_inverse())
+		var bounds: AABB=grip_bounds[key]
+		if key=="phone":
+			var chapter=player.game.campaign
+			# The glass normal (+Z) points along the player's forward (-Z) for sharing.
+			basis=Basis(-frame.z,frame.y,frame.x)
+			# Touch the lower side rail with the thumb; keep all hand geometry
+			# outside the handset instead of burying an open palm in its glass.
+			var contact=palm_contact("right",basis,0,-1)-Vector3(bounds.end.x-.0005,bounds.position.y+.035,bounds.get_center().z)
+			item.global_transform=Transform3D(basis,hand+basis*contact)
+			if player.local and not chapter.handbook.phone.juxin.world_show and not chapter.handbook.phone.camera_app.live: item.hide()
+		else:
+			var grip=Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
+			var contact=palm_contact("right",basis,1,1)+Vector3(0,.001,0)-grip
+			if key=="water":
+				# A bottle is gripped around its body, not balanced by its base
+				# on the highest finger vertex. Keep the body beside the palm.
+				contact=palm_contact("right",basis,0,-1)-Vector3(bounds.end.x-.006,bounds.get_center().y,bounds.get_center().z)
+			item.global_transform=Transform3D(basis,hand+basis*contact)
+
+func pizza_equipment_pose() -> bool:
+	# Shared dining owns its authored hands/three bites. Only ordinary held
+	# inventory and nutrition use this flat-slice support pose.
+	var chapter=player.game.campaign
+	return not (is_instance_valid(chapter) and chapter.active and chapter.five_day.pizza.seated(player.peer_id))
+
+func orient_pizza_grip():
+	if not chains.has("right") or not palms.has("right"): return
+	# A flat slice rests along the original palm/fingers. Keep imported local
+	# finger rests instead of applying the generic wrapping grip through it.
+	var basis=actor.global_basis.orthonormalized()
+	var normal=basis*Vector3.UP; var fingers=basis*Vector3.LEFT
+	var frame=Basis(normal,fingers,normal.cross(fingers))
+	orient(chains.right.hand,flashlight_skin_to_rig()*frame*palms.right.frame.inverse())
+	var pending=Array(rig.get_bone_children(chains.right.hand))
+	while not pending.is_empty():
+		var bone=int(pending.pop_front()); pending.append_array(Array(rig.get_bone_children(bone)))
+		var rotation=rig.get_bone_rest(bone).basis.orthonormalized().get_rotation_quaternion()
+		if rig.get_bone_parent(bone)==chains.right.hand:
+			var digit=rig.get_bone_name(bone).to_lower()
+			rotation=rotation*Quaternion(Vector3.RIGHT,-.45 if "thumb" in digit else -.25)
+		rig.set_bone_pose_rotation(bone,rotation)
+
+func pizza_skin_support(basis: Basis) -> Dictionary:
+	var skin=flashlight_skin_contact()
+	if skin.is_empty(): return {}
+	var points: PackedVector3Array=skin.points; var inverse=basis.inverse(); var box=AABB(inverse*points[0],Vector3.ZERO)
+	for point in points: box=box.expand(inverse*point)
+	var center=box.get_center(); var closest=INF
+	for point in points:
+		var offset=inverse*point-center; offset.y=0; closest=minf(closest,offset.length_squared())
+	var selected=points[0]; var height=-INF
+	for point in points:
+		var local=inverse*point; var offset=local-center; offset.y=0
+		if offset.length_squared()<=closest+.0001 and local.y>height: height=local.y; selected=point
+	return {"point":selected+basis*Vector3(0,.001,0),"vertex":selected,"source":"original_final_Skin_hand_body","mesh_world":skin.record.mesh_world}
+
+func pizza_mouth() -> Dictionary:
+	var source=pizza_face_cache.get("source")
+	var mesh=source.get_ref() if source is WeakRef else null
+	if is_instance_valid(mesh) and mesh.mesh==pizza_face_cache.mesh and mesh.skin==pizza_face_cache.skin:
+		var head=mesh.global_transform*rig.get_bone_global_pose(pizza_face_cache.bone)
+		return {"point":head*pizza_face_cache.local,"source":"original_head_Skin_lower_face_band"}
+	var head_bone=-1
+	for bone in rig.get_bone_count():
+		if actor.Motion.tag(rig.get_bone_name(bone))=="head": head_bone=bone; break
+	if head_bone<0: return {}
+	var meshes=[]; actor.Motion.collect_meshes(actor.model,meshes)
+	for node in meshes:
+		if not node.skin or node.get_node_or_null(node.skeleton)!=rig: continue
+		var indices=[]; var binds=[]
+		for bind in node.skin.get_bind_count():
+			var bone=node.skin.get_bind_bone(bind)
+			if bone<0: bone=rig.find_bone(node.skin.get_bind_name(bind))
+			indices.append(bone); binds.append(node.skin.get_bind_pose(bind))
+		var points=PackedVector3Array(); var poses={}
+		for surface in node.mesh.get_surface_count():
+			var arrays=node.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
+			if bones==null or weights==null: continue
+			var stride=int(bones.size()/vertices.size())
+			for vertex in vertices.size():
+				var head_weight=0.0
+				for part in stride:
+					var slot=bones[vertex*stride+part]
+					if slot<indices.size() and indices[slot]==head_bone: head_weight+=weights[vertex*stride+part]
+				if head_weight<.75: continue
+				var point=Vector3.ZERO
+				for part in stride:
+					var slot=bones[vertex*stride+part]; var weight=weights[vertex*stride+part]
+					if weight<=0 or slot>=indices.size() or indices[slot]<0: continue
+					var bone=indices[slot]
+					if not poses.has(bone): poses[bone]=rig.get_bone_global_pose(bone)
+					point+=(poses[bone]*binds[slot]*vertices[vertex])*weight
+				points.append(actor.to_local(node.global_transform*point))
+		if points.size()<8: continue
+		var bounds=AABB(points[0],Vector3.ZERO)
+		for point in points: bounds=bounds.expand(point)
+		var center=bounds.get_center(); var height=bounds.position.y+bounds.size.y*.24; var front=-INF
+		for point in points:
+			if absf(point.x-center.x)<.025 and absf(point.y-height)<.018: front=maxf(front,point.z)
+		if not is_finite(front): front=bounds.end.z-.015
+		# The head joint is near the neck on the imported cast, so a negative
+		# fixed head offset placed food below the chin. Fit the lower face once
+		# from real head-weighted vertices and retain a source-aware head-local
+		# point. The 8mm outward clearance avoids pushing through closed lips.
+		var mouth=actor.to_global(Vector3(center.x,height,front+.008))
+		var head=node.global_transform*rig.get_bone_global_pose(head_bone)
+		pizza_face_cache={"source":weakref(node),"mesh":node.mesh,"skin":node.skin,"bone":head_bone,"local":head.affine_inverse()*mouth}
+		return {"point":mouth,"source":"original_head_Skin_lower_face_band"}
+	return {}

@@ -1,0 +1,118 @@
+extends Node
+
+var game: Node
+var labels={}
+const NAMES=["旁路信号", "安保频段", "接待电锁", "医疗冷链", "物资通风", "档案气压"]
+const ROOMS=["配电室", "安保室", "接待处", "医务室", "设备间", "档案室"]
+const NOTE_ROOMS=["接待处", "设备间", "医务室", "休息室", "档案室", "待核验室门外"]
+const NOTES=[Vector3(-15,1.55,2.25),Vector3(23.5,1.55,9.7),Vector3(4,1.55,-35.7),Vector3(11,1.55,20.7),Vector3(-23.7,1.55,-9),Vector3(-27.2,1.55,-1.3)]
+const CONSOLES=[Vector3(15,1.5,-20.7),Vector3(14.7,1.5,3),Vector3(-16.7,1.5,8),Vector3(8,1.5,-35.7),Vector3(24.7,1.5,7.8),Vector3(-12.3,1.5,-14)]
+const NOTE_ROT=[0.0,PI,0.0,PI,PI/2,PI/2]
+const CONSOLE_ROT=[0.0,-PI/2,PI/2,0.0,-PI/2,-PI/2]
+
+func build():
+	if not game.world.order_labels.is_empty():
+		labels=game.world.order_labels
+		return
+	for i in range(6):
+		for kind in ["note","console"]:
+			var pos=NOTES[i] if kind=="note" else CONSOLES[i]
+			var rotation=NOTE_ROT[i] if kind=="note" else CONSOLE_ROT[i]
+			var normal=Vector3(sin(rotation),0,cos(rotation))
+			var panel=game.world.box(pos,Vector3(.58,.58,.065),game.world.mats.black)
+			panel.rotation.y=rotation
+			var key="order_"+kind+"_"+str(i)
+			labels[key]=game.world.text3("%02d\n%s" % [i+1,"检修记录" if kind=="note" else NAMES[i]],pos+normal*.045,25,Color("b6b69c"),rotation,.0045)
+			var size=Vector3(.62,.62,.16) if absf(normal.z)>.5 else Vector3(.16,.62,.62)
+			game.world.target(key,pos+normal*.1,("检修记录 / " if kind=="note" else "检修端 / ")+NAMES[i],size)
+	game.world.order_labels=labels
+
+func reset():
+	var count=2 if game.selected_difficulty==0 else 6 if game.selected_difficulty==2 else mini(6,4+int(game.roster.size()/3))
+	var pool=[0,1,2,3,4,5]
+	for i in range(5,0,-1):
+		var j=game.rng.randi_range(0,i)
+		var temp=pool[i]; pool[i]=pool[j]; pool[j]=temp
+	var jobs=[]
+	for i in range(6):
+		var code=[]
+		for j in range(3): code.append(game.rng.randi_range(1,3) if i%2==0 else game.rng.randi_range(0,3))
+		jobs.append({"active":i in pool.slice(0,count),"seen":false,"done":false,"code":code,"values":[0,0,0],"step":0,"next":0.0})
+	game.state.merge({"orders":jobs,"orders_required":count,"orders_done":0,"order_errors":0,
+		"visitor_required":2 if game.selected_difficulty==0 else 4 if game.selected_difficulty==2 else 3+int(game.roster.size()/4),
+		"difficulty":game.selected_difficulty})
+
+func action(p,action_name: String,value: String) -> bool:
+	if action_name not in ["read_order","order_digit","order_submit"]: return false
+	var parts=value.split(":")
+	if parts.size()<1 or not parts[0].is_valid_int(): return true
+	var index=int(parts[0])
+	if index<0 or index>=6: return true
+	var job=game.state.orders[index]
+	if not job.active or job.done: return true
+	if action_name=="read_order":
+		if game._near(p,"order_note_"+str(index),3):
+			p.inventory.begin(p,"interact")
+			job.seen=true
+			game.log_event("检修记录",NAMES[index]+" / "+p.name_tag)
+			game.notify_player(p.peer_id,NAMES[index]+" · "+clue(index)+" · 已抄入手机 / 值班簿",7)
+		return true
+	if not game._near(p,"order_console_"+str(index),3) or p.hidden: return true
+	if not job.seen:
+		game.notify_player(p.peer_id,"先到"+NOTE_ROOMS[index]+"查阅同编号检修记录。",4)
+		return true
+	if game.state.elapsed<job.next: return true
+	p.inventory.begin(p,"interact")
+	job.next=game.state.elapsed+(.35 if p.role==2 else .55)
+	if action_name=="order_digit" and parts.size()==2 and parts[1].is_valid_int():
+		var digit=int(parts[1])
+		if digit<0 or digit>2: return true
+		if index%2==0:
+			if digit+1==job.code[job.step]:
+				job.step+=1
+				if job.step==3: complete(index,p)
+			else: mistake(index,p)
+		else: job.values[digit]=(int(job.values[digit])+1)%4
+	elif action_name=="order_submit" and index%2==1:
+		if job.values==job.code: complete(index,p)
+		else: mistake(index,p)
+	return true
+
+func complete(index: int,p):
+	var job=game.state.orders[index]
+	if job.done: return
+	job.done=true
+	game.state.orders_done+=1
+	game.broadcast("检修完成 / "+NAMES[index]+"。",4)
+	game.broadcast_sound("click",CONSOLES[index])
+	game.log_event("工单完成",NAMES[index]+" / "+p.name_tag)
+	game.director.add_pressure(7)
+
+func mistake(index: int,p):
+	var job=game.state.orders[index]
+	job.step=0
+	job.next=game.state.elapsed+2.5
+	game.state.order_errors+=1
+	game.violate(p,18,"校准失败，设备发出警报。")
+	game.expedition.noise(p,CONSOLES[index])
+	game.director.add_pressure(16)
+
+func clue(index: int) -> String:
+	var code=game.state.orders[index].code
+	if index%2==0: return "%s → %s → %s" % code
+	return "A+B = %s   B+C = %s   A+C = %s" % [code[0]+code[1],code[1]+code[2],code[0]+code[2]]
+
+func _process(_delta):
+	if game.state.is_empty() or not game.state.has("orders"): return
+	for i in range(6):
+		var job=game.state.orders[i]
+		for kind in ["note","console"]:
+			var key="order_"+kind+"_"+str(i)
+			labels[key].modulate=Color("5c6e61") if not job.active else Color("80a18b") if job.done else Color("d4c396")
+			labels[key].font_size=22; labels[key].pixel_size=.0025
+			var readout="本班免检" if not job.active else "检修完成" if job.done else "E 抄录记录" if kind=="note" else "缺少检修记录" if not job.seen else "已接通 %s / 3"%job.step if i%2==0 else "A %s  B %s  C %s"%job.values
+			labels[key].text="%02d %s\n%s"%[i+1,"检修记录" if kind=="note" else NAMES[i],readout]
+			if job.active and not job.done:
+				if kind=="note" and job.seen: labels[key].text+="\n"+clue(i).replace("   ","\n")
+				elif kind=="console" and job.seen: labels[key].text+="\n"+("复位中" if game.state.elapsed<job.next else "1 / 2 / 3" if i%2==0 else "1 / 2 / 3 · E 提交")
+			game.world.targets[key].title="%02d %s · %s" % [i+1,NAMES[i],"免检" if not job.active else "已完成" if job.done else "检修记录" if kind=="note" else "校准端"]

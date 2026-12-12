@@ -1,0 +1,328 @@
+extends RefCounted
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+const STATIONS=["phone","phone_shop","phone_map","bedroom_monitor"]
+var c
+var work_zone=""
+var work_session=[]
+var medical_card_expanded=false
+var medical_archive_seed=-1
+
+func render(apps,page: String):
+	c=apps.c
+	var f=c.public.five_day
+	if page in ["messages","shop"] and not apps.phone.online(): apps.text(c.panel_body,"手机离线 · 可以查看已有记录；联网操作需在设置中恢复连接。",15,apps.MUTED)
+	if page=="tasks" and str(f.event) in Workflow.WORK_EVENTS:
+		next_sheet(apps,f)
+	elif page=="tasks":
+		apps.heading(Rules.field_title(c.public),"第 %d 天 · 行动记录"%int(c.public.day))
+		var choices={}
+		var ordered=c.task_focus.ordered(c)
+		var work_shown=false
+		for task in ordered:
+			if not Workflow.zone(f.event,task.id).is_empty():
+				if not work_shown:
+					work_shown=true
+					work_card(apps,f,ordered.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty()))
+				continue
+			if task.has("group"):
+				if not choices.has(task.group):
+					choices[task.group]=true
+					decision_card(apps,task.group,ordered.filter(func(t): return t.get("group","")==task.group))
+				continue
+			task_row(apps,c.panel_body,f,task,false)
+		apps.line_page.shortcut(apps)
+	elif page=="records":
+		records(apps,f)
+	elif page=="shop":
+		if int(c.public.day)>=5:
+			apps.heading("配送暂停","街面已被围困")
+			apps.text(c.panel_body,"社区不再接单，便利店与驿站无法正常往返。请查看屋内储备，按已确认的检修资料准备通路。")
+			c.five_day.delivery.render_shop(apps)
+			return
+		apps.heading("槐荫到家","个人零钱 ¥%s · 首单次晨配送"%c.social.money())
+		if f.event=="D4-02":
+			var stock=apps.card(c.panel_body,"社区现货 · 今日现场领取","应急借用设备，无需等待外地配送")
+			apps.text(stock,"一台SpiderBot、已入住卧室门外及车库/侧院的摄像头、独立电池警报器。预约后带 LOCAL 单到驿站免费领用，维修材料同单免费补至六组。普通外地订单仍次晨送达。")
+		if f.event=="D1-04":
+			var order=apps.card(c.panel_body,"首单 · 两台摄像头","门前、侧院各一台")
+			if f.branches.get("broken_window",false):
+				var size=f.world.get("window",{}).get("measurement",[])
+				apps.text(order,"侧窗替换玻璃 · 实测 %s × %s 米"%size if size.size()==2 else "侧窗玻璃 · 等待现场量取尺寸")
+			apps.text(order,"合计 ¥%s · 明早送至 House 门口"%Rules.first_order_total(c.public))
+		actions(apps,c.panel_body,"phone_shop")
+		for key in ["order","local_order"]:
+			if not f.has(key): continue
+			var order=f[key]; var body=apps.card(c.panel_body,"订单 "+str(order.get("number","社区现货预约")))
+			apps.text(body,{"paid":"已支付 · 次日配送","received":"已签收","reserved":"已预留 · 到社区现场领取"}.get(order.status,order.status))
+		if f.event!="D1-04" and not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。")
+		c.five_day.delivery.render_shop(apps)
+
+func records(apps,f: Dictionary):
+	var root: Control=c.panel_body
+	var world: Dictionary=f.get("world",{})
+	var event: String=f.event
+	var entrance: Array=world.get("intrusion",{}).get("frames",[])
+	var door: Array=world.get("group_visit",{}).get("frames",[])
+	var has_blueprint: bool=f.items.get("blueprint",false)
+	var has_medical: bool=f.items.get("medical_card",false)
+	var archive=c.five_day.intrusion
+	var entries=[]
+	if world.has("broadcast"):
+		entries.append(["StoryArchiveBroadcast","国家应急广播 · 编号与完整规则",c.five_day.tv.open_record,"news",event=="D5-01" and not f.done.has("broadcast")])
+	if has_blueprint:
+		entries.append(["StoryArchiveBlueprint","旧检修图纸 · 两道独立闸门",c.five_day.underground.open_archive,"records",event=="D5-02" and Rules.available(c.public,Rules.find_task(c.public,"route"))])
+	if event=="D4-03" or not entrance.is_empty():
+		var title="入口离线 · 回看入口影像" if archive.garage_disconnected() else "回看入口影像"
+		entries.append(["StoryArchiveEntrance",title,archive.open_replay,"camera",not entrance.is_empty() and event=="D4-03" and Rules.available(c.public,Rules.find_task(c.public,"record"))])
+	if not door.is_empty():
+		entries.append(["StoryArchiveDoor","回看第四天门前来路录像",c.five_day.group_visit.open_replay,"camera",event=="D4-01" and Rules.available(c.public,Rules.find_task(c.public,"camera"))])
+
+	if event=="D1-04" and not f.done.has("callback"):
+		if call_view(apps,root,world.get("community_call",{})): return
+	else: apps.text(root,"回拨使用原有通讯录。私下查看不会向门外播放。",15,apps.MUTED)
+	var calls_start=root.get_child_count()
+	actions(apps,root,"phone")
+	var has_calls=root.get_child_count()>calls_start
+	if has_calls and root.get_child_count()==calls_start+1:
+		var call: Button=root.get_child(calls_start)
+		if not call.disabled: call.theme_type_variation=&"PhonePrimary"
+	var primary=-1
+	if not has_calls:
+		for i in entries.size():
+			if entries[i][4]: primary=i; break
+	if primary>=0:
+		var action=record_entry(apps,root,entries.pop_at(primary))
+		action.theme_type_variation=&"PhonePrimary"
+	if not entries.is_empty() or has_medical:
+		apps.text(root,"已保存的原件与录像" if primary>=0 or has_calls else "原件与录像",16,apps.MUTED)
+	for item in entries: record_entry(apps,root,item)
+	if has_medical: medical_record(apps,root,world.get("medical_care",{}).get("record",{}))
+	if not has_calls and primary<0 and entries.is_empty() and not has_medical:
+		apps.text(root,"还没有可回看的原件。",17,apps.MUTED)
+
+func call_view(apps,parent: Control,call: Dictionary) -> bool:
+	var phase=call.get("phase","idle")
+	var active=phase in ["incoming","callback"]
+	var incoming=phase in ["idle","incoming"]
+	var transcript=apps.card(parent)
+	var line=apps.row(transcript)
+	apps.text(line,"陌生来电" if incoming else "原通讯录    /    社区值守",24)
+	var state=apps.text(line,"通话中" if active else "等待接听" if incoming else "等待核验",19,apps.ACCENT)
+	state.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	if incoming:
+		apps.text(transcript,"来电人自称社区值班员。记住对方给的受理号。",17,apps.MUTED)
+	else:
+		apps.text(transcript,"来电受理号    "+str(call.incident),20,apps.ACCENT)
+		if not active: apps.text(transcript,"用自己存过的号码打回去，核对受理号和张阿姨的位置。",17,apps.MUTED)
+	if not active or int(call.owner)!=c.game.multiplayer.get_unique_id(): return false
+	var previous=int(call.get("line",0))-2
+	if previous>=0 and previous<call.get("lines",[]).size():
+		var heard=call.lines[previous]
+		apps.text(transcript,str(heard[0])+"    /    "+str(heard[1]),19)
+	# Only past speech can appear above the live subtitles. Do not project
+	# the rest of the call or replace the real callback after disconnection.
+	return c.phone_power.voice_online()
+
+func record_entry(apps,parent: Control,item: Array) -> Button:
+	var button: Button=apps.action(parent,item[1],item[2],item[3])
+	button.name=item[0]; button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	return button
+
+func medical_record(apps,parent: Control,record: Dictionary):
+	var seed: int=int(c.public.get("seed",0))
+	if seed!=medical_archive_seed: medical_archive_seed=seed; medical_card_expanded=false
+	var card=c.five_day.clinic.medical_card
+	card.update_record(record)
+	var button=Button.new()
+	button.name="StoryArchiveMedical"; button.custom_minimum_size.y=40
+	button.add_theme_font_size_override("font_size",17)
+	apps.UI.decorate(button,"records","医院图示卡")
+	button.icon=apps.Glass.icon("records")
+	button.add_theme_stylebox_override("pressed",apps.Glass.style("button",8))
+	button.add_theme_stylebox_override("hover_pressed",apps.Glass.style("hover",8))
+	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	button.alignment=HORIZONTAL_ALIGNMENT_LEFT; button.toggle_mode=true
+	parent.add_child(button)
+	var original: VBoxContainer=apps.card(parent)
+	original.name="StoryArchiveMedicalOriginal"
+	card.render_readonly(original)
+	# Keep a real injury entry readable even before expanding the original diagram.
+	var entry: Label
+	if not record.is_empty(): entry=apps.text(parent,card.record_label.text,16)
+	var show_original=func(expanded: bool):
+		medical_card_expanded=expanded
+		button.text="医院图示卡 · 收起原纸 ▾" if expanded else "医院图示卡 · 展开原纸 ▸"
+		original.get_parent().visible=expanded
+		if is_instance_valid(entry): entry.visible=not expanded
+	button.set_pressed_no_signal(medical_card_expanded)
+	show_original.call(medical_card_expanded)
+	button.toggled.connect(func(expanded: bool):
+		show_original.call(expanded)
+		if expanded: reveal_medical_original(original.get_parent(),button))
+
+func reveal_medical_original(paper: Control,disclosure: Button):
+	var scroll: ScrollContainer=c.panel_body.get_parent()
+	var previous_scroll=scroll.scroll_vertical
+	var previous_focus=scroll.get_viewport().gui_get_focus_owner()
+	# The visible original changes the VBox minimum and ScrollContainer range at layout.
+	await scroll.get_tree().process_frame
+	if not is_instance_valid(paper) or not is_instance_valid(disclosure) or not is_instance_valid(scroll): return
+	if not paper.is_visible_in_tree() or not disclosure.button_pressed or not scroll.is_ancestor_of(paper): return
+	if scroll.scroll_vertical!=previous_scroll or scroll.get_viewport().gui_get_focus_owner()!=previous_focus: return
+	if paper.size.y>scroll.get_v_scroll_bar().page:
+		# A tall original should open at its start, not at its final line.
+		var top=scroll.get_global_transform_with_canvas().affine_inverse()*paper.get_global_transform_with_canvas().origin
+		scroll.scroll_vertical+=roundi(top.y)
+	else:
+		scroll.ensure_control_visible(paper)
+
+func next_sheet(apps,f: Dictionary):
+	var root: Control=c.panel_body
+	var ordered=c.task_focus.ordered(c)
+	var status=Workflow.status(c.public)
+	if not status.is_empty(): apps.text(root,status,16,apps.MUTED)
+	if ordered.is_empty():
+		apps.card(root,"暂无线下行动","查看现有记录或留意现场通知。")
+	else:
+		# Real decisions remain presented as choices, never as a recommendation.
+		if not ordered[0].has("group"): task_row(apps,root,f,ordered[0],true)
+		var groups={}
+		for task in ordered:
+			if task.has("group") and not groups.has(task.group):
+				groups[task.group]=true
+				decision_card(apps,task.group,ordered.filter(func(t): return t.get("group","")==task.group))
+	var options=ordered.slice(1).filter(func(t): return not t.has("group"))
+	if options.is_empty() and not ordered.is_empty(): return
+	var detail: VBoxContainer=apps.phone.task_sheet.details(apps,"story:"+str(c.public.get("seed",0))+":"+str(f.event),not options.is_empty())
+	apps.action(detail,"核验记录",apps.phone.open.bind("records"),"records")
+	var construction=options.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty())
+	if not construction.is_empty():
+		var focus_zone=Workflow.zone(f.event,ordered[0].id)
+		work_card(apps,f,construction,detail,focus_zone)
+	for task in options:
+		if Workflow.zone(f.event,task.id).is_empty(): task_row(apps,detail,f,task,false)
+
+func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
+	var body=apps.card(parent,Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id()),"可选行动" if not task.required else "")
+	var button=func(at: Control,label: String,callback: Callable):
+		var icon="shop" if task.station=="phone_shop" else "records" if task.station=="phone" else "map" if task.station not in STATIONS else ""
+		if compact: return apps.phone.task_sheet.action(apps,at,label,callback,icon,true)
+		return apps.action(at,label,callback)
+	if compact:
+		if task.station in STATIONS:
+			if task.station=="phone_shop" and not apps.phone.online():
+				apps.text(body,"离线 · 联网后可下单；原记录仍可查看。",16,apps.MUTED)
+		else:
+			var goal=c.five_day.station_target(str(task.station))
+			if is_instance_valid(goal):
+				var label=str(goal.get_meta("title","")).get_slice("/",0)
+				if not label.is_empty(): apps.text(body,label,16,apps.MUTED)
+			var action=c.five_day.interaction.primary(c.five_day.physical_key(task.station))
+			var held: Dictionary=f.get("holds",{}).get(task.id,{})
+			if not held.is_empty() and not held.get("released",false) and int(held.get("actor",0))!=c.game.multiplayer.get_unique_id():
+				apps.text(body,"同伴正在这里操作",16,apps.MUTED)
+			elif not action.is_empty() and action.id==task.id and action.mode=="hold" and Workflow.zone(f.event,task.id)!="":
+				var amount=float(held.get("progress",0))
+				apps.text(body,"按住 E"+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""),16,apps.MUTED)
+	if f.event=="D5-01" and task.id=="broadcast": button.call(body,"打开完整通告记录",func(): c.five_day.tv.open_record())
+	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
+		var yard=task.station=="outdoor_monitor"
+		var monitor=yard or task.station=="fixed_alarm"
+		button.call(body,"打开侧院监控" if yard else "打开固定警报控制" if monitor else "打开机器狗实景遥控",func():
+			if yard: c.channel="yard"
+			apps.phone.open("monitor" if monitor else "spiderbot"))
+	elif task.station in STATIONS:
+		if f.event=="D1-01" and task.id in c.five_day.phone_intro.STEPS: button.call(body,"继续手机引导",c.five_day.phone_intro.navigate.bind(apps.phone,str(task.id)))
+		elif f.event=="D1-01" and task.id=="network": button.call(body,"查看 House Wi-Fi",apps.phone.settings.navigate.bind("network"))
+		elif f.event=="D1-02" and task.id=="sms": button.call(body,"查看张阿姨的短信",func(): apps.contact="npc:张阿姨 · 通讯录"; apps.phone.open("messages"))
+		elif (f.event=="D1-04" and task.id=="checkout") or (f.event=="D4-02" and task.id=="order"): button.call(body,"打开商店",func():
+			if apps.phone.online(): apps.store_section="商城"
+			apps.phone.open("shop"))
+		elif task.station=="phone": button.call(body,"打开回拨与资料",func():
+			apps.records_tab="回拨与资料"
+			apps.phone.open("records"))
+		else: button.call(body,"打开"+{"phone_shop":"商店","phone_map":"地图","bedroom_monitor":"监控"}[task.station],apps.phone.open.bind({"phone_shop":"shop","phone_map":"map","bedroom_monitor":"terminal"}[task.station]))
+	else:
+		var target=c.five_day.physical_key(task.station)
+		button.call(body,"在地图中追踪",track.bind(apps,target,str(f.event)))
+
+func work_card(apps,f: Dictionary,options: Array,parent: Control=null,focus_zone: String=""):
+	var doors=f.event=="D3-05"
+	var session=[c.public.get("seed",0),f.event]
+	if session!=work_session:
+		work_session=session; work_zone=""
+	var title="四门施工单　%d / 4"%Workflow.done_in(f.done,Workflow.DOOR_KEYS) if doors else "住宅防护施工单"
+	var body=apps.card(c.panel_body if parent==null else parent,title,"选一处，在地图中追踪。" if doors else "点一处在地图中追踪，完工后接续本区下一处。")
+	var lists={}
+	var selector=apps.row(body) if not doors else null
+	var buttons=ButtonGroup.new()
+	for task in options:
+		var zone=Workflow.zone(f.event,task.id)
+		if not lists.has(zone):
+			var list=VBoxContainer.new(); list.add_theme_constant_override("separation",4)
+			body.add_child(list); lists[zone]=list
+		var b=apps.action(lists[zone],task.title,track.bind(apps,c.five_day.physical_key(task.station),str(f.event)))
+		b.name="WorkPoint_"+str(task.id); b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		b.icon=apps.Glass.glyph("map"); b.expand_icon=true; b.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		b.add_theme_constant_override("icon_max_width",20); b.add_theme_color_override("icon_normal_color",apps.ACCENT)
+	if doors: return
+	if not lists.has(work_zone): work_zone=focus_zone if lists.has(focus_zone) else Workflow.zone(f.event,options[0].id)
+	for zone in Workflow.BOARD_ZONES:
+		var ids=Workflow.BOARD_ZONES[zone]
+		var button=apps.action(selector,"%s %d/%d"%[zone,Workflow.done_in(f.done,ids),ids.size()],select_zone.bind(zone,lists))
+		button.name="WorkZone_"+str(ids[0]); button.toggle_mode=true; button.button_group=buttons
+		button.add_theme_font_size_override("font_size",15); button.disabled=not lists.has(zone)
+		button.set_pressed_no_signal(zone==work_zone)
+	select_zone(work_zone,lists)
+
+func select_zone(zone: String,lists: Dictionary):
+	work_zone=zone
+	for key in lists: lists[key].visible=(key==zone)
+
+func decision_card(apps,group: String,options: Array):
+	if group=="broadcast_choice":
+		var choices=apps.card(c.panel_body,"两路通知对不上","地图只带路。到现场再决定。")
+		var f=c.public.five_day
+		var waiting="到电池收音机旁守听。可以试着接通夹在广播里的电话。"
+		if not f.done.has("archive"): waiting="不急着下去。对准有线扩音端按 Q，先复查白天的通告。"
+		elif f.correction_published: waiting="收音机已收到新通告。听完再决定。"
+		apps.text(choices,waiting,17)
+		var destination="five_wired_speaker" if not f.done.has("archive") else "pipe"
+		apps.action(choices,"地图：扩音端" if destination=="five_wired_speaker" else "地图：收音机",track.bind(apps,destination,f.event))
+		apps.text(choices,"打开活地板，去白线外看看有没有列车。",17)
+		apps.action(choices,"地图：活地板",track.bind(apps,"five_hatch",f.event))
+		return
+	var body=apps.card(c.panel_body,Rules.DECISIONS.get(group,"现场决定"),"选择一种回应即可")
+	var places={}
+	for task in options:
+		apps.text(body,task.title,17)
+		# The peephole and front handle share the same inside approach.
+		var place="entry" if task.station in ["visitor","home_door"] else str(task.station)
+		if not places.has(place): places[place]=c.five_day.physical_key(task.station)
+	for place in places:
+		var title="在地图中追踪"
+		if places.size()>1:
+			title="地图："+str({"aunt_junction":"回家路口","aunt_threshold":"101 门口"}.get(place,place))
+		apps.action(body,title,track.bind(apps,places[place],str(c.public.five_day.event)))
+
+func track(apps,target: String,event: String):
+	c.handbook.tracked_place=target; c.handbook.tracked_event=event; c.handbook.map_route_mode="task"
+	apps.phone.open("map",false)
+
+func actions(apps,parent: Control,station: String):
+	c=apps.c
+	for task in Rules.tasks(c.public,station):
+		var event=str(c.public.five_day.event); var task_id=str(task.id)
+		if c.five_day.interaction.automatic(event,task): continue
+		if event=="D4-03" and task_id=="record": continue
+		if event=="D1-01" and (task_id=="network" or task_id in c.five_day.phone_intro.STEPS): continue
+		if event=="D1-02" and task_id=="sms": continue
+		var first_order=event=="D1-04" and task_id=="checkout" and station=="phone_shop"
+		var title="确认下单 · ¥%s"%Rules.first_order_total(c.public) if first_order else task.title
+		var button=apps.action(parent,title,func():
+			if station=="phone_map": c.handbook.tracked_place="shop"; c.handbook.tracked_event=event; c.handbook.map_route_mode="task"
+			c.request("five_phone",event+"/"+task_id,station))
+		if first_order: button.name="StoryFirstOrderCheckout"
+		if station=="phone": button.disabled=not c.phone_power.voice_online()
+		elif station=="phone_shop": button.disabled=not apps.phone.online()

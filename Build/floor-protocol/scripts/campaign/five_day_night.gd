@@ -1,0 +1,347 @@
+extends RefCounted
+const Space=preload("res://scripts/campaign/campaign_space.gd")
+const BINDINGS={"chicken":"five_night_chicken","contaminated_bin":"five_night_bin","bedroom_window":"five_night_window"}
+var BIN:
+	get: return Space.point(c,"A02",Vector3(-10.6,.1,-33.5))
+var START:
+	get: return Space.point(c,"A02",Vector3(-14.35,.2,-25.65))
+var END:
+	get: return Space.point(c,"A02",Vector3(-11.85,.57,-25.55))
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+	set(value): _world=weakref(value)
+var c
+var props: Node3D
+var chicken: CharacterBody3D
+var bird: Node3D
+var package: Node3D
+var lid: Node3D
+var original: MeshInstance3D
+var original_layer=1
+var original_visibility=true
+var pane: MeshInstance3D
+var glass_root: Node3D
+var glass_body: StaticBody3D
+var boards: Node3D
+var fragments: Node3D
+var face: Node3D
+var face_height=0.0
+var saved_cameras={}
+var skip_camera=false
+var heard=0
+var bin_body: StaticBody3D
+var trace: Node3D
+var heard_face=false
+var blood: Node3D
+var feathers: Node3D
+
+func setup(world):
+	w=world; c=w.c; props=Node3D.new(); props.name="ThirdNight"; w.root.add_child(props)
+	w.anchor("five_night_chicken","地面污染物 · 包裹并移走",END+Vector3(0,.65,0),Space.point(c,"A02",Vector3(-11.1,.57,-25.55)))
+	c.targets.five_night_chicken.collision_layer=0
+	w.anchor("five_night_bin","院内带盖容器",BIN+Vector3(0,1,0),BIN+Vector3(0,0,1.1))
+	w.anchor("five_night_window","卧室西窗 · 气声",Space.point(c,"A02",Vector3(-18.5,5.4,-25.25)),Space.point(c,"A02",Vector3(-17.6,3.85,-25.25)))
+	chicken=CharacterBody3D.new(); chicken.name="ChickenBody"; chicken.collision_layer=0; chicken.collision_mask=1; chicken.floor_snap_length=.25; props.add_child(chicken)
+	var shape=CollisionShape3D.new(); shape.shape=CapsuleShape3D.new(); shape.shape.radius=.13; shape.shape.height=.32; shape.position.y=.18; chicken.add_child(shape)
+	bird=w.Assets.instantiate("blood_chicken_animation"); chicken.add_child(bird)
+	blood=w.Assets.instantiate("chicken_blood"); props.add_child(blood)
+	feathers=w.Assets.instantiate("loose_feathers"); props.add_child(feathers)
+	package=w.Assets.instantiate("canvas"); props.add_child(package)
+	var bin=preload("res://assets/five-day/metaltrashcan_open.scn").instantiate(); props.add_child(bin)
+	var lib=preload("res://scripts/asset_library.gd").new(); var b=lib.bounds(bin); bin.position=BIN-Vector3(b.get_center().x,b.position.y,b.get_center().z)
+	bin_body=StaticBody3D.new(); props.add_child(bin_body); bin_body.position=BIN+Vector3(0,.43,0)
+	var bin_shape=CollisionShape3D.new(); bin_shape.shape=BoxShape3D.new(); bin_shape.shape.size=Vector3(.73,.87,.84); bin_body.add_child(bin_shape)
+	lid=preload("res://assets/five-day/metaltrashcan_lid.scn").instantiate(); props.add_child(lid); var lb=lib.bounds(lid)
+	lid.position=BIN+Vector3(0,.88,0)-Vector3(lb.get_center().x,lb.position.y,lb.get_center().z); lid.set_meta("closed_position",lid.position)
+	build_glass(lib)
+	face=load("res://scripts/staff_avatar.gd").new(); props.add_child(face); face.build(false,3,"cast/psx/Character_07"); face.scale=Vector3(7,5.5,6); face.rotation.y=PI/2; face.set_process(false); face.animation.stop()
+	# Imported skinned meshes have a sideways bind AABB. Anchor the visible
+	# forehead to the window using evaluated skin bounds in avatar space.
+	var fb=preload("res://scripts/cast.gd").posed_bounds(face.model,face); face_height=(fb.end.y-.13)*5.5
+	trace=Node3D.new(); props.add_child(trace)
+	var smudge=StandardMaterial3D.new(); smudge.albedo_color=Color(.37,.39,.35,.7); smudge.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; smudge.cull_mode=BaseMaterial3D.CULL_DISABLED
+	for i in 4:
+		var scratch=MeshInstance3D.new(); scratch.mesh=BoxMesh.new(); scratch.mesh.size=Vector3(.003,.19+i*.025,.009); scratch.material_override=smudge; trace.add_child(scratch); scratch.position=Space.point(c,"A02",Vector3(-18.802,5.35,-25.6+i*.055)); scratch.rotation.x=.13
+	heard=int(c.public.five_day.get("world",{}).get("night",{}).get("sound",0))
+	heard_face=bool(c.public.five_day.get("world",{}).get("night",{}).get("face_started",false))
+	if DisplayServer.get_name()!="headless": c.game.sound.samples["five_reverse_breath"]=load("res://assets/five-day/reversed_breath.wav")
+
+func build_glass(lib):
+	var pivot=c.door_pivot("garden_door_left"); original=pivot.get_node("garden_gate"); original_visibility=original.visible
+	var old_body=original.get_node("AssetCollision"); original_layer=old_body.collision_layer; old_body.collision_layer=0; original.hide()
+	glass_root=Node3D.new(); glass_root.name="NightPaneAndFrame"; pivot.add_child(glass_root); glass_root.transform=original.transform
+	var source: ArrayMesh=original.get_meta("home_portal_source",original.mesh)
+	for part in [0,1]:
+		var node=MeshInstance3D.new(); node.name="PatioFrame" if part==0 else "PatioPane"
+		node.mesh=ArrayMesh.new(); node.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,source.surface_get_arrays(part)); node.material_override=original.get_active_material(part); glass_root.add_child(node); node.create_trimesh_collision()
+		if part==1: pane=node; glass_body=node.get_child(0)
+		preload("res://scripts/campaign/home_patio_receivers.gd").split(node,c.map.get_node("Buildings/HouseA"),c.home_lighting.LAYER)
+	boards=Node3D.new(); glass_root.add_child(boards)
+	var bounds=pane.mesh.get_aabb()
+	# Build original indexed timber in map coordinates; board pivots follow the
+	# sliding leaf so repairing glass cannot detach the patch from its door.
+	var global_box=c.map.global_transform.affine_inverse()*pane.global_transform*bounds
+	for i in 7:
+		var holder=Node3D.new(); boards.add_child(holder)
+		holder.global_position=c.ORIGIN+Vector3(global_box.get_center().x,global_box.position.y+.18+i*.34,global_box.get_center().z+.07)
+		holder.global_basis=Basis.IDENTITY
+		var plank=w.Assets.instantiate("window_board"); holder.add_child(plank); var pb=lib.bounds(plank)
+		plank.scale=Vector3((global_box.size.x+.12)/pb.size.x,.26/pb.size.y,.07/pb.size.z); plank.position=-pb.get_center()*plank.scale
+		var body=StaticBody3D.new(); holder.add_child(body); var collider=CollisionShape3D.new(); collider.shape=BoxShape3D.new(); collider.shape.size=Vector3(global_box.size.x+.12,.26,.07); body.add_child(collider)
+	for mesh in boards.find_children("*","MeshInstance3D",true,false): c.home_lighting.prepare_receiver(mesh,{})
+	fragments=Node3D.new(); props.add_child(fragments)
+	for i in 8:
+		var node=MeshInstance3D.new(); node.mesh=PrismMesh.new(); node.mesh.size=Vector3(.12,.015,.16); node.material_override=original.get_active_material(1); fragments.add_child(node); node.position=Space.point(c,"A02",Vector3(-9.15+(i%3)*.26,.58,-30.45+floorf(i/3.0)*.17)); node.rotation.y=i*2.1
+
+func restore():
+	if c:
+		for p in c.game.players.values(): release_camera(p)
+	if is_instance_valid(original): original.visible=original_visibility; original.get_node("AssetCollision").collision_layer=original_layer
+	if is_instance_valid(glass_root): glass_root.queue_free()
+	props=null; glass_root=null; pane=null; original=null; saved_cameras={}; skip_camera=false; heard_face=false
+
+func initialize(event: String):
+	if event!="D3-06": return
+	var f=c.model.data.five_day
+	if not f.has("doors"):
+		f.doors={}
+		for key in ["front","back","shutter","inner"]: f.doors[key]={"reinforced":true,"damage":"none"}
+	f.world["night"]={"age":0.0,"sound":0,"broken":false,"started":false,"scene":0.0,"scene_observer":0,"fallen":false,"chicken":[START.x,START.y,START.z],"wrapped":false,"carrier":0,"parcel":[END.x,END.y,END.z],"disposed":false,"lid":0.0,"shutter_manual":false,"shutter_fixed":false,"glass_fixed":false,"bolt_fixed":false,"resting":false,"wake_at":0.0,"face_started":false,"face_time":0.0,"face_finished":false,"trace":false}
+	skip_camera=false
+	for key in f.world.actors:
+		if str(key).begins_with("camp_pursuer_"): f.world.actors[key].phase="dispersing"; f.world.actors[key]["disperse_leg"]=0
+	w.set_door("hall_door",false); w.set_door("garden_door_left",false); w.set_door("garage_front",false)
+
+func sleep_scene(id: int):
+	c.model.data["sleep_scene"]={"serial":float(c.model.data.total_time),"started":float(c.model.data.total_time),"duration":7.2,"nightmare":false,"station":"bed","owner":id}
+
+func safe_group() -> bool:
+	for p in c.game.players.values():
+		var at=Space.legacy(c,"A02",p.global_position-c.ORIGIN)
+		if p.downed or p.hidden or p.traversing or at.x< -12.7 or at.x> -7.2 or at.z< -29 or at.z> -22 or at.y>1.8: return false
+	return not c.game.players.is_empty()
+
+func shutter_target() -> float:
+	if not w or not w.enabled(): return -1.0
+	var f=c.public.five_day; var s=f.get("world",{}).get("night",{})
+	if str(f.get("event",""))!="D3-06" or not s.get("broken",false) or s.get("shutter_fixed",false) or s.get("shutter_manual",false): return -1.0
+	return .45
+
+func door_intercept(_id: int,key: String) -> bool:
+	# The shared door route has already checked the real leaf/handle reach.
+	# Release the accident's fixed position, then let its original E toggle run.
+	if key!="garage_front" or c.model.data.five_day.event!="D3-06": return false
+	var s=c.model.data.five_day.world.get("night",{})
+	if s.get("broken",false): s["shutter_manual"]=true
+	return false
+
+func observe_inner():
+	var f=c.model.data.five_day; var s=f.world.night
+	if s.started or not f.done.has("breach") or not safe_group(): return
+	var target=w.station_target("garage_inner")
+	for id in c.game.players:
+		if not w.interaction.looking(c.game.players[id],target): continue
+		s.started=true; s.scene=0.0; s["scene_observer"]=int(id)
+		f.doors.inner.damage="bolt"; w.set_door("hall_door",true)
+		for peer in c.game.players: c.send_message(int(peer),"车库内门插销崩裂。C 恢复自由看向。")
+		return
+
+func finish_chicken():
+	var f=c.model.data.five_day; var s=f.world.night
+	if f.done.has("chicken") or not s.started or not s.fallen or float(s.scene)<3 or not safe_group(): return
+	var id=int(s.get("scene_observer",0))
+	if not c.game.players.has(id): id=int(c.game.players.keys()[0])
+	w.finish_task("D3-06","chicken",{"id":id,"online":c.game.players.keys(),"station":"garage_inner","all_here":true,"token":c.member_tokens.get(id,"")})
+
+func guard(event: String,task: String,who: Dictionary) -> String:
+	if event!="D3-06": return ""
+	var s=c.model.data.five_day.world.night
+	if task=="breach" and not s.broken: return "刚躺下，先听听屋外的动静。"
+	if task=="chicken" and (not safe_group() or not s.started or not s.fallen or float(s.scene)<3): return "全队先到客厅安全区，查看车库内门；演出期间没有袭击。"
+	if task=="wrap" and not s.fallen: return "鸡正在摇晃着走出门缝，等它倒下后再处理。"
+	if task=="dispose" and (not s.wrapped or int(s.carrier)!=int(who.id)): return "需要实际把污染包裹抱到院内带盖容器，掉落后可接手。"
+	if task=="dispose" and float(s.lid)<.98: return "抬起桶盖，将包裹放入容器。"
+	if task=="shutter" and float(c.door_pivot("garage_front").get_meta("opening",0))>.02: return "保持收卷帘门，等门扇合实后加止挡。"
+	if task=="glass" and float(c.door_pivot("garden_door_left").get_meta("opening",0))>.02: return "先让后门合实，再将应急板固定在玻璃缺口上。"
+	if task=="bolt" and absf(c.door_pivot("hall_door").rotation.y)>.03: return "先关闭车库内门，再安装替换插销。"
+	if task=="rest" and not c.game.players.values().all(func(p): return p.global_position.y>c.ORIGIN.y+3.3 and c.residential_space.inside_home(c,p.global_position)): return "请让全队回楼上卧室休息。"
+	if task=="face" and not s.face_finished: return "窗沿下方有东西正在升起……"
+	return ""
+
+func begin_face(who: Dictionary):
+	var s=c.model.data.five_day.world.night
+	if float(c.model.data.total_time)<float(s.wake_at): c.send_message(int(who.id),"先躺下休息，枕边的气声稍后将你惊醒。"); return
+	if not s.face_started: s.face_started=true; s.face_time=0.0; s["observer"]=int(who.id); w.commit()
+
+func effect(event: String,task: String,who: Dictionary):
+	if event=="D3-05" and task=="rest": sleep_scene(int(who.id)); return
+	if event!="D3-06": return
+	var s=c.model.data.five_day.world.night
+	match task:
+		"wrap": s.wrapped=true; s.carrier=int(who.id)
+		"dispose": s.disposed=true; s.carrier=0; s.lid=1.0
+		"shutter": s.shutter_fixed=true; s["shutter_manual"]=true; w.set_door("garage_front",false)
+		"glass": s.glass_fixed=true
+		"bolt": s.bolt_fixed=true
+		"rest": s.resting=true; s.wake_at=float(c.model.data.total_time)+7.2; sleep_scene(int(who.id))
+		"face": s.trace=true
+
+func inputs(_delta: float,held: Dictionary):
+	if c.model.data.five_day.event!="D3-06": return
+	var s=c.model.data.five_day.world.night
+	for id in held.keys():
+		var who=held[id]
+		match str(who.task):
+			"dispose":
+				# A dropped parcel cannot keep filling its previous carrier's
+				# hold through the shared Rules tick. The real lid stays put.
+				if int(s.carrier)!=int(who.id): held.erase(id); continue
+				s.lid=minf(1,float(s.lid)+_delta*1.5)
+			"shutter": s["shutter_manual"]=true; w.set_door("garage_front",false)
+			"glass": w.set_door("garden_door_left",false)
+			"bolt": w.set_door("hall_door",false)
+
+func tick(delta: float):
+	var f=c.model.data.five_day; var s=f.world.get("night",{})
+	if f.event!="D3-06" or s.is_empty(): return
+	s.age=float(s.age)+delta
+	if float(s.age)>7.3 and int(s.sound)<1: s.sound=1
+	if float(s.age)>8.1 and int(s.sound)<2: s.sound=2
+	if float(s.age)>9.2 and not s.broken:
+		s.broken=true; s.sound=3; w.set_door("garden_door_left",true); w.set_door("garage_front",true)
+		f.doors.back.damage="glass"; f.doors.shutter.damage="release"
+	observe_inner()
+	if s.started: s.scene=float(s.scene)+delta
+	if s.started and not s.fallen:
+		if absf(c.door_pivot("hall_door").rotation.y)>1.5:
+			var direction=c.ORIGIN+END-chicken.global_position; direction.y=0
+			chicken.velocity=direction.normalized()*minf(.85,direction.length()/maxf(.001,delta))+Vector3.DOWN*(.5 if chicken.is_on_floor() else 6); step_threshold(delta); chicken.move_and_slide()
+			s.chicken=[chicken.position.x,chicken.position.y,chicken.position.z]
+			if direction.length()<.12: s.fallen=true
+	finish_chicken()
+	var carrier=c.game.players.get(int(s.carrier))
+	if int(s.carrier)>0 and (not is_instance_valid(carrier) or carrier.downed): s.carrier=0
+	if is_instance_valid(carrier) and int(s.carrier)>0:
+		var at=carrier.global_position-c.ORIGIN+Vector3(0,.85,0)+Vector3(0,0,-.55).rotated(Vector3.UP,carrier.yaw); s.parcel=[at.x,at.y,at.z]
+	if s.disposed: s.lid=maxf(0,float(s.lid)-delta)
+	if s.face_started and not s.face_finished:
+		s.face_time=float(s.face_time)+delta
+		if float(s.face_time)>=4.0:
+			s.face_finished=true
+			var id=int(s.observer)
+			if not c.game.players.has(id): id=c.game.players.keys()[0] if not c.game.players.is_empty() else 0
+			if id>0: w.finish_task("D3-06","face",{"id":id,"online":c.game.players.keys(),"station":"bedroom_window","all_here":true})
+
+func carrying(id: int) -> bool:
+	return w and w.enabled() and int(c.public.five_day.get("world",{}).get("night",{}).get("carrier",0))==id
+
+func protected_scene() -> bool:
+	if not w or not w.enabled(): return false
+	var s=c.model.data.five_day.get("world",{}).get("night",{})
+	return s.get("started",false) and float(s.get("scene",4))<3
+
+func skip_view():
+	skip_camera=true
+	for p in c.game.players.values(): release_camera(p)
+
+func step_threshold(delta: float):
+	if not chicken.is_on_floor(): return
+	var motion=Vector3(chicken.velocity.x,0,chicken.velocity.z)*delta
+	if motion.length()<.001 or not chicken.test_move(chicken.global_transform,motion): return
+	var raised=chicken.global_transform
+	if chicken.test_move(raised,Vector3.UP*.48): return
+	raised.origin.y+=.48; motion=motion.normalized()*.2
+	if chicken.test_move(raised,motion): return
+	raised.origin+=motion; var hit=KinematicCollision3D.new()
+	if not chicken.test_move(raised,Vector3.DOWN*.53,hit) or hit.get_normal().y<.99: return
+	var rise=.48+hit.get_travel().y
+	if rise>.005 and rise<=.48: chicken.global_position=raised.origin+hit.get_travel()+Vector3.UP*.002
+
+func cargo(id: int,action: String):
+	var s=c.model.data.five_day.world.get("night",{}); var p=c.game.players.get(id)
+	if s.is_empty() or not is_instance_valid(p) or s.disposed or p.downed or p.hidden or p.traversing: return
+	if action=="drop" and int(s.carrier)==id:
+		s.carrier=0; var at=p.global_position-c.ORIGIN; s.parcel=[at.x,at.y+.2,at.z]
+	elif action=="pickup" and s.wrapped and int(s.carrier)==0 and c.Reach.accessible(p,c.targets.five_night_chicken):
+		s.carrier=id
+		# Pickup transfers the one physical parcel, including any partially
+		# opened-bin work. Otherwise two residents can mutually block each
+		# other: the holder cannot claim the old hold, and its old owner no
+		# longer holds the parcel. No stock or packaging is created here.
+		var hold=c.model.data.five_day.holds.get("dispose",{})
+		if not hold.is_empty():
+			var previous=int(hold.get("actor",0)); hold.actor=id
+			w.inputs.erase(previous)
+	w.commit()
+
+func pose(p) -> bool:
+	if not w or not w.enabled(): release_camera(p); return false
+	var s=c.public.five_day.get("world",{}).get("night",{})
+	if not s.get("started",false) or float(s.get("scene",4))>=3: release_camera(p); return false
+	if not saved_cameras.has(p.peer_id) and p.local and not skip_camera: saved_cameras[p.peer_id]=p.camera.transform
+	p.velocity=Vector3.ZERO; p.avatar.moving=false; p.avatar.locomotion="idle"
+	if p.local:
+		# The short door view must retain the player's actual switched-on torch.
+		# Concealing the held arms previously also blacked out the moving bird.
+		p.arm_motion.conceal(); p.lamp.visible=p.effective_flashlight()
+		if not skip_camera: p.camera.look_at(c.ORIGIN+Space.point(c,"A02",Vector3(-13,1.0,-25.6)))
+		else: p.camera.rotation=Vector3(p.pitch,p.yaw-p.rotation.y,0)
+	return true
+
+func release_camera(p):
+	if saved_cameras.has(p.peer_id): p.camera.transform=saved_cameras[p.peer_id]; saved_cameras.erase(p.peer_id)
+
+func visuals():
+	if not is_instance_valid(props): return
+	var s=c.public.five_day.get("world",{}).get("night",{}); var present=not s.is_empty()
+	# The third-night observation shares this real pane with day-four boarding.
+	# Keep its marks/glass/collisions, but retire the completed event's aim area.
+	c.targets.five_night_window.collision_layer=4 if c.public.five_day.event=="D3-06" else 0
+	props.visible=present
+	bin_body.collision_layer=1 if present else 0
+	pane.visible=not s.get("broken",false); glass_body.collision_layer=1 if pane.visible else 0
+	boards.visible=s.get("glass_fixed",false)
+	for body in boards.find_children("*","StaticBody3D",true,false): body.collision_layer=1 if boards.visible else 0
+	if not present: c.targets.five_night_chicken.collision_layer=0; return
+	trace.visible=s.trace
+	fragments.visible=s.broken and not s.glass_fixed
+	chicken.position=Vector3(s.chicken[0],s.chicken[1],s.chicken[2]); chicken.rotation.y=PI/2
+	bird.visible=s.started and not s.wrapped; bird.present(float(s.scene),bool(s.fallen))
+	blood.position=chicken.position; blood.visible=s.started and not s.disposed
+	feathers.position=chicken.position; feathers.visible=s.fallen and not s.disposed
+	package.position=Vector3(s.parcel[0],s.parcel[1],s.parcel[2]); package.visible=s.wrapped and not s.disposed
+	if int(s.get("carrier",0))>0:
+		var owner=c.game.players.get(int(s.carrier)); package.visible=package.visible and is_instance_valid(owner) and owner.inventory.equipped=="contaminated_parcel"
+	var target=c.targets.five_night_chicken; target.position=package.position if s.wrapped else chicken.position+Vector3(0,.5,0)
+	var approach=target.position+Vector3(.7,0,0)
+	# The aim surface is above the bird; walking guidance belongs at its feet.
+	# Raising the approach with the target made a valid floor arrival fail.
+	if not s.wrapped: approach.y=chicken.position.y
+	target.set_meta("approach",approach)
+	# A carried package has no pickup interaction until it is set down.
+	# Otherwise its area sits in front of the camera and steals the bin's ray.
+	# The visible parcel and physical world stay intact, matching D1 cargo.
+	target.collision_layer=4 if s.fallen and not s.disposed and int(s.carrier)==0 else 0
+	lid.position=lid.get_meta("closed_position")+Vector3(0,float(s.lid)*.55,0)
+	var t=float(s.face_time); face.visible=s.face_started and not s.face_finished
+	var rise=smoothstep(0,1.25,t)*(1-smoothstep(2.7,4,t)); face.position=Space.point(c,"A02",Vector3(-19.8,5.5-face_height-2.2*(1-rise),-25.25))
+	if int(s.sound)>heard:
+		c.game.sound.spatial("five_glass" if int(s.sound)==3 else "door",c.ORIGIN+Space.point(c,"A02",Vector3(-9,1.5,-31)),-19); heard=int(s.sound)
+	if s.face_started and not heard_face:
+		heard_face=true; c.game.sound.spatial("five_reverse_breath",c.ORIGIN+Space.point(c,"A02",Vector3(-18.9,5.4,-25.25)),-25)
+	for p in c.game.players.values():
+		if float(s.scene)>=3: release_camera(p)
+
+func dialogue(task: String) -> String:
+	match task:
+		"breach": return "后门玻璃破裂，锁扣被从缺口够到。加固的门框还在。车库外部释放机构的锁罩被撬坏，卷帘门停在半开处。"
+		"chicken": return "车库内门的插销崩裂。门缝里只有一只鸡摇晃着走出来，倒在灯下，没看到把它送来的人。"
+		"wrap": return "用车库应急包装布包好污染物。双手搬运到院内带盖容器，不能放入食物背包；J可放下，队友可接手。"
+		"dispose": return "污染包裹已放入院内容器，盖子合上。共享食物未受影响。"
+		"shutter": return "卷帘门已收到底，加上内侧止挡。外部释放机构明日仍需更换锁罩。"
+		"glass": return "后门缺口已用应急木板封堵，门框加固保留。"
+		"bolt": return "车库内门已合实，替换插销装好。"
+		"rest": return "回到卧室，暂时安静下来。再次躺下后，枕边传来一阵气声。"
+		"face": return "巨大的脸缩回窗沿下的黑暗，玻璃上留下擦痕。天亮后需要为窗户补上封板。"
+	return ""

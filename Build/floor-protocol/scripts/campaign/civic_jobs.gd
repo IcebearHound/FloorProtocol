@@ -1,0 +1,85 @@
+extends RefCounted
+const Voice=preload("res://scripts/campaign/narrative_voice.gd")
+## Public-building work is independent of the residents' introduction chain.
+const JOBS={
+	"hospital":{"title":"急救物资入柜","giver":"hospital_reception","speaker":"接诊护士","mode":"carry","reward":8,"item":"defibrillator","parcel":"急救物资箱","brief":"接诊台旁那箱补给，麻烦送到药房收货台。走廊要留给病人。交接完给你八块钱和一台便携起搏器，队友倒下时用得上。"},
+	"diner":{"title":"餐厅配餐归位","giver":"diner_service","speaker":"餐厅老板","mode":"carry","reward":6,"item":"bread","parcel":"封装餐盒","brief":"来得正好，取餐桌上的餐盒封好了，帮我搬到交接架。别搁后厨门口，里头端着热锅呢。忙完给你六块钱，再拿份面包。"},
+	"laundry":{"title":"洗衣房整理回收袋","giver":"laundry_service","speaker":"洗衣房店员","mode":"clean","reward":5,"item":"bandage","parcel":"回收袋","brief":"门口那两袋包装老绊脚，帮我收进筐里吧。五块钱，另有一包绷带，收完来拿。"},
+	"security":{"title":"门岗巡查","giver":"civic_security","speaker":"门卫老许","mode":"inspect","reward":5,"item":"battery","parcel":"门禁接点","brief":"大门两边的接点，你替我走一趟。两边都看，灯亮正常了回来报我。五块钱和一组电池，登记完给你。"},
+	"water":{"title":"水塔供水巡检","giver":"civic_water","speaker":"设备管理员","mode":"inspect","reward":7,"item":"water","parcel":"泵站开关","brief":"水泵旁有两个控制开关，都查一下，指示灯得转绿才算好。回来告诉我结果，七块钱和一份水给你备着。"},
+	"abandoned":{"title":"旧屋档案回收","giver":"civic_abandoned","speaker":"旧屋看护人","mode":"carry","reward":8,"item":"medicine","parcel":"封存档案箱","brief":"门里那箱档案，帮我搬到外头交接桌。封条别拆。搬好了给你八块钱，还有一份恢复药。"},
+	"park":{"title":"公园清理落叶袋","giver":"civic_park","speaker":"园艺管理员","mode":"clean","reward":5,"item":"food","parcel":"落叶袋","brief":"叶子装好了，长椅边上两袋，帮我拎进维护箱就成。从步道走，别踩花。回来拿五块钱和一份吃的。"},
+	"gas":{"title":"加油站备件入库","giver":"gas_service","speaker":"加油站值班员","mode":"carry","reward":7,"item":"parts","parcel":"泵机滤芯箱","brief":"值班台这箱是泵机滤芯，封好的。替我搬到仓储点，送到了回来领七块钱，再给你份维修材料。"}
+}
+const SALES={"hospital_pharmacy":["medicine","bandage","aid","defibrillator"],"diner_service":preload("res://scripts/campaign/food_catalog.gd").ITEMS,"gas_service":["parts","battery"]}
+static func state(v: Dictionary,key: String) -> Dictionary: return v.get("civic_jobs",{}).get(key,{})
+static func open(v: Dictionary) -> bool: return v.get("stage","")=="home" and int(v.get("day",8))<=5
+static func target(key: String,step: int) -> String: return "civic_work_"+key+"_"+str(step)
+static func parse_target(key: String) -> Array:
+	for job in JOBS:
+		for step in 2:
+			if key==target(job,step): return [job,step]
+	return []
+static func permitted(action: String,value: String,station: String) -> bool:
+	if action=="civic_info": return value.is_empty() and SALES.has(station)
+	if action=="civic_visit": return JOBS.has(value) and JOBS[value].giver==station
+	if action=="civic_buy": return value in SALES.get(station,[])
+	return action=="civic_work" and value==station and not parse_target(value).is_empty()
+static func destination(v: Dictionary,key: String) -> String:
+	if not JOBS.has(key) or not open(v): return ""
+	var job=state(v,key)
+	if job.get("paid",false): return ""
+	if job.is_empty() or int(job.get("step",0))==2: return JOBS[key].giver
+	if JOBS[key].mode=="carry" and job.step==1 and v.get("cargo",{}).get("item","")=="civic:"+key and int(v.cargo.get("holder",0))==0: return "errand_cargo"
+	return target(key,int(job.get("step",0)))
+static func label(v: Dictionary,key: String) -> String:
+	var job=state(v,key)
+	if job.get("paid",false): return "已领取奖励"
+	if not open(v): return "服务已暂停"
+	if job.is_empty(): return "到建筑内找委托人接取"
+	return "返回委托人交接" if job.step==2 else "现场进度 %s / 2"%job.step
+static func verb(key: String,step: int) -> String:
+	return ("提起" if step==0 else "放入交接处 · ")+JOBS[key].parcel if JOBS[key].mode=="carry" else "收进回收筐" if JOBS[key].mode=="clean" else "检查控制开关" if key=="water" else "检修门禁接点"
+static func act(s,action: String,value: String,who: Dictionary) -> String:
+	if not open(s.data): return "社区服务已暂停。已领取的物资保留在背包中。"
+	if action=="civic_info": return "恢复药、绷带和急救用品都有。队友倒下了要用起搏器，别拿错。\n[恢复药] 生命 +55；起搏器用于救起倒地队友。购买使用全队资金。"
+	if action=="civic_buy":
+		var vendor=who.get("station","")
+		if value not in SALES.get(vendor,[]): return "这里不出售这个物品。"
+		return s._act("buy",value,{"vendor":"pharmacy" if vendor=="hospital_pharmacy" else ""})
+	if not s.data.has("civic_jobs"): s.data.civic_jobs={}
+	if action=="civic_visit":
+		if not JOBS.has(value): return "没有这项委托。"
+		var j=JOBS[value]; var job=state(s.data,value)
+		if job.is_empty():
+			s.data.civic_jobs[value]={"step":0,"paid":false,"accepted_day":s.data.day}; return j.brief
+		if job.paid: return Voice.CIVIC[value].repeat
+		if job.step<2: return Voice.CIVIC[value].pending+"\n[任务位置已标记在手机地图]"
+		job.paid=true; s.data.funds+=j.reward; s.data.supplies[j.item]=int(s.data.supplies.get(j.item,0))+1
+		s.fact("civic_"+value,j.speaker+" / "+j.title,"已交接，支付 ¥%s 和%s ×1。"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)])
+		return Voice.CIVIC[value].done+"\n[获得] ¥%s · %s ×1"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)]
+	var parsed=parse_target(value)
+	if parsed.is_empty() or not who.get("job_room_valid",false): return "请到标记所在的作业区域操作。"
+	var key=parsed[0]; var step=parsed[1]; var job=state(s.data,key)
+	if job.is_empty(): return "先找这里的工作人员接取委托。"
+	if job.paid or job.step!=step: return "此处已经处理，或需要先完成前一处。"
+	if JOBS[key].mode=="carry":
+		if step==0:
+			if not s.data.get("cargo",{}).is_empty(): return "全队还有货物在搬运，请先交接或接回地上的货物。"
+			s.Household.set_cargo(s.data,"civic:"+key,who)
+		else:
+			if s.data.get("cargo",{}).get("item","")!="civic:"+key or int(s.data.cargo.get("holder",0))!=int(who.get("id",-1)): return "请由实际搬运这件货物的队员完成交接。"
+			s.data.cargo={}
+	job.step+=1
+	job.actor=int(who.get("id",1))
+	return "作业完成。"+("请回到工作人员处领取奖励。" if job.step==2 else "下一处已标记到手机地图。")
+static func valid(value: Variant) -> bool:
+	if not value is Dictionary: return false
+	for key in value:
+		if not JOBS.has(key) or not value[key] is Dictionary: return false
+		var j=value[key]
+		for field in ["step","accepted_day"]:
+			if not (j.get(field) is int or j.get(field) is float) or not is_finite(float(j[field])) or j[field]!=floor(j[field]): return false
+		if j.step<0 or j.step>2 or j.accepted_day<1 or j.accepted_day>5 or not j.get("paid") is bool: return false
+		if j.paid and j.step!=2: return false
+	return true

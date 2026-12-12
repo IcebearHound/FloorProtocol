@@ -1,0 +1,177 @@
+extends RefCounted
+## One cabinet tool; custody is independent of purchasable inventory.
+const TOOL="five_repair_pliers"
+const WORKER="five_repair_worker"
+const CABINET="cabinet_housea_side"
+const Pace=preload("res://scripts/dialogue/dialogue_pace.gd")
+const SECONDS=41.0
+const WORK_LINES=[
+	[0.0,false,"一〇一昨晚那事，你听说没？"],
+	[3.2,true,"什么事？"],
+	[5.0,false,"有人找张阿姨，说抄表。大晚上的。她没敢开，打电话把我叫下去了。"],
+	[12.0,true,"你见着了？"],
+	[14.0,false,"没。我下去楼道都空了。她还隔着门问是不是我，喊了两遍才肯开。"],
+	[21.0,true,"是网上说的那种伪人？"],
+	[24.0,false,"不知道。她说问那人几句，也不答，就一个劲儿叫她开门。"],
+	[31.0,false,"没约人来，就打电话问问物业。敲门就开，那哪行。"],
+	[36.0,false,"接头卡好了。你打开设置，看一下家里的 Wi-Fi。"]
+]
+var _world: WeakRef
+var w:
+	get: return _world.get_ref() if _world else null
+var visual: Node3D
+var source=Vector3.ZERO
+var work_played=false
+
+func setup(world,at: Vector3):
+	_world=weakref(world); source=at
+	w.anchor(TOOL,"钳子",at,w.c.wardrobe.cabinets.rig(CABINET).exit_position()-w.c.ORIGIN)
+	w.c.targets[TOOL].set_meta("cabinet_proxy",CABINET)
+	var shape=w.c.targets[TOOL].get_child(0); shape.shape.size=Vector3(.22,.12,.20)
+	w.anchor(WORKER,"周师傅",at+Vector3(0,.5,.6),at+Vector3(0,0,1))
+	visual=w.Assets.instantiate("pliers"); visual.name="RepairPliers"; w.root.add_child(visual)
+	initialize(); visuals()
+
+func initialize():
+	if w==null or not w.c.game.authority: return
+	var f=w.c.model.data.five_day
+	if not f.has("world"): f.world={"actors":{},"cargo":{},"serial":0}
+	if not f.world.has("repair_tool"):
+		f.world.repair_tool={"mode":"finished" if f.done.has("pliers") or f.event!="D1-01" else "cabinet","holder":0,"token":"","elapsed":0.0,"operator":0,"operator_token":"","requested":false}
+	# Old interpolation progress cannot substitute for actual tool custody.
+	f.holds.erase("pliers")
+	var s=f.world.repair_tool
+	if not s.has("work_line"): s.work_line=WORK_LINES.size() if s.mode=="finished" else 0
+
+func state() -> Dictionary: return w.c.model.data.five_day.world.get("repair_tool",{})
+static func carrying(view: Dictionary,id: int) -> bool:
+	var s=view.get("five_day",{}).get("world",{}).get("repair_tool",{})
+	return s.get("mode","")=="held" and int(s.get("holder",0))==id
+static func recover(view: Dictionary):
+	var s=view.get("five_day",{}).get("world",{}).get("repair_tool",{})
+	if s.get("mode","")=="held": s.mode="cabinet"; s.holder=0; s.token=""
+
+func pickup(id: int):
+	initialize(); var c=w.c; var s=state(); var p=c.game.players.get(id)
+	if c.model.data.five_day.event!="D1-01" or not c.model.data.five_day.done.has("admit") or s.mode!="cabinet": return
+	var rig=c.wardrobe.cabinets.rig(CABINET)
+	if not is_instance_valid(rig) or rig.opening<.92 or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
+	if p.carrying_cargo() or not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets[TOOL],2.2): return
+	s.mode="held"; s.holder=id; s.token=c.member_tokens.get(id,"")
+	c.send_message(id,"电线钳已放入背包。按 B 打开背包，选中拿出后对准周师傅按 E。","activity")
+	w.commit()
+
+func release(id: int,view: Dictionary={}) -> bool:
+	if view.is_empty():
+		if w==null: return false
+		view=w.c.model.data
+	if not carrying(view,id): return false
+	var s=view.five_day.world.repair_tool; s.mode="cabinet"; s.holder=0; s.token=""
+	return true
+
+func handoff(id: int):
+	var c=w.c; var s=state(); var p=c.game.players.get(id)
+	if not carrying(c.model.data,id) or s.token!=c.member_tokens.get(id,"!"): c.send_message(id,"从弱电柜里拿起钳子，再递给周师傅。","activity"); return
+	if not preload("res://scripts/campaign/physical_items.gd").held(c,id,"repair_pliers") or not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets[WORKER],2.5):
+		c.send_message(id,"从背包选中电线钳，拿稳后对准周师傅按 E。","activity"); return
+	var actor=w.actors.get("repair")
+	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or not is_instance_valid(actor): return
+	var rig=c.wardrobe.cabinets.rig(CABINET)
+	if not is_instance_valid(rig) or rig.opening<.92: c.send_message(id,"打开弱电柜，留出接头维修的位置。","activity"); return
+	if c.model.data.five_day.world.actors.get("repair",{}).get("phase","")!="repairing" or not c.Reach.accessible(p,c.targets[WORKER],2.2): return
+	s.mode="repairing"; s.holder=0; s.token=""; s.elapsed=0.0; s.work_line=0; s.operator=id; s.operator_token=c.member_tokens.get(id,"")
+	var toward=c.targets.five_router.global_position-actor.global_position
+	actor.rotation.y=atan2(toward.x,toward.z)
+	actor.play_action("tool",3.0); work_played=true; work_dialogue(s,actor); w.commit()
+
+func work_dialogue(s: Dictionary,actor):
+	var c=w.c; var index=int(s.get("work_line",0))
+	if index>=WORK_LINES.size() or float(s.elapsed)<float(WORK_LINES[index][0]): return
+	var line=WORK_LINES[index]; s.work_line=index+1
+	var id=int(s.operator); var player=c.game.players.get(id)
+	if line[1]:
+		# The voice belongs to the person who actually handed over this tool.
+		# A disconnected or distant teammate is never made to speak from here.
+		if s.operator_token!=c.member_tokens.get(id,"!") or not is_instance_valid(player) or player.downed or player.global_position.distance_to(actor.global_position)>4.5: return
+		c.model.record_dialogue("你",str(line[2]),id,WORKER,"player",str(id))
+	else:
+		c.model.record_dialogue("周师傅",str(line[2]),0,WORKER,"actor","repair")
+		if index<7: actor.play_action("tool",3.0)
+		elif index==8: c.game.sound.spatial("switch",c.targets.five_router.global_position,-28)
+	w.commit()
+
+func guard(task: String) -> String:
+	if task!="pliers": return ""
+	if w==null: return "请到原弱电柜旁取钳子。"
+	var s=state()
+	return "" if s.get("mode","")=="repairing" and float(s.get("elapsed",0))>=SECONDS else "把柜内钳子递给周师傅，等他换好网线接头。"
+
+func effect(task: String):
+	if task=="pliers": state().mode="finished"
+
+func tick(delta: float):
+	if w==null: return
+	initialize(); var c=w.c; var s=state()
+	if c.model.data.five_day.event!="D1-01": return
+	if not s.get("requested",false) and c.model.data.five_day.world.actors.get("repair",{}).get("phase","")=="repairing" and not c.game.players.is_empty():
+		s.requested=true
+		c.model.record_dialogue("周师傅","扣子断了，卡不住了。换个头就行。钳子递我一下。",0,WORKER,"actor","repair")
+		w.commit()
+	if s.mode=="held":
+		var p=c.game.players.get(int(s.holder))
+		if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or s.token!=c.member_tokens.get(int(s.holder),"!"): release(int(s.holder)); w.commit()
+	if s.mode!="repairing": return
+	var rig=c.wardrobe.cabinets.rig(CABINET)
+	if not is_instance_valid(rig) or rig.opening<.92: work_played=false; return
+	var actor=w.actors.get("repair")
+	if not is_instance_valid(actor): return
+	if not work_played:
+		actor.play_action("tool",3.0); work_played=true
+	# Keep the saved 0..41 work clock compatible; only wall-clock tempo changes.
+	s.elapsed=minf(SECONDS,float(s.elapsed)+clampf(delta,0,.25)*Pace.SPEECH_RATE)
+	work_dialogue(s,actor)
+	if s.elapsed<SECONDS: return
+	var id=int(s.operator)
+	if s.operator_token!=c.member_tokens.get(id,"!") or not c.game.players.has(id): id=int(c.game.players.keys()[0]) if not c.game.players.is_empty() else 0
+	if id>0: w.finish_task("D1-01","pliers",{"id":id,"online":c.game.players.keys(),"station":"repairer","token":c.member_tokens.get(id,"")})
+
+func hint(key: String) -> String:
+	if w==null: return ""
+	if w.c.public.five_day.event!="D1-01": return ""
+	if key==TOOL: return "[ E ] 电线钳放入背包"
+	if key==WORKER:
+		var s=w.c.public.five_day.world.get("repair_tool",{})
+		if s.get("mode","")=="finished": return "接头已修好 · 手机 TAB → 设置 → 网络与连接 → House Wi-Fi"
+		if s.get("mode","")=="repairing":
+			var rig=w.c.wardrobe.cabinets.rig(CABINET)
+			return "维修暂停，请打开弱电柜" if is_instance_valid(rig) and rig.opening<.92 else "周师傅正在更换接头"
+		return "[ E ] 递交手里的钳子"
+	return ""
+
+func visuals():
+	if not is_instance_valid(visual): return
+	var c=w.c; var f=c.public.get("five_day",{}); var world=f.get("world",{}); var s=world.get("repair_tool",{})
+	var active=f.get("event","")=="D1-01"; var rig=c.wardrobe.cabinets.rig(CABINET)
+	var in_cabinet=s.get("mode","cabinet") in ["cabinet","finished"]
+	visual.visible=active and (in_cabinet or s.get("mode","")=="repairing")
+	visual.position=source
+	var actor=w.actors.get("repair")
+	if is_instance_valid(actor):
+		c.targets[WORKER].global_position=actor.global_position+Vector3(0,1.1,0)+actor.global_basis*Vector3(.25,0,.23)
+		if s.get("mode","")=="repairing": visual.global_transform=Transform3D(actor.global_basis,actor.global_position+actor.global_basis*Vector3(.25,1.1,.23))
+	c.targets[TOOL].collision_layer=4 if active and s.get("mode","cabinet")=="cabinet" and is_instance_valid(rig) and rig.opening>.92 else 0
+	c.targets[WORKER].collision_layer=4 if active and is_instance_valid(actor) and world.get("actors",{}).get("repair",{}).get("phase","")=="repairing" else 0
+
+func restore(): visual=null; work_played=false; _world=null
+static func valid(s) -> bool:
+	if not s is Dictionary or s.get("mode","") not in ["cabinet","held","repairing","finished"]: return false
+	if not s.get("holder") is float and not s.get("holder") is int: return false
+	if int(s.holder)<0 or (s.mode=="held")!=(int(s.holder)>0): return false
+	if not s.get("elapsed") is float and not s.get("elapsed") is int: return false
+	if not is_finite(float(s.elapsed)) or float(s.elapsed)<0 or float(s.elapsed)>SECONDS: return false
+	for key in ["token","operator_token"]:
+		if not s.get(key) is String or str(s[key]).length() not in [0,64]: return false
+	if s.has("work_line"):
+		var line=s.work_line
+		if not (line is int or line is float) or not is_finite(float(line)) or line!=floor(float(line)) or line<0 or line>WORK_LINES.size(): return false
+	return (s.get("operator") is int or s.get("operator") is float) and int(s.operator)>=0 and s.get("requested",false) is bool
