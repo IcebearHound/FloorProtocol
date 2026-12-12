@@ -11,6 +11,7 @@ const MODELS={"flashlight":"exploration/Flashlight","fuse":"scifi/Prop_HealthPac
 	"battery":"survival/Battery","parcel":"district/FileBox","water_cargo":"office/water_cooler_bottle"}
 static func create(key: String,library) -> Node3D:
 	if preload("res://scripts/story_document_model.gd").supports(key): return preload("res://scripts/story_document_model.gd").create(key,library)
+	if key=="dirty_sheet": return preload("res://scripts/laundry_coat.gd").create()
 	if key=="powerbank": return preload("res://scripts/powerbank_model.gd").create()
 	var holder=Node3D.new(); holder.name="Held_"+key
 	if key=="repair_pliers":

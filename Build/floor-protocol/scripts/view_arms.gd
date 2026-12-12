@@ -153,6 +153,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
 			model.transform=ration_pose(key,float(meal.time),shift+lower)
 		if key=="pizza": model.rotation=Vector3(-.55,PI,.08)
+		if key=="dirty_sheet" and model.visible:
+			model.transform=Transform3D(Basis.from_euler(Vector3(.26,-.18,-.09)),Vector3(.205,-.164,-.51)+shift+lower+Vector3(-.035,.023,-.093)*reach)
 		if key=="repair_stock" and model.visible:
 			var turn=0.0
 			if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled():
@@ -200,7 +202,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 func bind_sleeve(equipment):
 	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
 	var key=equipment.current_item
-	if key not in ["flashlight","repair_stock"] or not equipment.items.has(key): return
+	if key not in ["flashlight","repair_stock","dirty_sheet"] or not equipment.items.has(key): return
 	var item=equipment.items[key]
 	var shown=player.held_light if key=="flashlight" else item_models.get(key)
 	if not is_instance_valid(shown) or not shown.visible or not item.visible: return

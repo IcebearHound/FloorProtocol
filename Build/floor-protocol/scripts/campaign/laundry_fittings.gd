@@ -1,0 +1,176 @@
+extends Node3D
+## The number plates face the aisle, not the camera. Only the moving half
+## of the lock follows the door. The host owns both the hold and the bolt.
+const LETTERS=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const AMBER=Color("ffab53")
+const READY=Color("87f4c5")
+const DARK=Color("202829")
+const ENAMEL=Color("33514f")
+const STEEL=Color("989d96")
+const BRASS=Color("bf8950")
+const WHITE=Color("f0e7d4")
+var paints={}
+var leaf: Node3D
+var pivot: Node3D
+var bolt: Node3D
+var washer: Node3D
+var dryer: Node3D
+var lamp_paints=[]
+var dial: Label3D
+var cloth: Node3D
+var spill: OmniLight3D
+var motor: AudioStreamPlayer3D
+var rail: AudioStreamPlayer3D
+var detent: AudioStreamPlayer3D
+var taps: AudioStreamPlayer3D
+var loaded=-1.
+var locked=false
+var progress=0.
+var sliding=false
+var last_slide=-1.
+var knocked=0
+var settle=-1.
+var initialized=false
+
+func mount(parent: Node3D,at: Vector3,angle: float=0.) -> Node3D:
+	var node=Node3D.new()
+	parent.add_child(node); node.position=at; node.rotation.y=angle
+	return node
+
+func part(parent: Node3D,at: Vector3,extent: Vector3,color: Color) -> MeshInstance3D:
+	var node=MeshInstance3D.new()
+	var mesh=BoxMesh.new()
+	mesh.size=extent; node.mesh=mesh
+	if not paints.has(color):
+		var paint=StandardMaterial3D.new()
+		paint.albedo_color=color
+		paint.metallic=.52 if color in [STEEL,BRASS] else .12
+		paint.roughness=.47 if color in [STEEL,BRASS] else .64
+		paints[color]=paint
+	node.material_override=paints[color]
+	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(node); node.position=at
+	return node
+
+func print_on(parent: Node3D,at: Vector3,words: String,height: float,color: Color=WHITE) -> Label3D:
+	var ink=Label3D.new()
+	ink.text=words; ink.font=LETTERS; ink.font_size=52
+	ink.pixel_size=height/52.; ink.outline_size=0; ink.modulate=color
+	ink.double_sided=false
+	parent.add_child(ink); ink.position=at
+	return ink
+
+func plate(parent: Node3D,words: String):
+	part(parent,Vector3.ZERO,Vector3(.588,.144,.028),STEEL)
+	part(parent,Vector3(0,0,.015),Vector3(.572,.131,.009),DARK)
+	part(parent,Vector3(-.213,0,.02),Vector3(.123,.112,.005),WHITE)
+	print_on(parent,Vector3(-.213,0,.024),"04",.081,DARK)
+	print_on(parent,Vector3(-.07,0,.021),words,.058)
+	var light=part(parent,Vector3(.239,0,.023),Vector3(.021,.079,.007),ENAMEL)
+	light.material_override=light.material_override.duplicate()
+	lamp_paints.append(light.material_override)
+
+func assemble_lock():
+	var face=mount(leaf,Vector3(.043,1.325,0),PI/2)
+	part(face,Vector3(.553,.39,0),Vector3(.42,.153,.011),STEEL)
+	part(face,Vector3(.553,.39,.008),Vector3(.408,.141,.009),ENAMEL)
+	print_on(face,Vector3(.553,.39,.014),"员 工 间",.071)
+	part(face,Vector3(.67,0,.013),Vector3(.672,.137,.024),DARK)
+	part(face,Vector3(.67,0,.032),Vector3(.65,.12,.018),STEEL)
+	part(face,Vector3(.67,0,.043),Vector3(.566,.063,.009),DARK)
+	for x in [.377,.957]:
+		for y in [-.04,.04]:
+			part(face,Vector3(x,y,.048),Vector3(.013,.013,.008),DARK).rotation.z=.78
+	bolt=mount(face,Vector3(.672,0,.082))
+	part(bolt,Vector3.ZERO,Vector3(.512,.048,.044),BRASS)
+	part(bolt,Vector3(-.02,.013,.024),Vector3(.467,.006,.003),WHITE)
+	part(bolt,Vector3(-.06,0,.056),Vector3(.029,.034,.085),BRASS)
+	part(bolt,Vector3(-.06,-.03,.097),Vector3(.051,.136,.038),DARK)
+	part(bolt,Vector3(-.06,-.055,.118),Vector3(.039,.047,.006),BRASS)
+	for x in [.44,.908]:
+		part(face,Vector3(x,0,.074),Vector3(.067,.097,.077),DARK)
+		part(face,Vector3(x,0,.115),Vector3(.061,.088,.014),STEEL)
+	var frame=mount(self,to_local(pivot.global_position)+Vector3(.043,1.325,-1.117),PI/2)
+	part(frame,Vector3(0,0,.044),Vector3(.105,.157,.089),DARK)
+	part(frame,Vector3(0,0,.108),Vector3(.116,.128,.044),STEEL)
+	part(frame,Vector3(0,0,.133),Vector3(.078,.015,.007),BRASS)
+
+func emitter(at: Vector3,kind: String,level: float) -> AudioStreamPlayer3D:
+	var player=AudioStreamPlayer3D.new()
+	player.stream=load("res://assets/five-day/authored/laundry-"+kind+".wav")
+	player.bus="SFX"; player.unit_size=2.1; player.max_distance=15; player.volume_db=level
+	add_child(player); player.position=at
+	return player
+
+func fill(at: Vector3,tone: Color,strength: float,reach: float) -> OmniLight3D:
+	var light=OmniLight3D.new()
+	add_child(light); light.position=at; light.light_color=tone
+	light.light_energy=strength; light.omni_range=reach; light.omni_attenuation=1.42
+	return light
+
+func setup(c,door: Node3D):
+	pivot=door; leaf=mount(self,Vector3.ZERO)
+	assemble_lock()
+	var wash=to_local(c.targets.five_laundry_washer.global_position)
+	var dry=to_local(c.targets.five_laundry_dryer.global_position)
+	washer=mount(self,wash+Vector3(0,.391,-.116),PI)
+	dryer=mount(self,dry+Vector3(0,.503,.046))
+	plate(washer,"洗衣"); plate(dryer,"烘干")
+	dial=print_on(washer,Vector3(.116,0,.022),"--",.073,AMBER)
+	print_on(dryer,Vector3(.116,0,.022),"取衣口",.039)
+	cloth=preload("res://scripts/campaign/five_day_assets.gd").instantiate("canvas")
+	add_child(cloth); cloth.position=dry+Vector3(0,-.14,-.26)
+	var jamb=to_local(door.global_position)
+	fill(wash+Vector3(-.7,1.45,-1.),Color("ddf5ff"),1.14,3.1)
+	fill(to_local(c.targets.laundry_service.global_position)+Vector3(-1.06,1.,-.46),Color("fff1cd"),.84,2.5)
+	spill=fill(jamb+Vector3(.77,1.87,-.92),Color("ffe0ae"),.93,1.84)
+	motor=emitter(wash,"drum",-16.)
+	rail=emitter(jamb+Vector3(.09,1.31,-.7),"rail",-18.)
+	detent=emitter(rail.position,"bolt",-12.)
+	taps=emitter(rail.position,"knuckle",-10.)
+
+func signal_lamp(index: int,color: Color,strength: float):
+	var material=lamp_paints[index]
+	material.emission_enabled=true
+	material.emission=color
+	material.emission_energy_multiplier=strength
+
+func update(c,f: Dictionary,state: Dictionary,now: float):
+	leaf.global_transform=pivot.global_transform
+	var start=float(state.loaded_at)
+	var remaining=maxf(0,float(state.ready_at)-now)
+	var running=remaining>0.
+	var done=bool(state.collected)
+	cloth.visible=not done
+	if start!=loaded:
+		motor.stop()
+		if running and now>=start and now-start<motor.stream.get_length(): motor.play(now-start)
+		loaded=start
+	dial.text="--" if start<0 else "%02d"%ceili(remaining)
+	dial.modulate=AMBER if running else READY
+	signal_lamp(0,AMBER if running else READY,1.2+sin(now*9)*.6 if running else .23 if start>=0 else 1.5)
+	signal_lamp(1,READY,1.65 if start>=0 and not running and not done else .04)
+	var shut=absf(pivot.rotation.y)<.06
+	var hold=f.holds.get("latch",{}) if f.event=="D2-02" else {}
+	var travel=clampf(float(hold.get("progress",0))/2.,0,1) if shut else 0.
+	if initialized and travel>progress and not locked:
+		if not sliding: rail.play()
+		sliding=true; last_slide=now
+	if sliding and (travel<=0. or now-last_slide>.15):
+		sliding=false; rail.stop()
+	if state.latched and not locked and initialized:
+		detent.play(); settle=now
+	if not state.latched: settle=-1.; knocked=0
+	locked=state.latched
+	progress=travel
+	var slide=1. if locked and shut else travel
+	bolt.position.x=.672+.204*smoothstep(.04,.96,slide)
+	bolt.rotation.x=sin(slide*PI)*-.45
+	var echo_age=now-float(state.get("echo_at",-1.))
+	var echoing=float(state.get("echo_at",-1.))>=0 and not locked and echo_age<2.3
+	spill.light_energy=.36 if echoing else .93
+	if settle>=0. and f.event=="D2-02" and knocked<3 and now-settle>=[.29,.69,1.66][knocked]:
+		taps.position.y=[1.48,1.28,.19][knocked]
+		taps.pitch_scale=[.99,1.12,.59][knocked]
+		taps.play(); knocked+=1
+	initialized=true

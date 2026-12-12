@@ -1137,6 +1137,10 @@ func perform(id: int,action: String,value: String,station: String):
 	var entries=[]; var after=catalog.contents(model.data,id)
 	for key in after:
 		if int(after[key])>int(held.get(key,0)):
+			# The counter hands the coat directly to the operator. Pack the
+			# ticket with it; do not make them hunt in the bag one step later.
+			if key=="dirty_sheet" and action=="five_act" and value=="D2-02/ticket":
+				equip_owned_item(id,key)
 			# A conserved box changing hands on the ground isn't a new item.
 			# Keep the original counter introduction; don't freeze movement
 			# with that modal again while carrying it out of 101.

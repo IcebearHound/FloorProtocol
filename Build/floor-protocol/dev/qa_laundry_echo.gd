@@ -1,0 +1,95 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## Run at real speed, D2-02 (before receiving the ticket) -> D2-03.
+## Record streams on the live emitters, not just their catalogue entries.
+var clips={}
+var seen={}
+var sounds={}
+var knock_heights=[]
+var origins=[]
+var first_ticket=-1.
+
+func snapshot(tag: String):
+	if seen.has(tag): return
+	seen[tag]=true
+	capture_endpoint(tag)
+
+func observe():
+	if c.public.five_day.event!="D2-02": return
+	var laundry=c.five_day.laundry
+	var hardware=laundry.fittings
+	if not is_instance_valid(hardware): return
+	for sound in ["motor","rail","detent","taps"]:
+		var emitter=hardware.get(sound)
+		if emitter.playing: sounds[sound]=true
+	if hardware.taps.playing and hardware.taps.position.y not in knock_heights:
+		knock_heights.append(hardware.taps.position.y)
+	if hardware.motor.playing and hardware.motor.get_playback_position()>1.2: snapshot("dial")
+	var audio=c.dialogue_audio
+	var row=audio.current
+	var voice=audio.current_voice
+	if row.is_empty() or not is_instance_valid(voice) or not voice.positional or not voice.player.playing: return
+	var source=str(row.get("source_key",""))
+	if row.text!=laundry.Feedback.OWN_WORDS: return
+	if source=="five_laundry_back" and voice.player.get_playback_position()>.52: snapshot("answer")
+	if clips.has(source): return
+	var sender=voice.player.global_position
+	var clip=voice.player.stream.resource_path
+	var box=c.actions.textbox
+	check(not clip.is_empty() and box.is_visible_in_tree() and box.identity==str(row.id),"real voiced line with matching live subtitle: "+source)
+	check(box.speaker.text==("我" if source=="operator" else "门后"),"no early identification on source caption: "+box.speaker.text)
+	if source=="operator":
+		check(sender.distance_to(p.camera.global_position)<.75,"original line follows the person holding the ticket")
+	else:
+		check(sender.distance_to(c.targets.five_laundry_back.global_position)<.12,"reply is on the actual staff door")
+	origins.append(sender)
+	clips[source]=clip
+	print("LAUNDRY_VOICE ",source," ",clip.get_file()," at ",sender-c.ORIGIN)
+
+func physical(task_id: String,move_to_station: bool=true) -> bool:
+	if task_id=="load":
+		await step(35)
+		if not check(p.inventory.equipped=="dirty_sheet" and not p.inventory.bag_open and not c.panel.visible,"coat comes straight from the counter to the player's hands"): return false
+		if not check(p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.004,"folded coat lies on the live skinned palm"): return false
+		await capture_endpoint("hands")
+	if task_id=="latch":
+		var hardware=c.five_day.laundry.fittings
+		var unlocked=hardware.bolt.position.x
+		if not check(c.aim()=="five_laundry_back" and not c.public.five_day.world.laundry.latched,"watch the actual bolt before touching it"): return false
+		key(KEY_E,true,true)
+		for i in 52:
+			held_poll(KEY_E); await step()
+			if hardware.progress>.33: break
+		key(KEY_E,false,true); await step(8)
+		var partial=hardware.bolt.position.x
+		if not check(partial>unlocked and hardware.progress<.7,"first pull visibly moves the bolt partway"): return false
+		var overlay
+		for node in root.find_children("*","Control",true,false):
+			if node.get_script()==preload("res://scripts/campaign/world_markers.gd"):
+				overlay=node; break
+		if not check(is_instance_valid(overlay) and overlay.visible and c.handbook.destination()=="five_laundry_back" and c.interaction_indicator.visible,"the door is still the active target during a paused pull"): return false
+		var title=c.handbook.marker_title("five_laundry_back")
+		if not check(not overlay.marker_labels.any(func(label): return label.text.begins_with(title)),"no destination text over the hand or the lock"): return false
+		await capture_endpoint("slide")
+		var yaw=p.yaw
+		p.yaw+=PI/2; await step(7)
+		if not check(overlay.marker_labels.any(func(label): return label.text.begins_with(title)),"looking away restores guidance without reopening the map"): return false
+		p.yaw=yaw; await step(21)
+		if not check(is_equal_approx(hardware.bolt.position.x,partial) and not c.public.five_day.world.laundry.latched,"release stops the bolt without awarding the lock"): return false
+		if not await super.physical(task_id,move_to_station): return false
+		if not check(c.five_day.hint("five_laundry_back").is_empty() and c.actions.hints(c.five_day.laundry.BACK).is_empty(),"neither collision target advertises reopening the locked door"): return false
+		return check(hardware.bolt.position.x>partial and hardware.locked,"second pull seats it in the jamb")
+	var ok=await super.physical(task_id,move_to_station)
+	if task_id=="ticket": first_ticket=float(c.public.total_time)
+	print("LAUNDRY_TIME ",task_id," ",float(c.public.total_time)-first_ticket)
+	return ok
+
+func route():
+	if not check(current_endpoint()=="D2-02" and c.public.five_day.done.is_empty(),"unplayed laundry checkpoint"): return
+	process_frame.connect(observe)
+	await super.route()
+	process_frame.disconnect(observe)
+	if not failures.is_empty(): return
+	check(clips.has("operator") and clips.operator==clips.get("five_laundry_back",""),"same played voice asset, not another actor reading the line")
+	check(origins.size()==2 and origins[0].distance_to(origins[1])>1.5,"two different physical locations for that one voice")
+	check(sounds.size()==4 and knock_heights.size()==3 and knock_heights[0]>knock_heights[1] and knock_heights[2]<.25,"motor, slide, detent, three descending knocks: "+str(sounds)+" "+str(knock_heights))
+	check(c.public.five_day.items.get("cloth",false) and c.public.five_day.items.get("wedge",false) and current_endpoint()=="D2-03","leave with the canvas and wedge")

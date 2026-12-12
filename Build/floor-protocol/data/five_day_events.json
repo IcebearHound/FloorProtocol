@@ -623,12 +623,12 @@
       "id": "D2-02",
       "day": 2,
       "minute": 660,
-      "title": "洗衣房：门后的人",
+      "title": "洗衣房：04 号",
       "tasks": [
         {
           "id": "ticket",
           "station": "laundry_counter",
-          "title": "核对机号和领取票",
+          "title": "接过外套和 04 号票",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -636,7 +636,7 @@
         {
           "id": "load",
           "station": "laundry_washer",
-          "title": "按票号将外套放入4号洗衣机",
+          "title": "把外套放进 04 号洗衣机",
           "needs": [
             "ticket"
           ],
@@ -646,7 +646,7 @@
         {
           "id": "cloth",
           "station": "laundry_dryer",
-          "title": "等机器停止，从指定干衣机取防尘帆布",
+          "title": "到对面的 04 号烘干机取帆布",
           "needs": [
             "load"
           ],
@@ -656,7 +656,7 @@
         {
           "id": "admin",
           "station": "laundry_counter",
-          "title": "确认柜台管理员的位置",
+          "title": "回头看柜台",
           "needs": [
             "cloth"
           ],
@@ -666,7 +666,7 @@
         {
           "id": "voice",
           "station": "laundry_back",
-          "title": "听见门后复述此前说过的话",
+          "title": "听听员工间里的动静",
           "needs": [
             "admin"
           ],
@@ -676,7 +676,7 @@
         {
           "id": "latch",
           "station": "laundry_back",
-          "title": "从外侧扣好员工间门闩",
+          "title": "在外面扣上门闩",
           "needs": [
             "voice"
           ],
@@ -687,7 +687,7 @@
         {
           "id": "wedge",
           "station": "laundry_exit",
-          "title": "与管理员退出洗衣房，带走帆布与门楔",
+          "title": "跟她出门，接过门楔",
           "needs": [
             "latch"
           ],

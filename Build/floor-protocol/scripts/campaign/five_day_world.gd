@@ -287,7 +287,7 @@ func conversation(key: String) -> bool:
 	# A shared counter can first host dialogue, then a real latch or repair.
 	# Its physical work must keep E instead of reopening an empty choice menu.
 	if not tasks.is_empty() and not tasks.any(func(task): return task.mode=="interact" and not interaction.automatic(str(c.public.five_day.event),task)): return false
-	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_laundry_back","five_fuel_counter","five_clinic_nurse","five_medical_nurse","five_hospital_visitor","five_group_visitor","five_well_worker","five_evac_receiver","diner_service"]
+	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_fuel_counter","five_clinic_nurse","five_medical_nurse","five_hospital_visitor","five_group_visitor","five_well_worker","five_evac_receiver","diner_service"]
 
 func dialogue_options(key: String):
 	if delivery.panel(key): return
@@ -393,6 +393,12 @@ func _interaction_hint(key: String) -> String:
 	if key=="five_night_window" and c.public.five_day.event=="D3-06" and c.public.five_day.done.has("rest"):
 		if night.at_window(c.public) or c.game.local_player.effective_flashlight(): return ""
 		return "[ E ] 凑近窗户  ·  也可以用手电照"
+	if key.begins_with("five_laundry_"):
+		# The seated brass bolt is the state indicator. Don't keep an Open
+		# prompt or a third completion caption over it.
+		if key=="five_laundry_back" and c.public.five_day.world.get("laundry",{}).get("latched",false): return ""
+		var local_hint=laundry.hint(key)
+		if not local_hint.is_empty(): return local_hint
 	var board_hint=window.emergency.hint(key)
 	if not board_hint.is_empty(): return board_hint
 	var tool_hint=repair_tool.hint(key)
@@ -776,7 +782,7 @@ func transact(id: int,action: String,value: String,station: String):
 		if event=="D1-03" and task=="board":
 			var reason=window.emergency.guard(id)
 			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
-		if event in ["D5-06","D5-07"]:
+		if event in ["D5-06","D5-07"] or (event=="D2-02" and task=="latch"):
 			var reason=world_guard(event,task,who)
 			if not reason.is_empty(): task_refusal(id,action,event,task,attempt,reason); return
 		if event=="D5-04" and task=="bar" and not underground.brace.guard(id).is_empty(): task_refusal(id,action,event,task,attempt,underground.brace.guard(id)); return
@@ -797,6 +803,8 @@ func transact(id: int,action: String,value: String,station: String):
 		clinic.prepare_hold(event,task,who)
 		lure.recovery.claim_work(event,task,who)
 		var started=Rules.start_hold(c.model,event,task,who)
+		if started.ok and event=="D2-02" and task=="latch" and c.model.flag(laundry.BACK+"_open"):
+			set_door(laundry.BACK,false)
 		if not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"accepted" if started.ok else "rejected","" if started.ok else str(started.text))
 		if started.ok or camp.assist_eligible(event,task,who): inputs[id]={"task":task,"event":event,"station":station,"held":true,"at":float(c.model.data.total_time)}
 		return
@@ -875,7 +883,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
 		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
-		if actor>0 and not spoken_call and event+"/"+task not in ["D1-01/slip","D2-02/admin","D2-02/voice","D3-06/chicken"]:
+		if actor>0 and not spoken_call and event!="D2-02" and event+"/"+task not in ["D1-01/slip","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line
@@ -1107,6 +1115,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if who.is_empty() or input.event!=c.model.data.five_day.event: continue
 			if input.event=="D3-04" and input.task=="close" and int(c.model.data.five_day.holds.get("close",{}).get("actor",0))!=int(id) and not camp.assist_eligible(input.event,input.task,who): continue
 			if input.event=="D1-03" and input.task=="board" and not window.emergency.guard(int(id)).is_empty(): continue
+			if input.event=="D2-02" and input.task=="latch" and not laundry.can_slide(who): continue
 			if input.event in ["D5-06","D5-07"] and not world_guard(input.event,input.task,who).is_empty(): continue
 			if input.event=="D4-04" and not lure.recovery.guard(input.task).is_empty(): continue
 			if input.event=="D5-03" and not underground.repair.guard(input.task,int(id)).is_empty(): continue

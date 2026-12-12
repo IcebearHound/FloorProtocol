@@ -1643,7 +1643,10 @@ func route():
 	if not await drink_water(45): return
 	for task in ["ticket","load"]:
 		if not await physical(task): return
-	await step(8*60+10)
+	for i in 540:
+		if float(c.public.total_time)>=float(c.public.five_day.world.laundry.ready_at): break
+		await step()
+	if not check(float(c.public.total_time)>=float(c.public.five_day.world.laundry.ready_at),"actual number 04 cycle stops before collection"): return
 	for task in ["cloth","admin","voice","latch"]:
 		if not await physical(task): return
 		if task in ["admin","voice","latch"]: await capture_endpoint("laundry-"+task)

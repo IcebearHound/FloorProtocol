@@ -100,6 +100,8 @@ func hints(key: String) -> String:
 	if key=="records" and talking.is_empty(): return "[ 鼠标左键 / E ] 与保安核对登记"
 	if key=="bath_window": return "[ E ] 开关窗  [ Q ] 放出机器狗  [ C ] 收回机器狗"
 	if station in c.door_keys():
+		if station==c.five_day.laundry.BACK and c.five_day.enabled() and c.public.five_day.world.get("laundry",{}).get("latched",false):
+			return ""
 		if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.public,station):
 			return "门已锁定 · "+c.State.FiveDay.EXIT_LOCK_MESSAGE
 		if c.door_pivot(station).get_meta("door_obstructed",false):
@@ -375,7 +377,10 @@ func transcript(entry: Dictionary):
 	restore_invitation_call_caption_layout()
 	textbox.choices.set_options([]); textbox.details("","")
 	var unknown=entry.get("call_leg","")=="incoming" and entry.get("voice_source","")=="phone"
-	textbox.present("陌生男声" if unknown else str(entry.speaker),str(entry.text),str(entry.id)); textbox.show()
+	var speaker="陌生男声" if unknown else str(entry.speaker)
+	if entry.get("source_key","")=="five_laundry_back": speaker="门后"
+	if entry.get("station","")=="five_laundry_washer": speaker="我" if int(entry.actor)==c.game.multiplayer.get_unique_id() else "同伴"
+	textbox.present(speaker,str(entry.text),str(entry.id)); textbox.show()
 	transcript_until=Time.get_ticks_msec()+maxi(6500,str(entry.text).length()*85)
 	if receipt_caption: layout_receipt_caption()
 

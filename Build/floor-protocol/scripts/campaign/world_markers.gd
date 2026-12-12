@@ -26,17 +26,13 @@ func _process(_delta):
 		if route.get("key","")!=key: detour={}
 		if detour.is_empty() and is_instance_valid(chapter.targets.get(key)):
 			var target=chapter.targets[key]; var at: Vector3=target.global_position
-			var nudge=Vector2.ZERO
-			if here.distance_squared_to(at)<21.16 and chapter.presentation_aim()==key:
-				# Keep the reticle on the evidence, not on its locator label.
-				nudge=Vector2(80,-66)*(size.y/900.0)
-			# Keep the panel's real projected centre free while looking right
-			# at the nearby socket. Its world position and distance do not move.
-			if key=="five_kitchen_charge" and here.distance_squared_to(at)<=7.0225 and chapter.presentation_aim()==key:
-				nudge=Vector2(56,-30)*(size.y/900.0)
-			if key=="five_lower_stock" and here.distance_squared_to(at)<6.25 and chapter.presentation_aim()==key:
-				nudge=Vector2(122,-72)*(size.y/900.0)
-			marker(at,chapter.handbook.marker_title(key),Color("ffd277"),camera,nudge)
+			# Once the reticle gives an action, let the prop occupy the focus
+			# area. Keep peer pins and detours independent of the local target.
+			var aimed=here.distance_squared_to(at)<21.16 and chapter.presentation_aim()==key
+			var active=aimed and (not chapter.prompt.text.is_empty() or (is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible))
+			if not active:
+				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO
+				marker(at,chapter.handbook.marker_title(key),Color("ffd277"),camera,nudge)
 		var next=detour_marker(route,here,detour) if not detour.is_empty() else road_marker(route,here)
 		if not next.is_finite():
 			var approach=staged_road_marker(route,here)
