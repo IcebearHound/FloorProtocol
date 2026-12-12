@@ -60,7 +60,7 @@ func visuals():
 			var watched=float(f.world.evacuation.observations.get(token,{}).get("clear",0))
 			status.text="看清铁网后面有没有人。    %d / 3 秒"%floori(watched)
 func close():
-	if e==null: return
+	if e==null or views.is_empty(): return
 	e.c.request("five_evac_observe","stop","")
 	for viewport in views:
 		if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED

@@ -60,22 +60,35 @@ func setup(world):
 	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
 	for row in [["five_evac_steps","闸后额外脚步 · 停步核查",steps],["five_evac_sign","维护区段 · 图纸与拓印",junction],["five_evac_bridge","浅水桥 · 全员传递物资",bridge]]:
 		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2]); label(row[0],{"five_evac_steps":"闸后观察窗","five_evac_sign":"维护区段","five_evac_bridge":"维护步道"}[row[0]],row[2]+Vector3(0,2,0))
-	var receiver=Space.point(c,"B10",Vector3(20,-10.05139,-72.7))
-	for row in [["five_evac_receiver","核验岗 · 黄线后",receiver],["five_evac_phone","独立回拨终端",receiver+Vector3(-1.2,0,1)],["five_evac_terminal","列车信息终端",receiver+Vector3(1.2,0,1)],["five_evac_medic","医务交接 · 全员点名",receiver+Vector3(0,0,1.8)]]:
-		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2]); label(row[0],"",row[2]+Vector3(0,2.05,0))
+	# The opposite wall stops a capsule at Z -70.46. Leave a real
+	# standing lane behind the stripe, including the greeting's 30 cm inset.
+	var receiver=Space.point(c,"B10",Vector3(20,-10.05139,-73.48))
+	# Aim at the actual person or equipment, not at empty air above the
+	# player's own shoes. The approach remains in the public lane.
+	for row in [
+		["five_evac_receiver","接应员",Vector3(-.38,1.39,0),Vector3(0,0,2.78)],
+		["five_evac_phone","社区电话",Vector3(-1.2,.94,-.23),Vector3(-1.2,0,1.42)],
+		["five_evac_terminal","列车终端",Vector3(1.2,1.05,-.23),Vector3(1.2,0,1.42)],
+		["five_evac_medic","医务交接",Vector3(.38,1.39,0),Vector3(.39,0,1.92)]]:
+		w.anchor(row[0],row[1],receiver+row[2],receiver+row[3])
+	build_checkpoint(receiver)
 	station_solids=[]
 	for x in [-1.2,1.2]:
 		var desk=Library.new().instantiate("office/desk2_weathered"); props.add_child(desk); var bounds=Library.new().bounds(desk)
 		desk.scale=Vector3(1.4,.78,.65)/bounds.size; desk.position=receiver+Vector3(x,0,-.35)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*desk.scale
 		for mesh in desk.find_children("*","MeshInstance3D",true,false): station_solids.append(collision_for(mesh))
-	for row in [["office/computer_monitor",receiver+Vector3(1.2,.79,-.35),.38],["office/desk_phone_with_cable",receiver+Vector3(-1.2,.79,-.35),.16]]:
-		# Missing entries stay empty; the indexed monitor is a native reusable asset.
-		var model=Library.new().instantiate(row[0]); props.add_child(model); var b=Library.new().bounds(model)
+	for row in [["office/computer_monitor",receiver+Vector3(1.2,.786,-.35),.47],["office/desk_phone_with_cable",receiver+Vector3(-1.2,.786,-.29),.118]]:
+		# Use the actual desk units, not the map's wall-phone and sideways TV replacements.
+		var model=Library.new().instantiate(row[0],true); props.add_child(model); var b=Library.new().bounds(model)
 		if b.size.length()>0: model.scale=Vector3.ONE*(row[2]/maxf(b.size.y,.01)); model.position=row[1]-Vector3(b.get_center().x,b.position.y,b.get_center().z)*model.scale
+	label("terminal_screen","",receiver+Vector3(1.2,1.062,-.122))
+	signs.terminal_screen.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+	signs.terminal_screen.outline_size=0; signs.terminal_screen.pixel_size=.00146
+	signs.terminal_screen.modulate=Color("a9ecbb")
 	var line=MeshInstance3D.new(); props.add_child(line); var strip=PlaneMesh.new(); strip.size=Vector2(4.5,.08); line.mesh=strip; line.position=receiver+Vector3(0,.03,2.1)
 	var yellow=StandardMaterial3D.new(); yellow.albedo_color=Color("c1a53e"); strip.material=yellow
 	for i in 2:
-		var actor=load("res://scripts/staff_avatar.gd").new(); props.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=receiver+Vector3(-1.5+i*3,0,-.8); staff.append(actor)
+		var actor=load("res://scripts/staff_avatar.gd").new(); props.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=receiver+Vector3(-.39+i*.78,0,-.51); staff.append(actor)
 	self.receiver.setup(self)
 	build_train()
 	# The baked station still contains the old closed end cap. Join the two
@@ -89,6 +102,36 @@ func setup(world):
 	platform_link.set_navigation_map(c.map.get_node("Navigation").neighborhood_map)
 	route.setup(self)
 	observation.setup(self)
+func build_checkpoint(origin: Vector3):
+	# The two desk lamps wash the staff and the actual phone and terminal.
+	# Metal fascia and painted lettering stay in perspective at every angle.
+	var rig=Node3D.new()
+	rig.name="TransferDesk"; props.add_child(rig); rig.position=origin
+	var metal=StandardMaterial3D.new(); metal.albedo_color=Color("2b4242"); metal.roughness=.64
+	var tube=StandardMaterial3D.new(); tube.albedo_color=Color("fff2c3")
+	tube.emission_enabled=true; tube.emission=Color("fff2c3"); tube.emission_energy_multiplier=1.6
+	fitting(rig,Vector3(0,2.21,-.32),Vector3(4.05,.43,.16),metal)
+	for side in [-1,1]:
+		fitting(rig,Vector3(side*1.86,1.02,-.6),Vector3(.055,2.04,.055),metal)
+		fitting(rig,Vector3(side*1.86,2.08,-.485),Vector3(.055,.08,.30),metal)
+		fitting(rig,Vector3(side*.99,1.99,-.287),Vector3(1.8,.035,.071),tube)
+		var light=OmniLight3D.new()
+		rig.add_child(light); light.position=Vector3(side*.95,1.83,.24)
+		light.light_color=Color("ffefcd") if side<0 else Color("d3efed")
+		light.light_energy=.63; light.omni_range=3.6; light.shadow_enabled=false
+	for pair in [["five_evac_phone",-1.44],["five_evac_receiver",-.45],["five_evac_medic",.45],["five_evac_terminal",1.44]]:
+		var id=pair[0]
+		label(id,"",origin+Vector3(pair[1],2.21,-.229))
+		var sign=signs[id]
+		sign.billboard=BaseMaterial3D.BILLBOARD_DISABLED; sign.outline_size=0
+		sign.font_size=40; sign.pixel_size=.0021
+		sign.modulate=Color("ffe6ac") if pair[1]<0 else Color("b4f4e9")
+
+func fitting(parent: Node3D,at: Vector3,dimensions: Vector3,material: Material):
+	var part=MeshInstance3D.new(); part.mesh=BoxMesh.new()
+	part.mesh.size=dimensions; part.material_override=material
+	parent.add_child(part); part.position=at
+
 func build_train():
 	train_frame=Node3D.new(); train_frame.name="MovingNativeTrain"; props.add_child(train_frame); train_parts=[]; last_offset=0.0; transit_masks={}
 	train_source=c.map.get_node("Underground/B10/subway_car")
@@ -317,17 +360,8 @@ func panel(key: String) -> bool:
 			if task.id=="radio" and task.mode=="interact":
 				deck.button(KEY_E,"E","抄下通行信息",c.request.bind("five_act",c.public.five_day.event+"/"+task.id,task.station),task.title)
 		return true
-	var content=Checks.content(key,s,c.public.five_day)
-	if content.is_empty(): return false
-	var lines=content.split("\n")
-	c.heading(lines[0])
-	for i in range(1,lines.size()):
-		var detail=c.label(lines[i],24 if i==1 else 19)
-		if i==1: detail.add_theme_color_override("font_color",Color("ffcb91"))
-		c.panel_body.add_child(detail)
-	if key=="five_evac_phone": c.option("通过原社区号码补核我的队伍登记","five_evac_register","","")
-	for task in w.tasks_for(key):
-		if task.mode=="interact" and not w.interaction.automatic(str(c.public.five_day.event),task): c.option(task.title,"five_act",c.public.five_day.event+"/"+task.id,task.station)
+	if not c.actions.gathering:
+		preload("res://scripts/campaign/platform_face.gd").new().open(self,key)
 	return true
 func all_near(at: Vector3,radius: float) -> bool:
 	for p in c.game.players.values():
@@ -379,7 +413,8 @@ func effect(event: String,task: String,id: int):
 		"arrive": s.arrived=true; release_passengers()
 	if task in ["batch","route","answer","terminal","train"]:
 		var source={"batch":"five_evac_receiver","route":"five_evac_receiver","answer":"five_evac_phone","terminal":"five_evac_terminal","train":"five_evac_train"}[task]
-		w.Rules.evidence(c.model,"evac_"+task,"清晨独立核验 · "+task,Checks.content(source,s,f))
+		var title={"batch":"接应员证件","route":"入口段号","answer":"社区回电","terminal":"站内终端","train":"车身铭牌"}[task]
+		w.Rules.evidence(c.model,"evac_"+task,title,Checks.content(source,s,f))
 func release_passengers():
 	if not is_instance_valid(c) or not is_instance_valid(c.game):
 		transit_masks={}; return
@@ -491,13 +526,16 @@ func visuals(delta: float=0):
 	if visible:
 		signs.five_evac_inside.text="SAFE-07 · 转运中\n已完成全员点名，请坐稳" if s.get("boarded",false) else "工具箱随队带进车厢\n全员登车后清点人数"
 		c.targets.five_evac_inside.set_meta("title","列车转运 · SAFE-07" if s.get("boarded",false) else "车内点名 / 全员登车")
+	if visible and not s.get("sources",{}).is_empty():
+		var train=s.sources.terminal
+		signs.terminal_screen.text=str(train.car)+"\n"+str(train.destination)+"   /   "+str(train.carriage)
 	for key in ["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_train","five_evac_medic"]:
 		# Passenger/card staging has no modal interaction and retains the same
 		# physical seat while the roster waits for a disconnected original identity.
 		if not signs.has(key): continue
 		var r=s.get("sources",{})
 		if r.is_empty(): continue
-		signs[key].text={"five_evac_receiver":"06:30 · 接应组 HY-M07\n第 "+str(r.staff.batch)+" 批","five_evac_phone":"原社区号码 · 独立回拨","five_evac_terminal":"列车信息终端\n"+r.terminal.car+" / "+r.terminal.destination,"five_evac_train":"车号 "+r.plate.car+"\n"+r.plate.carriage+" 车厢 → "+r.plate.destination+"\n"+("转运中，请坐稳" if s.get("boarded",false) else "核验与医务交接后开放"),"five_evac_medic":"医务交接 · 全员清点"}[key]
+		signs[key].text={"five_evac_receiver":str(r.staff.time)+"  接应\n"+str(r.staff.credential),"five_evac_phone":"社区电话\n回拨","five_evac_terminal":"列车查询\n"+r.terminal.destination,"five_evac_train":"车号 "+r.plate.car+"\n"+r.plate.carriage+" 车厢 → "+r.plate.destination+"\n"+("转运中，请坐稳" if s.get("boarded",false) else "核验与医务交接后开放"),"five_evac_medic":"医务交接\n全员点名"}[key]
 	ride.visuals()
 func restore():
 	visuals_initialized=false; visuals_active=false

@@ -63,7 +63,7 @@ func dialogue_started(entry: Dictionary):
 	if not primed: return
 	var c=services.c
 	push("dialogue:"+str(entry.id),str(c.game.roster.get(int(entry.get("actor",1)),{}).get("name","队友"))+" 与 "+str(entry.speaker),str(entry.text),"dialogue",str(entry.speaker),false)
-	if entry.get("station","")=="safe_wake" or reading_scene():
+	if entry.get("station","")=="safe_wake" or entry.get("source_key","") in ["evac_receiver","train_pa"] or reading_scene():
 		clear_toast()
 		return
 	if initiated_locally(entry):
@@ -188,7 +188,10 @@ func observe():
 		# Already reading the restored text? Keep the archive without
 		# obscuring its controls with a second copy of the same text.
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
-		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and key not in ["morning_knock","morning_bowl","morning_stub"],identity)
+		# The station's physical display and the HUD have already given
+		# the result. Keep the transcript, not a third, full-width popup.
+		var quiet=key.begins_with("five_evac_") or key in ["five_train_terminal","five_train_observed","morning_knock","morning_bowl","morning_stub"]
+		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
 	for key in d.get("cameras",{}): push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已接入，可以查看实时画面。","terminal","设备管家")
 	for row in d.get("phone_orders",[]):
 		var status=str(row.get("status","claimed")); var id=str(row.get("id",hash(row)))

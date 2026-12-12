@@ -26,6 +26,9 @@ func _process(_delta):
 		if detour.is_empty() and is_instance_valid(chapter.targets.get(key)):
 			var target=chapter.targets[key]; var at: Vector3=target.global_position
 			var nudge=Vector2.ZERO
+			if here.distance_squared_to(at)<21.16 and chapter.presentation_aim()==key:
+				# Keep the reticle on the evidence, not on its locator label.
+				nudge=Vector2(80,-66)*(size.y/900.0)
 			# Keep the panel's real projected centre free while looking right
 			# at the nearby socket. Its world position and distance do not move.
 			if key=="five_kitchen_charge" and here.distance_squared_to(at)<=7.0225 and chapter.presentation_aim()==key:

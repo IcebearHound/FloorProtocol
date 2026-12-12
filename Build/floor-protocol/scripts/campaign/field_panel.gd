@@ -2,17 +2,14 @@ extends RefCounted
 ## Grounded, short decisions. Long records, video, phone and inventory own
 ## their own layout. Never register shortcuts on the phone or on hidden pages.
 const Ink=preload("res://scripts/registry_skin.gd")
-const TITLES={
-	"five_medical_power":"备用电源","five_patient":"床边","bath":"守夜交接",
-	"five_medical_lamp":"应急灯","five_medical_surface":"操作台","five_medical_card":"伤情卡",
-	"five_extra_pickup":"自提柜台","five_extra_package":"门外的包裹",
-	"five_false_retry":"回到广播前？","five_fixed_alarm":"固定警报"
-}
+const INSERTS=["five_medical_power","five_patient","bath","five_medical_lamp","five_medical_surface","five_medical_card",
+	"five_extra_pickup","five_extra_package","five_false_retry","five_fixed_alarm"]
 var keys={}
+var has_dock=false
 var owner=""
 
 func clear():
-	keys.clear(); owner=""
+	keys.clear(); owner=""; has_dock=false
 
 static func casing(c,width: float,height: float):
 	var surface=StyleBoxFlat.new()
@@ -41,14 +38,11 @@ func begin(c,key: String):
 		if c.five_day.evacuation.record_key=="five_evac_view":
 			casing(c,1080,498)
 			c.panel.position.x=(c.panel.get_parent().size.x-c.panel.size.x)*.5
-		else: casing(c,592,450)
+		else: casing(c,676,450)
 		return
-	if not TITLES.has(base): return
+	if not base in INSERTS: return
 	owner=key
-	casing(c,548,420)
-	var title=c.label(TITLES[base],34)
-	Ink.type(title,Ink.DISPLAY,35,Color("ffcc96"))
-	c.panel_body.add_child(title)
+	casing(c,676,432)
 
 func verb(c,caption: String,action: String,callback: Callable,container: Container=null):
 	var binding=""
@@ -64,7 +58,7 @@ func verb(c,caption: String,action: String,callback: Callable,container: Contain
 
 func finish(c):
 	if owner=="" or owner!=c.modal_key or owner=="cabinet_housea_tools": return
-	if owner!="five_false_retry":
+	if not has_dock:
 		var back=preload("res://scripts/field_key.gd").new()
 		back.configure("Esc","返回",c.close_panel)
 		back.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN

@@ -100,9 +100,17 @@ func run():
 	await capture_view("well")
 	c.close_panel(); c.five_day.underground.watch.clear()
 	c.model.data.five_day.event="D5-04"; c.public=c.model.public_view()
+	c.public.five_day.world.preparation={"alarm_energy":39.}
+	c.public.five_day.world.well_aid={"alarm_on":true}
+	c.public.supplies.battery=1
 	c.open_panel("five_fixed_alarm")
 	await capture_view("alarm")
+	check(control_named("关外放")!=null and control_named("更换备用电池").visible,"active low-charge alarm offers shutoff and one-cell replacement")
+	c.public.five_day.world.preparation.alarm_energy=77.
+	c.public.five_day.world.well_aid.alarm_on=false; await create_timer(.35).timeout
+	check(control_named("开外放")!=null and not control_named("更换备用电池").visible,"live alarm state removes the battery key when the level recovers")
 	await press(KEY_ESCAPE); check(not c.panel.visible,"return to view after checking the alarm")
+	check(await inserts(),"all interactive inserts reached their final inspection")
 	c.model.data.five_day.event="D5-07"
 	c.public=c.model.public_view()
 	c.open_panel("bath"); await frames()
@@ -118,3 +126,78 @@ func run():
 	game.return_menu(); await frames()
 	print("ACTIONS ",checks.size()," checks ",failures.size()," failures")
 	game.free(); await frames(); quit(0 if failures.is_empty() else 1)
+
+func inserts():
+	var f=c.public.five_day; var world=f.world
+	f.event="D2-02"
+	var orders=c.five_day.delivery.initial()
+	orders.orders=[{"id":5,"number":"HY-EX-0502","status":"station","goods":{"water":2,"food":3,"bread":2,"battery":3,"parts":2,"aid":1,"camera":1,"powerbank":1,"spiderbot":1}},{"id":6,"number":"HY-EX-0503","status":"station","goods":{"battery":2}}]
+	f.delivery=orders
+	c.open_panel("five_extra_pickup"); await capture_view("slip")
+	var slip=c.panel_body.get_child(-2)
+	check(c.panel.size.y<600 and slip.next.get_global_rect().end.y<c.panel.get_global_rect().end.y,"even a full shipment keeps next and close on screen at first layout")
+	await press(KEY_1)
+	check(slip.serial=="HY-EX-0503" and orders.orders[0].status=="station" and not orders.orders[0].get("station_examined",false),"paging slips never examines a box or claims the queue out of turn")
+	c.close_panel()
+	orders.visit={"order":6,"examined":false,"observed":"QA-HIDDEN"}
+	world.actors={"optional_courier":{"phase":"waiting"}}
+	c.open_panel("five_extra_package"); await frames()
+	slip=c.panel_body.get_child(-2)
+	check(not slip.contents.text.contains("QA-HIDDEN") and slip.ring.visible and slip.refuse.visible,"unexamined waybill keeps physical evidence hidden and offers a callback")
+	orders.visit.observed="灰纸箱：House · HY-EX-0503。\n面单货物：电池 ×2。快递员愿意放下箱子，退到门外小路等候。"
+	orders.visit.examined=true; await create_timer(.4).timeout
+	check(slip.contents.text==orders.visit.observed,"observed physical label appears without reopening the slip")
+	await capture_view("parcel")
+	c.close_panel()
+	f.event="D5-05"; f.done={"wire":true,"archive":true,"radio":true}; f.branches={}
+	c.handbook.open("tasks"); await frames(29)
+	await capture_view("signals")
+	var radio=c.panel_body.find_child("Pin_pipe",true,false)
+	var hatch=c.panel_body.find_child("Pin_five_hatch",true,false)
+	check(is_instance_valid(radio) and is_instance_valid(hatch),"both the receiver and the hatch are discoverable without choosing")
+	if is_instance_valid(radio):
+		radio.pressed.emit(); await frames()
+		check(c.handbook.tracked_place=="pipe" and not f.branches.has("broadcast_choice"),"the radio map pin never commits the choice")
+	c.close_panel()
+	f=c.public.five_day; world=f.world
+	f.event="D5-05"
+	world.false_platform={"danger":{"lost":{"phase":"caught"}},"votes":{}}
+	c.open_panel("five_false_retry")
+	await press(KEY_1); await press(KEY_J,true)
+	check(c.modal_key=="five_false_retry" and c.field_panel.keys.is_empty() and world.false_platform.votes.is_empty(),"inventory numbers and repeat cannot consent to a rollback")
+	await capture_view("fork")
+	await press(KEY_ESCAPE)
+	check(not c.panel.visible and world.false_platform.votes.is_empty(),"Escape keeps survivors without casting a vote")
+	f.event="D5-07"; f.done={"record":true}; f.branches={}
+	world.medical_care={"priority":"","lamp_fixed":true,"light_seconds":132.}
+	world.preparation={"backup_seconds":0.}
+	c.open_panel("five_medical_power"); await frames()
+	check(control_named("门外监控").disabled and not control_named("操作面照明").disabled,"no backup power disables only monitoring")
+	await press(KEY_2)
+	check(c.panel.visible and f.branches.is_empty(),"depleted camera branch cannot be selected by key")
+	world.preparation.backup_seconds=420.
+	await create_timer(.35).timeout
+	var rocker=control_named("门外监控")
+	var center=rocker.get_global_transform_with_canvas()*(rocker.size*.5)
+	await hover(center); await capture_view("switch")
+	var hits=[]
+	rocker.pressed.connect(func(): hits.append(1))
+	await click(center)
+	check(hits==[1] and not c.panel.visible,"a click on the rocker submits once and leaves inspection")
+	# A real click issued a host request and replaced the public snapshot.
+	f=c.public.five_day; world=f.world
+	f.event="D5-07"
+	world.medical_care={"priority":"","lamp_fixed":true,"light_seconds":132.}
+	c.open_panel("five_medical_lamp"); await capture_view("torch")
+	check(c.panel.visible and control_named("用一节储备电池补充手电")!=null,"low mounted flashlight exposes a spare cell")
+	c.close_panel()
+	f.event="E-02"; f.injury={"part":"前臂","treated":true}
+	world.evacuation={"sources":c.five_day.evacuation.Checks.create(c)}
+	for key in ["receiver","phone","terminal","train","medic"]:
+		c.five_day.evacuation.record_key="five_evac_"+key
+		c.open_panel("five_evac_record")
+		await capture_view("desk-"+key)
+		check(c.field_panel.has_dock and c.panel.visible,"actual field insert mounted at "+key)
+		if key=="phone": check(control_named("通过原社区号码补核我的队伍登记")!=null,"callback still offers an individual registration")
+		c.close_panel()
+	return true

@@ -213,7 +213,8 @@ const REPLIES={
 	"D4-01/ask":"你们三个，谁是领头的？",
 	"D4-01/reject":"都别进来。",
 	"D4-02/water":"再给我些水和备用电池。",
-	"D4-02/pickup":"这是我的单子。来取设备。"
+	"D4-02/pickup":"这是我的单子。来取设备。",
+	"E-02/batch":"麻烦举高一点。我对一下证件和批次。"
 }
 
 func response(option: Dictionary) -> String:

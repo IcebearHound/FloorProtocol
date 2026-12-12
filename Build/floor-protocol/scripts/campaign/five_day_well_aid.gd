@@ -51,18 +51,7 @@ func request(id: int,action: String):
 	c.send_message(id,"服务侧外放已启动。观察井口身影实际离开，再准备上行；持续发声会消耗共用电池。" if state().alarm_on else "服务侧外放已停止，留意身影回到井口。")
 func panel(key: String) -> bool:
 	if key!="five_fixed_alarm": return false
-	var f=c.public.five_day; var prep=f.world.get("preparation",{})
-	c.paragraph("服务侧外放")
-	if not c.actions.gathering:
-		var meter=ProgressBar.new(); meter.show_percentage=false; meter.custom_minimum_size.y=8
-		meter.value=clampf(float(prep.get("alarm_energy",0)),0,100)
-		var fill=StyleBoxFlat.new(); fill.bg_color=Color("ffc388") if meter.value>20 else Color("f07b62")
-		meter.add_theme_stylebox_override("fill",fill); c.panel_body.add_child(meter)
-	c.paragraph("电量 %d%% · %s"%[ceili(float(prep.get("alarm_energy",0))),"发声中" if f.world.get("well_aid",{}).get("alarm_on",false) else "待机"])
-	if float(prep.get("alarm_energy",0))<=50:
-		c.option("更换备用电池","five_well_aid","battery","")
-		if int(c.public.supplies.get("battery",0))==0: c.paragraph("备用电池在卫生间储备架。")
-	else: c.paragraph("电池状态良好。")
+	if not c.actions.gathering: preload("res://scripts/campaign/alarm_face.gd").new().open(c)
 	return true
 
 func controls():

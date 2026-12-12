@@ -156,7 +156,7 @@ const DECISIONS={
 	"donation":"回复医院后勤：要把帆布交给他吗？",
 	"visitors":"对照工单和录像，决定是否让来人进屋",
 	"broadcast_choice":"在收音机旁守听，或打开活地板",
-	"power_priority":"决定把剩余电力留给照明还是监控"
+	"power_priority":"拨动分电器：照亮床边，还是守着监控？"
 }
 static func parcel_lost(data: Dictionary) -> bool:
 	var f=data.get("five_day",{})
@@ -242,14 +242,18 @@ const ACTION_WORDS={
 	"D5-06/release":"顺着提示挣脱，让同伴搭把手或用撬杆",
 	"D5-07/light":"架好手电，或让同伴照亮桌面",
 	"D5-07/record":"记下受伤时间、部位和用过的物品",
-	"D5-07/rest":"安顿好伤者，轮流休息到天亮",
+	"D5-07/rest":"靠近浴缸，歇到天亮",
+	"D5-07/comfort":"喝水或坐稳，缓一口气",
+	"D5-07/dress":"稳住手臂，包扎伤口",
 	"E-01/radio":"听清今早的批次、区段和问答",
 	"E-01/observe":"看清市政栅是否锁好、通路上有没有人",
 	"E-01/steps":"停下。听脚步，看闸后。",
 	"E-01/bridge":"传过重物，扶伤者过桥",
-	"E-02/batch":"站在黄线后，核对岗位、时间和批次",
-	"E-02/answer":"自己回拨，核对问答和队伍登记",
-	"E-02/terminal":"查车号、开放车厢和目的地 SAFE-07",
+	"E-02/batch":"黄线后核对接应员和批次",
+	"E-02/answer":"打给社区，核对口令和人数",
+	"E-02/terminal":"查车次、车厢和终点",
+	"E-02/route":"拿出拓印，对照段号",
+	"E-02/medical":"交伤情卡，一起点名",
 	"E-02/board":"全员登车，等核验员点完人数"
 }
 
@@ -267,6 +271,10 @@ const RESULTS={
 	"D4-04/repair_shutter":"卷帘已修好 · 维修材料 −1","D4-04/repair_inner":"内门已修好 · 维修材料 −1",
 	"D4-04/sweep_lower":"一楼没人","D4-04/sweep_0":"西卧室没人",
 	"D4-04/sweep_1":"南卧室没人","D4-04/sweep_2":"北卧室没人",
+	"D5-07/power_light":"灯亮了。门外监控已断电","D5-07/power_camera":"监控有电了。床边只剩手电",
+	"E-02/batch":"批次相符","E-02/route":"段号对上了","E-02/answer":"社区确认了人数",
+	"E-02/terminal":"车次已记下","E-02/medical":"伤情卡已交接","E-02/train":"车厢相符",
+	"D5-07/comfort":"好些了","D5-07/record":"伤情卡已填好",
 	"D4-04/repair":"门窗都封好了","D4-04/cache":"已清点储备","D4-04/rest":"天亮了"
 }
 
@@ -277,6 +285,15 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
+	if data.five_day.event=="D5-07":
+		var care=data.five_day.world.get("medical_care",{})
+		if task.id=="comfort":
+			if not care.get("comfort_support",{}).is_empty(): return "别动，等坐稳"
+			if int(data.five_day.injury.get("actor",0))!=peer: return "给伤者递水，或扶他坐稳"
+		if task.id=="rest":
+			if not care.get("lamp_fixed",false): return "睡前把手电架好"
+			if float(care.get("light_seconds",0))<=0: return "给手电换电池"
+			if care.get("rotation",{}).get("active",false): return "守到天亮"
 	if task.id=="store" and parcel_lost(data): return "包裹掉了。循标记找回，按 E 捡起"
 	if data.five_day.event=="D1-02" and task.id=="escape":
 		if data.five_day.get("world",{}).get("actors",{}).get("aunt",{}).get("chasing",false):

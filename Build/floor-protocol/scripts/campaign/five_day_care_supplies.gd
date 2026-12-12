@@ -60,6 +60,16 @@ func available(item: String) -> bool:
 	return item!="water" or water_available(care.c.model.data,care.state())
 static func water_available(view: Dictionary,s: Dictionary) -> bool:
 	return not s.get("comfort",false) and not s.get("water_spent",false) and water_count(view)>0
+func release_water():
+	# The giver may be a different player from the patient. Never leave
+	# an empty bottle equipped after drinking or returning the staged stock.
+	var token=state().get("water",{}).get("holder","")
+	if token.is_empty(): return
+	for peer in care.c.game.players:
+		var p=care.c.game.players[peer]
+		if care.c.member_tokens.get(peer,"")==token and p.inventory.equipped=="care_water":
+			p.inventory.equipped="none"
+
 func return_unused_water():
 	var s=care.state()
 	if not s.get("water_reserved",false) or s.get("water_spent",false): return
@@ -78,6 +88,7 @@ func return_unused_water():
 		var bag=Physical.bag(data,owner)
 		bag.water=int(bag.get("water",0))+1
 		data.supplies.water=int(data.supplies.get("water",0))+1
+	release_water()
 	s.water_reserved=false; s.erase("water_owner")
 	if s.get("supplies",{}).has("water"): s.supplies.water={"mode":"stock","holder":""}
 func carried(token: String,layout: Dictionary={}) -> String:
@@ -104,9 +115,11 @@ func request(id: int,key: String):
 		# The original stock position remains reachable while its object is in
 		# this player's hand, including interrupted/older saved pickup states.
 		if key==KEYS[held]:
+			p.inventory.equipped="none"
 			state()[held]={"mode":"stock","holder":""}; p.avatar.play_action("offer",.8); care.w.commit(); return
 		if not destination(held,key,s.get("clean",false)):
 			c.send_message(id,"污染帆布放到另一侧；密封用品和饮水放到洁净台面。也可放回原处。" if s.get("clean",false) else "先把"+NAMES[held]+"放回原处，再把台上的污染帆布放到另一侧。"); return
+		p.inventory.equipped="none"
 		state()[held]={"mode":"dirty" if held=="dirty_canvas" else "clean","holder":""}
 		p.avatar.play_action("offer",.8)
 		if held=="dirty_canvas":

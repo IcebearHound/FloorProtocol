@@ -308,8 +308,11 @@ func clue(data: Dictionary) -> String:
 	if row.is_empty(): return "暂无包裹。"
 	return "门外保温箱：旧食品面单，速冻披萨。来人：借个箱子装的，你先开门。\n你的订单："+describe(row.goods)+"；单号 "+row.number if s.visit.mimic else "灰纸箱：House · "+row.number+"。\n面单货物："+describe(row.goods)+"。快递员愿意放下箱子，退到门外小路等候。"
 func hint(key: String) -> String:
-	if key==PICKUP and operating(c.public): return "[ E ] 取柜台包裹"
-	if key==PACKAGE and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): return "[ E ] 取门边包裹"
+	if key==PICKUP and operating(c.public):
+		var boxes=c.public.five_day.get("delivery",initial()).orders.filter(func(row):return row.status=="station")
+		if boxes.is_empty(): return "[ F ] 查待取件"
+		return ("[ E ] 取柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ F ] 看取件联"
+	if key==PACKAGE and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): return "[ E ] 取门边包裹   [ F ] 核对面单"
 	return ""
 func input(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo: return false
@@ -327,15 +330,11 @@ func input(event: InputEvent) -> bool:
 	return false
 func panel(key: String) -> bool:
 	var s=c.public.five_day.get("delivery",initial())
-	if key==PICKUP:
-		c.paragraph("次晨取件。门口拒收的货仍在站里。")
-		for row in s.orders:
-			if row.status=="station":
-				c.paragraph(row.number+" · "+describe(row.goods))
-		if not s.orders.any(func(row):return row.status=="station"): c.paragraph("还没有到站的包裹。")
+	if key in [PICKUP,PACKAGE]:
+		if not c.actions.gathering: preload("res://scripts/campaign/waybill_face.gd").new().open(self,key)
 		return true
-	if key not in ["visitor",PACKAGE] or s.visit.is_empty(): return false
-	if key=="visitor": c.build_peephole()
+	if key!="visitor" or s.visit.is_empty(): return false
+	c.build_peephole()
 	c.paragraph("先跟站里对一下单号。")
 	var actor=c.public.five_day.world.actors.get(ACTOR,{})
 	if actor.get("phase","")=="arriving": c.paragraph("脚步正在靠近，请稍等。")

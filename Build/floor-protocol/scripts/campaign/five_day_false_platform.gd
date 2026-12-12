@@ -353,13 +353,8 @@ func input(event: InputEvent) -> bool:
 
 func panel(key: String) -> bool:
 	if key!="five_false_retry": return false
-	c.paragraph("有人没能走出站台。回去会撤销全队在广播后的行动。")
-	c.paragraph("留在这里，幸存者仍保留物资。在线成员变动须重新表决。")
-	retry_status=c.label("",19)
-	c.panel_body.add_child(retry_status)
-	c.option(RETRY_CONSENT,"five_false_platform","vote","")
-	retry_confirm=c.panel_body.get_child(-1) as Button
-	c.option("留在这里   ·   J 重新表决","close","","")
+	if c.actions.gathering: return true
+	preload("res://scripts/campaign/retry_face.gd").new().open(self)
 	refresh_retry_panel()
 	return true
 
@@ -391,7 +386,7 @@ func refresh_retry_panel():
 		token=c.game.reconnect_token.sha256_text()
 	var voted=votes.has(token)
 	var waiting=voted and confirmed<total
-	var text="全员同意才回退    %d / %d\n%s"%[confirmed,total,"你已同意，等待其他在线队员。" if waiting else "你已同意。" if voted else "你尚未同意。"]
+	var text="全员同意才回退    %d / %d    ·    %s"%[confirmed,total,"你已同意，等待其他在线队员。" if waiting else "你已同意。" if voted else "你尚未同意。"]
 	if retry_status.text!=text: retry_status.text=text
 	retry_confirm.disabled=waiting
 	retry_confirm.text="已同意" if waiting else RETRY_CONSENT

@@ -804,6 +804,19 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if float(repair.return_age)>=3 and float(repair.mark_seen)>=1.5: break
 			await step()
 		if not check(float(c.five_day.underground.repair.state().return_age)>=3 and float(c.five_day.underground.repair.state().mark_seen)>=1.5,"actual mechanism completes return and observed marking before certification"): return false
+	var insert=false
+	if event=="E-02" and task_id in ["batch","route","answer","terminal","train","medical"]:
+		var target_id=c.aim()
+		if task_id=="batch":
+			if not check(int(c.five_day.evacuation.receiver.state().get("phase",0))>0,"normal approach behind the stripe triggers the actual staff greeting"): return false
+		if task_id in ["batch","terminal","medical"]: await capture_endpoint("checkpoint-"+task_id)
+		key(KEY_F); key(KEY_F,false); await step(6)
+		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"F shows just this physical source: "+task_id): return false
+		await capture_endpoint("source-"+task_id)
+		insert=task_id in ["batch","answer","medical"] and not c.five_day.interaction.automatic(event,task)
+		if not insert:
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+			if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
 	if (event=="E-01" and task_id in ["steps","sign"]) or (event=="E-02" and task_id=="train"): await step(195)
 	if c.five_day.interaction.automatic(event,task):
 		if event=="D3-05" and task_id.ends_with("_test"):
@@ -845,10 +858,19 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var sample_hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 			print("FITTING_SURFACE_SAMPLE at=",sample-c.ORIGIN," hit=",str(sample_hit.get("collider").get_path()) if sample_hit.has("collider") else ""," hit_at=",sample_hit.get("position",c.ORIGIN)-c.ORIGIN)
 	if not check(index>=0 and index<4,"aim exposes task: "+event+"/"+task_id+" at "+aimed): return false
-	key(KEY_E,true,task.mode=="hold"); await step()
+	if insert:
+		key(KEY_1); key(KEY_1,false); await step(3)
+		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
+	else:
+		key(KEY_E,true,task.mode=="hold"); await step()
 	if event=="D5-07" and task_id in ["power_light","power_camera"]:
 		if not check(c.panel.visible and c.modal_key=="five_medical_power","normal E opens actual medical power choice"): return false
-		if not await actual_button("操作面照明" if task_id=="power_light" else "门外监控"): return false
+		await step(4); await capture_endpoint("medical-selector")
+		var toggle=KEY_1 if task_id=="power_light" else KEY_2
+		key(toggle); key(toggle,false); await step(4)
+		if not check(not c.panel.visible and c.public.five_day.branches.get("power_priority","")==task_id,"selector routes power on the original target and returns control"): return false
+		if not check(c.five_day.medical_care.spill.visible and (c.five_day.medical_care.spill.light_energy>.4)==(task_id=="power_light") and c.Household.cameras_online(c.model.data)==(task_id=="power_camera"),"room fill and camera bus follow opposite sides of the selector"): return false
+		await capture_endpoint("medical-breaker-set")
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if not c.actions.talking.is_empty():
 		var rows=c.actions.textbox.choices.rows; var choice=-1
@@ -2478,7 +2500,9 @@ func fifth_day_refuge_route():
 					if not await reserve_pickup("取出一份饮水","water"): return
 				if not await drink_water(65): return
 		if not await prepare_medical_supplies(): return
-		for task in ["surface","light","kit","dress","record","power_light"]:
+		var conserve=OS.get_environment("FLOOR_PROTOCOL_QA_SIT")=="1"
+		for task in ["surface","light","kit","dress","record","power_camera" if conserve else "power_light"]:
+			if task.begins_with("power_") and c.public.five_day.branches.has("power_priority"): continue
 			if not c.public.five_day.done.has(task):
 				if not await physical(task): return
 				if task=="dress":
@@ -2488,15 +2512,9 @@ func fifth_day_refuge_route():
 			var care=c.five_day.medical_care; var patient_id=care.injured_id()
 			var before=float(c.Nutrition.state(c.model.data,patient_id).hydration)
 			var bottles=care.supplies.water_count(c.model.data)
-			if bottles>0:
+			if bottles>0 and not conserve:
 				# Both bedside placements and restored held items are real. Nobody
 				# drinks without reclaiming and equipping the original bottle.
-				if care.state().get("comfort_method","water")=="position":
-					if not await walk_target("change bedside care method","five_patient",point("injured_player")): return
-					await aim(c.targets.five_patient); key(KEY_F); key(KEY_F,false); await step(3)
-					if not check(c.modal_key=="five_patient","ordinary F opens the existing care methods"): return
-					if not await actual_button("选择递饮水（用一瓶）"): return
-					key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 				if care.supplies.state().water.mode!="held":
 					if not await walk_target("original staged bedside water","five_care_water",point("medical_surface")): return
 					await aim(c.targets.five_care_water)
@@ -2506,25 +2524,28 @@ func fifth_day_refuge_route():
 				if not await take_out_owned("care_water"): return
 				before=float(c.Nutrition.state(c.model.data,patient_id).hydration)
 				if not await physical("comfort"): return
-				if not check(care.state().water_spent and care.supplies.water_count(c.model.data)==bottles-1 and float(c.Nutrition.state(c.model.data,patient_id).hydration)>=minf(100,before+45)-1,"actual bedside drinking consumes one conserved bottle and restores the injured player's hydration"): return
+				if not check(p.inventory.equipped!="care_water" and care.state().water_spent and care.supplies.water_count(c.model.data)==bottles-1 and float(c.Nutrition.state(c.model.data,patient_id).hydration)>=minf(100,before+45)-1,"actual bedside drinking consumes one conserved bottle and restores the injured player's hydration"): return
 			else:
-				# Survival may have legitimately consumed the last two bottles.
-				# Use the production care alternative through the real patient UI.
-				if not await walk_target("bedside comfort without remaining water","five_patient",point("injured_player")): return
+				if not await walk_target("bedside care without spending water","five_patient",point("injured_player")): return
 				await aim(c.targets.five_patient)
 				if not check(c.aim()=="five_patient","normal ray selects original injured patient for posture care"): return
-				key(KEY_F); key(KEY_F,false); await step(3)
-				if not check(c.panel.visible and c.modal_key=="five_patient","normal F opens actual patient care alternatives"): return
-				if not await actual_button("选择调整姿势（保留饮水）"): return
-				if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-				if not check(care.state().get("comfort_method","")=="position" and not care.state().comfort,"actual patient choice selects posture care before its physical action"): return
+				key(KEY_F); key(KEY_F,false); await step(4)
+				if not check(c.panel.visible and c.modal_key=="five_patient","normal F opens actual injury tag"): return
+				await capture_endpoint("medical-tag")
+				key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+				if not check(not care.state().comfort and care.position_work.is_empty(),"inspecting and closing a tag never starts care"): return
 				await aim(c.targets.five_patient)
-				key(KEY_E); key(KEY_E,false); await step(60)
-				if not check(not care.position_work.is_empty() and care.position_rig_ready(),"normal E starts the original injured avatar's real seated posture"): return
+				var sit=KEY_Q if bottles>0 else KEY_E
+				key(sit); key(sit,false); await step(60)
+				if not check(not care.position_work.is_empty() and care.position_rig_ready(),"one contextual key starts the original injured avatar's real seated posture"): return
 				await capture_endpoint("medical-posture-care")
 				if not await wait_story_fact("D5-07","comfort"): return
 				if not check(care.state().comfort and care.state().get("comfort_method","")=="position" and not care.state().water_spent and c.five_day.preparation.reserve.total(c.model.data,"water")==bottles and float(c.Nutrition.state(c.model.data,patient_id).hydration)<=before+.01 and c.public.five_day.injury.token==c.member_tokens.get(patient_id,"!"),"actual posture care comforts the same injured identity without creating or consuming water"): return
 		if not await walk("bathroom consent to rest after real medical care",point("bath")): return
+		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(65)
+		if not check(c.five_day.medical_care.rest.state().active,"E starts the real watch"): return
+		key(KEY_SPACE); key(KEY_SPACE,false); await step(3)
+		if not check(not c.five_day.medical_care.rest.state().active,"Space withdraws only the local consent"): return
 		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(9*60)
 		if not check(c.public.five_day.event=="E-01" and c.public.five_day.injury.treated,"actual medical supplies, stable dressing, record, comfort and consent rotation reach dawn"): return
 		if not await boundary_checkpoint("E-01"): return

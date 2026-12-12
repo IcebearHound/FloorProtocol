@@ -245,7 +245,8 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		else: button.call(body,"打开"+{"phone_shop":"商店","phone_map":"地图","bedroom_monitor":"监控"}[task.station],apps.phone.open.bind({"phone_shop":"shop","phone_map":"map","bedroom_monitor":"terminal"}[task.station]))
 	else:
 		var target=c.five_day.physical_key(task.station)
-		button.call(body,"在地图中追踪",track.bind(apps,target,str(f.event)))
+		if compact: button.call(body,"在地图中追踪",track.bind(apps,target,str(f.event)))
+		else: apps.action(body,"在地图中追踪",track.bind(apps,target,str(f.event)),"map")
 
 func work_card(apps,f: Dictionary,options: Array,parent: Control=null,focus_zone: String=""):
 	var doors=f.event=="D3-05"
@@ -280,31 +281,44 @@ func select_zone(zone: String,lists: Dictionary):
 	work_zone=zone
 	for key in lists: lists[key].visible=(key==zone)
 
+# A pin means "take me there", not "choose this response". Group by
+# real approach so one front door never becomes two competing errands.
+const ROUTE_LABELS={
+	"invitation":{"excuse":"借口离开","accuse":"当面质问","speaker":"电话外放","enter":"进屋","retreat":"退开"},
+	"door":{"refuse":"留着门锁","open":"开门"},
+	"courier":{"reject":"拒收","open":"让他进来"},
+	"donation":{"donate":"交出帆布","decline":"留住帆布，接医院求助"},
+	"visitors":{"reject":"隔门拒绝","open":"让三人进屋"},
+	"power_priority":{"power_light":"照亮床边","power_camera":"保持监控"}
+}
+func route_pin(apps,body,place: String,target: String,preview: String):
+	var b=apps.action(body,place,track.bind(apps,target,str(c.public.five_day.event)),"map")
+	b.name="Pin_"+target
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.expand_icon=true; b.add_theme_constant_override("icon_max_width",22)
+	b.add_theme_color_override("icon_normal_color",apps.ACCENT)
+	b.accessibility_name="地图追踪："+place
+	apps.text(body,preview,17,apps.MUTED)
+
 func decision_card(apps,group: String,options: Array):
+	var f=c.public.five_day
+	var body=apps.card(c.panel_body,Rules.DECISIONS.get(group,"现场决定"))
+	body.name="Decision_"+group
 	if group=="broadcast_choice":
-		var choices=apps.card(c.panel_body,"两路通知对不上","地图只带路。到现场再决定。")
-		var f=c.public.five_day
-		var waiting="到电池收音机旁守听。可以试着接通夹在广播里的电话。"
-		if not f.done.has("archive"): waiting="不急着下去。对准有线扩音端按 Q，先复查白天的通告。"
-		elif f.correction_published: waiting="收音机已收到新通告。听完再决定。"
-		apps.text(choices,waiting,17)
-		var destination="five_wired_speaker" if not f.done.has("archive") else "pipe"
-		apps.action(choices,"地图：扩音端" if destination=="five_wired_speaker" else "地图：收音机",track.bind(apps,destination,f.event))
-		apps.text(choices,"打开活地板，去白线外看看有没有列车。",17)
-		apps.action(choices,"地图：活地板",track.bind(apps,"five_hatch",f.event))
+		if not f.done.has("archive"):
+			route_pin(apps,body,"有线扩音端","five_wired_speaker","按 Q 对照白天的通告")
+		else:
+			route_pin(apps,body,"电池收音机","pipe","新通告到了，听完再决定" if f.correction_published else "继续守听，或试着接通串进来的电话")
+		route_pin(apps,body,"活地板","five_hatch","下去看看有没有车")
 		return
-	var body=apps.card(c.panel_body,Rules.DECISIONS.get(group,"现场决定"),"选择一种回应即可")
-	var places={}
+	var pins={}
 	for task in options:
-		apps.text(body,task.title,17)
-		# The peephole and front handle share the same inside approach.
 		var place="entry" if task.station in ["visitor","home_door"] else str(task.station)
-		if not places.has(place): places[place]=c.five_day.physical_key(task.station)
-	for place in places:
-		var title="在地图中追踪"
-		if places.size()>1:
-			title="地图："+str({"aunt_junction":"回家路口","aunt_threshold":"101 门口"}.get(place,place))
-		apps.action(body,title,track.bind(apps,places[place],str(c.public.five_day.event)))
+		if not pins.has(place): pins[place]={"target":c.five_day.physical_key(task.station),"verbs":[]}
+		pins[place].verbs.append(ROUTE_LABELS.get(group,{}).get(task.id,task.title))
+	for place in pins:
+		var label={"entry":"家门口","aunt_junction":"回家路口","aunt_threshold":"101 门口","bath_power":"洗衣机旁的分电器"}.get(place,"现场")
+		route_pin(apps,body,label,pins[place].target,"　/　".join(pins[place].verbs))
 
 func track(apps,target: String,event: String):
 	c.handbook.tracked_place=target; c.handbook.tracked_event=event; c.handbook.map_route_mode="task"

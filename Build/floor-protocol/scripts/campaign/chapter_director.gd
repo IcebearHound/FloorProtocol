@@ -716,6 +716,11 @@ const MAINTENANCE_READBACKS={"D5-03":["module","crank"],"D5-04":["bar"]}
 func visible_completion_receipt() -> Dictionary:
 	var story: Dictionary=public.get("five_day",{})
 	var event: String=story.get("event","")
+	if event in ["D5-07","E-02"] and milestone_receipt.is_visible_in_tree():
+		for id in story.done:
+			var text=State.FiveDay.RESULTS.get(event+"/"+str(id),"")
+			if not text.is_empty() and milestone_receipt.text.get_slice("\n",0)=="✓ "+text:
+				return {"event":event,"title":text}
 	if event=="D1-02" and milestone_receipt.is_visible_in_tree():
 		for choice in ["accuse","speaker"]:
 			if not story.done.has(choice): continue
@@ -932,14 +937,14 @@ func _build_content(key: String):
 		"meal":
 			if stage=="morning":
 				if public.evidence.has("morning_list"):
-					option("再看一眼昨晚和今早的名单","morning","list")
+					option("名单再借我看一眼。","morning","list")
 				else:
-					option("抄下名单，在碗底做记号","morning","list")
-					option("抄下名单，撤餐并保留餐票","morning","withdraw")
+					option("第十三份留着。我在碗底画个圈。","morning","list")
+					option("这份撤掉吧。餐票给我。","morning","withdraw")
 		"sleep": pass # Door E and each assigned bed own the safe rest sequence.
 		"morning_log":
 			if stage=="morning": option("查看陈医生本轮独立门禁记录","morning","log")
-		"alarm": option("提交两项冲突，联系值守台","morning","alarm")
+		"alarm": option("我名下多了份饭。陈医生在隔离区，那敲门的是谁？" if public.evidence.has("morning_list") and public.evidence.has("morning_log") else "值守台？我想核对两件事。","morning","alarm")
 		"monitor": build_monitor()
 		"failure": preload("res://scripts/campaign/checkpoint_view.gd").show_in(self)
 		_:

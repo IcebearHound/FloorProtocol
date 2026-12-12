@@ -1,5 +1,6 @@
 extends RefCounted
 ## Every identity consents. A watcher stays mobile while others rest, then rotates.
+const Identity=preload("res://scripts/campaign/five_day_care_identity.gd")
 var _care: WeakRef
 var care:
 	get: return _care.get_ref() if _care else null
@@ -37,7 +38,8 @@ func request(id: int,ready: bool):
 	if token.is_empty() or s.finished: return
 	if ready and s.active and s.members.get(token,{}).get("ready",false): return
 	if not ready:
-		if s.members.has(token): s.members[token].ready=false
+		if not s.members.get(token,{}).get("ready",false): return
+		s.members[token].ready=false
 		s.active=false; s.elapsed=0.0; care.c.model.data.five_day.holds.erase("rest"); care.w.commit(); return
 	var why=care.minimum_rest()
 	if not why.is_empty(): care.c.send_message(id,why); return
@@ -78,16 +80,23 @@ func tick(delta: float):
 	var who={"id":id,"online":care.c.game.players.keys(),"station":"bath","all_here":true,"token":care.c.member_tokens[id]}
 	care.c.model.data.five_day.holds.rest={"actor":id,"station":"bath","progress":8.0}
 	care.w.finish_task("D5-07","rest",who)
+func ready_here(s: Dictionary) -> bool:
+	var token=Identity.token(care.c,care.c.game.local_player.peer_id)
+	return s.get("members",{}).get(token,{}).get("ready",false)
+
 func hint() -> String:
 	var s=care.c.public.five_day.world.get("medical_care",{}).get("rotation",{})
 	if care.c.public.five_day.event!="D5-07": return ""
 	if s.get("active",false): return ("等同伴回到卫生间。" if not s.waiting.is_empty() else "天色正在变亮。")+"\n[ 空格 ] 起身"
-	if care.c.game.players.size()==1: return "[ E ] 安顿下来，休息到天亮"
+	if ready_here(s): return "[ 空格 ] 取消轮班 · 等同伴准备"
+	var f=care.c.public.five_day
+	if not f.world.get("medical_care",{}).get("comfort",false): return "照料好伤者再休息"
+	if care.c.game.players.size()==1: return "[ E ] 靠着浴缸，歇到天亮"
 	return "[ E ] 准备交替休息 · 已准备 %d / %d"%[s.get("members",{}).values().filter(func(row): return row.ready).size(),care.c.game.players.size()]
 func input(event: InputEvent) -> bool:
-	if care.c.public.five_day.event!="D5-07" or not event is InputEventKey or not event.pressed or event.echo or event.physical_keycode!=KEY_SPACE: return false
+	if care.c.public.five_day.event!="D5-07" or not event is InputEventKey or not event.pressed or event.echo or (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_SPACE: return false
 	var s=care.c.public.five_day.world.get("medical_care",{}).get("rotation",{})
-	if s.get("members",{}).is_empty(): return false
+	if not ready_here(s): return false
 	care.c.request("five_medical","rest_cancel",""); return true
 func pose(p) -> bool:
 	if care==null or care.c==null: return false
@@ -113,9 +122,17 @@ func visuals():
 	if not overlay.visible:
 		for p in care.c.game.players.values(): release(p)
 		return
-	var p=care.c.game.local_player; var sleeping=pose(p); var t=fmod(float(s.elapsed),4.0)/4.0
-	shade.color=Color(0,0,0,(.75*sin(PI*t)) if sleeping or s.members.size()==1 else .12)
-	label.text=("你靠着浴缸短暂休息。" if s.members.size()==1 else "同伴守着内门，你可以休息了。" if sleeping else "你守着内门，收音机仍在工作。")+"\n[ 空格 ] 起身"
+	var p=care.c.game.local_player; var sleeping=pose(p)
+	var progress=clampf(float(s.elapsed)/8.,0,1)
+	var solo=s.members.size()==1
+	var phase=progress if solo or s.members.size()>2 and sleeping and not s.watchers.has(Identity.token(care.c,p.peer_id)) else fmod(progress*2,1.)
+	var line="靠着浴缸合了会儿眼。" if solo else "同伴守着门。" if sleeping else "轮到你守门。"
+	var stalled=not s.waiting.is_empty()
+	if stalled: line="同伴还没回来。"
+	elif progress>.85: line="天快亮了。"
+	var alpha=.12 if stalled or (not solo and not sleeping) else .94*smoothstep(0.,.22,minf(phase,1.-phase))
+	shade.color=Color(.008,.013,.014,alpha)
+	label.text=line+"\n[ 空格 ] 起身"
 	for member in care.c.game.players.values(): pose(member)
 func restore():
 	if care and care.c:

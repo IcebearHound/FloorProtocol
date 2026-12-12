@@ -406,7 +406,7 @@ func _interaction_hint(key: String) -> String:
 	if not pressure_hint.is_empty(): return pressure_hint
 	var supplies_hint=medical_care.supplies.hint(key)
 	if not supplies_hint.is_empty(): return supplies_hint
-	if c.public.five_day.event=="D5-07" and c.Layout.base_key(key)=="bath": return medical_care.rest.hint()+"\n[ F ] 休息确认 / 撤回"
+	if c.public.five_day.event=="D5-07" and c.Layout.base_key(key)=="bath": return medical_care.rest.hint()+"\n[ F ] 看轮班表"
 	if c.public.five_day.event=="D5-05":
 		if key in ["five_gate_metro_near","five_gate_metro_far"]: return "[ E ] 开关地铁方向分隔闸"
 		if key=="five_hatch":
@@ -441,9 +441,9 @@ func _interaction_hint(key: String) -> String:
 	if medical_care.supports_panel(key):
 		lines.append("[ F ] "+str({"five_patient":"照看伤者","five_medical_lamp":"检查手电","five_medical_card":"看伤情卡","five_medical_surface":"检查台面"}.get(key,"查看")))
 	var medical_hint=medical_care.hint(key)
-	if key=="five_patient" and not medical_hint.is_empty(): return medical_hint+"\n[ F ] 选择照料方式"
+	if key=="five_patient" and not medical_hint.is_empty(): return medical_hint+"\n[ F ] 看伤情卡"
 	if not medical_hint.is_empty(): lines.push_front(medical_hint)
-	if key=="five_medical_power": return "[ E ] 选择供电位置"
+	if key=="five_medical_power": return "[ E ] 看分电器" if c.public.five_day.branches.has("power_priority") else "[ E ] 切换供电"
 	var task=interaction.primary(key)
 	if not task.is_empty(): lines.push_front(("[ 按住 E ] " if task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,task))
 	elif not linked_door.is_empty(): lines.push_front("[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门")

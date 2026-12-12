@@ -12,6 +12,8 @@ var w:
 	get: return _world.get_ref() if _world else null
 var c
 var lamp: SpotLight3D
+var spill: OmniLight3D
+var selector: MeshInstance3D
 var surface=Vector3.ZERO
 var dirty=Vector3.ZERO
 var patient: Area3D
@@ -57,6 +59,17 @@ func setup(world):
 	place_fixed_flashlight()
 	lamp=SpotLight3D.new(); w.root.add_child(lamp); lamp.light_color=Color("fff0cd"); lamp.light_energy=2.5; lamp.shadow_enabled=false
 	align_fixed_lamp()
+	# The selector used to be an invisible target on the back edge of the washer.
+	selector=MeshInstance3D.new()
+	selector.mesh=BoxMesh.new(); selector.mesh.size=Vector3(.15,.085,.115)
+	selector.material_override=StandardMaterial3D.new()
+	selector.material_override.albedo_color=Color("48514a")
+	selector.material_override.emission_enabled=true
+	w.root.add_child(selector); selector.position=surface+Vector3(-.22,.012,-.24)
+	spill=OmniLight3D.new()
+	spill.light_color=Color("ffdda3"); spill.omni_range=3.2; spill.light_energy=.9
+	spill.shadow_enabled=false; spill.visible=false
+	w.root.add_child(spill); spill.position=surface+Vector3(0,.55,0)
 	supplies.setup(self)
 	caption=Label3D.new(); w.root.add_child(caption); caption.position=surface+Vector3(0,.6,.1); caption.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); caption.font_size=18; caption.pixel_size=.003; caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 func initialize():
@@ -201,7 +214,7 @@ func guard(task: String,id: int) -> String:
 		if c.game.players[id].global_position.distance_to(c.game.players[injured_id()].global_position)>1.9: return "请靠近伤者前臂，在无遮挡处稳定处理。"
 	if task=="record" and not s.consumed: return "完成处理后记录实际已用物品。"
 	if task=="power_camera" and float(f.world.get("preparation",{}).get("backup_seconds",0))<=0: return "监控备用电源已耗尽，可选择保留独立照明。"
-	if task=="comfort" and s.get("comfort_method","water")=="water" and Supplies.water_count(c.model.data)<1 and not s.water_spent: return "饮水不足；可在伤者面板改选调整到舒适姿势，不消耗饮水。"
+	if task=="comfort" and s.get("comfort_method","water")=="water" and Supplies.water_count(c.model.data)<1 and not s.water_spent: return "没水了。对准伤者按 E 扶稳，不用水。"
 	if task=="comfort" and injured_id()==0: return "等原伤者回到照料位置。"
 	if task=="comfort" and (not f.injury.get("treated",false) or c.game.players[id].global_position.distance_to(c.game.players[injured_id()].global_position)>1.9): return "先完成包扎，再靠近伤者进行照料。"
 	if task=="comfort" and s.get("comfort_method","water")=="position":
@@ -246,7 +259,9 @@ func effect(task: String,who: Dictionary):
 			if s.get("comfort_method","water")=="water" and not s.water_spent and (s.get("water_reserved",false) or expend("water")):
 				s.water_spent=true
 				s.water_reserved=false; s.erase("water_owner")
-				if s.get("supplies",{}).has("water"): s.supplies.water={"mode":"clean","holder":""}
+				if s.get("supplies",{}).has("water"):
+					supplies.release_water()
+					s.supplies.water={"mode":"clean","holder":""}
 				c.Nutrition.restore_consumed(c.model.data,injured_id(),"water")
 			if not s.has("comfort_method"): s["comfort_method"]="water"
 			s.comfort=true
@@ -312,10 +327,19 @@ func request(id: int,value: String):
 		state()["comfort_method"]=value; w.commit()
 		c.send_message(id,"已选择递饮水。拿起那瓶水，再对准伤者按 E。" if value=="water" else "已选择调整姿势。对准伤者按 E，不用饮水。")
 		return
-	if value=="support_position":
-		if c.model.data.five_day.event!="D5-07" or state().get("comfort_method","")!="position" or not position_work.is_empty() or position_context(id).is_empty(): return
+	if value=="give_water":
+		if c.model.data.five_day.event!="D5-07" or not position_work.is_empty(): return
+		var who=position_context(id)
+		if who.is_empty() or not Physical.held(c,id,"care_water") or Supplies.water_count(c.model.data)<1: return
+		state()["comfort_method"]="water"
+		w.finish_task("D5-07","comfort",who)
+		return
+	if value in ["settle","support_position"]:
+		if c.model.data.five_day.event!="D5-07" or not position_work.is_empty() or position_context(id).is_empty(): return
+		if value=="support_position" and state().get("comfort_method","")!="position": return
 		var patient_id=injured_id(); var helper=c.game.players[id]; var hurt=c.game.players[patient_id]
 		if not is_instance_valid(hurt.avatar.animation) or not is_instance_valid(hurt.avatar.model) or hurt.avatar.animated_bones<=0: return
+		state()["comfort_method"]="position"
 		var neutral: Transform3D=hurt.avatar.model.get_meta("equipment_rest_transform",hurt.avatar.model.transform)
 		position_work={"helper":id,"patient":patient_id,"helper_token":c.member_tokens.get(id,""),"patient_token":c.member_tokens.get(patient_id,""),"helper_at":helper.global_position,"patient_at":hurt.global_position,"model_y":neutral.origin.y,"elapsed":0.0}
 		state()["comfort_support"]={"patient":patient_id,"helper":id}
@@ -328,14 +352,25 @@ func request(id: int,value: String):
 	if value=="guidance_card": state().guidance="card"; c.model.fact("five_care_guidance","医院图示卡","护士站无法继续通话时，按已带回的图示卡处理；已完成的处理和消耗保留。"); w.commit()
 func input(event: InputEvent) -> bool:
 	if supplies.input(event): return true
-	if c.public.five_day.event=="D5-07" and event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_E and c.aim()=="five_patient":
-		var s=c.public.five_day.world.get("medical_care",{})
-		if s.get("comfort_method","")=="position" and not s.get("comfort",false) and w.Rules.available(c.public,w.Rules.find_task(c.public,"comfort")):
+	if c.public.five_day.event!="D5-07" or not event is InputEventKey or not event.pressed or event.echo: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if code not in [KEY_E,KEY_Q]: return false
+	var key=c.aim()
+	if key=="five_patient" and comfort_ready(c.public):
+		if code==KEY_Q or Supplies.water_count(c.public)<1:
+			c.request("five_medical","settle"); return true
+		if bottle_in_hand():
+			c.request("five_medical","give_water"); return true
+		if c.public.five_day.world.medical_care.get("comfort_method","")=="position":
 			c.request("five_medical","support_position"); return true
-	if c.public.five_day.event=="D5-07" and event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_E and c.aim()=="five_medical_lamp":
+	if code==KEY_E and key=="five_medical_lamp":
 		if c.public.five_day.done.has("light") or w.Rules.available(c.public,w.Rules.find_task(c.public,"light")):
 			c.request("five_medical","fix_light"); return true
 	return false
+func bottle_in_hand() -> bool:
+	var p=c.game.local_player
+	return p.inventory.equipped=="care_water" and int(Physical.owned(c.public,p.peer_id).get("care_water",0))>0
+
 func hint(key: String) -> String:
 	if c==null: return ""
 	var f=c.public.get("five_day",{})
@@ -346,51 +381,25 @@ func hint(key: String) -> String:
 		return "[ E ] 固定手电"
 	if f.get("event","")=="D5-07" and key=="five_patient" and comfort_ready(c.public):
 		var s=f.world.get("medical_care",{})
-		if s.get("comfort_method","water")=="position": return "[ E ] 扶伤者坐稳 · 不用水"
-		if Supplies.water_count(c.public)<1: return "没有可用饮水"
-		var p=c.game.local_player
-		if int(Physical.owned(c.public,p.peer_id).get("care_water",0))>0:
-			return "[ E ] 递饮水给伤者 · 用一瓶" if p.inventory.equipped=="care_water" else "[ B ] 拿出床边饮水，再递给伤者"
+		var self_care=int(f.injury.get("actor",0))==c.game.local_player.peer_id
+		var sit="靠墙坐稳" if self_care else "扶伤者坐稳"
+		if not s.get("comfort_support",{}).is_empty(): return "别动，等坐稳了再起身"
+		if Supplies.water_count(c.public)<1: return "[ E ] "+sit+" · 不用水"
+		if bottle_in_hand(): return ("[ E ] 喝一瓶水" if self_care else "[ E ] 递水 · 用一瓶")+"   [ Q ] "+sit
+		if s.get("comfort_method","")=="position": return "[ E ] "+sit+" · 不用水"
 		var bottle=s.get("supplies",{}).get("water",{}).get("mode","")
-		if bottle=="clean": return "先从洁净台面拿起饮水"
-		if bottle=="held": return "床边饮水在同伴手里"
-		return "先到储备架拿起床边饮水"
+		var water="台面上有水" if bottle=="clean" else "水在同伴手里" if bottle=="held" else "储备架上有水"
+		if int(Physical.owned(c.public,c.game.local_player.peer_id).get("care_water",0))>0: water="[ B ] 拿出床边饮水"
+		return "[ Q ] "+sit+" · 不用水   "+water
 	return ""
 func supports_panel(key: String) -> bool:
 	return c!=null and c.public.get("five_day",{}).get("event","")=="D5-07" and c.Layout.base_key(key) in BINDINGS.values()+["bath"]
 func panel(key: String) -> bool:
 	if not supports_panel(key): return false
-	key=c.Layout.base_key(key)
-	var s=c.public.five_day.world.get("medical_care",{})
-	if key=="five_medical_power":
-		c.paragraph("只能留一路。把电接到哪儿？")
-		for task in w.Rules.tasks(c.public,"bath_power"):
-			c.option("操作面照明" if task.id=="power_light" else "门外监控","five_act","D5-07/"+task.id,"bath_power")
-		return true
-	if key=="bath":
-		c.paragraph(rest.hint()); c.option("准备休息","five_medical","rest_ready","bath"); c.option("起身继续值守","five_medical","rest_cancel","bath"); return true
-	if key=="five_patient":
-		var hold=c.public.five_day.holds.get("dress",{})
-		if not hold.is_empty():
-			c.paragraph("松手可暂停包扎。")
-			if int(hold.actor)==c.game.local_player.peer_id and not hold.get("released",false): c.option("保留进度，将处理交给同伴","five_medical","handoff","injured_player")
-		if s.get("comfort",false):
-			c.paragraph("照料已完成："+("伤者已喝下一瓶饮水。" if s.get("water_spent",false) else "伤者已坐稳，未用饮水。")+"\n可以在卫生间确认休息。")
-		elif comfort_ready(c.public):
-			var bottles=Supplies.water_count(c.public)
-			c.paragraph(("饮水  × %s    含床边存量"%bottles if bottles>0 else "没有可用饮水。可以扶伤者坐稳。")+"\n当前选择："+("调整姿势" if s.get("comfort_method","water")=="position" else "递饮水" if bottles>0 else "尚未选择"))
-			if bottles>0: c.option("选择递饮水（用一瓶）","five_medical","water","injured_player")
-			c.option("选择调整姿势（保留饮水）","five_medical","position","injured_player")
-		else: c.paragraph("先完成包扎、填写记录并分配电力，再回来照料伤者。")
-	var light_status="手电还未固定" if not s.get("lamp_fixed",false) else "照明已熄灭，请补入备用电池" if float(s.get("light_seconds",0))<=0 else "手电电量偏低，可补入备用电池" if float(s.get("light_seconds",0))<300 else "手电照明稳定"
-	if key=="five_medical_card" and not s.get("record",{}).is_empty():
-		var r=s.record; c.paragraph("伤情记录\n受伤 %02d:%02d · %s\n已用：%s\n完成包扎，清晨交接后接受观察。"%[int(r.time)/60,int(r.time)%60,r.part,"、".join(r.used)])
-	elif key in ["five_medical_surface","five_medical_card"]:
-		c.paragraph("洁净侧   医疗包、密封敷料、饮水\n另一侧   污染帆布\n%s  ·  收音机独立供电\n%s"%[light_status,"原护士站联系 / 图示卡备用" if s.get("guidance","")=="nurse" else "医院图示卡"])
-		if s.get("guidance","")=="nurse": c.option("通话中断，改用已带回的图示卡","five_medical","guidance_card","medical_surface")
-	if key=="five_medical_lamp": c.paragraph(light_status)
-	if key in ["five_medical_surface","five_medical_lamp"] and s.get("lamp_fixed",false) and float(s.get("light_seconds",0))<300: c.option("用一节储备电池补充手电","five_medical","battery","medical_surface")
+	if not c.actions.gathering:
+		preload("res://scripts/campaign/care_face.gd").new().open(self,c.Layout.base_key(key))
 	return true
+
 func visuals():
 	if not is_instance_valid(lamp): return
 	var support=c.public.five_day.world.get("medical_care",{}).get("comfort_support",{})
@@ -419,6 +428,11 @@ func visuals():
 		models.card.visible=not f.done.has("record")
 	elif w.clinic.medical_card.owner=="care": models.card.hide()
 	models.flashlight.visible=active and s.get("lamp_fixed",false)
+	selector.visible=active
+	spill.visible=active and s.get("lamp_fixed",false) and float(s.get("light_seconds",0))>0
+	spill.light_energy=.56 if s.get("priority","")=="light" else .105
+	if active:
+		selector.material_override.emission=Color("543010") if s.get("priority","").is_empty() else Color("1c3d36")
 	fixed_lamp_audio(active,s)
 	models.dressing.visible=active and s.get("opened",false) and not s.get("consumed",false)
 	if active: models.medical_kit.visible=s.get("opened",false)
@@ -451,7 +465,7 @@ func restore():
 		var p=c.game.players.get(id)
 		if is_instance_valid(p) and p.local: p.camera.position.y=float(position_camera[id])
 	position_camera={}; position_work={}
-	rest.restore(); speech.restore(); supplies.restore(); handheld_seconds=0; lamp=null; patient=null; caption=null; models={}; lamp_audio_previous={}; lamp_support=AABB()
+	rest.restore(); speech.restore(); supplies.restore(); handheld_seconds=0; spill=null; selector=null; lamp=null; patient=null; caption=null; models={}; lamp_audio_previous={}; lamp_support=AABB()
 static func valid(s: Variant) -> bool:
 	if s is Dictionary and s.has("water_owner"):
 		var token=s.water_owner
