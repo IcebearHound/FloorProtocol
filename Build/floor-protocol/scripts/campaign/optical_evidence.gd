@@ -1,0 +1,90 @@
+extends RefCounted
+## JPEG pixels only. No actor names, quest locations or current transforms are
+## needed when a saved clip is reopened. Older shots have no selectable marks.
+const SIZE=Vector2(384,216)
+
+static func project(view: SubViewport,actors: Dictionary,keys: Array) -> Array:
+	var camera=view.get_node("OpticalCamera") as Camera3D
+	var points=[]
+	for key in keys:
+		var body=actors.get(key)
+		if not is_instance_valid(body) or not body.is_visible_in_tree(): continue
+		var chest=body.global_position+Vector3.UP*1.07
+		if not camera.is_position_in_frustum(chest): continue
+		# One shoulder can be visible beside the porch post even when the
+		# coarse building collider clips the centre of the coat.
+		var side=camera.global_basis.x*.22
+		if not (visible_to(camera,chest) or visible_to(camera,chest-side) or visible_to(camera,chest+side)): continue
+		var at=camera.unproject_position(chest)*SIZE/Vector2(view.size)
+		points.append([roundi(at.x),roundi(at.y)])
+	return points
+
+static func visible_to(camera: Camera3D,at: Vector3) -> bool:
+	var origin=camera.global_position
+	var ray=PhysicsRayQueryParameters3D.create(origin,at,1)
+	var space=camera.get_world_3d().direct_space_state
+	# The installed camera looks through two colliders at its own mounting
+	# point. Keep all other walls, doors and posts in the optical test.
+	for i in 3:
+		var hit=space.intersect_ray(ray)
+		if hit.is_empty(): return true
+		if origin.distance_to(hit.position)>.32 or hit.collider.get_parent().name not in ["Glass_007","Window_frame_004"]: return false
+		var excluded=ray.exclude; excluded.append(hit.rid); ray.exclude=excluded
+	return false
+
+static func point(mark: Array) -> Vector2:
+	return Vector2(mark[1],mark[2])
+
+static func focus(row: Dictionary) -> Vector2:
+	var at=Vector2.ZERO
+	var points=row.get("subjects",[])
+	for p in points: at+=Vector2(p[0],p[1])
+	return at/maxi(1,points.size())
+
+static func matches(row: Dictionary,at: Vector2,group: bool) -> bool:
+	var points=row.get("subjects",[])
+	if group and points.size()!=3: return false
+	if not group and row.get("phase","") not in ["approach","shutter","release","garage"]: return false
+	if not Rect2(Vector2.ZERO,SIZE).has_point(at): return false
+	for p in points:
+		# Allow aiming at a head or the coat as well as the projected torso.
+		var gap=(at-Vector2(p[0],p[1]))/(Vector2(17,27) if group else Vector2(21,39))
+		if gap.length_squared()<=1: return true
+	return false
+
+static func distinct(a: Dictionary,b: Dictionary,group: bool) -> bool:
+	if group: return focus(a).distance_to(focus(b))>=16
+	return a.get("camera","")!=b.get("camera","")
+
+static func possible(rows: Array,group: bool) -> bool:
+	for i in rows.size():
+		var a=rows[i]
+		if not usable(a,group): continue
+		for j in range(i):
+			if usable(rows[j],group) and distinct(a,rows[j],group): return true
+	return false
+
+static func usable(row: Dictionary,group: bool) -> bool:
+	var points=row.get("subjects",[])
+	return not points.is_empty() and matches(row,Vector2(points[0][0],points[0][1]),group)
+
+static func encode(pair: Array) -> String:
+	return "%d:%d:%d:%d:%d:%d"%(pair[0]+pair[1])
+
+static func validate(rows: Array,encoded: String,group: bool) -> Array:
+	if encoded.length()>25: return []
+	var fields=encoded.split(":")
+	if fields.size()!=6: return []
+	for value in fields:
+		if value.length()>3 or not value.is_valid_int(): return []
+	var pair=[]
+	for i in [0,3]:
+		var index=int(fields[i])
+		if index<0 or index>=rows.size(): return []
+		var mark=[index,int(fields[i+1]),int(fields[i+2])]
+		var row=rows[index]
+		if str(row.get("jpeg","")).is_empty() or not matches(row,point(mark),group): return []
+		pair.append(mark)
+	if not distinct(rows[pair[0][0]],rows[pair[1][0]],group): return []
+	if pair[0][0]>pair[1][0]: pair.reverse()
+	return pair

@@ -260,7 +260,7 @@ const ACTION_WORDS={
 # The control prompt is a verb. A receipt should describe what changed;
 # in particular it must not ask a spectator to repeat a completed action.
 const RESULTS={
-	"D4-01/camera":"看完了门前录像",
+	"D4-01/camera":"核对了门前录像",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座",
 	"D4-02/lure":"北巷演练结束，机器狗已归位","D4-02/power":"监控已接上备用电源",
 	"D4-03/wake":"床边的影子不见了","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",

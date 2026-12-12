@@ -1,6 +1,7 @@
 extends RefCounted
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+const Print=preload("res://scripts/campaign/archive_print.gd")
 const STATIONS=["phone","phone_shop","phone_map","bedroom_monitor"]
 var c
 var work_zone=""
@@ -63,37 +64,53 @@ func records(apps,f: Dictionary):
 	var archive=c.five_day.intrusion
 	var entries=[]
 	if world.has("broadcast"):
-		entries.append(["StoryArchiveBroadcast","国家应急广播 · 编号与完整规则",c.five_day.tv.open_record,"news",event=="D5-01" and not f.done.has("broadcast")])
+		entries.append(["StoryArchiveBroadcast","国家应急广播 · 编号与完整规则",c.five_day.tv.open_record,event=="D5-01" and not f.done.has("broadcast")])
 	if has_blueprint:
-		entries.append(["StoryArchiveBlueprint","旧检修图纸 · 两道独立闸门",c.five_day.underground.open_archive,"records",event=="D5-02" and Rules.available(c.public,Rules.find_task(c.public,"route"))])
+		entries.append(["StoryArchiveBlueprint","旧检修图纸 · 两道独立闸门",c.five_day.underground.open_archive,event=="D5-02" and Rules.available(c.public,Rules.find_task(c.public,"route"))])
 	if event=="D4-03" or not entrance.is_empty():
 		var title="入口离线 · 回看入口影像" if archive.garage_disconnected() else "回看入口影像"
-		entries.append(["StoryArchiveEntrance",title,archive.open_replay,"camera",not entrance.is_empty() and event=="D4-03" and Rules.available(c.public,Rules.find_task(c.public,"record"))])
+		entries.append(["StoryArchiveEntrance",title,archive.open_replay,not entrance.is_empty() and event=="D4-03" and Rules.available(c.public,Rules.find_task(c.public,"record"))])
 	if not door.is_empty():
-		entries.append(["StoryArchiveDoor","回看第四天门前来路录像",c.five_day.group_visit.open_replay,"camera",event=="D4-01" and Rules.available(c.public,Rules.find_task(c.public,"camera"))])
+		entries.append(["StoryArchiveDoor","回看第四天门前来路录像",c.five_day.group_visit.open_replay,event=="D4-01" and Rules.available(c.public,Rules.find_task(c.public,"camera"))])
 
 	if event=="D1-04" and not f.done.has("callback"):
 		if call_view(apps,root,world.get("community_call",{})): return
-	else: apps.text(root,"回拨使用原有通讯录。私下查看不会向门外播放。",15,apps.MUTED)
 	var calls_start=root.get_child_count()
 	actions(apps,root,"phone")
 	var has_calls=root.get_child_count()>calls_start
 	if has_calls and root.get_child_count()==calls_start+1:
 		var call: Button=root.get_child(calls_start)
 		if not call.disabled: call.theme_type_variation=&"PhonePrimary"
-	var primary=-1
+	if has_calls and event!="D1-04":
+		var hint=apps.text(root,"用通讯录里的原号码回拨。门外听不见。",16,apps.MUTED)
+		root.move_child(hint,calls_start)
+	if entries.is_empty() and not has_medical:
+		if not has_calls: apps.text(root,"还没有可回看的原件。",17,apps.MUTED)
+		return
 	if not has_calls:
 		for i in entries.size():
-			if entries[i][4]: primary=i; break
-	if primary>=0:
-		var action=record_entry(apps,root,entries.pop_at(primary))
-		action.theme_type_variation=&"PhonePrimary"
-	if not entries.is_empty() or has_medical:
-		apps.text(root,"已保存的原件与录像" if primary>=0 or has_calls else "原件与录像",16,apps.MUTED)
-	for item in entries: record_entry(apps,root,item)
-	if has_medical: medical_record(apps,root,world.get("medical_care",{}).get("record",{}))
-	if not has_calls and primary<0 and entries.is_empty() and not has_medical:
-		apps.text(root,"还没有可回看的原件。",17,apps.MUTED)
+			if entries[i][3]:
+				entries.push_front(entries.pop_at(i)); break
+	var count=entries.size()+int(has_medical)
+	var shelf=GridContainer.new(); shelf.name="ContactPrints"
+	shelf.columns=mini(count,3)
+	shelf.add_theme_constant_override("h_separation",20)
+	shelf.add_theme_constant_override("v_separation",18)
+	if count==1:
+		shelf.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+		shelf.custom_minimum_size.x=570
+	root.add_child(shelf)
+	var height=312 if count<=2 else 202
+	for item in entries:
+		var tile=Print.new()
+		tile.setup(item[0],item[1],height,item[3])
+		tile.pressed.connect(item[2]); shelf.add_child(tile)
+		match tile.name:
+			"StoryArchiveDoor": tile.recording(world.group_visit,true)
+			"StoryArchiveEntrance": tile.recording(world.get("intrusion",{}),false)
+			"StoryArchiveBroadcast": tile.broadcast(f.codes)
+			"StoryArchiveBlueprint": tile.blueprint()
+	if has_medical: medical_record(apps,root,shelf,height,world.get("medical_care",{}).get("record",{}))
 
 func call_view(apps,parent: Control,call: Dictionary) -> bool:
 	var phase=call.get("phase","idle")
@@ -118,26 +135,16 @@ func call_view(apps,parent: Control,call: Dictionary) -> bool:
 	# the rest of the call or replace the real callback after disconnection.
 	return c.phone_power.voice_online()
 
-func record_entry(apps,parent: Control,item: Array) -> Button:
-	var button: Button=apps.action(parent,item[1],item[2],item[3])
-	button.name=item[0]; button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	return button
-
-func medical_record(apps,parent: Control,record: Dictionary):
+func medical_record(apps,parent: Control,shelf: GridContainer,height: int,record: Dictionary):
 	var seed: int=int(c.public.get("seed",0))
 	if seed!=medical_archive_seed: medical_archive_seed=seed; medical_card_expanded=false
 	var card=c.five_day.clinic.medical_card
 	card.update_record(record)
-	var button=Button.new()
-	button.name="StoryArchiveMedical"; button.custom_minimum_size.y=40
-	button.add_theme_font_size_override("font_size",17)
-	apps.UI.decorate(button,"records","医院图示卡")
-	button.icon=apps.Glass.icon("records")
-	button.add_theme_stylebox_override("pressed",apps.Glass.style("button",8))
-	button.add_theme_stylebox_override("hover_pressed",apps.Glass.style("hover",8))
-	button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	button.alignment=HORIZONTAL_ALIGNMENT_LEFT; button.toggle_mode=true
-	parent.add_child(button)
+	var button=Print.new()
+	button.setup("StoryArchiveMedical","医院图示卡",height)
+	button.still=card.texture
+	button.toggle_mode=true
+	shelf.add_child(button)
 	var original: VBoxContainer=apps.card(parent)
 	original.name="StoryArchiveMedicalOriginal"
 	card.render_readonly(original)
@@ -146,7 +153,7 @@ func medical_record(apps,parent: Control,record: Dictionary):
 	if not record.is_empty(): entry=apps.text(parent,card.record_label.text,16)
 	var show_original=func(expanded: bool):
 		medical_card_expanded=expanded
-		button.text="医院图示卡 · 收起原纸 ▾" if expanded else "医院图示卡 · 展开原纸 ▸"
+		button.text="医院图示卡 · 收起原纸" if expanded else "医院图示卡 · 展开原纸"
 		original.get_parent().visible=expanded
 		if is_instance_valid(entry): entry.visible=not expanded
 	button.set_pressed_no_signal(medical_card_expanded)

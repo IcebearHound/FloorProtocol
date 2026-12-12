@@ -62,7 +62,7 @@ func draw_key(b: Button,key: String,title: String,number: int):
 	b.draw_string(Registry.INDEX,Vector2(15,34),"%02d"%number,HORIZONTAL_ALIGNMENT_LEFT,-1,18,ink if active or lit else Registry.MUTED)
 	b.draw_string(Registry.BODY,Vector2(58,34),title,HORIZONTAL_ALIGNMENT_LEFT,b.size.x-91,19,Registry.INK if active or lit else Registry.MUTED)
 	var at=Vector2(b.size.x-15,27)
-	if live: b.draw_circle(at,4,ink,active,1.5)
+	if live: b.draw_circle(at,4,ink,active,-1.0 if active else 1.5,true)
 	else: b.draw_line(at-Vector2(5,0),at+Vector2(5,0),ink,2)
 	if was_seen(key): b.draw_polyline(PackedVector2Array([at+Vector2(-25,0),at+Vector2(-21,4),at+Vector2(-15,-4)]),ONLINE,1.7,true)
 

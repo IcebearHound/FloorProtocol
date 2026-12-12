@@ -1,4 +1,5 @@
 extends RefCounted
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Every bedroom threat starts outside and crosses two physically damaged doors.
 const Household=preload("res://scripts/campaign/household_tasks.gd")
@@ -15,18 +16,10 @@ var generation=0
 var capture_pending=false
 var replay_deck
 var replay_feed: TextureRect
-var replay_caption: Label
-var replay_status: Label
 var replay_live: Button
-var replay_restart: Button
-var replay_rows=0
-var replay_index=-1
 var replay_started=false
 var replay_retry_at=0.0
 var textures=[]
-var captions=[]
-var replay_clock=0.0
-var replay_watched=0.0
 var replay_sessions={}
 var view_sessions={}
 var lamps={}
@@ -46,7 +39,7 @@ func restore():
 	for rows in door_meshes.values():
 		for row in rows:
 			if is_instance_valid(row.node): row.node.position=row.position
-	generation+=1; capture_pending=false; textures=[]; captions=[]; replay_feed=null; replay_caption=null; replay_status=null; replay_live=null; replay_restart=null; replay_sessions={}; view_sessions={}; lamps={}; sound_marks={}; chips={}; door_meshes={}
+	generation+=1; capture_pending=false; textures=[]; replay_feed=null; replay_live=null; replay_sessions={}; view_sessions={}; lamps={}; sound_marks={}; chips={}; door_meshes={}
 
 func initialize(event: String):
 	if event!="D4-03": return
@@ -217,7 +210,8 @@ func capture_frame(version: int,key: String,phase: String):
 	if frame==null or frame.is_empty(): return
 	frame.resize(384,216)
 	var s=c.model.data.five_day.world.intrusion
-	s.frames.append({"at":float(c.model.data.total_time),"camera":key,"phase":phase,"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.75))}); s.captured.append(phase)
+	var points=Evidence.project(view,w.actors,members()) if phase!="inner" else []
+	s.frames.append({"at":float(c.model.data.total_time),"camera":key,"phase":phase,"subjects":points,"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.75))}); s.captured.append(phase)
 	w.commit()
 
 func open_replay(): c.open_panel("five_intrusion_replay")
@@ -244,86 +238,49 @@ func connect_own_live():
 	c.channel=key
 	c.handbook.open("monitor")
 
-func replay_from_start():
-	replay_clock=0.0
-	show_replay_frame(0)
+func mark_pair(pair: String):
+	c.request("five_intrusion_confirm","D4-03/record/"+pair,"phone")
 
 func panel(key: String) -> bool:
 	if key!="five_intrusion_replay": return false
 	replay_deck=preload("res://scripts/campaign/optical_clip.gd").new()
-	replay_deck.build(c,"入口    /    断线前",false)
-	textures=[]; captions=[]; replay_rows=0; replay_index=-1; replay_started=false; replay_retry_at=0.0; replay_clock=0.0; replay_watched=0.0
-	replay_feed=replay_deck.feed; replay_caption=replay_deck.caption; replay_status=replay_deck.status
+	replay_deck.build(c,false)
+	replay_deck.matched.connect(mark_pair)
+	textures=[]; replay_started=false; replay_retry_at=0.
+	replay_feed=replay_deck.feed
 	replay_live=replay_deck.action(KEY_E,"E","看门外",connect_own_live)
 	replay_live.hide()
-	replay_restart=replay_deck.action(KEY_R,"R","重看",replay_from_start)
-	replay_restart.hide()
 	replay_deck.action(KEY_Q,"Q","核验记录",c.handbook.open.bind("records"))
 	replay_deck.action(KEY_ESCAPE,"Esc","收起",c.close_panel)
 	tick_replay(c.public.five_day.world.get("intrusion",{}),0.0)
 	return true
 
-func refresh_replay_frames(rows: Array):
-	if replay_rows>=rows.size(): return
-	var first_at=float(rows[0].get("at",0.0))
-	for i in range(replay_rows,rows.size()):
-		var row: Dictionary=rows[i]
-		var frame=Image.new()
-		if frame.load_jpg_from_buffer(Marshalls.base64_to_raw(row.jpeg))!=OK: continue
-		var elapsed=maxi(0,roundi(float(row.get("at",first_at))-first_at))
-		var source="侧院" if row.camera=="yard" else "车库"
-		var detail={
-			"approach":"有人从院外靠近。",
-			"shutter":"人影在左下角。",
-			"release":"卷帘升起，门外有人。",
-			"garage":"人进了车库。",
-			"inner":"内门在盲区。",
-		}.get(row.phase,"留存画面。")
-		textures.append(ImageTexture.create_from_image(frame))
-		captions.append("%s  +%02d:%02d  ·  %s"%[source,elapsed/60,elapsed%60,detail])
-	replay_rows=rows.size()
-
-func show_replay_frame(index: int):
-	if textures.is_empty() or replay_index==index: return
-	replay_index=index
-	replay_feed.texture=textures[index]
-	replay_caption.text=captions[index]
-
 func tick_replay(state: Dictionary,delta: float):
-	if c.modal_key!="five_intrusion_replay" or not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_inside_tree(): return
+	if c.modal_key!="five_intrusion_replay" or not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_visible_in_tree(): return
 	var rows: Array=state.get("frames",[])
-	refresh_replay_frames(rows)
-	replay_deck.seek(textures.size(),replay_clock/FRAME_SECONDS)
+	replay_deck.append_frames(rows,textures)
 	var f=c.public.five_day
 	var pending=f.event=="D4-03" and f.done.has("wake") and not f.done.has("record")
-	var offline=garage_disconnected()
 	var can_record=pending and state.get("inner_broken",false) and textures.size()>=3
 	if can_record and not replay_started:
-		# An archive opened early may receive more frames while it is open.
-		# Only the full replay starts the existing host timer.
-		replay_started=true; replay_watched=0.0; replay_retry_at=0.0
-		replay_from_start()
+		# A player may already be watching as the final frame arrives.
+		replay_started=true
+		replay_deck.restart()
 		c.request("five_intrusion_view","start","phone")
-	replay_clock+=delta
-	if not textures.is_empty(): show_replay_frame(mini(int(replay_clock/FRAME_SECONDS),textures.size()-1))
-	var duration=maxf(6.0,FRAME_SECONDS*rows.size())
-	if can_record:
-		replay_watched+=delta
-		if replay_watched>=duration and replay_watched>=replay_retry_at:
-			replay_retry_at=replay_watched+.5
+	replay_deck.sync(can_record,f.event!="D4-03" or f.done.has("record"),state.get("pair",[]))
+	replay_deck.advance(delta)
+	if pending and not can_record:
+		replay_deck.caption.text="车库信号已断　·　画面不完整" if garage_disconnected() else "机位仍在记录…"
+	if can_record and replay_deck.watched>=maxf(6.0,FRAME_SECONDS*rows.size()):
+		replay_retry_at=maxf(0.,replay_retry_at-delta)
+		if replay_retry_at<=0:
+			replay_retry_at=.5
 			c.request("five_intrusion_confirm","D4-03/record","phone")
 	var channel=own_live_channel(state)
 	replay_live.visible=not channel.is_empty()
 	if replay_live.visible:
 		var label="看"+c.Layout.camera_label(channel)
 		if label!=replay_live.caption: replay_live.rename_verb(label)
-	replay_restart.visible=(f.event!="D4-03" or f.done.has("record")) and not textures.is_empty()
-	if not state.get("inner_broken",false) or textures.size()<3:
-		replay_status.text="车库信号已中断；留存影像不完整。" if offline else "机位仍在记录。" if f.event=="D4-03" else "没有可用的入口影像。"
-	elif replay_clock<duration:
-		replay_status.text="回放中"
-	else:
-		replay_status.text="车库信号中断" if offline else "留存结束"
 
 func visuals(delta: float):
 	var s=c.public.five_day.world.get("intrusion",{})

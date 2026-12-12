@@ -1,4 +1,5 @@
 extends RefCounted
+const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Day-four visitors and a small, host-recorded optical clip. Saved JPEG frames
 ## are actual rendered images, never a reconstruction of inferred identities.
@@ -15,8 +16,8 @@ var original_camera={}
 var capture_pending=false
 var generation=0
 var replay_index=0
-var replay_clock=0.0
 var replay_age=0.0
+var replay_started=false
 var replay_submitted=false
 var replay_retry_clock=0.0
 var replay_station="computer"
@@ -63,7 +64,7 @@ func all_phase(phase: String) -> bool:
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D4-01": return ""
 	var s=c.model.data.five_day.world.group_visit
-	if task in ["ask","open","reject"] and not all_phase("waiting"): return "三名来人正在从同一条小路走到门前。"
+	if task in ["ask","open","reject"] and not all_phase("waiting"): return "有人往这边走，脚步声越来越近了。"
 	if task=="camera" and s.frames.size()<3: return "门前摄像头正在保存来路影像，请稍后在电脑回看。"
 	if task=="escape" and not w.isolated(): return "把三名入侵者都引到屋外，全队回屋后亲手关闭入口。"
 	if task=="slit" and (not s.slit or not all_phase("left")):
@@ -168,7 +169,8 @@ func capture_frame(version: int):
 	var frame=view.get_texture().get_image()
 	if frame==null or frame.is_empty(): return
 	frame.resize(384,216)
-	f.world.group_visit.frames.append({"at":float(c.model.data.total_time),"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.72))})
+	var points=Evidence.project(view,w.actors,members())
+	f.world.group_visit.frames.append({"at":float(c.model.data.total_time),"subjects":points,"jpeg":Marshalls.raw_to_base64(frame.save_jpg_to_buffer(.72))})
 	w.commit()
 
 func open_replay():
@@ -178,21 +180,34 @@ func panel(key: String) -> bool:
 	if key!="five_group_replay": return false
 	# Keep the street conversation below the screen in its own subtitle lane.
 	replay_deck=preload("res://scripts/campaign/optical_clip.gd").new()
-	replay_deck.build(c,"门前    /    无声录像",true)
+	replay_deck.build(c,true)
+	replay_deck.matched.connect(mark_pair)
 	var close=replay_deck.action(KEY_ESCAPE,"Esc","关闭",c.close_panel)
 	close.name="GroupReplayClose"
-	var frames=c.public.five_day.world.get("group_visit",{}).get("frames",[])
-	textures=[]; replay_index=0; replay_clock=0; replay_age=0; replay_submitted=false; replay_retry_clock=0
-	for frame in frames:
-		var image=Image.new()
-		if image.load_jpg_from_buffer(Marshalls.base64_to_raw(frame.jpeg))==OK: textures.append(ImageTexture.create_from_image(image))
+	textures=[]; replay_index=0; replay_age=0; replay_submitted=false; replay_started=false; replay_retry_clock=0
 	replay_feed=replay_deck.feed; replay_caption=replay_deck.caption
-	update_replay_caption()
-	if not textures.is_empty(): replay_feed.texture=textures[0]
-	if c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("camera"):
-		replay_station="computer" if c.Reach.accessible(c.game.local_player,c.targets.computer) else "phone"
-		c.request("five_group_view","start",replay_station)
+	replay_station="computer" if c.Reach.accessible(c.game.local_player,c.targets.computer) else "phone"
+	refresh_replay()
 	return true
+
+func mark_pair(pair: String):
+	c.request("five_group_confirm","D4-01/camera/"+pair,replay_station)
+
+func refresh_replay():
+	var f=c.public.five_day
+	var archive=f.get("world",{}).get("group_visit",{})
+	var active=f.event=="D4-01"
+	replay_submitted=active and f.done.has("camera")
+	# A phone can be opened on the first arriving frame, before the group
+	# has even knocked. Keep receiving the rest of this recording in place.
+	var frames=archive.get("frames",[])
+	if replay_deck.append_frames(frames,textures): replay_age=0
+	var eligible=active and f.done.has("ask") and textures.size()>=3
+	if eligible and not replay_submitted and not replay_started:
+		replay_started=true
+		replay_deck.restart()
+		c.request("five_group_view","start",replay_station)
+	replay_deck.sync(eligible,not active or replay_submitted,archive.get("pair",[]))
 
 func visuals(delta: float):
 	update_privacy_screen()
@@ -204,27 +219,16 @@ func visuals(delta: float):
 			var paper=w.visitors.asset("office/paper_single_sheet",.28); actor.add_child(paper); paper.position=Vector3(.2,1.1,.32); paper.rotation.x=PI/2
 		if i==0: actor.add_child(w.Assets.instantiate("community_vest"))
 		if i==1: actor.add_child(w.Assets.instantiate("visitor_clipboard"))
-	if c.modal_key=="five_group_replay" and c.panel.visible and is_instance_valid(replay_feed) and replay_feed.is_visible_in_tree() and not textures.is_empty():
-		replay_clock+=delta
-		replay_age+=delta
-		if replay_clock>=1.3: replay_clock=0; replay_index=(replay_index+1)%textures.size(); replay_feed.texture=textures[replay_index]
-		update_replay_caption()
-		if c.public.five_day.event=="D4-01":
-			if c.public.five_day.done.has("camera"): replay_submitted=true
-			elif not replay_submitted and replay_age>=maxf(6,1.3*textures.size()):
-				replay_retry_clock=maxf(0,replay_retry_clock-delta)
-				if replay_retry_clock<=0:
-					# The host clock advances after visuals; confirmation can arrive later.
-					replay_retry_clock=.5
-					c.request("five_group_confirm","D4-01/camera",replay_station)
-
-func update_replay_caption():
-	if textures.is_empty(): replay_caption.text="暂无可播放画面"; return
-	var f=c.public.five_day
-	var state="已核验" if f.get("done",{}).has("camera") else "回放中"
-	if f.get("event","")!="D4-01": state="留存录像"
-	replay_caption.text="历史画面    %02d / %02d      ·      %s"%[replay_index+1,textures.size(),state]
-	replay_deck.seek(textures.size(),replay_index+replay_clock/1.3)
+	if c.modal_key!="five_group_replay" or not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_visible_in_tree(): return
+	replay_deck.advance(delta)
+	replay_index=replay_deck.index; replay_age=replay_deck.watched
+	refresh_replay()
+	if replay_deck.ready_to_mark and not replay_submitted and replay_age>=maxf(6,1.3*textures.size()):
+		replay_retry_clock=maxf(0,replay_retry_clock-delta)
+		if replay_retry_clock<=0:
+			# The host clock advances after visuals; confirmation can arrive later.
+			replay_retry_clock=.5
+			c.request("five_group_confirm","D4-01/camera",replay_station)
 
 func update_privacy_screen():
 	var f=c.public.five_day; var s=f.get("world",{}).get("group_visit",{})
@@ -276,9 +280,9 @@ func privacy_piece(parent: Node3D,at: Vector3,dimensions: Vector3,material: Mate
 
 func dialogue(task: String) -> String:
 	match task:
-		"ask": return "工作人员：社区入户检查，旧通告还在这儿。\n邻居：都是一个小区的，我认识他。\n登记员：给谁打电话？我们就是社区来的，后面还有好多家。"
+		"ask": return "工作人员：社区入户检查，旧通告还在这儿。\n邻居：我从侧巷拐过来，他俩正敲你家门呢。\n登记员：给谁打电话？我们就是社区来的，后面还有好多家。"
 		"callback": return "社区值班员：今天只做室外巡查，没有入户工单。你说的这三个人，不是我们派过去的。"
-		"camera": return "门前录像已留存。三名来人一起从同一条小路走到了门前。"
+		"camera": return "还没到门口，三个人就已经走在一起了。"
 		"reject": return "工作人员继续劝说，登记员忽然停笔，第三人转头看侧窗。关好观察缝，等他们走远。"
 		"open": return "门锁一开，三人同时逼近。利用屋内回环把他们引出去，重新关门。"
 		"escape": return "三名来人均已在屋外，入口重新关闭。侧边观察缝也要合好。"

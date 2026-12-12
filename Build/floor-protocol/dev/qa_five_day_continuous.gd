@@ -1033,13 +1033,16 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.panel.visible and c.modal_key=="five_group_replay","normal computer action opens actual stored optical replay"): return false
 		if not check(c.public.five_day.world.group_visit.frames.size()>=3 and not c.five_day.group_visit.textures.is_empty(),"replay decodes actual captured frames"): return false
 		await capture_endpoint("group-approach-replay")
-		# Keep watching the actual decoded clip until the authoritative receipt
-		# arrives. Its bounded retry and network response may follow playback.
-		var watch_limit=ceili((maxf(6,1.3*c.five_day.group_visit.textures.size())+2)*60)
-		for i in watch_limit:
-			if c.public.five_day.done.has("camera") or c.failure: break
-			await step()
-		if not check(c.public.five_day.done.has("camera"),"actual complete visible replay automatically preserves camera evidence"): return false
+		if OS.get_environment("FLOOR_PROTOCOL_INSPECT_TAPE")=="1":
+			if not await inspect_recording(true): return false
+		else:
+			# Keep watching the actual decoded clip until the authoritative receipt
+			# arrives. Its bounded retry and network response may follow playback.
+			var watch_limit=ceili((maxf(6,1.3*c.five_day.group_visit.textures.size())+2)*60)
+			for i in watch_limit:
+				if c.public.five_day.done.has("camera") or c.failure: break
+				await step()
+			if not check(c.public.five_day.done.has("camera"),"actual complete visible replay automatically preserves camera evidence"): return false
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	key(KEY_E,false,task.mode=="hold"); await step(3)
 	if event=="D3-02" and task_id in ["trolley","wheelchair"] and not c.public.five_day.done.has(task_id):
@@ -2029,6 +2032,76 @@ func monitor_channel(camera: String) -> bool:
 	selector.pressed.emit(); await step(3)
 	return check(c.channel==camera and is_instance_valid(c.camera_feed) and c.Household.camera_online(c.public,camera),"actual live monitor channel: "+camera)
 
+func open_record_print(group: bool,filed: bool) -> bool:
+	var name="StoryArchiveDoor" if group else "StoryArchiveEntrance"
+	var find=func():return c.panel_body.find_child(name,true,false)
+	await step(20); await process_frame
+	var button=find.call()
+	if not check(is_instance_valid(button) and button.still is ImageTexture and button.paired==filed,"phone shows a real JPEG, with a tick only after comparison"): return false
+	await capture_endpoint(name+("-marked" if filed else "-first"))
+	return await opening_click(button,name,find)
+
+static func mouse(root_view,at: Vector2,down: bool):
+	var input=InputEventMouseButton.new()
+	input.position=at; input.global_position=at; input.button_index=MOUSE_BUTTON_LEFT; input.pressed=down
+	root_view.push_input(input,true)
+
+func tape_frame(deck,i: int) -> Vector2:
+	return deck.track.get_global_transform_with_canvas()*Vector2(deck.track.size.x*(i+.5)/deck.images.size(),deck.track.size.y*.5)
+
+func tap_image(deck,px: Vector2):
+	# Pixel coordinates measured on the recorded image, never actor transforms.
+	var frame=deck.image_rect()
+	var at=deck.glass.get_global_transform_with_canvas()*(frame.position+frame.size*px/Vector2(384,216))
+	var motion=InputEventMouseMotion.new(); motion.position=at; motion.global_position=at
+	root.push_input(motion,true)
+	mouse(root,at,true); mouse(root,at,false)
+	await step(4)
+
+func inspect_recording(group: bool) -> bool:
+	var deck=c.five_day.group_visit.replay_deck if group else c.five_day.intrusion.replay_deck
+	var task="camera" if group else "record"
+	var slot="group_visit" if group else "intrusion"
+	var label="porch" if group else "shutter"
+	await process_frame; await process_frame
+	if not check(deck.can_pair and deck.ready_to_mark,"actual recording has two independently selectable positions: "+label): return false
+	key(KEY_SPACE); key(KEY_SPACE,false); await step(4)
+	var at=deck.index; var age=deck.watched
+	await step(95)
+	if not check(not deck.playing and deck.index==at and deck.watched==age,"pause stops evidence time while the house still runs"): return false
+	key(KEY_RIGHT); key(KEY_RIGHT,false); await step(2)
+	if not check(deck.index==at+1 and not c.public.five_day.done.has(task),"arrow advances one still, not the story"): return false
+	await tap_image(deck,Vector2(314,80))
+	if not check(deck.marks.is_empty() and not c.public.five_day.done.has(task),"aiming at an empty wall or courtyard is not evidence"): return false
+	var first=1 if group else 0
+	var second=4 if group else 3
+	key(KEY_R); key(KEY_R,false); await step(4)
+	if not check(deck.playing and deck.index==0,"restart from a missed mark"): return false
+	# Drag the actual filmstrip from the end to the first subject.
+	var start=tape_frame(deck,deck.images.size()-1); var stop=tape_frame(deck,first)
+	mouse(root,start,true)
+	var move=InputEventMouseMotion.new(); move.button_mask=MOUSE_BUTTON_MASK_LEFT
+	move.position=stop; move.global_position=stop; move.relative=stop-start
+	root.push_input(move,true); mouse(root,stop,false); await step(3)
+	if not check(not deck.playing and deck.index==first and not deck.dragging,"dragging back across the strip selects and releases a still"): return false
+	await tap_image(deck,Vector2(217,104) if group else Vector2(172,85))
+	await capture_endpoint(label+"-focus")
+	if not check(deck.marks.size()==1 and not c.public.five_day.done.has(task),"first real hit is a bookmark only"): return false
+	var pos=tape_frame(deck,second); mouse(root,pos,true); mouse(root,pos,false); await step(4)
+	if not check(deck.index==second,"pointer selects a second contact sheet frame"): return false
+	await tap_image(deck,Vector2(143,125) if group else Vector2(204,108))
+	await step(5)
+	await capture_endpoint(label+"-compare")
+	var pair=c.public.five_day.world[slot].get("pair",[])
+	if not check(deck.comparing and deck.credited and c.public.five_day.done.has(task) and pair.size()==2 and deck.watched<1.0,"two visible hits, not passive time, saved the comparison: "+label): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+	if not check(not c.panel.visible,"closing the clip releases ordinary control"): return false
+	if not await phone_app("记录与核验"): return false
+	if not await actual_button("回拨与资料"): return false
+	if not await open_record_print(group,true): return false
+	var again=c.five_day.group_visit.replay_deck if group else c.five_day.intrusion.replay_deck
+	return check(again!=deck and again.comparing and again.marks==pair,"phone archive restores both on-site marks: "+label)
+
 func fourth_day_intrusion_route():
 	if not check(DisplayServer.get_name()!="headless","intrusion replay requires actual rendered capture"): return
 	await step(8*60)
@@ -2043,14 +2116,15 @@ func fourth_day_intrusion_route():
 	if not c.public.five_day.done.has("record"):
 		if not await phone_app("记录与核验"): return
 		if not await actual_button("回拨与资料"): return
-		var garage_offline=not bool(c.public.cameras.get("garage",{}).get("online",true))
-		var archive_action="入口离线 · 回看入口影像" if garage_offline else "回看入口影像"
-		if not await actual_button(archive_action): return
+		if not await open_record_print(false,false): return
 		if not check(c.modal_key=="five_intrusion_replay" and c.five_day.intrusion.textures.size()>=3,"actual entry replay decodes captured optical frames"): return
 		await capture_endpoint("intrusion-entry-replay")
-		await step(ceili(maxf(6,1.5*c.public.five_day.world.intrusion.frames.size())*60)+15)
-		if not await wait_story_fact("D4-03","record"): return
-		if not check(c.public.five_day.done.has("record"),"actual full replay confirmation records entrance damage"): return
+		if OS.get_environment("FLOOR_PROTOCOL_INSPECT_TAPE")=="1":
+			if not await inspect_recording(false): return
+		else:
+			await step(ceili(maxf(6,1.5*c.public.five_day.world.intrusion.frames.size())*60)+15)
+			if not await wait_story_fact("D4-03","record"): return
+			if not check(c.public.five_day.done.has("record"),"actual full replay confirmation records entrance damage"): return
 		await capture_endpoint("intrusion-entry-cut")
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.handbook.page=="monitor" and c.channel.begins_with("room") and c.camera_feed.is_visible_in_tree(),"E moves from the last frame straight to the live bedroom door"): return

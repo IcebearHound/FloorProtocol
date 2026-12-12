@@ -723,7 +723,12 @@ func transact(id: int,action: String,value: String,station: String):
 		else: refuge.door_action(id,value)
 		return
 	if action=="five_intrusion_view":
-		if c.game.players.has(id): intrusion.replay_sessions[id]={"at":float(c.model.data.total_time),"token":c.member_tokens.get(id,"")}
+		var player=c.game.players.get(id)
+		var f=c.model.data.five_day
+		if f.event!="D4-03" or not f.done.has("wake") or f.done.has("record") or station!="phone": return
+		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing or c.phone_power.level_for(id)<=0: return
+		if not f.world.intrusion.inner_broken or f.world.intrusion.frames.size()<3: return
+		intrusion.replay_sessions[id]={"at":float(c.model.data.total_time),"token":c.member_tokens.get(id,""),"station":station}
 		return
 	if action=="five_group_view":
 		var player=c.game.players.get(id)
@@ -804,19 +809,32 @@ func transact(id: int,action: String,value: String,station: String):
 			elif c.game.multiplayer.has_multiplayer_peer(): c._five_intrusion_replay.rpc_id(id)
 			return
 		var replay=intrusion.replay_sessions.get(id,{})
-		if replay.get("token","!")!=c.member_tokens.get(id,"") or float(c.model.data.total_time)-float(replay.get("at",c.model.data.total_time))<maxf(6,1.5*c.model.data.five_day.world.intrusion.frames.size()): c.send_message(id,"先看完入口记录。"); return
+		if not verify_replay(replay,value,who,false): return
 	if event=="D4-01" and task=="camera" and action!="five_group_confirm":
 		if id==c.game.multiplayer.get_unique_id(): group_visit.open_replay()
 		elif c.game.multiplayer.has_multiplayer_peer(): c._five_group_replay.rpc_id(id)
 		return
 	if event=="D4-01" and task=="camera":
 		var replay=group_visit.replay_sessions.get(id,{})
-		if replay.get("token","!")!=c.member_tokens.get(id,"") or replay.get("station","")!=station or float(c.model.data.total_time)-float(replay.get("at",c.model.data.total_time))<maxf(6,1.3*c.model.data.five_day.world.group_visit.frames.size()): return
+		if not verify_replay(replay,value,who,true): return
 	if event=="D3-03" and task=="share": pizza.start(who); return
 	if event=="D3-06" and task=="face": night.begin_face(who); return
 	if event in ["D4-02","D4-04"] and task=="rest": preparation.sleep.start(who); return
 	if event=="D4-01" and task=="open": c.remember_members(); c.model._checkpoint()
 	finish_task(event,task,who)
+
+func verify_replay(session: Dictionary,value: String,who: Dictionary,group: bool) -> bool:
+	if session.get("token","!")!=c.member_tokens.get(int(who.id),"") or session.get("station","")!=who.station: return false
+	var rows=c.model.data.five_day.world["group_visit" if group else "intrusion"].frames
+	if value.count("/")==1:
+		return float(c.model.data.total_time)-float(session.at)>=maxf(6,(1.3 if group else 1.5)*rows.size())
+	if value.count("/")!=2: return false
+	# A pair is a separate, active investigation. A seek, same viewpoint
+	# or pair of arbitrary frame numbers is not evidence.
+	var pair=preload("res://scripts/campaign/optical_evidence.gd").validate(rows,value.get_slice("/",2),group)
+	if pair.is_empty(): return false
+	who["optical_pair"]=pair
+	return true
 
 func finish_task(event: String,task: String,who: Dictionary):
 	var physical_reason=preload("res://scripts/campaign/physical_items.gd").task_guard(self,event,task,int(who.id))
@@ -840,6 +858,8 @@ func settle_rear_photo():
 		publish_finished_task("D3-05","weakness",{"id":0,"station":"back_door"},response)
 
 func publish_finished_task(event: String,task: String,who: Dictionary,response: Dictionary):
+	if who.has("optical_pair"):
+		c.model.data.five_day.world["group_visit" if event=="D4-01" else "intrusion"]["pair"]=who.optical_pair
 	apply_world_effect(event,task,who)
 	var actor=int(who.id)
 	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
