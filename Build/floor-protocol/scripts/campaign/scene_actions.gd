@@ -31,7 +31,7 @@ var cache_time=-1
 func setup(chapter,screen: Control):
 	c=chapter
 	textbox=preload("res://scripts/dialogue/ev_textbox.gd").new(); textbox.name="EvMeshProCampaign"
-	textbox.silent=true; textbox.voiced=false
+	textbox.silent=true; textbox.voiced=false; textbox.field_subtitles=true
 	textbox.position=Vector2(200,575); textbox.size=Vector2(1040,0); textbox.bottom_limit=865; screen.add_child(textbox)
 	speaker=textbox.speaker; subtitle=textbox.body; textbox.hide()
 	textbox.enable_choices(); textbox.choices.confirmed.connect(submit_choice)
@@ -39,7 +39,7 @@ func setup(chapter,screen: Control):
 	screen.move_child(textbox.choices,c.panel.get_index())
 
 func conversation(key: String) -> bool:
-	if c.safe07.enabled() and c.public.stage!="morning" and key in ["register","medical","meal"]: return false
+	if c.safe07.enabled() and key in ["register","medical","meal","alarm"]: return key in ["meal","alarm"] and c.public.stage=="morning"
 	if c.five_day.enabled() and c.five_day.conversation(key): return true
 	key=c.Layout.base_key(key)
 	if c.State.Civic.SALES.has(key) or c.State.Civic.JOBS.values().any(func(j):return j.giver==key): return true
@@ -125,6 +125,7 @@ func input(event: InputEvent) -> bool:
 		if not c.game.pointer.focused: return true
 		if event.is_action_pressed("fullscreen"): return false
 		refresh_choices()
+		if talking=="alarm" and c.safe07.enabled() and c.safe07.fittings.intercom.input(event): return true
 		if textbox.choices.input(event): return true
 		if event is InputEventKey and event.pressed and not event.echo:
 			var key=event.physical_keycode if event.physical_keycode else event.keycode
@@ -313,7 +314,13 @@ func begin(key: String):
 				hidden_nameplates.append(plate); plate.hide()
 	if face.distance_to(camera.global_position)>.1: camera.look_at(face)
 	camera.current=true
+	if key=="alarm" and c.safe07.enabled():
+		c.safe07.fittings.intercom.open(c,camera)
+		return
 	bind_actor()
+	if key=="meal" and c.public.stage=="morning" and c.safe07.enabled():
+		camera.global_position=c.map.to_global(Vector3(-.08,1.78,-3.17))
+		camera.fov=50; camera.look_at(c.map.to_global(Vector3(0,1.216,-5.22)))
 
 func bind_actor():
 	if talking=="shop" and c.day4_shop_service():
@@ -368,6 +375,7 @@ func transcript(entry: Dictionary):
 
 func finish(force: bool=false):
 	if talking.is_empty() or mandatory() and not force: return
+	if talking=="alarm" and is_instance_valid(c.safe07.fittings): c.safe07.fittings.intercom.close()
 	if is_instance_valid(dialogue_actor): dialogue_actor.end_dialogue()
 	dialogue_actor=null
 	for plate in hidden_nameplates:
@@ -517,6 +525,6 @@ func tick():
 	if not c.game.pointer.focused: return
 	refresh_choices()
 	if talking.is_empty(): return
-	if not is_instance_valid(dialogue_actor): bind_actor()
+	if not is_instance_valid(dialogue_actor) and talking not in ["alarm","phone"]: bind_actor()
 	var target=c.targets[talking]
 	if not c.Reach.accessible(c.game.local_player,target): finish()

@@ -781,7 +781,10 @@ func message(text: String,duration: float=7,kind: String=""):
 	elif actions.talking.is_empty(): game.sound.ui_notice(text)
 	if is_instance_valid(notice): notice.text=text
 	notice_kind=kind
-	actions.reply(text,"activity" if kind=="map_pin_rejected" else kind)
+	if kind==SAFE07_RECORD_NOTICE+"morning_list" and actions.talking=="meal":
+		actions.finish()
+	else:
+		actions.reply(text,"activity" if kind=="map_pin_rejected" else kind)
 	notice_time=duration
 
 func heading(text: String):
@@ -936,15 +939,15 @@ func _build_content(key: String):
 		"register", "medical": pass # Ordinary E performs personal work at the physical desks.
 		"meal":
 			if stage=="morning":
-				if public.evidence.has("morning_list"):
-					option("名单再借我看一眼。","morning","list")
-				else:
+				if not public.evidence.has("morning_list"):
 					option("第十三份留着。我在碗底画个圈。","morning","list")
 					option("这份撤掉吧。餐票给我。","morning","withdraw")
 		"sleep": pass # Door E and each assigned bed own the safe rest sequence.
 		"morning_log":
 			if stage=="morning": option("查看陈医生本轮独立门禁记录","morning","log")
-		"alarm": option("我名下多了份饭。陈医生在隔离区，那敲门的是谁？" if public.evidence.has("morning_list") and public.evidence.has("morning_log") else "值守台？我想核对两件事。","morning","alarm")
+		"alarm":
+			if stage=="morning" and public.evidence.has("morning_list") and public.evidence.has("morning_log"):
+				option("碗不是我拿的。请封锁出口。" if public.evidence.has("morning_bowl") else "餐票还在我手上。查一下这个人。","morning","alarm")
 		"monitor": build_monitor()
 		"failure": preload("res://scripts/campaign/checkpoint_view.gd").show_in(self)
 		_:
@@ -1911,7 +1914,7 @@ func create_npc(kind: String):
 			if actor.appearance!=ResidentialCast.SKINS[i]: actor.change_appearance(ResidentialCast.SKINS[i],false)
 		else:
 			actor=load("res://scripts/staff_avatar.gd").new(); map.add_child(actor)
-			actor.build(false,i%4,"cast/psx/Character_25_Doctor" if i==1 else skins[(i*11+7)%skins.size()].key)
+			actor.build(false,i%4,"cast/psx/Character_17_Female_Police" if i==0 else "cast/psx/Character_25_Doctor" if i==1 else skins[(i*11+7)%skins.size()].key)
 		actor.position=Vector3(-7 if i==0 else 7 if i==1 else 0,0,2 if i<2 else -6) if kind=="intake" else State.Jobs.HOMES[i]
 		if kind=="home" and Layout.active(self): actor.position=map.to_local(Layout.resident_home(self,i))
 		actor.rotation.y=0.0 if kind=="intake" else PI
@@ -1966,10 +1969,10 @@ func update_environment():
 		environment.ssao_enabled=RenderingServer.get_current_rendering_method()=="forward_plus"; environment.ssao_radius=.7; environment.ssao_intensity=1.3
 		environment.fog_enabled=true; environment.fog_light_color=Color("243331"); environment.fog_density=.009
 	var safe=public.stage in ["intake","safe_night"]
-	environment.ambient_light_energy=.28 if safe else maxf(.08,.27-float(public.day)*.025)
+	environment.ambient_light_energy=(.128 if public.stage=="intake" else .05 if safe else .081) if map_kind=="intake" else maxf(.08,.27-float(public.day)*.025)
 	game.local_player.camera.environment=environment
 	for n in map.get_children():
-		if n is Light3D: n.light_energy=.65 if safe else maxf(.22,.68-float(public.day)*.055)
+		if n is Light3D and map_kind!="intake": n.light_energy=maxf(.22,.68-float(public.day)*.055)
 		if n.has_meta("resident_index") and map_kind=="home":
 			var index=int(n.get_meta("resident_index"))
 			var five_day_ordinary=State.FiveDay.active(public) and n.get_meta("five_day_ordinary",false)

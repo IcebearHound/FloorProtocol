@@ -63,15 +63,20 @@ func pose(p) -> bool:
 	# Shared beds have close visual poses. Hide nearby sleeping bodies only in
 	# the local first-person sleep shot, where their shoulders clip the lens.
 	if not c.game.local_player.dev_third_person and bed.distance_to(bed_point(c.game.local_player))<1.15: p.avatar.visible=false
-	p.avatar.global_position=p.global_position.lerp(bed+Vector3(.88,0,0),settle)
-	p.avatar.global_basis=Basis(Vector3.UP,PI*.5)*Basis(Vector3.RIGHT,-PI*.5*settle)
+	# At SAFE-07 the pillows are north of the bed centres, unlike the
+	# residential beds. The resting body and the lens use the same axis.
+	var axis=Basis.IDENTITY if scene.has("safe07_points") else Basis(Vector3.UP,PI*.5)
+	p.avatar.global_position=p.global_position.lerp(bed+axis.z*.88,settle)
+	p.avatar.global_basis=axis*Basis(Vector3.RIGHT,-PI*.5*settle)
 	if p.local: p.arm_motion.conceal(); p.lamp.visible=false
 	return true
 func sleep_frame(scene: Dictionary,t: float):
 	c.ui.hide()
 	var p=c.game.local_player; var bed=bed_point(p)
-	var position=bed+Vector3(-.80,.19,0)
-	var target=Transform3D(Basis.looking_at(Vector3(.45,1,0).normalized(),Vector3.RIGHT),position)
+	var axis=Vector3.BACK if scene.has("safe07_points") else Vector3.RIGHT
+	var position=bed+Vector3.UP*.19-axis*.8
+	var up=Vector3.FORWARD if scene.has("safe07_points") else axis
+	var target=Transform3D(Basis.looking_at((Vector3.UP+axis*.45).normalized(),up),position)
 	sleep_camera.cull_mask=1048575 if p.dev_third_person else 1048571
 	if p.dev_third_person:
 		var focus=bed+Vector3.UP*.1; var wanted=bed+Vector3(1.7,1.2,1.2)

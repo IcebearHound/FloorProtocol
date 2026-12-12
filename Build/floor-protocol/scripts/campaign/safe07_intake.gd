@@ -113,6 +113,19 @@ func setup(chapter):
 	map_id=c.map.get_instance_id(); work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); actor_serials.clear()
 	for actor in c.map.get_children():
 		if actor.has_meta("resident_index"): actors[int(actor.get_meta("resident_index"))]=actor
+	# The original Area3Ds mark the bedside aisle, not the furniture.
+	# Keep those anchors; the visible mattress is also a real aim/LOS
+	# surface for this same bed, never a second sleep action.
+	for furniture in c.map.get_children():
+		if furniture.get_meta("asset_key","")!="haunted/bed": continue
+		for i in BED_POINTS.size():
+			if Vector2(furniture.position.x,furniture.position.z).distance_to(Vector2(BED_POINTS[i].x,BED_POINTS[i].z))>.05: continue
+			var target=c.targets[BED_KEYS[i]]
+			for body in furniture.get_children():
+				if body is StaticBody3D:
+					body.set_meta("campaign_target",BED_KEYS[i])
+					target.set_meta("interaction_peers",[target.get_path_to(body)])
+			break
 	if c.game.authority:
 		migrate()
 		c.model.data.safe07.activities={}; c.model.data.safe07.live={}
@@ -325,13 +338,21 @@ func tick(delta: float):
 
 func hint(key: String) -> String:
 	if not enabled(): return ""
-	if c.public.stage=="morning": return "" # Existing second-act investigation owns these targets.
+	if c.public.stage=="morning":
+		match key:
+			"register": return "窗口已关闭"
+			"medical": return "陈医生不在。桌上立着换班牌。"
+			"meal": return "[ E ] 看看剩下的那一份" if not c.public.evidence.has("morning_list") else "[ E ] 找配餐员"
+			"morning_log": return "[ E ] 核对门禁时间" if not c.public.evidence.has("morning_log") else "08:20    陈医生在隔离区"
+			"alarm": return "[ E ] 接听 · 查看录像" if c.public.evidence.has("morning_log") and c.public.evidence.has("morning_list") else "[ E ] 接通值守台"
+		return ""
 	if key not in ["register","medical","meal","safe_meal_table"] and key not in BED_KEYS: return ""
 	var id=c.game.multiplayer.get_unique_id()
 	var row=live_row(id)
 	if row.is_empty(): return "等候分配床位"
 	var activity=c.public.safe07.get("activities",{}).get(str(id),{})
-	if not activity.is_empty() and activity.station==key: return "正在办理 · 请留在这里"
+	if not activity.is_empty() and activity.station==key:
+		return {"register":"签下登记号…","medical":"伸出手臂…","take":"接过热饭…","eat":"热气扑在脸上。"}[activity.action]
 	if key!="register" and not row.get("register",false): return "先到接待台登记"
 	if key not in ["register","medical"] and not row.get("medical",false): return "先到医务台找陈医生"
 	if key=="register": return "[ E ] 核对清单并签名" if not row.get("register",false) else "登记副联已收好"
@@ -360,7 +381,10 @@ func bowl() -> Node3D:
 	return root
 
 func visuals(_delta: float):
-	if is_instance_valid(fittings): fittings.sync(c.public)
+	if is_instance_valid(fittings):
+		fittings.sync(c.public)
+		fittings.ward.sync(c)
+		fittings.intercom.sync(c)
 	var live=c.public.get("safe07",{}).get("live",{}); var active_work=c.public.get("safe07",{}).get("activities",{})
 	var taken=live.values().filter(func(row):return row.get("meal_taken",false)).size()
 	# The particular serving moved by the attendant becomes this player's
@@ -379,6 +403,7 @@ func visuals(_delta: float):
 			serving_bowls[slot].position=rack_position(slot)
 			if c.public.stage=="morning":
 				var facts=c.public.evidence
+				if slot==0: serving_bowls[slot].position=Vector3(-.242,1.004,-4.821)
 				serving_bowls[slot].visible=slot==0 and not facts.has("morning_stub") and not (facts.has("morning_bowl") and facts.has("morning_log"))
 			else: serving_bowls[slot].visible=slot>=taken
 	for id in bowls.keys():
@@ -398,7 +423,7 @@ func visuals(_delta: float):
 			var approach=p.global_position-c.map.to_global(Vector3(0,0,-3.1)); approach.y=0
 			at=c.map.to_global(Vector3(0,.96,-3.1))+approach.normalized()*.5
 		bowls[id].global_position=at; bowls[id].visible=not p.downed and not p.hidden
-	var medical_active=false; var meal_active=false
+	var registering=false; var medical_active=false; var meal_active=false
 	for id in active_work:
 		var task=active_work[id]
 		if task.action=="eat":
@@ -412,7 +437,10 @@ func visuals(_delta: float):
 			actor.play_action("inspect" if index==1 else "offer",DURATIONS[task.action])
 		if not is_instance_valid(counters): continue
 		var age=maxf(0,float(c.public.total_time)-float(task.started))
-		if index==1:
+		if index==0:
+			registering=true
+			counters.sign(actor,fittings.ward.form,age,DURATIONS.register)
+		elif index==1:
 			medical_active=true
 			var f=c.public.get("five_day",{})
 			var patient=token(int(id)) if c.game.authority else str(f.get("world",{}).get("evacuation",{}).get("live",{}).get(id,""))
@@ -424,8 +452,10 @@ func visuals(_delta: float):
 			pending_serving={"peer":int(id),"slot":taken}
 			counters.serve(actor,serving_bowls[taken],rack_position(taken),age,DURATIONS.take)
 	if is_instance_valid(counters):
+		if not registering: counters.idle(0,actors.get(0))
 		if not medical_active: counters.idle(1,actors.get(1))
-		if not meal_active: counters.idle(2,actors.get(2))
+		if c.public.stage=="morning": counters.breakfast(actors.get(2))
+		elif not meal_active: counters.idle(2,actors.get(2))
 
 func rack_position(slot: int) -> Vector3:
 	# Inner first, then outer; all eight fit the same service counter while

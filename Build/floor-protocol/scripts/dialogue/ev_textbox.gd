@@ -25,9 +25,47 @@ var reply_height=0.
 var veil: GradientTexture2D
 var card: StyleBox
 var nameplate: StyleBox
+var field_subtitles=false
+var feather: GradientTexture2D
+var band_width=0.
+var mast: HBoxContainer
+
+# Walking subtitles share the same line, reveal clock and skip target as a
+# conversation. Keep history, name bubbles and optical replays independent.
+func subtitle_style(live: bool):
+	var rows=mast.get_parent()
+	rows.add_theme_constant_override("separation",5 if live else 1)
+	mast.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN if live else Control.SIZE_SHRINK_CENTER
+	speaker.add_theme_font_size_override("font_size",22 if live else 19)
+	speaker.add_theme_color_override("font_color",Color("ffc388"))
+	body.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if live else HORIZONTAL_ALIGNMENT_CENTER
+	body.add_theme_font_size_override("normal_font_size",25)
+	var paper=StyleBoxEmpty.new()
+	paper.content_margin_top=8; paper.content_margin_bottom=12
+	paper.content_margin_left=18 if live else 28; paper.content_margin_right=0 if live else 28
+	add_theme_stylebox_override("panel",paper)
+	if not feather:
+		feather=GradientTexture2D.new()
+		feather.fill_to=Vector2(1,0); feather.gradient=Gradient.new()
+		feather.gradient.offsets=PackedFloat32Array([0,.16,.5,.84,1])
+		var dark=Color("080b0ddb")
+		feather.gradient.colors=PackedColorArray([Color("080b0d00"),dark,Color("080b0de6"),dark,Color("080b0d00")])
+		for label in [speaker,hints]:
+			label.add_theme_constant_override("outline_size",3)
+			label.add_theme_color_override("font_outline_color",Color("08090ac0"))
+		body.add_theme_constant_override("outline_size",4)
+		body.add_theme_color_override("font_outline_color",Color("08090ab0"))
+	queue_redraw()
+
+func measure_band():
+	band_width=380.
+	for line in source_text.split("\n"):
+		var span=body.get_theme_font("normal_font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x
+		band_width=maxf(band_width,span+56.)
+	queue_redraw()
 
 # Give only a live exchange the lower edge of the frame. The same node
-# returns to a compact, opaque subtitle during exploration and camera feeds.
+# returns to a short subtitle during exploration and camera feeds.
 func stage_replies(height: float):
 	if reply_height==height: return
 	reply_height=height
@@ -45,10 +83,18 @@ func stage_replies(height: float):
 	speaker.get_parent().add_theme_stylebox_override("panel",StyleBoxEmpty.new() if live else nameplate)
 	speaker.add_theme_color_override("font_color",Color("ffc388") if live else Color("292326"))
 	body.add_theme_font_size_override("normal_font_size",25 if live else 22)
+	if field_subtitles: subtitle_style(live)
 	facts.add_theme_color_override("font_color",Color("d1c6b8") if live else Color("f1ede6"))
 	queue_redraw()
 
 func _draw():
+	if field_subtitles and reply_height<=0 and feather:
+		var span=minf(size.x,maxf(band_width,mast.size.x+32))
+		var fade=minf(132,size.x*.13)
+		if bottom_limit==0: fade=0
+		var w=minf(size.x,span)+fade*2
+		draw_texture_rect(feather,Rect2((size.x-w)*.5,0,w,size.y),false)
+		return
 	if reply_height<=0 or not veil: return
 	var extent=get_parent().size if get_parent() is Control else Vector2(1440,900)
 	var height=maxf(reply_height,size.y)+191
@@ -79,6 +125,14 @@ func _ready():
 		var fx=preload("res://scripts/dialogue/ev_text_effect.gd").new(); fx.bbcode="ev_"+effect; fx.kind=effect; body.install_effect(fx)
 	facts=Label.new(); facts.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; facts.add_theme_font_size_override("font_size",16); rows.add_child(facts)
 	hints=Label.new(); hints.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; hints.add_theme_font_size_override("font_size",15); hints.add_theme_color_override("font_color",Color("#c6bfba")); rows.add_child(hints)
+	if field_subtitles:
+		mast=HBoxContainer.new(); mast.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		mast.add_theme_constant_override("separation",22); rows.add_child(mast); rows.move_child(mast,0)
+		badge.reparent(mast); badge.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		hints.reparent(mast); hints.autowrap_mode=TextServer.AUTOWRAP_OFF
+		hints.add_theme_color_override("font_color",Color("bcb9ae"))
+		body.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
+		subtitle_style(false)
 	voice=AudioStreamPlayer.new(); voice.bus="Voice"; voice.stream=BLIP; voice.volume_db=-29; add_child(voice)
 	if voiced:
 		qwen_voice=preload("res://scripts/dialogue/qwen_voice.gd").new(); add_child(qwen_voice)
@@ -115,6 +169,7 @@ func present(name_tag: String,value: String,token: String="",animate: bool=true,
 	if source_text==value and identity==token: return
 	voice.stop()
 	source_text=value; identity=token; elapsed=0; last_blip=-1; reveal=animate
+	if field_subtitles: measure_band()
 	var formatted=escaped(value)
 	# Only explicitly authored lines may opt into EvMeshPro animation tags.
 	if trusted_styles:
@@ -143,7 +198,9 @@ func _process(delta):
 		# but the previous explicit height otherwise survives. Keep the authored
 		# width and current font's minimum, rather than resetting both dimensions.
 		size.y=get_combined_minimum_size().y
-		position.y=bottom_limit-size.y if reply_height>0 else minf(575,bottom_limit-size.y)
+		if reply_height>0: position.y=bottom_limit-size.y
+		elif field_subtitles: position.y=minf(739,bottom_limit)-size.y
+		else: position.y=minf(575,bottom_limit-size.y)
 	if not is_visible_in_tree() or not reveal: return
 	elapsed+=delta
 	var speech_length=qwen_voice.duration() if is_instance_valid(qwen_voice) else 0.0

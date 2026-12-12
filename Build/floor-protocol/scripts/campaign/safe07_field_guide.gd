@@ -23,7 +23,7 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 		var facts=view.get("evidence",{})
 		if not facts.has("morning_list"): return point("meal","配餐台","到配餐台核对今早的早餐名单")
 		if not facts.has("morning_log"): return point("morning_log","东侧医务门禁","查看陈医生的独立门禁记录")
-		return point("alarm","入口值守台","到值守电话报告两份记录的出入")
+		return point("alarm","入口值守台","值守台传来一段录像。去入口接听")
 	if view.stage=="safe_night" and view.get("sleep_scene",{}).has("safe07_points"):
 		return point("","寝室","今夜门禁已锁，安心睡一觉")
 	var safe=view.get("safe07",{})
@@ -45,7 +45,7 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 	var opened=view.get("flags",{}).get(door+"_open",false)
 	if inside and opened: return point(door,room,"从里面关好%s的门"%room)
 	if not inside: return point(door,room,"进入%s，你的床位是 %02d 号"%[room,bed+1])
-	return point(Intake.BED_KEYS[bed],label,"在 %02d 号床边按 E 休息"%(bed+1))
+	return point(Intake.BED_KEYS[bed],label,"找亮着黄灯的 %02d 号床，按 E 休息"%(bed+1))
 
 static func task_page(apps):
 	var c=apps.c; var current=c.safe_guidance()

@@ -323,8 +323,8 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		elif value=="log": fact("morning_log","独立医务门禁记录","08:20 陈医生正在隔离区内签入，与寝区门外的自我介绍冲突。")
 		elif value=="alarm":
 			if not has_fact("morning_list") or not has_fact("morning_log"): return "先核对早餐名单与独立医务门禁。"
-			if has_fact("morning_bowl"): fact("morning_return","值守台 · 失物登记","我没离开过门禁台。值守员却说，他看着我端走了那碗饭。")
-			elif has_fact("morning_stub"): fact("morning_return","值守台 · 餐票存根","值守员说那半张餐票刚刚有人拿来领过饭。可它还夹在我的登记副联里。")
+			if has_fact("morning_bowl"): fact("morning_return","值守台 · 失物登记","08:20，我还在寝室。值守台的录像里，我已经端走了画着圈的碗。")
+			elif has_fact("morning_stub"): fact("morning_return","值守台 · 餐票存根","值守台把录像发了过来。08:20，有人拿着我的餐票。可它还夹在我的登记副联里。")
 			transition("facility"); return "收到，名单和门禁记录我都看到了。隔离区的锁已经失效，我们正组织撤离。请帮忙恢复供电，核清要走的人。你们的东西还在 B-07。"
 		return SAFE07_TRANSCRIBED
 	return "现在还不能这样做。"

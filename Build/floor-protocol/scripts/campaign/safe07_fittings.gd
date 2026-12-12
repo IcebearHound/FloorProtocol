@@ -9,6 +9,8 @@ const EDGE="b3ac97"
 var levers={}
 var display: Label3D
 var breakfast: Label3D
+var intercom
+var ward
 var last_state=[]
 var mats={}
 
@@ -74,11 +76,10 @@ func install(c):
 	slab(ledger,Vector3(0,.39,.023),Vector3(3.69,.04,.005),"d69666",true)
 	ink(ledger,Vector3(0,.155,.031),"03       /       集 中 配 餐",.167)
 	breakfast=ink(ledger,Vector3(0,-.163,.031),"晚餐     ·     本批 12 份",.15,MINT)
-	var phone=group(self,Vector3(0,1.36,7.12),PI)
-	slab(phone,Vector3.ZERO,Vector3(.59,.82,.06),PLATE)
-	ink(phone,Vector3(0,.31,.033),"值 守 直 线",.075)
-	slab(phone,Vector3(0,.218,.04),Vector3(.36,.014,.004),MINT,true)
-	slab(phone,Vector3(0,-.276,.13),Vector3(.55,.047,.313),EDGE)
+	intercom=preload("res://scripts/campaign/safe07_intercom.gd").new()
+	add_child(intercom); intercom.install(self,c)
+	ward=preload("res://scripts/campaign/safe07_shift.gd").new()
+	add_child(ward); ward.build(self,c)
 	sync(c.public)
 
 func sync(view: Dictionary):

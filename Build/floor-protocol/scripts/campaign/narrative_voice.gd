@@ -69,6 +69,8 @@ static func greeting(key: String,_view: Dictionary) -> String:
 		if key=="alarm":
 			if facts.has("morning_bowl") and facts.has("morning_log"): return "那只画了圈的碗？刚才不是你自己端走的吗？"
 			if facts.has("morning_stub") and facts.has("morning_log"): return "餐票在你手里？可刚才已经有人拿它换过饭了。"
+			if not facts.has("morning_list"): return "有人又刷了一次你的号。去配餐口问一声，你领过几份？"
+			return "敲门的说他是陈医生？你去东边门禁上查查，他几点刷的卡。"
 	if key.begins_with("neighbor_"):
 		var index=int(key.trim_prefix("neighbor_"))
 		if index>=0 and index<RESIDENTS.size(): return RESIDENTS[index].greet

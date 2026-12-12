@@ -2931,6 +2931,12 @@ func safe_intake_route():
 	if not await walk_line("original side of personally assigned SAFE-07 bed",c.map.to_global(bedside)): return
 	await aim(target)
 	if not check(c.aim()==bed_key and safe.inside_room(p,bed) and safe.door_closed(door) and c.Reach.accessible(p,target,1.75),"normal ray reaches personal SAFE-07 bed behind the actually closed door"): return
+	var lights=safe.fittings.ward.bedside
+	if not check(lights.filter(func(l):return l.is_visible_in_tree())==[lights[bed]],"only the assigned bed is lit"): return
+	if not check(safe.BED_KEYS.all(func(k):return c.targets[k].has_meta("interaction_peers") and c.targets[k].get_node(c.targets[k].get_meta("interaction_peers")[0]).get_meta("campaign_target")==k),"all eight mattresses map back to their own original aisle targets"): return
+	await aim(lights[bed])
+	if not check(c.aim()==bed_key,"aiming at the lit bed rather than the floor can start rest"): return
+	await capture_endpoint("safe07-own-bed")
 	key(KEY_E); key(KEY_E,false)
 	for frame in 90:
 		if c.public.stage=="safe_night" and c.life_view.sleeping: break
@@ -2947,6 +2953,14 @@ func safe_intake_route():
 	var sleep_observation=await safe07_observe("safe07-safe-night","sleep",id,token)
 	if not sleep_observation.observation_valid: return
 	safe07_evidence["safe_night"]=sleep_observation
+	for frame in 90:
+		if float(c.model.data.total_time)-float(scene.started)>=2.55: break
+		await step()
+	if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
+	var lens=c.map.to_local(c.life_view.sleep_camera.global_position)-safe.BED_POINTS[bed]
+	print("REST_FRAME lens=",lens," position=",p.avatar.global_position-point," axis=",p.avatar.global_basis.y," top_level=",p.avatar.top_level)
+	if not check(absf(lens.x)<.035 and lens.z<-.73 and lens.y>.13 and -c.life_view.sleep_camera.global_basis.z.z>.3,"sleeping view stays above this pillow and looks along the mattress"): return
+	if not check(p.avatar.top_level and p.avatar.global_basis.y.dot(Vector3.FORWARD)>.96 and (p.avatar.global_position-point).distance_to(Vector3.BACK*.88)<.035,"resting rig lies lengthwise rather than into the aisle"): return
 	for frame in 600:
 		if c.public.stage=="morning" and not c.life_view.sleeping: break
 		await step()
@@ -2966,6 +2980,37 @@ func safe_intake_route():
 	# Top-level run() now reaches morning and keeps its ordinary pause-menu save
 	# and endpoint screenshot. Do not invoke save_checkpoint() while sleeping.
 
+func check_watch_tape() -> bool:
+	var receiver=c.safe07.fittings.intercom
+	var tape=receiver.tape
+	if not check(is_instance_valid(tape) and tape.own_world_3d and tape.get_world_3d()!=p.get_world_3d(),"counterfeit image is isolated from the physical room"): return false
+	if not check(tape.double.appearance==p.avatar.appearance and not tape.double.is_in_group("dialogue_actors") and tape.left==c.public.evidence.has("morning_bowl"),"local double wears my outfit and carries only the committed serving or ticket"): return false
+	for i in 450:
+		if not tape.rolling: break
+		await step()
+	if not check(tape.frame==tape.LAST and not tape.rolling,"tape reaches the close-up and freezes without filing a report"): return false
+	await step(6)
+	await capture_endpoint("safe07-freeze")
+	key(KEY_LEFT); key(KEY_LEFT,false)
+	if not check(tape.frame==tape.LAST-1 and not tape.rolling,"left arrow moves one frame"): return false
+	key(KEY_RIGHT); key(KEY_RIGHT,false)
+	if not check(tape.frame==tape.LAST,"right arrow returns to stopped frame"): return false
+	var lens=c.actions.camera
+	var click=InputEventMouseButton.new(); click.button_index=MOUSE_BUTTON_LEFT; click.pressed=true
+	click.position=lens.unproject_position(receiver.glass.global_position); game._input(click)
+	if not check(tape.frame in [23,24] and receiver.dragging,"click on the physical glass seeks to the right frame"): return false
+	var motion=InputEventMouseMotion.new()
+	motion.position=lens.unproject_position(receiver.glass.to_global(Vector3(-.39,0,0))); game._input(motion)
+	click.pressed=false; click.position=motion.position; game._input(click)
+	if not check(tape.frame<8 and not receiver.dragging and c.actions.talking=="alarm","dragging the on-screen tape neither answers nor sticks"): return false
+	await step(5); await capture_endpoint("safe07-rewind")
+	key(KEY_R); key(KEY_R,false)
+	if not check(tape.rolling and tape.frame==0,"R resumes from the first frame"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
+	if not check(not is_instance_valid(tape) and c.public.stage=="morning" and not c.public.evidence.has("morning_return") and not game.ui_block and p.camera.current,"leaving the tape releases the camera, world, and pointer without reporting"): return false
+	key(KEY_E); key(KEY_E,false); await step(6)
+	return check(c.actions.talking=="alarm" and is_instance_valid(receiver.tape),"new call after leaving can file the report")
+
 func morning_conversation(station: String,choice: String) -> bool:
 	await aim(c.targets[station])
 	if not check(c.aim()==station,"standing interaction target="+station+" observed="+c.aim()): return false
@@ -2978,6 +3023,8 @@ func morning_conversation(station: String,choice: String) -> bool:
 	if not check(index>=0,"morning response available: "+choice): return false
 	key(KEY_SPACE); key(KEY_SPACE,false); await step(4)
 	await capture_endpoint("safe07-"+station)
+	if station=="alarm" and not await check_watch_tape(): return false
+	if station=="meal" and not check(c.safe07.fittings.ward.ticket.is_visible_in_tree() and c.safe07.fittings.ward.original_number.text.contains(str(c.public.code)),"matching registration number and ticket appear before the decision"): return false
 	for i in rows.size():
 		if c.actions.textbox.choices.selected==index: break
 		key(KEY_DOWN); key(KEY_DOWN,false)
@@ -3000,12 +3047,15 @@ func morning_to_facility():
 		if not await walk_line("morning counter",c.map.to_global(Vector3(0,0,-2.1))): return
 		if not check(safe.serving_bowls[0].visible,"the extra breakfast is still on the rack"): return
 		var choice="withdraw" if OS.get_environment("FLOOR_PROTOCOL_BREAKFAST")=="withdraw" else "list"
+		if not check(not safe.actors[1].is_visible_in_tree() and not safe.actors[0].is_visible_in_tree() and not c.actions.conversation("medical"),"no overnight doctor or clerk visible or able to greet players from a closed desk"): return
 		if not await morning_conversation("meal",choice): return
 		if not check(c.public.evidence.has("morning_list") and safe.serving_bowls[0].visible==(choice=="list"),"chosen meal and visible serving agree"): return
 		if not await walk_line("return to lobby",c.map.to_global(Vector3(0,0,-1))): return
 	if not c.public.evidence.has("morning_log"):
 		var reader=c.map.to_local(c.targets.morning_log.global_position); reader.y=0; reader.z=-.72
 		if not await safe07_walk_anchor("read independent door log",reader): return
+		await aim(c.targets.medical)
+		await capture_endpoint("safe07-off-duty")
 		await aim(c.targets.morning_log)
 		await capture_endpoint("safe07-reader")
 		if not check(c.aim()=="morning_log","reader has its own interaction, not "+c.aim()): return

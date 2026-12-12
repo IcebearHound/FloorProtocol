@@ -71,7 +71,7 @@ var report={}
 var medical_key=""
 
 func setup(actors: Dictionary):
-	for index in [1,2]:
+	for index in [0,1,2]:
 		var actor=actors.get(index)
 		if not is_instance_valid(actor): continue
 		base[index]=actor.position
@@ -110,6 +110,29 @@ func make_chart():
 	mesh_box(chart,Vector3(.10,.008,.023),Vector3(0,.016,-.155),Color("b0a895"))
 	chart_title=ink(chart,Vector3(0,.017,-.125),.00127)
 	chart_data=ink(chart,Vector3(0,.017,.011),.00094)
+
+func sign(actor,form: Node3D,age: float,duration: float):
+	var hands=poses.get(0)
+	if not is_instance_valid(hands): return
+	var t=clampf(age/duration,0,1)
+	var forward=smoothstep(0,.26,t)*(1.-smoothstep(.72,.97,t))
+	actor.position=base[0]+Vector3(0,0,.41*forward)
+	var reach=form.to_global(Vector3(.054,.052,-.133))
+	var release=actor.to_global(Vector3(.178,1.186,.366))
+	hands.show_hands({
+		"left":release.lerp(reach,forward),
+		"right":actor.to_global(Vector3(-.22,1.027,.266))
+	},.29*forward)
+
+func breakfast(actor):
+	var hands=poses.get(2)
+	if not is_instance_valid(hands) or not is_instance_valid(actor): return
+	actor.position=base[2]+Vector3(.054,0,.388)
+	var indicating=1.0 if actor.dialogue_active else .0
+	hands.show_hands({
+		"left":to_global(Vector3(.263,1.019+.205*indicating,-5.251+.066*indicating)),
+		"right":to_global(Vector3(-.136,1.014,-5.277))
+	},.093*indicating,.184*indicating)
 
 func mark_medical(doctor,receiver,record: Dictionary,age: float,duration: float):
 	# Set the chart on the actor's side of the real workbench. One hand keeps
@@ -183,7 +206,7 @@ func idle(index: int,actor):
 	if index==1:
 		if is_instance_valid(chart): chart.hide()
 		report.erase("medical")
-	else: report.erase("take")
+	elif index==2: report.erase("take")
 
 # The existing CC0 inventory curry supplies only the food pixels. The bowl
 # remains the original world mesh and moves through the same one-portion path.

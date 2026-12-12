@@ -113,8 +113,8 @@ func play(entry: Dictionary):
 		if c.actions.transcript_until>0: c.actions.transcript_until=caption_until
 		var box=c.actions.textbox
 		if is_instance_valid(box) and box.is_visible_in_tree() and str(box.identity)==str(entry.id):
-			if not box.hints.text.contains("Backspace"):
-				box.hints.text+=(" · " if not box.hints.text.is_empty() else "")+"Backspace 跳过对白"; box.hints.show()
+			if not box.hints.text.contains("退格"):
+				box.hints.text+=(" · " if not box.hints.text.is_empty() else "")+"退格  跳过"; box.hints.show()
 			c.services.notifications.services=c.services
 			c.services.notifications.dialogue_started(entry)
 	var origin=Origin.resolve(c,entry) if explicit else {}

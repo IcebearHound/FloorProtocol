@@ -180,6 +180,10 @@ func _process(delta):
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.night.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.pizza.pose(self): return
+	# The sleep shot temporarily parents the avatar to world space. The
+	# downed-body offset below is local: zero would send a sleeper to (0,0,0)
+	# between every physics update and the next rendered frame.
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.life_view.pose(self): return
 	update_avatar_shadows()
 	down_blend=move_toward(down_blend,1.0 if downed else 0.0,delta*2.5)
 	var avatar_rotation=avatar.rotation; avatar_rotation.z=PI*.5*smoothstep(0,1,down_blend)
