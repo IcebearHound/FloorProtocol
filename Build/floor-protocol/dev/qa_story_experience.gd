@@ -1,0 +1,159 @@
+extends SceneTree
+## Isolated rule/presentation fixture; no production save or desktop input.
+const State=preload("res://scripts/campaign/campaign_state.gd")
+const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Experience=preload("res://scripts/campaign/five_day_experience.gd")
+const Receipt=preload("res://scripts/campaign/story_milestones.gd")
+const Chapter=preload("res://scripts/campaign/chapter_director.gd")
+const FX=preload("res://scripts/campaign/horror_presentation.gd")
+const Sound=preload("res://scripts/sound.gd")
+var checks=[]
+var failures=[]
+var output="user://experience-qa"
+class Runtime extends Node:
+	var ui_block=false
+	var local_player: Node3D
+func _initialize(): call_deferred("run")
+func check(ok: bool,detail: String):
+	checks.append({"pass":ok,"detail":detail})
+	if not ok: failures.append(detail); push_error(detail)
+func view(event: String) -> Dictionary:
+	var model=State.new(); model.begin(261025); Rules.enter(model,event)
+	return model.public_view()
+func run():
+	for arg in OS.get_cmdline_user_args():
+		if arg.begins_with("--qa-output="): output=arg.trim_prefix("--qa-output=")
+	DirAccess.make_dir_recursive_absolute(output)
+	check(Rules.catalog().size()==28,"all current authored events present")
+	for id in Rules.catalog():
+		var data=view(id); var before=data.duplicate(true)
+		var p=Experience.progress(data); var mood=Experience.pacing(data)
+		check(p.total>0 and p.done==0 and p.ratio==0,"new event has unfinished milestones: "+id)
+		check(mood.tension>=0 and mood.tension<=1 and mood.db<=-26,"bounded atmosphere: "+id)
+		check(FX.profile(true,data,{}).tension==mood.tension and Sound.chapter_music(data).track==mood.track,"audio and visual pacing agree: "+id)
+		check(data==before,"presentation cannot change story truth: "+id)
+		for task in Rules.current(data).tasks:
+			if task.has("group") and not data.five_day.branches.has(task.group): data.five_day.branches[task.group]=task.id
+		for task in Rules.current(data).tasks:
+			if Rules.applicable(data,task): data.five_day.done[task.id]=true
+		p=Experience.progress(data)
+		check(p.done==p.total and p.ratio==1,"completed event fills current-route progress: "+id)
+	# Every exclusive choice counts once; no unreachable alternatives remain.
+	for id in Rules.catalog():
+		for choice in Rules.catalog()[id].tasks:
+			if not choice.has("group"): continue
+			var data=view(id); data.five_day.branches[choice.group]=choice.id
+			for task in Rules.current(data).tasks:
+				if Rules.applicable(data,task): data.five_day.done[task.id]=true
+			var p=Experience.progress(data)
+			check(p.done==p.total and p.ratio==1,"branch has no impossible progress: "+id+"/"+choice.id)
+	var calm=view("D1-02"); var hidden=calm.duplicate(true)
+	hidden.five_day.world={"actors":{"aunt":{"chasing":true,"impostor":true,"position":[0,0,0]}}}
+	check(Experience.pacing(calm)==Experience.pacing(hidden),"hidden actor data cannot change music or screen FX")
+	for spec in [["D1-02","enter","escape"],["D1-03","open","isolate"],["D2-01","open","escape"],["D2-04","light","escape"],["D4-01","open","escape"],["D5-05","descend","back"]]:
+		var data=view(spec[0]); data.five_day.done[spec[1]]=true
+		check(Experience.pacing(data).cue=="story_danger","committed danger escalates: "+spec[0])
+		data.five_day.done[spec[2]]=true
+		check(Experience.pacing(data).tension<.2 and Sound.chapter_music(data).track=="exploration","escape creates relief: "+spec[0])
+		data.five_day.failed=true
+		check(Experience.pacing(data).track!="tense","failed state ends danger music: "+spec[0])
+	check(Experience.pacing(view("D3-03")).tension<Experience.pacing(view("D3-04")).tension,"meal gives contrast to retreat")
+	check(Experience.pacing(view("D5-07")).tension<.2,"bedside care gives a quiet valley")
+	var data=view("D1-01"); var receipt=Receipt.new()
+	check(receipt.tick(data,.1,true)=="","initial load is silent")
+	data.five_day.done.wifi_check=true
+	check(receipt.tick(data,.1,true).contains("Wi-Fi"),"first physical milestone gets immediate receipt")
+	for i in 60: receipt.tick(data,.1,true)
+	check(receipt.tick(data,.1,true)=="","duplicate snapshots cannot renew receipts")
+	data.five_day.done.data_pack=true; receipt.tick(data,.1,false)
+	check(receipt.tick(data,6,true)=="","hidden UI receipts expire rather than replay later")
+	data.five_day.done.repair_sms=true; data.five_day.done.ask=true
+	check(receipt.tick(data,.1,true).contains("2 项"),"same-frame completions coalesce")
+	data.five_day.done.erase("ask")
+	check(receipt.tick(data,.1,true)=="","rollback clears stale completion")
+	data.five_day.history.append("D1-01"); data.five_day.event="D1-02"; data.five_day.done={}
+	check(receipt.tick(data,.1,true).contains("周师傅修网络"),"confirmed transition acknowledges completed event")
+	receipt.reset()
+	check(receipt.tick(data,.1,true)=="","resume rebaselines without rewards")
+	data.seed+=1; data.five_day.done.sms=true
+	check(receipt.tick(data,.1,true)=="","new session cannot inherit completion receipt")
+	data.five_day.elapsed=10; data.five_day.done.parcel=true; receipt.tick(data,.1,true)
+	data.five_day.elapsed=0
+	check(receipt.tick(data,.1,true)=="","restored story time clears stale receipt")
+	data=view("D1-01"); receipt.reset(); receipt.tick(data,0,true)
+	# Finish through the production rule owner and real personal wallet transaction.
+	# The explicit local receipt context is a fixture, not a boot/RPC acceptance.
+	var model=State.new(); model.begin(261025)
+	for task in ["wifi_check","data_pack","repair_sms","ask","slip","callback","admit","pliers"]: model.data.five_day.done[task]=true
+	var operator_token="qa-story-experience-operator".sha256_text()
+	var observer_token="qa-story-experience-observer".sha256_text()
+	var operator_before=Accounts.ensure(model.data,operator_token).duplicate(true)
+	var observer_before=Accounts.ensure(model.data,observer_token).duplicate(true)
+	model.local_wallet_token=observer_token
+	var public_before=model.public_view()
+	var wallet_context={"generation":1,"identity":operator_token,"baseline_id":int(operator_before.serial),"latest_id":int(operator_before.serial),"wallet":operator_before}
+	receipt.tick(public_before,0,true,wallet_context)
+	model.begin_wallet(operator_token)
+	var result=Rules.act(model,"D1-01","network",{"id":2,"station":"phone"})
+	model.end_wallet()
+	var operator_after=Accounts.ensure(model.data,operator_token).duplicate(true)
+	wallet_context.latest_id=int(operator_after.serial); wallet_context.wallet=operator_after
+	var public_after=model.public_view()
+	check(result.ok and receipt.tick(public_after,.1,true,wallet_context).contains("个人入账 +¥20.00"),"actual network task acknowledges exactly the personally granted money")
+	check(int(operator_after.cents)==int(operator_before.cents)+2000 and int(operator_after.serial)==int(operator_before.serial)+1 and operator_after.ledger.size()==operator_before.ledger.size()+1 and int(operator_after.ledger[0].delta)==2000,"network completion credits exactly one real personal ledger entry")
+	check(Accounts.ensure(model.data,observer_token)==observer_before and public_after.funds==public_before.funds,"uninvolved wallet and its public funds stay unchanged by the operator reward")
+	check(receipt.tick(public_after,6,true,wallet_context)=="","personal money receipt cannot repeat from the same account snapshot")
+	model.begin_wallet(operator_token)
+	var repeated=Rules.act(model,"D1-01","network",{"id":2,"station":"phone"})
+	model.end_wallet()
+	check(not repeated.ok and Accounts.ensure(model.data,operator_token)==operator_after and Accounts.ensure(model.data,observer_token)==observer_before,"duplicate network request cannot credit either account again")
+	data=view("D1-05"); receipt.reset(); receipt.tick(data,0,true)
+	data.five_day.done.paper_map=true; data.five_day.items.paper_map=true
+	check(receipt.tick(data,.1,true).contains("\n纸质地图"),"new usable tool has a tangible unlock receipt")
+	data=view("D1-05"); receipt.reset(); receipt.tick(data,0,true)
+	data.five_day.done.flashlight=true
+	check(not receipt.tick(data,.1,true).contains("+1"),"already-owned tool does not invent a second reward")
+	data=view("D3-03"); receipt.reset(); receipt.tick(data,0,true)
+	data.five_day.done.pack=true; data.supplies.pizza=4
+	check(receipt.tick(data,.1,true).contains("留餐 +4"),"actual consumable gain is visible without granting extras")
+	# Exercise production widgets without building or copying the full world.
+	var runtime=Runtime.new(); root.add_child(runtime)
+	var chapter=Chapter.new(); chapter.game=runtime; chapter.public=view("D1-01")
+	var screen=Control.new(); screen.size=Vector2(1440,900); root.add_child(screen)
+	screen.theme=load("res://assets/ui/bloodlines/theme.tres")
+	chapter.panel=PanelContainer.new(); chapter.panel.hide()
+	chapter.build_objective_hud(screen); chapter.refresh_objective_hud()
+	check(not chapter.task_progress.visible and not chapter.task_progress_bar.visible,"unseen story steps have no completion meter")
+	chapter.public.five_day.done.wifi_check=true; chapter.refresh_objective_hud(.1)
+	check(chapter.milestone_receipt.visible and not chapter.task_progress_bar.visible,"first confirmed action produces a receipt without spoiling later choices")
+	chapter.public=view("D4-04")
+	var f=chapter.public.five_day
+	for id in ["fixed","clear","bot","handoff","outside","distance","signal","close"]: f.done[id]=true
+	chapter.refresh_objective_hud(.1)
+	check(chapter.task_progress.visible and chapter.task_progress_bar.value==0,"completed lure gives no advance credit for repair or search")
+	for id in ["repair_shutter","repair_inner","sweep_lower"]: f.done[id]=true
+	chapter.refresh_objective_hud(.1)
+	check(chapter.task_progress.text.contains("1 / 4") and chapter.task_progress_bar.value==50,"two doors and one of four rooms are half the physical work")
+	f.done.sweep_0=true; chapter.refresh_objective_hud(.1)
+	check(chapter.milestone_receipt.visible and chapter.milestone_receipt.text.contains("西卧室没人"),"the result of a search replaces its instruction")
+	chapter.paused=true; chapter.refresh_objective_hud(20)
+	check(not chapter.milestone_receipt.visible and chapter.objective.text.contains("暂停"),"pause hides receipt and keeps pause notice")
+	chapter.paused=false; chapter.panel.show(); chapter.refresh_objective_hud(.1)
+	check(not chapter.objective_hud.visible,"modal hides task overlay")
+	chapter.panel.hide(); chapter.refresh_objective_hud(.1)
+	for control in chapter.objective_hud.find_children("*","Control",true,false): check(control.mouse_filter==Control.MOUSE_FILTER_IGNORE,"overlay never captures input: "+str(control.name))
+	await process_frame; await process_frame
+	check(chapter.objective_hud.size.x<=360 and chapter.objective_hud.size.y<300,"task and receipt fit compact HUD bounds")
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(output.path_join("task-card-"+RenderingServer.get_current_rendering_method()+".png"))
+	chapter.public.stage="intake"; chapter.refresh_objective_hud(.1)
+	check(not chapter.task_progress.visible and not chapter.milestone_receipt.visible,"SAFE-07 has no stale home progress")
+	chapter.panel.free(); chapter.free(); screen.queue_free(); runtime.queue_free()
+	await process_frame
+	var report={"checks":checks.size(),"failures":failures,"details":checks,"scope":"28 event projections, all choice branches, snapshot/rollback handling, production task-card widgets. Personal reward uses real State.begin_wallet/end_wallet, original Rules.act and Accounts ledger with explicit local receipt context. Chapter widgets have no live social session. Isolated fixture, not actual boot, ENet, save/Continue, full playthrough, layout with a live wallet, or listening acceptance."}
+	var suffix="headless" if DisplayServer.get_name()=="headless" else RenderingServer.get_current_rendering_method()
+	FileAccess.open(output.path_join("report-"+suffix+".json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))
+	print("STORY_EXPERIENCE_RESULT ",checks.size()," checks; ",failures.size()," failures")
+	quit(0 if failures.is_empty() else 1)

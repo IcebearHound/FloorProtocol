@@ -12,11 +12,11 @@ func setup(world):
 	for room in 3:
 		var bed=c.targets[w.preparation.sleep.BEDS[room]]
 		var at=bed.get_parent().to_global(bed.get_meta("approach",bed.position))-c.ORIGIN
-		w.anchor("five_clear_room_"+str(room),"卧室现场净空检查",at+Vector3.UP*.9,at)
+		w.anchor("five_clear_room_"+str(room),"床边",at+Vector3.UP*.9,at)
 	# Inspect the same living-room/stair area from its east aisle. The old
 	# point projected onto the disconnected stair-side navigation polygon;
 	# its ray also overlapped the household phone's interaction volume.
-	w.anchor("five_clear_lower","客厅与楼梯现场净空检查",preload("res://scripts/campaign/campaign_space.gd").point(c,"A02",Vector3(-9.4,1.5,-23.4)),preload("res://scripts/campaign/campaign_space.gd").point(c,"A02",Vector3(-9.4,.57,-23.8)))
+	w.anchor("five_clear_lower","客厅楼梯旁",preload("res://scripts/campaign/campaign_space.gd").point(c,"A02",Vector3(-9.4,1.5,-23.4)),preload("res://scripts/campaign/campaign_space.gd").point(c,"A02",Vector3(-9.4,.57,-23.8)))
 
 func safe() -> bool:
 	var keys=w.intrusion.members()
@@ -44,7 +44,7 @@ func guard(task: String) -> String:
 			if f.get("doors",{}).get(key,{}).get("damage","")!="none" or not f.world.get("recovery",{}).get(key,false): return "两处被强行破开的门框尚未分别修复。"
 		if patch_needed("back") or patch_needed("side"): return "还有破窗未封堵，先处理缺口。"
 		for key in ["sweep_lower","sweep_0","sweep_1","sweep_2"]:
-			if not f.done.has(key): return "请到客厅和三间卧室逐处完成现场净空检查。"
+			if not f.done.has(key): return "客厅和三间卧室还没搜完。"
 	if task=="rest":
 		var storage=w.preparation.reserve.guard()
 		if not storage.is_empty(): return storage
@@ -75,10 +75,13 @@ func effect(task: String):
 		else: f.world.window.boarded=true; f.world.window.clean=true
 
 func dialogue(task: String) -> String:
-	if task=="repair_shutter": return "左右轨夹已分别校直扣紧，固定件重新咬住轨道。用掉一组维修材料。"
-	if task=="repair_inner": return "锁座已经贴合门框，替换插销已推入。用掉一组维修材料。"
-	if task.begins_with("patch_"): return "这处玻璃与封板已检查。"
-	if task.begins_with("sweep_"): return "这一处已检查，继续查看其他房间。"
+	if task=="repair_shutter": return "卷帘扣紧了。外面的脚步声没停。"
+	if task=="repair_inner": return "插销终于推到底了。"
+	if task.begins_with("patch_"): return "这扇窗封严了。"
+	if task=="sweep_lower": return "楼梯下没人。扶手上有一道湿痕，一直往上。"
+	if task=="sweep_0": return "西卧室没人。电视是关的，屏幕上有一块擦过的地方。"
+	if task=="sweep_1": return "南卧室没人。床底下有股潮味，像刚下过雨。"
+	if task=="sweep_2": return "北卧室没人。枕头上，压着一小块方方正正的印子。"
 	if task=="repair": return "入口修复完毕。检查卫生间储备后，回卧室休息。"
 	return ""
 

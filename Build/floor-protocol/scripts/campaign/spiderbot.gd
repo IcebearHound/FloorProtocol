@@ -6,22 +6,19 @@ var map_id=0
 var model_binding: WeakRef
 var viewport: SubViewport
 var camera: Camera3D
-var status: Label
-var team_status: Label
-var motion_hint: Label
+var console
 var input_vector=Vector3.ZERO
 var received_at=0.0
 var sessions={} # Host-only identity, input heartbeat and momentary actions.
 var send_clock=0.0
 var window_transfer={}
 var dock_visuals={}
-var control_buttons={}
 func reset():
 	if is_instance_valid(viewport): viewport.queue_free()
 	# Checkpoint retry can reset controllers while keeping the same map alive.
 	# The previous robot body belongs to this controller, not to the new run.
 	if is_instance_valid(actor): actor.queue_free()
-	viewport=null; camera=null; actor=null; map_id=0; model_binding=null; input_vector=Vector3.ZERO; status=null; team_status=null; motion_hint=null; window_transfer.clear(); sessions.clear(); dock_visuals.clear(); control_buttons.clear()
+	viewport=null; camera=null; actor=null; map_id=0; model_binding=null; input_vector=Vector3.ZERO; console=null; window_transfer.clear(); sessions.clear(); dock_visuals.clear()
 func state() -> Dictionary: return c.public.get("spiderbot",Rules.initial())
 func home() -> String:
 	return str((c.model.data.spiderbot if c.game.authority else state()).get("house","HouseA"))
@@ -274,55 +271,34 @@ func leave():
 	if connected(c.game.multiplayer.get_unique_id()): c.request("spider","release","")
 func input(event: InputEvent) -> bool:
 	if not viewing() or not c.game.pointer.focused: return false
-	if event is InputEventKey and event.pressed and not event.echo:
-		var key=event.physical_keycode if event.physical_keycode else event.keycode
-		if key==KEY_R and c.five_day.enabled(): c.request("spider","alarm",""); return true
-		if key in [KEY_Q,KEY_E,KEY_F,KEY_SPACE]:
-			var space_action="jump" if connected(c.game.multiplayer.get_unique_id()) else "connect"
-			c.request("spider",{KEY_Q:"release",KEY_E:"inspect",KEY_F:"lamp",KEY_SPACE:space_action}[key],""); return true
-	return event is InputEventKey and event.physical_keycode in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_LEFT,KEY_RIGHT]
+	if not event is InputEventKey or not is_instance_valid(console) or c.paused or c.failure: return false
+	var key=event.physical_keycode if event.physical_keycode else event.keycode
+	if key in [KEY_W,KEY_A,KEY_S,KEY_D,KEY_LEFT,KEY_RIGHT]: return true
+	if key not in [KEY_E,KEY_F,KEY_SPACE,KEY_Q,KEY_R]: return false
+	if not event.pressed or event.echo: return true
+	if console.dead:
+		if key==KEY_E and is_instance_valid(console.echo): console.echo.keep()
+		return true
+	# Don't let Space also activate the last focused button.
+	var available=update_controls()
+	var action={KEY_Q:"release",KEY_F:"lamp",KEY_R:"alarm",KEY_E:"handoff" if available.has("handoff") else "inspect",KEY_SPACE:"jump" if available.has("jump") else "connect"}[key]
+	if available.has(action): console.buttons[action].pressed.emit()
+	return true
+
 func page(phone):
 	if not is_instance_valid(actor) or not state().paired: phone.line("到家中的充电座按 E 配对机器狗。"); return
 	if not is_instance_valid(viewport):
-		viewport=SubViewport.new(); viewport.name="SpiderOptics"; viewport.size=Vector2i(640,360); viewport.world_3d=c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; c.add_child(viewport)
+		viewport=SubViewport.new(); viewport.name="SpiderOptics"; viewport.size=Vector2i(960,448); viewport.world_3d=c.game.get_world_3d(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; c.add_child(viewport)
 		load("res://scripts/campaign/horror_presentation.gd").camera_fx(viewport,c.game.horror_fx)
 		camera=Camera3D.new(); camera.fov=85; camera.near=.025; camera.far=140; camera.cull_mask=5; camera.environment=c.device_optical_environment(); viewport.add_child(camera)
-	status=phone.line("连接现场镜头…",17)
-	if c.five_day.enabled() and c.public.five_day.event=="D4-04":
-		var relay=phone.button("关闭固定警报，查看侧院",c.five_day.lure.handoff_and_watch)
-		relay.name="WatchRelay"; relay.theme_type_variation="PhonePrimary"
-		relay.icon=phone.UI.icon("camera"); relay.tooltip_text=""
-		c.panel_body.add_child(relay); control_buttons["handoff"]=relay
-	var feed=HBoxContainer.new(); feed.add_theme_constant_override("separation",18); c.panel_body.add_child(feed)
-	var image=TextureRect.new(); image.texture=viewport.get_texture(); image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; image.custom_minimum_size=Vector2(0,464); image.size_flags_horizontal=Control.SIZE_EXPAND_FILL; feed.add_child(image)
-	team_status=c.label("全队操作",17); team_status.custom_minimum_size.x=270; team_status.add_theme_color_override("font_color",phone.apps.INK); feed.add_child(team_status)
-	team_status.visible=c.game.players.size()>1
-	if c.five_day.enabled() and state().get("destroyed",false):
-		c.five_day.lure.loss.page(image)
-		return
-	var controls=HFlowContainer.new(); controls.alignment=FlowContainer.ALIGNMENT_CENTER
-	controls.add_theme_constant_override("h_separation",10); controls.add_theme_constant_override("v_separation",6)
-	c.panel_body.add_child(controls)
-	var ui=load("res://scripts/icon_ui.gd")
-	control_buttons.clear()
-	motion_hint=c.label("WASD 移动  ·  ← → 转向",17)
-	motion_hint.autowrap_mode=TextServer.AUTOWRAP_OFF
-	motion_hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	motion_hint.custom_minimum_size.y=44
-	motion_hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	motion_hint.add_theme_color_override("font_color",phone.apps.INK)
-	controls.add_child(motion_hint)
-	for item in [["Space","play","加入操控","connect"],["Q","pause","退出操控","release"],["E","parts","检修","inspect"],["F","flashlight","灯光","lamp"],["Space","track","小跳","jump"]]:
-		var button=ui.keycap(controls,item[0]+" · "+item[2],item[1],item[2]); button.pressed.connect(c.request.bind("spider",item[3],""))
-		control_buttons[item[3]]=button
-	if c.five_day.enabled():
-		var alarm=ui.keycap(controls,"R · 开启机载警报","sound","机载警报")
-		alarm.pressed.connect(c.request.bind("spider","alarm","")); control_buttons["alarm"]=alarm
-		c.five_day.lure.loss.page(image)
+	console=preload("res://scripts/campaign/spider_console.gd").new()
+	c.panel_body.add_child(console)
+	console.build(self)
 	update_controls()
 
 func update_controls() -> Dictionary:
 	var available={}
+	if not is_instance_valid(console) or console.dead: return available
 	if viewing():
 		var local=c.game.multiplayer.get_unique_id(); var s=state(); var joined=connected(local)
 		if joined: available["release"]=true
@@ -339,28 +315,23 @@ func update_controls() -> Dictionary:
 						available["inspect"]=true; available["return"]=true
 				elif c.five_day.enabled() and f.event=="D4-04":
 					if f.done.has("clear"): available["alarm"]=true
-					if f.done.has("bot") and not f.done.has("handoff") and practice.get("alarm_on",false) and practice.get("bot_alarm",false): available["handoff"]=true
+					if f.done.has("bot") and not f.done.has("handoff") and practice.get("alarm_on",false) and practice.get("bot_alarm",false) and actor.position.distance_to(c.five_day.preparation.robot.ROUTE[-1])<=1.5: available["handoff"]=true
 				else:
 					for key in Rules.RELAYS:
 						var target=relay_node(key)
 						if target and key not in s.checked and actor.global_position.distance_to(target.global_position)<=.85 and c.game.clear_line(actor.to_global(Vector3(0,.28,-.22)),target.global_position): available["inspect"]=true
-	if is_instance_valid(motion_hint): motion_hint.visible=available.has("move")
-	for action in control_buttons:
-		var button=control_buttons[action]
-		if not is_instance_valid(button): continue
+	console.legends.visible=available.has("move")
+	for action in console.buttons:
+		var button=console.buttons[action]
 		button.visible=available.has(action)
+		if not button.visible: continue
 		var title=""
-		var key=""
-		if action=="lamp":
-			key="F"; title="关闭灯光" if state().lamp else "开启灯光"
-		elif action=="alarm":
-			key="R"; title="停止机载警报" if c.public.get("five_day",{}).get("world",{}).get("preparation",{}).get("bot_alarm",false) else "开启机载警报"
+		if action=="lamp": title="关灯" if state().lamp else "开灯"
+		elif action=="alarm": title="停警报" if c.public.five_day.world.get("preparation",{}).get("bot_alarm",false) else "响警报"
 		elif action=="inspect":
-			key="E"; title="取件" if c.five_day.enabled() and c.public.five_day.event=="D4-02" else "检修"
+			title="取件" if c.five_day.enabled() and c.public.five_day.event=="D4-02" else "检修"
 			if available.has("return"): title="手动接管" if c.five_day.preparation.robot.returning(state()) else "自动回充"
-		if not title.is_empty():
-			var label=key+" · "+title
-			if button.text!=label: button.text=label; button.tooltip_text=title
+		if not title.is_empty() and title!=button.caption: button.rename_verb(title)
 	return available
 
 func update_dock_lights(s: Dictionary):
@@ -431,40 +402,20 @@ func tick(delta: float):
 				if c.game.authority: submit(local,vector)
 				else: c._spider_drive.rpc_id(1,vector)
 	if is_instance_valid(viewport):
-		var available=update_controls()
+		update_controls()
 		var online=local_link(local) and viewing() and s.paired and not s.packed and s.battery>0
 		viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if online else SubViewport.UPDATE_DISABLED
 		if online:
 			camera.environment=c.device_optical_environment()
 			camera.global_transform=actor.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,.28,-.245))
-		if is_instance_valid(status):
-			var title="操控中" if connected(local) else "空格接入操控"
-			if not online: title="设备收起" if s.packed else "设备无电" if s.battery<=0 else "连接中断"
-			status.text=title+" · %s%%\n"%ceili(s.battery)+("实时画面" if online else "画面中断")
-			if online and c.five_day.enabled() and c.public.five_day.event in ["D4-02","D4-04"]:
-				var f=c.public.five_day
-				var practice=f.world.get("preparation",{})
-				var ready=f.done.has("power") if f.event=="D4-02" else f.done.has("clear")
-				if ready and connected(local):
-					var actions=[]
-					if available.has("return"): actions.append("E 手动接管" if c.five_day.preparation.robot.returning(s) else "E 自动回充")
-					elif available.has("inspect"): actions.append("E 取件")
-					if f.event=="D4-02":
-						var alarm_feedback=c.five_day.preparation.robot.drill_alarm_feedback()
-						if not alarm_feedback.is_empty(): actions.append(alarm_feedback)
-					elif available.has("alarm"):
-						actions.append("R 警报 · "+("警报开启" if practice.get("bot_alarm",false) else "警报关闭"))
-					if not actions.is_empty(): status.text+="\n"+" · ".join(actions)
-					status.text+=c.five_day.preparation.robot.guidance()
-			if is_instance_valid(team_status):
-				team_status.visible=c.game.players.size()>1
-				team_status.text="协作操控\n"+team_text(s)
+		if viewing() and is_instance_valid(console) and not console.dead:
+			console.steer(self,s,online,connected(local))
 			if online and not s.paid and not c.five_day.enabled():
 				var next="duct_relay" if "duct_relay" not in s.checked else "landing_relay" if "landing_relay" not in s.checked else ""
 				var at=relay_node(next).global_position if not next.is_empty() and relay_node(next) else c.ORIGIN+dock()
 				var vector=at-actor.global_position; vector.y=0; var bearing=Vector3.FORWARD.rotated(Vector3.UP,actor.rotation.y).signed_angle_to(vector.normalized(),Vector3.UP)
 				var arrow="↑" if absf(bearing)<.5 else "↓" if absf(bearing)>2.5 else "←" if bearing>0 else "→"
-				status.text+="\n%s %s · %s m"%[arrow,"返回充电座" if next.is_empty() else "继电器",roundi(vector.length())]
+				console.route.text="%s %s · %s m"%[arrow,"返回充电座" if next.is_empty() else "继电器",roundi(vector.length())]
 	for house in c.Layout.HOUSES if c.Layout.active(c) else ["HouseA"]:
 		for key in Rules.RELAYS:
 			var relay=relay_node(key,house)

@@ -21,6 +21,7 @@ var replay_submitted=false
 var replay_retry_clock=0.0
 var replay_station="computer"
 var replay_sessions={}
+var replay_deck
 var replay_feed: TextureRect
 var replay_caption: Label
 var textures=[]
@@ -175,24 +176,17 @@ func open_replay():
 
 func panel(key: String) -> bool:
 	if key!="five_group_replay": return false
-	# Leave the original transcript lane (y=575 in the 1440x900 UI) clear.
-	# The shared panel's normal layout is restored by the existing close/open.
-	c.panel.position=Vector2(245,32); c.panel.size=Vector2(950,520)
-	var style=c.panel.get_theme_stylebox("panel").duplicate() as StyleBox
-	style.content_margin_top=0; style.content_margin_bottom=0
-	c.panel.add_theme_stylebox_override("panel",style)
-	var header=HBoxContainer.new(); header.add_theme_constant_override("separation",16); c.panel_body.add_child(header)
-	var title=c.label("门前监控 · 来路录像（无音轨）",19)
-	title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; header.add_child(title)
-	var close=c.handbook.phone.button("关闭 · Esc",c.close_panel,160)
-	close.name="GroupReplayClose"; close.autowrap_mode=TextServer.AUTOWRAP_OFF; header.add_child(close)
+	# Keep the street conversation below the screen in its own subtitle lane.
+	replay_deck=preload("res://scripts/campaign/optical_clip.gd").new()
+	replay_deck.build(c,"门前    /    无声录像",true)
+	var close=replay_deck.action(KEY_ESCAPE,"Esc","关闭",c.close_panel)
+	close.name="GroupReplayClose"
 	var frames=c.public.five_day.world.get("group_visit",{}).get("frames",[])
 	textures=[]; replay_index=0; replay_clock=0; replay_age=0; replay_submitted=false; replay_retry_clock=0
 	for frame in frames:
 		var image=Image.new()
 		if image.load_jpg_from_buffer(Marshalls.base64_to_raw(frame.jpeg))==OK: textures.append(ImageTexture.create_from_image(image))
-	replay_feed=TextureRect.new(); replay_feed.custom_minimum_size=Vector2(680,366); replay_feed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; replay_feed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; c.panel_body.add_child(replay_feed)
-	replay_caption=c.label("",18); c.panel_body.add_child(replay_caption)
+	replay_feed=replay_deck.feed; replay_caption=replay_deck.caption
 	update_replay_caption()
 	if not textures.is_empty(): replay_feed.texture=textures[0]
 	if c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("camera"):
@@ -227,10 +221,10 @@ func visuals(delta: float):
 func update_replay_caption():
 	if textures.is_empty(): replay_caption.text="暂无可播放画面"; return
 	var f=c.public.five_day
-	var state="首遍播放中 · 完整播放后自动记入核验"
-	if f.get("done",{}).has("camera"): state="已记入核验 · 循环回看"
-	elif f.get("event","")!="D4-01": state="存档录像 · 循环回看"
-	replay_caption.text="历史画面 %s / %s   ·   %s"%[replay_index+1,textures.size(),state]
+	var state="已核验" if f.get("done",{}).has("camera") else "回放中"
+	if f.get("event","")!="D4-01": state="留存录像"
+	replay_caption.text="历史画面    %02d / %02d      ·      %s"%[replay_index+1,textures.size(),state]
+	replay_deck.seek(textures.size(),replay_index+replay_clock/1.3)
 
 func update_privacy_screen():
 	var f=c.public.five_day; var s=f.get("world",{}).get("group_visit",{})

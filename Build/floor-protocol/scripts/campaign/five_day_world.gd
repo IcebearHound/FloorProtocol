@@ -435,7 +435,7 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
-		if physical.GRANTS.has(path) or physical.REQUIRED.has(path): return ("[ 按住 E ] " if physical_task.mode=="hold" else "[ E ] ")+str(physical_task.title)+(" · 背包选中后递交" if physical.REQUIRED.has(path) else "")
+		if physical.GRANTS.has(path) or physical.REQUIRED.has(path): return ("[ 按住 E ] " if physical_task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,physical_task)+(" · 背包选中后递交" if physical.REQUIRED.has(path) else "")
 	if conversation(key):
 		return "[ Q ] 猫眼 / 隔门询问" if key=="visitor" else "[ E ] 交谈"
 	if medical_care.supports_panel(key):
@@ -445,7 +445,7 @@ func _interaction_hint(key: String) -> String:
 	if not medical_hint.is_empty(): lines.push_front(medical_hint)
 	if key=="five_medical_power": return "[ E ] 选择供电位置"
 	var task=interaction.primary(key)
-	if not task.is_empty(): lines.push_front(("[ 按住 E ] " if task.mode=="hold" else "[ E ] ")+task.title)
+	if not task.is_empty(): lines.push_front(("[ 按住 E ] " if task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,task))
 	elif not linked_door.is_empty(): lines.push_front("[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门")
 	if reinforcement.rear_photo_offered(c.public,key):
 		lines.append(reinforcement.REAR_PHOTO_HINT)

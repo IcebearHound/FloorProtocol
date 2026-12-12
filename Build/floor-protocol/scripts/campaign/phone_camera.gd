@@ -398,23 +398,29 @@ func capture():
 	if is_instance_valid(captured_view): captured_view.scaling_3d_scale=saved_scale
 	if token!=generation or not is_instance_valid(view): return
 	var picture=captured_view.get_texture().get_image()
-	var filename="IMG_%s_%s.png"%[int(Time.get_unix_time_from_system()),Time.get_ticks_msec()]
-	if picture==null or picture.is_empty() or picture.save_png(album+"/"+filename)!=OK:
-		feedback.text="照片保存失败，请检查磁盘空间。"; busy=false
-		phone.c.game.sound.ui("error")
-		if is_instance_valid(shutter): shutter.disabled=false
-		return
-	var at=phone.c.game.local_player.global_position
-	var record={"file":filename,"day":phone.c.public.get("day",1),"time":phone.time_text(),"lens":"前置" if front else "后置","thermal":thermal,"zoom":zoom,"position":[at.x,at.y,at.z]}
-	photos.push_front(record)
-	if not save_index():
-		photos.pop_front(); DirAccess.remove_absolute(album+"/"+filename); feedback.text="相册索引写入失败，照片未保存。"; phone.c.game.sound.ui("error")
+	var problem=store_picture(picture,"前置" if front else "后置",thermal,zoom)
+	if not problem.is_empty():
+		feedback.text=problem; phone.c.game.sound.ui("error")
 	else:
-		feedback.text="已保存到相册 · 第 %s 天 %s"%[record.day,record.time]; phone.c.game.sound.ui("confirm")
+		feedback.text="已保存到相册 · 第 %s 天 %s"%[photos.front().day,photos.front().time]; phone.c.game.sound.ui("confirm")
 		if is_instance_valid(gallery_button): gallery_button.text="相册 · %s / 60"%photos.size()
 		saved_flash.color.a=.8; create_tween().tween_property(saved_flash,"color:a",0.0,.22)
 	busy=false
 	if is_instance_valid(shutter): shutter.disabled=false
+
+# A local picture, not proof for a host-side mission. Share the same limit,
+# index transaction and rollback for the phone shutter and received frames.
+func store_picture(picture: Image,lens: String,infrared: bool=false,magnification: float=1.0) -> String:
+	storage()
+	if photos.size()>=60: return "相册已满，请先删除不需要的照片。"
+	var filename="IMG_%s_%s.png"%[int(Time.get_unix_time_from_system()),Time.get_ticks_msec()]
+	if picture==null or picture.is_empty() or picture.save_png(album+"/"+filename)!=OK:
+		return "照片保存失败，请检查磁盘空间。"
+	var at=phone.c.game.local_player.global_position
+	photos.push_front({"file":filename,"day":phone.c.public.get("day",1),"time":phone.time_text(),"lens":lens,"thermal":infrared,"zoom":magnification,"position":[at.x,at.y,at.z]})
+	if save_index(): return ""
+	photos.pop_front(); DirAccess.remove_absolute(album+"/"+filename)
+	return "相册索引写入失败，照片未保存。"
 
 func save_index() -> bool:
 	var file=FileAccess.open(album+"/album.tmp",FileAccess.WRITE)

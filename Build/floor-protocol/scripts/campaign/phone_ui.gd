@@ -239,7 +239,7 @@ func open(page: String,sound: bool=true):
 	if page=="fridge": c.open_panel(c.handbook.fridge_station); return
 	# Wide evidence pages use the right edge for tabs and the close button.
 	# Retire an already-visible preview, not its unread message or voice.
-	if page=="records": c.services.notifications.clear_toast()
+	if page in ["records","monitor","spiderbot"]: c.services.notifications.clear_toast()
 	c.game.hud.rules_visible=false
 	if is_instance_valid(c.game.reception): c.game.reception.finish(false)
 	if c.handbook.page=="spiderbot" and page!="spiderbot": c.spiderbot.leave()

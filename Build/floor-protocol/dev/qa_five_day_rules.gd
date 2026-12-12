@@ -30,6 +30,18 @@ func execute(model,task_id: String,actor: int=1) -> Dictionary:
 
 func run():
 	var m=fresh()
+	for path in Rules.ACTION_WORDS:
+		var scene=path.get_slice("/",0); var action=path.get_slice("/",1)
+		var matches=Rules.catalog().get(scene,{}).get("tasks",[]).filter(func(t): return t.id==action)
+		check(matches.size()==1 and not str(Rules.ACTION_WORDS[path]).is_empty(),"action prompt has exactly one catalog source: "+path)
+		if matches.size()==1:
+			var snapshot=matches.front().duplicate(true)
+			check(Rules.action_words({"five_day":{"event":scene}},matches.front())==Rules.ACTION_WORDS[path] and matches.front()==snapshot,"presentation does not change task identity or history: "+path)
+
+	for path in Rules.RESULTS:
+		var scene=path.get_slice("/",0); var action=path.get_slice("/",1)
+		var matches=Rules.catalog().get(scene,{}).get("tasks",[]).filter(func(t): return t.id==action)
+		check(matches.size()==1 and Rules.task_receipt(scene,matches.front())==Rules.RESULTS[path],"short outcome belongs to an existing task: "+path)
 	for key in ["home_door","hall_door","bedroom_door","bath_door","bath_window","service_Diner_Door_03"]:
 		check(not Rules.other_exit_locked(m.data,key),"daily gate leaves story entrance and indoor routes available: "+key)
 	for day in range(1,5):

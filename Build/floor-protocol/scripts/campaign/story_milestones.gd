@@ -33,7 +33,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 			if previous.done.keys().all(func(key): return snapshot.done.has(key)):
 				var added=[]
 				for task in Rules.current(view).tasks:
-					if snapshot.done.has(task.id) and not previous.done.has(task.id): added.append(task.title)
+					if snapshot.done.has(task.id) and not previous.done.has(task.id): added.append(Rules.task_receipt(snapshot.event,task))
 				if not added.is_empty():
 					text="✓ "+str(added.back()) if added.size()==1 else "✓ 已完成 %s 项行动"%added.size()
 					remaining=4.5

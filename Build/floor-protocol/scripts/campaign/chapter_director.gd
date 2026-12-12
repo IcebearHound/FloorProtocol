@@ -147,6 +147,7 @@ var threat_nav_clock=0.0
 var optical_views={}
 var optical_samples={}
 var camera_status: Label
+var switchboard
 var facility_story: Node
 var vent_view: SubViewport
 var optical_archive: Node
@@ -645,7 +646,7 @@ func build_objective_hud(screen: Control):
 	objective.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	objective.add_theme_constant_override("line_spacing",3)
 	body.add_child(objective)
-	task_progress=label("",14)
+	task_progress=label("",16)
 	task_progress.add_theme_color_override("font_color",Color("#cec8c0"))
 	body.add_child(task_progress)
 	task_progress_bar=ProgressBar.new()
@@ -656,7 +657,7 @@ func build_objective_hud(screen: Control):
 	task_progress_bar.add_theme_stylebox_override("background",track)
 	task_progress_bar.add_theme_stylebox_override("fill",fill)
 	body.add_child(task_progress_bar)
-	milestone_receipt=label("",13)
+	milestone_receipt=label("",16)
 	milestone_receipt.custom_minimum_size.x=344
 	milestone_receipt.add_theme_color_override("font_color",Color("#eaceb0"))
 	milestone_receipt.hide()
@@ -673,7 +674,8 @@ func refresh_objective_hud(delta: float=0.0):
 	objective_hud.visible=not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
-	var status=preload("res://scripts/campaign/five_day_workflow.gd").status(public) if home_story else ""
+	var work=preload("res://scripts/campaign/five_day_workflow.gd").work_progress(public) if home_story else {}
+	var status=work.get("text","")
 	var holding=home_story and public.five_day.event=="D5-06"
 	if holding and is_instance_valid(interaction_indicator) and interaction_indicator.visible and interaction_indicator.current.get("source","")=="escape":
 		# The local struggle already shows the required key and pressure.
@@ -689,7 +691,7 @@ func refresh_objective_hud(delta: float=0.0):
 	task_progress.text=status
 	task_progress_bar.visible=task_progress.visible
 	if task_progress.visible:
-		task_progress_bar.value=public.five_day.pressure if holding else 100.0*Experience.progress(public).ratio
+		task_progress_bar.value=public.five_day.pressure if holding else 100.0*work.fraction
 		task_progress_bar.visible=not holding or public.five_day.grace<=0
 		task_progress_bar.modulate=Color("ff876e") if holding and public.five_day.pressure>=70 else Color.WHITE
 	var can_present=objective_hud.visible and not paused and not failure and not game.ui_block
@@ -804,7 +806,7 @@ func clear_panel():
 		if n==handbook.phone.inventory_view: continue
 		panel_body.remove_child(n); n.queue_free()
 	camera_feed=null
-	camera_status=null
+	camera_status=null; switchboard=null
 	if is_instance_valid(vent_view): vent_view.queue_free(); vent_view=null
 	if camera_view: camera_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
@@ -1401,6 +1403,8 @@ func dispatch_input(event: InputEvent) -> bool:
 	if panel.visible and game.pointer.focused:
 		if modal_key=="lift_control" and elevator.key_input(event): return true
 		if field_panel.input(self,event): return true
+		if modal_key=="five_intrusion_replay" and is_instance_valid(five_day.intrusion.replay_deck) and five_day.intrusion.replay_deck.key_input(event): return true
+		if modal_key=="five_group_replay" and is_instance_valid(five_day.group_visit.replay_deck) and five_day.group_visit.replay_deck.key_input(event): return true
 		if modal_key in ["five_refuge_radio","five_evac_record"] and is_instance_valid(five_day.refuge_radio.deck) and five_day.refuge_radio.deck.key_input(event): return true
 	if (modal_key=="five_lower_stock" or five_day.preparation.reserve.packing.active()) and five_day.preparation.reserve.packing.input(five_day.preparation.reserve,event): return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
@@ -1426,6 +1430,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if camera_install.input(event): return true
 	if not actions.talking.is_empty() and actions.mandatory(): return actions.input(event)
 	if spiderbot.input(event): return true
+	if is_instance_valid(switchboard) and switchboard.input(event): return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
 		if panel.visible and is_instance_valid(wardrobe.cabinets.rig(modal_key)) and code in [KEY_E,KEY_C]: close_panel(); return true
@@ -2007,7 +2012,7 @@ func goal_text() -> String:
 		var workflow=load("res://scripts/campaign/five_day_workflow.gd")
 		if str(public.five_day.event) in workflow.WORK_EVENTS:
 			var task=task_focus.current(self)
-			return str(task.get("title",""))
+			return State.FiveDay.action_words(public,task) if not task.is_empty() else ""
 		if public.five_day.event=="D3-02":
 			var next=State.FiveDay.tasks(public)
 			if not next.is_empty() and next[0].id=="extension":
@@ -2464,31 +2469,30 @@ func build_monitor(robot_entry: Button=null):
 		if robot_entry!=null: panel_body.add_child(robot_entry)
 		paragraph("尚未安装。到门口、电梯或客厅安装座布设摄像头。"); return
 	if not public.cameras.has(channel): channel=public.cameras.keys()[0]
-	var toolbar: HFlowContainer
+	var toolbar: HBoxContainer
+	var stage=panel_body
 	if modal_key=="handbook" and handbook.page=="monitor":
-		toolbar=HFlowContainer.new()
-		toolbar.add_theme_constant_override("h_separation",8)
-		toolbar.add_theme_constant_override("v_separation",8)
-		panel_body.add_child(toolbar)
-	var selector=OptionButton.new()
-	selector.custom_minimum_size=Vector2(180 if toolbar!=null else 0,42)
-	selector.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	selector.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	if toolbar!=null: toolbar.add_child(selector)
-	else: panel_body.add_child(selector)
-	if robot_entry!=null:
-		robot_entry.custom_minimum_size.x=256
-		robot_entry.size_flags_horizontal=Control.SIZE_FILL
-		if toolbar!=null: toolbar.add_child(robot_entry)
-		else: panel_body.add_child(robot_entry)
-	for key in public.cameras:
-		selector.add_item(Layout.camera_label(key) if Layout.active(self) else {"entry":"玄关","elevator":"楼道","living":"客厅"}.get(key,key))
-		selector.set_item_metadata(selector.item_count-1,key)
-		if key==channel: selector.select(selector.item_count-1)
-	selector.item_selected.connect(func(index):
-		channel=str(selector.get_item_metadata(index))
-		if modal_key=="handbook": handbook.open("monitor",false)
-		else: open_panel("monitor"))
+		panel_body.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		switchboard=preload("res://scripts/campaign/camera_switchboard.gd").new()
+		panel_body.add_child(switchboard); switchboard.build(self)
+		stage=switchboard.stage
+		toolbar=HBoxContainer.new(); toolbar.add_theme_constant_override("separation",12)
+		panel_body.add_child(toolbar); toolbar.add_child(switchboard.hint)
+		if robot_entry!=null:
+			robot_entry.accessibility_name=robot_entry.text
+			robot_entry.text="接入机器狗" if not public.spiderbot.get("destroyed",false) else "最后位置"
+			robot_entry.custom_minimum_size.x=174; robot_entry.size_flags_horizontal=Control.SIZE_FILL
+			toolbar.add_child(robot_entry)
+	else:
+		var selector=OptionButton.new()
+		selector.custom_minimum_size.y=42; selector.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		panel_body.add_child(selector)
+		for key in public.cameras:
+			selector.add_item(Layout.camera_label(key) if Layout.active(self) else {"entry":"玄关","elevator":"楼道","living":"客厅"}.get(key,key))
+			selector.set_item_metadata(selector.item_count-1,key)
+			if key==channel: selector.select(selector.item_count-1)
+		selector.item_selected.connect(func(index):
+			channel=str(selector.get_item_metadata(index)); open_panel("monitor"))
 	update_cameras()
 	if not optical_views.has(channel): paragraph("该区域没有可用连接。"); return
 	camera_view=optical_views[channel]
@@ -2498,17 +2502,14 @@ func build_monitor(robot_entry: Button=null):
 	camera_feed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	camera_feed.texture=camera_view.get_texture()
 	if toolbar!=null:
-		# Give spare clip height to the live image; keep a minimum so narrow
-		# windows scroll the help instead of flattening the feed and controls.
-		panel_body.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		camera_feed.size_flags_vertical=Control.SIZE_EXPAND_FILL
-	panel_body.add_child(camera_feed)
+	stage.add_child(camera_feed)
 	var online=Household.camera_online(public,channel)
 	camera_status=label("在线 · 现场影像" if online else "信号中断 · 请使用低耗能管道和通风观察",18)
 	if is_instance_valid(optical_archive) and toolbar!=null:
 		var playback=VBoxContainer.new()
 		playback.add_theme_constant_override("separation",6)
-		panel_body.add_child(playback)
+		stage.add_child(playback)
 		optical_archive.build(playback,camera_feed,camera_status)
 	else:
 		if is_instance_valid(optical_archive): optical_archive.build(panel_body,camera_feed)
@@ -2564,7 +2565,7 @@ func update_cameras():
 			if base: base.show()
 	if is_instance_valid(camera_status):
 		online=Household.camera_online(public,channel)
-		camera_status.text="设备在线 · 持续记录" if online else "信号中断 · 本频道最后一帧距今 %s 秒"%maxi(0,int(float(public.total_time)-float(optical_samples.get(channel,public.total_time)))) if optical_samples.has(channel) else "信号中断 · 本频道没有接收过影像"
+		camera_status.text="录制中" if online else "失联    /    %s 秒前的画面"%maxi(0,int(float(public.total_time)-float(optical_samples.get(channel,public.total_time)))) if optical_samples.has(channel) else "失联    /    无画面"
 
 func clear_optics():
 	if is_instance_valid(optical_archive): optical_archive.clear()

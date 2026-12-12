@@ -1967,14 +1967,9 @@ func wait_story_fact(event: String,task: String,frames: int=600) -> bool:
 	return check(c.public.five_day.event!=event or c.public.five_day.done.has(task),"actual scene completes without confirmation: "+event+"/"+task)
 
 func monitor_channel(camera: String) -> bool:
-	var selector: OptionButton
-	for node in c.panel_body.find_children("*","OptionButton",true,false): selector=node; break
-	if not check(is_instance_valid(selector),"actual monitor channel selector available"): return false
-	var index=-1
-	for i in selector.item_count:
-		if selector.get_item_metadata(i)==camera: index=i; break
-	if not check(index>=0,"actual monitor offers channel: "+camera): return false
-	selector.select(index); selector.item_selected.emit(index); await step(3)
+	var selector=c.panel_body.find_child("Lens_"+camera,true,false)
+	if not check(selector is Button and selector.is_visible_in_tree(),"actual monitor offers channel: "+camera): return false
+	selector.pressed.emit(); await step(3)
 	return check(c.channel==camera and is_instance_valid(c.camera_feed) and c.Household.camera_online(c.public,camera),"actual live monitor channel: "+camera)
 
 func fourth_day_intrusion_route():
@@ -1999,8 +1994,10 @@ func fourth_day_intrusion_route():
 		await step(ceili(maxf(6,1.5*c.public.five_day.world.intrusion.frames.size())*60)+15)
 		if not await wait_story_fact("D4-03","record"): return
 		if not check(c.public.five_day.done.has("record"),"actual full replay confirmation records entrance damage"): return
-		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	if not await phone_monitor(): return
+		await capture_endpoint("intrusion-entry-cut")
+		key(KEY_E); key(KEY_E,false); await step(3)
+		if not check(c.handbook.page=="monitor" and c.channel.begins_with("room") and c.camera_feed.is_visible_in_tree(),"E moves from the last frame straight to the live bedroom door"): return
+	elif not await phone_monitor(): return
 	for room in c.public.five_day.world.intrusion.rooms:
 		var camera="room"+str(room)
 		if camera in c.public.five_day.world.intrusion.viewed: continue
@@ -2029,6 +2026,14 @@ func fourth_day_lure_route():
 	if c.public.five_day.done.has("signal") and not await home_dispenser_drink(): return
 	if not c.public.five_day.done.has("fixed"):
 		if not await phone_monitor(): return
+		if OS.get_environment("FLOOR_PROTOCOL_WATCH_ECHO_END")=="1":
+			var archive=c.optical_archive
+			if not check(archive.slider.max_value>=1 and archive.resume_button.disabled,"camera has a recording before the siren starts"): return
+			archive.slider.value=0; await step(2)
+			if not check(archive.selected>=0 and c.camera_feed.texture is ImageTexture and c.five_day.lure.live_monitor_channel().is_empty(),"scrubbing cannot award a live observation"): return
+			await capture_endpoint("lens-rewind")
+			if not await actual_button("返回实时"): return
+			if not check(archive.selected<0 and c.camera_feed.texture==c.optical_views[c.channel].get_texture(),"return button restores the actual camera"): return
 		if not await actual_button("开启固定警报"): return
 		if not check(c.public.five_day.done.has("fixed"),"actual bedroom phone starts physical fixed alarm"): return
 	if not c.public.five_day.done.has("clear"):
@@ -2043,6 +2048,8 @@ func fourth_day_lure_route():
 		if not check(c.public.five_day.done.has("clear"),"actual camera and lower-floor listening establish safe bedroom departure"): return
 	if not c.public.five_day.done.has("handoff"):
 		if not await remote_robot(): return
+		var early=c.panel_body.find_child("WatchRelay",true,false)
+		if not check(is_instance_valid(early) and not early.is_visible_in_tree(),"no relay prompt before the sounding bot reaches the side yard"): return
 		for i in c.five_day.preparation.robot.ROUTE.size():
 			if not await robot_drive("night side-yard handoff point "+str(i+1),c.five_day.preparation.robot.ROUTE[i]): return
 		if not c.public.five_day.world.preparation.get("bot_alarm",false): key(KEY_R); key(KEY_R,false); await step(3)
@@ -2051,14 +2058,22 @@ func fourth_day_lure_route():
 		var relay=c.panel_body.find_child("WatchRelay",true,false)
 		if not check(is_instance_valid(relay) and relay.is_visible_in_tree(),"handoff card is visible from active robot controls"): return
 		await capture_endpoint("lure-ready")
-		if not await actual_button("关闭固定警报，查看侧院"): return
+		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.handbook.page=="monitor" and c.channel=="yard","handoff opens the actual yard camera"): return
 		if not check(c.public.five_day.done.has("handoff"),"actual remote phone hands fixed source to deployed sounding robot"): return
 		await capture_endpoint("lure-robot-handoff")
+		var recall=c.five_day.lure.fixed_alarm_switch
+		recall.pressed.emit(); recall.pressed.emit()
+		if not check(recall.text=="确认引回" and c.public.five_day.world.lure.source=="bot","accidental double click cannot lure everyone back inside"): return
 	if not c.public.five_day.done.has("outside"):
 		if c.handbook.page!="monitor" or not c.panel.visible:
 			if not await phone_monitor(): return
-		if not await monitor_channel("yard"): return
+		var slot=c.switchboard.channels.find("yard")
+		if slot>=0 and slot<9:
+			var rail=c.switchboard
+			key(KEY_1+slot); key(KEY_1+slot,false); await step(3)
+			if not check(c.switchboard!=rail and c.channel=="yard" and c.camera_feed.texture==c.optical_views.yard.get_texture(),"number key returns to live yard lens"): return
+		elif not await monitor_channel("yard"): return
 		for actor in c.five_day.intrusion.members():
 			if not await wait_actor(actor,"lure_follow",12000): return
 		await step(135)
@@ -2083,12 +2098,35 @@ func fourth_day_lure_route():
 			if c.public.spiderbot.get("destroyed",false) and float(c.public.total_time)>=float(c.public.spiderbot.get("signal_lost_at",INF))+1: break
 			await step()
 		if not check(c.public.spiderbot.get("destroyed",false),"actual pursuing bodies surround and overturn robot"): return
-		# Reopen its real page to expose the last-record confirmation.
-		if not await phone_monitor(): return
-		if not await actual_button("SpiderBot · 移动检修镜头"): return
+		# Observe the running feed. Reopening here used to demand a pointless
+		# recharge and skipped the actual cut from the overturned camera.
+		var loss=c.five_day.lure.loss
+		if not check(c.spiderbot.viewing() and loss.loss_label.is_visible_in_tree() and c.spiderbot.viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED,"witness sees the real sensor go dark in place"): return
 		if not await wait_story_fact("D4-04","signal"): return
 		if not check(c.public.five_day.done.has("signal"),"actual no-signal page records physically destroyed device"): return
 		await capture_endpoint("lure-robot-no-signal")
+		if DisplayServer.get_name()!="headless":
+			var screen=c.spiderbot.console
+			await step(90)
+			if not check(is_instance_valid(screen.echo) and screen.echo.is_visible_in_tree(),"witness receives a different lens without reviving the bot"): return
+			await capture_endpoint("lure-unlisted")
+			var album=c.handbook.phone.camera_app; album.storage()
+			var before=album.photos.size()
+			key(KEY_E); key(KEY_E,false); await step(3)
+			if not check(album.photos.size()==before+1 and album.photos.front().lens=="未登记镜头","one press keeps the stray frame in this campaign album"): return
+			var picture=Image.load_from_file(album.album+"/"+str(album.photos.front().file))
+			if not check(picture!=null and picture.get_size()==screen.echo.sensor.size,"saved image is the optical frame without phone chrome"): return
+			key(KEY_E); key(KEY_E,false); await step(3)
+			if not check(album.photos.size()==before+1 and not c.spiderbot.controls(1),"duplicate press cannot save again or take control of the wreck"): return
+			if OS.get_environment("FLOOR_PROTOCOL_WATCH_ECHO_END")=="1":
+				await step(450)
+				if not check(not is_instance_valid(screen.echo) and loss.loss_label.is_visible_in_tree(),"unlisted lens times out back to the destroyed sensor"): return
+				c.handbook.open("spiderbot",false); await step(120)
+				if not check(not is_instance_valid(c.spiderbot.console.echo) and loss.loss_label.is_visible_in_tree(),"late viewer cannot replay the lost channel"): return
+			else:
+				var lens=screen.echo.sensor
+				key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+				if not check(not c.panel.visible and (not is_instance_valid(lens) or lens.render_target_update_mode==SubViewport.UPDATE_DISABLED),"leaving early stops the extra sensor immediately"): return
 	if c.panel.visible:
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	for door in ["home_door","garden_door_left"]:
@@ -2989,14 +3027,8 @@ func preparation_camera_views() -> bool:
 	if not check(c.handbook.page=="monitor","actual indoor monitor exposes live camera page"): return false
 	for camera in c.five_day.preparation.surveillance.required():
 		if camera in c.public.five_day.world.preparation.get("viewed",[]): continue
-		var selector: OptionButton
-		for node in c.panel_body.find_children("*","OptionButton",true,false): selector=node; break
-		if not check(is_instance_valid(selector),"actual monitor contains channel selector"): return false
-		var index=-1
-		for i in selector.item_count:
-			if selector.get_item_metadata(i)==camera: index=i; break
-		if not check(index>=0,"actual monitor offers required channel: "+camera): return false
-		selector.select(index); selector.item_selected.emit(index); await step(2*60)
+		if not await monitor_channel(camera): return false
+		await step(2*60)
 		if not check(c.channel==camera and is_instance_valid(c.camera_feed) and c.camera_feed.texture==c.optical_views[camera].get_texture() and c.Household.camera_online(c.public,camera),"actual powered live optical feed: "+camera): return false
 		if DisplayServer.get_name()!="headless":
 			await process_frame

@@ -590,7 +590,7 @@ func sync_items(final_pose: bool=false):
 			# outside the handset instead of burying an open palm in its glass.
 			var contact=palm_contact("right",basis,0,-1)-Vector3(bounds.end.x-.0005,bounds.position.y+.035,bounds.get_center().z)
 			item.global_transform=Transform3D(basis,hand+basis*contact)
-			if player.local and not chapter.handbook.phone.juxin.world_show and not chapter.handbook.phone.camera_app.live: item.hide()
+			if player.local and not chapter.handbook.phone.juxin.world_show and not chapter.handbook.phone.camera_app.live and not chapter.spiderbot.viewing(): item.hide()
 		else:
 			var grip=Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
 			var contact=palm_contact("right",basis,1,1)+Vector3(0,.001,0)-grip

@@ -54,6 +54,7 @@ var selected=-1
 var feed: TextureRect
 var caption: Label
 var slider: HSlider
+var resume_button: Button
 var shown: Texture2D
 var shown_image: Image
 var _readback_pending={}
@@ -161,22 +162,26 @@ func build(parent: VBoxContainer,texture: TextureRect,status: Label=null):
 		labels.add_child(status)
 	else: parent.add_child(caption)
 	var row=HBoxContainer.new(); parent.add_child(row)
-	var button=Button.new(); button.text="返回实时"; button.custom_minimum_size=Vector2(130,36); row.add_child(button)
-	button.pressed.connect(func(): selected=-1; refresh())
+	resume_button=Button.new(); resume_button.text="返回实时"; resume_button.custom_minimum_size=Vector2(130,36); row.add_child(resume_button)
+	resume_button.pressed.connect(func(): selected=-1; refresh())
 	slider=HSlider.new(); slider.custom_minimum_size=Vector2(0 if chapter.modal_key=="handbook" else 590,36); slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL; slider.step=1; row.add_child(slider)
 	slider.value_changed.connect(func(value): selected=int(value); refresh())
-	parent.add_child(chapter.label("拖动时间条回看最近一分钟。回看时世界继续运行；离开街区会清空录像。",16))
+	slider.tooltip_text="拖动回看最近一分钟。回看时外面仍在继续，离开街区后录像清空。"
+	slider.accessibility_name="回看最近一分钟"
 	refresh()
 
 func refresh():
 	if not is_instance_valid(feed) or not is_instance_valid(slider) or chapter.modal_key not in ["monitor","computer","handbook"]: return
 	var list=frames.get(chapter.channel,[])
 	slider.max_value=maxi(0,list.size()-1); slider.editable=not list.is_empty()
+	resume_button.disabled=selected<0
 	if selected<0:
 		shown=null; shown_image=null
 		feed.texture=chapter.optical_views[chapter.channel].get_texture() if chapter.optical_views.has(chapter.channel) else null
 		slider.set_value_no_signal(slider.max_value)
-		caption.text="LIVE / 实时画面"+(" · 可拖动回看" if not list.is_empty() else " · 等待录像")
+		if chapter.Household.camera_online(chapter.public,chapter.channel):
+			caption.text="LIVE    /    "+("拖动回看" if not list.is_empty() else "等待录像")
+		else: caption.text="OFF    /    "+("拖动回看" if not list.is_empty() else "无录像")
 		return
 	if list.is_empty(): return
 	selected=clampi(selected,0,list.size()-1)
@@ -191,4 +196,4 @@ func refresh():
 	var recorded=""
 	if int(frame.get("story_day",0))>0 and not str(frame.get("story_clock","")).is_empty():
 		recorded="第 %s 天 %s · "%[frame.story_day,frame.story_clock]
-	caption.text="REPLAY / 历史帧 · "+recorded+"距今 %s 秒"%maxi(0,int(float(chapter.public.total_time)-frame.total))
+	caption.text="REPLAY    /    "+recorded+"%s 秒前"%maxi(0,int(float(chapter.public.total_time)-frame.total))

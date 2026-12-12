@@ -13,6 +13,7 @@ var w:
 var c
 var generation=0
 var capture_pending=false
+var replay_deck
 var replay_feed: TextureRect
 var replay_caption: Label
 var replay_status: Label
@@ -249,18 +250,16 @@ func replay_from_start():
 
 func panel(key: String) -> bool:
 	if key!="five_intrusion_replay": return false
-	c.heading("入口回看")
+	replay_deck=preload("res://scripts/campaign/optical_clip.gd").new()
+	replay_deck.build(c,"入口    /    断线前",false)
 	textures=[]; captions=[]; replay_rows=0; replay_index=-1; replay_started=false; replay_retry_at=0.0; replay_clock=0.0; replay_watched=0.0
-	replay_feed=TextureRect.new(); replay_feed.custom_minimum_size=Vector2(0,332); replay_feed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; replay_feed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; c.panel_body.add_child(replay_feed)
-	replay_caption=c.label("",18); c.panel_body.add_child(replay_caption)
-	replay_status=c.label("",17); c.panel_body.add_child(replay_status)
-	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",8); c.panel_body.add_child(row)
-	var phone=c.handbook.phone
-	replay_live=phone.apps.action(row,"查看卧室门外实况",connect_own_live)
+	replay_feed=replay_deck.feed; replay_caption=replay_deck.caption; replay_status=replay_deck.status
+	replay_live=replay_deck.action(KEY_E,"E","看门外",connect_own_live)
 	replay_live.hide()
-	replay_restart=phone.apps.action(row,"重看",replay_from_start)
+	replay_restart=replay_deck.action(KEY_R,"R","重看",replay_from_start)
 	replay_restart.hide()
-	phone.apps.action(row,"返回核验记录",c.handbook.open.bind("records"))
+	replay_deck.action(KEY_Q,"Q","核验记录",c.handbook.open.bind("records"))
+	replay_deck.action(KEY_ESCAPE,"Esc","收起",c.close_panel)
 	tick_replay(c.public.five_day.world.get("intrusion",{}),0.0)
 	return true
 
@@ -272,13 +271,13 @@ func refresh_replay_frames(rows: Array):
 		var frame=Image.new()
 		if frame.load_jpg_from_buffer(Marshalls.base64_to_raw(row.jpeg))!=OK: continue
 		var elapsed=maxi(0,roundi(float(row.get("at",first_at))-first_at))
-		var source="侧院机位" if row.camera=="yard" else "车库机位"
+		var source="侧院" if row.camera=="yard" else "车库"
 		var detail={
 			"approach":"有人从院外靠近。",
-			"shutter":"人影移到画面左下。卷帘不在取景内。",
+			"shutter":"人影在左下角。",
 			"release":"卷帘升起，门外有人。",
-			"garage":"人影越过卷帘，进了车库。",
-			"inner":"这张只拍到车库。通往屋内的小门不在视野里。",
+			"garage":"人进了车库。",
+			"inner":"内门在盲区。",
 		}.get(row.phase,"留存画面。")
 		textures.append(ImageTexture.create_from_image(frame))
 		captions.append("%s  +%02d:%02d  ·  %s"%[source,elapsed/60,elapsed%60,detail])
@@ -294,7 +293,7 @@ func tick_replay(state: Dictionary,delta: float):
 	if c.modal_key!="five_intrusion_replay" or not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_inside_tree(): return
 	var rows: Array=state.get("frames",[])
 	refresh_replay_frames(rows)
-	replay_feed.visible=not textures.is_empty()
+	replay_deck.seek(textures.size(),replay_clock/FRAME_SECONDS)
 	var f=c.public.five_day
 	var pending=f.event=="D4-03" and f.done.has("wake") and not f.done.has("record")
 	var offline=garage_disconnected()
@@ -315,14 +314,16 @@ func tick_replay(state: Dictionary,delta: float):
 			c.request("five_intrusion_confirm","D4-03/record","phone")
 	var channel=own_live_channel(state)
 	replay_live.visible=not channel.is_empty()
-	if replay_live.visible: replay_live.text="查看%s实况"%c.Layout.camera_label(channel)
+	if replay_live.visible:
+		var label="看"+c.Layout.camera_label(channel)
+		if label!=replay_live.caption: replay_live.rename_verb(label)
 	replay_restart.visible=(f.event!="D4-03" or f.done.has("record")) and not textures.is_empty()
 	if not state.get("inner_broken",false) or textures.size()<3:
 		replay_status.text="车库信号已中断；留存影像不完整。" if offline else "机位仍在记录。" if f.event=="D4-03" else "没有可用的入口影像。"
 	elif replay_clock<duration:
-		replay_status.text="正在回看留存影像"
+		replay_status.text="回放中"
 	else:
-		replay_status.text="车库信号中断 · 留存结束" if offline else "留存结束"
+		replay_status.text="车库信号中断" if offline else "留存结束"
 
 func visuals(delta: float):
 	var s=c.public.five_day.world.get("intrusion",{})

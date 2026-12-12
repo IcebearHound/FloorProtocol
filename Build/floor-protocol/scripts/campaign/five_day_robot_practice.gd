@@ -210,9 +210,12 @@ func guidance() -> String:
 		var route=return_route(); var index=mini(int(s.get("return_index",0)),route.size()-1); target=route[index]; title="自动回充 · 移动接管" if returning(c.public.spiderbot) else "返回充电座"
 	if c.public.five_day.event=="D4-04":
 		var index=mini(int(c.public.five_day.world.get("lure",{}).get("route_index",0)),ROUTE.size()-1)
-		target=ROUTE[index]; title="沿演练通道驶出车库" if index<2 else ("侧院交接点 · 机载警报开启" if s.get("bot_alarm",false) else "侧院交接点 · R 开启机载警报")
+		target=ROUTE[index]; title="驶出车库" if index<2 else "侧院交接点"
+		if index>=2 and not s.get("bot_alarm",false): title+=" · R 开启警报"
+		if c.public.five_day.done.has("bot") and not c.public.five_day.done.has("handoff") and s.get("bot_alarm",false) and bot.position.distance_to(ROUTE[-1])<=1.5:
+			return "留在这里，让它们跟着声音走。"
 		if c.public.five_day.done.has("outside"):
-			index=mini(int(c.public.five_day.world.lure.get("away_index",0)),w.lure.AWAY.size()-1); target=w.lure.AWAY[index]; title="北侧诱导路线 · 标记 %s/%s"%[index+1,w.lure.AWAY.size()]
+			index=mini(int(c.public.five_day.world.lure.get("away_index",0)),w.lure.AWAY.size()-1); target=w.lure.AWAY[index]; title="北巷   %s / %s"%[index+1,w.lure.AWAY.size()]
 	var vector=target-bot.position; vector.y=0
 	var bearing=Vector3.FORWARD.rotated(Vector3.UP,bot.rotation.y).signed_angle_to(vector.normalized(),Vector3.UP)
 	var arrow="↑" if absf(bearing)<.5 else "↓" if absf(bearing)>2.5 else "←" if bearing>0 else "→"
@@ -224,7 +227,7 @@ func visuals():
 	item.visible=active and not s.get("fetch_returned",false)
 	if s.get("cargo",false) and is_instance_valid(c.spiderbot.actor): item.global_position=c.spiderbot.actor.to_global(Vector3(0,.34,0))
 	else: item.position=FETCH
-	for i in notices.size(): notices[i].visible=active or (f.event=="D4-04" and i>0)
+	for i in notices.size(): notices[i].visible=active or (f.event=="D4-04" and i>0 and not c.public.spiderbot.get("destroyed",false))
 	if s.get("bot_alarm",false) and is_instance_valid(c.spiderbot.actor):
 		sound.global_position=c.spiderbot.actor.global_position
 		if sound.stream and not sound.playing: sound.play()

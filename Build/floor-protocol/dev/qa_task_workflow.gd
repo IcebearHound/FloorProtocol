@@ -1,0 +1,116 @@
+extends SceneTree
+const State=preload("res://scripts/campaign/campaign_state.gd")
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const Focus=preload("res://scripts/campaign/task_focus.gd")
+const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+const Recovery=preload("res://scripts/campaign/five_day_recovery.gd")
+const Chapter=preload("res://scripts/campaign/chapter_director.gd")
+var checks=[]
+var failures=[]
+var output="user://workflow-qa"
+class Context extends RefCounted:
+	var model
+class Runtime extends Node:
+	var local_player
+class Pawn extends Node3D:
+	var peer_id=1
+func _initialize(): call_deferred("run")
+func check(ok: bool,detail: String):
+	checks.append({"pass":ok,"detail":detail})
+	if not ok: failures.append(detail); push_error(detail)
+func model_for(event: String):
+	var model=State.new(); model.begin(261025); Rules.enter(model,event); model.data.five_day.world={}; return model
+func task(id: String,station: String) -> Dictionary: return {"id":id,"station":station,"required":true}
+func run():
+	if not OS.get_environment("FLOOR_WORKFLOW_QA").is_empty(): output=OS.get_environment("FLOOR_WORKFLOW_QA")
+	DirAccess.make_dir_recursive_absolute(output)
+	var model=model_for("D3-05"); var view=model.public_view(); view.five_day.done.materials=true
+	var tasks=Rules.tasks(view); var positions={"front_frame":Vector3(20,0,0),"back_door":Vector3(1,0,0),"garage_shutter":Vector3(8,0,0),"garage_inner":Vector3(6,0,0)}
+	check(Focus.choose(view,tasks,positions,Vector3.ZERO,1,"").station=="back_door","work chooses nearby back door instead of authored first front door")
+	check(Focus.choose(view,tasks,positions,Vector3(10,0,0),1,"garage_inner").station=="garage_inner","small distance changes preserve work focus")
+	check(Focus.choose(view,tasks,positions,Vector3(20,0,0),1,"garage_inner").station=="front_frame","moving to another work area changes recommendation")
+	view.five_day.holds.back_check={"actor":2}
+	check(Focus.choose(view,tasks,positions,Vector3.ZERO,1,"").station!="back_door","another teammate's active work is avoided when alternatives exist")
+	view.five_day.holds.back_check.actor=0
+	check(Focus.choose(view,tasks,positions,Vector3.ZERO,1,"").station=="back_door","unclaimed work is not treated as busy")
+	positions.back_door=Vector3(0,3.2,0)
+	check(Focus.choose(view,tasks,positions,Vector3.ZERO,1,"").station=="garage_inner","nearby upstairs point does not displace same-floor work")
+	var before=view.duplicate(true); Focus.choose(view,tasks,positions,Vector3.ZERO,1,"")
+	check(view==before,"recommendation does not alter authoritative tasks, holds or supplies")
+	var story=model_for("D1-02").public_view()
+	check(Focus.choose(story,[task("question","aunt"),task("enter","threshold")],{"aunt":Vector3(20,0,0),"threshold":Vector3.ZERO},Vector3.ZERO,1,"").id=="question","narrative/trust tasks preserve authored ordering")
+	view=model_for("D4-02").public_view(); view.five_day.done.route=true
+	check(Focus.choose(view,Rules.tasks(view),{},Vector3.ZERO,1,"").id=="order","free same-day stock is reserved before shopping trip")
+	view.five_day.done.order=true
+	check(Focus.choose(view,Rules.tasks(view),{"restaurant":Vector3(30,0,0),"shop":Vector3(20,0,0),"parcel_desk":Vector3.ONE},Vector3.ZERO,1,"").id=="pickup","shopping follows nearby stock pickup after reservation")
+	check(Focus.choose(view,[],{},Vector3.ZERO,1,"").is_empty(),"empty work list has no fabricated target")
+	for event in Rules.catalog():
+		view=model_for(event).public_view()
+		for row in Rules.current(view).tasks:
+			var expected=.8 if event=="D3-05" and row.id in Workflow.INSPECTIONS else .9 if event=="D4-04" and row.id in ["patch_back","patch_side"] else 0.0
+			check(is_equal_approx(Workflow.inspection_seconds(view,row.id),expected),"observation simplification is scoped: "+event+"/"+row.id)
+	model=model_for("D4-04"); model.data.five_day.world={"night":{"broken":false,"glass_fixed":false},"window":{"broken":false,"boarded":false}}
+	for key in ["back","side"]:
+		var id="patch_"+key
+		check(Rules.find_task(model.data,id).mode=="interact","intact panel requires inspection instead of held fake repair: "+key)
+		var world_key="night" if key=="back" else "window"
+		model.data.five_day.world[world_key].broken=true
+		check(Rules.find_task(model.data,id).mode=="hold" and Workflow.inspection_seconds(model.data,id)==0,"real damage retains held repair: "+key)
+		model.data.five_day.world[world_key]["glass_fixed" if key=="back" else "boarded"]=true
+		check(not Workflow.patch_needed(model.data,key),"previously repaired panel remains an inspection: "+key)
+	check(Rules.catalog()["D4-04"].tasks.filter(func(row): return row.id=="patch_side")[0].mode=="hold","dynamic task projection does not rewrite authored catalogue")
+	var ctx=Context.new(); ctx.model=model
+	var recovery=Recovery.new(); recovery.c=ctx
+	var stock=int(model.data.supplies.parts)
+	recovery.effect("patch_back"); recovery.effect("patch_side")
+	check(int(model.data.supplies.parts)==stock,"intact inspections consume no materials")
+	model.data.five_day.world.night.glass_fixed=false; recovery.effect("patch_back")
+	check(int(model.data.supplies.parts)==stock-1 and model.data.five_day.world.night.glass_fixed,"actual back repair spends exactly one part and fixes damage")
+	recovery.effect("patch_back")
+	check(int(model.data.supplies.parts)==stock-1,"repeated repaired result cannot charge a second part")
+	model.data.five_day.done={"signal":true,"close":true}; model.data.five_day.world.window.boarded=false; model.data.five_day.world.window.broken=true
+	check(not Rules.act(model,"D4-04","patch_side",{"id":1,"station":"side_window"}).ok,"damaged patch cannot bypass held work")
+	model.data.five_day.world.window.boarded=true
+	check(Rules.act(model,"D4-04","patch_side",{"id":1,"station":"side_window"}).ok,"intact inspection has no redundant hold prerequisite")
+	var old=model_for("D4-04")
+	old.data.five_day.world={"actors":{},"cargo":{},"serial":0,"window":{"broken":false,"boarded":false}}
+	old.data.five_day.holds.patch_side={"actor":1,"station":"side_window","progress":1.2}
+	var save_path="user://qa-workflow-hold-migration.json"
+	check(old.save_game(save_path),"previous partial intact-panel hold remains a valid saved state")
+	var loaded=State.new()
+	check(loaded.load_game(save_path) and is_equal_approx(float(loaded.data.get("five_day",{}).get("holds",{}).get("patch_side",{}).get("progress",0)),1.2),"actual disk loader preserves previous hold without losing campaign")
+	check(Rules.find_task(loaded.data,"patch_side").mode=="interact","loaded intact panel uses inspection while preserving old progress data")
+	# Production notebook and HUD share the same local focus, including stale
+	# task pins. Explicit map landmarks without an event remain untouched.
+	var runtime=Runtime.new(); root.add_child(runtime)
+	var pawn=Pawn.new(); runtime.add_child(pawn); runtime.local_player=pawn
+	var chapter=Chapter.new(); chapter.game=runtime; chapter.handbook.c=chapter; chapter.five_day.c=chapter
+	chapter.phone_power=preload("res://scripts/campaign/phone_power.gd").new(); chapter.phone_power.c=chapter; chapter.add_child(chapter.phone_power)
+	chapter.public=model_for("D3-05").public_view(); chapter.public.five_day.done.materials=true
+	positions={"five_frame_front":Vector3(20,0,0),"five_frame_back":Vector3(1,0,0),"five_frame_shutter":Vector3(8,0,0),"five_frame_inner":Vector3(6,0,0)}
+	for key in positions:
+		var node=Node3D.new(); runtime.add_child(node); node.position=positions[key]; chapter.targets[key]=node
+	check(chapter.handbook.unscoped_destination()=="five_frame_back" and chapter.goal_text().contains("后门框"),"actual notebook marker and objective agree on local back-door work")
+	chapter.handbook.tracked_place="five_frame_front"; chapter.handbook.tracked_event="D3-05"
+	check(chapter.handbook.unscoped_destination()=="five_frame_front" and chapter.goal_text().contains("前门框"),"explicit active-task tracking overrides recommendation in marker and HUD")
+	for key in ["front_check","front_fit","front_test","front"]: chapter.public.five_day.done[key]=true
+	check(chapter.handbook.unscoped_destination()!="five_frame_front" and chapter.handbook.tracked_place.is_empty(),"completed station pin clears within the same event")
+	chapter.handbook.tracked_place="five_frame_front"; chapter.handbook.tracked_event=""
+	check(chapter.handbook.unscoped_destination()=="five_frame_front","manually chosen map landmark survives task completion")
+	chapter.handbook.tracked_place=""; chapter.public=model_for("D4-02").public_view(); chapter.public.five_day.done.route=true
+	check(chapter.handbook.unscoped_destination()=="" and chapter.goal_text().contains("订购社区现货"),"phone reservation is shown in HUD without pointing at community landline")
+	var work=chapter.public.five_day
+	for id in ["order","pickup","food","water","board_east"]: work.done[id]=true
+	for spec in [["five_board_east",2],["five_board_north",5],["five_board_entry_side",8],["five_board_south",1]]:
+		var node=Node3D.new(); runtime.add_child(node); node.position.x=spec[1]; chapter.targets[spec[0]]=node
+	chapter.handbook.tracked_place="five_board_east"; chapter.handbook.tracked_event="D4-02"
+	work.holds.board_north={"actor":2,"progress":1}
+	check(chapter.handbook.unscoped_destination()=="five_board_entry_side" and chapter.task_focus.current(chapter).id=="board_entry_side","completed floor point skips occupied neighbour and nearer off-floor work")
+	work.done.board_entry_side=true
+	check(chapter.handbook.unscoped_destination()=="five_board_south" and chapter.handbook.tracked_place.is_empty(),"no free work on selected floor releases it without stealing another player's job")
+	chapter.handbook.tracked_place="five_board_east"; chapter.handbook.tracked_event=""
+	check(chapter.handbook.unscoped_destination()=="five_board_east","ordinary map landmark is not converted into construction tracking")
+	chapter.free(); runtime.queue_free(); await process_frame
+	FileAccess.open(output.path_join("rules.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks.size(),"failures":failures,"details":checks,"scope":"Local work recommendation, authoritative task modes/material effects, all 236 authored task scopes, actual notebook/objective integration. Not a scene playthrough."},"\t"))
+	print("TASK_WORKFLOW_RESULT ",checks.size()," checks; ",failures.size()," failures")
+	quit(0 if failures.is_empty() else 1)

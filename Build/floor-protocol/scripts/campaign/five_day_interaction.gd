@@ -113,7 +113,7 @@ func hint(key: String) -> String:
 				if viewer.inventory.equipped in ["none","flashlight"]: return "F 打开手电，再查看窗外"
 				return "B 背包拿出手电 · F 开灯，再查看窗外"
 		if event=="D3-05" and str(task.id).ends_with("_test"): return "操作门把手，完整开合一次"
-		if OBSERVE.has(name): return "靠近并保持注视 · "+str(task.title)
+		if OBSERVE.has(name): return "靠近观察 · "+w.Rules.action_words(w.c.public,task)
 	return ""
 
 func tick(delta: float):

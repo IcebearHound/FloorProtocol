@@ -155,7 +155,7 @@ const DECISIONS={
 	"courier":"核对手上的线索，决定是否收件",
 	"donation":"回复医院后勤：要把帆布交给他吗？",
 	"visitors":"对照工单和录像，决定是否让来人进屋",
-	"broadcast_choice":"对照通告与独立电台，决定是否出发",
+	"broadcast_choice":"在收音机旁守听，或打开活地板",
 	"power_priority":"决定把剩余电力留给照明还是监控"
 }
 static func parcel_lost(data: Dictionary) -> bool:
@@ -163,6 +163,118 @@ static func parcel_lost(data: Dictionary) -> bool:
 	if f.get("event","")!="D1-02" or not f.done.has("escape") or f.done.has("store"): return false
 	var cargo=f.get("world",{}).get("cargo",{})
 	return not cargo.is_empty() and not cargo.get("stored",false) and int(cargo.get("holder",0))==0
+
+# Keep catalog titles intact: old saves use them to distinguish the activity
+# ledger from actual dialogue. Before the fact, show an action, not its result.
+const ACTION_WORDS={
+	"D1-02/sms":"看看张阿姨的三条短信，留意时间",
+	"D1-02/private_call":"避开她，拨通讯录里的号码",
+	"D1-02/speaker":"打开免提，让她听听电话里的声音",
+	"D1-02/threshold":"跟到 101 门口，看看杯子和影子",
+	"D1-03/isolate":"把人引出去，关门",
+	"D1-03/window":"看看侧窗的玻璃碎在哪一边",
+	"D1-04/checkout":"核对两台摄像头的订单，缺玻璃就一起订",
+	"D1-05/map":"标出便利店和回家的路",
+	"D1-05/rest":"回床边睡一觉",
+	"D2-01/station":"自己拨快递站，问包装和单号",
+	"D2-01/escape":"把人引出去，关门",
+	"D2-01/real_label":"核对灰纸箱上的单号",
+	"D2-01/glass":"换上量好尺寸的玻璃，拆掉临时板",
+	"D2-02/cloth":"等干衣机停下，按票取帆布",
+	"D2-02/voice":"听听门后那个人在说什么",
+	"D2-03/cart":"握住把手，把电源箱推到窗口",
+	"D2-03/tag":"看对讲机旁的线路标签",
+	"D2-04/wedge":"等大家都过来，关门塞上门楔",
+	"D2-04/escape":"往便利店跑，甩开身后的人",
+	"D2-04/rest":"听完修门的嘱咐，回家休息",
+	"D3-01/hospital":"打医院总机，转护士站核对领取单",
+	"D3-01/close":"等大家都回屋，关门让他取帆布",
+	"D3-02/wheelchair":"陪病人穿过隔离门",
+	"D3-02/extension":"用内线问清家属在哪个隔离区",
+	"D3-02/record":"照着图示卡，记下示范的受伤时间",
+	"D3-02/kit":"收好医疗包、图示卡和护士站频道",
+	"D3-04/arrive":"到折叠门边，盯住警示线",
+	"D3-06/dispose":"把包好的东西放进院里的带盖桶",
+	"D3-06/face":"窗外有呼吸声，用手电照一照",
+	"D4-01/callback":"回拨社区，问今天有没有人上门",
+	"D4-01/camera":"回看门前录像，看看三个人从哪儿来",
+	"D4-01/escape":"把人引出去，重新关门",
+	"D4-01/slit":"合上观察缝，等他们走远",
+	"D4-02/route":"对照巡查消息和监控，确认出门的路",
+	"D4-02/food":"给每个人买够今晚能直接吃的食物",
+	"D4-02/order":"订购社区现货：机器狗、摄像头和警报器",
+	"D4-02/cameras":"在住人的卧室门外、侧院和车库装好监控",
+	"D4-02/power":"接通备用电源，逐个试镜头",
+	"D4-02/alarm":"让楼下的警报响满三秒",
+	"D4-02/fetch":"开机器狗去取电池，带回充电座",
+	"D4-02/lure":"到侧院试警报，再走一趟北巷",
+	"D4-03/wake":"睁开眼睛",
+	"D4-03/record":"看看车库断线前拍到了什么",
+	"D4-03/live":"看看每间住人的卧室门外",
+	"D4-04/fixed":"留在卧室，用手机打开楼下警报",
+	"D4-04/clear":"看清门外，听脚步有没有下楼",
+	"D4-04/bot":"把机器狗开到侧院，按 R 响警报",
+	"D4-04/handoff":"关掉屋里的警报，盯住侧院",
+	"D4-04/outside":"盯着车库出口，等最后一个出来",
+	"D4-04/distance":"让机器狗响着，往北巷走",
+	"D4-04/signal":"别移开视线",
+	"D4-04/close":"趁它们还没回来，关紧四道门",
+	"D4-04/repair_shutter":"扣紧卷帘轨道 · 维修材料 ×1",
+	"D4-04/repair_inner":"修好车库内门锁座 · 维修材料 ×1",
+	"D4-04/sweep_lower":"搜查客厅和楼梯下方",
+	"D4-04/sweep_0":"搜查西卧室",
+	"D4-04/sweep_1":"搜查南卧室",
+	"D4-04/sweep_2":"搜查北卧室",
+	"D4-04/repair":"再看一遍门窗和各个房间",
+	"D4-04/rest":"回床边，睡到天亮",
+	"D5-02/route":"沿图找到活地板、检修支路和两道闸",
+	"D5-03/cage":"对好图纸和指示窗，一人下井",
+	"D5-03/mark":"盯住回位标记，听清身边的声音",
+	"D5-03/rubbing":"带上区段铭牌的拓印",
+	"D5-03/return":"看监控，趁警报响时返回",
+	"D5-04/delay":"用警报和门挡拖住它们",
+	"D5-04/bar":"把横杆顶在旧锁座上",
+	"D5-05/wire":"听完扩音器里的通知",
+	"D5-05/archive":"听听白天的通告怎么说",
+	"D5-05/inspect":"留在白线外，看轨道、批次屏和安检区",
+	"D5-06/bar":"先让同伴或止挡压稳，再取横杆",
+	"D5-06/pin":"弯下腰，插好低处的固定销",
+	"D5-06/release":"顺着提示挣脱，让同伴搭把手或用撬杆",
+	"D5-07/light":"架好手电，或让同伴照亮桌面",
+	"D5-07/record":"记下受伤时间、部位和用过的物品",
+	"D5-07/rest":"安顿好伤者，轮流休息到天亮",
+	"E-01/radio":"听清今早的批次、区段和问答",
+	"E-01/observe":"看清市政栅是否锁好、通路上有没有人",
+	"E-01/steps":"停下。听脚步，看闸后。",
+	"E-01/bridge":"传过重物，扶伤者过桥",
+	"E-02/batch":"站在黄线后，核对岗位、时间和批次",
+	"E-02/answer":"自己回拨，核对问答和队伍登记",
+	"E-02/terminal":"查车号、开放车厢和目的地 SAFE-07",
+	"E-02/board":"全员登车，等核验员点完人数"
+}
+
+# The control prompt is a verb. A receipt should describe what changed;
+# in particular it must not ask a spectator to repeat a completed action.
+const RESULTS={
+	"D4-01/camera":"看完了门前录像",
+	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座",
+	"D4-02/lure":"北巷演练结束，机器狗已归位","D4-02/power":"监控已接上备用电源",
+	"D4-03/wake":"床边的影子不见了","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",
+	"D4-04/fixed":"楼下的警报响了","D4-04/clear":"脚步声下楼了",
+	"D4-04/bot":"侧院响了","D4-04/handoff":"楼下的警报停了",
+	"D4-04/outside":"最后一个也出去了","D4-04/distance":"它们到了北巷",
+	"D4-04/signal":"机器狗失联","D4-04/close":"四道门都关上了",
+	"D4-04/repair_shutter":"卷帘已修好 · 维修材料 −1","D4-04/repair_inner":"内门已修好 · 维修材料 −1",
+	"D4-04/sweep_lower":"一楼没人","D4-04/sweep_0":"西卧室没人",
+	"D4-04/sweep_1":"南卧室没人","D4-04/sweep_2":"北卧室没人",
+	"D4-04/repair":"门窗都封好了","D4-04/cache":"已清点储备","D4-04/rest":"天亮了"
+}
+
+static func task_receipt(event: String,task: Dictionary) -> String:
+	return RESULTS.get(event+"/"+str(task.id),task.title)
+
+static func action_words(data: Dictionary,task: Dictionary) -> String:
+	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
 	if task.id=="store" and parcel_lost(data): return "包裹掉了。循标记找回，按 E 捡起"
@@ -185,7 +297,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 						if peer>0 and int(tool.get("holder",0))!=peer: return "同伴拿着电线钳，等他递给周师傅"
 						return "拿出电线钳，对准周师傅按 E"
 					"repairing": return "周师傅正在换接头，保持柜门敞开" if opened else "打开弱电柜，让周师傅继续维修"
-	return str(task.title)
+	return action_words(data,task)
 
 static func primary(options: Array) -> Dictionary:
 	for task in options:
@@ -220,16 +332,18 @@ static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 				return "沿梯道回到卫生间\n全员到齐后关好活地板"
 			"archive": return "对准扩音端按 Q 复查白天通告\n也可以打开活地板"
 			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "核对收音机的正式频道\n也可以打开活地板"
-			"wait": return "在收音机旁守听，或打开活地板"
+			"wait": return DECISIONS.broadcast_choice
 			"correction": return "到收音机旁核对新通告"
 	if not task.is_empty():
 		if task.required: return field_action(data,task,peer)
 		if task.has("group"): return DECISIONS.get(task.group,task.title)
-		return str(task.title)
+		return action_words(data,task)
 	return ""
 
 static func field_title(data: Dictionary) -> String:
 	var event=current(data)
+	if event.get("id","")=="D4-04" and data.five_day.done.has("signal"):
+		return "屋里还有谁" if data.five_day.done.has("close") else "赶在它们回来前"
 	return {
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
@@ -352,7 +466,7 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	f.holds.erase(task_id)
 	var refill_parts=event_id=="D4-02" and task_id=="water" and preparation_repairs_due(model.data)
 	var effects=apply_effects(model,event_id,task_id,who)
-	var message=str(task.title)
+	var message=task_receipt(event_id,task)
 	if refill_parts:
 		var receipt=f.purchases.parts
 		message="维修材料补购%d组 · 实付 ¥%d · 赊账 ¥%d。"%[receipt.quantity,receipt.paid,receipt.credit]

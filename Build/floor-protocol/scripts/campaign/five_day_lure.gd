@@ -24,6 +24,7 @@ var recovery=preload("res://scripts/campaign/five_day_recovery.gd").new()
 var route_labels=[]
 
 var fixed_alarm_switch: Button
+var recall_deadline=0
 var monitor_hint: Label
 func setup(world):
 	w=world; c=w.c; sessions={}; hearing={}; sound_marks={}; view_pulse=0; view_channel=""; safety.setup(world); route_labels=[]
@@ -385,32 +386,59 @@ func viewed(id: int,action: String,key: String):
 
 func monitor_status(f: Dictionary) -> String:
 	var prep=f.world.get("preparation",{})
-	if f.done.has("signal"): return "机器狗已失联。检查入口，确认没有东西跟回来。"
+	if f.done.has("signal"): return "机器狗已失联。下楼封门。"
 	if f.done.has("handoff"):
-		var level=ceili(float(c.public.spiderbot.battery))
-		return "机器狗 %d%%    /    "%level+("沿北侧通道继续诱导。重新开启固定警报会把它们引回来。" if f.done.has("outside") else "保持侧院实时画面，等它们全部出来。别把声音引回屋里。")
+		if Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
+		if f.done.has("outside"): return "都出来了。接手机器狗，往北巷走。"
+		if c.channel!="yard" or (is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0): return "切回侧院，盯着车库出口。"
+		return "别出声。等最后一个也跟出去。"
 	if prep.get("alarm_on",false):
 		var level=ceili(float(prep.alarm_energy))
-		var action="查看每扇卧室门，听楼下脚步。" if not f.done.has("clear") else "机器狗去侧院发声，再关固定警报。"
-		if f.done.has("bot"): action="机器狗已发声。关闭固定警报，切到侧院。"
+		var action="看卧室门外，听楼梯上的脚步。"
+		if f.done.has("clear"): action="把机器狗开到侧院，让它响起来。"
+		elif f.world.lure.get("heard_lower",false): action="脚步声在楼下。再看一眼卧室门外。"
+		if f.done.has("bot"): action="侧院响了。关掉屋里的警报。"
 		return "固定警报 %d%%    /    "%level+action
-	if c.phone_power.level()<25: return "手机电量偏低。先用床边充电座补电，警报响起后别离开监控。"
-	return "车库镜头已离线。注意门前画面和楼下的动静。"
+	if c.phone_power.level()<25: return "电量不多。先在床边给手机充电。"
+	return "车库没画面了。让楼下的警报响起来。"
 
 func controls(toolbar: Container=null):
 	var f=c.public.five_day
-	fixed_alarm_switch=null
-	c.paragraph(monitor_status(f))
-	if not c.actions.gathering: monitor_hint=c.panel_body.get_child(-1) as Label
-	c.option("关闭固定警报" if f.world.preparation.get("alarm_on",false) else "开启固定警报","five_lure","alarm","")
-	if c.actions.gathering: return
-	fixed_alarm_switch=c.panel_body.get_child(c.panel_body.get_child_count()-1) as Button
-	if toolbar!=null:
-		fixed_alarm_switch.custom_minimum_size.x=0
-		fixed_alarm_switch.theme_type_variation="PhonePrimary"
-		fixed_alarm_switch.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-		fixed_alarm_switch.reparent(toolbar,false)
-		toolbar.move_child(fixed_alarm_switch,1)
+	fixed_alarm_switch=null; recall_deadline=0
+	if toolbar==null:
+		c.paragraph(monitor_status(f))
+		if not c.actions.gathering: monitor_hint=c.panel_body.get_child(-1) as Label
+		c.option("关闭固定警报" if f.world.preparation.get("alarm_on",false) else "开启固定警报","five_lure","alarm","")
+		return
+	monitor_hint=c.switchboard.hint; monitor_hint.text=monitor_status(f)
+	fixed_alarm_switch=Button.new()
+	fixed_alarm_switch.custom_minimum_size=Vector2(162,42)
+	fixed_alarm_switch.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	fixed_alarm_switch.pressed.connect(press_fixed)
+	toolbar.add_child(fixed_alarm_switch); toolbar.move_child(fixed_alarm_switch,1)
+	update_switch(f)
+
+func press_fixed():
+	var f=c.public.five_day
+	if f.event!="D4-04" or c.public.spiderbot.get("destroyed",false): return
+	if f.done.has("handoff") and not f.world.preparation.get("alarm_on",false):
+		var now=Time.get_ticks_msec()
+		if now>=recall_deadline:
+			recall_deadline=now+3000
+			update_switch(f)
+			return
+		if now<recall_deadline-2650: return
+	recall_deadline=0
+	c.request("five_lure","alarm","handbook")
+
+func update_switch(f: Dictionary):
+	var on=f.world.get("preparation",{}).get("alarm_on",false)
+	var recall=f.done.has("handoff") and not on
+	fixed_alarm_switch.visible=f.event=="D4-04" and not c.public.spiderbot.get("destroyed",false) and (not on or f.done.has("bot"))
+	fixed_alarm_switch.theme_type_variation="" if recall else "PhonePrimary"
+	var title="关闭固定警报" if on else "开启固定警报"
+	if recall: title="确认引回" if Time.get_ticks_msec()<recall_deadline else "重新引回屋内"
+	if fixed_alarm_switch.text!=title: fixed_alarm_switch.text=title
 
 func live_monitor_channel() -> String:
 	if c.modal_key!="handbook" or c.handbook.page!="monitor" or not c.panel.visible or not is_instance_valid(c.camera_feed) or not c.camera_feed.is_visible_in_tree(): return ""
@@ -442,9 +470,9 @@ func handoff_and_watch():
 
 func visuals():
 	var f=c.public.five_day
-	if is_instance_valid(fixed_alarm_switch): fixed_alarm_switch.text="关闭固定警报" if f.world.get("preparation",{}).get("alarm_on",false) else "开启固定警报"
+	if is_instance_valid(fixed_alarm_switch): update_switch(f)
 	recovery.visuals()
-	var show_route=(f.event=="D4-02" and f.world.get("preparation",{}).get("lure_tested",false)) or (f.event=="D4-04" and f.done.has("outside"))
+	var show_route=(f.event=="D4-02" and f.world.get("preparation",{}).get("lure_tested",false)) or (f.event=="D4-04" and f.done.has("outside") and not c.public.spiderbot.get("destroyed",false))
 	for label in route_labels: label.visible=show_route
 	if c.public.five_day.event!="D4-04": return
 	if is_instance_valid(monitor_hint) and monitor_hint.is_visible_in_tree():

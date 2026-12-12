@@ -103,16 +103,18 @@ func monitor_controls(toolbar: Container=null):
 		return
 	if c.public.five_day.event=="D4-04": w.lure.controls(toolbar); return
 	var state=c.public.five_day.world.get("preparation",{})
-	if state.get("backup_connected",false):
+	if toolbar==null and state.get("backup_connected",false):
 		var remaining=float(state.get("backup_seconds",0))/maxf(.001,backup_load(state))
 		c.paragraph("备用电源 · 监控与手机充电座 · 约%d分%d秒"%[int(remaining)/60,int(remaining)%60])
 	if c.public.five_day.event=="D4-03":
 		if c.channel.begins_with("room"):
-			c.paragraph("接入时机身状态灯点亮并发出轻响。查看所有已入住卧室的门前情况。")
+			if toolbar!=null: c.switchboard.hint.text="镜头通电时，会响一声。"
+			else: c.paragraph("接入时机身状态灯会亮。看看每间住人的卧室门外。")
 			c.request("five_view","start",c.channel)
 		return
 	if c.channel not in SITES or c.public.five_day.event!="D4-02": return
-	c.paragraph("检查门前与通道；墙后仍有盲区，离开镜头不等于离开住宅。")
+	if toolbar!=null: c.switchboard.hint.text="每个镜头都停一会儿，看看门外。"
+	else: c.paragraph("检查门前与通道。镜头看不到墙后。")
 	c.request("five_view","start",c.channel)
 
 func guard(task: String) -> String:

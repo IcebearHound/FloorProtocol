@@ -88,6 +88,13 @@ func run():
 	check(c.map.get_node("Buildings/HouseA/Gameplay/Dock").global_position.distance_to(c.ORIGIN+practice.DOCK)<.1,"rendered native charging cradle moved with marker")
 	game.pointer.focused=true; c.spiderbot.transact(1,"connect",""); c.handbook.open("spiderbot",false)
 	check(c.spiderbot.controls(1),"native authenticated controller connects")
+	var option=c.panel_body.find_child("ReducedRobotRoll",true,false) as CheckBox
+	check(is_instance_valid(option) and option.is_visible_in_tree(),"motion preference is reachable before the crash")
+	if is_instance_valid(option):
+		var start=option.button_pressed; option.button_pressed=not start
+		check(c.five_day.lure.loss.reduced!=start,"roll preference propagates to the active camera")
+		option.button_pressed=start
+	check(not c.spiderbot.console.buttons.has("handoff"),"practice has no night alarm handoff")
 	check(c.model.data.power==0 and not c.phone_power.online(1) and c.spiderbot.controls(1),"local backup-powered robot connects without mains or a mobile internet package")
 	c.spiderbot.transact(1,"inspect",""); check(not s.get("cargo",false),"cannot collect practice battery from charger remotely")
 	check(not practice.guard("fetch").is_empty(),"cannot confirm return before actual pickup")
@@ -95,7 +102,9 @@ func run():
 	await drive_to(practice.FETCH)
 	var batteries=c.model.data.supplies.battery
 	c.spiderbot.transact(999,"inspect",""); check(not s.get("cargo",false),"unconnected peer cannot pick up")
-	c.spiderbot.transact(1,"inspect",""); check(s.get("cargo",false),"native E collects battery at physical item")
+	var pickup=InputEventKey.new(); pickup.physical_keycode=KEY_E; pickup.pressed=true
+	game.pointer.focused=true
+	check(c.spiderbot.input(pickup) and s.get("cargo",false),"native E collects battery at physical item")
 	c.spiderbot.transact(1,"inspect",""); check(c.model.data.supplies.battery==batteries,"pickup is cargo rather than remote inventory grant")
 	practice.packed(); check(not s.cargo and not s.get("bot_alarm",false),"packing recovery immediately returns cargo instead of teleporting delivery")
 	c.spiderbot.transact(1,"inspect",""); check(s.cargo,"reset practice item can be picked up again without losing unique progression")
@@ -109,7 +118,9 @@ func run():
 	for at in practice.ROUTE: await drive_to(at)
 	check(s.get("route_index",0)==3,"actual garage exit and side yard waypoints reached in order")
 	var power=c.model.data.spiderbot.battery
-	c.spiderbot.transact(1,"alarm","")
+	var siren=InputEventKey.new(); siren.physical_keycode=KEY_R; siren.pressed=true
+	game.pointer.focused=true
+	check(c.spiderbot.input(siren),"real R binding starts the side yard alarm")
 	for i in 60: game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()
 	check(not s.lure_tested and s.bot_alarm,"earlier fixed alarm time cannot complete a one-second bot test")
 	for i in 130: game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()

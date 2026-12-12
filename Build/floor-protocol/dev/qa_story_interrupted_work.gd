@@ -1,0 +1,142 @@
+extends SceneTree
+## Explicit small fixtures: real host rules and physical moving bodies, with
+## injectable reach results. These checks do not represent a full story run.
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+class FixtureGame extends RefCounted:
+	var players={}
+class FixtureCampaign extends RefCounted:
+	const ORIGIN=Vector3.ZERO
+	var model=preload("res://scripts/campaign/campaign_state.gd").new()
+	var game=FixtureGame.new()
+	var map: Node3D
+class FixtureWorld extends RefCounted:
+	const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+	var c
+	var inputs={}
+	var contexts={1:true,2:true}
+	func request_context(id: int,station: String) -> Dictionary:
+		return {"id":id,"station":station,"online":c.game.players.keys()} if contexts.get(id,false) and c.game.players.has(id) else {}
+	func set_door(_key: String,_open: bool): pass
+class RecoveryClaimFixture extends "res://scripts/campaign/five_day_recovery.gd":
+	# Test only claim ownership. Real threat/closed-door/material guards remain
+	# covered by the main-scene recovery runs, not this injectable fixture.
+	func guard(_task: String) -> String: return ""
+var campaign=FixtureCampaign.new()
+var world=FixtureWorld.new()
+var scene: Node3D
+var checks=0
+var failures=[]
+func _initialize(): call_deferred("run")
+func check(ok: bool,title: String):
+	checks+=1; print("PASS " if ok else "FAIL ",title)
+	if not ok: failures.append(title)
+func prepare(event: String,task: String):
+	Rules.enter(campaign.model,event)
+	var f=campaign.model.data.five_day
+	if not f.has("world"): f["world"]={}
+	if event=="D4-02": f.world["preparation"]={"board_kits":10,"boarding":{}}
+	# Intact boards only need a look. To transfer a repair the corresponding
+	# window must actually be broken, not merely listed in the task catalog.
+	if event=="D4-04" and task.begins_with("patch_"):
+		f.world["night"]={"broken":false}
+		f.world["window"]={"broken":false}
+		check(Rules.find_task(campaign.model.data,task).mode=="interact",task+" intact board needs no hold")
+		if task=="patch_back": f.world.night.broken=true
+		else:
+			f.branches.erase("glass_repaired")
+			f.world.window.broken=true
+	var job=Rules.find_task(campaign.model.data,task)
+	for need in job.needs:
+		if str(need).begins_with("@"): f.branches[str(need).trim_prefix("@") ]="reject"
+		else: f.done[need]=true
+	campaign.model.data.total_time=10.0; world.inputs={}; world.contexts={1:true,2:true}
+	return job
+func claimant(job: Dictionary,id: int) -> Dictionary:
+	return {"id":id,"station":str(job.station),"online":campaign.game.players.keys()}
+func handoff(module,event: String,task: String,method: String):
+	var job=prepare(event,task); var f=campaign.model.data.five_day
+	check(Rules.start_hold(campaign.model,event,task,claimant(job,1)).ok,event+"/"+task+" initial actor claims fixture work")
+	if not f.holds.has(task): return
+	var hold=f.holds[task]; hold.progress=.45
+	var stock=campaign.model.data.supplies.duplicate(true)
+	var live={"event":event,"task":task,"station":job.station,"held":true,"at":10.0}
+	world.inputs[1]=live.duplicate()
+	module.call(method,event,task,claimant(job,2))
+	check(int(hold.actor)==1,event+"/"+task+" active reachable work cannot be stolen")
+	world.inputs[1].held=false
+	world.contexts[2]=false; module.call(method,event,task,claimant(job,2))
+	check(int(hold.actor)==1,event+"/"+task+" an unreachable replacement cannot claim work")
+	world.contexts[2]=true; module.call(method,event,task,claimant(job,2))
+	check(int(hold.actor)==2 and is_equal_approx(float(hold.progress),.45),event+"/"+task+" released online work transfers with progress retained")
+	check(not world.inputs.has(1),event+"/"+task+" previous input no longer drives the transferred work")
+	hold.actor=1; world.inputs[1]=live.duplicate(); world.inputs[1].at=9.6
+	module.call(method,event,task,claimant(job,2))
+	check(int(hold.actor)==2,event+"/"+task+" stale heartbeat permits takeover")
+	hold.actor=1; world.inputs[1]=live.duplicate(); world.contexts[1]=false
+	module.call(method,event,task,claimant(job,2))
+	check(int(hold.actor)==2,event+"/"+task+" incapacitated or absent reach releases online ownership")
+	check(campaign.model.data.supplies==stock,event+"/"+task+" partial work handoff spends no materials")
+	if task.begins_with("board_"):
+		check(int(f.world.preparation.board_kits)==10,event+"/"+task+" unfinished handoff preserves board kits")
+		module.boarding.effect(task); module.boarding.effect(task)
+		check(int(f.world.preparation.board_kits)==9 and f.world.preparation.boarding[task.trim_prefix("board_")],event+"/"+task+" completed placement spends one kit even if effect repeats")
+func body(size: Vector3,layer: int) -> CharacterBody3D:
+	var node=CharacterBody3D.new(); node.collision_layer=layer; node.collision_mask=11; scene.add_child(node)
+	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=size; shape.position.y=size.y/2; node.add_child(shape)
+	return node
+func run():
+	create_timer(90,true,false,true).timeout.connect(func(): print("INTERRUPTED_STORY_WORK watchdog"); quit(2))
+	scene=Node3D.new(); root.add_child(scene); campaign.map=scene; world.c=campaign
+	campaign.model.begin_five_day(26141007)
+	var primary=Node3D.new(); scene.add_child(primary)
+	var partner=body(Vector3(.64,1.8,.64),2)
+	campaign.game.players={1:primary,2:partner}
+	var clinic=preload("res://scripts/campaign/five_day_clinic.gd").new(); clinic.w=world; clinic.c=campaign
+	var group=preload("res://scripts/campaign/five_day_group.gd").new(); group.w=world; group.c=campaign
+	var preparation=preload("res://scripts/campaign/five_day_preparation.gd").new(); preparation.w=world; preparation.c=campaign
+	preparation.boarding.w=world; preparation.boarding.c=campaign
+	var recovery=RecoveryClaimFixture.new(); recovery.w=world; recovery.c=campaign
+	for task in ["door","surface","supplies","record"]: handoff(clinic,"D3-02",task,"prepare_hold")
+	handoff(group,"D4-01","slit","claim_work")
+	handoff(preparation,"D4-02","alarm","claim_work")
+	for task in ["west_front","south","west","east","north","entry_side","north_room","release"]: handoff(preparation,"D4-02","board_"+task,"claim_work")
+	for task in ["patch_back","patch_side","sweep_lower","sweep_0","sweep_1","sweep_2"]: handoff(recovery,"D4-04",task,"claim_work")
+	var floor=StaticBody3D.new(); scene.add_child(floor); floor.collision_layer=1
+	var floor_shape=CollisionShape3D.new(); floor_shape.shape=BoxShape3D.new(); floor_shape.shape.size=Vector3(220,.2,220); floor_shape.position=Vector3(-65,-.1,-10); floor.add_child(floor_shape)
+	clinic.props=scene; clinic.cart=clinic.body("FixtureOriginalTrolleyCollider",Vector3(.7,.85,.7)); clinic.chair=clinic.body("FixtureOriginalChairCollider",Vector3(.72,1.2,1.15))
+	var job=prepare("D3-02","trolley"); var f=campaign.model.data.five_day
+	clinic.cart.position=clinic.CART_START; clinic.chair.position=clinic.CHAIR_START
+	f.world.clinic={"cart":[clinic.cart.position.x,clinic.cart.position.y,clinic.cart.position.z],"cart_leg":0,"cart_owner":0,"chair_leg":0,"chair_owner":0}
+	primary.position=clinic.cart.position+Vector3(0,0,-1.2); partner.position=clinic.cart.position+Vector3(0,0,.9)
+	Rules.start_hold(campaign.model,"D3-02","trolley",claimant(job,1))
+	var who=claimant(job,1); who.task="trolley"; who.held=true
+	await physics_frame; var before=clinic.cart.position
+	for i in 160:
+		clinic.inputs(.1,{1:who}); Rules.hold_tick(campaign.model,.1,{1:who}); await physics_frame
+	check(clinic.cart.position.distance_to(before)<.6 and int(f.world.clinic.cart_leg)==0,"layer-2 teammate collider fixture blocks trolley with original collision mask 11")
+	var partial=float(f.holds.trolley.progress)
+	check(partial<float(job.seconds)*.1,"blocked trolley bar follows physical distance despite sixteen seconds of held input")
+	var pose=clinic.cart.position
+	clinic.inputs(.1,{})
+	check(not f.holds.has("trolley") and int(f.world.clinic.cart_owner)==0 and clinic.cart.position==pose,"releasing trolley stops and releases custody without moving it")
+	partner.position=clinic.cart.position+Vector3(.2,0,-1.2)
+	check(Rules.start_hold(campaign.model,"D3-02","trolley",claimant(job,2)).ok,"replacement operator claims the released trolley")
+	who=claimant(job,2); who.task="trolley"; who.held=true
+	for i in 12:
+		clinic.inputs(.1,{2:who}); Rules.hold_tick(campaign.model,.1,{2:who}); await physics_frame
+	check(clinic.cart.position.z>pose.z+.5 and float(f.holds.get("trolley",{}).get("progress",-1))>partial,"replacement operator resumes same physical trolley route after obstruction clears")
+	var fuel=preload("res://scripts/campaign/five_day_fuel.gd").new(); fuel.w=world; fuel.c=campaign
+	fuel.cart=body(Vector3(.7,.8,.7),1); fuel.gate=AnimatableBody3D.new(); scene.add_child(fuel.gate)
+	job=prepare("D2-03","cart"); f=campaign.model.data.five_day
+	fuel.cart.position=fuel.CART_END+Vector3(0,0,.0000713)
+	f.world.fuel={"cart":[fuel.cart.position.x,fuel.cart.position.y,fuel.cart.position.z],"cart_owner":0,"gate":0.0}
+	primary.position=fuel.cart.position+Vector3(0,0,1.2); partner.position=Vector3.ZERO
+	Rules.start_hold(campaign.model,"D2-03","cart",claimant(job,1)); who=claimant(job,1); who.task="cart"; who.held=true
+	await physics_frame; fuel.inputs(1.0/60.0,{1:who}); Rules.hold_tick(campaign.model,1.0/60.0,{1:who})
+	check(fuel.cart_arrived(f.world.fuel) and float(f.holds.cart.progress)>=float(job.seconds),"actual float-residual destination reaches completion instead of stopping at 6.99992 seconds")
+	fuel.cart.position=fuel.CART_END+Vector3(0,0,.5); primary.position=fuel.cart.position+Vector3(0,0,1.2)
+	fuel.inputs(1.0/60.0,{1:who}); Rules.hold_tick(campaign.model,1.0/60.0,{1:who})
+	check(not fuel.cart_arrived(f.world.fuel) and float(f.holds.cart.progress)<float(job.seconds),"unfinished physical fuel route cannot complete from elapsed time")
+	print("INTERRUPTED_STORY_WORK ",checks," checks ",failures.size()," failures; injectable reach and physical collider fixtures only")
+	scene.queue_free(); await process_frame; await process_frame
+	quit(0 if failures.is_empty() else 1)

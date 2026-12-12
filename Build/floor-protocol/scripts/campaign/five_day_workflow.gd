@@ -36,17 +36,24 @@ static func inspection_seconds(data: Dictionary,task: String) -> float:
 	if event=="D4-04" and task in ["patch_back","patch_side"] and not patch_needed(data,task.trim_prefix("patch_")): return .9
 	return 0.0
 
-static func status(data: Dictionary) -> String:
+# Only the physical jobs named alongside the bar count towards it.
+static func work_progress(data: Dictionary) -> Dictionary:
 	var f=data.get("five_day",{}); var done=f.get("done",{})
 	if f.get("event")=="D3-05":
-		return "门框加固 %d / 4 · 可分头施工"%done_in(done,DOOR_KEYS)
+		var doors=done_in(done,DOOR_KEYS)
+		return {"text":"门框加固 %d / 4 · 可分头施工"%doors,"fraction":doors/4.0}
 	if f.get("event")=="D4-02" and done.has("pickup") and not done.has("windows"):
-		return "已封窗 %d / 8 · 锁件 %d / 2"%[done_in(done,BOARD_ZONES["一楼"])+done_in(done,BOARD_ZONES["二楼"]),done_in(done,BOARD_ZONES["锁件"])]
+		var windows=done_in(done,BOARD_ZONES["一楼"])+done_in(done,BOARD_ZONES["二楼"])
+		var locks=done_in(done,BOARD_ZONES["锁件"])
+		return {"text":"已封窗 %d / 8 · 锁件 %d / 2"%[windows,locks],"fraction":(windows+locks)/10.0}
 	if f.get("event")=="D4-04" and done.has("signal"):
 		var repairs=0; var rooms=0
 		for key in ["repair_shutter","repair_inner"]:
 			if done.has(key): repairs+=1
 		for key in ["sweep_lower","sweep_0","sweep_1","sweep_2"]:
 			if done.has(key): rooms+=1
-		return "入口修复 %s / 2 · 净空检查 %s / 4"%[repairs,rooms]
-	return ""
+		return {"text":"修门 %s / 2 · 搜查 %s / 4"%[repairs,rooms],"fraction":(repairs+rooms)/6.0}
+	return {}
+
+static func status(data: Dictionary) -> String:
+	return work_progress(data).get("text","")

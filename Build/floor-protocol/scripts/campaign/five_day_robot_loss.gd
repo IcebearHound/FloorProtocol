@@ -18,7 +18,7 @@ var heard=-1.0
 var wreck_id=0
 var impact: AudioStreamPlayer3D
 var channel_impact: AudioStreamPlayer
-var page_destroyed=false
+var witness=false
 
 func setup(world):
 	w=world; c=w.c
@@ -26,7 +26,7 @@ func setup(world):
 	if config.load(PREFS)==OK: reduced=bool(config.get_value("camera","reduced_robot_roll",false))
 	impact=AudioStreamPlayer3D.new(); w.root.add_child(impact); impact.stream=load("res://assets/audio/robot_break.wav"); impact.bus="SFX"; impact.volume_db=-18; impact.max_distance=45; impact.unit_size=7
 	channel_impact=AudioStreamPlayer.new(); w.root.add_child(channel_impact); channel_impact.stream=impact.stream; channel_impact.bus="SFX"; channel_impact.volume_db=-18
-func restore(): feed=null; loss_label=null; effect=null; heard=-1; wreck_id=0; impact=null; channel_impact=null; page_destroyed=false
+func restore(): feed=null; loss_label=null; effect=null; heard=-1; wreck_id=0; impact=null; channel_impact=null; witness=false
 func owns(key: String) -> bool: return key.begins_with("lure_flank_")
 func members() -> Array: return c.model.data.five_day.world.actors.keys().filter(func(key): return owns(str(key)))
 func initialize():
@@ -91,26 +91,27 @@ func destroy():
 	for key in members()+w.intrusion.members():
 		if is_instance_valid(w.actors.get(key)): w.actors[key].play_action("attack",.8)
 	c.model.record_activity("机器狗最后记录","机器狗在北侧通道被掀翻，画面中断。最后位置见设备记录。",0)
-	c.send_message(0,"机器狗无信号。先关闭入口，今夜不用取回残骸。"); w.commit()
+	w.commit()
 
 func ended() -> bool:
 	var s=c.model.data.spiderbot
 	return s.get("destroyed",false) and float(c.model.data.total_time)>=float(s.get("signal_lost_at",INF))
 
-func page(image: TextureRect):
-	feed=image; effect=ShaderMaterial.new()
+func page(console):
+	witness=false
+	feed=console.feed; effect=ShaderMaterial.new()
 	var shader=Shader.new()
 	shader.code="shader_type canvas_item; uniform float fault=0.0; uniform float clock=0.0; uniform bool lost=false; void fragment(){ if(lost){ COLOR=vec4(0.015,0.022,0.025,1.0); } else { vec2 p=UV; float row=floor(UV.y*42.0); p.x+=sin(row*7.0+floor(clock*8.0))*0.06*fault; vec4 color=texture(TEXTURE,clamp(p,vec2(0.0),vec2(1.0))); COLOR=vec4(color.rgb*(1.0-0.25*fault),color.a); }}"
 	effect.shader=shader; feed.material=effect
 	loss_label=c.label("无信号",28); preload("res://scripts/horror_typography.gd").apply(loss_label); feed.add_child(loss_label); loss_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); loss_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; loss_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; loss_label.mouse_filter=Control.MOUSE_FILTER_IGNORE; loss_label.visible=false
-	var option=CheckBox.new(); option.text="减弱机器狗翻滚镜头（静态倾斜）"; option.button_pressed=reduced; c.panel_body.add_child(option)
+	var option=CheckBox.new(); option.name="ReducedRobotRoll"
+	option.text="减弱翻滚"; option.accessibility_name="减弱机器狗翻滚镜头（静态倾斜）"
+	option.button_pressed=reduced; option.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	console.strip.add_child(option)
 	option.toggled.connect(func(value):
 		reduced=value; var config=ConfigFile.new(); config.load(PREFS); config.set_value("camera","reduced_robot_roll",value); config.save(PREFS))
-	var s=c.public.spiderbot
-	page_destroyed=s.get("destroyed",false)
-	if s.get("destroyed",false):
-		var record=s.get("last_record",{})
-		c.paragraph("最后位置：北侧诱导通道终点\n无信号 · 最后电量：%d%%\n今夜无需取回残骸。"%int(record.get("battery",0)))
+	if console.dead:
+		console.badge.text="北巷尽头    /    最后电量 %d%%"%int(c.public.spiderbot.get("last_record",{}).get("battery",0))
 
 func wreck_tick(_delta: float,s: Dictionary):
 	var bot=c.spiderbot.actor; var now=float(c.public.total_time); var age=maxf(0,now-float(s.get("destroyed_at",0))); var lost=now>=float(s.get("signal_lost_at",0))
@@ -121,15 +122,29 @@ func wreck_tick(_delta: float,s: Dictionary):
 		for key in ["spiderbot_wreck_shell","spiderbot_motor_audio"]:
 			bot.add_child(w.Assets.instantiate(key))
 	var viewing=c.spiderbot.viewing()
-	if viewing and not page_destroyed: c.handbook.open("spiderbot",false)
+	var console=c.spiderbot.console
+	if viewing and is_instance_valid(console) and console.is_visible_in_tree() and not console.dead:
+		c.handbook.open("spiderbot",false)
+		console=c.spiderbot.console
+		witness=not lost and c.public.five_day.event=="D4-04"
+	if not viewing or not is_instance_valid(console) or not console.is_visible_in_tree():
+		witness=false; viewing=false
 	if is_instance_valid(c.spiderbot.viewport):
 		c.spiderbot.viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if viewing and not lost else SubViewport.UPDATE_DISABLED
 		if viewing and not lost:
 			var camera=c.spiderbot.camera
 			camera.global_position=bot.global_position+Vector3(0,.65+sin(minf(age,3)*PI)*.08,0)
 			camera.global_rotation=Vector3(.12 if reduced else sin(age*5.0)*1.0,float(s.yaw),.28 if reduced else age*TAU*.85)
-		if is_instance_valid(c.spiderbot.status): c.spiderbot.status.text="无信号 · 设备损毁 · 最后位置已保存" if lost else "机体翻覆 · 传输故障"
-		if is_instance_valid(c.spiderbot.team_status): c.spiderbot.team_status.text="诱导任务记录保留\n无需当夜回收"
+	if viewing and console.dead:
+		console.status.text="北巷    /    信号中断" if lost else "翻覆    /    图传故障"
+		console.route.text="收起手机，下楼封门" if lost and c.public.five_day.event=="D4-04" and not c.public.five_day.done.has("close") else ""
+		if witness and age>=CUT_TIME+1.35:
+			witness=false
+			if age<CUT_TIME+2.35:
+				var signal_view=preload("res://scripts/campaign/stray_signal.gd").new()
+				if signal_view.tune(console,c.handbook.phone,reduced,now): console.echo=signal_view
+				else: signal_view.free()
+		if is_instance_valid(console.echo): console.echo.tick(now,reduced)
 	if is_instance_valid(effect): effect.set_shader_parameter("clock",age); effect.set_shader_parameter("fault",clampf((age-1.2)/2.0,0,1)); effect.set_shader_parameter("lost",lost)
 	if is_instance_valid(loss_label): loss_label.visible=lost
 	if heard!=float(s.get("destroyed_at",0)):

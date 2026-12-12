@@ -42,7 +42,7 @@ func reading_scene() -> bool:
 	var c=services.c
 	if not c.actions.talking.is_empty(): return true
 	if is_instance_valid(c.game.get("reception")) and c.game.reception.talking: return true
-	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.page=="records")
+	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.page in ["records","monitor","spiderbot"])
 
 func advance_pending():
 	var c=services.c
