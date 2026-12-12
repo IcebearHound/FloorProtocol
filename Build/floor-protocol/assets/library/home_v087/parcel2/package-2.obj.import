@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://dybmxvsjg5add"
+path="res://.godot/imported/package-2.obj-dc92912477f0ba607ad79b84d690f3db.mesh"
+
+[deps]
+
+files=["res://.godot/imported/package-2.obj-dc92912477f0ba607ad79b84d690f3db.mesh"]
+
+source_file="res://assets/library/home_v087/parcel2/package-2.obj"
+dest_files=["res://.godot/imported/package-2.obj-dc92912477f0ba607ad79b84d690f3db.mesh", "res://.godot/imported/package-2.obj-dc92912477f0ba607ad79b84d690f3db.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

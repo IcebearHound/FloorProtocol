@@ -1,0 +1,58 @@
+{
+  "idle": {
+    "frames": [
+      1,
+      31
+    ],
+    "fps": 30
+  },
+  "happy": {
+    "frames": [
+      1,
+      121
+    ],
+    "fps": 30
+  },
+  "walk": {
+    "frames": [
+      1,
+      19
+    ],
+    "fps": 30
+  },
+  "run": {
+    "frames": [
+      1,
+      13
+    ],
+    "fps": 30
+  },
+  "run_left": {
+    "frames": [
+      1,
+      13
+    ],
+    "fps": 30
+  },
+  "run_right": {
+    "frames": [
+      1,
+      13
+    ],
+    "fps": 30
+  },
+  "walk_left": {
+    "frames": [
+      1,
+      19
+    ],
+    "fps": 30
+  },
+  "walk_right": {
+    "frames": [
+      1,
+      19
+    ],
+    "fps": 30
+  }
+}

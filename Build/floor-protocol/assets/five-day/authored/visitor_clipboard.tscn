@@ -1,0 +1,58 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJKsc-Regular.otf" id="1_rqk6y"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ny7ab"]
+resource_name = "wood"
+albedo_color = Color(0.5921569, 0.49411765, 0.34901962, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_lw3fu"]
+size = Vector3(0.23, 0.32, 0.008)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uf40f"]
+resource_name = "paper"
+albedo_color = Color(0.8862745, 0.8745098, 0.8039216, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_l260c"]
+size = Vector3(0.2, 0.28, 0.001)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_8oabt"]
+size = Vector3(0.065, 0.022, 0.015)
+
+[node name="visitor_clipboard" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="Board" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
+material_override = SubResource("StandardMaterial3D_ny7ab")
+mesh = SubResource("BoxMesh_lw3fu")
+
+[node name="Paper" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0.006)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("BoxMesh_l260c")
+
+[node name="Clip" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.303, 0.01)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("BoxMesh_8oabt")
+
+[node name="Register" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.18, 0.008)
+pixel_size = 0.000625
+modulate = Color(0.13333334, 0.16862746, 0.1882353, 1)
+text = "来访登记
+姓名：
+日期：
+核验："
+font = ExtResource("1_rqk6y")
+font_size = 24

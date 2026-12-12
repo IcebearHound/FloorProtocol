@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Solid triangular charcoal rubber door stop, with suggested traction ribs. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rubber" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#9ca697"/><stop offset=".48" stop-color="#78877a"/><stop offset="1" stop-color="#495950"/></linearGradient>
+  </defs>
+  <ellipse cx="57" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M11 81l52-43 29 8 9 21-35 26-5 4-49-13Z" fill="#293531"/>
+    <path d="M11 81l52-43 29 8-35 35Z" fill="url(#rubber)"/>
+    <path d="M57 81l35-35 9 21-35 26-5 4Z" fill="#4d5e58"/>
+    <path d="M11 81h46l4 16Z" fill="#60706a"/>
+    <path d="M16 82l40 4 2 7m7-2 30-22" fill="none" stroke="#a8afa0" stroke-width="1.4"/>
+    <path d="M18 79l45-39 26 7m-31 33 34-31" fill="none" stroke="#a9b5a8" stroke-width="1.5"/>
+    <path d="M52 49l30 10m-38-3 31 11m-39-4 31 11m-40-3 32 10" fill="none" stroke="#35433e" stroke-width="2.6"/>
+    <path d="M49 52l31 10m-39-3 30 11m-38-4 31 11" fill="none" stroke="#a8afa0" stroke-width="1" opacity=".47"/>
+    <path d="M68 83l22-19m-23 24 24-19" fill="none" stroke="#303f3b" stroke-width="1.6"/>
+  </g>
+</svg>

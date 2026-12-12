@@ -1,0 +1,55 @@
+{
+  "source": "https://olaphart.itch.io/black-table-lamp",
+  "author": "Olaph",
+  "files": [
+    {
+      "file": "Lamp_emision.png",
+      "sha256": "50c9327bdca92036d59f0aebc1e2b550d2d00ad97aeabfa906a6334f62815e7e",
+      "upload_id": "4382867",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "Lamp.fbx",
+      "sha256": "eb4d3f963044a23ac74e8134cb1d9cf30a62459b4c8899139432cf0e9b7fdd36",
+      "upload_id": "4382869",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "Lamp_albedo.png",
+      "sha256": "0ac500abf0330879ff4fc8435d4d818227badc1b4597a386a9304f30c3b69771",
+      "upload_id": "5134149",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "Lamp_ao.png",
+      "sha256": "51fa2f4b5abf07da5f36dd060623d6ed43108540a9601127aa0a0b95d46ee6ef",
+      "upload_id": "5134150",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "Lamp_metalness.png",
+      "sha256": "c3321230e5898e7c88f59ed68884d988a19f28603b1049af45e985637d72cc1d",
+      "upload_id": "5134151",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "Lamp_normal.png",
+      "sha256": "2f8c08dc21f2f149e9b7ff0102d76dea347116edda9c0dbe8bf927388f7ef6e9",
+      "upload_id": "5134152",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "Lamp_roughness.png",
+      "sha256": "34f3e621e95fedd9a9e76ce644f5ecfba4192ee624250745eaba25594868c976",
+      "upload_id": "5134153",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+[
+	{
+		"item": "flashlight",
+		"model": "survival/Flashlight",
+		"sha256": "ea66f53901da2ac5a7fc9f9a623a4292b7e9dcf505c9ba7c40528af65b0224b5",
+		"source": "res://assets/library/survival/flashlight.gltf"
+	},
+	{
+		"item": "battery",
+		"model": "survival/Battery",
+		"sha256": "062b5e12394e645741d60b2d2fe62d09d3c0bd7e4f8e8068a9a37d3410ab2d6d",
+		"source": "res://assets/library/survival/Battery.gltf"
+	},
+	{
+		"item": "bandage",
+		"model": "survival/Bandage",
+		"sha256": "4bae9f83b6e99f5bc937d9ddae6b218fe49ae1202bc0fd460e430580ec988f7f",
+		"source": "res://assets/library/survival/Bandage.gltf"
+	},
+	{
+		"item": "aid",
+		"model": "survival/Antiseptic",
+		"sha256": "6e206a423232fada019bb59749d7b70f4f382c8aafdeaa16b47dd7dec0b10bed",
+		"source": "res://assets/library/survival/Antiseptic.gltf"
+	},
+	{
+		"item": "medicine",
+		"model": "survival/Antibiotics",
+		"sha256": "61dd601e288b60ad2ef5df67fb114a599dab9ef1480b0ee9c3f959dedd018377",
+		"source": "res://assets/library/survival/Antibiotics.gltf"
+	},
+	{
+		"item": "water",
+		"model": "survival/WaterBottle",
+		"sha256": "b03711e5c353d86f781aa48482b53337ec31d25b231743c04b43bbb655e603e7",
+		"source": "res://assets/library/survival/WaterBottle.gltf"
+	},
+	{
+		"item": "food",
+		"model": "survival/FoodCan",
+		"sha256": "a31508ba75d2420ab13466dac6a9799fa3e8b2ea11f45ee7860fc116c18fc57b",
+		"source": "res://assets/library/survival/FoodCan.gltf"
+	},
+	{
+		"item": "parts",
+		"model": "survival/Timber",
+		"sha256": "77b9a88dd1cbdb624aed5d765b76b5c6b11f23bf5488e43883d359d554f13ad3",
+		"source": "res://assets/library/survival/Timber.gltf"
+	},
+	{
+		"item": "tool",
+		"model": "survival/Flare",
+		"sha256": "8258e5d0ca5be7aa34d468c338421cfcbffb5f0e37ee56ac497ca3fe64f72239",
+		"source": "res://assets/library/survival/Flare.gltf"
+	}
+]

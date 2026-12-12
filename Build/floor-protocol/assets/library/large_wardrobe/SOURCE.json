@@ -1,0 +1,21 @@
+{
+  "source": "Library\\AssetPack\\Scene\\Abandoned_House\\Models\\Abandoned_House.glb",
+  "sha256": "edd8c564da747b3572dd5e4a9693c11d356f451f063cc3880dc01f292a4db8a0",
+  "nodes": [
+    "Closet.003",
+    "p.051",
+    "p.052",
+    "p.053"
+  ],
+  "dimensions_m": [
+    1.38,
+    2.5,
+    1.06
+  ],
+  "changes": "Original independent frame, drawer and leaves; original UVs, wood and handles retained. Removed middle shelf. Runtime fits to 2.30 m height and adds wood backing and standing support.",
+  "runtime_dimensions_m": [
+    1.38,
+    2.3,
+    1.06
+  ]
+}

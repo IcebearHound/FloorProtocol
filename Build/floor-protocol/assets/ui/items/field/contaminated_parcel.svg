@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- The wrapped third-night contaminated object, kept opaque inside its folded canvas bundle. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="wrap" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#aebca5"/><stop offset=".54" stop-color="#889c89"/><stop offset="1" stop-color="#60796b"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M14 75l9-17 13-4 12-13 16-10 13 5 11 13 10 7 2 14-11 15-20 12-14-1-13 4-17-6-8-9Z" fill="#46594f"/>
+    <path d="M14 75l9-17 13-4 12-13 16-10 13 5 11 13 10 7 1 13-11 15-18 10-15-1-13 5-17-6-8-9Z" fill="url(#wrap)"/>
+    <path d="M22 62l12-6 20 11-12 5-2 14-11 6-12-10Z" fill="#809380" stroke="#596c60" stroke-width="1.2"/>
+    <path d="M44 67l18-21 2-13 13 5 10 11 10 8-13 13-9-2-16 9-18 1Z" fill="#adbaa2" stroke="#6f8577" stroke-width="1.15"/>
+    <path d="M53 68l8-11 10-1 7-11-11 14 16 6-11 5-10-2-11 8Z" fill="#4c6258" stroke="none"/>
+    <path d="M32 76l11 1 13-2 9 5 17-10 15-11M21 80l7 7 13 3 10-5m22 3 12-10" fill="none" stroke="#576d60" stroke-width="1.5"/>
+    <path d="M38 80l6 2-2 4-7 1-4-4Zm37-6 7-4 4 2-4 3-6 2Z" fill="#90715e" opacity=".83" stroke="none"/>
+    <path d="M26 60l10-3 13-13 13-9m5 3 8 3 10 10" fill="none" stroke="#c7d6b9" stroke-width="1.35"/>
+  </g>
+</svg>

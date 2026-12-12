@@ -1,0 +1,123 @@
+{
+  "catalog": "Library/RESOURCE_CATALOG.json",
+  "props": [
+    {
+      "node": "office_desk1_weathered",
+      "old_triangles": 76,
+      "size": "(2.9, 0.81, 1.3)",
+      "source": "AssetPack/Scene/ModernOfficePack/Desk/Desk.obj",
+      "triangles": 352
+    },
+    {
+      "node": "office_office_chair_black_alt",
+      "old_triangles": 376,
+      "size": "(0.68, 1.13, 0.66)",
+      "source": "AssetPack/Scene/ModernOfficePack/DeskChair/DeskChair.obj",
+      "triangles": 1968
+    },
+    {
+      "additional_source": "AssetPack/Scene/ModernOfficePack/PaperTray/PaperTray.obj",
+      "node": "office_file_cabinet_large",
+      "old_triangles": 64,
+      "size": "(0.842366, 1.02, 0.697766)",
+      "source": "AssetPack/Scene/Hospital_assets/hospital.blend",
+      "source_node": "Cabinet_3",
+      "triangles": 2896
+    },
+    {
+      "node": "residential_circular_desklamp",
+      "old_triangles": 209,
+      "size": "(0.274546, 0.56, 0.439342)",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "triangles": 8580
+    },
+    {
+      "node": "residential_desk_phone_with_cable",
+      "old_triangles": 216,
+      "size": "(0.39, 0.166, 0.452)",
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/Phone.obj",
+      "triangles": 850
+    },
+    {
+      "node": "residential_paper_stack",
+      "old_triangles": 12,
+      "size": "(0.4, 0.064, 0.323)",
+      "source": "AssetPack/Scene/ModernOfficePack/Binder/Binder.obj",
+      "triangles": 112
+    },
+    {
+      "additional_source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack.obj",
+      "node": "Baked_Node3D_7",
+      "old_triangles": 12,
+      "size": "(0.37, 0.092, 0.288)",
+      "source": "AssetPack/Scene/ModernOfficePack/PaperTray/PaperTray.obj",
+      "triangles": 200
+    },
+    {
+      "node": "office_pen",
+      "old_triangles": 42,
+      "size": "(0.18, 0.0135, 0.0135)",
+      "source": "AssetPack/Scene/ModernOfficePack/Utensils/Utensil_Pen.obj",
+      "triangles": 132
+    },
+    {
+      "node": "office_mug",
+      "old_triangles": 204,
+      "size": "(0.15, 0.119, 0.1)",
+      "source": "AssetPack/Scene/ModernOfficePack/CupCoffee/CupCoffee.obj",
+      "triangles": 252
+    },
+    {
+      "node": "office_wall_clock",
+      "old_triangles": 60,
+      "size": "(0.43, 0.43, 0.033)",
+      "source": "AssetPack/Scene/ModernOfficePack/ClockWall/ClockWall.obj",
+      "triangles": 338
+    },
+    {
+      "node": "exploration_Voice_Recorder",
+      "old_triangles": 106,
+      "size": "(0.30, 0.808187, 0.108871)",
+      "source": "AssetPack/Object/radio/radio.obj",
+      "triangles": 95
+    },
+    {
+      "node": "CorridorEnd",
+      "old_triangles": 12,
+      "original_architecture": "res://revisions/menu-v041/night_registry_menu.tscn",
+      "source": "AssetPack/Scene/BACKROOMS/Concrete033_2K-JPG/Concrete033_2K_Color.jpg",
+      "triangles": 12
+    },
+    {
+      "node": "NoticeBoard",
+      "old_triangles": 12,
+      "size": "(3.05, 1.48, 0.055)",
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/PictureFrame.obj",
+      "triangles": 76
+    },
+    {
+      "additional_source": "AssetPack/Object/PS1_Leather_Notebook/leather_notebook_uvtest.png",
+      "node": "IdentityFrame",
+      "old_triangles": 12,
+      "size": "(0.24, 0.018, 0.3)",
+      "source": "AssetPack/Object/PS1_Leather_Notebook/ps1_leather_notebook_closed.blend",
+      "triangles": 100
+    },
+    {
+      "additional_source": "AssetPack/Object/PS1_Leather_Notebook/leather_notebook_uvtest.png",
+      "node": "TimetableBacking",
+      "old_triangles": 12,
+      "size": "(0.24, 0.018, 0.3)",
+      "source": "AssetPack/Object/PS1_Leather_Notebook/ps1_leather_notebook_closed.blend",
+      "triangles": 100
+    },
+    {
+      "node": "Baked_Label3D_2",
+      "old_triangles": 0,
+      "size": "(0.78, 0.39123, 0.00001)",
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/PictureFrame.obj",
+      "triangles": 4,
+      "user_texture": "User/exit1.png"
+    }
+  ]
+}

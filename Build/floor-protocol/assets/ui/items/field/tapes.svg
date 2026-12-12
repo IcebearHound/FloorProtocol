@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Original recording as the physical compact Voice Recorder with its microcassette window. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#edf0dd"/><stop offset=".57" stop-color="#bfccbe"/><stop offset="1" stop-color="#9fac9e"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M16 70l61-36 15 7 8 11-1 14-63 34-16-6-5-11Z" fill="#566561"/>
+    <path d="M16 70l61-36 15 7 8 11-64 36-16-6Z" fill="url(#shell)"/>
+    <path d="M36 88l64-36-1 14-63 34Z" fill="#7e9188"/>
+    <path d="M16 73l20 15v12l-16-6-5-11Z" fill="#495c57"/>
+    <path d="M20 71l58-35 11 6" fill="none" stroke="#edf0d6" stroke-width="1.35"/>
+    <path d="M26 70l24-14 16 7-25 16Z" fill="#364b49"/>
+    <path d="M31 70l19-11 10 4-19 12Z" fill="#607c79" stroke="#879c8d" stroke-width="1"/>
+    <ellipse cx="42" cy="69" rx="3.1" ry="1.75" fill="#b5c7b1" stroke="none"/>
+    <ellipse cx="51" cy="64" rx="3" ry="1.65" fill="#b5c7b1" stroke="none"/>
+    <path d="M62 53l15-9 10 4-14 9Zm3 2 13-8m-10 10 13-8m-10 10 13-8" fill="none" stroke="#657772" stroke-width="1.15"/>
+    <path d="M54 57l6-4 4 2-6 4Z" fill="#a36556" stroke="none"/>
+    <path d="M54 84l13-7v5l-13 7Zm16-9 12-6v4l-12 7Z" fill="#52645f" stroke-width="1.1"/>
+  </g>
+</svg>

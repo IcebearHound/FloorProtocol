@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- The same indexed steel pipe as the distinct final bar, pictured in its authored loaded pose. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2=".34" y2="1"><stop offset="0" stop-color="#d8ded0"/><stop offset=".33" stop-color="#b3beb5"/><stop offset=".48" stop-color="#73837e"/><stop offset=".73" stop-color="#5d6b6a"/><stop offset="1" stop-color="#99aba1"/></linearGradient>
+  </defs>
+  <ellipse cx="60" cy="97" rx="45" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M19 32c3-3 7-2 11 0l28 18c8 5 15 11 21 19l17 14c6 6 3 13-2 16-4 2-8 2-13-3L60 78c-6-6-11-11-18-15L17 47c-5-3-4-11 2-15Z" fill="url(#metal)"/>
+    <path d="M18 37c3-4 8-4 11-2l28 18c9 6 15 11 21 19l16 14-7 5-18-15c-6-7-11-12-19-17L18 40Z" fill="#bac5b8" stroke="none"/>
+    <path d="M22 35l31 20c10 7 16 13 22 20l15 12" fill="none" stroke="#e1e5d7" stroke-width="1.5"/>
+    <path d="M37 39c4-2 8 0 10 2-5 1-9 8-8 12l-5-3c-1-4 1-9 3-11Zm28 19c3-3 6-2 8 0-5 1-8 6-8 10l-4-4c1-3 2-5 4-6Z" fill="#738581" stroke-width="1.2"/>
+    <path d="M40 39c-3 2-5 6-4 11m32 7c-4 2-5 5-6 7" fill="none" stroke="#c4cec1" stroke-width="1.15"/>
+    <path d="M84 85c5-3 11-2 14 2 3 4 2 9-2 12-5 3-10 2-14-1-4-5-2-10 2-13Z" fill="#acb8b0"/>
+    <path d="M86 88c3-2 8-2 10 1 2 3 1 6-2 8-3 2-6 1-9-1-2-3-2-6 1-8Z" fill="#33454a"/>
+    <path d="M87 93c1 2 3 3 5 2" fill="none" stroke="#718580" stroke-width="1.2"/>
+  </g>
+</svg>

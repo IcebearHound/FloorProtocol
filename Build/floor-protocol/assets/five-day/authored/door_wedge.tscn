@@ -1,0 +1,23 @@
+[gd_scene load_steps=3 format=4]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_behgl"]
+resource_name = "rubber"
+albedo_color = Color(0.1254902, 0.14509805, 0.13725491, 1)
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_g2gm5"]
+_surfaces = [{
+"aabb": AABB(-0.025, 0, -0.07, 0.05, 0.032, 0.14),
+"format": 34359738375,
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 24,
+"vertex_data": PackedByteArray("zczMvAAAAAApXI+9zczMPAAAAAApXI+9zczMvAAAAAApXI89zczMPAAAAAApXI+9zczMPAAAAAApXI89zczMvAAAAAApXI89zczMvAAAAAApXI89zczMPAAAAAApXI89zczMvG8SAz0pXI89zczMPAAAAAApXI89zczMPG8SAz0pXI89zczMvG8SAz0pXI89zczMvAAAAAApXI+9zczMvAAAAAApXI89zczMvG8SAz0pXI89zczMPAAAAAApXI+9zczMPG8SAz0pXI89zczMPAAAAAApXI89zczMvAAAAAApXI+9zczMvG8SAz0pXI89zczMPAAAAAApXI+9zczMPAAAAAApXI+9zczMvG8SAz0pXI89zczMPG8SAz0pXI89kOaTgi5pvr5vKkyEFKG0tv+//9+ZGZjZbypMhBShtLb/H//fHEdUlf+//9+ZGZjZ/7//35kZmNn/H//fHEdUlZbIaxz5ZL6l/x//3xxHVJVXLYIup0YmxpbIaxz5ZL6lkOaTgi5pvr7/v//fmRmY2ZbIaxz5ZL6lbypMhBShtLZXLYIup0Ymxv8f/98cR1SVkOaTgi5pvr6WyGsc+WS+pW8qTIQUobS2bypMhBShtLaWyGsc+WS+pVctgi6nRibG")
+}]
+
+[node name="door_wedge" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="TaperedWedge" type="MeshInstance3D" parent="."]
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("ArrayMesh_g2gm5")

@@ -1,0 +1,14 @@
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/menu_registry/ArchivePages/PaperStack_Base_Color.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/menu_registry/ArchivePages/PaperStack_Normal_OpenGL.png" id="2"]
+
+[resource]
+resource_name = "Indexed_ModernOffice_ArchivePageSignatures"
+albedo_color = Color(0.89, 0.84, 0.72, 1)
+albedo_texture = ExtResource("1")
+roughness = 0.91
+normal_enabled = true
+normal_scale = 0.6
+normal_texture = ExtResource("2")
+texture_filter = 5

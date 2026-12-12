@@ -1,0 +1,60 @@
+[
+  {
+    "source": "Library\\AssetPack\\Scene\\PSX_Forest_Asset_Pack\\Models\\Tree_type_1\\Tree_Type1__1.obj",
+    "sha256": "b7fef20d3c88befd9106920606e2b6bb690127c1e4fea4671b5af8315fba6557",
+    "mesh_unchanged": true
+  },
+  {
+    "source": "Library\\AssetPack\\Scene\\PSX_Forest_Asset_Pack\\Models\\Tree_type_2\\Tree_Type2__1.obj",
+    "sha256": "f042ea58ad40d625eb7dfa5e4d04f66423862496d7f22e61476867f53c517817",
+    "mesh_unchanged": true
+  },
+  {
+    "source": "Library\\AssetPack\\Scene\\PSX_Forest_Asset_Pack\\Models\\Bush\\Bush_1.obj",
+    "sha256": "c94ad3f9f37c214189d0229e8a279e57f4e747628bbf6372f4f600685da89d50",
+    "mesh_unchanged": true
+  },
+  {
+    "source": "Library\\AssetPack\\Scene\\PSX_Forest_Asset_Pack\\Models\\Fern\\Fern_1.obj",
+    "sha256": "a2e8e2abb7de1da665f85f3a357339e59d94124a9cb9ec1ef3a4805d96a06c88",
+    "mesh_unchanged": true
+  },
+  {
+    "source": "Library\\AssetPack\\Scene\\PSX_Forest_Asset_Pack\\Models\\Grass\\Grass_1.obj",
+    "sha256": "fc3f14edd3a3668afe2e6bd739f1dbb57c78ca5a50eeed1b2cf9a33969b46888",
+    "mesh_unchanged": true
+  },
+  {
+    "source": "Library\\AssetPack\\Scene\\PSX_Forest_Asset_Pack\\Models\\Rock_type1\\Rock_type1.small.obj",
+    "sha256": "15429488e13096dbce294c9b31a8b1b0fe92c4e01cabd5c100a97d05a77214f5",
+    "mesh_unchanged": true
+  },
+  {
+    "source": "Library\\AssetPack\\Scene\\ground-planters\\ground-planters.fbx",
+    "sha256": "1888a4d14752af479754b44d0b87687ad1f78267360842f9d637dd23abdd5867",
+    "mesh_unchanged": false,
+    "texture": "Textures/ground-planters.png replaces author PSD reference",
+    "adaptation": "Square-Section accents retained; Mid-Section single rail extracted with original UV, bottom extended to soil, fitted with miters along all low planted boundaries, height 0.251623m."
+  },
+  {
+    "source": "Library/NewTemp/lantern_pack.zip",
+    "sha256": "3394E8864DBD0A5FA651F869A3C98B62F10D5FCF5310FF9CD9C7B98982DD2DEF",
+    "used_models": [
+      "lantern_9.fbx",
+      "lantern_13.fbx"
+    ],
+    "mesh_unchanged": true,
+    "material_adjustment": "Warm emission on original light materials"
+  },
+  {
+    "source": "Library/AssetPack/Scene/FlowerArrangementPack",
+    "manifest": "flowers/SOURCE.json",
+    "mesh_unchanged": true,
+    "scope": "Standalone Flower and FillerFlower meshes; no containers",
+    "species": 8,
+    "stems": 781,
+    "patches": 29,
+    "material_adjustment": "OnForCustomColors=false; original texture atlas colors",
+    "placement": "Actual authored soil triangles; full footprints avoid paths, bench openings and ponds"
+  }
+]

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="9" height="12" viewBox="0 0 9 12" shape-rendering="crispEdges">
+  <defs><path id="drumstick" d="M4 0h3v1H4z M3 1h5v1H3z M3 2h6v2H3z M3 4h5v1H3z M2 5h4v1H2z M1 6h3v1H1z M0 7h3v1H0z M0 8h1v1H0z M2 8h1v1H2z"/></defs>
+  <use href="#drumstick" y="3" fill="#362b1f"/>
+  <use href="#drumstick" fill="#ffffff"/>
+</svg>

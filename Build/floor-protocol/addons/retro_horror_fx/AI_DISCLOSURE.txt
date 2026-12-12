@@ -1,0 +1,12 @@
+RETRO HORROR FX TOOLKIT - AI-ASSISTED PRODUCTION DISCLOSURE
+Version 1.0.1
+
+Generative AI and AI-assisted coding tools were used during development of this toolkit.
+
+AI assistance was used as part of an iterative production workflow that included code drafting, shader and technical problem-solving, documentation assistance, and visual/concept support.
+
+The shipped package was curated, integrated, reviewed, tested, organized, and prepared as an engine-ready Godot toolkit rather than distributed as raw model output.
+
+The Version 1 package includes source code and shader files so developers can inspect, modify, and integrate the implementation directly.
+
+For licensing terms, see LICENSE.txt.

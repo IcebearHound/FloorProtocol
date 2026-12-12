@@ -1,0 +1,120 @@
+[gd_scene load_steps=12 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_rflev"]
+resource_name = "blood"
+albedo_color = Color(0.44705883, 0.17254902, 0.15686275, 1)
+roughness = 0.48
+
+[sub_resource type="SphereMesh" id="SphereMesh_3ai88"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_c7bmw"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_ubenh"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_dardr"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_3nphk"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_8s5bv"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_lt0ws"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_lxqb4"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_yx7ax"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_3exy7"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[node name="chicken_blood" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="Stain0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, 0, 0.003, 0.08)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_3ai88")
+
+[node name="Stain1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, 0.07457052, 0.003, -0.053302083)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_c7bmw")
+
+[node name="Stain2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, -0.0993691, 0.003, -0.008972202)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_ubenh")
+
+[node name="Stain3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, 0.057843976, 0.003, 0.06525801)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_dardr")
+
+[node name="Stain4" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, 0.022288991, 0.003, -0.07798749)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_3nphk")
+
+[node name="Stain5" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, -0.087545216, 0.003, 0.038664382)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_8s5bv")
+
+[node name="Stain6" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, 0.09436957, 0.003, 0.02646519)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_lt0ws")
+
+[node name="Stain7" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, -0.038207144, 0.003, -0.07393062)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_lxqb4")
+
+[node name="Stain8" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, -0.043456562, 0.003, 0.07205121)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_yx7ax")
+
+[node name="Stain9" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.08, 0, 0, 0, 0.7, 0.09611527, 0.003, -0.022081368)
+material_override = SubResource("StandardMaterial3D_rflev")
+mesh = SubResource("SphereMesh_3exy7")

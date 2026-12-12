@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="9" height="12" viewBox="0 0 9 12" shape-rendering="crispEdges">
+  <defs><path id="bolt" d="M5 0h3v1H5z M4 1h3v1H4z M3 2h3v1H3z M2 3h6v1H2z M3 4h4v1H3z M3 5h3v1H3z M2 6h3v1H2z M2 7h2v1H2z M2 8h1v1H2z"/></defs>
+  <use href="#bolt" y="3" fill="#362b1f"/>
+  <use href="#bolt" fill="#ffffff"/>
+</svg>

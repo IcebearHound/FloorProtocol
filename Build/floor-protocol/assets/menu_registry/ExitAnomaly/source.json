@@ -1,0 +1,18 @@
+{
+  "asset": "Exit_Anomaly_Red.png",
+  "source": "Built-in image_gen tool",
+  "reference": "../User/exit1.png",
+  "purpose": "Complete red abnormal emergency-exit sign with a headless familiar escaping-man pictogram and solid asymmetric limb proportions.",
+  "text": "NO EXIT",
+  "requested_anomalies": [
+    "Headless chunky standard running-man pictogram",
+    "Unequal arm lengths",
+    "Unequal leg and foot widths"
+  ],
+  "prompt": "Use case: precise-object-edit. Edit only the safety-sign pictogram's head in this complete red NO EXIT sign. REMOVE the entire large round head on the upper-right. Fill its former area seamlessly with the surrounding dark doorway and matching distressed print texture. The running-man pictogram must now be completely HEADLESS, with a clean shoulder/upper torso outline, no head, no neck stump, no substitute symbol. Keep its chunky solid running body, uneven arm lengths, thick oversized rear leg and foot, front leg, all limb positions and sizes exactly unchanged. Preserve the whole 2:1 red sign, NO EXIT lettering, white border, black doorway, distress, layout and flat front-facing texture. Change nothing else. Opaque background, no transparency, no wall, perspective or watermark.",
+  "usage": "Bound once to menu_exit_sign.gdshader alarm_texture by MenuStage. The original supplied green sign remains sign_texture and normally stays lit with green ExitGlow. Session-random red episodes last 3.4 seconds with synchronized blinking of the whole sign and physical red light; consecutive starts are at most 28.5 seconds apart. Each transition includes a 0.30-second complete blackout.",
+  "created": "2026-10-02",
+  "sha256": "5eca0c3238e9cb92a24abb705406892673d721fa08c2c127e9805f244af2d944",
+  "proportion_prompt": "Edit this standard emergency EXIT sign into its horror RED variant for a game texture. Keep the familiar bold simple safety-sign running-man style: solid circle head, chunky filled body and limbs, compact running pose, blunt hands, normal simple elbows and knees. Make abnormalities OBVIOUS through PROPORTIONS ONLY: head 1.5 times ordinary diameter; the forward arm only half normal length while the rear arm is about 1.5 times normal length and stays thick; one leg and its block foot about 1.8 times the other leg's width. Keep the thinner leg at ordinary chunky sign thickness. Still instantly recognizable as a familiar EXIT escaping man, but visibly unequal and wrong. No zigzag extra joints, wavy or noodle limbs, long neck, claws, fingers, face, realistic person or standing creature. Change the entire green sign background to blood red, and left lettering to exact \"NO EXIT\", bold sans serif, NO above EXIT. Right pictogram printed pale red-white inside a dark doorway. Light distressed printed sign surface, crisp legible bold graphics. Full-bleed flat front-facing 2:1 rectangle; the canvas is ONLY the complete sign texture, evenly lit, no wall, no perspective, no surrounding scene, no physical frame or watermark.",
+  "edit_reference": "E:/GameDevelop/Build/menu-red-exit-baseline-20261001-232853/exit-anomaly-proportions-reference.png"
+}

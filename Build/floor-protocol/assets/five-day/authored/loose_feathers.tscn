@@ -1,0 +1,109 @@
+[gd_scene load_steps=11 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uf40f"]
+resource_name = "paper"
+albedo_color = Color(0.8862745, 0.8745098, 0.8039216, 1)
+roughness = 0.8
+
+[sub_resource type="SphereMesh" id="SphereMesh_qfqxc"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_rnxcp"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_pfung"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_epunk"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_0wq3f"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_iklll"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_ygovu"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_au83q"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[sub_resource type="SphereMesh" id="SphereMesh_2bkbq"]
+radius = 0.025
+height = 0.05
+radial_segments = 12
+rings = 6
+
+[node name="loose_feathers" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="Feather0" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.22, 0, 0, 0, 0.1, 0, 0, 0, 1.3, 0, 0.009, 0.16)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_qfqxc")
+
+[node name="Feather1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.16826528, 0, 0.8374829, 0, 0.1, 0, -0.14172788, 0, 0.9942948, 0.16400978, 0.009, -0.08077538)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_rnxcp")
+
+[node name="Feather2" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.037392776, 0, 1.2810847, 0, 0.1, 0, -0.21679895, 0, 0.2209573, -0.16559939, 0.009, -0.07844173)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_pfung")
+
+[node name="Feather3" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.111066125, 0, 1.1221722, 0, 0.1, 0, -0.18990608, 0, -0.6562998, 0.003194641, 0.009, 0.15997738)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_epunk")
+
+[node name="Feather4" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.2072889, 0, 0.43548465, 0, 0.1, 0, -0.0736974, 0, -1.2248889, 0.1623738, 0.009, -0.083086185)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_0wq3f")
+
+[node name="Feather5" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.20602047, 0, -0.45601818, 0, 0.1, 0, 0.07717231, 0, -1.2173936, -0.1671422, 0.009, -0.07608591)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_iklll")
+
+[node name="Feather6" type="MeshInstance3D" parent="."]
+transform = Transform3D(-0.10785741, 0, -1.1330483, 0, 0.1, 0, 0.19174664, 0, -0.63733923, 0.006388379, 0.009, 0.15990953)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_ygovu")
+
+[node name="Feather7" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.041032743, 0, -1.2771883, 0, 0.1, 0, 0.21613957, 0, 0.2424662, 0.1606919, 0.009, -0.0853735)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_au83q")
+
+[node name="Feather8" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.17062448, 0, -0.8206467, 0, 0.1, 0, 0.13887867, 0, 1.0082355, -0.16863774, 0.009, -0.07370857)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("SphereMesh_2bkbq")

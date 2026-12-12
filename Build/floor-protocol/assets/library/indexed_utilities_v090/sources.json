@@ -1,0 +1,16 @@
+[
+  {
+    "key": "electrical_panel",
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\- Classic 64 Asset Pack 0.6\\Panels\\panel_electrical_closed.blend",
+    "sha256": "3f0b305fb730ed1fdd0f7f22ca6ba2283a8378f9d05b6fd49f6953e324332f86",
+    "index": "Design/Library资产审计/压缩包成员索引.csv",
+    "output": "assets\\library\\indexed_utilities_v090\\electrical_panel.glb"
+  },
+  {
+    "key": "water_pump",
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\- Classic 64 Asset Pack 0.6\\Industrial\\pump_station.blend",
+    "sha256": "3accb8f78d4946446c1e96a29907491dec69258b13fe830b8492f5e43cd26a70",
+    "index": "Design/Library资产审计/压缩包成员索引.csv",
+    "output": "assets\\library\\indexed_utilities_v090\\water_pump.glb"
+  }
+]

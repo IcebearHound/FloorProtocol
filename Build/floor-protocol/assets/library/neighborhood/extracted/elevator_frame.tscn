@@ -1,0 +1,64 @@
+[gd_scene load_steps=6 format=4]
+
+[ext_resource type="Texture2D" path="res://assets/library/neighborhood/elevator/Textures/exterior.png" id="1_yeia1"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_561yl"]
+resource_name = "None__exterior.png"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_yeia1")
+emission_enabled = true
+emission = Color(0.9063318, 0.9063318, 0.9063318, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_rtlkj"]
+_surfaces = [{
+"aabb": AABB(-1.124577, -0.974942, 0.006581, 2.2529812, 2.0185401, 3.015429),
+"format": 34359742465,
+"index_count": 30,
+"index_data": PackedByteArray("AAABAAIAAQAAAAUABQADAAEAAgAGAAAAAwAFAAcABwAFAAAAAAAGAAcABwAGAAIABwAEAAMAAgAEAAcA"),
+"lods": [1.9970095, PackedByteArray("AAABAAIAAQAAAAMAAAACAAQABAADAAAA")],
+"name": "None__exterior.png",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 8,
+"vertex_data": PackedByteArray("G/KPv5+UhT9updc7JPKPv7yVeb9updc7i2+QP7yVeb9updc7JPKPv7yVeb+daEFAgm+QP82Veb+daEFAJPKPv5+UhT+daEFAi2+QP5+UhT9updc7i2+QP5aUhT+daEFA")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_h2vxc"]
+resource_name = "exterior"
+_surfaces = [{
+"aabb": AABB(-1.124577, -0.974942, 0.006581, 2.2529812, 2.0185401, 3.015429),
+"attribute_data": PackedByteArray("XMgDP0CjbT1cyAM/Ghn0Pp2BcT8aGfQ+AACAPwAAgD+zCzI/AACAPwAAgD/4xQ0/AAAAAPjFDT8AAAAA7/9/P52BcT9Ao209Wg8fPZBP8D5aDx89MO9jPRCy7D4w72M97rHsPrJP8D6/7rQ++MUNP7/utD4AAIA/xAsyP/jFDT8="),
+"format": 34359742487,
+"index_count": 30,
+"index_data": PackedByteArray("AAABAAIAAgAIAAAACQAKAAsACwAMAAkABwAGAA0ADQAOAAcABAAOAA0ADQAPAAQAAwAEAA8ADwAFAAMA"),
+"lods": [1.9970095, PackedByteArray("AAABAAIAAwAEAAUABgAFAAQABAAHAAYA")],
+"material": SubResource("StandardMaterial3D_561yl"),
+"name": "None__exterior.png",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 16,
+"vertex_data": PackedByteArray("G/KPv5+UhT9updc7JPKPv7yVeb9updc7i2+QP7yVeb9updc7JPKPv7yVeb9updc7G/KPv5+UhT9updc7JPKPv7yVeb+daEFAgm+QP82Veb+daEFAi2+QP7yVeb9updc7i2+QP5+UhT9updc7JPKPv7yVeb+daEFAJPKPv5+UhT+daEFAi2+QP5aUhT+daEFAgm+QP82Veb+daEFAi2+QP5aUhT+daEFAi2+QP5+UhT9updc7JPKPv5+UhT+daEFAqipU1f/f/x8AAP+///8AIP///78AwP8/AAD/v/9/AICqKlTV/z//n/8//3//fwCA/7//f/9//v////+//3/+/1TVVNX/v/9P/z//fwDA/79UVaqq/7//z6qqqqr/3/+f/7//f/7//t+qqqqq/z//31TVVNX/P//fVFWqqv8//58=")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_rtlkj")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ufodw"]
+resource_name = "None__exterior.png"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_yeia1")
+emission_enabled = true
+emission = Color(0.9063318, 0.9063318, 0.9063318, 1)
+emission_energy_multiplier = 0.0
+texture_filter = 5
+
+[node name="elevator_frame" type="Node3D"]
+metadata/source_asset = "elevator"
+metadata/source_nodes = ["exterior"]
+
+[node name="exterior" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.91197634, 0, 0, 0, 0, 0.91197634, 0, -0.91197634, 0, -0.0017451099, -0.006001716, 0.03130643)
+mesh = SubResource("ArrayMesh_h2vxc")
+skeleton = NodePath("")
+surface_material_override/0 = SubResource("StandardMaterial3D_ufodw")

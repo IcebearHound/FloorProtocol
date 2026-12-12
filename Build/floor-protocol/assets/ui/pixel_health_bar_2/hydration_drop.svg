@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="9" height="12" viewBox="0 0 9 12" shape-rendering="crispEdges">
+  <defs><path id="drop" d="M4 0h1v1H4z M3 1h3v2H3z M2 3h5v2H2z M1 5h7v2H1z M2 7h5v1H2z M3 8h3v1H3z"/></defs>
+  <use href="#drop" y="3" fill="#153f54"/>
+  <use href="#drop" fill="#ffffff"/>
+</svg>

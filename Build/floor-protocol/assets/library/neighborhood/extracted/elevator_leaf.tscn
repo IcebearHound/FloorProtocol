@@ -1,0 +1,62 @@
+[gd_scene load_steps=6 format=4]
+
+[ext_resource type="Texture2D" path="res://assets/library/neighborhood/elevator/Textures/interior.png" id="1_deae6"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cy0uj"]
+resource_name = "None__mt.png"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_deae6")
+emission_enabled = true
+emission = Color(0.9063318, 0.9063318, 0.9063318, 1)
+emission_energy_multiplier = 0.0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_b2one"]
+_surfaces = [{
+"aabb": AABB(0.011521, -0.06434, 0.002979, 0.986668, 0.128679, 2.760649),
+"format": 34359742465,
+"index_count": 36,
+"index_data": PackedByteArray("AAABAAIAAgABAAMAAgAEAAAABQADAAEAAQAAAAUAAwAGAAIABgADAAUABwAEAAIAAgAGAAcAAAAEAAcABQAHAAYABwAFAAAA"),
+"name": "None__mt.png",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 8,
+"vertex_data": PackedByteArray("xcY8PCrEgz1UO0M7lMI8PCrEg71UO0M7UIl/PyrEg71UO0M7lMI8PCrEg71I3zBAUIl/PyrEgz1UO0M7xcY8PCrEgz1I3zBAUIl/P7HEg71I3zBAUIl/PyrEgz1I3zBA")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_xissu"]
+resource_name = "door"
+_surfaces = [{
+"aabb": AABB(0.011521, -0.06434, 0.002979, 0.986668, 0.128679, 2.760649),
+"attribute_data": PackedByteArray("z7xYP/Ay+z76nE8/8DL7PvqcTz9OKDg/z7xYP04oOD/6nE8/Tig4P/qcTz/wMvs+z7xYP/Ay+z7PvFg/Tig4PxiZYD8nLns/GJlgP/IF/T5uimc/8gX9Pm6KZz8nLns/6+AUP9Dx+T6UMEs/0PH5PpQwSz/UKHw/6+AUP9QofD9uimc/8gX9PhiZYD/yBf0+GJlgPycuez9uimc/Jy57P/zgFD/UKHw/lDBLP9QofD+UMEs/0PH5PuvgFD/Q8fk+"),
+"format": 34359742487,
+"index_count": 36,
+"index_data": PackedByteArray("AAABAAIAAgADAAAABAAFAAYABgAHAAQACAAJAAoACgALAAgADAANAA4ADgAPAAwAEAARABIAEgATABAAFAAVABYAFgAXABQA"),
+"material": SubResource("StandardMaterial3D_cy0uj"),
+"name": "None__mt.png",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 24,
+"vertex_data": PackedByteArray("xcY8PCrEgz1UO0M7lMI8PCrEg71UO0M7UIl/PyrEg71UO0M7UIl/PyrEgz1UO0M7UIl/P7HEg71I3zBAlMI8PCrEg71I3zBAxcY8PCrEgz1I3zBAUIl/PyrEgz1I3zBAUIl/PyrEg71UO0M7UIl/P7HEg71I3zBAUIl/PyrEgz1I3zBAUIl/PyrEgz1UO0M7lMI8PCrEg71I3zBAUIl/P7HEg71I3zBAUIl/PyrEg71UO0M7lMI8PCrEg71UO0M7xcY8PCrEgz1I3zBAlMI8PCrEg71I3zBAlMI8PCrEg71UO0M7xcY8PCrEgz1UO0M7xcY8PCrEgz1UO0M7UIl/PyrEgz1UO0M7UIl/PyrEgz1I3zBAxcY8PCrEgz1I3zBAqipU1f+f/x+qKqoq/z//D1TVqir/v/8PVNVU1f9f/x+qqlRV/5//31RVVFX/X//fVFWqqv+//++qqqqq/z//71TVqir/v//vqqpUVf+f/9+qqqqq/z//71TVVNX/X//fVFVUVf+//6+qqlRV/9//31TVqir/v//PqiqqKv/f/59UVaqq/7//D1RVVFX/X/8fqiqqKv8//w+qKlTV/5//H6oqVNX/3/8fVNVU1f+//0+qqqqq/9//X1RVqqr/v/8v")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_b2one")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bjgpe"]
+resource_name = "None__mt.png"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_deae6")
+emission_enabled = true
+emission = Color(0.9063318, 0.9063318, 0.9063318, 1)
+emission_energy_multiplier = 0.0
+texture_filter = 5
+
+[node name="elevator_leaf" type="Node3D"]
+metadata/source_asset = "elevator"
+metadata/source_nodes = ["door"]
+
+[node name="door" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.81502575, 0, 0, 0, 0, 0.81502575, 0, -0.81502575, 0, -0.41146976, -0.0024279621, -3.5762787e-07)
+mesh = SubResource("ArrayMesh_xissu")
+skeleton = NodePath("")
+surface_material_override/0 = SubResource("StandardMaterial3D_bjgpe")

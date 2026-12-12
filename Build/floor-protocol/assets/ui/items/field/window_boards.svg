@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Six cabinet planks, each with its two pre-set frame fasteners. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="face" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#ded1ab"/><stop offset=".55" stop-color="#ad906b"/><stop offset="1" stop-color="#c8a777"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 74l62-34 24 9v17L36 102 12 91Z" fill="#7c634d"/>
+    <path d="M12 74l24 10v18L12 91Z" fill="#8e755b"/>
+    <path d="M36 84l62-35v17l-62 36Z" fill="#635044"/>
+    <path d="M12 74l62-35 24 10-62 35Z" fill="#a68a68"/>
+    <path d="M13 77l23 10 61-35m-84 28 23 10 61-35m-84 28 23 10 61-35m-84 28 23 10 61-35m-84 28 23 10 61-35" stroke="#493e37" stroke-width="1" fill="none"/>
+    <path d="M12 73l62-35 24 10-62 35Z" fill="url(#face)"/>
+    <path d="M15 73l59-34 21 9m-16 3-16 9-13 4-13 8-13 1m14-5 21-12 15-4m-41 25 10-5 12-1 20-12 10-3" fill="none" stroke="#775c49" stroke-width="1.15" opacity=".77"/>
+    <path d="M39 79l16-9m6-1 25-15" fill="none" stroke="#dfbd8e" stroke-width="1.15"/>
+    <g fill="#5a5a51" stroke="#ddc6a8" stroke-width=".75">
+      <ellipse cx="24.5" cy="73.6" rx="2.6" ry="1.6"/>
+      <ellipse cx="85" cy="47.8" rx="2.6" ry="1.6"/>
+    </g>
+  </g>
+</svg>

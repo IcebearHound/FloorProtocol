@@ -1,0 +1,85 @@
+[gd_scene load_steps=9 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mtsqf"]
+resource_name = "grey"
+albedo_color = Color(0.34901962, 0.38431373, 0.3882353, 1)
+metallic = 0.12
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_wwm5g"]
+size = Vector3(0.3, 0.32, 0.006)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_gyr6e"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_jilgi"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_jwjpk"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fpg64"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wx26n"]
+top_radius = 0.007
+bottom_radius = 0.007
+height = 0.26
+radial_segments = 12
+rings = 1
+
+[node name="repair_cover" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="HingedCover" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
+material_override = SubResource("StandardMaterial3D_mtsqf")
+mesh = SubResource("BoxMesh_wwm5g")
+
+[node name="HingedCoverBolt-1-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.13700001, 0.012999997, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_gyr6e")
+
+[node name="HingedCoverBolt-11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.13700001, 0.30699998, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_jilgi")
+
+[node name="HingedCoverBolt1-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.13700001, 0.012999997, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_jwjpk")
+
+[node name="HingedCoverBolt11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.13700001, 0.30699998, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_fpg64")
+
+[node name="Hinge" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.15, 0.16, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_wx26n")

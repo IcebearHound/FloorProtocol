@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Transferred graphite on an aged paper sheet; no readable plate number or verification value. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#f3ecda"/><stop offset=".58" stop-color="#e8dfc6"/><stop offset="1" stop-color="#c9bd9f"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 61l51-33 20-2 17 40-1 7-52 25-15-4-17-19Z" fill="#8e8876"/>
+    <path d="M12 61l51-33 20-2 15 38 1 4-52 26-15-4-18-19Z" fill="url(#paper)"/>
+    <path d="M21 61l43-28 14-1 13 31-45 24-12-1Z" fill="#777769" stroke="none"/>
+    <path d="M23 60l11-8 16-7 12-9 14-3 3 4-7 2 8 2 3 7-11 1 13 5 3 8-11 3-15 8-15 4-5 5-9-1-4-6 6 1-9-5Z" fill="#515b59" stroke="none"/>
+    <path d="M35 62l36-22m-29 32 38-22m-31 29 36-19" fill="none" stroke="#ded7be" stroke-width="1.45" opacity=".9"/>
+    <path d="M44 57l6-3 3 6-4 4-4-2Zm11-7 5-3 4 5-3 5-5-3Zm11-7 5-2 4 5-3 5-5-3Z" fill="#cdc6ad" stroke="none"/>
+    <path d="M14 62l15-9m34-24 17-2m-46 61 13 3" stroke="#fbefce" stroke-width="1.4" fill="none"/>
+  </g>
+</svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Production handset: dark glass screen, metal edge and the front camera cutout. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2=".62" y2="1"><stop offset="0" stop-color="#52727f"/><stop offset=".26" stop-color="#2e4958"/><stop offset=".56" stop-color="#1f303c"/><stop offset="1" stop-color="#0e1a25"/></linearGradient>
+  </defs>
+  <ellipse cx="58" cy="98" rx="43" ry="9" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M20 56l49-31q5-2 9 1l20 38q2 5-3 8L48 101q-5 2-10-2L19 62q-1-4 1-6Z" fill="#384b57"/>
+    <path d="M19 54l49-31q6-3 10 2l20 38q2 4-2 6L46 99q-4 2-8-2L18 60q-2-4 1-6Z" fill="#788e99"/>
+    <path d="M22 55l48-30q4-2 6 2l19 36q1 2-2 4L46 96q-3 2-5-1L20 60q-2-3 2-5Z" fill="#1a2531"/>
+    <path d="M24 56l46-29q3-2 5 2l18 34q1 2-2 4L46 94q-2 1-3-2L22 59q-1-2 2-3Z" fill="url(#glass)" stroke="none"/>
+    <path d="M26 62l9 15 50-24-6-10Z" fill="#9cbecc" fill-opacity=".17" stroke="none"/>
+    <path d="M28 53l40-25m-27 67 5 1 13-8m22-56 7 13" fill="none" stroke="#b9ced1" stroke-width="1.35"/>
+    <path d="M61 34l9-6q2-1 3 1t-1 3l-9 6q-3 1-3-1t1-3Z" fill="#121d28" stroke="none"/>
+    <circle cx="70" cy="31.5" r="1.25" fill="#6d97a8" stroke="none"/>
+    <path d="M42 87l8-5" stroke="#b6d4d5" stroke-width="1.35"/>
+    <path d="M87 50l5 9" fill="none" stroke="#a7b6b7" stroke-width="2" opacity=".9"/>
+  </g>
+</svg>

@@ -1,0 +1,78 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJKsc-Regular.otf" id="1_h81fw"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_lhq25"]
+size = Vector3(0.24, 0.15, 0.006)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_mi70m"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_80ss8"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_doyvk"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_i0dmn"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[node name="maintenance_plate" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="Plate" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.075, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("BoxMesh_lhq25")
+
+[node name="PlateBolt-1-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.107, 0.013, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_mi70m")
+
+[node name="PlateBolt-11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.107, 0.13700001, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_80ss8")
+
+[node name="PlateBolt1-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.107, 0.013, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_doyvk")
+
+[node name="PlateBolt11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.107, 0.13700001, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_i0dmn")
+
+[node name="PlateLegend" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.075, 0.009)
+pixel_size = 0.00075
+modulate = Color(0.13333334, 0.16862746, 0.1882353, 1)
+text = "检修段号
+核对原图"
+font = ExtResource("1_h81fw")
+font_size = 24

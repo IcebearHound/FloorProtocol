@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Portable AED with two connected electrode pads; representation of the use, not a charge state. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="case" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#e5cd8c"/><stop offset=".52" stop-color="#c9a360"/><stop offset="1" stop-color="#ab834a"/></linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#87a79f"/><stop offset="1" stop-color="#395659"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M49 74c10 3 18 10 15 16-3 5-13 4-15 7m9-27c14 0 14 11 25 10" fill="none" stroke="#a2aaa2" stroke-width="2.2"/>
+    <path d="M11 54l47-27 33 12 8 9v23L54 98 15 84l-4-7Z" fill="#716745"/>
+    <path d="M11 54l47-27 33 12 8 9-45 29-39-11Z" fill="url(#case)"/>
+    <path d="M14 66l40 11v21L15 84Z" fill="#987c4b"/>
+    <path d="M54 77l45-29v23L54 98Z" fill="#596a66"/>
+    <path d="M13 54l45-25 32 12m-73 25 37 12 42-27" fill="none" stroke="#f1dba2" stroke-width="1.5"/>
+    <path d="M23 54l28-16 20 8-25 17Z" fill="#3a5254" stroke="#766445" stroke-width="1.3"/>
+    <path d="M26 55l26-15 16 7-23 14Z" fill="url(#screen)" stroke="none"/>
+    <path d="M54 64l11-8 10 3-11 8Z" fill="#bc6e54" stroke="#644e3e" stroke-width="1.15"/>
+    <path d="M78 49l6-4 5 2-6 4Z" fill="#455f5d" stroke="none"/>
+    <path d="M65 85c-5-4-4-9 0-12l13-8q4-2 8 0l5 3q5 3 2 6l-13 9q-3 3-7 2Z" fill="#a3b7ab"/>
+    <path d="M76 89q-4-4 1-9l13-8q5-3 9 0l2 4q2 4-2 7l-13 9q-3 2-7 0Z" fill="#dde4d0"/>
+    <path d="M79 87l12-9m-24 1 12-8" fill="none" stroke="#78948c" stroke-width="1.45"/>
+  </g>
+</svg>

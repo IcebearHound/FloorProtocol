@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RetroPSXFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_psx_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Survival 1998"
+description = "Balanced pixelation, palette reduction, and frame jitter."
+quality = 1
+intensity = 1.0
+pixel_size = 4.0
+color_levels = 16.0
+dither_amount = 0.65
+jitter_amount = 0.35
+contrast = 1.12
+saturation = 0.78
+vignette_amount = 0.45
+

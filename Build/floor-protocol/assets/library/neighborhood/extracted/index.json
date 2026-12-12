@@ -1,0 +1,115 @@
+{
+  "armchair": {
+    "nodes": [
+      "Sillon_013"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/armchair.tscn",
+    "size": "(0.65792, 0.84, 0.524526)"
+  },
+  "bed_frame": {
+    "nodes": [
+      "Cama_001"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/bed_frame.tscn",
+    "size": "(1.196802, 0.970225, 2.100002)"
+  },
+  "bookcase": {
+    "nodes": [
+      "Librero_002"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/bookcase.tscn",
+    "size": "(0.306552, 1.85, 0.960433)"
+  },
+  "bus_shelter": {
+    "nodes": [
+      "Bus_stop_001"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/bus_shelter.tscn",
+    "size": "(3.8, 2.905458, 1.235297)"
+  },
+  "bus_sign": {
+    "nodes": [
+      "Bus_stop_sign"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/bus_sign.tscn",
+    "size": "(0.068855, 2.7, 0.514769)"
+  },
+  "elevator_cabin": {
+    "nodes": [
+      "cabin",
+      "railings"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/elevator_cabin.tscn",
+    "size": "(2.054005, 2.75, 1.887488)"
+  },
+  "elevator_frame": {
+    "nodes": [
+      "exterior"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/elevator_frame.tscn",
+    "size": "(2.054666, 2.75, 1.840861)"
+  },
+  "elevator_leaf": {
+    "nodes": [
+      "door"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/elevator_leaf.tscn",
+    "size": "(0.80416, 2.25, 0.104877)"
+  },
+  "lamp": {
+    "nodes": [
+      "Lampara1"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/lamp.tscn",
+    "size": "(0.306358, 0.46, 0.310668)"
+  },
+  "radio": {
+    "nodes": [
+      "Radio"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/radio.tscn",
+    "size": "(0.14589, 0.23, 0.15257)"
+  },
+  "shelves": {
+    "nodes": [
+      "Estanteria_002"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/shelves.tscn",
+    "size": "(2.422383, 1.85, 0.645517)"
+  },
+  "sofa": {
+    "nodes": [
+      "Sillon"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/sofa.tscn",
+    "size": "(2.149999, 0.86636, 0.748033)"
+  },
+  "table": {
+    "nodes": [
+      "Mesa"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/table.tscn",
+    "size": "(1.577488, 0.72, 0.980969)"
+  },
+  "television": {
+    "nodes": [
+      "Tele"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/television.tscn",
+    "size": "(0.544357, 0.64, 0.697974)"
+  },
+  "wardrobe": {
+    "nodes": [
+      "Closet_003"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/wardrobe.tscn",
+    "size": "(0.611684, 2.1, 1.086274)"
+  },
+  "washer": {
+    "nodes": [
+      "Lavadora"
+    ],
+    "path": "res://assets/library/neighborhood/extracted/washer.tscn",
+    "size": "(0.57671, 0.86, 0.521795)"
+  }
+}

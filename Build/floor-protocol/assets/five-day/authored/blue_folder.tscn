@@ -1,0 +1,49 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJKsc-Regular.otf" id="1_3wk5w"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1ydoh"]
+resource_name = "blue"
+albedo_color = Color(0.20784314, 0.33333334, 0.40784314, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_nmls4"]
+size = Vector3(0.22, 0.29, 0.007)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6kgv0"]
+size = Vector3(0.22, 0.28, 0.004)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uf40f"]
+resource_name = "paper"
+albedo_color = Color(0.8862745, 0.8745098, 0.8039216, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_0ejhh"]
+size = Vector3(0.195, 0.267, 0.004)
+
+[node name="blue_folder" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="FolderBack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.145, 0)
+material_override = SubResource("StandardMaterial3D_1ydoh")
+mesh = SubResource("BoxMesh_nmls4")
+
+[node name="FolderFront" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.99680173, 0, 0.07991469, 0, 1, 0, -0.07991469, 0, 0.99680173, 0, 0.14, 0.014)
+material_override = SubResource("StandardMaterial3D_1ydoh")
+mesh = SubResource("BoxMesh_6kgv0")
+
+[node name="PaperStack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.145, 0.006)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("BoxMesh_0ejhh")
+
+[node name="Title" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.23, 0.02)
+pixel_size = 0.00070833333
+modulate = Color(0.13333334, 0.16862746, 0.1882353, 1)
+text = "旧检修资料"
+font = ExtResource("1_3wk5w")
+font_size = 24

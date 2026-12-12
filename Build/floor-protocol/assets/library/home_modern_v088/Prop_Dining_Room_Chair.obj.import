@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://cmdltjqga4v3d"
+path="res://.godot/imported/Prop_Dining_Room_Chair.obj-fbb7c2353b882f31a22a939d7f705d7f.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Prop_Dining_Room_Chair.obj-fbb7c2353b882f31a22a939d7f705d7f.mesh"]
+
+source_file="res://assets/library/home_modern_v088/Prop_Dining_Room_Chair.obj"
+dest_files=["res://.godot/imported/Prop_Dining_Room_Chair.obj-fbb7c2353b882f31a22a939d7f705d7f.mesh", "res://.godot/imported/Prop_Dining_Room_Chair.obj-fbb7c2353b882f31a22a939d7f705d7f.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

@@ -1,0 +1,455 @@
+{
+  "source": "TRAPPED / Milan De Laet",
+  "models": {
+    "chair": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/chair.FBX",
+      "sha256": "5d02d8ed3a363a6059908cdcf2562c17217d8e99270f88e67db420fb40f92895",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "radiator": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/radiator.FBX",
+      "sha256": "e2c14127c56b3482b0791dee95a21bc97cef862c3b86d4894ee0a3a92fc98721",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "windowSeal": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/windowSeal.FBX",
+      "sha256": "6181ab11e9049af09aeeada17152a38cb1d3fd2a526bef9d3a8525989682717a",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "doorFrame": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/doorFrame.FBX",
+      "sha256": "38d27d80888da1d387059bca38fdfb9216f1f611b27044d9dd2ed4166372a6da",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "door": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/door.FBX",
+      "sha256": "f69d90e2147c6e12ab755e8ef9274b1e2bdca4a707e0c3d2d2d82ce697e0d31e",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "bunny": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/bunny.FBX",
+      "sha256": "64e10d1d5b28d6e663004083ae261e31e6fe7ce0cd72cc501788ed32407ec475",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "wallplug": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/wallplug.FBX",
+      "sha256": "336359fff6b547cf269a9dc382f4d9f5a646c6270ce8ca9a21cde06517609dc9",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "smallRandomDebris": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/smallRandomDebris.FBX",
+      "sha256": "f0a9ea86eb04f3c750f9519aba8ecc7196f362d603ffb04ec21d8384abb911de",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "cableTv": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/cableTv.FBX",
+      "sha256": "090f09b4a18330bd746dd3e50aaa154d8575cf0ecd04dafa4d90506d55bf54eb",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "wallpaper_01": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/wallpaper/wallpaper_01.FBX",
+      "sha256": "9b53198e67ffc9ecc02773a52e98fd75e397049027441c81a3876fd3933c028e",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "wallpaper_03": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/wallpaper/wallpaper_03.FBX",
+      "sha256": "8b68ee0cb49dc2b876885a0d47090d526d53f2b6d7b8964dc14ae77e63aa2a27",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "wallpaper_06": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/wallpaper/wallpaper_06.FBX",
+      "sha256": "40917dc9a58543724021439442ffa4ac24061ffbd91df443ea8f972847c30262",
+      "importer": "Godot 4.5 native ufbx; rebuilt materials"
+    },
+    "window": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/window.FBX",
+      "sha256": "ff1dc3a9a3f833560dc4730244332a1b3d2303e27a8aae540141aeb0cbd3df4c",
+      "importer": "Godot 4.5 native ufbx; original geometry, UVs and normals"
+    },
+    "window2": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/meshes/window2.FBX",
+      "sha256": "2de235e1307d3d91ecff2de8b79018f8d46fe283a9c49ffcace92eecf2b2c946",
+      "importer": "Godot 4.5 native ufbx; original geometry, UVs and normals"
+    },
+    "blockoutRoom": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/blockout/blockoutRoom.FBX",
+      "sha256": "8054fcf879195c2bd15efc148ecc6346547ebb9b8df57cfdd2cee92db9e63cf3",
+      "importer": "Godot 4.5 native ufbx; original geometry, UVs and normals"
+    }
+  },
+  "textures": {
+    "wallpaper_color": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/designer/wallpaper_basecolor.tga",
+      "sha256": "665ec1347c660f71b064f8d32e3d303d2a9d8c4485b1b84de9e243f62ce16b3f",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        2048,
+        2048
+      ],
+      "directx_green_flipped": false
+    },
+    "wallpaper_normal": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/designer/wallpaper_normal.tga",
+      "sha256": "49e40883dfa1f872c5afe86e34a60a8bab2f6d332aab21261f5cc2fd18454171",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        2048,
+        2048
+      ],
+      "directx_green_flipped": true
+    },
+    "wallpaper_roughness": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/designer/wallpaper_roughness.tga",
+      "sha256": "cb5b2de4dd0fe5dc6d94d631f43975e9f964c913ee60516a584341a28ccd18c9",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "chair_color": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/chair_DefaultMaterial_BaseColor.png",
+      "sha256": "c43a3b96b505a106cd88360abf49925082c4a0c5294b172be75f56833d0af424",
+      "original_size": [
+        1024,
+        1024
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "chair_normal": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/chair_DefaultMaterial_Normal.png",
+      "sha256": "783c3d542772d6642d012962e226b54046680ff44e4c689bf49acce456529d8f",
+      "original_size": [
+        1024,
+        1024
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": true
+    },
+    "chair_roughness": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/chair_DefaultMaterial_Roughness.png",
+      "sha256": "e424c82633a7f58c442bf5629d1ce0b48493370862fdbd1c42d5540e91794946",
+      "original_size": [
+        1024,
+        1024
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "chair_metallic": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/chair_DefaultMaterial_Metallic.png",
+      "sha256": "60041773ef2d493f3547aa1b0fbdf5b1bb548a3da39164384293ef5292b2c5b3",
+      "original_size": [
+        1024,
+        1024
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "bunny_color": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/bunny/bunny_low_DefaultMaterial_BaseColor.png",
+      "sha256": "100ccc2e6088bb21521d05d04d402ae2c678e2bbd5744a5618a88d5d9b7982c3",
+      "original_size": [
+        1024,
+        1024
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "bunny_normal": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/bunny/bunny_low_DefaultMaterial_Normal.png",
+      "sha256": "76e3ea9342634f76a931f5209bac1cd06b37c2b12aefa5e285b6239cbeca2ef3",
+      "original_size": [
+        1024,
+        1024
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": true
+    },
+    "bunny_roughness": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/bunny/bunny_low_DefaultMaterial_Roughness.png",
+      "sha256": "f5486ff6ccf93857bccbab04798885c671dd2ef877fdb7ab5197f58d57a0e655",
+      "original_size": [
+        1024,
+        1024
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "dirt_mask": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/decals/dirtDecals/DefaultMaterial_C.png",
+      "sha256": "79d03295642554c3dd28cf3cf48ef7065295f1c729e7757054bd85f35693a23c",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "peel_mask": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/decals/crackPeal/DefaultMaterial_C.png",
+      "sha256": "e24347257cc3673ffcc24ae8f5f161d4253a32744eb72b0b16b91d5288c19fe0",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "peel_opacity": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/decals/crackPeal/DefaultMaterial_O.png",
+      "sha256": "cf330218ffe70b3005c9a6a89168f8d0d3634b59b99207e32c208555a72c3c6a",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "peel_normal": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/decals/crackPeal/DefaultMaterial_N.png",
+      "sha256": "a21c42a15c098fde2bd8daa4ceb3c823760019f7845c433761fde97912722185",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": true
+    },
+    "bare_color": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/DefaultMaterial_C.png",
+      "sha256": "1d0648f829881c2e50436b2c1687ce46de32d725f9a2a64192d9bf733a66e92b",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "bare_opacity": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/DefaultMaterial_O.png",
+      "sha256": "89001f052a323f4bbd797e2ff0c17daf1f1bf29d8ee1e6194082083b1a79cb12",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "bare_normal": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/DefaultMaterial_N.png",
+      "sha256": "8221595d4a575d1e95f059288ce11f1bd0bc7c107ad77bbe482ae7c717816c65",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": true
+    },
+    "tv_color": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/textures/tv_LP_DefaultMaterial_BaseColor.png",
+      "sha256": "86387fdbb5e8b6e2939a5d38097b828c2f28290ddaad44c799966d9eedae1dfa",
+      "original_size": [
+        2048,
+        2048
+      ],
+      "size": [
+        1024,
+        1024
+      ],
+      "directx_green_flipped": false
+    },
+    "wallpaper_color_tile": {
+      "derived_from": "wallpaper_color",
+      "processing": "remove low-frequency vertical exposure ramp; blend 32-pixel opposing edges; retain grain and vertical stripes",
+      "size": [
+        2048,
+        2048
+      ]
+    },
+    "dirt_patch": {
+      "derived_from": "dirt",
+      "atlas_crop_bottom_origin": [
+        0,
+        0.7,
+        0.16,
+        1
+      ],
+      "alpha": "grayscale coverage",
+      "tint_linear": [
+        0.075,
+        0.095,
+        0.07
+      ]
+    },
+    "peel_patch": {
+      "derived_from": "peel",
+      "atlas_crop_bottom_origin": [
+        0.53,
+        0.53,
+        0.92,
+        1
+      ],
+      "alpha": "original opacity mask",
+      "tint_linear": [
+        0.4,
+        0.39,
+        0.31
+      ]
+    },
+    "peel_patch_normal": {
+      "derived_from": "peel_normal",
+      "atlas_crop_bottom_origin": [
+        0.53,
+        0.53,
+        0.92,
+        1
+      ],
+      "normal_space": "OpenGL"
+    },
+    "crack_patch": {
+      "derived_from": "peel",
+      "atlas_crop_bottom_origin": [
+        0.08,
+        0.02,
+        0.49,
+        0.52
+      ],
+      "alpha": "original opacity mask",
+      "tint_linear": [
+        0.1,
+        0.13,
+        0.105
+      ]
+    },
+    "crack_patch_normal": {
+      "derived_from": "peel_normal",
+      "atlas_crop_bottom_origin": [
+        0.08,
+        0.02,
+        0.49,
+        0.52
+      ],
+      "normal_space": "OpenGL"
+    },
+    "bare_patch": {
+      "derived_from": "bare",
+      "atlas_crop_bottom_origin": [
+        0,
+        0.73,
+        0.34,
+        1
+      ],
+      "alpha": "original opacity mask",
+      "tint_linear": [
+        0.27,
+        0.28,
+        0.23
+      ]
+    },
+    "bare_patch_normal": {
+      "derived_from": "bare_normal",
+      "atlas_crop_bottom_origin": [
+        0,
+        0.73,
+        0.34,
+        1
+      ],
+      "normal_space": "OpenGL"
+    },
+    "tv_case": {
+      "derived_from": "tv_color",
+      "atlas_crop_bottom_origin": [
+        0.04,
+        0.43,
+        0.34,
+        0.68
+      ]
+    },
+    "glass_color": {
+      "source": "Library/AssetPack/Scene/TRAPPED_UE4_MilanDeLaet/Content/asylum/designer/glass_basecolor.tga",
+      "sha256": "8762ce886d05bb9aa999fe5ccf1f27ba0d8dc74192917485c59b47a750add3be",
+      "size": [
+        2048,
+        2048
+      ],
+      "processing": "lossless TGA to PNG; original grayscale pixels",
+      "output_sha256": "bcdf2c162ab11ddad34f717af827e192787bb2ad6715636e4acb03b64bac8135"
+    }
+  },
+  "architecture": {
+    "ceiling": "AgedCeiling.res: original sealed shell, continuous damp mould and flush branching fractures across wall junctions; 464 triangles, no raised flakes; build_menu_ceiling.gd",
+    "window": "TrappedWindowFrame.res and TrappedWindowGlass.res: original window.FBX frame and broken glass; one casement at native scale; 0.78 x 1.40 m optical aperture with deep damp jambs",
+    "bake_script": "res://dev/build_trapped_architecture.gd"
+  },
+  "ceiling_finish": {
+    "source": "Generated with built-in image_gen; original user photograph used only as material-style guidance",
+    "file": "textures/ceiling_peeling_color.png",
+    "sha256": "deba78a2531eb2b9d231ba862288b9ae57e1410392f8b851bcf9e516076d8d7c",
+    "prompt_file": "ceiling_texture_prompt.txt",
+    "usage": "Inactive historical generated texture; current ceiling uses muted aged plaster without this image",
+    "build_script": "res://dev/build_menu_ceiling.gd"
+  },
+  "current_ceiling_finish": {
+    "mesh": "AgedCeiling.res",
+    "shader": "res://shaders/menu_ceiling.gdshader",
+    "wall_junction_shader": "res://shaders/menu_wall_damp.gdshader",
+    "triangles": 464,
+    "surfaces": 3,
+    "raised_flakes": 0,
+    "finish": "Continuous damp mould and fine branching fractures across wall junctions; coherent green-gray plaster; no raised or dangling flakes"
+  }
+}

@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- The cabinet's red-grip electrical pliers, identifiable by two short steel jaws and its pivot. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#d5d9c7"/><stop offset=".54" stop-color="#b0b9ad"/><stop offset="1" stop-color="#7c8e88"/></linearGradient>
+    <linearGradient id="grip" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#b77a64"/><stop offset=".47" stop-color="#a56355"/><stop offset="1" stop-color="#834b49"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M46 63l6-14 13-10 8-14 13-7 7 4-7 11-9 6-6 15 5 1 13-7 8 3-5 8-13 9-18 8-12-5Z" fill="#697870"/>
+    <path d="M47 59l6-13 11-9 9-14 13-7 7 4-8 10-10 7-5 13 8 2 12-7 7 4-6 7-15 10-15 7Z" fill="url(#steel)"/>
+    <path d="M54 54l12-17 9-13 10-6m-12 37 12-3 7-5" fill="none" stroke="#f2eee0" stroke-width="1.35"/>
+    <path d="M76 36l5 2m-8 2 5 2m-8 2 5 2m-5 2 5 2" fill="none" stroke="#54615e" stroke-width="1.5"/>
+    <path d="M19 78l25-23 8-4 9 7-2 9-25 29-10 4-11-4-2-8Z" fill="#654547"/>
+    <path d="M16 79l27-24 8-3 9 7-3 7-25 27-10 5-9-4-2-7Z" fill="url(#grip)"/>
+    <path d="M48 79l13-21 8-2 9 7-4 7-10 9-9 18-9 4-8-3 1-8Z" fill="#6e4848"/>
+    <path d="M43 79l14-19 11-4 7 7-5 8-9 8-8 16-7 4-7-3-1-6Z" fill="url(#grip)"/>
+    <path d="M17 85l26-25 8-3m-7 35 9-14 9-9" fill="none" stroke="#e0a78b" stroke-width="1.5"/>
+    <ellipse cx="61" cy="57" rx="7" ry="5" transform="rotate(-34 61 57)" fill="#9aa49b" stroke-width="1.5"/>
+    <path d="M58 59l6-5" fill="none" stroke="#596966" stroke-width="1.3"/>
+  </g>
+</svg>

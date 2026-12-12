@@ -1,0 +1,724 @@
+[
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\3D Park Pack.fbx",
+    "file": "assets\\library\\neighborhood_v090\\park.fbx",
+    "sha256": "810b145e0cc6db32034b31f5c33026d69a9aa5ec01031fe4338fd238c1a19f32"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\model water tower\\water tower glb\\water tower.glb",
+    "file": "assets\\library\\neighborhood_v090\\water_tower.glb",
+    "sha256": "d65ef4f59a1fece43a307bfa4b8bfa86d123c3e45f03e6b27961c759bb9c57ed"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\all_fences\\Fences\\metal_fence\\gate.glb",
+    "file": "assets\\library\\neighborhood_v090\\fences\\gate.glb",
+    "sha256": "a9b0153ef9826b29390ae515bb893faf20bc71e108f135b7114b475ab360e21a"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\all_fences\\Fences\\metal_fence\\metalfence_both_sides_no_topbar.glb",
+    "file": "assets\\library\\neighborhood_v090\\fences\\metalfence_both_sides_no_topbar.glb",
+    "sha256": "c19215a023ea56608ac3e87182d1e6041a0faef19a2c3df6e2738f4b12a809cf"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\all_fences\\Fences\\metal_fence\\metalfence_both_sides_topbar.glb",
+    "file": "assets\\library\\neighborhood_v090\\fences\\metalfence_both_sides_topbar.glb",
+    "sha256": "b6cb0dad15d923e0cb5798fab2896963b2bbceb31f7330075dff0195a113c947"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\all_fences\\Fences\\metal_fence\\metalfence_gate_only_sides.glb",
+    "file": "assets\\library\\neighborhood_v090\\fences\\metalfence_gate_only_sides.glb",
+    "sha256": "4b733861ef77c6af3e6f64166955571edeac49d5f7219fbfdd9ee544faeb7217"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\all_fences\\Fences\\metal_fence\\metalfence_one_side_no_topbar.glb",
+    "file": "assets\\library\\neighborhood_v090\\fences\\metalfence_one_side_no_topbar.glb",
+    "sha256": "0b337d3a67501fe8061220eaad4561a98e4f77019bf914bb3fb29a2cb944a523"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\all_fences\\Fences\\metal_fence\\metalfence_one_side_topbar.glb",
+    "file": "assets\\library\\neighborhood_v090\\fences\\metalfence_one_side_topbar.glb",
+    "sha256": "366fa7b74d7a17635143f71de74e9f1efd6f1d669e35946435bb097dea903e4b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\all_fences\\Fences\\metal_fence\\metal_fence_gate_with_gate.glb",
+    "file": "assets\\library\\neighborhood_v090\\fences\\metal_fence_gate_with_gate.glb",
+    "sha256": "e26340caa65e9f927070be1f30a920f6a489b28d2934525ffef99f960d8d1c4f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_1_Edge.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_1_Edge.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_1_Edge.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_1_Edge.obj",
+    "sha256": "056c38b245fa82b5607d3c77d6ae51a31b55faeef00ba1ce45fb5dd03087ddab"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_2_Edges_Corner.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_2_Edges_Corner.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_2_Edges_Corner.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_2_Edges_Corner.obj",
+    "sha256": "be4edbdd0a17e1f816b9f5ee7d6b8dfe333b46108ad67cfa8e0f31c44fd8d3c5"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_2_Edges_Opposite.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_2_Edges_Opposite.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_2_Edges_Opposite.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_2_Edges_Opposite.obj",
+    "sha256": "fe059e34fd369876d14773e2fd4a6f8915841b7c1eccdce81658d85c621a6b36"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_3_Edges.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_3_Edges.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_3_Edges.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_3_Edges.obj",
+    "sha256": "0d565d7ddc1120284e64fa858b62abbbfe945d7ef5a89dbb353da3aa237254e0"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_4_Edges.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_4_Edges.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Balcony_4_Edges.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Balcony_4_Edges.obj",
+    "sha256": "d8a1157062d2032008c77c57d83a1851aca3ecb695240d0c5007397e79403acc"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Cabinet_End.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Cabinet_End.mtl",
+    "sha256": "57bfe1f3eb5d8a57c94924c36a2728d59f4bda45283610c8a43cd58f76336d9f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Cabinet_End.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Cabinet_End.obj",
+    "sha256": "9d6071a2a4f5c4d09ff9dc920fe709e9d1a7d5d74314ea6876645706e68f36e6"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Cabinet_Full.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Cabinet_Full.mtl",
+    "sha256": "57bfe1f3eb5d8a57c94924c36a2728d59f4bda45283610c8a43cd58f76336d9f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Cabinet_Full.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Cabinet_Full.obj",
+    "sha256": "9273b10622d1780cc53a6b0d248979b09961b8e093e7a1581d32704e08bdab9e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Cabinet_Half.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Cabinet_Half.mtl",
+    "sha256": "57bfe1f3eb5d8a57c94924c36a2728d59f4bda45283610c8a43cd58f76336d9f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Cabinet_Half.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Cabinet_Half.obj",
+    "sha256": "de50ecd0efae3a7d85c39f18248132ba818b709d0c2ac71ef9c23e573bfaeb41"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Cabinet_Sink.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Cabinet_Sink.mtl",
+    "sha256": "8deb70fadc5dba08849eca687b48ac4504deebceefa10b0b86f664da357db723"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Cabinet_Sink.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Cabinet_Sink.obj",
+    "sha256": "6cafed34f6ae643f3edae0eb8caedc57cebda5ff4f52b56606d58bb3291f1851"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Tile_Wall.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Tile_Wall.mtl",
+    "sha256": "20e95d00216d24f6b0794d83bb9fbd44eceb74f29aaaa3e2cab293ddc9d6bd18"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Tile_Wall.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Tile_Wall.obj",
+    "sha256": "d76da53f988f79324839ae6dc96b9c944e625f43ae9e1a9d40340bc721994530"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Tile_Wall_Corner.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Tile_Wall_Corner.mtl",
+    "sha256": "20e95d00216d24f6b0794d83bb9fbd44eceb74f29aaaa3e2cab293ddc9d6bd18"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Bathroom_Tile_Wall_Corner.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Bathroom_Tile_Wall_Corner.obj",
+    "sha256": "07a7cbfb270b05985d561e0dd9e96bc1372413c1bc949add56eb223ef5d72505"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Ceiling_Beam_Angled.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Ceiling_Beam_Angled.mtl",
+    "sha256": "ca09cec57e9712ce78f7af956009c7cb8474c84ca53d9465e56bba27a646511b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Ceiling_Beam_Angled.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Ceiling_Beam_Angled.obj",
+    "sha256": "58a3f332b4ecb8facc725fbb2a7890740699838eec9bf1e568b73c54ea1c4e46"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Ceiling_Beam_Angled_Offset.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Ceiling_Beam_Angled_Offset.mtl",
+    "sha256": "ca09cec57e9712ce78f7af956009c7cb8474c84ca53d9465e56bba27a646511b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Ceiling_Beam_Angled_Offset.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Ceiling_Beam_Angled_Offset.obj",
+    "sha256": "1498f9cae9db738b4db446415467f0e23003936ae632531d411c3ed7bfcc1dcf"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Ceiling_Beam_Straight.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Ceiling_Beam_Straight.mtl",
+    "sha256": "ca09cec57e9712ce78f7af956009c7cb8474c84ca53d9465e56bba27a646511b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Ceiling_Beam_Straight.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Ceiling_Beam_Straight.obj",
+    "sha256": "881ccbc98bc5bbb34480cc4c0a2753df988282d64d49ca55829ec01a68eeccb6"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Door.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Door.mtl",
+    "sha256": "d33383ac0fab8f63a5aee482fc5a4649746bceeb5668eadba10e81d6b2f0480b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Door.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Door.obj",
+    "sha256": "66caab1bc3fb69afe7d0cbd849f77d72b898a706a2300cdcb52aa9d9dbba6d23"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Doorway.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Doorway.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Doorway.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Doorway.obj",
+    "sha256": "62f536d2bcee0265c40a9f97b0dbbeadc06860dac75d0a52821fcaf242af9ce1"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Doorway_Sidelight.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Doorway_Sidelight.mtl",
+    "sha256": "b03c10a91f2daef11ed009996c043450f7e489a1fc6e6107a6bd263b560dcbaf"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Doorway_Sidelight.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Doorway_Sidelight.obj",
+    "sha256": "37a3d063b7655f3df8881ec9a9648eea6ba62caeb0fb0b05e325a9c3116d4712"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Wall_Corner.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Wall_Corner.mtl",
+    "sha256": "86beb3dc98be162636dd0deac7aa1e44e4aea1e6e5f7451bc9f50bbc1a2694da"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Wall_Corner.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Wall_Corner.obj",
+    "sha256": "ab9a56bf4158c945dc4af094d7a1275dfe2cc8001aec371c6e9e7786531e3ce7"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Wall_Straight.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Wall_Straight.mtl",
+    "sha256": "b03c10a91f2daef11ed009996c043450f7e489a1fc6e6107a6bd263b560dcbaf"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Wall_Straight.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Wall_Straight.obj",
+    "sha256": "8678ae6a8765cf81000d32144fd5446ba5c1b5b415f3ac5496231653f569e484"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Window_Double.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Window_Double.mtl",
+    "sha256": "13daa567e3c74047175feffd27397c411bfc4357840b814ecc916b734f4305ff"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Window_Double.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Window_Double.obj",
+    "sha256": "f526db2c2ed4564d76dd69374608370056eec8560916f6fbbd5e147853c92f3c"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Window_Single.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Window_Single.mtl",
+    "sha256": "13daa567e3c74047175feffd27397c411bfc4357840b814ecc916b734f4305ff"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Exterior_Window_Single.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Exterior_Window_Single.obj",
+    "sha256": "bb1b92d7b383f43cc6dda4610df818c74cff86d1b3d2b870e65201a663083c23"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Floor.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Floor.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Floor.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Floor.obj",
+    "sha256": "135552f2189cecd08b42aa16a80a207069b8493e32ea3ba3d312c01b6a08c1ff"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Center.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Center.mtl",
+    "sha256": "759b9b7d10792b89362ebacb570ffcd64dabe88459413ae35a300782d8f93047"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Center.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Center.obj",
+    "sha256": "58b63c129ac5ad9e747eab7fbbbca693d54ac4f18cf89e4ba5c6d91ee0eacae6"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Corner_Inner.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Corner_Inner.mtl",
+    "sha256": "e760522652d5bd45651a3c78272e20398991c3d1563c172f89ee9b82878d9811"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Corner_Inner.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Corner_Inner.obj",
+    "sha256": "600901a03426e1730a71bd67aa05f8a8c95096f4a00ca72f3b60c532a4c1593a"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Corner_Outer.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Corner_Outer.mtl",
+    "sha256": "e760522652d5bd45651a3c78272e20398991c3d1563c172f89ee9b82878d9811"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Corner_Outer.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Corner_Outer.obj",
+    "sha256": "455b236362c91983d4ee2988449221a1430e460e41ce6254a66b4707538922b5"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Edge.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Edge.mtl",
+    "sha256": "f4daff8c618e3e02818add9412ff0750e4da7b092b500f36983e6fec7f9e6772"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Edge.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Edge.obj",
+    "sha256": "69fad47a51c0f2e7c81deb6869dabf61f309fababf549717546db7d6ce67d018"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Half.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Half.mtl",
+    "sha256": "e760522652d5bd45651a3c78272e20398991c3d1563c172f89ee9b82878d9811"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Bar_Half.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Bar_Half.obj",
+    "sha256": "27b09924b0309a600eb9ffc767215028e0625c1b39ab1d8d07aa7b0bcd14ebf1"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Corner.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Corner.mtl",
+    "sha256": "57bfe1f3eb5d8a57c94924c36a2728d59f4bda45283610c8a43cd58f76336d9f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Corner.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Corner.obj",
+    "sha256": "842fa83916cea40c2d32aa1cd53f2e5883b7b138c880bed52ff7f73e36705d82"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Edge.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Edge.mtl",
+    "sha256": "06a70ed8a0885bde8098eb3905d2871f04b26c3d27df3c6c59a2c70fb700d3ed"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Edge.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Edge.obj",
+    "sha256": "4b331759e04533f7c4c7f5dfa0cfb3de218baa9923c6bcd2a2170d62946954a5"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Full.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Full.mtl",
+    "sha256": "57bfe1f3eb5d8a57c94924c36a2728d59f4bda45283610c8a43cd58f76336d9f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Full.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Full.obj",
+    "sha256": "df53c9567a1847d1c8284f523c693a84a3d10c7fdc18671ab9b5f8f9cf7b7bfd"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Half.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Half.mtl",
+    "sha256": "57bfe1f3eb5d8a57c94924c36a2728d59f4bda45283610c8a43cd58f76336d9f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Half.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Half.obj",
+    "sha256": "69bb0b77bc87f9e1e9f1db738644bb57cc7175b4fe79641eb11511d35e9fe700"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Sink.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Sink.mtl",
+    "sha256": "57bfe1f3eb5d8a57c94924c36a2728d59f4bda45283610c8a43cd58f76336d9f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Base_Sink.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Base_Sink.obj",
+    "sha256": "c2a440cb8263dfec1c0eff45288f1699063ae204053b78287dbbc1f44f714792"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Side_Shelves.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Side_Shelves.mtl",
+    "sha256": "df8e2324513f430846ddafffe8dafb702c7943d6a4437cda1487cad32a57b819"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Side_Shelves.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Side_Shelves.obj",
+    "sha256": "f82b50f63ccfba64a8a477d3ed22e6613f99ddaf86d9e68ecea244c96954f4cd"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Corner.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Corner.mtl",
+    "sha256": "4088d644ea3334b2e00c7c3c450caa8b453a535b1d00979606dc13be61f2eb04"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Corner.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Corner.obj",
+    "sha256": "c251b2111418594dfb89df89ae1c2a25e3c508a871d17e7580a293a5f889f197"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Full.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Full.mtl",
+    "sha256": "4088d644ea3334b2e00c7c3c450caa8b453a535b1d00979606dc13be61f2eb04"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Full.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Full.obj",
+    "sha256": "aae54cfd1b423bce7be1a4f4d4ee55e1c1c586d3248681dd46389e1a8e95ef34"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Half.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Half.mtl",
+    "sha256": "4088d644ea3334b2e00c7c3c450caa8b453a535b1d00979606dc13be61f2eb04"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Half.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Half.obj",
+    "sha256": "de8fb7776c3af93265ac7f5a249928b5197a307366afd41d6c0eaa66faca7603"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Open.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Open.mtl",
+    "sha256": "4088d644ea3334b2e00c7c3c450caa8b453a535b1d00979606dc13be61f2eb04"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Open.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Open.obj",
+    "sha256": "32df42554fe46adfaf19d94528073254ee1d61f0f8cb2530d672a005a88564bb"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Short.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Short.mtl",
+    "sha256": "4088d644ea3334b2e00c7c3c450caa8b453a535b1d00979606dc13be61f2eb04"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Kitchen_Cabinet_Wall_Short.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Kitchen_Cabinet_Wall_Short.obj",
+    "sha256": "afb69e0aa4dfde1e8be70309c3e2057cea6b63addc4478257f112381c76e43f1"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Center_Eave.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Center_Eave.mtl",
+    "sha256": "09e1a4e1f410d594da6a59bf123b010423359b05911e15a98b0f38868c78b681"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Center_Eave.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Center_Eave.obj",
+    "sha256": "7200b8ef4e243cbb939b82cc1fad5186d83689fe64bcb385ca28d55a75267855"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Center_Full.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Center_Full.mtl",
+    "sha256": "09e1a4e1f410d594da6a59bf123b010423359b05911e15a98b0f38868c78b681"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Center_Full.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Center_Full.obj",
+    "sha256": "519afe0a911f7e5496cf0f49bac95991470a8e46ecc25a17abb00914c2cd91e8"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Center_Half.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Center_Half.mtl",
+    "sha256": "09e1a4e1f410d594da6a59bf123b010423359b05911e15a98b0f38868c78b681"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Center_Half.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Center_Half.obj",
+    "sha256": "616a6513be109e0194fea165a80f7ef81f9762254766539e0a1cd3ec3aecfffd"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Edge_Eave.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Edge_Eave.mtl",
+    "sha256": "404c19d9a62caeb0c64c14db95bfb037d13b85c3da9d138826ba54b3996969af"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Edge_Eave.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Edge_Eave.obj",
+    "sha256": "d386068755b0d839fc94e5d4c74d015a3e142fbbfbe504f645eb01e76dd49c3b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Edge_Full.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Edge_Full.mtl",
+    "sha256": "d520d1f79e12fb9e4e04836643cf852fc4dec06dcb6aa05d9fbc981d29bc4ff4"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Edge_Full.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Edge_Full.obj",
+    "sha256": "6c9481d9d302c8cdc5cf601f7e1e3e06cf7a340d45f1d6cf363ffef865f124d0"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Edge_Half.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Edge_Half.mtl",
+    "sha256": "d520d1f79e12fb9e4e04836643cf852fc4dec06dcb6aa05d9fbc981d29bc4ff4"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Roof_Edge_Half.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Roof_Edge_Half.obj",
+    "sha256": "9733b19b857d493f41f60df6ebfc6906bc356ec467813d748cd48a52ff131db6"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Curved.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Curved.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Curved.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Curved.obj",
+    "sha256": "706c6dddee7a5518cb1734bcd17296c612c495bda303c84b2a376fa3e093bf33"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Landing_Corner.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Landing_Corner.mtl",
+    "sha256": "d70a4b1e730f6852ee4368e9c4a12780fae55317bdb72e8c9c37f34a5dc09034"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Landing_Corner.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Landing_Corner.obj",
+    "sha256": "89cfb0c743ebd926029289dc1f24a5c2f0f1b834ae82592fc827e8ab2e98417c"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Landing_Side.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Landing_Side.mtl",
+    "sha256": "d70a4b1e730f6852ee4368e9c4a12780fae55317bdb72e8c9c37f34a5dc09034"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Landing_Side.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Landing_Side.obj",
+    "sha256": "04bd6efd01454ef3d2b8bfb871d3d2eb810084caded029fc20ee50f88cb6199a"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Peg.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Peg.mtl",
+    "sha256": "df8e2324513f430846ddafffe8dafb702c7943d6a4437cda1487cad32a57b819"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Peg.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Peg.obj",
+    "sha256": "2a3780dff5343f59abf4415d1458c64b58cae094853525863a84f9e03612bd4e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Post.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Post.mtl",
+    "sha256": "ca09cec57e9712ce78f7af956009c7cb8474c84ca53d9465e56bba27a646511b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Post.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Post.obj",
+    "sha256": "1853eeb558c582a394104720fe1bea7459d2e20acf8a613d075a9b0abc04354d"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Rising_Curved_Inner.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Rising_Curved_Inner.mtl",
+    "sha256": "d70a4b1e730f6852ee4368e9c4a12780fae55317bdb72e8c9c37f34a5dc09034"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Rising_Curved_Inner.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Rising_Curved_Inner.obj",
+    "sha256": "e8b20bd9a655680196a9d3d888438132cc09120e2f25e0b736f6b462e070afa1"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Rising_Curved_Outer.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Rising_Curved_Outer.mtl",
+    "sha256": "d70a4b1e730f6852ee4368e9c4a12780fae55317bdb72e8c9c37f34a5dc09034"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Rising_Curved_Outer.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Rising_Curved_Outer.obj",
+    "sha256": "2c3ceeb520a83e984a333916a240a464c976383347168a25ccf2ce012449b9fe"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Rising_Straight.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Rising_Straight.mtl",
+    "sha256": "d70a4b1e730f6852ee4368e9c4a12780fae55317bdb72e8c9c37f34a5dc09034"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Railing_Rising_Straight.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Railing_Rising_Straight.obj",
+    "sha256": "62eee22b1f55d199668d999cf3c072a50394978332cb788bf826f9ce53492501"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Straight.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Straight.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Stairs_Straight.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Stairs_Straight.obj",
+    "sha256": "fa129383f3a3e8c8b3736c62d13cc9748609e83ecb5b87bee83d75b3927f5ebc"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Large_Base.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Large_Base.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Large_Base.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Large_Base.obj",
+    "sha256": "408676e901e2e5a3f3960033c0902439bdc681c63258065f2fcee49b40bebdfa"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Large_Main.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Large_Main.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Large_Main.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Large_Main.obj",
+    "sha256": "17abaab543061b72c5efb0a8c1c6965a8605fc3f6018f2477f179025e3fb2be8"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Large_Top.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Large_Top.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Large_Top.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Large_Top.obj",
+    "sha256": "a2ca6bf2eb0ac83c02326c2d3f075ebc460ca46eed61ced5b528ae94dd742a8d"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Small_Base.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Small_Base.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Small_Base.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Small_Base.obj",
+    "sha256": "f6a61f3650509569382b3eb16814106163e97b02521ee80fa269d68f4d1bb5ea"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Small_Main.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Small_Main.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Small_Main.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Small_Main.obj",
+    "sha256": "55acd75b24356bac6103b3ab9bc988e98251e175dbfcb45d9fbdd4208eec0b05"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Small_Top.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Small_Top.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Curved_Small_Top.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Curved_Small_Top.obj",
+    "sha256": "92b502194a65b9094500822d0088ea15865f0371415bf37eda3a010074d428ac"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Door.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Door.mtl",
+    "sha256": "d33383ac0fab8f63a5aee482fc5a4649746bceeb5668eadba10e81d6b2f0480b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Door.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Door.obj",
+    "sha256": "fea38bc0523186a2c1e96a2072cf6e6ea9a14d2807abcea9303b65cb8b196cd8"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Doorway.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Doorway.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Doorway.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Doorway.obj",
+    "sha256": "950026724e964469018c592cd5842f5faa38db3f1b6ffd25398979c4f76138c8"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Inner_Joint_Base.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Inner_Joint_Base.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Inner_Joint_Base.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Inner_Joint_Base.obj",
+    "sha256": "060ccc3a10e62f4fc7e73365d016d80f5706415087bfc847bb6fb862a2349d7e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Inner_Joint_Main.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Inner_Joint_Main.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Inner_Joint_Main.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Inner_Joint_Main.obj",
+    "sha256": "54f75741c4be426f6c4188190dfeffac4306c3d1e3779debb5d71a7d6d91db9c"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Inner_Joint_Top.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Inner_Joint_Top.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Inner_Joint_Top.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Inner_Joint_Top.obj",
+    "sha256": "ff01c86677aed8647bff70902d379381b75fa033402a58f74d3b951297e2527d"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Straight_Base.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Straight_Base.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Straight_Base.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Straight_Base.obj",
+    "sha256": "05043e5075438c7cf2aebc9ee0766a4b60cb8955ca31ec53c95a0a8a9988b85f"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Straight_Main.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Straight_Main.mtl",
+    "sha256": "a5869bbaed067ea2bfbe884fd88b19fc00381a60dc08a414a68d507c75bbf660"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Straight_Main.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Straight_Main.obj",
+    "sha256": "cbe04a1d581a4b32cfd7838a0dcecbf0ca539440029676b6f1b4c0af3815f5f3"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Straight_Top.mtl",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Straight_Top.mtl",
+    "sha256": "42dcb4d9e6e3fee31bc5a5f14901ea33bc79511aa9523dfcda93265d5937853e"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\modular_house_collection\\Structure_Wall_Straight_Top.obj",
+    "file": "assets\\library\\neighborhood_v090\\modules\\Structure_Wall_Straight_Top.obj",
+    "sha256": "ed82f2f0f740d268d2ed74e71a0140e233a48b34480d4c70d55d89dac74813bc"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Scene\\Hospital_assets\\hospital.blend",
+    "source_sha256": "687d130f40c87d59750a7ac4d57ae4f7ef31d7c62f0f69e72555710d559fae18",
+    "file": "assets/library/neighborhood_v090/hospital/hospital.glb",
+    "conversion": "Blender 4.5.9; original modular geometry; rebuild standard PBR from matching provided textures; 1024px max; flat structural normals",
+    "sha256": "c4e2419ffa24b132848b01b742a05c05ecf673721209052c0935a58c6f9ae6ee"
+  }
+]

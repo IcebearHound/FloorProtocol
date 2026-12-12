@@ -1,0 +1,122 @@
+[
+  {
+    "source": "AssetPack/Scene/SourceCode/shader/main.gdshader",
+    "file": "addons/godot_skies/shader/main.gdshader",
+    "source_sha256": "20e74f26c4d638e5117f96ee47cfca9f296b8ace2ba5cde3b0f0ad16d094396e",
+    "sha256": "97c10a6f446809001e987b5244a975e93bafd8e67710903a18a69707cb52c0cc"
+  },
+  {
+    "source": "AssetPack/Scene/SourceCode/textures/clouds/clouds_01.tres",
+    "file": "addons/godot_skies/textures/clouds/clouds_01.tres",
+    "source_sha256": "b30ab84aa00fb16cb21eb1aec0d8d2647763c066589525a0b9c782a49cdb07e4",
+    "sha256": "8278c5108154c799322992b5f80e84225e92d95c2df4e32e441d7b8ff12c15f3"
+  },
+  {
+    "source": "AssetPack/Scene/SourceCode/textures/clouds/clouds_02.tres",
+    "file": "addons/godot_skies/textures/clouds/clouds_02.tres",
+    "source_sha256": "bf77268301c67fc90bee684b3fe6b00fd5d9208e1e70ffefb66f950bcff4a9b5",
+    "sha256": "a17a5efe0434fa2247591ddaddb05b2da9ebbb21f211457145756b8159a48285"
+  },
+  {
+    "source": "AssetPack/Scene/SourceCode/textures/clouds/clouds_03.tres",
+    "file": "addons/godot_skies/textures/clouds/clouds_03.tres",
+    "source_sha256": "6c6d09eabef551571d8658fe1c3239bb29cb7566e09268c2b493e15486d161f8",
+    "sha256": "73ca78f872ea47760fccb4413094fd557b2362d27e73cc19d6605f71a578766d"
+  },
+  {
+    "source": "AssetPack/Scene/SourceCode/textures/clouds/clouds_04.tres",
+    "file": "addons/godot_skies/textures/clouds/clouds_04.tres",
+    "source_sha256": "42c50fe9f351c7c4bc32930078fea22204faed0353b686c16577e405592e3f03",
+    "sha256": "96c6a41a28b6421b234a55397906a7c47633775f09907c547863421e908b2d8e"
+  },
+  {
+    "source": "AssetPack/Scene/SourceCode/textures/clouds/clouds_05.tres",
+    "file": "addons/godot_skies/textures/clouds/clouds_05.tres",
+    "source_sha256": "75282531364e807100588d3ebdb6c363a65ad6a15efd3eadfe4c44f30d419e1e",
+    "sha256": "77392477d17cb9e47c5bdb2c3e287880570a76fd420cd6e88ca99c474a3885f8"
+  },
+  {
+    "source": "AssetPack/Scene/SourceCode/textures/clouds/clouds_06.tres",
+    "file": "addons/godot_skies/textures/clouds/clouds_06.tres",
+    "source_sha256": "cd25fd60d7893841ebd8a045d60c752d10e8e5d5d6cf62540aa33141cb7c080e",
+    "sha256": "4168b26150b6ca67e351613ab3b48e29ffc618cc3c49895c0776a751c2017ae1"
+  },
+  {
+    "source": "AssetPack/Scene/SourceCode/textures/clouds/clouds_07.tres",
+    "file": "addons/godot_skies/textures/clouds/clouds_07.tres",
+    "source_sha256": "3c2a417861b4685cedbd6253e54a92c92005c0d516df8eb95ee77ff58f35d2d6",
+    "sha256": "07607f5b37156ee9ccd45ca872722f2ccf6473f21531dbdb98eec1ef0033f137"
+  },
+  {
+    "source": "AssetPack/Scene/SourceCode/shader/util/triplanar.gdshaderinc",
+    "file": "addons/godot_skies/shader/util/triplanar.gdshaderinc",
+    "source_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/palette/palette_01.tres",
+    "file": "assets/BinbunGrass/src/palette/palette_01.tres",
+    "source_sha256": "9296a7ae2245560f067f0d6a460bb8d3cec11f7454f44f5cdc9869a5fea35c93",
+    "sha256": "b81c20589b4536127f899cba5ffe9f89ade3f302e73386c7d519fb98e050785f"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/shader/grass.gdshader",
+    "file": "assets/BinbunGrass/src/shader/grass.gdshader",
+    "source_sha256": "46d46ce8ac4f90732686074aaddd5d17c0802252376e135bf5157c33f9f3be63",
+    "sha256": "46d46ce8ac4f90732686074aaddd5d17c0802252376e135bf5157c33f9f3be63"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/shader/ground.gdshader",
+    "file": "assets/BinbunGrass/src/shader/ground.gdshader",
+    "source_sha256": "fcf1bec2196ac1e1896d1849e39658ca92980848a2a9a2769dddf7ed5d933021",
+    "sha256": "fcf1bec2196ac1e1896d1849e39658ca92980848a2a9a2769dddf7ed5d933021"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/texture/basic/grass_basic_01.png",
+    "file": "assets/BinbunGrass/src/texture/basic/grass_basic_01.png",
+    "source_sha256": "3c54f7d0ab090f449c6d45b2df1802e06ebb4dbd21073c16cfcb27c1e3fe5128",
+    "sha256": "3c54f7d0ab090f449c6d45b2df1802e06ebb4dbd21073c16cfcb27c1e3fe5128"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/texture/basic/grass_basic_02.png",
+    "file": "assets/BinbunGrass/src/texture/basic/grass_basic_02.png",
+    "source_sha256": "aba7c7bc5695cacd6a82b1a2e59fa36a6c96cacedd769bd9aec19502a6264e5f",
+    "sha256": "aba7c7bc5695cacd6a82b1a2e59fa36a6c96cacedd769bd9aec19502a6264e5f"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/texture/basic/grass_basic_03.png",
+    "file": "assets/BinbunGrass/src/texture/basic/grass_basic_03.png",
+    "source_sha256": "99d63284cff733f84a6760c5adf6093acc49a774650f166c6ceb2529a3f490be",
+    "sha256": "99d63284cff733f84a6760c5adf6093acc49a774650f166c6ceb2529a3f490be"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/texture/basic/grass_basic_04.png",
+    "file": "assets/BinbunGrass/src/texture/basic/grass_basic_04.png",
+    "source_sha256": "79c2b716d6638e4e3da6bbbacd4a310cb9acaa418207a7a86a9357f8e188cb1a",
+    "sha256": "79c2b716d6638e4e3da6bbbacd4a310cb9acaa418207a7a86a9357f8e188cb1a"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/texture/basic/grass_basic_atlas.png",
+    "file": "assets/BinbunGrass/src/texture/basic/grass_basic_atlas.png",
+    "source_sha256": "73471dd753dc80b141dc1b958a834107205c23d7982fc6b01319921128b73995",
+    "sha256": "73471dd753dc80b141dc1b958a834107205c23d7982fc6b01319921128b73995"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/shader/util/dither.gdshaderinc",
+    "file": "assets/BinbunGrass/src/shader/util/dither.gdshaderinc",
+    "source_sha256": "2442617abb5de689075c18ea4fe72462ca063a12da938fdd2fbe39eecfba37d6",
+    "sha256": "2442617abb5de689075c18ea4fe72462ca063a12da938fdd2fbe39eecfba37d6"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/materials/grass_01/grass_01.tres",
+    "file": "assets/BinbunGrass/src/materials/grass_01/grass_01.tres",
+    "source_sha256": "6a689e2829e2f0ac9f8d68f63d652cac8cbcc301093da717d9da84cd94d6ea9a",
+    "sha256": "dbdb864235bcc15686025c3f756cd2c6b30f0b3dc5cf589969ad13ac85dda8a9"
+  },
+  {
+    "source": "AssetPack/Scene/assets/BinbunGrass/src/materials/grass_01/grass_ground_01.tres",
+    "file": "assets/BinbunGrass/src/materials/grass_01/grass_ground_01.tres",
+    "source_sha256": "cfde22fb4e99f0007e60bcedced8b0f86fd08609a7c0b12d65de5f6a904e56ae",
+    "sha256": "1056b7bc887dc1bf5786b48111f6d2bfd452540f349945d5e8f9729dfbb64588"
+  }
+]

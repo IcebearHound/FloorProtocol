@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="robotroof" x1="0%" y1="0%" x2="62%" y2="100%"><stop offset="0" stop-color="#f3f5e7"/><stop offset=".50" stop-color="#c5d4c7"/><stop offset="1" stop-color="#8daba0"/></linearGradient>
+    <linearGradient id="robotside" x1="0%" y1="0%" x2="32%" y2="100%"><stop offset="0" stop-color="#afc1b4"/><stop offset=".46" stop-color="#7b9e94"/><stop offset="1" stop-color="#537b76"/></linearGradient>
+    <linearGradient id="fararm" x1="0%" y1="0%" x2="48%" y2="100%"><stop offset="0" stop-color="#b0bdb0"/><stop offset=".46" stop-color="#859f92"/><stop offset="1" stop-color="#4b6f68"/></linearGradient>
+    <linearGradient id="neararm" x1="0%" y1="0%" x2="87%" y2="100%"><stop offset="0" stop-color="#e1e7d5"/><stop offset=".42" stop-color="#b0c7b9"/><stop offset=".76" stop-color="#829f93"/><stop offset="1" stop-color="#608877"/></linearGradient>
+    <linearGradient id="joint" x1="0%" y1="0%" x2="55%" y2="100%"><stop offset="0" stop-color="#c5d4c9"/><stop offset=".45" stop-color="#a4b6ab"/><stop offset=".70" stop-color="#68847b"/><stop offset="1" stop-color="#435f5b"/></linearGradient>
+    <linearGradient id="rubber" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#5f7470"/><stop offset=".40" stop-color="#425953"/><stop offset="1" stop-color="#2f4441"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="51" ry="10" fill="url(#shadow)"/>
+  <g fill="url(#shadow)">
+    <ellipse cx="14" cy="89" rx="14" ry="5.2"/>
+    <ellipse cx="83" cy="98" rx="16" ry="4.8"/>
+  </g>
+  <g stroke="#263738" stroke-width="1.8" stroke-linejoin="round">
+    <!-- Far legs; the light roof and near legs carry the silhouette. -->
+    <path d="M36 51l3-14 12-12 16 2 5 8-9 2-10-5-7 15Z" fill="url(#fararm)"/>
+    <path d="M75 47l12-11 11 1 8 12-1 8-8-1-5-12-11 13Z" fill="url(#fararm)"/>
+    <path d="M41 52l26-16 23 10 3 15-24 15-29-12Z" fill="#537471"/>
+    <path d="M41 52l26-16 23 10-24 15Z" fill="url(#robotroof)"/>
+    <path d="M66 61l24-15 3 15-24 15Z" fill="url(#robotside)"/>
+    <path d="M43 52l24-14 20 9-21 12Z" fill="none" stroke="#eef2dd" stroke-width="1.3" opacity=".84"/>
+    <path d="M53 49l14-9 13 6-14 9Z" fill="#819a91" stroke-width="1.3"/>
+    <path d="M56 49l11-7 10 4-11 6Z" fill="url(#joint)" stroke="none"/>
+    <path d="M58 49l4 2m.5-4 4.3 2m.5-5 4.7 2" fill="none" stroke="#536e67" stroke-width="1.05" stroke-linecap="round"/>
+    <path d="M48 56l14 7v9l-15-6Z" fill="#283a40"/>
+    <path d="M52 58l7 4v5l-7-3Z" fill="#75b9a8" stroke="none"/>
+    <path d="M45 55l-13-1-17 12-8 17 4 4 8-2 7-14 9-5 10 1Z" fill="url(#neararm)"/>
+    <path d="M35 60l-15 8-7 14-6 1m12 2 7-14" fill="none" stroke="#657f77" stroke-width="2"/>
+    <path d="M72 66l13 5 7 15-4 10-10 2-4-4 5-7-4-8-11-3Z" fill="url(#neararm)"/>
+    <path d="M72 72l9 5 5 10-4 7" fill="none" stroke="#d0ded0" stroke-width="2"/>
+    <path d="M15 81l5 1-1 5-9 2-4-3 1-4Zm65 12 8 1-2 5-9 1-4-3 2-4Z" fill="url(#rubber)"/>
+    <ellipse cx="34" cy="60" rx="3.8" ry="3.1" fill="url(#joint)" stroke="#4b6862" stroke-width="1.25"/>
+    <ellipse cx="84" cy="75.5" rx="3.6" ry="3.2" fill="url(#joint)" stroke="#4b6862" stroke-width="1.25"/>
+    <path d="M7 85l4 1 6-2m59 12 3 1 6-1" fill="none" stroke="#7a8e84" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M70 62l12-8" fill="none" stroke="#597770" stroke-width="1.5"/>
+  </g>
+</svg>

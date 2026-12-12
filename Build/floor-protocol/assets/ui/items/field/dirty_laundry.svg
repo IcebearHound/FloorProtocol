@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Unwashed 202 clothing in its dark wicker basket, matching the original household-task icon. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="wicker" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#ac906f"/><stop offset=".45" stop-color="#bc9f7c"/><stop offset="1" stop-color="#856c50"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M17 51c-3-9 3-15 14-20 14-6 36-5 52 4 8 4 12 9 11 17l-9 36c-3 8-19 13-34 12-17-1-28-6-31-13Z" fill="#6e5847"/>
+    <path d="M17 50c-3-9 4-15 14-19 15-6 36-5 52 4 8 4 12 9 11 17L83 86c-4 8-18 12-33 11-16-1-27-6-28-13Z" fill="url(#wicker)"/>
+    <path d="M19 61c15 12 49 15 71 0m-69 7c13 12 48 17 67 2m-66 6c14 12 44 17 64 1m-63 7c15 11 42 15 61 0" fill="none" stroke="#59493e" stroke-width="1.45"/>
+    <path d="M20 60c15 11 49 15 70 0m-67 14c12 11 43 16 64 2m-60 10c13 10 36 12 53 1" fill="none" stroke="#c4a781" stroke-width="1.1"/>
+    <path d="M18 48c1-10 20-17 36-17 16 0 36 10 38 17 1 7-13 13-37 13-17 0-38-7-37-13Z" fill="#b89c78"/>
+    <path d="M22 47c2-7 18-13 32-13 17 0 32 8 32 15-1 5-15 8-30 8-18-1-34-5-34-10Z" fill="#433d37"/>
+    <path d="M33 42l18-8 25 8-4 12-13 5-20-1-5 15-14-6 2-18Z" fill="#c1bfaa"/>
+    <path d="M24 53l13 6m-15-2 14 7m-15-2 14 7" stroke="#657070" stroke-width="1.4"/>
+    <path d="M28 44l23-10 21 3 8 7-11 8-19-5-9 4Z" fill="#a56554"/>
+    <path d="M29 43l21-8 19 3" fill="none" stroke="#d49578" stroke-width="1.3"/>
+  </g>
+</svg>

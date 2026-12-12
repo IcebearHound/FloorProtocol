@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RetroPSXFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_psx_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Soft PSX"
+description = "A restrained retro treatment that preserves fine scene detail."
+quality = 1
+intensity = 0.7
+pixel_size = 2.0
+color_levels = 32.0
+dither_amount = 0.25
+jitter_amount = 0.0
+contrast = 1.05
+saturation = 0.9
+vignette_amount = 0.15
+

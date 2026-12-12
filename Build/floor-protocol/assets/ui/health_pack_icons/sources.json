@@ -1,0 +1,30 @@
+{
+  "title": "Health_packs",
+  "author": "MoraAzul",
+  "url": "https://moraazul.itch.io/health-packs",
+  "license": "Creative Commons Attribution (CC BY), as stated on the asset page; version unspecified",
+  "retrieved": "2026-09-26",
+  "changes": "Original FBX geometry and UVs rendered with original base-color texture, orthographic camera, lighting and transparent background.",
+  "texture": "Library\\AssetPack\\Object\\HealthPack\\Textures\\MAT_HealPack_Base_color.png",
+  "texture_sha256": "8b3c962c3d581a4278b3fb2f8baefac586b5e16824c8ef59dfcb12118254ebde",
+  "renders": [
+    {
+      "model": "Library\\AssetPack\\Object\\HealthPack\\FBX\\SmallHealPack.fbx",
+      "model_sha256": "5956670de920207e24ba399eed163644fbaa4d5edd05b382d49998fc03237e8d",
+      "icon": "SmallHealPack.png",
+      "icon_sha256": "b8642c73fcf88839ebd810bb5454ab129f9cf4f5ce407a432524701c357c5a78"
+    },
+    {
+      "model": "Library\\AssetPack\\Object\\HealthPack\\FBX\\MidHealPack.fbx",
+      "model_sha256": "a582adaa2674c6e8ffe50fe2e2d602c032449a2f79eb8d9dc1b5d71383eb0fe3",
+      "icon": "MidHealPack.png",
+      "icon_sha256": "8a263251142cfaa3e1f54be6656b31fa525423d90846370c73112ef16c5ed709"
+    },
+    {
+      "model": "Library\\AssetPack\\Object\\HealthPack\\FBX\\BigHealPack.fbx",
+      "model_sha256": "a4d007868ea732fe4d5a255f958a62942e237bd2f1bd43ba27e3bf7bd26f53cf",
+      "icon": "BigHealPack.png",
+      "icon_sha256": "973b062331a65d8666c9a4e25816cd879fcabeb2a1b593708c5f3dbd1a367e8b"
+    }
+  ]
+}

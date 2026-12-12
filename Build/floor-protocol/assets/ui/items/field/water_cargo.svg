@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Courier carried-water carton, based on the household CopyPaperBox view rather than the held fallback jug. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="board" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#e4dfc6"/><stop offset=".53" stop-color="#d4d8c4"/><stop offset="1" stop-color="#b1c4b8"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M11 58l49-28 36 13 6 10v21L52 101 12 86Z" fill="#7c8170"/>
+    <path d="M12 63l41 15 49-24v20L52 101 12 86Z" fill="#768c80"/>
+    <path d="M12 63l41 15v23L12 86Z" fill="#b2bcaa"/>
+    <path d="M53 78l49-24v20L52 101Z" fill="#899f98"/>
+    <path d="M11 58l49-28 36 13 6 10-49 27-42-15Z" fill="#abbbad"/>
+    <path d="M11 58l49-28 36 13 6 10-49 27Z" fill="url(#board)"/>
+    <path d="M13 58l47-27 36 13m-80 16 37 16 45-25" fill="none" stroke="#f0eed4" stroke-width="1.45"/>
+    <path d="M18 68l30 11v14L18 82Z" fill="#527f82" stroke="none"/>
+    <path d="M28 72c-2 4-5 5-5 8 0 3 4 5 7 5 5 0 4-3 2-6Z" fill="#e5ead4" stroke="none"/>
+    <path d="M36 81l8 3m-8 0 7 3" fill="none" stroke="#c8ded4" stroke-width="1.2"/>
+    <path d="M59 84l20-11v5L59 90Z" fill="#547b7c" stroke-width="1.15"/>
+    <path d="M60 87l17-9" fill="none" stroke="#bed4c6" stroke-width="1.2"/>
+    <path d="M31 58l28-16 17 7-28 16Z" fill="#96a99c" stroke="none"/>
+    <path d="M39 58l20-11 8 3-21 12Z" fill="#c8d7c7" stroke="none"/>
+  </g>
+</svg>

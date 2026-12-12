@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Facility monitoring terminal: the indexed Thermal Camera's screen-side view and unmistakable pistol grip. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#b6c6be"/><stop offset=".45" stop-color="#839893"/><stop offset="1" stop-color="#526d70"/></linearGradient>
+    <linearGradient id="display" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#8ab8a8"/><stop offset=".68" stop-color="#3e7179"/><stop offset="1" stop-color="#365961"/></linearGradient>
+  </defs>
+  <ellipse cx="58" cy="98" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M18 38l28-21 38 8 15 18-2 22-36 21-36-12-10-16Z" fill="#4d646c"/>
+    <path d="M22 39l24-22 38 8 15 18-40 11Z" fill="url(#shell)"/>
+    <path d="M59 53l40-10-2 22-36 21Z" fill="#5f7979"/>
+    <path d="M16 37l42 13 5 8-2 28-43-14-6-13Z" fill="#485f65"/>
+    <path d="M18 40l38 12 2 8-2 21-34-12-6-12Z" fill="#263e48"/>
+    <path d="M21 44l31 10 2 6-2 15-28-9-4-10Z" fill="url(#display)" stroke="none"/>
+    <path d="M26 54l21 17m-13-18 1 13m-8-8 20 5m-17-8q4-2 8 2t5 7m-10-5 11-1" fill="none" stroke="#b5d5c3" stroke-width="1.45" opacity=".82"/>
+    <path d="M59 76l13-10 12 8-3 19-13 10-12-5-2-8Z" fill="#495c61"/>
+    <path d="M61 78l11-8 10 6-2 16-12 9-9-4Z" fill="#79908c"/>
+    <path d="M60 79l12-8 8 5m-17 14 9 4 7-5" stroke="#a3b7ac" stroke-width="1.25" fill="none"/>
+    <path d="M69 80l6-5 3 2-5 5Z" fill="#4f7b93" stroke="none"/>
+    <path d="M29 35l19-15 33 8m-63 11 37 12" fill="none" stroke="#bccdc1" stroke-width="1.55"/>
+  </g>
+</svg>

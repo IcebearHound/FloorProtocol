@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Two folded turns of olive woven strap with steel center-bar buckle. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="olive" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#aeb987"/><stop offset=".46" stop-color="#929c70"/><stop offset="1" stop-color="#65754c"/></linearGradient>
+  </defs>
+  <ellipse cx="60" cy="96" rx="45" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M19 72c-11-7-10-19 2-28l29-17c11-7 26-6 37 1l12 8c7 6 5 17-2 23L64 82c-14 9-31 7-45-1Z" fill="#485840"/>
+    <path d="M19 67c-13-7-10-18 2-26l29-17c11-6 25-6 37 1l12 9c7 5 4 15-4 21L62 76c-14 9-31 7-43-1Z" fill="url(#olive)"/>
+    <path d="M22 56c-5-3-2-9 4-13l28-16c7-4 17-5 24 0l10 6c5 3 6 8 0 12L55 66c-7 4-16 5-25 1Z" fill="#3b4b39"/>
+    <path d="M27 57c-6-3-5-8 1-12l29-16c8-5 17-4 24 1l7 5-33 23c-10 7-18 7-28-1Z M34 53c6 5 11 5 18 1l24-16c-5-3-10-3-16 0L34 52Z" fill="#768554" fill-rule="evenodd"/>
+    <path d="M27 57l7 4c9 4 16 1 23-3l31-23" fill="none" stroke="#abb789" stroke-width="1.4"/>
+    <path d="M20 72c14 10 25 12 42 3l33-21m-65-9 29-16m-36 23c2 6 13 12 22 10" fill="none" stroke="#b8bd8e" stroke-width="1.1"/>
+    <path d="M57 71l25-17 17 10-1 7-31 23-22-8-1-7Z" fill="#565d3f"/>
+    <path d="M56 68l24-17 17 10-30 24-23-7Z" fill="#889769"/>
+    <path d="M48 80l19 6 26-20m-39 9 20-13m-14 17 9-6" fill="none" stroke="#bfc89b" stroke-width="1.2"/>
+    <path d="M47 72l22-15 11 4 1 4-24 18-12-4Z M51 73l6 2 17-12-5-2Z" fill="#4a5756" fill-rule="evenodd"/>
+    <path d="M45 72l24-17 11 4v4L56 79l-12-4Z M50 72l6 2 20-13-6-2Z" fill="#c0c6b6" fill-rule="evenodd"/>
+    <path d="M49 74l24-17 3 2-24 17Z" fill="#7a8783" stroke-width="1"/>
+  </g>
+</svg>

@@ -1,0 +1,50 @@
+{
+  "source": "https://adwitr.itch.io/button-asset-pack",
+  "author": "adwitr / Adwit Rahman",
+  "downloaded": "2026-09-25",
+  "source_sha256": {
+    "ButtonAssetPack-Adwitr.zip": "89a9429889c9a9e4d72a00f9732b5928bf8d7c852b15b520a59c7da8895c35c7",
+    "PBP-Blank button.png": "ed065d8b2a2985a6d8c13513640acb35ca8b38bf3a4b3b211edc0f9a27e24afa",
+    "PBP-V2.png": "aa5bc1418211014301329be762499b587365d78459dd0405bdd7897588b401d4"
+  },
+  "derived_icons": {
+    "toggle_on": [
+      208,
+      16,
+      240,
+      32
+    ],
+    "toggle_off": [
+      64,
+      48,
+      96,
+      64
+    ],
+    "grabber": [
+      16,
+      80,
+      32,
+      96
+    ]
+  },
+  "transform": "V2 rectangular crops, 2x nearest-neighbor scaling; blank button tinted and nine-sliced at runtime.",
+  "blank_2x.png": {
+    "source": "PBP-Blank button.png",
+    "scale": 2,
+    "filter": "nearest",
+    "regions": {
+      "normal": [
+        12,
+        0,
+        64,
+        32
+      ],
+      "pressed": [
+        108,
+        0,
+        64,
+        32
+      ]
+    }
+  }
+}

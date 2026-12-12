@@ -1,0 +1,76 @@
+[gd_scene load_steps=8 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_w7pte"]
+top_radius = 0.014
+bottom_radius = 0.014
+height = 0.018
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ym63l"]
+resource_name = "red"
+albedo_color = Color(0.5529412, 0.26666668, 0.22352941, 1)
+roughness = 0.8
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_di2kn"]
+top_radius = 0.011
+bottom_radius = 0.011
+height = 0.122376464
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_bw8b2"]
+top_radius = 0.009
+bottom_radius = 0.009
+height = 0.080305666
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_rvp0h"]
+top_radius = 0.011
+bottom_radius = 0.011
+height = 0.122376464
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nggu2"]
+top_radius = 0.009
+bottom_radius = 0.009
+height = 0.080305666
+radial_segments = 12
+rings = 1
+
+[node name="pliers" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="Hinge" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_w7pte")
+
+[node name="Grip-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.96153843, 0.19611615, 0.19230771, -0.19611615, 0, 0.9805806, 0.19230771, -0.9805806, 0.038461566, -0.023, 0.015, 0.06)
+material_override = SubResource("StandardMaterial3D_ym63l")
+mesh = SubResource("CylinderMesh_di2kn")
+
+[node name="Jaw-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9924019, -0.08716694, -0.08683516, 0.08716694, 0, 0.9961937, -0.08683516, -0.9961937, 0.007598102, -0.0145, 0.015, -0.04)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_bw8b2")
+
+[node name="Grip1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.96153843, -0.19611615, -0.19230771, 0.19611615, 0, 0.9805806, -0.19230771, -0.9805806, 0.038461566, 0.023, 0.015, 0.06)
+material_override = SubResource("StandardMaterial3D_ym63l")
+mesh = SubResource("CylinderMesh_rvp0h")
+
+[node name="Jaw1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9924019, 0.08716694, 0.08683516, -0.08716694, 0, 0.9961937, 0.08683516, -0.9961937, 0.007598102, 0.0145, 0.015, -0.04)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_nggu2")

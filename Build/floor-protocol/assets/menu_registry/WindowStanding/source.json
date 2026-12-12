@@ -1,0 +1,19 @@
+{
+  "authoring": "Tools/game/Export-MenuStandingVisitor.py / Blender 4.5.9",
+  "source_parts": {
+    "WindowHead.obj": "26cd91984deff2d38495edc34f894b286e0e0c09f897cd49c63e486023d528e7",
+    "WindowFoot.obj": "aa60817132488e287653ed0a5fce584758b94c6f409183bd63dc9703ee4d5e8c"
+  },
+  "pose": "Upright, level head, two straight supporting legs, both soles on Y=0, arms naturally down.",
+  "anatomy": "One welded closed surface with connected neck, shoulders, elbows, wrists, hips, knees and ankles; sculpted uneven face and six-toed bare feet.",
+  "runtime": "One full giant body. Random anatomical landmarks select window crops without detaching or rotating body parts.",
+  "mesh": {
+    "file": "StandingVisitor.obj",
+    "triangles": 32858,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "connected_components": 1,
+    "sha256": "2af7f5cf492c6d716c46d497d740fd5ccff3073421814262f4a59f073d40f054"
+  },
+  "height_m": 2.0523507595062256
+}

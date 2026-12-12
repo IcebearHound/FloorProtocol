@@ -1,0 +1,28 @@
+[gd_scene load_steps=3 format=4]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wje6t"]
+resource_name = "Glass"
+vertex_color_use_as_albedo = true
+albedo_color = Color(0.9063318, 0.9063318, 0.9063318, 1)
+emission_enabled = true
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_jnbf3"]
+_surfaces = [{
+"aabb": AABB(9.652272, 0.85324997, -7.027833, 0.04416275, 2.1584835, 1.9509258),
+"attribute_data": PackedByteArray("AADAPkR/Ej8AAMA+DGUtP+k15T4MZS0/AADAPkR/Ej/pNeU+DGUtP7yADT9EfxI/AAAgPwxlLT8AACA/RH8SP7yADT9EfxI/AAAgPwxlLT+8gA0/RH8SP+k15T4MZS0/AADAPqLXlD0AAMA+7wI2Pon+5D7uAjY+AADAPqLXlD2J/uQ+7gI2PgxlDT+h15Q9AAAgP+4CNj4AACA/odeUPQxlDT+i15Q9AAAgP+4CNj4MZQ0/oteUPYj+5D7vAjY+dwGbPgAAAD/Qa0o+AAAAP9JrSj4Xyto+dwGbPgAAAD/Sa0o+F8raPngBmz6I/qQ+0mtKPgAAgD54AZs+AACAPncBmz6J/qQ+0mtKPgAAgD53AZs+if6kPtBrSj4Yyto+RH8yPwAAgD4MZU0/AACAPgxlTT8Xyto+RH8yPwAAgD4MZU0/F8raPkR/Mj+I/qQ+DGVNPwAAAD9EfzI/AAAAP0R/Mj+J/qQ+DGVNPwAAAD9EfzI/if6kPgxlTT8Yyto+"),
+"format": 34359738391,
+"material": SubResource("StandardMaterial3D_wje6t"),
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 48,
+"vertex_data": PackedByteArray("mSQbQZduWj8C5ODAmSQbQZluWj8GdqLAmSQbQdKIvT8GdqLAmSQbQZduWj8C5ODAmSQbQdKIvT8GdqLAmSQbQUDTGEAC5ODAmSQbQT7AQEAGdqLAmSQbQT7AQEAC5ODAmSQbQT/TGEAC5ODAmSQbQT7AQEAGdqLAmSQbQT/TGEAC5ODAmSQbQdCIvT8GdqLAtW8aQZluWj8GdqLAtW8aQZduWj8C5ODAtW8aQUkRvT8C5ODAtW8aQZluWj8GdqLAtW8aQUkRvT8C5ODAtW8aQXyXGEAGdqLAtW8aQT7AQEAC5ODAtW8aQT7AQEAGdqLAtW8aQXyXGEAGdqLAtW8aQT7AQEAC5ODAtW8aQXyXGEAGdqLAtW8aQUkRvT8C5ODAmSQbQZduWj8C5ODAmSQbQZluWj8GdqLAA/AaQZluWj8GdqLAmSQbQZduWj8C5ODAA/AaQZluWj8GdqLA/aMaQZduWj8C5ODAtW8aQZluWj8GdqLAtW8aQZduWj8C5ODA/aMaQZduWj8C5ODAtW8aQZluWj8GdqLA/aMaQZduWj8C5ODAA/AaQZluWj8GdqLAtW8aQT7AQEAC5ODAtW8aQT7AQEAGdqLAA/AaQT7AQEAGdqLAtW8aQT7AQEAC5ODAA/AaQT7AQEAGdqLA/aMaQT7AQEAC5ODAmSQbQT7AQEAGdqLAmSQbQT7AQEAC5ODA/aMaQT7AQEAC5ODAmSQbQT7AQEAGdqLA/aMaQT7AQEAC5ODAA/AaQT7AQEAGdqLA/v//f/9//7/+//9//3//v/7//3//f/+//v//f/9//7/+//9//3//v/7//3//f/+//v//f/9//7/+//9//3//v/7//3//f/+//v//f/9//7/+//9//3//v/7//3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+/AAD/f/9//78AAP9//3//vwAA/3//f/+/AID+/wAA/78AgP7/AAD/vwCA/v8AAP+/AID+/wAA/78AgP7/AAD/vwCA/v8AAP+/AID+/wAA/78AgP7/AAD/vwCA/v8AAP+/AID+/wAA/78AgP7/AAD/vwCA/v8AAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+//38AAAAA/7//fwAAAAD/v/9/AAAAAP+/")
+}]
+
+[node name="OriginalHouseReplacementPane" type="Node3D"]
+metadata/asset_source = "res://huaiyin_v6/assets/house/House.fbx::Glass_005"
+metadata/asset_operation = "Original campaign five_day_glass.parts; largest pane, original UVs/material; fitted to carry footprint"
+
+[node name="OriginalSideWindowPane" type="MeshInstance3D" parent="."]
+transform = Transform3D(-7.1697466e-09, 0, 0.16402468, 0, 0.101923406, 0, -0.1358611, 0, -5.938677e-09, 0.9927381, -0.19696614, 1.3143684)
+material_override = SubResource("StandardMaterial3D_wje6t")
+mesh = SubResource("ArrayMesh_jnbf3")

@@ -1,0 +1,136 @@
+[gd_scene load_steps=15 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_a783y"]
+resource_name = "rust"
+albedo_color = Color(0.5568628, 0.34901962, 0.24313726, 1)
+metallic = 0.12
+
+[sub_resource type="BoxMesh" id="BoxMesh_78u0c"]
+size = Vector3(0.19, 0.09, 0.006)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_oxreq"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_6ey8k"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_k5r1u"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_8ijbp"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_1vam8"]
+size = Vector3(0.027, 0.065, 0.045)
+
+[sub_resource type="BoxMesh" id="BoxMesh_uyg8s"]
+size = Vector3(0.027, 0.065, 0.045)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_fi1sa"]
+top_radius = 0.009
+bottom_radius = 0.009
+height = 0.23
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_p1bw7"]
+top_radius = 0.009
+bottom_radius = 0.009
+height = 0.044147477
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_n21ae"]
+size = Vector3(0.02, 0.036, 0.009)
+
+[sub_resource type="BoxMesh" id="BoxMesh_0jcxu"]
+size = Vector3(0.02, 0.036, 0.009)
+
+[sub_resource type="BoxMesh" id="BoxMesh_so3qf"]
+size = Vector3(0.02, 0.036, 0.009)
+
+[node name="hatch_lock_corroded" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="LatchBase" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.025, 0)
+material_override = SubResource("StandardMaterial3D_a783y")
+mesh = SubResource("BoxMesh_78u0c")
+
+[node name="LatchBaseBolt-1-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.082, -0.007000001, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_oxreq")
+
+[node name="LatchBaseBolt-11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.082, 0.057000004, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_6ey8k")
+
+[node name="LatchBaseBolt1-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.082, -0.007000001, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_k5r1u")
+
+[node name="LatchBaseBolt11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.082, 0.057000004, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_8ijbp")
+
+[node name="BarSeat-0_065" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.065, 0.025, 0.025)
+material_override = SubResource("StandardMaterial3D_a783y")
+mesh = SubResource("BoxMesh_1vam8")
+
+[node name="BarSeat0_065" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.065, 0.025, 0.025)
+material_override = SubResource("StandardMaterial3D_a783y")
+mesh = SubResource("BoxMesh_uyg8s")
+
+[node name="SlidingPin" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0, 0.025, 0.06)
+material_override = SubResource("StandardMaterial3D_a783y")
+mesh = SubResource("CylinderMesh_fi1sa")
+
+[node name="ReleaseHandle" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 0.974008, -0.22651362, 0, 0.22651362, 0.974008, 0.028, 0.0485, 0.07)
+material_override = SubResource("StandardMaterial3D_a783y")
+mesh = SubResource("CylinderMesh_p1bw7")
+
+[node name="Oxidation-0_072" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9800666, -0.19866933, 0, 0.19866933, 0.9800666, 0, 0, 0, 1, -0.072, 0.035, 0.035)
+material_override = SubResource("StandardMaterial3D_a783y")
+mesh = SubResource("BoxMesh_n21ae")
+
+[node name="Oxidation0_039" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9800666, -0.19866933, 0, 0.19866933, 0.9800666, 0, 0, 0, 1, 0.039, 0.035, 0.035)
+material_override = SubResource("StandardMaterial3D_a783y")
+mesh = SubResource("BoxMesh_0jcxu")
+
+[node name="Oxidation0_082" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9800666, -0.19866933, 0, 0.19866933, 0.9800666, 0, 0, 0, 1, 0.082, 0.035, 0.035)
+material_override = SubResource("StandardMaterial3D_a783y")
+mesh = SubResource("BoxMesh_so3qf")

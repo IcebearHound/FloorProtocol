@@ -1,0 +1,23 @@
+newmtl ntsc_case_front
+Kd 1 1 1
+map_Kd ntsc_case_front1.png
+
+newmtl ntsc_case_promo
+Kd 1 1 1
+map_Kd case_promo1.png
+
+newmtl ntsc_case_back
+Kd 1 1 1
+map_Kd ntsc_case_back1.png
+
+newmtl ntsc_case_inner
+Kd 1 1 1
+map_Kd case_inner_empty1.png
+
+newmtl ntsc_disc_back
+Kd 1 1 1
+map_Kd disc_back1.png
+
+newmtl ntsc_disc_front
+Kd 1 1 1
+map_Kd ntsc_disc_front1.png

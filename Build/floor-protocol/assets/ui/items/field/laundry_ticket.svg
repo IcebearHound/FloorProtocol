@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Small physical claim ticket with a dotted print border; its real number stays in the UI. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#f1dfbb"/><stop offset=".55" stop-color="#e3c6a1"/><stop offset="1" stop-color="#caaa82"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M15 57l55-27 14 6-1 5 5 1-1 5 5 1-1 5 5 1-1 5 5 1v7L45 96l-14-4-18-30Z" fill="#9a856a"/>
+    <path d="M15 57l55-27 14 6-1 5 5 1-1 5 5 1-1 5 5 1-1 5 5 1-2 4-53 28-14-4Z" fill="url(#paper)"/>
+    <path d="M23 57l45-23 10 3 15 23-48 25-10-3Z" fill="#d5ad80" fill-opacity=".36" stroke="#a87358" stroke-width="1.35" stroke-dasharray="2.8 2.5"/>
+    <path d="M59 41l14 25m-38-6 18-9 9 15-18 9Z" fill="none" stroke="#886652" stroke-width="1.55"/>
+    <ellipse cx="49" cy="63" rx="7.5" ry="5.7" transform="rotate(-24 49 63)" fill="#987254" stroke="none"/>
+    <path d="M65 47l9-4m-6 9 9-5m-5 11 10-5" stroke="#806450" stroke-width="1.8" fill="none"/>
+    <path d="M16 57l53-26" stroke="#f9e9cc" stroke-width="1.3" fill="none"/>
+  </g>
+</svg>

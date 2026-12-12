@@ -1,0 +1,39 @@
+[gd_scene load_steps=4 format=4]
+
+[ext_resource type="Material" path="res://assets/courtyard/flowers/Material/Fill_Flowers_Mats.tres" id="1_q610w"]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_6b558"]
+_surfaces = [{
+"aabb": AABB(-0.0209083, -0.00478951, -0.0103847, 0.0439651, 0.196473, 0.0206323),
+"format": 34359742465,
+"index_count": 24,
+"index_data": PackedByteArray("CAABAAYACAAFAAEABwAFAAgABwADAAUAAAAIAAQAAAAHAAgABAAGAAIABAAIAAYA"),
+"name": "FillerFlower",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 9,
+"vertex_data": PackedByteArray("9UervEvxnLt9JCq8g+G8PKlIRD50JCq8g+G8PEvxnLt9JCq89UervKlIRD50JCq8fi4buUvxnLuM5Q4yfi4bualIRD7bIpQyg+G8PEvTwj02wg+59UervEvTwj02wg+5fi4buUvTwj195Sc8")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_vsx1r"]
+resource_name = "FlowerArrangementPack_Plane269"
+_surfaces = [{
+"aabb": AABB(-0.0209083, -0.00478951, -0.0103847, 0.0439651, 0.196473, 0.0206323),
+"attribute_data": PackedByteArray("KDsAPwAAgD9ksxc/nQMhP2SzFz8AAIA/KDsAP5wDIT+OYgs/AACAP45iCz+dAyE/ZLMXP86BUD8oOwA/zoFQP45iCz/OgVA/"),
+"format": 34359742487,
+"index_count": 24,
+"index_data": PackedByteArray("CAABAAYACAAFAAEABwAFAAgABwADAAUAAAAIAAQAAAAHAAgABAAGAAIABAAIAAYA"),
+"material": ExtResource("1_q610w"),
+"name": "FillerFlower",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 9,
+"vertex_data": PackedByteArray("9UervEvxnLt9JCq8g+G8PKlIRD50JCq8g+G8PEvxnLt9JCq89UervKlIRD50JCq8fi4buUvxnLuM5Q4yfi4bualIRD7bIpQyg+G8PEvTwj02wg+59UervEvTwj02wg+5fi4buUvTwj195Sc8AGQ4I2zG57aMnNbbnuwIpDicviPa7Nbbq2Nd3DDGNMnkfl4WufyXv+F+Vum0/GjAm845gm/+t5c4MUGCSa+5wO17b4PC+wbA")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_6b558")
+
+[node name="Filler_Flower_Stock_A_1" type="MeshInstance3D"]
+mesh = SubResource("ArrayMesh_vsx1r")
+skeleton = NodePath("")

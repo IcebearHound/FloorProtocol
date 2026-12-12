@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Material" path="res://assets/five-day/authored/evac-shallow-water.tres" id="1_water"]
+
+[sub_resource type="PlaneMesh" id="Plane_water"]
+material = ExtResource("1_water")
+size = Vector2(6.2, 2.5)
+
+[node name="ShallowMaintenanceWater" type="MeshInstance3D"]
+mesh = SubResource("Plane_water")
+cast_shadow = 0

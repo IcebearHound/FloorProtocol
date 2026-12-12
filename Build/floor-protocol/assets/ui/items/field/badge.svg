@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Issued facility work ID; abstract credential artwork never displays an employee identity. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="plastic" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#e5e9d3"/><stop offset=".58" stop-color="#cfddc9"/><stop offset="1" stop-color="#a4b7a2"/></linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#d4dacb"/><stop offset="1" stop-color="#788581"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M55 46l7-17 3-8 10-6 6 2 3 5-2 8-10 7-6 15Z" fill="#556561"/>
+    <path d="M62 33l2-11 11-7 7 2 1 5-3 5-11 7Z" fill="url(#steel)"/>
+    <path d="M69 25l6-4 4 1-2 3-6 4Z" fill="#354742" stroke-width="1.2"/>
+    <path d="M64 34l5-6 3 2-1 9-6 5Z" fill="#94a79b" stroke-width="1.4"/>
+    <path d="M20 59l55-29 6 1 17 32-1 8-57 28-7-4-14-29Z" fill="#586a64"/>
+    <path d="M19 58l55-28 7 1 17 32-2 4-57 29-6-4Z" fill="url(#plastic)"/>
+    <path d="M21 59l54-27 5 1 15 30" fill="none" stroke="#f3ebd5" stroke-width="1.4"/>
+    <path d="M23 59l54-27 3 5-54 28Z" fill="#557b77" stroke="none"/>
+    <path d="M34 65l17-9 9 17-17 9Z" fill="#99b3a7" stroke="#5e7c78" stroke-width="1.05"/>
+    <path d="M45 66c-1-2 0-4 2-5s4 0 5 2 0 4-2 5-4 0-5-2Zm-1 12c-2-3 1-7 5-9s7-1 9 2Z" fill="#dce4d1" stroke="none"/>
+    <path d="M59 55l18-9m-15 14 13-7m-11 12 20-10m-17 15 9-5" fill="none" stroke="#5c7775" stroke-width="1.7"/>
+  </g>
+</svg>

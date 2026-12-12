@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Street-and-park cartography, not maintenance routing. The folded print has no labels. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#f3ecda"/><stop offset=".58" stop-color="#e8dfc6"/><stop offset="1" stop-color="#c9bd9f"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 58l22-17 19 3 22-16 22 37 1 7-23 18-20-4-22 15-20-37Z" fill="#91987b"/>
+    <path d="M12 58l23-17 19 4 22-17 21 37-23 18-20-4-22 16Z" fill="url(#paper)"/>
+    <path d="M35 41l19 4 20 38-20-4Z" fill="#d0c9a9" stroke="none"/>
+    <path d="M16 59l15-11 6 10-15 11Zm28 10 10-8 9 14-10-2-6 4Zm15-23 14-10 7 13-12 9Z" fill="#96a98b" stroke="none"/>
+    <path d="M23 75l22-15 17 2 18-13m-50 37 22-15 16 2 18-14m-50-16 17 34m-29-22 15 31m25-54 19 37" fill="none" stroke="#fcf7df" stroke-width="3"/>
+    <path d="M27 58l4-4 3 5-4 3Zm22 7 4-3 4 1 3 5-6-1-2 2Zm14-15 7-5 3 5-7 5Zm12 24 8-6 3 5-8 6Zm-42 3 5-4 3 5-5 4Z" fill="#758e83" stroke="none"/>
+    <path d="M23 70l19-13 16 1 16-11" fill="none" stroke="#9a7056" stroke-width="1.6" stroke-dasharray="3 2.4"/>
+    <path d="M35 44l19 35m1-31 17 32" fill="none" stroke="#969678" stroke-width="1.1" opacity=".8"/>
+  </g>
+</svg>

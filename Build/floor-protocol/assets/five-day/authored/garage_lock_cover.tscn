@@ -1,0 +1,46 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJKsc-Regular.otf" id="1_ienht"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_8y07q"]
+size = Vector3(0.16, 0.1, 0.075)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6sdoi"]
+resource_name = "black"
+albedo_color = Color(0.14509805, 0.16862746, 0.1764706, 1)
+roughness = 0.85
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_wcoac"]
+top_radius = 0.012
+bottom_radius = 0.012
+height = 0.006
+radial_segments = 12
+rings = 1
+
+[node name="garage_lock_cover" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="LockShroud" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.05, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("BoxMesh_8y07q")
+
+[node name="KeyOpening" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0.05, 0.041)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("CylinderMesh_wcoac")
+
+[node name="ReleaseLabel" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.09, 0.041)
+pixel_size = 0.0005
+modulate = Color(0.13333334, 0.16862746, 0.1882353, 1)
+text = "应急释放"
+font = ExtResource("1_ienht")
+font_size = 24

@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://1idq7t3oyouy"
+path="res://.godot/imported/Prop_Living_Room_Side_Table.obj-a97963b7e329e831c42280948c1af673.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Prop_Living_Room_Side_Table.obj-a97963b7e329e831c42280948c1af673.mesh"]
+
+source_file="res://assets/library/residential_furniture/Prop_Living_Room_Side_Table.obj"
+dest_files=["res://.godot/imported/Prop_Living_Room_Side_Table.obj-a97963b7e329e831c42280948c1af673.mesh", "res://.godot/imported/Prop_Living_Room_Side_Table.obj-a97963b7e329e831c42280948c1af673.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

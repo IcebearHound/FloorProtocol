@@ -1,0 +1,45 @@
+{
+  "pack": "Horror SFX Volume 1 - Free Pack",
+  "author": "ObsydianX",
+  "source": "https://obsydianx.itch.io/",
+  "license": "CC BY 4.0",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "imported": "2026-10-02",
+  "files": [
+    {
+      "file": "res://assets/audio/menu_horror/drone.ogg",
+      "source": "E:/GameDevelop/Library/SoundFX/(OGG)_Horror_SFX_Volume_1_-_Free_Pack/drones/horror_01_drone_01.ogg",
+      "sha256": "77425cc6af979f077ba658d64cb8372d381291d51c5650dd05f2f3d697caefc0",
+      "bytes": 389485,
+      "changes": "None; original OGG copied unchanged. Runtime gain, pitch and spatial attenuation only."
+    },
+    {
+      "file": "res://assets/audio/menu_horror/red_fault.ogg",
+      "source": "E:/GameDevelop/Library/SoundFX/(OGG)_Horror_SFX_Volume_1_-_Free_Pack/stingers/horror_01_stinger_synth_1_glitch_01.ogg",
+      "sha256": "bf9f3354c0fd3846d0eed56a88caa0e205982a2c28dcd66ec075336cb16394a0",
+      "bytes": 43694,
+      "changes": "None; original OGG copied unchanged. Runtime gain, pitch and spatial attenuation only."
+    },
+    {
+      "file": "res://assets/audio/menu_horror/blackout.ogg",
+      "source": "E:/GameDevelop/Library/SoundFX/(OGG)_Horror_SFX_Volume_1_-_Free_Pack/stingers/horror_01_stinger_drum_1_glitch_01.ogg",
+      "sha256": "1b5fad870887679a65443b8b27e06a7299bbd12bc542f6dd7d9c37b05b0b6719",
+      "bytes": 29532,
+      "changes": "None; original OGG copied unchanged. Runtime gain, pitch and spatial attenuation only."
+    },
+    {
+      "file": "res://assets/audio/menu_horror/footstep.ogg",
+      "source": "E:/GameDevelop/Library/SoundFX/(OGG)_Horror_SFX_Volume_1_-_Free_Pack/stingers/horror_01_stinger_drum_1_01.ogg",
+      "sha256": "44265efd1e1a8214fdd8c07f85a3e06959234bff2d70d434adb07e8fa9f4c8f7",
+      "bytes": 32620,
+      "changes": "None; original OGG copied unchanged. Runtime gain, pitch and spatial attenuation only."
+    },
+    {
+      "file": "res://assets/audio/menu_horror/glass_glimpse.ogg",
+      "source": "E:/GameDevelop/Library/SoundFX/(OGG)_Horror_SFX_Volume_1_-_Free_Pack/stingers/horror_01_stinger_violin_glitch_01.ogg",
+      "sha256": "df95e80b847d214d82ff11d8d5657b4e08236f3891c586e3be98a322d18639a1",
+      "bytes": 29584,
+      "changes": "None; original OGG copied unchanged. Runtime gain, pitch and spatial attenuation only."
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Aged cream maintenance print with its angular junction schematic and hatch-view diagram. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#f3ecda"/><stop offset=".58" stop-color="#e8dfc6"/><stop offset="1" stop-color="#c9bd9f"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M18 47l50-26 8 1 18 20 4 32-50 27-11-3-20-40Z" fill="#706d58"/>
+    <path d="M17 48l50-27 11 2 17 18 1 28-49 28-11-3Z" fill="url(#paper)"/>
+    <path d="M67 21l11 2 17 18-17 3-11-9Z" fill="#c9c09f"/>
+    <path d="M17 48l50-27m-31 73 12-1 48-27" fill="none" stroke="#f5e9c9" stroke-width="1.25"/>
+    <path d="M23 50l44-24m-26 62 49-27" fill="none" stroke="#9da89a" stroke-width="1.2"/>
+    <path d="M30 57l22-12 7 11 16-9m-38 6-4-7m19-1 2-7m5 18 5 8" fill="none" stroke="#3d5b62" stroke-width="2.1"/>
+    <path d="M29 57l6-3 3 4-5 3Zm21-11 5-3 3 4-5 3Zm20 2 5-3 3 4-5 3Z" fill="#b3c1ad" stroke="#3d5b62" stroke-width="1.25"/>
+    <path d="M40 74l13-8 8 10-14 8Z" fill="#94a89d" stroke="#577078" stroke-width="1.3"/>
+    <path d="M43 75l10-6m-8 9 10-6m14-5 12-7m-9 12 8-5" fill="none" stroke="#5e7778" stroke-width="1.3"/>
+    <path d="M81 48l9-3 1 8" fill="none" stroke="#b5aa87" stroke-width="1.2"/>
+  </g>
+</svg>

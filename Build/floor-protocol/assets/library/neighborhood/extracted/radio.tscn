@@ -1,0 +1,57 @@
+[gd_scene load_steps=6 format=4]
+
+[ext_resource type="Texture2D" path="res://assets/library/neighborhood/abandoned_house/Models/Abandoned_House_Monitores.jpg" id="1_6cvhh"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kldgf"]
+resource_name = "Monitores"
+cull_mode = 2
+albedo_texture = ExtResource("1_6cvhh")
+texture_filter = 2
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_j1sqt"]
+_surfaces = [{
+"aabb": AABB(-0.8651085, -0.97752285, -1.7248077, 1.730217, 5.632309, 3.4496155),
+"format": 34896613377,
+"index_count": 48,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAACAAEAAwAEAAEABQAAAAIAAwAAAAUABAAGAAIABQACAAYAAwAHAAQAAwAFAAcABwAGAAQABwAFAAYACAAJAAoACQALAAoACwAIAAoACAALAAkA"),
+"name": "Monitores",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 12,
+"vertex_data": PackedByteArray("AAAAAP//AAAAANxYAAAAAAAA3Fj//wAAAAAAAAAAAAD//9xYAAAAAP//AAD//wAA///cWP//AAD//wAAAAAAAP9/UVf40QAAFJNRV4ziAAD/f///Bd0AAOpsUVeM4gAA")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_pddyy"]
+resource_name = "Abandoned_House_Cube_370"
+_surfaces = [{
+"aabb": AABB(-0.8651085, -0.97752285, -1.7248077, 1.730217, 5.632309, 3.4496155),
+"attribute_data": PackedByteArray("bgHxQNdcYQBuAWEA11zxQOsA8BtbAvcZ6wD3GVsC8BsXA/AbOgD3GRcD9xk6APAbWwLwG+sA9xlbAvcZ6wDwG+sAWBlbAtMcWwJYGesA0xxbAlgZ6wDTHOsAWBlbAtMcvDIzF4YyMxc4MjETPjNtGR8zrxldM68ZXTM4Fx8zOBc+MzcThjIzF7wyMxc4MjET"),
+"format": 34896613399,
+"index_count": 48,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAHAAUACAAJAAoACAALAAkADAANAA4ADAAPAA0AEAARABIAEAATABEAFAAVABYAFAAXABUAGAAZABoAGwAcAB0AHgAfACAAIQAiACMA"),
+"material": SubResource("StandardMaterial3D_kldgf"),
+"name": "Monitores",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 36,
+"vertex_data": PackedByteArray("AAAAAP//AAAAANxYAAAAAAAA3Fj//wAAAAAAAAAAAAAAAAAAAAAAAP//3FgAAAAAAADcWAAAAAD//wAAAAAAAP//AAAAAP+////cWP///7///9xYAAD/v///AAD///+///8AAP//AIAAANxY//8AgP//3Fj//wCAAAAAAP//AIAAAAAAAAD/P///AAD///8///8AAAAA/z8AAAAA////P///3FgAAP+/AADcWP///78AANxYAAD/v///3Fj///+//39RV/jRVNUUk1FXjOJU1f9///8F3VTV/39RV/jR/z/qbFFXjOL/PxSTUVeM4v8/FJNRV4zi0YDqbFFXjOLRgP9///8F3dGA6mxRV4zitQD/f1FX+NG1AP9///8F3bUA/z//f/8//3//P/9//z//f/7//3/+//9/////f/7//3//fwAA/38AAP9/AAD/fwAA/3////9/////f////3///wAA/38AAP9/AAD/fwAA/3/+//9//v//f/7//3////9//oG5AP6BuQD+gbkAAQD+fwEA/n8BAP5/mf4DgJn+A4CZ/gOAhv/ZUIb/2VCG/9lQ")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_j1sqt")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_tdryx"]
+resource_name = "Monitores"
+cull_mode = 2
+albedo_texture = ExtResource("1_6cvhh")
+texture_filter = 5
+
+[node name="radio" type="Node3D"]
+metadata/source_asset = "Abandoned_House"
+metadata/source_nodes = ["Radio"]
+
+[node name="Radio" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.03075242, 0, 0.02686734, 0, 0.040835828, 0, -0.02686734, 0, 0.03075242, 0, 0.03991796, 0)
+mesh = SubResource("ArrayMesh_pddyy")
+skeleton = NodePath("")
+surface_material_override/0 = SubResource("StandardMaterial3D_tdryx")

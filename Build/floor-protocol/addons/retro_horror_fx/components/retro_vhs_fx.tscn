@@ -1,0 +1,26 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/components/retro_vhs_fx.gd" id="1_script"]
+[ext_resource type="Shader" path="res://addons/retro_horror_fx/shaders/vhs_analog.gdshader" id="2_shader"]
+[ext_resource type="Resource" path="res://addons/retro_horror_fx/presets/vhs_worn_tape.tres" id="3_preset"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_vhs"]
+shader = ExtResource("2_shader")
+
+[node name="RetroVHSFX" type="CanvasLayer"]
+layer = 50
+script = ExtResource("1_script")
+starting_preset = ExtResource("3_preset")
+
+[node name="BackBufferCopy" type="BackBufferCopy" parent="."]
+copy_mode = 2
+
+[node name="EffectRect" type="ColorRect" parent="."]
+material = SubResource("ShaderMaterial_vhs")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(1, 1, 1, 1)

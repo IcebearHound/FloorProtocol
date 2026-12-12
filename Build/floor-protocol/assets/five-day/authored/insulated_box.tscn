@@ -1,0 +1,60 @@
+[gd_scene load_steps=9 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_x3j1x"]
+resource_name = "foam"
+albedo_color = Color(0.8156863, 0.80784315, 0.7529412, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_httxs"]
+size = Vector3(0.47, 0.31, 0.33)
+
+[sub_resource type="BoxMesh" id="BoxMesh_as8lb"]
+size = Vector3(0.49, 0.045, 0.35)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_1ydoh"]
+resource_name = "blue"
+albedo_color = Color(0.20784314, 0.33333334, 0.40784314, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_1brte"]
+size = Vector3(0.055, 0.004, 0.35)
+
+[sub_resource type="BoxMesh" id="BoxMesh_qgy40"]
+size = Vector3(0.055, 0.004, 0.35)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uf40f"]
+resource_name = "paper"
+albedo_color = Color(0.8862745, 0.8745098, 0.8039216, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_rqcjn"]
+size = Vector3(0.18, 0.003, 0.12)
+
+[node name="insulated_box" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="InsulatedBody" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.17, 0)
+material_override = SubResource("StandardMaterial3D_x3j1x")
+mesh = SubResource("BoxMesh_httxs")
+
+[node name="ThickLid" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.345, 0)
+material_override = SubResource("StandardMaterial3D_x3j1x")
+mesh = SubResource("BoxMesh_as8lb")
+
+[node name="SealingTape-0_19" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.19, 0.371, 0)
+material_override = SubResource("StandardMaterial3D_1ydoh")
+mesh = SubResource("BoxMesh_1brte")
+
+[node name="SealingTape0_19" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.19, 0.371, 0)
+material_override = SubResource("StandardMaterial3D_1ydoh")
+mesh = SubResource("BoxMesh_qgy40")
+
+[node name="Waybill" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.372, 0)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("BoxMesh_rqcjn")

@@ -1,0 +1,19 @@
+FFmpeg playback for FLOOR PROTOCOL
+
+Godot extension: EIRTeam.FFmpeg v1.1.4 (MIT)
+Source: https://github.com/EIRTeam/EIRTeam.FFmpeg
+Pinned commit: 270e661 (autobuild-2025-11-12-13-44)
+Archive: https://github.com/EIRTeam/EIRTeam.FFmpeg/releases/download/autobuild-2025-11-12-13-44/eirteam-ffmpeg-1.1.4.zip
+Archive SHA256: 1A8DBC4D7524172CA72517DAC4FFB24965025C2F19067882BE35376B75BC107C
+Windows x86_64 DLLs are unmodified official release binaries.
+LICENSE contains the extension's MIT license.
+
+Bundled FFmpeg libraries: FFmpeg N-111611-g5b11ee9429 (LGPL build)
+Source: https://github.com/FFmpeg/FFmpeg/tree/5b11ee9429
+Build recipes: https://github.com/EIRTeam/FFmpeg-Builds
+Original build: https://github.com/EIRTeam/FFmpeg-Builds/releases/tag/autobuild-2023-07-24-08-52
+These libraries are dynamically linked and replaceable in win64/.
+COPYING.LGPLv2.1 contains the LGPL license.
+
+The version is pinned for Godot 4.5.1. The newer 84ea333 binary changes the
+GPU conversion push constant size for Godot 4.7 and fails under Godot 4.5.1.

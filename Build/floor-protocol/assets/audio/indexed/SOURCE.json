@@ -1,0 +1,80 @@
+[
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Minimalist1.wav",
+    "target": "ui_hover.wav",
+    "sha256": "64160d1edb36a343c269ccbc98c0e0c48fdfa35c38fef1df5a8c31057946da2a",
+    "seconds": 0.7562585034013606
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Minimalist3.wav",
+    "target": "ui_confirm.wav",
+    "sha256": "33b039a822edb3eae9704041803da20fc78c859ebf7bc602bed09aa74df1c1a0",
+    "seconds": 0.7505895691609977
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Minimalist2.wav",
+    "target": "ui_cancel.wav",
+    "sha256": "60953576246a7ca2bf6464afc1027f3def105bf8c7284c8e02a77b782b519153",
+    "seconds": 0.7562585034013606
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Modern2.wav",
+    "target": "ui_open.wav",
+    "sha256": "fa4d5e2f055d61f87a41eaf6be95b28806c58ee619381433581275df89f916a0",
+    "seconds": 0.7125170068027211
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Modern3.wav",
+    "target": "ui_close.wav",
+    "sha256": "4902a5d7b7f8e4345c04f36770957b1fc5b33f243430c778b018256ec8b3e4d0",
+    "seconds": 0.7125170068027211
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Minimalist4.wav",
+    "target": "ui_tab.wav",
+    "sha256": "3a441242497e198bf25258e869f065c856c852e1ada7753635144f73b66f222b",
+    "seconds": 0.7505895691609977
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Minimalist1.wav",
+    "target": "ui_adjust.wav",
+    "sha256": "64160d1edb36a343c269ccbc98c0e0c48fdfa35c38fef1df5a8c31057946da2a",
+    "seconds": 0.7562585034013606
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Modern1.wav",
+    "target": "ui_notify.wav",
+    "sha256": "6599facf569d12461e9351763bcceb257d496f34768772349ea84777a066d33e",
+    "seconds": 0.7505895691609977
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Retro3.wav",
+    "target": "ui_error.wav",
+    "sha256": "4279a8a00ff2b0c567d30c0ec8d604b0c8feaba5b7de300ca18af774c573c4a2",
+    "seconds": 1.2850113378684807
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Minimalist5.wav",
+    "target": "ui_move.wav",
+    "sha256": "a2bbf72890c4109ad67d9e2a8688efd80d22df37e0a48bcd19ef9aebd5649345",
+    "seconds": 0.7505895691609977
+  },
+  {
+    "source": "Library/SoundFX/UI Soundpack/WAV/Modern4.wav",
+    "target": "ui_success.wav",
+    "sha256": "5af578d3a2928480e516300d491540c234afca81a7d88673a4a9c554519e5c61",
+    "seconds": 0.6764172335600908
+  },
+  {
+    "source": "Library/Music/Sounds_From_The_Underground/Sounds From The Underground/01. Platform 1/Platform1_16_441.wav",
+    "target": "platform.wav",
+    "sha256": "0ca6be88a0ca7f15e57c556897a5b1f6925e6aeb9b201af3e6fa37f255e25e96",
+    "seconds": 50.4
+  },
+  {
+    "source": "Library/Music/Sounds_From_The_Underground/Sounds From The Underground/02. Terminal/Terminal_16_441.wav",
+    "target": "terminal.wav",
+    "sha256": "3512389fb83ccf91d8b5b0e357186d771b75134a9b4f4fc0bdcf0f71e1a1dd90",
+    "seconds": 77.06274376417234
+  }
+]

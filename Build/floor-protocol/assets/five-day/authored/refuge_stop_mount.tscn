@@ -1,0 +1,87 @@
+[gd_scene load_steps=10 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_uk1rj"]
+size = Vector3(0.14, 0.14, 0.006)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_x36nb"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_hsjcm"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_uwkf1"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_2isoo"]
+top_radius = 0.006
+bottom_radius = 0.006
+height = 0.009
+radial_segments = 12
+rings = 1
+
+[sub_resource type="BoxMesh" id="BoxMesh_csrdp"]
+size = Vector3(0.03, 0.032, 0.095)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_behgl"]
+resource_name = "rubber"
+albedo_color = Color(0.1254902, 0.14509805, 0.13725491, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lovo3"]
+size = Vector3(0.095, 0.05, 0.025)
+
+[node name="refuge_stop_mount" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="Mount" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("BoxMesh_uk1rj")
+
+[node name="MountBolt-1-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.057, 0.013, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_x36nb")
+
+[node name="MountBolt-11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.057, 0.127, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_hsjcm")
+
+[node name="MountBolt1-1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.057, 0.013, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_uwkf1")
+
+[node name="MountBolt11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.057, 0.127, 0.008)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_2isoo")
+
+[node name="StopArm" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.033, 0.045)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("BoxMesh_csrdp")
+
+[node name="RubberShoe" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.033, 0.095)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("BoxMesh_lovo3")

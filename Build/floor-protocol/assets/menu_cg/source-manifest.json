@@ -1,0 +1,44 @@
+{
+  "backend": "EIRTeam.FFmpeg v1.1.4 / FFmpeg",
+  "clips": {
+    "cctv": {
+      "duration": 12,
+      "source": "res://dev/render_menu_cctv.gd; existing repair_surveillance_cg and surveillance_impostor",
+      "file": "cctv.mp4",
+      "sha256": "7CE543EE4ADA23558B6F5BD3459452842271DF10BD4D7CDD4C0C3492E29C23C2",
+      "operation": "H.264 CRF 24, 24 fps, GOP 24; limited-range YUV420P; faststart"
+    },
+    "main": {
+      "source": "Build/broadcast-video-v19/main_tv_4x3_clean.mp4",
+      "source_sha256": "6A6542EDC216255E0C0276626E042A987BDB83A3C6EDB5BCD5255043FFF88FB2",
+      "operation": "H.264 CRF 24, 24 fps, GOP 48; unchanged audio; faststart",
+      "file": "main.mp4",
+      "duration": 191.83333333333334,
+      "sha256": "01632D279AD98DC872889E2FEBAECCFE82BD2CEBABA4310E7FE8934C95B215C5"
+    },
+    "night": {
+      "source": "Build/broadcast-video-v19/night_tv_4x3_clean.mp4",
+      "source_sha256": "C72FFD58BEA0AF94719E620D1AD0E4A03B39F0A7DA351A86DD5486213FC041FF",
+      "operation": "H.264 CRF 24, 24 fps, GOP 48; unchanged audio; faststart",
+      "file": "night.mp4",
+      "duration": 24.2,
+      "sha256": "67CE757C2553723CD3C17F1B44FF566AD2244872518C151F144FDE1AF66E6920"
+    },
+    "correction": {
+      "source": "Build/broadcast-video-v19/correction_tv_4x3_clean.mp4",
+      "source_sha256": "8050D51928E02120461B43B600D8273C523452388A2AE485890038D174F2D9D4",
+      "operation": "H.264 CRF 24, 24 fps, GOP 48; unchanged audio; faststart",
+      "file": "correction.mp4",
+      "duration": 30.833333333333332,
+      "sha256": "B3A8A11EE464DD0FDBD7FBA53802D8BB1DD3484FCF20FB70CAEAD4F51D06463E"
+    },
+    "morning": {
+      "source": "Build/broadcast-video-v19/morning_tv_4x3_clean.mp4",
+      "source_sha256": "CA0B8763C53888102962FA15938E02BDD0727C37020D3A13BA4E93E171C630F1",
+      "operation": "H.264 CRF 24, 24 fps, GOP 48; unchanged audio; faststart",
+      "file": "morning.mp4",
+      "duration": 39.56666666666667,
+      "sha256": "34E79D87728E5FA83CECC2DF1FC9978F413A5279D45A3FF4E41520D91AECCCDE"
+    }
+  }
+}

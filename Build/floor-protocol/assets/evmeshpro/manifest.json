@@ -1,0 +1,92 @@
+{
+  "source": "Library/AssetPack/Scene/EvMeshPro.unitypackage",
+  "sha256": "93aae74383be06fa3e719024666e387e5c0b6b93b888110624eac45b873b056e",
+  "author": "Evan Williams",
+  "assets": [
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Soft/Sprite_NameBox.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Soft/Sprite_NameBox.png",
+      "sha256": "3ffe23774198cfb1924ef013eb630a8abec51338782a5383c7e574203c85043a"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Texbox_Expandable/Sprite_ExpandableTextBox_Middle.png",
+      "file": "assets/evmeshpro/Sprites/Texbox_Expandable/Sprite_ExpandableTextBox_Middle.png",
+      "sha256": "5db73e625e2b19b239a3d676b5c3c82fa135c5ca863638392b3fabb8b21ab391"
+    },
+    {
+      "source": "Assets/EvMeshPro/Audio/SFX/SpeechBlips/SFX_Blip_2.ogg",
+      "file": "assets/evmeshpro/Audio/SFX/SpeechBlips/SFX_Blip_2.ogg",
+      "sha256": "be97ec4893a02d6eccfb678daa76c83e34cb2583b834ec2593d2641def739fa4"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Soft/Sprite_DefaultCharacter.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Soft/Sprite_DefaultCharacter.png",
+      "sha256": "f691018d1ab1840e67d5901e6f29411cbd1676491ae1b4dd419f7fe00b20b246"
+    },
+    {
+      "source": "Assets/EvMeshPro/Audio/SFX/SpeechBlips/SFX_Blip_4.ogg",
+      "file": "assets/evmeshpro/Audio/SFX/SpeechBlips/SFX_Blip_4.ogg",
+      "sha256": "692ee3a6f1821402ca649ff735bee9591dc4846c8098fc7d6a90fd15fa57c1af"
+    },
+    {
+      "source": "Assets/EvMeshPro/Audio/SFX/SpeechBlips/SFX_Blip_5.ogg",
+      "file": "assets/evmeshpro/Audio/SFX/SpeechBlips/SFX_Blip_5.ogg",
+      "sha256": "d21d0f0b782445db579d11e2506b24cd1ac9d664ee33aeaf807761aa7b6fd710"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Soft/Sprite_TextBox.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Soft/Sprite_TextBox.png",
+      "sha256": "669ff10ce9a4ecce51808f4954862851ace83289309ec4d058580ba9090a4c30"
+    },
+    {
+      "source": "Assets/EvMeshPro/Audio/SFX/SpeechBlips/SFX_Blip_1.wav",
+      "file": "assets/evmeshpro/Audio/SFX/SpeechBlips/SFX_Blip_1.wav",
+      "sha256": "8c76e5af0c22e4decdb48a7f38a7ba97391114367b586581e242bba21191ca9b"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Hard/Sprite_CharacterSprite_Hard.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Hard/Sprite_CharacterSprite_Hard.png",
+      "sha256": "c7cad7b80d34143da6c7ee625d51e04b88604b57366810541ba02926c5efe23b"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Texbox_Expandable/Sprite_ExpandableTextBox.png",
+      "file": "assets/evmeshpro/Sprites/Texbox_Expandable/Sprite_ExpandableTextBox.png",
+      "sha256": "669ff10ce9a4ecce51808f4954862851ace83289309ec4d058580ba9090a4c30"
+    },
+    {
+      "source": "Assets/EvMeshPro/Audio/SFX/SpeechBlips/SFX_Blip_3.ogg",
+      "file": "assets/evmeshpro/Audio/SFX/SpeechBlips/SFX_Blip_3.ogg",
+      "sha256": "4ac4d1cef7e936965cbf795852ca2020300b9e2ba7daa59f2bf4f1f7bf416218"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Hard/Sprite_Textbox_Hard.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Hard/Sprite_Textbox_Hard.png",
+      "sha256": "ff082929e810909fc9c9e0a8fd3c3030f4040911292cc3eec70b80c170fd571f"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Soft/Sprite_CharacterSprite.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Soft/Sprite_CharacterSprite.png",
+      "sha256": "2ad80da341be7cd29fbab065c64d650e21fa88dd2ef6fcbbacaf3e52efeedaf8"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Transparent/Sprite_Backgroundbox.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Transparent/Sprite_Backgroundbox.png",
+      "sha256": "4d7e663dfae333fce2055181bbaa2cd5eed257e29a3cb54fb1ea129d9229de59"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Terminal/Sprte_Textbox_Terminal.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Terminal/Sprte_Textbox_Terminal.png",
+      "sha256": "c8d4f276adb1878efbb644cac48527f05dde5150774012989fe7fddee86bf470"
+    },
+    {
+      "source": "Assets/EvMeshPro/Sprites/Textbox_Hard/Sprite_NameBox_Hard.png",
+      "file": "assets/evmeshpro/Sprites/Textbox_Hard/Sprite_NameBox_Hard.png",
+      "sha256": "43f4ceaaa92eeb4ffe7a7a13ebc3b118de4334258a26217b8d9ec28ca85fef15"
+    },
+    {
+      "source": "Assets/EvMeshPro/ReadMe.pdf",
+      "file": "assets/evmeshpro/ReadMe.pdf",
+      "sha256": "802fa8a57da01ea86f5c80a7569cf5c446055a4c5a0565dffe24147f9736d326"
+    }
+  ]
+}

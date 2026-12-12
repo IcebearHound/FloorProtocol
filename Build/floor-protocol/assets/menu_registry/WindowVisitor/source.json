@@ -1,0 +1,19 @@
+{
+  "source": "AssetPack/character/Characters_psx_01/Models/Rig/Male/Character_Male_34.fbx",
+  "texture_source": "AssetPack/character/Characters_psx_01/Textures/Character_Male_34.png",
+  "index": "Library/RESOURCE_CATALOG.json",
+  "triangles": 1306,
+  "height_m": 2.04,
+  "anomalies": [
+    "Neck transition extended 14 cm while skull volume is preserved",
+    "Head tilted 23 degrees",
+    "One shoulder dropped 7.5 cm",
+    "One forearm length scale 1.48 and backwards elbow",
+    "Palm volume preserved; hand scale 1.12; first finger segments scale 1.35; reversed index joint"
+  ],
+  "integration": "Static real 3D mesh, original UV/albedo. Separate camera-synchronized 3D pass, no sprite/billboard or hidden room.",
+  "files": {
+    "WindowVisitor.obj": "caabfeb20eb28b2284a87f51e05de6f223c0f8bb346a40cc3675986d40f3a321",
+    "Visitor_Albedo.png": "449f281f52854ba7842b85c16919a62adb22f14e2b9ce21db1868175b5826af2"
+  }
+}

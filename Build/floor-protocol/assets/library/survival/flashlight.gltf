@@ -1,0 +1,112 @@
+{
+  "asset": {
+    "version": "2.0",
+    "generator": "Floor Protocol selective Survival import"
+  },
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "Survival_Lantern",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1,
+            "TEXCOORD_0": 2
+          },
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "buffers": [
+    {
+      "uri": "flashlight.bin",
+      "byteLength": 7584
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 2844,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 2844,
+      "byteLength": 2844,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 5688,
+      "byteLength": 1896,
+      "target": 34962
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 237,
+      "type": "VEC3",
+      "min": [
+        -0.030304145825387273,
+        -0.033076814947804796,
+        -0.17857814993932877
+      ],
+      "max": [
+        0.033635042574510735,
+        0.03250670405461565,
+        0.13642185006067123
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 237,
+      "type": "VEC3"
+    },
+    {
+      "bufferView": 2,
+      "componentType": 5126,
+      "count": 237,
+      "type": "VEC2"
+    }
+  ],
+  "images": [
+    {
+      "uri": "Lantern.png"
+    }
+  ],
+  "textures": [
+    {
+      "source": 0
+    }
+  ],
+  "materials": [
+    {
+      "name": "Survival_Lantern",
+      "pbrMetallicRoughness": {
+        "baseColorTexture": {
+          "index": 0
+        },
+        "metallicFactor": 0.28,
+        "roughnessFactor": 0.62
+      }
+    }
+  ]
+}

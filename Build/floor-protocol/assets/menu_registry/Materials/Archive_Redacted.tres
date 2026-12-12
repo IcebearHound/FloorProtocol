@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://shaders/menu_archive_paper.gdshader" id="1"]
+[ext_resource type="Texture2D" path="res://assets/menu_registry/ArchivePaper/Redacted_Dossier.png" id="2"]
+
+[resource]
+resource_name = "Indexed_Classic64_RedactedDossier"
+shader = ExtResource("1")
+shader_parameter/archive_texture = ExtResource("2")
+shader_parameter/paper_size = Vector2(0.31, 0.25)

@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RetroCRTFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_crt_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Dying Tube"
+description = "Heavy distortion and flicker for abandoned terminals and failing televisions."
+quality = 1
+intensity = 1.0
+curvature = 0.145
+scanline_amount = 0.82
+scanline_density = 360.0
+mask_amount = 0.35
+chromatic_aberration = 0.0062
+flicker_amount = 0.14
+vignette_amount = 0.82

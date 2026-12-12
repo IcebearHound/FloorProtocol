@@ -1,0 +1,56 @@
+[gd_scene load_steps=6 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ppji8"]
+resource_name = "plastic"
+transparency = 1
+cull_mode = 2
+albedo_color = Color(0.79607844, 0.81960785, 0.7254902, 0.41568628)
+roughness = 0.3
+
+[sub_resource type="BoxMesh" id="BoxMesh_i6fea"]
+size = Vector3(0.23, 0.2, 0.07)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_tbkj1"]
+top_radius = 0.004
+bottom_radius = 0.004
+height = 0.08999999
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_7rpjs"]
+top_radius = 0.004
+bottom_radius = 0.004
+height = 0.08999999
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_e42ke"]
+top_radius = 0.004
+bottom_radius = 0.004
+height = 0.142
+radial_segments = 12
+rings = 1
+
+[node name="transparent_bag" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="TranslucentBag" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.1, 0)
+material_override = SubResource("StandardMaterial3D_ppji8")
+mesh = SubResource("BoxMesh_i6fea")
+
+[node name="Handle-0_071" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.071, 0.245, -0.015)
+material_override = SubResource("StandardMaterial3D_ppji8")
+mesh = SubResource("CylinderMesh_tbkj1")
+
+[node name="Handle0_071" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.071, 0.245, -0.015)
+material_override = SubResource("StandardMaterial3D_ppji8")
+mesh = SubResource("CylinderMesh_7rpjs")
+
+[node name="HandleTop" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0.29, -0.015)
+material_override = SubResource("StandardMaterial3D_ppji8")
+mesh = SubResource("CylinderMesh_e42ke")

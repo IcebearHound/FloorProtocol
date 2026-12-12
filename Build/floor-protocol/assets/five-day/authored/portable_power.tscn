@@ -1,0 +1,111 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJKsc-Regular.otf" id="1_jg0cb"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mtsqf"]
+resource_name = "grey"
+albedo_color = Color(0.34901962, 0.38431373, 0.3882353, 1)
+metallic = 0.12
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_5ub53"]
+size = Vector3(0.34, 0.3, 0.22)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_behgl"]
+resource_name = "rubber"
+albedo_color = Color(0.1254902, 0.14509805, 0.13725491, 1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_0re5c"]
+size = Vector3(0.3, 0.018, 0.2)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6sdoi"]
+resource_name = "black"
+albedo_color = Color(0.14509805, 0.16862746, 0.1764706, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_fml3x"]
+size = Vector3(0.024, 0.075, 0.034)
+
+[sub_resource type="BoxMesh" id="BoxMesh_lmpnh"]
+size = Vector3(0.024, 0.075, 0.034)
+
+[sub_resource type="BoxMesh" id="BoxMesh_jba6l"]
+size = Vector3(0.24, 0.025, 0.034)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kqntq"]
+resource_name = "screen"
+albedo_color = Color(0.49803922, 0.57254905, 0.53333336, 1)
+roughness = 0.8
+emission_enabled = true
+emission = Color(0.34901962, 0.43529412, 0.38431373, 1)
+emission_energy_multiplier = 0.25
+
+[sub_resource type="BoxMesh" id="BoxMesh_taxrk"]
+size = Vector3(0.085, 0.045, 0.007)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_a0jtr"]
+top_radius = 0.022
+bottom_radius = 0.022
+height = 0.012
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_qy3ny"]
+top_radius = 0.022
+bottom_radius = 0.022
+height = 0.012
+radial_segments = 12
+rings = 1
+
+[node name="portable_power" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="BatteryHousing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.16, 0)
+material_override = SubResource("StandardMaterial3D_mtsqf")
+mesh = SubResource("BoxMesh_5ub53")
+
+[node name="RubberFeet" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.009, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("BoxMesh_0re5c")
+
+[node name="HandleUpright-0_11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.11, 0.335, 0)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("BoxMesh_fml3x")
+
+[node name="HandleUpright0_11" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.11, 0.335, 0)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("BoxMesh_lmpnh")
+
+[node name="HandleGrip" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.365, 0)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("BoxMesh_jba6l")
+
+[node name="Display" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21, -0.112)
+material_override = SubResource("StandardMaterial3D_kqntq")
+mesh = SubResource("BoxMesh_taxrk")
+
+[node name="Outlet-0_1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.1, 0.11, -0.116)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("CylinderMesh_a0jtr")
+
+[node name="Outlet0_1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.1, 0.11, -0.116)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("CylinderMesh_qy3ny")
+
+[node name="BatteryLabel" type="Label3D" parent="."]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.145, -0.116)
+pixel_size = 0.000625
+modulate = Color(0.13333334, 0.16862746, 0.1882353, 1)
+text = "备用电源
+24V"
+font = ExtResource("1_jg0cb")
+font_size = 24

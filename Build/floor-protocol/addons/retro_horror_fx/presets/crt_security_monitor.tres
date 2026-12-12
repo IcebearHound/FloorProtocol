@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RetroCRTFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_crt_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Security Monitor"
+description = "A worn surveillance display with firm scanlines and unstable brightness."
+quality = 1
+intensity = 1.0
+curvature = 0.085
+scanline_amount = 0.62
+scanline_density = 430.0
+mask_amount = 0.24
+chromatic_aberration = 0.0028
+flicker_amount = 0.052
+vignette_amount = 0.66

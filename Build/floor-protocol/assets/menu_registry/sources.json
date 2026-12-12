@@ -1,0 +1,879 @@
+{
+  "files": [
+    {
+      "source": "AssetPack/Object/PS1_Leather_Notebook/ps1_leather_notebook_closed.blend",
+      "file": "LeatherNotebook/source/ps1_leather_notebook_closed.blend",
+      "sha256": "0399a79c3088cd2468d5ebe52782142f2c5fb9a75e1ea78e6a3e919e21a0c3c8",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Object/PS1_Leather_Notebook/leather_notebook_uvtest.png",
+      "file": "LeatherNotebook/leather_notebook_uvtest.png",
+      "sha256": "cd4cfe0f716f0fa1cd576649ac0b2b6f6f8cb6c3d4e760831f5ff9296b30a4a7",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/6twelve/Textures/CardboardPlain.jpg",
+      "file": "ArchiveCardboard/CardboardPlain.jpg",
+      "sha256": "c6c4a3eb902d06af181a32a6b1a01de21023052af695162908efe49df9a24ec4",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/horror-game-floor-generator-free/textures/CardboardBox_albedo.jpg",
+      "file": "ArchiveCardboard/CardboardBox_albedo.jpg",
+      "sha256": "fde60a4a7ae6ab0ad40cdaa3055bcd922497d891694097f0935f9d7687588507",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/horror-game-floor-generator-free/textures/CardboardBox_normal.png",
+      "file": "ArchiveCardboard/CardboardBox_normal.png",
+      "sha256": "228850323c6c85f5bcbf75d479d78bf815b44ec2c49050b0a29343114f2b6720",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/horror-game-floor-generator-free/textures/CardboardBox_roughness.jpg",
+      "file": "ArchiveCardboard/CardboardBox_roughness.jpg",
+      "sha256": "9ad042d87be1f4121c6a22cc7d15a279d0a1dc7e794c7eb34feec9c4d17072c3",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Abandoned_House/Models/Abandoned_House.glb",
+      "file": "Cabinet/source/Abandoned_House.glb",
+      "sha256": "edd8c564da747b3572dd5e4a9693c11d356f451f063cc3880dc01f292a4db8a0",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Abandoned_House/Textures/Madera1.jpg",
+      "file": "Cabinet/Madera1.jpg",
+      "sha256": "c39a81d581fafe26b2be71c0d065f22c7ba93102a1c4f77fabde9f17e35d6205",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Hospital_assets/hospital.blend",
+      "file": "HospitalDrawer/source/hospital.blend",
+      "sha256": "687d130f40c87d59750a7ac4d57ae4f7ef31d7c62f0f69e72555710d559fae18",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Hospital_assets/textures/Chairs_table_1/Chairs_tables_1_BaseColor.png",
+      "file": "HospitalDrawer/source/Chairs_tables_1_BaseColor.png",
+      "sha256": "0a0f28a6ffaaf6aceaf827c580ea22c18f44bca21bcc6704319ee555fe6a3d64",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Hospital_assets/textures/Chairs_table_1/Chairs_tables_1_Roughness.png",
+      "file": "HospitalDrawer/source/Chairs_tables_1_Roughness.png",
+      "sha256": "e8347e4cac29aa07df09271d6fc40b19f5e53596f464e7e0e465c06219baf62b",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Hospital_assets/textures/Chairs_table_1/Chairs_tables_1_Metallic.png",
+      "file": "HospitalDrawer/source/Chairs_tables_1_Metallic.png",
+      "sha256": "c4cd7b6bb1c266317099f86808387f665bc3d882a722da0a6dc0beba0cfe8251",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Hospital_assets/textures/Chairs_table_1/Chairs_tables_1_Normal.png",
+      "file": "HospitalDrawer/source/Chairs_tables_1_Normal.png",
+      "sha256": "f6f4dfccfcb9598b07c091fca64f5aee608627bd6982c36ff18122933f9e6d5f",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Desk/Desk.obj",
+      "file": "Desk/Desk.obj",
+      "sha256": "d3827e07c0bf505c8cbc0607979a18ef9c6ac0ca422ead2283f4aa8a6648d25a",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Desk/Desk_Base_Color.png",
+      "file": "Desk/Desk_Base_Color.png",
+      "sha256": "ef22694e07d9961bd21a77d8fd8424f9e8865e48094e264cd024e1ba6129a12e",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Desk/Desk_Metallic.png",
+      "file": "Desk/Desk_Metallic.png",
+      "sha256": "54ce15a8af09ad3cce7b80704eb6a0289b22fc35a80f37d07494da6d2550990d",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Desk/Desk_Mixed_AO.png",
+      "file": "Desk/Desk_Mixed_AO.png",
+      "sha256": "25a651f96a8042adb22abe4606ec4e11f905b816b16d5076babc93d839ab82da",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Desk/Desk_Normal_OpenGL.png",
+      "file": "Desk/Desk_Normal_OpenGL.png",
+      "sha256": "8399e4b53fc46df6bc47ca133698132edef2c015aa2b5defa81dd2b72aa79ae7",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Desk/Desk_Roughness.png",
+      "file": "Desk/Desk_Roughness.png",
+      "sha256": "298306c9aab61bd05ad47c62a370d127e74fa8593f9408023ee46cf233fc2584",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskChair/DeskChair.obj",
+      "file": "DeskChair/DeskChair.obj",
+      "sha256": "3af2e022b821d40106c2706c95c15023c6943b16de61a02236af55f544ec15f8",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskChair/DeskChair_Base_Color.png",
+      "file": "DeskChair/DeskChair_Base_Color.png",
+      "sha256": "04a8e09a729b58bb6928cbed351e5fdcf91f00a03320f459e0660b5adb8d2fc1",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskChair/DeskChair_Metallic.png",
+      "file": "DeskChair/DeskChair_Metallic.png",
+      "sha256": "487d49fa6dd9bf0fc1a3277cddd6f63105224a6bb4fe344442ff53b9d1dadca4",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskChair/DeskChair_Mixed_AO.png",
+      "file": "DeskChair/DeskChair_Mixed_AO.png",
+      "sha256": "da27c5a4f92a007755ed0c09ebad115e83696614017999e99b642fa0a63ec846",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskChair/DeskChair_Normal_OpenGL.png",
+      "file": "DeskChair/DeskChair_Normal_OpenGL.png",
+      "sha256": "35c9ab63b276544637fbe6c70a101bfde88658d8fbace5fdd5cd1ac4fb1dad6e",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskChair/DeskChair_Roughness.png",
+      "file": "DeskChair/DeskChair_Roughness.png",
+      "sha256": "6f2ae15b7705a7ff38295f97ede2210fb1fe43d48155e5923ccc721e0216744c",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskLamp/DeskLamp.obj",
+      "file": "DeskLamp/DeskLamp.obj",
+      "sha256": "caff83d4eedf4e6d0c441cdc0aee42c040fa17cad0ea5b5fb7ca7476c8c02ae8",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskLamp/DeskLamp_Base_Color.png",
+      "file": "DeskLamp/DeskLamp_Base_Color.png",
+      "sha256": "7fa2216a183b639caa672cd9604322dd4c202980a7cb89173b12141ecbe51f71",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskLamp/DeskLamp_Emissive.png",
+      "file": "DeskLamp/DeskLamp_Emissive.png",
+      "sha256": "c85724ce57f24617ab0d237a0559392ff8fab5c2712fff2b3a37fa6d1534b95e",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskLamp/DeskLamp_Metallic.png",
+      "file": "DeskLamp/DeskLamp_Metallic.png",
+      "sha256": "c35c4e41b54bd99bbef0863bd30df4c1785a77f5575827acc1b7ccdcf13e59b5",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskLamp/DeskLamp_Mixed_AO.png",
+      "file": "DeskLamp/DeskLamp_Mixed_AO.png",
+      "sha256": "2ebb50fecf533d31b2d6ab3bc2d862d33f7229ae73d493a43533d173842081f4",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskLamp/DeskLamp_Normal_OpenGL.png",
+      "file": "DeskLamp/DeskLamp_Normal_OpenGL.png",
+      "sha256": "61de69d537250772e2a7880bbc7fdaf0f3e489900a3b412234fa5a1470fbecda",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/DeskLamp/DeskLamp_Roughness.png",
+      "file": "DeskLamp/DeskLamp_Roughness.png",
+      "sha256": "1298686c6419637586d029e770f7c9060d8c8d8a4b5de3490c95aec546dead6d",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/FileCabinetTall/FileCabinetTall.obj",
+      "file": "FileCabinetTall/FileCabinetTall.obj",
+      "sha256": "76ebde6f3bf71e3410a3b6116a637363b883b762141a0ffc95f64d30b59bcfa4",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/FileCabinetTall/FileCabinetTall_Base_Color.png",
+      "file": "FileCabinetTall/FileCabinetTall_Base_Color.png",
+      "sha256": "14d8a1c78d14e7798633d2a848eb67e7fd061f13c825a7608cf8e1f3873fc986",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/FileCabinetTall/FileCabinetTall_Metallic.png",
+      "file": "FileCabinetTall/FileCabinetTall_Metallic.png",
+      "sha256": "3a2f962920ec2814cd0f0d2ccfbce581ccbc93acd2a540b49347281ea0f8d80f",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/FileCabinetTall/FileCabinetTall_Mixed_AO.png",
+      "file": "FileCabinetTall/FileCabinetTall_Mixed_AO.png",
+      "sha256": "2471097ffcceea51018320e3819f716e5f0c6e8371f894931cd97410d3655ef8",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/FileCabinetTall/FileCabinetTall_Normal_OpenGL.png",
+      "file": "FileCabinetTall/FileCabinetTall_Normal_OpenGL.png",
+      "sha256": "4d0ff49bd5abe8c4cc5cccaf07d8dfe07e21750c3ed84186eb5bd8d265acb8da",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/FileCabinetTall/FileCabinetTall_Roughness.png",
+      "file": "FileCabinetTall/FileCabinetTall_Roughness.png",
+      "sha256": "c013fe9bcb145a0c6679546c96fcecfd4eb5fd6387defb4c2fcd9720d2dd4261",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CupCoffee/CupCoffee.obj",
+      "file": "CupCoffee/CupCoffee.obj",
+      "sha256": "76e847cfd88eb2a51dcacdb1cb3a8c4e2e843f39450d5469829e30f71a9326f2",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CupCoffee/CupCoffee_Base_Color.png",
+      "file": "CupCoffee/CupCoffee_Base_Color.png",
+      "sha256": "c4cd89dc1848b48fd057e446b9724da90a7f013c9f74d061a2fbe0afa7a326d7",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CupCoffee/CupCoffee_Metallic.png",
+      "file": "CupCoffee/CupCoffee_Metallic.png",
+      "sha256": "2d3ce6b132f8256850f07f52d15ffc1c2732848c0647cdcbb982a4e9b4a6c7f3",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CupCoffee/CupCoffee_Mixed_AO.png",
+      "file": "CupCoffee/CupCoffee_Mixed_AO.png",
+      "sha256": "92a262881070976dd1f8a2c3294f914f22c1de6034c77a08d8da604a65fc40bf",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CupCoffee/CupCoffee_Normal_OpenGL.png",
+      "file": "CupCoffee/CupCoffee_Normal_OpenGL.png",
+      "sha256": "ad95f32fc3147903e84f59a5ade4184908bfb84b7130105343fc6d5059244b1e",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CupCoffee/CupCoffee_Roughness.png",
+      "file": "CupCoffee/CupCoffee_Roughness.png",
+      "sha256": "8bdc2221ebdd34abfa15bff272ee949061ac184b8c47ce874dba58b76e7fa0b6",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/Phone.obj",
+      "file": "Phone/Phone.obj",
+      "sha256": "44ad11a411ee1621e31bcd2e19d1289fc9be12dcdb68d948fc68284a6de130f7",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneBase_Base_Color.png",
+      "file": "Phone/PhoneBase_Base_Color.png",
+      "sha256": "97f1a2fce37f8d3ec2e2a56f2cbe5865337a04aa462c4bc3ce77840b8f55e9b8",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneBase_Metallic.png",
+      "file": "Phone/PhoneBase_Metallic.png",
+      "sha256": "e963850dacda50cb038dd4236a6e6d081d91354b71905cf496f346c83de2ace1",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneBase_Mixed_AO.png",
+      "file": "Phone/PhoneBase_Mixed_AO.png",
+      "sha256": "98f828d6c19048f721aef4c0e41628784afced37c4d00de5ac0c4672f9b7821f",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneBase_Normal_OpenGL.png",
+      "file": "Phone/PhoneBase_Normal_OpenGL.png",
+      "sha256": "b76fc54e5a2088764a45288af1e4924e8afe515bc79bdcb9fb581859f8ddabdc",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneBase_Roughness.png",
+      "file": "Phone/PhoneBase_Roughness.png",
+      "sha256": "8e08016481f33928b1d2660ac2ba0d20899321c04e5ec30f4029cf2722584d4d",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneHandset_Base_Color.png",
+      "file": "Phone/PhoneHandset_Base_Color.png",
+      "sha256": "afb97e2f6e24d4243b6dc84eba89b16d0d6cb1e4ad38a542ed57af0aa2a51ab1",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneHandset_Metallic.png",
+      "file": "Phone/PhoneHandset_Metallic.png",
+      "sha256": "ebed4906a39017f9ade11663d6303db92f280e8e2d3b8b0aa2de9cf0129e00e0",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneHandset_Mixed_AO.png",
+      "file": "Phone/PhoneHandset_Mixed_AO.png",
+      "sha256": "4ed6c155428757f1066947b46aa27352c3c55a0858d73e56bd6c229bd37aa9fc",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneHandset_Normal_OpenGL.png",
+      "file": "Phone/PhoneHandset_Normal_OpenGL.png",
+      "sha256": "4b015711a1d7daa8e699e2a84de8a84456e79a247d2b744010916f9e85236d03",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Phone/PhoneHandset_Roughness.png",
+      "file": "Phone/PhoneHandset_Roughness.png",
+      "sha256": "1420ad5cfe2e0e8ec8984d1068996f156e46bbe35d9d4384bd346d269674f750",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/ClockWall/ClockWall.obj",
+      "file": "ClockWall/ClockWall.obj",
+      "sha256": "ce55e7575fb8e596f24a4ea6cd2f82e101e7c9708e6f4a47484d1c014c7c111a",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/ClockWall/ClockWall_Base_Color.png",
+      "file": "ClockWall/ClockWall_Base_Color.png",
+      "sha256": "1451394c22873e5fa02a6bb43163948c7f7d53c1b6884eb8571c88bdcb1b8534",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/ClockWall/ClockWall_Metallic.png",
+      "file": "ClockWall/ClockWall_Metallic.png",
+      "sha256": "4d2f7b2adbeb584ee8c73422c1cb9cd22c0d161cdba885d064e61f9ad30d1bbf",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/ClockWall/ClockWall_Mixed_AO.png",
+      "file": "ClockWall/ClockWall_Mixed_AO.png",
+      "sha256": "608cb18d4bf2ee71f559a80d7cd07966aad814b2b62d1b5f56bc86569b1c914c",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/ClockWall/ClockWall_Normal_OpenGL.png",
+      "file": "ClockWall/ClockWall_Normal_OpenGL.png",
+      "sha256": "71ded886cd9665b5414fefc84f798d9812da8b565b1a07364ecfdf3875d6054c",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/ClockWall/ClockWall_Roughness.png",
+      "file": "ClockWall/ClockWall_Roughness.png",
+      "sha256": "3e4550ed48fab8e0cc2de0ae596ea7b52afc0001e620fec059f8d9bdd5bce07b",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Binder/Binder.obj",
+      "file": "Binder/Binder.obj",
+      "sha256": "f925a34056c901aa873595136de4d1e2889ef50633865d24e2bbc0bcd7f40392",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Binder/Binder_Base_Color.png",
+      "file": "Binder/Binder_Base_Color.png",
+      "sha256": "f5ecec60294883219169b201830474e9a7a5cea300d07cf317b8e369658ba5ac",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Binder/Binder_Metallic.png",
+      "file": "Binder/Binder_Metallic.png",
+      "sha256": "7a55d76c5f194cb2935ee177cd75287b05ff4f7930ea41776e928f8ae8603a34",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Binder/Binder_Mixed_AO.png",
+      "file": "Binder/Binder_Mixed_AO.png",
+      "sha256": "3b5dcd515cc242e4f86393e2dc22b675d1d7eea494e701206e5b51a6b8c0d1d2",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Binder/Binder_Normal_OpenGL.png",
+      "file": "Binder/Binder_Normal_OpenGL.png",
+      "sha256": "daf2ab21152116d9ecfc3b88fa2a91d50533d0197743401794096723697bbc6d",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Binder/Binder_Roughness.png",
+      "file": "Binder/Binder_Roughness.png",
+      "sha256": "42ebbc0d7e5a9bee5b9e10389c83c49062e4d87389b3b32c8e195e6a13966840",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack.obj",
+      "file": "PaperStack/PaperStack.obj",
+      "sha256": "bd2510702625437d6e57c80a37c6bcad79cdb47503bb96fecd8be29ae29a9e42",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack_Base_Color.png",
+      "file": "PaperStack/PaperStack_Base_Color.png",
+      "sha256": "99549a5f67081d07b2f191725c11efbff67df67b2d19cea2f7c2f0d01f8f9a91",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack_Base_Color2.png",
+      "file": "PaperStack/PaperStack_Base_Color2.png",
+      "sha256": "eebd01e2f2f7fdf0d830b96f27d3e0828d931df506b137c4346077aace76beb9",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack_Metallic.png",
+      "file": "PaperStack/PaperStack_Metallic.png",
+      "sha256": "39b69d5da9016117d3916f018ca44e754a3ceece5a02a3dde12f73264d5dcc2c",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack_Mixed_AO.png",
+      "file": "PaperStack/PaperStack_Mixed_AO.png",
+      "sha256": "9a8da036d16485bcb5994b073beb5a782e7319bd9dd102ed62d1fe373d4c82b5",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack_Normal_OpenGL.png",
+      "file": "PaperStack/PaperStack_Normal_OpenGL.png",
+      "sha256": "172c228ad57f63efca9053c3f1a43a03a7fe0a7f3577615d6349f9c3f27e1c1c",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack_Roughness.png",
+      "file": "PaperStack/PaperStack_Roughness.png",
+      "sha256": "e0df05134d710638196c6f86858e4c4af1c4cba1e8699288f2883fdbee734a56",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperTray/PaperTray.obj",
+      "file": "PaperTray/PaperTray.obj",
+      "sha256": "5252dbcde12bbd5d230cb2433a9437ec575fbfe5462ea8d0bc96ed8caae4c430",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperTray/PaperTray_Base_Color.png",
+      "file": "PaperTray/PaperTray_Base_Color.png",
+      "sha256": "4a4ccd81401420466e941e7100f798fb4dd0afa4006cdaaa7e7293604dbd2998",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperTray/PaperTray_Metallic.png",
+      "file": "PaperTray/PaperTray_Metallic.png",
+      "sha256": "83724da067781c0dc9963fcbc690e5f57283f7afaa88f6408a673c72eba6c980",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperTray/PaperTray_Mixed_AO.png",
+      "file": "PaperTray/PaperTray_Mixed_AO.png",
+      "sha256": "dab484f90ab304724b4b7717b7e9cacf02e5f56a9cb882b7acd80c22cdd87cd5",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperTray/PaperTray_Normal_OpenGL.png",
+      "file": "PaperTray/PaperTray_Normal_OpenGL.png",
+      "sha256": "eb566279ef07b853d7bd8f82fe7a5e278cd62d7a9d13742de6be82f0be3696f6",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperTray/PaperTray_Roughness.png",
+      "file": "PaperTray/PaperTray_Roughness.png",
+      "sha256": "724cad025385a164569814a04018cdf907fa1ac0530a669e01174007cf0e5135",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/PictureFrame.obj",
+      "file": "PictureFrame/PictureFrame.obj",
+      "sha256": "8def6ffafcf08eb6d81bed76eeae15928feb5c7cf5c44995b880936e8a2e02ce",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/PictureFrame_Base_Color.png",
+      "file": "PictureFrame/PictureFrame_Base_Color.png",
+      "sha256": "a818aaf80483856e9c23d29c47e304e9c090a00b5b284d1082a0ca2c64e6e6c5",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/PictureFrame_Metallic.png",
+      "file": "PictureFrame/PictureFrame_Metallic.png",
+      "sha256": "21b5acfa9ca9687ef28155c59ece8d8f8f8529c9622fbe1a26a5d4c9184f2a46",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/PictureFrame_Mixed_AO.png",
+      "file": "PictureFrame/PictureFrame_Mixed_AO.png",
+      "sha256": "c0a7677d4615f28792ee063fb1f0c45b136c31a9b4f338565fc27dbb5f86c6d8",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/PictureFrame_Normal_OpenGL.png",
+      "file": "PictureFrame/PictureFrame_Normal_OpenGL.png",
+      "sha256": "f6952d887e9731cf8e1459d74187d92810dc028c864bfa81c0b5e6ecfe5e522b",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/PictureFrame_Roughness.png",
+      "file": "PictureFrame/PictureFrame_Roughness.png",
+      "sha256": "aeb1093bb16ea79f3fabfd3f2afbe880574ef487416b60b701ad7b7471825783",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/Picture_Metallic.png",
+      "file": "PictureFrame/Picture_Metallic.png",
+      "sha256": "13bf4da8fd8c94a14fd72717bb9fdc53e021d9bc92c48e9ee3fe9b1f85bcbb98",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/Picture_Mixed_AO.png",
+      "file": "PictureFrame/Picture_Mixed_AO.png",
+      "sha256": "40931d94dd3c5ea0472a1a4b15124298a56d48abf64e9d86d5c13e6c76bf6cf3",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/Picture_Normal_OpenGL.png",
+      "file": "PictureFrame/Picture_Normal_OpenGL.png",
+      "sha256": "dca0aade0424797c906da8f2fc9148c211e09a7c6a3661467f92213d7fd98a89",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/Picture_Roughness.png",
+      "file": "PictureFrame/Picture_Roughness.png",
+      "sha256": "56278a31e39cb27251d5acc4c7d9a8ecccf5e26e426a6d6d479e1da4b2ececac",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Utensils/Utensil_Pen.obj",
+      "file": "Utensils/Utensil_Pen.obj",
+      "sha256": "141852487b23fbf9b82fbb33bc2ebad08ecd4ae483298a759591043aef788f3e",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Utensils/Utensils_BaseColor0.png",
+      "file": "Utensils/Utensils_BaseColor0.png",
+      "sha256": "62c9f8b2264dcf63c04da11adc59099fb8a72f3ca42fb13bf486baeba42ca6a2",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Utensils/Utensils_Metallic.png",
+      "file": "Utensils/Utensils_Metallic.png",
+      "sha256": "248e23d4e5b6a23a0ceec83b5c0ed2fbc4220965779f8e7378f741220496f599",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Utensils/Utensils_Mixed_AO.png",
+      "file": "Utensils/Utensils_Mixed_AO.png",
+      "sha256": "e7fe1632784f06a6bd0bbff9d3ea3d1573072dda77338d1e9c1422d76a0841ec",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Utensils/Utensils_Normal_OpenGL.png",
+      "file": "Utensils/Utensils_Normal_OpenGL.png",
+      "sha256": "8beb9cf2b282680cd62a011d86774b475a7b3b93fc60cf25d3d84a6eaa073cbe",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/Utensils/Utensils_Roughness.png",
+      "file": "Utensils/Utensils_Roughness.png",
+      "sha256": "43ac859b34ce38da2d62d450bc7aa7d7e04ef8e7eaf2459b7e7de09c450d4be7",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Object/Exploration objects/Voice_Recorder/Voice_Recorder.fbx",
+      "file": "Recorder/Voice_Recorder.fbx",
+      "sha256": "0c46035b40148aff933dc3bb12f204fe8c38b492a77e079d27faca4fefe50cec",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Object/Exploration objects/Voice_Recorder/Voice_Recorder.png",
+      "file": "Recorder/Voice_Recorder.png",
+      "sha256": "1215a1e8898245d1926ef75b989d5a0cdd7728628299f33e62423c43c1d8b6d7",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Doors/Door4.fbx",
+      "file": "Door/Door4.fbx",
+      "sha256": "5fec0ec9f17a4024dfffa17fac7df93e403c82169eff77a718989d01a51e3799",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/Doors/Texture.png",
+      "file": "Door/Texture.png",
+      "sha256": "a6c9c4f71b1597cb55c0943b8d7a74bf8f39e09bda8de96a85e9ba542a87521a",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/pack_2/9/door.glb",
+      "file": "HorrorDoor/source/door.glb",
+      "sha256": "4474b6205751bab9c333dcbe87ad8a780a9aca82a4b51f711e4a2a69344297d6",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/pack_2/9/door_DefaultMaterial_BaseMap.png",
+      "file": "HorrorDoor/door_DefaultMaterial_BaseMap.png",
+      "sha256": "f4c44e2e8a29a6831d15dded15faecad44a1df89ee49ecaf75ba23f46ec513a8",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/pack_2/9/door_DefaultMaterial_Normal.png",
+      "file": "HorrorDoor/door_DefaultMaterial_Normal.png",
+      "sha256": "6032c7f3694c414969f99d3db22226631855754acd066d78762c2265d23de6ff",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/pack_2/9/door_DefaultMaterial_MaskMap.png",
+      "file": "HorrorDoor/door_DefaultMaterial_MaskMap.png",
+      "sha256": "76a867cc0c4d27b3443f735f79e0c12b9506bfcec72f806fea98789883346144",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PictureFrame/Pictures/Lanterns.png",
+      "file": "PictureFrame/Lanterns.png",
+      "sha256": "2f419c12d7e26cb7dd3a6692eee503172618998e7028b49b5fdc5c4cd17dae86",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Object/HorrorKit-V2.0/Mesh/OBJ/HorrorKit-V2.0.obj",
+      "file": "Radio/source/HorrorKit-V2.0.obj",
+      "sha256": "294db339d3fa77ac7c3105e49a034cc6ac86810dca0a367aa5ba168a936c3014",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Object/HorrorKit-V2.0/Texture/Default/RadioBake-V2.0_1024.png",
+      "file": "Radio/RadioBake.png",
+      "sha256": "91f91fd33cce30b4e0cefa5e2c744fc8103a6a88d6687292343336cfc62efce2",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/BACKROOMS/Concrete033_2K-JPG/Concrete033_2K_Color.jpg",
+      "file": "Atmosphere/Concrete033_2K_Color.jpg",
+      "sha256": "038a96fd80600c489daf54f36ef8e543c1c7e692af80f4a0ede1f50d19e0a886",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/BACKROOMS/Concrete033_2K-JPG/Concrete033_2K_Normal.jpg",
+      "file": "Atmosphere/Concrete033_2K_Normal.jpg",
+      "sha256": "c60cce6707b289c3b646e605fc775e0508c9698dfb231fcf20e51bbf12c5f7cb",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/BACKROOMS/Concrete033_2K-JPG/Concrete033_2K_Roughness.jpg",
+      "file": "Atmosphere/Concrete033_2K_Roughness.jpg",
+      "sha256": "cfd395741552a2a3569432bfe5781dcaf8ff7dc35ceb09ccb99d57b5dfe2e6ed",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/House/Textures/Windows.jpg",
+      "file": "DarkWindow/Windows.jpg",
+      "sha256": "a89d12f2d57870f81b74120d0e9b609854cfad52fd497f4f1b87e66611b4df01",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/- Classic 64 Asset Pack 0.6/Papers/Materials/envolope_redacted.png",
+      "file": "ArchivePaper/Redacted_Dossier.png",
+      "sha256": "0770b5f0423dd5989d785a86151fffbf0f1acce0b02c6405bef2399439797d44",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/- Classic 64 Asset Pack 0.6/Papers/Materials/paper_log_1.png",
+      "file": "ArchivePaper/Shift_Log.png",
+      "sha256": "a24a0700b3ddace4ec210112f938370132cb39fe4997778f2c1f7e2e95c2b10f",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CopyPaperBox/CopyPaperBox_Base_Color.png",
+      "file": "ArchiveShell/CopyPaperBox_Base_Color.png",
+      "sha256": "8e8b2191cf7e58e9a3a67390e1725bb1c244e2d60cac65cccf8f820ad1d0e800",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CopyPaperBox/CopyPaperBox_Normal_OpenGL.png",
+      "file": "ArchiveShell/CopyPaperBox_Normal_OpenGL.png",
+      "sha256": "2f6b49db6b1ee777628b1ec296c556e452ef861fad4faea0e4b6855f84104dd5",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/CopyPaperBox/CopyPaperBox_{Mixed_AO,Roughness,Metallic}.png",
+      "file": "ArchiveShell/CopyPaperBox_ORM.png",
+      "sha256": "02b239c13970c308a45c5113717b925765c3fca74b194b72ef1d66a1adcd0866",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "AO/Roughness/Metallic red channels; scalar maps expanded with nearest sampling"
+    },
+    {
+      "source": "AssetPack/Scene/- Classic 64 Asset Pack 0.6/Papers/papers_envolope_redacted.blend",
+      "file": "SealedEnvelope/SealedEnvelope.obj",
+      "sha256": "86a51b08cb4715a16b51d5d8e703b1ccfb55b7f265eb57160e88c03e37d71f5c",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Duplicated all 28 authored triangles into top/bottom 6 mm folded covers; source UVs retained, landscape Y-up, 78 mm vertical separation; bottom contacts desk."
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack.obj",
+      "file": "SealedEnvelope/ArchiveRecords.obj",
+      "sha256": "d1147434335eb001442d81ae1bd606c930f5907c5653546b98d12710a99869b1",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Three solid 16-triangle signatures, 71 mm total page body, subtly staggered; original page-edge UVs retained, recalculated hard surface normals."
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack_Base_Color.png",
+      "file": "ArchivePages/PaperStack_Base_Color.png",
+      "sha256": "99549a5f67081d07b2f191725c11efbff67df67b2d19cea2f7c2f0d01f8f9a91",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Original indexed 2048x2048 texture, copied without pixel changes."
+    },
+    {
+      "source": "AssetPack/Scene/ModernOfficePack/PaperStack/PaperStack_Normal_OpenGL.png",
+      "file": "ArchivePages/PaperStack_Normal_OpenGL.png",
+      "sha256": "172c228ad57f63efca9053c3f1a43a03a7fe0a7f3577615d6349f9c3f27e1c1c",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Original indexed 2048x2048 texture, copied without pixel changes."
+    },
+    {
+      "source": "AssetPack/Scene/6twelve/Textures/CardboardPlain.jpg",
+      "file": "SealedEnvelope/ArchiveSeal.obj",
+      "sha256": "3f910f1122acb42a1bec42c41ce835e09bbb14614faa630e1b1faee8406c06d0",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Supplemental 34 mm paper ribbon fitted to folded folio; 1.2 mm ribbon thickness, not a solid tray/bar; indexed kraft paper grain."
+    },
+    {
+      "source": "AssetPack/Scene/6twelve/Textures/CardboardPlain.jpg",
+      "file": "SealedEnvelope/ArchiveSpine.obj",
+      "sha256": "af79d4cd2d627865490caaf1c5e80d6f25543704adbaf37160c20bb84fde38c3",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Supplemental folded kraft spine joins the asset covers; three page edges stay exposed, with no tray or enclosing walls."
+    },
+    {
+      "source": "AssetPack/character/Characters_psx_01/Models/Rig/Male/Character_Male_34.fbx",
+      "file": "WindowVisitor/WindowVisitor.obj",
+      "sha256": "caabfeb20eb28b2284a87f51e05de6f223c0f8bb346a40cc3675986d40f3a321",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Static real 3D mesh, original UV/albedo. Separate camera-synchronized 3D pass, no sprite/billboard or hidden room."
+    },
+    {
+      "source": "AssetPack/character/Characters_psx_01/Textures/Character_Male_34.png",
+      "file": "WindowVisitor/Visitor_Albedo.png",
+      "sha256": "449f281f52854ba7842b85c16919a62adb22f14e2b9ce21db1868175b5826af2",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Original source texture copied without pixel edits."
+    },
+    {
+      "source": "AssetPack/character/Characters_psx_01/Models/Rig/Male/Character_Male_34.fbx",
+      "file": "WindowParts/WindowHead.obj",
+      "sha256": "26cd91984deff2d38495edc34f894b286e0e0c09f897cd49c63e486023d528e7",
+      "index": "Library/RESOURCE_CATALOG.json",
+      "conversion": "Isolated real facial topology and UVs; enlarged uneven skull, dropped jaw, physical mismatched recessed eyes and mouth. Closed neck cut; subdivided curved anatomy.",
+      "generation": "WindowParts/source.json"
+    },
+    {
+      "source": "AssetPack/Object/radio/radio.obj",
+      "file": "../library/portable_radio/radio.obj",
+      "sha256": "7f528948d648a382c0bfa3cfec3a2f314d64b31b604946056021198f40b4c22c",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Object/radio/radio.mtl",
+      "file": "../library/portable_radio/radio.mtl",
+      "sha256": "c37ac102ec794a73c470274a16073fe2b5633f0e3778c07a9ab9fca844f95821",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Object/radio/radio_hires.png",
+      "file": "../library/portable_radio/radio_hires.png",
+      "sha256": "9b43116412b49c4da2f148f39ca14ba7e76ea887ce5575c7658479144fb6bb41",
+      "index": "Library/RESOURCE_CATALOG.json"
+    },
+    {
+      "source": "AssetPack/Object/radio/radio_lores.png",
+      "file": "../library/portable_radio/radio_lores.png",
+      "sha256": "c358c46ca118d4fbe3a66bf8384e9783345b177a3e489dab328c3effe7aaa504",
+      "index": "Library/RESOURCE_CATALOG.json"
+    }
+  ],
+  "user_files": [
+    {
+      "file": "User/exit1.png",
+      "source": "C:\\Users\\IcebearHound\\Downloads\\exit1.jpg",
+      "sha256": "86b493c0d9ff4fa9795233dd1ef2c7ff393545193eee7fe19b4622bbd862d066",
+      "provided_by": "user",
+      "purpose": "exit sign artwork"
+    }
+  ],
+  "remote_files": [
+    {
+      "file": "OlaphLamp/Lamp_emision.png",
+      "sha256": "50c9327bdca92036d59f0aebc1e2b550d2d00ad97aeabfa906a6334f62815e7e",
+      "upload_id": "4382867",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "OlaphLamp/Lamp.fbx",
+      "sha256": "eb4d3f963044a23ac74e8134cb1d9cf30a62459b4c8899139432cf0e9b7fdd36",
+      "upload_id": "4382869",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "OlaphLamp/Lamp_albedo.png",
+      "sha256": "0ac500abf0330879ff4fc8435d4d818227badc1b4597a386a9304f30c3b69771",
+      "upload_id": "5134149",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "OlaphLamp/Lamp_ao.png",
+      "sha256": "51fa2f4b5abf07da5f36dd060623d6ed43108540a9601127aa0a0b95d46ee6ef",
+      "upload_id": "5134150",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "OlaphLamp/Lamp_metalness.png",
+      "sha256": "c3321230e5898e7c88f59ed68884d988a19f28603b1049af45e985637d72cc1d",
+      "upload_id": "5134151",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "OlaphLamp/Lamp_normal.png",
+      "sha256": "2f8c08dc21f2f149e9b7ff0102d76dea347116edda9c0dbe8bf927388f7ef6e9",
+      "upload_id": "5134152",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    },
+    {
+      "file": "OlaphLamp/Lamp_roughness.png",
+      "sha256": "34f3e621e95fedd9a9e76ce644f5ecfba4192ee624250745eaba25594868c976",
+      "upload_id": "5134153",
+      "source": "https://olaphart.itch.io/black-table-lamp",
+      "author": "Olaph"
+    }
+  ],
+  "generated_files": [
+    {
+      "source": "Generated/image_gen.imagegen/2026-10-01",
+      "file": "DarkWindow/Impostor_Shadow.png",
+      "sha256": "a6fa01faba99a2c21ec9982bd59727cf59bc318997e5196c0f86af1149600886",
+      "generation": "DarkWindow/generation.json",
+      "conversion": "Original generated full-body image retained as concept reference. Active window crops one connected complete standing WindowStanding 3D body in a camera-synchronized render pass."
+    },
+    {
+      "source": "Project-authored/Tools/game/Export-MenuWindowParts.py",
+      "file": "WindowParts/WindowFoot.obj",
+      "sha256": "aa60817132488e287653ed0a5fce584758b94c6f409183bd63dc9703ee4d5e8c",
+      "generation": "WindowParts/source.json",
+      "conversion": "Continuous heel-to-ball plantar contour with a concave medial arch; broad big toe, descending short toes, overlong second toe and hooked extra sixth toe. No ankle, leg or stacked pads; physical skin creases and closed smooth geometry."
+    },
+    {
+      "source": "Project-authored/Tools/game/Export-MenuStandingVisitor.py",
+      "file": "WindowStanding/StandingVisitor.obj",
+      "sha256": "2af7f5cf492c6d716c46d497d740fd5ccff3073421814262f4a59f073d40f054",
+      "generation": "WindowStanding/source.json",
+      "conversion": "One welded closed surface with connected neck, shoulders, elbows, wrists, hips, knees and ankles; sculpted uneven face and six-toed bare feet. One full giant body. Random anatomical landmarks select window crops without detaching or rotating body parts."
+    },
+    {
+      "source": "Project-authored/Tools/game/Export-MenuWatcher.py",
+      "file": "WindowWatcher/WatchingVisitor.obj",
+      "sha256": "a9518eb4942ddb4a58210d333b9042d04bc73bf87a61e6e68de7c47acc80e678",
+      "generation": "WindowWatcher/source.json",
+      "conversion": "One welded closed surface with connected neck, shoulders, elbows, wrists, hips, knees and ankles; sculpted human skull, recessed asymmetric sockets, nose bridge, cheeks, sunken mouth, ears and elongated jaw. Three static compositions: near watcher, edge-occluded watcher and distant watcher; real perspective and parallax."
+    }
+  ]
+}

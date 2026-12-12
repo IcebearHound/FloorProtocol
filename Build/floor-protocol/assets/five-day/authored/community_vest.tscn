@@ -1,0 +1,74 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJKsc-Regular.otf" id="1_lnp8j"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_5qv8w"]
+resource_name = "vest"
+albedo_color = Color(0.44313726, 0.42745098, 0.28235295, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_x4sk7"]
+size = Vector3(0.39, 0.43, 0.019)
+
+[sub_resource type="BoxMesh" id="BoxMesh_t4yqq"]
+size = Vector3(0.39, 0.43, 0.019)
+
+[sub_resource type="BoxMesh" id="BoxMesh_o50i7"]
+size = Vector3(0.075, 0.025, 0.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_68xkf"]
+size = Vector3(0.075, 0.025, 0.3)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uf40f"]
+resource_name = "paper"
+albedo_color = Color(0.8862745, 0.8745098, 0.8039216, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_ht7uh"]
+size = Vector3(0.38, 0.031, 0.002)
+
+[sub_resource type="BoxMesh" id="BoxMesh_41uxh"]
+size = Vector3(0.38, 0.031, 0.002)
+
+[node name="community_vest" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="VestFront" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.14, 0.14)
+material_override = SubResource("StandardMaterial3D_5qv8w")
+mesh = SubResource("BoxMesh_x4sk7")
+
+[node name="VestBack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.14, -0.14)
+material_override = SubResource("StandardMaterial3D_5qv8w")
+mesh = SubResource("BoxMesh_t4yqq")
+
+[node name="Shoulder-0_13" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.13, 1.37, 0)
+material_override = SubResource("StandardMaterial3D_5qv8w")
+mesh = SubResource("BoxMesh_o50i7")
+
+[node name="Shoulder0_13" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.13, 1.37, 0)
+material_override = SubResource("StandardMaterial3D_5qv8w")
+mesh = SubResource("BoxMesh_68xkf")
+
+[node name="Reflector1_0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0.152)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("BoxMesh_ht7uh")
+
+[node name="Reflector1_22" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.22, 0.152)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("BoxMesh_41uxh")
+
+[node name="WorkerTag" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.18, 0.157)
+pixel_size = 0.0009583333
+modulate = Color(0.13333334, 0.16862746, 0.1882353, 1)
+text = "社区
+工作人员"
+font = ExtResource("1_lnp8j")
+font_size = 24

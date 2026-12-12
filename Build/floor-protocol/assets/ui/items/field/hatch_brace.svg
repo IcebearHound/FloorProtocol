@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Straight optional hollow pipe; preserve the original rolled collars and opening. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="metal" x1="0" y1="0" x2=".34" y2="1"><stop offset="0" stop-color="#d8ded0"/><stop offset=".33" stop-color="#b3beb5"/><stop offset=".48" stop-color="#73837e"/><stop offset=".73" stop-color="#5d6b6a"/><stop offset="1" stop-color="#99aba1"/></linearGradient>
+  </defs>
+  <ellipse cx="54" cy="95" rx="47" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M15 75q-2 8 7 17l8 3 66-39c7-5 6-12-1-18-4-3-7-3-10-1L17 73Z" fill="url(#metal)"/>
+    <path d="M16 74l68-38c6-3 13 4 15 8L30 83Z" fill="#a6b1a5" stroke="none"/>
+    <path d="M20 75l68-37m-57 50 67-40" fill="none" stroke="#dce1d3" stroke-width="1.5" opacity=".82"/>
+    <path d="M42 60c4-2 11 6 10 11l-5 3c0-5-6-12-10-11Zm26-15c4-2 11 5 10 11l-5 3c0-5-6-12-10-11Z" fill="#687b76" stroke-width="1.2"/>
+    <path d="M40 61c4 0 10 7 9 11m17-26c4-1 10 6 10 11" fill="none" stroke="#d2d5c7" stroke-width="1.15"/>
+    <path d="M15 73c4-3 12 2 15 9 3 6 2 11-1 12-4 3-10-1-14-7-4-6-4-11 0-14Z" fill="#b5beb3"/>
+    <path d="M17 77c2-2 7 2 9 7 2 4 2 7 0 7-3 1-6-2-9-6-2-4-2-7 0-8Z" fill="#35454a"/>
+    <path d="M18 83l5 6" fill="none" stroke="#73847d" stroke-width="1.2"/>
+  </g>
+</svg>

@@ -1,0 +1,18 @@
+{
+  "authoring": "Tools/game/Export-MenuWatcher.py / Blender 4.5.9",
+  "source_parts": {
+    "WindowFoot.obj": "aa60817132488e287653ed0a5fce584758b94c6f409183bd63dc9703ee4d5e8c"
+  },
+  "pose": "Upright, level head, two straight supporting legs, both soles on Y=0, arms naturally down.",
+  "anatomy": "One welded closed surface with connected neck, shoulders, elbows, wrists, hips, knees and ankles; sculpted human skull, recessed asymmetric sockets, nose bridge, cheeks, sunken mouth, ears and elongated jaw.",
+  "runtime": "Three static compositions: near watcher, edge-occluded watcher and distant watcher; real perspective and parallax.",
+  "mesh": {
+    "file": "WatchingVisitor.obj",
+    "triangles": 55728,
+    "boundary_edges": 0,
+    "nonmanifold_edges": 0,
+    "connected_components": 1,
+    "sha256": "a9518eb4942ddb4a58210d333b9042d04bc73bf87a61e6e68de7c47acc80e678"
+  },
+  "height_m": 2.056732416152954
+}

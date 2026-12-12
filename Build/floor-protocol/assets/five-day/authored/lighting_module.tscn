@@ -1,0 +1,94 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJKsc-Regular.otf" id="1_p8ng2"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mtsqf"]
+resource_name = "grey"
+albedo_color = Color(0.34901962, 0.38431373, 0.3882353, 1)
+metallic = 0.12
+roughness = 0.75
+
+[sub_resource type="BoxMesh" id="BoxMesh_ch1ue"]
+size = Vector3(0.11, 0.09, 0.17)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_i0iyj"]
+resource_name = "copper"
+albedo_color = Color(0.6627451, 0.5176471, 0.33333334, 1)
+metallic = 0.7
+roughness = 0.4
+
+[sub_resource type="BoxMesh" id="BoxMesh_20vtl"]
+size = Vector3(0.009, 0.018, 0.018)
+
+[sub_resource type="BoxMesh" id="BoxMesh_6rf1r"]
+size = Vector3(0.009, 0.018, 0.018)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rd6x3"]
+size = Vector3(0.009, 0.018, 0.018)
+
+[sub_resource type="BoxMesh" id="BoxMesh_b85os"]
+size = Vector3(0.009, 0.018, 0.018)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6sdoi"]
+resource_name = "black"
+albedo_color = Color(0.14509805, 0.16862746, 0.1764706, 1)
+roughness = 0.85
+
+[sub_resource type="BoxMesh" id="BoxMesh_jla4w"]
+size = Vector3(0.036, 0.025, 0.026)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_uf40f"]
+resource_name = "paper"
+albedo_color = Color(0.8862745, 0.8745098, 0.8039216, 1)
+roughness = 0.8
+
+[sub_resource type="BoxMesh" id="BoxMesh_nw3by"]
+size = Vector3(0.08, 0.045, 0.002)
+
+[node name="lighting_module" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="InsulatedHousing" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.045, 0)
+material_override = SubResource("StandardMaterial3D_mtsqf")
+mesh = SubResource("BoxMesh_ch1ue")
+
+[node name="Terminal0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.027, 0.044, -0.093)
+material_override = SubResource("StandardMaterial3D_i0iyj")
+mesh = SubResource("BoxMesh_20vtl")
+
+[node name="Terminal1" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.009, 0.044, -0.093)
+material_override = SubResource("StandardMaterial3D_i0iyj")
+mesh = SubResource("BoxMesh_6rf1r")
+
+[node name="Terminal2" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.009, 0.044, -0.093)
+material_override = SubResource("StandardMaterial3D_i0iyj")
+mesh = SubResource("BoxMesh_rd6x3")
+
+[node name="Terminal3" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.027, 0.044, -0.093)
+material_override = SubResource("StandardMaterial3D_i0iyj")
+mesh = SubResource("BoxMesh_b85os")
+
+[node name="ReleaseTab" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.06, 0.096)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("BoxMesh_jla4w")
+
+[node name="Label" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.045, 0.087)
+material_override = SubResource("StandardMaterial3D_uf40f")
+mesh = SubResource("BoxMesh_nw3by")
+
+[node name="ModuleID" type="Label3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.045, 0.089)
+pixel_size = 0.0005
+modulate = Color(0.13333334, 0.16862746, 0.1882353, 1)
+text = "BP-1
+24V"
+font = ExtResource("1_p8ng2")
+font_size = 24

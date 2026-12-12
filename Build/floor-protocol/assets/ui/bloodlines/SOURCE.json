@@ -1,0 +1,528 @@
+{
+  "package": "Bloodlines_-_Dark_UI_-_v1.0.1.unitypackage",
+  "sha256": "92927d5802fba50189b0eadd1d749d05b5db91047509f61fdbae7eb0e62339af",
+  "assets": [
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons_19.png",
+      "file": "Textures/Icon/Icons_19.png",
+      "bytes": 15804,
+      "sha256": "6b44f0f5612e97f35db0e284a4fa211dc50ab751fd25d05065df54f7fa0bd388"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-7.png",
+      "file": "Textures/Toggle/Icons-7.png",
+      "bytes": 13773,
+      "sha256": "81878139ebf1c84275a59edba4b993eafeb04376cb00709282151aa60c35cf2c"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v1.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v1.png",
+      "bytes": 10719,
+      "sha256": "5fc2cb020c379e2756270d627468ce0b6b916063199c231aa3f97f44130f81f6"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v5.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v5.png",
+      "bytes": 15308,
+      "sha256": "b25de466b0d3d662f4a430a5486300e7352471c95653e433f11d538c3d95414c"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button2/Button2_Status_Grey_Default.png",
+      "file": "Textures/Button/Button2/Button2_Status_Grey_Default.png",
+      "bytes": 3723,
+      "sha256": "af3e198aa30a09299b9404350d7ce94d4ef33a36df2238d616acf2a0d530dbaa"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icon Checkmark 3 (Rect).png",
+      "file": "Textures/Toggle/Icon Checkmark 3 (Rect).png",
+      "bytes": 5855,
+      "sha256": "5ce5e164f151fe014c7c82880c6ece05b655407d5cd6b07851c86a7c45dfc49e"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Health_rod_empty_v1.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Health_rod_empty_v1.png",
+      "bytes": 5266,
+      "sha256": "0cfd0b7895ef19862ece9e007511f95b9acfd97234c6b310e592106221e96a91"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v2.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v2.png",
+      "bytes": 12736,
+      "sha256": "e34cfbb7a3aea9485d52422a04daed225232204b2760b1f6b1039536624ce628"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Notice/Frame_notice_v2.png",
+      "file": "Textures/Notice/Frame_notice_v2.png",
+      "bytes": 26167,
+      "sha256": "a7b1847652b262609441a5a6778b1fe71d5a360014a8e79d4ade09d4d80ec438"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Frame/Frame_outline_red.png",
+      "file": "Textures/Frame/Frame_outline_red.png",
+      "bytes": 20214,
+      "sha256": "992ddec9209e52c400e1d7baa1b78ec1674bb9e54bd392decfe404beaf496647"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button1/Status_Disable.png",
+      "file": "Textures/Button/Button1/Status_Disable.png",
+      "bytes": 3974,
+      "sha256": "f9392fd1b41a934a0503226559e3ece5ada3db06a6f7abac8cd2098d1effec1b"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-15.png",
+      "file": "Textures/Toggle/Icons-15.png",
+      "bytes": 14381,
+      "sha256": "98433af922424b20a578d11d88ad2ccd4a497599303c55a3d6f14b94b993c6ea"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/README.md",
+      "file": "README.md",
+      "bytes": 7589,
+      "sha256": "0273bb436d95eb7c9182b4343611e54a8d3eeab59abeb130e2c7f47fa23541d2"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons-2.png",
+      "file": "Textures/Icon/Icons-2.png",
+      "bytes": 11097,
+      "sha256": "4c518467eb50822e2592465dfeaa9d14d870d6d3f395ac7231cb2a225efc1488"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons-18.png",
+      "file": "Textures/Icon/Icons-18.png",
+      "bytes": 13256,
+      "sha256": "edf0470097cdf5e054e56ac3af40a9b83f0f00f0de60b4bea3b9d67a66e009da"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons-3.png",
+      "file": "Textures/Icon/Icons-3.png",
+      "bytes": 12451,
+      "sha256": "a5b614e592b536f63cac41eae3a56ab7c6e95f99ae937622f298d59ffaef018a"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button3/Button3_Status_Red_Hover.png",
+      "file": "Textures/Button/Button3/Button3_Status_Red_Hover.png",
+      "bytes": 3687,
+      "sha256": "8db96e0ce0dd802d15e64d9ed50fff29cfcfe257817ec04c330869ee397b4b4c"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-12.png",
+      "file": "Textures/Toggle/Icons-12.png",
+      "bytes": 10664,
+      "sha256": "abc2a3d4ac8c0bfc06aa4630c4b61e0b84d700ef28ad234ea17d1e8f1be0ee55"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Input Field/Frame_input_red.png",
+      "file": "Textures/Input Field/Frame_input_red.png",
+      "bytes": 2331,
+      "sha256": "06b1357e8bbe2480cccf91b0a0159c224a6f709b6af58f4a9edc2d26b7121a23"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons-1.png",
+      "file": "Textures/Icon/Icons-1.png",
+      "bytes": 9651,
+      "sha256": "59075ac962d683cd94cc501c97c616cd3ace81a55961d95dedf02eefea68b15d"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Round/Progress_Bar_Round_empty_v2_v3.png",
+      "file": "Textures/Progress_Bar/Round/Progress_Bar_Round_empty_v2_v3.png",
+      "bytes": 33189,
+      "sha256": "0c094b0465a06f98fd1524f239b21e137a4f008e547c6446d083e89bf6da998b"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Health_diamond_full_v1.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Health_diamond_full_v1.png",
+      "bytes": 16442,
+      "sha256": "304143cf12887f538f9e0520b57a5f223166c83240b425acfdb9f12ee8d9fb2e"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Round/Progress_Bar_Round_full_v1.png",
+      "file": "Textures/Progress_Bar/Round/Progress_Bar_Round_full_v1.png",
+      "bytes": 40493,
+      "sha256": "d2ef33df1ee8b3bc59e7be68daf2eb66fa4245611d152555167e4473c9c30531"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Frame/Frame_main_menu.png",
+      "file": "Textures/Frame/Frame_main_menu.png",
+      "bytes": 66735,
+      "sha256": "b77d350c0075a55782645571bce69c7e52c882ea2c9b7f6ba829ed96e19d850e"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button1/Status_Red_Default.png",
+      "file": "Textures/Button/Button1/Status_Red_Default.png",
+      "bytes": 4380,
+      "sha256": "599ba443850292b94909e3da165946a3d70e5a06e58eb5217578beaab2b138cc"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Round/Progress_Bar_Round_full_v2.png",
+      "file": "Textures/Progress_Bar/Round/Progress_Bar_Round_full_v2.png",
+      "bytes": 44303,
+      "sha256": "ff6a81c85783e56bfb530b0a22313ae69bafe91770f89376515b3a0f90f746d3"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button3/Button3_Status_Disable.png",
+      "file": "Textures/Button/Button3/Button3_Status_Disable.png",
+      "bytes": 2970,
+      "sha256": "59721ca752bd685303862276545a24328242f0f331e8d1289458e4aaa3a3f4cb"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button2/Button2_Status_Grey_Hover.png",
+      "file": "Textures/Button/Button2/Button2_Status_Grey_Hover.png",
+      "bytes": 3452,
+      "sha256": "a59033634769c9ffe3326efdaaaf38bbe4bf973333fe928e6e74ba715f405236"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Notice/Frame_notice_v1.png",
+      "file": "Textures/Notice/Frame_notice_v1.png",
+      "bytes": 19492,
+      "sha256": "46cdbbfaa67e19ebcb0be4e6b83c626c7fd1b0b59fe6deacbcb0924cb63ee53f"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Round/Progress_Bar_Round_full_v4.png",
+      "file": "Textures/Progress_Bar/Round/Progress_Bar_Round_full_v4.png",
+      "bytes": 47346,
+      "sha256": "f1e7f1dab7c6770d6703e74cbfb1a7a74ee0d8b3d2fa010db6a972351e5f4ffd"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Slider_full_v1.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Slider_full_v1.png",
+      "bytes": 3463,
+      "sha256": "990600fd60c18a9d557177684a8f5200ff36d8ca6eaf25cc97de61753dea1335"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-6.png",
+      "file": "Textures/Toggle/Icons-6.png",
+      "bytes": 14766,
+      "sha256": "f938b23b245f375c34dca23443c440e363e106540bd00aa46fe1741b4584b4d1"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Frame/Frame_outline.png",
+      "file": "Textures/Frame/Frame_outline.png",
+      "bytes": 8634,
+      "sha256": "35cd5ec391d8c52c03accf2fa15f4d9ad46d2d92525cc29982d66cdb2b0bb030"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-9.png",
+      "file": "Textures/Toggle/Icons-9.png",
+      "bytes": 13116,
+      "sha256": "148484f208d941215441874e3b6a1762eef48453effa617dc70434c342b0b241"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button3/Button3_Status_Grey_Hover.png",
+      "file": "Textures/Button/Button3/Button3_Status_Grey_Hover.png",
+      "bytes": 3304,
+      "sha256": "e7dc7f7421a4bdfa80f9790e51504c4caf3f67d34492824182a07c78c1654e3c"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-14.png",
+      "file": "Textures/Toggle/Icons-14.png",
+      "bytes": 14513,
+      "sha256": "aebaf21b66f2649bceb8600b04b7d2d5cd617d1df2740e2ebcd73b3c710c6d7e"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button3/Button3_Status_Pressed.png",
+      "file": "Textures/Button/Button3/Button3_Status_Pressed.png",
+      "bytes": 926,
+      "sha256": "cba684b3d84808844e3607563e1250d6f68afb919446c2f40e4d5613702aff8d"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button1/Status_Grey_Hover.png",
+      "file": "Textures/Button/Button1/Status_Grey_Hover.png",
+      "bytes": 4846,
+      "sha256": "e895cd120dfc04b36712c6e5dc49cb1ddf4949d2164249a30c7ec6dacd815f73"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v2.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v2.png",
+      "bytes": 17298,
+      "sha256": "616b130eeacb86610e8d31dd805368b532703a290db8a812106a1095551c50fe"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icon Checkmark 2 (Rect).png",
+      "file": "Textures/Toggle/Icon Checkmark 2 (Rect).png",
+      "bytes": 5046,
+      "sha256": "06adf48c33a40b8101ed8ccf341b084887c02413bf1b139d77fe6ec14f1e238e"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Third-Party Notices.txt",
+      "file": "Third-Party Notices.txt",
+      "bytes": 1463,
+      "sha256": "ba15103101f3ad52cc52f430f850a5cc9f5507d516349bff6481946cc521c2b6"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons_settins_frame.png",
+      "file": "Textures/Icon/Icons_settins_frame.png",
+      "bytes": 10476,
+      "sha256": "8aa75888679ce44f9ee910b166f3f821e2728f53d4c098597373acbde9a2c6d6"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Health_rod_full.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Health_rod_full.png",
+      "bytes": 5333,
+      "sha256": "f7c91040137fdff5f37590221f543abac3296c3f67237fd5dad4adadb3188ab0"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Frame/Frame_outline_v2.png",
+      "file": "Textures/Frame/Frame_outline_v2.png",
+      "bytes": 20517,
+      "sha256": "97cd2386f4ac9f13350842cd0ad6eed00f3a9faa695deb5cc2e664701f5cd63c"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons_20.png",
+      "file": "Textures/Icon/Icons_20.png",
+      "bytes": 11111,
+      "sha256": "b67e1ff72db15ae7a1b3c4bf54639fe904888aaf52521844db7aa5e60dfc2e2c"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Round/Progress_Bar_Round_empty_v1_v4.png",
+      "file": "Textures/Progress_Bar/Round/Progress_Bar_Round_empty_v1_v4.png",
+      "bytes": 28314,
+      "sha256": "658f98ec9a9e4fee66b008753ed01654f9e3392c2670bcb22fd8504c2e12da36"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Slider_empty.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Slider_empty.png",
+      "bytes": 2145,
+      "sha256": "580a0c87ad55c7f117bd0841d6a10706c2fbd183b608181bff25bac1a62d42fb"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button1/Status_Grey_Default.png",
+      "file": "Textures/Button/Button1/Status_Grey_Default.png",
+      "bytes": 3974,
+      "sha256": "f9392fd1b41a934a0503226559e3ece5ada3db06a6f7abac8cd2098d1effec1b"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button1/Status_Pressed.png",
+      "file": "Textures/Button/Button1/Status_Pressed.png",
+      "bytes": 2999,
+      "sha256": "5c61f3d3c5275b61c4420b40b54fe803700e90b335a7698ac528ff8281b62b1d"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v4.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v4.png",
+      "bytes": 17116,
+      "sha256": "46136ba4fc5b3694ecc037c2a865e368ac2801f0240437ace7b7cad960f88149"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icon Checkmark 3 (Round).png",
+      "file": "Textures/Toggle/Icon Checkmark 3 (Round).png",
+      "bytes": 5168,
+      "sha256": "640204aba912ef2fdac16d9113b556437706514ca27ec29f97381f11b71c7b88"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button3/Button3_Status_Red_Default.png",
+      "file": "Textures/Button/Button3/Button3_Status_Red_Default.png",
+      "bytes": 3589,
+      "sha256": "f9cd6373051837b84a803124ba207b27afa7e4e5b70b3aa8dced27b0baf87eed"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-11.png",
+      "file": "Textures/Toggle/Icons-11.png",
+      "bytes": 13725,
+      "sha256": "c0b5710b53a482d1fc8c094c048cfbbaca50e7c52b35e3e5789f6b960332914f"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Input Field/Cross.png",
+      "file": "Textures/Input Field/Cross.png",
+      "bytes": 8079,
+      "sha256": "77b944a9d347529a718b1d8374a9a0788a072dd35b1a45a27d2b4fc78da23de5"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v3.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v3.png",
+      "bytes": 16962,
+      "sha256": "42b160ce8d5e72cea70debe5ce8fd4fb946e87a64b9899b7cfc8687376212547"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button2/Button2_Status_Disable.png",
+      "file": "Textures/Button/Button2/Button2_Status_Disable.png",
+      "bytes": 3723,
+      "sha256": "af3e198aa30a09299b9404350d7ce94d4ef33a36df2238d616acf2a0d530dbaa"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons-16.png",
+      "file": "Textures/Icon/Icons-16.png",
+      "bytes": 5624,
+      "sha256": "6c4bb977da5b15735f81c736c1352d92779e964a462d93fc5f36e09fc768d911"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Slider_toggler.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Slider_toggler.png",
+      "bytes": 3541,
+      "sha256": "88880882d8bede948fddc4f49ee81353215e27021c5f77185f3f080b996238af"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v1.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v1.png",
+      "bytes": 14906,
+      "sha256": "cbc228bc0dbd849363e138f4337b87bf2d5a0ad31e8dbcd965e50864ad883fe2"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v4.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v4.png",
+      "bytes": 13144,
+      "sha256": "667c1c292e06b80d50182a0b474c4615c3bb94c7d508a84251e8b4e1e1245254"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Slider_5pct_v1.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Slider_5pct_v1.png",
+      "bytes": 948,
+      "sha256": "904b4820ecfe433f21747939a9e074d357ff2ddaf78b7570bf2731790d7fcab3"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button2/Button2_Status_Pressed.png",
+      "file": "Textures/Button/Button2/Button2_Status_Pressed.png",
+      "bytes": 4540,
+      "sha256": "ba5ab7b2c97cefc810e37d5d267859a0d290253ef461a797f25b3c95d93bf5e6"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Health_diamond_empty_v1.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Health_diamond_empty_v1.png",
+      "bytes": 12423,
+      "sha256": "81f29740821b8160d45f5ebb330be93cac62686f4564d12b02e7a1a92028c62f"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Health_diamond_empty_v2.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Health_diamond_empty_v2.png",
+      "bytes": 10117,
+      "sha256": "092796a1e6dc4018b08a19308307c3cf7636b5c278d48e4c5ed86ddc71394ade"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Audio/Hover Button SFX.wav",
+      "file": "Audio/Hover Button SFX.wav",
+      "bytes": 98862,
+      "sha256": "233becb98235cfbf16b9ddaa5c51d77ffea24eb5c9cca33ba4bf3a8fbd0ae0ba"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons.png",
+      "file": "Textures/Icon/Icons.png",
+      "bytes": 10294,
+      "sha256": "d47c7607e647b1a95fa521ea42f7ae7d34050640f57651e5bad563ed72a631e0"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons-17.png",
+      "file": "Textures/Icon/Icons-17.png",
+      "bytes": 8049,
+      "sha256": "6438db5cf3fe6934ce3163d8e91c4201b436b8a32c50d66ff31076f75d08dd51"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v3.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_empty_v3.png",
+      "bytes": 12240,
+      "sha256": "cd7a419f0a9e3fa0349d242bfdb16941c5cc8ee4b25ee875d61f2b9b83e99354"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icon Checkmark 1 (Round).png",
+      "file": "Textures/Toggle/Icon Checkmark 1 (Round).png",
+      "bytes": 5646,
+      "sha256": "282f8849b085258b6f325c2b075891cfd81e545609c130f7f372eb474abcc066"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle (Segments)/Health_diamond_full_v2.png",
+      "file": "Textures/Progress_Bar/Rectangle (Segments)/Health_diamond_full_v2.png",
+      "bytes": 13849,
+      "sha256": "ddb47d01c07e734ca1f152584a07b6d81e1ca88559848a360878576876e9f328"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button1/Status_Red_Hover.png",
+      "file": "Textures/Button/Button1/Status_Red_Hover.png",
+      "bytes": 4854,
+      "sha256": "4e721679fb7c54a61f8ca8d73e2b5f00bf6087f5cffd10410b9799a62fb48bd2"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button2/Button2_Status_Red_Default.png",
+      "file": "Textures/Button/Button2/Button2_Status_Red_Default.png",
+      "bytes": 4481,
+      "sha256": "25df6cd4faa30bbe960a374d5baac1aef55c14ec3d8229f97f7ffb21316dd0fa"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-8.png",
+      "file": "Textures/Toggle/Icons-8.png",
+      "bytes": 12933,
+      "sha256": "682957f492d20682391d6b2186b52a85b7a77515b9c57902bcf95045cb101726"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button2/Button2_Status_Red_Hover.png",
+      "file": "Textures/Button/Button2/Button2_Status_Red_Hover.png",
+      "bytes": 3791,
+      "sha256": "152a52a9c29dcc8b81dcfac4f25322d87a378d79eb7d1a20ac986bf42407d950"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-10.png",
+      "file": "Textures/Toggle/Icons-10.png",
+      "bytes": 13752,
+      "sha256": "71bcf78850eb15e89feef9f9db19991c47a987a1d11e9bbdf5e1e9ec1df24212"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons-5.png",
+      "file": "Textures/Icon/Icons-5.png",
+      "bytes": 10512,
+      "sha256": "5b940790f9b5487e6767f7ed14512bbb5c81463820b1686cf4a171da96f7d672"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icon Checkmark 2 (Round).png",
+      "file": "Textures/Toggle/Icon Checkmark 2 (Round).png",
+      "bytes": 4755,
+      "sha256": "75b4838f6204891e0d69e35634a4796a0360fd4a788b21705a032eb405f2712f"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Frame/Frame_background.png",
+      "file": "Textures/Frame/Frame_background.png",
+      "bytes": 90739,
+      "sha256": "9578f326422f3fe05cba4d01f951fb760e95f58b52f4d2273ae40e66a5185430"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Audio/Click Button SFX.wav",
+      "file": "Audio/Click Button SFX.wav",
+      "bytes": 98862,
+      "sha256": "b9045dbda316d378c5f35804f09c21cf4563de04202cdf569ed53306304cc8a2"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icons-13.png",
+      "file": "Textures/Toggle/Icons-13.png",
+      "bytes": 10759,
+      "sha256": "526c08636780af5eb84f957e613c7ac556d4f5fe211dbcb24bb0eacd34dd6265"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v5.png",
+      "file": "Textures/Progress_Bar/Rectangle/Progress_Bar_Rectangle_full_v5.png",
+      "bytes": 19157,
+      "sha256": "b60bbb37ba97c7ec159d477ab0df0c0f281e7b280c3895102a7631bdce9360af"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Frame/Frame_main_menu_red.png",
+      "file": "Textures/Frame/Frame_main_menu_red.png",
+      "bytes": 96782,
+      "sha256": "ece9679cb9606bcfc0ef974346d275b12cd524d708b156152ca7763f4e170fbe"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Progress_Bar/Round/Progress_Bar_Round_full_v3.png",
+      "file": "Textures/Progress_Bar/Round/Progress_Bar_Round_full_v3.png",
+      "bytes": 52361,
+      "sha256": "01a2b8a563145b85d392ec472bdf8783252035c00ff5e03f1ac900911d9ce8c5"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Icon/Icons-4.png",
+      "file": "Textures/Icon/Icons-4.png",
+      "bytes": 9694,
+      "sha256": "3c0ee407a49c74ce77d6794c71c52e7cc5b9ecf21bdabc6150017432bd4604bc"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Toggle/Icon Checkmark 1 (Rect).png",
+      "file": "Textures/Toggle/Icon Checkmark 1 (Rect).png",
+      "bytes": 6336,
+      "sha256": "d406353f01d7248981a0604ce1275579d431a31b29c75bc79fbdbce660f83339"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Input Field/Frame_input.png",
+      "file": "Textures/Input Field/Frame_input.png",
+      "bytes": 2145,
+      "sha256": "580a0c87ad55c7f117bd0841d6a10706c2fbd183b608181bff25bac1a62d42fb"
+    },
+    {
+      "source": "Assets/Alebardium/Bloodlines UI/Textures/Button/Button3/Button3_Status_Grey_Default.png",
+      "file": "Textures/Button/Button3/Button3_Status_Grey_Default.png",
+      "bytes": 2970,
+      "sha256": "59721ca752bd685303862276545a24328242f0f331e8d1289458e4aaa3a3f4cb"
+    }
+  ]
+}

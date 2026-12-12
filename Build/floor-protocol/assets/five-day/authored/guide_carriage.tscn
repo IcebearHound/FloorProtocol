@@ -1,0 +1,68 @@
+[gd_scene load_steps=8 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_yodiq"]
+size = Vector3(0.012, 0.15, 0.09)
+
+[sub_resource type="BoxMesh" id="BoxMesh_u2hx6"]
+size = Vector3(0.012, 0.15, 0.09)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6sdoi"]
+resource_name = "black"
+albedo_color = Color(0.14509805, 0.16862746, 0.1764706, 1)
+roughness = 0.85
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_yta3m"]
+top_radius = 0.045
+bottom_radius = 0.045
+height = 0.035
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_qetx5"]
+top_radius = 0.007
+bottom_radius = 0.007
+height = 0.11
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_a4i35"]
+top_radius = 0.007
+bottom_radius = 0.007
+height = 0.026925826
+radial_segments = 12
+rings = 1
+
+[node name="guide_carriage" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="Cheek-0_022" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.022, 0.075, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("BoxMesh_yodiq")
+
+[node name="Cheek0_022" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.022, 0.075, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("BoxMesh_u2hx6")
+
+[node name="Pulley" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0, 0.085, 0)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("CylinderMesh_yta3m")
+
+[node name="Hook" type="MeshInstance3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, -1, 0, 0, 0, 1, 0, -0.035000004, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_qetx5")
+
+[node name="HookReturn" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.37139082, 0.92847663, 0, -0.92847663, 0.37139082, 0, 0, 0, 1, 0.0125, -0.085, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_a4i35")

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Thin rounded silver powerbank; short indicator insert, charging port, no charge count. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#e0e5d7"/><stop offset=".45" stop-color="#adbeb5"/><stop offset="1" stop-color="#758d91"/></linearGradient>
+  </defs>
+  <ellipse cx="57" cy="98" rx="46" ry="9" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M10 66l57-36q6-3 11 1l17 11q7 4 6 10l-1 10q0 5-6 8L40 102q-5 2-11-1L13 88q-4-3-3-8Z" fill="#657a7d"/>
+    <path d="M10 66l57-36q6-3 11 1l17 11q7 4 6 10-1 4-7 8L40 92q-6 2-11-1L13 79q-5-3-3-13Z" fill="url(#shell)"/>
+    <path d="M14 67l55-34q4-2 8 1l16 11q4 3 4 5" fill="none" stroke="#f1f0dc" stroke-width="1.7"/>
+    <path d="M14 82l15 12q6 4 12 1l54-32m-52 36 39-23" fill="none" stroke="#abbab1" stroke-width="1.4"/>
+    <path d="M56 52l17-11q3-2 6 0l9 5q3 2 1 4L71 61q-2 1-5 0l-10-6q-2-2 0-3Z" fill="#354b55"/>
+    <path d="M61 55l12-7m-7 10 11-7" fill="none" stroke="#879e9e" stroke-width="1.15" opacity=".8"/>
+    <path d="M16 83l9 6v5l-9-6Z" fill="#263b45" stroke="#9baea8" stroke-width="1.1"/>
+    <path d="M18 86l5 3" stroke="#9fa8a1" stroke-width="1"/>
+    <path d="M20 68l27-17 5 3-27 17Z" fill="#e5e9d5" opacity=".45" stroke="none"/>
+  </g>
+</svg>

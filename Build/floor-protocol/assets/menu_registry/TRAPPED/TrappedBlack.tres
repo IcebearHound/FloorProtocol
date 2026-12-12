@@ -1,0 +1,8 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+resource_name = "TRAPPED_Material29_Slot3_Black"
+albedo_color = Color(0, 0, 0, 1)
+metallic_specular = 0.1
+metadata/source_model = "res://assets/menu_registry/TRAPPED/models/blockoutRoom.fbx"
+metadata/source_material = "Material #29 Slot #3"

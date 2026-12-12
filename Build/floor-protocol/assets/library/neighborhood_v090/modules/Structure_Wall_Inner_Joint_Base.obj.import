@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://bqtfldqn0pmaa"
+path="res://.godot/imported/Structure_Wall_Inner_Joint_Base.obj-7412692810fcc692326bb2b4223d88ce.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Structure_Wall_Inner_Joint_Base.obj-7412692810fcc692326bb2b4223d88ce.mesh"]
+
+source_file="res://assets/library/neighborhood_v090/modules/Structure_Wall_Inner_Joint_Base.obj"
+dest_files=["res://.godot/imported/Structure_Wall_Inner_Joint_Base.obj-7412692810fcc692326bb2b4223d88ce.mesh", "res://.godot/imported/Structure_Wall_Inner_Joint_Base.obj-7412692810fcc692326bb2b4223d88ce.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

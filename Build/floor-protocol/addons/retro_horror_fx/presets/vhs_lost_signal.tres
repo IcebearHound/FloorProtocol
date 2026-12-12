@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RetroVHSFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_vhs_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Lost Signal"
+description = "Aggressive distortion for interruptions, transitions, and scares."
+quality = 2
+intensity = 0.96
+noise_amount = 0.28
+scanline_amount = 0.62
+tracking_amount = 0.052
+color_bleed = 0.011
+vignette_amount = 0.68
+flicker_amount = 0.11
+signal_speed = 1.85
+

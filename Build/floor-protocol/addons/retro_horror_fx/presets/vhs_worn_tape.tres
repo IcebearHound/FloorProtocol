@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RetroVHSFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_vhs_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Worn VHS"
+description = "Balanced noise, tracking, bleed, and flicker for retro horror."
+quality = 1
+intensity = 0.78
+noise_amount = 0.12
+scanline_amount = 0.32
+tracking_amount = 0.018
+color_bleed = 0.004
+vignette_amount = 0.42
+flicker_amount = 0.035
+signal_speed = 1.0
+

@@ -13,3 +13,18 @@ Build/floor-protocol/huaiyin_v6/assets/pizza/Pizzeria_Scene.glb filter=lfs diff=
 Build/floor-protocol/assets/library/neighborhood_v090/park.fbx filter=lfs diff=lfs merge=lfs -text
 *.cmd text eol=crlf
 *.ps1 text eol=crlf
+
+# High-resolution menu and district art, audio masters and video streams.
+Build/floor-protocol/assets/menu_registry/**/*.png filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/library/district/**/*.png filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/library/neighborhood/**/*.png filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/library/wing/**/*.png filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/library/scifi/**/*.png filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/library/horror/**/*.png filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/library/residential_surfaces/**/*.jpg filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/library/music/**/*.wav filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/**/*.glb filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/**/*.ogv filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/**/*.mp4 filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/fonts/*.otf filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/fonts/*.ttf filter=lfs diff=lfs merge=lfs -text

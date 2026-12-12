@@ -1,0 +1,202 @@
+[
+  {
+    "file": "assets\\phone\\backpack.glb",
+    "sha256": "5c837fc5f563ed8538671d45ecd5fdff944ccd1be0a77347c83c5c8e23092f47",
+    "source": "backpack\\exports\\backpack_001.glb"
+  },
+  {
+    "file": "assets\\phone\\backpack_1024.png",
+    "sha256": "c7534b47b64dc18697ccd9aaa41dccc3953e2a4f716f61b85f4d1f6e2be4ab59",
+    "source": "backpack\\textures\\backpack_1024.png"
+  },
+  {
+    "file": "assets\\phone\\open.wav",
+    "sha256": "d9cf6d433a36a0fc9e0f1f857c6a5244c4d55a95d8f242a7157a1cfaf93b43d2",
+    "source": "backpack_free\\24 OBJZipr, Backpack, Zipper.wav"
+  },
+  {
+    "file": "assets\\phone\\close.wav",
+    "sha256": "4ba9612630d3ad2894fac296e907df216a50a61989293a4973f39b186d398dc7",
+    "source": "backpack_free\\25 OBJZipr, Backpack, Zipper.wav"
+  },
+  {
+    "file": "assets\\phone\\move.wav",
+    "sha256": "e02ec013e1a47c67cd30ad876dde6658cdd57043bba18a0d28fa7c1bc54727bc",
+    "source": "backpack_free\\03 OBJBag, Backpack, Polyester, Handling.wav"
+  },
+  {
+    "file": "assets\\phone\\slot_normal.png",
+    "sha256": "e08def20f323331169870ffafa9dbcf296b02a68d2557c9d69de42f432845480",
+    "source": "HackerInventoryPack\\hacker_slot_normal.png"
+  },
+  {
+    "file": "assets\\phone\\slot_hover.png",
+    "sha256": "5c2d6b7b3241cfe34157e681fbe53d5ec155006375526d9d7be8f9e06d6d2994",
+    "source": "HackerInventoryPack\\hacker_slot_hover.png"
+  },
+  {
+    "file": "assets\\phone\\slot_selected.png",
+    "sha256": "744da66aaac9e68092134d00178bfd711950113165f04046b10c9ee91b1ba42b",
+    "source": "HackerInventoryPack\\hacker_slot_selected.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\messages.png",
+    "sha256": "44a490163a5583a4bbf8f86a691b095e32b93f645034ed395b6009c53005f243",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item64.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\map.png",
+    "sha256": "989d990c75c0242cab1667866a462acc70188bb453b375fb40c576d513c7429d",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item67.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\tasks.png",
+    "sha256": "e39fda4c1e8afab8ed9409efd198d9cd3c463acdeb0b9a790e83443e12894495",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item70.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\dialogue.png",
+    "sha256": "23c9fb879b4a16ffb3aebb19c85b8448f59b69bbb4c564991b20113445bad522",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item104.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\evidence.png",
+    "sha256": "a4eba0187c016dc0df54fc9857b05fac0d87c75150c1660d5d653d64d7d5a39a",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item39.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\terminal.png",
+    "sha256": "db3fa0c09de0bde262138520ac37afe39525c4e0c0d4a54859e5db0ea6244a80",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item61.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\wallet.png",
+    "sha256": "13cb4bbf45c71ad87f7ba3dd14afbc5ac0be147f4cf173fb27de0bc4d5293c6e",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item81.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\debug.png",
+    "sha256": "56d386597d3256c624a958cbe5b1a962bfb1a8364a0e0dfe325719b01ad7ae5b",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item109.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\parts.png",
+    "sha256": "a6156370228fd5228156d5b126984d4bc1346c19a3e80476b06f43c9ae76509a",
+    "source": "itchio-pxl-retro-computer-icons-set-110\\separated-items\\itchio-pxl-retro-computer-icons-set-110-item76.png"
+  },
+  {
+    "file": "assets\\phone\\icons\\shop.svg",
+    "sha256": "7808651936660096a85f1d8d1ec188e754f01e8fc5259bf2079fd5e1e37a4c9f",
+    "source": "Prinbles_YetAnotherIcons (beta) (9_7_2023)\\svg\\White-Icon\\Cart.svg"
+  },
+  {
+    "file": "assets\\phone\\icons\\home.svg",
+    "sha256": "3cc555f4aeae9b06d862de03b49b6852772d048e24950177c87b4c96dcef4082",
+    "source": "Prinbles_YetAnotherIcons (beta) (9_7_2023)\\svg\\White-Icon\\Home.svg"
+  },
+  {
+    "file": "assets\\phone\\icons\\back.svg",
+    "sha256": "f5103a68e5e6ef0c448465358336ac7dffd3a9aea16dbe22c85a0e51577dcc06",
+    "source": "Prinbles_YetAnotherIcons (beta) (9_7_2023)\\svg\\White-Icon\\MediumArrow-Left.svg"
+  },
+  {
+    "file": "assets\\phone\\smart_screen.png",
+    "sha256": "b6d888053e8c91cfba6650c01c0335b3ac2dc15aa5556c0291c7219675404c5f",
+    "source": "Humble Gift - Smart UI v1.0\\Sprites\\0 - UI Base\\2.png"
+  },
+  {
+    "file": "assets\\phone\\smart_tile.png",
+    "sha256": "022e57c20472b35917bc439eae81cae2944dfdb79535c5d36e3c261ac6812a61",
+    "source": "Humble Gift - Smart UI v1.0\\Sprites\\0 - UI Base\\0.png"
+  },
+  {
+    "file": "assets\\phone\\smart_frame.png",
+    "sha256": "9774b34649cdfa9aadff1303a674e2f8ec5f28f4939ccb6bf59c47acc50dfd69",
+    "source": "Humble Gift - Smart UI v1.0\\Sprites\\1 - Holders\\16.png"
+  },
+  {
+    "file": "assets\\phone\\smart_button.png",
+    "sha256": "f2cfa9c4066df9832bd8b3719d2aedbe950eba9a5dff0a44cd4b968e8cd3913e",
+    "source": "Humble Gift - Smart UI v1.0\\Sprites\\2 - Buttons\\0.png"
+  },
+  {
+    "file": "assets\\phone\\food_sheet.png",
+    "sha256": "0d048d2fd6f3712b47999263e07b6344107e6c331bb9099d8e6080a0fc94cd4e",
+    "source": "food_inventory_sprites_50_pack\\sprite\\48px_studio\\Crusty_Bread_Loaf_nopalette.png"
+  },
+  {
+    "file": "assets/phone/icons/water.png",
+    "generator": "dev/render_inventory_icons.gd",
+    "model": "office/water_cooler_bottle",
+    "sha256": "f2050e0fe536c02054c4267dc635f1d7f8c6ae52290d89a6804ebb58c56f1107",
+    "source": "res://assets/library/office/water_cooler_bottle.glb"
+  },
+  {
+    "file": "assets/phone/icons/aid.png",
+    "generator": "dev/render_inventory_icons.gd",
+    "model": "survival/Bandage",
+    "sha256": "6b67a224a231ab371b3081345779d325d8d516eb6fb26851da02e88dc7f8a80d",
+    "source": "res://assets/library/survival/Bandage.gltf"
+  },
+  {
+    "file": "assets/phone/icons/battery.png",
+    "generator": "dev/render_inventory_icons.gd",
+    "model": "survival/Battery",
+    "sha256": "5ccf5982647a7a94e284c15f0f30ad21a346d77be40a43df1ec85a2c5c011444",
+    "source": "res://assets/library/survival/Battery.gltf"
+  },
+  {
+    "file": "assets/phone/icons/radio.png",
+    "generator": "dev/render_inventory_icons.gd",
+    "model": "horror/radio",
+    "sha256": "06e353c95ee1419bd824963b1adde0042b499fe3bbcc2f30beaa87c5721f4dd3",
+    "source": "res://assets/library/horror/HorrorKit-2.0.glb"
+  },
+  {
+    "file": "assets/phone/icons/key.png",
+    "generator": "dev/render_inventory_icons.gd",
+    "model": "horror/key",
+    "sha256": "859c2063c116393e8ef5413b5779af237241d364f6ac85b0d6e67799226aff39",
+    "source": "res://assets/library/horror/HorrorKit-2.0.glb"
+  },
+  {
+    "file": "assets/phone/icons/parcel.png",
+    "generator": "dev/render_inventory_icons.gd",
+    "model": "home/parcel0",
+    "sha256": "3e26dcf205a4b72d45f041bf5af81bfb91e9b19b52872c4e6f7eb50534e9d0ca",
+    "source": "res://assets/library/home_v087/parcel0/package-0.obj"
+  },
+  {
+    "file": "assets/phone/icons/inventory.png",
+    "generator": "dev/render_inventory_icons.gd",
+    "model": "res://assets/phone/backpack.glb",
+    "sha256": "f69705829c75dd14c5b392669e18ac9a7ca40d0c82b55c83d35052c05c6c3e9c",
+    "source": "res://assets/phone/backpack.glb"
+  },
+  {
+    "file": "assets/phone/icons/dirty_laundry.png",
+    "generator": "dev/render_laundry_icons.gd",
+    "model_node": "basket",
+    "sha256": "152ba184f9cb38486696ee0330e7c9e8ece37ed30d5b0105fa083315d0212f78",
+    "source": "res://assets/library/services/Laundry/Laundry.fbx"
+  },
+  {
+    "file": "assets/phone/icons/clean_laundry.png",
+    "generator": "dev/render_laundry_icons.gd",
+    "model_node": "folded_clothes_003",
+    "sha256": "dfeea8f07e066e7d26c21964d50f7547547451f6c641768a46000e0ef030b849",
+    "source": "res://assets/library/services/Laundry/Laundry.fbx"
+  },
+  {
+    "file": "assets/phone/icons/pets.png",
+    "generator": "dev/render_companion_icons.gd",
+    "sha256": "9f2203f15137a5b4b967b5b7d95abf6036edd056843e01e2177d86013658bcc1",
+    "source": "res://assets/library/neighborhood/dog/DogGlb.glb"
+  },
+  {
+    "file": "assets/phone/icons/spiderbot.png",
+    "generator": "dev/render_spiderbot.gd",
+    "sha256": "e781727825ff73354740addd71bb86ea98282f15c1e0c96e1f7c393da06d1e0b",
+    "source": "res://assets/library/neighborhood/spiderbot/LowPoly_SpiderBot_Rzenn.fbx"
+  }
+]

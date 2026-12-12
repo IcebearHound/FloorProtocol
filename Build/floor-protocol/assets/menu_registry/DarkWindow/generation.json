@@ -1,0 +1,14 @@
+{
+  "tool": "image_gen.imagegen",
+  "date": "2026-10-01",
+  "asset": "Impostor_Shadow.png",
+  "asset_type": "Complete photoreal impostor character cutout, head to shoes",
+  "transparent_background": true,
+  "size": [
+    1024,
+    1536
+  ],
+  "prompt": "Use case: photorealistic-natural. Asset type: complete full-body RGBA character cutout for a realistic psychological horror game, later displayed extremely dimly behind near-black glass. Generate ONE complete adult humanlike impostor, head to shoes, on a genuinely transparent background, portrait 2:3 canvas 1024x1536. The source image must show the WHOLE finished character with visible face, skin, ordinary clothing, both arms and hands, trousers and shoes; NOT just a shadow, silhouette or smoky outline. Photographic realism, believable skin and fabric, like a lifelike practical-effects character photographed for a grounded horror film. Overall human proportions and recognizable ordinary adult anatomy. A gaunt adult visitor in a faded grey button-front shirt and dark work trousers, worn plain shoes, facing viewer with a very slight forward lean. Keep the torso, legs, head size, and most anatomy convincingly normal. Localized unmistakable abnormalities only: the neck is around 35 percent too long with an uncomfortable sideways bend, and ONE raised hand near the upper chest has implausibly long thin fingers, approximately 1.7 times ordinary length, with one finger bent backward at a wrong joint. The other arm hangs naturally. Slight unevenness in the gaze and a subtly rigid, unresponsive facial expression; normal non-glowing eyes and a closed mouth. Both hands fully inside the canvas, all fingertips and shoes uncropped, substantial transparent margins. The figure should be predominantly a real person, with a few wrong anatomical regions visible on a closer look. No cartoon, no drawing, no stylization, no ethereal smoke, no wraith, no skeleton, no stretched monster torso, no giant claws, no giant head, no exaggerated long neck like a giraffe, no mouth grin, no gore or wounds. Soft neutral photographic lighting that shows the entire finished subject and the abnormal regions; deliberately DO NOT hide the character in darkness in the source, since the game shader controls darkness. Muted realistic colors. No window or frame, no room, no bed, no environment, no background or floor, no cast floor shadow, no text, no watermark. Only the complete photoreal impostor cutout and real transparent pixels outside it.",
+  "source_output": "C:/Users/IcebearHound/.codex/generated_images/01a0f588-92fa-7420-971a-4eba4862f0f9/exec-e76c823d-4f3f-474d-b37b-89a60a9ba344.png",
+  "integration": "Original complete generated RGBA retained without pixel modifications as a concept reference. Active window visitor is now a static volumetric indexed human mesh with localized anatomical changes, rendered with real perspective and self-shadowing; this PNG is no longer bound to the glass."
+}

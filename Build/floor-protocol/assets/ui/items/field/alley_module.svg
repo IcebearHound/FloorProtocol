@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Authored insulated line replacement module; connector-side view of its four copper blades. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#acd0cd"/><stop offset=".43" stop-color="#739aab"/><stop offset="1" stop-color="#426a83"/></linearGradient>
+    <linearGradient id="copper" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#e4c194"/><stop offset=".51" stop-color="#bd9569"/><stop offset="1" stop-color="#7e6050"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M13 64l48-29 31 12 7 9-1 22-50 23-31-12Z" fill="#416077"/>
+    <path d="M14 65l35 14 1 22-33-12Z" fill="#567d90"/>
+    <path d="M49 79l50-23-1 22-48 23Z" fill="#405f75"/>
+    <path d="M13 64l48-29 31 12 7 9-50 23Z" fill="url(#blue)"/>
+    <path d="M16 64l45-27 29 11m-74 18 33 14 47-24" fill="none" stroke="#b5d1c9" stroke-width="1.45"/>
+    <path d="M57 77l34-17v15L57 92Z" fill="#273e4a" stroke="#7b9a9d" stroke-width="1.15"/>
+    <path d="M57 84l7-4 9 5v4l-8 5-8-4Zm9-6 7-4 9 5v4l-8 5-8-4Zm9-5 7-4 9 5v4l-8 5-8-4Zm9-4 7-4 9 5v4l-8 5-8-4Z" fill="url(#copper)" stroke-width="1.2"/>
+    <path d="M59 85l6-3m4-3 5-3m4-2 5-3m4-1 5-3" stroke="#f0d8a8" stroke-width="1.1"/>
+    <path d="M21 70l15 6v7l-15-6Z" fill="#a7a99b" stroke-width="1.05"/>
+    <path d="M52 52l15-8 19 7-14 8Z" fill="#7497a0" stroke="none"/>
+  </g>
+</svg>

@@ -1,0 +1,25 @@
+{
+  "catalog": "Library/RESOURCE_CATALOG.json",
+  "files": [
+    {
+      "source": "AssetPack/Object/radio/radio.obj",
+      "file": "radio.obj",
+      "sha256": "7f528948d648a382c0bfa3cfec3a2f314d64b31b604946056021198f40b4c22c"
+    },
+    {
+      "source": "AssetPack/Object/radio/radio.mtl",
+      "file": "radio.mtl",
+      "sha256": "c37ac102ec794a73c470274a16073fe2b5633f0e3778c07a9ab9fca844f95821"
+    },
+    {
+      "source": "AssetPack/Object/radio/radio_hires.png",
+      "file": "radio_hires.png",
+      "sha256": "9b43116412b49c4da2f148f39ca14ba7e76ea887ce5575c7658479144fb6bb41"
+    },
+    {
+      "source": "AssetPack/Object/radio/radio_lores.png",
+      "file": "radio_lores.png",
+      "sha256": "c358c46ca118d4fbe3a66bf8384e9783345b177a3e489dab328c3effe7aaa504"
+    }
+  ]
+}

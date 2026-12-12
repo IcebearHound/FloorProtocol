@@ -1,0 +1,112 @@
+[gd_scene load_steps=12 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_wxem1"]
+resource_name = "steel"
+albedo_color = Color(0.53333336, 0.5686275, 0.5529412, 1)
+metallic = 0.65
+roughness = 0.38
+
+[sub_resource type="BoxMesh" id="BoxMesh_an8wt"]
+size = Vector3(0.44, 0.04, 0.61)
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_behgl"]
+resource_name = "rubber"
+albedo_color = Color(0.1254902, 0.14509805, 0.13725491, 1)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_t71ic"]
+top_radius = 0.049
+bottom_radius = 0.049
+height = 0.034
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_jemov"]
+top_radius = 0.049
+bottom_radius = 0.049
+height = 0.034
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_5xgf0"]
+top_radius = 0.049
+bottom_radius = 0.049
+height = 0.034
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_c7w63"]
+top_radius = 0.049
+bottom_radius = 0.049
+height = 0.034
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_0hwx7"]
+top_radius = 0.015
+bottom_radius = 0.015
+height = 0.75
+radial_segments = 12
+rings = 1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_a4nu5"]
+top_radius = 0.015
+bottom_radius = 0.015
+height = 0.75
+radial_segments = 12
+rings = 1
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6sdoi"]
+resource_name = "black"
+albedo_color = Color(0.14509805, 0.16862746, 0.1764706, 1)
+roughness = 0.85
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_4ghwf"]
+top_radius = 0.021
+bottom_radius = 0.021
+height = 0.38
+radial_segments = 12
+rings = 1
+
+[node name="trolley" type="Node3D"]
+metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
+metadata/units = "metres"
+
+[node name="SteelDeck" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.105, 0)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("BoxMesh_an8wt")
+
+[node name="Wheel-0_17-0_24" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.17, 0.05, -0.24)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("CylinderMesh_t71ic")
+
+[node name="Wheel-0_170_24" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, -0.17, 0.05, 0.24)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("CylinderMesh_jemov")
+
+[node name="Wheel0_17-0_24" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.17, 0.05, -0.24)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("CylinderMesh_5xgf0")
+
+[node name="Wheel0_170_24" type="MeshInstance3D" parent="."]
+transform = Transform3D(-4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 0, 0, 1, 0.17, 0.05, 0.24)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("CylinderMesh_c7w63")
+
+[node name="HandleLeg-0_19" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.19, 0.47500002, 0.27)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_0hwx7")
+
+[node name="HandleLeg0_19" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.19, 0.47500002, 0.27)
+material_override = SubResource("StandardMaterial3D_wxem1")
+mesh = SubResource("CylinderMesh_a4nu5")
+
+[node name="PushGrip" type="MeshInstance3D" parent="."]
+transform = Transform3D(0, 1, 0, -1, 0, 0, 0, 0, 1, 0, 0.85, 0.27)
+material_override = SubResource("StandardMaterial3D_6sdoi")
+mesh = SubResource("CylinderMesh_4ghwf")

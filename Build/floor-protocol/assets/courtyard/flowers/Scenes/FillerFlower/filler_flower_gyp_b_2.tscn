@@ -1,0 +1,41 @@
+[gd_scene load_steps=4 format=4]
+
+[ext_resource type="Material" path="res://assets/courtyard/flowers/Material/Fill_Flowers_Mats.tres" id="1_drajs"]
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_l2nb8"]
+_surfaces = [{
+"aabb": AABB(-0.0109618, -0.00104931, -0.00449021, 0.0202235, 0.0321341, 0.0147404),
+"format": 34359742465,
+"index_count": 54,
+"index_data": PackedByteArray("AwAAAAEAAwACAAAABQAIAAcABwAIAAYABgAIAAQABAAIAAUADAAJAAoADAALAAkADgARABAAEAARAA8ADwARAA0ADQARAA4AFQASABMAFQAUABIAFwAaABkAGQAaABgAGAAaABYAFgAaABcA"),
+"lods": [0.00177884, PackedByteArray("AwAAAAEAAwACAAAABQAGAAcABAAGAAUADAAJAAoADAALAAkAEAAOAA8ADwAOAA0AFQASABMAFQAUABIAGAAZABYAFgAZABcA")],
+"name": "FillerFlower",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 27,
+"vertex_data": PackedByteArray("xfi/OcOIibp7aVq5mIO6uQWJiboUoVo5qfe/OWvQ8DwzaFq5s4S6uWfQ8Dxcolo5Xo6Qu6Bf+zyaIpO7Wo6Qu6Bf+zx8Aoo7BmCSO6Bf+zyaIpO7CWCSO6Bf+zx9Aoo7hnWus5LG8DxUlXSzfhAvOgwBTjwvKKK5VSjJNyD+SDwRInW5qhavuwgj2Dy7dY87kS/Eu5Gh1Twu75E7HpkzvC78yzwxzKw7J32lu+im1Dy2iB88hwzvu2/i6DyOZdu5xV21uieN8TzkjoQ7HKi5u4DW1jxIxZA7uDGBNjmOgjyFcJe5whMUuuPuhDwtYNC5tMiiO1eC5Dxl4Lk77iWQOwDj5jxqUbY7VTpEOoal/jwqwqk7HmJdO8f/4Dxc8Cc8qVLZO+4U+TzQedc6N74XPC9v2zwD/ds7aE+ZOwit5Tw/Hrg7")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_p4ram"]
+resource_name = "FlowerArrangementPack_Plane200"
+_surfaces = [{
+"aabb": AABB(-0.0109618, -0.00104931, -0.00449021, 0.0202235, 0.0321341, 0.0147404),
+"attribute_data": PackedByteArray("AACAP0BvYD0AAIA/gMVtPc84Tz9Ab2A9zzhPP2DFbT2a7QU/gDW0PJrtBT/I4co9pA4aP4A1tDykDho/wOHKPfftDz+w+3w9+O0PP5D7fD347Q8/oPt8PfjtDz/A+3w9AACAP0BvYD0AAIA/gMVtPc84Tz9Ab2A9zzhPP2DFbT2a7QU/gDW0PJrtBT/I4co9pA4aP4A1tDykDho/wOHKPfftDz+w+3w9+O0PP5D7fD347Q8/oPt8PfjtDz/A+3w9AACAP0BvYD0AAIA/gMVtPc84Tz9Ab2A9zzhPP2DFbT2a7QU/gDW0PJrtBT/I4co9pA4aP4A1tDykDho/wOHKPfftDz+w+3w9+O0PP5D7fD347Q8/oPt8PfjtDz/A+3w9AACAP0BvYD0AAIA/QG9gPQAAgD+AxW09zzhPP0BvYD3POE8/YMVtPc84Tz9gxW09AACAP0BvYD0AAIA/gMVtPc84Tz9Ab2A9zzhPP2DFbT2kDho/wOHKPQAAgD9Ab2A9AACAP4DFbT3POE8/QG9gPc84Tz9gxW09mu0FP4A1tDya7QU/yOHKPaQOGj+ANbQ8pA4aP8Dhyj2kDho/wOHKPQ=="),
+"format": 34359742487,
+"index_count": 54,
+"index_data": PackedByteArray("AwAAAAEAAwACAAAABQAKAAcABwAJAAYABgAIAAQABAALAAUADwAMAA0ADwAOAAwAEQAWABMAEwAVABIAEgAUABAAEAAXABEAGwAYABkAGwAaABgAHQAiAB8AHwAhAB4AHgAgABwAHAAjAB0A"),
+"lods": [0.00177884, PackedByteArray("KAAkACYAKQAnACUABQAGAAcABAAGAAUALQAqACsALQAsACoALgARABIAEgARABAAMgAvADAAMgAxAC8ANQA2ADMAMwA3ADQA")],
+"material": ExtResource("1_drajs"),
+"name": "FillerFlower",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 56,
+"vertex_data": PackedByteArray("xfi/OcOIibp7aVq5mIO6uQWJiboUoVo5qfe/OWvQ8DwzaFq5s4S6uWfQ8Dxcolo5Xo6Qu6Bf+zyaIpO7Wo6Qu6Bf+zx8Aoo7BmCSO6Bf+zyaIpO7CWCSO6Bf+zx9Aoo7hnWus5LG8DxUlXSzhnWus5LG8DxUlXSzhnWus5LG8DxUlXSzhnWus5LG8DxUlXSzfhAvOgwBTjwvKKK5VSjJNyD+SDwRInW5qhavuwgj2Dy7dY87kS/Eu5Gh1Twu75E7HpkzvC78yzwxzKw7J32lu+im1Dy2iB88hwzvu2/i6DyOZdu5xV21uieN8TzkjoQ7HKi5u4DW1jxIxZA7HKi5u4DW1jxIxZA7HKi5u4DW1jxIxZA7HKi5u4DW1jxIxZA7uDGBNjmOgjyFcJe5whMUuuPuhDwtYNC5tMiiO1eC5Dxl4Lk77iWQOwDj5jxqUbY7VTpEOoal/jwqwqk7HmJdO8f/4Dxc8Cc8qVLZO+4U+TzQedc6N74XPC9v2zwD/ds7aE+ZOwit5Tw/Hrg7aE+ZOwit5Tw/Hrg7aE+ZOwit5Tw/Hrg7aE+ZOwit5Tw/Hrg7xfi/OcOIibp7aVq5xfi/OcOIibp7aVq5mIO6uQWJiboUoVo5qfe/OWvQ8DwzaFq5s4S6uWfQ8Dxcolo5s4S6uWfQ8Dxcolo5fhAvOgwBTjwvKKK5VSjJNyD+SDwRInW5qhavuwgj2Dy7dY87kS/Eu5Gh1Twu75E7xV21uieN8TzkjoQ7uDGBNjmOgjyFcJe5whMUuuPuhDwtYNC5tMiiO1eC5Dxl4Lk77iWQOwDj5jxqUbY7VTpEOoal/jwqwqk7HmJdO8f/4Dxc8Cc8qVLZO+4U+TzQedc6N74XPC9v2zwD/ds7N74XPC9v2zwD/ds7FJOgJQ4W25rPkOcksxU2mCSyH50PmLiXway+neGVA5gNUEjxCPVHzv9qu+yc7CDKQrIO7hvkJbb7mJromec9tLKZhv18/JG+spmG/dv2e7+ymYb9fPyRvrKZhv2j+3K6J5ARMMTodo8GjaktHOnukCFp+G9jp8WPn2WebkqnR4/1QS2pP8r6+mBT9KyYw3P27ESFvJHYyu8zWabAStfW7qtL2LIyzd/zq0vYsgHMPfKrS9iyMs3f86tL2LKmzt/1jW7qMqQbDoxnay01QhytisiQ7HSlXBSPwIzOdvFb9Y+2n4u+tvOwoy6kua/v74OjPa9XumzmL5vvsWKsqO/RmiiqCLTG7ameKKoItMrwTZ4oqgi0xu2pniiqCLQW6/ye253PQw4W25rrstloDhbbmoyd0kWzFTaYgrvDhQ+YuJcLq2Jl4ZUDmFu3Y4vhlQOYa4GHRMTodo/Khno6HOnukIhvtF9jp8WPa3RiVEqnR48iVHW4StfW7sR9D0ekGw6MdYoaTEIcrYoXiftmpVwUj5iB2VbxW/WP+KmPrrbzsKNUqxyq7++DozGsi7Js5i+bEK/jq6jv0ZoKspWeqO/Rmg==")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_l2nb8")
+
+[node name="Filler_Flower_Gyp_B_2" type="MeshInstance3D"]
+mesh = SubResource("ArrayMesh_p4ram")
+skeleton = NodePath("")

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Indexed EMF detector: tapered black case and row of five neutral meter lenses. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="shell" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#9fae9c"/><stop offset=".49" stop-color="#738882"/><stop offset="1" stop-color="#425d60"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M17 50l30-30 31-3 16 17 1 17-32 46-21 5-17-13Z" fill="#354e52"/>
+    <path d="M17 50l30-30 31-3 16 17-1 11-31 46-20 6-18-13Z" fill="url(#shell)"/>
+    <path d="M17 50l30-30 31-3 16 17-33 34-36 1Z" fill="#687c76"/>
+    <path d="M19 50l30-28 28-3 15 16m-65 48 15 11 18-5 28-43" fill="none" stroke="#b6c3ae" stroke-width="1.45"/>
+    <path d="M27 51l25-24 21-4 11 11-26 29-26 2Z" fill="#c5ccad" stroke="#465e60" stroke-width="1.15"/>
+    <path d="M32 52l9-6 15 13-4 4-17 0Zm10-7 6-7 15 13-5 6Zm7-8 6-6 15 12-6 7Zm8-7 6-4 14 11-6 5Zm8-5 7-2 9 10-3 3Z" fill="#98a988" stroke="none"/>
+    <g stroke="#334b4a" stroke-width="1.2">
+      <ellipse cx="35" cy="49" rx="3.35" ry="2.9" fill="#567f72"/>
+      <ellipse cx="43" cy="42" rx="3.35" ry="2.9" fill="#729080"/>
+      <ellipse cx="50" cy="34" rx="3.35" ry="2.9" fill="#b9a86c"/>
+      <ellipse cx="59" cy="29" rx="3.35" ry="2.9" fill="#bc8b67"/>
+      <ellipse cx="69" cy="26" rx="3.35" ry="2.9" fill="#a96a59"/>
+    </g>
+    <path d="M32 75l9-6 17 8-8 9-11 2Z" fill="#4d6564" stroke="#69827c" stroke-width="1.1"/>
+    <path d="M40 76l7 3-2 4" fill="none" stroke="#a4b7a4" stroke-width="1.3"/>
+  </g>
+</svg>

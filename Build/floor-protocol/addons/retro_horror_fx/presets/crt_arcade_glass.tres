@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="RetroCRTFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_crt_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Arcade Glass"
+description = "Bright, colorful curved glass with a visible RGB phosphor mask."
+quality = 2
+intensity = 0.92
+curvature = 0.105
+scanline_amount = 0.38
+scanline_density = 540.0
+mask_amount = 0.42
+chromatic_aberration = 0.0016
+flicker_amount = 0.018
+vignette_amount = 0.42

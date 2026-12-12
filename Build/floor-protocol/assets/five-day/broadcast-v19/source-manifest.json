@@ -1,0 +1,786 @@
+{
+  "style": "v19 / rhythm only; original broadcast intonation and voice",
+  "config": {
+    "preview": true,
+    "notice": "槐防 005 号",
+    "update_notice": "槐防 006 号",
+    "channel": "应急广播第一频道",
+    "batch": "一",
+    "recognition": "青灯，七号",
+    "update_time": "零时十分",
+    "voice": "zh-CN-YunyangNeural",
+    "rate": "-8%",
+    "pitch": "-3Hz",
+    "width": 960,
+    "height": 720,
+    "fps": 24
+  },
+  "clips": {
+    "main": {
+      "duration": 191.83333333333334,
+      "shots": [
+        {
+          "scene": 0,
+          "start": 0,
+          "end": 13.988,
+          "voice_start": 6.0,
+          "voice_end": 12.888000000000002,
+          "text": "这里是国家应急广播。槐荫片区居民请注意，现播送紧急通告。"
+        },
+        {
+          "scene": 1,
+          "start": 13.988,
+          "end": 32.536,
+          "voice_start": 13.988,
+          "voice_end": 31.436,
+          "text": "近日，多地接报居民遭类人生物袭击。此类生物暂称异常拟态生物，俗称‘伪人’，能够模仿人的相貌和声音。有关部门正在调查，救援部队已开始部署。请居民注意以下事项。"
+        },
+        {
+          "scene": 2,
+          "start": 32.536,
+          "end": 47.484,
+          "voice_start": 32.536,
+          "voice_end": 46.384,
+          "text": "有人敲门，先问是谁、来做什么。即使看见熟人，听见熟人的声音，也请暂缓开门。维修、送货等上门服务，应先查明是否事先约定。"
+        },
+        {
+          "scene": 3,
+          "start": 47.483999999999995,
+          "end": 60.656,
+          "voice_start": 47.483999999999995,
+          "voice_end": 59.556,
+          "text": "可向社区或来人所在单位电话查询。请拨打您原先保存的号码。对方临时给的号码，不要拨；对方已经接通的电话，不要接。"
+        },
+        {
+          "scene": 4,
+          "start": 60.65599999999999,
+          "end": 74.40399999999998,
+          "voice_start": 60.65599999999999,
+          "voice_end": 73.30399999999999,
+          "text": "送来的物品，要与订单核对；上门办事，要核对时间和地址。同行的人即使互相作证，也应另行查问。查不清楚，请勿开门。"
+        },
+        {
+          "scene": 5,
+          "start": 74.404,
+          "end": 89.472,
+          "voice_start": 74.404,
+          "voice_end": 88.372,
+          "text": "受伤、神情惊慌、说话迟缓的人员，也可能是遇险居民。请勿自行认定其为伪人，更不要围堵、殴打。发现疑情，请向当地值班部门报告。"
+        },
+        {
+          "scene": 6,
+          "start": 89.472,
+          "end": 103.72399999999999,
+          "voice_start": 89.472,
+          "voice_end": 102.624,
+          "text": "发现门外有可疑人员，请留在室内，不要开门争辩。锁好前后门，检查窗户、车库及检修口。屋内通道不要堆放杂物，以备转移。"
+        },
+        {
+          "scene": 7,
+          "start": 103.72399999999999,
+          "end": 120.27999999999999,
+          "voice_start": 103.72399999999999,
+          "voice_end": 119.17999999999999,
+          "text": "家中请备好水、方便食用的食品、手电和医疗用品。收音机应另备电池。使用监控的住户，请留意画面上的时间；画面不动时，应检查是否已经断电。"
+        },
+        {
+          "scene": 8,
+          "start": 120.27999999999999,
+          "end": 135.132,
+          "voice_start": 120.27999999999999,
+          "voice_end": 134.032,
+          "text": "有人受伤，请先转移到安全处，联系医护人员，记下受伤时间。感染情况尚在调查，请勿遗弃伤员。撤离时，请将伤情一并告知接应人员。"
+        },
+        {
+          "scene": 9,
+          "start": 135.132,
+          "end": 154.616,
+          "voice_start": 135.132,
+          "voice_end": 153.51600000000002,
+          "text": "救援部队计划于明日凌晨零时三十分，在槐荫地铁站接应居民，乘列车前往 SAFE-07 安全区。请提前收拾随身物品，留意本频道通知。正式开始撤离前，还将播报批次和集合地点。"
+        },
+        {
+          "scene": 10,
+          "start": 154.616,
+          "end": 172.06,
+          "voice_start": 154.616,
+          "voice_end": 170.96,
+          "text": "请按最新通知核对通告编号、撤离批次及接应地点。到站后，先在核验区接受检查。确认列车和目的地后，再依次上车。未检查的人员，不得直接进入站台。"
+        },
+        {
+          "scene": 11,
+          "start": 172.06,
+          "end": 191.83333333333334,
+          "voice_start": 172.06,
+          "voice_end": 186.268,
+          "text": "如有人要求您关闭通信设备、免检登车，或临时跟他前往别处，请先向本频道公布的值班部门查询。撤离通知发布前，请关好门窗，继续收听广播。"
+        }
+      ],
+      "cues": [
+        [
+          6.1,
+          8.581521599999999,
+          "这里是国家应急广播。"
+        ],
+        [
+          8.581521599999999,
+          12.834238900000003,
+          "槐荫片区居民请注意，现播送紧急通告。"
+        ],
+        [
+          14.087999999999997,
+          17.968978099999998,
+          "近日，多地接报居民遭类人生物袭击。"
+        ],
+        [
+          17.968978099999998,
+          24.422782299999998,
+          "此类生物暂称异常拟态生物，俗称‘伪人’，能够模仿人的相貌和声音。"
+        ],
+        [
+          24.4227824,
+          28.7434344,
+          "有关部门正在调查，救援部队已开始部署。"
+        ],
+        [
+          28.7434345,
+          31.379304,
+          "请居民注意以下事项。"
+        ],
+        [
+          32.636,
+          36.0821955,
+          "有人敲门，先问是谁、来做什么。"
+        ],
+        [
+          36.0821955,
+          41.0550214,
+          "即使看见熟人，听见熟人的声音，也请暂缓开门。"
+        ],
+        [
+          41.055021499999995,
+          46.3267605,
+          "维修、送货等上门服务，应先查明是否事先约定。"
+        ],
+        [
+          47.583999999999996,
+          51.19323899999999,
+          "可向社区或来人所在单位电话查询。"
+        ],
+        [
+          51.19323899999999,
+          53.8562824,
+          "请拨打您原先保存的号码。"
+        ],
+        [
+          53.8562824,
+          59.4948692,
+          "对方临时给的号码，不要拨；对方已经接通的电话，不要接。"
+        ],
+        [
+          60.75599999999999,
+          66.60708679999999,
+          "送来的物品，要与订单核对；上门办事，要核对时间和地址。"
+        ],
+        [
+          66.60708679999999,
+          70.77828229999999,
+          "同行的人即使互相作证，也应另行查问。"
+        ],
+        [
+          70.7782824,
+          73.25110839999999,
+          "查不清楚，请勿开门。"
+        ],
+        [
+          74.50399999999999,
+          80.1512825,
+          "受伤、神情惊慌、说话迟缓的人员，也可能是遇险居民。"
+        ],
+        [
+          80.1512825,
+          84.6757389,
+          "请勿自行认定其为伪人，更不要围堵、殴打。"
+        ],
+        [
+          84.6757389,
+          88.31704309999999,
+          "发现疑情，请向当地值班部门报告。"
+        ],
+        [
+          89.57199999999999,
+          94.3904781,
+          "发现门外有可疑人员，请留在室内，不要开门争辩。"
+        ],
+        [
+          94.3904781,
+          98.9013475,
+          "锁好前后门，检查窗户、车库及检修口。"
+        ],
+        [
+          98.9013476,
+          102.5823257,
+          "屋内通道不要堆放杂物，以备转移。"
+        ],
+        [
+          103.82399999999998,
+          109.26747809999999,
+          "家中请备好水、方便食用的食品、手电和医疗用品。"
+        ],
+        [
+          109.26747809999999,
+          111.74030409999999,
+          "收音机应另备电池。"
+        ],
+        [
+          111.74030419999998,
+          119.11802139999999,
+          "使用监控的住户，请留意画面上的时间；画面不动时，应检查是否已经断电。"
+        ],
+        [
+          120.37999999999998,
+          126.32619549999998,
+          "有人受伤，请先转移到安全处，联系医护人员，记下受伤时间。"
+        ],
+        [
+          126.32619549999998,
+          129.95391279999998,
+          "感染情况尚在调查，请勿遗弃伤员。"
+        ],
+        [
+          129.95391279999998,
+          133.9620649,
+          "撤离时，请将伤情一并告知接应人员。"
+        ],
+        [
+          135.232,
+          144.3439563,
+          "救援部队计划于明日凌晨零时三十分，在槐荫地铁站接应居民，乘列车前往 SAFE-07 安全区。"
+        ],
+        [
+          144.3439563,
+          148.5287388,
+          "请提前收拾随身物品，留意本频道通知。"
+        ],
+        [
+          148.5287388,
+          153.4472169,
+          "正式开始撤离前，还将播报批次和集合地点。"
+        ],
+        [
+          154.716,
+          160.2817607,
+          "请按最新通知核对通告编号、撤离批次及接应地点。"
+        ],
+        [
+          160.2817607,
+          163.6105649,
+          "到站后，先在核验区接受检查。"
+        ],
+        [
+          163.610565,
+          167.25186920000002,
+          "确认列车和目的地后，再依次上车。"
+        ],
+        [
+          167.2518693,
+          170.9192605,
+          "未检查的人员，不得直接进入站台。"
+        ],
+        [
+          172.16,
+          181.4214128,
+          "如有人要求您关闭通信设备、免检登车，或临时跟他前往别处，请先向本频道公布的值班部门查询。"
+        ],
+        [
+          181.4214128,
+          186.2176083,
+          "撤离通知发布前，请关好门窗，继续收听广播。"
+        ]
+      ],
+      "peak_dbfs": -3.4961511479802523,
+      "rms_dbfs": -28.98997006362074,
+      "alert_events": [
+        {
+          "start": 0.25,
+          "end": 5.2,
+          "type": "opening-warning",
+          "voice_starts": 6.0
+        },
+        {
+          "start": 134.262,
+          "end": 134.782,
+          "type": "evacuation-notice",
+          "voice_starts": 135.132
+        }
+      ],
+      "original_duration": 191.268,
+      "subtitle_tail_extension": 0.5653333333333421
+    },
+    "night": {
+      "duration": 24.2,
+      "shots": [
+        {
+          "scene": 0,
+          "start": 0,
+          "end": 24.2,
+          "voice_start": 0.45,
+          "voice_end": 18.762,
+          "text": "槐荫片区居民请注意，撤离提前开始。请立即进入地下通道，前往二号站台。本批人员免检，请直接登车。为防止信号干扰，请关闭其他通信设备。列车即将发车，请抓紧时间。"
+        }
+      ],
+      "cues": [
+        [
+          0.55,
+          4.470652100000001,
+          "槐荫片区居民请注意，撤离提前开始。"
+        ],
+        [
+          4.470652100000001,
+          8.2489129,
+          "请立即进入地下通道，前往二号站台。"
+        ],
+        [
+          8.2489129,
+          11.3874997,
+          "本批人员免检，请直接登车。"
+        ],
+        [
+          11.387499799999999,
+          15.5043475,
+          "为防止信号干扰，请关闭其他通信设备。"
+        ],
+        [
+          15.5043475,
+          18.7108691,
+          "列车即将发车，请抓紧时间。"
+        ]
+      ],
+      "peak_dbfs": -3.4783298703862267,
+      "rms_dbfs": -27.1290927797558,
+      "alert_events": [],
+      "original_duration": 20.262,
+      "subtitle_tail_extension": 3.937999999999999
+    },
+    "correction": {
+      "duration": 30.833333333333332,
+      "shots": [
+        {
+          "scene": 0,
+          "start": 0,
+          "end": 30.833333333333332,
+          "voice_start": 1.5999999999999999,
+          "voice_end": 25.336,
+          "text": "现在是零时十分。槐荫片区紧急通知，通告编号槐防 006 号。由于站外出现大量伪人，原定零时三十分的撤离推迟至今天早晨六时。目前车站尚未开放，请不要前往。已经离开住处的居民，请就近避险。重复，车站尚未开放。"
+        }
+      ],
+      "cues": [
+        [
+          1.7,
+          3.8146738,
+          "现在是零时十分。"
+        ],
+        [
+          3.8146738,
+          8.6788041,
+          "槐荫片区紧急通知，通告编号槐防 006 号。"
+        ],
+        [
+          8.6788042,
+          15.6217388,
+          "由于站外出现大量伪人，原定零时三十分的撤离推迟至今天早晨六时。"
+        ],
+        [
+          15.6217388,
+          18.8418474,
+          "目前车站尚未开放，请不要前往。"
+        ],
+        [
+          18.841847499999997,
+          22.632608299999998,
+          "已经离开住处的居民，请就近避险。"
+        ],
+        [
+          22.632608299999998,
+          25.2684778,
+          "重复，车站尚未开放。"
+        ]
+      ],
+      "peak_dbfs": -3.48584995028561,
+      "rms_dbfs": -28.733824859343166,
+      "alert_events": [
+        {
+          "start": 0.07,
+          "end": 0.59,
+          "type": "official-update",
+          "voice_starts": 1.5999999999999999
+        }
+      ],
+      "original_duration": 26.836,
+      "subtitle_tail_extension": 3.9973333333333336
+    },
+    "morning": {
+      "duration": 39.56666666666667,
+      "shots": [
+        {
+          "scene": 0,
+          "start": 0,
+          "end": 39.56666666666667,
+          "voice_start": 1.5999999999999999,
+          "voice_end": 33.976,
+          "text": "这里是国家应急广播。槐荫片区居民请注意，第一批撤离现在开始。请前往槐荫站维护通道外的核验区。接应人员已到位，现场以黄线为界。请先在线后等候，核对批次和接应地点。本次识别信息是青灯，七号。检查完毕后，请确认列车开往 SAFE-07，再上车。有伤员的，请带好伤情记录，到场后告知医护人员。"
+        }
+      ],
+      "cues": [
+        [
+          1.7,
+          4.1815216,
+          "这里是国家应急广播。"
+        ],
+        [
+          4.1815216,
+          8.5418476,
+          "槐荫片区居民请注意，第一批撤离现在开始。"
+        ],
+        [
+          8.5418477,
+          11.994021499999999,
+          "请前往槐荫站维护通道外的核验区。"
+        ],
+        [
+          11.994021499999999,
+          15.9206518,
+          "接应人员已到位，现场以黄线为界。"
+        ],
+        [
+          15.9206519,
+          20.0782605,
+          "请先在线后等候，核对批次和接应地点。"
+        ],
+        [
+          20.0782605,
+          23.5429343,
+          "本次识别信息是青灯，七号。"
+        ],
+        [
+          23.5429343,
+          28.692390699999997,
+          "检查完毕后，请确认列车开往 SAFE-07，再上车。"
+        ],
+        [
+          28.6923908,
+          33.9233689,
+          "有伤员的，请带好伤情记录，到场后告知医护人员。"
+        ]
+      ],
+      "peak_dbfs": -3.4771430842884996,
+      "rms_dbfs": -28.065079673714592,
+      "alert_events": [
+        {
+          "start": 0.07,
+          "end": 0.59,
+          "type": "official-update",
+          "voice_starts": 1.5999999999999999
+        }
+      ],
+      "original_duration": 35.476,
+      "subtitle_tail_extension": 4.090666666666671
+    }
+  },
+  "formats": {
+    "widescreen": [
+      1280,
+      720,
+      30
+    ],
+    "tv": [
+      960,
+      720,
+      30
+    ]
+  },
+  "fonts": {
+    "chinese": "Noto Sans SC",
+    "subtitles": "Noto Sans CJK SC Regular",
+    "latin_heading": "Oswald",
+    "numbers": "IBM Plex Mono",
+    "license": "SIL OFL 1.1"
+  },
+  "animation": {
+    "fps": 30,
+    "icon_motion_fps": 30,
+    "text_protection": true,
+    "supersampling": 2,
+    "effect_gain_range": [
+      0.762,
+      0.984
+    ]
+  },
+  "opening_revision": "Actual notice title and one English EAS expansion from the first frame; no geometric test card.",
+  "references": [
+    {
+      "file": "EAS.mp4",
+      "role": "black-field centered symbols, opening EAS alert, short rules"
+    },
+    {
+      "file": "Happy Child.mp4",
+      "role": "round-head, connected shoulders, slim straight limbs, chromatic VHS edges"
+    },
+    {
+      "file": "夜间安全教育.mp4",
+      "role": "same silhouette language, subtle double image, tracking lines"
+    },
+    {
+      "file": "人类.mp4",
+      "role": "Human pictogram proportions, connected rounded limbs, analog teaching-film rhythm, fine VHS grain and sparse horizontal tracking flecks. Twelve video frames inspected; attached stills guide the human silhouette language."
+    }
+  ],
+  "character_art": "Original deterministic vector silhouette geometry, drawn at 2×. No reference footage or watermark copied.",
+  "prior_reference_file": "C:\\Users\\IcebearHound\\Downloads\\1176372250-1-192.mp4",
+  "reference_files": [
+    "E:\\GameDevelop\\Video\\Reference\\EAS.mp4",
+    "E:\\GameDevelop\\Video\\Reference\\Happy Child.mp4",
+    "E:\\GameDevelop\\Video\\Reference\\夜间安全教育.mp4",
+    "C:/Users/IcebearHound/Downloads/人类.mp4"
+  ],
+  "output_format": {
+    "width": 1280,
+    "height": 720,
+    "fps": 30,
+    "tv_width": 960,
+    "tv_height": 720,
+    "audio_channels": 1,
+    "video_codec": "H.264",
+    "audio_codec": "AAC"
+  },
+  "font": {
+    "file": "汇文明朝体.otf",
+    "family": "Huiwen-mincho",
+    "source": "E:\\GameDevelop\\Library\\Fonts\\汇文明朝体.otf",
+    "sha256": "1ea5d0450c0d034c3e4077f2b533d74fbd1bf1f14d938477389338e64d3d8d9c",
+    "license": "Embedded copyright name entry: Public Domain. No separate license file supplied."
+  },
+  "text_revision": "No summary slogans. Original narration captions continue scrolling off-screen left.",
+  "english_labels": {
+    "main": {
+      "0": "EMERGENCY ALERT SYSTEM"
+    },
+    "correction": "EVACUATION UPDATE",
+    "morning": "EVACUATION BEGINS"
+  },
+  "horror_revision": {
+    "opening_English_px": 44,
+    "visuals": [
+      "full-screen hard flashes including burned captions",
+      "rounded human instruction symbols",
+      "VHS grain and short tracking flecks",
+      "five brief contextual intrusions including one indoor window figure"
+    ],
+    "transitions": "Hard cuts, binary reveals. No fade-in or fade-out.",
+    "audio": "Only the first scene-1 sentence corrected; all other PCM samples unchanged."
+  },
+  "anomalous_humanoids": {
+    "main_scenes": [
+      1,
+      2,
+      6,
+      7,
+      9
+    ],
+    "supplements": [
+      "night"
+    ],
+    "anatomy": "Six distinct human abnormalities, including a change to the two existing right-hand people; opening remains empty.",
+    "events": [
+      {
+        "kind": "main",
+        "scene": 1,
+        "start_frame": 490,
+        "end_frame": 556,
+        "x": 799,
+        "y": 469,
+        "scale": 1.13,
+        "clip": [
+          735,
+          180,
+          885,
+          478
+        ],
+        "alpha": 1.0,
+        "label": "right person in first human scene",
+        "anomaly": "flicker then abnormal smile"
+      },
+      {
+        "kind": "main",
+        "scene": 2,
+        "start_frame": 413,
+        "end_frame": 448,
+        "x": 880,
+        "y": 473,
+        "scale": 1.12,
+        "clip": [
+          787,
+          183,
+          1012,
+          484
+        ],
+        "alpha": 0.7,
+        "label": "closed door seam",
+        "anomaly": "outside visitor with displaced head"
+      },
+      {
+        "kind": "main",
+        "scene": 6,
+        "start_frame": 365,
+        "end_frame": 377,
+        "x": 722,
+        "y": 411,
+        "scale": 0.26,
+        "clip": [
+          704,
+          344,
+          739,
+          414
+        ],
+        "alpha": 0.78,
+        "label": "one human inside the house window",
+        "anomaly": "head only at the window"
+      },
+      {
+        "kind": "main",
+        "scene": 7,
+        "start_frame": 369,
+        "end_frame": 383,
+        "x": 646,
+        "y": 417,
+        "scale": 0.5,
+        "clip": [
+          609,
+          276,
+          684,
+          421
+        ],
+        "alpha": 0.78,
+        "label": "surveillance screen",
+        "anomaly": "inverted surveillance image"
+      },
+      {
+        "kind": "main",
+        "scene": 9,
+        "start_frame": 376,
+        "end_frame": 385,
+        "x": 959,
+        "y": 330,
+        "scale": 0.55,
+        "clip": [
+          916,
+          263,
+          1004,
+          334
+        ],
+        "alpha": 0.75,
+        "label": "train window",
+        "anomaly": "large face against train glass"
+      },
+      {
+        "kind": "night",
+        "scene": 0,
+        "start_frame": 341,
+        "end_frame": 349,
+        "x": 978,
+        "y": 409,
+        "scale": 0.32,
+        "clip": [
+          951,
+          323,
+          1003,
+          412
+        ],
+        "alpha": 0.63,
+        "label": "far edge of disturbed signal",
+        "anomaly": "alternating signal positions"
+      }
+    ],
+    "total_seconds": 4.800000000000001,
+    "opening": "No mimic anywhere in the entire opening shot or first five seconds of any clip.",
+    "outside_windows": "No persistent hidden silhouettes; normal compositions restored immediately.",
+    "count": 6
+  },
+  "room_revision": {
+    "count": 1,
+    "main_scene": 6,
+    "location": "inside the right house window",
+    "seconds": 0.4,
+    "appearance": "head only; no shoulders or body"
+  },
+  "typography_revision": {
+    "font": "Huiwen-mincho",
+    "decoration": "thin dark keyline, subtle red/blue print offsets, restrained soft glow",
+    "summary_slogans": "removed including English equivalents",
+    "ticker": "Full sentences continue moving until completely off-screen left; later speech enters from the right only at onset; shared motion maintains at least 120 px separation.",
+    "default_video": "*_subtitled.mp4",
+    "timing_quantization": "30 fps; start and clear on the first frame at or after original sentence boundary"
+  },
+  "voice_revision": {
+    "sentence": "近日，多地接报居民遭类人生物袭击。",
+    "phrase": "遭类人生物袭击",
+    "word": "类人生物",
+    "mode": "duration-only PSOLA with untouched original pitch tier and no gain processing",
+    "source_voice": "zh-CN-YunyangNeural",
+    "baseline": "E:\\GameDevelop\\Build\\broadcast-video-v17",
+    "replacement_samples": [
+      389712,
+      431255
+    ],
+    "sentence_samples": [
+      338112,
+      431255
+    ],
+    "source_end_sample": 429112,
+    "global_start": 16.238,
+    "global_end": 17.968958333333333,
+    "term_start": 16.51436714370183,
+    "term_end": 17.424034149894588,
+    "pause_seconds": 0,
+    "inserted_pause_samples": 0,
+    "takes": 1,
+    "reference_text_confirmed_by_user": true,
+    "reference_used_for_timing_only": true,
+    "reference_pitch_used": false,
+    "original_pitch_tier_unchanged": true,
+    "pitch_shift_semitones": 0,
+    "gain_processing": false,
+    "equalization_added": false,
+    "reference_audio_mixed": false,
+    "voice_cloning_used": false,
+    "source_sample_sha256": "455e621fe8671b810f439e7f92e1cb6faea7ce5190aafea7f2bf29607ca0b841",
+    "output_phrase_s": 1.7309583333333334,
+    "speed_smoothing_ms": 30,
+    "duration_factor_range": [
+      0.6606580058063884,
+      1.8295290797077755
+    ],
+    "internal_weak_consonants_with_stretch_limited": [
+      [
+        0.43604166666666666,
+        0.47820833333333335
+      ]
+    ],
+    "other_samples_preserved": true,
+    "video_streams_copied": true
+  },
+  "injury_revision": {
+    "main_scenes": [
+      5,
+      8
+    ],
+    "blood": "small shoulder, chest and forearm stains; no graphic injury detail"
+  },
+  "channel_card_revision": {
+    "removed": "（样例）",
+    "notice": "槐防 005 号",
+    "channel": "应急广播第一频道",
+    "first_frame": 5456,
+    "scope": "main closing broadcast-channel card"
+  }
+}

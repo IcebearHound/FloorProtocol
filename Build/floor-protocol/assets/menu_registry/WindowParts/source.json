@@ -1,0 +1,49 @@
+{
+  "authoring": "Export-MenuWindowParts.py / Blender 4.5.9",
+  "head_source": "WindowVisitor/WindowVisitor.obj derived from indexed Character_Male_34.fbx",
+  "head_source_sha256": "caabfeb20eb28b2284a87f51e05de6f223c0f8bb346a40cc3675986d40f3a321",
+  "head_changes": "Isolated real facial topology and UVs; enlarged uneven skull, dropped jaw, physical mismatched recessed eyes and mouth. Closed neck cut; subdivided curved anatomy.",
+  "foot_source": "Project-authored continuous watertight six-toed bare-foot sculpt.",
+  "foot_changes": "Continuous heel-to-ball plantar contour with a concave medial arch; broad big toe, descending short toes, overlong second toe and hooked extra sixth toe. No ankle, leg or stacked pads; physical skin creases and closed smooth geometry.",
+  "runtime": "One 3D fragment per randomly selected flash event; neutral monochrome skin and actual side light/shadow; no 2D character texture, billboard, room or bed.",
+  "meshes": [
+    {
+      "file": "WindowHead.obj",
+      "triangles": 3914,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "blender_bounds": [
+        [
+          -0.5577194690704346,
+          -0.3699711561203003,
+          -0.5657163858413696
+        ],
+        [
+          0.3090495467185974,
+          0.31248095631599426,
+          0.6604644656181335
+        ]
+      ],
+      "sha256": "26cd91984deff2d38495edc34f894b286e0e0c09f897cd49c63e486023d528e7"
+    },
+    {
+      "file": "WindowFoot.obj",
+      "triangles": 33500,
+      "boundary_edges": 0,
+      "nonmanifold_edges": 0,
+      "blender_bounds": [
+        [
+          -0.5984816551208496,
+          -0.25493234395980835,
+          -0.7870240211486816
+        ],
+        [
+          0.48266810178756714,
+          0.24409963190555573,
+          0.8915326595306396
+        ]
+      ],
+      "sha256": "aa60817132488e287653ed0a5fce584758b94c6f409183bd63dc9703ee4d5e8c"
+    }
+  ]
+}

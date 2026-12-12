@@ -1,0 +1,20 @@
+[gd_resource type="Resource" script_class="RetroSecurityCameraFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_security_camera_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Lost Signal"
+description = "An unstable camera connection with aggressive tearing and snow."
+quality = 1
+intensity = 1.0
+monochrome_amount = 1.0
+tint_mode = 0
+noise_amount = 0.31
+interference_amount = 0.82
+lens_distortion = 0.09
+zoom_amount = 0.045
+vignette_amount = 0.72
+camera_label = "CAM ??"
+location_label = "SIGNAL UNSTABLE"
+show_timestamp = false

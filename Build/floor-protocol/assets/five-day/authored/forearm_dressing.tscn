@@ -1,0 +1,105 @@
+[gd_scene load_steps=15 format=3]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_h8ms2"]
+albedo_color = Color(0.8666667, 0.8627451, 0.7921569, 1)
+roughness = 0.92
+
+[sub_resource type="TorusMesh" id="TorusMesh_a7tet"]
+inner_radius = 0.038
+outer_radius = 0.053
+rings = 16
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_35vtl"]
+albedo_color = Color(0.8666667, 0.8627451, 0.7921569, 1)
+roughness = 0.92
+
+[sub_resource type="TorusMesh" id="TorusMesh_gitci"]
+inner_radius = 0.038
+outer_radius = 0.053
+rings = 16
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_d440n"]
+albedo_color = Color(0.8666667, 0.8627451, 0.7921569, 1)
+roughness = 0.92
+
+[sub_resource type="TorusMesh" id="TorusMesh_p1t81"]
+inner_radius = 0.038
+outer_radius = 0.053
+rings = 16
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_irtie"]
+albedo_color = Color(0.8666667, 0.8627451, 0.7921569, 1)
+roughness = 0.92
+
+[sub_resource type="TorusMesh" id="TorusMesh_xh1m3"]
+inner_radius = 0.038
+outer_radius = 0.053
+rings = 16
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_qkwo5"]
+albedo_color = Color(0.8666667, 0.8627451, 0.7921569, 1)
+roughness = 0.92
+
+[sub_resource type="TorusMesh" id="TorusMesh_yy2fm"]
+inner_radius = 0.038
+outer_radius = 0.053
+rings = 16
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_av4fk"]
+albedo_color = Color(0.8666667, 0.8627451, 0.7921569, 1)
+roughness = 0.92
+
+[sub_resource type="TorusMesh" id="TorusMesh_jmu1k"]
+inner_radius = 0.038
+outer_radius = 0.053
+rings = 16
+ring_segments = 6
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mas3p"]
+albedo_color = Color(0.9411765, 0.93333334, 0.88235295, 1)
+roughness = 0.92
+
+[sub_resource type="BoxMesh" id="BoxMesh_j3o8v"]
+size = Vector3(0.06, 0.052, 0.015)
+
+[node name="ForearmDressing" type="Node3D"]
+
+[node name="Wrap0" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.0325, 0)
+material_override = SubResource("StandardMaterial3D_h8ms2")
+mesh = SubResource("TorusMesh_a7tet")
+
+[node name="Wrap1" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.997735, -0.067266844, 0, 0.067266844, 0.997735, 0, 0, 0, 1, 0, -0.0195, 0)
+material_override = SubResource("StandardMaterial3D_35vtl")
+mesh = SubResource("TorusMesh_gitci")
+
+[node name="Wrap2" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.99735534, -0.072679654, 0, 0.072679654, 0.99735534, 0, 0, 0, 1, 0, -0.0065, 0)
+material_override = SubResource("StandardMaterial3D_d440n")
+mesh = SubResource("TorusMesh_p1t81")
+
+[node name="Wrap3" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9999363, -0.01128936, 0, 0.01128936, 0.9999363, 0, 0, 0, 1, 0, 0.0065, 0)
+material_override = SubResource("StandardMaterial3D_irtie")
+mesh = SubResource("TorusMesh_xh1m3")
+
+[node name="Wrap4" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.99816775, 0.06050722, 0, -0.06050722, 0.99816775, 0, 0, 0, 1, 0, 0.0195, 0)
+material_override = SubResource("StandardMaterial3D_qkwo5")
+mesh = SubResource("TorusMesh_yy2fm")
+
+[node name="Wrap5" type="MeshInstance3D" parent="."]
+transform = Transform3D(0.9970589, 0.07663872, 0, -0.07663872, 0.9970589, 0, 0, 0, 1, 0, 0.0325, 0)
+material_override = SubResource("StandardMaterial3D_av4fk")
+mesh = SubResource("TorusMesh_jmu1k")
+
+[node name="SealedPad" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0.05)
+material_override = SubResource("StandardMaterial3D_mas3p")
+mesh = SubResource("BoxMesh_j3o8v")

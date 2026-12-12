@@ -1,0 +1,58 @@
+[gd_scene load_steps=6 format=4]
+
+[ext_resource type="Texture2D" path="res://assets/library/neighborhood/bus_stop/Texture/Bus_stop_sign.png" id="1_vmef7"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_6mche"]
+resource_name = "Bus_stop_sign"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_vmef7")
+emission_enabled = true
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_bhcga"]
+_surfaces = [{
+"aabb": AABB(-0.0003244415, -0.002516919, -0.0016515318, 0.00067331665, 0.005033838, 0.026402837),
+"format": 34359742465,
+"index_count": 114,
+"index_data": PackedByteArray("AAABAAIAAwABAAAABAABAAMABAACAAEAAAAFAAMABAADAAUABAAGAAIABQAHAAQABgAEAAcAAgAGAAgABwAIAAYAAgAJAAAACAAJAAIABQAAAAoACgAAAAkABwAFAAsACgALAAUACAAHAAwACwAMAAcACwAKAA0ACQANAAoACwAOAAwADAAOAAgACwANAA4ACQAIAA4ADgANAAkADwAQABEAEQASAA8AEAAPABMAEwAPABIAFAARABAAEgARABQAEwAVABAAEAAVABQAEgAWABMAFQATABYAFAAWABIAFgAUABUA"),
+"name": "Bus_stop_sign",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 23,
+"vertex_data": PackedByteArray("D7BfOf03tzhS5TA8D7BfOf03tzjUbL48EgdpuCE6lDnUbL48KP3nOCHWb7nUbL48H4JouSHWb7nUbL48KP3nOCHWb7lS5TA8zRmquf03tzjUbL48H4JouSHWb7lS5TA8zRmquf03tzhS5TA8EgdpuCE6lDlR5TA8D7BfOf03tzg2eNi6KP3nOCHWb7k2eNi6H4JouSHWb7k2eNi6EgdpuCE6lDk2eNi6zRmquf03tzg2eNi6aCP1OOXyJDtAw8o8aCP1OOXyJLtAw8o8aCP1OOXyJLtddJg8aCP1OOXyJDtddJg8POm2OeXyJDtAw8o8POm2OeXyJLtddJg8POm2OeXyJLtAw8o8POm2OeXyJDtddJg8")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_brpij"]
+resource_name = "Bus_stop_sign"
+_surfaces = [{
+"aabb": AABB(-0.0003244415, -0.002516919, -0.0016515318, 0.00067331665, 0.005033838, 0.026402837),
+"attribute_data": PackedByteArray("SowdP2zufj9MjB0/gMiIO2jZFj+AyIg7ZtkWP3Dufj+DJhA/bO5+P4UmED+AyIg7TotIP4DKiDtHa1A/gMqIO0ZrUD9w7n4/TYtIP3Dufj9DGio/gMqIO/phMj+Ayog7+WEyP3Dufj9CGio/cO5+P95mbD+ycnk/ySR5P0LWfD/RRHE/cO5+P8kkeT8eD3Y/zURxP/T2cz9fblo/gMqIO2aOUj+Ayog7ZY5SP3Dufj9eblo/cO5+PyNaaT+gG7Y9GzpxPwBCXj0fWmk/YL88PRs6cT8gWqU9L3xkP6A9ij3w9Pw+AHEUPODHiDsAcRQ8YMiIOxQd/z769Pw+FB3/Pr5Daj+qsQE/LnxkP6qxAT8ufGQ/cO5+P75Daj9w7n4/4MeIO6qxAT/w9Pw+qbEBP/r0/D5v7n4/YMiIO3Dufj+AkVw/qrEBPxBZYj+qsQE/EFliP3Dufj+AkVw/b+5+PxBZYj8UHf8+EFliP5g0xz2AkVw/mDTHPYGRXD8UHf8+L3xkPxQd/z4ufGQ/mDTHPb5Daj+YNMc9vkNqPxQd/z6BUAc/gMuIO56dAD+AyIg7nJ0AP27ufj+AUAc/cu5+P2UDDj9y7n4/ZAMOP4DIiDsUZTw/gMqIOxyFND+Ayog7GoU0P3Lufj8UZTw/cu5+P2yvHz+Ayog7IvcnP4DKiDsk9yc/cu5+P2yvHz9y7n4/NIg+P4DKiDssaEY/gMqIOyxoRj9y7n4/Mog+P3Lufj8="),
+"format": 34359742487,
+"index_count": 114,
+"index_data": PackedByteArray("AAABAAIAAgADAAAABAADAAIAAgAFAAQABgAHAAgACAAJAAYACgALAAwADAANAAoADgAPABAADgARAA8ADgASABEAEwAUABUAFQAWABMAFwAYABkAFwAaABgAFwAZABsAHAAdAB4AHgAfABwAIAAhACIAIgAjACAAJAAlACYAJgAnACQAKAApACoAKgArACgALAAtAC4ALgAvACwAMAAxADIAMgAzADAANAA1ADYANgA3ADQANAA3ADgAOAA5ADQAOgA7ADwAPAA9ADoAPgA/AEAAQABBAD4AQgBDAEQARABFAEIA"),
+"material": SubResource("StandardMaterial3D_6mche"),
+"name": "Bus_stop_sign",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 70,
+"vertex_data": PackedByteArray("D7BfOf03tzhS5TA8D7BfOf03tzjUbL48EgdpuCE6lDnUbL48EgdpuCE6lDlR5TA8zRmquf03tzhS5TA8zRmquf03tzjUbL48KP3nOCHWb7nUbL48D7BfOf03tzjUbL48D7BfOf03tzhS5TA8KP3nOCHWb7lS5TA8H4JouSHWb7nUbL48KP3nOCHWb7nUbL48KP3nOCHWb7lS5TA8H4JouSHWb7lS5TA8H4JouSHWb7nUbL48D7BfOf03tzjUbL48KP3nOCHWb7nUbL48EgdpuCE6lDnUbL48zRmquf03tzjUbL48zRmquf03tzjUbL48H4JouSHWb7nUbL48H4JouSHWb7lS5TA8zRmquf03tzhS5TA8KP3nOCHWb7k2eNi6EgdpuCE6lDk2eNi6zRmquf03tzg2eNi6D7BfOf03tzg2eNi6H4JouSHWb7k2eNi6aCP1OOXyJDtAw8o8aCP1OOXyJLtAw8o8aCP1OOXyJLtddJg8aCP1OOXyJDtddJg8POm2OeXyJDtAw8o8aCP1OOXyJDtAw8o8aCP1OOXyJDtddJg8POm2OeXyJDtddJg8POm2OeXyJLtAw8o8POm2OeXyJDtAw8o8POm2OeXyJDtddJg8POm2OeXyJLtddJg8aCP1OOXyJLtAw8o8POm2OeXyJLtAw8o8POm2OeXyJLtddJg8aCP1OOXyJLtddJg8POm2OeXyJLtddJg8POm2OeXyJDtddJg8aCP1OOXyJDtddJg8aCP1OOXyJLtddJg8aCP1OOXyJLtAw8o8aCP1OOXyJDtAw8o8POm2OeXyJDtAw8o8POm2OeXyJLtAw8o8EgdpuCE6lDlR5TA8zRmquf03tzhS5TA8zRmquf03tzg2eNi6EgdpuCE6lDk2eNi6D7BfOf03tzg2eNi6D7BfOf03tzhS5TA8zRmquf03tzhS5TA8H4JouSHWb7lS5TA8H4JouSHWb7k2eNi6zRmquf03tzg2eNi6H4JouSHWb7lS5TA8KP3nOCHWb7lS5TA8KP3nOCHWb7k2eNi6H4JouSHWb7k2eNi6KP3nOCHWb7lS5TA8D7BfOf03tzhS5TA8D7BfOf03tzg2eNi6KP3nOCHWb7k2eNi6m+Bjn2OfTXCb4GOfY59NcP9//v////8//3///////z9jH2OfY5+xD2MfY59jn7EP3LXcNSLK7dqb4GOfm2BN8JvgY5+bYE3w3LXcNSLK7doiStw1IsoQpdy13DUiyu3a3LXcNSLK7doiStw1IsoQpf9//3/ctRDl/3//f9y1EOX/f/9/3LUQ5f9//3/ctRDl/3//f9y1EOVjH2OfY5+xDyJK3DXcNRElIkrcNdw1ESVjH2OfY5+xD//////cte4a/////9y17hr/////3LXuGv/////cte4a/////9y17hoAAP9//38AAAAA/3//fwAAAAD/f/9/AAAAAP9//38AAP9///////8//3///////z//f///////P/9///////8/////f/9///////9//3///////3//f///////f/9/////fwAA/v//v/9/AAD///+//38AAP7//7//fwAA/v//v/////////8//////////z//////////P/////////8//3//f////7//f/9/////v/9//3////+//3//f////7//f///////P2MfY59jn7IPYx9jn2Ofsg//f////v//P5vgY59jn01wm+Bjn2OfTXBjH2OfY5+xDyJK3DXcNRElIkrcNdw1ESVjH2OfY5+xDyJK3DUiyhCl3LXcNSLK7drctdw1Isrt2iJK3DUiyhCl3LXcNSLK7dqb4GOfm2BN8JvgY5+bYE3w3LXcNSLK7do=")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_bhcga")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_cgr1c"]
+resource_name = "Bus_stop_sign"
+vertex_color_use_as_albedo = true
+albedo_texture = ExtResource("1_vmef7")
+emission_enabled = true
+texture_filter = 5
+
+[node name="bus_sign" type="Node3D"]
+metadata/source_asset = "Stop_01"
+metadata/source_nodes = ["Bus_stop_sign"]
+
+[node name="Bus_stop_sign" type="MeshInstance3D" parent="."]
+transform = Transform3D(102.26174, 0, 0, 0, 6.095275e-06, 102.26174, 0, -102.26174, 6.095275e-06, -0.0012493134, 0.16888854, 0)
+mesh = SubResource("ArrayMesh_brpij")
+skeleton = NodePath("")
+surface_material_override/0 = SubResource("StandardMaterial3D_cgr1c")

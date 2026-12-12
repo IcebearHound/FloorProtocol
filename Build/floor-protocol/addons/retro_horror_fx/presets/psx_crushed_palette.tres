@@ -1,0 +1,18 @@
+[gd_resource type="Resource" script_class="RetroPSXFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_psx_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Crushed Palette"
+description = "Heavy pixelation and color reduction for dreams and flashbacks."
+quality = 2
+intensity = 1.0
+pixel_size = 6.0
+color_levels = 8.0
+dither_amount = 1.0
+jitter_amount = 0.8
+contrast = 1.25
+saturation = 0.65
+vignette_amount = 0.58
+

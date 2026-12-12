@@ -1,0 +1,10 @@
+{
+  "title": "German Shepherd 3D Dog Model (Free)",
+  "author": "RetroStyle Games",
+  "url": "https://retrostylegames.itch.io/german-shepherd-3d-dog-model-free",
+  "downloaded": "2026-09-26",
+  "archive": "RSG_DogsPack_GermanShepherd_FBX.zip",
+  "archive_sha256": "19588eca88d4b03aefa7d1d8a6e3aebc774eb636bb95af9c846d446f89f75ea9",
+  "permission_quote": "Free for commercial and personal projects.",
+  "conversion": "Tools/map-v6/import-german-shepherd.py; 8 original in-place animation clips; FBX rest poses baked onto mesh bind skeleton; PBR textures embedded in GLB."
+}

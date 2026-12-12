@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Authored bulky backup power supply, with carry handle, two round outlets, feet and idle display. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="power" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#c4cabb"/><stop offset=".44" stop-color="#9ca89c"/><stop offset="1" stop-color="#778b83"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="98" rx="48" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M11 55l45-27 42 14 3 36-45 25-44-17Z" fill="#526260"/>
+    <path d="M11 55l44 18 1 30-44-17Z" fill="#71807a"/>
+    <path d="M56 71l42-28 3 35-45 25Z" fill="#465957"/>
+    <path d="M11 55l45-27 42 14-43 31Z" fill="url(#power)"/>
+    <path d="M13 56l42 17 41-29m-81 35 41 16 43-23" fill="none" stroke="#b4bfae" stroke-width="1.4"/>
+    <path d="M19 62l9 3v15l-9-3Zm24 9 5 2v15l-5-2Z" fill="#3d504e" stroke="none"/>
+    <path d="M60 77l34-22v15L60 91Z" fill="#586f69" stroke="#334946" stroke-width="1.35"/>
+    <path d="M71 73l11-7v6l-11 7Z" fill="#789e93" stroke="#334843" stroke-width="1.15"/>
+    <ellipse cx="65" cy="82" rx="4" ry="4.7" transform="rotate(28 65 82)" fill="#283c3f" stroke="#b6c5b4" stroke-width="1.3"/>
+    <ellipse cx="89" cy="67" rx="4" ry="4.65" transform="rotate(28 89 67)" fill="#283c3f" stroke="#b6c5b4" stroke-width="1.3"/>
+    <path d="M27 47l8 3 7-4-8-3Zm37-11 8 3 6-3-8-3Z" fill="#526665"/>
+    <path d="M29 45V30q0-4 4-6l31-17 8 4v20l-5 3-5-2V17L37 31v13l-4 3Z" fill="#48595a"/>
+    <path d="M29 43V28q0-3 4-5L64 7l6 3v20l-4 2-4-2V16L37 30v13l-4 2Z" fill="#889993"/>
+    <path d="M31 28l35-19m-35 21v11" fill="none" stroke="#bdcbc0" stroke-width="1.5"/>
+    <path d="M17 87l10 4v5l-10-4Zm31 12 8 3 8-5v4l-8 5-8-3Z" fill="#293b3a" stroke-width="1.2"/>
+  </g>
+</svg>

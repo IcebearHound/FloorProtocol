@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://do7rjuc0wfb40"
+path="res://.godot/imported/Structure_Kitchen_Cabinet_Side_Shelves.obj-63c40312d20ed7a8af1ef3c4e53d554d.mesh"
+
+[deps]
+
+files=["res://.godot/imported/Structure_Kitchen_Cabinet_Side_Shelves.obj-63c40312d20ed7a8af1ef3c4e53d554d.mesh"]
+
+source_file="res://assets/library/neighborhood_v090/modules/Structure_Kitchen_Cabinet_Side_Shelves.obj"
+dest_files=["res://.godot/imported/Structure_Kitchen_Cabinet_Side_Shelves.obj-63c40312d20ed7a8af1ef3c4e53d554d.mesh", "res://.godot/imported/Structure_Kitchen_Cabinet_Side_Shelves.obj-63c40312d20ed7a8af1ef3c4e53d554d.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

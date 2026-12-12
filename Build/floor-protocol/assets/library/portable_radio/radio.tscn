@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="ArrayMesh" path="res://assets/library/portable_radio/radio.obj" id="1"]
+[ext_resource type="Material" path="res://assets/library/portable_radio/radio_material.tres" id="2"]
+
+[node name="IndexedRadio" type="Node3D"]
+metadata/indexed_source = "AssetPack/Object/radio/radio.obj"
+
+[node name="IndexedModel" type="MeshInstance3D" parent="."]
+mesh = ExtResource("1")
+material_override = ExtResource("2")

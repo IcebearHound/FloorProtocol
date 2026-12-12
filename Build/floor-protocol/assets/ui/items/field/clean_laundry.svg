@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Returned 202 clothing as a tidy stack with blue, cream and subdued gold fabric folds. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="textile" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#9eb6bf"/><stop offset=".55" stop-color="#708c9d"/><stop offset="1" stop-color="#546e80"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M14 58l42-27 40 17 4 15-4 13-42 24-37-14-5-9Z" fill="#3d5c66"/>
+    <path d="M12 77l42 13 42-21 2 7-44 24-37-14Z" fill="#a5b09a"/>
+    <path d="M14 72l40 14 43-24v7L54 94 17 81Z" fill="#bb9f66"/>
+    <path d="M13 66l41 14 44-25 1 8-45 26-42-15Z" fill="#adc1b7"/>
+    <path d="M14 61l40 17 43-25-1 7-42 25-41-15Z" fill="#6b9498"/>
+    <path d="M14 58l42-27 40 17 4 7-5 7-41 24-37-14-4-7Z" fill="#506f7e"/>
+    <path d="M14 58l42-27 40 17 4 7-46 23-37-13Z" fill="url(#textile)"/>
+    <path d="M17 58l39-25 37 16m-76 16 37 14 44-23" fill="none" stroke="#b3c3c0" stroke-width="1.4"/>
+    <path d="M23 57l35-21m-26 24 34-21m-25 24 34-21m-26 25 34-21" fill="none" stroke="#4d6c7a" stroke-width="1.25"/>
+    <path d="M17 72l36 14m-35-8 34 13" fill="none" stroke="#d1cec0" stroke-width="1.15"/>
+  </g>
+</svg>

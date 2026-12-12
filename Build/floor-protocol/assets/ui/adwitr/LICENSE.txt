@@ -1,0 +1,13 @@
+Pixel Button Asset Pack by adwitr (Adwit Rahman)
+Source: https://adwitr.itch.io/button-asset-pack
+Accessed 2026-09-25.
+
+Author permission on the source page:
+"Feel free to customize them as you want, and included a completely blank button set that can tinted on the spot with your engine!"
+In reply to "is it an cco": "yes it is".
+In reply to commercial-use question: "yup its completely free".
+Also: "feel free to use it anywhere!"
+
+Original archive has no separate license document. These are the author's public permissions; no additional license terms are invented here.
+Adaptation: atlas crops, 2x icon scaling, tinted nine-patches and control states.
+Original files preserved in Library/AssetPack/HUD/Pixel_Button_Asset_Pack_Adwitr.

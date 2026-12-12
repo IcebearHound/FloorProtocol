@@ -1,0 +1,19 @@
+[gd_resource type="Resource" script_class="RetroSecurityCameraFXPreset" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/retro_horror_fx/presets/retro_security_camera_preset.gd" id="1_preset"]
+
+[resource]
+script = ExtResource("1_preset")
+display_name = "Abandoned Facility"
+description = "A sickly green feed for neglected industrial surveillance systems."
+quality = 1
+intensity = 1.0
+monochrome_amount = 0.9
+tint_mode = 1
+noise_amount = 0.14
+interference_amount = 0.28
+lens_distortion = 0.062
+zoom_amount = 0.032
+vignette_amount = 0.58
+camera_label = "CAM 07"
+location_label = "SUBLEVEL B"

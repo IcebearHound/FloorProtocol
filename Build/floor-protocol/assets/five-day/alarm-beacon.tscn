@@ -1,0 +1,103 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://scripts/campaign/alarm_beacon.gd" id="1"]
+[ext_resource type="Shader" path="res://shaders/alarm_beacon.gdshader" id="2"]
+[ext_resource type="Texture2D" path="res://assets/five-day/alarm-lit-source.webp" id="3"]
+
+[sub_resource type="ShaderMaterial" id="LensMaterial"]
+shader = ExtResource("2")
+shader_parameter/lit_reference = ExtResource("3")
+shader_parameter/flash = 0.0
+shader_parameter/base_surface = false
+
+[sub_resource type="ShaderMaterial" id="BaseMaterial"]
+shader = ExtResource("2")
+shader_parameter/lit_reference = ExtResource("3")
+shader_parameter/base_surface = true
+
+[sub_resource type="StandardMaterial3D" id="SkirtMaterial"]
+albedo_color = Color(0.42, 0.005, 0.008, 1)
+roughness = 0.37
+
+[sub_resource type="StandardMaterial3D" id="MountMaterial"]
+albedo_color = Color(0.25, 0.27, 0.28, 1)
+roughness = 0.66
+
+[sub_resource type="CylinderMesh" id="BaseMesh"]
+top_radius = 0.089
+bottom_radius = 0.09
+height = 0.038
+radial_segments = 48
+
+[sub_resource type="CylinderMesh" id="SkirtMesh"]
+top_radius = 0.081
+bottom_radius = 0.087
+height = 0.025
+radial_segments = 48
+
+[sub_resource type="CylinderMesh" id="LensMesh"]
+top_radius = 0.064
+bottom_radius = 0.075
+height = 0.136
+radial_segments = 64
+
+[sub_resource type="SphereMesh" id="CrownMesh"]
+radius = 0.064
+height = 0.026
+radial_segments = 48
+rings = 8
+
+[sub_resource type="BoxMesh" id="ShelfMesh"]
+size = Vector3(0.195, 0.012, 0.19)
+
+[sub_resource type="BoxMesh" id="BackplateMesh"]
+size = Vector3(0.12, 0.15, 0.012)
+
+[node name="AlarmBeacon" type="Node3D"]
+script = ExtResource("1")
+metadata/diameter_m = 0.18
+metadata/height_m = 0.21
+
+[node name="Base" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.019, 0)
+mesh = SubResource("BaseMesh")
+material_override = SubResource("BaseMaterial")
+
+[node name="Skirt" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.0505, 0)
+mesh = SubResource("SkirtMesh")
+material_override = SubResource("SkirtMaterial")
+
+[node name="Lens" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.131, 0)
+mesh = SubResource("LensMesh")
+material_override = SubResource("LensMaterial")
+
+[node name="Crown" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.197, 0)
+mesh = SubResource("CrownMesh")
+material_override = SubResource("LensMaterial")
+
+[node name="PulseLight" type="OmniLight3D" parent="."]
+position = Vector3(0, 0.13, 0)
+visible = false
+light_color = Color(1, 0.055, 0.018, 1)
+light_energy = 0.0
+shadow_enabled = false
+omni_range = 1.35
+omni_attenuation = 1.8
+distance_fade_enabled = true
+distance_fade_begin = 18.0
+distance_fade_length = 5.0
+
+[node name="WallMount" type="Node3D" parent="."]
+
+[node name="Shelf" type="MeshInstance3D" parent="WallMount"]
+position = Vector3(0, -0.006, 0)
+mesh = SubResource("ShelfMesh")
+material_override = SubResource("MountMaterial")
+
+[node name="Backplate" type="MeshInstance3D" parent="WallMount"]
+position = Vector3(0, -0.047, -0.089)
+mesh = SubResource("BackplateMesh")
+material_override = SubResource("MountMaterial")

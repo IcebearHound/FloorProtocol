@@ -1,0 +1,22 @@
+{
+  "bar.png": {
+    "source": "..\\..\\Library\\AssetPack\\Inventory_Phone\\Humble Gift - Smart UI v1.0\\Sprites\\3 - Progress Bars\\9.png",
+    "sha256": "d1f348bff2a67ada6355898110960b9b0818586d4879421a722a08264f1a5616"
+  },
+  "battery_fill.png": {
+    "source": "..\\..\\Library\\AssetPack\\Inventory_Phone\\Humble Gift - Smart UI v1.0\\Sprites\\3 - Progress Bars\\10.png",
+    "sha256": "3171cd99763ca42ab8c586cbd79462606b40ba862abcd85ef5567230887116b5"
+  },
+  "battery_left.png": {
+    "source": "..\\..\\Library\\AssetPack\\Inventory_Phone\\Humble Gift - Smart UI v1.0\\Sprites\\3 - Progress Bars\\12.png",
+    "sha256": "177973c6b69c6ecfa50cd1625c38e041aec2fd13eeaa0c1b29dc7ebb3ab4c9d3"
+  },
+  "battery_middle.png": {
+    "source": "..\\..\\Library\\AssetPack\\Inventory_Phone\\Humble Gift - Smart UI v1.0\\Sprites\\3 - Progress Bars\\13.png",
+    "sha256": "9c5dae35acac84ae2dde94ed385b139cd471958cf795d317bdfcb3ff133aa56c"
+  },
+  "battery_right.png": {
+    "source": "..\\..\\Library\\AssetPack\\Inventory_Phone\\Humble Gift - Smart UI v1.0\\Sprites\\3 - Progress Bars\\14.png",
+    "sha256": "b0357b6b7bec846e47db180a182a2d44f99c0a8189072fd7a8d6dad96c4e91db"
+  }
+}

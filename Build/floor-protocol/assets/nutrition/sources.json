@@ -1,0 +1,22 @@
+[
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\HUD\\Health_Bar_Asset_Pack_2_by_Adwit_Rahman\\Health Bar Asset Pack 2 by Adwit Rahman\\Health Bar Asset Pack 2 by Adwit Rahman\\greenbar (1).png",
+    "file": "assets\\nutrition\\bar.png",
+    "sha256": "7deb49ba99c0cb78313268796e1761e6e2758b1870a588aaba009c284825573b"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\HUD\\HUD.png",
+    "file": "assets\\nutrition\\hud.png",
+    "sha256": "237e1c09cd1d96349d4d3744b86392300b440e1afac7cbda27be21d6bc9491a9"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Object\\food\\WaterBottle.fbx",
+    "file": "assets\\nutrition\\bottle.glb",
+    "sha256": "6a413bf4aa923e488661aa6492d9d13ea642d70328916a007d22469ba0b9899a"
+  },
+  {
+    "source": "E:\\GameDevelop\\Library\\AssetPack\\Object\\Tiny_Treats_Baked_Goods_1.0_FREE\\Assets\\obj\\bread_roll.obj",
+    "file": "assets\\nutrition\\bread.glb",
+    "sha256": "6afa66054ef56778f1da76a15f418dc83389b73cb4cb20ce754752088083f2bd"
+  }
+]

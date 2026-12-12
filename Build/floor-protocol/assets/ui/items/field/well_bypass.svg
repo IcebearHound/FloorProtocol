@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 112 112">
+  <!-- Well module: production chamfer, satin data plate and lower black release tab; does not reveal selected BP number. -->
+  <defs>
+    <radialGradient id="shadow"><stop stop-color="#0c0e10" stop-opacity=".58"/><stop offset="1" stop-color="#0c0e10" stop-opacity="0"/></radialGradient>
+    <linearGradient id="blue" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#acd0cd"/><stop offset=".43" stop-color="#739aab"/><stop offset="1" stop-color="#426a83"/></linearGradient>
+    <linearGradient id="copper" x1="0" y1="0" x2=".87" y2="1"><stop offset="0" stop-color="#e4c194"/><stop offset=".51" stop-color="#bd9569"/><stop offset="1" stop-color="#7e6050"/></linearGradient>
+  </defs>
+  <ellipse cx="56" cy="96" rx="46" ry="10" fill="url(#shadow)"/>
+  <g stroke="#263137" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M12 60l33-25 48 17 8 14-1 20-40 17-47-19Z" fill="#406279"/>
+    <path d="M12 59l33-24 48 17 8 14-39 17-48-18Z" fill="url(#blue)"/>
+    <path d="M12 60l48 18 2 25-49-19Z" fill="#5f889b"/>
+    <path d="M62 83l39-17-1 20-38 17Z" fill="#395c70"/>
+    <path d="M15 51l33-24 47 18 3 11-36 23-48-18Z" fill="url(#blue)"/>
+    <path d="M15 51l47 17 33-23 3 11-36 23-48-18Z" fill="#657d8a"/>
+    <path d="M18 53l43 16 1 8-44-16Z" fill="#e2dfc5" stroke="#405d6d" stroke-width="1.15"/>
+    <path d="M19 54l39 15m-42-19 32-22 45 17m-29 36 34-22" stroke="#c8d7ce" fill="none" stroke-width="1.45"/>
+    <path d="M26 72l22 8 3 5-3 6-22-9Z" fill="#30434d" stroke="#88a5a3" stroke-width="1.45"/>
+    <path d="M29 75l15 5m-14-3 15 6" stroke="#7b9293" stroke-width="1.05"/>
+    <path d="M94 74l9-3 1 4-9 4Zm0 7 9-4 1 4-9 5Z" stroke-width="1.1" fill="url(#copper)"/>
+    <path d="M70 87l21-10m-21 15 22-10" stroke="#6f8b91" stroke-width="1.15"/>
+  </g>
+</svg>
