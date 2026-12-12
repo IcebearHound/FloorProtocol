@@ -1,0 +1,64 @@
+{
+  "source": "C:\\Users\\IcebearHound\\Downloads\\5378408\\1.max",
+  "sha256": "bd4bfa619268f5622929b3a0de8f19c6e98f87485fd50f94218441413e72b3ad",
+  "native_application": "3ds Max 2011",
+  "exterior": {
+    "material": "Material #28",
+    "texture": "3d66Model-790846-files-6.JPG",
+    "tiling": [
+      1,
+      2
+    ],
+    "w_angle_degrees": 90
+  },
+  "floor": {
+    "material": "Material #27",
+    "texture": "3d66Model-790846-files-7.jpg",
+    "tiling": [
+      0.4,
+      0.4
+    ],
+    "w_angle_degrees": 0
+  },
+  "glass": {
+    "material": "Mat3d66-790846-9-9748",
+    "opacity": 0.55
+  },
+  "limitations": [
+    "V-Ray procedural reflection is approximated with Godot PBR.",
+    "Undefined gate bitmap references cannot prove original slot-to-file assignments; same-package stone textures and newly generated brushed steel now provide coherent finishes."
+  ],
+  "geometry": "Original FBX meshes and UVs unchanged; restored texture transform is applied in material shader.",
+  "reconstructed_retractable_gate": {
+    "stone_panel_and_base": {
+      "slots": [
+        "Material #874854294",
+        "Material #874854295"
+      ],
+      "texture": "3d66Model-790846-files-8.jpg"
+    },
+    "light_stone_inset": {
+      "slot": "Material #874854296",
+      "texture": "3d66Model-790846-files-1.jpg"
+    },
+    "steel_frames": {
+      "slots": [
+        "Material #874854289",
+        "Material #874854290"
+      ],
+      "texture": "res://huaiyin_v6/map/materials/gate_brushed_metal_v1.png",
+      "metallic": {
+        "bright_structure": 0.45,
+        "dark_inlay": 0.65
+      }
+    },
+    "wheels_and_contact_strips": {
+      "slots": [
+        "Material #874854291",
+        "Material #874854292"
+      ],
+      "finish": "matte rubber"
+    },
+    "basis": "Surface locations and material groups in the original meshes; numbered stone maps visually inspected together from the supplied package. Gate bitmap filenames in MAX remain undefined; these are reconstructed slot assignments, not recovered missing V-Ray links."
+  }
+}

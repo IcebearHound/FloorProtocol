@@ -1,0 +1,15 @@
+# Store Godot scenes and import settings byte-for-byte on every platform.
+Build/floor-protocol/** -text
+Build/floor-protocol/**/*.scn filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/scenes/neighborhood/huaiyin_*_package.res filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/scenes/neighborhood/campaign_neighborhood.tscn filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/scenes/neighborhood/neighborhood.tscn filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/huaiyin_v6/map/huaiyin_map.tscn filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/huaiyin_v6/map/prefabs/gatehouse.tscn filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/huaiyin_v6/map/prefabs/park.tscn filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/huaiyin_v6/assets/hospital/hospital.glb filter=lfs diff=lfs merge=lfs -text
+"Build/floor-protocol/huaiyin_v6/assets/park/3D Park Pack.fbx" filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/huaiyin_v6/assets/pizza/Pizzeria_Scene.glb filter=lfs diff=lfs merge=lfs -text
+Build/floor-protocol/assets/library/neighborhood_v090/park.fbx filter=lfs diff=lfs merge=lfs -text
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

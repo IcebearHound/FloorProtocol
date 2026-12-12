@@ -1,0 +1,274 @@
+# 资产与许可
+
+## 2026-09-30 主界面索引模型精细化
+
+主界面保留 16 件交互物品。桌子、椅子、电话、茶杯、钢笔、文件夹、文件盘、挂钟与实体画框来自索引 `AssetPack/Scene/ModernOfficePack`；对讲机从 `AssetPack/Object/HorrorKit-V2.0/Mesh/OBJ/HorrorKit-V2.0.obj` 的 Radio 系列对象提取，使用同包 RadioBake-V2.0_1024.png（作者 3Dexter，https://3dexter.itch.io/retrohorrorkit）。出口门已移除，保留初版混凝土走廊尽头墙体。告示板使用 PictureFrame 原始框体与索引 BACKROOMS/Concrete033 的污旧混凝土贴图，身份档案与末班时刻使用同包 Binder 模型，放入索引 Hospital_assets/hospital.blend 的 Cabinet_3 第一层抽屉；柜体保留 2,712 三角面及原始圆角、把手与 Chairs_tables_1 四张 PBR 贴图。第一层前板及把手按作者原始连通部件分离，仅用于动画；内部使用索引 ModernOfficePack/PaperTray 的原网格与原贴图，保留各自 UV。文件正常厚度 1.8cm，点击抽屉后移近俯视，Esc 合上并返回。原先增加的木质书柜已移除。出口标牌只保留 PictureFrame 原始画面正面的四个三角形，移除实体框体。
+
+完整来源、项目副本与 SHA-256 在 `assets/menu_registry/sources.json`，每个场景物品的模型对应及三角面统计在 `assets/menu_registry/props.json`。原始 Library 文件未改动。保留原始 UV，电话机身/听筒和画框/画面的 OBJ 原始分组分别绑定源材质；仅在离线构建时调整尺寸与摆放。PBR 使用包内 Base Color、OpenGL Normal、Roughness、Metallic、AO 和台灯 Emissive，并开启 mipmap 与 GPU 压缩。许可状态沿用各来源的 RESOURCE_INDEX.md，不新增或推定授权。
+
+2026-09-25 食物与背包更新：Food Inventory Sprites - 50 Pack（Polyy，CC0）选用 8 种食物的 96px studio / nopalette 图集，原文件复制到 `assets/food/`，许可见同目录 `LICENSE.txt`。人物背负及背包界面统一使用 [Survival PSX](https://elbolilloduro.itch.io/survival-psx) 的 `assets/library/survival/Backpack.gltf` 和 `Backpack.png`，沿用下方记录的 Survival.dae 原几何、UV 与贴图导入。
+
+本原型运行时全部使用本地资产，不访问远程素材服务器。
+
+## 2026-09-25 监控安装与电梯按钮修复
+
+电梯内外控制面板改用 `Library/AssetPack/Scene/Minas/Models/Mines_Modu.fbx` 中的 `Button` 外壳、`B` 按钮网格和 `Textures/Button.png`，保留原始 UV 与纹理；转换脚本为 `Tools/map-v6/export-lift-controls.py`。七个楼层数字由游戏叠加。轿厢和门仍使用既有 elevator 资产；该电梯源资产本身不含独立按钮组件。Library 原文件未修改。监控继续使用已登记的 CCTV mini pack，仅校准安装位置与法线。
+
+## 2026-09-25 界面、草地与恐怖效果
+
+- 图标：本地 `Inventory_Phone/Prinbles_YetAnotherIcons (beta) (9_7_2023)` 白色 SVG，工程副本位于 `assets/ui/library_icons`，用于设置、手机、按键提示。保留已有 Humble Gift Smart UI、Retro Computer、Modular Inventory 界面素材与来源记录。
+- 草地：本地 `Scene/assets/BinbunGrass`（GodotGrass）。工程副本保留草叶图集、噪声、风摆和着色器 include，改为不透明裁剪、低饱和配色及分块 MultiMesh。Library 原件未改动；本地目录未附额外明确许可声明。
+- 后处理：RastalR 的 **Retro Horror FX Toolkit 1.0.1**。复用 VHS 和 Security Camera 组件；保留 `addons/retro_horror_fx/LICENSE.txt` 商业资产许可证及原文档。主画面效果由剧情危险/傍晚状态驱动，监控效果只作用于光学画面，设置可统一关闭。
+- 怪物：复用已登记的 `character/wrapper/MonsterPSX` 与 `character/frankie/big frankie` 角色，接入住宅追逐和撤离表现，沿用已有角色素材来源与许可记录。
+- SpiderBot 底座：从本地 `character/LowPoly_SpiderBot_Rzenn.fbx` 提取原 Body 网格制作托座，保留原始 UV/材质；源文件没有独立充电器，此处属于原底盘的改装件。提取脚本 `Tools/map-v6/inspect-spider-source.py`，工程副本 `assets/library/device_fittings/spider_chassis_dock.glb`。取代此前 SciFi 平台底座。
+- 储备柜：继续使用 House 原始 Bathroom_cabinet 及门板。柜内饮水使用既有 `Object/food/WaterBottle.fbx` 的工程转换模型，统一世界空间缩放，保留原比例；两层共用同一份储备物资。
+
+## Survival 物品图标更新（2026-09-24）
+
+新增 `assets/ui/survival_icons/` 中的透明底图标，直接渲染本地 Survival 包的原模型与贴图：Lantern（手电）、Battery、band（绷带）、Antiseptic（原急救用品图标，现由下述 Health_packs 替换）、Antibiotics（药品）、Cylinder.003 / Water（水）、Cylinder / Can（罐头）、Trunk（材料）、Bengal（职业工具）。未将模型 UV 贴图当作图标使用。原始文件保持不变，来源及哈希见该目录 `sources.json` 与 `assets/library/manifest.json`。生成脚本为 `dev/import_survival_icon_models.py`、`dev/render_survival_icons.gd`。沿用下述本地素材授权记录；包内没有对应模型的专用任务／设备物品沿用原图示。
+
+急救用品图标采用 [MoraAzul](https://moraazul.itch.io/) 的 [Health_packs](https://moraazul.itch.io/health-packs)（itch.io game_id=3499188）。作者页面于 2026-09-26 标注 Creative Commons Attribution（CC BY，未注明版本）。使用本地 `Library/AssetPack/Object/HealthPack/FBX/BigHealPack.fbx` 及共用原始颜色贴图，保留原几何与 UV，以正交相机和灯光渲染为透明底 128×128 PNG。图标与来源哈希见 `assets/ui/health_pack_icons/`，复现脚本为 `dev/render_health_pack_icons.py`。
+
+## 0.6.1 Survival 手电
+
+第一视角黑色手电来自用户本地 `Library/AssetPack/Object/Survival.rar`，模型成员 `Survival/Models/Survival.dae` 中的 `Lantern`，纹理 `Survival/Textures/Lantern.png`。仅抽取该道具；`Torch` 节点是木火把，没有用于手电。按 0.315 米长度规范化，握柄中心为原点，灯头为本地 -Z；保持原纹理和源模型比例。来源和 SHA256 记录在 `assets/library/manifest.json`，导入脚本为 `dev/import_survival_flashlight.py`。该本地素材已由用户于 2026-09-14 确认可商用，源归档未修改。
+
+双臂继续使用 WRAD_ARMS 的原骨骼和纹理，动作由运行时骨骼求解生成；未冒称为素材自带动画。
+
+## 本地素材商用确认
+
+用户已于 2026-09-14 明确确认：“所有本地素材均可商用”。本地模型、角色、纹理、音乐和音效据此记录为用户已确认可商用。确认记录保存在工程 `assets/licenses/local-assets-commercial-use.md`，试玩包对应 `licenses/local-assets-commercial-use.md`。各资源的原始来源、作者署名和许可文本继续保留。
+
+| 内容 | 来源 | 许可与记录 |
+|---|---|---|
+| Painted Plaster Wall：颜色、OpenGL 法线、粗糙度，1K | https://polyhaven.com/a/painted_plaster_wall | CC0；官方文件元数据与许可页面保存在 `assets/licenses`，三个文件均验证与官方 MD5 相符 |
+| Noto Sans CJK SC Regular | https://github.com/notofonts/noto-cjk/tree/main/Sans | SIL Open Font License 1.1；完整文本 `Noto-OFL.txt` |
+| Godot 4.5.1 引擎与官方 Windows 导出模板 | https://github.com/godotengine/godot-builds/releases/tag/4.5.1-stable | MIT；完整许可 `Godot-MIT.txt`，第三方依赖通知 `Godot-COPYRIGHT.txt` |
+| 员工仪态海报 | 本次对话通过内置 GPT Image 根据用户参考图生成 | 工程内文件 `assets/textures/employee-conduct-poster.png`；提示词与生成记录见 `GPT-image-prompt.md` |
+| 基础建筑、示意图、图标、胶片效果 | 本项目代码生成 | 原型自制资产 |
+| 家具、管道、医疗物品、工具与员工模型 | 用户提供的 `E:/GameDevelop/Library/AssetPack` | 逐包路径、采用数量和许可情况见 `LIBRARY_CATALOG.md`；原始档案未修改 |
+| Sci-Fi Essentials、Modular SciFi MegaKit 的设备道具 | Quaternius，用户 Library 中 Standard 包 | 包内 `License_Standard.txt` 明确 CC0；保存在 `assets/licenses/library` |
+| 7 首情境音乐 | Clément Panchout，用户 Library/Music | 用户已确认可商用；按原文件名保留作者署名 |
+| 33 个异响音效 | ROHHSA，VOL4PT2-FREE | 用户已确认可商用；按包内 README 署名，原 README 随包保留 |
+| 基础环境低音、规则铃、脚步、设备声、心跳 | `generate_assets.py` 原创程序化合成 | 与新增第三方音乐、异响共同构成运行时声音 |
+| 地砖材质 | `generate_assets.py` 原创生成 | 无第三方素材依赖 |
+
+下载的 CC0 与 OFL 资源允许商业使用。再分发字体时保留 OFL 许可，分发引擎时保留 MIT 与第三方依赖通知。本工程没有将第三方素材重新声明为自制。
+
+0.2 版按照用户明确要求，将本地 Library 提供的素材整合用于本机原型。用户已于 2026-09-14 确认所有本地素材均可商用，当前许可记录已同步更新。完整源档案、原始音乐和原始模型包未对外上传。
+
+
+
+## 0.4 角色与封闭翼区
+
+Character 八个源包共保留 95 个员工源资源、26 个怪物和一套手臂。实际员工面板仅显示 81 个正常员工，26 个怪物用于四类遭遇行为。Extras 的 34 个模型复用完全相同的主包资源。逐模型来源与 SHA256 见 CHARACTER_CATALOG.md、assets/library/manifest.json。全部新增角色素材已由用户确认可商用；WRAD_ARMS 双臂保留包内 CC0 说明。程序生成的骨骼动作、姿态调整与运行时蒙皮不改变原始模型许可。
+
+封闭翼区从 Quaternius Modular SciFi MegaKit Standard 包导入 12 个候选模型，实际使用 Column_Round、Prop_Cable_3、Prop_Computer、Prop_Fan_Small、Prop_PipeHolder、Prop_Vent_Wide 六个新增键，均适用包内 License_Standard.txt 的 CC0。翼区同时复用现有办公、医疗、工业陈设。
+
+BACKROOMS 包的两张表面贴图用于新翼区；该用户提供的本地归档已由用户确认可商用。具体成员路径记录在 assets/library/manifest.json 的 wing_surfaces。没有改动原 Library 档案，也没有上传原始素材包。
+
+
+## 0.5 废弃收容楼
+
+新增 Abandoned_House 的桌椅、床架、床垫、帘幕、铁架、旧电器、蛛网等分离道具，Metro_PSX 的灯具和候车家具，Sewer 的霉蚀混凝土与砖墙表面，Mine 的锈金属与地面格栅表面。均来自用户 Library，已由用户确认可商用（2026-09-14）。
+
+55 个候选道具 key 包含同源派生；当前地图采用数量见 LIBRARY_CATALOG.md。抽取保留源节点与材质依赖，姿态、尺寸和碰撞修正不改变原素材许可。12 张表面材质中泥地作为备选。积水着色器、建筑分段、铁网、碰撞和路线由项目代码生成。
+
+## 0.7.1 原创合成音效
+
+assets/audio/attack_grab.wav、attack_hit.wav、attack_fall.wav、attack_breath.wav 由本工程 dev/generate_attack_audio.py 生成。使用确定性的噪声、滤波及正弦振荡合成衣物摩擦、重击和呼吸层，没有使用外部录音样本。沿用现有怪物、双臂和 Survival 手电模型及其原始来源记录。
+
+
+## 0.7.2 背包与动作拟音
+
+复用已入库 scifi/Prop_HealthPack、scifi/Prop_KeyCard、exploration/Voice_Recorder 和 EMF_Detector。Survival 手电及 WRAD 双臂保持原有来源。小型双电池网格、背包 HUD 图标由工程代码生成。dev/generate_inventory_audio.py 使用确定性噪声、滤波和振荡生成 13 个原创单声道 WAV，未使用外部采样；文件为 assets/audio 下的 bag_open、bag_close、cloth、switch、battery_insert、bandage、recorder_arm、scanner、pickup、work、step_metal、step_heavy、step_scrape。四个处决合成音效继续沿用。
+
+
+## 0.7.3 物资模型、图标与武器
+
+从用户确认可商用的 Library/AssetPack/Object/Survival.rar 抽取 Knife、Axe、Battery、Bandage、Backpack、Flare 的 COLLADA 几何、UV 与原始 PNG 贴图，保存为 assets/library/survival 下 glTF。刀斧原点按握柄规范化，刀刃朝本地 +Y；运行时依各角色手骨姿态绑定。导入记录与纹理 SHA256 位于 manifest.json，工具为 dev/import_storage_weapons_v073.py。
+
+11 类物品图标均由 dev/render_item_icons_v073.gd 通过 Godot 渲染实际带贴图模型，输出 assets/ui/items。使用 Survival 手电、电池、绷带、信号器，Exploration 热像仪、EMF 和录音机，SciFi 工作证与管形道具，以及 HorrorKit 收音机和 Office 档案夹。未把 UV 展开图直接当物品图片。溅血为程序生成的颗粒和绘制图形，不含外部照片。
+
+本版以实际电池模型替换此前程序几何，物品图标替换此前线稿。原有声音、角色、地图贴图及许可记录继续保留。
+
+
+## 0.7.5 末班列车
+
+实体车厢来自用户 Library/AssetPack/Metro_PSX.rar 中的 Metro.glb，复用完整车身、座椅、扶手、玻璃与车门组成件，保存为 assets/library/metro/Metro.glb。模型分组及原始来源记录位于 manifest.json 的 metro_nodes 与 metro/* 条目。站台复用已入库 Metro 候车家具、灯具与垃圾桶，并加入同源售票机。源档案保持原样；商用依据为用户对全部本地素材的明确确认。
+
+关门 / 滑移控制、站台建筑、轨道、标牌、灯组回显、异常人影、活体核验及悬浮对话框由本工程实现。列车玻璃使用透明材质覆盖，避免导入源 transmission 参数后遮住内部视线。
+
+assets/audio/metro_arrival.wav、metro_chime.wav、metro_depart.wav 是本次程序化合成的原创音效，分别用于进站、门铃和发车；使用噪声、滤波及振荡合成，没有外部录音样本。列车同行者继续使用现有 Character 人类外观和工程骨骼动画，来源见 CHARACTER_CATALOG.md。
+
+
+## 0.8.3 街区、夜间登记处与装备
+
+Downtown_City_MegaKit[Standard] 的 Downtown 建筑、道路模块，6twelve 便利店，ModernOfficePack 快递站家具与 CopyPaperBox、URBAN 候车亭和城市道具、Bui 城市远景图片来自用户 Library。原始文件、导入输出及 SHA256 记录在打包 manifest.json 的 district_sources 与 district_fittings_sources 中。
+
+登记处使用 Library 已导入的住宅电话、纸张、台灯、办公桌椅、时钟与 Scene/Doors 的木门，墙地面采用现有 PBR 贴图。场景布置、界面行为与照明由本工程制作。
+
+scenes/flashlight_closeup.tscn 是本工程自行构建的圆筒手电，包含金属灯头、握柄、散热环及镜片；替代第一/第三人称旧 Survival 手电呈现。第一人称不再显示 WRAD 手臂。旧模型仍可用于历史内容/图标，来源记录保留。
+
+## 0.8.4 转运车队
+
+新增 Library/AssetPack/Object/Suv/suvinterior.glb，保留内饰原始网格、UV 与贴图，玻璃材质在工程中调整。来源与 SHA256 记录在 manifest.json 的 rescue_sources。街边车辆仍用同包 suv.glb，窗外城市复用 Downtown。车队、资料袋、接待入口、灯光、坐姿与司机握持由工程制作。assets/audio/convoy_engine.wav 是由正弦谐波和确定性滤波噪声合成的原创发动机循环，无外部录音。
+
+
+## 0.8.5 候车亭
+
+新增 `Library/AssetPack/Scene/URBAN/Bus stops/busstop_clean_bench_round_roof.glb`，使用其内嵌原贴图。按长边统一尺度，入口转向道路，保留原许可；源路径及 SHA256 已写入资源 manifest 的 district_fittings_sources。路线站牌由项目内几何与 NotoSansCJK 字体构成。
+
+
+## 0.8.6 守候段复用资源
+
+卫生间实体无线设备复用已入库 HorrorKit 的 radio 子模型；搁板复用住宅木材贴图。守候者、破门者、木门、管道与空间音效均复用当前 Library 导入资源。新增的是场景摆放、时序和交互逻辑；没有新增完整人物配音或对口型资源。
+
+## 0.8.7 住宅增补
+
+新增 low-poly-cctv-security-camera-mini-pack 的 GLB 相机与底座、packages 包裹、mailTruck 配送车、modular_house_collection 床头柜和台灯。准确文件及 SHA256 见 manifest.json 的 home_v087_sources；CCTV 许可副本为 assets/licenses/CCTV-mini-pack.txt。现代床、衣柜、可开合冰箱与楼梯间由本项目制作，使用库内木材、织物法线等材质。
+
+# 0.8.8 开发素材补充
+
+Jacob — Game Ready OC v1.00，作者 [jupifox](https://sketchfab.com/jupifox3)，[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。使用本地 Jacob 包；工程内重连贴图、归一化尺寸，移除展示场景地台与外轮廓副本；仅供开发者调试彩蛋生成。原许可：assets/library/neighborhood/jacob/License.txt。
+
+Godot Skies / BinbunGrass 来自本地 Library 的索引入口，复制路径与源文件/工程文件 SHA256 见 assets/environment-v088-sources.json。工程副本调整路径、天空数值稳定性和草地参数。新增建筑/角色素材来源见 assets/library/manifest.json 的 neighborhood_v088_sources；未修改 Library 原文件。
+
+0.8.8 住宅第二批使用 Abandoned_House 的 Sillon、Sillon_013、Closet_003、Librero_002、Mesa、Estanteria_002 等独立网格，另从 BUS Stop 抽取 Bus_stop_001 和 Bus_stop_sign。工程中归一化尺寸、摆放、调整家具织物/木材与站亭玻璃；精确节点与输出路径见 assets/library/neighborhood/extracted/index.json，来源文件及哈希仍在 manifest 的 neighborhood_v088_sources。床、台灯、床头柜、洗手台等继续来自 modular_house_collection，原始 Library 文件未改动。
+
+## 槐荫 v6 医院改造
+
+医院模块墙、地面、顶棚、窗框及基础家具来自 Library/AssetPack/Scene/Hospital_assets，参考 Madduck 的 [Modular 3D Hospital Environment](https://madduck.itch.io/modular-3d-hospital-environment)。项目重新布置为三层医院，并制作楼梯、护栏、入口缓坡和导视；保留原资源纹理。
+
+手术床、病床和医疗隔帘来自 **Zertto — [3d (horror) assets / hospital-horror](https://zertto.itch.io/hospital-horror)**，采用 [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) 许可。工程进行了 FBX 到 GLB 转换、材质贴图重连、尺寸及摆放调整，未改变原网格或降低贴图分辨率。Library 内保留原文件；逐文件核验见 `qa/hospital-sources/library-source-match.json`，转换记录见 `qa/hospital-sources/conversion.json`。
+
+急救箱、药瓶、消毒液、绷带和药板使用 RETRO ASSETS LIBRARY 的 [PSX MED PACK](https://retroassetslibrary.itch.io/psx-med-pack)，来自既有 Library/AssetPack/Object/PSX MED PACK by RETRO ASSETS LIBRARY/GLB。原 GLB 复制文件与 Library SHA-256 一致；场景内归一化尺寸，并合并像素相同的图集材质引用。
+
+## 槐荫 v6 下水道检修配件
+
+阀轮与圆形检修口来自 **BlenderVoyage — [PSX Style Low Poly Submarine](https://blendervoyage.itch.io/psxstylelowpolysubmarine)** 的免费包，采用 [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/) 许可。使用本地 `Library/AssetPack/Scene/psx_sub_free` 中 GLB 的 HatchDoorValve、HatchDoorValve2、PortHole，保留原网格、UV、材质和贴图，独立提取、居中并调整场景摆放及朝向，输出 `scenes/neighborhood/sewer_hardware.scn`。Library 原始文件保持不变；七个源文件的哈希见 `qa/v6-submarine-library-audit.json`。作者页面与本地来源记录相符，未进行线上 ZIP 与本地文件的逐字节比对。
+
+## 槐荫 v6 候车亭替换
+
+使用已有 `Library/AssetPack/Scene/Bus_stop/Models/Stops/Stop.fbx` 中的 `Bus_stop_01.001` 和 `Bus_stop_01_0`，替换此前 `Stop_01.fbx` 的站亭。原 Bus_stop_01 图集（含海报）逐字节保留；工程副本重连错误文件路径，并提取两份网格、统一比例、调整玻璃及摆放，站名牌由本项目制作。所有非路径 FBX 属性、几何、UV 和连接均做哈希校验，Library 原件未改动。文件记录见 `assets/library/manifest.json` 的 `huaiyin_bus_stop_variant`，修复详情见 `qa/v6-bus-import.json`。沿用该既有包的来源记录，本地索引未提供额外明确许可声明。
+
+
+## 槐荫 v6 物品栏（2026-09-24）
+
+快捷栏与背包格子使用 **Bragorn — [Modular Inventory Sprites](https://bragorn.itch.io/modular-inventory-sprites)** 的免费 Sample-InventorySlotsSet.png。授权为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。原图未改动；工程通过图集区域和九宫格拉伸组合常态、悬停与选中状态，未使用付费包。原作者、来源和使用记录见 assets/ui/bragorn/ATTRIBUTION.md。公寓家具及墙面、地砖、木门继续使用上述已有素材。
+
+## 公寓搪瓷标牌字体
+
+中文使用 Noto Serif SC（Adobe / Google），门牌数字使用 Oswald（Vernon Adams / Kalapi Gajjar / Cyreal），均以 SIL Open Font License 1.1 分发。字体及完整许可证保存在 assets/fonts；字体来自 Google Fonts 官方 google/fonts 仓库。
+
+## 公寓入口沙发
+
+使用本地 `Library/AssetPack/Scene/House Interior PSX Asset Pack.fbx` 的完整 `couch` 节点（工程导入副本 `assets/library/house_interior_v088/house.fbx`），保留 fabricsofa、wood3、atlas_living 的原始材质、贴图和 UV，仅归一化原点、布置位置并调整朝向。未使用 `House` 场景包沙发，也未改动 Library 原件；沿用本文件已有的室内包来源记录。
+
+## 电梯、设备安装件与住宅门（2026-09-24）
+
+电梯轿厢、扶手与门框沿用 `Library/AssetPack/elevator/elevator.fbx` 的原模型及贴图；控制面板使用本地 `- Classic 64 Asset Pack 0.6/Panels` 的 `panel_amp_controls.blend`、`panel_thermostat.blend` 和对应 PNG。机器狗充电平台使用 `Modular SciFi MegaKit[Standard]/glTF/Platforms/Platform_CenterPlate.gltf` 及原始 Trim 贴图。转换记录为 `Tools/map-v6/export-device-assets.py`，输出在 `assets/library/device_fittings`，保留原始 UV，未修改 Library 原件。摄像头和固定底座复用已登记的 `home/cctv`、`home/cctv_base`。车库卷帘从 House 原门板切分，保留纹理和 UV；客厅推拉门沿用原玻璃门。House 沙发缺失的 Fabric_15 绑定使用同包 `Fabric.jpg` 修复。
+
+
+## EvMeshPro 对话组件（2026-09-24）
+
+采用 Evan Williams 的 EvMeshPro，来源为用户提供的 `Library/AssetPack/Scene/EvMeshPro.unitypackage`。复用包内对话框/姓名框 PNG 和 SpeechBlips 音频，Godot 原生适配逐字显示、姓名配色、跳过、四种文字效果与历史显示；并非运行 Unity 的 C# 或 TMP。原始 `ReadMe.pdf` 保存在 `assets/evmeshpro/ReadMe.pdf`，第 7 页允许个人及商业项目免费使用。未导入示例角色、EmojiOne、TMP 或包内字体；中文继续使用工程现有 NotoSansCJKsc。逐文件 SHA-256、包 SHA-256 见 `assets/evmeshpro/manifest.json`，可由 `dev/import_evmeshpro.py` 重现。原始 Library 包未修改。
+
+## 左下角四项状态条
+
+Pixel Health Bar Asset Pack 2 — Adwit Rahman： https://adwitr.itch.io/pixel-health-bar-asset-pack-2 。使用本地原始 redblue / greenbar 图集，保留包内简洁图标与直边框，以最近邻 3 倍显示；具体裁切区域见 assets/ui/pixel_health_bar_2/SOURCE.md。
+
+
+## 通讯录与录像光盘盒（2026-09-25）
+
+使用 sodaraptor 的 `Free_PSX_Case_Template`（本地 `Library/AssetPack/Object/Free_PSX_Case_Template`）。保留原 `Models/psx_case_NTSC.obj` 的顶点、法线、UV 与六个分组，补齐原模型缺少的材质绑定，使用该包 Blank Templates 原贴图。中文标题由游戏 Label3D 叠加。输出为 `assets/library/psx_case`，原 Readme 同目录保留，Library 原件未修改。
+
+
+## Adwitr UI 统一皮肤（2026-09-25）
+
+按钮、手机与弹窗外框、背包格子、设置滑块、开关、滚动条、对话框与姓名框使用 **Adwit Rahman / adwitr — [Pixel Button Asset Pack](https://adwitr.itch.io/button-asset-pack)**。下载了作者原始 ZIP、PBP-V2.png 与 PBP-Blank button.png；Library 保存原件。使用空白按钮的常态/按下帧，按原像素最近邻 2 倍放大、九宫格切片和染色；V2 图集中裁切开关及滑块。
+
+作者页面允许任意修改、免费商业使用，并在 CC0 提问下回复“yes it is”。原 ZIP 没有独立许可文本，因此保留公开授权原话于 `assets/ui/adwitr/LICENSE.txt`，源文件哈希和裁切坐标见 `SOURCE.json`。手机和通用按钮使用 Adwitr；背包、储物与快捷栏统一使用 Bragorn Modular Inventory 的原始灰黑色图集（2026-09-26）。EvMeshPro 保留对话效果和音效，框体改用 Adwitr。物品与功能图标沿用以上已有资产及署名。
+
+HUD 的鸡腿、水滴、闪电为本工程自制 SVG 像素图标，与原包图标保持相同尺寸及白色风格；不属于 Adwit Rahman 原包内容。
+
+
+## 二楼卫生间窗户（2026-09-25）
+
+复用既有 House 原 `Window_frame_009`、`Glass_004` 网格、UV 与材质；原木框复制为内窗扇并缩放，新增铰链与双向玻璃碰撞。删除此前新增检修通风管，未修改 Library 原件。
+
+## 大型双开门衣柜（2026-09-25）
+
+复用用户 Library 中 Abandoned_House/Models/Abandoned_House.glb 的 Closet.003 柜架与 p.051、p.052、p.053 抽屉及门板。沿用该资产现有授权记录，保留原木纹 UV、材质和金属把手；归一化为宽 1.38 米、高 2.30 米、深 1.06 米，移除中间隔板，补齐木背板与内部站立支撑，以容纳蹲姿角色。双门使用独立铰链动画。来源哈希及节点见 assets/library/large_wardrobe/SOURCE.json，可由 dev/export_large_wardrobe.py 重现。Library 原件未修改。
+
+## 小区人行道与混凝土花池（2026-09-26）
+
+使用用户 Library 中 PSX_Forest_Asset_Pack 的树木、灌木、蕨类与草模型，以及 ground-planters 的 Square-Section 混凝土围合模型。修正 OBJ/MTL 的绝对纹理路径，FBX 材质使用同包 PNG；不修改 Library 原件。地面复用既有 Downtown 人行道材质。来源及 SHA-256 见 assets/courtyard/sources.json。两套新资源本地未附明确许可文本，沿用用户提供资产的来源记录。
+
+本轮园林重构使用用户提供的 `Library/NewTemp/lantern_pack.zip` 中 `lantern_9.fbx` 和 `lantern_13.fbx`，保留模型与金属材质，增加暖色灯罩发光和庭院照明。未使用 anime lantern alley 背景图片。种植区缓坡地形、条椅和小垃圾桶由本工程生成；阔叶及部分针叶树复用既有 House 模型与原贴图，搭配 PSX Forest 植被。生成脚本为 `dev/author_garden.gd`，布置数据为 `scripts/campaign/garden_plan.gd`。
+
+所有低绿化边界使用 ground-planters 的 Mid-Section 原混凝土墙身与顶面、原 UV 及 PNG 贴图：提取单侧低围挡，沿绿化边界分段拼接并处理转角，内墙底部延伸至土面；围挡高约 0.252 米，向绿化内侧收进。House 门廊和入口台阶沿用原 Home_016 网格及 ConcreteBare 材质；未修改 Library 原件。公共铺装统一为同一水平面。
+
+花池土面向内收进并与原低围挡高度匹配；条椅座面按休息区步道开口自动定向。后院池塘保留 House 的 grass_soil / SoilBeach 池床几何及 UV、Rocks 池岸石和 Water 原水面形状，整体抬高约 0.151 米与新铺装衔接，岸边平面使用人行道材质，池底使用原 SoilBeach.jpg。
+
+## 庭院地栽花卉（2026-09-26）
+
+使用用户提供的 FlowerArrangementPack_Godot，原件位于 `Library/AssetPack/Scene/FlowerArrangementPack`。仅导入 Flower 与 FillerFlower 独立花枝及对应材质、贴图，没有使用 Arrangements、container、花瓶、花盆、泡沫或塑料支架。庭院布置玫瑰、康乃馨、大丽花、小苍兰、白色小菊、满天星、金鱼草和紫罗兰共 8 类、781 株，组成 29 处花丛。保留原模型、UV 和贴图；关闭实例自定义替换色，使用原图集花色。按实际土面三角网格落地，完整花枝范围避让步道、休息区入口、池塘和既有灌木。生成脚本为 `dev/garden_flowers.gd`，逐文件来源及 SHA-256 见 `assets/courtyard/flowers/SOURCE.json`。Library 原件未修改。
+
+## 手机应用重构（2026-09-26）
+
+信息表情来自 `Library/AssetPack/HUD/vector-emojis/RESOURCE_INDEX.md` 中的 No Outline SVG：Grinning face、Face with tears of joy、Smiling face with heart-eyes、Worried face、Face screaming in fear、Sleeping face。复制为 `assets/ui/phone_emoji/` 下的六个命名图标，保留原许可 `License.txt`（本地文本声明 CC0），不修改原始 Library。聊天传输只使用白名单表情键，由各端渲染同一素材。
+
+训练与导航复用资产索引中的 Prinbles YetAnotherIcons（`Library/AssetPack/Inventory_Phone/Prinbles_YetAnotherIcons (beta) (9_7_2023)/RESOURCE_INDEX.md`），使用既有 `assets/ui/library_icons/` 中的 Player、Levels、SolidArrow-Right、Exclamation、Star、Podium 等；许可允许游戏内使用及修改，禁止独立再分发原素材。商品、宠物和任务图标延续各自既有来源与授权。评估了 Smart UI 与 Adwit 血条索引，本轮训练面板使用容器布局及可伸缩绘制的进度条，未引入额外图集切片。
+
+
+## UI 音效与地下配乐（2026-09-26）
+
+UI 反馈使用 Nathan Gibson 的 **Universal UI Soundpack**：https://nathangibson.myportfolio.com 。来源为用户资产索引中的 `Library/SoundFX/UI Soundpack/WAV/`，选取 Minimalist1–5、Modern1–4、Retro3。许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。复制原始 WAV，无裁剪、重采样或内容修改，仅在游戏中调整增益。原许可保存在 `assets/audio/indexed/UI_LICENSE.txt`，随包副本为 `licenses/UI-Soundpack-CC-BY-4.0.txt`。
+
+转运与地铁使用 SimonPeter 的 **Sounds From The Underground** 中 Terminal、Platform 1 完整混音，来源 `Library/Music/Sounds_From_The_Underground/Sounds From The Underground/`。作者：@SimonPeter.wav / https://SimonPeter.co.uk 。原始 WAV 不改动，运行时循环、调节增益及淡入淡出。原 Thank You.rtf 保留为 `assets/audio/indexed/MUSIC_SOURCE.rtf`，随包副本为 `licenses/Sounds-From-The-Underground-Source.rtf`。该本地说明没有独立许可条款，按用户提供素材记录来源，不推定 CC0 或套用 UI 音效的 CC BY 许可。
+
+逐文件来源及 SHA-256 见 `assets/audio/indexed/SOURCE.json`，导入脚本为 `dev/import_ui_audio.py`。原七首 Clement Panchout 配乐沿用既有来源记录。
+
+## German Shepherd — RetroStyle Games
+
+[German Shepherd 3D Dog Model (Free)](https://retrostylegames.itch.io/german-shepherd-3d-dog-model-free), downloaded 2026-09-26. Author permission on the source page: “Free for commercial and personal projects.” Original FBX archive retained under `Library/AssetPack/RetroStyleGames-GermanShepherd`; runtime GLB contains the rig, 8 in-place animations and 2K PBR textures.
+
+
+## Phone status — Humble Gift / Smart UI v1.0
+
+Source: `Library/AssetPack/Inventory_Phone/Humble Gift - Smart UI v1.0/Sprites/3 - Progress Bars/`. Original PNG files 9, 10, 12, 13 and 14 are copied unchanged to `assets/ui/phone_status/`; runtime AtlasTexture regions remove transparent padding. Wi-Fi arcs and cellular bars are composed from the pack’s progress segments; battery uses its caps, border and fill. These are derived indicators, not dedicated Wi-Fi/cellular sprites supplied by the author. Original License.pdf and per-file SHA-256 SOURCE.json are retained beside the assets.
+
+
+0.9.37 status refinement: Smart UI source segments remain in cellular bars and battery fill. Rounded battery outline, Wi-Fi arcs and the animated activity capsule are custom Godot drawing inspired by contemporary phone status layouts. `powerbank.svg` and the matching held powerbank mesh are custom project artwork.
+
+## Five-day story props (2026-09-29)
+
+- **StreetSigns / TheLoafbrr** — door-frame bolts extracted from `Library/AssetPack/Scene/StreetSigns/FBX/Bolt.fbx`, using the original textures in that package. Author reference: https://twitter.com/TheLoafbrr . The original README states “Creative Commons Attribution 1.0 International License”; wording retained as supplied. Converted to GLB, centered and scaled to 8cm. Original README copied to `licenses/Five-Day-StreetSigns-README.txt`.
+- **Comida low poly** — pizza extracted from the `Plane` mesh using `Pizza.png` in `Library/AssetPack/Mini Market/Comida low poly/Comida low poly.dae`. Converted to GLB, centered and scaled to 42cm. No explicit license was found by the local resource index; no CC0 or commercial-use status is asserted. Source is retained in the user-provided library.
+- **Classic 64 Asset Pack 0.6** — one loose wooden board extracted from `Wood/Wood_Pallet.blend` (`Pallet.002` after separation). Original mesh, UVs and `wood_pallet.png` retained; axes normalized and material converted for GLB. The package's CC0 statement is copied to `licenses/Five-Day-Classic64-Readme.txt`. This replaces the visibly bent fence beam in emergency window boarding.
+- **URBAN / Metal trashcan** — original `metaltrashcan_open.glb` and `metaltrashcan_lid.glb` from `Library/AssetPack/Scene/URBAN/Litter/Metal trashcan/`, imported as separate packed scenes with original material. Runtime removes authored layout offset and animates the lid. Source remains in the user-provided library; no additional licensing status is asserted.
+- **Third-night reversed breath** — `assets/five-day/reversed_breath.wav` reverses the existing project-generated `assets/audio/attack_breath.wav` by PCM frames. Reproducible via `dev/build_five_day_night_audio.py`; no external recording added.
+
+## Main-menu exit sign and requested table lamp (2026-09-30)
+
+- **Exit sign artwork** — supplied by the user as `C:/Users/IcebearHound/Downloads/exit1.jpg`. The file contains PNG data; copied byte-for-byte as `assets/menu_registry/User/exit1.png` for Godot import. The original green Exit lettering, escape pictogram and image proportions are preserved. User artwork provenance and SHA-256 are recorded separately from indexed models in `assets/menu_registry/sources.json`.
+- **Black Table Lamp / Olaph** — downloaded at the user's request from https://olaphart.itch.io/black-table-lamp . Original Lamp.fbx and albedo, normal, roughness, metalness, AO and emission textures are copied unchanged under `assets/menu_registry/OlaphLamp/`. The authored model contains 8,580 triangles and retains its proportions and UVs. Source URLs, author, itch.io upload IDs and SHA-256 are recorded in SOURCE.json and sources.json. No additional license is inferred from the download page.
+- **汇文明朝体** — copied from the user's indexed `Library/Fonts/汇文明朝体.otf`; used throughout the main menu and its physical signs. The existing Noto Sans CJK fallback covers missing glyphs.
+
+## Main-menu first drawer and archive covers (2026-10-01)
+
+- **Hospital_assets / Cabinet_3** — drawer cabinet extracted from the indexed `AssetPack/Scene/Hospital_assets/hospital.blend`. Its original 2,712 triangles, curved edges, handles and Chairs_tables_1 PBR maps are retained. The first drawer front and handle are separated along the author's connected components; ModernOfficePack/PaperTray supplies the fitted interior with its own UVs and textures.
+- **ModernOfficePack / Binder** — the original folder faces are partitioned into cover and paper/ring material surfaces without adding or deleting triangles. The authored page UVs and cover fold/spine normals are preserved; each folder remains 1.8cm thick. Cover colour samples a plain worn panel from indexed `AssetPack/Scene/6twelve/Textures/CardboardPlain.jpg`; fine relief and roughness use indexed `horror-game-floor-generator-free/textures/CardboardBox_normal.png` and `CardboardBox_roughness.jpg`. Cover UVs are reprojected while original fold normals use UV2. Archive titles and stamps are project text in Huiwen font. Source textures are copied unchanged, with SHA-256 in sources.json; no additional license is inferred for these user-provided packs.
+
+0.9.52 replaces both drawer archives with the user-requested **PS1_Leather_Notebook**. Source: `Library/AssetPack/Object/PS1_Leather_Notebook/ps1_leather_notebook_closed.blend` and `leather_notebook_uvtest.png`. Blender inspection confirms that the latter is the authored leather, buckle, spine and paper atlas linked to the closed model, despite its filename. All 100 source triangles and their UVs are retained in `LeatherNotebookClosed.glb`; axes are normalized, dimensions fitted to the drawer at 24 × 30 × 1.8cm, and material roughness set to .82. Both archives share the original atlas with slight tint variation and distinct Huiwen titles. This supersedes the cardboard archive material above; Binder remains only on the desktop registration book. Source files are copied unchanged and SHA-256 checked. The source index reports no explicit license statement; none is inferred.
+
+0.9.53 adds distinct project-authored cover printing on the same unmodified notebook meshes and atlas. A spatial material dyes only the front-cover UV island: oxblood leather with fine gilt rules and a personnel seal, versus dark green leather with rubbed ink, a title panel and a two-column handover ledger. Original paper, buckle, spine and underside atlas colours remain unchanged. Fine surface response derives from the original atlas luminance; no replacement image or additional prop geometry is introduced. Cover headings, numbers and stamps remain Huiwen text attached to each notebook.
+
+## Main-menu anatomical window fragments (2026-10-02)
+
+The giant head is extracted and sculpted from the previously imported `Characters_psx_01/Models/Rig/Male/Character_Male_34.fbx`, through `WindowVisitor/WindowVisitor.obj`. Original human UVs supply subtle monochrome surface detail; the closed head mesh is enlarged, subdivided and locally reshaped, with physically recessed anatomy. The six-toed giant foot is project-authored continuous 3D geometry, rebuilt with a continuous plantar contour, concave medial arch, broad big toe, descending small toes, an overlong second toe and a hooked extra toe. It ends at the heel and contains no ankle or leg geometry. Both use neutral shaded skin and a camera-synchronized isolated 3D pass, with one randomly chosen motionless fragment per 4.3-second manual or automatic illumination cycle. Authoring script: `Tools/game/Export-MenuWindowParts.py` (`--foot-only` preserves the existing head); source, manifold checks and SHA-256: `assets/menu_registry/WindowParts/source.json`. Library originals are unchanged. The existing character index provides no explicit licence statement; no additional licence is inferred.
+
+## Main-menu horror audio (2026-10-02)
+
+**Horror SFX Volume 1 - Free Pack — ObsydianX**, source https://obsydianx.itch.io/ , licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Copied from the user's indexed `Library/SoundFX/(OGG)_Horror_SFX_Volume_1_-_Free_Pack/`: `horror_01_drone_01.ogg`, `horror_01_stinger_synth_1_glitch_01.ogg`, `horror_01_stinger_drum_1_glitch_01.ogg`, `horror_01_stinger_drum_1_01.ogg` and `horror_01_stinger_violin_glitch_01.ogg`. Original audio bytes are unchanged; runtime gain, looping, footstep pitch variation and spatial attenuation are applied. Source paths and SHA-256 are recorded in `assets/audio/menu_horror/SOURCE.json`. The author's README/license is retained beside the audio and copied to `licenses/Horror-SFX-ObsydianX-CC-BY-4.0.txt`; Library originals are unchanged.

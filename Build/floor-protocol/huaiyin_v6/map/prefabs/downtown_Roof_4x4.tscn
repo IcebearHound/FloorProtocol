@@ -1,0 +1,83 @@
+[gd_scene load_steps=9 format=4]
+
+[ext_resource type="Texture2D" path="res://huaiyin_v6/assets/downtown/T_Concrete_Asphalt_BaseColor.png" id="1_rywjl"]
+[ext_resource type="Texture2D" path="res://huaiyin_v6/assets/downtown/T_Concrete_ORM.png" id="2_0st34"]
+[ext_resource type="Texture2D" path="res://huaiyin_v6/assets/downtown/T_Concrete_Normal.png" id="3_uw05t"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_ahs0c"]
+resource_name = "MI_Asphalt"
+cull_mode = 2
+albedo_texture = ExtResource("1_rywjl")
+metallic = 1.0
+metallic_texture = ExtResource("2_0st34")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_0st34")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_uw05t")
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_xcl1c"]
+_surfaces = [{
+"aabb": AABB(-2, -0.2, -2, 4, 1e-05, 4),
+"format": 34896613377,
+"index_count": 24,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAAAAIABAACAAUABgAAAAQABgAHAAAABwADAAAABwAIAAMA"),
+"name": "MI_Asphalt",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 9,
+"vertex_data": PackedByteArray("/38AAP9/AAD//wAAAAAAAP//AAD/fwAA/38AAAAAAAD/fwAA//8AAP//AAD//wAAAAAAAP//AAAAAAAA/38AAAAAAAAAAAAA")
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_8ouh4"]
+resource_name = "Roof_4x4_Plane_075"
+_surfaces = [{
+"aabb": AABB(-2, -0.2, -2, 4, 1e-05, 4),
+"attribute_data": PackedByteArray("AAD/////AAD/////AAAAAAAA/////wAA/////wAAAAAAAP////8AAP////8AAAAAAAD/////AAD/////AAAAAA=="),
+"format": 34896613399,
+"index_count": 24,
+"index_data": PackedByteArray("AAABAAIAAAADAAEABAAFAAYABAAHAAUACAAJAAoACAALAAkADAANAA4ADAAPAA0A"),
+"material": SubResource("StandardMaterial3D_ahs0c"),
+"name": "MI_Asphalt",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 16,
+"vertex_data": PackedByteArray("/38AAP9//7///wAAAAD/v///AAD/f/+//38AAAAA/78AAAAA/3//v/9/AAAAAP+//38AAP9//78AAAAAAAD/vwAAAAD///+//38AAP9//7//fwAA////vwAAAAD/f/+//38AAP///7///wAA/3//v///AAD///+//38AAP9//7////9/////f////3////9/////f////3////9/////f////3////9/////f////3////9/////f////3////9/")
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_xcl1c")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_p2qks"]
+resource_name = "MI_Asphalt"
+cull_mode = 2
+albedo_texture = ExtResource("1_rywjl")
+metallic = 1.0
+metallic_texture = ExtResource("2_0st34")
+metallic_texture_channel = 2
+roughness_texture = ExtResource("2_0st34")
+roughness_texture_channel = 1
+normal_enabled = true
+normal_texture = ExtResource("3_uw05t")
+
+[sub_resource type="ConcavePolygonShape3D" id="ConcavePolygonShape3D_87mvs"]
+data = PackedVector3Array(0, -0.19999999, 0, 2, -0.19999999, -2, 2, -0.19999999, 0, 0, -0.19999999, 0, 0, -0.19999999, -2, 2, -0.19999999, -2, -2, -0.19999999, 0, 0, -0.19999999, -2, 0, -0.19999999, 0, -2, -0.19999999, 0, -2, -0.19999999, -2, 0, -0.19999999, -2, -2, -0.19999999, 2, 0, -0.19999999, 0, 0, -0.19999999, 2, -2, -0.19999999, 2, -2, -0.19999999, 0, 0, -0.19999999, 0, 0, -0.19999999, 2, 2, -0.19999999, 0, 2, -0.19999999, 2, 0, -0.19999999, 2, 0, -0.19999999, 0, 2, -0.19999999, 0)
+backface_collision = true
+
+[node name="downtown_Roof_4x4" type="Node3D"]
+metadata/asset_key = "downtown/Roof_4x4"
+metadata/source_scene = "res://huaiyin_v6/assets/downtown/Roof_4x4.gltf"
+metadata/kept_mesh_count = 1
+metadata/original_materials = true
+metadata/source_floor = -0.2
+
+[node name="Roof_4x4" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("ArrayMesh_8ouh4")
+surface_material_override/0 = SubResource("StandardMaterial3D_p2qks")
+metadata/source_node = "Roof_4x4"
+
+[node name="AssetCollision" type="StaticBody3D" parent="Roof_4x4"]
+
+[node name="@CollisionShape3D@4990" type="CollisionShape3D" parent="Roof_4x4/AssetCollision"]
+shape = SubResource("ConcavePolygonShape3D_87mvs")

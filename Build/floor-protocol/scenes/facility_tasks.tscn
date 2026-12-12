@@ -1,0 +1,256 @@
+[gd_scene load_steps=9 format=3]
+
+[sub_resource type="StandardMaterial3D" id="Body"]
+albedo_color = Color(0.10, 0.14, 0.12, 1)
+metallic = 0.65
+roughness = 0.8
+[sub_resource type="BoxMesh" id="Panel"]
+size = Vector3(0.56, 0.44, 0.12)
+material = SubResource("Body")
+[sub_resource type="BoxShape3D" id="Shape"]
+size = Vector3(0.7, 0.6, 0.28)
+[sub_resource type="BoxMesh" id="Light"]
+size = Vector3(0.07, 0.03, 0.02)
+[sub_resource type="StandardMaterial3D" id="LampMaterial"]
+albedo_color = Color(0.8, 0.2, 0.1, 1)
+emission_enabled = true
+emission = Color(0.8, 0.2, 0.1, 1)
+
+[sub_resource type="BoxMesh" id="ProgressMesh"]
+size = Vector3(0.4, 0.04, 0.02)
+[sub_resource type="TorusMesh" id="WheelMesh"]
+inner_radius = 0.065
+outer_radius = 0.10
+rings = 16
+ring_segments = 8
+[sub_resource type="BoxMesh" id="SpokeMesh"]
+size = Vector3(0.16, 0.017, 0.025)
+
+[node name="FacilityTasks" type="Node3D"]
+
+[node name="facility_office" type="Node3D" parent="."]
+position = Vector3(-11, 1.4, -33.7)
+[node name="Panel" type="MeshInstance3D" parent="facility_office"]
+mesh = SubResource("Panel")
+[node name="Lamp" type="MeshInstance3D" parent="facility_office"]
+position = Vector3(0.2, 0.15, 0.05)
+mesh = SubResource("Light")
+material_override = SubResource("LampMaterial")
+[node name="Label" type="Label3D" parent="facility_office"]
+position = Vector3(0, 0.39, 0.08)
+text = "通信授权 / 长按提取"
+font_size = 30
+pixel_size = 0.004
+modulate = Color(0.8, 0.72, 0.53, 1)
+outline_size = 4
+billboard = 1
+[node name="Interaction" type="Area3D" parent="facility_office"]
+position = Vector3(0, 0, 0.12)
+collision_layer = 4
+collision_mask = 0
+metadata/interaction = "facility_office"
+[node name="Shape" type="CollisionShape3D" parent="facility_office/Interaction"]
+shape = SubResource("Shape")
+
+[node name="facility_cold" type="Node3D" parent="."]
+position = Vector3(12.8, 1.35, -33.9)
+[node name="Panel" type="MeshInstance3D" parent="facility_cold"]
+mesh = SubResource("Panel")
+[node name="Lamp" type="MeshInstance3D" parent="facility_cold"]
+position = Vector3(0.2, 0.15, 0.05)
+mesh = SubResource("Light")
+material_override = SubResource("LampMaterial")
+[node name="Label" type="Label3D" parent="facility_cold"]
+position = Vector3(0, 0.39, 0.08)
+text = "冷链校准 / 重置探头"
+font_size = 30
+pixel_size = 0.004
+modulate = Color(0.8, 0.72, 0.53, 1)
+outline_size = 4
+billboard = 1
+[node name="Interaction" type="Area3D" parent="facility_cold"]
+position = Vector3(0, 0, 0.12)
+collision_layer = 4
+collision_mask = 0
+metadata/interaction = "facility_cold"
+[node name="Shape" type="CollisionShape3D" parent="facility_cold/Interaction"]
+shape = SubResource("Shape")
+
+[node name="facility_inlet" type="Node3D" parent="."]
+position = Vector3(3.4, 1.3, -58.8)
+rotation = Vector3(0, 3.141593, 0)
+[node name="Panel" type="MeshInstance3D" parent="facility_inlet"]
+mesh = SubResource("Panel")
+[node name="Lamp" type="MeshInstance3D" parent="facility_inlet"]
+position = Vector3(0.2, 0.15, 0.05)
+mesh = SubResource("Light")
+material_override = SubResource("LampMaterial")
+[node name="Label" type="Label3D" parent="facility_inlet"]
+position = Vector3(0, 0.39, 0.08)
+text = "01 进水隔离"
+font_size = 30
+pixel_size = 0.004
+modulate = Color(0.8, 0.72, 0.53, 1)
+outline_size = 4
+billboard = 1
+[node name="Interaction" type="Area3D" parent="facility_inlet"]
+position = Vector3(0, 0, 0.12)
+collision_layer = 4
+collision_mask = 0
+metadata/interaction = "facility_inlet"
+[node name="Shape" type="CollisionShape3D" parent="facility_inlet/Interaction"]
+shape = SubResource("Shape")
+
+[node name="facility_outlet" type="Node3D" parent="."]
+position = Vector3(10.4, 1.3, -58.8)
+rotation = Vector3(0, 3.141593, 0)
+[node name="Panel" type="MeshInstance3D" parent="facility_outlet"]
+mesh = SubResource("Panel")
+[node name="Lamp" type="MeshInstance3D" parent="facility_outlet"]
+position = Vector3(0.2, 0.15, 0.05)
+mesh = SubResource("Light")
+material_override = SubResource("LampMaterial")
+[node name="Label" type="Label3D" parent="facility_outlet"]
+position = Vector3(0, 0.39, 0.08)
+text = "02 回路泄压"
+font_size = 30
+pixel_size = 0.004
+modulate = Color(0.8, 0.72, 0.53, 1)
+outline_size = 4
+billboard = 1
+[node name="Interaction" type="Area3D" parent="facility_outlet"]
+position = Vector3(0, 0, 0.12)
+collision_layer = 4
+collision_mask = 0
+metadata/interaction = "facility_outlet"
+[node name="Shape" type="CollisionShape3D" parent="facility_outlet/Interaction"]
+shape = SubResource("Shape")
+
+[node name="facility_dense" type="Node3D" parent="."]
+position = Vector3(-10.32, 1.4, -44.4)
+rotation = Vector3(0, -1.570796, 0)
+[node name="Panel" type="MeshInstance3D" parent="facility_dense"]
+mesh = SubResource("Panel")
+[node name="Lamp" type="MeshInstance3D" parent="facility_dense"]
+position = Vector3(0.2, 0.15, 0.05)
+mesh = SubResource("Light")
+material_override = SubResource("LampMaterial")
+[node name="Label" type="Label3D" parent="facility_dense"]
+position = Vector3(0, 0.39, 0.08)
+text = "目录核对 / 交接 +60秒"
+font_size = 30
+pixel_size = 0.004
+modulate = Color(0.8, 0.72, 0.53, 1)
+outline_size = 4
+billboard = 1
+[node name="Interaction" type="Area3D" parent="facility_dense"]
+position = Vector3(0, 0, 0.12)
+collision_layer = 4
+collision_mask = 0
+metadata/interaction = "facility_dense"
+[node name="Shape" type="CollisionShape3D" parent="facility_dense/Interaction"]
+shape = SubResource("Shape")
+
+[node name="facility_hub" type="Node3D" parent="."]
+position = Vector3(-4.6, 1.3, -12.72)
+[node name="Panel" type="MeshInstance3D" parent="facility_hub"]
+mesh = SubResource("Panel")
+[node name="Lamp" type="MeshInstance3D" parent="facility_hub"]
+position = Vector3(0.2, 0.15, 0.05)
+mesh = SubResource("Light")
+material_override = SubResource("LampMaterial")
+[node name="Label" type="Label3D" parent="facility_hub"]
+position = Vector3(0, 0.39, 0.08)
+text = "基准校准 / 监控净化"
+font_size = 30
+pixel_size = 0.004
+modulate = Color(0.8, 0.72, 0.53, 1)
+outline_size = 4
+billboard = 1
+[node name="Interaction" type="Area3D" parent="facility_hub"]
+position = Vector3(0, 0, 0.12)
+collision_layer = 4
+collision_mask = 0
+metadata/interaction = "facility_hub"
+[node name="Shape" type="CollisionShape3D" parent="facility_hub/Interaction"]
+shape = SubResource("Shape")
+
+[node name="ProgressFront" type="MeshInstance3D" parent="facility_office"]
+position = Vector3(0, -0.13, 0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressBack" type="MeshInstance3D" parent="facility_office"]
+position = Vector3(0, -0.13, -0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressFront" type="MeshInstance3D" parent="facility_cold"]
+position = Vector3(0, -0.13, 0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressBack" type="MeshInstance3D" parent="facility_cold"]
+position = Vector3(0, -0.13, -0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressFront" type="MeshInstance3D" parent="facility_inlet"]
+position = Vector3(0, -0.13, 0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressBack" type="MeshInstance3D" parent="facility_inlet"]
+position = Vector3(0, -0.13, -0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="Wheel" type="Node3D" parent="facility_inlet"]
+position = Vector3(0, 0.025, 0.1)
+[node name="Ring" type="MeshInstance3D" parent="facility_inlet/Wheel"]
+rotation = Vector3(1.570796, 0, 0)
+mesh = SubResource("WheelMesh")
+material_override = SubResource("LampMaterial")
+[node name="Spoke" type="MeshInstance3D" parent="facility_inlet/Wheel"]
+mesh = SubResource("SpokeMesh")
+material_override = SubResource("Body")
+
+[node name="ProgressFront" type="MeshInstance3D" parent="facility_outlet"]
+position = Vector3(0, -0.13, 0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressBack" type="MeshInstance3D" parent="facility_outlet"]
+position = Vector3(0, -0.13, -0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="Wheel" type="Node3D" parent="facility_outlet"]
+position = Vector3(0, 0.025, 0.1)
+[node name="Ring" type="MeshInstance3D" parent="facility_outlet/Wheel"]
+rotation = Vector3(1.570796, 0, 0)
+mesh = SubResource("WheelMesh")
+material_override = SubResource("LampMaterial")
+[node name="Spoke" type="MeshInstance3D" parent="facility_outlet/Wheel"]
+mesh = SubResource("SpokeMesh")
+material_override = SubResource("Body")
+
+[node name="ProgressFront" type="MeshInstance3D" parent="facility_dense"]
+position = Vector3(0, -0.13, 0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressBack" type="MeshInstance3D" parent="facility_dense"]
+position = Vector3(0, -0.13, -0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressFront" type="MeshInstance3D" parent="facility_hub"]
+position = Vector3(0, -0.13, 0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")
+
+[node name="ProgressBack" type="MeshInstance3D" parent="facility_hub"]
+position = Vector3(0, -0.13, -0.08)
+mesh = SubResource("ProgressMesh")
+material_override = SubResource("LampMaterial")

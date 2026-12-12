@@ -1,0 +1,25 @@
+[remap]
+
+importer="wavefront_obj"
+importer_version=1
+type="Mesh"
+uid="uid://c8o0f1sddbneo"
+path="res://.godot/imported/package-6.obj-60a20c650cb4433c39e40d1db2c4a739.mesh"
+
+[deps]
+
+files=["res://.godot/imported/package-6.obj-60a20c650cb4433c39e40d1db2c4a739.mesh"]
+
+source_file="res://huaiyin_v6/assets/mail/packages/package-6.obj"
+dest_files=["res://.godot/imported/package-6.obj-60a20c650cb4433c39e40d1db2c4a739.mesh", "res://.godot/imported/package-6.obj-60a20c650cb4433c39e40d1db2c4a739.mesh"]
+
+[params]
+
+generate_tangents=true
+generate_lods=true
+generate_shadow_mesh=true
+generate_lightmap_uv2=false
+generate_lightmap_uv2_texel_size=0.2
+scale_mesh=Vector3(1, 1, 1)
+offset_mesh=Vector3(0, 0, 0)
+force_disable_mesh_compression=false

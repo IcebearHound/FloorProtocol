@@ -1,0 +1,6 @@
+{
+  "tool": "built-in image_gen.imagegen",
+  "purpose": "Missing brushed stainless steel albedo for gate and booth metal frames",
+  "file": "gate_brushed_metal_v1.png",
+  "prompt": "Create one production-ready seamless tileable PBR BASE COLOR texture for brushed stainless steel on a Chinese retractable security gate in a slightly eerie realistic low-poly suburban Godot game. Square 1024 by 1024 flat material swatch, surface fills entire image edge to edge. Neutral medium silver-gray, subtle very fine horizontal brushed grain, extremely restrained wear with a few faint fine scratches, even value throughout, seamlessly repeating on both axes. Orthographic flat scan with completely even diffuse illumination. No baked reflections, no highlights, no gradient, no shadows, no bevels, no border, no panels, no hardware, no objects, no perspective, no text, no watermark. This is a texture map for existing 3D metal bars, NOT a picture of a gate and NOT a material ball. Keep contrast low; lighting and metallic reflection will be provided by the engine."
+}

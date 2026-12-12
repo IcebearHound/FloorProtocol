@@ -1,0 +1,71 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Texture2D" path="res://huaiyin_v6/assets/downtown/T_Street_Decals.png" id="1_o66xb"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_2olxw"]
+resource_name = "MI_StreetDecals"
+transparency = 4
+cull_mode = 2
+albedo_texture = ExtResource("1_o66xb")
+roughness = 0.5
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_31isl"]
+_surfaces = [{
+"aabb": AABB(-2.2690942, -0.148, -2.713019, 4.538188, 1e-05, 5.426038),
+"format": 34896613377,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 3, 0, 1, 0),
+"name": "MI_StreetDecals",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 0, 0, 254, 255, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0, 255, 255, 0, 0, 255, 255, 0, 0, 0, 0, 0, 0)
+}]
+blend_shape_mode = 0
+
+[sub_resource type="ArrayMesh" id="ArrayMesh_1xp6j"]
+resource_name = "Decal_Crosswalk_Plane_006"
+_surfaces = [{
+"aabb": AABB(-2.2690942, -0.148, -2.713019, 4.538188, 1e-05, 5.426038),
+"attribute_data": PackedByteArray(0, 0, 67, 116, 255, 159, 106, 37, 255, 159, 67, 116, 0, 0, 106, 37),
+"format": 34896613399,
+"index_count": 6,
+"index_data": PackedByteArray(0, 0, 1, 0, 2, 0, 0, 0, 3, 0, 1, 0),
+"material": SubResource("StandardMaterial3D_2olxw"),
+"name": "MI_StreetDecals",
+"primitive": 3,
+"uv_scale": Vector4(0, 0, 0, 0),
+"vertex_count": 4,
+"vertex_data": PackedByteArray(0, 0, 0, 0, 0, 0, 84, 213, 254, 255, 0, 0, 255, 255, 84, 213, 0, 0, 0, 0, 255, 255, 84, 213, 255, 255, 0, 0, 0, 0, 84, 213, 170, 170, 169, 170, 170, 170, 169, 170, 170, 170, 169, 170, 170, 170, 169, 170)
+}]
+blend_shape_mode = 0
+shadow_mesh = SubResource("ArrayMesh_31isl")
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_bsbkd"]
+resource_name = "MI_StreetDecals"
+transparency = 4
+cull_mode = 2
+albedo_texture = ExtResource("1_o66xb")
+roughness = 0.5
+
+[sub_resource type="ConcavePolygonShape3D" id="ConcavePolygonShape3D_l6ljd"]
+data = PackedVector3Array(-2.2691, -0.148, -2.7129998, 2.269, -0.148, 2.7129998, -2.2691, -0.148, 2.7129998, -2.2691, -0.148, -2.7129998, 2.2691, -0.148, -2.7129998, 2.269, -0.148, 2.7129998)
+backface_collision = true
+
+[node name="downtown_Decal_Crosswalk" type="Node3D"]
+metadata/asset_key = "downtown/Decal_Crosswalk"
+metadata/source_scene = "res://huaiyin_v6/assets/downtown/Decal_Crosswalk.gltf"
+metadata/kept_mesh_count = 1
+metadata/original_materials = true
+metadata/source_floor = -0.148
+
+[node name="Decal_Crosswalk" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.3841858e-07, 0.148, 0)
+mesh = SubResource("ArrayMesh_1xp6j")
+surface_material_override/0 = SubResource("StandardMaterial3D_bsbkd")
+metadata/source_node = "Decal_Crosswalk"
+
+[node name="AssetCollision" type="StaticBody3D" parent="Decal_Crosswalk"]
+
+[node name="@CollisionShape3D@4988" type="CollisionShape3D" parent="Decal_Crosswalk/AssetCollision"]
+shape = SubResource("ConcavePolygonShape3D_l6ljd")
