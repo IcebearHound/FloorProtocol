@@ -328,15 +328,15 @@ func input(event: InputEvent) -> bool:
 func panel(key: String) -> bool:
 	var s=c.public.five_day.get("delivery",initial())
 	if key==PICKUP:
-		c.paragraph("额外订单默认次晨到站。核对本柜台面单后领取；拒收来访不扣掉货物。")
+		c.paragraph("次晨取件。门口拒收的货仍在站里。")
 		for row in s.orders:
 			if row.status=="station":
 				c.paragraph(row.number+" · "+describe(row.goods))
-		if not s.orders.any(func(row):return row.status=="station"): c.paragraph("当前没有可以自提的额外订单。")
+		if not s.orders.any(func(row):return row.status=="station"): c.paragraph("还没有到站的包裹。")
 		return true
 	if key not in ["visitor",PACKAGE] or s.visit.is_empty(): return false
 	if key=="visitor": c.build_peephole()
-	c.paragraph("原家门实时视野 · 额外预约来访。先核对订单与原站点记录。")
+	c.paragraph("先跟站里对一下单号。")
 	var actor=c.public.five_day.world.actors.get(ACTOR,{})
 	if actor.get("phase","")=="arriving": c.paragraph("脚步正在靠近，请稍等。")
 	else:
@@ -435,27 +435,58 @@ func visuals():
 			carried_label=Label3D.new(); carried_label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); carried_label.text="速冻披萨 · 旧面单" if kind=="food" else "House · "+str(s.orders.filter(func(row):return int(row.id)==int(visit.order))[0].number); carried_label.font_size=25; carried_label.pixel_size=.002; carried_label.position=Vector3(0,.25,.25); carried_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; carried.add_child(carried_label)
 		carried.visible=not door and actor.phase not in ["leaving","left"]
 
+func product(apps,grid: GridContainer,item: String,data: Dictionary,count: int):
+	var slot=VBoxContainer.new(); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	slot.add_theme_constant_override("separation",1); grid.add_child(slot)
+	var title=Catalog.title(item)
+	var price=Catalog.DEFINITIONS[item].price
+	var button=apps.action(slot,"",c.request.bind("five_delivery","add:"+item,"phone_shop"))
+	button.accessibility_name="加入："+title+" · ¥"+str(price)
+	button.tooltip_text=button.accessibility_name
+	button.icon=Catalog.icon(item); button.expand_icon=true
+	button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	button.add_theme_constant_override("icon_max_width",48)
+	button.custom_minimum_size=Vector2(0,60)
+	button.disabled=not apps.phone.online() or not available(data,item)
+	var caption=apps.text(slot,title,15); caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	var controls=HBoxContainer.new(); slot.add_child(controls)
+	controls.add_theme_constant_override("separation",2)
+	if count>0:
+		var less=apps.action(controls,"−",c.request.bind("five_delivery","remove:"+item,"phone_shop"))
+		less.accessibility_name="移除："+title
+		less.disabled=not apps.phone.online()
+		less.custom_minimum_size=Vector2(32,34); less.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	var amount=apps.text(controls,"×%s"%count if count>0 else "¥%s"%price,16,apps.ACCENT)
+	amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	amount.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var more=apps.action(controls,"+",c.request.bind("five_delivery","add:"+item,"phone_shop"))
+	more.custom_minimum_size=Vector2(32,34); more.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
+	more.accessibility_name="再加一件"+title if count>0 else "加购"+title
+	more.disabled=button.disabled
+	if count>0: caption.text+="  ¥%s"%price
+
 func render_shop(apps):
 	var data=c.public; var s=data.five_day.get("delivery",initial())
-	apps.heading("额外网购与站点预约","普通外地货次晨到驿站，默认自提；首单与社区当天现货按上方主线处理。")
-	if selling(data):
-		var items=apps.card(c.panel_body,"可选应急补给","手电仍由首晚便利店教学取得。")
-		for item in GOODS:
-			var button=apps.action(items,"加入："+Catalog.title(item)+" · ¥"+str(Catalog.DEFINITIONS[item].price),func(): c.request("five_delivery","add:"+item,"phone_shop"))
-			button.icon=Catalog.ui_icon(item); button.expand_icon=true
-			button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-			button.add_theme_constant_override("icon_max_width",32)
-			button.disabled=not apps.phone.online() or not available(data,item)
-	else: apps.text(c.panel_body,"普通订单在首单核验后开放；第四天社区现货当天领取、普通外地货仍次晨到站。第五天停止采购与配送，未领取的额外订单含运费自动退款，记录保留。")
 	if not s.cart.is_empty():
-		var cart=apps.card(c.panel_body,"额外订单购物车","全队共用，确认后一次付款。")
 		var cost=SHIPPING
-		for item in s.cart:
-			cost+=int(Catalog.DEFINITIONS[item].price)*int(s.cart[item])
-			apps.text(cart,Catalog.title(item)+" ×"+str(s.cart[item])); apps.action(cart,"移除："+Catalog.title(item),func(): c.request("five_delivery","remove:"+item,"phone_shop"))
-		apps.text(cart,"商品与运费合计 ¥%s（运费 ¥%s）；第%s天到驿站。"%[cost,SHIPPING,int(data.day)+1])
-		var button=apps.action(cart,"支付额外订单 ¥%s"%cost,func():c.request("five_delivery","checkout:"+str(s.revision),"phone_shop"))
+		for item in s.cart: cost+=int(Catalog.DEFINITIONS[item].price)*int(s.cart[item])
+		var button=apps.action(c.panel_body,"支付额外订单 ¥%s"%cost,func():c.request("five_delivery","checkout:"+str(s.revision),"phone_shop"))
+		button.theme_type_variation="PhonePrimary"
 		button.disabled=not selling(data) or not apps.phone.online() or apps.c.social.money()<cost
+		if apps.c.social.money()<cost: apps.text(c.panel_body,"还差 ¥%s"%(cost-apps.c.social.money()),16,apps.ACCENT)
+	if selling(data):
+		var head=apps.row(c.panel_body)
+		apps.text(head,"全队购物车",18,apps.ACCENT)
+		var fare=apps.text(head,"次晨到站   ·   运费 ¥%s"%SHIPPING,15,apps.MUTED)
+		fare.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		var grid=GridContainer.new(); grid.columns=3
+		grid.add_theme_constant_override("h_separation",7); grid.add_theme_constant_override("v_separation",7)
+		c.panel_body.add_child(grid)
+		for item in GOODS: product(apps,grid,item,data,int(s.cart.get(item,0)))
+	elif operating(data):
+		apps.text(c.panel_body,"首单核验后，可加购补给。",16,apps.MUTED)
+	elif not s.orders.is_empty():
+		apps.text(c.panel_body,"未领取的包裹已连同运费退款。",16,apps.MUTED)
 	for row in s.orders:
 		var status={"ordered":"已付款 · 第%s天到站"%row.delivery_day,"station":"已到驿站 · 可自提或预约","queued":"预约已登记 · 等待门口空闲","reserved":"预约来访处理中 · 真实货物保留","door":"灰纸箱已送至门边 · 等待核验签收","claimed":"已领取","refunded":"配送停供 · 已含运费全额退款"}[row.status]
 		var body=apps.card(c.panel_body,row.number,status); apps.text(body,describe(row.goods)+" · 实付 ¥"+str(row.paid))

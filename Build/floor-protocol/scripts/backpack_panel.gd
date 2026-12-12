@@ -54,7 +54,8 @@ func choose(index: int):
 
 func equip():
 	hud.game.sound.ui("tab")
-	hud.game.request_action("inventory_equip",Items.ORDER[selected])
+	var key=Items.ORDER[selected]
+	hud.game.request_action("inventory_equip","none" if key==hud.game.local_player.inventory.equipped else key)
 
 func use():
 	var g=hud.game; var p=g.local_player; var key=Items.ORDER[selected]
@@ -128,9 +129,10 @@ func draw():
 	h.text(Vector2(936,324),Items.NAMES[key],25,INK)
 	h.text(Vector2(936,359),"任务携带位" if key=="case" else "个人物品",13,GOLD)
 	h.paragraph(Vector2(936,385),Items.DESCRIPTIONS[key],266,18,DIM)
-	var buttons=["Space  装备 / 切换","Enter  使用 / 查看","T  交给身边同事"]
+	var verbs=["收起" if key==bag.equipped else "装备","使用 / 查看","交给身边同事"]
 	for i in range(3):
 		var enabled=bag.available(key,p) and (i!=0 or key!="case") and (i!=2 or key in ["battery","aid","lure","fuse","tapes","case"])
-		h.canvas.draw_style_box(InventorySkin.slot("normal" if enabled else "disabled"),Rect2(936,538+i*53,270,43))
-		h.text(Vector2(950,566+i*53),buttons[i],16,INK if enabled else DIM)
-	h.text(Vector2(220,725),"方向键 / 鼠标选择     ·     打开背包时夜班继续，留意身后的脚步。",15,GOLD)
+		var r=Rect2(936,538+i*53,270,43)
+		var hover=r.has_point(h.canvas.get_local_mouse_position())
+		preload("res://scripts/field_prompt.gd").paint(h.canvas,r.position,["Space","Enter","T"][i],verbs[i],hover and enabled,enabled)
+	h.text(Vector2(220,725),"留意脚步声，夜班还在继续。",15,GOLD)

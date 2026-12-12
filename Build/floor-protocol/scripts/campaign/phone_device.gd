@@ -97,7 +97,12 @@ func present(animate: bool):
 	sync_panel()
 
 func dismiss(animate: bool=true):
-	if not raised: return
+	if not raised:
+		# A field action may replace a handset halfway through stowing it.
+		if not animate and visible:
+			if motion: motion.kill()
+			hide(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		return
 	raised=false; panel.scale=Vector2.ONE; panel.rotation=0
 	if motion: motion.kill()
 	if not animate: hide(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; return

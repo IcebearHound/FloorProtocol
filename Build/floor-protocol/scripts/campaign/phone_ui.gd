@@ -198,7 +198,8 @@ func line(text: String,size: int=18):
 func reset_layout(reset_theme: bool=true):
 	juxin.clear_chrome()
 	c.panel.modulate=Color.WHITE
-	device.dismiss(false); camera_app.stop(); c.panel.scale=Vector2.ONE; c.panel.rotation=0
+	if reset_theme or device.raised: device.dismiss(false)
+	camera_app.stop(); c.panel.scale=Vector2.ONE; c.panel.rotation=0
 	# Closed panels stay hidden; keep their immutable theme for the next open.
 	# Other panel builders use the default and still restore HUD inheritance.
 	if reset_theme: c.panel.theme=null

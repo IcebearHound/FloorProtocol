@@ -48,13 +48,13 @@ func guide_target(phone,key: String) -> Dictionary:
 					detail="留意 House Wi-Fi 的连接状态。" if key=="wifi_check" else "在住宅内确认 House Wi-Fi 显示已联网，即可完成核查。"
 				elif phone.settings.section.is_empty():
 					target=named_control(phone,"Settings_网络与连接")
-					detail="进入「网络与连接」，查看 House Wi-Fi 是否可以上网。"
-			if page=="home": target=text_button(phone,"设置"); detail="打开设置，检查 House Wi-Fi 的连接状态。"
+					detail="点「网络与连接」。"
+			if page=="home": target=text_button(phone,"设置"); detail="从设置查看 Wi-Fi。"
 		"data_pack":
-			title="暂时使用蜂窝网络"
+			title="先用蜂窝网络"
 			if page=="settings" and phone.settings.section=="network":
 				target=text_button(phone,"购买蜂窝时长包")
-				detail="Wi-Fi 暂时无法上网。前往流量商店，开通蜂窝时长。"
+				detail="Wi-Fi 连着，但上不了网。"
 			elif page=="shop":
 				if phone.apps.store_section=="蜂窝时长":
 					target=named_control(phone,"BuyDataPack_2")
@@ -76,7 +76,7 @@ func guide_target(phone,key: String) -> Dictionary:
 			elif page=="home": target=text_button(phone,"巨信"); detail="蜂窝网络已开通。打开巨信，联系周师傅报修。"
 	if not is_instance_valid(target):
 		target=named_control(phone,"JuxinBack" if page=="juxin" else "PhoneBack")
-		detail="返回上一页，继续"+("联系周师傅。" if key=="repair_sms" else "设置网络。")
+		detail="先返回上一页。"
 	return {"target":target,"title":title,"detail":detail}
 
 func ready(phone) -> bool:

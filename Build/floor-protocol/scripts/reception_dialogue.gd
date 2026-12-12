@@ -33,7 +33,10 @@ func build_verification_card():
 	verification_card.name="VisitorVerification"
 	verification_card.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	var card_style=StyleBoxFlat.new()
-	card_style.bg_color=Color("#242326")
+	card_style.bg_color=Color("#151a1bdc")
+	card_style.border_color=Color("#b8a080")
+	card_style.border_width_left=2
+	verification_card.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	for side in [SIDE_LEFT,SIDE_RIGHT,SIDE_TOP,SIDE_BOTTOM]: card_style.set_content_margin(side,10)
 	verification_card.add_theme_stylebox_override("panel",card_style)
 	var rows=VBoxContainer.new()
@@ -44,7 +47,7 @@ func build_verification_card():
 	var grid=GridContainer.new()
 	grid.columns=3
 	grid.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	grid.add_theme_constant_override("h_separation",16)
+	grid.add_theme_constant_override("h_separation",26)
 	grid.add_theme_constant_override("v_separation",4)
 	rows.add_child(grid)
 	verification_label(grid,"Spacer","",16,true)
@@ -74,7 +77,8 @@ func verification_label(parent: Control,field_name: String,value: String,points:
 func update_verification_card(s: Dictionary):
 	var verified=bool(s.get("visitor_checked",false)); var recorded=bool(s.get("visitor_crosschecked",false))
 	var progress=int(verified)+int(recorded)
-	verification_values.progress.text="核验 %d/2"%progress
+	verification_values.progress.text="来访核对    %d / 2"%progress
+	verification_values.progress.add_theme_color_override("font_color",Color("ffc388"))
 	verification_values.stamp.text=str(s.visitor_number) if verified else "待紫外核验"
 	verification_values.tail.text="有效尾号："+("偶数" if s.parity==0 else "奇数")
 	verification_values.claim.text=game.director.APPOINTMENTS[s.visitor_claim]
@@ -125,12 +129,13 @@ func begin():
 	if game.state.get("reception_done",false): game.hud.notify("本班来访登记已经完成。",4); return
 	game.sound.ui("open")
 	finish(false); talking=true; visitor_serial=int(game.state.get("visitor_serial",0)); ending_until=0
+	if game.campaign.enabled: game.campaign.services.notifications.clear_toast()
 	game.ui_block=true; game.pointer.suspend(); p.velocity=Vector3.ZERO; p.hold_progress=0
 	camera=Camera3D.new(); camera.near=p.camera.near; camera.far=p.camera.far; camera.cull_mask=p.camera.cull_mask & ~2; camera.environment=p.camera.environment; camera.fov=56; add_child(camera)
 	camera.global_transform=p.camera.global_transform; camera.look_at(game.world.reception_npc.global_position+Vector3.UP*1.55); camera.current=true
 	textbox.voice_name=preload("res://scripts/dialogue/qwen_voice.gd").name_for_skin("来访员工",str(game.state.get("visitor_skin","")))
 	textbox.set_voice_source(game.world.reception_npc)
-	textbox.present("来访员工","你好，我来赴约。证件放这儿吗？",str(visitor_serial)); facts.text=""; facts.show(); keys.show(); keys.text="↑ / ↓ 选择 · Enter 确认 · 鼠标点击确认\nTab 对话记录 · 空格 显示全文 · Esc 结束交谈"
+	textbox.present("来访员工","你好，我来赴约。证件放这儿吗？",str(visitor_serial)); facts.text=""; facts.show(); keys.text="Tab   对话记录"; keys.visible=game.campaign.enabled
 	if facility_verification_active(): update_verification_card(game.state)
 	game.world.reception_npc.begin_dialogue(camera)
 	overlay.show(); refresh_choices(); game.request_action("visit",str(visitor_serial)+":talk")
@@ -144,7 +149,7 @@ func refresh_choices():
 		if not recorded: options.append({"id":"record","text":"查询原始预约"})
 		# When both checks finish, neutral inquiry remains the initial
 		# selection. Enter alone does not accept or reject anyone.
-		options.append({"id":"talk","text":"询问来访事由"})
+		options.append({"id":"talk","text":"你约了谁？"})
 		if verified and recorded:
 			options.append({"id":"admit","text":"放行"})
 			options.append({"id":"reject","text":"拒绝来访"})
@@ -152,11 +157,11 @@ func refresh_choices():
 		textbox.choices.set_options(options)
 		return
 	textbox.choices.set_options([
-		{"id":"talk","text":"询问来访事由"},
+		{"id":"talk","text":"你约了谁？"},
 		{"id":"check","text":"紫外核验"+(" · 已完成" if verified else ""),"disabled":verified},
 		{"id":"record","text":"查询原始预约"+(" · 已完成" if recorded else ""),"disabled":recorded},
-		{"id":"admit","text":"放行"+(" · 请先完成核验" if not (verified and recorded) else ""),"disabled":not (verified and recorded)},
-		{"id":"reject","text":"拒绝来访"+(" · 请先完成核验" if not (verified and recorded) else ""),"disabled":not (verified and recorded)},
+		{"id":"admit","text":"放行"+(" · 待核验" if not (verified and recorded) else ""),"disabled":not (verified and recorded)},
+		{"id":"reject","text":"拒绝来访"+(" · 待核验" if not (verified and recorded) else ""),"disabled":not (verified and recorded)},
 		{"id":"__end","text":"结束交谈"}])
 
 func submit_choice(id: String):

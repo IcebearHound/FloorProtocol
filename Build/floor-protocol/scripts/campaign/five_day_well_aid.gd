@@ -52,19 +52,24 @@ func request(id: int,action: String):
 func panel(key: String) -> bool:
 	if key!="five_fixed_alarm": return false
 	var f=c.public.five_day; var prep=f.world.get("preparation",{})
-	c.paragraph("固定警报 · 服务侧外放")
+	c.paragraph("服务侧外放")
+	if not c.actions.gathering:
+		var meter=ProgressBar.new(); meter.show_percentage=false; meter.custom_minimum_size.y=8
+		meter.value=clampf(float(prep.get("alarm_energy",0)),0,100)
+		var fill=StyleBoxFlat.new(); fill.bg_color=Color("ffc388") if meter.value>20 else Color("f07b62")
+		meter.add_theme_stylebox_override("fill",fill); c.panel_body.add_child(meter)
 	c.paragraph("电量 %d%% · %s"%[ceili(float(prep.get("alarm_energy",0))),"发声中" if f.world.get("well_aid",{}).get("alarm_on",false) else "待机"])
 	if float(prep.get("alarm_energy",0))<=50:
 		c.option("更换备用电池","five_well_aid","battery","")
-		if int(c.public.supplies.get("battery",0))==0: c.paragraph("备用电池在卫生间储备中，取出后带回设备旁更换。")
+		if int(c.public.supplies.get("battery",0))==0: c.paragraph("备用电池在卫生间储备架。")
 	else: c.paragraph("电池状态良好。")
 	return true
 
 func controls():
 	var row=HBoxContainer.new(); c.panel_body.add_child(row)
 	for action in ["on","off"]:
-		var button=Button.new(); row.add_child(button); button.text="启动服务侧外放" if action=="on" else "停止服务侧外放"; button.custom_minimum_size=Vector2(395,43); button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		button.pressed.connect(func(): c.request("five_well_aid",action,""))
+		var verb="启动服务侧外放" if action=="on" else "停止服务侧外放"
+		c.field_panel.verb(c,verb,"five_well_aid",c.request.bind("five_well_aid",action,""),row)
 func reset_attempt():
 	if not state().is_empty(): state().alarm_on=false
 func tick(delta: float):

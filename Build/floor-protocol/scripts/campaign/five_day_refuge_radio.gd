@@ -12,15 +12,14 @@ var w:
 var c
 var speaker: Node3D
 func length(kind: String) -> float:
+	if kind=="dawn": return Film.Media.duration("morning") if Film.Media.matches(c.public.five_day.codes) else 40.
 	if Film.Media.matches((c.model.data if c.game.authority else c.public).five_day.codes) and kind in ["wire","correction"]:
 		return Film.Media.duration("night" if kind=="wire" else "correction")
 	return LENGTH[kind]
 var sessions={}
 var page="wire"
 var pulse=0.0
-var status: Label
-var progress: ProgressBar
-var timing: Label
+var deck
 var update_button: Button
 var subtitle: Label
 
@@ -176,100 +175,39 @@ func open(kind: String):
 func content(kind: String,view: Dictionary) -> String:
 	var codes=view.five_day.codes
 	match kind:
+		"dawn": return "清晨撤离广播\n\n"+Film.text("dawn",codes)
 		"wire": return "有线端 · "+Film.wire_time(codes)+"提前通知\n来源：楼内有线扩音线路\n\n"+Film.text("wire",codes)
 		"archive": return "手机留存 · 白天通告 "+str(codes.notice)+"\n\n"+Film.card(codes)+"\n\n"+Film.format_text(str(Film.data().shots[10].narration),codes)+"\n\n"+Film.format_text(str(Film.data().shots[11].narration),codes)
 		"radio": return "独立电池收音机 · 正式频道 "+str(codes.frequency)+"\n报时 "+Film.wire_time(codes)+" · 值守记录\n\n撤离尚未启动，请保持联络，继续待命。"
 		"correction": return "独立电池收音机 · 正式频道 "+str(codes.frequency)+"\n报时 "+Film.correction_time(codes)+"。通告编号 "+str(codes.update)+"\n\n"+Film.text("correction",codes)
 	return ""
 
-func receiver_face():
-	var source=content(page,c.public)
-	var header=source.get_slice("\n\n",0)
-	var accent=Color("ffc08e") if page=="wire" else Color("abdfca") if page!="archive" else Color("ccd6ed")
-	var title=c.label(header.get_slice("\n",0),23)
-	title.add_theme_color_override("font_color",accent)
-	c.panel_body.add_child(title)
-	if header.contains("\n"):
-		var meta=c.label(header.get_slice("\n",1),18)
-		meta.add_theme_color_override("font_color",Color("cec9be"))
-		c.panel_body.add_child(meta)
-	var paper=PanelContainer.new()
-	var box=StyleBoxFlat.new(); box.bg_color=Color("23282b")
-	box.border_color=accent; box.border_width_left=3
-	box.content_margin_left=20; box.content_margin_right=20; box.content_margin_top=16; box.content_margin_bottom=16
-	paper.add_theme_stylebox_override("panel",box); c.panel_body.add_child(paper)
-	var script_text=c.label(source.trim_prefix(header+"\n\n"),22)
-	script_text.add_theme_constant_override("line_spacing",5); paper.add_child(script_text)
-	var row=HBoxContainer.new(); c.panel_body.add_child(row)
-	status=c.label("",17); status.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(status)
-	timing=c.label("",17); timing.autowrap_mode=TextServer.AUTOWRAP_OFF
-	timing.add_theme_color_override("font_color",accent); row.add_child(timing)
-	progress=ProgressBar.new(); progress.show_percentage=false; progress.custom_minimum_size.y=4
-	progress.max_value=length(page); progress.step=.01
-	for key in ["background","fill"]:
-		var style=StyleBoxFlat.new(); style.bg_color=accent if key=="fill" else Color("42474a")
-		progress.add_theme_stylebox_override(key,style)
-	c.panel_body.add_child(progress)
-
 func panel(key: String) -> bool:
 	if key!="five_refuge_radio": return false
-	if not c.actions.gathering: receiver_face()
-	else: c.paragraph(content(page,c.public))
-	if not c.actions.gathering:
-		band=null
-		if page=="radio":
-			band=Band.new(); band.build(self)
-	var start=c.panel_body.get_child_count()
-	update_button=null
-	if Film.Media.matches(c.public.five_day.codes) and page in ["wire","archive","correction"]:
-		c.option("播放本段广播","five_broadcast","video",{"wire":"night","archive":"main","correction":"correction"}[page])
-	if page in ["wire","archive"]:
-		c.option("复查白天通告" if page=="wire" else "复查有线端通知","five_refuge_radio_page","archive" if page=="wire" else "wire","")
-		c.option("逐页查看完整电视通告","five_refuge_radio_page","full","")
-	elif page=="radio":
-		c.option("收听新通告","five_refuge_radio_page","correction","")
-		if not c.actions.gathering: update_button=c.panel_body.get_child(-1) as Button
-	elif c.public.five_day.correction_published:
-		c.option("复查先前待命记录","five_refuge_radio_page","radio","")
 	if c.actions.gathering: return true
-	for i in range(start,c.panel_body.get_child_count()):
-		var button=c.panel_body.get_child(i) as Button
-		if not button: continue
-		var icon="play" if button.text.begins_with("播放") else "sound" if button==update_button else "look"
-		button.icon=preload("res://scripts/icon_ui.gd").icon(icon)
-		button.tooltip_text=""
-		button.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	update_record_status(c.public)
-	c.request("five_refuge_radio","read",page); return true
+	mount(page)
+	c.request("five_refuge_radio","read",page)
+	return true
 
-func update_record_status(view: Dictionary):
-	var f=view.five_day
-	var latest=f.correction_published and powered(view) if page=="radio" else false
-	if is_instance_valid(update_button): update_button.visible=latest; update_button.disabled=not latest
-	if not is_instance_valid(status): return
-	# Count the host's credited listening, not time spent looking at a menu.
-	var receipts=f.world.get("refuge_radio",{}).get("receipts",{})
-	var token=c.member_tokens.get(c.game.multiplayer.get_unique_id(),"")
-	var record=receipts.get(token,{})
-	progress.visible=record.has(page)
-	timing.visible=progress.visible
-	if progress.visible:
-		progress.value=float(record[page])
-		timing.text="已收录" if progress.value>=progress.max_value-.01 else "%d / %d 秒"%[floori(progress.value),ceili(progress.max_value)]
-	match page:
-		"wire": status.text="有线扩音端 · 正在播出" if float(f.wire_finished_at)<0 else "有线扩音端 · 原通知记录"
-		"archive": status.text="白天电视通告 · 留存记录"
-		"radio":
-			if not powered(view): status.text="电池收音机 · 供电中断"
-			elif latest: status.text="电池收音机 · 收到新通告"
-			elif is_instance_valid(band) and band.watching:
-				status.text="守听中   /   距下次报时 %d 秒"%ceili(maxf(0,-Film.correction_offset(f)))
-			else: status.text="正式频道仍在守听。关上面板也能在收音机旁听到新消息。"
-		"correction": status.text="电池收音机 · 本次通告记录"
+# Dawn shares the receiver but its confirmation belongs to evacuation,
+# not the previous night's member-bound listening sessions.
+func mount(kind: String):
+	page=kind
+	# Compensate for the shared panel's 26/20 margins. The handheld
+	# restores the default position and theme before the next screen.
+	c.panel.position=Vector2(-26,-20)
+	c.panel.size=c.panel.get_parent().size+Vector2(52,40)
+	c.panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	band=null; update_button=null
+	deck=preload("res://scripts/campaign/listening_console.gd").new()
+	deck.name="ListeningConsole"
+	deck.custom_minimum_size.y=900
+	c.panel_body.add_child(deck)
+	deck.build(self)
 
 static func subtitle_sentence(kind: String,seconds: float,codes: Dictionary) -> String:
-	if Film.Media.matches(codes) and kind in ["wire","correction"]:
-		var clip="night" if kind=="wire" else "correction"
+	if Film.Media.matches(codes) and kind in ["wire","correction","dawn"]:
+		var clip={"wire":"night","correction":"correction","dawn":"morning"}[kind]
 		# These are the original supplied speech boundaries. Captions never
 		# change the shared programme clock or a member's listening receipt.
 		for cue in Film.Media.manifest().clips[clip].cues:
@@ -279,7 +217,7 @@ static func subtitle_sentence(kind: String,seconds: float,codes: Dictionary) -> 
 	if kind=="correction": return Film.text(kind,codes)
 	var pieces=Film.text(kind,codes).split("。",false)
 	if pieces.is_empty(): return ""
-	return pieces[mini(pieces.size()-1,int(clampf(seconds/LENGTH.wire,0,1)*pieces.size()))]+"。"
+	return pieces[mini(pieces.size()-1,int(clampf(seconds/(40. if kind=="dawn" else LENGTH.wire),0,1)*pieces.size()))]+"。"
 
 func layout_subtitle():
 	if not is_instance_valid(subtitle): return
@@ -302,7 +240,7 @@ func visuals():
 			pulse=float(c.public.total_time)+.2
 			var reading=band.position_message() if is_instance_valid(band) and c.game.pointer.focused else page
 			c.request("five_refuge_radio","pulse",reading)
-		update_record_status(c.public)
+		if is_instance_valid(deck): deck.refresh(c.public)
 	else:
 		if pulse>0: c.request("five_refuge_radio","stop",""); pulse=0
 		var local_id=c.game.multiplayer.get_unique_id(); var programme=float(f.elapsed)-float(s.started)
@@ -321,7 +259,7 @@ func visuals():
 		if not c.panel.visible and not c.paused and not c.failure:
 			subtitle.text=text; subtitle.visible=not text.is_empty(); layout_subtitle()
 
-func restore(): sessions={}; band=null; speaker=null; subtitle=null; status=null; timing=null; progress=null; update_button=null; pulse=0
+func restore(): sessions={}; band=null; speaker=null; subtitle=null; deck=null; update_button=null; pulse=0
 
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("announced") is bool or not s.get("receipts") is Dictionary or s.receipts.size()>128: return false

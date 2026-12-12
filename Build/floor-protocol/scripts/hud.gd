@@ -433,7 +433,7 @@ func _draw():
 		if not game.reception.talking and game.reception.ending_until==0:
 			game.speech.draw(self)
 	_draw_pointer_prompt()
-	if now<notice_until:
+	if now<notice_until and not (game.phase=="playing" and is_instance_valid(game.reception) and game.reception.talking):
 		var y=98 if game.phase=="playing" else 31
 		if monitor_panel.visible: y=31
 		var lines=ceili(notice.length()/36.0)

@@ -363,7 +363,7 @@ func panel(key: String) -> bool:
 	key=c.Layout.base_key(key)
 	var s=c.public.five_day.world.get("medical_care",{})
 	if key=="five_medical_power":
-		c.paragraph("剩余电力供给哪一处？")
+		c.paragraph("只能留一路。把电接到哪儿？")
 		for task in w.Rules.tasks(c.public,"bath_power"):
 			c.option("操作面照明" if task.id=="power_light" else "门外监控","five_act","D5-07/"+task.id,"bath_power")
 		return true
@@ -378,7 +378,7 @@ func panel(key: String) -> bool:
 			c.paragraph("照料已完成："+("伤者已喝下一瓶饮水。" if s.get("water_spent",false) else "伤者已坐稳，未用饮水。")+"\n可以在卫生间确认休息。")
 		elif comfort_ready(c.public):
 			var bottles=Supplies.water_count(c.public)
-			c.paragraph(("可用饮水 %s 瓶（含已摆到床边的饮水）。"%bottles if bottles>0 else "没有可用饮水。可以扶伤者坐稳。")+"\n当前选择："+("调整姿势" if s.get("comfort_method","water")=="position" else "递饮水" if bottles>0 else "尚未选择"))
+			c.paragraph(("饮水  × %s    含床边存量"%bottles if bottles>0 else "没有可用饮水。可以扶伤者坐稳。")+"\n当前选择："+("调整姿势" if s.get("comfort_method","water")=="position" else "递饮水" if bottles>0 else "尚未选择"))
 			if bottles>0: c.option("选择递饮水（用一瓶）","five_medical","water","injured_player")
 			c.option("选择调整姿势（保留饮水）","five_medical","position","injured_player")
 		else: c.paragraph("先完成包扎、填写记录并分配电力，再回来照料伤者。")
@@ -386,7 +386,7 @@ func panel(key: String) -> bool:
 	if key=="five_medical_card" and not s.get("record",{}).is_empty():
 		var r=s.record; c.paragraph("伤情记录\n受伤 %02d:%02d · %s\n已用：%s\n完成包扎，清晨交接后接受观察。"%[int(r.time)/60,int(r.time)%60,r.part,"、".join(r.used)])
 	elif key in ["five_medical_surface","five_medical_card"]:
-		c.paragraph("医疗包、密封敷料和剩余饮水从储物处取出，摆在洁净台面；污染帆布放另一侧。\n%s；收音机使用独立电池。\n指导来源：%s"%[light_status,"原护士站联系 / 图示卡备用" if s.get("guidance","")=="nurse" else "医院图示卡"])
+		c.paragraph("洁净侧   医疗包、密封敷料、饮水\n另一侧   污染帆布\n%s  ·  收音机独立供电\n%s"%[light_status,"原护士站联系 / 图示卡备用" if s.get("guidance","")=="nurse" else "医院图示卡"])
 		if s.get("guidance","")=="nurse": c.option("通话中断，改用已带回的图示卡","five_medical","guidance_card","medical_surface")
 	if key=="five_medical_lamp": c.paragraph(light_status)
 	if key in ["five_medical_surface","five_medical_lamp"] and s.get("lamp_fixed",false) and float(s.get("light_seconds",0))<300: c.option("用一节储备电池补充手电","five_medical","battery","medical_surface")

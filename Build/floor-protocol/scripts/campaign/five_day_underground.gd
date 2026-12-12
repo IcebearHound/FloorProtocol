@@ -201,14 +201,17 @@ func open_archive():
 func panel(key: String) -> bool:
 	if key!="five_archive": return false
 	if not c.public.five_day.items.get("blueprint",false): c.paragraph("图纸还在一楼车库工具柜下层。"); return true
-	c.paragraph("住宅下方检修通路 · 维护区段 "+str(c.public.five_day.codes.section))
-	var diagram=preload("res://scripts/campaign/five_day_blueprint.gd").new(); diagram.custom_minimum_size=Vector2(800,295); c.panel_body.add_child(diagram)
-	c.paragraph("卫生间活地板下行至干式检修支路，沿步道向东抵达交汇口。向北通过地铁方向分隔闸，再沿排水井旁人行台前往地铁维护通道及核验区。图中距离仅供辨认分支。")
-	c.paragraph("低压旁路在服务侧检修井：从车库外绕到西墙，沿外墙与花池之间的窄路前往。单人维护梯笼接入干式支路的西端；关好密闭门后按住手动控制下行，松键停止，也可以中途返回。")
-	c.paragraph("社区工具箱预置于服务侧窄路北端的导索上。屋内机械指示处与井底观察端可放行或回收，工具箱沿外墙送至井口；遇人或障碍会停住，清开路线后继续。单人可在出发前放行。")
-	c.paragraph("原图配套模块：BP-"+str(repair.expected(c.public))+"。必须和井下维护段 "+str(c.public.five_day.codes.section)+" 的实体铭牌共同核对，装入后先看拨杆回位，再手摇完成末段闭锁。")
-	c.paragraph("地铁方向分隔闸：需恢复低压旁路，再完成机械闭锁。市政方向隔离栅是另一个部件；修好地铁闸不会封住市政侧来路。")
-	c.paragraph("活地板有三个固定点，其中旧锁座需要现场检查。社区最后留言：『你们那房子底下有条检修道，能通地铁。图纸应该还在一楼柜子里，蓝色文件夹，下层找找。』")
+	var header=HBoxContainer.new(); c.panel_body.add_child(header)
+	var title=c.label("住宅下方检修通路",31)
+	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	preload("res://scripts/registry_skin.gd").type(title,preload("res://scripts/registry_skin.gd").DISPLAY,32,Color("ffcb91"))
+	header.add_child(title)
+	var codes=c.label("维护段 %s      /      模块 BP-%s"%[c.public.five_day.codes.section,repair.expected(c.public)],21)
+	codes.autowrap_mode=TextServer.AUTOWRAP_OFF; codes.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; header.add_child(codes)
+	var diagram=preload("res://scripts/campaign/five_day_blueprint.gd").new()
+	diagram.custom_minimum_size=Vector2(800,305)
+	c.panel_body.add_child(diagram)
+	diagram.legend(c)
 	c.request("five_archive","read",""); return true
 
 func request(id: int,action: String):

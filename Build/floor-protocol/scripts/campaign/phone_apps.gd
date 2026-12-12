@@ -270,16 +270,20 @@ func contacts() -> Array:
 
 func cellular_store():
 	heading("蜂窝流量包", "我的零钱 "+c.social.formatted())
-	text(c.panel_body,"剩余 %s 秒 · Wi-Fi 联网时暂停消耗"%ceili(c.phone_power.cellular_remaining()),16,ACCENT)
+	text(c.panel_body,"可用 %s 秒"%ceili(c.phone_power.cellular_remaining()),16,ACCENT)
 	if c.five_day.enabled() and c.five_day.phone_intro.current(c.public)=="repair_sms" and phone.cellular_online():
 		var next=action(c.panel_body,"联系周师傅报修",c.five_day.phone_intro.navigate.bind(phone,"repair_sms"))
 		next.name="OpenRepairChat"
 	for minutes in c.social.PACKS:
-		var pack=c.social.PACKS[minutes]; var body=card(c.panel_body,minutes+" 分钟",c.social.Accounts.money(int(pack.price)))
-		text(body,"游戏运行时按秒计费；暂停、断网和 Wi-Fi 联网期间不扣时长。",14,MUTED)
-		var b=action(body,"购买",func(): c.social.request("pack",minutes))
+		var pack=c.social.PACKS[minutes]
+		var option=row(c.panel_body)
+		var duration=text(option,minutes+" 分钟",20); duration.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var b=action(option,c.social.Accounts.money(int(pack.price))+"   开通",c.social.request.bind("pack",minutes))
 		b.name="BuyDataPack_"+minutes
+		b.accessibility_name="购买 "+minutes+" 分钟   "+c.social.Accounts.money(int(pack.price))
+		b.custom_minimum_size=Vector2(160,48); b.size_flags_horizontal=Control.SIZE_SHRINK_END
 		b.disabled=c.social.cents()<int(pack.price) or c.paused or c.failure or not c.phone_power.voice_online()
+	text(c.panel_body,"按秒扣时。暂停、断网或连上可用 Wi-Fi 时停计。",15,MUTED)
 
 func records():
 	var sections=["核验报告","对话与通话","回拨与资料"]

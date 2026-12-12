@@ -40,22 +40,22 @@ func render(apps,page: String):
 			apps.text(c.panel_body,"社区不再接单，便利店与驿站无法正常往返。请查看屋内储备，按已确认的检修资料准备通路。")
 			c.five_day.delivery.render_shop(apps)
 			return
-		apps.heading("槐荫到家","个人零钱 ¥%s · 首单次晨配送"%c.social.money())
+		apps.text(c.panel_body,"槐荫到家       "+c.social.formatted(),21)
 		if f.event=="D4-02":
 			var stock=apps.card(c.panel_body,"社区现货 · 今日现场领取","应急借用设备，无需等待外地配送")
-			apps.text(stock,"一台SpiderBot、已入住卧室门外及车库/侧院的摄像头、独立电池警报器。预约后带 LOCAL 单到驿站免费领用，维修材料同单免费补至六组。普通外地订单仍次晨送达。")
+			apps.text(stock,"机器狗、卧室与车库／侧院摄像头、警报器。凭 LOCAL 单免费领，维修材料补足六组。")
 		if f.event=="D1-04":
 			var order=apps.card(c.panel_body,"首单 · 两台摄像头","门前、侧院各一台")
 			if f.branches.get("broken_window",false):
 				var size=f.world.get("window",{}).get("measurement",[])
 				apps.text(order,"侧窗替换玻璃 · 实测 %s × %s 米"%size if size.size()==2 else "侧窗玻璃 · 等待现场量取尺寸")
-			apps.text(order,"合计 ¥%s · 明早送至 House 门口"%Rules.first_order_total(c.public))
+			apps.text(order,"合计 ¥%s · 明早送到家门口"%Rules.first_order_total(c.public))
 		actions(apps,c.panel_body,"phone_shop")
 		for key in ["order","local_order"]:
 			if not f.has(key): continue
-			var order=f[key]; var body=apps.card(c.panel_body,"订单 "+str(order.get("number","社区现货预约")))
-			apps.text(body,{"paid":"已支付 · 次日配送","received":"已签收","reserved":"已预留 · 到社区现场领取"}.get(order.status,order.status))
-		if f.event!="D1-04" and not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。")
+			var order=f[key]
+			apps.text(c.panel_body,str(order.get("number","社区现货预约"))+"    "+{"paid":"已支付 · 次日配送","received":"已签收","reserved":"已预留 · 到社区现场领取"}.get(order.status,order.status))
+		if f.event!="D1-04" and not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。"); return
 		c.five_day.delivery.render_shop(apps)
 
 func records(apps,f: Dictionary):

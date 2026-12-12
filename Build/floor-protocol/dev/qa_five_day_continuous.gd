@@ -653,7 +653,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.modal_key=="five_evac_record" and c.five_day.evacuation.record_key=="pipe" and c.Domestic.radio_location(c.public)=="bathroom","normal E opens dawn record and preserves placed receiver"): return false
 		await step(180); await capture_endpoint("dawn-radio-record")
-		if not await actual_button(str(task.title)): return false
+		var receiver=c.five_day.refuge_radio.deck
+		if not check(is_instance_valid(receiver) and receiver.page=="dawn" and receiver.shortcuts.has(KEY_E),"morning receiver has an explicit copy binding"): return false
+		key(KEY_E); key(KEY_E,false); await step(3)
+		if not check(receiver.dispatch_note.visible and not receiver.shortcuts[KEY_E].visible,"copy leaves a readable slip and retires the action"): return false
+		await capture_endpoint("dawn-radio-slip")
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		return check(c.public.five_day.done.has("radio") and c.Domestic.radio_location(c.public)=="bathroom","deliberate original dawn record confirms batch, section and answer without packing radio")
 	if event=="D3-02" and task_id=="trolley" and not c.public.five_day.world.clinic.get("crate_loaded",false):
@@ -2512,9 +2516,12 @@ func dawn_evacuation_route():
 			if not await walk("real double-gate hatch observation end",point("hatch_observation")): return
 			await aim(c.targets.five_evac_view); key(KEY_F); key(KEY_F,false); await step(3)
 			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2,"normal F opens two independent physical gate optics"): return
-			await step(390)
+			await step(120)
+			await capture_endpoint("gate-feeds")
+			await step(270)
 			if not check(c.public.five_day.world.underground.gates.municipal<.01 and c.public.five_day.world.underground.gates.metro<.01,"actual municipal gate closes while metro gate remains independently latched"): return
 			if not check(c.public.five_day.done.has("observe"),"actual twin-gate optical session certifies current clearance"): return
+			if not check(evacuation.observation.status.text.contains("通路净空"),"scope confirms when the real three-second inspection completes"): return
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		if not c.public.five_day.done.has("open"):
 			if not check(c.targets.five_evac_cargo.collision_layer==0 and evacuation.route.carrying(c.public,1),"own carried case leaves the real hatch ray available"): return

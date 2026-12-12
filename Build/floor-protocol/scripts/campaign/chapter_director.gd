@@ -102,6 +102,7 @@ var prompt: Label
 var notice: Label
 var panel: PanelContainer
 var panel_body: VBoxContainer
+var field_panel=preload("res://scripts/campaign/field_panel.gd").new()
 var crosshair: Label
 var modal_key=""
 var content_station=""
@@ -579,7 +580,7 @@ func build_ui():
 		crosshair.draw_circle(center,2.1,Color("#fff2db"),true,-1,true))
 	prompt=label("",20); prompt.position=Vector2(360,690); prompt.size=Vector2(720,90); prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; screen.add_child(prompt)
 	var icon_hints=load("res://scripts/campaign/context_icons.gd").new(); icon_hints.source=prompt; screen.add_child(icon_hints)
-	interaction_indicator=load("res://scripts/interaction_indicator.gd").new(); screen.add_child(interaction_indicator)
+	interaction_indicator=load("res://scripts/interaction_indicator.gd").new(); screen.add_child(interaction_indicator); icon_hints.indicator=interaction_indicator
 	notice=label("",18); notice.position=Vector2(340,748); notice.size=Vector2(760,48); notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; screen.add_child(notice)
 	notice.set_anchor(SIDE_LEFT,.5,false); notice.set_anchor(SIDE_RIGHT,.5,false)
 	notice.offset_left=-380; notice.offset_right=380
@@ -674,6 +675,10 @@ func refresh_objective_hud(delta: float=0.0):
 	# steps are not a progress meter and reveal scares before they happen.
 	var status=preload("res://scripts/campaign/five_day_workflow.gd").status(public) if home_story else ""
 	var holding=home_story and public.five_day.event=="D5-06"
+	if holding and is_instance_valid(interaction_indicator) and interaction_indicator.visible and interaction_indicator.current.get("source","")=="escape":
+		# The local struggle already shows the required key and pressure.
+		# Teammates keep their own objectives and pressure gauge.
+		objective_hud.hide()
 	if holding:
 		var f=public.five_day
 		if f.grace>0:
@@ -785,12 +790,14 @@ func option(text: String,action: String,value: String="",station: String=""):
 		if station.is_empty(): station=content_station
 		elif station in Layout.HOME_KEYS: station=Layout.scoped(Layout.house_for_key(content_station),station)
 	if actions.gathering: actions.add(text,action,value,station); return
-	var b=Button.new(); b.text=text; b.custom_minimum_size=Vector2(850,43); b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	preload("res://scripts/icon_ui.gd").decorate(b,load("res://scripts/icon_ui.gd").infer(text),text)
-	b.pressed.connect(func(): request(action,value,station if station!="" else modal_key))
-	panel_body.add_child(b)
+	var submit=func(): request(action,value,station if station!="" else modal_key)
+	if action=="five_lure" and modal_key=="handbook":
+		# This switch lives beside the camera selector, not in the field menu.
+		var switch=Button.new(); switch.text=text; switch.pressed.connect(submit); panel_body.add_child(switch)
+	else: field_panel.verb(self,text,action,submit)
 
 func clear_panel():
+	field_panel.clear()
 	panel_body.size_flags_vertical=Control.SIZE_FILL
 	handbook.phone.retain_inventory_view()
 	for n in panel_body.get_children():
@@ -836,13 +843,16 @@ func open_panel(key: String):
 		else: actions.collect(key,true)
 		return
 	actions.finish(key=="failure")
+	services.notifications.clear_toast()
 	if key=="failure":
 		dialogue_audio.interrupt_presentation(); dialogue_audio.pending.clear()
 		actions.textbox.hide(); actions.transcript_until=0
 	handbook.phone.reset_layout()
 	if not panel.visible or modal_key!=key: game.sound.ui("error" if key=="failure" else "open")
 	modal_key=key; clear_panel(); panel.show(); game.ui_block=true; game.pointer.suspend()
+	field_panel.begin(self,key)
 	build_content(key)
+	field_panel.finish(self)
 
 func build_content(key: String):
 	var previous=content_station; content_station=key
@@ -1388,7 +1398,10 @@ func input(event: InputEvent) -> bool:
 func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
 	if dialogue_audio.replay.input(event): return true
-	if modal_key=="five_refuge_radio" and game.pointer.focused and is_instance_valid(five_day.refuge_radio.band) and five_day.refuge_radio.band.key_input(event): return true
+	if panel.visible and game.pointer.focused:
+		if modal_key=="lift_control" and elevator.key_input(event): return true
+		if field_panel.input(self,event): return true
+		if modal_key in ["five_refuge_radio","five_evac_record"] and is_instance_valid(five_day.refuge_radio.deck) and five_day.refuge_radio.deck.key_input(event): return true
 	if (modal_key=="five_lower_stock" or five_day.preparation.reserve.packing.active()) and five_day.preparation.reserve.packing.input(five_day.preparation.reserve,event): return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
 	# Hiding owns cabinet input before story hotspots can operate a door or UI.
@@ -1538,26 +1551,28 @@ func query_aim() -> String:
 				var precise_hit=p.get_world_3d().direct_space_state.intersect_ray(precise_q)
 				if not precise_hit.is_empty() and precise_hit.collider==parcel and Reach.accessible(p,parcel,2.2): hit=precise_hit
 	# Original bath/radio interaction volumes overlap the small story props.
-	# During care, the reserve area also overlaps the three stored supplies.
+	# The reserve area overlaps supplies at night and the case at departure.
 	# Prefer a directly aimed, physically reachable prop behind those areas;
 	# preserve both original interactions and every solid collision.
 	if five_day.enabled():
 		var broad=hit; var exclusions=[p.get_rid()]
-		var care_stock=public.five_day.event=="D5-07"; var through_stock=false
-		for pass_index in (3 if care_stock else 2):
+		var stock_props=preload("res://scripts/campaign/physical_items.gd").RESERVE_PROPS.get(public.five_day.event,[])
+		var inspect_stock=not stock_props.is_empty()
+		var through_stock=false
+		for pass_index in (3 if inspect_stock else 2):
 			if broad.is_empty() or not broad.collider is Area3D: break
 			var broad_key=str(broad.collider.get_meta("campaign_target",""))
-			if broad_key not in ["bath","pipe"] and not (care_stock and broad_key=="five_lower_stock"): break
+			if broad_key not in ["bath","pipe"] and not (inspect_stock and broad_key=="five_lower_stock"): break
 			if broad_key=="five_lower_stock": through_stock=true
 			exclusions.append(broad.collider.get_rid()); q.exclude=exclusions
 			broad=p.get_world_3d().direct_space_state.intersect_ray(q)
 			if not broad.is_empty():
 				var precise_key=str(broad.collider.get_meta("campaign_target",""))
-				if care_stock and precise_key=="five_lower_stock" and broad.collider is Area3D:
+				if inspect_stock and precise_key=="five_lower_stock" and broad.collider is Area3D:
 					# Keep the original reserve interaction if no supply is hit.
 					if targets.has(precise_key) and Reach.accessible(p,targets[precise_key]): hit=broad
 					continue
-				if through_stock and precise_key not in ["five_care_kit","five_care_dressing","five_care_water"]: continue
+				if through_stock and precise_key not in stock_props: continue
 				if precise_key.begins_with("five_") and targets.has(precise_key) and Reach.accessible(p,targets[precise_key]): hit=broad; break
 	if not hit.is_empty():
 		var key=str(hit.collider.get_meta("campaign_target",hit.collider.get_meta("door_target","")))
@@ -2051,12 +2066,12 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
 	five_day.refresh_hold_attempt(key)
 	prompt.text=actions.context_hints(key) if not panel.visible and actions.talking.is_empty() else ""
-	if five_day.owns(key) and not panel.visible: prompt.text=five_day.hint(key)
+	if five_day.owns(key) and not panel.visible and actions.talking.is_empty(): prompt.text=five_day.hint(key)
 	if not panel.visible and actions.talking.is_empty():
 		var door_hint=clinic_door_hint(key)
 		if not door_hint.is_empty(): prompt.text=door_hint
 	var physical_hint=load("res://scripts/campaign/physical_items.gd").hint(self)
-	if not physical_hint.is_empty() and not panel.visible: prompt.text=physical_hint
+	if not physical_hint.is_empty() and not panel.visible and actions.talking.is_empty(): prompt.text=physical_hint
 	var furniture_hint=furniture.hint(key)
 	if not furniture_hint.is_empty() and not panel.visible and not prompt.text.split("\n").has(furniture_hint): prompt.text+=("\n" if not prompt.text.is_empty() else "")+furniture_hint
 	if not panel.visible and five_day.enabled() and game.local_player.peer_id==int(public.five_day.injury.get("actor",0)) and not five_day.hatch_struggle.escape.hint().is_empty(): prompt.text=five_day.hatch_struggle.escape.hint()
@@ -2581,7 +2596,7 @@ func enter_facility():
 	if is_instance_valid(facility_story): facility_story.dispose()
 	facility_story=load("res://scripts/campaign/facility_story.gd").new(); facility_story.game=game; facility_story.chapter=self; add_child(facility_story); facility_story.setup()
 	if not facility_story.restore() and game.authority: facility_story.checkpoint()
-	game.hud.notify("SAFE-07 隔离区失守。恢复供电、核验人员并组织撤离；R 查看任务。设备仓 B-07 可取回保管物资，档案室可核对备用维护路线。",14)
+	game.hud.notify("隔离区失守。去 B-07 取回物资。   [ R ] 撤离路线",7)
 
 func facility_hold(p,key: String,delta: float) -> bool:
 	return facility_story.hold(p,key,delta) if enabled and not active and is_instance_valid(facility_story) else false

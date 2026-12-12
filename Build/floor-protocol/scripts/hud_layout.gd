@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Prompt=preload("res://scripts/field_prompt.gd")
 const PAPER=Color("f1ede6")
 const FADED=Color("b7b2ad")
 const AMBER=Color("e3c6a6")
@@ -32,7 +33,7 @@ static func draw(h):
 		h.rect(Rect2(0,330,180,238),Color(0.012,0.011,0.012,.91))
 		h.rect(Rect2(1260,330,180,238),Color(0.012,0.011,0.012,.91))
 		h.text(Vector2(504,677),g.lockers.status(p),19,RED if p.hide_pressure>=60 else AMBER,true)
-		h.text(Vector2(643,724),"E   离开",17,FADED)
+		Prompt.aim(h.canvas,"E","离开",709.)
 		return
 	g.guidance.draw(h)
 	var time=int(s.get("remaining",720))
@@ -57,9 +58,7 @@ static func draw(h):
 				h.text(Vector2(455,724),title,18,PAPER)
 				h.text(Vector2(455,754),g.field_devices.hint(target),18,AMBER)
 			elif not h.interaction_indicator.visible:
-				h.rect(Rect2(532,734,31,30),Color(0.036,0.035,0.035,.80),Color(0.712,0.695,0.708,.4))
-				h.text(Vector2(542,756),"E",16,PAPER)
-				h.text(Vector2(577,756),title,18,PAPER)
+				Prompt.aim(h.canvas,"E",title)
 	if not h.rules_visible and not p.monitor: team_marks(h,g,p,s)
 	if not h.rules_visible and not p.monitor and not (is_instance_valid(g.campaign) and g.campaign.enabled):
 		for i in range(3): slot(h,Vector2(55+i*65,807),i,int(p.supplies.get(["battery","aid","lure"][i],0)),["B","H","X"][i])

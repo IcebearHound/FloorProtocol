@@ -438,7 +438,8 @@ func _interaction_hint(key: String) -> String:
 		if physical.GRANTS.has(path) or physical.REQUIRED.has(path): return ("[ 按住 E ] " if physical_task.mode=="hold" else "[ E ] ")+str(physical_task.title)+(" · 背包选中后递交" if physical.REQUIRED.has(path) else "")
 	if conversation(key):
 		return "[ Q ] 猫眼 / 隔门询问" if key=="visitor" else "[ E ] 交谈"
-	if medical_care.supports_panel(key): lines.append("[ F ] 照料选项 / 用品与记录")
+	if medical_care.supports_panel(key):
+		lines.append("[ F ] "+str({"five_patient":"照看伤者","five_medical_lamp":"检查手电","five_medical_card":"看伤情卡","five_medical_surface":"检查台面"}.get(key,"查看")))
 	var medical_hint=medical_care.hint(key)
 	if key=="five_patient" and not medical_hint.is_empty(): return medical_hint+"\n[ F ] 选择照料方式"
 	if not medical_hint.is_empty(): lines.push_front(medical_hint)

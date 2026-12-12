@@ -143,8 +143,11 @@ func tick(delta: float):
 	for p in c.game.players.values():
 		if not p.lift_riding: continue
 		p.position=c.ORIGIN+center()+cabin_basis()*(Vector3(0,y,0)+p.lift_offset); p.target_pos=p.position; p.grounded=true
+var controls
 func options():
-	c.heading("选择楼层")
-	c.paragraph("点击目的楼层。电梯行驶期间可以在轿厢内走动。")
-	for i in heights().size(): c.option(labels()[i],"lift",str(i),"lift_control")
-	c.option("收起面板","close")
+	if c.actions.gathering: return
+	controls=preload("res://scripts/campaign/lift_controls.gd").new()
+	controls.build(self)
+
+func key_input(event: InputEvent) -> bool:
+	return is_instance_valid(controls) and controls.is_visible_in_tree() and controls.key_input(event)

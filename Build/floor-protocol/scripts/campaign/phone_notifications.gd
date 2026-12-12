@@ -38,10 +38,15 @@ func clear_toast():
 	toast=null; toast_until=0; toast_started=0; toast_dialogue_id=0
 	toast_sender=""; toast_person=""; toast_page=""; toast_messages.clear(); toast_title=null; toast_preview=null; toast_skip=null
 
+func reading_scene() -> bool:
+	var c=services.c
+	if not c.actions.talking.is_empty(): return true
+	if is_instance_valid(c.game.get("reception")) and c.game.reception.talking: return true
+	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.page=="records")
+
 func advance_pending():
 	var c=services.c
-	if c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records": return
-	if is_instance_valid(toast) or pending.is_empty() or Time.get_ticks_msec()<next_toast_at or c.phone_power.level()<=0 or c.phone_power.preference("quiet"): return
+	if is_instance_valid(toast) or pending.is_empty() or reading_scene() or Time.get_ticks_msec()<next_toast_at or c.phone_power.level()<=0 or c.phone_power.preference("quiet"): return
 	var next=pending.pop_front()
 	show_toast(next[0],next[1],next[2],next[3],str(next[4]) if next.size()>4 else "")
 
@@ -58,7 +63,7 @@ func dialogue_started(entry: Dictionary):
 	if not primed: return
 	var c=services.c
 	push("dialogue:"+str(entry.id),str(c.game.roster.get(int(entry.get("actor",1)),{}).get("name","队友"))+" 与 "+str(entry.speaker),str(entry.text),"dialogue",str(entry.speaker),false)
-	if entry.get("station","")=="safe_wake" or (c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"):
+	if entry.get("station","")=="safe_wake" or reading_scene():
 		clear_toast()
 		return
 	if initiated_locally(entry):

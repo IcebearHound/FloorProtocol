@@ -137,6 +137,13 @@ static func reconcile(c,actor: int=0):
 			if carried.has("clinic_crate"): carried.clinic_crate=0
 static func live(p) -> bool:
 	return is_instance_valid(p) and not p.downed and not p.hidden and not p.traversing and not p.captured
+# The lid and the story props share a shelf. Use the same allowlist for
+# the first-person prompt and the host's hand-to-object check.
+const RESERVE_PROPS={
+	"D5-07":["five_care_kit","five_care_dressing","five_care_water"],
+	"E-01":["five_evac_cargo"],
+}
+
 static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 	if not live(p) or not is_instance_valid(target): return false
 	var eye=p.global_position+Vector3.UP*(1.1 if p.crouching else 1.64)
@@ -149,18 +156,17 @@ static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 		var excluded=query.exclude; excluded.append(hit.collider.get_rid()); query.exclude=excluded
 		hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	# Match Chapter.query_aim for precise story props behind the original bath
-	# and radio areas. Only the three care stock props may also pass through
-	# the reserve area, and only during D5-07. Solids and other areas remain.
+	# and radio areas. Never exclude a solid, a door or an unrelated area.
 	var target_key=str(target.get_meta("campaign_target",""))
 	if target_key.begins_with("five_") and p.get("game")!=null and p.game.get("campaign")!=null:
 		var view=p.game.campaign.public
 		var care=view.get("five_day",{})
 		if view.get("stage","")=="home" and int(care.get("version",0))==2:
-			var care_stock=care.get("event","")=="D5-07"
-			for _layer in (3 if care_stock else 2):
+			var in_stock=target_key in RESERVE_PROPS.get(care.get("event",""),[])
+			for _layer in (3 if in_stock else 2):
 				if hit.is_empty() or not hit.collider is Area3D or hit.collider==target or target.is_ancestor_of(hit.collider): break
 				var broad_key=str(hit.collider.get_meta("campaign_target",""))
-				if broad_key not in ["bath","pipe"] and not (care_stock and broad_key=="five_lower_stock" and target_key in ["five_care_kit","five_care_dressing","five_care_water"]): break
+				if broad_key not in ["bath","pipe"] and not (in_stock and broad_key=="five_lower_stock"): break
 				var excluded=query.exclude; excluded.append(hit.collider.get_rid()); query.exclude=excluded
 				hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty(): return false

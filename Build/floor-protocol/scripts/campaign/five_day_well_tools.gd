@@ -38,8 +38,8 @@ func initialize():
 func controls():
 	var row=HBoxContainer.new(); c.panel_body.add_child(row)
 	for action in ["send","recall"]:
-		var button=Button.new(); row.add_child(button); button.text="放行侧院预置工具箱" if action=="send" else "回收工具箱"; button.custom_minimum_size=Vector2(395,43); button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		button.pressed.connect(func(): c.request("five_well_tools",action,""))
+		var verb="放行侧院预置工具箱" if action=="send" else "回收工具箱"
+		c.field_panel.verb(c,verb,"five_well_tools",c.request.bind("five_well_tools",action,""),row)
 func request(id: int,action: String):
 	var p=c.game.players.get(id); var f=c.model.data.five_day; var s=state()
 	if f.event not in ["D5-03","D5-04"] or s.is_empty() or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
@@ -83,6 +83,7 @@ func visuals():
 	body.visible=installed and s.get("mode","")!="taken" and not evacuated; guide.visible=installed
 	body.collision_layer=1 if body.visible else 0; c.targets[KEY].collision_layer=4 if body.visible and s.get("mode","")!="stored" and f.event in ["D5-03","D5-04"] else 0
 	body.position=STORED if s.get("mode","")=="stored" else START.lerp(END,float(s.get("progress",0)))
+	caption.visible=body.visible and s.get("mode","") not in ["stored","taken"]
 	caption.text="工具箱 · "+("导索受阻，请让开路线" if s.get("blocked",false) else {"ready":"侧院待放行 · E 收起","outbound":"沿导索送往井口","returning":"正在回收","at_well":"已到井口 · E 收起","stored":"已存放 · 在储备处取回"}.get(str(s.get("mode","")),"已收起"))
 func restore(): body=null; shape=null; guide=null; caption=null
 static func valid(s: Variant) -> bool:

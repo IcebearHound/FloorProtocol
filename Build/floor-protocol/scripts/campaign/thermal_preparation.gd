@@ -11,11 +11,25 @@ static var data: Resource
 static func path() -> String:
 	return "res://assets/prepared/thermal_"+RenderingServer.get_current_rendering_method()+".res"
 
+# A direct chapter transition can precede the asynchronous startup check.
+# An editor bake may still refer to a discarded generation of external
+# geometry. Reject it before uploading any of the obsolete chunks.
+static func pages_present() -> bool:
+	if not OS.has_feature("editor"): return true
+	for dependency in ResourceLoader.get_dependencies(path()):
+		var resource=str(dependency).split("::")
+		var fallback=resource[-1]
+		if not fallback.begins_with("res://assets/prepared/startup_"): continue
+		if FileAccess.file_exists(fallback): continue
+		if str(resource[0]).begins_with("uid://") and ResourceLoader.exists(resource[0]): continue
+		return false
+	return true
+
 static func available() -> bool:
 	if recording: return true
 	if not checked:
 		checked=true
-		if ResourceLoader.exists(path()): data=load(path())
+		if ResourceLoader.exists(path()) and pages_present(): data=load(path())
 		if data and (data.version!=VERSION or data.renderer!=RenderingServer.get_current_rendering_method()): data=null
 		if data and OS.has_feature("editor") and data.inputs!=preload("res://scripts/campaign/offline_preparation.gd").current_inputs(): data=null
 	return data!=null

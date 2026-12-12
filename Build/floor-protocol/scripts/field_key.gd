@@ -1,0 +1,34 @@
+extends Button
+## One clickable verb and its real binding. Keep the action name on the
+## button for assistive technology; its children only draw the key legend.
+const Registry=preload("res://scripts/registry_skin.gd")
+var ink=Registry.WARM
+var legend: String
+var caption: String
+
+func configure(key: String,verb: String,action: Callable,tint: Color=Registry.WARM):
+	ink=tint; legend=key
+	flat=true; mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	for state in ["normal","hover","pressed","focus","disabled"]:
+		add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	rename_verb(verb)
+	pressed.connect(action)
+	mouse_entered.connect(queue_redraw); mouse_exited.connect(queue_redraw)
+	focus_entered.connect(queue_redraw); focus_exited.connect(queue_redraw)
+
+func rename_verb(verb: String):
+	caption=verb; accessibility_name=caption
+	custom_minimum_size=Vector2(ceilf(Registry.BODY.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+key_width()+40,54)
+	queue_redraw()
+
+func key_width() -> float: return 54 if legend.length()>2 else 35
+
+func _draw():
+	var hot=has_focus() or is_hovered()
+	var color=ink if hot else Registry.INK
+	var k=Rect2(12,(size.y-32)*.5,key_width(),32)
+	if hot: draw_rect(Rect2(Vector2.ZERO,size),Color(ink,.078))
+	draw_rect(k,ink if hot else Color("111719ed"))
+	if not hot: draw_rect(k,Color(Registry.MUTED,.76),false,1.)
+	draw_string(Registry.INDEX,Vector2(12,size.y*.5+7),legend,HORIZONTAL_ALIGNMENT_CENTER,k.size.x,19,Color("191918") if hot else color)
+	draw_string(Registry.BODY,Vector2(k.end.x+12,size.y*.5+7),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19,color)

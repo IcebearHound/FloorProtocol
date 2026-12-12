@@ -21,6 +21,40 @@ var identity=""
 var reveal=true
 var bottom_limit=0.0
 var choices
+var reply_height=0.
+var veil: GradientTexture2D
+var card: StyleBox
+var nameplate: StyleBox
+
+# Give only a live exchange the lower edge of the frame. The same node
+# returns to a compact, opaque subtitle during exploration and camera feeds.
+func stage_replies(height: float):
+	if reply_height==height: return
+	reply_height=height
+	if height>0 and not veil:
+		veil=GradientTexture2D.new(); veil.fill_from=Vector2(.5,0); veil.fill_to=Vector2(.5,1)
+		veil.gradient=Gradient.new()
+		veil.gradient.offsets=PackedFloat32Array([0,.24,.53,1])
+		veil.gradient.colors=PackedColorArray([Color("08090a00"),Color("08090ac5"),Color("08090adf"),Color("08090af8")])
+		card=get_theme_stylebox("panel")
+		nameplate=speaker.get_parent().get_theme_stylebox("panel")
+	var live=height>0
+	var space=StyleBoxEmpty.new()
+	space.content_margin_left=18; space.content_margin_top=8; space.content_margin_bottom=14
+	add_theme_stylebox_override("panel",space if live else card)
+	speaker.get_parent().add_theme_stylebox_override("panel",StyleBoxEmpty.new() if live else nameplate)
+	speaker.add_theme_color_override("font_color",Color("ffc388") if live else Color("292326"))
+	body.add_theme_font_size_override("normal_font_size",25 if live else 22)
+	facts.add_theme_color_override("font_color",Color("d1c6b8") if live else Color("f1ede6"))
+	queue_redraw()
+
+func _draw():
+	if reply_height<=0 or not veil: return
+	var extent=get_parent().size if get_parent() is Control else Vector2(1440,900)
+	var height=maxf(reply_height,size.y)+191
+	draw_texture_rect(veil,Rect2(-position.x,extent.y-position.y-height,extent.x,height),false)
+	draw_rect(Rect2(1,13,3,23),Color("ffc388"))
+
 
 func enable_choices():
 	if is_instance_valid(choices): return
@@ -109,7 +143,7 @@ func _process(delta):
 		# but the previous explicit height otherwise survives. Keep the authored
 		# width and current font's minimum, rather than resetting both dimensions.
 		size.y=get_combined_minimum_size().y
-		position.y=minf(575,bottom_limit-size.y)
+		position.y=bottom_limit-size.y if reply_height>0 else minf(575,bottom_limit-size.y)
 	if not is_visible_in_tree() or not reveal: return
 	elapsed+=delta
 	var speech_length=qwen_voice.duration() if is_instance_valid(qwen_voice) else 0.0

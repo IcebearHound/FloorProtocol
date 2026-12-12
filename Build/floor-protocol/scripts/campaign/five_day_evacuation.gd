@@ -310,10 +310,21 @@ func panel(key: String) -> bool:
 	key=record_key
 	if key=="five_evac_view": observation.panel(); return true
 	var s=c.public.five_day.world.get("evacuation",{})
+	if key=="pipe" and not c.actions.gathering and not s.get("sources",{}).is_empty():
+		w.refuge_radio.mount("dawn")
+		var deck=w.refuge_radio.deck
+		for task in w.tasks_for(key):
+			if task.id=="radio" and task.mode=="interact":
+				deck.button(KEY_E,"E","抄下通行信息",c.request.bind("five_act",c.public.five_day.event+"/"+task.id,task.station),task.title)
+		return true
 	var content=Checks.content(key,s,c.public.five_day)
 	if content.is_empty(): return false
-	c.paragraph(content)
-	if key=="pipe" and w.tv.Media.matches(c.public.five_day.codes): c.option("播放清晨撤离广播","five_broadcast","video","morning")
+	var lines=content.split("\n")
+	c.heading(lines[0])
+	for i in range(1,lines.size()):
+		var detail=c.label(lines[i],24 if i==1 else 19)
+		if i==1: detail.add_theme_color_override("font_color",Color("ffcb91"))
+		c.panel_body.add_child(detail)
 	if key=="five_evac_phone": c.option("通过原社区号码补核我的队伍登记","five_evac_register","","")
 	for task in w.tasks_for(key):
 		if task.mode=="interact" and not w.interaction.automatic(str(c.public.five_day.event),task): c.option(task.title,"five_act",c.public.five_day.event+"/"+task.id,task.station)

@@ -13,7 +13,7 @@ var border: StyleBoxFlat
 var title_label: Label
 var detail_label: Label
 
-func setup(control: Control,title: String,detail: String,index: int,verification: bool=false):
+func setup(control: Control,title: String,detail: String,_index: int,_verification: bool=false):
 	name="PhoneIntroGuidance"; z_index=20; mouse_filter=MOUSE_FILTER_IGNORE
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	target=control
@@ -29,28 +29,19 @@ void fragment(){
  float radius=min(14.0,min(half_size.x,half_size.y));
  vec2 q=abs(p-(aperture.xy+half_size))-half_size+vec2(radius);
  float d=length(max(q,vec2(0.0)))+min(max(q.x,q.y),0.0)-radius;
- COLOR=vec4(0.025,0.032,0.05,0.64*smoothstep(-1.0,3.0,d));
+ COLOR=vec4(0.025,0.032,0.05,0.32*smoothstep(-1.0,3.0,d));
 }"""
 	var material=ShaderMaterial.new(); material.shader=shader; shade.material=material
 	card=PanelContainer.new(); card.name="GuideCard"; card.mouse_filter=MOUSE_FILTER_IGNORE; add_child(card)
 	var glass=StyleBoxFlat.new(); glass.bg_color=Color("262427",.98)
 	glass.border_color=Color(ACCENT,.38); glass.set_border_width_all(1); glass.set_corner_radius_all(8)
 	glass.shadow_color=Color("080c14",.5); glass.shadow_size=16; glass.shadow_offset=Vector2(0,8)
-	glass.content_margin_left=22; glass.content_margin_right=22; glass.content_margin_top=18; glass.content_margin_bottom=18
+	glass.content_margin_left=14; glass.content_margin_right=14; glass.content_margin_top=10; glass.content_margin_bottom=10
 	card.add_theme_stylebox_override("panel",glass)
-	var content=VBoxContainer.new(); content.add_theme_constant_override("separation",12); card.add_child(content)
-	var heading=HBoxContainer.new(); heading.add_theme_constant_override("separation",8); content.add_child(heading)
-	var eyebrow=label(heading,"网络修复核查" if verification else "入住指引",12,ACCENT)
-	eyebrow.size_flags_horizontal=SIZE_EXPAND_FILL; eyebrow.autowrap_mode=TextServer.AUTOWRAP_OFF
-	var count=label(heading,"CHECK" if verification else "%02d / 03"%(index+1),11,Color("#c0b7af"))
-	count.autowrap_mode=TextServer.AUTOWRAP_OFF; count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var progress=HBoxContainer.new(); progress.add_theme_constant_override("separation",5); content.add_child(progress)
-	for step in 3:
-		var segment=ColorRect.new(); segment.custom_minimum_size=Vector2(0,2); segment.size_flags_horizontal=SIZE_EXPAND_FILL
-		segment.color=ACCENT if verification or step<=index else Color("#514a4b"); progress.add_child(segment)
-	title_label=label(content,title,23,Color("faf4e9"))
-	detail_label=label(content,detail,16,Color("c7ceda"))
-	label(content,"查看高亮区域" if not target is BaseButton else "轻触高亮位置继续",12,Color("#c0b7af"))
+	var content=VBoxContainer.new(); content.add_theme_constant_override("separation",2); card.add_child(content)
+	title_label=label(content,title,17,ACCENT)
+	detail_label=label(content,detail,16,Color("f1ede6"))
+	detail_label.visible=not detail.is_empty()
 	hand=TextureRect.new(); hand.name="GuideTapGesture"; hand.mouse_filter=MOUSE_FILTER_IGNORE
 	var picture=Image.new(); picture.load_svg_from_string(HAND_SVG)
 	hand.texture=ImageTexture.create_from_image(picture); hand.size=Vector2(33,39); hand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -92,13 +83,13 @@ func _process(delta: float):
 	card.show(); shade.show(); hand.visible=target is BaseButton
 	shade.material.set_shader_parameter("aperture",Vector4(focus_rect.position.x,focus_rect.position.y,focus_rect.size.x,focus_rect.size.y))
 	shade.material.set_shader_parameter("surface_size",size)
-	card.size.x=maxf(180,size.x-32)
+	card.size.x=clampf(size.x-32,180,306)
 	card.size.y=card.get_combined_minimum_size().y
 	# Prefer the side with room; keep the instruction card clear of the target.
 	var above=focus_rect.position.y-26
 	var below=size.y-focus_rect.end.y-26
-	var y=focus_rect.end.y+26 if below>=above else focus_rect.position.y-card.size.y-26
-	card.position=Vector2(16,clampf(y,12,maxf(12,size.y-card.size.y-12)))
+	var y=focus_rect.end.y+44 if below>=above else focus_rect.position.y-card.size.y-26
+	card.position=Vector2(clampf(focus_rect.get_center().x-card.size.x*.5,14,size.x-card.size.x-14),clampf(y,12,maxf(12,size.y-card.size.y-12)))
 	var tip=Vector2(focus_rect.end.x-24,focus_rect.end.y-9)
 	hand.position=tip-Vector2(13,4)+Vector2(0,4+sin(elapsed*TAU/1.5)*4)
 	queue_redraw()

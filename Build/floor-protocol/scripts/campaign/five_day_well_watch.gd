@@ -55,8 +55,8 @@ func panel(key: String) -> bool:
 	if key!=PANEL: return false
 	clear()
 	opener_token=local_token()
-	c.paragraph("井口固定机位 · 延时摄影\n图像延迟至少 2 秒。镜头外和墙后仍有盲区；离开画面不代表窄路已经安全。")
-	feed=TextureRect.new(); feed.custom_minimum_size=Vector2(820,260); feed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; feed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; c.panel_body.add_child(feed)
+	c.paragraph("井口   /   延迟至少 2 秒     ·     墙后是盲区，画面里没人也别急着走。")
+	feed=TextureRect.new(); feed.custom_minimum_size=Vector2(820,400); feed.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; feed.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; c.panel_body.add_child(feed)
 	caption=c.label("等待井口影像缓冲……",20); c.panel_body.add_child(caption)
 	w.underground.aid.controls()
 	w.underground.tools_line.controls()

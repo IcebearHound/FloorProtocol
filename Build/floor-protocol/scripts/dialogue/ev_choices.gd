@@ -18,6 +18,7 @@ var caption_layout={}
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
+	add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	scroll=ScrollContainer.new(); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.mouse_filter=Control.MOUSE_FILTER_IGNORE; add_child(scroll)
 	list=VBoxContainer.new(); list.size_flags_horizontal=Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation",6); list.mouse_filter=Control.MOUSE_FILTER_IGNORE; scroll.add_child(list)
 	position=Vector2(920,250); size=Vector2(440,0); hide()
@@ -31,13 +32,13 @@ func set_options(values: Array):
 	for button in buttons: list.remove_child(button); button.queue_free()
 	buttons.clear(); selected=-1
 	for i in rows.size():
-		var button=Button.new(); button.text=str(rows[i].text); button.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; button.custom_minimum_size=Vector2(0,46); button.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		button.mouse_filter=Control.MOUSE_FILTER_IGNORE; button.focus_mode=Control.FOCUS_NONE; button.toggle_mode=true
-		button.disabled=bool(rows[i].get("disabled",false)); button.add_theme_font_size_override("font_size",19)
+		var button=preload("res://scripts/verb_button.gd").new()
+		var key="Esc" if rows[i].id=="__end" else str(i+1) if i<9 else ""
+		button.setup(str(rows[i].text),key,true)
+		button.disabled=bool(rows[i].get("disabled",false))
 		list.add_child(button); buttons.append(button)
 		if not button.disabled and (selected<0 or str(rows[i].id)==previous): selected=i
-	scroll.custom_minimum_size=Vector2(420,minf(270,rows.size()*52.0))
+	scroll.custom_minimum_size=Vector2(420,minf(333,rows.size()*55.0))
 	size=Vector2(440,0); refresh()
 	ensure_selection_visible.call_deferred()
 	refresh_visibility()
@@ -48,7 +49,7 @@ func refresh_visibility():
 func refresh():
 	for i in buttons.size():
 		buttons[i].set_pressed_no_signal(i==selected)
-		buttons[i].text=("▶  " if i==selected else "    ")+str(rows[i].text)
+		buttons[i].queue_redraw()
 
 func select(index: int):
 	if index<0 or index>=rows.size() or bool(rows[index].get("disabled",false)): return
@@ -91,6 +92,12 @@ func input(event: InputEvent) -> bool:
 	if not is_visible_in_tree(): return false
 	if event is InputEventKey and event.pressed:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
+		if key>=KEY_1 and key<=KEY_9 and not event.is_command_or_control_pressed() and not event.alt_pressed:
+			var index=key-KEY_1
+			# Never fall through to the last selection when a slot is locked.
+			if not event.echo and index<rows.size() and str(rows[index].id)!="__end" and not buttons[index].disabled:
+				select(index); accept()
+			return true
 		if key in [KEY_UP,KEY_DOWN]: move_selection(-1 if key==KEY_UP else 1); return true
 		if key in [KEY_ENTER,KEY_KP_ENTER]:
 			if not event.echo: accept()
@@ -121,6 +128,7 @@ func layout_conversation():
 		if not caption_layout.is_empty():
 			dialogue.position.x=caption_layout.x; dialogue.size.x=caption_layout.width
 			dialogue.bottom_limit=caption_layout.bottom; caption_layout={}
+			dialogue.stage_replies(0)
 		return
 	if caption_layout.is_empty():
 		caption_layout={"x":dialogue.position.x,"width":dialogue.size.x,"bottom":dialogue.bottom_limit}
@@ -129,7 +137,9 @@ func layout_conversation():
 	var extent=get_parent().size if get_parent() is Control else Vector2(1440,900)
 	if extent.x<=0 or extent.y<=0: extent=Vector2(1440,900)
 	var bottom=minf(float(caption_layout.bottom) if caption_layout.bottom>0 else extent.y-35,extent.y-35)
-	size.x=440; size.y=get_combined_minimum_size().y
+	scroll.custom_minimum_size.y=clampf(list.get_combined_minimum_size().y,49,333)
+	size.x=clampf(extent.x*.34,420,550); size.y=get_combined_minimum_size().y
 	position=Vector2(extent.x-36-size.x,bottom-size.y)
 	dialogue.position.x=36; dialogue.size.x=position.x-60
 	dialogue.bottom_limit=bottom
+	dialogue.stage_replies(size.y)

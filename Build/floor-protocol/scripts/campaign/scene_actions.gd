@@ -11,6 +11,7 @@ var speaker: Label
 var subtitle: RichTextLabel
 var textbox
 var dialogue_actor: Node3D
+var hidden_nameplates=[]
 const DialogueActor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const CabinetPolicy=preload("res://scripts/campaign/cabinet_policy.gd")
 var camera: Camera3D
@@ -74,7 +75,7 @@ func context_hints(key: String) -> String:
 	var text=hints(key) if c.targets.has(key) else ""
 	# The aimed interaction owns its keys; nearby peephole is only a fallback.
 	if not has_shortcut(text,"Q") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and c.near_peephole():
-		text+=("\n" if not text.is_empty() else "")+"[ Q ] 猫眼 / 来访核验"
+		text+=("\n" if not text.is_empty() else "")+"[ Q ] 看猫眼"
 	return text
 
 func hints(key: String) -> String:
@@ -96,20 +97,20 @@ func hints(key: String) -> String:
 	if key.begins_with("access_"): return "[ E ] "+str(c.targets[key].get_meta("title","使用梯道"))
 	var station=key; key=c.Layout.base_key(key)
 	if key=="lift_control": return "[ E ] 选择楼层"
-	if key=="records" and talking.is_empty(): return "[ 鼠标左键 / E ] 点选登记记录，与保安核对"
-	if key=="bath_window": return "[ E ] 开关窗  [ Q ] 从窗户放出机器狗  [ C ] 收回窗边机器狗"
+	if key=="records" and talking.is_empty(): return "[ 鼠标左键 / E ] 与保安核对登记"
+	if key=="bath_window": return "[ E ] 开关窗  [ Q ] 放出机器狗  [ C ] 收回机器狗"
 	if station in c.door_keys():
 		if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.public,station):
 			return "门已锁定 · "+c.State.FiveDay.EXIT_LOCK_MESSAGE
 		if c.door_pivot(station).get_meta("door_obstructed",false):
 			return "[ E ] 反向操作 · 请让开门板滑动路径" if c.door_pivot(station).get_meta("door_motion","")=="sliding" else "[ E ] 反向操作 · 请让开门板下方"
 		if c.Layout.active(c) and not c.State.Jobs.door_job(c.public,station).is_empty(): return "[ E ] 开关门  [ Q ] 敲门 / 邻里委托"
-		return "[ E ] 开关门"+("  [ V ] 签收快递" if key=="home_door" and c.public.get("phone_orders",[]).any(func(o): return o.get("status","")=="door" and o.get("house","HouseA")==c.Layout.house_for_key(station)) else "")+("  [ Q ] 猫眼 / 询问  [ C ] 加固门框" if key=="home_door" and c.near_peephole() else "")
-	if key=="fridge": return "[ E ] 打开冰箱 / 整理冷藏区"
+		return "[ E ] 开关门"+("  [ V ] 签收快递" if key=="home_door" and c.public.get("phone_orders",[]).any(func(o): return o.get("status","")=="door" and o.get("house","HouseA")==c.Layout.house_for_key(station)) else "")+("  [ Q ] 看猫眼  [ C ] 加固门框" if key=="home_door" and c.near_peephole() else "")
+	if key=="fridge": return "[ E ] 打开冰箱"
 	if key=="bath_storage": return "[ E ] 打开储备柜"
 	if key=="journal": return "[ E ] 查看通讯录与留存录像"
-	if key=="computer": return "[ E ] 家用电脑 / 监控"
-	if key=="wardrobe": return "[ E ] 角色面板　[ Q ] 躲藏"
+	if key=="computer": return "[ E ] 查看监控"
+	if key=="wardrobe": return "[ E ] 更衣 / 改名　[ Q ] 躲藏"
 	if key=="parcel_desk" and not c.public.get("home_tasks",{}).get("parcel_done",false): return "[ E ] 拿起包裹  [ Q ] 与配送员核对面单"
 	if key=="errand_cargo": return "[ E ] 接手现场货物"
 	if conversation(key) and talking.is_empty(): return "[ E ] 交谈"
@@ -196,6 +197,29 @@ func execute(index: int):
 static func choice_id(option: Dictionary) -> String:
 	return JSON.stringify([option.station,option.action,option.value])
 
+# Objectives describe what happened. Here the player needs a line to say.
+const REPLIES={
+	"D1-01/ask":"哪位？找谁？",
+	"D1-02/parcel":"101 的件。取件码在这儿。",
+	"D1-03/ask":"你来拿什么？",
+	"D1-03/refuse":"不行。门不开。",
+	"D1-05/flashlight":"这支手电我要了。试试灯。",
+	"D1-05/paper_map":"地图也给我一份吧。",
+	"D2-01/ask":"箱子里装的什么？",
+	"D2-01/reject":"这箱我不收。拿走吧。",
+	"D3-01/ask":"你们收帆布做什么？",
+	"D3-01/donate":"帆布给你们。先往后退。",
+	"D3-01/decline":"帆布不捐了。我去医院帮忙。",
+	"D4-01/ask":"你们三个，谁是领头的？",
+	"D4-01/reject":"都别进来。",
+	"D4-02/water":"再给我些水和备用电池。",
+	"D4-02/pickup":"这是我的单子。来取设备。"
+}
+
+func response(option: Dictionary) -> String:
+	if option.action=="five_act": return REPLIES.get(option.value,option.text)
+	return option.text
+
 func refresh_choices():
 	if talking.is_empty(): return
 	collect(talking)
@@ -203,11 +227,11 @@ func refresh_choices():
 	if c.Layout.base_key(talking)=="visitor" and options.is_empty() and not c.five_day.enabled():
 		finish(); return
 	var rows=[]
-	for option in options: rows.append({"id":choice_id(option),"text":option.text})
+	for option in options: rows.append({"id":choice_id(option),"text":response(option)})
 	if not mandatory(): rows.append({"id":"__end","text":"结束交谈"})
 	textbox.choices.context_active=true
 	textbox.choices.set_options(rows)
-	textbox.details(visitor_guidance(),"↑ / ↓ 选择 · Enter 确认 · 鼠标点击确认 · 空格 显示全文"+(" · 请先完成剧情选项" if mandatory() else " · Esc 返回"))
+	textbox.details(visitor_guidance())
 	# The active conversation owns the caption's lifetime. Passive speech
 	# deadlines cannot hide the dialogue while its camera/input remain locked.
 	textbox.show()
@@ -216,13 +240,13 @@ func visitor_guidance() -> String:
 	if not c.five_day.enabled() or c.Layout.base_key(talking)!="visitor" or str(c.public.five_day.event)!="D1-01": return ""
 	var done=c.public.five_day.done
 	var tasks=c.State.FiveDay.current(c.public).tasks
-	if tasks.any(func(task): return task.id=="repair_sms") and not done.has("repair_sms"): return "结束交谈，在手机里完成联网设置并给周师傅发短信。"
-	if tasks.any(func(task): return task.id=="notice") and not done.has("notice"): return "结束交谈，先阅读玄关维修通知与登记号码。"
-	if not done.has("ask"): return "隔门问清来意，再查看维修单。"
-	if not done.has("slip"): return "保持门镜视角，看清周师傅展示的维修单。"
-	if not done.has("callback"): return "维修单已看清。结束交谈，打开手机回拨物业核对预约。"
-	if not done.has("admit"): return "预约已核对。结束交谈，按 E 开门请周师傅进屋。"
-	return "周师傅已进屋，结束交谈后到弱电柜旁继续维修。"
+	if tasks.any(func(task): return task.id=="repair_sms") and not done.has("repair_sms"): return "先联网，给周师傅发短信。"
+	if tasks.any(func(task): return task.id=="notice") and not done.has("notice"): return "玄关有张维修通知，先看登记号码。"
+	if not done.has("ask"): return ""
+	if not done.has("slip"): return "等他把维修单举起来……"
+	if not done.has("callback"): return "单子看清了。用手机回拨物业。"
+	if not done.has("admit"): return "预约对上了。离开猫眼，按 E 开门。"
+	return "到弱电柜旁找周师傅。"
 
 func submit_choice(id: String):
 	if talking.is_empty() or not c.game.pointer.focused: return
@@ -241,6 +265,7 @@ func begin(key: String):
 	finish();
 	if not talking.is_empty(): return
 	talking=key; c.game.ui_block=true; c.game.pointer.suspend()
+	c.services.notifications.clear_toast()
 	var base=c.Layout.base_key(key)
 	speaker.text=str(c.targets[key].get_meta("title","交谈")) if c.targets.has(key) else "交谈"
 	if base=="phone": speaker.text="社区值守台 · 通话中"
@@ -253,7 +278,7 @@ func begin(key: String):
 	collect(key,true)
 	var greeting=c.State.Voice.greeting(base,c.public)
 	if c.five_day.enabled(): greeting=""
-	textbox.present(speaker.text,greeting if not greeting.is_empty() else str(descriptions[0]) if not descriptions.is_empty() else "" if c.five_day.enabled() and base=="visitor" else "[选择交谈内容]",key); textbox.show()
+	textbox.present(speaker.text,greeting if not greeting.is_empty() else str(descriptions[0]) if not descriptions.is_empty() else "",key); textbox.show()
 	if not c.five_day.enabled(): c.request("dialogue_begin","",key)
 	refresh_choices()
 	if talking.is_empty(): return
@@ -280,7 +305,11 @@ func begin(key: String):
 	if target is Area3D: face.y=target.get_parent().global_position.y+1.55 if key.begins_with("neighbor_") else face.y+.25
 	else: face.y+=1.55
 	var civic_face=c.civic_view.face(c,key)
-	if not civic_face.is_empty(): face=civic_face.position; speaker.text=civic_face.name
+	if not civic_face.is_empty():
+		face=civic_face.position; speaker.text=civic_face.name
+		for plate in c.map.get_node(c.civic_view.SPEAKERS[key]).get_children():
+			if plate is Label3D and plate.visible and plate.text==civic_face.name:
+				hidden_nameplates.append(plate); plate.hide()
 	if face.distance_to(camera.global_position)>.1: camera.look_at(face)
 	camera.current=true
 	bind_actor()
@@ -340,6 +369,9 @@ func finish(force: bool=false):
 	if talking.is_empty() or mandatory() and not force: return
 	if is_instance_valid(dialogue_actor): dialogue_actor.end_dialogue()
 	dialogue_actor=null
+	for plate in hidden_nameplates:
+		if is_instance_valid(plate): plate.show()
+	hidden_nameplates.clear()
 	talking=""
 	if is_instance_valid(camera): camera.queue_free()
 	camera=null

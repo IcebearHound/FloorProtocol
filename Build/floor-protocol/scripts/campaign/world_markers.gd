@@ -8,6 +8,7 @@ func available() -> bool:
 	if is_instance_valid(chapter):
 		if is_instance_valid(chapter.game.local_player) and chapter.game.local_player.hidden: return false
 		if chapter.five_day.preparation.reserve.packing.active(): return false
+		if is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible and chapter.interaction_indicator.current.get("source","")=="escape": return false
 		var transit=chapter.public.get("five_day",{}).get("world",{}).get("evacuation",{})
 		if transit.get("boarded",false) and not transit.get("arrived",false): return false
 	return is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter) and not chapter.game.pointer.blocked()
