@@ -14,7 +14,7 @@ const LEGACY_TASK_HISTORY={
 	"两个快递员":["查看速冻披萨旧面单与保温箱"],
 	"洗衣房：门后的人":["看见真管理员始终在柜台"],
 	"加油站：断电的声音":["查看无人检修位"],
-	"四处门都要加固":["领取周师傅保留的最低维修材料"],
+	"四处门都要加固":["领取周师傅保留的最低维修材料","试开合前门","试开合后门","试开合卷帘门","试开合车库内门"],
 	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离"],
 	"单人检修井任务":["确认原图与机械指示，一人进入手动梯笼","核对实体铭牌上的维护区段号","插入与图纸对应的低压旁路模块","观察机械回位标记；近场呼叫来源不明","手摇完成末段闭锁","带走实体区段铭牌拓印","借监控与警报窗口安全返回"],
 	"转移卫生间":["全队进入一楼卫生间，落锁并保存准备快照"],
@@ -282,6 +282,22 @@ static func task_receipt(event: String,task: Dictionary) -> String:
 	return RESULTS.get(event+"/"+str(task.id),task.title)
 
 static func action_words(data: Dictionary,task: Dictionary) -> String:
+	if data.five_day.event=="D3-05" and str(task.id).ends_with("_fit"):
+		var frame=str(task.id).get_slice("_",0)
+		var door=data.five_day.get("world",{}).get("reinforcement",{}).get("doors",{}).get(frame,{})
+		var second=int(door.get("work",{}).get("stage",0))>0
+		var flags=data.get("flags",{})
+		match frame:
+			"back": return "装好后门锁座护片" if flags.get("garden_door_left_open",false) else "打开后门，露出锁座"
+			"shutter":
+				if not flags.get("garage_front_open",false): return "升起卷帘门，露出两侧轨道"
+				return "扣住右轨夹具" if second else "扣住左轨夹具"
+			"front":
+				if flags.get("home_door_open",false): return "关上前门，对齐固定件"
+				return "拧紧前门右边的固定件" if second else "拧紧前门左边的固定件"
+			"inner":
+				if flags.get("hall_door_open",false): return "关上车库内门，对齐插销"
+				return "把插销推到底" if second else "装上车库内门的插销座"
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
@@ -465,6 +481,25 @@ static func act(model,event_id: String,task_id: String,who: Dictionary) -> Dicti
 	var specific=special_guard(model,event_id,task_id,who)
 	if not specific.ok: return specific
 	return _apply_task(model,event_id,task,who)
+
+# The spring catches the first time the fitted leaf comes fully home.
+# Keep both historical milestones (including saves between them) but write
+# them together, without inventing a player hold or requiring the fitter online.
+static func settle_latch(model,key: String) -> bool:
+	if not active(model.data): return false
+	var f=model.data.five_day
+	if f.event!="D3-05" or f.failed or f.done.has(key) or not f.done.has(key+"_fit"): return false
+	var door=f.world.get("reinforcement",{}).get("doors",{}).get(key,{})
+	if not door.get("fitted",false) or door.get("phase","")!="seated": return false
+	var test=find_task(model.data,key+"_test")
+	if not f.done.has(key+"_test"):
+		if not available(model.data,test): return false
+		_apply_task(model,"D3-05",test,{"id":0,"station":test.station})
+	var latch=find_task(model.data,key)
+	if not available(model.data,latch): return false
+	_apply_task(model,"D3-05",latch,{"id":0,"station":latch.station})
+	door.tested=true; door.locked=true; door.phase="tested"; door.erase("seating")
+	return true
 
 # The host may settle the existing report from saved, on-site team evidence
 # without pretending a connected player is standing at the frame again.

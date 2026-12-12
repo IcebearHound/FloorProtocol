@@ -390,6 +390,9 @@ func charge_blocker_hint(task: Dictionary) -> String:
 
 func _interaction_hint(key: String) -> String:
 	if key=="five_lower_stock": return preparation.reserve.hint()
+	if key=="five_night_window" and c.public.five_day.event=="D3-06" and c.public.five_day.done.has("rest"):
+		if night.at_window(c.public) or c.game.local_player.effective_flashlight(): return ""
+		return "[ E ] 凑近窗户  ·  也可以用手电照"
 	var board_hint=window.emergency.hint(key)
 	if not board_hint.is_empty(): return board_hint
 	var tool_hint=repair_tool.hint(key)
@@ -426,6 +429,8 @@ func _interaction_hint(key: String) -> String:
 			return "[ E / F ] 核对独立电池收音机 · 正式频道"
 	var camera_hint=preparation.surveillance.hint(key)
 	if not camera_hint.is_empty(): return camera_hint
+	var spring_hint=reinforcement.hint(key)
+	if not spring_hint.is_empty(): return spring_hint
 	var lines=[]
 	var linked_door=operable_door(key)
 	if key==linked_door: return "[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门"
@@ -557,7 +562,11 @@ func input(event: InputEvent) -> bool:
 			return narrative_station(aimed)
 		if task.id in ["entry_camera","side_camera"]:
 			c.camera_install.c=c; c.camera_install.begin(task.station); return true
-		if task.mode=="hold": local_hold=task.id; hold_event=str(c.public.five_day.event); pulse=0; c.request("five_hold",hold_request_value(aimed),task.station)
+		if task.mode=="hold":
+			if c.public.five_day.event=="D3-05" and str(task.id).ends_with("_fit"):
+				if reinforcement.prepare(aimed,task): return true
+			local_hold=task.id; hold_event=str(c.public.five_day.event); pulse=0
+			c.request("five_hold",hold_request_value(aimed),task.station)
 		else: c.request("five_act",c.public.five_day.event+"/"+task.id,task.station)
 		return true
 	return false
@@ -755,6 +764,7 @@ func transact(id: int,action: String,value: String,station: String):
 	if event=="D1-01" and task=="pliers":
 		if action=="five_act": repair_tool.handoff(id)
 		return
+	if event=="D3-05" and (task.ends_with("_test") or task in reinforcement.DOORS): return
 	if action=="five_hold":
 		var physical_reason=preload("res://scripts/campaign/physical_items.gd").task_guard(self,event,task,id)
 		if not physical_reason.is_empty(): task_refusal(id,action,event,task,attempt,physical_reason,"activity"); return
@@ -836,7 +846,11 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if event=="D5-07" and task=="light": response.text="操作面已照亮。"
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if feedback.handles(event,task):
+	if event=="D3-05" and task!="weakness" and task!="release":
+		# The fitting and latch already have a physical cue and a HUD receipt.
+		c.model.data.five_day["last_line"]=""
+		c.model.data.five_day["last_line_kind"]="activity"
+	elif feedback.handles(event,task):
 		var routed=feedback.record(c.model,event,task,line,who,physical_key(str(who.station)))
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
@@ -1047,6 +1061,8 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	if not c.game.pointer.gameplay() or c.game.ui_block or not Input.is_physical_key_pressed(KEY_E):
 		if not local_hold.is_empty(): c.request("five_hold_stop",hold_event+"/"+local_hold)
 		local_hold=""; hold_event=""; clear_hold_attempt()
+	elif hold_event=="D3-05" and local_hold.ends_with("_fit") and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.busy(c.game.local_player):
+		pulse=0 # Equip animation must finish before submitting normal, validated E pulses.
 	elif hold_event==str(c.public.five_day.event) and not held_task.is_empty() and Rules.available(c.public,held_task) and physical_key(held_task.station)==c.presentation_aim():
 		pulse-=delta
 		if pulse<=0:
@@ -1568,7 +1584,7 @@ func apply_world_effect(event: String,task: String,who: Dictionary):
 	fuel.effect(event,task,who)
 	alley.effect(event,task,who)
 	if c.game.authority and event=="D2-04" and task=="escape" and f.done.has("escape") and world.get("alley",{}).get("escaped",false):
-		Rules.publish_story_sms(c.model,"D2-04/zhou_four_doors","周师傅 · 通讯录","前门、后门、车库卷帘门和室内小门都要检查并加固。先回家休息，明天按门框、固定件、开合和落锁逐项检查。")
+		Rules.publish_story_sms(c.model,"D2-04/zhou_four_doors","周师傅 · 通讯录","前门、后门、车库卷帘门和室内小门都要检查并加固。配件明天放你车库。关严了听一声咔哒，别再拉开试。")
 	hospital.effect(event,task,who)
 	clinic.effect(event,task,who)
 	pizza.effect(event,task,who)

@@ -317,7 +317,12 @@ func walk(label: String,to: Vector3) -> bool:
 			Input.action_release("forward")
 			if not night_scene_captured and float(c.public.five_day.world.night.scene)>=1.5:
 				if not check(p.lamp.visible==p.effective_flashlight(),"actual short night view preserves the player's flashlight state"): return false
+				if not check(c.prompt.text.is_empty() and not c.objective_hud.visible,"no use prompt or objective covers the crossing"): return false
+				if not check(c.five_day.night.door_intercept(p.peer_id,"hall_door"),"the inner leaf cannot close on the crossing body"): return false
+				if not check(c.notice.is_visible_in_tree() and c.notice.text.contains("自由转头"),"a short caption still shows the free-look key"): return false
 				night_scene_captured=true; await capture_endpoint("night-chicken-entry")
+				key(KEY_C); key(KEY_C,false); await step()
+				if not check(c.five_day.night.skip_camera and c.five_day.night.saved_cameras.is_empty() and not c.notice.text.contains("自由转头"),"C returns free look and releases the caption during the crossing"): return false
 			await step(); count+=1; still=0; previous=p.position; continue
 		var delta=path[index]-p.position; delta.y=0
 		if delta.length()<.16:
@@ -733,7 +738,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for at in stops:
 			if not await walk("front doorway centre before exterior cover",at): return false
 	if event=="D3-05" and task_id.ends_with("_fit"):
-		if not await take_out_owned("repair_stock"): return false
+		if not await acknowledge_items(): return false
 		# Follow the frame inspection's actual access requirement. The closed
 		# shutter/door physically hides its fitting surface; a task request must
 		# never substitute for first operating the original door handle.
@@ -820,12 +825,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if (event=="E-01" and task_id in ["steps","sign"]) or (event=="E-02" and task_id=="train"): await step(195)
 	if c.five_day.interaction.automatic(event,task):
 		if event=="D3-05" and task_id.ends_with("_test"):
-			var door=c.five_day.reinforcement.DOORS[task_id.get_slice("_",0)]
+			var frame=task_id.get_slice("_",0)
+			var door=c.five_day.reinforcement.DOORS[frame]
 			if c.model.flag(door+"_open"):
-				await aim(c.targets[door]); key(KEY_E); key(KEY_E,false); await step(180)
-			await aim(c.targets[door]); key(KEY_E); key(KEY_E,false); await step(180)
-			if not check(c.five_day.reinforcement.opening(task_id.get_slice("_",0))>.98,"test fully opens real door: "+door): return false
-			await aim(c.targets[door]); key(KEY_E); key(KEY_E,false)
+				await step(40)
+				if not check(not c.public.five_day.done.has(frame) and c.five_day.reinforcement.opening(frame)>.85,"open door cannot latch: "+frame): return false
+				await aim(c.targets[door]); key(KEY_E); key(KEY_E,false)
+				await step(6)
+				if not check(not c.public.five_day.done.has(frame),"closing command alone is not a latched leaf: "+frame): return false
 		elif ((event=="D1-01" and task_id=="close") or (event=="D1-05" and task_id=="store")) and c.model.flag("home_door_open"):
 			if event=="D1-05" and not await walk_line("inside home with flashlight before closing",point("home_door")+Vector3(0,0,-.9)): return false
 			await aim(c.targets.home_door); key(KEY_E); key(KEY_E,false)
@@ -858,6 +865,18 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var sample_hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 			print("FITTING_SURFACE_SAMPLE at=",sample-c.ORIGIN," hit=",str(sample_hit.get("collider").get_path()) if sample_hit.has("collider") else ""," hit_at=",sample_hit.get("position",c.ORIGIN)-c.ORIGIN)
 	if not check(index>=0 and index<4,"aim exposes task: "+event+"/"+task_id+" at "+aimed): return false
+	if event=="D3-06" and task_id=="face" and OS.get_environment("FLOOR_PROTOCOL_WINDOW_E")!="1":
+		if not check(p.effective_flashlight() and not c.public.five_day.world.night.face_started,"first glance alone cannot reveal the window"): return false
+		for i in 55:
+			if c.public.five_day.world.night.face_started: break
+			await step()
+		if not check(c.public.five_day.world.night.face_started,"sustained torch gaze initiates the reveal without an E request"): return false
+		await step(108)
+		if not check(c.five_day.night.mist.is_visible_in_tree() and c.prompt.text.is_empty() and not c.objective_hud.visible,"no work prompts over the breathing pane"): return false
+		await capture_endpoint("night-window-face")
+		if not check(p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.004,"same original sleeve holds the torch without moving its lens"): return false
+		await step(154)
+		return check(c.public.five_day.event=="D4-01" and c.public.five_day.world.night.trace,"mist clears into the same persistent morning trace")
 	if insert:
 		key(KEY_1); key(KEY_1,false); await step(3)
 		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
@@ -970,7 +989,17 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 					print("CONTINUOUS_HOLD_DIAGNOSTIC event=",event," task=",task_id," actual_aim=",c.aim()," displayed=",c.presentation_aim()," held_key=",Input.is_physical_key_pressed(KEY_E)," local_hold=",c.five_day.local_hold," progress=",c.public.five_day.holds.get(task_id,{})," position=",p.position-c.ORIGIN," ui_block=",game.ui_block," downed=",p.downed)
 				await step()
 				if fitting and not fitting_captured and float(c.public.five_day.holds.get(task_id,{}).get("progress",0))>=.5:
-					fitting_captured=true; await capture_endpoint("door-fitting-"+task_id.get_slice("_",0))
+					fitting_captured=true
+					var held_kit=p.arm_motion.item_models.get("repair_stock")
+					if not check(not c.panel.visible and p.inventory.equipped=="repair_stock" and is_instance_valid(held_kit) and held_kit.is_visible_in_tree() and held_kit.has_node("SpringKit"),"E alone fits with real stock visible and no backpack: "+task_id): return false
+					if task_id=="shutter_fit" and not c.public.five_day.done.has(task_id):
+						key(KEY_E,false,true); await step(2)
+						var stopped=c.public.five_day.world.reinforcement.doors.shutter.work.duplicate()
+						await step(24)
+						if not check(stopped==c.public.five_day.world.reinforcement.doors.shutter.work and not c.public.five_day.done.has(task_id),"releasing the clamp mid-turn stops all work without consuming stock"): return false
+						key(KEY_E,true,true); await step(4)
+					await capture_endpoint("door-fitting-"+task_id.get_slice("_",0))
+					if not check(p.held_arms.is_visible_in_tree() and not p.arm_motion.sleeve_parts.is_empty() and p.arm_motion.grip_error<.004,"source-skin wrist stays on fitting through presentation: "+task_id): return false
 				if event=="D3-02" and task_id in ["surface","supplies","record"] and not clinic_captured and float(c.public.five_day.holds.get(task_id,{}).get("progress",0))>=.8:
 					clinic_captured=true
 					print("CLINIC_DEMONSTRATION_FRAME task=",task_id," phase=",c.five_day.clinic.demo.phase," progress=",c.five_day.clinic.demo.progress," card_visible=",c.five_day.clinic.card.is_visible_in_tree()," nurse=",c.five_day.clinic.nurse.global_transform)
@@ -1725,13 +1754,15 @@ func third_day_route():
 			if not c.public.five_day.world.reinforcement.doors[frame].fitted: remaining+=1
 		if not check(int(physical_items.owned(c.public,p.peer_id).get("repair_stock",0))==remaining,"original four-door stock matches unfinished fittings"): return
 		for door in ["shutter","inner","back","front"]:
-			for suffix in ["_check","_fit","_test",""]:
+			for suffix in ["_check","_fit","_test"]:
 				var task=door+suffix
 				if c.public.five_day.done.has(task): continue
 				if not await physical(task): return
 				if suffix=="_fit":
 					remaining-=1
 					if not check(int(physical_items.owned(c.public,p.peer_id).get("repair_stock",0))==remaining,"actual fitting consumes exactly one original set: "+door): return
+			var status=c.public.five_day.world.reinforcement.doors[door]
+			if not check(c.public.five_day.done.has(door) and status.tested and status.locked and c.public.five_day.doors[door].reinforced and c.five_day.reinforcement.opening(door)<.025,"spring latch engages on first physical closure without a second E hold: "+door): return
 		for task in ["weakness","release","rest"]:
 			if c.public.five_day.done.has(task): continue
 			if task=="rest":
@@ -1759,8 +1790,12 @@ func third_day_route():
 					await step()
 			if task=="face":
 				await step(8*60)
-				if not await take_out_owned("flashlight"): return
-				if not p.flashlight: dispatched_key(KEY_F); dispatched_key(KEY_F,false); await step(3)
+				if OS.get_environment("FLOOR_PROTOCOL_WINDOW_E")=="1":
+					if p.effective_flashlight(): dispatched_key(KEY_F); dispatched_key(KEY_F,false); await step(3)
+					if not check(not p.effective_flashlight(),"manual window visit starts in the dark"): return
+				else:
+					if not await take_out_owned("flashlight"): return
+					if not p.flashlight: dispatched_key(KEY_F); dispatched_key(KEY_F,false); await step(3)
 			if not await physical(task): return
 		if not check(c.public.five_day.event=="D4-01","actual night breach, wrapped cargo, repairs, sleep and window reveal reach fourth day"): return
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D4-01": await fourth_day_visit_route()

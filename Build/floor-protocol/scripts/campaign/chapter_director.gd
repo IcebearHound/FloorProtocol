@@ -671,7 +671,7 @@ func refresh_objective_hud(delta: float=0.0):
 	title.text="DAY %02d   /   %s"%[int(public.day),preload("res://scripts/campaign/phone_clock.gd").text(public)] if home_story else "SAFE-07"
 	field_heading.text=State.FiveDay.field_title(public) if home_story else SafeGuide.heading(public)
 	objective.text=goal_text()+("\n世界已暂停" if paused else "")
-	objective_hud.visible=not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	objective_hud.visible=not five_day.night.quiet_hud(public) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=preload("res://scripts/campaign/five_day_workflow.gd").work_progress(public) if home_story else {}
@@ -752,6 +752,15 @@ func refresh_story_notice(receipt: Dictionary):
 		if not receipt.has("id") or matches_completion_card(interaction_indicator.current,receipt) and interaction_indicator.current.get("status","")!="failed":
 			# Do not redisplay a duplicate when the shorter task receipt expires.
 			notice.text=""; notice_time=0
+	# This caption follows the replicated shot rather than a seven-second
+	# message which could arrive late or outlive the camera override.
+	if five_day.night.door_view(public) and not five_day.night.skip_camera:
+		notice_kind="door_view"; notice_time=.2
+		notice.text="咔嚓。插销断了。　 [ C ] 自由转头"
+		notice.visible=not panel.visible and actions.talking.is_empty()
+		return
+	if notice_kind=="door_view":
+		notice_kind=""; notice.text=""; notice_time=0
 	notice.visible=objective_hud.visible
 
 func clinic_door_hint(key: String) -> String:
@@ -2068,6 +2077,11 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
+			if five_day.night.door_view(public):
+				five_day.refresh_hold_attempt("")
+				if is_instance_valid(interaction_indicator): interaction_indicator.reset()
+				prompt.text=""
+				return
 			var grip_hint=five_day.interaction.grip_exit_hint(public,player.peer_id,player.yaw)
 			if not grip_hint.is_empty():
 				# Do not advertise picking up the dropped box or opening another

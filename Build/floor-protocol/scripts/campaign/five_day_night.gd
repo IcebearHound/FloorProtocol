@@ -33,6 +33,10 @@ var heard=0
 var bin_body: StaticBody3D
 var trace: Node3D
 var heard_face=false
+var mist: MeshInstance3D
+var street_glow: SpotLight3D
+var beam_time={}
+
 var blood: Node3D
 var feathers: Node3D
 
@@ -59,6 +63,19 @@ func setup(world):
 	# Imported skinned meshes have a sideways bind AABB. Anchor the visible
 	# forehead to the window using evaluated skin bounds in avatar space.
 	var fb=preload("res://scripts/cast.gd").posed_bounds(face.model,face); face_height=(fb.end.y-.13)*5.5
+	mist=MeshInstance3D.new(); mist.name="Condensation"; props.add_child(mist)
+	var sheet=QuadMesh.new(); sheet.size=Vector2(1.55,1.25); mist.mesh=sheet
+	var vapor=ShaderMaterial.new(); vapor.shader=preload("res://shaders/window_breath.gdshader")
+	vapor.render_priority=5; mist.material_override=vapor; mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mist.position=Space.point(c,"A02",Vector3(-18.74,5.18,-25.25)); mist.rotation.y=PI/2
+	mist.hide(); beam_time.clear()
+	# Graze one side of the face from the street, even if the observer
+	# left the torch downstairs. A narrow cone stays outside the bedroom.
+	street_glow=SpotLight3D.new(); street_glow.name="StreetReflection"; props.add_child(street_glow)
+	street_glow.position=Space.point(c,"A02",Vector3(-18.94,5.92,-26.62))
+	street_glow.look_at(props.to_global(Space.point(c,"A02",Vector3(-19.22,5.49,-25.28))))
+	street_glow.light_color=Color("a5cffa"); street_glow.spot_range=2.85
+	street_glow.spot_angle=24; street_glow.spot_angle_attenuation=1.7; street_glow.hide()
 	trace=Node3D.new(); props.add_child(trace)
 	var smudge=StandardMaterial3D.new(); smudge.albedo_color=Color(.37,.39,.35,.7); smudge.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; smudge.cull_mode=BaseMaterial3D.CULL_DISABLED
 	for i in 4:
@@ -131,8 +148,13 @@ func shutter_target() -> float:
 func door_intercept(_id: int,key: String) -> bool:
 	# The shared door route has already checked the real leaf/handle reach.
 	# Release the accident's fixed position, then let its original E toggle run.
-	if key!="garage_front" or c.model.data.five_day.event!="D3-06": return false
+	if c.model.data.five_day.event!="D3-06": return false
 	var s=c.model.data.five_day.world.get("night",{})
+	if key=="hall_door":
+		# Do not close on the crossing body. A closed leaf in an older
+		# checkpoint must still be openable.
+		return s.get("started",false) and not s.get("fallen",false) and c.model.flag("hall_door_open")
+	if key!="garage_front": return false
 	if s.get("broken",false): s["shutter_manual"]=true
 	return false
 
@@ -144,7 +166,7 @@ func observe_inner():
 		if not w.interaction.looking(c.game.players[id],target): continue
 		s.started=true; s.scene=0.0; s["scene_observer"]=int(id)
 		f.doors.inner.damage="bolt"; w.set_door("hall_door",true)
-		for peer in c.game.players: c.send_message(int(peer),"车库内门插销崩裂。C 恢复自由看向。")
+		s.sound=4
 		return
 
 func finish_chicken():
@@ -158,7 +180,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if event!="D3-06": return ""
 	var s=c.model.data.five_day.world.night
 	if task=="breach" and not s.broken: return "刚躺下，先听听屋外的动静。"
-	if task=="chicken" and (not safe_group() or not s.started or not s.fallen or float(s.scene)<3): return "全队先到客厅安全区，查看车库内门；演出期间没有袭击。"
+	if task=="chicken" and (not safe_group() or not s.started or not s.fallen or float(s.scene)<3): return "先都回到客厅，看看车库里有什么。"
 	if task=="wrap" and not s.fallen: return "鸡正在摇晃着走出门缝，等它倒下后再处理。"
 	if task=="dispose" and (not s.wrapped or int(s.carrier)!=int(who.id)): return "需要实际把污染包裹抱到院内带盖容器，掉落后可接手。"
 	if task=="dispose" and float(s.lid)<.98: return "抬起桶盖，将包裹放入容器。"
@@ -168,6 +190,27 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if task=="rest" and not c.game.players.values().all(func(p): return p.global_position.y>c.ORIGIN.y+3.3 and c.residential_space.inside_home(c,p.global_position)): return "请让全队回楼上卧室休息。"
 	if task=="face" and not s.face_finished: return "窗沿下方有东西正在升起……"
 	return ""
+
+static func at_window(view: Dictionary) -> bool:
+	var f=view.get("five_day",{})
+	return f.get("event","")=="D3-06" and f.get("world",{}).get("night",{}).get("face_started",false) and not f.done.has("face")
+
+func watch_window(delta: float,s: Dictionary):
+	if not s.resting or s.face_started or float(c.model.data.total_time)<float(s.wake_at): return
+	var target=c.targets.five_night_window
+	# Looking with the lamp is the action. Don't use a camera frustum or a
+	# client's elapsed time: the host checks reach, gaze, light and focus.
+	var current={}
+	for p in c.game.players.values():
+		if not p.effective_flashlight() or not w.interaction.looking(p,target): continue
+		if not preload("res://scripts/campaign/physical_items.gd").aimed(p,target,4.6): continue
+		var who=w.request_context(p.peer_id,"bedroom_window")
+		if who.is_empty(): continue
+		var token=str(who.token)
+		current[token]=float(beam_time.get(token,0))+minf(delta,.1)
+		if current[token]>=.36:
+			begin_face(who); break
+	beam_time=current
 
 func begin_face(who: Dictionary):
 	var s=c.model.data.five_day.world.night
@@ -225,6 +268,7 @@ func tick(delta: float):
 	if is_instance_valid(carrier) and int(s.carrier)>0:
 		var at=carrier.global_position-c.ORIGIN+Vector3(0,.85,0)+Vector3(0,0,-.55).rotated(Vector3.UP,carrier.yaw); s.parcel=[at.x,at.y,at.z]
 	if s.disposed: s.lid=maxf(0,float(s.lid)-delta)
+	watch_window(delta,s)
 	if s.face_started and not s.face_finished:
 		s.face_time=float(s.face_time)+delta
 		if float(s.face_time)>=4.0:
@@ -236,10 +280,17 @@ func tick(delta: float):
 func carrying(id: int) -> bool:
 	return w and w.enabled() and int(c.public.five_day.get("world",{}).get("night",{}).get("carrier",0))==id
 
-func protected_scene() -> bool:
-	if not w or not w.enabled(): return false
-	var s=c.model.data.five_day.get("world",{}).get("night",{})
+static func door_view(view: Dictionary) -> bool:
+	var f=view.get("five_day",{})
+	if f.get("event","")!="D3-06": return false
+	var s=f.get("world",{}).get("night",{})
 	return s.get("started",false) and float(s.get("scene",4))<3
+
+static func quiet_hud(view: Dictionary) -> bool:
+	return door_view(view) or at_window(view)
+
+func protected_scene() -> bool:
+	return w and w.enabled() and door_view(c.model.data if c.game.authority else c.public)
 
 func skip_view():
 	skip_camera=true
@@ -325,9 +376,23 @@ func visuals():
 	target.collision_layer=4 if s.fallen and not s.disposed and int(s.carrier)==0 else 0
 	lid.position=lid.get_meta("closed_position")+Vector3(0,float(s.lid)*.55,0)
 	var t=float(s.face_time); face.visible=s.face_started and not s.face_finished
-	var rise=smoothstep(0,1.25,t)*(1-smoothstep(2.7,4,t)); face.position=Space.point(c,"A02",Vector3(-19.8,5.5-face_height-2.2*(1-rise),-25.25))
+	mist.visible=face.visible
+	street_glow.visible=face.visible
+	if face.visible:
+		street_glow.light_energy=.54*smoothstep(.74,1.39,t)*(1-smoothstep(2.93,3.58,t))
+		mist.material_override.set_shader_parameter("elapsed",t)
+		var rise=smoothstep(.23,1.2,t)*(1-smoothstep(3.06,3.92,t))
+		var lean=smoothstep(1.63,2.45,t)
+		var twist=Basis(Vector3.RIGHT,-.18*lean)
+		var pivot=Space.point(c,"A02",Vector3(-19.8+.11*lean,5.5-2.2*(1-rise),-25.25+.08*lean))
+		face.basis=twist*Basis(Vector3.UP,PI/2)*Basis.from_scale(Vector3(7,5.5,6))
+		face.position=pivot-twist*Vector3.UP*face_height
 	if int(s.sound)>heard:
-		c.game.sound.spatial("five_glass" if int(s.sound)==3 else "door",c.ORIGIN+Space.point(c,"A02",Vector3(-9,1.5,-31)),-19); heard=int(s.sound)
+		heard=int(s.sound)
+		if heard==4:
+			c.game.sound.spatial("work",c.targets.five_frame_inner.global_position,-14)
+		else:
+			c.game.sound.spatial("five_glass" if heard==3 else "door",c.ORIGIN+Space.point(c,"A02",Vector3(-9,1.5,-31)),-19)
 	if s.face_started and not heard_face:
 		heard_face=true; c.game.sound.spatial("five_reverse_breath",c.ORIGIN+Space.point(c,"A02",Vector3(-18.9,5.4,-25.25)),-25)
 	for p in c.game.players.values():

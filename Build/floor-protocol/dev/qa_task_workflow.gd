@@ -21,9 +21,37 @@ func check(ok: bool,detail: String):
 func model_for(event: String):
 	var model=State.new(); model.begin(261025); Rules.enter(model,event); model.data.five_day.world={}; return model
 func task(id: String,station: String) -> Dictionary: return {"id":id,"station":station,"required":true}
+func check_springs():
+	var sample=model_for("D3-05")
+	var f=sample.data.five_day
+	var frames={}
+	for id in Workflow.DOOR_KEYS:
+		frames[id]={"inspected":true,"fitted":true,"phase":"fitted","tested":false,"locked":false}
+		f.done[id+"_check"]=true; f.done[id+"_fit"]=true
+	f.world={"actors":{},"cargo":{},"serial":0,"reinforcement":{"doors":frames,"materials":true}}
+	f.done.materials=true; f.items.repair_stock=4
+	# A pre-spring save can be partway through the old, separate latch hold.
+	f.done.front_test=true; frames.front.tested=true
+	f.holds.front={"actor":2,"progress":.45,"station":"front_frame"}
+	var path="user://qa-old-latch.json"
+	var model=State.new()
+	check(sample.save_game(path) and model.load_game(path),"old partially latched save loads")
+	if not model.data.get("five_day",{}).get("holds",{}).has("front"): return
+	f=model.data.five_day
+	var left=4
+	for id in Workflow.DOOR_KEYS:
+		var door=f.world.reinforcement.doors[id]
+		check(not Rules.settle_latch(model,id) and not f.done.has(id),"fitting alone cannot prove closure: "+id)
+		door.phase="seated"
+		check(Rules.settle_latch(model,id) and f.done.has(id+"_test") and f.done.has(id) and door.locked and not f.holds.has(id),"mechanical completion clears old holds without requiring fitter online: "+id)
+		left-=1
+		check(not Rules.settle_latch(model,id) and int(f.items.repair_stock)==left,"one durable completion per fitting: "+id)
+	check(Rules.available(model.data,Rules.find_task(model.data,"weakness")),"all four locks unlock the real evidence phase")
+
 func run():
 	if not OS.get_environment("FLOOR_WORKFLOW_QA").is_empty(): output=OS.get_environment("FLOOR_WORKFLOW_QA")
 	DirAccess.make_dir_recursive_absolute(output)
+	check_springs()
 	var model=model_for("D3-05"); var view=model.public_view(); view.five_day.done.materials=true
 	var tasks=Rules.tasks(view); var positions={"front_frame":Vector3(20,0,0),"back_door":Vector3(1,0,0),"garage_shutter":Vector3(8,0,0),"garage_inner":Vector3(6,0,0)}
 	check(Focus.choose(view,tasks,positions,Vector3.ZERO,1,"").station=="back_door","work chooses nearby back door instead of authored first front door")

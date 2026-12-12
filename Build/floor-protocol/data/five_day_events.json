@@ -1218,7 +1218,7 @@
         {
           "id": "front_test",
           "station": "front_frame",
-          "title": "试开合前门",
+          "title": "前门固定件回弹",
           "needs": [
             "front_fit"
           ],
@@ -1260,7 +1260,7 @@
         {
           "id": "back_test",
           "station": "back_door",
-          "title": "试开合后门",
+          "title": "合上后门，扣紧锁座",
           "needs": [
             "back_fit"
           ],
@@ -1302,7 +1302,7 @@
         {
           "id": "shutter_test",
           "station": "garage_shutter",
-          "title": "试开合卷帘门",
+          "title": "降下卷帘门，合紧夹具",
           "needs": [
             "shutter_fit"
           ],
@@ -1344,7 +1344,7 @@
         {
           "id": "inner_test",
           "station": "garage_inner",
-          "title": "试开合车库内门",
+          "title": "车库内门插销回弹",
           "needs": [
             "inner_fit"
           ],

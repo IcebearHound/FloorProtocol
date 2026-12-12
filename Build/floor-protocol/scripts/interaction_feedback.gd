@@ -73,6 +73,9 @@ static func campaign(c,key: String) -> Dictionary:
 	if str(f.event)=="D5-06" and str(task.id) in ["press","release"]: return {}
 	if w.conversation(key) or key==w.operable_door(key): return {}
 	if not w.charge_blocker_hint(task).is_empty(): return {}
+	var fitting=f.event=="D3-05" and str(task.id).ends_with("_fit")
+	var frame=str(task.id).get_slice("_",0)
+	if fitting and not w.reinforcement.fitting_block(frame).is_empty(): return {}
 	var held=f.holds.get(str(task.id),{}); var progress=float(held.get("progress",0))
 	var requested=w.local_hold==str(task.id) and w.hold_event==str(f.event) and Input.is_physical_key_pressed(KEY_E)
 	var attempt=w.hold_attempt
@@ -83,6 +86,14 @@ static func campaign(c,key: String) -> Dictionary:
 	var owns_hold=not held.is_empty() and int(held.get("actor",0))==id and not held.get("released",false)
 	var data=hold(str(task.id),str(task.title),float(task.get("seconds",1)),progress,accepted and owns_hold,"five_day")
 	data.event=str(f.event)
+	if fitting:
+		var work=f.world.reinforcement.doors[frame].get("work",{})
+		data.title=w.Rules.action_words(c.public,task)
+		data.seconds=float(w.reinforcement.WORK_SECONDS[frame])
+		data.progress=clampf(float(work.get("elapsed",0))/data.seconds,0,1)
+		if int(work.get("stage",0))>=int(w.reinforcement.WORK_COUNTS[frame]): data.progress=1
+		if requested and (p.inventory.equipped!="repair_stock" or p.inventory.busy(p)):
+			data.status_text="取出配件"
 	if w.Rules.SkillCheck.selected(str(f.event),str(task.id)):
 		data.kind="skill_check"; data.tip="保持 E 操作 · 圆盘白区按空格成功，金区完美 · 松键暂停"
 		var skill=w.skill_checks.view(task,held) if not Input.is_physical_key_pressed(KEY_E) or accepted and owns_hold else {}

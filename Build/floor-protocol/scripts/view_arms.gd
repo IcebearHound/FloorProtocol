@@ -1,7 +1,7 @@
 extends RefCounted
 
-# Close-up arm assets are deliberately omitted. Equipment retains its own
-# depth buffer, action motion, lighting and execution drop presentation.
+# Equipment retains its own depth buffer, action motion and lighting.
+# Reuse the local avatar's actual right arm where we have a stable grasp.
 const Props=preload("res://scripts/held_prop_factory.gd")
 # Initial 25 cm presentation size; final on-screen size awaits pixel review.
 const LIGHT_SCALE=1.25
@@ -19,6 +19,11 @@ var last_look=Vector2.ZERO
 var light_obstructed=false
 var item_models={}
 var shown_item="flashlight"
+var sleeve_source: WeakRef
+var sleeve_parts=[]
+var sleeve_solver
+var sleeve_bones=PackedInt32Array()
+var grip_error=0.0
 
 func build(p):
 	player=p
@@ -63,7 +68,7 @@ func build(p):
 	resize()
 	player.get_viewport().size_changed.connect(resize)
 	var library=player.game.world.library
-	# Keep a mesh-free lifecycle anchor for the existing player/execution API.
+	# The actor rig can arrive later or change on reconnect. Bind on first use.
 	player.held_arms=Node3D.new(); player.held_arms.name="EquipmentAnchor"; stage.add_child(player.held_arms); player.held_arms.hide()
 	player.held_light=Props.create("flashlight",library); stage.add_child(player.held_light)
 	player.held_detector=library.place(stage,"exploration/EMF_Detector",Vector3.ZERO,.19,-1)
@@ -79,6 +84,7 @@ func build(p):
 
 func resize(): viewport.size=Vector2i(player.get_viewport().get_visible_rect().size)
 func dispose():
+	sleeve_parts.clear()
 	viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; surface.texture=null
 	if player.get_viewport().size_changed.is_connected(resize): player.get_viewport().size_changed.disconnect(resize)
 func conceal():
@@ -146,6 +152,17 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
 			model.transform=ration_pose(key,float(meal.time),shift+lower)
 		if key=="pizza": model.rotation=Vector3(-.55,PI,.08)
+		if key=="repair_stock" and model.visible:
+			var turn=0.0
+			if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled():
+				var f=chapter.public.five_day
+				var job=str(chapter.five_day.local_hold)
+				if f.event=="D3-05" and job.ends_with("_fit"):
+					var frame=job.get_slice("_",0)
+					var work=f.world.reinforcement.doors[frame].get("work",{})
+					if int(work.get("actor",0))==player.peer_id:
+						turn=sin(PI*float(work.get("elapsed",0))/float(chapter.five_day.reinforcement.WORK_SECONDS[frame]))
+			model.transform=Transform3D(Basis.from_euler(Vector3(.16,-.17,-.12+.22*turn)),Vector3(.26,-.183,-.52)+shift+lower+Vector3(-.026,.026,-.082)*turn)
 		if key=="powerbank": model.position.x=.24+shift.x+lower.x
 		if key=="phone":
 			var code=chapter.social.payload(player.peer_id) if is_instance_valid(chapter) and chapter.social.views.get(player.peer_id,{}).get("kind","")!="" else ""
@@ -168,6 +185,82 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if light_obstructed: player.lamp.global_position=hit.position+hit.normal*.025
 	player.lamp.visible=player.effective_flashlight()
 	fill.light_energy=lerpf(fill.light_energy,1.1 if player.flashlight else .45,blend)
+
+# Called only after the final skeleton modifier publishes the held prop.
+# The same skin is rendered in the equipment viewport. Match the final
+# wrist and fingers to the prop. Solve the elbow from just off camera:
+# reusing the standing shoulder here would put a sleeve over the lens.
+func bind_sleeve(equipment):
+	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
+	var key=equipment.current_item
+	if key not in ["flashlight","repair_stock"] or not equipment.items.has(key): return
+	var item=equipment.items[key]
+	var shown=player.held_light if key=="flashlight" else item_models.get(key)
+	if not is_instance_valid(shown) or not shown.visible or not item.visible: return
+	if key=="flashlight" and equipment.flashlight_pose.is_empty(): return
+	var anchor=player.held_arms
+	if not sleeve_source or sleeve_source.get_ref()!=equipment:
+		for node in anchor.get_children(): node.queue_free()
+		sleeve_source=weakref(equipment); sleeve_parts.clear()
+		var skeleton=Skeleton3D.new(); anchor.add_child(skeleton)
+		var real=equipment.rig
+		var ancestor=int(equipment.chains.right.arm)
+		sleeve_bones.clear()
+		while ancestor>=0:
+			sleeve_bones.append(ancestor)
+			ancestor=real.get_bone_parent(ancestor)
+		for i in real.get_bone_count():
+			if i!=int(equipment.chains.right.arm) and equipment.arm_bone(i): sleeve_bones.append(i)
+			skeleton.add_bone(real.get_bone_name(i))
+			skeleton.set_bone_parent(i,real.get_bone_parent(i))
+			skeleton.set_bone_rest(i,real.get_bone_rest(i))
+		skeleton.reset_bone_poses()
+		sleeve_solver=equipment.get_script().new(); skeleton.add_child(sleeve_solver)
+		sleeve_solver.active=false; sleeve_solver.process_mode=Node.PROCESS_MODE_DISABLED
+		sleeve_solver.rig=skeleton; sleeve_solver.actor=stage; sleeve_solver.chains=equipment.chains
+		var meshes=[]
+		equipment.actor.Motion.collect_meshes(equipment.actor.model,meshes)
+		for source in meshes:
+			if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=equipment.rig: continue
+			var extracted=equipment.build_well_arm_mesh(source)
+			if extracted.surfaces.is_empty(): continue
+			var part=MeshInstance3D.new(); anchor.add_child(part)
+			part.mesh=extracted.mesh; part.skin=source.skin; part.skeleton=part.get_path_to(skeleton)
+			player.prepare_viewmodel(part)
+			sleeve_parts.append({"part":part,"source":weakref(source),"slots":extracted.surfaces})
+	var world=item.global_transform
+	var view=shown.global_transform
+	if key=="flashlight":
+		var grip=Props.marker_transform(item,"Grip")
+		world*=grip; view*=grip
+	var change=view.orthonormalized()*world.orthonormalized().affine_inverse()
+	if sleeve_parts.is_empty(): return
+	var primary=sleeve_parts[0].source.get_ref()
+	if not is_instance_valid(primary): return
+	var proxy=sleeve_solver.rig; var chain=equipment.chains.right; var src=equipment.rig
+	var base=change*primary.global_transform
+	var wrist=base*src.get_bone_global_pose(chain.hand)
+	var joint=(base*src.get_bone_global_pose(chain.arm)).origin
+	var elbow=(base*src.get_bone_global_pose(chain.forearm)).origin
+	var length=joint.distance_to(elbow)+elbow.distance_to(wrist.origin)
+	var anchor_delta=wrist.origin+Vector3(.52,-.55,.66).normalized()*length*.82-joint
+	proxy.global_transform=base.translated(anchor_delta)
+	for i in sleeve_bones:
+		proxy.set_bone_pose_position(i,src.get_bone_pose_position(i))
+		proxy.set_bone_pose_rotation(i,src.get_bone_pose_rotation(i))
+		proxy.set_bone_pose_scale(i,src.get_bone_pose_scale(i))
+	sleeve_solver.solve("right",wrist.origin)
+	sleeve_solver.orient(chain.hand,wrist.basis.orthonormalized())
+	grip_error=wrist.origin.distance_to(sleeve_solver.world_pose(chain.hand).origin)
+	anchor.show()
+	for info in sleeve_parts:
+		var mesh=info.source.get_ref()
+		var part=info.part
+		part.visible=is_instance_valid(mesh) and mesh.is_visible_in_tree()
+		if not part.visible: continue
+		part.global_transform=(change*mesh.global_transform).translated(anchor_delta)
+		for i in info.slots.size():
+			if part.mesh.surface_get_material(i)!=mesh.get_active_material(info.slots[i]): part.mesh.surface_set_material(i,mesh.get_active_material(info.slots[i]))
 
 func ration_pose(item: String,t: float,offset: Vector3) -> Transform3D:
 	var raise=smoothstep(.13,.83,t)*(1.0-smoothstep(1.05,1.47,t))

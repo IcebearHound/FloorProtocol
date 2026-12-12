@@ -48,12 +48,15 @@ func grip_exit_hint(view: Dictionary,peer: int,yaw: float) -> String:
 func setup(world): _world=weakref(world); reset()
 func reset(): observed.clear(); last_event=""; interval=0.0
 func task_key(event: String,task: Dictionary) -> String: return event+"/"+str(task.id)
+func spring_action(event: String,task: Dictionary) -> bool:
+	return event=="D3-05" and (str(task.id).ends_with("_test") or task.id in Workflow.DOOR_KEYS)
+
 func automatic(event: String,task: Dictionary,view: Dictionary={}) -> bool:
 	var key=task_key(event,task)
 	if key=="D4-01/slit":
 		var facts=w.c.public if view.is_empty() else view
 		return facts.get("five_day",{}).get("world",{}).get("group_visit",{}).get("slit",false)
-	return w.invitation.owns(event,str(task.id)) or key in PASSIVE or OBSERVE.has(key) or key in OUTCOMES or (event=="D3-05" and str(task.id).ends_with("_test")) or Workflow.inspection_seconds(w.c.public if view.is_empty() else view,str(task.id))>0
+	return w.invitation.owns(event,str(task.id)) or key in PASSIVE or OBSERVE.has(key) or key in OUTCOMES or spring_action(event,task) or Workflow.inspection_seconds(w.c.public if view.is_empty() else view,str(task.id))>0
 func door_action(event: String,task: Dictionary) -> bool: return task_key(event,task) in DOOR_ACTIONS
 
 func primary(key: String) -> Dictionary:
@@ -106,13 +109,7 @@ func hint(key: String) -> String:
 		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近并看清原封板 · 完整时无需维修"
 		if name=="D1-05/bag": return "用手电照清袋中物品"
 		if name=="D4-01/slit" and w.c.public.five_day.world.get("group_visit",{}).get("slit",false): return "观察缝已合上 · 可以松开 E，等来人沿路离开"
-		if name=="D3-06/face":
-			var viewer=w.c.game.local_player
-			if is_instance_valid(viewer) and not viewer.effective_flashlight():
-				if viewer.inventory.amount("flashlight",viewer)<1: return "需要手电照清窗外"
-				if viewer.inventory.equipped in ["none","flashlight"]: return "F 打开手电，再查看窗外"
-				return "B 背包拿出手电 · F 开灯，再查看窗外"
-		if event=="D3-05" and str(task.id).ends_with("_test"): return "操作门把手，完整开合一次"
+		if spring_action(event,task): return "合实后自动落锁"
 		if OBSERVE.has(name): return "靠近观察 · "+w.Rules.action_words(w.c.public,task)
 	return ""
 
@@ -129,7 +126,7 @@ func tick(delta: float):
 		if name in PASSIVE or w.invitation.owns(event,str(task.id)): continue
 		if not automatic(event,task,c.model.data): continue
 		if name in OUTCOMES and not ready_outcome(name): continue
-		if event=="D3-05" and str(task.id).ends_with("_test") and not w.reinforcement.test_complete(str(task.id).get_slice("_",0)): continue
+		if spring_action(event,task): continue # Host spring, not an observation.
 		var target=w.station_target(str(task.station))
 		for id in c.game.players:
 			var source=name+"/"+str(c.member_tokens.get(id,""))

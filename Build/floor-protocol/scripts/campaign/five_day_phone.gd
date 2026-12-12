@@ -18,13 +18,7 @@ func render(apps,page: String):
 		apps.heading(Rules.field_title(c.public),"第 %d 天 · 行动记录"%int(c.public.day))
 		var choices={}
 		var ordered=c.task_focus.ordered(c)
-		var work_shown=false
 		for task in ordered:
-			if not Workflow.zone(f.event,task.id).is_empty():
-				if not work_shown:
-					work_shown=true
-					work_card(apps,f,ordered.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty()))
-				continue
 			if task.has("group"):
 				if not choices.has(task.group):
 					choices[task.group]=true
@@ -180,6 +174,16 @@ func reveal_medical_original(paper: Control,disclosure: Button):
 func next_sheet(apps,f: Dictionary):
 	var root: Control=c.panel_body
 	var ordered=c.task_focus.ordered(c)
+	var construction=ordered.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty())
+	# Work is the page, not a list tucked behind the second action. Keep
+	# unrelated actions and record access available underneath the plan.
+	if not construction.is_empty():
+		work_plan(apps,f,construction)
+		var extra=ordered.filter(func(task): return Workflow.zone(f.event,task.id).is_empty())
+		var more=apps.phone.task_sheet.details(apps,"plan:"+str(c.public.get("seed",0))+":"+str(f.event),not extra.is_empty())
+		for task in extra: task_row(apps,more,f,task,false)
+		apps.action(more,"核验记录",apps.phone.open.bind("records"),"records")
+		return
 	var status=Workflow.status(c.public)
 	if not status.is_empty(): apps.text(root,status,16,apps.MUTED)
 	if ordered.is_empty():
@@ -196,12 +200,7 @@ func next_sheet(apps,f: Dictionary):
 	if options.is_empty() and not ordered.is_empty(): return
 	var detail: VBoxContainer=apps.phone.task_sheet.details(apps,"story:"+str(c.public.get("seed",0))+":"+str(f.event),not options.is_empty())
 	apps.action(detail,"核验记录",apps.phone.open.bind("records"),"records")
-	var construction=options.filter(func(t): return not Workflow.zone(f.event,t.id).is_empty())
-	if not construction.is_empty():
-		var focus_zone=Workflow.zone(f.event,ordered[0].id)
-		work_card(apps,f,construction,detail,focus_zone)
-	for task in options:
-		if Workflow.zone(f.event,task.id).is_empty(): task_row(apps,detail,f,task,false)
+	for task in options: task_row(apps,detail,f,task,false)
 
 func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
 	var body=apps.card(parent,Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id()),"可选行动" if not task.required else "")
@@ -248,38 +247,47 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		if compact: button.call(body,"在地图中追踪",track.bind(apps,target,str(f.event)))
 		else: apps.action(body,"在地图中追踪",track.bind(apps,target,str(f.event)),"map")
 
-func work_card(apps,f: Dictionary,options: Array,parent: Control=null,focus_zone: String=""):
+func work_plan(apps,f: Dictionary,options: Array):
 	var doors=f.event=="D3-05"
 	var session=[c.public.get("seed",0),f.event]
 	if session!=work_session:
 		work_session=session; work_zone=""
-	var title="四门施工单　%d / 4"%Workflow.done_in(f.done,Workflow.DOOR_KEYS) if doors else "住宅防护施工单"
-	var body=apps.card(c.panel_body if parent==null else parent,title,"选一处，在地图中追踪。" if doors else "点一处在地图中追踪，完工后接续本区下一处。")
-	var lists={}
-	var selector=apps.row(body) if not doors else null
+	var root=c.panel_body
+	var head=apps.row(root)
+	var count=Workflow.done_in(f.done,Workflow.DOOR_KEYS) if doors else 0
+	if not doors:
+		for keys in Workflow.BOARD_ZONES.values(): count+=Workflow.done_in(f.done,keys)
+	apps.text(head,"守住四道门" if doors else "封住门窗",22,apps.INK)
+	var total=apps.text(head,"%02d / %02d"%[count,4 if doors else 10],21,apps.ACCENT)
+	total.size_flags_horizontal=Control.SIZE_SHRINK_END; total.autowrap_mode=TextServer.AUTOWRAP_OFF
+	var selector=apps.row(root) if not doors else null
+	var plans={}
+	var message=Label.new(); message.add_theme_font_size_override("font_size",18)
+	message.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; message.add_theme_color_override("font_color",apps.INK)
+	var zones=["门框"] if doors else Workflow.BOARD_ZONES.keys()
 	var buttons=ButtonGroup.new()
-	for task in options:
-		var zone=Workflow.zone(f.event,task.id)
-		if not lists.has(zone):
-			var list=VBoxContainer.new(); list.add_theme_constant_override("separation",4)
-			body.add_child(list); lists[zone]=list
-		var b=apps.action(lists[zone],task.title,track.bind(apps,c.five_day.physical_key(task.station),str(f.event)))
-		b.name="WorkPoint_"+str(task.id); b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-		b.icon=apps.Glass.glyph("map"); b.expand_icon=true; b.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-		b.add_theme_constant_override("icon_max_width",20); b.add_theme_color_override("icon_normal_color",apps.ACCENT)
-	if doors: return
-	if not lists.has(work_zone): work_zone=focus_zone if lists.has(focus_zone) else Workflow.zone(f.event,options[0].id)
-	for zone in Workflow.BOARD_ZONES:
-		var ids=Workflow.BOARD_ZONES[zone]
-		var button=apps.action(selector,"%s %d/%d"%[zone,Workflow.done_in(f.done,ids),ids.size()],select_zone.bind(zone,lists))
-		button.name="WorkZone_"+str(ids[0]); button.toggle_mode=true; button.button_group=buttons
-		button.add_theme_font_size_override("font_size",15); button.disabled=not lists.has(zone)
-		button.set_pressed_no_signal(zone==work_zone)
-	select_zone(work_zone,lists)
+	var first=Workflow.zone(f.event,options[0].id)
+	if not options.any(func(task): return Workflow.zone(f.event,task.id)==work_zone): work_zone=first
+	for zone in zones:
+		var plan=preload("res://scripts/campaign/house_work_plan.gd").new()
+		root.add_child(plan); plans[zone]=plan
+		plan.setup(c,zone,options,message,func(target,event): track(apps,target,event))
+		if not doors:
+			var ids=Workflow.BOARD_ZONES[zone]
+			var b=apps.action(selector,"%s %d/%d"%[zone,Workflow.done_in(f.done,ids),ids.size()],select_zone.bind(zone,plans))
+			b.name="WorkZone_"+str(ids[0]); b.toggle_mode=true; b.button_group=buttons
+			b.add_theme_font_size_override("font_size",16); b.disabled=plan.points.is_empty()
+			b.set_pressed_no_signal(zone==work_zone)
+	var footer=apps.row(root)
+	footer.add_child(message); message.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	var note=apps.text(footer,"点选带路",16,apps.ACCENT)
+	note.autowrap_mode=TextServer.AUTOWRAP_OFF; note.size_flags_horizontal=Control.SIZE_SHRINK_END
+	select_zone(work_zone,plans)
 
-func select_zone(zone: String,lists: Dictionary):
+func select_zone(zone: String,plans: Dictionary):
 	work_zone=zone
-	for key in lists: lists[key].visible=(key==zone)
+	for key in plans: plans[key].visible=key==zone
+	plans[zone].activate()
 
 # A pin means "take me there", not "choose this response". Group by
 # real approach so one front door never becomes two competing errands.
