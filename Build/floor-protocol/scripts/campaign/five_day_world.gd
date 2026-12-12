@@ -287,7 +287,7 @@ func conversation(key: String) -> bool:
 	# A shared counter can first host dialogue, then a real latch or repair.
 	# Its physical work must keep E instead of reopening an empty choice menu.
 	if not tasks.is_empty() and not tasks.any(func(task): return task.mode=="interact" and not interaction.automatic(str(c.public.five_day.event),task)): return false
-	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_fuel_counter","five_clinic_nurse","five_medical_nurse","five_hospital_visitor","five_group_visitor","five_well_worker","five_evac_receiver","diner_service"]
+	return key in ["visitor","five_aunt","door_302","parcel_desk","shop","five_laundry_counter","five_clinic_nurse","five_medical_nurse","five_hospital_visitor","five_group_visitor","five_well_worker","five_evac_receiver","diner_service"]
 
 func dialogue_options(key: String):
 	if delivery.panel(key): return
@@ -372,7 +372,7 @@ func hint(key: String) -> String:
 	var record_hint=evacuation.record_hint(key)
 	return text+("\n" if not text.is_empty() else "")+record_hint if not record_hint.is_empty() else text
 
-# Only the pantry's D2-03 charge task has this custody-aware preflight.
+# Only the kitchen wall socket has this custody-aware preflight.
 # Read the same synced custody on host and client; host rules still own E.
 func charge_blocker_hint(task: Dictionary) -> String:
 	if c.public.five_day.event!="D2-03" or task.get("id","")!="charge": return ""
@@ -380,7 +380,7 @@ func charge_blocker_hint(task: Dictionary) -> String:
 	var items=c.public.get("physical_items",{})
 	var bags=items.get("bags",{}); var members=items.get("members",{})
 	if int(bags.get(str(members.get(str(p.peer_id),"")),{}).get("portable_power",0))>0:
-		if p.inventory.equipped!="portable_power": return "[ B ] 从背包拿出便携电源"
+		if p.inventory.equipped!="portable_power": return "[ E ] 拿出便携电源"
 		if p.inventory.bag_open or p.monitor or p.inventory.busy(p): return "拿稳便携电源后再充电"
 		return ""
 	for peer in c.game.players:
@@ -393,6 +393,7 @@ func _interaction_hint(key: String) -> String:
 	if key=="five_night_window" and c.public.five_day.event=="D3-06" and c.public.five_day.done.has("rest"):
 		if night.at_window(c.public) or c.game.local_player.effective_flashlight(): return ""
 		return "[ E ] 凑近窗户  ·  也可以用手电照"
+	if key=="five_fuel_panel" and c.public.five_day.event=="D2-03" and c.public.five_day.done.has("cart") and not c.public.five_day.done.has("tag"): return "看插头"
 	if key.begins_with("five_laundry_"):
 		# The seated brass bolt is the state indicator. Don't keep an Open
 		# prompt or a third completion caption over it.
@@ -555,6 +556,8 @@ func input(event: InputEvent) -> bool:
 		var item_task=interaction.primary(aimed)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
+		if code==KEY_E and item_path=="D2-03/charge" and c.game.local_player.inventory.equipped!="portable_power" and int(physical.owned(c.public,c.game.local_player.peer_id).get("portable_power",0))>0:
+			c.request("equip_item","portable_power"); return true
 		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
 		if code==KEY_J and carrying(c.public,c.game.multiplayer.get_unique_id()): c.request("five_cargo","drop"); return true
 		if code==KEY_E and c.aim()=="five_cargo": c.request("five_cargo","pickup"); return true
@@ -883,7 +886,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
 		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
-		if actor>0 and not spoken_call and event!="D2-02" and event+"/"+task not in ["D1-01/slip","D3-06/chicken"]:
+		if actor>0 and not spoken_call and event not in ["D2-02","D2-03"] and event+"/"+task not in ["D1-01/slip","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line

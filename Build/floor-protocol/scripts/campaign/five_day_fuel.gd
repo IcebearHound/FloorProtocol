@@ -17,31 +17,30 @@ var cart: CharacterBody3D
 var gate: AnimatableBody3D
 var radio: Node3D
 var props: Node3D
-var state_label: Label3D
+var stage: Node3D
 var gate_query=PhysicsShapeQueryParameters3D.new()
 var original_staff: Node3D
 var collection_props=[]
 var previous_gate=-1.0
-var previous_cart: Vector3
-var rolling_sound=0.0
+
 
 func setup(world):
 	w=world; c=w.c; charge_panel.setup(w); props=Node3D.new(); props.name="FuelEmergencyCollection"; w.root.add_child(props)
 	original_staff=c.map.get_node("Buildings/GasStation/加油站值班员")
 	_stage_counter_display(c.map)
-	w.anchor("five_fuel_counter","加油站预约领取窗口",Space.point(c,"B02",Vector3(-110.8,1.5,16.05)),Space.point(c,"B02",Vector3(-110.8,.14,17)))
-	w.anchor("five_fuel_cart","电源箱推车把手",CART_START+Vector3(0,.8,.35),CART_START+Vector3(0,0,1.2))
-	w.anchor("five_fuel_panel","玻璃后 · 对讲支路断电标签",Space.point(c,"B02",Vector3(-109.4,1.65,16.05)),Space.point(c,"B02",Vector3(-109.4,.14,17)))
-	w.anchor("five_fuel_window","窗口向外 · 无人检修位",Space.point(c,"B02",Vector3(-112,1.55,16.05)),Space.point(c,"B02",Vector3(-112,.14,17)))
-	w.anchor("five_fuel_gate","外侧隔离栅拉手",GATE_AT+Vector3(1.4,1.2,.3),GATE_AT+Vector3(1.4,0,1.4))
-	for pair in [["对讲支路\n已断开 / 禁止合闸",Space.point(c,"B02",Vector3(-109.4,1.85,15.3))],["检修位 · 暂停使用",Space.point(c,"B02",Vector3(-102,.2,19.4))]]: label(pair[0],pair[1])
-	radio=preload("res://scripts/radio_prop.gd").place(props,Space.point(c,"B02",Vector3(-110.2,1.4,15.25)),0,.24)
+	w.anchor("five_fuel_counter","加油站窗口",Space.point(c,"B02",Vector3(-110.8,1.5,16.05)),Space.point(c,"B02",Vector3(-110.8,.14,17)))
+	w.anchor("five_fuel_cart","电源箱",CART_START+Vector3(0,.8,.35),CART_START+Vector3(0,0,1.2))
+	w.anchor("five_fuel_panel","三号对讲机",Space.point(c,"B02",Vector3(-109.4,1.65,16.05)),Space.point(c,"B02",Vector3(-109.4,.14,17)))
+	w.anchor("five_fuel_window","窗口",Space.point(c,"B02",Vector3(-112,1.55,16.05)),Space.point(c,"B02",Vector3(-112,.14,17)))
+	w.anchor("five_fuel_gate","三号位拉闸",GATE_AT+Vector3(1.4,1.2,.3),GATE_AT+Vector3(1.4,0,1.4))
+	c.targets.five_fuel_panel.get_child(0).shape.size=Vector3(.68,.61,.24)
+	c.targets.five_fuel_gate.get_child(0).shape.size=Vector3(.48,.7,.3)
+	c.targets.five_fuel_cart.get_child(0).shape.size=Vector3(.58,.48,.24)
+	radio=preload("res://scripts/radio_prop.gd").place(props,Space.point(c,"B02",Vector3(-109.53,1.465,15.886)),0,.27)
 	cart=CharacterBody3D.new(); cart.name="SharedPowerCrate"; cart.collision_layer=1; cart.collision_mask=11; cart.floor_snap_length=.3; props.add_child(cart)
 	cart.set_meta("campaign_target","five_fuel_cart")
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.7,.8,.7); shape.position.y=.4; cart.add_child(shape)
-	var crate=w.visitors.asset("district/CopyPaperBox",.75); cart.add_child(crate); crate.position.y=.45
 	var trolley=preload("res://scripts/campaign/five_day_assets.gd").instantiate("trolley"); cart.add_child(trolley)
-	state_label=label("社区应急电源",CART_START+Vector3(0,1.35,0))
 	gate=AnimatableBody3D.new(); gate.name="InspectionIsolationGrid"; gate.sync_to_physics=false; gate.collision_layer=1; gate.collision_mask=2; props.add_child(gate)
 	var lib=preload("res://scripts/asset_library.gd").new()
 	for i in 3:
@@ -50,13 +49,10 @@ func setup(world):
 		part.position=Vector3(-1.65+i*1.1,-1.1,0)-bounds.position*part.scale; gate.add_child(part)
 	var blocker=CollisionShape3D.new(); blocker.shape=BoxShape3D.new(); blocker.shape.size=Vector3(3.3,2.2,.12); gate.add_child(blocker)
 	gate_query.shape=blocker.shape; gate_query.collision_mask=2; gate_query.exclude=[gate.get_rid()]
-	for pair in [["portable_power",Vector3(-110.8,1.2,15.1)],["power_tester",Vector3(-110.35,1.2,15.1)]]:
-		var slot=preload("res://scripts/campaign/five_day_assets.gd").instantiate(pair[0]); props.add_child(slot); slot.position=Space.point(c,"B02",pair[1]); collection_props.append(slot)
-	previous_cart=CART_START
-
-func label(text: String,at: Vector3) -> Label3D:
-	var node=Label3D.new(); node.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); node.text=text; node.font_size=30; node.pixel_size=.003; node.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-	props.add_child(node); node.position=at; return node
+	for pair in [["portable_power",Vector3(-110.8,1.234,15.33)],["power_tester",Vector3(-110.46,1.234,15.33)]]:
+		var slot=preload("res://scripts/campaign/five_day_assets.gd").instantiate(pair[0]); props.add_child(slot); slot.position=Space.point(c,"B02",pair[1]); slot.rotation.y=PI; collection_props.append(slot)
+	stage=preload("res://scripts/campaign/fuel_forecourt.gd").new()
+	props.add_child(stage); stage.setup(self)
 
 func initialize(event: String):
 	if event!="D2-03": return
@@ -67,7 +63,7 @@ func initialize(event: String):
 func restore():
 	if is_instance_valid(original_staff): original_staff.show()
 	original_staff=null; props=null; cart=null; gate=null; radio=null
-	collection_props=[]; previous_gate=-1.0; rolling_sound=0.0
+	collection_props=[]; previous_gate=-1.0; stage=null
 
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D2-03": return ""
@@ -79,8 +75,47 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 		if is_instance_valid(shadow) and shadow.position.distance_to(Space.point(c,"B02",Vector3(-102,.14,19.4)))<3.5: return "人影正在绕过检修位，继续从窗口观察它去了哪里。"
 	return ""
 
+func remaining(state: Dictionary) -> float:
+	return Vector2(float(state.cart[0])-CART_END.x,float(state.cart[2])-CART_END.z).length()
+
 func cart_arrived(state: Dictionary) -> bool:
-	return Vector2(float(state.cart[0]),float(state.cart[2])).distance_to(Vector2(CART_END.x,CART_END.z))<=.2
+	return remaining(state)<=.2
+
+func grip_target(p) -> bool:
+	# Give a held grip a wider sight cone than the initial ray. It is
+	# possible to look up at the receiving window while walking the cart.
+	if w.local_hold!="cart" or w.hold_event!="D2-03" or c.game.ui_block or not Input.is_physical_key_pressed(KEY_E): return false
+	if c.public.five_day.done.has("cart") or not is_instance_valid(cart): return false
+	var at=p.global_position-cart.global_position
+	if absf(at.x)>.9 or at.z<.42 or at.z>1.9 or absf(at.y)>.65: return false
+	var sight=-p.camera.global_basis.z
+	if sight.z>-.32 or absf(sight.x)>.58 or sight.y>.4: return false
+	return c.Reach.accessible(p,c.targets.five_fuel_cart,2.35)
+
+func follow_grip(p,input: Vector2) -> Vector2:
+	if input.y>.05 or absf(input.x)>.1 or not grip_target(p): return Vector2.INF
+	var state=c.public.five_day.world.fuel
+	if int(state.cart_owner)!=int(p.peer_id): return Vector2.INF
+	# Normal collision-resolved walking, driven by the actual trolley rather
+	# than its nominal speed. A blocked wheel cannot tow the operator.
+	var at=p.global_position-cart.global_position
+	return Vector2(-at.x,(1.18-at.z)).limit_length(.21)*7.
+
+func travel_feedback(data: Dictionary,p):
+	var s=c.public.five_day.world.fuel
+	data.seconds=0.
+	if data.id=="cart":
+		var metres=remaining(s)
+		data.progress=clampf(1.-metres/CART_START.distance_to(CART_END),0,1)
+		data.status_text="按住推行"
+		if data.status=="active": data.status_text="到窗口 %.1f 米"%metres
+		elif data.progress>0.: data.status="paused"
+		var at=p.global_position-cart.global_position
+		if at.z<.42 or at.z>1.9 or absf(at.x)>.9: data.status_text="绕到黄把手后面"
+	else:
+		data.progress=float(s.gate)
+		if data.status=="active": data.status_text="栅下有人" if s.get("obstructed",false) else "正在落闸"
+		elif data.progress>0.: data.status="paused"
 
 func effect(event: String,task: String,_who: Dictionary):
 	if event!="D2-03": return
@@ -88,8 +123,11 @@ func effect(event: String,task: String,_who: Dictionary):
 	match task:
 		"register": state.registered=true
 		"cart":
+			state.cart_owner=0
+			w.spawn_actor("fuel_shadow",1,Space.point(c,"B02",Vector3(-102.5,.14,19.6)),"watching")
+			c.model.data.five_day.world.actors.fuel_shadow.yaw=-1.3
+		"empty":
 			c.game.sound.spatial("radio",radio.global_position,-25)
-			w.spawn_actor("fuel_shadow",1,Space.point(c,"B02",Vector3(-104,.14,20)),"crossing")
 		"power": state.collected=true
 		"charge": state.charged=true
 
@@ -104,11 +142,14 @@ func observing_empty(id: int) -> bool:
 	# The window is the observation position, not the thing being observed.
 	# The player must actually look out toward the now-empty inspection bay.
 	var eye=p.global_position+Vector3.UP*1.5
-	var bay=c.ORIGIN+Space.point(c,"B02",Vector3(-102,1.3,19.4))
+	var bay=inspection_point()
 	var direction=bay-eye
 	if direction.length_squared()<.01: return true
 	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 	return forward.dot(direction.normalized())>.94 and c.game.clear_line(eye,bay)
+
+func inspection_point() -> Vector3:
+	return c.ORIGIN+Space.point(c,"B02",Vector3(-102,1.3,19.4))
 
 func route_waypoints(key: String,start: Vector3) -> Array:
 	# The baked street map predates this movable crate and descending grid.
@@ -134,7 +175,23 @@ func route_waypoints(key: String,start: Vector3) -> Array:
 	return points
 
 func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
-	if key=="fuel_staff": body.moving=false; return
+	if key=="fuel_staff":
+		body.moving=false
+		var f=c.model.data.five_day
+		var look=0.
+		if f.event=="D2-03" and f.done.has("cart") and not f.done.has("isolate"):
+			look=.67 if f.done.has("empty") else 1.23
+		body.rotation.y=rotate_toward(body.rotation.y,look,delta*3.6)
+		return
+	if state.phase=="watching":
+		body.moving=false
+		# Movement starts in the player's field of view, not on a hidden
+		# countdown while the player is still pushing or checking the plug.
+		if not c.game.players.keys().any(observing_empty):
+			state["seen_for"]=0.; return
+		state["seen_for"]=float(state.get("seen_for",0))+delta
+		if state.seen_for>=.52: state.phase="crossing"
+		return
 	if state.phase in ["crossing","behind"]:
 		var goal=c.ORIGIN+Space.point(c,"B02",Vector3(-101,.14,17 if state.phase=="crossing" else 7))
 		body.travel_speed=2.0; body.travel(c,goal,delta)
@@ -175,11 +232,13 @@ func inputs(delta: float,held: Dictionary):
 		cart.velocity=toward.normalized()*minf(1.0,toward.length()/maxf(.001,delta))+Vector3.DOWN*(.5 if cart.is_on_floor() else 6.0)
 		cart.move_and_slide(); state.cart=[cart.position.x,cart.position.y,cart.position.z]
 	else: cart.velocity=Vector3.ZERO
+	state["obstructed"]=false
 	if gate_held and float(state.gate)<1:
 		var next=minf(1,float(state.gate)+delta/3.0)
 		var next_position=c.ORIGIN+GATE_AT+Vector3(0,1.1+(1-next)*2.35,0)
 		gate_query.transform=Transform3D(Basis.IDENTITY,next_position)
-		if gate.get_world_3d().direct_space_state.intersect_shape(gate_query,1).is_empty(): state.gate=next
+		state.obstructed=not gate.get_world_3d().direct_space_state.intersect_shape(gate_query,1).is_empty()
+		if not state.obstructed: state.gate=next
 	# The common hold tick runs next. Its bar must follow actual travel and
 	# stop if a player blocks the trolley or the descending isolation grid.
 	for key in ["cart","isolate"]:
@@ -189,7 +248,7 @@ func inputs(delta: float,held: Dictionary):
 		# CharacterBody motion can settle a fraction of a millimetre from the
 		# goal. Use the same physical arrival tolerance as the completion guard,
 		# rather than requiring an exactly representable destination coordinate.
-		var fraction=float(state.gate) if key=="isolate" else 1.0 if cart_arrived(state) else clampf(1-Vector2(float(state.cart[0])-CART_END.x,float(state.cart[2])-CART_END.z).length()/Vector2(CART_START.x-CART_END.x,CART_START.z-CART_END.z).length(),0,1)
+		var fraction=float(state.gate) if key=="isolate" else 1.0 if cart_arrived(state) else clampf(1.-remaining(state)/CART_START.distance_to(CART_END),0,1)
 		hold.progress=maxf(0,fraction*seconds-clampf(delta,0,.25))
 
 func visuals():
@@ -203,20 +262,18 @@ func visuals():
 	cart.position=Vector3(state.cart[0],state.cart[1],state.cart[2]); cart.visible=not state.collected
 	for node in collection_props: node.visible=not state.collected
 	var target=c.targets.five_fuel_cart; target.position=cart.position+Vector3(0,.8,.35); target.set_meta("approach",cart.position+Vector3(0,0,1.2))
-	state_label.position=cart.position+Vector3(0,1.35,0); state_label.visible=cart.visible
 	gate.position=GATE_AT+Vector3(0,1.1+(1-float(state.gate))*2.35,0)
 	if previous_gate>=0 and previous_gate<.99 and float(state.gate)>=.99: c.game.sound.spatial("door",gate.global_position,-22)
 	previous_gate=float(state.gate)
-	var motion=cart.position.distance_to(previous_cart)
-	if motion>.001:
-		rolling_sound+=motion
-		if rolling_sound>.65: rolling_sound=0.0; c.game.sound.spatial("locker_tap",cart.global_position,-32)
-	previous_cart=cart.position
+	var p=c.game.local_player
+	var near=is_instance_valid(p) and p.global_position.distance_squared_to(cart.global_position)<38.*38.
+	stage.visible=near
+	if near: stage.refresh(self,state,float(c.public.total_time))
 
 func dialogue(task: String) -> String:
 	match task:
 		"register": return "员工核对社区预约：应急电源给你们留着。先帮我把外头那箱移到窗口旁。价牌屏坏了，那上面的数不对。"
-		"cart": return "检修位方向：这儿漏了！来个人！\n员工抬头：等会儿，那边谁在？\n旧对讲器又重复一遍：这儿漏了！来个人！"
+		"cart": return "检修位方向：这儿漏了！来个人！\n员工抬头：等会儿，那边谁在？"
 		"tag": return "玻璃后的支路标签写着：对讲支路已断开。接头断开，指示灯熄灭。员工说：电都拔了啊。"
 		"empty": return "从窗口看向检修位，那里没有人。刚才的求助声仍从旧对讲器方向传来。"
 		"isolate": return "隔离栅从外侧落到底，检修区与领取路线分开。"

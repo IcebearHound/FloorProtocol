@@ -197,7 +197,7 @@ func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) 
 
 func capture_final_pose():
 	sync_items(true)
-	if player.local and current_item in ["flashlight","repair_stock","dirty_sheet"] and is_instance_valid(player.held_arms):
+	if player.local and current_item in ["flashlight","repair_stock","dirty_sheet","portable_power"] and is_instance_valid(player.held_arms):
 		player.arm_motion.bind_sleeve(self)
 	var repair=well_repair()
 	if repair==null or not repair.presenting(player) or current_item!="well_bypass":
@@ -317,7 +317,7 @@ func orient_grip(side: String,frame_override: Variant=null):
 	var fingers=actor.global_basis*Vector3.BACK
 	# A flashlight is held along the forearm while fingers wrap across its
 	# barrel. The generic prop frame points the digits along the barrel.
-	if current_item in ["flashlight","repair_stock","dirty_sheet"]: fingers=actor.global_basis*Vector3.LEFT
+	if current_item in ["flashlight","repair_stock","dirty_sheet","portable_power"]: fingers=actor.global_basis*Vector3.LEFT
 	if current_item=="water": normal=actor.global_basis*Vector3.RIGHT
 	if current_item=="phone":
 		normal=player.global_basis*Vector3(0,0,-1 if sharing_phone() else 1)
@@ -329,9 +329,9 @@ func orient_grip(side: String,frame_override: Variant=null):
 	# Imported Skin uses the source MeshInstance model matrix, which can
 	# differ from rig.global_transform. Command the wrist and curl axis in
 	# rig coordinates so the rendered original palm receives this world frame.
-	var skin_to_rig=flashlight_skin_to_rig() if current_item in ["flashlight","repair_stock","dirty_sheet"] else Basis.IDENTITY
+	var skin_to_rig=flashlight_skin_to_rig() if current_item in ["flashlight","repair_stock","dirty_sheet","portable_power"] else Basis.IDENTITY
 	orient(chains[side].hand,skin_to_rig*frame*palms[side].frame.inverse())
-	if current_item in ["well_bypass","dirty_sheet"]:
+	if current_item in ["well_bypass","dirty_sheet","portable_power"]:
 		# The module or folded coat rests on the original open hand. Generic curled equipment
 		# fingers bend upward through its housing; restore actual imported local
 		# finger rests, including the thumb, without changing any Skin geometry.
@@ -559,11 +559,18 @@ func sync_items(final_pose: bool=false):
 		if not item.visible or not chains.has("right"): continue
 		if preload("res://scripts/story_document_model.gd").supports(key) and is_instance_valid(player.game.campaign) and player.game.campaign.active:
 			preload("res://scripts/story_document_model.gd").update(item,player.game.campaign.public)
-		if key in ["repair_stock","dirty_sheet"]:
+		if key in ["repair_stock","dirty_sheet","portable_power"]:
 			if not final_pose: continue
 			var seat=flashlight_skin_contact()
 			if seat.is_empty(): item.hide(); continue
-			item.global_transform=Transform3D(seat.basis,seat.contact+seat.basis*Vector3(0,.042,-.006))
+			if key=="portable_power":
+				if is_instance_valid(player.game.campaign) and player.game.campaign.active:
+					preload("res://scripts/campaign/five_day_charge_panel.gd").readout(item.get_child(0),player.game.campaign.public)
+				var feet=item.get_child(0).get_node("RubberFeet")
+				var support=item.get_child(0).transform*feet.transform*feet.mesh.get_aabb()
+				item.global_transform=Transform3D(seat.basis,seat.contact-seat.basis*Vector3(0,support.position.y,0))
+			else:
+				item.global_transform=Transform3D(seat.basis,seat.contact+seat.basis*Vector3(0,.042,-.006))
 			continue
 		if key=="flashlight":
 			# Intermediate modifier passes set visibility only. Position and evidence

@@ -26,13 +26,17 @@ func _process(_delta):
 		if route.get("key","")!=key: detour={}
 		if detour.is_empty() and is_instance_valid(chapter.targets.get(key)):
 			var target=chapter.targets[key]; var at: Vector3=target.global_position
+			var title=chapter.handbook.marker_title(key)
+			var bay=key=="five_fuel_window" and chapter.Reach.accessible(chapter.game.local_player,target)
+			if bay:
+				at=chapter.five_day.fuel.inspection_point(); title="三号位"
 			# Once the reticle gives an action, let the prop occupy the focus
 			# area. Keep peer pins and detours independent of the local target.
-			var aimed=here.distance_squared_to(at)<21.16 and chapter.presentation_aim()==key
-			var active=aimed and (not chapter.prompt.text.is_empty() or (is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible))
+			var aimed=(bay or here.distance_squared_to(at)<21.16) and chapter.presentation_aim()==key
+			var active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible))
 			if not active:
 				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO
-				marker(at,chapter.handbook.marker_title(key),Color("ffd277"),camera,nudge)
+				marker(at,title,Color("ffd277"),camera,nudge)
 		var next=detour_marker(route,here,detour) if not detour.is_empty() else road_marker(route,here)
 		if not next.is_finite():
 			var approach=staged_road_marker(route,here)

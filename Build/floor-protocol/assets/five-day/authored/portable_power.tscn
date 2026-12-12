@@ -1,10 +1,10 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=29 format=3]
 
 [ext_resource type="FontFile" path="res://assets/fonts/NotoSansCJKsc-Regular.otf" id="1_jg0cb"]
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_mtsqf"]
-resource_name = "grey"
-albedo_color = Color(0.34901962, 0.38431373, 0.3882353, 1)
+resource_name = "Enamel"
+albedo_color = Color(0.142, 0.31, 0.32, 1)
 metallic = 0.12
 roughness = 0.75
 
@@ -34,14 +34,14 @@ size = Vector3(0.24, 0.025, 0.034)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_kqntq"]
 resource_name = "screen"
-albedo_color = Color(0.49803922, 0.57254905, 0.53333336, 1)
+albedo_color = Color(0.05, 0.105, 0.109, 1)
 roughness = 0.8
 emission_enabled = true
-emission = Color(0.34901962, 0.43529412, 0.38431373, 1)
+emission = Color(0.08, 0.22, 0.21, 1)
 emission_energy_multiplier = 0.25
 
 [sub_resource type="BoxMesh" id="BoxMesh_taxrk"]
-size = Vector3(0.085, 0.045, 0.007)
+size = Vector3(0.129, 0.066, 0.012)
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_a0jtr"]
 top_radius = 0.022
@@ -56,6 +56,54 @@ bottom_radius = 0.022
 height = 0.012
 radial_segments = 12
 rings = 1
+
+[sub_resource type="StandardMaterial3D" id="Amber"]
+albedo_color = Color(0.975, 0.615, 0.144, 1)
+roughness = 0.61
+
+[sub_resource type="StandardMaterial3D" id="Aluminum"]
+albedo_color = Color(0.62, 0.69, 0.67, 1)
+metallic = 0.43
+roughness = 0.52
+
+[sub_resource type="BoxMesh" id="ScreenRimShape"]
+size = Vector3(0.151, 0.085, 0.014)
+
+[sub_resource type="BoxMesh" id="ScreenAccentShape"]
+size = Vector3(0.147, 0.007, 0.006)
+
+[sub_resource type="BoxMesh" id="GripPadShape"]
+size = Vector3(0.161, 0.034, 0.04)
+
+[sub_resource type="BoxMesh" id="PowerStripShape"]
+size = Vector3(0.261, 0.078, 0.013)
+
+[sub_resource type="BoxMesh" id="ProtectorShape"]
+size = Vector3(0.355, 0.029, 0.234)
+
+[sub_resource type="BoxMesh" id="Rail0Shape"]
+size = Vector3(0.031, 0.297, 0.24)
+
+[sub_resource type="BoxMesh" id="Corner0Shape"]
+size = Vector3(0.051, 0.06, 0.244)
+
+[sub_resource type="BoxMesh" id="Sleeve0Shape"]
+size = Vector3(0.032, 0.052, 0.009)
+
+[sub_resource type="BoxMesh" id="Socket0Shape"]
+size = Vector3(0.053, 0.056, 0.011)
+
+[sub_resource type="BoxMesh" id="HandleShoe0Shape"]
+size = Vector3(0.051, 0.019, 0.06)
+
+[sub_resource type="BoxMesh" id="Vent0Shape"]
+size = Vector3(0.085, 0.009, 0.012)
+
+[sub_resource type="BoxMesh" id="SideVent0Shape"]
+size = Vector3(0.006, 0.011, 0.178)
+
+[sub_resource type="BoxMesh" id="LoadIndicatorShape"]
+size = Vector3(0.043, 0.01, 0.008)
 
 [node name="portable_power" type="Node3D"]
 metadata/asset_origin = "Original geometry authored for FLOOR PROTOCOL; dev/build_missing_five_day_models.gd"
@@ -87,25 +135,164 @@ material_override = SubResource("StandardMaterial3D_6sdoi")
 mesh = SubResource("BoxMesh_jba6l")
 
 [node name="Display" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.21, -0.112)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.053, 0.217, -0.125)
 material_override = SubResource("StandardMaterial3D_kqntq")
 mesh = SubResource("BoxMesh_taxrk")
 
 [node name="Outlet-0_1" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.1, 0.11, -0.116)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.092, 0.075, -0.127)
 material_override = SubResource("StandardMaterial3D_6sdoi")
 mesh = SubResource("CylinderMesh_a0jtr")
 
 [node name="Outlet0_1" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.1, 0.11, -0.116)
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.092, 0.075, -0.127)
 material_override = SubResource("StandardMaterial3D_6sdoi")
 mesh = SubResource("CylinderMesh_qy3ny")
 
+[node name="ScreenRim" type="MeshInstance3D" parent="."]
+position = Vector3(-0.053, 0.217, -0.115)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("ScreenRimShape")
+
+[node name="ScreenAccent" type="MeshInstance3D" parent="."]
+position = Vector3(-0.053, 0.268, -0.113)
+material_override = SubResource("Amber")
+mesh = SubResource("ScreenAccentShape")
+
+[node name="GripPad" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.365, 0)
+material_override = SubResource("Amber")
+mesh = SubResource("GripPadShape")
+
+[node name="PowerStrip" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.075, -0.114)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("PowerStripShape")
+
+[node name="Protector" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.295, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("ProtectorShape")
+
+[node name="Rail0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.164, 0.162, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Rail0Shape")
+
+[node name="Corner0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.159, 0.04, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Corner0Shape")
+
+[node name="Sleeve0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.165, 0.245, -0.12)
+material_override = SubResource("Amber")
+mesh = SubResource("Sleeve0Shape")
+
+[node name="Socket0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.092, 0.075, -0.121)
+material_override = SubResource("Aluminum")
+mesh = SubResource("Socket0Shape")
+
+[node name="HandleShoe0" type="MeshInstance3D" parent="."]
+position = Vector3(-0.11, 0.311, 0)
+material_override = SubResource("Aluminum")
+mesh = SubResource("HandleShoe0Shape")
+
+[node name="Rail1" type="MeshInstance3D" parent="."]
+position = Vector3(0.164, 0.162, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Rail0Shape")
+
+[node name="Corner1" type="MeshInstance3D" parent="."]
+position = Vector3(0.159, 0.04, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Corner0Shape")
+
+[node name="Sleeve1" type="MeshInstance3D" parent="."]
+position = Vector3(0.165, 0.245, -0.12)
+material_override = SubResource("Amber")
+mesh = SubResource("Sleeve0Shape")
+
+[node name="Socket1" type="MeshInstance3D" parent="."]
+position = Vector3(0.092, 0.075, -0.121)
+material_override = SubResource("Aluminum")
+mesh = SubResource("Socket0Shape")
+
+[node name="HandleShoe1" type="MeshInstance3D" parent="."]
+position = Vector3(0.11, 0.311, 0)
+material_override = SubResource("Aluminum")
+mesh = SubResource("HandleShoe0Shape")
+
+[node name="Vent0" type="MeshInstance3D" parent="."]
+position = Vector3(0.084, 0.131, -0.112)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Vent0Shape")
+
+[node name="SideVent0" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, 0.09, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("SideVent0Shape")
+
+[node name="Vent1" type="MeshInstance3D" parent="."]
+position = Vector3(0.084, 0.149, -0.112)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Vent0Shape")
+
+[node name="SideVent1" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, 0.11199999999999999, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("SideVent0Shape")
+
+[node name="Vent2" type="MeshInstance3D" parent="."]
+position = Vector3(0.084, 0.167, -0.112)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Vent0Shape")
+
+[node name="SideVent2" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, 0.134, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("SideVent0Shape")
+
+[node name="Vent3" type="MeshInstance3D" parent="."]
+position = Vector3(0.084, 0.185, -0.112)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Vent0Shape")
+
+[node name="SideVent3" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, 0.156, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("SideVent0Shape")
+
+[node name="Vent4" type="MeshInstance3D" parent="."]
+position = Vector3(0.084, 0.203, -0.112)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("Vent0Shape")
+
+[node name="SideVent4" type="MeshInstance3D" parent="."]
+position = Vector3(0.18, 0.178, 0)
+material_override = SubResource("StandardMaterial3D_behgl")
+mesh = SubResource("SideVent0Shape")
+
+[node name="LoadIndicator" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.075, -0.123)
+material_override = SubResource("Amber")
+mesh = SubResource("LoadIndicatorShape")
+
 [node name="BatteryLabel" type="Label3D" parent="."]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0.145, -0.116)
-pixel_size = 0.000625
-modulate = Color(0.13333334, 0.16862746, 0.1882353, 1)
-text = "备用电源
-24V"
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.053, 0.143, -0.115)
+pixel_size = 0.000447
+outline_size = 0
+modulate = Color(0.92, 0.84, 0.65, 1)
+text = "应急 · 24V"
 font = ExtResource("1_jg0cb")
-font_size = 24
+font_size = 48
+
+[node name="Charge" type="Label3D" parent="."]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, -0.053, 0.217, -0.133)
+pixel_size = 0.00084
+outline_size = 0
+modulate = Color(1, 0.78, 0.41, 1)
+text = "0%"
+font = ExtResource("1_jg0cb")
+font_size = 48

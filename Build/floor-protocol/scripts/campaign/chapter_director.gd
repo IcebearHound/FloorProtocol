@@ -1141,6 +1141,8 @@ func perform(id: int,action: String,value: String,station: String):
 			# ticket with it; do not make them hunt in the bag one step later.
 			if key=="dirty_sheet" and action=="five_act" and value=="D2-02/ticket":
 				equip_owned_item(id,key)
+			if key=="portable_power" and action=="five_act" and value=="D2-03/power":
+				equip_owned_item(id,key)
 			# A conserved box changing hands on the ground isn't a new item.
 			# Keep the original counter introduction; don't freeze movement
 			# with that modal again while carrying it out of 101.
@@ -1561,6 +1563,7 @@ func query_aim() -> String:
 	if not is_instance_valid(game.local_player): return ""
 	var p=game.local_player; var camera=p.camera
 	if five_day.enabled():
+		if public.five_day.event=="D2-03" and five_day.fuel.grip_target(p): return "five_fuel_cart"
 		var grip=five_day.clinic.grip_target(p)
 		if not grip.is_empty(): return grip
 	var q=PhysicsRayQueryParameters3D.create(camera.global_position,camera.global_position-camera.global_basis.z*Reach.RANGE,13); q.collide_with_areas=true; q.exclude=[p.get_rid()]
@@ -1609,6 +1612,11 @@ func query_aim() -> String:
 	if not hit.is_empty():
 		var key=str(hit.collider.get_meta("campaign_target",hit.collider.get_meta("door_target","")))
 		if Layout.base_key(key)!="visitor" and targets.has(key) and Reach.accessible(p,targets[key]): return key
+	# When looking across the forecourt the door is behind the camera.
+	# Its side-pull assist must not steal the inspection. Direct hits above
+	# still operate the real door.
+	if five_day.enabled() and public.five_day.event=="D2-03" and public.five_day.done.has("cart") and not public.five_day.done.has("isolate") and five_day.fuel.observing_empty(p.peer_id):
+		return "" if public.five_day.done.has("empty") else "five_fuel_window"
 	# A door can still be pulled shut from the side. At the bedside, keep
 	# proximity for story rests, not a permanent Q prompt over the scenery.
 	var best=""; var score=INF

@@ -119,6 +119,10 @@ func merge_rows(rows: Array) -> Array:
 	return by_key.values()
 
 func first_primary(rows: Array) -> String:
+	# The attendant has already placed the pack in our hands. Keep the
+	# contents visible in the pickup rail without interrupting the line.
+	if is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped=="portable_power" and rows.any(func(row): return row.key=="portable_power" and int(row.get("caption_id",0))>0):
+		return ""
 	for key in IMMEDIATE:
 		if shown.has(key): continue
 		var player=c.game.local_player

@@ -378,6 +378,8 @@ func transcript(entry: Dictionary):
 	textbox.choices.set_options([]); textbox.details("","")
 	var unknown=entry.get("call_leg","")=="incoming" and entry.get("voice_source","")=="phone"
 	var speaker="陌生男声" if unknown else str(entry.speaker)
+	if entry.get("source_key","")=="fuel_inspection": speaker="三号位"
+	if entry.get("source_key","")=="fuel_intercom": speaker="对讲机"
 	if entry.get("source_key","")=="five_laundry_back": speaker="门后"
 	if entry.get("station","")=="five_laundry_washer": speaker="我" if int(entry.actor)==c.game.multiplayer.get_unique_id() else "同伴"
 	textbox.present(speaker,str(entry.text),str(entry.id)); textbox.show()

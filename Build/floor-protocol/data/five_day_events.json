@@ -702,12 +702,12 @@
       "id": "D2-03",
       "day": 2,
       "minute": 840,
-      "title": "加油站：断电的声音",
+      "title": "加油站：三号位",
       "tasks": [
         {
           "id": "register",
           "station": "fuel_counter",
-          "title": "出示社区便携电源预约",
+          "title": "在窗口出示预约",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -715,7 +715,7 @@
         {
           "id": "cart",
           "station": "fuel_cart",
-          "title": "按住推车把手，跟随电源箱移到窗口旁",
+          "title": "把电源箱推到窗口",
           "needs": [
             "register"
           ],
@@ -726,7 +726,7 @@
         {
           "id": "tag",
           "station": "fuel_panel",
-          "title": "查看已断开的对讲支路标签",
+          "title": "看清对讲机的接线",
           "needs": [
             "cart"
           ],
@@ -736,7 +736,7 @@
         {
           "id": "empty",
           "station": "fuel_window",
-          "title": "查看检修位里是否有人",
+          "title": "转头看三号检修位",
           "needs": [
             "cart"
           ],
@@ -746,7 +746,7 @@
         {
           "id": "isolate",
           "station": "fuel_gate",
-          "title": "从外侧拉下隔离栅",
+          "title": "拉下三号位的隔离栅",
           "needs": [
             "tag",
             "empty"
@@ -758,7 +758,7 @@
         {
           "id": "power",
           "station": "fuel_counter",
-          "title": "领取电源、测试器与备用固定带",
+          "title": "从窗口接过应急包",
           "needs": [
             "isolate"
           ],
@@ -768,7 +768,7 @@
         {
           "id": "charge",
           "station": "kitchen_charge",
-          "title": "将便携电源充满",
+          "title": "在备餐台给电源充电",
           "needs": [
             "power"
           ],

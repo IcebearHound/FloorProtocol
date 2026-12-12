@@ -137,6 +137,29 @@ func run():
 	fuel.cart.position=fuel.CART_END+Vector3(0,0,.5); primary.position=fuel.cart.position+Vector3(0,0,1.2)
 	fuel.inputs(1.0/60.0,{1:who}); Rules.hold_tick(campaign.model,1.0/60.0,{1:who})
 	check(not fuel.cart_arrived(f.world.fuel) and float(f.holds.cart.progress)<float(job.seconds),"unfinished physical fuel route cannot complete from elapsed time")
+	# Only the player layer blocks the descending grid. A real second body
+	# stands underneath while the operator holds the lever on its public side.
+	job=prepare("D2-03","isolate"); f=campaign.model.data.five_day
+	f.world.fuel={"cart":[fuel.cart.position.x,fuel.cart.position.y,fuel.cart.position.z],"cart_owner":0,"gate":0.0}
+	fuel.gate_query.shape=BoxShape3D.new(); fuel.gate_query.shape.size=Vector3(3.3,2.2,.12)
+	fuel.gate_query.collision_mask=2
+	primary.position=fuel.GATE_AT+Vector3(1.4,0,1.4); partner.position=fuel.GATE_AT
+	check(Rules.start_hold(campaign.model,"D2-03","isolate",claimant(job,1)).ok,"operator claims lever")
+	who=claimant(job,1); who.task="isolate"; who.held=true
+	await physics_frame
+	for i in 45:
+		fuel.inputs(.1,{1:who}); Rules.hold_tick(campaign.model,.1,{1:who})
+	var height=float(f.world.fuel.gate)
+	check(height>0 and height<.3 and f.world.fuel.obstructed,"grid stops above a teammate after more than a full cycle of input")
+	check(is_equal_approx(float(f.holds.isolate.progress),height*float(job.seconds)),"bar stays at the real clearance while blocked")
+	fuel.inputs(.1,{})
+	check(not f.holds.has("isolate") and float(f.world.fuel.gate)==height,"releasing the lever keeps the actual gate height")
+	partner.position=fuel.GATE_AT+Vector3(1.4,0,1.4); primary.position=Vector3.ZERO
+	await physics_frame
+	check(Rules.start_hold(campaign.model,"D2-03","isolate",claimant(job,2)).ok,"former obstruction can take over at the lever")
+	who=claimant(job,2); who.task="isolate"; who.held=true
+	fuel.inputs(.1,{2:who}); Rules.hold_tick(campaign.model,.1,{2:who})
+	check(not f.world.fuel.obstructed and is_equal_approx(float(f.world.fuel.gate),height+.1/3.),"gate resumes from retained height once clear")
 	print("INTERRUPTED_STORY_WORK ",checks," checks ",failures.size()," failures; injectable reach and physical collider fixtures only")
 	scene.queue_free(); await process_frame; await process_frame
 	quit(0 if failures.is_empty() else 1)

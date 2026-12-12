@@ -461,6 +461,10 @@ func _physics_process(delta):
 	var dir=transform.basis*Vector3(input.x,0,input.y)
 	var planar=Vector2(velocity.x,velocity.z)
 	var desired=Vector2(dir.x,dir.z)*speed
+	if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hold_event=="D2-03":
+		var follow=game.campaign.five_day.fuel.follow_grip(self,input)
+		if follow.is_finite():
+			desired=follow; run=false
 	var horizontal_velocity=steer(planar,desired,delta)
 	velocity.x=horizontal_velocity.x; velocity.z=horizontal_velocity.y
 	var skill_block=is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked()

@@ -1662,13 +1662,14 @@ func fuel_route():
 		if c.public.five_day.done.has(task): continue
 		if not await physical(task): return
 		if task in ["cart","tag"]: await capture_endpoint("fuel-"+task)
-	if not c.public.five_day.done.has("empty") and not await wait_actor("fuel_shadow","bypassed"): return
+	# The figure crosses only once a player looks out from the counter.
 	for task in ["empty","isolate","power","charge"]:
 		if c.public.five_day.done.has(task): continue
 		var physical_items=preload("res://scripts/campaign/physical_items.gd")
 		var before_pickup=physical_items.owned(c.public,p.peer_id).duplicate(true) if task=="power" else {}
 		if not await physical(task): return
 		await capture_endpoint("fuel-"+task)
+		if task=="empty" and not await wait_actor("fuel_shadow","bypassed"): return
 		if task=="power":
 			var owned_before=physical_items.owned(c.public,p.peer_id).duplicate(true)
 			var grants=physical_items.GRANTS["D2-03/power"]

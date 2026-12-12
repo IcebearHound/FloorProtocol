@@ -107,6 +107,8 @@ func hint(key: String) -> String:
 	for task in w.tasks_for(key):
 		var name=task_key(event,task)
 		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近并看清原封板 · 完整时无需维修"
+		if name=="D2-03/empty":
+			return "" if w.fuel.observing_empty(w.c.game.local_player.peer_id) else "转身看三号位"
 		if name=="D1-05/bag": return "用手电照清袋中物品"
 		if name=="D4-01/slit" and w.c.public.five_day.world.get("group_visit",{}).get("slit",false): return "观察缝已合上 · 可以松开 E，等来人沿路离开"
 		if spring_action(event,task): return "合实后自动落锁"

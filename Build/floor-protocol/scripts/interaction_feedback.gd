@@ -86,6 +86,8 @@ static func campaign(c,key: String) -> Dictionary:
 	var owns_hold=not held.is_empty() and int(held.get("actor",0))==id and not held.get("released",false)
 	var data=hold(str(task.id),str(task.title),float(task.get("seconds",1)),progress,accepted and owns_hold,"five_day")
 	data.event=str(f.event)
+	if f.event=="D2-03" and task.id in ["cart","isolate"]:
+		w.fuel.travel_feedback(data,p)
 	if fitting:
 		var work=f.world.reinforcement.doors[frame].get("work",{})
 		data.title=w.Rules.action_words(c.public,task)

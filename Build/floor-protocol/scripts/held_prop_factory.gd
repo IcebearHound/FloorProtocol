@@ -47,7 +47,7 @@ static func create(key: String,library) -> Node3D:
 			# Exact imported side-window geometry and the actual world glass shader.
 			var glass=ShaderMaterial.new(); glass.shader=preload("res://shaders/house_window.gdshader")
 			model.get_node("OriginalSideWindowPane").material_override=glass
-		var bounds=library.bounds(model); var factor=(.24 if key=="strap" else .32)/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
+		var bounds=library.bounds(model); var factor=(.24 if key=="strap" else .26 if key=="portable_power" else .32)/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
 		model.scale*=factor; model.position=-bounds.get_center()*factor; return holder
 	if key=="phone":
 		var body=Node3D.new(); body.scale=Vector3.ONE*.028; holder.add_child(body)

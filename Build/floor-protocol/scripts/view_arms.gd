@@ -108,6 +108,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if player.get_viewport().get_camera_3d()!=player.camera: conceal(); return
 	var chapter=player.game.campaign
 	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible: conceal(); return
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D2-03" and chapter.five_day.local_hold in ["cart","isolate"] and Input.is_physical_key_pressed(KEY_E) and chapter.five_day.hold_attempt.get("live",false):
+		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,player.peer_id): conceal(); return
 	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="well_bypass" and preload("res://scripts/campaign/five_day_well_repair.gd").carrying(chapter.public,player.peer_id): conceal(); return
 	if is_instance_valid(chapter) and is_instance_valid(chapter.handbook.phone.camera_app) and chapter.handbook.phone.camera_app.live: conceal(); return
@@ -153,6 +155,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
 			model.transform=ration_pose(key,float(meal.time),shift+lower)
 		if key=="pizza": model.rotation=Vector3(-.55,PI,.08)
+		if key=="portable_power" and model.visible:
+			var face=model.get_child(0)
+			if is_instance_valid(chapter) and chapter.active:
+				preload("res://scripts/campaign/five_day_charge_panel.gd").readout(face,chapter.public)
+			var basis=Basis.from_euler(Vector3(.14,-.03,-.075))*Basis(Vector3.UP,PI)
+			model.transform=Transform3D(basis,Vector3(.303,-.198,-.71)+shift+lower)
 		if key=="dirty_sheet" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.26,-.18,-.09)),Vector3(.205,-.164,-.51)+shift+lower+Vector3(-.035,.023,-.093)*reach)
 		if key=="repair_stock" and model.visible:
@@ -202,7 +210,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 func bind_sleeve(equipment):
 	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
 	var key=equipment.current_item
-	if key not in ["flashlight","repair_stock","dirty_sheet"] or not equipment.items.has(key): return
+	if key not in ["flashlight","repair_stock","dirty_sheet","portable_power"] or not equipment.items.has(key): return
 	var item=equipment.items[key]
 	var shown=player.held_light if key=="flashlight" else item_models.get(key)
 	if not is_instance_valid(shown) or not shown.visible or not item.visible: return
