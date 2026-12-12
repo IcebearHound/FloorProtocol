@@ -122,15 +122,26 @@ func route():
 		if not check(desk().track.is_empty() and not desk().voice.player.playing,"R stops playback"): return
 	elif start=="D1-05":
 		var callback=desk().selected
-		if not check(ix.rows[callback].reel.ids.size()>5 and ix.rows[callback].source=="社区值班员" and ix.rows[callback].reel.kind=="回拨","callback grouped separately from incoming"): return
+		var first=ix.rows[callback]
+		var fresh=first.source=="你"
+		if not check(first.reel.ids.size()>5 and first.reel.kind=="回拨" and (fresh or first.source=="社区值班员"),"callback grouped separately from incoming"): return
 		if not await tap("NextLine"): return
-		if not check(ix.rows[desk().selected].source=="你","the player's answer belongs to this call"): return
-		await push(KEY_RIGHT)
-		if not check(c.public.five_day.world.community_call.incident in find_control("Words").text,"actual incident recoverable with arrow keys"): return
+		if not fresh:
+			if not check(ix.rows[desk().selected].source=="你","the player's answer belongs to this call"): return
+			await push(KEY_RIGHT)
+		if not check(ix.rows[desk().selected].source=="社区值班员" and c.public.five_day.world.community_call.incident in find_control("Words").text,"actual incident reported by the desk"): return
 		await push(KEY_Q)
 		if not check(desk().fixed!=desk().selected and ix.rows[desk().selected].reel.kind=="来电","compare original incoming with callback"): return
 		await push(KEY_LEFT)
 		if not check(c.public.five_day.world.community_call.incident in find_control("CurrentRecord").find_child("Words",true,false).text,"both calls read the same incident"): return
+		if fresh:
+			for side in ["LeftPlay","RightPlay"]:
+				if not await tap(side): return
+				for frame in 120:
+					if desk().voice and desk().voice.player.playing: break
+					await process_frame
+				var player=desk().voice.player
+				if not check(player.playing and player.stream is AudioStreamPlaylist and player.stream.stream_count==4 and desk().voice_key.name==side,"replay actual four digits on "+side): return
 		await capture_endpoint("two")
 	if not desk().fixed.is_empty(): await push(KEY_Q)
 	if not await tap("HistorySwitch"): return

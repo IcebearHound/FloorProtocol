@@ -12,6 +12,7 @@ func line_ready() -> bool:
 func converse(phase: String) -> bool:
 	var last=-1
 	var official=false
+	var revealed=false
 	for frame in 10800:
 		var call=c.public.five_day.world.community_call
 		if call.phase!=phase: break
@@ -22,15 +23,34 @@ func converse(phase: String) -> bool:
 		var stamp=str(call.incident)
 		if not check(is_instance_valid(face()) and face().mine and not face().button.visible,"no second answer action while speaking: "+str(last)): return false
 		if not check(row.get("call_leg","")==phase,"logged line has the actual call direction"): return false
+		if row.voice_source=="phone":
+			var nameplate="陌生男声" if phase=="incoming" else "社区值班员"
+			if not check(c.actions.textbox.speaker.text==nameplate,"caption identifies only the source we called: "+nameplate): return false
+			var voice=c.dialogue_audio.current_voice
+			for i in 60:
+				if is_instance_valid(voice) and voice.player.playing: break
+				await step()
+			if not check(is_instance_valid(voice) and not voice.positional and voice.player.playing,"actual receiver plays "+row.text): return false
+		if "城西" in row.text:
+			if not check(phase=="callback" and official,"only the known number places the neighbour across town after readback"): return false
+			revealed=true
 		if stamp in row.text:
 			official=true
+			var voice=c.dialogue_audio.current_voice
+			if not check(voice.player.stream is AudioStreamPlaylist and voice.player.stream.stream_count==4,"all four actual numbers play"): return false
+			var head=[]
+			for i in 115:
+				if face().lit>0 and face().lit not in head: head.append(face().lit)
+				if head.size()>=3: break
+				await step()
+			if not check(head==[1,2,3] and face().digits==stamp.right(4),"live digits progress with playback, in order: "+str(head)): return false
 			if phase=="incoming" and not check(face().incident.is_empty(),"no reference is shown ahead of the caller"): return false
 			if phase=="callback" and not check(face().incident==stamp,"the original number reads back the same incident"): return false
 		key(KEY_SPACE); key(KEY_SPACE,false); await step(3)
 		if not check(not c.actions.textbox.reveal and int(c.public.five_day.world.community_call.dialogue)==last,"Space reveals only the live line, not the next one"): return false
 		if stamp in row.text: await capture_endpoint(phase+"-number")
 		key(KEY_BACKSPACE); key(KEY_BACKSPACE,false); await step(9)
-	return check(official and c.public.five_day.done.has(phase),"the entire "+phase+" conversation was delivered")
+	return check(official and revealed==(phase=="callback") and c.public.five_day.done.has(phase),"the entire "+phase+" conversation was delivered")
 
 func route():
 	if not check(current_endpoint()=="D1-04" and c.public.five_day.done.is_empty(),"undecided D1-04 telephone checkpoint"): return

@@ -374,7 +374,8 @@ func transcript(entry: Dictionary):
 	else: restore_community_call_caption_layer()
 	restore_invitation_call_caption_layout()
 	textbox.choices.set_options([]); textbox.details("","")
-	textbox.present(str(entry.speaker),str(entry.text),str(entry.id)); textbox.show()
+	var unknown=entry.get("call_leg","")=="incoming" and entry.get("voice_source","")=="phone"
+	textbox.present("陌生男声" if unknown else str(entry.speaker),str(entry.text),str(entry.id)); textbox.show()
 	transcript_until=Time.get_ticks_msec()+maxi(6500,str(entry.text).length()*85)
 	if receipt_caption: layout_receipt_caption()
 

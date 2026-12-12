@@ -5,17 +5,17 @@ const WORKER="five_repair_worker"
 const CABINET="cabinet_housea_side"
 const Pace=preload("res://scripts/dialogue/dialogue_pace.gd")
 const SECONDS=41.0
-const WORK_LINES=[
-	[0.0,false,"一〇一昨晚那事，你听说没？"],
-	[3.2,true,"什么事？"],
-	[5.0,false,"有人找张阿姨，说抄表。大晚上的。她没敢开，打电话把我叫下去了。"],
-	[12.0,true,"你见着了？"],
-	[14.0,false,"没。我下去楼道都空了。她还隔着门问是不是我，喊了两遍才肯开。"],
-	[21.0,true,"是网上说的那种伪人？"],
-	[24.0,false,"不知道。她说问那人几句，也不答，就一个劲儿叫她开门。"],
-	[31.0,false,"没约人来，就打电话问问物业。敲门就开，那哪行。"],
-	[36.0,false,"接头卡好了。你打开设置，看一下家里的 Wi-Fi。"]
-]
+# The save clock runs from 0 to 41. Keep the original cue IDs so a save
+# halfway through the old conversation resumes without repeating a clue.
+const TAKE_SECONDS=15.0
+const FINISHED_CUE=9
+const REQUEST="扣子断了，卡不住了。换个头就行。钳子递我一下。"
+const WORK_LINES={
+	2:[1.0,false,"楼下那位阿姨说，昨晚有人来抄表。她没敢开门。"],
+	3:[5.8,true,"你看清那人了吗？"],
+	4:[9.1,false,"我赶下去时，楼道已经空了。"],
+	8:[12.5,false,"接头卡好了。"]
+}
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -41,7 +41,7 @@ func initialize():
 	# Old interpolation progress cannot substitute for actual tool custody.
 	f.holds.erase("pliers")
 	var s=f.world.repair_tool
-	if not s.has("work_line"): s.work_line=WORK_LINES.size() if s.mode=="finished" else 0
+	if not s.has("work_line"): s.work_line=FINISHED_CUE if s.mode=="finished" else 0
 
 func state() -> Dictionary: return w.c.model.data.five_day.world.get("repair_tool",{})
 static func carrying(view: Dictionary,id: int) -> bool:
@@ -82,11 +82,12 @@ func handoff(id: int):
 	s.mode="repairing"; s.holder=0; s.token=""; s.elapsed=0.0; s.work_line=0; s.operator=id; s.operator_token=c.member_tokens.get(id,"")
 	var toward=c.targets.five_router.global_position-actor.global_position
 	actor.rotation.y=atan2(toward.x,toward.z)
-	actor.play_action("tool",3.0); work_played=true; work_dialogue(s,actor); w.commit()
+	actor.play_action("tool",3.0); work_played=true; w.commit()
 
 func work_dialogue(s: Dictionary,actor):
 	var c=w.c; var index=int(s.get("work_line",0))
-	if index>=WORK_LINES.size() or float(s.elapsed)<float(WORK_LINES[index][0]): return
+	while index<FINISHED_CUE and not WORK_LINES.has(index): index+=1
+	if index>=FINISHED_CUE or float(s.elapsed)*TAKE_SECONDS/SECONDS<float(WORK_LINES[index][0]): return
 	var line=WORK_LINES[index]; s.work_line=index+1
 	var id=int(s.operator); var player=c.game.players.get(id)
 	if line[1]:
@@ -96,8 +97,8 @@ func work_dialogue(s: Dictionary,actor):
 		c.model.record_dialogue("你",str(line[2]),id,WORKER,"player",str(id))
 	else:
 		c.model.record_dialogue("周师傅",str(line[2]),0,WORKER,"actor","repair")
-		if index<7: actor.play_action("tool",3.0)
-		elif index==8: c.game.sound.spatial("switch",c.targets.five_router.global_position,-28)
+		if index!=8: actor.play_action("tool",3.0)
+		else: c.game.sound.spatial("switch",c.targets.five_router.global_position,-28)
 	w.commit()
 
 func guard(task: String) -> String:
@@ -115,7 +116,7 @@ func tick(delta: float):
 	if c.model.data.five_day.event!="D1-01": return
 	if not s.get("requested",false) and c.model.data.five_day.world.actors.get("repair",{}).get("phase","")=="repairing" and not c.game.players.is_empty():
 		s.requested=true
-		c.model.record_dialogue("周师傅","扣子断了，卡不住了。换个头就行。钳子递我一下。",0,WORKER,"actor","repair")
+		c.model.record_dialogue("周师傅",REQUEST,0,WORKER,"actor","repair")
 		w.commit()
 	if s.mode=="held":
 		var p=c.game.players.get(int(s.holder))
@@ -128,7 +129,7 @@ func tick(delta: float):
 	if not work_played:
 		actor.play_action("tool",3.0); work_played=true
 	# Keep the saved 0..41 work clock compatible; only wall-clock tempo changes.
-	s.elapsed=minf(SECONDS,float(s.elapsed)+clampf(delta,0,.25)*Pace.SPEECH_RATE)
+	s.elapsed=minf(SECONDS,float(s.elapsed)+clampf(delta,0,.25)*Pace.SPEECH_RATE*SECONDS/TAKE_SECONDS)
 	work_dialogue(s,actor)
 	if s.elapsed<SECONDS: return
 	var id=int(s.operator)
@@ -141,7 +142,7 @@ func hint(key: String) -> String:
 	if key==TOOL: return "[ E ] 电线钳放入背包"
 	if key==WORKER:
 		var s=w.c.public.five_day.world.get("repair_tool",{})
-		if s.get("mode","")=="finished": return "接头已修好 · 手机 TAB → 设置 → 网络与连接 → House Wi-Fi"
+		if s.get("mode","")=="finished": return "接头接通了  ·  Tab  试试家里的 Wi-Fi"
 		if s.get("mode","")=="repairing":
 			var rig=w.c.wardrobe.cabinets.rig(CABINET)
 			return "维修暂停，请打开弱电柜" if is_instance_valid(rig) and rig.opening<.92 else "周师傅正在更换接头"
@@ -173,5 +174,5 @@ static func valid(s) -> bool:
 		if not s.get(key) is String or str(s[key]).length() not in [0,64]: return false
 	if s.has("work_line"):
 		var line=s.work_line
-		if not (line is int or line is float) or not is_finite(float(line)) or line!=floor(float(line)) or line<0 or line>WORK_LINES.size(): return false
+		if not (line is int or line is float) or not is_finite(float(line)) or line!=floor(float(line)) or line<0 or line>FINISHED_CUE: return false
 	return (s.get("operator") is int or s.get("operator") is float) and int(s.operator)>=0 and s.get("requested",false) is bool

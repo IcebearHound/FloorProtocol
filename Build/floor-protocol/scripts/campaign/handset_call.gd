@@ -3,6 +3,7 @@ extends Control
 ## writes story state. A real conversation or callback still owns every fact.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Portrait=preload("res://scripts/campaign/person_portrait.gd")
+const Speech=preload("res://scripts/dialogue/story_speech_sequence.gd")
 const Call=preload("res://scripts/campaign/five_day_community_call.gd")
 const MINT=Color("97ddc3")
 const AMBER=Color("ffbc85")
@@ -39,6 +40,8 @@ var verb=""
 var signal_time=0.
 var ticker=0.
 var speaking=0
+var digits=""
+var lit=0
 
 func setup(handset,entry: String,task: Dictionary,expanded: bool):
 	phone=handset; key=entry; full=expanded
@@ -124,12 +127,44 @@ func _process(delta: float):
 	ticker+=delta
 	if ticker<.05: return
 	signal_time=Time.get_ticks_msec()*.001; ticker=0
-	speaking=0
+	speaking=0; digits=""; lit=0
 	if live and mine:
-		var row=phone.c.dialogue_audio.current
+		var audio=phone.c.dialogue_audio
+		var row=audio.current
 		if Call.caption_allowed(phone.c,row):
 			speaking=1 if row.get("voice_source","")=="phone" else -1
+			if full and speaking>0:
+				digits=Speech.incident_digits(row.speaker,row.text)
+				if not digits.is_empty(): lit=read_head(audio.current_voice)
 	queue_redraw()
+
+# Follow the actual playlist, including repeated digits and asynchronous
+# loads. A missing clip still leaves the whole reference readable.
+func read_head(voice) -> int:
+	if not is_instance_valid(voice) or not voice.active: return 4
+	var player=voice.player
+	if not player.playing or not player.stream is AudioStreamPlaylist: return 0
+	var elapsed=player.get_playback_position()
+	for i in 4:
+		elapsed-=player.stream.get_list_stream(i).get_length()
+		if elapsed<0: return i+1
+	return 4
+
+func readout():
+	var left=size.x*.5-120.
+	var comparison=not incident.is_empty()
+	var tint=MINT if comparison else AMBER
+	if not comparison: line(Vector2(0,345),"受理号     HY-D1",19,DIM,size.x)
+	for i in 4:
+		var slot=Rect2(left+i*62,370,54,66)
+		var on=i<lit
+		var cursor=i==lit-1
+		capsule(slot,7,Color(tint,.17 if cursor else .06),Color(tint,.75 if cursor else .17))
+		if on: line(slot.position+Vector2(0,46),digits[i],35,tint,slot.size.x)
+		else: draw_line(slot.position+Vector2(20,34),slot.position+Vector2(34,34),Color(tint,.42),2)
+		if comparison and on and incident.right(4)[i]==digits[i]:
+			draw_line(slot.position+Vector2(9,64),slot.position+Vector2(45,64),MINT,3)
+	line(Vector2(0,474),"原号码复述" if comparison else "来电报号",17,tint,size.x)
 
 func line(at: Vector2,s: String,px: int,ink: Color,width: float,alignment=HORIZONTAL_ALIGNMENT_CENTER):
 	draw_string(Ink.BODY,at,s,alignment,width,px,ink)
@@ -175,6 +210,8 @@ func _draw():
 			var stamp="受理号    "+incident
 			line(Vector2(0,345),stamp,21,AMBER,size.x)
 		if not button.visible:
+			if not digits.is_empty():
+				readout(); return
 			waveform(Vector2(at.x,400))
 			if speaking: line(Vector2(0,465),"对方" if speaking>0 else "你",17,MINT if speaking>0 else AMBER,size.x)
 			return

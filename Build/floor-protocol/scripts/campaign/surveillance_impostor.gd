@@ -35,7 +35,16 @@ func setup(visitor,view_camera: Camera3D):
 	face=Node3D.new(); attachment.add_child(face); face.basis=head_basis.inverse()
 	smile_material=skin(Color("271a18"))
 	teeth_material=ShaderMaterial.new(); var tooth_shader=Shader.new()
-	tooth_shader.code="shader_type spatial; render_mode cull_disabled; void fragment(){ float seam=step(0.43,abs(fract(UV.x*11.0)-0.5)); ALBEDO=mix(vec3(0.72,0.69,0.61),vec3(0.18,0.13,0.10),seam*0.7); ROUGHNESS=1.0; }"
+	tooth_shader.code="""shader_type spatial;
+	render_mode cull_disabled;
+	void fragment() {
+		float tooth=UV.x*13.0+0.07*sin(UV.x*31.0);
+		float seam=smoothstep(0.43,0.5,abs(fract(tooth)-0.5));
+		float edge=smoothstep(0.08,0.38,abs(UV.x-0.5));
+		float enamel=(1.0-0.72*seam)*(1.0-edge*0.84)*(1.0-0.45*UV.y);
+		ALBEDO=mix(vec3(0.075,0.05,0.045),vec3(0.69,0.65,0.58),enamel);
+		ROUGHNESS=0.74;
+	}"""
 	teeth_material.shader=tooth_shader
 	smile=MeshInstance3D.new(); smile.name="StretchedSmile"; face.add_child(smile); smile.material_override=smile_material
 	teeth=MeshInstance3D.new(); teeth.name="SmileTeeth"; face.add_child(teeth); teeth.material_override=teeth_material
@@ -70,11 +79,11 @@ func ribbon(width: float,height: float,teeth_only: bool=false) -> ArrayMesh:
 	var vertices=PackedVector3Array(); var normals=PackedVector3Array(); var uv=PackedVector2Array(); var indices=PackedInt32Array()
 	for i in 33:
 		var u=float(i)/32*2-1; var x=u*width; var arc=u*u
-		var center=.015+.018*arc; var gap=height*(1-arc)
+		var center=.016+.011*arc+.0025*u+.0006*sin(u*9.); var gap=height*(1-arc)
 		var top=center+gap*.42; var bottom=center-gap*.58
-		if teeth_only: bottom=top-gap*.36
+		if teeth_only: bottom=top-gap*(.46+.068*sin(i*2.4))
 		# Wrap around the face instead of a flat billboard floating in front of it.
-		var depth=.126-3.5*x*x+(0.001 if teeth_only else 0.0)
+		var depth=.116-4.8*x*x+(0.001 if teeth_only else 0.0)
 		vertices.append(Vector3(x,top,depth)); vertices.append(Vector3(x,bottom,depth))
 		normals.append(Vector3(7*x,0,1).normalized()); normals.append(Vector3(7*x,0,1).normalized()); uv.append(Vector2(float(i)/32,0)); uv.append(Vector2(float(i)/32,1))
 		if i<32:
@@ -86,8 +95,8 @@ func expression(amount: float):
 	if is_equal_approx(smile_amount,amount): return
 	smile_amount=amount; face.visible=amount>.01
 	if not face.visible: return
-	smile.mesh=ribbon(lerpf(.028,.069,amount),lerpf(.005,.029,amount))
-	teeth.mesh=ribbon(lerpf(.028,.069,amount),lerpf(.005,.029,amount),true)
+	smile.mesh=ribbon(lerpf(.026,.046,amount),lerpf(.004,.012,amount))
+	teeth.mesh=ribbon(lerpf(.026,.046,amount),lerpf(.004,.012,amount),true)
 
 func face_target() -> Vector3:
 	return actor.global_transform*(head_origin+Vector3(0,.09,.09))
@@ -97,7 +106,7 @@ func closeup_transform() -> Transform3D:
 	var forward=(camera.global_basis.z+camera.global_basis.y*.19).normalized()
 	var right=Vector3.UP.cross(forward).normalized(); var up=forward.cross(right).normalized()
 	var basis=Basis(right,up,forward)
-	var face_position=camera.to_global(Vector3(.0,-.035,-.22))
+	var face_position=camera.to_global(Vector3(-.041,.048,-.219))
 	return Transform3D(basis,face_position-basis*(head_origin+Vector3(0,.09,.09)))
 
 func pose(seconds: float,empty: bool=false):

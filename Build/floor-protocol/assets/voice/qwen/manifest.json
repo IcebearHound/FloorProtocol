@@ -2,6 +2,126 @@
   "version": 1,
   "model": "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
   "lines": {
+    "5a8c238ef3a3f87967caa69dcbb8bf9afdd44ad25700d04c9990ccdbb9b85c42": {
+      "file": "d1-duty-pickup.wav",
+      "name": "社区值班员",
+      "speaker": "Dylan",
+      "sample_rate": 24000,
+      "seconds": 5.58,
+      "source": "original 0bd6e94 / 0.00-5.48 s",
+      "speech_text": "喂，那位阿姨让你帮忙拿快递，是吧？我是社区值班的。",
+      "text": "喂，那位阿姨让你帮忙拿快递，是吧？我是社区值班的。"
+    },
+    "704b9324ba7204a0ad2be699442df2d184762e0d1ceac56ee910541c496b662f": {
+      "file": "d1-duty-hurt.wav",
+      "name": "社区值班员",
+      "speaker": "Dylan",
+      "sample_rate": 24000,
+      "seconds": 2.68,
+      "source": "original 0bd6e94 / 5.73-8.31 s",
+      "speech_text": "家里人都在吧？有没有伤着？",
+      "text": "家里人都在吧？有没有伤着？"
+    },
+    "4dc9783d3d2ff52e7054bc7533912c810e8878d97f454c57952e8eb5fedbac21": {
+      "file": "d1-duty-dial.wav",
+      "name": "社区值班员",
+      "speaker": "Dylan",
+      "sample_rate": 24000,
+      "seconds": 4.22,
+      "source": "original 0bd6e94 / 8.76-12.88 s",
+      "speech_text": "你用原来存的那个号，挂了打过来，今天我值班。",
+      "text": "你用原来存的那个号，挂了打过来，今天我值班。"
+    },
+    "a60ed0546e747e3f04b162497be01b8db914f879b8523c07845a4eded7af3373": {
+      "file": "d1-duty-west.wav",
+      "name": "社区值班员",
+      "speaker": "Dylan",
+      "sample_rate": 24000,
+      "seconds": 1.86,
+      "source": "original d3b88e0 / 0.00-1.76 s",
+      "speech_text": "那位阿姨还在城西。",
+      "text": "那位阿姨还在城西。"
+    },
+    "d23a86fc9ecb653c24893bb157273175d72ea4f7c3dd320ee2830b1e178df636": {
+      "file": "d1-duty-register.wav",
+      "name": "社区值班员",
+      "speaker": "Dylan",
+      "sample_rate": 24000,
+      "seconds": 4.27,
+      "source": "original d3b88e0 / 2.07-6.24 s",
+      "speech_text": "那边有她的登记，我刚跟她通完电话，人没回来。",
+      "text": "那边有她的登记，我刚跟她通完电话，人没回来。"
+    },
+    "b7bcb9f95cc18f672c7a949b07a03466b39e4401a48f653074a89a4c921a7f69": {
+      "file": "d1-duty-cameras.wav",
+      "name": "社区值班员",
+      "speaker": "Dylan",
+      "sample_rate": 24000,
+      "seconds": 5.16,
+      "source": "original d3b88e0 / 6.38-8.57 s, 9.13-12.00 s",
+      "speech_text": "没有摄像头的话装两个吧。一个照门口，一个照侧边窗。",
+      "text": "没有摄像头的话装两个吧。一个照门口，一个照侧边窗。"
+    },
+    "a4c838dd2096cedadef0a70dce00d258c5c05502ec2956ab7355e2fafb9b51f0": {
+      "file": "d1-duty-angles.wav",
+      "name": "社区值班员",
+      "speaker": "Dylan",
+      "sample_rate": 24000,
+      "seconds": 2.97,
+      "source": "original d3b88e0 / 9.13-12.00 s",
+      "speech_text": "一个照门口，一个照侧边窗。",
+      "text": "一个照门口，一个照侧边窗。"
+    },
+    "9ee6a07dfea18ff7a83c33f5db85bc362ec2d3d1f6e5031c162b2f2e9b5a4fc7": {
+      "file": "d1-zhou-pliers.wav",
+      "name": "周师傅",
+      "speaker": "Uncle_Fu",
+      "sample_rate": 24000,
+      "seconds": 5.87,
+      "source": "original 9b7319f / 0.00-5.77 s",
+      "speech_text": "扣子断了，卡不住了。换个头就行。钳子递我一下。",
+      "text": "扣子断了，卡不住了。换个头就行。钳子递我一下。"
+    },
+    "4e4b3d92e4b5cbe5612c177c3069d91624f9769935f27573d022ebb20eda3856": {
+      "file": "d1-zhou-meter.wav",
+      "name": "周师傅",
+      "speaker": "Uncle_Fu",
+      "sample_rate": 24000,
+      "seconds": 4.49,
+      "source": "original 9b7319f / 5.84-10.23 s",
+      "speech_text": "楼下那位阿姨说，昨晚有人来抄表。她没敢开门。",
+      "text": "楼下那位阿姨说，昨晚有人来抄表。她没敢开门。"
+    },
+    "4cd67f4254804da15eb8b6bb9233e55ec8f799ad7875f04abc6d21b0a51625fa": {
+      "file": "d1-zhou-empty.wav",
+      "name": "周师傅",
+      "speaker": "Uncle_Fu",
+      "sample_rate": 24000,
+      "seconds": 2.79,
+      "source": "original 9b7319f / 10.51-13.20 s",
+      "speech_text": "我赶下去时，楼道已经空了。",
+      "text": "我赶下去时，楼道已经空了。"
+    },
+    "37998e99650b219fb81364c2d39fceeffe4a22d36cffbaccdbb3e1db1c256717": {
+      "file": "d1-zhou-fixed.wav",
+      "name": "周师傅",
+      "speaker": "Uncle_Fu",
+      "sample_rate": 24000,
+      "seconds": 1.67,
+      "source": "original ebb5c90 / 0.00-1.57 s",
+      "speech_text": "接头卡好了。",
+      "text": "接头卡好了。"
+    },
+    "4ebed6bfb466f9e72c215eb75f1da4bea5f8b9cb3b44dccdb6d4900088159252": {
+      "file": "d1-zhou-bye.wav",
+      "name": "周师傅",
+      "speaker": "Uncle_Fu",
+      "sample_rate": 24000,
+      "seconds": 2.21,
+      "source": "original ebb5c90 / 3.41-5.52 s",
+      "speech_text": "行了。有事再找我。",
+      "text": "行了。有事再找我。"
+    },
     "8954eeff72347674b45b810aa737ea619c598ca17f8f0d77c0a58d9447286990": {
       "file": "clinic-isolation-close.wav",
       "name": "林护士",

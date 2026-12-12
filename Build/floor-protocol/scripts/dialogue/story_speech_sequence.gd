@@ -2,6 +2,9 @@ extends RefCounted
 ## Fixed utterance pieces around the actual four-digit per-campaign identifier.
 ## A complete match is required; unrelated numbers/text never borrow a clip.
 const DIGITS="零一二三四五六七八九"
+const INCIDENT="受理号  HY-D1-"
+# Both parts are played by Dylan. The station take has a clearly spoken 八.
+const NUMBER_VOICE="快递站 · 原号码"
 const RULES={
 	"repair_slip":{"speaker":"周师傅","prefix":"看得清吗？底下，","suffix":"。你要打电话问，就问，我等着。"},
 	"repair_callback":{"speaker":"物业值班员 · 原号码","prefix":"今天有这张维修单，尾号","suffix":"，周师傅上门检查 House 网络。"},
@@ -23,7 +26,29 @@ static func export_lines() -> Array:
 		lines.append({"speaker":rule.speaker,"text":str(rule.suffix).strip_edges()})
 		for digit in DIGITS: lines.append({"speaker":rule.speaker,"text":digit})
 	return lines
+static func incident_digits(speaker: String,text: String) -> String:
+	if speaker!="社区值班员" or not text.begins_with(INCIDENT): return ""
+	var number=text.trim_prefix(INCIDENT)
+	if number.length()!=4: return ""
+	for ch in number:
+		if ch not in "0123456789": return ""
+	return number
+
+static func assemble(catalog: Dictionary,speaker: String,text: String,voice: String,parts: Array) -> Dictionary:
+	var files=[]; var seconds=0.0
+	for part in parts:
+		var clip=catalog.get("lines",{}).get((voice+"\n"+str(part)).sha256_text(),{})
+		var file=str(clip.get("file",""))
+		if file.is_empty() or file.get_file()!=file: return {}
+		files.append(file); seconds+=float(clip.get("seconds",0))
+	return {"files":files,"seconds":seconds,"text":text,"name":speaker}
+
 static func compose(catalog: Dictionary,speaker: String,text: String) -> Dictionary:
+	var incident=incident_digits(speaker,text)
+	if not incident.is_empty():
+		var digits=[]
+		for ch in incident: digits.append(DIGITS[int(ch)])
+		return assemble(catalog,speaker,text,NUMBER_VOICE,digits)
 	for rule in RULES.values():
 		if speaker!=rule.speaker or not text.begins_with(rule.prefix) or not text.ends_with(rule.suffix): continue
 		var number=text.substr(str(rule.prefix).length(),text.length()-str(rule.prefix).length()-str(rule.suffix).length())
@@ -33,11 +58,5 @@ static func compose(catalog: Dictionary,speaker: String,text: String) -> Diction
 			if character not in "0123456789": return {}
 			parts.append(DIGITS[int(character)])
 		parts.append(str(rule.suffix).strip_edges())
-		var files=[]; var seconds=0.0
-		for part in parts:
-			var clip=catalog.get("lines",{}).get((speaker+"\n"+str(part)).sha256_text(),{})
-			var file=str(clip.get("file",""))
-			if file.is_empty() or file.get_file()!=file: return {}
-			files.append(file); seconds+=float(clip.get("seconds",0))
-		return {"files":files,"seconds":seconds,"text":text,"name":speaker}
+		return assemble(catalog,speaker,text,speaker,parts)
 	return {}

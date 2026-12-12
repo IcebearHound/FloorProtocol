@@ -2,6 +2,7 @@ extends RefCounted
 ## Replicated transcripts drive one positional voice per speaker on every peer.
 ## VN presentation stays silent so it cannot duplicate the world voice.
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
+const Repair=preload("res://scripts/campaign/five_day_repair_tool.gd")
 const Actor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const Origin=preload("res://scripts/campaign/five_day_speech_origin.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
@@ -64,7 +65,19 @@ func interrupt_presentation():
 		box.hide(); c.actions.transcript_until=0
 	current={}; current_voice=null; caption_until=0
 
+func door_speech(row: Dictionary) -> bool:
+	return row.get("station","")=="visitor" and row.get("source_key","")=="repair"
+
 func enqueue(entry: Dictionary):
+	# The next question at the door or a lifted receiver cuts off Zhou's
+	# previous answer. Don't play it in the house after he's already inside.
+	if door_speech(entry) or entry.get("speaker","")=="物业值班员 · 原号码":
+		pending=pending.filter(func(row): return not door_speech(row))
+		if door_speech(current): interrupt_presentation()
+	# Once he has the tool, catch up to the first frame of his story.
+	if entry.get("station","")==Repair.WORKER and entry.text==Repair.WORK_LINES[2][2]:
+		pending=pending.filter(func(row): return row.get("text","")!=Repair.REQUEST)
+		if current.get("text","")==Repair.REQUEST: interrupt_presentation()
 	# Lifting the earpiece cuts off the imitation's old sales pitch. The
 	# invitation remains in the log; don't play it over or after the real aunt.
 	if entry.get("voice_source","")=="phone" and entry.get("station","")=="phone" and c.public.get("five_day",{}).get("event","")=="D1-02":

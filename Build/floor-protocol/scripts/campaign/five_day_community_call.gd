@@ -61,66 +61,61 @@ func reply(text: String) -> Array: return ["你",text,"player"]
 
 func door_report() -> String:
 	var f=w.c.model.data.five_day; var pane=f.world.get("window",{})
-	var plural=w.c.game.players.size()>1
 	if f.branches.get("door","")=="open":
-		return "开了。她进来就扑过来。我们从另一边绕出去，再关门把她隔在外面。" if plural else "开了。她进来就扑过来。我从另一边绕出去，再关门把她隔在外面。"
-	if pane.get("broken",false): return "没开。她砸了侧窗。"+("我已经用板封住了。" if pane.get("boarded",false) else "窗户还没封好。")
-	return "没开，一直关着。"
+		var person="我们" if w.c.game.players.size()>1 else "我"
+		return "是。她一进门就扑过来，"+person+"绕出去才把她关在外面。"
+	if pane.get("broken",false):
+		return "是。刚才没给她开门，她就砸了侧窗。"+("我拿板封住了。" if pane.get("boarded",false) else "还没封住。")
+	return "是。刚才她来敲门，我没开。"
 
 func people_report(id: int,s: Dictionary) -> String:
 	var c=w.c; var token=str(c.member_tokens.get(id,"")); var p=c.game.players.get(id)
 	var all_home=c.game.players.values().all(func(member): return is_instance_valid(member) and c.residential_space.inside_home(c,member.global_position))
-	var answer="我在家。" if c.game.players.size()==1 else "人都回屋了。" if all_home else "还有人在外面，我先跟他确认。"
-	if s.hits.get(token,false): answer+="我被她打中了，现在还能应答。"
-	elif not s.hits.is_empty(): answer+="刚才有人被她打中了，我这边还在确认他的情况。"
-	elif is_instance_valid(p) and p.health<p.max_health(): answer+="我有点不舒服，还能应答。"
-	else: answer+="我这里没发现受伤。"
+	var answer=("我在家。" if all_home else "我还在外面。") if c.game.players.size()==1 else ("人都回屋了。" if all_home else "还有人在外面。")
+	if s.hits.get(token,false): answer+="她打中了我。"
+	elif not s.hits.is_empty(): answer+="有人被她打中了，我得去看看。"
+	elif is_instance_valid(p) and p.health<p.max_health(): answer+="我有点不舒服。"
+	else: answer+="我没受伤。"
 	return answer
 
+# Pre-direction saves use these opening lines to separate their recordings.
 const INCOMING_OPEN="喂，张阿姨让你帮忙拿快递，是吧？我是社区值班的。"
 const CALLBACK_OPEN="社区值守台，你好。"
 
+func receipt(s: Dictionary) -> Array:
+	return npc("受理号  "+s.incident)
+
 func incoming_lines(id: int,s: Dictionary) -> Array:
 	return [
-		npc(INCOMING_OPEN),
-		reply("刚才有人来过，跟她长得一样。"),
-		npc("开门没有？"),reply(door_report()),
+		npc("喂，那位阿姨让你帮忙拿快递，是吧？我是社区值班的。"),
+		reply(door_report()),
 		npc("家里人都在吧？有没有伤着？"),reply(people_report(id,s)),
-		npc("张阿姨还在城西。那边有她的登记，我刚跟她通完电话，人没回来。你先把门锁好。"),
-		reply("再有人来怎么办？"),
-		npc("先别开。打社区电话，我们替你问问。维修的、送东西的，都能查查有没有这回事。"),
-		reply("就是这个号？"),
-		npc("用你原来存的那个吧。你挂了打过来，今天我值班。"),
-		npc("我把这件事记下了，受理号 "+s.incident+"。")
+		npc("你用原来存的那个号，挂了打过来，今天我值班。"),
+		receipt(s)
 	]
 
 func callback_lines(id: int,s: Dictionary) -> Array:
 	var c=w.c; var f=c.model.data.five_day; var pane=f.world.get("window",{})
 	var same=s.first_token==str(c.member_tokens.get(id,""))
+	# The stranger only took a report. Only the saved number can confirm
+	# where the real neighbour was when the visitor came to the door.
 	var lines=[
-		npc(CALLBACK_OPEN),
-		reply("刚才你打过电话，让我用原来存的号码回拨。" if same else "刚才家里接到来电，让我们用原来存的号码回拨。"),
-		npc("对，受理号 "+s.incident+"。代取一〇一的包裹，门外有人冒充张阿姨，是这件事吧？"),
-		reply("是这件事。"),
-		npc("我刚跟张阿姨通完电话。她还在城西，那边有她的登记，人没回来。"),
-		reply("好，我记下了。"),npc("侧院有没有摄像头？")
+		reply("我打回来了。再报一遍受理号，行吗？" if same else "刚才我家里人接的电话。能再报一遍受理号吗？"),
+		receipt(s),
+		npc("那位阿姨还在城西。"),
+		reply("那刚才进我家的是谁？" if f.branches.get("door","")=="open" else "那刚才敲门的是谁？"),
+		npc("那边有她的登记，我刚跟她通完电话，人没回来。")
 	]
-	var entry=c.model.data.get("cameras",{}).has("entry"); var side=c.model.data.get("cameras",{}).has("backyard")
-	if entry and side:
-		lines.append(reply("门口和侧院都装了。")); lines.append(npc("那先看一眼外头还有没有人。"))
-	elif entry or side:
-		lines.append(reply("只装了门口那台。" if entry else "只装了侧院那台。"))
-		lines.append(npc("另一边也补一台吧。门口和侧边窗户都照着，人还在不在外面，总能看一眼。"))
+	var cameras=c.model.data.get("cameras",{})
+	var entry=cameras.has("entry"); var side=cameras.has("backyard")
+	if entry or side:
+		var position="两台都装好了。" if entry and side else "我只装了门口那台。" if entry else "我只装了侧院那台。"
+		lines.append(reply(position+"摄像头该往哪儿照？"))
+		lines.append(npc("一个照门口，一个照侧边窗。"))
 	else:
-		lines.append(reply("没有。")); lines.append(npc("没有的话装两个吧。一个照门口，一个照侧边窗户。人还在不在外面，总能看一眼。"))
+		lines.append(npc("没有摄像头的话装两个吧。一个照门口，一个照侧边窗。"))
 	if pane.get("broken",false):
-		lines.append(npc("窗户现在能封住吗？"))
-		if pane.get("boarded",false):
-			lines.append(reply("已经用储物柜里的应急板封住了，还有些缝。"))
-			lines.append(npc("今晚先挡住风。玻璃明天换，量好的尺寸别弄丢了。"))
-		else:
-			lines.append(reply("还没封好。")); lines.append(npc("储物柜里有应急板吧？先用那个挡住，今晚别敞着。"))
-	lines.append(npc("你先把人照顾好。有事就打这个登记号码。"))
+		lines.append(reply("板子只能挡一晚。我得按尺寸订块玻璃。" if pane.get("boarded",false) else "我先拿应急板把窗封上。"))
 	return lines
 
 static func line_duration(characters: int,voice_seconds: float=0.0) -> float:
