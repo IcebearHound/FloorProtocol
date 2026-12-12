@@ -2052,7 +2052,9 @@
       "key": "cast/juggernaut/Blood Juggernaut/Blood Juggernaut ",
       "archive": "AssetPack/character/Blood_Juggernaut.rar",
       "member": "Blood Juggernaut/Blood Juggernaut .fbx",
-      "sha256": "2165d70f1ddd1e732f8b4070c1dfcfd553f4ee72131a82b1b61d5362d6349c34",
+      "source_sha256": "2165d70f1ddd1e732f8b4070c1dfcfd553f4ee72131a82b1b61d5362d6349c34",
+      "sha256": "7ba9e90299914c07287cbaf22fd62b9cad02a31eb178f0f8ac1e57fc053b0248",
+      "processing": "FBX: relative Textures/ references, including Low Rodilleras.png",
       "use": "threat"
     },
     {
@@ -4475,7 +4477,7 @@
       "kind": "threat",
       "archive": "Blood_Juggernaut.rar",
       "member": "Blood Juggernaut/Blood Juggernaut .fbx",
-      "sha256": "2165d70f1ddd1e732f8b4070c1dfcfd553f4ee72131a82b1b61d5362d6349c34",
+      "sha256": "7ba9e90299914c07287cbaf22fd62b9cad02a31eb178f0f8ac1e57fc053b0248",
       "aliases": []
     },
     {

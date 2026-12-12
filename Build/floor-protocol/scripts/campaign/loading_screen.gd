@@ -461,6 +461,11 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 	var thermal_cache=load("res://scripts/campaign/thermal_preparation.gd")
 	if DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").skip_thermal and ResourceLoader.exists(thermal_cache.path()) and not thermal_cache.recording and not load("res://scripts/campaign/offline_preparation.gd").recording: paths.append(thermal_cache.path())
 	if path==SCENES[0]:
+		# On 4.9.dev f2547cfee, resolving this #include from a worker leaks
+		# one RefCounted per cold load. Keep only the include on the main
+		# thread; both the paged and the fallback map still stream normally.
+		const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
+		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 		var prepared=load("res://scripts/campaign/offline_preparation.gd").path()
 		if startup_package_path.is_empty() and ResourceLoader.exists(prepared): paths.append(prepared)
 		# The paged shell already contains the gate shapes, fitted cabinets,

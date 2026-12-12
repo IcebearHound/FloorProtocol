@@ -2,6 +2,7 @@ extends RefCounted
 
 # In-place, state-driven clips. Source locomotion is preferred; missing actions
 # are baked against each rig's own rest axes instead of assuming Mixamo axes.
+const HeavySkin=preload("res://scripts/juggernaut_skin.gd")
 const Timeline=preload("res://scripts/execution_timeline.gd")
 # Pose semantics remain revision 8, so existing baked NPCs keep their fast
 # scene-entry path instead of regenerating compatible clips during loading.
@@ -51,8 +52,9 @@ static func cache_signature(avatar: Node3D,rigs: Array) -> String:
 static func build(avatar: Node3D) -> Dictionary:
 	var rigs=[]
 	find_rigs(avatar.model,rigs)
+	var heavy=avatar.appearance.begins_with("cast/juggernaut/")
 	if rigs.is_empty():
-		auto_skin(avatar.model)
+		auto_skin(avatar.model,heavy)
 		find_rigs(avatar.model,rigs)
 	var player=AnimationPlayer.new()
 	player.name="Motion"
@@ -83,10 +85,12 @@ static func build(avatar: Node3D) -> Dictionary:
 					if tag(rig.get_bone_name(child))!=role.replace("_arm","_forearm"): continue
 					var direction=(global_basis*rig.get_bone_pose_position(child)).normalized()
 					var goal=Vector3(signf(direction.x)*.14,-1,.025).normalized()
+					if heavy: goal=Vector3(signf(direction.x)*.33,-1,.12).normalized()
 					var correction=Quaternion(direction,goal)
 					q=(inherited.inverse()*Basis(correction)*global_basis).get_rotation_quaternion()
 			bases.append(q); globals.append(inherited*Basis(q))
-		neutral[rig.get_instance_id()]={"bases":bases,"globals":globals}
+		var soles=HeavySkin.sole_points(rig) if heavy and rig.name=="GeneratedRig" else {}
+		neutral[rig.get_instance_id()]={"bases":bases,"globals":globals,"soles":soles}
 	var rest_foot=foot_height(avatar,rigs,neutral,"idle",0)
 	for action in DURATIONS:
 		var clip=Animation.new()
@@ -110,6 +114,7 @@ static func build(avatar: Node3D) -> Dictionary:
 				for k in range(1 if role=="" else 33):
 					var t=float(k)/32
 					var angles=visitor_pose(role,t) if visitor else pose(role,action,t,avatar.uncanny)
+					if heavy and action=="idle": angles+=HeavySkin.breathe(role,t)
 					if rig.name=="GeneratedRig" and action.begins_with("kill") and role.ends_with("_arm"):
 						angles.z=(.32 if role.begins_with("left") else -.32)*smoothstep(0,.12,t*Timeline.DURATION)
 					clip.rotation_track_insert_key(track,t*clip.length,base*Quaternion(axis_x,angles.x)*Quaternion(axis_y,angles.y)*Quaternion(axis_z,angles.z))
@@ -162,7 +167,10 @@ static func foot_height(avatar,rigs: Array,neutral: Dictionary,action: String,t:
 			var parent=rig.get_bone_parent(i)
 			var transform=(global_poses[parent] if parent>=0 else rig_to_actor)*local
 			global_poses.append(transform)
-			if role.ends_with("_foot"): lowest=minf(lowest,transform.origin.y)
+			if not role.ends_with("_foot"): continue
+			if data.soles.has(i):
+				for point in data.soles[i]: lowest=minf(lowest,(transform*point).y)
+			else: lowest=minf(lowest,transform.origin.y)
 	return lowest
 
 static func import_native(avatar,lib: AnimationLibrary):
@@ -344,8 +352,8 @@ static func pose(b: String,a: String,t: float,uncanny: bool) -> Vector3:
 		if b.ends_with("_arm"): p.z=side*.5*t
 	return p
 
-static func auto_skin(model: Node3D):
-	# Unrigged meshes receive an A-pose skeleton matching their lowered arms.
+static func auto_skin(model: Node3D,heavy: bool=false):
+	# Default unrigged meshes are in an A-pose with lowered arms.
 	var meshes=[]
 	collect_meshes(model,meshes)
 	if meshes.is_empty(): return
@@ -361,6 +369,10 @@ static func auto_skin(model: Node3D):
 	var names=["hips","spine","head","leftarm","leftforearm","rightarm","rightforearm","leftupleg","leftleg","rightupleg","rightleg","lefthand","righthand"]
 	var points=[Vector3(0,.46,0),Vector3(0,.65,0),Vector3(0,.87,0),Vector3(-shoulder,.76,0),Vector3(-shoulder*1.25,.57,0),Vector3(shoulder,.76,0),Vector3(shoulder*1.25,.57,0),Vector3(-.10,.44,0),Vector3(-.10,.22,0),Vector3(.10,.44,0),Vector3(.10,.22,0),Vector3(-shoulder*1.4,.40,.015),Vector3(shoulder*1.4,.40,.015)]
 	var parents=[-1,0,1,1,3,1,5,0,7,0,9,4,6]
+	if heavy:
+		points=HeavySkin.POINTS
+		names.append_array(["leftfoot","rightfoot"])
+		parents.append_array([8,10])
 	var globals=[]
 	for i in range(names.size()):
 		rig.add_bone(names[i])
@@ -385,7 +397,9 @@ static func auto_skin(model: Node3D):
 				if normals!=null and normals.size()>i: normals[i]=(normal_transform*normals[i]).normalized()
 				var v=(verts[i]-Vector3(center.x,b.position.y,center.z))/h
 				var body=1 if v.y>.55 else 0
-				if v.y>.81:
+				if heavy:
+					HeavySkin.bind_vertex(v,surface,ids,weights)
+				elif v.y>.81:
 					var blend=smoothstep(.81,.88,v.y)
 					ids.append_array([2,1,0,0]); weights.append_array([blend,1-blend,0.0,0.0])
 				elif v.y<.30 or (v.y<.43 and absf(v.x)<shoulder*.9):
