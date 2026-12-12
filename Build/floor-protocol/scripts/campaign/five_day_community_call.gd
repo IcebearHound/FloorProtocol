@@ -193,10 +193,9 @@ func guard(task: String) -> String:
 	return ""
 
 static func caption_allowed(c,entry: Dictionary) -> bool:
-	# Keep the current phone Records workflow open; only this caller's actual
-	# marked dialogue may use the existing caption box over that phone page.
+	# Both entries use the same marked, caller-only dialogue queue.
 	var id=c.game.multiplayer.get_unique_id(); var s=c.public.get("five_day",{}).get("world",{}).get("community_call",{})
-	if c.modal_key!="handbook" or c.handbook.page!="records" or c.public.get("five_day",{}).get("event","")!=EVENT: return false
+	if c.modal_key!="handbook" or c.handbook.page not in ["records","call"] or c.public.get("five_day",{}).get("event","")!=EVENT: return false
 	if entry.get("community_call","")!=s.get("incident","!") or entry.get("call_token","")!=s.get("token","!") or int(entry.get("actor",0))!=id: return false
 	return (entry.get("voice_source","")=="phone" and entry.get("source_key","")=="phone" and entry.get("speaker","")=="社区值班员") or (entry.get("voice_source","")=="player" and entry.get("speaker","")=="你")
 

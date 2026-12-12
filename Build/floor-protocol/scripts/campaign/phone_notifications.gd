@@ -27,9 +27,16 @@ var robot_online=false
 var pending=[]
 var next_toast_at=0
 var dirty=false
+var ring_event=""
+var ring_count=0
+var ring_next=0
+# Keep the record and its captured photograph, but let the voice give away
+# the answer. A fact can be available before the corresponding audio starts.
+const CALL_FACTS=["five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback"]
 func reset():
 	entries.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
 	next_toast_at=0
+	ring_event=""; ring_count=0; ring_next=0
 	clear_toast()
 func clear_toast():
 	if toast_tween and toast_tween.is_valid(): toast_tween.kill()
@@ -42,7 +49,7 @@ func reading_scene() -> bool:
 	var c=services.c
 	if not c.actions.talking.is_empty(): return true
 	if is_instance_valid(c.game.get("reception")) and c.game.reception.talking: return true
-	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.page in ["records","monitor","spiderbot"])
+	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.page in ["call","records","monitor","spiderbot"])
 
 func advance_pending():
 	var c=services.c
@@ -175,8 +182,22 @@ func init():
 		if data is Dictionary and data.get("entries") is Array and data.get("seen") is Dictionary: entries=data.entries; seen=data.seen
 	balance=services.c.social.cents()
 	observe(); primed=true
+func ring(c):
+	var f=c.public.get("five_day",{})
+	var event=f.get("event","")
+	if event!=ring_event: ring_count=0; ring_next=0; ring_event=event
+	if event not in ["D1-04","D2-04"] or ring_count>=2 or Time.get_ticks_msec()<ring_next: return
+	if c.failure or c.paused or not c.game.pointer.focused or not c.active or c.life_view.sleeping: return
+	if not c.phone_power.voice_online() or c.phone_power.preference("quiet") or c.phone_power.docked(): return
+	var target="incoming" if event=="D1-04" else "call"
+	if event=="D1-04" and f.get("world",{}).get("community_call",{}).get("phase","idle")!="idle": return
+	if not c.State.FiveDay.tasks(c.public,"phone").any(func(task): return task.id==target): return
+	c.game.sound.handset_ring()
+	ring_count+=1; ring_next=Time.get_ticks_msec()+4700
+
 func observe():
 	var c=services.c; var d=c.public
+	if primed: ring(c)
 	if c.phone_power.preference("quiet"):
 		pending.clear()
 		dismiss_toast()
@@ -190,7 +211,7 @@ func observe():
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
 		# The station's physical display and the HUD have already given
 		# the result. Keep the transcript, not a third, full-width popup.
-		var quiet=key.begins_with("five_evac_") or key in ["five_train_terminal","five_train_observed","morning_knock","morning_bowl","morning_stub","receipt","medic","meal"]
+		var quiet=key in CALL_FACTS or key.begins_with("five_evac_") or key in ["five_train_terminal","five_train_observed","morning_knock","morning_bowl","morning_stub","receipt","medic","meal"]
 		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
 	for key in d.get("cameras",{}): push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已接入，可以查看实时画面。","terminal","设备管家")
 	for row in d.get("phone_orders",[]):

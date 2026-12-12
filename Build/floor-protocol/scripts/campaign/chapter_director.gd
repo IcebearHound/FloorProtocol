@@ -1418,6 +1418,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
+		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
 		if modal_key=="lift_control" and elevator.key_input(event): return true
 		if field_panel.input(self,event): return true
 		if modal_key=="five_intrusion_replay" and is_instance_valid(five_day.intrusion.replay_deck) and five_day.intrusion.replay_deck.key_input(event): return true

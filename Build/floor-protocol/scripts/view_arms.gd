@@ -14,6 +14,7 @@ var overlay: CanvasLayer
 var surface: TextureRect
 var fill: DirectionalLight3D
 var clock=0.0
+var receiver_lift=0.
 var sway=Vector2.ZERO
 var last_look=Vector2.ZERO
 var light_obstructed=false
@@ -170,7 +171,13 @@ func update(delta: float,running: bool=false,speed: float=0):
 			if model.get_meta("code","")!=code:
 				model.set_meta("code",code); screen.material_override.albedo_texture=chapter.social.QR.texture(code) if not code.is_empty() else null; screen.material_override.albedo_color=Color.WHITE if not code.is_empty() else Color("191c22")
 			var sharing=is_instance_valid(chapter) and chapter.handbook.phone.juxin.world_show and not code.is_empty()
-			model.transform=Transform3D(Basis.from_euler(Vector3(-.10,PI-.12 if sharing else -.12,.06)),Vector3(.23,-.14 if sharing else -.20,-.58 if sharing else -.53)+shift+lower)
+			var line=chapter.dialogue_audio.current if is_instance_valid(chapter) and chapter.active else {}
+			var at_ear=not sharing and line.get("station","")=="phone" and int(line.get("actor",0))==player.peer_id and (line.get("voice_source","")=="phone" or line.has("community_call"))
+			receiver_lift=move_toward(receiver_lift,1. if at_ear else 0.,delta*5.) if model.visible and not sharing else 0.
+			var lift=smoothstep(0.,1.,receiver_lift)
+			var angle=Vector3(-.10,PI-.12 if sharing else -.12,.06)+Vector3(.14,-1.1,-.18)*lift
+			var pos=Vector3(.23,-.14 if sharing else -.20,-.58 if sharing else -.53)+Vector3(.25,.24,.30)*lift
+			model.transform=Transform3D(Basis.from_euler(angle),pos+shift+lower)
 			model.visible=model.visible and not (is_instance_valid(chapter) and chapter.panel.visible and chapter.modal_key=="handbook")
 		if key=="lure" and action=="lure":
 			model.position.z-=.16*reach

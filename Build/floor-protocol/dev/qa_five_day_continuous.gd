@@ -1198,6 +1198,7 @@ func phone(task_id: String) -> bool:
 		for button in c.panel_body.find_children("*","Button",true,false):
 			if button.name=="PhoneBack": button.pressed.emit(); break
 		await step(3)
+	var via_home=page=="records" and OS.get_environment("FLOOR_PROTOCOL_CALL_RECORDS")!="1"
 	var app_button: Button
 	for button in c.panel_body.find_children("*","Button",true,false):
 		if button.text==title: app_button=button; break
@@ -1209,17 +1210,54 @@ func phone(task_id: String) -> bool:
 			return c.panel_body.find_child("StoryFirstOrderCheckout",true,false) as Button
 		if not is_instance_valid(checkout_control.call()):
 			if not await opening_click(visible_phone_button("商城"),"商城",visible_phone_button.bind("商城")): return false
+		var with_glass=c.public.five_day.branches.get("broken_window",false)
+		var funds=c.social.money()
+		var ticket=c.panel_body.find_child("EquipmentTicket",true,false)
+		if not check(is_instance_valid(ticket) and ticket.goods.size()==(3 if with_glass else 2) and ticket.goods[0][0]=="camera" and ticket.goods[1][0]=="camera","the first cart shows the real camera pair"): return false
+		if with_glass:
+			var dims=c.public.five_day.world.window.measurement
+			if not check(ticket.goods[2][0]=="replacement_glass" and ("%.2f × %.2f"%dims) in ticket.footer,"the replacement pane uses both measured dimensions"): return false
+		await capture_endpoint("first-cart")
 		if not await opening_click(checkout_control.call(),"first order checkout",checkout_control): return false
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-		return check(c.public.five_day.event=="D1-05" and c.public.five_day.get("order",{}).get("status","")=="paid","real first order reaches D1-05 with a paid delivery")
-	app_button.pressed.emit(); await step(3)
-	if page=="records" and not await actual_button("回拨与资料"): return false
-	var task_button: Button
-	for button in c.panel_body.find_children("*","Button",true,false):
-		if button.text==task.title: task_button=button; break
+		var receipt=c.public.five_day.get("order",{})
+		return check(c.public.five_day.event=="D1-05" and receipt.get("status","")=="paid" and receipt.glass==with_glass and c.social.money()==funds-(24 if with_glass else 16),"real first order reaches D1-05 with one correct paid delivery")
+	if not via_home:
+		app_button.pressed.emit(); await step(3)
+		if page=="records" and not await actual_button("回拨与资料"): return false
+	var find_task=func():
+		for button in c.panel_body.find_children("*","Button",true,false):
+			if button.text==task.title or button.accessibility_name==task.title: return button
+		return null
+	var task_button=find_task.call()
 	if not check(is_instance_valid(task_button) and not task_button.disabled,"phone action visible: "+task.title): return false
+	if page=="shop":
+		await step(22); await process_frame
+		await capture_endpoint("order-"+event+"-"+task_id)
+		task_button=find_task.call()
+	if page=="records":
+		await step(22); await process_frame
+		await capture_endpoint("contact-"+event+"-"+task_id)
+		task_button=find_task.call()
 	var call_started=Time.get_ticks_msec(); var call_started_model=float(c.model.data.total_time)
-	task_button.pressed.emit(); await step(3)
+	if page=="records":
+		if not await opening_click(task_button,event+"/"+task_id,find_task): return false
+		if event!="D1-04":
+			if not check(not c.panel.visible and not game.ui_block,"raising the receiver leaves the room in view"): return false
+			if event=="D1-02":
+				var boxed=c.actions.textbox
+				for frame in 180:
+					if c.dialogue_audio.current.get("speaker","")=="张阿姨 · 原号码" and boxed.is_visible_in_tree(): break
+					await step()
+				if not check(c.dialogue_audio.current.get("speaker","")=="张阿姨 · 原号码" and boxed.is_visible_in_tree() and boxed.source_text==c.dialogue_audio.current.text,"the real aunt is heard while looking at the visitor"): return false
+				if not check(not c.services.notifications.pending.any(func(row):return row[2]=="evidence" and "张阿姨在城西" in row[1]) and c.public.evidence.has("five_aunt_callback"),"the aunt's reply is recorded but not revealed ahead of her voice"): return false
+				await step(27)
+			await capture_endpoint("receiver-"+event+"-"+task_id)
+		elif not check(c.handbook.page=="call" and c.handbook.phone.device.raised,"a live conversation stays on the physical phone"): return false
+	elif page=="shop":
+		if not await opening_click(task_button,event+"/"+task_id,find_task): return false
+	else:
+		task_button.pressed.emit(); await step(3)
 	if event=="D1-04" and task_id in ["incoming","callback"]:
 		var caption_seen=false
 		var last_skip=-1
@@ -1230,6 +1268,7 @@ func phone(task_id: String) -> bool:
 				caption_seen=true
 				if not check(c.actions.textbox.z_index>c.panel.z_index,"actual community call caption renders above open phone"): return false
 				await capture_endpoint("community-"+task_id+"-caption")
+				if not check(c.actions.textbox.get_global_rect().end.x<c.panel.get_global_rect().position.x,"the caller and caption have separate screen space"): return false
 			if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CALL_SKIP")=="1" and c.five_day.community_call.caption_allowed(c,current) and c.actions.textbox.is_visible_in_tree() and c.actions.textbox.source_text==current.get("text","") and int(current.get("id",0))!=last_skip:
 				last_skip=int(current.id); var call_before=c.public.five_day.world.community_call.duplicate(true)
 				await step(15)
@@ -1240,8 +1279,13 @@ func phone(task_id: String) -> bool:
 				if not check(advanced,"actual Backspace advances only the displayed community line: "+str(last_skip)): return false
 			await step()
 		if not check(caption_seen,"community call speaks through original visible caption box"): return false
+		await step(20); await process_frame
+		var status=c.panel_body.find_child("HandsetCall",true,false)
+		if not check(is_instance_valid(status) and status.incident==c.public.five_day.world.community_call.incident and status.button.visible,"actual issued incident and next voluntary action on the handset"): return false
+		await capture_endpoint("community-"+task_id+"-end")
 		call_timings.append({"task":task_id,"wall_seconds":(Time.get_ticks_msec()-call_started)/1000.0,"model_seconds":float(c.model.data.total_time)-call_started_model,"skip_controls":OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CALL_SKIP")=="1","line_count":c.public.five_day.world.community_call.lines.size(),"done":c.public.five_day.done.has(task_id)})
-	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	if c.panel.visible:
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	return check(c.public.five_day.event!=event or c.public.five_day.done.has(task_id),"phone completed: "+event+"/"+task_id)
 func close_door(door: String) -> bool:
 	var binding=c.five_day.reinforcement.DOORS.find_key(door)

@@ -65,6 +65,11 @@ func interrupt_presentation():
 	current={}; current_voice=null; caption_until=0
 
 func enqueue(entry: Dictionary):
+	# Lifting the earpiece cuts off the imitation's old sales pitch. The
+	# invitation remains in the log; don't play it over or after the real aunt.
+	if entry.get("voice_source","")=="phone" and entry.get("station","")=="phone" and c.public.get("five_day",{}).get("event","")=="D1-02":
+		pending=pending.filter(func(row): return row.get("station","")!="five_aunt")
+		if current.get("station","")=="five_aunt": interrupt_presentation()
 	if entry.get("station","")=="safe_wake":
 		# The PA and counter conversations belong to yesterday. Their transcripts remain available.
 		pending.clear()

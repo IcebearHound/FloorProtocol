@@ -187,6 +187,26 @@ func effect(key: String,volume: float=-15,pitch: float=1.0):
 	p.pitch_scale=pitch
 	p.play()
 
+func handset_ring():
+	if effect_pool.is_empty(): return
+	if not samples.has("handset"):
+		# Two short, slightly detuned metal tines over the buzz of the case.
+		var rate=22050
+		var data=PackedByteArray()
+		data.resize(int(rate*.62)*2)
+		for i in data.size()/2:
+			var t=float(i)/rate
+			var beat=t if t<.28 else t-.28
+			var hz=754. if t<.28 else 906.
+			var tone=.43*sin(TAU*hz*beat)+.13*sin(TAU*(hz*2+.9)*beat)
+			var buzz=.15*sin(TAU*144*beat+sin(TAU*8*beat))
+			var decay=minf(1.,beat*180.)*exp(-beat*13.)*clampf((.248-beat)/.055,0.,1.)
+			data.encode_s16(i*2,int((tone+buzz)*decay*32767))
+		var stream=AudioStreamWAV.new()
+		stream.format=AudioStreamWAV.FORMAT_16_BITS; stream.mix_rate=rate; stream.data=data
+		samples["handset"]=stream
+	effect("handset",-14)
+
 func skill_check_sound(kind: String):
 	skill_check_cue.emit(kind)
 	if DisplayServer.get_name()=="headless": return

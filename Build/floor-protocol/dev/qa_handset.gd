@@ -1,0 +1,64 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## One unbroken call -> original contact -> store. Starts with an actual
+## D1-04 save and uses the normal incoming/answer/callback input path.
+func face():
+	return c.panel_body.find_child("HandsetCall",true,false)
+
+func line_ready() -> bool:
+	var row=c.dialogue_audio.current
+	var box=c.actions.textbox
+	return c.five_day.community_call.caption_allowed(c,row) and box.is_visible_in_tree() and box.identity==str(row.id) and box.source_text==row.text
+
+func converse(phase: String) -> bool:
+	var last=-1
+	var official=false
+	for frame in 10800:
+		var call=c.public.five_day.world.community_call
+		if call.phase!=phase: break
+		if not line_ready() or int(call.dialogue)==last:
+			await step(); continue
+		last=int(call.dialogue)
+		var row=c.dialogue_audio.current
+		var stamp=str(call.incident)
+		if not check(is_instance_valid(face()) and face().mine and not face().button.visible,"no second answer action while speaking: "+str(last)): return false
+		if stamp in row.text:
+			official=true
+			if phase=="incoming" and not check(face().incident.is_empty(),"no reference is shown ahead of the caller"): return false
+			if phase=="callback" and not check(face().incident==stamp,"the original number reads back the same incident"): return false
+		key(KEY_SPACE); key(KEY_SPACE,false); await step(3)
+		if not check(not c.actions.textbox.reveal and int(c.public.five_day.world.community_call.dialogue)==last,"Space reveals only the live line, not the next one"): return false
+		if stamp in row.text: await capture_endpoint(phase+"-number")
+		key(KEY_BACKSPACE); key(KEY_BACKSPACE,false); await step(9)
+	return check(official and c.public.five_day.done.has(phase),"the entire "+phase+" conversation was delivered")
+
+func route():
+	if not check(current_endpoint()=="D1-04" and c.public.five_day.done.is_empty(),"undecided D1-04 telephone checkpoint"): return
+	await step(40)
+	if not check(c.services.notifications.ring_count>0 and game.sound.samples.has("handset"),"a real incoming call sounds the local ringtone"): return
+	var file=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT").get_basename()
+	if not file.is_empty(): game.sound.samples.handset.save_to_wav(file+"-ring.wav")
+	key(KEY_TAB); key(KEY_TAB,false); await step(5)
+	if not await ready_phone(): return
+	await step(28); await process_frame
+	if not check(c.handbook.page=="home" and is_instance_valid(face()) and face().ringing and face().incident.is_empty(),"home offers the unidentified caller without leaking the reference"): return
+	await capture_endpoint("ringing")
+	key(KEY_E); key(KEY_E,false); await step(6)
+	if not check(c.handbook.page=="call" and c.public.five_day.world.community_call.phase=="incoming","E answers on home without opening a report"): return
+	if not await converse("incoming"): return
+	await step(45)
+	var call=c.public.five_day.world.community_call
+	if not check(call.phase=="await_callback" and not call.hung_up and face().waiting and face().button.visible and face().incident==call.incident and not c.public.evidence.has("five_community_callback"),"only an explicit callback can verify the incoming reference"): return
+	await capture_endpoint("hangup")
+	key(KEY_E); key(KEY_E,false); await step(7)
+	if not check(c.public.five_day.world.community_call.phase=="callback" and c.public.five_day.world.community_call.hung_up,"E hangs up and dials only the original contact"): return
+	if not await converse("callback"): return
+	await step(21)
+	if not check(face().complete and c.public.evidence.has("five_community_callback"),"evidence issued once the second call ends"): return
+	var store=func():return face().button
+	if not await opening_click(store.call(),"store from end of call",store): return
+	var checkout=func():return c.panel_body.find_child("StoryFirstOrderCheckout",true,false)
+	if not check(c.handbook.page=="shop" and is_instance_valid(checkout.call()) and not c.public.five_day.done.has("checkout"),"store is not a purchase"): return
+	await capture_endpoint("cart")
+	if not await opening_click(checkout.call(),"separate consent and payment",checkout): return
+	check(c.public.five_day.get("order",{}).get("status","")=="paid","original paid order")
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)

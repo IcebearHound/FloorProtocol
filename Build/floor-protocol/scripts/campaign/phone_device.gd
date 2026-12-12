@@ -86,6 +86,8 @@ func present(animate: bool):
 	raised=true; show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if animate else SubViewport.UPDATE_ONCE
 	var available=get_parent().size; var factor=minf(1.0,minf((available.y-12)/SIZE.y,(available.x-20)/SIZE.x))
 	scale=Vector2.ONE*factor; rest=Vector2((available.x-SIZE.x*factor)*.5,(available.y-SIZE.y*factor)*.5)
+	# The call leaves the room and the speaker's live caption in view.
+	if phone.c.handbook.page=="call": rest.x=available.x-SIZE.x*factor-52
 	position=rest; rotation=0; modulate.a=1
 	if not animate: handset.rotation.y=0
 	if animate:

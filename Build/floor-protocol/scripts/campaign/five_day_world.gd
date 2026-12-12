@@ -874,7 +874,8 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		var routed=feedback.record(c.model,event,task,line,who,physical_key(str(who.station)))
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
-		if actor>0 and event+"/"+task not in ["D1-01/slip","D2-02/admin","D2-02/voice","D3-06/chicken"]:
+		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
+		if actor>0 and not spoken_call and event+"/"+task not in ["D1-01/slip","D2-02/admin","D2-02/voice","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line

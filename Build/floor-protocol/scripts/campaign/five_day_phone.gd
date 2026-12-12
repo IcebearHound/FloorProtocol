@@ -1,6 +1,7 @@
 extends RefCounted
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+const Receiver=preload("res://scripts/campaign/handset_call.gd")
 const Print=preload("res://scripts/campaign/archive_print.gd")
 const STATIONS=["phone","phone_shop","phone_map","bedroom_monitor"]
 var c
@@ -36,15 +37,14 @@ func render(apps,page: String):
 			c.five_day.delivery.render_shop(apps)
 			return
 		apps.text(c.panel_body,"槐荫到家       "+c.social.formatted(),21)
-		if f.event=="D4-02":
-			var stock=apps.card(c.panel_body,"社区现货 · 今日现场领取","应急借用设备，无需等待外地配送")
-			apps.text(stock,"机器狗、卧室与车库／侧院摄像头、警报器。凭 LOCAL 单免费领，维修材料补足六组。")
-		if f.event=="D1-04":
-			var order=apps.card(c.panel_body,"首单 · 两台摄像头","门前、侧院各一台")
-			if f.branches.get("broken_window",false):
-				var size=f.world.get("window",{}).get("measurement",[])
-				apps.text(order,"侧窗替换玻璃 · 实测 %s × %s 米"%size if size.size()==2 else "侧窗玻璃 · 等待现场量取尺寸")
-			apps.text(order,"合计 ¥%s · 明早送到家门口"%Rules.first_order_total(c.public))
+		if f.event=="D1-04" or (f.event=="D4-02" and not f.has("local_order")):
+			var sheet=preload("res://scripts/campaign/handset_order.gd").new()
+			sheet.prepare(c)
+			c.panel_body.add_child(sheet)
+			if f.event=="D1-04" and f.branches.get("broken_window",false):
+				apps.text(c.panel_body,"明早送到家门口",17,apps.MUTED)
+			if Rules.tasks(c.public,"phone_shop").is_empty():
+				apps.text(c.panel_body,"先给社区回个电话" if f.event=="D1-04" else "先确认巡查路线",17,apps.MUTED)
 		actions(apps,c.panel_body,"phone_shop")
 		for key in ["order","local_order"]:
 			if not f.has(key): continue
@@ -73,17 +73,7 @@ func records(apps,f: Dictionary):
 	if not door.is_empty():
 		entries.append(["StoryArchiveDoor","回看第四天门前来路录像",c.five_day.group_visit.open_replay,event=="D4-01" and Rules.available(c.public,Rules.find_task(c.public,"camera"))])
 
-	if event=="D1-04" and not f.done.has("callback"):
-		if call_view(apps,root,world.get("community_call",{})): return
-	var calls_start=root.get_child_count()
-	actions(apps,root,"phone")
-	var has_calls=root.get_child_count()>calls_start
-	if has_calls and root.get_child_count()==calls_start+1:
-		var call: Button=root.get_child(calls_start)
-		if not call.disabled: call.theme_type_variation=&"PhonePrimary"
-	if has_calls and event!="D1-04":
-		var hint=apps.text(root,"用通讯录里的原号码回拨。门外听不见。",16,apps.MUTED)
-		root.move_child(hint,calls_start)
+	var has_calls=contact(apps.phone,false,entries.is_empty() and not has_medical)
 	if entries.is_empty() and not has_medical:
 		if not has_calls: apps.text(root,"还没有可回看的原件。",17,apps.MUTED)
 		return
@@ -112,28 +102,41 @@ func records(apps,f: Dictionary):
 			"StoryArchiveBlueprint": tile.blueprint()
 	if has_medical: medical_record(apps,root,shelf,height,world.get("medical_care",{}).get("record",{}))
 
-func call_view(apps,parent: Control,call: Dictionary) -> bool:
-	var phase=call.get("phase","idle")
-	var active=phase in ["incoming","callback"]
-	var incoming=phase in ["idle","incoming"]
-	var transcript=apps.card(parent)
-	var line=apps.row(transcript)
-	apps.text(line,"陌生来电" if incoming else "原通讯录    /    社区值守",24)
-	var state=apps.text(line,"通话中" if active else "等待接听" if incoming else "等待核验",19,apps.ACCENT)
-	state.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	if incoming:
-		apps.text(transcript,"来电人自称社区值班员。记住对方给的受理号。",17,apps.MUTED)
-	else:
-		apps.text(transcript,"来电受理号    "+str(call.incident),20,apps.ACCENT)
-		if not active: apps.text(transcript,"用自己存过的号码打回去，核对受理号和张阿姨的位置。",17,apps.MUTED)
-	if not active or int(call.owner)!=c.game.multiplayer.get_unique_id(): return false
-	var previous=int(call.get("line",0))-2
-	if previous>=0 and previous<call.get("lines",[]).size():
-		var heard=call.lines[previous]
-		apps.text(transcript,str(heard[0])+"    /    "+str(heard[1]),19)
-	# Only past speech can appear above the live subtitles. Do not project
-	# the rest of the call or replace the real callback after disconnection.
-	return c.phone_power.voice_online()
+func call_key(chapter,event: InputEvent) -> bool:
+	if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed: return false
+	if chapter.handbook.page not in ["home","records","call"] or chapter.paused or chapter.failure: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if code not in [KEY_E,KEY_SPACE] or chapter.get_viewport().gui_get_focus_owner() is LineEdit: return false
+	var face=chapter.panel_body.find_child("HandsetCall",true,false)
+	if not is_instance_valid(face) or not face.is_visible_in_tree(): return false
+	if code==KEY_E and face.button.visible and not face.button.disabled:
+		face.button.pressed.emit(); return true
+	if code==KEY_SPACE and face.full and face.mine:
+		var row=chapter.dialogue_audio.current; var box=chapter.actions.textbox
+		if face.Call.caption_allowed(chapter,row) and box.is_visible_in_tree() and str(row.id)==box.identity:
+			box.complete(false)
+		return true
+	return false
+
+func contact(phone,full: bool=false,standalone: bool=false) -> bool:
+	c=phone.c
+	var f=c.public.five_day
+	if full and f.event!="D1-04": return false
+	var call=f.world.get("community_call",{})
+	var chosen={}
+	for task in Rules.tasks(c.public,"phone"):
+		var key=str(f.event)+"/"+str(task.id)
+		if key in Receiver.CONTACTS and not c.five_day.interaction.automatic(f.event,task):
+			chosen=task; break
+	var done=full and f.event=="D1-04" and call.get("phase","")=="complete"
+	if chosen.is_empty() and not done: return false
+	var receiver=Receiver.new()
+	c.panel_body.add_child(receiver)
+	receiver.setup(phone,"D1-04/callback" if done else str(f.event)+"/"+str(chosen.id),chosen,full or standalone)
+	if phone.c.handbook.page=="records":
+		receiver.custom_minimum_size.x=480
+		receiver.size_flags_horizontal=Control.SIZE_SHRINK_CENTER if standalone else Control.SIZE_SHRINK_BEGIN
+	return true
 
 func medical_record(apps,parent: Control,shelf: GridContainer,height: int,record: Dictionary):
 	var seed: int=int(c.public.get("seed",0))
@@ -344,14 +347,18 @@ func actions(apps,parent: Control,station: String):
 	for task in Rules.tasks(c.public,station):
 		var event=str(c.public.five_day.event); var task_id=str(task.id)
 		if c.five_day.interaction.automatic(event,task): continue
-		if event=="D4-03" and task_id=="record": continue
 		if event=="D1-01" and (task_id=="network" or task_id in c.five_day.phone_intro.STEPS): continue
 		if event=="D1-02" and task_id=="sms": continue
 		var first_order=event=="D1-04" and task_id=="checkout" and station=="phone_shop"
-		var title="确认下单 · ¥%s"%Rules.first_order_total(c.public) if first_order else task.title
+		var reserve=event=="D4-02" and task_id=="order" and station=="phone_shop"
+		var title="确认下单 · ¥%s"%Rules.first_order_total(c.public) if first_order else "免费预约　·　今天去驿站取" if reserve else task.title
 		var button=apps.action(parent,title,func():
 			if station=="phone_map": c.handbook.tracked_place="shop"; c.handbook.tracked_event=event; c.handbook.map_route_mode="task"
 			c.request("five_phone",event+"/"+task_id,station))
 		if first_order: button.name="StoryFirstOrderCheckout"
-		if station=="phone": button.disabled=not c.phone_power.voice_online()
-		elif station=="phone_shop": button.disabled=not apps.phone.online()
+		if station=="phone_shop":
+			button.disabled=not apps.phone.online()
+			button.accessibility_name=task.title
+			button.theme_type_variation=&"PhonePrimary"; button.custom_minimum_size.y=54
+			if first_order and c.social.money()<Rules.first_order_total(c.public):
+				apps.text(parent,"还差 ¥%s，可做社区工作或请同伴转账。"%(Rules.first_order_total(c.public)-c.social.money()),16,apps.ACCENT)

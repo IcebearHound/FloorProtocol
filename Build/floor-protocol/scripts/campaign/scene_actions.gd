@@ -364,8 +364,13 @@ func transcript(entry: Dictionary):
 	if c.panel.visible and not community_caption and not group_caption and not receipt_caption: return
 	if not receipt_caption: restore_receipt_caption_layout()
 	if community_caption:
-		if community_call_caption_layer.is_empty(): community_call_caption_layer={"z":textbox.z_index}
+		if community_call_caption_layer.is_empty():
+			community_call_caption_layer={"z":textbox.z_index,"position":textbox.position,"size":textbox.size,"bottom":textbox.bottom_limit}
 		textbox.z_index=c.panel.z_index+1
+		if c.handbook.page=="call":
+			textbox.bottom_limit=0.
+			textbox.position=Vector2(56,549)
+			textbox.size=Vector2(c.handbook.phone.device.rest.x-84,0)
 	else: restore_community_call_caption_layer()
 	restore_invitation_call_caption_layout()
 	textbox.choices.set_options([]); textbox.details("","")
@@ -473,7 +478,11 @@ func dismiss_completed_invitation_call():
 
 func restore_community_call_caption_layer():
 	if community_call_caption_layer.is_empty(): return
-	if is_instance_valid(textbox): textbox.z_index=int(community_call_caption_layer.z)
+	if is_instance_valid(textbox):
+		textbox.z_index=int(community_call_caption_layer.z)
+		textbox.bottom_limit=community_call_caption_layer.bottom
+		textbox.position=community_call_caption_layer.position
+		textbox.size=community_call_caption_layer.size
 	community_call_caption_layer={}
 
 func layout_receipt_caption():

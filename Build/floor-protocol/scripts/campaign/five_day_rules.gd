@@ -173,6 +173,8 @@ const ACTION_WORDS={
 	"D1-02/threshold":"跟到 101 门口，看看杯子和影子",
 	"D1-03/isolate":"把人引出去，关门",
 	"D1-03/window":"看看侧窗的玻璃碎在哪一边",
+	"D1-04/incoming":"Tab　查看陌生来电",
+	"D1-04/callback":"挂断，用通讯录里的社区号码回拨",
 	"D1-04/checkout":"核对两台摄像头的订单，缺玻璃就一起订",
 	"D1-05/map":"标出便利店和回家的路",
 	"D1-05/rest":"回床边睡一觉",
@@ -260,6 +262,10 @@ const ACTION_WORDS={
 # The control prompt is a verb. A receipt should describe what changed;
 # in particular it must not ask a spectator to repeat a completed action.
 const RESULTS={
+	"D1-01/callback":"物业接了电话","D1-02/private_call":"张阿姨接了电话",
+	"D1-04/incoming":"记下了受理号","D1-04/callback":"社区回拨已核实",
+	"D2-01/station":"接通了快递站","D2-04/call":"周师傅的来电",
+	"D3-01/hospital":"转到了护士站","D4-01/callback":"接通了社区","D4-02/route":"巡查员回了话",
 	"D4-01/camera":"核对了门前录像",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座",
 	"D4-02/lure":"北巷演练结束，机器狗已归位","D4-02/power":"监控已接上备用电源",

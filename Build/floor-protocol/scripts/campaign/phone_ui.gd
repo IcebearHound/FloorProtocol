@@ -240,7 +240,7 @@ func open(page: String,sound: bool=true):
 	if page=="fridge": c.open_panel(c.handbook.fridge_station); return
 	# Wide evidence pages use the right edge for tabs and the close button.
 	# Retire an already-visible preview, not its unread message or voice.
-	if page in ["records","monitor","spiderbot"]: c.services.notifications.clear_toast()
+	if page in ["call","records","monitor","spiderbot"]: c.services.notifications.clear_toast()
 	c.game.hud.rules_visible=false
 	if is_instance_valid(c.game.reception): c.game.reception.finish(false)
 	if c.handbook.page=="spiderbot" and page!="spiderbot": c.spiderbot.leave()
@@ -310,6 +310,9 @@ func open(page: String,sound: bool=true):
 		"setup","lock": lock.page()
 		"juxin": juxin.page()
 		"records": apps.records()
+		"call":
+			if not c.five_day.enabled() or not c.five_day.phone.contact(self,true):
+				open("home",false); return
 		"camera": camera_app.page()
 		"scan":
 			if online(): camera_app.page(true)
@@ -427,6 +430,7 @@ func app_title(page: String) -> String:
 	if page=="lock": return "锁定屏幕"
 	if page=="monitor": return "SAFE-07   /   值守台" if not c.active else "家庭 · 实时镜头"
 	if page=="spiderbot": return "SpiderBot"
+	if page=="call": return "电话"
 	if page=="gallery": return "相册"
 	if page=="debug": return "开发者调试"
 	if page=="network": return "联机管理"
@@ -438,14 +442,27 @@ func home():
 		line("电量耗尽",32); line("连接电源以开机。实体背包仍可使用。",17)
 		if c.five_day.enabled() and c.public.five_day.items.get("paper_map",false): c.panel_body.add_child(button("展开纸质街区简图",open.bind("map")))
 		c.panel_body.add_child(button("打开实体背包",open.bind("inventory"))); return
-	if c.five_day.enabled(): c.five_day.phone_intro.shortcut(self,c.panel_body,true)
+	if c.five_day.enabled():
+		c.five_day.phone_intro.shortcut(self,c.panel_body,true)
+		c.five_day.phone.contact(self)
 	var count=c.services.notifications.unread()
 	var icon_surface=StyleBoxEmpty.new(); icon_surface.set_content_margin_all(10)
 	var grid=GridContainer.new(); grid.columns=4; grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",14); c.panel_body.add_child(grid)
 	for app in APPS:
 		if app[0]=="debug" and not c.developer_tools.available(): continue
 		var caption=app_title(app[0]) if app[0] in ["tasks","terminal"] else str(app[1])
-		var b=button(caption+(" · "+str(count) if app[0]=="notifications" and count>0 else ""),open.bind(app[0]),88); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y=92; b.icon=app_icons[app[0]]; b.expand_icon=true; b.add_theme_constant_override("icon_max_width",44); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; b.add_theme_font_size_override("font_size",14); b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; grid.add_child(b)
+		var b=button(caption,open.bind(app[0]),88); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y=92; b.icon=app_icons[app[0]]; b.expand_icon=true; b.add_theme_constant_override("icon_max_width",44); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; b.add_theme_font_size_override("font_size",14); b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; grid.add_child(b)
+		if app[0]=="notifications" and count>0:
+			var unread=Label.new(); b.add_child(unread)
+			unread.text="99+" if count>99 else str(count)
+			unread.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; unread.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			unread.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			unread.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+			unread.offset_left=-31; unread.offset_top=2; unread.offset_right=-2; unread.offset_bottom=23
+			unread.add_theme_font_size_override("font_size",13)
+			var badge=StyleBoxFlat.new(); badge.set_corner_radius_all(11); badge.bg_color=Color("ab4a3d")
+			unread.add_theme_stylebox_override("normal",badge)
+			b.accessibility_description="%d 条未读"%count
 		b.flat=true
 		for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]: b.add_theme_stylebox_override(state,icon_surface)
 		b.add_theme_color_override("font_hover_color",apps.ACCENT); b.add_theme_color_override("font_focus_color",apps.ACCENT)
@@ -795,5 +812,5 @@ func tick():
 		if c.campaign_inventory.contents()!=c.campaign_inventory.cached_contents: c.campaign_inventory.reconcile()
 		refresh_inventory_detail(); return
 	if c.game.get_viewport().gui_is_dragging(): return
-	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","terminal","notifications","home"]:
+	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","call","terminal","notifications","home"]:
 		open(c.handbook.page,false)
