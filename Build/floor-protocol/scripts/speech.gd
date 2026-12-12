@@ -15,11 +15,21 @@ var draft=""
 var send_after=0
 var local_history: VBoxContainer
 var history_signature=0
+var transcript_view: ScrollContainer
+var quotes: GridContainer
+var return_key: Button
+const Registry=preload("res://scripts/registry_skin.gd")
+const FieldKey=preload("res://scripts/field_key.gd")
 const QUICK_KEYS=[KEY_F5,KEY_F6,KEY_F7,KEY_F8]
 var echo=""
 var echo_until=0.0
 var next_idle=10.0
 const QUICK=["等等，先检查车厢。","跟我上车，别掉队。","先核对一下你的签章。","我在这里，别认错人。"]
+
+const FLOOR_QUOTES=["等等，我听见脚步了。","跟紧我，先别开灯。","举一下工作证。","我在这里，别认错人。"]
+
+func phrases() -> Array:
+	return QUICK if game.subway.active() else FLOOR_QUOTES
 
 func reset():
 	clear_captions()
@@ -55,7 +65,7 @@ func action(p, action_name: String, value: String) -> bool:
 	if action_name=="say_quick":
 		var index=int(value)
 		if not value.is_valid_int() or index<0 or index>=QUICK.size(): return true
-		message=QUICK[index]
+		message=phrases()[index]
 	if message.is_empty(): return true
 	cooldowns[p.peer_id]=game.state.elapsed+1.2
 	emit_line("p"+str(p.peer_id),p.name_tag,message)
@@ -142,16 +152,16 @@ func _process(_delta):
 
 func draw(h):
 	if game.phase!="playing" or not is_instance_valid(game.local_player): return
-	# The campaign opens private/team messages in 巨信, not the local composer.
-	if is_instance_valid(game.campaign) and game.campaign.enabled: return
 	var p=game.local_player
 	if h.rules_visible or game.ui_block or not game.pointer.focused or game.pointer.blocked() or p.monitor or p.hidden or p.captured or p.downed or p.death_until>game.state.get("elapsed",0): return
-	h.text(Vector2(52,716),"Enter 附近发言",14,Color("c2bbb4"))
+	var campaign=is_instance_valid(game.campaign) and game.campaign.enabled
+	if not campaign or game.subway.active(): h.text(Vector2(52,716),"Y 附近发言" if campaign else "Enter 附近发言",14,Color("c2bbb4"))
 
-static func quick_phrase_help() -> String:
+static func quick_phrase_help(at_station: bool=true) -> String:
+	var words=QUICK if at_station else FLOOR_QUOTES
 	var labels: Array[String]=[]
 	for i in QUICK_KEYS.size():
-		labels.append("%s「%s」"%[OS.get_keycode_string(QUICK_KEYS[i]),QUICK[i]])
+		labels.append("%s「%s」"%[OS.get_keycode_string(QUICK_KEYS[i]),words[i]])
 	return labels[0]+"   "+labels[1]+"\n"+labels[2]+"   "+labels[3]
 
 func clear_captions():
@@ -216,9 +226,7 @@ func update_captions():
 	elif is_instance_valid(echo_box): echo_box.hide()
 
 func is_open() -> bool:
-	if is_instance_valid(panel): return true
-	var c=game.campaign
-	return is_instance_valid(c) and c.enabled and is_instance_valid(c.panel) and c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="messages"
+	return is_instance_valid(panel)
 
 func input(event: InputEvent) -> bool:
 	if game.phase!="playing": return false
@@ -230,6 +238,9 @@ func input(event: InputEvent) -> bool:
 				close()
 				if key==KEY_F1: game.pointer.release()
 				return true
+			if key in QUICK_KEYS and quotes.visible and entry.text.is_empty():
+				say_quote(QUICK_KEYS.find(key))
+				return true
 		# LineEdit handles text_submitted so IME composition and keyboard focus work.
 		return false
 	if game.ui_block or not game.pointer.focused or not is_instance_valid(game.local_player) or game.local_player.hidden or game.local_player.captured or game.local_player.monitor: return false
@@ -238,48 +249,89 @@ func input(event: InputEvent) -> bool:
 		if key in QUICK_KEYS:
 			game.request_action("say_quick",str(QUICK_KEYS.find(key)))
 			send_after=Time.get_ticks_msec()+1250; return true
-		if key in [KEY_ENTER,KEY_Y]: open(); return true
+		if key in [KEY_ENTER,KEY_Y]: open(key==KEY_Y); return true
 	return false
 
-func open():
+func open(nearby: bool=false):
 	if is_open(): return
 	var c=game.campaign
-	if is_instance_valid(c) and c.enabled:
+	if not nearby and is_instance_valid(c) and c.enabled:
+		# Enter remains private/team chat. Local speech must be deliberate.
 		c.handbook.open("messages")
-		if is_instance_valid(entry): entry.grab_focus()
 		return
 	game.hud.rules_visible=false
-	game.ui_block=true; game.pointer.suspend()
-	# Standalone night / metro demos use the same local messaging app without
-	# booting a campaign or touching its save and world state.
-	game.sound.ui("open")
-	panel=PanelContainer.new(); panel.position=Vector2(470,80); panel.size=Vector2(500,710)
-	panel.add_theme_stylebox_override("panel",game.hud.Adwit.box("panel"))
+	game.ui_block=true; game.pointer.suspend(); game.sound.ui("open")
+	panel=PanelContainer.new(); panel.name="NearbySpeech"
+	var paper=StyleBoxFlat.new()
+	paper.bg_color=Color("0d1316f5")
+	paper.content_margin_left=20; paper.content_margin_right=20
+	paper.content_margin_bottom=17; paper.content_margin_top=5
+	paper.border_width_top=2; paper.border_color=Registry.WARM
+	panel.add_theme_stylebox_override("panel",paper)
 	game.hud.canvas.add_child(panel)
-	var margin=MarginContainer.new(); margin.add_theme_constant_override("margin_top",24); margin.add_theme_constant_override("margin_bottom",24); panel.add_child(margin)
-	var body=VBoxContainer.new(); body.add_theme_constant_override("separation",16); margin.add_child(body)
-	var art=HSeparator.new(); body.add_child(art)
-	phone_line(body,"SONG AN  /  本地信息",24)
-	composer(body)
-	var scroll=ScrollContainer.new(); scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; body.add_child(scroll)
-	local_history=VBoxContainer.new(); local_history.size_flags_horizontal=Control.SIZE_EXPAND_FILL; scroll.add_child(local_history)
+	panel.custom_minimum_size.x=698
+	panel.minimum_size_changed.connect(place_strip)
+	var body=VBoxContainer.new(); body.add_theme_constant_override("separation",7); panel.add_child(body)
+	var top=HBoxContainer.new(); body.add_child(top)
+	var title=Label.new(); title.text="附近发言    /    16 m"
+	Registry.type(title,Registry.BODY,19,Registry.WARM); top.add_child(title)
+	var warn=Label.new(); warn.text="      你的声音可能被模仿"
+	Registry.type(warn,Registry.BODY,16,Registry.MUTED)
+	warn.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(warn)
+	var history=Button.new(); history.text="记录"; history.toggle_mode=true; history.flat=true
+	history.custom_minimum_size.x=64; history.add_theme_font_size_override("font_size",17)
+	history.toggled.connect(toggle_history); top.add_child(history)
+	var leave=FieldKey.new(); leave.configure("Esc","离开",close); top.add_child(leave)
+	transcript_view=ScrollContainer.new(); transcript_view.custom_minimum_size.y=218
+	transcript_view.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	transcript_view.hide(); body.add_child(transcript_view)
+	local_history=VBoxContainer.new(); local_history.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	transcript_view.add_child(local_history)
 	transcript(local_history); history_signature=hash(game.state.get("dialogue_log",[]))
-	var done=Button.new(); done.text="收起手机 · Tab / Esc"; done.pressed.connect(close); body.add_child(done)
+	quotes=GridContainer.new(); quotes.columns=2; body.add_child(quotes)
+	for index in QUICK.size():
+		var say=FieldKey.new()
+		say.configure(OS.get_keycode_string(QUICK_KEYS[index]),phrases()[index],say_quote.bind(index))
+		say.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		quotes.add_child(say)
+	var row=HBoxContainer.new(); body.add_child(row)
+	entry=LineEdit.new(); entry.max_length=64; entry.placeholder_text="说点什么…"
+	entry.custom_minimum_size.y=50; entry.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	entry.text=draft; row.add_child(entry)
+	entry.text_changed.connect(on_draft)
+	entry.text_submitted.connect(func(_value): send())
+	return_key=FieldKey.new(); return_key.configure("Enter","说话",send)
+	row.add_child(return_key)
+	on_draft(draft); place_strip(); entry.grab_focus()
+
+func place_strip():
+	if not is_instance_valid(panel): return
+	panel.reset_size()
+	panel.position=Vector2(roundf(720-panel.size.x*.5),844-panel.size.y)
+
+func on_draft(value: String):
+	draft=value
+	quotes.visible=value.is_empty() and not transcript_view.visible
+	return_key.disabled=value.strip_edges().is_empty()
+	return_key.modulate.a=.45 if return_key.disabled else 1.
+
+func toggle_history(enabled: bool):
+	transcript_view.visible=enabled
+	on_draft(entry.text)
 	entry.grab_focus()
 
-func phone_line(parent: Control,value: String,size: int=17):
-	var l=Label.new(); l.text=value; l.add_theme_font_size_override("font_size",size); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; l.custom_minimum_size.x=360; parent.add_child(l)
-
-func composer(parent: Control):
-	phone_line(parent,"附近发言 · 16 米内可见\n会在现场发声，也可能被模仿。",16)
-	entry=LineEdit.new(); entry.max_length=64; entry.placeholder_text="输入发言 · Enter 发送"; entry.custom_minimum_size=Vector2(0,44); entry.text=draft; parent.add_child(entry)
-	entry.text_changed.connect(func(value): draft=value)
-	entry.text_submitted.connect(func(_value): send())
-	var submit=Button.new(); submit.text="发送到附近"; submit.custom_minimum_size.y=40; submit.pressed.connect(send); parent.add_child(submit)
-	phone_line(parent,"回到现场可用快捷发言（只说话，不执行操作）：\n"+quick_phrase_help(),16)
+func say_quote(index: int):
+	if not is_open() or not game.pointer.focused or not entry.text.is_empty(): return
+	if Time.get_ticks_msec()<send_after: game.sound.ui("error"); return
+	game.request_action("say_quick",str(index))
+	send_after=Time.get_ticks_msec()+1250
+	close()
 
 func transcript(parent: Control):
 	var records=game.state.get("dialogue_log",[])
+	if records.is_empty():
+		var quiet=Label.new(); quiet.text="还没人说话。"
+		Registry.type(quiet,Registry.BODY,17,Registry.MUTED); parent.add_child(quiet)
 	for i in range(records.size()-1,maxi(-1,records.size()-13),-1):
 		Textbox.history(parent,str(records[i].speaker),str(records[i].text))
 
@@ -292,11 +344,10 @@ func send():
 	if not is_instance_valid(p) or p.hidden or p.captured or p.death_until>game.state.elapsed: return
 	game.sound.ui("confirm")
 	game.request_action("say",value); send_after=Time.get_ticks_msec()+1250
-	draft=""; entry.text=""; entry.release_focus()
+	entry.text=""; on_draft(""); entry.grab_focus()
 
 func close():
 	var was_open=is_open()
 	if is_instance_valid(panel):
 		game.sound.ui("close"); panel.queue_free(); panel=null; entry=null; game.ui_block=false
-	elif is_open(): game.campaign.close_panel(); entry=null
 	if was_open and is_instance_valid(game.hud): game.pointer.resume_from_ui()

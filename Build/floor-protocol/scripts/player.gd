@@ -434,7 +434,7 @@ func _physics_process(delta):
 	if camera.rotation!=view_rotation: camera.rotation=view_rotation
 	if trace: trace.mark("player/mode_camera")
 	var can_move = (game.pointer.gameplay() or (game.pointer.owns_focus() and monitor)) and game.phase=="playing" and not game.ui_block and not captured and death_until<=game.state.get("elapsed",0) and not hidden
-	if monitor and stationary_monitor: can_move=false
+	if (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
 	if is_instance_valid(game.campaign) and game.campaign.active and (game.campaign.paused or game.campaign.failure): can_move=false
 	crouching = can_move and Input.is_action_pressed("crouch")
 	badge = can_move and not monitor and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)

@@ -24,6 +24,25 @@ func close(p):
 func tick():
 	for p in game.players.values():
 		if p.storage_key!="" and not valid(p,p.storage_key): close(p)
+		if p.has_meta("physical_container") and not valid(p,str(p.get_meta("physical_container")).get_slice(":",1)): p.remove_meta("physical_container")
+
+# Unopened dedicated fuse tubes have exactly one possible withdrawal. The
+# held search itself selects that piece; subsequent visits use normal storage.
+func sealed_fuse(key: String) -> bool:
+	var s=game.state
+	if not s.get("campaign_mode",false) or key not in ["supply_6","supply_9"] or s.searched.has(key): return false
+	var items=s.get("containers",{}).get(key,{}).get("items",{})
+	return items.size()==1 and items.get("fuse",0)==1
+
+static func intent(p,key: String) -> Dictionary:
+	var choice=str(p.get_meta("physical_container",""))
+	if choice.is_empty() or choice.get_slice(":",1)!=key: return {}
+	var item=choice.get_slice(":",2)
+	var put=choice.begins_with("put:")
+	var equip=put and p.inventory.equipped!=item and p.inventory.amount(item,p)>0
+	var verb="拿出" if equip else "存入" if put else "取出"
+	var name=preload("res://scripts/inventory.gd").NAMES[item]
+	return {"item":item,"equip":equip,"title":verb+name+(" · 整组" if not equip and choice.ends_with(":24") else "")}
 
 func action(p,request: String,value: String) -> bool:
 	if request not in ["container_open","container_close","container_transfer","container_collect"]: return false
@@ -49,10 +68,16 @@ func action(p,request: String,value: String) -> bool:
 		p.set_meta("physical_container",value); close(p)
 		# The bag has already closed. Don't eat the player's next E during its opening animation.
 		if p.inventory.action=="bag": p.inventory.action_until=float(game.state.elapsed)
-		var prompt="对准这个箱子按 E 取出"+item_name if direction=="take" else "手持"+item_name+"，对准这个箱子按 E 存入"
-		game.notify_player(p.peer_id,prompt,4); return true
-	if not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area"),4.6) or p.inventory.busy(p) or p.inventory.bag_open: return true
-	if direction=="put" and p.inventory.equipped!=item: game.notify_player(p.peer_id,"从背包拿出要存放的物品，再对准箱柜按 E。",3); return true
+		return true
+	transfer(p,key,item,quantity,direction)
+	return true
+
+func transfer(p,key: String,item: String,quantity: int,direction: String) -> bool:
+	if not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area"),4.6) or p.inventory.busy(p) or p.inventory.bag_open: return false
+	if direction=="put" and p.inventory.equipped!=item:
+		if p.inventory.amount(item,p)==0: p.remove_meta("physical_container")
+		game.notify_player(p.peer_id,"手里没有这件物品。",2)
+		return false
 	p.remove_meta("physical_container")
 	var container=game.state.containers[key]; var items=container.items
 	var held=p.inventory.amount(item,p)
@@ -65,7 +90,7 @@ func action(p,request: String,value: String) -> bool:
 		for v in items.values(): total+=int(v)
 		amount=mini(quantity,mini(held,CAPACITY-total))
 	if amount<=0:
-		game.notify_player(p.peer_id,"物品已被取走，或目标容量已满。",2); return true
+		game.notify_player(p.peer_id,"物品已被取走，或目标容量已满。",2); return false
 	# Apply both ends synchronously on the server: concurrent requests cannot
 	# duplicate stacks, quest fuses, detector ownership or role-tool charges.
 	var delta=amount if direction=="take" else -amount

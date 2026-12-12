@@ -218,6 +218,7 @@ func open(page: String,sound: bool=true):
 		c.phone_power.request("pickup")
 		if c.phone_power.docked(): return # Guests wait for the authoritative pickup.
 		pickup_page=""
+	if page=="terminal" and c.phone_facility.active(): page="monitor"
 	if page in ["messages","wallet","character","upgrades"]:
 		juxin.tab={"messages":"chat","wallet":"wallet","character":"role","upgrades":"role"}[page]
 		if page=="upgrades": juxin.role_page="training"
@@ -416,6 +417,7 @@ func neighborhood_map_tools(sidebar: Control,main: Control,map):
 
 func app_title(page: String) -> String:
 	if page=="tasks" and c.phone_facility.route_tasks_active(): return "撤离行动"
+	if page=="terminal" and c.phone_facility.active(): return "值守台"
 	if c.active and c.public.stage in c.SafeGuide.STAGES:
 		if page=="tasks": return "接待单"
 		if page=="map": return "接待区平面图"
@@ -423,7 +425,7 @@ func app_title(page: String) -> String:
 	if page=="home": return ""
 	if page=="setup": return "欢迎"
 	if page=="lock": return "锁定屏幕"
-	if page=="monitor": return "家庭 · 实时镜头"
+	if page=="monitor": return "SAFE-07   /   值守台" if not c.active else "家庭 · 实时镜头"
 	if page=="spiderbot": return "SpiderBot"
 	if page=="gallery": return "相册"
 	if page=="debug": return "开发者调试"
@@ -442,7 +444,7 @@ func home():
 	var grid=GridContainer.new(); grid.columns=4; grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",14); c.panel_body.add_child(grid)
 	for app in APPS:
 		if app[0]=="debug" and not c.developer_tools.available(): continue
-		var caption=app_title("tasks") if app[0]=="tasks" else str(app[1])
+		var caption=app_title(app[0]) if app[0] in ["tasks","terminal"] else str(app[1])
 		var b=button(caption+(" · "+str(count) if app[0]=="notifications" and count>0 else ""),open.bind(app[0]),88); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y=92; b.icon=app_icons[app[0]]; b.expand_icon=true; b.add_theme_constant_override("icon_max_width",44); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; b.add_theme_font_size_override("font_size",14); b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; grid.add_child(b)
 		b.flat=true
 		for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]: b.add_theme_stylebox_override(state,icon_surface)
@@ -612,7 +614,11 @@ func refresh_inventory_detail():
 	match selected_item:
 		"phone": use_id=&"phone"
 		"blueprint": use_id=&"read"; use_label="展开图纸"
-		"terminal" when not c.active: use_id=&"open"; use_label="打开终端"
+		"terminal" when not c.active: use_id=&"open"; use_label="打开值守台"
+		"fuse" when not c.active:
+			use_id=&"stow" if equipped=="fuse" else &"equip"
+			use_label="收起保险丝" if equipped=="fuse" else "拿出保险丝"
+		"tapes" when not c.active: use_id=&"read"; use_label="回放下一盘" if c.game.local_player.inventory.tape_ids.size()>1 else "回放录音"
 		"flashlight":
 			use_id=&"stow" if equipped=="flashlight" else &"equip"
 			use_label="收起手电筒" if equipped=="flashlight" else "拿出手电筒"
@@ -736,6 +742,7 @@ func cellular_online() -> bool: return c.phone_power.cellular_online()
 func online() -> bool:
 	return c.phone_power.online()
 func device_online(page: String) -> bool:
+	if page=="monitor" and c.phone_facility.active(): return true # Local receiver, not a home camera
 	if page=="spiderbot": return c.spiderbot.local_link()
 	if page in ["monitor","terminal"]: return c.phone_power.household_link() or online()
 	return online()

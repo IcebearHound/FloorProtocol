@@ -177,6 +177,11 @@ func shift_network():
 					check(game.hud.backpack.storage_view.selected==5,"remote_fuse_autoselected_"+next)
 					var key=InputEventKey.new(); key.physical_keycode=KEY_E; key.pressed=true
 					game.hud.backpack.input(key)
+					await wait(.45)
+					check(game.storage.intent(p,next).get("item","")=="fuse" and game.state.containers[next].items.fuse==1,"remote selection shows pending physical piece "+next)
+					key.keycode=KEY_E; Input.parse_input_event(key)
+					await wait(.1)
+					var release=InputEventKey.new(); release.physical_keycode=KEY_E; release.keycode=KEY_E; Input.parse_input_event(release)
 					await wait(.5)
 					check(game.state.containers[next].items.get("fuse",0)==0,"remote_gui_takes_fuse_"+next)
 					game.hud.backpack.close(false); stage=next; acknowledge.rpc_id(1,next)

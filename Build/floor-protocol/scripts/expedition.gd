@@ -54,6 +54,11 @@ func tick(delta: float):
 func on_hold(p,key: String,delta: float) -> bool:
 	var s=game.state
 	if not (key.begins_with("supply_") or key.begins_with("tape_") or key in ["valve","medical_station"]): return false
+	if s.get("campaign_mode",false) and key.begins_with("supply_") and s.searched.has(key):
+		# An already opened box has a tap action. Holding after pickup must
+		# not pop the bag back open or take anything else.
+		p.hold_progress=0
+		return true
 	p.hold_progress+=delta
 	var duration=2.0 if key.begins_with("supply_") else 2.6
 	if p.role==2 and key=="valve": duration=1.6
@@ -61,10 +66,13 @@ func on_hold(p,key: String,delta: float) -> bool:
 	p.hold_progress=0
 	if key.begins_with("supply_"):
 		if not game.storage.valid(p,key): return true
+		var tube=game.storage.sealed_fuse(key)
+		if tube and (p.inventory.busy(p) or p.inventory.bag_open or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets[key].area,4.6)): return true
 		if not s.searched.has(key):
 			s.searched[key]=p.peer_id
 			game.broadcast_sound("bag_open",game.world.targets[key].position)
 			game.log_event("搜索物资",p.name_tag+" / "+key)
+		if tube and game.storage.transfer(p,key,"fuse",1,"take"): return true
 		game.storage.open(p,key)
 	elif key.begins_with("tape_"):
 		if s.tapes.has(key) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area"),4.6): return true

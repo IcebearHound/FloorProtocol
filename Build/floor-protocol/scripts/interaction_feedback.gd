@@ -129,7 +129,7 @@ static func ladder(c,p,rail: Dictionary) -> Dictionary:
 	return data
 
 static func facility(g,key: String) -> Dictionary:
-	var p=g.local_player; var s=g.state; var duration=0.0; var status=""; var tip="松键或移开视线会重置进度"
+	var p=g.local_player; var s=g.state; var duration=0.0; var status=""
 	if g.facilities.JOBS.has(key):
 		if s.get("facility_done",{}).get(key,false): return {}
 		duration=float(g.facilities.JOBS[key].duration); status=g.facilities.blocked_reason(key)
@@ -149,18 +149,30 @@ static func facility(g,key: String) -> Dictionary:
 			elif not s.get("campaign_manifest",false): status="先核对原始转运名单"
 			elif not s.get("wing_relays",{}).get("relay_pump",false): status="先重启泵房旁路"
 		duration=3.0
-	elif key.begins_with("supply_"): duration=2.0
+	elif key.begins_with("supply_"):
+		if s.get("searched",{}).has(key): return {}
+		duration=2.0
 	elif key.begins_with("tape_") or key in ["valve","medical_station"]:
 		if key.begins_with("tape_") and key in s.get("tapes",[]): return {}
 		duration=1.6 if key=="valve" and p.role==2 else 2.6
 	elif key in g.subway.FACTS or key in ["metro_register","metro_skip","metro_depart"] or key.begins_with("person_"):
-		if not g.subway.active() or s.metro.stage!="docked": return {}
+		if not g.subway.active() or s.metro.stage!="docked" or g.subway.Pass.stamp_for(s.metro,key,p)!="": return {}
 		duration=2.0 if key in ["metro_skip","metro_depart"] else 1.3
 	if duration<=0 or not g.world.targets.has(key): return {}
 	var data=hold(key,str(g.world.targets[key].title).split(" · 按住")[0].split(" · 长按")[0],duration,p.hold_progress if p.hold_key==key else 0,p.task_hold and p.task_target==key,"facility")
-	data.tip=tip
+	if key.begins_with("metro_"):
+		data.title={"metro_destination":"看车头终点","metro_lights":"查车内灯组","metro_window":"看空车窗","metro_register":"登记本人签章","metro_skip":"放弃本班车","metro_depart":"确认发车"}.get(key,data.title)
+	elif key.begins_with("person_"): data.title="验活体签章"
+	elif key.begins_with("supply_"):
+		data.title="拔出保险丝" if g.storage.sealed_fuse(key) else "打开 B-07" if key=="supply_campaign" else "翻找物资"
+	elif key.begins_with("relay_"): data.title="重启"+g.world.wing.RELAY_NAMES[key]
+	elif g.facilities.JOBS.has(key): data.title=g.facilities.JOBS[key].title.get_slice(" · ",1)
+	else: data.title={"campaign_manifest":"核对转运名单","campaign_service":"呼叫接应","campaign_neighbor":"接通邻居","archive":"封存档案","exit":"核验电梯","valve":"排除过热"}.get(key,data.title)
+	data.tip=""
+	data.show_progress=false
+	if data.status=="active": data.status_text="按住不放"
 	if key=="charge": data.progress=p.battery/100.0; data.seconds=0; data.status_text="按住 E 为终端充电"; data.tip="电量 %d%% · 松键停止充电"%roundi(p.battery)
-	if not status.is_empty(): data.status="blocked"; data.status_text=status
+	if not status.is_empty(): data.status="blocked"; data.status_text=status; data.tip=""; data.show_progress=false
 	return data
 
 static func outcome(g,previous: Dictionary) -> String:
@@ -178,5 +190,6 @@ static func outcome(g,previous: Dictionary) -> String:
 		if s.get("facility_done",{}).get(id,false) or s.get("wing_relays",{}).get(id,false) or id in s.get("tapes",[]): return "complete"
 		if id=="archive" and s.get("archive_done",false) or id=="dossier" and not s.get("case_ground",false): return "complete"
 		if id=="rescue" and not g.players.values().any(func(p): return p.captured): return "complete"
-		if id.begins_with("supply_") and g.local_player.storage_key==id: return "complete"
+		if id=="campaign_manifest" and s.get("campaign_manifest",false) or id=="campaign_neighbor" and s.get("campaign_help",false): return "complete"
+		if id.begins_with("supply_") and (g.local_player.storage_key==id or s.get("searched",{}).get(id,0)==g.local_player.peer_id): return "complete"
 	return ""

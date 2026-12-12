@@ -368,7 +368,10 @@ func sync_interaction_indicator():
 		interaction_indicator.reset(); return
 	var feedback=preload("res://scripts/interaction_feedback.gd")
 	var data=feedback.campaign(game.campaign,"") if is_instance_valid(game.campaign) else {}
-	if data.is_empty(): data=feedback.facility(game,p.aim_target())
+	if data.is_empty():
+		var key=p.aim_target()
+		if key!="" and interaction_indicator.current.get("source","")=="facility" and key!=interaction_indicator.current.id: interaction_indicator.reset()
+		data=feedback.facility(game,key)
 	interaction_indicator.present(data,feedback.outcome(game,interaction_indicator.current))
 
 func text(pos: Vector2,value: String,font_size: int=20,color: Color=Color("f1ede6"),horror: bool=false):
@@ -433,9 +436,11 @@ func _draw():
 		if not game.reception.talking and game.reception.ending_until==0:
 			game.speech.draw(self)
 	_draw_pointer_prompt()
-	if now<notice_until and not (game.phase=="playing" and is_instance_valid(game.reception) and game.reception.talking):
+	var phone_up=game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and is_instance_valid(game.campaign.panel) and game.campaign.panel.visible
+	if now<notice_until and not phone_up and not (game.phase=="playing" and is_instance_valid(game.reception) and game.reception.talking):
 		var y=98 if game.phase=="playing" else 31
 		if monitor_panel.visible: y=31
+		if game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and is_instance_valid(game.local_player) and game.local_player.monitor: y=22
 		var lines=ceili(notice.length()/36.0)
 		var height=20+mini(3,lines)*24
 		rect(Rect2(422,y,596,height),Color(0.024,0.023,0.023,.86))

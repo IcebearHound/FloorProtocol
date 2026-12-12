@@ -10,9 +10,10 @@ const TARGETS={"supply_campaign":{"pos":Vector3(21,1.05,6),"title":"B-07 保管�
 
 func setup():
 	scene=load("res://scenes/campaign_facilities.tscn").instantiate(); game.world.add_child(scene)
-	# Players can approach these freestanding props from either side.
-	for label in scene.find_children("*","Label3D",true,false):
-		label.billboard=BaseMaterial3D.BILLBOARD_FIXED_Y
+	# No floating instruction over the desk, phone or hatch.
+	for label in scene.find_children("*","Label3D",true,false): label.hide()
+	var desk=preload("res://scripts/campaign/transfer_desk.gd").new()
+	scene.add_child(desk); desk.build(game,scene)
 	for key in TARGETS:
 		var area=scene.get_node(key)
 		game.world.targets[key]={"area":area,"position":area.global_position,"title":TARGETS[key].title}
@@ -29,6 +30,7 @@ func setup():
 		game.state["campaign_evidence_count"]=chapter.public.evidence.size()
 
 func dispose():
+	if is_instance_valid(chapter): chapter.phone_facility.leave_station()
 	for key in TARGETS: game.world.targets.erase(key)
 	if is_instance_valid(scene): scene.queue_free()
 	queue_free()
@@ -51,9 +53,8 @@ func hold(p,key: String,delta: float) -> bool:
 			var finding="转运名单核对完毕，%s 条证据已归档。"%chapter.public.evidence.size()
 			if chapter.public.evidence.has("morning_bowl"): finding="档案照片：端走第十三份早餐的人穿着你的衣服。碗底有一个圈。"
 			elif chapter.public.evidence.has("morning_stub"): finding="转运名单上钉着另一半餐票。领餐人那一栏，填的是你的床号。"
-			var instruction="备用出口：恢复主配电，在泵房隔离、泄压并重启旁路。"
-			if game.state.power_done: instruction="去泵房关闭进水阀、泄压并重启旁路。" if not route_ready() else "维护出口已开通，请全员到泵房集合。"
-			game.broadcast(finding+"\n"+instruction,10)
+			game.broadcast_sound("record",TARGETS.campaign_manifest.pos)
+			game.broadcast(finding,7)
 	elif key=="campaign_neighbor":
 		if game.state.get("campaign_help",false): game.notify_player(p.peer_id,"邻居已经完成这次支援，物资留在 B-07。",4); return true
 		if chapter.public.saved_neighbors.is_empty(): game.notify_player(p.peer_id,"这里没有你曾接纳的熟人。备用出口的资料仍可从档案室取得。",5); return true
@@ -67,7 +68,7 @@ func hold(p,key: String,delta: float) -> bool:
 				game.notify_player(p.peer_id,"接应已经核实。先救回并叫齐所有同伴，在泵房维护口集合。",6); return true
 		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"
 		game.subway.begin(true)
-		game.broadcast("维护通道的压力已卸除，你们抵达了末班车站。接应批次相符，上车前还需检查列车与同行者。",9)
+		game.broadcast("接应员把车票塞给你。「要是看见自己，别让他上车。」",9)
 	checkpoint()
 	return true
 
@@ -82,7 +83,7 @@ func can_record_rolling_party() -> bool:
 	return game.players.is_empty() or game.players.values().any(func(member): return not member.downed)
 
 func player_record(p) -> Dictionary:
-	var record={"counts":p.supplies.duplicate(true)}
+	var record={"counts":p.supplies.duplicate(true),"tape_ids":p.inventory.tape_ids.duplicate(),"equipped":p.inventory.equipped}
 	for key in PLAYER_FIELDS: record[key]=p.get(key)
 	for key in VECTOR_FIELDS:
 		var v=p.get(key); record[key]=[v.x,v.y,v.z]
@@ -148,7 +149,17 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 			var p=game.players[id]; p.position=Vector3(-5,0,43); p.target_pos=p.position; p.last_safe=p.position; p.position_revision+=1
 		return false
 	var p=game.players[id]
-	p.supplies=record.counts.duplicate(true)
+	# Counts alone don't identify the originals: team evidence is shared
+	# but only the recorded owner may hand over or replay a physical tape.
+	var inventory=preload("res://scripts/inventory.gd").new().snapshot()
+	inventory.counts.merge(record.counts,true)
+	for tape in record.get("tape_ids",[]):
+		if tape in game.state.get("tapes",[]) and not inventory.tape_ids.has(tape): inventory.tape_ids.append(tape)
+	inventory.equipped=record.get("equipped",inventory.equipped)
+	p.inventory.restore(inventory,float(game.state.elapsed))
+	if not p.inventory.available(p.inventory.equipped,p): p.inventory.equipped="none"
+	p.remove_meta("physical_container")
+	p.storage_key=""
 	for key in PLAYER_FIELDS:
 		if record.has(key): p.set(key,record[key])
 	for key in VECTOR_FIELDS:

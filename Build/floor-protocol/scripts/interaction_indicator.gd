@@ -67,7 +67,7 @@ func draw_progress():
 	var color=key_label.get_theme_color("font_color")
 	dial.draw_circle(center,32,Color("0d1012"),true,-1,true)
 	dial.draw_arc(center,32,-PI*.5,PI*1.5,96,Color(color,.28),3,true)
-	if amount_label.visible and value>0:
+	if value>0 and (amount_label.visible or current.get("source","")=="facility"):
 		dial.draw_arc(center,32,-PI*.5,-PI*.5+TAU*value,96,color,4,true)
 	else:
 		dial.draw_circle(center+Vector2(0,-32),2.5,color,true,-1,true)
@@ -118,11 +118,13 @@ func layout_card(data: Dictionary):
 	beside_care=beside_care or (clinic_door(data) and caption_visible)
 	var by_caption=push and caption_visible
 	var simple=data.get("kind","")=="hold" and not data.has("pressure") and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"] and str(data.get("title","")).length()<12
-	var layout="push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
+	var layout="instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
 	if layout!=card_layout:
 		card_layout=layout
 		set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT if beside_care or by_caption else Control.PRESET_CENTER_BOTTOM)
-		if by_caption:
+		if layout=="instrument":
+			offset_left=-168; offset_right=168; offset_top=-252; offset_bottom=-152
+		elif by_caption:
 			# Below the task list and to the left of the grip/door sightline.
 			offset_left=36; offset_right=420; offset_top=-244; offset_bottom=-94
 		elif push:

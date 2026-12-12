@@ -1,4 +1,4 @@
-[gd_scene load_steps=394 format=4]
+[gd_scene load_steps=389 format=4]
 
 [ext_resource type="Script" path="res://scripts/metro_platform.gd" id="1_effdr"]
 [ext_resource type="Texture2D" path="res://assets/library/haunted/surfaces/tile.jpg" id="2_601rh"]
@@ -3875,22 +3875,6 @@ size = Vector3(0.3, 0.7, 0.65)
 [sub_resource type="BoxMesh" id="BoxMesh_m0c7s"]
 size = Vector3(0.14, 0.85, 0.65)
 
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_g0e3h"]
-albedo_color = Color(0.011764706, 0.011764706, 0.011764706, 1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_mgfv0"]
-size = Vector3(0.1, 0.72, 0.43)
-
-[sub_resource type="SphereMesh" id="SphereMesh_ynuo4"]
-radius = 0.18
-height = 0.42
-
-[sub_resource type="BoxMesh" id="BoxMesh_lpmfs"]
-size = Vector3(0.09, 0.58, 0.1)
-
-[sub_resource type="BoxMesh" id="BoxMesh_5lwwg"]
-size = Vector3(0.09, 0.58, 0.1)
-
 [node name="MetroPlatform" type="Node3D"]
 script = ExtResource("1_effdr")
 registry = {
@@ -4611,7 +4595,7 @@ outline_size = 0
 [node name="Baked_Label3D_214" type="Label3D" parent="Station"]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -6.22, 2.2, 52.8)
 modulate = Color(0.8, 0.7921569, 0.6784314, 1)
-text = "核验台  /  放弃本班列车"
+text = "调度台  /  换 乘"
 font = ExtResource("10_ltu4p")
 font_size = 24
 outline_size = 0
@@ -5276,7 +5260,7 @@ mesh = SubResource("BoxMesh_mh14u")
 [node name="Baked_Label3D_229" type="Label3D" parent="Train"]
 transform = Transform3D(-4.371139e-08, 0, -1, 0, 1, 0, 1, 0, -4.371139e-08, -2.08, 4.26, -7)
 modulate = Color(0.8, 0.7921569, 0.6784314, 1)
-text = "车内灯组回显"
+text = "车 厢 灯"
 font = ExtResource("10_ltu4p")
 font_size = 20
 outline_size = 0
@@ -5325,31 +5309,11 @@ mesh = SubResource("BoxMesh_m0c7s")
 [node name="Baked_Label3D_239" type="Label3D" parent="Train"]
 transform = Transform3D(-4.371139e-08, 0, 1, 0, 1, 0, -1, 0, -4.371139e-08, -1.44, 2.76, 1.0999985)
 modulate = Color(0.8, 0.7921569, 0.6784314, 1)
-text = "发 车
-全员核验后长按 E"
+text = "发 车"
 font = ExtResource("10_ltu4p")
 font_size = 19
 outline_size = 0
 
 [node name="WindowSilhouette" type="Node3D" parent="Train"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5900002, 1.46, -3)
-
-[node name="Baked_MeshInstance3D_240" type="MeshInstance3D" parent="Train/WindowSilhouette"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
-material_override = SubResource("StandardMaterial3D_g0e3h")
-mesh = SubResource("BoxMesh_mgfv0")
-
-[node name="Baked_MeshInstance3D_241" type="MeshInstance3D" parent="Train/WindowSilhouette"]
-transform = Transform3D(0.42, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.72, 0)
-material_override = SubResource("StandardMaterial3D_g0e3h")
-mesh = SubResource("SphereMesh_ynuo4")
-
-[node name="Baked_MeshInstance3D_242" type="MeshInstance3D" parent="Train/WindowSilhouette"]
-transform = Transform3D(1, 0, 0, 0, 0.73168886, 0.6816388, 0, -0.6816388, 0.73168886, 0, 1.42, -0.28)
-material_override = SubResource("StandardMaterial3D_g0e3h")
-mesh = SubResource("BoxMesh_lpmfs")
-
-[node name="Baked_MeshInstance3D_243" type="MeshInstance3D" parent="Train/WindowSilhouette"]
-transform = Transform3D(1, 0, 0, 0, 0.73168886, -0.6816388, 0, 0.6816388, 0.73168886, 0, 1.42, 0.28)
-material_override = SubResource("StandardMaterial3D_g0e3h")
-mesh = SubResource("BoxMesh_5lwwg")
+visible = false

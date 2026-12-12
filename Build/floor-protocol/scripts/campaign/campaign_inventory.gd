@@ -71,7 +71,7 @@ func has_inventory_use(key: String) -> bool:
 func use_places_in_hand(key: String) -> bool:
 	# The same dedicated Use action opens the phone or toggles these items in
 	# both modes. A second equip control never adds a distinct item effect.
-	return key in ["flashlight","powerbank","phone"]
+	return key in ["flashlight","powerbank","phone"] or not c.active and key=="fuse"
 func inventory_notes(key: String) -> String:
 	if not c.active:
 		return preload("res://scripts/inventory.gd").DESCRIPTIONS.get(key,"")
@@ -247,8 +247,8 @@ func tick():
 	if contents()!=cached_contents or context!=("layout" if c.active else "facility"): reconcile()
 	elif phone_task_reminder()!=cached_phone_task: refresh_slots()
 	slots.visible=not c.panel.visible and c.actions.talking.is_empty()
-	if quiet_layout!=c.active:
-		quiet_layout=c.active
+	if quiet_layout!=c.enabled:
+		quiet_layout=c.enabled
 		if quiet_layout:
 			if quiet_hud==null: quiet_hud=QuietHud.new()
 			quiet_hud.install(slots,buttons,c.handbook.quickbar)

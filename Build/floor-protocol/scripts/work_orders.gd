@@ -110,9 +110,9 @@ func _process(_delta):
 			var key="order_"+kind+"_"+str(i)
 			labels[key].modulate=Color("5c6e61") if not job.active else Color("80a18b") if job.done else Color("d4c396")
 			labels[key].font_size=22; labels[key].pixel_size=.0025
-			var readout="本班免检" if not job.active else "检修完成" if job.done else "E 抄录记录" if kind=="note" else "缺少检修记录" if not job.seen else "已接通 %s / 3"%job.step if i%2==0 else "A %s  B %s  C %s"%job.values
+			var readout="本班免检" if not job.active else "检修完成" if job.done else ("已抄录" if job.seen else "待抄录") if kind=="note" else "缺少检修记录" if not job.seen else "已接通 %s / 3"%job.step if i%2==0 else "A %s  B %s  C %s"%job.values
 			labels[key].text="%02d %s\n%s"%[i+1,"检修记录" if kind=="note" else NAMES[i],readout]
 			if job.active and not job.done:
 				if kind=="note" and job.seen: labels[key].text+="\n"+clue(i).replace("   ","\n")
-				elif kind=="console" and job.seen: labels[key].text+="\n"+("复位中" if game.state.elapsed<job.next else "1 / 2 / 3" if i%2==0 else "1 / 2 / 3 · E 提交")
+				elif kind=="console" and job.seen and game.state.elapsed<job.next: labels[key].text+="\n复位中"
 			game.world.targets[key].title="%02d %s · %s" % [i+1,NAMES[i],"免检" if not job.active else "已完成" if job.done else "检修记录" if kind=="note" else "校准端"]

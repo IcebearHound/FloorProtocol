@@ -123,8 +123,8 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 			icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.mouse_filter=Control.MOUSE_FILTER_IGNORE; release.add_child(icon)
 		key_guide.add_child(release)
-	label(key_guide,"设施和地铁 · 附近快捷发言 F5–F8",19)
-	var phrase_keys=label(key_guide,Speech.quick_phrase_help(),16)
+	label(key_guide,"设施和地铁 · Y 附近发言 / F5–F8 快捷说话",19)
+	var phrase_keys=label(key_guide,Speech.quick_phrase_help(is_instance_valid(g.subway) and g.subway.active()),16)
 	phrase_keys.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	var phrase_note=label(key_guide,"只说话，不执行操作。话语会在现场发声，也可能被模仿。",16,true)
 	phrase_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART

@@ -9,7 +9,7 @@ func press(code: int,echo: bool=false):
 	await get_tree().process_frame
 
 func _ready():
-	output_dir="res://qa/v088-field-devices"; DirAccess.make_dir_recursive_absolute(output_dir)
+	output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR") if OS.has_environment("FLOOR_PROTOCOL_QA_DIR") else "res://qa/v088-field-devices"; DirAccess.make_dir_recursive_absolute(output_dir)
 	if game.boot_args.has("--field-devices-net-host") or game.boot_args.has("--field-devices-net-client"):
 		await device_network(); return
 	game.campaign.model.save_path="user://qa-field-devices-v088.json"
@@ -26,6 +26,13 @@ func _ready():
 	await press(KEY_2); check(s.repair_step==0 and not s.fuses_installed,"no fuse bypass from key")
 	s.team_fuses=2; game.request_action("repair_digit","bad"); check(s.team_fuses==2 and not s.fuses_installed,"invalid input cannot consume fuses")
 	await press(KEY_E); check(game.hud.modal.is_empty() and not game.ui_block and game.hud.notice.contains("2 → 1 → 3"),"E reads live power without menu")
+	p.inventory.counts.fuse=2; p.inventory.action_until=0
+	await press(KEY_E)
+	check(p.inventory.equipped=="fuse" and p.inventory.amount("fuse",p)==2,"take fuse in hand without spending")
+	for i in 2:
+		s.elapsed+=1
+		await press(KEY_E)
+		check(p.inventory.amount("fuse",p)==1-i and int(s.fuses_inserted)==i+1,"fit physical fuse "+str(i+1))
 	var selected=game.campaign.campaign_inventory.selected
 	game.campaign.enabled=true; game.campaign.active=false
 	await press(KEY_2)
@@ -105,7 +112,7 @@ func device_network():
 	for key in game.world.doors: game.world.doors[key].opened=true; game.state.doors[key]=true
 	await wait(.7); game._build_navigation()
 	var id=game.players.keys().filter(func(peer): return peer!=1)[0]; var ally=game.players[id]
-	game.state.sequence=[2,1,3]; game.state.team_fuses=2
+	game.state.sequence=[2,1,3]; game.state.team_fuses=2; ally.inventory.counts.fuse=2
 	for i in [0,1]:
 		var job=game.state.orders[i]; job.active=true; job.code=[2,1,3] if i==0 else [1,2,1]
 	for key in ["power","order_note_0","order_console_0","order_note_1","order_console_1"]:
@@ -121,7 +128,7 @@ func device_keys(at: Vector3,key: String):
 	game.local_player.set_physics_process(false); pose(at,game.world.targets[key].position)
 	await wait(.35)
 	check(game.local_player.aim_target()==key,"client scene aim "+key)
-	var codes=[KEY_2,KEY_1,KEY_3] if key=="power" or key=="order_console_0" else [KEY_1,KEY_2,KEY_2,KEY_3,KEY_E] if key=="order_console_1" else [KEY_E]
+	var codes=[KEY_E,KEY_E,KEY_E,KEY_2,KEY_1,KEY_3] if key=="power" else [KEY_2,KEY_1,KEY_3] if key=="order_console_0" else [KEY_1,KEY_2,KEY_2,KEY_3,KEY_E] if key=="order_console_1" else [KEY_E]
 	for code in codes: await press(code); await wait(1.05 if key=="power" else .65)
 	await wait(.4)
 	var complete=game.state.power_done if key=="power" else game.state.orders[int(key.get_slice("_",2))]["seen" if key.begins_with("order_note_") else "done"]

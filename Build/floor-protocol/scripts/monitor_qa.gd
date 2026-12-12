@@ -41,6 +41,9 @@ func click(at: Vector2,key: int=MOUSE_BUTTON_LEFT):
 func _ready():
 	if OS.has_environment("FLOOR_PROTOCOL_QA_DIR"): output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	DirAccess.make_dir_recursive_absolute(output_dir)
+	# The boot loader keeps the entire game disabled while warming the
+	# menu. A SceneTree timer can expire before the very first HUD tick.
+	while not game.can_process(): await get_tree().process_frame
 	game.selected_difficulty=2
 	game.start_solo()
 	game.set_physics_process(false)
@@ -53,14 +56,17 @@ func _ready():
 	var s=game.state
 	await get_tree().create_timer(.3).timeout
 	for ch in range(8): check(m.region(m.ANCHORS[ch])==ch,"coverage_anchor_"+str(ch))
-	check(m.region(Vector3(-14.5,0,-35))==0,"west_loop_not_confused_with_office")
-	check(m.region(Vector3(11.7,0,7))==0,"south_loop_not_confused_with_reception")
+	# The new office extends to z=-38; the southern link connects the
+	# security room and the supply room. Exercise both sides of each wall.
+	check(m.region(Vector3(-14.5,0,-40))==0 and m.region(Vector3(-14.5,0,-35))==4,"west_loop_not_confused_with_office")
+	check(m.region(Vector3(17,0,6))==0 and m.region(Vector3(11.7,0,7))==1,"south_loop_not_confused_with_reception")
 	check(m.region(Vector3(6.6,0,8))==1,"security_room_has_monitor_coverage")
 	check(m.region(Vector3(0,-100,0))==-1,"out_of_floor_entity_not_visible")
 	check(game.world.targets.values().all(func(target): return target.position.y< -2 or m.region(target.position)>=0),"all_facilities_have_a_covered_channel")
 	p.battery=100
 	p.channel=1
-	p.position=Vector3(6.6,0,8)
+	var desk=game.world.targets.security.position*Vector3(1,0,1)+Vector3(0,0,1.6)
+	p.position=desk
 	p.monitor=false
 	game.request_action("verify","1")
 	check(s.verified==0,"closed_terminal_cannot_operate")
@@ -83,7 +89,7 @@ func _ready():
 	s.pollution=true; s.polluted_channel=1
 	s.replay_time=s.elapsed-7
 	s.replay_entities=[{"pos":Vector3(-5.5,0,8),"type":"player","peer":p.peer_id,"moving":false,"badge":false}]
-	p.position=Vector3(6.6,0,9); p.badge=true
+	p.position=desk+Vector3(0,0,.7); p.badge=true
 	m.cache.clear()
 	var replay=m.feed(1)
 	check(replay.entities[0].pos==Vector3(-5.5,0,8),"replay_retains_recorded_position")
@@ -108,8 +114,8 @@ func _ready():
 	check(m.corrupted(1),"per_channel_clean_window_expires")
 	s.pollution=false
 	p.badge=false
-	s.monsters[0].pos=Vector3(6,0,-5)
-	s.mimic_active=true; s.mimic=Vector3(7,0,-4)
+	s.monsters[0].pos=m.ANCHORS[2]
+	s.mimic_active=true; s.mimic=m.ANCHORS[2]+Vector3.RIGHT; s.mimic_started=s.elapsed
 	m.cache.clear()
 	check(m.feed(2).odd==1,"abnormal_monster_posture_is_detected")
 	check(m.feed(2).entities.any(func(e): return e.pos==s.mimic and not e.odd),"mimic_is_not_automatically_identified")
@@ -140,7 +146,8 @@ func _ready():
 	s.power_done=true
 	game.request_action("monitor_lure","4")
 	check(s.monitor_lure_next==before,"remote_cannot_spoof_fixed_console")
-	p.position=Vector3(6.6,0,8)
+	p.position=desk
+	check(m.fixed(p),"operator_is_at_the_physical_security_desk")
 	s.power_done=false
 	game.request_action("monitor_lure","4")
 	check(s.monitor_lure_next==before,"lure_requires_power")

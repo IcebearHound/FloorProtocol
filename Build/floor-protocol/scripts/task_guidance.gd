@@ -6,6 +6,7 @@ var entries: Array=[]
 var refresh_at=0.0
 var route_at=0.0
 var waypoint=Vector3.ZERO
+var route_points=PackedVector2Array()
 var routed=false
 var page=0
 var had_rescue=false
@@ -30,13 +31,20 @@ func fuse_steps(out: Array,s: Dictionary,p):
 	var inserted=clampi(int(s.get("fuses_inserted",0)),0,2)
 	var held=int(p.inventory.amount("fuse",p))
 	var ready=mini(2,inserted+int(s.get("team_fuses",0)))
-	if held>0:
-		add_task(out,"power","把保险丝装进配电面板",false,"从背包拿出保险丝，对准面板按 E。已安装 %d / 2。"%inserted,{"title":"安装保险丝","area":"主配电面板","detail":"从背包拿出保险丝 · 按 E","progress":"已装 %d/2"%inserted})
+	# Collect a pair on one trip when possible. A player can still go to
+	# the panel first, or install a single piece while a teammate fetches one.
+	var tubes=[]
 	if ready<2:
 		for key in s.get("containers",{}):
 			if game.world.targets.has(key) and int(s.containers[key].items.get("fuse",0))>0:
-				var room=game.world.layout.at(game.world.targets[key].position).title
-				add_task(out,key,"找保险丝 · "+room,false,"对准物资箱，按住 E 搜索，拿走保险丝。全队已备 %d / 2（含已安装）。"%ready,{"title":"取保险丝","area":room,"detail":"对准箱子 · 按住 E 搜索","progress":"全队已备 %d/2（含已装）"%ready})
+				tubes.append(key)
+	tubes.sort_custom(func(a,b): return p.position.distance_squared_to(game.world.targets[a].position)<p.position.distance_squared_to(game.world.targets[b].position))
+	for key in tubes:
+		var room=game.world.layout.at(game.world.targets[key].position).title
+		var detail="按住 E 拔出保险丝" if game.storage.sealed_fuse(key) else "按 E 存取" if s.searched.has(key) else "按住 E 搜索"
+		add_task(out,key,"取保险丝 · "+room,false,detail,{"title":"取保险丝","area":room,"detail":detail,"progress":"已备 %d/2"%ready})
+	if held>0:
+		add_task(out,"power","安装保险丝 · 备用配电室",false,"对准插座按 E 取出，再按 E 装入。",{"title":"安装保险丝","area":"备用配电室","progress":"已装 %d/2"%inserted})
 	if held==0:
 		var label="去配电面板与同伴会合" if ready==2 else "查看配电面板"
 		add_task(out,"power",label,false,"需要两枚保险丝。已安装 %d / 2；你手上没有保险丝。"%inserted)
@@ -79,17 +87,20 @@ func catalogue() -> Array:
 	if game.subway.active():
 		var m=s.metro
 		if m.stage!="docked": return out
-		for key in ["metro_destination","metro_lights","metro_window"]:
+		# An observed mismatch is enough to reject this service. Never send
+		# the player to inspect a third window just to earn the same answer.
+		var wrong=game.subway.Pass.mismatch(m)
+		if wrong: add_task(out,"metro_skip","票面不符 · 去调度台换车")
+		for key in ["metro_destination","metro_window","metro_lights"]:
 			if not m.inspected.has(key): add_task(out,key,{"metro_destination":"核对列车目的地","metro_lights":"检查列车指示灯","metro_window":"检查窗内倒影"}[key])
 		if not m.verified.get("p"+str(p.peer_id),false): add_task(out,"metro_register","办理本人活体登记")
 		for ally in game.players.values():
 			if ally!=p and not ally.captured and not m.verified.get("p"+str(ally.peer_id),false): add_task(out,"person_p"+str(ally.peer_id),"核验同行者 · "+ally.name_tag)
 		for actor in m.actors:
 			if actor.verified=="" and actor.mode not in ["flee","gone"]: add_task(out,"person_n"+str(actor.id),"核验同行者 · "+actor.name)
-		# Never reveal hidden impostor truth or train facts before the physical checks.
 		if m.inspected.size()>=3:
-			add_task(out,"metro_skip","发现异常可拒乘 · 呼叫下一班")
-			add_task(out,"metro_depart","无异常时全员登车 · 确认发车")
+			add_task(out,"metro_depart","全员登车 · 确认发车")
+			if not wrong: add_task(out,"metro_skip","调度台 · 放弃本班",true)
 		return out
 	if game.players.values().any(func(ally): return ally.captured): add_task(out,"rescue","紧急 · 解救收容同事")
 	var expedition=campaign_facility()
@@ -137,11 +148,11 @@ func presentation_signature() -> int:
 
 func point_at(key: String):
 	if selected==key: return
-	selected=key; route_at=0; routed=false
+	selected=key; route_at=0; routed=false; route_points.clear()
 	if game.world.targets.has(key): waypoint=game.world.targets[key].position
 
 func track(key: String):
-	if campaign_facility():
+	if campaign_facility() or game.subway.active():
 		if not entries.any(func(job):return job.key==key): return
 		if key!="rescue": manual_target=key
 		refresh()
@@ -151,10 +162,10 @@ func track(key: String):
 func refresh():
 	entries=catalogue()
 	var rescue=not entries.is_empty() and entries[0].key=="rescue"
-	if campaign_facility():
+	if campaign_facility() or game.subway.active():
 		if not entries.any(func(job):return job.key==manual_target): manual_target=""
 		var target=manual_target
-		if target.is_empty() and prefer_maintenance:
+		if target.is_empty() and prefer_maintenance and campaign_facility():
 			var next=maintenance_target(game.state)
 			if entries.any(func(job):return job.key==next): target=next
 		if target.is_empty() and not entries.is_empty(): target=str(entries[0].key)
@@ -197,13 +208,31 @@ func _process(_delta):
 	if now>=route_at and selected!="" and is_instance_valid(game.local_player) and not game.local_player.captured:
 		update_route(); route_at=now+1.0
 
+func in_reach(p,key: String,distance: float) -> bool:
+	var target=game.world.targets[key].position
+	if key=="power" and p.position.x>target.x-.6: return false
+	return game._near(p,key,distance) and can_aim(p.position,key)
+
+func can_aim(pos: Vector3,key: String) -> bool:
+	# An unobstructed sightline to the far side of a tap, locker or
+	# intercom can still hit the wrong device first.
+	var target=game.world.targets[key]
+	var query=PhysicsRayQueryParameters3D.create(pos+Vector3.UP*1.64,target.position,13)
+	query.collide_with_areas=true
+	query.exclude=[game.local_player.get_rid()]
+	var hit=game.get_world_3d().direct_space_state.intersect_ray(query)
+	return not hit.is_empty() and hit.collider==target.area
+
 func update_route():
+	route_points.clear()
 	routed=false
 	if not game.world.targets.has(selected): return
 	var target=game.world.targets[selected].position; waypoint=target
 	if game.subway.active() or not game.nav_ready: return
 	var p=game.local_player
-	if p.position.distance_to(target)<3: return
+	# A fuse tube is behind the cabinet. Close in a straight line is not
+	# necessarily reachable: keep guiding around the back of the panel.
+	if in_reach(p,selected,3.): return
 	var from=game.reachable_cell(p.position)
 	var candidates=[]
 	for x in range(-4,5):
@@ -213,11 +242,17 @@ func update_route():
 			var pos=Vector3(cell.x*.5,0,cell.y*.5)
 			if game.world.layout.at(pos).id=="holding": continue
 			if not game.clear_line(pos+Vector3(0,1.45,0),target): continue
-			candidates.append({"cell":cell,"score":pos.distance_to(target)+pos.distance_to(p.position)*.05})
+			var gap=Vector2(pos.x-target.x,pos.z-target.z).length()
+			var score=absf(gap-1.55)+pos.distance_to(p.position)*.12
+			if selected=="power": score+=absf(pos.z-target.z)+maxf(0,pos.x-target.x)
+			candidates.append({"cell":cell,"score":score})
 	candidates.sort_custom(func(a,b): return a.score<b.score)
 	for candidate in candidates.slice(0,8):
+		if campaign_facility() and not can_aim(Vector3(candidate.cell.x*.5,0,candidate.cell.y*.5),selected): continue
 		var path=game.nav.get_id_path(from,candidate.cell)
 		if path.is_empty(): continue
+		if campaign_facility():
+			for cell in path: route_points.append(Vector2(cell)*.5)
 		if path.size()>1:
 			waypoint=Vector3(path[1].x*.5,1.25,path[1].y*.5); routed=true
 		for i in range(1,mini(path.size(),15)):
@@ -228,7 +263,7 @@ func update_route():
 
 func draw(h):
 	var p=game.local_player
-	if p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
+	if game.ui_block or p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
 	if selected=="" or not game.world.targets.has(selected): return
 	var job={}
 	for entry in entries:
@@ -241,19 +276,19 @@ func draw(h):
 	var range_hint="%d m  ·  %s"%[int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"]
 	if campaign_facility():
 		h.text(Vector2(55,168),bearing+"  "+range_hint,17,ink)
-		h.text(Vector2(55,192),"R 行动 / 现场规则    [ / ] 切换目标",13,Color("b7b2ad"))
+		h.text(Vector2(55,192),"R 路线图    [ / ] 切换目标",13,Color("b7b2ad"))
 	else:
 		h.text(Vector2(55,172),bearing+"  "+job.label.left(27),17,ink)
 		h.text(Vector2(55,197),"%dm  ·  %s  ·  [ / ] 切换目标" % [int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"],13,Color("b7b2ad"))
 	var camera=p.camera
 	if not camera.is_position_behind(waypoint):
 		var screen=camera.unproject_position(waypoint)/h.canvas.scale
-		if Rect2(180,240,1080,370).has_point(screen):
+		if Rect2(180,240,1080,370).has_point(screen) and p.aim_target()!=selected:
 			h.line(screen+Vector2(0,-7),screen+Vector2(7,0),ink)
 			h.line(screen+Vector2(7,0),screen+Vector2(0,7),ink)
 			h.line(screen+Vector2(0,7),screen+Vector2(-7,0),ink)
 			h.line(screen+Vector2(-7,0),screen+Vector2(0,-7),ink)
-			h.text(screen+Vector2(13,5),"路线" if routed else "任务",12,ink)
+			if not campaign_facility(): h.text(screen+Vector2(13,5),"路线" if routed else "任务",12,ink)
 
 func journal(h):
 	h.text(Vector2(327,260),"任务导向 · 点击追踪目标",19,Color("e3c6a6"))

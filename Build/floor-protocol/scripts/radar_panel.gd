@@ -38,11 +38,11 @@ func _draw():
 			for v in part: points.append(origin+v*scale_p)
 			draw_colored_polygon(points,Color("232225"))
 	for z in game.world.layout.zones:
-		var points=PackedVector2Array()
-		for v in z.poly: points.append(origin+v*scale_p)
-		if not bounds.intersects(Rect2(z.poly[0],Vector2(.1,.1))) and ch!=0 and z.ch!=ch: continue
-		draw_colored_polygon(points,Color("2b2a2d") if z.ch==ch else Color("1a191c"))
-		points.append(points[0]); draw_polyline(points,Color("716e6b") if z.ch==ch else Color("373639"),1,true)
+		for part in Geometry2D.intersect_polygons(z.poly,frame):
+			var points=PackedVector2Array()
+			for v in part: points.append(origin+v*scale_p)
+			draw_colored_polygon(points,Color("2b2a2d") if z.ch==ch else Color("1a191c"))
+			points.append(points[0]); draw_polyline(points,Color("716e6b") if z.ch==ch else Color("373639"),1,true)
 	var scan=s.get("radar_scans",{}).get(ch,{})
 	var pending=not scan.is_empty() and scan.get("pending",false)
 	var live=not scan.is_empty() and not pending and t<=scan.get("expires",0)
@@ -58,16 +58,15 @@ func _draw():
 			text(dot+Vector2(8,-7),item.label,12,color)
 	text(Vector2(558,113),"● 员工信标",16,INK)
 	text(Vector2(558,150),"◎ 未登记回波",16,RED)
-	text(Vector2(558,196),"没有影像的人形",14,AMBER)
-	text(Vector2(558,219),"可能正在隐身。",14,AMBER)
-	text(Vector2(558,263),"显形脉冲会照亮",14)
-	text(Vector2(558,286),"回波附近的伪人。",14)
-	text(Vector2(558,330),"点位不会实时追踪",13,AMBER)
-	text(Vector2(558,352),"超时后必须重扫",13,AMBER)
+	if live and scan.contacts.any(func(e):return not e.registered):
+		text(Vector2(558,223),"回波正在淡出",16,AMBER)
+		text(Vector2(558,251),"趁现在标记",16,AMBER)
+	elif pending:
+		text(Vector2(558,223),"正在监听…",16,AMBER)
 	draw_line(Vector2(22,412),Vector2(738,412),Color("555457"))
-	var caption="尚无采样 · 点击右侧「扫描回波」"
+	var caption="尚无采样 · 扫描回波"
 	if pending: caption="扫描中 · %02d 秒后返回回波" % ceili(scan.until-t)
 	elif live: caption="采样 %02d:%02d · %d 个回波 · 数据剩余 %02d 秒" % [int(scan.sampled)/60,int(scan.sampled)%60,scan.contacts.size(),ceili(scan.expires-t)]
 	elif not scan.is_empty(): caption="采样已过期 · 旧位置已清除"
 	text(Vector2(24,444),caption,18,AMBER)
-	text(Vector2(24,469),"回波是实际传感器采样。空白只代表本次扫描未检出，不能保证后续安全。",13)
+	if live: text(Vector2(24,469),"记录的是刚才的位置。" if scan.contacts.size()>0 else "暂未检出。",15)

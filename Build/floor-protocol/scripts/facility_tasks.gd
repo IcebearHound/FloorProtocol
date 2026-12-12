@@ -5,8 +5,8 @@ var scene: Node3D
 const JOBS={
 	"facility_office":{"title":"办公终端 · 提取通信授权", "pos":Vector3(-11,1.4,-33.7),"duration":5.0,"required":true},
 	"facility_cold":{"title":"医务冷链 · 校准温控探头", "pos":Vector3(12.0,1.35,-34.5),"duration":5.0,"required":true},
-	"facility_inlet":{"title":"泵房进水阀 · 关闭隔离", "pos":Vector3(3.4,1.3,-58.3),"duration":3.0,"required":true},
-	"facility_outlet":{"title":"泵房泄压阀 · 排出滞留气体", "pos":Vector3(10.4,1.3,-58.3),"duration":4.0,"required":true},
+	"facility_inlet":{"title":"泵房进水阀 · 关闭隔离", "pos":Vector3(3.4,1.3,-55.76),"duration":3.0,"required":true},
+	"facility_outlet":{"title":"泵房泄压阀 · 排出滞留气体", "pos":Vector3(10.4,1.3,-55.76),"duration":4.0,"required":true},
 	"facility_dense":{"title":"密集库 · 核对封存目录", "pos":Vector3(-11.3,1.4,-44.4),"duration":6.0,"required":false},
 	"facility_hub":{"title":"观察厅 · 校准监控基准", "pos":Vector3(-4.6,1.3,-11.8),"duration":5.0,"required":false}
 }
@@ -23,6 +23,16 @@ func build():
 		game.world.targets[key]={"area":area,"position":area.global_position,"title":JOBS[key].title}
 		var label=root.get_node("Label")
 		label.font=game.world.font
+		if root.has_node("Wheel"):
+			# Face the service aisle rather than trapping the player between
+			# the two generators and the pipework behind them.
+			var wheel=root.get_node("Wheel")
+			wheel.scale=Vector3.ONE*1.42
+			game.world.box(Vector3(.09,0,.026),Vector3(.045,.045,.04),game.world.mats.warm_emit,false,wheel)
+			game.world.box(Vector3(0,.39,-.02),Vector3(.92,.21,.035),game.world.mats.black,false,root)
+			label.billboard=BaseMaterial3D.BILLBOARD_DISABLED
+			label.position.z=.01
+			label.pixel_size=.0034
 
 func reset():
 	game.state["facility_done"]={}
@@ -83,4 +93,6 @@ func _process(_delta):
 			bar.scale.x=maxf(.03,minf(1,progress))
 			bar.material_override=game.world.mats.emit if done else game.world.mats.warm_emit
 		if scene.get_node(key).has_node("Wheel"):
-			scene.get_node(key+"/Wheel").rotation.z=-PI*progress
+			var wheel=scene.get_node(key+"/Wheel")
+			wheel.rotation.z=(-1 if key=="facility_inlet" else 1)*TAU*progress
+			wheel.get_node("Ring").material_override=game.world.mats.emit if done else game.world.mats.red_emit

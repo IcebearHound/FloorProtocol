@@ -4,7 +4,10 @@ var c
 var refresh_clock=0.0
 var observed_inventory={}
 var inventory_initialized=false
-var monitor_status: Label
+var last_record=""
+var receiver: Control
+var station: Control
+const Dispatch=preload("res://scripts/campaign/dispatch_console.gd")
 func active() -> bool: return c.enabled and not c.active and c.game.phase=="playing"
 func input(event: InputEvent) -> bool:
 	if not active() or not c.game.pointer.focused: return false
@@ -13,12 +16,16 @@ func input(event: InputEvent) -> bool:
 	var p=c.game.local_player
 	if not is_instance_valid(p) or p.captured or p.hidden or p.death_until>c.game.state.get("elapsed",0): return false
 	if c.game.hud.modal!="" or c.game.hud.backpack.visible: return false
-	if c.modal_key=="handbook" and c.handbook.page=="messages" and is_instance_valid(c.game.speech.entry) and c.game.speech.entry.has_focus(): return false
+	if is_instance_valid(station): return station.input(event)
+	if c.modal_key=="handbook" and c.handbook.page=="monitor" and is_instance_valid(receiver) and receiver.input(event): return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key==KEY_BACKSPACE and not focus is TextEdit and route_tasks_active():
 			if not (p.downed or p.monitor or c.paused or c.failure or c.game.ui_block or c.game.hud.rules_visible or c.panel.visible or not c.modal_key.is_empty()):
 				if c.services.notifications.skip_preview_input(event): return true
+		if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and c.modal_key=="handbook" and c.handbook.page=="tasks" and route_tasks_active():
+			c.game.guidance.cycle(-1 if key==KEY_BRACKETLEFT else 1)
+			return true
 		if key in [KEY_TAB,KEY_B,KEY_I,KEY_F10,KEY_R]:
 			var page="inventory" if key in [KEY_B,KEY_I] else "debug" if key==KEY_F10 else ("tasks" if route_tasks_active() else "evidence") if key==KEY_R else "home"
 			if c.modal_key=="handbook" and (key==KEY_TAB or c.handbook.page==page): c.close_panel()
@@ -28,8 +35,9 @@ func input(event: InputEvent) -> bool:
 	if c.modal_key in ["handbook","item_intro"]: return false # Let Control receive mouse and scrolling.
 	return c.campaign_inventory.input(event)
 func tick(delta: float):
-	if not active(): inventory_initialized=false; observed_inventory={}; return
 	var p=c.game.local_player
+	if is_instance_valid(station) and (not active() or not is_instance_valid(p) or not p.monitor or not c.game.monitoring.fixed(p) or p.captured or p.downed or p.death_until>c.game.state.get("elapsed",0)): leave_station()
+	if not active(): inventory_initialized=false; observed_inventory={}; return
 	if not is_instance_valid(p): return
 	if p.captured or p.death_until>c.game.state.get("elapsed",0):
 		if c.modal_key in ["handbook","item_intro"]: c.close_panel()
@@ -39,12 +47,18 @@ func tick(delta: float):
 	c.handbook.phone.tick(); c.campaign_inventory.tick()
 	var held=c.campaign_inventory.contents()
 	if inventory_initialized:
+		# A handoff or installation retires the old pickup immediately,
+		# even when the same item is collected again within one toast.
+		var redraw=false
+		for key in observed_inventory:
+			if int(held.get(key,0))<int(observed_inventory[key]) and c.item_intro.recent.erase(key): redraw=true
+		if redraw and not c.item_intro.recent.is_empty():
+			c.item_intro.show_passive([],Time.get_ticks_msec())
 		for key in held:
 			var gained=int(held[key])-int(observed_inventory.get(key,0))
 			if gained>0: c.item_intro.pending.append({"key":key,"count":gained,"facility":true})
 	observed_inventory=held.duplicate(); inventory_initialized=true
 	c.item_intro.tick()
-	if c.modal_key=="handbook" and c.handbook.page=="monitor" and is_instance_valid(monitor_status): monitor_status.text="SAFE–07 · %s%% · %s"%[roundi(p.battery),c.game.monitoring.probe_status(p.channel)]
 	c.campaign_inventory.slots.visible=not c.game.ui_block and not p.monitor
 	c.handbook.quickbar.visible=c.campaign_inventory.slots.visible
 	c.handbook.stamina.visible=c.campaign_inventory.slots.visible
@@ -52,15 +66,21 @@ func tick(delta: float):
 	refresh_clock+=delta
 	if refresh_clock>=1 and c.modal_key=="handbook":
 		refresh_clock=0
-		if c.handbook.page=="monitor" and not c.game.monitoring.fixed(p) and p.battery<=0: c.handbook.open("monitor",false)
+		if c.handbook.page=="monitor" and is_instance_valid(receiver) and p.battery<=0: c.handbook.open("monitor",false)
 func use_item(key: String):
 	var g=c.game; var p=g.local_player
 	if not p.inventory.available(key,p): return
 	if key=="terminal": c.handbook.open("terminal"); return
-	if key=="fuse": g.hud.notify("到配电面板使用已收集的保险丝。",3); return
+	if key=="fuse":
+		c.campaign_inventory.equip("none" if p.inventory.equipped=="fuse" else "fuse")
+		return
 	if key=="tapes":
 		var tapes=p.inventory.tape_ids
-		if not tapes.is_empty(): g.hud.notify(g.expedition.RECORDS[int(str(tapes[-1]).trim_prefix("tape_"))],8)
+		if not tapes.is_empty():
+			last_record=tapes[(tapes.find(last_record)+1)%tapes.size()]
+			if c.panel.visible: c.close_panel()
+			g.sound.effect("record",-23)
+			g.hud.notify(g.expedition.RECORDS[int(last_record.trim_prefix("tape_"))],8)
 		return
 	if c.panel.visible: c.close_panel()
 	if key=="flashlight": g.request_action("inventory_equip","none" if p.inventory.equipped==key else key)
@@ -70,54 +90,68 @@ func route_tasks_active() -> bool:
 	return active() and c.game.guidance.campaign_facility()
 
 func tasks(phone):
-	var g=c.game; var apps=phone.apps; var sheet=phone.task_sheet
-	g.guidance.refresh()
-	var job=g.guidance.current()
+	var guide=c.game.guidance; var apps=phone.apps
+	guide.refresh()
+	var job=guide.current()
+	var row=apps.row(c.panel_body)
+	for line in [false,true]:
+		var chosen=guide.prefer_maintenance==line
+		var tab=apps.action(row,"泵房维护道" if line else "正门电梯",route_change.bind(line))
+		tab.name="FacilityRouteSwitch" if not chosen else "FacilityCurrentRoute"
+		tab.toggle_mode=true; tab.set_pressed_no_signal(chosen)
+		if chosen: tab.theme_type_variation="PhonePrimary"
+	var plan=preload("res://scripts/campaign/evacuation_plan.gd").new()
+	plan.setup(c.game); c.panel_body.add_child(plan)
 	if not job.is_empty():
 		var cue: Dictionary=job.get("cue",{})
-		var body=apps.card(c.panel_body,str(cue.get("title",job.label)))
-		var hint=str(cue.get("detail",job.get("hint","")))
-		var place=str(cue.get("area",""))
-		var progress=str(cue.get("progress",""))
-		if not place.is_empty(): apps.text(body,place+((" · "+progress) if not progress.is_empty() else ""),17,apps.INK)
-		if not hint.is_empty(): apps.text(body,hint,16,apps.MUTED)
-		if job.key=="rescue": apps.text(body,"解救同伴后恢复选中的行动。",16,apps.MUTED)
-		sheet.action(apps,body,"沿路前进",c.close_panel,"track",true).name="FacilityResumeAction"
-	else:
-		apps.card(c.panel_body,"暂无线下行动","留意现场通知。")
-	var pump=g.guidance.prefer_maintenance
-	var routes=apps.card(c.panel_body,"导航  /  "+("泵房维护道" if pump else "正门电梯"))
-	apps.text(routes,"主配电 → 转运名单 → 泵房旁路 → 全员集合" if pump else "恢复供电，完成值班任务，护送档案到电梯",17,apps.MUTED)
-	var switcher=apps.action(routes,"切回正门电梯" if pump else "改走泵房维护道",route_change.bind(not pump),"track")
-	switcher.name="FacilityRouteSwitch"
-	var details: VBoxContainer=sheet.details(apps,"facility",g.guidance.entries.size()>1)
-	apps.action(details,"现场规则与核验记录",phone.open.bind("evidence"),"records").name="FacilityEvidence"
-	for other in g.guidance.entries:
-		if other.key==job.get("key",""): continue
-		var button=apps.action(details,("可选 · " if other.optional else "")+other.label,track_task.bind(str(other.key)),"track")
-		button.name="FacilityTrack_"+str(other.key)
-		button.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+		var step=apps.row(c.panel_body)
+		for direction in [-1,1]:
+			var change=phone.button("‹" if direction<0 else "›",guide.cycle.bind(direction),46)
+			change.icon=null; change.add_theme_font_size_override("font_size",26)
+			change.disabled=guide.entries.size()<2 or job.key=="rescue"
+			change.accessibility_name="上一个目标" if direction<0 else "下一个目标"
+			change.name="PrevTarget" if direction<0 else "NextTarget"
+			step.add_child(change)
+			if direction==1: break
+			var title=str(job.label).trim_suffix(" · 备用路线")
+			if not cue.get("progress","").is_empty(): title+="   "+cue.progress
+			var caption=apps.text(step,title,18,plan.HONEY)
+			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+			caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	var footer=apps.row(c.panel_body)
+	apps.action(footer,"现场规则",phone.open.bind("evidence"),"records").name="FacilityEvidence"
+	phone.task_sheet.action(apps,footer,"继续行动",c.close_panel,"track",true).name="FacilityResumeAction"
 
 func route_change(maintenance: bool):
 	c.game.guidance.choose_route(maintenance)
 	c.handbook.open("tasks")
 
-func track_task(key: String):
-	c.game.guidance.track(key)
-	c.close_panel()
+func enter_station():
+	var g=c.game; var p=g.local_player
+	if not g.monitoring.fixed(p) or not p.monitor:
+		p.monitor=false; p.stationary_monitor=false
+		return
+	station=Dispatch.new()
+	g.hud.canvas.add_child(station); station.position=Vector2(152,130)
+	station.setup(g,true)
+	g.ui_block=true; g.pointer.suspend()
 
+func leave_station():
+	if not is_instance_valid(station): return
+	station.hide(); station.queue_free(); station=null
+	var g=c.game; var p=g.local_player
+	if is_instance_valid(p):
+		p.monitor=false; p.stationary_monitor=false
+	if not c.panel.visible and g.hud.modal.is_empty():
+		g.ui_block=false
+		if active(): g.pointer.resume_from_ui()
+	g.sound.ui("close")
 
 func terminal(phone):
 	var g=c.game; var p=g.local_player
-	if not g.monitoring.fixed(p) and p.battery<=0:
-		p.monitor=false; phone.line("终端电量耗尽。使用背包电池，或到安保室充电。"); return
+	receiver=null
+	if p.battery<=0:
+		p.monitor=false; phone.line("终端没电了。换电池，或去安保室接入固定终端。"); return
 	p.monitor=true
-	monitor_status=phone.line("SAFE–07  /  "+("外接电源" if g.monitoring.fixed(p) else "电池 %s%%"%roundi(p.battery)),18)
-	var channels=GridContainer.new(); channels.columns=4; c.panel_body.add_child(channels)
-	for i in range(8): channels.add_child(phone.button("%02d · %s"%[i+1,g.monitoring.SHORT[i]],func(): p.channel=i; phone.open("monitor",false)))
-	var feed=load("res://scripts/surveillance.gd").new(); feed.game=g; feed.channel=p.channel; feed.custom_minimum_size=Vector2(0,450); c.panel_body.add_child(feed)
-	phone.line("安全教育示意影像 · "+g.monitoring.probe_status(p.channel),15)
-	for pair in [["回灯核验 · 消耗 8%","verify"],["隔离旧片 / 重接 · 消耗 6%","monitor_purge"],["标记危险区域","monitor_alert"],["扫描回波 · 消耗 10%","monitor_scan"],["显形核验 · 消耗 12%","monitor_reveal"],["固定终端扬声器诱导","monitor_lure"]]:
-		c.panel_body.add_child(phone.button(pair[0],func(): g.request_action(pair[1],str(p.channel))))
-	var radar=load("res://scripts/radar_panel.gd").new(); radar.game=g; radar.custom_minimum_size=Vector2(0,230); c.panel_body.add_child(radar)
-	for job in g.monitoring.tasks(p.channel): c.panel_body.add_child(phone.button("派发 · "+job.label,func(): g.request_action("monitor_task",str(p.channel)+":"+job.key)))
+	receiver=Dispatch.new()
+	c.panel_body.add_child(receiver); receiver.setup(g,false)

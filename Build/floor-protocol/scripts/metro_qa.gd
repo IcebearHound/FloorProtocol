@@ -78,7 +78,9 @@ func _ready():
 		pose(Vector3(-.5,0,[52,45,49][variant]),Vector3(2.2,1.5,[52,45,49][variant])); await wait(.3)
 		check(metro.unsafe_train(),"anomaly_blocks_safe_outcome_"+str(variant))
 		if variant==1: check(metro.refs.indicators[1].material_override==game.world.mats.red_emit,"red_light_fault_has_visible_panel_indicator")
-		if variant==2: check(metro.refs.silhouette.visible,"window_anomaly_has_actual_visible_geometry")
+		if variant==2:
+			check(metro.refs.silhouette.visible and is_instance_valid(metro.reflection) and metro.reflection.animated_bones>=10,"window_anomaly_has_actual_visible_geometry")
+			check(not metro.reflection.is_in_group("dialogue_actors") and metro.reflection.find_children("*","CollisionObject3D",true,false).is_empty(),"reflection_is_not_a_boarding_target")
 		await shot("03-anomaly-"+str(variant))
 	await hold_at("metro_skip",Vector3(-4.45,0,52.8))
 	check(game.state.metro.cycle==2 and game.state.metro.inspected.is_empty(),"reject_train_resets_car_inspections")
@@ -105,6 +107,7 @@ func _ready():
 	fake.pos=saved
 	game.speech.open(); await wait(.15); await shot("05-player-dialogue-input")
 	check(game.ui_block and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE,"chat_input_releases_cursor_and_blocks_movement")
+	check(game.speech.quotes.get_child(2).caption==game.speech.QUICK[2],"nearby_speech_uses_boarding_phrases")
 	game.speech.close(); check(not game.ui_block and not game.pointer.engaged,"closing_chat_does_not_steal_mouse")
 	await verify_all()
 	check(game.state.metro.actors[0].verified=="invalid" and game.state.metro.actors[0].mode=="flee","live_check_rejects_forged_identity")

@@ -443,7 +443,8 @@ func host_game():
 	_reset_network()
 	network_error=""
 	var peer=ENetMultiplayerPeer.new()
-	if boot_args.has("--host-test"): peer.set_bind_ip("127.0.0.1")
+	if boot_args.has("--host-test") or OS.get_environment("FLOOR_PROTOCOL_TEST_LOCAL_ONLY")=="1" and (boot_args.has("--shift-net-host") or boot_args.has("--field-devices-net-host") or boot_args.has("--metro-net-host")):
+		peer.set_bind_ip("127.0.0.1")
 	var error=peer.create_server(listen_port,7)
 	if error!=OK:
 		_network_failed("创建房间失败：端口 %s 可能被占用。关闭本机其他房间后重试。" % PORT)
@@ -746,7 +747,7 @@ func _apply_round_start():
 	if residential: return
 	pointer.refresh()
 	sound.effect("bell",-18,.8)
-	hud.notify("已抵达末班车站。R 查阅候车须知；先登记本人签章，再检查列车和同行者。" if subway.active() else "交接完成。R 随时查阅本层须知；先到接待处开始工作。",9)
+	hud.notify("R 展开车票。别把签章交给和你同名的人。" if subway.active() else "交接完成。R 随时查阅本层须知；先到接待处开始工作。",9)
 	_refresh_round_navigation.call_deferred()
 	if boot_args.has("--join-test"):
 		local_player.monitor=true
@@ -783,6 +784,7 @@ func _input(event):
 		if campaign.input(event): get_viewport().set_input_as_handled()
 		return
 	if is_instance_valid(reception) and reception.input(event): get_viewport().set_input_as_handled(); return
+	if is_instance_valid(subway) and subway.ticket_input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(field_devices) and field_devices.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(campaign) and campaign.enabled and campaign.phone_facility.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(speech):
@@ -844,10 +846,13 @@ func _unhandled_input(event):
 			hud.rules_visible=false
 			local_player.monitor=not local_player.monitor
 			local_player.stationary_monitor=local_player.monitor
-			if is_instance_valid(campaign) and campaign.enabled: campaign.handbook.open("terminal")
+			if is_instance_valid(campaign) and campaign.enabled: campaign.phone_facility.enter_station()
 			sound.ui("open" if local_player.monitor else "close")
 		elif key=="power" and not state.fuses_installed: request_action("install_fuse")
-		elif key.begins_with("supply_") and state.searched.has(key): request_action("container_collect",key)
+		elif key.begins_with("supply_") and state.searched.has(key):
+			var pending=storage.intent(local_player,key)
+			if pending.get("equip",false): request_action("inventory_equip",pending.item)
+			else: request_action("container_collect",key)
 		elif key.begins_with("door_"): request_action("door",key)
 		elif key.begins_with("hide_") or key in ["emf","coffee","radio"]: request_action("extra",key)
 
@@ -886,7 +891,7 @@ func _physics_process(delta):
 		if input_clock>=.05:
 			input_clock=0
 			var p=local_player
-			var packet={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"yaw":p.yaw,"pitch":p.pitch,"busy":ui_block or hud.rules_visible or not pointer.gameplay(),"badge":p.badge,"crouch":p.crouching,"flashlight":p.flashlight,"monitor":p.monitor,"stationary":p.stationary_monitor,"channel":p.channel,"hold":pointer.gameplay() and Input.is_action_pressed("interact") and not ui_block and not p.inventory.busy(p),"target":p.aim_target() if not ui_block else ""}
+			var packet={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"yaw":p.yaw,"pitch":p.pitch,"busy":ui_block or hud.rules_visible or not pointer.gameplay(),"badge":p.badge,"crouch":p.crouching,"flashlight":p.flashlight,"monitor":p.monitor,"stationary":p.stationary_monitor,"channel":p.channel,"hold":pointer.gameplay() and not hud.rules_visible and Input.is_action_pressed("interact") and not ui_block and not p.inventory.busy(p),"target":p.aim_target() if not ui_block else ""}
 			if authority: _accept_input(p.peer_id,packet)
 			else: _input_packet.rpc_id(1,packet)
 		film.set_shader_parameter("danger",local_player.exposure/100.0)
@@ -1030,6 +1035,7 @@ func _player_snapshots() -> Dictionary:
 		var p=players[id]
 		data[id]={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"pitch":p.pitch,"flashlight":p.flashlight,"yaw":p.rotation.y,"exposure":p.exposure,"battery":p.battery,"captured":p.captured,"hold_key":p.hold_key,"hold_progress":p.hold_progress,"badge":p.badge,"crouch":p.crouching,"inventory":p.inventory.snapshot(),"hidden":p.hidden,"hide_yaw":p.hide_yaw,"hide_return":p.hide_return,"hide_key":p.hide_key,"hide_cabinet":p.hide_cabinet,"emf_signal":p.emf_signal,"emf_until":p.emf_until,"coffee_until":p.coffee_until,"death_until":p.death_until,"death_source":p.death_source}
 		data[id].merge({"death_started":p.death_started,"death_actor":p.death_actor,"death_style":p.death_style,"death_serial":p.death_serial})
+		if p.has_meta("physical_container"): data[id]["storage_intent"]=p.get_meta("physical_container")
 		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress})
 		data[id].merge({"gaze":p.gaze,"safe_until":p.safe_until,"hide_pressure":p.hide_pressure})
 	return data
@@ -1067,6 +1073,8 @@ func _apply_snapshot(payload: PackedByteArray):
 		p.hold_key=s.get("hold_key","")
 		p.inventory.apply(s.inventory)
 		p.storage_key=s.storage_key; p.storage_serial=s.storage_serial
+		if s.has("storage_intent"): p.set_meta("physical_container",s.storage_intent)
+		elif p.has_meta("physical_container"): p.remove_meta("physical_container")
 		if p.hidden!=s.hidden: p.position=s.pos
 		p.hidden=s.hidden
 		p.hide_pressure=s.get("hide_pressure",0.0)
@@ -1448,6 +1456,7 @@ func _finish_rpc(data: Dictionary):
 	hud.show_result()
 
 func return_menu():
+	if is_instance_valid(speech): speech.close()
 	reception.finish(false)
 	if is_instance_valid(campaign) and campaign.enabled and not campaign.active and is_instance_valid(campaign.facility_story): campaign.facility_story.checkpoint()
 	# Send the departure before unloading the map, which can stall on cold

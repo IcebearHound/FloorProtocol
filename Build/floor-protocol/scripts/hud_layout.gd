@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Readout=preload("res://scripts/facility_readout.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
 const PAPER=Color("f1ede6")
 const FADED=Color("b7b2ad")
@@ -26,7 +27,7 @@ static func draw(h):
 	if p.captured:
 		g.spectator.draw(h)
 		return
-	if g.reception.talking: return
+	if g.reception.talking or (g.ui_block and is_instance_valid(g.campaign) and g.campaign.enabled and g.campaign.panel.visible): return
 	if p.hidden:
 		h.rect(Rect2(0,0,1440,330),Color(0.012,0.011,0.012,.98))
 		h.rect(Rect2(0,568,1440,332),Color(0.012,0.011,0.012,.98))
@@ -37,7 +38,7 @@ static func draw(h):
 		return
 	g.guidance.draw(h)
 	var time=int(s.get("remaining",720))
-	var section="07   /   NIGHT SHIFT"
+	var section="07   /   末班车站" if g.subway.active() else "07   /   NIGHT SHIFT"
 	if g.guidance.campaign_facility(): section="SAFE-07   /   "+("泵房维护道" if g.guidance.prefer_maintenance else "正门电梯")
 	h.text(Vector2(55,56),section,14,FADED)
 	h.line(Vector2(55,70),Vector2(78,70),AMBER,2)
@@ -49,16 +50,12 @@ static func draw(h):
 		h.text(Vector2(56,117),title,15,color)
 		h.line(Vector2(56,130),Vector2(180,130),Color(0.479,0.468,0.476,.25),2)
 		h.line(Vector2(56,130),Vector2(56+124*p.exposure/100,130),color,2)
-	if not p.monitor and h.modal=="" and not h.rules_visible:
+	if not p.monitor and not g.ui_block and h.modal=="" and not h.rules_visible:
 		var target=p.aim_target()
 		h.canvas.draw_circle(Vector2(720,450),1.4,Color(0.876,0.855,0.87,.65))
 		if target!="":
-			var title=str(g.world.targets[target].title).replace(" · 按住 E "," · ")
-			if g.field_devices.handles(target):
-				h.text(Vector2(455,724),title,18,PAPER)
-				h.text(Vector2(455,754),g.field_devices.hint(target),18,AMBER)
-			elif not h.interaction_indicator.visible:
-				Prompt.aim(h.canvas,"E",title)
+			if g.field_devices.handles(target): Readout.draw(h,target)
+			elif not h.interaction_indicator.visible: Readout.aim(h,target)
 	if not h.rules_visible and not p.monitor: team_marks(h,g,p,s)
 	if not h.rules_visible and not p.monitor and not (is_instance_valid(g.campaign) and g.campaign.enabled):
 		for i in range(3): slot(h,Vector2(55+i*65,807),i,int(p.supplies.get(["battery","aid","lure"][i],0)),["B","H","X"][i])
@@ -66,7 +63,7 @@ static func draw(h):
 		h.text(Vector2(440,842),p.inventory.NAMES.get(p.inventory.equipped,"手电筒"),15,AMBER)
 		h.text(Vector2(269,845),"G",14,FADED)
 		h.canvas.draw_circle(Vector2(294,839),3,AMBER if p.tool_charges>0 else Color(0.338,0.33,0.336,.5))
-		h.text(Vector2(1267,842),"R  值班簿",15,FADED)
+		if not g.subway.active(): h.text(Vector2(1267,842),"R  值班簿",15,FADED)
 		if s.get("case_carrier",0)==p.peer_id:
 			h.text(Vector2(1130,801),"▱  携带档案   J 放下",16,AMBER)
 	if p.stamina<p.max_stamina()-4 and not (is_instance_valid(g.campaign) and g.campaign.enabled):
@@ -99,7 +96,8 @@ static func draw(h):
 		h.text(Vector2(1120,669),g.ROLES[p.role],24,Color("322d29"))
 		h.text(Vector2(1120,704),p.name_tag,17,Color("605d5a"))
 	if p.monitor: terminal(h,g,p,s)
-	elif h.rules_visible and h.modal=="": journal(h,g,p,s)
+	elif h.rules_visible and h.modal=="":
+		if not g.subway.active(): journal(h,g,p,s)
 	elif not g.pointer.blocked():
 		var hint=controls_hint(g,s)
 		if not hint.text.is_empty(): h.text(hint.position,hint.text,14,FADED)

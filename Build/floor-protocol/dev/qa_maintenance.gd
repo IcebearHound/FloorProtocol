@@ -50,6 +50,111 @@ func reach(key: String) -> bool:
 	game.state.elapsed=maxf(game.state.elapsed+.3,p.inventory.action_until+.2)
 	return check(floor_test.find_approach(key),"physical ray: "+key)
 
+func key_event(code: int,down: bool):
+	var event=InputEventKey.new()
+	event.keycode=code; event.physical_keycode=code; event.pressed=down
+	Input.parse_input_event(event)
+	await process_frame; await process_frame
+
+func tap(code: int):
+	await key_event(code,true)
+	await key_event(code,false)
+
+func click(control: Control,where: Vector2=Vector2.INF,button=MOUSE_BUTTON_LEFT):
+	var at=control.get_global_transform_with_canvas()*(control.size*.5 if where==Vector2.INF else where)
+	for down in [true,false]:
+		var event=InputEventMouseButton.new()
+		event.position=at; event.global_position=at; event.button_index=button; event.pressed=down
+		root.push_input(event,true)
+		await process_frame
+	await process_frame
+
+func receivers() -> bool:
+	if not reach("security"): return false
+	var before=p.battery
+	p.battery=0
+	await tap(KEY_E)
+	var fixed=c.phone_facility.station
+	if not check(is_instance_valid(fixed) and p.monitor and game.ui_block and game.monitoring.fixed(p),"E opens hardwired desk without terminal battery"): return false
+	await tap(KEY_2); await tap(KEY_V); await floor_test.wait(.25)
+	check(p.channel==1 and p.battery==0 and game.state.monitor_probes.has(1),"desk routes keys and uses external power")
+	await floor_test.shot("02a-desk")
+	for i in [0,2,3,4,5,6,7]:
+		await tap(KEY_1+i)
+		await floor_test.wait(.15)
+		if not check(p.channel==i and fixed.feed.channel==i,"live receiver CH-%02d"%(i+1)): return false
+		await floor_test.shot("02a-feed-%d"%(i+1))
+	await click(fixed.bank[4])
+	if not check(p.channel==4,"pointer selects the on-screen office key"): return false
+	await click(fixed.feed,Vector2.INF,MOUSE_BUTTON_WHEEL_UP)
+	if not check(p.channel==3,"wheel changes the displayed feed"): return false
+	await tap(KEY_E)
+	if not check(not p.monitor and not game.ui_block,"disconnect releases controls"): return false
+	p.battery=before
+	c.handbook.open("terminal")
+	await floor_test.wait(.3)
+	var portable=c.phone_facility.receiver
+	if not check(is_instance_valid(portable) and p.monitor and not game.monitoring.fixed(p) and c.handbook.page=="monitor","portable receiver bypasses home router screen"): return false
+	await tap(KEY_4); await tap(KEY_F); await tap(KEY_V)
+	await floor_test.wait(.25)
+	check(p.channel==3 and portable.radar.visible and game.state.radar_scans.has(3) and p.battery==before-10,"portable radar takes 10% only once")
+	await floor_test.shot("02a-scan")
+	await click(portable.actions[KEY_ESCAPE])
+	return check(not p.monitor and not c.panel.visible and not game.ui_block,"click receiver exit and resume play")
+
+func service_calls() -> bool:
+	# Inject isolated order variants after the normal circuit. Both use
+	# real code generation, authority checks, controller keys and cooldowns.
+	for i in 2:
+		var job=game.state.orders[i]; var saved=job.duplicate(true); var prior=game.state.orders_done
+		job.active=true; job.done=false; job.seen=false; job.next=0
+		if not reach("order_note_"+str(i)): return false
+		await tap(KEY_E)
+		if not check(job.seen and reach("order_console_"+str(i)),"collect and reach "+str(i)): return false
+		if i==0:
+			for digit in job.code:
+				game.state.elapsed+=1.1
+				await tap(KEY_1+int(digit)-1)
+		else:
+			await floor_test.wait(.2); await floor_test.shot("02e-balance")
+			for index in 3:
+				for tick in int(job.code[index]):
+					game.state.elapsed+=1.1
+					await tap(KEY_1+index)
+			if not check(not job.done and job.values==job.code,"three physical dials ready for confirmation"): return false
+			game.state.elapsed+=1.1; await tap(KEY_E)
+		if not check(job.done and game.state.orders_done==prior+1,"work order "+str(i)+" via keys"): return false
+		game.state.orders[i]=saved; game.state.orders_done=prior
+	return true
+
+func originals() -> bool:
+	var originals_held=["tape_0","tape_1"]
+	for key in originals_held:
+		if not reach(key): return false
+		floor_test.held(key,2.9)
+	if not check(p.inventory.tape_ids==originals_held and game.state.tapes==originals_held,"original tapes collected by owner"): return false
+	game.state.elapsed+=1
+	game.request_action("inventory_equip","tapes")
+	var token=c.member_tokens[p.peer_id]
+	c.facility_story.checkpoint()
+	var saved=c.State.new()
+	if not check(saved.load_game(c.model.save_path) and saved.data.facility_players.has(token),"saved the owner's bag"): return false
+	var record=saved.data.facility_players[token]
+	var legacy=record.duplicate(true)
+	legacy.erase("tape_ids"); legacy.erase("equipped")
+	c.model.data.facility_players[token]=legacy
+	c.facility_story.restore_member(p.peer_id,token)
+	if not check(p.inventory.tape_ids.is_empty() and game.state.tapes==originals_held,"legacy saves never claim team recordings"): return false
+	c.model.data.facility_players[token]=record
+	p.inventory.equipped="none"; p.inventory.bag_open=true
+	p.set_meta("physical_container","take:supply_6:fuse:1")
+	c.facility_story.restore_member(p.peer_id,token)
+	if not check(p.inventory.equipped=="tapes" and p.inventory.tape_ids==originals_held and not p.inventory.busy(p) and not p.inventory.bag_open and not p.has_meta("physical_container"),"restore tapes and hand, retire stale interaction"): return false
+	for number in [1,2,1]:
+		c.phone_facility.use_item("tapes")
+		if not check(game.hud.notice.begins_with("录音 %02d"%number),"play back tape %02d"%number): return false
+	return true
+
 func drill():
 	p=game.local_player
 	if not check(game.phase=="playing" and c.enabled and not c.active and game.guidance.campaign_facility() and is_instance_valid(p),"resume real SAFE-07 transfer"): return
@@ -59,9 +164,15 @@ func drill():
 	var guide=game.guidance
 	c.handbook.open("tasks"); await floor_test.wait(.45)
 	await floor_test.shot("01-power")
+	var map=c.panel_body.find_child("EvacuationPlan",true,false)
+	if not check(is_instance_valid(map) and map.is_visible_in_tree() and map.pins.has("campaign_manifest") and not guide.route_points.is_empty(),"floor polygons and selected walking path are visible"): return
+	await click(map,map.pins.campaign_manifest); await floor_test.wait(.3)
+	if not check(guide.selected=="campaign_manifest","select the archive pin"): return
+	await tap(KEY_BRACKETRIGHT)
+	check(guide.selected!="campaign_manifest","cycle without leaving the floor plan")
 	var switcher=c.panel_body.find_child("FacilityRouteSwitch",true,false)
 	if not check(is_instance_valid(switcher) and switcher.is_visible_in_tree(),"phone offers a local route switch"): return
-	switcher.pressed.emit(); await floor_test.wait(.28)
+	await click(switcher); await floor_test.wait(.28)
 	if not check(guide.prefer_maintenance and not game.state.power_done and guide.selected.begins_with("supply_"),"shared fuse work before either route"): return
 	await floor_test.shot("02-maintenance")
 	var clock=preload("res://scripts/campaign/phone_clock.gd")
@@ -72,25 +183,61 @@ func drill():
 	for door in game.world.doors:
 		game.world.doors[door].opened=true; game.state.doors[door]=true
 	await floor_test.wait(.7); game._build_navigation()
+	if not await receivers(): return
 	for slot in 2:
 		guide.refresh()
 		var box=guide.selected
-		if not check(box.begins_with("supply_"),"guided to fuse "+str(slot+1)): return
+		if not check(box.begins_with("supply_") and game.storage.sealed_fuse(box),"guided to sealed fuse "+str(slot+1)): return
 		if not reach(box): return
-		floor_test.held(box,2.25)
-		if not check(p.storage_key==box,"search opens selected container"): return
-		game.request_action("container_transfer","take:"+box+":fuse:1")
-		game.hud.backpack.close(false)
+		floor_test.held(box,1.0)
+		check(p.inventory.amount("fuse",p)==slot and not game.state.searched.has(box),"half search transfers nothing")
+		if slot==0:
+			await floor_test.wait(.1); await floor_test.shot("02b-pull")
+		floor_test.held(box,1.25)
+		if not check(p.storage_key.is_empty() and p.inventory.amount("fuse",p)==slot+1 and game.state.containers[box].items.fuse==0 and game.state.team_fuses==slot+1,"held search takes one physical piece"): return
+		floor_test.held(box,2.1)
+		check(not game.hud.backpack.visible and p.storage_key.is_empty() and p.hold_progress==0,"continued hold does not reopen")
 		game.request_action("container_collect",box)
-		if not check(p.inventory.amount("fuse",p)==1,"single held fuse acquired"): return
-		game.state.elapsed+=2
-		game.request_action("inventory_equip","fuse")
-		if not reach("power"): return
-		game.request_action("install_fuse")
-		if not check(int(game.state.get("fuses_inserted",0))==slot+1 and p.inventory.equipped!="fuse","installed last loose fuse, hand clear"): return
+		check(p.storage_key==box,"tap reopens the empty tube for ordinary transfers")
+		if slot==0:
+			await floor_test.wait(.24)
+			if not check(game.hud.backpack.visible,"tray is usable after removing the fuse"): return
+			await tap(KEY_LEFT)
+			if not check(game.hud.backpack.storage_view.selected==5,"select fuse with arrow"): return
+			await floor_test.shot("02b-trays")
+			await tap(KEY_Q)
+			if not check(not game.hud.backpack.visible and game.storage.intent(p,box).get("equip",false),"Q selects deposit, hand still empty"): return
+			await floor_test.wait(.15); await floor_test.shot("02b-ready")
+			await tap(KEY_E)
+			if not check(p.inventory.equipped=="fuse" and p.inventory.amount("fuse",p)==1,"E draws selected piece before deposit"): return
+			game.state.elapsed+=1
+			await tap(KEY_E)
+			if not check(game.state.containers[box].items.fuse==1 and game.state.team_fuses==0 and p.inventory.amount("fuse",p)==0,"aimed deposit clears the hand"): return
+			game.state.elapsed+=1
+			await tap(KEY_E); await tap(KEY_E)
+			if not check(not game.hud.backpack.visible and game.storage.intent(p,box).get("item","")=="fuse","reopen and select withdrawal"): return
+			await tap(KEY_E)
+			if not check(game.state.containers[box].items.fuse==0 and game.state.team_fuses==1 and p.inventory.amount("fuse",p)==1,"return to original physical stock"): return
+		else:
+			game.request_action("container_close"); game.hud.backpack.close(false)
+	guide.refresh()
+	if not check(guide.selected=="power" and reach("power"),"one trip with both fuses"): return
+	await floor_test.wait(.25); await floor_test.shot("02c-equip")
+	await tap(KEY_E)
+	if not check(p.inventory.equipped=="fuse" and not game.state.fuses_installed,"take fuse into hand before fitting"): return
+	for slot in 2:
+		game.state.elapsed+=1
+		await tap(KEY_E)
+		if not check(game.state.get("fuses_inserted",0)==slot+1 and p.inventory.amount("fuse",p)==1-slot and game.state.team_fuses==1-slot,"press to fit one physical fuse"): return
+	check(p.inventory.equipped!="fuse","empty hand after fitting pair")
 	for number in game.state.sequence:
-		game.state.elapsed+=1.3; game.request_action("repair_digit",str(number))
+		game.state.elapsed+=1.3
+		await tap(KEY_1+int(number)-1)
+		if game.state.repair_step==1:
+			await floor_test.wait(.25); await floor_test.shot("02d-circuit")
 	if not check(game.state.power_done,"sequence restores power"): return
+	if not await service_calls(): return
+	if not originals(): return
 	for key in ["campaign_manifest","facility_inlet","facility_outlet","relay_pump","campaign_service"]:
 		guide.refresh()
 		if not check(guide.selected==key,"next "+key+" observed "+guide.selected): return

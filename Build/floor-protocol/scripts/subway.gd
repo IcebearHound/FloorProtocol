@@ -1,6 +1,7 @@
 extends Node
 
-const FACTS=["metro_destination","metro_lights","metro_window"]
+const Pass=preload("res://scripts/boarding_pass.gd")
+const FACTS=Pass.FIELDS
 var game
 var scene
 var refs={}
@@ -12,6 +13,7 @@ var truth={}
 var closed_doors_receipt={}
 var seen_cycle=-1
 var seen_stage=""
+var reflection: Node3D
 var travel=0.0
 var client_travel=0.0
 var doors_amount=0.0
@@ -49,6 +51,7 @@ func set_enabled(value: bool):
 
 func clear_views():
 	closed_doors_receipt.clear()
+	if is_instance_valid(reflection): reflection.queue_free(); reflection=null
 	for actor in actors.values(): actor.queue_free()
 	actors.clear()
 	for key in people:
@@ -88,19 +91,31 @@ func begin(demo: bool=false):
 		truth[i]=fake
 		game.state.metro.actors.append({"id":i,"skin":skin,"name":name_tag,"claim":peer,"pos":Vector3(-2.8-i*.64,0,48.5+i*2.1),"yaw":0.0,"mode":"waiting","step":0,"verified":"","wait_until":game.state.elapsed+4.0+i,"copy_action":"idle"})
 	next_train()
-	game.broadcast("电梯抵达末班车站。先检查列车、核对同行者；聊天和外貌都可能被模仿。R 查看候车须知。",9)
+	if not game.state.get("campaign_mode",false) or game.state.get("campaign_route","")!="maintenance":
+		game.broadcast("车票背面写着：别跟和你同名的人上车。",5)
 
 func move_player(p,pos: Vector3):
 	p.position=pos; p.last_safe=pos; p.target_pos=pos; p.velocity=Vector3.ZERO
 	p.hidden=false; p.monitor=false; p.stationary_monitor=false; p.safe_until=0
-	p.yaw=-PI/2; p.rotation.y=p.yaw; p.pitch=0
+	# Face the centre doors, not the blank wall beyond the lift.
+	p.yaw=atan2(pos.x-2.,pos.z-52.); p.rotation.y=p.yaw; p.pitch=0
+	p.hold_progress=0; p.hold_key=""; p.task_hold=false
 	game.storage.close(p)
 
 @rpc("authority","call_remote","reliable")
 func arrive(pos: Vector3):
 	if not is_instance_valid(game.local_player): return
 	move_player(game.local_player,pos)
-	game.speech.close(); game.hud.close_modal(); game.pointer.release()
+	game.speech.close(); game.hud.close_modal(); game.pointer.resume_from_ui()
+
+func ticket_input(event: InputEvent) -> bool:
+	if not active() or frozen() or game.phase!="playing" or game.ui_block or game.hud.modal!="" or game.hud.backpack.visible: return false
+	var p=game.local_player
+	if not is_instance_valid(p) or p.captured or p.monitor or p.death_until>game.state.elapsed: return false
+	if event.is_action_pressed("rules") or game.hud.rules_visible and event.is_action_pressed("pause"):
+		game.hud.toggle_rules()
+		return true
+	return game.hud.rules_visible and not event.is_action_pressed("fullscreen")
 
 func next_train():
 	var m=game.state.metro
@@ -111,14 +126,6 @@ func next_train():
 	m.facts={"destination":"回收站" if anomaly==0 else "南出口","red_lights":anomaly==1,"window_shadow":anomaly==2}
 	travel=0; client_travel=0
 
-func fact_result(key: String) -> String:
-	var f=game.state.metro.facts
-	match key:
-		"metro_destination": return "观察记录：车头终点显示「"+f.destination+"」。候车须知要求「南出口」。"
-		"metro_lights": return "观察记录：车内灯组为白 / 红 / 白。" if f.red_lights else "观察记录：车内三组灯均为白色。"
-		"metro_window": return "观察记录：空车窗内有一道人影，车厢里没有对应乘客。" if f.window_shadow else "观察记录：空车窗内没有人影。"
-	return ""
-
 func unsafe_train() -> bool:
 	var f=game.state.metro.facts
 	return f.destination!="南出口" or f.red_lights or f.window_shadow
@@ -128,6 +135,8 @@ func hold(p,key: String,delta: float) -> bool:
 	if not active() or game.state.metro.stage!="docked": p.hold_progress=0; return true
 	# Revalidate server-side even if called outside the normal input loop.
 	if not game._near(p,key,4.6): p.hold_progress=0; return true
+	if Pass.stamp_for(game.state.metro,key,p)!="":
+		p.hold_progress=0; return true
 	p.hold_progress+=delta
 	var duration=2.0 if key in ["metro_skip","metro_depart"] else 1.3
 	if p.hold_progress<duration: return true
@@ -135,12 +144,11 @@ func hold(p,key: String,delta: float) -> bool:
 	var m=game.state.metro
 	if key in FACTS:
 		m.inspected[key]=true
-		game.notify_player(p.peer_id,fact_result(key),7)
 		game.broadcast_sound("scanner",game.world.targets[key].position)
 	elif key=="metro_register":
 		m.verified["p"+str(p.peer_id)]=true
 		game.speech.emit_line("p"+str(p.peer_id),p.name_tag,"我的签章办好了。上车前你再对一下。")
-		game.notify_player(p.peer_id,"本人活体登记完成。靠近同行者，长按 E 核对；伪人也会声称自己通过了。",6)
+		game.broadcast_sound("scanner",game.world.targets[key].position)
 	elif key.begins_with("person_"):
 		verify(p,key.substr(7))
 	elif key=="metro_skip":
@@ -153,7 +161,7 @@ func hold(p,key: String,delta: float) -> bool:
 			if actor.mode=="gone": continue
 			actor.pos=Vector3(-3.0-actor.id*.65,0,48.5+actor.id*2.1)
 			actor.mode="waiting" if actor.verified!="invalid" else "flee"; actor.step=0
-		next_train(); game.broadcast("已放弃本班列车。退回黄线内，检查下一班；同行者的核验记录保留。",6)
+		next_train(); game.broadcast("下一班进站。签章仍有效。",4)
 	elif key=="metro_depart": request_depart(p)
 	return true
 
@@ -239,7 +247,7 @@ func tick(delta: float):
 	var m=game.state.metro
 	if m.stage=="arriving" and game.state.elapsed-m.at>=7.0:
 		m.stage="docked"; m.at=game.state.elapsed
-		game.broadcast("列车已到站。上车前检查三处车况，并核对同行者的活体签章。",6)
+		game.broadcast("车门已开。请核对车票。",3)
 	if m.stage=="ambush" and game.state.elapsed-m.at>=2.02:
 		game.finish(false,m.result_reason); return
 	if m.stage=="departing":
@@ -280,6 +288,29 @@ func add_person(speaker: String, parent, position: Vector3, own: bool=false):
 		parent.add_child(area); area.position=Vector3(0,1.35,0); people[key]=area
 	game.world.targets[key]={"position":position+Vector3(0,1.35,0),"area":people[key],"title":"核对同行者 · 长按 E 活体签章"}
 
+# The shape in the glass has the silhouette of a member of the party.
+# Keep it out of the guest registry, collisions, prompts and dialogue.
+func window_shadow(m,delta: float):
+	refs.silhouette.visible=m.facts.get("window_shadow",false) or m.stage=="ambush"
+	if not refs.silhouette.visible or m.actors.is_empty(): return
+	if not is_instance_valid(reflection):
+		var double=preload("res://scripts/staff_avatar.gd").new()
+		refs.silhouette.add_child(double)
+		double.remove_from_group("dialogue_actors")
+		double.build(false,3,m.actors[0].skin)
+		var dark=StandardMaterial3D.new()
+		dark.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		dark.albedo_color=Color("060b0d")
+		for mesh in double.find_children("*","MeshInstance3D",true,false):
+			mesh.material_override=dark
+			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		double.scale=Vector3(1.06,1.09,1.06)
+		double.rotation.y=-.3
+		reflection=double
+	# A late turn after the inspector has finished, not a jump cut.
+	var turn=-PI*.5 if m.inspected.has("metro_window") else -.3
+	reflection.rotation.y=lerp_angle(reflection.rotation.y,turn,1.-exp(-2.2*delta))
+
 func _process(delta):
 	if not is_instance_valid(scene): return
 	if enabled!=active(): set_enabled(active())
@@ -301,7 +332,7 @@ func _process(delta):
 	refs.barrier.collision_layer=0 if open else 1
 	for key in refs.targets: refs.targets[key].position=refs.targets[key].area.global_position
 	refs.destination.text=m.facts.get("destination","南出口")
-	refs.silhouette.visible=m.facts.get("window_shadow",false) or m.stage=="ambush"
+	window_shadow(m,delta)
 	for i in range(refs.lights.size()):
 		var red=m.stage=="ambush" or (i==1 and m.facts.get("red_lights",false))
 		refs.lights[i].light_color=Color("d92519") if red else Color("d9ded1")
@@ -346,12 +377,4 @@ func draw(h):
 		h.rect(Rect2(0,0,1440,900),Color(0,0,0,fade))
 		if fade>.3: h.text(Vector2(548,454),"下一站：南出口",32,Color("d0c3a4"),true)
 		return
-	h.text(Vector2(55,117),"第 %02d 班  /  车况检查 %s / 3  /  %s" % [m.cycle,m.inspected.size(),"请勿越过黄线" if m.stage=="arriving" else "长按 E 核对同行者"],16,Color("b1b39c"))
-	if h.rules_visible:
-		h.rect(Rect2(290,155,860,620),Color("111c19"),Color("697660"))
-		h.text(Vector2(327,207),"末 班 车 候 车 须 知",29,Color("d0b789"),true)
-		var rules=["01  目的地必须为「南出口」。","02  三组车内照明必须全部为白色。","03  空车窗内不得出现没有乘客对应的人影。","04  异常列车不要乘坐：全员留在站台，长按调度台 E 换班。","05  名字、外观和聊天都可被模仿。靠近同行者长按 E 核验。","06  本人可在电梯旁登记签章；全员上车后，长按车内发车按钮。"]
-		for i in range(rules.size()): h.text(Vector2(327,270+i*53),rules[i],18,Color("ced1bb"),true)
-		h.text(Vector2(327,639),"已核验："+str(m.verified.values().count(true))+" 人  /  已拒绝异常同行者："+str(m.verified.values().count(false)),18,Color("d0b789"))
-		h.paragraph(Vector2(327,680),"发车后无法返回站台。请先查清车况，并确认每一位同行者都通过了活体核验。",754,18)
-		h.text(Vector2(327,746),"R 收起  ·  Y / Enter 附近发言  ·  表现得像你自己",16,Color("82968c"))
+	Pass.draw(h,m)
