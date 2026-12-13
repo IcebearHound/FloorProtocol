@@ -37,6 +37,7 @@ func bind(world):
 		target.position=target.area.global_position
 		if target.has("inside"): target.inside+=delta
 	world.dressing.upgrade_baked_lockers()
+	load("res://scripts/campaign/shift_fittings.gd").facility(self)
 	for portal in world.layout.portals:
 		var door=world.doors[portal.key]
 		portal.pos=door.root.global_position

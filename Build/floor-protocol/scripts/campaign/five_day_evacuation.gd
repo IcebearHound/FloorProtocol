@@ -77,6 +77,7 @@ func setup(world):
 		["five_evac_medic","医务交接",Vector3(.38,1.39,0),Vector3(.39,0,1.92)]]:
 		w.anchor(row[0],row[1],receiver+row[2],receiver+row[3])
 	build_checkpoint(receiver)
+	preload("res://scripts/campaign/line_fittings.gd").transfer(props,Space.offset(c,"B10"))
 	station_solids=[]
 	for x in [-1.2,1.2]:
 		var desk=Library.new().instantiate("office/desk2_weathered"); props.add_child(desk); var bounds=Library.new().bounds(desk)
@@ -227,6 +228,8 @@ func build_train():
 		var lens=MeshInstance3D.new(); fixture.add_child(lens); lens.mesh=BoxMesh.new(); lens.mesh.size=Vector3(.40,.16,.025); lens.position.z=.07; lens.material_override=glow_material
 		var light=OmniLight3D.new(); fixture.add_child(light); light.position.z=.15; light.light_energy=.7; light.omni_range=3.2; light.light_color=Color("f4dfb0")
 	ride.setup(self)
+	var center=Vector3(b.get_center().x,entry.y,b.get_center().z)
+	preload("res://scripts/campaign/line_fittings.gd").carriage(train_frame,center,0.)
 func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); body.add_child(shape); shape.shape=mesh.mesh.create_trimesh_shape()
 	return body

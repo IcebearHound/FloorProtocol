@@ -132,6 +132,7 @@ func build_shaft():
 				preload("res://scripts/campaign/huaiyin_manhole_paint.gd").apply_cover(cover,"ServiceWell",true)
 
 func finish_setup():
+	preload("res://scripts/campaign/line_fittings.gd").well_rim(root,CENTER)
 	var light=OmniLight3D.new(); root.add_child(light); light.position=Vector3(CENTER.x,BOTTOM+2.5,CENTER.z); light.light_energy=.9; light.omni_range=5
 
 func extend_legacy_branch():

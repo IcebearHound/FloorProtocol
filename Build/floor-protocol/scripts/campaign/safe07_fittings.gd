@@ -39,6 +39,7 @@ func ink(parent: Node3D,at: Vector3,copy: String,height: float,tint: String=PAPE
 	return line
 
 func install(c):
+	preload("res://scripts/campaign/shift_fittings.gd").intake(self)
 	for door in c.safe07.DOORS:
 		var pivot=c.door_pivot(door)
 		if not is_instance_valid(pivot): continue

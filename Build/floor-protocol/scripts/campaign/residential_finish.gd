@@ -16,6 +16,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 		jobs.append(utility.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").telephone.bind(home,visual,layer))
 		jobs.append(porch.bind(home))
+		jobs.append(network_shelf.bind(map,layer))
 	for linen in [false,true]:
 		var rig=map.get_node_or_null("Cabinets/"+("cabinet_housea_wardrobe_1" if linen else "wardrobe"))
 		if rig and not rig.has_node("Joinery"): jobs.append(Wardrobes.install.bind(map,layer,linen))
@@ -32,7 +33,31 @@ static func steps(map: Node3D,layer: int) -> Array:
 				if not unit.has_node("DoorFrame/Door/Fittings"): jobs.append(Flats.entry.bind(unit))
 				if Layout.occupied(level,i) and not unit.has_node("Living"):
 					jobs.append(Flats.furnish.bind(unit,level,i))
+	jobs.append_array(preload("res://scripts/campaign/street_fittings.gd").steps(map))
 	return jobs
+
+static func network_shelf(map: Node3D,layer: int):
+	var rig=map.get_node_or_null("Cabinets/cabinet_housea_side")
+	if not rig: return
+	var b=Props.new()
+	b.pose.origin=Vector3(0,.65,-rig.size.z*.6)
+	# The top and pliers tray meet the existing case and loose tool exactly.
+	for level in [0.,-.129]:
+		var z=.014 if level==0. else .139
+		b.soft(Vector3(0,level-.012,z),Vector3(.491,.024,.315),.012,b.JADE if level==0. else b.IVORY)
+		b.box(Vector3(0,level-.011,z+.153),Vector3(.472,.016,.012),b.BRASS,b.METAL)
+	b.box(Vector3(0,-.208,-.153),Vector3(.492,.641,.053),b.NAVY)
+	b.soft(Vector3(.16,.067,-.113),Vector3(.116,.076,.047),.009,b.IVORY)
+	for x in [-.216,.216]:
+		for y in [-.436,.029]:
+			b.rod(Vector3(x,y,-.164),Vector3(x,y,-rig.size.z*.398),.017,b.BRASS)
+		b.box(Vector3(x,-.214,-.115),Vector3(.028,.58,.03),b.NAVY)
+		b.rod(Vector3(x,-.299,-.111),Vector3(x,-.153,.192),.013,b.BRASS)
+		b.rod(Vector3(x,-.254,-.111),Vector3(x,-.019,.103),.011,b.BRASS)
+	for i in 3:
+		var x=-.052+.035*i
+		b.tube([Vector3(x,.024,.079),Vector3(x,.024,.115),Vector3(.123,.022,.134+.008*i),Vector3(.161,.038,.105),Vector3(.165,.056,-.107)],.004,[b.CLAY,b.IVORY,b.NAVY][i],b.PAINT)
+	b.mount(rig,"NetworkShelves",layer)
 
 static func bedrooms(home,visual,layer):
 	# Clear the front corners for the charging pads before HomeLighting

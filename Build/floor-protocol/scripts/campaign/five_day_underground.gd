@@ -141,6 +141,7 @@ func build_gate(key: String,z: float):
 		piece.position=Vector3(-width/2+i*width/4,0,0)-bounds.position*piece.scale
 	var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); collision.shape.size=Vector3(width,height,.16); collision.position.y=height/2; body.add_child(collision)
 	body.position=Vector3(x,-10.0 if Space.active(c) else FLOOR+.02,z); gates[key]=body
+	preload("res://scripts/campaign/line_fittings.gd").crossing(body,width,height,key=="metro")
 	gate_labels[key]=label("地铁方向 · 分隔闸" if key=="metro" else "市政方向 · 隔离栅",Vector3(x,-7.25 if Space.active(c) else FLOOR+4.9,z+.18)); gate_labels[key].billboard=BaseMaterial3D.BILLBOARD_ENABLED
 	for side in [-1,1]:
 		var name="five_gate_"+key+("_near" if side==1 else "_far")

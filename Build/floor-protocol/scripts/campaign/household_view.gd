@@ -55,7 +55,7 @@ func update():
 		cargo_audio=cargo_signature(v.get("cargo",{}))
 		apartment_lamps.clear(); blackout_seen=false
 		lamps=c.map.get_children().filter(func(node): return node is Light3D)
-		if c.Layout.active(c): lamps=c.map.find_children("*","Light3D",true,false).filter(func(n):return n.get_meta("circuit","")=="hallway")
+		if c.Layout.active(c): lamps=c.map.find_children("*","Light3D",true,false).filter(func(n):return n.get_meta("circuit","") in ["hallway","shop"])
 		var apartment=c.map.get_node_or_null("Buildings/NPCResidence")
 		if apartment:
 			apartment_lamps=apartment.find_children("*","Light3D",true,false)
@@ -123,7 +123,9 @@ func update():
 		if lamp.visible==outage: lamp.visible=not outage
 	for lamp in lamps:
 		if not lamp is Light3D or v.stage!="home": continue
-		if lamp.get_meta("circuit","")=="hallway":
+		if lamp.get_meta("circuit","")=="shop":
+			if lamp.visible==outage: lamp.visible=not outage
+		elif lamp.get_meta("circuit","")=="hallway":
 			var repaired=v.day==1 or t.get("lamp_fixed",false)
 			var powered=v.day<4 or (v.power>0 and t.get("power_route","balanced")!="cameras")
 			var energy=0.0 if outage else .55 if repaired and powered else .035 if powered and not t.get("isolated",false) else 0.0

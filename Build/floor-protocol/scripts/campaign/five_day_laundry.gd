@@ -36,7 +36,10 @@ func setup(world):
 		var mesh=c.map.get_node("Buildings/B04/"+pair[1]); var parent=mesh.get_parent(); var original=mesh.transform
 		var bounds=parent.global_transform.affine_inverse()*mesh.global_transform*mesh.mesh.get_aabb()
 		var hinge=Node3D.new(); hinge.name="FiveDayDrum_"+pair[0]; parent.add_child(hinge)
-		hinge.position=Vector3(bounds.position.x,bounds.get_center().y,bounds.get_center().z)
+		# B04 is turned a quarter turn. Its local X measures door thickness,
+		# not width; local +Z is the edge opposite the pull on both banks.
+		hinge.position=bounds.get_center()
+		hinge.position.z=bounds.end.z
 		mesh.reparent(hinge,true); panels[pair[0]]={"mesh":mesh,"parent":parent,"transform":original,"hinge":hinge}
 
 func restore():

@@ -21,6 +21,7 @@ var doors_amount=0.0
 func setup():
 	scene=load("res://scenes/metro_platform.tscn").instantiate(); game.world.add_child(scene)
 	refs=scene.decode(scene.registry)
+	preload("res://scripts/campaign/line_fittings.gd").platform(scene,refs.train)
 	collect_bodies(scene)
 	set_enabled(false)
 
