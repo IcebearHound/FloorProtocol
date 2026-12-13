@@ -8,7 +8,12 @@ var clock=0.0
 var generation=0
 var removing={}
 var invitation_address=""
+var local_choice=""
 var revision=0
+# A voluntary roll call, scoped to one lobby. Never part of a saved member
+# identity or the campaign loading barrier (ready_peers).
+var checked={}
+var changed=false
 
 func setup(owner):
 	game=owner; name="NetworkSession"
@@ -18,7 +23,8 @@ func setup(owner):
 		if saved is Dictionary: bans=saved
 
 func reset():
-	generation+=1; statuses.clear(); removing.clear(); invitation_address=""; clock=0; revision+=1
+	generation+=1; statuses.clear(); removing.clear(); invitation_address=""; local_choice=""; clock=0; revision+=1
+	checked.clear(); changed=false
 
 func blocked(token: String) -> bool:
 	return bans.has(token.sha256_text())
@@ -43,8 +49,10 @@ func invite_addresses() -> Array[String]:
 	var result: Array[String]=[]
 	if not invitation_address.is_empty(): result.append(invitation_address)
 	if game.authority:
-		for address in preload("res://scripts/network_panel.gd").local_endpoints(game.listen_port):
-			if address not in result: result.append(address)
+		if not local_choice.is_empty() and local_choice not in result: result.append(local_choice)
+		if not game.boot_args.has("--host-test"):
+			for address in preload("res://scripts/network_panel.gd").local_endpoints(game.listen_port):
+				if address not in result: result.append(address)
 		result.append("127.0.0.1:"+str(game.listen_port))
 	elif not game.connecting_endpoint.is_empty(): result.append(game.connecting_endpoint)
 	return result
@@ -90,7 +98,31 @@ func _removed(reason: String):
 
 func finish_removal(reason: String):
 	game.return_menu(); game.network_entry_mode="join"; game.network_error=reason
-	game.menu_stage.present_network(game.hud,"join"); game.hud.notify(reason,10)
+	game.menu_stage.present_network(game.hud,"join")
+
+func forget(id: int):
+	checked.erase(id)
+	statuses.erase(id)
+	revision+=1
+
+func report(value: bool):
+	if game.phase!="lobby": return
+	if game.authority: mark(1,value)
+	else: _report.rpc_id(1,value)
+
+@rpc("any_peer","call_remote","reliable")
+func _report(value: bool):
+	# No peer id on the wire: a caller can operate only their own lamp.
+	mark(game.multiplayer.get_remote_sender_id(),value)
+
+func mark(id: int,value: bool):
+	if not game.authority or game.phase!="lobby" or not game.roster.has(id): return
+	if checked.get(id,false)==value: return
+	checked[id]=value
+	changed=true
+
+func has_reported(id: int) -> bool:
+	return game.phase=="lobby" and game.roster.has(id) and statuses.get(id,{}).get("checked",false)
 
 static func quality(rtt: int,loss: float) -> String:
 	if rtt>250 or loss>5: return "不稳定"
@@ -100,9 +132,10 @@ static func quality(rtt: int,loss: float) -> String:
 func refresh():
 	if not game.authority: return
 	var next={}
+	var peers=game.multiplayer.get_peers()
 	for id in game.roster:
 		var rtt=0; var loss=0.0; var state="本地单人" if game.practice else "本地主机" if id==1 else "在线"
-		if id!=1 and game.multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+		if id in peers and game.multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 			var peer=game.multiplayer.multiplayer_peer.get_peer(id)
 			if peer:
 				rtt=maxi(0,int(peer.get_statistic(ENetPacketPeer.PEER_ROUND_TRIP_TIME)))
@@ -111,7 +144,8 @@ func refresh():
 				if game.campaign.enabled and not game.campaign.ready_peers.has(id): state="加载中"
 			next[id]={"rtt":rtt,"loss":snappedf(loss,.1),"state":state}
 		else: next[id]={"rtt":rtt,"loss":loss,"state":state}
-	statuses=next; revision+=1
+		if game.phase=="lobby": next[id].checked=checked.get(id,false)
+	statuses=next; changed=false; revision+=1
 	if not game.practice and not game.multiplayer.get_peers().is_empty(): _status.rpc(statuses)
 
 @rpc("authority","call_remote","unreliable_ordered")
@@ -122,4 +156,6 @@ func _status(data: Dictionary):
 func _process(delta: float):
 	if not is_instance_valid(game) or game.phase not in ["playing","lobby","result"]: return
 	clock+=delta
-	if clock>=1.0: clock=0; refresh()
+	# Coalesce a burst of button presses, then repeat on the normal status
+	# heartbeat so a missed packet cannot leave a stale lamp.
+	if clock>=1.0 or (changed and clock>=.10): clock=0; refresh()

@@ -3,7 +3,7 @@ extends Node3D
 const PORT = 24572
 var listen_port=PORT
 const VERSION = "0.10.0-dev.20261214"
-const NETWORK_PROTOCOL = 94
+const NETWORK_PROTOCOL = 95
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
@@ -447,7 +447,7 @@ func host_game():
 		peer.set_bind_ip("127.0.0.1")
 	var error=peer.create_server(listen_port,7)
 	if error!=OK:
-		_network_failed("创建房间失败：端口 %s 可能被占用。关闭本机其他房间后重试。" % PORT)
+		_network_failed("无法接通 UDP %s，请关闭占用此端口的房间再试。" % listen_port)
 		return
 	multiplayer.multiplayer_peer=peer
 	authority=true
@@ -455,7 +455,6 @@ func host_game():
 	roster={1:{"name":display_name,"role":selected_role,"skin":selected_skin}}
 	phase="lobby"
 	hud.show_menu()
-	hud.notify("房间已创建 · UDP 24572。内网穿透请映射此端口，队友填写外网域名:端口。",8)
 	print("HOST_LISTENING ",listen_port)
 
 func join_game(address: String):
@@ -474,7 +473,7 @@ func join_game(address: String):
 	var peer=ENetMultiplayerPeer.new()
 	var error=peer.create_client(endpoint.host,endpoint.port)
 	if error!=OK:
-		_network_failed("无法连接 "+connecting_endpoint+"。请检查域名解析与 UDP 映射。")
+		_network_failed("无法连接，请检查域名和 UDP 映射。")
 		return
 	multiplayer.multiplayer_peer=peer
 	authority=false
@@ -482,7 +481,6 @@ func join_game(address: String):
 	phase="connecting"
 	connection_deadline=Time.get_ticks_msec()+20000
 	hud.show_menu()
-	hud.notify("正在连接 "+connecting_endpoint+"（UDP）…",10)
 
 func _reset_network():
 	if is_instance_valid(network_session): network_session.reset()
@@ -510,7 +508,7 @@ func _connected():
 
 func _connection_failed():
 	if phase!="connecting": return
-	_network_failed("连接失败："+connecting_endpoint+"。检查房主是否已创建房间、UDP 地址与防火墙设置。")
+	_network_failed("未接通。请核对房间是否已开和 UDP 地址。")
 
 func _network_failed(message: String):
 	_reset_network()
@@ -518,7 +516,7 @@ func _network_failed(message: String):
 	network_error=message
 	hud.show_menu()
 	if is_instance_valid(menu_stage): menu_stage.present_network(hud,network_entry_mode)
-	hud.notify(message,10)
+	else: hud.notify(message,10)
 	if startup_preparation_allowed(): campaign_loading.startup.call_deferred()
 
 func _server_disconnected():
@@ -555,6 +553,7 @@ func _peer_disconnected(id):
 		campaign.model.data.get("nutrition",{}).erase(str(id))
 		campaign.public=campaign.model.public_view()
 	if is_instance_valid(campaign): campaign.release_cargo(id)
+	network_session.forget(id)
 	roster.erase(id)
 	connection_tokens.erase(id)
 	if players.has(id):
@@ -585,7 +584,7 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 	if not authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if protocol_version!=NETWORK_PROTOCOL:
-		_message.rpc_id(id,"游戏协议不同。请使用 "+VERSION+" 版试玩包。",12)
+		_message.rpc_id(id,"房主使用联机协议 %s，请换用相同版本再连接。"%NETWORK_PROTOCOL,12)
 		return
 	if id<=1: return
 	if roster.has(id): return
@@ -879,7 +878,7 @@ func toggle_monitor():
 
 func _physics_process(delta):
 	if phase=="connecting" and connection_deadline>0 and Time.get_ticks_msec()>=connection_deadline:
-		_network_failed("连接超时："+connecting_endpoint+"。确认房主在线、房间未满且双方联机协议一致。")
+		_network_failed("呼叫超时。请核对房主地址和 UDP 端口。")
 		return
 	if phase!="playing": return
 	if is_instance_valid(campaign_loading) and campaign_loading.busy: return

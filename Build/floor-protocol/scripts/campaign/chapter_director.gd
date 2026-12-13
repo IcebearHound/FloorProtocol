@@ -342,7 +342,6 @@ func _boot(view: Dictionary):
 	trace.mark("nutrition")
 	# The lobby snapshot can be seconds old on a rejoin. Uncover the room
 	# only after this attempt's reliable state and spawn arrive, in order.
-	var wait_pose=remote_loading!=null and at_hatch
 	if remote_loading!=null:
 		var light_ticket=remote_loading.generation
 		remote_loading.caption.text="正在准备画面 · 室内灯光"
@@ -351,22 +350,22 @@ func _boot(view: Dictionary):
 		if generation!=boot_generation: return
 		if not await remote_loading.finish_sensors(remote_loading.generation): return
 		if generation!=boot_generation: return
-		if not wait_pose: remote_loading.finish(true)
 	if not game.authority:
 		if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 			multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,15000,120000)
 		arrival_epoch=-1
 		receiving_boot=false
 		_campaign_ready.rpc_id(1,session_clock_epoch)
-		if wait_pose:
-			remote_loading.caption.text="正在同步避险室"
+		if remote_loading!=null:
+			remote_loading.caption.text="正在同步避险室" if at_hatch else "正在确认位置"
 			var deadline=Time.get_ticks_msec()+15000
 			while arrival_epoch!=session_clock_epoch and generation==boot_generation and Time.get_ticks_msec()<deadline:
 				await get_tree().process_frame
 			if generation!=boot_generation: return
 			if arrival_epoch!=session_clock_epoch:
 				game.return_menu()
-				game.hud.notify("避险室同步超时，请重新连接房主。",8)
+				game.network_error="位置同步超时。请重新连接房主。"
+				game.menu_stage.present_network(game.hud,"join")
 				return
 			remote_loading.finish(true)
 			if failure:
@@ -574,9 +573,9 @@ func _restore_pose(pos: Vector3,ready_epoch: int=-1):
 	var p=game.local_player; p.position=pos; p.target_pos=pos; p.last_safe=pos
 	p.campaign_pose_history.clear()
 	if ready_epoch>=0: arrival_epoch=ready_epoch
-	if sealed_refuge():
-		face_treadle(p)
-	else: message("已恢复原角色和所在位置；全队的证据、物资与主要决定保持连续。")
+	# The first authoritative pose is also sent for brand new players and
+	# safe spawn fallbacks. It is an acknowledgement, not a restore notice.
+	if sealed_refuge(): face_treadle(p)
 
 func remember_member(id: int):
 	if not enabled or not game.authority or not member_tokens.has(id) or not game.players.has(id): return

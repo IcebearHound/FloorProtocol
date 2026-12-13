@@ -278,7 +278,7 @@ func _layout_objects(delta: float=1.0/60.0):
 		var distance=marker.get_rect().get_center().distance_to(mouse)
 		marker.modulate.a=1.0 if navigation.exploring or marker.has_focus() else 1.0-smoothstep(50,155,distance)
 
-func sheet(hud,title: String,subtitle: String) -> Control:
+func clear_desk(hud):
 	navigation.detach(); wall_ledger.hide()
 	for index in [4,5,6]: scene.get_node("Baked_Label3D_"+str(index)).hide()
 	for child in hud.menu_controls.get_children(): child.queue_free()
@@ -286,6 +286,9 @@ func sheet(hud,title: String,subtitle: String) -> Control:
 	buttons.clear(); room_buttons.clear(); hover=""; hint=null; clock_label=null; object_title=null
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_backdrop(hud.menu_controls)
+
+func sheet(hud,title: String,subtitle: String) -> Control:
+	clear_desk(hud)
 	var panel=Panel.new(); panel.position=Vector2(390,168); panel.size=Vector2(660,595)
 	panel.add_theme_stylebox_override("panel",hud.Adwit.box("panel")); hud.menu_controls.add_child(panel)
 	var heading=Label.new(); heading.text=title; heading.position=Vector2(36,25); heading.add_theme_font_size_override("font_size",31); heading.add_theme_color_override("font_color",Color("e8e2dc")); panel.add_child(heading); preload("res://scripts/horror_typography.gd").apply(heading)
@@ -334,8 +337,7 @@ func present_network(hud,entry_mode: String=""):
 	var existing=hud.menu_controls.get_node_or_null("NetworkPanel")
 	if is_instance_valid(existing):
 		hud.menu_controls.remove_child(existing); existing.queue_free()
-	# Reuse sheet cleanup and backdrop, then install the wider container layout.
-	var previous=sheet(hud,"",""); previous.hide(); previous.queue_free()
+	clear_desk(hud)
 	var panel=preload("res://scripts/network_panel.gd").new()
 	hud.menu_controls.add_child(panel); panel.build(game,entry_mode)
 
@@ -430,7 +432,10 @@ func input(event: InputEvent) -> bool:
 		if drawer_returning:
 			finish_drawer_return(); return true
 	if game.phase in ["lobby","connecting"] and event.is_action_pressed("pause"):
-		game.return_menu(); return true
+		var panel=game.hud.menu_controls.get_node_or_null("NetworkPanel")
+		if is_instance_valid(panel): panel.leave()
+		else: game.return_menu()
+		return true
 	if drawer_inspecting and page=="" and game.hud.modal=="" and event.is_action_pressed("pause"):
 		set_drawer_inspection(false); game.sound.effect("door",-19.0); return true
 	if drawer_inspecting and page=="" and game.hud.modal=="" and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:

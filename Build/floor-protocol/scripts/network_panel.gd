@@ -1,111 +1,191 @@
-extends PanelContainer
-## Presentation for menu, connecting and lobby; Game owns the ENet session.
-const Appearance=preload("res://scripts/registry_skin.gd")
-var game
+extends "res://scripts/room_exchange.gd"
+## The night switchboard. Presentation and local feedback only; Game owns
+## transport and the host owns every roll-call lamp.
 var hud
 var status: Label
 var address_field: LineEdit
 var name_field: LineEdit
 var join_button: Button
 var mode=""
-var host_page: VBoxContainer
-var join_page: VBoxContainer
-var waiting=false
+var ready_key: Button
+var copy_key: Button
+var endpoint: Label
+var endpoints: Array[String]=[]
+var selected=0
+var copied=0.
+var sockets={}
+var revision=-1
+var meter: ProgressBar
+var total=0
 
 func build(owner,entry_mode: String=""):
 	game=owner; hud=game.hud; name="NetworkPanel"
 	mode=entry_mode
-	set_process(false)
-	position=Vector2(200,100); size=Vector2(1040,700)
-	waiting=game.phase in ["lobby","connecting"]
-	if not waiting and mode.is_empty():
+	position=Vector2(172,130); size=Vector2(1096,632)
+	mount_set()
+	connecting=game.phase=="connecting"
+	var lobby=game.phase=="lobby"
+	var heading="夜间联络"
+	if lobby: heading="值班室"
+	elif connecting: heading="正在拨号"
+	elif mode!="": heading="加入房间" if mode=="join" else "创建房间"
+	tag("NetworkTitle",heading,Rect2(462,29,342,67),37,BONE,Appearance.DISPLAY)
+	key("NetworkBack","取消连接" if connecting else "离开房间" if lobby else "返回",Rect2(910,44,138,44),leave,"dark",18)
+	ready_key=key("NetworkReady","按铃报到" if lobby else "试铃",Rect2(53,491,323,61),on_bell,"amber",22)
+	ready_key.tooltip_text="告知同伴你已就绪，房主也可以直接开始" if lobby else "试一下总机铃声"
+	ready_key.disabled=connecting
+	if not connecting:
+		# Picking up the set is equivalent to pressing the illuminated key.
+		var hook=Button.new(); hook.name="Handset"
+		hook.flat=true; hook.focus_mode=FOCUS_NONE
+		hook.position=Vector2(108,117); hook.size=Vector2(208,220)
+		hook.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+		for style in ["normal","hover","pressed"]: hook.add_theme_stylebox_override(style,StyleBoxEmpty.new())
+		hook.pressed.connect(on_bell); add_child(hook)
+	if connecting:
+		ready_key.text="呼叫中"
+		build_call()
+	elif lobby:
+		build_session()
+	elif mode=="":
 		build_choices()
-		return
-	var body=column(self,16)
-	var header=HBoxContainer.new(); body.add_child(header)
-	var title=label(header,"联机值守" if waiting else "加入游戏" if mode=="join" else "创建游戏",32); title.size_flags_horizontal=SIZE_EXPAND_FILL
-	var back=action(header,"取消连接" if game.phase=="connecting" else "离开房间" if waiting else "返回上一级  Esc",leave)
-	back.name="NetworkBack"; back.size_flags_horizontal=SIZE_SHRINK_END
-	label(body,"槐荫里夜间联络处  /  2–8 人合作",15,true)
-	body.add_child(HSeparator.new())
-	status=label(body,"",18); status.name="NetworkStatus"; status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	status.custom_minimum_size.y=54; update_status()
-	var columns=HBoxContainer.new(); columns.add_theme_constant_override("separation",30)
-	columns.size_flags_vertical=SIZE_EXPAND_FILL; body.add_child(columns)
-	var left=column(columns,12); left.custom_minimum_size.x=470; left.size_flags_horizontal=SIZE_EXPAND_FILL
-	columns.add_child(VSeparator.new())
-	var right=column(columns,12); right.custom_minimum_size.x=370; right.size_flags_horizontal=SIZE_EXPAND_FILL
-	if waiting:
-		build_session(left); build_members(right)
 	else:
-		build_entry(left); build_guide(right)
-	body.add_child(HSeparator.new())
-	label(body,"版本 %s   ·   联机协议 %s   ·   UDP %s"%[game.VERSION,game.NETWORK_PROTOCOL,game.PORT],14,true)
-	if not waiting:
 		game.network_entry_mode=mode
-		(address_field if mode=="join" else name_field).grab_focus()
-	else:
-		back.grab_focus()
-	set_process(game.phase=="connecting")
+		build_entry()
+
+func tag(id: String,value: String,r: Rect2,px=18,tint=BONE,face=Appearance.BODY,parent=self) -> Label:
+	var l=Label.new(); l.name=id; l.text=value; l.mouse_filter=MOUSE_FILTER_IGNORE
+	Appearance.type(l,face,px,tint)
+	l.clip_text=true; l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	l.position=r.position; l.size=r.size; parent.add_child(l)
+	return l
+
+func key(id: String,value: String,r: Rect2,callback: Callable,kind="ivory",px=20) -> Button:
+	var b=Button.new(); b.name=id; b.text=value
+	b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	b.add_theme_font_override("font",Appearance.BODY); b.add_theme_font_size_override("font_size",px)
+	coat(b,kind)
+	b.pressed.connect(func():
+		game.sound.effect("switch",-22)
+		callback.call())
+	b.position=r.position; b.size=r.size; add_child(b)
+	return b
+
+func coat(button: Button,kind: String):
+	var fill={"dark":Color("425453"),"ivory":Color("ded6bd"),"amber":Color("efb576"),"green":Color("98dfbd")}[kind]
+	var ink=BONE if kind=="dark" else TYPE
+	var lip=fill.darkened(.38)
+	button.add_theme_stylebox_override("normal",plate(fill,6,lip,6))
+	button.add_theme_stylebox_override("hover",plate(fill.lightened(.16),6,lip,6))
+	button.add_theme_stylebox_override("pressed",plate(fill.darkened(.18),5,lip,1))
+	button.add_theme_stylebox_override("disabled",plate(Color("304141"),5,WELL,4))
+	var rim=plate(Color.TRANSPARENT,7); rim.border_color=Color("fff0c6"); rim.set_border_width_all(2)
+	rim.expand_margin_left=3; rim.expand_margin_right=3; rim.expand_margin_top=3; rim.expand_margin_bottom=3
+	button.add_theme_stylebox_override("focus",rim)
+	for prop in ["font_color","font_pressed_color","font_hover_color","font_focus_color","font_hover_pressed_color"]:
+		button.add_theme_color_override(prop,ink)
+	button.add_theme_color_override("font_disabled_color",Color("94a09b"))
+
+func _draw():
+	super._draw()
+	stamp("Esc",858,73,16,DULL)
+	if mode=="" and game.phase=="menu":
+		for i in 2:
+			var x=467+301*i
+			emboss(Rect2(x-6,176,287,357),Color("0d1718"),12)
+	elif connecting:
+		for i in 6:
+			lamp(Vector2(514+i*96,219),BRASS,i==int(Time.get_ticks_msec()/210)%6)
+
+func channel(id: String,join_room: bool,x: float):
+	var k=key(id,"",Rect2(x,182,275,345),func(): game.menu_stage.present_network(hud,"join" if join_room else "host"),"ivory" if join_room else "dark")
+	k.tooltip_text="加入房间" if join_room else "创建房间"
+	k.draw.connect(func():
+		var tint=TYPE if join_room else BONE
+		var line=Color(tint,.55)
+		var center=Vector2(137,123)
+		k.draw_string(Appearance.INDEX,Vector2(23,46),"01" if join_room else "02",HORIZONTAL_ALIGNMENT_LEFT,-1,27,tint)
+		for i in 3:
+			k.draw_circle(Vector2(215+i*13,35),3,tint if i==0 else line)
+		k.draw_arc(center,62,-.91,4.06,60,line,1.5,true)
+		k.draw_arc(center,54,-.91,4.06,60,line,1.5,true)
+		k.draw_circle(center,34,tint)
+		k.draw_circle(center,26,Color("bc945c"))
+		k.draw_circle(center,20,WELL)
+		var offset=Vector2(73,0)
+		var tip=center+(Vector2(43,0) if join_room else offset)
+		var v=1 if join_room else -1
+		k.draw_line(center+offset,center+Vector2(43,0),tint,4,true)
+		for side in [-1,1]: k.draw_line(tip,tip+Vector2(12*v,12*side),tint,4,true)
+		k.draw_string(Appearance.BODY,Vector2(0,248),k.tooltip_text,HORIZONTAL_ALIGNMENT_CENTER,275,32,tint)
+		k.draw_string(Appearance.BODY,Vector2(0,291),"我有房主地址" if join_room else "邀请同伴来值班",HORIZONTAL_ALIGNMENT_CENTER,275,18,tint))
+	return k
 
 func build_choices():
-	position=Vector2(390,168); size=Vector2(660,595)
-	var body=column(self,24)
-	var header=HBoxContainer.new(); body.add_child(header)
-	var title=label(header,"联机值守",32); title.size_flags_horizontal=SIZE_EXPAND_FILL
-	var back=action(header,"返回  Esc",leave); back.name="NetworkBack"; back.size_flags_horizontal=SIZE_SHRINK_END
-	label(body,"选择今晚的联机方式",17,true)
-	body.add_child(HSeparator.new())
-	var top=Control.new(); top.size_flags_vertical=SIZE_EXPAND_FILL; body.add_child(top)
-	var join_choice=action(body,"加入游戏",func(): game.menu_stage.present_network(hud,"join"),true)
-	join_choice.name="NetworkChooseJoin"; join_choice.custom_minimum_size.y=72
-	var host_choice=action(body,"创建游戏",func(): game.menu_stage.present_network(hud,"host"))
-	host_choice.name="NetworkChooseHost"; host_choice.custom_minimum_size.y=72
-	var bottom=Control.new(); bottom.size_flags_vertical=SIZE_EXPAND_FILL; body.add_child(bottom)
-	join_choice.grab_focus()
+	channel("NetworkChooseJoin",true,467).grab_focus()
+	channel("NetworkChooseHost",false,768)
 
-func column(parent: Node,separation: int=12) -> VBoxContainer:
-	var box=VBoxContainer.new(); box.add_theme_constant_override("separation",separation); parent.add_child(box); return box
+func field(id: String,value: String,placeholder: String,y: float) -> LineEdit:
+	var f=LineEdit.new(); f.name=id; f.text=value; f.placeholder_text=placeholder
+	for state in ["normal","focus"]:
+		var box=plate(Color("101e1d"),4,LIME if state=="focus" else Color("526762"),2)
+		box.content_margin_left=14; box.content_margin_right=14
+		f.add_theme_stylebox_override(state,box)
+	f.add_theme_font_override("font",Appearance.BODY); f.add_theme_font_size_override("font_size",21)
+	f.add_theme_color_override("font_color",LIME); f.add_theme_color_override("font_placeholder_color",DULL)
+	f.add_theme_color_override("caret_color",LIME)
+	f.position=Vector2(462,y); f.size=Vector2(586,53); add_child(f)
+	return f
 
-func label(parent: Node,value: String,font_size: int=18,muted: bool=false) -> Label:
-	var l=Label.new(); l.text=value; l.mouse_filter=MOUSE_FILTER_IGNORE
-	l.add_theme_font_size_override("font_size",font_size)
-	if font_size>=30: l.add_theme_font_override("font",Appearance.DISPLAY)
-	if muted: l.add_theme_color_override("font_color",Appearance.MUTED)
-	parent.add_child(l); return l
-
-func paragraph(parent: Node,value: String,font_size: int=16) -> Label:
-	var l=label(parent,value,font_size,true); l.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; return l
-
-func action(parent: Node,value: String,callback: Callable,primary: bool=false) -> Button:
-	var b=Button.new(); b.text=value; b.custom_minimum_size.y=46; b.size_flags_horizontal=SIZE_EXPAND_FILL
-	b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-	if primary: b.theme_type_variation=&"BloodlinesPrimary"
-	b.pressed.connect(callback); parent.add_child(b); return b
-
-func field(parent: Node,value: String,placeholder: String) -> LineEdit:
-	var f=LineEdit.new(); f.text=value; f.placeholder_text=placeholder; f.custom_minimum_size.y=48; parent.add_child(f); return f
-
-func build_entry(parent: Node):
-	var identity=HBoxContainer.new(); identity.add_theme_constant_override("separation",12); parent.add_child(identity)
-	name_field=field(identity,game.display_name,"登记姓名"); name_field.name="NetworkName"; name_field.max_length=16; name_field.size_flags_horizontal=SIZE_EXPAND_FILL
+func build_entry():
+	tag("NamePlate","值班姓名",Rect2(462,124,376,32),17,DULL)
+	name_field=field("NetworkName",game.display_name,"夜班员工",162); name_field.max_length=16
 	name_field.tooltip_text="队友看到的姓名，最多 16 字"
-	var roles=OptionButton.new(); roles.name="NetworkRole"; roles.custom_minimum_size=Vector2(180,48)
-	for role in game.ROLES: roles.add_item(role)
-	roles.select(game.selected_role); roles.item_selected.connect(func(index): game.selected_role=index); identity.add_child(roles)
+	tag("NetworkRole","设施岗位",Rect2(462,234,420,32),17,DULL)
+	for i in game.ROLES.size():
+		key("Role"+str(i),game.ROLES[i],Rect2(462+149*i,274,139,55),select_role.bind(i))
+	select_role(game.selected_role)
+	status=tag("NetworkStatus","",Rect2(462,446,586,48),16,DULL)
 	if mode=="host":
-		host_page=column(parent); host_page.name="NetworkHostPage"
-		paragraph(host_page,"你将担任房主。房间创建后，可以等待队友进入，再选择今晚的值守内容。")
-		action(host_page,"创建游戏 · 等待队友",host,true).name="NetworkHost"
-		return
-	join_page=column(parent); join_page.name="NetworkJoinPage"
-	label(join_page,"房主地址",16)
-	address_field=field(join_page,game.join_address,"IP 或域名:端口，例如 192.168.1.8:24572")
-	address_field.name="NetworkAddress"; address_field.max_length=300; hud.ip_field=address_field
-	address_field.text_changed.connect(func(value): game.join_address=value; join_button.disabled=value.strip_edges().is_empty())
-	address_field.text_submitted.connect(func(_value): join())
-	join_button=action(join_page,"接通线路 · 加入房间",join,true); join_button.name="NetworkJoin"; join_button.disabled=game.join_address.strip_edges().is_empty()
-	paragraph(join_page,"未填写端口时使用 24572。可粘贴房主提供的完整 UDP 地址。",14)
+		tag("HostPlate","本机端口",Rect2(462,348,380,34),17,DULL)
+		tag("HostPort","UDP    /    %d"%game.listen_port,Rect2(462,384,230,52),27,LIME,Appearance.INDEX)
+		tag("HostInfo","建好房间后，复制地址给同伴",Rect2(778,384,288,52),18,BONE)
+		key("NetworkHost","创建房间",Rect2(462,504,586,64),host,"amber",23)
+		name_field.text_submitted.connect(func(_value): host())
+		name_field.grab_focus()
+	else:
+		tag("AddressPlate","房主地址",Rect2(462,348,380,34),17,DULL)
+		address_field=field("NetworkAddress",game.join_address,"IP 或域名:端口",387)
+		address_field.max_length=300; hud.ip_field=address_field
+		name_field.text_submitted.connect(func(_value): address_field.grab_focus())
+		address_field.text_changed.connect(validate)
+		address_field.text_submitted.connect(func(_value): join())
+		join_button=key("NetworkJoin","接通线路",Rect2(462,504,586,64),join,"amber",23)
+		validate(address_field.text,false)
+		address_field.grab_focus()
+	if not game.network_error.is_empty():
+		status.text=game.network_error
+		status.add_theme_color_override("font_color",STOP)
+	status.mouse_filter=MOUSE_FILTER_STOP; status.tooltip_text=status.text
+
+func select_role(which: int):
+	game.selected_role=which
+	for i in game.ROLES.size():
+		var b=get_node("Role"+str(i))
+		coat(b,"green" if which==i else "dark")
+		b.text=("●  " if which==i else "")+game.ROLES[i]
+
+func validate(value: String,edited=true):
+	if edited: game.network_error=""
+	game.join_address=value
+	var address=game.JoinEndpoint.parse(value,game.PORT)
+	var blank=value.strip_edges().is_empty()
+	var invalid=not address.error.is_empty()
+	join_button.disabled=blank or invalid
+	status.text="局域网 IP 或 UDP 映射地址    /    默认端口 %d"%game.PORT if blank else address.error if invalid else "UDP    /    "+address.display
+	status.add_theme_color_override("font_color",STOP if invalid else DULL if blank else LIME)
+	status.tooltip_text=status.text
 
 func commit_identity():
 	game.display_name=name_field.text.strip_edges()
@@ -117,15 +197,8 @@ func host():
 	commit_identity(); game.host_game()
 
 func join():
-	if game.phase!="menu" or address_field.text.strip_edges().is_empty(): return
+	if game.phase!="menu" or join_button.disabled: return
 	game.join_address=address_field.text.strip_edges(); commit_identity(); game.join_game(game.join_address)
-
-func build_guide(parent: Node):
-	label(parent,"如何与队友会合",22)
-	paragraph(parent,"01  房主创建房间\n02  将连接地址发给队友\n03  队友填写地址并加入\n04  房主选择剧情或设施夜班",17)
-	parent.add_child(HSeparator.new())
-	paragraph(parent,"同一局域网：使用房主电脑的局域网 IP。\n远程联机：使用房主提供的 UDP 映射域名与外网端口。")
-	paragraph(parent,"请使用相同联机协议的版本。游戏暂未提供自动匹配或公网中继。",14)
 
 static func local_endpoints(port: int) -> Array[String]:
 	var addresses: Array[String]=[]
@@ -135,66 +208,137 @@ static func local_endpoints(port: int) -> Array[String]:
 			if not addresses.has(endpoint): addresses.append(endpoint)
 	addresses.sort(); return addresses
 
-func address_row(parent: Node,value: String):
-	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",8); parent.add_child(row)
-	var f=field(row,value,""); f.editable=false; f.size_flags_horizontal=SIZE_EXPAND_FILL; f.tooltip_text=value
-	var copy=action(row,"复制",func(): DisplayServer.clipboard_set(value); hud.notify("连接地址已复制。",3))
-	copy.size_flags_horizontal=SIZE_SHRINK_END; copy.tooltip_text="复制 "+value
+func build_call():
+	endpoint=tag("NetworkAddresses",game.connecting_endpoint,Rect2(462,283,586,55),24,LIME)
+	endpoint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; endpoint.tooltip_text=endpoint.text; endpoint.mouse_filter=MOUSE_FILTER_STOP
+	meter=ProgressBar.new(); meter.position=Vector2(463,372); meter.size=Vector2(585,9)
+	meter.show_percentage=false; meter.max_value=20000
+	meter.add_theme_stylebox_override("background",plate(WELL))
+	meter.add_theme_stylebox_override("fill",plate(BRASS))
+	add_child(meter)
+	status=tag("NetworkStatus","",Rect2(462,400,586,55),19,BONE)
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 
-func build_session(parent: Node):
-	if game.authority and game.phase=="lobby":
-		label(parent,"房间已创建",22)
-		paragraph(parent,"队友在「加入房间」填写下列地址。多张网卡时，选择与队友处于同一网络的地址。")
-		var scroll=ScrollContainer.new(); scroll.name="NetworkAddresses"; scroll.custom_minimum_size.y=125
-		scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.follow_focus=true; parent.add_child(scroll)
-		var rows=column(scroll,8); rows.size_flags_horizontal=SIZE_EXPAND_FILL
-		var addresses=local_endpoints(game.PORT)
-		if addresses.is_empty(): paragraph(rows,"未检测到局域网 IPv4 地址。请检查网络连接。")
-		for endpoint in addresses: address_row(rows,endpoint)
-		address_row(parent,"127.0.0.1:"+str(game.PORT))
-		paragraph(parent,"127.0.0.1 仅供本机测试。远程队友请填写 UDP 映射地址；房主本地端口为 %s。"%game.PORT,14)
-	else:
-		label(parent,"正在接通线路" if game.phase=="connecting" else "已加入房间",22)
-		address_row(parent,game.connecting_endpoint)
-		paragraph(parent,"正在等待房主接纳，请稍候。可随时取消并修改地址。" if game.phase=="connecting" else "等待房主开始。房主的剧情进度与值班安排会同步给所有队员。",17)
-
-func build_members(parent: Node):
-	label(parent,"在线成员  %s / 8"%game.roster.size(),22).name="NetworkMemberCount"
-	var scroll=ScrollContainer.new(); scroll.name="NetworkMembers"; scroll.custom_minimum_size.y=190; scroll.size_flags_vertical=SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.follow_focus=true; parent.add_child(scroll)
-	var rows=column(scroll,8); rows.size_flags_horizontal=SIZE_EXPAND_FILL
+func build_session():
+	var members=Control.new(); members.name="NetworkMembers"; members.mouse_filter=MOUSE_FILTER_IGNORE; add_child(members)
 	var ids=game.roster.keys(); ids.sort()
-	for id in ids:
-		var member=game.roster[id]
-		var tags="  ·  房主" if id==1 else ""
-		if id==game.multiplayer.get_unique_id(): tags+="  ·  你"
-		var row=label(rows,"%s%s\n%s"%[member.name,tags,game.ROLES[clampi(int(member.role),0,game.ROLES.size()-1)]],17)
-		row.name="NetworkMember_"+str(id); row.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	if ids.is_empty(): paragraph(rows,"连接成功后将在此显示成员。")
-	if game.authority and game.phase=="lobby":
-		action(parent,"全员入住 · 双幕剧情",func(): hud.request_new_campaign(func(): game.campaign_loading.begin()),true).name="NetworkStartCampaign"
-		var resume=action(parent,"继续房主的档案",func(): game.campaign_loading.begin(true)); resume.name="NetworkResume"
-		resume.disabled=not FileAccess.file_exists(game.campaign.model.save_path)
-		action(parent,"全员交接 · 设施夜班",func(): game.start_round()).name="NetworkStartShift"
+	tag("NetworkMemberCount","在线成员  %s / 8"%ids.size(),Rect2(462,217,250,38),18,DULL)
+	status=tag("NetworkStatus","",Rect2(808,217,240,38),18,LIME)
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	for i in 8:
+		var slot=Panel.new(); members.add_child(slot)
+		slot.position=Vector2(462+298*(i%2),265+59*floori(i*.5)); slot.size=Vector2(288,51)
+		slot.add_theme_stylebox_override("panel",plate(WELL,4,Color("445550"),2))
+		if i>=ids.size():
+			slot.draw.connect(empty_socket.bind(slot,i))
+			continue
+		var id=ids[i]; var member=game.roster[id]
+		var label=tag("NetworkMember_"+str(id),member.name,Rect2(41,0,143,49),18,TYPE,Appearance.BODY,slot)
+		var role=game.ROLES[clampi(int(member.role),0,game.ROLES.size()-1)]
+		var who="房主" if id==1 else ""
+		if id==game.multiplayer.get_unique_id(): who+=" · 你" if who!="" else "你"
+		var title=tag("Seat"+str(i),who+"  /  "+role if who!="" else role,Rect2(153,0,125,49),14,TYPE,Appearance.BODY,slot)
+		label.size.x=107 if who!="" else 150
+		if who=="房主 · 你": title.text="房主 · 你"
+		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		slot.tooltip_text=member.name+"  /  "+role
+		slot.draw.connect(occupied_socket.bind(slot,id))
+		sockets[id]=slot
+	if game.authority:
+		if not game.boot_args.has("--host-test"):
+			endpoints=local_endpoints(game.listen_port)
+			var chosen=game.network_session.local_choice
+			if chosen in endpoints: selected=endpoints.find(chosen)
+		endpoints.append("127.0.0.1:"+str(game.listen_port))
+		key("NetworkStartCampaign","新剧情",Rect2(462,520,190,56),func(): hud.request_new_campaign(func(): game.campaign_loading.begin()),"amber")
+		var resume=key("NetworkResume","继续存档",Rect2(661,520,188,56),func(): game.campaign_loading.begin(true))
+		resume.disabled=not game.campaign_loading.resume_reader().load_game()
+		if resume.disabled: resume.tooltip_text="房主没有可用的剧情存档"
+		key("NetworkStartShift","设施夜班",Rect2(858,520,190,56),func(): game.start_round(),"dark")
 	else:
-		paragraph(parent,"开局由房主操作。",15)
+		endpoints.append(game.connecting_endpoint)
+		var wait=tag("AwaitHost","等待房主开始",Rect2(462,511,586,60),20,BONE)
+		wait.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	endpoint=tag("NetworkAddresses","",Rect2(462,152,351,51),20,LIME)
+	tag("LineType","",Rect2(462,119,586,34),16,DULL)
+	if endpoints.size()>1:
+		key("NetworkCycle","换地址",Rect2(824,149,108,54),cycle,"dark",17)
+	copy_key=key("NetworkCopy","复制",Rect2(942,149,106,54),copy_address,"ivory",17)
+	show_address()
+	sync_lamps()
+	ready_key.grab_focus()
 
-func update_status():
-	if game.phase=="connecting":
-		status.text="正在连接 "+game.connecting_endpoint+"  "+".".repeat(1+int(Time.get_ticks_msec()/500)%3)
-	elif game.phase=="lobby":
-		status.text="线路已接通 · 房主可开始值守" if game.authority else "线路已接通 · 等待房主开始"
-	else:
-		status.text=game.network_error if not game.network_error.is_empty() else "登记身份，创建房间或接通同事的线路。"
-	status.add_theme_color_override("font_color",Appearance.RED if not game.network_error.is_empty() else Appearance.INK)
+func empty_socket(slot: Panel,i: int):
+	slot.draw_circle(Vector2(21,24),9,Color("4c564b"))
+	slot.draw_circle(Vector2(21,24),7,Color("0a0f0e"))
+	slot.draw_string(Appearance.INDEX,Vector2(42,31),"%02d"%(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("6a786f"))
+	slot.draw_line(Vector2(76,24),Vector2(267,24),Color("30413c"))
 
-func _process(_delta):
-	update_status()
+func occupied_socket(slot: Panel,id: int):
+	var active=game.network_session.has_reported(id)
+	slot.draw_style_box(plate(Color("abd9b9") if active else Color("ddd5bd"),2),Rect2(34,4,250,41))
+	slot.draw_circle(Vector2(17,24),9,Color("79694d"))
+	slot.draw_circle(Vector2(17,24),7,LIME if active else BRASS)
+	if active:
+		slot.draw_polyline(PackedVector2Array([Vector2(13,24),Vector2(16,27),Vector2(21,21)]),TYPE,2,true)
+
+func cycle():
+	selected=(selected+1)%endpoints.size()
+	game.network_session.local_choice=endpoints[selected] if selected<endpoints.size()-1 else ""
+	show_address()
+
+func show_address():
+	endpoint.text=endpoints[selected]; endpoint.tooltip_text=endpoint.text; endpoint.mouse_filter=MOUSE_FILTER_STOP
+	var kind="房主地址"
+	if game.authority:
+		kind="本机测试" if endpoint.text.begins_with("127.") else "局域网  /  复制给同网段的同伴"
+		if endpoints.size()>1: kind+="      %s / %s"%[selected+1,endpoints.size()]
+	get_node("LineType").text=kind
+	copied=0; copy_key.text="复制"
+
+func copy_address():
+	DisplayServer.clipboard_set(endpoint.text)
+	copy_key.text="已复制"; copied=1.85
+
+func on_bell():
+	if game.phase=="lobby":
+		game.network_session.report(not game.network_session.has_reported(game.multiplayer.get_unique_id()))
+	elif game.phase=="menu" and ringing<0: ring(true)
+
+func sync_lamps():
+	var previous=total; total=0
+	for id in sockets:
+		if game.network_session.has_reported(id): total+=1
+		sockets[id].queue_redraw()
+	if revision!=-1 and total>previous:
+		var all_here=total==sockets.size() and total>=2
+		if ringing<0 or (all_here and not echo): ring(all_here)
+	revision=game.network_session.revision
+	led=game.network_session.has_reported(game.multiplayer.get_unique_id())
+	ready_key.text="取消报到" if led else "按铃报到"
+	coat(ready_key,"green" if led else "amber")
+	status.text="已就绪    %d / %d"%[total,sockets.size()]
+	queue_redraw()
+
+func _process(delta):
+	if not is_instance_valid(game) or hud.menu_controls!=get_parent(): return
+	tick_ring(delta)
+	if connecting:
+		var remaining=maxi(0,game.connection_deadline-Time.get_ticks_msec())
+		meter.value=remaining
+		status.text="等待房主应答    /    %d 秒"%ceili(remaining*.001)
+		queue_redraw()
+	elif not sockets.is_empty():
+		if copied>0:
+			copied-=delta
+			if copied<=0: copy_key.text="复制"
+		if revision!=game.network_session.revision: sync_lamps()
 
 func leave():
-	if waiting: game.return_menu()
+	if game.phase=="connecting":
+		game.return_menu(); game.menu_stage.present_network(hud,"join")
+	elif game.phase=="lobby": game.return_menu()
 	elif not mode.is_empty():
 		game.network_error=""
 		game.menu_stage.present_network(hud)
 	else: hud.show_menu()
-

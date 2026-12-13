@@ -279,6 +279,7 @@ func open(page: String,sound: bool=true):
 	if screen.x<100: screen=Vector2(1440,900)
 	var wide=page in WIDE_APPS
 	var desired=Vector2(1096,730) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
+	if page=="network": desired=network.panel_size()
 	desired=desired.min(screen-Vector2(32,32))
 	c.panel.position=(screen-desired)*.5
 	c.panel.size=desired; c.panel.custom_minimum_size=Vector2.ZERO
