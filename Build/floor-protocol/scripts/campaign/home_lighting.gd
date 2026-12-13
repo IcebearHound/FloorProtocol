@@ -6,6 +6,7 @@ const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 const Tasks=preload("res://scripts/campaign/household_tasks.gd")
 const StableMesh=preload("res://scripts/campaign/foliage_stability.gd")
 const PatioReceivers=preload("res://scripts/campaign/home_patio_receivers.gd")
+const Finish=preload("res://scripts/campaign/residential_finish.gd")
 const GLOW=.7
 const WARM_VIEWS=[
 	[Vector3(-.25,2.15,4.6),Vector3(4,1.45,1.3)],
@@ -84,6 +85,7 @@ func setup(chapter):
 	if not begin_setup(chapter): return
 	var materials={}; var meshes={}
 	for group in surface_groups(): prepare_surfaces(group[0],materials,meshes,group[1])
+	for job in Finish.steps(c.map,LAYER): job.call()
 	finish_setup()
 
 func setup_async(chapter,loading,ticket: int) -> bool:
@@ -97,6 +99,12 @@ func setup_async(chapter,loading,ticket: int) -> bool:
 				await chapter.get_tree().process_frame
 				if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
 				clock=Time.get_ticks_usec()
+	for job in Finish.steps(c.map,LAYER):
+		job.call()
+		if Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
+			await chapter.get_tree().process_frame
+			if ticket!=loading.generation or lifecycle_epoch!=epoch or c!=chapter or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance: return false
+			clock=Time.get_ticks_usec()
 	finish_setup()
 	return ticket==loading.generation
 
@@ -378,6 +386,10 @@ func desk(holder: Node3D,home: Node3D,mesh: MeshInstance3D,name: String):
 	var room_at=center; room_at.y=3.35 if center.y<3.5 else 6.65
 	row.circuit=nearest_room(room_at)
 	row.target=fixtures[row.circuit].target
+	if name.begins_with("Desk_lamp"):
+		mesh.hide() # Keep the source/anchor and collision for the bedside view.
+		var tint=Color("56736b") if center.x<0 else Color("b57247")
+		preload("res://scripts/campaign/home_tabletop.gd").lamp(row,LAYER,box.size,tint)
 
 func window_light(holder: Node3D,box: AABB):
 	var home=holder.get_parent(); var center=box.get_center(); var inward=Vector3.ZERO

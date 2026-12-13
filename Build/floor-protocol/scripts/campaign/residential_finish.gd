@@ -1,0 +1,152 @@
+extends RefCounted
+## Fit to the final (cached or freshly assembled) campaign, before lighting
+## warm-up. Each job is a separate loading-screen budget boundary.
+const Props=preload("res://scripts/campaign/residential_objects.gd")
+const Wardrobes=preload("res://scripts/campaign/fitted_wardrobes.gd")
+const Flats=preload("res://scripts/campaign/apartment_finish.gd")
+const Layout=preload("res://scripts/campaign/huaiyin_apartment.gd")
+
+static func steps(map: Node3D,layer: int) -> Array:
+	var jobs=[]
+	var home=map.get_node("Buildings/HouseA")
+	var visual=map.get_node("Buildings/A02")
+	if not home.has_node("ReadingRoom"):
+		jobs.append(bedrooms.bind(home,layer))
+		jobs.append(living.bind(home,visual,layer))
+		jobs.append(utility.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").telephone.bind(home,visual,layer))
+		jobs.append(porch.bind(home))
+	for linen in [false,true]:
+		var rig=map.get_node_or_null("Cabinets/"+("cabinet_housea_wardrobe_1" if linen else "wardrobe"))
+		if rig and not rig.has_node("Joinery"): jobs.append(Wardrobes.install.bind(map,layer,linen))
+	for key in ["foyer","upper","side"]:
+		var rig=map.get_node_or_null("Cabinets/cabinet_housea_"+key)
+		if rig and not rig.leaves[0].node.has_node("Louvres"):
+			jobs.append(Wardrobes.louvres.bind(rig,layer))
+	var block=map.get_node_or_null("Buildings/NPCResidence")
+	if block and block.has_node("Floor1/Unit101"):
+		if not block.has_node("PostBoxes"): jobs.append(Flats.public_spaces.bind(block))
+		for level in 2:
+			for i in 4:
+				var unit=block.get_node("Floor%d/Unit%d"%[level+1,(level+1)*100+i+1])
+				if not unit.has_node("DoorFrame/Door/Fittings"): jobs.append(Flats.entry.bind(unit))
+				if Layout.occupied(level,i) and not unit.has_node("Living"):
+					jobs.append(Flats.furnish.bind(unit,level,i))
+	return jobs
+
+static func bedrooms(home,layer):
+	var b=Props.new()
+	# Leave the remote on the west bed and the camera/seat anchors clear.
+	b.throw_over(Vector3(-5.183,4.48,.915),1.934,.263,Color("527b72"),PI/2)
+	# Fit the old low-poly pillows and stop short of the headboard.
+	b.soft(Vector3(2.493,4.452,-5.015),Vector3(1.753,.155,1.643),.048,Color("dfbf96"),b.CLOTH,Basis.IDENTITY,.036)
+	b.soft(Vector3(1.17,4.41,5.367),Vector3(1.866,.115,1.663),.049,Color("adc2b8"),b.CLOTH,Basis.IDENTITY,.038)
+	for side in [-1,1]:
+		b.pillowcase(Vector3(3.58,4.54,-5.008+side*.335),Vector3(.524,.244,.665),b.CLAY,.071)
+		b.pillowcase(Vector3(-.012,4.529,5.355+side*.38),Vector3(.505,.235,.755),b.NAVY,-.114)
+	b.throw_over(Vector3(1.971,4.53,-5.011),1.674,.593,Color("ad6141"),-PI/2)
+	b.throw_over(Vector3(1.675,4.47,5.367),1.701,.63,Color("476077"),PI/2)
+	b.book(Vector3(.321,4.648,2.667),b.CLAY,.08)
+	b.book(Vector3(.307,4.684,2.661),b.JADE,-.073,.87)
+	b.mug(Vector3(.499,4.648,2.879),b.IVORY,.25)
+	b.pot(Vector3(-.36,4.81,-4.15),b.JADE,.762)
+	b.book(Vector3(-.397,4.811,-5.412),b.CLAY,.16)
+	b.mug(Vector3(-.261,4.811,-5.137),b.IVORY)
+	b.print_frame(Vector3(3.98,5.579,-5.036),1.245,b.NAVY,4,-PI/2)
+	b.print_frame(Vector3(-.374,5.619,5.38),1.265,b.JADE,1,PI/2)
+	b.mount(home,"ReadingRoom",layer)
+
+static func living(home,visual,layer):
+	var b=Props.new()
+	b.runner(Vector3(3.688,.478,4.54),Vector2(2.97,2.74),Color("965441"))
+	b.cushion(Vector3(3.293,1.148,2.573),b.CLAY,.2)
+	b.cushion(Vector3(4.683,1.146,2.617),b.JADE,-.34)
+	b.cushion(Vector3(4.004,1.135,6.29),b.IVORY,-2.83)
+	b.cushion(Vector3(2.44,1.14,6.136),b.CLAY,2.51)
+	b.mount(home,"SittingRoom",layer)
+	b=Props.new()
+	# The charger, bowl and vase share the west end of the table. The three
+	# enamel settings stay at the original places, inside the tabletop.
+	for i in 3:
+		var dish=visual.get_node("Dish_00"+str(i+1))
+		var bounds=home.global_transform.affine_inverse()*dish.global_transform*dish.get_aabb()
+		var at=bounds.get_center()
+		at.y=1.36; dish.hide()
+		b.turn(at,[Vector2(.093,0),Vector2(.129,.007),Vector2(.158,.032),Vector2(.167,.037),Vector2(.166,.044),Vector2(.14,.036),Vector2(.114,.014),Vector2(0,.012)],b.IVORY,b.GLAZE,48)
+		b.turn(at,[Vector2(.165,.0442),Vector2(.156,.0415)],b.JADE,b.GLAZE,48)
+		b.turn(at,[Vector2(.119,.019),Vector2(.115,.015)],b.CLAY,b.GLAZE,48)
+		var pos=Vector3(4.553,1.362,.195) if i==0 else at+Vector3(.219,.002,0)
+		var rot=Basis(Vector3.UP,PI/2 if i==0 else -.06)
+		b.soft(pos,Vector3(.089,.006,.271),.012,b.JADE,b.CLOTH,rot)
+		for side in [-1,1]:
+			var end=pos+rot*Vector3(.011*side,.008,.119)
+			b.rod(end,end+rot*Vector3(.004*side,0,-.242),.005,Color("ba8552"),b.WOOD)
+		visual.get_node("Vaso_00"+str(i+1)).hide()
+		b.mug(Vector3(4.59,1.36,.323) if i==0 else at+Vector3(.341,0,0),b.JADE if i!=1 else b.IVORY,i*.37)
+	visual.get_node("Flower_Table").hide()
+	visual.get_node("Cereal_bowl_001").hide()
+	b.bouquet(Vector3(3.694,1.36,.05))
+	var bowl=Vector3(2.98,1.36,.045)
+	b.turn(bowl,[Vector2(.075,0),Vector2(.107,.026),Vector2(.145,.108),Vector2(.137,.112),Vector2(.099,.036),Vector2(0,.024)],b.JADE,b.GLAZE,32)
+	b.turn(bowl,[Vector2(.144,.102),Vector2(.146,.111),Vector2(.136,.114)],b.IVORY,b.GLAZE,32)
+	b.turn(bowl,[Vector2(.132,.099),Vector2(0,.095)],Color("f9deb0"),b.GLAZE)
+	for i in 38:
+		var t=i*2.4
+		var p=bowl+Vector3(sin(t)*.018*sqrt(i),.097+.004*cos(i),cos(t)*.018*sqrt(i))
+		b.turn(p,[Vector2(.015,0),Vector2(.011,.007),Vector2(.006,.007),Vector2(.004,-.003)],Color(["cd8444","ad5e47","d4ad58"][i%3]),b.PAINT,10)
+	b.mount(home,"PlaceSettings",layer)
+	b=Props.new()
+	b.soft(Vector3(2.936,1.497,-4.515),Vector3(.415,.034,.594),.05,Color("ecc58b"),b.WOOD)
+	for i in 3:
+		var p=Vector3(2.875+.107*(i%2),1.513,-4.666+i*.137)
+		b.turn(p,[Vector2(.043,0),Vector2(.079,.033),Vector2(.081,.082),Vector2(.066,.119),Vector2(.035,.132),Vector2(0,.12)],Color(["ce7041","a7aa55","ab4533"][i]),b.GLAZE,18)
+		b.rod(p+Vector3.UP*.12,p+Vector3(.008,.155,.004),.006,b.INK,b.WOOD)
+	for i in 2:
+		var p=Vector3(5.43,1.48,-3.657-i*.16)
+		b.turn(p,[Vector2(.055,0),Vector2(.067,.01),Vector2(.067,.164),Vector2(.057,.186)],b.IVORY if i==0 else b.JADE,b.GLAZE)
+		b.rod(p+Vector3.UP*.186,p+Vector3.UP*.204,.064,b.BRASS,b.METAL,24)
+	b.mount(home,"Preparation",layer)
+
+static func utility(home,visual,layer):
+	var b=Props.new()
+	b.runner(Vector3(4.84,3.805,.069),Vector2(1.41,.84),Color("537975"))
+	b.towel(Vector3(4.796,5.553,-1.067),b.JADE)
+	b.towel(Vector3(-2.358,2.498,-4.04),b.IVORY,PI/2)
+	b.towel(Vector3(-3.908,5.706,-3.925),b.CLAY,PI/2)
+	b.mount(home,"BathLinen",layer)
+	b=Props.new()
+	# Dispatch labels, tape seams and strap loops on actual shelf cartons.
+	for box in visual.get_children():
+		var key=str(box.name)
+		if not (key=="Box" or key.begins_with("Box_0")) or not box is MeshInstance3D: continue
+		var bounds=home.global_transform.affine_inverse()*box.global_transform*box.get_aabb()
+		if bounds.end.x> -2.6 or bounds.position.y>1.6: continue
+		var center=bounds.get_center()
+		center.x=bounds.position.x
+		b.box(center,Vector3(.004,bounds.size.y,.065),Color("a78258"))
+		b.box(center+Vector3(0,.032,-.151),Vector3(.006,.093,.142),b.IVORY)
+		for i in 4:
+			b.box(center+Vector3(-.004,.058-.017*i,-.15),Vector3(.002,.006,.105 if i<3 else .046),b.INK)
+	b.mount(home,"GarageParcels",layer,12)
+
+static func porch(home: Node3D):
+	var b=Props.new()
+	var paint=Color("375350")
+	for x in [-2.393,-.668]:
+		b.box(Vector3(x,.704,8.17),Vector3(.195,.496,.196),paint)
+		for y in [.52,.938,3.344,3.511]:
+			b.soft(Vector3(x,y,8.17),Vector3(.234,.052,.234),.014,paint)
+		for y in [.902,3.307]:
+			b.box(Vector3(x,y,8.17),Vector3(.203,.019,.203),b.BRASS,b.METAL)
+	for x in [-2.185,-1.128]:
+		b.box(Vector3(x,1.797,5.238),Vector3(.075,2.663,.093),paint)
+		b.box(Vector3(x,1.797,5.288),Vector3(.012,2.663,.013),b.BRASS,b.METAL)
+	b.box(Vector3(-1.655,3.138,5.241),Vector3(1.247,.104,.117),paint)
+	b.runner(Vector3(-1.659,.478,5.731),Vector2(1.184,.72),paint)
+	b.box(Vector3(-2.593,1.899,5.221),Vector3(.492,.387,.126),paint)
+	b.box(Vector3(-2.593,2.115,5.216),Vector3(.536,.057,.186),b.INK)
+	b.box(Vector3(-2.593,1.996,5.287),Vector3(.364,.049,.009),b.INK)
+	b.box(Vector3(-2.593,1.845,5.287),Vector3(.209,.077,.011),b.BRASS,b.METAL)
+	for j in 5:
+		b.box(Vector3(-2.69+j*.048,1.755,5.285),Vector3(.022,.019,.011),b.INK)
+	b.mount(home,"PorchJoinery",1,31)
