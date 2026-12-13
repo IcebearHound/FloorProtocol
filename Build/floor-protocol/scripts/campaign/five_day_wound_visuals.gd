@@ -5,6 +5,8 @@ const Identity=preload("res://scripts/campaign/five_day_care_identity.gd")
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
+var surface_root: Node3D
+var palm_pose:=Transform3D.IDENTITY
 var grip: Node3D
 var fingers
 var forearm: Node3D
@@ -40,21 +42,31 @@ func setup(world):
 	grip=w.Assets.instantiate("hatch_grip"); w.root.add_child(grip)
 	fingers=preload("res://scripts/campaign/hatch_grasp.gd").new()
 	fingers.build(grip); fingers.hide()
-	forearm=w.Assets.instantiate("injury_forearm"); w.root.add_child(forearm)
-	dressing=w.Assets.instantiate("forearm_dressing"); w.root.add_child(dressing)
+	grip.hide()
+	setup_arm(w.root)
+
+# A later examination can use the same skin, wrap and palm without loading
+# the apartment or constructing the hatch and its grip.
+func setup_arm(root: Node3D):
+	surface_root=root
+	const Assets=preload("res://scripts/campaign/five_day_assets.gd")
+	forearm=Assets.instantiate("injury_forearm"); root.add_child(forearm)
+	dressing=Assets.instantiate("forearm_dressing"); root.add_child(dressing)
 	original_mark=forearm.get_node("Wound").mesh
 	original_mark_material=forearm.get_node("Wound").material_override
 	# The close-up injury shares the first-person layer, but remains in this
 	# world rather than the equipment viewport's separately lit world.
-	view_light=OmniLight3D.new(); w.root.add_child(view_light)
+	view_light=OmniLight3D.new(); root.add_child(view_light)
 	view_light.light_color=Color("e4e3c7"); view_light.light_energy=.85
 	view_light.omni_range=.85; view_light.shadow_enabled=false; view_light.light_cull_mask=2
 	view_light.hide()
-	grip.hide(); forearm.hide(); dressing.hide()
+	forearm.hide(); dressing.hide()
 func first_person_layers(local: bool):
 	local_layers=local
-	for part in grip.get_children(): part.visible=local if part==fingers else not local
+	if is_instance_valid(grip):
+		for part in grip.get_children(): part.visible=local if part==fingers else not local
 	for object in [grip,forearm,dressing]:
+		if not is_instance_valid(object): continue
 		for mesh in object.find_children("*","MeshInstance3D",true,false):
 			preload("res://scripts/render_layers.gd").set_mask(mesh,2 if local else 1)
 			mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if local else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -89,7 +101,7 @@ func build_patient_arm(p) -> bool:
 	source_rig=equipment.rig if is_instance_valid(equipment) else null
 	if not is_instance_valid(source_rig) or not equipment.chains.has("right") or not equipment.palms.has("right"): return false
 	var chain=equipment.chains.right
-	patient_arm=Node3D.new(); patient_arm.name="InjuryOriginalRightArm"; w.root.add_child(patient_arm); patient_arm.hide()
+	patient_arm=Node3D.new(); patient_arm.name="InjuryOriginalRightArm"; surface_root.add_child(patient_arm); patient_arm.hide()
 	view_rig=Skeleton3D.new(); patient_arm.add_child(view_rig)
 	for bone in source_rig.get_bone_count():
 		view_rig.add_bone(source_rig.get_bone_name(bone))
@@ -118,7 +130,8 @@ func build_patient_arm(p) -> bool:
 		meshes.append({"copy":copy,"source":weakref(source)})
 	return not meshes.is_empty()
 
-func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null,reach: Vector3=Vector3.ZERO) -> Transform3D:
+func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null,reach: Vector3=Vector3.ZERO,supporting: bool=false) -> Transform3D:
+	var palm_up:=supporting or bottle!=null
 	var eye: Transform3D=p.camera.global_transform
 	var equipment=p.equipment
 	var chain=equipment.chains.right; var anatomy=equipment.palms.right
@@ -148,7 +161,7 @@ func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node
 	# Imported palm frame x points inward. In this pose the back of the
 	# original hand is toward the eyes, the thumb is on the medial side.
 	var hand_frame:=Basis(-x,y,(-x).cross(y)).orthonormalized()
-	if bottle:
+	if palm_up:
 		# Turn the same palm upwards to cradle the real bottle base. The
 		# uninjured scene equipment or a second authored hand is not needed.
 		y=(eye.basis*Vector3(-.83,.08,-.55)).normalized()
@@ -159,17 +172,23 @@ func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node
 	for i in thumb_joints.size():
 		var bone: int=thumb_joints[i]
 		var rest:=view_rig.get_bone_pose_rotation(bone)
-		view_rig.set_bone_pose_rotation(bone,rest*Quaternion(Vector3.RIGHT,deg_to_rad((-25.0 if i==0 else 11.0) if bottle else (-8.0 if i==0 else 15.0))))
+		view_rig.set_bone_pose_rotation(bone,rest*Quaternion(Vector3.RIGHT,deg_to_rad((-25.0 if i==0 else 11.0) if palm_up else (-8.0 if i==0 else 15.0))))
 	for finger in anatomy.fingers:
 		var bone: int=finger[0]
-		var angle: float=([0.0,.12,.29,.19] if bottle else [0.0,.13,.27,.20])[mini(int(finger[1]),3)]
+		var angle: float=([0.0,.12,.29,.19] if palm_up else [0.0,.13,.27,.20])[mini(int(finger[1]),3)]
 		view_solver.orient(bone,Basis(-hand_frame.z,angle)*view_solver.world_pose(bone).basis.orthonormalized())
 	for row in meshes:
 		var source: MeshInstance3D=row.source.get_ref()
 		row.copy.global_transform=view_rig.global_transform*(source_rig.global_transform.affine_inverse()*source.global_transform)
 		row.copy.visible=source.visible
 	patient_arm.show()
-	if bottle: bind_bottle(bottle,eye.basis,hand_frame,hand)
+	if palm_up:
+		var up:=hand_frame.x
+		var front: Vector3=(eye.basis.z-up*eye.basis.z.dot(up)).normalized()
+		var basis:=Basis(up.cross(front),up,front)
+		var palm: Vector3=view_solver.palm_contact("right",basis,1,1)
+		palm_pose=Transform3D(basis,wrist_at+basis*(palm+Vector3.UP*.001))
+		if bottle: bind_bottle(bottle)
 	var point: Vector3=elbow_at.lerp(wrist_at,.52)
 	var toward: Vector3=eye.origin-point
 	var normal: Vector3=(toward-axis*toward.dot(axis)).normalized()
@@ -189,7 +208,7 @@ func release_bottle():
 			if is_instance_valid(mesh): Layers.set_mask(mesh,bottle_layers[mesh])
 	lit_bottle=null; bottle_layers.clear()
 
-func bind_bottle(bottle: Node3D,eye: Basis,hand_frame: Basis,hand: int):
+func bind_bottle(bottle: Node3D):
 	if bottle!=lit_bottle:
 		release_bottle()
 		lit_bottle=bottle
@@ -198,15 +217,10 @@ func bind_bottle(bottle: Node3D,eye: Basis,hand_frame: Basis,hand: int):
 			bottle_layers[mesh]=mesh.layers; Layers.set_mask(mesh,mesh.layers|2)
 	# Move the one original visible world bottle to the measured surface of
 	# this pose's own palm. Neither its target volume nor its custody changes.
-	var y:=hand_frame.x
-	var z: Vector3=(eye.z-y*eye.z.dot(y)).normalized()
-	var basis:=Basis(y.cross(z),y,z)
 	var scale:=bottle.global_basis.get_scale()
-	var palm: Vector3=view_solver.palm_contact("right",basis,1,1)
 	var contact:=Vector3(bottle_box.get_center().x,bottle_box.position.y,bottle_box.get_center().z)*scale
-	var at: Vector3=view_solver.world_pose(hand).origin
-	bottle_contact=at+basis*(palm+Vector3.UP*.001)
-	bottle.global_transform=Transform3D(basis.scaled_local(scale),bottle_contact-basis*contact)
+	bottle_contact=palm_pose.origin
+	bottle.global_transform=Transform3D(palm_pose.basis.scaled_local(scale),palm_pose*(-contact))
 
 func sample_skin(pose: Transform3D) -> Dictionary:
 	# Intersect the actual visible Skin with cross planes at the wrap edges.
@@ -460,6 +474,6 @@ func visuals():
 
 func restore():
 	release_bottle()
-	grip=null; fingers=null; forearm=null; dressing=null; view_light=null
+	surface_root=null; grip=null; fingers=null; forearm=null; dressing=null; view_light=null
 	patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; local_pad=null; local_layers=false; skin_mark=null; original_mark=null; original_mark_material=null
 	last_progress=-1.0; dress_stamp=-1000.0

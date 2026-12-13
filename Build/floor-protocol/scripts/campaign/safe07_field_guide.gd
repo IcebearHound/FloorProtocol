@@ -7,7 +7,7 @@ const CARE=[
 	["register","接待台","到接待台核对保管清单并签名","接待员正在核对你的清单"],
 	["medical","医务台","去医务台找陈医生做体检","陈医生正在核对资料并检查"],
 	["meal","配餐台","到配餐台领取你的热饭","配餐员正在递给你热饭"],
-	["safe_meal_table","餐桌","把热饭端到餐桌吃","在餐桌旁，把热饭吃完"]
+	["safe_meal_table","餐桌","转身，把碗放在旁边的餐垫上","趁热吃"]
 ]
 
 static func heading(view: Dictionary) -> String:

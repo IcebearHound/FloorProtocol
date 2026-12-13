@@ -10,6 +10,7 @@ func desired(p) -> String:
 	if p.downed or p.hidden or p.captured or p.death_until>p.game.state.get("elapsed",0) or p.inventory.bag_open: return "none"
 	if p.revive_target!=0: return "revival"
 	var chapter=p.game.campaign
+	if is_instance_valid(chapter) and chapter.active and chapter.public.get("stage","")=="intake" and chapter.safe07.hands_busy(p.peer_id): return "none"
 	if is_instance_valid(chapter) and chapter.active and p.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,p.peer_id): return "window_boards"
 	if p.carrying_cargo() and ((not is_instance_valid(chapter) or not chapter.active) and p.inventory.equipped=="case" or is_instance_valid(chapter) and chapter.active and p.inventory.equipped in ["parcel","water_cargo","contaminated_parcel","evac_toolbox"]): return "cargo"
 	var c=p.game.campaign

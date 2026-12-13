@@ -29,8 +29,8 @@ func build(c):
 		# SAFE-07 has three front doorways and partitions, not the old apartment
 		# stair graph. Desk visitors reach the central hall around the desks.
 		chain([Vector3(-7,0,5.25),Vector3(-4.5,0,5.25),Vector3(-4.5,0,1),Vector3(0,0,1),Vector3(4.5,0,1),Vector3(4.5,0,5.25),Vector3(7,0,5.25)])
-		# Stop at the front of the meal table, outside its solid body.
-		chain([Vector3(0,0,1),Vector3(0,0,-1),Vector3(0,0,-2.1)])
+		# The centre aisle reaches the counter. The place setting is to its right.
+		chain([Vector3(0,0,1),Vector3(0,0,-1),Vector3(0,0,-3.15),Vector3(0,0,-3.76)])
 		chain([Vector3(0,0,-1),Vector3(-8,0,-1),Vector3(-8,0,-3.15),Vector3(-7,0,-3.15)])
 		chain([Vector3(0,0,-1),Vector3(8,0,-1),Vector3(8,0,-3.15)])
 		return

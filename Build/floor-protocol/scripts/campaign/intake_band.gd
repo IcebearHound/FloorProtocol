@@ -1,0 +1,130 @@
+extends "res://scripts/campaign/field_hardware.gd"
+## A receipt you can recognise without opening the case book. The number,
+## dressing and dish all follow the existing intake record, never a local flag.
+const Arm=preload("res://scripts/campaign/five_day_wound_visuals.gd")
+const Layers=preload("res://scripts/render_layers.gd")
+var arm
+var cuff: Node3D
+var number: Label3D
+var ticket: Node3D
+var serial: Label3D
+var place: Node3D
+var lamps=[]
+var settle:=0.0
+var lift:=0.0
+var last_action:=""
+var previous_dish: Node3D
+var fitted:=false
+
+func setup(c):
+	name="IntakeBand"
+	arm=Arm.new(); arm.setup_arm(self); arm.first_person_layers(true)
+	var table=c.map.get_node("Safe07MealTable")
+	for x in [-.61,.61]:
+		for z in [-.46,.46]:
+			plate(table,Vector3(x,-.46,z),Vector3(.081,.82,.081),CAST)
+			plate(table,Vector3(x,-.815,z),Vector3(.086,.069,.086),INK)
+		plate(table,Vector3(x,-.112,0),Vector3(.052,.13,.98),CAST)
+		plate(table,Vector3(x,-.623,0),Vector3(.047,.049,.92),TRIM)
+	for z in [-.46,.46]: plate(table,Vector3(0,-.112,z),Vector3(1.21,.13,.049),CAST)
+	place=mount(self,table.position+Vector3(-.4,.064,0),-PI*.5)
+	plate(place,Vector3.ZERO,Vector3(.72,.008,.487),TEAL)
+	for side in [-1,1]:
+		plate(place,Vector3(0,.005,.223*side),Vector3(.70,.002,.006),PAPER)
+		plate(place,Vector3(.236+side*.012,.012,-.016),Vector3(.012,.012,.317),Color("cca574"))
+	plate(place,Vector3(.236,.012,-.135),Vector3(.041,.014,.036),WIRE)
+	var edge=mount(place,Vector3(0,-.072,.306))
+	plate(edge,Vector3.ZERO,Vector3(.421,.105,.008),TEAL)
+	print_on(edge,Vector3(0,0,.005),"用  餐",.061)
+	for i in range(3):
+		var at=[Vector3(-7.46,1.93,3.18),Vector3(6.57,1.93,3.18),Vector3(-.45,2.1,-4.83)][i]
+		lamps.append(light(self,at,Color("b7fff5") if i==1 else Color("ffdaa1"),.255,2.13))
+	cuff=mount(self,Vector3.ZERO)
+	var ring=MeshInstance3D.new()
+	var mesh=CylinderMesh.new(); mesh.top_radius=.044; mesh.bottom_radius=.048; mesh.height=.034
+	var vinyl=StandardMaterial3D.new(); vinyl.albedo_color=TEAL; mesh.material=vinyl
+	ring.mesh=mesh; cuff.add_child(ring)
+	plate(cuff,Vector3(0,0,.043),Vector3(.088,.035,.008),PAPER)
+	plate(cuff,Vector3(-.039,0,.048),Vector3(.008,.035,.002),PAINT)
+	number=print_on(cuff,Vector3(.003,0,.049),"S-"+str(c.public.code),.021,INK)
+	ticket=mount(self,Vector3.ZERO)
+	plate(ticket,Vector3.ZERO,Vector3(.188,.056,.002),Color("f3cb91"))
+	plate(ticket,Vector3(-.072,0,.002),Vector3(.043,.056,.001),TEAL)
+	print_on(ticket,Vector3(-.072,0,.003),"12",.026)
+	serial=print_on(ticket,Vector3(.021,.004,.003),"S-"+str(c.public.code),.03,INK)
+	plate(ticket,Vector3(.02,-.017,.002),Vector3(.117,.002,.001),WIRE)
+	plate(ticket,Vector3(.083,.024,0),Vector3(.012,.019,.007),TRIM)
+	for piece in [cuff,ticket]:
+		piece.hide()
+		for mesh_node in piece.find_children("*","GeometryInstance3D",true,false):
+			mesh_node.layers=2; mesh_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func hide_view():
+	cuff.hide(); ticket.hide()
+	if is_instance_valid(arm.patient_arm): arm.patient_arm.hide()
+	arm.dressing.hide(); arm.view_light.hide()
+
+func set_dish(dish: Node3D):
+	if previous_dish==dish: return
+	if is_instance_valid(previous_dish):
+		for mesh in previous_dish.find_children("*","MeshInstance3D",true,false): Layers.set_mask(mesh,1)
+	previous_dish=dish
+	if is_instance_valid(dish):
+		for mesh in dish.find_children("*","MeshInstance3D",true,false): Layers.set_mask(mesh,2)
+
+func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: float):
+	var p=c.game.local_player
+	var action=str(task.get("action",""))
+	var held=is_instance_valid(dish) and action!="eat"
+	var age=float(c.public.total_time)-float(task.get("started",0))
+	var t=clampf(age/float(c.safe07.DURATIONS.get(action,1)),0.,1.)
+	for lamp in lamps: lamp.visible=c.public.stage=="intake"
+	if last_action!=action:
+		if held and last_action=="take": lift=.26
+		if action=="eat": c.game.sound.spatial("switch",place.global_position,-24)
+		settle=.88 if last_action in ["register","medical"] and row.get(last_action,false) else 0.
+		last_action=action
+	settle=maxf(0.,settle-delta)
+	lift=maxf(0.,lift-delta)
+	var view=is_instance_valid(p) and p.camera.current and c.public.stage=="intake" and not (p.dev_third_person or p.hidden or p.downed or p.monitor or p.inventory.bag_open or c.panel.visible)
+	set_dish(dish if held and view else null)
+	hide_view()
+	if not view: return
+	if action=="eat":
+		ticket.global_transform=place.global_transform*Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(-.226,.012,.105))
+		ticket.rotation.y+=.11; ticket.show()
+		return
+	if not held and action not in ["register","medical","take"] and settle<=0.: return
+	if arm.source_rig!=p.equipment.rig or not is_instance_valid(arm.patient_arm):
+		fitted=arm.build_patient_arm(p)
+	if not fitted: return
+	var serve=action=="take"
+	var up=held or serve
+	var extension=smoothstep(.0,.23,age) if not action.is_empty() else smoothstep(0.,.44,settle)
+	var reach=Vector3(-.312,.103-.32*(1.-extension),-.044)
+	if up:
+		reach=Vector3(.007,.053,-.047)
+		if serve:
+			reach+=Vector3(-.14,-.175*(1.-smoothstep(.0,.52,t))-.084*smoothstep(.48,1.,t),-.106)
+		elif lift>0.:
+			reach+=Vector3(-.14,-.084,-.106)*smoothstep(0.,.26,lift)
+	elif action=="medical":
+		var turn=sin(smoothstep(.11,.84,t)*PI)
+		reach+=Vector3(.078,.04,-.025)*turn
+	reach.y+=.003*sin(float(c.public.total_time)*3.5)
+	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,up)
+	arm.view_light.global_position=p.camera.to_global(Vector3(.023,.019,-.25))
+	arm.view_light.light_energy=.17; arm.view_light.show()
+	if injured:
+		arm.local_dressing(pose,"cradle" if up else "exam",1.,true)
+		if is_instance_valid(arm.local_cloth):
+			var fresh=1. if row.get("medical",false) else smoothstep(.47,.77,t) if action=="medical" else 0.
+			arm.local_cloth.material_override.set_shader_parameter("tint",Color("ac8565").lerp(Color("dbd9c9"),fresh))
+	if row.get("register",false) or action=="register" and t>.27:
+		cuff.global_transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,.079,0))
+		cuff.show()
+	if held:
+		# Contact comes from the animated palm, not a second camera-only bowl.
+		dish.global_transform=arm.palm_pose*Transform3D(Basis.IDENTITY,Vector3(0,.036,0))
+		ticket.global_transform=dish.global_transform*Transform3D(Basis(Vector3.RIGHT,-.44),Vector3(-.139,.007,.119))
+		ticket.show()

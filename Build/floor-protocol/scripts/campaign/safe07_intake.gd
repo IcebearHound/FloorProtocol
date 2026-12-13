@@ -24,8 +24,10 @@ var serving_bowls=[]
 var actors={}
 var actor_serials={}
 var fittings
+var service_view: Node3D
 var counters: Node3D
 var pending_serving={}
+var own_patient=""
 
 static func export_lines() -> Array:
 	var result=[]
@@ -98,8 +100,10 @@ static func valid(data: Dictionary) -> bool:
 	return true
 
 func reset():
+	if is_instance_valid(service_view): service_view.queue_free()
+	service_view=null
 	if is_instance_valid(fittings): fittings.queue_free()
-	fittings=null
+	fittings=null; own_patient=""
 	if is_instance_valid(counters): counters.queue_free()
 	counters=null; pending_serving.clear()
 	for dish in bowls.values()+serving_bowls:
@@ -143,6 +147,8 @@ func setup(chapter):
 	fittings=preload("res://scripts/campaign/safe07_fittings.gd").new()
 	c.map.add_child(fittings); fittings.install(c)
 	counters=CounterService.new(); c.map.add_child(counters); counters.setup(actors)
+	service_view=preload("res://scripts/campaign/intake_band.gd").new()
+	c.map.add_child(service_view); service_view.setup(c)
 	pending_serving.clear()
 	for slot in range(8):
 		var dish=bowl(); c.map.add_child(dish); dish.position=rack_position(slot); serving_bowls.append(dish)
@@ -189,6 +195,11 @@ func refresh_live() -> bool:
 			c.model.data.flags[field]=not next.is_empty() and next.values().all(func(row):return row[field])
 	return previous!=next
 
+func hands_busy(id: int) -> bool:
+	var row=live_row(id)
+	return row.get("meal_taken",false) and not row.get("meal",false) or c.public.get("safe07",{}).get("activities",{}).has(str(id)) or (
+		is_instance_valid(service_view) and service_view.settle>0. and id==c.game.multiplayer.get_unique_id())
+
 func owns_station(action: String,station: String) -> bool:
 	return {"register":"register","medical":"medical","take":"meal","eat":"safe_meal_table"}.get(action,"")==station or action=="bed" and station in BED_KEYS
 
@@ -197,6 +208,7 @@ func operable(id: int,station: String,range_limit: float=2.0) -> bool:
 	if token(id).length()!=64 or not c.targets.has(station): return false
 	if id!=1 and not c.ready_peers.has(id): return false
 	var p=c.game.players[id]
+	if station=="meal": range_limit=minf(range_limit,1.43)
 	if p.downed or p.captured or p.hidden or p.traversing or p.lift_riding or p.revive_target!=0 or p.health<=0: return false
 	return c.targets[station].is_visible_in_tree() and c.Reach.accessible(p,c.targets[station],range_limit)
 
@@ -212,7 +224,8 @@ func perform(id: int,action: String,value: String,station: String):
 	var row=profile(id)
 	if row.is_empty(): return
 	if work.has(id): return
-	if value in ["register","medical","take"] and work.values().any(func(task):return task.station==station):
+	if value in DURATIONS and work.values().any(func(task):return task.station==station):
+		if value=="eat": c.send_message(id,"等同伴用完这副餐具。"); return
 		c.send_message(id,"医护正在照看同伴，稍等一下。" if value=="medical" else "工作人员正在接待同伴，稍等一下。"); return
 	if value=="bed": settle(id,station); return
 	if c.model.data.stage!="intake": return
@@ -258,8 +271,8 @@ func finish_work(id: int,task: Dictionary):
 			var n=c.Nutrition.state(c.model.data,id)
 			n.hunger=minf(100,float(n.hunger)+55); n.hydration=minf(100,float(n.hydration)+45)
 			p.health=minf(p.max_health(),p.health+12); p.stamina=p.max_stamina(); c.vitals.remember(p)
-			c.model.fact("meal","餐厅配餐单","本批 12 人，含你们与转运邻居。领取热饭时收下的配餐单，明早凭同批名单核对。寝室由独立门禁守护。")
-			c.send_message(id,"热饭吃完，身上暖和了。配餐单已经收好。"); c.game.sound.spatial("cloth",p.global_position,-27)
+			c.model.fact("meal","晚餐票 · 12","票角夹在碗沿上，印着 S-%s。和腕带上的号码一样。配餐员说，明早还得拿这张票来。"%c.model.data.code)
+			c.send_message(id,"餐票收好了。"); c.game.sound.spatial("cloth",p.global_position,-27)
 
 func say(id: int,speaker: String,text: String,station: String):
 	c.model.record_dialogue(speaker,text,id,station)
@@ -352,12 +365,13 @@ func hint(key: String) -> String:
 	if row.is_empty(): return "等候分配床位"
 	var activity=c.public.safe07.get("activities",{}).get(str(id),{})
 	if not activity.is_empty() and activity.station==key:
-		return {"register":"签下登记号…","medical":"伸出手臂…","take":"接过热饭…","eat":"热气扑在脸上。"}[activity.action]
+		return {"register":"核对腕带…","medical":"伸出手臂…","take":"接过热饭…","eat":"热气扑在脸上。"}[activity.action]
 	if key!="register" and not row.get("register",false): return "先到接待台登记"
 	if key not in ["register","medical"] and not row.get("medical",false): return "先到医务台找陈医生"
 	if key=="register": return "[ E ] 核对清单并签名" if not row.get("register",false) else "登记副联已收好"
 	if key=="medical": return "[ E ] 接受陈医生检查" if not row.get("medical",false) else "体检已完成"
-	if key=="meal": return "[ E ] 领取热饭和配餐单" if not row.get("meal_taken",false) else "端到餐桌吃饭" if not row.get("meal",false) else "热饭已吃完"
+	if key=="meal" and not row.get("meal_taken",false) and not c.Reach.accessible(c.game.local_player,c.targets[key],1.43): return "靠近配餐口"
+	if key=="meal": return "[ E ] 接过碗和餐票" if not row.get("meal_taken",false) else "转身找绿色餐垫" if not row.get("meal",false) else "热饭已吃完"
 	if key=="safe_meal_table": return "先到配餐台领饭" if not row.get("meal_taken",false) else "[ E ] 放下饭碗吃饭" if not row.get("meal",false) else "热饭已吃完"
 	if key in BED_KEYS:
 		if BED_KEYS.find(key)!=int(row.get("bed",-1)): return "同伴的床"
@@ -380,7 +394,7 @@ func bowl() -> Node3D:
 	CounterService.fill_bowl(root)
 	return root
 
-func visuals(_delta: float):
+func visuals(delta: float):
 	if is_instance_valid(fittings):
 		fittings.sync(c.public)
 		fittings.ward.sync(c)
@@ -419,10 +433,21 @@ func visuals(_delta: float):
 		var yaw=p.yaw if p.local else p.target_yaw
 		var task=active_work.get(str(id),{})
 		var at=p.global_position+Vector3(.20,1.02,-.32).rotated(Vector3.UP,yaw)
+		var dish=bowls[id]
+		dish.global_basis=c.map.global_basis
+		var food=dish.get_node("RiceAndStew")
+		food.scale=Vector3.ONE
 		if task.get("action","")=="eat":
-			var approach=p.global_position-c.map.to_global(Vector3(0,0,-3.1)); approach.y=0
-			at=c.map.to_global(Vector3(0,.96,-3.1))+approach.normalized()*.5
-		bowls[id].global_position=at; bowls[id].visible=not p.downed and not p.hidden
+			at=service_view.place.to_global(Vector3(0,.041,0))
+			var bite=clampf((float(c.public.total_time)-float(task.started))/DURATIONS.eat,0.,1.)
+			var portion=1.-.98*(smoothstep(.14,.28,bite)+smoothstep(.44,.56,bite)+smoothstep(.72,.89,bite))/3.
+			food.scale=Vector3(sqrt(portion),1.,sqrt(portion))
+		dish.global_position=at; dish.visible=not p.downed and not p.hidden
+	if is_instance_valid(service_view):
+		var local_id=c.game.multiplayer.get_unique_id()
+		var local_task=active_work.get(str(local_id),{})
+		var local_record=CounterService.record_for(c.public,patient_token(local_id))
+		service_view.sync(c,local_task,live.get(str(local_id),{}),bowls.get(local_id),not local_record.is_empty(),delta)
 	var registering=false; var medical_active=false; var meal_active=false
 	for id in active_work:
 		var task=active_work[id]
@@ -442,10 +467,7 @@ func visuals(_delta: float):
 			counters.sign(actor,fittings.ward.form,age,DURATIONS.register)
 		elif index==1:
 			medical_active=true
-			var f=c.public.get("five_day",{})
-			var patient=token(int(id)) if c.game.authority else str(f.get("world",{}).get("evacuation",{}).get("live",{}).get(id,""))
-			if not c.game.authority and int(id)==c.game.multiplayer.get_unique_id():
-				patient=c.game.reconnect_token.sha256_text()
+			var patient=patient_token(int(id))
 			counters.mark_medical(actor,c.game.players.get(int(id)),CounterService.record_for(c.public,patient),age,DURATIONS.medical)
 		elif index==2 and taken<serving_bowls.size():
 			meal_active=true
@@ -456,6 +478,14 @@ func visuals(_delta: float):
 		if not medical_active: counters.idle(1,actors.get(1))
 		if c.public.stage=="morning": counters.breakfast(actors.get(2))
 		elif not meal_active: counters.idle(2,actors.get(2))
+
+func patient_token(id: int) -> String:
+	if c.game.authority: return token(id)
+	if id==c.game.multiplayer.get_unique_id():
+		if own_patient.is_empty() and not c.game.reconnect_token.is_empty():
+			own_patient=preload("res://scripts/campaign/five_day_care_identity.gd").token(c,id)
+		return own_patient
+	return str(c.public.get("five_day",{}).get("world",{}).get("evacuation",{}).get("live",{}).get(str(id),""))
 
 func rack_position(slot: int) -> Vector3:
 	# Inner first, then outer; all eight fit the same service counter while

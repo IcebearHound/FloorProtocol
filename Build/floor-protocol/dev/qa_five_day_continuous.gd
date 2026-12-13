@@ -3099,7 +3099,7 @@ func safe_intake_route():
 	var bowl_id=0; var nutrition_before_eat={}; var servings_before=0
 	for serving in safe.serving_bowls:
 		if is_instance_valid(serving) and serving.is_visible_in_tree(): servings_before+=1
-	for job in [{"action":"register","station":"register","field":"register","at":Vector3(-7,0,5.25),"anchor":Vector3(-7,0,5.25)},{"action":"medical","station":"medical","field":"medical","at":Vector3(7,0,5.25),"anchor":Vector3(7,0,5.25)},{"action":"take","station":"meal","field":"meal_taken","at":Vector3(0,0,-2.1),"anchor":Vector3(0,0,-1)},{"action":"eat","station":"safe_meal_table","field":"meal","at":Vector3(.4,0,-2.1),"anchor":Vector3(0,0,-1)}]:
+	for job in [{"action":"register","station":"register","field":"register","at":Vector3(-7,0,5.25),"anchor":Vector3(-7,0,5.25)},{"action":"medical","station":"medical","field":"medical","at":Vector3(7,0,5.25),"anchor":Vector3(7,0,5.25)},{"action":"take","station":"meal","field":"meal_taken","at":Vector3(0,0,-3.76),"anchor":Vector3(0,0,-1)},{"action":"eat","station":"safe_meal_table","field":"meal","at":Vector3(.12,0,-3.11),"anchor":Vector3(0,0,-3.15)}]:
 		if safe07_read_profile(token).get(job.field,false): continue
 		# Reach the meal table through the original central doorway and its
 		# unobstructed front approach in the actual authored navigation graph.
@@ -3127,7 +3127,7 @@ func safe_intake_route():
 		if job.action=="eat":
 			var xyz=observed.bowl_local_xyz
 			var local_bowl=Vector3(xyz[0],xyz[1],xyz[2]) if xyz.size()==3 else Vector3.INF
-			if not check(observed.bowl_instance==bowl_id and observed.bowl_visible and absf(local_bowl.y-.96)<.05 and Vector2(local_bowl.x,local_bowl.z+3.1).length()<.6,"same actual serving bowl rests on original meal table while eating"): return
+			if not check(observed.bowl_instance==bowl_id and observed.bowl_visible and local_bowl.distance_to(c.map.get_node("Safe07MealTable").position+Vector3(-.4,.10,0))<.035,"same actual serving bowl rests on original meal table while eating"): return
 		for frame in 600:
 			if safe07_read_profile(token).get(job.field,false): break
 			await step()
@@ -3141,6 +3141,7 @@ func safe_intake_route():
 			if not check(injury.get("arrival_record",{})==expected and absf(float(injury.get("before",-1))-before_health)<.05 and absf(float(injury.get("after",-1))-p.max_health())<.05 and absf(p.health-p.max_health())<.05,"Chen's actual exam retains original injury identity and restores recorded patient's health"): return
 			safe07_evidence["medical_record"]=injury.duplicate(true)
 		elif job.action=="take":
+			await step(18) # Allow the original hand to lift the serving.
 			var observed_bowl=await safe07_observe("safe07-held-meal-bowl","meal_bowl",id,token)
 			if not observed_bowl.observation_valid: return
 			bowl_id=int(observed_bowl.bowl_instance)
@@ -3301,7 +3302,7 @@ func morning_to_facility():
 		if not await walk_line("morning hallway",c.map.to_global(Vector3(x,0,-1))): return
 	if not c.public.evidence.has("morning_list"):
 		if not await safe07_walk_anchor("breakfast",Vector3(0,0,-1)): return
-		if not await walk_line("morning counter",c.map.to_global(Vector3(0,0,-2.1))): return
+		if not await walk_line("morning counter",c.map.to_global(Vector3(0,0,-3.76))): return
 		if not check(safe.serving_bowls[0].visible,"the extra breakfast is still on the rack"): return
 		var choice="withdraw" if OS.get_environment("FLOOR_PROTOCOL_BREAKFAST")=="withdraw" else "list"
 		if not check(not safe.actors[1].is_visible_in_tree() and not safe.actors[0].is_visible_in_tree() and not c.actions.conversation("medical"),"no overnight doctor or clerk visible or able to greet players from a closed desk"): return

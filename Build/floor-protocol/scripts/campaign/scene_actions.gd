@@ -78,6 +78,10 @@ static func has_shortcut(text: String,shortcut: String) -> bool:
 	return false
 
 func context_hints(key: String) -> String:
+	if c.public.stage=="intake" and c.safe07.enabled():
+		var id=c.game.multiplayer.get_unique_id()
+		var activity=c.public.safe07.get("activities",{}).get(str(id),{})
+		if not activity.is_empty() or key=="meal" and c.safe07.live_row(id).get("meal_taken",false): return ""
 	var text=hints(key) if c.targets.has(key) else ""
 	# The aimed interaction owns its keys; nearby peephole is only a fallback.
 	if not has_shortcut(text,"Q") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and c.near_peephole():

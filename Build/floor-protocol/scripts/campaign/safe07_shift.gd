@@ -102,7 +102,15 @@ func build(f,c):
 	vacant=f.group(self,Vector3.ZERO)
 	serving=f.group(self,Vector3.ZERO)
 	var stack=map.get_node_or_null("office_paper_stack")
-	if stack: stack.position.x=-7.77
+	if stack: stack.hide()
+	# Bound intake ledgers instead of the old roll of paper.
+	for i in 4:
+		var ledger=f.group(serving,Vector3(-7.74,.988+i*.061,2.93),.087*i-.11)
+		f.slab(ledger,Vector3.ZERO,Vector3(.361,.056,.46),"cbbc9d")
+		for side in [-1,1]: f.slab(ledger,Vector3(0,.028*side,0),Vector3(.373,.006,.477),DARK)
+		f.slab(ledger,Vector3(0,0,.232),Vector3(.372,.058,.019),DARK)
+		f.slab(ledger,Vector3(-.05,0,.243),Vector3(.175,.032,.004),IVORY)
+		f.slab(ledger,Vector3(.144,0,.243),Vector3(.021,.056,.004),AMBER)
 	for i in 2:
 		var x=14*i-7
 		var desk=f.group(self,Vector3(x,0,3))
