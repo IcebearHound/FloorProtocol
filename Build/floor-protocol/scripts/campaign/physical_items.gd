@@ -204,6 +204,7 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 	return ""
 static func effect(w,event: String,task: String,id: int):
 	var c=w.c; var token=str(c.member_tokens.get(id,"")); var inventory=bag(c.model.data,token); var path=event+"/"+task
+	if path=="D3-02/cargo" and c.model.data.five_day.world.clinic.get("crate_loaded",false): return
 	if GRANTS.has(path):
 		var received=grants(c.model.data,path)
 		for key in received: inventory[key]=int(inventory.get(key,0))+int(received[key])

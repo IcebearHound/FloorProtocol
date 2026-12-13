@@ -908,36 +908,27 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
 	if task.mode=="hold":
 		if not check(Input.is_physical_key_pressed(KEY_E),"physical held-key polling works"): return false
-		if (event=="D2-03" and task_id=="cart") or (event=="D3-02" and task_id in ["trolley","wheelchair"]):
-			# Follow the moving real handle while holding the same production key.
-			# A stationary player loses the physical reach needed for cart motion.
-			for i in (2400 if event=="D3-02" else 1200):
+		if event=="D3-02" and task_id in ["trolley","wheelchair"]:
+			# The player holds E only. Re-aiming or steering in the driver would
+			# conceal a dropped grip as the trolley turns or passes the door.
+			for i in 1500:
+				if c.public.five_day.event!=event or c.public.five_day.done.has(task_id) or c.failure: break
+				await step()
+			if not c.public.five_day.done.has(task_id):
+				print("CLINIC_GRIP_DIAGNOSTIC aim=",c.aim()," local_hold=",c.five_day.local_hold," held=",c.public.five_day.holds," pose=",p.position-c.ORIGIN," yaw=",p.yaw," pitch=",p.pitch," state=",c.public.five_day.world.clinic," context=",c.five_day.request_context(1,task.station))
+				inspect_clinic_grip()
+		elif event=="D2-03" and task_id=="cart":
+			for i in 1200:
 				if c.public.five_day.event!=event or c.public.five_day.done.has(task_id) or c.failure: break
 				var target=c.five_day.station_target(task.station)
 				var delta=target.global_position-p.camera.global_position
 				p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
 				var distance=Vector2(p.global_position.x-target.global_position.x,p.global_position.z-target.global_position.z).length()
-				if event=="D3-02" and task_id=="wheelchair":
-					# Keep feet in the rear aisle as the wheelchair turns. Aiming at
-					# the grip and walking straight ahead cuts across the open leaf.
-					# Use normal WASD strafe input to circle into the new rear lane.
-					var clinic=c.five_day.clinic
-					var rear=clinic.chair.global_position+Vector3(0,0,-1.35).rotated(Vector3.UP,clinic.chair.rotation.y)
-					var motion=rear-p.global_position; motion.y=0
-					var local=motion.normalized().rotated(Vector3.UP,-p.yaw) if motion.length()>.12 else Vector3.ZERO
-					for action in ["forward","back","left","right"]: Input.action_release(action)
-					if local.z<0: Input.action_press("forward",-local.z)
-					if local.z>0: Input.action_press("back",local.z)
-					if local.x<0: Input.action_press("left",-local.x)
-					if local.x>0: Input.action_press("right",local.x)
-				elif distance>1.15: Input.action_press("forward")
+				if distance>1.15: Input.action_press("forward")
 				else: Input.action_release("forward")
 				await step()
 			for action in ["forward","back","left","right"]: Input.action_release(action)
-			print("CONTINUOUS_CART ",c.public.five_day.world.get("fuel",{}) if event=="D2-03" else c.public.five_day.world.clinic," player=",p.position-c.ORIGIN)
-			if event=="D3-02":
-				print("CLINIC_GRIP_DIAGNOSTIC aim=",c.aim()," local_hold=",c.five_day.local_hold," held=",c.public.five_day.holds," door_open=",c.model.flag(c.five_day.clinic.DOOR+"_open")," context=",c.five_day.request_context(1,task.station)," inputs=",c.five_day.inputs," clock=",c.model.data.total_time)
-				if not c.public.five_day.done.has(task_id): inspect_clinic_grip()
+			print("CONTINUOUS_CART ",c.public.five_day.world.get("fuel",{})," player=",p.position-c.ORIGIN)
 		else:
 			# Opening/closing a physical door can take longer than its minimum
 			# work timer. Keep the actual key held until the real guard accepts.

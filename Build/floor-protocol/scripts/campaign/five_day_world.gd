@@ -447,6 +447,10 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if path=="D3-02/extension": return "[ E ] 拨内线"
+		if path=="D3-02/kit": return "[ E ] 接过医疗包"
+		if path=="D3-02/cargo": return "[ E ] 扣紧绑带"
+		if path=="D3-02/trolley" and c.public.five_day.world.clinic.get("crate_loaded",false): return "[ 按住 E ] 推车"
 		if path=="D3-01/place":
 			var p=c.game.local_player
 			if int(physical.owned(c.public,p.peer_id).get("cloth",0))==0: return "让带帆布的人来放"
@@ -901,7 +905,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
 		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
-		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04","D3-01"] and event+"/"+task not in ["D1-01/slip","D2-01/label","D2-01/real_label","D3-06/chicken"]:
+		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02"] and event+"/"+task not in ["D1-01/slip","D2-01/label","D2-01/real_label","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line
@@ -1104,8 +1108,16 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		tv.cinema.finish(); siege.close_peek(); underground.watch.clear(); return
 	underground.lift.local_tick(delta)
 	hatch_struggle.local_tick(delta)
+	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and Input.is_physical_key_pressed(KEY_E)
+	# One uninterrupted demonstration, three separately validated stages.
+	# Only the operator who finished a step can flow straight into the next.
+	if pressing and hold_event=="D3-02" and local_hold in ["surface","supplies"]:
+		var story=c.public.five_day
+		if story.event==hold_event and story.done.has(local_hold) and int(story.world.clinic.get("demo_operator",0))==c.game.multiplayer.get_unique_id() and c.presentation_aim()=="five_medical_nurse":
+			local_hold="supplies" if local_hold=="surface" else "record"
+			clear_hold_attempt(); pulse=0
 	var held_task=Rules.find_task(c.public,local_hold)
-	if not c.game.pointer.gameplay() or c.game.ui_block or not Input.is_physical_key_pressed(KEY_E):
+	if not pressing:
 		if not local_hold.is_empty(): c.request("five_hold_stop",hold_event+"/"+local_hold)
 		local_hold=""; hold_event=""; clear_hold_attempt()
 	elif hold_event=="D3-05" and local_hold.ends_with("_fit") and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.busy(c.game.local_player):

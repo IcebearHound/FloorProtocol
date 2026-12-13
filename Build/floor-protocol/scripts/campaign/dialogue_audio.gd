@@ -161,9 +161,19 @@ func play(entry: Dictionary):
 		if not remote: voice.player.global_position=origin.at
 	elif is_instance_valid(actor): voice.emitter=weakref(actor); voice.player.global_position=Actor.eye(actor)
 	current_voice=voice
-	if voice.play_line(str(entry.speaker),str(entry.text)):
-		var clip=Voice.lookup(str(entry.speaker),str(entry.text))
-		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),float(clip.get("seconds",0)))
+	var speaker=str(entry.speaker)
+	if entry.get("source_key","")=="clinic_echo" and explicit and not remote:
+		# The second question has the patient's exact breaths but comes
+		# from the empty side of the door, never from his wheelchair.
+		speaker="轮椅病人"
+		voice.player.pitch_scale=Pace.SPEECH_RATE*.90
+		voice.player.attenuation_filter_cutoff_hz=2600.
+		voice.player.volume_db=0.
+		c.five_day.clinic.fittings.echo()
+	if voice.play_line(speaker,str(entry.text)):
+		var clip=Voice.lookup(speaker,str(entry.text))
+		var duration=float(clip.get("seconds",0))*Pace.SPEECH_RATE/voice.player.pitch_scale
+		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),duration)
 	if captioned and c.actions.transcript_until>0:
 		c.actions.transcript_until=caption_until
 	replay.c=c; replay.on_line(entry,captioned)

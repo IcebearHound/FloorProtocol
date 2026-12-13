@@ -43,7 +43,7 @@ const SPOKEN={
 	"D3-01/decline":[["医院后勤","没关系，我问问下一家。"],["林护士 · 原频道","方便的话帮我们送一箱社区留下的密封用品，医院洁净桌这边正等着。"]],
 	"D3-02/trolley":[["林护士","放这张桌子。那边别放，脏的还没收。谢了，正等这个。有抓伤的，也有自己摔的。你往边上让让，车要过。"]],
 	"D3-02/lane":[["林护士","被咬了会怎样还不知道，现在都先留院观察。"]],
-	"D3-02/wheelchair":[["轮椅病人","护士，我老婆找着没有？她知不知道我在这儿？"],["林护士","先把门拉上。"]],
+	"D3-02/wheelchair":[["轮椅病人","护士，我老婆找着没有？她知不知道我在这儿？"],["隔离门外","护士，我老婆找着没有？她知不知道我在这儿？"],["林护士","先把门拉上。"]],
 	"D3-02/extension":[["内线护士","病人的妻子在另一隔离区，正在接受观察，没有到这扇门外来。"]],
 	"D3-02/record":[["林护士","要是真伤着了，记一下几点。送来时给我们看。"]],
 	"D3-02/kit":[["林护士","这个带上。里面有张卡，怎么用都画着，别扔。这包是给住户备的，你拿着。"]],
@@ -106,7 +106,7 @@ const SOURCES={
 	"加油站值班员":["actor","fuel_staff"],"检修位 · 未核验的声音":["site","fuel_inspection"],"旧对讲器 · 未核验的声音":["device","fuel_intercom"],
 	"周师傅 · 电话指导":["phone","phone"],"周师傅 · 照片回访":["phone","phone"],
 	"医院后勤":["actor","hospital_logistics"],"林护士 · 医院内线":["phone","phone"],"林护士 · 原频道":["phone","phone"],
-	"林护士":["node","clinic_nurse"],"轮椅病人":["node","clinic_patient"],"内线护士":["phone","five_medical_phone"],
+	"林护士":["node","clinic_nurse"],"轮椅病人":["node","clinic_patient"],"隔离门外":["site","clinic_echo"],"内线护士":["phone","five_medical_phone"],
 	"披萨店主":["node","pizza_host"],"社区广播":["device","pizza_radio"],"幸存居民":["actor","camp_survivor"],
 	"槐荫站接应员":["actor","evac_receiver"],"车内广播":["device","train_pa"],
 	"工作人员？":["actor","group_0"],"邻居？":["actor","group_2"],"登记员？":["actor","group_1"],"驿站员":["node","parcel_courier"]

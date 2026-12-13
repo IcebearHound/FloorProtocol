@@ -2,7 +2,7 @@ extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const BINDINGS={"community_crate":"five_medical_trolley","hospital_trolley":"five_medical_trolley","hospital_lane":"five_medical_lane","hospital_table":"five_medical_table","hospital_wheelchair":"five_medical_wheelchair","hospital_isolation":"five_medical_isolation","hospital_phone":"five_medical_phone","nurse":"five_medical_nurse"}
 const DOOR="service_Hospital_Door_swing"
-const CART_PICKUP_TITLE="密封医疗箱 / 用品车把手"
+const CART_PICKUP_TITLE="门诊入口的物资车"
 var CART_START:
 	get: return Space.point(c,"B01",Vector3(-80.65,.04,-49))
 var CART_ROUTE:
@@ -10,7 +10,7 @@ var CART_ROUTE:
 var CHAIR_START:
 	get: return Space.point(c,"B01",Vector3(-80.65,.04,-40.4))
 var CHAIR_ROUTE:
-	get: return [Space.point(c,"B01",Vector3(-80.65,.04,-37.41)),Space.point(c,"B01",Vector3(-84.4,.04,-37.41))]
+	get: return [Space.point(c,"B01",Vector3(-80.65,.04,-37.41)),Space.point(c,"B01",Vector3(-85.38,.04,-37.41))]
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -24,7 +24,8 @@ var patient: Node3D
 var kit: Node3D
 var dressing: Node3D
 var card: Node3D
-var labels={}
+var plaque: MeshInstance3D
+var fittings: Node3D
 var nurse: Node3D
 var care_pose=""
 var medical_card=preload("res://scripts/campaign/five_day_medical_card.gd").new()
@@ -36,11 +37,11 @@ func setup(world):
 	# the original height can eclipse the grip after the body settles on floor.
 	for row in [["five_medical_trolley",CART_PICKUP_TITLE,CART_START+Vector3(0,1,0),CART_START+Vector3(0,0,-1.2)],
 		["five_medical_lane","让出急救通道",Space.point(c,"B01",Vector3(-83.4,1,-42.8)),Space.point(c,"B01",Vector3(-83.4,.04,-42.8))],
-		["five_medical_table","洁净桌 · 送达标签",Space.point(c,"B01",Vector3(-86,1.2,-41.4)),Space.point(c,"B01",Vector3(-84.7,.04,-42.7))],
+		["five_medical_table","洁净桌 · 送达标签",Space.point(c,"B01",Vector3(-86,1.2,-40.94)),Space.point(c,"B01",Vector3(-85.05,.04,-42.04))],
 		["five_medical_wheelchair","病人轮椅 · 握把",CHAIR_START+Vector3(0,1,0),CHAIR_START+Vector3(0,0,-1.2)],
-		["five_medical_isolation","病区隔离门",Space.point(c,"B01",Vector3(-83.1,1.2,-37.4)),Space.point(c,"B01",Vector3(-84,.04,-37.4))],
+		["five_medical_isolation","病区隔离门",Space.point(c,"B01",Vector3(-83.1,1.42,-37.4)),Space.point(c,"B01",Vector3(-84,.04,-37.4))],
 		["five_medical_phone","护士站独立内线",Space.point(c,"B01",Vector3(-86.6,1.2,-40.4)),Space.point(c,"B01",Vector3(-85,.04,-40.4))],
-		["five_medical_nurse","林护士 · 医疗示范",Space.point(c,"B01",Vector3(-85,1.35,-39.5)),Space.point(c,"B01",Vector3(-84.2,.04,-39.5))]]:
+		["five_medical_nurse","林护士 · 医疗示范",Space.point(c,"B01",Vector3(-85.92,1.2,-39.83)),Space.point(c,"B01",Vector3(-84.88,.04,-40.28))]]:
 		w.anchor(row[0],row[1],row[2],row[3])
 	c.targets.five_medical_isolation.set_meta("door_proxy",DOOR)
 	cart=body("MedicalSupplyTrolley",Vector3(.7,.85,.7)); cart.add_child(w.visitors.asset("district/CopyPaperBox",.65)); cart.get_child(1).position.y=.7
@@ -50,13 +51,14 @@ func setup(world):
 	chair.set_meta("campaign_target","five_medical_wheelchair")
 	patient=load("res://scripts/staff_avatar.gd").new(); chair.add_child(patient); patient.build(false,3,"cast/psx/Character_Male_34"); patient.locomotion="seated"; patient.position.y=.25
 	bed=body("CrossingEmergencyBed",Vector3(1.25,1.05,3.0)); bed.add_child(preload("res://assets/five-day/bed.scn").instantiate()); bed.rotation.y=PI/2
-	kit=w.visitors.asset("medical/Med_2",.28); props.add_child(kit); kit.position=Space.point(c,"B01",Vector3(-86.1,1.18,-40.55))
-	dressing=w.visitors.asset("medical/Med_14",.15); props.add_child(dressing); dressing.position=Space.point(c,"B01",Vector3(-86.1,1.14,-40.15))
-	medical_card.setup(w.root); card=medical_card.paper; medical_card.place("clinic",props,Space.point(c,"B01",Vector3(-86.1,1.1,-39.95)),false)
-	nurse=load("res://scripts/staff_avatar.gd").new(); props.add_child(nurse); nurse.build(false,3,"cast/psx/Character_24_Female_Doctor"); nurse.position=Space.point(c,"B01",Vector3(-84.9,0,-39.2)); nurse.rotation.y=-PI/2
+	kit=w.visitors.asset("medical/Med_2",.28); props.add_child(kit); kit.position=Space.point(c,"B01",Vector3(-85.91,1.161,-40.50))
+	dressing=w.visitors.asset("medical/Med_14",.15); props.add_child(dressing); dressing.position=Space.point(c,"B01",Vector3(-86.33,1.124,-39.92))
+	medical_card.setup(w.root); card=medical_card.paper; medical_card.place("clinic",props,Space.point(c,"B01",Vector3(-85.91,1.059,-39.747)),false)
+	nurse=load("res://scripts/staff_avatar.gd").new(); props.add_child(nurse); nurse.build(false,3,"cast/psx/Character_24_Female_Doctor"); nurse.position=Space.point(c,"B01",Vector3(-85.34,0,-39.23)); nurse.rotation.y=PI*.83
 	demo.setup(self)
-	label("supply","密封医疗用品",CART_START+Vector3(0,1.1,0))
-	label("table","洁净台 · H03-17",Space.point(c,"B01",Vector3(-86,1.4,-40.7)))
+	c.targets.five_medical_trolley.get_child(0).shape.size=Vector3(.64,.39,.34)
+	fittings=preload("res://scripts/campaign/ward_fittings.gd").new()
+	props.add_child(fittings); fittings.build(self)
 	extension_plaque()
 
 func body(title: String,size: Vector3) -> CharacterBody3D:
@@ -64,10 +66,7 @@ func body(title: String,size: Vector3) -> CharacterBody3D:
 	var collider=CollisionShape3D.new(); collider.shape=BoxShape3D.new(); collider.shape.size=size; collider.position.y=size.y/2; node.add_child(collider)
 	return node
 
-func label(key: String,text: String,at: Vector3):
-	var node=Label3D.new(); node.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); node.text=text; node.font_size=28; node.pixel_size=.0035; node.billboard=BaseMaterial3D.BILLBOARD_ENABLED; props.add_child(node); node.position=at; labels[key]=node
-
-func restore(): demo.restore(); medical_card.restore(); props=null; cart=null; chair=null; bed=null; labels={}; nurse=null; card=null; kit=null; dressing=null; care_pose=""
+func restore(): demo.restore(); medical_card.restore(); props=null; cart=null; chair=null; bed=null; plaque=null; fittings=null; nurse=null; card=null; kit=null; dressing=null; care_pose=""
 
 func route_waypoints(key: String,start: Vector3) -> Array:
 	if c.public.five_day.event!="D3-02" or not is_instance_valid(cart): return []
@@ -79,16 +78,31 @@ func route_waypoints(key: String,start: Vector3) -> Array:
 	return []
 
 func grip_target(player) -> String:
-	# An open door's broad interaction area must not steal a held wheel handle.
-	# Physical reach, line of sight and a close aimed grip still remain required.
 	if c==null or c.public.five_day.event!="D3-02" or c.game.ui_block or not Input.is_physical_key_pressed(KEY_E): return ""
-	for row in [["trolley",cart,"five_medical_trolley"],["wheelchair",chair,"five_medical_wheelchair"]]:
-		if not is_instance_valid(row[1]) or not w.Rules.available(c.public,w.Rules.find_task(c.public,row[0])): continue
-		var target=c.targets.get(row[2])
-		if not is_instance_valid(target) or player.global_position.distance_to(row[1].global_position)>2.5: continue
-		var toward=target.global_position-player.camera.global_position
-		if (-player.camera.global_basis.z).dot(toward.normalized())>.96 and c.Reach.accessible(player,target): return row[2]
-	return ""
+	var work=w.local_hold
+	if work not in ["trolley","wheelchair"] or w.hold_event!="D3-02" or c.public.five_day.done.has(work): return ""
+	var body=cart if work=="trolley" else chair
+	var key="five_medical_trolley" if work=="trolley" else "five_medical_wheelchair"
+	var target=c.targets.get(key)
+	if not is_instance_valid(body) or not is_instance_valid(target) or player.global_position.distance_to(body.global_position)>2.38: return ""
+	var direction=(target.global_position-player.camera.global_position).normalized()
+	# Preserve the grip through the bend but not if the player looks away.
+	if (-player.camera.global_basis.z).dot(direction)<.65 or not c.Reach.accessible(player,target): return ""
+	return key
+
+func follow_grip(player,input: Vector2,delta: float) -> Vector2:
+	if absf(input.x)>.1 or input.y>.05 or grip_target(player).is_empty(): return Vector2.INF
+	var freight=w.local_hold=="trolley"
+	var s=c.public.five_day.world.clinic
+	if int(s.cart_owner if freight else s.chair_owner)!=int(player.peer_id): return Vector2.INF
+	var node=cart if freight else chair
+	var arm_length=1.12 if freight else 1.34
+	var offset=Vector3(0,0,-arm_length).rotated(Vector3.UP,node.rotation.y)
+	var correction=node.global_position+offset-player.global_position
+	var to=node.global_position-player.camera.global_position
+	player.yaw=lerp_angle(player.yaw,atan2(-to.x,-to.z),1.-exp(-delta*10.5))
+	player.pitch=lerpf(player.pitch,-.435 if freight else -.37,1.-exp(-delta*6.))
+	return Vector2(correction.x,correction.z).limit_length(.345)*8.
 
 func initialize(event: String):
 	if event!="D3-02": return
@@ -140,8 +154,8 @@ func push_feedback(task: String,peer: int,attempt: Dictionary) -> Dictionary:
 	var s=c.public.five_day.world.get("clinic",{})
 	if s.is_empty(): return {}
 	var trolley=task=="trolley"
-	var title="用品车 → 洁净桌" if trolley else "轮椅 → 隔离门内"
-	var data={"id":task,"event":"D3-02","source":"five_day","kind":"push_route","key":"E","title":title,"seconds":0}
+	var title="推物资车" if trolley else "推轮椅"
+	var data={"id":task,"event":"D3-02","source":"five_day","kind":"push_route","key":"E","title":title,"seconds":0,"show_progress":false}
 	if trolley and not s.get("crate_loaded",false):
 		data.status="blocked"; data.status_text="未装箱 · 暂不能推车"
 		data.tip="从背包拿出医疗箱后，对准用品车按一下 E 装箱"
@@ -158,7 +172,7 @@ func push_feedback(task: String,peer: int,attempt: Dictionary) -> Dictionary:
 	var hold=c.public.five_day.holds.get(task,{})
 	var claim=0 if hold.get("released",false) else int(hold.get("actor",0))
 	var reply=str(attempt.get("state",""))
-	data.tip="对准把手 · 松开 E 即停"
+	data.tip=""
 	if leg>=route.size():
 		data.status="pending"; data.status_text="已到洁净桌前" if trolley else "已通过隔离门"
 		data.tip="等待现场确认"
@@ -168,28 +182,34 @@ func push_feedback(task: String,peer: int,attempt: Dictionary) -> Dictionary:
 	elif reply=="rejected":
 		data.status="blocked"; data.status_text="当前无法握把"; data.tip=str(attempt.get("reason",""))
 	elif reply=="accepted" and owner==peer and claim==peer:
-		data.status="active"; data.status_text="正在推行 · 跟紧把手"
+		data.status="active"; data.status_text="松开即停"
+		var left=at.distance_to(route[leg])
+		for index in range(leg+1,route.size()): left+=route[index-1].distance_to(route[index])
+		data.title=("洁净桌" if trolley else "观察区")+"  %.1f m"%left
 	elif not attempt.is_empty():
-		data.status="pending"; data.status_text="握把已确认 · 等待位置同步" if reply=="accepted" else "等待主机确认"
-		data.tip="保持 E · 对准把手"
+		data.status="pending"; data.status_text="握紧把手"
+		data.tip=""
 	elif owner==peer:
-		data.status="pending"; data.status_text="正在松手 · 等待位置同步"
+		data.status="pending"; data.status_text="松开把手"
 	elif progress>0:
 		data.status="paused"; data.status_text="已停在原处"
-		data.tip="对准把手再按住 E，继续推行"
+		data.tip="按住继续"
 	else:
-		data.status="idle"; data.status_text="按住 E 握把，跟车走"
+		data.status="idle"; data.status_text="按住推行"
 	return data
 
-func effect(event: String,task: String,_who: Dictionary):
+func effect(event: String,task: String,who: Dictionary):
 	if event!="D3-02": return
 	var s=c.model.data.five_day.world.clinic
 	match task:
-		"cargo": s.collected=true
+		"cargo":
+			# It was already sitting on the trolley. Securing it never stows
+			# the shipment in a backpack or equips over someone else's tool.
+			s.collected=true; s.crate_loaded=true
 		"trolley": s.delivered=true; s.bed_crossing=true
 		"door": s.isolated=true
-		"surface": s.surface=true
-		"supplies": s.supplies=true
+		"surface": s.surface=true; s.demo_operator=int(who.id)
+		"supplies": s.supplies=true; s.demo_operator=int(who.id)
 		"record": s.recorded=true
 		"kit": s.kit=true
 
@@ -214,9 +234,17 @@ func inputs(delta: float,held: Dictionary):
 		s[owner]=int(hold.get("actor",0)) if int(hold.get("actor",0)) in pushers else 0
 		if int(s[owner])>0 and int(s[leg])<pair[3].size():
 			var goal=c.ORIGIN+pair[3][int(s[leg])]; var node=pair[2]; var direction=goal-node.global_position; direction.y=0
-			node.velocity=direction.normalized()*minf(.9,direction.length()/maxf(.001,delta))+Vector3.DOWN*(.5 if node.is_on_floor() else 6)
+			# Pivot on the open landing, instead of snapping through a right
+			# angle in one tick and stranding the operator behind the leaf.
+			var yaw_key=pair[1]+"_yaw"
+			var heading=float(s.get(yaw_key,0.))
+			var target=atan2(direction.x,direction.z)
+			if direction.length()>.15:
+				heading=rotate_toward(heading,target,delta*1.72)
+				s[yaw_key]=heading
+			var pace=lerpf(.20,1.13,smoothstep(.52,.99,cos(heading-target)))
+			node.velocity=direction.normalized()*minf(pace,direction.length()/maxf(.001,delta))+Vector3.DOWN*(.5 if node.is_on_floor() else 6)
 			if not step_wheels(node,delta): node.move_and_slide()
-			if pair[1]=="chair" and direction.length()>.15: s.chair_yaw=atan2(direction.x,direction.z)
 			s[pair[1]]=[node.position.x,node.position.y,node.position.z]
 			if Vector2(node.position.x,node.position.z).distance_to(Vector2(pair[3][int(s[leg])].x,pair[3][int(s[leg])].z))<.15: s[leg]=int(s[leg])+1
 		else: pair[2].velocity=Vector3.ZERO
@@ -272,11 +300,11 @@ func extension_plaque():
 	plate.rotation.y=PI*.5
 	# The route passes the back of the desk card before reaching the handset.
 	for face in [-1.0,1.0]:
-		var title=Label3D.new(); title.text="内线"; title.font=labels.table.font
+		var title=Label3D.new(); title.text="内线"; title.font=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 		title.font_size=28; title.pixel_size=.0024; title.outline_size=0; title.modulate=Color("f1ebd3")
 		plate.add_child(title); title.position=Vector3(0,.001,.007*face)
 		title.rotation.y=PI if face<0 else 0.0
-	plate.hide(); labels["extension"]=plate
+	plate.hide(); plaque=plate
 
 
 func door_intercept(id: int,key: String) -> bool:
@@ -292,31 +320,25 @@ func visuals():
 	if s.is_empty(): return
 	var f=c.public.five_day
 	var calling=f.event=="D3-02" and f.done.has("door") and not f.done.has("extension")
-	var plaque=labels.get("extension")
-	if is_instance_valid(plaque):
-		plaque.visible=calling; labels.table.visible=not calling
+	if is_instance_valid(plaque): plaque.visible=calling
+	fittings.refresh(f,s,c.door_pivot(DOOR))
 	cart.get_child(1).visible=not s.get("collected",false) or s.get("crate_loaded",false) or s.get("delivered",false)
 	for pair in [["cart",cart,"five_medical_trolley"],["chair",chair,"five_medical_wheelchair"],["bed",bed,""]]:
-		pair[1].position=Vector3(s[pair[0]][0],s[pair[0]][1],s[pair[0]][2])
-		if not pair[2].is_empty():
-			var target=c.targets[pair[2]]; target.position=pair[1].position+Vector3(0,1,0); target.set_meta("approach",pair[1].position+Vector3(0,0,-1.3))
-	chair.rotation.y=float(s.chair_yaw)
-	# The grip stays on the actual rear handles. Turning requires the player
-	# to follow around the solid open leaf, rather than pulling through it.
-	var handle=Vector3(0,0,-.62).rotated(Vector3.UP,float(s.chair_yaw))
-	c.targets.five_medical_wheelchair.position=chair.position+handle+Vector3.UP
-	c.targets.five_medical_wheelchair.set_meta("approach",chair.position+Vector3(0,0,-1.6).rotated(Vector3.UP,float(s.chair_yaw)))
-	# Between pickup and delivery, the navigation pin names the shared
-	# handle, not the crate, and the old billboard does not cover either.
-	var moving_supply=c.public.five_day.event=="D3-02" and s.get("collected",false) and not s.get("delivered",false)
-	c.targets.five_medical_trolley.set_meta("title","用品车把手" if moving_supply else CART_PICKUP_TITLE)
-	labels.supply.visible=not moving_supply
-	labels.supply.position=cart.position+Vector3(0,1.1,0)
+		var body=pair[1]; var xyz=s[pair[0]]
+		body.position=Vector3(xyz[0],xyz[1],xyz[2])
+		if pair[2].is_empty(): continue
+		var yaw=float(s.get(pair[0]+"_yaw",0.))
+		body.rotation.y=yaw
+		var target=c.targets[pair[2]]
+		var rear=Vector3.FORWARD.rotated(Vector3.UP,yaw)
+		target.position=body.position+Vector3.UP+rear*(.32 if body==cart else .62)
+		target.set_meta("approach",body.position+rear*(1.31 if body==cart else 1.6))
+	c.targets.five_medical_trolley.set_meta("title","物资车的黄把手" if s.collected else CART_PICKUP_TITLE)
 	demo.visuals()
 
 func dialogue(task: String) -> String:
 	match task:
-		"cargo": return "密封医疗箱已放进背包。选中拿出，对准用品车按 E 放上车，再握住把手沿医院大厅送到洁净桌前。"
+		"cargo": return "两条橙色绑带已经扣紧。箱签写着 H03-17。"
 		"trolley":
 			var donated=c.model.data.five_day.world.get("hospital_visit",{}).get("donated",false)
 			return ("林护士：早上那块帆布也是你们给的吧？谢谢。\n" if donated else "")+"林护士：放这张桌子。那边别放，脏的还没收。谢了，正等这个。\n有抓伤的，也有自己摔的。你往边上让让，车要过。"

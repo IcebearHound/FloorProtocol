@@ -707,7 +707,8 @@ func visible_clinic_receipt() -> String:
 	if story.event!="D3-02": return ""
 	var first_line=milestone_receipt.text.get_slice("\n",0)
 	for task in State.FiveDay.current(public).tasks:
-		if story.done.has(task.id) and first_line=="✓ "+str(task.title): return str(task.title)
+		var line=str(State.FiveDay.RESULTS.get("D3-02/"+str(task.id),task.title))
+		if story.done.has(task.id) and first_line=="✓ "+line: return line
 	return ""
 
 # Three work surfaces where the same finished-task title covered the work.
@@ -739,6 +740,8 @@ func visible_completion_receipt() -> Dictionary:
 	return {}
 
 func matches_completion_card(card: Dictionary,receipt: Dictionary) -> bool:
+	if receipt.get("event","")=="D3-02" and card.get("event","")=="D3-02" and card.get("source","")=="five_day":
+		return State.FiveDay.RESULTS.get("D3-02/"+str(card.get("id","")),card.get("title",""))==receipt.title
 	return not receipt.is_empty() and card.get("source","")=="five_day" and card.get("event","")==receipt.event and card.get("title","")==receipt.title and (not receipt.has("id") or card.get("id","")==receipt.id)
 
 func refresh_story_notice(receipt: Dictionary):
@@ -769,7 +772,7 @@ func clinic_door_hint(key: String) -> String:
 	var clinic=five_day.clinic
 	if key not in [clinic.DOOR,clinic.BINDINGS.hospital_isolation] or public.get("flags",{}).get(clinic.DOOR+"_open",false): return ""
 	# E still gives the route explanation, but the isolated leaf will not open.
-	return "[ E ] 查看隔离门状态"
+	return "[ E ] 试试门闩"
 
 func refresh_loaded_hud():
 	# Commit presentation before the loading curtain is removed, even when
@@ -2126,7 +2129,8 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if five_day.owns(key) and not panel.visible and actions.talking.is_empty(): prompt.text=five_day.hint(key)
 	if not panel.visible and actions.talking.is_empty():
 		var door_hint=clinic_door_hint(key)
-		if not door_hint.is_empty(): prompt.text=door_hint
+		if not door_hint.is_empty():
+			prompt.text="" if dialogue_audio.current.get("source_key","") in ["clinic_patient","clinic_echo"] else door_hint
 	var physical_hint=load("res://scripts/campaign/physical_items.gd").hint(self)
 	if not physical_hint.is_empty() and not panel.visible and actions.talking.is_empty(): prompt.text=physical_hint
 	var furniture_hint=furniture.hint(key)

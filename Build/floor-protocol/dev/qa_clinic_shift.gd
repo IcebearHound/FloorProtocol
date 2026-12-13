@@ -1,0 +1,121 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## Play D3-02 from the real handoff with the normal clock and 3D audio.
+const Items=preload("res://scripts/campaign/physical_items.gd")
+var shots={}
+var heard={}
+var sounds={}
+var prompts=false
+var opened_bag=false
+var job=""
+var pen_error=-1.
+
+func snap(tag: String):
+	if not shots.has(tag):
+		shots[tag]=true; capture_endpoint(tag)
+
+func watch():
+	var f=c.public.five_day
+	if f.event!="D3-02": return
+	var ward=c.five_day.clinic; var rig=ward.fittings
+	if c.modal_key=="item_intro" or not c.actions.talking.is_empty(): prompts=true
+	if job in ["cargo","trolley"] and (p.inventory.bag_open or p.inventory.equipped=="clinic_crate" or int(Items.owned(c.public,p.peer_id).get("clinic_crate",0))!=0): opened_bag=true
+	if rig.snap.playing: sounds.strap=true
+	if rig.knock.playing and rig.relay.light_energy>.1: sounds.rap=true
+	for i in rig.wheels.size():
+		if rig.wheels[i][0].playing: sounds[i]=true
+	if job=="label" and c.aim()=="five_medical_table": snap("receipt")
+	var phase=ward.demo.phase
+	if phase=="record" and ward.demo.progress>.1 and ward.demo.hands.wrist_error<INF:
+		pen_error=maxf(pen_error,ward.demo.hands.wrist_error)
+	if phase in ["surface","supplies","record"] and ward.demo.progress>.42: snap(phase)
+	var audio=c.dialogue_audio; var src=audio.current.get("source_key","")
+	if src not in ["clinic_patient","clinic_echo"] or heard.has(src) or not is_instance_valid(audio.current_voice): return
+	var voice=audio.current_voice.player
+	if not voice.playing: return
+	var box=c.actions.textbox
+	var gate=c.targets.five_medical_isolation.global_position
+	var outside=src=="clinic_echo"
+	var side=voice.global_position.x-gate.x
+	check(voice is AudioStreamPlayer3D and (side>.5 if outside else side<-1.),"question placed on the correct side of door: "+src)
+	check(box.is_visible_in_tree() and box.speaker.text==("隔离门外" if outside else "轮椅病人"),"physical speaker in subtitle: "+box.speaker.text)
+	heard[src]={"clip":voice.stream.resource_path,"pitch":voice.pitch_scale,"text":audio.current.text}
+	print("WARD_VOICE ",src," ",voice.global_position-c.ORIGIN," pitch=",voice.pitch_scale," ",voice.stream.resource_path.get_file())
+
+func push(task_id: String) -> bool:
+	var ward=c.five_day.clinic
+	var freight=task_id=="trolley"
+	var body=ward.cart if freight else ward.chair
+	var station="hospital_trolley" if freight else "hospital_wheelchair"
+	if not await walk(station,point(station)): return false
+	await aim(c.five_day.station_target(station))
+	if not check(c.aim()==c.five_day.physical_key(station) and Input.get_vector("left","right","forward","back").is_zero_approx(),"stationary at "+task_id): return false
+	var start=p.global_position
+	key(KEY_E,true,true); await step(78)
+	key(KEY_E,false,true); await step(15)
+	var parked=body.global_position; var feet=p.global_position
+	await step(20)
+	if not check(feet.z-start.z>.72 and feet.distance_to(p.global_position)<.02 and parked.distance_to(body.global_position)<.02 and not c.public.five_day.holds.has(task_id),"E moves both; release parks both: "+task_id): return false
+	key(KEY_E,true,true)
+	for i in 1200:
+		if c.public.five_day.done.has(task_id) or c.failure: break
+		if body.rotation.y<-.95 and body.rotation.y> -1.36:
+			snap(task_id+"-bend")
+		await step()
+	key(KEY_E,false,true); await step(5)
+	return check(c.public.five_day.done.has(task_id) and shots.has(task_id+"-bend") and start.x-p.global_position.x>2.7,"same grip steers around real corner without W, strafe or mouse correction: "+task_id)
+
+func demonstrate() -> bool:
+	if not await walk("nurse",point("nurse")): return false
+	await aim(c.targets.five_medical_nurse)
+	if not check(c.aim()=="five_medical_nurse","normal aim selects the card and nurse"): return false
+	key(KEY_E,true,true); await step(38)
+	key(KEY_E,false,true); await step(5)
+	var paused=float(c.public.five_day.holds.get("surface",{}).get("progress",0))
+	await step(18)
+	if not check(paused>0 and paused==c.public.five_day.holds.surface.progress,"letting go leaves the demonstration at this exact point"): return false
+	key(KEY_E,true,true)
+	for i in 540:
+		if c.public.five_day.done.has("record") or c.failure: break
+		await step()
+	await step(18); key(KEY_E,false,true); await step(2)
+	await capture_endpoint("signed")
+	var s=c.public.five_day.world.clinic
+	if not check(s.surface and s.supplies and s.recorded and not s.kit and c.five_day.clinic.medical_card.demo_written,"one hold shows all three gestures and never takes the kit"): return false
+	return check(shots.has("surface") and shots.has("supplies") and shots.has("record"),"all three physical phases rendered")
+
+func physical(task_id: String,move_to_station: bool=true) -> bool:
+	job=task_id
+	if task_id in ["trolley","wheelchair"]: return await push(task_id)
+	if task_id=="surface": return await demonstrate()
+	if not await super.physical(task_id,move_to_station): return false
+	var ward=c.five_day.clinic
+	match task_id:
+		"cargo":
+			await step(26)
+			await capture_endpoint("strapped")
+			if not check(ward.fittings.locked==1 and ward.fittings.latch>.96 and c.public.five_day.world.clinic.crate_loaded,"one tap closes the real buckles"): return false
+		"label":
+			if not check(ward.fittings.stamp.visible and ward.fittings.cloth.visible==c.public.five_day.world.hospital_visit.donated,"observed receipt and visible linen match prior handoff"): return false
+		"door":
+			# Stop and listen like a player; hearing the echo is not a quest lock.
+			for i in 720:
+				if heard.has("clinic_echo"): break
+				await step()
+			await step(30); await capture_endpoint("echo")
+			if not check(is_instance_valid(ward.fittings.shutter) and ward.fittings.shutter.is_visible_in_tree(),"06 is on the moving door"): return false
+			if not check(heard.keys()==["clinic_patient","clinic_echo"],"first the man in the chair, then the empty corridor"): return false
+			var first=heard.clinic_patient; var second=heard.clinic_echo
+			if not check(not first.clip.is_empty() and first.clip==second.clip and first.text==second.text and first.pitch>second.pitch,"same recorded question with a slower copy on the far side"): return false
+	return true
+
+func route():
+	if not check(native_route_scheduler and current_endpoint()=="D3-02" and c.public.five_day.done.is_empty(),"live third morning before touching the cart"): return
+	process_frame.connect(watch)
+	await super.route()
+	process_frame.disconnect(watch)
+	if not failures.is_empty(): return
+	check(pen_error>=0 and pen_error<.035,"writing wrist follows the pen, peak error in metres: "+str(pen_error))
+	check(not opened_bag and not prompts,"no crate in the backpack or blocking dialogue menu")
+	check(sounds.size()==5,"buckles, three moving wheel sets and a knock with the light: "+str(sounds))
+	var bag=Items.owned(c.public,p.peer_id)
+	check(current_endpoint()=="D3-03" and int(bag.get("medical_kit",0))==1 and int(bag.get("medical_card",0))==1,"a separate handoff puts one kit and its original card in the bag")

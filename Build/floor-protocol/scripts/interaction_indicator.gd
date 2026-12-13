@@ -99,6 +99,8 @@ func present(data: Dictionary,outcome: String=""):
 		current=current.duplicate(true); current.status=outcome
 		current.progress=1.0 if outcome=="complete" else current.get("progress",0.0)
 		current.tip="可以继续下一步" if outcome=="complete" else "按现场提示重试"
+		if current.get("kind","")=="push_route" and current.get("event","")=="D3-02" and outcome=="complete":
+			current.title="物资车停稳" if current.id=="trolley" else "轮椅停稳"
 		result_until=now+1.0
 	if result_until>now: render(current); return
 	result_until=0; current=data
@@ -123,7 +125,9 @@ func layout_card(data: Dictionary):
 	beside_care=beside_care or (clinic_door(data) and caption_visible)
 	var by_caption=push and caption_visible
 	var simple=data.get("kind","")=="hold" and not data.has("pressure") and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"] and not data.has("deadline") and str(data.get("title","")).length()<=14
-	var layout="short_side" if simple and caption_visible and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
+	if data.get("event","")=="D3-02" and (push or beside_care) and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"]:
+		simple=true; beside_care=false
+	var layout="short_side" if simple and (caption_visible or push or data.get("event","")=="D3-02") and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
 	if layout!=card_layout:
 		card_layout=layout
 		var lean=layout in ["short","short_side"]

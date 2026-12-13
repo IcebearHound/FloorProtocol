@@ -1,6 +1,28 @@
 extends RefCounted
 ## Existing two-second E holds drive real props and the original nurse rig.
-const Motion=preload("res://scripts/actor_motion.gd")
+class Demonstrator extends "res://scripts/campaign/linen_grip.gd":
+	var writing=false
+	var studying=false
+	var head=-1
+	var tip: Vector3
+	var wrist_error=INF
+
+	func _process_modification():
+		if studying and head>=0:
+			orient(head,Basis(actor.global_basis.x.normalized(),.47)*world_pose(head).basis.orthonormalized())
+		if not writing: return
+		# Leave room between wrist and pen for the fingers of the original
+		# skin. The off hand stays on its own side of the card.
+		var target=tip+Vector3(.058,.124,.097)
+		reach_with_clavicle(chains.right,target)
+		solve("right",target)
+		var fingers=(tip+Vector3(.018,.065,.016)-target).normalized()
+		var across=Vector3.LEFT.cross(fingers).normalized()
+		orient_grip("right",Basis(fingers.cross(across),fingers,across))
+		var side=signf(actor.to_local(world_pose(chains.left.arm).origin).x)
+		solve("left",actor.to_global(Vector3(.22*side,1.155,.296)))
+		wrist_error=world_pose(chains.right.hand).origin.distance_to(target)
+
 var _clinic: WeakRef
 var clinic:
 	get: return _clinic.get_ref() if _clinic else null
@@ -10,26 +32,26 @@ var pen: Node3D
 var seal: Node3D
 var hand=-1
 var left=-1
-var arm=-1
-var write_ik: SkeletonIK3D
+var hands: Demonstrator
 var phase=""
 var progress=0.0
 var homes={}
 func setup(owner):
 	_clinic=weakref(owner)
-	for i in clinic.nurse.skeleton.get_bone_count():
-		match Motion.tag(clinic.nurse.skeleton.get_bone_name(i)):
-			"right_hand": hand=i
-			"left_hand": left=i
-			"right_arm": arm=i
-	if arm>=0 and hand>=0:
-		write_ik=SkeletonIK3D.new(); write_ik.name="OriginalNurseWritingReach"; write_ik.root_bone=clinic.nurse.skeleton.get_bone_name(arm); write_ik.tip_bone=clinic.nurse.skeleton.get_bone_name(hand); write_ik.override_tip_basis=false; clinic.nurse.skeleton.add_child(write_ik)
+	hands=Demonstrator.new()
+	hands.bind(clinic.nurse); hands.name="NurseWritingReach"
+	hand=hands.chains.right.hand
+	left=hands.chains.left.hand
 	dirty=clinic.w.Assets.instantiate("canvas"); clinic.props.add_child(dirty); dirty.scale=Vector3(.22,.22,.22)
-	clean=clinic.w.Assets.instantiate("canvas"); clinic.props.add_child(clean); clean.scale=Vector3(.28,.28,.28)
+	clean=clinic.w.Assets.instantiate("canvas"); clinic.props.add_child(clean); clean.scale=Vector3(.28,.075,.28)
 	# The two original cloth instances are local materials, never shared changes.
 	for mesh in clean.find_children("*","MeshInstance3D",true,false):
 		var mat=StandardMaterial3D.new(); mat.albedo_color=Color("ecf2ed"); mat.roughness=1; mesh.material_override=mat
-	pen=clinic.w.visitors.asset("office/pen",.13); clinic.props.add_child(pen)
+	pen=Node3D.new(); clinic.props.add_child(pen)
+	var shaft=MeshInstance3D.new(); pen.add_child(shaft)
+	var barrel=CylinderMesh.new(); barrel.height=.148; barrel.top_radius=.007; barrel.bottom_radius=.004
+	var ink=StandardMaterial3D.new(); ink.albedo_color=Color("15485c")
+	shaft.mesh=barrel; shaft.material_override=ink; shaft.position.y=.074
 	# A thin folded flap cut from the same original package mesh represents the
 	# demonstration seal; hospital demonstration does not open the reserved kit.
 	seal=clinic.w.visitors.asset("medical/Med_14",.15); clinic.props.add_child(seal); seal.scale.y=.09; seal.name="DemonstrationPackageSeal"
@@ -46,31 +68,34 @@ func visuals():
 	phase=row.phase; progress=row.progress
 	var origin=homes.card
 	dirty.visible=active; clean.visible=active and phase!="idle"; seal.visible=active and phase in ["supplies","supplied","record","recorded"]
-	pen.visible=active and phase in ["record","recorded"]
+	pen.visible=active and phase=="record"
 	var clean_progress=progress if phase=="surface" else 1.0 if s.get("surface",false) else 0.0
-	dirty.position=origin+Vector3(.04,.0,-.10).lerp(Vector3(-.44,0,-.12),smoothstep(0,1,clean_progress)); clean.position=origin+Vector3(0,-.005,-.16)
-	clinic.kit.position=homes.kit; clinic.dressing.position=homes.dressing; seal.position=homes.dressing+Vector3(0,.07,0); seal.rotation=Vector3.ZERO; pen.position=origin+Vector3(.1,.012,.07)
+	dirty.position=origin+Vector3(.04,.0,-.10).lerp(Vector3(-.52,0,-.23),smoothstep(0,1,clean_progress)); clean.position=origin+Vector3(0,-.0068,0)
+	clinic.kit.position=homes.kit; clinic.dressing.position=homes.dressing; seal.position=homes.dressing+Vector3(0,.07,0); seal.rotation=Vector3.ZERO; pen.position=origin+Vector3(0,.01,.144)
 	clinic.kit.visible=active and not s.get("kit",false); clinic.dressing.visible=active and not s.get("kit",false) and phase!="idle"
 	if active and phase not in ["idle","done"]:
 		clinic.nurse.locomotion="interact" if phase in ["surface","supplies","record"] else "idle"
-		var work_at=origin+Vector3(.42,-origin.y,.12)
-		clinic.nurse.position=homes.nurse.lerp(work_at,smoothstep(0,.35,progress)) if phase=="surface" else work_at; clinic.nurse.rotation.y=-PI/2
+		var work_at=origin+Vector3(-.055,-origin.y,.343)
+		clinic.nurse.position=homes.nurse.lerp(work_at,smoothstep(0,.35,progress)) if phase=="surface" else work_at; clinic.nurse.rotation.y=PI
 	elif s.get("kit",false):
 		var patient_at=clinic.chair.position+Vector3(-.65,0,-.5); patient_at.y=homes.nurse.y
 		var return_progress=clampf(float(f.get("event_seconds",0))/1.5,0,1) if f.event in ["D3-02","D3-03"] else 1.0
-		clinic.nurse.position=(origin+Vector3(.42,-origin.y,.12)).lerp(patient_at,smoothstep(0,1,return_progress)); clinic.nurse.rotation.y=atan2(clinic.chair.position.x-clinic.nurse.position.x,clinic.chair.position.z-clinic.nurse.position.z); clinic.nurse.locomotion="idle" if return_progress<1 else "interact"
+		clinic.nurse.position=(origin+Vector3(-.055,-origin.y,.343)).lerp(patient_at,smoothstep(0,1,return_progress)); clinic.nurse.rotation.y=atan2(clinic.chair.position.x-clinic.nurse.position.x,clinic.chair.position.z-clinic.nurse.position.z); clinic.nurse.locomotion="idle" if return_progress<1 else "interact"
 	else:
 		clinic.nurse.locomotion="idle"; clinic.nurse.position=homes.nurse; clinic.nurse.rotation.y=homes.yaw
 	if active and not s.get("kit",false):
 		clinic.medical_card.place("clinic",clinic.props,origin,s.get("surface",false) or phase=="surface")
+		clinic.card.rotation.y=PI*.5
 		clinic.medical_card.demo_record(s.get("recorded",false) or phase=="record" and progress>.72)
 	elif clinic.medical_card.owner=="clinic": clinic.card.hide()
 	sync()
-	# Solve once after prop placement. Skeleton callbacks only synchronize
-	# props; they never restart IK or recursively update the original rig.
-	if is_instance_valid(write_ik):
-		if active and phase=="record": write_ik.target=Transform3D(Basis.IDENTITY,pen.global_position+Vector3(0,.02,0)); write_ik.start(true)
-		else: write_ik.stop()
+	hands.studying=active and phase in ["surface","supplies","record"]
+	if hands.studying and hands.palms.is_empty():
+		hands.cache_palms()
+		for i in hands.rig.get_bone_count():
+			if clinic.nurse.Motion.tag(hands.rig.get_bone_name(i))=="head": hands.head=i; break
+	hands.writing=active and phase=="record"
+	hands.tip=pen.global_position
 func bone_at(index: int) -> Vector3:
 	return (clinic.nurse.skeleton.global_transform*clinic.nurse.skeleton.get_bone_global_pose(index)).origin if index>=0 else clinic.nurse.global_position+Vector3.UP*1.1
 func sync():
@@ -79,14 +104,14 @@ func sync():
 	if phase=="surface":
 		# The nurse's original animated hand carries the cloth away from the
 		# demonstrated clean half, then leaves it on the dirty side.
-		if progress<.6: dirty.global_position=bone_at(hand).lerp(origin+Vector3(-.44,0,-.12),smoothstep(.25,.6,progress))
+		if progress<.6: dirty.global_position=bone_at(hand).lerp(origin+Vector3(-.52,0,-.23),smoothstep(.25,.6,progress))
 	elif phase=="supplies":
 		var take=smoothstep(0,.35,progress); var release=smoothstep(.65,1,progress)
-		clinic.dressing.global_position=clinic.props.to_global(homes.dressing).lerp(bone_at(left),take).lerp(origin+Vector3(0,.025,-.12),release)
+		clinic.dressing.global_position=clinic.props.to_global(homes.dressing).lerp(bone_at(left),take).lerp(origin+Vector3(-.35,.065,-.08),release)
 		seal.global_position=clinic.dressing.global_position+Vector3(.03, .015+sin(progress*PI)*.035,0); seal.rotation.z=lerpf(0,-1.3,smoothstep(.25,.75,progress)); seal.position.x+=.12*smoothstep(.25,.75,progress)
 	elif phase=="record":
-		pen.global_position=origin+Vector3(lerpf(-.09,.07,progress),.013,.06); pen.rotation=Vector3(.1,0,-.35)
+		pen.global_position=origin+Vector3(.064+.009*sin(progress*TAU*7),.002,lerpf(.082,-.07,progress)); pen.rotation=Vector3(.244,0,-.25)
 func restore():
 	if clinic!=null and is_instance_valid(clinic.nurse) and clinic.nurse.skeleton.skeleton_updated.is_connected(sync): clinic.nurse.skeleton.skeleton_updated.disconnect(sync)
-	if is_instance_valid(write_ik): write_ik.stop()
-	_clinic=null; dirty=null; clean=null; pen=null; seal=null; write_ik=null; homes={}; hand=-1; left=-1; arm=-1; phase=""; progress=0
+	if is_instance_valid(hands): hands.queue_free()
+	_clinic=null; dirty=null; clean=null; pen=null; seal=null; hands=null; homes={}; hand=-1; left=-1; phase=""; progress=0

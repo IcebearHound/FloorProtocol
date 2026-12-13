@@ -110,6 +110,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible: conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D2-04" and chapter.five_day.local_hold in ["isolate","module","cover"] and Input.is_physical_key_pressed(KEY_E):
 		conceal(); return
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D3-02" and Input.is_physical_key_pressed(KEY_E):
+		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D2-03" and chapter.five_day.local_hold in ["cart","isolate"] and Input.is_physical_key_pressed(KEY_E) and chapter.five_day.hold_attempt.get("live",false):
 		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,player.peer_id): conceal(); return
@@ -191,6 +193,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var lift=smoothstep(0.,1.,receiver_lift)
 			var angle=Vector3(-.10,PI-.12 if sharing else -.12,.06)+Vector3(.14,-1.1,-.18)*lift
 			var pos=Vector3(.23,-.14 if sharing else -.20,-.58 if sharing else -.53)+Vector3(.25,.24,.30)*lift
+			# At rest the unlit glass belongs at the edge of the frame.
+			# Showing a code and lifting a call retain their full poses.
+			if not sharing:
+				pos+=Vector3(.029,-.123,0)*(1.-lift)
+				angle.x-=.21*(1.-lift)
 			model.transform=Transform3D(Basis.from_euler(angle),pos+shift+lower)
 			model.visible=model.visible and not (is_instance_valid(chapter) and chapter.panel.visible and chapter.modal_key=="handbook")
 		if key=="lure" and action=="lure":

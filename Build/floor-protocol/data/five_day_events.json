@@ -953,12 +953,12 @@
       "id": "D3-02",
       "day": 3,
       "minute": 600,
-      "title": "医院里的人",
+      "title": "门的两边",
       "tasks": [
         {
           "id": "cargo",
           "station": "community_crate",
-          "title": "领取密封医疗用品箱",
+          "title": "扣紧箱上的绑带",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -966,7 +966,7 @@
         {
           "id": "trolley",
           "station": "hospital_trolley",
-          "title": "把用品车推到指定洁净桌旁",
+          "title": "把车推到洁净桌旁",
           "needs": [
             "cargo"
           ],
@@ -977,7 +977,7 @@
         {
           "id": "lane",
           "station": "hospital_lane",
-          "title": "让开担架通道",
+          "title": "退到黄线里，让担架先过",
           "needs": [
             "trolley"
           ],
@@ -987,7 +987,7 @@
         {
           "id": "label",
           "station": "hospital_table",
-          "title": "核对送达标签",
+          "title": "看桌上的签收牌",
           "needs": [
             "lane"
           ],
@@ -997,7 +997,7 @@
         {
           "id": "wheelchair",
           "station": "hospital_wheelchair",
-          "title": "帮助病人越过隔离门内短路线",
+          "title": "推病人进观察区",
           "needs": [
             "label"
           ],
@@ -1008,7 +1008,7 @@
         {
           "id": "door",
           "station": "hospital_isolation",
-          "title": "拉上走廊隔离门",
+          "title": "关上隔离门",
           "needs": [
             "wheelchair"
           ],
@@ -1019,7 +1019,7 @@
         {
           "id": "extension",
           "station": "hospital_phone",
-          "title": "独立内线确认家属所在隔离区",
+          "title": "打内线问病人的家属在哪儿",
           "needs": [
             "door"
           ],
@@ -1029,7 +1029,7 @@
         {
           "id": "surface",
           "station": "nurse",
-          "title": "跟随护士腾出洁净操作面",
+          "title": "留意林护士的示范",
           "needs": [
             "extension"
           ],
@@ -1040,7 +1040,7 @@
         {
           "id": "supplies",
           "station": "nurse",
-          "title": "练习递取密封用品",
+          "title": "看她拆开密封袋",
           "needs": [
             "surface"
           ],
@@ -1051,7 +1051,7 @@
         {
           "id": "record",
           "station": "nurse",
-          "title": "按图示卡记录示范受伤时间",
+          "title": "在卡上记下时间",
           "needs": [
             "supplies"
           ],
