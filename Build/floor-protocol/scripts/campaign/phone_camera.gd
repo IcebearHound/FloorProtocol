@@ -255,8 +255,8 @@ func load_prepared(map: Node3D,entry: Dictionary,loading,ticket: int) -> bool:
 		var item=entry.chunks[i]; var chunk=item.scene.instantiate()
 		if not thermal_scene.install_chunk(map,chunk,item.rows):
 			chunk.free(); release_sensors(); return false
-		loading.caption.text="正在准备画面 · 现场镜头 %s/%s"%[i+1,entry.chunks.size()]
-		loading.progress.value=94.0+float(i+1)/entry.chunks.size()*4.0
+		loading.caption.text="校准现场镜头"
+		loading.progress.value=maxf(loading.progress.value,86.+float(i+1)/entry.chunks.size()*4.)
 		if Time.get_ticks_usec()-budget_start>=4000:
 			await get_tree().process_frame
 			if ticket!=loading.generation: discard_prepared(map); return false

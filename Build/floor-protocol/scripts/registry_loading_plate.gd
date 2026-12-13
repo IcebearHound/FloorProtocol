@@ -1,6 +1,7 @@
 extends Control
 ## A sectional elevation printed as a two-ink night plate. Static art redraws
 ## only on resize; the native bar below is driven by the actual loading job.
+const Lookout=preload("res://scripts/registry_lookout.gd")
 const Visual=preload("res://scripts/registry_skin.gd")
 var caption: Label
 var progress: ProgressBar
@@ -8,8 +9,10 @@ var amount: Label
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var body=VBoxContainer.new(); body.anchor_left=.066; body.anchor_top=.75
-	body.anchor_right=.43; body.anchor_bottom=.75; body.add_theme_constant_override("separation",12); add_child(body)
+	var glass=Lookout.new()
+	glass.name="NightWindows"; add_child(glass)
+	var body=VBoxContainer.new(); body.anchor_left=.066; body.anchor_top=.788
+	body.anchor_right=.43; body.anchor_bottom=.788; body.add_theme_constant_override("separation",12); add_child(body)
 	var row=HBoxContainer.new(); body.add_child(row)
 	caption=Label.new(); caption.size_flags_horizontal=SIZE_EXPAND_FILL; Visual.type(caption,Visual.BODY,16,Visual.INK); row.add_child(caption)
 	amount=Label.new(); Visual.type(amount,Visual.INDEX,18,Visual.MUTED); row.add_child(amount)
@@ -24,8 +27,8 @@ func _draw():
 	draw_rect(Rect2(743,82,596,736),Color("#d6cec0"))
 	draw_rect(Rect2(773,111,536,678),Color("#c4604c"))
 	# Front and return walls share a single projected floor datum.
-	var corner=Vector2(1106,326)
-	var u=Vector2(-256,-86); var v=Vector2(120,-49); var h=Vector2(0,392)
+	var corner=Lookout.CORNER
+	var u=Lookout.FRONT; var v=Lookout.SIDE; var h=Vector2(0,392)
 	var front=Color("#373638"); var side=Color("#252529"); var lit=Color("#d7c4aa")
 	face([corner+u,corner,corner+h,corner+u+h],front)
 	face([corner,corner+v,corner+v+h,corner+h],side)
@@ -56,7 +59,8 @@ func _draw():
 	draw_string(Visual.INDEX,Vector2(1185,773),"FIG.  01—A",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("#352421"))
 	draw_rect(Rect2(96,110,10,24),Visual.RED)
 	draw_string(Visual.INDEX,Vector2(122,131),"NIGHT REGISTRY    /    07",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Visual.INK)
-	draw_string(Visual.DISPLAY,Vector2(88,407),"本层须知",HORIZONTAL_ALIGNMENT_LEFT,-1,102,Visual.INK)
-	draw_string(Visual.INDEX,Vector2(96,464),"FLOOR   PROTOCOL",HORIZONTAL_ALIGNMENT_LEFT,-1,40,Visual.MUTED)
+	draw_string(Visual.DISPLAY,Vector2(88,249),"本层须知",HORIZONTAL_ALIGNMENT_LEFT,-1,94,Visual.INK)
+	draw_string(Visual.INDEX,Vector2(489,207),"FLOOR",HORIZONTAL_ALIGNMENT_LEFT,-1,25,Visual.MUTED)
+	draw_string(Visual.INDEX,Vector2(489,242),"PROTOCOL",HORIZONTAL_ALIGNMENT_LEFT,-1,25,Visual.MUTED)
 	draw_line(Vector2(96,815),Vector2(617,815),Visual.RULE,1)
 	draw_string(Visual.BODY,Vector2(96,846),"先核验，再相信。",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Visual.MUTED)

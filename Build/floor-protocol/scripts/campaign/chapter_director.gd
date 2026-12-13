@@ -2150,12 +2150,18 @@ func goal_text() -> String:
 
 func _process(delta: float):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_presentation",false) else null
-	if game.phase!="playing" or game.campaign_loading.busy: five_day.clear_hold_attempt(); return
+	# The first menu frame has no active hold. Going through the lazy getter
+	# here would build the entire campaign before its incremental loader.
+	if game.phase!="playing" or game.campaign_loading.busy:
+		if _five_day!=null: _five_day.clear_hold_attempt()
+		return
 	# Slow rendered frames may run several fixed ticks. Read-only HUD work
 	# belongs to the final visible state, not each intermediate simulation step.
 	if enabled: survival.refresh_hud(delta)
 	if trace: trace.mark("presentation/survival_hud")
-	if not active: five_day.clear_hold_attempt(); return
+	if not active:
+		if _five_day!=null: _five_day.clear_hold_attempt()
+		return
 	handbook.tick()
 	if trace: trace.mark("presentation/handbook")
 	campaign_inventory.tick()

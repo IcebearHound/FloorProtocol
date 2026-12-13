@@ -158,6 +158,11 @@ func run():
 	Engine.max_fps=60; DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var cache=preload("res://scripts/campaign/startup_scene_cache.gd")
 	cache.recording=true
+	# Recording bypasses the normal startup sidecar check. A previous
+	# thermal bake may point at retired pages. Apply the direct-load
+	# dependency guard before prefetching it, just as Thermal.available does.
+	var sensors=preload("res://scripts/campaign/thermal_preparation.gd")
+	cache.skip_thermal=ResourceLoader.exists(sensors.path()) and not sensors.pages_present()
 	# Bind the manifest to the inputs that produced the scene, not whatever
 	# happens to be on disk after several minutes of geometry preparation.
 	var inventory=preload("res://scripts/campaign/offline_preparation.gd")
@@ -211,9 +216,8 @@ func run():
 	print("STARTUP_BAKE paged=",JSON.stringify(page_report))
 	var manifest={"version":cache.VERSION,"fingerprint":JSON.stringify(inputs,"",true).sha256_text(),"inputs":inputs}
 	manifest.static_origin=origin
-	var thermal=preload("res://scripts/campaign/thermal_preparation.gd")
-	var thermal_data=game.campaign_loading.resources.get(thermal.path())
-	manifest.thermal_modified=FileAccess.get_modified_time(thermal.path())
+	var thermal_data=game.campaign_loading.resources.get(sensors.path())
+	manifest.thermal_modified=FileAccess.get_modified_time(sensors.path())
 	manifest.thermal_valid=thermal_data!=null and thermal_data.inputs==inputs
 	FileAccess.open(cache.manifest_path(),FileAccess.WRITE).store_string(JSON.stringify(manifest))
 	print("STARTUP_BAKE complete renderer=",RenderingServer.get_current_rendering_method()," motions=",package.motion_libraries.size()," profiles=",package.cast_profiles.size())

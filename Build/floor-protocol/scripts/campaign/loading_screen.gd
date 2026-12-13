@@ -117,7 +117,7 @@ func startup(force_residential: bool=false) -> bool:
 	generation+=1
 	var ticket=generation
 	preloading=true; foreground_claimed=false; startup_complete=false; player_motion_warmed=false; static_ready=false; waiting_for_start=false
-	caption.text="正在启动 · 读取街区与设备"; progress.value=0
+	caption.text="槐荫里 · 准备入住"; progress.value=0
 	await get_tree().process_frame
 	if ticket!=generation: return false
 	# A cancelled ResourceLoader job cannot be interrupted. Collect it before
@@ -143,7 +143,7 @@ func startup(force_residential: bool=false) -> bool:
 	if ticket!=generation: return false
 	prepared_map.set_meta("startup_warmed",true)
 	preloading=false; startup_complete=true
-	progress.value=98 if foreground_claimed else 100
+	progress.value=98
 	# A click owns the loading curtain until begin() activates the ready map.
 	# Otherwise keep the existing menu, including its open settings/page.
 	if not foreground_claimed: hide()
@@ -154,12 +154,14 @@ func prepare_runtime(ticket: int) -> bool:
 	# Keep GDScript graphs on the main thread (see startup.gd). Yield between
 	# batches, not after each cached dependency, so the menu keeps responding.
 	var slice_start=Time.get_ticks_usec()
-	for path in RUNTIME:
+	for i in RUNTIME.size():
+		var path=RUNTIME[i]
 		if ticket!=generation: return false
 		resources[path]=load(path)
 		if resources[path]==null:
 			push_error("Failed to load gameplay script: "+path)
 			finish(false); game.hud.notify("读取故事内容失败，请检查游戏文件。",8); return false
+		progress.value=maxf(progress.value,8.*(i+1)/RUNTIME.size())
 		if Time.get_ticks_usec()-slice_start>=5000:
 			await get_tree().process_frame
 			slice_start=Time.get_ticks_usec()
@@ -178,7 +180,7 @@ func prepare_startup(ticket: int) -> bool:
 	if ticket!=generation: return false
 	static_ready=true
 	if not await prepare_activation(ticket): return false
-	caption.text="正在准备入住 · 玩家模型与动作"
+	caption.text="槐荫里 · 住户"
 	await get_tree().process_frame
 	if ticket!=generation: return false
 	prepare_player_avatar()
@@ -285,10 +287,10 @@ func warm_startup_map(ticket: int) -> bool:
 	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket)
 	trace.mark("receivers_and_fixtures")
 	if setup_complete and ticket==generation:
-		caption.text="正在准备画面 · 静态阴影"; progress.value=maxf(progress.value,98)
+		caption.text="槐荫里 · 街灯"; progress.value=maxf(progress.value,96)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
 	trace.mark("shadow_batches")
-	caption.text="正在启动 · 准备室内灯光"; progress.value=98
+	caption.text="槐荫里 · 室内灯光"; progress.value=maxf(progress.value,97)
 	var complete=setup_complete and await chapter.home_lighting.warmup(self,ticket,staging_view)
 	trace.mark("shader_views")
 	if complete and ticket==generation:
@@ -385,7 +387,7 @@ func begin(resume: bool=false):
 		return
 	show(); pause_background()
 	if facility_direct: caption.text="正在恢复设施 · 准备设备"
-	else: caption.text="正在前往 SAFE-07 · 读取接待区" if path==SCENES[1] else "正在准备入住 · 读取街区与设备"
+	else: caption.text="前往 SAFE-07 · 接待区" if path==SCENES[1] else "槐荫里 · 准备入住"
 	progress.value=0
 	await get_tree().process_frame
 	if ticket!=generation: return
@@ -413,7 +415,7 @@ func begin(resume: bool=false):
 	else: game.start_campaign(resume)
 	activating_prepared=false; prepared_initial={}
 	if facility_direct and game.phase!="playing": finish(false); return
-	caption.text="正在恢复设施 · 准备手持设备" if facility_direct else "正在准备画面 · 室内灯光"; progress.value=97
+	caption.text="正在恢复设施 · 准备手持设备" if facility_direct else "准备随身设备"
 	# Intake and convoy maps have no residential lighting owner to prewarm.
 	if game.campaign.map_kind=="home":
 		if not await game.campaign.home_lighting.warmup(self,ticket): return
@@ -435,7 +437,7 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	# The shared session needs equipment and facility state even for residents.
 	# Give its one-time construction a separate frame from character spawning,
 	# binding the chapter and drawing the first room. Never claim input early.
-	caption.text="正在恢复设施 · 检查设备" if restoring_facility else "正在入住 · 准备同行装备"
+	caption.text="正在恢复设施 · 检查设备" if restoring_facility else "入住 · 随身物品"
 	progress.value=98
 	await get_tree().process_frame
 	if ticket!=generation: return false
@@ -443,7 +445,7 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 		game.ensure_facility()
 		await get_tree().process_frame
 		if ticket!=generation: return false
-	caption.text="正在恢复设施 · 同步人员与任务" if restoring_facility else "正在入住 · 同步角色与任务"
+	caption.text="正在恢复设施 · 同步人员与任务" if restoring_facility else "入住 · 交接钥匙"
 	progress.value=99
 	return true
 func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true) -> bool:
@@ -531,6 +533,12 @@ func request_resources(paths: Array,start: int) -> Error:
 		pending_requests[asset]=true
 	return OK
 
+# Count the base map separately from its many small props. Individual
+# startup pages report through assemble_pieces, not as a fresh asset list.
+func asset_progress(index: int,count: int,portion: float):
+	var value=8.+portion*20. if index==0 else 28.+32.*(index-1+portion)/(count-1)
+	progress.value=maxf(progress.value,value)
+
 func read_resources(paths: Array,ticket: int) -> bool:
 	for i in range(paths.size()):
 		if ticket!=generation: return false
@@ -538,7 +546,7 @@ func read_resources(paths: Array,ticket: int) -> bool:
 			push_error("Resource request failed near: "+str(paths[i])); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
 		var asset=paths[i]
 		if not resources.has(asset):
-			caption.text="正在准备入住 · "+resource_label(asset)
+			caption.text="SAFE-07 · 接待区" if paths[0]==SCENES[1] else "槐荫里 · "+resource_label(asset)
 			var trace=load("res://scripts/campaign/loading_trace.gd").new("preload "+asset)
 			var error=OK
 			if ResourceLoader.load_threaded_get_status(asset)==ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -555,13 +563,14 @@ func read_resources(paths: Array,ticket: int) -> bool:
 				if state==ResourceLoader.THREAD_LOAD_LOADED: break
 				if state in [ResourceLoader.THREAD_LOAD_FAILED,ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
 					push_error("Resource reading failed: "+asset+" state="+str(state)); finish(false); game.hud.notify("读取资源失败，请检查游戏文件。",8); return false
-				progress.value=maxf(progress.value,(i+(float(amount[0]) if not amount.is_empty() else 0.0))/paths.size()*60.0)
+				asset_progress(i,paths.size(),float(amount[0]) if not amount.is_empty() else 0.)
 				await get_tree().process_frame
 				if ticket!=generation: return false
 			trace.mark("reading")
 			resources[asset]=ResourceLoader.load_threaded_get(asset)
 			pending_requests.erase(asset)
 			trace.mark("get")
+		asset_progress(i,paths.size(),1.)
 	return ticket==generation
 
 func prepare_sensors(scene_path: String,ticket: int) -> bool:
@@ -587,11 +596,11 @@ func finish_sensors(ticket: int,preview_camera: Camera3D=null) -> bool:
 	var sensor=game.campaign.handbook.phone.camera_app
 	if not is_instance_valid(sensor): return ticket==generation
 	if sensor.thermal_scene.prepared:
-		caption.text="正在准备画面 · 现场镜头"; progress.value=maxf(progress.value,99)
+		caption.text="校准现场镜头"; progress.value=maxf(progress.value,97)
 		if not await sensor.finish_preparation(self,ticket,preview_camera): return false
 	return ticket==generation
 func prepare_neighborhood(ticket: int):
-	caption.text="正在布置街区 · 建筑与道路"
+	caption.text="槐荫里 · 街道"
 	var package=resources[PACKAGE if startup_package_path.is_empty() else startup_package_path]
 	if not startup_package_path.is_empty():
 		load("res://scripts/actor_motion.gd").library_cache.merge(package.motion_libraries,true)
@@ -630,7 +639,7 @@ func prepare_neighborhood(ticket: int):
 			# Read just the next page while the main thread assembles this one.
 			if page_index+1<page_paths.size() and request_resources([page_paths[page_index+1]],0)!=OK:
 				finish(false); return
-			caption.text="正在布置街区 · 建筑与道路"
+			caption.text="槐荫里 · 街道"
 			if not await assemble_pieces(resources[page_paths[page_index]],ticket,float(page_index)/page_paths.size(),1.0/page_paths.size()): return
 	else:
 		assembly_budget_start=Time.get_ticks_usec()
@@ -670,8 +679,8 @@ func finish_neighborhood(ticket: int,trace):
 	var steps=[] if prepared_map.get_meta("prepared_runtime_layout",false) else preparation.layout_steps(prepared_map)
 	var budget_start=0
 	for i in steps.size():
-		caption.text="正在布置住所 · 设施与房间 %s/%s"%[i+1,steps.size()]
-		progress.value=75.0+float(i)/steps.size()*7.0
+		caption.text="槐荫里 · 房间"
+		progress.value=75.0+float(i)/steps.size()*4.0
 		# Already-baked steps may take microseconds. Yield on a time budget,
 		# not once for every cabinet, while preserving cancellation boundaries.
 		if budget_start==0 or Time.get_ticks_usec()-budget_start>=FRAME_BUDGET_US:
@@ -687,8 +696,8 @@ func finish_neighborhood(ticket: int,trace):
 	steps=load("res://scripts/campaign/native_cabinet_layout.gd").preparation_steps(prepared_map)
 	budget_start=0
 	for i in steps.size():
-		caption.text="正在布置住所 · 柜门与储物 %s/%s"%[i+1,steps.size()]
-		progress.value=82.0+float(i)/steps.size()*6.0
+		caption.text="槐荫里 · 家具"
+		progress.value=79.0+float(i)/steps.size()*3.0
 		# Already-baked steps may take microseconds. Yield on a time budget,
 		# not once for every cabinet, while preserving cancellation boundaries.
 		if budget_start==0 or Time.get_ticks_usec()-budget_start>=FRAME_BUDGET_US:
@@ -704,7 +713,7 @@ func finish_neighborhood(ticket: int,trace):
 	if ticket!=generation: return
 	var residents=[]
 	for i in load("res://scripts/campaign/residential_cast.gd").SKINS.size():
-		caption.text="正在准备入住 · 街区居民 %s/6"%[i+1]
+		caption.text="槐荫里 · 邻居"
 		await get_tree().process_frame
 		if ticket!=generation: return
 		var actor=resources[load("res://scripts/campaign/residential_cast.gd").scene(i)].instantiate()
@@ -713,8 +722,8 @@ func finish_neighborhood(ticket: int,trace):
 	steps=[] if prepared_map.get_meta("prepared_runtime_render",false) else preparation.render_steps(prepared_map)
 	budget_start=0
 	for i in steps.size():
-		caption.text="正在准备画面 · 光影与遮挡 %s/%s"%[i+1,steps.size()]
-		progress.value=88.0+float(i)/steps.size()*6.0
+		caption.text="槐荫里 · 楼道"
+		progress.value=82.0+float(i)/steps.size()*4.0
 		# Already-baked steps may take microseconds. Yield on a time budget,
 		# not once for every cabinet, while preserving cancellation boundaries.
 		if budget_start==0 or Time.get_ticks_usec()-budget_start>=FRAME_BUDGET_US:
@@ -804,7 +813,9 @@ func finish(playing: bool,keep_prepared: bool=false):
 	if not keep_prepared: discard_map()
 	if background_only: hide(); return
 	busy=false; game.ui_block=false
-	if playing and game.campaign.active: game.campaign.refresh_loaded_hud()
+	if playing:
+		progress.value=100
+		if game.campaign.active: game.campaign.refresh_loaded_hud()
 	hide()
 	if not playing and game.phase=="menu" and is_instance_valid(game.hud.menu_controls): game.hud.menu_controls.show()
 	if playing: game.pointer.begin_play()
