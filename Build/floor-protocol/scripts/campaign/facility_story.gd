@@ -92,6 +92,7 @@ func can_record_rolling_party() -> bool:
 
 func player_record(p) -> Dictionary:
 	var record={"counts":p.supplies.duplicate(true),"tape_ids":p.inventory.tape_ids.duplicate(),"equipped":p.inventory.equipped}
+	if p.hidden: record["shelter"]=game.expedition.cabinets.save(p)
 	for key in PLAYER_FIELDS: record[key]=p.get(key)
 	for key in VECTOR_FIELDS:
 		var v=p.get(key); record[key]=[v.x,v.y,v.z]
@@ -176,9 +177,7 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 	if not game.subway.active(): landing.clear_threshold(p)
 	# Disconnect releases a locker for other players. Do not put a reconnecting
 	# player inside an occupied locker or in the obsolete region of a prior act.
-	if p.hidden:
-		if game.state.get("hide_spots",{}).get(p.hide_key,0) in [0,id]: game.state.hide_spots[p.hide_key]=id
-		else: p.hidden=false; p.hide_key=""; p.position=p.hide_return
+	if p.hidden: game.expedition.cabinets.restore(p,record)
 	if game.subway.active() and not game.subway.contains(Vector2(p.position.x,p.position.z)):
 		p.position=Vector3(-5,0,43); p.hidden=false; p.hide_key=""; p.captured=false; p.death_until=0
 	p.target_pos=p.position; p.last_safe=p.position; p.velocity=Vector3.ZERO; p.position_revision+=1
@@ -218,8 +217,14 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 	for m in saved.get("monsters",[]):
 		for key in ["target","copied_peer","disguise_target"]:
 			if m.has(key): m[key]=mapping.get(int(m[key]),0)
-	# Pending locker executions refer to old bodies and must reacquire them.
-	if saved.has("locker_checks"): saved.locker_checks={}
+	# A live inspector belongs to a specific actor and occupied locker.
+	# Neither a stale peer nor an absent actor can keep a door hostage.
+	for actor in saved.get("locker_checks",{}).keys():
+		var check=saved.locker_checks[actor]
+		var owner=mapping.get(int(check.peer),0)
+		if owner==0 or saved.get("hide_spots",{}).get(check.key,0)!=owner or not saved.monsters.any(func(m):return "monster_"+str(m.serial)==actor):
+			saved.locker_checks.erase(actor)
+		else: check.peer=owner
 	for probe in saved.get("monitor_probes",{}).values():
 		if probe.has("by"): probe.by=mapping.get(int(probe.by),0)
 	var metro=saved.get("metro",{})

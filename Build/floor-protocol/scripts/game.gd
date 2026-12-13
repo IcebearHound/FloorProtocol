@@ -155,7 +155,7 @@ func _ready():
 		world.build(); return
 	boot_trace.mark("world")
 	expedition=load("res://scripts/expedition.gd").new()
-	expedition.game=self
+	expedition.game=self; expedition.cabinets.game=self
 	add_child(expedition)
 	director=load("res://scripts/night_director.gd").new()
 	director.game=self
@@ -896,6 +896,7 @@ func _physics_process(delta):
 			input_clock=0
 			var p=local_player
 			var packet={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"yaw":p.yaw,"pitch":p.pitch,"busy":ui_block or hud.rules_visible or not pointer.gameplay(),"badge":p.badge,"crouch":p.crouching,"flashlight":p.flashlight,"monitor":p.monitor,"stationary":p.stationary_monitor,"channel":p.channel,"hold":pointer.gameplay() and not hud.rules_visible and Input.is_action_pressed("interact") and not ui_block and not p.inventory.busy(p),"target":p.aim_target() if not ui_block else ""}
+			if p.hidden: packet["quiet"]=not packet.busy and Input.is_action_pressed("sprint")
 			if authority: _accept_input(p.peer_id,packet)
 			else: _input_packet.rpc_id(1,packet)
 		film.set_shader_parameter("danger",local_player.exposure/100.0)
@@ -1023,6 +1024,7 @@ func _accept_input(id: int,packet: Dictionary):
 	p.channel=clampi(int(packet.get("channel",0)),0,7)
 	p.task_hold=bool(packet.get("hold",false)) and not p.captured and not p.inventory.bag_open and not p.inventory.busy(p)
 	p.task_target=str(packet.get("target",""))
+	if p.hidden: expedition.cabinets.breathe(p,not p.focus_blocked and bool(packet.get("quiet",false)))
 	if p.revive_target!=0: p.task_hold=false
 	if p.downed or p.hidden or p.death_until>state.elapsed:
 		p.monitor=false
@@ -1079,13 +1081,15 @@ func _apply_snapshot(payload: PackedByteArray):
 		p.storage_key=s.storage_key; p.storage_serial=s.storage_serial
 		if s.has("storage_intent"): p.set_meta("physical_container",s.storage_intent)
 		elif p.has_meta("physical_container"): p.remove_meta("physical_container")
-		if p.hidden!=s.hidden: p.position=s.pos
+		if p.hidden!=s.hidden:
+			p.position=s.pos; p.hide_look=Vector2.ZERO
+			if p.local and not s.hidden: p.yaw=s.yaw; p.pitch=s.get("pitch",0.)
 		p.hidden=s.hidden
 		p.hide_pressure=s.get("hide_pressure",0.0)
 		p.hide_yaw=s.get("hide_yaw",0.0)
 		p.hide_key=s.get("hide_key","")
 		p.hide_cabinet=s.get("hide_cabinet",{})
-		if p.hidden: p.position=s.pos; p.yaw=s.yaw
+		if p.hidden: p.position=s.pos; p.yaw=s.yaw; p.flashlight=false
 		p.hide_return=s.get("hide_return",Vector3.ZERO)
 		p.collision_mask=0 if p.hidden else 9
 		p.emf_signal=s.emf_signal

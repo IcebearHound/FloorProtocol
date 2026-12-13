@@ -299,7 +299,12 @@ func furnish():
 	panel("radio",Vector3(9.7,1.3,20.72),"广播 · 延迟诱导",PI)
 	prop("haunted/rug",Vector3(13,.01,16.5),3,-1,0,false)
 	for z in [1,4]: prop("haunted/rack",Vector3(24,0,z),2.0,1,PI/2)
-	prop("haunted/workbench",Vector3(21.5,0,8.7),.92,1,PI)
+	# Clear the locker at 20.3 m without extending the far side into the aisle.
+	var bench=prop("haunted/workbench",Vector3(21.74,0,8.7),.92,1,PI)
+	bench.get_child(0).scale.x*=.76
+	var bounds: Vector3=bench.get_meta("normalized_size")
+	bounds.x*=.76; bench.set_meta("normalized_size",bounds)
+	bench.get_child(1).get_child(0).shape.size=bounds
 	# Tall octagonal hub: a single sealed well; all four exits stay unobstructed.
 	world.box(Vector3(-1,.18,-6),Vector3(2.5,.36,2.5),world.mats.trim,true)
 	for z in [-7.25,-4.75]: world.architecture.grille(Vector3(-1,.36,z),2.5,2.4)

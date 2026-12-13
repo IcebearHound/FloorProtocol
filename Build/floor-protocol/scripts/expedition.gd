@@ -12,7 +12,7 @@ const RECORDS=[
 ]
 
 func reset():
-	cabinets.game=game; cabinets.sessions.clear()
+	cabinets.sessions.clear()
 	var loot={}
 	var deck=["battery","aid","lure","battery","aid","lure","aid","battery"]
 	for i in range(deck.size()-1,0,-1):
@@ -47,9 +47,6 @@ func tick(delta: float):
 		p.emf_until=maxf(0,p.emf_until-delta)
 		if p.hidden:
 			if p.hide_pressure<20: p.exposure=maxf(0,p.exposure-delta*3.2)
-			if p.hide_witnessed and s.elapsed>=p.hide_caught_at:
-				exit_hiding(p)
-				game.capture_player(p)
 
 func on_hold(p,key: String,delta: float) -> bool:
 	var s=game.state
@@ -161,16 +158,15 @@ func action(p,action_name: String,key: String) -> bool:
 		return true
 	if not game._near(p,key,3): return true
 	if key.begins_with("hide_"):
-		if s.hide_spots.has(key):
-			game.notify_player(p.peer_id,"柜内已有员工。",3)
-			return true
-		p.hide_witnessed=game.monsters.sees(p) or (s.mimic_active and p.position.distance_to(s.mimic)<10 and game.clear_line(p.position+Vector3(0,1.3,0),s.mimic+Vector3(0,1.3,0)))
-		if p.hide_witnessed:
+		if not cabinets.available(p,key): return true
+		# A witness has to come to the actual door. The gaze-only mimic
+		# already loses its victim when direct sight breaks.
+		var witness=game.lockers.witness(p,key)
+		if not witness.is_empty():
 			p.exposure=maxf(70,p.exposure)
 			game.chase_peer=p.peer_id
 			game.last_seen=s.elapsed
 		p.hide_return=p.position
-		p.hide_caught_at=s.elapsed+3
 		p.hidden=true
 		p.hide_key=key
 		cabinets.begin(p,key)
@@ -183,7 +179,8 @@ func action(p,action_name: String,key: String) -> bool:
 		p.velocity=Vector3.ZERO
 		p.last_safe=p.position
 		s.hide_spots[key]=p.peer_id
-		game.notify_player(p.peer_id,"它看见你进来了。立刻换地方。" if p.hide_witnessed else "暂时安全。久躲会引来检查；E 离开。",5)
+		if not witness.is_empty(): game.lockers.start_check(witness,p,true)
+		game.broadcast_sound("cloth",game.world.targets[key].position)
 	elif key=="emf":
 		if p.detector: return true
 		p.detector=true
@@ -217,6 +214,7 @@ func noise(p,where: Vector3):
 
 func exit_hiding(p):
 	if not p.hidden: return
+	cabinets.sessions.erase(p.peer_id)
 	p.position=p.hide_return
 	p.target_pos=p.position
 	p.last_safe=p.position

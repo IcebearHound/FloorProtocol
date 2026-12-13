@@ -29,12 +29,7 @@ static func draw(h):
 		return
 	if g.reception.talking or (g.ui_block and is_instance_valid(g.campaign) and g.campaign.enabled and g.campaign.panel.visible): return
 	if p.hidden:
-		h.rect(Rect2(0,0,1440,330),Color(0.012,0.011,0.012,.98))
-		h.rect(Rect2(0,568,1440,332),Color(0.012,0.011,0.012,.98))
-		h.rect(Rect2(0,330,180,238),Color(0.012,0.011,0.012,.91))
-		h.rect(Rect2(1260,330,180,238),Color(0.012,0.011,0.012,.91))
-		h.text(Vector2(504,677),g.lockers.status(p),19,RED if p.hide_pressure>=60 else AMBER,true)
-		Prompt.aim(h.canvas,"E","离开",709.)
+		preload("res://scripts/shelter_view.gd").draw(h,g,p)
 		return
 	g.guidance.draw(h)
 	if g.guidance.campaign_facility():

@@ -210,7 +210,13 @@ func tick(delta: float):
 		if not inspection.is_empty():
 			m.target=inspection.peer; m.mode="inspect"
 			var facing=inspection.door-m.pos; m.yaw=atan2(facing.x,facing.z)
-			if inspection.stage=="approach": move_actor(slot,m,inspection.front,.9,delta)
+			if inspection.stage=="approach":
+				# Grid points never coincide with some cabinet fronts. Close
+				# the last step on the real aisle, not a rounded nav cell.
+				var pace=1.7 if inspection.get("witness",false) else .9
+				if m.pos.distance_to(inspection.front)<1.35 and game.clear_line(m.pos+Vector3.UP,inspection.front+Vector3.UP):
+					m.pos=m.pos.move_toward(inspection.front,pace*delta)
+				else: move_actor(slot,m,inspection.front,pace,delta)
 			continue
 		if m.mode=="kill": continue # A locker inspection can start an execution above.
 		if p:

@@ -28,6 +28,11 @@ static func aim(h,key: String):
 		if door.locked: stamp(h,"门禁锁定",DIM)
 		else: Prompt.aim(h.canvas,"E","关门" if door.opened else "开门")
 		return
+	if key.begins_with("hide_"):
+		if s.hide_spots.has(key): stamp(h,"有人",GOLD)
+		elif g.expedition.cabinets.available(g.local_player,key): Prompt.aim(h.canvas,"E","躲进柜里")
+		else: stamp(h,"靠近柜门",DIM)
+		return
 	if key.begins_with("supply_") and s.searched.has(key):
 		var pending=g.storage.intent(g.local_player,key)
 		if not pending.is_empty() and g.local_player.inventory.busy(g.local_player):

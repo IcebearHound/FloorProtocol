@@ -62,7 +62,9 @@ func team_downed() -> bool:
 func down(p):
 	if not c.game.authority or p.downed: return
 	if c.active: c.furniture.release(p.peer_id)
-	if p.hidden: p.position=p.hide_return
+	if p.hidden:
+		if c.active: p.position=p.hide_return
+		else: c.game.expedition.exit_hiding(p)
 	p.health=0; p.downed=true; p.velocity=Vector3.ZERO; p.target_pos=p.position; p.last_safe=p.position
 	p.monitor=false; p.badge=false; p.task_hold=false; p.hold_progress=0; p.inventory.bag_open=false; p.inventory.action_until=0
 	p.death_until=0; p.hidden=false; p.hide_key=""; p.collision_mask=9

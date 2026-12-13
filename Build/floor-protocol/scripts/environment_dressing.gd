@@ -7,6 +7,7 @@ var supply_lights={}
 var equipment={}
 var radio: Node3D
 var lockers={}
+var fittings={}
 
 func prop(key: String,pos: Vector3,size: float=1,axis: int=1,rot: float=0,solid: bool=false) -> Node3D:
 	return library.place(self,key,pos,size,axis,rot,solid)
@@ -37,13 +38,17 @@ func hide_point(key: String,pos: Vector3):
 	bind_native_locker(key,mesh,pos)
 
 func bind_native_locker(key: String,mesh: MeshInstance3D,pos: Vector3):
-	var native=preload("res://scripts/campaign/native_cabinet_layout.gd")
+	# Bind on the main thread; the rig brings in residential font assets.
+	var native=load("res://scripts/campaign/native_cabinet_layout.gd")
 	var rig=native.merged(self,key,mesh,Vector3.FORWARD)
-	# Hollow the original mesh inside its existing shell only.
-	var cavity=AABB(Vector3(-rig.size.x/2+.06,.07,-rig.size.z+.06),Vector3(rig.size.x-.12,rig.size.y-.14,rig.size.z-.20))
+	# Cut through the inset backing behind the two leaves: slats must
+	# not open onto another solid front. Keep the posts, base and sides.
+	var cavity=AABB(Vector3(-rig.size.x/2+.06,.07,-rig.size.z+.06),Vector3(rig.size.x-.12,rig.size.y-.14,rig.size.z+.02))
 	native.Cut.cut(native.new(),mesh,rig.global_transform*cavity)
 	rig.can_hide=rig.inner.size.x>=.72 and rig.inner.size.y>=1.9 and rig.inner.size.z>=.73
 	lockers[key]=rig
+	var face=preload("res://scripts/shelter_fittings.gd").new()
+	rig.add_child(face); face.build(rig,world); fittings[key]=face
 	if world.targets.has(key) and is_instance_valid(world.targets[key].area): world.targets[key].area.free()
 	world.target(key,pos+Vector3(0,1.28,-.60),"更衣柜 · 躲藏 / 离开",Vector3(.78,1.6,.25))
 	world.targets[key]["inside"]=rig.inside_position(); world.targets[key]["view_yaw"]=rig.view_yaw()
@@ -211,6 +216,13 @@ func _process(_delta):
 		for p in world.game.players.values():
 			if p.hidden and p.hide_key==key:
 				occupant=p.peer_id; goal=1.0 if p.hide_cabinet.get("phase","") in ["enter_open","enter","exit_open","exit"] else rig.closed_gap()
+		var check={}
+		if occupant!=0 and is_instance_valid(world.game.lockers):
+			check=world.game.lockers.check_for(world.game.players[occupant])
+			if check.get("stage","")=="opening":
+				var pull=world.game.lockers.FORCE-float(check.until)+s.elapsed
+				goal+=smoothstep(0.,world.game.lockers.FORCE,pull)*.28+.016*sin(pull*31.)
+		if fittings.has(key): fittings[key].sync(occupant!=0,check,s.get("elapsed",0.))
 		rig.advance(goal,_delta,occupant)
 	for key in collected_nodes:
 		var opened=s.get("searched",{}).has(key) if key.begins_with("supply_") else s.get("tapes",[]).has(key)

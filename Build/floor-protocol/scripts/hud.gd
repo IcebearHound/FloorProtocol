@@ -386,7 +386,7 @@ func facility_recapture_available() -> bool:
 	if not is_instance_valid(game.guidance) or not game.guidance.campaign_facility(): return false
 	if game.campaign_loading.foreground_claimed or game.campaign.paused or game.campaign.failure: return false
 	var player=game.local_player
-	return not player.downed and not player.hidden and not player.traversing
+	return not player.downed and not player.traversing and (not player.hidden or not player.hide_cabinet.is_empty())
 
 func facility_release_mark() -> Texture2D:
 	if facility_release_texture!=null: return facility_release_texture

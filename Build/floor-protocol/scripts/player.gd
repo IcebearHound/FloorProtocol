@@ -92,7 +92,6 @@ var hidden=false
 var hide_key=""
 var hide_return=Vector3.ZERO
 var hide_yaw=0.0
-var hide_caught_at=0.0
 var hide_witnessed=false
 var hide_cabinet={}
 var hide_look=Vector2.ZERO

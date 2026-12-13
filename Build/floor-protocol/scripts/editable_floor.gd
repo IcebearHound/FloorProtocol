@@ -56,7 +56,8 @@ func bind(world):
 
 func _ready():
 	if registry.is_empty(): return
-	preload("res://scripts/horror_typography.gd").apply_scene_signs(self,"floor")
+	# Load sign fonts on the main thread, not inside the threaded scene parse.
+	load("res://scripts/horror_typography.gd").apply_scene_signs(self,"floor")
 	# Store renderer-neutral resources; enable advanced effects only after load.
 	# Otherwise loading the scene itself warns before Compatibility can disable them.
 	if has_node("Atmosphere") and forward_effects and RenderingServer.get_current_rendering_method()=="forward_plus":
