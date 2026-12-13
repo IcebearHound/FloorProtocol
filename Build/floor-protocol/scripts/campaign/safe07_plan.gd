@@ -1,9 +1,15 @@
 extends Control
 ## North-up, metre-scaled reception plan. Walls and markers are read from
 ## the loaded room, not a second copy of the navigable layout.
-const INK=Color("dad7d4")
+const INK=Color("e0e9e0")
+const PASS=preload("res://scripts/campaign/shelter_pass.gd")
+const GRID=Color("42615e57")
+const FLOOR=Color("1d3636")
+const MINT=Color("90c8b8")
+var pass_view=PASS.new()
+var snapshot=[]
 const AMBER=Color("f1c784")
-const PLAYER_INK=Color("#adc8e3")
+const PLAYER_INK=Color("#87eaff")
 const FACE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 var chapter
 var walls: Array[Rect2]=[]
@@ -19,43 +25,86 @@ func _ready():
 
 func _process(delta: float):
 	elapsed+=delta
-	if elapsed>=.2: elapsed=0; queue_redraw()
+	if elapsed>=.2:
+		elapsed=0
+		update_pass()
+		queue_redraw()
+
+func update_pass():
+	var c=chapter
+	var row=c.safe07.live_row(c.game.multiplayer.get_unique_id())
+	var state=[row,c.public.stage,c.public.get("evidence",{}).has("morning_list")]
+	if state==snapshot: return
+	snapshot=state.duplicate(true)
+	pass_view.issue(c)
 
 func project(at: Vector3,scale_m: float) -> Vector2:
 	return size*.5+Vector2(at.x,at.z)*scale_m
 
 func _draw():
 	if not is_instance_valid(chapter.map) or not is_instance_valid(chapter.game.local_player): return
-	draw_rect(Rect2(Vector2.ZERO,size),Color("1a292a"))
-	var s=minf((size.x-64)/22.0,(size.y-70)/16.0)
-	if s<=0: return
+	var s=minf((size.x-64)/22.,(size.y-70)/16.)
+	if s<=0.: return
+	draw_rect(Rect2(Vector2.ZERO,size),Color("122426"))
 	var top=project(Vector3(-11,0,-8),s)
-	draw_rect(Rect2(top,Vector2(22,16)*s),Color("38373a"))
+	draw_rect(Rect2(top,Vector2(22,16)*s),FLOOR)
+	for i in 23: draw_line(top+Vector2(i,0)*s,top+Vector2(i,16)*s,GRID)
+	for i in 17: draw_line(top+Vector2(0,i)*s,top+Vector2(22,i)*s,GRID)
 	for wall in walls:
-		draw_rect(Rect2(size*.5+wall.position*s,(wall.size*s).max(Vector2(2,2))),Color("868380"))
-	for bed in chapter.safe07.BED_POINTS:
-		draw_rect(Rect2(project(bed,s)-Vector2(.57,.97)*s,Vector2(1.14,1.94)*s),Color("605d5a"))
-	var desks=[["register","接待台"],["medical","医务台"],["meal","餐厅"]]
-	if chapter.public.stage=="morning": desks.append_array([["morning_log","门禁"],["alarm","值守台"]])
+		draw_rect(Rect2(size*.5+wall.position*s,(wall.size*s).max(Vector2(2,2))),Color("84a59a"))
+	var step=chapter.safe_guidance()
+	var selected=step.key
+	for i in chapter.safe07.BED_POINTS.size():
+		var bed=chapter.safe07.BED_POINTS[i]
+		var at=project(bed,s)
+		var mine=i==pass_view.bed
+		var rect=Rect2(at-Vector2(.57,.91)*s,Vector2(1.14,1.82)*s)
+		draw_rect(rect,AMBER if mine else Color("395956"))
+		draw_rect(rect,AMBER if mine else Color("6c8d81"),false,1.3)
+		draw_rect(Rect2(rect.position+Vector2(.1,.13)*s,Vector2(.94,.35)*s),FLOOR if mine else MINT)
+		draw_string(PASS.DIGITS,at+Vector2(-20,s*.47),"%02d"%(i+1),HORIZONTAL_ALIGNMENT_CENTER,40,clampi(roundi(.62*s),12,22),FLOOR if mine else INK)
+	for i in 2:
+		var x=-7.4 if not i else 7.4
+		var here=pass_view.bed>=0 and chapter.safe07.room_for(pass_view.bed)==chapter.safe07.DOORS[i]
+		legend(project(Vector3(x,0,-2.92),s),"西寝室" if not i else "东寝室",AMBER if here else INK)
+	var desks=[["register","接待台"],["medical","医务台"],["meal","配餐台"]]
 	for station in desks:
-		var target=chapter.targets.get(station[0])
+		var key=station[0]
+		var target=chapter.targets.get(key)
 		if not is_instance_valid(target): continue
 		var at=project(chapter.map.to_local(target.global_position),s)
-		draw_string(FACE,at+Vector2(-44,-15),station[1],HORIZONTAL_ALIGNMENT_CENTER,88,19,INK)
-	for room in [[-7,"西寝室"],[7,"东寝室"]]:
-		draw_string(FACE,project(Vector3(room[0],0,-3.15),s)+Vector2(-48,3),room[1],HORIZONTAL_ALIGNMENT_CENTER,96,17,INK)
+		var tint=AMBER if selected==key else MINT
+		var icon=at+Vector2(0,-s*1.87)
+		draw_circle(icon,25,Color("122426"),true,-1,true)
+		PASS.stamp(self,icon,key,tint)
+		legend(at+Vector2(0,-s*.72),station[1],tint)
+	if chapter.public.stage=="morning":
+		for station in [["morning_log","门禁"],["alarm","值守台"]]:
+			var key=station[0]
+			if not chapter.targets.has(key): continue
+			var mark=project(chapter.map.to_local(chapter.targets[key].global_position),s)
+			var tint=AMBER if key==selected else INK
+			draw_rect(Rect2(mark-Vector2(4,4),Vector2(8,8)),tint)
+			legend(mark+Vector2(0,26 if key=="morning_log" else -26),station[1],tint)
+	elif chapter.targets.has("safe_meal_table"):
+		var mat=project(chapter.map.to_local(chapter.targets.safe_meal_table.global_position),s)
+		draw_rect(Rect2(mat-Vector2(.51,.51)*s,Vector2.ONE*s),Color("41776a"))
+		legend(mat+Vector2(1.42*s,0),"餐桌",AMBER if selected=="safe_meal_table" else INK)
 	draw_string(FACE,Vector2(16,25),"N ↑",HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
-	var step=chapter.safe_guidance()
-	if chapter.targets.has(step.key):
-		var pos=project(chapter.map.to_local(chapter.targets[step.key].global_position),s)
-		draw_circle(pos,10,AMBER,false,2,true)
-		draw_circle(pos,3,AMBER,true,-1,true)
+	if chapter.targets.has(selected):
+		var pos=project(chapter.map.to_local(chapter.targets[selected].global_position),s)
+		draw_circle(pos,19,Color(AMBER,.19),true,-1,true)
+		draw_circle(pos,13,AMBER,false,3,true)
+		draw_circle(pos,4,AMBER,true,-1,true)
 	var player=chapter.game.local_player
 	var me=project(chapter.map.to_local(player.global_position),s)
 	var forward=chapter.map.global_basis.inverse()*(-player.global_basis.z)
 	var dir=Vector2(forward.x,forward.z).normalized()
-	draw_circle(me,8,Color("242326"),true,-1,true)
-	draw_colored_polygon(PackedVector2Array([me+dir*12,me-dir*5+dir.orthogonal()*5,me-dir*5-dir.orthogonal()*5]),PLAYER_INK)
+	draw_circle(me,11,Color("122426"),true,-1,true)
+	draw_colored_polygon(PackedVector2Array([me+dir*16,me-dir*9+dir.orthogonal()*8,me-dir*5,me-dir*9-dir.orthogonal()*8]),PLAYER_INK)
+
+func legend(at: Vector2,caption: String,tint: Color):
+	draw_string(FACE,at+Vector2(-48,6),caption,HORIZONTAL_ALIGNMENT_CENTER,96,18,tint)
 
 func page(apps):
 	var c=apps.c
@@ -63,18 +112,18 @@ func page(apps):
 	var layout=apps.row(c.panel_body)
 	size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	layout.add_child(self)
-	var key=VBoxContainer.new(); key.custom_minimum_size.x=250
+	var key=VBoxContainer.new(); key.custom_minimum_size.x=338
 	key.add_theme_constant_override("separation",14); layout.add_child(key)
-	apps.text(key,"SAFE-07    /    01F",16,AMBER)
-	apps.text(key,"接待层",27)
+	key.add_child(pass_view)
+	update_pass()
 	key.add_child(HSeparator.new())
-	apps.text(key,"当前目的地",15,apps.MUTED)
 	# The destination can change while the map is open (e.g. a team-mate
 	# checks the other morning record). Keep its caption and marker together.
-	var caption=apps.text(key,"",20)
-	var place=apps.text(key,"",16,apps.MUTED)
-	var spacer=Control.new(); spacer.custom_minimum_size.y=16; key.add_child(spacer)
-	apps.text(key,"▲  你的位置",17,PLAYER_INK); apps.text(key,"◎  目的地",17,AMBER)
+	var caption=apps.text(key,"",24,AMBER)
+	var place=apps.text(key,"",19,INK)
+	var legend_row=apps.row(key)
+	apps.text(legend_row,"▲  你的位置",17,PLAYER_INK)
+	apps.text(legend_row,"◎  目的地",17,AMBER)
 	var refresh=func():
 		var now=c.safe_guidance(); caption.text=now.place; place.text=now.text
 	refresh.call(); draw.connect(refresh)

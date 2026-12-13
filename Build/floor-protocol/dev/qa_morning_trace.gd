@@ -19,9 +19,9 @@ func check_watch_tape() -> bool:
 	if not await super.check_watch_tape(): return false
 	return check(receiver.can_report() and c.actions.textbox.choices.selected==0,"review survives replay and hanging up on this same terminal")
 
-func morning_conversation(station: String,choice: String) -> bool:
+func choose_evidence(station: String,choice: String) -> bool:
 	if OS.get_environment("FLOOR_QA_COUNTER_KEYS")=="1":
-		return await super.morning_conversation(station,choice)
+		return await super.choose_evidence(station,choice)
 	await aim(c.targets[station])
 	if not check(c.aim()==station,"original target before close-up: "+station): return false
 	key(KEY_E); key(KEY_E,false); await step(6)

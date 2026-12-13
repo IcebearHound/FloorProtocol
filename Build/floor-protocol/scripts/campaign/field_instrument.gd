@@ -29,6 +29,8 @@ var prompt=""
 var active_key=""
 var previous=[]
 var place=""
+var service=""
+var progress=0
 
 func _init():
 	name="TaskPanel"
@@ -64,6 +66,14 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary):
 	minutes=CLOCK.minutes(data)
 	var intro_step=chapter.five_day.phone_intro.current(data) if residential else ""
 	prompt=intro_step if not is_instance_valid(chapter.phone_power) or chapter.phone_power.needed_dock().is_empty() else ""
+	service=""; progress=0
+	if stage=="intake":
+		var peer=chapter.game.multiplayer.get_unique_id() if chapter.game.is_inside_tree() else 1
+		var activity=data.get("safe07",{}).get("activities",{}).get(str(peer),{})
+		if not activity.is_empty():
+			service=activity.action
+			var elapsed=float(data.total_time)-float(activity.started)
+			progress=clampi(roundi(100.*elapsed/chapter.safe07.DURATIONS[service]),0,100)
 	var bars=work.get("bars",[])
 	if bars!=stops:
 		stops=bars
@@ -104,17 +114,18 @@ func lead(player,key: String,next: Vector3,range_m: float,caption: String,custom
 	refresh()
 
 func refresh():
-	mode="aim" if not active_key.is_empty() else "walk" if meters>=0 else "phone" if (mobile or not prompt.is_empty()) and target.is_empty() else "clock"
+	mode="service" if not service.is_empty() else "aim" if not active_key.is_empty() else "walk" if meters>=0 else "phone" if (mobile or not prompt.is_empty()) and target.is_empty() else "clock"
 	needle.visible=mode=="walk"
 	readout.visible=needle.visible
-	var state=[mode,pin,meters,remaining,minutes,place,prompt]
+	var state=[mode,pin,meters,remaining,minutes,place,prompt,service,progress]
 	if state==previous: return
 	previous=state
-	via.visible=not place.is_empty()
+	via.visible=mode!="service" and not place.is_empty()
 	via.text=place
 	via.tooltip_text=place
 	via.add_theme_color_override("font_color",COOL if pin else WARM)
 	accessibility_name="Tab 打开手机" if mode=="phone" else ("沿路 %d 米"%meters if mode=="walk" else "瞄准目标" if mode=="aim" else "时钟")
+	if mode=="service": accessibility_name="办理进度 %d%%"%progress
 	needle.queue_redraw()
 	readout.queue_redraw()
 	queue_redraw()
@@ -146,7 +157,7 @@ func draw_readout():
 	readout.draw_string(TYPE,Vector2(MID.x-x,88),text,HORIZONTAL_ALIGNMENT_CENTER,x*2,16,RED if remaining>=0 else COOL if pin else WARM)
 
 func _draw():
-	var tint=RED if remaining>=0 else COOL if pin or mode=="aim" else WARM
+	var tint=RED if remaining>=0 else COOL if pin or mode in ["aim","service"] else WARM
 	# Smoked glass leaves the apartment visible along its right edge.
 	var vertices=PackedVector2Array([Vector2(41,3),Vector2(size.x,3),Vector2(size.x,size.y-2),Vector2(41,size.y-2)])
 	var a=Color("0b1013ec"); var b=Color("0b1013ae")
@@ -163,7 +174,10 @@ func _draw():
 		var n=Vector2.UP.rotated(i*TAU/ticks)
 		var major=i%step==0
 		draw_line(MID+n*35,MID+n*(28 if i%(ticks/4)==0 else 31 if major else 33),BRASS if major else Color("525959"),1.6 if major else 1.,true)
-	if remaining>=0:
+	if mode=="service":
+		draw_arc(MID,40,-PI*.5,-PI*.5+TAU*progress*.01,84,COOL,4.,true)
+		preload("res://scripts/campaign/shelter_pass.gd").stamp(self,MID,service,COOL)
+	elif remaining>=0:
 		draw_arc(MID,40,-PI*.5,-PI*.5+TAU*clampf(remaining/45.,0.,1.),72,RED,4.,true)
 	else:
 		draw_arc(MID,40,-2.75,-1.75,18,Color("daccaa85"),1.6,true)

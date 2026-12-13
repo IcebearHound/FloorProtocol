@@ -4,10 +4,10 @@ extends RefCounted
 const Intake=preload("res://scripts/campaign/safe07_intake.gd")
 const STAGES=["intake","safe_night","morning"]
 const CARE=[
-	["register","接待台","到接待台核对保管清单并签名","接待员正在核对你的清单"],
-	["medical","医务台","去医务台找陈医生做体检","陈医生正在核对资料并检查"],
+	["register","接待台","到接待台签收保管清单","接待员在核对清单"],
+	["medical","医务台","去医务台找陈医生做体检","陈医生在检查你的手臂"],
 	["meal","配餐台","到配餐台领取你的热饭","配餐员正在递给你热饭"],
-	["safe_meal_table","餐桌","转身，把碗放在旁边的餐垫上","趁热吃"]
+	["safe_meal_table","餐桌","把碗放上右侧的绿餐垫","趁热吃"]
 ]
 
 static func heading(view: Dictionary) -> String:
@@ -29,9 +29,9 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 				var prompt="有人在门外" if row.get("taps",[]).is_empty() else "听……"
 				if row.get("slip",false): return point("meal","配餐台","去配餐台核对票号")
 				return point(key,"寝室门",prompt)
-		if not facts.has("morning_list"): return point("meal","配餐台","到配餐台核对今早的早餐名单")
-		if not facts.has("morning_log"): return point("morning_log","东侧医务门禁","查看陈医生的独立门禁记录")
-		return point("alarm","入口值守台","值守台传来一段录像。去入口接听")
+		if not facts.has("morning_list"): return point("meal","配餐台","去配餐台核对早餐名单")
+		if not facts.has("morning_log"): return point("morning_log","东侧医务门禁","查陈医生的门禁记录")
+		return point("alarm","入口值守台","去入口值守台接听")
 	if view.stage=="safe_night" and view.get("sleep_scene",{}).has("safe07_points"):
 		return point("","寝室","今夜门禁已锁，安心睡一觉")
 	var safe=view.get("safe07",{})
@@ -52,26 +52,8 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 	if row.get("ready",false): return point("",label,"你已安顿好，等同伴就寝")
 	var opened=view.get("flags",{}).get(door+"_open",false)
 	if inside and opened: return point(door,room,"从里面关好%s的门"%room)
-	if not inside: return point(door,room,"进入%s，你的床位是 %02d 号"%[room,bed+1])
-	return point(Intake.BED_KEYS[bed],label,"找亮着黄灯的 %02d 号床，按 E 休息"%(bed+1))
+	if not inside: return point(door,room,"去%s，找 %02d 号床"%[room,bed+1])
+	return point(Intake.BED_KEYS[bed],label,"找亮黄灯的 %02d 号床"%(bed+1))
 
 static func task_page(apps):
-	var c=apps.c; var current=c.safe_guidance()
-	apps.heading(heading(c.public),"SAFE-07  /  个人接待单")
-	var body=apps.card(c.panel_body)
-	apps.text(body,current.place,15,apps.ACCENT)
-	apps.text(body,current.text,21)
-	if not current.key.is_empty():
-		apps.action(body,"查看接待区平面图",apps.phone.open.bind("map"))
-	if c.public.stage=="morning":
-		for item in [["morning_knock","08:20 · 寝室门外"],["morning_echo","投递口"],["morning_list","早餐名单"],["morning_log","医务门禁"]]:
-			var record=c.public.get("evidence",{}).get(item[0],{})
-			if record.is_empty() and item[0] in ["morning_knock","morning_echo"]: continue
-			apps.text(c.panel_body,("待核对　" if record.is_empty() else "")+item[1],16,apps.MUTED)
-			if not record.is_empty(): apps.text(c.panel_body,record.text,18)
-	else:
-		var row=c.safe07.live_row(c.game.multiplayer.get_unique_id())
-		var completed=[]
-		for field in [["register","登记"],["medical","体检"],["meal","用餐"]]:
-			if row.get(field[0],false): completed.append(field[1])
-		if not completed.is_empty(): apps.text(c.panel_body,"已办妥　"+"  ·  ".join(completed),16,apps.MUTED)
+	preload("res://scripts/campaign/shelter_pass.gd").new().page(apps)

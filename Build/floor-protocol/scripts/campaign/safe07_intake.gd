@@ -1,6 +1,7 @@
 extends RefCounted
 ## SAFE-07 uses ordinary E interactions. Host work is interruptible, personal
 ## care is token-owned, and only physically settled peers enter the sleep shot.
+const Setting=preload("res://scripts/campaign/opposite_setting.gd")
 const CounterService=preload("res://scripts/campaign/safe07_counter_service.gd")
 const VERSION=1
 const BED_KEYS=["sleep","safe_bed_1","safe_bed_2","safe_bed_3","safe_bed_4","safe_bed_5","safe_bed_6","safe_bed_7"]
@@ -57,6 +58,7 @@ static func valid(data: Dictionary) -> bool:
 		for field in ["register","medical","meal_taken","meal"]:
 			if not row.get(field) is bool: return false
 		if row.meal and not row.meal_taken: return false
+		if not valid_mark(row): return false
 		if not row.get("bed") is int and not row.get("bed") is float: return false
 		if float(row.get("bed"))!=floor(float(row.get("bed"))) or row.get("bed")<-1 or row.get("bed")>7: return false
 		var injury=row.get("injury",{})
@@ -74,6 +76,7 @@ static func valid(data: Dictionary) -> bool:
 		if not row is Dictionary: return false
 		for field in ["register","medical","meal_taken","meal","ready"]:
 			if not row.get(field) is bool: return false
+		if not valid_mark(row): return false
 		var bed=row.get("bed")
 		if not (bed is int or bed is float) or not is_finite(float(bed)) or bed!=floor(float(bed)) or bed<0 or bed>7 or slots.has(int(bed)): return false
 		slots[int(bed)]=true
@@ -100,6 +103,9 @@ static func valid(data: Dictionary) -> bool:
 			if not (number is int or number is float) or not is_finite(float(number)) or number<0: return false
 		if scene.duration>10 or scene.get("nightmare")!=false: return false
 	return true
+
+static func valid_mark(row: Dictionary) -> bool:
+	return not row.has("rested_sticks") or (row.rested_sticks is bool and (not row.rested_sticks or row.meal and row.meal_taken))
 
 func reset():
 	if is_instance_valid(service_view): service_view.queue_free()
@@ -191,6 +197,7 @@ func refresh_live() -> bool:
 		if bed<0: continue
 		claimed[bed]=true; row.bed=bed
 		next[str(id)]={"register":row.register,"medical":row.medical,"meal_taken":row.meal_taken,"meal":row.meal,"bed":bed,"ready":ready.has(id)}
+		if row.get("rested_sticks",false): next[str(id)].rested_sticks=true
 	s.live=next
 	if c.model.data.stage=="intake":
 		for field in ["register","medical","meal"]:
@@ -222,6 +229,13 @@ func perform(id: int,action: String,value: String,station: String):
 	if action!="safe07":
 		c.send_message(id,"请在接待台、医务台、餐桌和床边亲手办理。"); return
 	if value=="knock": Knock.strike(self,id,station); return
+	if value=="rest_sticks":
+		if station!="safe_meal_table" or not operable(id,station): return
+		var owner=profile(id)
+		if not can_mark(c.model.data,owner) or work.has(id) or ready.has(id): return
+		owner.rested_sticks=true
+		commit()
+		return
 	if c.model.data.stage=="morning" or not owns_station(value,station) or not operable(id,station): return
 	refresh_live()
 	var row=profile(id)
@@ -356,6 +370,13 @@ func tick(delta: float):
 			if c.model.data.flags.get("register",false) and c.model.data.flags.get("medical",false) and c.model.data.flags.get("meal",false): begin_sleep()
 	visuals(delta)
 
+# The empty seat is personal. A second guest still uses the real mat and
+# cannot be interrupted or have their meal marked on someone else's behalf.
+static func can_mark(view: Dictionary,row: Dictionary) -> bool:
+	if view.stage!="intake" or not row.get("meal",false) or not row.get("meal_taken",false): return false
+	if row.get("rested_sticks",false) or row.get("ready",false): return false
+	return not view.safe07.activities.values().any(func(item):return item.action=="eat")
+
 func hint(key: String) -> String:
 	if not enabled(): return ""
 	if c.public.stage=="morning":
@@ -384,7 +405,9 @@ func hint(key: String) -> String:
 	if key=="medical": return "[ E ] 接受陈医生检查" if not row.get("medical",false) else "体检已完成"
 	if key=="meal" and not row.get("meal_taken",false) and not c.Reach.accessible(c.game.local_player,c.targets[key],1.43): return "靠近配餐口"
 	if key=="meal": return "[ E ] 接过碗和餐票" if not row.get("meal_taken",false) else "转身找绿色餐垫" if not row.get("meal",false) else "热饭已吃完"
-	if key=="safe_meal_table": return "先到配餐台领饭" if not row.get("meal_taken",false) else "[ E ] 放下饭碗吃饭" if not row.get("meal",false) else "热饭已吃完"
+	if key=="safe_meal_table":
+		if row.get("meal",false): return "[ Q ] 在对面的碗上横放筷子" if can_mark(c.public,row) else ""
+		return "[ E ] 放下饭碗吃饭" if row.get("meal_taken",false) else "先到配餐台领饭"
 	if key in BED_KEYS:
 		if BED_KEYS.find(key)!=int(row.get("bed",-1)): return "同伴的床"
 		if not row.get("meal",false): return "吃过热饭，再回床边休息"
@@ -399,6 +422,11 @@ func input(key: String,code: int) -> bool:
 		if Knock.listening(c.public.safe07.get("knocks",{}).get(key,{}),c.public.total_time):
 			c.request("safe07","knock",key)
 		return true
+	if key=="safe_meal_table" and code in [KEY_E,KEY_Q]:
+		var row=live_row(c.game.multiplayer.get_unique_id())
+		if row.get("meal",false):
+			if code==KEY_Q and can_mark(c.public,row): c.request("safe07","rest_sticks",key)
+			return true
 	if code!=KEY_E: return false
 	var action={"register":"register","medical":"medical","meal":"take","safe_meal_table":"eat"}.get(key,"")
 	if key in BED_KEYS: action="bed"
@@ -407,8 +435,7 @@ func input(key: String,code: int) -> bool:
 
 func bowl() -> Node3D:
 	var root=Node3D.new()
-	var dish=MeshInstance3D.new(); var mesh=CylinderMesh.new(); mesh.top_radius=.135; mesh.bottom_radius=.075; mesh.height=.07; dish.mesh=mesh
-	var material=StandardMaterial3D.new(); material.albedo_color=Color(.79,.77,.68); material.roughness=.8; dish.material_override=material; root.add_child(dish)
+	root.add_child(Setting.porcelain())
 	CounterService.fill_bowl(root)
 	return root
 
@@ -455,12 +482,12 @@ func visuals(delta: float):
 		var dish=bowls[id]
 		dish.global_basis=c.map.global_basis
 		var food=dish.get_node("RiceAndStew")
-		food.scale=Vector3.ONE
 		if task.get("action","")=="eat":
 			at=service_view.place.to_global(Vector3(0,.041,0))
 			var bite=clampf((float(c.public.total_time)-float(task.started))/DURATIONS.eat,0.,1.)
-			var portion=1.-.98*(smoothstep(.14,.28,bite)+smoothstep(.44,.56,bite)+smoothstep(.72,.89,bite))/3.
-			food.scale=Vector3(sqrt(portion),1.,sqrt(portion))
+			var portion=1.-(smoothstep(.14,.28,bite)+smoothstep(.44,.56,bite)+smoothstep(.72,.89,bite))/3.
+			Setting.set_portion(food,portion)
+		else: Setting.set_portion(food,1.)
 		dish.global_position=at; dish.visible=not p.downed and not p.hidden
 	if is_instance_valid(service_view):
 		var local_id=c.game.multiplayer.get_unique_id()

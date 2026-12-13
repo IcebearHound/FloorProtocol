@@ -9,6 +9,7 @@ var number: Label3D
 var ticket: Node3D
 var serial: Label3D
 var place: Node3D
+var setting: Node3D
 var lamps=[]
 var settle:=0.0
 var lift:=0.0
@@ -33,8 +34,9 @@ func setup(c):
 	plate(place,Vector3.ZERO,Vector3(.72,.008,.487),TEAL)
 	for side in [-1,1]:
 		plate(place,Vector3(0,.005,.223*side),Vector3(.70,.002,.006),PAPER)
-		plate(place,Vector3(.236+side*.012,.012,-.016),Vector3(.012,.012,.317),Color("cca574"))
-	plate(place,Vector3(.236,.012,-.135),Vector3(.041,.014,.036),WIRE)
+	setting=preload("res://scripts/campaign/opposite_setting.gd").new()
+	place.add_child(setting)
+	setting.install(c)
 	var edge=mount(place,Vector3(0,-.072,.306))
 	plate(edge,Vector3.ZERO,Vector3(.421,.105,.008),TEAL)
 	print_on(edge,Vector3(0,0,.005),"用  餐",.061)
@@ -131,6 +133,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	lift=maxf(0.,lift-delta)
 	var view=is_instance_valid(p) and p.camera.current and c.public.stage=="intake" and not (p.dev_third_person or p.hidden or p.downed or p.monitor or p.inventory.bag_open or c.panel.visible)
 	set_dish(dish if held and view else null)
+	setting.sync(c,task,row,delta)
 	if inspecting: return # The counter close-up owns this arm until release.
 	hide_view()
 	if at_slot(c,p,row):
