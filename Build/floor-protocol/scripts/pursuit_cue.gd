@@ -10,6 +10,7 @@ const STILL=Color("8be2cd")
 const TRACK=Color("46504f")
 const BLACK=Color("0b0a09cc")
 const EYE="eye"
+const KEYS={"F  关手电":["F","关手电"],"Ctrl  蹲下":["Ctrl","蹲下"],"C   回头":["C","回头"]}
 const Rush=preload("res://scripts/campaign/rush_line.gd")
 
 static func heading(p,at: Vector3) -> Vector2:
@@ -69,8 +70,8 @@ static func mark(g,p) -> Dictionary:
 					options=p.sidestep.choices(p,m)
 					text="避开冲撞" if options.is_empty() else "侧闪"
 			fill=clampf(1.-(m.until-s.elapsed)/g.monsters.windup(m),0.,1.) if m.mode=="windup" else 1.
-		elif m.kind=="listener": text="放轻脚步" if p.crouching else "Ctrl  蹲下"
-		elif m.kind=="watcher" and p.effective_flashlight(): text="F  关手电"
+		elif m.kind=="listener" and distance>=2.2 and not p.crouching: text="Ctrl  蹲下"
+		elif m.kind=="watcher" and distance>=1.8 and p.effective_flashlight(): text="F  关手电"
 		highest=urgency
 		focus={"kind":m.kind,"text":text,"dir":heading(p,m.pos),"color":color,"fill":fill,"options":options}
 	if not focus.is_empty(): return focus
@@ -137,6 +138,24 @@ static func draw(h,g,p):
 			c.draw_string(h.font,Vector2(left,277),"A" if side_key==-1 else "D",HORIZONTAL_ALIGNMENT_CENTER,29,20,DIM)
 			left+=37.
 		c.draw_string(h.font,Vector2(left,277),focus.text,HORIZONTAL_ALIGNMENT_CENTER,x+width-left-9,21,PAPER)
+	elif KEYS.has(focus.text):
+		var help=KEYS[focus.text]
+		h.pursuit_key=help[0]
+		var key_width=47 if help[0]=="Ctrl" else 30
+		h.rect(Rect2(x+12,255,key_width,29),color)
+		c.draw_string(h.font,Vector2(x+12,277),help[0],HORIZONTAL_ALIGNMENT_CENTER,key_width,19,DIM)
+		var center=Vector2(x+key_width+36,269)
+		if focus.kind==EYE: eye(c,center,color)
+		elif focus.kind=="watcher":
+			c.draw_arc(center,10,0,TAU,24,color,1.7,true)
+			c.draw_circle(center,4.,color)
+			h.line(center-Vector2(10,-10),center+Vector2(10,-10),PAPER,2.)
+		else:
+			for i in 5:
+				var bar=[3.,8.,12.,8.,3.][i]
+				var start=center+Vector2(4*(i-2),0)
+				h.line(start+Vector2.UP*bar,start+Vector2.DOWN*bar,color,2.)
+		c.draw_string(h.font,Vector2(center.x+17,277),help[1],HORIZONTAL_ALIGNMENT_CENTER,width-key_width-61,21,PAPER)
 	elif focus.text=="推开":
 		c.draw_arc(at-Vector2(0,4),10,PI,TAU,16,PAPER,2.,true)
 		c.draw_arc(at+Vector2(0,4),10,0,PI,16,PAPER,2.,true)
@@ -148,6 +167,6 @@ static func draw(h,g,p):
 		for i in 7:
 			var height=[2.,5.,10.,6.,8.,4.,2.][i]
 			h.line(at+Vector2((i-3)*4.,-height),at+Vector2((i-3)*4.,height),color,2.)
-	if options.is_empty() and focus.text!="推开": c.draw_string(h.font,Vector2(x+46,276),focus.text,HORIZONTAL_ALIGNMENT_CENTER,116,19,color)
+	if options.is_empty() and focus.text!="推开" and not KEYS.has(focus.text): c.draw_string(h.font,Vector2(x+46,276),focus.text,HORIZONTAL_ALIGNMENT_CENTER,116,19,color)
 	h.rect(Rect2(x,291,width,3),TRACK)
 	h.rect(Rect2(x,291,width*focus.fill,3),color)

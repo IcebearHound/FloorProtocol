@@ -53,6 +53,15 @@ static func draw(h,g,p):
 		h.canvas.draw_arc(at,20.,0,TAU,36,Color("434743"),2.,true)
 		if a[4]>0: h.canvas.draw_arc(at,20.,-PI/2,-PI/2+TAU*a[3]/a[4],36,color,2.35,true)
 		h.canvas.draw_texture_rect(landing.landing.icons[a[0]],Rect2(at-Vector2(13,13),Vector2(26,26)),false,color)
-		h.text(Vector2(x+56,69),a[1],17,color)
+		# In a chase the bearing already gives the input. Keep the location
+		# and the rule's own countdown, never two copies of the same key.
+		var key="Ctrl" if a[0]=="crouch" and not p.crouching else "F" if a[0]=="light" and p.effective_flashlight() else ""
+		if key.is_empty() or key==h.pursuit_key:
+			h.text(Vector2(x+56,69),a[1] if key.is_empty() else LABELS[a[0]][0],17,color)
+		else:
+			var width=44 if key=="Ctrl" else 24
+			h.rect(Rect2(x+56,49,width,26),color)
+			h.canvas.draw_string(h.font,Vector2(x+56,68),key,HORIZONTAL_ALIGNMENT_CENTER,width,17,Color("111719"))
+			h.text(Vector2(x+63+width,69),"蹲下" if key=="Ctrl" else "关手电",17,color)
 		if a[4]>0: h.text(Vector2(x+151,69),"%02d"%ceili(a[3]),18,color)
 		x+=196

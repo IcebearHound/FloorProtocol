@@ -10,6 +10,7 @@ const FACILITY_RECAPTURE_AREA=Rect2(645,764,150,48)
 var backpack=preload("res://scripts/backpack_panel.gd").new()
 var game: Node
 var canvas: Control
+var pursuit_key: String = ""
 var font: Font
 var menu_controls: Control
 var carriage

@@ -67,6 +67,7 @@ static func create(key: String,library) -> Node3D:
 		model.scale*=factor; model.position=-bounds.get_center()*factor
 		if key=="flashlight":
 			holder.set_meta("asset_key",MODELS[key])
+			preload("res://scripts/campaign/inspection_light.gd").fit(holder,model)
 			for spec in [["Lens",FLASHLIGHT_LENS],["Grip",FLASHLIGHT_GRIP]]:
 				var marker=Marker3D.new(); marker.name=spec[0]; marker.position=spec[1]; holder.add_child(marker)
 		return holder

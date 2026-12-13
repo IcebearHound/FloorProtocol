@@ -10,6 +10,7 @@ var deck: Array=[]
 var cursor=0
 var old_modes={}
 var round_id=-1
+const Porter=preload("res://scripts/campaign/night_porter.gd")
 const MELEE_REACH=1.65
 const Rush=preload("res://scripts/campaign/rush_line.gd")
 const SPAWNS=[Vector3(-17,0,-33),Vector3(28,0,-39),Vector3(8,0,-54)]
@@ -240,17 +241,28 @@ func tick(delta: float):
 		if m.mode=="kill": continue # A locker inspection can start an execution above.
 		if p:
 			if m.kind=="borrower": borrow_face(m,p)
-			if m.target!=p.peer_id: _announce_acquisition(p.peer_id,m.kind)
+			if m.target!=p.peer_id:
+				if s.get("campaign_mode",false) and Porter.Uniform.DYES.has(m.kind):
+					# Don't run the previous patrol path for another .45s
+					# while the lens is already fixed on a new light.
+					path_clocks.erase(slot)
+					paths.erase(slot)
+				_announce_acquisition(p.peer_id,m.kind)
 			m.target=p.peer_id
 			var distance=p.position.distance_to(m.pos)
 			if distance<(8.0 if m.kind=="brute" else MELEE_REACH) and visible_to(m,p):
 				m.mode="windup"; m.until=s.elapsed+windup(m)
 				m.heading=(p.position-m.pos).normalized(); m.yaw=atan2(m.heading.x,m.heading.z)
-				game.broadcast_sound("threat",m.pos)
+				if s.get("campaign_mode",false) and Porter.Uniform.DYES.has(m.kind):
+					game.broadcast_sound("porter_"+m.kind,m.pos+Vector3.UP*1.4)
+				else: game.broadcast_sound("threat",m.pos)
 			else:
 				m.mode="run"
 				move_actor(slot,m,p.position,3.5 if m.kind=="listener" else 2.7,delta)
 		else:
+			if m.target!=0 and s.get("campaign_mode",false) and Porter.Uniform.DYES.has(m.kind):
+				path_clocks.erase(slot)
+				paths.erase(slot)
 			m.target=0; m.mode="walk"
 			var route=game.world.layout.routes
 			if not m.has("patrol"): m.patrol=slot*17; m.patrol_until=s.elapsed+25
@@ -304,20 +316,43 @@ func _process(delta):
 	for m in s.get("monsters",[]):
 		var id=str(m.home)
 		live.append(id)
-		if not views.has(id):
-			var actor=load("res://scripts/staff_avatar.gd").new()
-			game.world.add_child(actor)
-			actor.build(true,3,m.key)
-			views[id]=actor
-			actor.position=m.pos
-		var v=views[id]
-		if v.appearance!=m.key: v.change_appearance(m.key,true); v.position=m.pos
+		var uniform=s.get("campaign_mode",false) and Porter.Uniform.DYES.has(m.kind)
+		var v=views.get(id)
+		# A patrol slot can change roles on rotation, or be reused after a
+		# campaign ends. Do not leave its old silhouette or animation attached.
+		if v and ((v is Porter)!=uniform or (uniform and v.kind!=m.kind)):
+			v.hide(); v.queue_free()
+			old_modes.erase(id)
+			v=null
+		if not v:
+			v=Porter.new() if uniform else load("res://scripts/staff_avatar.gd").new()
+			game.world.add_child(v)
+			if uniform: v.fit(m)
+			else: v.build(true,3,m.key)
+			views[id]=v
+			v.position=m.pos
+		if v.appearance!=m.key:
+			if uniform: v.appearance=m.key
+			else: v.change_appearance(m.key,true)
+			v.position=m.pos
 		v.visible=game.phase!="menu"
 		if is_instance_valid(game.local_player):
 			var victim=game.local_player
 			if victim.death_until>s.elapsed and victim.death_serial==m.serial: v.visible=false
+		if uniform and v.position.distance_squared_to(m.pos)>2.25:
+			v.position=m.pos
+			v.rotation.y=m.yaw
 		v.position=v.position.lerp(m.pos,minf(1,delta*16))
 		v.rotation.y=lerp_angle(v.rotation.y,m.yaw,minf(1,delta*9))
+		if uniform:
+			var now=s.elapsed
+			# Remote snapshots do not advance between packets. Interpolate the
+			# body but never predict a second attack or a hit.
+			if not game.authority and v.last>=now and v.last-now<.16:
+				now=minf(v.last+delta,now+.09)
+			if v.pose(m,now,windup(m)) and game.phase=="playing" and v.is_visible_in_tree():
+				game.sound.spatial("step_heavy" if m.kind=="brute" else "step_scrape",v.position,-16 if m.kind=="brute" else -22)
+			continue
 		v.locomotion="run" if m.mode in ["run","charge"] else "walk" if m.mode=="walk" else "inspect" if m.mode=="inspect" else "idle"
 		if m.mode=="kill":
 			var victim=game.players.get(m.target)

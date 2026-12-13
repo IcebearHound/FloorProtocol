@@ -574,6 +574,8 @@ func visuals():
 	selector.visible=active
 	spill.visible=active and s.get("lamp_fixed",false) and float(s.get("light_seconds",0))>0
 	spill.light_energy=.56 if s.get("priority","")=="light" else .105
+	if models.flashlight.visible:
+		preload("res://scripts/campaign/inspection_light.gd").indicate(models.flashlight,spill.visible,float(s.get("light_seconds",0)))
 	if active:
 		selector.material_override.emission=Color("543010") if s.get("priority","").is_empty() else Color("1c3d36")
 	fixed_lamp_audio(active,s)

@@ -43,6 +43,8 @@ func _ready():
 		samples[key]=load("res://assets/audio/%s.wav" % key)
 	for id in sfx_ids:
 		samples["alien_%03d" % id]=load("res://assets/library/sfx/%03d.wav" % id)
+	for kind in preload("res://scripts/campaign/night_uniform.gd").DYES:
+		samples["porter_"+kind]=load("res://assets/audio/porter_%s.wav"%kind)
 	for key in ["attack_grab","attack_hit","attack_fall","attack_breath"]:
 		samples[key]=load("res://assets/audio/%s.wav" % key)
 	for key in ["bag_open","bag_close","cloth","switch","battery_insert","bandage","recorder_arm","scanner","pickup","work","step_metal","step_heavy","step_scrape"]:
@@ -147,7 +149,7 @@ func finish_effect_voice(player):
 
 static func effect_priority(key: String) -> int:
 	if key.begins_with("step") or key in ["work","cloth","click"]: return 0
-	if key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","metro_arrival","metro_chime","metro_depart"]: return 2
+	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","metro_arrival","metro_chime","metro_depart"]: return 2
 	return 1
 
 func take_effect_voice(pool: Array,key: String,priority: int):
@@ -231,6 +233,7 @@ func spatial(key: String,pos: Vector3,volume: float=-10):
 	if key=="threat":
 		key="alien_%03d" % sfx_ids.pick_random()
 		volume-=7
+	if key.begins_with("porter_"): volume-=4 if key=="porter_brute" else 2
 	if not samples.has(key): return
 	# Inaudible sources do not consume a voice or displace nearby feedback.
 	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)>22: return
@@ -301,6 +304,8 @@ func moved(id: String,pos: Vector3,stride: float) -> bool:
 func movement_audio():
 	var live=[]
 	for m in game.state.get("monsters",[]):
+		# The uniformed patrol emits its own footsteps exactly on footfall.
+		if game.state.get("campaign_mode",false) and preload("res://scripts/campaign/night_uniform.gd").DYES.has(m.kind): continue
 		var id="monster_"+str(m.serial); live.append(id)
 		if moved(id,m.pos,.82 if m.kind=="brute" else .66) and m.mode not in ["kill","attack","windup","stun"]:
 			spatial("step_heavy" if m.kind=="brute" else "step_scrape",m.pos,-15 if m.kind=="brute" else -21)
@@ -324,7 +329,7 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
-	if key in ["door","locker_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_"):
+	if key in ["door","locker_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_"):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 
 static func chapter_music(view: Dictionary) -> Dictionary:

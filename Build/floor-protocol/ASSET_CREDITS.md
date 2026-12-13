@@ -272,3 +272,7 @@ The giant head is extracted and sculpted from the previously imported `Character
 ## Main-menu horror audio (2026-10-02)
 
 **Horror SFX Volume 1 - Free Pack — ObsydianX**, source https://obsydianx.itch.io/ , licensed under [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). Copied from the user's indexed `Library/SoundFX/(OGG)_Horror_SFX_Volume_1_-_Free_Pack/`: `horror_01_drone_01.ogg`, `horror_01_stinger_synth_1_glitch_01.ogg`, `horror_01_stinger_drum_1_glitch_01.ogg`, `horror_01_stinger_drum_1_01.ogg` and `horror_01_stinger_violin_glitch_01.ogg`. Original audio bytes are unchanged; runtime gain, looping, footstep pitch variation and spatial attenuation are applied. Source paths and SHA-256 are recorded in `assets/audio/menu_horror/SOURCE.json`. The author's README/license is retained beside the audio and copied to `licenses/Horror-SFX-ObsydianX-CC-BY-4.0.txt`; Library originals are unchanged.
+
+## 07 号夜班与检修灯（2026-12-14）
+
+设施区的夜班服、面罩、听筒、票根和工牌由本项目建模，布面复用住宅的 Fabric028 贴图。四段预警音 assets/audio/porter_*.wav 由 dev/generate_porter_audio.py 用波形与滤波噪声合成，无外部录音。检修灯沿用本地 Exploration 包的 Flashlight.fbx（assets/library/manifest.json），加装本项目制作的护圈、握片、滑动开关和灯尾指示盘。

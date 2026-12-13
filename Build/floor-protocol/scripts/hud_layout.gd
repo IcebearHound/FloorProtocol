@@ -8,6 +8,7 @@ const AMBER=Color("e3c6a6")
 const RED=Color("f07b62")
 
 static func draw(h):
+	h.pursuit_key=""
 	var g=h.game
 	var p=g.local_player
 	if not is_instance_valid(p): return

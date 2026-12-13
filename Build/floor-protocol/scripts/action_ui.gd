@@ -226,6 +226,13 @@ static func keycap(key: String) -> Control:
 static func cue(id: StringName,key: String="",label: String="",value: String="") -> Dictionary:
 	return {"id":id,"key":key,"label":label if not label.is_empty() else name_for(id),"value":value}
 
+# Keys and glyphs share a single short scrim over pale walls and the torch.
+# The anchor spans almost half the screen; draw only behind occupied width.
+static func _footer_backing(row: HBoxContainer):
+	var width=row.get_combined_minimum_size().x
+	if width<=0: return
+	row.draw_rect(Rect2(row.size.x-width-8,-3,width+16,row.size.y+6),Color("0e1115c9"))
+
 static func draw_footer(footer: Label,cues: Array):
 	# Keep the existing Label and readback text interface for callers, but only
 	# the icon/keys/value row is drawn. Child row never participates in gameplay input.
@@ -235,6 +242,7 @@ static func draw_footer(footer: Label,cues: Array):
 	if row==null:
 		row=HBoxContainer.new()
 		row.name="ActionHints"
+		row.draw.connect(_footer_backing.bind(row))
 		row.alignment=BoxContainer.ALIGNMENT_END
 		row.add_theme_constant_override("separation",14)
 		row.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -253,4 +261,5 @@ static func draw_footer(footer: Label,cues: Array):
 			Registry.type(label,Registry.BODY,15,KEY_COLOR)
 			part.add_child(label)
 		row.add_child(part)
+	row.queue_redraw()
 

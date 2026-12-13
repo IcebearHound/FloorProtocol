@@ -3,9 +3,8 @@ extends RefCounted
 # Equipment retains its own depth buffer, action motion and lighting.
 # Reuse the local avatar's actual right arm where we have a stable grasp.
 const Props=preload("res://scripts/held_prop_factory.gd")
-# Initial 25 cm presentation size; final on-screen size awaits pixel review.
-const LIGHT_SCALE=1.25
-const LIGHT_POSITION=Vector3(.30,-.255,-.54)
+# Keep the tail indicator above the action rail, including at a jog.
+const LIGHT_POSITION=Vector3(.265,-.194,-.494)
 var player: Node3D
 var viewport: SubViewport
 var stage: Node3D
@@ -152,7 +151,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 	var counter=clampf((float(player.get_meta("counterstrike_until",0))-Time.get_ticks_msec())/380.0,0,1)
 	lower+=Vector3(-.14,.04,-.20)*sin(counter*PI)
 	var light_at=LIGHT_POSITION+shift+lower+Vector3(0,-.025,.01)*(1.0 if running else 0.0)
-	player.held_light.transform=Props.at_grip(player.held_light,Basis.looking_at(Vector3(0,0,-7)-light_at).scaled(Vector3.ONE*LIGHT_SCALE),light_at)
+	player.held_light.transform=Props.at_grip(player.held_light,Basis.looking_at(Vector3(0,0,-7)-light_at),light_at)
 	player.held_light.visible=player.held_item.shows("flashlight") and not bag.bag_open
 	player.held_detector.transform=Transform3D(Basis(Vector3.RIGHT,1.15)*Basis(Vector3.UP,PI),Vector3(-.22,-.22,-.49)+shift+lower)
 	player.held_detector.visible=player.held_item.shows("detector") and not player.monitor and not bag.bag_open
@@ -231,6 +230,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 	var hit=player.get_world_3d().direct_space_state.intersect_ray(query); light_obstructed=not hit.is_empty()
 	if light_obstructed: player.lamp.global_position=hit.position+hit.normal*.025
 	player.lamp.visible=player.effective_flashlight()
+	if player.held_light.visible: preload("res://scripts/campaign/inspection_light.gd").indicate(player.held_light,player.lamp.visible)
 	fill.light_energy=lerpf(fill.light_energy,1.1 if player.flashlight else .45,blend)
 
 # Called only after the final skeleton modifier publishes the held prop.
@@ -303,7 +303,13 @@ func bind_sleeve(equipment):
 	for info in sleeve_parts:
 		var mesh=info.source.get_ref()
 		var part=info.part
-		part.visible=is_instance_valid(mesh) and mesh.is_visible_in_tree()
+		# The facility hides the local avatar, not the sleeve in this viewport.
+		# Keep outfit choices below the avatar root (e.g. hidden jackets).
+		part.visible=is_instance_valid(mesh)
+		var layer=mesh
+		while part.visible and layer!=equipment.actor:
+			if layer is Node3D: part.visible=layer.visible
+			layer=layer.get_parent()
 		if not part.visible: continue
 		part.global_transform=(change*mesh.global_transform).translated(anchor_delta)
 		for i in info.slots.size():

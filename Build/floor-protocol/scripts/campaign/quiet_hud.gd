@@ -113,7 +113,9 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	var power=inv.c.phone_power
 	var free_hint=inv.c.prompt.text.is_empty() and not inv.c.game.ui_block
 	if held=="flashlight":
-		if free_hint:
+		if not inv.c.active and inv.c.game.hud.pursuit_key=="F":
+			context=Action.cue(&"")
+		elif free_hint:
 			var switch_text="关手电" if player.flashlight else "开手电"
 			context=Action.cue(&"light_toggle","F","F "+switch_text,switch_text)
 		else: context=Action.cue(&"held","","手电筒","手电筒")
@@ -124,6 +126,8 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	elif inv.quick[inv.selected].is_empty():
 		context = Action.cue(&"empty_hand") if held == "none" and expanded else Action.cue(&"")
 	if held=="none" and not expanded and free_hint and context.label.is_empty() and inv.cached_contents.get("flashlight",0)>0 and player.free_for_torch():
+		context=Action.cue(&"light_toggle","F","F 取出并打开手电","取手电")
+	if held=="phone" and not expanded and not has_banner and player.pocket_for_torch():
 		context=Action.cue(&"light_toggle","F","F 取出并打开手电","取手电")
 	var phone := "Tab 查看通知" if has_banner else "Tab 打开手机"
 	var phone_hint=Action.cue(&"phone_notifications" if has_banner else &"phone","Tab",phone,"通知" if has_banner else "手机")

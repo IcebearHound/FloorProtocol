@@ -237,6 +237,8 @@ func update_avatar_shadows():
 func update_action_presentation(delta: float):
 	if game.phase!="playing": return
 	if not is_instance_valid(equipment): build_equipment()
+	if is_instance_valid(equipment) and held_item.current=="flashlight":
+		preload("res://scripts/campaign/inspection_light.gd").indicate(equipment.items.flashlight,effective_flashlight())
 	var elapsed=game.state.get("elapsed",0)
 	if death_until>elapsed or captured: return
 	if inventory.serial!=presented_action:
@@ -295,6 +297,14 @@ func free_for_torch() -> bool:
 	if inventory.busy(self) and inventory.action!="equip": return false
 	return held_item.desired(self)=="none" and not carrying_cargo()
 
+# The closed phone remains in hand after leaving a facility route or call.
+# F can pocket that phone only; other equipment still needs a deliberate swap.
+func pocket_for_torch() -> bool:
+	if not local or inventory.equipped!="phone" or not can_pivot(): return false
+	if traversing or revive_target!=0 or not hold_key.is_empty() or carrying_cargo(): return false
+	if inventory.busy(self) and inventory.action!="equip": return false
+	return held_item.desired(self)=="phone" and inventory.available("flashlight",self)
+
 func toggle_flashlight():
 	if downed or revive_target!=0: return
 	var c=game.campaign
@@ -304,8 +314,12 @@ func toggle_flashlight():
 	if inventory.amount("flashlight",self)<=0:
 		if local: game.hud.notify("背包里没有手电筒。可到便利店购买。",3)
 		return
-	# Only draw into truly empty hands. The existing equip request checks
-	# ownership on the host; the lens stays dark until the raise completes.
+	# Always use the real equip request; the lens stays dark until the
+	# physical raise completes and the host has accepted ownership.
+	if pocket_for_torch():
+		c.campaign_inventory.equip("flashlight")
+		flashlight=true
+		return
 	if free_for_torch():
 		if is_instance_valid(c) and c.active: c.campaign_inventory.equip("flashlight")
 		else: game.request_action("inventory_equip","flashlight")

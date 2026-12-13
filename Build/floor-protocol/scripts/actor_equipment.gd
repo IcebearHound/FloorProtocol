@@ -318,7 +318,9 @@ func orient_grip(side: String,frame_override: Variant=null):
 	var fingers=actor.global_basis*Vector3.BACK
 	# A flashlight is held along the forearm while fingers wrap across its
 	# barrel. The generic prop frame points the digits along the barrel.
-	if current_item in ["flashlight","repair_stock","dirty_sheet","cloth","portable_power"]: fingers=actor.global_basis*Vector3.LEFT
+	if current_item in ["repair_stock","dirty_sheet","cloth","portable_power"]: fingers=actor.global_basis*Vector3.LEFT
+	# Right wrist outside the grip, fingertips curling towards the centre.
+	if current_item=="flashlight": fingers=actor.global_basis*Vector3.RIGHT
 	if current_item=="water": normal=actor.global_basis*Vector3.RIGHT
 	if current_item=="phone":
 		normal=player.global_basis*Vector3(0,0,-1 if sharing_phone() else 1)
@@ -536,6 +538,8 @@ func flashlight_skin_contact() -> Dictionary:
 	var hand=primary.global_transform*rig.get_bone_global_pose(chains.right.hand)
 	var frame=hand.basis.orthonormalized()*palms.right.frame
 	var basis=Basis(frame.y,frame.x,-frame.z)
+	# The thumb now points down the lamp, not back towards its cap.
+	if current_item=="flashlight": basis=Basis(-frame.y,frame.x,frame.z)
 	var inverse=basis.inverse(); var locals=PackedVector3Array(); var box=AABB()
 	for point in points:
 		var local=inverse*(point-hand.origin); locals.append(local)
