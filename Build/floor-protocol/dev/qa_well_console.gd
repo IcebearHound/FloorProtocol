@@ -1,0 +1,112 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## Both ends of the service line, continuing from the real inspection save.
+func tap(code):
+	key(code); key(code,false)
+
+func route():
+	await fifth_day_well_route()
+
+func aim(target: Node3D):
+	await super.aim(target)
+	if target==c.targets.five_well_toolbox:
+		check(c.aim()=="five_well_toolbox" and c.five_day.hint(c.aim()).begins_with("[ E ]"),"marked case is still a real pickup under the reticle")
+		await capture_endpoint("case")
+
+func physical(task_id: String,move_to_station: bool=true) -> bool:
+	if task_id=="cage":
+		check(not c.item_intro.shown.has("well_toolbox") and not game.ui_block,"the guide case went straight to inventory")
+		check(c.five_day.underground.lift.hint().contains("[ E ]"),"closed cage offers the actual takeover key")
+		await capture_endpoint("cage")
+	if task_id=="rubbing":
+		check(c.aim()!="five_well_rubbing","wheel no longer advertises the adjacent paper")
+		await step(27)
+		var paper=c.five_day.underground.repair.paper
+		await aim(c.targets.five_well_rubbing)
+		if not check(paper.is_visible_in_tree() and paper.global_position.distance_to(c.targets.five_well_rubbing.global_position)<.035,"actual printed ticket sits at the pickup ray in the lower bank"): return false
+		check(not c.five_day.physical_sources.has("D5-03/rubbing/plate_rubbing"),"no blank handheld proxy over the stamped section")
+		await capture_endpoint("impression")
+	if not await super.physical(task_id,move_to_station): return false
+	if task_id=="plate" and OS.get_environment("FLOOR_PROTOCOL_TRY_SPARE")=="1":
+		if not await try_spare(): return false
+	if task_id in ["mark","module","plate","crank","rubbing"]:
+		await capture_endpoint(task_id)
+	return true
+
+func lift_drive(label: String,code: int,height: float) -> bool:
+	var u=c.five_day.underground
+	var gauge=u.well.depth
+	if code==KEY_F:
+		key(code,true,true); await step(158)
+		key(code,false,true); await step(26)
+		var stopped=u.lift.state().height
+		await step(32)
+		if not check(absf(stopped-u.lift.state().height)<.01 and absf(gauge.needle.position.y)<.145,"let go halfway: both cabin and gauge stop between landings"): return false
+		await capture_endpoint("shaft")
+	if not await super.lift_drive(label,code,height): return false
+	return check(absf(gauge.needle.position.y-(-.163 if code==KEY_F else .163))<.002,"depth needle reaches actual landing")
+
+func try_spare() -> bool:
+	var r=c.five_day.underground.repair
+	check(c.aim() not in r.slots,"looking at the ID plate does not pick a nearby module")
+	var index=r.expected(c.public)%3
+	var key_name=r.slots[index]
+	var tray=c.targets[key_name]
+	if not await walk("different BP on the physical shelf",tray.get_parent().to_global(tray.get_meta("approach"))): return false
+	await aim(tray)
+	if not check(c.aim()==key_name,"aim selects the other physical BP"): return false
+	tap(KEY_E)
+	for i in 310:
+		await step()
+		if r.pickup_attached and Time.get_ticks_msec()-r.pickup_lift_started>=int(r.PICKUP_LIFT_MSEC): break
+	if not check(p.inventory.equipped=="well_bypass" and r.pickup_attached and int(r.state().selected)==index+1 and not game.ui_block,"wrong BP is held, never auto-substituted"): return false
+	check(c.goal_text().contains("拿错了") and not r.guard("module",1).is_empty() and not r.state().inserted,"incorrect module keeps socket empty and points back to plate")
+	check(not c.item_intro.shown.has("well_bypass"),"pickup doesn't trigger a modal inventory receipt")
+	await capture_endpoint("wrong")
+	return true
+
+func operate_yard(u) -> bool:
+	var face=u.watch.face
+	if not check(is_instance_valid(face) and not face.online and not u.watch.feed.texture and face.caption.text.contains("离线"),"no image at unpowered home station"): return false
+	check(c.field_panel.keys.size()==4 and face.buttons[1].disabled and face.buttons[3].disabled,"silent speaker and stowed box show their actual stops")
+	await capture_endpoint("yard")
+	if not await opening_click(face.buttons[0],"start the exterior speaker"): return false
+	await step(5)
+	if not check(face.ringing and face.buttons[0].disabled and u.aid.sound.playing,"speaker state and spatial source match pressed rocker"): return false
+	tap(KEY_2); await step()
+	if not check(not u.aid.state().alarm_on,"key 2 immediately turns off the shared output"): return false
+	# In accelerated runs the mixer runs on a different clock from physics.
+	for i in 32:
+		if not face.ringing and not u.aid.sound.playing: break
+		await process_frame
+	if not check(not face.ringing and not u.aid.sound.playing,"both the speaker and the panel fall silent"): return false
+	tap(KEY_3); await step(90)
+	if not check(face.mode=="outbound" and face.carriage>.03 and not face.buttons[3].disabled,"carriage advances with the physical box"): return false
+	var travel=face.carriage
+	if not await opening_click(face.buttons[3],"recall mid-run"): return false
+	await step(27)
+	check(face.mode=="returning" and face.carriage<travel,"the same box reverses")
+	tap(KEY_1); tap(KEY_3); await step(130)
+	await capture_endpoint("sending")
+	return check(face.ringing and face.mode=="outbound" and face.carriage>travel and not u.watch.feed.texture,"speaker and guide work independently of the camera")
+
+func check_well_mouth(u) -> bool:
+	var watch=u.watch
+	var face=watch.face
+	if not check(is_instance_valid(face) and face.online and not face.feed.texture and face.latched,"powered but no instant picture; mechanical lock is current"): return false
+	check(face.mode=="taken" and face.buttons[2].disabled and face.buttons[3].disabled,"box in pack cannot move on the guide")
+	await step(50)
+	check(watch.displayed_at<0 and not watch.feed.texture,"no early signal")
+	for i in 220:
+		if not watch.frames.is_empty(): break
+		await step()
+	if not check(not watch.frames.is_empty(),"camera captures real optical samples"): return false
+	var frame=watch.frames[0]
+	for i in 210:
+		if watch.displayed_at>=frame.time: break
+		await step()
+	if not check(watch.feed.texture==frame.texture and face.silhouette==frame.seen and face.age>=2.,"exposure and sighting travel together through delay buffer"): return false
+	await capture_endpoint("monitor")
+	if not face.ringing: tap(KEY_1)
+	await step(5*60)
+	await capture_endpoint("return")
+	return check(face.ringing and watch.displayed_at>frame.time and watch.feed.texture!=frame.texture,"optics advance while the shared alarm draws power")

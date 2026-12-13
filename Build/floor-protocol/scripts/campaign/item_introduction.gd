@@ -127,7 +127,7 @@ func first_primary(rows: Array) -> String:
 		if shown.has(key): continue
 		var player=c.game.local_player
 		if is_instance_valid(player) and player.inventory.equipped==key: continue
-		if rows.any(func(row):return str(row.key)==key and not row.get("facility",false)) and can_take(key): return key
+		if rows.any(func(row):return str(row.key)==key and not row.get("facility",false) and not row.get("stowed",false)) and can_take(key): return key
 	return ""
 
 func can_take(key: String) -> bool:
@@ -425,7 +425,7 @@ func build():
 	actions.add_child(equip); actions.add_child(close)
 	receipt_dismiss=close
 	select_item(selected_key if not selected_key.is_empty() else str(rows[0].key))
-	close.grab_focus.call_deferred()
+	focus_receipt.call_deferred(close)
 	var scroll=c.panel_body.get_parent() as ScrollContainer
 	scroll.set_deferred("scroll_vertical",0)
 	# The caption continues to belong to the original textbox; keep the
@@ -433,6 +433,10 @@ func build():
 	layout_receipt(close)
 	close.item_rect_changed.connect(layout_receipt.bind(close),CONNECT_DEFERRED)
 	if visible_caption_id()>0: c.actions.layout_receipt_caption()
+
+func focus_receipt(dismiss: Button):
+	if is_instance_valid(dismiss) and dismiss.is_visible_in_tree() and not dismiss.is_queued_for_deletion() and c.modal_key=="item_intro":
+		dismiss.grab_focus()
 
 func layout_receipt(dismiss: Button):
 	if not is_instance_valid(c) or c.is_queued_for_deletion() or not is_instance_valid(dismiss) or dismiss.is_queued_for_deletion() or c.modal_key!="item_intro" or not dismiss.is_visible_in_tree(): return

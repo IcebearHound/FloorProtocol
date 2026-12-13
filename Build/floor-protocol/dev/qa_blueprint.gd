@@ -26,6 +26,7 @@ func test_drawer() -> bool:
 	tap(KEY_F); await step(101)
 	await aim(u.archive.get_node("FolderFront"))
 	if not check(c.aim()==u.CABINET and u.drawer_ready(),"ordinary F reopens, reticle finds folder on moving tray"): return false
+	check(not c.five_day.physical_sources.has("D5-02/folder/blueprint"),"no unmoving duplicate on the shelf")
 	await capture_endpoint("folder")
 	tap(KEY_E); await step(14)
 	check(u.fittings.folder_sound.playing,"paper foley at cabinet")

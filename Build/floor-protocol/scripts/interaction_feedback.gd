@@ -47,12 +47,8 @@ static func campaign(c,key: String) -> Dictionary:
 			data.key="E / Q"; data.pressure=float(f.pressure); data.tip="按住 E 拉扶 · 按住 Q 用垫片撑握（材料 ×1）"
 			data.seconds=0
 			return data
-	var lift=world.get("well_lift",{})
-	if not lift.is_empty() and lift.get("riding",false) and int(lift.get("owner",0))==id:
-		var down=Input.is_physical_key_pressed(KEY_F); var up=Input.is_physical_key_pressed(KEY_C); var geometry=w.underground.lift.geometry
-		var span=maxf(.001,geometry.CENTER.y-geometry.BOTTOM); var progress=clampf((geometry.CENTER.y-float(lift.height))/span,0,1)
-		var data=hold("well_lift","手动检修舱 · "+("上行" if up else "下行"),span/1.2,(1-progress if up else progress)*span/1.2,down or up,"lift")
-		data.key="C" if up else "F"; data.tip="按住 F 下行 · 按住 C 上行 · 松键即停，可中途返回"; return data
+	# In the manual cage the physical gauge shows height. The ordinary
+	# traversal prompt owns direction, stops and the door release.
 	if p.traversing: return {}
 	if key=="five_lower_stock" and w.preparation.reserve.packing.active(): return w.preparation.reserve.packing.feedback()
 	if f.event=="D5-06" and key in w.hatch_struggle.edges:
@@ -86,6 +82,8 @@ static func campaign(c,key: String) -> Dictionary:
 	var owns_hold=not held.is_empty() and int(held.get("actor",0))==id and not held.get("released",false)
 	var data=hold(str(task.id),str(task.title),float(task.get("seconds",1)),progress,accepted and owns_hold,"five_day")
 	data.event=str(f.event)
+	if f.event=="D5-03" and task.id in ["module","crank"]:
+		data.title="压入模块" if task.id=="module" else "摇紧红轮"
 	if f.event=="D2-03" and task.id in ["cart","isolate"]:
 		w.fuel.travel_feedback(data,p)
 	if fitting:

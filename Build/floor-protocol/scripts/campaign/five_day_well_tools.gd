@@ -15,7 +15,7 @@ var c
 var body: AnimatableBody3D
 var shape: BoxShape3D
 var guide: Node3D
-var caption: Label3D
+var badge: StandardMaterial3D
 func setup(world):
 	_world=weakref(world); c=w.c
 	body=AnimatableBody3D.new(); body.name="GuidedToolbox"; body.sync_to_physics=false; body.collision_layer=1; body.collision_mask=0; w.root.add_child(body)
@@ -30,16 +30,20 @@ func setup(world):
 	var cable=preload("res://scripts/asset_library.gd").new().instantiate("wing/Prop_Cable_3"); w.root.add_child(cable)
 	w.underground.well.fitted(cable,guide,Vector3(.025,.025,START.distance_to(END)),Vector3(-.0125,-.0125,0)); cable.free()
 	var carrier=w.Assets.instantiate("guide_carriage"); body.add_child(carrier)
-	caption=Label3D.new(); body.add_child(caption); caption.position=Vector3(0,.4,0); caption.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); caption.font_size=22; caption.pixel_size=.0025; caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	# Mark the two actual ends of the moving case. The interaction legend
+	# belongs at the reticle, not on a billboard visible from the house.
+	var hardware=preload("res://scripts/campaign/field_hardware.gd").new()
+	body.add_child(hardware)
+	for yaw in [0.,PI]:
+		var end=hardware.mount(hardware,Vector3.ZERO,yaw)
+		var plate=hardware.plate(end,Vector3(0,.005,.286),Vector3(.227,.079,.005),hardware.GOLD)
+		if badge==null: badge=hardware.lit(plate,hardware.GOLD)
+		else: plate.material_override=badge
+		hardware.print_on(end,Vector3(0,.005,.29),"检 修",.041,hardware.INK)
 func state() -> Dictionary: return c.model.data.five_day.world.get("well_tools",{})
 func initialize():
 	var f=c.model.data.five_day
 	if f.event in ["D4-02","D5-01","D5-02","D5-03"] and state().is_empty(): f.world.well_tools={"progress":0.0,"mode":"ready","holder":0,"token":"","blocked":false}
-func controls():
-	var row=HBoxContainer.new(); c.panel_body.add_child(row)
-	for action in ["send","recall"]:
-		var verb="放行侧院预置工具箱" if action=="send" else "回收工具箱"
-		c.field_panel.verb(c,verb,"five_well_tools",c.request.bind("five_well_tools",action,""),row)
 func request(id: int,action: String):
 	var p=c.game.players.get(id); var f=c.model.data.five_day; var s=state()
 	if f.event not in ["D5-03","D5-04"] or s.is_empty() or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
@@ -47,7 +51,6 @@ func request(id: int,action: String):
 		if s.mode in ["taken","stored"] or str(c.member_tokens.get(id,"")).is_empty() or not c.Reach.accessible(p,c.targets[KEY],2.2): return
 		if not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets[KEY],2.2): return
 		s.mode="taken"; s.holder=id; s.token=c.member_tokens.get(id,""); s.blocked=false; f.items.well_tools=true
-		c.send_message(id,"已收起侧院工具箱。工具随队保管，可用于随后卫生间整备。")
 	elif action in ["send","recall"]:
 		if not w.underground.watch.permitted(c.model.data,p) or s.mode in ["taken","stored"]: return
 		s.mode="outbound" if action=="send" else "returning"; s.blocked=false
@@ -83,9 +86,12 @@ func visuals():
 	body.visible=installed and s.get("mode","")!="taken" and not evacuated; guide.visible=installed
 	body.collision_layer=1 if body.visible else 0; c.targets[KEY].collision_layer=4 if body.visible and s.get("mode","")!="stored" and f.event in ["D5-03","D5-04"] else 0
 	body.position=STORED if s.get("mode","")=="stored" else START.lerp(END,float(s.get("progress",0)))
-	caption.visible=body.visible and s.get("mode","") not in ["stored","taken"]
-	caption.text="工具箱 · "+("导索受阻，请让开路线" if s.get("blocked",false) else {"ready":"侧院待放行 · E 收起","outbound":"沿导索送往井口","returning":"正在回收","at_well":"已到井口 · E 收起","stored":"已存放 · 在储备处取回"}.get(str(s.get("mode","")),"已收起"))
-func restore(): body=null; shape=null; guide=null; caption=null
+	if body.visible:
+		var jam=s.get("blocked",false)
+		badge.albedo_color=Color("ff875f") if jam else Color("ffbd41")
+		badge.emission=badge.albedo_color
+		badge.emission_energy_multiplier=.6 if jam else .26
+func restore(): body=null; shape=null; guide=null; badge=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or s.get("mode") not in ["ready","outbound","at_well","taken","returning","stored","evacuated"] or not s.get("blocked") is bool or not s.get("token") is String: return false
 	for field in ["progress","holder"]:

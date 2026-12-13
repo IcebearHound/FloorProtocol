@@ -390,6 +390,7 @@ func charge_blocker_hint(task: Dictionary) -> String:
 	return "身上没有便携电源 · 先取回电源再充电"
 
 func _interaction_hint(key: String) -> String:
+	if key in [underground.lift.CONTROL,underground.lift.DOOR] and c.public.five_day.event=="D5-03": return underground.lift.hint()
 	var survey=underground.field_hint(key)
 	if not survey.is_empty(): return survey
 	if key=="five_lower_stock": return preparation.reserve.hint()
@@ -450,6 +451,13 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if path=="D5-03/module":
+			var part=c.public.five_day.world.well_repair.selected
+			if part==0: return "先从架上拿一块模块"
+			if c.game.local_player.inventory.equipped!="well_bypass": return "[ E ] 拿出模块"
+			return "[ 按住 E ] 插入 BP-"+str(int(part))
+		if path=="D5-03/rubbing": return "[ E ] 收起拓印"
+		if path=="D5-03/crank": return "[ 按住 E ] 摇紧"
 		if path=="D3-04/survivor": return "[ E ] 扶她起来"
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
@@ -489,11 +497,13 @@ func _interaction_hint(key: String) -> String:
 	if key=="spiderbot": lines.append("[ R ] 接入机器狗实景遥控")
 	if key=="television" and c.public.five_day.world.has("broadcast"): lines.append("[ F ] 电视回放")
 	if key=="five_siege_window" and c.public.five_day.world.has("siege"): lines.append("[ F ] 从封板缝隙观察街面")
-	if key in underground.repair.slots: lines.append("[ E ] 取起此旁路模块 · 对照原图及铭牌")
-	if key==underground.tools_line.KEY: lines.append("[ E ] 收起工具箱 · 随队保管")
+	if key in underground.repair.slots:
+		var n=underground.repair.slots.find(key)+1
+		if underground.repair.pickup_attached and n==underground.repair.shown_module: return ""
+		return "[ E ] 取出 BP-"+str(n)
+	if key==underground.tools_line.KEY: return "[ E ] 收起工具箱 · 导索卡住了" if c.public.five_day.world.get("well_tools",{}).get("blocked",false) else "[ E ] 收起工具箱"
 	if key==underground.brace.KEY: lines.append("[ E ] 取备用横杆 · 可选预加固")
-	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": lines.append("[ F ] 查看井口延时影像 · 至少延迟 2 秒")
-	if key in [underground.lift.CONTROL,underground.lift.DOOR]: lines.append(underground.lift.hint())
+	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": return "[ F ] 井口监视台" if underground.watch.online() else "[ F ] 外放和工具箱"
 	if key=="five_router" and interaction.primary(key).is_empty():
 		var repairing_connector=c.public.five_day.event=="D1-01" and c.public.five_day.world.get("repair_tool",{}).get("mode","")=="repairing"
 		if repairing_connector:
@@ -574,8 +584,8 @@ func input(event: InputEvent) -> bool:
 		var item_task=interaction.primary(aimed)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
-		if code==KEY_E and item_path in ["D2-03/charge","D3-01/place"]:
-			var part="portable_power" if item_path=="D2-03/charge" else "cloth"
+		if code==KEY_E and item_path in ["D2-03/charge","D3-01/place","D5-03/module"]:
+			var part=physical.REQUIRED[item_path]
 			var p=c.game.local_player
 			if p.inventory.equipped!=part and int(physical.owned(c.public,p.peer_id).get(part,0))>0:
 				c.request("equip_item",part); return true
@@ -902,7 +912,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if event=="D5-07" and task=="light": response.text="操作面已照亮。"
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event=="D5-02" or event=="D3-05" and task!="weakness" and task!="release":
+	if event in ["D5-02","D5-03"] or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"

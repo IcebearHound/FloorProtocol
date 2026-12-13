@@ -2464,6 +2464,16 @@ func lift_drive(label: String,code: int,height: float) -> bool:
 	key(code,false,true); await step(3)
 	return check(absf(c.five_day.underground.lift.state().height-height)<.01 and absf(p.position.y-height-c.ORIGIN.y)<.05,"actual held manual lift drive: "+label)
 
+func operate_yard(u) -> bool:
+	if not u.aid.state().alarm_on and not await actual_button("启动服务侧外放"): return false
+	if u.tools_line.state().mode in ["ready","returning"] and not await actual_button("放行侧院预置工具箱"): return false
+	return check(u.aid.state().alarm_on and u.tools_line.state().mode in ["outbound","at_well","taken","stored"],"yard alarm is sounding and tools have been dispatched")
+
+func check_well_mouth(u) -> bool:
+	if not u.aid.state().alarm_on and not await actual_button("启动服务侧外放"): return false
+	await step(5*60)
+	return true
+
 func fifth_day_well_route():
 	var u=c.five_day.underground; var geo=u.well; var lift=u.lift
 	if not c.public.five_day.done.has("cage"):
@@ -2486,8 +2496,7 @@ func fifth_day_well_route():
 		if not await walk("indoor service-side observation terminal",point("bypass_indicator")): return
 		await aim(c.targets.five_bypass_indicator); key(KEY_F); key(KEY_F,false); await step(3)
 		if not check(c.modal_key==u.watch.PANEL,"normal F opens actual well-mouth observation terminal"): return
-		if not await actual_button("启动服务侧外放"): return
-		if not await actual_button("放行侧院预置工具箱"): return
+		if not await operate_yard(u): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		var entry=point("home_door")
 		for at in [entry+Vector3(0,0,-1.3),entry,entry+Vector3(0,0,1.6)]:
@@ -2500,7 +2509,7 @@ func fifth_day_well_route():
 		if u.tools_line.state().get("mode","") not in ["taken","stored"]:
 			if not await walk("near side of actual delivered toolbox",c.ORIGIN+geo.CENTER+Vector3(0,0,2.1)): return
 			await aim(c.targets[u.tools_line.KEY]); key(KEY_E); key(KEY_E,false); await step(3)
-			if not check(c.public.five_day.items.get("well_tools",false),"normal E clears the actual delivered toolbox from narrow cage approach"): return
+			if not check(c.public.five_day.items.get("well_tools",false) and not game.ui_block and c.modal_key!="item_intro","normal E stows delivered toolbox without arresting movement in narrow lane"): return
 		if not await walk("actual external maintenance cage landing",c.ORIGIN+geo.CENTER+Vector3(0,0,1.2)): return
 		if absf(lift.state().height-geo.CENTER.y)>.015:
 			await aim(c.targets[lift.CALL])
@@ -2531,13 +2540,13 @@ func fifth_day_well_route():
 				if not await walk("matching BP module tray",target.get_parent().to_global(target.get_meta("approach",target.position))): return
 				await aim(target)
 				if not check(c.aim()==u.repair.slots[index],"normal ray selects blueprint-matched physical module"): return
-				if not check(c.five_day.hint(c.aim()).contains("[ E ] 取起此旁路模块"),"actual module prompt agrees with original E pickup input"): return
+				if not check(c.five_day.hint(c.aim()).contains("[ E ] 取出 BP-"+str(index+1)),"actual module prompt agrees with original E pickup input"): return
 				await capture_endpoint("well-module-pickup-prompt")
 				key(KEY_E); key(KEY_E,false); await step(3)
 				if u.repair.state().selected!=index+1:
 					print("WELL_SELECT_DIAGNOSTIC operator=",u.repair.operator(1)," context=",c.five_day.request_context(1,u.repair.slots[index])," physical_aimed=",preload("res://scripts/campaign/physical_items.gd").aimed(p,target,2.4)," camera_offset=",p.camera.global_position-p.global_position," pitch=",p.pitch," notice=",c.notice.text)
 				if not check(u.repair.state().selected==index+1,"normal E takes matched physical BP module"): return
-				if not await take_out_owned("well_bypass"): return
+				if not check(p.inventory.equipped=="well_bypass" and not game.ui_block,"reaching the tray equips one real module without an acquisition dialog"): return
 			# Remain facing the supported object until the actual final Skin palm
 			# touches it and the ordinary pickup lift finishes. Selected custody
 			# alone does not mean that the physical object has left its rack.
@@ -2552,8 +2561,7 @@ func fifth_day_well_route():
 		if task=="module": await capture_endpoint("well-module-seated")
 	if not await walk("lower well-mouth optical observation terminal",c.targets[u.watch.TARGET].get_parent().to_global(c.targets[u.watch.TARGET].get_meta("approach"))): return
 	await aim(c.targets[u.watch.TARGET]); key(KEY_F); key(KEY_F,false); await step(3)
-	if not await actual_button("启动服务侧外放"): return
-	await step(5*60)
+	if not await check_well_mouth(u): return
 	if not check(is_instance_valid(u.watch.feed) and u.watch.feed.texture!=null and float(c.public.total_time)-u.watch.displayed_at>=2,"actual lower terminal shows at least two-second-delayed optical well mouth"): return
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if not await walk("return from workbench to lower landing",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z+1.15)): return

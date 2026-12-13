@@ -13,6 +13,7 @@ var c
 var props: Node3D
 var plate: Label3D
 var status: StatusPanel
+var fittings: Node3D
 var lever: Node3D
 var wheel: Node3D
 var paper: Node3D
@@ -70,10 +71,14 @@ func setup(world):
 	asset("haunted/lever",Vector3(.04,.24,.04),Vector3(-.02,-.12,-.02),PI/2,lever)
 	wheel=Node3D.new(); props.add_child(wheel); wheel.position=BENCH+Vector3(.67,1.02,-.39)
 	asset("urban/valve_red_with_handle",Vector3(.28,.28,.07),Vector3(-.14,-.14,-.035),PI/2,wheel)
-	# Keep the original rubbing sheet on uncovered tabletop beside the tray.
-	# It must not be hidden underneath the newly supported module rack.
-	paper=asset("office/paper_single_sheet",Vector3(.30,.004,.21),BENCH+Vector3(-.10,.832,-.25))
-	paper_text=label("",BENCH+Vector3(.05,.840,-.13),.0013); paper_text.rotation=Vector3(-PI/2,0,0)
+	# Feed the original rubbing from the face of the housing; it must
+	# not wind up behind the witness gauge or below the tray.
+	paper=Node3D.new(); props.add_child(paper); paper.name="SectionImpression"
+	paper.position=BENCH+Vector3(.397,1.052,-.292)
+	paper.rotation.y=PI
+	paper_text=label("",Vector3(0,0,.007),.0017)
+	paper_text.reparent(paper,false); paper_text.rotation=Vector3.ZERO
+	paper_text.outline_size=0; paper_text.modulate=Color("1e272b")
 	# The plate scene's origin is its lower edge. Face the real lettering
 	# towards the operator instead of drawing a second label through the steel.
 	var plaque=w.Assets.instantiate("maintenance_plate")
@@ -85,7 +90,9 @@ func setup(world):
 	plate.font_size=36; plate.pixel_size=.00094; plate.outline_size=3
 	plate.modulate=Color("fff5da"); plate.outline_modulate=Color("2a2a2a")
 	status=StatusPanel.new(); status.install(props,BENCH)
-	var at={"well_plate":Vector3(-.52,1.5,-.22),"well_module":Vector3(.40,1.28,-.32),"well_mark":Vector3(.05,1.22,-.36),"well_crank":Vector3(.67,1.02,-.44),"well_rubbing":Vector3(.05,.86,-.13)}
+	fittings=preload("res://scripts/campaign/well_fittings.gd").new()
+	props.add_child(fittings); fittings.build(self)
+	var at={"well_plate":Vector3(-.52,1.5,-.22),"well_module":Vector3(.40,1.28,-.32),"well_mark":Vector3(.05,1.22,-.36),"well_crank":Vector3(.67,1.02,-.44),"well_rubbing":Vector3(.397,1.052,-.31)}
 	for station in BINDINGS:
 		# Front edge -.325 + capsule radius .27 + .025 clearance = -.62.
 		# The right shoulder is offset toward -X when facing this workbench.
@@ -271,7 +278,10 @@ func request(id: int,action: String):
 	# authoritative selected custody is already the same BP number.
 	if index==shown_module and id==shown_owner and not pickup_attached:
 		shown_module=0; pickup_contact_ready=false; module_work_active=false
-	state().selected=index; state().holder=id; state().token=c.member_tokens.get(id,""); w.commit(); c.send_message(id,"取起 BP-"+str(index)+"。请对照原图和铭牌，再在插座处装入。")
+	state().selected=index; state().holder=id; state().token=c.member_tokens.get(id,""); w.commit()
+	# A deliberate reach at the tray means "take this one", including swaps.
+	# The server now has the new holder, before any item receipt is issued.
+	c.equip_owned_item(id,"well_bypass")
 
 func looking(id: int,key: String) -> bool:
 	var p=c.game.players.get(id)
@@ -279,6 +289,28 @@ func looking(id: int,key: String) -> bool:
 	var direction=(c.targets[key].global_position-p.position-Vector3.UP*1.64).normalized()
 	var forward=Vector3(-sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.pitch))
 	return direction.dot(forward)>.94
+
+func goal(f,p) -> String:
+	var lift=f.world.get("well_lift",{})
+	var s=f.world.get("well_repair",{})
+	var line=f.world.get("well_tools",{})
+	if s.is_empty() or lift.is_empty(): return ""
+	if not f.done.has("cage"):
+		if w.underground.lift.inside(p,lift.height): return "关上舱门" if lift.door_goal>0 else "接管梯笼"
+		if line.get("mode","")=="ready" and c.Reach.accessible(p,c.targets.five_bypass_indicator,2.4): return "按 F 把工具箱送到井口"
+		if line.get("blocked",false): return "导索卡住了，看看侧院"
+		if line.get("mode","")=="at_well": return "去车库西侧井口拿工具箱"
+		return ""
+	if int(lift.owner)!=p.peer_id: return "在指示窗旁留意井口"
+	if lift.riding: return "带着拓印上行" if f.done.has("rubbing") else "下到检修台"
+	if f.done.has("rubbing"):
+		if s.get("surfaced",false): return "带着拓印回屋"
+		if f.world.get("well_aid",{}).get("alarm_on",false): return "看清井口再上行"
+		return ""
+	if f.done.has("plate") and not s.inserted and s.selected>0:
+		if s.selected!=expected(c.public): return "拿错了，看看铭牌上的编号"
+		return "插入 BP-"+str(int(s.selected))
+	return ""
 
 func guard(task: String,id: int) -> String:
 	if task=="return":
@@ -290,12 +322,12 @@ func guard(task: String,id: int) -> String:
 		var inward=entrance-hinge; inward.y=0
 		# The broad home bounds include the entrance porch. Require the operator
 		# to cross the original threshold toward the authored interior anchor.
-		if not c.residential_space.inside_home(c,p.global_position) or (p.global_position-hinge).dot(inward.normalized())<.45: return "先实际进入House，再核对带回的拓印。"
+		if not c.residential_space.inside_home(c,p.global_position) or (p.global_position-hinge).dot(inward.normalized())<.45: return "带着拓印进屋。"
 		return ""
 	if not operator(id): return "请由本次实际下井的操作者到操作台处理。"
 	var s=state()
 	if task=="plate" and s.plate_seen<2: return "看清铭牌上的维护区段与模块编号。"
-	if task=="module" and s.selected!=expected(c.model.data): return "所持模块与原图及铭牌不符。请取起标注的 BP-"+str(expected(c.model.data))+"，无需丢弃其他模块。"
+	if task=="module" and s.selected!=expected(c.model.data): return "插不上。铭牌上刻的是 BP-"+str(expected(c.model.data))+"。"
 	if task=="module":
 		var p=c.game.players.get(id)
 		if not pickup_attached or Time.get_ticks_msec()-pickup_lift_started<int(PICKUP_LIFT_MSEC) or not module_pose_ready(p): return "先在操作台前实际握起模块。"
@@ -322,15 +354,13 @@ func effect(task: String,id: int):
 		s.turn=1.0; s.latched=true; u.metro_latched=true; u.gates.metro=0.0
 		cough(id)
 		c.game.sound.spatial("door",w.underground.gates.metro.global_position,-18)
-		c.send_message(id,"末段已闭锁。屋内旁路指示已更新；市政侧隔离栅仍是独立部件。")
 
 func cough(id: int):
 	if state().get("cough_sent",false): return
 	state()["cough_sent"]=true
 	# Media adapter plays the authored spatial well-cough.wav alongside this
 	# accessible subtitle; it never records or replays a participant's microphone.
-	c.model.record_dialogue("维护舱外近场 · 来源无法确认","舱外近处一声短促的咳嗽。来源无法确认。",id)
-	c.send_message(id,"维护舱外近场 · 来源无法确认：一声短促的咳嗽。")
+	c.model.record_dialogue("维护舱外近场 · 来源无法确认","[舱门外传来一声咳嗽]",id)
 
 func tick(delta: float):
 	var s=state()
@@ -349,7 +379,6 @@ func tick(delta: float):
 		if not s.call_sent and s.return_age>=1:
 			s.call_sent=true
 			c.model.record_dialogue("近场呼叫 · 来源无法确认","好了，上来吧。",id)
-			c.send_message(id,"近场呼叫 · 来源无法确认：『好了，上来吧。』\n操作台：机械尚在回位，末段未闭锁。请核对本地状态。")
 		if s.return_age>=3 and operator(id) and looking(id,BINDINGS.well_mark): s.mark_seen=minf(1.5,s.mark_seen+dt)
 	if not s.latched:
 		s.turn=clampf(float(c.model.data.five_day.holds.get("crank",{}).get("progress",0))/3.0,0,1)
@@ -398,9 +427,10 @@ func visuals():
 	wheel.rotation.z=-float(s.get("turn",0))*TAU*2
 	status.update_state(s)
 	paper.visible=s.get("latched",false) and not f.items.get("plate_rubbing",false); paper_text.visible=paper.visible; paper_text.text=str(f.codes.section)
+	fittings.sync(s,enabled,paper.visible)
 
 func restore():
-	props=null; plate=null; status=null; lever=null; wheel=null; paper=null; paper_text=null; slots=[]
+	props=null; plate=null; status=null; fittings=null; lever=null; wheel=null; paper=null; paper_text=null; slots=[]
 	module_visuals=[]; module_rest=[]; module_socket=null; shown_module=0; shown_owner=0; module_work_active=false
 	pickup_contact_ready=false; pickup_attached=false; pickup_lift_started=0
 

@@ -11,7 +11,6 @@ var w:
 	get: return _world.get_ref() if _world else null
 var c
 var sound: AudioStreamPlayer3D
-var label: Label3D
 var alarm_model: Node3D
 func setup(world):
 	_world=weakref(world); c=w.c
@@ -20,7 +19,6 @@ func setup(world):
 	alarm_model.fit_floor_stand(SPEAKER.y-.105-ROUTE[0].y)
 	c.targets.five_service_alarm.collision_layer=0
 	sound=AudioStreamPlayer3D.new(); w.root.add_child(sound); sound.position=SPEAKER; sound.stream=load("res://assets/audio/bell.wav"); sound.bus="SFX"; sound.max_distance=24; sound.unit_size=7; sound.volume_db=-13
-	label=Label3D.new(); w.root.add_child(label); label.position=SPEAKER+Vector3.UP*.3; label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=22; label.pixel_size=.003; label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 func state() -> Dictionary: return c.model.data.five_day.world.get("well_aid",{})
 func initialize():
 	var f=c.model.data.five_day
@@ -48,17 +46,12 @@ func request(id: int,action: String):
 		prep.alarm_on=false
 	state().alarm_on=action=="on"; w.commit()
 	if f.event=="D4-02": c.send_message(id,"服务侧外放试放三秒，与室内警报共用电池。第五日可从屋内或井底观察端控制这一路；实际返回前仍需看清井口和窄路。"); return
-	c.send_message(id,"服务侧外放已启动。观察井口身影实际离开，再准备上行；持续发声会消耗共用电池。" if state().alarm_on else "服务侧外放已停止，留意身影回到井口。")
+	if f.event=="D5-04": c.send_message(id,"外放响了。" if state().alarm_on else "外放停了。")
 func panel(key: String) -> bool:
 	if key!="five_fixed_alarm": return false
 	if not c.actions.gathering: preload("res://scripts/campaign/alarm_face.gd").new().open(c)
 	return true
 
-func controls():
-	var row=HBoxContainer.new(); c.panel_body.add_child(row)
-	for action in ["on","off"]:
-		var verb="启动服务侧外放" if action=="on" else "停止服务侧外放"
-		c.field_panel.verb(c,verb,"five_well_aid",c.request.bind("five_well_aid",action,""),row)
 func reset_attempt():
 	if not state().is_empty(): state().alarm_on=false
 func tick(delta: float):
@@ -97,9 +90,7 @@ func visuals():
 	if is_instance_valid(alarm_model): alarm_model.present(installed,active,float(c.public.total_time))
 	if active and not sound.playing: sound.play()
 	elif not active and sound.playing: sound.stop()
-	label.visible=f.event.begins_with("D4-") or f.event.begins_with("D5-")
-	label.text="服务侧外放 · "+("发声中" if active else "待机")+"\n固定警报共用电池 %d%%"%ceili(float(f.world.get("preparation",{}).get("alarm_energy",0)))
-func restore(): sound=null; label=null; alarm_model=null
+func restore(): sound=null; alarm_model=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("alarm_on") is bool or not s.get("toward") is bool: return false
 	if s.has("preview_seconds"):

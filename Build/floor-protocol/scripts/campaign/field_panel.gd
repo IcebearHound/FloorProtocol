@@ -29,15 +29,11 @@ func begin(c,key: String):
 		casing(c,988,836)
 		c.panel.position.x=(c.panel.get_parent().size.x-c.panel.size.x)*.5
 		return
-	if key=="five_archive":
+	if key in ["five_archive","five_well_watch"]:
 		owner=key; has_dock=true
 		c.panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
-		c.panel.size=Vector2(1140,676)
+		c.panel.size=Vector2(1140,676) if key=="five_archive" else Vector2(1188,668)
 		c.panel.position=(c.panel.get_parent().size-c.panel.size)*.5
-		return
-	if key=="five_well_watch":
-		owner=key; casing(c,1020,750)
-		c.panel.position.x=(c.panel.get_parent().size.x-c.panel.size.x)*.5
 		return
 	if key=="five_evac_record" and c.five_day.evacuation.record_key!="pipe":
 		owner=key
@@ -62,7 +58,7 @@ func verb(c,caption: String,action: String,callback: Callable,container: Contain
 	if binding.is_valid_int(): keys[KEY_1+int(binding)-1]=b
 
 func finish(c):
-	if owner=="" or owner!=c.modal_key or owner=="five_archive": return
+	if owner=="" or owner!=c.modal_key or owner in ["five_archive","five_well_watch"]: return
 	if not has_dock:
 		var back=preload("res://scripts/field_key.gd").new()
 		back.configure("Esc","返回",c.close_panel)

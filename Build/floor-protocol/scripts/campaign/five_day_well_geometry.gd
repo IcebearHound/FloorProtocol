@@ -18,6 +18,7 @@ var cabin: AnimatableBody3D
 var door: AnimatableBody3D
 var cover: Node3D
 var handwheel: Node3D
+var depth: Node3D
 var shutter=preload("res://scripts/campaign/five_day_well_shutter.gd").new()
 var original_surfaces=[]
 var original_shapes=[]
@@ -218,12 +219,14 @@ func build_cabin():
 	handwheel=Node3D.new(); handwheel.name="ManualDriveHandwheel"; cabin.add_child(handwheel); handwheel.position=Vector3(.34,1.1,-.28)
 	var wheel_asset=Library.new().instantiate("urban/valve_blue_with_handle"); root.add_child(wheel_asset); wheel_asset.global_transform=Transform3D.IDENTITY
 	fitted(wheel_asset,handwheel,Vector3(.07,.22,.22),Vector3(-.035,-.11,-.11)); wheel_asset.free()
+	depth=preload("res://scripts/campaign/well_depth.gd").new(); cabin.add_child(depth); depth.build(self)
 	cabin.position=Vector3(CENTER.x,PARKED,CENTER.z); asset.free()
 
 func pose(height: float,opening: float):
 	cabin.position.y=height
 	shutter.pose(opening)
 	handwheel.rotation.x=(height-CENTER.y)*8.0
+	depth.sync(CENTER.y-height)
 	# Lid stays up while the cabin intersects ground, then closes over the hole.
 	var fraction=clampf((height-CENTER.y+2.55)/.25,0,1)
 	cover.rotation.z=float(cover.get_meta("open_angle"))*fraction
@@ -236,4 +239,4 @@ func restore():
 	if is_instance_valid(original_cap): original_cap.position=cap_position
 	for stored in original_shapes:
 		if is_instance_valid(stored.node): stored.node.disabled=stored.disabled
-	original_surfaces=[]; original_shapes=[]; original_cap=null; cabin=null; door=null; cover=null; handwheel=null; root=null; shutter.release()
+	original_surfaces=[]; original_shapes=[]; original_cap=null; cabin=null; door=null; cover=null; handwheel=null; depth=null; root=null; shutter.release()

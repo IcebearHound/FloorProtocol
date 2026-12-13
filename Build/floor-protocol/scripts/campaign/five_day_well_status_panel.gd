@@ -64,7 +64,8 @@ func update_state(s: Dictionary) -> void:
 		lock_text = "闭锁 · 待撤离核验"
 	elif s.get("inserted",false):
 		lock_text = "有电 · 末段未闭锁"
-	var visible_text := "发现身影" if s.get("surface_people",0)>0 else "未见人员"
+	# The camera is delayed. The hard-wired instrument only knows its power.
+	var visible_text := "延时影像可用" if s.get("inserted",false) else "影像离线"
 	write_value(electrical, lock_text)
 	write_value(sighting, visible_text)
 

@@ -8,6 +8,7 @@ func available() -> bool:
 	if is_instance_valid(chapter):
 		if is_instance_valid(chapter.game.local_player) and chapter.game.local_player.hidden: return false
 		var f=chapter.public.get("five_day",{})
+		if f.get("event","")=="D5-03" and is_instance_valid(chapter.game.local_player) and chapter.game.local_player.traversing: return false
 		if f.get("event","")=="D3-03" and f.get("world",{}).get("pizza",{}).get("active",false): return false
 		if f.get("event","")=="D2-04" and f.get("world",{}).get("actors",{}).get("alley_figure",{}).get("phase","") in ["wall","turn"]: return false
 		if chapter.five_day.preparation.reserve.packing.active(): return false
@@ -37,6 +38,8 @@ func _process(_delta):
 			# area. Keep peer pins and detours independent of the local target.
 			var aimed=(bay or here.distance_squared_to(at)<21.16) and chapter.presentation_aim()==key
 			var active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible))
+			if key in ["five_well_plate","five_well_module","five_well_mark","five_well_crank","five_well_rubbing"] and here.distance_to(at)<1.8:
+				active=true # Do not print a second nameplate across the mechanism.
 			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(at)<2.25:
 				active=true # Keep the three catches visible under the reticle.
 			if not active:

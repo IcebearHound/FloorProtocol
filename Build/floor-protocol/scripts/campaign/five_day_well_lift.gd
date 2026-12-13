@@ -21,11 +21,11 @@ func setup(world,mesh):
 	reload_pending=true
 	w.anchor(CALL,"侧院检修井 · 呼叫空舱",geometry.CENTER+Vector3(0,.16,.38),geometry.CENTER+Vector3(0,0,1.2))
 	c.targets[CALL].get_child(0).shape.size=Vector3(.72,.22,.55)
-	w.anchor(CONTROL,"单人维护梯笼 · 手动运行",geometry.CENTER+Vector3(.25,1.1,-.35),geometry.CENTER)
+	w.anchor(CONTROL,"单人维护梯笼 · 手动运行",geometry.CENTER+Vector3(.296,1.1,-.28),geometry.CENTER)
 	w.anchor(DOOR,"维护梯笼 · 手动密闭门",geometry.CENTER+Vector3(0,1.1,.5),geometry.CENTER+Vector3(0,0,1.2))
 	for key in [CONTROL,DOOR]:
 		c.targets[key].reparent(geometry.cabin,true)
-		c.targets[key].position=Vector3(.25,1.1,-.35) if key==CONTROL else Vector3(0,1.1,.5)
+		c.targets[key].position=Vector3(.296,1.1,-.28) if key==CONTROL else Vector3(0,1.1,.5)
 		c.targets[key].set_meta("approach",Vector3.ZERO if key==CONTROL else Vector3(0,0,1.2))
 	geometry.door.set_meta("campaign_target",DOOR)
 
@@ -47,9 +47,22 @@ func inside(p,height: float,margin: float=.0) -> bool:
 	var at=p.global_position-c.ORIGIN-Vector3(geometry.CENTER.x,height,geometry.CENTER.z)
 	return absf(at.x)<.16+margin and absf(at.z)<.16+margin and absf(at.y)<.16
 func landing(height: float) -> bool: return absf(height-geometry.CENTER.y)<.015 or absf(height-geometry.BOTTOM)<.015
-func hint() -> String: return "[ Q ] 开关检修舱密闭门（仅停靠时）\n接管后：[ 按住 F ] 下行 · [ 按住 C ] 上行\n松键停留，可反向返回；一人操作，其余人在屋内观察。"
+func hint() -> String:
+	var s=c.public.five_day.world.get("well_lift",{})
+	if s.is_empty() or c.public.five_day.event!="D5-03": return ""
+	var p=c.game.local_player
+	if s.resetting: return "空舱上升中"
+	if int(s.owner) not in [0,p.peer_id]: return "舱里有人"
+	if not landing(s.height):
+		return "[ 按住 F ] 下行   [ 按住 C ] 上行"
+	if absf(s.door_goal-s.door)>.015: return "正在开门" if s.door_goal>0 else "正在关门"
+	if s.door_goal>0: return "[ Q ] 关上舱门"
+	if not inside(p,s.height): return "[ Q ] 拉开舱门"
+	if int(s.owner)==0: return "[ E ] 接管梯笼   [ Q ] 开门"
+	return ("[ 按住 C ] 上行" if absf(s.height-geometry.BOTTOM)<.015 else "[ 按住 F ] 下行")+"   [ Q ] 开门"
+
 func call_hint() -> String:
-	return "空舱上升中，请让开井盖。" if c.public.five_day.world.get("well_lift",{}).get("resetting",false) else "[ Q ] 从侧院检修井升起空舱\n卫生间木活地板门在屋内一楼。"
+	return "空舱上升中，退后" if c.public.five_day.world.get("well_lift",{}).get("resetting",false) else "[ Q ] 叫回空舱"
 
 func sweep_clear(from_height: float,to_height: float) -> bool:
 	for p in c.game.players.values():
@@ -91,7 +104,6 @@ func claim(id: int):
 	var s=state(); var p=c.game.players[id]
 	s.owner=id; s.token=c.member_tokens.get(id,""); s.riding=true
 	s.offset=[p.position.x-c.ORIGIN.x-geometry.CENTER.x,p.position.z-c.ORIGIN.z-geometry.CENTER.z]
-	c.send_message(id,"密闭门已锁定。按住 F 手动下行，按住 C 上行；松键即可停住。")
 
 func release(id: int):
 	if state().get("owner",0)==id: state().riding=false

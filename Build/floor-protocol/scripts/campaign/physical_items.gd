@@ -36,7 +36,9 @@ static func sources(w):
 	var event=str(w.c.public.five_day.event)
 	var shown={}; var library=null
 	for path in GRANTS:
-		if path.get_slice("/",0)!=event or path in ["D3-02/cargo","D3-02/kit","D3-03/pack","D5-07/record"]: continue
+		# These grants already have a scene-owned source. A second handheld
+		# proxy would float over the moving drawer or mask the printed number.
+		if path.get_slice("/",0)!=event or path in ["D3-02/cargo","D3-02/kit","D3-03/pack","D5-02/folder","D5-03/rubbing","D5-07/record"]: continue
 		var task=w.Rules.find_task(w.c.public,path.get_slice("/",1))
 		if task.is_empty() or not w.Rules.available(w.c.public,task): continue
 		var target=w.station_target(str(task.station))

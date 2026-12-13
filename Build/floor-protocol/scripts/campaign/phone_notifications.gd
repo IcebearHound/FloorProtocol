@@ -214,7 +214,7 @@ func observe():
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
 		# The station's physical display and the HUD have already given
 		# the result. Keep the transcript, not a third, full-width popup.
-		var quiet=key in CALL_FACTS or key.begins_with("five_evac_") or key in ["five_blueprint","five_bypass_indicator","five_laundry_escape","five_train_terminal","five_train_observed","morning_knock","morning_bowl","morning_stub","receipt","medic","meal"]
+		var quiet=key in CALL_FACTS or key.begins_with("five_evac_") or key in ["five_plate","five_blueprint","five_bypass_indicator","five_laundry_escape","five_train_terminal","five_train_observed","morning_knock","morning_bowl","morning_stub","receipt","medic","meal"]
 		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
 	for key in d.get("cameras",{}): push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已接入，可以查看实时画面。","terminal","设备管家")
 	for row in d.get("phone_orders",[]):

@@ -1164,7 +1164,11 @@ func perform(id: int,action: String,value: String,station: String):
 			if key=="parcel" and action=="five_cargo" and value=="pickup":
 				equip_owned_item(id,"parcel")
 				send_message(id,"已接手包裹","activity"); continue
-			entries.append({"key":key,"count":int(after[key])-int(held.get(key,0)),"cargo":model.data.get("cargo",{}).get("item","")})
+			var entry={"key":key,"count":int(after[key])-int(held.get(key,0)),"cargo":model.data.get("cargo",{}).get("item","")}
+			# Picking the case off the moving guide stows it. Leave the player's
+			# hands free for the lift, not a second take-or-stow question.
+			if key=="well_toolbox" and action=="five_well_tools" and value=="take": entry["stowed"]=true
+			entries.append(entry)
 	if not baseline and model.data.get("evidence",{}).has("resident_0"): entries.append({"key":"journal","count":1})
 	if entries.is_empty(): return
 	if handoff_before>=0:
@@ -1670,6 +1674,9 @@ func query_aim() -> String:
 		var nearby=door_nodes.has(key) and distance<1.9
 		if base_key=="bed" and distance<2.0:
 			nearby=(forward.y<-.2 and alignment>.5) or not State.FiveDay.tasks(public,"bed").is_empty()
+		# A spent target on this crowded bench must not hand its prompt to
+		# the next slot. These actions require a direct hit above.
+		if key in ["five_well_screen","five_well_rubbing"] or key.begins_with("five_bypass_module_"): continue
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
@@ -2076,6 +2083,9 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D5-03" and is_instance_valid(game.local_player):
+			var goal=five_day.underground.repair.goal(public.five_day,game.local_player)
+			if not goal.is_empty(): return goal
 		if public.five_day.event=="D5-02":
 			var f=public.five_day
 			if not f.done.has("folder") and five_day.underground.drawer_ready(): return "拿走蓝色文件夹"
