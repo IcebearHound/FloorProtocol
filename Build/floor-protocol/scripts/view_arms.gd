@@ -106,6 +106,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 	# camera has no first-person hands layered over its image.
 	if player.get_viewport().get_camera_3d()!=player.camera: conceal(); return
 	var chapter=player.game.campaign
+	if player.game.state.get("metro",{}).has("escort") and player.game.hud.rules_visible: conceal(); return
 	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible: conceal(); return
 	if is_instance_valid(chapter) and chapter.active and is_instance_valid(chapter.safe07.service_view) and chapter.safe07.service_view.comparing>0.:
 		conceal(); return

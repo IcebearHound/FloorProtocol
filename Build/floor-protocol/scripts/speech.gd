@@ -113,6 +113,7 @@ func tick(_delta):
 	if game.state.elapsed>=next_idle:
 		next_idle=game.state.elapsed+game.rng.randf_range(12,19)
 		if game.subway.active():
+			if game.state.metro.has("escort"): return
 			var actors=game.state.metro.actors.filter(func(a): return a.mode in ["waiting","boarding","boarded"])
 			if not actors.is_empty():
 				var actor=actors[game.rng.randi_range(0,actors.size()-1)]
@@ -155,7 +156,13 @@ func draw(h):
 	var p=game.local_player
 	if h.rules_visible or game.ui_block or not game.pointer.focused or game.pointer.blocked() or p.monitor or p.hidden or p.captured or p.downed or p.death_until>game.state.get("elapsed",0): return
 	var campaign=is_instance_valid(game.campaign) and game.campaign.enabled
-	if not campaign or game.subway.active(): h.text(Vector2(52,716),"Y 附近发言" if campaign else "Enter 附近发言",14,Color("c2bbb4"))
+	if not campaign: h.text(Vector2(52,716),"Enter 附近发言",14,Color("c2bbb4"))
+	elif game.subway.active():
+		preload("res://scripts/facility_dial.gd").keycap(h,Vector2(51,695),"Y")
+		h.rect(Rect2(84,698,25,16),Color("101519ed"),Color("d0cabf"))
+		for i in 3: h.canvas.draw_circle(Vector2(90+i*6,706),1.6,Color("efeadf"))
+		h.line(Vector2(88,714),Vector2(88,719),Color("d0cabf"))
+		h.line(Vector2(88,719),Vector2(93,714),Color("d0cabf"))
 
 static func quick_phrase_help(at_station: bool=true) -> String:
 	var words=QUICK if at_station else FLOOR_QUOTES
@@ -201,7 +208,9 @@ func update_captions():
 			box.voice_name=preload("res://scripts/dialogue/qwen_voice.gd").name_for_skin(str(item.name),str(game.state.get("visitor_skin",""))) if key=="visitor" else ""
 			box.present(str(item.name),str(item.text),str(item.serial))
 			var height=maxf(box.size.y,72+ceilf(str(item.text).length()/15.0)*23)
-			var area=Rect2(clampf(anchor.x-160,30,1090),anchor.y-height-13,320,height)
+			var top=anchor.y-height-13
+			if key.begins_with("n") and game.state.get("metro",{}).has("escort"): top=maxf(150.,top)
+			var area=Rect2(clampf(anchor.x-160,30,1090),top,320,height)
 			for other in occupied:
 				if area.grow(7).intersects(other): area.position.y=other.position.y-height-9
 			if area.position.y<150: continue

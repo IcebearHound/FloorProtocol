@@ -103,6 +103,21 @@ func receivers() -> bool:
 	return check(not p.monitor and not c.panel.visible and not game.ui_block,"click receiver exit and resume play")
 
 func service_calls() -> bool:
+	# Only pre-seal shifts use note jobs. The new sixth console opens at
+	# reception, so its suppression of legacy prompts is part of the test.
+	if not game.state.has("double_entry"): return await legacy_orders()
+	if not reach("order_note_0"): return false
+	await tap(KEY_E)
+	if not check(not game.state.orders[0].seen and not game.orders.labels.order_note_0.visible,"sealed shift ignores old work notes"): return false
+	var live=game.state
+	game.state=live.duplicate(true)
+	game.state.erase("double_entry")
+	var passed=await legacy_orders()
+	game.state=live
+	await process_frame
+	return passed
+
+func legacy_orders() -> bool:
 	# Inject isolated order variants after the normal circuit. Both use
 	# real code generation, authority checks, controller keys and cooldowns.
 	for i in 2:
@@ -249,11 +264,21 @@ func drill():
 	if not check(game.subway.active() and game.state.campaign_route=="maintenance","whole team reaches platform by maintenance exit"): return
 	for attempt in 3:
 		await rail.ready_docked()
-		await rail.inspect_all()
+		for item in [["metro_lights",45.],["metro_destination",52.],["metro_window",49.]]:
+			rail.pose(Vector3(-.55,0,item[1]),game.world.targets[item[0]].position)
+			p.task_target=item[0]
+			game.subway.pulse.observe(game.subway,.6)
+			if not check(game.state.metro.inspected.has(item[0]),"aim through the sight "+item[0]): return
 		if not game.subway.unsafe_train(): break
 		await rail.hold_at("metro_skip",Vector3(-4.45,0,52.8))
 	if not check(not game.subway.unsafe_train(),"accepted an inspected service"): return
-	await rail.verify_all()
+	await rail.hold_at("metro_register",Vector3(-5.9,0,60.5))
+	var m=game.state.metro
+	for a in m.actors:
+		await rail.hold_at("person_n"+str(a.id),a.pos+Vector3.RIGHT*1.5)
+		if not check(not a.sample.is_empty(),"pulse collected"): return
+		if a.sample!=m.reference: await tap(KEY_Q)
+	if not check(m.escort>=0,"chosen by pulse"): return
 	rail.pose(Vector3(3,0,53.1),game.subway.refs.targets.metro_depart.position)
 	for i in 180:
 		game.state.elapsed+=.1; game.subway.tick(.1)

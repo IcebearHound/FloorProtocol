@@ -2,6 +2,10 @@ extends Node
 
 const Pass=preload("res://scripts/boarding_pass.gd")
 const FACTS=Pass.FIELDS
+const Pulse=preload("res://scripts/campaign/pulse_platform.gd")
+const Slip=preload("res://scripts/campaign/pulse_ticket.gd")
+var pulse=Pulse.new()
+var press=preload("res://scripts/campaign/platform_press.gd").new()
 var game
 var scene
 var refs={}
@@ -21,6 +25,7 @@ var doors_amount=0.0
 func setup():
 	scene=load("res://scenes/metro_platform.tscn").instantiate(); game.world.add_child(scene)
 	refs=scene.decode(scene.registry)
+	press.build(refs)
 	preload("res://scripts/campaign/line_fittings.gd").platform(scene,refs.train)
 	collect_bodies(scene)
 	set_enabled(false)
@@ -51,6 +56,7 @@ func set_enabled(value: bool):
 		else: game.world.targets.erase(key)
 
 func clear_views():
+	pulse.clear()
 	closed_doors_receipt.clear()
 	if is_instance_valid(reflection): reflection.queue_free(); reflection=null
 	for actor in actors.values(): actor.queue_free()
@@ -91,8 +97,9 @@ func begin(demo: bool=false):
 		var name_tag=game.players[peer].name_tag if fake else "转乘员工"
 		truth[i]=fake
 		game.state.metro.actors.append({"id":i,"skin":skin,"name":name_tag,"claim":peer,"pos":Vector3(-2.8-i*.64,0,48.5+i*2.1),"yaw":0.0,"mode":"waiting","step":0,"verified":"","wait_until":game.state.elapsed+4.0+i,"copy_action":"idle"})
+	if game.state.get("campaign_mode",false): Pulse.create(self)
 	next_train()
-	if not game.state.get("campaign_mode",false) or game.state.get("campaign_route","")!="maintenance":
+	if not game.state.get("campaign_mode",false):
 		game.broadcast("车票背面写着：别跟和你同名的人上车。",5)
 
 func move_player(p,pos: Vector3):
@@ -113,6 +120,7 @@ func ticket_input(event: InputEvent) -> bool:
 	if not active() or frozen() or game.phase!="playing" or game.ui_block or game.hud.modal!="" or game.hud.backpack.visible: return false
 	var p=game.local_player
 	if not is_instance_valid(p) or p.captured or p.monitor or p.death_until>game.state.elapsed: return false
+	if game.state.metro.has("escort") and not game.hud.rules_visible and Pulse.input(self,p,event): return true
 	if event.is_action_pressed("rules") or game.hud.rules_visible and event.is_action_pressed("pause"):
 		game.hud.toggle_rules()
 		return true
@@ -121,6 +129,7 @@ func ticket_input(event: InputEvent) -> bool:
 func next_train():
 	var m=game.state.metro
 	m.cycle+=1; m.stage="arriving"; m.at=game.state.elapsed; m.inspected={}
+	pulse.gaze.clear()
 	# There is always a safe service by the third train, so bad RNG cannot end a run.
 	var bad=m.cycle==1 or (m.cycle==2 and game.rng.randf()<.55)
 	var anomaly=game.rng.randi_range(0,2) if bad else -1
@@ -136,19 +145,28 @@ func hold(p,key: String,delta: float) -> bool:
 	if not active() or game.state.metro.stage!="docked": p.hold_progress=0; return true
 	# Revalidate server-side even if called outside the normal input loop.
 	if not game._near(p,key,4.6): p.hold_progress=0; return true
-	if Pass.stamp_for(game.state.metro,key,p)!="":
+	var m=game.state.metro
+	if m.has("escort"):
+		if not Pulse.station_block(self,m,p,key).is_empty():
+			p.hold_progress=0.; return true
+		if key in FACTS:
+			p.hold_progress=0.; return true # gaze owns these even if E is down
+		if key.begins_with("person_n"):
+			var visitor=Pulse.passenger(m,key)
+			if not visitor.is_empty(): Pulse.take(self,p,visitor,delta)
+			return true
+	if Pass.stamp_for(m,key,p)!="":
 		p.hold_progress=0; return true
 	p.hold_progress+=delta
 	var duration=2.0 if key in ["metro_skip","metro_depart"] else 1.3
 	if p.hold_progress<duration: return true
 	p.hold_progress=0; p.inventory.begin(p,"interact")
-	var m=game.state.metro
 	if key in FACTS:
 		m.inspected[key]=true
 		game.broadcast_sound("scanner",game.world.targets[key].position)
 	elif key=="metro_register":
 		m.verified["p"+str(p.peer_id)]=true
-		game.speech.emit_line("p"+str(p.peer_id),p.name_tag,"我的签章办好了。上车前你再对一下。")
+		if not m.has("escort"): game.speech.emit_line("p"+str(p.peer_id),p.name_tag,"我的签章办好了。上车前你再对一下。")
 		game.broadcast_sound("scanner",game.world.targets[key].position)
 	elif key.begins_with("person_"):
 		verify(p,key.substr(7))
@@ -159,10 +177,11 @@ func hold(p,key: String,delta: float) -> bool:
 		m.rejected+=1
 		game.state.remaining=maxf(0,game.state.remaining-(8 if unsafe_train() else 25))
 		for actor in m.actors:
-			if actor.mode=="gone": continue
+			if m.has("escort") or actor.mode=="gone": continue
 			actor.pos=Vector3(-3.0-actor.id*.65,0,48.5+actor.id*2.1)
 			actor.mode="waiting" if actor.verified!="invalid" else "flee"; actor.step=0
-		next_train(); game.broadcast("下一班进站。签章仍有效。",4)
+		next_train()
+		if not m.has("escort"): game.broadcast("下一班进站。签章仍有效。",4)
 	elif key=="metro_depart": request_depart(p)
 	return true
 
@@ -175,6 +194,7 @@ func verify(p,speaker: String):
 		game.speech.emit_line(speaker,other.name_tag,"对，是我。名单和签章都在这儿，看清了再走。")
 		game.notify_player(p.peer_id,other.name_tag+"：活体签章与联机员工登记一致。",5)
 	elif speaker.begins_with("n"):
+		if m.has("escort"): return
 		var id=int(speaker.substr(1))
 		for actor in m.actors:
 			if actor.id!=id or actor.mode in ["gone","flee"]: continue
@@ -200,6 +220,11 @@ func request_depart(p):
 		if not m.verified.get("p"+str(ally.peer_id),false): unverified+=1
 	if missing>0 or unverified>0:
 		game.notify_player(p.peer_id,"暂不能发车：%s 名队友未上车，%s 名员工未做活体登记。" % [missing,unverified],5); return
+	if m.has("escort"):
+		if m.escort<0:
+			game.notify_player(p.peer_id,"副票还在你手里。回站台接林护士。",3); return
+		if m.actors[m.escort].mode!="boarded" or m.actors.any(func(a): return a.mode=="returning"):
+			game.notify_player(p.peer_id,"等林护士上车。",2); return
 	# Resolve NPC boarding before committing departure; an unchecked follower can
 	# still be walking through the doorway when the first player reaches the button.
 	if m.actors.any(func(a): return a.mode=="boarding"):
@@ -211,15 +236,23 @@ func request_depart(p):
 	if unsafe_train() or intruder!=null:
 		m.stage="ambush"
 		m.result_reason="同行的那张脸没有活体签章。你把它带出了第 07 层。" if intruder!=null else "你看见了异常，却仍然让列车发车。终点站没有出口。"
-		for ally in game.players.values():
-			if ally.captured: continue
-			var source=ally.position+Vector3(-sin(ally.yaw),0,-cos(ally.yaw))*.92
-			var skin=intruder.skin if intruder!=null else game.cast.pool("threat")[0].key
-			game.monsters.begin_execution(ally,source,{"key":skin,"kind":"borrower","serial":9000+ally.peer_id})
+		if m.has("escort"):
+			# This loss belongs to the closed train, not a downed player.
+			# Never replace the playable platform checkpoint with a wiped party.
+			if intruder!=null: m.result_reason="她跟你一起数到了三。你的心跳停了一拍，她的也停了。林护士还在站台上。"
+			game.broadcast_sound("metro_depart",Vector3(3.4,1.4,52))
+		else:
+			for ally in game.players.values():
+				if ally.captured: continue
+				var source=ally.position+Vector3(-sin(ally.yaw),0,-cos(ally.yaw))*.92
+				var skin=intruder.skin if intruder!=null else game.cast.pool("threat")[0].key
+				game.monsters.begin_execution(ally,source,{"key":skin,"kind":"borrower","serial":9000+ally.peer_id})
 	else:
 		m.stage="departing"
 		if game.state.get("campaign_mode",false): closed_doors_receipt=verified_departure()
-		game.broadcast("签章核对完成。请抓紧扶手，不要回应车窗里的声音。",5)
+		if m.has("escort"):
+			game.speech.emit_line("n"+str(m.escort),"林护士","手给我。绷带松了。")
+		else: game.broadcast("签章核对完成。请抓紧扶手，不要回应车窗里的声音。",5)
 		game.broadcast_sound("metro_depart",Vector3(3.4,1.4,52))
 	# The boarding roster is committed once the doors close.
 	if game.multiplayer.multiplayer_peer is ENetMultiplayerPeer:
@@ -239,7 +272,10 @@ func verified_departure() -> Dictionary:
 	var transfer=0
 	var refused=0
 	for actor in m.actors:
-		if actor.verified=="valid" and actor.mode=="boarded": transfer+=1
+		if m.has("escort"):
+			if m.escort==actor.id and actor.mode=="boarded": transfer+=1
+			elif actor.sample==m.reference: refused+=1
+		elif actor.verified=="valid" and actor.mode=="boarded": transfer+=1
 		elif actor.verified=="invalid" and actor.mode!="boarded": refused+=1
 	return {"train_checks":inspected,"registered_aboard":registered,"transfer_aboard":transfer,"signature_refused":refused,"trains_declined":m.rejected}
 
@@ -248,8 +284,8 @@ func tick(delta: float):
 	var m=game.state.metro
 	if m.stage=="arriving" and game.state.elapsed-m.at>=7.0:
 		m.stage="docked"; m.at=game.state.elapsed
-		game.broadcast("车门已开。请核对车票。",3)
-	if m.stage=="ambush" and game.state.elapsed-m.at>=2.02:
+		if not m.has("escort"): game.broadcast("车门已开。请核对车票。",3)
+	if m.stage=="ambush" and game.state.elapsed-m.at>=(Pulse.LOST if m.has("escort") else 2.02):
 		game.finish(false,m.result_reason); return
 	if m.stage=="departing":
 		var next=pow(maxf(0,game.state.elapsed-m.at),2)*1.65
@@ -262,7 +298,11 @@ func tick(delta: float):
 		if game.state.elapsed-m.at>=4.5: game.finish(true,"列车驶向南出口。核验过的同伴都在车上，站台上那几个身影渐渐看不见了。")
 		return
 	if m.stage!="docked": return
-	var boarded=game.players.values().any(func(p): return not p.captured and onboard(p.position))
+	var boarded=Pulse.boarded(self)
+	if m.has("escort"):
+		pulse.observe(self,delta)
+		for actor in m.actors: Pulse.follow(self,actor,boarded,delta)
+		return
 	for actor in m.actors:
 		if actor.mode=="gone": continue
 		var copied=game.players.get(actor.claim)
@@ -298,7 +338,8 @@ func window_shadow(m,delta: float):
 		var double=preload("res://scripts/staff_avatar.gd").new()
 		refs.silhouette.add_child(double)
 		double.remove_from_group("dialogue_actors")
-		double.build(false,3,m.actors[0].skin)
+		var original=game.players.get(m.actors[0].claim)
+		double.build(false,3,original.skin if m.has("escort") and original else m.actors[0].skin)
 		var dark=StandardMaterial3D.new()
 		dark.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
 		dark.albedo_color=Color("060b0d")
@@ -320,6 +361,7 @@ func _process(delta):
 		if not is_instance_valid(people[key]):
 			people.erase(key); game.world.targets.erase(key)
 	var m=game.state.metro
+	press.sync(m,game.local_player)
 	var since=maxf(0,game.state.elapsed-m.at)
 	var offset=pow(1.0-clampf(since/7.0,0,1),2)*55 if m.stage=="arriving" else pow(since,2)*1.65 if m.stage=="departing" else 0.0
 	refs.train.position=refs.train.get_meta("docked_position")+Vector3(0,0,offset)
@@ -352,12 +394,17 @@ func _process(delta):
 		if not actors.has(key):
 			var view=load("res://scripts/staff_avatar.gd").new(); scene.add_child(view); view.build(false,3,actor.skin); actors[key]=view
 		var view=actors[key]
-		view.visible=actor.mode!="gone" and m.stage!="ambush"
+		view.visible=actor.mode!="gone" and (m.stage!="ambush" or m.get("escort",-1)==actor.id)
 		view.position=actor.pos; view.rotation.y=actor.yaw
-		view.moving=actor.mode in ["boarding","flee"]
+		if m.has("escort"): pulse.present(self,actor,view,delta)
+		view.moving=actor.mode in ["boarding","flee","returning"]
 		view.locomotion="run" if actor.mode=="flee" else "walk" if view.moving else actor.copy_action
 		if actor.mode!="gone": add_person("n"+key,view,actor.pos)
 		elif people.has("person_n"+key): people["person_n"+key].collision_layer=0; game.world.targets.erase("person_n"+key)
+	if m.has("escort"):
+		pulse.feedback(self,delta)
+		if is_instance_valid(game.local_player) and not game.local_player.captured:
+			pulse.closeup(self,m,since)
 	for p in game.players.values():
 		if not p.captured: add_person("p"+str(p.peer_id),p,p.position,p.local)
 
@@ -373,9 +420,15 @@ func draw(h):
 	if not active(): return
 	var m=game.state.metro
 	if game.local_player.death_until>game.state.elapsed: return
+	if m.has("escort") and m.stage=="ambush":
+		Slip.lost(h,m,game.state.elapsed-m.at)
+		return
 	if m.stage=="departing":
 		var fade=clampf((game.state.elapsed-m.at-2.6)/1.7,0,1)
+		if m.has("escort"): fade=smoothstep(1.38,2.65,game.state.elapsed-m.at)
 		h.rect(Rect2(0,0,1440,900),Color(0,0,0,fade))
-		if fade>.3: h.text(Vector2(548,454),"下一站：南出口",32,Color("d0c3a4"),true)
+		if m.has("escort"): Slip.leaving(h,m,game.state.elapsed-m.at)
+		elif fade>.3: h.text(Vector2(548,454),"下一站：南出口",32,Color("d0c3a4"),true)
 		return
-	Pass.draw(h,m)
+	if m.has("escort"): Slip.draw(h,self,m)
+	else: Pass.draw(h,m)

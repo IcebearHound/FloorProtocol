@@ -109,16 +109,20 @@ func catalogue() -> Array:
 		# An observed mismatch is enough to reject this service. Never send
 		# the player to inspect a third window just to earn the same answer.
 		var wrong=game.subway.Pass.mismatch(m)
+		if m.has("escort") and not game.subway.Pulse.signed_in(m,p): add_task(out,"metro_register","在电梯旁登记脉搏")
 		if wrong: add_task(out,"metro_skip","票面不符 · 去调度台换车")
 		for key in ["metro_destination","metro_window","metro_lights"]:
 			if not m.inspected.has(key): add_task(out,key,{"metro_destination":"核对列车目的地","metro_lights":"检查列车指示灯","metro_window":"检查窗内倒影"}[key])
-		if not m.verified.get("p"+str(p.peer_id),false): add_task(out,"metro_register","办理本人活体登记")
+		if not m.has("escort") and not m.verified.get("p"+str(p.peer_id),false): add_task(out,"metro_register","办理本人活体登记")
 		for ally in game.players.values():
 			if ally!=p and not ally.captured and not m.verified.get("p"+str(ally.peer_id),false): add_task(out,"person_p"+str(ally.peer_id),"核验同行者 · "+ally.name_tag)
-		for actor in m.actors:
-			if actor.verified=="" and actor.mode not in ["flee","gone"]: add_task(out,"person_n"+str(actor.id),"核验同行者 · "+actor.name)
+		if m.has("escort"):
+			if game.subway.Pulse.signed_in(m,p): game.subway.Pulse.jobs(self,out,m)
+		else:
+			for actor in m.actors:
+				if actor.verified=="" and actor.mode not in ["flee","gone"]: add_task(out,"person_n"+str(actor.id),"核验同行者 · "+actor.name)
 		if m.inspected.size()>=3:
-			add_task(out,"metro_depart","全员登车 · 确认发车")
+			if not m.has("escort") or m.escort>=0: add_task(out,"metro_depart","全员登车 · 确认发车")
 			if not wrong: add_task(out,"metro_skip","调度台 · 放弃本班",true)
 		return out
 	if game.players.values().any(func(ally): return ally.captured): add_task(out,"rescue","紧急 · 解救收容同事")
@@ -325,7 +329,7 @@ func draw(h):
 	var delta=waypoint-p.position
 	var angle=wrapf(atan2(-delta.x,-delta.z)-p.yaw,-PI,PI)
 	var bearing="↑" if absf(angle)<.65 else "↓" if absf(angle)>2.45 else "←" if angle>0 else "→"
-	if not campaign_facility():
+	if not campaign_facility() and not game.state.get("metro",{}).has("escort"):
 		h.text(Vector2(55,172),bearing+"  "+job.label.left(27),17,ink)
 		h.text(Vector2(55,197),"%dm  ·  %s  ·  [ / ] 切换目标" % [int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"],13,Color("b7b2ad"))
 	var camera=p.camera
@@ -336,7 +340,7 @@ func draw(h):
 			h.line(screen+Vector2(7,0),screen+Vector2(0,7),ink)
 			h.line(screen+Vector2(0,7),screen+Vector2(-7,0),ink)
 			h.line(screen+Vector2(-7,0),screen+Vector2(0,-7),ink)
-			if not campaign_facility(): h.text(screen+Vector2(13,5),"路线" if routed else "任务",12,ink)
+			if not campaign_facility() and not game.state.get("metro",{}).has("escort"): h.text(screen+Vector2(13,5),"路线" if routed else "任务",12,ink)
 
 func journal(h):
 	h.text(Vector2(327,260),"任务导向 · 点击追踪目标",19,Color("e3c6a6"))

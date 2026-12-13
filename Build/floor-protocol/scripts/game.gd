@@ -2,8 +2,8 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.10.0-dev.20261212"
-const NETWORK_PROTOCOL = 90
+const VERSION = "0.10.0-dev.20261214"
+const NETWORK_PROTOCOL = 91
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
@@ -924,7 +924,7 @@ func _physics_process(delta):
 		if history.size()>28:
 			state.replay_entities=history[history.size()-29].entities
 			state.replay_time=history[history.size()-29].time
-	if state.remaining<=0: finish(false,"末班车停运。站台广播开始点你的名字。" if subway.active() else "封楼时间已到。所有临时身份已失效。")
+	if state.remaining<=0 and not subway.frozen(): finish(false,"末班车停运。站台广播开始点你的名字。" if subway.active() else "封楼时间已到。所有临时身份已失效。")
 	net_clock+=delta
 	if net_clock>=.066:
 		net_clock=0
@@ -1250,6 +1250,9 @@ func _action(id: int,action: String,value: String):
 	var p=players[id]
 	if p.downed or p.revive_target!=0 or p.captured or p.death_until>state.elapsed or subway.frozen(): return
 	if speech.action(p,action,value): return
+	if action=="ward_ticket":
+		if subway.active(): subway.Pulse.issue(subway,p,value)
+		return
 	if action=="drop_case":
 		director.drop_case(p)
 		return

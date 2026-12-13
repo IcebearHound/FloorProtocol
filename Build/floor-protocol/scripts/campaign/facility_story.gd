@@ -83,7 +83,6 @@ func hold(p,key: String,delta: float) -> bool:
 				game.notify_player(p.peer_id,"接应已经核实。先救回并叫齐所有同伴，在泵房维护口集合。",6); return true
 		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"
 		game.subway.begin(true)
-		game.broadcast("接应员把车票塞给你。「要是看见自己，别让他上车。」",9)
 	checkpoint()
 	return true
 

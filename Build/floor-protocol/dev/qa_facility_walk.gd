@@ -152,6 +152,12 @@ func scan(key: String) -> bool:
 		print("AIM ",key," from ",p.position," to ",game.world.targets[key].position)
 		await floor_test.shot("failed-"+key)
 		return false
+	if key in game.subway.FACTS:
+		var timeout=game.state.elapsed+1.5
+		while not game.state.metro.inspected.has(key) and game.state.elapsed<timeout:
+			face(game.world.targets[key].position)
+			await advance()
+		return check(game.state.metro.inspected.has(key),"observed without E "+key)
 	await key_event(KEY_E,true)
 	var until=game.state.elapsed+(2.32 if key in ["metro_skip","metro_depart"] else 1.65)
 	while game.state.elapsed<until and not stopped() and game.state.metro.stage=="docked":
@@ -178,7 +184,7 @@ func train(route: String="maintenance"):
 		while m.stage=="arriving" and not stopped(): await advance()
 		if not check(m.stage=="docked" and m.inspected.is_empty(),"new train clears the three stamps"): return
 		game.guidance.refresh()
-		if not check(game.guidance.selected=="metro_destination" and not game.subway.Pass.mismatch(m),"unseen service has no verdict"): return
+		if not check(game.guidance.selected==("metro_register" if attempt==0 else "metro_destination") and not game.subway.Pass.mismatch(m),"unseen service has no verdict"): return
 		if attempt==0:
 			if not await scan("metro_register"): return
 			if not check(m.verified.get("p"+str(p.peer_id),false),"registered my signature"): return
@@ -202,20 +208,33 @@ func train(route: String="maintenance"):
 		if not await scan("metro_skip"): return
 		if not check(m.stage=="arriving","called the next train"): return
 	if not check(not game.subway.unsafe_train() and m.rejected>0,"selected by punched observations"): return
+	var nurse={}
 	for actor in m.actors:
 		var key="person_n"+str(actor.id)
 		if not await move_to(Vector2(actor.pos.x+1.6,actor.pos.z)) or not await scan(key): return
-		if not check(actor.verified!="","signed or refused "+key): return
+		if not check(not actor.sample.is_empty() and m.escort<0,"sample only "+key): return
+		await floor_test.shot("strip-"+str(actor.id))
+		if actor.sample!=m.reference: nurse=actor
+	if not check(not nurse.is_empty(),"one independent pulse"): return
+	game.guidance.refresh()
+	if not check(game.guidance.selected=="choose_nurse" and not game.world.targets.has(game.guidance.selected),"the compass does not choose an escort"): return
+	await tap(KEY_R); await floor_test.wait(.21); await floor_test.shot("pulses"); await tap(KEY_ESCAPE)
+	if not await move_to(Vector2(nurse.pos.x+1.6,nurse.pos.z)): return
+	for i in 15:
+		face(game.world.targets["person_n"+str(nurse.id)].position); await advance()
+	await tap(KEY_Q); await floor_test.wait(.25)
+	if not check(m.escort==nurse.id,"Q gives the one stub to the independent pulse"): return
+	await floor_test.shot("escort")
 	game.guidance.refresh()
 	if not check(game.guidance.selected=="metro_depart","matched ticket routes to departure after signatures"): return
 	if not await move_to(Vector2(-.4,52)) or not await move_to(Vector2(3.15,52)): return
 	if not check(game.subway.onboard(p.position),"walked across threshold"): return
 	var deadline=game.state.elapsed+18.
-	while not m.actors.all(func(actor):return actor.mode in ["gone","boarded"]) and game.state.elapsed<deadline: await advance()
+	while m.actors[m.escort].mode!="boarded" and game.state.elapsed<deadline: await advance()
 	if not await move_to(Vector2(3.,53.1)) or not await scan("metro_depart"): return
 	if not check(m.stage=="departing","verified party departed"): return
 	while game.phase=="playing" and game.state.elapsed<deadline+10: await advance()
 	await floor_test.wait(.5); await floor_test.shot("closed")
 	var saved=c.State.new()
 	print("WALK END ",meters," elapsed ",game.state.elapsed-start," hp ",p.health)
-	check(game.phase=="result" and game.state.result=="success" and saved.load_game(c.model.save_path) and saved.data.stage=="complete" and saved.data.route==route,"complete via physical travel, persisted to disk")
+	check(game.phase=="result" and game.state.result=="success" and saved.load_game(c.model.save_path) and saved.data.stage=="complete" and saved.data.route==route and saved.data.get("facility_closeout",{}).get("transfer_aboard",0)==1 and saved.data.facility_closeout.get("signature_refused",0)==m.actors.size()-1,"complete via physical travel, persisted to disk")

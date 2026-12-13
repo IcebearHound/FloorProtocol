@@ -38,7 +38,7 @@ static func draw(h):
 	g.guidance.draw(h)
 	if g.guidance.campaign_facility():
 		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))
-	else:
+	elif not s.get("metro",{}).has("escort"):
 		var time=int(s.get("remaining",720))
 		var section="07   /   末班车站" if g.subway.active() else "07   /   NIGHT SHIFT"
 		h.text(Vector2(55,56),section,14,FADED)

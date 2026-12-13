@@ -384,7 +384,7 @@ func paragraph(pos: Vector2,value: String,width: float,font_size: int=18,color: 
 
 func facility_recapture_available() -> bool:
 	if game.phase!="playing" or not game.pointer.focused or game.pointer.engaged or game.pointer.blocked(): return false
-	if not is_instance_valid(game.guidance) or not game.guidance.campaign_facility(): return false
+	if not is_instance_valid(game.guidance) or not (game.guidance.campaign_facility() or game.state.get("metro",{}).has("escort")): return false
 	if game.campaign_loading.foreground_claimed or game.campaign.paused or game.campaign.failure: return false
 	var player=game.local_player
 	return not player.downed and not player.traversing and (not player.hidden or not player.hide_cabinet.is_empty())
@@ -408,8 +408,8 @@ func facility_recapture_mark() -> Texture2D:
 	return facility_recapture_texture
 
 func _draw_pointer_prompt():
-	if game.phase!="playing" or game.pointer.engaged or game.pointer.blocked(): return
-	if is_instance_valid(game.guidance) and game.guidance.campaign_facility():
+	if game.phase!="playing" or game.pointer.engaged or game.pointer.blocked() or game.pointer.gameplay(): return
+	if is_instance_valid(game.guidance) and (game.guidance.campaign_facility() or game.state.get("metro",{}).has("escort")):
 		if not facility_recapture_available(): return
 		var mark=facility_recapture_mark()
 		if mark: canvas.draw_texture_rect(mark,FACILITY_RECAPTURE_AREA,false)
@@ -518,7 +518,12 @@ func _draw_result():
 	rect(Rect2(165,145,7,24),Adwit.RED)
 	canvas.draw_string(Adwit.INDEX,Vector2(187,166),"SHIFT RECORD   /   CLOSEOUT",HORIZONTAL_ALIGNMENT_LEFT,-1,20,pale)
 	line(Vector2(165,190),Vector2(1275,190),Adwit.RULE)
-	text(Vector2(160,327),"交接完成" if success else "身份注销",76,pale,true)
+	var title="交接完成" if success else "身份注销"
+	var m=s.get("metro",{})
+	if not success and m.has("escort") and m.stage=="ambush":
+		title="她没上车" if m.actors[m.escort].sample==m.reference else "没有南出口"
+		if not closeout_expanded: preload("res://scripts/campaign/pulse_ticket.gd").cancelled(self,m)
+	text(Vector2(160,327),title,76,pale,true)
 	paragraph(Vector2(165,364),s.get("result_reason",""),460,21,muted)
 	if not facility_failure.is_empty():
 		_draw_campaign_closeout(facility_failure)

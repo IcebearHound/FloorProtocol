@@ -20,6 +20,7 @@ static func aim(h,key: String):
 	var g=h.game; var s=g.state
 	if key.begins_with("metro_") or key.begins_with("person_"):
 		if g.subway.active() and s.metro.stage=="docked":
+			if s.metro.has("escort") and (key.begins_with("metro_") or key.begins_with("person_n")): return
 			var mark=g.subway.Pass.stamp_for(s.metro,key,g.local_player)
 			if not mark.is_empty(): stamp(h,mark,INK,683.)
 		return

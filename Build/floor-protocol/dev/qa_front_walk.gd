@@ -5,6 +5,7 @@ var s
 var was=""
 var life=100
 var steps={}
+var dodges=0
 const Cue=preload("res://scripts/pursuit_cue.gd")
 
 func advance():
@@ -15,6 +16,21 @@ func advance():
 		steps[cue.text]=true
 		print("FOCUS ",s.elapsed," ",cue," sight=",s.mimic," near=",s.mimic.distance_to(p.position))
 		await floor_test.shot("cue-"+str(steps.size()))
+	if s.elevator_called and cue.get("kind","")=="brute" and cue.text=="避开冲撞" and not p.sidestep.active(p):
+		# The arc is relative to the actual camera. A side key is not offered
+		# until the player turns far enough for that step to clear the lane.
+		p.apply_mouse_look(Vector2(atan2(cue.dir.x,-cue.dir.y),p.pitch)/game.sensitivity)
+		cue=Cue.mark(game,p)
+	if s.elevator_called and not cue.get("options",[]).is_empty():
+		# A call takes 18 seconds. React to the same visible side keys as
+		# the pump-route driver instead of standing still for three hits.
+		for i in 10: await super.advance()
+		var choices=Cue.mark(game,p).get("options",[])
+		if not choices.is_empty():
+			await tap(KEY_D if 1 in choices else KEY_A)
+			dodges+=1
+			print("LIFT STEP ",s.elapsed," side=",p.sidestep.side," hp=",p.health)
+			await floor_test.shot("dodge-"+str(dodges))
 	if p.hold_key=="" and s.get("grip",{}).get(p.peer_id,0.)>.24 and not "--ignore" in OS.get_cmdline_user_args():
 		Input.action_release("forward"); Input.action_release("sprint")
 		var tag="lift" if s.elevator_called else "walk"
@@ -63,8 +79,12 @@ func drill():
 	await key_event(KEY_E,true); await floor_test.wait(2.32); await key_event(KEY_E,false)
 	if not check(s.case_delivered and s.elevator_called,"sent dossier, called car"): return
 	await floor_test.shot("call")
+	face(Vector3(0,1.56,11))
 	while not stopped() and game.director.lift_step(p)=="wait": await advance()
-	if not check(not stopped() and game.director.lift_step(p)=="depart","car arrived"): return
+	if stopped(): check(false,"survived the call"); return
+	if game.director.lift_step(p)=="gather" or not guide.in_reach(p,"exit",3.):
+		if not await approach("exit"): return
+	if not check(game.director.lift_step(p)=="depart","car arrived"): return
 	for i in 6:
 		face(game.world.targets.exit.position)
 		await advance()

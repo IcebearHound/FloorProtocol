@@ -214,6 +214,8 @@ static func facility(g,key: String) -> Dictionary:
 		duration=1.6 if key=="valve" and p.role==2 else 2.6
 	elif key in g.subway.FACTS or key in ["metro_register","metro_skip","metro_depart"] or key.begins_with("person_"):
 		if not g.subway.active() or s.metro.stage!="docked" or g.subway.Pass.stamp_for(s.metro,key,p)!="": return {}
+		if s.metro.has("escort"):
+			if key.begins_with("metro_") or key.begins_with("person_n"): return {}
 		duration=2.0 if key in ["metro_skip","metro_depart"] else 1.3
 	if duration<=0 or not g.world.targets.has(key): return {}
 	var progress=p.hold_progress if p.hold_key==key else 0.
