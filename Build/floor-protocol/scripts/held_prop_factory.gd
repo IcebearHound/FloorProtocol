@@ -7,13 +7,15 @@ const FLASHLIGHT_LENS=Vector3(0,0,-0.099999994)
 const FLASHLIGHT_GRIP=Vector3(0,-0.017794117,0.0125)
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
-const ON_PALM=Meals.MENU+["parts","repair_pliers","tester","wedge"]
+const ON_PALM=Meals.MENU+["revival","defibrillator","parts","repair_pliers","tester","wedge"]
 const SLEEVED=ON_PALM+["flashlight","repair_stock","dirty_sheet","cloth","portable_power","water"]
 const MODELS={"flashlight":"exploration/Flashlight","fuse":"scifi/Prop_HealthPack_Tube","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","water":"survival/WaterBottle","camera":"exploration/Photo_Camera","radio":"devices/radio",
-	"aid":"scifi/Prop_HealthPack","bandage":"survival/Bandage","medicine":"scifi/Prop_HealthPack_Tube","defibrillator":"scifi/Prop_HealthPack",
+	"aid":"scifi/Prop_HealthPack","bandage":"survival/Bandage","medicine":"scifi/Prop_HealthPack_Tube",
 	"battery":"survival/Battery","parcel":"district/FileBox","water_cargo":"office/water_cooler_bottle"}
 static func create(key: String,library) -> Node3D:
 	if preload("res://scripts/story_document_model.gd").supports(key): return preload("res://scripts/story_document_model.gd").create(key,library)
+	if key=="revival": return preload("res://scripts/campaign/echo_charm.gd").make()
+	if key=="defibrillator": return preload("res://scripts/campaign/relay_monitor.gd").make()
 	if key=="cloth": return preload("res://scripts/linen_bundle.gd").create()
 	if key=="dirty_sheet": return preload("res://scripts/laundry_coat.gd").create()
 	if key=="powerbank": return preload("res://scripts/powerbank_model.gd").create()

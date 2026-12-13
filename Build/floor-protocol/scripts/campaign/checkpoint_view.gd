@@ -62,6 +62,10 @@ static func show_in(c):
 	var title=c.label(outcome,58 if outcome.length()<12 else 35 if outcome.length()<23 else 26)
 	preload("res://scripts/horror_typography.gd").apply(title)
 	stack.add_child(title)
+	if story and c.vitals.team_downed() and c.public.five_day.failure.is_empty():
+		var line=preload("res://scripts/campaign/last_ring.gd").new()
+		line.chapter=c
+		stack.add_child(line)
 	if story and c.public.five_day.failure=="hatch":
 		var roles=preload("res://scripts/campaign/hatch_meter.gd").new()
 		stack.add_child(roles)

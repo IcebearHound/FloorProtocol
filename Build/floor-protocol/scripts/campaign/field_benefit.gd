@@ -6,6 +6,7 @@ const INK=Color("eee8db")
 const GOOD=Color("8edccb")
 const RISK=Color("ee8b69")
 var rows=[]
+var rescue=false
 var font: Font
 
 func _ready():
@@ -44,14 +45,23 @@ func display(game,item: String):
 		row.append(row[3]>0 and difference==0)
 		row[3]=difference
 		row[1]=before
-	if rows==next: return
+	if rows==next and rescue==(item=="defibrillator"): return
+	rescue=item=="defibrillator"
 	rows=next
 	font=game.hud.font
-	visible=not rows.is_empty()
-	custom_minimum_size.y=rows.size()*37
+	visible=rescue or not rows.is_empty()
+	custom_minimum_size.y=37 if rescue else rows.size()*37
 	queue_redraw()
 
 func _draw():
+	if rescue:
+		draw_rect(Rect2(0,4,27,27),GOOD)
+		draw_string(font,Vector2(0,24),"E",HORIZONTAL_ALIGNMENT_CENTER,27,17,Color("13201f"))
+		draw_string(font,Vector2(37,24),"按住 %d 秒"%preload("res://scripts/campaign/vitals.gd").REVIVE_TIME,HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
+		draw_string(font,Vector2(size.x-142,24),"同伴生命",HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
+		draw_rect(Rect2(size.x-65,13,64,9),Color("485150"))
+		draw_rect(Rect2(size.x-65,13,32,9),GOOD)
+		return
 	for i in rows.size():
 		var row=rows[i]
 		var y=i*37.+17.

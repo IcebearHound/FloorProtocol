@@ -20,6 +20,13 @@ func reset_actor(pos: Vector3):
 	row.erase("tell"); row.chasing=true; row.phase="inviting"; row.hit_at=-100; row.until=0; row.target=p.peer_id
 	p.hurt_until=0
 
+# advance() owns visitor time; physics_frame just lets the cabinet and
+# renderer settle. Never re-enable the campaign clock over this fixture:
+# even at 60 Hz the exit wait alone would grant three extra seconds of pursuit.
+func begin_route_scheduler():
+	game.set_physics_process(false)
+	print("CLOSE_CALL_MANUAL ",scheduler_diagnostic())
+
 func advance(dt: float):
 	c.model.data.total_time+=dt
 	w.move_actors(DT)
@@ -124,6 +131,7 @@ func route():
 		c.wardrobe.cabinets.tick(DT)
 		await physics_frame
 	check(not p.hidden and p.collision_mask==9,"exit returns a live real capsule")
+	check(p.health==hp,"settling the exit does not run an extra pursuit")
 	place(at); reset_actor(old)
 	p.camera.look_at(w.moving_parcel.global_position+Vector3(.02,0,.02))
 	await process_frame; await process_frame
@@ -131,6 +139,7 @@ func route():
 	check(w.carrying(c.model.data,p.peer_id),"E picks up the same package after leaving cover")
 	p.camera.rotation=Vector3.ZERO
 	advance(.05); advance(.6)
+	print("CONTACT initial=",hp," hit=",p.health," carrying=",w.carrying(c.model.data,p.peer_id))
 	check(p.health==hp-25 and not w.carrying(c.model.data,p.peer_id),"standing still permits one real hit and drops the package")
 	check(f.world.get("community_call",{}).get("hits",{}).has(c.member_tokens[p.peer_id]),"a real wound, unlike a miss, changes the community call")
 	var save=c.State.new()
@@ -150,11 +159,14 @@ func route():
 	check(c.failure and p.downed and c.panel.visible and c.modal_key=="failure","solo wipe reaches the recovery choice without a five-second wait")
 	await capture_endpoint("interrupted")
 	check(not c.actions.textbox.visible,"a transcript cannot cover checkpoint recovery")
+	var expected=c.model.data.checkpoint.get("members",{}).get(c.member_tokens[1],{}).get("personal_inventory",{}).get("equipped","none")
 	dispatched_key(KEY_ENTER,true); dispatched_key(KEY_ENTER,false)
 	for i in 420:
 		await process_frame
 		if not c.failure and not game.campaign_loading.busy and is_instance_valid(game.local_player) and not game.local_player.downed: break
 	await physics_frame; await physics_frame; await physics_frame
 	p=game.local_player
+	check(c.survival.blood.stains.is_empty() and c.survival.impact_time==0 and not p.has_meta("community_impact"),"retry clears the hit before showing the room")
+	check(p.inventory.equipped==expected and p.inventory.equipped!="parcel" and not p.inventory.bag_open,"retry restores the checkpoint hand, not the dropped parcel")
 	print("RETRY active=",c.active," fail=",c.failure," down=",p.downed," busy=",game.ui_block," modal=",c.modal_key)
 	check(not c.failure and not p.downed and not game.ui_block and c.public.five_day.event=="D1-02" and not c.public.five_day.world.actors.aunt.has("tell"),"Enter restores the actual checkpoint without an inherited attack")

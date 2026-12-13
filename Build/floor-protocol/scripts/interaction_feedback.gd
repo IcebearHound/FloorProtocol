@@ -9,12 +9,6 @@ static func campaign(c,key: String) -> Dictionary:
 	# Invalidate local presentation before choosing any HUD; task truth is untouched.
 	c.five_day.refresh_hold_attempt(key)
 	var p=c.game.local_player; var id=p.peer_id
-	var patient=c.vitals.target(p)
-	if is_instance_valid(patient):
-		var data=hold(str(patient.peer_id),"救援 "+patient.name_tag,c.vitals.REVIVE_TIME,p.revive_progress*c.vitals.REVIVE_TIME,Input.is_action_pressed("interact"),"revive")
-		data.tip="起搏器 ×1 · 松键或离开会中断救援"
-		if int(c.public.get("supplies",{}).get("defibrillator",0))<1: data.status="blocked"; data.status_text="需要起搏器"; data.tip="可从医院药房或医院委托取得"
-		return data
 	if c.access.riders.has(id): return ladder(c,p,c.access.riders[id])
 	if not c.five_day.enabled(): return {}
 	var w=c.five_day; var f=c.public.five_day; var world=f.get("world",{}); var s=world.get("hatch_struggle",{}); var escape=s.get("escape",{})

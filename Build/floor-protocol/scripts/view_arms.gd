@@ -133,7 +133,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 		var fx=chapter.nutrition_view.effects.get(player.peer_id,{})
 		if not fx.is_empty() and fx.station.is_empty() and fx.item!="pizza" and fx.item in chapter.Nutrition.FOODS:
 			meal=fx; item=meal.item
-	if item not in ["none","flashlight","detector","nutrition","cargo","revival","well_bypass","window_boards"] and not item_models.has(item):
+	if item not in ["none","flashlight","detector","nutrition","cargo","well_bypass","window_boards"] and not item_models.has(item):
 		var prop=preload("res://scripts/held_prop_factory.gd").create(item,player.game.world.library); stage.add_child(prop); player.prepare_viewmodel(prop); prop.hide(); item_models[item]=prop
 	var filing=item=="cargo" and player.game.state.get("case_carrier",0)==player.peer_id
 	if filing and not item_models.has("cargo"):
@@ -173,6 +173,13 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var pitch=.12 if key=="water" else .25
 			var turn=-.9 if key in ["repair_pliers","tester","wedge"] else .18
 			model.transform=Transform3D(Basis.from_euler(Vector3(pitch,turn,-.05)),Vector3(.245,-.213,-.51)+shift+lower)
+		if key=="revival" and model.visible:
+			preload("res://scripts/campaign/echo_charm.gd").update(model,player.revive_progress)
+			var beat=sin(PI*fmod(player.revive_progress*3.,1.))
+			model.transform=Transform3D(Basis.from_euler(Vector3(.59,-.17,-.08)),Vector3(.182,-.164+.012*beat,-.392)+shift+lower)
+		if key=="defibrillator" and model.visible:
+			preload("res://scripts/campaign/relay_monitor.gd").update(model,player.revive_progress)
+			model.transform=Transform3D(Basis.from_euler(Vector3(.61,-.12,-.09)),Vector3(.248,-.187,-.505)+shift+lower)
 		if not meal.is_empty() and key==item:
 			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
 			model.transform=ration_pose(key,float(meal.time),shift+lower)

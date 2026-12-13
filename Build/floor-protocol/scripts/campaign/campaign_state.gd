@@ -172,9 +172,14 @@ func flag(key: String) -> bool:
 	return bool(data.flags.get(key,false))
 
 func spend(key: String,count: int=1) -> bool:
+	return spend_from(key,count,wallet_actor)
+
+# A timed hand-off can finish outside the original actor's wallet context.
+# Debit the personal stack and its aggregate before either can be saved.
+func spend_from(key: String,count: int,owner_token: String) -> bool:
 	if int(data.supplies.get(key,0))<count: return false
-	if data.has("physical_items") and not wallet_actor.is_empty():
-		var owned=preload("res://scripts/campaign/physical_items.gd").bag(data,wallet_actor)
+	if data.has("physical_items") and not owner_token.is_empty():
+		var owned=preload("res://scripts/campaign/physical_items.gd").bag(data,owner_token)
 		if int(owned.get(key,0))<count: return false
 		owned[key]-=count
 	data.supplies[key]-=count

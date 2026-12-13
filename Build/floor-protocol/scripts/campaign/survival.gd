@@ -4,7 +4,6 @@ var c
 var health_bar: TextureProgressBar
 var condition
 var needs_bars={}
-var warning: Label
 var impact: ColorRect
 var deprivation_overlay: ColorRect
 var deprivation_strength=0.0
@@ -39,15 +38,14 @@ func setup(chapter,screen: Control):
 		screen.add_child(bar); needs_bars[spec[0]]=bar
 	ration=preload("res://scripts/campaign/field_ration.gd").new(); screen.add_child(ration)
 	supply_gain=preload("res://scripts/campaign/supply_gain.gd").new(); screen.add_child(supply_gain)
-	warning=c.label("",19); warning.position=Vector2(490,620); warning.size=Vector2(460,45); warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; warning.add_theme_color_override("font_color",Color("d9a98f")); preload("res://scripts/horror_typography.gd").apply(warning); screen.add_child(warning)
 	impact=ColorRect.new(); impact.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); impact.mouse_filter=Control.MOUSE_FILTER_IGNORE; impact.color=Color(0,0,0,0); screen.add_child(impact)
 	blood=preload("res://scripts/blood_overlay.gd").new(); screen.add_child(blood)
 func input(event: InputEvent) -> bool:
 	if not c.enabled or not c.game.pointer.gameplay() or c.game.ui_block or c.failure or c.paused: return false
 	if not c.actions.talking.is_empty() or c.game.speech.is_open(): return false
+	if c.vitals.input(event): return true
 	if c.active and is_instance_valid(ration) and ration.input(c,event): return true
 	if not c.active and event.is_action_pressed("aid_item") and c.game.guidance.first_aid(): return true
-	if is_instance_valid(c.game.local_player) and event.is_action("interact") and (c.game.local_player.downed or c.vitals.target(c.game.local_player)!=null): return true
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 		var p=c.game.local_player
 		# Use a held document or food in the residential campaign; other
@@ -66,6 +64,14 @@ func reachable(p,at: Vector3,reach: float=2.1) -> bool:
 	var forward=Vector3.FORWARD.rotated(Vector3.UP,p.yaw if p.local else p.target_yaw)
 	if delta.length()>.1 and forward.dot(delta.normalized())<.5: return false
 	return c.game.clear_line(p.position+Vector3.UP*1.3,at+Vector3.UP*1.3)
+func clear_impact():
+	impact_time=0.
+	if is_instance_valid(impact): impact.hide()
+	if is_instance_valid(blood): blood.clear()
+	if is_instance_valid(c) and is_instance_valid(c.game.local_player):
+		var actor=c.game.local_player
+		if actor.has_meta("community_impact"): actor.remove_meta("community_impact")
+
 func feedback(id: int,kind: String):
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p): return
@@ -149,12 +155,13 @@ func refresh_hud(delta: float=0.0):
 	var p=c.game.local_player
 	var shown=c.enabled and c.game.phase=="playing" and is_instance_valid(p) and not c.game.ui_block and c.actions.talking.is_empty()
 	if shown: shown=not p.captured and p.death_until<=clock() and not p.monitor
-	close_call.present(c,p,shown and c.active and not c.paused and not c.failure)
+	c.vitals.view.present(c,p,shown and not c.paused and not c.failure)
+	close_call.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
 	ration.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
 	supply_gain.present(delta,shown and c.active and not c.paused and not c.failure and not p.downed and not ration.visible and not close_call.visible)
 	update_deprivation(delta,shown and c.active and not c.paused and not c.failure and not p.downed)
 	health_bar.position.y=776 if c.active else 744
-	health_bar.visible=shown; warning.visible=shown
+	health_bar.visible=shown
 	condition.update(p,shown and not c.active,delta)
 	for key in needs_bars:
 		needs_bars[key].visible=shown and c.active
@@ -166,9 +173,7 @@ func refresh_hud(delta: float=0.0):
 	health_bar.max_value=Stats.health(c.public); health_bar.value=p.health
 	c.handbook.stamina.max_value=p.max_stamina()
 	var nearby=dangers(p)
-	warning.text="" if c.game.guidance.campaign_facility() else c.vitals.hint(p)
 	sensed=nearby
-	if not warning.text.is_empty(): return
 	if nearby.is_empty(): heartbeat=0; return
 	heartbeat-=delta
 	if heartbeat<=0:

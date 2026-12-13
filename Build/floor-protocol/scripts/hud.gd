@@ -355,6 +355,8 @@ func _process(_delta):
 func sync_interaction_indicator():
 	var p=game.local_player
 	if not is_instance_valid(interaction_indicator): return
+	if is_instance_valid(game.campaign) and game.campaign.enabled and game.campaign.vitals.view.busy():
+		interaction_indicator.reset(); return
 	if game.phase!="playing" or not is_instance_valid(p) or game.ui_block or modal!="" or rules_visible or p.captured or p.downed or p.hidden or p.monitor or p.death_until>game.state.get("elapsed",0) or not game.pointer.gameplay() or is_instance_valid(game.campaign) and game.campaign.active:
 		interaction_indicator.reset(); return
 	var feedback=preload("res://scripts/interaction_feedback.gd")

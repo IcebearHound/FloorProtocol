@@ -262,6 +262,7 @@ func _boot(view: Dictionary):
 		received_clock_sequence=int(clock.get("sequence",-1))
 		game.state.elapsed=float(clock.get("elapsed",game.state.get("elapsed",0)))
 	var prepared_start=game.authority and game.campaign_loading.prepared_start()
+	dialogue_audio.c=self
 	if not prepared_start: five_day.reset()
 	furniture.c=self
 	if not prepared_start: furniture.reset()
@@ -293,7 +294,8 @@ func _boot(view: Dictionary):
 	loading_trace_ticks=2 if "--profile-loading" in OS.get_cmdline_user_args() else 0
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("boot")
 	if is_instance_valid(survival.ration): survival.ration.cancel()
-	nutrition_cooldowns.clear(); nutrition_view.reset(); vitals.c=self; vitals.attempts.clear(); vitals.wipe_clock=0; vitals.last_contact=""
+	nutrition_cooldowns.clear(); nutrition_view.reset(); vitals.c=self; vitals.reset_actions()
+	survival.clear_impact()
 	if game.authority:
 		model.data.nutrition={}
 		for id in member_tokens:
@@ -406,7 +408,7 @@ func stop():
 	ready_peers.clear()
 	fridge_users.clear()
 	access.c=self; access.reset()
-	vitals.view.reset(); vitals.attempts.clear()
+	vitals.reset_actions()
 	nutrition_view.reset(); nutrition_cooldowns.clear()
 	civic_view.reset()
 	map_pins.clear(); pin_times.clear()
@@ -828,7 +830,7 @@ func refresh_story_notice(receipt: Dictionary):
 		return
 	if notice_kind=="door_view":
 		notice_kind=""; notice.text=""; notice_time=0
-	notice.visible=objective_hud.visible
+	notice.visible=objective_hud.visible and not vitals.view.busy()
 
 func clinic_door_hint(key: String) -> String:
 	var story: Dictionary=public.get("five_day",{})
@@ -1188,6 +1190,13 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	# Heartbeats only steer a live hold. Do not rebuild the entire wallet,
+	# roster and receipt history ten times a second. Vitals settles once.
+	if action in ["revive_hold","offer_echo","answer_echo"]:
+		if not enabled or not game.authority or not game.players.has(id): return
+		if action=="answer_echo": vitals.answer(id,int(value),int(station))
+		else: vitals.request(id,int(value),action=="offer_echo",int(station))
+		return
 	load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
 	var physical=load("res://scripts/campaign/physical_items.gd")
 	if game.authority and active and game.players.has(id):
@@ -1299,7 +1308,6 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if action=="fridge" and value=="close":
 		close_fridge(id,station); return
 	if enabled and game.authority and game.players.has(id):
-		if action=="revive_hold": vitals.request(id,int(value)); return
 		if game.players[id].downed and action not in ["save","menu","pause_vote","retry"]: return
 		if game.players[id].revive_target!=0 and action not in ["save","menu","pause_vote"]: return
 	if enabled and active and game.authority and game.players.has(id) and action=="spider": spiderbot.transact(id,value,station); return
@@ -1326,7 +1334,20 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		if not failure or id!=1: return
 		var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"]
 		if well_retry: ready_peers.clear()
-		model.restore_checkpoint(); _boot(model.public_view())
+		model.restore_checkpoint()
+		# Ordinary retries keep the existing player nodes. Rewind their hands
+		# with the stored items, never the parcel dropped in the failed run.
+		# Well checkpoints restore full member records via attach_member below.
+		if not well_retry:
+			for peer in game.players:
+				var inv=game.players[peer].inventory
+				var saved=model.data.get("members",{}).get(member_tokens.get(peer,""),{})
+				var bag=saved.get("personal_inventory")
+				if bag==null:
+					bag=inv.snapshot()
+					bag.equipped="none"
+				inv.restore(bag,float(game.state.get("elapsed",0)))
+		_boot(model.public_view())
 		if not game.practice: _boot.rpc(network_view(model.public_view()))
 		if well_retry:
 			attach_member(1,game.reconnect_token)
@@ -2265,6 +2286,11 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):
+	if vitals.view.busy():
+		prompt.text=""
+		icon_hints.sites=[]; icon_hints.handle=null
+		interaction_indicator.reset()
+		return
 	icon_hints.sites=[]
 	icon_hints.handle=null
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
@@ -2365,7 +2391,7 @@ func tick(delta: float):
 	if trace: trace.mark("civic_companions_boundary")
 	notice_time-=delta
 	if notice_time<=0: notice.text=""
-	dialogue_audio.c=self; dialogue_audio.tick()
+	dialogue_audio.tick()
 	actions.tick(); item_intro.tick()
 	var stock=five_day.preparation.reserve
 	if stock.packing.active(): stock.packing.tick(stock,delta)
@@ -2526,7 +2552,7 @@ func sync_state(reliable: bool=true):
 	var positions={}
 	var snapshot_view=network_view(public)
 	for id in game.players:
-		var p=game.players[id]; positions[id]=[p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.velocity,p.grounded,-1,wardrobe.hidden(p),p.hide_return,p.hide_yaw,p.home_outfit,p.lift_riding,p.lift_offset,p.health,p.downed,p.revive_target,p.revive_progress,access.snapshot(id),p.inventory.snapshot(),wardrobe.cabinets.snapshot(id)]
+		var p=game.players[id]; positions[id]=[p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.velocity,p.grounded,-1,wardrobe.hidden(p),p.hide_return,p.hide_yaw,p.home_outfit,p.lift_riding,p.lift_offset,p.health,p.downed,p.revive_target,p.revive_progress,access.snapshot(id),p.inventory.snapshot(),wardrobe.cabinets.snapshot(id),p.revive_echo]
 	# Each peer receives a baseline in _campaign_ready. If a revision
 	# changed outside an explicit action, publish that baseline first too.
 	if reliable or published_revision!=int(public.get("revision",0)):
@@ -2628,6 +2654,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		if pose.size()>17:
 			if p.downed!=bool(pose[15]): p.position=pose[0]; p.velocity=Vector3.ZERO
 			p.health=pose[14]; p.downed=pose[15]; p.revive_target=int(pose[16]); p.revive_progress=pose[17]
+			p.revive_echo=int(pose[21]) if pose.size()>21 else -1
 		if p.lift_riding!=bool(pose[12]): p.position=pose[0]; p.target_pos=pose[0]; p.velocity=Vector3.ZERO
 		var was_riding=p.lift_riding
 		p.lift_riding=bool(pose[12])

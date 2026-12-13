@@ -4,6 +4,7 @@ const Registry=preload("res://scripts/registry_skin.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Case=preload("res://scripts/campaign/psx_case.gd")
 const DESCRIPTIONS={
+	"defibrillator":"靠近倒地同伴，按住 E 三秒。用掉一台，同伴恢复一半生命。你没带时可以用对方随身的那台。",
 	"parcel":"核对面单后送到一楼 101，由张阿姨签收。搬运途中按 E 可放下，队友也可在现场接手。",
 	"water_cargo":"三份装饮水箱。搬到厨房工作台入库后，饮水才会进入背包；也可转交社区。",
 	"dirty_laundry":"202 小陈交来的待洗衣物。带到洗衣店，在洗衣机前按 E 清洗。",

@@ -42,7 +42,7 @@ static func verb(key: String,step: int) -> String:
 	return ("提起" if step==0 else "放入交接处 · ")+JOBS[key].parcel if JOBS[key].mode=="carry" else "收进回收筐" if JOBS[key].mode=="clean" else "检查控制开关" if key=="water" else "检修门禁接点"
 static func act(s,action: String,value: String,who: Dictionary) -> String:
 	if not open(s.data): return "社区服务已暂停。已领取的物资保留在背包中。"
-	if action=="civic_info": return "恢复药、绷带和急救用品都有。队友倒下了要用起搏器，别拿错。\n[恢复药] 生命 +55；起搏器用于救起倒地队友。购买使用全队资金。"
+	if action=="civic_info": return "给自己买？恢复药能补 55 点生命。给同伴备一台起搏器吧。\n要是哪天你倒下了，他们能从你包里拿，不用拿命换。钱从公账上扣。"
 	if action=="civic_buy":
 		var vendor=who.get("station","")
 		if value not in SALES.get(vendor,[]): return "这里不出售这个物品。"

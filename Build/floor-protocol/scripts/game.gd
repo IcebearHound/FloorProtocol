@@ -3,7 +3,7 @@ extends Node3D
 const PORT = 24572
 var listen_port=PORT
 const VERSION = "0.10.0-dev.20261214"
-const NETWORK_PROTOCOL = 95
+const NETWORK_PROTOCOL = 96
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
@@ -1043,7 +1043,7 @@ func _player_snapshots() -> Dictionary:
 		data[id]={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"pitch":p.pitch,"flashlight":p.flashlight,"yaw":p.rotation.y,"exposure":p.exposure,"battery":p.battery,"captured":p.captured,"hold_key":p.hold_key,"hold_progress":p.hold_progress,"station_latched":p.station_latched,"badge":p.badge,"crouch":p.crouching,"inventory":p.inventory.snapshot(),"hidden":p.hidden,"hide_yaw":p.hide_yaw,"hide_return":p.hide_return,"hide_key":p.hide_key,"hide_cabinet":p.hide_cabinet,"emf_signal":p.emf_signal,"emf_until":p.emf_until,"coffee_until":p.coffee_until,"death_until":p.death_until,"death_source":p.death_source}
 		data[id].merge({"death_started":p.death_started,"death_actor":p.death_actor,"death_style":p.death_style,"death_serial":p.death_serial})
 		if p.has_meta("physical_container"): data[id]["storage_intent"]=p.get_meta("physical_container")
-		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress})
+		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress,"revive_echo":p.revive_echo})
 		data[id].merge({"gaze":p.gaze,"safe_until":p.safe_until,"hide_pressure":p.hide_pressure})
 	return data
 
@@ -1074,7 +1074,7 @@ func _apply_snapshot(payload: PackedByteArray):
 		var p=players[id]
 		var s=poses[id]
 		p.exposure=s.exposure
-		p.downed=bool(s.get("downed",false)); p.revive_target=int(s.get("revive_target",0)); p.revive_progress=float(s.get("revive_progress",0)); p.health=float(s.get("health",p.max_health())); p.hurt_until=float(s.get("hurt_until",0))
+		p.downed=bool(s.get("downed",false)); p.revive_target=int(s.get("revive_target",0)); p.revive_progress=float(s.get("revive_progress",0)); p.revive_echo=int(s.get("revive_echo",-1)); p.health=float(s.get("health",p.max_health())); p.hurt_until=float(s.get("hurt_until",0))
 		p.battery=s.battery
 		p.hold_progress=s.hold_progress
 		p.hold_key=s.get("hold_key","")

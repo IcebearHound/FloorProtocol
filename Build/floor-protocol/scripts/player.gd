@@ -116,7 +116,11 @@ var arm_motion=preload("res://scripts/view_arms.gd").new()
 var downed=false
 var revive_target=0
 var revive_progress=0.0
+# -1: no offer; 0..3: last pulse answered during a voluntary life transfer.
+var revive_echo=-1
 var down_blend=0.0
+var fall_angle=0.0
+var fall_set=false
 var held_item=preload("res://scripts/held_item_state.gd").new()
 var view_running=false
 const JUMP_SPEED=6.7
@@ -191,14 +195,20 @@ func _process(delta):
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.life_view.pose(self): return
 	update_avatar_shadows()
 	down_blend=move_toward(down_blend,1.0 if downed else 0.0,delta*2.5)
-	var avatar_rotation=avatar.rotation; avatar_rotation.z=PI*.5*smoothstep(0,1,down_blend)
+	var fallen=smoothstep(0,1,down_blend)
+	var avatar_rotation=avatar.rotation; avatar_rotation.z=PI*.5*fallen
+	if fall_set: avatar_rotation.y=PI+fall_angle*fallen
+	if not downed and down_blend==0: fall_set=false; fall_angle=0.
 	var route=game.campaign.five_day.evacuation.route if is_instance_valid(game.campaign) and game.campaign.active else null
 	var partner=route.pair.partner(self) if route else null
 	if partner or shoulder_turn:
 		avatar_rotation.y=route.pair.heading(self,partner)-rotation.y if partner else PI
 		shoulder_turn=partner!=null
 	if avatar.rotation!=avatar_rotation: avatar.rotation=avatar_rotation
-	var avatar_position=Vector3(.65,.30,0)*down_blend
+	# The rig already faces +Z (half turn from the camera). Rolling it
+	# sideways puts its head on local +X. Centre the curled body on the
+	# rescue test point instead of pushing it through the closest wall.
+	var avatar_position=Vector3(-.34,.254,.17).rotated(Vector3.UP,fall_angle*fallen)*fallen
 	if avatar.position!=avatar_position: avatar.position=avatar_position
 	held_item.update(self,delta)
 	update_action_presentation(delta)
@@ -404,6 +414,22 @@ func face_yaw(angle: float):
 	var next=Basis(Vector3.UP,angle)
 	if basis!=next: basis=next
 
+# Sample at the temple, backpack and folded boots only on impact. Turn
+# the visual pose, not the downed player's camera or the aid contact.
+func choose_fall_angle() -> float:
+	var origin=global_position+Vector3.UP*.31
+	var best=0.
+	var penalty=INF
+	for turn in [0,1,-1,2,-2,3,-3,4]:
+		var angle=turn*PI*.25
+		var frame=global_basis*Basis(Vector3.UP,angle)
+		var blocked=0
+		for probe in [Vector3(1.15,0,.14),Vector3(.74,0,.54),Vector3(.4,0,-.37),Vector3(-.72,0,-.68),Vector3(-.85,0,.12)]:
+			if not game.clear_line(origin,origin+frame*probe): blocked+=4 if probe.x>1 else 1
+		if blocked==0: return angle
+		if blocked<penalty: penalty=blocked; best=angle
+	return best
+
 func _physics_process(delta):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_player_physics",false) else null
 	free_look_presented=false
@@ -420,10 +446,12 @@ func _physics_process(delta):
 	# Clamp before mode-specific early returns (monitor, hiding, ladders, lifts).
 	if local: update_stamina(0.0,false)
 	if downed:
-		velocity=Vector3.ZERO; avatar.moving=false; avatar.locomotion="idle"
+		velocity=Vector3.ZERO; avatar.moving=false; avatar.locomotion="seated"
 		if not local: position=target_pos; avatar.visible=true
 		else:
 			camera.position.y=lerpf(1.64,.40,down_blend); camera.rotation=Vector3(pitch,yaw-rotation.y,0); lamp.visible=false; arm_motion.conceal()
+		if not fall_set:
+			fall_angle=choose_fall_angle(); fall_set=true
 		return
 	if local and dev_flying and game.practice and is_instance_valid(game.campaign) and game.campaign.enabled:
 		debug_flight(delta); return

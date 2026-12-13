@@ -312,7 +312,7 @@ func sharing_phone() -> bool:
 	return current_item=="phone" and not str(player.game.campaign.social.views.get(player.peer_id,{}).get("kind","")).is_empty()
 
 func orient_grip(side: String,frame_override: Variant=null):
-	if not palms.has(side) or carrying or current_item=="revival": return
+	if not palms.has(side) or carrying: return
 	if side=="right" and frame_override==null and (current_item in Props.ON_PALM or (current_item=="pizza" and pizza_equipment_pose())): orient_pizza_grip(); return
 	var normal=actor.global_basis*Vector3.UP
 	var fingers=actor.global_basis*Vector3.BACK
@@ -471,19 +471,19 @@ func _process_modification():
 	var state=player.game.state; var bag=player.inventory
 	carrying=player.held_item.shows("cargo")
 	current_item=player.held_item.current if player.held_item.lowered<.999 else ""
-	if not items.has(current_item) and current_item not in ["","none","phone","nutrition","cargo","revival","well_bypass"]:
+	if not items.has(current_item) and current_item not in ["","none","phone","nutrition","cargo","well_bypass"]:
 		var prop=preload("res://scripts/held_prop_factory.gd").create(current_item,library); actor.add_child(prop); prop.hide(); items[current_item]=prop
 		if player.local and player.game.campaign.enabled: player.game.campaign.mesh_layers(prop,4)
-	if not items.has(current_item) and not carrying and current_item!="revival": sync_items(); return
+	if not items.has(current_item) and not carrying: sync_items(); return
 	hand_error=0
 	for side in chains:
-		if side=="left" and not carrying and current_item not in ["aid","terminal","revival"]: continue
+		if side=="left" and not carrying and current_item not in ["aid","terminal"]: continue
 		var sign_x=signf(actor.to_local(world_pose(chains[side].arm).origin).x)
 		var at=Vector3(sign_x*(.22 if carrying else .23),1.10 if carrying else 1.19,.32 if carrying else .33)
 		at.y-=.36 if player.crouching else 0.0
 		at.y-=.45*smoothstep(0,1,player.held_item.lowered)
 		if current_item=="phone": at+=Vector3(0,.25+(.05 if sharing_phone() else 0),-.08)*(1-player.held_item.lowered)
-		if current_item=="revival": at=Vector3(sign_x*.2,.45,.50)
+		if current_item in ["revival","defibrillator"]: at+=Vector3(0,-.12,.13)
 		if bag.busy(player): at+=Vector3(0,.04,-.035)*sin(bag.progress(player)*PI)
 		solve(side,actor.to_global(at))
 		orient_grip(side)
@@ -594,10 +594,17 @@ func sync_items(final_pose: bool=false):
 			pose.grip_world=item.global_transform*Props.marker_transform(item,"Grip")
 			pose.source="skeleton_updated"; pose.frame=Engine.get_process_frames()
 			flashlight_pose=pose; continue
+		if key=="revival":
+			if not final_pose: continue
+			var palm=flashlight_skin_contact()
+			if palm.is_empty(): item.hide(); continue
+			preload("res://scripts/campaign/echo_charm.gd").hang(item,actor.global_basis.orthonormalized(),palm.points,player.revive_progress)
+			continue
 		if key in Props.ON_PALM or (key=="pizza" and pizza_equipment_pose()):
 			if not final_pose: continue
 			var basis=actor.global_basis.orthonormalized(); var support=pizza_skin_support(basis)
 			if support.is_empty(): item.hide(); continue
+			if key=="defibrillator": preload("res://scripts/campaign/relay_monitor.gd").update(item,player.revive_progress)
 			var box=library.bounds(item,item.transform.affine_inverse())
 			var seat=box.get_center(); seat.y=box.position.y
 			if key=="pizza": seat.x=box.end.x-.025

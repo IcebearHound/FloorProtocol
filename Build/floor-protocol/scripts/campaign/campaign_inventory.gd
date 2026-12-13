@@ -382,7 +382,7 @@ func attach_backpacks():
 		var n=preload("res://scripts/carried_backpack.gd").new(); n.name="CarriedBackpack"; n.player=p; p.add_child(n)
 static func use_item(model,key: String) -> String:
 	if preload("res://scripts/campaign/nutrition_rules.gd").FOODS.has(key): return preload("res://scripts/campaign/nutrition_rules.gd").consume(model,1,key)
-	if key=="defibrillator": return "起搏器用于救援倒地队友，请对准队友进行救援。"
+	if key=="defibrillator": return "面向倒地同伴，按住 E 三秒。你没带起搏器时，可以用对方随身的那台。"
 	if key=="spiderbot": return "到充电座部署机器狗，然后通过手机遥控。"
 	if key in ["dirty_laundry","clean_laundry"]: return "待洗衣物在洗衣店机器前按 E 使用；洗净衣物请面对面交还 202 小陈。"
 	if key not in Catalog.DEFINITIONS: return "这个物品需要在对应地点使用。"
