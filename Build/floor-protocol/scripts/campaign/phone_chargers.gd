@@ -9,19 +9,19 @@ func build():
  var c=power.c; var map=c.map
  var source=map.get_node_or_null("Buildings/A02")
  if not source: return
- var disc=Pad.body(); var shelf=Pad.mount()
+ var disc=Pad.body()
+ # Use the free front corner of each nightstand, opposite the phone or clock.
+ var offsets=[Vector2(.11,.18),Vector2(-.11,-.18),Vector2(.11,-.18),Vector2(-.62,-.25)]
  for i in 4:
   var anchor=source.get_node(["Chest_drawers_03_002","Chest_drawers_03_006","Chest_drawers_03_012","Table"][i])
   var box=anchor.global_transform*anchor.mesh.get_aabb()
-  var at=Vector3(box.get_center().x,box.end.y+.025,box.get_center().z)
-  if i<3:
-   at.x+=(-.43 if i==1 else .43)
-  if i==3: at.x-=.62; at.z-=.25
+  var at=box.get_center()+Vector3(offsets[i].x,0,offsets[i].y)
+  at.y=box.end.y+Pad.BASE_HEIGHT
   var dock=Area3D.new(); var key="charger_"+str(i); dock.name=key; add_child(dock); dock.global_position=at
   dock.collision_layer=4; dock.collision_mask=0; dock.set_meta("campaign_target",key); dock.set_meta("title",["卧室 1 床头","卧室 2 床头","卧室 3 床头","一楼餐桌"][i]+" · 无线充电")
-  var collision=CollisionShape3D.new(); var shape=BoxShape3D.new(); shape.size=Vector3(.38,.20,.38); collision.shape=shape; collision.position.y=.07; dock.add_child(collision)
+  var collision=CollisionShape3D.new(); var shape=BoxShape3D.new(); shape.size=Vector3(.30,.20,.30) if i<3 else Vector3(.38,.20,.38); collision.shape=shape; collision.position.y=.07; dock.add_child(collision)
   dock.rotation.y=-PI/2 if i in [1,3] else PI/2
-  docks[key]=Pad.setup(dock,i,disc,shelf); c.targets[key]=dock
+  docks[key]=Pad.setup(dock,disc); c.targets[key]=dock
 func remote_bank_model(player) -> Node3D:
  if player.local: return null
  var equipment=player.equipment

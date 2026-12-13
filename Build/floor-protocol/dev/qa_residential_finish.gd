@@ -73,7 +73,18 @@ func check_pads():
 		var phone=world.props[p.peer_id]
 		var center=dock.to_local(phone.global_position)
 		var oled=phone.get_node("HandsetOLED").material_override
-		check(dock.has_node("BedsideWing")==(i<3) and center.distance_to(Vector3.UP*Pad.PHONE_Y)<.0001 and phone.global_basis.z.normalized().dot(Vector3.UP)>.999,key+" rests flat on its own support")
+		var surface=["Chest_drawers_03_002","Chest_drawers_03_006","Chest_drawers_03_012","Table"][i]
+		var table=c.map.get_node("Buildings/A02/"+surface)
+		var top=table.global_transform*table.get_aabb()
+		var pad=dock.get_node("InductionPad")
+		var bounds=pad.global_transform*pad.get_aabb()
+		var inside=Rect2(top.position.x,top.position.z,top.size.x,top.size.z).encloses(Rect2(bounds.position.x,bounds.position.z,bounds.size.x,bounds.size.z))
+		check(not dock.has_node("BedsideWing") and inside and absf(bounds.position.y-top.end.y)<.004,key+" sits directly on the tabletop without overhang")
+		check(center.distance_to(Vector3.UP*Pad.PHONE_Y)<.0001 and phone.global_basis.z.normalized().dot(Vector3.UP)>.999,key+" handset rests flat on the pad")
+		if i<3:
+			var aim=home.to_local(dock.global_position)
+			await photo(home,key+"-table",aim+Vector3(-.96 if i==1 else .96,.735,-.14 if i==0 else .14),aim,52)
+			check(c.Reach.accessible(p,dock,power.PICKUP_RANGE),key+" is reachable from beside the bed")
 		check(world.docks[key].label.text=="充电中" and oled.get_shader_parameter("mode")==Device.Display.CHARGE and is_equal_approx(oled.get_shader_parameter("charge"),.64),key+" reads the live level")
 	state.source="charger_0"
 	await photo(home,"charging",at+Vector3(.416,.36,.064),at,48)

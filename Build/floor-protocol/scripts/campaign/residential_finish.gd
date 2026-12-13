@@ -11,7 +11,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 	var home=map.get_node("Buildings/HouseA")
 	var visual=map.get_node("Buildings/A02")
 	if not home.has_node("ReadingRoom"):
-		jobs.append(bedrooms.bind(home,layer))
+		jobs.append(bedrooms.bind(home,visual,layer))
 		jobs.append(living.bind(home,visual,layer))
 		jobs.append(utility.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").telephone.bind(home,visual,layer))
@@ -34,7 +34,11 @@ static func steps(map: Node3D,layer: int) -> Array:
 					jobs.append(Flats.furnish.bind(unit,level,i))
 	return jobs
 
-static func bedrooms(home,layer):
+static func bedrooms(home,visual,layer):
+	# Clear the front corners for the charging pads before HomeLighting
+	# binds the lamps. Move the original anchors and their colliders together.
+	visual.get_node("Desk_lamp_001").global_position+=home.global_basis*Vector3(0,0,-.135)
+	visual.get_node("Desk_lamp_003").global_position+=home.global_basis*Vector3(.102,0,-.024)
 	var b=Props.new()
 	# Leave the remote on the west bed and the camera/seat anchors clear.
 	b.throw_over(Vector3(-5.183,4.48,.915),1.934,.263,Color("527b72"),PI/2)
