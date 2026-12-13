@@ -264,3 +264,10 @@ func drill():
 	await floor_test.wait(.5); await floor_test.shot("04-end")
 	var saved=c.State.new()
 	check(game.phase=="result" and game.state.result=="success" and saved.load_game(c.model.save_path) and saved.data.stage=="complete" and saved.data.route=="maintenance" and saved.data.get("facility_closeout",{}).get("train_checks",0)==3,"completed campaign receipt persists to disk")
+	if not check(game.hud.carriage!=null,"completed train opens the carriage without a reload"): return
+	var stage=game.hud.carriage.set_piece
+	if not game.state.campaign_closeout.has("keepsake"): return
+	await tap(KEY_E)
+	await floor_test.wait(.95)
+	check(stage.examining and stage.lean==1. and stage.kind==game.state.campaign_closeout.get("keepsake",""),"inspect the part taken from SAFE-07 after departure")
+	await floor_test.shot("05-keepsake")

@@ -109,10 +109,10 @@ func can_continue_facility_directly(saved) -> bool:
 	return activation_model==null and not is_instance_valid(prepared_map) and not is_instance_valid(staging_view) and not is_instance_valid(game.campaign.map)
 func startup(force_residential: bool=false) -> bool:
 	if busy or preloading or startup_complete or game.campaign.active or game.phase!="menu": return false
-	if not force_residential and not scene_preparation_started:
+	if not force_residential:
 		# The menu only predicts where Continue will land. The button still validates the actual save.
 		var saved=resume_reader()
-		if saved.load_game() and can_continue_facility_directly(saved): return false
+		if saved.load_game() and (saved.data.stage=="complete" or can_continue_facility_directly(saved)): return false
 	scene_preparation_started=true
 	generation+=1
 	var ticket=generation
@@ -337,6 +337,14 @@ func begin(resume: bool=false):
 		saved=resume_reader()
 		if not saved.load_game():
 			game.hud.notify(saved.error,8); return
+		if game.phase=="menu" and saved.data.stage=="complete":
+			# Viewing an ending is not a new shift. Never prepare a street, bind
+			# a member or write the save. Lobby boots still use the shared round.
+			if preloading or startup_complete: cancel()
+			game.authority=true; game.practice=true
+			game.campaign.apply_completed_result(saved.data)
+			game.phase="result"; game.hud.show_result()
+			return
 		if saved.data.stage in ["intake","safe_night","morning"]: path=SCENES[1]
 		facility_direct=can_continue_facility_directly(saved)
 		resume_prepared=not facility_direct and path==SCENES[0] and saved.FiveDay.active(saved.public_view())

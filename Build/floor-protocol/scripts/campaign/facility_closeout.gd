@@ -51,13 +51,18 @@ static func present(data: Dictionary) -> Dictionary:
 	if neighbors>=0: archived.append("互助邻居 %d 位"%neighbors)
 	if data.get("evidence") is Dictionary: archived.append("留存证据 %d 条"%data.evidence.size())
 	var page={"overview":overview,"details":details,"grade":grade,"summary":" · ".join(archived)}
-	var note=preload("res://scripts/campaign/night_line.gd").postscript(data)
+	var line=preload("res://scripts/campaign/night_line.gd")
+	var note=line.postscript(data)
+	if not note.is_empty(): page["keepsake"]=line.keepsake(data)
 	if note.is_empty():
 		var evidence=data.get("evidence",{})
 		if evidence.has("morning_bowl") or evidence.has("morning_stub"): page["chapter"]="第十三份早餐"
 		if evidence.has("morning_bowl"):
+			page["keepsake"]="bowl"
 			note="到站后，行李里多了一只碗。碗底有两个圈。一个是我画的，另一个还没干。"
 		elif evidence.has("morning_stub"):
+			page["keepsake"]="stub"
+			page["serial"]=str(data.get("code",""))
 			note="车停了。有人从座椅背后递来半张餐票，撕口跟我手上的严丝合缝。"
 	if not note.is_empty(): page["postscript"]=note
 	return page

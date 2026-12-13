@@ -12,6 +12,7 @@ var game: Node
 var canvas: Control
 var font: Font
 var menu_controls: Control
+var carriage
 var closeout_more: Button
 var closeout_expanded=false
 var facility_failure: Dictionary={}
@@ -98,6 +99,7 @@ func field(parent: Control,rect: Rect2,placeholder: String,value: String="") -> 
 	return f
 
 func clear_menu():
+	carriage=null
 	closeout_more=null; closeout_expanded=false; facility_failure.clear()
 	ip_field=null
 	if is_instance_valid(menu_controls):
@@ -237,11 +239,13 @@ func show_result():
 	if game.state.get("campaign_mode",false) and game.state.get("result","")=="failed" and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active:
 		show_facility_failure()
 		return
-	var campaign_win=is_instance_valid(game.campaign) and game.campaign.enabled and game.state.get("result","")=="success"
+	var campaign_win=is_instance_valid(game.campaign) and game.state.has("campaign_closeout") and game.state.get("result","")=="success"
+	if campaign_win:
+		carriage=preload("res://scripts/campaign/carriage_ending.gd").new()
+		carriage.install(self,game.state.get("campaign_closeout",{}))
+		return
 	if game.authority:
-		if campaign_win:
-			button(menu_controls,Rect2(165,698,460,48),"开始新旅程…",func(): request_new_campaign(func(): game.campaign.start())).name="NewCampaignFromResult"
-		elif is_instance_valid(game.campaign) and game.campaign.enabled:
+		if is_instance_valid(game.campaign) and game.campaign.enabled:
 			var wiped=game.campaign.model.facility_snapshot_wiped()
 			var at_entry=wiped and game.campaign.model.can_recover_facility_entry(game.reconnect_token.sha256_text())
 			if wiped and not at_entry:
@@ -255,26 +259,7 @@ func show_result():
 				var caption="从设施入口检查点恢复" if at_entry else "从最近战役检查点恢复"
 				button(menu_controls,Rect2(165,624,460,56),caption,func(): game.campaign.start(true,at_entry),true)
 		else: button(menu_controls,Rect2(165,624,460,56),"重新交接 · 再值一班",func(): game.start_round(),true)
-	var back=button(menu_controls,Rect2(165,624,460,56) if campaign_win else Rect2(165,698,460,48),"返回主菜单",game.return_menu,campaign_win)
-	var receipt: Dictionary=game.state.get("campaign_closeout",{})
-	if not campaign_win or receipt.is_empty(): return
-	if not receipt.get("details",[]).is_empty() or not str(receipt.get("summary","")).is_empty():
-		closeout_more=button(menu_controls,Rect2(780,698,245,48),"交接详情",toggle_closeout_details)
-		closeout_more.name="CampaignCloseoutDetails"
-		var restart=menu_controls.get_node_or_null("NewCampaignFromResult") as Button
-		back.focus_neighbor_right=back.get_path_to(closeout_more)
-		closeout_more.focus_neighbor_left=closeout_more.get_path_to(back)
-		back.focus_next=back.get_path_to(closeout_more)
-		if restart!=null:
-			closeout_more.focus_next=closeout_more.get_path_to(restart)
-			restart.focus_next=restart.get_path_to(back)
-			back.focus_previous=back.get_path_to(restart)
-			restart.focus_previous=restart.get_path_to(closeout_more)
-		else:
-			closeout_more.focus_next=closeout_more.get_path_to(back)
-			back.focus_previous=back.get_path_to(closeout_more)
-		closeout_more.focus_previous=closeout_more.get_path_to(back)
-	back.grab_focus.call_deferred()
+	button(menu_controls,Rect2(165,698,460,48),"返回主菜单",game.return_menu)
 
 func show_facility_failure():
 	var state=game.state
@@ -327,11 +312,16 @@ func facility_recovery_action() -> Dictionary:
 func toggle_closeout_details():
 	if not is_instance_valid(closeout_more) or game.phase!="result" or not modal.is_empty(): return
 	closeout_expanded=not closeout_expanded
+	if carriage and is_instance_valid(carriage.target): carriage.target.visible=not closeout_expanded
 	var title="交接详情" if facility_failure.is_empty() else "值班详情"
 	closeout_more.text="收起"+title if closeout_expanded else title
 	canvas.queue_redraw()
 
 func _unhandled_key_input(event: InputEvent):
+	if carriage and is_instance_valid(carriage.target) and carriage.target.is_visible_in_tree() and event.is_action_pressed("interact"):
+		carriage.inspect()
+		get_viewport().set_input_as_handled()
+		return
 	if not closeout_expanded or not is_instance_valid(closeout_more) or game.phase!="result" or not modal.is_empty(): return
 	if event.is_action_pressed("pause"):
 		toggle_closeout_details()
@@ -518,6 +508,9 @@ func _draw_cast():
 	text(Vector2(912,88),"选择即保存",15,muted)
 
 func _draw_result():
+	if carriage:
+		carriage.draw(game.state.get("campaign_closeout",{}))
+		return
 	var s=game.state
 	var success=s.get("result","")=="success"
 	rect(Rect2(0,0,1440,900),Color("#101114ee"))
@@ -528,9 +521,6 @@ func _draw_result():
 	paragraph(Vector2(165,364),s.get("result_reason",""),460,21,muted)
 	if not facility_failure.is_empty():
 		_draw_campaign_closeout(facility_failure)
-		return
-	if success and s.has("campaign_closeout"):
-		_draw_campaign_closeout(s.campaign_closeout)
 		return
 	text(Vector2(165,553),"交接评级    "+str(s.get("shift_grade","")),20,Adwit.WARM)
 	var duration=int(s.get("elapsed",0))
@@ -546,11 +536,6 @@ func _draw_result():
 	paragraph(Vector2(780,684),str(s.get("campaign_summary","班次编号    "+str(s.get("seed",0)))),490,18,muted)
 
 func _draw_campaign_closeout(receipt: Dictionary):
-	var note=str(receipt.get("postscript",""))
-	if not note.is_empty():
-		line(Vector2(165,483),Vector2(625,483),Adwit.RULE)
-		text(Vector2(165,519),str(receipt.get("chapter","07 回线"))+"    /    交班之后",18,Adwit.WARM)
-		paragraph(Vector2(165,539),note,460,21,pale)
 	var y=260.0
 	for row in receipt.get("overview",[]):
 		_draw_closeout_row(row,y,22)

@@ -77,14 +77,22 @@ static func restore(model,profile: Dictionary,key: String,track: String) -> Stri
 	model.fact("line_"+key,"07 回线 · "+roll[1]+" / "+track,message)
 	return ""
 
-static func postscript(data: Dictionary) -> String:
+static func keepsake(data: Dictionary) -> String:
 	var f=data.get("five_day",{})
 	if not data.get("evidence",{}).has("line_receipt"): return ""
 	if data.evidence.has("line_brake"):
-		return "下车时，夏禾把帆布还给了我。红线底下缝着一张小纸条：明天不用来接班了。" if f.get("branches",{}).get("donation")=="donate" else "车窗起雾了。夏禾伸出手，在玻璃上写下自己的名字。这一次，倒影没跟着写。"
+		return "seam" if f.get("branches",{}).get("donation")=="donate" else "window"
 	if data.evidence.has("line_parcel") and f.get("night_line",{}).get("parcel","")==channel(f,"parcel"):
-		return "到站后，一〇一又打来电话。我没接。隔着车窗，我看见自己在值班室里拿起了听筒。"
-	return "末班车开出去很久，手机才响。是我自己的号码。留言只有一句：怎么还没来换我？"
+		return "office"
+	return "voicemail"
+
+static func postscript(data: Dictionary) -> String:
+	match keepsake(data):
+		"seam": return "下车时，夏禾把帆布还给了我。红线底下缝着一张小纸条：明天不用来接班了。"
+		"window": return "车窗起雾了。夏禾伸出手，在玻璃上写下自己的名字。这一次，倒影没跟着写。"
+		"office": return "到站后，一〇一又打来电话。我没接。隔着车窗，我看见自己在值班室里拿起了听筒。"
+		"voicemail": return "末班车开出去很久，手机才响。是我自己的号码。留言只有一句：怎么还没来换我？"
+	return ""
 
 static func register(model):
 	var f=model.data.get("five_day",{})
