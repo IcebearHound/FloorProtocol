@@ -6,7 +6,7 @@ func check(ok: bool,label: String):
 	if not ok: failures.append(label); push_error(label)
 func run():
 	var screen=Control.new(); screen.size=Vector2(1440,900); root.add_child(screen)
-	screen.theme=load("res://assets/ui/bloodlines/theme.tres")
+	screen.theme=load("res://assets/ui/registry/night_registry.tres")
 	var chapter=preload("res://scripts/campaign/chapter_director.gd").new()
 	var label=chapter.label("",20); label.size=Vector2(720,90); screen.add_child(label)
 	var strip=preload("res://scripts/campaign/context_icons.gd").new(); strip.source=label; screen.add_child(strip)
@@ -23,9 +23,13 @@ func run():
 		root.get_texture().get_image().save_png(out.path_join("shortcuts.png"))
 	label.text="双手正忙\n[ E ] 放下纸箱\n沿楼梯下楼"
 	await process_frame; await process_frame
-	check(label.visible and not strip.visible and not label.get_rect().intersects(caption.get_rect()),"mixed context remains whole and clear of subtitles")
+	check(not label.visible and strip.visible and not strip.get_rect().intersects(caption.get_rect()),"mixed context remains whole and clear of subtitles")
+	check(strip.get_child_count()==3 and strip.get_child(0).text=="双手正忙" and strip.get_child(1).binding=="E" and strip.get_child(2).text=="沿楼梯下楼","no condition lost around a keycap")
 	caption.hide(); await process_frame; await process_frame
-	check(label.position.y==690,"primary position restored after dialogue")
+	check(strip.position.y==525,"primary position restored after dialogue")
+	label.text="门已锁定 · 请等其他人回来"
+	await process_frame; await process_frame
+	check(strip.visible and not label.visible and strip.get_child_count()==1,"status without shortcuts has a dedicated surface")
 	modal.show(); await process_frame; await process_frame
 	check(not label.visible and not strip.visible,"modal suppresses stale hints")
 	chapter.free(); screen.queue_free(); await process_frame

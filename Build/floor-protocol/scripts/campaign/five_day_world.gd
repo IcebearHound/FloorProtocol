@@ -569,12 +569,14 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D5-03": c.request("five_well_aid","battery",""); return true
 		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02": c.request("five_well_aid","preview",""); return true
 		if code==KEY_F and c.aim()=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false): c.request("five_backup","recharge","pantry"); return true
-		if c.aim()=="five_camera_console":
-			if code==KEY_F: preparation.surveillance.mark_next(); return true
-			if code==KEY_R: c.handbook.open("terminal"); return true
+		if c.aim()=="five_camera_console" and preparation.surveillance.available(c.aim()):
+			if code==KEY_F and preparation.surveillance.installing() and preparation.surveillance.required().any(func(site):return not c.public.cameras.has(site)):
+				preparation.surveillance.mark_next(); return true
+			if code==KEY_R and not c.public.cameras.is_empty(): c.handbook.open("terminal"); return true
 		if c.aim().begins_with("camera_") and not preparation.surveillance.hint(c.aim()).is_empty():
-			if code==KEY_E: c.camera_install.c=c; c.camera_install.begin(c.aim()); return true
-			if code==KEY_R: c.channel=c.aim().trim_prefix("camera_"); c.handbook.open("terminal"); return true
+			var site=c.aim().trim_prefix("camera_")
+			if code==KEY_E and not c.public.cameras.has(site): c.camera_install.c=c; c.camera_install.begin(c.aim()); return true
+			if code==KEY_R and c.public.cameras.has(site): c.channel=site; c.handbook.open("terminal"); return true
 		if (c.aim()=="spider_dock" and code in [KEY_F,KEY_R]) or (c.aim()=="spiderbot" and code==KEY_R):
 			c.request("spider","dock" if code==KEY_F else "connect","spider_dock" if code==KEY_F else ""); return true
 		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true

@@ -2,7 +2,7 @@ extends HFlowContainer
 ## Shortcut chips are display-only. Never abbreviate away a condition or a
 ## second meaning (e.g. "反向操作 · 请让开门板滑动路径").
 const Prompt=preload("res://scripts/field_prompt.gd")
-const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const FieldInfo=preload("res://scripts/campaign/field_context.gd")
 var source: Label
 var caption: Control
 var modal: Control
@@ -10,6 +10,9 @@ var signature=""
 var matcher=RegEx.new()
 var use_chips=false
 var indicator: Control
+var is_notice=false
+var sites=[]
+var drawn_sites=[]
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -19,43 +22,56 @@ func _ready():
 	matcher.compile("\\[\\s*([^]\\n]+?)\\s*\\]\\s*([^\\[\\n]+)")
 	source.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	size.x=840
+	if is_notice: source.self_modulate.a=0.
 
 func rebuild(value: String):
-	signature=value; use_chips=false
+	signature=value; use_chips=false; drawn_sites=[]
 	for child in get_children(): remove_child(child); child.queue_free()
 	if value.is_empty(): return
-	var parts=matcher.search_all(value)
-	if parts.is_empty(): return
-	# If a sentence sits outside a key/action pair, keep the authored label
-	# intact rather than silently losing the first half or a whole extra line.
+	drawn_sites=sites.duplicate(true)
+	var commands=[]
 	var end=0
-	for part in parts:
-		if not value.substr(end,part.get_start()-end).strip_edges().is_empty(): return
-		if Prompt.width(part.get_string(1).strip_edges(),part.get_string(2).strip_edges())>size.x: return
+	for part in matcher.search_all(value):
+		append_status(value.substr(end,part.get_start()-end))
+		var hint=part.get_string(2).strip_edges().trim_suffix("·").strip_edges()
+		var key=part.get_string(1).strip_edges()
 		end=part.get_end()
-	if not value.substr(end).strip_edges().is_empty(): return
-	use_chips=true
-	for part in parts:
-		var hint=part.get_string(2).strip_edges(); var key=part.get_string(1).strip_edges()
-		var chip=Prompt.new()
-		chip.configure(key,hint.trim_suffix("·").strip_edges(),get_child_count()==0)
-		add_child(chip)
+		if not sites.is_empty():
+			commands.append([key,hint])
+		elif Prompt.width(key,hint)<=size.x:
+			var chip=Prompt.new()
+			chip.configure(key,hint,not use_chips)
+			add_child(chip); use_chips=true
+		else:
+			var full=FieldInfo.new()
+			full.configure(hint,size.x,key); add_child(full)
+	append_status(value.substr(end))
+	if not sites.is_empty():
+		var board=preload("res://scripts/campaign/camera_strip.gd").new()
+		board.configure(sites,commands); add_child(board)
+	use_chips=get_child_count()>0
+
+func append_status(fragment: String):
+	for line in fragment.split("\n",false):
+		var words=line.strip_edges().trim_suffix("·").strip_edges()
+		if words.is_empty(): continue
+		var info=FieldInfo.new()
+		info.configure(words,size.x); add_child(info)
 
 func _process(_delta):
 	if not is_instance_valid(source): return
 	var value=source.text
-	if value!=signature: rebuild(value)
-	var show_hint=not value.is_empty() and not (is_instance_valid(modal) and modal.visible)
-	visible=show_hint and use_chips
-	source.visible=show_hint and not use_chips
-	if not show_hint: return
-	var surface: Control=self if use_chips else source
-	var height=get_minimum_size().y if use_chips else source.size.y
-	if use_chips: size.y=height
+	if value!=signature or sites!=drawn_sites: rebuild(value)
+	if not is_notice: source.visible=false
+	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible)
+	if not visible: return
+	var surface: Control=self
+	var height=get_minimum_size().y
+	size.y=height
 	var x=(source.get_parent().size.x-surface.size.x)*.5
 	var occupied=is_instance_valid(indicator) and indicator.is_visible_in_tree()
-	var top=(694. if occupied else 525.) if use_chips else 690.0
-	if use_chips: top=minf(top,748-height)
+	var top=minf(694. if occupied else 525.,742.-height)
+	if is_notice: top=minf(752.,827.-height)
 	# Passive dialogue can coexist with walking, ladders or key prompts.
 	# Keep these usable above the real caption instead of behind its glass.
 	if is_instance_valid(caption) and caption.is_visible_in_tree():

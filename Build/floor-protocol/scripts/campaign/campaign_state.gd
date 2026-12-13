@@ -226,7 +226,15 @@ func act(action: String,value: String="",who: Dictionary={}) -> String:
 		return body
 	return response
 
+# The original short campaign buys extra breach time. In the five-day
+# campaign the four physical fittings own all reinforcement work on D3.
+static func can_reinforce_frame(view: Dictionary,house: String) -> bool:
+	if view.get("stage","")!="home" or FiveDay.active(view) or int(view.get("supplies",{}).get("parts",0))<=0: return false
+	var building=view if house=="HouseA" else view.get("house_flags",{}).get(house,{})
+	return int(building.get("reinforcement",0))<3
+
 func _act(action: String,value: String="",who: Dictionary={}) -> String:
+	if action=="reinforce" and FiveDay.active(data): return "现在不需要加固门框。"
 	error=""
 	if action.begins_with("civic_"): return Civic.act(self,action,value,who)
 	var stage=str(data.stage)

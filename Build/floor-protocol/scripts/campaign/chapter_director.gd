@@ -99,6 +99,7 @@ var task_focus=preload("res://scripts/campaign/task_focus.gd").new()
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 var interaction_indicator: PanelContainer
 var prompt: Label
+var icon_hints
 var notice: Label
 var panel: PanelContainer
 var panel_body: VBoxContainer
@@ -580,7 +581,7 @@ func build_ui():
 		crosshair.draw_circle(center,3.5,Color(0,0,0,.65),true,-1,true)
 		crosshair.draw_circle(center,2.1,Color("#fff2db"),true,-1,true))
 	prompt=label("",20); prompt.position=Vector2(360,690); prompt.size=Vector2(720,90); prompt.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; screen.add_child(prompt)
-	var icon_hints=load("res://scripts/campaign/context_icons.gd").new(); icon_hints.source=prompt; screen.add_child(icon_hints)
+	icon_hints=load("res://scripts/campaign/context_icons.gd").new(); icon_hints.source=prompt; screen.add_child(icon_hints)
 	interaction_indicator=load("res://scripts/interaction_indicator.gd").new(); screen.add_child(interaction_indicator); icon_hints.indicator=interaction_indicator
 	notice=label("",18); notice.position=Vector2(340,748); notice.size=Vector2(760,48); notice.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; screen.add_child(notice)
 	notice.set_anchor(SIDE_LEFT,.5,false); notice.set_anchor(SIDE_RIGHT,.5,false)
@@ -601,6 +602,9 @@ func build_ui():
 	phone_facility.c=self; actions.setup(self,screen); handbook.setup(self,screen); campaign_inventory.setup(self,screen); developer_tools.c=self
 	interaction_indicator.follow_campaign_caption(actions.textbox)
 	icon_hints.caption=actions.textbox; icon_hints.modal=panel
+	var feedback=preload("res://scripts/campaign/context_icons.gd").new()
+	feedback.source=notice; feedback.is_notice=true; feedback.caption=actions.textbox; feedback.modal=panel
+	screen.add_child(feedback)
 	survival.setup(self,screen)
 	boundary.setup(self,screen)
 
@@ -1103,11 +1107,11 @@ func _request(action: String,value: String,station: String):
 	if game.authority: perform(multiplayer.get_remote_sender_id(),action,value,station)
 
 func permitted(action: String,value: String,station: String) -> bool:
+	if action=="reinforce": return Layout.base_key(station)=="home_door" and value.is_empty() and State.can_reinforce_frame(model.data,Layout.house_for_key(station))
 	station=Layout.base_key(station)
 	if action=="home_light": return value=="toggle" and home_lighting.operable(station)
 	if action=="water_source": return station.begins_with("water_") and value in ["drink","fill"]
 	if action.begins_with("civic_"): return State.Civic.permitted(action,value,station)
-	if action=="reinforce": return station=="home_door" and value.is_empty()
 	if action=="cache": return station=="bath_storage" and load("res://scripts/campaign/emergency_storage.gd").permitted(value)
 	if action=="pet": return companions.Rules.permitted(value,station)
 	if action.begins_with("job_"): return State.Jobs.permitted(action,value,station)
@@ -1684,6 +1688,9 @@ func query_aim() -> String:
 		var at=Reach.nearest(target,camera.global_position); var distance=camera.global_position.distance_to(at)
 		var alignment=forward.dot((at-camera.global_position).normalized())
 		var nearby=door_nodes.has(key) and distance<1.9
+		# At the upstairs landing a closed bedroom door can be behind the
+		# player. Keep side-pull assistance for closing an open leaf only.
+		if nearby and key.begins_with("interior_") and not public.flags.get(key+"_open",false): nearby=false
 		if base_key=="bed" and distance<2.0:
 			nearby=(forward.y<-.2 and alignment>.5) or not State.FiveDay.tasks(public,"bed").is_empty()
 		# A spent target on this crowded bench must not hand its prompt to
@@ -2173,6 +2180,7 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):
+	icon_hints.sites=[]
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
@@ -2226,6 +2234,8 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		prompt.text="手机充电中 · %s%% · 切换物品可收起"%roundi(phone_power.level()) if phone_power.state().get("source","")=="bank" else "手持充电宝 · [ E ] 连接手机充电 · 切换快捷物品可收起"
 	update_interaction_indicator(key,receipt)
 	if not physical_hint.is_empty() and not panel.visible and actions.talking.is_empty(): prompt.text=physical_hint
+	if key=="five_camera_console" and five_day.enabled() and not prompt.text.is_empty() and prompt.text==five_day.preparation.surveillance.hint(key):
+		icon_hints.sites=five_day.preparation.surveillance.coverage()
 
 func update_interaction_indicator(key: String,receipt: Dictionary={}):
 	if not is_instance_valid(interaction_indicator): return

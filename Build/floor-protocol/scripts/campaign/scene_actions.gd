@@ -120,7 +120,7 @@ func hints(key: String) -> String:
 		if c.door_pivot(station).get_meta("door_obstructed",false):
 			return "[ E ] 反向操作 · 请让开门板滑动路径" if c.door_pivot(station).get_meta("door_motion","")=="sliding" else "[ E ] 反向操作 · 请让开门板下方"
 		if c.Layout.active(c) and not c.State.Jobs.door_job(c.public,station).is_empty(): return "[ E ] 开关门  [ Q ] 敲门 / 邻里委托"
-		return "[ E ] 开关门"+("  [ V ] 签收快递" if key=="home_door" and c.public.get("phone_orders",[]).any(func(o): return o.get("status","")=="door" and o.get("house","HouseA")==c.Layout.house_for_key(station)) else "")+("  [ Q ] 看猫眼  [ C ] 加固门框" if key=="home_door" and c.near_peephole() else "")
+		return "[ E ] 开关门"+("  [ V ] 签收快递" if key=="home_door" and c.public.get("phone_orders",[]).any(func(o): return o.get("status","")=="door" and o.get("house","HouseA")==c.Layout.house_for_key(station)) else "")+("  [ Q ] 看猫眼" if key=="home_door" and c.near_peephole() else "")+("  [ C ] 加固门框" if key=="home_door" and c.near_peephole() and c.State.can_reinforce_frame(c.public,c.Layout.house_for_key(station)) else "")
 	if key=="fridge": return "[ E ] 打开冰箱"
 	if key=="bath_storage": return "[ E ] 打开储备柜"
 	if key=="journal": return "[ E ] 查看通讯录与留存录像"
@@ -180,7 +180,7 @@ func input(event: InputEvent) -> bool:
 			var job=c.State.Jobs.door_job(c.public,key)
 			if not job.is_empty(): c.request("job_visit",job,key); return true
 		if base=="home_door" and code==KEY_Q and c.near_peephole(): c.open_panel(c.peephole_key()); return true
-		if base=="home_door" and code==KEY_C: c.request("reinforce","",key); return true
+		if base=="home_door" and code==KEY_C and c.near_peephole() and c.State.can_reinforce_frame(c.public,c.Layout.house_for_key(key)): c.request("reinforce","",key); return true
 		return false
 	if base=="bath_storage" and code==KEY_E: c.open_panel(key); return true
 	if base=="journal" and code==KEY_E:

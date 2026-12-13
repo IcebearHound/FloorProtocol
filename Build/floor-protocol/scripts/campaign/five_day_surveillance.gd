@@ -18,6 +18,7 @@ var mounts={}
 var sessions={}
 var watch_key=""
 var watch_at=-1.0
+var active_sites=null
 
 func setup(world):
 	w=world; c=w.c; mounts={}; sessions={}; watch_key=""; watch_at=-1.0
@@ -39,7 +40,10 @@ func setup(world):
 	# Stand on the original hallway floor outside the stairwell parapet.
 	w.anchor("five_camera_console","室内监控 · 核对已入住卧室",Space.point(c,"A02",Vector3(-10.8,5,-24.2)),Space.point(c,"A02",Vector3(-10.8,3.85,-25.35)))
 
-func restore(): mounts={}; sessions={}; watch_key=""; watch_at=-1.0
+	active_sites=null
+	sync_sites()
+
+func restore(): active_sites=null; mounts={}; sessions={}; watch_key=""; watch_at=-1.0
 
 func required() -> Array:
 	var keys=[]
@@ -85,7 +89,38 @@ func viewed(id: int,action: String,key: String):
 	state.viewed.append(key)
 	c.send_message(id,"已记录"+str(SITES[key][3])+"的现场视野。墙后区域仍不可见，切换另一机位交叉确认。"); w.commit()
 
+func installing() -> bool:
+	var f=c.public.five_day
+	return f.event=="D4-02" and f.get("done",{}).has("pickup")
+
+func available(key: String) -> bool:
+	if key=="five_camera_console": return installing() or c.public.cameras.keys().any(func(site):return mounts.has(site))
+	var site=key.trim_prefix("camera_")
+	return c.public.cameras.has(site) or (installing() and site in required())
+
+func sync_sites():
+	# Dormant sockets must not steal the ray from a light, door or parcel.
+	var active=c.public.get("cameras",{}).keys().filter(func(site):return mounts.has(site))
+	if installing(): active.append_array(required())
+	if active==active_sites: return
+	active_sites=active
+	for site in mounts:
+		var target=c.targets.get("camera_"+site)
+		if target is Area3D: target.collision_layer=4 if site in active else 0
+	var console=c.targets.get("five_camera_console")
+	if console is Area3D: console.collision_layer=0 if active.is_empty() else 4
+
+func coverage() -> Array:
+	var result=[]
+	var names={"room0":"西卧室","room1":"南卧室","room2":"北卧室","garage":"车库卷帘","yard":"侧院"}
+	for key in required():
+		var installed=c.public.cameras.has(key)
+		var marked=not installed and c.handbook.tracked_place=="camera_"+key
+		result.append([key,names[key],installed,marked])
+	return result
+
 func observe_visuals():
+	sync_sites()
 	# Only a visible, selected live viewport sends the continuing observation.
 	# Closing the phone or switching feeds breaks the host's short heartbeat.
 	var f=c.public.five_day
@@ -192,11 +227,13 @@ func tick(delta: float):
 
 func hint(key: String) -> String:
 	if key=="five_camera_console":
-		var rows=["[ F ] 标记下一处安装位  [ R ] 查看监控"]
-		for camera in required(): rows.append(str(SITES[camera][3])+"："+("已安装" if c.public.cameras.has(camera) else "待安装"))
-		return "\n".join(rows)
-	if key.trim_prefix("camera_") not in SITES: return ""
-	return "[ E ] 安装并检查方向  [ R ] 查看监控" if not c.public.cameras.has(key.trim_prefix("camera_")) else "[ R ] 查看监控 · 已安装"
+		if not available(key): return ""
+		var missing=required().any(func(site):return not c.public.cameras.has(site))
+		var commands="[ F ] 标记下一处安装位" if missing and installing() else ""
+		if not c.public.cameras.is_empty(): commands+="  [ R ] 查看监控"
+		return commands.strip_edges()
+	if not key.begins_with("camera_") or key.trim_prefix("camera_") not in SITES or not available(key): return ""
+	return "[ E ] 安装并检查方向" if not c.public.cameras.has(key.trim_prefix("camera_")) else "[ R ] 查看监控 · 已安装"
 
 func mark_next():
 	for key in required():
