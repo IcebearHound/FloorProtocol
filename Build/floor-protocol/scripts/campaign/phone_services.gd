@@ -82,7 +82,12 @@ func facts() -> Dictionary:
 		for key in c.game.state.get("tapes",[]): result["tape:"+str(key)]={"source":"录音线索","text":c.game.expedition.RECORDS[int(str(key).trim_prefix("tape_"))],"day":c.public.get("day",1)}
 		for i in range(c.game.state.get("orders",[]).size()):
 			var job=c.game.state.orders[i]
-			if job.active and job.seen: result["order:"+str(i)]={"source":c.game.orders.NAMES[i],"text":c.game.orders.clue(i)+"\n操作地点："+c.game.orders.ROOMS[i],"day":c.public.get("day",1)}
+			if not job.active or not job.seen: continue
+			if c.game.state.has("double_entry") and i==preload("res://scripts/campaign/double_entry.gd").LOCK:
+				var serial=c.game.state.double_entry.stamp
+				var detail="两张照片背面，都是我的登记号。" if job.done else "档案室的冲印机还亮着。把三段红线接起来。"
+				result["order:"+str(i)]={"source":"06 号底片 · "+serial,"text":detail,"day":c.public.get("day",1),"registration":serial,"exposed":job.done}
+			else: result["order:"+str(i)]={"source":c.game.orders.NAMES[i],"text":c.game.orders.clue(i)+"\n操作地点："+c.game.orders.ROOMS[i],"day":c.public.get("day",1)}
 	return result
 
 func _process(_delta):
@@ -105,7 +110,9 @@ func _process(_delta):
 	if notification_clock>=.1: notification_clock=0; notifications.observe()
 	var current=facts(); var fresh=[]
 	for key in current:
-		if not known.has(key): fresh.append(key)
+		# The archive owns its two portraits. A snapshot here would
+		# show the player's feet or the counter, not the negative.
+		if not known.has(key) and not current[key].has("registration"): fresh.append(key)
 	known=current
 	if not fresh.is_empty(): capture(fresh)
 

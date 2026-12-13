@@ -133,6 +133,21 @@ func work(i: int) -> bool:
 	if not check(job.seen,"received order "+str(i)): return false
 	if not await travel("order_console_"+str(i)): return false
 	await floor_test.shot("console-"+str(i))
+	if s.has("double_entry"):
+		var rig=game.field_devices.seal
+		if not check(not game.reception.overlay.visible and rig.screen.visible,"counter reply yields to the developed plate"): return false
+		for slot in 3:
+			for click in 4:
+				if rig.lamps[slot].emission==rig.GREEN: break
+				await tap(KEY_1+slot)
+				while not stopped() and (s.elapsed<job.next+.04 or p.inventory.busy(p)): await advance()
+				if stopped(): return check(false,"survived the archive")
+			if not check(rig.lamps[slot].emission==rig.GREEN,"registered strip "+str(slot)): return false
+		await floor_test.shot("calibrated")
+		await tap(KEY_E)
+		await floor_test.wait(.65)
+		await floor_test.shot("developed")
+		return check(job.done and not stopped(),"exposed at the viewer")
 	var keys=[]
 	if i%2==0:
 		for n in job.code: keys.append(KEY_1+n-1)

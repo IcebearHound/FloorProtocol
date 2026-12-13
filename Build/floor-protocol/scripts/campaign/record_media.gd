@@ -8,6 +8,7 @@ const DARK=Color("171b1b")
 const TEAL=Color("92cbbd")
 const RUST=Color("eb9262")
 var still: Texture2D
+var negative: Texture2D
 var film: Control
 var item: Dictionary
 var caption=""
@@ -20,7 +21,13 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 	clip_contents=true
 	mouse_filter=MOUSE_FILTER_IGNORE
 	size_flags_horizontal=SIZE_EXPAND_FILL
-	if picture:
+	if row.entry.has("registration"):
+		# Local identity is intentional. The person who verifies the glass
+		# sees their own duplicate, even if a teammate released the latch.
+		var projection=c.game.field_devices.seal.projection
+		negative=projection.source.texture
+		if row.entry.exposed: still=projection.get_texture()
+	elif picture:
 		photo=true; still=picture
 		caption="发现时的视角"
 	else:
@@ -130,11 +137,30 @@ func slip():
 		draw_string(Ink.BODY,Vector2(-164,16),title,HORIZONTAL_ALIGNMENT_CENTER,328,clampi(305/maxi(title.length(),1),16,32),DARK)
 		slab(Rect2(-50,-131,100,35),Color("d0b885aa"),1)
 
+func contact_sheet():
+	var w=minf((size.x-40.)*.5,size.y-90.)
+	var center=size*.5
+	for side in 2:
+		var origin=center+Vector2(-w-8 if side==0 else 8,-w*.5-12)
+		var paper=Rect2(origin,Vector2(w,w+40))
+		draw_set_transform(paper.get_center(),-.045 if side==0 else .03,Vector2.ONE)
+		var local=Rect2(-paper.size*.5,paper.size)
+		draw_rect(local.grow(5),PAPER if side==0 else Color("d9b68a"))
+		var image=negative if side==0 else still
+		var window=Rect2(local.position,Vector2(w,w))
+		if image: draw_texture_rect(image,window,false)
+		else:
+			draw_rect(window,Color("392c23"))
+			draw_string(Ink.BODY,Vector2(-w*.5,-8),"未冲印",HORIZONTAL_ALIGNMENT_CENTER,w,18,PAPER)
+		draw_string(Ink.BODY,local.position+Vector2(0,w+27),("来访" if side==0 else "留样")+"    "+str(item.entry.registration),HORIZONTAL_ALIGNMENT_CENTER,w,17,DARK)
+	draw_set_transform(Vector2.ZERO,0.,Vector2.ONE)
+
 func _draw():
 	var area=Rect2(Vector2.ZERO,size)
 	var plan=not photo and item.fact=="five_blueprint"
 	draw_rect(area,Color("1b3850") if plan else Color("101416"))
 	if film: return
+	if negative: contact_sheet(); return
 	var mid=size*.5
 	if not still or plan:
 		for i in range(0,int(size.x),26): draw_line(Vector2(i,0),Vector2(i,size.y),Color("bccccc0c"))

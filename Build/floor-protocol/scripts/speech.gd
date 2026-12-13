@@ -46,7 +46,7 @@ func clean(value: String) -> String:
 		if code>=32 and code!=127: result+=String.chr(code)
 	return result.strip_edges().left(64)
 
-func emit_line(speaker: String, name_tag: String, value: String):
+func emit_line(speaker: String, name_tag: String, value: String, at_counter: bool=false):
 	var message=clean(value)
 	if message.is_empty(): return
 	var s=game.state
@@ -55,7 +55,11 @@ func emit_line(speaker: String, name_tag: String, value: String):
 	s.dialogue_log.append({"speaker":name_tag.left(16),"text":message,"time":s.elapsed})
 	if s.dialogue_log.size()>200: s.dialogue_log.pop_front()
 	s.speech[speaker]={"name":name_tag.left(16),"text":message,"until":s.elapsed+6.0,"serial":int(s.elapsed*1000)+randi_range(0,999)}
-	if speaker=="p"+str(game.local_player.peer_id): echo="你："+message; echo_until=s.elapsed+6
+	# The counter already displays these choices and saves both lines.
+	# Unlike free chat, the clerk's reply does not travel with the speaker.
+	if at_counter: s.speech[speaker]["counter"]=true
+	if speaker=="p"+str(game.local_player.peer_id):
+		echo="你："+message; echo_until=0. if at_counter else s.elapsed+6.
 
 func action(p, action_name: String, value: String) -> bool:
 	if action_name not in ["say","say_quick"]: return false
@@ -139,12 +143,14 @@ func _process(_delta):
 	for key in records:
 		var item=records[key]
 		if key=="p"+str(game.local_player.peer_id):
-			echo="你："+item.text; echo_until=item.until; continue
+			echo="你："+item.text; echo_until=0. if item.get("counter",false) else item.until; continue
 		if not bubbles.has(key):
 			var bubble=Node3D.new()
 			add_child(bubble); bubbles[key]=bubble
 		var label=bubbles[key]; var info=actor_info(key)
 		label.visible=not info.is_empty() and item.until>game.state.elapsed
+		if label.visible and item.get("counter",false):
+			label.visible=game.reception.reachable(game.local_player) and game.within_reach(info.pos,"reception")
 		if not label.visible: continue
 		var anchor=info.pos+Vector3(0,2.12,0)
 		label.visible=not camera.is_position_behind(anchor) and camera.global_position.distance_to(anchor)<16 and game.clear_line(camera.global_position,info.pos+Vector3(0,1.55,0))

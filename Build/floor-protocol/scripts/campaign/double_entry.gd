@@ -5,6 +5,14 @@ const LOCK=5
 const STATION="order_console_5"
 const DESK=1 # 072 / 档案移交
 const DRAW_TIME=1.15
+const WIND=.26
+
+# One turn = one quarter of a film loop. Keep the physical state of
+# unfinished consoles intact across saves and reconnects.
+static func shifts(job: Dictionary) -> Vector3:
+	var position=Vector3.ZERO
+	for i in 3: position[i]=posmod(int(job.code[i])-int(job.values[i]),4)*.25
+	return position
 
 static func active(s: Dictionary) -> bool:
 	return s.has("double_entry")

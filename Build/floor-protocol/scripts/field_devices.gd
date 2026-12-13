@@ -4,6 +4,7 @@ var game
 var power_display: Label3D
 var switches={}
 var seal
+const Pair=preload("res://scripts/campaign/double_entry.gd")
 var cartridges: Array[Node3D]=[]
 var refills={}
 const SIGNS={"身份复核 · 按住 E 解封":"身份复核","主大门  ·  按 E 抽拉开启":"07   /   夜班入口","电梯 · 长按 E 核验":"07   /   电梯","充电站 · 按住 E 充电":"充电站","冷却阀 · 按住 E 排障":"冷却阀","急救站 · 按住 E 稳定身份":"急救站","配电盘 · 校准回路":"备用配电   /   B"}
@@ -79,12 +80,22 @@ func completed_console(key: String) -> bool:
 	return index>=0 and index<jobs.size() and jobs[index].active and jobs[index].done
 
 func input(event: InputEvent) -> bool:
-	if not available() or not event is InputEventKey or not event.pressed or event.echo: return false
+	if not available(): return false
+	var wheel=event is InputEventMouseButton and event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]
+	if not wheel and (not event is InputEventKey or not event.pressed or event.echo): return false
 	var key=game.local_player.aim_target()
+	if wheel and not (Pair.active(game.state) and key==Pair.STATION): return false
 	if not handles(key): return false
 	if game.state.has("double_entry") and key!="power":
-		if key!="order_console_5" or not game.state.reception_done or not game.state.power_done or completed_console(key): return false
+		if key!=Pair.STATION or not game.state.reception_done or not game.state.power_done or completed_console(key): return false
 		if not game._near(game.local_player,key): return false
+		var job=game.state.orders[Pair.LOCK]
+		if wheel:
+			var index=seal.strip(game.local_player)
+			if index<0: return true # do not scroll inventory over the frame
+			game.request_action("order_digit",str(Pair.LOCK)+":"+str(index)+(":-1" if event.button_index==MOUSE_BUTTON_WHEEL_UP else ""))
+			return true
+		if event.is_action_pressed("interact") and job.values!=job.code: return true
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code==KEY_E:
 		if completed_console(key): game.hud.notify(status(key),5)
@@ -125,6 +136,12 @@ func _process(delta):
 		switches[key].root.visible=power_display.visible and (key=="power" or not game.state.has("double_entry"))
 	if not power_display.visible:
 		seal.hide()
+		# A direct platform restore has no floor frame before the phone
+		# opens. Reconstruct the same local print from its saved cast.
+		if game.phase=="playing" and game.subway.active() and Pair.active(game.state) and game.state.orders[Pair.LOCK].done:
+			seal.projection.sync(game,game.state.orders[Pair.LOCK],delta)
+		elif game.phase!="playing":
+			seal.projection.clear()
 		return
 	seal.sync(game,delta)
 	var s=game.state; var sequence=s.sequence

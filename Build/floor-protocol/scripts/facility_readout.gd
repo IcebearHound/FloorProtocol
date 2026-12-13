@@ -57,7 +57,7 @@ static func aim(h,key: String):
 		if not s.reception_done and g.reception.reachable(g.local_player): Prompt.aim(h.canvas,"E","核对工牌" if s.has("double_entry") else "核验证件")
 		return
 	if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s):
-		stamp(h,"封条未退",DIM)
+		stamp(h,"底片尚未冲印",DIM)
 		return
 	if key=="archive" and s.archive_done or key in s.get("tapes",[]): stamp(h,"已封存"); return
 	if key=="rescue": stamp(h,"收容室无人",DIM); return
@@ -103,15 +103,17 @@ static func draw(h,key: String):
 		if not s.power_done or not s.reception_done:
 			stamp(h,"等待交档回执" if s.power_done else "断电",DIM)
 			return
+		if not g._near(p,key,3.): stamp(h,"走到底片正面",GOLD); return
+		preload("res://scripts/film_viewer.gd").draw(h,job)
+		return
 	if not job.active: stamp(h,"本班免检",DIM); return
-	if job.done: stamp(h,"封条已退" if s.has("double_entry") else g.orders.NAMES[index]+"已修复"); return
-	if not g._near(p,key,3.): stamp(h,"走到旋钮正面" if s.has("double_entry") else "再靠近一点",GOLD); return
+	if job.done: stamp(h,g.orders.NAMES[index]+"已修复"); return
+	if not g._near(p,key,3.): stamp(h,"再靠近一点",GOLD); return
 	if key.begins_with("order_note_"):
 		if job.seen: stamp(h,g.orders.clue(index))
 		else: Prompt.aim(h.canvas,"E","抄下"+g.orders.NAMES[index])
 	elif not job.seen: stamp(h,"先去"+g.orders.NOTE_ROOMS[index]+"取记录",GOLD)
 	elif index%2==0: sequence(h,job.code,job.step,job.next-s.elapsed)
-	elif s.has("double_entry"): seal(h,job,job.next-s.elapsed)
 	else: balance(h,job,job.next-s.elapsed)
 
 static func cooldown(h,left: float,span: float):
@@ -129,32 +131,6 @@ static func sequence(h,digits: Array,step: int,left: float):
 		if i<2: h.line(at+Vector2(27,0),at+Vector2(49,0),color,1.5)
 	centered(h,Vector2(720,591),"接点冷却" if left>0 else "按顺序接通",16,DIM if left>0 else INK)
 	cooldown(h,left,1.)
-
-static func seal(h,job: Dictionary,left: float):
-	var matched=true
-	h.rect(Rect2(513,536,414,167),CASE)
-	for i in 3:
-		var at=Vector2(588+i*132,584)
-		var d=Vector2.UP.rotated(job.values[i]*PI*.5)
-		h.canvas.draw_arc(at,28.,0,TAU,48,Color("536966"),2.5,true)
-		for q in 4:
-			var tip=Vector2.UP.rotated(q*PI*.5)
-			h.line(at+tip*23.,at+tip*30.,GOLD if q==job.values[i] else DIM,2.)
-		h.line(at+d*16.,at+d*29.,GOLD,4.)
-		centered(h,at+Vector2(0,8),str(job.values[i]),22,INK)
-		var j=(i+1)%3
-		var value=job.values[i]+job.values[j]; var goal=job.code[i]+job.code[j]
-		var ok=value==goal
-		matched=matched and ok
-		var color=MINT if ok else INK
-		var label=["A+B","B+C","A+C"][i]
-		centered(h,at+Vector2(0,96),"%s   %d / %d"%[label,value,goal],18,color)
-		h.line(at+Vector2(-51,74),at+Vector2(51,74),MINT if ok else Color("415053"),2.)
-		h.rect(Rect2(at.x-29,at.y+39,24,24),GOLD if left<=0 else DIM)
-		centered(h,at+Vector2(-17,58),str(i+1),16,CASE)
-		centered(h,at+Vector2(14,58),"ABC"[i],18,GOLD)
-	if left>0.: h.rect(Rect2(513,701,414*clampf(1.-left/.55,0,1),2),GOLD)
-	elif matched: Prompt.aim(h.canvas,"E","解除封条",716.)
 
 static func balance(h,job: Dictionary,left: float):
 	h.rect(Rect2(568,517,304,173),CASE)

@@ -237,6 +237,9 @@ func tasks(ch: int) -> Array:
 	for i in range(s.get("orders",[]).size()):
 		var job=s.orders[i]
 		if not job.active or job.done: continue
+		if s.has("double_entry"):
+			if job.seen: add_task(result,ch,"order_console_"+str(i),"冲印 06 号底片",game.orders.clue(i))
+			continue
 		var key="order_console_" if job.seen else "order_note_"
 		add_task(result,ch,key+str(i),("校准 " if job.seen else "查记录 ")+game.orders.NAMES[i],game.orders.clue(i) if job.seen else "编号 %02d · 记录尚未抄入值班簿" % (i+1))
 	for key in game.world.wing.RELAY_POS:

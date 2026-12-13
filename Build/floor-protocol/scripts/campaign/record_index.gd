@@ -53,7 +53,7 @@ func collect(c):
 		elif key=="five_group_camera": kind="录像"
 		elif key=="five_dead_line" or key.begins_with("tape:"): kind="录音"
 		elif key.begins_with("rule:"): kind="守则"
-		elif key.begins_with("order:"): kind="检修"
+		elif key.begins_with("order:"): kind="底片" if f.has("registration") else "检修"
 		var id="fact:"+key
 		var reel={"title":title,"day":int(f.day),"kind":kind,"mode":"facts","ids":[id]}
 		rows[id]={"reel":reel,"source":source,"fact":key,"entry":f}

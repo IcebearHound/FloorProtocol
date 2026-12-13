@@ -161,7 +161,7 @@ func catalogue() -> Array:
 func handover(out: Array,s: Dictionary) -> Array:
 	var pair=preload("res://scripts/campaign/double_entry.gd")
 	if not s.reception_done: add_task(out,"reception",pair.label(s))
-	elif not s.orders[pair.LOCK].done: add_task(out,pair.STATION,"档案室 · 调平 06 号封条")
+	elif not s.orders[pair.LOCK].done: add_task(out,pair.STATION,"档案室 · 拼合 06 号底片")
 	elif not s.archive_done: add_task(out,"archive","取走出楼档案")
 	elif s.case_ground: add_task(out,"dossier","找回遗落档案")
 	elif game.objectives_done(): add_task(out,"exit","送档案到电梯")

@@ -206,7 +206,11 @@ func _process(_delta):
 	if not voice.is_empty() and int(voice.serial)!=motion_serial and voice.name=="来访员工" and present():
 		motion_serial=int(voice.serial); game.world.reception_npc.play_action("interact",.85)
 	if not talking:
-		if ending_until>0 and (Time.get_ticks_msec()>ending_until or game.ui_block or not present()): ending_until=0; overlay.hide()
+		if ending_until>0:
+			var viewer=game.local_player
+			var left=not is_instance_valid(viewer) or not reachable(viewer) or viewer.aim_target() not in ["","reception"]
+			if left or Time.get_ticks_msec()>ending_until or game.ui_block or not present():
+				ending_until=0; overlay.hide()
 		return
 	var p=game.local_player
 	if not is_instance_valid(p) or not game.pointer.focused or not reachable(p) or game.hud.modal!="" or (game.campaign.enabled and game.campaign.modal_key=="handbook"):
@@ -229,7 +233,7 @@ func _process(_delta):
 
 func respond(p,player_text: String,name_tag: String,text: String):
 	var serial=int(game.state.get("visitor_serial",0))
-	game.speech.emit_line("p"+str(p.peer_id),p.name_tag,player_text)
+	game.speech.emit_line("p"+str(p.peer_id),p.name_tag,player_text,true)
 	game.speech.emit_line("visitor",name_tag,text)
 	game.state["visitor_reply"]={"serial":serial,"speaker":name_tag,"text":text}
 
@@ -270,7 +274,7 @@ func action(p,action_name: String,value: String) -> bool:
 		var decision="对上了，请进。" if accepted else "这份登记有出入，先在外面等复核。"
 		if Pair.active(s) and accepted==valid:
 			if s.visitor_index==0: respond(p,decision,"你","……门又开了。")
-			else: respond(p,decision,"值班登记","去档案室，解开 06 号封条。")
+			else: respond(p,decision,"值班登记","去档案室。把 06 号底片洗出来。")
 		else: respond(p,decision,"来访员工","好，谢谢。我进去了。" if accepted else "那我在这儿等。查好了叫我。")
 		if accepted!=valid:
 			s.visitor_errors+=1; game.violate(p,27,"错误放行：对方抄下了你的名字。" if accepted else "误拒有效访客：交接时间被扣减。")

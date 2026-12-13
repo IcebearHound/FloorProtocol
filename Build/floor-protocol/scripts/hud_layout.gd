@@ -223,9 +223,9 @@ static func orders_page(h,g,s):
 		var job=s.orders[i]
 		if not job.active: continue
 		var y=301+row*66
-		h.text(Vector2(327,y),"%02d / %s" % [i+1,g.orders.NAMES[i]],18,FADED if job.done else PAPER)
-		h.text(Vector2(327,y+25),"记录："+g.orders.NOTE_ROOMS[i]+" → 操作："+g.orders.ROOMS[i],14,FADED)
-		h.text(Vector2(741,y+6),"已完成" if job.done else g.orders.clue(i) if job.seen else "尚未找到检修记录",17,FADED if job.done else AMBER)
+		h.text(Vector2(327,y),"%02d / %s" % [i+1,"档案冲印" if s.has("double_entry") else g.orders.NAMES[i]],18,FADED if job.done else PAPER)
+		h.text(Vector2(327,y+25),"接待台回执 → 档案室" if s.has("double_entry") else "记录："+g.orders.NOTE_ROOMS[i]+" → 操作："+g.orders.ROOMS[i],14,FADED)
+		h.text(Vector2(741,y+6),"已完成" if job.done else g.orders.clue(i) if job.seen else "等待交档回执" if s.has("double_entry") else "尚未找到检修记录",17,FADED if job.done else AMBER)
 		h.line(Vector2(327,y+38),Vector2(1114,y+38),Color(0.475,0.463,0.471,.22))
 		row+=1
 	h.text(Vector2(327,742),"1 本层须知     2 检修工单     3 任务导向     /     队友可查记录并协助读数。",14,AMBER)

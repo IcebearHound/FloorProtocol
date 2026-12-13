@@ -2,6 +2,8 @@ extends Node
 
 var game: Node
 var labels={}
+const Pair=preload("res://scripts/campaign/double_entry.gd")
+const Physical=preload("res://scripts/campaign/physical_items.gd")
 const NAMES=["旁路信号", "安保频段", "接待电锁", "医疗冷链", "物资通风", "档案气压"]
 const ROOMS=["配电室", "安保室", "接待处", "医务室", "设备间", "档案室"]
 const NOTE_ROOMS=["接待处", "设备间", "医务室", "休息室", "档案室", "待核验室门外"]
@@ -50,7 +52,9 @@ func action(p,action_name: String,value: String) -> bool:
 	if index<0 or index>=6: return true
 	var job=game.state.orders[index]
 	if not job.active or job.done: return true
-	if game.state.has("double_entry") and (action_name=="read_order" or not game.state.reception_done or not game.state.power_done): return true
+	if Pair.active(game.state):
+		if index==Pair.LOCK: develop(p,job,action_name,parts)
+		return true
 	if action_name=="read_order":
 		if game._near(p,"order_note_"+str(index),3):
 			p.inventory.begin(p,"interact")
@@ -62,7 +66,6 @@ func action(p,action_name: String,value: String) -> bool:
 	if not job.seen:
 		game.notify_player(p.peer_id,"先到"+NOTE_ROOMS[index]+"查阅同编号检修记录。",4)
 		return true
-	if game.state.has("double_entry") and action_name=="order_submit" and job.values!=job.code: return true
 	if game.state.elapsed<job.next: return true
 	p.inventory.begin(p,"interact")
 	job.next=game.state.elapsed+(.35 if p.role==2 else .55)
@@ -80,6 +83,27 @@ func action(p,action_name: String,value: String) -> bool:
 		else: mistake(index,p)
 	return true
 
+# A completed strip only enables exposure. The host still owns the
+# physical interlock; turning a hidden or distant device is not an action.
+func develop(p,job: Dictionary,verb: String,parts: PackedStringArray):
+	var s=game.state
+	if not s.power_done or not s.reception_done or not job.seen or s.elapsed<job.next: return
+	if p.monitor or p.inventory.bag_open or p.inventory.busy(p) or not game._near(p,Pair.STATION): return
+	if not Physical.aimed(p,game.world.targets[Pair.STATION].area,3.): return
+	if verb=="order_submit" and parts.size()==1 and job.values==job.code:
+		p.inventory.begin(p,"interact")
+		complete(Pair.LOCK,p)
+		game.broadcast_sound("record",CONSOLES[Pair.LOCK])
+		return
+	if verb!="order_digit" or parts.size() not in [2,3] or parts[1] not in ["0","1","2"]: return
+	if parts.size()==3 and parts[2]!="-1": return
+	var digit=int(parts[1])
+	job.values[digit]=posmod(int(job.values[digit])+(-1 if parts.size()==3 else 1),4)
+	job.next=s.elapsed+Pair.WIND
+	p.inventory.begin(p,"interact")
+	p.inventory.action_until=job.next
+	game.broadcast_sound("click",CONSOLES[Pair.LOCK])
+
 func complete(index: int,p):
 	var job=game.state.orders[index]
 	if job.done: return
@@ -87,7 +111,7 @@ func complete(index: int,p):
 	game.state.orders_done+=1
 	if not game.state.has("double_entry"): game.broadcast("检修完成 / "+NAMES[index]+"。",4)
 	game.broadcast_sound("click",CONSOLES[index])
-	game.log_event("工单完成",NAMES[index]+" / "+p.name_tag)
+	game.log_event("底片冲印" if Pair.active(game.state) else "工单完成",("06 / "+game.state.double_entry.stamp if Pair.active(game.state) else NAMES[index])+" / "+p.name_tag)
 	game.director.add_pressure(7)
 
 func mistake(index: int,p):
@@ -100,6 +124,7 @@ func mistake(index: int,p):
 	game.director.add_pressure(16)
 
 func clue(index: int) -> String:
+	if Pair.active(game.state) and index==Pair.LOCK: return "对齐底片的三段红线"
 	var code=game.state.orders[index].code
 	if index%2==0: return "%s → %s → %s" % code
 	return "A+B = %s   B+C = %s   A+C = %s" % [code[0]+code[1],code[1]+code[2],code[0]+code[2]]

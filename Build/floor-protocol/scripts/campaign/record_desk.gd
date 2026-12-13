@@ -170,7 +170,10 @@ func render():
 func picture(id: String) -> Texture2D:
 	if not captures.has(id):
 		var key=book.rows[id].fact
-		captures[id]=c.services.photo(key) if c.services.photos.has(key) else null
+		if book.rows[id].entry.has("registration"):
+			captures[id]=c.game.field_devices.seal.projection.source.texture
+		else:
+			captures[id]=c.services.photo(key) if c.services.photos.has(key) else null
 	return captures[id]
 
 func exhibit(host: Control,id: String,held: bool):
