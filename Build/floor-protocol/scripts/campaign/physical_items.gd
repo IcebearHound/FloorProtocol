@@ -192,7 +192,14 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 	if key.is_empty():
 		if GRANTS.has(event+"/"+task) and not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station",""))),4.6): return "对准实际物品 / 领取处，靠近后按 E 领取。"
 		return ""
-	if not held(w.c,id,key): return "从背包选中「"+load(CatalogPath).title(key)+"」，拿稳后对准交接处按 E。"
+	# The spare and the wedge are single-use parts fitted directly into an
+	# aimed socket. They still come from this operator's real inventory.
+	if event=="D2-04" and task in ["module","wedge"]:
+		var p=w.c.game.players.get(id)
+		if not live(p) or p.inventory.bag_open or p.monitor or p.inventory.busy(p): return "先腾出手。"
+		if int(owned(w.c.model.data,id).get(key,0))<1:
+			return "让带备用模块的人来换。" if task=="module" else "你没带门楔，直接往便利店跑！"
+	elif not held(w.c,id,key): return "从背包选中「"+load(CatalogPath).title(key)+"」，拿稳后对准交接处按 E。"
 	if not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station",""))),4.6): return "对准实际交接处，靠近后按 E。"
 	return ""
 static func effect(w,event: String,task: String,id: int):

@@ -784,7 +784,7 @@
       "id": "D2-04",
       "day": 2,
       "minute": 1140,
-      "title": "巷灯照见笑脸",
+      "title": "后巷的三盏灯",
       "tasks": [
         {
           "id": "call",
@@ -808,7 +808,7 @@
         {
           "id": "module",
           "station": "alley_panel",
-          "title": "对照接口更换封装快拆模块",
+          "title": "换上备用模块",
           "needs": [
             "isolate"
           ],
@@ -830,7 +830,7 @@
         {
           "id": "light",
           "station": "alley_panel",
-          "title": "合闸，观察三盏灯依次亮起",
+          "title": "推上黄开关",
           "needs": [
             "cover"
           ],
@@ -840,7 +840,7 @@
         {
           "id": "wedge",
           "station": "alley_gate",
-          "title": "全员通过后，关门并卡入门楔暂时阻挡",
+          "title": "最后一个人拉绳关门",
           "needs": [
             "light"
           ],
@@ -850,7 +850,7 @@
         {
           "id": "escape",
           "station": "shop_safe",
-          "title": "向便利店大路逃离，隔断追逐",
+          "title": "跑到便利店外的大路上",
           "needs": [
             "light"
           ],
@@ -860,7 +860,7 @@
         {
           "id": "rest",
           "station": "bed",
-          "title": "收到四处门体维修建议，回家休息",
+          "title": "回家睡一觉",
           "needs": [
             "escape"
           ],

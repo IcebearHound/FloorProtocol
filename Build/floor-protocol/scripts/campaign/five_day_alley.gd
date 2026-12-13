@@ -17,11 +17,7 @@ var c
 var props: Node3D
 var lamps=[]
 var hinges=[]
-var panel_label: Label3D
-var gate_label: Label3D
-var gate_back_label: Label3D
-var route_label: Label3D
-var indicator: OmniLight3D
+var fittings: Node3D
 var previous_lamps=-1
 var decoration_collisions=[]
 var module_visual: Node3D
@@ -35,21 +31,16 @@ var previous_gate=-1.0
 func setup(world):
 	w=world; c=w.c
 	props=Node3D.new(); props.name="AlleyRepairAndEscape"; w.root.add_child(props)
-	w.anchor("five_alley_panel","巷道照明 · 封装模块维修箱",PANEL,Space.point(c,"B05",Vector3(25.2,.16,-85.9)))
+	w.anchor("five_alley_panel","后巷配电箱",PANEL,Space.point(c,"B05",Vector3(25.2,.16,-85.9)))
 	# Imported leaf piles are decoration, not invisible walls across the lane.
 	for node in c.map.get_node("Buildings/B05").get_children():
 		if str(node.name).begins_with("Dry_leaves"):
 			for body in node.find_children("*","StaticBody3D",true,false):
 				decoration_collisions.append([body,body.collision_layer]); body.collision_layer=0
-	w.anchor("five_alley_gate","近路门 · 门楔临时阻挡",GATE+Vector3(0,1,1),GATE+Vector3(0,0,1.8),"door_wedge")
-	w.anchor("five_shop_safe","便利店大路 · 全队脱离追击",Space.point(c,"B05",Vector3(24,1.3,-59.4)),Space.point(c,"B05",Vector3(24,.16,-58.7)))
-	panel_label=label("巷道照明配电箱",PANEL+Vector3(.12,1,0),.004)
-	gate_label=label("近路 → 便利店大路",GATE+Vector3(0,2.6,0),.005)
-	gate_back_label=label(gate_label.text,GATE+Vector3(0,2.6,-.12),.005); gate_back_label.rotation.y=PI
-	gate_label.position.z+=.12
-	panel_label.rotation.y=PI/2
-	route_label=label("↑ 便利店 / 大路",Space.point(c,"B05",Vector3(27,1.5,-75)),.006)
-	route_label.rotation.y=PI
+	w.anchor("five_alley_gate","铁门拉绳",GATE+Vector3(0,1,1),GATE+Vector3(0,0,1.8))
+	w.anchor("five_shop_safe","便利店外的大路",Space.point(c,"B05",Vector3(24,1.3,-59.4)),Space.point(c,"B05",Vector3(24,.16,-58.7)))
+	c.targets.five_alley_gate.get_child(0).shape.size=Vector3(.69,1.24,.41)
+	c.targets.five_alley_panel.get_child(0).shape.size=Vector3(.69,.74,.83)
 	# Preserve the original fuse box. Authored internals and lid move with
 	# authoritative hold progress, so interruption/rejoin retains their pose.
 	var mount=Node3D.new(); props.add_child(mount); mount.position=PANEL; mount.rotation.y=PI/2
@@ -62,7 +53,8 @@ func setup(world):
 	wedge_visual=w.Assets.instantiate("door_wedge"); props.add_child(wedge_visual); wedge_visual.position=GATE+Vector3(.08,.025,.03)
 	cover_hinge=Node3D.new(); mount.add_child(cover_hinge); cover_hinge.position=Vector3(-.15,0,.12)
 	var cover=w.Assets.instantiate("repair_cover"); cover_hinge.add_child(cover); cover.position.x=.15
-	indicator=OmniLight3D.new(); props.add_child(indicator); indicator.position=PANEL+Vector3(.12,0,0); indicator.omni_range=.65; indicator.light_energy=.6
+	fittings=preload("res://scripts/campaign/alley_fittings.gd").new()
+	props.add_child(fittings); fittings.setup(self,mount)
 	var source: MeshInstance3D
 	for node in c.map.get_node("StreetLights").get_children():
 		if node is MeshInstance3D: source=node; break
@@ -82,14 +74,10 @@ func setup(world):
 			mesh.position=Vector3((i*1.12 if side==0 else -(i+1)*1.12),0,0)-bounds.position*mesh.scale; body.add_child(mesh)
 		var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); collision.shape.size=Vector3(3.35,2.25,.12); collision.position=Vector3(sign*1.675,1.125,0); body.add_child(collision)
 
-func label(text: String,at: Vector3,size: float) -> Label3D:
-	var node=Label3D.new(); node.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); node.text=text; node.font_size=32; node.pixel_size=size; node.double_sided=false
-	props.add_child(node); node.position=at; return node
-
 func restore():
 	for item in decoration_collisions:
 		if is_instance_valid(item[0]): item[0].collision_layer=item[1]
-	decoration_collisions=[]; props=null; lamps=[]; hinges=[]; previous_lamps=-1; module_visual=null; spent_module=null; tester_visual=null; wedge_visual=null; cover_hinge=null; previous_step=-1; previous_gate=-1.0
+	decoration_collisions=[]; props=null; fittings=null; lamps=[]; hinges=[]; previous_lamps=-1; module_visual=null; spent_module=null; tester_visual=null; wedge_visual=null; cover_hinge=null; previous_step=-1; previous_gate=-1.0
 
 func initialize(event: String):
 	if event!="D2-04": return
@@ -99,10 +87,10 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D2-04": return ""
 	var f=c.model.data.five_day; var s=f.world.alley
 	if task=="wedge":
-		if not f.items.get("wedge",false): return "门楔还未领取；可以继续向大路跑，拉开距离。"
+		if not f.items.get("wedge",false): return "没带门楔，往便利店跑！"
 		for p in c.game.players.values():
-			if p.position.z-c.ORIGIN.z<GATE.z+1: return "还有队员在门后，先让他们通过。"
-		if gate_occupied(): return "让开门扇扫过的区域，再卡入门楔。"
+			if p.position.z-c.ORIGIN.z<GATE.z+1: return "等人过门！"
+		if gate_occupied(): return "门被挡住了，快跑！"
 	if task=="escape":
 		if not f.world.actors.has("alley_figure") or f.world.actors.alley_figure.phase not in ["pursuit","leaving"]: return "灯正在依次亮起，留意巷道尽头。"
 		if float(s.clear_seconds)<1.5: return "全队到便利店大路，离开巷道并拉开与追击者的距离。"
@@ -128,25 +116,33 @@ func effect(event: String,task: String,who: Dictionary):
 		"light":
 			s.step=4; s.light_at=float(c.model.data.total_time)
 			w.spawn_actor("alley_figure",1,START,"wall"); f.world.actors.alley_figure.yaw=-PI/2; f.world.actors.alley_figure.target=int(who.id); f.world.actors.alley_figure["exit_corner_passed"]=false
-		"wedge": s.closing=true
+		"wedge":
+			s.closing=true; s["pulled_at"]=float(c.model.data.total_time)
 		"escape": s.escaped=true; f.world.actors.alley_figure.phase="leaving"
 
-func gate_occupied() -> bool:
+func gate_occupied(closed: float=0.) -> bool:
 	var gate: Vector3=GATE
 	for p in c.game.players.values():
-		if in_gate_sweep(p,gate): return true
+		if in_gate_sweep(p,gate,closed): return true
 	# A cached body must not block the gate after a durable departure. A live
 	# actor still blocks it even when its model is hidden by the scene.
 	var states=c.model.data.five_day.world.get("actors",{})
 	for key in w.actors:
 		if states.get(key,{}).get("phase","")=="left": continue
-		if in_gate_sweep(w.actors[key],gate): return true
+		if in_gate_sweep(w.actors[key],gate,closed): return true
 	return false
 
-func in_gate_sweep(body,gate: Vector3) -> bool:
+func in_gate_sweep(body,gate: Vector3,closed: float=0.) -> bool:
 	if not is_instance_valid(body): return false
 	var at=body.global_position-c.ORIGIN-gate
-	return absf(at.x)<3.8 and at.z> -3.8 and at.z<1.0 and absf(at.y)<3
+	if absf(at.y)>=3. or absf(at.x)>3.88 or at.z>=1.: return false
+	if at.z>=0.: return true
+	# The two leaves sweep quarter discs about their hinges. A pursuer
+	# behind a nearly closed leaf is no longer in its remaining arc.
+	var local=Vector2(3.35-absf(at.x),-at.z)
+	var axis=Vector2.RIGHT.rotated(clampf(local.angle(),0.,PI*.5*(1.-closed)))
+	var nearest=axis*clampf(local.dot(axis),0.,3.35)
+	return nearest.distance_squared_to(local)<.52*.52
 
 func safe_team() -> bool:
 	var body=w.actors.get("alley_figure")
@@ -167,7 +163,7 @@ func tick(delta: float):
 	var s=f.world.alley; var now=float(c.model.data.total_time)
 	if float(s.light_at)>=0: s.lamps=clampi(1+int((now-float(s.light_at))/1.1),0,3)
 	if s.closing:
-		if not gate_occupied():
+		if not gate_occupied(float(s.gate)):
 			s.gate=minf(1,float(s.gate)+delta*2)
 			if float(s.gate)>=1: s.closing=false; s.wedged_until=now+7
 	elif float(s.wedged_until)>0 and now>=float(s.wedged_until):
@@ -185,17 +181,33 @@ func tick(delta: float):
 
 func owns_actor(key: String) -> bool: return key=="alley_figure"
 
+func witnessed() -> bool:
+	var face=c.ORIGIN+START+Vector3.UP*1.46
+	for p in c.game.players.values():
+		if p.downed or p.hidden or p.traversing: continue
+		var at=p.global_position-c.ORIGIN-PANEL
+		if absf(at.x)>8. or absf(at.y)>3. or absf(at.z)>13.: continue
+		if at.z>1.9: return true
+		if p.get("focus_blocked")==true or (p.local and c.game.ui_block): continue
+		var eye=p.global_position+Vector3.UP*1.52
+		var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
+		if forward.dot(eye.direction_to(face))>.76 and c.game.clear_line(eye,face): return true
+	return false
+
 func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	var s=c.model.data.five_day.world.alley; var now=float(c.model.data.total_time); var elapsed=now-float(s.light_at)
 	body.moving=false
 	if state.phase=="wall":
-		if elapsed>=2.4: state.phase="turn"
+		# Give someone listening at the box a chance to see the turn.
+		# Running for the exit or looking away cannot freeze the pursuit.
+		if elapsed>=2.4 and (elapsed>=5.4 or witnessed()):
+			state.phase="turn"; state["turned_at"]=now
 	elif state.phase=="turn":
-		body.rotation.y=lerp_angle(-PI/2,0,clampf((elapsed-2.4)/1.2,0,1))
-		if elapsed>=4.2:
+		var turning=now-float(state.get("turned_at",float(s.light_at)+2.4))
+		body.rotation.y=lerp_angle(-PI/2,0,clampf(turning/1.2,0,1))
+		if turning>=1.8:
 			state.phase="pursuit"; state.until=now+.6
 			preload("res://scripts/campaign/five_day_story_feedback.gd").record(c.model,"D2-04","chase_call","",{"id":int(state.target)},"alley_light")
-			c.send_message(int(state.target),"往便利店的大路跑！","activity")
 	elif state.phase=="pursuit":
 		var p=c.game.players.get(int(state.target))
 		if not body.pursuit.exposed(p):
@@ -203,6 +215,19 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 				if body.pursuit.exposed(candidate): p=candidate; state.target=candidate.peer_id; break
 		if not body.pursuit.exposed(p) or now<float(state.until): body.moving=false; return
 		var target=p.global_position
+		# The open shortcut buys one hesitation under the sign, not a
+		# permanent barrier. The actual gap on the road still decides escape.
+		if not s.has("glare_at") and not s.closing and float(s.wedged_until)<0 and body.position.z>=GATE.z-1.4 and target.z>c.ORIGIN.z+GATE.z+1.0:
+			s["glare_at"]=now
+		if s.has("glare_at") and now-float(s.glare_at)<1.35:
+			body.rotation.y=rotate_toward(body.rotation.y,-.85,delta*3.1)
+			return
+		# The rattle stops the runner at the moving leaf. If a saved body
+		# is already inside its arc, back out instead of pinning it open.
+		if s.closing and now-float(s.get("pulled_at",now-.6))<.6:
+			if in_gate_sweep(body,GATE,float(s.gate)):
+				body.travel_speed=2.8; body.move_direct(c.ORIGIN+START,delta)
+			return
 		if float(s.wedged_until)>0 and now>=float(s.wedged_until) and float(s.gate)>0:
 			# The actor pulls back before the wedged leaves swing toward it.
 			# Without this, its own collision would hold the door shut forever.
@@ -240,7 +265,7 @@ func visuals():
 	spent_module.position=Vector3(-.3,.04,.2) if step>=2 else seated.lerp(Vector3(-.3,.04,.2),clampf(module_progress/.48,0,1))
 	module_visual.position=seated if step>=2 else tray.lerp(seated,clampf((module_progress-.48)/.52,0,1))
 	tester_visual.visible=step<2
-	tester_visual.position=Vector3(.32,-.2,.2).lerp(Vector3(.12,-.02,.16),isolate_progress) if step==0 else Vector3(.12,-.02,.16)
+	tester_visual.position=Vector3(.32,-.206,.245).lerp(Vector3(.15,-.176,.248),isolate_progress) if step==0 else Vector3(.15,-.176,.248)
 	cover_hinge.rotation.y=-1.35*((1.0-cover_progress) if int(s.step)==2 else 1.0 if int(s.step)==1 else 0.0)
 	wedge_visual.visible=float(s.gate)>=.99 and float(s.wedged_until)>float(c.public.total_time)
 	if previous_step>=0 and step!=previous_step and step in [1,2,3]: c.game.sound.spatial("switch",c.ORIGIN+PANEL,-25)
@@ -252,18 +277,15 @@ func visuals():
 	for i in hinges.size(): hinges[i].rotation.y=(PI/2 if i==0 else -PI/2)*(1-float(s.gate))
 	if previous_gate>=0 and previous_gate<.99 and float(s.gate)>=.99: c.game.sound.spatial("door",c.ORIGIN+GATE,-23)
 	previous_gate=float(s.gate)
-	panel_label.text=["巷道照明 · 待检修","巷道照明 · 已断路","模块卡扣已就位","盖板已闭合","巷道照明 · 通电"][int(s.step)]
-	indicator.light_color=Color("67ffa0") if int(s.step)>0 else Color("ffac43")
-	route_label.visible=int(s.lamps)>=2
-	gate_label.text="近路 → 便利店大路"
-	gate_back_label.text=gate_label.text
+	fittings.refresh(s,float(c.public.total_time),isolate_progress)
 	var body=w.actors.get("alley_figure")
 	if is_instance_valid(body):
 		var state=c.public.five_day.world.actors.alley_figure
 		body.visible=state.phase!="left" and int(s.lamps)>=3
 		if body.visible and not body.avatar.has_node("AuthoredSmile"):
 			var face=w.Assets.instantiate("smile_animation"); face.name="AuthoredSmile"; body.avatar.add_child(face); face.bind(body.avatar)
-		body.avatar.model.rotation.z=.14 if state.phase=="turn" else 0.0
+		var recoil=clampf((float(c.public.total_time)-float(s.get("glare_at",-10.)))/1.35,0.,1.)
+		body.avatar.model.rotation.z=.14 if state.phase=="turn" else -.14*sin(PI*recoil)
 
 func dialogue(task: String) -> String:
 	match task:

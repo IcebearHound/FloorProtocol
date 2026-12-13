@@ -674,7 +674,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var owned=preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id)
 		if not check(c.public.five_day.world.clinic.get("crate_loaded",false) and int(owned.get("clinic_crate",0))==0 and p.inventory.equipped=="none","ordinary E moves the one original medical crate from hands onto actual trolley"): return false
 		await capture_endpoint("clinic-crate-loaded")
-	if (event=="D2-01" and task_id in ["entry_camera","side_camera","glass"]) or (event=="D2-02" and task_id=="load") or (event=="D2-04" and task_id in ["module","wedge"]) or (event=="D3-01" and task_id=="place") or (event=="D3-06" and task_id=="dispose") or (event=="D4-02" and task_id in ["power","alarm"]) or (event=="D4-04" and task_id in ["repair_shutter","repair_inner"]):
+	if (event=="D2-01" and task_id in ["entry_camera","side_camera","glass"]) or (event=="D2-02" and task_id=="load") or (event=="D3-01" and task_id=="place") or (event=="D3-06" and task_id=="dispose") or (event=="D4-02" and task_id in ["power","alarm"]) or (event=="D4-04" and task_id in ["repair_shutter","repair_inner"]):
 		var needed=preload("res://scripts/campaign/physical_items.gd").REQUIRED[event+"/"+task_id]
 		if not await take_out_owned(needed): return false
 	if event=="D1-03" and task_id=="board" and not await d1_emergency_boards(): return false
@@ -1684,6 +1684,9 @@ func fuel_route():
 			await capture_endpoint("fuel-held-strap")
 	if not check(c.public.five_day.event=="D2-04","continuous fuel route physically moves crate, isolates inspection area and charges received power"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D2-04": await alley_route()
+func secure_alley() -> bool:
+	return await physical("wedge",false)
+
 func alley_route():
 	if not await drink_water(): return
 	if not c.public.five_day.done.has("call"):
@@ -1693,14 +1696,11 @@ func alley_route():
 		if not await service_cabin_guidance(): return
 	for task in ["isolate","module","cover","light"]:
 		if c.public.five_day.done.has(task): continue
-		# Prepare the owned wedge while the repair site is still quiet. Opening
-		# the backpack after pursuit starts leaves the real player exposed.
-		if task=="light" and not await take_out_owned("wedge"): return
 		if not await physical(task): return
 	if not await wait_actor("alley_figure","pursuit",600): return
 	if not check(c.public.five_day.world.alley.lamps==3,"three actual lamps reveal the turning pursuer before escape"): return
 	if not await walk_line("run through lit alley gate",point("alley_gate"),true): return
-	if not await physical("wedge",false): return
+	if not await secure_alley(): return
 	for at in [Vector3(25,.16,-74.5),Vector3(24,.16,-62),Vector3(24,.16,-58.7)]:
 		if not await walk_line("escape along surveyed shop lane",c.ORIGIN+at,true): return
 	for i in 180:
@@ -1708,7 +1708,7 @@ func alley_route():
 		await step()
 	if not await physical("escape",false): return
 	if not await physical("rest"): return
-	if not check(c.public.five_day.event=="D3-01","actual repair, reveal, sprint, wedge and safe road lead into third day"): return
+	if not check(c.public.five_day.event=="D3-01","actual repair, reveal, sprint and safe road lead into third day"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D3-01": await hospital_route()
 func hospital_route():
 	if c.public.five_day.event=="D3-01":

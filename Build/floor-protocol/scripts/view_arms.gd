@@ -108,6 +108,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if player.get_viewport().get_camera_3d()!=player.camera: conceal(); return
 	var chapter=player.game.campaign
 	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible: conceal(); return
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D2-04" and chapter.five_day.local_hold in ["isolate","module","cover"] and Input.is_physical_key_pressed(KEY_E):
+		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D2-03" and chapter.five_day.local_hold in ["cart","isolate"] and Input.is_physical_key_pressed(KEY_E) and chapter.five_day.hold_attempt.get("live",false):
 		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,player.peer_id): conceal(); return

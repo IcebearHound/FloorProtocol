@@ -137,6 +137,7 @@ static func available(data: Dictionary,task: Dictionary) -> bool:
 	# Real delivery waits for the wrong-door pursuit to actually be isolated.
 	if f.event=="D2-01" and task.id=="real_label" and f.branches.get("courier")=="open" and not f.done.has("escape"): return false
 	if f.event=="D4-01" and task.id=="slit" and f.branches.get("visitors")=="open" and not f.done.has("escape"): return false
+	if f.event=="D2-04" and task.id=="wedge" and f.done.has("escape"): return false
 	if f.event=="D5-05" and task.id=="correction" and not f.correction_published: return false
 	return true
 
@@ -196,9 +197,13 @@ const ACTION_WORDS={
 	"D2-03/isolate":"拉下三号位的隔离栅",
 	"D2-03/power":"回窗口接过应急包",
 	"D2-03/charge":"回家，在备餐台给电源充电",
-	"D2-04/wedge":"等大家都过来，关门塞上门楔",
-	"D2-04/escape":"往便利店跑，甩开身后的人",
-	"D2-04/rest":"听完修门的嘱咐，回家休息",
+	"D2-04/isolate":"去后巷，检查配电箱",
+	"D2-04/module":"换上备用模块",
+	"D2-04/cover":"扣紧盖板",
+	"D2-04/light":"推上黄开关",
+	"D2-04/wedge":"通过铁门，拉下黄绳",
+	"D2-04/escape":"穿过铁门，往便利店跑！",
+	"D2-04/rest":"回家睡一觉",
 	"D3-01/hospital":"打医院总机，转护士站核对领取单",
 	"D3-01/close":"等大家都回屋，关门让他取帆布",
 	"D3-02/wheelchair":"陪病人穿过隔离门",
@@ -275,6 +280,8 @@ const RESULTS={
 	"D1-01/callback":"物业接了电话","D1-02/private_call":"张阿姨接了电话",
 	"D1-04/incoming":"记下了受理号","D1-04/callback":"社区回拨已核实",
 	"D2-01/station":"接通了快递站","D2-04/call":"周师傅的来电",
+	"D2-04/isolate":"绿灯亮了","D2-04/module":"模块装好了","D2-04/cover":"盖板扣好了",
+	"D2-04/light":"灯亮了","D2-04/wedge":"门只能挡一会儿","D2-04/escape":"甩掉了",
 	"D2-02/ticket":"04 号 · 外套在手里","D2-02/load":"滚筒转起来了",
 	"D2-02/cloth":"拿到了帆布","D2-02/admin":"她还在柜台",
 	"D2-02/voice":"刚才那句话……","D2-02/latch":"门闩扣紧了","D2-02/wedge":"拿到了门楔",
@@ -378,6 +385,10 @@ static func refuge_goal(f: Dictionary) -> String:
 static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 	var task=primary(options)
 	var f=data.five_day
+	if f.event=="D2-04" and f.done.has("light") and not f.done.has("escape"):
+		var actor=f.get("world",{}).get("actors",{}).get("alley_figure",{})
+		if actor.get("phase","") in ["wall","turn"]: return "看巷子尽头的第三盏灯"
+		if f.done.has("wedge"): return "别停，跑到便利店外的大路上！"
 	if f.event=="D5-05":
 		match refuge_goal(f):
 			"inspect": return "在白线外核对列车与批次\n也可以沿原路返回"

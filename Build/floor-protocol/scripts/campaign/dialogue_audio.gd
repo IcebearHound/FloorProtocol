@@ -69,6 +69,11 @@ func door_speech(row: Dictionary) -> bool:
 	return row.get("station","")=="visitor" and row.get("source_key","")=="repair"
 
 func enqueue(entry: Dictionary):
+	# Zhou reacts to the new relay or to the shout. Don't let older repair
+	# advice play over the turn or the sprint; retain the transcript.
+	if entry.get("station","") in ["five_alley_panel","alley_light"]:
+		pending=pending.filter(func(row): return row.get("station","")!="five_alley_panel")
+		if current.get("station","")=="five_alley_panel": interrupt_presentation()
 	# The next question at the door or a lifted receiver cuts off Zhou's
 	# previous answer. Don't play it in the house after he's already inside.
 	if door_speech(entry) or entry.get("speaker","")=="物业值班员 · 原号码":

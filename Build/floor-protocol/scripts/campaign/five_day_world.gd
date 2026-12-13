@@ -447,6 +447,14 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if path in ["D2-04/module","D2-04/wedge"]:
+			var part=physical.REQUIRED[path]
+			if int(physical.owned(c.public,c.game.local_player.peer_id).get(part,0))==0:
+				return "让带备用模块的人来换" if part=="alley_module" else "没带门楔，往便利店跑！"
+			if part=="wedge":
+				if c.game.local_player.global_position.z-c.ORIGIN.z<alley.GATE.z+1: return "先穿过铁门"
+				return "[ E ] 拉绳关门 · 用一枚门楔"
+			return "[ 按住 E ] 换上备用模块"
 		if physical.GRANTS.has(path) or physical.REQUIRED.has(path): return ("[ 按住 E ] " if physical_task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,physical_task)+(" · 背包选中后递交" if physical.REQUIRED.has(path) else "")
 	if conversation(key):
 		return "[ Q ] 猫眼 / 隔门询问" if key=="visitor" else "[ E ] 交谈"
@@ -886,7 +894,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
 		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
-		if actor>0 and not spoken_call and event not in ["D2-02","D2-03"] and event+"/"+task not in ["D1-01/slip","D3-06/chicken"]:
+		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04"] and event+"/"+task not in ["D1-01/slip","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line
