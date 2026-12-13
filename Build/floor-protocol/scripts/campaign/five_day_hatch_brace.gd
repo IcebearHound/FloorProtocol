@@ -4,7 +4,7 @@ const KEY="five_brace_stock"
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Struggle=preload("res://scripts/campaign/five_day_hatch_struggle.gd")
 var STOCK:
-	get: return Space.point(c,"A02",Vector3(-11.36,1.19,-29.17))
+	get: return Space.point(c,"A02",Vector3(-11.6,1.106,-29.07))
 var SEATED:
 	get: return Space.point(c,"A02",Vector3(-11.91205,.62,-27.93884))
 var _world: WeakRef
@@ -12,7 +12,6 @@ var w:
 	get: return _world.get_ref() if _world else null
 var c
 var body: StaticBody3D
-var caption: Label3D
 func state() -> Dictionary: return c.model.data.five_day.world.get("hatch_brace",{})
 func setup(world):
 	_world=weakref(world); c=w.c
@@ -20,9 +19,15 @@ func setup(world):
 	var model=preload("res://scripts/asset_library.gd").new().instantiate("urban/pipe"); w.root.add_child(model); model.global_transform=Transform3D.IDENTITY
 	w.underground.well.fitted(model,body,Vector3(.075,1.25,.075),Vector3(-.0375,-.625,-.0375)); model.free()
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.075,1.25,.075); body.add_child(shape)
-	w.anchor(KEY,"备用横杆 · 可选预加固",STOCK,Space.point(c,"A02",Vector3(-11.95,.57,-29.0)))
+	w.anchor(KEY,"备用横杆 · 可选预加固",STOCK,Space.point(c,"A02",Vector3(-12.15,.57,-28.74)))
 	c.targets[KEY].get_child(0).shape.size=Vector3(.16,1.20,.16)
-	caption=Label3D.new(); w.root.add_child(caption); caption.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); caption.font_size=20; caption.pixel_size=.002; caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	var grip=preload("res://scripts/campaign/field_hardware.gd").new()
+	body.add_child(grip)
+	grip.plate(grip,Vector3.ZERO,Vector3(.084,.35,.084),grip.TEAL)
+	for side in [-1,1]:
+		for y in [.155,.50,.55]:
+			grip.plate(grip,Vector3.UP*y*side,Vector3(.086,.024,.086),grip.GOLD)
+	grip.light(grip,Vector3(-.11,0,.14),Color("ffce95"),.18,1.)
 func initialize():
 	if c.model.data.five_day.event=="D5-04" and state().is_empty():
 		c.model.data.five_day.world.hatch_brace={"mode":"ready","holder":0,"token":""}
@@ -32,7 +37,7 @@ func request(id: int):
 	if not c.model.data.five_day.done.has("cache"): c.send_message(id,"先把检修图纸、工具和必需物资存好，再取备用横杆。"); return
 	if not preload("res://scripts/campaign/physical_items.gd").aimed(c.game.players.get(id),c.targets.get(KEY),2.5): return
 	state().mode="carried"; state().holder=id; state().token=c.member_tokens[id]; w.commit()
-	c.send_message(id,"已取备用横杆。到活地板固定位置按住 E 安装，完成时消耗一组储备材料；不安装也可继续集合。")
+	c.equip_owned_item(id,"hatch_brace")
 func guard(id: int) -> String:
 	var s=state()
 	if s.get("mode","")!="carried" or s.holder!=id or s.token!=c.member_tokens.get(id,"!"): return "请先从卫生间储备旁取起实体备用横杆，由取杆者安装。"
@@ -62,11 +67,8 @@ func visuals():
 	# A parked tool uses the same nonblocking stock convention as before.
 	# The installed spare remains a solid barrier until authorized opening.
 	body.collision_layer=1 if seated else 0
-	c.targets[KEY].collision_layer=4 if f.event=="D5-04" and mode=="ready" else 0
-	caption.position=(SEATED if mode=="installed" else STOCK)+Vector3.UP*(.20 if mode=="installed" else .8)
-	caption.visible=f.event=="D5-04" and not s.is_empty()
-	caption.text="预加固已固定 · 增加抗顶余量" if mode=="installed" else "备用横杆 · E 取起\n安装消耗材料 ×1，保留最终锁销材料"
-func restore(): body=null; caption=null
+	c.targets[KEY].collision_layer=4 if f.event=="D5-04" and mode=="ready" and f.done.has("cache") else 0
+func restore(): body=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or s.get("mode") not in ["ready","carried","installed"] or not s.get("token") is String: return false
 	var n=s.get("holder")

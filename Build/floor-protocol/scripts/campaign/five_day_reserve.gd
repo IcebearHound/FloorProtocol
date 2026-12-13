@@ -33,7 +33,9 @@ func setup(world,box: Node3D):
 		documents[key]=paper
 
 func visuals():
-	if is_instance_valid(locker): locker.show_stock(c.public.five_day.world.get("reserve",{}).get("goods",{}))
+	if is_instance_valid(locker):
+		locker.handles(packing.active() or c.modal_key=="five_lower_stock" and c.panel.visible or c.has_meta("physical_pickup"))
+		locker.show_stock(c.public.five_day.world.get("reserve",{}).get("goods",{}))
 	if is_instance_valid(kit): kit.visible=c.public.five_day.items.get("medical_kit",false) and c.public.five_day.world.get("reserve",{}).get("gear",{}).get("medical_kit",false)
 	for key in documents:
 		if key=="medical_card":
@@ -114,7 +116,7 @@ func request(id: int,value: String):
 		value="radio" if key=="radio" else ("put:" if key in GOODS else "gear_put:")+key
 	var taking=false
 	if value=="store_all":
-		c.send_message(id,"按 F 查看清单，保持对准，按住 E 逐项补齐。"); return
+		c.send_message(id,"按 F 打开储备箱，保持对准，按住 E 逐项补齐。"); return
 	elif value.begins_with("gear_put:"):
 		if s.gear.get(key,false): return
 		store_gear(key,id)
@@ -226,14 +228,14 @@ func first_gap(view: Dictionary,id: int) -> String:
 func guard() -> String:
 	var s=state()
 	var needs=targets(c.model.data)
-	if needs_connection(c.model.data.five_day): return "先把便携电源接到厨房的备用线路，再来核对储备。"
+	if needs_connection(c.model.data.five_day): return "先把便携电源接到厨房的备用线路，再来封箱。"
 	for key in ["bread","water"]:
 		var gap=int(needs[key])-int(s.goods.get(key,0))
-		if gap>0: return "一楼储备还差 %d 份%s。对准柜子按 F 查看清单。"%[gap,GOODS[key]]
+		if gap>0: return "一楼储备还差 %d 份%s。对准柜子按 F 打开储备箱。"%[gap,GOODS[key]]
 	for key in GEAR:
 		if not c.model.data.five_day.items.get(key,false) or not s.gear.get(key,false): return "请把"+str(GEAR[key])+"存入一楼卫生间储物处。"
 	var minimum=needs.parts
-	if int(s.goods.get("parts",0))<minimum: return "一楼储备还差 %d 组维修材料。按 F 查看清单。"%(minimum-int(s.goods.get("parts",0)))
+	if int(s.goods.get("parts",0))<minimum: return "一楼储备还差 %d 组维修材料。按 F 打开储备箱。"%(minimum-int(s.goods.get("parts",0)))
 	if c.Domestic.radio_location(c.model.data)!="bathroom" or not s.radio_cell: return "请从客厅搬来收音机，在一楼储备面板放置并装入独立电池。"
 	if c.model.data.five_day.event=="D5-04":
 		for key in EVAC_GEAR:
@@ -255,7 +257,7 @@ func hint() -> String:
 	var p=c.game.local_player; var hand=p.inventory.equipped
 	var gear="well_tools" if hand=="well_toolbox" else hand
 	var equipped=int(Physical.owned(c.public,p.peer_id).get(hand,0))
-	var options="[ F ] 储备清单"
+	var options="[ F ] 打开储备箱"
 	if equipped>0:
 		if hand in GOODS: return "[ E ] 存入"+GOODS[hand]+" × %d    "%equipped+options
 		if hand=="radio": return "[ E ] 放置收音机并装电池    "+options
@@ -264,9 +266,9 @@ func hint() -> String:
 	var task=w.interaction.primary("five_lower_stock")
 	if task.get("id","")=="cache":
 		var gap=first_gap(c.public,p.peer_id)
-		if not gap.is_empty(): return "[ F ] 清点储备    /    "+gap
-		return "[ E ] 核对储备    "+options
-	return options+" · 存取食水和设备"
+		if not gap.is_empty(): return "[ F ] 开箱    /    "+gap
+		return "[ E ] 封箱    "+options
+	return options+" · 存取物资"
 
 func panel():
 	if c.actions.gathering: return

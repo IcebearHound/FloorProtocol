@@ -3,7 +3,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const BINDINGS={"restaurant":"diner_service","spider_lure":"spider_dock","bath_storage":"five_lower_stock","fixed_alarm":"five_fixed_alarm","indoor_camera":"five_camera_console"}
 var ALARM:
-	get: return Space.point(c,"A02",Vector3(-12.85,1.6,-24.8))
+	get: return Space.point(c,"A02",Vector3(-12.82,1.6,-25.15))
 const ALARM_RADIUS=24.0
 const ALARM_DRAIN=.25
 var _world: WeakRef
@@ -19,7 +19,7 @@ var boarding=preload("res://scripts/campaign/five_day_boarding.gd").new()
 var reserve=preload("res://scripts/campaign/five_day_reserve.gd").new()
 var sleep=preload("res://scripts/campaign/five_day_sleep.gd").new()
 var alarm_sound: AudioStreamPlayer3D
-var alarm_label: Label3D
+var beacon
 var alarm_model: Node3D
 
 func setup(world):
@@ -32,7 +32,15 @@ func setup(world):
 	alarm_model=w.Assets.instantiate("fixed_alarm"); w.root.add_child(alarm_model); alarm_model.name="FixedAlarmBeacon"; alarm_model.position=ALARM-Vector3.UP*.105
 	alarm_model.fit_floor_stand(1.6-.105-.57)
 	alarm_sound=AudioStreamPlayer3D.new(); w.root.add_child(alarm_sound); alarm_sound.position=ALARM; alarm_sound.stream=load("res://assets/audio/bell.wav"); alarm_sound.max_distance=ALARM_RADIUS; alarm_sound.unit_size=7; alarm_sound.volume_db=-13; alarm_sound.bus="SFX"
-	alarm_label=Label3D.new(); alarm_label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); alarm_label.font_size=22; alarm_label.pixel_size=.0025; alarm_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; w.root.add_child(alarm_label); alarm_label.position=ALARM+Vector3.UP*.4
+	beacon=preload("res://scripts/campaign/field_hardware.gd").new()
+	w.root.add_child(beacon); beacon.position=ALARM; beacon.rotation.y=PI/2
+	beacon.plate(beacon,Vector3(0,-.2,0),Vector3(.28,.19,.19),beacon.TEAL)
+	beacon.print_on(beacon,Vector3(0,-.17,.098),"外  放",.035)
+	beacon.plate(beacon,Vector3(0,-.235,.097),Vector3(.22,.036,.01),beacon.INK)
+	for i in 5:
+		var bar=beacon.plate(beacon,Vector3(-.08+i*.04,-.235,.107),Vector3(.031,.024,.012),beacon.GREEN)
+		beacon.lit(bar,beacon.GREEN); bar.name="Cell"+str(i)
+	beacon.light(beacon,Vector3(.08,.27,.35),Color("ffd698"),.48,1.2)
 	var box=preload("res://scripts/campaign/reserve_case.gd").new()
 	w.root.add_child(box); box.position=Space.point(c,"A02",Vector3(-11.74,.477,-28.73)); box.build()
 	w.anchor("five_lower_stock","一楼卫生间 · 应急储备",box.position+Vector3(.08,.53,0),Space.point(c,"A02",Vector3(-11.95,.57,-28.5)))
@@ -42,7 +50,7 @@ func setup(world):
 	stock.position=w.station_target("parcel_desk").global_position-c.ORIGIN+Vector3(-.6,-.16,0)
 	label=Label3D.new(); label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=23; label.pixel_size=.003; label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; w.root.add_child(label); label.position=stock.position+Vector3(0,.55,0)
 
-func restore(): robot.restore(); surveillance.restore(); boarding.restore(); stock=null; label=null; alarm_sound=null; alarm_label=null; alarm_model=null
+func restore(): robot.restore(); surveillance.restore(); boarding.restore(); stock=null; label=null; alarm_sound=null; beacon=null; alarm_model=null
 
 func initialize(event: String):
 	if event!="D4-02": return
@@ -177,8 +185,13 @@ func visuals():
 	var installed=bool(s.get("alarm_tested",false))
 	var powered=installed and bool(s.get("alarm_on",false)) and float(s.get("alarm_energy",0))>0
 	if is_instance_valid(alarm_model): alarm_model.present(installed,powered,float(c.public.total_time))
-	alarm_label.visible=s.get("stock_received",false)
-	alarm_label.text="警报电池 %d%% · %s"%[ceili(float(s.get("alarm_energy",100))),"发声中" if s.get("alarm_on",false) else "待机"]
+	beacon.visible=s.get("stock_received",false)
+	if beacon.visible:
+		var remote=f.world.get("well_aid",{}).get("alarm_on",false)
+		var lamp=beacon.get_child(-1)
+		lamp.light_color=Color("ff572b") if remote else Color("ffd698")
+		lamp.light_energy=.57+.23*sin(c.public.total_time*7.) if remote else .48
+		for i in 5: beacon.get_node("Cell"+str(i)).visible=float(s.get("alarm_energy",100))>20*i
 	if powered:
 		if not alarm_sound.playing: alarm_sound.play()
 	elif alarm_sound.playing: alarm_sound.stop()

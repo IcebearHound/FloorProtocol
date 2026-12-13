@@ -45,7 +45,7 @@ func request(id: int,action: String):
 		if not f.items.get("fixed_alarm",false) or float(prep.get("alarm_energy",0))<=0: c.send_message(id,"固定警报无可用电量。到屋内警报器旁用一节备用电池更换。"); return
 		prep.alarm_on=false
 	state().alarm_on=action=="on"; w.commit()
-	if f.event=="D4-02": c.send_message(id,"服务侧外放试放三秒，与室内警报共用电池。第五日可从屋内或井底观察端控制这一路；实际返回前仍需看清井口和窄路。"); return
+	if f.event=="D4-02": c.send_message(id,"外墙响了三秒。和屋里用的是同一块电池。"); return
 	if f.event=="D5-04": c.send_message(id,"外放响了。" if state().alarm_on else "外放停了。")
 func panel(key: String) -> bool:
 	if key!="five_fixed_alarm": return false

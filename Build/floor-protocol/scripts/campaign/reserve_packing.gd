@@ -35,6 +35,16 @@ func input(box,e: InputEvent) -> bool:
 	var code=e.physical_keycode if e.physical_keycode else e.keycode
 	if c.modal_key==TARGET and c.panel.visible and e.pressed:
 		if code==KEY_F: c.close_panel(); return true
+		if code in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
+			var b=c.panel_body.get_viewport().gui_get_focus_owner()
+			if b is Button and c.panel_body.is_ancestor_of(b):
+				if code in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE]:
+					if not b.disabled: b.pressed.emit()
+				else:
+					var side={KEY_LEFT:SIDE_LEFT,KEY_RIGHT:SIDE_RIGHT,KEY_UP:SIDE_TOP,KEY_DOWN:SIDE_BOTTOM}[code]
+					var next=b.find_valid_focus_neighbor(side)
+					if is_instance_valid(next): next.grab_focus()
+				return true
 		if code==KEY_E: prepare(box,true); return true
 	if not active(): return false
 	if code in [KEY_F,KEY_ESCAPE] and e.pressed:
@@ -66,13 +76,13 @@ func tick(box,delta: float):
 		cancel(c); return
 	clock+=delta
 	if clock>3:
-		cancel(c); c.message("交接已停。按 F 重看柜里的余量。"); return
+		cancel(c); c.message("没放稳，再开箱试试。"); return
 	var row=order[index]
 	if phase=="start":
 		if p.inventory.busy(p): return
 		var fresh=box.line_for(c.public,p.peer_id,row.key)
 		if fresh.is_empty() or fresh.amount<=0 or fresh.item!=row.item:
-			cancel(c); c.message("清单有变化。按 F 重新核对。"); return
+			cancel(c); c.message("箱里的东西变了。按 F 再看看。"); return
 		order[index]=fresh
 		phase="drawing"; clock=0; spent=0
 		if fresh.item!="none" and p.inventory.equipped!=fresh.item: c.request("equip_item",fresh.item)
@@ -94,7 +104,9 @@ func tick(box,delta: float):
 		if index==order.size():
 			clear()
 			var missing=box.first_gap(c.public,p.peer_id)
-			c.message("清单已备齐。"+("按 E 核对储备。" if not box.w.tasks_for(TARGET).is_empty() else "") if missing.is_empty() else "已存好随身物品。"+missing,4)
+			if not missing.is_empty(): c.message(missing,3)
+			elif box.w.interaction.primary(TARGET).get("id","")=="cache":
+				preload("res://scripts/campaign/reserve_sheet.gd").confirm(c)
 		else: phase="start"; clock=0; spent=0
 
 func feedback() -> Dictionary:
@@ -103,5 +115,5 @@ func feedback() -> Dictionary:
 	if row.key=="radio": title=row.info
 	var progress=(index+minf(.96,spent/REACH_SECONDS))/order.size()
 	return {"id":"reserve","source":"packing","kind":"hold","key":"E","title":title,"status":"active" if holding else "idle","progress":progress,
-		"status_text":("正在交接" if holding else "按住 E 存放")+"    %d / %d"%[index+1,order.size()],
-		"tip":"松开即停，已放好的物品留在柜里" if holding else "对准储备柜 · 按 F 返回清单"}
+		"status_text":("装箱" if holding else "按住 E 存放")+"    %d / %d"%[index+1,order.size()],
+		"tip":"松手即停" if holding else "对准储备箱 · 按 F 重选"}

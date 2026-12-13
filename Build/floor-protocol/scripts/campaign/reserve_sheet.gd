@@ -1,40 +1,87 @@
-extends RefCounted
-## One field sheet, including the four extra objects brought up from the well.
+extends Control
+## Contents of the moulded field case. Selecting an object stages it in the
+## world; only the usual aimed, host-authorized handoff moves inventory.
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
-const PAPER="f3ecde"
-const ASH="b8b6ad"
-const OCHRE="efb573"
-const MINT="9ac6b0"
+const PAPER=Color("f5ebcf")
+const ASH=Color("b2bdb7")
+const OCHRE=Color("ffc375")
+const MINT=Color("8bd9bb")
+const INK=Color("131d1e")
 const TARGET="five_lower_stock"
+const PITCH=Vector2(202,147)
+const ORIGIN=Vector2(23,78)
+var detail: Label
+var hint: Label
+var prompt=""
+var neutral=""
+var tiers=3
+var slots=[]
 
-static func surface(tone: String) -> StyleBoxFlat:
-	var bg=StyleBoxFlat.new(); bg.bg_color=Color(tone)
+static func coat(tone: Color,radius: int=5,border: Color=Color.TRANSPARENT,width: int=0) -> StyleBoxFlat:
+	var bg=StyleBoxFlat.new(); bg.bg_color=tone
+	bg.set_corner_radius_all(radius); bg.set_border_width_all(width); bg.border_color=border
 	return bg
 
-static func strip(parent: Control,height: int) -> HBoxContainer:
-	var line=HBoxContainer.new(); line.custom_minimum_size.y=height
-	line.add_theme_constant_override("separation",10); parent.add_child(line)
-	return line
+func _draw():
+	var rim=Rect2(1,2,size.x-2,size.y-6)
+	draw_style_box(coat(Color("101918"),22),rim.grow(1))
+	draw_style_box(coat(Color("41524e"),18,Color("68736a"),3),rim.grow(-3))
+	draw_style_box(coat(Color("273530"),13,Color("172221"),3),rim.grow(-12))
+	draw_style_box(coat(Color("0c1213"),9,Color("53615a"),2),Rect2(18,73,814,tiers*147+6))
+	for x in [71,674]:
+		draw_rect(Rect2(x,0,105,16),INK)
+		for i in 6:
+			draw_rect(Rect2(x+3+i*17,1,14,10),Color("879186"))
+			draw_rect(Rect2(x+3+i*17,6,14,6),Color("505c56"))
+	for x in [31,819]:
+		for y in [31,size.y-35]:
+			draw_circle(Vector2(x,y),6,Color("14201e"))
+			draw_circle(Vector2(x,y),4,Color("859187"))
+			draw_line(Vector2(x-3,y+2),Vector2(x+3,y-2),INK,1.8,true)
+	# Ceramic number plate, taped name and worn paint stripe.
+	draw_style_box(coat(Color("e7dfc4"),2),Rect2(53,26,152,37))
+	draw_rect(Rect2(53,26,10,37),Color("c4673a"))
+	for i in 8:
+		var x=365+12*i
+		draw_line(Vector2(x,55),Vector2(x+9,35),Color("90825c"),5,true)
+	for x in [129,641]:
+		draw_style_box(coat(INK,3),Rect2(x,size.y-23,80,22))
+		draw_rect(Rect2(x+5,size.y-22,70,16),Color("65716b"))
+		draw_rect(Rect2(x+9,size.y-18,62,3),Color("adb0a1"))
+	draw_style_box(coat(INK,6),Rect2(307,size.y-17,236,15))
+	for i in 30: draw_rect(Rect2(322+i*7,size.y-15,3,9),Color("343e38"))
 
-static func label(line: Control,text: String,width: int,size: int,color: String,align=HORIZONTAL_ALIGNMENT_LEFT) -> Label:
-	var l=Label.new(); l.text=text; l.custom_minimum_size.x=width
-	if width==0: l.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	l.horizontal_alignment=align; l.add_theme_font_size_override("font_size",size)
-	l.add_theme_color_override("font_color",Color(color)); line.add_child(l)
-	return l
+static func label(parent: Control,words: String,at: Vector2,extent: Vector2,px: int,tint: Color,align=HORIZONTAL_ALIGNMENT_LEFT) -> Label:
+	var l=Label.new()
+	l.text=words; l.position=at; l.size=extent; l.clip_text=true
+	l.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; l.horizontal_alignment=align
+	l.add_theme_font_size_override("font_size",px); l.add_theme_color_override("font_color",tint)
+	parent.add_child(l); return l
 
-static func button(line: Control,title: String,width: int,action: Callable,primary: bool=false) -> Button:
-	var b=Button.new(); b.text=title; b.custom_minimum_size=Vector2(width,42 if primary else 30)
-	b.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	b.add_theme_font_size_override("font_size",18 if primary else 16)
+func keycap(words: String,at: Vector2,extent: Vector2,action: Callable,main=false) -> Button:
+	var b=Button.new(); b.text=words; b.position=at; b.size=extent
+	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	b.add_theme_font_size_override("font_size",20 if main else 17)
 	for state in ["normal","hover","pressed","focus"]:
-		var bg=surface(("e3ac70" if state=="normal" else "ffdc9f") if primary else ("323432" if state=="normal" else "51514b"))
-		if state=="focus":
-			bg.bg_color=Color.TRANSPARENT; bg.set_border_width_all(1); bg.border_color=Color(PAPER)
-		b.add_theme_stylebox_override(state,bg)
-	for field in ["font_color","font_pressed_color","font_hover_color","font_focus_color"]:
-		b.add_theme_color_override(field,Color("171b1a" if primary else PAPER))
-	b.pressed.connect(action); line.add_child(b); return b
+		var base=Color("db9b58") if main else Color("475650")
+		var skin=coat(base if state=="normal" else base.lightened(.16),6,INK,1)
+		skin.border_width_bottom=1 if state=="pressed" else 4
+		if state=="focus": skin=coat(Color.TRANSPARENT,6,PAPER,2)
+		b.add_theme_stylebox_override(state,skin)
+	for field in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		b.add_theme_color_override(field,INK if main else PAPER)
+	b.pressed.connect(action); add_child(b)
+	return b
+
+func describe(words: String,action: String):
+	detail.text=words; hint.text=action
+
+func focus_item(b: Button,words: String,action: String):
+	b.mouse_entered.connect(describe.bind(words,action))
+	b.focus_entered.connect(describe.bind(words,action))
+	b.mouse_exited.connect(describe.bind(neutral,prompt))
+	b.focus_exited.connect(describe.bind(neutral,prompt))
 
 static func equip(c,item: String):
 	c.close_panel()
@@ -44,73 +91,103 @@ static func confirm(c):
 	c.close_panel()
 	c.request("five_act",c.public.five_day.event+"/cache","bath_storage")
 
-static func row_view(box,list: Control,row: Dictionary,height: int):
+func item(box,row: Dictionary,index: int):
 	var c=box.c; var goods=row.key in box.GOODS
-	var wrap=PanelContainer.new()
-	var bg=surface("2b2924" if row.amount>0 else "202423" if list.get_child_count()%2 else "1c201f")
-	wrap.add_theme_stylebox_override("panel",bg); list.add_child(wrap)
-	var line=strip(wrap,height)
-	var icon=TextureRect.new(); icon.texture=Catalog.ui_icon("radio" if row.key=="radio" else row.item)
-	icon.custom_minimum_size=Vector2(42,32); icon.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; line.add_child(icon)
-	label(line,row.title,169,18,PAPER)
-	label(line,str(row.mine),86,18,PAPER if row.mine>0 else ASH,HORIZONTAL_ALIGNMENT_CENTER)
-	label(line,str(row.stock)+("  /  "+str(row.goal) if row.goal>0 else ""),110,18,OCHRE if row.missing else MINT if row.goal>0 else PAPER,HORIZONTAL_ALIGNMENT_CENTER)
-	label(line,"   "+row.info,0,16,OCHRE if row.missing or row.amount>0 else MINT if row.goal>0 else ASH)
-	if row.mine>0 and (goods or not row.stock):
-		var b=button(line,"从包拿出",92,equip.bind(c,row.item))
-		b.tooltip_text="拿出"+row.title+"，对准柜子按 E "+("存入整叠" if goods else "存放")
-		if row.key=="portable_power" and box.needs_connection(c.public.five_day): b.tooltip_text="拿出便携电源，去厨房接入备用线路"
-		b.accessibility_name="拿出"+row.title
-	elif row.key=="radio" and row.stock and not c.public.five_day.world.get("reserve",{}).get("radio_cell",false):
-		var b=button(line,"装电池",92,c.request.bind("five_reserve","radio",TARGET))
-		b.accessibility_name="放置收音机并装入一节独立电池"
-	else: label(line,"",92,16,ASH)
-	if row.stock>0 and row.key!="radio":
-		var b=button(line,"从柜取 1" if goods else "断电取回" if row.key=="portable_power" and row.info=="正在供电" else "取回",100,c.request.bind("five_reserve",("take:" if goods else "gear_take:")+row.key,TARGET))
-		b.accessibility_name=("取出一份" if goods else "取回")+row.title
-		b.tooltip_text="按 E 取回"+row.title+("，备用供电将中断" if row.key=="portable_power" else "")
-	else: label(line,"",100,16,ASH)
-	label(line,"",1,16,ASH)
+	var at=ORIGIN+Vector2(index%4,floori(index/4.))*PITCH
+	var slot=Button.new(); slots.append(slot); add_child(slot); slot.position=at; slot.size=PITCH-Vector2(4,4)
+	var tint=OCHRE if row.missing else MINT if row.goal>0 else ASH
+	var grab=row.stock>0 and row.key!="radio"
+	var put=row.mine>0 and (goods or not row.stock)
+	var cell=row.key=="radio" and row.stock and not c.public.five_day.world.reserve.radio_cell
+	var primary=grab or put or cell
+	var action=""
+	if grab:
+		slot.accessibility_name=("取出一份" if goods else "取回")+row.title
+		action="取一份" if goods else "断电取回" if row.info=="正在供电" else "取回"
+		slot.pressed.connect(c.request.bind("five_reserve",("take:" if goods else "gear_take:")+row.key,TARGET))
+	elif cell:
+		slot.accessibility_name="放置收音机并装入一节独立电池"
+		action="装电池"
+		slot.pressed.connect(c.request.bind("five_reserve","radio",TARGET))
+	elif put:
+		slot.accessibility_name="拿出"+row.title
+		action="从背包拿出"
+		slot.pressed.connect(equip.bind(c,row.item))
+	else:
+		slot.accessibility_name=row.title+" · "+row.info
+	slot.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if primary else Control.CURSOR_ARROW
+	for state in ["normal","hover","pressed","focus"]:
+		var base=Color("392e21") if row.missing else Color("192220")
+		var skin=coat(base if state=="normal" else base.lightened(.09),10,Color("101616"),2)
+		skin.border_width_top=6
+		if state=="focus" or state=="hover": skin=coat(Color.TRANSPARENT if state=="focus" else base.lightened(.08),10,tint,2)
+		slot.add_theme_stylebox_override(state,skin)
+	var icon=Catalog.ui_icon("radio" if row.key=="radio" else row.item)
+	for shadow in [true,false]:
+		var art=TextureRect.new(); art.texture=icon
+		art.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		art.position=Vector2(35,8)+(Vector2(1,6) if shadow else Vector2.ZERO); art.size=Vector2(126,99)
+		art.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		art.pivot_offset=art.size*.5; art.rotation=deg_to_rad([-7,4,-4,6][index%4])
+		if shadow: art.modulate=Color(0,0,0,.49)
+		elif not row.stock and not row.mine: art.modulate=Color(.8,.87,.81,.37)
+		slot.add_child(art)
+	var count="%d/%d"%[row.stock,row.goal] if row.goal>0 else "×%d"%row.stock
+	var slip=label(slot,count,Vector2(8,10),Vector2(49,27),17,tint,HORIZONTAL_ALIGNMENT_CENTER)
+	slip.add_theme_stylebox_override("normal",coat(Color("101615eb"),3))
+	label(slot,row.title,Vector2(2,104),Vector2(194,32),18,PAPER if primary else ASH,HORIZONTAL_ALIGNMENT_CENTER)
+	var info="%s   ·   %s     /     随身 ×%d"%[row.title,row.info,row.mine]
+	focus_item(slot,info,action+"    ↵" if primary else "")
+	if grab and put:
+		var pocket=keycap("存 ×%d"%row.mine,at+Vector2(121,10),Vector2(70,33),equip.bind(c,row.item))
+		pocket.accessibility_name="拿出"+row.title
+		focus_item(pocket,info,"拿出整叠    ↵")
+
+func focus_first():
+	if not is_visible_in_tree(): return
+	slots[0].grab_focus()
+	describe(neutral,prompt)
 
 func build(box):
 	var c=box.c; var id=c.game.local_player.peer_id; var view=c.public
-	var rows=box.manifest(view,id); var dense=rows.size()>8
+	var rows=box.manifest(view,id)
+	tiers=ceili((rows.size()+1)/4.)
 	var planned=0; var used=0
 	for row in rows:
 		if row.amount>0: planned+=1
 		if row.key in box.GOODS: used+=row.stock
-	var bg=surface("151918fb"); bg.border_width_top=3; bg.border_color=Color("d8a263")
-	bg.shadow_color=Color(0,0,0,.42); bg.shadow_size=19
-	c.panel.add_theme_stylebox_override("panel",bg)
-	c.panel.size=Vector2(950,653 if dense else 558)
-	c.panel.position=(c.panel.get_parent().size-c.panel.size)*.5
-	var list=VBoxContainer.new(); list.add_theme_constant_override("separation",3); c.panel_body.add_child(list)
-	var top=strip(list,48)
-	label(top,"应急储备",142,30,PAPER)
-	label(top,"一楼卫生间    /    %d 人避难"%c.game.players.size(),0,17,ASH)
-	label(top,"物资容量    %02d / %d"%[used,box.CAPACITY],166,17,ASH)
-	button(top,"收起   F",98,c.close_panel)
-	var header=strip(list,32)
-	label(header,"    物品",221,16,ASH); label(header,"我携带",86,16,ASH,HORIZONTAL_ALIGNMENT_CENTER)
-	label(header,"在柜 / 目标",110,16,ASH,HORIZONTAL_ALIGNMENT_CENTER)
-	label(header,"   去向与缺口",0,16,ASH); label(header,"手动存取",214,16,ASH,HORIZONTAL_ALIGNMENT_CENTER)
-	for row in rows: row_view(box,list,row,37 if dense else 48)
-	var footer=strip(list,66)
-	var note=VBoxContainer.new(); note.size_flags_vertical=Control.SIZE_SHRINK_CENTER; note.size_flags_horizontal=Control.SIZE_EXPAND_FILL; footer.add_child(note)
+	var extent=Vector2(850,173+tiers*147)
+	c.panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	c.panel.size=extent+Vector2(52,40); c.panel.position=(c.panel.get_parent().size-c.panel.size)*.5
+	custom_minimum_size=extent; c.panel_body.add_child(self)
+	label(self,"避 难 储 备",Vector2(64,24),Vector2(139,40),23,INK,HORIZONTAL_ALIGNMENT_CENTER)
+	label(self,"一楼   /   %d 人"%c.game.players.size(),Vector2(224,24),Vector2(139,40),18,ASH)
+	label(self,"物资   %02d  /  %d"%[used,box.CAPACITY],Vector2(476,24),Vector2(186,40),18,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
+	keycap("合上    F",Vector2(689,24),Vector2(105,42),c.close_panel)
+	detail=label(self,"",Vector2(48,extent.y-83),Vector2(566,47),20,PAPER)
+	hint=label(self,"",Vector2(607,extent.y-83),Vector2(190,47),18,OCHRE,HORIZONTAL_ALIGNMENT_RIGHT)
+	var latch=ORIGIN+Vector2(3,tiers-1)*PITCH
+	var gap=box.first_gap(view,id)
 	if planned>0:
-		label(note,"按住 E  逐项补缺    /    松手即停",0,19,PAPER)
-		var info="按每人两份备好食水，多余的留在身上。"
-		if view.five_day.event=="D5-04": info="每人最多留两份食水。多出的随身带，别忘了手电。"
-		elif view.five_day.event=="D4-04": info="优先补足两组维修材料，明早井口还要用。"
-		label(note,info,0,16,ASH)
-		button(footer,"按清单存放　%d 项"%planned,225,box.packing.prepare.bind(box),true)
+		neutral="按住 E 装箱，松手就停"; prompt="只补缺口"
+		var b=keycap("装箱    ·    %d 项"%planned,latch+Vector2(12,36),Vector2(174,61),box.packing.prepare.bind(box),true)
+		b.accessibility_name="按清单存放　%d 项"%planned
+		label(self,"按住  E",latch+Vector2(0,98),Vector2(198,34),18,OCHRE,HORIZONTAL_ALIGNMENT_CENTER)
+	elif gap.is_empty() and box.w.interaction.primary(TARGET).get("id","")=="cache":
+		neutral="都在了。"; prompt="扣上搭扣"
+		var b=keycap("封箱    E",latch+Vector2(12,41),Vector2(174,61),confirm.bind(c),true)
+		b.accessibility_name="核对储备"
 	else:
-		var gap=box.first_gap(view,id); var task=box.w.interaction.primary(TARGET)
-		if gap.is_empty() and task.get("id","")=="cache":
-			label(note,"已备齐　/　可以核对储备",0,20,MINT)
-			label(note,"取回必要物资后，需要重新核对。",0,16,ASH)
-			button(footer,"核对储备",225,confirm.bind(c),true)
-		else:
-			label(note,"选好物品后，对准储备柜按 E。" if gap.is_empty() else gap,0,19,PAPER if gap.is_empty() else OCHRE)
-			label(note,"从包拿出后可以整叠存放。取用时每次只领一份。",0,16,ASH)
+		neutral=gap if not gap.is_empty() else "选一件要拿的东西"; prompt="方向键 / 鼠标"
+		label(self,"01",latch+Vector2(0,13),Vector2(198,72),49,ASH,HORIZONTAL_ALIGNMENT_CENTER)
+		label(self,"卫 生 间",latch+Vector2(0,82),Vector2(198,34),17,ASH,HORIZONTAL_ALIGNMENT_CENTER)
+	describe(neutral,prompt)
+	for i in rows.size(): item(box,rows[i],i)
+	# Stay on the large pocket targets while paging through the contents.
+	# Secondary "store stack" caps remain accessible in the normal Tab order.
+	for i in slots.size():
+		if i%4>0: slots[i].focus_neighbor_left=slots[i].get_path_to(slots[i-1])
+		if i%4<3 and i+1<slots.size(): slots[i].focus_neighbor_right=slots[i].get_path_to(slots[i+1])
+		if i>=4: slots[i].focus_neighbor_top=slots[i].get_path_to(slots[i-4])
+		if i+4<slots.size(): slots[i].focus_neighbor_bottom=slots[i].get_path_to(slots[i+4])
+	focus_first.call_deferred()

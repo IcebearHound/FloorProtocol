@@ -6,6 +6,8 @@ const LID=.422
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 var materials={}
 var tabs={}
+var clasps=[]
+var travel=0.
 
 func paint(color: String,glow: float=0.0) -> StandardMaterial3D:
 	if materials.has(color): return materials[color]
@@ -42,6 +44,14 @@ func build():
 		for z in [-.13,.13]:
 			piece(Vector3(side*HALF_WIDTH,.35,z),Vector3(.018,.129,.062),"2d312f",.2)
 			piece(Vector3(side*.423,.363,z),Vector3(.014,.082,.044),"b9aa8b",.12)
+		for z in [-.13,.13]:
+			var clip=Node3D.new(); add_child(clip)
+			clip.position=Vector3(side*.394,.433,z)
+			clasps.append(clip)
+			for k in 2:
+				var grip=piece(Vector3.ZERO,Vector3(.068,.014,.057) if k==0 else Vector3(.024,.018,.053),"acb3a6" if k==0 else "222d2d",.23)
+				grip.reparent(clip,false)
+				grip.position.x=-side*(.012 if k==0 else .035)
 		piece(Vector3(side*.42,.228,0),Vector3(.02,.119,.182),"323a37",.12)
 		piece(Vector3(side*.442,.238,0),Vector3(.036,.033,.156),"191f1e",.1)
 		piece(Vector3(side*.351,.426,0),Vector3(.025,.008,.357),"d29956",.38)
@@ -55,6 +65,12 @@ func build():
 		ink(["食 物","饮 水","维 修"][i],Vector3(.112,LID+.007,z),.018,"353228")
 		piece(Vector3(.076,LID+.005,z),Vector3(.024,.003,.057),"242724")
 		tabs[key]=piece(Vector3(.076,LID+.008,z),Vector3(.013,.003,.047),"65645c",.16)
+
+func handles(opened: bool):
+	var next=move_toward(travel,1. if opened else 0.,get_process_delta_time()*6.)
+	if next==travel: return
+	travel=next
+	for i in clasps.size(): clasps[i].rotation.z=(1 if i<2 else -1)*smoothstep(0.,1.,travel)*1.95
 
 func show_stock(goods: Dictionary):
 	for item in tabs:

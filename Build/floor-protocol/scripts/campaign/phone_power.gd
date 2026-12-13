@@ -58,7 +58,11 @@ func cellular_remaining(id: int=0) -> float: return maxf(0,float(state(id).get("
 func cellular_in_use(id: int=0) -> bool: return cellular_online(id) and not wifi_online(id)
 func wifi_connected(id: int=0) -> bool:
  if id==0: id=c.game.multiplayer.get_unique_id()
- return wireless_enabled(id) and router_powered() and c.Layout.active(c) and c.game.players.has(id) and c.Layout.contains_home(c,c.game.players[id].global_position)
+ if not wireless_enabled(id) or not router_powered() or not c.Layout.active(c) or not c.game.players.has(id): return false
+ var at=c.game.players[id].global_position
+ # The attached garage has an indoor access point. A broken lens does
+ # not disable Wi-Fi, nor does a backup battery restore the ISP.
+ return c.Layout.contains_home(c,at) or (c.five_day.enabled() and c.five_day.preparation.boarding.garage_bounds.has_point(at))
 func wireless_enabled(id: int=0) -> bool:
  return c.active and c.map_kind=="home" and level_for(id)>0 and preference("wifi",id) and not preference("airplane",id)
 func device_link(at: Vector3,radius: float,id: int=0) -> bool:

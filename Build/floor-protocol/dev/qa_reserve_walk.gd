@@ -57,8 +57,16 @@ func route():
 	if not check(s.goods.bread==2 and s.goods.water==2 and s.goods.parts==6 and s.gear.medical_kit and s.gear.portable_power and s.radio_cell and c.Domestic.radio_location(c.public)=="bathroom","two rations and six repair units, installed backup, kit and powered radio"): return
 	if not check(box.total(c.public,"water")==bottles and owned.water==bottles-2 and owned.battery==cells-1 and box.total(c.public,"battery")==cells-1 and owned.flashlight==1,"one cell used, surplus water, batteries and light remain personal"): return
 	if not check(phone_open_count==base and p.inventory.equipped=="none","no backpack or phone opened and E released for the task"): return
+	if not check(c.public.five_day.done.has("cache"),"guided packing seals after the last physical transfer"): return
 	if not await sheet(): return
 	await capture_endpoint("filled")
+	key(KEY_RIGHT); key(KEY_RIGHT,false); await step(3)
+	var focus=c.panel_body.get_viewport().gui_get_focus_owner()
+	if not check(focus is Button and focus.accessibility_name=="取出一份饮水","arrows land on the water pocket, not its secondary store cap"): return
+	key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
+	if not check(not c.panel.visible and c.get_meta("physical_pickup","")=="take:water" and s.goods.water==2,"Enter stages the bottle without consuming stock"): return
+	if not await sheet(): return
+	if not check(not c.has_meta("physical_pickup"),"reopening the case cancels the pickup"): return
 	key(KEY_F); key(KEY_F,false); await step(4)
 	if not await physical("cache",false): return
 	if interrupt:

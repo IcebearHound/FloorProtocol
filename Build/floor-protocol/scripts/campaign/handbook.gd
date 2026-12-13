@@ -76,6 +76,9 @@ func unscoped_destination() -> String:
 		if str(c.public.five_day.event) in preload("res://scripts/campaign/five_day_workflow.gd").WORK_EVENTS:
 			var focused=c.task_focus.current(c)
 			return c.five_day.physical_key(str(focused.station)) if not focused.is_empty() and focused.station not in c.five_day.phone.STATIONS else ""
+		if c.public.five_day.event=="D5-04" and is_instance_valid(c.game.local_player):
+			var refuge_step=c.five_day.refuge.next_step()
+			if not refuge_step.is_empty(): return refuge_step.key
 		if c.public.five_day.event=="D5-05":
 			var story=c.public.five_day
 			var job=c.State.FiveDay.find_task(c.public,c.State.FiveDay.refuge_goal(story))

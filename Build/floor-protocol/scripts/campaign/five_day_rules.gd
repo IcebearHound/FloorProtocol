@@ -292,6 +292,7 @@ const ACTION_WORDS={
 # The control prompt is a verb. A receipt should describe what changed;
 # in particular it must not ask a spectator to repeat a completed action.
 const RESULTS={
+	"D4-02/cache":"封好储备箱","D5-04/delay":"脚步声远了","D5-04/cache":"图纸和工具已装箱","D5-04/bar":"横杆已扣紧",
 	"D1-01/callback":"物业接了电话","D1-02/private_call":"张阿姨接了电话",
 	"D1-04/incoming":"记下了受理号","D1-04/callback":"社区回拨已核实",
 	"D2-01/station":"接通了快递站","D2-04/call":"周师傅的来电",

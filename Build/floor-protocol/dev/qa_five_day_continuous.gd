@@ -2586,13 +2586,15 @@ func fifth_day_well_route():
 func fifth_day_refuge_route():
 	if c.public.five_day.event=="D5-04":
 		if not c.public.five_day.done.has("delay"):
+			var early=OS.get_environment("FLOOR_PROTOCOL_EARLY_ALARM")=="1"
+			if early and not await refuge_alarm(): return
 			for name in c.five_day.refuge.DOORS:
 				if not await close_door(c.five_day.refuge.DOORS[name]): return
 				var target=c.targets[c.five_day.refuge.targets[name]]
 				if not await walk_target("actual inside resettable stop: "+name,c.five_day.refuge.targets[name],target.get_parent().to_global(target.get_meta("approach",target.position))): return
 				await aim(target); key(KEY_E); key(KEY_E,false); await step(60)
 				if not check(c.five_day.refuge.state().doors[name].uses>0,"normal E physically resets inside stop: "+name): return
-			if not await refuge_alarm(): return
+			if not early and not await refuge_alarm(): return
 			if not await phone_monitor(): return
 			var channel=""
 			for i in 3000:
@@ -2609,7 +2611,7 @@ func fifth_day_refuge_route():
 		if not c.public.five_day.done.has("cache"):
 			if not await preparation_stock(): return
 			if not await physical("cache",false): return
-		if not c.public.five_day.done.has("bar"):
+		if not c.public.five_day.done.has("bar") and OS.get_environment("FLOOR_PROTOCOL_SAVE_PARTS")!="1":
 			if c.five_day.underground.brace.state().mode=="ready":
 				var brace=c.targets[c.five_day.underground.brace.KEY]
 				if not await walk("actual optional brace storage",brace.get_parent().to_global(brace.get_meta("approach",brace.position))): return

@@ -502,7 +502,7 @@ func _interaction_hint(key: String) -> String:
 		if underground.repair.pickup_attached and n==underground.repair.shown_module: return ""
 		return "[ E ] 取出 BP-"+str(n)
 	if key==underground.tools_line.KEY: return "[ E ] 收起工具箱 · 导索卡住了" if c.public.five_day.world.get("well_tools",{}).get("blocked",false) else "[ E ] 收起工具箱"
-	if key==underground.brace.KEY: lines.append("[ E ] 取备用横杆 · 可选预加固")
+	if key==underground.brace.KEY: lines.append("[ E ] 取横杆  ·  加固耗 1 组材料")
 	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": return "[ F ] 井口监视台" if underground.watch.online() else "[ F ] 外放和工具箱"
 	if key=="five_router" and interaction.primary(key).is_empty():
 		var repairing_connector=c.public.five_day.event=="D1-01" and c.public.five_day.world.get("repair_tool",{}).get("mode","")=="repairing"
@@ -512,8 +512,10 @@ func _interaction_hint(key: String) -> String:
 		else: lines.append("[ E ] 关弱电柜门")
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-04": lines.append("[ F ] 更换警报电池 · 电池 ×1")
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D5-03": lines.append("[ F ] 更换共用警报电池 · 电池 ×1")
-	if key=="five_fixed_alarm" and c.public.five_day.event=="D5-04": lines.append("[ E ] 开关外放  [ F ] 检查设备")
-	if key in refuge.targets.values(): lines.append("[ E ] 复位内侧止挡，先合实原门")
+	if key=="five_fixed_alarm" and c.public.five_day.event=="D5-04":
+		var outer=c.public.five_day.world.well_aid.alarm_on
+		return "[ E ] "+("关闭外放" if outer else "打开外放")+"    [ F ] 电池  %d%%"%ceili(c.public.five_day.world.preparation.alarm_energy)
+	if key in refuge.targets.values(): return refuge.hint(refuge.targets.find_key(key))
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-02": lines.append("[ F ] 试放服务侧外放 · 3秒后自动停止，与室内共用电池")
 	if key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false): lines.append("[ F ] 补充监控备用电量 · 电池 ×1")
 	if lines.is_empty(): return "[ E ] 打开手机 · 回拨与资料" if key=="phone" else ""
@@ -912,7 +914,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if event=="D5-07" and task=="light": response.text="操作面已照亮。"
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event in ["D5-02","D5-03"] or event=="D3-05" and task!="weakness" and task!="release":
+	if event in ["D5-02","D5-03","D5-04"] or event+"/"+task in ["D4-02/cache","D4-04/cache"] or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"

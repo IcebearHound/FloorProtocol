@@ -740,12 +740,16 @@ func visible_completion_receipt() -> Dictionary:
 	if not MAINTENANCE_READBACKS.has(event) or not State.FiveDay.active(public) or paused or failure or story.get("failed",false) or not milestone_receipt.is_visible_in_tree(): return {}
 	for id in MAINTENANCE_READBACKS[event]:
 		if not story.get("done",{}).get(id,false): continue
-		var title=str(State.FiveDay.find_task(public,id).get("title",""))
+		var task=State.FiveDay.find_task(public,id)
+		if task.is_empty(): continue
+		var title=State.FiveDay.task_receipt(event,task)
 		if not title.is_empty() and milestone_receipt.text=="✓ "+title:
 			return {"event":event,"id":id,"title":title}
 	return {}
 
 func matches_completion_card(card: Dictionary,receipt: Dictionary) -> bool:
+	if receipt.get("event","")=="D5-04" and receipt.get("id","")=="bar":
+		return card.get("id","")=="bar" and card.get("event","")=="D5-04" and card.get("source","")=="five_day" and State.FiveDay.RESULTS["D5-04/bar"]==receipt.title
 	if receipt.get("event","")=="D3-02" and card.get("event","")=="D3-02" and card.get("source","")=="five_day":
 		return State.FiveDay.RESULTS.get("D3-02/"+str(card.get("id","")),card.get("title",""))==receipt.title
 	return not receipt.is_empty() and card.get("source","")=="five_day" and card.get("event","")==receipt.event and card.get("title","")==receipt.title and (not receipt.has("id") or card.get("id","")==receipt.id)
@@ -1378,7 +1382,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	var old_day=int(model.data.day)
 	var response=model.act(action,value,{"id":id,"station":station,"token":member_tokens.get(id,""),"position":[local_pos.x,local_pos.y,local_pos.z],"house":Layout.house_for_key(station),"layout_revision":Layout.REVISION if Layout.active(self) else "","job_room_valid":Layout.active(self) and Layout.job_space(self,station,game.players[id].global_position)})
 	if action=="radio" and value=="pickup" and five_day.enabled() and Domestic.radio_location(model.data)=="packed":
-		response="收音机已装包。对准一楼卫生间的储备柜，按 F 查看清单。"
+		response="收音机装好了。去一楼卫生间按 F 开箱。"
 	if float(model.data.health)!=legacy_health:
 		var change=float(model.data.health)-legacy_health
 		if change<0: vitals.damage(p,-change)
@@ -2083,6 +2087,9 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D5-04" and is_instance_valid(game.local_player):
+			var step=five_day.refuge.next_step()
+			if not step.is_empty(): return step.title
 		if public.five_day.event=="D5-03" and is_instance_valid(game.local_player):
 			var goal=five_day.underground.repair.goal(public.five_day,game.local_player)
 			if not goal.is_empty(): return goal

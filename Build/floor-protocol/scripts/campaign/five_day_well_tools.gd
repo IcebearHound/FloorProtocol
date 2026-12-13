@@ -85,6 +85,10 @@ func visuals():
 	var evacuated=f.world.get("evacuation",{}).get("route",{}).get("source","")=="well_tools"
 	body.visible=installed and s.get("mode","")!="taken" and not evacuated; guide.visible=installed
 	body.collision_layer=1 if body.visible else 0; c.targets[KEY].collision_layer=4 if body.visible and s.get("mode","")!="stored" and f.event in ["D5-03","D5-04"] else 0
+	# Keep the physical case solid, but relinquish the direct ray to the
+	# stock interaction once the tool line no longer owns this object.
+	var desired="five_lower_stock" if s.get("mode","")=="stored" else KEY
+	if body.get_meta("campaign_target")!=desired: body.set_meta("campaign_target",desired)
 	body.position=STORED if s.get("mode","")=="stored" else START.lerp(END,float(s.get("progress",0)))
 	if body.visible:
 		var jam=s.get("blocked",false)
