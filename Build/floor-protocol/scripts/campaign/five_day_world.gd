@@ -914,7 +914,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if event=="D5-07" and task=="light": response.text="操作面已照亮。"
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event in ["D5-02","D5-03","D5-04"] or event+"/"+task in ["D4-02/cache","D4-04/cache"] or event=="D3-05" and task!="weakness" and task!="release":
+	if event in ["D5-02","D5-03","D5-04","D5-06"] or event+"/"+task in ["D4-02/cache","D4-04/cache"] or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"
@@ -935,6 +935,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if event in ["D5-06","D5-07"] and c.model.data.five_day.event!=event:
 		c.remember_members(); c.model._checkpoint()
 	commit()
+	if event=="D5-06" and task=="bar": c.equip_owned_item(actor,"hatch_bar")
 
 func world_guard(event: String,task: String,who: Dictionary) -> String:
 	var f=c.model.data.five_day; var world=f.world

@@ -196,6 +196,19 @@ func edge_cases():
 	m=fresh(); Rules.enter(m,"D5-06")
 	for i in 20: Rules.tick(m,.25,[1],1)
 	check(m.data.five_day.pressure==0,"held pressure prevents hatch failure")
+	var hatch=preload("res://scripts/campaign/five_day_hatch_struggle.gd")
+	check(hatch.needed({"pressed_pads":5},Rules.required_pressers(8,false))==1,"two occupied edges still leave a third for a large group")
+	check(hatch.needed({"pressed_pads":5},Rules.required_pressers(8,true))==0,"the installed spare actually frees a helper")
+	m.data.five_day.world.hatch_struggle={"stop":true}
+	for i in 16: Rules.tick(m,.25,[1],1)
+	var slipped=float(m.data.five_day.pressure)
+	check(slipped>0 and slipped<16,"foot stop slows but does not cancel pressure")
+	for i in 4: Rules.tick(m,.25,[1],2)
+	check(m.data.five_day.pressure==0,"an actual treadle hold relieves the stop")
+	m.data.five_day.done.pin=true
+	for i in 20: Rules.tick(m,.25,[1],1)
+	check(m.data.five_day.pressure==0,"wedged bar takes over during self-escape")
+	m.data.five_day.done.erase("pin"); m.data.five_day.world.hatch_struggle.stop=false
 	for i in 120: Rules.tick(m,.25,[1],0)
 	check(m.data.five_day.failed,"unheld hatch eventually fails")
 	m=fresh(); var corrupt=m.data.duplicate(true); corrupt.five_day.elapsed="invalid"

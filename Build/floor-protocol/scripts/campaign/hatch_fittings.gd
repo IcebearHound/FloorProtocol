@@ -1,0 +1,123 @@
+extends "res://scripts/campaign/field_hardware.gd"
+## Three treadles on the actual leaf. The lamp and shoe travel with the
+## hinge, the rack stays on the floor, and the bar keeps its imported mesh.
+const RED=Color("bd3b23")
+const BOLT=preload("res://assets/five-day/authored/east-bolt.wav")
+const CLACK=preload("res://assets/five-day/authored/forecourt-contact.wav")
+const PULL=preload("res://assets/five-day/authored/linen-fold.wav")
+const THUD=preload("res://assets/five-day/authored/laundry-knuckle.wav")
+var pads=[]
+var plate_mount: Node3D
+var split: Node3D
+var latch: Node3D
+var pin_light: StandardMaterial3D
+var stem: Node3D
+var rack: OmniLight3D
+var glow: OmniLight3D
+var strike: AudioStreamPlayer3D
+var click: AudioStreamPlayer3D
+var tug: AudioStreamPlayer3D
+var last_effort=-1
+var previous=-1
+var next_hit=-1.
+
+func speaker(at: Vector3,db: float) -> AudioStreamPlayer3D:
+	var voice=AudioStreamPlayer3D.new(); add_child(voice)
+	voice.position=at; voice.bus="SFX"; voice.volume_db=db
+	voice.unit_size=2.; voice.max_distance=10
+	return voice
+
+func build(h):
+	h.w.root.add_child(self); position=h.at; hide()
+	plate_mount=mount(self,Vector3.ZERO)
+	for i in h.edges.size():
+		var spot=h.c.targets[h.edges[i]].position-h.at
+		var bracket=mount(plate_mount,Vector3(spot.x,0,spot.z),[0.,PI/2,PI][i])
+		plate(bracket,Vector3(0,.01,0),Vector3(.225,.02,.143),INK)
+		var shoe=mount(bracket,Vector3(0,.021,-.055))
+		plate(shoe,Vector3(0,0,.058),Vector3(.185,.022,.122),PAINT)
+		for j in 4:
+			plate(shoe,Vector3(-.059+.038*j,.012,.058),Vector3(.017,.006,.082),INK).rotation.y=-.32
+		var light_strip=lit(plate(shoe,Vector3(0,.015,.11),Vector3(.162,.006,.013),GOLD),GOLD)
+		pads.append({"shoe":shoe,"lamp":light_strip})
+	# A split opens on the seam, clear of the nearest treadle.
+	split=mount(plate_mount,Vector3(-.30,.009,.50))
+	plate(split,Vector3.ZERO,Vector3(.34,.012,.075),Color("06060a"))
+	for i in 7:
+		var offset=.15-.05*i
+		var chip=plate(split,Vector3(offset,.008,-.038),Vector3(.043,.014,.078 if i%2==0 else .045),Color("1c1111"))
+		chip.rotation=Vector3(-.12*(i%3),.18*i,0)
+		var rim=plate(split,Vector3(offset,.016,.046),Vector3(.047,.012,.022),Color("75412a"))
+		rim.rotation.z=.07*(i%3)
+	latch=mount(plate_mount,Vector3(-.27,.042,.31))
+	plate(latch,Vector3(0,0,-.022),Vector3(.045,.04,.132),TRIM)
+	plate(latch,Vector3(0,0,.047),Vector3(.15,.042,.042),RED)
+	lit(plate(latch,Vector3(0,.023,.047),Vector3(.055,.005,.022),PAPER),GOLD)
+	pin_light=lit(plate(plate_mount,Vector3(-.1,.012,-.236),Vector3(.206,.012,.021),GOLD),GOLD)
+	for x in [-.192,-.008]:
+		plate(plate_mount,Vector3(x,.016,-.164),Vector3(.022,.03,.13),PAINT)
+	stem=preload("res://scripts/campaign/hatch_sleeve.gd").new()
+	stem.fit(h.w.root,false); stem.hide()
+	rack=light(self,Vector3(.03,1.02,-.88),Color("ffd4ab"),.37,1.65)
+	glow=light(self,Vector3(-.18,.89,.23),Color("ffd5aa"),.51,1.95)
+	strike=speaker(Vector3.DOWN*.13,-4.)
+	strike.stream=THUD
+	click=speaker(Vector3.UP*.1,-7.)
+	tug=speaker(Vector3.UP*.42,-6.); tug.stream=PULL
+
+func fit_grip(h,bent: bool):
+	stem.visible=h.rod.visible
+	stem.position=h.rod.position+Vector3.UP*(h.bar_mesh.last_bend if bent else 0.)
+	stem.rotation.z=h.rod.rotation.z
+
+func sync(h,f: Dictionary,s: Dictionary):
+	if not visible:
+		previous=-1; next_hit=f.event_seconds+1.4; show()
+	var now: float=f.event_seconds
+	var stage=4 if s.get("released",false) else 3 if s.get("pin_spent",false) else 2 if s.get("bar","")=="carried" else 1 if f.done.has("press") else 0
+	if stage!=previous:
+		if previous>=0 and stage>previous:
+			click.stream=BOLT if stage in [1,3] else CLACK
+			click.pitch_scale=[1.,.89,1.18,.69,.91][stage]; click.play()
+		previous=stage
+	split.visible=stage==3
+	if stage==3:
+		var escape=s.get("escape",{})
+		var phase=clampi(int(escape.get("phase",0)),0,2)
+		if last_effort!=phase and float(escape.get("progress",0))>.08:
+			tug.pitch_scale=.73+.16*phase; tug.play()
+			last_effort=phase
+	else: last_effort=-1
+	var pressure=float(f.pressure)*.01
+	if now>=next_hit:
+		strike.pitch_scale=.75+.16*cos(now); strike.play()
+		next_hit=now+lerpf(2.25,.73,pressure)+.22*sin(now)
+	var contact=1. if f.done.has("press") else h.fraction("press")
+	var knock=sin(now*42.)*.009 if strike.playing else 0.
+	h.w.underground.cover.rotation.z+=knock*(1.-.75*contact)
+	# Reconstruct the closed, horizontal fixture plane in world metres.
+	var seat=h.pin_visual.global_transform
+	plate_mount.global_basis=seat.basis.orthonormalized()*Basis(Vector3.RIGHT,PI/2)
+	plate_mount.global_position=seat.origin+plate_mount.global_basis*Vector3(.1,.004,.17)
+	var pulse=.72+.28*sin(now*5.6)
+	glow.light_color=Color("72a4b0") if stage==3 else Color("ffd5aa")
+	glow.light_energy=.09+.06*pulse if stage==3 else .18+pressure*.17+knock*5.
+	rack.light_energy=.42 if stage==1 else .08
+	var pulling=h.fraction("bar") if stage==1 else 0.
+	if stage==1:
+		h.rod.position.y+=.18*pulling
+		stem.position=h.rod.position
+	var team=s.get("active_peers",[]).size()>1
+	var short=team and h.needed(s,h.required())>0
+	for i in pads.size():
+		var row=pads[i]
+		var down=(int(s.get("pressed_pads",0)) & (1<<i))!=0
+		var travel=(1. if down else 0.) if team else contact
+		var waiting=not down and (stage==0 or short)
+		row.shoe.rotation.x=-.4*(1.-travel)
+		row.lamp.emission=GOLD if waiting else GREEN
+		row.lamp.emission_energy_multiplier=2.4*pulse if waiting else 1.2 if down else .22
+	pin_light.emission=GREEN if stage>=3 else GOLD
+	pin_light.emission_energy_multiplier=3.*pulse if stage==2 else .12
+	latch.visible=stage==4
+	latch.rotation.x=-1.12*(1.-h.fraction("latch"))

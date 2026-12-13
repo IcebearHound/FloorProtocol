@@ -692,7 +692,9 @@ func refresh_objective_hud(delta: float=0.0):
 		if f.grace>0:
 			status=("夏禾拉住了制动杆" if public.evidence.has("line_brake") else "盖板即将受力")+"  ·  %d 秒"%ceili(f.grace)
 		else:
-			status=("盖板快被顶开了" if f.pressure>=70 else "盖板受力")+"  ·  %d%%"%ceili(f.pressure)
+			var stop=f.world.get("hatch_struggle",{}).get("stop",false)
+			status="盖板快被顶开了" if f.pressure>=70 else "止挡在滑" if stop and not f.done.has("pin") else "盖板受力"
+			status+="   %d%%"%ceili(f.pressure)
 	task_progress.visible=not status.is_empty()
 	task_progress.text=status
 	task_progress_bar.visible=task_progress.visible
@@ -2087,6 +2089,8 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D5-06" and is_instance_valid(game.local_player):
+			return five_day.hatch_struggle.goal()
 		if public.five_day.event=="D5-04" and is_instance_valid(game.local_player):
 			var step=five_day.refuge.next_step()
 			if not step.is_empty(): return step.title
@@ -2222,7 +2226,7 @@ func update_interaction_indicator(key: String,receipt: Dictionary={}):
 
 func present_interaction(data: Dictionary,receipt: Dictionary,outcome: String):
 	var previous: Dictionary=interaction_indicator.current
-	if previous.get("event","")=="D3-04" and outcome=="complete":
+	if previous.get("event","") in ["D3-04","D5-06"] and outcome=="complete":
 		interaction_indicator.reset(); outcome=""
 	if matches_completion_card(previous,receipt) and (outcome=="complete" or previous.get("status","")=="complete") and (not receipt.has("id") or outcome!="failed"):
 		# A newer actionable card can take over in this very frame.

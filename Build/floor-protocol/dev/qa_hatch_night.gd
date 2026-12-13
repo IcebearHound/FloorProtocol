@@ -1,0 +1,121 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## Start at a real hatch boundary. No injected pressure, injury or inventory.
+const Feedback=preload("res://scripts/interaction_feedback.gd")
+const Items=preload("res://scripts/campaign/physical_items.gd")
+var current_job=""
+
+func route():
+	await fifth_day_refuge_route()
+
+func aim(target: Node3D):
+	await super.aim(target)
+	if c.public.five_day.event=="D5-06" and not current_job.is_empty():
+		await capture_endpoint("look-"+current_job)
+
+func physical(task_id: String,move_to_station: bool=true) -> bool:
+	if c.public.five_day.event!="D5-06": return await super.physical(task_id,move_to_station)
+	var w=c.five_day; var h=w.hatch_struggle
+	var before=int(w.preparation.reserve.state().goods.parts)
+	current_job=task_id
+	var ok=await super.physical(task_id,move_to_station)
+	current_job=""
+	if not ok: return false
+	match task_id:
+		"press":
+			var boxes=[c.targets.five_hatch]
+			for key in h.edges:
+				var pad=c.targets[key]
+				var bounds=AABB(pad.position-pad.get_child(0).shape.size*.5,pad.get_child(0).shape.size)
+				for other in boxes:
+					var dims=other.get_child(0).shape.size
+					if not check(not bounds.intersects(AABB(other.position-dims*.5,dims)),"independent co-op triggers: "+key+" / "+str(other.name)): return false
+				boxes.append(pad)
+			if not check(h.state().stop and not c.panel.visible,"treadle catches without opening a modal"): return false
+			# Stay in place long enough to hear the stop start slipping.
+			for i in 960:
+				if float(c.public.five_day.pressure)>=13.: break
+				await step()
+			var peak=float(c.public.five_day.pressure)
+			if not check(peak>=13. and c.aim() in h.edges,"mechanical stop buys time but does not clear incoming load"): return false
+			await capture_endpoint("slip")
+			if OS.get_environment("FLOOR_PROTOCOL_HATCH_TEAM")=="1":
+				if not team_pads(h): return false
+				for i in 360:
+					if c.model.data.five_day.grace<=0: break
+					await step()
+			key(KEY_E,true,true)
+			for i in 65:
+				held_poll(KEY_E); await step()
+			key(KEY_E,false,true); await step(4)
+			if not check(float(c.public.five_day.pressure)<peak-3. and h.state().stop,"stepping back onto the same pad unloads it without another task"): return false
+		"bar":
+			if not check(not c.panel.visible and p.inventory.equipped=="hatch_bar" and h.state().holder==p.peer_id,"pulling the red handle puts the original rod directly into the operator's hand"): return false
+			if not check(int(w.preparation.reserve.state().goods.parts)==before,"retrieval consumes no pin"): return false
+		"pin":
+			await step(5)
+			if not check(h.state().pin_spent and int(w.preparation.reserve.state().goods.parts)==before-1 and not Items.owned(c.public,p.peer_id).has("hatch_bar"),"seat consumes one pin and removes the held prop"): return false
+			var wound=w.wound_visuals
+			if not check(wound.grip.visible and wound.fingers.is_visible_in_tree() and wound.patient_arm.visible and not c.panel.visible,"the trapped arm is the local player's skinned arm, not a popup"): return false
+			if not check(h.rod.visible and h.fittings.stem.visible and h.rod.position.z<h.at.z-.10,"red handle is visible clear of the spare bar"): return false
+			await capture_endpoint("grip")
+			return await test_pull(h)
+		"latch":
+			await step(5)
+			if not check(not w.wound_visuals.grip.visible and h.escape.poses.is_empty(),"release restores the camera and frees the injured arm"): return false
+			if not check(not h.fittings.visible and not c.interaction_indicator.escape_cue.is_visible_in_tree(),"dawn clears the rescue cues and fitting lights"): return false
+			if not check(h.state().latched and int(w.preparation.reserve.state().goods.parts)==before,"latch never spends a second pin"): return false
+	return true
+
+# Simulated local roles for one host tick, not ENet clients. Join after
+# the solo stop has caught. Never change the stop, pressure or event flags.
+func team_pads(h) -> bool:
+	var f=c.model.data.five_day
+	for id in range(2,9):
+		game.roster[id]=game.roster[1].duplicate(true)
+		game._spawn_player(id)
+		c.member_tokens[id]="pad-role-"+str(id)
+		c.ready_peers[id]=true
+		game.players[id].position=c.five_day.approach(h.edges[id-2]) if id<=4 else c.Layout.bathroom_spawn(c,id)
+	for i in 3: h.request(i+2,h.edges[i])
+	h.tick(0.)
+	var s=h.state()
+	var ok=check(h.participants().size()==8 and s.pressed_pads==7 and h.count()==4,"three different live pads plus the installed stop; eight ready roles")
+	h.request(3,h.edges[0])
+	ok=check(h.pressers.get(3,{}).get("key","")==h.edges[1],"a second identity cannot take an occupied pad") and ok
+	c.member_tokens[3]="different-operator"
+	h.tick(0.)
+	h.fittings.sync(h,f,s)
+	var pads=h.fittings.pads
+	ok=check(s.pressed_pads==5 and h.count()==3 and pads[1].shoe.rotation.x<-.3 and is_zero_approx(pads[0].shoe.rotation.x) and is_zero_approx(pads[2].shoe.rotation.x),"only the released treadle rises on identity change") and ok
+	for id in range(2,9):
+		game.players[id].queue_free()
+		game.players.erase(id); game.roster.erase(id)
+		c.member_tokens.erase(id); c.ready_peers.erase(id)
+	h.tick(0.)
+	return check(s.pressed_pads==0 and h.count()==1 and f.grace>0,"disconnect drops all simulated feet and keeps the original stop with grace") and ok
+
+func test_pull(h) -> bool:
+	var e=h.escape
+	key(KEY_RIGHT,true,true); await step(12)
+	var ui=Feedback.campaign(c,c.aim())
+	if not check(c.interaction_indicator.escape_cue.is_visible_in_tree() and ui.get("status")=="wrong" and e.state().progress==0. and e.state().phase==0,"wrong direction signals resistance without advancing"): return false
+	await capture_endpoint("wrong")
+	key(KEY_RIGHT,false,true)
+	key(KEY_LEFT,true,true); await step(25)
+	if not check(e.state().progress>0. and e.state().phase==0,"correct direction begins to loosen grip"): return false
+	await capture_endpoint("left")
+	key(KEY_LEFT,false,true)
+	if OS.get_environment("FLOOR_PROTOCOL_HATCH_HOLD")!="1": return true
+	key(KEY_H); key(KEY_H,false); await step(3)
+	if not check(e.state().mode=="hold" and e.state().progress==0. and e.state().phase==0,"H changes mode and restarts just this step"): return false
+	key(KEY_E,true,true)
+	var observed=[]
+	for i in 390:
+		if c.public.five_day.done.has("release"): break
+		held_poll(KEY_E); await step()
+		var phase=int(e.state().phase)
+		if phase<3 and e.state().progress>.25 and phase not in observed:
+			observed.append(phase)
+			await capture_endpoint("pull-"+str(phase))
+	key(KEY_E,false,true); await step(4)
+	return check(observed==[0,1,2] and c.public.five_day.done.has("release") and c.public.five_day.injury.token==c.member_tokens[p.peer_id],"one continuous hold traverses all three steps and preserves the real patient's identity")

@@ -44,7 +44,7 @@ static func campaign(c,key: String) -> Dictionary:
 		if key=="five_final_pin":
 			var helping=Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_Q)
 			var data=hold("assist","协助伤者挣脱",4.5,int(escape.phase)*1.5+float(escape.progress),helping,"assist")
-			data.key="E / Q"; data.pressure=float(f.pressure); data.tip="按住 E 拉扶 · 按住 Q 用垫片撑握（材料 ×1）"
+			data.event="D5-06"; data.key="E / Q"; data.tip="E 拉扶    Q 垫开 · 材料 ×1" if not escape.tool_spent else "E 拉扶    Q 借力"
 			data.seconds=0
 			return data
 	# In the manual cage the physical gauge shows height. The ordinary
@@ -54,14 +54,18 @@ static func campaign(c,key: String) -> Dictionary:
 	if f.event=="D5-06" and key in w.hatch_struggle.edges:
 		var started=not f.done.has("press"); var held=f.holds.get("press",{})
 		var solo=w.hatch_struggle.participants().size()==1
-		var data=hold("press","压住盖板 · 固定止挡" if solo and started else "持续压住盖板",3,float(held.get("progress",0)),w.hatch_struggle.local_edge==key and Input.is_physical_key_pressed(KEY_E),"five_day" if started else "pressure")
-		data.event=str(f.event); data.pressure=float(f.pressure)
-		if not started and s.get("stop",false) and w.hatch_struggle.required()==1:
-			data.status="secured"; data.title="止挡已卡住"; data.key="✓"; data.show_progress=false; data.seconds=0
-			data.status_text="可以松开 E"; data.tip="盖板由止挡承力" if f.done.has("bar") else "去工具架取横杆"
-			return data
-		if not started: data.seconds=0; data.progress=1-float(f.pressure)/100; data.status_text="正在压板" if data.status=="active" else "按住 E 压板"
-		data.tip="压力越低越安全 · 满100%失败"+(" · 松手前先卡住止挡" if solo else " · 同伴取杆时继续压住")
+		var down=w.hatch_struggle.local_edge==key and Input.is_physical_key_pressed(KEY_E)
+		var seconds=float(w.Rules.find_task(c.public,"press").seconds)
+		var data=hold("press","踩下踏片" if solo else "压住这一侧",seconds,float(held.get("progress",0)),down,"five_day" if started else "pressure")
+		data.event=str(f.event); data.tip=""
+		if not started:
+			data.seconds=0; data.progress=1-float(f.pressure)/100
+			if s.get("stop",false) and w.hatch_struggle.required()==1:
+				if not down and float(f.pressure)<12.: return {}
+				data.title="踩住卸力" if not down else "压低盖板"
+				data.status_text="按住" if not down else "可以松手" if f.pressure<1 else "别松手"
+			else:
+				data.status_text="别松手" if down else "按住 E"
 		return data
 	var task=w.interaction.primary(key)
 	if task.is_empty() or task.get("mode","")!="hold" or str(f.event)=="D5-07" and str(task.id)=="rest": return {}
@@ -82,6 +86,9 @@ static func campaign(c,key: String) -> Dictionary:
 	var owns_hold=not held.is_empty() and int(held.get("actor",0))==id and not held.get("released",false)
 	var data=hold(str(task.id),str(task.title),float(task.get("seconds",1)),progress,accepted and owns_hold,"five_day")
 	data.event=str(f.event)
+	if f.event=="D5-06":
+		data.title={"bar":"拔出横杆","pin":"压进销座","latch":"扳下锁扣"}.get(str(task.id),data.title)
+		data.tip=""
 	if f.event=="D5-03" and task.id in ["module","crank"]:
 		data.title="压入模块" if task.id=="module" else "摇紧红轮"
 	if f.event=="D2-03" and task.id in ["cart","isolate"]:

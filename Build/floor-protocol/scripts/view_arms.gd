@@ -161,6 +161,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
 			model.transform=ration_pose(key,float(meal.time),shift+lower)
 		if key=="pizza": model.rotation=Vector3(-.55,PI,.08)
+		if key in ["hatch_bar","hatch_brace"] and model.visible:
+			var work="pin" if key=="hatch_bar" else "bar"
+			if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled():
+				# The world model takes over as the bar descends to its seat.
+				model.visible=float(chapter.public.five_day.holds.get(work,{}).get("progress",0))<=0.
+			model.transform=Transform3D(Basis.from_euler(Vector3(-.92,0,-.44)),Vector3(-.32,-.225,-.68)+shift+lower)
 		if key=="portable_power" and model.visible:
 			var face=model.get_child(0)
 			if is_instance_valid(chapter) and chapter.active:

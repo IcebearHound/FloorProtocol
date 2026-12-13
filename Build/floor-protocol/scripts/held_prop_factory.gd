@@ -44,6 +44,14 @@ static func create(key: String,library) -> Node3D:
 	if key=="care_water": holder.free(); return create("water",library)
 	if physical.ASSETS.has(key):
 		var model=preload("res://scripts/campaign/five_day_assets.gd").instantiate(physical.ASSETS[key]); holder.add_child(model)
+		if key in ["hatch_bar","hatch_brace"]:
+			var spare=key=="hatch_brace"
+			var box=library.bounds(model)
+			var dims=Vector3(.075,1.25,.075) if spare else Vector3(.065,1.1,.065)
+			var fit=dims/box.size
+			model.scale*=fit; model.position=-box.get_center()*fit
+			preload("res://scripts/campaign/hatch_sleeve.gd").new().fit(holder,spare)
+			return holder
 		if key=="replacement_glass":
 			# Exact imported side-window geometry and the actual world glass shader.
 			var glass=ShaderMaterial.new(); glass.shader=preload("res://shaders/house_window.gdshader")

@@ -375,8 +375,10 @@ func visuals():
 	for key in gates: gates[key].position.y=(-10.0 if Space.active(c) else FLOOR+.02)+float(s.gates[key])*(3.0 if Space.active(c) else 4.7)
 	for key in lock_anchors: c.targets[key].collision_layer=4 if c.public.five_day.event=="D5-02" and c.public.five_day.done.has("route") else 0
 	# The broad original ladder trigger must not cover the three lid fittings.
-	c.targets["access_"+SHAFT+"_down"].collision_layer=0 if c.public.five_day.event in ["D5-02","D5-04"] or (c.public.five_day.event=="D5-05" and not c.public.five_day.world.get("false_platform",{}).get("opened",false)) else original_access_layer
-	c.targets.five_hatch.collision_layer=0 if c.public.five_day.event=="D5-02" and c.public.five_day.done.has("route") and s.locks.size()<3 else 4
+	c.targets["access_"+SHAFT+"_down"].collision_layer=0 if c.public.five_day.event in ["D5-02","D5-04","D5-06"] or (c.public.five_day.event=="D5-05" and not c.public.five_day.world.get("false_platform",{}).get("opened",false)) else original_access_layer
+	var inspecting=c.public.five_day.event=="D5-02" and c.public.five_day.done.has("route") and s.locks.size()<3
+	var struggling=c.public.five_day.event=="D5-06" and not c.public.five_day.done.has("release")
+	c.targets.five_hatch.collision_layer=0 if inspecting or struggling else 4
 	if c.modal_key=="five_archive" and c.panel.visible:
 		if float(c.public.total_time)>=next_pulse: next_pulse=float(c.public.total_time)+.2; c.request("five_archive","pulse","")
 	elif page_open: page_open=false; c.request("five_archive","stop","")

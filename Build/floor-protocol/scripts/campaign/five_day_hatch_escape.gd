@@ -108,7 +108,12 @@ func pose(p) -> bool:
 	if not poses.has(p.peer_id): poses[p.peer_id]={"avatar":p.avatar.transform,"camera":p.camera.transform if p.local else Transform3D.IDENTITY}
 	p.velocity=Vector3.ZERO; p.position=h.c.ORIGIN+Vector3(e.position[0],e.position[1],e.position[2]); p.avatar.moving=false; p.avatar.locomotion="hatch_trapped"
 	if p.local:
-		p.camera.position=Vector3(0,1.04,0); p.camera.rotation=Vector3(-.55,0,0); p.rotation.y=float(e.yaw); p.arm_motion.conceal()
+		var effort=clampf(float(e.progress)/1.5,0.,1.)
+		var shift=mini(int(e.phase),2)+effort
+		var lean=sin(shift*PI/3)
+		p.camera.position=Vector3(0,.73+.07*lean,-.14)
+		p.camera.rotation=Vector3(-1.31+.08*lean,0,.048*lean)
+		p.rotation.y=float(e.yaw); p.arm_motion.conceal()
 	return true
 func release(p):
 	if not poses.has(p.peer_id): return

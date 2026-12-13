@@ -24,6 +24,7 @@ var card_layout="unset"
 var campaign_caption: Control
 var inset: MarginContainer
 var shell: StyleBoxFlat
+var escape_cue
 
 func _ready():
 	name="InteractionIndicator"
@@ -60,6 +61,9 @@ func _ready():
 	for control in find_children("*","Control",true,false): control.mouse_filter=Control.MOUSE_FILTER_IGNORE; control.focus_mode=Control.FOCUS_NONE
 	skill_circle=preload("res://scripts/skill_check_indicator.gd").new(); get_parent().add_child(skill_circle)
 	tree_exiting.connect(func(): if is_instance_valid(skill_circle): skill_circle.queue_free())
+	escape_cue=preload("res://scripts/hatch_escape_cue.gd").new()
+	escape_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(escape_cue); escape_cue.hide()
 	hide()
 
 func draw_progress():
@@ -117,6 +121,16 @@ func clinic_door(data: Dictionary) -> bool:
 	return data.get("event","")=="D3-02" and data.get("id","")=="door"
 
 func layout_card(data: Dictionary):
+	var escape=data.get("kind","")=="qte" and data.get("source","")=="escape"
+	if escape_cue.visible!=escape:
+		escape_cue.visible=escape; inset.visible=not escape
+		shell.shadow_size=0 if escape else 6
+	if escape:
+		if card_layout!="escape":
+			card_layout="escape"; shell.bg_color=Color.TRANSPARENT
+			set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+			offset_left=-222; offset_right=222; offset_top=-238; offset_bottom=-56
+		return
 	# Keep the nurse's demonstration and the wounded forearm visible while
 	# the player works. The ordinary hold panel stays beside these actions.
 	var beside_care=data.get("source","")=="packing" or (data.get("event","")=="D3-02" and data.get("id","") in ["surface","supplies","record"]) or (data.get("event","")=="D5-07" and data.get("id","")=="dress")
@@ -127,7 +141,7 @@ func layout_card(data: Dictionary):
 	var simple=data.get("kind","")=="hold" and not data.has("pressure") and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"] and not data.has("deadline") and str(data.get("title","")).length()<=14
 	if data.get("event","")=="D3-02" and (push or beside_care) and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"]:
 		simple=true; beside_care=false
-	var layout="short_side" if simple and (caption_visible or push or data.get("event","") in ["D3-02","D3-04"]) and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
+	var layout="short_side" if simple and (caption_visible or push or data.get("event","") in ["D3-02","D3-04","D5-06"]) and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
 	if layout!=card_layout:
 		card_layout=layout
 		var lean=layout in ["short","short_side"]
@@ -154,6 +168,9 @@ func layout_card(data: Dictionary):
 			offset_top=-90 if beside_care else -393; offset_bottom=10 if beside_care else -293
 func render(data: Dictionary):
 	layout_card(data)
+	if card_layout=="escape":
+		escape_cue.sync(data); skill_circle.reset(); show()
+		return
 	var push=data.get("kind","")=="push_route"
 	show()
 	var status=str(data.get("status","idle"))

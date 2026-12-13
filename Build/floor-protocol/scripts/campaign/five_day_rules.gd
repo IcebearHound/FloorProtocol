@@ -269,9 +269,9 @@ const ACTION_WORDS={
 	"D5-05/wire":"听完扩音器里的通知",
 	"D5-05/archive":"听听白天的通告怎么说",
 	"D5-05/inspect":"留在白线外，看轨道、批次屏和安检区",
-	"D5-06/bar":"先让同伴或止挡压稳，再取横杆",
-	"D5-06/pin":"弯下腰，插好低处的固定销",
-	"D5-06/release":"顺着提示挣脱，让同伴搭把手或用撬杆",
+	"D5-06/bar":"拔出箱边的红把横杆",
+	"D5-06/pin":"把横杆压进销座",
+	"D5-06/release":"抽回手臂",
 	"D5-07/light":"架好手电，或让同伴照亮桌面",
 	"D5-07/record":"记下受伤时间、部位和用过的物品",
 	"D5-07/rest":"靠近浴缸，歇到天亮",
@@ -292,6 +292,7 @@ const ACTION_WORDS={
 # The control prompt is a verb. A receipt should describe what changed;
 # in particular it must not ask a spectator to repeat a completed action.
 const RESULTS={
+	"D5-06/press":"盖板压下去了","D5-06/bar":"横杆在手","D5-06/pin":"手被拽住了","D5-06/release":"手抽出来了",
 	"D4-02/cache":"封好储备箱","D5-04/delay":"脚步声远了","D5-04/cache":"图纸和工具已装箱","D5-04/bar":"横杆已扣紧",
 	"D1-01/callback":"物业接了电话","D1-02/private_call":"张阿姨接了电话",
 	"D1-04/incoming":"记下了受理号","D1-04/callback":"社区回拨已核实",
@@ -800,7 +801,15 @@ static func tick(model,delta: float,online: Array,pressure_held: int=0):
 	if f.event=="D5-06" and not f.done.has("latch"):
 		f.grace=maxf(0,float(f.grace)-dt)
 		var need=required_pressers(online.size(),f.branches.get("extra_bar",false))
-		if f.grace<=0: f.pressure=clampf(float(f.pressure)+dt*(-8.0 if pressure_held>=need else 2.8 if f.branches.get("extra_bar",false) else 4.0),0,100)
+		if f.grace<=0:
+			var load_rate=2.8 if f.branches.get("extra_bar",false) else 4.0
+			if pressure_held>=need:
+				# The foot stop buys a solo player time, not immunity. A live
+				# hand on an edge relieves the load. The wedged bar takes over
+				# during escape, including the accessible continuous hold.
+				var stop_only=pressure_held==1 and f.world.get("hatch_struggle",{}).get("stop",false)
+				load_rate=load_rate*.43 if stop_only and not f.done.has("pin") else -8.
+			f.pressure=clampf(float(f.pressure)+dt*load_rate,0,100)
 		if f.pressure>=100: fail(model,"盖板被完全顶开。由顶板前检查点重试。","hatch")
 
 static func required_pressers(count: int,reinforced: bool) -> int:

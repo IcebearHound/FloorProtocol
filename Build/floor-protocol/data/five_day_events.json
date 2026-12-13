@@ -2435,38 +2435,38 @@
         {
           "id": "press",
           "station": "hatch_edge",
-          "title": "压住受力边，或踩下单人止挡",
+          "title": "压住盖板边的黄踏片",
           "needs": [],
           "required": true,
           "mode": "hold",
-          "seconds": 3
+          "seconds": 1.65
         },
         {
           "id": "bar",
           "station": "hatch_tools",
-          "title": "趁其余受力位稳定取来横杆",
+          "title": "拔出箱边的红把横杆",
           "needs": [
             "press"
           ],
           "required": true,
           "mode": "hold",
-          "seconds": 3
+          "seconds": 0.55
         },
         {
           "id": "pin",
           "station": "hatch_pin",
-          "title": "俯身插入低沿最终固定销",
+          "title": "把横杆压进销座",
           "needs": [
             "bar"
           ],
           "required": true,
           "mode": "hold",
-          "seconds": 3
+          "seconds": 2.25
         },
         {
           "id": "release",
           "station": "hatch_pin",
-          "title": "伤者方向挣脱；同伴可撑开抓握，单人用撬杆",
+          "title": "抽回被抓住的手臂",
           "needs": [
             "pin"
           ],
@@ -2477,13 +2477,13 @@
         {
           "id": "latch",
           "station": "hatch",
-          "title": "共同落闩，锁住两侧支座",
+          "title": "扳下盖板上的锁扣",
           "needs": [
             "release"
           ],
           "required": true,
           "mode": "hold",
-          "seconds": 3
+          "seconds": 1.35
         }
       ],
       "groups": [],

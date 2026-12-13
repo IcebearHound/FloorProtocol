@@ -21,12 +21,8 @@ func setup(world):
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.075,1.25,.075); body.add_child(shape)
 	w.anchor(KEY,"备用横杆 · 可选预加固",STOCK,Space.point(c,"A02",Vector3(-12.15,.57,-28.74)))
 	c.targets[KEY].get_child(0).shape.size=Vector3(.16,1.20,.16)
-	var grip=preload("res://scripts/campaign/field_hardware.gd").new()
-	body.add_child(grip)
-	grip.plate(grip,Vector3.ZERO,Vector3(.084,.35,.084),grip.TEAL)
-	for side in [-1,1]:
-		for y in [.155,.50,.55]:
-			grip.plate(grip,Vector3.UP*y*side,Vector3(.086,.024,.086),grip.GOLD)
+	var grip=preload("res://scripts/campaign/hatch_sleeve.gd").new()
+	grip.fit(body,true)
 	grip.light(grip,Vector3(-.11,0,.14),Color("ffce95"),.18,1.)
 func initialize():
 	if c.model.data.five_day.event=="D5-04" and state().is_empty():
@@ -55,8 +51,9 @@ func tick():
 func visuals():
 	if not is_instance_valid(body): return
 	var f=c.public.five_day; var s=f.world.get("hatch_brace",{}); var mode=s.get("mode","")
-	body.visible=mode in ["ready","installed"]
-	var stowed=body.visible and Struggle.dawn_braces_stowed(f)
+	var stowed=mode in ["ready","installed"] and Struggle.dawn_braces_stowed(f)
+	# A spare left in storage must not overlap the red emergency bar.
+	body.visible=mode=="installed" or stowed or (mode=="ready" and f.event=="D5-04")
 	var seated=mode=="installed" and not stowed
 	var progress=clampf(float(f.holds.get("bar",{}).get("progress",0))/3,0,1) if f.event=="D5-04" else 0.0
 	if mode=="carried" and progress>0:

@@ -11,10 +11,11 @@ var local_edge=""
 var pulse=0.0
 var last_knock=-1
 var peers=[]
+const BAR_SEAT=Vector3(0,.1,-.124)
 var rod: Node3D
 var rod_supports: Node3D
 var rod_rack: Node3D
-var caption: Label3D
+var fittings
 var cover_pose=Transform3D.IDENTITY
 var edges=[]
 var pin_visual: Node3D
@@ -42,15 +43,20 @@ func setup(world):
 	cover_pose=w.underground.cover.transform
 	for i in 3:
 		var key="five_pressure_"+str(i); edges.append(key)
-		var shift=[Vector3(-.15,.18,.40),Vector3(.45,.18,.25),Vector3(.25,.18,-.40)][i]
+		var shift=[Vector3(.095,.18,.40),Vector3(.45,.18,.25),Vector3(.25,.18,-.40)][i]
 		var stand=[Vector3(.15,.10,.70),Vector3(.55,.10,.25),Vector3(.60,.10,-.70)][i]
 		# Preserve separate work positions while keeping every pressure station
 		# inside the original bathroom after its door has been locked.
 		if not c.Layout.in_bathroom(c,c.ORIGIN+at+stand):
 			stand=[Vector3(.60,.10,-.40),Vector3(.75,.10,-.25),Vector3(.60,.10,-.70)][i]
-		w.anchor(key,"活地板受力边 "+str(i+1),at+shift,at+stand)
-	w.anchor("five_final_bar","最终横杆 · 工具架",at+Vector3(.35,.65,-1.05),at+Vector3(0,.10,-.80))
-	w.anchor("five_final_pin","低沿固定销 / 伤者肩侧",at+Vector3(-.10,.22,-.17),at+Vector3(.65,.10,.10))
+		w.anchor(key,"黄踏片",at+shift,at+stand)
+		# In co-op all three shoes remain live while another player reaches
+		# for the final latch. No two triggers should share that ray.
+		for shape in c.targets[key].get_children():
+			if shape is CollisionShape3D:
+				shape.shape.size=Vector3(.24,.36,.29) if i==1 else Vector3(.29,.36,.23)
+	w.anchor("five_final_bar","红把横杆",at+Vector3(.35,.65,-1.05),at+Vector3(0,.10,-.80))
+	w.anchor("five_final_pin","横杆销座",at+Vector3(-.10,.22,-.17),at+Vector3(.65,.10,.10))
 	mount_final_pin(at+Vector3(-.10,0,-.17))
 	sliding_pin=pin_visual.get_node_or_null("SlidingPin"); handle=pin_visual.get_node_or_null("ReleaseHandle")
 	if sliding_pin: sliding_pose=sliding_pin.transform
@@ -60,8 +66,39 @@ func setup(world):
 	rod=bar_mesh.build(w.Assets.instantiate("hatch_brace_pipe")); w.root.add_child(rod)
 	build_rod_supports()
 	build_rod_rack()
-	caption=Label3D.new(); w.root.add_child(caption); caption.position=at+Vector3(-.1,1.1,.3)
-	caption.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); caption.font_size=20; caption.pixel_size=.0025; caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	fittings=preload("res://scripts/campaign/hatch_fittings.gd").new()
+	fittings.build(self)
+
+func fraction(task: String) -> float:
+	var row=w.Rules.find_task(c.public,task)
+	var work=c.public.five_day.holds.get(task,{})
+	return clampf(float(work.get("progress",0))/maxf(.01,float(row.get("seconds",1))),0.,1.)
+
+func goal() -> String:
+	var f=c.public.five_day
+	var s=f.world.get("hatch_struggle",{})
+	var team=participants().size()>1
+	var peer=c.game.local_player.peer_id
+	if not f.done.has("press") or not team and not s.get("stop",false):
+		return "各压一块黄踏片  ·  %d 人"%required() if team and required()>1 else "踩住黄踏片"
+	if team:
+		if not local_edge.is_empty() and Input.is_physical_key_pressed(KEY_E): return "压住别松，让同伴操作"
+		if needed(s,required())>0 and int(f.injury.get("actor",0))!=peer and int(s.get("holder",0))!=peer:
+			return "还差 %d 人压住亮着的踏片"%needed(s,required())
+	if not f.done.has("bar"): return "拔出箱边的红把横杆"
+	if not f.done.has("pin"):
+		return "压住踏片，让同伴插销" if s.get("holder",0)!=peer else "把横杆压进亮着的销座"
+	if not f.done.has("release"): return "抓住同伴，拉他一把" if int(f.injury.get("actor",0))!=peer else "抽回手臂"
+	return "扳下红色锁扣"
+
+# Visual receipt only. The authority still checks token, distance and
+# freshness through live() on every request rather than trusting a save.
+static func needed(s: Dictionary,minimum: int) -> int:
+	var remaining=minimum-(1 if s.get("stop",false) else 0)
+	for i in 3:
+		if int(s.get("pressed_pads",0)) & (1<<i): remaining-=1
+	return maxi(0,remaining)
+
 func mount_final_pin(point: Vector3):
 	var cover: Node3D=w.underground.cover
 	var plank: MeshInstance3D=cover.get_node("WoodenPanelThickness")
@@ -82,7 +119,7 @@ func build_rod_supports():
 	var base: MeshInstance3D=pin_visual.get_node("LatchBase")
 	var bolt: MeshInstance3D=pin_visual.get_node("LatchBaseBolt-1-1")
 	rod_supports=Node3D.new(); rod_supports.name="FinalBarRimSockets"; w.root.add_child(rod_supports)
-	rod_supports.position=at-Vector3.UP*.001
+	rod_supports.position=at+BAR_SEAT-Vector3.UP*.101
 	for side in [-1,1]:
 		var socket=Node3D.new(); socket.name="SocketWest" if side<0 else "SocketEast"
 		rod_supports.add_child(socket)
@@ -157,10 +194,10 @@ func context(id: int,who: Dictionary) -> Dictionary:
 func guard(task: String,id: int) -> String:
 	var s=state()
 	if s.is_empty(): return "盖板尚未进入争夺状态。"
-	if task=="press" and count()==0: return "站到盖板实际受力边，按住 E 压板。"
-	if task=="bar" and not context(id,{}).pressure_held: return "压板人数不足。单人先踩下止挡；多人请让同伴持续压板。"
+	if task=="press" and count()==0: return "踩住黄踏片。"
+	if task=="bar" and not context(id,{}).pressure_held: return "有人压住盖板才能拔杆。"
 	if task=="pin":
-		if s.bar!="carried" or s.holder!=id or s.token!=c.member_tokens.get(id,"!"): return "由实际取杆者到低沿插入最终销；掉线后横杆会回到工具架。"
+		if s.bar!="carried" or s.holder!=id or s.token!=c.member_tokens.get(id,"!"): return "让拿横杆的人来插销。"
 		if int(w.preparation.reserve.state().goods.get("parts",0))<1: return "储备中缺少最终固定销材料。"
 	if task=="release":
 		if not s.grabbed: return "伤者已经脱离抓握。"
@@ -210,9 +247,14 @@ func tick(delta: float=0.0):
 		c.model.data.five_day.grace=maxf(5,c.model.data.five_day.grace)
 	peers=now
 	state()["active_peers"]=now.duplicate()
+	var pads=0
 	for id in pressers.keys():
-		if not live(int(id)): pressers.erase(id)
+		if not live(int(id)):
+			pressers.erase(id)
+			continue
+		pads|=1<<edges.find(pressers[id].key)
 	var s=state()
+	s["pressed_pads"]=pads
 	if s.grabbed and not s.has("escape"):
 		var patient=escape.patient_id()
 		if patient>0: escape.start(patient)
@@ -250,9 +292,9 @@ func hint(key: String) -> String:
 	if key=="five_final_pin" and not escape.hint().is_empty(): return escape.hint()
 	if c.public.five_day.event!="D5-06" or key not in edges: return ""
 	var f=c.public.five_day
-	if f.world.get("hatch_struggle",{}).get("stop",false) and required()==1:
-		return "止挡已卡住 · 可松开 E"+("，去工具架取横杆" if not f.done.has("bar") else "")
-	return "[ 按住 E ] 压住盖板 · 需要 %s 人"%required()
+	if f.world.get("hatch_struggle",{}).get("stop",false):
+		return "[ 按住 E ] 踩住卸力" if f.pressure>=12 else ""
+	return "[ 按住 E ] 压住踏片"
 func visuals():
 	if not is_instance_valid(rod): return
 	var f=c.public.five_day; var s=f.world.get("hatch_struggle",{}); var active=f.event=="D5-06"
@@ -264,7 +306,12 @@ func visuals():
 		if beat<3 and beat>last_knock:
 			last_knock=beat
 			c.game.sound.spatial("step_metal",c.ORIGIN+at+Vector3.DOWN*.6,-8 if beat==2 else -12)
-	for key in edges+["five_final_bar","five_final_pin"]: c.targets[key].collision_layer=4 if active else 0
+	# Only the current fitting should steal the ray. Keep the edge inputs
+	# alive for partners and for solo re-presses when the stop slips.
+	for key in edges:
+		c.targets[key].collision_layer=4 if active and (not f.done.has("release") or participants().size()>1 or not s.get("stop",false)) else 0
+	c.targets.five_final_bar.collision_layer=4 if active and f.done.has("press") and not f.done.has("bar") else 0
+	c.targets.five_final_pin.collision_layer=4 if active and f.done.has("bar") and not f.done.has("release") else 0
 	rod.visible=active or s.get("latched",false); rod.position=c.targets.five_final_bar.position; rod.rotation.z=0
 	pin_visual.visible=active or s.get("latched",false)
 	rod_supports.visible=pin_visual.visible
@@ -273,33 +320,40 @@ func visuals():
 	var stowed: bool=s.get("latched",false) and dawn_braces_stowed(f)
 	rod_rack.visible=active or stowed
 	rod_rack.get_node("SpareSocket").visible=stowed and f.world.get("hatch_brace",{}).get("mode","") in ["installed","ready"]
-	if not stowed and s.get("bar","") in ["installed","wedged"]: rod.position=at+Vector3(0,.1,0); rod.rotation.z=PI/2
+	if not stowed and s.get("bar","") in ["installed","wedged"]: rod.position=at+BAR_SEAT; rod.rotation.z=PI/2
 	elif s.get("bar","")=="carried" and c.game.players.has(int(s.holder)):
-		rod.hide() # The selected inventory prop supplies the only held presentation.
+		var insertion=fraction("pin")
+		rod.visible=insertion>0.
+		if rod.visible:
+			var raised=1.-smoothstep(0.,.83,insertion)
+			rod.position=at+BAR_SEAT+Vector3(.02,.33,-.06)*raised
+			rod.rotation.z=PI/2-.27*raised
 	var seated=s.get("bar","") in ["installed","wedged"]
 	var impact=impact_weight(float(s.get("load_seconds",0)),1.25) if active and seated else settling_impact(float(s.get("settle_seconds",7))) if f.event=="D5-07" and seated else 0.0
 	bar_mesh.apply(float(s.get("bar_bend",.085 if s.get("latched",false) else 0))+.005*impact if seated else 0)
 	var strain=float(s.get("lock_strain",.3 if s.get("latched",false) else 0))
 	var inserted=s.get("pin_spent",false)
-	var insertion=1.0 if inserted else clampf(float(f.holds.get("pin",{}).get("progress",0))/3.0,0,1) if active else 0.0
+	var insertion=1.0 if inserted else fraction("pin") if active else 0.0
 	if sliding_pin:
 		sliding_pin.transform=sliding_pose; sliding_pin.position.x+=.075*(1-insertion)
 		sliding_pin.rotation.z+=strain*.06+impact*.012 if inserted else 0
 	if handle:
 		handle.transform=handle_pose
-		var latched=1.0 if s.get("latched",false) else clampf(float(f.holds.get("latch",{}).get("progress",0))/3.0,0,1) if active else 0.0
+		var latched=1.0 if s.get("latched",false) else fraction("latch") if active else 0.0
 		handle.rotate_object_local(Vector3.RIGHT,-.55*latched)
 	if old_lock:
 		# The earlier inspection owns axial travel. Only twist the loose pin under load.
 		old_lock.rotation.z=old_lock_pose.basis.get_euler().z+strain*.18
-	caption.visible=false
 	for p in c.game.players.values():
 		if not s.get("grabbed",false): escape.release(p)
+	fittings.fit_grip(self,seated and not stowed)
 	if active:
 		w.underground.cover.transform=cover_pose
-		w.underground.cover.rotation.z+=deg_to_rad(2+float(f.pressure)*.18)
-	# Once the care phase ends, only huaiyin_access may move this hinge.
-	elif f.event=="D5-07" and s.get("latched",false):
+		var lifted=1.-(1.0 if s.get("stop",false) or seated else fraction("press"))
+		w.underground.cover.rotation.z+=deg_to_rad(1.9*lifted+float(f.pressure)*.115)
+		fittings.sync(self,f,s)
+	else: fittings.hide()
+	if f.event=="D5-07" and s.get("latched",false):
 		w.underground.cover.transform=cover_pose
 		w.underground.cover.rotation.z+=impact*.01
 func restore():
@@ -308,7 +362,7 @@ func restore():
 	if is_instance_valid(old_lock): old_lock.transform=old_lock_pose
 	if is_instance_valid(pin_visual):
 		pin_visual.hide(); pin_visual.queue_free()
-	rod=null; rod_supports=null; rod_rack=null; pin_visual=null; sliding_pin=null; handle=null; old_lock=null; caption=null; edges=[]; pressers={}; local_edge=""; bar_mesh=preload("res://scripts/campaign/five_day_hatch_bar_mesh.gd").new()
+	rod=null; rod_supports=null; rod_rack=null; pin_visual=null; sliding_pin=null; handle=null; old_lock=null; fittings=null; edges=[]; pressers={}; local_edge=""; bar_mesh=preload("res://scripts/campaign/five_day_hatch_bar_mesh.gd").new()
 static func valid(s: Variant) -> bool:
 	if s is Dictionary:
 		for key in ["bar_bend","lock_strain","load_seconds","settle_seconds"]:
@@ -316,6 +370,9 @@ static func valid(s: Variant) -> bool:
 			var value=s[key]
 			if not (value is int or value is float) or not is_finite(float(value)) or value<0: return false
 			if key=="bar_bend" and value>.14 or key=="lock_strain" and value>1: return false
+	if s is Dictionary and s.has("pressed_pads"):
+		var pads=s.pressed_pads
+		if not (pads is int or pads is float) or not is_finite(pads) or pads<0 or pads>7 or pads!=floor(pads): return false
 	if s is Dictionary and s.has("active_peers"):
 		if not s.active_peers is Array or s.active_peers.size()>8: return false
 		var seen=[]
