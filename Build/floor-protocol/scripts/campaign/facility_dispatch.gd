@@ -1,6 +1,12 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## A live landing, not a cutscene. The visitor occupies only the shallow
 ## recess behind the leaves. The actual call station and exit checks stay put.
+const Car=preload("res://scripts/campaign/dispatch_car.gd")
+var cabin=Car.new()
+var stop=StaticBody3D.new()
+var backing: MeshInstance3D
+var slot=[]
+var shutter: MeshInstance3D
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
 const Signals=preload("res://scripts/facility_signals.gd")
 const STOP=Color("ff734c")
@@ -19,6 +25,7 @@ var elapsed=-1.
 var tag: Label3D
 var pocket
 var seams=[]
+var path_legs=[]
 var icons={}
 var placard: Node3D
 var working=false
@@ -31,13 +38,14 @@ func build(c):
 	var world=c.game.world
 	# Stop at the new threshold rather than clipping through the recess.
 	# The existing call panel is on the wall to the left, outside this body.
-	var stop=StaticBody3D.new(); add_child(stop)
+	add_child(cabin)
+	add_child(stop)
 	stop.collision_layer=1; stop.collision_mask=2
 	var shape=CollisionShape3D.new()
 	shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(3.65,2.72,.67)
 	stop.add_child(shape); shape.position=Vector3(0,1.36,-.165)
 	# Sill, reveal, light box, alternating strips and two scuffed steel leaves.
-	plate(self,Vector3(0,1.37,-.39),Vector3(3.05,2.74,.11),INK)
+	backing=plate(self,Vector3(0,1.37,-.39),Vector3(3.05,2.74,.11),INK)
 	plate(self,Vector3(0,.025,.014),Vector3(3.14,.05,.41),TRIM)
 	for i in 4: plate(self,Vector3(0,.052,-.083+i*.071),Vector3(2.99,.007,.019),INK)
 	var steel=world.mat("788586",.36,.52)
@@ -66,17 +74,27 @@ func build(c):
 		for y in [.29,1.535,2.52]:
 			var lamp=plate(self,Vector3(side*1.417,y,.223),Vector3(.022,.318,.014),PAPER)
 			lamps.append(lit(lamp,STOP))
+		plate(self,Vector3(side*2.372,1.38,.119),Vector3(1.088,2.76,.069),CAST).material_override=jamb
+		for j in 4:
+			plate(self,Vector3(side*2.37,.19+j*.043,.158),Vector3(.878,.018,.016),INK)
 	plate(self,Vector3(0,2.76,.009),Vector3(3.7,.302,.362),INK)
 	plate(self,Vector3(0,2.62,.154),Vector3(3.42,.031,.092),TRIM)
 	car=print_on(self,Vector3(0,2.768,.203),"07",.189,STOP)
 	# Flush face over the existing interactive call box, never a second ray.
-	var panel=mount(self,Vector3(-2.35,1.29,-.07))
+	var panel=mount(self,Vector3(-2.35,1.29,.193))
 	plate(panel,Vector3.ZERO,Vector3(1.026,1.356,.068),INK)
 	plate(panel,Vector3(0,.023,.036),Vector3(.917,1.16,.016),CAST)
 	plate(panel,Vector3(0,.256,.054),Vector3(.84,.52,.026),Color("0c1717"))
 	sign=print_on(panel,Vector3(0,.336,.074),"",.137,STOP)
 	tag=print_on(panel,Vector3(0,.127,.074),"",.072,PAPER)
-	for line in 6: plate(panel,Vector3(-.194,-.18-line*.044,.053),Vector3(.32,.015,.022),INK)
+	# A brass intake instead of a second "confirm" button. The six cells
+	# fill with the actual hold and empty again if the carrier looks away.
+	plate(panel,Vector3(-.18,-.26,.087),Vector3(.428,.156,.09),BRASS)
+	plate(panel,Vector3(-.18,-.26,.138),Vector3(.386,.11,.032),INK)
+	shutter=plate(panel,Vector3(-.18,-.303,.16),Vector3(.366,.081,.029),TRIM)
+	for i in 6:
+		var cell=plate(panel,Vector3(-.345+i*.066,-.124,.067),Vector3(.051,.03,.025),INK)
+		slot.append(lit(cell,INK))
 	world.tube(Vector3(.192,-.298,.048),Vector3(.192,-.298,.107),.131,world.mats.brass,panel)
 	world.tube(Vector3(.192,-.298,.107),Vector3(.192,-.298,.121),.102,world.mats.black,panel)
 	for side in [-1,1]:
@@ -86,10 +104,11 @@ func build(c):
 		var pair=[]
 		for side in [-1,1]:
 			var leg=plate(self,Vector3(side*.105,.012,.86+i*1.17),Vector3(.254,.005,.057),GOLD)
-			leg.rotation.y=side*.55; pair.append(lit(leg,GOLD))
+			leg.rotation.y=side*.55; path_legs.append(leg); pair.append(lit(leg,GOLD))
 		seams.append(pair)
 	beam=light(self,Vector3(-.72,2.13,1.22),STOP,.62,3.43)
 	inside=light(self,Vector3(.23,1.78,.22),Color("a0fff0"),0.,1.8)
+	cabin.install(world,leaves,c)
 	for key in Signals.PATHS: icons[key]=Signals.icon(key)
 	# Start shut. A saved or reconnecting party never gets a flash of
 	# the impostor before the authoritative facility clock arrives.
@@ -99,6 +118,11 @@ func build(c):
 	inside.hide()
 	set_process(true)
 
+func detach():
+	cabin.detach()
+	if is_instance_valid(gate_sign): gate_sign.show(); gate_sign=null
+	stop.collision_layer=0
+
 func _exit_tree():
 	if is_instance_valid(gate_sign): gate_sign.show()
 
@@ -107,7 +131,7 @@ func post_rules(rules: Array):
 		for label in chapter.game.world.find_children("*","Label3D",true,false):
 			if label.text=="低 姿 通 行" and label.visible:
 				gate_sign=label; label.hide(); break
-	placard=mount(self,Vector3(2.762,1.535,-.438))
+	placard=mount(self,Vector3(2.661,1.535,.202))
 	plate(placard,Vector3.ZERO,Vector3(1.37,1.18,.045),INK)
 	plate(placard,Vector3(0,.556,.026),Vector3(1.342,.041,.012),BRASS)
 	print_on(placard,Vector3(0,.426,.031),"07    /    当 班 守 则",.096,PAPER)
@@ -123,23 +147,26 @@ func post_rules(rules: Array):
 	light(placard,Vector3(0,.416,.423),Color("ffe5c2"),.32,1.91)
 
 func update_sign(s: Dictionary):
-	var arrived=s.get("elevator_called",false)
-	var wait=ceili(maxf(0.,s.get("elevator_ready_at",0.)-s.get("elapsed",0.)))
+	var called=Car.called(s)
 	var ready=chapter.game.objectives_done() if s.get("power_done",false) else false
-	var next="已到站" if arrived and wait==0 else "上行  %02d"%wait if arrived else "可呼叫" if ready else "待交接" if s.get("power_done",false) else "门禁失效" if not visitor.is_empty() else "电梯断电"
+	var next="可呼叫" if ready else "待交接" if s.get("power_done",false) else "门禁失效" if not visitor.is_empty() else "电梯断电"
+	var doors=called and s.elapsed>=s.elevator_ready_at
+	if called: next="已到站" if doors else "上行  %02d"%Car.floor_number(s)
 	if status==next: return
-	status=next; working=ready or arrived
-	var color=GREEN if working else GOLD if s.get("power_done",false) else STOP
+	status=next; working=ready or called
+	var color=GOLD if called and not doors else GREEN if working else GOLD if s.get("power_done",false) else STOP
 	for lamp in lamps: lamp.emission=color; lamp.albedo_color=color
 	sign.text=next; sign.modulate=color
-	car.text="07    /    隔离区" if not working else "07    /    撤离"
+	car.text="07    /    下行站台" if doors else "上 行     %02d"%Car.floor_number(s) if called else "07    /    交档" if working else "07    /    隔离区"
 	car.modulate=color
-	tag.text="S-"+str(chapter.public.code) if not visitor.is_empty() else "全员核验" if arrived else "出楼档案" if working else "交接工单" if s.get("power_done",false) else "备用配电   /   B"
+	tag.text="S-"+str(chapter.public.code) if not visitor.is_empty() else "走入轿厢" if doors else "前往  07" if called else "出楼档案" if working else "交接工单" if s.get("power_done",false) else "备用配电   /   B"
 	beam.light_color=color
 
 func clear_threshold(p):
 	# Older checkpoints could stand flush with the old back wall. Keep the
 	# player's exact side of the lobby and only clear the new 17 cm sill.
+	var s=chapter.game.state
+	if Car.called(s) and s.elapsed>=s.elevator_ready_at and not s.has("lift_full_at"): return
 	var at=to_local(p.global_position)
 	if absf(at.x)<2.1 and at.z>-.71 and at.z<.44 and absf(at.y)<1.:
 		at.z=.47
@@ -161,9 +188,20 @@ func reveal(t: float):
 	Tape.present_item(visitor.body,visitor.hands,visitor.item,chapter.public.evidence.has("morning_bowl"),lift,turn)
 	inside.light_energy=(.35+.11*turn)*(1.-smoothstep(1.67,2.12,t))
 
+func sync_car(s):
+	var owner=chapter.game.players.get(s.get("case_carrier",0))
+	var feed=0.
+	if is_instance_valid(owner) and owner.hold_key=="exit": feed=clampf(owner.hold_progress/Car.FILE_TIME,0.,1.)
+	if s.get("case_delivered",false): feed=1.
+	shutter.position.y=-.263-.102*sin(PI*feed)
+	for i in slot.size():
+		var color=GREEN if (i+1)<=feed*6. else GOLD if working else INK
+		slot[i].emission=color; slot[i].albedo_color=color
+	cabin.motor(chapter.game,stop,backing,leaves)
+
 func _process(_delta):
 	var game=chapter.game; var s=game.state
-	if game.phase!="playing" or not s.get("campaign_mode",false) or not is_instance_valid(game.local_player): return
+	if game.phase!="playing" or game.subway.active() or not s.get("campaign_mode",false) or not is_instance_valid(game.local_player): return
 	if not is_instance_valid(placard): post_rules(s.rules)
 	var t=float(s.elapsed)
 	if t==elapsed: return
@@ -177,9 +215,18 @@ func _process(_delta):
 		visitor.clear(); pocket.hide(); pocket.queue_free(); inside.hide()
 		if t<JAM+.28: game.sound.spatial("locker_rattle",global_position,-9)
 	update_sign(s)
+	sync_car(s)
 	beam.light_energy=.37 if working else .46+1.68*maxf(0.,1.-absf(t-JAM)*3.)+.11*sin(t*4.2)
 	var lit_path=t>=JAM and not s.get("power_done",false)
+	var inward=s.get("elevator_called",false) and s.elapsed>=s.elevator_ready_at-Car.OPEN
 	for i in seams.size():
+		for leg in 2: path_legs[2*i+leg].visible=lit_path or inward
 		var energy=1.65 if lit_path and posmod(int(t*5.),9)==i else .19
+		if inward:
+			energy=2.2 if posmod(int(t*7.)+i,6)<2 else .36
+			for leg in 2:
+				path_legs[2*i+leg].rotation.y=.55 if leg==0 else -.55
+				var material=seams[i][leg]
+				material.emission=GREEN; material.albedo_color=GREEN
 		for material in seams[i]: material.emission_energy_multiplier=energy
 	elapsed=t

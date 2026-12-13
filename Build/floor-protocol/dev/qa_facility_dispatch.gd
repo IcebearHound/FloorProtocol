@@ -27,6 +27,12 @@ func drill():
 	p=game.local_player; guide=game.guidance; previous=p.position; start=game.state.elapsed
 	game.pointer=TestPointer.new(); game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
 	var roof=c.facility_story.landing; var chest=c.facility_story.custody
+	if "--aboard" in OS.get_cmdline_user_args():
+		if not check(game.director.Car.aboard(game.state,p) and roof.stop.collision_layer==0 and not game.subway.active(),"resume at the recorded cabin position with the door open"): return
+		await look_at_site(Vector3(0,1.6,15.),"return")
+		await floor_test.wait(4.)
+		check(game.subway.active(),"manifest rechecked on resume")
+		return
 	if "--lift" in OS.get_cmdline_user_args():
 		await call_lift()
 		return
@@ -119,8 +125,10 @@ func call_lift():
 	await tap(KEY_E); await floor_test.wait(.85)
 	if not check(p.inventory.equipped=="case" and not s.elevator_called and game.hud.interaction_indicator.visible,"one tap takes the owned dossier out, not into the lift"): return
 	await key_event(KEY_E,true)
-	await floor_test.wait(.93); await floor_test.shot("file")
-	await floor_test.wait(1.4)
+	await floor_test.wait(.48); await floor_test.shot("file")
+	await key_event(KEY_E,false); await floor_test.wait(.2)
+	if not check(not s.case_delivered and p.hold_progress==0.,"interrupted intake returns the file"): return
+	await key_event(KEY_E,true); await floor_test.wait(1.19)
 	await key_event(KEY_E,false)
 	if not check(s.case_delivered and s.elevator_called and p.inventory.equipped!="case" and game.director.lift_step(p)=="wait","delivered and hands free"): return
 	var deadline=s.elevator_ready_at
@@ -128,8 +136,42 @@ func call_lift():
 	check(p.hold_progress==0 and not game.hud.interaction_indicator.visible and deadline==s.elevator_ready_at and not game.subway.active(),"no progress, repeated call or early departure")
 	await key_event(KEY_E,false)
 	await floor_test.shot("waiting")
-	await floor_test.wait(maxf(.1,deadline-s.elapsed+.38))
+	if not await move_to(Vector2(0,16.)): return
+	await look_at_site(Vector3(0,1.52,20.),"en-route")
+	Input.action_press("forward"); await floor_test.wait(1.85)
+	Input.action_release("forward"); await floor_test.wait(.2)
+	if not check(p.position.z<19.1 and p.position.z>18.3 and lift.stop.collision_layer==1,"shut threshold blocks walking"): return
+	if not await move_to(Vector2(0,15.84)): return
+	face(Vector3(0,1.43,20.))
+	await floor_test.wait(maxf(.1,deadline-s.elapsed-.42))
+	await floor_test.shot("opening")
+	await floor_test.wait(.87)
 	await floor_test.shot("arrived")
-	if not check(lift.status=="已到站" and game.director.lift_step(p)=="depart" and game.hud.interaction_indicator.visible,"arrival enables descent"): return
+	if not check(lift.status=="已到站" and game.director.lift_step(p)=="enter" and not game.hud.interaction_indicator.visible,"walk in; arrival never enables E travel"): return
+	if not await move_to(Vector2(1.66,17.42)): return
+	await look_at_site(game.world.targets.exit.position,"after-call")
+	if not check(p.aim_target()=="exit","reader remains physically targetable"): return
 	await key_event(KEY_E,true); await floor_test.wait(2.4); await key_event(KEY_E,false)
-	check(game.subway.active(),"reader sends the actual party to the platform")
+	if not check(not game.subway.active() and p.hold_progress==0 and not game.hud.interaction_indicator.visible,"reader cannot teleport from lobby"): return
+	if not await move_to(Vector2(0,17.35)): return
+	if not await move_to(Vector2(0,20.56)): return
+	if not check(s.has("lift_full_at") and game.world.layout.at(p.position).id=="elevator" and not game.monsters.eligible(p),"real car is inside the lift and out of the chase"): return
+	face(Vector3(0,1.5,15))
+	if not await move_to(Vector2(0,18.26)): return
+	if not check(not s.has("lift_full_at") and not game.subway.active() and game.monsters.eligible(p),"stepping back cancels departure and protection"): return
+	if not await move_to(Vector2(0,21.27)): return
+	face(Vector3(0,1.56,22.41))
+	await floor_test.shot("inside")
+	c.facility_story.checkpoint()
+	var result=FileAccess.open(dir.path_join("aboard.json"),FileAccess.WRITE)
+	result.store_string(FileAccess.get_file_as_string(c.model.save_path)); result.close()
+	face(Vector3(0,1.52,14.))
+	await floor_test.wait(.94)
+	await floor_test.shot("closing")
+	face(Vector3(0,1.67,22.42))
+	await floor_test.wait(1.2)
+	await floor_test.shot("duplicate")
+	if c.public.evidence.has("morning_return"):
+		check(lift.cabin.reflection and lift.cabin.count_text.text.ends_with("02  /  01") and game.director.outside_lift()==0,"only the display counted an extra passenger")
+	await floor_test.wait(1.55)
+	check(game.subway.active(),"walk-in sends the actual party to the platform")

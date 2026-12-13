@@ -328,7 +328,10 @@ func _process(delta):
 		labels.archive_label.visible=labels.archive_box.visible
 		targets.archive.title="出楼档案 · 已回收" if game.state.get("archive_done",false) else "出楼档案 · 按住 E 回收"
 		targets.reception.title="来访登记 · 已完成" if game.state.get("reception_done",false) else "来访登记 · 核验证件"
-		targets.exit.title="电梯已到 · 按住 E 全员核验" if game.state.get("elevator_announced",false) else "电梯 · 按住 E 提交档案并呼叫"
+		if game.director.Car.called(game.state):
+			targets.exit.title="电梯 · 走进轿厢" if game.state.elapsed>=game.state.elevator_ready_at else "电梯上行"
+		else:
+			targets.exit.title="电梯已到 · 按住 E 全员核验" if game.state.get("elevator_announced",false) else "电梯 · 按住 E 提交档案并呼叫"
 		var wp=game.state.get("warden",Vector3(0,0,-14))
 		warden.moving=warden.position.distance_to(wp)>.035
 		warden.position=warden.position.lerp(wp,minf(1,delta*14))

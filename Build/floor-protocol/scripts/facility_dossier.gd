@@ -25,6 +25,6 @@ func build():
 func pose(p,offset: Vector3):
 	var c=p.game.campaign
 	serial.text="S-"+str(c.public.code) if is_instance_valid(c) and c.enabled else "07"
-	var reach=smoothstep(0.,2.,p.hold_progress) if p.hold_key=="exit" else 0.
+	var reach=smoothstep(0.,p.game.director.filing_time(),p.hold_progress) if p.hold_key=="exit" else 0.
 	rotation=Vector3(-.39+reach*.17,-.21,-.13+reach*.21)
 	position=Vector3(-.235,-.261,-.545)+offset+Vector3(.041,.045,-.082)*reach

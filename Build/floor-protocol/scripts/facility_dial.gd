@@ -49,11 +49,52 @@ static func clock(h,remaining: float):
 	h.line(center,center+Vector2(6,4),ink,2)
 	h.text(Vector2(1304,68),"%02d:%02d"%[seconds/60,seconds%60],24,ink)
 
+static func dispatch(h,guide,p,job: Dictionary,objective: String):
+	var g=h.game; var s=g.state; var car=g.director.Car
+	var waiting=s.elapsed<s.elevator_ready_at
+	var ink=AMBER if waiting else MINT
+	var full=car.aboard(s,p)
+	h.rect(Rect2(42,34,349,98),SMOKE)
+	h.line(Vector2(42,34),Vector2(42,132),ink,3.)
+	if not full:
+		needle(h,guide,p,job,ink)
+	else:
+		# In the cabin the compass becomes a pair of lit sliding leaves.
+		h.rect(Rect2(62,55,46,56),Color("0b1317"),EDGE)
+		var w=6.+15.*smoothstep(0.,car.CLOSE,car.close_age(s))
+		for x in [63.,107.-w]: h.rect(Rect2(x,57,w,52),ink)
+		h.line(Vector2(79,76),Vector2(85,84),PAPER,2.)
+		h.line(Vector2(85,84),Vector2(91,76),PAPER,2.)
+	h.text(Vector2(134,71),objective,21,PAPER)
+	if waiting:
+		var f=car.floor_number(s)
+		h.text(Vector2(290,71),"%02d"%f,26,ink)
+		h.text(Vector2(326,70),"/ 07",17,DIM)
+		for i in 7:
+			h.rect(Rect2(136+32*i,94,26,8),ink if i<f else EDGE)
+		if cos(p.yaw)<-.8 and p.can_pivot() and p.turn_phase==1. and p.position.z>14. and absf(p.position.x)<4. and preload("res://scripts/pursuit_cue.gd").mark(g,p).is_empty():
+			h.rect(Rect2(42,136,144,36),SMOKE)
+			keycap(h,Vector2(50,142),"C")
+			h.text(Vector2(82,159),"回看走廊",16,PAPER)
+		return
+	var n=car.passengers(g)
+	h.text(Vector2(290,70),"%d / %d"%[n.x,n.y],21,ink)
+	for i in n.y:
+		var pos=Vector2(144+27*i,94)
+		var tone=MINT if i<n.x else EDGE
+		h.canvas.draw_circle(pos,4.,tone)
+		h.canvas.draw_arc(pos+Vector2(0,14),7.,PI,TAU,16,tone,4.,true)
+	if full and s.has("lift_full_at"):
+		h.rect(Rect2(42,129,349*clampf((s.elapsed-s.lift_full_at)/car.DWELL,0.,1.),3),ink)
+
 static func draw(h,objective: String):
 	var g=h.game; var guide=g.guidance; var state=g.state; var p=g.local_player
 	clock(h,state.remaining)
 	var job=guide.current()
 	if job.is_empty() or p.monitor or g.ui_block or h.modal!="" or h.rules_visible or h.backpack.visible: return
+	if job.key=="exit" and g.director.Car.called(state):
+		dispatch(h,guide,p,job,objective)
+		return
 	var ink=RED if job.key=="rescue" else Color("87e2c5") if job.key=="medical_station" else AMBER
 	var fuse_job=job.get("cue",{}).get("fuses",false) and not state.fuses_installed
 	var width=clampf(h.font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+124,344,644)

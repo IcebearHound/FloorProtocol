@@ -20,6 +20,7 @@ static func icon(key: String) -> Texture2D:
 
 static func signals(g,p) -> Array:
 	var s=g.state; var alerts=[]
+	if g.director.Car.aboard(s,p): return alerts
 	var phase=fmod(float(s.elapsed),48.)
 	if (s.rules.has("bell") and phase>=36 and phase<44) or g.is_yellow():
 		var room=g.world.layout.at(p.position)
@@ -27,7 +28,7 @@ static func signals(g,p) -> Array:
 		if g.is_yellow() and hall:
 			var on=p.effective_flashlight()
 			alerts.append(["light","F   关闭手电" if on else "黄灯",STOP if on and phase>=32. else WAIT if on else SAFE,39.-phase,9.])
-		if s.rules.has("bell") and phase>=36 and phase<44:
+		if s.rules.has("bell") and phase>=36 and phase<44 and not (room.id=="elevator" and g.director.Car.called(s)):
 			var pending=phase<40
 			var moving=Vector2(p.velocity.x,p.velocity.z).length()>.35
 			var title="准备停步" if pending else "保持静止"

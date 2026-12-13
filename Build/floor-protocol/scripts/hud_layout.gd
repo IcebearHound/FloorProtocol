@@ -35,6 +35,12 @@ static func draw(h):
 	if p.hidden:
 		preload("res://scripts/shelter_view.gd").draw(h,g,p)
 		return
+	if g.director.Car.called(s) and not g.subway.active():
+		var age=g.director.Car.close_age(s)-g.director.Car.CLOSE
+		if age>=0.:
+			var fade=smoothstep(g.director.Car.AFTER-.34,g.director.Car.AFTER-.05,age)
+			h.rect(Rect2(0,0,1440,900),Color(0,0,0,fade))
+			return
 	g.guidance.draw(h)
 	if g.guidance.campaign_facility():
 		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))
@@ -122,9 +128,10 @@ static func objective(g,s: Dictionary) -> String:
 					"equip","file": return "送档案到电梯读卡器"
 					"escort": return "护送持档人至电梯"
 					"call": return "呼叫电梯"
-					"wait": return "电梯抵达倒计时   %02d"%ceili(s.elevator_ready_at-s.elapsed)
-					"gather": return "全员在电梯前集合"
-					"depart": return "核验下行至站台"
+					"wait": return "电梯上行"
+					"gather": return "等待同伴"
+					"enter": return "走进电梯"
+					"riding": return "即将关门" if g.director.Car.close_age(s)<0 else "下行至站台"
 			return str(job.label)
 	if s.get("elevator_called",false):
 		var wait=ceili(maxf(0,s.elevator_ready_at-s.elapsed))

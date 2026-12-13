@@ -186,10 +186,10 @@ static func facility(g,key: String) -> Dictionary:
 		duration=g.world.wing.throw_duration(key)
 		if not s.get("power_done",false) or not g.facilities.ready_for(key): status="先完成供电与前置检修"
 	elif key in ["archive","dossier","exit","rescue","charge"]:
-		if key=="exit" and s.get("campaign_mode",false) and (not g._near(p,key) or g.director.lift_step(p) not in ["file","call","depart"]): return {}
+		if key=="exit" and s.get("campaign_mode",false) and (not g._near(p,key) or g.director.lift_step(p) not in ["file","call"]): return {}
 		if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s): return {}
 		if key=="archive" and s.get("archive_done",false) or key=="dossier" and not s.get("case_ground",false): return {}
-		duration=(2.5 if p.role==0 else 4.0) if key=="rescue" else .8 if key=="dossier" else 2.0 if key=="exit" else preload("res://scripts/campaign/double_entry.gd").DRAW_TIME if key=="archive" and s.has("double_entry") else 3.0
+		duration=(2.5 if p.role==0 else 4.0) if key=="rescue" else .8 if key=="dossier" else g.director.filing_time() if key=="exit" else preload("res://scripts/campaign/double_entry.gd").DRAW_TIME if key=="archive" and s.has("double_entry") else 3.0
 		if key=="rescue" and not g.players.values().any(func(ally): return ally.captured): return {}
 	elif key in ["campaign_manifest","campaign_service","campaign_neighbor"]:
 		if key=="campaign_manifest" and s.get("campaign_manifest",false): return {}
@@ -242,7 +242,7 @@ static func facility(g,key: String) -> Dictionary:
 	elif key=="relay_pump":
 		data.title="合上旁路"; data.status_text="向上推闸"
 	if key=="exit" and s.get("campaign_mode",false):
-		data.title="核验下行" if s.elevator_called else "呼叫电梯" if s.case_delivered else "交档并呼梯"
+		data.title="呼叫电梯" if s.case_delivered else "交档并呼梯"
 	if key=="medical_station" and g.guidance.campaign_facility():
 		data.title="包扎伤口" if p.health<p.max_health() else "稳定身份"
 		data.status_text="取用中" if data.status=="active" else "公用  %d / 2"%int(s.medical_uses)

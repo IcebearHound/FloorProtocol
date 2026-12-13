@@ -4,6 +4,8 @@ var game
 var selected=""
 var entries: Array=[]
 var refresh_at=0.0
+var last_stock=-1
+var last_dispatch=-1
 var route_at=0.0
 var waypoint=Vector3.ZERO
 var route_points=PackedVector2Array()
@@ -34,6 +36,9 @@ func first_aid() -> bool:
 func add_task(out: Array,key: String,label: String,optional: bool=false,hint: String="",cue: Dictionary={}):
 	if not game.world.targets.has(key): return
 	var job={"key":key,"label":label,"optional":optional,"pos":game.world.targets[key].position}
+	if key=="exit" and game.director.Car.called(game.state):
+		job.pos=game.director.Car.DEST
+		job.label="走进轿厢" if game.state.elapsed>=game.state.elevator_ready_at else "等电梯到 07 层"
 	if not hint.is_empty(): job.hint=hint
 	if not cue.is_empty(): job.cue=cue
 	out.append(job)
@@ -251,6 +256,19 @@ func input(event: InputEvent) -> bool:
 func _process(_delta):
 	if game.phase!="playing": manual_target=""; medical_detour=false; return
 	var now=Time.get_ticks_msec()/1000.0
+	# Catch the replicated change while the cabinet is still open. Closing
+	# the bag inside one polling interval used to leave the compass on B-07.
+	if campaign_facility() and is_instance_valid(game.local_player):
+		var stock=int(game.state.get("team_fuses",0))
+		var drawer=manual_target=="supply_campaign" and game.local_player.storage_key==manual_target
+		var lift=0
+		if game.director.Car.called(game.state):
+			lift=1 if game.state.elapsed<game.state.elevator_ready_at else 2
+		if drawer or stock!=last_stock or lift!=last_dispatch:
+			refresh_at=0.
+			route_at=0.
+			last_stock=stock
+			last_dispatch=lift
 	# The player can be injured even after taking a dose. Consume the
 	# replicated treatment edge now, not at the next periodic path query.
 	if (medical_detour or manual_target==Care.KEY) and is_instance_valid(game.local_player):
@@ -285,6 +303,9 @@ func update_route():
 	var target=game.world.targets[selected].position; waypoint=target
 	if game.subway.active() or not game.nav_ready: return
 	var p=game.local_player
+	if selected=="exit" and game.director.Car.called(game.state) and game.world.layout.at(p.position).id=="elevator":
+		waypoint=game.director.Car.DEST
+		return
 	# A fuse tube is behind the cabinet. Close in a straight line is not
 	# necessarily reachable: keep guiding around the back of the panel.
 	if in_reach(p,selected,3.): return
@@ -325,6 +346,7 @@ func draw(h):
 	for entry in entries:
 		if entry.key==selected: job=entry; break
 	if job.is_empty(): return
+	if selected=="exit" and game.director.Car.called(game.state) and game.world.layout.at(p.position).id=="elevator": return
 	var ink=Color("f07b62") if selected=="rescue" else Color("e3c6a6")
 	var delta=waypoint-p.position
 	var angle=wrapf(atan2(-delta.x,-delta.z)-p.yaw,-PI,PI)

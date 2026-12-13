@@ -69,6 +69,7 @@ func borrow_face(m,victim):
 	m.disguise_target=victim.peer_id
 
 func eligible(p) -> bool:
+	if game.director.Car.aboard(game.state,p): return false
 	return not p.downed and not p.captured and not p.hidden and p.death_until<=game.state.elapsed and p.safe_until<=game.state.elapsed
 
 func visible_to(m,p) -> bool:

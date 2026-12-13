@@ -8,6 +8,7 @@ var path_clock=0.0
 var contact={}
 var dossier: Node3D
 var case_label: Label3D
+const Car=preload("res://scripts/campaign/dispatch_car.gd")
 const APPOINTMENTS=["041 / 配电检修", "072 / 档案移交", "116 / 医务复核", "209 / 客房回访"]
 
 func build():
@@ -93,10 +94,11 @@ func tick(delta: float):
 	if s.night_phase=="hunt" and not s.mimic_active and s.elapsed>=s.mimic_repel_until and automatic:
 		spawn_mimic()
 	if s.case_carrier!=0 and game.players.has(s.case_carrier): s.case_pos=game.players[s.case_carrier].position
-	if s.elevator_called and not s.elevator_announced and s.elapsed>=s.elevator_ready_at:
+	if s.elevator_called and not s.elevator_announced and s.elapsed>=s.elevator_ready_at-(Car.OPEN if Car.called(s) else 0.):
 		s.elevator_announced=true
 		if not s.get("campaign_mode",false): game.broadcast("电梯已到。行动中的员工全部进入电梯，长按 E 下行至末班地铁站。",7)
 		game.broadcast_sound("bell",Vector3(0,1,16))
+	if Car.called(s): Car.board(game)
 
 func _announce_mimic_hunt():
 	# In the campaign the eye and bearing are driven by the actual hunt.
@@ -308,6 +310,9 @@ func update_case_target():
 # Campaign reader: a keycap is a promise. The local indicator and the
 # authoritative hold must agree even before arrival or after a handoff.
 func outside_lift() -> int:
+	if Car.called(game.state):
+		var n=Car.passengers(game)
+		return n.y-n.x
 	var missing=0
 	for ally in game.players.values():
 		if not ally.captured and game.world.layout.at(ally.position).id!="elevator": missing+=1
@@ -324,12 +329,18 @@ func lift_step(p) -> String:
 		return "file"
 	if not s.elevator_called: return "call"
 	if s.elapsed<s.elevator_ready_at: return "wait"
+	if Car.called(s):
+		if not Car.aboard(s,p): return "enter"
+		return "gather" if outside_lift()>0 else "riding"
 	return "gather" if outside_lift()>0 else "depart"
+
+func filing_time() -> float:
+	return Car.FILE_TIME if game.state.get("campaign_mode",false) else 2.
 
 func on_hold(p,key: String,delta: float) -> bool:
 	var s=game.state
 	if key not in ["archive","dossier","exit"]: return false
-	if (key=="archive" and s.archive_done) or (key=="exit" and s.get("campaign_mode",false) and lift_step(p) not in ["file","call","depart"]):
+	if (key=="archive" and s.archive_done) or (key=="exit" and s.get("campaign_mode",false) and lift_step(p) not in ["file","call"]):
 		p.hold_progress=0
 		return true
 	p.hold_progress+=delta
@@ -353,7 +364,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 		s.case_last_owner=p.peer_id
 		update_case_target()
 		game.notify_player(p.peer_id,"已接手档案。送回电梯；J 可放下。",4)
-	elif key=="exit" and p.hold_progress>=2:
+	elif key=="exit" and p.hold_progress>=filing_time():
 		p.hold_progress=0
 		if not game.objectives_done():
 			game.notify_player(p.peer_id,"尚有交接或检修工单未完成。R 查阅值班簿。",5)
@@ -369,7 +380,8 @@ func on_hold(p,key: String,delta: float) -> bool:
 			s.case_ground=false
 		if not s.elevator_called:
 			s.elevator_called=true
-			s.elevator_ready_at=s.elapsed+18
+			s.elevator_ready_at=s.elapsed+(Car.TRAVEL if Car.called(s) else 18.)
+			if Car.called(s): game.broadcast_sound("switch",game.world.targets.exit.position)
 			if not s.get("campaign_mode",false): game.broadcast("电梯将在 18 秒后抵达。档案已安全入柜；接回队友，准备最终核验。",7)
 			cue("电梯回应了呼叫。走廊里的员工也回应了")
 			return true

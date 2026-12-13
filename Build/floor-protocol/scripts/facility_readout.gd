@@ -63,14 +63,13 @@ static func aim(h,key: String):
 	if key=="rescue": stamp(h,"收容室无人",DIM); return
 	if key=="exit" and s.get("campaign_mode",false):
 		var step=g.director.lift_step(g.local_player)
-		if step in ["equip","file","call","depart"] and not g._near(g.local_player,key):
+		if step in ["equip","file","call"] and not g._near(g.local_player,key):
 			stamp(h,"靠近读卡器",DIM)
 			return
 		match step:
-			"equip": Prompt.aim(h.canvas,"E","拿出档案")
+			"equip": Prompt.aim(h.canvas,"E","按住交档")
 			"lost": stamp(h,"档案遗落",GOLD)
 			"escort": stamp(h,"等持档人交接",DIM)
-			"gather": stamp(h,"等候同伴   ·   还差 %d 人"%g.director.outside_lift(),GOLD)
 		# Power, clearance and countdown are on the actual reader.
 		return
 	if key=="security": Prompt.aim(h.canvas,"E","接入监控"); return

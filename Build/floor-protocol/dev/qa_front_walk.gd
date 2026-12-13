@@ -22,7 +22,7 @@ func advance():
 		p.apply_mouse_look(Vector2(atan2(cue.dir.x,-cue.dir.y),p.pitch)/game.sensitivity)
 		cue=Cue.mark(game,p)
 	if s.elevator_called and not cue.get("options",[]).is_empty():
-		# A call takes 18 seconds. React to the same visible side keys as
+		# React to the same visible side keys as
 		# the pump-route driver instead of standing still for three hits.
 		for i in 10: await super.advance()
 		var choices=Cue.mark(game,p).get("options",[])
@@ -74,23 +74,33 @@ func drill():
 	if not await operate("archive",preload("res://scripts/campaign/double_entry.gd").DRAW_TIME if s.has("double_entry") else 3.): return
 	if not check(game.objectives_done() and s.case_carrier==p.peer_id,"dossier secured and work complete"): return
 	if not await travel("exit"): return
-	await tap(KEY_E); await floor_test.wait(.85)
-	if not check(game.director.lift_step(p)=="file","physical dossier at reader"): return
-	await key_event(KEY_E,true); await floor_test.wait(2.32); await key_event(KEY_E,false)
-	if not check(s.case_delivered and s.elevator_called,"sent dossier, called car"): return
+	if not check(game.director.lift_step(p)=="equip","dossier available at reader"): return
+	# Hold once through drawing and feeding the file. Release as soon as
+	# the reader changes; look down the aisle for the first rush.
+	await key_event(KEY_E,true)
+	var until=s.elapsed+2.6
+	while not s.elevator_called and s.elapsed<until and not stopped(): await advance()
+	await key_event(KEY_E,false)
+	if not check(s.case_delivered and s.elevator_called,"one hold feeds dossier, calls car"): return
+	print("FILED ",s.elapsed," hp=",p.health)
 	await floor_test.shot("call")
 	face(Vector3(0,1.56,11))
 	while not stopped() and game.director.lift_step(p)=="wait": await advance()
 	if stopped(): check(false,"survived the call"); return
-	if game.director.lift_step(p)=="gather" or not guide.in_reach(p,"exit",3.):
-		if not await approach("exit"): return
-	if not check(game.director.lift_step(p)=="depart","car arrived"): return
-	for i in 6:
-		face(game.world.targets.exit.position)
-		await advance()
-	if not check(p.aim_target()=="exit","face reader again after watching the corridor"): return
+	if not check(game.director.lift_step(p)=="enter","car arrived"): return
+	face(Vector3(0,1.5,21))
+	await advance(); await advance()
 	await floor_test.shot("ready")
-	await key_event(KEY_E,true); await floor_test.wait(2.4); await key_event(KEY_E,false)
+	if not await move_to(Vector2(0,17.24)): return
+	if not await move_to(Vector2(0,21.24)): return
+	if not check(game.director.lift_step(p)=="riding","crossed the brass sill"): return
+	print("THRESHOLD ",s.elapsed," hp=",p.health)
+	face(Vector3(0,1.48,13.))
+	await floor_test.wait(.98)
+	await floor_test.shot("doors")
+	await floor_test.wait(1.18)
+	await floor_test.shot("stamp")
+	await floor_test.wait(1.66)
 	if not check(game.subway.active() and s.campaign_route=="elevator","entered the platform through the lift"): return
 	await floor_test.shot("arrival")
 	await train("elevator")

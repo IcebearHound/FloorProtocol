@@ -247,7 +247,11 @@ func tasks(ch: int) -> Array:
 	if not s.get("archive_done",false): add_task(result,ch,"archive","封存出楼档案","携带者不能奔跑 · J 可交接")
 	if s.get("case_ground",false): add_task(result,ch,"dossier","回收遗落档案","按住 E 取回")
 	if game.players.values().any(func(p): return p.captured): add_task(result,ch,"rescue","营救被收容同事","到门外长按 E 复核")
-	if game.objectives_done(): add_task(result,ch,"exit","护送档案撤离","全员进入电梯后长按 E")
+	if game.objectives_done():
+		if game.director.Car.called(s):
+			add_task(result,ch,"exit","正门电梯","全员进入轿厢" if s.elapsed>=s.elevator_ready_at else "上行至 07 层")
+		else:
+			add_task(result,ch,"exit","护送档案撤离","持档人按住 E 交档" if s.get("campaign_mode",false) else "全员进入电梯后长按 E")
 	return result
 
 func add_task(result: Array,ch: int,key: String,label: String,detail: String):

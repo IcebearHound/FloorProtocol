@@ -44,6 +44,7 @@ func setup():
 		game.state["campaign_evidence_count"]=chapter.public.evidence.size()
 
 func dispose():
+	if is_instance_valid(landing): landing.detach()
 	if is_instance_valid(medical): medical.detach()
 	if is_instance_valid(chapter): chapter.phone_facility.leave_station()
 	for key in TARGETS: game.world.targets.erase(key)
@@ -273,6 +274,8 @@ func restore() -> bool:
 	saved["grip"]={}
 	remap_peers(saved)
 	game.state=saved
+	saved.erase("lift_full_at")
+	landing.sync_car(saved)
 	preload("res://scripts/campaign/double_entry.gd").begin(saved,chapter.public.code)
 	_restore_door_poses()
 	var runtime=bytes_to_var(Marshalls.base64_to_raw(chapter.model.data.get("facility_runtime",""))) if chapter.model.data.has("facility_runtime") else {}
