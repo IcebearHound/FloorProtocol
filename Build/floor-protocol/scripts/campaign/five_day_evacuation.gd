@@ -5,6 +5,9 @@ const BINDINGS={"hatch_observation":"five_evac_view","underground_window":"five_
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Library=preload("res://scripts/asset_library.gd")
 const Checks=preload("res://scripts/campaign/five_day_evacuation_checks.gd")
+const Stranger=preload("res://scripts/campaign/last_passenger.gd")
+var stranger
+const Call=preload("res://scripts/campaign/yellow_line_call.gd")
 const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
 var lane
 var transfer
@@ -79,10 +82,15 @@ func setup(world):
 		var desk=Library.new().instantiate("office/desk2_weathered"); props.add_child(desk); var bounds=Library.new().bounds(desk)
 		desk.scale=Vector3(1.4,.78,.65)/bounds.size; desk.position=receiver+Vector3(x,0,-.35)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*desk.scale
 		for mesh in desk.find_children("*","MeshInstance3D",true,false): station_solids.append(collision_for(mesh))
-	for row in [["office/computer_monitor",receiver+Vector3(1.2,.786,-.35),.47],["office/desk_phone_with_cable",receiver+Vector3(-1.2,.786,-.29),.118]]:
-		# Use the actual desk units, not the map's wall-phone and sideways TV replacements.
-		var model=Library.new().instantiate(row[0],true); props.add_child(model); var b=Library.new().bounds(model)
-		if b.size.length()>0: model.scale=Vector3.ONE*(row[2]/maxf(b.size.y,.01)); model.position=row[1]-Vector3(b.get_center().x,b.position.y,b.get_center().z)*model.scale
+	var monitor=Library.new().instantiate("office/computer_monitor",true)
+	props.add_child(monitor)
+	var b=Library.new().bounds(monitor)
+	if b.size.length()>0:
+		monitor.scale=Vector3.ONE*(.47/maxf(b.size.y,.01))
+		monitor.position=receiver+Vector3(1.2,.786,-.35)-Vector3(b.get_center().x,b.position.y,b.get_center().z)*monitor.scale
+	var extension=preload("res://scripts/campaign/five_day_assets.gd").instantiate("evac_callback_phone")
+	props.add_child(extension)
+	extension.position=receiver+Vector3(-1.18,.783,-.29)
 	label("terminal_screen","",receiver+Vector3(1.2,1.062,-.122))
 	signs.terminal_screen.billboard=BaseMaterial3D.BILLBOARD_DISABLED
 	signs.terminal_screen.outline_size=0; signs.terminal_screen.pixel_size=.00159
@@ -261,11 +269,6 @@ func route_waypoints(key: String,from: Vector3) -> Array:
 			stops.append(c.ORIGIN+Vector3(maxf(23,point.x),-10.05139,-74))
 		stops.append(c.ORIGIN+Vector3(entry.x,-10.05139,-74))
 	return stops
-func register(id: int):
-	if not active(c.model.data) or c.model.data.five_day.event!="E-02" or w.request_context(id,"station_phone").is_empty(): return
-	var token=c.member_tokens.get(id,"")
-	if token.is_empty(): return
-	state().sources.callback.registry[token]=true; c.remember_member(id); w.commit()
 func request(id: int,action: String):
 	if not active(c.model.data) or c.model.data.five_day.event!="E-01" or action!="municipal_close": return
 	if w.request_context(id,"hatch_observation").is_empty(): return
@@ -366,7 +369,8 @@ func panel(key: String) -> bool:
 				deck.button(KEY_E,"E","抄下通行信息",c.request.bind("five_act",c.public.five_day.event+"/"+task.id,task.station),task.title)
 		return true
 	if not c.actions.gathering:
-		preload("res://scripts/campaign/platform_face.gd").new().open(self,key)
+		if key=="five_evac_phone": preload("res://scripts/campaign/station_handset.gd").new().open(self,key)
+		else: preload("res://scripts/campaign/platform_face.gd").new().open(self,key)
 	return true
 func all_near(at: Vector3,radius: float) -> bool:
 	for p in c.game.players.values():
@@ -392,6 +396,7 @@ func guard(event: String,task: String,id: int,section: String="") -> String:
 	if task in ["batch","route","answer","terminal","train"]:
 		var reason=Checks.mismatch(task,s,f,c.member_tokens.values())
 		if not reason.is_empty(): return reason
+	if task=="answer" and Call.phase(f,c.model.data.total_time)!="reply": return "挂断来电，用登记号码回拨社区。"
 	if task=="medical":
 		if not all_near(w.approach("station_medic")-c.ORIGIN,5): return "医务岗需要当场清点全员。"
 		if not f.items.get("medical_record",false) or not f.injury.get("treated",false): return "先交接已包扎伤者的完整医疗记录。"
@@ -469,6 +474,7 @@ func tick(delta: float):
 		waiting_signature=""
 		if not all_aboard(): return
 		s.ride_seconds=minf(35,float(s.ride_seconds)+dt)
+		Stranger.tick(self,s,dt)
 		Departure.announce(c.model,s)
 		if float(s.ride_seconds)>=5: s.card_return.returned=true
 		transit_pulse-=dt
@@ -552,13 +558,21 @@ func visuals(delta: float=0):
 		if not signs.has(key): continue
 		var r=s.get("sources",{})
 		if r.is_empty(): continue
-		signs[key].text={"five_evac_receiver":str(r.staff.time)+"  接应\n"+str(r.staff.credential),"five_evac_phone":"社区电话\n回拨","five_evac_terminal":"列车查询\n"+r.terminal.destination,"five_evac_medic":"医务交接\n全员点名"}[key]
+		signs[key].text={"five_evac_receiver":str(r.staff.time)+"  接应\n"+str(r.staff.credential),"five_evac_phone":"社区电话","five_evac_terminal":"列车查询\n"+r.terminal.destination,"five_evac_medic":"医务交接\n全员点名"}[key]
 	if visible and is_instance_valid(transfer): transfer.sync(c.public.five_day,s)
 	ride.visuals()
+	if visible and ride.active(c.public):
+		if not is_instance_valid(stranger):
+			stranger=Stranger.new()
+			stranger.mount(self)
+		stranger.sync(self,s)
+	elif is_instance_valid(stranger): stranger.hide()
 func restore():
 	visuals_initialized=false; visuals_active=false
 	route.clear_hands()
 	if is_instance_valid(lane) and is_instance_valid(lane.gate_mark): lane.gate_mark.show()
+	if is_instance_valid(stranger): stranger.queue_free()
+	stranger=null
 	lane=null; transfer=null
 	receiver.restore()
 	ride.restore()
@@ -593,6 +607,7 @@ static func valid(s: Variant) -> bool:
 		for token in s.waiting:
 			if not token is String or not s.get("manifest",{}).has(token): return false
 	if s.has("sources") and not Checks.valid(s.sources): return false
+	if not Call.valid(s) or not Stranger.valid(s): return false
 	if s.has("route") and not preload("res://scripts/campaign/five_day_evacuation_route.gd").valid(s.route): return false
 	for key in ["batch","section","answer","car","destination"]:
 		if not s.get(key) is String or s[key].is_empty(): return false

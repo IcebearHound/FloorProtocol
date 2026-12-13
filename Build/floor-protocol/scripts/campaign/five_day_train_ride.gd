@@ -97,6 +97,9 @@ func pose(p) -> bool:
 	p.rotation.y=yaw; p.avatar.locomotion="seated"; p.avatar.moving=false
 	if p.local:
 		# Head movement remains free while hips and feet stay in the same seat.
+		# Rejoining straight into a seat skips the walking camera's mask
+		# setup. Never put the local third-person arm across the aisle.
+		if p.camera.get_cull_mask_value(3): p.camera.set_cull_mask_value(3,false)
 		p.camera.position=Vector3(0,1.04,0); p.camera.rotation=Vector3(p.pitch,wrapf(p.yaw-yaw,-PI,PI),0); p.arm_motion.conceal(); p.lamp.visible=false
 	return true
 func release(p):

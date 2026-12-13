@@ -645,6 +645,33 @@ func d1_emergency_boards() -> bool:
 	if not await take_out_owned("window_boards"): return false
 	return check(emergency.carrying(c.public,p.peer_id) and int(emergency.last_contact.get("holder",0))==p.peer_id and emergency.bundle.get_child_count()==emergency.COUNT,"ordinary E takes the same six boards and binds them to actual hands")
 
+func station_callback() -> bool:
+	var e=c.five_day.evacuation
+	var f=c.public.five_day
+	var line=e.Call.phase(f,c.public.total_time)
+	var roster=e.state().sources.callback.registry.duplicate(true)
+	if line=="incoming":
+		if not check(c.field_panel.keys[KEY_E].caption=="算他一个" and c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_Q].is_visible_in_tree(),"only count or call back on unverified line"): return false
+		await capture_endpoint("incoming")
+		if "--invite" in OS.get_cmdline_user_args():
+			key(KEY_E); key(KEY_E,false); await step(6)
+			if not check(e.state().line.invited and not c.field_panel.keys[KEY_E].is_visible_in_tree() and e.state().sources.callback.registry==roster,"invitation persists without adding a real passenger"): return false
+			await capture_endpoint("invited")
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+			key(KEY_E); key(KEY_E,false); await step(5)
+			if not check(c.panel.visible and c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_E].is_visible_in_tree(),"hanging up never silently uninvites the stranger"): return false
+	if line in ["incoming","accepted"]:
+		key(KEY_R); key(KEY_R,false)
+		if not check(e.Call.phase(c.public.five_day,c.public.total_time)=="redial","authority commits the callback at button press"): return false
+		if not check(not c.field_panel.keys[KEY_E].is_visible_in_tree() and not c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_Q].is_visible_in_tree(),"no premature confirmation, re-dial or registration at dial tone"): return false
+		await capture_endpoint("dial")
+	for i in 145:
+		if c.field_panel.keys[KEY_E].is_visible_in_tree() or c.field_panel.keys[KEY_Q].is_visible_in_tree(): break
+		await step()
+	if c.field_panel.keys[KEY_Q].is_visible_in_tree():
+		key(KEY_Q); key(KEY_Q,false); await step(5)
+	return check(c.field_panel.keys[KEY_E].is_visible_in_tree() and c.field_panel.keys[KEY_E].caption=="确认人数" and not c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_Q].is_visible_in_tree(),"real callback only opens crew confirmation for the registered party")
+
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.done.has(task_id): return true
 	if c.public.five_day.event=="D3-03" and task_id=="share" and c.five_day.pizza.seated(p.peer_id):
@@ -842,10 +869,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if task_id in ["batch","terminal","medical"]: await capture_endpoint("checkpoint-"+task_id)
 		key(KEY_F); key(KEY_F,false); await step(6)
 		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"F shows just this physical source: "+task_id): return false
-		if task_id=="answer":
-			if not check(c.field_panel.keys[KEY_E].disabled,"callback has not answered at first dial tone"): return false
-			await step(61)
-			if not check(not c.field_panel.keys[KEY_E].disabled,"community answers before comparison becomes available"): return false
+		if task_id=="answer" and not await station_callback(): return false
 		await capture_endpoint("source-"+task_id)
 		if task_id=="train" and OS.get_environment("FLOOR_PROTOCOL_PLATE_CLOSEUP")=="1":
 			await step(195)

@@ -4,7 +4,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 const Items=preload("res://scripts/campaign/physical_items.gd")
 const KEYS=["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic","five_evac_train"]
 const SHOW={"route":"取出检修图","medical":"拿出伤情卡"}
-const ACT={"batch":"核对当班证件","route":"出示检修图","answer":"回拨社区","terminal":"查车次","medical":"递交伤情卡"}
+const ACT={"batch":"核对当班证件","route":"出示检修图","answer":"接起电话","terminal":"查车次","medical":"递交伤情卡"}
 const LENS=["看证件","拿起听筒","看屏幕","看交接灯","看车号"]
 var _owner: WeakRef
 var e:
@@ -21,8 +21,18 @@ var destination: Label3D
 var code: Label3D
 var train_tag: Node3D
 var route_marks=[]
-var arrow: StandardMaterial3D
+var plate_lamps=[]
+var ceiling=[]
 var line: AudioStreamPlayer3D
+var receiver_light: StandardMaterial3D
+var bell_at=-1.
+var handset_phase=""
+const STEMS={
+	"incoming":preload("res://assets/five-day/authored/platform-incoming.wav"),
+	"accepted":preload("res://assets/five-day/authored/platform-accepted.wav"),
+	"redial":preload("res://assets/five-day/authored/platform-redial.wav"),
+	"reply":preload("res://assets/five-day/authored/platform-reply.wav")
+}
 var train_arrow: Label3D
 
 func build(owner,origin: Vector3):
@@ -109,11 +119,12 @@ func build_counter():
 	# drawing a second copy of the transcript on top of them.
 	line=AudioStreamPlayer3D.new(); root.add_child(line)
 	line.position=Vector3(-1.18,1.,-.28); line.unit_size=2.; line.max_distance=7.
-	line.bus="SFX"; line.volume_db=-14.; line.stream=preload("res://assets/five-day/authored/well-call.wav")
+	line.bus="SFX"; line.volume_db=-7.
 	var directory=mount(root,Vector3(-1.2,.827,-.035))
 	directory.rotation.x=-.52
 	plate(directory,Vector3.ZERO,Vector3(.349,.073,.013),INK)
-	print_on(directory,Vector3(0,0,.01),"社区值守  /  回拨",.034,GOLD)
+	print_on(directory,Vector3(.016,0,.01),"社区值守",.036,GOLD)
+	receiver_light=lit(plate(directory,Vector3(-.12,.0,.012),Vector3(.022,.017,.014),WIRE),GOLD)
 	light(root,Vector3(-1.33,1.14,.23),Color("ffd29e"),.055,1.16)
 	light(root,Vector3(1.2,1.02,.208),Color("87efcc"),.044,.91)
 	for side in [-1,1]:
@@ -126,7 +137,7 @@ func build_counter():
 		lit(plate(root,Vector3(-2.+i*.16,.009,2.21),Vector3(.115,.004,.13),GOLD),GOLD).emission_energy_multiplier=.43
 	shots.five_evac_receiver=[desk+Vector3(-.484,1.442,1.23),desk+Vector3(-.478,1.382,-.046),39.]
 	shots.five_evac_medic=[desk+Vector3(.552,1.428,1.33),desk+Vector3(.469,1.329,-.087),40.]
-	shots.five_evac_phone=[desk+Vector3(-1.21,1.322,.277),desk+Vector3(-1.2,.818,-.165),40.]
+	shots.five_evac_phone=[desk+Vector3(-1.285,1.371,.207),desk+Vector3(-1.198,.84,-.223),40.]
 	shots.five_evac_terminal=[desk+Vector3(1.56,1.111,.723),desk+Vector3(1.2,1.053,-.12),25.]
 
 func build_plate():
@@ -149,7 +160,10 @@ func build_plate():
 	destination=print_on(train_tag,Vector3(-.054,1.254,.024),"",.053)
 	plate(train_tag,Vector3(.171,1.309,.024),Vector3(.106,.23,.006),PAPER)
 	code=print_on(train_tag,Vector3(.171,1.308,.031),"",.083,INK)
-	arrow=lit(plate(train_tag,Vector3(0,1.17,.013),Vector3(.37,.016,.013),PAINT),GOLD)
+	plate(train_tag,Vector3(0,1.163,.013),Vector3(.388,.035,.014),INK)
+	for i in 6:
+		var segment=plate(train_tag,Vector3((i-2.5)*.062,1.163,.022),Vector3(.057,.019,.012),CAST)
+		plate_lamps.append(lit(segment,GOLD))
 	light(train_tag,Vector3(.09,1.59,.228),Color("b6ded5"),.165,1.19)
 	var target=e.c.targets.five_evac_train
 	# The closed boarding barrier sits in front of the door mesh; let the
@@ -172,13 +186,42 @@ func build_plate():
 		for side in [-1,1]:
 			plate(body,Vector3(side*.55,.19,0),Vector3(.047,.38,.044),CAST)
 		plate(body,Vector3.ZERO,Vector3(1.41,.047,.194),CAST)
-		lit(plate(body,Vector3(0,-.027,0),Vector3(1.34,.019,.131),PAPER),PAPER)
-		light(body,Vector3(0,-.198,0),Color("c4e3d7"),.78,3.92)
+		var strip=lit(plate(body,Vector3(0,-.027,0),Vector3(1.34,.019,.131),PAPER),PAPER)
+		var bulb=light(body,Vector3(0,-.198,0),Color("c4e3d7"),.78,3.92)
+		ceiling.append({"strip":strip,"bulb":bulb})
+
+func listen(phase: String):
+	if phase==handset_phase: return
+	handset_phase=phase
+	line.stop()
+	if not STEMS.has(phase): return
+	line.stream=STEMS[phase]
+	line.pitch_scale=.88 if phase in ["incoming","accepted"] else 1.
+	line.play()
+
+func telephone(f: Dictionary,t: float):
+	var stage=e.Call.phase(f,t)
+	var held=e.c.modal_key=="five_evac_record" and e.record_key=="five_evac_phone" and e.c.panel.visible
+	var ringing=stage=="incoming" and not held
+	receiver_light.emission=GREEN if stage=="reply" else GOLD
+	receiver_light.emission_energy_multiplier=.08 if stage.is_empty() else 1.2 if not ringing else 1.8+sin(t*8.)
+	if held: return
+	if handset_phase!="":
+		listen("")
+		bell_at=t+5.
+	if not ringing:
+		bell_at=-1.
+		if line.playing: line.stop()
+	elif t>=bell_at and not e.c.paused and is_instance_valid(e.c.game.local_player) and e.c.game.local_player.global_position.distance_to(line.global_position)<6.8:
+		line.stream=preload("res://assets/five-day/authored/supper-ring.wav")
+		line.pitch_scale=1.12; line.play()
+		bell_at=t+6.5
 
 func sync(f: Dictionary,s: Dictionary):
 	if s.get("sources",{}).is_empty(): return
 	var r=s.sources
 	var t=float(e.c.public.total_time)
+	telephone(f,t)
 	for i in route_marks.size():
 		route_marks[i].emission_energy_multiplier=.31+.99*maxf(0.,1.-absf(fmod(t*3.,12.)-i-1.))
 	for key in lamps:
@@ -195,7 +238,17 @@ func sync(f: Dictionary,s: Dictionary):
 	code.text=r.plate.carriage
 	var boarded=s.get("boarded",false)
 	var go=e.Checks.boarding_cleared(f)
-	arrow.emission=GREEN if go else GOLD
+	# The strip is mounted on the same leaf in normal view and under F.
+	# A partial reading belongs to one observer; clearance is shared.
+	var amount=1. if f.done.has("train") or boarded else 0.
+	if amount==0. and f.done.has("terminal") and is_instance_valid(e.c.game.local_player):
+		var token=e.identity(e.c.public,e.c.game.local_player.peer_id)
+		amount=clampf(float(s.observations.get(token,{}).get("train",0.))/3.,0.,1.)
+	for i in plate_lamps.size():
+		var bulb=plate_lamps[i]
+		bulb.emission=GREEN if go else GOLD
+		bulb.emission_energy_multiplier=.09+1.69*clampf(amount*plate_lamps.size()-i,0.,1.)
+	if f.done.has("terminal") and amount==0.: plate_lamps[0].emission_energy_multiplier=.66+sin(t*5.)*.37
 	train_arrow.modulate=GREEN if go else GOLD
 	train_arrow.text="已发车" if boarded else "请 登 车" if go else "核验中    /    "+str(r.plate.carriage)
 	var target=e.c.targets.five_evac_train
@@ -234,15 +287,16 @@ func verb(task: String) -> String:
 func hint(key: String) -> String:
 	if key not in KEYS or not on_site(): return ""
 	var c=e.c
+	if key=="five_evac_phone":
+		if c.public.five_day.done.has("answer"): return "[ F ] 重听回电"
+		match e.Call.phase(c.public.five_day,c.public.total_time):
+			"incoming": return "[ E ] 接起电话"
+			"accepted": return "[ E ] 拿起听筒"
+			"reply","redial": return "[ E ] 听社区回电"
+			_: return ""
 	var action=e.w.interaction.primary(key)
 	var tip="[ F ] "+LENS[KEYS.find(key)]
-	if key=="five_evac_train":
-		if c.public.five_day.done.has("train"): return tip
-		if not c.public.five_day.done.has("terminal"): return "先查站内终端"
-		var s=c.public.five_day.world.evacuation
-		var token=e.identity(c.public,c.game.local_player.peer_id)
-		var amount=clampi(int(float(s.observations.get(token,{}).get("train",0))*2.),0,6)
-		return "核对中  "+"▰".repeat(amount)+"▱".repeat(6-amount)+"   "+tip
+	if key=="five_evac_train": return tip
 	if action.is_empty(): return tip
 	var id=str(action.id)
 	var item=document(id)
@@ -267,6 +321,8 @@ func input(code_value: int) -> bool:
 	var c=e.c
 	var key=c.aim()
 	if key not in KEYS: return false
+	if key=="five_evac_phone":
+		if e.Call.phase(c.public.five_day,c.public.total_time)=="" or (c.public.five_day.done.has("answer") and code_value!=KEY_F): return true
 	if code_value==KEY_F or key=="five_evac_phone":
 		e.record_key=key
 		c.open_panel("five_evac_record")

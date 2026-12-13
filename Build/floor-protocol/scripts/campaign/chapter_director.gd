@@ -736,7 +736,7 @@ func refresh_objective_hud(delta: float=0.0):
 		title.text="东门   /   00:%02d"%ceili(public.five_day.gate_remaining)
 		field_heading.text="他们来了"
 	objective.text=goal_text()+("\n世界已暂停" if paused else "")
-	objective_hud.visible=not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	objective_hud.visible=not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=preload("res://scripts/campaign/five_day_workflow.gd").work_progress(public) if home_story else {}
@@ -2288,7 +2288,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if game.local_player.traversing and not panel.visible:
 		var transfer=public.get("five_day",{}).get("world",{}).get("evacuation",{})
 		if public.stage=="home" and transfer.get("boarded",false) and not transfer.get("arrived",false):
-			prompt.text="等待队友重新连接" if not transfer.get("waiting",[]).is_empty() else ""
+			prompt.text=""
 		else: prompt.text=five_day.underground.lift.hint() if five_day.underground.lift.riders.has(game.local_player.peer_id) else "梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
 	if not panel.visible and actions.talking.is_empty() and not game.local_player.hidden and not game.local_player.downed and game.local_player.inventory.equipped=="powerbank" and game.local_player.inventory.amount("powerbank",game.local_player)>0:
 		prompt.text="手机充电中 · %s%% · 切换物品可收起"%roundi(phone_power.level()) if phone_power.state().get("source","")=="bank" else "手持充电宝 · [ E ] 连接手机充电 · 切换快捷物品可收起"
@@ -2618,6 +2618,10 @@ func _pose(pos: Vector3,yaw: float,pitch: float,flashlight: bool,crouch: bool,hi
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id) or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
 	var p=game.players[id]; var now=Time.get_ticks_msec()/1000.0; var dt=clampf(now-float(pose_times.get(id,now-.1)),.01,.5)
+	# A passenger may turn their head, never translate the moving seat.
+	if p.traversing and five_day.evacuation.ride.active(public) and five_day.evacuation.ride.slot(public,id)>=0:
+		p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
+		return
 	if p.downed or wardrobe.hidden(p) or p.traversing or life_view.sleeping or not furniture.session(p.peer_id).is_empty() or fence_vault.pose(p): return
 	if p.lift_riding:
 		elevator.accept_motion(p,pos,dt)

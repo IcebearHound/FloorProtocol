@@ -447,6 +447,8 @@ func solve(side: String,target: Vector3):
 
 func _process_modification():
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
+	if player.traversing and actor.locomotion=="seated":
+		current_item=""; carrying=false; sync_items(); return
 	if (is_instance_valid(hatch_contact) and hatch_contact.at_cover()) or actor.get_meta("sleep_pose",false) or (is_instance_valid(player.game.campaign) and player.game.campaign.active and (player.game.campaign.five_day.pizza.seated(player.peer_id) or not player.game.campaign.five_day.camp.operating(player.peer_id).is_empty())):
 		current_item=""; carrying=false; sync_items(); return
 	if is_instance_valid(player.game.campaign) and player.game.campaign.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(player.game.campaign.public,player.peer_id):

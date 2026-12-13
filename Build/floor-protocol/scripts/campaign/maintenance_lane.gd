@@ -310,6 +310,10 @@ func sync(f: Dictionary,s: Dictionary):
 	for row in path_lights:
 		var lit_up=passed and (s.route.get("support","")==token or fmod(now*3.,7.)-row[1]<1. and fmod(now*3.,7.)>=row[1])
 		row[0].emission_energy_multiplier=1.65 if lit_up else .32
+	if f.event=="E-02" and s.get("boarded",false):
+		back_lamp.light_energy=0.
+		gate_lamp.light_energy=.19
+		return
 	var ghost=e.route.phantom
 	var locked=active and s.route.gate_secured and not passed
 	var seen=0.

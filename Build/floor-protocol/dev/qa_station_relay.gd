@@ -1,0 +1,115 @@
+extends "res://dev/qa_bedside_relay.gd"
+## Two real games from the saved desk. Rehouse to declared mark positions to
+## isolate the phone, shared credentials, transport and reconnect (not walking).
+var e
+
+func expected_event(): return "E-02"
+
+func s() -> Dictionary:
+	return c.public.five_day.world.evacuation
+
+func mark_player(id: int,at: Vector3):
+	c.rehouse_player(id,at)
+	c.public=c.model.public_view()
+	c.sync_state()
+
+func report(label):
+	print("PLATFORM ",label," aim=",c.aim()," at=",p.position-c.ORIGIN," prompt=",c.prompt.text," notice=",c.notice.text)
+
+func stage_task(id: String,station: String,target: String) -> bool:
+	mark_player(1,c.five_day.approach(station))
+	await step(22)
+	if not await focus_on(target): return false
+	if id=="medical" and p.inventory.equipped!="medical_record":
+		await take()
+		if not await wait_for(func(): return not p.inventory.busy(p),"take out medical record",4.): return false
+	if id!="train": await take()
+	return await wait_for(func(): return c.public.five_day.done.has(id),"real action "+id,8.)
+
+func phone_test() -> bool:
+	if host:
+		var at=c.five_day.approach("station_phone")
+		mark_player(1,at+Vector3(.52,0,.12))
+		mark_player(c.ready_peers.keys()[0],at+Vector3(-.52,0,.12))
+		write("position")
+	elif not await wait_for(func():return marked("position"),"declared phone positions"): return false
+	await step(42)
+	if not await focus_on("five_evac_phone"): return false
+	await take()
+	if not check(c.modal_key=="five_evac_record" and c.field_panel.keys[KEY_R].is_visible_in_tree(),"incoming visible to both"): return false
+	if not await join_at("lift"): return false
+	if not host: await take()
+	if not await wait_for(func(): return s().get("line",{}).get("invited",false),"guest's invitation arrives on shared circuit",5.): return false
+	if not check(s().live.size()==2 and not s().boarded,"two people, no third identity"): return false
+	await shot("invited")
+	if not await join_at("invite"): return false
+	if host: await take(KEY_R)
+	if not await wait_for(func(): return e.Call.phase(c.public.five_day,c.public.total_time)=="reply","community answers both sets",6.): return false
+	await step(10)
+	var buttons=c.field_panel.keys
+	if not check(not buttons[KEY_E].is_visible_in_tree() and buttons[KEY_Q].is_visible_in_tree()!=host,"only missing guest gets registration, no early confirmation"): return false
+	await shot("pending")
+	if not await join_at("missing"): return false
+	if not host: await take(KEY_Q)
+	if not await wait_for(func(): return c.field_panel.keys[KEY_E].is_visible_in_tree(),"guest's own registration unlocks confirmation",6.): return false
+	if not check(s().sources.callback.registry.size()==2 and s().line.invited,"stranger stays out of the verified roster"): return false
+	if not await join_at("registered"): return false
+	if not host: await take()
+	if not await wait_for(func():return c.public.five_day.done.has("answer"),"guest confirms both people",5.): return false
+	if c.panel.visible: await take(KEY_ESCAPE)
+	return await join_at("line-clear")
+
+func play_scene():
+	p=game.local_player; game.pointer.engaged=true; e=c.five_day.evacuation
+	await step(36)
+	if not await join_at("spawn") or not await phone_test(): return
+	if host:
+		if not await stage_task("terminal","station_terminal","five_evac_terminal"): return
+		if not await stage_task("medical","station_medic","five_evac_medic"): return
+		if not await stage_task("train","train_door","five_evac_train"): return
+		await step(65)
+		var car=c.ORIGIN+Vector3(e.entry.x,e.entry.y,e.interior.get_center().z)
+		mark_player(c.ready_peers.keys()[0],car+Vector3(-.75,.04,0))
+		mark_player(1,car+Vector3(.42,.04,0))
+	if not await wait_for(func():return e.ride.active(c.public),"party boards automatically",50.): return
+	if not check(s().manifest.size()==2 and s().seats.size()==2 and s().line.invited,"actual pair assigned two seats, no extra seat"): return
+	var index=e.ride.slot(c.public,p.peer_id)
+	if not await wait_for(func():return is_instance_valid(e.stranger) and e.route.phantom.visible,"both see the extra passenger",20.): return
+	await shot("before")
+	if not await join_at("ghost"): return
+	if host:
+		if not await wait_for(func():return s().waiting.size()==1,"disconnect freezes vehicle",7.): return
+		var at=s().ride_seconds
+		var near=s().watch.near
+		await step(45); await shot("waiting")
+		if not check(is_equal_approx(s().ride_seconds,at) and is_equal_approx(s().watch.near,near) and c.model.valid(c.model.data),"absence also freezes the approaching stranger"): return
+		if not await wait_for(func():return c.ready_peers.size()==1 and s().waiting.is_empty(),"same guest returns to the moving train",170.): return
+	else:
+		game.return_menu()
+		await game.campaign_loading.drain_requests()
+		await step(90)
+		game.join_game("127.0.0.1:"+str(port))
+		if not await wait_for(ready,"rejoin train via lobby",155.): return
+		p=game.local_player; game.pointer.engaged=true; e=c.five_day.evacuation
+		await step(18)
+	if not check(e.ride.slot(c.public,p.peer_id)==index and s().manifest.size()==2 and p.traversing and s().watch.gone<0.,"reconnected party keeps the same two seats and live stranger"): return
+	if not check(not p.camera.get_cull_mask_value(3) and not p.arm_motion.overlay.visible and p.equipment.current_item.is_empty(),"seated view excludes local limbs and equipment even after reconnect"): return
+	if not await join_at("back"): return
+	if not host:
+		for i in 90:
+			if s().watch.gone>=0.: break
+			var face=c.ORIGIN+e.Stranger.feet(e,s())+Vector3.UP*1.56
+			var sight=(face-p.camera.global_position).normalized()
+			p.apply_mouse_look(Vector2(wrapf(p.yaw-atan2(-sight.x,-sight.z),-PI,PI),p.pitch-asin(sight.y))/game.sensitivity)
+			await step(2)
+			if i==20: await shot("watch")
+	if not await wait_for(func():return s().watch.gone>=0. and not e.route.phantom.visible,"guest's mouse alone clears the aisle on both machines",7.): return
+	await shot("clear")
+	if not await wait_for(func():return c.public.stage=="intake" and not p.traversing,"both clients recover controls on arrival",55.): return
+	check(s().arrived and s().manifest.size()==2 and s().watch.gone>=0.,"arrival preserves the real passenger count and outcome")
+	# The first stage update already drives input, before any new peer
+	# motion or a second action can refresh it.
+	var rows=c.public.get("safe07",{}).get("live",{})
+	if not check(rows.size()==2 and rows.has(str(p.peer_id)) and rows.values()[0].bed!=rows.values()[1].bed,"first reception packet includes both bed assignments"): return
+	if not check("[ E ]" in c.actions.context_hints("register") and not c.safe07.live_row(p.peer_id).register,"the personal registration prompt is available on arrival"): return
+	await join_at("end")

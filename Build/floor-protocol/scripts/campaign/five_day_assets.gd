@@ -12,7 +12,7 @@ const DEFINITIONS={
 	"bandage_patient_animation":{"scene":"res://assets/five-day/authored/bandage_patient_animation.tscn","source":"Original rig-relative steady patient clip; actor_motion revision 8"},
 	"bandage_helper_animation":{"scene":"res://assets/five-day/authored/bandage_helper_animation.tscn","source":"Original rig-relative caregiver winding clip; actor_motion revision 8"},
 	"injured_guard_animation":{"scene":"res://assets/five-day/authored/injured_guard_animation.tscn","source":"Original rig-relative protected forearm idle; actor_motion revision 8"},
-	"evac_callback_phone":{"library":"office/desk_phone_with_cable","source":"assets/library/manifest.json; original maintenance verification booth independent callback phone"},
+	"evac_callback_phone":{"scene":"res://assets/five-day/authored/platform_phone.scn","source":"Original station extension, keypad, bakelite handset and coiled lead; dev/build_platform_phone.gd"},
 	"evac_receiver_desk":{"library":"office/desk2_weathered","source":"assets/library/manifest.json; fitted for the original v6 platform verification booth"},
 	"evac_water_step":{"audio":"res://assets/five-day/evac-water-step.ogg","source":"Library/RESOURCE_FILES.csv: JDSherbert Footstep Foley SFX Pack FREE / Mono ogg / Footstep (Water - 1).ogg"},
 	"evac_wrong_branch_voice":{"audio":"res://assets/five-day/authored/wrong-branch.wav","source":"Original exact-script Mandarin synthesis / original procedural foley; speech-plan.json, dev/build_five_day_audio.py, dev/build_five_day_speech.ps1"},

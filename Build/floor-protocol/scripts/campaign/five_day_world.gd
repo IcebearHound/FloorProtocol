@@ -371,7 +371,7 @@ func panel(key: String) -> bool:
 func hint(key: String) -> String:
 	if is_instance_valid(evacuation.transfer):
 		var tip=evacuation.transfer.hint(key)
-		if not tip.is_empty(): return tip
+		if not tip.is_empty() or key=="five_evac_phone": return tip
 	return _interaction_hint(key)
 
 # Only the kitchen wall socket has this custody-aware preflight.
@@ -768,7 +768,8 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_evac_gate": evacuation.request(id,value); return
 	if action=="five_evac_route": evacuation.route.request(id,value); return
 	if action=="five_evac_observe": evacuation.observation.request(id,value); return
-	if action=="five_evac_register": evacuation.register(id); return
+	if action=="five_evac_register": evacuation.Call.request(evacuation,id,"register"); return
+	if action=="five_evac_line" and station=="station_phone": evacuation.Call.request(evacuation,id,value); return
 	if action=="five_siege": siege.request(id,value); return
 	if action=="five_archive": underground.request(id,value); return
 	if action=="five_well_lift": underground.lift.request(id,value); return
@@ -1064,9 +1065,18 @@ func commit():
 	# Failure suspends subsequent fixed ticks. The final reliable packet
 	# must include the failure flag; the motion stream may never run again.
 	if c.model.data.five_day.failed: c.failure=true
-	c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
+	c.public=c.model.public_view()
+	# Reception allocates the live roster and beds in setup(). The first
+	# reliable arrival packet must include them and the landing poses;
+	# movement updates don't carry reception state.
+	var arrival=c.public.stage=="intake"
+	if arrival:
+		c.update_stage()
+		c.remember_members()
+	c.model.save_game()
+	c.sync_state()
 	if c.model.data.five_day.failed: c.open_panel("failure")
-	c.update_stage()
+	if not arrival: c.update_stage()
 
 func initialize_event():
 	phone_intro.w=self; phone_intro.migrate()

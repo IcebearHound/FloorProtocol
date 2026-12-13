@@ -39,6 +39,11 @@ func tick():
 	# The actor's physical attack supersedes her earlier spoken invitation.
 	# Keep the phone call, other speakers, and the original transcript intact.
 	var f: Dictionary=c.public.get("five_day",{})
+	# Don't tell someone to examine a badge after they've already shown
+	# the diagram and moved to the landline. Keep the full exchange on file.
+	if f.get("event","")=="E-02" and f.done.has("route"):
+		if not pending.is_empty(): pending=pending.filter(func(row): return row.get("station","")!="evac_staff")
+		if current.get("station","")=="evac_staff": interrupt_presentation()
 	var pursuing=f.get("world",{}).get("actors",{}).get("aunt",{}).get("chasing",false)
 	if f.get("event","")=="D1-02" and (pursuing or f.get("world",{}).get("invitation",{}).get("contact_phase","") in ["holding","released"]):
 		if not pending.is_empty(): pending=pending.filter(func(row):return not entrance_invitation(row))

@@ -503,12 +503,13 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 	# Read those pages first so the sensor can reuse the resident objects.
 	var defer_heat=thermal and assemble_neighborhood and path==SCENES[0] and not startup_package_path.is_empty()
 	if thermal and not defer_heat: paths.append(thermal_cache.path())
-	if path==SCENES[0]:
-		# On 4.9.dev f2547cfee, resolving this #include from a worker leaks
-		# one RefCounted per cold load. Keep only the include on the main
-		# thread; both the paged and the fallback map still stream normally.
+	if path==SCENES[0] or thermal:
+		# The two-map thermal bundle references street foliage even when
+		# resuming in intake. 4.9.dev f2547cfee leaks one RefCounted when
+		# a worker first resolves the include. Stream the meshes as usual.
 		const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
 		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
+	if path==SCENES[0]:
 		var prepared=load("res://scripts/campaign/offline_preparation.gd").path()
 		if startup_package_path.is_empty() and ResourceLoader.exists(prepared): paths.append(prepared)
 		# The paged shell already contains the gate shapes, fitted cabinets,
