@@ -1,19 +1,16 @@
 extends Node3D
 ## Shared handset geometry, plus a scannable, unshaded screen in the world.
-const BODY_SCALE=.028
+const Device=preload("res://scripts/campaign/phone_device.gd")
+const BODY_SCALE=Device.BODY_SCALE
 const FRONT_LENS=Vector3(.48,3.54,.32)*BODY_SCALE
 var social
 var player
 var screen: MeshInstance3D
 var material: StandardMaterial3D
-var last_code="uninitialized"
 func _ready():
 	name="HeldPhone"
-	var body=Node3D.new(); body.scale=Vector3.ONE*BODY_SCALE; add_child(body)
-	preload("res://scripts/campaign/phone_device.gd").build_handset(body)
-	screen=MeshInstance3D.new(); screen.name="QRCodeDisplay"
-	var quad=QuadMesh.new(); quad.size=Vector2(.118,.118); screen.mesh=quad; screen.position=Vector3(0,.025,.0085); add_child(screen)
-	material=StandardMaterial3D.new(); material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST; screen.material_override=material
+	screen=Device.build_portable(self,"QRCodeDisplay")
+	material=screen.material_override
 	if player.local: social.c.mesh_layers(self,4)
 	if is_instance_valid(player.equipment): player.equipment.items["phone"]=self
 	hide()
@@ -35,8 +32,7 @@ func _process(_delta):
 		if player.local and social.c.panel.visible and social.c.modal_key=="handbook" and not social.c.handbook.phone.camera_app.live: visible=false
 	if not visible: return
 	var code=social.payload(player.peer_id) if not str(v.get("kind","")).is_empty() else ""
-	if code!=last_code:
-		last_code=code; material.albedo_texture=social.QR.texture(code) if not code.is_empty() else null; material.albedo_color=Color.WHITE if not code.is_empty() else Color("16383a")
+	Device.sync_portable(screen,social.c,player.peer_id,code)
 	if not is_instance_valid(player.equipment) or not player.equipment.chains.has("right"):
 		global_transform=player.global_transform*Transform3D(Basis(Vector3.UP,0 if code.is_empty() else PI),Vector3(.26,1.4,-.40))
 func _exit_tree():

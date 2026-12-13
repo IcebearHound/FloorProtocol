@@ -3,14 +3,19 @@ const Portrait=preload("res://scripts/campaign/person_portrait.gd")
 const Phone=preload("res://scripts/campaign/phone_device.gd")
 func _initialize(): call_deferred("run")
 func run():
-	if DisplayServer.get_name()=="headless": push_error("Portrait baking requires GPU rendering"); quit(1); return
-	root.unfocusable=true; root.position=Vector2i(-32000,-32000); root.mode=Window.MODE_WINDOWED
+	var handset_only="--handset-only" in OS.get_cmdline_user_args()
+	if not handset_only and DisplayServer.get_name()=="headless": push_error("Portrait baking requires GPU rendering"); quit(1); return
+	if not handset_only:
+		root.unfocusable=true; root.position=Vector2i(-32000,-32000); root.mode=Window.MODE_WINDOWED
 	DirAccess.make_dir_recursive_absolute("res://assets/prepared")
 	var handset=Node3D.new(); handset.name="HandsetBody"; Phone.generate_handset(handset)
 	preload("res://scripts/campaign/offline_preparation.gd").own(handset,handset)
 	var packed=PackedScene.new(); assert(packed.pack(handset)==OK)
 	if ResourceSaver.save(packed,Phone.HANDSET,ResourceSaver.FLAG_COMPRESS)!=OK: quit(1); return
 	handset.free()
+	if handset_only:
+		print("PREPARED_HANDSET ",Phone.HANDSET)
+		quit(0); return
 	var data=preload("res://scripts/campaign/offline_preparation_data.gd").new()
 	var skins=preload("res://scripts/campaign/residential_cast.gd").SKINS.duplicate()
 	skins.append_array(["cast/psx/Character_08","cast/psx/Character_17_Police","cast/psx/Character_25_Doctor","cast/psx/Character_18_Police"])

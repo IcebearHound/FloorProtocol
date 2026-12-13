@@ -16,11 +16,16 @@ var viewport: SubViewport
 var handset: Node3D
 var rest=Vector2.ZERO
 
+func _draw():
+	var shade=StyleBoxFlat.new(); shade.bg_color=Color("000000bb")
+	shade.set_corner_radius_all(59); shade.shadow_size=30; shade.shadow_color=Color("00000096")
+	draw_style_box(shade,Rect2(37,32,506,824))
+
 func setup(owner_phone):
 	phone=owner_phone; panel=phone.c.panel; name="PhysicalPhone"
 	mouse_filter=Control.MOUSE_FILTER_IGNORE; size=SIZE; pivot_offset=SIZE*.5
 	var render=SubViewportContainer.new(); render.mouse_filter=Control.MOUSE_FILTER_IGNORE; render.size=SIZE; add_child(render)
-	viewport=SubViewport.new(); viewport.size=Vector2i(SIZE); viewport.own_world_3d=true; viewport.transparent_bg=true; viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; render.add_child(viewport)
+	viewport=SubViewport.new(); viewport.size=Vector2i(SIZE); viewport.msaa_3d=Viewport.MSAA_2X; viewport.own_world_3d=true; viewport.transparent_bg=true; viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; render.add_child(viewport)
 	handset=Node3D.new(); handset.name="HandsetBody"; viewport.add_child(handset)
 	build_handset(handset)
 	var camera=Camera3D.new(); camera.projection=Camera3D.PROJECTION_ORTHOGONAL; camera.size=8.8; camera.position=Vector3(0,0,12); viewport.add_child(camera)
@@ -36,7 +41,9 @@ func setup(owner_phone):
 	island=preload("res://scripts/campaign/phone_island.gd").new(); island.phone=phone; island.position=Vector2(192,68); island.z_index=3; add_child(island)
 	var time_font=SystemFont.new(); time_font.font_names=PackedStringArray(["Arial"]); time_font.font_weight=600; clock_label.add_theme_font_override("font",time_font)
 	clock_label.add_theme_font_size_override("font_size",18); clock_label.add_theme_color_override("font_color",Color("e8f4ff")); clock_label.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	var home=Button.new(); home.name="PhoneHomeGesture"; home.position=Vector2(215,790); home.size=Vector2(150,32); home.text="━━━━"; home.flat=true; home.tooltip_text="返回主屏幕"; home.pressed.connect(func(): phone.open("home")); add_child(home)
+	var home=Button.new(); home.name="PhoneHomeGesture"; home.position=Vector2(215,790); home.size=Vector2(150,32); home.flat=true; home.tooltip_text="返回主屏幕"; home.pressed.connect(func(): phone.open("home")); add_child(home)
+	var gesture=StyleBoxFlat.new(); gesture.bg_color=Color("e1e3e6"); gesture.set_corner_radius_all(3)
+	home.draw.connect(func():home.draw_style_box(gesture,Rect2(9,15,132,5)))
 	var power=Button.new(); power.position=Vector2(548,200); power.size=Vector2(25,90); power.flat=true; power.tooltip_text="收起手机 · Tab / Esc"; power.pressed.connect(phone.c.close_panel); add_child(power)
 	hide()
 
@@ -68,21 +75,66 @@ static func build_handset(parent: Node3D):
 	generate_handset(parent)
 
 static func generate_handset(parent: Node3D):
-	var metal=material(Color("526273"),.85); metal.cull_mode=BaseMaterial3D.CULL_DISABLED
-	var black=material(Color("080c13")); black.cull_mode=BaseMaterial3D.CULL_DISABLED
-	var glass=material(Color("111b2b")); glass.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; glass.cull_mode=BaseMaterial3D.CULL_DISABLED
-	rounded(parent,Vector3(5.18,8.34,.26),.46,Vector3.ZERO,metal)
-	rounded(parent,Vector3(5.08,8.23,.12),.42,Vector3(0,0,.17),black)
-	rounded(parent,Vector3(4.84,7.90,.02),.32,Vector3(0,0,.245),glass)
-	rounded(parent,Vector3(1.32,.36,.035),.18,Vector3(0,3.54,.29),black)
-	var lens=MeshInstance3D.new(); var sphere=SphereMesh.new(); sphere.radius=.055; sphere.height=.11; lens.mesh=sphere; lens.material_override=material(Color("326584"),.6); lens.position=Vector3(.48,3.54,.32); parent.add_child(lens)
-	block(parent,Vector3(2.62,1.93,0),Vector3(.075,.76,.13),metal)
-	for y in [2.12,1.12]: block(parent,Vector3(-2.62,y,0),Vector3(.075,.64,.13),metal)
-	# Rear camera island remains real geometry when the handset tilts during pickup.
-	block(parent,Vector3(-1.55,2.9,-.18),Vector3(1.25,1.45,.15),black)
+	preload("res://scripts/campaign/handset_mesh.gd").new().build(parent)
+
+enum Display { SLEEP, STANDBY, CODE, CHARGE, WORK_ORDER, CALL, HOME }
+const BODY_SCALE=.028
+
+static func set_display(body: Node3D,mode: int,level: float=0.):
+	var pixels=body.get_node("HandsetOLED") as MeshInstance3D
+	var surface=pixels.material_override as ShaderMaterial
+	surface.set_shader_parameter("mode",mode)
+	surface.set_shader_parameter("charge",clampf(level*.01,0.,1.))
+
+static func build_portable(holder: Node3D,code_name: String) -> MeshInstance3D:
+	var body=Node3D.new(); body.name="PhoneShell"
+	body.scale=Vector3.ONE*BODY_SCALE; holder.add_child(body)
+	build_handset(body)
+	var clock=Label3D.new(); clock.name="StandbyClock"
+	clock.font=preload("res://scripts/registry_skin.gd").INDEX
+	clock.font_size=120; clock.outline_size=0; clock.pixel_size=.0081
+	clock.position=Vector3(0,2.28,.264)
+	clock.double_sided=false; clock.modulate=Color("fff5e9")
+	body.add_child(clock)
+	# Keep the scanner's optical bounds. No QR means no extra square of
+	# geometry in front of the actual lock screen.
+	var code=MeshInstance3D.new(); code.name=code_name
+	var quad=QuadMesh.new(); quad.size=Vector2(.118,.118)
+	code.mesh=quad; code.position=Vector3(0,.025,.0085)
+	var ink=StandardMaterial3D.new()
+	ink.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	code.material_override=ink; code.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	code.hide(); holder.add_child(code)
+	return code
+
+static func sync_portable(code: MeshInstance3D,chapter,id: int,payload: String):
+	var body=code.get_parent().get_node("PhoneShell")
+	var clock=body.get_node("StandbyClock") as Label3D
+	var level=roundi(chapter.phone_power.level_for(id))
+	var mode=Display.CODE if not payload.is_empty() else (Display.STANDBY if level>0 else Display.SLEEP)
+	if mode==Display.STANDBY:
+		var now=chapter.handbook.phone.time_text()
+		if clock.text!=now: clock.text=now
+	if code.get_meta("payload","")!=payload:
+		code.set_meta("payload",payload)
+		code.material_override.albedo_texture=chapter.social.QR.texture(payload) if not payload.is_empty() else null
+		code.visible=not payload.is_empty()
+	if body.get_meta("mode",-1)!=mode or body.get_meta("battery",-1)!=level:
+		body.set_meta("mode",mode); body.set_meta("battery",level)
+		clock.visible=mode==Display.STANDBY
+		set_display(body,mode,level)
 
 func present(animate: bool):
 	if motion: motion.kill()
+	var home=phone.c.handbook.page=="home" and phone.c.phone_power.level()>0
+	set_display(handset,Display.HOME if home else Display.SLEEP)
+	var background=screen_background.get_theme_stylebox("panel")
+	background.bg_color=Color(0,0,0,.08) if home else preload("res://scripts/campaign/phone_glass_theme.gd").BACKGROUND
+	if home:
+		var clear=panel.get_theme_stylebox("panel").duplicate()
+		clear.bg_color=Color.TRANSPARENT
+		panel.add_theme_stylebox_override("panel",clear)
 	raised=true; show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if animate else SubViewport.UPDATE_ONCE
 	var available=get_parent().size; var factor=minf(1.0,minf((available.y-12)/SIZE.y,(available.x-20)/SIZE.x))
 	scale=Vector2.ONE*factor; rest=Vector2((available.x-SIZE.x*factor)*.5,(available.y-SIZE.y*factor)*.5)

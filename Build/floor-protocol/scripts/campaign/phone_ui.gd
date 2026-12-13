@@ -445,12 +445,13 @@ func home():
 		c.five_day.phone_intro.shortcut(self,c.panel_body,true)
 		c.five_day.phone.contact(self)
 	var count=c.services.notifications.unread()
-	var icon_surface=StyleBoxEmpty.new(); icon_surface.set_content_margin_all(10)
+	var icon_surface=StyleBoxEmpty.new(); icon_surface.set_content_margin_all(7)
+	icon_surface.content_margin_left=2; icon_surface.content_margin_right=2
 	var grid=GridContainer.new(); grid.columns=4; grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",14); c.panel_body.add_child(grid)
 	for app in APPS:
 		if app[0]=="debug" and not c.developer_tools.available(): continue
 		var caption=app_title(app[0]) if app[0] in ["tasks","terminal"] else str(app[1])
-		var b=button(caption,open.bind(app[0]),88); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y=92; b.icon=app_icons[app[0]]; b.expand_icon=true; b.add_theme_constant_override("icon_max_width",44); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; b.add_theme_font_size_override("font_size",14); b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; grid.add_child(b)
+		var b=button(caption,open.bind(app[0]),88); b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.custom_minimum_size.y=92; b.icon=app_icons[app[0]]; b.autowrap_mode=TextServer.AUTOWRAP_OFF; b.expand_icon=true; b.add_theme_constant_override("icon_max_width",51); b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER; b.vertical_icon_alignment=VERTICAL_ALIGNMENT_TOP; b.add_theme_font_size_override("font_size",16); b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; grid.add_child(b)
 		if app[0]=="notifications" and count>0:
 			var unread=Label.new(); b.add_child(unread)
 			unread.text="99+" if count>99 else str(count)
@@ -463,6 +464,8 @@ func home():
 			unread.add_theme_stylebox_override("normal",badge)
 			b.accessibility_description="%d 条未读"%count
 		b.flat=true
+		b.add_theme_color_override("font_color",Color.WHITE)
+		b.add_theme_color_override("font_outline_color",Color("0d1323bd")); b.add_theme_constant_override("outline_size",3)
 		for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]: b.add_theme_stylebox_override(state,icon_surface)
 		b.add_theme_color_override("font_hover_color",apps.ACCENT); b.add_theme_color_override("font_focus_color",apps.ACCENT)
 	if c.five_day.enabled(): apps.line_page.shortcut(apps)

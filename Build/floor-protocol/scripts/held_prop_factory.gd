@@ -59,10 +59,7 @@ static func create(key: String,library) -> Node3D:
 		var bounds=library.bounds(model); var factor=(.24 if key=="strap" else .26 if key=="portable_power" else .32)/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
 		model.scale*=factor; model.position=-bounds.get_center()*factor; return holder
 	if key=="phone":
-		var body=Node3D.new(); body.scale=Vector3.ONE*.028; holder.add_child(body)
-		preload("res://scripts/campaign/phone_device.gd").build_handset(body)
-		var screen=MeshInstance3D.new(); screen.name="PhoneItemScreen"; var quad=QuadMesh.new(); quad.size=Vector2(.118,.118); screen.mesh=quad; screen.position=Vector3(0,.025,.0085)
-		var mat=StandardMaterial3D.new(); mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; mat.albedo_color=Color("191c22"); mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST; screen.material_override=mat; holder.add_child(screen)
+		preload("res://scripts/campaign/phone_device.gd").build_portable(holder,"PhoneItemScreen")
 		return holder
 	if MODELS.has(key):
 		var model=library.instantiate(MODELS[key]); holder.add_child(model)

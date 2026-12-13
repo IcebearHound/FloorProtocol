@@ -192,12 +192,14 @@ func repair_display():
 	if not is_instance_valid(actor): return
 	if showing and not is_instance_valid(repair_phone):
 		repair_phone=Node3D.new(); repair_phone.name="RepairWorkOrderPhone"; actor.add_child(repair_phone)
-		var body=Node3D.new(); body.scale=Vector3.ONE*.028; repair_phone.add_child(body)
-		preload("res://scripts/campaign/phone_device.gd").build_handset(body)
-		var screen=MeshInstance3D.new(); screen.name="RepairWorkOrderScreen"; repair_phone.add_child(screen)
-		var quad=QuadMesh.new(); quad.size=Vector2(.132,.202); screen.mesh=quad; screen.position=Vector3(0,0,.008)
-		var material=StandardMaterial3D.new(); material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; material.albedo_color=Color("e8f0e9"); screen.material_override=material
-		repair_label=Label3D.new(); repair_label.name="RepairWorkOrderNumber"; repair_label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); repair_label.font_size=48; repair_label.pixel_size=.00055; repair_label.modulate=Color("182722"); repair_label.outline_size=0; repair_label.double_sided=false; repair_label.position=Vector3(0,0,.009); repair_phone.add_child(repair_label)
+		var device=preload("res://scripts/campaign/phone_device.gd")
+		var body=Node3D.new(); body.scale=Vector3.ONE*device.BODY_SCALE; repair_phone.add_child(body)
+		device.build_handset(body); device.set_display(body,device.Display.WORK_ORDER)
+		var provider=Label3D.new(); provider.name="ServiceHeader"; provider.font=preload("res://scripts/registry_skin.gd").BODY
+		provider.text="上门服务"; provider.font_size=48; provider.pixel_size=.008
+		provider.position=Vector3(.22,2.46,.27); provider.outline_size=0; provider.double_sided=false
+		body.add_child(provider)
+		repair_label=Label3D.new(); repair_label.name="RepairWorkOrderNumber"; repair_label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); repair_label.font_size=48; repair_label.pixel_size=.00052; repair_label.modulate=Color("182722"); repair_label.outline_size=0; repair_label.double_sided=false; repair_label.position=Vector3(0,-.018,.009); repair_phone.add_child(repair_label)
 		repair_grip=preload("res://scripts/campaign/repair_phone_grip.gd").new()
 		repair_grip.configure(actor.avatar,repair_phone)
 	if not is_instance_valid(repair_phone): return

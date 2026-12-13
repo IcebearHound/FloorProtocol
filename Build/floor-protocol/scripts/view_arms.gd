@@ -192,8 +192,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if key=="phone":
 			var code=chapter.social.payload(player.peer_id) if is_instance_valid(chapter) and chapter.social.views.get(player.peer_id,{}).get("kind","")!="" else ""
 			var screen=model.get_node("PhoneItemScreen") as MeshInstance3D
-			if model.get_meta("code","")!=code:
-				model.set_meta("code",code); screen.material_override.albedo_texture=chapter.social.QR.texture(code) if not code.is_empty() else null; screen.material_override.albedo_color=Color.WHITE if not code.is_empty() else Color("191c22")
+			if model.visible and is_instance_valid(chapter) and chapter.enabled:
+				preload("res://scripts/campaign/phone_device.gd").sync_portable(screen,chapter,player.peer_id,code)
 			var sharing=is_instance_valid(chapter) and chapter.handbook.phone.juxin.world_show and not code.is_empty()
 			var line=chapter.dialogue_audio.current if is_instance_valid(chapter) and chapter.active else {}
 			var at_ear=not sharing and line.get("station","")=="phone" and int(line.get("actor",0))==player.peer_id and (line.get("voice_source","")=="phone" or line.has("community_call"))
@@ -201,10 +201,10 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var lift=smoothstep(0.,1.,receiver_lift)
 			var angle=Vector3(-.10,PI-.12 if sharing else -.12,.06)+Vector3(.14,-1.1,-.18)*lift
 			var pos=Vector3(.23,-.14 if sharing else -.20,-.58 if sharing else -.53)+Vector3(.25,.24,.30)*lift
-			# At rest the unlit glass belongs at the edge of the frame.
+			# At rest the standby clock belongs at the edge of the frame.
 			# Showing a code and lifting a call retain their full poses.
 			if not sharing:
-				pos+=Vector3(.029,-.123,0)*(1.-lift)
+				pos+=Vector3(.002,-.076,0)*(1.-lift)
 				angle.x-=.21*(1.-lift)
 			model.transform=Transform3D(Basis.from_euler(angle),pos+shift+lower)
 			model.visible=model.visible and not (is_instance_valid(chapter) and chapter.panel.visible and chapter.modal_key=="handbook")

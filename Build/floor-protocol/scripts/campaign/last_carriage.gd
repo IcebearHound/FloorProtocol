@@ -189,15 +189,15 @@ func build_seam():
 	note.font=NAME_FONT
 
 func build_phone():
-	plate(prop,Vector3.ZERO,Vector3(.325,.596,.039),INK)
-	var screen=plate(prop,Vector3(0,0,.021),Vector3(.296,.551,.003),Color("10222a"))
-	lit(screen,Color("123c3d"))
-	plate(prop,Vector3(0,.247,.025),Vector3(.087,.012,.005),INK)
-	print_on(prop,Vector3(0,.114,.026),"一〇一" if kind=="office" else "本机号码",.055)
-	other=mount(prop,Vector3(0,-.116,.026))
+	var device=preload("res://scripts/campaign/phone_device.gd")
+	var body=mount(prop,Vector3.ZERO); body.scale=Vector3(.063,.075,.075)
+	device.build_handset(body); device.set_display(body,device.Display.CALL)
+	print_on(prop,Vector3(0,.123,.023),"一〇一" if kind=="office" else "本机号码",.054)
+	other=mount(prop,Vector3(0,-.123,.023))
 	for i in 20:
-		plate(other,Vector3(-.114+i*.012,.0,0),Vector3(.006,.01+.087*absf(sin(i*7.2)*cos(i*3.)),.002),GREEN)
-	wake=print_on(prop,Vector3(0,.031,.026),"来电",.031,GREEN)
+		var bar=plate(other,Vector3(-.114+i*.012,.0,0),Vector3(.006,.01+.087*absf(sin(i*7.2)*cos(i*3.)),.002),PAPER)
+		lit(bar,Color("ea9c73"))
+	wake=print_on(prop,Vector3(0,.05,.023),"来电",.032,Color("ffcc99"))
 
 func build_name():
 	wake=print_on(prop,Vector3.ZERO,"夏禾",.45,Color("c2ddd8"))

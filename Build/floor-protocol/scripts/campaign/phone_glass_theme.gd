@@ -26,13 +26,20 @@ static var textures={}
 static var styles={}
 static var themes={}
 
+const TILES={
+	"juxin":"34866f","camera":"485777","news":"b75241","map":"3e7396",
+	"tasks":"bd7435","records":"806c9d","terminal":"3e7780","shop":"9f5348",
+	"inventory":"856a4e","notifications":"ad5045","network":"416897","settings":"646c7f"
+}
 static func glyph(key: String,tile: bool=false) -> Texture2D:
 	var id=key+("/tile" if tile else "")
 	if textures.has(id): return textures[id]
 	if not PATHS.has(key): return null
 	var surface=""
 	if tile:
-		surface='<rect x="1" y="1" width="46" height="46" rx="10" fill="%s"/>'%("#884739" if key in ["juxin","notifications"] else "#504a45" if key in ["tasks","records","news"] else "#393d45")
+		var ink=Color(TILES.get(key,"393d45"))
+		surface='<defs><linearGradient id="t" x1="0" y1="0" x2=".2" y2="1"><stop offset="0" stop-color="#%s"/><stop offset="1" stop-color="#%s"/></linearGradient></defs>'%[ink.lightened(.16).to_html(false),ink.darkened(.18).to_html(false)]
+		surface+='<rect x="1" y="1" width="46" height="46" rx="12" fill="url(#t)" stroke="#ffe9d3" stroke-opacity=".19" stroke-width=".7"/>'
 	var shape='<path d="%s" fill="none" stroke="#f3eee6" stroke-width="2.15" stroke-linecap="round" stroke-linejoin="round"/>'%PATHS[key]
 	if tile: shape='<g transform="translate(6 6) scale(.75)">'+shape+'</g>'
 	var image=Image.new(); image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 48 48">'+surface+shape+'</svg>')
