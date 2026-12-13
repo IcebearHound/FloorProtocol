@@ -297,7 +297,7 @@ func open(page: String,sound: bool=true):
 			if page=="settings" and not settings.section.is_empty(): settings.back()
 			else: open("home"),42)
 		back.name="PhoneBack"; back.set_meta("ui_cue","cancel"); UI.decorate(back,"back","返回" if page=="settings" else "主屏幕",true); apps.Glass.circle(back,"back"); top.add_child(back)
-	var title=c.label("随身背包" if bag else "槐荫里" if page=="home" else app_title(page),32 if bag else 24); title.add_theme_color_override("font_color",apps.INK); title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; top.add_child(title)
+	var title=c.label("随身背包" if bag else "槐荫里" if page=="home" else settings.TITLES.network if page=="settings" and settings.section=="network" else app_title(page),32 if bag else 24); title.add_theme_color_override("font_color",apps.INK); title.autowrap_mode=TextServer.AUTOWRAP_OFF; title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; top.add_child(title)
 	if page=="records" and c.phone_facility.route_tasks_active():
 		title.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 		var back_actions=apps.action_detached("返回行动",open.bind("tasks")); back_actions.custom_minimum_size.x=132
@@ -442,7 +442,7 @@ func home():
 		if c.five_day.enabled() and c.public.five_day.items.get("paper_map",false): c.panel_body.add_child(button("展开纸质街区简图",open.bind("map")))
 		c.panel_body.add_child(button("打开实体背包",open.bind("inventory"))); return
 	if c.five_day.enabled():
-		c.five_day.phone_intro.shortcut(self,c.panel_body,true)
+		c.five_day.phone_intro.shortcut(self,c.panel_body)
 		c.five_day.phone.contact(self)
 	var count=c.services.notifications.unread()
 	var icon_surface=StyleBoxEmpty.new(); icon_surface.set_content_margin_all(7)

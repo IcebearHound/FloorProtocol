@@ -24,8 +24,12 @@ var groups=[]
 var bindings=[]
 var battery_label: Label
 var battery_bar: ProgressBar
-var network_label: Label
-var network_note: Label
+const Echo=preload("res://scripts/campaign/return_signal.gd")
+var circuit: Control
+var probe: Control
+var primary: Button
+var primary_action=""
+var pressed_action=""
 var target_title=""
 var version_taps=preload("res://scripts/campaign/phone_version_taps.gd").new()
 func setup(owner_phone):
@@ -47,7 +51,7 @@ func reveal_setting(title: String):
 func back(): navigate("general" if section=="about" else "")
 func clear_view():
 	if phone!=null: phone.lock.security.reset()
-	bindings.clear(); rows.clear(); groups.clear(); battery_label=null; battery_bar=null; network_label=null; network_note=null; target_title=""
+	bindings.clear(); rows.clear(); groups.clear(); battery_label=null; battery_bar=null; circuit=null; probe=null; primary=null; primary_action=""; target_title=""
 func skin():
 	phone.apps.skin()
 static func box(color: Color,radius: int,padding: int) -> StyleBoxFlat:
@@ -153,9 +157,9 @@ func search_home(search: LineEdit):
 			elif node.visible: seen=true
 		empty.visible=not query.is_empty() and count==0)
 func page():
-	skin(); rows=[]; groups=[]; bindings=[]; battery_label=null; battery_bar=null; network_label=null; network_note=null
+	skin(); rows=[]; groups=[]; bindings=[]; battery_label=null; battery_bar=null; circuit=null; probe=null; primary=null; primary_action=""
 	var c=phone.c; var g=c.game; var p=c.panel_body
-	if not section.is_empty(): text(p,TITLES.get(section,"设置"),26)
+	if section not in ["","network"]: text(p,TITLES.get(section,"设置"),26)
 	match section:
 		"":
 			var search=LineEdit.new(); search.name="PhoneSettingsSearch"; search.placeholder_text="搜索设置"; search.custom_minimum_size.y=44; search.clear_button_enabled=true; p.add_child(search)
@@ -166,12 +170,22 @@ func page():
 			search_home(search)
 		"security": phone.lock.security.page()
 		"network":
-			var body=group(); toggle(body,"飞行模式","airplane"); toggle(body,"Wi-Fi","wifi"); toggle(body,"蜂窝数据","cellular")
-			value_row(group("住宅网络"),"House Wi-Fi","",func(): return c.phone_power.wifi_status())
-			network_label=live_label(p,network_text,15,BLUE); network_note=note("")
-			if c.five_day.enabled(): c.five_day.phone_intro.shortcut(phone,p,false)
-			note("Wi-Fi 在 House 内自动连接，离开或路由器断电后断开。蜂窝数据独立工作，第六天起无服务。")
-			value_row(group(),"蜂窝时长","",func(): return str(ceili(c.phone_power.cellular_remaining()))+" 秒")
+			circuit=preload("res://scripts/campaign/house_link.gd").new()
+			p.add_child(circuit)
+			if c.five_day.enabled():
+				probe=Echo.new(); p.add_child(probe); probe.setup(c)
+				primary=phone.apps.action(p,"",use_link)
+				primary.button_down.connect(func(): pressed_action=primary_action)
+				primary.name="FaultAction"; primary.theme_type_variation=&"PhonePrimary"
+				primary.custom_minimum_size.y=50
+			var body=group()
+			var inset=phone.apps.Glass.style("panel",12).duplicate()
+			inset.content_margin_top=4; inset.content_margin_bottom=4
+			body.get_parent().add_theme_stylebox_override("panel",inset)
+			for item in [["飞行模式","airplane"],["Wi-Fi","wifi"],["蜂窝数据","cellular"]]:
+				var key=item[1]
+				switch_row(body,item[0],"PhoneToggle_"+key,func(): return c.phone_power.preference(key),func(on): c.phone_power.request("setting",key+":"+("1" if on else "0")))
+				body.get_child(-1).custom_minimum_size.y=44
 			var buy=Button.new(); buy.text="购买蜂窝时长包"; buy.custom_minimum_size.y=44; p.add_child(buy); buy.pressed.connect(func(): phone.apps.store_section="蜂窝时长"; phone.open("shop"))
 		"battery":
 			var body=group(); caption(row(body,"电池"),"电池"); battery_label=text(body,"",34); battery_bar=ProgressBar.new(); battery_bar.custom_minimum_size.y=12; battery_bar.show_percentage=false; body.add_child(battery_bar)
@@ -240,8 +254,51 @@ func update():
 		var charging=not str(phone.c.phone_power.state().get("source","")).is_empty()
 		battery_label.text=str(roundi(phone.c.phone_power.level()))+"%"+(" · 充电中" if charging else ""); battery_bar.value=phone.c.phone_power.level()
 		battery_label.add_theme_color_override("font_color",Color("a9c8df") if charging else Color("ffd60a") if phone.c.phone_power.preference("low_power") else INK)
-	if is_instance_valid(network_note):
-		network_note.text="完成网络修补任务后，House Wi-Fi 才能访问互联网。" if not phone.c.phone_power.wifi_repaired() else "House 网络已修补，Wi-Fi 可在住宅供电时使用。"
+	if is_instance_valid(circuit): sync_link()
+
+func sync_link():
+	var c=phone.c
+	circuit.sync(c.phone_power)
+	if not is_instance_valid(primary): return
+	probe.visible=Echo.available(c)
+	var action=link_action()
+	var show_action=not action.is_empty()
+	var changed=primary.visible!=show_action
+	primary.visible=show_action
+	primary_action=action[0] if primary.visible else ""
+	if primary.visible: primary.text=action[1]
+	if changed and c.panel.visible and phone.c.handbook.page=="settings":
+		c.five_day.phone_intro.render(phone)
+
+func link_action() -> Array:
+	var c=phone.c
+	var p=c.phone_power
+	var f=c.public.five_day
+	if f.event!="D1-01" or f.done.has("network"): return []
+	var step=c.five_day.phone_intro.current(c.public)
+	if step.is_empty() and not f.done.has("pliers"): return []
+	if p.preference("airplane"): return ["airplane:0","关闭飞行模式"]
+	if step.is_empty() or step=="wifi_check":
+		if not p.preference("wifi"): return ["wifi:1","打开 Wi-Fi"]
+		return []
+	if step=="repair_sms" and c.five_day.phone_intro.can_send(p): return ["chat","联系周师傅报修"]
+	if not p.preference("cellular"): return ["cellular:1","开启蜂窝数据"]
+	if p.preference("low_power"): return ["low_power:0","关闭低电量模式，恢复 4G"]
+	var price=int(c.social.PACKS["2"].price)
+	if not p.voice_online() or p.cellular_remaining()>0 or c.social.cents()<price: return []
+	return ["buy","开通 2 分钟 4G   ·   "+c.social.Accounts.money(price)]
+
+func use_link():
+	# A state change while a press is held must not turn a toggle into a purchase.
+	var next=link_action()
+	var expected=pressed_action
+	pressed_action=""
+	if next.is_empty() or next[0]!=primary_action or not expected.is_empty() and next[0]!=expected: return
+	match primary_action:
+		"chat": phone.c.five_day.phone_intro.navigate(phone,"repair_sms")
+		"buy": phone.c.request("five_phone_intro","starter_pack","phone")
+		_: phone.c.phone_power.request("setting",primary_action)
+
 func apply_screen(value: float=-1):
 	if value<0: value=float(phone.c.phone_power.preference("brightness"))
 	phone.c.panel.modulate=Color(1,1,1).darkened((1-value)*.4)

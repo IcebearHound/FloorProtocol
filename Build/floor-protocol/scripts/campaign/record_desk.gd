@@ -2,6 +2,7 @@ extends VBoxContainer
 ## The desk is local and read-only. Its two positions refer to actual
 ## evidence keys or individual logged lines, never unissued quest data.
 const Index=preload("res://scripts/campaign/record_index.gd")
+const Trace=preload("res://scripts/campaign/return_signal.gd")
 const Art=preload("res://scripts/campaign/record_media.gd")
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
@@ -181,9 +182,13 @@ func exhibit(host: Control,id: String,held: bool):
 	sheet.size_flags_horizontal=SIZE_EXPAND_FILL
 	sheet.add_theme_constant_override("separation",12 if pair else 34)
 	host.add_child(sheet)
-	var media=Art.new(); sheet.add_child(media)
+	var media=Trace.new() if has_trace(row) else Art.new()
+	sheet.add_child(media)
 	var original=row.fact in ["five_blueprint","five_group_camera","five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction","five_plate","five_aunt_sms"]
-	media.prepare(c,row,null if original else picture(id))
+	if media is Trace:
+		media.setup(c,row.entry)
+	else:
+		media.prepare(c,row,null if original else picture(id))
 	media.custom_minimum_size.y=264 if pair else 456
 	media.size_flags_stretch_ratio=1.48
 	var lines=VBoxContainer.new()
@@ -211,7 +216,7 @@ func exhibit(host: Control,id: String,held: bool):
 	var buttons=apps.row(lines)
 	var prefix="Left" if held else "Right"
 	if picture(id):
-		var photo_text="查看现场" if original else "放大照片"
+		var photo_text="查看现场" if original or media is Trace else "放大照片"
 		control(buttons,prefix+"Photo",photo_text if held else "F    "+photo_text,toggle_zoom.bind(id))
 	if not held and book.quotes.has(row.fact):
 		control(buttons,"FindQuote","找到原话",open_quote.bind(book.quotes[row.fact]))
@@ -334,7 +339,11 @@ func draw_knobs(face: Control,job: Dictionary,rotary: bool):
 		var caption="%s  %d"%["ABC"[n],value] if rotary else str(n+1)
 		face.draw_string(Ink.BODY,at+Vector2(-40,51),caption,HORIZONTAL_ALIGNMENT_CENTER,80,17,Ink.INK)
 
+func has_trace(row: Dictionary) -> bool:
+	return row.fact==Trace.KEY and Trace.valid_offsets(row.entry.get("offsets"))
+
 func replayable(id: String) -> bool:
+	if has_trace(book.rows[id]): return true
 	var row=book.rows[id]
 	if row.reel.mode!="speech" or id.begins_with("facility:"): return false
 	if int(row.entry.get("actor",0)) not in [0,c.game.multiplayer.get_unique_id()]: return false
@@ -347,21 +356,30 @@ func play(id: String):
 	stop_audio()
 	if same or not is_visible_in_tree() or c.paused or c.failure: return
 	var entry=book.rows[id].entry
-	if not is_instance_valid(voice):
-		voice=Voice.new(); add_child(voice)
-	if voice.play_line(str(entry.speaker),str(entry.text)):
-		track=id; voice_key=samples[id].button; voice_art=samples[id].media
-		voice_key.text="停止"
-		set_process(true)
+	if has_trace(book.rows[id]):
+		samples[id].media.begin()
+	else:
+		if not is_instance_valid(voice):
+			voice=Voice.new(); add_child(voice)
+		if not voice.play_line(str(entry.speaker),str(entry.text)): return
+	track=id; voice_key=samples[id].button; voice_art=samples[id].media
+	voice_key.text="停止"
+	set_process(true)
 
 func stop_audio():
-	if is_instance_valid(voice): voice.stop()
+	if is_instance_valid(voice_art) and voice_art is Trace: voice_art.stop()
+	elif is_instance_valid(voice): voice.stop()
 	if is_instance_valid(voice_key) and samples.has(track): voice_key.text=samples[track].label
 	voice_key=null; voice_art=null; track=""
 	set_process(false)
 
 func _process(delta):
-	if track.is_empty() or not voice.active or not is_visible_in_tree() or c.paused or c.failure or not c.game.pointer.focused:
+	if track.is_empty() or not is_visible_in_tree() or c.paused or c.failure or not c.game.pointer.focused:
+		stop_audio(); return
+	if voice_art is Trace:
+		if not voice_art.active: stop_audio()
+		return
+	if not voice.active:
 		stop_audio(); return
 	if voice.player.playing:
 		voice_art.rotation_phase+=delta*2.3; voice_art.queue_redraw()

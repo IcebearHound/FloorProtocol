@@ -420,10 +420,12 @@ func refresh_chat():
 	elif contact=="delivery":
 		for order in c.public.get("phone_orders",[]): bubble("槐荫配送",Catalog.title(order.item)+" ×1\n"+c.Delivery.status(order)+" · 实付 ¥%s"%order.price)
 	elif contact.begins_with("npc:"):
-		if c.five_day.enabled() and contact==c.five_day.phone_intro.CONTACT and c.public.five_day.branches.get("repair_sms_sent",false):
-			bubble("你",c.five_day.phone_intro.REPORT,"",true)
+		var repair=c.five_day.enabled() and contact==c.five_day.phone_intro.CONTACT
+		if repair: c.five_day.phone_intro.thread(self)
 		var messages=c.public.get("five_day",{}).get("messages",[]).filter(func(item): return str(item.from)==contact.trim_prefix("npc:"))
-		for item in messages: bubble(str(item.from)+" · "+str(item.time),str(item.text))
+		for item in messages:
+			if repair and item.get("message_id","")=="D1-01/repair_reply": c.five_day.phone_intro.reply(self,item)
+			else: bubble(str(item.from)+" · "+str(item.time),str(item.text))
 		c.services.notifications.mark_npc_sms_read(messages)
 		if c.five_day.enabled() and c.public.five_day.event=="D1-02" and not c.public.five_day.done.has("sms") and contact=="npc:张阿姨 · 通讯录":
 			c.request.call_deferred("five_sms_read","D1-02/sms","phone")

@@ -786,6 +786,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not await take_out_owned(needed): return false
 		if not check(items.held(c,p.peer_id,needed),"charge task starts with its original owned item in hand"): return false
 	if event=="D1-02" and task_id=="store":
+		var escape=c.five_day.Rules.find_task(c.public,"escape")
+		check(c.notice.text not in [escape.title,c.five_day.Rules.task_receipt(event,escape)],"return trip no longer prompts the player to flee inside the house")
 		# A saved route can own cargo while its hands are empty. Use the actual
 		# backpack if needed, retaining the same custody for the real handoff.
 		if not await take_out_owned("parcel"): return false
@@ -1105,6 +1107,8 @@ func visitor(task_id: String) -> bool:
 		if c.actions.textbox.choices.selected==index: break
 		key(KEY_DOWN); key(KEY_DOWN,false)
 	key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
+	if event=="D1-01" and task_id=="ask":
+		check(c.notice.text not in [task.title,c.five_day.Rules.task_receipt(event,task)],"doorstep reply leaves no stale instruction under the next call")
 	return check(c.public.five_day.event!=event or c.public.five_day.done.has(task_id),"dialogue completed: "+event+"/"+task_id)
 func wait_actor(actor: String,phase: String,limit: int=2400) -> bool:
 	for i in limit:

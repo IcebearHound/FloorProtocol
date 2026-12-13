@@ -1,5 +1,8 @@
 extends RefCounted
 ## Opening tutorial uses real phone screens and the authoritative purchase path.
+const Trace=preload("res://scripts/campaign/return_signal.gd")
+const Ticket=preload("res://scripts/campaign/repair_ticket.gd")
+const QUESTION="周师傅，我家断网了，麻烦您来看看。刚才敲门的是您吗？"
 const STEPS=["wifi_check","data_pack","repair_sms"]
 const CONTACT="npc:周师傅 · 通讯录"
 const REPORT="周师傅，我家的 Wi-Fi 连上后不能上网，麻烦您来帮忙修一下网络。"
@@ -43,10 +46,7 @@ func guide_target(phone,key: String) -> Dictionary:
 		"wifi_check","network_check":
 			title="查看住宅网络" if key=="wifi_check" else "确认网络已恢复"
 			if page=="settings":
-				if phone.settings.section=="network":
-					target=phone.settings.network_label
-					detail="留意 House Wi-Fi 的连接状态。" if key=="wifi_check" else "在住宅内确认 House Wi-Fi 显示已联网，即可完成核查。"
-				elif phone.settings.section.is_empty():
+				if phone.settings.section.is_empty():
 					target=named_control(phone,"Settings_网络与连接")
 					detail="点「网络与连接」。"
 			if page=="home": target=text_button(phone,"设置"); detail="从设置查看 Wi-Fi。"
@@ -101,26 +101,52 @@ func migrate():
 		if is_instance_valid(w.actors.get("repair")): w.actors.repair.queue_free()
 		w.actors.erase("repair")
 
-func complete(id: int,key: String):
+static func covered(power,id: int=0) -> bool:
+	return power.cellular_remaining(id)>0 or power.state(id).get("repair_text",false)
+
+static func can_send(power,id: int=0) -> bool:
+	return power.cellular_online(id) or (power.voice_online(id) and power.state(id).get("repair_text",false))
+
+func complete(id: int,key: String,ask=false):
 	var c=w.c
 	if current(c.model.data)!=key: return
 	var who={"id":id,"station":"phone","online":c.game.players.keys()}
 	var result=w.Rules.act(c.model,"D1-01",key,who)
 	if not result.ok: return
+	# A pack bought in the operator shop before the fault check already
+	# belongs to this identity. Do not send the player through checkout twice.
+	if key=="wifi_check" and covered(c.phone_power,id):
+		w.Rules.act(c.model,"D1-01","data_pack",who)
 	if key=="repair_sms":
-		c.model.data.five_day.branches["repair_sms_sent"]=true
-		w.Rules.publish_story_sms(c.model,"D1-01/repair_reply","周师傅 · 通讯录","收到，我一会儿到门口。维修单尾号 "+str(c.model.data.five_day.codes.repair)+"，物业已登记，开门前可以回拨核对。")
+		c.phone_power.state(id).erase("repair_text")
+		var f=c.model.data.five_day
+		f.branches["repair_sms_sent"]=true
+		if ask: f.branches["asked_about_knock"]=true
+		var line="不是我。我还在路口。先别开门，等我把单子举起来。" if ask else "行，我这就过来。到了我把手机举起来，你从猫眼看单号。"
+		w.Rules.publish_story_sms(c.model,"D1-01/repair_reply","周师傅 · 通讯录",line+"　维修单尾号 "+str(f.codes.repair)+"，物业已登记。")
 		w.spawn_actor("repair",2,c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(0,0,4),"arriving")
 	w.commit()
 
 func request(id: int,key: String):
 	var c=w.c; var p=c.game.players.get(id)
 	if not c.game.authority or c.paused or c.failure or not is_instance_valid(p) or p.downed or p.hidden or p.traversing or c.phone_power.level_for(id)<=0: return
+	if c.phone_power.docked(id) or p.captured: return
+	if key.begins_with("echo:"):
+		Trace.save_trace(w,id,key.trim_prefix("echo:"))
+		return
+	if key=="starter_pack":
+		if current(c.model.data) not in ["data_pack","repair_sms"] or covered(c.phone_power,id): return
+		c.social.perform(id,"pack","2")
+		return
+	var ask=key=="repair_knock"
+	if ask:
+		if not Trace.valid_offsets(c.model.data.evidence.get(Trace.KEY,{}).get("offsets")): return
+		key="repair_sms"
 	if key not in ["wifi_check","repair_sms"] or current(c.model.data)!=key: return
 	if key=="wifi_check" and (not c.phone_power.wifi_connected(id) or c.phone_power.wifi_online(id)): return
-	if key=="repair_sms" and not c.phone_power.cellular_online(id):
-		c.send_message(id,"请先在商店购买流量包，并开启蜂窝数据。"); return
-	complete(id,key)
+	if key=="repair_sms" and not can_send(c.phone_power,id):
+		c.send_message(id,"短信没发出去，检查蜂窝连接。"); return
+	complete(id,key,ask)
 
 func tick(phone):
 	var c=phone.c
@@ -132,7 +158,11 @@ func tick(phone):
 		if key=="wifi_check" and c.handbook.page=="settings" and phone.settings.section=="network" and phone.wifi_connected() and not phone.wifi_online(): c.request("five_phone_intro",key,"phone")
 	if key!=shown_step:
 		shown_step=key
-		phone.open.call_deferred(c.handbook.page,false)
+		if at_destination(phone,"wifi_check"):
+			# The signal pad and its sound live across the purchase.
+			phone.settings.sync_link()
+			render(phone)
+		else: phone.open.call_deferred(c.handbook.page,false)
 
 func navigate(phone,key: String):
 	match key:
@@ -141,10 +171,10 @@ func navigate(phone,key: String):
 		"data_pack": phone.apps.store_section="蜂窝时长"; phone.open("shop")
 		"repair_sms": phone.apps.contact=CONTACT; phone.open("messages")
 
-func shortcut(phone,parent: Control,home: bool):
+func shortcut(phone,parent: Control):
 	var key=current(phone.c.public)
 	var f=phone.c.public.five_day
-	if home and f.event=="D1-02" and not f.done.has("sms") and f.get("messages",[]).any(func(m): return m.from=="张阿姨 · 通讯录"):
+	if f.event=="D1-02" and not f.done.has("sms") and f.get("messages",[]).any(func(m): return m.from=="张阿姨 · 通讯录"):
 		var open_thread=func():
 			phone.apps.contact="npc:张阿姨 · 通讯录"
 			phone.open("messages")
@@ -153,24 +183,15 @@ func shortcut(phone,parent: Control,home: bool):
 		return
 	if f.event=="D1-01" and f.done.has("pliers") and not f.done.has("network"): key="network_check"
 	if key.is_empty(): return
-	var callback=navigate.bind(phone,key)
-	var caption=""
-	match key:
-		"wifi_check","network_check":
-			if not home: return
-			caption="住处断网  ·  检查连接" if key=="wifi_check" else "维修结束  ·  测试连接"
-		"data_pack":
-			if home: caption="临时上网  ·  选择流量包"
-			else:
-				if not phone.c.phone_power.voice_online(): return
-				var price=int(phone.c.social.PACKS["2"].price)
-				if phone.c.social.cents()<price: return
-				caption="开通 2 分钟流量  ·  "+phone.c.social.Accounts.money(price)
-				callback=phone.c.social.request.bind("pack","2")
-		"repair_sms":
-			if not phone.cellular_online(): return
-			caption="联系周师傅报修"
-	var b=phone.apps.action(parent,caption,callback)
+	var dest="wifi_check"
+	var caption="住处断网  ·  检查连接"
+	if key=="network_check": caption="维修结束  ·  测试连接"
+	elif key=="data_pack": caption="临时上网  ·  查看线路"
+	elif key=="repair_sms":
+		if can_send(phone.c.phone_power):
+			caption="联系周师傅报修"; dest=key
+		else: caption="恢复蜂窝连接"
+	var b=phone.apps.action(parent,caption,navigate.bind(phone,dest))
 	b.name="FaultAction"; b.theme_type_variation=&"PhonePrimary"
 	b.custom_minimum_size.y=50
 
@@ -181,6 +202,7 @@ func render(phone):
 	var story=phone.c.public.get("five_day",{})
 	if key.is_empty() and story.get("event","")=="D1-01" and story.get("done",{}).has("pliers") and not story.done.has("network"): key="network_check"
 	if key.is_empty(): return
+	if at_destination(phone,"wifi_check") and (not is_instance_valid(phone.settings.primary) or not phone.settings.primary.visible): return
 	var guide=guide_target(phone,key)
 	if not is_instance_valid(guide.target): return
 	# Presentation tracks the existing native control, without changing its
@@ -189,12 +211,41 @@ func render(phone):
 	phone.c.panel.add_child(overlay)
 	overlay.setup(guide.target,guide.title,guide.detail,STEPS.find(key),key=="network_check")
 
+func thread(apps):
+	var data=apps.c.public
+	var branch=data.five_day.branches
+	if branch.get("repair_sms_sent",false):
+		apps.bubble("你",QUESTION if branch.get("asked_about_knock",false) else REPORT,"",true)
+	elif current(data)=="repair_sms":
+		var slip=Ticket.new(); apps.chat_body.add_child(slip); slip.setup("")
+		if Trace.valid_offsets(data.evidence.get(Trace.KEY,{}).get("offsets")):
+			var graph=Trace.new(); apps.chat_body.add_child(graph)
+			graph.setup(apps.c,data.evidence[Trace.KEY])
+
+func reply(apps,sms: Dictionary):
+	var words=str(sms.text).trim_suffix("　维修单尾号 "+str(apps.c.public.five_day.codes.repair)+"，物业已登记。")
+	apps.bubble(str(sms.from)+" · "+str(sms.time),words)
+	var slip=Ticket.new(); apps.chat_body.add_child(slip)
+	slip.setup(str(apps.c.public.five_day.codes.repair))
+
 func compose(apps,parent: Control):
 	if not ready(apps.phone) or apps.contact!=CONTACT or current(apps.c.public)!="repair_sms": return
-	apps.text(parent,"待发送  /  住宅报修",14,apps.ACCENT)
-	if not apps.phone.cellular_online():
-		apps.text(parent,"蜂窝网络不可用，请补充流量并在设置中开启蜂窝数据。",14,apps.MUTED)
-		apps.action(parent,"购买流量包",navigate.bind(apps.phone,"data_pack"))
-		apps.action(parent,"网络设置",navigate.bind(apps.phone,"wifi_check"))
-	apps.text(parent,REPORT,16)
-	var b=apps.action(parent,"发送报修短信",func(): apps.c.request("five_phone_intro","repair_sms","phone")); b.name="SendRepairSMS"; b.disabled=not apps.phone.cellular_online()
+	var c=apps.c
+	if not can_send(c.phone_power):
+		var recover=apps.action(parent,"检查蜂窝连接",navigate.bind(apps.phone,"wifi_check"))
+		recover.name="FaultAction"
+		return
+	var text=PanelContainer.new()
+	text.add_theme_stylebox_override("panel",apps.Glass.style("panel",15))
+	parent.add_child(text)
+	var copy=apps.text(text,REPORT,18)
+	var option: CheckBox
+	if Trace.valid_offsets(c.public.evidence.get(Trace.KEY,{}).get("offsets")):
+		option=CheckBox.new(); option.name="AskAboutKnock"; option.text="顺便问问刚才的敲门声"
+		option.custom_minimum_size.y=45; option.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		option.toggled.connect(func(ask): copy.text=QUESTION if ask else REPORT)
+		parent.add_child(option)
+	var submit=func():
+		c.request("five_phone_intro","repair_knock" if is_instance_valid(option) and option.button_pressed else "repair_sms","phone")
+	var b=apps.action(parent,"发送报修短信" if apps.phone.cellular_online() else "发送预留报修短信",submit)
+	b.name="SendRepairSMS"; b.theme_type_variation=&"PhonePrimary"; b.custom_minimum_size.y=50

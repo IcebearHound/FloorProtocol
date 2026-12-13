@@ -5,7 +5,7 @@ const Call=preload("res://scripts/campaign/five_day_community_call.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 const LABELS={
-	"five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
+	"five_dead_line":"断线回声","five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
 	"five_community_callback":"社区回电","five_courier_station":"快递站","five_hospital_callback":"护士站",
 	"five_group_callback":"入户工单","five_group_camera":"门前录像","five_tv_baseline":"电视通告",
 	"five_blueprint":"旧图纸","five_bypass_indicator":"指示窗","five_plate":"铭牌拓印",
@@ -51,7 +51,7 @@ func collect(c):
 		elif key=="five_aunt_sms": kind="短信"
 		elif key in ["five_tv_baseline","five_wire_notice","five_radio_standby","five_correction","five_dawn_broadcast"]: kind="广播"
 		elif key=="five_group_camera": kind="录像"
-		elif key.begins_with("tape:"): kind="录音"
+		elif key=="five_dead_line" or key.begins_with("tape:"): kind="录音"
 		elif key.begins_with("rule:"): kind="守则"
 		elif key.begins_with("order:"): kind="检修"
 		var id="fact:"+key

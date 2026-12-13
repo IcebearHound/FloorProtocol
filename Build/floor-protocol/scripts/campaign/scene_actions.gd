@@ -19,7 +19,7 @@ var lens: Control
 var evidence_focus: Control
 var transcript_until=0
 var invitation_call_caption_layout={}
-var community_call_caption_layer={}
+var handset_caption_layer={}
 var receipt_caption_layout={}
 var receipt_caption_retained=false
 func mandatory() -> bool:
@@ -297,6 +297,7 @@ func submit_choice(id: String):
 	refresh_choices() # The authoritative state removed this option while selecting.
 
 func begin(key: String):
+	restore_handset_caption_layer()
 	restore_invitation_call_caption_layout()
 	c.game.sound.ui("open")
 	if c.panel.visible: c.close_panel()
@@ -418,17 +419,9 @@ func transcript(entry: Dictionary):
 	var group_caption=c.panel.visible and c.modal_key=="five_group_replay" and c.public.five_day.event=="D4-01" and int(entry.get("day",0))==4 and (
 		str(entry.get("source_key","")).begins_with("group_") or
 		entry.get("voice_source","")=="phone" and entry.get("station","")=="phone")
-	if c.panel.visible and not community_caption and not group_caption and not receipt_caption: return
+	if c.panel.visible and not (handset_visible() or community_caption or group_caption or receipt_caption): return
 	if not receipt_caption: restore_receipt_caption_layout()
-	if community_caption:
-		if community_call_caption_layer.is_empty():
-			community_call_caption_layer={"z":textbox.z_index,"position":textbox.position,"size":textbox.size,"bottom":textbox.bottom_limit}
-		textbox.z_index=c.panel.z_index+1
-		if c.handbook.page=="call":
-			textbox.bottom_limit=0.
-			textbox.position=Vector2(56,549)
-			textbox.size=Vector2(c.handbook.phone.device.rest.x-84,0)
-	else: restore_community_call_caption_layer()
+	restore_handset_caption_layer()
 	restore_invitation_call_caption_layout()
 	textbox.choices.set_options([]); textbox.details("","")
 	var unknown=entry.get("call_leg","")=="incoming" and entry.get("voice_source","")=="phone"
@@ -440,6 +433,7 @@ func transcript(entry: Dictionary):
 	textbox.present(speaker,str(entry.text),str(entry.id)); textbox.show()
 	transcript_until=Time.get_ticks_msec()+maxi(6500,str(entry.text).length()*85)
 	if receipt_caption: layout_receipt_caption()
+	else: layout_handset_caption(community_caption)
 
 func finish(force: bool=false):
 	if talking.is_empty() or mandatory() and not force: return
@@ -543,14 +537,40 @@ func dismiss_completed_invitation_call():
 	if not is_instance_valid(voice.player) or voice.player.playing or voice.player.stream==null: return
 	textbox.hide(); textbox.details("",""); transcript_until=0
 
-func restore_community_call_caption_layer():
-	if community_call_caption_layer.is_empty(): return
+func handset_visible() -> bool:
+	return c.modal_key=="handbook" and c.panel.visible and is_instance_valid(c.handbook.phone.device) and c.handbook.phone.device.raised
+
+# Keep one caption, skip target and reveal clock. If the player raises the
+# phone mid-sentence, wrap the live words beside the glass, not behind it.
+func layout_handset_caption(community: bool):
+	var raised=handset_visible()
+	if not talking.is_empty() or not textbox.is_visible_in_tree() or not (raised or community):
+		restore_handset_caption_layer()
+		return
+	if handset_caption_layer.is_empty():
+		restore_invitation_call_caption_layout()
+		handset_caption_layer={"z":textbox.z_index,"position":textbox.position,"size":textbox.size,"bottom":textbox.bottom_limit}
+	textbox.z_index=c.panel.z_index+1
+	if raised:
+		var call=c.handbook.page=="call"
+		var x=56. if call else 24.
+		var width=c.handbook.phone.device.rest.x-x-24.
+		textbox.bottom_limit=0.
+		textbox.size=Vector2(width,textbox.get_combined_minimum_size().y)
+		textbox.position=Vector2(x,minf(549. if call else 522.,textbox.get_parent().size.y-textbox.size.y-48.))
+	else:
+		textbox.bottom_limit=handset_caption_layer.bottom
+		textbox.position=handset_caption_layer.position
+		textbox.size=handset_caption_layer.size
+
+func restore_handset_caption_layer():
+	if handset_caption_layer.is_empty(): return
 	if is_instance_valid(textbox):
-		textbox.z_index=int(community_call_caption_layer.z)
-		textbox.bottom_limit=community_call_caption_layer.bottom
-		textbox.position=community_call_caption_layer.position
-		textbox.size=community_call_caption_layer.size
-	community_call_caption_layer={}
+		textbox.z_index=int(handset_caption_layer.z)
+		textbox.bottom_limit=handset_caption_layer.bottom
+		textbox.position=handset_caption_layer.position
+		textbox.size=handset_caption_layer.size
+	handset_caption_layer={}
 
 func layout_receipt_caption():
 	var serial=c.item_intro.visible_caption_id()
@@ -577,8 +597,8 @@ func restore_receipt_caption_layout():
 	receipt_caption_layout={}; receipt_caption_retained=false
 
 func tick():
+	layout_handset_caption(preload("res://scripts/campaign/five_day_community_call.gd").caption_allowed(c,c.dialogue_audio.current))
 	layout_receipt_caption()
-	if not textbox.is_visible_in_tree() or not preload("res://scripts/campaign/five_day_community_call.gd").caption_allowed(c,c.dialogue_audio.current): restore_community_call_caption_layer()
 	layout_held_invitation_call_caption()
 	if talking.is_empty():
 		dismiss_completed_invitation_call()

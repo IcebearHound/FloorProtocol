@@ -82,6 +82,10 @@ func perform(id: int,action: String,value: String):
 		var pack=PACKS[value]
 		if not Accounts.credit(c.model.data,token(id),-int(pack.price),"蜂窝时长包 · "+value+" 分钟"): fail(id,"个人钱包余额不足。"); return
 		var profile=c.phone_power.ensure(id); profile.cellular_seconds=float(profile.get("cellular_seconds",0))+float(pack.seconds)
+		# A paid plan includes one booking text, even if the buyer spends
+		# its last seconds reading. This confers no data on other services.
+		if c.five_day.enabled() and not c.five_day.phone_intro.current(c.model.data).is_empty():
+			profile["repair_text"]=true
 		commit(); c.phone_power.publish()
 		if c.five_day.enabled(): c.five_day.phone_intro.complete(id,"data_pack")
 		return
