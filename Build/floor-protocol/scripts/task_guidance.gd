@@ -241,6 +241,7 @@ func update_route():
 			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
 			var pos=Vector3(cell.x*.5,0,cell.y*.5)
 			if game.world.layout.at(pos).id=="holding": continue
+			if game.world.targets[selected].has("reach") and not game.within_reach(pos,selected): continue
 			if not game.clear_line(pos+Vector3(0,1.45,0),target): continue
 			var gap=Vector2(pos.x-target.x,pos.z-target.z).length()
 			var score=absf(gap-1.55)+pos.distance_to(p.position)*.12

@@ -72,6 +72,9 @@ func build():
 func reset():
 	world.game.state["wing_relays"]={"relay_office":false,"relay_ward":false,"relay_pump":false}
 
+static func throw_duration(key: String) -> float:
+	return 1.15 if key=="relay_pump" else 4.
+
 func hold(p,key: String,delta: float) -> bool:
 	if not RELAY_POS.has(key): return false
 	var s=world.game.state
@@ -80,7 +83,7 @@ func hold(p,key: String,delta: float) -> bool:
 		p.hold_progress=0
 		return true
 	p.hold_progress+=delta
-	if p.hold_progress>=4:
+	if p.hold_progress>=throw_duration(key):
 		s.wing_relays[key]=true
 		p.hold_progress=0
 		world.game.broadcast(RELAY_NAMES[key]+"已恢复。",4)

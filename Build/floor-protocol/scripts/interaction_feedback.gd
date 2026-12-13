@@ -173,7 +173,7 @@ static func facility(g,key: String) -> Dictionary:
 		duration=float(g.facilities.JOBS[key].duration); status=g.facilities.blocked_reason(key)
 	elif key.begins_with("relay_"):
 		if s.get("wing_relays",{}).get(key,false): return {}
-		duration=4.0
+		duration=g.world.wing.throw_duration(key)
 		if not s.get("power_done",false) or not g.facilities.ready_for(key): status="先完成供电与前置检修"
 	elif key in ["archive","dossier","exit","rescue","charge"]:
 		if key=="archive" and s.get("archive_done",false) or key=="dossier" and not s.get("case_ground",false): return {}
@@ -189,7 +189,6 @@ static func facility(g,key: String) -> Dictionary:
 		duration=3.0
 		if key=="campaign_manifest":
 			duration=preload("res://scripts/campaign/transfer_print.gd").EXPOSURE
-			if not g._near(p,key): status="靠近台灯"
 	elif key.begins_with("supply_"):
 		if s.get("searched",{}).has(key): return {}
 		duration=2.0
@@ -200,7 +199,12 @@ static func facility(g,key: String) -> Dictionary:
 		if not g.subway.active() or s.metro.stage!="docked" or g.subway.Pass.stamp_for(s.metro,key,p)!="": return {}
 		duration=2.0 if key in ["metro_skip","metro_depart"] else 1.3
 	if duration<=0 or not g.world.targets.has(key): return {}
-	var data=hold(key,str(g.world.targets[key].title).split(" · 按住")[0].split(" · 长按")[0],duration,p.hold_progress if p.hold_key==key else 0,p.task_hold and p.task_target==key,"facility")
+	var progress=p.hold_progress if p.hold_key==key else 0.
+	if key in g.facilities.VALVES:
+		progress=maxf(progress,g.facilities.retained(s,key))
+	if g.world.targets[key].has("reach") and status.is_empty() and not g._near(p,key):
+		status="走到手轮正面" if key in g.facilities.VALVES else "走到闸前" if key=="relay_pump" else "靠近台灯"
+	var data=hold(key,str(g.world.targets[key].title).split(" · 按住")[0].split(" · 长按")[0],duration,progress,p.task_hold and p.task_target==key,"facility")
 	if key.begins_with("metro_"):
 		data.title={"metro_destination":"看车头终点","metro_lights":"查车内灯组","metro_window":"看空车窗","metro_register":"登记本人签章","metro_skip":"放弃本班车","metro_depart":"确认发车"}.get(key,data.title)
 	elif key.begins_with("person_"): data.title="验活体签章"
@@ -212,6 +216,12 @@ static func facility(g,key: String) -> Dictionary:
 	data.tip=""
 	data.show_progress=false
 	if data.status=="active": data.status_text="按住不放"
+	if key in g.facilities.VALVES:
+		data.title="关进水阀" if key=="facility_inlet" else "开泄压阀"
+		var teeth=g.facilities.notch(s,key)
+		data.status_text="拧动手轮" if teeth==0 else "已卡住  %d / 4"%teeth
+	elif key=="relay_pump":
+		data.title="合上旁路"; data.status_text="向上推闸"
 	if key=="charge": data.progress=p.battery/100.0; data.seconds=0; data.status_text="按住 E 为终端充电"; data.tip="电量 %d%% · 松键停止充电"%roundi(p.battery)
 	if not status.is_empty(): data.status="blocked"; data.status_text=status; data.tip=""; data.show_progress=false
 	return data

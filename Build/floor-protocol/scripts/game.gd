@@ -1207,11 +1207,18 @@ func clear_line(from: Vector3,to: Vector3) -> bool:
 	var q=PhysicsRayQueryParameters3D.create(from,to,9)
 	return get_world_3d().direct_space_state.intersect_ray(q).is_empty()
 
+func within_reach(at: Vector3,key: String,distance: float=4.6) -> bool:
+	var item=world.targets[key]
+	var target=item.position
+	var gap=at.distance_to(target-Vector3(0,target.y,0))
+	if gap>minf(distance,item.get("reach",distance)): return false
+	# Face-mounted panels are operated from the aisle, not through the
+	# generator or from the narrow gap between it and the wall.
+	return not item.has("front") or (at-target).dot(item.front)>maxf(.32,.57*gap)
+
 func _near(p,key: String,distance: float=4.6) -> bool:
-	if not world.targets.has(key) or p.captured: return false
+	if not world.targets.has(key) or p.captured or not within_reach(p.position,key,distance): return false
 	var target=world.targets[key].position
-	distance=minf(distance,world.targets[key].get("reach",distance))
-	if p.position.distance_to(target-Vector3(0,target.y,0))>distance: return false
 	if key.begins_with("door_"): return true
 	return clear_line(p.position+Vector3(0,1.45,0),target)
 

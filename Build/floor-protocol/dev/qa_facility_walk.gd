@@ -117,7 +117,7 @@ func drill():
 		while game.state.elapsed<game.state.repair_next and not stopped(): await advance()
 		await tap(KEY_1+int(digit)-1)
 	if not check(game.state.power_done,"calibrate supply"): return
-	for pair in [["campaign_manifest",preload("res://scripts/campaign/transfer_print.gd").EXPOSURE],["facility_inlet",3.],["facility_outlet",4.],["relay_pump",4.],["campaign_service",3.]]:
+	for pair in [["campaign_manifest",preload("res://scripts/campaign/transfer_print.gd").EXPOSURE],["facility_inlet",3.],["facility_outlet",4.],["relay_pump",game.world.wing.throw_duration("relay_pump")],["campaign_service",3.]]:
 		if not await operate(pair[0],pair[1]): return
 	check(game.subway.active() and game.state.campaign_route=="maintenance","arrived at station")
 	await floor_test.wait(.4)

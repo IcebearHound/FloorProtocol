@@ -2,6 +2,10 @@ extends Node
 
 var game
 var scene: Node3D
+const VALVES=["facility_inlet","facility_outlet"]
+const TEETH=4
+var panel
+
 const JOBS={
 	"facility_office":{"title":"办公终端 · 提取通信授权", "pos":Vector3(-11,1.4,-33.7),"duration":5.0,"required":true},
 	"facility_cold":{"title":"医务冷链 · 校准温控探头", "pos":Vector3(12.0,1.35,-34.5),"duration":5.0,"required":true},
@@ -17,26 +21,34 @@ func build():
 	scene=game.world.find_child("FacilityTasks",true,false)
 	if not scene:
 		scene=load("res://scenes/facility_tasks.tscn").instantiate(); game.world.add_child(scene)
+	panel=preload("res://scripts/pump_instruments.gd").new(); scene.add_child(panel)
+	panel.install_breaker(game.world)
+	game.world.targets.relay_pump["reach"]=2.35
+	game.world.targets.relay_pump["front"]=Vector3.BACK
 	for key in JOBS:
 		var root=scene.get_node(key)
 		var area=root.get_node("Interaction")
 		game.world.targets[key]={"area":area,"position":area.global_position,"title":JOBS[key].title}
 		var label=root.get_node("Label")
 		label.font=game.world.font
-		if root.has_node("Wheel"):
-			# Face the service aisle rather than trapping the player between
-			# the two generators and the pipework behind them.
-			var wheel=root.get_node("Wheel")
-			wheel.scale=Vector3.ONE*1.42
-			game.world.box(Vector3(.09,0,.026),Vector3(.045,.045,.04),game.world.mats.warm_emit,false,wheel)
-			game.world.box(Vector3(0,.39,-.02),Vector3(.92,.21,.035),game.world.mats.black,false,root)
-			label.billboard=BaseMaterial3D.BILLBOARD_DISABLED
-			label.position.z=.01
-			label.pixel_size=.0034
+		if key in VALVES:
+			game.world.targets[key]["reach"]=2.15
+			game.world.targets[key]["front"]=root.global_basis.z.normalized()
+			panel.install_valve(root,key)
 
 func reset():
 	game.state["facility_done"]={}
 	game.state["facility_next"]={}
+	game.state["pump_detents"]={}
+
+# The host saves completed ratchet teeth only. A player can duck out or
+# hand off at any click. Overlapping grips do not sum partial turns.
+static func notch(state: Dictionary,key: String) -> int:
+	if state.get("facility_done",{}).get(key,false): return TEETH
+	return clampi(int(state.get("pump_detents",{}).get(key,0)),0,TEETH-1)
+
+static func retained(state: Dictionary,key: String) -> float:
+	return float(notch(state,key))*JOBS[key].duration/TEETH
 
 func ready_for(key: String) -> bool:
 	for required in DEPENDENCIES.get(key,[]):
@@ -60,10 +72,19 @@ func hold(p,key: String,delta: float) -> bool:
 			s.facility_next[key]=s.elapsed+3
 			game.notify_player(p.peer_id,reason,3)
 		return true
-	p.hold_progress+=delta
-	if p.hold_progress<JOBS[key].duration: return true
+	if key in VALVES:
+		var before=notch(s,key)
+		p.hold_progress=maxf(p.hold_progress,retained(s,key))+delta
+		var stop=floori(p.hold_progress*TEETH/JOBS[key].duration+.00001)
+		if stop>before and stop<TEETH:
+			if not s.has("pump_detents"): s["pump_detents"]={}
+			s.pump_detents[key]=stop
+			game.broadcast_sound("switch",game.world.targets[key].position)
+	else: p.hold_progress+=delta
+	if p.hold_progress+.00001<JOBS[key].duration: return true
 	p.hold_progress=0
 	s.facility_done[key]=true
+	if key in VALVES and s.has("pump_detents"): s.pump_detents.erase(key)
 	game.broadcast_sound("power",game.world.targets[key].position)
 	game.director.add_pressure(5)
 	var reward=""
@@ -72,12 +93,15 @@ func hold(p,key: String,delta: float) -> bool:
 		s.clean_until=maxf(s.clean_until,s.elapsed+120)
 		for ch in range(8): s.monitor_clean[ch]=s.elapsed+120
 		reward=" · 监控线路净化 120 秒"
-	game.broadcast(JOBS[key].title+"完成"+reward,5)
+	if key=="facility_inlet": game.broadcast("进水已关。去 02 号阀泄压。",2.6)
+	elif key=="facility_outlet": game.broadcast("压力归零。可以合闸了。",2.6)
+	else: game.broadcast(JOBS[key].title+"完成"+reward,5)
 	game.log_event("设施任务",key)
 	return true
 
 func _process(_delta):
-	if game.state.is_empty(): return
+	if game.state.is_empty() or not is_instance_valid(panel): return
+	panel.breaker_pose(game,self)
 	for key in JOBS:
 		var done=game.state.get("facility_done",{}).get(key,false)
 		var reason=blocked_reason(key)
@@ -85,14 +109,13 @@ func _process(_delta):
 		var lamp=scene.get_node(key+"/Lamp")
 		lamp.material_override=game.world.mats.emit if done else game.world.mats.red_emit
 
-		var progress=1.0 if done else 0.0
+		var progress=retained(game.state,key)/JOBS[key].duration if key in VALVES else 1.0 if done else 0.0
 		for p in game.players.values():
 			if not p.captured and p.hold_key==key: progress=maxf(progress,p.hold_progress/JOBS[key].duration)
+		if key in VALVES:
+			panel.gauge_pose(key,progress,notch(game.state,key),done,reason)
+			continue
 		for side in ["Front","Back"]:
 			var bar=scene.get_node(key+"/Progress"+side)
 			bar.scale.x=maxf(.03,minf(1,progress))
 			bar.material_override=game.world.mats.emit if done else game.world.mats.warm_emit
-		if scene.get_node(key).has_node("Wheel"):
-			var wheel=scene.get_node(key+"/Wheel")
-			wheel.rotation.z=(-1 if key=="facility_inlet" else 1)*TAU*progress
-			wheel.get_node("Ring").material_override=game.world.mats.emit if done else game.world.mats.red_emit
