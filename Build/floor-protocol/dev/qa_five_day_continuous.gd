@@ -840,7 +840,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not insert:
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 			if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
-	if (event=="E-01" and task_id in ["steps","sign"]) or (event=="E-02" and task_id=="train"): await step(195)
+	if event=="E-01" and task_id=="sign":
+		var lane=c.five_day.evacuation.lane
+		var matched=lane.plates(c.public.five_day.codes.section).find(c.public.five_day.codes.section)
+		await aim(lane.pads[matched].root)
+		if not check(c.aim()=="five_evac_sign" and lane.slot(p)==matched,"original camera ray picks the correct stamped paddle"): return false
+		key(KEY_E); key(KEY_E,false); await step(5)
+		return check(c.public.five_day.done.has("sign"),"pressing the matching plate routes the party onward")
+	if event=="E-02" and task_id=="train": await step(195)
 	if c.five_day.interaction.automatic(event,task):
 		if event=="D3-05" and task_id.ends_with("_test"):
 			var frame=task_id.get_slice("_",0)
@@ -2774,7 +2781,7 @@ func dawn_evacuation_route():
 				await inspect_station("five_evac_cargo")
 				check(false,"normal ray selects original stored case before departure"); return
 			key(KEY_E); key(KEY_E,false); await step(3)
-			if not check(evacuation.route.carrying(c.public,1),"normal E takes same stored case into original custody before departure"): return
+			if not check(evacuation.route.carrying(c.public,1) and p.inventory.equipped=="evac_toolbox" and not c.panel.visible,"normal E takes the original case directly in hand before departure"): return
 			if not await take_out_evac_case(): return
 			await capture_endpoint("dawn-toolbox-held")
 			if not check(not c.five_day.underground.tools_line.body.visible and not c.public.five_day.world.reserve.gear.has("well_tools"),"dawn custody exposes only one original tool case"): return
@@ -2782,9 +2789,15 @@ func dawn_evacuation_route():
 			if not await walk("real double-gate hatch observation end",point("hatch_observation")): return
 			await aim(c.targets.five_evac_view); key(KEY_F); key(KEY_F,false); await step(3)
 			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2,"normal F opens two independent physical gate optics"): return
-			await step(120)
+			await step(48)
+			var channels=evacuation.observation.channels
+			key(KEY_2); key(KEY_2,false); await step(12)
+			if not check(channels.metro.zoomed and not channels.municipal.zoomed and channels.metro.lens.fov<channels.municipal.lens.fov,"2 zooms the live metro feed without changing the municipal camera"): return
 			await capture_endpoint("gate-feeds")
-			await step(270)
+			if not await opening_click(channels.metro,"restore gate optic"): return
+			await step(12)
+			if not check(not channels.metro.zoomed and channels.metro.lens.fov==channels.municipal.lens.fov,"a direct click returns to the original wide view"): return
+			await step(318)
 			if not check(c.public.five_day.world.underground.gates.municipal<.01 and c.public.five_day.world.underground.gates.metro<.01,"actual municipal gate closes while metro gate remains independently latched"): return
 			if not check(c.public.five_day.done.has("observe"),"actual twin-gate optical session certifies current clearance"): return
 			if not check(evacuation.observation.status.text.contains("通路净空"),"scope confirms when the real three-second inspection completes"): return
@@ -2826,7 +2839,18 @@ func dawn_evacuation_route():
 			if not check(c.aim()=="five_evac_support","normal ray selects real rail-support interaction beside injured carrier"): return
 			key(KEY_Q); key(KEY_Q,false); await step(3)
 			if not check(evacuation.route.state().support==c.member_tokens[1],"normal Q starts the original rail-contact acquisition"): return
-			p.yaw=PI*.5; p.pitch=0
+			if OS.get_environment("FLOOR_PROTOCOL_RAIL_FREELOOK")=="1":
+				key(KEY_CTRL,false,true); Input.action_release("crouch")
+				await step(18)
+				if not check(p.crouching and evacuation.route.solo_rail(p),"the acquired grip keeps the body low after releasing Ctrl"): return
+				key(KEY_Q); key(KEY_Q,false); await step(12)
+				if not check(evacuation.route.state().support=="" and not p.crouching,"Q releases the grip and restores normal posture"): return
+				key(KEY_CTRL,true,true); Input.action_press("crouch"); await step(28)
+				await aim(c.targets.five_evac_support)
+				key(KEY_Q); key(KEY_Q,false); await step(6)
+				key(KEY_CTRL,false,true); Input.action_release("crouch")
+			else:
+				p.yaw=PI*.5; p.pitch=0
 			for i in 120:
 				if evacuation.route.supported() or evacuation.route.state().support!=c.member_tokens[1]: break
 				await step()
@@ -2835,6 +2859,18 @@ func dawn_evacuation_route():
 			# native frames before adding a GPU readback at this sensitive grip.
 			# Walk fully onto the far landing before releasing the case. The
 			# general lane tolerance is .18 m; route history certifies at .15 m.
+			if OS.get_environment("FLOOR_PROTOCOL_RAIL_FREELOOK")=="1":
+				var here=p.position; await step(14)
+				if not check(here.distance_to(p.position)<.05,"no input means no automatic travel"): return
+				p.pitch=-.45; p.yaw=PI*.5+.32
+				Input.action_press("forward"); await step(66); Input.action_release("forward")
+				await step(12)
+				var at=p.position
+				if not check(at.x<here.x-.88 and absf(at.z-here.z)<.09 and evacuation.route.supported(),"W follows the real rail despite an oblique view"): return
+				await capture_endpoint("held-rail")
+				Input.action_press("back"); await step(24); Input.action_release("back")
+				await step(5)
+				if not check(p.position.x>at.x+.22 and evacuation.route.supported(),"S backs up while retaining contact"): return
 			if not await walk_line("actual injured crossing with tool case",c.ORIGIN+evacuation.route.end+Vector3(-.3,0,.25),false,.05): return
 			key(KEY_CTRL,false,true); Input.action_release("crouch"); await step(3)
 			if not check(evacuation.route.state().cargo.crossed,"actual held tool case crosses onto far landing before release"): return

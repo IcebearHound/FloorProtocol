@@ -41,8 +41,8 @@ func point_sound(at: Vector3) -> AudioStreamPlayer3D:
 func build(care):
 	care.w.root.add_child(self); hide()
 	var surface: Vector3=care.surface-Vector3.UP*.035
-	# Clear the washer for care only. Domestic follows the real receiver
-	# marker. Dawn needs its original tuning surface and the matching hitbox.
+	# Keep both units on the same rack at dawn. Domestic follows the
+	# marker, so its receiver and the hitbox must move together.
 	radio_mark=care.c.Layout.house_node(care.c).get_node("Gameplay/RadioBathroom")
 	receiver=care.c.targets.pipe; speaker=care.w.refuge_radio.speaker
 	original_mark=radio_mark.position
@@ -114,7 +114,8 @@ func build(care):
 	knock.stream=KNOCK; knock.volume_db=-2.
 
 func sync(care,f: Dictionary,s: Dictionary):
-	if f.event!="D5-07" or not s.has("supplies"):
+	var morning=f.event=="E-01"
+	if not morning and (f.event!="D5-07" or not s.has("supplies")):
 		if visible:
 			restore()
 			hide(); last=""; afterbeat=false; alarm_at=-100.
@@ -124,6 +125,12 @@ func sync(care,f: Dictionary,s: Dictionary):
 		receiver.global_position=care.c.ORIGIN+radio_slot+Vector3.UP*.1
 		speaker.position=speaker_slot
 		show()
+	if morning:
+		canvas.hide(); lid.hide(); pin.hide(); packing.hide()
+		red.light_energy=.015; stock.light_energy=.082; table.light_energy=.13
+		clip_lamp.emission_energy_multiplier=.08; marker.emission_energy_multiplier=.11
+		rim.emission_energy_multiplier=.03
+		return
 	var layout=s.supplies
 	var pulse=.72+.28*sin(f.event_seconds*4.5)
 	var danger=float(f.event_seconds)-alarm_at

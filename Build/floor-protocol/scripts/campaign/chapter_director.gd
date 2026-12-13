@@ -2090,6 +2090,9 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="E-01" and is_instance_valid(five_day.evacuation.lane):
+			var step=five_day.evacuation.lane.next_step()
+			if not step.is_empty(): return step.title
 		if public.five_day.event=="D5-07" and is_instance_valid(game.local_player):
 			var step=five_day.medical_care.next_step()
 			if not step.is_empty(): return step.title

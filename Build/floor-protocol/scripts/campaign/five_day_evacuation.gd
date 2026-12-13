@@ -6,6 +6,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Library=preload("res://scripts/asset_library.gd")
 const Checks=preload("res://scripts/campaign/five_day_evacuation_checks.gd")
 const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
+var lane
 var route=preload("res://scripts/campaign/five_day_evacuation_route.gd").new()
 var observation=preload("res://scripts/campaign/five_day_evacuation_observation.gd").new()
 var receiver=preload("res://scripts/campaign/five_day_station_receiver.gd").new()
@@ -59,7 +60,7 @@ func setup(world):
 	var junction=Vector3(-9,-10,-40) if Space.active(c) else Vector3(-2.15,-9.305532,-46)
 	bridge=Vector3(-18,-10,-45) if Space.active(c) else Vector3(-15,-9.305532,-55.5)
 	for row in [["five_evac_steps","闸后额外脚步 · 停步核查",steps],["five_evac_sign","维护区段 · 图纸与拓印",junction],["five_evac_bridge","浅水桥 · 全员传递物资",bridge]]:
-		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2]); label(row[0],{"five_evac_steps":"闸后观察窗","five_evac_sign":"维护区段","five_evac_bridge":"维护步道"}[row[0]],row[2]+Vector3(0,2,0))
+		w.anchor(row[0],row[1],row[2]+Vector3(0,1.1,0),row[2])
 	# The opposite wall stops a capsule at Z -70.46. Leave a real
 	# standing lane behind the stripe, including the greeting's 30 cm inset.
 	var receiver=Space.point(c,"B10",Vector3(20,-10.05139,-73.48))
@@ -101,6 +102,8 @@ func setup(world):
 	platform_link.end_position=Vector3(entry.x,-10.0,-74)
 	platform_link.set_navigation_map(c.map.get_node("Navigation").neighborhood_map)
 	route.setup(self)
+	lane=preload("res://scripts/campaign/maintenance_lane.gd").new()
+	lane.build(self,steps,junction)
 	observation.setup(self)
 func build_checkpoint(origin: Vector3):
 	# The two desk lamps wash the staff and the actual phone and terminal.
@@ -260,7 +263,7 @@ func request(id: int,action: String):
 func input(event: InputEvent) -> bool:
 	if not active(c.public) or not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if route.input(event): return true
+	if lane.input(code) or route.input(event): return true
 	if code==KEY_E and c.aim()=="pipe" and c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio"):
 		record_key="pipe"; c.open_panel("five_evac_record"); return true
 	if code==KEY_F and c.aim() in ["pipe","five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_train","five_evac_medic"]:
@@ -367,7 +370,7 @@ func all_near(at: Vector3,radius: float) -> bool:
 	for p in c.game.players.values():
 		if p.downed or p.hidden or p.traversing or (p.global_position-c.ORIGIN).distance_to(at)>radius: return false
 	return not c.game.players.is_empty()
-func guard(event: String,task: String,id: int) -> String:
+func guard(event: String,task: String,id: int,section: String="") -> String:
 	if event not in ["E-01","E-02"]: return ""
 	var f=c.model.data.five_day; var s=state(); var token=c.member_tokens.get(id,"")
 	if s.is_empty(): return "正式撤离现场尚未准备。"
@@ -376,8 +379,9 @@ func guard(event: String,task: String,id: int) -> String:
 		if float(s.observations.get(token,{}).get("clear",0))<3: return "先在观察端看清下方双闸与通路。"
 		if float(w.underground.state().gates.municipal)>=.01 or float(w.underground.state().gates.metro)>=.01: return "等下方双闸合实后，再核查通路净空。"
 	if task=="open" and (not w.underground.state().metro_power or not w.underground.state().metro_latched): return "先恢复地铁闸低压旁路并完成机械闭锁。"
-	if task=="open" and s.route.cargo.mode!="held": return "出发前先按 E 取起卫生间储备旁的原封板工具箱。工具箱需随队下梯，在浅水桥上传递；可用 J 放下再接手。"
-	if task in ["steps","sign","train"] and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
+	if task=="open" and s.route.cargo.mode!="held": return "先提上储备箱旁的工具箱。"
+	if task in ["steps","train"] and float(s.observations.get(token,{}).get(task,0))<3: return "请停下来，看清现场目标。"
+	if task=="sign" and section!=f.codes.section: return "对照拓印，按下同号的键。"
 	if task=="sign" and (not f.items.get("blueprint",false) or not f.items.get("plate_rubbing",false)): return "需携带原图与现场拓印，不能仅凭岔口的熟人声选择路线。"
 	if task=="steps" and not s.route.get("gate_secured",false): return "等待最后一名队员实际过闸，闭锁身后的地铁闸后再核查多余脚步。"
 	if task=="bridge":
@@ -437,8 +441,9 @@ func tick(delta: float):
 		if token.is_empty(): continue
 		if not s.observations.has(token): s.observations[token]={}
 		var row=s.observations[token]
-		for name in ["clear","steps","sign","train"]:
-			var key={"clear":"five_evac_view","steps":"five_evac_steps","sign":"five_evac_sign","train":"five_evac_train"}[name]
+		if f.event=="E-01" and is_instance_valid(lane): lane.scan(p,token,row,f,s,dt)
+		for name in ["clear","train"]:
+			var key="five_evac_view" if name=="clear" else "five_evac_train"
 			var target=c.targets.get(key)
 			var forward=Vector3(-sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.pitch))
 			var looking=is_instance_valid(target) and not p.downed and not p.hidden and not p.traversing and c.Reach.accessible(p,target) and forward.dot((target.global_position-eye).normalized())>.90
@@ -484,6 +489,7 @@ func visuals(delta: float=0):
 	props.visible=visible
 	if is_instance_valid(platform_link): platform_link.enabled=visible
 	route.visuals()
+	if visible: lane.sync(c.public.five_day,s)
 	observation.visuals()
 	receiver.visuals()
 	threshold.visible=visible
@@ -497,6 +503,11 @@ func visuals(delta: float=0):
 	var offset=travel(s)
 	if train_frame.position.x!=offset: train_frame.position.x=offset
 	for key in BINDINGS.values(): layers[c.targets[key]]=4 if visible else 0
+	if visible:
+		var f=c.public.five_day
+		if f.event!="E-01" or not s.route.gate_secured or f.done.has("steps"): layers[c.targets.five_evac_steps]=0
+		if f.event!="E-01" or f.done.has("open"): layers[c.targets.five_evac_view]=0
+		if f.event!="E-01": layers[c.targets.five_evac_sign]=0
 	for body in train_frame.find_children("*","PhysicsBody3D",true,false): layers[body]=solid_layer
 	var opening=1.0 if Checks.boarding_cleared(c.public.five_day) and not s.get("boarded",false) else 0.0
 	if not doors_initialized: door_open=opening; doors_initialized=true
@@ -540,6 +551,8 @@ func visuals(delta: float=0):
 func restore():
 	visuals_initialized=false; visuals_active=false
 	route.clear_hands()
+	if is_instance_valid(lane) and is_instance_valid(lane.gate_mark): lane.gate_mark.show()
+	lane=null
 	receiver.restore()
 	ride.restore()
 	release_passengers()

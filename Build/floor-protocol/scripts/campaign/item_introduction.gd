@@ -92,9 +92,14 @@ func tick():
 	var count=rows.size()
 	rows=merge_rows(rows)
 	# These are physical transfers, not newly discovered inventory.
-	# The prop and the bedside objective already show what changed.
-	if not facility and c.public.get("five_day",{}).get("event","")=="D5-07":
-		rows=rows.filter(func(row): return row.key not in ["dirty_canvas","care_kit","care_dressing","care_water","medical_card"])
+	# Keep unrelated loot in the same receipt. The original documents
+	# reappear with the toolbox when it changes hands; they aren't new.
+	if not facility:
+		var event=c.public.get("five_day",{}).get("event","")
+		if event=="D5-07":
+			rows=rows.filter(func(row): return row.key not in ["dirty_canvas","care_kit","care_dressing","care_water","medical_card"])
+		elif event in ["E-01","E-02"] and rows.any(func(row): return row.key=="evac_toolbox"):
+			rows=rows.filter(func(row): return row.key not in ["evac_toolbox","blueprint","plate_rubbing","medical_card"])
 		if rows.is_empty():
 			for _i in count: pending.pop_front()
 			return

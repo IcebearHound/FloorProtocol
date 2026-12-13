@@ -243,7 +243,10 @@ func update_view_rigs():
 		var normal=Vector3(side_x,0,horizontal)
 		var closest=local_hand+normal*maxf(0,(.14-normal.dot(local_hand))/normal.length_squared())
 		var reach=shoulder.distance_to(equipment.world_pose(chain.forearm).origin)+equipment.world_pose(chain.forearm).origin.distance_to(hand.origin)-.005
-		var tangent=Vector3(side_x*.40,-.22,-.16)-closest; tangent-=normal*(tangent.dot(normal)/normal.length_squared())
+		var rest=Vector3(side_x*.40,-.22,-.16)
+		if pose_role.begins_with("carry"):
+			rest=local_hand+Vector3(side_x*.36,-.27,.22)
+		var tangent=rest-closest; tangent-=normal*(tangent.dot(normal)/normal.length_squared())
 		var radius=sqrt(maxf(0,reach*reach-closest.distance_squared_to(local_hand)))
 		var anchor=camera.to_global(closest+tangent.limit_length(radius))
 		var delta=Transform3D(rotation,anchor-rotation*shoulder); var entry=view_rigs[side]; var skeleton: Skeleton3D=entry.rig
@@ -261,7 +264,7 @@ func solve_view_arm(entry: Dictionary,side: String,target: Vector3):
 	# of the same physical case while its final wrist/palm retain source pose.
 	var side_x=signf(player.camera.to_local(shoulder).x)
 	var pole=player.camera.global_basis*Vector3(side_x*1.5,.45,.1)
-	if side=="right" and pose_role.begins_with("carry"): pole=player.camera.global_basis*Vector3(side_x*1.5,0,.1)+Vector3.UP
+	if pose_role.begins_with("carry"): pole=player.camera.global_basis*Vector3(side_x*1.52,.05 if side=="right" else -.52,.45)
 	pole=(pole-direction*pole.dot(direction)).normalized()
 	solver.swing(chain.arm,chain.forearm,shoulder+direction*along+pole*height); solver.swing(chain.forearm,chain.hand,target)
 
@@ -274,7 +277,7 @@ func update_arms(engaged: bool):
 	for row in arm_meshes:
 		var source=row.source.get_ref()
 		if not is_instance_valid(source): row.copy.hide(); continue
-		row.copy.global_transform=view_rigs[row.side].delta*source.global_transform; row.copy.set_surface_override_material(0,source.get_active_material(row.surface)); row.copy.visible=source.is_visible_in_tree()
+		row.copy.global_transform=view_rigs[row.side].delta*source.global_transform; row.copy.set_surface_override_material(0,source.get_active_material(row.surface)); row.copy.visible=source.is_visible_in_tree() and (row.side!="left" or not pose_role.begins_with("carry") or targets.has("left"))
 
 func release():
 	targets={}; snapshot={}; approach={}; pose_role=""

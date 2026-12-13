@@ -328,7 +328,12 @@ static func hint(c) -> String:
 	if to>0: return "[ E ] 递给队友："+load(CatalogPath).title(p.inventory.equipped) if p.inventory.equipped!="none" else "从背包选中物品，拿出后对准队友按 E"
 	# This is read-only HUD work. Reuse the same camera-pose query as the
 	# prompt, rather than scanning every district target a second time.
-	if not legacy_action(c,c.presentation_aim()).is_empty(): return "[ E ] 领取 / 交接实体物品 · 递出前从背包选中拿出"
+	var legacy=legacy_action(c,c.presentation_aim())
+	if not legacy.is_empty():
+		if legacy[0]=="radio":
+			if legacy[1]=="pack" and c.public.get("five_day",{}).get("event","")=="E-01": return "[ F ] 重听广播   [ E ] 收起收音机"
+			return "[ E ] 放下收音机" if legacy[1]=="place" else "[ E ] 拿起收音机"
+		return "[ E ] 领取 / 交接实体物品 · 递出前从背包选中拿出"
 	return ""
 static func legacy_action(c,station: String) -> Array:
 	var base=c.Layout.base_key(station)

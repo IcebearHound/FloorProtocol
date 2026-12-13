@@ -440,7 +440,8 @@ func _physics_process(delta):
 	var can_move = (game.pointer.gameplay() or (game.pointer.owns_focus() and monitor)) and game.phase=="playing" and not game.ui_block and not captured and death_until<=game.state.get("elapsed",0) and not hidden
 	if (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
 	if is_instance_valid(game.campaign) and game.campaign.active and (game.campaign.paused or game.campaign.failure): can_move=false
-	crouching = can_move and Input.is_action_pressed("crouch")
+	var guided=can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.route.solo_rail(self)
+	crouching = can_move and (guided or Input.is_action_pressed("crouch"))
 	badge = can_move and not monitor and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
 	var input = Input.get_vector("left","right","forward","back") if can_move else Vector2.ZERO
 	var run = can_move and Input.is_action_pressed("sprint") and not sprint_exhausted and stamina>0 and input.length()>.1 and not crouching and not monitor and not badge and input.y<.5
@@ -461,6 +462,7 @@ func _physics_process(delta):
 	var dir=transform.basis*Vector3(input.x,0,input.y)
 	var planar=Vector2(velocity.x,velocity.z)
 	var desired=Vector2(dir.x,dir.z)*speed
+	if guided: desired=game.campaign.five_day.evacuation.route.along_rail(self,input)*speed
 	if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hold_event in ["D2-03","D3-02","D3-04"]:
 		var shift=game.campaign.five_day
 		var follow=Vector2.INF

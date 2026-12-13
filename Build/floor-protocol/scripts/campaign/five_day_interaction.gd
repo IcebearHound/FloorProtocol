@@ -11,7 +11,7 @@ const OBSERVE={
 	# The operator already sights the plate for 2 s and the returned mark for 1.5 s
 	# in the physical guard. Only reconfirm the line of sight on this tick.
 	"D5-03/plate":.1,"D5-03/mark":.1,
-	"D5-05/inspect":1.5,"E-01/steps":1.2,"E-01/sign":1.2,
+	"D5-05/inspect":1.5,"E-01/steps":.08,
 	"E-02/train":1.5
 }
 const OUTCOMES=["D1-01/close","D1-02/escape","D1-03/isolate","D1-05/refuse","D1-05/map","D1-05/store",
@@ -19,7 +19,7 @@ const OUTCOMES=["D1-01/close","D1-02/escape","D1-03/isolate","D1-05/refuse","D1-
 	"D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
-const PASSIVE=["D3-04/arrive","D2-02/admin","D2-02/voice","D3-06/chicken","D4-04/clear"] # Their adapters own sight and sound evidence.
+const PASSIVE=["E-01/sign","D3-04/arrive","D2-02/admin","D2-02/voice","D3-06/chicken","D4-04/clear"] # Their adapters own sight and sound evidence.
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null

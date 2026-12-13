@@ -2610,7 +2610,7 @@
         {
           "id": "observe",
           "station": "hatch_observation",
-          "title": "确认市政侧隔离栅已闭锁，通路净空",
+          "title": "检查双闸，确认通路净空",
           "needs": [
             "radio"
           ],
@@ -2620,7 +2620,7 @@
         {
           "id": "open",
           "station": "hatch",
-          "title": "受控开启地铁方向分隔闸",
+          "title": "带上工具箱，只开地铁闸",
           "needs": [
             "observe"
           ],
@@ -2630,7 +2630,7 @@
         {
           "id": "steps",
           "station": "underground_window",
-          "title": "停步核查多出的脚步，观察闸后",
+          "title": "过闸后停步，回头看闸后",
           "needs": [
             "open"
           ],
@@ -2640,7 +2640,7 @@
         {
           "id": "sign",
           "station": "underground_junction",
-          "title": "用图纸与拓印核对岔口段号",
+          "title": "按下和拓印相符的段号",
           "needs": [
             "steps"
           ],
@@ -2650,7 +2650,7 @@
         {
           "id": "bridge",
           "station": "underground_bridge",
-          "title": "传递重物并扶伤者通过浅水过桥",
+          "title": "带上工具箱，扶稳过桥",
           "needs": [
             "sign"
           ],

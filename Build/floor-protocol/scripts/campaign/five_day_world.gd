@@ -411,6 +411,9 @@ func _interaction_hint(key: String) -> String:
 	if key==underground.lift.CALL: return underground.lift.call_hint()
 	var extra_hint=delivery.hint(key)
 	if not extra_hint.is_empty(): return extra_hint
+	if c.public.five_day.event=="E-01" and is_instance_valid(evacuation.lane):
+		var inspect=evacuation.lane.hint(key)
+		if not inspect.is_empty(): return inspect
 	var evacuation_hint=evacuation.route.hint(key)
 	if not evacuation_hint.is_empty(): return evacuation_hint
 	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ F ] 观察下方双闸"
@@ -915,7 +918,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event in ["D5-02","D5-03","D5-04","D5-06","D5-07"] or event+"/"+task in ["D4-02/cache","D4-04/cache"] or event=="D3-05" and task!="weakness" and task!="release":
+	if event in ["D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache"] or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"
@@ -946,7 +949,7 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 		if int(c.model.data.supplies.get("flashlight",0))<1: return "把手电带回家。"
 		if not c.game.players.values().all(func(p): return c.residential_space.inside_home(c,p.global_position)): return "等队友回到屋内。"
 		if not interaction.closed("home_door"): return "关好前门。"
-	if event in ["E-01","E-02"]: return evacuation.guard(event,task,int(who.id))
+	if event in ["E-01","E-02"]: return evacuation.guard(event,task,int(who.id),str(who.get("section","")))
 	if event=="D5-06": return hatch_struggle.guard(task,int(who.id))
 	if event=="D5-07": return medical_care.guard(task,int(who.id))
 	if event=="D5-05":

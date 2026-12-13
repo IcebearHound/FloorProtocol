@@ -97,14 +97,12 @@ func setup(evac):
 	e.w.anchor("five_evac_cargo","重物 · 取起 / 放下 / 接手",start+Vector3(0,.65,0),start)
 	e.w.anchor("five_evac_support","浅水桥 · 扶助 / 扶栏慢行",start+Vector3(0,1.35,-.25),start)
 	e.c.targets.five_evac_bridge.position=end+Vector3(0,1.1,0); e.c.targets.five_evac_bridge.set_meta("approach",end)
-	e.signs.five_evac_bridge.position=end+Vector3(0,2,0); e.signs.five_evac_bridge.text="维护步道 · 核验区方向"
+	e.c.targets.five_evac_support.get_child(0).shape.size=Vector3(.72,.21,.19)
 	phantom=load("res://scripts/staff_avatar.gd").new(); props.add_child(phantom); phantom.build(false,4,"cast/psx/Character_Male_34")
 	phantom.position=Vector3(-2.15,-9.305532,-30.25)
 	water_sound=AudioStreamPlayer3D.new(); props.add_child(water_sound); water_sound.stream=load("res://assets/five-day/evac-water-step.ogg"); water_sound.bus="SFX"; water_sound.max_distance=14; water_sound.unit_size=4; water_sound.volume_db=-22
 	for key in ["evac_wrong_branch_voice","evac_drip_audio"]:
 		var slot=e.w.Assets.instantiate(key); props.add_child(slot); slot.position=Vector3(1.5,-8,-46) if key=="evac_wrong_branch_voice" else at
-	e.label("five_evac_wrong","段号 X-00",Vector3(1.5,-7.8,-46))
-	e.label("five_evac_correct","维护段\n← 检修步道 / 核验区",Vector3(-2.15,-7.45,-49))
 	var lamp=OmniLight3D.new(); props.add_child(lamp); lamp.position=Vector3(-2.15,-6.9,-46); lamp.omni_range=5; lamp.light_energy=.22; lamp.light_color=Color("8ea69b")
 func cache_rail(rail: Node3D):
 	var meshes=[]
@@ -189,6 +187,7 @@ func land_case(cargo: Dictionary,p=null):
 	var point=center-e.c.ORIGIN-Vector3.UP*.05
 	if not hit.is_empty(): point=hit.position-e.c.ORIGIN+Vector3.UP*(bounds.size.y*case.scale.y*.5-.05+.005)
 	cargo.position=[point.x,point.y,point.z]; cargo.mode="ground"; cargo.holder=""; case_contact={}
+	if is_instance_valid(p) and p.inventory.equipped=="evac_toolbox": p.inventory.equipped="none"
 func support_patient():
 	if e.c.game.authority: return injured_player()
 	var token=e.c.public.get("five_day",{}).get("injury",{}).get("token","")
@@ -236,6 +235,20 @@ func carrying(view: Dictionary,id: int) -> bool:
 	if e==null: return false
 	var cargo=view.get("five_day",{}).get("world",{}).get("evacuation",{}).get("route",{}).get("cargo",{})
 	return cargo.get("mode","")=="held" and cargo.get("holder","")==e.identity(view,id)
+func solo_rail(p) -> bool:
+	if e==null or e.c.game.players.size()!=1: return false
+	var f=e.c.public.get("five_day",{})
+	if f.get("event","")!="E-01": return false
+	var s=f.world.get("evacuation",{}).get("route",{})
+	var token=e.identity(e.c.public,p.peer_id)
+	return not token.is_empty() and s.get("support","")==token and s.get("crossings",{}).get(token,0)!=3
+
+func along_rail(p,input: Vector2) -> Vector2:
+	# W/S move along the pipe even when the player turns to look at the
+	# water. No automatic travel, no movement without directional input.
+	var lateral=at.z+.25-(p.global_position.z-e.c.ORIGIN.z)
+	return Vector2(input.y,clampf(lateral*3.,-.46,.46)*absf(input.y)).limit_length(1.)
+
 func speed(id: int) -> float:
 	if e==null: return INF
 	var f=e.c.public.get("five_day",{}); var s=f.get("world",{}).get("evacuation",{}).get("route",{})
@@ -250,18 +263,27 @@ func input(event: InputEventKey) -> bool:
 		e.c.request("five_evac_route",e.c.aim(),""); return true
 	if code==KEY_J and carrying(e.c.public,e.c.game.local_player.peer_id): e.c.request("five_evac_route","drop",""); return true
 	if code==KEY_E and e.c.aim()=="five_evac_cargo": e.c.request("five_evac_route","take",""); return true
-	if code==KEY_Q and e.c.aim() in ["five_evac_support","five_evac_cargo","five_evac_bridge"]: e.c.request("five_evac_route","support",""); return true
+	if code==KEY_Q and e.c.public.five_day.event=="E-01":
+		var token=e.identity(e.c.public,e.c.game.local_player.peer_id)
+		var s=e.c.public.five_day.world.evacuation.route
+		if e.c.aim()=="five_evac_support" or not token.is_empty() and s.support==token:
+			e.c.request("five_evac_route","support",""); return true
 	return false
 func hint(key: String) -> String:
 	if e==null: return ""
 	var f=e.c.public.get("five_day",{})
 	if key in ["five_gate_metro_near","five_gate_metro_far"] and f.get("event","") in ["E-01","E-02"] and f.done.has("open") and not f.world.evacuation.get("boarded",false): return "[ E ] 开关地铁方向分隔闸"
 	if f.get("event","") not in ["E-01","E-02"] or f.world.evacuation.get("boarded",false): return ""
-	if key=="five_evac_cargo": return "[ J ] 放下工具箱" if carrying(e.c.public,e.c.game.multiplayer.get_unique_id()) else "[ E ] 工具箱放入背包"
-	if key=="five_evac_support" and f.event=="E-01": return "[ Q ] 松手" if f.world.evacuation.route.support==e.identity(e.c.public,e.c.game.multiplayer.get_unique_id()) else "[ Q ] 扶栏慢行" if e.c.game.players.size()==1 else "[ Q ] 扶助伤者"
+	if key=="five_evac_cargo": return "[ E ] 提起工具箱" if f.world.evacuation.route.cargo.mode=="ground" else "同伴提着工具箱"
+	if key=="five_evac_support" and f.event=="E-01":
+		if f.world.evacuation.route.support==e.identity(e.c.public,e.c.game.local_player.peer_id): return "[ Q ] 松手"
+		if e.c.game.players.size()>1: return "[ Q ] 扶住伤者"
+		return "[ Q ] 扶住栏杆" if e.c.game.local_player.crouching else "[ Ctrl ] 蹲下，靠近黄标"
 	return ""
 func request(id: int,action: String):
 	var c=e.c; var s=state(); var p=c.game.players.get(id)
+	if action.begins_with("plate:"):
+		e.lane.request(id,action); return
 	if action in ["five_gate_metro_near","five_gate_metro_far"]:
 		if c.model.data.five_day.event not in ["E-01","E-02"] or s.is_empty() or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
 		if (id!=1 and not c.ready_peers.has(id)) or not c.model.data.five_day.done.has("open") or e.state().get("boarded",false) or not e.w.underground.state().metro_power or e.w.request_context(id,action).is_empty(): return
@@ -282,12 +304,17 @@ func request(id: int,action: String):
 	elif action=="support" and c.model.data.five_day.event=="E-01" and absf(point.x-at.x)<4 and absf(point.z-at.z)<1.4:
 		var injured=injured_player()
 		if s.support==token: s.support=""; e.w.commit(); return
+		if c.game.players.size()==1:
+			if not p.crouching: c.send_message(id,"蹲下，靠近左边的黄标。"); return
+			if absf(point.y-at.y)>.5 or absf(point.z-at.z-.65)>.7 or not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets.five_evac_support,1.55):
+				c.send_message(id,"靠近左边的黄标再扶栏。"); return
 		if not live_player(injured) or p.global_position.distance_to(injured.global_position)>1.25: c.send_message(id,"先贴近伤者肩臂再扶助；单人靠近栏杆蹲下扶栏。"); return
 		if c.game.players.size()>1 and p==injured: c.send_message(id,"请由身旁队友扶助。途中可停下或退回。"); return
 		if c.game.players.size()>1 and cargo.mode=="held" and cargo.holder==token: c.send_message(id,"先放下重物或交给另一名队员，再腾手扶助伤者。"); return
 		s.support=token; support_token=token; support_acquire=.95
 	else: return
 	e.w.commit()
+	if action=="take": c.equip_owned_item(id,"evac_toolbox")
 func injured_player():
 	var token=e.c.model.data.five_day.injury.get("token","")
 	for id in e.c.game.players:
@@ -464,6 +491,9 @@ func tick(delta: float):
 			if token!=c.model.data.five_day.injury.get("token","") or supported():
 				s.crossings[token]=3
 				if s.cargo.mode=="held" and s.cargo.holder==token and not case_contact.is_empty() and case_contact.peer==id and Time.get_ticks_msec()-int(case_contact.ticks)<250: s.cargo.crossed=true
+	if c.model.data.five_day.done.has("steps") or not s.gate_secured:
+		previous_movement=false; extra_delay=-1
+		return
 	if moving: extra_delay=-1; extra_clock-=delta
 	elif previous_movement: extra_delay=.5
 	if extra_delay>=0:
@@ -490,7 +520,6 @@ func visuals():
 		if solid.collision_layer!=bridge_layer: solid.collision_layer=bridge_layer
 	var s=c.public.get("five_day",{}).get("world",{}).get("evacuation",{}).get("route",{})
 	if s.is_empty(): cargo_audio={}; return
-	phantom.visible=visible and s.get("gate_secured",false) and not c.public.five_day.done.has("sign") and c.public.five_day.event=="E-01"
 	var cargo=s.cargo; var point=Vector3(cargo.position[0],cargo.position[1],cargo.position[2])
 	if visible:
 		for id in c.game.players:
@@ -512,13 +541,25 @@ func visuals():
 	var box_bounds: AABB=case.get_meta("box_bounds")
 	var cargo_target=case.global_transform*box_bounds.get_center()+Vector3.UP*.15
 	if c.targets.five_evac_cargo.global_position!=cargo_target: c.targets.five_evac_cargo.global_position=cargo_target
+	if cargo.mode=="ground":
+		var stop=e.w.approach("bath_storage")-c.ORIGIN if point.y> -6 else point
+		c.targets.five_evac_cargo.set_meta("approach",stop)
 	update_cargo_audio(cargo,visible and c.public.five_day.items.get("well_tools",false))
 	var patient=injured_player() if c.game.authority else null
 	if not c.game.authority:
 		for id in c.game.players:
 			if e.identity(c.public,id)==c.public.five_day.injury.get("token",""): patient=c.game.players[id]
 	if is_instance_valid(patient):
-		var support_target=patient.global_position+Vector3(.45,1.05,-.15)
+		var solo=c.game.players.size()==1
+		var support_target=patient.global_position+Vector3(.14,1.18,-.08)
+		if solo:
+			# The prompt slides along the actual left pipe. The Skin solver
+			# below still has to reach its measured metal surface.
+			var x=clampf(patient.global_position.x-c.ORIGIN.x-.46,end.x+.36,start.x-.36)
+			support_target=c.ORIGIN+Vector3(x,at.y+.875,at.z+.652)
+		var shape=c.targets.five_evac_support.get_child(0).shape
+		var extent=Vector3(.72,.21,.19) if solo else Vector3(.52,.61,.4)
+		if shape.size!=extent: shape.size=extent
 		if c.targets.five_evac_support.global_position!=support_target: c.targets.five_evac_support.global_position=support_target
 	# J releases the conserved case without aiming. Its interaction volume
 	# must not intercept its own carrier's ray to a hatch or station device;
@@ -529,7 +570,6 @@ func visuals():
 	var near_bridge=is_instance_valid(patient) and absf(patient.global_position.x-c.ORIGIN.x-at.x)<4 and absf(patient.global_position.z-c.ORIGIN.z-at.z)<1.4 and absf(patient.global_position.y-c.ORIGIN.y-at.y)<.5
 	var support_layer=4 if visible and c.public.five_day.event=="E-01" and near_bridge else 0
 	if c.targets.five_evac_support.collision_layer!=support_layer: c.targets.five_evac_support.collision_layer=support_layer
-	e.signs.five_evac_correct.text="维护段 "+str(c.public.five_day.codes.section)+"\n← 检修步道 / 核验区"
 func update_cargo_audio(cargo: Dictionary,visible: bool):
 	# Seed restored/hidden state silently; consume skipped cues immediately.
 	var current={"mode":str(cargo.get("mode","")),"visible":visible}

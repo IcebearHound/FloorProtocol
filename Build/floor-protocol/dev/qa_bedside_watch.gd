@@ -13,7 +13,7 @@ func route():
 	await fifth_day_refuge_route()
 	if c.public.five_day.event!="E-01": return
 	await step(6)
-	check(not props.visible and props.receiver.position.is_equal_approx(props.original_pipe) and props.speaker.position.is_equal_approx(props.original_speaker) and props.radio_mark.position.is_equal_approx(props.original_mark),"dawn returns the receiver, its ray and the wired speaker to the original positions")
+	check(props.visible and props.receiver.global_position.is_equal_approx(props.radio_mark.global_position+Vector3.UP*.1) and props.speaker.position.is_equal_approx(props.speaker_slot) and props.radio_mark.global_position.is_equal_approx(c.ORIGIN+props.radio_slot),"dawn leaves both receivers and the tuning ray on the same shelf without overlap")
 	check(not care.rest.overlay.visible and not care.rest.sleeping() and p.camera.position.y>1.4,"dawn returns the player to standing")
 
 func aim(target: Node3D):
