@@ -15,6 +15,7 @@ var lift:=0.0
 var last_action:=""
 var previous_dish: Node3D
 var fitted:=false
+var inspecting=false
 
 func setup(c):
 	name="IntakeBand"
@@ -72,6 +73,27 @@ func set_dish(dish: Node3D):
 	if is_instance_valid(dish):
 		for mesh in dish.find_children("*","MeshInstance3D",true,false): Layers.set_mask(mesh,2)
 
+func prepare_arm(p) -> bool:
+	if arm.source_rig!=p.equipment.rig or not is_instance_valid(arm.patient_arm):
+		fitted=arm.build_patient_arm(p)
+	return fitted
+
+func raise_evidence(c,lens: Camera3D,amount: float,slip: bool) -> Transform3D:
+	var p=c.game.local_player
+	if not prepare_arm(p):
+		# The choice also works during avatar reconstruction on reconnect.
+		return lens.global_transform*Transform3D(Basis(Vector3.RIGHT,.37),Vector3(.09,-.13,-.68))
+	var reach=Vector3(-.032 if slip else -.077,.129 if slip else .076,-.146)
+	reach.y-=.39*(1.-amount)
+	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,true,lens)
+	arm.view_light.global_position=lens.to_global(Vector3(.052,.016,-.31))
+	arm.view_light.light_energy=.17; arm.view_light.show()
+	if not c.safe07.CounterService.record_for(c.public,c.safe07.patient_token(p.peer_id)).is_empty():
+		arm.local_dressing(pose,"cradle",1.,true)
+	cuff.global_transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,.079,0))
+	cuff.show()
+	return arm.palm_pose
+
 func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: float):
 	var p=c.game.local_player
 	var action=str(task.get("action",""))
@@ -88,6 +110,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	lift=maxf(0.,lift-delta)
 	var view=is_instance_valid(p) and p.camera.current and c.public.stage=="intake" and not (p.dev_third_person or p.hidden or p.downed or p.monitor or p.inventory.bag_open or c.panel.visible)
 	set_dish(dish if held and view else null)
+	if inspecting: return # The counter close-up owns this arm until release.
 	hide_view()
 	if not view: return
 	if action=="eat":
@@ -95,9 +118,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		ticket.rotation.y+=.11; ticket.show()
 		return
 	if not held and action not in ["register","medical","take"] and settle<=0.: return
-	if arm.source_rig!=p.equipment.rig or not is_instance_valid(arm.patient_arm):
-		fitted=arm.build_patient_arm(p)
-	if not fitted: return
+	if not prepare_arm(p): return
 	var serve=action=="take"
 	var up=held or serve
 	var extension=smoothstep(.0,.23,age) if not action.is_empty() else smoothstep(0.,.44,settle)

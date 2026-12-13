@@ -672,7 +672,9 @@ func refresh_objective_hud(delta: float=0.0):
 	field_heading.text=State.FiveDay.field_title(public) if home_story else SafeGuide.heading(public)
 	var retreat=home_story and public.five_day.event=="D3-04" and float(public.five_day.gate_remaining)>=0
 	# The resident can still be speaking when the player takes the trolley.
-	if is_instance_valid(actions.textbox): actions.textbox.field_baseline=233. if retreat else 739.
+	if is_instance_valid(actions.textbox):
+		var counter=is_instance_valid(actions.evidence_focus) and actions.evidence_focus.visible
+		actions.textbox.field_baseline=233. if retreat else 864. if counter else 739.
 	if retreat:
 		title.text="东门   /   00:%02d"%ceili(public.five_day.gate_remaining)
 		field_heading.text="他们来了"
@@ -1391,6 +1393,9 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		else: p.health=minf(p.max_health(),p.health+change); vitals.remember(p)
 	model.data["revision"]=int(model.data.get("revision",0))+1
 	public=model.public_view()
+	# A close-up can commit between physics ticks. Hide the taken ticket
+	# and serving before the camera cuts back to the counter.
+	if new_morning_record and safe07.enabled(): safe07.visuals(0.)
 	if response=="FAIL": failure=true
 	if action=="fridge" and value=="open" and Domestic.flags(public,Layout.house_for_key(station)).get("fridge_open",false):
 		if not fridge_users.has(station): fridge_users[station]=[]

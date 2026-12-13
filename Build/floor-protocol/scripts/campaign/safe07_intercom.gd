@@ -6,6 +6,8 @@ const DARK="172827"
 const MINT="a3edd4"
 const CENTER=Vector3(-.244,.155,.277)
 const WIDTH=1.06
+var handset: MeshInstance3D
+var saw_closeup=false
 var glass: MeshInstance3D
 var tape
 var camera: Camera3D
@@ -45,7 +47,7 @@ func install(f,c):
 		f.slab(self,Vector3(.634,.37-i*.021,.1),Vector3(.255,.009,.012),"111817")
 	# Recessed handgrip with a separate hook switch and a coiled cord.
 	f.slab(self,Vector3(.631,.025,.153),Vector3(.236,.394,.089),"171b1b")
-	f.slab(self,Vector3(.631,.024,.23),Vector3(.093,.374,.086),"994832")
+	handset=f.slab(self,Vector3(.631,.024,.23),Vector3(.093,.374,.086),"994832")
 	for side in [-1,1]:
 		var cap=f.group(self,Vector3(.631,.023+side*.164,.233))
 		f.slab(cap,Vector3.ZERO,Vector3(.202,.088,.138),"aa573a")
@@ -119,6 +121,13 @@ void fragment(){
 	material.shader=fx; material.set_shader_parameter("recording",tape.get_texture())
 	glass.material_override=material; glass.show(); idle.hide()
 	controls.text="拖动定位      ←  →  逐帧      R   重播"
+
+func can_report() -> bool:
+	# Reconnecting the call should not demand another full playback. A player
+	# can also scrub directly to the first frame where the item faces the lens.
+	if not saw_closeup and is_instance_valid(tape) and tape.frame>=Tape.REVEAL:
+		saw_closeup=true
+	return saw_closeup and is_instance_valid(tape)
 
 func close():
 	camera=null; dragging=false

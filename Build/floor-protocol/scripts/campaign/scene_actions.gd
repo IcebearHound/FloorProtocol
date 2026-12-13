@@ -16,6 +16,7 @@ const DialogueActor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const CabinetPolicy=preload("res://scripts/campaign/cabinet_policy.gd")
 var camera: Camera3D
 var lens: Control
+var evidence_focus: Control
 var transcript_until=0
 var invitation_call_caption_layout={}
 var community_call_caption_layer={}
@@ -41,6 +42,8 @@ func setup(chapter,screen: Control):
 	lens.phone_requested.connect(func():
 		if lens.visible and c.Layout.base_key(talking)=="visitor" and not mandatory():
 			finish(); c.handbook.open())
+	evidence_focus=preload("res://scripts/campaign/safe07_evidence_focus.gd").new()
+	screen.add_child(evidence_focus); screen.move_child(evidence_focus,c.panel.get_index())
 	screen.move_child(textbox,c.panel.get_index())
 	screen.move_child(textbox.choices,c.panel.get_index())
 
@@ -242,7 +245,10 @@ func refresh_choices():
 	if c.Layout.base_key(talking)=="visitor" and options.is_empty() and not c.five_day.enabled():
 		finish(); return
 	var rows=[]
-	for option in options: rows.append({"id":choice_id(option),"text":response(option)})
+	for option in options:
+		var row={"id":choice_id(option),"text":response(option)}
+		if talking=="alarm" and c.safe07.enabled(): row["disabled"]=not c.safe07.fittings.intercom.can_report()
+		rows.append(row)
 	if not mandatory(): rows.append({"id":"__end","text":"结束交谈"})
 	textbox.choices.context_active=true
 	textbox.choices.set_options(rows)
@@ -282,6 +288,7 @@ func visitor_guidance() -> String:
 func submit_choice(id: String):
 	if talking.is_empty() or not c.game.pointer.focused: return
 	if id=="__end": finish(); return
+	if talking=="alarm" and c.safe07.enabled() and not c.safe07.fittings.intercom.can_report(): return
 	if not c.targets.has(talking) or not c.Reach.accessible(c.game.local_player,c.targets[talking]): finish(); return
 	collect(talking,true)
 	for i in options.size():
@@ -353,11 +360,14 @@ func begin(key: String):
 	camera.current=true
 	if key=="alarm" and c.safe07.enabled():
 		c.safe07.fittings.intercom.open(c,camera)
+		evidence_focus.enter(c,key)
+		refresh_choices()
 		return
 	bind_actor()
 	if key=="meal" and c.public.stage=="morning" and c.safe07.enabled():
 		camera.global_position=c.map.to_global(Vector3(-.08,1.78,-3.17))
 		camera.fov=50; camera.look_at(c.map.to_global(Vector3(0,1.216,-5.22)))
+		evidence_focus.enter(c,key)
 
 func bind_actor():
 	if talking=="shop" and c.day4_shop_service():
@@ -433,6 +443,7 @@ func transcript(entry: Dictionary):
 
 func finish(force: bool=false):
 	if talking.is_empty() or mandatory() and not force: return
+	if is_instance_valid(evidence_focus) and evidence_focus.visible: evidence_focus.leave()
 	if talking=="alarm" and is_instance_valid(c.safe07.fittings): c.safe07.fittings.intercom.close()
 	if is_instance_valid(dialogue_actor): dialogue_actor.end_dialogue()
 	dialogue_actor=null

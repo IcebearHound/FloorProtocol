@@ -3287,6 +3287,10 @@ func morning_conversation(station: String,choice: String) -> bool:
 		if c.actions.textbox.choices.selected==index: break
 		key(KEY_DOWN); key(KEY_DOWN,false)
 	key(KEY_ENTER); key(KEY_ENTER,false); await step(8)
+	if station=="meal":
+		for tick in 82:
+			if c.public.evidence.has("morning_list"): break
+			await step()
 	if c.active and not c.actions.talking.is_empty(): key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 	return true
 

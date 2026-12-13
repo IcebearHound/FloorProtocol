@@ -5,6 +5,7 @@ const Counter=preload("res://scripts/campaign/safe07_counter_service.gd")
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const LAST=47
 const RATE=8
+const REVEAL=35
 var double
 var hands
 var item: Node3D
@@ -24,6 +25,25 @@ func write(at: Vector2,copy: String,px: int) -> Label:
 	text.add_theme_color_override("font_outline_color",Color("0b1818"))
 	add_child(text)
 	return text
+
+static func ink_circle(dish: Node3D,writing: bool=false) -> MeshInstance3D:
+	var mark=MeshInstance3D.new(); var ink=TorusMesh.new()
+	ink.inner_radius=.037; ink.outer_radius=.045; mark.mesh=ink
+	if writing:
+		var stroke=ShaderMaterial.new(); stroke.shader=Shader.new()
+		stroke.shader.code="""shader_type spatial;
+varying vec2 local;
+uniform float amount = 0.0;
+void vertex() { local = VERTEX.xz; }
+void fragment(){
+	if (atan(local.x, local.y) / 6.283185 + 0.5 > amount) { discard; }
+	ALBEDO=vec3(.007,.01,.01);
+}"""
+		mark.material_override=stroke
+	else:
+		var mat=StandardMaterial3D.new(); mat.albedo_color=Color("141919"); mark.material_override=mat
+	dish.add_child(mark); mark.position.y=-.039
+	return mark
 
 func prepare(c,f):
 	size=Vector2i(720,432)
@@ -63,15 +83,12 @@ func prepare(c,f):
 		hands=Counter.CounterPose.new(); hands.bind(double,double.skeleton)
 	if left:
 		item=c.safe07.bowl(); double.add_child(item)
-		var mark=MeshInstance3D.new(); var ink=TorusMesh.new()
-		ink.inner_radius=.037; ink.outer_radius=.045; mark.mesh=ink
-		var mat=StandardMaterial3D.new(); mat.albedo_color=Color("141919"); mark.material_override=mat
-		item.add_child(mark); mark.position.y=-.039
+		ink_circle(item)
 	else:
 		item=Node3D.new(); double.add_child(item)
 		f.slab(item,Vector3.ZERO,Vector3(.333,.152,.005),"f2e4bd")
 		f.slab(item,Vector3(0,.054,.004),Vector3(.265,.012,.003),"584038")
-		f.ink(item,Vector3(0,-.019,.006),"S-"+str(c.public.code),.056,"241508")
+		f.ink(item,Vector3(0,-.019,.006),"13   S-"+str(c.public.code),.053,"241508")
 		for i in 8: f.slab(item,Vector3(.157,i*.018-.066,.001),Vector3(.007,.009,.006),"2e2824")
 	code=write(Vector2(23,12),"",27)
 	state=write(Vector2(539,12),"",24)
