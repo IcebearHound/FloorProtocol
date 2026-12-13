@@ -204,6 +204,11 @@ static func facility(g,key: String) -> Dictionary:
 	elif key.begins_with("supply_"):
 		if s.get("searched",{}).has(key): return {}
 		duration=2.0
+	elif key=="medical_station" and g.guidance.campaign_facility():
+		var care=preload("res://scripts/campaign/facility_care.gd")
+		if not care.available(g,p) or p.station_latched or p.inventory.busy(p): return {}
+		if not g._near(p,key): status="走到急救站前"
+		duration=care.DRAW
 	elif key.begins_with("tape_") or key in ["valve","medical_station"]:
 		if key.begins_with("tape_") and key in s.get("tapes",[]): return {}
 		duration=1.6 if key=="valve" and p.role==2 else 2.6
@@ -236,6 +241,9 @@ static func facility(g,key: String) -> Dictionary:
 		data.title="合上旁路"; data.status_text="向上推闸"
 	if key=="exit" and s.get("campaign_mode",false):
 		data.title="核验下行" if s.elevator_called else "呼叫电梯" if s.case_delivered else "交档并呼梯"
+	if key=="medical_station" and g.guidance.campaign_facility():
+		data.title="包扎伤口" if p.health<p.max_health() else "稳定身份"
+		data.status_text="取用中" if data.status=="active" else "公用  %d / 2"%int(s.medical_uses)
 	if key=="charge": data.progress=p.battery/100.0; data.seconds=0; data.status_text="按住 E 为终端充电"; data.tip="电量 %d%% · 松键停止充电"%roundi(p.battery)
 	if not status.is_empty(): data.status="blocked"; data.status_text=status; data.tip=""; data.show_progress=false
 	return data

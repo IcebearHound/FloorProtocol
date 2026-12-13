@@ -39,6 +39,7 @@ var inventory_rule: HSeparator
 var inventory_picture: TextureRect
 var inventory_inspection: Panel
 var inventory_effect: Label
+var field_benefit: Control
 var inventory_actions: HBoxContainer
 var inventory_quiet_action: StyleBoxEmpty
 var inventory_notes_panel: ScrollContainer
@@ -586,6 +587,8 @@ func build_inventory_view(loading=null,ticket: int=0):
 	inventory_rule=HSeparator.new(); left.add_child(inventory_rule)
 	inventory_detail=c.label("",18); inventory_detail.name="InventorySelection"; left.add_child(inventory_detail)
 	inventory_effect=c.label("",17); inventory_effect.name="InventoryEffect"; left.add_child(inventory_effect); inventory_effect.hide()
+	field_benefit=preload("res://scripts/campaign/field_benefit.gd").new()
+	left.add_child(field_benefit)
 	inventory_use=button("使用",func(): inv.use(selected_item)); inventory_use.name="InventoryUse"; inventory_use.icon=null; left.add_child(inventory_use)
 	inventory_equip=button("拿在手里",func(): inv.equip(selected_item)); inventory_equip.name="InventoryEquip"; inventory_equip.icon=null; left.add_child(inventory_equip)
 	inventory_notes_button=button("操作说明",toggle_inventory_notes); inventory_notes_button.name="InventoryNotesToggle"; inventory_notes_button.icon=null; left.add_child(inventory_notes_button)
@@ -613,7 +616,7 @@ func refresh_inventory_detail():
 	if not is_instance_valid(inventory_detail): return
 	var inv=c.campaign_inventory; var held=inv.contents()
 	var available=selected_item in held and c.handbook.page!="fridge"
-	var inspect: bool=c.active and c.handbook.page=="inventory"
+	var inspect: bool=c.handbook.page=="inventory"
 	set_inventory_inspector_layout(inspect)
 	if inspect:
 		var occupied=0
@@ -635,6 +638,12 @@ func refresh_inventory_detail():
 		"phone": use_id=&"phone"
 		"blueprint": use_id=&"read"; use_label="展开图纸"
 		"terminal" when not c.active: use_id=&"open"; use_label="打开值守台"
+		"aid" when not c.active: use_label="包扎伤口" if player.health<player.max_health() else "稳定身份"
+		"battery" when not c.active: use_label="更换终端电池"
+		"lure" when not c.active: use_label="放置录音机"
+		"detector" when not c.active: use_label="扫描附近"
+		"badge" when not c.active: use_label="出示工作证"
+		"case" when not c.active: use_label="放到脚下"
 		"fuse" when not c.active:
 			use_id=&"stow" if equipped=="fuse" else &"equip"
 			use_label="收起保险丝" if equipped=="fuse" else "拿出保险丝"
@@ -664,7 +673,8 @@ func refresh_inventory_detail():
 			Action.show_title(action)
 	inventory_notes_panel.visible=opened
 	if opened: inventory_notes_text.text=notes
-	var effect=Catalog.Food.benefit(selected_item) if inspect and available else ""
+	field_benefit.display(c.game,selected_item if not c.active and inspect and available and not opened else "")
+	var effect=Catalog.Food.benefit(selected_item) if c.active and inspect and available else ""
 	inventory_effect.text=effect
 	inventory_effect.visible=not effect.is_empty()
 	var picture: Texture2D=inventory_inspection_art(selected_item) if inspect and available and not opened else null

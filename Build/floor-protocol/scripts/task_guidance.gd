@@ -12,6 +12,24 @@ var page=0
 var had_rescue=false
 var manual_target=""
 var prefer_maintenance=false
+var medical_detour=false
+const Care=preload("res://scripts/campaign/facility_care.gd")
+
+func first_aid() -> bool:
+	if not campaign_facility(): return false
+	var p=game.local_player
+	if p.monitor or p.hidden or p.captured or p.downed or p.inventory.bag_open or game.hud.rules_visible: return true
+	if not Care.needed(p): return true
+	if p.inventory.amount("aid",p)>0: return false
+	if not Care.available(game,p): return true
+	# Preserve a manually chosen stop as well as the preferred way out.
+	if manual_target==Care.KEY:
+		manual_target=""
+		medical_detour=false
+	else: medical_detour=not medical_detour
+	game.sound.ui("tab")
+	refresh()
+	return true
 
 func add_task(out: Array,key: String,label: String,optional: bool=false,hint: String="",cue: Dictionary={}):
 	if not game.world.targets.has(key): return
@@ -52,6 +70,7 @@ func fuse_steps(out: Array,s: Dictionary,p):
 func choose_route(maintenance: bool):
 	# A compass preference, not a vote to move the team or a bypass of a relay.
 	if not campaign_facility(): return
+	medical_detour=false
 	prefer_maintenance=maintenance
 	manual_target=""
 	refresh()
@@ -151,7 +170,9 @@ func extras(out: Array,s: Dictionary,p) -> Array:
 		var key="tape_"+str(i)
 		if not s.tapes.has(key): add_task(out,key,"可选 · 封存原始录音 %02d" % (i+1),true)
 	if p.battery<45: add_task(out,"charge","补给 · 终端充电",true)
-	if p.exposure>=10 and s.medical_uses>0: add_task(out,"medical_station","补给 · 稳定身份",true)
+	if campaign_facility():
+		if Care.available(game,p): add_task(out,Care.KEY,"医务冷链室 · 急救站",true)
+	elif p.exposure>=10 and s.medical_uses>0: add_task(out,"medical_station","补给 · 稳定身份",true)
 	if not p.detector: add_task(out,"emf","装备 · 领取感应仪",true)
 	return out
 
@@ -172,6 +193,7 @@ func point_at(key: String):
 func track(key: String):
 	if campaign_facility() or game.subway.active():
 		if not entries.any(func(job):return job.key==key): return
+		medical_detour=false
 		if key!="rescue": manual_target=key
 		refresh()
 	else:
@@ -183,7 +205,9 @@ func refresh():
 	if campaign_facility() or game.subway.active():
 		if not entries.any(func(job):return job.key==manual_target): manual_target=""
 		if manual_target=="supply_campaign" and game.local_player.storage_key=="supply_campaign": manual_target=""
-		var target=manual_target
+		if medical_detour and (not entries.any(func(job):return job.key==Care.KEY) or game.local_player.inventory.amount("aid",game.local_player)>0):
+			medical_detour=false
+		var target=Care.KEY if medical_detour else manual_target
 		if target.is_empty() and prefer_maintenance and campaign_facility():
 			var next=maintenance_target(game.state)
 			if entries.any(func(job):return job.key==next): target=next
@@ -221,8 +245,16 @@ func input(event: InputEvent) -> bool:
 	return false
 
 func _process(_delta):
-	if game.phase!="playing": manual_target=""; return
+	if game.phase!="playing": manual_target=""; medical_detour=false; return
 	var now=Time.get_ticks_msec()/1000.0
+	# The player can be injured even after taking a dose. Consume the
+	# replicated treatment edge now, not at the next periodic path query.
+	if (medical_detour or manual_target==Care.KEY) and is_instance_valid(game.local_player):
+		var p=game.local_player
+		if p.inventory.action=="aid" and p.inventory.busy(p):
+			medical_detour=false
+			if manual_target==Care.KEY: manual_target=""
+			refresh_at=0.
 	if now>=refresh_at: refresh(); refresh_at=now+.3
 	if now>=route_at and selected!="" and is_instance_valid(game.local_player) and not game.local_player.captured:
 		update_route(); route_at=now+1.0

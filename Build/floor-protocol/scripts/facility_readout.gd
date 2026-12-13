@@ -39,6 +39,9 @@ static func aim(h,key: String):
 			stamp(h,"取出中",GOLD)
 		else: Prompt.aim(h.canvas,"E",pending.get("title","存取物资"),657. if key=="supply_campaign" else 525.)
 		return
+	# The cabinet shows its remaining stock on the wall. Only the hold
+	# indicator may offer E; a full or empty cabinet has no tap action.
+	if key=="medical_station" and g.guidance.campaign_facility(): return
 	if key=="campaign_manifest" and s.get("campaign_manifest",false):
 		if g._near(g.local_player,key):
 			if g.local_player.hold_key!=key: Prompt.aim(h.canvas,"E","按住再看")

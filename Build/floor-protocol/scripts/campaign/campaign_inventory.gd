@@ -63,7 +63,14 @@ func receipt_title(key: String) -> String:
 			return item_title(key)+" · BP-"+str(slot)
 	return item_title(key)
 func has_inventory_use(key: String) -> bool:
-	if not c.active: return true
+	if not c.active:
+		if c.game.guidance.campaign_facility():
+			var player=c.game.local_player
+			if key=="aid": return preload("res://scripts/campaign/facility_care.gd").needed(player)
+			if key=="battery": return player.battery<=85
+			if key=="lure": return c.game.state.noise_at<=0 and not c.game.state.noise_active
+			if key=="detector": return player.emf_until<=0 and player.battery>=5
+		return true
 	# For hands-only equipment, the old Use path merely printed a sentence.
 	# Keep all actual Use/equip entry points; surface the actual action here.
 	if key in ["phone","blueprint","flashlight","powerbank"] or Catalog.Food.DEFINITIONS.has(key): return true
@@ -74,6 +81,9 @@ func use_places_in_hand(key: String) -> bool:
 	return key in ["flashlight","powerbank","phone"] or not c.active and key=="fuse"
 func inventory_notes(key: String) -> String:
 	if not c.active:
+		if key=="battery": return "为监控终端补充 45% 电量。电量高于 85% 时保留电池。"
+		if key=="terminal": return "打开值守台查看监控与雷达。安保室的固定终端不耗随身电量。"
+		if key=="aid": return "H  快速包扎 · 恢复 40 生命，降低 40 身份暴露。没有急救包时，按 H 追踪急救站。"
 		return preload("res://scripts/inventory.gd").DESCRIPTIONS.get(key,"")
 	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"
 	var cargo=str(c.public.get("cargo",{}).get("item",""))
@@ -93,6 +103,7 @@ func item_icon(key: String) -> Texture2D:
 	icon_cache[cache_key]=load(path) if not c.active and ResourceLoader.exists(path) else Catalog.icon(key)
 	return icon_cache[cache_key]
 func use(key: String):
+	if not c.active and not has_inventory_use(key): return
 	if key=="phone": c.handbook.phone.open("home"); return
 	if key=="blueprint" and c.active:
 		var reader=c.game.local_player
@@ -209,12 +220,13 @@ func make_slot(item: String,count: int,index: int,kind: String,dimensions: Vecto
 	return b
 func set_slot(b: Button,item: String,count: int,index: int,kind: String):
 	var reminder=cached_phone_task if item=="phone" else ""
-	var signature=[context,item,count,index,kind,reminder]
+	var use_hint=c.active or (not item.is_empty() and has_inventory_use(item))
+	var signature=[context,item,count,index,kind,reminder,use_hint]
 	if b.get_meta("slot_content",[])==signature and b.item==item: return
 	b.set_meta("slot_content",signature)
 	b.item=item; b.show_item(null if item.is_empty() else item_icon(item),count)
 	b.show_task_reminder(reminder)
-	b.tooltip_text="空格" if item.is_empty() else item_title(item)+"\n右键使用 · Shift + 左键移动到另一栏 · 对准交接处 / 队友按 E 递交"
+	b.tooltip_text="空格" if item.is_empty() else item_title(item)+"\n"+("右键使用 · " if use_hint else "")+"Shift + 左键移动到另一栏 · 对准交接处 / 队友按 E 递交"
 	if c.active and not Catalog.Food.benefit(item).is_empty(): b.tooltip_text+="\n"+Catalog.Food.benefit(item)
 	if kind=="quick": b.tooltip_text+=" · 快捷键 "+str(index+1)
 	if not reminder.is_empty(): b.tooltip_text+="\n"+reminder
@@ -292,7 +304,11 @@ func quick_cue(held: String) -> Dictionary:
 		return Action.cue(&"light_toggle","F","F 开关手电筒") if held==item else Action.cue(&"equip","T","T 拿出手电筒")
 	if not item.is_empty():
 		var title=item_title(item)
-		if not c.active: return Action.cue(&"use","RMB|T","右键 / T 使用 "+title,title)
+		if not c.active:
+			if not has_inventory_use(item): return Action.cue(&"held","",title,title)
+			if held==item and item in ["aid","lure","battery","tool","detector","case"]:
+				return Action.cue(&"use","LMB|T","左键 / T 使用 "+title,title)
+			return Action.cue(&"use","T","T 使用 "+title,title)
 		if allows_food_right_click(item):
 			var id: StringName=&"soup" if item=="food" else &"drink" if item=="water" else &"eat"
 			return Action.cue(id,"RMB|T" if held==item else "T",("右键 / T 使用 " if held==item else "T 使用 ")+title,title)

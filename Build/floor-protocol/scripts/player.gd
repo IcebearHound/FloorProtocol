@@ -5,6 +5,8 @@ var campaign_pose_history=PackedVector3Array()
 var avatar_shadow_model=0
 var avatar_shadow_enabled=true
 var free_look_presented=false
+var sidestep=preload("res://scripts/campaign/rush_line.gd").new()
+var station_latched=false
 var turn_phase=1.
 var turn_level=0.
 const TURN_SECONDS=.21
@@ -325,6 +327,10 @@ func _unhandled_input(event):
 	if is_instance_valid(game.campaign) and game.campaign.active:
 		if event.is_action_pressed("flashlight") and not game.ui_block: toggle_flashlight()
 		return
+	if (event.is_action_pressed("left") or event.is_action_pressed("right")) and can_pivot():
+		var direction=-1 if event.is_action_pressed("left") else 1
+		var warning=preload("res://scripts/pursuit_cue.gd").mark(game,self)
+		if direction in warning.get("options",[]): sidestep.start(self,direction)
 	var pivot=event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_C
 	if pivot and can_pivot():
 		if turn_phase==1.:
@@ -506,6 +512,10 @@ func _physics_process(delta):
 		if follow.is_finite():
 			desired=follow; run=false
 	var horizontal_velocity=steer(planar,desired,delta)
+	if sidestep.active(self):
+		horizontal_velocity=sidestep.motion
+		run=true
+		if game.head_bob: camera.rotation.z=sidestep.lean(self)
 	if is_instance_valid(game.campaign) and game.campaign.active and not game.campaign.access.riders.is_empty():
 		horizontal_velocity=game.campaign.access.guard_lip(self,horizontal_velocity,delta)
 	velocity.x=horizontal_velocity.x; velocity.z=horizontal_velocity.y

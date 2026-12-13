@@ -2,6 +2,7 @@ extends RefCounted
 const Stats=preload("res://scripts/campaign/progression.gd")
 var c
 var health_bar: TextureProgressBar
+var condition
 var needs_bars={}
 var warning: Label
 var impact: ColorRect
@@ -29,6 +30,8 @@ func setup(chapter,screen: Control):
 	deprivation_overlay.hide()
 	health_bar=preload("res://scripts/campaign/pixel_status_bar.gd").create("health")
 	health_bar.position=Vector2(52,744); screen.add_child(health_bar)
+	condition=preload("res://scripts/field_condition.gd").new()
+	condition.attach(c.game,health_bar)
 	for spec in [["hunger",52],["hydration",175]]:
 		var bar=preload("res://scripts/campaign/pixel_status_bar.gd").create(spec[0])
 		bar.position=Vector2(spec[1],808); bar.size.x=119
@@ -41,6 +44,7 @@ func input(event: InputEvent) -> bool:
 	if not c.enabled or not c.game.pointer.gameplay() or c.game.ui_block or c.failure or c.paused: return false
 	if not c.actions.talking.is_empty() or c.game.speech.is_open(): return false
 	if c.active and is_instance_valid(ration) and ration.input(c,event): return true
+	if not c.active and event.is_action_pressed("aid_item") and c.game.guidance.first_aid(): return true
 	if is_instance_valid(c.game.local_player) and event.is_action("interact") and (c.game.local_player.downed or c.vitals.target(c.game.local_player)!=null): return true
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT:
 		var p=c.game.local_player
@@ -69,40 +73,57 @@ func feedback(id: int,kind: String):
 			blood.impact(blood.get_viewport_rect().size*Vector2(.54,.46),randi()%3)
 			p.set_meta("community_impact",Time.get_ticks_msec())
 			c.game.sound.effect("attack_hit",-16)
-		if kind!="hurt": p.set_meta("counterstrike_until",Time.get_ticks_msec()+380)
+		if kind!="hurt":
+			p.set_meta("counterstrike_until",Time.get_ticks_msec()+380)
+			if not c.game.authority: cooldowns[id]=clock()+.85
+			if kind=="deflect":
+				p.set_meta("deflected_until",clock()+1.)
+				c.game.sound.effect("attack_hit",-20)
 		impact_time=.20 if kind=="hurt" else .10
 		impact.color=Color(.55,.03,.02,.16) if kind=="hurt" else Color(.65,.56,.40,.045)
 		c.game.sound.effect("threat" if kind=="hurt" else "cloth",-22 if kind=="hurt" else -26)
 func emit_feedback(p,kind: String):
 	feedback(p.peer_id,kind)
 	if not c.game.practice: c._survival_feedback.rpc(p.peer_id,kind)
+func counter_target(p,m: Dictionary) -> bool:
+	return m.kind!="brute" and m.mode in ["windup","attack"] and m.target==p.peer_id and not c.game.director.second_bell_active(c.game.state) and reachable(p,m.pos)
+
+func can_counter(p,m: Dictionary) -> bool:
+	return usable(p) and clock()>=float(cooldowns.get(p.peer_id,-1)) and counter_target(p,m)
+
 func melee(p) -> bool:
-	if not c.game.authority or not usable(p) or c.failure or c.paused or c.game.subway.frozen(): return false
-	if c.active: return false
+	if not c.game.authority or c.active or not usable(p) or c.failure or c.paused or c.game.subway.frozen(): return false
 	var now=clock()
 	if now<float(cooldowns.get(p.peer_id,-1)): return false
 	cooldowns[p.peer_id]=now+.85
-	emit_feedback(p,"attack")
-	var hit=false; var damage=Stats.damage(c.model.data)
-	if not c.active:
-		var best=null; var distance=INF
-		for m in c.game.state.get("monsters",[]):
-			if m.mode=="kill" or not reachable(p,m.pos): continue
-			var d=p.position.distance_to(m.pos)
-			if d<distance: distance=d; best=m
-		if best!=null:
-			var poise=int(best.get("poise",60))-damage
-			best.poise=60 if poise<=0 else poise
-			best.mode="stun"; best.until=now+(4.0 if poise<=0 else .35); best.target=0; hit=true
-	if hit: c.send_message(p.peer_id,"反击命中 · 冲击 %s，趁空隙拉开距离。"%damage)
-	return hit
+	var best=null; var distance=INF
+	# A close, committed attacker takes precedence over a passing bystander.
+	for m in c.game.state.get("monsters",[]):
+		if m.mode=="kill" or not reachable(p,m.pos): continue
+		var score=p.position.distance_to(m.pos)-(3. if counter_target(p,m) else 0.)
+		if score<distance: distance=score; best=m
+	if best==null:
+		emit_feedback(p,"attack")
+		return false
+	var timed=counter_target(p,best)
+	var poise=int(best.get("poise",60))-Stats.damage(c.model.data)
+	best.poise=60 if poise<=0 else poise
+	var recovery=4. if poise<=0 else 2.65 if timed else .35
+	# Mashing again must not cut a successful stagger short.
+	best.until=maxf(best.until if best.mode=="stun" else now,now+recovery)
+	best.mode="stun"; best.target=0
+	if timed: c.game.monsters.stagger(best,p)
+	emit_feedback(p,"deflect" if timed or poise<=0 else "attack")
+	return true
+
 func contact(p,attacker: Dictionary) -> bool:
 	if not c.game.authority or not c.enabled or c.active: return false
 	if clock()<p.hurt_until or not c.game.monsters.eligible(p): return false
 	c.vitals.damage(p,45 if attacker.get("kind","")=="brute" else 30)
 	attacker.hit=true
-	if p.downed: attacker.mode="recover"; attacker.until=clock()+1.5; return true
-	attacker.mode="recover"; attacker.until=clock()+1.5
+	# Leave a real gap to clear the low gate before a second rush.
+	attacker.mode="recover"
+	attacker.until=clock()+(2.85 if attacker.get("kind","")=="brute" else 1.5)
 	return true
 func dangers(p) -> Array:
 	var result=[]; var reach=Stats.sense(c.public)
@@ -131,11 +152,12 @@ func refresh_hud(delta: float=0.0):
 	update_deprivation(delta,shown and c.active and not c.paused and not c.failure and not p.downed)
 	health_bar.position.y=776 if c.active else 744
 	health_bar.visible=shown; warning.visible=shown
+	condition.update(p,shown and not c.active,delta)
 	for key in needs_bars:
 		needs_bars[key].visible=shown and c.active
 		if shown and c.active:
 			var value=c.Nutrition.state(c.public,p.peer_id)[key]; needs_bars[key].value=value
-	blood.visible=not c.failure
+	blood.visible=not c.failure and not (c.modal_key=="handbook" and c.handbook.page=="inventory")
 	impact_time=maxf(0,impact_time-delta); impact.visible=shown and impact_time>0
 	if not shown: return
 	health_bar.max_value=Stats.health(c.public); health_bar.value=p.health

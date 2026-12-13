@@ -54,7 +54,7 @@ static func draw(h,objective: String):
 	clock(h,state.remaining)
 	var job=guide.current()
 	if job.is_empty() or p.monitor or g.ui_block or h.modal!="" or h.rules_visible or h.backpack.visible: return
-	var ink=RED if job.key=="rescue" else AMBER
+	var ink=RED if job.key=="rescue" else Color("87e2c5") if job.key=="medical_station" else AMBER
 	var fuse_job=job.get("cue",{}).get("fuses",false) and not state.fuses_installed
 	var width=clampf(h.font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+124,344,644)
 	var right=42.+width
@@ -62,7 +62,7 @@ static func draw(h,objective: String):
 	h.line(Vector2(42,34),Vector2(42,132),ink,3.)
 	needle(h,guide,p,job,ink)
 	var meters=roundi(p.position.distance_to(job.pos))
-	h.text(Vector2(136,69),"泵房维护道" if guide.prefer_maintenance else "正门电梯",16,DIM)
+	h.text(Vector2(136,69),"急救路线" if job.key=="medical_station" else "泵房维护道" if guide.prefer_maintenance else "正门电梯",16,DIM)
 	h.text(Vector2(250,69),"%d m"%meters,18,ink)
 	h.text(Vector2(136,106),objective,20,PAPER)
 	if fuse_job:

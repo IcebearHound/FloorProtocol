@@ -11,6 +11,7 @@ var cursor=0
 var old_modes={}
 var round_id=-1
 const MELEE_REACH=1.65
+const Rush=preload("res://scripts/campaign/rush_line.gd")
 const SPAWNS=[Vector3(-17,0,-33),Vector3(28,0,-39),Vector3(8,0,-54)]
 const HINTS={"borrower":"它借用了同事的脸。用监控雷达核对登记身份，别只相信外貌。","listener":"它在听。松开 Shift，低姿离开；诱饵能转移它。", "watcher":"它朝着光走来。关闭手电，离开视线。", "brute":"它正在蓄力。躲到侧面或墙后。", "stalker":"它盯上了落单者。与同事会合，或用感应仪争取时间。"}
 
@@ -164,6 +165,23 @@ func begin_execution(p,source: Vector3,attacker: Dictionary={}) -> bool:
 	if p.local: game.hud.close_modal()
 	return true
 
+func stagger(m: Dictionary,p):
+	var away=m.pos-p.position
+	away.y=0.
+	if away.length()>.01: m["recoil"]=away.normalized()*.86
+
+func recoil(m: Dictionary,delta: float):
+	# Stay on this corridor's walk grid. A closed door or the wall behind
+	# the actor catches the shove, without shortening the stagger.
+	var step=m.recoil.limit_length(4.2*delta)
+	var to=m.pos+step
+	var cell=Vector2i(roundi(to.x*2),roundi(to.z*2))
+	if game.nav.is_in_boundsv(cell) and not game.nav.is_point_solid(cell) and game.clear_line(m.pos+Vector3.UP,to+Vector3.UP+step.normalized()*.25):
+		m.pos=to
+		m.recoil-=step
+		if m.recoil.length()>.001: return
+	m.erase("recoil")
+
 func tick(delta: float):
 	var s=game.state
 	for p in game.players.values():
@@ -181,6 +199,7 @@ func tick(delta: float):
 			game.lockers.review(locker_id,m.pos,delta,true)
 			continue
 		if m.mode in ["kill","stun","recover"]:
+			if m.mode=="stun" and m.has("recoil"): recoil(m,delta)
 			game.lockers.cancel(locker_id)
 			if s.elapsed<m.until: continue
 			m.mode="idle"
@@ -199,7 +218,7 @@ func tick(delta: float):
 					continue
 				m.pos=next
 			var p=game.players.get(m.target)
-			if p and eligible(p) and not m.hit and p.position.distance_to(m.pos)<MELEE_REACH and visible_to(m,p) and (m.mode=="charge" or m.until-s.elapsed<=.42-Timeline.HIT_DELAY):
+			if p and eligible(p) and not m.hit and contact_range(m,p) and visible_to(m,p) and (m.mode=="charge" or m.until-s.elapsed<=.42-Timeline.HIT_DELAY):
 				if is_instance_valid(game.campaign) and game.campaign.enabled: game.campaign.survival.contact(p,m)
 				else: begin_execution(p,m.pos,m)
 			elif s.elapsed>=m.until:
@@ -250,6 +269,10 @@ func tick(delta: float):
 			for p in game.players.values():
 				if p.position.distance_to(SPAWNS[slot])<10 or p.position.distance_to(m.pos)<8: safe=false
 			if safe: spawn_slot(slot); s.monster_rotation_at=s.elapsed+40; break
+
+func contact_range(m: Dictionary,p) -> bool:
+	if m.mode=="charge" and game.state.get("campaign_mode",false): return Rush.touches(m,p.position)
+	return p.position.distance_to(m.pos)<MELEE_REACH
 
 func windup(m: Dictionary) -> float:
 	if game.state.get("campaign_mode",false): return 1.06 if m.kind=="brute" else .62

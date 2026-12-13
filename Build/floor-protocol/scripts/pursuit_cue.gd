@@ -10,6 +10,7 @@ const STILL=Color("8be2cd")
 const TRACK=Color("46504f")
 const BLACK=Color("0b0a09cc")
 const EYE="eye"
+const Rush=preload("res://scripts/campaign/rush_line.gd")
 
 static func heading(p,at: Vector3) -> Vector2:
 	var v=at-p.position
@@ -40,26 +41,41 @@ static func mark(g,p) -> Dictionary:
 			focus={"kind":EYE,"text":text,"dir":aim,"color":color,"fill":fill,"grip":grip,"seen":seen}
 			if grip>0: return focus
 	if paused: return focus
-	var highest=0.
+	var highest=-INF
 	for m in s.monsters:
 		if m.target!=p.peer_id or m.mode not in ["run","windup","charge","attack"]: continue
 		var committed=m.mode!="run"
 		if not committed and (m.kind=="borrower" or not focus.is_empty()): continue
 		var distance=p.position.distance_to(m.pos)
 		if distance>12 or not g.monsters.visible_to(m,p): continue
-		var urgency=(30. if committed else 15.)-distance
+		var rush=committed and m.kind=="brute"
+		var line=Rush.alignment(m,p.position) if rush else Vector2.ZERO
+		if rush and line.y<-.12: continue
+		var off_line=rush and not Rush.exposed(line)
+		if off_line and not focus.is_empty(): continue
+		var urgency=(5. if off_line else 30. if committed else 15.)-distance
 		if urgency<=highest: continue
 		var color=RISK if committed else HUSH
 		var fill=clampf(1.-distance/12.,0.,1.)
 		var text="拉开距离"
+		var options=[]
 		if committed:
-			text="侧闪" if m.kind=="brute" else "退开"
+			text="退开"
+			if not rush and g.campaign.survival.can_counter(p,m): text="推开"
+			if rush:
+				if off_line:
+					text="等它冲过"; color=STILL
+				else:
+					options=p.sidestep.choices(p,m)
+					text="避开冲撞" if options.is_empty() else "侧闪"
 			fill=clampf(1.-(m.until-s.elapsed)/g.monsters.windup(m),0.,1.) if m.mode=="windup" else 1.
 		elif m.kind=="listener": text="放轻脚步" if p.crouching else "Ctrl  蹲下"
 		elif m.kind=="watcher" and p.effective_flashlight(): text="F  关手电"
 		highest=urgency
-		focus={"kind":m.kind,"text":text,"dir":heading(p,m.pos),"color":color,"fill":fill}
+		focus={"kind":m.kind,"text":text,"dir":heading(p,m.pos),"color":color,"fill":fill,"options":options}
 	if not focus.is_empty(): return focus
+	var relief=float(p.get_meta("deflected_until",0.))-s.elapsed
+	if relief>0.: return {"kind":"break","text":"趁现在走","dir":Vector2.ZERO,"color":STILL,"fill":relief}
 	var heard=g.campaign.survival.sensed
 	if heard.is_empty(): return {}
 	return {"kind":"sound","text":"异响","dir":heading(p,heard[0]),"color":HUSH,"fill":.35}
@@ -105,18 +121,33 @@ static func draw(h,g,p):
 	# A shadow under the chevron keeps it legible against lamps and white walls.
 	var tip=CENTER+direction*radius; var side=direction.orthogonal()
 	var points=PackedVector2Array([tip-direction*7.-side*10.,tip+direction*1.,tip-direction*7.+side*10.])
-	c.draw_arc(CENTER,radius,angle-arc,angle+arc,34,BLACK,7.,true)
-	c.draw_arc(CENTER,radius,angle-arc,angle+arc,34,color,2.4,true)
-	c.draw_polyline(points,BLACK,6.,true); c.draw_polyline(points,color,3.,true)
-	var width=172.
+	if not direction.is_zero_approx():
+		c.draw_arc(CENTER,radius,angle-arc,angle+arc,34,BLACK,7.,true)
+		c.draw_arc(CENTER,radius,angle-arc,angle+arc,34,color,2.4,true)
+		c.draw_polyline(points,BLACK,6.,true); c.draw_polyline(points,color,3.,true)
+	var options=focus.get("options",[])
+	var width=190. if options.size()==2 else 172.
 	var x=CENTER.x-width*.5
 	h.rect(Rect2(x,247,width,46),DIM)
 	var at=Vector2(x+28,269)
-	if focus.kind==EYE: eye(c,at,color)
+	if not options.is_empty():
+		var left=x+13.
+		for side_key in options:
+			h.rect(Rect2(left,255,29,29),color)
+			c.draw_string(h.font,Vector2(left,277),"A" if side_key==-1 else "D",HORIZONTAL_ALIGNMENT_CENTER,29,20,DIM)
+			left+=37.
+		c.draw_string(h.font,Vector2(left,277),focus.text,HORIZONTAL_ALIGNMENT_CENTER,x+width-left-9,21,PAPER)
+	elif focus.text=="推开":
+		c.draw_arc(at-Vector2(0,4),10,PI,TAU,16,PAPER,2.,true)
+		c.draw_arc(at+Vector2(0,4),10,0,PI,16,PAPER,2.,true)
+		for i in [-1,1]: h.line(at+Vector2(i*10,-4),at+Vector2(i*10,4),PAPER,2.)
+		c.draw_colored_polygon(PackedVector2Array([at+Vector2(1,-12),at+Vector2(6,-10),at+Vector2(9,-5),at+Vector2(9,-1),at+Vector2(1,-1)]),color)
+		c.draw_string(h.font,Vector2(x+44,276),"右键  推开",HORIZONTAL_ALIGNMENT_CENTER,120,19,PAPER)
+	elif focus.kind==EYE: eye(c,at,color)
 	else:
 		for i in 7:
 			var height=[2.,5.,10.,6.,8.,4.,2.][i]
 			h.line(at+Vector2((i-3)*4.,-height),at+Vector2((i-3)*4.,height),color,2.)
-	c.draw_string(h.font,Vector2(x+46,276),focus.text,HORIZONTAL_ALIGNMENT_CENTER,116,19,color)
+	if options.is_empty() and focus.text!="推开": c.draw_string(h.font,Vector2(x+46,276),focus.text,HORIZONTAL_ALIGNMENT_CENTER,116,19,color)
 	h.rect(Rect2(x,291,width,3),TRACK)
 	h.rect(Rect2(x,291,width*focus.fill,3),color)

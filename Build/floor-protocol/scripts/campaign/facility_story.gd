@@ -5,6 +5,7 @@ var chapter
 var scene: Node3D
 var landing: Node3D
 var custody: Node3D
+var medical: Node3D
 var save_clock=0.0
 var live_departures={}
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
@@ -19,6 +20,8 @@ func setup():
 	scene.add_child(landing); landing.build(chapter)
 	custody=preload("res://scripts/campaign/facility_custody.gd").new()
 	scene.add_child(custody); custody.build(chapter,scene)
+	medical=preload("res://scripts/campaign/first_aid_cabinet.gd").new()
+	scene.add_child(medical); medical.build(game)
 	var desk=preload("res://scripts/campaign/transfer_desk.gd").new()
 	scene.add_child(desk); desk.build(game,scene)
 	for key in TARGETS:
@@ -39,6 +42,7 @@ func setup():
 		game.state["campaign_evidence_count"]=chapter.public.evidence.size()
 
 func dispose():
+	if is_instance_valid(medical): medical.detach()
 	if is_instance_valid(chapter): chapter.phone_facility.leave_station()
 	for key in TARGETS: game.world.targets.erase(key)
 	if is_instance_valid(scene): scene.queue_free()

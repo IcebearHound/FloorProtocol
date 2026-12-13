@@ -1,6 +1,7 @@
 extends Node
 
 var game: Node
+const Care=preload("res://scripts/campaign/facility_care.gd")
 var cabinets=preload("res://scripts/facility_cabinets.gd").new()
 const LOOT_NAMES={"battery":"电池","aid":"急救包","lure":"诱饵录音机","fuse":"保险丝"}
 const RECORDS=[
@@ -51,6 +52,9 @@ func tick(delta: float):
 func on_hold(p,key: String,delta: float) -> bool:
 	var s=game.state
 	if not (key.begins_with("supply_") or key.begins_with("tape_") or key in ["valve","medical_station"]): return false
+	if key==Care.KEY and game.guidance.campaign_facility():
+		Care.hold(game,p,delta)
+		return true
 	if s.get("campaign_mode",false) and key.begins_with("supply_") and s.searched.has(key):
 		# An already opened box has a tap action. Holding after pickup must
 		# not pop the bag back open or take anything else.
@@ -107,6 +111,9 @@ func action(p,action_name: String,key: String) -> bool:
 	if action_name=="use_supply":
 		if key not in ["battery","aid","lure"] or p.hidden: return true
 		if p.inventory.busy(p) and p.inventory.action!="bag": return true
+		if key=="aid" and game.guidance.campaign_facility():
+			Care.use_pack(game,p)
+			return true
 		if p.supplies.get(key,0)<=0:
 			game.notify_player(p.peer_id,"没有"+LOOT_NAMES[key]+"，搜查标有物资的箱柜。",4)
 			return true
