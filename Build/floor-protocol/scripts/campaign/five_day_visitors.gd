@@ -12,6 +12,7 @@ var c
 var props: Node3D
 var delivery: Node3D
 var delivery_label: Label3D
+const Print=preload("res://scripts/campaign/parcel_print.gd")
 var fake_box: Node3D
 var fake_label: Label3D
 var repair_phone: Node3D
@@ -22,6 +23,7 @@ var shop_sequence=preload("res://scripts/campaign/five_day_shop_sequence.gd").ne
 var receipt: Node3D
 var missing=[]
 var emergency_lamp: OmniLight3D
+var porch_fill: OmniLight3D
 func doorstep() -> Vector3:
 	# Keep the box on the porch, beyond the real front leaf's swing path.
 	return c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(.7,.3,1.25)
@@ -32,8 +34,14 @@ func setup(world):
 	props=Node3D.new(); props.name="FiveDayDeliveries"; w.root.add_child(props)
 	peek.setup(self)
 	shop_sequence.setup(self)
+	# Simulate daylight bouncing off the pale front siding, not a camera flash.
+	porch_fill=OmniLight3D.new(); props.add_child(porch_fill)
+	porch_fill.position=c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(-.44,1.91,-.53)
+	porch_fill.light_color=Color("ffe8ce"); porch_fill.light_energy=.48
+	porch_fill.omni_range=2.6; porch_fill.omni_attenuation=1.28; porch_fill.hide()
 	var at=doorstep()
-	w.anchor("five_delivered_parcel","已核对的快递箱",at+Vector3(0,.2,0),at+Vector3(0,-.3,1.0))
+	w.anchor("five_delivered_parcel","门边的纸箱",at-Vector3.UP*.16,at+Vector3(0,-.3,1.0))
+	c.targets.five_delivered_parcel.get_child(0).shape.size=Vector3(.663,.45,.44)
 	receipt=asset("office/paper_single_sheet",.25); props.add_child(receipt); receipt.position=Space.point(c,"B05",Vector3(3.4,1.72,-78))
 	var caption=Label3D.new(); caption.text="收银记录\n19:03 手电 × 1\n19:05 电池 × 2"; caption.font_size=28; caption.pixel_size=.0025; caption.position=Space.point(c,"B05",Vector3(3.4,1.95,-78)); caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED; props.add_child(caption)
 	receipt.set_meta("receipt_label",caption)
@@ -125,10 +133,13 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			if c.game.players.values().all(func(p): return p.global_position.distance_to(body.global_position)>22): state.phase="left"
 	if key in ["fake_courier","real_courier"]:
 		var goal=body.global_position; body.travel_speed=1.5
-		if state.phase=="arriving": goal=c.Layout.home_point(c,"Visitor")
+		if state.phase=="arriving":
+			goal=c.Layout.home_point(c,"Visitor")
+			if key=="fake_courier": goal.z+=.39
 		elif state.phase=="backing": goal=c.Layout.home_point(c,"Visitor")+Vector3(0,0,4)
 		elif state.phase=="leaving": goal=c.Layout.home_point(c,"Visitor")+Vector3(0,0,8 if key=="real_courier" else 4)
 		body.travel(c,goal,delta)
+		if state.phase=="waiting" and not state.get("chasing",false): body.rotation.y=PI
 		if state.phase=="arriving" and body.near(goal,.4):
 			state.phase="waiting" if key=="fake_courier" else "backing"
 			if key=="real_courier": c.model.data.five_day.world["delivery_placed"]=true
@@ -204,6 +215,7 @@ func visuals():
 	repair_display()
 	var f=c.public.five_day
 	c.targets.five_delivered_parcel.collision_layer=4 if f.event=="D2-01" and f.world.get("delivery_placed",false) and not f.world.get("delivery_received",false) else 0
+	porch_fill.visible=f.event in ["D1-01","D1-03","D2-01","D4-01"] or not f.get("delivery",{}).get("visit",{}).is_empty()
 	emergency_lamp.visible=f.event=="D1-05"
 	var customer=f.world.actors.get("shop_customer",{}); var flicker=float(customer.get("flicker_at",-100)); var age=float(c.public.get("total_time",0))-flicker
 	# One soft dip; no full-white flash or repeated strobe. Evidence and the
@@ -219,13 +231,17 @@ func visuals():
 			for i in 2:
 				var battery=asset("survival/Battery",.10); actor.add_child(battery); battery.position=Vector3(.21+i*.07,1.20,.28)
 		else:
-			fake_box=preload("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box"); actor.add_child(fake_box); fake_box.position=Vector3(0,.82,.28)
-			# The original food waybill sits on the actual carried box lid.
-			fake_label=Label3D.new(); fake_label.text="速冻披萨\n旧食品面单"; fake_label.font_size=22; fake_label.pixel_size=.0013; fake_label.position=Vector3(0,.378,0); fake_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; fake_box.add_child(fake_label)
+			fake_box=preload("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box")
+			actor.add_child(fake_box); fake_box.position=Vector3(0,1.047,.376)
+			fake_box.rotation.x=-.14
+			fake_label=Print.new().attach(fake_box,true,"")
+			var grip=preload("res://scripts/campaign/linen_grip.gd").new()
+			grip.bind(actor.avatar,Vector3(.256,1.226,.32))
 	if f.world.get("delivery_placed",false):
 		if not is_instance_valid(delivery):
 			delivery=asset("district/CopyPaperBox",.65); props.add_child(delivery); delivery.position=doorstep()
-			delivery_label=Label3D.new(); delivery_label.name="DeliveryLabel"; delivery_label.text="House · "+f.codes.order; delivery_label.font_size=28; delivery_label.pixel_size=.002; delivery_label.position=Vector3(0,.39,0); delivery_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; delivery.add_child(delivery_label)
+			delivery.position.y-=.218 # Set the carton base on the porch slab.
+			delivery_label=Print.new().attach(delivery,false,f.codes.order)
 		delivery.visible=not f.world.get("delivery_received",false)
 
 static func valid(world: Variant) -> bool:

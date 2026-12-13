@@ -1121,6 +1121,7 @@ func perform(id: int,action: String,value: String,station: String):
 		match [value,station]:
 			["D4-02/pickup","parcel_desk"]: handoff={"station":station,"voice_source":"node","source_key":"parcel_courier"}
 			["D2-03/power","fuel_counter"]: handoff={"station":"five_fuel_counter","voice_source":"actor","source_key":"fuel_staff"}
+	var offer_linen=action=="five_act" and value=="D3-01/donate" and active and model.data.get("five_day",{}).get("event","")=="D3-01" and not model.data.five_day.done.has("donate")
 	var handoff_before=int(model.data.get("dialogue_serial",0)) if not handoff.is_empty() else -1
 	var physical_before={"flags":model.data.get("flags",{}).duplicate(true),"neighbor_jobs":model.data.get("neighbor_jobs",{}).duplicate(true)}
 	var catalog=load("res://scripts/campaign/item_catalog.gd")
@@ -1134,6 +1135,8 @@ func perform(id: int,action: String,value: String,station: String):
 	if personal:
 		model.end_wallet(); public=model.public_view(); social.publish()
 	if not game.authority or not active or action in ["retry","menu","save","cache","fridge","cabinet"]: return
+	if offer_linen and model.data.five_day.done.has("donate") and int(physical.owned(model.data,id).get("cloth",0))>0:
+		equip_owned_item(id,"cloth")
 	var entries=[]; var after=catalog.contents(model.data,id)
 	for key in after:
 		if int(after[key])>int(held.get(key,0)):
@@ -1526,9 +1529,15 @@ func door_pivot(key: String) -> Node3D:
 	var node=door_nodes.get(key)
 	return node as Node3D if is_instance_valid(node) else null
 
+func looking_into_carrier(camera: Camera3D) -> bool:
+	if not five_day.enabled() or public.five_day.event!="D3-01" or not public.five_day.done.has("donate"): return false
+	var box=targets.five_linen_drop.global_position-camera.global_position
+	return box.length_squared()<9. and (-camera.global_basis.z).dot(box.normalized())>.92
+
 func near_peephole() -> bool:
 	if map_kind!="home" or not is_instance_valid(game.local_player) or not targets.has("visitor"): return false
 	var p=game.local_player; var local_pos=p.position-ORIGIN
+	if looking_into_carrier(p.camera): return false
 	if Layout.active(self): return not peephole_key().is_empty()
 	return local_pos.z<6 and Reach.accessible(p,targets.visitor,2.3)
 func peephole_key() -> String:
@@ -1612,6 +1621,9 @@ func query_aim() -> String:
 	if not hit.is_empty():
 		var key=str(hit.collider.get_meta("campaign_target",hit.collider.get_meta("door_target","")))
 		if Layout.base_key(key)!="visitor" and targets.has(key) and Reach.accessible(p,targets[key]): return key
+	# Looking down into the loaded tote must not offer to close the door
+	# behind the player. Direct door hits still operate the real leaf.
+	if looking_into_carrier(camera) and public.five_day.done.has("place"): return ""
 	# When looking across the forecourt the door is behind the camera.
 	# Its side-pull assist must not steal the inspection. Direct hits above
 	# still operate the real door.

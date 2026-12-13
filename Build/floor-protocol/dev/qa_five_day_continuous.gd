@@ -93,8 +93,6 @@ func trace_experience():
 
 func opening_click(control: Control,label: String,refresh: Callable=Callable()) -> bool:
 	if not check(is_instance_valid(control) and control.is_visible_in_tree() and control is BaseButton and not control.disabled,"opening exposes enabled real control: "+label): return false
-	var ancestor=control.get_parent()
-	while ancestor!=null and not ancestor is ScrollContainer: ancestor=ancestor.get_parent()
 	# Simulated physics can run several times between layout passes.
 	# Let the actual handset animation and scroll settle before hit testing.
 	var raising=c.handbook.phone.device.motion
@@ -102,6 +100,10 @@ func opening_click(control: Control,label: String,refresh: Callable=Callable()) 
 		for frame in 60:
 			if not raising.is_running(): break
 			await process_frame
+	if refresh.is_valid(): control=refresh.call()
+	if not is_instance_valid(control) or not control.is_inside_tree(): return check(false,"missing target after raising phone: "+label)
+	var ancestor=control.get_parent()
+	while ancestor!=null and not ancestor is ScrollContainer: ancestor=ancestor.get_parent()
 	if ancestor is ScrollContainer: ancestor.ensure_control_visible(control)
 	await process_frame; await process_frame
 	await step(3)
@@ -1147,6 +1149,13 @@ func read_aunt_sms() -> bool:
 	key(KEY_ESCAPE); key(KEY_ESCAPE, false); await step(3)
 	return check(not c.panel.visible, "closing the read chat restores ordinary campaign control")
 
+# On accelerated runs 101 playback can overlap either the phone check
+# or the return to the door. Exit through the same control in both cases.
+func leave_landing_footage() -> bool:
+	if not c.dialogue_audio.replay.active: return true
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+	return check(not c.dialogue_audio.replay.active and not game.ui_block,"leaving 101 footage restores control")
+
 func phone(task_id: String) -> bool:
 	if c.public.five_day.done.has(task_id): return true
 	if not await acknowledge_items(): return false
@@ -1180,6 +1189,7 @@ func phone(task_id: String) -> bool:
 		return true
 	if event=="D1-02" and task_id=="sms": return await read_aunt_sms()
 	if event=="D1-01" and task_id=="network":
+		if not await leave_landing_footage(): return false
 		if not await phone_app("设置"): return false
 		var link: Button
 		for button in c.panel_body.find_children("*","Button",true,false):
@@ -1188,8 +1198,9 @@ func phone(task_id: String) -> bool:
 		link.pressed.emit(); await step(60)
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		return check(c.public.five_day.done.has("network"),"actual House Wi-Fi settings confirm repaired connection")
-	# Open with the regular phone key, then use its visible app/button routes.
-	key(KEY_TAB); key(KEY_TAB,false); await step(3)
+	# A callback from the optical view can already have raised this phone.
+	if not (c.panel.visible and c.modal_key=="handbook"):
+		key(KEY_TAB); key(KEY_TAB,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="handbook","Tab opens carried phone"): return false
 	if not await ready_phone(): return false
 	var page={"phone":"records","phone_shop":"shop","phone_map":"map"}.get(task.station,"")
@@ -1565,6 +1576,7 @@ func route():
 		if not await d1_repair_tool(): return
 		if not await physical("network"): return
 		if not await wait_actor("repair","left"): return
+		if not await leave_landing_footage(): return
 		if c.public.five_day.event=="D1-01" and not await physical("close"): return
 		check(c.public.five_day.event=="D1-02","continuous repair event reaches parcel story")
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D1-02": return

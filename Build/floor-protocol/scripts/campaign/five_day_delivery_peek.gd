@@ -88,8 +88,16 @@ func camera_visible(camera: Camera3D,id: int,task: String="D2-01/real_label") ->
 	if (camera.cull_mask&label.layers)==0: return false
 	var face=label.global_position
 	if camera.global_position.distance_to(face)>6 or not camera.is_position_in_frustum(face): return false
-	# A handset screen has a real front face, unlike the existing waybill labels.
-	if task=="D1-01/slip" and label.global_basis.z.dot((camera.global_position-face).normalized())<.7: return false
+	var facing=label.global_basis.z.normalized().dot((camera.global_position-face).normalized())
+	if task=="D1-01/slip" and facing<.7: return false
+	if label.has_meta("paper_waybill"):
+		if facing<.46: return false
+		if camera.current and camera!=proxy:
+			# A visible frustum alone includes corners behind the brass rim
+			# and the lower band covered by subtitles.
+			var screen=camera.get_viewport().get_visible_rect().size
+			var projected=camera.unproject_position(face)/screen
+			if projected.y<.13 or projected.y>.685 or absf(projected.x-.5)*screen.aspect()>.32: return false
 	var p=v.c.game.players.get(id)
 	var query=PhysicsRayQueryParameters3D.create(camera.global_position,face,9); query.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
@@ -118,7 +126,11 @@ func local_tick(delta: float):
 	if not watching:
 		if local_open: c.request("five_delivery_peek","stop","visitor")
 		local_open=false; pulse=0.0; reopen=0.0; return
-	c.actions.camera.global_transform=lens_transform()
+	# Place the actual eye outside the leaf. A player looking down at a
+	# parcel controls its viewing angle independently of this origin.
+	var eye=lens_transform()
+	if not local_open: c.actions.camera.global_transform=eye
+	else: c.actions.camera.global_position=eye.origin
 	if not local_open:
 		local_open=true; pulse=PULSE_SECONDS; reopen=PULSE_SECONDS*2; c.request("five_delivery_peek","open","visitor")
 	else:

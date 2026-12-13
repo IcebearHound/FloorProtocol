@@ -1,5 +1,6 @@
 extends RefCounted
 ## Optional orders have their own ledger and visitor; story tasks never consume it.
+const Print=preload("res://scripts/campaign/parcel_print.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SHIPPING=2
 const ACTOR="optional_courier"
@@ -17,6 +18,7 @@ var c
 var parcel: Node3D
 var label: Label3D
 var carried: Node3D
+var grip
 var carried_id=""
 var carried_label: Label3D
 var station_parcel: Node3D
@@ -171,13 +173,21 @@ func setup(world):
 	var approach=desk.get_parent().to_global(desk.get_meta("approach",desk.position))-c.ORIGIN
 	w.anchor(PICKUP,"额外订单 · 驿站自提",at,approach)
 	var doorstep=w.visitors.doorstep()
-	w.anchor(PACKAGE,"额外订单 · 门外包裹",doorstep+Vector3(0,.2,0),doorstep+Vector3(0,-.3,1))
-	parcel=w.visitors.asset("district/CopyPaperBox",.45); w.root.add_child(parcel)
-	label=Label3D.new(); label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=23; label.pixel_size=.002; label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; w.root.add_child(label)
+	w.anchor(PACKAGE,"预约包裹",doorstep-Vector3.UP*.19,doorstep+Vector3(0,-.3,1))
+	c.targets[PACKAGE].get_child(0).shape.size=Vector3(.52,.4,.35)
+	parcel=w.visitors.asset("district/CopyPaperBox",.5); w.root.add_child(parcel)
+	parcel.position=doorstep-Vector3.UP*.259
+	label=Print.new().attach(parcel,false,"HY-EX-0000-000",.5)
 	station_parcel=w.visitors.asset("district/CopyPaperBox",.45); w.root.add_child(station_parcel)
-	station_label=Label3D.new(); station_label.font=label.font; station_label.font_size=label.font_size; station_label.pixel_size=label.pixel_size; station_label.billboard=label.billboard; w.root.add_child(station_label)
+	# DispatchCounter is 0.96 m high; the desk anchor sits at 1.10 m.
+	# Rest the 0.45 m carton's base on the counter rather than inside it.
+	station_parcel.position=at-Vector3.UP*.016
+	c.targets[PICKUP].get_child(0).shape.size=Vector3(.47,.43,.34)
+	var toward=approach-at
+	station_parcel.rotation.y=atan2(-toward.x,-toward.z)
+	station_label=Print.new().attach(station_parcel,false,"HY-EX-0000-000",.45)
 	if c.game.authority: state(c.model.data)
-func restore(): parcel=null; label=null; carried=null; carried_id=""; carried_label=null; station_parcel=null; station_label=null; observed.clear()
+func restore(): parcel=null; label=null; grip=null; carried=null; carried_id=""; carried_label=null; station_parcel=null; station_label=null; observed.clear()
 func safe_window(data: Dictionary) -> bool:
 	if not operating(data) or data.five_day.event not in WINDOWS: return false
 	for key in data.five_day.get("world",{}).get("actors",{}):
@@ -284,10 +294,11 @@ func request(id: int,value: String,station: String):
 			"examine": return # Only real sight or the native Q optical session records the waybill.
 			"callback":
 				visit.checked=true
-				response="原通讯录 · 快递站："+("这单真实灰纸箱还在站内，没有派出送件员。你门外那个保温箱不是本单；原货保留，可拒收后自提或重新预约。" if visit.mimic else "本单已派出。灰纸箱，House，单号 "+row.number+"；内容为 "+describe(row.goods)+"，可请他放下后退再检查。")
+				response="这单还在我手边。没派人去啊。" if visit.mimic else "派出去了。灰纸箱，写着 House，单号 "+row.number+"。"
+				response+="\n"+describe(row.goods)
 				c.model.fact("extra_callback_"+str(row.id)+"_"+str(row.attempts),"原通讯录 · 快递站",response)
 			"reject":
-				actor.chasing=false; actor.phase="leaving"; row.status="station"; response="来人沿路离开。订单真实货物保留在驿站，可自提或重新预约，无需再次付款。"; mirror_checkpoint(c.model)
+				actor.chasing=false; actor.phase="leaving"; row.status="station"; response="货留在驿站了。可自提或再约，不用再付。"; mirror_checkpoint(c.model)
 			"admit":
 				w.set_door("home_door",true,id)
 				if visit.mimic: actor.chasing=true; actor.target=id; actor.until=float(d.total_time)+.7; response="门外来人突然冲向门口。请退开，利用真实出口引出并关门隔断；原订单仍在驿站。"
@@ -300,7 +311,15 @@ func request(id: int,value: String,station: String):
 				response=claim(c.model,row)
 				if row.status=="claimed" and actor.get("phase","")!="left": actor.phase="leaving"
 	else: return
-	c.send_message(id,response); c.model.record_dialogue("额外订单",response,id); w.commit()
+	if verb=="callback":
+		c.send_message(id,response,"parcel_callback")
+		c.model.record_activity("驿站回电",response,id,station)
+	elif verb=="reject":
+		c.send_message(id,response,"parcel_return")
+		c.model.record_activity("预约包裹",response,id,station)
+	else:
+		c.send_message(id,response); c.model.record_dialogue("额外订单",response,id)
+	w.commit()
 	if c.panel.visible and c.modal_key in [PICKUP,"visitor",PACKAGE]: c.open_panel(c.modal_key)
 	elif c.panel.visible and c.modal_key=="handbook": c.handbook.open(c.handbook.page,false)
 func clue(data: Dictionary) -> String:
@@ -334,12 +353,13 @@ func panel(key: String) -> bool:
 		if not c.actions.gathering: preload("res://scripts/campaign/waybill_face.gd").new().open(self,key)
 		return true
 	if key!="visitor" or s.visit.is_empty(): return false
-	c.build_peephole()
-	c.paragraph("先跟站里对一下单号。")
+	if not c.actions.gathering:
+		c.build_peephole()
+		c.paragraph("先跟站里对一下单号。")
 	var actor=c.public.five_day.world.actors.get(ACTOR,{})
 	if actor.get("phase","")=="arriving": c.paragraph("脚步正在靠近，请稍等。")
 	else:
-		if s.visit.examined:
+		if s.visit.examined and not c.actions.gathering:
 			# Display only observed text, never the host's hidden classification.
 			c.paragraph(str(s.visit.get("observed","已看清，记录见手机。")))
 		c.option("独立回拨原快递站号码","five_delivery","callback","phone")
@@ -390,6 +410,7 @@ func move(body: CharacterBody3D,actor: Dictionary,delta: float):
 	var s=state(c.model.data); var visit=s.visit
 	if visit.is_empty(): actor.phase="left"; return
 	var goal=c.Layout.home_point(c,"Visitor"); body.travel_speed=1.5
+	if actor.phase=="arriving" and visit.mimic: goal.z+=.39
 	if actor.phase in ["backing","leaving"]: goal+=Vector3(0,0,8 if actor.phase=="leaving" and not visit.mimic else 4)
 	if actor.phase in ["arriving","backing","leaving"]:
 		body.travel(c,goal,delta)
@@ -402,6 +423,7 @@ func move(body: CharacterBody3D,actor: Dictionary,delta: float):
 			else: actor.phase="left"
 	else:
 		body.moving=false
+		if actor.phase=="waiting": body.rotation.y=PI
 		if actor.phase=="waiting" and not visit.mimic:
 			actor["delivery_wait_seconds"]=minf(WAIT_SECONDS,float(actor.get("delivery_wait_seconds",0))+clampf(delta,0,.25))
 			if float(actor.delivery_wait_seconds)>=WAIT_SECONDS: actor.phase="leaving"
@@ -413,14 +435,11 @@ func visuals():
 	c.targets[PICKUP].collision_layer=4 if operating(c.public) and not station.is_empty() else 0
 	c.targets[PACKAGE].collision_layer=4 if operating(c.public) and door else 0
 	parcel.visible=operating(c.public) and door
-	parcel.position=c.targets[PACKAGE].position-Vector3(0,.2,0)
-	label.visible=parcel.visible; label.position=parcel.position+Vector3.UP*.45
 	if parcel.visible:
 		var row=s.orders.filter(func(row):return int(row.id)==int(visit.order))[0]
-		label.text=row.number+"\nHouse · "+describe(row.goods)
-	station_parcel.visible=operating(c.public) and not station.is_empty(); station_parcel.position=c.targets[PICKUP].position-Vector3(0,.4,0)
-	station_label.visible=station_parcel.visible; station_label.position=station_parcel.position+Vector3.UP*.45
-	if station_parcel.visible: station_label.text=station[0].number+"\nHouse · "+describe(station[0].goods)
+		label.text=row.number
+	station_parcel.visible=operating(c.public) and not station.is_empty()
+	if station_parcel.visible: station_label.text=station[0].number
 	var body=w.actors.get(ACTOR)
 	if is_instance_valid(body) and body.visible and not visit.is_empty():
 		# The observed package description is part of the visible scene, not an
@@ -430,9 +449,17 @@ func visuals():
 		if carried_id!=contents or not is_instance_valid(carried):
 			if is_instance_valid(carried): carried.queue_free()
 			carried=preload("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box") if kind=="food" else w.visitors.asset("district/CopyPaperBox",.5)
-			body.add_child(carried); carried.position=Vector3(0,1,-.35); carried_id=contents
-			carried_label=Label3D.new(); carried_label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); carried_label.text="速冻披萨 · 旧面单" if kind=="food" else "House · "+str(s.orders.filter(func(row):return int(row.id)==int(visit.order))[0].number); carried_label.font_size=25; carried_label.pixel_size=.002; carried_label.position=Vector3(0,.25,.25); carried_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; carried.add_child(carried_label)
+			body.add_child(carried)
+			carried.position=Vector3(0,1.047,.376) if kind=="food" else Vector3(0,1.196,.376)
+			if kind=="food": carried.rotation.x=-.14
+			carried_id=contents
+			var order_number=s.orders.filter(func(row):return int(row.id)==int(visit.order))[0].number
+			carried_label=Print.new().attach(carried,kind=="food",order_number,.5)
+			if not is_instance_valid(grip) or grip.actor!=body.avatar:
+				grip=preload("res://scripts/campaign/linen_grip.gd").new()
+				grip.bind(body.avatar,Vector3(.262,1.22,.32))
 		carried.visible=not door and actor.phase not in ["leaving","left"]
+		if is_instance_valid(grip): grip.active=carried.visible
 
 func product(apps,grid: GridContainer,item: String,data: Dictionary,count: int):
 	var slot=VBoxContainer.new(); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL

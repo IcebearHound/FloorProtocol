@@ -154,7 +154,7 @@ const DECISIONS={
 	"invitation":"有人邀你去 101。要跟她走吗？",
 	"door":"门外的人在等答复。要开门吗？",
 	"courier":"核对手上的线索，决定是否收件",
-	"donation":"回复医院后勤：要把帆布交给他吗？",
+	"donation":"隔门答复：把帆布给他吗？",
 	"visitors":"对照工单和录像，决定是否让来人进屋",
 	"broadcast_choice":"在收音机旁守听，或打开活地板",
 	"power_priority":"拨动分电器：照亮床边，还是守着监控？"
@@ -204,8 +204,10 @@ const ACTION_WORDS={
 	"D2-04/wedge":"通过铁门，拉下黄绳",
 	"D2-04/escape":"穿过铁门，往便利店跑！",
 	"D2-04/rest":"回家睡一觉",
-	"D3-01/hospital":"打医院总机，转护士站核对领取单",
-	"D3-01/close":"等大家都回屋，关门让他取帆布",
+	"D3-01/ask":"去前门，隔门问他找谁",
+	"D3-01/hospital":"打医院总机，核对领条上的号码",
+	"D3-01/place":"把帆布放进门外的绿箱子",
+	"D3-01/close":"回屋关门，等他取走箱子",
 	"D3-02/wheelchair":"陪病人穿过隔离门",
 	"D3-02/extension":"用内线问清家属在哪个隔离区",
 	"D3-02/record":"照着图示卡，记下示范的受伤时间",
@@ -288,6 +290,8 @@ const RESULTS={
 	"D2-03/register":"窗口留了电源","D2-03/cart":"电源箱送到了",
 	"D2-03/tag":"插头没接上","D2-03/empty":"人走了，声音还在",
 	"D2-03/isolate":"隔离栅已落下","D2-03/power":"电源和配件到手了","D2-03/charge":"电源充满了",
+	"D3-01/ask":"他说他来收帆布","D3-01/donate":"他放下了箱子","D3-01/decline":"留下了帆布",
+	"D3-01/place":"帆布已放好","D3-01/close":"前门关好了",
 	"D3-01/hospital":"转到了护士站","D4-01/callback":"接通了社区","D4-02/route":"巡查员回了话",
 	"D4-01/camera":"核对了门前录像",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座",
@@ -385,6 +389,9 @@ static func refuge_goal(f: Dictionary) -> String:
 static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 	var task=primary(options)
 	var f=data.five_day
+	if f.event=="D3-01" and f.done.has("donate") and not f.done.has("place"):
+		var courier=f.get("world",{}).get("actors",{}).get("hospital_logistics",{})
+		if courier.get("phase","")=="backing_off": return "等他退到台阶外"
 	if f.event=="D2-04" and f.done.has("light") and not f.done.has("escape"):
 		var actor=f.get("world",{}).get("actors",{}).get("alley_figure",{})
 		if actor.get("phase","") in ["wall","turn"]: return "看巷子尽头的第三盏灯"
@@ -677,7 +684,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D2-03/power": items.portable_power=true; items.tester=true; items.strap=true
 		"D2-03/charge": f.branches.backup_charged=true
 		"D2-04/light": effects.append("pursuit:alley")
-		"D3-01/hospital": evidence(model,"hospital_callback","医院总机转护士站","今日征集干净帆布，派出后勤人员与领取单相符。外表不是身份矛盾。")
+		"D3-01/hospital": evidence(model,"hospital_callback","医院总机转护士站","林护士认得 H03-17。来人早上搬过伤员，白衣服还没换。她说，只收干净帆布，放在门外就行。")
 		"D3-01/place": items.cloth=false
 		"D3-02/kit": items.medical_kit=true; items.medical_card=true; items.nurse_channel=true
 		"D3-03/share": effects.append("meal:all")

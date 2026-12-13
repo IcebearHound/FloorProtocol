@@ -163,6 +163,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 				preload("res://scripts/campaign/five_day_charge_panel.gd").readout(face,chapter.public)
 			var basis=Basis.from_euler(Vector3(.14,-.03,-.075))*Basis(Vector3.UP,PI)
 			model.transform=Transform3D(basis,Vector3(.303,-.198,-.71)+shift+lower)
+		if key=="cloth" and model.visible:
+			model.transform=Transform3D(Basis.from_euler(Vector3(.38,-.21,-.075)),Vector3(.25,-.182,-.67)+shift+lower)
 		if key=="dirty_sheet" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.26,-.18,-.09)),Vector3(.205,-.164,-.51)+shift+lower+Vector3(-.035,.023,-.093)*reach)
 		if key=="repair_stock" and model.visible:
@@ -212,7 +214,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 func bind_sleeve(equipment):
 	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
 	var key=equipment.current_item
-	if key not in ["flashlight","repair_stock","dirty_sheet","portable_power"] or not equipment.items.has(key): return
+	if key not in ["flashlight","repair_stock","dirty_sheet","cloth","portable_power"] or not equipment.items.has(key): return
 	var item=equipment.items[key]
 	var shown=player.held_light if key=="flashlight" else item_models.get(key)
 	if not is_instance_valid(shown) or not shown.visible or not item.visible: return

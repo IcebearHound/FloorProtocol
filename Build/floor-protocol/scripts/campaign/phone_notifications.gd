@@ -73,7 +73,7 @@ func dialogue_started(entry: Dictionary):
 	if not primed: return
 	var c=services.c
 	push("dialogue:"+str(entry.id),str(c.game.roster.get(int(entry.get("actor",1)),{}).get("name","队友"))+" 与 "+str(entry.speaker),str(entry.text),"dialogue",str(entry.speaker),false)
-	if entry.get("station","") in ["safe_wake","five_laundry_back","five_laundry_washer","laundry_service","five_laundry_exit","five_alley_panel","alley_light","five_shop_safe"] or entry.get("source_key","") in ["evac_receiver","train_pa","fuel_inspection","fuel_staff","fuel_intercom"] or reading_scene():
+	if entry.get("station","") in ["safe_wake","five_laundry_back","five_laundry_washer","laundry_service","five_laundry_exit","five_alley_panel","alley_light","five_shop_safe"] or entry.get("source_key","") in ["evac_receiver","train_pa","fuel_inspection","fuel_staff","fuel_intercom","hospital_logistics"] or reading_scene():
 		clear_toast()
 		return
 	if initiated_locally(entry):

@@ -1,0 +1,151 @@
+extends Control
+## Optical rim and physical shortcuts for the real door camera. Selection,
+## disabled entries and submission stay with the same dialogue choices.
+const GOLD=Color("ffcf91")
+const WHITE=Color("f1ecdf")
+const QUIET=Color("b8b6ac")
+const KEYS=[KEY_E,KEY_F,KEY_C,KEY_V]
+const CAPS=["E","F","C","V"]
+var camera: Camera3D
+var choices
+var phone=false
+var zoom=false
+var ticket: Label3D
+var waybill=false
+var normal: Quaternion
+var frame: ColorRect
+var hitboxes=[]
+var entry=-1.
+var resting_fov=105.
+var close_fov=64.
+var hovered=-1
+signal phone_requested
+
+func _ready():
+	name="DoorLens"
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	frame=ColorRect.new()
+	frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	frame.material=ShaderMaterial.new()
+	frame.material.shader=preload("res://scripts/campaign/door_lens.gdshader")
+	frame.show_behind_parent=true
+	add_child(frame); frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hide()
+
+func enter(view: Camera3D,picker,medical: bool):
+	camera=view; choices=picker; choices.optic=self
+	resting_fov=76. if medical else camera.fov
+	close_fov=49. if medical else 69.
+	normal=camera.quaternion
+	camera.fov=resting_fov
+	zoom=false; phone=false; entry=0.; hovered=-1
+	choices.scroll.hide()
+	show(); queue_redraw()
+
+func leave():
+	if is_instance_valid(choices):
+		choices.optic=null; choices.scroll.show()
+	camera=null; choices=null; ticket=null; waybill=false
+	zoom=false; phone=false; hitboxes.clear(); hide()
+
+func hint_callback(available: bool):
+	if available!=phone:
+		phone=available; queue_redraw()
+
+func parcel(face: Label3D):
+	waybill=true
+	ticket=face
+
+func _process(delta):
+	if not visible or not is_instance_valid(camera): return
+	var look=normal
+	var target=close_fov if zoom else resting_fov
+	if is_instance_valid(ticket) and ticket.is_visible_in_tree():
+		var sight=ticket.global_position-camera.global_position
+		var distance=sight.length()
+		if waybill and distance<3.6:
+			var ground=sight.y<-.8
+			target=(16. if ground else 52.) if zoom else (74. if ground else 91.)
+			# Leave room for the speaker's face above and the subtitle below.
+			var offset=-distance*(.024 if ground else .055) if zoom else .31 if ground else .14
+			look=Basis.looking_at(sight+Vector3.UP*offset,Vector3.UP).get_rotation_quaternion()
+		elif zoom and not waybill and distance<2.5:
+			look=Basis.looking_at(sight-Vector3.UP*.096,Vector3.UP).get_rotation_quaternion()
+	camera.fov=move_toward(camera.fov,target,delta*(212. if waybill else 168.))
+	camera.quaternion=camera.quaternion.slerp(look,1.-exp(-delta*17.))
+	if entry<1.:
+		entry=minf(1.,entry+delta*6.)
+		frame.material.set_shader_parameter("aperture",entry)
+
+func action(x: float,y: float,cap: String,words: String,index: int,active: bool,disabled: bool=false):
+	var font=get_theme_default_font()
+	var fs=23 if index>=0 else 19
+	var keyw=maxf(34.,font.get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+17.)
+	var width=keyw+13.+font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
+	var hit=Rect2(x-14,y-29,width+28.,58.)
+	hitboxes.append([hit,index])
+	var tint=Color("777875") if disabled else GOLD if active else WHITE if index>=0 else QUIET
+	var key=Rect2(x,y-16,keyw,32)
+	draw_rect(key,Color("181c1ce0") if not active else tint)
+	draw_rect(key,tint,false,1.15)
+	draw_string(font,Vector2(x,y+6.),cap,HORIZONTAL_ALIGNMENT_CENTER,keyw,17,Color("211a12") if active else tint)
+	draw_string(font,Vector2(x+keyw+13.,y+fs*.35),words,HORIZONTAL_ALIGNMENT_LEFT,-1,fs,tint)
+	if active: draw_line(Vector2(x,y+24),Vector2(x+width,y+24),GOLD,1.5)
+
+func _draw():
+	if not is_instance_valid(choices): return
+	var font=get_theme_default_font()
+	hitboxes.clear()
+	var y=size.y-63.
+	var line=Color("c9bda53b")
+	draw_line(Vector2(48,y-47),Vector2(size.x-48,y-47),line,1.)
+	action(55,y,"Q","离开",-2,hovered==-2)
+	action(size.x-207,y,"Shift","贴近看",-3,zoom or hovered==-3)
+	var count=choices.rows.size()-1
+	if count<=0:
+		if phone: action(size.x*.5-85.,y,"Tab","拿出手机",-4,hovered==-4)
+		return
+	var total=0.
+	for i in count: total+=47.+font.get_string_size(choices.rows[i].text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
+	var x=(size.x-total-70.*(count-1))*.5
+	for i in count:
+		var row=choices.rows[i]
+		action(x,y,CAPS[i],row.text,i,i==choices.selected and hovered>=-1,row.get("disabled",false))
+		x+=117.+font.get_string_size(row.text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
+
+func activate(index: int):
+	if index>=0 and index<choices.rows.size() and not choices.rows[index].get("disabled",false):
+		choices.select(index); choices.accept()
+	elif index==-2: choices.confirmed.emit("__end")
+	elif index==-4 and phone: phone_requested.emit()
+
+func input(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		var key=event.physical_keycode if event.physical_keycode else event.keycode
+		if key==KEY_SHIFT:
+			zoom=event.pressed; queue_redraw(); return true
+		if not event.pressed or event.echo: return false
+		hovered=-1
+		if key==KEY_Q: activate(-2); return true
+		if key==KEY_TAB and phone: activate(-4); return true
+		if key in [KEY_LEFT,KEY_RIGHT]:
+			choices.move_selection(-1 if key==KEY_LEFT else 1); return true
+		var index=KEYS.find(key)
+		if index>=0:
+			if index<choices.rows.size() and str(choices.rows[index].id)!="__end": activate(index)
+			return true
+	if event is InputEventMouseMotion or event is InputEventMouseButton:
+		var at=get_global_transform_with_canvas().affine_inverse()*event.position
+		var index=-1
+		for hit in hitboxes:
+			if hit[0].has_point(at): index=hit[1]; break
+		if index!=hovered:
+			hovered=index; queue_redraw()
+			if index>=0: choices.select(index)
+		if event is InputEventMouseButton:
+			if event.button_index==MOUSE_BUTTON_RIGHT or (event.button_index==MOUSE_BUTTON_LEFT and (index==-3 or not event.pressed)):
+				zoom=event.pressed; queue_redraw()
+			elif event.button_index==MOUSE_BUTTON_LEFT and event.pressed: activate(index)
+		return true
+	return false

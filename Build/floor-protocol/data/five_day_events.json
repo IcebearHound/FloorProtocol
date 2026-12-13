@@ -480,7 +480,7 @@
       "id": "D2-01",
       "day": 2,
       "minute": 480,
-      "title": "两个快递员",
+      "title": "另一张面单",
       "tasks": [
         {
           "id": "ask",
@@ -503,7 +503,7 @@
         {
           "id": "station",
           "station": "phone",
-          "title": "独立拨快递站，核对包装和当局单号",
+          "title": "打给快递站，问箱子和单号",
           "needs": [
             "ask"
           ],
@@ -549,7 +549,7 @@
         {
           "id": "real_label",
           "station": "visitor",
-          "title": "查看后到灰纸箱的单号与站点记录",
+          "title": "看清台阶上那件货的单号",
           "needs": [
             "@courier"
           ],
@@ -875,12 +875,12 @@
       "id": "D3-01",
       "day": 3,
       "minute": 480,
-      "title": "受伤的医院后勤",
+      "title": "染血的领条",
       "tasks": [
         {
           "id": "ask",
           "station": "visitor",
-          "title": "隔门询问帆布领取事由",
+          "title": "隔门问他找谁",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -898,7 +898,7 @@
         {
           "id": "donate",
           "station": "visitor",
-          "title": "同意捐赠，请后勤人员退后等候",
+          "title": "让他放下箱子，往后退",
           "needs": [
             "hospital"
           ],
@@ -909,7 +909,7 @@
         {
           "id": "place",
           "station": "linen_drop",
-          "title": "将干净帆布放到门外交接处",
+          "title": "把帆布放进绿箱子",
           "needs": [
             "donate"
           ],
@@ -922,7 +922,7 @@
         {
           "id": "close",
           "station": "home_door",
-          "title": "全队回屋关门，让后勤人员上前领取",
+          "title": "回屋关门，让他取件",
           "needs": [
             "place"
           ],
@@ -935,7 +935,7 @@
         {
           "id": "decline",
           "station": "visitor",
-          "title": "婉拒捐赠，接取社区医院求助",
+          "title": "留下帆布",
           "needs": [
             "hospital"
           ],

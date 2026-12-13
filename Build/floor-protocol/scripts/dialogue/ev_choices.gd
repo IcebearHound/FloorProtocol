@@ -14,6 +14,7 @@ var context_active=false
 var signature=""
 var dragging_scroll=false
 var caption_layout={}
+var optic: Control
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -27,6 +28,7 @@ func set_options(values: Array):
 	var next=JSON.stringify(values)
 	if signature==next: return
 	var previous=str(rows[selected].id) if selected>=0 and selected<rows.size() else ""
+	if is_instance_valid(optic) and previous=="__end": previous=""
 	signature=next; rows=values.duplicate(true)
 	dragging_scroll=false
 	for button in buttons: list.remove_child(button); button.queue_free()
@@ -47,6 +49,7 @@ func refresh_visibility():
 	visible=not rows.is_empty() and is_instance_valid(dialogue) and (context_active or dialogue.is_visible_in_tree())
 
 func refresh():
+	if is_instance_valid(optic): optic.queue_redraw()
 	for i in buttons.size():
 		buttons[i].set_pressed_no_signal(i==selected)
 		buttons[i].queue_redraw()
@@ -57,13 +60,16 @@ func select(index: int):
 	selected=index; refresh()
 
 func move_selection(direction: int):
-	if rows.is_empty(): return
-	for step in range(1,rows.size()+1):
-		var index=posmod(selected+direction*step,rows.size())
+	var count=rows.size()
+	if is_instance_valid(optic): count-=1 # Q is a separate exit, not a spoken response.
+	if count<=0: return
+	for step in range(1,count+1):
+		var index=posmod(selected+direction*step,count)
 		if not bool(rows[index].get("disabled",false)):
 			select(index); ensure_selection_visible.call_deferred(); return
 
 func ensure_selection_visible():
+	if is_instance_valid(optic): return
 	if selected>=0 and selected<buttons.size() and scroll.is_ancestor_of(buttons[selected]):
 		scroll.ensure_control_visible(buttons[selected])
 
@@ -90,6 +96,7 @@ func drag_scroll(point: Vector2):
 
 func input(event: InputEvent) -> bool:
 	if not is_visible_in_tree(): return false
+	if is_instance_valid(optic) and optic.input(event): return true
 	if event is InputEventKey and event.pressed:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key>=KEY_1 and key<=KEY_9 and not event.is_command_or_control_pressed() and not event.alt_pressed:
@@ -124,7 +131,7 @@ func _process(_delta):
 	layout_conversation()
 
 func layout_conversation():
-	if not is_visible_in_tree():
+	if not is_visible_in_tree() or is_instance_valid(optic):
 		if not caption_layout.is_empty():
 			dialogue.position.x=caption_layout.x; dialogue.size.x=caption_layout.width
 			dialogue.bottom_limit=caption_layout.bottom; caption_layout={}

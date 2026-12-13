@@ -447,6 +447,10 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if path=="D3-01/place":
+			var p=c.game.local_player
+			if int(physical.owned(c.public,p.peer_id).get("cloth",0))==0: return "让带帆布的人来放"
+			return "[ E ] 把帆布放进箱子" if p.inventory.equipped=="cloth" else "[ E ] 拿出帆布"
 		if path in ["D2-04/module","D2-04/wedge"]:
 			var part=physical.REQUIRED[path]
 			if int(physical.owned(c.public,c.game.local_player.peer_id).get(part,0))==0:
@@ -564,8 +568,11 @@ func input(event: InputEvent) -> bool:
 		var item_task=interaction.primary(aimed)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
-		if code==KEY_E and item_path=="D2-03/charge" and c.game.local_player.inventory.equipped!="portable_power" and int(physical.owned(c.public,c.game.local_player.peer_id).get("portable_power",0))>0:
-			c.request("equip_item","portable_power"); return true
+		if code==KEY_E and item_path in ["D2-03/charge","D3-01/place"]:
+			var part="portable_power" if item_path=="D2-03/charge" else "cloth"
+			var p=c.game.local_player
+			if p.inventory.equipped!=part and int(physical.owned(c.public,p.peer_id).get(part,0))>0:
+				c.request("equip_item",part); return true
 		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
 		if code==KEY_J and carrying(c.public,c.game.multiplayer.get_unique_id()): c.request("five_cargo","drop"); return true
 		if code==KEY_E and c.aim()=="five_cargo": c.request("five_cargo","pickup"); return true
@@ -894,7 +901,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
 		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
-		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04"] and event+"/"+task not in ["D1-01/slip","D3-06/chicken"]:
+		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04","D3-01"] and event+"/"+task not in ["D1-01/slip","D2-01/label","D2-01/real_label","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line
@@ -1793,11 +1800,11 @@ func speaker(event: String) -> String:
 	if event in ["D1-02","D1-03"]: return "张阿姨？"
 	if event=="D1-04": return "社区值班员"
 	if event=="D1-05": return "便利店 · 许店长"
-	if event=="D2-01": return "配送核验"
+	if event=="D2-01": return "门外的声音"
 	if event=="D2-02": return "洗衣房 · 管理员"
 	if event=="D2-03": return "加油站 · 值班员"
 	if event=="D2-04": return "周师傅 · 电话指导"
-	if event=="D3-01": return "医院后勤与独立回拨"
+	if event=="D3-01": return "门外的男人"
 	if event=="D3-02": return "林护士 · 社区医院"
 	return "现场记录"
 

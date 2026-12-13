@@ -15,6 +15,7 @@ var hidden_nameplates=[]
 const DialogueActor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const CabinetPolicy=preload("res://scripts/campaign/cabinet_policy.gd")
 var camera: Camera3D
+var lens: Control
 var transcript_until=0
 var invitation_call_caption_layout={}
 var community_call_caption_layer={}
@@ -35,6 +36,11 @@ func setup(chapter,screen: Control):
 	textbox.position=Vector2(200,575); textbox.size=Vector2(1040,0); textbox.bottom_limit=865; screen.add_child(textbox)
 	speaker=textbox.speaker; subtitle=textbox.body; textbox.hide()
 	textbox.enable_choices(); textbox.choices.confirmed.connect(submit_choice)
+	lens=preload("res://scripts/campaign/door_lens.gd").new()
+	screen.add_child(lens); screen.move_child(lens,c.panel.get_index())
+	lens.phone_requested.connect(func():
+		if lens.visible and c.Layout.base_key(talking)=="visitor" and not mandatory():
+			finish(); c.handbook.open())
 	screen.move_child(textbox,c.panel.get_index())
 	screen.move_child(textbox.choices,c.panel.get_index())
 
@@ -210,9 +216,9 @@ const REPLIES={
 	"D1-05/paper_map":"地图也给我一份吧。",
 	"D2-01/ask":"箱子里装的什么？",
 	"D2-01/reject":"这箱我不收。拿走吧。",
-	"D3-01/ask":"你们收帆布做什么？",
-	"D3-01/donate":"帆布给你们。先往后退。",
-	"D3-01/decline":"帆布不捐了。我去医院帮忙。",
+	"D3-01/ask":"谁派你来的？",
+	"D3-01/donate":"我放门外。你退两步。",
+	"D3-01/decline":"对不住，布得留着。",
 	"D4-01/ask":"你们三个，谁是领头的？",
 	"D4-01/reject":"都别进来。",
 	"D4-02/water":"再给我些水和备用电池。",
@@ -221,6 +227,7 @@ const REPLIES={
 }
 
 func response(option: Dictionary) -> String:
+	if option.action=="five_delivery": return "打给驿站" if option.value=="callback" else "这件我不收。" if option.value=="reject" else option.text
 	if option.action=="five_act": return REPLIES.get(option.value,option.text)
 	return option.text
 
@@ -235,7 +242,23 @@ func refresh_choices():
 	if not mandatory(): rows.append({"id":"__end","text":"结束交谈"})
 	textbox.choices.context_active=true
 	textbox.choices.set_options(rows)
-	textbox.details(visitor_guidance())
+	var clue=visitor_guidance()
+	textbox.details(clue)
+	if is_instance_valid(lens) and lens.visible:
+		var call=options.is_empty() and not c.State.FiveDay.tasks(c.public,"phone").is_empty()
+		textbox.facts.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		lens.hint_callback(call)
+		var f=c.public.five_day
+		if not f.get("delivery",{}).get("visit",{}).is_empty():
+			lens.hint_callback(false)
+			lens.parcel(c.five_day.delivery.optical_props().get("label"))
+		elif f.event=="D1-01":
+			lens.ticket=c.five_day.visitors.repair_label
+		elif f.event=="D2-01":
+			var doorstep=c.five_day.visitors
+			lens.parcel(doorstep.delivery_label if f.world.get("delivery_placed",false) else doorstep.fake_label)
+		textbox.visible=not textbox.source_text.is_empty() or not clue.is_empty()
+		return
 	# The active conversation owns the caption's lifetime. Passive speech
 	# deadlines cannot hide the dialogue while its camera/input remain locked.
 	textbox.show()
@@ -247,7 +270,7 @@ func visitor_guidance() -> String:
 	if tasks.any(func(task): return task.id=="repair_sms") and not done.has("repair_sms"): return "先联网，给周师傅发短信。"
 	if tasks.any(func(task): return task.id=="notice") and not done.has("notice"): return "玄关有张维修通知，先看登记号码。"
 	if not done.has("ask"): return ""
-	if not done.has("slip"): return "等他把维修单举起来……"
+	if not done.has("slip"): return "看清他手机上的维修单。"
 	if not done.has("callback"): return "单子看清了。用手机回拨物业。"
 	if not done.has("admit"): return "预约对上了。离开猫眼，按 E 开门。"
 	return "到弱电柜旁找周师傅。"
@@ -295,7 +318,15 @@ func begin(key: String):
 			var home=c.Layout.house_for_key(key)
 			camera.global_position=c.Layout.home_point(c,"Peephole" if base=="visitor" else "VentEye",home)
 			camera.look_at(c.Layout.home_point(c,"Visitor" if base=="visitor" else "VentLook",home)+Vector3.UP*(1.5 if base=="visitor" else 0))
-		camera.current=true; bind_actor(); return
+		camera.current=true
+		if key=="visitor" and c.five_day.enabled() and not mandatory():
+			var medical=c.public.five_day.event=="D3-01"
+			if medical and c.Layout.active(c):
+				camera.look_at(c.Layout.home_point(c,"Visitor")+Vector3.UP*1.34)
+			lens.enter(camera,textbox.choices,medical)
+			if medical: lens.ticket=c.five_day.hospital.carrier.label
+			refresh_choices()
+		bind_actor(); return
 	if base=="phone": return # Remain with the physical receiver, no invented remote portrait.
 	var target=c.targets.get(key)
 	if key=="parcel_desk" and is_instance_valid(c.household_view.courier): target=c.household_view.courier
@@ -340,11 +371,20 @@ func bind_actor():
 func reply(text: String,kind: String=""):
 	if kind=="activity": return
 	if talking.is_empty(): return
+	if kind in ["parcel_callback","parcel_return"]:
+		textbox.present("驿站 · 电话" if kind=="parcel_callback" else "预约包裹",text,"dispatch/"+str(c.public.get("revision",0)),false)
+		return
 	var records=c.public.get("dialogue_log",[])
 	if not records.is_empty() and records.back().text==text:
 		if preload("res://scripts/campaign/five_day_rules.gd").procedural_history(records.back()): return
-		speaker.text=records.back().speaker
+		speaker.text=local_speaker(records.back())
 	textbox.present(speaker.text,text,str(c.public.get("revision",0)))
+
+func local_speaker(entry: Dictionary) -> String:
+	var source=entry.get("source_key","")
+	if source in ["fake_courier","real_courier"]: return "门外的声音"
+	if source=="hospital_logistics" and c.public.five_day.event=="D3-01" and not c.public.five_day.done.has("hospital"): return "门外的男人"
+	return str(entry.speaker)
 
 func transcript(entry: Dictionary):
 	if preload("res://scripts/campaign/five_day_rules.gd").procedural_history(entry): return
@@ -352,7 +392,8 @@ func transcript(entry: Dictionary):
 		# Another nearby conversation cannot replace this speaker while retaining
 		# the current choices/camera. Its audio and phone history stay available.
 		if str(entry.get("station",""))!=talking: return
-		textbox.present(str(entry.speaker),str(entry.text),str(entry.id)); textbox.show()
+		var name=local_speaker(entry)
+		textbox.present(name,str(entry.text),str(entry.id)); textbox.show()
 		transcript_until=Time.get_ticks_msec()+maxi(6500,str(entry.text).length()*85); return
 	if c.life_view.sleeping: return
 	var receipt_caption=int(entry.id)==c.item_intro.visible_caption_id() and int(entry.get("actor",0))==c.game.multiplayer.get_unique_id()
@@ -377,7 +418,7 @@ func transcript(entry: Dictionary):
 	restore_invitation_call_caption_layout()
 	textbox.choices.set_options([]); textbox.details("","")
 	var unknown=entry.get("call_leg","")=="incoming" and entry.get("voice_source","")=="phone"
-	var speaker="陌生男声" if unknown else str(entry.speaker)
+	var speaker="陌生男声" if unknown else local_speaker(entry)
 	if entry.get("source_key","")=="fuel_inspection": speaker="三号位"
 	if entry.get("source_key","")=="fuel_intercom": speaker="对讲机"
 	if entry.get("source_key","")=="five_laundry_back": speaker="门后"
@@ -394,6 +435,9 @@ func finish(force: bool=false):
 	for plate in hidden_nameplates:
 		if is_instance_valid(plate): plate.show()
 	hidden_nameplates.clear()
+	if is_instance_valid(lens) and lens.visible:
+		lens.leave()
+		textbox.facts.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
 	talking=""
 	if is_instance_valid(camera): camera.queue_free()
 	camera=null
