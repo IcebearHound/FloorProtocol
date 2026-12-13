@@ -25,6 +25,7 @@ var campaign_caption: Control
 var inset: MarginContainer
 var shell: StyleBoxFlat
 var escape_cue
+var wrap_cue
 
 func _ready():
 	name="InteractionIndicator"
@@ -64,6 +65,9 @@ func _ready():
 	escape_cue=preload("res://scripts/hatch_escape_cue.gd").new()
 	escape_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(escape_cue); escape_cue.hide()
+	wrap_cue=preload("res://scripts/bedside_wrap_cue.gd").new()
+	wrap_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(wrap_cue); wrap_cue.hide()
 	hide()
 
 func draw_progress():
@@ -123,12 +127,14 @@ func clinic_door(data: Dictionary) -> bool:
 func layout_card(data: Dictionary):
 	var assist=data.get("source","")=="assist"
 	var escape=assist or (data.get("kind","")=="qte" and data.get("source","")=="escape")
-	if escape_cue.visible!=escape:
-		escape_cue.visible=escape; inset.visible=not escape
-		shell.shadow_size=0 if escape else 6
-	if assist:
-		if card_layout!="assist":
-			card_layout="assist"; shell.bg_color=Color.TRANSPARENT
+	var wrap=data.has("wrap")
+	escape_cue.visible=escape; wrap_cue.visible=wrap
+	inset.visible=not (escape or wrap)
+	shell.shadow_size=0 if escape or wrap else 6
+	if assist or wrap:
+		var side="wrap" if wrap else "assist"
+		if card_layout!=side:
+			card_layout=side; shell.bg_color=Color.TRANSPARENT
 			set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
 			offset_left=36; offset_right=362; offset_top=-53; offset_bottom=62
 		return
@@ -175,6 +181,9 @@ func layout_card(data: Dictionary):
 			offset_top=-90 if beside_care else -393; offset_bottom=10 if beside_care else -293
 func render(data: Dictionary):
 	layout_card(data)
+	if card_layout=="wrap":
+		wrap_cue.sync(data); skill_circle.reset(); show()
+		return
 	if card_layout in ["escape","assist"]:
 		escape_cue.sync(data); skill_circle.reset(); show()
 		return

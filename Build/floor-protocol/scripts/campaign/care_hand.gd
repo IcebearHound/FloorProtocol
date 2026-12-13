@@ -6,6 +6,7 @@ var rig: Skeleton3D
 var solver
 var copies=[]
 var contact: Vector3
+var thumb_side=1.
 
 func build(p):
 	hide()
@@ -25,6 +26,13 @@ func build(p):
 	solver.rig=rig; solver.actor=p.camera
 	solver.chains={"left":equipment.chains.left}
 	solver.palms={"left":equipment.palms.left}
+	# Imported rigs use opposite palm normals. Place the thumb on the
+	# upper edge of the wrap, independently of the rest pose's arm roll.
+	for bone in original.get_bone_children(equipment.chains.left.hand):
+		if "thumb" in original.get_bone_name(bone).to_lower():
+			var side=equipment.palms.left.frame.z.dot(original.get_bone_rest(bone).origin)
+			thumb_side=-1. if side<0. else 1.
+			break
 	for source in p.avatar.model.find_children("*","MeshInstance3D",true,false):
 		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=original: continue
 		var mesh=equipment.build_well_arm_mesh(source,"left").mesh
@@ -64,4 +72,31 @@ func support(p,model: Node3D,base: Basis,box: AABB,item: String):
 	var foot=Vector3(box.get_center().x,box.position.y,box.get_center().z)
 	var support_frame=frame.scaled(Vector3.ONE*scale_factor)
 	model.global_transform=Transform3D(support_frame*base,contact-support_frame*foot)
+	show()
+
+# Work along the fitted cloth, rather than animating in screen pixels.
+# source is the original player's left sleeve, skin and palm.
+func wrap(p,arm: Transform3D,progress: float,amount: float):
+	if copies.is_empty(): return
+	var eye: Transform3D=p.camera.global_transform
+	var chain=solver.chains.left
+	rig.reset_bone_poses()
+	rig.global_transform=eye*Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)*p.avatar.global_transform.affine_inverse()*original.global_transform
+	rig.global_position+=eye*Vector3(-.29,-.32,-.18)-solver.world_pose(chain.arm).origin
+	var phase=TAU*6.*progress
+	var edge=arm*Vector3(.018*sin(phase),lerpf(-.044,.047,progress)+.011,.087+.009*(1.-cos(phase)))
+	var forward: Vector3=(eye.basis*Vector3(.88,.32+.14*sin(phase),-.38)).normalized()
+	var target=edge-forward*.148
+	var lowered=eye*Vector3(-.16,-.54,-.21)
+	solver.solve("left",lowered.lerp(target,smoothstep(0.,1.,amount)))
+	var normal=arm.basis.z.slide(forward).normalized()*thumb_side
+	var frame=Basis(normal,forward,normal.cross(forward))
+	var anatomy=solver.palms.left
+	solver.orient(chain.hand,frame*anatomy.frame.inverse())
+	for finger in anatomy.fingers:
+		var angle=[0.,.12,.33,.17][mini(int(finger[1]),3)]
+		solver.orient(finger[0],Basis(frame.z,angle*thumb_side)*solver.world_pose(finger[0]).basis.orthonormalized())
+	for row in copies:
+		row[1].global_transform=rig.global_transform*original.global_transform.affine_inverse()*row[0].global_transform
+		row[1].visible=row[0].visible
 	show()

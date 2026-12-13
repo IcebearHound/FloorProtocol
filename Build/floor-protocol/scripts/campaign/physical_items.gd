@@ -142,7 +142,7 @@ static func live(p) -> bool:
 # The lid and the story props share a shelf. Use the same allowlist for
 # the first-person prompt and the host's hand-to-object check.
 const RESERVE_PROPS={
-	"D5-07":["five_care_kit","five_care_dressing","five_care_water"],
+	"D5-07":["five_care_kit","five_care_dressing","five_care_water","five_care_dirty"],
 	"E-01":["five_evac_cargo"],
 }
 
@@ -285,16 +285,33 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 	p.inventory.equipped="none"; p.inventory.begin(p,"interact")
 	if c.model.data.has("five_day"):
 		for task in c.model.data.five_day.holds.keys():
-			if int(c.model.data.five_day.holds[task].get("actor",0))==id: c.model.data.five_day.holds.erase(task)
+			if task!="dress" and int(c.model.data.five_day.holds[task].get("actor",0))==id: c.model.data.five_day.holds.erase(task)
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
 	c.send_message(id,"已递出："+load(CatalogPath).title(key),"activity"); c.send_message(to,"收到："+load(CatalogPath).title(key)+" · 从背包选中后拿出。","activity")
 	return true
+static func give_target(c,p) -> int:
+	var item=p.inventory.equipped
+	if item in ["none","phone"] or p.inventory.bag_open or p.monitor: return 0
+	var to=peer_target(c,p)
+	if to==0 or int(owned(c.public,p.peer_id).get(item,0))<=0: return 0
+	if item in CARE.values():
+		var receiver=str(c.public.physical_items.members.get(str(to),""))
+		var layout=c.public.five_day.world.medical_care.supplies
+		if not c.five_day.medical_care.supplies.carried(receiver,layout).is_empty(): return 0
+	return to
+
+static func treating(c,to: int,key: String) -> bool:
+	var f=c.public.get("five_day",{})
+	if f.get("event","")!="D5-07" or key!="five_patient" or int(f.injury.get("actor",0))!=to: return false
+	return (f.done.has("kit") and not f.done.has("dress")) or c.five_day.medical_care.comfort_ready(c.public)
+
 static func input(c,event: InputEvent) -> bool:
 	if not c.active or c.failure or c.paused or c.game.ui_block or not c.actions.talking.is_empty() or not c.game.pointer.gameplay(): return false
 	if not event is InputEventKey or not event.pressed or event.echo: return false
 	if (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_E: return false
-	var p=c.game.local_player; var to=peer_target(c,p)
+	var p=c.game.local_player; var to=give_target(c,p)
 	if to>0:
+		if treating(c,to,c.aim()): return false
 		c.request("physical_give",p.inventory.equipped,str(to)); return true
 	var legacy=legacy_action(c,c.aim())
 	if not legacy.is_empty(): c.request(legacy[0],legacy[1],c.aim()); return true
@@ -325,8 +342,9 @@ static func input(c,event: InputEvent) -> bool:
 static func hint(c) -> String:
 	var p=c.game.local_player
 	if not is_instance_valid(p): return ""
-	var to=peer_target(c,p)
-	if to>0: return "[ E ] 递给队友："+load(CatalogPath).title(p.inventory.equipped) if p.inventory.equipped!="none" else "从背包选中物品，拿出后对准队友按 E"
+	var to=give_target(c,p)
+	if to>0 and treating(c,to,c.presentation_aim()): return ""
+	if to>0: return "[ E ] 递给队友："+load(CatalogPath).title(p.inventory.equipped)
 	# This is read-only HUD work. Reuse the same camera-pose query as the
 	# prompt, rather than scanning every district target a second time.
 	var legacy=legacy_action(c,c.presentation_aim())

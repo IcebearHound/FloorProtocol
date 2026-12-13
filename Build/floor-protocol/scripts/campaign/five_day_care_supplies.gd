@@ -207,6 +207,11 @@ func hint(key: String) -> String:
 		if layout.get(item,{}).get("mode","")=="held": return "同伴拿着"+NAMES[item]
 		if item=="medical_kit" and together(layout): return "[ E ] 连敷料一起拿   [ Q ] 只拿医疗包"
 		return "[ E ] 拿起"+NAMES[item]
+	if key=="five_medical_surface":
+		var s=care.c.public.five_day.world.medical_care
+		if not s.clean: return "等同伴清出台面" if layout.dirty_canvas.mode=="held" else "先拿开脏帆布"
+		if not s.opened and (layout.medical_kit.mode!="clean" or layout.dressing.mode!="clean"):
+			return "[ F ] 检查台面"
 	if key=="five_care_dirty": return "隔离筐"
 	return ""
 func tick():

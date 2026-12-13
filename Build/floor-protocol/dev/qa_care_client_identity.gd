@@ -17,6 +17,38 @@ class ClientContext extends Base.Context:
 	func request(action,value,_station=""): requests.append([action,value])
 class ClientWorld extends Base.World:
 	func _init(): c=ClientContext.new()
+
+func check_bedside_turns(w,care,p,remote,local_token,remote_token):
+	var f=w.c.public.five_day
+	var s=f.world.medical_care
+	var saved=s.supplies
+	s.clean=false; s.dirty_separated=false
+	s.supplies={}
+	for item in Supplies.KEYS: s.supplies[item]={"mode":"stock","holder":""}
+	check(care.next_step().key=="five_care_canvas","patient starts on the case, partner takes the canvas")
+	s.supplies.dirty_canvas={"mode":"held","holder":remote_token}
+	check(care.next_step().key=="five_care_kit","patient takes the other job, partner can lift case now")
+	s.supplies.medical_kit={"mode":"held","holder":local_token}
+	check(care.next_step().key=="","case stays in hand while partner clears")
+	s.supplies.dirty_canvas={"mode":"stock","holder":""}
+	remote.downed=true
+	check(care.next_step().key=="five_care_kit","without free hands, return case and clear the canvas in solo order")
+	remote.downed=false
+	s.clean=true; s.dirty_separated=true; s.supplies=saved
+	f.holds.dress={"progress":1.5,"actor":p.peer_id}
+	check(care.dressing_turn().handoff,"nearby patient can take over")
+	remote.position.x=2.1
+	check(not care.dressing_turn().handoff,"no unreachable handoff")
+	remote.position.x=1.
+	f.holds.dress.actor=remote.peer_id
+	check(care.dressing_turn().waiting,"cannot take a live turn")
+	w.c.game.players.erase(remote.peer_id)
+	check(care.dressing_turn().offered and not care.dressing_turn().near,"offline patient cannot be replaced")
+	w.c.game.players[remote.peer_id]=remote
+	f.holds.dress.actor=37
+	check(care.dressing_turn().offered and not care.dressing_turn().waiting,"disconnect frees existing progress")
+	f.holds.erase("dress")
+
 func run():
 	var w=ClientWorld.new(); var care=Care.new(); w.care=care; care.c=w.c; care._world=weakref(w); care.supplies._care=weakref(care); care.speech._care=weakref(care); care.rest._care=weakref(care)
 	var local_token=w.c.game.reconnect_token.sha256_text(); var remote_token="care-remote-client".sha256_text()
@@ -32,6 +64,7 @@ func run():
 	for item in Supplies.KEYS:
 		var object=MeshInstance3D.new(); object.mesh=BoxMesh.new(); root.add_child(object); care.models[item]=object; care.supplies.resting_bases[item]=object.basis; care.supplies.homes[item]=Vector3(-1,1,0); care.supplies.clean_points[item]=Vector3(1,1,0)
 	check(w.c.member_tokens.is_empty(),"fixture matches real client's private token table")
+	check_bedside_turns(w,care,p,remote,local_token,remote_token)
 	s.supplies.medical_kit={"mode":"held","holder":local_token}
 	p.inventory.equipped="care_kit"; w.c.aimed="five_medical_surface"; var press=InputEventKey.new(); press.physical_keycode=KEY_E; press.pressed=true
 	check(care.supplies.hint(w.c.aimed)=="[ E ] 放下密封医疗包","client sees ordinary clean shelf placement hint")

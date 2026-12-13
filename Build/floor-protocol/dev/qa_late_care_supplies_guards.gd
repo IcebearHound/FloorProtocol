@@ -26,6 +26,8 @@ class Player extends CharacterBody3D:
 	var captured=false
 	var death_until=0.0
 	var revive_target=0
+	var hold_key=""
+	var name_tag="同伴"
 	var avatar=Avatar.new()
 	func _init(): add_child(avatar); collision_layer=0
 	func effective_flashlight(): return light_on

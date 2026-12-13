@@ -15,6 +15,8 @@ var dressing: Node3D
 var view_light: OmniLight3D
 # Use the player's imported Skin and the existing right-arm extraction. Only
 # this first-person pose is separate; the original actor is not re-posed.
+var press_arm
+var press_amount=0.
 var patient_arm: Node3D
 var view_rig: Skeleton3D
 var view_solver: SkeletonModifier3D
@@ -106,11 +108,40 @@ func peer_view(p,s: Dictionary,insertion: float,trapped: bool,treated: bool,prog
 		view_light.global_position=pin+Vector3(-.19,.47,.27)
 		view_light.show()
 		return
+	present_arm(p,progress)
 	for part in ["Sleeve","Forearm","Hand"]: forearm.get_node(part).hide()
 	forearm.get_node("Wound").show()
 	forearm.visible=not treated
 	dressing.visible=treated or progress>0.
 	dressing.scale=Vector3(1,1 if treated else clampf(progress,.08,1),1)
+
+func present_arm(p,progress: float):
+	var f=w.c.public.five_day
+	var hold=f.holds.get("dress",{})
+	var operator_id=int(hold.get("actor",0))
+	var direction=Vector3.ZERO
+	if f.event=="D5-07" and f.done.has("kit") and not f.done.has("record") and p.inventory.equipped=="none" and not p.dev_third_person and p.velocity.length_squared()<.05:
+		var nearest=1.91
+		for id in w.c.game.players:
+			var helper=w.c.game.players[id]
+			if helper==p or helper.hidden or helper.downed or helper.traversing: continue
+			var offset: Vector3=helper.global_position-p.global_position
+			if offset.length()>nearest: continue
+			direction=offset.slide(Vector3.UP)
+			nearest=offset.length()
+			if id==operator_id and not hold.get("released",false): break
+	contact.bedside(direction,progress,operator_id==p.peer_id and not hold.get("released",false))
+
+func press_cloth(p,pose: Transform3D,progress: float,hold: Dictionary):
+	var moving=progress>0. and not hold.get("released",false) and int(hold.get("actor",0))==p.peer_id and Time.get_ticks_msec()/1000.0-dress_stamp<.31
+	press_amount=move_toward(press_amount,1. if moving else 0.,w.root.get_process_delta_time()*5.)
+	if press_amount==0.: return
+	if not is_instance_valid(press_arm) or press_arm.original!=p.equipment.rig:
+		if is_instance_valid(press_arm): press_arm.queue_free()
+		press_arm=preload("res://scripts/campaign/care_hand.gd").new()
+		surface_root.add_child(press_arm)
+		press_arm.build(p)
+	press_arm.wrap(p,pose,progress,press_amount)
 
 func build_patient_arm(p) -> bool:
 	if is_instance_valid(patient_arm):
@@ -420,6 +451,7 @@ func visuals():
 	if not is_instance_valid(grip): return
 	grip.hide(); forearm.hide(); dressing.hide(); view_light.hide()
 	if is_instance_valid(patient_arm): patient_arm.hide()
+	if is_instance_valid(press_arm): press_arm.hide()
 	var f=w.c.public.get("five_day",{}); var injury=f.get("injury",{})
 	var s=f.get("world",{}).get("hatch_struggle",{})
 	var night=f.get("event","")=="D5-06"
@@ -463,8 +495,9 @@ func visuals():
 		bottle=held_bottle(f,p) if treated else null
 		if not bottle: release_bottle()
 		pose=patient_arm_pose(p,progress,treated,resting,bottle)
-		view_light.light_energy=.33
-		view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29))
+		var pressing=clampf(press_amount,0.,1.) if not treated else 0.
+		view_light.light_energy=lerpf(.33,.47,pressing)
+		view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29).lerp(Vector3(.04,.05,-.20),pressing))
 	else:
 		var e=f.world.hatch_struggle.get("escape",{})
 		var reach=Contact.strain(e,w.c.public.total_time)+Vector3(-.055,.034,0)
@@ -483,6 +516,8 @@ func visuals():
 		fingers.anchor(w.hatch_struggle.fittings.split.global_position)
 		return
 	if bedside:
+		if not treated and p.inventory.equipped=="none": press_cloth(p,pose,progress,f.get("holds",{}).get("dress",{}))
+		else: press_amount=0.
 		local_dressing(pose,"water" if bottle else "rest" if resting else "treat" if progress>0 and not treated else "guard",progress,treated)
 		return
 
@@ -490,5 +525,6 @@ func restore():
 	detach_contact()
 	release_bottle()
 	surface_root=null; grip=null; fingers=null; forearm=null; dressing=null; view_light=null
+	press_arm=null; press_amount=0.
 	patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; local_pad=null; local_layers=false; skin_mark=null; original_mark=null; original_mark_material=null
 	last_progress=-1.0; dress_stamp=-1000.0

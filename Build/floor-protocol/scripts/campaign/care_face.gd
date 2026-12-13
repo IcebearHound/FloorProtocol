@@ -37,12 +37,12 @@ static func read(owner,station: String) -> Dictionary:
 	elif station=="five_patient":
 		var hold=f.holds.get("dress",{})
 		var treated=f.injury.get("treated",false)
-		var status="已包扎" if treated else "包扎中" if not hold.is_empty() else "待处理"
+		var status="已包扎" if treated else "等人接手" if hold.get("released",false) else "包扎中" if not hold.is_empty() else "待处理"
 		d.title="伤情卡"
 		d.progress=1. if treated else clampf(float(hold.get("progress",0))/6.,0.,1.)
 		d.treated=treated; d.time=int(f.injury.get("time",0))
 		d.rows=[["受伤部位",f.injury.get("part","前臂")],["处理",status]]
-		if int(hold.get("actor",-1))==peer and not hold.get("released",false):
+		if int(hold.get("actor",-1))==peer and owner.dressing_turn().handoff:
 			d.controls.append(["交给同伴","handoff","injured_player","保留进度，将处理交给同伴"])
 		if s.get("comfort",false):
 			d.rows.append(["照料","喝过水了" if s.get("water_spent",false) else "已坐稳 · 没用水"])

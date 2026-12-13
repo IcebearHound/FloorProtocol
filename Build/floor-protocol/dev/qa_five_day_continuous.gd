@@ -1453,8 +1453,10 @@ func capture_medical_processing(original_token: String) -> bool:
 		await process_frame; await RenderingServer.frame_post_draw
 		var projected=p.camera.unproject_position(wound.global_position)
 		var panel_point=indicator.get_global_transform_with_canvas().affine_inverse()*projected
-		print("MEDICAL_INDICATOR_VISIBILITY ",{"projected_wound":projected,"panel_point":panel_point,"size":indicator.size,"canvas_transform":indicator.get_global_transform_with_canvas(),"current":indicator.current,"beside_care":(indicator.card_layout=="care")})
-		ok=check(indicator.is_visible_in_tree() and (indicator.card_layout=="care") and not Rect2(Vector2.ZERO,indicator.size).has_point(panel_point),"ordinary medical progress panel leaves the actual visible wound clear") and ok
+		print("MEDICAL_INDICATOR_VISIBILITY ",{"projected_wound":projected,"panel_point":panel_point,"size":indicator.size,"canvas_transform":indicator.get_global_transform_with_canvas(),"current":indicator.current,"beside_care":indicator.wrap_cue.is_visible_in_tree()})
+		ok=check(indicator.wrap_cue.is_visible_in_tree() and not Rect2(Vector2.ZERO,indicator.size).has_point(panel_point),"six-wrap cue leaves the actual visible wound clear") and ok
+		if game.players.size()==1:
+			ok=check(not indicator.current.get("wrap",{}).get("handoff",true) and not c.objective_hud.visible,"no solo handoff or duplicate objective while wrapping") and ok
 	# Pause through the actual key release before consulting the backup card.
 	# Encoding a screenshot must not finish the remaining care hold first.
 	if s.guidance=="nurse": key(KEY_E,false,true); await step(3)

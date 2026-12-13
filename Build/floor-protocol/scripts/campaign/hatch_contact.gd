@@ -15,6 +15,10 @@ var fingers
 var split: Node3D
 var wound: Node3D
 var dressing: Node3D
+var toward=Vector3.ZERO
+var attention=0.
+var wrap=0.
+var working=false
 
 # Both views sample the same replicated movement. Changing input mode or
 # slipping back during a wrong press pulls the real wrist back with it.
@@ -66,7 +70,9 @@ func _process_modification():
 	var eq=equipment
 	if not eq.chains.has("right") or not eq.chains.has("left"): return
 	if not at_cover():
-		if eq.actor.locomotion=="injured_guard" and eq.current_item in ["","none"] and not eq.carrying:
+		if attention>0. and eq.current_item in ["","none"] and not eq.carrying:
+			offer_arm(eq)
+		elif eq.actor.locomotion=="injured_guard" and eq.current_item in ["","none"] and not eq.carrying:
 			guard_arm(eq)
 		return
 	var rig: Skeleton3D=eq.rig
@@ -117,6 +123,32 @@ func shift(eq,offset: Vector3):
 	var parent=rig.get_bone_parent(hips)
 	var base: Basis=rig.global_basis if parent<0 else eq.world_pose(parent).basis
 	rig.set_bone_pose_position(hips,rig.get_bone_pose_position(hips)+base.inverse()*offset)
+
+# While the patient is standing still, present the injury to one real
+# nearby helper. The turn affects the visible rig only, never player aim.
+func bedside(direction: Vector3,progress: float,self_wrap: bool):
+	var dt=clampf(get_process_delta_time(),0.,.1)
+	if direction.length_squared()>.01:
+		var facing=direction.normalized()
+		if attention==0.: toward=facing
+		else: toward=toward.lerp(facing,minf(1.,dt*8.)).normalized()
+	attention=move_toward(attention,1. if direction.length_squared()>.01 else 0.,dt*4.)
+	working=self_wrap
+	wrap=progress
+
+func offer_arm(eq):
+	var origin: Basis=eq.actor.global_basis.orthonormalized()
+	var turn=Basis(Vector3.UP,origin.z.signed_angle_to(toward,Vector3.UP)*smoothstep(0.,1.,attention))
+	eq.orient(hips,turn*eq.world_pose(hips).basis.orthonormalized())
+	var frame=turn*origin
+	var center: Vector3=eq.world_pose(spine).origin
+	var wrist=center+frame*Vector3(.09,.10,.385)
+	place_hand(eq,"right",wrist,frame*Vector3(-1,-.66,.55),frame*Vector3(1,.25,.13))
+	var right=eq.chains.right
+	var support: Vector3=eq.world_pose(right.forearm).origin.lerp(eq.world_pose(right.hand).origin,.55)
+	var wave=sin(wrap*TAU*6.) if working else 0.
+	var palm=support+frame*Vector3(.127+.028*wave,-.061,.035*wave)
+	place_hand(eq,"left",palm,frame*Vector3(1,-1,.15),frame*Vector3(-1,.12,-.20),Vector3.UP)
 
 func guard_arm(eq):
 	var frame: Basis=eq.actor.global_basis.orthonormalized()

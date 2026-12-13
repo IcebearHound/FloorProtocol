@@ -4,10 +4,15 @@ const Chapter=preload("res://scripts/campaign/chapter_director.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 class Game extends RefCounted:
+	var players={}
 	var local_player
 	var campaign
 class Player extends CharacterBody3D:
 	var camera=Camera3D.new()
+	var peer_id=1
+	var inventory={"equipped":"none","bag_open":false}
+	var monitor=false
+	var local=true
 	var game
 	var yaw=0.0
 	var pitch=0.0
@@ -56,13 +61,21 @@ func expect(label: String,expected: String,first: String):
 	for key in c.targets:
 		if key=="five_lower_stock" and expected!=key: continue # The original broad panel can still receive its own direct request.
 		if key.begins_with("five_"): check(Physical.aimed(p,c.targets[key],4.6)==(expected==key),label+" authoritative physical ray: "+key)
+func solid_partner():
+	var other=Player.new()
+	other.local=false; other.peer_id=2; other.collision_layer=2
+	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new()
+	other.add_child(shape); stage.add_child(other)
+	other.position=Vector3(0,1.5,-1)
+	return other
+
 func run():
 	stage=Node3D.new(); root.add_child(stage); p=Player.new(); root.add_child(p); p.position.y=-.14
 	var chapter_source=Chapter
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--care-ray-source="): chapter_source=load(arg.trim_prefix("--care-ray-source="))
 	c=chapter_source.new(); c.game=Game.new(); c.game.local_player=p; c.game.campaign=c; p.game=c.game; c.five_day.c=c
-	for key in ["five_care_kit","five_care_dressing","five_care_water"]:
+	for key in ["five_care_kit","five_care_dressing","five_care_water","five_care_dirty"]:
 		await reset(); area("five_lower_stock",Vector3(0,1.5,-1)); area(key,Vector3(0,1.5,-1.3),Vector3(.17,.18,.17))
 		await expect("active direct "+key,key,"five_lower_stock")
 	for event in ["D5-07","E-01"]:
@@ -87,7 +100,7 @@ func run():
 		await expect("no reserve penetration in "+event,"five_lower_stock","five_lower_stock")
 	await reset(); c.public.five_day.version=0; area("five_lower_stock",Vector3(0,1.5,-1)); area("five_care_kit",Vector3(0,1.5,-1.3))
 	await expect("disabled five-day keeps reserve","five_lower_stock","five_lower_stock")
-	for key in ["five_care_kit","five_care_dressing","five_care_water"]:
+	for key in ["five_care_kit","five_care_dressing","five_care_water","five_care_dirty"]:
 		await reset(); area("bath",Vector3(0,1.5,-.5)); area("pipe",Vector3(0,1.5,-1)); area("five_lower_stock",Vector3(0,1.5,-1.5)); area(key,Vector3(0,1.5,-2),Vector3(.17,.18,.17))
 		await expect("three broad layers to "+key,key,"bath")
 	await reset(); area("bath",Vector3(0,1.5,-.5)); area("pipe",Vector3(0,1.5,-1)); area("five_lower_stock",Vector3(0,1.5,-1.5)); solid(Vector3(0,1.5,-2))
@@ -120,6 +133,20 @@ func run():
 		check(not Physical.aimed(p,surface_blocked,4.6),"solid still blocks original care destination: "+key)
 	await reset(); area("five_lower_stock",Vector3(0,1.5,-.5)); var unrelated_surface=area("five_medical_surface",Vector3(0,1.5,-1.3),Vector3(.17,.18,.17)); await physics_frame; await physics_frame
 	check(not Physical.aimed(p,unrelated_surface,4.6),"care reserve overlap exception does not extend to work surface")
+	await reset()
+	var partner=solid_partner()
+	c.game.players={1:p,2:partner}
+	c.public.physical_items={"members":{"1":"a","2":"b"},"bags":{"a":{"medical_card":1}}}
+	await physics_frame;await physics_frame
+	check(Physical.peer_target(c,p)==2 and Physical.give_target(c,p)==0,"empty hands do not steal the prompt or E")
+	p.inventory.equipped="medical_card"
+	check(Physical.give_target(c,p)==2,"a real carried item retains its teammate transfer")
+	p.inventory.equipped="phone"
+	check(Physical.give_target(c,p)==0,"personal phone cannot be offered")
+	p.inventory.equipped="medical_card"
+	c.public.five_day.injury={"actor":2}; c.public.five_day.done={"kit":true}
+	check(Physical.treating(c,2,"five_patient") and not Physical.treating(c,2,"five_lower_stock"),"patient workspace has priority only on the patient")
+	c.game.players.clear()
 	var report={"status":"passed" if failures.is_empty() else "failed","checks":checks,"failures":failures,"observations":observations,"chapter_source":chapter_source.resource_path,"scope":"Native physics over production Chapter.aim, Physical.aimed and unchanged Reach; authored stock dimensions plus synthetic multi-layer areas, work destinations and explicit cabinet proxy. No main-map E, render or ENet proof. Direct reserve requests are valid even when HUD prefers the small supply."}
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--care-ray-report="):

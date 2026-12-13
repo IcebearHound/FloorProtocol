@@ -44,7 +44,19 @@ func run():
 		if patient.get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): camera.global_position=at; visible=true; break
 	check(visible,"review camera has a clear original-map line of sight to both bodies")
 	camera.look_at(center); camera.fov=62; camera.current=true
-	check(w.wound_visuals.dressing.visible and w.wound_visuals.dressing.global_position.distance_to(w.wound_visuals.arm_transform(patient).origin)<.02,"partial dressing follows actual remote patient's forearm bone")
+	# Read final bone poses inside the skeleton update, before Godot restores
+	# pre-modifier poses. The remote contact runs on this same signal.
+	var sample={}
+	var eq=patient.equipment
+	var measure=func():
+		var arm=eq.chains.right
+		var elbow=eq.world_pose(arm.forearm).origin
+		var wrist=eq.world_pose(arm.hand).origin
+		sample.error=w.wound_visuals.dressing.global_position.distance_to(elbow.lerp(wrist,.62))
+	eq.rig.skeleton_updated.connect(measure)
+	await frames()
+	eq.rig.skeleton_updated.disconnect(measure)
+	check(w.wound_visuals.dressing.visible and sample.get("error",INF)<.02,"partial dressing follows actual remote patient's forearm bone")
 	await capture_view("original-care-two-body-bandage")
 	helper.camera.look_at(c.targets.five_patient.global_position)
 	check(c.aim()=="five_patient" and w.hint("five_patient").contains("[ F ]"),"actual patient ray and readable F hint expose the care panel")

@@ -150,6 +150,7 @@ static func campaign(c,key: String) -> Dictionary:
 	elif matching and not owns_hold:
 		data.erase("skill_check"); data.status="pending"; data.status_text="操作已接受 · 等待进度同步"
 		data.tip="保持 E · 进度以现场记录为准"
+	if f.event=="D5-07" and task.id=="dress": w.medical_care.dress_feedback(data)
 	return data
 
 static func ladder(c,p,rail: Dictionary) -> Dictionary:

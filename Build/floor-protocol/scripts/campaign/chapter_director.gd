@@ -744,6 +744,8 @@ func refresh_objective_hud(delta: float=0.0):
 		# The local struggle already shows the required key and pressure.
 		# Teammates keep their own objectives and pressure gauge.
 		objective_hud.hide()
+	if home_story and public.five_day.event=="D5-07" and is_instance_valid(interaction_indicator) and interaction_indicator.visible and interaction_indicator.current.has("wrap"):
+		objective_hud.hide()
 	hatch_meter.visible=holding
 	if holding: hatch_meter.show_load(self)
 	task_progress.visible=not holding and not status.is_empty()
@@ -1654,6 +1656,7 @@ func query_aim() -> String:
 	if not is_instance_valid(game.local_player): return ""
 	var p=game.local_player; var camera=p.camera
 	if five_day.enabled():
+		if public.five_day.event=="D5-07" and is_instance_valid(five_day.medical_care.patient) and five_day.medical_care.at_wrist(p): return "five_patient"
 		if public.five_day.event=="D5-06" and five_day.hatch_struggle.planted(): return five_day.hatch_struggle.local_edge
 		if public.five_day.event=="D2-03" and five_day.fuel.grip_target(p): return "five_fuel_cart"
 		if public.five_day.event=="D3-04":
