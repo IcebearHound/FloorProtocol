@@ -5,9 +5,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["network","联机管理"],["settings","设置"]]
 const WIDE_APPS=["map","news","records","monitor","spiderbot","gallery","network"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
-# Preview only source art tied to this item, not a generic catalogue glyph.
-const INSPECTION_ART=["water","flashlight","battery","portable_power","tester","strap","alley_module","repair_stock","wedge","fixed_alarm","evac_toolbox","well_toolbox"]
-const INSPECTION_HEIGHT=164.0
+const INSPECTION_HEIGHT=222.0
 static var backpack_preview_scene: PackedScene
 static var backpack_preview_bounds=AABB()
 var c
@@ -36,14 +34,17 @@ var inventory_detail: Label
 var inventory_preview_box: Control
 var inventory_heading: Label
 var inventory_rule: HSeparator
-var inventory_picture: TextureRect
-var inventory_inspection: Panel
-var inventory_effect: Label
+var inventory_inspection
+var pocket_hint: Label
+var quick_legend: HBoxContainer
+var context_use: HBoxContainer
 var field_benefit: Control
 var inventory_actions: HBoxContainer
-var inventory_quiet_action: StyleBoxEmpty
+var inventory_quiet_action: StyleBoxFlat
 var inventory_notes_panel: ScrollContainer
 var inventory_notes_text: Label
+var notes_caption: Label
+var notes_icon: TextureRect
 var inventory_notes_button: Button
 var notes_for=""
 var inventory_use: Button
@@ -277,7 +278,7 @@ func open(page: String,sound: bool=true):
 	var screen=c.panel.get_parent().size
 	if screen.x<100: screen=Vector2(1440,900)
 	var wide=page in WIDE_APPS
-	var desired=Vector2(988,680) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
+	var desired=Vector2(1096,730) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
 	desired=desired.min(screen-Vector2(32,32))
 	c.panel.position=(screen-desired)*.5
 	c.panel.size=desired; c.panel.custom_minimum_size=Vector2.ZERO
@@ -538,43 +539,51 @@ func build_inventory_view(loading=null,ticket: int=0):
 	inventory_view.size_flags_horizontal=Control.SIZE_EXPAND_FILL; inventory_view.hide(); c.panel_body.add_child(inventory_view)
 	preload("res://scripts/campaign/inventory_skin.gd").apply(inventory_view)
 	var registry=preload("res://scripts/registry_skin.gd")
-	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",28); inventory_view.add_child(row)
-	var left=VBoxContainer.new(); left.custom_minimum_size.x=242; left.add_theme_constant_override("separation",8); row.add_child(left)
+	var row=HBoxContainer.new(); row.add_theme_constant_override("separation",30); inventory_view.add_child(row)
+	var left=VBoxContainer.new(); left.custom_minimum_size.x=298; left.add_theme_constant_override("separation",8); row.add_child(left)
 	inventory_heading=c.label("PERSONAL   /   EQUIPMENT",15); registry.type(inventory_heading,registry.INDEX,15,registry.RED); left.add_child(inventory_heading)
 	backpack_preview(left)
 	inventory_preview_box=left.get_node("BackpackPreview")
 	inventory_preview_viewport=inventory_preview_box.get_child(0)
 	inventory_preview_box.hide()
-	inventory_inspection=Panel.new(); inventory_inspection.name="InventoryInspectionArt"
+	inventory_inspection=preload("res://scripts/campaign/pack_inspector.gd").new()
 	inventory_inspection.custom_minimum_size.y=INSPECTION_HEIGHT
-	inventory_inspection.mouse_filter=Control.MOUSE_FILTER_IGNORE; left.add_child(inventory_inspection); inventory_inspection.hide()
-	var mat=StyleBoxFlat.new(); mat.bg_color=Color("232323")
-	mat.border_color=Color("45403e"); mat.border_width_bottom=1
-	inventory_inspection.add_theme_stylebox_override("panel",mat)
-	inventory_picture=TextureRect.new(); inventory_picture.name="SelectedItemArt"
-	inventory_picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	inventory_picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-	inventory_picture.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	inventory_inspection.add_child(inventory_picture)
-	inventory_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	inventory_picture.offset_top=8; inventory_picture.offset_bottom=-8
+	left.add_child(inventory_inspection); inventory_inspection.hide()
 	inventory_notes_panel=ScrollContainer.new(); inventory_notes_panel.name="InventoryNotesSpace"
 	inventory_notes_panel.custom_minimum_size=Vector2(240,310)
 	inventory_notes_panel.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
 	left.add_child(inventory_notes_panel)
-	inventory_notes_text=c.label("",17); inventory_notes_text.name="InventoryItemNotes"
-	inventory_notes_text.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	inventory_notes_panel.add_child(inventory_notes_text)
+	inventory_notes_panel.add_theme_stylebox_override("panel",InventorySkin.slot("leaf"))
+	var leaf=VBoxContainer.new(); leaf.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	leaf.add_theme_constant_override("separation",11)
+	inventory_notes_panel.add_child(leaf)
+	var label_row=HBoxContainer.new(); label_row.add_theme_constant_override("separation",12); leaf.add_child(label_row)
+	notes_icon=TextureRect.new(); notes_icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	notes_icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; notes_icon.custom_minimum_size=Vector2(50,50)
+	label_row.add_child(notes_icon)
+	notes_caption=Label.new(); notes_caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	notes_caption.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	notes_caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	notes_caption.add_theme_color_override("font_color",Color("7a4024")); notes_caption.add_theme_font_size_override("font_size",17)
+	label_row.add_child(notes_caption)
+	var line=ColorRect.new(); line.color=Color("968e78"); line.custom_minimum_size.y=1; leaf.add_child(line)
+	inventory_notes_text=Label.new(); inventory_notes_text.name="InventoryItemNotes"
+	inventory_notes_text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	inventory_notes_text.add_theme_color_override("font_color",Color("202c2b"))
+	inventory_notes_text.add_theme_font_size_override("font_size",18)
+	inventory_notes_text.add_theme_constant_override("line_spacing",4)
+	leaf.add_child(inventory_notes_text)
 	inventory_notes_panel.hide()
 	inventory_preview_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	var right=VBoxContainer.new(); right.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(right)
+	right.add_theme_constant_override("separation",9)
 	var head=HBoxContainer.new(); right.add_child(head)
-	var compartment=c.label("背包格位",20); compartment.autowrap_mode=TextServer.AUTOWRAP_OFF; compartment.size_flags_horizontal=Control.SIZE_EXPAND_FILL; head.add_child(compartment)
+	var compartment=c.label("主袋",21); compartment.autowrap_mode=TextServer.AUTOWRAP_OFF; compartment.size_flags_horizontal=Control.SIZE_EXPAND_FILL; head.add_child(compartment)
 	inventory_count=c.label("",17); inventory_count.autowrap_mode=TextServer.AUTOWRAP_OFF; registry.type(inventory_count,registry.INDEX,20,registry.MUTED); head.add_child(inventory_count)
-	var storage_scroll=ScrollContainer.new(); storage_scroll.custom_minimum_size=Vector2(0,300); storage_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; storage_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(storage_scroll)
+	var storage_scroll=ScrollContainer.new(); storage_scroll.custom_minimum_size=Vector2(0,350); storage_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; storage_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(storage_scroll)
 	var grid=GridContainer.new(); grid.columns=6; grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_theme_constant_override("h_separation",6); grid.add_theme_constant_override("v_separation",6); storage_scroll.add_child(grid)
 	for i in range(60):
-		var slot=inv.make_slot("",0,i,"bag",Vector2(76,64)); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_child(slot)
+		var slot=inv.make_slot("",0,i,"bag",Vector2(74,82),true); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_child(slot)
 		inventory_bag_slots.append(slot)
 		slot.pressed.connect(func():
 			if slot.was_dragged: return
@@ -586,7 +595,6 @@ func build_inventory_view(loading=null,ticket: int=0):
 				inventory_view.queue_free(); inventory_view=null; return
 	inventory_rule=HSeparator.new(); left.add_child(inventory_rule)
 	inventory_detail=c.label("",18); inventory_detail.name="InventorySelection"; left.add_child(inventory_detail)
-	inventory_effect=c.label("",17); inventory_effect.name="InventoryEffect"; left.add_child(inventory_effect); inventory_effect.hide()
 	field_benefit=preload("res://scripts/campaign/field_benefit.gd").new()
 	left.add_child(field_benefit)
 	inventory_use=button("使用",func(): inv.use(selected_item)); inventory_use.name="InventoryUse"; inventory_use.icon=null; left.add_child(inventory_use)
@@ -594,12 +602,19 @@ func build_inventory_view(loading=null,ticket: int=0):
 	inventory_notes_button=button("操作说明",toggle_inventory_notes); inventory_notes_button.name="InventoryNotesToggle"; inventory_notes_button.icon=null; left.add_child(inventory_notes_button)
 	inventory_actions=HBoxContainer.new(); inventory_actions.name="InventorySupportingActions"
 	inventory_actions.add_theme_constant_override("separation",8); left.add_child(inventory_actions); inventory_actions.hide()
-	inventory_quiet_action=StyleBoxEmpty.new()
+	inventory_quiet_action=InventorySkin.slot("tool")
 	inventory_give=button("交给附近同伴",func(): c.game.request_action("inventory_give",selected_item)); left.add_child(inventory_give)
-	right.add_child(HSeparator.new()); right.add_child(c.label("快捷栏",20))
-	var bar=HBoxContainer.new(); right.add_child(bar)
+	right.add_child(HSeparator.new())
+	var belt=HBoxContainer.new(); right.add_child(belt)
+	var heading=c.label("快捷栏",20); heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL; belt.add_child(heading)
+	pocket_hint=c.label("",16)
+	pocket_hint.autowrap_mode=TextServer.AUTOWRAP_OFF
+	pocket_hint.add_theme_color_override("font_color",Color("a3d5c7"))
+	pocket_hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	belt.add_child(pocket_hint)
+	var bar=HBoxContainer.new(); bar.add_theme_constant_override("separation",6); right.add_child(bar)
 	for i in range(6):
-		var slot=inv.make_slot("",0,i,"quick",Vector2(76,64)); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; bar.add_child(slot)
+		var slot=inv.make_slot("",0,i,"quick",Vector2(74,82),true); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; bar.add_child(slot)
 		inventory_quick_slots.append(slot)
 		slot.pressed.connect(func():
 			if not slot.was_dragged: inv.return_to_bag(slot.slot_index))
@@ -607,11 +622,19 @@ func build_inventory_view(loading=null,ticket: int=0):
 	legend.mouse_filter=Control.MOUSE_FILTER_PASS
 	legend.add_theme_constant_override("separation",16)
 	right.add_child(legend)
-	for spec in [[&"bag","LMB","点击快捷格收回背包"],[&"transfer","Shift+LMB","Shift + 左键移到另一栏"],[&"use","RMB","右键使用"]]:
-		var tip=Action.hint(spec[0],spec[1],spec[2],19)
-		tip.mouse_filter=Control.MOUSE_FILTER_PASS
-		legend.add_child(tip)
-		apps.text(legend,{"LMB":"收回","Shift+LMB":"移到另一栏","RMB":"使用"}[spec[1]],16,apps.MUTED)
+	quick_legend=shortcut(legend,"LMB","点快捷格收回")
+	shortcut(legend,"Shift+LMB","移到另一栏")
+	context_use=shortcut(legend,"RMB","使用")
+
+func shortcut(parent: Control,key: String,title: String) -> HBoxContainer:
+	var row=apps.row(parent)
+	row.add_theme_constant_override("separation",6)
+	for token in key.split("+"): row.add_child(Action.keycap(token))
+	var label=apps.text(row,title,16,apps.MUTED)
+	label.autowrap_mode=TextServer.AUTOWRAP_OFF
+	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	return row
+
 func refresh_inventory_detail():
 	if not is_instance_valid(inventory_detail): return
 	var inv=c.campaign_inventory; var held=inv.contents()
@@ -623,13 +646,16 @@ func refresh_inventory_detail():
 		for key in inv.order:
 			if not str(key).is_empty(): occupied+=1
 		inventory_count.text="%02d  /  60"%occupied
-	for slot in inventory_bag_slots:
-		var marked=available and slot.item==selected_item
-		if slot.get_meta("inspection_selected",false)==marked: continue
-		slot.set_meta("inspection_selected",marked)
-		slot.add_theme_stylebox_override("normal",InventorySkin.slot("selected" if marked else "normal"))
+	for slots in [inventory_bag_slots,inventory_quick_slots]:
+		for slot in slots: slot.mark(available and slot.item==selected_item)
+	quick_legend.visible=inv.quick.any(func(item):return not item.is_empty())
+	var pocket=inv.quick.find(selected_item) if available else -1
+	pocket_hint.visible=available
+	pocket_hint.text="按 1 – 6  指定快捷格" if pocket<0 else "已放入 %d 号格    ·    按 1 – 6 换位"%(pocket+1)
 	inventory_detail.text=inv.receipt_title(selected_item)+"  ×"+str(held[selected_item]) if available else "选择物品"
+	if available and selected_item=="powerbank": inventory_detail.text="充电宝  ×"+str(held[selected_item])
 	inventory_use.visible=available and inv.has_inventory_use(selected_item)
+	context_use.visible=inventory_use.visible
 	var player=c.game.local_player
 	var equipped: String=player.inventory.equipped if is_instance_valid(player) else ""
 	var use_id: StringName=&"use"
@@ -639,6 +665,9 @@ func refresh_inventory_detail():
 		"blueprint": use_id=&"read"; use_label="展开图纸"
 		"terminal" when not c.active: use_id=&"open"; use_label="打开值守台"
 		"aid" when not c.active: use_label="包扎伤口" if player.health<player.max_health() else "稳定身份"
+		"aid","bandage" when c.active: use_label="包扎伤口"
+		"medicine" when c.active: use_label="服药"
+		"battery" when c.active: use_label="补充备用电力"
 		"battery" when not c.active: use_label="更换终端电池"
 		"lure" when not c.active: use_label="放置录音机"
 		"detector" when not c.active: use_label="扫描附近"
@@ -672,22 +701,21 @@ func refresh_inventory_detail():
 		for action in [inventory_use,inventory_equip,inventory_notes_button]:
 			Action.show_title(action)
 	inventory_notes_panel.visible=opened
-	if opened: inventory_notes_text.text=notes
-	field_benefit.display(c.game,selected_item if not c.active and inspect and available and not opened else "")
-	var effect=Catalog.Food.benefit(selected_item) if c.active and inspect and available else ""
-	inventory_effect.text=effect
-	inventory_effect.visible=not effect.is_empty()
-	var picture: Texture2D=inventory_inspection_art(selected_item) if inspect and available and not opened else null
-	if inventory_picture.texture!=picture:
-		inventory_picture.texture=picture
-		# New equipment thumbnails have 192 px backing; fit them inside the
-		# existing inspector well instead of clipping their larger source.
-		var fitted=selected_item=="blueprint" or not Catalog.Icons.field_asset_id(selected_item).is_empty()
-		inventory_picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED if fitted else TextureRect.STRETCH_KEEP_CENTERED
-	inventory_inspection.visible=picture!=null
+	if opened:
+		notes_icon.texture=inv.item_icon(selected_item)
+		notes_caption.text=inv.notes_caption(selected_item)
+		inventory_notes_text.text=notes
+	var looking=inspect and available and not opened
+	field_benefit.display(c.game,selected_item if looking else "")
+	inventory_inspection.visible=looking
+	var number=inv.carried_module() if selected_item=="well_bypass" else 0
+	if looking and (inventory_inspection.current!=selected_item or inventory_inspection.module_number!=number):
+		var picture=preload("res://scripts/story_document_model.gd").art(selected_item) if selected_item=="blueprint" else inv.item_icon(selected_item)
+		inventory_inspection.examine(c,selected_item,picture,number)
+	elif looking and selected_item=="phone": inventory_inspection.update_phone(c)
 	if inspect:
 		inventory_actions.visible=inventory_equip.visible or inventory_notes_button.visible
-		var accent: StyleBox=inventory_quiet_action if inventory_use.visible else InventorySkin.slot("selected")
+		var accent: StyleBox=inventory_quiet_action if inventory_use.visible else InventorySkin.slot("primary")
 		if inventory_equip.get_theme_stylebox("normal")!=accent: inventory_equip.add_theme_stylebox_override("normal",accent)
 	var show_shell=not opened and (not inspect or not available)
 	if inventory_preview_box.visible!=show_shell:
@@ -706,7 +734,7 @@ func set_inventory_inspector_layout(enabled: bool):
 		inventory_detail.add_theme_font_size_override("font_size",22)
 		inventory_equip.reparent(inventory_actions,false)
 		inventory_notes_button.reparent(inventory_actions,false)
-		inventory_use.add_theme_stylebox_override("normal",InventorySkin.slot("selected"))
+		inventory_use.add_theme_stylebox_override("normal",InventorySkin.slot("primary"))
 		inventory_notes_button.add_theme_stylebox_override("normal",inventory_quiet_action)
 	else:
 		left.move_child(inventory_detail,inventory_rule.get_index())
@@ -715,14 +743,6 @@ func set_inventory_inspector_layout(enabled: bool):
 		inventory_notes_button.reparent(left,false); left.move_child(inventory_notes_button,inventory_equip.get_index()+1)
 		for action in [inventory_use,inventory_equip,inventory_notes_button]: action.remove_theme_stylebox_override("normal")
 		inventory_actions.hide()
-
-func inventory_inspection_art(key: String) -> Texture2D:
-	if key=="blueprint": return preload("res://scripts/story_document_model.gd").art(key)
-	var field=Catalog.Icons.field_texture(key)
-	if field!=null: return field
-	if key in INSPECTION_ART or Catalog.Food.DEFINITIONS.get(key,{}).has("sprite"):
-		return c.campaign_inventory.item_icon(key)
-	return null
 
 func toggle_inventory_notes():
 	notes_for="" if notes_for==selected_item else selected_item

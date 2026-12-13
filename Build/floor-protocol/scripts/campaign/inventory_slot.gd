@@ -1,4 +1,11 @@
 extends Button
+const Registry=preload("res://scripts/registry_skin.gd")
+const Pocket=preload("res://scripts/campaign/inventory_skin.gd")
+# Short, physically distinguishable labels; the inspector keeps the full title.
+const TAGS={"powerbank":"充电宝","food":"蔬菜汤","medicine":"恢复药","defibrillator":"起搏器","spiderbot":"机器狗","camera":"摄像头","water_cargo":"饮水箱","clinic_crate":"医疗箱","well_bypass":"旁路模块","contaminated_parcel":"污染包裹","laundry_ticket":"取衣票","medical_record":"伤情记录","medical_card":"医疗卡","repair_stock":"固定配件","alley_module":"线路模块","repair_pliers":"电线钳","dirty_sheet":"待洗外套","clean_laundry":"净衣物","dirty_laundry":"待洗衣物","muffin":"麦芬","pizza":"披萨","sandwich":"三明治","bread":"面包","blueprint":"检修图纸","window_boards":"应急板束","medical_kit":"医疗包","terminal":"值守终端","detector":"感应仪","lure":"录音机","hatch_brace":"备用横杆","hatch_bar":"横杆","battery":"电池","flashlight":"手电筒","fixed_alarm":"警报器","parcel":"包裹"}
+var pocket=false
+var highlighted=false
+var tag=""
 var inventory
 var item=""
 var slot_index=0
@@ -27,10 +34,58 @@ func keycap(index: int):
 	key_number=Label.new(); key_number.mouse_filter=Control.MOUSE_FILTER_IGNORE; key_number.position=Vector2(5,1)
 	preload("res://scripts/registry_skin.gd").type(key_number,preload("res://assets/fonts/Oswald-Variable.ttf"),13,Color("#e5d7c5"))
 	key_number.add_theme_constant_override("outline_size",3); key_number.text=str(index+1); add_child(key_number)
+# Pocket chrome is only installed on the backpack controls. The HUD,
+# refrigerator and storage containers also use this slot script.
+func line_pocket():
+	pocket=true
+	item_image.offset_top=6; item_image.offset_bottom=-25
+	item_image.offset_left=12; item_image.offset_right=-12
+	quantity.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	quantity.offset_top=1; quantity.offset_right=-6
+	quantity.add_theme_font_override("font",Registry.INDEX)
+	if is_instance_valid(key_number):
+		Registry.type(key_number,Registry.INDEX,16,Color("16222a"))
+		key_number.add_theme_constant_override("outline_size",0)
+		key_number.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		key_number.position=Vector2(1,0); key_number.size=Vector2(21,24)
+	add_theme_stylebox_override("hover",Pocket.slot("rollover"))
+	add_theme_stylebox_override("pressed",Pocket.slot("mark"))
+	add_theme_stylebox_override("normal",Pocket.slot("belt" if kind=="quick" else "pocket"))
+
+func mark(selected: bool):
+	if selected==highlighted: return
+	highlighted=selected
+	add_theme_stylebox_override("normal",Pocket.slot("mark" if selected else "belt" if kind=="quick" else "pocket"))
+	queue_redraw()
+
+func _draw():
+	if not pocket: return
+	var amber=Color("f3bd7e")
+	var mint=Color("92c4b7")
+	if item.is_empty():
+		var mid=(size*.5).round()
+		for dir in [Vector2.UP,Vector2.RIGHT]:
+			draw_line(mid-dir*5,mid+dir*5,Color("445150"),1.5)
+	else:
+		var ink=Color("e6dfd2")
+		if highlighted:
+			draw_rect(Rect2(0,size.y-24,size.x,24),amber)
+			ink=Color("201e1b")
+		draw_string(Registry.BODY,Vector2(2,size.y-6),tag,HORIZONTAL_ALIGNMENT_CENTER,size.x-4,16,ink)
+	if kind=="quick":
+		draw_rect(Rect2(1,1,21,23),amber if highlighted else mint if not item.is_empty() else Color("657370"))
+	if get_meta("in_hand",false):
+		draw_rect(Rect2(size.x*.5-10,0,20,3),mint)
+
 func show_item(texture: Texture2D,count: int):
+	if pocket:
+		var title=inventory.item_title(item) if not item.is_empty() else ""
+		tag=TAGS.get(item,title)
+		if tag.length()>5: tag=tag.left(4)+"…"
+		queue_redraw()
 	text=""; icon=null
 	item_image.texture=texture; item_image.visible=texture!=null
-	quantity.text=str(count) if texture!=null and count>0 else ""
+	quantity.text=str(count) if texture!=null and count>(1 if pocket else 0) else ""
 	quantity.visible=not quantity.text.is_empty()
 	quantity.add_theme_font_size_override("font_size",16 if quantity.text.length()<=3 else 13 if quantity.text.length()<=5 else 11)
 func show_task_reminder(hint: String):
@@ -60,7 +115,9 @@ func _get_drag_data(_at: Vector2):
 func _gui_input(event: InputEvent):
 	if not event is InputEventMouseButton or not event.pressed or item.is_empty() or kind not in ["bag","quick"]: return
 	if event.button_index==MOUSE_BUTTON_RIGHT:
-		was_dragged=true; inventory.use(item); accept_event()
+		was_dragged=true
+		if not pocket or inventory.has_inventory_use(item): inventory.use(item)
+		accept_event()
 	elif event.button_index==MOUSE_BUTTON_LEFT:
 		was_dragged=false
 		if event.shift_pressed:

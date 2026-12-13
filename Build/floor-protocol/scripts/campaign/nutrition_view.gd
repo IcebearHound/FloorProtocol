@@ -30,13 +30,11 @@ func prepare(c):
 	for key in Food.ITEMS:
 		if key=="water":
 			var bottle=preload("res://scripts/held_prop_factory.gd").create("water",library)
+			preload("res://scripts/campaign/counter_meals.gd").open_bottle(bottle,true)
 			c.add_child(bottle); bottle.hide(); bottle.process_mode=Node.PROCESS_MODE_DISABLED; prototypes.water=bottle
 			continue
 		var node=Node3D.new(); c.add_child(node); node.hide(); node.process_mode=Node.PROCESS_MODE_DISABLED
-		if key=="pizza":
-			node.add_child(preload("res://scripts/held_prop_factory.gd").create(key,library))
-		else:
-			var dish=Sprite3D.new(); dish.texture=preload("res://scripts/campaign/item_catalog.gd").icon(key); dish.pixel_size=.0025; dish.billboard=BaseMaterial3D.BILLBOARD_ENABLED; dish.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST; node.add_child(dish)
+		node.add_child(preload("res://scripts/held_prop_factory.gd").create(key,library))
 		prototypes[key]=node
 func play(c,id: int,item: String,station: String="",mode: String="drink"):
 	prepare(c)
@@ -61,7 +59,7 @@ func play(c,id: int,item: String,station: String="",mode: String="drink"):
 	effects[id]={"time":0.0,"age":0.0,"item":item,"source":from,"station":station,"mode":mode}
 	if item!="pizza": player.avatar.play_action("aid",1.9)
 	prop.global_position=from
-	if (item=="pizza" or drinking) and is_instance_valid(player.equipment) and is_instance_valid(player.equipment.rig) and player.equipment.chains.has("right") and player.equipment.palms.has("right"):
+	if (item=="pizza" or drinking or item in preload("res://scripts/campaign/counter_meals.gd").MENU) and is_instance_valid(player.equipment) and is_instance_valid(player.equipment.rig) and player.equipment.chains.has("right") and player.equipment.palms.has("right"):
 		var hands=preload("res://scripts/campaign/nutrition_drink_hand.gd").new() if drinking else preload("res://scripts/campaign/nutrition_pizza_hands.gd").new()
 		player.equipment.rig.add_child(hands); hands.configure(self,c,player,prop); item_hands[id]=hands
 func tick(c,delta: float):

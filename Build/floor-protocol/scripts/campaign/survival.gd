@@ -13,6 +13,7 @@ var impact_time=0.0
 var heartbeat=0.0
 var close_call
 var ration
+var supply_gain
 var cooldowns={}
 var sensed=[]
 var blood: Control
@@ -37,6 +38,7 @@ func setup(chapter,screen: Control):
 		bar.position=Vector2(spec[1],808); bar.size.x=119
 		screen.add_child(bar); needs_bars[spec[0]]=bar
 	ration=preload("res://scripts/campaign/field_ration.gd").new(); screen.add_child(ration)
+	supply_gain=preload("res://scripts/campaign/supply_gain.gd").new(); screen.add_child(supply_gain)
 	warning=c.label("",19); warning.position=Vector2(490,620); warning.size=Vector2(460,45); warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; warning.add_theme_color_override("font_color",Color("d9a98f")); preload("res://scripts/horror_typography.gd").apply(warning); screen.add_child(warning)
 	impact=ColorRect.new(); impact.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); impact.mouse_filter=Control.MOUSE_FILTER_IGNORE; impact.color=Color(0,0,0,0); screen.add_child(impact)
 	blood=preload("res://scripts/blood_overlay.gd").new(); screen.add_child(blood)
@@ -149,6 +151,7 @@ func refresh_hud(delta: float=0.0):
 	if shown: shown=not p.captured and p.death_until<=clock() and not p.monitor
 	close_call.present(c,p,shown and c.active and not c.paused and not c.failure)
 	ration.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
+	supply_gain.present(delta,shown and c.active and not c.paused and not c.failure and not p.downed and not ration.visible and not close_call.visible)
 	update_deprivation(delta,shown and c.active and not c.paused and not c.failure and not p.downed)
 	health_bar.position.y=776 if c.active else 744
 	health_bar.visible=shown; warning.visible=shown

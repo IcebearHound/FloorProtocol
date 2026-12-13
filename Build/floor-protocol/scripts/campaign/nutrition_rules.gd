@@ -37,13 +37,17 @@ static func restore_consumed(data: Dictionary,id: int,item: String):
 	if not FOODS.has(item) or not data.get("nutrition",{}).has(str(id)): return
 	var n=data.nutrition[str(id)]
 	for field in ["hunger","hydration"]: n[field]=minf(100,float(n[field])+FOODS[item][field])
+static func useful(needs: Dictionary,item: String) -> bool:
+	if needs.is_empty() or not FOODS.has(item): return false
+	for field in ["hunger","hydration"]:
+		if FOODS[item][field]>0 and needs[field]<100: return true
+	return false
+
 static func consume(model,id: int,item: String) -> String:
 	if not FOODS.has(item) or model.data.stage not in STAGES: return "当前阶段无法使用这份补给。"
 	if not model.data.get("nutrition",{}).has(str(id)): return "个人状态尚未就绪。"
-	var n=model.data.nutrition[str(id)]; var useful=false
-	for field in ["hunger","hydration"]:
-		if FOODS[item][field]>0 and n[field]<100: useful=true
-	if not useful: return "状态充足，保留这份补给。"
+	var n=model.data.nutrition[str(id)]
+	if not useful(n,item): return "状态充足，保留这份补给。"
 	if not model.spend(item): return "背包里没有这份补给。"
 	restore_consumed(model.data,id,item)
 	return "已使用%s，饱食度 %s · 水分 %s。"%[FOODS[item].name,roundi(n.hunger),roundi(n.hydration)]

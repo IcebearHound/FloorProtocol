@@ -1,4 +1,5 @@
 extends Node
+const SupplyGain=preload("res://scripts/campaign/supply_gain.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 var home_scene=Layout.SCENE
@@ -850,6 +851,10 @@ func refresh_loaded_hud():
 	update_interaction_prompt()
 
 func message(text: String,duration: float=7,kind: String=""):
+	if kind.begins_with(SupplyGain.PREFIX):
+		survival.supply_gain.start(kind.trim_prefix(SupplyGain.PREFIX),text)
+		game.sound.ui_notice(text)
+		return
 	if kind=="map_pin_rejected":
 		# Local requests dispatch their one error cue in request_map_pin; the
 		# remote reliable notice dispatches the same semantic cue on arrival.
@@ -1176,7 +1181,12 @@ func nutrition_feedback(id: int,item: String,station: String="",mode: String="dr
 
 @rpc("authority","call_remote","reliable")
 func _nutrition_effect(id: int,item: String,station: String,mode: String):
-	if active: nutrition_view.play(self,id,item,station,mode)
+	if not active: return
+	# The server has spent a real item. Leave the bag for the hand animation
+	# only on this player, never on a refused request or a different page.
+	if station.is_empty() and id==game.multiplayer.get_unique_id() and modal_key=="handbook" and handbook.page=="inventory" and panel.visible:
+		close_panel()
+	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
 	load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
@@ -1381,19 +1391,28 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		if paused or value.is_empty() or not offer.free_hands(self,game.players[id],model.data) or value!=offer.choose(model.data,id,game.players.size()): return
 		action="use_item"
 	if action=="use_item":
-		if game.players[id].inventory.amount(value,game.players[id])<1: return
+		var user=game.players[id]
+		if user.inventory.amount(value,user)<1: return
 		if Household.carrying(model.data,id): send_message(id,"先放下手中的物资，再使用物品。"); return
 		if float(model.data.total_time)<float(nutrition_cooldowns.get(id,0)): return
-		if Nutrition.FOODS.has(value):
-			if float(model.data.total_time)<float(nutrition_cooldowns.get(id,0)): return
-			var before=int(model.data.supplies.get(value,0)); var response=Nutrition.consume(model,id,value)
-			if int(model.data.supplies.get(value,0))<before:
-				preload("res://scripts/campaign/physical_items.gd").reconcile(self,id)
-				nutrition_feedback(id,value)
-			model.data.revision=int(model.data.get("revision",0))+1; public=model.public_view(); model.save_game(); sync_state(); send_message(id,response); return
-		var before=int(model.data.supplies.get(value,0)); var response=vitals.heal(game.players[id],value) if campaign_inventory.Catalog.DEFINITIONS.get(value,{}).has("heal") else campaign_inventory.use_item(model,value)
-		if int(model.data.supplies.get(value,0))<before: nutrition_feedback(id,value)
-		model.data.revision=int(model.data.get("revision",0))+1; public=model.public_view(); model.save_game(); sync_state(); send_message(id,response); return
+		var stock=int(model.data.supplies.get(value,0))
+		var before=SupplyGain.readings(model.data,user,value)
+		var response: String
+		var kind=""
+		if Nutrition.FOODS.has(value): response=Nutrition.consume(model,id,value)
+		elif campaign_inventory.Catalog.DEFINITIONS.get(value,{}).has("heal"): response=vitals.heal(user,value)
+		else: response=campaign_inventory.use_item(model,value)
+		if int(model.data.supplies.get(value,0))<stock:
+			preload("res://scripts/campaign/physical_items.gd").reconcile(self,id)
+			nutrition_feedback(id,value)
+			var gain=SupplyGain.change(before,SupplyGain.readings(model.data,user,value))
+			if not gain.is_empty():
+				response=gain
+				kind=SupplyGain.PREFIX+value
+		model.data.revision=int(model.data.get("revision",0))+1
+		public=model.public_view(); model.save_game(); sync_state()
+		send_message(id,response,kind)
+		return
 	if action=="home_drop":
 		var p=game.players[id]; var pos=p.position-ORIGIN
 		var delivery=targets.get("door_302")

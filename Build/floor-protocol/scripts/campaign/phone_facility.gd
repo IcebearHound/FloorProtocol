@@ -20,6 +20,7 @@ func input(event: InputEvent) -> bool:
 	if c.modal_key=="handbook" and c.handbook.page=="monitor" and is_instance_valid(receiver) and receiver.input(event): return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
+		if c.campaign_inventory.bind_pocket(event): return true
 		if key==KEY_BACKSPACE and not focus is TextEdit and route_tasks_active():
 			if not (p.downed or p.monitor or c.paused or c.failure or c.game.ui_block or c.game.hud.rules_visible or c.panel.visible or not c.modal_key.is_empty()):
 				if c.services.notifications.skip_preview_input(event): return true

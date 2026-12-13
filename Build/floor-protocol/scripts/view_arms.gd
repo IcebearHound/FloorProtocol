@@ -168,6 +168,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.transform=preload("res://scripts/story_document_model.gd").first_person_pose()
 			model.position+=shift+lower+Vector3(.02,.015,-.035)*reach
 			if is_instance_valid(chapter) and chapter.active: preload("res://scripts/story_document_model.gd").update(model,chapter.public)
+		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
+		if model.visible and (key in Props.ON_PALM or key=="water"):
+			var pitch=.12 if key=="water" else .25
+			var turn=-.9 if key in ["repair_pliers","tester","wedge"] else .18
+			model.transform=Transform3D(Basis.from_euler(Vector3(pitch,turn,-.05)),Vector3(.245,-.213,-.51)+shift+lower)
 		if not meal.is_empty() and key==item:
 			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
 			model.transform=ration_pose(key,float(meal.time),shift+lower)
@@ -238,11 +243,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 # The same skin is rendered in the equipment viewport. Match the final
 # wrist and fingers to the prop. Solve the elbow from just off camera:
 # reusing the standing shoulder here would put a sleeve over the lens.
-func bind_sleeve(equipment):
+func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
-	var key=equipment.current_item
-	if key not in ["flashlight","repair_stock","dirty_sheet","cloth","portable_power"] or not equipment.items.has(key): return
-	var item=equipment.items[key]
+	var key=equipment.current_item if serving.is_empty() else serving
+	if key not in Props.SLEEVED: return
+	var item=equipment.items.get(key) if serving.is_empty() else portion
+	if not is_instance_valid(item): return
 	var shown=player.held_light if key=="flashlight" else item_models.get(key)
 	if not is_instance_valid(shown) or not shown.visible or not item.visible: return
 	if key=="flashlight" and equipment.flashlight_pose.is_empty(): return
@@ -318,10 +324,10 @@ func bind_sleeve(equipment):
 
 func ration_pose(item: String,t: float,offset: Vector3) -> Transform3D:
 	var raise=smoothstep(.13,.83,t)*(1.0-smoothstep(1.05,1.47,t))
-	var start=Vector3(-.21,-.21,-.48)
-	var end=Vector3(-.045,-.125,-.20) if item=="water" else Vector3(-.05,-.25,-.286)
-	var tilt=.14+raise*(1.40+.09*smoothstep(.85,1.04,t)) if item=="water" else .1
-	var pose=Basis(Vector3.BACK,-.10+raise*.18)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.UP,PI)
+	var start=Vector3(.174,-.194,-.513)
+	var end=Vector3(.048,-.171,-.244) if item=="water" else Vector3(.035,-.181,-.264)
+	var tilt=.12+raise*(1.40+.09*smoothstep(.85,1.04,t)) if item=="water" else .25+raise*.16
+	var pose=Basis(Vector3.BACK,-.05+raise*.08)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.UP,-.52 if item=="water" else -1.13)
 	return Transform3D(pose,start.lerp(end,raise)+offset*(1.0-.85*raise)+Vector3.DOWN*.44*smoothstep(1.16,1.5,t))
 
 func overlay_to_world(point: Vector3) -> Vector3:

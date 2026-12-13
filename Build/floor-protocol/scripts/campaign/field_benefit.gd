@@ -1,5 +1,5 @@
 extends Control
-## Live versus projected range for the item selected in the facility bag.
+## Live versus projected range for the selected stack, capped at the real limit.
 ## This is a preview only; the same action still runs on the host.
 const Care=preload("res://scripts/campaign/facility_care.gd")
 const INK=Color("eee8db")
@@ -15,32 +15,55 @@ func _ready():
 func display(game,item: String):
 	var next=[]
 	var p=game.local_player
-	if item=="aid" and is_instance_valid(p):
+	var c=game.campaign
+	if c.active and c.public.get("stage","")=="home" and is_instance_valid(p):
+		var inv=c.campaign_inventory
+		var def=inv.Catalog.DEFINITIONS.get(item,{})
+		if inv.Catalog.Food.DEFINITIONS.has(item):
+			var n=c.public.get("nutrition",{}).get(str(p.peer_id),{})
+			for spec in [["hunger","饱食",Color("e8b36f")],["hydration","水分",Color("95bfdb")]]:
+				var key=spec[0]
+				if n.has(key) and def[key]>0:
+					next.append([spec[1],n[key],100.,minf(100.-n[key],def[key]),spec[2]])
+		elif def.has("heal"):
+			next.append(["生命",p.health,p.max_health(),minf(p.max_health()-p.health,def.heal),INK])
+		elif item=="battery":
+			var power=float(c.public.power)
+			next.append(["备用电",power,inv.POWER_LIMIT,minf(inv.POWER_LIMIT-power,inv.POWER_PER_CELL),Color("eabc75")])
+	elif item=="aid" and is_instance_valid(p):
 		next.append(["生命",p.health,p.max_health(),minf(p.max_health()-p.health,Care.PACK),INK])
 		var reduction=minf(p.exposure,Care.PACK) if Care.needed(p) else 0.
 		next.append(["暴露",p.exposure,100.,-reduction,RISK])
 	elif item=="battery" and is_instance_valid(p):
 		var extra=minf(100.-p.battery,45.) if p.battery<=85 else 0.
 		next.append(["终端",p.battery,100.,extra,INK])
+	# Compare displayed readings, not the tiny per-frame nutrition drain.
+	for row in next:
+		var before=roundi(row[1])
+		var difference=roundi(row[1]+row[3])-before
+		row.append(row[3]>0 and difference==0)
+		row[3]=difference
+		row[1]=before
 	if rows==next: return
 	rows=next
 	font=game.hud.font
 	visible=not rows.is_empty()
-	custom_minimum_size.y=rows.size()*28
+	custom_minimum_size.y=rows.size()*37
 	queue_redraw()
 
 func _draw():
 	for i in rows.size():
 		var row=rows[i]
-		var y=i*28.+11.
-		var length=size.x-104.
+		var y=i*37.+17.
+		var length=size.x-146.
 		var value=length*clampf(row[1]/row[2],0.,1.)
 		var target=length*clampf((row[1]+row[3])/row[2],0.,1.)
-		draw_string(font,Vector2(0,y+6),row[0],HORIZONTAL_ALIGNMENT_LEFT,44,16,INK)
-		draw_rect(Rect2(48,y-3,length,6),Color("535451"))
-		if value>0: draw_rect(Rect2(48,y-3,value,6),row[4])
+		draw_string(font,Vector2(0,y+6),row[0],HORIZONTAL_ALIGNMENT_LEFT,54,16,INK)
+		draw_rect(Rect2(56,y-4,length,8),Color("485150"))
+		if value>0: draw_rect(Rect2(56,y-4,value,8),row[4])
 		if value!=target:
-			draw_rect(Rect2(48+minf(value,target),y-3,absf(value-target),6),GOOD)
-			draw_rect(Rect2(47+target,y-6,2,12),GOOD)
-		var result="%+d"%roundi(row[3]) if row[3]!=0. else str(roundi(row[1]))
-		draw_string(font,Vector2(size.x-52,y+6),result,HORIZONTAL_ALIGNMENT_RIGHT,52,17,GOOD if row[3]!=0. else INK)
+			draw_rect(Rect2(56+minf(value,target),y-4,absf(value-target),8),GOOD)
+			draw_rect(Rect2(55+target,y-7,2,14),GOOD)
+		var result="%d → %d"%[row[1],row[1]+row[3]] if row[3]!=0 else str(row[1])
+		if row[5]: result="可补 <1"
+		draw_string(font,Vector2(size.x-89,y+6),result,HORIZONTAL_ALIGNMENT_RIGHT,89,16,GOOD if row[3]!=0 or row[5] else INK)

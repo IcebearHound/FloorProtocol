@@ -88,7 +88,8 @@ func reveal(at: int):
 	reveal_until = at + RevealMillis
 
 func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_context: Dictionary):
-	var expanded := at < reveal_until
+	var consuming=inv.c.active and inv.c.nutrition_view.effects.has(inv.c.game.local_player.peer_id)
+	var expanded=at<reveal_until and not consuming
 	for b in inv.buttons:
 		# Collapse the *view*, never the slot array. Number keys retain
 		# their saved positions; touching any one reveals the entire rail.
@@ -119,6 +120,8 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 			var switch_text="关手电" if player.flashlight else "开手电"
 			context=Action.cue(&"light_toggle","F","F "+switch_text,switch_text)
 		else: context=Action.cue(&"held","","手电筒","手电筒")
+	elif held=="phone":
+		context=Action.cue(&"") # Tab already describes the phone below.
 	elif held_slot < 0 and held != "none" and inv.cached_contents.get(held,0) > 0:
 		pass # The actual item in hand retains precedence over selected slot help.
 	elif inv.quick[inv.selected] == "phone":
@@ -138,6 +141,7 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 		else:
 			phone="手机留在"+power.dock_location()
 			phone_hint=Action.cue(&"phone","",phone,phone)
+	if consuming: context=Action.cue(&"")
 	var caption=str(context.label)
 	var footer: Label=inv.c.handbook.quickbar
 	footer.text=(caption+"   ·   " if not caption.is_empty() else "")+phone+"   ·   B 背包"

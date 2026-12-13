@@ -10,10 +10,6 @@ func configure(owner,c,p,bottle):
 	name="DrinkingHand"
 	bounds=equipment.library.bounds(prop,prop.transform.affine_inverse())
 
-# First person already has its own stable equipment lens. Do not bring
-# camera-hidden shoulders back when the player looks down to drink.
-func update_arms(): pass
-
 func bottle_pose() -> Transform3D:
 	var skin=equipment.flashlight_skin_contact()
 	var hand=equipment.world_pose(equipment.chains.right.hand) if skin.is_empty() else skin.skin_hand
@@ -44,6 +40,7 @@ func _process_modification():
 func capture():
 	if not usable(): return
 	prop.global_transform=bottle_pose()
+	bind_closeup()
 	var face=equipment.pizza_mouth()
 	if not face.is_empty() and tilt>1.54:
 		mouth_error=(prop.global_position+prop.global_basis.y*bounds.end.y).distance_to(face.point)

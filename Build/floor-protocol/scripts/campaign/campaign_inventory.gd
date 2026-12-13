@@ -1,6 +1,8 @@
 extends RefCounted
 const Action=preload("res://scripts/action_ui.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const POWER_LIMIT=600.
+const POWER_PER_CELL=90.
 const Slot=preload("res://scripts/campaign/inventory_slot.gd")
 const QuietHud=preload("res://scripts/campaign/quiet_hud.gd")
 var c
@@ -34,10 +36,13 @@ func setup(chapter,screen: Control):
 func contents() -> Dictionary:
 	if c.active:
 		var stock=Catalog.contents(c.public,c.game.multiplayer.get_unique_id())
-		if c.public.has("physical_items"):
-			var token=str(c.public.physical_items.members.get(str(c.game.multiplayer.get_unique_id()),""))
-			stock.powerbank=int(c.public.physical_items.bags.get(token,{}).get("powerbank",0))+(1 if c.phone_power.state().get("bank_uses",0)>0 or c.phone_power.state().get("source","")=="bank" else 0)
-		elif c.phone_power.state().get("bank_uses",0)>0 or c.phone_power.state().get("source","")=="bank": stock.powerbank=int(stock.get("powerbank",0))+1
+		# An opened bank lives on the phone, not in the unopened stock.
+		# Match the actual equip check, including the last charge in progress.
+		var player=c.game.local_player
+		if is_instance_valid(player):
+			var count=player.inventory.amount("powerbank",player)
+			if count>0: stock.powerbank=count
+			else: stock.erase("powerbank")
 		stock.phone=1; return stock
 	var out={}; var p=c.game.local_player
 	if is_instance_valid(p):
@@ -52,16 +57,19 @@ func item_title(key: String) -> String:
 	if c.active and key=="parcel" and str(c.public.get("cargo",{}).get("item","")).begins_with("civic:"):
 		return c.State.Civic.JOBS[str(c.public.cargo.item).trim_prefix("civic:")].parcel
 	return Catalog.title(key) if c.active else preload("res://scripts/inventory.gd").NAMES.get(key,Catalog.title(key))
+func carried_module() -> int:
+	# Only the module physically held, never the answer on the locked plate.
+	if not c.active: return 0
+	var world=c.public.get("five_day",{}).get("world",{})
+	var module=world.get("well_repair",{})
+	var owner=int(module.get("holder",world.get("well_lift",{}).get("owner",0)))
+	var slot=int(module.get("selected",0))
+	if owner==c.game.multiplayer.get_unique_id() and slot in [1,2,3] and not module.get("inserted",false):
+		return slot
+	return 0
 func receipt_title(key: String) -> String:
-	# This is the number physically held, not the answer on the locked plate.
-	if key=="well_bypass" and c.active:
-		var world=c.public.get("five_day",{}).get("world",{})
-		var module=world.get("well_repair",{})
-		var owner=int(module.get("holder",world.get("well_lift",{}).get("owner",0)))
-		var slot=int(module.get("selected",0))
-		if owner==c.game.multiplayer.get_unique_id() and slot in [1,2,3] and not module.get("inserted",false):
-			return item_title(key)+" · BP-"+str(slot)
-	return item_title(key)
+	var number=carried_module() if key=="well_bypass" else 0
+	return item_title(key)+(" · BP-"+str(number) if number else "")
 func has_inventory_use(key: String) -> bool:
 	if not c.active:
 		if c.game.guidance.campaign_facility():
@@ -73,18 +81,44 @@ func has_inventory_use(key: String) -> bool:
 		return true
 	# For hands-only equipment, the old Use path merely printed a sentence.
 	# Keep all actual Use/equip entry points; surface the actual action here.
-	if key in ["phone","blueprint","flashlight","powerbank"] or Catalog.Food.DEFINITIONS.has(key): return true
-	return c.public.get("stage","")=="home" and (key=="battery" or Catalog.DEFINITIONS.get(key,{}).has("heal"))
+	if key in ["phone","blueprint","flashlight","powerbank"]: return true
+	if c.public.get("stage","")!="home": return false
+	var p=c.game.local_player
+	if not is_instance_valid(p) or p.downed or c.Household.carrying(c.public,p.peer_id) or c.nutrition_view.effects.has(p.peer_id): return false
+	if Catalog.Food.DEFINITIONS.has(key):
+		return c.Nutrition.useful(c.public.get("nutrition",{}).get(str(p.peer_id),{}),key)
+	if key=="battery": return float(c.public.power)<POWER_LIMIT
+	return Catalog.DEFINITIONS.get(key,{}).has("heal") and p.health<p.max_health()
 func use_places_in_hand(key: String) -> bool:
 	# The same dedicated Use action opens the phone or toggles these items in
 	# both modes. A second equip control never adds a distinct item effect.
 	return key in ["flashlight","powerbank","phone"] or not c.active and key=="fuse"
+func notes_caption(key: String) -> String:
+	if c.active:
+		var spec=Catalog.DEFINITIONS.get(key,{})
+		if spec.has("heal"): return "每份    生命 +%d"%spec.heal
+		if Catalog.Food.DEFINITIONS.has(key):
+			var facts=[]
+			if spec.hunger>0: facts.append("饱食 +%d"%spec.hunger)
+			if spec.hydration>0: facts.append("水分 +%d"%spec.hydration)
+			return "    ".join(facts)
+		if key=="battery": return "每节    备用电 +%d"%POWER_PER_CELL
+		if key=="phone" and not cached_phone_task.is_empty(): return "待办事项"
+		if key=="powerbank": return "随身电源"
+	return "使用方法"
+
 func inventory_notes(key: String) -> String:
 	if not c.active:
 		if key=="battery": return "为监控终端补充 45% 电量。电量高于 85% 时保留电池。"
 		if key=="terminal": return "打开值守台查看监控与雷达。安保室的固定终端不耗随身电量。"
 		if key=="aid": return "H  快速包扎 · 恢复 40 生命，降低 40 身份暴露。没有急救包时，按 H 追踪急救站。"
 		return preload("res://scripts/inventory.gd").DESCRIPTIONS.get(key,"")
+	if key=="phone": return cached_phone_task.trim_prefix("手机任务 · ") if not cached_phone_task.is_empty() else "按 Tab 查看消息、任务和地图。"
+	if key=="powerbank": return item_title(key).trim_prefix("充电宝 · ")+"\n拿在手里，按 E 给手机充电。"
+	if Catalog.DEFINITIONS.get(key,{}).has("heal"): return "受伤后右键使用。生命已满时，留给下次。"
+	if Catalog.Food.DEFINITIONS.has(key):
+		if key=="water": return "右键喝掉一瓶。口渴时再喝，没喝完的水带不走。"
+		return "右键喝一碗。饱食和水分分别计算，多余的部分不保留。" if key=="food" else "右键吃掉一份。吃饱后，多余的部分不会储存。"
 	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"
 	var cargo=str(c.public.get("cargo",{}).get("item",""))
 	if key=="parcel" and cargo.begins_with("civic:"):
@@ -209,33 +243,53 @@ func refresh_slots():
 			var item=items[b.slot_index] if b.slot_index<items.size() else ""
 			set_slot(b,item,int(cached_contents.get(item,0)),b.slot_index,b.kind)
 			if b.kind=="bag": b.visible=b.slot_index<maxi(24,ceili(order.size()/6.0)*6)
-func make_slot(item: String,count: int,index: int,kind: String,dimensions: Vector2) -> Button:
+func make_slot(item: String,count: int,index: int,kind: String,dimensions: Vector2,lined:=false) -> Button:
 	var b=Slot.new(); b.inventory=self; b.item=item; b.slot_index=index; b.kind=kind; b.custom_minimum_size=dimensions
 	b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	if kind=="quick": b.keycap(index)
 	for spec in [["normal","normal"],["hover","hover"],["pressed","selected"],["focus","focus"],["disabled","normal"]]:
 		b.add_theme_stylebox_override(spec[0],preload("res://scripts/campaign/inventory_skin.gd").slot(spec[1]))
 	b.add_theme_font_size_override("font_size",13); b.add_theme_color_override("font_color",Color("cec8bf"))
+	if lined: b.line_pocket()
 	set_slot(b,item,count,index,kind)
 	return b
 func set_slot(b: Button,item: String,count: int,index: int,kind: String):
 	var reminder=cached_phone_task if item=="phone" else ""
-	var use_hint=c.active or (not item.is_empty() and has_inventory_use(item))
+	var use_hint=not item.is_empty() and has_inventory_use(item)
 	var signature=[context,item,count,index,kind,reminder,use_hint]
 	if b.get_meta("slot_content",[])==signature and b.item==item: return
 	b.set_meta("slot_content",signature)
 	b.item=item; b.show_item(null if item.is_empty() else item_icon(item),count)
 	b.show_task_reminder(reminder)
-	b.tooltip_text="空格" if item.is_empty() else item_title(item)+"\n"+("右键使用 · " if use_hint else "")+"Shift + 左键移动到另一栏 · 对准交接处 / 队友按 E 递交"
-	if c.active and not Catalog.Food.benefit(item).is_empty(): b.tooltip_text+="\n"+Catalog.Food.benefit(item)
-	if kind=="quick": b.tooltip_text+=" · 快捷键 "+str(index+1)
+	b.tooltip_text="" if item.is_empty() else item_title(item)
+	if use_hint: b.tooltip_text+="  ·  右键使用"
+	if kind=="quick" and not item.is_empty(): b.tooltip_text+="  ·  "+str(index+1)
 	if not reminder.is_empty(): b.tooltip_text+="\n"+reminder
-	if kind=="bag":
-		Action.describe(b,b.tooltip_text)
+	if b.pocket:
+		# The grid already labels each stack. Do not pop a second label over
+		# the old focus when a number shortcut swaps two slots.
+		b.accessibility_name=b.tooltip_text if item else ("空背包格" if kind=="bag" else "空快捷格 "+str(index+1))
+		if kind=="quick" and item: b.accessibility_name+="  ·  收回背包"
+		b.tooltip_text=""
+	elif kind=="bag":
+		Action.describe(b,b.tooltip_text if not item.is_empty() else "空背包格")
 	elif kind=="quick" and b not in buttons:
-		Action.describe(b,b.tooltip_text+"\n确认 / 左键收回背包" if not item.is_empty() else b.tooltip_text)
+		Action.describe(b,b.tooltip_text+"  ·  收回背包" if not item.is_empty() else "空快捷格 "+str(index+1))
 func allows_food_right_click(item: String) -> bool:
 	return c.active and c.game.phase=="playing" and c.public.get("stage","")=="home" and Catalog.Food.DEFINITIONS.has(item)
+func bind_pocket(event: InputEventKey) -> bool:
+	if c.modal_key!="handbook" or c.handbook.page!="inventory" or not c.panel.visible: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if not event.pressed or code<KEY_1 or code>KEY_6 or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed: return false
+	if event.echo or c.get_viewport().gui_is_dragging(): return true
+	var item=c.handbook.phone.selected_item
+	if item.is_empty(): return true
+	var dest=code-KEY_1
+	# Reuse drag's ownership validation, atomic swap and persistent layout.
+	assign("quick",dest,{"item":item})
+	c.handbook.phone.refresh_inventory_detail()
+	return true
+
 func input(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not c.game.ui_block and c.game.pointer.gameplay() and is_instance_valid(c.game.local_player):
 		var held=c.game.local_player.inventory.equipped
@@ -243,6 +297,7 @@ func input(event: InputEvent) -> bool:
 			use(held); return true
 	if not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if bind_pocket(event): return true
 	if c.game.ui_block and not (c.modal_key=="handbook" and c.handbook.page not in ["inventory","fridge","setup","lock"] and not c.get_viewport().gui_get_focus_owner() is LineEdit and code>=KEY_1 and code<=KEY_6): return false
 	if code>=KEY_1 and code<=KEY_6:
 		selected=code-KEY_1
@@ -276,7 +331,10 @@ func tick():
 			var active=i==held_slot and not quick[i].is_empty()
 			if not b.has_meta("selected") or b.get_meta("selected")!=active:
 				b.set_meta("selected",active)
-				if not quiet_layout or b.get_parent()!=slots:
+				if b.pocket:
+					b.set_meta("in_hand",active)
+					b.queue_redraw()
+				elif not quiet_layout:
 					b.add_theme_stylebox_override("normal",preload("res://scripts/campaign/inventory_skin.gd").slot("selected" if active else "normal"))
 	var footer_cue=quick_cue(held_key)
 	if quiet_layout:
@@ -309,10 +367,10 @@ func quick_cue(held: String) -> Dictionary:
 			if held==item and item in ["aid","lure","battery","tool","detector","case"]:
 				return Action.cue(&"use","LMB|T","左键 / T 使用 "+title,title)
 			return Action.cue(&"use","T","T 使用 "+title,title)
-		if allows_food_right_click(item):
+		if allows_food_right_click(item) and has_inventory_use(item):
 			var id: StringName=&"soup" if item=="food" else &"drink" if item=="water" else &"eat"
 			return Action.cue(id,"RMB|T" if held==item else "T",("右键 / T 使用 " if held==item else "T 使用 ")+title,title)
-		if Catalog.DEFINITIONS.get(item,{}).has("heal") or (item=="battery" and c.public.get("stage")=="home"):
+		if (Catalog.DEFINITIONS.get(item,{}).has("heal") or item=="battery") and has_inventory_use(item):
 			return Action.cue(&"use","T","T 使用 "+title,title)
 	# The held object name is real state, not a function label.
 	if held not in ["none","blueprint"] and not quick.has(held) and cached_contents.get(held,0)>0:
@@ -332,9 +390,11 @@ static func use_item(model,key: String) -> String:
 	if model.data.stage not in ["home"]: return "当前阶段请按现场流程交接物资。"
 	if key in ["parts","camera"]: return "对准配电箱、工作台或摄像头安装座，使用对应按键。"
 	if key=="battery":
-		if model.data.power>=600: return "备用电源已满。"
+		if model.data.power>=POWER_LIMIT: return "备用电源已满。"
 		if not model.spend(key): return "背包没有电池。"
-		model.data.power=minf(600,model.data.power+90); return "已换入电池，备用电力 +90。"
+		var previous=float(model.data.power)
+		model.data.power=minf(POWER_LIMIT,previous+POWER_PER_CELL)
+		return "已换入电池，备用电力 +%d。"%(floori(model.data.power)-floori(previous))
 	if model.data.health>=model.Progression.health(model.data): return "状态良好，保留这份补给。"
 	if not model.spend(key): return "背包里没有这份补给。"
 	model.data.health=mini(model.Progression.health(model.data),model.data.health+int(Catalog.DEFINITIONS[key].get("heal",0)))

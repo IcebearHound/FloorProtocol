@@ -84,7 +84,11 @@ static func instantiate(key: String) -> Node3D:
 	if definition.has("library"):
 		return preload("res://scripts/asset_library.gd").new().instantiate(definition.library)
 	var path=str(definition.get("scene",""))
-	if not path.is_empty() and ResourceLoader.exists(path): return load(path).instantiate()
+	if not path.is_empty() and ResourceLoader.exists(path):
+		var model=load(path).instantiate()
+		if key in ["pliers","door_wedge","power_tester","bypass_module"]:
+			preload("res://scripts/campaign/service_fittings.gd").dress(key,model)
+		return model
 	if definition.has("video") and FileAccess.file_exists(definition.video):
 		var media=Marker3D.new(); media.name=key; media.set_meta("video_asset",definition.video); return media
 	var placeholder=Marker3D.new(); placeholder.name="Empty_"+key

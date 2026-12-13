@@ -6,6 +6,9 @@ extends RefCounted
 const FLASHLIGHT_LENS=Vector3(0,0,-0.099999994)
 const FLASHLIGHT_GRIP=Vector3(0,-0.017794117,0.0125)
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Meals=preload("res://scripts/campaign/counter_meals.gd")
+const ON_PALM=Meals.MENU+["parts","repair_pliers","tester","wedge"]
+const SLEEVED=ON_PALM+["flashlight","repair_stock","dirty_sheet","cloth","portable_power","water"]
 const MODELS={"flashlight":"exploration/Flashlight","fuse":"scifi/Prop_HealthPack_Tube","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","water":"survival/WaterBottle","camera":"exploration/Photo_Camera","radio":"devices/radio",
 	"aid":"scifi/Prop_HealthPack","bandage":"survival/Bandage","medicine":"scifi/Prop_HealthPack_Tube","defibrillator":"scifi/Prop_HealthPack",
 	"battery":"survival/Battery","parcel":"district/FileBox","water_cargo":"office/water_cooler_bottle"}
@@ -23,20 +26,16 @@ static func create(key: String,library) -> Node3D:
 	if key=="repair_stock":
 		build_frame_kit(holder,library); return holder
 	if key=="parts":
-		# Repair stock is the same hardware used by the world task, not a battery.
-		var model=preload("res://scripts/campaign/five_day_assets.gd").instantiate("frame_bolt"); holder.add_child(model)
-		var bounds=library.bounds(model); var factor=.20/maxf(.001,bounds.size.length())
-		model.scale*=factor; model.position=-bounds.get_center()*factor; return holder
+		preload("res://scripts/campaign/service_fittings.gd").dress("parts",holder)
+		return holder
 	if key=="pizza":
 		var source=preload("res://scripts/campaign/five_day_assets.gd").instantiate("pizza")
 		var model=preload("res://scripts/campaign/five_day_pizza_slice.gd").build(source,0); source.free(); close_pizza_cuts(model); model.scale.y*=.4; holder.add_child(model)
 		var bounds=library.bounds(model); var factor=.20/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
 		model.scale*=factor; model.position=-bounds.get_center()*factor; return holder
-	if Catalog.Food.DEFINITIONS.get(key,{}).has("sprite"):
-		# Share the exact food artwork with the inventory and consumption view.
-		var dish=Sprite3D.new(); dish.name="Food_"+key; dish.texture=Catalog.icon(key)
-		dish.pixel_size=.0022; dish.billboard=BaseMaterial3D.BILLBOARD_ENABLED; dish.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		holder.add_child(dish); return holder
+	if key in Meals.MENU:
+		holder.add_child(Meals.serve(key))
+		return holder
 	if key.ends_with("_key"):
 		var model=library.instantiate("scifi/Prop_KeyCard"); holder.add_child(model)
 		var bounds=library.bounds(model); var factor=.23/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))

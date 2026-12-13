@@ -198,7 +198,7 @@ func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) 
 
 func capture_final_pose():
 	sync_items(true)
-	if player.local and current_item in ["flashlight","repair_stock","dirty_sheet","cloth","portable_power"] and is_instance_valid(player.held_arms):
+	if player.local and current_item in Props.SLEEVED and is_instance_valid(player.held_arms):
 		player.arm_motion.bind_sleeve(self)
 	var repair=well_repair()
 	if repair==null or not repair.presenting(player) or current_item!="well_bypass":
@@ -313,7 +313,7 @@ func sharing_phone() -> bool:
 
 func orient_grip(side: String,frame_override: Variant=null):
 	if not palms.has(side) or carrying or current_item=="revival": return
-	if side=="right" and current_item=="pizza" and frame_override==null and pizza_equipment_pose(): orient_pizza_grip(); return
+	if side=="right" and frame_override==null and (current_item in Props.ON_PALM or (current_item=="pizza" and pizza_equipment_pose())): orient_pizza_grip(); return
 	var normal=actor.global_basis*Vector3.UP
 	var fingers=actor.global_basis*Vector3.BACK
 	# A flashlight is held along the forearm while fingers wrap across its
@@ -594,12 +594,14 @@ func sync_items(final_pose: bool=false):
 			pose.grip_world=item.global_transform*Props.marker_transform(item,"Grip")
 			pose.source="skeleton_updated"; pose.frame=Engine.get_process_frames()
 			flashlight_pose=pose; continue
-		if key=="pizza" and pizza_equipment_pose():
+		if key in Props.ON_PALM or (key=="pizza" and pizza_equipment_pose()):
 			if not final_pose: continue
 			var basis=actor.global_basis.orthonormalized(); var support=pizza_skin_support(basis)
 			if support.is_empty(): item.hide(); continue
 			var box=library.bounds(item,item.transform.affine_inverse())
-			item.global_transform=Transform3D(basis,support.point-basis*Vector3(box.end.x-.025,box.position.y,box.get_center().z)); continue
+			var seat=box.get_center(); seat.y=box.position.y
+			if key=="pizza": seat.x=box.end.x-.025
+			item.global_transform=Transform3D(basis,support.point-basis*seat); continue
 		var hand=world_pose(chains.right.hand).origin
 		# Derive the item's axes from the final modified wrist. Actor-space
 		# axes leave props upright when another pose rolls the hand.
