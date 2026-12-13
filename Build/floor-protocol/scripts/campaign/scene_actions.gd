@@ -113,6 +113,7 @@ func hints(key: String) -> String:
 	if key=="records" and talking.is_empty(): return "[ 鼠标左键 / E ] 与保安核对登记"
 	if key=="bath_window": return "[ E ] 开关窗  [ Q ] 放出机器狗  [ C ] 收回机器狗"
 	if station in c.door_keys():
+		if c.State.FiveDay.refuge_door_locked(c.public,station): return ""
 		if station==c.five_day.laundry.BACK and c.five_day.enabled() and c.public.five_day.world.get("laundry",{}).get("latched",false):
 			return ""
 		if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.public,station):

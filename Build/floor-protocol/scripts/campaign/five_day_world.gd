@@ -1031,7 +1031,7 @@ func door_intercept(id: int,key: String) -> bool:
 	if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.model.data,key):
 		c.send_message(id,Rules.EXIT_LOCK_MESSAGE); return true
 	if enabled() and refuge.door_intercept(id,key): return true
-	if enabled() and key=="bath_door" and c.model.flag("five_bath_locked") and c.model.data.five_day.event in ["D5-05","D5-06","D5-07"]:
+	if Rules.refuge_door_locked(c.model.data,key):
 		c.send_message(id,"卫生间内门已反锁。保持室内避险，通过收音机核对撤离安排。"); return true
 	if enabled() and intrusion.door_intercept(id,key): return true
 	if enabled() and preparation.boarding.door_intercept(id,key): return true

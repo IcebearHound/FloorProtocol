@@ -35,6 +35,11 @@ static func catalog() -> Dictionary:
 static func active(data: Dictionary) -> bool:
 	return data.get("five_day",{}).get("version",0)==VERSION and data.get("stage","")=="home"
 
+# Once the crew bolts the refuge, even a nearby door pull cannot
+# operate this leaf. Morning evacuation has its own access rules.
+static func refuge_door_locked(data: Dictionary,key: String) -> bool:
+	return key=="bath_door" and active(data) and data.get("flags",{}).get("five_bath_locked",false) and data.five_day.event in ["D5-05","D5-06","D5-07"]
+
 static func other_exit_locked(data: Dictionary,key: String) -> bool:
 	if key not in OTHER_EXITS or not active(data): return false
 	var first=str(FIRST_KNOCK.get(int(data.get("day",0)),""))

@@ -94,6 +94,7 @@ func at_hatch(tag: String):
 	var me=game.local_player
 	print("RELAY_SCENE ",tag," id=",me.peer_id," epoch=",c.session_clock_epoch," at=",me.position-c.ORIGIN," pressure=",f.pressure," grace=",f.grace," failed=",c.failure," members=",game.players.keys()," locked=",c.public.flags.get("five_bath_locked",false))
 	check(c.Layout.in_bathroom(c,me.position),"local player inside locked refuge: "+tag)
+	check(c.actions.hints("bath_door").is_empty(),"no false door command while bolted: "+tag)
 	if host:
 		for id in game.players:
 			print("RELAY_BODY ",id," at=",game.players[id].position-c.ORIGIN)
@@ -258,5 +259,12 @@ func guest_route():
 	e_key(false)
 	await step(6)
 	check(not c.hatch_meter.is_visible_in_tree() and not c.failure,"guest no longer sees a hatch prompt in medical care")
+	check(c.aim()!="bath_door" and "开关门" not in c.prompt.text,"the locked door behind the guest cannot capture the released pedal")
 	await shot("care")
+	for i in 10:
+		look(game.local_player,c.targets.bath_door)
+		await physics_frame
+	await process_frame
+	check(c.Reach.accessible(game.local_player,c.targets.bath_door) and c.aim()!="bath_door" and "开关门" not in c.prompt.text,"a direct glance at the bolted door offers no action")
+	await shot("bolted")
 	await wait_for(func():return marked("done"),"both peers reached care")

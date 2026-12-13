@@ -42,6 +42,15 @@ func run():
 		var scene=path.get_slice("/",0); var action=path.get_slice("/",1)
 		var matches=Rules.catalog().get(scene,{}).get("tasks",[]).filter(func(t): return t.id==action)
 		check(matches.size()==1 and Rules.task_receipt(scene,matches.front())==Rules.RESULTS[path],"short outcome belongs to an existing task: "+path)
+	var shelter=fresh()
+	for event in ["D5-04","D5-05","D5-06","D5-07","E-01"]:
+		Rules.enter(shelter,event)
+		shelter.data.flags.five_bath_locked=false
+		check(not Rules.refuge_door_locked(shelter.data,"bath_door"),"unbolted door remains available: "+event)
+		shelter.data.flags.five_bath_locked=true
+		var locked=event in ["D5-05","D5-06","D5-07"]
+		check(Rules.refuge_door_locked(shelter.data,"bath_door")==locked,"refuge lock follows the night, not preparation or evacuation: "+event)
+		check(not Rules.refuge_door_locked(shelter.data,"home_door"),"inner bolt never affects the entrance: "+event)
 	for key in ["home_door","hall_door","bedroom_door","bath_door","bath_window","service_Diner_Door_03"]:
 		check(not Rules.other_exit_locked(m.data,key),"daily gate leaves story entrance and indoor routes available: "+key)
 	for day in range(1,5):

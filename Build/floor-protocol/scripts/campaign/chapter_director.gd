@@ -1705,6 +1705,7 @@ func query_aim() -> String:
 				if precise_key.begins_with("five_") and targets.has(precise_key) and Reach.accessible(p,targets[precise_key]): hit=broad; break
 	if not hit.is_empty():
 		var key=str(hit.collider.get_meta("campaign_target",hit.collider.get_meta("door_target","")))
+		if State.FiveDay.refuge_door_locked(public,key): return ""
 		if Layout.base_key(key)!="visitor" and targets.has(key) and Reach.accessible(p,targets[key]): return key
 	# Looking down into the loaded tote must not offer to close the door
 	# behind the player. Direct door hits still operate the real leaf.
@@ -1725,7 +1726,7 @@ func query_aim() -> String:
 		if target is Area3D and target.collision_layer==0: continue
 		if not Reach.may_be_near(target,camera.global_position,broad_range): continue
 		var base_key=Layout.base_key(key)
-		if base_key=="visitor": continue
+		if base_key=="visitor" or State.FiveDay.refuge_door_locked(public,key): continue
 		if base_key=="portable_radio" and Domestic.radio_location(public,Layout.house_for_key(key))!="living": continue
 		var at=Reach.nearest(target,camera.global_position); var distance=camera.global_position.distance_to(at)
 		var alignment=forward.dot((at-camera.global_position).normalized())
