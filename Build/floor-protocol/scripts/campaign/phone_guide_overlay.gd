@@ -61,8 +61,11 @@ func label(parent: Control,text: String,font_size: int,color: Color) -> Label:
 
 func reveal_target():
 	# Phone.open restores its saved scroll deferred; reveal after that layout.
-	for frame in 2: await get_tree().process_frame
-	if not is_instance_valid(target): return
+	for frame in 2:
+		if not is_inside_tree(): return
+		await get_tree().process_frame
+	# The phone can return to the task list before deferred layout settles.
+	if not is_inside_tree() or not is_instance_valid(target) or not target.is_visible_in_tree(): return
 	var ancestor=target.get_parent()
 	while ancestor!=null and not ancestor is ScrollContainer: ancestor=ancestor.get_parent()
 	if ancestor is ScrollContainer: ancestor.ensure_control_visible(target)

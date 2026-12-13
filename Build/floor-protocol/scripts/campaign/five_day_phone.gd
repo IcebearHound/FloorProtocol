@@ -213,49 +213,51 @@ func next_sheet(apps,f: Dictionary):
 	for task in options: task_row(apps,detail,f,task,false)
 
 func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
-	var body=apps.card(parent,Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id()),"可选行动" if not task.required else "")
-	var button=func(at: Control,label: String,callback: Callable):
-		var icon="shop" if task.station=="phone_shop" else "records" if task.station=="phone" else "map" if task.station not in STATIONS else ""
-		if compact: return apps.phone.task_sheet.action(apps,at,label,callback,icon,true)
-		return apps.action(at,label,callback)
+	var words=Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id())
+	var notes=[]
+	var button=func(label: String,callback: Callable):
+		var tile=apps.phone.task_sheet.action(apps,parent,label,callback,"",compact)
+		if not compact: tile.name="Errand_"+str(task.id)
+		var face=preload("res://scripts/campaign/errand_tile.gd").new()
+		face.mount(tile,apps,task,words,notes)
+		return tile
 	if compact:
 		if task.station in STATIONS:
 			if task.station=="phone_shop" and not apps.phone.online():
-				apps.text(body,"离线 · 联网后可下单；原记录仍可查看。",16,apps.MUTED)
+				notes.append("离线 · 联网后可下单；原记录仍可查看。")
 		else:
 			var goal=c.five_day.station_target(str(task.station))
 			if is_instance_valid(goal):
 				var label=str(goal.get_meta("title","")).get_slice("/",0)
-				if not label.is_empty(): apps.text(body,label,16,apps.MUTED)
+				if not label.is_empty(): notes.append(label)
 			var action=c.five_day.interaction.primary(c.five_day.physical_key(task.station))
 			var held: Dictionary=f.get("holds",{}).get(task.id,{})
 			if not held.is_empty() and not held.get("released",false) and int(held.get("actor",0))!=c.game.multiplayer.get_unique_id():
-				apps.text(body,"同伴正在这里操作",16,apps.MUTED)
+				notes.append("同伴正在这里操作")
 			elif not action.is_empty() and action.id==task.id and action.mode=="hold" and Workflow.zone(f.event,task.id)!="":
 				var amount=float(held.get("progress",0))
-				apps.text(body,"按住 E"+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""),16,apps.MUTED)
-	if f.event=="D5-01" and task.id=="broadcast": button.call(body,"电视回放",func(): c.five_day.tv.open_record())
+				notes.append("按住 E"+(" · %d%%"%mini(100,roundi(amount/float(action.get("seconds",1))*100)) if amount>0 else ""))
+	if f.event=="D5-01" and task.id=="broadcast": button.call("电视回放",func(): c.five_day.tv.open_record())
 	elif f.event=="D4-04" and task.station in ["spider_lure","fixed_alarm","outdoor_monitor"]:
 		var yard=task.station=="outdoor_monitor"
 		var monitor=yard or task.station=="fixed_alarm"
-		button.call(body,"打开侧院监控" if yard else "打开固定警报控制" if monitor else "打开机器狗实景遥控",func():
+		button.call("打开侧院监控" if yard else "打开固定警报控制" if monitor else "打开机器狗实景遥控",func():
 			if yard: c.channel="yard"
 			apps.phone.open("monitor" if monitor else "spiderbot"))
 	elif task.station in STATIONS:
-		if f.event=="D1-01" and task.id in c.five_day.phone_intro.STEPS: button.call(body,"继续手机引导",c.five_day.phone_intro.navigate.bind(apps.phone,str(task.id)))
-		elif f.event=="D1-01" and task.id=="network": button.call(body,"查看 House Wi-Fi",apps.phone.settings.navigate.bind("network"))
-		elif f.event=="D1-02" and task.id=="sms": button.call(body,"查看张阿姨的短信",func(): apps.contact="npc:张阿姨 · 通讯录"; apps.phone.open("messages"))
-		elif (f.event=="D1-04" and task.id=="checkout") or (f.event=="D4-02" and task.id=="order"): button.call(body,"打开商店",func():
+		if f.event=="D1-01" and task.id in c.five_day.phone_intro.STEPS: button.call({"wifi_check":"网络设置","data_pack":"选择流量包","repair_sms":"写短信"}[task.id],c.five_day.phone_intro.navigate.bind(apps.phone,str(task.id)))
+		elif f.event=="D1-01" and task.id=="network": button.call("查看 House Wi-Fi",apps.phone.settings.navigate.bind("network"))
+		elif f.event=="D1-02" and task.id=="sms": button.call("打开会话",func(): apps.contact="npc:张阿姨 · 通讯录"; apps.phone.open("messages"))
+		elif (f.event=="D1-04" and task.id=="checkout") or (f.event=="D4-02" and task.id=="order"): button.call("打开商店",func():
 			if apps.phone.online(): apps.store_section="商城"
 			apps.phone.open("shop"))
-		elif task.station=="phone": button.call(body,"打开回拨与资料",func():
+		elif task.station=="phone": button.call("打开回拨与资料",func():
 			apps.records_tab="回拨与资料"
 			apps.phone.open("records"))
-		else: button.call(body,"打开"+{"phone_shop":"商店","phone_map":"地图","bedroom_monitor":"监控"}[task.station],apps.phone.open.bind({"phone_shop":"shop","phone_map":"map","bedroom_monitor":"terminal"}[task.station]))
+		else: button.call("打开"+{"phone_shop":"商店","phone_map":"地图","bedroom_monitor":"监控"}[task.station],apps.phone.open.bind({"phone_shop":"shop","phone_map":"map","bedroom_monitor":"terminal"}[task.station]))
 	else:
 		var target=c.five_day.physical_key(task.station)
-		if compact: button.call(body,"在地图中追踪",track.bind(apps,target,str(f.event)))
-		else: apps.action(body,"在地图中追踪",track.bind(apps,target,str(f.event)),"map")
+		button.call("在地图中追踪",track.bind(apps,target,str(f.event)))
 
 func work_plan(apps,f: Dictionary,options: Array):
 	var doors=f.event=="D3-05"
@@ -312,16 +314,17 @@ const ROUTE_LABELS={
 func route_pin(apps,body,place: String,target: String,preview: String):
 	var b=apps.action(body,place,track.bind(apps,target,str(c.public.five_day.event)),"map")
 	b.name="Pin_"+target
-	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	b.expand_icon=true; b.add_theme_constant_override("icon_max_width",22)
-	b.add_theme_color_override("icon_normal_color",apps.ACCENT)
 	b.accessibility_name="地图追踪："+place
-	apps.text(body,preview,17,apps.MUTED)
+	b.accessibility_description="到达后再决定："+preview
+	preload("res://scripts/campaign/errand_tile.gd").pin(b,apps,preview)
 
 func decision_card(apps,group: String,options: Array):
 	var f=c.public.five_day
-	var body=apps.card(c.panel_body,Rules.DECISIONS.get(group,"现场决定"))
+	var body=VBoxContainer.new()
 	body.name="Decision_"+group
+	body.add_theme_constant_override("separation",10)
+	c.panel_body.add_child(body)
+	apps.text(body,Rules.DECISIONS.get(group,"现场决定"),20)
 	if group=="broadcast_choice":
 		if not f.done.has("archive"):
 			route_pin(apps,body,"有线扩音端","five_wired_speaker","按 Q 对照白天的通告")
@@ -336,7 +339,7 @@ func decision_card(apps,group: String,options: Array):
 		pins[place].verbs.append(ROUTE_LABELS.get(group,{}).get(task.id,task.title))
 	for place in pins:
 		var label={"entry":"家门口","aunt_junction":"回家路口","aunt_threshold":"101 门口","bath_power":"洗衣机旁的分电器"}.get(place,"现场")
-		route_pin(apps,body,label,pins[place].target,"　/　".join(pins[place].verbs))
+		route_pin(apps,body,label,pins[place].target,"  ·  ".join(pins[place].verbs))
 
 func track(apps,target: String,event: String):
 	c.handbook.tracked_place=target; c.handbook.tracked_event=event; c.handbook.map_route_mode="task"

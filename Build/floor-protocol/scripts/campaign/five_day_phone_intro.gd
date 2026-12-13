@@ -176,8 +176,14 @@ func shortcut(phone,parent: Control):
 		var open_thread=func():
 			phone.apps.contact="npc:张阿姨 · 通讯录"
 			phone.open("messages")
-		var sms=phone.apps.action(parent,"张阿姨    /    查看三条短信",open_thread)
-		sms.name="AuntThread"; sms.theme_type_variation=&"PhonePrimary"
+		var times=preload("res://scripts/campaign/errand_tile.gd").aunt_times(f)
+		var caption="张阿姨    ·    三条短信"
+		if times.size()==3: caption+="      "+str(times[-1])
+		var sms=phone.apps.action(parent,caption,open_thread,"juxin")
+		sms.name="AuntThread"; sms.custom_minimum_size.y=52
+		sms.add_theme_font_size_override("font_size",19)
+		sms.add_theme_color_override("icon_normal_color",Color("96e2c6"))
+		sms.tooltip_text=""
 		return
 	if f.event=="D1-01" and f.done.has("pliers") and not f.done.has("network"): key="network_check"
 	if key.is_empty(): return
@@ -189,7 +195,7 @@ func shortcut(phone,parent: Control):
 		if can_send(phone.c.phone_power):
 			caption="联系周师傅报修"; dest=key
 		else: caption="恢复蜂窝连接"
-	var b=phone.apps.action(parent,caption,navigate.bind(phone,dest))
+	var b=phone.apps.action(parent,caption,navigate.bind(phone,dest),"juxin" if dest=="repair_sms" else "settings")
 	b.name="FaultAction"; b.theme_type_variation=&"PhonePrimary"
 	b.custom_minimum_size.y=50
 

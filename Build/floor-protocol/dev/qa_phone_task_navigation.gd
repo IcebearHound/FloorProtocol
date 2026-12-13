@@ -27,6 +27,23 @@ func click_named(parent: Node,title: String):
 			button.pressed.emit()
 			return true
 	return false
+func capture(tag: String):
+	for frame in 6: await process_frame
+	if DisplayServer.get_name()=="headless": return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(output.path_join(tag+".png"))
+
+func tap_face(button: Button):
+	var spot=button.get_global_transform_with_canvas()*Vector2(42,minf(42,button.size.y*.5))
+	check(c.panel.get_global_rect().has_point(spot) and button.is_visible_in_tree() and not button.disabled,"visible actionable header: "+button.name)
+	var motion=InputEventMouseMotion.new(); motion.position=spot; motion.global_position=spot
+	root.push_input(motion,true)
+	for pressed in [true,false]:
+		var click=InputEventMouseButton.new()
+		click.button_index=MOUSE_BUTTON_LEFT; click.position=spot; click.global_position=spot; click.pressed=pressed
+		root.push_input(click,true)
+	for frame in 3: await process_frame
+
 func run():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-output="): output=arg.trim_prefix("--qa-output=")
@@ -51,17 +68,21 @@ func run():
 	c.set_physics_process(false)
 	game.local_player.set_physics_process(false)
 	var phone=c.handbook.phone
-	phone.lock.load_profile(); phone.lock.configured=true; phone.lock.unlocked=true
+	phone.lock.load_profile()
+	check(not phone.lock.configured,"isolated new playthrough has no passcode")
 	c.phone_power.ensure(1).level=80
 	c.phone_power.ensure(1).source=""; c.phone_power.ensure(1).cellular_seconds=600
 	c.phone_power.publish(); c.close_panel(); c.paused=false; c.failure=false
-	phone.lock.unlocked=true
 	check(c.targets.has("phone"),"community landline remains an available world target")
 	# Opening a phone app equips it and publishes the live model. Do that
 	# before projecting the SMS, or it overwrites the fixture with D1-01.
 	if game.local_player.inventory.equipped!="phone": c.request("equip_item","phone")
 	check(game.local_player.inventory.equipped=="phone","phone is equipped before the isolated SMS projection")
 	stage("D1-02")
+	var source=c.State.new()
+	source.data=c.model.data.duplicate(true)
+	c.State.FiveDay.enter(source,"D1-02")
+	c.public.five_day.messages=source.data.five_day.messages.duplicate(true)
 	check(c.State.FiveDay.tasks(c.public).size()==1 and c.State.FiveDay.tasks(c.public)[0].id=="sms","aunt opening requires only the SMS")
 	check(c.handbook.destination().is_empty(),"aunt SMS has no community landline destination")
 	var markers
@@ -73,6 +94,11 @@ func run():
 		markers._process(0)
 		check(c.instrument.mode=="phone" and markers.marker_labels.is_empty(),"aunt SMS shows the handset instead of a world marker")
 	else: check(false,"production world markers found")
+	phone.open("home",false)
+	await create_timer(.65).timeout
+	await capture("home")
+	var inbox=c.panel_body.find_child("AuntThread",true,false)
+	check(is_instance_valid(inbox) and "11:02" in inbox.text and phone.time_text()=="11:00","same latest stamp on home and thread even when the clock disagrees")
 	phone.open("map",false)
 	var map
 	for node in c.panel.find_children("*","Control",true,false):
@@ -87,10 +113,13 @@ func run():
 	check(c.public.five_day.event=="D1-02","map to task navigation keeps the current SMS step")
 	await create_timer(.72).timeout
 	check(phone.device.raised and c.panel.is_visible_in_tree() and Rect2(Vector2.ZERO,Vector2(root.size)).encloses(c.panel.get_global_rect()),"task action is on the raised screen")
-	if DisplayServer.get_name()!="headless":
-		await RenderingServer.frame_post_draw
-		root.get_texture().get_image().save_png(output.path_join("aunt-task.png"))
-	check(click_named(c.panel,"查看张阿姨的短信"),"aunt SMS task has its direct app action")
+	await capture("aunt-task")
+	var contact=c.panel_body.find_child("Errand_sms",true,false)
+	var times=c.panel_body.find_child("MessageTimes",true,false)
+	check(is_instance_valid(times) and times.accessibility_name=="11:00，11:01，11:02","all three authored timestamps")
+	check(is_instance_valid(contact) and contact.text=="打开会话" and "张阿姨" in contact.accessibility_name,"aunt SMS task has its direct app action")
+	if is_instance_valid(contact):
+		await tap_face(contact)
 	check(c.handbook.page=="juxin" and phone.apps.contact=="npc:张阿姨 · 通讯录","aunt task opens the saved SMS conversation")
 	c.close_panel()
 	var mobile_count=0
@@ -111,6 +140,52 @@ func run():
 			mobile_count+=1
 	stage("D1-02",{"sms":true})
 	check(c.handbook.destination()=="parcel_desk","after SMS the parcel station is marked")
+	phone.open("tasks",false)
+	await create_timer(.65).timeout
+	await capture("parcel")
+	var parcel=c.panel_body.find_child("Errand_parcel",true,false)
+	check(is_instance_valid(parcel) and parcel.get_meta("task_id","")=="parcel","stable map action id independent of wrapping")
+	if is_instance_valid(parcel): await tap_face(parcel)
+	check(c.handbook.page=="map" and c.handbook.tracked_place=="parcel_desk" and c.handbook.tracked_event=="D1-02","whole physical tile navigates to the actual station")
+	stage("D1-01")
+	phone.open("tasks",false)
+	await create_timer(.65).timeout
+	await capture("wifi")
+	var wifi=c.panel_body.find_child("Errand_wifi_check",true,false)
+	if is_instance_valid(wifi): await tap_face(wifi)
+	check(c.handbook.page=="settings" and phone.settings.section=="network","whole handset tile opens the network control")
+	stage("D1-01",{"wifi_check":true})
+	phone.open("tasks",false)
+	await capture("data")
+	var offer=c.panel_body.find_child("Errand_data_pack",true,false)
+	if is_instance_valid(offer): await tap_face(offer)
+	check(c.handbook.page=="shop" and phone.apps.store_section=="蜂窝时长","data plan tile opens the cellular catalogue without buying")
+	stage("D1-01",{"wifi_check":true,"data_pack":true})
+	phone.open("tasks",false)
+	await create_timer(.65).timeout
+	await capture("repair")
+	var repair=c.panel_body.find_child("Errand_repair_sms",true,false)
+	if is_instance_valid(repair): await tap_face(repair)
+	check(c.handbook.page=="juxin" and phone.apps.contact==c.five_day.phone_intro.CONTACT and not c.public.five_day.done.has("repair_sms"),"repair portrait opens the right contact without sending")
+	stage("D1-02",{"sms":true,"parcel":true,"question":true,"private_call":true,"threshold":true})
+	phone.open("tasks",false)
+	await capture("choice")
+	var pins=c.panel_body.find_children("Pin_*","Button",true,false)
+	check(pins.size()==2,"two actual locations rather than one button for every possible reply")
+	if not pins.is_empty():
+		var before=c.public.five_day.branches.duplicate(true)
+		await tap_face(pins[0])
+		check(c.handbook.page=="map" and c.public.five_day.branches==before and not c.handbook.tracked_place.is_empty(),"choice preview only starts navigation")
+	stage("D4-02",{"pickup":true})
+	phone.open("tasks",false)
+	await create_timer(.65).timeout
+	await capture("work")
+	check(not c.panel_body.find_children("WorkPoint_*","Button",true,false).is_empty(),"window plan still owns construction")
+	for point in c.panel_body.find_children("WorkPoint_*","Button",true,false):
+		if point.is_visible_in_tree() and not point.disabled:
+			point.pressed.emit()
+			break
+	check(c.handbook.page=="map" and c.handbook.tracked_place.begins_with("five_board_") and c.handbook.tracked_event=="D4-02","original plan still navigates straight to a work site")
 	stage("D1-02",{"sms":true,"parcel":true})
 	check(c.handbook.destination()=="five_aunt","parcel return still marks the actual aunt")
 	stage("D1-01",{"wifi_check":true,"data_pack":true,"repair_sms":true})

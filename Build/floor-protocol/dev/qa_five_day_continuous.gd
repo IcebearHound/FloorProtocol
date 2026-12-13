@@ -3454,10 +3454,9 @@ func select_phone_navigation_task(task_id: String) -> bool:
 			var tab=c.panel_body.find_child("WorkZone_"+id,true,false)
 			if not check(is_instance_valid(tab) and not tab.disabled,"live construction sheet has requested floor"): return false
 			tab.pressed.emit(); await step(2)
-	for label in c.panel_body.find_children("*","Label",true,false):
-		if label.text!=task.title: continue
-		for button in label.get_parent().find_children("*","Button",true,false):
-			if button.text=="在地图中追踪": track=button; break
+	for button in c.panel_body.find_children("*","Button",true,false):
+		if button.get_meta("task_id","")==task_id and button.text=="在地图中追踪":
+			track=button; break
 	if not check(is_instance_valid(track) and track.is_visible_in_tree() and not track.disabled,"actual task card exposes enabled tracking: "+task_id): return false
 	track.pressed.emit(); await step(3)
 	return check(c.handbook.page=="map" and c.handbook.destination()==target and c.handbook.tracked_event==str(c.public.five_day.event),"actual task card selects requested physical map target: "+task_id)
