@@ -17,8 +17,27 @@ func words(at: Vector2,value: String,px: int,color: Color):
 	draw_string_outline(FACE,start,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,5,Color("060b0de0"))
 	draw_string(FACE,start,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
+func aid_key(key: String,y: float,action: String,cost: bool=false):
+	var pressed=data.key==key
+	var ink=DONE if pressed else NOW
+	draw_rect(Rect2(0,y,295 if cost else 226,51),DARK)
+	var cap=Rect2(10,y+8,35,35)
+	if pressed: draw_rect(cap,ink)
+	else: draw_rect(cap,ink,false,1.5,true)
+	draw_string(FACE,Vector2(10,y+33),key,HORIZONTAL_ALIGNMENT_CENTER,35,20,DARK if pressed else ink)
+	draw_string(FACE,Vector2(59,y+32),action,HORIZONTAL_ALIGNMENT_LEFT,-1,19,ink if pressed else Color("edece3"))
+	if cost:
+		preload("res://scripts/item_icons.gd").draw(self,"parts",Rect2(217,y+8,35,35))
+		draw_string(FACE,Vector2(254,y+32),"×1",HORIZONTAL_ALIGNMENT_LEFT,-1,18,NOW)
+
 func _draw():
 	if data.is_empty(): return
+	if data.get("source","")=="assist":
+		aid_key("E",0,"正在拉扶" if data.key=="E" else "按住拉扶同伴")
+		if data.spacer:
+			var action="垫片撑住了" if data.seated and data.key=="Q" else "按住撑开" if data.seated else "按住塞入垫片"
+			aid_key("Q",57,action,not data.seated)
+		return
 	var phase=clampi(int(data.step),0,2)
 	var t=clampf(float(data.progress),0.,1.)
 	var color=WRONG if data.status=="wrong" else NOW

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Presentation only. Injury identity and dressing consumption remain host owned.
-const Motion=preload("res://scripts/actor_motion.gd")
+const Contact=preload("res://scripts/campaign/hatch_contact.gd")
+var contact
 const Identity=preload("res://scripts/campaign/five_day_care_identity.gd")
 var _world: WeakRef
 var w:
@@ -41,7 +42,8 @@ func setup(world):
 	_world=weakref(world)
 	grip=w.Assets.instantiate("hatch_grip"); w.root.add_child(grip)
 	fingers=preload("res://scripts/campaign/hatch_grasp.gd").new()
-	fingers.build(grip); fingers.hide()
+	fingers.build(grip)
+	for part in grip.get_children(): part.visible=part==fingers
 	grip.hide()
 	setup_arm(w.root)
 
@@ -63,8 +65,8 @@ func setup_arm(root: Node3D):
 	forearm.hide(); dressing.hide()
 func first_person_layers(local: bool):
 	local_layers=local
-	if is_instance_valid(grip):
-		for part in grip.get_children(): part.visible=local if part==fingers else not local
+	view_light.light_cull_mask=2 if local else 1
+	view_light.omni_range=.85 if local else 1.25
 	for object in [grip,forearm,dressing]:
 		if not is_instance_valid(object): continue
 		for mesh in object.find_children("*","MeshInstance3D",true,false):
@@ -81,17 +83,35 @@ func locomotion(p,normal: String) -> String:
 		if int(hold.get("actor",0))==p.peer_id: return "bandage_helper"
 	if hurt and normal=="idle" and not injury.get("treated",false): return "injured_guard"
 	return normal
-func arm_transform(p) -> Transform3D:
-	var rig=p.avatar.skeleton
-	if rig:
-		for i in rig.get_bone_count():
-			if Motion.tag(rig.get_bone_name(i))!="right_forearm": continue
-			var joint=rig.global_transform*rig.get_bone_global_pose(i)
-			var end=joint.origin+p.avatar.global_basis.orthonormalized()*Vector3(0,.10,.06)
-			for child in rig.get_bone_children(i):
-				if Motion.tag(rig.get_bone_name(child))=="right_hand": end=(rig.global_transform*rig.get_bone_global_pose(child)).origin; break
-			return Transform3D(Basis(Quaternion(Vector3.UP,(end-joint.origin).normalized())),joint.origin.lerp(end,.65))
-	return Transform3D(p.avatar.global_basis.orthonormalized(),p.global_position+Vector3(.25,.9,.2))
+func detach_contact():
+	if is_instance_valid(contact): contact.detach()
+	contact=null
+
+func peer_view(p,s: Dictionary,insertion: float,trapped: bool,treated: bool,progress: float):
+	release_bottle()
+	if not is_instance_valid(p.equipment) or not p.avatar.is_visible_in_tree() or p.hidden or p.traversing or p.captured or p.downed:
+		detach_contact()
+		return
+	if not is_instance_valid(contact) or contact.equipment!=p.equipment:
+		detach_contact()
+		contact=Contact.new()
+		contact.attach(p.equipment,self)
+		first_person_layers(false)
+		original_dressing()
+	var pin: Vector3=w.c.targets.five_final_pin.global_position
+	contact.update(pin,insertion,trapped,s.get("escape",{}),w.c.public.total_time)
+	if insertion>0. or trapped:
+		grip.visible=trapped
+		view_light.light_energy=.42
+		view_light.global_position=pin+Vector3(-.19,.47,.27)
+		view_light.show()
+		return
+	for part in ["Sleeve","Forearm","Hand"]: forearm.get_node(part).hide()
+	forearm.get_node("Wound").show()
+	forearm.visible=not treated
+	dressing.visible=treated or progress>0.
+	dressing.scale=Vector3(1,1 if treated else clampf(progress,.08,1),1)
+
 func build_patient_arm(p) -> bool:
 	if is_instance_valid(patient_arm):
 		patient_arm.hide()
@@ -400,80 +420,74 @@ func visuals():
 	if not is_instance_valid(grip): return
 	grip.hide(); forearm.hide(); dressing.hide(); view_light.hide()
 	if is_instance_valid(patient_arm): patient_arm.hide()
-	var f=w.c.public.get("five_day",{}); var injury=f.get("injury",{}); var p=w.c.game.players.get(int(injury.get("actor",0)))
-	if not is_instance_valid(p) or injury.is_empty(): release_bottle(); return
-	var trapped=f.get("event","")=="D5-06" and f.get("world",{}).get("hatch_struggle",{}).get("grabbed",false)
+	var f=w.c.public.get("five_day",{}); var injury=f.get("injury",{})
+	var s=f.get("world",{}).get("hatch_struggle",{})
+	var night=f.get("event","")=="D5-06"
+	var insertion=w.hatch_struggle.fraction("pin") if night and s.get("bar","")=="carried" else 0.
+	var p=w.c.game.players.get(int(s.holder if insertion>0. else injury.get("actor",0)))
+	var trapped=night and s.get("grabbed",false)
 	var bedside=f.get("event","")=="D5-07"
 	var treated: bool=injury.get("treated",false)
-	if p.local and not trapped and not bedside: release_bottle(); return
-	var local_view: bool=p.local and (not bedside or (p.get_viewport().get_camera_3d()==p.camera and not p.dev_third_person))
-	if p.local and not local_view and not p.avatar.is_visible_in_tree(): return
 	var progress=float(f.get("holds",{}).get("dress",{}).get("progress",0))/DRESS_SECONDS
 	if progress!=last_progress:
 		last_progress=progress; dress_stamp=Time.get_ticks_msec()/1000.0
+	if not is_instance_valid(p) or (p.local and not trapped and not bedside):
+		detach_contact(); release_bottle(); return
+	var local_view: bool=p.local and (not bedside or (p.get_viewport().get_camera_3d()==p.camera and not p.dev_third_person))
+	if not local_view:
+		peer_view(p,s,insertion,trapped,treated,progress)
+		return
+	detach_contact()
 	var pose: Transform3D
 	var resting:=false
 	var bottle: Node3D
-	if local_view:
-		if not local_layers: first_person_layers(true)
-		# Use the same sleeve, wrist and wound at the hatch and at the bedside.
-		if not is_instance_valid(p.equipment): return
-		if not is_instance_valid(patient_arm) or source_rig!=p.equipment.rig:
-			if not build_patient_arm(p): return
-		if meshes.is_empty(): return
-		if bedside:
-			if p.hidden or p.captured or p.downed or p.traversing: release_bottle(); return
-			if w.c.panel.visible or p.inventory.bag_open or p.monitor: release_bottle(); return
-			var phone=w.c.handbook.phone.camera_app
-			if is_instance_valid(phone) and phone.live: release_bottle(); return
-			# These unchanged props occupy the lower-right grip. Lower the
-			# protected arm out of that slot, rather than rendering a second
-			# presentation through the phone body or flashlight barrel.
-			if treated and p.arm_motion.overlay.visible:
-				var item=p.held_item.current
-				var model=p.held_light if item=="flashlight" else p.arm_motion.item_models.get(item)
-				if item in ["phone","flashlight","powerbank"] and is_instance_valid(model) and model.is_visible_in_tree(): release_bottle(); return
-			resting=f.get("world",{}).get("medical_care",{}).get("rotation",{}).get("active",false)
-			bottle=held_bottle(f,p) if treated else null
-			if not bottle: release_bottle()
-			pose=patient_arm_pose(p,progress,treated,resting,bottle)
-			view_light.light_energy=.33
-			view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29))
-		else:
-			var e=f.world.hatch_struggle.get("escape",{})
-			var phase=clampi(int(e.get("phase",0)),0,2)
-			var t=smoothstep(0.,1.,float(e.get("progress",0))/1.5)
-			var path=[Vector3(-.096,.104,-.022),Vector3(-.209,.116,-.024),Vector3(-.199,.203,-.006),Vector3(-.038,.155,.063)]
-			var reach: Vector3=path[phase].lerp(path[phase+1],t)+Vector3(-.055,.034,0)
-			reach.y+=sin(w.c.public.total_time*23.)*.004
-			pose=patient_arm_pose(p,0.,false,false,null,reach)
-			view_light.light_energy=.14
-			view_light.global_position=p.camera.to_global(Vector3(.04,.12,-.18))
-		view_light.show()
-		forearm.show(); forearm.global_transform=pose
-		for part in ["Sleeve","Forearm","Hand"]: forearm.get_node(part).hide()
-		forearm.get_node("Wound").visible=not treated
+	if not local_layers: first_person_layers(true)
+	# Use the same sleeve, wrist and wound at the hatch and at the bedside.
+	if not is_instance_valid(p.equipment): return
+	if not is_instance_valid(patient_arm) or source_rig!=p.equipment.rig:
+		if not build_patient_arm(p): return
+	if meshes.is_empty(): return
+	if bedside:
+		if p.hidden or p.captured or p.downed or p.traversing: release_bottle(); return
+		if w.c.panel.visible or p.inventory.bag_open or p.monitor: release_bottle(); return
+		var phone=w.c.handbook.phone.camera_app
+		if is_instance_valid(phone) and phone.live: release_bottle(); return
+		# These unchanged props occupy the lower-right grip. Lower the
+		# protected arm out of that slot, rather than rendering a second
+		# presentation through the phone body or flashlight barrel.
+		if treated and p.arm_motion.overlay.visible:
+			var item=p.held_item.current
+			var model=p.held_light if item=="flashlight" else p.arm_motion.item_models.get(item)
+			if item in ["phone","flashlight","powerbank"] and is_instance_valid(model) and model.is_visible_in_tree(): release_bottle(); return
+		resting=f.get("world",{}).get("medical_care",{}).get("rotation",{}).get("active",false)
+		bottle=held_bottle(f,p) if treated else null
+		if not bottle: release_bottle()
+		pose=patient_arm_pose(p,progress,treated,resting,bottle)
+		view_light.light_energy=.33
+		view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29))
 	else:
-		release_bottle()
-		if local_layers: first_person_layers(false)
-		pose=arm_transform(p)
-	if local_view and trapped:
+		var e=f.world.hatch_struggle.get("escape",{})
+		var reach=Contact.strain(e,w.c.public.total_time)+Vector3(-.055,.034,0)
+		pose=patient_arm_pose(p,0.,false,false,null,reach)
+		view_light.light_energy=.14
+		view_light.global_position=p.camera.to_global(Vector3(.04,.12,-.18))
+	view_light.show()
+	forearm.show(); forearm.global_transform=pose
+	for part in ["Sleeve","Forearm","Hand"]: forearm.get_node(part).hide()
+	forearm.get_node("Wound").visible=not treated
+	if trapped:
 		local_dressing(pose,"grip",0.,false)
 		# Fingers wrap around, rather than down the length of the forearm.
 		grip.show()
 		grip.global_transform=pose
 		fingers.anchor(w.hatch_struggle.fittings.split.global_position)
 		return
-	if local_view and bedside:
+	if bedside:
 		local_dressing(pose,"water" if bottle else "rest" if resting else "treat" if progress>0 and not treated else "guard",progress,treated)
 		return
-	original_dressing()
-	if trapped:
-		grip.show(); grip.global_transform=pose; grip.global_position+=pose.basis*Vector3(0,.015,0)
-	if treated or progress>0:
-		dressing.show(); dressing.global_transform=pose; dressing.scale=Vector3(1,1 if treated else clampf(progress,.08,1),1)
 
 func restore():
+	detach_contact()
 	release_bottle()
 	surface_root=null; grip=null; fingers=null; forearm=null; dressing=null; view_light=null
 	patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; local_pad=null; local_layers=false; skin_mark=null; original_mark=null; original_mark_material=null

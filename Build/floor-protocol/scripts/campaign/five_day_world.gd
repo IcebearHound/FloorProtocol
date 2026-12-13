@@ -422,6 +422,7 @@ func _interaction_hint(key: String) -> String:
 	if c.public.five_day.event in ["E-01","E-02"] and key=="five_hatch" and c.public.five_day.done.has("open"): return "[ E ] 沿梯道下行 · W / S 攀爬"
 	var pressure_hint=hatch_struggle.hint(key)
 	if not pressure_hint.is_empty() or key in hatch_struggle.edges: return pressure_hint
+	if key=="five_final_pin" and c.public.five_day.world.get("hatch_struggle",{}).get("grabbed",false): return ""
 	if c.public.five_day.event=="D5-07" and key=="five_medical_card" and medical_care.wants_card():
 		return "[ E ] 拿起图示卡   [ F ] 看图示"
 	var supplies_hint=medical_care.supplies.hint(key)

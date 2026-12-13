@@ -42,10 +42,13 @@ static func campaign(c,key: String) -> Dictionary:
 			data.tip+=" · 压力满时失败"
 			return data
 		if key=="five_final_pin":
-			var helping=Input.is_physical_key_pressed(KEY_E) or Input.is_physical_key_pressed(KEY_Q)
-			var data=hold("assist","协助伤者挣脱",4.5,int(escape.phase)*1.5+float(escape.progress),helping,"assist")
-			data.event="D5-06"; data.key="E / Q"; data.tip="E 拉扶    Q 垫开 · 材料 ×1" if not escape.tool_spent else "E 拉扶    Q 借力"
-			data.seconds=0
+			var rescue=w.hatch_struggle.escape
+			if not rescue.local_assist(): return {}
+			var spacer=rescue.has_spacer()
+			var button="Q" if spacer and Input.is_physical_key_pressed(KEY_Q) else "E" if Input.is_physical_key_pressed(KEY_E) else ""
+			var data=hold("assist","协助同伴挣脱",4.5,int(escape.phase)*1.5+float(escape.progress),not button.is_empty(),"assist")
+			data.event="D5-06"; data.key=button; data.spacer=spacer; data.seated=escape.tool_spent
+			data.tip=""; data.seconds=0
 			return data
 	# In the manual cage the physical gauge shows height. The ordinary
 	# traversal prompt owns direction, stops and the door release.
@@ -66,7 +69,9 @@ static func campaign(c,key: String) -> Dictionary:
 				data.title="踩住卸力" if not down else "压低盖板"
 				data.status_text="按住" if not down else "可以松手" if f.pressure<1 else "别松手"
 			else:
-				data.status_text="别松手" if down else "按住 E"
+				if down and not solo:
+					data.title="踩住踏片"; data.status_text="可以转头"
+				else: data.status_text="别松手" if down else "按住 E"
 		return data
 	var task=w.interaction.primary(key)
 	if task.is_empty() or task.get("mode","")!="hold" or str(f.event)=="D5-07" and str(task.id)=="rest": return {}

@@ -19,9 +19,18 @@ func patient_id() -> int:
 	for id in h.c.game.players:
 		if h.c.member_tokens.get(id,"!")==token: return int(id)
 	return 0
+func in_reach(id: int,patient: int,s: Dictionary) -> bool:
+	var hurt=h.c.game.players.get(patient)
+	var p=h.c.game.players.get(id)
+	return patient>0 and id!=patient and is_instance_valid(hurt) and is_instance_valid(p) and h.usable(id,"five_final_pin") and p.global_position.distance_to(hurt.global_position)<1.4 and not (s.bar=="carried" and int(s.holder)==id)
 func can_assist(id: int) -> bool:
-	var patient=patient_id(); var p=h.c.game.players.get(id)
-	return patient>0 and id!=patient and h.usable(id,"five_final_pin") and is_instance_valid(p) and p.global_position.distance_to(h.c.game.players[patient].global_position)<1.4 and not (h.state().bar=="carried" and int(h.state().holder)==id)
+	return in_reach(id,patient_id(),h.state())
+func local_assist() -> bool:
+	var f=h.c.public.five_day
+	return not h.holding_for_crew() and in_reach(h.c.game.local_player.peer_id,int(f.injury.get("actor",0)),f.world.hatch_struggle)
+func has_spacer() -> bool:
+	var world=h.c.public.five_day.world
+	return world.hatch_struggle.escape.tool_spent or int(world.get("reserve",{}).get("goods",{}).get("parts",0))>0
 func request(id: int,value: String):
 	if h.c.model.data.five_day.event!="D5-06" or not h.state().get("grabbed",false): return
 	var s=state(); var patient=patient_id()
@@ -86,8 +95,8 @@ func local_tick(delta: float):
 		elif e.mode=="direction":
 			for i in 3:
 				if Input.is_physical_key_pressed(CODES[i]): value=DIRECTIONS[i]; break
-	elif h.c.presentation_aim()=="five_final_pin":
-		if Input.is_physical_key_pressed(KEY_Q): value="tool"
+	elif h.local_edge.is_empty() and h.c.presentation_aim()=="five_final_pin" and local_assist():
+		if Input.is_physical_key_pressed(KEY_Q) and has_spacer(): value="tool"
 		elif Input.is_physical_key_pressed(KEY_E): value="shoulder"
 	if not value.is_empty(): h.c.request("five_hatch_escape",value,"")
 static func mode_instruction(hold_mode: bool,progress: float) -> String:
@@ -96,7 +105,9 @@ static func mode_instruction(hold_mode: bool,progress: float) -> String:
 func hint() -> String:
 	var f=h.c.public.five_day; var s=f.world.get("hatch_struggle",{}); var e=s.get("escape",{})
 	if f.event!="D5-06" or not s.get("grabbed",false) or e.is_empty(): return ""
-	if h.c.game.multiplayer.get_unique_id()!=int(f.injury.get("actor",0)): return "[ 按住 E ] 拉住伤者肩侧 · [ 按住 Q ] 用垫片撑开抓握\n其余同伴继续压板，伤者自己完成方向挣脱。"
+	if h.c.game.multiplayer.get_unique_id()!=int(f.injury.get("actor",0)):
+		if not local_assist(): return ""
+		return "[ 按住 E ] 拉住同伴"+(" · [ 按住 Q ] 撑开抓握" if has_spacer() else "")
 	var hold_mode=e.mode=="hold"
 	var action="[ 连续按住 E ] 借力抽回手臂" if hold_mode else "[ 按住方向键 %s ] %s"%[["←","↑","→"][mini(2,int(e.phase))],["向左侧移肩","向上抬起前臂","向右抽回手臂"][mini(2,int(e.phase))]]
 	return "%s · 第%d / 3段  %d%%\n%s"%[action,mini(3,int(e.phase)+1),roundi(float(e.progress)/1.5*100),mode_instruction(hold_mode,float(e.progress))]

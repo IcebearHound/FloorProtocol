@@ -5,6 +5,7 @@ var player
 var rig: Skeleton3D
 var bone=-1
 var bone_offset=Transform3D.IDENTITY
+var chest_pose=Transform3D.IDENTITY
 func _ready():
 	var model=load(ASSET).instantiate(); add_child(model)
 	model.rotation.y=PI # Shoulder straps face the wearer's torso.
@@ -21,7 +22,9 @@ func _process(_delta: float):
 	for mesh in find_children("*","MeshInstance3D",true,false):
 		preload("res://scripts/render_layers.gd").set_mask(mesh,4 if player.local else 1)
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if player.local else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	sync_pose()
+	# The temporary modifiers are already undone outside skeleton_updated.
+	# Follow movement between skin updates without re-reading the base pose.
+	if visible: global_transform=rig.global_transform*chest_pose
 func bind_rig(next: Skeleton3D):
 	if is_instance_valid(rig) and rig.skeleton_updated.is_connected(sync_pose): rig.skeleton_updated.disconnect(sync_pose)
 	rig=next; bone=-1
@@ -39,11 +42,15 @@ func bind_rig(next: Skeleton3D):
 		in_model=cursor.transform*in_model; cursor=cursor.get_parent() as Node3D
 	var rest_rig: Transform3D=model.get_meta("equipment_rest_transform",model.transform)*in_model
 	var rest=rest_rig*rig.get_bone_global_rest(bone)
-	var desired=Transform3D(Basis.IDENTITY,Vector3(0,1.22,-.22))
+	# The GLTF centre includes 24 cm of empty space inside the shoulder
+	# loops. Put its flat rear face on the back, not a second bag-depth away.
+	var desired=Transform3D(Basis.IDENTITY,rest.origin+Vector3(0,-.045,-.11))
 	bone_offset=rest.affine_inverse()*desired
 	rig.skeleton_updated.connect(sync_pose)
 	sync_pose()
 func sync_pose():
-	if is_inside_tree() and is_instance_valid(rig) and rig.is_inside_tree() and bone>=0: global_transform=rig.global_transform*rig.get_bone_global_pose(bone)*bone_offset
+	if is_inside_tree() and is_instance_valid(rig) and rig.is_inside_tree() and bone>=0:
+		chest_pose=rig.get_bone_global_pose(bone)*bone_offset
+		global_transform=rig.global_transform*chest_pose
 func _exit_tree():
 	if is_instance_valid(rig) and rig.skeleton_updated.is_connected(sync_pose): rig.skeleton_updated.disconnect(sync_pose)

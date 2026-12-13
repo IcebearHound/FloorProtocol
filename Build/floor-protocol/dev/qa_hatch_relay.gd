@@ -9,6 +9,8 @@ var side=""
 var port=0
 var start=Time.get_ticks_msec()
 var finished=false
+var images=[]
+var rescue="--test-assist" in OS.get_cmdline_user_args()
 
 # The native loop stays enabled on both peers. Feed each key only once;
 # the shared D5 route normally dispatches directly into a suspended Game.
@@ -21,6 +23,11 @@ func wants_after(_event: String) -> bool: return false
 
 func capture_endpoint(tag: String="endpoint"):
 	await shot(tag)
+	if tag=="hatch-pin":
+		var arm=c.five_day.wound_visuals
+		check(arm.local_layers and not is_instance_valid(arm.contact) and arm.fingers.is_visible_in_tree(),"operator keeps the original first-person hand")
+		check(c.interaction_indicator.escape_cue.is_visible_in_tree() and not c.objective_hud.visible,"only operator receives the directional cue")
+		if rescue: await wait_for(func():return marked("helped"),"deliberate assist before operator starts pulling",14.)
 
 func wait_for(condition: Callable,label: String,seconds: float=120.) -> bool:
 	var deadline=Time.get_ticks_msec()+int(seconds*1000)
@@ -40,7 +47,10 @@ func marked(name: String) -> bool:
 func shot(tag: String):
 	if DisplayServer.get_name()=="headless": return
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_png(dir.path_join(side+"-"+tag+".png"))
+	# Do not block simulation / input heartbeats on a PNG encoder.
+	var pixels=root.get_texture().get_image()
+	var path=dir.path_join(side+"-"+tag+".png")
+	images.append(WorkerThreadPool.add_task(func(): pixels.save_png(path)))
 
 func run():
 	native_route_scheduler=true
@@ -72,6 +82,7 @@ func finish():
 	print("RELAY_END side=",side," checks=",checks," failures=",failures.size()," elapsed_ms=",Time.get_ticks_msec()-start)
 	if game.phase!="menu": game.return_menu()
 	await game.campaign_loading.drain_requests()
+	for task in images: WorkerThreadPool.wait_for_task_completion(task)
 	for i in 3: await process_frame
 	game.request_quit()
 
@@ -185,6 +196,9 @@ func owner_route():
 	var identity=c.member_tokens[peer]
 	var epoch=c.session_clock_epoch
 	await at_hatch("loaded")
+	if rescue:
+		if await wait_for(func():return confirm_pressure(peer),"first pedal before assistance",16.): await operate()
+		return
 	if not await wait_for(func():return c.public.five_day.pressure>=72.,"exposed team comes under pressure",90.): return
 	await shot("pressure")
 	if not await wait_for(func():return c.failure,"pressure opens hatch",90.): return
@@ -215,15 +229,28 @@ func owner_route():
 	await shot("recovered")
 	check(c.hatch_meter.pads==1,"reconnected pedal credited on both screens")
 	if not await wait_for(func():return marked("joined"),"guest saw restored room"): return
-	# Keep the reconnected guest on the pedal while the host performs the
-	# normal bar, pin, three-direction escape and latch route from this pose.
+	await operate()
+
+func trace_pads():
+	var h=c.five_day.hatch_struggle
+	var last=-1
+	while not finished and c.public.get("five_day",{}).get("event")=="D5-06":
+		var s=c.public.five_day.world.hatch_struggle
+		var n=s.get("pressed_pads",0)
+		if last!=n:
+			print("RELAY_FOOT ",Time.get_ticks_msec()-start," ms phase=",s.get("escape",{}).get("phase",-1)," mask=",n," ",h.pressers.size() if host else h.local_edge)
+			last=n
+		await physics_frame
+
+func operate():
 	p=game.local_player
 	game.pointer.engaged=true
+	trace_pads()
 	var stock=int(c.public.five_day.world.reserve.goods.parts)
 	await fifth_day_refuge_route()
 	if not check(c.public.five_day.event=="D5-07" and not c.failure,"two connections reach medical care"): return
 	await step(6)
-	check(int(c.public.five_day.world.reserve.goods.parts)==stock-1,"only one pin consumed across the live retry")
+	check(int(c.public.five_day.world.reserve.goods.parts)==stock-1-int(rescue and stock>1),"one pin and only the requested spacer consumed")
 	check(not c.hatch_meter.is_visible_in_tree(),"no pressure gauge in medical care")
 	write("done")
 	await wait_for(func():return game.roster.size()==1,"client leaves cleanly",30.)
@@ -235,6 +262,10 @@ func guest_route():
 	if not await wait_for(ready,"guest reaches D5-06 through lobby",180.): return
 	var epoch=c.session_clock_epoch
 	await at_hatch("loaded")
+	if rescue:
+		if not await press_pedal("assist"): return
+		if await wait_for(func():return c.public.five_day.world.hatch_struggle.get("grabbed",false),"guest sees trapped host"): await help_at_pin()
+		return
 	if not await wait_for(func():return c.failure and c.modal_key=="failure","shared hatch failure",90.): return
 	await failure_roles()
 	await enter()
@@ -253,12 +284,14 @@ func guest_route():
 	if not await press_pedal("joined"): return
 	write("joined")
 	if not await wait_for(func():return c.public.five_day.world.hatch_struggle.get("grabbed",false),"guest sees trapped host"): return
-	await shot("holding")
-	check(c.hatch_meter.pads==1 and c.hatch_meter.is_visible_in_tree() and c.public.five_day.injury.actor==1,"guest keeps live pedal while host struggles")
+	await observe_struggle()
 	if not await wait_for(func():return c.public.five_day.event=="D5-07","guest sees the latch and medical transition"): return
 	e_key(false)
 	await step(6)
 	check(not c.hatch_meter.is_visible_in_tree() and not c.failure,"guest no longer sees a hatch prompt in medical care")
+	var wound=c.five_day.wound_visuals
+	check(not wound.grip.visible and wound.forearm.is_visible_in_tree() and not wound.contact.at_cover(),"bite follows the free arm into care")
+	check(c.five_day.hatch_struggle.local_edge.is_empty(),"turning back and letting go ends the hold")
 	check(c.aim()!="bath_door" and "开关门" not in c.prompt.text,"the locked door behind the guest cannot capture the released pedal")
 	await shot("care")
 	for i in 10:
@@ -268,3 +301,75 @@ func guest_route():
 	check(c.Reach.accessible(game.local_player,c.targets.bath_door) and c.aim()!="bath_door" and "开关门" not in c.prompt.text,"a direct glance at the bolted door offers no action")
 	await shot("bolted")
 	await wait_for(func():return marked("done"),"both peers reached care")
+
+func observe_struggle():
+	var me=game.local_player
+	var victim=game.players[1]
+	var view=c.five_day.wound_visuals
+	trace_pads()
+	var h=c.five_day.hatch_struggle
+	if not await wait_for(func():return is_instance_valid(view.contact) and view.grip.is_visible_in_tree(),"contact appears on guest",3.): return
+	await shot("holding")
+	check(c.hatch_meter.pads==1 and c.hatch_meter.is_visible_in_tree() and c.public.five_day.injury.actor==1,"guest keeps live pedal while host struggles")
+	check(c.hatch_meter.patient==victim.name_tag and not c.milestone_receipt.visible,"no success tick for being grabbed")
+	check(not view.local_layers and view.fingers.is_visible_in_tree() and not c.interaction_indicator.escape_cue.is_visible_in_tree(),"observer sees the hand but not the operator's keys")
+	var start=me.yaw
+	var points=[]
+	for phase in 3:
+		if not await wait_for(func():return c.hatch_meter.struggle>=phase+.4,"observer sees pull "+str(phase),6.): return
+		for i in 5:
+			look(me,view.grip)
+			await physics_frame
+		await shot(["pull","lift","free"][phase])
+		var tip=view.fingers.limb.to_global(Vector3(.1,0,0))
+		points.append(view.grip.global_position)
+		var bag=victim.get_node("CarriedBackpack")
+		check(bag.global_position.distance_to(view.grip.global_position)<.98 and bag.global_basis.y.y<.7,"backpack follows the bent chest, not the standing animation")
+		check(tip.distance_to(h.fittings.split.global_position)<.002 and victim.equipment.current_item=="","skin anchored at the split, no floating duplicate rod")
+		check(c.hatch_meter.pads==1 and h.planted() and c.aim()=="five_pressure_0" and not h.escape.local_assist(),"turning does not let the foot up or redirect E into an assist")
+		check("踩住别松" in c.objective.text and c.interaction_indicator.current.get("source","")=="pressure","only the pressure role is offered")
+	check(absf(wrapf(start-me.yaw,-PI,PI))>.16 and points[1].y>points[0].y+.02 and points[1].distance_to(points[2])>.04,"guest actually turned to see the wrist lift and pull free")
+	if not await wait_for(func():return c.public.five_day.done.has("release") and c.hatch_meter.patient.is_empty(),"injury strip retires on release",6.): return
+	await create_timer(.55).timeout
+	await shot("released")
+	check(not view.grip.visible and not view.contact.at_cover() and not c.public.five_day.injury.assisted,"no phantom assist or trapped pose")
+	for i in 5:
+		look(me,c.targets.five_pressure_0)
+		await physics_frame
+
+func help_at_pin():
+	var me=game.local_player
+	var h=c.five_day.hatch_struggle
+	var cost=int(c.public.five_day.world.reserve.goods.parts)
+	for i in 6:
+		look(me,c.targets.five_final_pin)
+		await physics_frame
+	if not check(h.planted() and c.aim()=="five_pressure_0","still holding before deliberately letting go"): return
+	e_key(false)
+	if not await wait_for(func():return c.hatch_meter.pads==0 and c.aim()=="five_final_pin","release transfers aim and unloads the pedal",4.): return
+	if not check(h.escape.local_assist() and h.escape.has_spacer()==(cost>0),"first aid options follow remaining material"): return
+	await shot("aid")
+	var cue=c.interaction_indicator
+	check(cue.card_layout=="assist" and cue.current.get("spacer")==(cost>0) and not cue.current.get("seated",false),"spacer requires an actual part after pinning")
+	check(cue.get_global_rect().end.x<me.camera.unproject_position(c.five_day.wound_visuals.grip.global_position).x,"both help options leave the trapped wrist visible")
+	e_key(true)
+	if not await wait_for(func():return c.public.five_day.world.hatch_struggle.escape.assisted,"server credits shoulder support",4.): return
+	e_key(false)
+	check(int(c.public.five_day.world.reserve.goods.parts)==cost,"shoulder support consumes no supplies")
+	key(KEY_Q,true)
+	if cost>0:
+		if not await wait_for(func():return c.public.five_day.world.hatch_struggle.escape.tool_spent,"server seats a spacer",4.): return
+		await create_timer(.42).timeout
+		await shot("spacer")
+		check(cue.current.get("key","")=="Q" and cue.current.seated,"installed spacer no longer asks for material")
+		check(h.escape.has_spacer() and int(c.public.five_day.world.reserve.goods.parts)==cost-1,"one spacer for the whole hold")
+	else:
+		await create_timer(.42).timeout
+		check(cue.current.get("key","")!="Q" and not c.public.five_day.world.hatch_struggle.escape.tool_spent and "Q" not in h.escape.hint(),"no false Q prompt or action without parts")
+	key(KEY_Q,false)
+	if not await press_pedal("resume"): return
+	write("helped")
+	if not await wait_for(func():return c.public.five_day.event=="D5-07","assisted group reaches care"): return
+	e_key(false)
+	check(c.public.five_day.injury.assisted and c.public.five_day.injury.used.has("撑握垫片")==(cost>0),"medical handoff remembers support and the spent spacer")
+	await wait_for(func():return marked("done"),"operator also arrived")

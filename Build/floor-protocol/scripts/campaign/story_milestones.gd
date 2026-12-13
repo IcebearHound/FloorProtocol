@@ -61,7 +61,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 		if not gains.is_empty(): text+="\n"+" · ".join(gains.slice(0,3))
 	# Taking a seat, lifting the box and looking up at the runners already
 	# have immediate physical feedback. The inventory shows the exact count.
-	if committed and (previous.event in ["D3-04","D5-02","D5-03"] or (previous.event=="D3-03" and (snapshot.event!="D3-03" or snapshot.done.has("pack") or not snapshot.done.has("share")))):
+	if committed and (previous.event in ["D3-04","D5-02","D5-03","D5-06"] or (previous.event=="D3-03" and (snapshot.event!="D3-03" or snapshot.done.has("pack") or not snapshot.done.has("share")))):
 		text=""; remaining=0.
 	observe_wallet(wallet,rebaseline_wallet)
 	previous=snapshot

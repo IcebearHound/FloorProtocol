@@ -12,6 +12,7 @@ var rig: Skeleton3D
 var chains={}
 var items={}
 var current_item=""
+var hatch_contact: SkeletonModifier3D
 var carrying=false
 var hand_error=0.0
 var palms={}
@@ -418,15 +419,19 @@ func reach_with_clavicle(chain: Dictionary,target: Vector3):
 	var angle=clampf(lever.angle_to(goal)-acos(clampf(cosine,-1.0,1.0)),0.0,.65)
 	orient(clavicle,Basis(axis.normalized(),angle)*pivot.basis.orthonormalized())
 
-func solve(side: String,target: Vector3):
-	if not chains.has(side): return
-	var c=chains[side]; var shoulder=world_pose(c.arm).origin; var elbow=world_pose(c.forearm).origin; var hand=world_pose(c.hand).origin
+func bend(start: int,middle: int,end: int,target: Vector3,pole: Vector3):
+	var shoulder=world_pose(start).origin; var elbow=world_pose(middle).origin; var hand=world_pose(end).origin
 	var a=shoulder.distance_to(elbow); var b=elbow.distance_to(hand)
 	var vector=target-shoulder; var direction=vector.normalized(); var distance=clampf(vector.length(),absf(a-b)+.002,a+b-.002)
 	var along=(a*a-b*b+distance*distance)/(2*distance); var height=sqrt(maxf(0,a*a-along*along))
-	var side_sign=signf(actor.to_local(shoulder).x)
-	var pole=actor.global_basis*Vector3(side_sign*.65,-1,-.18); pole=(pole-direction*pole.dot(direction)).normalized()
-	swing(c.arm,c.forearm,shoulder+direction*along+pole*height); swing(c.forearm,c.hand,target)
+	pole=pole.slide(direction).normalized()
+	swing(start,middle,shoulder+direction*along+pole*height); swing(middle,end,target)
+
+func solve(side: String,target: Vector3):
+	if not chains.has(side): return
+	var c=chains[side]
+	var side_sign=signf(actor.to_local(world_pose(c.arm).origin).x)
+	bend(c.arm,c.forearm,c.hand,target,actor.global_basis*Vector3(side_sign*.65,-1,-.18))
 	# Retain source wrist roll and align it with the forearm, avoiding a fold.
 	var hand_basis=world_pose(c.hand).basis.orthonormalized()
 	var palm=-1
@@ -442,7 +447,7 @@ func solve(side: String,target: Vector3):
 
 func _process_modification():
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
-	if actor.get_meta("sleep_pose",false) or (is_instance_valid(player.game.campaign) and player.game.campaign.active and (player.game.campaign.five_day.pizza.seated(player.peer_id) or not player.game.campaign.five_day.camp.operating(player.peer_id).is_empty())):
+	if (is_instance_valid(hatch_contact) and hatch_contact.at_cover()) or actor.get_meta("sleep_pose",false) or (is_instance_valid(player.game.campaign) and player.game.campaign.active and (player.game.campaign.five_day.pizza.seated(player.peer_id) or not player.game.campaign.five_day.camp.operating(player.peer_id).is_empty())):
 		current_item=""; carrying=false; sync_items(); return
 	if is_instance_valid(player.game.campaign) and player.game.campaign.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(player.game.campaign.public,player.peer_id):
 		current_item="window_boards"; carrying=false; hand_error=0.0

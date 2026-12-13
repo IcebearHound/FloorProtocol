@@ -17,6 +17,8 @@ var pad_accent=YELLOW
 var accent=YELLOW
 var lesson=false
 var previous=[]
+var patient=""
+var struggle=0.
 
 func _init():
 	name="HatchMeter"
@@ -30,9 +32,19 @@ func show_load(c):
 	var pending=h.waiting.size() if c.game.authority else int(c.public.get("hatch_waiting",0))
 	stop=s.get("stop",false)
 	var can_unload=stop and f.pressure>=12.
+	var peer=int(f.injury.get("actor",0))
+	var caught=s.get("grabbed",false) and peer!=c.game.local_player.peer_id
+	var actor=c.game.players.get(peer)
+	var who=str(actor.name_tag) if is_instance_valid(actor) else "同伴"
+	var escape=s.get("escape",{})
+	var effort=int(escape.get("phase",0))+float(escape.get("progress",0))/1.5
 	var reading=[ceili(f.pressure),ceili(f.grace),int(s.get("pressed_pads",0)),h.required(),
-		pending,stop,can_unload,f.done.has("pin"),c.public.evidence.has("line_brake")]
+		pending,stop,can_unload,f.done.has("pin"),c.public.evidence.has("line_brake"),who if caught else "",roundi(effort*100) if caught else 0]
 	if previous==reading: return
+	if reading[9]!=patient:
+		patient=reading[9]
+		custom_minimum_size.y=76 if patient.is_empty() else 118
+	struggle=reading[10]*.01
 	previous=reading
 	load_percent=reading[0]; pads=reading[2]; need=reading[3]
 	count=0
@@ -62,6 +74,7 @@ func show_load(c):
 		pad_caption="可回踩卸力" if can_unload else "已松脚"
 		if can_unload: pad_accent=YELLOW
 	accessibility_name="%s，压力 %d%%，%s，%s"%[title,load_percent,state,pad_caption]
+	if caught: accessibility_name+="，%s 被抓住，挣脱 %d%%"%[patient,roundi(struggle*100./3.)]
 	queue_redraw()
 
 func show_lesson(c):
@@ -95,6 +108,7 @@ func _draw():
 		draw_string(Ink.BODY,Vector2(301,39),state,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Ink.INK)
 		return
 	if previous.is_empty(): return
+	if not patient.is_empty(): draw_grasp()
 	draw_line(Vector2(0,1),Vector2(size.x,1),Color(Ink.INK,.17))
 	var mid=Vector2(36,44)
 	var start=PI*.78
@@ -117,3 +131,23 @@ func _draw():
 		shoe(Vector2(x+36*i,14),MINT if down else pad_accent,down)
 	var tint=MINT if count>0 and count+int(stop)>=need else Ink.INK
 	draw_string(Ink.BODY,Vector2(x-3,66),pad_caption,HORIZONTAL_ALIGNMENT_CENTER,105,16,tint)
+
+func draw_grasp():
+	# A claw over the victim's name, then one notch for each pull. Do not
+	# give the observer a second set of directional key prompts.
+	draw_rect(Rect2(0,82,size.x,35),Color(Ink.RED,.11))
+	for i in 3:
+		var base=Vector2(8+i*6,105-i*2)
+		draw_polyline(PackedVector2Array([base+Vector2(2,5),base,base+Vector2(6,-11)]),Ink.RED,2.6,true)
+	var width=size.x-234.
+	var label=patient
+	while label.length()>1 and Ink.BODY.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x>width:
+		label=label.left(-1)
+	if label!=patient: label+="…"
+	draw_string(Ink.BODY,Vector2(38,105),label,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Ink.INK)
+	draw_string(Ink.BODY,Vector2(size.x-174,105),"被抓住",HORIZONTAL_ALIGNMENT_LEFT,-1,16,Ink.RED)
+	for i in 3:
+		var bar=Rect2(size.x-105+i*33,96,29,7)
+		draw_rect(bar,Color(Ink.INK,.2))
+		bar.size.x*=clampf(struggle-i,0.,1.)
+		draw_rect(bar,MINT if struggle>=i+1 else Ink.WARM)

@@ -121,10 +121,17 @@ func clinic_door(data: Dictionary) -> bool:
 	return data.get("event","")=="D3-02" and data.get("id","")=="door"
 
 func layout_card(data: Dictionary):
-	var escape=data.get("kind","")=="qte" and data.get("source","")=="escape"
+	var assist=data.get("source","")=="assist"
+	var escape=assist or (data.get("kind","")=="qte" and data.get("source","")=="escape")
 	if escape_cue.visible!=escape:
 		escape_cue.visible=escape; inset.visible=not escape
 		shell.shadow_size=0 if escape else 6
+	if assist:
+		if card_layout!="assist":
+			card_layout="assist"; shell.bg_color=Color.TRANSPARENT
+			set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+			offset_left=36; offset_right=362; offset_top=-53; offset_bottom=62
+		return
 	if escape:
 		if card_layout!="escape":
 			card_layout="escape"; shell.bg_color=Color.TRANSPARENT
@@ -168,7 +175,7 @@ func layout_card(data: Dictionary):
 			offset_top=-90 if beside_care else -393; offset_bottom=10 if beside_care else -293
 func render(data: Dictionary):
 	layout_card(data)
-	if card_layout=="escape":
+	if card_layout in ["escape","assist"]:
 		escape_cue.sync(data); skill_circle.reset(); show()
 		return
 	var push=data.get("kind","")=="push_route"

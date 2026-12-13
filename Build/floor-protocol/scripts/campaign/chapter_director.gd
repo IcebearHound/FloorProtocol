@@ -1654,6 +1654,7 @@ func query_aim() -> String:
 	if not is_instance_valid(game.local_player): return ""
 	var p=game.local_player; var camera=p.camera
 	if five_day.enabled():
+		if public.five_day.event=="D5-06" and five_day.hatch_struggle.planted(): return five_day.hatch_struggle.local_edge
 		if public.five_day.event=="D2-03" and five_day.fuel.grip_target(p): return "five_fuel_cart"
 		if public.five_day.event=="D3-04":
 			var station=five_day.camp.grip_target(p)

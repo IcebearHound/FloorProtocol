@@ -8,6 +8,7 @@ var c
 var at=Vector3.ZERO
 var pressers={}
 var local_edge=""
+var planted_at=Vector3.ZERO
 var pulse=0.0
 var last_knock=-1
 var peers=[]
@@ -101,11 +102,16 @@ func goal() -> String:
 	var s=f.world.get("hatch_struggle",{})
 	var team=participants().size()>1
 	var peer=c.game.local_player.peer_id
+	if s.get("grabbed",false):
+		if int(f.injury.get("actor",0))==peer: return "抽回手臂"
+		if holding_for_crew() and needed(s,required()+1)>0: return "踩住别松，等同伴挣脱"
+		if needed(s,required())>0: return "踩住黄踏片，稳住盖板"
+		return "松开踏片，去拉同伴" if holding_for_crew() else "靠近销座，拉住同伴"
 	if not f.done.has("press") or not team and not s.get("stop",false):
 		if not team: return "踩住黄踏片"
 		return "各压一块黄踏片  ·  %d 人"%required() if required()>1 else "一人踩住黄踏片"
 	if team:
-		if holding_for_crew(): return "压住别松，让同伴操作"
+		if holding_for_crew(): return "踩稳，等同伴落锁" if s.get("released",false) else "压住别松，让同伴操作"
 		if needed(s,required())>0 and int(f.injury.get("actor",0))!=peer and int(s.get("holder",0))!=peer:
 			return "还差 %d 人压住亮着的踏片"%needed(s,required())
 	if not f.done.has("bar"): return "拔出箱边的红把横杆"
@@ -257,12 +263,23 @@ func input(event: InputEvent) -> bool:
 	var key=c.aim()
 	if key not in edges: return false
 	if pad_taken(key): return true
+	planted_at=c.game.local_player.global_position
 	local_edge=key; pulse=0; c.request("five_hatch_pressure",local_edge,""); return true
+# A planted foot does not lift when the player turns to look at the
+# operator. Moving off the switch still cancels, as does loss of reach.
+func planted() -> bool:
+	if not holding_for_crew() or c.game.ui_block or not c.game.pointer.gameplay(): return false
+	var p=c.game.local_player
+	return planted_at.distance_to(p.global_position)<.28 and usable(p.peer_id,local_edge)
+
 func local_tick(delta: float):
 	escape.local_tick(delta)
 	if c.public.five_day.event!="D5-06": local_edge=""; return
 	if local_edge.is_empty(): return
-	if not Input.is_physical_key_pressed(KEY_E) or not c.game.pointer.gameplay() or c.game.ui_block or c.presentation_aim()!=local_edge: local_edge=""; return
+	if participants().size()>1:
+		if not planted(): local_edge=""; return
+	elif not Input.is_physical_key_pressed(KEY_E) or not c.game.pointer.gameplay() or c.game.ui_block or c.presentation_aim()!=local_edge:
+		local_edge=""; return
 	pulse-=delta
 	if pulse<=0: pulse=.1; c.request("five_hatch_pressure",local_edge,"")
 func refresh_crew():
