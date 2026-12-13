@@ -1,6 +1,5 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
-const Library=preload("res://scripts/asset_library.gd")
 ## Existing house access and sewer branch; separate physical gates own their state.
 const CABINET="cabinet_housea_tools"
 const SHAFT="A02_Bathroom"
@@ -14,7 +13,7 @@ var c
 var props: Node3D
 var gates={}
 var gate_labels={}
-var indicator: Label3D
+var fittings: Node3D
 var archive: Node3D
 var cover: Node3D
 var lock_anchors=[]
@@ -42,18 +41,17 @@ func setup_base(world):
 	preload("res://scripts/campaign/cabinet_policy.gd").apply(cabinet)
 	cabinet.set_meta("selected_drawer",0)
 	c.wardrobe.cabinets.invalidate()
-	archive=w.Assets.instantiate("blue_folder"); props.add_child(archive); archive.global_transform=cabinet.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,.19,-.23))
+	archive=w.Assets.instantiate("blue_folder"); props.add_child(archive)
+	archive.global_transform=cabinet.global_transform*Transform3D(Basis(Vector3.RIGHT,-PI/2),Vector3(.021,.214,-.025))
 	archive.reparent(cabinet.drawers[0].node,true)
-	var paper=preload("res://scripts/asset_library.gd").new().instantiate("office/paper_single_sheet"); archive.add_child(paper)
-	var bounds=preload("res://scripts/asset_library.gd").new().bounds(paper)
-	var factor=.3/maxf(bounds.size.x,bounds.size.z); paper.scale=Vector3.ONE*factor; paper.position=-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*factor
 	var entry=c.map.get_node("Entrances/"+SHAFT); cover=c.map.get_node(entry.get_meta("cover_path"))
 	original_access_layer=c.targets["access_"+SHAFT+"_down"].collision_layer
 	var at=entry.get_meta("shaft_center")
 	w.anchor("five_hatch","一楼卫生间 · 原木活地板门",at+Vector3(-.30,.15,.32),entry.get_meta("surface_position"))
-	w.anchor("five_bypass_indicator","地铁方向 · 机械失电指示",Space.point(c,"A02",Vector3(-10.9,1.35,-29.2)),Space.point(c,"A02",Vector3(-11.7,.57,-29.2)),"bypass_indicator")
-	indicator=label("",Space.point(c,"A02",Vector3(-10.92,1.7,-29.2)),.0025); indicator.rotation.y=-PI/2
+	w.anchor("five_bypass_indicator","地铁闸指示窗",Space.point(c,"A02",Vector3(-10.97,1.82,-29.2)),Space.point(c,"A02",Vector3(-11.7,.57,-29.2)))
 	setup_hatch_fittings(entry)
+	fittings=preload("res://scripts/campaign/survey_fittings.gd").new()
+	props.add_child(fittings); fittings.build(self,cabinet)
 	close_east_bank_seams()
 	for key in GATES: build_gate(key,(-34.0 if key=="metro" else -20.0) if Space.active(c) else float(GATES[key]))
 
@@ -97,7 +95,6 @@ func setup_hatch_fittings(entry: Node3D):
 	# The authored close clip ends at zero rotation. Use that rest frame
 	# even if the hinge is currently animated or a warm scene is reused.
 	var closed_frame: Transform3D=cover.get_parent().global_transform*Transform3D(Basis.from_scale(cover.scale),cover.position)
-	var library=Library.new()
 	for i in 3:
 		var point=at+Vector3([-.43,-.43,.35][i],.08,[-.37,.37,0.0][i])
 		var key="five_hatch_lock_"+str(i); lock_anchors.append(key)
@@ -105,9 +102,9 @@ func setup_hatch_fittings(entry: Node3D):
 		var fitting=w.Assets.instantiate("hatch_lock_corroded" if i==2 else "hatch_lock")
 		fitting.name="HatchFitting"+str(i)
 		var on_leaf: Vector3=closed_frame.affine_inverse()*c.map.to_global(point)
-		on_leaf.y=leaf_top-library.bounds(fitting).position.y
+		on_leaf.y=leaf_top+.007
 		cover.add_child(fitting)
-		fitting.position=on_leaf
+		fitting.transform=Transform3D(Basis(Vector3.RIGHT,-PI/2),on_leaf)
 		lock_fittings.append(fitting)
 
 func setup_tail_steps() -> Array:
@@ -162,7 +159,6 @@ func initialize():
 		f.world.underground["notice_sent"]=true
 		var message="你们那房子底下有条检修道，能通地铁。旧图纸还在一楼车库工具柜，下层找找。先核对路线，等正式撤离消息。"
 		c.model.record_activity("社区值守 · 最后确认消息",message,0)
-		for id in c.game.players: c.send_message(int(id),message)
 
 func state() -> Dictionary: return c.model.data.five_day.world.get("underground",{})
 
@@ -175,6 +171,7 @@ func restore():
 	lift.restore()
 	well.restore()
 	if is_instance_valid(archive): archive.queue_free()
+	fittings=null
 	for fitting in lock_fittings:
 		if is_instance_valid(fitting): fitting.queue_free()
 	lock_fittings.clear()
@@ -186,32 +183,77 @@ func restore():
 		if is_instance_valid(access): access.collision_layer=original_access_layer
 	props=null; gates={}; gate_labels={}; archive=null; cover=null; lock_anchors=[]; focus_sessions={}; page_open=false
 
-func cabinet_panel(key: String):
-	if key!=CABINET: return
-	c.paragraph("下层放着旧检修资料。")
-	if c.public.five_day.event=="D5-02" and not c.public.five_day.done.has("folder"):
-		c.option("取出旧检修图纸","five_act","D5-02/folder","blue_folder")
-	if c.public.five_day.items.get("blueprint",false): c.option("展开检修图纸","five_archive","open","")
+func drawer_ready() -> bool:
+	var cabinet=c.wardrobe.cabinets.rig(CABINET)
+	if not is_instance_valid(cabinet) or cabinet.opening<.9: return false
+	for leaf in cabinet.leaves:
+		if absf(leaf.node.rotation.y)<1.35: return false
+	return true
+
+func reader() -> String:
+	return c.public.get("physical_items",{}).get("members",{}).get(str(c.game.multiplayer.get_unique_id()),"")
+
+func read_seconds() -> float:
+	return float(c.public.five_day.world.get("underground",{}).get("route_read",{}).get(reader(),0.))
+
+func traced() -> bool:
+	return reader() in c.public.five_day.world.get("underground",{}).get("traced",[])
+
+func knows_route() -> bool:
+	return traced() or read_seconds()>=5.
+
+func field_hint(key: String) -> String:
+	var f=c.public.five_day
+	if key==CABINET:
+		if f.items.get("blueprint",false): return "[ E ] 展开蓝图"
+		if drawer_ready():
+			return "[ E ] 拿走蓝图   [ F ] 推回去" if f.event=="D5-02" else "[ F ] 合上抽屉"
+		return "[ E / F ] 拉开下层抽屉"
+	if f.event!="D5-02": return ""
+	if key=="five_bypass_indicator":
+		if not f.done.has("folder"): return ""
+		return "[ R ] 展开蓝图" if f.done.has("indicator") else "看清指示窗"
+	if key=="five_hatch" and f.done.has("indicator"):
+		if f.done.has("route"): return "[ E ] 确认锁扣"
+		return "[ E ] 对照入口   [ R ] 蓝图" if knows_route() else "[ E ] 对照蓝图"
+	if key in lock_anchors:
+		var index=lock_anchors.find(key)
+		if index in f.world.underground.locks: return "锁销滑出来了" if index==2 else "扣紧了"
+		return "[ E / F ] 试试锁座" if index==2 else "[ E / F ] 扳一下"
+	return ""
+
+func field_input(key: String,code: int) -> bool:
+	if code not in [KEY_E,KEY_F,KEY_R]: return false
+	var f=c.public.five_day
+	if key==CABINET and code in [KEY_E,KEY_F]:
+		if f.items.get("blueprint",false): open_archive()
+		elif not drawer_ready(): c.request("cabinet","archive_open",CABINET)
+		elif code==KEY_F or f.event!="D5-02": c.request("cabinet","toggle",CABINET)
+		else: c.request("five_act","D5-02/folder","blue_folder")
+		return true
+	if f.event!="D5-02" or not f.items.get("blueprint",false): return false
+	if code==KEY_R and (key in ["five_bypass_indicator","five_hatch"] or key in lock_anchors):
+		open_archive(); return true
+	if code==KEY_E and key=="five_hatch" and f.done.has("indicator") and not f.done.has("route") and not knows_route():
+		open_archive(); return true
+	if key in lock_anchors and code in [KEY_E,KEY_F]:
+		c.request("five_archive","lock_"+str(lock_anchors.find(key)),"")
+		return true
+	return false
 
 func open_archive():
 	if not c.public.five_day.items.get("blueprint",false): return
 	c.close_panel()
-	page_open=true; c.open_panel("five_archive")
+	c.open_panel("five_archive")
 
 func panel(key: String) -> bool:
 	if key!="five_archive": return false
-	if not c.public.five_day.items.get("blueprint",false): c.paragraph("图纸还在一楼车库工具柜下层。"); return true
-	var header=HBoxContainer.new(); c.panel_body.add_child(header)
-	var title=c.label("住宅下方检修通路",31)
-	title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	preload("res://scripts/registry_skin.gd").type(title,preload("res://scripts/registry_skin.gd").DISPLAY,32,Color("ffcb91"))
-	header.add_child(title)
-	var codes=c.label("维护段 %s      /      模块 BP-%s"%[c.public.five_day.codes.section,repair.expected(c.public)],21)
-	codes.autowrap_mode=TextServer.AUTOWRAP_OFF; codes.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; header.add_child(codes)
+	if not c.public.five_day.items.get("blueprint",false):
+		c.close_panel(); return true
 	var diagram=preload("res://scripts/campaign/five_day_blueprint.gd").new()
-	diagram.custom_minimum_size=Vector2(800,305)
 	c.panel_body.add_child(diagram)
 	diagram.legend(c)
+	page_open=true; next_pulse=0.
 	c.request("five_archive","read",""); return true
 
 func request(id: int,action: String):
@@ -219,26 +261,53 @@ func request(id: int,action: String):
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
 	if not c.model.data.five_day.items.get("blueprint",false): return
-	if action=="read": focus_sessions[id]={"token":c.member_tokens.get(id,""),"at":float(c.model.data.total_time)}
-	elif action=="pulse" and focus_sessions.has(id) and focus_sessions[id].token==c.member_tokens.get(id,"!"): focus_sessions[id].at=float(c.model.data.total_time)
+	var token=c.member_tokens.get(id,"")
+	if token.is_empty(): return
+	var now=float(c.model.data.total_time)
+	if action=="read":
+		focus_sessions[id]={"token":token,"at":now}
+		return
+	if action in ["pulse","hatch","metro","municipal"]:
+		var session=focus_sessions.get(id,{})
+		if session.get("token","")!=token or now-float(session.at)>.65: return
+		if action=="pulse": session.at=now; return
+		# A marked entrance and exit are an alternative to following the
+		# automatic trace. Never credit an invented duration to route_read.
+		var s=state()
+		if c.model.data.five_day.event!="D5-02" or token in s.get("traced",[]) or float(s.route_read.get(token,0.))>=5.: return
+		if action=="hatch": session["start"]=true
+		elif action=="municipal": session.erase("start")
+		elif session.get("start",false):
+			if not s.has("traced"): s.traced=[]
+			if s.traced.size()>=128: return
+			s.traced.append(token); w.commit()
+		return
 	if action.begins_with("lock_"):
 		if not c.model.data.five_day.done.has("route"): return
 		if not action.trim_prefix("lock_").is_valid_int(): return
 		var index=int(action.trim_prefix("lock_"))
 		if index<0 or index>2 or w.request_context(id,lock_anchors[index]).is_empty() or c.model.data.five_day.event!="D5-02": return
-		if index not in state().locks: state().locks.append(index); w.commit()
-		c.send_message(id,"固定点完好。" if index<2 else "旧锁座严重腐蚀。盖板闭合，但下沿最终锁销仍需维修；另加横杆能增加抗顶时间。")
+		if index in state().locks: return
+		state().locks.append(index)
+		if state().locks.size()==3:
+			# The last physical fitting, not a second click in empty space,
+			# is the confirmation. A legacy save may still await E at the lid.
+			var who=w.request_context(id,"hatch")
+			if not who.is_empty():
+				w.finish_task("D5-02","lock",who)
+				return
+		w.commit()
 
 func guard(task: String,id: int) -> String:
 	var s=state()
 	if task=="folder":
-		var cabinet=c.wardrobe.cabinets.rig(CABINET)
-		if cabinet.opening<.9: return "先按 F 拉开一楼车库工具柜的原有抽屉，再从下层取图纸。"
-		for leaf in cabinet.leaves:
-			if absf(leaf.node.rotation.y)<1.35: return "柜门还被挡住，请让开柜门转动的位置。"
+		if not drawer_ready(): return "拉开下层抽屉。"
+		if not c.Reach.accessible(c.game.players[id],c.targets[CABINET],2.): return "靠近抽屉。"
 	if task=="indicator" and (s.metro_power or not is_instance_valid(gates.get("metro"))): return "请核对实际地铁闸门及屋内失电指示。"
-	if task=="route" and float(s.route_read.get(c.member_tokens.get(id,""),0))<5: return "先在手机或图纸记录里看清路线和两道不同闸门，再到活地板旁核对。"
-	if task=="lock" and s.locks.size()<3: return "先分别检查盖板的三个固定点，旧锁座的位置在盖板另一侧。"
+	if task=="route":
+		var token=c.member_tokens.get(id,"")
+		if token not in s.get("traced",[]) and float(s.route_read.get(token,0))<5: return "在蓝图上标出入口和出口。"
+	if task=="lock" and s.locks.size()<3: return "还有没试过的锁扣。"
 	return ""
 
 func tick(delta: float):
@@ -302,8 +371,7 @@ func visuals():
 	var s=c.public.five_day.world.get("underground",{})
 	if s.is_empty(): return
 	archive.visible=not c.public.five_day.items.get("blueprint",false)
-	indicator.visible=c.public.five_day.event in ["D5-02","D5-03","D5-04"]
-	indicator.text="地铁方向闸门\n"+("旁路有电 · 已闭锁" if s.metro_power and s.metro_latched else "旁路有电 · 未闭锁" if s.metro_power else "失电 · 未闭锁\n按原图检修低压旁路")
+	fittings.sync(self,s)
 	for key in gates: gates[key].position.y=(-10.0 if Space.active(c) else FLOOR+.02)+float(s.gates[key])*(3.0 if Space.active(c) else 4.7)
 	for key in lock_anchors: c.targets[key].collision_layer=4 if c.public.five_day.event=="D5-02" and c.public.five_day.done.has("route") else 0
 	# The broad original ladder trigger must not cover the three lid fittings.
@@ -325,6 +393,10 @@ static func valid(value: Variant) -> bool:
 	for index in value.locks:
 		if not (index is float or index is int) or index!=floor(index) or index<0 or index>2 or index in seen: return false
 		seen.append(index)
+	var marked=value.get("traced",[])
+	if not marked is Array or marked.size()>128: return false
+	for token in marked:
+		if not token is String or token.is_empty() or token.length()>64 or marked.count(token)!=1: return false
 	if not value.get("route_read") is Dictionary or value.route_read.size()>128: return false
 	for token in value.route_read:
 		var duration=value.route_read[token]

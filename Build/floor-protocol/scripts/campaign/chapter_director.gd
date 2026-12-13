@@ -2076,6 +2076,13 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D5-02":
+			var f=public.five_day
+			if not f.done.has("folder") and five_day.underground.drawer_ready(): return "拿走蓝色文件夹"
+			if f.done.has("indicator") and not f.done.has("route") and not five_day.underground.knows_route(): return "在活地板旁展开蓝图"
+			if f.done.has("route") and f.world.has("underground"):
+				var left=3-f.world.underground.locks.size()
+				return "再试一处锁扣" if left==1 else "确认锁扣" if left==0 else "试试地板上的锁扣  ·  %s / 3"%(3-left)
 		if public.five_day.event=="D3-04" and not public.five_day.done.has("arrive") and not public.five_day.done.has("survivor") and is_instance_valid(game.local_player) and is_instance_valid(targets.get("five_camp_survivor")):
 			if game.local_player.global_position.distance_to(targets.five_camp_survivor.global_position)<8.: return "有人摔倒了，拉她一把？"
 		if public.five_day.event=="D3-03" and five_day.pizza.seated(game.multiplayer.get_unique_id()): return "空格   起身"

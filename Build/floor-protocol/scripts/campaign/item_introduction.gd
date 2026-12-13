@@ -46,7 +46,7 @@ const STORY_DESCRIPTIONS={
 const TAKE_OUT=["parcel","dirty_sheet","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
 # First-time handoffs which need an explicit equip choice on arrival. The
 # larger TAKE_OUT list still governs every selectable item in a grouped receipt.
-const IMMEDIATE=["well_bypass","repair_pliers","window_boards","portable_power","well_toolbox","evac_toolbox","clinic_crate","parcel","dirty_sheet","alley_module","repair_stock","spiderbot","hatch_brace","hatch_bar","blueprint","dirty_canvas","care_kit","care_dressing","care_water"]
+const IMMEDIATE=["well_bypass","repair_pliers","window_boards","portable_power","well_toolbox","evac_toolbox","clinic_crate","parcel","dirty_sheet","alley_module","repair_stock","spiderbot","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water"]
 const PASSIVE_MS=3600
 var c
 var pending=[]

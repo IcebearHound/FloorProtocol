@@ -390,6 +390,8 @@ func charge_blocker_hint(task: Dictionary) -> String:
 	return "身上没有便携电源 · 先取回电源再充电"
 
 func _interaction_hint(key: String) -> String:
+	var survey=underground.field_hint(key)
+	if not survey.is_empty(): return survey
 	if key=="five_lower_stock": return preparation.reserve.hint()
 	if key=="five_night_window" and c.public.five_day.event=="D3-06" and c.public.five_day.done.has("rest"):
 		if night.at_window(c.public) or c.game.local_player.effective_flashlight(): return ""
@@ -487,8 +489,6 @@ func _interaction_hint(key: String) -> String:
 	if key=="spiderbot": lines.append("[ R ] 接入机器狗实景遥控")
 	if key=="television" and c.public.five_day.world.has("broadcast"): lines.append("[ F ] 电视回放")
 	if key=="five_siege_window" and c.public.five_day.world.has("siege"): lines.append("[ F ] 从封板缝隙观察街面")
-	if key==underground.CABINET: lines.append("[ F ] 打开原柜抽屉 · 下层旧检修资料")
-	if key in underground.lock_anchors: lines.append("[ F ] 检查此处固定点")
 	if key in underground.repair.slots: lines.append("[ E ] 取起此旁路模块 · 对照原图及铭牌")
 	if key==underground.tools_line.KEY: lines.append("[ E ] 收起工具箱 · 随队保管")
 	if key==underground.brace.KEY: lines.append("[ E ] 取备用横杆 · 可选预加固")
@@ -543,8 +543,7 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_Q and c.aim()==underground.lift.CALL: c.request("five_well_lift","call",""); return true
 		if code==KEY_Q and (c.aim() in [underground.lift.CONTROL,underground.lift.DOOR] or underground.lift.riders.has(c.game.local_player.peer_id)): c.request("five_well_lift","door",""); return true
 		if code in [KEY_F,KEY_C] and underground.lift.riders.has(c.game.local_player.peer_id): c.request("five_well_lift","down" if code==KEY_F else "up",""); return true
-		if code==KEY_F and c.aim()==underground.CABINET: c.wardrobe.cabinets.open_storage(underground.CABINET); return true
-		if code==KEY_F and c.aim() in underground.lock_anchors: c.request("five_archive","lock_"+str(underground.lock_anchors.find(c.aim())),""); return true
+		if code in [KEY_E,KEY_F,KEY_R] and underground.field_input(c.aim(),code): return true
 		if code==KEY_F and c.aim()=="five_siege_window" and c.public.five_day.world.has("siege"): siege.open_peek(); return true
 		if code==KEY_F and c.aim()=="television" and c.public.five_day.world.has("broadcast"): tv.open_record(); return true
 		if code==KEY_F and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
@@ -903,7 +902,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if event=="D5-07" and task=="light": response.text="操作面已照亮。"
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event=="D3-05" and task!="weakness" and task!="release":
+	if event=="D5-02" or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"
@@ -1655,6 +1654,11 @@ func apply_world_effect(event: String,task: String,who: Dictionary):
 	hospital.effect(event,task,who)
 	clinic.effect(event,task,who)
 	pizza.effect(event,task,who)
+	if event=="D5-02" and task=="folder":
+		var cabinets=c.wardrobe.cabinets
+		var drawer=cabinets.state(underground.CABINET)
+		drawer.open=false
+		cabinets.write_state(underground.CABINET,drawer)
 	camp.effect(event,task,who)
 	reinforcement.effect(event,task,who)
 	night.effect(event,task,who)

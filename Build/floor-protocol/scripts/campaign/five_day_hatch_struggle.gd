@@ -290,7 +290,8 @@ func visuals():
 		var latched=1.0 if s.get("latched",false) else clampf(float(f.holds.get("latch",{}).get("progress",0))/3.0,0,1) if active else 0.0
 		handle.rotate_object_local(Vector3.RIGHT,-.55*latched)
 	if old_lock:
-		old_lock.transform=old_lock_pose; old_lock.rotation.z+=strain*.18
+		# The earlier inspection owns axial travel. Only twist the loose pin under load.
+		old_lock.rotation.z=old_lock_pose.basis.get_euler().z+strain*.18
 	caption.visible=false
 	for p in c.game.players.values():
 		if not s.get("grabbed",false): escape.release(p)

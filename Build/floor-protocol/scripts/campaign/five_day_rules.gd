@@ -253,7 +253,10 @@ const ACTION_WORDS={
 	"D4-04/sweep_2":"搜查北卧室",
 	"D4-04/repair":"再看一遍门窗和各个房间",
 	"D4-04/rest":"回床边，睡到天亮",
-	"D5-02/route":"沿图找到活地板、检修支路和两道闸",
+	"D5-02/folder":"去车库，拉开红柜的下层抽屉",
+	"D5-02/indicator":"看看一楼卫生间的指示窗",
+	"D5-02/route":"到活地板旁对照蓝图",
+	"D5-02/lock":"试试地板上的三处锁扣",
 	"D5-03/cage":"对好图纸和指示窗，一人下井",
 	"D5-03/mark":"盯住回位标记，听清身边的声音",
 	"D5-03/rubbing":"带上区段铭牌的拓印",
@@ -663,7 +666,7 @@ static func enter(model,event_id: String):
 		"D3-05":
 			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","明日可预约领取本地应急设备")
 		"D5-02":
-			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","你们那房子底下有条检修道，能通地铁。图纸应该还在一楼柜子里，蓝色文件夹，下层找找。")
+			if "D5-01" in f.history: publish_story_sms(model,"D5-02/community_blue_folder","社区值守","你家底下那条检修道，能通到地铁。蓝图在车库的红柜子里。拉最底下那层。")
 	close_other_exits(model.data)
 	model._checkpoint()
 
@@ -734,7 +737,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true
 		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日00:30，正式开始另行通知。维护通道外核验区先检查，核对批次、列车和SAFE-07。保持通信。正式频道 "+f.codes.frequency)
-		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","Day1起就在柜内的旧图纸","卫生间活地板—干式支路—排水井旁步道—地铁维护通道。地铁分隔闸与市政隔离栅是两个部件。维护段 "+f.codes.section)
+		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","卫生间活地板—干式支路—排水井旁步道—地铁维护通道。地铁分隔闸与市政隔离栅是两个部件。维护段 "+f.codes.section)
 		"D5-02/indicator": evidence(model,"bypass_indicator","屋内机械指示窗","地铁方向闸门失电，旁路位置与原图相符。")
 		"D5-03/cage": f.cage_claim=int(who.id)
 		"D5-03/crank": f.branches.bypass_restored=true

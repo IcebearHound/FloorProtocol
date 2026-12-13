@@ -2425,10 +2425,12 @@ func fifth_day_blueprint_route():
 	if not c.public.five_day.done.has("folder"):
 		if not await walk_target("original lower tool cabinet",c.five_day.underground.CABINET,point("blue_folder")): return
 		await aim(c.targets[c.five_day.underground.CABINET]); key(KEY_F); key(KEY_F,false); await step(120)
-		if not check(c.panel.visible and c.wardrobe.cabinets.rig(c.five_day.underground.CABINET).opening>.9,"normal F opens original lower tool cabinet"): return
-		if not await actual_button("取出旧检修图纸"): return
-		if not check(c.public.five_day.done.has("folder"),"actual drawer supplies old blueprint"): return
-		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+		var u=c.five_day.underground
+		if not check(not c.panel.visible and u.drawer_ready(),"normal F slides out the real lower drawer with no menu"): return
+		await aim(u.archive.get_node("FolderFront"))
+		if not check(c.aim()==u.CABINET,"the protruding blue file is itself reachable"): return
+		key(KEY_E); key(KEY_E,false); await step(15)
+		if not check(c.public.five_day.done.has("folder") and not u.archive.visible and not game.ui_block,"E takes the unique blueprint without stopping play"): return
 	if not c.public.five_day.done.has("indicator") and not await physical("indicator"): return
 	if not c.public.five_day.done.has("route"):
 		if not await phone_app("记录与核验"): return
@@ -2440,6 +2442,8 @@ func fifth_day_blueprint_route():
 		if not await physical("route"): return
 	if not c.public.five_day.done.has("lock"):
 		for anchor in c.five_day.underground.lock_anchors:
+			if c.public.five_day.event!="D5-02": break
+			if c.five_day.underground.lock_anchors.find(anchor) in c.public.five_day.world.underground.locks: continue
 			var target=c.targets[anchor]
 			var at=target.get_parent().to_global(target.get_meta("approach",target.position))
 			if not await walk("separate lid fitting "+anchor,at): return
@@ -2447,7 +2451,7 @@ func fifth_day_blueprint_route():
 			if not check(c.aim()==anchor,"normal ray selects actual lid fitting: "+anchor): return
 			key(KEY_F); key(KEY_F,false); await step(3)
 		if not check(c.five_day.underground.state().locks.size()==3,"actual three separate lid fittings inspected"): return
-		if not await physical("lock"): return
+		if c.public.five_day.event=="D5-02" and not await physical("lock"): return
 	check(c.public.five_day.event=="D5-03","actual cabinet, indicator, blueprint and three fittings lead to service-well maintenance")
 	if c.public.five_day.event=="D5-03" and not await boundary_checkpoint("D5-03"): return
 	if c.public.five_day.event=="D5-03" and wants_after("D5-03"): await fifth_day_well_route()

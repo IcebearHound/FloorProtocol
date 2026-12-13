@@ -25,7 +25,7 @@ static func build(c,station: String,action: String,stock: Dictionary,allowed: Ar
 	status.add_theme_color_override("font_color",Color("ffc388"))
 	var lines=clampi(ceili(maxi(stored.size(),items.size())/4.0),2,4)
 	var area=lines*89
-	c.panel.size.y=239+area+(175 if station=="cabinet_housea_tools" and c.five_day.enabled() else 0)
+	c.panel.size.y=239+area
 	c.panel.position.y=(c.panel.get_parent().size.y-c.panel.size.y)*.5
 	var left=column(c,work,area,"取出   →        %d / %d"%[used,capacity])
 	var right=column(c,work,area,"←   存入        随身背包")

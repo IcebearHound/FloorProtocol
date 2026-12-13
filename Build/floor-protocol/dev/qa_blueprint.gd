@@ -1,0 +1,92 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## D5-02 -> D5-03: actual drawer, sightline, tactile map and all three catches.
+var u
+var heard=false
+
+func tap(code: int):
+	key(code); key(code,false)
+
+func diagram() -> Control:
+	return c.panel_body.find_child("MapPin1",true,false).get_parent()
+
+func test_drawer() -> bool:
+	if not await walk_target("original lower tool cabinet",u.CABINET,point("blue_folder")): return false
+	var cabinet=c.wardrobe.cabinets.rig(u.CABINET)
+	await aim(c.targets[u.CABINET])
+	if not check(c.aim()==u.CABINET and c.five_day.hint(c.aim()).contains("E / F"),"both drawer bindings are actually shown"): return false
+	await capture_endpoint("cabinet")
+	c.request("five_act","D5-02/folder","blue_folder")
+	await step(3)
+	if not check(not c.public.five_day.done.has("folder"),"closed drawer cannot grant the blueprint"): return false
+	tap(KEY_E); await step(99)
+	if not check(u.drawer_ready() and not game.ui_block and not c.panel.visible,"E opens the real drawer without a menu"): return false
+	check(cabinet.drawers[0].node.position.distance_to(cabinet.drawers[0].rest)>.30 and cabinet.drawers[1].node.position.is_equal_approx(cabinet.drawers[1].rest),"only bottom drawer slides")
+	tap(KEY_F); await step(103)
+	if not check(not u.drawer_ready() and u.fittings.tray.collision_layer==0 and not c.public.five_day.done.has("folder"),"F closes it without taking a document"): return false
+	tap(KEY_F); await step(101)
+	await aim(u.archive.get_node("FolderFront"))
+	if not check(c.aim()==u.CABINET and u.drawer_ready(),"ordinary F reopens, reticle finds folder on moving tray"): return false
+	await capture_endpoint("folder")
+	tap(KEY_E); await step(14)
+	check(u.fittings.folder_sound.playing,"paper foley at cabinet")
+	await step(77)
+	var own=preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id)
+	return check(int(own.get("blueprint",0))==1 and not u.archive.visible and u.fittings.tray.collision_layer==0 and cabinet.opening<.05 and not game.ui_block,"one copy goes to the pack, drawer closes, player keeps control")
+
+func test_map() -> bool:
+	if not await walk("bypass_indicator",point("bypass_indicator")): return false
+	await aim(c.targets.five_bypass_indicator)
+	check(c.aim()=="five_bypass_indicator" and u.fittings.box.visible and u.fittings.windows[0][1].text=="失电" and u.fittings.windows[1][1].text=="未锁","separate power and latch flags on real instrument")
+	await capture_endpoint("tell")
+	await step(92)
+	if not check(c.public.five_day.done.has("indicator"),"looking at wall instrument advances observation"): return false
+	tap(KEY_R); await step(8)
+	if not check(c.modal_key=="five_archive" and c.panel.visible,"R unfolds map without phone detour"): return false
+	var d=diagram()
+	tap(KEY_3); await step(3)
+	check(d.selected==2 and d.note.text.contains("导索"),"numbered pin identifies cable")
+	tap(KEY_5); await step(4); tap(KEY_R); await step(8)
+	var paused=u.read_seconds()
+	await step(16)
+	check(not c.panel.visible and paused>0 and paused<5. and is_equal_approx(u.read_seconds(),paused),"folding map stops the per-person trace")
+	tap(KEY_R); await step(5); d=diagram()
+	tap(KEY_1); await step(5)
+	check(not u.knows_route(),"an entrance from a closed sheet cannot pair with a new exit")
+	tap(KEY_5); tap(KEY_4); tap(KEY_1); await step(5)
+	check(not u.knows_route(),"municipal isolation gate is not a shortcut to the train")
+	if not await opening_click(d.tabs[4],"mark hatch"): return false
+	check(d.selected==4 and d.tracing,"physical mouse click marks real hatch on plan")
+	await capture_endpoint("first")
+	if not await opening_click(d.tabs[0],"mark exit"): return false
+	if not check(u.traced() and u.read_seconds()<5. and d.progress==1.,"marking the two endpoints verifies the route before automatic trace, without forging time"): return false
+	await capture_endpoint("map")
+	tap(KEY_ESCAPE); await step(8)
+	return check(not c.panel.visible and not game.ui_block,"Esc returns to the same wall instrument")
+
+func test_catches() -> bool:
+	if not await walk("hatch",point("hatch")): return false
+	await aim(c.targets.five_hatch); tap(KEY_E); await step(12)
+	if not check(c.public.five_day.done.has("route"),"entrance verified against the route"): return false
+	await capture_endpoint("lid")
+	for i in [2,2,0,1]:
+		var k=u.lock_anchors[i]
+		await aim(c.targets[k])
+		if not check(c.aim()==k,"actual independent aim on fitting "+str(i+1)): return false
+		tap(KEY_F if i==0 else KEY_E); await step(24)
+		if i==2:
+			check(u.state().locks.size()==1 and u.fittings.tests[2].pin.position.x>u.fittings.tests[2].x+.04,"old lock slides loose, duplicate inspection does not count twice")
+		if i==0:
+			check(u.state().locks.size()==2 and is_equal_approx(u.fittings.tests[0].pin.position.x,u.fittings.tests[0].x),"sound catch snaps back and holds")
+			await capture_endpoint("tested")
+	for tick in 72:
+		if u.fittings.response.playing: heard=true
+		await step()
+	check(heard,"third fitting elicits an answer below the floor")
+	return check(c.public.five_day.event=="D5-03" and u.state().locks.size()==3 and not game.ui_block,"all three fittings finish without another click in space")
+
+func route():
+	u=c.five_day.underground
+	if not await test_drawer(): return
+	if not await test_map(): return
+	if not await test_catches(): return
+	check(c.model.valid(c.model.data),"survey and route are save-valid")

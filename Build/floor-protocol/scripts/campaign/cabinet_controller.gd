@@ -62,7 +62,9 @@ func open_storage(key: String):
 	if not is_instance_valid(p): return
 	if p.hidden and (p.hide_cabinet.get("key","")!=key or p.hide_cabinet.get("phase","")!="inside"): return
 	if occupied(key)!=0 and occupied(key)!=p.peer_id: return
-	c.request("cabinet","storage_open" if Policy.storage(key) else "archive_open",key)
+	if not Policy.storage(key):
+		c.request("cabinet","archive_open",key); return
+	c.request("cabinet","storage_open",key)
 	c.open_panel(key)
 func transact(id: int,value: String,key: String):
 	var p=c.game.players[id]
@@ -202,8 +204,5 @@ func advance_rigs(delta: float):
 		if not cabinet.needs_advance(row[1]): moving_rigs.remove_at(i)
 func panel(key: String):
 	if c.actions.gathering: return
-	if not Policy.storage(key):
-		if c.five_day.enabled(): c.five_day.underground.cabinet_panel(key)
-		return
+	if not Policy.storage(key): return
 	preload("res://scripts/campaign/storage_ui.gd").build(c,key,"cabinet",Storage.contents(state(key)),Storage.ITEMS,Storage.CAPACITY,"柜内储物")
-	if c.five_day.enabled(): c.five_day.underground.cabinet_panel(key)

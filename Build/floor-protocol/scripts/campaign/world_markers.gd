@@ -37,6 +37,8 @@ func _process(_delta):
 			# area. Keep peer pins and detours independent of the local target.
 			var aimed=(bay or here.distance_squared_to(at)<21.16) and chapter.presentation_aim()==key
 			var active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible))
+			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(at)<2.25:
+				active=true # Keep the three catches visible under the reticle.
 			if not active:
 				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO
 				marker(at,title,Color("ffd277"),camera,nudge)

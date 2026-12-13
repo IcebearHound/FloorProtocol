@@ -312,7 +312,9 @@ static func input(c,event: InputEvent) -> bool:
 	var path=str(c.public.five_day.event)+"/"+str(task.id)
 	if path=="D3-02/trolley" and not c.public.five_day.world.get("clinic",{}).get("crate_loaded",false): c.request("physical_clinic_load","",str(task.station)); return true
 	if not GRANTS.has(path) and not REQUIRED.has(path): return false
-	if task.id in ["entry_camera","side_camera"]: return false
+	# The lower drawer first opens in the world. Its adapter only requests
+	# the grant once the moving paper is reachable, not on the opening E.
+	if task.id in ["entry_camera","side_camera"] or path=="D5-02/folder": return false
 	if task.mode=="hold": return false
 	c.request("five_act",path,str(task.station)); return true
 static func hint(c) -> String:
