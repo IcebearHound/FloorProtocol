@@ -44,6 +44,7 @@ var assembly_budget_start=0
 var static_ready=false
 var waiting_for_start=false
 var runtime_ready=false
+var startup_media=[]
 # A previously started scene may still own deferred map or sensor callbacks.
 # Retire it through the original path, not the fresh-menu shortcut.
 var scene_preparation_started=false
@@ -84,12 +85,13 @@ func startup_prepared_for(scene: Node3D) -> bool:
 	if not is_instance_valid(scene) or not scene.has_meta("startup_activation"): return false
 	return scene.get_meta("startup_activation").get("five_day",false) and game.campaign.five_day.prepared_for(scene)
 func resource_label(asset: String) -> String:
-	if asset==PACKAGE or asset==startup_package_path: return "读取街区地图"
-	if "/page_" in asset: return "读取街区分区"
-	if asset.ends_with("courtyard_garden.scn"): return "读取庭院与绿化"
-	if asset.ends_with("hospital_upper.scn"): return "读取医院"
-	if "resident_" in asset: return "准备街区居民"
-	return "读取生活设施与设备"
+	if not runtime_ready: return "准备入住"
+	if asset==PACKAGE or asset==startup_package_path: return "街区地图"
+	if "/page_" in asset: return "街道"
+	if asset.ends_with("courtyard_garden.scn"): return "庭院"
+	if asset.ends_with("hospital_upper.scn"): return "医院"
+	if "resident_" in asset: return "邻居"
+	return "生活设施"
 func setup(owner):
 	game=owner; layer=40
 	panel=ColorRect.new(); panel.color=Color("100e10"); panel.theme=game.hud.theme; panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(panel)
@@ -150,22 +152,41 @@ func startup(force_residential: bool=false) -> bool:
 	return true
 
 func prepare_runtime(ticket: int) -> bool:
-	if runtime_ready: return ticket==generation
+	if ticket!=generation: return false
+	if runtime_ready: return true
+	# Overlap imported models/textures with script compilation, never a
+	# second worker or a scripted scene. Leave any unstarted media to the
+	# ordinary asset list. Cancellation drains the same single pending read.
+	var imports=[]
+	if preloading:
+		startup_media=startup_asset_paths()
+		for asset in startup_media:
+			if asset.get_extension() in ["glb","gltf","png"] and not resources.has(asset):
+				imports.append(asset)
+	var pending=""
 	# Keep GDScript graphs on the main thread (see startup.gd). Yield between
 	# batches, not after each cached dependency, so the menu keeps responding.
 	var slice_start=Time.get_ticks_usec()
 	for i in RUNTIME.size():
 		var path=RUNTIME[i]
 		if ticket!=generation: return false
+		if not pending.is_empty() and ResourceLoader.load_threaded_get_status(pending)!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			if not await read_resources([pending],ticket): return false
+			pending=""
+		if pending.is_empty() and not imports.is_empty():
+			pending=imports.pop_front()
+			if request_resources([pending],0)!=OK:
+				finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
 		resources[path]=load(path)
 		if resources[path]==null:
 			push_error("Failed to load gameplay script: "+path)
 			finish(false); game.hud.notify("读取故事内容失败，请检查游戏文件。",8); return false
-		progress.value=maxf(progress.value,8.*(i+1)/RUNTIME.size())
+		progress.value=maxf(progress.value,15.*(i+1)/RUNTIME.size())
 		if Time.get_ticks_usec()-slice_start>=5000:
 			await get_tree().process_frame
 			slice_start=Time.get_ticks_usec()
 	if ticket!=generation: return false
+	if not pending.is_empty() and not await read_resources([pending],ticket): return false
 	runtime_ready=true
 	load("res://scripts/campaign/startup_scene_cache.gd").begin_check()
 	return ticket==generation
@@ -458,7 +479,15 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 	if assemble_neighborhood and prepared_path==path and is_instance_valid(prepared_map): return true
 	if busy: pause_background()
 	if assemble_neighborhood:
+		# The shared roster and equipment need the floor at activation. Read
+		# the packed data during phone warmup; world.build still owns binding.
+		var floor_path="res://scenes/floor_07.tscn"
+		var warm_floor=preloading and not game.facility_ready and ResourceLoader.exists(floor_path)
+		if warm_floor and request_resources([floor_path],0)!=OK:
+			finish(false); game.hud.notify("读取设施失败，请重新入住。",8); return false
 		await game.campaign.handbook.phone.warmup(self,ticket,preloading)
+		if ticket!=generation: return false
+		if warm_floor and not await read_resources([floor_path],ticket): return false
 	if ticket!=generation: return false
 	if startup_package_path.is_empty():
 		# Both destinations need the thermal validity verdict. Reading its
@@ -469,7 +498,11 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 	var paths=[PACKAGE if path==SCENES[0] else path,"res://assets/library/home_v087/cctv/cctv_rectangular_assembled.glb",load("res://scripts/carried_backpack.gd").ASSET,"res://assets/nutrition/bottle.glb","res://assets/nutrition/bread.glb"]
 	if path==SCENES[0] and not startup_package_path.is_empty(): paths[0]=startup_package_path
 	var thermal_cache=load("res://scripts/campaign/thermal_preparation.gd")
-	if DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").skip_thermal and ResourceLoader.exists(thermal_cache.path()) and not thermal_cache.recording and not load("res://scripts/campaign/offline_preparation.gd").recording: paths.append(thermal_cache.path())
+	var thermal=DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").skip_thermal and ResourceLoader.exists(thermal_cache.path()) and not thermal_cache.recording and not load("res://scripts/campaign/offline_preparation.gd").recording
+	# Thermal proxies reference thousands of meshes in the startup pages.
+	# Read those pages first so the sensor can reuse the resident objects.
+	var defer_heat=thermal and assemble_neighborhood and path==SCENES[0] and not startup_package_path.is_empty()
+	if thermal and not defer_heat: paths.append(thermal_cache.path())
 	if path==SCENES[0]:
 		# On 4.9.dev f2547cfee, resolving this #include from a worker leaks
 		# one RefCounted per cold load. Keep only the include on the main
@@ -497,7 +530,8 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		if preloading:
 			# Read all startup assets before assembly, keeping the same progress
 			# range when Start claims this job midway through preparation.
-			for asset in SCENES.slice(1)+startup_asset_paths():
+			if startup_media.is_empty(): startup_media=startup_asset_paths()
+			for asset in SCENES.slice(1)+startup_media:
 				if asset not in paths: paths.append(asset)
 	# Optional actor / facility assets can trigger large indivisible driver
 	# uploads. Background reads only the paged static cache; fetch those assets
@@ -512,6 +546,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			prepared_map.process_mode=Node.PROCESS_MODE_DISABLED; staging_parent().add_child(prepared_map)
 			load("res://scripts/campaign/neighborhood_preparation.gd").apply_layout(prepared_map)
 		if ticket!=generation: return false
+		if defer_heat and not await read_resources([thermal_cache.path()],ticket): return false
 		if not await prepare_sensors(path,ticket): return false
 		prepared_path=path
 	return ticket==generation
@@ -536,7 +571,8 @@ func request_resources(paths: Array,start: int) -> Error:
 # Count the base map separately from its many small props. Individual
 # startup pages report through assemble_pieces, not as a fresh asset list.
 func asset_progress(index: int,count: int,portion: float):
-	var value=8.+portion*20. if index==0 else 28.+32.*(index-1+portion)/(count-1)
+	if not runtime_ready or count==1: return
+	var value=15.+portion*5. if index==0 else 20.+20.*(index-1+portion)/(count-1)
 	progress.value=maxf(progress.value,value)
 
 func read_resources(paths: Array,ticket: int) -> bool:
@@ -546,7 +582,9 @@ func read_resources(paths: Array,ticket: int) -> bool:
 			push_error("Resource request failed near: "+str(paths[i])); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
 		var asset=paths[i]
 		if not resources.has(asset):
-			caption.text="SAFE-07 · 接待区" if paths[0]==SCENES[1] else "槐荫里 · "+resource_label(asset)
+			if paths[0]==SCENES[1]: caption.text="SAFE-07 · 接待区"
+			elif "/thermal_" in asset: caption.text="校准现场镜头"
+			elif not asset.ends_with("/floor_07.tscn"): caption.text="槐荫里 · "+resource_label(asset)
 			var trace=load("res://scripts/campaign/loading_trace.gd").new("preload "+asset)
 			var error=OK
 			if ResourceLoader.load_threaded_get_status(asset)==ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -650,7 +688,7 @@ func assemble_pieces(package,ticket: int,portion: float,span: float) -> bool:
 	for i in package.pieces.size():
 		var piece=await incremental_scene.instantiate(package.pieces[i],prepared_map.get_node(package.parents[i]),self,ticket)
 		if ticket!=generation or not is_instance_valid(piece): return false
-		progress.value=60.0+(portion+float(i+1)/package.pieces.size()*span)*15.0
+		progress.value=40.+(portion+float(i+1)/package.pieces.size()*span)*35.
 		if Time.get_ticks_usec()-assembly_budget_start>=FRAME_BUDGET_US:
 			await get_tree().process_frame; assembly_budget_start=Time.get_ticks_usec()
 			if ticket!=generation: return false
@@ -747,7 +785,8 @@ func drain_requests():
 			await get_tree().process_frame
 		var status=ResourceLoader.load_threaded_get_status(asset)
 		if status in [ResourceLoader.THREAD_LOAD_LOADED,ResourceLoader.THREAD_LOAD_FAILED]:
-			resources[asset]=ResourceLoader.load_threaded_get(asset)
+			var loaded=ResourceLoader.load_threaded_get(asset)
+			if loaded!=null: resources[asset]=loaded
 		pending_requests.erase(asset)
 
 func cancel():

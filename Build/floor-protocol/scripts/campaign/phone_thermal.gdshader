@@ -18,8 +18,15 @@ vec3 palette(float t) {
 	return mix(e,f,x-4.0);
 }
 void fragment() {
-	// Small surface gradients preserve form; visible light never determines heat.
-	float surface = dot(normalize(NORMAL), vec3(0.25,0.35,0.65));
+	// Give room-temperature surfaces relief without sampling visible lights.
+	// Keep the gradients world-locked so panning doesn't heat up the room.
+	vec3 face = mat3(INV_VIEW_MATRIX) * NORMAL;
+	float relief = dot(face, vec3(-0.64,0.72,0.27));
 	float variation = sin(world_at.x * 1.7 + world_at.y * 2.4) * 0.22;
-	ALBEDO = palette(temperature + surface * 1.1 + variation);
+	float ambient = 1.0 - smoothstep(23.0, 32.0, temperature);
+	float warmth = temperature + variation + relief * mix(1.2, 3.1, ambient);
+	float edge = 1.0 - abs(dot(NORMAL, VIEW));
+	vec3 ink = palette(warmth - ambient * (1.2 + 2.0 * edge * edge));
+	// The viewfinder's scale uses display colors. Forward+ expects linear ALBEDO.
+	ALBEDO = OUTPUT_IS_SRGB ? ink : pow((ink + 0.055) / 1.055, vec3(2.4));
 }

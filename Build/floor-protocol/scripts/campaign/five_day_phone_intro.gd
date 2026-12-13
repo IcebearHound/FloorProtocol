@@ -74,9 +74,7 @@ func guide_target(phone,key: String) -> Dictionary:
 					target=named_control(phone,("JuxinConversation_"+CONTACT).validate_node_name())
 					detail="打开周师傅的会话，向他说明网络故障。"
 			elif page=="home": target=text_button(phone,"巨信"); detail="蜂窝网络已开通。打开巨信，联系周师傅报修。"
-	if not is_instance_valid(target):
-		target=named_control(phone,"JuxinBack" if page=="juxin" else "PhoneBack")
-		detail="先返回上一页。"
+	# Guide only an actionable next step. Other apps own their workspace.
 	return {"target":target,"title":title,"detail":detail}
 
 func ready(phone) -> bool:

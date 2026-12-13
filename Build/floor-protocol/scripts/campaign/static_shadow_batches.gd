@@ -4,19 +4,18 @@ extends RefCounted
 const CELL=Vector3(6,4,6)
 const Watch=preload("res://scripts/campaign/shadow_batch_watch.gd")
 const CabinetRig=preload("res://scripts/cabinet_rig.gd")
-static func geometry(node: MeshInstance3D,cache: Dictionary={}) -> ArrayMesh:
-	if node.mesh is ArrayMesh: return node.mesh.shadow_mesh if node.mesh.shadow_mesh!=null else node.mesh
-	if not cache.has(node.mesh):
-		var tool=SurfaceTool.new(); tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		tool.append_from(node.mesh,0,Transform3D.IDENTITY)
-		cache[node.mesh]=tool.commit()
-	return cache[node.mesh]
-static func has_normals(mesh: ArrayMesh,cache: Dictionary={}) -> bool:
-	# Repeated instances share a mesh. Unpacking the same GPU surface for
-	# every source introduces thousands of renderer fences during startup.
-	return shadow_arrays(mesh,cache)[0][Mesh.ARRAY_NORMAL]!=null
-static func shadow_arrays(mesh: ArrayMesh,cache: Dictionary) -> Array:
+static func geometry(node: MeshInstance3D) -> Mesh:
+	if node.mesh is ArrayMesh and node.mesh.shadow_mesh: return node.mesh.shadow_mesh
+	return node.mesh
+static func shadow_arrays(mesh: Mesh,cache: Dictionary) -> Array:
 	if cache.has(mesh): return cache[mesh]
+	if mesh is PrimitiveMesh:
+		# The native tessellator has already produced CPU arrays. Keep those
+		# instead of uploading a temporary ArrayMesh just to read it back.
+		var tool=SurfaceTool.new(); tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.append_from(mesh,0,Transform3D.IDENTITY)
+		cache[mesh]=[tool.commit_to_arrays()]
+		return cache[mesh]
 	var surfaces=[]
 	for surface in mesh.get_surface_count():
 		var arrays=mesh.surface_get_arrays(surface)
@@ -84,12 +83,13 @@ static func eligible(node: MeshInstance3D,map: Node3D,cache: Dictionary={}) -> b
 		if not material is StandardMaterial3D or material.next_pass or material.no_depth_test or material.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or material.grow or material.billboard_mode!=BaseMaterial3D.BILLBOARD_DISABLED or material.proximity_fade_enabled or material.distance_fade_mode!=BaseMaterial3D.DISTANCE_FADE_DISABLED: return false
 		if cull>=0 and cull!=material.cull_mode: return false
 		cull=material.cull_mode
-	var shadow=geometry(node,cache)
+	var shadow=geometry(node)
 	if shadow.get_surface_count()==0: return false
-	var normals=has_normals(shadow,cache)
 	var surfaces=shadow_arrays(shadow,cache)
+	if surfaces[0].size()!=Mesh.ARRAY_MAX: return false
+	var normals=surfaces[0][Mesh.ARRAY_NORMAL]!=null
 	for surface in shadow.get_surface_count():
-		if shadow.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: return false
+		if shadow is ArrayMesh and shadow.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: return false
 		var arrays=surfaces[surface]
 		if arrays.size()!=Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX]==null or arrays[Mesh.ARRAY_VERTEX].is_empty(): return false
 		if (arrays[Mesh.ARRAY_NORMAL]!=null)!=normals: return false
@@ -110,7 +110,8 @@ static func group_candidate(node: MeshInstance3D,map: Node3D,groups: Dictionary,
 	var bounds: AABB=node.transform*node.mesh.get_aabb()
 	var cell=(bounds.get_center()/CELL).floor()
 	var material=node.get_active_material(0)
-	var key=[node.get_parent(),cell,node.layers,material.cull_mode,node.visibility_range_end,node.visibility_range_end_margin,node.visibility_range_fade_mode,node.ignore_occlusion_culling,node.extra_cull_margin,has_normals(geometry(node,inputs),inputs)]
+	var normals=shadow_arrays(geometry(node),inputs)[0][Mesh.ARRAY_NORMAL]!=null
+	var key=[node.get_parent(),cell,node.layers,material.cull_mode,node.visibility_range_end,node.visibility_range_end_margin,node.visibility_range_fade_mode,node.ignore_occlusion_culling,node.extra_cull_margin,normals]
 	if not groups.has(key): groups[key]=[]
 	groups[key].append(node)
 
@@ -123,7 +124,7 @@ static func merge_group(key: Array,groups: Dictionary,inputs: Dictionary,clean_m
 	var sources=[]; var vertex_count=0
 	for node in nodes:
 		var pose: Transform3D=node.transform; pose.origin-=center
-		var shadow=geometry(node,inputs)
+		var shadow=geometry(node)
 		if not clean_meshes.has(shadow):
 			var clean=ArrayMesh.new()
 			for original in shadow_arrays(shadow,inputs):
@@ -138,7 +139,7 @@ static func merge_group(key: Array,groups: Dictionary,inputs: Dictionary,clean_m
 			clean_meshes[shadow]=clean
 		for surface in shadow.get_surface_count():
 			tool.append_from(clean_meshes[shadow],surface,pose)
-			vertex_count+=maxi(shadow.surface_get_array_index_len(surface),shadow.surface_get_array_len(surface))
+			vertex_count+=maxi(clean_meshes[shadow].surface_get_array_index_len(surface),clean_meshes[shadow].surface_get_array_len(surface))
 		sources.append([weakref(node),node.transform])
 	if vertex_count==0: return [0,0,0,0]
 	var mesh=tool.commit()

@@ -4,9 +4,7 @@ var phone
 var view: SubViewport
 var camera: Camera3D
 var preview: TextureRect
-var feedback: Label
-var shutter: Button
-var gallery_button: Button
+var finder
 var front=false
 var thermal=false
 var zoom=1.0
@@ -16,7 +14,6 @@ var generation=0
 var album=""
 var photos=[]
 var selected=""
-var delete_pending=false
 var avatar_was_visible=false
 var selfie_actor: Node3D
 var heat_pairs=[]
@@ -27,7 +24,6 @@ var live=false
 var scanning=false
 var scan_clock=0.0
 var overlay: CanvasLayer
-var mode_label: Label
 var heat_seen={}
 var heat_refresh=0.0
 var sensors={}
@@ -57,7 +53,7 @@ func _exit_tree():
 func storage():
 	var path="user://phone/"+str(phone.c.public.get("evidence_album",phone.c.public.get("seed",0)))
 	if album==path: return
-	stop(); album=path; photos=[]; selected=""; delete_pending=false
+	stop(); album=path; photos=[]; selected=""
 	DirAccess.make_dir_recursive_absolute(album)
 	if FileAccess.file_exists(album+"/album.json"):
 		var data=JSON.parse_string(FileAccess.get_file_as_string(album+"/album.json"))
@@ -80,16 +76,10 @@ func page(wants_scan: bool=false):
 		resize_sensor(); phone.c.game.pointer.resume_from_ui(); return
 	var root=Control.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.theme=phone.c.panel.theme; overlay.add_child(root)
 	preview=TextureRect.new(); preview.name="LandscapeViewfinder"; preview.texture=view.get_texture(); preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; preview.stretch_mode=TextureRect.STRETCH_SCALE; preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); preview.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(preview)
-	var frame=preload("res://scripts/campaign/phone_viewfinder.gd").new(); frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); frame.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(frame)
-	mode_label=overlay_label(root,Vector2(42,30),Vector2(1100,36),22)
-	var power_status=preload("res://scripts/campaign/phone_status.gd").new(); power_status.phone=phone; power_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); power_status.position=Vector2(-154,33); root.add_child(power_status)
-	feedback=overlay_label(root,Vector2(42,77),Vector2(1050,36),18)
-	var controls=overlay_label(root,Vector2.ZERO,Vector2.ZERO,18)
-	controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); controls.offset_left=42; controls.offset_right=-42; controls.offset_top=-88; controls.offset_bottom=-24
-	controls.text="WASD 移动 · 鼠标 环顾    左键 / P / Enter 拍照    T 热成像    C 前后镜头    Z 变焦\nG 相册    Esc 返回手机    Tab 收起    F1 释放鼠标"
-	if scanning: controls.text="将队友手机上的二维码放入中央取景框 · 靠近至 3 米内\nWASD 移动 · 鼠标 环顾 · Esc 返回巨信 · Tab 收起"
+	finder=preload("res://scripts/campaign/phone_viewfinder.gd").new()
+	root.add_child(finder); finder.setup(self)
 	saved_flash=ColorRect.new(); saved_flash.color=Color(1,1,1,0); saved_flash.mouse_filter=Control.MOUSE_FILTER_IGNORE; saved_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.add_child(saved_flash)
-	resize_sensor(); refresh_mode_label(); phone.c.game.pointer.resume_from_ui()
+	resize_sensor(); phone.c.game.pointer.resume_from_ui()
 
 func switch_mode():
 	generation+=1; busy=false
@@ -98,16 +88,31 @@ func switch_mode():
 	activate_sensor()
 	live=was_live
 	if is_instance_valid(preview): preview.texture=view.get_texture()
-	resize_sensor(); update_camera(); refresh_mode_label()
+	resize_sensor(); update_camera()
 
-func overlay_label(parent: Control,at: Vector2,dimensions: Vector2,font_size: int) -> Label:
-	var label=Label.new(); label.position=at; label.size=dimensions; label.mouse_filter=Control.MOUSE_FILTER_IGNORE; label.add_theme_font_size_override("font_size",font_size); label.add_theme_color_override("font_color",Color("f2f8ff")); label.add_theme_color_override("font_shadow_color",Color.BLACK); label.add_theme_constant_override("shadow_offset_x",2); label.add_theme_constant_override("shadow_offset_y",2); parent.add_child(label); return label
+# Visible controls and shortcuts always run the same camera action.
+func command(key: Key):
+	if not live or scanning or not phone.c.game.pointer.owns_focus(): return
+	match key:
+		KEY_ESCAPE: phone.open("home"); return
+		KEY_TAB: phone.c.close_panel(); return
+		KEY_G: phone.open("gallery"); return
+		KEY_P,KEY_ENTER,KEY_KP_ENTER: capture(); return
+		KEY_T:
+			thermal=not thermal; switch_mode(); phone.c.game.sound.ui("tab")
+		KEY_C:
+			generation+=1; busy=false; front=not front; bearing=Vector2.ZERO
+			update_fov(); update_camera(); phone.c.game.sound.ui("tab")
+		KEY_Z:
+			generation+=1; busy=false
+			zoom=2.0 if zoom==1 else 1.0; update_fov(); phone.c.game.sound.ui("adjust")
+	if is_instance_valid(finder):
+		finder.message=""
+		finder.refresh()
 
-func refresh_mode_label():
-	if scanning:
-		if is_instance_valid(mode_label): mode_label.text="巨信 · 扫一扫"
-		return
-	if is_instance_valid(mode_label): mode_label.text="相机  /  %s  ·  %s  ·  %.0f×      %s      相册 %s / 60"%["热成像 · 模拟表面温度 12–40°C" if thermal else "照片","前置" if front else "后置",zoom,phone.time_text(),photos.size()]
+func update_fov():
+	# A wider front lens fits a face at arm's length.
+	camera.fov=(88.0 if front else 65.0)/zoom
 
 func resize_sensor():
 	if not is_instance_valid(view): return
@@ -123,6 +128,11 @@ func input(event: InputEvent) -> bool:
 	if scanning and is_instance_valid(scan_ui) and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:
 		if event is InputEventMouseMotion: return false
 		if event is InputEventMouseButton and scan_ui.ui_hit(event.position): return false
+	# F1 releases the pointer. A click on a control must not also resume
+	# mouse look or fire the captured-pointer shutter.
+	if is_instance_valid(finder) and not pointer.gameplay() and Input.mouse_mode==Input.MOUSE_MODE_VISIBLE:
+		if event is InputEventMouseMotion: return false
+		if event is InputEventMouseButton and (not event.pressed or finder.ui_hit(event.position)): return false
 	if pointer.input(event): return true
 	if event.is_action_pressed("fullscreen"):
 		phone.c.game.display_settings.toggle(get_window()); phone.c.game.save_settings(); return true
@@ -131,16 +141,9 @@ func input(event: InputEvent) -> bool:
 		if event.pressed and not event.echo:
 			if scanning and key==KEY_ESCAPE: phone.open("juxin"); return true
 			if scanning and key in [KEY_P,KEY_ENTER,KEY_KP_ENTER,KEY_T,KEY_C,KEY_Z,KEY_G]: return true
-			match key:
-				KEY_ESCAPE: phone.open("home"); return true
-				KEY_TAB: phone.c.close_panel(); return true
-				KEY_G: phone.open("gallery"); return true
-				KEY_P,KEY_ENTER,KEY_KP_ENTER:
-					if pointer.gameplay(): capture()
-					return true
-				KEY_T: thermal=not thermal; switch_mode(); phone.c.game.sound.ui("tab"); return true
-				KEY_C: generation+=1; busy=false; front=not front; bearing=Vector2.ZERO; update_camera(); refresh_mode_label(); phone.c.game.sound.ui("tab"); return true
-				KEY_Z: zoom=2.0 if zoom==1 else 1.0; camera.fov=65.0/zoom; refresh_mode_label(); phone.c.game.sound.ui("adjust"); return true
+			if scanning and key==KEY_TAB: phone.c.close_panel(); return true
+			if key in [KEY_ESCAPE,KEY_TAB,KEY_G,KEY_P,KEY_ENTER,KEY_KP_ENTER,KEY_T,KEY_C,KEY_Z]:
+				command(key); return true
 		# Only movement actions are forwarded; camera shortcuts cannot activate world items.
 		for action in ["left","right","forward","back","jump","crouch","sprint"]:
 			if event.is_action(action): return false
@@ -193,7 +196,7 @@ func activate_sensor():
 	source_world=world
 	ensure_sensor(thermal,world)
 	view=sensors[thermal].view; camera=sensors[thermal].camera; thermal_stage=sensors[thermal].stage
-	camera.fov=65.0/zoom; camera.far=minf(source.far,thermal_range()) if thermal else source.far
+	update_fov(); camera.far=minf(source.far,thermal_range()) if thermal else source.far
 	if not thermal: camera.environment=source.environment; camera.attributes=source.attributes
 	apply_sensor_quality(); view.render_target_update_mode=SubViewport.UPDATE_ONCE; preview_clock=0
 
@@ -276,6 +279,17 @@ func finish_preparation(loading,ticket: int,preview_camera: Camera3D=null) -> bo
 	if not is_instance_valid(source): return false
 	lens.global_transform=source.global_transform; lens.cull_mask=source.cull_mask
 	lens.far=minf(source.far,thermal_range())
+	# Populate new actors before selecting the first thermal view. Sweeping
+	# thousands of live proxies after each 1.5 ms registration slice used to
+	# repeat most of the same work while the camera was still offscreen.
+	var start=Time.get_ticks_usec()
+	while not thermal_scene.pending.is_empty():
+		thermal_scene.pump_registry()
+		if Time.get_ticks_usec()-start>=loading.FRAME_BUDGET_US:
+			await get_tree().process_frame
+			if ticket!=loading.generation or not is_instance_valid(source): return false
+			start=Time.get_ticks_usec()
+	thermal_scene.selection_clock=0.
 	while true:
 		thermal_scene.update(.016,source.global_position,thermal_range())
 		if thermal_scene.is_ready(): break
@@ -326,7 +340,13 @@ func update_camera():
 	if is_instance_valid(selfie_actor): selfie_actor.visible=front or avatar_was_visible
 	if front:
 		var handset=phone.c.social.handsets.get(phone.c.game.local_player.peer_id)
-		if is_instance_valid(handset): camera.global_transform=handset.front_camera_pose()
+		if is_instance_valid(handset):
+			camera.global_transform=handset.front_camera_pose()
+			# Frame the face from the lens, not the forward axis of the wrist.
+			var target=source.global_position+Vector3.UP*.012
+			var to_face=target-camera.global_position
+			if to_face.length_squared()>.01 and to_face.normalized().dot(-camera.global_basis.z)>.72:
+				camera.look_at(target,Vector3.UP)
 		if is_instance_valid(selfie_actor): selfie_actor.show()
 	camera.rotate_object_local(Vector3.UP,-bearing.x); camera.rotate_object_local(Vector3.RIGHT,-bearing.y)
 
@@ -339,7 +359,7 @@ func _process(delta):
 		var c=phone.c; var p=c.game.local_player
 		if not c.enabled or c.game.phase!="playing" or not is_instance_valid(p) or p.captured or p.downed or p.death_until>c.game.state.get("elapsed",0) or c.game.ui_block or not c.actions.talking.is_empty():
 			stop(); return
-		resize_sensor(); refresh_mode_label()
+		resize_sensor()
 		if scanning:
 			if not phone.online(): phone.open("juxin",false); return
 			scan_clock+=delta
@@ -364,7 +384,7 @@ func stop():
 	scanning=false
 	generation+=1; busy=false; live=false
 	if is_instance_valid(overlay): overlay.queue_free()
-	overlay=null; mode_label=null; shutter=null; gallery_button=null; scan_ui=null; preview=null
+	overlay=null; finder=null; scan_ui=null; preview=null
 	if is_instance_valid(selfie_actor): selfie_actor.visible=avatar_was_visible
 	selfie_actor=null; heat_pairs.clear(); heat_refresh=0
 	for sensor in sensors.values():
@@ -380,14 +400,14 @@ func release_sensors():
 	sensors.clear(); source_world=null; source_roots.clear(); thermal_materials.clear(); pair_revision=Vector2i(-1,-1)
 
 func capture():
-	if busy or not is_instance_valid(view): return
-	if photos.size()>=60: feedback.text="相册已满，请先删除不需要的照片。"; phone.c.game.sound.ui("error"); return
-	if DisplayServer.get_name()=="headless": feedback.text="当前没有图形渲染，无法拍照。"; phone.c.game.sound.ui("error"); return
+	if busy or scanning or not is_instance_valid(finder) or not is_instance_valid(view): return
+	if photos.size()>=60: finder.notify("相册已满，请先删除照片",true); phone.c.game.sound.ui("error"); return
+	if DisplayServer.get_name()=="headless": finder.notify("当前没有图形渲染，无法拍照",true); phone.c.game.sound.ui("error"); return
 	busy=true; var token=generation
-	if is_instance_valid(shutter): shutter.disabled=true
-	# Let the budgeted scene finish without blocking movement or the UI.
+	finder.refresh()
+	# Keep the same sensor while the queued exposure waits for calibration.
 	if thermal and not thermal_scene.is_ready():
-		feedback.text="热成像正在准备，完成后拍照…"
+		finder.notify("校准完成后拍摄")
 		while not thermal_scene.is_ready():
 			await get_tree().process_frame
 			if token!=generation or not is_instance_valid(view): return
@@ -400,13 +420,12 @@ func capture():
 	var picture=captured_view.get_texture().get_image()
 	var problem=store_picture(picture,"前置" if front else "后置",thermal,zoom)
 	if not problem.is_empty():
-		feedback.text=problem; phone.c.game.sound.ui("error")
+		finder.notify(problem,true); phone.c.game.sound.ui("error")
 	else:
-		feedback.text="已保存到相册 · 第 %s 天 %s"%[photos.front().day,photos.front().time]; phone.c.game.sound.ui("confirm")
-		if is_instance_valid(gallery_button): gallery_button.text="相册 · %s / 60"%photos.size()
-		saved_flash.color.a=.8; create_tween().tween_property(saved_flash,"color:a",0.0,.22)
-	busy=false
-	if is_instance_valid(shutter): shutter.disabled=false
+		finder.thumbnail(picture)
+		finder.notify("已存入相册  ·  "+str(photos.front().time)); phone.c.game.sound.ui("confirm")
+		saved_flash.color.a=.58; saved_flash.create_tween().tween_property(saved_flash,"color:a",0.0,.18)
+	busy=false; finder.refresh()
 
 # A local picture, not proof for a host-side mission. Share the same limit,
 # index transaction and rollback for the phone shutter and received frames.
@@ -418,7 +437,7 @@ func store_picture(picture: Image,lens: String,infrared: bool=false,magnificatio
 		return "照片保存失败，请检查磁盘空间。"
 	var at=phone.c.game.local_player.global_position
 	photos.push_front({"file":filename,"day":phone.c.public.get("day",1),"time":phone.time_text(),"lens":lens,"thermal":infrared,"zoom":magnification,"position":[at.x,at.y,at.z]})
-	if save_index(): return ""
+	if save_index(): selected=filename; return ""
 	photos.pop_front(); DirAccess.remove_absolute(album+"/"+filename)
 	return "相册索引写入失败，照片未保存。"
 
@@ -430,28 +449,20 @@ func save_index() -> bool:
 	return DirAccess.rename_absolute(album+"/album.tmp",album+"/album.json")==OK
 
 func gallery():
-	storage(); var ui=phone.apps
-	ui.heading("相册","%s 张照片 · 保存在此战役的本机相册"%photos.size())
-	if photos.is_empty(): ui.card(phone.c.panel_body,"留住眼前的一刻","前后镜头及热成像照片都会保存在这里。"); ui.action(phone.c.panel_body,"打开相机",func(): phone.open("camera")); return
-	if not selected.is_empty():
-		for item in photos:
-			if item.file!=selected: continue
-			show_photo(phone.c.panel_body,item,360)
-			ui.action(phone.c.panel_body,"返回全部照片",func(): selected=""; delete_pending=false; phone.open("gallery",false))
-			ui.action(phone.c.panel_body,"确认删除这张照片" if delete_pending else "删除照片",func():
-				if not delete_pending: delete_pending=true; phone.open("gallery",false); return
-				var old=photos.duplicate(true); photos=photos.filter(func(p): return p.file!=selected)
-				if save_index(): DirAccess.remove_absolute(album+"/"+selected); selected=""; delete_pending=false; phone.open("gallery",false)
-				else: photos=old; phone.line("删除失败，请检查保存位置。",14))
-			return
-	var listing=ui.grid(phone.c.panel_body,190)
-	for item in photos:
-		var card=ui.card(listing); show_photo(card,item,130)
-		ui.action(card,"查看照片",func(): selected=item.file; delete_pending=false; phone.open("gallery",false))
+	storage()
+	var sheet=preload("res://scripts/campaign/phone_album.gd").new()
+	phone.c.panel_body.add_child(sheet)
+	sheet.setup(self)
 
-func show_photo(parent: Control,item: Dictionary,height: int):
-	var image=Image.load_from_file(album+"/"+str(item.file))
-	if image==null or image.is_empty(): phone.apps.text(parent,"照片文件无法读取",14); return
-	if height<200: image.resize(maxi(1,roundi(180.0*image.get_width()/image.get_height())),180,Image.INTERPOLATE_BILINEAR)
-	var texture=TextureRect.new(); texture.texture=ImageTexture.create_from_image(image); texture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; texture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; texture.custom_minimum_size.y=height; parent.add_child(texture)
-	phone.apps.text(parent,"第 %s 天 · %s\n%s · %s · %s×"%[item.day,item.time,item.lens,"热成像" if item.thermal else "照片",item.zoom],13)
+func delete_photo(filename: String) -> bool:
+	if filename!=filename.get_file() or not filename.ends_with(".png") or selected!=filename: return false
+	var index=photos.find_custom(func(item): return item.file==filename)
+	if index<0: return false
+	var item=photos.pop_at(index)
+	if not save_index():
+		photos.insert(index,item); return false
+	var path=album.path_join(filename)
+	if FileAccess.file_exists(path) and DirAccess.remove_absolute(path)!=OK:
+		photos.insert(index,item); save_index(); return false
+	selected="" if photos.is_empty() else photos[mini(index,photos.size()-1)].file
+	return true

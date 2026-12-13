@@ -40,11 +40,14 @@ func press(button: Button) -> bool:
 	motion(at)
 	var received=[false]
 	button.pressed.connect(func(): received[0]=true,CONNECT_ONE_SHOT)
+	click(at)
+	return received[0]
+
+func click(at: Vector2):
 	for down in [true,false]:
 		var ev=InputEventMouseButton.new()
 		ev.button_index=MOUSE_BUTTON_LEFT; ev.position=at; ev.global_position=at; ev.pressed=down
 		root.push_input(ev,true)
-	return received[0]
 
 func run():
 	var args=OS.get_cmdline_user_args()
@@ -83,9 +86,18 @@ func run():
 func enter(loader,ticket: int,at: int):
 	var inspected=false
 	var peak=0
+	var max_requests=0
+	var observed_heat=false
+	var heat_path=preload("res://scripts/campaign/thermal_preparation.gd").path()
 	var prev=at
 	while game.phase!="playing" or loader.busy or loader.preloading:
 		await process_frame
+		max_requests=maxi(max_requests,loader.pending_requests.size())
+		if not observed_heat and (loader.pending_requests.has(heat_path) or loader.resources.has(heat_path)):
+			observed_heat=true
+			if "--prepared" in OS.get_cmdline_user_args():
+				var street=loader.resources.get(loader.startup_package_path)
+				check(street!=null and not street.pages.is_empty() and loader.resources.has_all(Array(street.pages)),"thermal load follows all street pages")
 		var now=Time.get_ticks_msec()
 		peak=maxi(peak,now-prev); prev=now
 		if now-at>180000:
@@ -110,9 +122,105 @@ func enter(loader,ticket: int,at: int):
 	var c=game.campaign
 	check(inspected and backwards.is_empty() and last_value==100.,"preparation progress stays monotonic across ownership change")
 	check(not loader.visible and not game.ui_block and c.active and c.ui.visible and c.objective_hud.is_visible_in_tree() and c.public.five_day.event=="D1-01","first playable room, no extra barrier")
+	check(max_requests<=1,"no simultaneous resource requests")
 	check(loader.preparation_save_attempts==0 and loader.pending_requests.is_empty(),"no staged saves or orphan reads")
 	if "--prepared" in OS.get_cmdline_user_args():
 		check(not loader.startup_package_path.is_empty() and c.map.get_meta("prepared_runtime_layout",false),"paged map consumed")
-		check(c.handbook.phone.camera_app.thermal_scene.prepared,"thermal map bound")
+		check(observed_heat and c.handbook.phone.camera_app.thermal_scene.prepared,"thermal map bound")
 	await shot("apartment")
+	if "--camera" in OS.get_cmdline_user_args(): await camera_checks(c)
 	return true
+
+func key(code: Key):
+	for down in [true,false]:
+		var ev=InputEventKey.new()
+		ev.physical_keycode=code; ev.keycode=code; ev.pressed=down
+		root.push_input(ev,true)
+	await process_frame
+	await RenderingServer.frame_post_draw
+
+func camera_checks(c):
+	# Keep the opening phone call from replacing the app; the sensors,
+	# rendering and album still use the real resident and startup map.
+	game.set_physics_process(false)
+	game.local_player.set_physics_process(false)
+	c.paused=true; c.actions.finish(true); c.close_panel()
+	var phone=c.handbook.phone
+	phone.lock.load_profile(); phone.lock.configured=true; phone.lock.unlocked=true
+	c.public.evidence_album="qa-entry-"+str(OS.get_process_id())+"-"+str(Time.get_ticks_usec())
+	var sensor=phone.camera_app
+	game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+	game.pointer.setup(game)
+	game.pointer.engaged=true
+	phone.open("gallery",false)
+	for n in 4: await process_frame
+	var empty=c.panel_body.get_node_or_null("ContactSheet")
+	if not check(is_instance_valid(empty) and empty.rows.is_empty() and not empty.remove.visible,"empty album never offers deletion"): return
+	await shot("empty")
+	if not check(press(empty.find_child("ResumeCamera",true,false)),"empty album opens camera"): return
+	for n in 4: await process_frame
+	if not check(sensor.live,"handset opens actual viewfinder"): return
+	await shot("optical")
+	var baseline=sensor.photos.size()
+	await key(KEY_P)
+	for n in 4: await process_frame
+	check(sensor.photos.size()==baseline+1 and is_instance_valid(sensor.finder.thumb),"keyboard shutter updates thumbnail")
+	await key(KEY_F1)
+	check(not game.pointer.engaged,"F1 releases mouse")
+	check(press(sensor.finder.buttons[KEY_Z]) and sensor.zoom==2 and not game.pointer.engaged,"zoom control without capture")
+	check(press(sensor.finder.buttons[KEY_C]) and sensor.front,"flip control")
+	for n in 6: await process_frame
+	check(sensor.camera.global_basis.z.dot(game.local_player.camera.global_basis.z)<-.7,"front lens faces the player")
+	await shot("self-zoom")
+	await key(KEY_Z)
+	for n in 5: await process_frame
+	await shot("self")
+	await key(KEY_C)
+	check(sensor.zoom==1 and not sensor.front,"keyboard zoom and flip")
+	check(press(sensor.finder.buttons[KEY_T]) and sensor.thermal,"thermal control")
+	if not sensor.thermal: await key(KEY_T)
+	var deadline=Time.get_ticks_msec()+40000
+	while not sensor.thermal_scene.is_ready() and Time.get_ticks_msec()<deadline: await process_frame
+	for n in 6: await process_frame
+	await shot("heat")
+	check(sensor.thermal and sensor.view.own_world_3d and sensor.thermal_scene.is_ready(),"thermal is live")
+	if "--prepared" in OS.get_cmdline_user_args():
+		var tally=sensor.thermal_scene.counters
+		check(sensor.thermal_scene.prepared and tally.map_walks==0 and tally.baked_rebuilds==0 and tally.baked>0,"no thermal rescan or rebuilt street proxies")
+	print("THERMAL_LIVE ",sensor.thermal_scene.counters)
+	check(press(sensor.finder.buttons[KEY_P]),"tap shutter")
+	for n in 4: await process_frame
+	check(not game.pointer.engaged and sensor.photos.size()==baseline+2 and sensor.photos.front().thermal,"one tap saves exactly one thermal photo")
+	await shot("taken")
+	check(press(sensor.finder.buttons[KEY_G]) and c.handbook.page=="gallery" and not sensor.live,"tap album; sensor closes")
+	for n in 6: await process_frame
+	await shot("album")
+	var sheet=c.panel_body.get_node_or_null("ContactSheet")
+	if not check(is_instance_valid(sheet) and sheet.items.size()==baseline+2 and sheet.picture.texture!=null and not is_instance_valid(c.five_day.phone_intro.overlay),"contact sheet opens on the latest photo without unrelated tutorial"): return
+	check(sheet.rows[0].is_visible_in_tree() and sheet.selected==0 and sheet.items[0].thermal,"newest photograph selected")
+	check(press(sheet.rows[1]) and sheet.selected==1 and not sheet.items[sheet.selected].thermal,"switch optical and thermal without closing")
+	check(press(sheet.remove) and sheet.cancel.visible,"a deletion requires confirmation")
+	await process_frame
+	check(press(sheet.cancel) and not sheet.cancel.visible and sensor.photos.size()==baseline+2,"cancel deletion")
+	check(press(sheet.remove) and press(sheet.rows[0]) and not sheet.cancel.visible,"selecting another photograph disarms deletion")
+	var path=sensor.album.path_join(sensor.selected)
+	check(press(sheet.remove) and press(sheet.remove),"confirm only the selected test photograph")
+	for n in 4: await process_frame
+	sensor.album=""; sensor.storage()
+	check(not FileAccess.file_exists(path) and sensor.photos.size()==baseline+1 and not sensor.photos[0].thermal,"disk album contains the remaining optical photo")
+	var back=c.panel_body.find_child("ResumeCamera",true,false)
+	if not check(is_instance_valid(back) and press(back),"return to camera from contact sheet"): return
+	await process_frame
+	if not check(sensor.live,"reopen lens"): return
+	check(is_instance_valid(sensor.finder.thumb),"thumbnail survives reopening")
+	await key(KEY_T); check(not sensor.thermal,"keyboard optical")
+	check(not game.pointer.engaged,"return from gallery respects released pointer")
+	var center=sensor.finder.get_global_transform_with_canvas()*(sensor.finder.size*.5)
+	click(center)
+	for n in 4: await process_frame
+	check(game.pointer.engaged and sensor.photos.size()==baseline+1,"clicking the image resumes aim without taking a picture")
+	click(center)
+	for n in 4: await process_frame
+	check(sensor.photos.size()==baseline+2 and not sensor.photos[0].thermal,"next click fires one optical exposure")
+	await key(KEY_TAB)
+	check(not sensor.live and not root.disable_3d,"return to residence")
