@@ -35,9 +35,20 @@ func begin(id: int,key: String,token: int=0):
 	var lengths=PackedFloat32Array([0.0])
 	for i in range(1,points.size()): lengths.append(lengths[-1]+points[i-1].distance_to(points[i]))
 	var cover=c.map.get_node(entry.get_meta("cover_path")); var animation=cover.get_node("CoverAnimation")
+	# A second player must not walk through an occupied opening. Keep a
+	# footing at the closed surface for someone already standing on it
+	# when the remote opening arrives; the actual rider has mask zero.
+	var plank=cover.get_node_or_null("WoodenPanelThickness")
+	var floor_body=cover.get_node_or_null("WoodenPanelThickness/AssetCollision")
+	var lip=AABB(); var footing=null
+	if c.game.players.size()>1 and plank is MeshInstance3D and floor_body is StaticBody3D:
+		lip=plank.global_transform*plank.get_aabb()
+		footing=floor_body.duplicate(0)
+		cover.get_parent().add_child(footing)
+		footing.global_transform=floor_body.global_transform
 	var layers={}
 	for body in cover.find_children("*","StaticBody3D",true,false): layers[body]=body.collision_layer; body.collision_layer=0
-	riders[id]={"key":key,"token":token,"shaft":shaft,"cover":cover,"animation":animation,"phase":"opening","clock":0.0,"points":points,"lengths":lengths,"distance":lengths[-1] if down else 0.0,"start":p.position,"mask":p.collision_mask,"layers":layers,"input":0.0,"input_age":INPUT_TIMEOUT,"sent_axis":2.0,"send_clock":1.0}
+	riders[id]={"lip":lip,"footing":footing,"key":key,"token":token,"shaft":shaft,"cover":cover,"animation":animation,"phase":"opening","clock":0.0,"points":points,"lengths":lengths,"distance":lengths[-1] if down else 0.0,"start":p.position,"mask":p.collision_mask,"layers":layers,"input":0.0,"input_age":INPUT_TIMEOUT,"sent_axis":2.0,"send_clock":1.0}
 	shafts[shaft]=id; p.traversing=true; p.velocity=Vector3.ZERO; p.collision_mask=0; p.target_pos=p.position; p.campaign_pose_history.clear()
 	cover_pose(riders[id])
 	if p.local: c.message("扶稳梯子 · W 上行 / S 下行 · 松开按键停留，可随时反向返回",4)
@@ -53,6 +64,9 @@ func cover_pose(state):
 func finish(id: int,cancelled: bool=false):
 	if not riders.has(id): return
 	var state=riders[id]
+	if is_instance_valid(state.footing):
+		state.footing.collision_layer=0
+		state.footing.queue_free()
 	if is_instance_valid(state.cover):
 		state.phase="closing"; state.clock=OPEN_TIME; cover_pose(state)
 		for body in state.layers:
@@ -62,6 +76,25 @@ func finish(id: int,cancelled: bool=false):
 		if cancelled: p.position=state.start
 		p.target_pos=p.position; p.last_safe=p.position; p.motion_guard.air_since=-1; p.grounded=true; p.campaign_pose_history.clear()
 	shafts.erase(state.shaft); riders.erase(id)
+func guard_lip(p,motion: Vector2,delta: float) -> Vector2:
+	# Brake only the inward component at an occupied rim. Sliding along it,
+	# stepping away and the original two-way climb remain independent.
+	for rail in riders.values():
+		var lip: AABB=rail.lip
+		if not lip.has_surface(): continue
+		var at=p.global_position-lip.get_center()
+		if at.y<-.3 or at.y>1.7: continue
+		var half=Vector2(lip.size.x,lip.size.z)*.5+Vector2.ONE*.08
+		var pos=Vector2(at.x,at.z)
+		var step=pos+motion*delta
+		if absf(step.x)>=half.x or absf(step.y)>=half.y: continue
+		# Walking straight at the opening should stop, not redirect the
+		# player along the rim and onto a nearby chair or fixture.
+		if pos.normalized().dot(motion.normalized())<-.87: return Vector2.ZERO
+		var axis=0 if absf(pos.x)-half.x>absf(pos.y)-half.y else 1
+		if motion[axis]*pos[axis]<0.: motion[axis]=0.
+	return motion
+
 func saved_position(id: int,fallback: Vector3) -> Vector3:
 	return riders[id].start if riders.has(id) else fallback
 func snapshot(id: int) -> Array:

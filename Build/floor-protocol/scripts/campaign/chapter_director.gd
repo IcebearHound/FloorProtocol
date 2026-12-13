@@ -15,6 +15,8 @@ var boot_generation=0
 var session_clock_epoch=0
 var session_clock_sequence=0
 var received_clock_sequence=-1
+var published_revision=-1
+const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
 const LIVE_FIELDS=["five_day","hatch_waiting","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
@@ -744,7 +746,7 @@ func refresh_objective_hud(delta: float=0.0):
 		# The local struggle already shows the required key and pressure.
 		# Teammates keep their own objectives and pressure gauge.
 		objective_hud.hide()
-	if home_story and public.five_day.event=="D5-07" and is_instance_valid(interaction_indicator) and interaction_indicator.visible and interaction_indicator.current.has("wrap"):
+	if home_story and is_instance_valid(interaction_indicator) and interaction_indicator.visible and (interaction_indicator.current.has("wrap") or interaction_indicator.current.has("crossing")):
 		objective_hud.hide()
 	hatch_meter.visible=holding
 	if holding: hatch_meter.show_load(self)
@@ -2270,6 +2272,11 @@ func update_interaction_prompt(receipt: Dictionary={}):
 			elif key=="five_parcel_shelf" and game.local_player.inventory.equipped!="parcel": prompt.text="[ B ] 拿出包裹，再放到架上"
 		else: prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · E 放下 / 到 101 门前直接签收"
 	if State.FiveDay.active(public) and key=="five_cargo": prompt.text="[ E ] 接手包裹"
+	if prompt.text.is_empty() and not panel.visible and actions.talking.is_empty() and game.players.size()==2 and public.get("five_day",{}).get("event","")=="E-01" and public.five_day.done.has("sign"):
+		var route=five_day.evacuation.route
+		var p_local=game.local_player
+		if route.pair.near(p_local) and route.carrying(public,p_local.peer_id) and p_local!=route.support_patient() and route.live_player(p_local) and p_local.inventory.equipped=="evac_toolbox":
+			prompt.text="[ J ] 放下工具箱"
 	var rescue_hint=vitals.hint(game.local_player)
 	if not panel.visible and not rescue_hint.is_empty(): prompt.text=rescue_hint
 	if wardrobe.hidden(game.local_player) and not panel.visible:
@@ -2299,7 +2306,7 @@ func update_interaction_indicator(key: String,receipt: Dictionary={}):
 	var data=feedback.campaign(self,key)
 	present_interaction(data,receipt,feedback.outcome(game,interaction_indicator.current))
 	if data.is_empty(): return
-	if data.source in ["revive","escape","assist","pressure","lift","ladder","packing"]: prompt.text=""
+	if data.source in ["revive","escape","assist","pressure","lift","ladder","packing","crossing"]: prompt.text=""
 	elif prompt.text.begins_with("[ 按住 E ] "):
 		var lines=prompt.text.split("\n"); lines.remove_at(0); prompt.text="\n".join(lines)
 
@@ -2486,7 +2493,10 @@ func sync_state(reliable: bool=true):
 	var snapshot_view=network_view(public)
 	for id in game.players:
 		var p=game.players[id]; positions[id]=[p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.velocity,p.grounded,-1,wardrobe.hidden(p),p.hide_return,p.hide_yaw,p.home_outfit,p.lift_riding,p.lift_offset,p.health,p.downed,p.revive_target,p.revive_progress,access.snapshot(id),p.inventory.snapshot(),wardrobe.cabinets.snapshot(id)]
-	if reliable:
+	# Each peer receives a baseline in _campaign_ready. If a revision
+	# changed outside an explicit action, publish that baseline first too.
+	if reliable or published_revision!=int(public.get("revision",0)):
+		published_revision=int(public.get("revision",0))
 		for id in map_pins.keys():
 			if not game.players.has(int(id)): map_pins.erase(id)
 		for id in recipients:
@@ -2504,22 +2514,42 @@ func sync_state(reliable: bool=true):
 			live.five_day=live.five_day.duplicate(true)
 			for clip in ["group_visit","intrusion"]:
 				if live.five_day.get("world",{}).has(clip): live.five_day.world[clip].erase("frames")
-		var packet=var_to_bytes([live,positions,paused,failure]).compress(FileAccess.COMPRESSION_DEFLATE)
-		var motion_view=snapshot_view.duplicate(); motion_view.merge(live,true)
+		# Late chapters exceed a datagram even without the clips. Use the
+		# same compressed delta on the ordered reliable channel, not the
+		# entire dialogue / evidence archive ten times per second.
+		var raw=var_to_bytes([live,positions,paused,failure])
+		var packet=raw.compress(FileAccess.COMPRESSION_DEFLATE)
 		for id in recipients:
-			if packet.size()>1200: _update.rpc_id(id,motion_view,positions,paused,failure)
+			if raw.size()>MAX_LIVE_BYTES or packet.size()>MAX_LIVE_BYTES:
+				_update.rpc_id(id,snapshot_view,positions,paused,failure)
+			elif packet.size()>1200: _large_live_update.rpc_id(id,packet)
 			else: _stream_update.rpc_id(id,packet)
 
 @rpc("authority","call_remote","unreliable_ordered",4)
 func _stream_update(packet: PackedByteArray):
 	if packet.size()>1200: return
-	var decoded=bytes_to_var(packet.decompress_dynamic(32768,FileAccess.COMPRESSION_DEFLATE))
+	apply_live(packet)
+
+@rpc("authority","call_remote","reliable")
+func _large_live_update(packet: PackedByteArray):
+	if packet.size()>MAX_LIVE_BYTES: return
+	apply_live(packet)
+
+func apply_live(packet: PackedByteArray):
+	var decoded=bytes_to_var(packet.decompress_dynamic(MAX_LIVE_BYTES,FileAccess.COMPRESSION_DEFLATE))
 	if not decoded is Array or decoded.size()!=4: return
 	var live=decoded[0]
 	var clock=live.get("session_clock",{})
 	if int(clock.get("epoch",-1))!=session_clock_epoch or int(clock.get("sequence",-1))<=received_clock_sequence: return
 	# Wait for the corresponding reliable action before merging live fields.
 	if int(live.get("revision",0))!=public_revision: return
+	# Only the delta encoder intentionally strips frames. A clip whose
+	# only field is frames becomes {} on the wire; keep its local record.
+	for clip in ["group_visit","intrusion"]:
+		var group=live.get("five_day",{}).get("world",{}).get(clip)
+		var previous=public.get("five_day",{}).get("world",{}).get(clip,{})
+		if group is Dictionary and not group.has("frames") and previous.has("frames"):
+			group["frames"]=previous.frames
 	var merged=public.duplicate(); merged.merge(live,true)
 	_update(merged,decoded[1],decoded[2],decoded[3])
 
@@ -2550,10 +2580,6 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 				if not group.is_empty() and group.get("frames",[]).is_empty() and not incoming_clips[clip].is_empty(): group["frames"]=incoming_clips[clip]
 			view["session_clock"]=public.get("session_clock",clock)
 			positions={}; is_paused=paused; failed=failure
-	for clip in ["group_visit","intrusion"]:
-		var group=view.get("five_day",{}).get("world",{}).get(clip,{})
-		if not group.is_empty() and not group.has("frames"):
-			group["frames"]=public.get("five_day",{}).get("world",{}).get(clip,{}).get("frames",[])
 	var old_stage=str(public.get("stage","")); var old_day=int(public.get("day",0)); var changed=int(view.get("revision",0))!=public_revision or paused!=is_paused
 	public_revision=int(view.get("revision",0))
 	var previous_furniture=public.get("furniture_sessions",{})

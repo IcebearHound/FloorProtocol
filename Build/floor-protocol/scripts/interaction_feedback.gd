@@ -18,6 +18,9 @@ static func campaign(c,key: String) -> Dictionary:
 	if c.access.riders.has(id): return ladder(c,p,c.access.riders[id])
 	if not c.five_day.enabled(): return {}
 	var w=c.five_day; var f=c.public.five_day; var world=f.get("world",{}); var s=world.get("hatch_struggle",{}); var escape=s.get("escape",{})
+	if f.event=="E-01":
+		var crossing=w.evacuation.route.pair.guide(p)
+		if not crossing.is_empty(): return crossing
 	if f.event=="D5-06" and s.get("grabbed",false) and not escape.is_empty():
 		if id==int(f.injury.get("actor",0)):
 			var phase=mini(2,int(escape.phase)); var pressed=-1; var arrows=["←","↑","→"]

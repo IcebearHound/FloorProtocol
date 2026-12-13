@@ -416,10 +416,12 @@ func _interaction_hint(key: String) -> String:
 		var inspect=evacuation.lane.hint(key)
 		if not inspect.is_empty(): return inspect
 	var evacuation_hint=evacuation.route.hint(key)
-	if not evacuation_hint.is_empty(): return evacuation_hint
+	if key=="five_evac_support" or not evacuation_hint.is_empty(): return evacuation_hint
 	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ F ] 观察下方双闸"
 	if c.public.five_day.event=="E-01" and key=="pipe": return "[ F ] 复查清晨撤离广播 · [ E ] 收起收音机" if c.public.five_day.done.has("radio") else "[ E / F ] 核对清晨撤离广播"
-	if c.public.five_day.event in ["E-01","E-02"] and key=="five_hatch" and c.public.five_day.done.has("open"): return "[ E ] 沿梯道下行 · W / S 攀爬"
+	if c.public.five_day.event in ["E-01","E-02"] and key=="five_hatch" and c.public.five_day.done.has("open"):
+		if c.access.shafts.has(underground.SHAFT): return "" if c.public.five_day.event=="E-01" else "同伴正在爬梯"
+		return "[ E ] 沿梯道下行 · W / S 攀爬"
 	var pressure_hint=hatch_struggle.hint(key)
 	if not pressure_hint.is_empty() or key in hatch_struggle.edges: return pressure_hint
 	if key=="five_final_pin" and c.public.five_day.world.get("hatch_struggle",{}).get("grabbed",false): return ""

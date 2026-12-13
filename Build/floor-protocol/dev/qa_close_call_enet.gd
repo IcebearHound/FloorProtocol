@@ -4,6 +4,10 @@ extends SceneTree
 ## sound sink and the health debit are fixtures; no full scene is required.
 const Pursuit=preload("res://scripts/campaign/five_day_pursuit.gd")
 class Chapter extends "res://scripts/campaign/chapter_director.gd":
+	var live_bytes=0
+	func apply_live(packet: PackedByteArray):
+		live_bytes=packet.size()
+		super.apply_live(packet)
 	func update_stage(_force: bool=false): pass
 class Game extends Node3D:
 	var authority=false
@@ -118,6 +122,27 @@ func run():
 	act(13.2); await sync(true)
 	check(not guest.survival.close_call.visible and guest.game.local_player.health==75 and host.game.local_player.health==100,"hit and health agree on both sides")
 	check(host.game.cues.back()[0]=="attack_hit" and guest.game.cues.back()[0]=="attack_breath","only observers need the remote impact sound")
+	# Late chapters retain two recorded clips. A large movement update
+	# must leave both in place, not resend the dialogue archive each tick.
+	var world=host.model.data.five_day.world
+	world.group_visit={"frames":["upper landing"]}
+	world.intrusion={"frames":["lower landing"]}
+	host.model.data.dialogue_log=[]
+	host.model.data.revision=int(host.model.data.get("revision",0))+1
+	await sync()
+	check(guest.public.five_day.world.intrusion.frames==["lower landing"],"a new revision sends the reliable baseline before deltas")
+	var baseline=guest.public.get("dialogue_log")
+	var samples=PackedInt32Array()
+	var random=RandomNumberGenerator.new(); random.seed=771
+	for i in 12000: samples.append(random.randi_range(0,2147483647))
+	world.evacuation={"route":{"gate_secured":true},"samples":samples}
+	host.game.players[remote].position.z=4.5
+	guest.live_bytes=0
+	await sync()
+	var live=guest.public.five_day.world
+	check(guest.live_bytes>1200 and baseline is Array and is_same(baseline,guest.public.get("dialogue_log")),"large live packet leaves historical dialogue untouched")
+	check(live.has("evacuation") and live.evacuation.route.gate_secured and live.evacuation.samples==samples and guest.game.players[remote].target_pos.z==4.5,"gate and capsule arrive in the same compressed tick")
+	check(live.group_visit.get("frames",[])==["upper landing"] and live.intrusion.get("frames",[])==["lower landing"],"both original clips survive a large update")
 	finish()
 
 func finish():

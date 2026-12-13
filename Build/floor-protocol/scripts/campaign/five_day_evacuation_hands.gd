@@ -12,6 +12,7 @@ var snapshot={}
 var targets={}
 var approach={}
 var pose_role=""
+var case_side="right"
 var arm_root: Node3D
 var arm_meshes=[]
 var view_rigs={}
@@ -158,6 +159,8 @@ func reach(side: String,point: Vector3,normal: Vector3):
 	var fraction=clampf((Time.get_ticks_msec()-int(approach[side].ticks))/250.0,0,1)
 	wrist=player.to_global(approach[side].from).lerp(wrist,smoothstep(0,1,fraction))
 	var converted=rig.global_transform*(source.global_transform.affine_inverse()*wrist)
+	if pose_role=="support" and route.e.c.game.players.size()>1:
+		equipment.reach_with_clavicle(equipment.chains[side],converted)
 	equipment.solve(side,converted)
 	equipment.orient(equipment.chains[side].hand,(rig.global_basis*source.global_basis.inverse()*wrist_basis).orthonormalized())
 	for finger in equipment.palms[side].fingers:
@@ -178,9 +181,13 @@ func _process_modification():
 	var carrying=s.cargo.mode=="held" and s.cargo.holder==token and player.inventory.equipped=="evac_toolbox"
 	var role=("carry" if carrying else "")+("support" if s.support==token else "")
 	if role!=pose_role: approach={}; pose_role=role
-	if carrying and equipment.chains.has("right"):
-		var sign_x=signf(player.avatar.to_local(equipment.world_pose(equipment.chains.right.arm).origin).x)
-		reach("right",player.avatar.to_global(Vector3(sign_x*.25,1.10-(.36 if player.crouching else 0),.25)),player.avatar.global_basis*Vector3.DOWN)
+	# Keep the case on the outside of the pair, away from the two
+	# supporting hands. The solo rail always reserves the left hand.
+	var mate=route.pair.partner(player) if carrying and not s.support.is_empty() and s.support!=token else null
+	case_side="left" if mate and mate.position.z<player.position.z else "right"
+	if carrying and equipment.chains.has(case_side):
+		var sign_x=signf(player.avatar.to_local(equipment.world_pose(equipment.chains[case_side].arm).origin).x)
+		reach(case_side,player.avatar.to_global(Vector3(sign_x*.25,1.10-(.36 if player.crouching else 0),.25)),player.avatar.global_basis*Vector3.DOWN)
 	if s.support==token:
 		var contacts=route.support_targets(player,true)
 		for side in contacts: reach(side,contacts[side].point,contacts[side].normal)
@@ -204,7 +211,7 @@ func capture():
 	var f=route.e.c.public.five_day; var s=f.world.get("evacuation",{}).get("route",{}); var token=route.e.identity(route.e.c.public,player.peer_id)
 	var carrying=not s.is_empty() and s.cargo.mode=="held" and s.cargo.holder==token and player.inventory.equipped=="evac_toolbox"
 	var engaged=f.event in ["E-01","E-02"] and not s.is_empty() and (carrying or s.support==token)
-	if engaged and carrying and hands.has("right"): route.bind_case(player,hands.right.point)
+	if engaged and carrying and hands.has(case_side): route.bind_case(player,hands[case_side].point)
 	if engaged and s.support==token:
 		# Both original hands belong to the shoulder/forearm contact here;
 		# their previously selected handheld equipment resumes on release.
@@ -264,7 +271,7 @@ func solve_view_arm(entry: Dictionary,side: String,target: Vector3):
 	# of the same physical case while its final wrist/palm retain source pose.
 	var side_x=signf(player.camera.to_local(shoulder).x)
 	var pole=player.camera.global_basis*Vector3(side_x*1.5,.45,.1)
-	if pose_role.begins_with("carry"): pole=player.camera.global_basis*Vector3(side_x*1.52,.05 if side=="right" else -.52,.45)
+	if pose_role.begins_with("carry"): pole=player.camera.global_basis*Vector3(side_x*1.52,.05 if side==case_side else -.52,.45)
 	pole=(pole-direction*pole.dot(direction)).normalized()
 	solver.swing(chain.arm,chain.forearm,shoulder+direction*along+pole*height); solver.swing(chain.forearm,chain.hand,target)
 
@@ -277,7 +284,7 @@ func update_arms(engaged: bool):
 	for row in arm_meshes:
 		var source=row.source.get_ref()
 		if not is_instance_valid(source): row.copy.hide(); continue
-		row.copy.global_transform=view_rigs[row.side].delta*source.global_transform; row.copy.set_surface_override_material(0,source.get_active_material(row.surface)); row.copy.visible=source.is_visible_in_tree() and (row.side!="left" or not pose_role.begins_with("carry") or targets.has("left"))
+		row.copy.global_transform=view_rigs[row.side].delta*source.global_transform; row.copy.set_surface_override_material(0,source.get_active_material(row.surface)); row.copy.visible=source.is_visible_in_tree() and (not pose_role.begins_with("carry") or targets.has(row.side))
 
 func release():
 	targets={}; snapshot={}; approach={}; pose_role=""

@@ -1,12 +1,14 @@
 extends "res://dev/qa_hatch_relay.gd"
 ## Start directly from a saved, untreated bite. Each side drives its own
 ## camera and keyboard; synchronize only at observable scene transitions.
+func expected_event(): return "D5-07"
+
 func ready() -> bool:
-	return game.phase=="playing" and c.active and not c.receiving_boot and not game.campaign_loading.busy and is_instance_valid(game.local_player) and c.public.get("five_day",{}).get("event","")=="D5-07"
+	return game.phase=="playing" and c.active and not c.receiving_boot and not game.campaign_loading.busy and is_instance_valid(game.local_player) and c.public.get("five_day",{}).get("event","")==expected_event()
 
 func owner_route():
 	var file=OS.get_environment("FLOOR_RELAY_SAVE")
-	if not check(c.model.load_game(file) and c.model.data.five_day.event=="D5-07" and not c.model.data.five_day.injury.treated,"untreated night checkpoint"): return
+	if not check(c.model.load_game(file) and c.model.data.five_day.event==expected_event() and c.model.data.five_day.injury.treated==(expected_event()=="E-01"),"correct saved injury stage"): return
 	if not check(c.model.data.members.has(game.reconnect_token.sha256_text()) and c.model.save_game(),"isolated copy preserves identity"): return
 	game.listen_port=port
 	game.boot_args.append("--host-test"); game.host_game(); game.boot_args.remove_at(game.boot_args.size()-1)
@@ -15,13 +17,13 @@ func owner_route():
 	if not await wait_for(func(): return game.roster.size()==2,"real client joined"): return
 	await game.campaign_loading.begin(true)
 	if not await wait_for(func():return ready() and c.ready_peers.size()==1,"both players present"): return
-	await bedside()
+	await play_scene()
 
 func guest_route():
 	if not await wait_for(func():return marked("lobby"),"local server"): return
 	game.join_game("127.0.0.1:"+str(port))
-	if not await wait_for(ready,"guest sees care scene",180.): return
-	await bedside()
+	if not await wait_for(ready,"guest sees saved scene",180.): return
+	await play_scene()
 
 func point_at(node):
 	for i in 6:
@@ -49,7 +51,7 @@ func care_state():
 func bandage():
 	return c.public.five_day.holds.get("dress",{})
 
-func bedside():
+func play_scene():
 	p=game.local_player; game.pointer.engaged=true
 	await step(24)
 	if "--prepared" in OS.get_cmdline_user_args():

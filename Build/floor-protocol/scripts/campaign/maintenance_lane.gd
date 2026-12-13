@@ -239,7 +239,7 @@ func next_step() -> Dictionary:
 		return {"key":"five_evac_cargo","title":"带上工具箱" if f.done.has("open") else "提起储备箱旁的工具箱"}
 	if not f.done.has("observe"): return {"key":"five_evac_view","title":"在活地板旁检查双闸"}
 	if not f.done.has("open"): return {"key":"five_hatch","title":"只打开地铁闸"}
-	if point.y> -6: return {"key":"five_hatch","title":"沿检修梯下去"}
+	if point.y> -6: return {"key":"five_hatch","title":"等同伴下完梯子" if not p.traversing and c.access.shafts.has(e.w.underground.SHAFT) else "沿检修梯下去"}
 	if not f.done.has("steps"):
 		var at_gate=point.z<gate.z
 		var title="穿过铁网闸门" if not at_gate else "等身后的铁闸落锁" if not s.gate_secured else "停下，回头看闸后"
@@ -248,13 +248,15 @@ func next_step() -> Dictionary:
 	if not f.done.has("sign"):
 		return {"key":"five_evac_sign","title":"对照拓印，按同号键" if absf(point.z-junction.z)<2. else "沿左墙找分流器"}
 	var token=e.identity(c.public,p.peer_id)
-	if s.crossings.get(token,0)==3: return {"key":"five_evac_bridge","title":"等同伴和工具箱到对岸"}
+	if s.crossings.get(token,0)==3:
+		if not s.cargo.crossed and s.cargo.holder==token: return {"key":"five_evac_support","title":"回到桥头，手提工具箱过桥"}
+		return {"key":"five_evac_bridge","title":"等同伴和工具箱到对岸"}
 	if s.cargo.holder==token and p.inventory.equipped!="evac_toolbox": return {"key":"five_evac_support","title":"从背包拿出工具箱"}
 	if s.support==token: return {"key":"five_evac_bridge","title":"W / S 沿栏走   Q 松手" if c.game.players.size()==1 else "扶稳，和同伴一起走"}
 	if point.x<e.bridge.x and s.crossings.get(token,0)!=2: return {"key":"five_evac_support","title":"退回桥头，再扶稳过桥"}
 	if point.distance_to(e.bridge)>5.: return {"key":"five_evac_support","title":"前方左转，去黄标桥头" if point.x>junction.x-2 else "沿地灯去桥头"}
 	if c.game.players.size()==1: return {"key":"five_evac_support","title":"蹲下，靠近左边黄扶手" if not p.crouching else "对准左侧黄标按 Q 扶栏"}
-	return {"key":"five_evac_support","title":"提箱过桥，留人扶伤者" if s.cargo.holder==token else "靠近同伴，扶伤者过桥"}
+	return {"key":"five_evac_support","title":e.route.pair.instruction(p,s,token)}
 
 func hint(key: String) -> String:
 	var c=e.c; var f=c.public.five_day

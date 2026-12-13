@@ -26,6 +26,7 @@ var inset: MarginContainer
 var shell: StyleBoxFlat
 var escape_cue
 var wrap_cue
+var crossing_cue
 
 func _ready():
 	name="InteractionIndicator"
@@ -68,6 +69,9 @@ func _ready():
 	wrap_cue=preload("res://scripts/bedside_wrap_cue.gd").new()
 	wrap_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(wrap_cue); wrap_cue.hide()
+	crossing_cue=preload("res://scripts/bridge_crossing_cue.gd").new()
+	crossing_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(crossing_cue); crossing_cue.hide()
 	hide()
 
 func draw_progress():
@@ -128,11 +132,12 @@ func layout_card(data: Dictionary):
 	var assist=data.get("source","")=="assist"
 	var escape=assist or (data.get("kind","")=="qte" and data.get("source","")=="escape")
 	var wrap=data.has("wrap")
-	escape_cue.visible=escape; wrap_cue.visible=wrap
-	inset.visible=not (escape or wrap)
-	shell.shadow_size=0 if escape or wrap else 6
-	if assist or wrap:
-		var side="wrap" if wrap else "assist"
+	var crossing=data.has("crossing")
+	escape_cue.visible=escape; wrap_cue.visible=wrap; crossing_cue.visible=crossing
+	inset.visible=not (escape or wrap or crossing)
+	shell.shadow_size=0 if escape or wrap or crossing else 6
+	if assist or wrap or crossing:
+		var side="crossing" if crossing else "wrap" if wrap else "assist"
 		if card_layout!=side:
 			card_layout=side; shell.bg_color=Color.TRANSPARENT
 			set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
@@ -181,6 +186,9 @@ func layout_card(data: Dictionary):
 			offset_top=-90 if beside_care else -393; offset_bottom=10 if beside_care else -293
 func render(data: Dictionary):
 	layout_card(data)
+	if card_layout=="crossing":
+		crossing_cue.sync(data); skill_circle.reset(); show()
+		return
 	if card_layout=="wrap":
 		wrap_cue.sync(data); skill_circle.reset(); show()
 		return

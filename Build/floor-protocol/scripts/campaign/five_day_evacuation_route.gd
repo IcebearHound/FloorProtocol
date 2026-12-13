@@ -10,6 +10,7 @@ var props: Node3D
 var case: Node3D
 var case_grip: Marker3D
 var hand_rigs={}
+var pair=preload("res://scripts/campaign/bridge_pair.gd").new(self)
 var support_token=""
 var support_acquire=0.0
 var case_contact={}
@@ -165,7 +166,7 @@ func live_player(p,ladder: bool=false,case_equip: bool=false) -> bool:
 	return not p.downed and not p.hidden and not p.captured and p.death_until<=p.game.state.get("elapsed",0) and (not p.traversing or (ladder and e.c.access.riders.has(p.peer_id))) and not p.inventory.bag_open and (not busy or taking_out) and not p.monitor and p.hold_progress<=0
 func bind_case(p,palm: Vector3):
 	if not is_instance_valid(case) or not is_instance_valid(case_grip) or p.inventory.equipped!="evac_toolbox" or not live_player(p,true) or not carrying(e.c.public,p.peer_id): return
-	case.global_basis=p.global_basis.orthonormalized()*Basis.from_scale(case.scale)
+	case.global_basis=(p.avatar.global_basis*Basis(Vector3.UP,PI) if pair.partner(p)!=null else p.global_basis).orthonormalized()*Basis.from_scale(case.scale)
 	case.global_position=palm-case.global_basis*case_grip.position
 	var bounds: AABB=case.get_meta("box_bounds")
 	case_contact={"peer":p.peer_id,"ticks":Time.get_ticks_msec(),"point":case.global_transform*bounds.get_center()-e.c.ORIGIN-Vector3.UP*.05}
@@ -266,7 +267,8 @@ func input(event: InputEventKey) -> bool:
 	if code==KEY_Q and e.c.public.five_day.event=="E-01":
 		var token=e.identity(e.c.public,e.c.game.local_player.peer_id)
 		var s=e.c.public.five_day.world.evacuation.route
-		if e.c.aim()=="five_evac_support" or not token.is_empty() and s.support==token:
+		var offer=e.c.aim()=="five_evac_support" if e.c.game.players.size()==1 else pair.available(e.c.game.local_player,e.c.public.five_day)
+		if offer or not token.is_empty() and s.support==token:
 			e.c.request("five_evac_route","support",""); return true
 	return false
 func hint(key: String) -> String:
@@ -277,7 +279,7 @@ func hint(key: String) -> String:
 	if key=="five_evac_cargo": return "[ E ] 提起工具箱" if f.world.evacuation.route.cargo.mode=="ground" else "同伴提着工具箱"
 	if key=="five_evac_support" and f.event=="E-01":
 		if f.world.evacuation.route.support==e.identity(e.c.public,e.c.game.local_player.peer_id): return "[ Q ] 松手"
-		if e.c.game.players.size()>1: return "[ Q ] 扶住伤者"
+		if e.c.game.players.size()>1: return "[ Q ] 扶住伤者" if pair.available(e.c.game.local_player,f) else ""
 		return "[ Q ] 扶住栏杆" if e.c.game.local_player.crouching else "[ Ctrl ] 蹲下，靠近黄标"
 	return ""
 func request(id: int,action: String):
@@ -304,13 +306,12 @@ func request(id: int,action: String):
 	elif action=="support" and c.model.data.five_day.event=="E-01" and absf(point.x-at.x)<4 and absf(point.z-at.z)<1.4:
 		var injured=injured_player()
 		if s.support==token: s.support=""; e.w.commit(); return
+		if c.game.players.size()>1 and not pair.available(p,c.model.data.five_day): return
 		if c.game.players.size()==1:
 			if not p.crouching: c.send_message(id,"蹲下，靠近左边的黄标。"); return
 			if absf(point.y-at.y)>.5 or absf(point.z-at.z-.65)>.7 or not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets.five_evac_support,1.55):
 				c.send_message(id,"靠近左边的黄标再扶栏。"); return
 		if not live_player(injured) or p.global_position.distance_to(injured.global_position)>1.25: c.send_message(id,"先贴近伤者肩臂再扶助；单人靠近栏杆蹲下扶栏。"); return
-		if c.game.players.size()>1 and p==injured: c.send_message(id,"请由身旁队友扶助。途中可停下或退回。"); return
-		if c.game.players.size()>1 and cargo.mode=="held" and cargo.holder==token: c.send_message(id,"先放下重物或交给另一名队员，再腾手扶助伤者。"); return
 		s.support=token; support_token=token; support_acquire=.95
 	else: return
 	e.w.commit()
@@ -375,7 +376,9 @@ func unscaled_orthogonal(basis: Basis) -> bool:
 	return absf(basis.x.length()-1)<.0001 and absf(basis.y.length()-1)<.0001 and absf(basis.z.length()-1)<.0001 and absf(basis.x.dot(basis.y))<.0001 and absf(basis.x.dot(basis.z))<.0001 and absf(basis.y.dot(basis.z))<.0001
 func whole_body_past_gate(p,g: Dictionary,far: bool=true) -> bool:
 	if g.is_empty() or not p is CharacterBody3D or p.downed or p.hidden or p.traversing or not e.route_position(p.global_position): return false
-	if far and not p.has_floor_support(): return false
+	# Remote capsules ease toward accepted packets without move_and_slide.
+	# Test the actual replicated feet, not their stale local slide flags.
+	if far and not (p.has_floor_support() if p.local else p.motion_guard.supported(p,p.global_position)): return false
 	if (p.collision_layer & g.gate.collision_mask)==0 or (p.collision_mask & g.gate.collision_layer)==0: return false
 	var count=0; var half=g.box.shape.size*.5
 	for owner in p.get_shape_owners():
@@ -568,7 +571,9 @@ func visuals():
 	var cargo_layer=4 if case.visible and cargo.mode!="packed" and not local_carrier and c.public.five_day.event in ["E-01","E-02"] else 0
 	if c.targets.five_evac_cargo.collision_layer!=cargo_layer: c.targets.five_evac_cargo.collision_layer=cargo_layer
 	var near_bridge=is_instance_valid(patient) and absf(patient.global_position.x-c.ORIGIN.x-at.x)<4 and absf(patient.global_position.z-c.ORIGIN.z-at.z)<1.4 and absf(patient.global_position.y-c.ORIGIN.y-at.y)<.5
-	var support_layer=4 if visible and c.public.five_day.event=="E-01" and near_bridge else 0
+	# A teammate at the shoulder can use Q by proximity. Never intercept
+	# the ray to a real player / case with a box attached to their chest.
+	var support_layer=4 if visible and c.public.five_day.event=="E-01" and near_bridge and c.game.players.size()==1 else 0
 	if c.targets.five_evac_support.collision_layer!=support_layer: c.targets.five_evac_support.collision_layer=support_layer
 func update_cargo_audio(cargo: Dictionary,visible: bool):
 	# Seed restored/hidden state silently; consume skipped cues immediately.

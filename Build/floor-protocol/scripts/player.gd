@@ -118,6 +118,7 @@ var view_running=false
 const JUMP_SPEED=6.7
 const GRAVITY=18.0
 var grounded=true
+var shoulder_turn=false
 var jump_buffer=0.0
 var ground_grace=0.0
 var equipment: SkeletonModifier3D
@@ -187,6 +188,11 @@ func _process(delta):
 	update_avatar_shadows()
 	down_blend=move_toward(down_blend,1.0 if downed else 0.0,delta*2.5)
 	var avatar_rotation=avatar.rotation; avatar_rotation.z=PI*.5*smoothstep(0,1,down_blend)
+	var route=game.campaign.five_day.evacuation.route if is_instance_valid(game.campaign) and game.campaign.active else null
+	var partner=route.pair.partner(self) if route else null
+	if partner or shoulder_turn:
+		avatar_rotation.y=route.pair.heading(self,partner)-rotation.y if partner else PI
+		shoulder_turn=partner!=null
 	if avatar.rotation!=avatar_rotation: avatar.rotation=avatar_rotation
 	var avatar_position=Vector3(.65,.30,0)*down_blend
 	if avatar.position!=avatar_position: avatar.position=avatar_position
@@ -440,8 +446,10 @@ func _physics_process(delta):
 	var can_move = (game.pointer.gameplay() or (game.pointer.owns_focus() and monitor)) and game.phase=="playing" and not game.ui_block and not captured and death_until<=game.state.get("elapsed",0) and not hidden
 	if (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
 	if is_instance_valid(game.campaign) and game.campaign.active and (game.campaign.paused or game.campaign.failure): can_move=false
-	var guided=can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.route.solo_rail(self)
-	crouching = can_move and (guided or Input.is_action_pressed("crouch"))
+	var route=game.campaign.five_day.evacuation.route if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active else null
+	var guided=route!=null and route.solo_rail(self)
+	var partner=route.pair.partner(self) if route else null
+	crouching = can_move and not partner and (guided or Input.is_action_pressed("crouch"))
 	badge = can_move and not monitor and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
 	var input = Input.get_vector("left","right","forward","back") if can_move else Vector2.ZERO
 	var run = can_move and Input.is_action_pressed("sprint") and not sprint_exhausted and stamina>0 and input.length()>.1 and not crouching and not monitor and not badge and input.y<.5
@@ -462,7 +470,8 @@ func _physics_process(delta):
 	var dir=transform.basis*Vector3(input.x,0,input.y)
 	var planar=Vector2(velocity.x,velocity.z)
 	var desired=Vector2(dir.x,dir.z)*speed
-	if guided: desired=game.campaign.five_day.evacuation.route.along_rail(self,input)*speed
+	if guided: desired=route.along_rail(self,input)*speed
+	elif partner: desired=route.pair.steer(self,partner,input.y)*speed
 	if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hold_event in ["D2-03","D3-02","D3-04"]:
 		var shift=game.campaign.five_day
 		var follow=Vector2.INF
@@ -473,8 +482,10 @@ func _physics_process(delta):
 		if follow.is_finite():
 			desired=follow; run=false
 	var horizontal_velocity=steer(planar,desired,delta)
+	if is_instance_valid(game.campaign) and game.campaign.active and not game.campaign.access.riders.is_empty():
+		horizontal_velocity=game.campaign.access.guard_lip(self,horizontal_velocity,delta)
 	velocity.x=horizontal_velocity.x; velocity.z=horizontal_velocity.y
-	var skill_block=is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked()
+	var skill_block=partner!=null or (is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked())
 	if trace: trace.mark("player/input_velocity")
 	step_vertical(delta,can_move and not monitor and not inventory.bag_open and not inventory.busy(self) and not skill_block,can_move and not skill_block and Input.is_action_just_pressed("jump"))
 	if trace: trace.mark("player/vertical")

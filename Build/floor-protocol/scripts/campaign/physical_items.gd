@@ -256,7 +256,9 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 		"contaminated_parcel": row=world.get("night",{}); field="carrier"; token_field=""
 		"well_bypass": row=world.get("well_repair",{})
 		"evac_toolbox":
-			row=world.get("evacuation",{}).get("route",{}).get("cargo",{})
+			var route=world.get("evacuation",{}).get("route",{})
+			if route.get("support","") in [c.member_tokens[id],c.member_tokens[to]]: return false
+			row=route.get("cargo",{})
 			if row.get("holder","")!=str(c.member_tokens[id]) or owned(c.model.data,to).get("evac_toolbox",0)>0 or other.carrying_cargo(): return false
 			row.holder=str(c.member_tokens[to]); field=""
 		"care_kit","care_dressing","care_water","dirty_canvas":
@@ -294,6 +296,10 @@ static func give_target(c,p) -> int:
 	if item in ["none","phone"] or p.inventory.bag_open or p.monitor: return 0
 	var to=peer_target(c,p)
 	if to==0 or int(owned(c.public,p.peer_id).get(item,0))<=0: return 0
+	if item=="evac_toolbox":
+		var route=c.public.five_day.world.evacuation.route
+		var evac=c.five_day.evacuation
+		if not route.support.is_empty() and route.support in [evac.identity(c.public,p.peer_id),evac.identity(c.public,to)]: return 0
 	if item in CARE.values():
 		var receiver=str(c.public.physical_items.members.get(str(to),""))
 		var layout=c.public.five_day.world.medical_care.supplies

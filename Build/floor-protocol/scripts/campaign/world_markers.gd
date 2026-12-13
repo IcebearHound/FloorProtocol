@@ -26,7 +26,13 @@ func _process(_delta):
 		# Taking the rod means stepping off the pedal. Guide the free
 		# partner to it without hiding explicit teammate pins.
 		var busy=chapter.public.get("five_day",{}).get("event","")=="D5-06" and chapter.five_day.hatch_struggle.holding_for_crew()
+		# The paired dots show both feet and the remaining span. Don't put
+		# a second "support" target on the patient's own shoulder.
+		var cue=chapter.interaction_indicator
+		if is_instance_valid(cue) and cue.visible and cue.current.has("crossing"): busy=true
 		var key="" if busy else chapter.handbook.destination()
+		if key=="five_evac_support" and chapter.game.players.size()>1 and chapter.five_day.evacuation.route.pair.near(chapter.game.local_player):
+			busy=true; key=""
 		var route={} if busy else chapter.handbook.navigation_route()
 		var here=chapter.game.local_player.global_position
 		var detour: Dictionary=route.get("detour",{})
