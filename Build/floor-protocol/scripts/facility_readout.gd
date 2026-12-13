@@ -32,7 +32,7 @@ static func aim(h,key: String):
 		var pending=g.storage.intent(g.local_player,key)
 		if not pending.is_empty() and g.local_player.inventory.busy(g.local_player):
 			stamp(h,"取出中",GOLD)
-		else: Prompt.aim(h.canvas,"E",pending.get("title","存取物资"))
+		else: Prompt.aim(h.canvas,"E",pending.get("title","存取物资"),657. if key=="supply_campaign" else 525.)
 		return
 	if key=="campaign_manifest" and s.get("campaign_manifest",false):
 		if g._near(g.local_player,key):
@@ -46,6 +46,18 @@ static func aim(h,key: String):
 		stamp(h,"已接通" if key.begins_with("relay_") else "检修完毕"); return
 	if key=="archive" and s.archive_done or key in s.get("tapes",[]): stamp(h,"已封存"); return
 	if key=="rescue": stamp(h,"收容室无人",DIM); return
+	if key=="exit" and s.get("campaign_mode",false):
+		var step=g.director.lift_step(g.local_player)
+		if step in ["equip","file","call","depart"] and not g._near(g.local_player,key):
+			stamp(h,"靠近读卡器",DIM)
+			return
+		match step:
+			"equip": Prompt.aim(h.canvas,"E","拿出档案")
+			"lost": stamp(h,"档案遗落",GOLD)
+			"escort": stamp(h,"等持档人交接",DIM)
+			"gather": stamp(h,"等候同伴   ·   还差 %d 人"%g.director.outside_lift(),GOLD)
+		# Power, clearance and countdown are on the actual reader.
+		return
 	if key=="security": Prompt.aim(h.canvas,"E","接入监控"); return
 	var title=str(g.world.targets[key].title).replace(" · 按住 E "," · ").replace(" · 长按 E "," · ").replace(" · E "," · ")
 	Prompt.aim(h.canvas,"E",title)

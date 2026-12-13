@@ -186,6 +186,7 @@ static func facility(g,key: String) -> Dictionary:
 		duration=g.world.wing.throw_duration(key)
 		if not s.get("power_done",false) or not g.facilities.ready_for(key): status="先完成供电与前置检修"
 	elif key in ["archive","dossier","exit","rescue","charge"]:
+		if key=="exit" and s.get("campaign_mode",false) and (not g._near(p,key) or g.director.lift_step(p) not in ["file","call","depart"]): return {}
 		if key=="archive" and s.get("archive_done",false) or key=="dossier" and not s.get("case_ground",false): return {}
 		duration=(2.5 if p.role==0 else 4.0) if key=="rescue" else .8 if key=="dossier" else 2.0 if key=="exit" else 3.0
 		if key=="rescue" and not g.players.values().any(func(ally): return ally.captured): return {}
@@ -232,6 +233,8 @@ static func facility(g,key: String) -> Dictionary:
 		data.status_text="拧动手轮" if teeth==0 else "已卡住  %d / 4"%teeth
 	elif key=="relay_pump":
 		data.title="合上旁路"; data.status_text="向上推闸"
+	if key=="exit" and s.get("campaign_mode",false):
+		data.title="核验下行" if s.elevator_called else "呼叫电梯" if s.case_delivered else "交档并呼梯"
 	if key=="charge": data.progress=p.battery/100.0; data.seconds=0; data.status_text="按住 E 为终端充电"; data.tip="电量 %d%% · 松键停止充电"%roundi(p.battery)
 	if not status.is_empty(): data.status="blocked"; data.status_text=status; data.tip=""; data.show_progress=false
 	return data

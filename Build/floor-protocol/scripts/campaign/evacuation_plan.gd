@@ -9,6 +9,7 @@ const BLUEPRINT=Color("151e25")
 const ROOMS={"pump":"泵房","dense":"密集库","medical":"医务","power":"配电","office":"办公","ward":"病区","archive":"档案","supply":"设备","reception":"接待"}
 var guide
 var pointing=""
+var custody=Rect2()
 var pins: Dictionary={}
 var plan_scale=1.
 var origin=Vector2.ZERO
@@ -25,6 +26,7 @@ func project(point: Vector3) -> Vector2:
 	return origin+Vector2(point.x,point.z)*plan_scale
 
 func pick(at: Vector2) -> String:
+	if custody.has_point(at): return "supply_campaign"
 	var best=15.
 	var selected=""
 	for key in pins:
@@ -99,9 +101,23 @@ func _draw():
 			draw_arc(at,9,0,TAU,28,color,1.8,true)
 		draw_circle(at,5 if main else 4,BLUEPRINT)
 		draw_circle(at,3.5 if main else 2.5,color,not entry.optional or main,1.4 if entry.optional and not main else -1.,true)
+	# B-07 and the first fuse share a room, barely nine pixels apart.
+	# Give the locker its own full hit area outside the floor polygons.
+	custody=Rect2()
+	if pins.has("supply_campaign"):
+		custody=Rect2(size.x-88,38,81,58)
+		var hot=guide.selected=="supply_campaign" or pointing=="supply_campaign"
+		var tint=HONEY if hot else TEAL
+		var at=pins.supply_campaign
+		var link=Vector2(custody.get_center().x,at.y)
+		draw_polyline(PackedVector2Array([at,link,Vector2(link.x,custody.end.y)]),Color(tint,.7),1.5,true)
+		draw_rect(custody,Color("344441") if hot else Color("18292d"))
+		draw_rect(custody,tint,false,1.5)
+		draw_string(Ink.BODY,custody.position+Vector2(0,23),"B-07",HORIZONTAL_ALIGNMENT_CENTER,81,19,tint)
+		draw_string(Ink.BODY,custody.position+Vector2(0,45),"寄存箱",HORIZONTAL_ALIGNMENT_CENTER,81,15,PAPER)
 	var facing=Vector2(-sin(p.yaw),-cos(p.yaw))
 	draw_colored_polygon(PackedVector2Array([start+facing*12,start+facing.rotated(2.45)*8,start-facing*3,start+facing.rotated(-2.45)*8]),TEAL)
-	draw_string(Ink.BODY,Vector2(12,22),"B / 07",HORIZONTAL_ALIGNMENT_LEFT,-1,14,PAPER)
+	draw_string(Ink.BODY,Vector2(12,22),"设施层",HORIZONTAL_ALIGNMENT_LEFT,-1,14,PAPER)
 	draw_circle(Vector2(18,size.y-20),4,TEAL)
 	draw_string(Ink.BODY,Vector2(29,size.y-15),"你",HORIZONTAL_ALIGNMENT_LEFT,-1,15,TEAL)
 	if not job.is_empty():

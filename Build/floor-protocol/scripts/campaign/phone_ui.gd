@@ -167,7 +167,7 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	layer.queue_free()
 	if is_instance_valid(surface): surface.queue_free()
 	if ticket!=loading.generation: return
-func closed():
+func closed(teardown: bool=false):
 	apps.line_page.confirm=""
 	if c.five_day.enabled(): c.five_day.phone_intro.clear_overlay()
 	pickup_page=""
@@ -181,7 +181,8 @@ func closed():
 	if is_instance_valid(backdrop): backdrop.hide()
 	if not c.active and is_instance_valid(c.game.local_player):
 		c.game.local_player.monitor=false; c.game.local_player.stationary_monitor=false
-		c.game.request_action("inventory_bag","close")
+		# Session teardown can run after ENet has flushed its final disconnect.
+		if not teardown: c.game.request_action("inventory_bag","close")
 func stow_for_item(key: String):
 	if key=="phone": return
 	pickup_page=""

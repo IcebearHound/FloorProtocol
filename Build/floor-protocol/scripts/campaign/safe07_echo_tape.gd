@@ -45,6 +45,41 @@ void fragment(){
 	dish.add_child(mark); mark.position.y=-.039
 	return mark
 
+# The tape and the lift use the same face, evidence and hand contact.
+static func impostor(c,f,scene: Node3D,left: bool) -> Dictionary:
+	var hands
+	var item: Node3D
+	var double=preload("res://scripts/staff_avatar.gd").new()
+	scene.add_child(double); double.remove_from_group("dialogue_actors")
+	double.build(false,0,c.game.local_player.avatar.appearance)
+	double.set_process(false)
+	double.animation.play("motion/carry"); double.animation.pause()
+	if is_instance_valid(double.skeleton):
+		hands=Counter.CounterPose.new(); hands.bind(double,double.skeleton)
+	if left:
+		item=c.safe07.bowl(); double.add_child(item)
+		ink_circle(item)
+	else:
+		item=Node3D.new(); double.add_child(item)
+		f.slab(item,Vector3.ZERO,Vector3(.333,.152,.005),"f2e4bd")
+		f.slab(item,Vector3(0,.054,.004),Vector3(.265,.012,.003),"584038")
+		f.ink(item,Vector3(0,-.019,.006),"13   S-"+str(c.public.code),.053,"241508")
+		for i in 8: f.slab(item,Vector3(.157,i*.018-.066,.001),Vector3(.007,.009,.006),"2e2824")
+	return {"body":double,"hands":hands,"item":item}
+
+static func present_item(double,hands,item,left: bool,show_item: float,look: float):
+	var grip=Vector3(.04,1.12+.303*show_item,.359)
+	item.position=grip
+	item.rotation.x=-1.47*show_item if left else -.36
+	item.rotation.z=-.052 if left else .093
+	if is_instance_valid(hands):
+		# Grip the back corners, not the registration number or the ink mark.
+		var offset=Vector3(.152,-.028,-.045) if left else Vector3(.177,-.024,-.065)
+		hands.show_hands({
+			"left":double.to_global(grip+offset),
+			"right":double.to_global(grip+Vector3(-offset.x,offset.y,offset.z))
+		},lerpf(.18,-.38,look),.34*(1-look))
+
 func prepare(c,f):
 	size=Vector2i(720,432)
 	own_world_3d=true; transparent_bg=false
@@ -74,22 +109,8 @@ func prepare(c,f):
 	top.omni_range=5; top.light_energy=1.81
 	var rim=OmniLight3D.new(); scene.add_child(rim); rim.position=Vector3(.64,2.82,-1.35)
 	rim.light_energy=2.32; rim.omni_range=3.24
-	double=preload("res://scripts/staff_avatar.gd").new()
-	scene.add_child(double); double.remove_from_group("dialogue_actors")
-	double.build(false,0,c.game.local_player.avatar.appearance)
-	double.set_process(false)
-	double.animation.play("motion/carry"); double.animation.pause()
-	if is_instance_valid(double.skeleton):
-		hands=Counter.CounterPose.new(); hands.bind(double,double.skeleton)
-	if left:
-		item=c.safe07.bowl(); double.add_child(item)
-		ink_circle(item)
-	else:
-		item=Node3D.new(); double.add_child(item)
-		f.slab(item,Vector3.ZERO,Vector3(.333,.152,.005),"f2e4bd")
-		f.slab(item,Vector3(0,.054,.004),Vector3(.265,.012,.003),"584038")
-		f.ink(item,Vector3(0,-.019,.006),"13   S-"+str(c.public.code),.053,"241508")
-		for i in 8: f.slab(item,Vector3(.157,i*.018-.066,.001),Vector3(.007,.009,.006),"2e2824")
+	var subject=impostor(c,f,scene,left)
+	double=subject.body; hands=subject.hands; item=subject.item
 	code=write(Vector2(23,12),"",27)
 	state=write(Vector2(539,12),"",24)
 	var rail=ColorRect.new(); add_child(rail); rail.position=Vector2(28,397); rail.size=Vector2(664,4); rail.color=Color("aab9af")
@@ -124,15 +145,5 @@ func draw_frame():
 	double.animation.seek(minf(time,4.)*.85,true)
 	var show_item=smoothstep(2.95,4.31,time)
 	var look=smoothstep(4.42,4.88,time)
-	var grip=Vector3(.04,1.12+.303*show_item,.359)
-	item.position=grip
-	item.rotation.x=-1.47*show_item if left else -.36
-	item.rotation.z=-.052 if left else .093
-	if is_instance_valid(hands):
-		# Grip the back corners, not the registration number or the ink mark.
-		var offset=Vector3(.152,-.028,-.045) if left else Vector3(.177,-.024,-.065)
-		hands.show_hands({
-			"left":double.to_global(grip+offset),
-			"right":double.to_global(grip+Vector3(-offset.x,offset.y,offset.z))
-		},lerpf(.18,-.38,look),.34*(1-look))
+	present_item(double,hands,item,left,show_item,look)
 	render_target_update_mode=SubViewport.UPDATE_ONCE

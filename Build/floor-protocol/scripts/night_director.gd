@@ -95,7 +95,7 @@ func tick(delta: float):
 	if s.case_carrier!=0 and game.players.has(s.case_carrier): s.case_pos=game.players[s.case_carrier].position
 	if s.elevator_called and not s.elevator_announced and s.elapsed>=s.elevator_ready_at:
 		s.elevator_announced=true
-		game.broadcast("电梯已到。行动中的员工全部进入电梯，长按 E 下行至末班地铁站。",7)
+		if not s.get("campaign_mode",false): game.broadcast("电梯已到。行动中的员工全部进入电梯，长按 E 下行至末班地铁站。",7)
 		game.broadcast_sound("bell",Vector3(0,1,16))
 
 func _announce_mimic_hunt():
@@ -266,10 +266,31 @@ func update_case_target():
 	game.world.targets.dossier.position=pos
 	game.world.targets.dossier.area.position=pos
 
+# Campaign reader: a keycap is a promise. The local indicator and the
+# authoritative hold must agree even before arrival or after a handoff.
+func outside_lift() -> int:
+	var missing=0
+	for ally in game.players.values():
+		if not ally.captured and game.world.layout.at(ally.position).id!="elevator": missing+=1
+	return missing
+
+func lift_step(p) -> String:
+	var s=game.state
+	if not s.power_done: return "off"
+	if not game.objectives_done(): return "orders"
+	if not s.case_delivered:
+		if s.case_ground: return "lost"
+		if s.case_carrier!=p.peer_id: return "escort"
+		if p.inventory.equipped!="case": return "equip"
+		return "file"
+	if not s.elevator_called: return "call"
+	if s.elapsed<s.elevator_ready_at: return "wait"
+	return "gather" if outside_lift()>0 else "depart"
+
 func on_hold(p,key: String,delta: float) -> bool:
 	var s=game.state
 	if key not in ["archive","dossier","exit"]: return false
-	if key=="archive" and s.archive_done:
+	if (key=="archive" and s.archive_done) or (key=="exit" and s.get("campaign_mode",false) and lift_step(p) not in ["file","call","depart"]):
 		p.hold_progress=0
 		return true
 	p.hold_progress+=delta
@@ -301,20 +322,19 @@ func on_hold(p,key: String,delta: float) -> bool:
 				game.notify_player(p.peer_id,"档案尚未送抵电梯："+case_status(),5)
 				return true
 			s.case_delivered=true
+			if s.get("campaign_mode",false): p.inventory.equipped="none"
 			s.case_carrier=0
 			s.case_ground=false
 		if not s.elevator_called:
 			s.elevator_called=true
 			s.elevator_ready_at=s.elapsed+18
-			game.broadcast("电梯将在 18 秒后抵达。档案已安全入柜；接回队友，准备最终核验。",7)
+			if not s.get("campaign_mode",false): game.broadcast("电梯将在 18 秒后抵达。档案已安全入柜；接回队友，准备最终核验。",7)
 			cue("电梯回应了呼叫。走廊里的员工也回应了")
 			return true
 		if s.elapsed<s.elevator_ready_at:
 			game.notify_player(p.peer_id,"电梯抵达还需 %s 秒。可离开按钮补给或救援。" % ceili(s.elevator_ready_at-s.elapsed),3)
 			return true
-		var missing=0
-		for ally in game.players.values():
-			if not ally.captured and game.world.layout.at(ally.position).id!="elevator": missing+=1
+		var missing=outside_lift()
 		if missing==0: game.subway.begin()
 		else: game.notify_player(p.peer_id,"仍有 %s 名行动中的队友未进入电梯。" % missing,4)
 	return true
@@ -348,7 +368,7 @@ func _process(_delta):
 	dossier.position=s.get("case_pos",Vector3.ZERO)+Vector3(0,.08,0)
 	if s.get("case_carrier",0)!=0 and game.players.has(s.case_carrier):
 		var p=game.players[s.case_carrier]
-		dossier.visible=p.held_item.shows("cargo")
+		dossier.visible=p.held_item.shows("cargo") and (not p.local or p.dev_third_person)
 		dossier.global_position=p.avatar.to_global(Vector3(0,.89 if p.crouching else 1.25,.45)); dossier.rotation.y=p.rotation.y
 		dossier.position.y-=.4*p.held_item.lowered
 	case_label.visible=s.get("case_ground",false)

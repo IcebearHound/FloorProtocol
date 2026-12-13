@@ -3,6 +3,8 @@ extends Node
 var game
 var chapter
 var scene: Node3D
+var landing: Node3D
+var custody: Node3D
 var save_clock=0.0
 var live_departures={}
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
@@ -13,6 +15,10 @@ func setup():
 	scene=load("res://scenes/campaign_facilities.tscn").instantiate(); game.world.add_child(scene)
 	# No floating instruction over the desk, phone or hatch.
 	for label in scene.find_children("*","Label3D",true,false): label.hide()
+	landing=preload("res://scripts/campaign/facility_dispatch.gd").new()
+	scene.add_child(landing); landing.build(chapter)
+	custody=preload("res://scripts/campaign/facility_custody.gd").new()
+	scene.add_child(custody); custody.build(chapter,scene)
 	var desk=preload("res://scripts/campaign/transfer_desk.gd").new()
 	scene.add_child(desk); desk.build(game,scene)
 	for key in TARGETS:
@@ -167,6 +173,7 @@ func restore_member(id: int,token: String,live_reconnect: bool=false) -> bool:
 	for key in VECTOR_FIELDS:
 		var xyz=record.get(key,[])
 		if xyz.size()==3: p.set(key,Vector3(xyz[0],xyz[1],xyz[2]))
+	if not game.subway.active(): landing.clear_threshold(p)
 	# Disconnect releases a locker for other players. Do not put a reconnecting
 	# player inside an occupied locker or in the obsolete region of a prior act.
 	if p.hidden:

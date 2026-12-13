@@ -37,23 +37,25 @@ static func draw(h):
 		Prompt.aim(h.canvas,"E","离开",709.)
 		return
 	g.guidance.draw(h)
-	var time=int(s.get("remaining",720))
-	var section="07   /   末班车站" if g.subway.active() else "07   /   NIGHT SHIFT"
-	if g.guidance.campaign_facility(): section="SAFE-07   /   "+("泵房维护道" if g.guidance.prefer_maintenance else "正门电梯")
-	h.text(Vector2(55,56),section,14,FADED)
-	h.line(Vector2(55,70),Vector2(78,70),AMBER,2)
-	h.text(Vector2(88,77),objective(g,s),18,PAPER)
-	h.text(Vector2(1310,60),"%02d:%02d" % [time/60,time%60],23,RED if time<90 else FADED)
-	if p.exposure>=20:
-		var title="身份暴露" if p.exposure>=65 else "正在被留意"
-		var color=RED if p.exposure>=65 else AMBER
-		h.text(Vector2(56,117),title,15,color)
-		h.line(Vector2(56,130),Vector2(180,130),Color(0.479,0.468,0.476,.25),2)
-		h.line(Vector2(56,130),Vector2(56+124*p.exposure/100,130),color,2)
+	if g.guidance.campaign_facility():
+		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))
+	else:
+		var time=int(s.get("remaining",720))
+		var section="07   /   末班车站" if g.subway.active() else "07   /   NIGHT SHIFT"
+		h.text(Vector2(55,56),section,14,FADED)
+		h.line(Vector2(55,70),Vector2(78,70),AMBER,2)
+		h.text(Vector2(88,77),objective(g,s),18,PAPER)
+		h.text(Vector2(1310,60),"%02d:%02d" % [time/60,time%60],23,RED if time<90 else FADED)
+		if p.exposure>=20:
+			var title="身份暴露" if p.exposure>=65 else "正在被留意"
+			var color=RED if p.exposure>=65 else AMBER
+			h.text(Vector2(56,117),title,15,color)
+			h.line(Vector2(56,130),Vector2(180,130),Color(0.479,0.468,0.476,.25),2)
+			h.line(Vector2(56,130),Vector2(56+124*p.exposure/100,130),color,2)
 	if not p.monitor and not g.ui_block and h.modal=="" and not h.rules_visible:
 		var target=p.aim_target()
 		h.canvas.draw_circle(Vector2(720,450),1.4,Color(0.876,0.855,0.87,.65))
-		if target!="":
+		if target!="" and g.pointer.gameplay():
 			if g.field_devices.handles(target): Readout.draw(h,target)
 			elif not h.interaction_indicator.visible: Readout.aim(h,target)
 	if not h.rules_visible and not p.monitor: team_marks(h,g,p,s)
@@ -78,13 +80,10 @@ static func draw(h):
 		h.text(Vector2(1270,731),"EMF",13,FADED)
 		for i in range(3): h.rect(Rect2(1270+i*19,750-i*5,11,12+i*5),RED if i<p.emf_signal else Color(0.479,0.468,0.476,.22))
 	var part=fmod(float(s.get("elapsed",0)),48)
-	if s.get("rules",[]).has("bell") and part>=36 and part<44:
-		if not p.monitor and g.guidance.campaign_facility():
-			var title="走廊 · 准备静止" if part<40 else "走廊 · 保持静止"
-			var width: float=preload("res://scripts/horror_typography.gd").FONT.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
-			h.text(Vector2(720.0-width*.5,200),title,23,AMBER,true)
-		else:
-			h.text(Vector2(635,200),"准备静止" if part<40 else "保 持 静 止",23,AMBER,true)
+	if g.guidance.campaign_facility() and not p.monitor:
+		preload("res://scripts/facility_signals.gd").draw(h,g,p)
+	elif s.get("rules",[]).has("bell") and part>=36 and part<44:
+		h.text(Vector2(635,200),"准备静止" if part<40 else "保 持 静 止",23,AMBER,true)
 	elif g.is_yellow(): h.text(Vector2(651,200),"关闭手电",20,AMBER,true)
 	elif s.get("rules",[]).has("quiet") and fmod(s.get("elapsed",0),72)>=52:
 		h.text(Vector2(658,200),"静默时段",17,FADED,true)
@@ -105,9 +104,9 @@ static func draw(h):
 static func controls_hint(g,s: Dictionary) -> Dictionary:
 	var intro=float(s.get("elapsed",0))<12
 	if is_instance_valid(g.campaign) and g.campaign.enabled:
-		# The campaign quickbar already owns the right-hand footer and lists
-		# phone/backpack shortcuts. Keep movement help below the left status bar.
-		return {"position":Vector2(52,890),"text":"WASD 移动 · 空格跳跃 · E 交互 · 右键反击" if intro else ""}
+		# Players have already walked the five days. The field instruments
+		# and equipment bar expose only the controls still needed here.
+		return {"position":Vector2(52,890),"text":""}
 	# Equipment controls and onboarding share one row instead of overlapping
 	# two baselines. Backpack/journal keys remain beside their own HUD entries.
 	return {"position":Vector2(440,878),"text":"滚轮切换 · 左键使用"+("   |   WASD 移动 · 空格跳跃 · E 交互 · Tab 监控" if intro else "")}
@@ -116,7 +115,16 @@ static func objective(g,s: Dictionary) -> String:
 	if is_instance_valid(g.subway) and g.subway.active(): return g.subway.objective()
 	if is_instance_valid(g.guidance) and g.guidance.campaign_facility():
 		var job=g.guidance.current()
-		if not job.is_empty() and (job.key!="exit" or not s.get("elevator_called",false)): return str(job.label)
+		if not job.is_empty():
+			if job.key=="exit":
+				match g.director.lift_step(g.local_player):
+					"equip","file": return "送档案到电梯读卡器"
+					"escort": return "护送持档人至电梯"
+					"call": return "呼叫电梯"
+					"wait": return "电梯抵达倒计时   %02d"%ceili(s.elevator_ready_at-s.elapsed)
+					"gather": return "全员在电梯前集合"
+					"depart": return "核验下行至站台"
+			return str(job.label)
 	if s.get("elevator_called",false):
 		var wait=ceili(maxf(0,s.elevator_ready_at-s.elapsed))
 		return "电梯抵达 · %02d" % wait if wait>0 else "全员进入电梯 · 长按 E 核验"

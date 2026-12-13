@@ -211,7 +211,7 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 		five_day.window.emergency.recover(model.data)
 		resume_story_cargo(model.data,member_tokens)
 	trace.mark("state")
-	game.start_round(int(model.data.seed),model.data.stage not in ["facility","complete"])
+	game.start_round(int(model.data.seed),model.data.stage not in ["facility","complete"],model.data.stage=="facility")
 	trace.mark("start_round")
 	enabled=true
 	_boot(model.public_view())
@@ -399,7 +399,7 @@ func stop():
 	# Tear down the actual modal before freeing its optical views. Hiding only
 	# the CanvasLayer leaves a live panel and viewport textures across modes.
 	if is_instance_valid(panel):
-		close_panel()
+		close_panel(true)
 		clear_panel()
 	ready_peers.clear()
 	fridge_users.clear()
@@ -893,7 +893,7 @@ func clear_panel():
 	if is_instance_valid(vent_view): vent_view.queue_free(); vent_view=null
 	if camera_view: camera_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 
-func close_panel():
+func close_panel(teardown: bool=false):
 	if modal_key=="five_evac_record": five_day.evacuation.observation.close()
 	camera_install.c=self; camera_install.cancel()
 	if actions.mandatory() and active and not failure: return
@@ -909,10 +909,10 @@ func close_panel():
 	spiderbot.leave()
 	actions.finish()
 	if was_open: game.sound.ui("close")
-	handbook.phone.closed()
+	handbook.phone.closed(teardown)
 	modal_key=""; panel.hide(); game.ui_block=false
-	if not storage_key.is_empty(): request("cabinet","storage_close",storage_key)
-	if not fridge_key.is_empty(): request("fridge","close",fridge_key)
+	if not teardown and not storage_key.is_empty(): request("cabinet","storage_close",storage_key)
+	if not teardown and not fridge_key.is_empty(): request("fridge","close",fridge_key)
 	if was_open: game.pointer.resume_from_ui()
 	handbook.phone.reset_layout(false)
 	if camera_view: camera_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -1456,7 +1456,11 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if before!=public.stage or action.begins_with("home_") or action.begins_with("job_") or action in ["buy","pet","install","remove","intake","fridge","radio","block_power","cache"]: model.save_game()
 	sync_state()
 	if failure: open_panel("failure")
-	elif public.stage=="facility": enter_facility()
+	elif public.stage=="facility":
+		# The response remains in the phone transcript. The landing now
+		# presents the handoff for the whole party, not just the caller.
+		enter_facility()
+		return
 	elif modal_key!="":
 		if before!=public.stage or action=="rest": close_panel()
 		elif modal_key!="handbook" or handbook.page!="inventory": open_panel(modal_key)
@@ -2801,6 +2805,7 @@ func clear_optics():
 func enter_facility():
 	# Build the facility's walkable grid when it first becomes the playable
 	# world, never in the residential arrival frame. Ordinary shifts are unchanged.
+	game.state.erase("facility_entry")
 	if game.state.erase("residential_entry"): game._refresh_round_navigation.call_deferred()
 	if game.authority: spiderbot.release(0)
 	if _spiderbot!=null: _spiderbot.reset()
@@ -2823,7 +2828,6 @@ func enter_facility():
 	if is_instance_valid(facility_story): facility_story.dispose()
 	facility_story=load("res://scripts/campaign/facility_story.gd").new(); facility_story.game=game; facility_story.chapter=self; add_child(facility_story); facility_story.setup()
 	if not facility_story.restore() and game.authority: facility_story.checkpoint()
-	game.hud.notify("隔离区失守。去 B-07 取回物资。   [ R ] 撤离路线",7)
 
 func facility_hold(p,key: String,delta: float) -> bool:
 	return facility_story.hold(p,key,delta) if enabled and not active and is_instance_valid(facility_story) else false

@@ -135,6 +135,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 			meal=fx; item=meal.item
 	if item not in ["none","flashlight","detector","nutrition","cargo","revival","well_bypass","window_boards"] and not item_models.has(item):
 		var prop=preload("res://scripts/held_prop_factory.gd").create(item,player.game.world.library); stage.add_child(prop); player.prepare_viewmodel(prop); prop.hide(); item_models[item]=prop
+	var filing=item=="cargo" and player.game.state.get("case_carrier",0)==player.peer_id
+	if filing and not item_models.has("cargo"):
+		var folder=preload("res://scripts/facility_dossier.gd").new()
+		stage.add_child(folder); folder.build(); player.prepare_viewmodel(folder)
+		item_models.cargo=folder
 	var scanning=item=="detector"
 	clock+=delta
 	var blend=1-exp(-delta*12); var look=Vector2(player.yaw,player.pitch)
@@ -155,6 +160,10 @@ func update(delta: float,running: bool=false,speed: float=0):
 		var model=item_models[key]
 		model.visible=player.held_item.shows(key) and not player.monitor and not bag.bag_open and not (key=="powerbank" and player.game.ui_block)
 		model.transform=Transform3D(Basis.from_euler(Vector3(.12,-PI/2 if key=="lure" else PI,-.08)),Vector3(-.21,-.20,-.48)+shift+lower+Vector3(.02,.015,-.035)*reach)
+		if key=="cargo":
+			model.visible=model.visible and filing
+			if model.visible: model.pose(player,shift+lower)
+			continue
 		if preload("res://scripts/story_document_model.gd").supports(key):
 			model.transform=preload("res://scripts/story_document_model.gd").first_person_pose()
 			model.position+=shift+lower+Vector3(.02,.015,-.035)*reach

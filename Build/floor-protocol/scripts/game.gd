@@ -664,7 +664,7 @@ func ensure_facility():
 	facility_ready=true
 	world.hide()
 
-func start_round(round_seed: int=0,residential_entry: bool=false):
+func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facility: bool=false):
 	if not authority: return
 	ensure_facility()
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
@@ -684,6 +684,7 @@ func start_round(round_seed: int=0,residential_entry: bool=false):
 	# state, but a residential arrival is not a facility shift announcement.
 	# Travel with the existing boot packet, including for late joiners.
 	if residential_entry: state["residential_entry"]=true
+	if campaign_facility: state["facility_entry"]=true
 	for key in world.doors: state.doors[key]=false
 	lockers.reset()
 	expedition.reset()
@@ -746,8 +747,9 @@ func _apply_round_start():
 	hud.rules_until=0
 	if residential: return
 	pointer.refresh()
-	sound.effect("bell",-18,.8)
-	hud.notify("R 展开车票。别把签章交给和你同名的人。" if subway.active() else "交接完成。R 随时查阅本层须知；先到接待处开始工作。",9)
+	if not state.get("facility_entry",false) and not state.get("campaign_mode",false):
+		sound.effect("bell",-18,.8)
+		hud.notify("R 展开车票。别把签章交给和你同名的人。" if subway.active() else "交接完成。R 随时查阅本层须知；先到接待处开始工作。",9)
 	_refresh_round_navigation.call_deferred()
 	if boot_args.has("--join-test"):
 		local_player.monitor=true
@@ -848,6 +850,8 @@ func _unhandled_input(event):
 			local_player.stationary_monitor=local_player.monitor
 			if is_instance_valid(campaign) and campaign.enabled: campaign.phone_facility.enter_station()
 			sound.ui("open" if local_player.monitor else "close")
+		elif key=="exit" and state.get("campaign_mode",false) and director.lift_step(local_player)=="equip" and _near(local_player,key):
+			request_action("inventory_equip","case")
 		elif key=="power" and not state.fuses_installed: request_action("install_fuse")
 		elif key.begins_with("supply_") and state.searched.has(key):
 			var pending=storage.intent(local_player,key)
@@ -1161,7 +1165,7 @@ func _tick_players(delta):
 				state.violations+=1
 				log_event("身份破绽",p.name_tag+"："+breaking)
 			p.exposure=minf(100,p.exposure+delta*13)
-			if int(state.elapsed*2)!=int((state.elapsed-delta)*2): notify_player(id,breaking,1.2)
+			if not state.get("campaign_mode",false) and int(state.elapsed*2)!=int((state.elapsed-delta)*2): notify_player(id,breaking,1.2)
 		elif distance>7 and p.exposure<65:
 			p.exposure=maxf(0,p.exposure-delta*1.9)
 		p.current_violation=breaking

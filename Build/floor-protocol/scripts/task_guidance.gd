@@ -42,9 +42,9 @@ func fuse_steps(out: Array,s: Dictionary,p):
 	for key in tubes:
 		var room=game.world.layout.at(game.world.targets[key].position).title
 		var detail="按住 E 拔出保险丝" if game.storage.sealed_fuse(key) else "按 E 存取" if s.searched.has(key) else "按住 E 搜索"
-		add_task(out,key,"取保险丝 · "+room,false,detail,{"title":"取保险丝","area":room,"detail":detail,"progress":"已备 %d/2"%ready})
+		add_task(out,key,"取保险丝 · "+room,false,detail,{"fuses":true,"title":"取保险丝","area":room,"detail":detail,"progress":"已备 %d/2"%ready})
 	if held>0:
-		add_task(out,"power","安装保险丝 · 备用配电室",false,"对准插座按 E 取出，再按 E 装入。",{"title":"安装保险丝","area":"备用配电室","progress":"已装 %d/2"%inserted})
+		add_task(out,"power","安装保险丝 · 备用配电室",false,"对准插座按 E 取出，再按 E 装入。",{"fuses":true,"title":"安装保险丝","area":"备用配电室","progress":"已装 %d/2"%inserted})
 	if held==0:
 		var label="去配电面板与同伴会合" if ready==2 else "查看配电面板"
 		add_task(out,"power",label,false,"需要两枚保险丝。已安装 %d / 2；你手上没有保险丝。"%inserted)
@@ -75,7 +75,7 @@ func campaign_alternatives(out: Array,s: Dictionary):
 		var detail="沿备用维护道撤离。" if needs.is_empty() else "尚需"+"、".join(needs)+"。"
 		add_task(out,"campaign_service","备用维护路线",false,detail)
 	var stock=s.get("containers",{}).get("supply_campaign",{}).get("items",{})
-	if not s.searched.has("supply_campaign") and stock.values().any(func(amount): return int(amount)>0):
+	if stock.values().any(func(amount): return int(amount)>0):
 		add_task(out,"supply_campaign","B-07 · 取回寄存物资",true)
 	if not s.get("campaign_help",false) and not s.get("campaign_neighbors",[]).is_empty():
 		add_task(out,"campaign_neighbor","同车邻居 · 联系后方支援",true,"请邻居争取接应时间，补充 B-07 的急救用品。")
@@ -164,6 +164,7 @@ func refresh():
 	var rescue=not entries.is_empty() and entries[0].key=="rescue"
 	if campaign_facility() or game.subway.active():
 		if not entries.any(func(job):return job.key==manual_target): manual_target=""
+		if manual_target=="supply_campaign" and game.local_player.storage_key=="supply_campaign": manual_target=""
 		var target=manual_target
 		if target.is_empty() and prefer_maintenance and campaign_facility():
 			var next=maintenance_target(game.state)
@@ -274,11 +275,7 @@ func draw(h):
 	var delta=waypoint-p.position
 	var angle=wrapf(atan2(-delta.x,-delta.z)-p.yaw,-PI,PI)
 	var bearing="↑" if absf(angle)<.65 else "↓" if absf(angle)>2.45 else "←" if angle>0 else "→"
-	var range_hint="%d m  ·  %s"%[int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"]
-	if campaign_facility():
-		h.text(Vector2(55,168),bearing+"  "+range_hint,17,ink)
-		h.text(Vector2(55,192),"R 路线图    [ / ] 切换目标",13,Color("b7b2ad"))
-	else:
+	if not campaign_facility():
 		h.text(Vector2(55,172),bearing+"  "+job.label.left(27),17,ink)
 		h.text(Vector2(55,197),"%dm  ·  %s  ·  [ / ] 切换目标" % [int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"],13,Color("b7b2ad"))
 	var camera=p.camera

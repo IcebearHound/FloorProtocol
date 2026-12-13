@@ -42,7 +42,7 @@ static func intent(p,key: String) -> Dictionary:
 	var equip=put and p.inventory.equipped!=item and p.inventory.amount(item,p)>0
 	var verb="拿出" if equip else "存入" if put else "取出"
 	var name=preload("res://scripts/inventory.gd").NAMES[item]
-	return {"item":item,"equip":equip,"title":verb+name+(" · 整组" if not equip and choice.ends_with(":24") else "")}
+	return {"item":item,"equip":equip,"take":not put,"title":verb+name+(" · 整组" if not equip and choice.ends_with(":24") else "")}
 
 func action(p,request: String,value: String) -> bool:
 	if request not in ["container_open","container_close","container_transfer","container_collect"]: return false
@@ -99,7 +99,7 @@ func transfer(p,key: String,item: String,quantity: int,direction: String) -> boo
 	if held+delta==0 and p.inventory.equipped==item: p.inventory.equipped="none"
 	if item=="fuse": game.state.team_fuses+=delta
 	container.revision+=1
-	if item=="fuse": game.notify_player(p.peer_id,"已取出保险丝 · 个人 %s / 2" % p.inventory.amount("fuse",p) if direction=="take" else "保险丝已存回此箱，任务导向已更新。",4)
+	if item=="fuse" and not (direction=="take" and game.state.get("campaign_mode",false)): game.notify_player(p.peer_id,"已取出保险丝 · 个人 %s / 2" % p.inventory.amount("fuse",p) if direction=="take" else "保险丝已存回此箱，任务导向已更新。",4)
 	game.broadcast_sound("pickup",game.world.targets[key].position)
 	p.inventory.begin(p,"interact")
 	game.log_event("物资转移",p.name_tag+" / "+key+" / "+item+" / "+str(delta))
