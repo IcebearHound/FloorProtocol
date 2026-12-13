@@ -23,7 +23,9 @@ func stage(event: String,done: Dictionary={}):
 	c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
 func click_named(parent: Node,title: String):
 	for button in parent.find_children("*","Button",true,false):
-		if button.text==title: button.pressed.emit(); return true
+		if button.text==title and button.is_visible_in_tree() and not button.disabled:
+			button.pressed.emit()
+			return true
 	return false
 func run():
 	for arg in OS.get_cmdline_user_args():
@@ -44,7 +46,10 @@ func run():
 	var started=menu and c.active and not game.campaign_loading.busy and is_instance_valid(game.local_player) and c.public.get("five_day",{}).get("event","")=="D1-01"
 	check(started,"production menu Start reaches five-day opening")
 	if not started: finish(menu,started); return
-	game.process_mode=Node.PROCESS_MODE_DISABLED
+	# Freeze simulation, not the handset's raise animation and layout.
+	game.set_physics_process(false)
+	c.set_physics_process(false)
+	game.local_player.set_physics_process(false)
 	var phone=c.handbook.phone
 	phone.lock.load_profile(); phone.lock.configured=true; phone.lock.unlocked=true
 	c.phone_power.ensure(1).level=80
@@ -52,6 +57,10 @@ func run():
 	c.phone_power.publish(); c.close_panel(); c.paused=false; c.failure=false
 	phone.lock.unlocked=true
 	check(c.targets.has("phone"),"community landline remains an available world target")
+	# Opening a phone app equips it and publishes the live model. Do that
+	# before projecting the SMS, or it overwrites the fixture with D1-01.
+	if game.local_player.inventory.equipped!="phone": c.request("equip_item","phone")
+	check(game.local_player.inventory.equipped=="phone","phone is equipped before the isolated SMS projection")
 	stage("D1-02")
 	check(c.State.FiveDay.tasks(c.public).size()==1 and c.State.FiveDay.tasks(c.public)[0].id=="sms","aunt opening requires only the SMS")
 	check(c.handbook.destination().is_empty(),"aunt SMS has no community landline destination")
@@ -60,7 +69,9 @@ func run():
 	for node in root.find_children("*","Control",true,false):
 		if node.get_script()!=null and node.get_script().resource_path=="res://scripts/campaign/world_markers.gd": markers=node; break
 	if is_instance_valid(markers):
-		markers._process(0); check(markers.marker_labels.is_empty(),"aunt SMS produces no world marker")
+		c.refresh_objective_hud()
+		markers._process(0)
+		check(c.instrument.mode=="phone" and markers.marker_labels.is_empty(),"aunt SMS shows the handset instead of a world marker")
 	else: check(false,"production world markers found")
 	phone.open("map",false)
 	var map
@@ -73,6 +84,12 @@ func run():
 		check(map.route_points.is_empty() and map.route_text.contains("手机中操作"),"map clears stale landline route and explains phone action")
 	check(click_named(c.panel,"导航当前任务"),"map current-task action exists")
 	check(c.handbook.page=="tasks","current-task navigation opens phone tasks for aunt SMS")
+	check(c.public.five_day.event=="D1-02","map to task navigation keeps the current SMS step")
+	await create_timer(.72).timeout
+	check(phone.device.raised and c.panel.is_visible_in_tree() and Rect2(Vector2.ZERO,Vector2(root.size)).encloses(c.panel.get_global_rect()),"task action is on the raised screen")
+	if DisplayServer.get_name()!="headless":
+		await RenderingServer.frame_post_draw
+		root.get_texture().get_image().save_png(output.path_join("aunt-task.png"))
 	check(click_named(c.panel,"查看张阿姨的短信"),"aunt SMS task has its direct app action")
 	check(c.handbook.page=="juxin" and phone.apps.contact=="npc:张阿姨 · 通讯录","aunt task opens the saved SMS conversation")
 	c.close_panel()
@@ -115,6 +132,7 @@ func run():
 func finish(menu: bool,started: bool):
 	var report={"checks":checks.size(),"failures":failures,"details":checks,"menu":menu,"fiveDayMenuStart":started,"exportedFeature":OS.has_feature("five-day-original-v6-preview"),"scope":"Real menu Start, actual map/task/SMS UI and world marker control; isolated catalogue states for phone-only tasks and physical/manual navigation. No full campaign or multiplayer replay."}
 	FileAccess.open(output.path_join("report.json"),FileAccess.WRITE).store_string(JSON.stringify(report,"\t"))
-	game.process_mode=Node.PROCESS_MODE_INHERIT; c.public=c.model.public_view(); game.return_menu(); game.queue_free()
+	game.set_physics_process(true); c.set_physics_process(true)
+	c.public=c.model.public_view(); game.return_menu(); game.queue_free()
 	for i in 12: await process_frame
 	print("PHONE_TASK_NAVIGATION_RESULT ",JSON.stringify({"checks":checks.size(),"failures":failures})); quit(0 if failures.is_empty() else 1)

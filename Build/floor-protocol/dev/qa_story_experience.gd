@@ -63,7 +63,7 @@ func run():
 	var data=view("D1-01"); var receipt=Receipt.new()
 	check(receipt.tick(data,.1,true)=="","initial load is silent")
 	data.five_day.done.wifi_check=true
-	check(receipt.tick(data,.1,true).contains("Wi-Fi"),"first physical milestone gets immediate receipt")
+	check(receipt.tick(data,.1,true)=="✓ 找到了断点","first physical milestone gets immediate receipt")
 	for i in 60: receipt.tick(data,.1,true)
 	check(receipt.tick(data,.1,true)=="","duplicate snapshots cannot renew receipts")
 	data.five_day.done.data_pack=true; receipt.tick(data,.1,false)
@@ -114,9 +114,15 @@ func run():
 	data=view("D1-05"); receipt.reset(); receipt.tick(data,0,true)
 	data.five_day.done.flashlight=true
 	check(not receipt.tick(data,.1,true).contains("+1"),"already-owned tool does not invent a second reward")
+	data=view("D1-05"); receipt.reset(); receipt.tick(data,0,true)
+	data.five_day.done.flashlight=true; data.supplies.flashlight=int(data.supplies.get("flashlight",0))+1
+	var carried=data.supplies.duplicate()
+	check(receipt.tick(data,.1,true).contains("手电筒 +1") and data.supplies==carried,"actual item gain is visible without granting extras")
+	# Packing the individual portions is visible in the scene and inventory.
+	# A duplicate reward strip here would cover the runners at the window.
 	data=view("D3-03"); receipt.reset(); receipt.tick(data,0,true)
 	data.five_day.done.pack=true; data.supplies.pizza=4
-	check(receipt.tick(data,.1,true).contains("留餐 +4"),"actual consumable gain is visible without granting extras")
+	check(receipt.tick(data,.1,true).is_empty() and data.supplies.pizza==4,"packing keeps all four portions without a second overlay")
 	# Exercise production widgets without building or copying the full world.
 	var runtime=Runtime.new(); root.add_child(runtime)
 	var chapter=Chapter.new(); chapter.game=runtime; chapter.public=view("D1-01")
@@ -127,6 +133,12 @@ func run():
 	check(not chapter.task_progress.visible and not chapter.task_progress_bar.visible,"unseen story steps have no completion meter")
 	chapter.public.five_day.done.wifi_check=true; chapter.refresh_objective_hud(.1)
 	check(chapter.milestone_receipt.visible and not chapter.task_progress_bar.visible,"first confirmed action produces a receipt without spoiling later choices")
+	var workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+	var frames=view("D3-05")
+	frames.five_day.done={"front":true,"back":true,"shutter":true}
+	check(workflow.work_progress(frames).bars==[[3,4]],"count seated frames rather than future jobs")
+	frames.five_day.done.inner=true
+	check(workflow.work_progress(frames).is_empty(),"no reinforcement meter after last frame")
 	chapter.public=view("D4-04")
 	var f=chapter.public.five_day
 	for id in ["fixed","clear","bot","handoff","outside","distance","signal","close"]: f.done[id]=true

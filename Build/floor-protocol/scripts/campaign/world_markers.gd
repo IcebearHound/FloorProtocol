@@ -2,6 +2,7 @@ extends Control
 var chapter
 var marker_shapes=[]
 var marker_labels=[]
+var bend=Vector2.INF
 func _ready(): mouse_filter=Control.MOUSE_FILTER_IGNORE
 func available() -> bool:
 	if is_instance_valid(chapter) and is_instance_valid(chapter.actions.textbox) and chapter.actions.textbox.is_visible_in_tree(): return false
@@ -19,8 +20,11 @@ func available() -> bool:
 	return is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter) and not chapter.game.pointer.blocked()
 func _process(_delta):
 	visible=available()
-	if not visible: return
+	bend=Vector2.INF
 	marker_labels.clear()
+	if not visible:
+		if is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter): chapter.instrument.clear_leg()
+		return
 	var camera=chapter.game.get_viewport().get_camera_3d()
 	if camera and is_instance_valid(chapter.game.local_player):
 		# Taking the rod means stepping off the pedal. Guide the free
@@ -37,49 +41,99 @@ func _process(_delta):
 		var here=chapter.game.local_player.global_position
 		var detour: Dictionary=route.get("detour",{})
 		if route.get("key","")!=key: detour={}
-		if detour.is_empty() and is_instance_valid(chapter.targets.get(key)):
-			var target=chapter.targets[key]; var at: Vector3=target.global_position
+		var active=false
+		var station=Vector3.INF
+		var manual=bool(route.get("pin",false))
+		var ready=route.get("status")=="ready"
+		var lead=detour_marker(route,here,detour) if not detour.is_empty() else road_marker(route,here)
+		if not lead.is_finite():
+			var approach=staged_road_marker(route,here)
+			if approach.is_finite() and chapter.handbook.wants_staged_approach(str(route.get("key",""))): lead=approach
+		# A route is a single signal. A destination behind a wall must not
+		# compete with the first bend. Keep deliberate teammate pins separate.
+		if not manual and detour.is_empty() and is_instance_valid(chapter.targets.get(key)):
+			var target=chapter.targets[key]
+			station=target.global_position
 			var title=chapter.handbook.marker_title(key)
 			var bay=key=="five_fuel_window" and chapter.Reach.accessible(chapter.game.local_player,target)
 			if bay:
-				at=chapter.five_day.fuel.inspection_point(); title="三号位"
-			# Once the reticle gives an action, let the prop occupy the focus
-			# area. Keep peer pins and detours independent of the local target.
-			var aimed=(bay or here.distance_squared_to(at)<21.16) and chapter.presentation_aim()==key
-			var active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible))
-			if key in ["five_well_plate","five_well_module","five_well_mark","five_well_crank","five_well_rubbing"] and here.distance_to(at)<1.8:
-				active=true # Do not print a second nameplate across the mechanism.
-			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(at)<2.25:
-				active=true # Keep the three catches visible under the reticle.
-			if not active:
+				station=chapter.five_day.fuel.inspection_point(); title="三号位"
+			var near=here.distance_squared_to(station)<21.16
+			var aimed=(bay or near) and chapter.presentation_aim()==key
+			active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(cue) and cue.visible))
+			if key in ["five_well_plate","five_well_module","five_well_mark","five_well_crank","five_well_rubbing"] and here.distance_to(station)<1.8: active=true
+			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(station)<2.25: active=true
+			if not active and not lead.is_finite() and (not ready or not route.get("staged",false)):
 				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO
-				marker(at,title,Color("ffd277"),camera,nudge)
-		var next=detour_marker(route,here,detour) if not detour.is_empty() else road_marker(route,here)
-		if not next.is_finite():
-			var approach=staged_road_marker(route,here)
-			if approach.is_finite() and chapter.handbook.wants_staged_approach(str(route.get("key",""))): next=approach
-		if next.is_finite(): marker(next+Vector3.UP*.2,str(detour.get("title","沿路前进")),Color("64b6ff"),camera)
-
-		for pin in chapter.map_pins.values():
+				marker(station,title,Color("ffd277"),camera,nudge)
+		var dial=chapter.instrument
+		if busy or not ready and not station.is_finite():
+			dial.clear_leg(route.get("mobile",false))
+		else:
+			var via=""
+			var aim=Vector3.INF
+			if ready and not active:
+				if lead.is_finite():
+					aim=lead
+					var ground=lead+Vector3.UP*.18
+					if not camera.is_position_behind(ground):
+						var screen=camera.unproject_position(ground)
+						if Rect2(size*Vector2(.15,.23),size*Vector2(.70,.52)).has_point(screen): bend=screen
+				elif station.is_finite() and not route.get("staged",false): aim=station
+				else: aim=route.goal
+				if not detour.is_empty(): via=str(detour.title)
+				elif manual: via="我的标点"
+				elif key.begins_with("camera_"): via=str(route.title).get_slice(" · ",0) if chapter.objective.text.begins_with("抬头") else ""
+				elif not chapter.handbook.tracked_place.is_empty() or route.get("staged",false): via=str(route.title).get_slice(" · ",0)
+				# Same-room jobs often already name the pane in the verb line.
+				if not via.is_empty() and via in chapter.objective.text: via=""
+				var rise=route.goal.y-here.y
+				if absf(rise)>2.5:
+					via=("上楼" if rise>0 else "下楼")+("  ·  "+via if not via.is_empty() else "")
+			dial.lead(chapter.game.local_player,str(route.get("key",key)),aim,float(route.get("distance",0)),via,manual,active)
+		for id in chapter.map_pins:
+			# A saved pin stays on the map. Only show its bearing when it
+			# actually leads along our route. Other players keep their calls.
+			if ready and str(id)==str(chapter.game.multiplayer.get_unique_id()) and (not manual or lead.is_finite()): continue
+			var pin=chapter.map_pins[id]
 			var point=chapter.handbook.map_pin_position(pin)
 			if point.is_finite(): marker(point+Vector3.UP*.55,str(pin.get("name","队友"))+" 标点",Color("8bc9ff"),camera)
 	while marker_shapes.size()>marker_labels.size(): marker_shapes.pop_back().queue_free()
 	queue_redraw()
+# A map query may be reused across .65 m of walking. Project onto
+# its first legs before advancing; otherwise the arrow points backwards
+# just past a bend. Do not skip a close corner beside a banister or jamb.
+static func next_leg(path: PackedVector3Array,here: Vector3) -> int:
+	if path.size()<2: return path.size()
+	var nearest=INF; var index=1
+	var left=here.distance_to(path[0])+.65
+	for i in range(1,path.size()):
+		var length=path[i].distance_to(path[i-1])
+		if length<.001: continue
+		var foot=Geometry3D.get_closest_point_to_segment(here,path[i-1],path[i])
+		var dist=foot.distance_squared_to(here)
+		if dist<=nearest:
+			nearest=dist
+			index=i
+		left-=length
+		if left<=0.: break
+	while index<path.size():
+		var delta=path[index]-here
+		if absf(delta.y)>.75 or Vector2(delta.x,delta.z).length()>.21: break
+		index+=1
+	return index
+
 static func detour_marker(route: Dictionary,here: Vector3,detour: Dictionary) -> Vector3:
 	var path: PackedVector3Array=route.path
-	for i in range(int(detour.before)):
-		if path[i].distance_to(here)>1.2: return path[i]
-	return detour.position
-
+	var i=next_leg(path,here)
+	return path[i] if i<int(detour.before) else detour.position
 
 static func road_marker(route: Dictionary,here: Vector3) -> Vector3:
 	if route.get("status")!="ready": return Vector3.INF
 	var path: PackedVector3Array=route.path
-	for point in path:
-		if point.distance_to(here)<=1.2: continue
-		if point.distance_to(route.goal)>2: return point
-		break
-	return Vector3.INF
+	var i=next_leg(path,here)
+	if i>=path.size()-1 or path[i].distance_to(route.goal)<.75: return Vector3.INF
+	return path[i]
 
 static func staged_road_marker(route: Dictionary,here: Vector3) -> Vector3:
 	# Old bends win before the task opt-in check. A short, straight stage
@@ -142,6 +196,12 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 func _draw():
 	if not is_instance_valid(chapter) or not is_instance_valid(chapter.game.local_player): return
 	if not available(): return
+	if bend.is_finite():
+		for offset in [0,8]:
+			var pos=bend+Vector2(0,offset)
+			var path=PackedVector2Array([pos+Vector2(-9,-6),pos,pos+Vector2(9,-6)])
+			draw_polyline(path,Color("0f1315bf"),5.,true)
+			draw_polyline(path,Color("86ded2") if chapter.instrument.pin else Color("ffc185"),2.3,true)
 	var font=chapter.game.hud.theme.default_font
 	for label in marker_labels:
 		draw_string_outline(font,label.origin,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,14,4,Color("101715"))

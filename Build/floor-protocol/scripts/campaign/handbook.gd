@@ -20,7 +20,6 @@ var navigation=preload("res://scripts/campaign/residential_navigation.gd").new()
 var phone=preload("res://scripts/campaign/phone_ui.gd").new()
 var quickbar: Label
 var stamina: TextureProgressBar
-var nav: Label
 
 
 func setup(chapter,screen: Control):
@@ -28,7 +27,6 @@ func setup(chapter,screen: Control):
 	quickbar=c.label("",16); quickbar.position=Vector2(390,852); quickbar.size=Vector2(1000,40); quickbar.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; screen.add_child(quickbar)
 	stamina=preload("res://scripts/campaign/pixel_status_bar.gd").create("stamina")
 	stamina.position=Vector2(52,840); stamina.max_value=140; screen.add_child(stamina)
-	nav=c.label("",17); nav.position=Vector2(1010,170); nav.size=Vector2(380,100); nav.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; screen.add_child(nav)
 	var markers=preload("res://scripts/campaign/world_markers.gd").new(); markers.chapter=c; markers.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); screen.add_child(markers)
 
 func open(selected: String="home",sound: bool=true):
@@ -127,7 +125,8 @@ func navigation_destination() -> Dictionary:
 		return {"key":"pin:"+str(own),"pin":true,"goal":pin_goal,"title":"前往标点"}
 	var key=destination()
 	if key.is_empty():
-		return {"title":"当前任务在手机中操作 · 请打开任务查看" if c.five_day.enabled() and not c.State.FiveDay.tasks(c.public).is_empty() else "选择任务或点击地图标点"}
+		var mobile=c.five_day.enabled() and not c.State.FiveDay.tasks(c.public).is_empty()
+		return {"mobile":mobile,"title":"当前任务在手机中操作 · 请打开任务查看" if mobile else "选择任务或点击地图标点"}
 	if not is_instance_valid(c.targets.get(key)): return {"title":"选择任务或点击地图标点"}
 	var target=c.targets[key]
 	var point=target.global_position-Vector3.UP
@@ -334,17 +333,18 @@ func tick():
 	preload("res://scripts/campaign/pixel_status_bar.gd").update_stamina(stamina,p)
 	stamina.visible=not c.panel.visible and c.actions.talking.is_empty()
 	quickbar.visible=not c.panel.visible and c.actions.talking.is_empty() and not p.hidden
-	if c.Layout.active(c) or c.five_day.pizza.seated(p.peer_id): nav.hide(); return
+	if c.Layout.active(c): return
 	var step=safe_destination()
 	var key=destination() if step.is_empty() else str(step.key)
-	nav.visible=not c.panel.visible and c.actions.talking.is_empty()
-	if not c.targets.has(key): nav.text=""; return
-	var goal=c.targets[key].global_position
-	var delta_height=goal.y-p.position.y
+	if not c.targets.has(key) or c.panel.visible or not c.actions.talking.is_empty() or p.hidden:
+		c.instrument.clear_leg()
+		return
+	var target=c.targets[key].global_position
+	var goal=target
 	if c.map_kind in ["home","intake"]: goal=c.ORIGIN+navigation.waypoint(c,key,p.position-c.ORIGIN,goal-c.ORIGIN)
-	var toward=goal-p.position; toward.y=0
-	var relative=Vector3.FORWARD.rotated(Vector3.UP,p.yaw).signed_angle_to(toward.normalized(),Vector3.UP)
-	var arrow="↑" if absf(relative)<.5 else "↓" if absf(relative)>2.5 else "←" if relative>0 else "→"
 	var place=str(c.targets[key].get_meta("title",key)).split("/")[0] if step.is_empty() else str(step.place)
-	nav.text="%s  %s · %s m"%[arrow,place,roundi(p.position.distance_to(c.targets[key].global_position))]
-	if absf(delta_height)>2.5: nav.text+="\n沿楼梯"+("下楼" if delta_height<0 else "上楼")
+	var rise=target.y-p.position.y
+	if absf(rise)>2.5: place=("上楼" if rise>0 else "下楼")+"  ·  "+place
+	elif place in c.objective.text: place=""
+	var focused=p.position.distance_to(target)<4.6 and c.presentation_aim()==key and not c.prompt.text.is_empty()
+	c.instrument.lead(p,key,goal,p.position.distance_to(target),place,false,focused)

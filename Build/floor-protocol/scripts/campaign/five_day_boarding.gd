@@ -33,6 +33,9 @@ func setup(world):
 		var bounds=c.map.global_transform.affine_inverse()*pane.global_transform*pane.mesh.get_aabb()
 		var approach=Space.point(c,"A02",row[2])
 		if key=="east" and Space.active(c): approach.z+=.35
+		# On the west side the nearest island belongs to the bed. Stand
+		# in the aisle where the camera can actually reach the pane.
+		if key=="west" and c.map.get_meta("layout_revision","")=="huaiyin-v6": approach.x+=.92
 		build(key,bounds,row[1],approach,row[3])
 	var window=c.door_pivot("bath_window")
 	var bounds=AABB()
@@ -51,7 +54,25 @@ func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: Str
 	at.y=approach.y+1.25
 	w.anchor("five_board_"+key,title+" · 封板",at,approach)
 	if key=="bath": c.targets["five_board_"+key].set_meta("door_proxy","bath_window")
-	var label=Label3D.new(); label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=22; label.pixel_size=.0025; label.rotation.y=atan2(inward.x,inward.z); props.add_child(label); label.position=at+inward*.06+Vector3.UP*.4; labels[key]=label
+	# Two strips of inspection tape adhere to the inside of the glass.
+	# The actual work prompt belongs to the reticle, not every window.
+	var tag=Node3D.new()
+	tag.rotation.y=atan2(inward.x,inward.z)
+	props.add_child(tag); labels[key]=tag
+	tag.position=bounds.get_center()+inward*.014
+	tag.hide()
+	for side in [-1,1]:
+		var tape=MeshInstance3D.new()
+		var patch=BoxMesh.new()
+		patch.size=Vector3(.31,.049,.003)
+		var paper=StandardMaterial3D.new()
+		paper.albedo_color=Color("e3a451") if side<0 else Color("ffcd77")
+		paper.roughness=.92
+		paper.emission_enabled=true; paper.emission=Color("ffb043"); paper.emission_energy_multiplier=.21
+		patch.material=paper; tape.mesh=patch
+		tag.add_child(tape)
+		tape.position=Vector3(.008*side,.01*side,.003*side)
+		tape.rotation.z=side*.79+.048
 	var library=preload("res://scripts/asset_library.gd").new()
 	var length=bounds.size.z if absf(inward.x)>.5 else bounds.size.x
 	var columns=maxi(1,ceili(length/1.35)); var rows=ceili(bounds.size.y/.32)
@@ -187,7 +208,8 @@ func visuals():
 	var target_layer=4 if f.event=="D4-02" and s.has("boarding") else 0
 	for key in TASKS:
 		var target=c.targets.get("five_board_"+key)
-		if is_instance_valid(target) and target.collision_layer!=target_layer: target.collision_layer=target_layer
+		var layer=0 if progress.get(key,false) else target_layer
+		if is_instance_valid(target) and target.collision_layer!=layer: target.collision_layer=layer
 	for key in boards:
 		var complete=progress.get(key,false); var hold=float(f.holds.get("board_"+key,{}).get("progress",0))/w.Rules.boarding_seconds(f)
 		var count=boards[key].get_child_count(); var visible_count=count if complete else floori(count*hold)
@@ -196,5 +218,4 @@ func visuals():
 			var plank=boards[key].get_child(i); plank.visible=i<visible_count
 			for child in plank.get_children():
 				if child is StaticBody3D and child.collision_layer!=layer: child.collision_layer=layer
-		labels[key].visible=f.event=="D4-02" and s.has("boarding")
-		labels[key].text="已固定封板" if complete else "按住 E · 固定封板（材料一组）"
+		labels[key].visible=target_layer!=0 and not complete and hold<=0.

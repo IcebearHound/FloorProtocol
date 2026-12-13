@@ -74,6 +74,7 @@ var neighborhood_environment:
 	set(value): _neighborhood_environment=value
 var home_lighting=preload("res://scripts/campaign/home_lighting.gd").new()
 const State=preload("res://scripts/campaign/campaign_state.gd")
+const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
 const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 const ORIGIN=Vector3(3000,0,0)
@@ -94,6 +95,7 @@ var title: Label
 var field_heading: Label
 var objective: Label
 var objective_hud: VBoxContainer
+var instrument
 var task_progress: Label
 var task_progress_bar: ProgressBar
 var hatch_meter
@@ -665,57 +667,47 @@ func build_objective_hud(screen: Control):
 	objective_hud.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	objective_hud.add_theme_constant_override("separation",0)
 	screen.add_child(objective_hud)
-	title=label("DAY 01",14)
-	title.autowrap_mode=TextServer.AUTOWRAP_OFF
-	preload("res://scripts/registry_skin.gd").type(title,preload("res://assets/fonts/Oswald-Variable.ttf"),19,Color("#f5ba9f"))
-	var card=PanelContainer.new()
-	card.name="TaskPanel"
-	# A quiet, translucent field note: no bright frame or opaque pixel plate.
-	# The local style stays alive on the panel and leaves other UI skins intact.
-	var skin=StyleBoxFlat.new()
-	skin.bg_color=Color("#131417ce")
-	skin.border_color=Color("#c06b58")
-	skin.border_width_left=3
-	skin.set_corner_radius_all(0)
-	skin.content_margin_left=14; skin.content_margin_right=16
-	skin.content_margin_top=10; skin.content_margin_bottom=13
-	card.add_theme_stylebox_override("panel",skin)
-	objective_hud.add_child(card)
+	instrument=preload("res://scripts/campaign/field_instrument.gd").new()
+	objective_hud.add_child(instrument)
 	var body=VBoxContainer.new()
-	body.add_theme_constant_override("separation",6)
-	card.add_child(body)
+	body.alignment=BoxContainer.ALIGNMENT_CENTER
+	body.add_theme_constant_override("separation",4)
+	instrument.add_child(body)
 	var heading=HBoxContainer.new()
-	heading.add_theme_constant_override("separation",9)
+	heading.add_theme_constant_override("separation",10)
 	body.add_child(heading)
+	title=label("",19)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	preload("res://scripts/registry_skin.gd").type(title,instrument.TYPE,19,instrument.WARM)
 	heading.add_child(title)
 	field_heading=label("",17)
 	field_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	field_heading.add_theme_color_override("font_color",Color("#d3c9bd"))
+	field_heading.add_theme_color_override("font_color",Color("ded5c8"))
 	heading.add_child(field_heading)
-	objective=label("",21)
-	objective.add_theme_font_override("font",preload("res://assets/fonts/NotoSansCJKsc-Regular.otf"))
-	objective.add_theme_color_override("font_color",Color("#f6f1ea"))
+	objective=label("",20)
+	objective.add_theme_font_override("font",instrument.FACE)
+	objective.add_theme_color_override("font_color",Color("fff6e9"))
 	objective.add_theme_constant_override("shadow_offset_y",1)
 	objective.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	objective.add_theme_constant_override("line_spacing",3)
+	objective.add_theme_constant_override("line_spacing",2)
 	body.add_child(objective)
+	body.add_child(instrument.via)
 	task_progress=label("",16)
-	task_progress.add_theme_color_override("font_color",Color("#cec8c0"))
+	task_progress.add_theme_color_override("font_color",Color("e3dbcf"))
 	body.add_child(task_progress)
-	task_progress_bar=ProgressBar.new()
-	task_progress_bar.custom_minimum_size=Vector2(0,3)
-	task_progress_bar.show_percentage=false
-	var track=StyleBoxFlat.new(); track.bg_color=Color("#454246")
-	var fill=StyleBoxFlat.new(); fill.bg_color=Color("#d8b195")
-	task_progress_bar.add_theme_stylebox_override("background",track)
-	task_progress_bar.add_theme_stylebox_override("fill",fill)
+	task_progress_bar=instrument.scale_bar
 	body.add_child(task_progress_bar)
 	hatch_meter=preload("res://scripts/campaign/hatch_meter.gd").new()
-	body.add_child(hatch_meter)
+	objective_hud.add_child(hatch_meter)
 	hatch_meter.hide()
 	milestone_receipt=label("",16)
-	milestone_receipt.custom_minimum_size.x=344
-	milestone_receipt.add_theme_color_override("font_color",Color("#eaceb0"))
+	milestone_receipt.add_theme_color_override("font_color",instrument.COOL)
+	var slip=StyleBoxFlat.new()
+	slip.bg_color=Color("091110da")
+	slip.content_margin_top=5; slip.content_margin_bottom=5
+	slip.content_margin_left=13; slip.content_margin_right=10
+	slip.border_width_left=2; slip.border_color=instrument.COOL
+	milestone_receipt.add_theme_stylebox_override("normal",slip)
 	milestone_receipt.hide()
 	objective_hud.add_child(milestone_receipt)
 	# This read-only overlay must never intercept first-person mouse input.
@@ -724,7 +716,7 @@ func build_objective_hud(screen: Control):
 
 func refresh_objective_hud(delta: float=0.0):
 	var home_story=State.FiveDay.active(public)
-	title.text="DAY %02d   /   %s"%[int(public.day),preload("res://scripts/campaign/phone_clock.gd").text(public)] if home_story else "SAFE-07"
+	title.text="DAY %02d    %s"%[int(public.day),preload("res://scripts/campaign/phone_clock.gd").text(public)] if home_story else "SAFE-07"
 	field_heading.text=State.FiveDay.field_title(public) if home_story else SafeGuide.heading(public)
 	var retreat=home_story and public.five_day.event=="D3-04" and float(public.five_day.gate_remaining)>=0
 	# The resident can still be speaking when the player takes the trolley.
@@ -732,13 +724,17 @@ func refresh_objective_hud(delta: float=0.0):
 		var counter=is_instance_valid(actions.evidence_focus) and actions.evidence_focus.visible
 		actions.textbox.field_baseline=233. if retreat else 864. if counter else 739.
 	if retreat:
-		title.text="东门   /   00:%02d"%ceili(public.five_day.gate_remaining)
+		title.text="东门   00:%02d"%ceili(public.five_day.gate_remaining)
 		field_heading.text="他们来了"
-	objective.text=goal_text()+("\n世界已暂停" if paused else "")
 	objective_hud.visible=not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
-	var work=preload("res://scripts/campaign/five_day_workflow.gd").work_progress(public) if home_story else {}
+	var work=Workflow.work_progress(public) if home_story else {}
+	if home_story and public.five_day.event=="D4-02" and handbook.tracked_place.begins_with("camera_"):
+		var coverage=five_day.preparation.surveillance.marked_progress()
+		if not coverage.is_empty(): work=coverage
+	instrument.context(self,home_story,retreat,work)
+	objective.text=instrument.action_line(goal_text())+("\n世界已暂停" if paused else "")
 	var status=work.get("text","")
 	var holding=home_story and public.five_day.event=="D5-06"
 	if holding and is_instance_valid(interaction_indicator) and interaction_indicator.visible and interaction_indicator.current.get("source","")=="escape":
@@ -770,7 +766,7 @@ func visible_clinic_receipt() -> String:
 		if story.done.has(task.id) and first_line=="✓ "+line: return line
 	return ""
 
-# Three work surfaces where the same finished-task title covered the work.
+# Only merge a hold with its own, already visible completion receipt.
 const MAINTENANCE_READBACKS={"D5-03":["module","crank"],"D5-04":["bar"]}
 
 func visible_completion_receipt() -> Dictionary:
@@ -790,8 +786,13 @@ func visible_completion_receipt() -> Dictionary:
 	if event=="D3-02":
 		var title=visible_clinic_receipt()
 		return {} if title.is_empty() else {"event":event,"title":title}
-	if not MAINTENANCE_READBACKS.has(event) or not State.FiveDay.active(public) or paused or failure or story.get("failed",false) or not milestone_receipt.is_visible_in_tree(): return {}
-	for id in MAINTENANCE_READBACKS[event]:
+	if not State.FiveDay.active(public) or paused or failure or story.get("failed",false) or not milestone_receipt.is_visible_in_tree(): return {}
+	var candidates=MAINTENANCE_READBACKS.get(event,[])
+	if event in Workflow.WORK_EVENTS and is_instance_valid(interaction_indicator):
+		var card=interaction_indicator.current
+		if card.get("event","")==event and card.get("source","")=="five_day":
+			candidates=[card.id]
+	for id in candidates:
 		if not story.get("done",{}).get(id,false): continue
 		var task=State.FiveDay.find_task(public,id)
 		if task.is_empty(): continue
@@ -2184,8 +2185,10 @@ func goal_text() -> String:
 		if is_instance_valid(phone_power) and not phone_power.needed_dock().is_empty():
 			if five_day.phone_intro.current(public)=="wifi_check": return "取回手机，检查住处的网络"
 			return "先到%s取回手机"%phone_power.dock_location()
-		var workflow=load("res://scripts/campaign/five_day_workflow.gd")
-		if str(public.five_day.event) in workflow.WORK_EVENTS:
+		if public.five_day.event=="D4-02" and is_instance_valid(game.local_player):
+			var marked=five_day.preparation.surveillance.marked_goal()
+			if not marked.is_empty(): return marked
+		if str(public.five_day.event) in Workflow.WORK_EVENTS:
 			var task=task_focus.current(self)
 			return State.FiveDay.action_words(public,task) if not task.is_empty() else ""
 		if public.five_day.event=="D3-02":
@@ -2235,6 +2238,12 @@ func _process(delta: float):
 	# Select the prompt after this frame's physics steps. Slow frames can run
 	# several fixed ticks; only the final camera pose is ever displayed.
 	update_interaction_prompt(receipt)
+	# While the player is actually working, print the operation once,
+	# beside the key. The counter remains visible above the room.
+	var cue=interaction_indicator
+	var at_work=instrument.stage in Workflow.WORK_EVENTS and is_instance_valid(cue) and cue.title_label.is_visible_in_tree()
+	objective.visible=not (at_work and cue.current.get("source","")=="five_day"
+		and cue.current.get("event","")==instrument.stage and cue.title_label.text==objective.text)
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):

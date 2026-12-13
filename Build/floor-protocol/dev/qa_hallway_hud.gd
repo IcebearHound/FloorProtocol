@@ -61,8 +61,13 @@ func drill():
 	await physics_frame; await physics_frame; await process_frame
 	await aim_at(hall,"five_camera_console")
 	check(c.aim()=="five_camera_console" and not c.prompt.visible and not c.icon_hints.sites.is_empty(),"coverage diagram replaces the console list")
+	c.handbook.map_route_mode="pin"; c.handbook.tracked_event="D3-05"
 	await tap(KEY_F)
-	check(c.handbook.tracked_place=="camera_"+marked,"F tracks first empty mount")
+	check(c.handbook.tracked_place=="camera_"+marked and c.handbook.map_route_mode=="task" and c.handbook.tracked_event.is_empty(),"F supersedes an old pin with first empty mount")
+	await tap(KEY_F)
+	check(c.handbook.tracked_place=="camera_"+service.required()[1],"F advances even before placing the first camera")
+	await tap(KEY_F); await tap(KEY_F)
+	check(c.handbook.tracked_place=="camera_"+marked,"cycle returns to first available mount")
 	c.public.cameras[marked]={"online":true}
 	service.sync_sites()
 	await tap(KEY_F)
@@ -70,5 +75,8 @@ func drill():
 	await floor_test.shot("coverage")
 	var rows=c.icon_hints.sites
 	check(rows.size()==service.required().size() and rows[0][2] and rows[1][3],"installed, marked and vacant are distinct")
+	check(c.instrument.target=="camera_garage" and c.instrument.mode=="walk" and "车库" in c.objective.text,"diagram, objective and first turn agree")
+	check(c.instrument.stops==[[1,3]] and c.task_progress.text=="已装镜头 1 / 3","camera guidance replaces unrelated window counts")
+	check("已标记" not in c.notice.text,"no duplicate placement paragraph")
 	for key in service.required(): c.public.cameras[key]={"online":true}
 	check("[ F ]" not in service.hint("five_camera_console") and "[ R ]" in service.hint("five_camera_console"),"no next action once fitted")

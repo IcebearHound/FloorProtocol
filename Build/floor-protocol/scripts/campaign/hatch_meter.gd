@@ -108,6 +108,7 @@ func _draw():
 		draw_string(Ink.BODY,Vector2(301,39),state,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Ink.INK)
 		return
 	if previous.is_empty(): return
+	draw_rect(Rect2(Vector2.ZERO,size),Color(DARK,.87))
 	if not patient.is_empty(): draw_grasp()
 	draw_line(Vector2(0,1),Vector2(size.x,1),Color(Ink.INK,.17))
 	var mid=Vector2(36,44)

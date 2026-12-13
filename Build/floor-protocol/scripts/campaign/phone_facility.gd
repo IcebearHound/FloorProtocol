@@ -43,7 +43,7 @@ func tick(delta: float):
 		if c.modal_key in ["handbook","item_intro"]: c.close_panel()
 		c.ui.hide(); return
 	c.ui.show()
-	for n in [c.objective_hud,c.prompt,c.notice,c.crosshair,c.stamina_status,c.handbook.nav]: n.hide()
+	for n in [c.objective_hud,c.prompt,c.notice,c.crosshair,c.stamina_status]: n.hide()
 	c.handbook.phone.tick(); c.campaign_inventory.tick()
 	var held=c.campaign_inventory.contents()
 	if inventory_initialized:

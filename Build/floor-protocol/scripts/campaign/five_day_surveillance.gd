@@ -235,8 +235,25 @@ func hint(key: String) -> String:
 	if not key.begins_with("camera_") or key.trim_prefix("camera_") not in SITES or not available(key): return ""
 	return "[ E ] 安装并检查方向" if not c.public.cameras.has(key.trim_prefix("camera_")) else "[ R ] 查看监控 · 已安装"
 
+func marked_goal() -> String:
+	var key=c.handbook.tracked_place
+	if not key.begins_with("camera_") or not installing(): return ""
+	var site=key.trim_prefix("camera_")
+	if site not in required() or c.public.cameras.has(site): return ""
+	if is_instance_valid(c.game.local_player) and c.game.local_player.global_position.distance_to(c.targets[key].global_position)<3.6:
+		return "抬头找摄像头安装座"
+	return "安装镜头 · "+str(SITES[site][3])
+
+func marked_progress() -> Dictionary:
+	if marked_goal().is_empty(): return {}
+	var sites=required()
+	var count=sites.filter(func(key):return c.public.cameras.has(key)).size()
+	return {"text":"已装镜头 %d / %d"%[count,sites.size()],"fraction":float(count)/sites.size(),"bars":[[count,sites.size()]]}
+
 func mark_next():
-	for key in required():
-		if not c.public.cameras.has(key):
-			c.handbook.tracked_place="camera_"+key; c.message("已标记"+str(SITES[key][3])+"的安装位置。到现场抬头看安装座，按 E。"); return
-	c.handbook.tracked_place=""; c.message("安装已齐全。接通备用电源后，在监控中逐一查看各机位。")
+	var missing=required().filter(func(site):return not c.public.cameras.has(site))
+	if missing.is_empty(): return
+	var index=missing.find(c.handbook.tracked_place.trim_prefix("camera_"))
+	c.handbook.tracked_event=""
+	c.handbook.map_route_mode="task"
+	c.handbook.tracked_place="camera_"+str(missing[(index+1)%missing.size()])
