@@ -218,7 +218,8 @@ const ACTION_WORDS={
 	"D3-03/gather":"去披萨店，找个靠窗的座位",
 	"D3-03/pack":"店主给你留了一盒披萨",
 	"D3-03/window":"门口有脚步声，去看看",
-	"D3-04/arrive":"到折叠门边，盯住警示线",
+	"D3-04/arrive":"跟着人群跑回东门","D3-04/track":"从黄把手这头推开车",
+	"D3-04/close":"转动门内的绞盘","D3-04/lock":"关紧绞盘旁的小门",
 	"D3-06/dispose":"把包好的东西放进院里的带盖桶",
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
 	"D4-01/callback":"回拨社区，问今天有没有人上门",
@@ -297,6 +298,7 @@ const RESULTS={
 	"D2-03/tag":"插头没接上","D2-03/empty":"人走了，声音还在",
 	"D2-03/isolate":"隔离栅已落下","D2-03/power":"电源和配件到手了","D2-03/charge":"电源充满了",
 	"D3-01/ask":"他说他来收帆布","D3-01/donate":"他放下了箱子","D3-01/decline":"留下了帆布",
+	"D3-04/survivor":"她站起来了","D3-04/arrive":"他们来了","D3-04/track":"门轨空了","D3-04/close":"主门已合拢","D3-04/lock":"锁上了",
 	"D3-03/gather":"坐下了","D3-03/share":"体力恢复了","D3-03/pack":"披萨装好了",
 	"D3-02/cargo":"绑带扣好了","D3-02/trolley":"车已停稳","D3-02/lane":"担架过去了",
 	"D3-02/label":"签收号和箱签对上了","D3-02/wheelchair":"病人已到观察区","D3-02/door":"隔离门关好了",
@@ -430,7 +432,7 @@ static func field_title(data: Dictionary) -> String:
 	return {
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
-		"D3-01":"染血的领条","D3-02":"门的两边","D3-03":"趁热吃","D3-04":"营地来客","D3-05":"四道门","D3-06":"车库异响",
+		"D3-01":"染血的领条","D3-02":"门的两边","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
 		"D4-01":"三份证词","D4-02":"最后的补给","D4-03":"枕边","D4-04":"侧院引导",
 		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"失电区段","D5-04":"最后一间房",
 		"D5-05":"提前到站","D5-06":"脚下的敲门声","D5-07":"等天亮",
@@ -510,7 +512,11 @@ static func hold_tick(model,delta: float,validated_inputs: Dictionary):
 			SkillCheck.ensure(hold,str(who.get("token","")))
 			if not SkillCheck.advance(hold,seconds,dt): continue
 			if not SkillCheck.complete(hold): limit=seconds*SkillCheck.TRIGGER
-		hold.progress=minf(limit,float(hold.progress)+dt)
+		if f.event=="D3-04" and who.has("travel_ratio"):
+			# Server-side camp.inputs measures the actual cart, aperture and
+			# side hinge. No duration or displacement comes from the player.
+			hold.progress=seconds*clampf(float(who.travel_ratio),0.,1.)
+		else: hold.progress=minf(limit,float(hold.progress)+dt)
 
 static func slit_departure_proven(data: Dictionary,event_id: String,task_id: String) -> bool:
 	if event_id!="D4-01" or task_id!="slit": return false

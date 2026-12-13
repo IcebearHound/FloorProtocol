@@ -1125,12 +1125,12 @@
       "id": "D3-04",
       "day": 3,
       "minute": 1140,
-      "title": "营地撤退与折叠门",
+      "title": "最后过门的人",
       "tasks": [
         {
           "id": "survivor",
           "station": "camp_survivor",
-          "title": "扶起撤退路线旁的幸存者",
+          "title": "扶起路边的女人",
           "needs": [],
           "required": false,
           "mode": "interact"
@@ -1138,7 +1138,7 @@
         {
           "id": "arrive",
           "station": "compound_gate",
-          "title": "抵达门区，确认追击者越过警示线",
+          "title": "跑回东门",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -1146,7 +1146,7 @@
         {
           "id": "track",
           "station": "compound_track",
-          "title": "挪开卡住门轨的小车",
+          "title": "推开卡住门轨的车",
           "needs": [
             "arrive"
           ],
@@ -1157,7 +1157,7 @@
         {
           "id": "close",
           "station": "compound_gate",
-          "title": "拉动折叠门",
+          "title": "转动绞盘收门",
           "needs": [
             "track"
           ],
@@ -1168,7 +1168,7 @@
         {
           "id": "lock",
           "station": "compound_gate",
-          "title": "确认全员进入内侧后落锁",
+          "title": "等同伴进来，插上侧门",
           "needs": [
             "close"
           ],

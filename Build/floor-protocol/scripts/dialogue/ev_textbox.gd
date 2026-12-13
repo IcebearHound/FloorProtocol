@@ -26,6 +26,7 @@ var veil: GradientTexture2D
 var card: StyleBox
 var nameplate: StyleBox
 var field_subtitles=false
+var field_baseline=739.
 var feather: GradientTexture2D
 var band_width=0.
 var mast: HBoxContainer
@@ -199,7 +200,7 @@ func _process(delta):
 		# width and current font's minimum, rather than resetting both dimensions.
 		size.y=get_combined_minimum_size().y
 		if reply_height>0: position.y=bottom_limit-size.y
-		elif field_subtitles: position.y=minf(739,bottom_limit)-size.y
+		elif field_subtitles: position.y=minf(field_baseline,bottom_limit)-size.y
 		else: position.y=minf(575,bottom_limit-size.y)
 	if not is_visible_in_tree() or not reveal: return
 	elapsed+=delta

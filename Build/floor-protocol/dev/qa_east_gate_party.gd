@@ -1,0 +1,202 @@
+extends SceneTree
+## Production World.transact/tick with tiny original gate, wedge, capsules and
+## the physical latch. Unrelated story/render/audio adapters are inert.
+const State=preload("res://scripts/campaign/campaign_state.gd")
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+class Idle extends RefCounted:
+	const BINDINGS={}
+	var peek:
+		get: return self
+	var lift:
+		get: return self
+	var repair:
+		get: return self
+	var watch:
+		get: return self
+	var cinema:
+		get: return self
+	func tick(_dt=null): pass
+	func local_tick(_dt): pass
+	func inputs(_dt,_held): pass
+	func guard(_event=null,_task=null,_who=null): return ""
+	func count(): return 0
+	func finish(): pass
+	func clear(): pass
+	func close_peek(): pass
+	func gameplay(): return false
+	var recovery:
+		get: return self
+	var loss:
+		get: return self
+	func claim_work(_event,_task,_who): pass
+	func prepare_hold(_event,_task,_who): pass
+	func context(_id,_who): return _who
+	func automatic(_event,_task): return false
+class Preparation extends Idle:
+	var sleep=preload("res://scripts/campaign/five_day_sleep.gd").new()
+class Night extends "res://scripts/campaign/five_day_night.gd":
+	func tick(_dt): pass
+	func inputs(_dt,_held): pass
+class Bag extends RefCounted:
+	func amount(_key,_p): return 1
+class Player extends CharacterBody3D:
+	var downed=false
+	var hidden=false
+	var traversing=false
+	var inventory=Bag.new()
+	var equipment
+class Game extends RefCounted:
+	var players={}
+	var authority=true
+	var pointer=Idle.new()
+	var ui_block=false
+class Residence extends RefCounted:
+	func inside_home(_c,p): return p.y>3.3
+class Context extends RefCounted:
+	var model=State.new()
+	var public={}
+	var game=Game.new()
+	var targets={}
+	var ORIGIN=Vector3.ZERO
+	var Reach=preload("res://scripts/interaction_reach.gd")
+	var Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
+	var residential_space=Residence.new()
+	var life_view=Idle.new()
+	var compound_gates=preload("res://scripts/campaign/compound_gates.gd").new()
+	var member_tokens={}
+	var map: Node3D
+	var map_kind="home"
+	var loading_trace_ticks=0
+	var paused=false
+	var failure=false
+	var messages=[]
+	func remember_members(): pass
+	func door_pivot(key): return targets.get(key)
+	func send_message(_id,text,_kind=""): messages.append(text)
+class TinyWorld extends "res://scripts/campaign/five_day_world.gd":
+	func setup(_chapter): pass
+	func move_actors(_dt): pass
+	func update_visuals(_dt): camp.visuals()
+	func update_cargo(_dt): pass
+	func initialize_event(): pass
+	func apply_world_effect(_event,_task,_who): pass
+	func dialogue(_event,_task): return ""
+	func commit(): c.public=c.model.public_view()
+	func spawn_actor(_key,_index,_at,_phase): pass
+var checks=0
+var failures=[]
+var c=Context.new()
+var w=TinyWorld.new()
+func _initialize():
+	create_timer(25).timeout.connect(func(): print("EAST_GATE watchdog"); quit(2))
+	call_deferred("run")
+func check(ok,label):
+	checks+=1; print("PASS " if ok else "FAIL ",label)
+	if not ok: failures.append(label)
+func view(): c.public=c.model.public_view()
+func step(dt):
+	c.model.data.total_time+=dt; w.tick(dt)
+func request(id): w.transact(id,"five_hold","D3-04/close","compound_gate")
+func add_player(id,at):
+	var p=Player.new(); root.add_child(p); p.position=at; p.collision_layer=2; p.collision_mask=1
+	var shape=CollisionShape3D.new(); shape.shape=CapsuleShape3D.new(); shape.shape.height=1.8; shape.shape.radius=.25; shape.position.y=.9; p.add_child(shape)
+	c.game.players[id]=p; c.member_tokens[id]=str(id).repeat(64); return p
+func reset_gate():
+	var f=c.model.data.five_day; f.holds={}; w.inputs={}; c.compound_gates.state(w.camp.KEY).opening=1; view(); w.camp.visuals()
+func run():
+	w.c=c; w.root=Node3D.new(); root.add_child(w.root); c.map=Node3D.new(); w.root.add_child(c.map)
+	c.model.begin_five_day(81432); Rules.enter(c.model,"D3-04"); c.model.data.five_day.world={"actors":{},"cargo":{}}; view()
+	# Replace unrelated modules; the original request, validation, Rules and
+	# camp mechanism, physics and hold validation remain production code.
+	for key in ["visitors","community_call","delivery","laundry","fuel","alley","hospital","clinic","pizza","group_visit","lure","intrusion","tv","siege","underground","refuge","refuge_radio","false_platform","hatch_struggle","medical_care","evacuation","repair_tool","invitation","interaction","skill_checks"]: w.set(key,Idle.new())
+	w.preparation=Preparation.new(); w.preparation.sleep.setup(w); w.night=Night.new(); w.night.c=c
+	w.reinforcement.c=c; w.reinforcement._world=weakref(w)
+	c.compound_gates.c=c
+	var gate=Node3D.new(); gate.name="G-E"; gate.position=Vector3(35.2,0,0); gate.rotation.y=PI/2; c.map.add_child(gate)
+	var source=MeshInstance3D.new(); source.mesh=BoxMesh.new(); source.mesh.size=Vector3(12,1.6,.52); source.position.y=.8; gate.add_child(source); c.compound_gates.build(gate)
+	w.camp.setup(w); w.camp.initialize("D3-04")
+	var f=c.model.data.five_day; var state=f.world.camp; f.done={"arrive":true,"track":true}; state.started=true; state.cleared=true; view()
+	var p1=add_player(1,Vector3(33,0,1.7)); var p2=add_player(2,Vector3(33,0,2.5))
+	await physics_frame; await physics_frame
+	w.camp.visuals(); var stop_at=w.camp.wedge.global_position; var old_fields=state.keys()
+	check(w.camp.wedge.scene_file_path=="res://assets/five-day/authored/door_wedge.tscn" and w.camp.wedge.has_node("TaperedWedge"),"original indexed door wedge reused at original roller")
+	check(w.camp.wedge_body.collision_layer==1 and stop_at.distance_to(gate.to_global(Vector3(5.21,.025,0)))<.02,"prepositioned stop has original small collision and roller-derived placement")
+	p1.position=Vector3(31,0,1.7); request(1)
+	check(not w.inputs.has(1) and not f.holds.has("close"),"no remote operation from across the court")
+	p1.position=Vector3(34.7,0,1.7); request(1)
+	check(not w.inputs.has(1) and not f.holds.has("close"),"cannot pull through the rear of the drive")
+	p1.position=Vector3(33,0,1.7)
+	request(1); check(w.inputs.has(1) and int(f.holds.close.actor)==1,"normal five_hold starts primary at reachable gate")
+	step(.1); var solo=1.0-float(c.compound_gates.state(w.camp.KEY).opening)
+	check(is_equal_approx(solo,.1/6),"solo ordinary hold physically closes gate without partner")
+	check(w.camp.wedge.global_position.distance_to(stop_at)>.6,"first ordinary close withdraws actual stop off rail")
+	reset_gate(); request(1); request(2)
+	check(w.inputs.has(2) and int(f.holds.close.actor)==1,"second normal five_hold joins without stealing primary ownership")
+	step(.1); var coop=1.0-float(c.compound_gates.state(w.camp.KEY).opening)
+	check(is_equal_approx(coop,solo*1.2),"two actual requests add physical force by twenty percent")
+	check(is_equal_approx(float(f.holds.close.progress),coop*6.),"the same extra travel counts toward completion")
+	# Only primary keeps sending. Helper's original server input expires.
+	for i in 4: request(1); step(.1)
+	var before=float(c.compound_gates.state(w.camp.KEY).opening); request(1); step(.1)
+	check(not w.inputs.has(2) and is_equal_approx(before-float(c.compound_gates.state(w.camp.KEY).opening),solo),"helper input expiration removes bonus while primary continues")
+	# Online primary releases E; an ordinary helper request claims existing
+	# work after expiration, keeping progress without an extra confirmation.
+	var work_before=float(f.holds.close.progress); c.model.data.total_time+=.31; request(2)
+	check(int(f.holds.close.actor)==2 and is_equal_approx(float(f.holds.close.progress),work_before) and not w.inputs.has(1),"online primary releases E and helper's same E claims preserved progress")
+	before=float(c.compound_gates.state(w.camp.KEY).opening); step(.1)
+	check(is_equal_approx(before-float(c.compound_gates.state(w.camp.KEY).opening),solo),"online takeover continues solo physical force without expired primary bonus")
+	reset_gate(); request(1); request(2); step(.1); work_before=float(f.holds.close.progress)
+	p1.position=Vector3(20,0,20); await physics_frame; request(2)
+	check(int(f.holds.close.actor)==2 and is_equal_approx(float(f.holds.close.progress),work_before) and not w.inputs.has(1),"online primary leaves station and same helper E takes over immediately")
+	p1.position=Vector3(33,0,1.7); await physics_frame
+	reset_gate(); request(1); request(2)
+	request(2); p2.position=Vector3(20,0,20); await physics_frame
+	before=float(c.compound_gates.state(w.camp.KEY).opening); request(1); step(.1)
+	check(is_equal_approx(before-float(c.compound_gates.state(w.camp.KEY).opening),solo),"helper leaves reachable station and loses bonus before input expires")
+	p2.position=Vector3(33,0,2.5); await physics_frame; request(2); p2.hidden=true
+	before=float(c.compound_gates.state(w.camp.KEY).opening); request(1); step(.1)
+	check(is_equal_approx(before-float(c.compound_gates.state(w.camp.KEY).opening),solo),"hidden helper cannot keep force")
+	p2.hidden=false; request(2); c.game.players.erase(2)
+	before=float(c.compound_gates.state(w.camp.KEY).opening); request(1); step(.1)
+	check(not w.inputs.has(2) and is_equal_approx(before-float(c.compound_gates.state(w.camp.KEY).opening),solo),"helper disconnect removes bonus and solo closing remains possible")
+	c.game.players[2]=p2; c.game.players.erase(1); step(.1)
+	check(not f.holds.has("close"),"Rules.tick clears disconnected primary hold")
+	request(2); check(w.inputs.has(2) and int(f.holds.close.actor)==2,"online survivor takes over with same normal five_hold after primary disconnect")
+	c.game.players[1]=p1
+	reset_gate(); p2.traversing=true; request(1); request(2)
+	check(not w.inputs.has(2),"traversing helper is rejected at actual request entry")
+	p2.traversing=false
+	var wall=StaticBody3D.new(); root.add_child(wall); wall.position=Vector3(33.5,1.1,2.1); wall.collision_layer=1
+	var wall_shape=CollisionShape3D.new(); wall.add_child(wall_shape); wall_shape.shape=BoxShape3D.new(); wall_shape.shape.size=Vector3(.12,2,.4)
+	await physics_frame; await physics_frame; request(1); request(2)
+	check(not w.inputs.has(2) and w.inputs.has(1),"actual blocking collider rejects helper reach while primary stays reachable")
+	wall.free(); await physics_frame
+	reset_gate(); var blocker=add_player(3,Vector3(35.2,0,-5.3)); await physics_frame; await physics_frame
+	request(1); step(.1)
+	check(is_equal_approx(float(c.compound_gates.state(w.camp.KEY).opening),1),"actual player capsule in original gate sweep pauses closure")
+	check(f.holds.close.jammed and is_zero_approx(float(f.holds.close.progress)),"blocked gate cannot charge a hidden timer")
+	c.game.players.erase(3); blocker.free(); await physics_frame
+	var passage_at=w.camp.pedestrian.global_position+Vector3(0,.8,.6)
+	check(w.camp.wedge.global_position.distance_to(passage_at)>3,"withdrawn stop stays outside independent late passage")
+	state.locked=true; c.compound_gates.state(w.camp.KEY).opening=0; view(); w.camp.visuals()
+	check(w.camp.wedge.global_position.distance_to(stop_at)>.6 and state.keys()==old_fields,"locked stop remains beside rail with no new mandatory camp save fields")
+	f.done.close=true; f.holds={}; w.inputs={}; state.locked=false
+	var handle=c.targets.five_camp_latch
+	p1.position=handle.position+Vector3(-1.,-1.,0.)
+	p2.position=Vector3(37.,0.,4.9)
+	view(); await physics_frame
+	w.transact(1,"five_hold","D3-04/lock","compound_gate"); step(.1)
+	check(is_zero_approx(float(state.door_angle)),"outside teammate keeps side gate open")
+	p2.position=Vector3(32.,0.,1.5)
+	var other=add_player(3,w.camp.pedestrian.position+Vector3(.7,0,-.12))
+	# Not in the player list: a third body crossing the swing path.
+	c.game.players.erase(3); await physics_frame; await physics_frame
+	w.transact(1,"five_hold","D3-04/lock","compound_gate"); step(.1)
+	check(is_zero_approx(float(state.door_angle)) and f.holds.lock.get("jammed",false),"obstruction blocks actual latch")
+	other.free(); await physics_frame
+	w.transact(1,"five_hold","D3-04/lock","compound_gate"); step(.1)
+	check(state.door_angle>0. and not f.holds.lock.get("jammed",false),"clearing the swing resumes the hinge")
+	for p in c.game.players.values(): p.free()
+	w.camp.restore(); w.root.free(); c.compound_gates.gates.clear(); c.compound_gates.c=null
+	print("EAST_GATE_PARTY ",checks," checks ",failures.size()," failures")
+	quit(0 if failures.is_empty() else 1)

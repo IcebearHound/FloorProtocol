@@ -461,9 +461,13 @@ func _physics_process(delta):
 	var dir=transform.basis*Vector3(input.x,0,input.y)
 	var planar=Vector2(velocity.x,velocity.z)
 	var desired=Vector2(dir.x,dir.z)*speed
-	if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hold_event in ["D2-03","D3-02"]:
+	if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hold_event in ["D2-03","D3-02","D3-04"]:
 		var shift=game.campaign.five_day
-		var follow=shift.clinic.follow_grip(self,input,delta) if shift.hold_event=="D3-02" else shift.fuel.follow_grip(self,input)
+		var follow=Vector2.INF
+		match shift.hold_event:
+			"D2-03": follow=shift.fuel.follow_grip(self,input)
+			"D3-02": follow=shift.clinic.follow_grip(self,input,delta)
+			"D3-04": follow=shift.camp.follow_grip(self,input,delta)
 		if follow.is_finite():
 			desired=follow; run=false
 	var horizontal_velocity=steer(planar,desired,delta)

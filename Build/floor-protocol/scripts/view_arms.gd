@@ -108,6 +108,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if player.get_viewport().get_camera_3d()!=player.camera: conceal(); return
 	var chapter=player.game.campaign
 	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible: conceal(); return
+	if is_instance_valid(chapter) and chapter.active and not chapter.five_day.camp.operating(player.peer_id).is_empty():
+		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D2-04" and chapter.five_day.local_hold in ["isolate","module","cover"] and Input.is_physical_key_pressed(KEY_E):
 		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D3-02" and Input.is_physical_key_pressed(KEY_E):

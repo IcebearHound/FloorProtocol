@@ -309,6 +309,7 @@ func navigation_goal(key: String,start: Vector3,destination: Vector3) -> Vector3
 	return preparation.boarding.navigation_goal(key,start,destination)
 
 func physical_key(station: String) -> String:
+	if station=="compound_gate" and c.public.five_day.event=="D3-04" and c.public.five_day.done.has("close"): return "five_camp_latch"
 	if station=="repairer": return repair_tool.WORKER
 	if station=="delivered_parcel": return "five_delivered_parcel"
 	if station=="service_well" and c.public.five_day.event=="D5-03":
@@ -447,6 +448,7 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if path=="D3-04/survivor": return "[ E ] 扶她起来"
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
 		if path=="D3-02/extension": return "[ E ] 拨内线"
@@ -606,6 +608,9 @@ func request_context(id: int,station: String) -> Dictionary:
 	if station=="bed" and c.model.data.five_day.event in ["D3-05","D3-06","D4-02","D4-03","D4-04"]: target=preparation.sleep.target(id)
 	if not is_instance_valid(target) or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return {}
 	if not c.Reach.accessible(p,target): return {}
+	var f=c.model.data.five_day
+	if f.event=="D3-04" and (station=="compound_track" or station=="compound_gate" and f.done.has("track")):
+		if not camp.reach_hint(p,station).is_empty(): return {}
 	var all_here=true
 	for ally in c.game.players.values():
 		if ally.downed: all_here=false
@@ -828,8 +833,9 @@ func transact(id: int,action: String,value: String,station: String):
 		var started=Rules.start_hold(c.model,event,task,who)
 		if started.ok and event=="D2-02" and task=="latch" and c.model.flag(laundry.BACK+"_open"):
 			set_door(laundry.BACK,false)
-		if not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"accepted" if started.ok else "rejected","" if started.ok else str(started.text))
-		if started.ok or camp.assist_eligible(event,task,who): inputs[id]={"task":task,"event":event,"station":station,"held":true,"at":float(c.model.data.total_time)}
+		var joined=started.ok or camp.assist_eligible(event,task,who)
+		if not attempt.is_empty(): send_hold_feedback(id,event,task,attempt,"accepted" if joined else "rejected","" if joined else str(started.text))
+		if joined: inputs[id]={"task":task,"event":event,"station":station,"held":true,"at":float(c.model.data.total_time)}
 		return
 	if action not in ["five_act","five_phone","five_network_view","five_sms_read","five_group_confirm","five_intrusion_confirm"]: return
 	if interaction.automatic(event,Rules.find_task(c.model.data,task)):
@@ -906,7 +912,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
 		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
-		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03"] and event+"/"+task not in ["D1-01/slip","D2-01/label","D2-01/real_label","D3-06/chicken"]:
+		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04"] and event+"/"+task not in ["D1-01/slip","D2-01/label","D2-01/real_label","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line
@@ -1753,7 +1759,7 @@ func update_visuals(delta: float):
 	if trace: trace.mark("visuals/clinic")
 	pizza.visuals(delta)
 	if trace: trace.mark("visuals/pizza")
-	camp.visuals()
+	camp.visuals(delta)
 	if trace: trace.mark("visuals/camp")
 	reinforcement.visuals()
 	if trace: trace.mark("visuals/reinforcement")

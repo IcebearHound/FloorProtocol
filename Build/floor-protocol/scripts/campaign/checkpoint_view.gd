@@ -18,39 +18,60 @@ static func lesson(c) -> String:
 
 static func show_in(c):
 	var story=Rules.active(c.public)
-	var bg=StyleBoxFlat.new()
-	bg.bg_color=Color("16171af7"); bg.border_color=Color("bd7157"); bg.border_width_left=3
-	bg.shadow_color=Color(0,0,0,.36); bg.shadow_size=20
+	var extent=c.panel.get_parent().size
+	var shadow=GradientTexture2D.new()
+	shadow.gradient=Gradient.new()
+	shadow.gradient.colors=PackedColorArray([Color("08090bff"),Color("08090b04")])
+	shadow.fill_from=Vector2(.07,.86); shadow.fill_to=Vector2(.76,.27)
+	var bg=StyleBoxTexture.new(); bg.texture=shadow
 	c.panel.add_theme_stylebox_override("panel",bg)
-	c.panel.size=Vector2(700,284)
-	c.panel.position=(c.panel.get_parent().size-c.panel.size)*.5
-	var strip=HBoxContainer.new()
-	c.panel_body.add_child(strip)
-	var section=c.label(("DAY  %02d     /     "%c.public.get("day",1))+Rules.field_title(c.public) if story else "本 层 须 知",18)
-	section.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	section.add_theme_color_override("font_color",Color("dbad91"))
-	strip.add_child(section)
-	var mark=c.label("记录中断",17); mark.autowrap_mode=TextServer.AUTOWRAP_OFF
-	mark.add_theme_color_override("font_color",Color("cda792"))
-	strip.add_child(mark)
+	c.panel.position=Vector2.ZERO; c.panel.size=extent
+	var inset=MarginContainer.new(); c.panel_body.add_child(inset)
+	inset.add_theme_constant_override("margin_left",roundi(extent.x*.061))
+	inset.add_theme_constant_override("margin_right",roundi(extent.x*.39))
+	inset.add_theme_constant_override("margin_top",roundi(extent.y*.51))
+	var stack=VBoxContainer.new(); inset.add_child(stack)
+	stack.add_theme_constant_override("separation",15)
+	var stamp="本 层 须 知"
+	if story:
+		stamp="DAY  %02d      /      "%c.public.get("day",1)+preload("res://scripts/campaign/phone_clock.gd").text(c.public)
+	var time=c.label(stamp,19)
+	time.add_theme_color_override("font_color",Color("ff9979"))
+	stack.add_child(time)
 	var outcome=str(c.public.get("outcome",""))
 	if outcome.is_empty(): outcome="内门外的脚步逼近了。"
-	var title=c.label(outcome,30 if outcome.length()<22 else 23)
-	preload("res://scripts/horror_typography.gd").apply(title)
-	c.panel_body.add_child(title)
 	var hint=lesson(c) if story and c.game.authority else ""
-	if not hint.is_empty(): c.panel_body.add_child(c.label(hint,20))
-	var note="等待房主恢复检查点"
-	if c.game.authority:
-		var checkpoint=c.model.data.get("checkpoint",{})
-		note="上次检查点"
-		if Rules.active(checkpoint):
-			note+="   /   "+Rules.field_title(checkpoint)
-			if checkpoint.five_day.event=="D1-02" and checkpoint.five_day.done.has("parcel"): note+="  ·  已领取包裹"
-		note+="      [ Enter ]  重试"
-	var resume=c.label(note,17); resume.add_theme_color_override("font_color",Color("c8c3ba"))
-	c.panel_body.add_child(resume)
-	if not c.game.authority: return
-	var retry=Button.new(); retry.text="从本阶段检查点恢复"; retry.custom_minimum_size=Vector2(0,48)
-	retry.pressed.connect(func(): c.request("retry"))
-	c.panel_body.add_child(retry)
+	if story:
+		var f=c.public.five_day
+		match f.failure:
+			"camp":
+				outcome="东门失守"
+				hint="小车卡在门轨上。握住黄把手，推到底。"
+				if f.done.has("track"): hint="一个人收门太慢。扶起路边的女人，她能帮上忙。"
+				if f.done.has("survivor") and f.done.has("track"): hint="转动绞盘，别松手。她赶到时会握住另一边。"
+				if f.done.has("close"): hint="他们从侧门进来了。等最后一个人进门，拉下插销。"
+			"hatch":
+				outcome="盖板被顶开了"
+				hint="先让同伴压住，独自行动时踩下止挡。"
+			"false_platform":
+				outcome="没有这班车"
+				hint="栅栏合拢了。走进站台的人没能回来。"
+			"false_platform_local":
+				outcome="回到广播之前"
+				hint="全队同意回去，找回没能走出站台的人。"
+	var title=c.label(outcome,58 if outcome.length()<12 else 35 if outcome.length()<23 else 26)
+	preload("res://scripts/horror_typography.gd").apply(title)
+	stack.add_child(title)
+	if not hint.is_empty(): stack.add_child(c.label(hint,21))
+	stack.add_spacer(false).custom_minimum_size.y=9
+	if not c.game.authority:
+		stack.add_child(c.label("等房主重试",19)); return
+	var checkpoint=c.model.data.get("checkpoint",{})
+	var action="从检查点重试"
+	if Rules.active(checkpoint):
+		action="重试　"+Rules.field_title(checkpoint)
+		if checkpoint.five_day.event=="D1-02" and checkpoint.five_day.done.has("parcel"): action+="  ·  已领取包裹"
+	var retry=preload("res://scripts/field_key.gd").new()
+	retry.configure("Enter",action,func(): c.request("retry"))
+	retry.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	stack.add_child(retry)

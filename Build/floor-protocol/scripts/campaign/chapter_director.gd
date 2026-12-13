@@ -670,6 +670,12 @@ func refresh_objective_hud(delta: float=0.0):
 	var home_story=State.FiveDay.active(public)
 	title.text="DAY %02d   /   %s"%[int(public.day),preload("res://scripts/campaign/phone_clock.gd").text(public)] if home_story else "SAFE-07"
 	field_heading.text=State.FiveDay.field_title(public) if home_story else SafeGuide.heading(public)
+	var retreat=home_story and public.five_day.event=="D3-04" and float(public.five_day.gate_remaining)>=0
+	# The resident can still be speaking when the player takes the trolley.
+	if is_instance_valid(actions.textbox): actions.textbox.field_baseline=233. if retreat else 739.
+	if retreat:
+		title.text="东门   /   00:%02d"%ceili(public.five_day.gate_remaining)
+		field_heading.text="他们来了"
 	objective.text=goal_text()+("\n世界已暂停" if paused else "")
 	objective_hud.visible=not five_day.night.quiet_hud(public) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
@@ -891,7 +897,10 @@ func _build_content(key: String):
 	if home_lighting.operable(key):
 		option(home_lighting.hint(key).trim_prefix("[ E ] "),"home_light","toggle",key); return
 	if key.begins_with("compound_"):
-		option("缓慢开 / 关折叠门（约 6 秒）","compound_gate","",key); return
+		var gate=key.trim_suffix("_right")
+		if five_day.camp.owns_gate(gate): return
+		var opening=float(compound_gates.state(gate).target)>.5
+		option("合上折叠门" if opening else "打开折叠门","compound_gate","",key); return
 	if key.begins_with("charger_"):
 		option("拿回手机" if phone_power.state().get("source","")==key else "放上手机充电","phone_dock",key,key); return
 	if key=="pause": load("res://scripts/settings_ui.gd").campaign(self); return
@@ -1584,6 +1593,9 @@ func query_aim() -> String:
 	var p=game.local_player; var camera=p.camera
 	if five_day.enabled():
 		if public.five_day.event=="D2-03" and five_day.fuel.grip_target(p): return "five_fuel_cart"
+		if public.five_day.event=="D3-04":
+			var station=five_day.camp.grip_target(p)
+			if not station.is_empty(): return station
 		var grip=five_day.clinic.grip_target(p)
 		if not grip.is_empty(): return grip
 	var q=PhysicsRayQueryParameters3D.create(camera.global_position,camera.global_position-camera.global_basis.z*Reach.RANGE,13); q.collide_with_areas=true; q.exclude=[p.get_rid()]
@@ -2064,6 +2076,8 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D3-04" and not public.five_day.done.has("arrive") and not public.five_day.done.has("survivor") and is_instance_valid(game.local_player) and is_instance_valid(targets.get("five_camp_survivor")):
+			if game.local_player.global_position.distance_to(targets.five_camp_survivor.global_position)<8.: return "有人摔倒了，拉她一把？"
 		if public.five_day.event=="D3-03" and five_day.pizza.seated(game.multiplayer.get_unique_id()): return "空格   起身"
 		if is_instance_valid(phone_power) and not phone_power.needed_dock().is_empty():
 			if five_day.phone_intro.current(public)=="wifi_check": return "取回手机，检查住处的网络"
@@ -2184,6 +2198,8 @@ func update_interaction_indicator(key: String,receipt: Dictionary={}):
 
 func present_interaction(data: Dictionary,receipt: Dictionary,outcome: String):
 	var previous: Dictionary=interaction_indicator.current
+	if previous.get("event","")=="D3-04" and outcome=="complete":
+		interaction_indicator.reset(); outcome=""
 	if matches_completion_card(previous,receipt) and (outcome=="complete" or previous.get("status","")=="complete") and (not receipt.has("id") or outcome!="failed"):
 		# A newer actionable card can take over in this very frame.
 		interaction_indicator.reset(); outcome=""

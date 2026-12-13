@@ -107,8 +107,28 @@ static func campaign(c,key: String) -> Dictionary:
 			elif skill.phase in ["good","great"]: data.status_text="完美检定 · 操作继续" if skill.phase=="great" else "检定成功 · 操作继续"
 	if not held.is_empty() and int(held.actor)!=id and not held.get("released",false): data.status="waiting"; data.tip="等待同伴完成此处操作"
 	elif data.progress>=1: data.status_text="工时已满 · 等待现场条件满足"; data.seconds=0
-	if str(f.event)=="D3-04" and str(task.id)=="close": data.progress=1-float(c.public.get("compound_gates",{}).get(w.camp.KEY,{}).get("opening",1)); data.seconds=0; data.tip="松键停门 · 请让开门轨，确认同伴进入内侧"
-	if str(f.event)=="D3-04" and float(f.get("gate_remaining",-1))>=0: data.deadline=float(f.gate_remaining)
+	if f.event=="D3-04" and task.id in ["track","close","lock"]:
+		data.seconds=0; data.tip=""
+		var title={"track":"推开小车","close":"转动绞盘","lock":"拉下插销"}[task.id]
+		var out_of_reach=w.camp.reach_hint(p,task.station)
+		if not out_of_reach.is_empty():
+			data.status="blocked"; data.status_text=out_of_reach
+			data.title=title
+			return data
+		elif task.id=="lock" and not w.camp.all_inner():
+			data.status="blocked"; data.status_text="等同伴进门"
+		elif held.get("jammed",false):
+			data.status="blocked"; data.status_text="让开门轨" if task.id=="close" else "让开门扇"
+		elif task.id=="close":
+			var partner=w.camp.assisting(f)
+			if accepted and not owns_hold:
+				data.status="active"; data.status_text="合力收门"
+			elif data.status=="waiting":
+				data.status="idle"; data.status_text="按住帮忙"
+			elif partner: title="一起收门"
+		if data.status!="waiting" and (not matching or accepted):
+			data.title=title
+			return data
 	# Input intent, accepted/rejected feedback and public progress are separate facts.
 	if data.status=="waiting":
 		data.erase("status_text"); data.erase("skill_check"); data.tip="等待同伴完成此处操作"

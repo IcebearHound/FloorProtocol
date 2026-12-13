@@ -15,18 +15,37 @@ var pedestrian_body: StaticBody3D
 var wedge: Node3D
 var wedge_body: StaticBody3D
 var wedge_home=Transform3D.IDENTITY
-var sign: Label3D
+var fittings: Node3D
+var hands={}
+class ResidentGrip extends "res://scripts/campaign/linen_grip.gd":
+	var waiting=false
+	var breath=0.
+	func _process_modification():
+		if not waiting:
+			super._process_modification()
+			return
+		# One hand protects her ribs, the other reaches up out of the gutter.
+		solve("right",actor.to_global(Vector3(-.134,1.22+.032*sin(breath),.50)))
+		solve("left",actor.to_global(Vector3(.035,1.01,.245)))
+
+var relief: SkeletonModifier3D
+const RAIL=Vector3(35.2,.13,-1.8)
+const PARK=Vector3(33.2,.13,-4.)
+const HANDLE=Vector3(.672673,0,.73994)
+const WINCH_SIDE=Vector3(33.49,.14,2.47)
+const SILL=Vector3(34.75,1.11,4.63)
 var original_gate={}
 var failure_age=0.0
 
 func setup(world):
 	w=world; c=w.c; props=Node3D.new(); props.name="CampRetreat"; w.root.add_child(props)
-	w.anchor("five_camp_survivor","撤退路线 · 跌倒的幸存者",Space.point(c,"east_gate",Vector3(43,1,-21)),Space.point(c,"east_gate",Vector3(42,.05,-21)))
-	w.anchor("five_camp_gate","东门 · 收门与落锁",Space.point(c,"east_gate",Vector3(34,1.1,1.7)),Space.point(c,"east_gate",Vector3(33.1,.05,1.7)))
-	w.anchor("five_camp_track","门轨 · 翻倒小车",Space.point(c,"east_gate",Vector3(35,1,-1.8)),Space.point(c,"east_gate",Vector3(33.7,.05,-1.8)))
+	w.anchor("five_camp_survivor","路边有人",Space.point(c,"east_gate",Vector3(43,1,-21)),Space.point(c,"east_gate",Vector3(42,.05,-21)))
+	w.anchor("five_camp_gate","东门绞盘",Space.point(c,"east_gate",Vector3(34,1.1,1.7)),Space.point(c,"east_gate",Vector3(33.1,.05,1.7)))
+	w.anchor("five_camp_track","卡轨的推车",Space.point(c,"east_gate",Vector3(35,1,-1.8)),Space.point(c,"east_gate",Vector3(33.7,.05,-1.8)))
+	w.anchor("five_camp_latch","侧门插销",Space.point(c,"east_gate",SILL),Space.point(c,"east_gate",SILL+Vector3(-1.12,-.97,.21)))
 	cart=CharacterBody3D.new(); cart.name="BlockedTrolley"; cart.collision_layer=1; cart.collision_mask=9; props.add_child(cart)
-	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.8,.65,1.2); shape.position.y=.35; cart.add_child(shape)
-	cart.add_child(w.Assets.instantiate("trolley"))
+	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.49,.70,.65); shape.position.y=.36; cart.add_child(shape)
+	cart.add_child(w.Assets.instantiate("trolley")); cart.rotation.y=atan2(HANDLE.x,HANDLE.z)
 	# Original indexed scissor gate keeps its articulation. Reserve a real 1.2m
 	# strip at its south jamb for the independent pedestrian leaf.
 	var row=c.compound_gates.gates.get(KEY,{})
@@ -49,20 +68,26 @@ func setup(world):
 		wedge.transform=wedge_home
 		wedge_body=StaticBody3D.new(); wedge_body.collision_layer=1; wedge.add_child(wedge_body)
 		var stop_shape=CollisionShape3D.new(); stop_shape.shape=BoxShape3D.new(); stop_shape.shape.size=Vector3(.05,.032,.14); stop_shape.position.y=.016; wedge_body.add_child(stop_shape)
-	sign=Label3D.new(); sign.font=preload("res://scripts/horror_typography.gd").FONT; sign.font_size=25; sign.pixel_size=.0035; sign.rotation.y=-PI/2; sign.position=Space.point(c,"east_gate",Vector3(35,2.2,1)); props.add_child(sign)
-	var marker=Label3D.new(); marker.font=sign.font; marker.font_size=28; marker.pixel_size=.008; marker.text="社区东门警示线"; marker.rotation=Vector3(-PI/2,0,-PI/2); marker.position=Space.point(c,"east_gate",Vector3(WARNING_X,.04,0)); props.add_child(marker)
+	var depth=pedestrian.position.z-1.3 if is_instance_valid(pedestrian) else SILL.z
+	c.targets.five_camp_latch.position.z=depth
+	c.targets.five_camp_latch.set_meta("approach",c.targets.five_camp_latch.position+Vector3(-1.12,-.97,.21))
 
 func restore():
 	if c and not original_gate.is_empty() and c.compound_gates.gates.has(KEY):
 		var row=c.compound_gates.gates[KEY]; row.leaves[0].anchor=original_gate.anchor; row.leaves[0].span=original_gate.span; row.last_opening=-1
 		for leaf in row.leaves:
 			if is_instance_valid(leaf.node): leaf.node.rotation.y=0
-	original_gate={}; props=null; cart=null; pedestrian=null; pedestrian_body=null; wedge=null; wedge_body=null; sign=null; failure_age=0.0
+	for mod in hands.values():
+		if is_instance_valid(mod): mod.queue_free()
+	hands.clear()
+	if is_instance_valid(relief): relief.queue_free()
+	relief=null
+	original_gate={}; props=null; cart=null; pedestrian=null; pedestrian_body=null; wedge=null; wedge_body=null; fittings=null; failure_age=0.0
 
 func initialize(event: String):
 	if event!="D3-04": return
 	var f=c.model.data.five_day
-	var at=Space.point(c,"east_gate",Vector3(35.2,.04,-1.8))
+	var at=Space.point(c,"east_gate",RAIL)
 	f.world["camp"]={"cart":[at.x,at.y,at.z],"cleared":false,"locked":false,"door_angle":0.0,"warning":false,"started":false,"rescued":false,"damaged":false,"impact":0.0,"dead":false}
 	var gate=c.compound_gates.state(KEY); gate.opening=1.0; gate.target=1.0; gate.pressure=0.0
 	w.spawn_actor("camp_survivor",1,Space.point(c,"east_gate",Vector3(43,.04,-21)),"fallen")
@@ -76,7 +101,11 @@ func owns_gate(key: String) -> bool:
 
 func intercept(id: int,key: String) -> bool:
 	if not owns_gate(key): return false
-	c.send_message(id,"先清开门轨，再按住收门。全员进入内侧后落锁。"); return true
+	var s=c.public.five_day.world.camp
+	if s.locked: c.send_message(id,"走旁边的小门。" if s.get("daylight_route",false) else "门轴撞坏了。")
+	elif not s.cleared: c.send_message(id,"推车卡住了。")
+	else: c.send_message(id,"绞盘在门内。")
+	return true
 
 func owns_actor(key: String) -> bool: return key.begins_with("camp_")
 
@@ -145,7 +174,7 @@ func effect(event: String,task: String,_who: Dictionary):
 		return
 	if event=="D3-03" and task=="pack":
 		for i in 3:
-			w.spawn_actor("camp_flee_"+str(i),i,Space.point(c,"B06",Vector3(63.45+i*1.72,.05,-59.7-.29*i)),"fleeing")
+			w.spawn_actor("camp_flee_"+str(i),i+3,Space.point(c,"B06",Vector3(63.45+i*1.72,.05,-59.7-.29*i)),"fleeing")
 		return
 	if event!="D3-04": return
 	var s=c.model.data.five_day.world.camp
@@ -157,28 +186,155 @@ func effect(event: String,task: String,_who: Dictionary):
 			for key in c.model.data.five_day.world.actors:
 				if key.begins_with("camp_pursuer"): c.model.data.five_day.world.actors[key].phase="advancing_to_gate"
 
+func operating(id: int) -> String:
+	if not w or not w.enabled() or c.public.five_day.event!="D3-04": return ""
+	for task in ["track","close","lock"]:
+		var hold=c.public.five_day.holds.get(task,{})
+		if hold.get("working",false) and int(hold.actor)==id: return task
+	return ""
+
+func sync_grips():
+	var f=c.public.five_day
+	if f.event!="D3-04" and hands.is_empty() and not is_instance_valid(relief): return
+	for id in hands.keys():
+		var mod=hands[id]; var p=c.game.players.get(id)
+		if f.event!="D3-04" or not is_instance_valid(mod) or not is_instance_valid(p) or p.equipment!=mod.equipment:
+			if is_instance_valid(mod): mod.queue_free()
+			hands.erase(id)
+	if f.event!="D3-04":
+		if is_instance_valid(relief): relief.queue_free(); relief=null
+		return
+	for id in c.game.players:
+		var p=c.game.players[id]
+		if hands.has(id) or operating(id).is_empty() or not is_instance_valid(p.equipment) or not is_instance_valid(p.equipment.rig): continue
+		var mod=preload("res://scripts/campaign/gate_hands.gd").new()
+		p.equipment.rig.add_child(mod); mod.build(self,p); hands[id]=mod
+	var helper=w.actors.get("camp_survivor")
+	var waiting=f.world.actors.get("camp_survivor",{}).get("phase","")=="fallen"
+	if is_instance_valid(helper) and (waiting or assisting(f)) and is_instance_valid(helper.avatar.skeleton):
+		if not is_instance_valid(relief):
+			relief=ResidentGrip.new()
+			relief.bind(helper.avatar,Vector3(.157,1.045,.318))
+		relief.waiting=waiting
+		relief.breath=float(f.event_seconds)*3.2
+		relief.carried=1. if f.holds.get("close",{}).get("working",false) else .0
+	elif is_instance_valid(relief): relief.queue_free(); relief=null
+
+func grip_target(p) -> String:
+	if c==null or c.game.ui_block or c.public.five_day.event!="D3-04": return ""
+	var f=c.public.five_day
+	var holding=w.hold_event=="D3-04" and Input.is_physical_key_pressed(KEY_E)
+	var job=w.local_hold if holding else ""
+	# During the push the camera looks ahead, not straight down at the bar.
+	# Keep that grip within reach on release, until turning or stepping away.
+	if job.is_empty():
+		if f.holds.is_empty(): return ""
+		for name in ["track","close","lock"]:
+			if int(f.holds.get(name,{}).get("actor",0))==p.peer_id and not f.done.has(name):
+				job=name; break
+		if job.is_empty(): return ""
+		holding=false
+	if f.done.has(job): return ""
+	var key={"track":"five_camp_track","close":"five_camp_gate","lock":"five_camp_latch"}.get(job,"")
+	if key.is_empty(): return ""
+	var target=c.targets[key]
+	var look=-p.camera.global_basis.z; var toward=p.camera.global_position.direction_to(target.global_position)
+	if not holding:
+		var offset=p.global_position-target.global_position
+		if Vector2(offset.x,offset.z).length()>1.04 or look.y>-.18: return ""
+		if Vector2(look.x,look.z).normalized().dot(Vector2(toward.x,toward.z).normalized())<.92: return ""
+	if look.dot(toward)<(.68 if holding else .80): return ""
+	return key if c.Reach.accessible(p,target) else ""
+
+func follow_grip(p,input: Vector2,delta: float) -> Vector2:
+	if absf(input.x)>.1 or input.y>.05: return Vector2.INF
+	var key=grip_target(p)
+	if key.is_empty() or operating(p.peer_id)!=w.local_hold: return Vector2.INF
+	var target=c.targets[key].global_position
+	var goal=cart.global_position+HANDLE*.849 if w.local_hold=="track" else target+Vector3.LEFT*.626
+	var error=goal-p.global_position
+	var aim=target-p.camera.global_position
+	p.yaw=lerp_angle(p.yaw,atan2(-aim.x,-aim.z),1.-exp(-delta*10.))
+	var tilt=-.436 if w.local_hold=="track" else -.45 if w.local_hold=="close" else -.56
+	p.pitch=lerpf(p.pitch,tilt,1.-exp(-delta*8.))
+	return Vector2(error.x,error.z).limit_length(.34)*8.
+
+func at_handle(p) -> bool:
+	var offset=p.global_position-cart.global_position
+	offset.y=0
+	return offset.length()<2.12 and offset.normalized().dot(HANDLE)>.34
+
+func reach_hint(p,station: String) -> String:
+	if station=="compound_track":
+		return "" if at_handle(p) else "绕到黄把手这边"
+	var offset=p.global_position-w.station_target(station).global_position
+	if offset.x>-.18: return "从门内操作"
+	if offset.length()>1.97: return "靠近插销" if c.public.five_day.done.has("close") else "靠近绞盘"
+	return ""
+
+func assisting(f: Dictionary) -> bool:
+	var person=f.world.actors.get("camp_survivor",{})
+	if person.get("phase","")!="safe" or f.done.has("close"): return false
+	var xyz=person.position
+	return Space.legacy(c,"east_gate",Vector3(xyz[0],xyz[1],xyz[2])).distance_to(WINCH_SIDE)<.44
+
 func inputs(delta: float,held: Dictionary):
 	var f=c.model.data.five_day
 	if f.event!="D3-04" or f.failed: return
-	var s=f.world.camp; var gate=c.compound_gates.state(KEY); var tasks=[]
-	for who in held.values(): tasks.append(who.task)
-	if "track" in tasks and not s.cleared:
-		var goal=c.ORIGIN+Space.point(c,"east_gate",Vector3(33.2,.04,-4)); var direction=goal-cart.global_position; direction.y=0
-		cart.velocity=direction.normalized()*minf(1.1,direction.length()/maxf(delta,.001))+Vector3.DOWN*.5; cart.move_and_slide()
+	var s=f.world.camp; var gate=c.compound_gates.state(KEY)
+	var push=false; var operators=0; var latching=false
+	for name in ["track","close","lock"]:
+		if f.holds.has(name): f.holds[name].working=false
+	for id in held.keys():
+		match held[id].task:
+			"track":
+				if not at_handle(c.game.players[id]):
+					held.erase(id); continue
+				push=true
+			"close": operators+=1
+			"lock":
+				if not all_inner():
+					held.erase(id); continue
+				latching=true
+	var goal=c.ORIGIN+Space.point(c,"east_gate",PARK)
+	if push and not s.cleared:
+		var direction=goal-cart.global_position; direction.y=0
+		cart.velocity=direction.normalized()*minf(1.0,direction.length()/maxf(delta,.001))+Vector3.DOWN*.5
+		cart.move_and_slide()
 		s.cart=[cart.position.x,cart.position.y,cart.position.z]
-		if Vector2(Space.legacy(c,"east_gate",cart.position).x,Space.legacy(c,"east_gate",cart.position).z).distance_to(Vector2(33.2,-4))<.16: s.cleared=true
-	if "close" in tasks and s.cleared:
-		# Remove the actual stop from the rail before the first gate movement.
+		if Vector2(goal.x-cart.global_position.x,goal.z-cart.global_position.z).length()<.04: s.cleared=true
+	else: cart.velocity=Vector3.ZERO
+	var blocked=""
+	if operators>0 and s.cleared:
 		place_wedge(true)
-		# Solo has the prepositioned stop; more players may assist but nobody
-		# needs an absent/disconnected partner to finish the interaction.
-		var force=minf(1.6,1.0+.2*maxi(0,tasks.count("close")-1))
+		# The rescued resident can lend strength only after reaching the
+		# second grip. Nobody operates the winch after the last player lets go.
+		var force=minf(1.8,1.+.2*(operators-1)+(.5 if assisting(f) else 0.))
 		var next=maxf(0,float(gate.opening)-delta*force/6.0)
-		if not c.compound_gates.obstructed(c.compound_gates.gates[KEY],next): gate.opening=next
-	if "lock" in tasks and all_inner():
+		if c.compound_gates.obstructed(c.compound_gates.gates[KEY],next): blocked="close"
+		else: gate.opening=next
+	if latching:
 		var next=minf(PI/2,float(s.door_angle)+delta*PI/3)
-		if not passage_obstructed(next): s.door_angle=next
-	# Generic gate machinery must not continue closing after input expires.
+		if passage_obstructed(next): blocked="lock"
+		else: s.door_angle=next
+	# Measure travel, not time at the keyboard. A jam cannot fill the ring;
+	# an assisted gate finishes the instant the two heads meet.
+	for who in held.values():
+		var hold=f.holds.get(who.task,{})
+		if int(hold.get("actor",0))!=int(who.id): continue
+		hold.working=true
+		if blocked==who.task: hold["jammed"]=true
+		else: hold.erase("jammed")
+		match who.task:
+			"track":
+				var left=Vector2(goal.x-cart.global_position.x,goal.z-cart.global_position.z).length()
+				who["travel_ratio"]=1. if s.cleared else 1.-left/RAIL.distance_to(PARK)
+			"close": who["travel_ratio"]=1.-float(gate.opening)
+			"lock":
+				# The first 1.5 seconds swing the leaf, then slide the bolt.
+				if float(s.door_angle)<PI/2 or not blocked.is_empty():
+					who["travel_ratio"]=.75*float(s.door_angle)/(PI/2)
+				elif float(hold.progress)<1.5: who["travel_ratio"]=.75
 	c.compound_gates.pose(c.compound_gates.gates[KEY],float(gate.opening))
 
 func passage_obstructed(angle: float) -> bool:
@@ -227,25 +383,51 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		var meal=story.world.get("pizza",{})
 		if story.event=="D3-03" and not meal.get("crossing",true):
 			body.moving=false; return
-		var route=[Space.point(c,"B06",Vector3(60,.05,-59.7)),Space.point(c,"east_gate",Vector3(43,.05,-59.1)),Space.point(c,"east_gate",Vector3(43,.05,-9)),Space.point(c,"east_gate",Vector3(32,.05,0))]
+		var lane=float(int(key.right(1)))*.54
+		var route=[Space.point(c,"B06",Vector3(60,.05,-59.7)),Space.point(c,"east_gate",Vector3(43,.05,-59.1)),Space.point(c,"east_gate",Vector3(43,.05,-9))]
+		# The baked shortest path crosses the trolley. Pass its east end
+		# before turning into the open half of the gate, in separate lanes.
+		for point in [Vector3(37.32+lane,.13,-5.86),Vector3(37.32+lane,.13,.05+lane),Vector3(32,.13,.05+lane),Vector3(25,.13,-1.6+lane)]:
+			route.append(Space.point(c,"east_gate",point))
 		var leg=int(state.get("leg",0))
 		if leg>=route.size(): state.phase="left"; body.moving=false; return
-		body.travel_speed=3.1; body.travel(c,c.ORIGIN+route[leg],delta); body.avatar.locomotion="run"
+		if leg==3 and Space.legacy(c,"east_gate",body.position).z> -3.:
+			# Older snapshots can already be beside the cart.
+			leg=4; state.leg=4
+		body.travel_speed=3.1
+		if leg<3: body.travel(c,c.ORIGIN+route[leg],delta)
+		else: body.move_direct(c.ORIGIN+route[leg],delta)
+		body.avatar.locomotion="run" if body.moving else "idle"
 		if story.event=="D3-03" and not meal.get("passed",true) and Space.legacy(c,"B06",body.global_position-c.ORIGIN).x<=61.8:
 			meal.passed=true
-		if body.global_position.distance_to(c.ORIGIN+route[leg])<.65: state["leg"]=leg+1
+		if body.near(c.ORIGIN+route[leg],.52 if leg<3 else .19): state["leg"]=leg+1
 		return
 	var f=c.model.data.five_day; var s=f.world.get("camp",{})
 	if s.is_empty(): return
 	body.moving=false
 	if key=="camp_survivor":
-		if state.phase=="escaping":
-			var route=[Space.point(c,"east_gate",Vector3(39,.04,-8)),Space.point(c,"east_gate",Vector3(37,.04,1.7)),Space.point(c,"east_gate",Vector3(33,.04,1.7)),Space.point(c,"east_gate",Vector3(31,.04,0))]
-			var leg=mini(int(state.get("leg",0)),route.size()-1)
-			body.travel_speed=2.8; body.move_direct(c.ORIGIN+route[leg],delta)
-			if body.global_position.distance_to(c.ORIGIN+route[leg])<.45: state["leg"]=leg+1
-			if Space.legacy(c,"east_gate",body.position).x<34: state.phase="safe"
-		body.avatar.locomotion="hide_crouch" if state.phase=="fallen" else "run" if body.moving else "idle"
+		var at=Space.legacy(c,"east_gate",body.position)
+		if state.phase=="fallen":
+			# After the two-hour cut there is no one to help at the curb.
+			if s.locked: state.phase="left"; return
+			body.rotation.y=-PI/2; body.avatar.locomotion="hide_crouch"
+			return
+		var help=not s.locked and not f.done.has("close")
+		var destination=WINCH_SIDE if help else Vector3(28.4,.13,2.32)
+		var goal=destination
+		if at.x>37.53: goal=Vector3(37.32,.13,-5.8) if at.z< -5.8 else Vector3(37.3,.13,.85)
+		elif at.x>35.24 and at.z<.65: goal=Vector3(37.32,.13,.85)
+		elif at.x>34.54: goal=Vector3(34.32,.13,.85)
+		elif at.x>33.80 and at.z<1.36: goal=Vector3(33.12,.13,.85)
+		if s.locked and at.x>35.45: goal=Vector3(38.5,.13,6.7)
+		body.travel_speed=3.55
+		body.move_direct(c.ORIGIN+Space.point(c,"east_gate",goal),delta)
+		if at.x<34.5: state.phase="safe"
+		body.avatar.locomotion="run" if body.moving else "idle"
+		if at.distance_to(WINCH_SIDE)<.28 and help:
+			body.rotation.y=2.15
+			if f.holds.get("close",{}).get("working",false): body.avatar.locomotion="interact"
+		if not help and at.distance_to(destination)<.3: state.phase="left"; body.moving=false
 		return
 	var index=int(key.trim_prefix("camp_pursuer_")); var goal=Space.point(c,"east_gate",Vector3(WARNING_X-1,.04,-1.65))
 	if Space.active(c) and int(state.get("approach_leg",0))<4:
@@ -256,21 +438,25 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		body.move_direct(c.ORIGIN+route[leg],delta)
 		if body.near(c.ORIGIN+route[leg],.4): state.approach_leg=leg+1
 		return
-	if s.started: goal=Space.point(c,"east_gate",Vector3(47,.04,-1.65)) if Space.legacy(c,"east_gate",body.position).x>47.2 else Space.point(c,"east_gate",Vector3(36.1,.04,(index-1.5)*1.1))
+	var lane=[-2.64,2.42,.45,-1.08][index]
+	# One runner is the double of the woman at the second handle.
+	var double_at_gate=index==1 and s.cleared
+	if s.started: goal=Space.point(c,"east_gate",Vector3(36.18,.13,lane))
 	if s.dead: goal=Space.point(c,"east_gate",Vector3(30,.04,(index-1.5)*1.1))
 	if state.phase=="blocked":
 		if float(c.model.data.total_time)>=float(state.until): body.play_action("attack",.8); state.until=float(c.model.data.total_time)+1.5
 		return
-	body.travel_speed=3.2 if s.locked else 1.7 if not s.started else .65
+	body.travel_speed=3.55 if double_at_gate else 3.2 if s.locked else 1.7 if not s.started else .63+index*.049
 	body.max_step=.38
 	body.move_direct(c.ORIGIN+goal,delta)
-	body.avatar.locomotion="run" if s.locked else "walk"
+	body.avatar.locomotion=("run" if s.locked or double_at_gate else "walk") if body.moving else "idle"
+	if not body.moving and s.started: body.rotation.y=-PI/2
 	if s.locked and Space.legacy(c,"east_gate",body.position).x<36.5 and Vector2(body.position.x-goal.x,body.position.z-goal.z).length()<.35:
 		state.phase="blocked"
 		if not s.damaged:
 			s.damaged=true; s.impact=1.0; c.game.sound.spatial("door",c.ORIGIN+Space.point(c,"east_gate",Vector3(35.2,1,0)),-10)
 
-func visuals():
+func visuals(delta: float=0.):
 	if not is_instance_valid(props): return
 	var s=c.public.five_day.get("world",{}).get("camp",{}); props.visible=not s.is_empty()
 	cart.collision_layer=1 if props.visible else 0
@@ -286,27 +472,42 @@ func visuals():
 			leaf_rotation.y=(.018+sin(float(s.get("impact",0))*40)*float(s.get("impact",0))*.008)*float(leaf.sign) if s.get("damaged",false) else 0.0
 			if leaf.node.rotation!=leaf_rotation: leaf.node.rotation=leaf_rotation
 	if s.is_empty(): return
+	# Route the approach onto the street side of the trolley. The navigation
+	# mesh was baked without it; a straight line to the winch cuts through it.
+	var post=c.targets.five_camp_gate
+	if s.started!=post.get_meta("inside",not s.started):
+		post.set_meta("inside",s.started)
+		post.set_meta("title","东门绞盘" if s.started else "东门")
+		post.set_meta("approach",Space.point(c,"east_gate",Vector3(33.1,.13,1.7) if s.started else Vector3(37.32,.13,-.73)))
 	# Older saves need no added camp field: aperture/hold determine the stop.
 	place_wedge(s.get("locked",false) or float(c.compound_gates.state(KEY).opening)<.999 or float(c.public.five_day.holds.get("close",{}).get("progress",0))>0)
 	if not c.game.authority:
 		for key in c.public.five_day.world.actors:
 			if not owns_actor(key) or not is_instance_valid(w.actors.get(key)): continue
 			var phase=str(c.public.five_day.world.actors[key].phase); var actor=w.actors[key]
-			actor.avatar.locomotion="hide_crouch" if phase=="fallen" else "attack" if phase=="blocked" else "run" if phase in ["escaping","fleeing","advancing_to_gate"] else "walk" if actor.moving else "idle"
-	var cart_position=Vector3(s.cart[0],s.cart[1],s.cart[2])
+			var running=phase in ["escaping","fleeing","advancing_to_gate","safe"] or key=="camp_pursuer_1" and s.cleared
+			actor.avatar.locomotion="hide_crouch" if phase=="fallen" else "attack" if phase=="blocked" else ("run" if running else "walk") if actor.moving else "idle"
+			if key=="camp_survivor" and assisting(c.public.five_day) and c.public.five_day.holds.get("close",{}).get("working",false): actor.avatar.locomotion="interact"
+	var cart_position=Vector3(s.cart[0],maxf(.13,float(s.cart[1])),s.cart[2])
 	if cart.position!=cart_position: cart.position=cart_position
+	var grip=c.targets.five_camp_track
+	var next=cart_position+HANDLE*.27+Vector3.UP*.85
+	if grip.position!=next:
+		grip.position=next; grip.set_meta("approach",cart_position+HANDLE*1.27)
 	if is_instance_valid(pedestrian):
 		var door_rotation=pedestrian.rotation; door_rotation.y=float(s.door_angle)
 		if pedestrian.rotation!=door_rotation: pedestrian.rotation=door_rotation
-	var remaining=float(c.public.five_day.gate_remaining)
-	sign.text=("东门已锁 · 门体受损" if s.damaged else "东门已锁 · 追击者接近")+"\n返回住宅加固四处门" if s.locked else "收门倒计时 %d秒\n移开小车 → 收门 → 全员内侧落锁"%ceili(remaining) if remaining>=0 else "社区东门\n南侧窄通道尚未锁闭"
-	if s.get("daylight_route",false): sign.text="主门保持关闭\n从南侧人行门出入"
+	if not is_instance_valid(fittings):
+		fittings=preload("res://scripts/campaign/gate_fittings.gd").new()
+		props.add_child(fittings); fittings.build(self)
+	fittings.sync(self,s,delta)
+	sync_grips()
 
 func dialogue(task: String) -> String:
 	match task:
-		"survivor": return "你把跌倒的居民拉起来。他沿撤退路线向小区跑去：救助队里有几个声音和熟人一模一样，围栏就是这样开的……"
-		"arrive": return "追击者越过了警示线。门区计时开始：45秒。清掉小车，再按住把折叠门拉回来。"
-		"track": return "门轨已清开。单人可依靠预设门止顺序操作；其他人可从南侧窄通道补进。"
-		"close": return "主门已收拢。确认全队进入内侧，再按住锁闭侧边门。"
-		"lock": return "全队已进入，侧门锁闭。追击者正冲向折叠门，立即回 House 加固四处门。"
+		"survivor": return "救助队里有几个声音和熟人一模一样，围栏就是这样开的……"
+		"arrive": return "街口的警报响了。有人正往东门来。"
+		"track": return "推车停在路边，门轨空了。"
+		"close": return "折叠门合上了。侧门还开着。"
+		"lock": return "我们把侧门插上了。"
 	return ""
