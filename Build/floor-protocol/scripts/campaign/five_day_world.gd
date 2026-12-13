@@ -421,7 +421,7 @@ func _interaction_hint(key: String) -> String:
 	if c.public.five_day.event=="E-01" and key=="pipe": return "[ F ] 复查清晨撤离广播 · [ E ] 收起收音机" if c.public.five_day.done.has("radio") else "[ E / F ] 核对清晨撤离广播"
 	if c.public.five_day.event in ["E-01","E-02"] and key=="five_hatch" and c.public.five_day.done.has("open"): return "[ E ] 沿梯道下行 · W / S 攀爬"
 	var pressure_hint=hatch_struggle.hint(key)
-	if not pressure_hint.is_empty(): return pressure_hint
+	if not pressure_hint.is_empty() or key in hatch_struggle.edges: return pressure_hint
 	if c.public.five_day.event=="D5-07" and key=="five_medical_card" and medical_care.wants_card():
 		return "[ E ] 拿起图示卡   [ F ] 看图示"
 	var supplies_hint=medical_care.supplies.hint(key)
@@ -1056,9 +1056,11 @@ func door_intercept(id: int,key: String) -> bool:
 
 func commit():
 	c.model.data.revision=int(c.model.data.get("revision",0))+1
+	# Failure suspends subsequent fixed ticks. The final reliable packet
+	# must include the failure flag; the motion stream may never run again.
+	if c.model.data.five_day.failed: c.failure=true
 	c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
-	if c.model.data.five_day.failed:
-		c.failure=true; c.open_panel("failure")
+	if c.model.data.five_day.failed: c.open_panel("failure")
 	c.update_stage()
 
 func initialize_event():
@@ -1204,7 +1206,8 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if not task.is_empty() and float(hold.get("progress",0))>=float(task.get("seconds",1)):
 				finish_task(c.model.data.five_day.event,who.task,who); inputs.erase(id)
 		var pressure_members=hatch_struggle.participants() if c.model.data.five_day.event=="D5-06" else c.game.players.keys()
-		Rules.tick(c.model,delta,pressure_members,hatch_struggle.count())
+		var waiting=c.model.data.five_day.event=="D5-06" and hatch_struggle.awaiting_crew()
+		Rules.tick(c.model,0. if waiting else delta,pressure_members,hatch_struggle.count())
 		if trace: trace.mark("world/rules")
 		if c.model.data.five_day.failed:
 			if c.model.data.five_day.failure=="camp": camp.tick(delta)

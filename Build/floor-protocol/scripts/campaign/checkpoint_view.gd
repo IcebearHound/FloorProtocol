@@ -52,7 +52,7 @@ static func show_in(c):
 				if f.done.has("close"): hint="他们从侧门进来了。等最后一个人进门，拉下插销。"
 			"hatch":
 				outcome="盖板被顶开了"
-				hint="先让同伴压住，独自行动时踩下止挡。"
+				hint=""
 			"false_platform":
 				outcome="没有这班车"
 				hint="栅栏合拢了。走进站台的人没能回来。"
@@ -62,6 +62,12 @@ static func show_in(c):
 	var title=c.label(outcome,58 if outcome.length()<12 else 35 if outcome.length()<23 else 26)
 	preload("res://scripts/horror_typography.gd").apply(title)
 	stack.add_child(title)
+	if story and c.public.five_day.failure=="hatch":
+		var roles=preload("res://scripts/campaign/hatch_meter.gd").new()
+		stack.add_child(roles)
+		roles.show_lesson(c)
+		var h=c.five_day.hatch_struggle
+		if is_instance_valid(h.fittings): h.fittings.break_free(h)
 	if not hint.is_empty(): stack.add_child(c.label(hint,21))
 	stack.add_spacer(false).custom_minimum_size.y=9
 	if not c.game.authority:

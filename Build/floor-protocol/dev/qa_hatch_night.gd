@@ -37,6 +37,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				await step()
 			var peak=float(c.public.five_day.pressure)
 			if not check(peak>=13. and c.aim() in h.edges,"mechanical stop buys time but does not clear incoming load"): return false
+			if not check(c.hatch_meter.is_visible_in_tree() and c.hatch_meter.stop and c.hatch_meter.state=="止挡在滑" and c.hatch_meter.pad_caption=="可回踩卸力","pressure meter shows a slipping stop, not another held pad"): return false
 			await capture_endpoint("slip")
 			if OS.get_environment("FLOOR_PROTOCOL_HATCH_TEAM")=="1":
 				if not team_pads(h): return false
@@ -63,6 +64,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step(5)
 			if not check(not w.wound_visuals.grip.visible and h.escape.poses.is_empty(),"release restores the camera and frees the injured arm"): return false
 			if not check(not h.fittings.visible and not c.interaction_indicator.escape_cue.is_visible_in_tree(),"dawn clears the rescue cues and fitting lights"): return false
+			if not check(not c.hatch_meter.is_visible_in_tree(),"no pressure meter after latching"): return false
 			if not check(h.state().latched and int(w.preparation.reserve.state().goods.parts)==before,"latch never spends a second pin"): return false
 	return true
 

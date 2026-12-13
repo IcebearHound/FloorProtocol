@@ -11,6 +11,10 @@ var local_edge=""
 var pulse=0.0
 var last_knock=-1
 var peers=[]
+# One bounded assembly window for the lobby roster only. A late join cannot
+# stop an ongoing struggle. Neither the roster nor its deadline is saved.
+var waiting=[]
+var wait_until=0
 const BAR_SEAT=Vector3(0,.1,-.124)
 var rod: Node3D
 var rod_supports: Node3D
@@ -33,6 +37,21 @@ func participants() -> Array:
 		return c.public.get("five_day",{}).get("world",{}).get("hatch_struggle",{}).get("active_peers",[1]).filter(func(id): return c.game.players.has(int(id)))
 	# A registered ENet peer cannot work until its campaign map is ready.
 	return c.game.players.keys().filter(func(id): return int(id)==1 or c.ready_peers.has(int(id)))
+func begin_attempt():
+	waiting.clear(); wait_until=0; last_knock=-1
+	if c.game.authority and not c.game.practice:
+		for id in c.game.players:
+			if id!=1 and not c.ready_peers.has(id): waiting.append(id)
+
+func awaiting_crew() -> bool:
+	if waiting.is_empty(): return false
+	var now=Time.get_ticks_msec()
+	if not wait_until: wait_until=now+90000
+	for id in waiting.duplicate():
+		if not c.game.players.has(id) or c.ready_peers.has(id): waiting.erase(id)
+	if now>=wait_until: waiting.clear()
+	return not waiting.is_empty()
+
 func required() -> int:
 	var f=c.model.data.five_day if c.game.authority else c.public.five_day
 	return w.Rules.required_pressers(participants().size(),f.branches.get("extra_bar",false))
@@ -74,15 +93,19 @@ func fraction(task: String) -> float:
 	var work=c.public.five_day.holds.get(task,{})
 	return clampf(float(work.get("progress",0))/maxf(.01,float(row.get("seconds",1))),0.,1.)
 
+func holding_for_crew() -> bool:
+	return not local_edge.is_empty() and Input.is_physical_key_pressed(KEY_E) and participants().size()>1
+
 func goal() -> String:
 	var f=c.public.five_day
 	var s=f.world.get("hatch_struggle",{})
 	var team=participants().size()>1
 	var peer=c.game.local_player.peer_id
 	if not f.done.has("press") or not team and not s.get("stop",false):
-		return "各压一块黄踏片  ·  %d 人"%required() if team and required()>1 else "踩住黄踏片"
+		if not team: return "踩住黄踏片"
+		return "各压一块黄踏片  ·  %d 人"%required() if required()>1 else "一人踩住黄踏片"
 	if team:
-		if not local_edge.is_empty() and Input.is_physical_key_pressed(KEY_E): return "压住别松，让同伴操作"
+		if holding_for_crew(): return "压住别松，让同伴操作"
 		if needed(s,required())>0 and int(f.injury.get("actor",0))!=peer and int(s.get("holder",0))!=peer:
 			return "还差 %d 人压住亮着的踏片"%needed(s,required())
 	if not f.done.has("bar"): return "拔出箱边的红把横杆"
@@ -172,6 +195,7 @@ func request(id: int,key: String):
 	if token.is_empty(): return
 	for other in pressers:
 		if other!=id and pressers[other].key==key and live(int(other)): return
+	waiting.clear()
 	pressers[id]={"key":key,"token":token,"at":float(c.model.data.total_time)}
 	if participants().size()==1 and c.model.data.five_day.done.has("press"): state().stop=true
 	# First-time edge work still completes through Rules' hold transaction.
@@ -229,8 +253,11 @@ func input(event: InputEvent) -> bool:
 	if escape.input(event): return true
 	if c.public.five_day.event!="D5-06" or not event is InputEventKey or event.physical_keycode!=KEY_E: return false
 	if not event.pressed: local_edge=""; return false
-	if event.echo or c.aim() not in edges: return false
-	local_edge=c.aim(); pulse=0; c.request("five_hatch_pressure",local_edge,""); return true
+	if event.echo: return false
+	var key=c.aim()
+	if key not in edges: return false
+	if pad_taken(key): return true
+	local_edge=key; pulse=0; c.request("five_hatch_pressure",local_edge,""); return true
 func local_tick(delta: float):
 	escape.local_tick(delta)
 	if c.public.five_day.event!="D5-06": local_edge=""; return
@@ -238,15 +265,19 @@ func local_tick(delta: float):
 	if not Input.is_physical_key_pressed(KEY_E) or not c.game.pointer.gameplay() or c.game.ui_block or c.presentation_aim()!=local_edge: local_edge=""; return
 	pulse-=delta
 	if pulse<=0: pulse=.1; c.request("five_hatch_pressure",local_edge,"")
-func tick(delta: float=0.0):
-	if c.game.authority: update_load(delta)
-	if c.model.data.five_day.event!="D5-06" or state().is_empty(): return
+func refresh_crew():
+	if state().is_empty(): return
 	var now=participants()
 	var reinforced=c.model.data.five_day.branches.get("extra_bar",false)
 	if peers.any(func(id): return id not in now) or w.Rules.required_pressers(now.size(),reinforced)>w.Rules.required_pressers(peers.size(),reinforced):
 		c.model.data.five_day.grace=maxf(5,c.model.data.five_day.grace)
 	peers=now
 	state()["active_peers"]=now.duplicate()
+
+func tick(delta: float=0.0):
+	if c.game.authority: update_load(delta)
+	if c.model.data.five_day.event!="D5-06" or state().is_empty(): return
+	refresh_crew()
 	var pads=0
 	for id in pressers.keys():
 		if not live(int(id)):
@@ -288,9 +319,16 @@ static func impact_weight(seconds: float,period: float) -> float:
 	return pow(maxf(0,1-fmod(seconds,period)/.22),2)
 static func settling_impact(seconds: float) -> float:
 	return maxf(0,1-absf(seconds-2)/.22)+.6*maxf(0,1-absf(seconds-5)/.22)
+# A taken pad is not a second source of pressure. Keep the current
+# player's own hold live as it crosses the server acknowledgement.
+func pad_taken(key: String) -> bool:
+	if key==local_edge or key not in edges: return false
+	var mask=int(c.public.five_day.world.get("hatch_struggle",{}).get("pressed_pads",0))
+	return (mask & (1<<edges.find(key)))!=0
+
 func hint(key: String) -> String:
 	if key=="five_final_pin" and not escape.hint().is_empty(): return escape.hint()
-	if c.public.five_day.event!="D5-06" or key not in edges: return ""
+	if c.public.five_day.event!="D5-06" or key not in edges or pad_taken(key): return ""
 	var f=c.public.five_day
 	if f.world.get("hatch_struggle",{}).get("stop",false):
 		return "[ 按住 E ] 踩住卸力" if f.pressure>=12 else ""
@@ -357,6 +395,8 @@ func visuals():
 		w.underground.cover.transform=cover_pose
 		w.underground.cover.rotation.z+=impact*.01
 func restore():
+	waiting.clear(); wait_until=0
+	if is_instance_valid(fittings): fittings.cancel_breach()
 	escape.restore()
 	if is_instance_valid(w) and is_instance_valid(w.underground.cover): w.underground.cover.transform=cover_pose
 	if is_instance_valid(old_lock): old_lock.transform=old_lock_pose

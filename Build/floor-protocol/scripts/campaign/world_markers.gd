@@ -23,8 +23,11 @@ func _process(_delta):
 	marker_labels.clear()
 	var camera=chapter.game.get_viewport().get_camera_3d()
 	if camera and is_instance_valid(chapter.game.local_player):
-		var key=chapter.handbook.destination()
-		var route=chapter.handbook.navigation_route()
+		# Taking the rod means stepping off the pedal. Guide the free
+		# partner to it without hiding explicit teammate pins.
+		var busy=chapter.public.get("five_day",{}).get("event","")=="D5-06" and chapter.five_day.hatch_struggle.holding_for_crew()
+		var key="" if busy else chapter.handbook.destination()
+		var route={} if busy else chapter.handbook.navigation_route()
 		var here=chapter.game.local_player.global_position
 		var detour: Dictionary=route.get("detour",{})
 		if route.get("key","")!=key: detour={}

@@ -52,6 +52,7 @@ static func campaign(c,key: String) -> Dictionary:
 	if p.traversing: return {}
 	if key=="five_lower_stock" and w.preparation.reserve.packing.active(): return w.preparation.reserve.packing.feedback()
 	if f.event=="D5-06" and key in w.hatch_struggle.edges:
+		if w.hatch_struggle.pad_taken(key): return {}
 		var started=not f.done.has("press"); var held=f.holds.get("press",{})
 		var solo=w.hatch_struggle.participants().size()==1
 		var down=w.hatch_struggle.local_edge==key and Input.is_physical_key_pressed(KEY_E)

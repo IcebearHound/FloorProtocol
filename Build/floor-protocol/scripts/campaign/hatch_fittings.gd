@@ -20,6 +20,7 @@ var tug: AudioStreamPlayer3D
 var last_effort=-1
 var previous=-1
 var next_hit=-1.
+var breach: Tween
 
 func speaker(at: Vector3,db: float) -> AudioStreamPlayer3D:
 	var voice=AudioStreamPlayer3D.new(); add_child(voice)
@@ -65,6 +66,30 @@ func build(h):
 	click=speaker(Vector3.UP*.1,-7.)
 	tug=speaker(Vector3.UP*.42,-6.); tug.stream=PULL
 
+func align_treadles(pin: Node3D):
+	var seat=pin.global_transform
+	plate_mount.global_basis=seat.basis.orthonormalized()*Basis(Vector3.RIGHT,PI/2)
+	plate_mount.global_position=seat.origin+plate_mount.global_basis*Vector3(.1,.004,.17)
+
+# The last gameplay tick freezes before the lid can break free. Play its
+# kick and rebound locally once, even when the failure panel is refreshed.
+func break_free(h):
+	if breach!=null: return
+	var lid: Node3D=h.w.underground.cover
+	var pin: Node3D=h.pin_visual
+	click.stream=BOLT; click.pitch_scale=.65; click.play()
+	strike.pitch_scale=.57; strike.play()
+	var swing=func(angle: float):
+		lid.rotation.z=angle
+		align_treadles(pin)
+	breach=create_tween()
+	breach.tween_method(swing,lid.rotation.z,1.24,.17).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	breach.tween_method(swing,1.24,.97,.23).set_trans(Tween.TRANS_SINE)
+	breach.tween_method(swing,.97,1.08,.16).set_trans(Tween.TRANS_SINE)
+
+func cancel_breach():
+	if breach!=null: breach.kill(); breach=null
+
 func fit_grip(h,bent: bool):
 	stem.visible=h.rod.visible
 	stem.position=h.rod.position+Vector3.UP*(h.bar_mesh.last_bend if bent else 0.)
@@ -95,10 +120,7 @@ func sync(h,f: Dictionary,s: Dictionary):
 	var contact=1. if f.done.has("press") else h.fraction("press")
 	var knock=sin(now*42.)*.009 if strike.playing else 0.
 	h.w.underground.cover.rotation.z+=knock*(1.-.75*contact)
-	# Reconstruct the closed, horizontal fixture plane in world metres.
-	var seat=h.pin_visual.global_transform
-	plate_mount.global_basis=seat.basis.orthonormalized()*Basis(Vector3.RIGHT,PI/2)
-	plate_mount.global_position=seat.origin+plate_mount.global_basis*Vector3(.1,.004,.17)
+	align_treadles(h.pin_visual)
 	var pulse=.72+.28*sin(now*5.6)
 	glow.light_color=Color("72a4b0") if stage==3 else Color("ffd5aa")
 	glow.light_energy=.09+.06*pulse if stage==3 else .18+pressure*.17+knock*5.

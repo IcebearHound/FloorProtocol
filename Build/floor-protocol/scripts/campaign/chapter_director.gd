@@ -16,7 +16,8 @@ var session_clock_epoch=0
 var session_clock_sequence=0
 var received_clock_sequence=-1
 var receiving_boot=false
-const LIVE_FIELDS=["five_day","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
+var arrival_epoch=-1
+const LIVE_FIELDS=["five_day","hatch_waiting","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -93,6 +94,7 @@ var objective: Label
 var objective_hud: VBoxContainer
 var task_progress: Label
 var task_progress_bar: ProgressBar
+var hatch_meter
 var milestone_receipt: Label
 var milestones=preload("res://scripts/campaign/story_milestones.gd").new()
 var task_focus=preload("res://scripts/campaign/task_focus.gd").new()
@@ -323,12 +325,19 @@ func _boot(view: Dictionary):
 		game.phase="result"; game.hud.show_result(); return
 	trace.mark("ui_and_controllers")
 	update_stage(true)
+	var at_hatch=sealed_refuge() and public.five_day.event=="D5-06"
+	if at_hatch:
+		five_day.hatch_struggle.begin_attempt()
+		for p in game.players.values(): face_treadle(p)
 	if map_kind=="home" and is_instance_valid(map): load("res://scripts/campaign/static_shadow_batches.gd").apply(map)
 	for actor in game.players.values():
 		if actor.inventory.equipped=="flashlight" and actor.inventory.amount("flashlight",actor)==0: actor.inventory.equipped="none"
 	trace.mark("update_stage")
 	nutrition_view.prepare(self)
 	trace.mark("nutrition")
+	# The lobby snapshot can be seconds old on a rejoin. Uncover the room
+	# only after this attempt's reliable state and spawn arrive, in order.
+	var wait_pose=remote_loading!=null and at_hatch
 	if remote_loading!=null:
 		var light_ticket=remote_loading.generation
 		remote_loading.caption.text="正在准备画面 · 室内灯光"
@@ -337,12 +346,27 @@ func _boot(view: Dictionary):
 		if generation!=boot_generation: return
 		if not await remote_loading.finish_sensors(remote_loading.generation): return
 		if generation!=boot_generation: return
-		remote_loading.finish(true)
+		if not wait_pose: remote_loading.finish(true)
 	if not game.authority:
 		if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 			multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,15000,120000)
+		arrival_epoch=-1
 		receiving_boot=false
 		_campaign_ready.rpc_id(1,session_clock_epoch)
+		if wait_pose:
+			remote_loading.caption.text="正在同步避险室"
+			var deadline=Time.get_ticks_msec()+15000
+			while arrival_epoch!=session_clock_epoch and generation==boot_generation and Time.get_ticks_msec()<deadline:
+				await get_tree().process_frame
+			if generation!=boot_generation: return
+			if arrival_epoch!=session_clock_epoch:
+				game.return_menu()
+				game.hud.notify("避险室同步超时，请重新连接房主。",8)
+				return
+			remote_loading.finish(true)
+			if failure:
+				open_panel("failure")
+				return
 	if game.authority:
 		for id in game.players: vitals.bind(game.players[id],member_tokens.get(id,""))
 		rebalance_team()
@@ -415,6 +439,21 @@ func token_available(id: int,token: String) -> bool:
 		if other!=id and member_tokens[other]==hashed and game.players.has(other): return false
 	return true
 
+# Once the team locks the bathroom a bedroom is not a reachable spawn.
+# The platform and evacuation routes still own their saved underground poses.
+func sealed_refuge() -> bool:
+	return Layout.active(self) and public.get("flags",{}).get("five_bath_locked",false) and public.get("five_day",{}).get("event","") in ["D5-05","D5-06","D5-07","E-01"]
+
+func arrival_position(id: int) -> Vector3:
+	return Layout.bathroom_spawn(self,id) if sealed_refuge() else Layout.spawn(self,id)
+
+func face_treadle(player):
+	if not sealed_refuge() or public.five_day.event!="D5-06" or not targets.has("five_pressure_0"): return
+	var delta=targets.five_pressure_0.global_position-player.global_position-Vector3.UP*1.64
+	player.yaw=atan2(-delta.x,-delta.z)
+	player.target_yaw=player.yaw
+	player.pitch=clampf(atan2(delta.y,Vector2(delta.x,delta.z).length()),-1.25,0.)
+
 func attach_member(id: int,token: String):
 	if not game.authority or not enabled or not token_available(id,token): return
 	var hashed=token.sha256_text()
@@ -449,8 +488,9 @@ func attach_member(id: int,token: String):
 	if Layout.active(self) and saved.get("metro_landing",false) and old_position.size()==3:
 		public_landing=load("res://scripts/campaign/huaiyin_metro_layout.gd").contains(map,Vector3(old_position[0],old_position[1],old_position[2]))
 	if Layout.active(self) and game.players.has(id) and (saved.get("layout_revision","")!=Layout.REVISION or saved.get("stage","")!=public.stage or (old_house!=Layout.assignment(self,id).house and not public_landing)):
-		var fresh=Layout.spawn(self,id)
+		var fresh=arrival_position(id)
 		game.players[id].position=fresh; game.players[id].target_pos=fresh; game.players[id].last_safe=fresh
+		face_treadle(game.players[id])
 		if id!=1: _restore_pose.rpc_id(id,fresh)
 		sync_state(); return
 	if saved.get("stage","")!=public.stage or not game.players.has(id): return
@@ -463,12 +503,16 @@ func attach_member(id: int,token: String):
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	if not active or not game.players.has(id) or member_tokens.get(id,"")!=hashed: return
-	var fallback=Layout.spawn(self,id) if Layout.active(self) else map.get_node("Spawn").global_position+Vector3((game.players.keys().find(id)%4)*.6,0,0)
+	var fallback=arrival_position(id) if Layout.active(self) else map.get_node("Spawn").global_position+Vector3((game.players.keys().find(id)%4)*.6,0,0)
 	if five_day.enabled() and public.five_day.event=="D5-03" and five_day.underground.lift.bank_pose(pos):
 		pos=five_day.underground.lift.restore_saved_bank(id,pos,fallback)
 	elif five_day.enabled() and five_day.evacuation.route_position(pos): pos=five_day.evacuation.restore_position(pos,fallback)
-	else: pos=five_day.false_platform.restore_position(pos,fallback) if five_day.enabled() and five_day.false_platform.route_position(pos) else residential_space.restore_position(self,pos,fallback)
+	elif five_day.enabled() and five_day.false_platform.route_position(pos): pos=five_day.false_platform.restore_position(pos,fallback)
+	else:
+		pos=residential_space.restore_position(self,pos,fallback)
+		if sealed_refuge() and not Layout.in_bathroom(self,pos): pos=fallback
 	game.players[id].position=pos; game.players[id].target_pos=pos
+	face_treadle(game.players[id])
 	game.players[id].last_safe=pos
 	if id!=1: _restore_pose.rpc_id(id,pos)
 	sync_state()
@@ -520,11 +564,15 @@ func _housing_pose(pos: Vector3):
 	p.position=pos; p.target_pos=pos; p.last_safe=pos
 
 @rpc("authority","call_remote","reliable")
-func _restore_pose(pos: Vector3):
+func _restore_pose(pos: Vector3,ready_epoch: int=-1):
+	if ready_epoch>=0 and ready_epoch!=session_clock_epoch: return
 	if not active or not is_instance_valid(game.local_player): return
 	var p=game.local_player; p.position=pos; p.target_pos=pos; p.last_safe=pos
 	p.campaign_pose_history.clear()
-	message("已恢复原角色和所在位置；全队的证据、物资与主要决定保持连续。")
+	if ready_epoch>=0: arrival_epoch=ready_epoch
+	if sealed_refuge():
+		face_treadle(p)
+	else: message("已恢复原角色和所在位置；全队的证据、物资与主要决定保持连续。")
 
 func remember_member(id: int):
 	if not enabled or not game.authority or not member_tokens.has(id) or not game.players.has(id): return
@@ -661,6 +709,9 @@ func build_objective_hud(screen: Control):
 	task_progress_bar.add_theme_stylebox_override("background",track)
 	task_progress_bar.add_theme_stylebox_override("fill",fill)
 	body.add_child(task_progress_bar)
+	hatch_meter=preload("res://scripts/campaign/hatch_meter.gd").new()
+	body.add_child(hatch_meter)
+	hatch_meter.hide()
 	milestone_receipt=label("",16)
 	milestone_receipt.custom_minimum_size.x=344
 	milestone_receipt.add_theme_color_override("font_color",Color("#eaceb0"))
@@ -693,21 +744,12 @@ func refresh_objective_hud(delta: float=0.0):
 		# The local struggle already shows the required key and pressure.
 		# Teammates keep their own objectives and pressure gauge.
 		objective_hud.hide()
-	if holding:
-		var f=public.five_day
-		if f.grace>0:
-			status=("夏禾拉住了制动杆" if public.evidence.has("line_brake") else "盖板即将受力")+"  ·  %d 秒"%ceili(f.grace)
-		else:
-			var stop=f.world.get("hatch_struggle",{}).get("stop",false)
-			status="盖板快被顶开了" if f.pressure>=70 else "止挡在滑" if stop and not f.done.has("pin") else "盖板受力"
-			status+="   %d%%"%ceili(f.pressure)
-	task_progress.visible=not status.is_empty()
+	hatch_meter.visible=holding
+	if holding: hatch_meter.show_load(self)
+	task_progress.visible=not holding and not status.is_empty()
 	task_progress.text=status
 	task_progress_bar.visible=task_progress.visible
-	if task_progress.visible:
-		task_progress_bar.value=public.five_day.pressure if holding else 100.0*work.fraction
-		task_progress_bar.visible=not holding or public.five_day.grace<=0
-		task_progress_bar.modulate=Color("ff876e") if holding and public.five_day.pressure>=70 else Color.WHITE
+	if task_progress.visible: task_progress_bar.value=100.0*work.fraction
 	var can_present=objective_hud.visible and not paused and not failure and not game.ui_block
 	var wallet=social.wallet_receipt_context() if is_instance_valid(social) else {}
 	milestone_receipt.text=milestones.tick(public,0.0 if paused else delta,can_present,wallet)
@@ -1925,7 +1967,7 @@ func update_stage(force: bool=false):
 		for i in range(game.players.size()):
 			var p=game.players.values()[i]; p.position=spawn+Vector3((i%4)*.6,0,floorf(i/4.0)*.8); p.target_pos=p.position; p.last_safe=p.position; p.yaw=0; p.pitch=0; p.grounded=true; p.motion_guard.air_since=-1
 			if Layout.active(self):
-				p.position=Layout.spawn(self,game.players.keys()[i]); p.target_pos=p.position; p.last_safe=p.position
+				p.position=arrival_position(game.players.keys()[i]); p.target_pos=p.position; p.last_safe=p.position
 				if public.get("five_day",{}).get("event","")=="D1-01" and public.five_day.done.is_empty():
 					p.yaw=1.02; p.target_yaw=p.yaw; p.pitch=-.09
 	if stage_seen!=stage:
@@ -2408,6 +2450,9 @@ func _campaign_ready(epoch: int):
 	var id=multiplayer.get_remote_sender_id()
 	if not game.authority or not active or not game.players.has(id): return
 	ready_peers[id]=true
+	if public.get("five_day",{}).get("event","")=="D5-06":
+		five_day.hatch_struggle.waiting.erase(id)
+		five_day.hatch_struggle.refresh_crew()
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.get_peer(id).set_timeout(32,15000,120000)
 	if "--profile-loading" in OS.get_cmdline_user_args(): print("CAMPAIGN_PEER_READY ",id)
@@ -2415,11 +2460,13 @@ func _campaign_ready(epoch: int):
 	# Send its baseline before subsequent reliable personal transactions.
 	if is_instance_valid(social): social.stamps.erase(id)
 	sync_state()
-	_restore_pose.rpc_id(id,game.players[id].position)
+	_restore_pose.rpc_id(id,game.players[id].position,epoch)
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
 	session_clock_sequence+=1
+	if view.get("five_day",{}).get("event","")=="D5-06":
+		result["hatch_waiting"]=five_day.hatch_struggle.waiting.size()
 	result["session_clock"]={"epoch":session_clock_epoch,"sequence":session_clock_sequence,"elapsed":float(game.state.get("elapsed",0))}
 	return result
 
@@ -2445,7 +2492,7 @@ func sync_state(reliable: bool=true):
 		# carry live simulation fields, so accumulated testimony cannot exceed MTU.
 		var live={"revision":int(public.get("revision",0)),"session_clock":snapshot_view.session_clock}
 		for key in LIVE_FIELDS:
-			if public.has(key): live[key]=public[key]
+			if snapshot_view.has(key): live[key]=snapshot_view[key]
 		# Historical JPEG evidence is sent with reliable actions/late-join state,
 		# never repeated in the movement stream. Receivers retain their clip.
 		if live.has("five_day"):
