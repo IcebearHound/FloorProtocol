@@ -322,7 +322,7 @@ func tick():
 	preload("res://scripts/campaign/pixel_status_bar.gd").update_stamina(stamina,p)
 	stamina.visible=not c.panel.visible and c.actions.talking.is_empty()
 	quickbar.visible=not c.panel.visible and c.actions.talking.is_empty() and not p.hidden
-	if c.Layout.active(c): nav.hide(); return
+	if c.Layout.active(c) or c.five_day.pizza.seated(p.peer_id): nav.hide(); return
 	var step=safe_destination()
 	var key=destination() if step.is_empty() else str(step.key)
 	nav.visible=not c.panel.visible and c.actions.talking.is_empty()

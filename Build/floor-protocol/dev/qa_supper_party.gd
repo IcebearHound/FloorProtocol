@@ -1,0 +1,83 @@
+extends SceneTree
+## Local authority and remote snapshots with sparse peer IDs, not transport.
+const Meal=preload("res://scripts/campaign/five_day_pizza.gd")
+class Avatar extends Node3D:
+	var locomotion="idle"
+	var moving=false
+class Guest extends Node3D:
+	var avatar=Avatar.new()
+	var peer_id=0
+	var local=false
+	var downed=false
+	var hidden=false
+	var traversing=false
+	var yaw=0.
+	var pitch=0.
+	var velocity=Vector3.ZERO
+	var stamina=12.
+	func stamina_limit(): return 120.
+class Host extends RefCounted:
+	var ORIGIN=Vector3.ZERO
+	var map
+	var game={"players":{}}
+	var member_tokens={}
+	var model={"data":{"five_day":{"event":"D3-03","world":{}}}}
+	var public={}
+	var completed=0
+	var meal=Meal.new()
+	func enabled(): return true
+	func send_message(_id,_message): pass
+	func commit(): public=JSON.parse_string(JSON.stringify(model.data))
+	func finish_task(event,task,who):
+		if meal.guard(event,task,who).is_empty():
+			completed+=1
+			meal.effect(event,task,who); commit()
+var failures=[]
+var checks=0
+func _initialize(): call_deferred("run")
+func check(ok: bool,title: String):
+	checks+=1
+	if not ok: failures.append(title); push_error(title)
+func run():
+	for n in [1,2,4,8]:
+		var host=Host.new(); var meal=host.meal
+		meal.c=host; meal.w=host
+		var ids=[1,421,54,910,43,20,6,854].slice(0,n)
+		var who={"id":1}
+		var data=host.model.data
+		data.five_day.world.pizza={"active":false,"elapsed":0.,"seats":{},"packed":false,"eaten":false}
+		var s=data.five_day.world.pizza
+		for id in ids:
+			var p=Guest.new()
+			p.peer_id=id; root.add_child(p); p.add_child(p.avatar)
+			p.position=Vector3(60,.04,-63.1); host.game.players[id]=p
+			host.member_tokens[id]="guest-"+str(id)
+			meal.Nutrition.bind(data,id,host.member_tokens[id])
+			meal.Nutrition.state(data,id).hunger=23.
+		var last=host.game.players[ids.back()]
+		last.position.z=-58.
+		check(not meal.guard("D3-03","gather",who).is_empty(),"wait for the last guest")
+		last.position.z=-65.1
+		meal.effect("D3-03","gather",who); host.commit()
+		var seats={}
+		for p in host.game.players.values():
+			check(meal.pose(p) and p.avatar.locomotion=="seated","booth pose after JSON snapshot")
+			seats[p.avatar.global_position]=true
+		check(seats.size()==n,"one place per guest")
+		if n>=2: check(s.seats.values().has(2),"two diners face each other")
+		meal.tick(6.8); meal.cancel(last.peer_id)
+		check(not s.active and host.completed==0 and meal.Nutrition.state(data,1).hunger==23.,"any guest may leave before completion")
+		for p in host.game.players.values(): check(not meal.pose(p) and not p.avatar.top_level,"return to body")
+		if n>1:
+			meal.start(who); host.game.players.erase(last.peer_id); meal.tick(.1)
+			check(not s.active and host.completed==0,"disconnect cancels without granting the meal")
+			host.game.players[last.peer_id]=last
+		meal.start(who); meal.tick(7.); meal.tick(7.)
+		check(host.completed==1 and s.eaten,"single completion after rejoining")
+		for p in host.game.players.values():
+			check(meal.Nutrition.state(data,p.peer_id).hunger==68. and p.stamina==120.,"one portion per identity")
+			p.free()
+		check(meal.guard("D3-03","window",who).is_empty(),"old saves without crossing data can proceed")
+		meal.c=null
+	print("SUPPER_PARTY ",checks," checks ",failures.size()," failures")
+	quit(0 if failures.is_empty() else 1)

@@ -1077,12 +1077,12 @@
       "id": "D3-03",
       "day": 3,
       "minute": 1020,
-      "title": "一顿吃完的披萨",
+      "title": "最后一炉",
       "tasks": [
         {
           "id": "gather",
           "station": "pizza_table",
-          "title": "全队到桌边就座",
+          "title": "到披萨店坐下吃饭",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -1090,7 +1090,7 @@
         {
           "id": "share",
           "station": "pizza_table",
-          "title": "分享切片，恢复体力",
+          "title": "回卡座接着吃",
           "needs": [
             "gather"
           ],
@@ -1100,7 +1100,7 @@
         {
           "id": "pack",
           "station": "pizza_counter",
-          "title": "装袋留餐，和到场邻居聊两句",
+          "title": "接过店主打包的披萨",
           "needs": [
             "share"
           ],
@@ -1110,7 +1110,7 @@
         {
           "id": "window",
           "station": "pizza_window",
-          "title": "餐后从窗边查看营地路口",
+          "title": "看看街上出了什么事",
           "needs": [
             "pack"
           ],

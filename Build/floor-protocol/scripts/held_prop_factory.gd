@@ -108,7 +108,7 @@ static func at_grip(holder: Node3D,item_basis: Basis,contact: Vector3) -> Transf
 	# All three coordinates of the complete holder-to-Grip transform matter.
 	return Transform3D(item_basis,contact-item_basis*grip.origin)
 
-static func close_pizza_cuts(model: Node3D):
+static func close_pizza_cuts(model: Node3D,bitten: float=0.):
 	# Finish the two cuts through the original pizza mesh. Original exterior
 	# vertices, UVs and material remain; no proxy primitive is substituted.
 	for node in model.find_children("*","MeshInstance3D",true,false):
@@ -118,11 +118,14 @@ static func close_pizza_cuts(model: Node3D):
 			var points: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
 			var normals: PackedVector3Array=arrays[Mesh.ARRAY_NORMAL]
 			var uvs: PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
-			for plane in [Vector3(-.414214,0,1),Vector3(-.414214,0,-1)]:
+			var planes=[Vector3(-.414214,0,1),Vector3(-.414214,0,-1)]
+			if bitten>0: planes.append(Vector3.LEFT)
+			for plane in planes:
+				var offset=Vector3.RIGHT*bitten if plane==Vector3.LEFT else Vector3.ZERO
 				var normal=plane.normalized(); var tangent=Vector3(-normal.z,0,normal.x)
 				var section=PackedVector2Array()
 				for point in points:
-					if absf(plane.dot(point))<.00001: section.append(Vector2(tangent.dot(point),point.y))
+					if absf(plane.dot(point-offset))<.00001: section.append(Vector2(tangent.dot(point),point.y))
 				if section.size()<3: continue
 				var hull=Geometry2D.convex_hull(section)
 				if hull.size()<4: continue
@@ -131,7 +134,7 @@ static func close_pizza_cuts(model: Node3D):
 				for triangle in int(indices.size()/3):
 					var face=[]
 					for corner in 3:
-						var at=hull[indices[triangle*3+corner]]; face.append(tangent*at.x+Vector3.UP*at.y)
+						var at=hull[indices[triangle*3+corner]]; face.append(offset+tangent*at.x+Vector3.UP*at.y)
 					if (face[1]-face[0]).cross(face[2]-face[0]).dot(normal)>0: var swap=face[1]; face[1]=face[2]; face[2]=swap
 					for point in face:
 						points.append(point); normals.append(normal); uvs.append(Vector2(.02+clampf(absf(tangent.dot(point))/.25,0,1)*.035,.1+clampf((point.y+.04)/.08,0,1)*.8))

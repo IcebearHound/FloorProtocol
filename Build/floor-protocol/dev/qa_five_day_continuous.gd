@@ -647,6 +647,13 @@ func d1_emergency_boards() -> bool:
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.done.has(task_id): return true
+	if c.public.five_day.event=="D3-03" and task_id=="share" and c.five_day.pizza.seated(p.peer_id):
+		# The authority starts the meal when everyone sits. Do not interact
+		# with the booth a second time or walk while the camera is seated.
+		for frame in 600:
+			if c.public.five_day.done.has("share") or c.failure: break
+			await step()
+		return check(c.public.five_day.done.has("share") and not c.five_day.pizza.seated(p.peer_id),"one E seats us and completes dinner without a second confirmation")
 	if c.public.five_day.event=="D1-01" and task_id=="network": return await phone(task_id)
 	if c.public.five_day.event=="D1-01" and task_id=="pliers": return await d1_repair_tool()
 	var task=c.State.FiveDay.find_task(c.public,task_id); var event=str(c.public.five_day.event)

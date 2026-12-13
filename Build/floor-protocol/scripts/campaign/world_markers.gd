@@ -8,6 +8,7 @@ func available() -> bool:
 	if is_instance_valid(chapter):
 		if is_instance_valid(chapter.game.local_player) and chapter.game.local_player.hidden: return false
 		var f=chapter.public.get("five_day",{})
+		if f.get("event","")=="D3-03" and f.get("world",{}).get("pizza",{}).get("active",false): return false
 		if f.get("event","")=="D2-04" and f.get("world",{}).get("actors",{}).get("alley_figure",{}).get("phase","") in ["wall","turn"]: return false
 		if chapter.five_day.preparation.reserve.packing.active(): return false
 		if chapter.five_day.night.quiet_hud(chapter.public): return false

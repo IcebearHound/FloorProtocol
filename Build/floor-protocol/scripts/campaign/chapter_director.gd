@@ -1442,6 +1442,14 @@ func dispatch_input(event: InputEvent) -> bool:
 		if modal_key=="five_group_replay" and is_instance_valid(five_day.group_visit.replay_deck) and five_day.group_visit.replay_deck.key_input(event): return true
 		if modal_key in ["five_refuge_radio","five_evac_record"] and is_instance_valid(five_day.refuge_radio.deck) and five_day.refuge_radio.deck.key_input(event): return true
 	if (modal_key=="five_lower_stock" or five_day.preparation.reserve.packing.active()) and five_day.preparation.reserve.packing.input(five_day.preparation.reserve,event): return true
+	# A seated camera is not the collision body in the aisle. Do not let
+	# the same key press reach a door, cabinet, pickup or phone behind it.
+	if not game.ui_block and game.pointer.gameplay() and event is InputEventKey and event.pressed and five_day.pizza.seated(game.multiplayer.get_unique_id()):
+		var meal_key=event.physical_keycode if event.physical_keycode else event.keycode
+		if meal_key==KEY_SPACE:
+			if not event.echo: request("five_meal_cancel","")
+			return true
+		if meal_key in [KEY_E,KEY_Q,KEY_F,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J]: return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
 	# Hiding owns cabinet input before story hotspots can operate a door or UI.
 	if is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player) and game.pointer.gameplay() and event is InputEventKey and event.pressed and not event.echo:
@@ -2056,6 +2064,7 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D3-03" and five_day.pizza.seated(game.multiplayer.get_unique_id()): return "空格   起身"
 		if is_instance_valid(phone_power) and not phone_power.needed_dock().is_empty():
 			if five_day.phone_intro.current(public)=="wifi_check": return "取回手机，检查住处的网络"
 			return "先到%s取回手机"%phone_power.dock_location()
@@ -2110,7 +2119,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
-			if five_day.night.door_view(public):
+			if five_day.night.door_view(public) or five_day.pizza.seated(player.peer_id):
 				five_day.refresh_hold_attempt("")
 				if is_instance_valid(interaction_indicator): interaction_indicator.reset()
 				prompt.text=""

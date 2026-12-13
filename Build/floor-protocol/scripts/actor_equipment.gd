@@ -442,7 +442,7 @@ func solve(side: String,target: Vector3):
 
 func _process_modification():
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
-	if actor.get_meta("sleep_pose",false):
+	if actor.get_meta("sleep_pose",false) or (is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.five_day.pizza.seated(player.peer_id)):
 		current_item=""; carrying=false; sync_items(); return
 	if is_instance_valid(player.game.campaign) and player.game.campaign.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(player.game.campaign.public,player.peer_id):
 		current_item="window_boards"; carrying=false; hand_error=0.0
@@ -621,12 +621,12 @@ func pizza_equipment_pose() -> bool:
 	var chapter=player.game.campaign
 	return not (is_instance_valid(chapter) and chapter.active and chapter.five_day.pizza.seated(player.peer_id))
 
-func orient_pizza_grip():
+func orient_pizza_grip(radial: Vector3=Vector3.RIGHT):
 	if not chains.has("right") or not palms.has("right"): return
 	# A flat slice rests along the original palm/fingers. Keep imported local
 	# finger rests instead of applying the generic wrapping grip through it.
 	var basis=actor.global_basis.orthonormalized()
-	var normal=basis*Vector3.UP; var fingers=basis*Vector3.LEFT
+	var normal=basis*Vector3.UP; var fingers=basis*(-radial)
 	var frame=Basis(normal,fingers,normal.cross(fingers))
 	orient(chains.right.hand,flashlight_skin_to_rig()*frame*palms.right.frame.inverse())
 	var pending=Array(rig.get_bone_children(chains.right.hand))

@@ -145,7 +145,7 @@ func effect(event: String,task: String,_who: Dictionary):
 		return
 	if event=="D3-03" and task=="pack":
 		for i in 3:
-			w.spawn_actor("camp_flee_"+str(i),i,Space.point(c,"east_gate",Vector3(64+i*1.6,.05,-59.1)),"fleeing")
+			w.spawn_actor("camp_flee_"+str(i),i,Space.point(c,"B06",Vector3(63.45+i*1.72,.05,-59.7-.29*i)),"fleeing")
 		return
 	if event!="D3-04": return
 	var s=c.model.data.five_day.world.camp
@@ -223,10 +223,16 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			if leg>=route.size()-1: state.phase="left"
 		return
 	if key.begins_with("camp_flee_"):
-		var route=[Space.point(c,"east_gate",Vector3(60,.05,-59.1)),Space.point(c,"east_gate",Vector3(43,.05,-59.1)),Space.point(c,"east_gate",Vector3(43,.05,-9)),Space.point(c,"east_gate",Vector3(32,.05,0))]
+		var story=c.model.data.five_day
+		var meal=story.world.get("pizza",{})
+		if story.event=="D3-03" and not meal.get("crossing",true):
+			body.moving=false; return
+		var route=[Space.point(c,"B06",Vector3(60,.05,-59.7)),Space.point(c,"east_gate",Vector3(43,.05,-59.1)),Space.point(c,"east_gate",Vector3(43,.05,-9)),Space.point(c,"east_gate",Vector3(32,.05,0))]
 		var leg=int(state.get("leg",0))
 		if leg>=route.size(): state.phase="left"; body.moving=false; return
 		body.travel_speed=3.1; body.travel(c,c.ORIGIN+route[leg],delta); body.avatar.locomotion="run"
+		if story.event=="D3-03" and not meal.get("passed",true) and Space.legacy(c,"B06",body.global_position-c.ORIGIN).x<=61.8:
+			meal.passed=true
 		if body.global_position.distance_to(c.ORIGIN+route[leg])<.65: state["leg"]=leg+1
 		return
 	var f=c.model.data.five_day; var s=f.world.get("camp",{})

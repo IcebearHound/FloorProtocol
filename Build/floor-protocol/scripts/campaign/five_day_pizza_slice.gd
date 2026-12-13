@@ -1,6 +1,7 @@
 extends RefCounted
 ## Slice the indexed pizza mesh, preserving its UVs and original materials.
 ## The three bite meshes remove food geometry instead of shrinking a prop.
+const BITTEN=[0.,.074,.138]
 static func build(source: Node3D,bite: int=0) -> Node3D:
 	var root=source.duplicate() as Node3D
 	for node in root.find_children("*","MeshInstance3D",true,false):
@@ -21,7 +22,7 @@ static func build(source: Node3D,bite: int=0) -> Node3D:
 				# A 45 degree piece pointing along the original +X radial axis.
 				polygon=clip(polygon,Vector3(-.414214,0,1),0)
 				polygon=clip(polygon,Vector3(-.414214,0,-1),0)
-				if bite>0: polygon=clip(polygon,Vector3.RIGHT,.155 if bite==1 else .105)
+				if bite>0: polygon=clip(polygon,Vector3.LEFT,-BITTEN[bite])
 				for fan in range(1,polygon.size()-1):
 					for vertex in [polygon[0],polygon[fan],polygon[fan+1]]:
 						out_vertices.append(vertex.at); out_normals.append(vertex.normal.normalized()); out_uvs.append(vertex.uv)

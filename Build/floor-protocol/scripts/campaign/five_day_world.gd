@@ -447,6 +447,8 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
+		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
 		if path=="D3-02/extension": return "[ E ] 拨内线"
 		if path=="D3-02/kit": return "[ E ] 接过医疗包"
 		if path=="D3-02/cargo": return "[ E ] 扣紧绑带"
@@ -559,7 +561,6 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true
 		if code==KEY_J and night.carrying(c.game.multiplayer.get_unique_id()): c.request("five_night_cargo","drop"); return true
 		if code==KEY_E and c.aim()=="five_night_chicken" and c.public.five_day.world.get("night",{}).get("wrapped",false): c.request("five_night_cargo","pickup"); return true
-		if code==KEY_SPACE and pizza.seated(c.game.multiplayer.get_unique_id()): c.request("five_meal_cancel",""); return true
 		var aimed=c.aim()
 		if code==KEY_Q and reinforcement.rear_photo_offered(c.public,aimed):
 			c.request("five_rear_photo","D3-05","back_door"); return true
@@ -905,7 +906,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		c.model.data.five_day["last_line"]=str(routed.activity)
 		c.model.data.five_day["last_line_kind"]="activity"
 		var spoken_call=who.station=="phone" and not routed.speech.is_empty()
-		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02"] and event+"/"+task not in ["D1-01/slip","D2-01/label","D2-01/real_label","D3-06/chicken"]:
+		if actor>0 and not spoken_call and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03"] and event+"/"+task not in ["D1-01/slip","D2-01/label","D2-01/real_label","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line
@@ -1730,8 +1731,11 @@ func update_visuals(delta: float):
 		if key=="aunt": window_pose(body,state)
 		if body.visible and body.moving:
 			foot_clocks[key]=float(foot_clocks.get(key,0))+delta
-			if float(foot_clocks[key])>(.28 if state.chasing and body.avatar.locomotion=="run" else .55):
-				foot_clocks[key]=0.0; c.game.sound.spatial("step",body.global_position,-25 if state.chasing else -31)
+			var fleeing=key.begins_with("camp_flee_")
+			if fleeing: body.avatar.locomotion="run"
+			var stride=.26+.023*int(key.right(1)) if fleeing else (.28 if state.chasing and body.avatar.locomotion=="run" else .55)
+			if float(foot_clocks[key])>stride:
+				foot_clocks[key]=0.0; c.game.sound.spatial("step",body.global_position,-19 if fleeing else (-25 if state.chasing else -31))
 	if trace: trace.mark("visuals/story_actors")
 	visitors.visuals()
 	if trace: trace.mark("visuals/visitors")
@@ -1747,7 +1751,7 @@ func update_visuals(delta: float):
 	if trace: trace.mark("visuals/hospital")
 	clinic.visuals()
 	if trace: trace.mark("visuals/clinic")
-	pizza.visuals()
+	pizza.visuals(delta)
 	if trace: trace.mark("visuals/pizza")
 	camp.visuals()
 	if trace: trace.mark("visuals/camp")

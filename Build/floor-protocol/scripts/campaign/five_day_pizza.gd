@@ -13,29 +13,39 @@ var c
 var props: Node3D
 var food=[]
 var saved={}
-var label: Label3D
 var radio: Node3D
+var fittings: Node3D
 var modifiers={}
 var slices={}
 var food_segments=[]
+const SEATS=[0,2,1,3,4,6,5,7]
 const Slice=preload("res://scripts/campaign/five_day_pizza_slice.gd")
 const Hands=preload("res://scripts/campaign/five_day_pizza_hands.gd")
 
 func setup(world):
 	w=world; c=w.c; props=Node3D.new(); props.name="PizzaMeal"; w.root.add_child(props)
-	w.anchor("five_pizza_table","邻里聚餐 · 卡座",Space.point(c,"B06",Vector3(59.4,1.1,-64.1)),Space.point(c,"B06",Vector3(59.9,.05,-64.1)))
-	w.anchor("five_pizza_counter","店主 · 打包留餐",Space.point(c,"B06",Vector3(60,1.2,-67.2)),Space.point(c,"B06",Vector3(60,.05,-66.4)))
+	w.anchor("five_pizza_table","邻里聚餐 · 卡座",Space.point(c,"B06",Vector3(58.65,1.007,-63.12)),Space.point(c,"B06",Vector3(59.97,.05,-63.14)))
+	w.anchor("five_pizza_counter","店主 · 打包留餐",Space.point(c,"B06",Vector3(60,1.20,-67.2)),Space.point(c,"B06",Vector3(60,.05,-66.4)))
 	w.anchor("five_pizza_window","窗边 · 东侧街口",Space.point(c,"B06",Vector3(60,1.5,-62.1)),Space.point(c,"B06",Vector3(60,.05,-63.1)))
-	for at in [Space.point(c,"B06",Vector3(58.4,.862,-63.1)),Space.point(c,"B06",Vector3(61.6,.862,-63.1)),Space.point(c,"B06",Vector3(58.4,.862,-65.45)),Space.point(c,"B06",Vector3(61.6,.862,-65.45))]:
-		var node=Node3D.new(); props.add_child(node); node.position=at; food.append(node)
-		var source=w.Assets.instantiate("pizza"); var segments=[]
+	props.hide()
+
+func set_tables():
+	# Keep clear of the original cups, dishes and change on the four tables.
+	var source=w.Assets.instantiate("pizza")
+	var wedge=Slice.build(source); source.free()
+	for at in [Vector3(58.4,.885,-63.1),Vector3(61.4,.885,-63.1),Vector3(58.68,.885,-65.38),Vector3(61.6,.885,-65.45)]:
+		var node=Node3D.new(); props.add_child(node); node.position=Space.point(c,"B06",at); food.append(node)
+		var segments=[]
 		for segment in 8:
-			var piece=Slice.build(source); node.add_child(piece); piece.rotation.y=segment*TAU/8; segments.append(piece)
-		source.free(); food_segments.append(segments)
-	var bag=w.Assets.instantiate("transparent_bag"); props.add_child(bag); bag.position=Space.point(c,"B06",Vector3(60,1,-67.2))
-	radio=w.Assets.instantiate("radio"); radio.name="ShopEmergencyRadio"; props.add_child(radio); radio.position=Space.point(c,"B06",Vector3(61.65,1,-62.45)); radio.rotation.y=PI
-	var host=load("res://scripts/staff_avatar.gd").new(); host.name="PizzaHost"; props.add_child(host); host.build(false,3,"cast/psx/Character_Male_34"); host.position=Space.point(c,"B06",Vector3(60.2,.04,-68)); host.rotation.y=0
-	label=Label3D.new(); label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=24; label.pixel_size=.003; props.add_child(label); label.position=Space.point(c,"B06",Vector3(59.4,1.65,-64.1)); label.rotation.y=PI/2
+			var piece=wedge.duplicate(); node.add_child(piece); piece.rotation.y=segment*TAU/8
+			piece.scale.y*=.49
+			segments.append(piece)
+		food_segments.append(segments)
+	wedge.free()
+	radio=w.Assets.instantiate("radio"); radio.name="ShopEmergencyRadio"; props.add_child(radio); radio.position=Space.point(c,"B06",Vector3(62.01,1.52,-62.065)); radio.rotation.y=PI
+	var host=load("res://scripts/staff_avatar.gd").new(); host.name="PizzaHost"; props.add_child(host); host.build(false,3,"cast/psx/Character_13"); host.position=Space.point(c,"B06",Vector3(60.11,.04,-67.89)); host.rotation.y=0
+	fittings=preload("res://scripts/campaign/diner_fittings.gd").new()
+	props.add_child(fittings); fittings.build(self)
 
 func initialize(event: String):
 	if event!="D3-03": return
@@ -50,42 +60,57 @@ func inside(p) -> bool:
 func together() -> bool:
 	return not c.game.players.is_empty() and c.game.players.values().all(func(p): return inside(p))
 
-func start(who: Dictionary) -> bool:
+func start(who: Dictionary,publish: bool=true) -> bool:
 	var s=c.model.data.five_day.world.pizza
 	if s.active: return true
 	if not together(): c.send_message(int(who.id),"请让全队走进店内卡座旁，再一起分享这顿饭。"); return true
 	s.seats={}; var ids=c.game.players.keys(); ids.sort()
-	for i in ids.size(): s.seats[str(ids[i])]=i
-	s.active=true; s.elapsed=0.0; s.initiator=int(who.id); w.commit()
+	for i in ids.size(): s.seats[str(ids[i])]=SEATS[i]
+	s.active=true; s.elapsed=0.0; s.initiator=int(who.id)
+	if publish: w.commit()
 	return true
 
 func cancel(id: int):
 	var s=c.model.data.five_day.world.get("pizza",{})
 	if not s.get("active",false) or not s.seats.has(str(id)): return
 	s.active=false; s.elapsed=0.0; s.seats={}; w.commit()
-	c.send_message(id,"已起身。等大家就位后，可重新开始分享；未消耗任何留餐。")
 
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-03": return ""
 	var s=c.model.data.five_day.world.pizza
+	if task=="window" and not s.get("passed",true): return "脚步声越来越近了。"
 	if task=="gather" and not together(): return "请让全队进入店内卡座旁。"
 	if task=="share" and (not s.active or float(s.elapsed)<MEAL_SECONDS or not together()): return "坐下分享这顿饭，按空格可随时起身。"
 	return ""
 
-func effect(event: String,task: String,_who: Dictionary):
+func effect(event: String,task: String,who: Dictionary):
 	if event!="D3-03": return
 	var s=c.model.data.five_day.world.pizza
-	if task=="share":
+	if task=="gather":
+		# The authority just checked the booth and everyone in it. The
+		# existing timed share stays cancellable and owns all nutrition.
+		start(who,false)
+	elif task=="share":
 		s.active=false; s.eaten=true; s.seats={}
 		for id in c.game.players:
 			if not c.model.data.get("nutrition",{}).has(str(id)): Nutrition.bind(c.model.data,id,c.member_tokens.get(id,"five-meal-"+str(id)))
 			var profile=Nutrition.state(c.model.data,id); profile.hunger=minf(100,float(profile.hunger)+45)
 			c.game.players[id].stamina=c.game.players[id].stamina_limit()
-	elif task=="pack": s.packed=true
+	elif task=="pack":
+		# Also arm the crossing on saves made in the previous diner before
+		# pickup. Older saves already carrying the box keep their runners.
+		s.packed=true; s.crossing=false; s.passed=false
 
 func tick(delta: float):
 	var f=c.model.data.five_day; var s=f.world.get("pizza",{})
-	if f.event!="D3-03" or not s.get("active",false): return
+	if f.event!="D3-03": return
+	# Start the crossing as someone reaches the glass, not when the box
+	# changes hands behind them. Pre-existing saves already sent the group.
+	if s.get("packed",false) and not s.get("crossing",true):
+		for p in c.game.players.values():
+			if w.interaction.looking(p,c.targets.five_pizza_window):
+				s.crossing=true; break
+	if not s.get("active",false): return
 	var ids=c.game.players.keys(); var changed=ids.size()!=s.seats.size()
 	for id in ids:
 		if not s.seats.has(str(id)): changed=true
@@ -105,14 +130,14 @@ func pose(p) -> bool:
 	if not seated(p.peer_id):
 		release(p); return false
 	var entering=not saved.has(p.peer_id)
-	if entering: saved[p.peer_id]={"avatar":p.avatar.transform,"top":p.avatar.top_level,"camera":p.camera.transform if p.local else Transform3D.IDENTITY}
+	if entering: saved[p.peer_id]={"avatar":p.avatar.transform,"top":p.avatar.top_level,"yaw":p.yaw,"pitch":p.pitch,"camera":p.camera.transform if p.local else Transform3D.IDENTITY}
 	var seat=int(c.public.five_day.world.pizza.seats[str(p.peer_id)])
 	var column=seat%2; var booth=seat/4; var side=(seat/2)%2
 	var at=c.ORIGIN+Space.point(c,"B06",Vector3(58.38 if column==0 else 61.56,.05,-62.35-2.32*booth-1.67*side))
 	var yaw=PI if side==0 else 0.0
 	p.velocity=Vector3.ZERO; p.avatar.top_level=true; p.avatar.global_position=at; p.avatar.global_rotation=Vector3(0,yaw,0); p.avatar.locomotion="seated"; p.avatar.moving=false
 	if p.local:
-		if entering: p.yaw=yaw+PI; p.pitch=0
+		if entering: p.yaw=wrapf(yaw+PI,-PI,PI); p.pitch=-.285
 		p.arm_motion.conceal(); p.lamp.visible=false
 		p.camera.global_position=at+Vector3(0,1.15,0); p.camera.global_rotation=Vector3(p.pitch,p.yaw,0)
 	return true
@@ -121,7 +146,7 @@ func release(p):
 	if not saved.has(p.peer_id): return
 	var row=saved[p.peer_id]; p.avatar.top_level=row.top; p.avatar.transform=row.avatar; p.avatar.locomotion="idle"
 	if p.local:
-		p.camera.transform=row.camera
+		p.yaw=row.yaw; p.pitch=row.pitch; p.camera.transform=row.camera
 		if c.public.five_day.world.get("pizza",{}).get("eaten",false): p.stamina=p.stamina_limit()
 	saved.erase(p.peer_id)
 
@@ -130,22 +155,32 @@ func restore():
 		for p in c.game.players.values(): release(p)
 	for modifier in modifiers.values():
 		if is_instance_valid(modifier): modifier.queue_free()
-	modifiers={}; slices={}; food_segments=[]; saved={}; food=[]; props=null; label=null; radio=null
+	modifiers={}; slices={}; food_segments=[]; saved={}; food=[]; props=null; radio=null; fittings=null
 
-func visuals():
+func visuals(delta: float=0.):
 	if not is_instance_valid(props): return
-	var s=c.public.five_day.world.get("pizza",{}); props.visible=not s.is_empty()
-	if s.is_empty(): return
-	ensure_hands()
+	var f=c.public.five_day; var s=f.world.get("pizza",{})
+	props.visible=not s.is_empty() and f.event in ["D3-03","D3-04"]
+	if props.visible and not is_instance_valid(fittings): set_tables()
+	if is_instance_valid(fittings): fittings.sync(self,s,delta)
+	if not props.visible:
+		for p in c.game.players.values(): release(p)
+		return
+	if s.active: ensure_hands()
 	var eaten=s.get("eaten",false); var active=s.get("active",false); var elapsed=float(s.get("elapsed",0))
+	# A table loses one wedge per actual diner, on that diner's side.
+	var occupied=[]
+	for seat in s.seats.values(): occupied.append(int(seat))
 	for row in food.size():
 		food[row].visible=not s.get("packed",false)
+		var front=occupied.has(row%2+4*int(row/2))
+		var back=occupied.has(row%2+4*int(row/2)+2)
 		for segment in 8:
-			food_segments[row][segment].visible=not eaten and not (active and elapsed>.4 and segment<int(s.get("seats",{}).size())/4+1)
+			var held=(front and segment==6) or (back and segment==2)
+			food_segments[row][segment].visible=not eaten and not (active and elapsed>.35 and held)
 	for id in slices:
-		var pieces=slices[id]; var bite=0 if elapsed<2.5 else 1 if elapsed<4.8 else 2
-		for index in pieces.size(): pieces[index].visible=active and s.get("seats",{}).has(str(id)) and elapsed>.35 and elapsed<6.1 and index==bite
-	label.text="空格 · 起身" if s.active else "柜台可打包" if s.eaten else "到卡座入座"
+		var pieces=slices[id]; var bite_index=bite()
+		for index in pieces.size(): pieces[index].visible=active and s.get("seats",{}).has(str(id)) and elapsed>.35 and elapsed<6.1 and index==bite_index
 	for p in c.game.players.values():
 		if not seated(p.peer_id): release(p)
 
@@ -153,7 +188,7 @@ func dialogue(task: String) -> String:
 	match task:
 		"gather": return "店主：坐吧，趁热吃。今天这些总得分掉。"
 		"share": return "大家吃完了这一轮披萨。店里暂时安静下来。"
-		"pack": return "店主递来留餐：明天不开门了，这些带回去。窗外有人跑过，他接起电话：你慢慢说，谁进去了？\n每名在场玩家一份披萨，已放入共享库存。"
+		"pack": return "店里的电话响了。店主：你慢慢说，谁进去了？"
 		"window": return "东侧街口的人群正从营地方向跑来。社区广播：附近居民尽快返回小区，从东侧折叠门进入。"
 	return ""
 
@@ -178,11 +213,12 @@ func ensure_hands():
 		var modifier=Hands.new(); p.equipment.rig.add_child(modifier); modifier.build(self,p); modifiers[id]=modifier
 		var source=w.Assets.instantiate("pizza"); var pieces=[]
 		for bite in 3:
-			var piece=Slice.build(source,bite); props.add_child(piece); piece.hide(); pieces.append(piece)
+			var piece=Slice.build(source,bite)
+			preload("res://scripts/held_prop_factory.gd").close_pizza_cuts(piece,Slice.BITTEN[bite])
+			for mesh in piece.find_children("*","MeshInstance3D",true,false): mesh.scale.y*=.49
+			props.add_child(piece); piece.hide(); pieces.append(piece)
 		source.free(); slices[id]=pieces
 
-func bind_slice(p,equipment):
-	if not slices.has(p.peer_id) or not equipment.chains.has("right") or not equipment.palms.has("right"): return
-	var basis=p.avatar.global_basis.orthonormalized()
-	var palm=equipment.world_pose(equipment.chains.right.hand).origin+basis*equipment.palm_contact("right",basis,1,1)
-	for piece in slices[p.peer_id]: piece.global_transform=Transform3D(basis,palm-basis*Vector3(.09,-.012,0))
+func bite() -> int:
+	var elapsed=float(c.public.five_day.world.pizza.elapsed)
+	return 0 if elapsed<2.34 else 1 if elapsed<4.75 else 2

@@ -108,6 +108,7 @@ func hint(key: String) -> String:
 		var name=task_key(event,task)
 		if Workflow.inspection_seconds(w.c.public,str(task.id))>0: return "靠近并看清门框" if event=="D3-05" else "靠近并看清原封板 · 完整时无需维修"
 		if name=="D3-02/label": return "核对箱签"
+		if name=="D3-03/window": return "望向街口"
 		if name=="D2-03/empty":
 			return "" if w.fuel.observing_empty(w.c.game.local_player.peer_id) else "转身看三号位"
 		if name=="D1-05/bag": return "用手电照清袋中物品"

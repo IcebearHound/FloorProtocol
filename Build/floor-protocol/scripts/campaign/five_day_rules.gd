@@ -215,6 +215,9 @@ const ACTION_WORDS={
 	"D3-02/extension":"用内线问清家属在哪个隔离区",
 	"D3-02/record":"看她在哪儿记下受伤时间",
 	"D3-02/kit":"收好医疗包、图示卡和护士站频道",
+	"D3-03/gather":"去披萨店，找个靠窗的座位",
+	"D3-03/pack":"店主给你留了一盒披萨",
+	"D3-03/window":"门口有脚步声，去看看",
 	"D3-04/arrive":"到折叠门边，盯住警示线",
 	"D3-06/dispose":"把包好的东西放进院里的带盖桶",
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
@@ -294,6 +297,7 @@ const RESULTS={
 	"D2-03/tag":"插头没接上","D2-03/empty":"人走了，声音还在",
 	"D2-03/isolate":"隔离栅已落下","D2-03/power":"电源和配件到手了","D2-03/charge":"电源充满了",
 	"D3-01/ask":"他说他来收帆布","D3-01/donate":"他放下了箱子","D3-01/decline":"留下了帆布",
+	"D3-03/gather":"坐下了","D3-03/share":"体力恢复了","D3-03/pack":"披萨装好了",
 	"D3-02/cargo":"绑带扣好了","D3-02/trolley":"车已停稳","D3-02/lane":"担架过去了",
 	"D3-02/label":"签收号和箱签对上了","D3-02/wheelchair":"病人已到观察区","D3-02/door":"隔离门关好了",
 	"D3-02/extension":"家属在另一个区","D3-02/surface":"桌子清好了","D3-02/supplies":"密封袋拆开了","D3-02/record":"已记下时间",
@@ -439,6 +443,10 @@ static func objective(data: Dictionary,peer: int=0) -> String:
 static func minute(data: Dictionary) -> int:
 	var base=int(current(data).get("minute",480))
 	var f=data.get("five_day",{})
+	# Cut to dusk as we leave the booth. Time must not jump two hours
+	# while we watch the same pedestrian cross a single pane of glass.
+	if f.get("event")=="D3-03" and f.get("done",{}).has("share"):
+		return int(catalog()["D3-04"].minute)-(1 if f.done.has("pack") else 2)
 	var ready=load("res://scripts/campaign/five_day_broadcast_media.gd").matches(f.get("codes",{}))
 	if f.get("event")=="D5-05" and float(f.get("wire_finished_at",-1))>=0:
 		var delay=Film.correction_delay(f)
