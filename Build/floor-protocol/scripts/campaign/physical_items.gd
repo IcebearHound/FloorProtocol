@@ -220,8 +220,9 @@ static func effect(w,event: String,task: String,id: int):
 	reconcile(c,id)
 	# Installing or handing over the last copy empties the hand. Never
 	# discard a surviving stack or another item selected during a team job.
-	if REQUIRED.has(path):
-		var item=REQUIRED[path]; var player=c.game.players.get(id)
+	if REQUIRED.has(path) or path=="D5-07/record":
+		var item="medical_card" if path=="D5-07/record" else REQUIRED[path]
+		var player=c.game.players.get(id)
 		if is_instance_valid(player) and player.inventory.equipped==item and int(owned(c.model.data,id).get(item,0))==0:
 			player.inventory.equipped="none"
 static func peer_target(c,p) -> int:
@@ -314,6 +315,7 @@ static func input(c,event: InputEvent) -> bool:
 	var path=str(c.public.five_day.event)+"/"+str(task.id)
 	if path=="D3-02/trolley" and not c.public.five_day.world.get("clinic",{}).get("crate_loaded",false): c.request("physical_clinic_load","",str(task.station)); return true
 	if not GRANTS.has(path) and not REQUIRED.has(path): return false
+	if path=="D5-07/record" and w.medical_care.wants_card(): return false
 	# The lower drawer first opens in the world. Its adapter only requests
 	# the grant once the moving paper is reachable, not on the opening E.
 	if task.id in ["entry_camera","side_camera"] or path=="D5-02/folder": return false

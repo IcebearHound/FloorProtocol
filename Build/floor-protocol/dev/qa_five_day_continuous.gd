@@ -696,7 +696,16 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not await packed_evacuation_document(document): return false
 	if event=="D5-07" and task_id=="record":
 		var physical_items=preload("res://scripts/campaign/physical_items.gd")
-		if int(physical_items.owned(c.public,p.peer_id).get("medical_card",0))==0:
+		if OS.get_environment("FLOOR_PROTOCOL_CARE_DRAWER")!="1" and c.five_day.medical_care.wants_card():
+			if not await walk_target("card beside the lamp","five_medical_card",point("medical_card")): return false
+			await aim(c.targets.five_medical_card)
+			if not check(c.aim()=="five_medical_card","actual ray reaches the card beside the lamp"): return false
+			key(KEY_E); key(KEY_E,false); await step(4)
+			if not check(p.inventory.equipped=="medical_card" and not c.panel.visible and not c.public.five_day.done.has("record") and not c.public.five_day.world.reserve.gear.get("medical_card",false),"E takes original card without opening storage or auto-writing"): return false
+			for i in 60:
+				if not p.inventory.busy(p): break
+				await step()
+		elif int(physical_items.owned(c.public,p.peer_id).get("medical_card",0))==0:
 			# The injured body follows this actual player. Use the authored shelf
 			# work position, not a steep down-ray through their own patient area.
 			if not await walk_target("original stored medical card","five_lower_stock",c.five_day.approach("five_medical_surface")): return false
@@ -1443,7 +1452,9 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 	return ok
 func prepare_medical_supplies() -> bool:
 	var care=c.five_day.medical_care; var supplies=care.supplies
+	var separate=OS.get_environment("FLOOR_PROTOCOL_CARE_SEPARATE")=="1"
 	for item in ["dirty_canvas","medical_kit","dressing","water"]:
+		if item=="water" and not separate: continue
 		if not supplies.available(item): continue
 		var row=care.state().get("supplies",{}).get(item,{})
 		if row.get("mode","") in ["clean","dirty"]: continue
@@ -1452,10 +1463,15 @@ func prepare_medical_supplies() -> bool:
 			if not await walk_target("take original bedside "+item,target_key,c.five_day.approach(target_key)): return false
 			await aim(target)
 			if not check(c.aim()==target_key,"normal ray selects actual stored medical object: "+item): return false
-			key(KEY_E); key(KEY_E,false); await step(3)
+			var pickup=KEY_Q if separate and item=="medical_kit" and supplies.together(care.state().supplies) else KEY_E
+			key(pickup); key(pickup,false); await step(3)
 			if care.state().supplies[item].mode!="held":
 				print("CARE_PICKUP_DIAGNOSTIC item=",item," state=",care.state().supplies[item]," accessible=",c.Reach.accessible(p,target)," physical_aimed=",preload("res://scripts/campaign/physical_items.gd").aimed(p,target,4.6)," aim=",c.aim()," notice=",c.notice.text," token=",c.member_tokens[p.peer_id]," carried=",supplies.carried(c.member_tokens[p.peer_id])," target_at=",target.global_position-c.ORIGIN," eye=",p.camera.global_position-c.ORIGIN," gear=",p.inventory.equipped," downed=",p.downed," hidden=",p.hidden," traversing=",p.traversing)
-		if not check(care.state().supplies[item].mode=="held" and care.state().supplies[item].holder==c.member_tokens[p.peer_id],"normal E takes one original medical object: "+item): return false
+			if not check(p.inventory.equipped==supplies.Physical.CARE[item] and not c.panel.visible,"picked up directly without an item prompt: "+item): return false
+			for i in 60:
+				if not p.inventory.busy(p): break
+				await step()
+		if not check(care.state().supplies[item].mode=="held" and care.state().supplies[item].holder==c.member_tokens[p.peer_id],"take original medical object: "+item): return false
 		if not await take_out_owned(str(preload("res://scripts/campaign/physical_items.gd").CARE[item])): return false
 		var destination="five_care_dirty" if item=="dirty_canvas" else "five_medical_surface"
 		if not await walk_target("place bedside "+item,destination,c.five_day.approach(destination)): return false
@@ -2703,6 +2719,9 @@ func fifth_day_refuge_route():
 					key(KEY_E); key(KEY_E,false); await step(3)
 				if not check(care.supplies.state().water.holder==c.member_tokens[p.peer_id] and care.supplies.water_count(c.model.data)==bottles,"normal E restores original bottle custody without spending it twice"): return
 				if not await take_out_owned("care_water"): return
+				for i in 60:
+					if not p.inventory.busy(p): break
+					await step()
 				before=float(c.Nutrition.state(c.model.data,patient_id).hydration)
 				if not await physical("comfort"): return
 				if not check(p.inventory.equipped!="care_water" and care.state().water_spent and care.supplies.water_count(c.model.data)==bottles-1 and float(c.Nutrition.state(c.model.data,patient_id).hydration)>=minf(100,before+45)-1,"actual bedside drinking consumes one conserved bottle and restores the injured player's hydration"): return
@@ -2724,10 +2743,17 @@ func fifth_day_refuge_route():
 				if not check(care.state().comfort and care.state().get("comfort_method","")=="position" and not care.state().water_spent and c.five_day.preparation.reserve.total(c.model.data,"water")==bottles and float(c.Nutrition.state(c.model.data,patient_id).hydration)<=before+.01 and c.public.five_day.injury.token==c.member_tokens.get(patient_id,"!"),"actual posture care comforts the same injured identity without creating or consuming water"): return
 		if not await walk("bathroom consent to rest after real medical care",point("bath")): return
 		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(65)
-		if not check(c.five_day.medical_care.rest.state().active,"E starts the real watch"): return
+		var watch=c.five_day.medical_care.rest
+		if not check(watch.state().active and watch.sleeping() and is_equal_approx(p.camera.position.y,1.04),"E starts a seated solo watch"): return
+		await capture_endpoint("watch-start")
+		key(KEY_F); key(KEY_F,false); await step(4)
+		if not check(not c.panel.visible and watch.sleeping() and c.five_day.media.drip.playing,"the sleeping player hears the pipe without opening the wall prompt"): return
 		key(KEY_SPACE); key(KEY_SPACE,false); await step(3)
-		if not check(not c.five_day.medical_care.rest.state().active,"Space withdraws only the local consent"): return
-		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(9*60)
+		if not check(not watch.state().active and not watch.sleeping() and p.camera.position.y>1.4,"Space withdraws only local consent and restores standing eye height"): return
+		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(240)
+		if not check(watch.sleeping() and watch.overlay.visible and not c.crosshair.visible and not c.objective_hud.visible and c.prompt.text.is_empty(),"rest projection replaces the task and interaction prompts"): return
+		await capture_endpoint("watch-midnight")
+		await step(300)
 		if not check(c.public.five_day.event=="E-01" and c.public.five_day.injury.treated,"actual medical supplies, stable dressing, record, comfort and consent rotation reach dawn"): return
 		if not await boundary_checkpoint("E-01"): return
 		if wants_after("E-01"): await dawn_evacuation_route()

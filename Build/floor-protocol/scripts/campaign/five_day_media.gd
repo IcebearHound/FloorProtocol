@@ -91,9 +91,12 @@ func visuals():
 		if repair.get("call_sent",false): one_shot("well-call","well-call.wav",c.ORIGIN+w.underground.well.CENTER)
 		if repair.get("cough_sent",false): one_shot("well-cough","well-cough.wav",c.ORIGIN+w.underground.repair.BENCH+Vector3(-1,1,0),-25)
 	var evacuation=event in ["E-01","E-02"] and p.position.y-c.ORIGIN.y< -8
-	drip.global_position=c.ORIGIN+w.evacuation.bridge+Vector3(0,1,0); drip.set_meta("loop_active",evacuation)
-	if evacuation and not drip.playing: drip.play()
-	elif not evacuation: drip.stop()
+	var night=event=="D5-07" and f.world.get("medical_care",{}).get("rotation",{}).get("active",false)
+	drip.global_position=c.ORIGIN+(w.medical_care.surface if night else w.evacuation.bridge+Vector3(0,1,0))
+	drip.set_meta("loop_active",evacuation or night)
+	if evacuation or night:
+		if not drip.playing: drip.play()
+	else: drip.stop()
 	if event=="E-01" and p.global_position.distance_to(c.ORIGIN+Vector3(-2.15,-9.3,-46))<9: one_shot("wrong-branch","wrong-branch.wav",c.ORIGIN+Vector3(1.5,-8,-46),-17)
 	var robot=c.public.get("spiderbot",{}); var spinning=robot.get("destroyed",false) and now-float(robot.get("destroyed_at",0))<8
 	motor.set_meta("loop_active",spinning)

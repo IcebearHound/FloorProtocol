@@ -37,10 +37,10 @@ const STORY_DESCRIPTIONS={
 	"medical_kit":"密封医疗用品。受伤时按护士图示卡处理；可预先存入一楼卫生间的应急储备。",
 	"clinic_crate":"密封医疗用品箱。拿在手里，对准医院用品车按 E 放上车；箱子放稳后，再按住 E 握把推送。",
 	"medical_card":"护士随包交付的图示卡。保留原卡，处理伤口时核对步骤并记录伤情。",
-	"dirty_canvas":"台上的污染帆布。拿在手里，对准另一侧的污染物放置处按 E 放下，腾出洁净操作面；与密封用品分开放置。",
-	"care_kit":"从原储备取出的床边医疗包。先把污染帆布移到另一侧，再拿在手里，对准洁净操作面按 E 放好，按护士或图示卡的步骤处理。",
-	"care_dressing":"密封敷料。拿在手里，对准洁净操作面按 E 放好；与污染帆布分开放置，处理时按护士或图示卡的步骤使用。",
-	"care_water":"已为伤者预留的一份饮水。拿在手里，对准洁净操作面按 E 放好，再到伤者处按现场提示照护。",
+	"dirty_canvas":"对准红筐按 E 放下帆布。",
+	"care_kit":"对准绿灯按 E 放下医疗包。夹在包上的敷料会一起放好。",
+	"care_dressing":"放在医疗包旁，拆开前保持密封。",
+	"care_water":"照料时对准伤者按 E 递水，也可以先放在台面上。",
 	"paper_map":"纸质街区简图已收入记录。手机没电时仍可查看，核对商铺与回家路线。"
 }
 const TAKE_OUT=["parcel","dirty_sheet","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
@@ -91,6 +91,13 @@ func tick():
 			rows.append(next)
 	var count=rows.size()
 	rows=merge_rows(rows)
+	# These are physical transfers, not newly discovered inventory.
+	# The prop and the bedside objective already show what changed.
+	if not facility and c.public.get("five_day",{}).get("event","")=="D5-07":
+		rows=rows.filter(func(row): return row.key not in ["dirty_canvas","care_kit","care_dressing","care_water","medical_card"])
+		if rows.is_empty():
+			for _i in count: pending.pop_front()
+			return
 	var featured=first_primary(rows)
 	var modal=str(first.get("key",""))=="journal" or not featured.is_empty()
 	if modal:

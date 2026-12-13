@@ -418,6 +418,8 @@ func _interaction_hint(key: String) -> String:
 	if c.public.five_day.event in ["E-01","E-02"] and key=="five_hatch" and c.public.five_day.done.has("open"): return "[ E ] 沿梯道下行 · W / S 攀爬"
 	var pressure_hint=hatch_struggle.hint(key)
 	if not pressure_hint.is_empty(): return pressure_hint
+	if c.public.five_day.event=="D5-07" and key=="five_medical_card" and medical_care.wants_card():
+		return "[ E ] 拿起图示卡   [ F ] 看图示"
 	var supplies_hint=medical_care.supplies.hint(key)
 	if not supplies_hint.is_empty(): return supplies_hint
 	if c.public.five_day.event=="D5-07" and c.Layout.base_key(key)=="bath": return medical_care.rest.hint()+"\n[ F ] 看轮班表"
@@ -911,10 +913,9 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	apply_world_effect(event,task,who)
 	var actor=int(who.id)
 	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
-	if event=="D5-07" and task=="light": response.text="操作面已照亮。"
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event in ["D5-02","D5-03","D5-04","D5-06"] or event+"/"+task in ["D4-02/cache","D4-04/cache"] or event=="D3-05" and task!="weakness" and task!="release":
+	if event in ["D5-02","D5-03","D5-04","D5-06","D5-07"] or event+"/"+task in ["D4-02/cache","D4-04/cache"] or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"

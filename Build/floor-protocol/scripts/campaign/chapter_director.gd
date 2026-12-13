@@ -677,7 +677,7 @@ func refresh_objective_hud(delta: float=0.0):
 		title.text="东门   /   00:%02d"%ceili(public.five_day.gate_remaining)
 		field_heading.text="他们来了"
 	objective.text=goal_text()+("\n世界已暂停" if paused else "")
-	objective_hud.visible=not five_day.night.quiet_hud(public) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	objective_hud.visible=not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=preload("res://scripts/campaign/five_day_workflow.gd").work_progress(public) if home_story else {}
@@ -1463,12 +1463,13 @@ func dispatch_input(event: InputEvent) -> bool:
 	if (modal_key=="five_lower_stock" or five_day.preparation.reserve.packing.active()) and five_day.preparation.reserve.packing.input(five_day.preparation.reserve,event): return true
 	# A seated camera is not the collision body in the aisle. Do not let
 	# the same key press reach a door, cabinet, pickup or phone behind it.
-	if not game.ui_block and game.pointer.gameplay() and event is InputEventKey and event.pressed and five_day.pizza.seated(game.multiplayer.get_unique_id()):
-		var meal_key=event.physical_keycode if event.physical_keycode else event.keycode
-		if meal_key==KEY_SPACE:
+	if not game.ui_block and game.pointer.gameplay() and event is InputEventKey and event.pressed and (five_day.pizza.seated(game.multiplayer.get_unique_id()) or five_day.medical_care.rest.sleeping()):
+		var seated_key=event.physical_keycode if event.physical_keycode else event.keycode
+		if seated_key==KEY_SPACE:
+			if five_day.medical_care.rest.sleeping(): return five_day.medical_care.rest.input(event)
 			if not event.echo: request("five_meal_cancel","")
 			return true
-		if meal_key in [KEY_E,KEY_Q,KEY_F,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J]: return true
+		if seated_key in [KEY_E,KEY_Q,KEY_F,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J]: return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
 	# Hiding owns cabinet input before story hotspots can operate a door or UI.
 	if is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player) and game.pointer.gameplay() and event is InputEventKey and event.pressed and not event.echo:
@@ -2089,6 +2090,9 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D5-07" and is_instance_valid(game.local_player):
+			var step=five_day.medical_care.next_step()
+			if not step.is_empty(): return step.title
 		if public.five_day.event=="D5-06" and is_instance_valid(game.local_player):
 			return five_day.hatch_struggle.goal()
 		if public.five_day.event=="D5-04" and is_instance_valid(game.local_player):
@@ -2148,7 +2152,7 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/five_day_visuals")
 	if is_instance_valid(stamina_status): stamina_status.visible=false
 	refresh_objective_hud(delta)
-	crosshair.visible=not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	crosshair.visible=not panel.visible and not five_day.medical_care.rest.sleeping() and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	var receipt=visible_completion_receipt()
 	refresh_story_notice(receipt)
 	if trace: trace.mark("presentation/objective_hud")
@@ -2161,7 +2165,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
-			if five_day.night.door_view(public) or five_day.pizza.seated(player.peer_id):
+			if five_day.night.door_view(public) or five_day.pizza.seated(player.peer_id) or five_day.medical_care.rest.sleeping():
 				five_day.refresh_hold_attempt("")
 				if is_instance_valid(interaction_indicator): interaction_indicator.reset()
 				prompt.text=""
@@ -2226,7 +2230,7 @@ func update_interaction_indicator(key: String,receipt: Dictionary={}):
 
 func present_interaction(data: Dictionary,receipt: Dictionary,outcome: String):
 	var previous: Dictionary=interaction_indicator.current
-	if previous.get("event","") in ["D3-04","D5-06"] and outcome=="complete":
+	if previous.get("event","") in ["D3-04","D5-06","D5-07"] and outcome=="complete":
 		interaction_indicator.reset(); outcome=""
 	if matches_completion_card(previous,receipt) and (outcome=="complete" or previous.get("status","")=="complete") and (not receipt.has("id") or outcome!="failed"):
 		# A newer actionable card can take over in this very frame.

@@ -1,0 +1,69 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## Begin at the real post-hatch save. The same route also exercises the
+## split-kit, drawer and staged-bottle path with FLOOR_PROTOCOL_CARE_*.
+const Items=preload("res://scripts/campaign/physical_items.gd")
+var watched=false
+var returned=false
+
+func route():
+	var care=c.five_day.medical_care
+	var props=care.fittings
+	if not check(c.public.five_day.event=="D5-07" and props.visible,"the original post-hatch bathroom has its work light"): return
+	await capture_endpoint("arrival")
+	await fifth_day_refuge_route()
+	if c.public.five_day.event!="E-01": return
+	await step(6)
+	check(not props.visible and props.receiver.position.is_equal_approx(props.original_pipe) and props.speaker.position.is_equal_approx(props.original_speaker) and props.radio_mark.position.is_equal_approx(props.original_mark),"dawn returns the receiver, its ray and the wired speaker to the original positions")
+	check(not care.rest.overlay.visible and not care.rest.sleeping() and p.camera.position.y>1.4,"dawn returns the player to standing")
+
+func aim(target: Node3D):
+	await super.aim(target)
+	var name=c.aim()
+	match name:
+		"five_care_canvas": await capture_endpoint("contamination")
+		"five_care_dirty": await capture_endpoint("isolate")
+		"five_care_kit": await capture_endpoint("kit")
+		"five_medical_surface":
+			if p.inventory.equipped=="care_dressing": await capture_endpoint("place-dressing")
+			elif p.inventory.equipped=="care_water": await capture_endpoint("place-water")
+			elif p.inventory.equipped=="care_kit": await capture_endpoint("place-case")
+			elif c.five_day.medical_care.state().lamp_fixed: await capture_endpoint("lit-surface")
+		"five_patient":
+			if p.inventory.equipped=="care_water": await capture_endpoint("offer-drink")
+		"bath":
+			if watched: return
+			watched=true
+			key(KEY_F); key(KEY_F,false); await step(4)
+			if not check(c.panel.visible and c.modal_key=="bath","F checks the watch face"): return
+			await capture_endpoint("watch-face")
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+			check(not c.five_day.medical_care.rest.ready_here(c.five_day.medical_care.rest.state()),"reading the watch does not consent to rest")
+
+func take_out_owned(key_name: String) -> bool:
+	if key_name=="care_kit" and OS.get_environment("FLOOR_PROTOCOL_CARE_SEPARATE")!="1" and not returned:
+		var care=c.five_day.medical_care
+		var slots=care.supplies.state()
+		var owned=Items.owned(c.public,p.peer_id)
+		if not check(slots.dressing.mode=="clipped" and owned.get("care_kit",0)==1 and owned.get("care_dressing",0)==0 and c.model.valid(c.model.data),"the original case and clipped packet have one carry slot in a valid world"): return false
+		if not check(care.supplies.support_arm.visible and care.models.medical_kit==c.five_day.preparation.reserve.kit,"the left hand supports the original reserve case"): return false
+		if not check(c.aim()=="five_care_kit","the case can be returned to its previous position"): return false
+		key(KEY_E); key(KEY_E,false); await step(5)
+		if not check(care.supplies.together(care.supplies.state()) and p.inventory.equipped!="care_kit" and c.public.five_day.world.reserve.gear.medical_kit,"E returns both intact to stock"): return false
+		if not check(not c.five_day.preparation.reserve.gear_names(c.public).has("medical_kit"),"the case on the lid cannot also be taken from the drawer"): return false
+		returned=true
+		await aim(c.targets.five_care_kit)
+		key(KEY_E); key(KEY_E,false); await step(40)
+		if not check(p.inventory.equipped=="care_kit" and care.supplies.state().dressing.mode=="clipped" and not c.panel.visible,"E lifts the pair directly a second time"): return false
+	return await super.take_out_owned(key_name)
+
+func physical(task_id: String,move_to_station: bool=true) -> bool:
+	if not await super.physical(task_id,move_to_station): return false
+	if task_id=="record":
+		var owned=Items.owned(c.public,p.peer_id)
+		if not check(p.inventory.equipped!="medical_card" and owned.get("medical_card",0)==0 and owned.get("medical_record",0)==1 and not c.public.five_day.world.reserve.gear.has("medical_card"),"one original sheet becomes exactly one departure record"): return false
+		await aim(c.targets.five_medical_card)
+		key(KEY_F); key(KEY_F,false); await step(4)
+		if not check(c.panel.visible and c.modal_key=="five_medical_card","F inspects the actual signed injury record"): return false
+		await capture_endpoint("record-signed")
+		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
+	return true

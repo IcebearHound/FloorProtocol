@@ -74,12 +74,12 @@ func check(ok,label):
 	checks+=1; print("PASS " if ok else "FAIL ",label)
 	if not ok: failures+=1
 func _initialize(): call_deferred("run")
-func reach(care,p,key):
+func reach(care,p,key,pair: bool=false):
 	var at=care.c.targets[key].global_position-(p.global_position+Vector3.UP*1.64)
 	p.yaw=atan2(-at.x,-at.z); p.pitch=atan2(at.y,Vector2(at.x,at.z).length())
 	var held=care.supplies.carried(care.c.member_tokens[1])
 	if not held.is_empty(): p.inventory.equipped=preload("res://scripts/campaign/physical_items.gd").CARE[held]
-	care.supplies.request(p.peer_id,key)
+	care.supplies.request(p.peer_id,key,pair)
 
 func run():
 	var w=World.new(); var care=Care.new(); w.care=care; care._world=weakref(w); care.c=w.c; care.surface=Vector3(0,1,0); care.supplies._care=weakref(care)
@@ -94,9 +94,13 @@ func run():
 		var area=Area3D.new(); root.add_child(area); area.position=Vector3((w.c.targets.size()-2.5)*.28,1,0); area.collision_layer=4; w.c.targets[key]=area
 		var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.15,.15,.15); area.add_child(shape)
 	await physics_frame; await physics_frame
-	care.supplies.ensure()
+	w.c.model.data.physical_items.bags[token].medical_kit=1
+	w.preparation.reserve.state().gear.erase("medical_kit")
+	p.inventory.equipped="medical_kit"
+	care.supplies.prepare()
+	check(p.inventory.equipped=="none" and not w.c.model.data.physical_items.bags[token].has("medical_kit") and w.preparation.reserve.state().gear.medical_kit,"the one kit carried into care moves onto the reserve lid")
 	check(Care.valid(s) and Supplies.valid(s.supplies),"fresh care layout valid and old semantic state retained")
-	check(s.supplies.values().all(func(row):return row.mode=="stock") and not care.supplies.ready(),"fresh kit and dressing stay at real stock until moved individually")
+	check(s.supplies.values().all(func(row):return row.mode=="stock") and not care.supplies.ready(),"fresh kit and dressing stay at real stock until picked up")
 	check(not care.guard("surface",1).is_empty(),"one shelf action cannot claim pollution already separated")
 	reach(care,p,"five_care_canvas")
 	check(s.supplies.dirty_canvas.mode=="held" and s.supplies.dirty_canvas.holder==token,"actual host reach request takes original canvas with patient token")
@@ -104,6 +108,17 @@ func run():
 	check(not s.dirty_separated and s.supplies.dirty_canvas.mode=="held" and not w.c.model.data.five_day.done.has("surface"),"wrong clean destination rejects canvas without damage or fake completion")
 	reach(care,p,"five_care_dirty")
 	check(s.dirty_separated and s.clean and s.supplies.dirty_canvas.mode=="dirty" and w.c.model.data.five_day.done.surface,"actual dirty placement completes surface outcome without extra confirmation")
+	reach(care,p,"five_care_kit",true)
+	check(s.supplies.medical_kit.holder==token and s.supplies.dressing.mode=="clipped" and Supplies.valid(s.supplies),"take both as one carried case, with only one holder")
+	var orphan=s.supplies.duplicate(true); orphan.medical_kit={"mode":"stock","holder":""}
+	check(not Supplies.valid(orphan),"clipped dressing requires the original case in hand")
+	reach(care,p,"five_care_dirty")
+	check(s.supplies.dressing.mode=="clipped" and not care.supplies.ready(),"dirty bin cannot detach the clean packet")
+	w.c.member_tokens.erase(1); care.supplies.tick()
+	check(w.preparation.reserve.state().gear.medical_kit and Supplies.together(s.supplies) and Supplies.valid(s.supplies),"disconnect returns both original objects to their slots")
+	w.c.member_tokens[1]=token
+	reach(care,p,"five_care_kit",true); reach(care,p,"five_care_kit")
+	check(w.preparation.reserve.state().gear.medical_kit and Supplies.together(s.supplies) and care.supplies.carried(token).is_empty(),"putting the case back also releases the clipped dressing")
 	reach(care,p,"five_care_kit")
 	reach(care,p,"five_medical_surface")
 	check(s.supplies.medical_kit.mode=="clean" and not care.supplies.ready(),"original kit on clean surface alone does not invent sealed dressing")
@@ -113,6 +128,8 @@ func run():
 	reach(care,p,"five_medical_surface")
 	check(care.supplies.ready() and s.supplies.dressing.mode=="clean","individual sealed dressing placement readies original kit without spending it")
 	var bottles=w.c.model.data.supplies.water
+	reach(care,p,"five_care_water"); reach(care,p,"five_care_water")
+	check(s.supplies.water.mode=="stock" and not s.water_reserved and w.c.model.data.supplies.water==bottles and w.c.model.data.physical_items.bags[token].water==1,"putting an unused personal bottle back cancels the reservation")
 	reach(care,p,"five_care_water"); reach(care,p,"five_medical_surface")
 	check(s.supplies.water.mode=="clean" and w.c.model.data.supplies.water==bottles-1 and care.supplies.water_count(w.c.model.data)==bottles,"physical water placement conserves original counted bottle")
 	reach(care,p,"five_care_water"); w.c.member_tokens.erase(1); care.supplies.tick()

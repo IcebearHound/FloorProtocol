@@ -59,19 +59,19 @@ func well_arm_visible() -> bool:
 	var repair=well_repair()
 	return player.local and repair!=null and repair.presenting(player) and current_item=="well_bypass" and not well_module_pose.is_empty() and Time.get_ticks_msec()-int(well_module_pose.ticks)<=120 and not player.dev_third_person and player.get_viewport().get_camera_3d()==player.camera and actor.is_visible_in_tree()
 
-func arm_bone(bone: int) -> bool:
-	if not chains.has("right"): return false
+func arm_bone(bone: int,side: String="right") -> bool:
+	if not chains.has(side): return false
 	while bone>=0:
-		if bone==int(chains.right.arm): return true
+		if bone==int(chains[side].arm): return true
 		bone=rig.get_bone_parent(bone)
 	return false
 
-func build_well_arm_mesh(source: MeshInstance3D) -> Dictionary:
+func build_well_arm_mesh(source: MeshInstance3D,side: String="right") -> Dictionary:
 	var result=ArrayMesh.new(); var surfaces=[]; var allowed={}
 	for bind in source.skin.get_bind_count():
 		var bone=source.skin.get_bind_bone(bind)
 		if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
-		if bone>=0 and bone<rig.get_bone_count() and arm_bone(bone): allowed[bind]=true
+		if bone>=0 and bone<rig.get_bone_count() and arm_bone(bone,side): allowed[bind]=true
 	for surface in source.mesh.get_surface_count():
 		if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
 		var arrays=source.mesh.surface_get_arrays(surface)

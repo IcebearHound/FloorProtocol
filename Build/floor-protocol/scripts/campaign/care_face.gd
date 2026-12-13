@@ -25,7 +25,8 @@ static func read(owner,station: String) -> Dictionary:
 		var ready=members.get(Identity.token(chapter,peer),{}).get("ready",false)
 		var count=members.values().filter(func(m):return m.ready).size()
 		var total=maxi(members.size(),chapter.game.players.size())
-		d.title="守夜交接"
+		d.title="轮班表"
+		d.count=count; d.total=total; d.ready=ready; d.lamp=lamp and seconds>0; d.signed=not record.is_empty()
 		d.rows=[["伤情卡","已填" if not record.is_empty() else "还没填"],["床边灯","已固定" if lamp and seconds>0 else "还没亮"],["同意轮班","%d  /  %d"%[count,total]]]
 		d.controls.append(["起身继续值守","rest_cancel","bath"] if ready else ["准备休息","rest_ready","bath"])
 	elif station=="five_medical_lamp":
@@ -38,6 +39,8 @@ static func read(owner,station: String) -> Dictionary:
 		var treated=f.injury.get("treated",false)
 		var status="已包扎" if treated else "包扎中" if not hold.is_empty() else "待处理"
 		d.title="伤情卡"
+		d.progress=1. if treated else clampf(float(hold.get("progress",0))/6.,0.,1.)
+		d.treated=treated; d.time=int(f.injury.get("time",0))
 		d.rows=[["受伤部位",f.injury.get("part","前臂")],["处理",status]]
 		if int(hold.get("actor",-1))==peer and not hold.get("released",false):
 			d.controls.append(["交给同伴","handoff","injured_player","保留进度，将处理交给同伴"])
@@ -56,7 +59,8 @@ static func read(owner,station: String) -> Dictionary:
 		d.rows=[["受伤时间","%02d:%02d"%[int(record.time)/60,int(record.time)%60]],["部位",record.part],["已用","、".join(record.used)]]
 	else:
 		var nurse=s.get("guidance","")=="nurse"
-		d.title="护士站" if nurse else "医院图示卡"
+		d.title="林护士  /  通话中" if nurse else "医院图示卡"
+		d.steps=[s.get("dirty_separated",false),s.get("opened",false),not record.is_empty()]
 		d.rows=[["洁净一侧","医疗包　密封敷料　饮水"],["隔离一侧","污染帆布"],["手电","还未固定" if not lamp else "电量不足" if low else "照明稳定"]]
 		if nurse: d.controls.append(["翻开图示卡","guidance_card","medical_surface","通话中断，改用已带回的图示卡"])
 		if low and station=="five_medical_surface": d.controls.append(["换电池","battery","medical_surface","用一节储备电池补充手电"])
@@ -64,7 +68,7 @@ static func read(owner,station: String) -> Dictionary:
 
 func open(owner,station: String):
 	care=owner; key=station
-	mount(care.c,336 if key=="five_medical_power" else 266)
+	mount(care.c,336 if key=="five_medical_power" else 266 if key=="five_medical_lamp" else 320)
 	if key=="five_medical_power":
 		for i in 2:
 			var b=Button.new()
@@ -165,8 +169,79 @@ func _draw():
 		word(62,148,"还未固定" if not data.fixed else "%02d:%02d"%[data.seconds/60,data.seconds%60],38,col)
 		word(0,146,"未接入" if not data.fixed else "换电池" if data.seconds<300 else "照明稳定",20,col,size.x-62,HORIZONTAL_ALIGNMENT_RIGHT)
 		meter(62,174,size.x-124,float(data.seconds)/1200 if data.fixed else 0.0,col)
+	elif key=="bath":
+		draw_watch()
+	elif key=="five_patient" or data.title=="伤情记录":
+		draw_wrist()
 	else:
-		tag(data.title,"07    /    A - 02")
-		for i in data.rows.size():
-			var row=data.rows[i]
-			entry(114+i*56,row[0],row[1],SEAL if row[1] in ["污染帆布","待处理","电量不足","已用完"] else PEN)
+		draw_guide()
+
+func draw_guide():
+	# Same symbols as the original sheet collected from the nurse.
+	tag(data.title,"A - 02")
+	var at=Vector2(78,87); var width=size.x-at.x-25
+	var source=preload("res://scripts/campaign/five_day_medical_card.gd").prepare_diagram()
+	draw_texture_rect_region(source,Rect2(at,Vector2(width,144)),Rect2(0,101,900,278))
+	var span=width/3.
+	for i in 3:
+		var x=at.x+span*i; var done=data.steps[i]
+		var cur=not done and (i==0 or data.steps[i-1])
+		rule(x+2,229,span-4,Color("267165") if done else SEAL if cur else Color("958c77"),5)
+		word(x,266,["脏布进红筐","拆开密封袋","填好记录卡"][i],20,SEAL if cur else PEN,span,HORIZONTAL_ALIGNMENT_CENTER)
+		if done:
+			var mark=Vector2(x+span-29,108)
+			draw_circle(mark,16,Color("286155"),true,-1,true)
+			draw_polyline(PackedVector2Array([mark+Vector2(-8,0),mark+Vector2(-2,6),mark+Vector2(9,-6)]),Color.WHITE,3,true)
+	word(at.x,300,"绿灯下放医疗包和敷料   /   "+str(data.rows[2][1]),17,Color("534937"))
+
+func draw_wrist():
+	var record=key=="five_medical_card"
+	var stamp=data.rows[0][1] if record else "%02d:%02d"%[int(data.time)/60,int(data.time)%60]
+	var fixed=record or data.treated
+	var ratio=1. if record else data.progress
+	tag("伤情记录" if record else "前臂  /  "+data.rows[1][1],stamp)
+	var at=Vector2(88,158)
+	draw_set_transform(at)
+	var skin=Color("c3a47a")
+	var contour=PackedVector2Array([Vector2(0,-38),Vector2(193,-22),Vector2(235,-38),Vector2(293,-31),Vector2(318,-21),Vector2(314,13),Vector2(265,32),Vector2(235,34),Vector2(194,20),Vector2(0,38)])
+	draw_colored_polygon(contour,skin)
+	draw_polyline(contour,PEN,2.4,true)
+	draw_polyline(PackedVector2Array([Vector2(226,-23),Vector2(255,-54),Vector2(276,-52),Vector2(260,-24)]),PEN,2.5,true)
+	for i in 3: draw_line(Vector2(275,-10+12*i),Vector2(316,-12+12*i),PEN,1.8,true)
+	for i in 8:
+		var angle=TAU*i/8.
+		draw_circle(Vector2(113,1)+Vector2(cos(angle)*19,sin(angle)*13),3.,SEAL,true,-1,true)
+	for i in 6:
+		if i>=ratio*6.: break
+		var x=60+16*i
+		var wrap=PackedVector2Array([Vector2(x-8,-35),Vector2(x+13,-33),Vector2(x+27,30),Vector2(x+3,33)])
+		draw_colored_polygon(wrap,Color("fff1cf"))
+		draw_polyline(wrap,Color("97876a"),1.5,true)
+	draw_set_transform(Vector2.ZERO)
+	var col=Color("2c695f") if fixed else SEAL
+	draw_set_transform(Vector2(size.x-100,155),-.13)
+	draw_rect(Rect2(-62,-29,124,58),col,false,3)
+	word(-62,9,"已记录" if record else "已包扎" if fixed else "%d%%"%roundi(ratio*100) if ratio>0 else "待处理",23,col,124,HORIZONTAL_ALIGNMENT_CENTER)
+	draw_set_transform(Vector2.ZERO)
+	rule(80,233,size.x-111,Color("938769"))
+	word(80,278,data.rows[2][0]+"    "+data.rows[2][1],20,PEN,size.x-105)
+
+func draw_watch():
+	plate("守夜交接","A - 02")
+	var center=Vector2(140,183); var due=PI
+	draw_circle(center,95,Color("131a1b"),true,-1,true)
+	for i in 60:
+		var offset=Vector2.UP.rotated(TAU*i/60.)
+		draw_line(center+offset*85,center+offset*(74 if i%5==0 else 81),PAPER if i%5==0 else STEEL,2.3,true)
+	draw_arc(center,67,-PI/3,due-PI/2,48,MINT,4,true)
+	draw_line(center,center+Vector2.UP*54,PAPER,3,true)
+	draw_line(center,center+Vector2.DOWN*39,AMBER,6,true)
+	draw_circle(center,6,AMBER)
+	word(266,121,"06:00",32,MINT,-1,HORIZONTAL_ALIGNMENT_LEFT,Ink.INDEX)
+	word(378,120,"天亮交班",19,PAPER)
+	var caption="先填伤情卡" if not data.signed else "先固定手电" if not data.lamp else "你已准备好" if data.ready else "还没轮到你"
+	if data.signed and data.lamp and not data.ready: caption="准备好就靠墙坐下"
+	word(266,174,caption,21,PAPER)
+	for i in mini(8,data.total):
+		draw_circle(Vector2(275+i*32,215),9,MINT if i<data.count else STEEL,true,-1,true)
+	word(266,267,"已准备    %d / %d"%[data.count,data.total],20,MINT)

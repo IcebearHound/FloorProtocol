@@ -51,6 +51,9 @@ func gear_names(view: Dictionary={}) -> Dictionary:
 	var names=GEAR.duplicate()
 	if view.is_empty(): view=c.model.data if c.game.authority else c.public
 	if view.day>=5: names.merge(EVAC_GEAR)
+	# During care the same case is reachable on the lid. Do not offer a
+	# second copy through the reserve drawer, even on simultaneous inputs.
+	if view.five_day.get("event","")=="D5-07": names.erase("medical_kit")
 	if view.five_day.world.get("evacuation",{}).get("route",{}).get("source","")=="well_tools": names.erase("well_tools")
 	return names
 

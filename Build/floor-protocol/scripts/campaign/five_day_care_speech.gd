@@ -100,8 +100,10 @@ func visuals():
 			voice=Voice.new(); voice.positional=true; voice.voice_position=origin.at; care.w.root.add_child(voice)
 		voice.player.global_position=origin.at
 		voice.emitter=weakref(origin.player) if origin.has("player") else null
+		if line.role=="outside": care.fittings.at_door(float(f.event_seconds))
 		if voice.play_line(str(line.speaker),str(line.text)):
 			c.message(str(origin.label)+"："+str(line.text),7); return
+		c.message(str(origin.label)+"："+str(line.text),7)
 		push_warning("Missing baked bedside voice: "+str(cue.key))
 func restore():
 	if is_instance_valid(voice): voice.stop(); voice.queue_free()

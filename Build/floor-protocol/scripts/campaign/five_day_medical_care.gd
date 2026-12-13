@@ -17,7 +17,7 @@ var selector: MeshInstance3D
 var surface=Vector3.ZERO
 var dirty=Vector3.ZERO
 var patient: Area3D
-var caption: Label3D
+var fittings
 var models={}
 var lamp_support=AABB()
 var lamp_audio_previous={}
@@ -37,7 +37,7 @@ func setup(world):
 	var bounds=machine.global_transform*machine.mesh.get_aabb()
 	lamp_support=AABB(bounds.position-c.ORIGIN,bounds.size)
 	surface=Vector3(bounds.get_center().x,bounds.end.y+.035,bounds.get_center().z)-c.ORIGIN
-	dirty=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")+Vector3(-.48,.20,-1.0)
+	dirty=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")+Vector3(-.46,.20,-1.36)
 	var approach=w.approach("pipe")-c.ORIGIN
 	w.anchor("five_medical_surface","洁净操作面 · 密封用品",surface+Vector3(-.12,.10,0),approach)
 	w.anchor("five_medical_lamp","固定手电 · 独立照明",surface+Vector3(.20,.38,0),approach)
@@ -71,7 +71,8 @@ func setup(world):
 	spill.shadow_enabled=false; spill.visible=false
 	w.root.add_child(spill); spill.position=surface+Vector3(0,.55,0)
 	supplies.setup(self)
-	caption=Label3D.new(); w.root.add_child(caption); caption.position=surface+Vector3(0,.6,.1); caption.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); caption.font_size=18; caption.pixel_size=.003; caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	fittings=preload("res://scripts/campaign/bedside_fittings.gd").new()
+	fittings.build(self)
 func initialize():
 	if c.model.data.five_day.event!="D5-07":
 		# Earlier dawn saves can still contain the genuine unspent care bottle.
@@ -80,10 +81,10 @@ func initialize():
 	if not state().is_empty():
 		# A saved presentation marker cannot resume an unobserved physical action.
 		if position_work.is_empty(): state().erase("comfort_support")
-		supplies.ensure(); rest.initialize(); normalize_mounted_flashlight(); return
+		supplies.prepare(); rest.initialize(); normalize_mounted_flashlight(); return
 	c.model.data.five_day.world.medical_care={"clean":false,"dirty_separated":false,"lamp_fixed":false,"light_seconds":0.0,"opened":false,"consumed":false,"record":{},"comfort":false,"water_spent":false,"priority":"","outside_voice":false,"rested":false,"guidance":"nurse" if c.model.data.five_day.items.get("nurse_channel",false) else "card"}
+	supplies.prepare()
 	c.model.data.power=0; c.remember_members(); c.model._checkpoint()
-	supplies.ensure()
 	rest.initialize()
 func valid_mount_token(token: String) -> bool:
 	if token.length()!=64: return false
@@ -202,10 +203,10 @@ func ready_light(exclude_id: int=0) -> bool:
 func guard(task: String,id: int) -> String:
 	var s=state(); var f=c.model.data.five_day
 	if s.is_empty(): return "尚未进入伤者照料阶段。"
-	if task=="surface" and not s.dirty_separated: return "先拿起台上的污染帆布，放到另一侧。"
+	if task=="surface" and not s.dirty_separated: return "把台上的帆布放进红筐。"
 	if task=="light" and not ready_light() and not can_mount_flashlight(id) and preload("res://scripts/campaign/five_day_reserve.gd").total(c.model.data,"battery")<1: return "请同伴拿出手电照向台面，或用储备电池固定照明。"
 	if task=="kit" and (not s.clean or not s.dirty_separated or not ready_light(id)): return "请把台面照亮，单人可将手电固定在台面边缘。"
-	if task=="kit" and not supplies.ready(): return "将储物处的医疗包与密封敷料逐件拿到洁净台面。"
+	if task=="kit" and not supplies.ready(): return "把医疗包和敷料放在绿灯下。"
 	if task=="kit" and not f.items.get("medical_kit",false): return "请将医院取得的密封医疗包取到操作面。"
 	if task=="dress":
 		if injured_id()==0: return "伤者身份不在线，请等原伤者重新连接；不会把伤势转给新队员。"
@@ -287,12 +288,17 @@ func tick(delta: float):
 	if s.lamp_fixed: s.light_seconds=maxf(0,float(s.light_seconds)-delta)
 	rest.tick(delta)
 	speech.tick()
-	if float(c.model.data.five_day.event_seconds)>12 and not s.outside_voice:
+	var seconds=float(c.model.data.five_day.event_seconds)
+	if not s.outside_voice and (seconds>18. or (s.opened and seconds>6.)):
 		s.outside_voice=true; c.model.record_dialogue("卫生间门外 · 未核验的声音","伤哪儿了？开门，阿姨给你看看。",0)
 		speech.queue("aunt_outside")
-		for id in c.game.players: c.send_message(int(id),"门外：伤哪儿了？开门，阿姨给你看看。")
 func request(id: int,value: String):
-	if value.begins_with("move:"): supplies.request(id,value.trim_prefix("move:")); return
+	if value.begins_with("move:") or value=="case":
+		var item=supplies.request(id,Supplies.KEYS.medical_kit if value=="case" else value.trim_prefix("move:"),value=="case")
+		if item!=null: c.equip_owned_item(id,item)
+		return
+	if value=="card":
+		take_card(id); return
 	if value=="fix_light":
 		if c.model.data.five_day.event!="D5-07" or w.request_context(id,"medical_lamp").is_empty(): return
 		var mounted=state().get("mounted_flashlight",{})
@@ -356,6 +362,8 @@ func input(event: InputEvent) -> bool:
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code not in [KEY_E,KEY_Q]: return false
 	var key=c.aim()
+	if code==KEY_E and key=="five_medical_card" and wants_card():
+		c.request("five_medical","card"); return true
 	if key=="five_patient" and comfort_ready(c.public):
 		if code==KEY_Q or Supplies.water_count(c.public)<1:
 			c.request("five_medical","settle"); return true
@@ -367,6 +375,61 @@ func input(event: InputEvent) -> bool:
 		if c.public.five_day.done.has("light") or w.Rules.available(c.public,w.Rules.find_task(c.public,"light")):
 			c.request("five_medical","fix_light"); return true
 	return false
+# The hospital sheet is already on the washer. Take the same one as the
+# reserve drawer, without creating an extra copy in a second player's bag.
+func wants_card() -> bool:
+	var done=c.public.five_day.done
+	return done.has("dress") and not done.has("record") and c.game.local_player.inventory.equipped!="medical_card"
+
+func take_card(id: int):
+	var f=c.model.data.five_day
+	if f.event!="D5-07" or not f.done.has("dress") or f.done.has("record"): return
+	var p=c.game.players.get(id); var token=str(c.member_tokens.get(id,""))
+	if not is_instance_valid(p) or token.length()!=64 or w.request_context(id,"medical_card").is_empty(): return
+	if not Physical.aimed(p,c.targets.five_medical_card,4.6) or p.inventory.busy(p): return
+	var bags=c.model.data.physical_items.bags
+	for other in bags:
+		if other!=token and int(bags[other].get("medical_card",0))>0:
+			c.send_message(id,"卡在同伴手里，让他来填。"); return
+	var gear=w.preparation.reserve.state().gear
+	if gear.get("medical_card",false):
+		gear.erase("medical_card")
+		Physical.bag(c.model.data,token).medical_card=1
+		Physical.reconcile(c,id)
+		w.commit()
+	if int(Physical.owned(c.model.data,id).get("medical_card",0))>0:
+		c.equip_owned_item(id,"medical_card")
+
+func next_step() -> Dictionary:
+	var f=c.public.five_day; var s=f.world.get("medical_care",{})
+	if f.event!="D5-07" or not s.has("supplies"): return {}
+	var p=c.game.local_player; var layout=s.supplies
+	var carrying=supplies.carried(Identity.token(c,p.peer_id),layout)
+	if carrying=="dirty_canvas": return {"key":"five_care_dirty","title":"把帆布扔进红筐"}
+	if carrying!="" and not s.clean: return {"key":Supplies.KEYS[carrying],"title":"先放回去，腾出台面"}
+	if not s.dirty_separated: return {"key":"five_care_canvas","title":"拿开洗衣机上的脏帆布"}
+	if carrying!="" and not (carrying=="water" and comfort_ready(c.public)):
+		return {"key":"five_medical_surface","title":"把用品放在绿灯下"}
+	if s.lamp_fixed and float(s.light_seconds)<=0: return {"key":"five_medical_lamp","title":"按 F 给手电换电池"}
+	if not f.done.has("light") or (not s.lamp_fixed and not s.consumed and c.game.players.size()==1):
+		return {"key":"five_medical_lamp","title":"在黄夹子上固定手电"}
+	if not s.consumed:
+		for item in ["medical_kit","dressing"]:
+			if layout[item].mode=="stock":
+				return {"key":Supplies.KEYS[item],"title":"从箱上拿医疗包和敷料" if Supplies.together(layout) else "拿起"+Supplies.NAMES[item]}
+			if layout[item].mode=="held": return {"key":"five_medical_surface","title":"等同伴放下"+Supplies.NAMES[item]}
+		if not s.opened: return {"key":"five_medical_surface","title":"拆开医疗包"}
+		return {"key":"five_patient","title":"低头，包扎自己的手臂" if int(f.injury.get("actor",0))==p.peer_id else "靠近同伴，帮他包扎"}
+	if not f.done.has("record"):
+		return {"key":"five_medical_card","title":"拿起台边的图示卡" if wants_card() else "在卡上记下伤情"}
+	if not f.branches.has("power_priority"): return {"key":"five_medical_power","title":"接通床边灯，还是监控？"}
+	if not s.comfort:
+		var alone=int(f.injury.get("actor",0))==p.peer_id
+		var water=Supplies.water_count(c.public)>0
+		return {"key":"five_patient","title":("喝水，或靠墙坐稳" if alone else "递水，或扶同伴坐稳") if water else "靠墙坐稳" if alone else "扶同伴坐稳"}
+	if s.lamp_fixed and float(s.light_seconds)>0: return {"key":"bath","title":"靠墙歇到天亮" if c.game.players.size()==1 else "到墙边轮班守夜"}
+	return {"key":"five_medical_lamp","title":"把手电留在黄夹子上"}
+
 func bottle_in_hand() -> bool:
 	var p=c.game.local_player
 	return p.inventory.equipped=="care_water" and int(Physical.owned(c.public,p.peer_id).get("care_water",0))>0
@@ -425,7 +488,7 @@ func visuals():
 		if key!="medical_kit" or active: models[key].visible=active
 	if active:
 		w.clinic.medical_card.place("care",w.root,surface+Vector3(-.20,.003,.24)); w.clinic.medical_card.update_record(s.get("record",{}))
-		models.card.visible=not f.done.has("record")
+		models.card.visible=not f.done.has("record") and f.world.get("reserve",{}).get("gear",{}).get("medical_card",false)
 	elif w.clinic.medical_card.owner=="care": models.card.hide()
 	models.flashlight.visible=active and s.get("lamp_fixed",false)
 	selector.visible=active
@@ -453,19 +516,22 @@ func visuals():
 		var p=c.game.players[holder]; var yaw=p.yaw if p.local else p.target_yaw
 		lamp.global_position=p.global_position+Vector3(0,1.5,0)+Vector3(.15,-.14,-.10).rotated(Vector3.UP,yaw)
 		lamp.global_rotation=Vector3(p.pitch,yaw,0); lamp.spot_angle=38; lamp.spot_range=19; lamp.light_energy=2.5
-	caption.visible=false
 	supplies.visuals()
+	fittings.sync(self,f,s)
 	for id in c.game.players:
 		if int(id)!=int(f.injury.get("actor",0)): continue
 		var p=c.game.players[id]; patient.global_position=p.global_position+Vector3(.18,.85,0)
 		patient.set_meta("approach",w.root.to_local(p.global_position if p.local else p.global_position+Vector3(.65,0,0)))
-		if is_instance_valid(models.blanket): models.blanket.global_position=p.global_position+Vector3(0,.4,0)
+		if is_instance_valid(models.blanket):
+			models.blanket.visible=active and (not support.is_empty() or s.get("rotation",{}).get("active",false))
+			models.blanket.global_position=p.global_position+Vector3(0,.105,0)
 func restore():
 	for id in position_camera:
 		var p=c.game.players.get(id)
 		if is_instance_valid(p) and p.local: p.camera.position.y=float(position_camera[id])
 	position_camera={}; position_work={}
-	rest.restore(); speech.restore(); supplies.restore(); handheld_seconds=0; spill=null; selector=null; lamp=null; patient=null; caption=null; models={}; lamp_audio_previous={}; lamp_support=AABB()
+	if is_instance_valid(fittings): fittings.restore()
+	rest.restore(); speech.restore(); supplies.restore(); handheld_seconds=0; spill=null; selector=null; lamp=null; patient=null; fittings=null; models={}; lamp_audio_previous={}; lamp_support=AABB()
 static func valid(s: Variant) -> bool:
 	if s is Dictionary and s.has("water_owner"):
 		var token=s.water_owner

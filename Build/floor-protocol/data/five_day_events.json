@@ -2498,7 +2498,7 @@
         {
           "id": "surface",
           "station": "medical_surface",
-          "title": "腾出洁净操作面，污染物放另一侧",
+          "title": "把脏帆布放进红筐",
           "needs": [],
           "required": true,
           "mode": "interact"
@@ -2516,7 +2516,7 @@
         {
           "id": "kit",
           "station": "medical_surface",
-          "title": "按图示卡取出密封医疗用品",
+          "title": "拆开医疗包",
           "needs": [
             "light"
           ],
@@ -2526,7 +2526,7 @@
         {
           "id": "dress",
           "station": "injured_player",
-          "title": "稳定处理伤口并包扎",
+          "title": "缠紧绷带",
           "needs": [
             "kit"
           ],
@@ -2537,7 +2537,7 @@
         {
           "id": "record",
           "station": "medical_card",
-          "title": "记录受伤时间、部位与已用物品",
+          "title": "填好伤情卡",
           "needs": [
             "dress"
           ],
