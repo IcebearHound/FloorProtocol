@@ -75,7 +75,7 @@ func down(p):
 		c.public=c.model.public_view()
 	else: c.game.director.drop_case(p)
 	cancel(p.peer_id); remember(p); c.remember_member(p.peer_id)
-	c.send_message(p.peer_id,("你倒下了。" if c.game.practice else "全队已倒地。") if team_downed() else "已倒地。留在原地等待队友使用起搏器救援。")
+	if c.active or not c.game.guidance.campaign_facility(): c.send_message(p.peer_id,("你倒下了。" if c.game.practice else "全队已倒地。") if team_downed() else "已倒地。留在原地等待队友使用起搏器救援。")
 	if c.active: c.sync_state()
 func heal(p,item: String) -> String:
 	var catalog=c.campaign_inventory.Catalog

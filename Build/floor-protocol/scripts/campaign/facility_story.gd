@@ -31,6 +31,7 @@ func setup():
 		game.state["campaign_manifest"]=false
 		game.state["campaign_help"]=false
 		game.state["campaign_route"]="elevator"
+		preload("res://scripts/campaign/double_entry.gd").begin(game.state,chapter.public.code)
 		var items={"battery":mini(10,int(chapter.public.custody.get("battery",0))),"aid":mini(8,int(chapter.public.custody.get("aid",0))),"lure":mini(3,chapter.public.cameras.size()),"tool":mini(3,int(chapter.public.custody.get("parts",0)))}
 		game.state.containers.supply_campaign={"items":items,"revision":0}
 		game.state.loot.supply_campaign="battery"
@@ -201,7 +202,7 @@ func remap_peers(saved: Dictionary,explicit_mapping: Dictionary={}):
 		if xyz.size()==3: saved.case_pos=Vector3(xyz[0],xyz[1],xyz[2])
 	for key in ["case_carrier","case_last_owner","mimic_target","mimic_execution_target"]:
 		if saved.has(key): saved[key]=mapping.get(int(saved[key]),0)
-	for key in ["monitor_marks","monitor_ping_next","lamp_tests"]:
+	for key in ["monitor_marks","monitor_ping_next","lamp_tests","grip"]:
 		if not saved.get(key) is Dictionary: continue
 		var mapped={}
 		for id in saved[key]:
@@ -261,8 +262,13 @@ func restore() -> bool:
 	if bytes.size()>262144: return false
 	var saved=bytes_to_var(bytes)
 	if not saved is Dictionary or not saved.get("campaign_mode",false) or not saved.has("monsters") or not saved.has("containers"): return false
+	# Reloading the whole scene interrupts contact, not the chase. Otherwise
+	# a late autosave can knock the player down before the first input tick.
+	# A single peer rejoining a running shift must not reset anyone's grip.
+	saved["grip"]={}
 	remap_peers(saved)
 	game.state=saved
+	preload("res://scripts/campaign/double_entry.gd").begin(saved,chapter.public.code)
 	_restore_door_poses()
 	var runtime=bytes_to_var(Marshalls.base64_to_raw(chapter.model.data.get("facility_runtime",""))) if chapter.model.data.has("facility_runtime") else {}
 	if runtime is Dictionary:

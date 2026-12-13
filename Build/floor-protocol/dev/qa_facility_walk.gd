@@ -89,34 +89,39 @@ func operate(key: String,seconds: float) -> bool:
 			await floor_test.shot("working-"+key)
 		await advance()
 	await key_event(KEY_E,false)
-	return check(not stopped() and (game.subway.active() or game.state.searched.has(key) or game.state.facility_done.get(key,false) or game.state.wing_relays.get(key,false) or game.state.get(key,false)),"physical hold "+key+" aim "+p.aim_target())
+	return check(not stopped() and (game.subway.active() or game.state.searched.has(key) or game.state.facility_done.get(key,false) or game.state.wing_relays.get(key,false) or game.state.get(key+"_done" if key=="archive" else key,false)),"physical hold "+key+" aim "+p.aim_target())
 
-func drill():
+func reach_power(maintenance: bool) -> bool:
 	p=game.local_player; guide=game.guidance
-	if not check(guide.campaign_facility() and p.is_physics_processing() and game.is_physics_processing() and game.director.automatic and game.monsters.automatic,"live facility and threats"): return
+	if not check(guide.campaign_facility() and p.is_physics_processing() and game.is_physics_processing() and game.director.automatic and game.monsters.automatic,"live facility and threats"): return false
 	game.pointer=TestPointer.new(); game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
 	previous=p.position; start=game.state.elapsed
 	await floor_test.wait(.6)
 	await tap(KEY_R); await floor_test.wait(.3)
 	var chooser=c.panel_body.find_child("FacilityRouteSwitch",true,false)
-	if not check(is_instance_valid(chooser) and chooser.is_visible_in_tree(),"R opens floor plan"): return
-	chooser.pressed.emit(); await floor_test.wait(.3)
+	if not check(is_instance_valid(chooser) and chooser.is_visible_in_tree(),"R opens floor plan"): return false
+	if guide.prefer_maintenance!=maintenance:
+		chooser.pressed.emit(); await floor_test.wait(.3)
 	await tap(KEY_R)
 	for slot in 2:
 		guide.refresh()
-		if not check(guide.selected.begins_with("supply_"),"tube "+str(slot)): return
-		if not await operate(guide.selected,2.): return
-		if not check(p.inventory.amount("fuse",p)==slot+1,"fuse in pack"): return
-	if not await travel("power"): return
+		if not check(guide.selected.begins_with("supply_"),"tube "+str(slot)): return false
+		if not await operate(guide.selected,2.): return false
+		if not check(p.inventory.amount("fuse",p)==slot+1,"fuse in pack"): return false
+	if not await travel("power"): return false
 	for i in 3:
 		while p.inventory.busy(p) and not stopped(): await advance()
 		await tap(KEY_E)
 		await floor_test.wait(.15)
-	if not check(game.state.fuses_installed,"fit both fuses"): return
+	if not check(game.state.fuses_installed,"fit both fuses"): return false
 	for digit in game.state.sequence:
 		while game.state.elapsed<game.state.repair_next and not stopped(): await advance()
 		await tap(KEY_1+int(digit)-1)
-	if not check(game.state.power_done,"calibrate supply"): return
+	if not check(game.state.power_done,"calibrate supply"): return false
+	return true
+
+func drill():
+	if not await reach_power(true): return
 	for pair in [["campaign_manifest",preload("res://scripts/campaign/transfer_print.gd").EXPOSURE],["facility_inlet",3.],["facility_outlet",4.],["relay_pump",game.world.wing.throw_duration("relay_pump")],["campaign_service",3.]]:
 		if not await operate(pair[0],pair[1]): return
 	check(game.subway.active() and game.state.campaign_route=="maintenance","arrived at station")
@@ -156,7 +161,7 @@ func scan(key: String) -> bool:
 	await key_event(KEY_E,false)
 	return true
 
-func train():
+func train(route: String="maintenance"):
 	var m=game.state.metro
 	await tap(KEY_R)
 	if not check(game.hud.rules_visible and not c.panel.visible,"R shows unpunched ticket without a phone"): return
@@ -213,4 +218,4 @@ func train():
 	await floor_test.wait(.5); await floor_test.shot("closed")
 	var saved=c.State.new()
 	print("WALK END ",meters," elapsed ",game.state.elapsed-start," hp ",p.health)
-	check(game.phase=="result" and game.state.result=="success" and saved.load_game(c.model.save_path) and saved.data.stage=="complete" and saved.data.route=="maintenance","complete via physical travel, persisted to disk")
+	check(game.phase=="result" and game.state.result=="success" and saved.load_game(c.model.save_path) and saved.data.stage=="complete" and saved.data.route==route,"complete via physical travel, persisted to disk")

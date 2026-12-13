@@ -225,7 +225,7 @@ func tick(delta: float):
 			m.target=p.peer_id
 			var distance=p.position.distance_to(m.pos)
 			if distance<(8.0 if m.kind=="brute" else MELEE_REACH) and visible_to(m,p):
-				m.mode="windup"; m.until=s.elapsed+(Timeline.BRUTE_WINDUP if m.kind=="brute" else Timeline.WINDUP)
+				m.mode="windup"; m.until=s.elapsed+windup(m)
 				m.heading=(p.position-m.pos).normalized(); m.yaw=atan2(m.heading.x,m.heading.z)
 				game.broadcast_sound("threat",m.pos)
 			else:
@@ -251,10 +251,12 @@ func tick(delta: float):
 				if p.position.distance_to(SPAWNS[slot])<10 or p.position.distance_to(m.pos)<8: safe=false
 			if safe: spawn_slot(slot); s.monster_rotation_at=s.elapsed+40; break
 
+func windup(m: Dictionary) -> float:
+	if game.state.get("campaign_mode",false): return 1.06 if m.kind=="brute" else .62
+	return Timeline.BRUTE_WINDUP if m.kind=="brute" else Timeline.WINDUP
+
 func _announce_acquisition(peer: int,kind: String):
-	if game.guidance.campaign_facility() and kind in ["listener","stalker"]:
-		game.campaign.send_message(peer,HINTS[kind],"facility_listener" if kind=="listener" else "facility_isolated")
-	else: game.notify_player(peer,HINTS[kind],4)
+	if not game.state.get("campaign_mode",false): game.notify_player(peer,HINTS[kind],4)
 
 func repel(p) -> bool:
 	var hit=false

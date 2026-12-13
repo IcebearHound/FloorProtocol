@@ -112,6 +112,8 @@ func catalogue() -> Array:
 				for key in s.get("containers",{}):
 					if s.containers[key].items.get("fuse",0)>0: add_task(out,key,"保险丝 · "+game.world.layout.at(game.world.targets[key].position).title)
 			else: add_task(out,"power","安装保险丝 / 校准主配电")
+	if s.has("double_entry"):
+		return handover(out,s)
 	if not s.reception_done: add_task(out,"reception","访客双重核验 · %s/%s" % [s.visitor_index,s.visitor_required])
 	for i in range(s.get("orders",[]).size()):
 		var job=s.orders[i]
@@ -125,8 +127,24 @@ func catalogue() -> Array:
 	if not s.archive_done: add_task(out,"archive","封存出楼档案")
 	elif s.case_ground: add_task(out,"dossier","找回遗落档案")
 	elif game.objectives_done(): add_task(out,"exit","护送档案 / 全员进入电梯")
-	if s.overheat: add_task(out,"valve","故障 · 冷却回路过热")
 	if expedition: campaign_alternatives(out,s)
+	return extras(out,s,p)
+
+func handover(out: Array,s: Dictionary) -> Array:
+	var pair=preload("res://scripts/campaign/double_entry.gd")
+	if not s.reception_done: add_task(out,"reception",pair.label(s))
+	elif not s.orders[pair.LOCK].done: add_task(out,pair.STATION,"档案室 · 调平 06 号封条")
+	elif not s.archive_done: add_task(out,"archive","取走出楼档案")
+	elif s.case_ground: add_task(out,"dossier","找回遗落档案")
+	elif game.objectives_done(): add_task(out,"exit","送档案到电梯")
+	campaign_alternatives(out,s)
+	var pump=maintenance_target(s)
+	if pump=="relay_pump": add_task(out,pump,"泵房 · 合上旁路")
+	elif pump in game.facilities.VALVES: add_task(out,pump,game.facilities.JOBS[pump].title)
+	return extras(out,s,game.local_player)
+
+func extras(out: Array,s: Dictionary,p) -> Array:
+	if s.overheat: add_task(out,"valve","故障 · 冷却回路过热")
 	for key in game.facilities.JOBS:
 		if not game.facilities.JOBS[key].required and not s.facility_done.get(key,false): add_task(out,key,game.facilities.JOBS[key].title,true)
 	for i in range(5):

@@ -13,6 +13,7 @@ var heartbeat=0.0
 var close_call
 var ration
 var cooldowns={}
+var sensed=[]
 var blood: Control
 func setup(chapter,screen: Control):
 	c=chapter
@@ -139,13 +140,11 @@ func refresh_hud(delta: float=0.0):
 	if not shown: return
 	health_bar.max_value=Stats.health(c.public); health_bar.value=p.health
 	c.handbook.stamina.max_value=p.max_stamina()
-	var nearby=dangers(p); warning.text=c.vitals.hint(p)
+	var nearby=dangers(p)
+	warning.text="" if c.game.guidance.campaign_facility() else c.vitals.hint(p)
+	sensed=nearby
 	if not warning.text.is_empty(): return
 	if nearby.is_empty(): heartbeat=0; return
-	var direction=nearby[0]-p.position; direction.y=0
-	var angle=Vector3.FORWARD.rotated(Vector3.UP,p.yaw).signed_angle_to(direction.normalized(),Vector3.UP)
-	var arrow="↑" if absf(angle)<.65 else "↓" if absf(angle)>2.5 else "←" if angle>0 else "→"
-	warning.text=arrow+"  察觉异动 · %s m"%roundi(p.position.distance_to(nearby[0]))+"   右键反击"
 	heartbeat-=delta
 	if heartbeat<=0:
 		heartbeat=clampf(p.position.distance_to(nearby[0])*.15,.45,1.8); c.game.sound.effect("threat",-34)

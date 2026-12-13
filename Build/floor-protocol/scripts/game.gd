@@ -1319,7 +1319,9 @@ func violate(p,amount: float,reason: String):
 	if p.local: sound.effect("threat",-18)
 
 func objectives_done() -> bool:
-	return state.get("power_done",false) and state.get("archive_done",false) and state.get("reception_done",false) and state.get("orders_done",0)>=state.get("orders_required",0) and world.wing.complete()
+	if not state.get("archive_done",false) or state.get("orders_done",0)<state.get("orders_required",0): return false
+	if state.has("double_entry"): return preload("res://scripts/campaign/double_entry.gd").sealed(state)
+	return state.get("power_done",false) and state.get("reception_done",false) and world.wing.complete()
 
 func _refresh_round_navigation():
 	# Round resets do not change the static floor geometry. Keep its already

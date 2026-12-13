@@ -60,7 +60,7 @@ func cue(reason: String):
 	s.night_phase="omen"
 	s.phase_until=s.elapsed+7
 	s.blackout=false
-	game.broadcast(reason+" / 听到第三次敲击后，检查身后。",7)
+	if not s.get("campaign_mode",false): game.broadcast(reason+" / 听到第三次敲击后，检查身后。",7)
 	game.broadcast_sound("door",Vector3(0,1,-21))
 	game.log_event("异常前兆",reason)
 
@@ -82,7 +82,7 @@ func tick(delta: float):
 				s.mimic_active=false
 				s.blackout=false
 				s.pressure=maxf(0,s.pressure-35)
-				game.broadcast("脚步停止，照明恢复。趁现在补给、救援或搬运档案。",6)
+				if not s.get("campaign_mode",false): game.broadcast("脚步停止，照明恢复。趁现在补给、救援或搬运档案。",6)
 			"recovery":
 				s.night_phase="calm"
 				s.phase_until=s.elapsed+game.rng.randf_range(19,32)-s.pressure*.12
@@ -99,11 +99,9 @@ func tick(delta: float):
 		game.broadcast_sound("bell",Vector3(0,1,16))
 
 func _announce_mimic_hunt():
-	var text="应急供电。短暂直视可使凝视客停步；持续盯视会暴露身份。Z 感应仪可驱散。"
-	if not game.guidance.campaign_facility():
-		game.broadcast(text,8); return
-	for peer in game.players:
-		game.campaign.send_message(peer,text,"facility_gazer")
+	# In the campaign the eye and bearing are driven by the actual hunt.
+	if game.guidance.campaign_facility(): return
+	game.broadcast("应急供电。短暂直视可使凝视客停步；持续盯视会暴露身份。Z 感应仪可驱散。",8)
 
 func choose_target():
 	var chosen=null
@@ -152,6 +150,10 @@ func spawn_mimic() -> bool:
 	s.mimic_target=target.peer_id
 	s.mimic_skin=game.cast.pool("threat").filter(func(e): return "watcher" in e.key)[0].key
 	s.mimic_started=s.elapsed
+	if s.get("campaign_mode",false):
+		s["recoil_until"]=0.
+		s["stare"]=0.
+		s["grip"]={}
 	s.mimic_watched=false
 	path.clear()
 	path_clock=1
@@ -178,22 +180,44 @@ static func second_bell_active(s: Dictionary) -> bool:
 	var phase=fmod(float(s.elapsed),48.0)
 	return s.rules.has("bell") and phase>=40.0 and phase<44.0
 
+const GRIP_TIME=1.35
+const GRIP_REACH=1.92
+const STARE_TIME=.85
+const STARE_DISTANCE=5.
+const RECOIL=2.6
+
 func tick_mimic(delta: float):
 	var s=game.state
+	var story=s.get("campaign_mode",false)
+	if story and not s.has("grip"): s["grip"]={}
 	if not s.mimic_active or not game.nav_ready:
+		if story: s.grip.clear()
 		game.lockers.cancel("mimic")
 		for p in game.players.values(): p.gaze=maxf(0,p.gaze-delta*2)
 		return
 	var forced_still=second_bell_active(s)
 	var watched=false
+	var close_look=false
 	for p in game.players.values():
-		if not game.monitoring.mimic_cloaked() and observing(p,s.mimic):
+		if not game.monitoring.mimic_cloaked() and observing(p,s.mimic) and (not story or game.monsters.eligible(p)):
 			watched=true
+			if p.position.distance_to(s.mimic)<=STARE_DISTANCE: close_look=true
 			if not forced_still:
 				p.gaze=minf(6,p.gaze+delta)
 				if p.gaze>3: p.exposure=minf(100,p.exposure+delta*9)
 		else: p.gaze=maxf(0,p.gaze-delta*2)
 	s.mimic_watched=watched
+	# A continuous close stare buys enough time to slip past with the case.
+	# Shared sight is a single clock, never summed across players.
+	var recoiling=story and s.elapsed<s.get("recoil_until",0.)
+	if story:
+		s.stare=float(s.get("stare",0.))+delta if close_look and not forced_still and not recoiling else 0.
+		if s.stare>=STARE_TIME:
+			s["recoil_until"]=s.elapsed+RECOIL
+			s.stare=0.
+			recoiling=true
+			game.broadcast_sound("record",s.mimic)
+			game.log_event("凝视客退缩","迎面凝视")
 	# Direct sight is required on every server tick; no remembered or noise target.
 	game.lockers.cancel("mimic")
 	var target=game.players.get(s.mimic_target)
@@ -204,12 +228,15 @@ func tick_mimic(delta: float):
 			if can_pursue(candidate) and candidate.position.distance_to(s.mimic)<nearest:
 				target=candidate; nearest=candidate.position.distance_to(s.mimic)
 	if target==null:
+		if story: s.grip.clear()
 		s.mimic_target=0; path.clear(); contact.clear()
 		return
 	s.mimic_target=target.peer_id
 	var destination=target.position
 	path_clock+=delta
-	if not watched and not forced_still and s.elapsed-s.mimic_started>1.5:
+	# Don't slide into the victim's camera while they are turning around.
+	var reached=story and target.position.distance_to(s.mimic)<1.58
+	if not reached and not watched and not recoiling and not forced_still and s.elapsed-s.mimic_started>1.5:
 		if path_clock>=.35:
 			path_clock=0
 			path=game.nav.get_point_path(game.reachable_cell(s.mimic),game.reachable_cell(destination),true)
@@ -222,7 +249,7 @@ func tick_mimic(delta: float):
 				s.mimic=next
 				if direction.length()>.02: s.mimic_yaw=atan2(direction.x,direction.z)
 			if s.mimic.distance_to(goal)<.08: path.remove_at(0)
-	if watched:
+	if watched or reached:
 		var offset=target.position-s.mimic
 		s.mimic_yaw=atan2(offset.x,offset.z)
 	for p in game.players.values():
@@ -230,9 +257,21 @@ func tick_mimic(delta: float):
 			s["mimic_reveal_until"]=s.elapsed+6
 			s["mimic_attack_after"]=s.elapsed+game.monsters.Timeline.MIMIC_REVEAL_GRACE
 			game.broadcast_sound("record",s.mimic)
-		var touching=not p.captured and not p.hidden and p.safe_until<=s.elapsed and p.position.distance_to(s.mimic)<1.05 and game.clear_line(p.position+Vector3(0,1,0),s.mimic+Vector3(0,1,0))
-		contact[p.peer_id]=float(contact.get(p.peer_id,0))+delta if touching and not watched and not forced_still and s.elapsed>=s.get("mimic_attack_after",0.0) else 0.0
-		if contact[p.peer_id]>=game.monsters.Timeline.MIMIC_CONTACT and game.monsters.eligible(p):
+		var caught=false
+		if story:
+			# Eye contact by any player breaks every grip. A wall, bell or
+			# leaving reach also interrupts it, not merely the on-screen cue.
+			if watched or recoiling or forced_still or not can_pursue(p) or p.position.distance_to(s.mimic)>=GRIP_REACH or s.elapsed<s.get("mimic_attack_after",0.0):
+				s.grip.erase(p.peer_id)
+			else:
+				if not s.grip.has(p.peer_id): game.broadcast_sound("attack_breath",s.mimic)
+				s.grip[p.peer_id]=float(s.grip.get(p.peer_id,0.))+delta
+				caught=s.grip[p.peer_id]>=GRIP_TIME
+		else:
+			var touching=not p.captured and not p.hidden and p.safe_until<=s.elapsed and p.position.distance_to(s.mimic)<1.05 and game.clear_line(p.position+Vector3(0,1,0),s.mimic+Vector3(0,1,0))
+			contact[p.peer_id]=float(contact.get(p.peer_id,0))+delta if touching and not watched and not forced_still and s.elapsed>=s.get("mimic_attack_after",0.0) else 0.0
+			caught=contact[p.peer_id]>=game.monsters.Timeline.MIMIC_CONTACT
+		if caught and game.monsters.eligible(p):
 			game.monsters.begin_execution(p,s.mimic)
 			game.world.mimic.play_action("kill_grab",game.monsters.Timeline.DURATION)
 			s.mimic_active=false
@@ -294,14 +333,17 @@ func on_hold(p,key: String,delta: float) -> bool:
 		p.hold_progress=0
 		return true
 	p.hold_progress+=delta
-	if key=="archive" and not s.archive_done and p.hold_progress>=3:
+	if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s):
+		p.hold_progress=0
+		return true
+	if key=="archive" and not s.archive_done and p.hold_progress>=(preload("res://scripts/campaign/double_entry.gd").DRAW_TIME if s.has("double_entry") else 3.):
 		s.archive_done=true
 		s.case_carrier=p.peer_id
 		s.case_last_owner=p.peer_id
 		s.case_pos=p.position
 		s.polluted_channel=3
 		s["surge_until"]=s.elapsed+8
-		game.broadcast("档案已封存。携带时无法快跑；从背包拿出，对准队友按 E 递交。请护送至电梯。",7)
+		if not s.get("campaign_mode",false): game.broadcast("档案已封存。携带时无法快跑；从背包拿出，对准队友按 E 递交。请护送至电梯。",7)
 		cue("档案柜关上的声音，比你晚了一拍")
 		game.log_event("档案封存",p.name_tag)
 	elif key=="dossier" and s.case_ground and p.hold_progress>=.8:

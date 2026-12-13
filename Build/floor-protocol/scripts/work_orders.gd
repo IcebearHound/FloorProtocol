@@ -50,6 +50,7 @@ func action(p,action_name: String,value: String) -> bool:
 	if index<0 or index>=6: return true
 	var job=game.state.orders[index]
 	if not job.active or job.done: return true
+	if game.state.has("double_entry") and (action_name=="read_order" or not game.state.reception_done or not game.state.power_done): return true
 	if action_name=="read_order":
 		if game._near(p,"order_note_"+str(index),3):
 			p.inventory.begin(p,"interact")
@@ -61,6 +62,7 @@ func action(p,action_name: String,value: String) -> bool:
 	if not job.seen:
 		game.notify_player(p.peer_id,"先到"+NOTE_ROOMS[index]+"查阅同编号检修记录。",4)
 		return true
+	if game.state.has("double_entry") and action_name=="order_submit" and job.values!=job.code: return true
 	if game.state.elapsed<job.next: return true
 	p.inventory.begin(p,"interact")
 	job.next=game.state.elapsed+(.35 if p.role==2 else .55)
@@ -83,7 +85,7 @@ func complete(index: int,p):
 	if job.done: return
 	job.done=true
 	game.state.orders_done+=1
-	game.broadcast("检修完成 / "+NAMES[index]+"。",4)
+	if not game.state.has("double_entry"): game.broadcast("检修完成 / "+NAMES[index]+"。",4)
 	game.broadcast_sound("click",CONSOLES[index])
 	game.log_event("工单完成",NAMES[index]+" / "+p.name_tag)
 	game.director.add_pressure(7)
@@ -108,6 +110,10 @@ func _process(_delta):
 		var job=game.state.orders[i]
 		for kind in ["note","console"]:
 			var key="order_"+kind+"_"+str(i)
+			if game.state.has("double_entry"):
+				if labels[key].visible: labels[key].hide()
+				continue
+			elif not labels[key].visible: labels[key].show()
 			labels[key].modulate=Color("5c6e61") if not job.active else Color("80a18b") if job.done else Color("d4c396")
 			labels[key].font_size=22; labels[key].pixel_size=.0025
 			var readout="本班免检" if not job.active else "检修完成" if job.done else ("已抄录" if job.seen else "待抄录") if kind=="note" else "缺少检修记录" if not job.seen else "已接通 %s / 3"%job.step if i%2==0 else "A %s  B %s  C %s"%job.values

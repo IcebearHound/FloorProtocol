@@ -3,6 +3,7 @@ extends Node
 var game
 var power_display: Label3D
 var switches={}
+var seal
 var cartridges: Array[Node3D]=[]
 var refills={}
 const SIGNS={"身份复核 · 按住 E 解封":"身份复核","主大门  ·  按 E 抽拉开启":"07   /   夜班入口","电梯 · 长按 E 核验":"07   /   电梯","充电站 · 按住 E 充电":"充电站","冷却阀 · 按住 E 排障":"冷却阀","急救站 · 按住 E 稳定身份":"急救站","配电盘 · 校准回路":"备用配电   /   B"}
@@ -50,6 +51,9 @@ func build():
 		label.position.y+=.10
 		build_switches(key,label.global_position-Vector3.UP*.10,label.rotation.y)
 
+	seal=preload("res://scripts/campaign/archive_seal.gd").new()
+	game.world.add_child(seal); seal.build(game)
+
 func build_switches(key: String,at: Vector3,angle: float):
 	var housing=Node3D.new(); housing.name="Switches_"+key; game.world.add_child(housing); housing.position=at; housing.rotation.y=angle
 	var parts=[]
@@ -78,6 +82,9 @@ func input(event: InputEvent) -> bool:
 	if not available() or not event is InputEventKey or not event.pressed or event.echo: return false
 	var key=game.local_player.aim_target()
 	if not handles(key): return false
+	if game.state.has("double_entry") and key!="power":
+		if key!="order_console_5" or not game.state.reception_done or not game.state.power_done or completed_console(key): return false
+		if not game._near(game.local_player,key): return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code==KEY_E:
 		if completed_console(key): game.hud.notify(status(key),5)
@@ -111,11 +118,15 @@ func status(key: String) -> String:
 	if i%2==0: return "已接通 %s / 3 · 1 / 2 / 3 接通信号"%job.step
 	return "A %s · B %s · C %s · E 提交配平"%job.values
 
-func _process(_delta):
+func _process(delta):
 	if not is_instance_valid(power_display): return
 	power_display.visible=game.phase=="playing" and game.state.has("sequence") and not game.subway.active() and not (is_instance_valid(game.campaign) and game.campaign.active)
-	for controls in switches.values(): controls.root.visible=power_display.visible
-	if not power_display.visible: return
+	for key in switches:
+		switches[key].root.visible=power_display.visible and (key=="power" or not game.state.has("double_entry"))
+	if not power_display.visible:
+		seal.hide()
+		return
+	seal.sync(game,delta)
 	var s=game.state; var sequence=s.sequence
 	for key in refills:
 		var tube=refills[key]; tube.visible=s.get("containers",{}).get(key,{}).get("items",{}).get("fuse",0)>0

@@ -1,0 +1,47 @@
+extends RefCounted
+## A single seal authorizes the front lift. The pump is the alternative,
+## not a second full set of compulsory jobs. Preserve shifts already in play.
+const LOCK=5
+const STATION="order_console_5"
+const DESK=1 # 072 / 档案移交
+const DRAW_TIME=1.15
+
+static func active(s: Dictionary) -> bool:
+	return s.has("double_entry")
+
+static func begin(s: Dictionary,number: int):
+	if active(s) or not s.get("campaign_mode",false) or s.elapsed!=0 or s.visitor_index or s.visitor_checked or s.visitor_crosschecked or s.archive_done or s.orders.any(func(j):return j.seen or j.done): return
+	var mark=number-number%2+int(s.parity)
+	# Use the original roll, not another call into the shared encounter RNG.
+	s["double_entry"]={"stamp":"S-"+str(number),"face":s.visitor_skin,"mark":mark,"second":s.visitor_number%2==0,"wrong_office":s.visitor_expected%2==1,"first":""}
+	s.visitor_required=2
+	s.orders_required=1
+	for i in s.orders.size(): s.orders[i].active=i==LOCK
+	var job=s.orders[LOCK]
+	if job.code==[0,0,0]: job.code=[1,2,1]
+	issue(s)
+
+static func issue(s: Dictionary):
+	var pair=s.double_entry
+	var copy=(s.visitor_index==0)==pair.second
+	s.visitor_skin=pair.face
+	s.visitor_number=pair.mark+(1 if copy and not pair.wrong_office else 0)
+	s.visitor_claim=DESK
+	s.visitor_expected=2 if copy and pair.wrong_office else DESK
+	s.visitor_checked=false
+	s.visitor_crosschecked=false
+
+static func advance(s: Dictionary,accepted: bool,correct: bool):
+	if correct and s.visitor_index==1: s.double_entry.first="已放行" if accepted else "已拒绝"
+	s.visitor_serial+=1
+	if s.reception_done:
+		s.orders[LOCK].seen=true
+		return
+	issue(s)
+
+static func sealed(s: Dictionary) -> bool:
+	return s.power_done and s.reception_done and s.orders[LOCK].done
+
+static func label(s: Dictionary) -> String:
+	if s.visitor_index==0: return "接待台 · 核对交档人"
+	return "接待台 · 又是那个人"

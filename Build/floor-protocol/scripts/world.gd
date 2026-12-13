@@ -324,7 +324,7 @@ func _process(delta):
 		if vs!="" and reception_npc.appearance!=vs: reception_npc.change_appearance(vs)
 		var ms=game.state.get("mimic_skin","")
 		if ms!="" and mimic.appearance!=ms: mimic.change_appearance(ms,true)
-		labels.archive_box.visible=not game.state.get("archive_done",false)
+		labels.archive_box.visible=not game.state.has("double_entry") and not game.state.get("archive_done",false)
 		labels.archive_label.visible=labels.archive_box.visible
 		targets.archive.title="出楼档案 · 已回收" if game.state.get("archive_done",false) else "出楼档案 · 按住 E 回收"
 		targets.reception.title="来访登记 · 已完成" if game.state.get("reception_done",false) else "来访登记 · 核验证件"

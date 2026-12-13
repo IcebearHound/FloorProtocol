@@ -187,8 +187,9 @@ static func facility(g,key: String) -> Dictionary:
 		if not s.get("power_done",false) or not g.facilities.ready_for(key): status="先完成供电与前置检修"
 	elif key in ["archive","dossier","exit","rescue","charge"]:
 		if key=="exit" and s.get("campaign_mode",false) and (not g._near(p,key) or g.director.lift_step(p) not in ["file","call","depart"]): return {}
+		if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s): return {}
 		if key=="archive" and s.get("archive_done",false) or key=="dossier" and not s.get("case_ground",false): return {}
-		duration=(2.5 if p.role==0 else 4.0) if key=="rescue" else .8 if key=="dossier" else 2.0 if key=="exit" else 3.0
+		duration=(2.5 if p.role==0 else 4.0) if key=="rescue" else .8 if key=="dossier" else 2.0 if key=="exit" else preload("res://scripts/campaign/double_entry.gd").DRAW_TIME if key=="archive" and s.has("double_entry") else 3.0
 		if key=="rescue" and not g.players.values().any(func(ally): return ally.captured): return {}
 	elif key in ["campaign_manifest","campaign_service","campaign_neighbor"]:
 		if key=="campaign_manifest" and s.get("campaign_manifest",false): return {}
@@ -214,7 +215,7 @@ static func facility(g,key: String) -> Dictionary:
 	if key in g.facilities.VALVES:
 		progress=maxf(progress,g.facilities.retained(s,key))
 	if g.world.targets[key].has("reach") and status.is_empty() and not g._near(p,key):
-		status="走到手轮正面" if key in g.facilities.VALVES else "走到闸前" if key=="relay_pump" else "靠近台灯"
+		status="靠近档案夹" if key=="archive" else "走到手轮正面" if key in g.facilities.VALVES else "走到闸前" if key=="relay_pump" else "靠近台灯"
 	var data=hold(key,str(g.world.targets[key].title).split(" · 按住")[0].split(" · 长按")[0],duration,progress,p.task_hold and p.task_target==key,"facility")
 	if key.begins_with("metro_"):
 		data.title={"metro_destination":"看车头终点","metro_lights":"查车内灯组","metro_window":"看空车窗","metro_register":"登记本人签章","metro_skip":"放弃本班车","metro_depart":"确认发车"}.get(key,data.title)
@@ -223,7 +224,7 @@ static func facility(g,key: String) -> Dictionary:
 		data.title="拔出保险丝" if g.storage.sealed_fuse(key) else "打开 B-07" if key=="supply_campaign" else "翻找物资"
 	elif key.begins_with("relay_"): data.title="重启"+g.world.wing.RELAY_NAMES[key]
 	elif g.facilities.JOBS.has(key): data.title=g.facilities.JOBS[key].title.get_slice(" · ",1)
-	else: data.title={"campaign_manifest":"抽出夹页","campaign_service":"呼叫接应","campaign_neighbor":"接通邻居","archive":"封存档案","exit":"核验电梯","valve":"排除过热"}.get(key,data.title)
+	else: data.title={"campaign_manifest":"抽出夹页","campaign_service":"呼叫接应","campaign_neighbor":"接通邻居","archive":"取出档案" if s.has("double_entry") else "封存档案","exit":"核验电梯","valve":"排除过热"}.get(key,data.title)
 	data.tip=""
 	data.show_progress=false
 	if data.status=="active": data.status_text="按住不放"

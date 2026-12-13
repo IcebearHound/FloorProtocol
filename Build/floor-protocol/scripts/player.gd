@@ -5,6 +5,9 @@ var campaign_pose_history=PackedVector3Array()
 var avatar_shadow_model=0
 var avatar_shadow_enabled=true
 var free_look_presented=false
+var turn_phase=1.
+var turn_level=0.
+const TURN_SECONDS=.21
 
 
 var dev_flying=false
@@ -322,6 +325,13 @@ func _unhandled_input(event):
 	if is_instance_valid(game.campaign) and game.campaign.active:
 		if event.is_action_pressed("flashlight") and not game.ui_block: toggle_flashlight()
 		return
+	var pivot=event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_C
+	if pivot and can_pivot():
+		if turn_phase==1.:
+			turn_phase=0.
+			turn_level=-pitch
+		get_viewport().set_input_as_handled()
+		return
 	if not game.ui_block and event.is_action_pressed("flashlight"):
 		toggle_flashlight()
 		game.sound.effect("switch",-25)
@@ -343,6 +353,20 @@ func _unhandled_input(event):
 		if event.is_action_pressed("verify"):
 			game.request_action("verify",str(channel))
 
+func can_pivot() -> bool:
+	return not monitor and not hidden and not downed and not captured and not game.ui_block and not game.hud.rules_visible and game.hud.modal.is_empty() and not inventory.bag_open and game.pointer.gameplay() and game.guidance.campaign_facility()
+
+func step_pivot(delta: float):
+	if not can_pivot():
+		turn_phase=1.
+		return
+	# Apply increments, not an aim lock: mouse corrections survive the turn.
+	var t=smoothstep(0.,1.,turn_phase)
+	turn_phase=minf(1.,turn_phase+delta/TURN_SECONDS)
+	var part=smoothstep(0.,1.,turn_phase)-t
+	yaw+=PI*part
+	pitch=clampf(pitch+turn_level*part,-1.4,1.4)
+
 func apply_mouse_look(motion: Vector2):
 	# Unscaled screen pixels preserve sensitivity when canvas stretch changes.
 	yaw-=motion.x*game.sensitivity
@@ -363,6 +387,7 @@ func face_yaw(angle: float):
 func _physics_process(delta):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_player_physics",false) else null
 	free_look_presented=false
+	if local and turn_phase<1.: step_pivot(delta)
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return

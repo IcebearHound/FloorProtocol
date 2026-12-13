@@ -15,6 +15,8 @@ var ending_until=0
 var motion_serial=-1
 var verification_card: PanelContainer
 var verification_values: Dictionary={}
+var pair_card
+const Pair=preload("res://scripts/campaign/double_entry.gd")
 
 func _ready():
 	textbox=preload("res://scripts/dialogue/ev_textbox.gd").new(); textbox.name="EvMeshProReception"
@@ -75,6 +77,13 @@ func verification_label(parent: Control,field_name: String,value: String,points:
 	return row
 
 func update_verification_card(s: Dictionary):
+	if Pair.active(s):
+		if not is_instance_valid(pair_card):
+			pair_card=preload("res://scripts/transfer_badge.gd").new()
+			game.hud.canvas.add_child(pair_card)
+		facts.hide(); verification_card.hide()
+		pair_card.display(game)
+		return
 	var verified=bool(s.get("visitor_checked",false)); var recorded=bool(s.get("visitor_crosschecked",false))
 	var progress=int(verified)+int(recorded)
 	verification_values.progress.text="来访核对    %d / 2"%progress
@@ -126,16 +135,19 @@ func input(event: InputEvent) -> bool:
 func begin():
 	var p=game.local_player
 	if not reachable(p): return
-	if game.state.get("reception_done",false): game.hud.notify("本班来访登记已经完成。",4); return
+	if game.state.get("reception_done",false): return
 	game.sound.ui("open")
 	finish(false); talking=true; visitor_serial=int(game.state.get("visitor_serial",0)); ending_until=0
 	if game.campaign.enabled: game.campaign.services.notifications.clear_toast()
 	game.ui_block=true; game.pointer.suspend(); p.velocity=Vector3.ZERO; p.hold_progress=0
-	camera=Camera3D.new(); camera.near=p.camera.near; camera.far=p.camera.far; camera.cull_mask=p.camera.cull_mask & ~2; camera.environment=p.camera.environment; camera.fov=56; add_child(camera)
+	camera=Camera3D.new(); camera.near=p.camera.near; camera.far=p.camera.far; camera.cull_mask=p.camera.cull_mask & ~2; camera.environment=p.camera.environment; camera.fov=39 if Pair.active(game.state) else 56; add_child(camera)
 	camera.global_transform=p.camera.global_transform; camera.look_at(game.world.reception_npc.global_position+Vector3.UP*1.55); camera.current=true
 	textbox.voice_name=preload("res://scripts/dialogue/qwen_voice.gd").name_for_skin("来访员工",str(game.state.get("visitor_skin","")))
 	textbox.set_voice_source(game.world.reception_npc)
-	textbox.present("来访员工","你好，我来赴约。证件放这儿吗？",str(visitor_serial)); facts.text=""; facts.show(); keys.text="Tab   对话记录"; keys.visible=game.campaign.enabled
+	var greeting="你好，我来赴约。证件放这儿吗？"
+	if Pair.active(game.state):
+		greeting="交档。能替我看一眼门外吗？" if not game.state.visitor_index else "怎么了？我才刚到。"
+	textbox.present("来访员工",greeting,str(visitor_serial)); facts.text=""; facts.show(); keys.text="Tab   对话记录"; keys.visible=game.campaign.enabled
 	if facility_verification_active(): update_verification_card(game.state)
 	game.world.reception_npc.begin_dialogue(camera)
 	overlay.show(); refresh_choices(); game.request_action("visit",str(visitor_serial)+":talk")
@@ -145,11 +157,11 @@ func refresh_choices():
 	var s=game.state; var verified=bool(s.get("visitor_checked",false)); var recorded=bool(s.get("visitor_crosschecked",false))
 	if facility_verification_active():
 		var options=[]
-		if not verified: options.append({"id":"check","text":"紫外核验"})
-		if not recorded: options.append({"id":"record","text":"查询原始预约"})
+		if not verified: options.append({"id":"check","text":"照工牌" if Pair.active(s) else "紫外核验"})
+		if not recorded: options.append({"id":"record","text":"抽出底联" if Pair.active(s) else "查询原始预约"})
 		# When both checks finish, neutral inquiry remains the initial
 		# selection. Enter alone does not accept or reject anyone.
-		options.append({"id":"talk","text":"你约了谁？"})
+		options.append({"id":"talk","text":"我们见过？" if Pair.active(s) and s.visitor_index else "你约了谁？"})
 		if verified and recorded:
 			options.append({"id":"admit","text":"放行"})
 			options.append({"id":"reject","text":"拒绝来访"})
@@ -175,6 +187,7 @@ func submit_choice(id: String):
 func finish(capture: bool=false,keep_reply: bool=false):
 	var owned=talking; talking=false
 	verification_card.hide()
+	if is_instance_valid(pair_card): pair_card.hide()
 	textbox.choices.set_options([])
 	if owned and is_instance_valid(game.world.reception_npc): game.world.reception_npc.end_dialogue()
 	if is_instance_valid(camera): camera.queue_free()
@@ -232,20 +245,33 @@ func action(p,action_name: String,value: String) -> bool:
 	if verb=="talk":
 		if s.elapsed<float(last_talk.get(p.peer_id,-1)): return true
 		last_talk[p.peer_id]=s.elapsed+.8
-		respond(p,"请说明来访事由，并出示证件。","来访员工","我约的是"+game.director.APPOINTMENTS[s.visitor_claim]+"。证件在这儿，你查吧。")
+		if Pair.active(s):
+			var again=not s.double_entry.first.is_empty()
+			respond(p,"你刚才来过。" if again else "你约了谁？","来访员工","我才刚到。你手里怎么有我的回执？" if again else "档案室约我交接。别让后面那个人跟进来。")
+		else: respond(p,"请说明来访事由，并出示证件。","来访员工","我约的是"+game.director.APPOINTMENTS[s.visitor_claim]+"。证件在这儿，你查吧。")
 	elif verb=="check":
 		if s.visitor_checked: return true
 		p.inventory.begin(p,"interact"); s.visitor_checked=true
-		respond(p,"请把证件放到紫外灯下。","来访员工","放好了。号码是 %s，约的%s，你看清楚了吗？"%[s.visitor_number,game.director.APPOINTMENTS[s.visitor_claim]])
+		if Pair.active(s):
+			respond(p,"借一下你的工牌。","来访员工","灯别照我的脸。")
+			game.broadcast_sound("click",game.world.targets.reception.position)
+		else: respond(p,"请把证件放到紫外灯下。","来访员工","放好了。号码是 %s，约的%s，你看清楚了吗？"%[s.visitor_number,game.director.APPOINTMENTS[s.visitor_claim]])
 	elif verb=="record":
 		if s.visitor_crosschecked: return true
 		p.inventory.begin(p,"interact"); s.visitor_crosschecked=true
-		respond(p,"我核对一下原始预约。","值班登记","登记册记载：%s；本班有效尾号为%s数。"%[game.director.APPOINTMENTS[s.visitor_expected],"偶" if s.parity==0 else "奇"])
+		if Pair.active(s):
+			respond(p,"等一下。","值班登记","同一张证，只能放行一次。")
+			game.broadcast_sound("record",game.world.targets.reception.position)
+		else: respond(p,"我核对一下原始预约。","值班登记","登记册记载：%s；本班有效尾号为%s数。"%[game.director.APPOINTMENTS[s.visitor_expected],"偶" if s.parity==0 else "奇"])
 	elif verb in ["admit","reject"]:
 		if not s.visitor_checked or not s.visitor_crosschecked:
 			game.notify_player(p.peer_id,"先完成紫外核验和原始预约查询。",4); return true
 		var accepted=verb=="admit"; var valid=game.director.visitor_valid()
-		respond(p,"对上了，请进。" if accepted else "这份登记有出入，先在外面等复核。","来访员工","好，谢谢。我进去了。" if accepted else "那我在这儿等。查好了叫我。")
+		var decision="对上了，请进。" if accepted else "这份登记有出入，先在外面等复核。"
+		if Pair.active(s) and accepted==valid:
+			if s.visitor_index==0: respond(p,decision,"你","……门又开了。")
+			else: respond(p,decision,"值班登记","去档案室，解开 06 号封条。")
+		else: respond(p,decision,"来访员工","好，谢谢。我进去了。" if accepted else "那我在这儿等。查好了叫我。")
 		if accepted!=valid:
 			s.visitor_errors+=1; game.violate(p,27,"错误放行：对方抄下了你的名字。" if accepted else "误拒有效访客：交接时间被扣减。")
 			s.remaining=maxf(0,s.remaining-12)
@@ -253,6 +279,15 @@ func action(p,action_name: String,value: String) -> bool:
 			game.director.add_pressure(20)
 		else:
 			s.visitor_index+=1; game.log_event("访客核验","第 %s 位处理正确"%s.visitor_index)
-			if s.visitor_index>=s.visitor_required: s.reception_done=true; game.broadcast("本班来访登记已完成。",6)
-		game.director.roll_visitor()
+			if s.visitor_index>=s.visitor_required:
+				s.reception_done=true
+				if not Pair.active(s): game.broadcast("本班来访登记已完成。",6)
+		if Pair.active(s):
+			Pair.advance(s,accepted,accepted==valid)
+			if s.reception_done:
+				game.broadcast_sound("click",game.world.targets.reception.position)
+			elif accepted==valid:
+				game.broadcast_sound("door",game.world.reception_npc.global_position)
+			game.campaign.facility_story.checkpoint()
+		else: game.director.roll_visitor()
 	return true

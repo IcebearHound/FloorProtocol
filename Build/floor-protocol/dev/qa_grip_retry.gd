@@ -1,0 +1,49 @@
+extends "res://dev/qa_maintenance.gd"
+
+## A narrow, deliberate save point in an otherwise live grab. Let the real
+## wipe timer elapse, click the result button, then react via normal input.
+func drill():
+	p=game.local_player
+	game.pointer=TestPointer.new(); game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
+	game.monsters.automatic=false; game.director.automatic=false
+	await floor_test.wait(.5)
+	floor_test.pose(Vector3(20.3,0,6.6),game.world.targets.hide_supply.position)
+	await floor_test.wait(.28)
+	if not check(game.director.spawn_mimic(),"spawn"): return
+	var s=game.state
+	s.mimic=Vector3(20.3,0,5.05)
+	var until=s.elapsed+4.
+	while s.get("grip",{}).get(p.peer_id,0.)<1.16 and s.elapsed<until:
+		await physics_frame
+	if not check(not p.downed and s.grip.has(p.peer_id),"danger in progress"): return
+	var at=s.elapsed
+	var threat=s.mimic
+	var kit=p.supplies.duplicate(true)
+	var stance=p.position
+	print("RETRY save ",at," grip=",s.grip," health=",p.health)
+	c.facility_story.checkpoint()
+	await floor_test.shot("before")
+	while not p.downed and s.elapsed<at+3: await physics_frame
+	if not check(p.downed,"first knockdown"): return
+	await floor_test.wait(.7)
+	await floor_test.shot("knockdown")
+	await floor_test.wait(5.)
+	if not check(game.phase=="result","loss screen"): return
+	await floor_test.shot("result")
+	var button=null
+	for child in game.hud.menu_controls.get_children():
+		if child is Button and "恢复" in child.text: button=child
+	if not check(is_instance_valid(button),"recoverable checkpoint"): return
+	await click(button)
+	if not check(game.phase=="playing","returned"): return
+	p=game.local_player; s=game.state
+	print("RETRY play ",s.elapsed-at," grip=",s.grip," health=",p.health," ready=",p.can_pivot())
+	if not check(s.mimic_active and s.mimic.is_equal_approx(threat) and p.position.distance_to(stance)<.1 and p.supplies==kit,"same threat, position and bag"): return
+	await floor_test.wait(.46)
+	await floor_test.shot("return")
+	print("RETRY act ",s.elapsed-at," grip=",s.grip," health=",p.health," ready=",p.can_pivot())
+	if not check(p.can_pivot() and s.grip.get(p.peer_id,0.)>0. and p.health>0,"live prompt and actionable window"): return
+	await tap(KEY_C); await floor_test.wait(.48)
+	await floor_test.shot("turn")
+	print("RETRY face ",s.elapsed-at," grip=",s.grip," health=",p.health," ready=",p.can_pivot())
+	check(not p.downed and p.health>0 and s.mimic_watched and not s.grip.has(p.peer_id),"can defend after restore")

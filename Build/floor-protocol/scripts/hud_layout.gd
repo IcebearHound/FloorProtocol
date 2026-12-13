@@ -28,6 +28,9 @@ static func draw(h):
 		g.spectator.draw(h)
 		return
 	if g.reception.talking or (g.ui_block and is_instance_valid(g.campaign) and g.campaign.enabled and g.campaign.panel.visible): return
+	if p.downed and g.guidance.campaign_facility():
+		preload("res://scripts/pursuit_cue.gd").down(h,g,p)
+		return
 	if p.hidden:
 		preload("res://scripts/shelter_view.gd").draw(h,g,p)
 		return
@@ -47,7 +50,7 @@ static func draw(h):
 			h.text(Vector2(56,117),title,15,color)
 			h.line(Vector2(56,130),Vector2(180,130),Color(0.479,0.468,0.476,.25),2)
 			h.line(Vector2(56,130),Vector2(56+124*p.exposure/100,130),color,2)
-	if not p.monitor and not g.ui_block and h.modal=="" and not h.rules_visible:
+	if not p.downed and not p.monitor and not g.ui_block and h.modal=="" and not h.rules_visible and s.get("grip",{}).get(p.peer_id,0.)<=0.:
 		var target=p.aim_target()
 		h.canvas.draw_circle(Vector2(720,450),1.4,Color(0.876,0.855,0.87,.65))
 		if target!="" and g.pointer.gameplay():
@@ -66,7 +69,9 @@ static func draw(h):
 	if p.stamina<p.max_stamina()-4 and not (is_instance_valid(g.campaign) and g.campaign.enabled):
 		h.line(Vector2(650,840),Vector2(790,840),Color(0.423,0.413,0.42,.2),2)
 		h.line(Vector2(650,840),Vector2(650+140*p.stamina/p.max_stamina(),840),Color(0.796,0.777,0.791,.65),2)
-	if p.gaze>.2 and not p.monitor and h.modal=="" and not h.rules_visible:
+	if g.guidance.campaign_facility():
+		preload("res://scripts/pursuit_cue.gd").draw(h,g,p)
+	elif p.gaze>.2 and not p.monitor and h.modal=="" and not h.rules_visible:
 		var color=RED if p.gaze>2.5 else AMBER
 		h.text(Vector2(608,611),"移开视线" if p.gaze>2.5 else "它停下来了",19,color,true)
 		h.line(Vector2(606,627),Vector2(834,627),Color(0.479,0.468,0.476,.22),2)
