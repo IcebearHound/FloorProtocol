@@ -5,7 +5,8 @@ const CounterService=preload("res://scripts/campaign/safe07_counter_service.gd")
 const VERSION=1
 const BED_KEYS=["sleep","safe_bed_1","safe_bed_2","safe_bed_3","safe_bed_4","safe_bed_5","safe_bed_6","safe_bed_7"]
 const BED_POINTS=[Vector3(-8,.82,-4.7),Vector3(-5.4,.82,-4.7),Vector3(6,.82,-4.7),Vector3(8.6,.82,-4.7),Vector3(-8,.82,-6.9),Vector3(-5.4,.82,-6.9),Vector3(6,.82,-6.9),Vector3(8.6,.82,-6.9)]
-const DOORS=["safe_room_left","safe_room_right"]
+const Knock=preload("res://scripts/campaign/safe07_knock.gd")
+const DOORS=Knock.DOORS
 const DURATIONS={"register":2.4,"medical":4.8,"take":1.0,"eat":3.4}
 const LINES={
 	"register":["接待员","把清单副联放在桌上，我念一遍，你对一下姓名和物件。"],
@@ -41,6 +42,7 @@ static func valid(data: Dictionary) -> bool:
 	if not data.has("safe07"): return true
 	var s=data.safe07
 	if not s is Dictionary or s.get("version")!=VERSION: return false
+	if s.has("knocks") and (not (data.get("total_time") is int or data.get("total_time") is float) or not Knock.valid(s,data.total_time)): return false
 	if not s.get("profiles") is Dictionary or s.profiles.size()>256: return false
 	if not s.get("live") is Dictionary or s.live.size()>8: return false
 	if not s.get("activities") is Dictionary or s.activities.size()>8: return false
@@ -219,6 +221,7 @@ func perform(id: int,action: String,value: String,station: String):
 	if not c.game.authority: return
 	if action!="safe07":
 		c.send_message(id,"请在接待台、医务台、餐桌和床边亲手办理。"); return
+	if value=="knock": Knock.strike(self,id,station); return
 	if c.model.data.stage=="morning" or not owns_station(value,station) or not operable(id,station): return
 	refresh_live()
 	var row=profile(id)
@@ -283,7 +286,7 @@ func commit():
 	c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
 
 func room_for(bed: int) -> String:
-	return "safe_room_left" if bed in [0,1,4,5] else "safe_room_right"
+	return Knock.room_for(bed)
 
 func inside_room(p,bed: int) -> bool:
 	var at=c.map.to_local(p.global_position)
@@ -305,6 +308,7 @@ func settle(id: int,station: String):
 
 func door_changed(id: int,key: String):
 	if not enabled() or key not in DOORS or not c.game.authority: return
+	Knock.opened(c.model,key)
 	for peer in ready.keys():
 		if room_for(int(ready[peer].bed))==key: ready.erase(peer)
 	commit()
@@ -329,6 +333,9 @@ func tick(delta: float):
 	if not enabled(): return
 	if c.game.authority:
 		var dirty=refresh_live()
+		if c.model.data.stage=="morning":
+			for row in c.model.data.safe07.get("knocks",{}).values():
+				if Knock.deliver(c.model,row): dirty=true
 		for id in work.keys():
 			var task=work[id]
 			if token(id)!=task.token or not operable(id,task.station) or c.game.players[id].global_position.distance_to(task.position)>.9:
@@ -352,6 +359,11 @@ func tick(delta: float):
 func hint(key: String) -> String:
 	if not enabled(): return ""
 	if c.public.stage=="morning":
+		if key in DOORS:
+			var prompt="[ E ] 关门" if c.public.flags.get(key+"_open",false) else "[ E ] 开门"
+			if Knock.local(self,key) and Knock.listening(c.public.safe07.get("knocks",{}).get(key,{}),c.public.total_time):
+				prompt+="  [ Q ] 敲门"
+			return prompt
 		match key:
 			"register": return "窗口已关闭"
 			"medical": return "陈医生不在。桌上立着换班牌。"
@@ -381,7 +393,13 @@ func hint(key: String) -> String:
 	return ""
 
 func input(key: String,code: int) -> bool:
-	if not enabled() or code!=KEY_E or c.public.stage=="morning": return false
+	if not enabled(): return false
+	if c.public.stage=="morning":
+		if code!=KEY_Q or not Knock.local(self,key): return false
+		if Knock.listening(c.public.safe07.get("knocks",{}).get(key,{}),c.public.total_time):
+			c.request("safe07","knock",key)
+		return true
+	if code!=KEY_E: return false
 	var action={"register":"register","medical":"medical","meal":"take","safe_meal_table":"eat"}.get(key,"")
 	if key in BED_KEYS: action="bed"
 	if action.is_empty(): return false
@@ -397,6 +415,7 @@ func bowl() -> Node3D:
 func visuals(delta: float):
 	if is_instance_valid(fittings):
 		fittings.sync(c.public)
+		for slot in fittings.slots.values(): slot.sync(c)
 		fittings.ward.sync(c)
 		fittings.intercom.sync(c)
 	var live=c.public.get("safe07",{}).get("live",{}); var active_work=c.public.get("safe07",{}).get("activities",{})

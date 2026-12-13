@@ -16,6 +16,7 @@ var last_action:=""
 var previous_dish: Node3D
 var fitted:=false
 var inspecting=false
+var comparing:=0.
 
 func setup(c):
 	name="IntakeBand"
@@ -49,9 +50,9 @@ func setup_hand(c):
 	var mesh=CylinderMesh.new(); mesh.top_radius=.044; mesh.bottom_radius=.048; mesh.height=.034
 	var vinyl=StandardMaterial3D.new(); vinyl.albedo_color=TEAL; mesh.material=vinyl
 	ring.mesh=mesh; cuff.add_child(ring)
-	plate(cuff,Vector3(0,0,.043),Vector3(.088,.035,.008),PAPER)
-	plate(cuff,Vector3(-.039,0,.048),Vector3(.008,.035,.002),PAINT)
-	number=print_on(cuff,Vector3(.003,0,.049),"S-"+str(c.public.code),.021,INK)
+	plate(cuff,Vector3(0,0,.048),Vector3(.088,.035,.009),PAPER)
+	plate(cuff,Vector3(-.039,0,.053),Vector3(.008,.035,.002),PAINT)
+	number=print_on(cuff,Vector3(.003,0,.054),"S-"+str(c.public.code),.021,INK)
 	on_hand(cuff)
 
 func setup_stub(c):
@@ -94,16 +95,25 @@ func raise_evidence(c,lens: Camera3D,amount: float,slip: bool) -> Transform3D:
 		# The choice also works during avatar reconstruction on reconnect.
 		return lens.global_transform*Transform3D(Basis(Vector3.RIGHT,.37),Vector3(.09,-.13,-.68))
 	var reach=Vector3(-.032 if slip else -.077,.129 if slip else .076,-.146)
+	if comparing>0.: reach+=Vector3(.097,-.078,.042)
 	reach.y-=.39*(1.-amount)
 	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,true,lens)
 	arm.view_light.global_position=lens.to_global(Vector3(.052,.016,-.31))
-	arm.view_light.light_energy=.17; arm.view_light.show()
+	arm.view_light.light_energy=.10 if comparing>0. else .17; arm.view_light.show()
 	var patient=preload("res://scripts/campaign/five_day_care_identity.gd").token(c,p.peer_id)
 	if not c.safe07.CounterService.record_for(c.public,patient).is_empty():
 		arm.local_dressing(pose,"cradle",1.,true)
 	cuff.global_transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,.079,0))
 	cuff.show()
 	return arm.palm_pose
+
+func at_slot(c,p,row: Dictionary) -> bool:
+	if c.public.stage!="morning" or not is_instance_valid(p) or not p.camera.current or p.dev_third_person: return false
+	if p.downed or p.hidden or p.monitor or p.inventory.bag_open or c.game.ui_block or c.panel.visible: return false
+	var bed=int(row.get("bed",-1)); var door=c.safe07.room_for(bed)
+	var echo=c.public.safe07.get("knocks",{}).get(door,{})
+	if not echo.get("slip",false) or float(echo.opened)>=0: return false
+	return c.safe07.Knock.waiting(c.public,bed,c.safe07.inside_room(p,bed),door) and c.aim()==door and c.Reach.accessible(p,c.targets[door],2.)
 
 func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: float):
 	var p=c.game.local_player
@@ -123,6 +133,11 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	set_dish(dish if held and view else null)
 	if inspecting: return # The counter close-up owns this arm until release.
 	hide_view()
+	if at_slot(c,p,row):
+		comparing=minf(1.,comparing+delta*2.6)
+		raise_evidence(c,p.camera,smoothstep(0.,1.,comparing),false)
+		return
+	comparing=0.
 	if not view: return
 	if action=="eat":
 		ticket.global_transform=place.global_transform*Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(-.226,.012,.105))
@@ -146,7 +161,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	reach.y+=.003*sin(float(c.public.total_time)*3.5)
 	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,up)
 	arm.view_light.global_position=p.camera.to_global(Vector3(.023,.019,-.25))
-	arm.view_light.light_energy=.17; arm.view_light.show()
+	arm.view_light.light_energy=.10 if comparing>0. else .17; arm.view_light.show()
 	if injured:
 		arm.local_dressing(pose,"cradle" if up else "exam",1.,true)
 		if is_instance_valid(arm.local_cloth):

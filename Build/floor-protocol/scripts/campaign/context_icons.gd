@@ -13,6 +13,7 @@ var indicator: Control
 var is_notice=false
 var sites=[]
 var drawn_sites=[]
+var handle: Node3D
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -72,6 +73,12 @@ func _process(_delta):
 	var occupied=is_instance_valid(indicator) and indicator.is_visible_in_tree()
 	var top=minf(694. if occupied else 525.,742.-height)
 	if is_notice: top=minf(752.,827.-height)
+	if is_instance_valid(handle) and not occupied:
+		var eye=get_viewport().get_camera_3d()
+		if eye and not eye.is_position_behind(handle.global_position):
+			var at=eye.unproject_position(handle.global_position)
+			x=clampf(at.x,104.,source.get_parent().size.x-104.)-surface.size.x*.5
+			top=clampf(at.y+46.,144.,710.-height)
 	# Passive dialogue can coexist with walking, ladders or key prompts.
 	# Keep these usable above the real caption instead of behind its glass.
 	if is_instance_valid(caption) and caption.is_visible_in_tree():

@@ -21,6 +21,14 @@ static func point(key: String,place: String,text: String) -> Dictionary:
 static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 	if view.stage=="morning":
 		var facts=view.get("evidence",{})
+		var bed_id=int(view.get("safe07",{}).get("live",{}).get(str(peer),{}).get("bed",-1))
+		if inside and bed_id>=0 and bed_id<Intake.BED_POINTS.size():
+			var key=Intake.Knock.room_for(bed_id)
+			if Intake.Knock.waiting(view,bed_id,inside,key):
+				var row=view.safe07.get("knocks",{}).get(key,{})
+				var prompt="有人在门外" if row.get("taps",[]).is_empty() else "听……"
+				if row.get("slip",false): return point("meal","配餐台","去配餐台核对票号")
+				return point(key,"寝室门",prompt)
 		if not facts.has("morning_list"): return point("meal","配餐台","到配餐台核对今早的早餐名单")
 		if not facts.has("morning_log"): return point("morning_log","东侧医务门禁","查看陈医生的独立门禁记录")
 		return point("alarm","入口值守台","值守台传来一段录像。去入口接听")
@@ -39,7 +47,7 @@ static func step(view: Dictionary,peer: int,inside: bool) -> Dictionary:
 	var bed=int(row.get("bed",-1))
 	if bed<0 or bed>=Intake.BED_KEYS.size(): return point("","寝室","等候分配床位")
 	var room="西寝室" if Intake.BED_POINTS[bed].x<0 else "东寝室"
-	var door="safe_room_left" if Intake.BED_POINTS[bed].x<0 else "safe_room_right"
+	var door=Intake.Knock.room_for(bed)
 	var label="%s · %02d 床"%[room,bed+1]
 	if row.get("ready",false): return point("",label,"你已安顿好，等同伴就寝")
 	var opened=view.get("flags",{}).get(door+"_open",false)
@@ -56,9 +64,9 @@ static func task_page(apps):
 	if not current.key.is_empty():
 		apps.action(body,"查看接待区平面图",apps.phone.open.bind("map"))
 	if c.public.stage=="morning":
-		for item in [["morning_knock","08:20 · 寝室门外"],["morning_list","早餐名单"],["morning_log","医务门禁"]]:
+		for item in [["morning_knock","08:20 · 寝室门外"],["morning_echo","投递口"],["morning_list","早餐名单"],["morning_log","医务门禁"]]:
 			var record=c.public.get("evidence",{}).get(item[0],{})
-			if record.is_empty() and item[0]=="morning_knock": continue
+			if record.is_empty() and item[0] in ["morning_knock","morning_echo"]: continue
 			apps.text(c.panel_body,("待核对　" if record.is_empty() else "")+item[1],16,apps.MUTED)
 			if not record.is_empty(): apps.text(c.panel_body,record.text,18)
 	else:

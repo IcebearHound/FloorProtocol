@@ -374,7 +374,6 @@ func _boot(view: Dictionary):
 		rebalance_team()
 	if public.stage=="facility": enter_facility(); return
 	close_panel()
-	if public.stage!="home": message("Tab 手机  ·  Esc 设置",4)
 
 func boot_failed():
 	if "--profile-loading" in OS.get_cmdline_user_args(): print("CAMPAIGN_BOOT_FAILED")
@@ -2236,6 +2235,7 @@ func _process(delta: float):
 
 func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.sites=[]
+	icon_hints.handle=null
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
@@ -2253,6 +2253,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				prompt.text=grip_hint
 				return
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
+	if key in safe07.DOORS and is_instance_valid(safe07.service_view) and safe07.service_view.comparing>0.:
+		icon_hints.handle=safe07.fittings.levers.get(key)
+		crosshair.hide()
 	five_day.refresh_hold_attempt(key)
 	prompt.text=actions.context_hints(key) if not panel.visible and actions.talking.is_empty() else ""
 	if five_day.owns(key) and not panel.visible and actions.talking.is_empty(): prompt.text=five_day.hint(key)

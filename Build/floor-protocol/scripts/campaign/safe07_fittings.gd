@@ -7,6 +7,7 @@ const PAPER="eee1bf"
 const PLATE="203537"
 const EDGE="b3ac97"
 var levers={}
+var slots={}
 var display: Label3D
 var breakfast: Label3D
 var intercom
@@ -59,6 +60,8 @@ func install(c):
 			slab(lever,Vector3.ZERO,Vector3(.066,.066,.085),EDGE)
 			slab(lever,Vector3(.103 if face==inside else -.103,0,.045),Vector3(.248,.041,.05),EDGE)
 			if face==inside: levers[door]=lever
+		var slot=preload("res://scripts/campaign/safe07_slot.gd").new()
+		slots[door]=slot; inside.add_child(slot); slot.build(c,self,door)
 	# The old trigger was suspended across the open east bedroom doorway.
 	var reader=group(self,c.targets.morning_log.position)
 	slab(reader,Vector3.ZERO,Vector3(.78,.67,.115),EDGE)

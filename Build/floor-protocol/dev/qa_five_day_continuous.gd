@@ -3324,6 +3324,9 @@ func morning_conversation(station: String,choice: String) -> bool:
 	if c.active and not c.actions.talking.is_empty(): key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 	return true
 
+func morning_door_swing(_door: String):
+	await step(75)
+
 func morning_to_facility():
 	var safe=c.safe07; var bed=int(safe.live_row(p.peer_id).bed); var door=safe.room_for(bed)
 	var x=-8 if door=="safe_room_left" else 8
@@ -3332,7 +3335,7 @@ func morning_to_facility():
 		if safe.door_closed(door):
 			await aim(c.targets[door])
 			if not check(c.aim()==door,"morning latch reachable from bedroom"): return
-			key(KEY_E); key(KEY_E,false); await step(75)
+			key(KEY_E); key(KEY_E,false); await morning_door_swing(door)
 		if not await walk_line("morning hallway",c.map.to_global(Vector3(x,0,-1))): return
 	if not c.public.evidence.has("morning_list"):
 		if not await safe07_walk_anchor("breakfast",Vector3(0,0,-1)): return
