@@ -19,7 +19,7 @@ var inspecting=false
 
 func setup(c):
 	name="IntakeBand"
-	arm=Arm.new(); arm.setup_arm(self); arm.first_person_layers(true)
+	setup_hand(c)
 	var table=c.map.get_node("Safe07MealTable")
 	for x in [-.61,.61]:
 		for z in [-.46,.46]:
@@ -40,6 +40,10 @@ func setup(c):
 	for i in range(3):
 		var at=[Vector3(-7.46,1.93,3.18),Vector3(6.57,1.93,3.18),Vector3(-.45,2.1,-4.83)][i]
 		lamps.append(light(self,at,Color("b7fff5") if i==1 else Color("ffdaa1"),.255,2.13))
+	setup_stub(c)
+
+func setup_hand(c):
+	arm=Arm.new(); arm.setup_arm(self); arm.first_person_layers(true)
 	cuff=mount(self,Vector3.ZERO)
 	var ring=MeshInstance3D.new()
 	var mesh=CylinderMesh.new(); mesh.top_radius=.044; mesh.bottom_radius=.048; mesh.height=.034
@@ -48,6 +52,9 @@ func setup(c):
 	plate(cuff,Vector3(0,0,.043),Vector3(.088,.035,.008),PAPER)
 	plate(cuff,Vector3(-.039,0,.048),Vector3(.008,.035,.002),PAINT)
 	number=print_on(cuff,Vector3(.003,0,.049),"S-"+str(c.public.code),.021,INK)
+	on_hand(cuff)
+
+func setup_stub(c):
 	ticket=mount(self,Vector3.ZERO)
 	plate(ticket,Vector3.ZERO,Vector3(.188,.056,.002),Color("f3cb91"))
 	plate(ticket,Vector3(-.072,0,.002),Vector3(.043,.056,.001),TEAL)
@@ -55,13 +62,16 @@ func setup(c):
 	serial=print_on(ticket,Vector3(.021,.004,.003),"S-"+str(c.public.code),.03,INK)
 	plate(ticket,Vector3(.02,-.017,.002),Vector3(.117,.002,.001),WIRE)
 	plate(ticket,Vector3(.083,.024,0),Vector3(.012,.019,.007),TRIM)
-	for piece in [cuff,ticket]:
-		piece.hide()
-		for mesh_node in piece.find_children("*","GeometryInstance3D",true,false):
-			mesh_node.layers=2; mesh_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	on_hand(ticket)
+
+func on_hand(piece: Node3D):
+	piece.hide()
+	for mesh_node in piece.find_children("*","GeometryInstance3D",true,false):
+		mesh_node.layers=2; mesh_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func hide_view():
-	cuff.hide(); ticket.hide()
+	cuff.hide()
+	if is_instance_valid(ticket): ticket.hide()
 	if is_instance_valid(arm.patient_arm): arm.patient_arm.hide()
 	arm.dressing.hide(); arm.view_light.hide()
 
@@ -88,7 +98,8 @@ func raise_evidence(c,lens: Camera3D,amount: float,slip: bool) -> Transform3D:
 	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,true,lens)
 	arm.view_light.global_position=lens.to_global(Vector3(.052,.016,-.31))
 	arm.view_light.light_energy=.17; arm.view_light.show()
-	if not c.safe07.CounterService.record_for(c.public,c.safe07.patient_token(p.peer_id)).is_empty():
+	var patient=preload("res://scripts/campaign/five_day_care_identity.gd").token(c,p.peer_id)
+	if not c.safe07.CounterService.record_for(c.public,patient).is_empty():
 		arm.local_dressing(pose,"cradle",1.,true)
 	cuff.global_transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,.079,0))
 	cuff.show()

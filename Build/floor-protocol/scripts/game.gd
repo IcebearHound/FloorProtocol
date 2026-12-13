@@ -1210,6 +1210,7 @@ func clear_line(from: Vector3,to: Vector3) -> bool:
 func _near(p,key: String,distance: float=4.6) -> bool:
 	if not world.targets.has(key) or p.captured: return false
 	var target=world.targets[key].position
+	distance=minf(distance,world.targets[key].get("reach",distance))
 	if p.position.distance_to(target-Vector3(0,target.y,0))>distance: return false
 	if key.begins_with("door_"): return true
 	return clear_line(p.position+Vector3(0,1.45,0),target)

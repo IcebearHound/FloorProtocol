@@ -187,6 +187,9 @@ static func facility(g,key: String) -> Dictionary:
 			elif not s.get("campaign_manifest",false): status="先核对原始转运名单"
 			elif not s.get("wing_relays",{}).get("relay_pump",false): status="先重启泵房旁路"
 		duration=3.0
+		if key=="campaign_manifest":
+			duration=preload("res://scripts/campaign/transfer_print.gd").EXPOSURE
+			if not g._near(p,key): status="靠近台灯"
 	elif key.begins_with("supply_"):
 		if s.get("searched",{}).has(key): return {}
 		duration=2.0
@@ -205,7 +208,7 @@ static func facility(g,key: String) -> Dictionary:
 		data.title="拔出保险丝" if g.storage.sealed_fuse(key) else "打开 B-07" if key=="supply_campaign" else "翻找物资"
 	elif key.begins_with("relay_"): data.title="重启"+g.world.wing.RELAY_NAMES[key]
 	elif g.facilities.JOBS.has(key): data.title=g.facilities.JOBS[key].title.get_slice(" · ",1)
-	else: data.title={"campaign_manifest":"核对转运名单","campaign_service":"呼叫接应","campaign_neighbor":"接通邻居","archive":"封存档案","exit":"核验电梯","valve":"排除过热"}.get(key,data.title)
+	else: data.title={"campaign_manifest":"抽出夹页","campaign_service":"呼叫接应","campaign_neighbor":"接通邻居","archive":"封存档案","exit":"核验电梯","valve":"排除过热"}.get(key,data.title)
 	data.tip=""
 	data.show_progress=false
 	if data.status=="active": data.status_text="按住不放"

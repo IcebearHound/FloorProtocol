@@ -6,6 +6,7 @@ var scene: Node3D
 var save_clock=0.0
 var live_departures={}
 const SlidingDoor=preload("res://scripts/sliding_door.gd")
+const Print=preload("res://scripts/campaign/transfer_print.gd")
 const TARGETS={"supply_campaign":{"pos":Vector3(21,1.05,6),"title":"B-07 保管箱 · 按住 E 取回原物"},"campaign_manifest":{"pos":Vector3(-17,1.25,-6),"title":"转运原始名单 · 按住 E 核对"},"campaign_service":{"pos":Vector3(9,1.3,-58.4),"title":"备用维护出口 · 按住 E 联络接应"},"campaign_neighbor":{"pos":Vector3(12,1.25,17),"title":"同车邻居 · 按住 E 联系支援"}}
 
 func setup():
@@ -17,6 +18,7 @@ func setup():
 	for key in TARGETS:
 		var area=scene.get_node(key)
 		game.world.targets[key]={"area":area,"position":area.global_position,"title":TARGETS[key].title}
+	game.world.targets.campaign_manifest["reach"]=2.15
 	if game.authority:
 		for p in game.players.values(): chapter.vitals.bind(p,chapter.member_tokens.get(p.peer_id,""))
 		game.state["campaign_mode"]=true
@@ -45,16 +47,16 @@ func hold(p,key: String,delta: float) -> bool:
 		return true
 	if not TARGETS.has(key) or not game._near(p,key,4.6): p.hold_progress=0; return true
 	p.hold_progress+=delta
-	if p.hold_progress<3: return true
+	if p.hold_progress<(Print.EXPOSURE if key=="campaign_manifest" else 3.): return true
 	p.hold_progress=0
 	if key=="campaign_manifest":
 		if not game.state.get("campaign_manifest",false):
 			game.state.campaign_manifest=true
 			var finding="转运名单核对完毕，%s 条证据已归档。"%chapter.public.evidence.size()
-			if chapter.public.evidence.has("morning_bowl"): finding="档案照片：端走第十三份早餐的人穿着你的衣服。碗底有一个圈。"
-			elif chapter.public.evidence.has("morning_stub"): finding="转运名单上钉着另一半餐票。领餐人那一栏，填的是你的床号。"
+			if chapter.public.evidence.has("morning_bowl"): finding="我画的圈。连衣服也和我一样。"
+			elif chapter.public.evidence.has("morning_stub"): finding="另一半餐票……连我的床号都填上了。"
 			game.broadcast_sound("record",TARGETS.campaign_manifest.pos)
-			game.broadcast(finding,7)
+			game.broadcast(finding,3.8)
 	elif key=="campaign_neighbor":
 		if game.state.get("campaign_help",false): game.notify_player(p.peer_id,"邻居已经完成这次支援，物资留在 B-07。",4); return true
 		if chapter.public.saved_neighbors.is_empty(): game.notify_player(p.peer_id,"这里没有你曾接纳的熟人。备用出口的资料仍可从档案室取得。",5); return true

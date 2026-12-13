@@ -34,7 +34,11 @@ static func aim(h,key: String):
 			stamp(h,"取出中",GOLD)
 		else: Prompt.aim(h.canvas,"E",pending.get("title","存取物资"))
 		return
-	if key=="campaign_manifest" and s.get("campaign_manifest",false): stamp(h,"名单已核对",MINT,684.); return
+	if key=="campaign_manifest" and s.get("campaign_manifest",false):
+		if g._near(g.local_player,key):
+			if g.local_player.hold_key!=key: Prompt.aim(h.canvas,"E","按住再看")
+		else: stamp(h,"名单已核对",MINT,684.)
+		return
 	if key=="campaign_neighbor":
 		if s.get("campaign_help",false): stamp(h,"已接通"); return
 		if s.get("campaign_neighbors",[]).is_empty(): stamp(h,"无人接听",DIM); return

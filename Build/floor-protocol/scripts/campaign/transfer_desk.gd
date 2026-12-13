@@ -3,7 +3,7 @@ extends Node3D
 ## appears only after the authoritative comparison, including on reconnect.
 var game
 var carbon: Node3D
-var slip: Node3D
+var photo
 var lamp: MeshInstance3D
 var handset: MeshInstance3D
 var light: OmniLight3D
@@ -27,11 +27,8 @@ func build(g,scene: Node3D):
 	carbon=Node3D.new(); folder.add_child(carbon)
 	w.box(Vector3(0,.059,0),Vector3(.32,.009,.39),w.mat("536c71",0,.8,.14),false,carbon)
 	for i in 9: w.box(Vector3(0,.065,-.128+i*.032),Vector3(.271,.002,.003),paper,false,carbon)
-	slip=Node3D.new(); folder.add_child(slip)
-	slip.position=Vector3(.28,.075,.06); slip.rotation.y=-.24
-	w.box(Vector3.ZERO,Vector3(.23,.004,.14),paper,false,slip)
-	w.box(Vector3(-.072,.005,0),Vector3(.06,.004,.14),m.red,false,slip)
-	mark(slip,"13",Vector3(.03,.01,0),-.5*PI,.0021,Color("842925"))
+	photo=preload("res://scripts/campaign/transfer_print.gd").new()
+	add_child(photo); photo.install(game,folder)
 	var lamp_at=Vector3(-17.63,.84,-6.28)
 	w.box(lamp_at,Vector3(.25,.04,.22),m.black,false,self)
 	w.tube(lamp_at,lamp_at+Vector3(0,.58,0),.018,m.brass,self)
@@ -61,17 +58,17 @@ func mark(parent: Node3D,word: String,at: Vector3,angle: float,scale_px: float,i
 	tag.position=at; tag.rotation.x=angle; tag.text=word; tag.font=game.world.font
 	tag.pixel_size=scale_px; tag.font_size=32; tag.outline_size=0; tag.modulate=ink
 
-func _process(_delta):
+func _process(delta):
 	if not is_visible_in_tree(): return
 	var s=game.state
 	var done=s.get("campaign_manifest",false)
 	var progress=1. if done else 0.
 	var call=0.
 	for p in game.players.values():
-		if p.hold_key=="campaign_manifest": progress=maxf(progress,p.hold_progress/3.)
+		if p.hold_key=="campaign_manifest": progress=maxf(progress,p.hold_progress/photo.EXPOSURE)
 		if p.hold_key=="campaign_service": call=maxf(call,p.hold_progress/3.)
 	carbon.position.x=.204-.52*smoothstep(0.,1.,progress)
 	carbon.rotation.y=-.14*progress
-	slip.visible=done and game.campaign.public.get("evidence",{}).has("morning_stub")
+	photo.inspect_print(game,done,delta)
 	lamp.material_override=game.world.mats.emit if done and s.get("power_done",false) and s.get("wing_relays",{}).get("relay_pump",false) else game.world.mats.red_emit
 	handset.position.z=-58.45+.17*call
