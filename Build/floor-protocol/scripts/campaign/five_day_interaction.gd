@@ -12,7 +12,7 @@ const OBSERVE={
 	# in the physical guard. Only reconfirm the line of sight on this tick.
 	"D5-03/plate":.1,"D5-03/mark":.1,
 	"D5-05/inspect":1.5,"E-01/steps":.08,
-	"E-02/train":1.5
+	"E-02/train":.08
 }
 const OUTCOMES=["D1-01/close","D1-02/escape","D1-03/isolate","D1-05/refuse","D1-05/map","D1-05/store",
 	"D2-01/escape","D2-04/escape","D3-01/close","D3-02/lane",
@@ -150,6 +150,7 @@ func tick(delta: float):
 			if seconds>0:
 				var visible=w.visitors.peek.observing(int(id),name) if name in ["D1-01/slip","D2-01/label","D2-01/real_label"] else looking(c.game.players[id],target)
 				if name=="D2-03/empty": visible=w.fuel.observing_empty(int(id))
+				if name=="E-02/train": visible=visible or w.evacuation.observation.observing(int(id),"plate")
 				if not visible: observed.erase(source); continue
 				observed[source]=float(observed.get(source,0))+dt
 				if observed[source]<seconds: continue

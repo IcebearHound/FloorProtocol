@@ -2090,6 +2090,9 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="E-02" and is_instance_valid(five_day.evacuation.transfer):
+			var next=five_day.evacuation.transfer.next_step()
+			if not next.is_empty(): return next
 		if public.five_day.event=="E-01" and is_instance_valid(five_day.evacuation.lane):
 			var step=five_day.evacuation.lane.next_step()
 			if not step.is_empty(): return step.title
@@ -2211,7 +2214,8 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		else: prompt.text="正在离开柜子…" if phase in ["exit_open","exit"] else "正在进入柜子…"
 	if game.local_player.traversing and not panel.visible:
 		var transfer=public.get("five_day",{}).get("world",{}).get("evacuation",{})
-		if public.stage=="home" and transfer.get("boarded",false) and not transfer.get("arrived",false): prompt.text="列车转运 → SAFE-07"+("\n等待队友重新连接" if not transfer.get("waiting",[]).is_empty() else "")
+		if public.stage=="home" and transfer.get("boarded",false) and not transfer.get("arrived",false):
+			prompt.text="等待队友重新连接" if not transfer.get("waiting",[]).is_empty() else ""
 		else: prompt.text=five_day.underground.lift.hint() if five_day.underground.lift.riders.has(game.local_player.peer_id) else "梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
 	if not panel.visible and actions.talking.is_empty() and not game.local_player.hidden and not game.local_player.downed and game.local_player.inventory.equipped=="powerbank" and game.local_player.inventory.amount("powerbank",game.local_player)>0:
 		prompt.text="手机充电中 · %s%% · 切换物品可收起"%roundi(phone_power.level()) if phone_power.state().get("source","")=="bank" else "手持充电宝 · [ E ] 连接手机充电 · 切换快捷物品可收起"

@@ -17,11 +17,15 @@ func setup(evac):
 		rigs[key]={"model":rig,"goal":Vector3(-1,-8,z)}
 func request(id: int,action: String):
 	if action=="stop": sessions.erase(id); return
-	if e.c.model.data.five_day.event!="E-01" or action!="pulse" or e.w.request_context(id,"hatch_observation").is_empty(): return
-	sessions[id]={"token":e.c.member_tokens.get(id,""),"at":float(e.c.model.data.total_time)}
-func observing(id: int) -> bool:
+	var event=e.c.model.data.five_day.event
+	if not (event=="E-01" and action=="pulse" or event=="E-02" and action=="plate"): return
+	if e.w.request_context(id,"train_door" if action=="plate" else "hatch_observation").is_empty(): return
+	sessions[id]={"token":e.c.member_tokens.get(id,""),"at":float(e.c.model.data.total_time),"action":action}
+func observing(id: int,action: String="pulse") -> bool:
 	var row=sessions.get(id,{})
-	return row.get("token","")==e.c.member_tokens.get(id,"!") and float(e.c.model.data.total_time)-float(row.get("at",-10))<.65 and not e.w.request_context(id,"hatch_observation").is_empty() and e.w.underground.state().get("metro_power",false)
+	if row.get("action","")!=action or row.get("token","")!=e.c.member_tokens.get(id,"!") or float(e.c.model.data.total_time)-float(row.get("at",-10))>=.65: return false
+	if action=="plate": return not e.w.request_context(id,"train_door").is_empty()
+	return not e.w.request_context(id,"hatch_observation").is_empty() and e.w.underground.state().get("metro_power",false)
 func panel():
 	views=[]; channels={}
 	var row=HBoxContainer.new(); row.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_theme_constant_override("separation",12); e.c.panel_body.add_child(row)
@@ -67,7 +71,7 @@ func visuals():
 		elif f.done.has("observe"): status.text="通路净空。回到活地板开闸。" if f.world.evacuation.route.cargo.mode=="held" else "通路净空。带上工具箱再开闸。"
 		else: status.text="铁网后面有人吗？"
 func close():
-	if e==null or views.is_empty(): return
+	if e==null or (views.is_empty() and e.record_key!="five_evac_train"): return
 	e.c.request("five_evac_observe","stop","")
 	for viewport in views:
 		if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED

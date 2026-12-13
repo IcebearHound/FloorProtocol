@@ -7,6 +7,7 @@ const Library=preload("res://scripts/asset_library.gd")
 const Checks=preload("res://scripts/campaign/five_day_evacuation_checks.gd")
 const Departure=preload("res://scripts/campaign/five_day_train_departure.gd")
 var lane
+var transfer
 var route=preload("res://scripts/campaign/five_day_evacuation_route.gd").new()
 var observation=preload("res://scripts/campaign/five_day_evacuation_observation.gd").new()
 var receiver=preload("res://scripts/campaign/five_day_station_receiver.gd").new()
@@ -84,10 +85,8 @@ func setup(world):
 		if b.size.length()>0: model.scale=Vector3.ONE*(row[2]/maxf(b.size.y,.01)); model.position=row[1]-Vector3(b.get_center().x,b.position.y,b.get_center().z)*model.scale
 	label("terminal_screen","",receiver+Vector3(1.2,1.062,-.122))
 	signs.terminal_screen.billboard=BaseMaterial3D.BILLBOARD_DISABLED
-	signs.terminal_screen.outline_size=0; signs.terminal_screen.pixel_size=.00146
+	signs.terminal_screen.outline_size=0; signs.terminal_screen.pixel_size=.00159
 	signs.terminal_screen.modulate=Color("a9ecbb")
-	var line=MeshInstance3D.new(); props.add_child(line); var strip=PlaneMesh.new(); strip.size=Vector2(4.5,.08); line.mesh=strip; line.position=receiver+Vector3(0,.03,2.1)
-	var yellow=StandardMaterial3D.new(); yellow.albedo_color=Color("c1a53e"); strip.material=yellow
 	for i in 2:
 		var actor=load("res://scripts/staff_avatar.gd").new(); props.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=receiver+Vector3(-.39+i*.78,0,-.51); staff.append(actor)
 	self.receiver.setup(self)
@@ -104,6 +103,8 @@ func setup(world):
 	route.setup(self)
 	lane=preload("res://scripts/campaign/maintenance_lane.gd").new()
 	lane.build(self,steps,junction)
+	transfer=preload("res://scripts/campaign/transfer_station.gd").new()
+	transfer.build(self,receiver)
 	observation.setup(self)
 func build_checkpoint(origin: Vector3):
 	# The two desk lamps wash the staff and the actual phone and terminal.
@@ -169,7 +170,17 @@ func build_train():
 		var boarding=bounds.intersects(cut)
 		var bodies=copy.find_children("*","PhysicsBody3D",true,false)
 		for body in bodies: body.collision_layer=0 if boarding else 1
-		train_doors.append({"node":copy,"closed":copy.position,"boarding":boarding,"side":-1.0 if bounds.get_center().x<c.ORIGIN.x+entry.x else 1.0,"bodies":bodies})
+		train_doors.append({"node":copy,"closed":copy.position,"boarding":boarding,"side":0.,"bodies":bodies})
+	# The original entry is the centre of one leaf, not their seam. Fit
+	# the paired leaves around the actual walking gap before they slide.
+	var pair=train_doors.filter(func(leaf): return leaf.boarding)
+	pair.sort_custom(func(a,b): return (a.node.global_transform*a.node.mesh.get_aabb()).get_center().x<(b.node.global_transform*b.node.mesh.get_aabb()).get_center().x)
+	for i in pair.size():
+		var leaf=pair[i]
+		var bounds: AABB=leaf.node.global_transform*leaf.node.mesh.get_aabb()
+		leaf.side=-1. if i==0 else 1.
+		leaf.node.global_position.x+=c.ORIGIN.x+entry.x+leaf.side*bounds.size.x*.5-bounds.get_center().x
+		leaf.closed=leaf.node.position
 	# Bridge only the measured rail gap at the open doorway. The existing
 	# platform and carriage floor have different heights; players must have
 	# continuous physical support instead of falling onto the track below.
@@ -190,7 +201,6 @@ func build_train():
 	label("five_evac_inside","接应员在车内清点人数",manifest_at+Vector3.UP*.4)
 	signs.five_evac_inside.reparent(train_frame,true)
 	for key in ["five_evac_inside","five_evac_train"]: c.targets[key].reparent(train_frame,true); c.targets[key].set_meta("approach",train_frame.to_local(c.ORIGIN+(Vector3(entry.x,entry.y,interior.get_center().z) if key=="five_evac_inside" else entry+Vector3(0,-.04,.65))))
-	label("five_evac_train","",entry+Vector3(0,2.6,.10))
 	bar=StaticBody3D.new(); train_frame.add_child(bar); bar.position=entry+Vector3(0,1.2,0); bar.collision_layer=1
 	var shape=CollisionShape3D.new(); bar.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(1.36,2.4,.12)
 	pa_speaker=Node3D.new(); pa_speaker.name="CarriagePASpeaker"; train_frame.add_child(pa_speaker)
@@ -263,10 +273,10 @@ func request(id: int,action: String):
 func input(event: InputEvent) -> bool:
 	if not active(c.public) or not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if lane.input(code) or route.input(event): return true
+	if transfer.input(code) or lane.input(code) or route.input(event): return true
 	if code==KEY_E and c.aim()=="pipe" and c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio"):
 		record_key="pipe"; c.open_panel("five_evac_record"); return true
-	if code==KEY_F and c.aim() in ["pipe","five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_train","five_evac_medic"]:
+	if code==KEY_F and c.aim()=="pipe":
 		record_key=c.aim(); c.open_panel("five_evac_record"); return true
 	if code==KEY_F and c.aim()=="five_evac_view": record_key="five_evac_view"; c.open_panel("five_evac_record"); return true
 	if code==KEY_E and c.aim()=="five_hatch" and c.public.five_day.event=="E-01" and c.public.five_day.done.has("open"):
@@ -342,15 +352,6 @@ func clear_landing(at: Vector3) -> bool:
 			for i in hit.get_collision_count():
 				if hit.get_normal(i).y<.65: return false
 	return true
-func record_hint(key: String) -> String:
-	if not active(c.public) or c.public.five_day.event!="E-02": return ""
-	if key not in ["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_train","five_evac_medic"]: return ""
-	var s=c.public.five_day.get("world",{}).get("evacuation",{})
-	if s.get("sources",{}).is_empty(): return ""
-	var target=c.targets.get(key)
-	if not is_instance_valid(target): return ""
-	return "[ F ] 复查 · "+str(target.get_meta("title","现场记录"))
-
 func panel(key: String) -> bool:
 	if not active(c.public) or key!="five_evac_record": return false
 	key=record_key
@@ -437,18 +438,21 @@ func tick(delta: float):
 	for key in ["municipal","metro"]: w.underground.state().gates[key]=move_toward(float(w.underground.state().gates[key]),float(s.get(key+"_goal",0)),dt*.35)
 	# Gate controls remain independent. Inspecting one cannot close the other.
 	for id in c.game.players:
-		var p=c.game.players[id]; var token=c.member_tokens.get(id,""); var eye=p.global_position+Vector3.UP*1.5
+		var p=c.game.players[id]; var token=c.member_tokens.get(id,"")
 		if token.is_empty(): continue
 		if not s.observations.has(token): s.observations[token]={}
 		var row=s.observations[token]
-		if f.event=="E-01" and is_instance_valid(lane): lane.scan(p,token,row,f,s,dt)
-		for name in ["clear","train"]:
-			var key="five_evac_view" if name=="clear" else "five_evac_train"
-			var target=c.targets.get(key)
-			var forward=Vector3(-sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.pitch))
-			var looking=is_instance_valid(target) and not p.downed and not p.hidden and not p.traversing and c.Reach.accessible(p,target) and forward.dot((target.global_position-eye).normalized())>.90
-			if name=="clear": looking=observation.observing(id) and float(w.underground.state().gates.municipal)<.01 and float(w.underground.state().gates.metro)<.01
-			if looking: row[name]=minf(3,float(row.get(name,0))+dt)
+		if f.event=="E-01":
+			if is_instance_valid(lane): lane.scan(p,token,row,f,s,dt)
+			if observation.observing(id) and float(w.underground.state().gates.municipal)<.01 and float(w.underground.state().gates.metro)<.01:
+				row["clear"]=minf(3.,float(row.get("clear",0))+dt)
+		elif f.event=="E-02" and f.done.has("terminal") and not f.done.has("train"):
+			# F keeps the player's gaze fixed on the very same carriage plate.
+			# A stale close-up or an open bag cannot stand in for this ray.
+			var target=c.targets.five_evac_train
+			var focused=w.interaction.looking(p,target) or observation.observing(id,"plate")
+			var looking=focused and preload("res://scripts/campaign/physical_items.gd").aimed(p,target,4.6)
+			row.train=minf(3.,float(row.get("train",0))+dt) if looking else 0.
 	if f.event=="E-02" and s.boarded and not s.arrived:
 		ride.prepare()
 		var present={}
@@ -489,7 +493,7 @@ func visuals(delta: float=0):
 	props.visible=visible
 	if is_instance_valid(platform_link): platform_link.enabled=visible
 	route.visuals()
-	if visible: lane.sync(c.public.five_day,s)
+	if visible and is_instance_valid(lane): lane.sync(c.public.five_day,s)
 	observation.visuals()
 	receiver.visuals()
 	threshold.visible=visible
@@ -535,24 +539,26 @@ func visuals(delta: float=0):
 	if visible and s.get("boarded",false) and float(s.get("ride_seconds",0))>=Departure.CLOSE_SECONDS and not sound_departed:
 		sound_departed=true; c.game.sound.spatial("metro_depart",train_frame.to_global(entry),-20)
 	if visible:
-		signs.five_evac_inside.text="SAFE-07 · 转运中\n已完成全员点名，请坐稳" if s.get("boarded",false) else "工具箱随队带进车厢\n全员登车后清点人数"
+		signs.five_evac_inside.visible=not s.get("boarded",false) and opening>0
+		signs.five_evac_inside.text="带好工具箱，上车"
 		c.targets.five_evac_inside.set_meta("title","列车转运 · SAFE-07" if s.get("boarded",false) else "车内点名 / 全员登车")
 	if visible and not s.get("sources",{}).is_empty():
 		var train=s.sources.terminal
 		signs.terminal_screen.text=str(train.car)+"\n"+str(train.destination)+"   /   "+str(train.carriage)
-	for key in ["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_train","five_evac_medic"]:
+	for key in ["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic"]:
 		# Passenger/card staging has no modal interaction and retains the same
 		# physical seat while the roster waits for a disconnected original identity.
 		if not signs.has(key): continue
 		var r=s.get("sources",{})
 		if r.is_empty(): continue
-		signs[key].text={"five_evac_receiver":str(r.staff.time)+"  接应\n"+str(r.staff.credential),"five_evac_phone":"社区电话\n回拨","five_evac_terminal":"列车查询\n"+r.terminal.destination,"five_evac_train":"车号 "+r.plate.car+"\n"+r.plate.carriage+" 车厢 → "+r.plate.destination+"\n"+("转运中，请坐稳" if s.get("boarded",false) else "核验与医务交接后开放"),"five_evac_medic":"医务交接\n全员点名"}[key]
+		signs[key].text={"five_evac_receiver":str(r.staff.time)+"  接应\n"+str(r.staff.credential),"five_evac_phone":"社区电话\n回拨","five_evac_terminal":"列车查询\n"+r.terminal.destination,"five_evac_medic":"医务交接\n全员点名"}[key]
+	if visible and is_instance_valid(transfer): transfer.sync(c.public.five_day,s)
 	ride.visuals()
 func restore():
 	visuals_initialized=false; visuals_active=false
 	route.clear_hands()
 	if is_instance_valid(lane) and is_instance_valid(lane.gate_mark): lane.gate_mark.show()
-	lane=null
+	lane=null; transfer=null
 	receiver.restore()
 	ride.restore()
 	release_passengers()

@@ -30,8 +30,8 @@ func setup(owner):
 	lamp=prop("survival/Flashlight",.115,"ChestLamp")
 	lamp.get_child(0).rotation.y=PI
 	light=SpotLight3D.new(); lamp.add_child(light); light.name="ReceptionChestBeam"; light.rotation.y=PI; light.rotation.x=.12
-	light.light_color=Color("fff0ce"); light.light_energy=2.2; light.spot_range=6; light.spot_angle=60; light.shadow_enabled=true
-	card_light=OmniLight3D.new(); lamp.add_child(card_light); card_light.light_color=light.light_color; card_light.light_energy=.65; card_light.omni_range=1.25
+	light.light_color=Color("fff0ce"); light.light_energy=.77; light.spot_range=6; light.spot_angle=60; light.shadow_enabled=true
+	card_light=OmniLight3D.new(); lamp.add_child(card_light); card_light.light_color=light.light_color; card_light.light_energy=.092; card_light.omni_range=1.25
 	if is_instance_valid(actor.skeleton):
 		for index in actor.skeleton.get_bone_count():
 			var tag=Motion.tag(actor.skeleton.get_bone_name(index))

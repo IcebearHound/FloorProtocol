@@ -316,6 +316,7 @@ static func input(c,event: InputEvent) -> bool:
 	if path=="D3-02/trolley" and not c.public.five_day.world.get("clinic",{}).get("crate_loaded",false): c.request("physical_clinic_load","",str(task.station)); return true
 	if not GRANTS.has(path) and not REQUIRED.has(path): return false
 	if path=="D5-07/record" and w.medical_care.wants_card(): return false
+	if path in ["E-02/route","E-02/medical"]: return false # First E draws the document; the station owns both gestures.
 	# The lower drawer first opens in the world. Its adapter only requests
 	# the grant once the moving paper is reachable, not on the opening E.
 	if task.id in ["entry_camera","side_camera"] or path=="D5-02/folder": return false

@@ -369,9 +369,10 @@ func panel(key: String) -> bool:
 	return true
 
 func hint(key: String) -> String:
-	var text=_interaction_hint(key)
-	var record_hint=evacuation.record_hint(key)
-	return text+("\n" if not text.is_empty() else "")+record_hint if not record_hint.is_empty() else text
+	if is_instance_valid(evacuation.transfer):
+		var tip=evacuation.transfer.hint(key)
+		if not tip.is_empty(): return tip
+	return _interaction_hint(key)
 
 # Only the kitchen wall socket has this custody-aware preflight.
 # Read the same synced custody on host and client; host rules still own E.
@@ -940,6 +941,12 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		c.remember_members(); c.model._checkpoint()
 	commit()
 	if event=="D5-06" and task=="bar": c.equip_owned_item(actor,"hatch_bar")
+	# On departure, restore the carrier's case after showing the two
+	# documents or consulting the station map. Never claim a grounded case.
+	if event=="E-02" and task in ["train","medical"] and evacuation.Checks.boarding_cleared(c.model.data.five_day):
+		var p=c.game.players.get(actor)
+		if is_instance_valid(p) and p.inventory.equipped in ["none","phone","blueprint","plate_rubbing","medical_record"] and evacuation.route.carrying(c.model.data,actor):
+			c.equip_owned_item(actor,"evac_toolbox")
 
 func world_guard(event: String,task: String,who: Dictionary) -> String:
 	var f=c.model.data.five_day; var world=f.world

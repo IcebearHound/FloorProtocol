@@ -1,55 +1,82 @@
 extends "res://scripts/campaign/field_face.gd"
-## Each device shows only its own source. Reading the terminal never
-## substitutes for reaching the carriage or checking the crew's registry.
-const VERBS={"batch":"核对批次","route":"对照拓印","answer":"回拨核验","terminal":"查车次","train":"核对车身","medical":"交伤情卡"}
+## An optical insert into the same world. The camera follows the door;
+## no duplicate document rows or echo of the player's choice.
 var reader
 var station: String
+var camera: Camera3D
+var answer_button
+var register_button
+var line_label: Label
+var connected=false
+var clock=0.
 
 func open(owner,source: String):
-	station=source; reader=owner
-	mount(owner.c,280)
-	var f=c.public.five_day
-	var index=KEY_1
-	for task in owner.w.tasks_for(station):
-		if task.mode!="interact" or owner.w.interaction.automatic(str(f.event),task): continue
-		action(index,VERBS.get(task.id,task.title),operate.bind("five_act",f.event+"/"+task.id,task.station),task.title)
-		index+=1
-	if station=="five_evac_phone": action(index,"补登记",operate.bind("five_evac_register","",""),"通过原社区号码补核我的队伍登记")
+	station=source; reader=owner.transfer
+	mount(owner.c,408)
+	var frame=SubViewportContainer.new()
+	add_child(frame); frame.stretch=true; frame.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	frame.mouse_filter=MOUSE_FILTER_IGNORE
+	var feed=SubViewport.new()
+	feed.size=Vector2i(806,408); frame.add_child(feed)
+	feed.world_3d=c.game.get_world_3d(); feed.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+	camera=Camera3D.new(); feed.add_child(camera)
+	camera.near=.031; camera.far=30.
+	camera.current=true
+	frame_camera()
+	var task=owner.w.interaction.primary(station)
+	if station=="five_evac_phone":
+		reader.line.play()
+		line_label=c.label("正在回拨社区…",23)
+		line_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+		line_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		line_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var strip=ColorRect.new(); add_child(strip)
+		strip.color=Color("031411df")
+		strip.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); strip.offset_top=-74
+		strip.add_child(line_label); line_label.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		if not task.is_empty():
+			answer_button=action(KEY_E,"核对口令",submit.bind(task))
+			answer_button.disabled=true
+			c.field_panel.keys[KEY_1]=answer_button
+		var callback=c.public.five_day.world.evacuation.sources.callback
+		var token=owner.identity(c.public,c.game.local_player.peer_id)
+		if not callback.registry.has(token):
+			register_button=action(KEY_Q,"补登记",operate.bind("five_evac_register","",""))
+			register_button.disabled=true
+	elif not task.is_empty():
+		var b=action(KEY_E,reader.verb(task.id),submit.bind(task))
+		c.field_panel.keys[KEY_1]=b
+	set_process(station in ["five_evac_train","five_evac_phone"])
 
-func _draw():
-	var f=c.public.five_day
-	var r=f.world.get("evacuation",{}).get("sources",{})
-	if r.is_empty():
-		plate("等待信号","—")
-		return
-	match station:
-		"five_evac_receiver":
-			tag("接应员","ID     "+str(r.staff.credential))
-			entry(116,"岗位",str(r.staff.post))
-			entry(172,"当班",str(r.staff.time)+"　 /　 第 "+str(r.staff.batch)+" 批")
-			entry(228,"墙面段号",str(r.entrance.section),SEAL)
-		"five_evac_medic":
-			tag("伤情交接","07    /    MED")
-			entry(116,"部位",f.injury.get("part","前臂"))
-			entry(172,"包扎","已完成" if f.injury.get("treated",false) else "待确认")
-			entry(228,"清点","已交接" if f.done.has("medical") else "请全员站到灯下",SEAL)
-		"five_evac_phone":
-			plate("社区值守   /   原号码","TEL    07")
-			rule(38,83,size.x-76,Color("141d1b"),114)
-			word(59,125,"值守员",18,MINT)
-			word(58,170,"「"+str(r.callback.answer)+"」",25,PAPER,size.x-94)
-			word(40,241,"已登记　%d 人"%r.callback.registry.size(),20,PAPER)
-			word(0,241,"可重复回拨",18,Ink.MUTED,size.x-40,HORIZONTAL_ALIGNMENT_RIGHT)
-		"five_evac_terminal","five_evac_train":
-			var terminal=station=="five_evac_terminal"
-			var row=r.terminal if terminal else r.plate
-			var tint=AMBER if terminal else PAPER
-			plate("当前停靠" if terminal else "车身铭牌","HY    /    "+str(row.carriage))
-			rule(38,84,size.x-76,Color("0d1716") if terminal else PAPER,110)
-			var ink=tint if terminal else PEN
-			word(61,125,str(row.car),26,ink,-1,HORIZONTAL_ALIGNMENT_LEFT,Ink.INDEX)
-			word(58,169,"开往  "+str(row.destination),26,ink)
-			word(0,160,str(row.carriage),55,ink,size.x-126,HORIZONTAL_ALIGNMENT_RIGHT,Ink.INDEX)
-			word(0,158,"车厢",21,ink,size.x-65,HORIZONTAL_ALIGNMENT_RIGHT)
-			var boarding=reader.Checks.boarding_cleared(f)
-			word(40,240,"到车门旁核对车身铭牌" if terminal else "可以登车" if boarding else "全员核验、交接伤情后开门",19,PAPER)
+func frame_camera():
+	if not reader.shots.has(station): return
+	var pose=reader.shots[station]
+	var root=reader.train_tag if station=="five_evac_train" else reader
+	camera.global_position=root.to_global(pose[0])
+	camera.look_at(root.to_global(pose[1]))
+	camera.fov=pose[2]
+
+func submit(task: Dictionary):
+	c.close_panel()
+	if not is_instance_valid(reader) or not reader.on_site(): return
+	if reader.e.w.interaction.primary(station).get("id","")==task.id: reader.use(task)
+
+func _process(delta: float):
+	if not is_instance_valid(reader) or not is_visible_in_tree(): return
+	if station=="five_evac_train":
+		frame_camera()
+		if not c.paused and clock<=0.:
+			c.request("five_evac_observe","plate",""); clock=.22
+		clock-=delta
+	elif station=="five_evac_phone" and not connected and not c.paused:
+		clock+=delta
+		if clock<.89: return
+		connected=true
+		reader.line.stop()
+		var reply=c.public.five_day.world.evacuation.sources.callback
+		line_label.text="社区值守    「%s」      登记 %d 人"%[reply.answer,reply.registry.size()]
+		if is_instance_valid(register_button): register_button.disabled=false
+		if is_instance_valid(answer_button): answer_button.disabled=false
+
+func _exit_tree():
+	if station=="five_evac_phone" and is_instance_valid(reader): reader.line.stop()

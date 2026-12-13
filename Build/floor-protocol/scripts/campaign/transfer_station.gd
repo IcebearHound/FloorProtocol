@@ -1,0 +1,276 @@
+extends "res://scripts/campaign/field_hardware.gd"
+## The yellow line, on-duty staff, desk equipment and moving door have
+## separate physical sources. F frames a close-up; E works in the room.
+const Items=preload("res://scripts/campaign/physical_items.gd")
+const KEYS=["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic","five_evac_train"]
+const SHOW={"route":"取出检修图","medical":"拿出伤情卡"}
+const ACT={"batch":"核对当班证件","route":"出示检修图","answer":"回拨社区","terminal":"查车次","medical":"递交伤情卡"}
+const LENS=["看证件","拿起听筒","看屏幕","看交接灯","看车号"]
+var _owner: WeakRef
+var e:
+	get: return _owner.get_ref()
+var desk: Vector3
+var lamps={}
+var shots={}
+var badge: Label3D
+var section: Label3D
+var turnout: Label3D
+var medic: Label3D
+var carriage: Label3D
+var destination: Label3D
+var code: Label3D
+var train_tag: Node3D
+var route_marks=[]
+var arrow: StandardMaterial3D
+var line: AudioStreamPlayer3D
+var train_arrow: Label3D
+
+func build(owner,origin: Vector3):
+	_owner=weakref(owner)
+	e.props.add_child(self)
+	desk=origin
+	if not e.Space.active(e.c): approach_lights()
+	build_counter()
+	build_plate()
+
+func direction(at: Vector3,yaw: float,toward: String):
+	var sign=mount(self,at,yaw)
+	plate(sign,Vector3.ZERO,Vector3(2.12,.62,.061),INK)
+	plate(sign,Vector3(0,0,.032),Vector3(2.04,.56,.012),TEAL)
+	plate(sign,Vector3(-.717,0,.04),Vector3(.513,.56,.01),GOLD)
+	print_on(sign,Vector3(-.717,0,.053),"07",.34,INK)
+	print_on(sign,Vector3(.295,0,.051),toward,.218)
+	lit(plate(sign,Vector3(0,.322,.064),Vector3(1.83,.021,.091),PAPER),PAPER)
+	light(sign,Vector3(0,.368,.487),Color("76e8cb"),.52,3.2)
+
+func approach_lights():
+	# Wall positions measured in the original maintenance tunnel and at
+	# the foot of the public stair. No barricades or waypoint colliders.
+	direction(Vector3(-31.26,-7.63,-55.53),PI*.5,"接应站   →")
+	direction(Vector3(-30,-7.63,-75.17),0.,"上楼   →")
+	direction(Vector3(-3.66,-3.54,-73.7),-PI*.5,"站台   ↓")
+	direction(Vector3(11.19,-8.42,-71.40),PI,"黄线   ←")
+	for side in [-1,1]:
+		plate(self,Vector3(-3.66,-2.31,-73.7+side*.91),Vector3(.044,1.86,.044),CAST)
+		plate(self,Vector3(11.19+side*.91,-7.13,-71.40),Vector3(.044,2.28,.044),CAST)
+	for spec in [[Vector3(-24,-9.3055,-54.16),PI,11.],[Vector3(-31.267,-9.3055,-64.86),PI*.5,16.6]]:
+		var root=mount(self,spec[0],spec[1])
+		var length=spec[2]
+		plate(root,Vector3(0,.75,0),Vector3(length,.145,.018),TEAL)
+		plate(root,Vector3(0,.69,.011),Vector3(length,.014,.007),GOLD)
+		for y in [2.33,2.43]:
+			plate(root,Vector3(0,y,.049),Vector3(length,.041,.052),CAST)
+		for i in 5:
+			var x=length*(.4-.2*i)
+			plate(root,Vector3(x,2.38,.08),Vector3(.052,.216,.035),TRIM)
+			var rim=mount(root,Vector3(x,.75,.018))
+			for side in [-1,1]:
+				plate(rim,Vector3(0,.026*side,0),Vector3(.036,.082,.012),PAPER).rotation.z=-side*.82
+			var floor_tag=mount(root,Vector3(x,.195,.048))
+			plate(floor_tag,Vector3.ZERO,Vector3(.416,.127,.06),INK)
+			route_marks.append(lit(plate(floor_tag,Vector3(0,0,.032),Vector3(.37,.075,.023),PAINT),GOLD))
+			if i%2==0:
+				light(floor_tag,Vector3(0,.038,.31),Color("ffad53"),.29,1.91)
+	for at in [Vector3(-29.99,-6.64,-57.25),Vector3(-29.99,-6.64,-70.75)]:
+		var lintel=mount(self,at)
+		for side in [-1,1]:
+			plate(lintel,Vector3(1.348*side,-1.15,0),Vector3(.064,2.97,.27),CAST)
+			for i in 4:
+				plate(lintel,Vector3(1.344*side,-1.25+i*.15,.14),Vector3(.078,.09,.014),PAINT)
+		plate(lintel,Vector3.ZERO,Vector3(2.7,.22,.32),CAST)
+		lit(plate(lintel,Vector3(0,-.111,.036),Vector3(1.2,.012,.119),PAPER),GREEN)
+		light(lintel,Vector3(0,-.27,.08),Color("9bd8cb"),.49,3.59)
+	light(self,Vector3(10.97,-7.86,-72.52),Color("fed191"),.54,3.4)
+
+func build_counter():
+	var root=mount(self,desk)
+	for i in 4:
+		var pad=mount(root,Vector3([-1.44,-.45,.45,1.44][i],2.067,-.213))
+		var task=["answer","batch","medical","terminal"][i]
+		lamps[task]=lit(plate(pad,Vector3.ZERO,Vector3(.42,.024,.014),PAINT),GOLD)
+	var stand=mount(root,Vector3(-.76,0,.018))
+	plate(stand,Vector3(0,1.,0),Vector3(.023,.42,.027),TRIM)
+	plate(stand,Vector3(0,1.265,0),Vector3(.425,.467,.039),INK)
+	plate(stand,Vector3(0,1.265,.021),Vector3(.39,.43,.011),TEAL)
+	print_on(stand,Vector3(0,1.43,.03),"槐 荫 站 · 接 应",.038)
+	badge=print_on(stand,Vector3(0,1.352,.03),"",.063)
+	turnout=print_on(stand,Vector3(0,1.278,.03),"",.04)
+	plate(stand,Vector3(0,1.151,.028),Vector3(.38,.133,.006),PAPER)
+	section=print_on(stand,Vector3(0,1.151,.032),"",.087,INK)
+	lamps.route=lit(plate(stand,Vector3(0,1.066,.028),Vector3(.3,.013,.012),PAINT),GOLD)
+	var stand_med=mount(root,Vector3(.748,0,.018))
+	plate(stand_med,Vector3(0,.93,0),Vector3(.028,.29,.026),TRIM)
+	plate(stand_med,Vector3(0,1.151,0),Vector3(.388,.365,.04),INK)
+	plate(stand_med,Vector3(0,1.151,.023),Vector3(.364,.343,.009),PAPER)
+	for extent in [Vector3(.108,.035,.007),Vector3(.035,.108,.007)]:
+		plate(stand_med,Vector3(0,1.251,.03),extent,WIRE)
+	medic=print_on(stand_med,Vector3(0,1.083,.03),"",.045,INK)
+	# The original desktop phone and CRT are in the same shot, without
+	# drawing a second copy of the transcript on top of them.
+	line=AudioStreamPlayer3D.new(); root.add_child(line)
+	line.position=Vector3(-1.18,1.,-.28); line.unit_size=2.; line.max_distance=7.
+	line.bus="SFX"; line.volume_db=-14.; line.stream=preload("res://assets/five-day/authored/well-call.wav")
+	var directory=mount(root,Vector3(-1.2,.827,-.035))
+	directory.rotation.x=-.52
+	plate(directory,Vector3.ZERO,Vector3(.349,.073,.013),INK)
+	print_on(directory,Vector3(0,0,.01),"社区值守  /  回拨",.034,GOLD)
+	light(root,Vector3(-1.33,1.14,.23),Color("ffd29e"),.055,1.16)
+	light(root,Vector3(1.2,1.02,.208),Color("87efcc"),.044,.91)
+	for side in [-1,1]:
+		var stop=mount(root,Vector3(side*2.12,0,2.21))
+		plate(stop,Vector3(0,.028,0),Vector3(.2,.05,.21),INK)
+		plate(stop,Vector3(0,.331,0),Vector3(.068,.61,.068),CAST)
+		lit(plate(stop,Vector3(0,.665,0),Vector3(.081,.126,.081),PAINT),GOLD)
+		light(stop,Vector3(0,.67,.2),Color("ffb960"),.11,1.53)
+	for i in 26:
+		lit(plate(root,Vector3(-2.+i*.16,.009,2.21),Vector3(.115,.004,.13),GOLD),GOLD).emission_energy_multiplier=.43
+	shots.five_evac_receiver=[desk+Vector3(-.484,1.442,1.23),desk+Vector3(-.478,1.382,-.046),39.]
+	shots.five_evac_medic=[desk+Vector3(.552,1.428,1.33),desk+Vector3(.469,1.329,-.087),40.]
+	shots.five_evac_phone=[desk+Vector3(-1.21,1.322,.277),desk+Vector3(-1.2,.818,-.165),40.]
+	shots.five_evac_terminal=[desk+Vector3(1.56,1.111,.723),desk+Vector3(1.2,1.053,-.12),25.]
+
+func build_plate():
+	var start=e.entry
+	# The outer skin of the left sliding door is the reference, not a
+	# billboard over the doorway. Follow that same leaf as the train opens.
+	for leaf in e.train_doors:
+		if not leaf.boarding or leaf.side>0: continue
+		var b: AABB=leaf.node.global_transform*leaf.node.mesh.get_aabb()
+		start=Vector3(b.get_center().x-e.c.ORIGIN.x,e.entry.y,b.end.z-e.c.ORIGIN.z+.023)
+		train_tag=mount(e.train_frame,start)
+		train_tag.reparent(leaf.node,true)
+		break
+	if not is_instance_valid(train_tag):
+		push_error("Transfer station: missing left boarding leaf")
+		return
+	plate(train_tag,Vector3(0,1.309,0),Vector3(.495,.266,.027),INK)
+	plate(train_tag,Vector3(0,1.309,.016),Vector3(.466,.236,.011),TEAL)
+	carriage=print_on(train_tag,Vector3(-.054,1.354,.024),"",.068)
+	destination=print_on(train_tag,Vector3(-.054,1.254,.024),"",.053)
+	plate(train_tag,Vector3(.171,1.309,.024),Vector3(.106,.23,.006),PAPER)
+	code=print_on(train_tag,Vector3(.171,1.308,.031),"",.083,INK)
+	arrow=lit(plate(train_tag,Vector3(0,1.17,.013),Vector3(.37,.016,.013),PAINT),GOLD)
+	light(train_tag,Vector3(.09,1.59,.228),Color("b6ded5"),.165,1.19)
+	var target=e.c.targets.five_evac_train
+	# The closed boarding barrier sits in front of the door mesh; let the
+	# label's hit volume extend to its face, retaining the metal behind it.
+	target.get_child(0).shape.size=Vector3(.62,.48,.269)
+	target.position=start+Vector3(0,1.309,.151)
+	shots.five_evac_train=[Vector3(0,1.345,.65),Vector3(0,1.31,0),31.]
+	var stop=mount(e.train_frame,e.entry+Vector3(0,2.37,.09))
+	plate(stop,Vector3.ZERO,Vector3(1.285,.24,.087),INK)
+	train_arrow=print_on(stop,Vector3(0,0,.048),"",.113,GOLD)
+	for side in [-1,1]:
+		var post=mount(e.train_frame,e.entry+Vector3(.735*side,0,.09))
+		plate(post,Vector3(0,1.11,-.066),Vector3(.055,2.22,.158),CAST)
+		lit(plate(post,Vector3(0,1.11,.014),Vector3(.022,2.19,.012),PAINT),GOLD)
+		light(post,Vector3(0,1.987,.454),Color("ffdfba"),.45,2.8)
+	var bay=e.interior.get_center()
+	for i in [-1,0,1]:
+		var at=Vector3(bay.x+i*4.32,e.entry.y+2.172,bay.z)
+		var body=mount(e.train_frame,at)
+		for side in [-1,1]:
+			plate(body,Vector3(side*.55,.19,0),Vector3(.047,.38,.044),CAST)
+		plate(body,Vector3.ZERO,Vector3(1.41,.047,.194),CAST)
+		lit(plate(body,Vector3(0,-.027,0),Vector3(1.34,.019,.131),PAPER),PAPER)
+		light(body,Vector3(0,-.198,0),Color("c4e3d7"),.78,3.92)
+
+func sync(f: Dictionary,s: Dictionary):
+	if s.get("sources",{}).is_empty(): return
+	var r=s.sources
+	var t=float(e.c.public.total_time)
+	for i in route_marks.size():
+		route_marks[i].emission_energy_multiplier=.31+.99*maxf(0.,1.-absf(fmod(t*3.,12.)-i-1.))
+	for key in lamps:
+		var active=f.event=="E-02" and not f.done.has(key)
+		lamps[key].emission=GOLD if active else GREEN
+		lamps[key].emission_energy_multiplier=1.35 if f.event=="E-02" else .1
+	badge.text=r.staff.credential
+	turnout.text="%s    /    第 %s 批"%[r.staff.time,r.staff.batch]
+	section.text=r.entrance.section
+	medic.text="已交接\n点名完毕" if f.done.has("medical") else "伤情交接\n请全员到场"
+	if not is_instance_valid(train_tag): return
+	carriage.text=r.plate.car
+	destination.text=r.plate.destination
+	code.text=r.plate.carriage
+	var boarded=s.get("boarded",false)
+	var go=e.Checks.boarding_cleared(f)
+	arrow.emission=GREEN if go else GOLD
+	train_arrow.modulate=GREEN if go else GOLD
+	train_arrow.text="已发车" if boarded else "请 登 车" if go else "核验中    /    "+str(r.plate.carriage)
+	var target=e.c.targets.five_evac_train
+	var at=train_tag.to_global(Vector3(0,1.309,.151))
+	if not target.global_position.is_equal_approx(at): target.global_position=at
+
+func on_site() -> bool:
+	var f=e.c.public.get("five_day",{})
+	return f.get("event","")=="E-02" and not f.world.get("evacuation",{}).get("boarded",false)
+
+func next_step() -> String:
+	var c=e.c
+	if not on_site() or not is_instance_valid(c.game.local_player): return ""
+	var at=c.game.local_player.global_position-c.ORIGIN
+	var f=c.public.five_day
+	if not f.done.has("batch") and not e.Space.active(c):
+		if at.z> -58.: return "沿黄灯直走，尽头右转"
+		if at.x< -20.: return "前方右转，上楼去站台" if at.z> -72. else "沿台阶上楼"
+		if at.x<8.: return "穿过站厅，下楼去站台"
+		if at.x<16.: return "找黄线后的接应员"
+	if f.done.has("medical") and not f.done.has("train"):
+		return "看左门上的车号" if at.x>e.entry.x-4 else "沿站台找亮着黄灯的车门"
+	if f.done.has("medical") and f.done.has("train"):
+		if f.world.evacuation.route.cargo.mode=="ground": return "带上工具箱，一起登车"
+		return "从亮灯的车门上车"
+	return ""
+
+func document(task: String) -> String:
+	return Items.REQUIRED.get("E-02/"+task,"") if task in SHOW else ""
+
+func verb(task: String) -> String:
+	var item=document(task)
+	if not item.is_empty() and e.c.game.local_player.inventory.equipped!=item: return SHOW[task]
+	return ACT.get(task,"")
+
+func hint(key: String) -> String:
+	if key not in KEYS or not on_site(): return ""
+	var c=e.c
+	var action=e.w.interaction.primary(key)
+	var tip="[ F ] "+LENS[KEYS.find(key)]
+	if key=="five_evac_train":
+		if c.public.five_day.done.has("train"): return tip
+		if not c.public.five_day.done.has("terminal"): return "先查站内终端"
+		var s=c.public.five_day.world.evacuation
+		var token=e.identity(c.public,c.game.local_player.peer_id)
+		var amount=clampi(int(float(s.observations.get(token,{}).get("train",0))*2.),0,6)
+		return "核对中  "+"▰".repeat(amount)+"▱".repeat(6-amount)+"   "+tip
+	if action.is_empty(): return tip
+	var id=str(action.id)
+	var item=document(id)
+	var p=c.game.local_player
+	if not item.is_empty():
+		if int(Items.owned(c.public,p.peer_id).get(item,0))==0: return "让带图纸的队友来" if id=="route" else "让带伤情卡的队友来"
+		if p.inventory.busy(p): return "正在取出…"
+	return "[ E ] "+verb(id)+"   "+tip
+
+func use(task: Dictionary):
+	var c=e.c; var p=c.game.local_player
+	var item=document(task.id)
+	if not item.is_empty():
+		if int(Items.owned(c.public,p.peer_id).get(item,0))<=0 or p.inventory.busy(p): return
+		if p.inventory.equipped!=item:
+			c.request("equip_item",item)
+			return
+	c.request("five_act","E-02/"+task.id,task.station)
+
+func input(code_value: int) -> bool:
+	if not on_site() or code_value not in [KEY_E,KEY_F]: return false
+	var c=e.c
+	var key=c.aim()
+	if key not in KEYS: return false
+	if code_value==KEY_F or key=="five_evac_phone":
+		e.record_key=key
+		c.open_panel("five_evac_record")
+	elif key!="five_evac_train":
+		var task=e.w.interaction.primary(key)
+		if not task.is_empty(): use(task)
+	return true

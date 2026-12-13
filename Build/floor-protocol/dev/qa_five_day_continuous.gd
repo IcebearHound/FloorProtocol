@@ -690,10 +690,6 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if (event=="D5-04" and task_id=="bar") or (event=="D5-06" and task_id=="pin"):
 		var brace_item=preload("res://scripts/campaign/physical_items.gd").REQUIRED[event+"/"+task_id]
 		if not await take_out_owned(brace_item): return false
-	if event=="E-02" and task_id in ["route","medical"]:
-		var document=str(preload("res://scripts/campaign/physical_items.gd").REQUIRED[event+"/"+task_id])
-		if not await take_out_owned(document): return false
-		if not await packed_evacuation_document(document): return false
 	if event=="D5-07" and task_id=="record":
 		var physical_items=preload("res://scripts/campaign/physical_items.gd")
 		if OS.get_environment("FLOOR_PROTOCOL_CARE_DRAWER")!="1" and c.five_day.medical_care.wants_card():
@@ -832,11 +828,29 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var target_id=c.aim()
 		if task_id=="batch":
 			if not check(int(c.five_day.evacuation.receiver.state().get("phase",0))>0,"normal approach behind the stripe triggers the actual staff greeting"): return false
+		if task_id in ["route","medical"]:
+			var document=c.five_day.evacuation.transfer.document(task_id)
+			if p.inventory.equipped!=document:
+				key(KEY_E); key(KEY_E,false); await step(4)
+				if not check(not c.panel.visible and p.inventory.equipped==document and not c.public.five_day.done.has(task_id),"E draws the original document on site without handing it over: "+document): return false
+			if not await packed_evacuation_document(document): return false
+			for i in 60:
+				if not p.inventory.busy(p): break
+				await step()
 		if task_id in ["batch","terminal","medical"]: await capture_endpoint("checkpoint-"+task_id)
 		key(KEY_F); key(KEY_F,false); await step(6)
 		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"F shows just this physical source: "+task_id): return false
+		if task_id=="answer":
+			if not check(c.field_panel.keys[KEY_E].disabled,"callback has not answered at first dial tone"): return false
+			await step(61)
+			if not check(not c.field_panel.keys[KEY_E].disabled,"community answers before comparison becomes available"): return false
 		await capture_endpoint("source-"+task_id)
-		insert=task_id in ["batch","answer","medical"] and not c.five_day.interaction.automatic(event,task)
+		if task_id=="train" and OS.get_environment("FLOOR_PROTOCOL_PLATE_CLOSEUP")=="1":
+			await step(195)
+			if not check(c.public.five_day.done.has("train") and c.modal_key=="five_evac_record","reading the real plate through F is enough to verify it"): return false
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
+			return check(not c.panel.visible,"finishing the inspection returns to the doorway")
+		insert=task_id=="answer"
 		if not insert:
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 			if not check(not c.panel.visible and c.aim()==target_id,"closing the source returns to the same world target"): return false
@@ -903,7 +917,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await step(154)
 		return check(c.public.five_day.event=="D4-01" and c.public.five_day.world.night.trace,"mist clears into the same persistent morning trace")
 	if insert:
-		key(KEY_1); key(KEY_1,false); await step(3)
+		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
 	else:
 		key(KEY_E,true,task.mode=="hold"); await step()
