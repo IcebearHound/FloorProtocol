@@ -545,8 +545,10 @@ func _interaction_hint(key: String) -> String:
 		lines.append(reinforcement.REAR_PHOTO_HINT)
 	var observation_hint=interaction.hint(key)
 	if not observation_hint.is_empty(): lines.push_front(observation_hint)
-	if key=="television" and c.public.five_day.world.has("broadcast"): lines.append("[ F ] 电视回放")
-	if key=="five_siege_window" and c.public.five_day.world.has("siege"): lines.append("[ F ] 从封板缝隙观察街面")
+	if key=="television" and c.public.five_day.world.has("broadcast"):
+		if tv.live(): lines.append("[ E ] 看直播")
+		lines.append("[ F ] 电视回放")
+	if key=="five_siege_window" and siege.available(): lines.append("[ F ] 看窗外")
 	if key in underground.repair.slots:
 		var n=underground.repair.slots.find(key)+1
 		if underground.repair.pickup_attached and n==underground.repair.shown_module: return ""
@@ -607,7 +609,8 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_Q and (c.aim() in [underground.lift.CONTROL,underground.lift.DOOR] or underground.lift.riders.has(c.game.local_player.peer_id)): c.request("five_well_lift","door",""); return true
 		if code in [KEY_F,KEY_C] and underground.lift.riders.has(c.game.local_player.peer_id): c.request("five_well_lift","down" if code==KEY_F else "up",""); return true
 		if code in [KEY_E,KEY_F,KEY_R] and underground.field_input(c.aim(),code): return true
-		if code==KEY_F and c.aim()=="five_siege_window" and c.public.five_day.world.has("siege"): siege.open_peek(); return true
+		if code==KEY_F and c.aim()=="five_siege_window" and siege.available(): siege.open_peek(); return true
+		if code==KEY_E and c.aim()=="television" and tv.live(): tv.cinema.start(); return true
 		if code==KEY_F and c.aim()=="television" and c.public.five_day.world.has("broadcast"): tv.open_record(); return true
 		if code==KEY_F and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
 		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-04": c.request("five_lure","battery",""); return true
@@ -970,7 +973,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event in ["D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows","D4-02/cameras","D4-02/power","D4-02/alarm"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":
+	if event in ["D5-01","D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows","D4-02/cameras","D4-02/power","D4-02/alarm"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"

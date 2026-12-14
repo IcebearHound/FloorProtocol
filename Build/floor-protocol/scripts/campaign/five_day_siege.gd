@@ -9,24 +9,30 @@ var aperture=Vector3.ZERO
 var view_origin=Vector3.ZERO
 var peek: Camera3D
 var layer: CanvasLayer
+var finder
+const Finder=preload("res://scripts/campaign/broadcast_viewfinder.gd")
+const Sound=preload("res://scripts/world_interaction_audio.gd")
+const REPLIES=[.16,.78,1.68]
+var last_time=-INF
 var sessions={}
 var next_pulse=0.0
 var saved_ui=true
 
 func setup(world):
 	_world=weakref(world); c=w.c
-	var pane=c.map.get_node("Buildings/A02/Glass_006")
-	var box=c.map.global_transform.affine_inverse()*pane.global_transform*pane.mesh.get_aabb()
-	# Three horizontal rows above the bottom; precisely between existing planks.
-	aperture=Vector3(-8.75+Space.offset(c,"A02").x,box.position.y+.15+3*.32+.16,box.get_center().z-.09)
-	view_origin=aperture+Vector3(0,0,-.10)
+	# Use the opening cut by the actual installed screen, not a second grid.
+	aperture=w.preparation.boarding.boards.north.sight
+	view_origin=aperture+Vector3(0,0,-.092)
 	# The original window's centre lies on the sofa footprint and projects
 	# onto its raised surface. Stand on the surveyed floor lane beside it;
 	# retain the actual timber aperture and optical observation guard.
 	w.anchor("five_siege_window","客厅北窗 · 封板观察缝",aperture+Vector3(0,0,-.12),Space.point(c,"A02",Vector3(-9.8,.57,-17.8)))
 
+func available() -> bool:
+	return c.public.five_day.world.get("siege",{}).get("deployed",false)
+
 func restore():
-	close_peek(); sessions={}
+	close_peek(); sessions={}; last_time=-INF
 
 func initialize(event: String):
 	if event!="D5-01" or c.model.data.five_day.world.has("siege"): return
@@ -47,16 +53,22 @@ func deploy():
 	for z in [-13.0,-10.5,-8.0,-5.5,-3.0]:
 		for x in [-12.0,-9.6,-7.2,-4.8,-2.4,0.0,-14.4,-16.8,-19.2]:
 			if positions.size()>=32: break
-			var ray=PhysicsRayQueryParameters3D.create(c.ORIGIN+Vector3(x,2,z),c.ORIGIN+Vector3(x,-1,z),1)
-			var hit=space.intersect_ray(ray)
-			if hit.is_empty() or hit.normal.y<.9 or hit.position.y-c.ORIGIN.y>.65: continue
-			var at=hit.position-c.ORIGIN+Vector3.UP*.035
-			if not supported(at) or c.residential_space.inside_home(c,c.ORIGIN+at): continue
-			positions.append(at)
+			# A bounded offset keeps each neighbour over a metre apart. If
+			# it hits a kerb, shrub or wall, retry the surveyed position.
+			var shift=Vector2(.47*sin(x+z*3.4),.48*cos(4*x+z))
+			for d in [shift,Vector2.ZERO]:
+				var top=c.ORIGIN+Vector3(x+d.x,2,z+d.y)
+				var ray=PhysicsRayQueryParameters3D.create(top,top-Vector3.UP*3,1)
+				var hit=space.intersect_ray(ray)
+				if hit.is_empty() or hit.normal.y<.9 or hit.position.y-c.ORIGIN.y>.65: continue
+				var at=hit.position-c.ORIGIN+Vector3.UP*.035
+				if not supported(at) or c.residential_space.inside_home(c,c.ORIGIN+at): continue
+				positions.append(at)
+				break
 	if positions.size()<24: return # Keep pending if physics/map is not ready.
 	for i in positions.size():
 		var key="siege_"+str(i); w.spawn_actor(key,i%c.RESIDENT_SKINS.size(),positions[i],"siege_wait")
-		var actor=c.model.data.five_day.world.actors[key]; actor["home"]=actor.position.duplicate(); actor.yaw=atan2(-8.75-positions[i].x,-16.76-positions[i].z)
+		var actor=c.model.data.five_day.world.actors[key]; actor["home"]=actor.position.duplicate(); actor.yaw=atan2(aperture.x-positions[i].x,aperture.z-positions[i].z)
 	s.deployed=true; w.commit()
 
 func move(body,state: Dictionary,delta: float):
@@ -78,17 +90,28 @@ func move(body,state: Dictionary,delta: float):
 		else: body.velocity=Vector3.ZERO; body.moving=false
 
 func view_pose() -> Transform3D:
-	return Transform3D(Basis.looking_at(Vector3(0,0,1)),c.ORIGIN+view_origin)
+	return Transform3D(Basis.looking_at(Vector3(-.29,-.056,1).normalized()),c.ORIGIN+view_origin)
 
 func visible_count() -> int:
 	if not c.game.clear_line(c.ORIGIN+view_origin,c.ORIGIN+aperture+Vector3(0,0,.04)): return 0
-	var count=0; var eye=c.ORIGIN+aperture+Vector3(0,0,.15)
+	var count=0
+	var origin=c.ORIGIN+view_origin
+	var lens=view_pose().affine_inverse()
 	# The glass is transparent. Rays start just outside its outer face; the
 	# observer is fixed at the real timber gap, never at an arbitrary free camera.
 	for key in w.actors:
 		if not owns(key): continue
-		var actor=w.actors[key]; var to=actor.global_position+Vector3.UP*1.4-eye
-		if to.z>0 and absf(to.x)<to.z*1.5 and c.game.clear_line(eye,actor.global_position+Vector3.UP*1.4): count+=1
+		if not w.actors[key].visible: continue
+		var at=w.actors[key].global_position+Vector3.UP*1.4
+		var point=lens*at
+		# Stay within even the tighter focus crop, and check the actual
+		# bearing through the slat before testing beyond the glazing.
+		if point.z>=0 or absf(point.x)>-.46*point.z or absf(point.y)>-.29*point.z: continue
+		var ray=at-origin
+		var slope=ray/ray.z
+		var depth=aperture.z-view_origin.z
+		if not c.game.clear_line(origin,origin+slope*(depth+.04)): continue
+		if c.game.clear_line(origin+slope*(depth+.15),at): count+=1
 	return count
 
 func request(id: int,action: String):
@@ -115,7 +138,7 @@ func tick(delta: float):
 	for id in c.game.players:
 		var p=c.game.players[id]; var session=sessions.get(id,{})
 		var observing=not session.is_empty() and session.token==c.member_tokens.get(id,"!") and float(c.model.data.total_time)-float(session.at)<.65 and p.global_position.distance_to(c.ORIGIN+Space.point(c,"A02",Vector3(-8.75,.57,-17.6)))<2
-		observing=observing or (not film.is_empty() and float(film.elapsed)>=w.tv.LEAD+w.tv.DURATION+3 and w.tv.cinematic_viewer(int(id)))
+		observing=observing or (not film.is_empty() and w.tv.observing_street(int(id)))
 		if observing and not p.downed and not p.hidden and not p.traversing:
 			var token=c.member_tokens.get(id,"")
 			if not str(token).is_empty() and float(s.observed.get(token,0))<2: observers.append(token)
@@ -125,16 +148,16 @@ func tick(delta: float):
 func open_peek():
 	if is_instance_valid(peek): return
 	w.tv.cinema.finish(); c.close_panel(); saved_ui=c.ui.visible; c.ui.hide(); c.game.ui_block=true; c.game.pointer.suspend()
-	peek=Camera3D.new(); peek.near=.008; peek.fov=74; peek.cull_mask=1048571; peek.environment=c.environment; w.root.add_child(peek); peek.global_transform=view_pose(); peek.current=true
+	peek=Camera3D.new(); peek.near=.008; peek.fov=58; peek.cull_mask=1048571; peek.environment=c.environment; w.root.add_child(peek); peek.global_transform=view_pose(); peek.current=true
 	layer=CanvasLayer.new(); layer.layer=121; w.root.add_child(layer)
-	var caption=c.label("封板观察缝 · Esc 返回",22); caption.position=Vector2(36,26); caption.size=Vector2(1180,50); layer.add_child(caption)
+	finder=Finder.new(); finder.install(layer,close_peek,focus)
 	c.request("five_siege","pulse",""); next_pulse=0
 
 func close_peek():
 	if not is_instance_valid(peek): return
 	peek.queue_free(); peek=null
 	if is_instance_valid(layer): layer.queue_free()
-	layer=null
+	layer=null; finder=null
 	if is_instance_valid(c.game.local_player): c.game.local_player.camera.current=true
 	c.ui.visible=saved_ui; c.game.ui_block=c.paused or c.failure or c.panel.visible
 	if not c.game.ui_block: c.game.pointer.resume_from_ui()
@@ -142,13 +165,55 @@ func close_peek():
 
 func input(event: InputEvent) -> bool:
 	if not is_instance_valid(peek): return false
-	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode) in [KEY_C,KEY_ESCAPE]: close_peek(); return true
-	return not event.is_action_pressed("fullscreen")
+	if event is InputEventKey and event.pressed and not event.echo:
+		var code=event.physical_keycode if event.physical_keycode else event.keycode
+		if code in [KEY_C,KEY_ESCAPE]: close_peek(); return true
+		if code==KEY_Q: focus(); return true
+	return not (event is InputEventMouse or event.is_action_pressed("fullscreen"))
+
+func focus():
+	if not is_instance_valid(peek): return
+	finder.apply_lens(true,not finder.focused)
+	peek.fov=35 if finder.focused else 58
+
+func knock_time() -> float:
+	return float(w.tv.Film.shots(c.public.five_day.codes)[2].start)
+
+func tap_strength(time: float) -> float:
+	var age=time-knock_time()
+	for beat in REPLIES:
+		if age>=beat and age<beat+.52: return 1.-smoothstep(beat,beat+.52,age)
+	return 0.
+
+# Three answers to "有人敲门". Camera changes and loading a later
+# checkpoint must not retrigger sound. Clients share the programme clock.
+func street_turn() -> float:
+	var f=c.public.five_day
+	if f.event!="D5-01" or not f.world.has("broadcast"): return INF
+	var age=float(f.world.broadcast.elapsed)-w.tv.LEAD-knock_time()
+	if age>last_time and age-last_time<.5:
+		for beat in REPLIES:
+			if last_time<beat and beat<=age: Sound.play(c,w.preparation.boarding.boards.north,"slat_reply")
+	last_time=age
+	return age
 
 func visuals():
+	var target=c.targets.get("five_siege_window")
+	var mask=4 if available() else 0
+	if is_instance_valid(target) and target.collision_layer!=mask: target.collision_layer=mask
+	var age=street_turn()
 	for key in w.actors:
 		if not owns(key): continue
 		var actor=w.actors[key]
+		# The street turns in three waves. Only turn the visible rig, never
+		# the host's collision body, pursuit heading or saved home position.
+		if age<3. or actor.has_meta("turning"):
+			var index=int(key.trim_prefix("siege_"))
+			var beat=REPLIES[index%3]+.035*(index%7)
+			var away=0. if actor.moving or age>=3. else 1.-smoothstep(beat,beat+.56,age)
+			actor.avatar.rotation.y=away*(1.29+.42*sin(index*3.7))*(1. if index%2 else -1.)
+			if age<3.: actor.set_meta("turning",true)
+			else: actor.remove_meta("turning")
 		if not actor.avatar.has_node("AuthoredSilentMouth"):
 			var face=w.Assets.instantiate("siege_mouth_animation"); face.name="AuthoredSilentMouth"; actor.avatar.add_child(face); face.bind(actor.avatar)
 	# Reuse the existing rig's idle head rotation for the nearest listener.

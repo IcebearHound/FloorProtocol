@@ -287,11 +287,7 @@ func end_segment():
 
 func transcript(force: bool=false):
 	var text=Film.format_text(shots[segment].narration,codes)
-	var part=""
-	if playing and film:
-		for cue in Film.Media.manifest().clips.main.cues:
-			if cursor>=cue[0] and cursor<cue[1]:
-				part=str(cue[2]).replace("\n",""); break
+	var part=Film.Media.caption(cursor).replace("\n","") if playing and film else ""
 	if not force and part==last_cue: return
 	last_cue=part
 	captions.clear()

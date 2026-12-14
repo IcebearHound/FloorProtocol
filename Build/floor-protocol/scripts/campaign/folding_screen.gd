@@ -12,6 +12,7 @@ var rows=[]
 var height=0.
 var step=0.
 var handle: MeshInstance3D
+var sight=Vector3.ZERO
 var last=-1.
 var secured=false
 const Sound=preload("res://scripts/world_interaction_audio.gd")
@@ -51,7 +52,43 @@ static func grip_mesh() -> ArrayMesh:
 		s.strip(Vector2(x-2,-13),Vector2(x+2,13),4,111,113,RAIL)
 	return s.finish()
 
-func setup(bounds: AABB,inward: Vector3,number: int):
+# The north screen has one inspection port. Its side walls, lips and the
+# four corresponding solids are cut from the same local measurements.
+const SLOT=Vector2(.34,.092)
+func inspection_rim() -> ArrayMesh:
+	var s=Paper.new()
+	var x=SLOT.x*500.
+	var y=SLOT.y*500.
+	for side in [-1,1]:
+		var edge=side*(y+10)
+		s.strip(Vector2(-x-21,edge),Vector2(x+21,edge),20,35,42,RAIL)
+		s.strip(Vector2(-x,edge-side*8),Vector2(x,edge-side*8),4,42,43,BRASS)
+		s.strip(Vector2(side*(x+10),-y),Vector2(side*(x+10),y),20,35,42,RAIL)
+		for corner in [-1,1]:
+			var pt=Vector2(corner*(x+10),edge)
+			s.disc(pt,6,42,45,BRASS,10)
+			s.strip(pt-Vector2(3,1),pt+Vector2(3,1),2,45,46,BLACK)
+	return s.finish()
+
+func board_part(timber: Node3D,solid: StaticBody3D,cut: int,size: Vector3,at=Vector3.ZERO):
+	var slat=MeshInstance3D.new()
+	var box=BoxMesh.new()
+	box.size=size
+	var grain=ShaderMaterial.new()
+	grain.shader=Timber
+	grain.set_shader_parameter("cut",float(cut))
+	grain.set_shader_parameter("half_board",Vector2(size.x,size.y)*.5)
+	box.material=grain
+	slat.mesh=box
+	slat.position=at
+	timber.add_child(slat)
+	var body=CollisionShape3D.new()
+	body.shape=BoxShape3D.new()
+	body.shape.size=size
+	body.position=at
+	solid.add_child(body)
+
+func setup(bounds: AABB,inward: Vector3,number: int,inspection=false):
 	position=bounds.get_center()+inward*.091
 	rotation.y=atan2(inward.x,inward.z)
 	var width=(bounds.size.x if absf(inward.z)>.5 else bounds.size.z)+.015
@@ -64,24 +101,29 @@ func setup(bounds: AABB,inward: Vector3,number: int):
 		var row=Node3D.new()
 		add_child(row)
 		rows.append(row)
-		var slat=MeshInstance3D.new()
-		var box=BoxMesh.new()
-		box.size=size
-		var grain=ShaderMaterial.new()
-		grain.shader=Timber
-		grain.set_shader_parameter("cut",float(23*number+n))
-		grain.set_shader_parameter("half_board",Vector2(size.x,size.y)*.5)
-		box.material=grain
-		slat.mesh=box
-		row.add_child(slat)
+		var timber=Node3D.new()
+		row.add_child(timber)
 		var solid=StaticBody3D.new()
 		solid.collision_layer=0
 		solid.set_meta("sealed_slat",true)
 		row.add_child(solid)
-		var body=CollisionShape3D.new()
-		body.shape=BoxShape3D.new()
-		body.shape.size=size
-		solid.add_child(body)
+		var cut=23*number+n
+		if inspection and n==count/2:
+			var marks=rails(width)
+			var offset=-.0005*(marks[marks.size()/2]+marks[marks.size()/2-1])
+			sight=position+basis*Vector3(offset,height*.5-(n+.5)*step,0)
+			for side in [-1,1]:
+				var span=(width-SLOT.x)*.5-side*offset
+				var lip=(size.y-SLOT.y)*.5
+				board_part(timber,solid,cut,Vector3(span,size.y,size.z),Vector3(side*(width-span)*.5,0,0))
+				board_part(timber,solid,cut,Vector3(SLOT.x,lip,size.z),Vector3(offset,side*(size.y-lip)*.5,0))
+			var rim=MeshInstance3D.new()
+			rim.mesh=inspection_rim()
+			rim.rotation.x=PI/2
+			rim.position.x=offset
+			timber.add_child(rim)
+		else:
+			board_part(timber,solid,cut,size)
 		var clips=MeshInstance3D.new()
 		clips.mesh=trim
 		clips.rotation.x=PI/2

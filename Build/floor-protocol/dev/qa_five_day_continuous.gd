@@ -2615,6 +2615,8 @@ func fifth_day_blueprint_route():
 		if c.five_day.tv.cinema.active and not check(c.five_day.tv.cinematic_viewer(1),"active actual narrative view has an authoritative viewing session"): return
 		var fresh_programme=float(c.five_day.tv.state().get("elapsed",0))<c.five_day.tv.LEAD
 		var saw_cinema=false; var tv_captured=false; var crowd_captured=false
+		var street_cut=OS.get_environment("FLOOR_PROTOCOL_QA_STREET_CUT")=="1"
+		var glance=0
 		var initial_hydration=float(c.Nutrition.state(c.model.data,1).hydration)
 		var initial_health=float(p.health)
 		# Let the shared programme and its optional, real cinematic viewpoint
@@ -2623,6 +2625,33 @@ func fifth_day_blueprint_route():
 			if c.five_day.tv.state().get("finished",false) and not c.five_day.tv.cinema.active: break
 			saw_cinema=saw_cinema or c.five_day.tv.cinematic_viewer(1)
 			var elapsed=float(c.five_day.tv.state().get("elapsed",0))
+			if street_cut:
+				var tv=c.five_day.tv
+				var lens=tv.cinema
+				var gap=c.five_day.siege
+				if glance==0 and elapsed>=18:
+					key(KEY_F); key(KEY_F,false); await step(25)
+					if not check(lens.at_window and tv.observing_street(1) and lens.finder.inset.visible and lens.finder.inset.texture==tv.viewport.get_texture(),"F keeps the actual live broadcast in the aperture view"): return
+					key(KEY_F); key(KEY_F,false); await step(4)
+					if not check(not tv.observing_street(1) and not gap.guard(1).is_empty(),"one short look returns to the set without completing observation"): return
+					glance=1
+				elif glance==1 and elapsed>=39:
+					var processing=game.is_processing_input()
+					game.set_process_input(true)
+					var clicked=await opening_click(lens.finder.window_key,"north window during programme")
+					game.set_process_input(processing)
+					if not clicked or not check(lens.at_window and gap.visible_count()>=3,"mouse enters real timber port with three or more actual sight lines"): return
+					await capture_endpoint("street-before")
+					glance=2
+				elif glance==2 and elapsed>=44:
+					key(KEY_Q); key(KEY_Q,false); await step(5)
+					if not check(lens.focused and lens.camera.fov==35 and gap.guard(1).is_empty() and c.public.five_day.event=="D5-01","focus sees crowd but cannot bypass the rest of the programme"): return
+					await capture_endpoint("street-focus")
+					glance=3
+				elif glance==3 and elapsed>=48:
+					key(KEY_F); key(KEY_F,false); await step(5)
+					if not check(not lens.at_window and not lens.focused and not lens.finder.inset.visible and tv.cinematic_viewer(1),"back to full screen without losing the live session"): return
+					glance=4
 			if saw_cinema and not tv_captured and elapsed>=80:
 				if OS.get_environment("FLOOR_PROTOCOL_QA_CINEMATIC_PRESENTATION")=="1" and not check(not p.arm_motion.overlay.visible,"actual narrative camera hides the first-person equipment overlay"): return
 				tv_captured=true; await capture_endpoint("day5-television")
@@ -2634,6 +2663,7 @@ func fifth_day_blueprint_route():
 			await step()
 		if not check(c.five_day.tv.state().get("finished",false),"actual 191-second emergency television programme finishes"): return
 		if saw_cinema and not check(p.health==initial_health and float(c.Nutrition.state(c.model.data,1).hydration)>=initial_hydration-1,"continued actual narrative view protects health and needs through playback"): return
+		if street_cut and not check(glance==4 and c.five_day.tv.qualified(1),"all twelve real viewing receipts survive the live cuts"): return
 		if fresh_programme:
 			if not check(saw_cinema and c.five_day.tv.qualified(1) and p.health==initial_health and float(c.Nutrition.state(c.model.data,1).hydration)>=initial_hydration-1,"restored actual pose anchors the full cinematic, viewing receipts and protected vitals"): return
 		# Pause only after the protected cinematic ends. Esc during that
@@ -2680,11 +2710,22 @@ func fifth_day_blueprint_route():
 		if not check(c.public.five_day.done.has("folder") and not u.archive.visible and not game.ui_block,"E takes the unique blueprint without stopping play"): return
 	if not c.public.five_day.done.has("indicator") and not await physical("indicator"): return
 	if not c.public.five_day.done.has("route"):
-		if not await phone_app("记录与核验"): return
-		if not await actual_button("回拨与资料"): return
-		if not await actual_button("旧检修图纸 · 两道独立闸门"): return
-		await step(5*60+10)
-		if not check(c.modal_key=="five_archive" and float(c.five_day.underground.state().route_read.get(c.member_tokens.get(1,""),0))>=5,"actual original blueprint read through independently maintained archive session"): return
+		if OS.get_environment("FLOOR_PROTOCOL_QA_STREET_CUT")=="1":
+			if c.aim()!="five_bypass_indicator":
+				if not await walk("return to the indicator",point("bypass_indicator")): return
+				await aim(c.targets.five_bypass_indicator)
+			key(KEY_R); key(KEY_R,false); await step(7)
+			if not check(c.modal_key=="five_archive","R unfolds the retrieved plan at the indicator without the phone"): return
+			key(KEY_5); key(KEY_5,false); await step(8)
+			await capture_endpoint("hatch-plan")
+			key(KEY_1); key(KEY_1,false); await step(8)
+			if not check(c.five_day.underground.traced() and c.five_day.underground.read_seconds()<5,"marking hatch then metro confirms the real route before auto-trace"): return
+		else:
+			if not await phone_app("记录与核验"): return
+			if not await actual_button("回拨与资料"): return
+			if not await actual_button("旧检修图纸 · 两道独立闸门"): return
+			await step(5*60+10)
+			if not check(c.modal_key=="five_archive" and float(c.five_day.underground.state().route_read.get(c.member_tokens.get(1,""),0))>=5,"actual original blueprint read through independently maintained archive session"): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		if not await physical("route"): return
 	if not c.public.five_day.done.has("lock"):

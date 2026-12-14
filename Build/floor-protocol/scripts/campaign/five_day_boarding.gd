@@ -52,7 +52,7 @@ func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: Str
 	var group=preload("res://scripts/campaign/folding_screen.gd").new()
 	group.name="Screen_"+key
 	props.add_child(group)
-	group.setup(bounds,inward,boards.size())
+	group.setup(bounds,inward,boards.size(),key=="north")
 	boards[key]=group
 	var at=bounds.get_center()+inward*.14
 	at.y=approach.y+1.25

@@ -28,3 +28,11 @@ static func shots(legacy: Array) -> Array:
 			row.start=ready.start; row.end=ready.end; row.narration=ready.text
 			_shots.append(row)
 	return _shots
+
+# The same timecodes drive the live subtitles and the tuner highlight.
+# Keep the supplied pauses rather than using shot/receipt boundaries.
+static func caption(at: float) -> String:
+	for cue in manifest().clips.main.cues:
+		if at<cue[0]: break
+		if at<cue[1]: return str(cue[2])
+	return ""

@@ -135,7 +135,13 @@ func request(id: int,action: String,value: String):
 		cinema_sessions[id]={"token":c.member_tokens.get(id,""),"at":float(c.model.data.total_time),"origin":p.global_position}
 		return
 	if action=="cinema_pulse":
-		if cinema_sessions.has(id) and cinema_sessions[id].token==c.member_tokens.get(id,"!"): cinema_sessions[id].at=float(c.model.data.total_time)
+		if not cinematic_viewer(id): return
+		var lens=cinema_sessions[id]
+		lens.at=float(c.model.data.total_time)
+		var time=float(state().elapsed)-LEAD
+		# A player already at the port need not leave it during the final cut.
+		var held=time<duration() or lens.get("window",false)
+		lens.window=value=="window" and time>=0 and held and not sessions.has(id)
 		return
 	if action=="stop": sessions.erase(id); return
 	if action=="read":
@@ -163,6 +169,13 @@ func cinematic_viewer(id: int) -> bool:
 	if session.token!=c.member_tokens.get(id,"!") or float(c.model.data.total_time)-float(session.at)>.65 or p.global_position.distance_to(session.origin)>.8:
 		cinema_sessions.erase(id); return false
 	return not p.downed and not p.hidden and not p.traversing
+
+func observing_street(id: int) -> bool:
+	if not cinematic_viewer(id) or sessions.has(id) or c.model.data.five_day.event!="D5-01": return false
+	var time=float(state().elapsed)-LEAD
+	var end=duration()
+	if time<0 or time>=end+TAIL: return false
+	return cinema_sessions[id].get("window",false) or time>=end+3.
 
 func guard() -> String:
 	if state().is_empty() or not state().get("finished",false): return "电视还在播。个人回放不会快进全队的节目。"
@@ -242,6 +255,10 @@ func show_record_page(index: int):
 	if is_instance_valid(tuner) and tuner.is_inside_tree() and c.modal_key=="five_broadcast_record":
 		update_record_controls(c.public.five_day.world.broadcast,Film.shots(c.public.five_day.codes))
 	else: c.open_panel("five_broadcast_record")
+
+func live() -> bool:
+	var f=c.public.five_day
+	return f.event=="D5-01" and f.world.has("broadcast") and not f.world.broadcast.finished
 
 func open_record():
 	record_complete_view=false
