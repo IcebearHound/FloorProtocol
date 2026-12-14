@@ -205,7 +205,7 @@ func _draw():
 	text(origin+Vector2(88,-9),"张",15)
 	for i in 12: draw_rect(Rect2(origin+Vector2(-4+10*i,12),Vector2(7,5)),GOLD if count>i*5 else Color(INK,.32))
 	if aim: shortcut(Vector2(size.x-120,size.y-69),"F1","释放鼠标",INK)
-	else: text(Vector2(size.x-130,size.y-69),"点击画面继续取景",17)
+	else: preload("res://scripts/field_prompt.gd").paint(self,Vector2(size.x-192,size.y-92),"鼠标左键","继续取景")
 	if sensor.thermal:
 		var loc=Vector2(size.x-90,mid.y)
 		panel(loc,Vector2(104,264),Color(NIGHT,.75),14)

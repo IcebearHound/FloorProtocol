@@ -8,6 +8,11 @@ const MUTED=Registry.MUTED
 const BLUE=Color("#ecb59b")
 const GREEN=Color("#aec5da")
 const PATHS={
+	"share_scan":"M6 17V7h11 M31 7h11v10 M6 31v10h11 M42 31v10H31 M5 24h38 M15 15h6v4m6-4h6v4 M15 29v4h6m6-4h6v4",
+	"share_friend":"M5 5h11v11H5z M32 5h11v11H32z M5 32h11v11H5z M5 23h7 M23 6v6 M31 22a5 5 0 1 0 .1 10 5 5 0 0 0-.1-10 M21 43q0-8 10-8t10 8",
+	"share_receive":"M7 29v10h34V29 M24 5v24 M15 20l9 9 9-9 M9 10H5v6 M39 10h4v6",
+	"share_pay":"M6 12h36v26H6z M6 20h36 M14 27v5 M19 27v5 M25 27v5 M33 27v5",
+	"share_raise":"M14 7h18v33H14z M21 35h4 M36 12q4 4 0 8 M41 8q7 8 0 16 M7 27l-3-4 3-4 M4 23h6",
 	"back":"M30 10L17 23l13 13", "close":"M14 14l20 20m0-20L14 34", "plus":"M24 10v28M10 24h28",
 	"juxin":"M8 10h28v21H21l-9 6v-6H8z M18 18h11 M19 37h9l7 5v-6h5V20",
 	"camera":"M6 15h10l3-6h10l3 6h10v23H6z M32 25a8 8 0 1 1-16 0 8 8 0 0 1 16 0",

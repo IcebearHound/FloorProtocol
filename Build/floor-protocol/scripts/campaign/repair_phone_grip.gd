@@ -44,7 +44,7 @@ func cache_forearm():
 					if bone==int(chains.right.forearm): amount+=weight
 				if amount>=.5: forearm_skin.append(parts)
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not presenting or not is_instance_valid(handset) or not chains.has("right"): return
 	# Keep the offer inside the real arm's reach, with the elbow below the phone.
 	hand_error=0

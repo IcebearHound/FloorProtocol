@@ -369,6 +369,33 @@ func contact_heading(parent: Control,person: Dictionary):
 	var summary=VBoxContainer.new(); summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(summary)
 	text(summary,str(person.name),20); text(summary,str(person.note),14,MUTED)
 
+func contact_row(parent: Control,person: Dictionary,highlight: bool=false) -> Button:
+	var count=int(c.services.unread.get(person.key,0))
+	var b=action(parent,"",func(): contact=person.key; c.services.unread.erase(contact); phone.juxin.go("chat"))
+	b.name=("JuxinConversation_"+str(person.key)).validate_node_name()
+	b.custom_minimum_size.y=78
+	b.tooltip_text="发消息 · "+str(person.name)
+	if highlight: b.add_theme_stylebox_override("normal",Glass.style("selected"))
+	var margin=MarginContainer.new()
+	b.add_child(margin); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.offset_left=14; margin.offset_right=-14; margin.offset_top=12; margin.offset_bottom=-12
+	var top=row(margin)
+	Avatar.add(top,c,str(person.key),str(person.name),50)
+	var summary=VBoxContainer.new()
+	summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	top.add_child(summary)
+	var title=text(summary,person.name,19)
+	var subtitle=text(summary,person.note,15,ACCENT if highlight else MUTED)
+	for line in [title,subtitle]:
+		line.autowrap_mode=TextServer.AUTOWRAP_OFF
+		line.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	if count>0:
+		var unread_label=text(top,str(count),15,ACCENT)
+		unread_label.size_flags_horizontal=Control.SIZE_SHRINK_END
+		unread_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	for child in b.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return b
+
 func messages():
 	contact_signature=contacts_revision()
 	var selected={}
@@ -376,14 +403,7 @@ func messages():
 		if person.key==contact: selected=person
 	if selected.is_empty():
 		for person in contacts():
-			var count=int(c.services.unread.get(person.key,0))
-			var b=action(c.panel_body,"",func(): contact=person.key; c.services.unread.erase(contact); phone.open("messages",false)); b.name=("JuxinConversation_"+str(person.key)).validate_node_name(); b.custom_minimum_size.y=90; b.tooltip_text=person.name
-			var margin=MarginContainer.new(); margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); margin.offset_left=14; margin.offset_right=-14; margin.offset_top=12; margin.offset_bottom=-12; margin.mouse_filter=Control.MOUSE_FILTER_IGNORE; b.add_child(margin)
-			var top=row(margin); Avatar.add(top,c,str(person.key),str(person.name),48)
-			var summary=VBoxContainer.new(); summary.size_flags_horizontal=Control.SIZE_EXPAND_FILL; top.add_child(summary); text(summary,person.name,19); text(summary,person.note,13,MUTED)
-			if count>0:
-				var unread_label=text(top,str(count),15,ACCENT); unread_label.size_flags_horizontal=Control.SIZE_SHRINK_END; unread_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-			for child in b.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+			contact_row(c.panel_body,person)
 		return
 	var right=phone.juxin.conversation_workspace()
 	chat_scroll=ScrollContainer.new(); chat_scroll.name="JuxinMessageScroll"; chat_scroll.custom_minimum_size=Vector2(0,80); chat_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; chat_scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; chat_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(chat_scroll)

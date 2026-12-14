@@ -34,7 +34,7 @@ class Listener extends SkeletonModifier3D:
 	var head=-1
 	var spine=-1
 	var turn=0.
-	func _process_modification():
+	func _process_modification_with_delta(_delta: float):
 		if turn<=0.: return
 		var rig=get_skeleton()
 		var up=(rig.global_basis.inverse()*Vector3.UP).normalized()

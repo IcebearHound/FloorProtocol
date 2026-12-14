@@ -477,7 +477,7 @@ func solve(side: String,target: Vector3):
 		if finger_axis.length()>.5: orient(c.hand,Basis(Quaternion(finger_axis,aim))*hand_basis)
 	hand_error=maxf(hand_error,world_pose(c.hand).origin.distance_to(target))
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
 	if push.pose(self):
 		current_item=""; carrying=false; sync_items(); return

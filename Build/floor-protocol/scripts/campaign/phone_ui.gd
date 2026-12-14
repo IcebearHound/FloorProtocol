@@ -199,11 +199,14 @@ func closed(teardown: bool=false):
 	pickup_page=""
 	juxin.clear_chrome()
 	lock.close()
+	if teardown: juxin.world_show=false
 	if not juxin.world_show: juxin.showing_code=false
+	juxin.transfer_peer=0; juxin.last_contact=""
 	juxin.unavailable_code=""
 	settings.clear_view()
 	settings.section=""; settings.version_taps.reset(); c.panel.modulate=Color.WHITE
-	camera_app.stop(); device.dismiss()
+	# Showing a code cuts straight to the reverse of the held phone.
+	camera_app.stop(); device.dismiss(not juxin.world_show)
 	if is_instance_valid(backdrop): backdrop.hide()
 	if not c.active and is_instance_valid(c.game.local_player):
 		c.game.local_player.monitor=false; c.game.local_player.stationary_monitor=false
@@ -323,7 +326,7 @@ func open(page: String,sound: bool=true):
 	if bag:
 		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0
 		preload("res://scripts/campaign/inventory_skin.gd").apply(c.panel)
-	elif wide or page in ["camera","scan"]:
+	elif wide or page=="camera":
 		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0; apps.skin()
 	else:
 		apps.skin(); device.present(not was_phone); c.panel.set_deferred("size",device.SCREEN.size)

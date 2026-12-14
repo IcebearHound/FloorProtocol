@@ -64,16 +64,19 @@ func storage():
 func page(wants_scan: bool=false):
 	if wants_scan: front=false; thermal=false; zoom=1.0; bearing=Vector2.ZERO
 	storage(); start(); live=true; scanning=wants_scan; scan_clock=0
-	phone.c.panel.hide(); phone.device.dismiss(false); phone.backdrop.hide()
+	phone.c.panel.hide()
 	phone.c.game.ui_block=false
 	var p=phone.c.game.local_player; p.monitor=false; p.stationary_monitor=false
 	if not main_suspended:
 		previous_disable_3d=phone.c.game.get_viewport().disable_3d
 		phone.c.game.get_viewport().disable_3d=true; main_suspended=true
-	overlay=CanvasLayer.new(); overlay.name="CameraOverlay"; overlay.layer=9; add_child(overlay)
 	if scanning:
-		scan_ui=preload("res://scripts/campaign/phone_scan_view.gd").new(); overlay.add_child(scan_ui); scan_ui.setup(phone,view.get_texture()); preview=scan_ui.preview
+		scan_ui=preload("res://scripts/campaign/phone_scan_view.gd").new()
+		phone.device.add_child(scan_ui)
+		scan_ui.setup(phone,view.get_texture()); preview=scan_ui.preview
 		resize_sensor(); phone.c.game.pointer.resume_from_ui(); return
+	phone.device.dismiss(false); phone.backdrop.hide()
+	overlay=CanvasLayer.new(); overlay.name="CameraOverlay"; overlay.layer=9; add_child(overlay)
 	var root=Control.new(); root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); root.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.theme=phone.c.panel.theme; overlay.add_child(root)
 	preview=TextureRect.new(); preview.name="LandscapeViewfinder"; preview.texture=view.get_texture(); preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; preview.stretch_mode=TextureRect.STRETCH_SCALE; preview.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); preview.mouse_filter=Control.MOUSE_FILTER_IGNORE; root.add_child(preview)
 	finder=preload("res://scripts/campaign/phone_viewfinder.gd").new()
@@ -363,9 +366,16 @@ func _process(delta):
 		if scanning:
 			if not phone.online(): phone.open("juxin",false); return
 			scan_clock+=delta
-			if scan_clock>=.15:
-				scan_clock=0; var result=c.social.scan(camera,scan_ui.sensor_region()) if is_instance_valid(scan_ui) else {}
-				if not result.is_empty(): phone.juxin.scanned(result); return
+			if not game.pointer.gameplay():
+				scan_clock=0.
+				scan_ui.read_sample({})
+			elif scan_clock>=.1:
+				scan_clock=0.
+				var result=scan_ui.read_sample(c.social.scan_sample(camera,scan_ui.sensor_region()))
+				if not result.is_empty():
+					phone.c.game.sound.ui("tab")
+					phone.juxin.scanned(result)
+					return
 		if quality_seen!=graphics_quality(): apply_sensor_quality()
 	if not is_instance_valid(view): return
 	if thermal:
@@ -381,6 +391,9 @@ func _process(delta):
 	update_camera()
 
 func stop():
+	if is_instance_valid(scan_ui):
+		scan_ui.dismiss()
+		phone.device.dismiss(false); phone.backdrop.hide()
 	scanning=false
 	generation+=1; busy=false; live=false
 	if is_instance_valid(overlay): overlay.queue_free()

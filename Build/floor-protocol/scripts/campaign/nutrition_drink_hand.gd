@@ -18,7 +18,7 @@ func bottle_pose() -> Transform3D:
 	var contact=hand.origin+basis*equipment.palm_contact("right",basis,0,-1) if skin.is_empty() else skin.contact
 	return Transform3D(basis,contact-basis*Vector3(bounds.end.x-.006,bounds.get_center().y,bounds.get_center().z))
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not usable(): return
 	var t=float(nutrition.effects[player.peer_id].time)
 	var amount=smoothstep(.12,.83,t)*(1.0-smoothstep(1.04,1.48,t))

@@ -15,7 +15,7 @@ func bind(avatar: Node3D,grip: Vector3=Vector3(.225,1.235,.34)):
 	rig.add_child(self)
 	set_process(false)
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	hand_error=0.
 	for side in chains:
 		var x=signf(actor.to_local(world_pose(chains[side].arm).origin).x)

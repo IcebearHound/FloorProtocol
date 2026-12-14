@@ -26,7 +26,7 @@ var lip=Vector3.ZERO
 var captured_frame=-1
 var cup_error=INF
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not usable() or not equipment.palms.has("right"): return
 	var amount=meal.mouth_amount()
 	var basis=player.avatar.global_basis.orthonormalized()

@@ -18,7 +18,7 @@ func build(owner,p):
 func usable() -> bool:
 	return boards!=null and boards.w!=null and is_instance_valid(player) and player.inventory.equipped=="window_boards" and is_instance_valid(equipment) and player.equipment==equipment and equipment.rig==rig and boards.carrying(boards.w.c.public,player.peer_id) and not player.downed and not player.hidden and not player.captured and not player.traversing
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not usable(): return
 	var fastening=boards.fastening_target(player,equipment)
 	for side in ["left","right"]:

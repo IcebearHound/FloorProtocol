@@ -174,36 +174,61 @@ func _view(wallet: Dictionary,presentation: Dictionary,inbound: Array):
 	wallet_latest_id=marker
 	own=wallet; views=presentation; pending=inbound; revision+=1
 func scan(lens: Camera3D,region: Rect2=Rect2()) -> Dictionary:
-	# Fail closed: the visible portrait scanner owns the accepted sensor region.
+	return scan_sample(lens,region).get("result",{})
+
+func scan_sample(lens: Camera3D,region: Rect2) -> Dictionary:
+	# Only give a bearing for an actual lit code inside this camera. No
+	# through-wall marker, even if the host already knows a peer's pose.
 	if region.size.x<=0 or region.size.y<=0: return {}
 	var extent=Vector2(lens.get_viewport().size)
 	var bounds=Rect2(region.position*extent,region.size*extent)
+	var best={}
+	var closest=INF
 	for id in handsets:
 		if id==c.game.multiplayer.get_unique_id() or not is_instance_valid(handsets[id]): continue
-		var handset=handsets[id]; var v=views.get(id,{})
-		if v.get("kind","").is_empty() or not handset.visible: continue
+		var handset=handsets[id]
+		var kind=str(views.get(id,{}).get("kind",""))
+		if kind.is_empty() or not handset.visible or not handset.screen.is_visible_in_tree(): continue
+		var code=payload(int(id))
+		if verify_code(code,kind)==0 or handset.screen.get_meta("payload","")!=code: continue
 		var at=handset.code_center(); var distance=at.distance_to(lens.global_position)
-		if distance>3.0 or lens.is_position_behind(at) or distance<.15: continue
+		if distance>3. or lens.is_position_behind(at) or distance<.15: continue
 		if handset.global_basis.z.dot((lens.global_position-at).normalized())<.55: continue
-		var corners=handset.code_corners(); var fits=true; var projected=[]
+		var center=lens.unproject_position(at)
+		if not Rect2(Vector2.ZERO,extent).has_point(center) or obstructed(lens,at): continue
+		var corners=handset.code_corners()
+		var projected=PackedVector2Array()
+		var fits=true
 		for corner in corners:
-			if lens.is_position_behind(corner): fits=false; break
-			var pixel=lens.unproject_position(corner); projected.append(pixel)
-			if not bounds.has_point(pixel): fits=false; break
-		if not fits or projected.size()!=4: continue
-		if projected[0].distance_to(projected[1])<24 or projected[1].distance_to(projected[2])<24: continue
-		var ray=PhysicsRayQueryParameters3D.create(lens.global_position,at,9)
-		var hit=lens.get_world_3d().direct_space_state.intersect_ray(ray)
-		if not hit.is_empty() and lens.global_position.distance_to(hit.position)<distance-.025: continue
-		for corner in corners:
-			var edge_ray=PhysicsRayQueryParameters3D.create(lens.global_position,corner,9)
-			var edge_hit=lens.get_world_3d().direct_space_state.intersect_ray(edge_ray)
-			if not edge_hit.is_empty() and lens.global_position.distance_to(edge_hit.position)<lens.global_position.distance_to(corner)-.025: fits=false; break
-		if not fits: continue
-		var code=payload(int(id)); var kind=str(v.kind)
-		if verify_code(code,kind)==0: continue
-		return {"peer":int(id),"kind":kind,"payload":code,"name":player_name(int(id))}
-	return {}
+			if lens.is_position_behind(corner) or obstructed(lens,corner): break
+			var point=lens.unproject_position(corner)
+			projected.append(point)
+			if not bounds.has_point(point): fits=false
+		if projected.size()!=4: continue
+		var size=Rect2(projected[0],Vector2.ZERO)
+		var edge=INF
+		for i in 4:
+			size=size.expand(projected[i])
+			edge=minf(edge,projected[i].distance_to(projected[(i+1)%4]))
+		var state="read"
+		if size.size.x>=bounds.size.x or size.size.y>=bounds.size.y: state="back"
+		elif not fits: state="center"
+		elif edge<24: state="near"
+		var rank=center.distance_squared_to(bounds.get_center())
+		if state!="read": rank+=extent.length_squared()
+		if rank>=closest: continue
+		closest=rank
+		best={"state":state,"center":center/extent,"size":size.size/extent}
+		if state=="read":
+			best.result={"peer":int(id),"kind":kind,"payload":code,"name":player_name(int(id))}
+	return best
+
+func obstructed(lens: Camera3D,at: Vector3) -> bool:
+	var origin=lens.global_position
+	var ray=PhysicsRayQueryParameters3D.create(origin,at,9)
+	var hit=lens.get_world_3d().direct_space_state.intersect_ray(ray)
+	return not hit.is_empty() and origin.distance_to(hit.position)<origin.distance_to(at)-.025
+
 func _process(delta: float):
 	if not c.enabled or c.game.phase!="playing" or c.game.campaign_loading.busy: return
 	if session!=c.boot_generation:

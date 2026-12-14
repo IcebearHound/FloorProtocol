@@ -107,7 +107,7 @@ func run():
 				samples.append({"label":label,"contact_distance":observed.distance,"hand_error":observed.error})
 		# Simulate a later modifier rolling the wrist after the equipment pose.
 		player.held_item.current="water"; player.held_item.lowered=0; await settle()
-		equipment.active=false; equipment._process_modification(); equipment.sync_items()
+		equipment.active=false; equipment._process_modification_with_delta(0.); equipment.sync_items()
 		var old_basis=equipment.items.water.global_basis
 		var old_hand=equipment.world_pose(equipment.chains.right.hand)
 		var turn=Basis(Vector3.FORWARD,.3)

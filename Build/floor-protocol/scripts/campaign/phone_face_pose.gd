@@ -8,7 +8,7 @@ func setup(owner_actor):
 	var rig=get_parent() as Skeleton3D
 	for i in rig.get_bone_count():
 		if actor.Motion.tag(rig.get_bone_name(i))=="head": head_index=i; break
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if head_index<0 or not is_instance_valid(actor) or not actor.is_inside_tree() or not is_inside_tree(): return
 	var rig=get_parent() as Skeleton3D
 	var parent=rig.get_bone_parent(head_index)

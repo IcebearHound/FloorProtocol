@@ -1564,6 +1564,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
+		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true
 		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
 		if modal_key=="lift_control" and elevator.key_input(event): return true
 		if field_panel.input(self,event): return true
@@ -2298,6 +2299,8 @@ func _process(delta: float):
 	crosshair.visible=camera_install.key.is_empty() and not panel.visible and not five_day.medical_care.rest.sleeping() and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	if preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.get("five_day",{}),game.multiplayer.get_unique_id()):
 		campaign_inventory.slots.hide(); handbook.quickbar.hide(); crosshair.hide()
+	if handbook.phone.camera_app.live:
+		campaign_inventory.slots.hide(); handbook.quickbar.hide(); handbook.stamina.hide(); crosshair.hide()
 	var receipt=visible_completion_receipt()
 	refresh_story_notice(receipt)
 	if trace: trace.mark("presentation/objective_hud")
@@ -2315,7 +2318,7 @@ func _process(delta: float):
 func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.drive_axis=null
 	icon_hints.above_hands=false
-	if not camera_install.key.is_empty() or vitals.view.busy():
+	if not camera_install.key.is_empty() or vitals.view.busy() or handbook.phone.camera_app.live:
 		prompt.text=""
 		icon_hints.sites=[]; icon_hints.handle=null
 		interaction_indicator.reset()

@@ -148,6 +148,11 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 		context=Action.cue(&"light_toggle","F","F 取出并打开手电","取手电")
 	var phone := "Tab 查看通知" if has_banner else "Tab 打开手机"
 	var phone_hint=Action.cue(&"phone_notifications" if has_banner else &"phone","Tab",phone,"通知" if has_banner else "手机")
+	if held=="phone" and not has_banner and inv.c.handbook.phone.juxin.world_show:
+		var share=inv.c.handbook.phone.juxin
+		var withdraw="收回"+share.CODES[share.code_kind][0]
+		phone="Tab "+withdraw
+		phone_hint=Action.cue(&"phone","Tab",phone,withdraw)
 	if power.docked():
 		if power.can_pickup():
 			phone="Tab 取回手机"

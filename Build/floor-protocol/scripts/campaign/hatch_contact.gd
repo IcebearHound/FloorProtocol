@@ -67,7 +67,7 @@ func update(at: Vector3,amount: float,grabbed: bool,escape: Dictionary,clock: fl
 func at_cover() -> bool:
 	return trapped or insertion>0. or getting_up>0.
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(equipment) or hips<0 or spine<0: return
 	var eq=equipment
 	if not eq.chains.has("right") or not eq.chains.has("left"): return

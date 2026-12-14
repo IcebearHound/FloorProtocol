@@ -58,7 +58,7 @@ func sync(t: float):
 		handset.transform=Transform3D(Basis.IDENTITY,REST)
 		update_cord()
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not active: return
 	var body=actor.global_basis.orthonormalized()
 	var head_pose=world_pose(head)

@@ -33,7 +33,7 @@ func _process(delta: float):
 	influence=pose_blend
 	var owner=contact_owner.get_ref() if contact_owner else null
 	if receiver and active_pose and owner: owner.orient_bound_receiver()
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	contact_error=INF
 	var owner=contact_owner.get_ref() if contact_owner else null
 	if not owner or not is_instance_valid(actor) or not is_instance_valid(rig): return

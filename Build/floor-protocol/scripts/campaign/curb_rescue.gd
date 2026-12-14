@@ -56,16 +56,16 @@ func offer() -> Vector3:
 	at.z+=.078*sin(rise*PI)
 	return actor.to_global(at)
 
-func _process_modification():
+func _process_modification_with_delta(delta: float):
 	if waiting or copy: reach_out()
-	elif helping: push_bar()
+	elif helping: push_bar(delta)
 	var wrist=world_pose(chains.right.hand).origin
 	var axis=world_pose(chains.right.forearm).origin.direction_to(wrist)
 	cuff.global_transform=Transform3D(Basis(Quaternion(Vector3.UP,axis)),wrist-axis*.06)
 
-func push_bar():
+func push_bar(delta: float):
 	if carried<.01:
-		super._process_modification()
+		super._process_modification_with_delta(delta)
 		return
 	var frame=winch.basis
 	var down=-frame.y

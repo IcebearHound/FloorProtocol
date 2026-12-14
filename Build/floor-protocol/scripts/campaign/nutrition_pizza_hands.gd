@@ -26,7 +26,7 @@ func configure(owner,c,p,food):
 	rig.skeleton_updated.connect(capture)
 func usable() -> bool:
 	return nutrition!=null and chapter!=null and is_instance_valid(player) and is_instance_valid(equipment) and player.equipment==equipment and equipment.rig==rig and equipment.chains.has("right") and equipment.palms.has("right") and is_instance_valid(prop) and nutrition.effects.has(player.peer_id) and player.held_item.shows("nutrition") and not player.downed and not player.hidden and not player.captured and not player.inventory.bag_open
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not usable() or not equipment.chains.has("right") or not equipment.palms.has("right"): return
 	var t=float(nutrition.effects[player.peer_id].time)
 	var basis=player.avatar.global_basis.orthonormalized()

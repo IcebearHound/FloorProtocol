@@ -30,7 +30,7 @@ class Listen extends SkeletonModifier3D:
 	var head=-1
 	var tilt=0.
 	var body: Node3D
-	func _process_modification():
+	func _process_modification_with_delta(_delta: float):
 		var skeleton=get_skeleton()
 		if head<0 or is_zero_approx(tilt): return
 		var pose=skeleton.get_bone_global_pose(head)

@@ -270,7 +270,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 				pos+=Vector3(.002,-.076,0)*(1.-lift)
 				angle.x-=.21*(1.-lift)
 			model.transform=Transform3D(Basis.from_euler(angle),pos+shift+lower)
-			model.visible=model.visible and not (is_instance_valid(chapter) and chapter.panel.visible and chapter.modal_key=="handbook")
+			# The panel closes before the 3D phone finishes lowering.
+			# Never draw the first-person phone underneath that same device.
+			if is_instance_valid(chapter):
+				var device=chapter.handbook.phone.device
+				if (chapter.panel.visible and chapter.modal_key=="handbook") or (is_instance_valid(device) and device.visible):
+					model.hide()
 		if key=="lure" and action=="lure":
 			model.position.z-=.16*reach
 			if progress>.68: model.hide()

@@ -155,6 +155,7 @@ func refresh_hud(delta: float=0.0):
 	var p=c.game.local_player
 	var shown=c.enabled and c.game.phase=="playing" and is_instance_valid(p) and not c.game.ui_block and c.actions.talking.is_empty()
 	if shown: shown=not p.captured and p.death_until<=clock() and not p.monitor
+	if shown and is_instance_valid(c.handbook.phone.camera_app): shown=not c.handbook.phone.camera_app.live
 	c.vitals.view.present(c,p,shown and not c.paused and not c.failure)
 	close_call.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
 	ration.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)

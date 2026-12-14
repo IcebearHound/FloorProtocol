@@ -96,7 +96,7 @@ func grip_edge(side: String,at: Vector3,axis: Vector3):
 	if fingertips.has(side):
 		swing(chains[side].hand,fingertips[side],joint+paper.global_basis*axis)
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	if not on_porch: return
 	hand_error=0.
 	var frame=actor.global_basis.orthonormalized()

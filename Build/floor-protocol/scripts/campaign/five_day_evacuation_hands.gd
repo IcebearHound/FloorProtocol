@@ -211,7 +211,7 @@ func reach(side: String,point: Vector3,normal: Vector3):
 		equipment.orient(finger[0],Basis(axis,turns[mini(int(finger[1]),3)])*equipment.world_pose(finger[0]).basis.orthonormalized())
 	targets[side]=point
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	targets={}
 	if not usable(): return
 	var f=route.e.c.public.five_day; var s=f.world.get("evacuation",{}).get("route",{})

@@ -35,7 +35,7 @@ class CounterPose extends SkeletonModifier3D:
 		targets=points; head_pitch=pitch; head_yaw=yaw
 		active=not targets.is_empty()
 		if not active: assigned.clear()
-	func _process_modification():
+	func _process_modification_with_delta(_delta: float):
 		if not is_instance_valid(actor) or not is_instance_valid(rig): return
 		assigned.clear()
 		var head=int(joints.get("head",-1))

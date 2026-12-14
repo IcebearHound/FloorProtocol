@@ -20,7 +20,7 @@ func build(owner,p):
 func usable() -> bool:
 	return gate!=null and is_instance_valid(gate.fittings) and is_instance_valid(player) and is_instance_valid(equipment) and equipment.rig==rig and player.equipment==equipment and not player.hidden and not player.downed and not player.captured and not gate.operating(player.peer_id).is_empty()
 
-func _process_modification():
+func _process_modification_with_delta(_delta: float):
 	contacts.clear()
 	if not usable(): return
 	var job=gate.operating(player.peer_id)

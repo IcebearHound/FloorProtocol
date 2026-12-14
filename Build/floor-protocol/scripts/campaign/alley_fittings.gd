@@ -39,7 +39,7 @@ class Pivot extends SkeletonModifier3D:
 		var local_axis=(rig.global_basis.inverse()*body.global_basis*axis).normalized()
 		frame.basis=Basis(local_axis,angle)*frame.basis
 		rig.set_bone_global_pose(joint,frame)
-	func _process_modification():
+	func _process_modification_with_delta(_delta: float):
 		adjust(spine,Vector3.RIGHT,recoil)
 		adjust(spine,Vector3.BACK,bend*.28)
 		adjust(head,Vector3.UP,early)

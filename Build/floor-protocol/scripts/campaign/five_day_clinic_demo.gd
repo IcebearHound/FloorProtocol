@@ -20,7 +20,7 @@ class Demonstrator extends "res://scripts/campaign/linen_grip.gd":
 		orient_grip(side,Basis(palm,fingers,palm.cross(fingers)))
 		return target.distance_to(world_pose(chain.hand).origin)
 
-	func _process_modification():
+	func _process_modification_with_delta(_delta: float):
 		if studying and head>=0:
 			orient(head,Basis(actor.global_basis.x.normalized(),.47)*world_pose(head).basis.orthonormalized())
 		if opening:
