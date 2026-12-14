@@ -12,7 +12,7 @@ var active=false
 var page=""
 var atmosphere: Control
 var clock_label: Label
-var passage=preload("res://scripts/registry_passage.gd").new()
+var passage: Node3D
 var desk=preload("res://scripts/registry_desk.gd").new()
 var clock_model: Node3D
 var clock_second=-1
@@ -72,6 +72,7 @@ func _build_room(owner):
 	camera=game.preview_camera
 	camera.environment=lighting.build(scene)
 	camera.h_offset=0.0
+	passage=preload("res://scripts/registry_passage.gd").new()
 	scene.add_child(passage); passage.build()
 	passage.struck.connect(_glass_struck)
 	desk.place(scene)

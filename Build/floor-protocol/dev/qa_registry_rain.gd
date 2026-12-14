@@ -11,6 +11,11 @@ func run():
 	DirAccess.make_dir_recursive_absolute(output)
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000); root.size=Vector2i(1440,900)
 	Engine.max_fps=60
+	# The collision baker creates a stage without building the visual room.
+	var before=Node.get_orphan_node_ids().size()
+	var shell=preload("res://scripts/menu_stage.gd").new()
+	shell.free()
+	check(Node.get_orphan_node_ids().size()==before,"a stage used for baking leaves no detached window")
 	game=Session.new(); root.add_child(game)
 	await frames(3)
 	root.position=Vector2i(-12000,-12000)
