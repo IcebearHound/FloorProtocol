@@ -2,6 +2,13 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## Fixed enamel signs belong to the scene, not the player's compass. The
 ## glyphs use the same depth test and local transform as the original type.
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const TRANSIT=Color("174780")
+const CLINIC=Color("143875")
+const PORCELAIN=Color("f4f5f0")
+const LIMESTONE=Color("efe4cb")
+const BRONZE=Color("594432")
+const HAZARD=Color("ffba28")
+static var finishes={}
 const CAPTIONS={
 	"槐荫里站·北街入口":"metro","↑地铁检修通道":"metro","↑站厅·出口":"stairs","槐荫里站\n应急集合点":"bus",
 	"地下检修间":"tools","备件·工具":"tools","槐荫公寓·住户入口":"apartment","槐荫驿站·收发入口":"parcel",
@@ -26,6 +33,23 @@ const GATES={
 	"G-W":["WEST GATE",0.,["fuel","加油站","Filling Station"],["medical","社区医院","Hospital"]],
 	"G-E":["EAST GATE",PI,["camp","房车营地","RV Park"],["park","街角公园","Park"]]
 }
+
+# A little diffuse fill on printed faces keeps dark ink legible in shadow.
+# A sign must never recolour the steelwork sharing its original material.
+static func finish(tint: Color) -> StandardMaterial3D:
+	if not finishes.has(tint):
+		var mat=StandardMaterial3D.new()
+		mat.albedo_color=tint
+		mat.roughness=.51
+		mat.metallic_specular=.24
+		mat.emission_enabled=true
+		mat.emission=tint
+		mat.emission_energy_multiplier=.38
+		finishes[tint]=mat
+	return finishes[tint]
+
+static func enamel(parent: Node3D,at: Vector3,size: Vector3,tint: Color) -> MeshInstance3D:
+	return panel_mesh(parent,at,size,finish(tint))
 
 static func emblem(parent: Node3D,at: Vector3,kind: String,height: float,tint: Color) -> Sprite3D:
 	var mark=Sprite3D.new()
@@ -59,6 +83,7 @@ static func letter(label: Label3D):
 	if width<=0: return
 	if text=="槐荫里站·北街入口": label.pixel_size*=1.32
 	elif text in ["2F门诊·诊疗","3F住院·留观","楼梯STAIRS"]: label.pixel_size*=1.26
+	elif kind in ["medical","bed"] and label.get_parent().has_node("Backing"): label.pixel_size*=1.08
 	elif text in ["西寝室","东寝室","公共餐厅","接待登记","医务检查","03/集中配餐"]: label.pixel_size*=1.12
 	elif text in ["←黄线核验区","登车←","登车↑","检修区/07","07/西寝室","07/东寝室","收款窗口"]: label.pixel_size*=.97
 	elif label.name=="Lettering" and text.is_valid_int():
@@ -71,10 +96,41 @@ static func letter(label: Label3D):
 	mark.layers=label.layers
 	mark.visibility_range_end=label.visibility_range_end
 
+# Prepared streets and live builds use the same backing nodes. Wrap the
+# lower trim around the metal, including plates mounted across the Z axis.
+static func reface(label: Label3D,backing: String,base: Color,ink: Color,stripe: Color=Color.TRANSPARENT):
+	var panel=label.get_parent().get_node_or_null(backing) as MeshInstance3D
+	if not panel: return
+	panel.material_override=finish(base)
+	label.modulate=ink
+	label.outline_size=0
+	label.shaded=false
+	if stripe.a>0:
+		var size=panel.get_aabb().size
+		var band=enamel(panel,Vector3(0,-size.y*.439,0),Vector3(size.x+.003,size.y*.085,size.z+.003),stripe)
+		band.layers=panel.layers
+		band.visibility_range_end=panel.visibility_range_end
+
 static func street(map: Node3D):
 	if map.has_meta("street_signs") or map.get_meta("layout_revision","")!="huaiyin-v6": return
 	map.set_meta("street_signs",true)
-	for label in map.find_children("*","Label3D",true,false): letter(label)
+	var hospital=map.get_node_or_null("Buildings/B01/HospitalUpper")
+	for label in map.find_children("*","Label3D",true,false):
+		var holder=label.get_parent()
+		if hospital and hospital.is_ancestor_of(label):
+			reface(label,"Backing",PORCELAIN,CLINIC,Color("2868b0"))
+		elif holder.name=="MetroLayoutStudy":
+			if label.name=="StationName": reface(label,"StationSignPanel",TRANSIT,Color.WHITE,GOLD)
+			elif label.name in ["ServiceSign","ConcourseSign"]: reface(label,str(label.name)+"Panel",INK,Color.WHITE,GOLD)
+		elif holder.name=="BoardingStop" and label.name=="StationName":
+			reface(label,"StationNameplate",TRANSIT,Color.WHITE,GOLD)
+		elif holder.name=="PostalEntrance":
+			reface(label,"ParcelSign",LIMESTONE,Color("422811"),Color("e76418"))
+		elif holder.name=="SideEntrySign":
+			reface(label,"HelpSign",Color("244571"),Color.WHITE)
+		elif holder.name=="EnamelSign" and label.name=="Lettering":
+			reface(label,"Plate",Color("45342b"),PAPER)
+		letter(label)
 
 static func passage(parent: Node3D,at: Vector3,width: float,metro: bool) -> Node3D:
 	# Two fixed lintels straddle the moving grille. Only the approach face
@@ -88,13 +144,20 @@ static func passage(parent: Node3D,at: Vector3,width: float,metro: bool) -> Node
 		var face=sign.mount(sign,Vector3(0,0,.29*side),PI if side<0 else 0.)
 		sign.plate(face,Vector3.ZERO,Vector3(width,.095,.105),CAST)
 		sign.plate(face,Vector3(0,0,.059),Vector3(2.20,.434,.072),TRIM)
-		sign.plate(face,Vector3(0,0,.096),Vector3(2.16,.40,.012),TEAL if metro else Color("793e23"))
-		for x in [-1.,1.]:
-			sign.plate(face,Vector3(x,0,.11),Vector3(.034,.034,.018),TRIM)
+		enamel(face,Vector3(0,0,.096),Vector3(2.16,.40,.012),TRANSIT if metro else HAZARD)
 		var words="地铁方向 · 分隔闸" if metro else "市政方向 · 隔离栅"
 		if side<0: words="地铁分隔闸" if metro else "市政隔离栅"
-		emblem(face,Vector3(-.78 if side>0 else -.59,0,.108),"metro" if metro else "gate",.292,PAPER)
-		sign.print_on(face,Vector3(.194 if side>0 else .112,0,.108),words,.182)
+		var icon_x=-.78 if side>0 else -.59
+		if metro:
+			enamel(face,Vector3(icon_x,0,.105),Vector3(.36,.396,.006),GOLD)
+		else:
+			for end in [-1,1]:
+				for i in 3:
+					enamel(face,Vector3(end*(.982+.019*i),-.122+.122*i,.105),Vector3(.109,.063,.006),INK).rotation.z=.39
+		emblem(face,Vector3(icon_x,0,.111),"metro" if metro else "gate",.292,INK)
+		# Leave a clear margin on both sides of the municipal warning hatches.
+		var text_x=.202 if metro else .151
+		sign.print_on(face,Vector3(text_x if side>0 else .112,0,.108),words,.182 if metro else .174,Color.WHITE if metro else INK)
 	return sign
 
 static func gate(post: Node3D,key: String,side: int):
@@ -107,35 +170,55 @@ static func gate(post: Node3D,key: String,side: int):
 	sign.directory(key,left,row[2] if left else row[3])
 
 func directory(key: String,left: bool,place: Array):
-	# The mast continues the fixed control box, never the moving scissor leaf.
-	# Two bolted rails and a rolled rim carry a front and a return face.
-	plate(self,Vector3(0,1.34,0),Vector3(.106,1.60,.106),CAST)
-	for y in [0.65,1.47]:
-		plate(self,Vector3(0,y,0),Vector3(.142,.074,.14),TRIM)
-	var panel=mount(self,Vector3(0,2.12,0))
-	plate(panel,Vector3.ZERO,Vector3(2.23,1.05,.124),TRIM)
-	var enamel=plate(panel,Vector3.ZERO,Vector3(2.20,1.02,.131),Color("154440"))
-	# A little reflected colour keeps the green enamel distinct from the
-	# dark steel when the front of the post is in the building's shadow.
-	var finish=enamel.material_override
-	finish.emission_enabled=true
-	finish.emission=Color("123532")
-	finish.emission_energy_multiplier=.48
-	plate(panel,Vector3(0,.16,0),Vector3(2.15,.018,.135),PAPER)
+	# Separate the permanent property plaque from the replaceable direction
+	# blade. Both clamp to the fixed post, clear of the moving gate.
+	plate(self,Vector3(0,1.54,0),Vector3(.106,2.,.106),CAST)
+	for y in [.65,1.47,2.27]:
+		plate(self,Vector3(0,y,0),Vector3(.142,.062,.14),TRIM)
+	var plaque=mount(self,Vector3(0,2.47,0))
+	plate(plaque,Vector3.ZERO,Vector3(2.04,.352,.11),TRIM)
+	enamel(plaque,Vector3.ZERO,Vector3(2.014,.326,.118),BRONZE)
 	for side in [-1,1]:
-		for y in [-.436,.43]:
-			plate(panel,Vector3(side*1.028,y,0),Vector3(.033,.033,.144),TRIM)
-	var front=mount(panel,Vector3(0,0,.072))
-	print_on(front,Vector3(-.56,.335,0),"槐荫里  "+Signs.GATES[key],.182)
-	print_on(front,Vector3(.55,.33,0),GATES[key][0],.126,Color("c4dace"))
+		plate(plaque,Vector3(.944*side,0,0),Vector3(.028,.028,.134),TRIM)
+	print_on(plaque,Vector3(-.44,0,.064),"槐荫里  "+Signs.GATES[key],.169)
+	print_on(plaque,Vector3(.493,0,.064),GATES[key][0],.13,Color("eac696"))
+	var back=mount(plaque,Vector3(0,0,-.064),PI)
+	print_on(back,Vector3.ZERO,"槐  荫  里     /     HUAIYINLI",.154)
+
+	var blade=mount(self,Vector3(0,1.91,0))
+	plate(blade,Vector3.ZERO,Vector3(2.29,.664,.11),TRIM)
+	var front=mount(blade,Vector3(0,0,.059))
 	var dir=-1 if left else 1
-	var arrow=emblem(front,Vector3(.803*dir,-.166,0),"arrow",.395,GOLD)
+	var transit=place[0] in ["metro","bus"]
+	var base=LIMESTONE
+	var ink=INK
+	var accent=Color("853c20")
+	var cap=INK
+	if transit:
+		base=TRANSIT
+		ink=Color.WHITE
+		accent=Color.WHITE
+		enamel(front,Vector3(-.255*dir,-.278,.009),Vector3(1.74,.027,.005),GOLD)
+	elif place[0]=="medical":
+		base=PORCELAIN
+		ink=CLINIC
+		accent=CLINIC
+		cap=CLINIC
+	elif place[0] in ["camp","park"]:
+		base=Color("e6d1a8")
+		accent=BRONZE
+		cap=BRONZE
+	enamel(front,Vector3(-.256*dir,0,0),Vector3(1.752,.634,.012),base)
+	enamel(front,Vector3(.877*dir,0,0),Vector3(.51,.634,.012),cap)
+	var arrow=emblem(front,Vector3(.877*dir,0,.014),"arrow",.399,GOLD)
 	arrow.flip_h=left
-	emblem(front,Vector3(-.79*dir,-.165,0),place[0],.378,PAPER)
-	print_on(front,Vector3(0,-.092,0),place[1],.257)
-	print_on(front,Vector3(0,-.338,0),place[2],.129,Color("c4dace"))
-	var reverse=mount(panel,Vector3(0,0,-.072),PI)
-	print_on(reverse,Vector3(0,.33,0),"槐  荫  里     /     HUAIYINLI",.159)
-	emblem(reverse,Vector3(-.601,-.166,0),"gate",.398,PAPER)
-	print_on(reverse,Vector3(.219,-.089,0),Signs.GATES[key],.277)
-	print_on(reverse,Vector3(.219,-.342,0),GATES[key][0],.143,Color("c4dace"))
+	emblem(front,Vector3(-.847*dir,0,.014),place[0],.388,accent)
+	print_on(front,Vector3(0,.082,.014),place[1],.261,ink)
+	print_on(front,Vector3(0,-.167,.014),place[2],.132,ink)
+
+	var reverse=mount(blade,Vector3(0,0,-.059),PI)
+	enamel(reverse,Vector3.ZERO,Vector3(2.26,.634,.012),LIMESTONE)
+	enamel(reverse,Vector3(-.261,0,.009),Vector3(.016,.421,.005),BRONZE)
+	emblem(reverse,Vector3(-.64,0,.014),"gate",.41,BRONZE)
+	print_on(reverse,Vector3(.331,.084,.014),Signs.GATES[key],.277,INK)
+	print_on(reverse,Vector3(.331,-.173,.014),GATES[key][0],.143,BRONZE)

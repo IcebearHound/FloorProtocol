@@ -61,7 +61,7 @@ func build(c):
 		plate(leaf,Vector3(-side*.619,0,.043),Vector3(.016,2.68,.015),TRIM)
 		for y in [-1.066,.83]:
 			plate(leaf,Vector3(0,y,.044),Vector3(1.21,.017,.015),INK)
-		plate(leaf,Vector3(0,-.185,.046),Vector3(1.217,.224,.019),Color("18393a"))
+		Wayfinding.enamel(leaf,Vector3(0,-.185,.046),Vector3(1.217,.224,.019),Color("a32f23"))
 		plate(leaf,Vector3(0,-.308,.046),Vector3(1.217,.016,.017),BRASS)
 		print_on(leaf,Vector3(-side*.274,-.191,.059),"隔 离 区" if side<0 else "严 禁 进 入",.109,Color("e1d9b8"))
 		Wayfinding.emblem(leaf,Vector3(side*.095,-.185,.06),"lock" if side<0 else "no_entry",.161,Color("e1d9b8"))

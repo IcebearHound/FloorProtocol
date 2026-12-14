@@ -28,6 +28,18 @@ func drill():
 	print("ENAMEL ",labels.size())
 	check(labels.size()>=40 and labels.all(func(n):return not n.no_depth_test),"depth-tested scene lettering")
 	check(c.map.find_children("StreetDirectory","Node3D",true,false).size()==8,"two directories per gate")
+	var hospital=c.map.get_node("Buildings/B01/HospitalUpper")
+	var clinic=0
+	for mark in labels:
+		if not hospital.is_ancestor_of(mark): continue
+		var line=mark.get_parent()
+		var backing=line.get_parent().get_node("Backing").get_active_material(0).albedo_color
+		if backing.get_luminance()>.8 and line.modulate.b>line.modulate.g and line.modulate.get_luminance()<.3 and mark.modulate==line.modulate:
+			clinic+=1
+	check(clinic>=13,"blue lettering and icons on light clinic, stair and room signs")
+	var station=c.map.get_node("Underground/MetroLayoutStudy")
+	var navy=station.get_node("StationSignPanel").get_active_material(0).albedo_color
+	check(navy.b>navy.g and station.get_node("StationName").modulate.get_luminance()>.8,"light lettering on the blue station fascia")
 	for key in c.five_day.underground.gate_labels:
 		var lintel=c.five_day.underground.gate_labels[key]
 		check(lintel.find_children("WayfindingIcon","Sprite3D",true,false).size()==2 and not c.five_day.underground.gates[key].is_ancestor_of(lintel),"fixed near and return panels at "+key)
@@ -83,11 +95,17 @@ func drill():
 		await snap(key)
 	for pair in [
 		["north",Vector3(-34,.15,-41.8),Vector3(-36.17,3.1,-47.6)],
+		["north_transit",Vector3(-26,.15,-41.8),Vector3(-24.306,3.1,-47.6)],
 		["entrance",Vector3(-34,.15,-54),Vector3(-36.17,3.1,-47.6)],
+		["parcel",Vector3(-38.8,.15,57.5),Vector3(-38.8,3.4,63.55)],
+		["boarding",Vector3(21.35,.15,57),Vector3(21.35,2.78,62.56)],
 		["metro",Vector3(-11,.17,-52),Vector3(-11,3.1,-60)],
+		["station_hall",Vector3(-18,-5.88,-74),Vector3(-12.2,-3.43,-74)],
 		["lift",Vector3(-42.6,.2,-19),Vector3(-42.6,2.5,-23)],
 		["room",Vector3(-41.6,4.2,-20.385),Vector3(-45.8,6.95,-20.385)],
 		["hospital",Vector3(-80.6,3.4,-36),Vector3(-80.6,5.2,-46)],
+		["hospital_front",Vector3(-80.65,.15,-54),Vector3(-80.65,2.87,-46.64)],
+		["hospital_room",Vector3(-80.65,3.4,-41.4),Vector3(-76.79,5.48,-41.41)],
 		["metro_gate",Vector3(-1,-9.3,-26.1),Vector3(0,-6.6,-31.2)],
 		["metro_return",Vector3(-1,-9.3,-36.4),Vector3(0,-6.6,-31.2)],
 		["municipal",Vector3(-1,-9.3,-29.3),Vector3(0,-6.6,-24.)]]:

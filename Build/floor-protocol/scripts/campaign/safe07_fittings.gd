@@ -2,6 +2,7 @@ extends Node3D
 ## Local set dressing only. Doors, the reader's reach volume and all evidence
 ## remain owned by the chapter. All measurements are in intake-room metres.
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const MINT="aeefd6"
 const PAPER="eee1bf"
 const PLATE="203537"
@@ -36,7 +37,7 @@ func ink(parent: Node3D,at: Vector3,copy: String,height: float,tint: String=PAPE
 	var line=Label3D.new(); parent.add_child(line)
 	line.font=FONT; line.font_size=48; line.pixel_size=height/48; line.outline_size=0
 	line.text=copy; line.position=at; line.modulate=Color(tint)
-	preload("res://scripts/campaign/scene_wayfinding.gd").letter(line)
+	Wayfinding.letter(line)
 	return line
 
 func install(c):
@@ -51,10 +52,10 @@ func install(c):
 		var west=door.ends_with("left")
 		for face in [inside,outside]:
 			var sign=group(face,Vector3(0,.425,0))
-			slab(sign,Vector3.ZERO,Vector3(1.06,.405,.018),PLATE)
-			slab(sign,Vector3(0,.178,.012),Vector3(1.05,.022,.003),"dd9a67",true)
+			Wayfinding.enamel(sign,Vector3.ZERO,Vector3(1.06,.405,.018),Wayfinding.BRONZE)
+			Wayfinding.enamel(sign,Vector3(0,.178,.012),Vector3(1.05,.022,.003),Color("dbaf72"))
 			ink(sign,Vector3(0,.045,.014),"07   /   西寝室" if west else "07   /   东寝室",.108)
-			ink(sign,Vector3(0,-.09,.014),"门禁独立     请勿代开" if face==inside else "夜间请保持安静",.047,MINT)
+			ink(sign,Vector3(0,-.09,.014),"门禁独立     请勿代开" if face==inside else "夜间请保持安静",.047,"eed2a7")
 			var latch=group(face,Vector3(-.69 if face==inside else .69,-.127,.03))
 			slab(latch,Vector3.ZERO,Vector3(.15,.345,.052),PLATE)
 			slab(latch,Vector3(0,.113,.028),Vector3(.08,.022,.008),MINT,true)
@@ -77,10 +78,10 @@ func install(c):
 	var light=OmniLight3D.new(); reader.add_child(light); light.position=Vector3(0,.065,.19); light.light_color=Color(MINT); light.light_energy=.22; light.omni_range=1.05
 	# Hang the canteen ledger where the player can see it behind the server.
 	var ledger=group(self,Vector3(0,2.255,-7.81))
-	slab(ledger,Vector3.ZERO,Vector3(3.7,.872,.038),PLATE)
-	slab(ledger,Vector3(0,.39,.023),Vector3(3.69,.04,.005),"d69666",true)
+	Wayfinding.enamel(ledger,Vector3.ZERO,Vector3(3.7,.872,.038),Color("603526"))
+	Wayfinding.enamel(ledger,Vector3(0,.39,.023),Vector3(3.69,.04,.005),Color("e7b376"))
 	ink(ledger,Vector3(0,.155,.031),"03       /       集 中 配 餐",.167)
-	breakfast=ink(ledger,Vector3(0,-.163,.031),"晚餐     ·     本批 12 份",.15,MINT)
+	breakfast=ink(ledger,Vector3(0,-.163,.031),"晚餐     ·     本批 12 份",.15,"ffde9e")
 	intercom=preload("res://scripts/campaign/safe07_intercom.gd").new()
 	add_child(intercom); intercom.install(self,c)
 	ward=preload("res://scripts/campaign/safe07_shift.gd").new()
@@ -94,7 +95,7 @@ func sync(view: Dictionary):
 	last_state=state
 	display.text=("08:20   陈医生\n隔离区    已签入" if state[1] else "08:20  /  新记录\n按 E 查阅") if morning else "隔离区   ·   在线"
 	breakfast.text=("早餐     ·     12 份    撤 1 份" if state[2] else "早餐     ·     本批 13 份") if morning else "晚餐     ·     本批 12 份"
-	breakfast.modulate=Color("ffb586" if morning else MINT)
+	breakfast.modulate=Color("ffb586" if morning else "ffde9e")
 
 func wake(door: String):
 	var lever=levers.get(door)

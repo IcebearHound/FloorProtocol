@@ -2,6 +2,7 @@ extends Node3D
 ## The counter, the duplicate ticket and the empty desk all follow the same
 ## snapshot as the door reader. There is no local second copy of the decision.
 const DARK="203435"
+const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const IVORY="e8dec0"
 const MINT="a3ebd2"
 const AMBER="ffba7a"
@@ -52,9 +53,9 @@ func build(f,c):
 	# on the beds rather than on the doorway.
 	for i in 3:
 		var node=f.group(self,Vector3((i-1)*8,2.732,-1.868))
-		f.slab(node,Vector3.ZERO,Vector3(1.87,.325,.06),DARK)
-		f.slab(node,Vector3(0,.136,.034),Vector3(1.84,.022,.01),MINT,true)
-		f.ink(node,Vector3(0,-.012,.036),["西 寝 室","公 共 餐 厅","东 寝 室"][i],.148)
+		Wayfinding.enamel(node,Vector3.ZERO,Vector3(1.87,.325,.06),Wayfinding.LIMESTONE)
+		Wayfinding.enamel(node,Vector3(0,.136,.034),Vector3(1.84,.022,.01),Wayfinding.BRONZE)
+		f.ink(node,Vector3(0,-.012,.036),["西 寝 室","公 共 餐 厅","东 寝 室"][i],.148,"31251d")
 	for i in c.safe07.BED_POINTS.size():
 		var at=c.safe07.BED_POINTS[i]
 		var bed=BED.instantiate()
@@ -99,15 +100,16 @@ func build(f,c):
 		var hood=f.group(desk,Vector3(0,2.47,.31))
 		for side in [-1,1]:
 			f.slab(hood,Vector3(1.09*side,.421,0),Vector3(.014,.71,.014),"323737")
-		f.slab(hood,Vector3.ZERO,Vector3(2.52,.342,.217),DARK)
-		f.slab(hood,Vector3(-.965,0,.115),Vector3(.55,.34,.014),"895632" if not i else "36635d")
+		Wayfinding.enamel(hood,Vector3.ZERO,Vector3(2.52,.342,.217),Wayfinding.LIMESTONE if not i else Wayfinding.PORCELAIN)
+		Wayfinding.enamel(hood,Vector3(-.965,0,.115),Vector3(.55,.34,.014),Color("994628") if not i else Wayfinding.CLINIC)
 		f.ink(hood,Vector3(-.965,0,.132),"0"+str(i+1),.214)
-		f.ink(hood,Vector3(.092,0,.119),"接 待 登 记" if not i else "医 务 检 查",.164)
+		var copy_color="31251d" if not i else Wayfinding.CLINIC.to_html(false)
+		f.ink(hood,Vector3(.092,0,.119),"接 待 登 记" if not i else "医 务 检 查",.164,copy_color)
 		var back=f.group(hood,Vector3(0,0,-.119),PI)
-		f.ink(back,Vector3.ZERO,"01    /   接 待 登 记" if not i else "02    /   医 务 检 查",.146)
-		lit_strips.append(f.slab(hood,Vector3(0,-.18,0),Vector3(2.32,.021,.126),"ffeab8" if not i else "c1f5e5",true))
+		f.ink(back,Vector3.ZERO,"01    /   接 待 登 记" if not i else "02    /   医 务 检 查",.146,copy_color)
+		lit_strips.append(f.slab(hood,Vector3(0,-.18,0),Vector3(2.32,.021,.126),"ffeab8" if not i else "e1efff",true))
 		var lamp=SpotLight3D.new(); hood.add_child(lamp); lamp.position=Vector3(0,-.24,.32)
-		lamp.rotation_degrees.x=-99; lamp.spot_angle=57; lamp.spot_range=3.3; lamp.light_color=Color("ffdcac" if not i else "cefff3")
+		lamp.rotation_degrees.x=-99; lamp.spot_angle=57; lamp.spot_range=3.3; lamp.light_color=Color("ffdcac" if not i else "e1efff")
 		lamp.light_specular=.22; desk_lights.append(lamp)
 		# Service shutters, not blocking geometry in the walking lane.
 		f.slab(desk,Vector3(0,.48,.406),Vector3(2.13,.756,.036),DARK)

@@ -22,8 +22,11 @@ func plate(root: Node3D,at: Vector3,extent: Vector3,color: Color) -> MeshInstanc
 		mat.albedo_color=color; mat.roughness=.76
 		if color==TRIM: mat.metallic=.55; mat.roughness=.42
 		palette[color]=mat
+	return panel_mesh(root,at,extent,palette[color])
+
+static func panel_mesh(root: Node3D,at: Vector3,extent: Vector3,material: Material) -> MeshInstance3D:
 	var obj=MeshInstance3D.new(); var box=BoxMesh.new()
-	box.size=extent; obj.mesh=box; obj.material_override=palette[color]
+	box.size=extent; obj.mesh=box; obj.material_override=material
 	obj.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(obj); obj.position=at
 	return obj

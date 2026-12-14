@@ -51,13 +51,13 @@ func build(owner,origin: Vector3):
 func direction(at: Vector3,yaw: float,toward: String,symbol: String):
 	var sign=mount(self,at,yaw)
 	plate(sign,Vector3.ZERO,Vector3(2.12,.62,.061),INK)
-	plate(sign,Vector3(0,0,.032),Vector3(2.04,.56,.012),TEAL)
-	plate(sign,Vector3(-.717,0,.04),Vector3(.513,.56,.01),GOLD)
+	Wayfinding.enamel(sign,Vector3(0,0,.032),Vector3(2.04,.56,.012),Wayfinding.TRANSIT)
+	Wayfinding.enamel(sign,Vector3(-.717,0,.04),Vector3(.513,.56,.01),GOLD)
 	print_on(sign,Vector3(-.717,0,.053),"07",.34,INK)
 	Wayfinding.emblem(sign,Vector3(-.228,0,.051),symbol,.314,PAPER)
 	print_on(sign,Vector3(.468,0,.051),toward,.211)
 	lit(plate(sign,Vector3(0,.322,.064),Vector3(1.83,.021,.091),PAPER),PAPER)
-	light(sign,Vector3(0,.368,.487),Color("76e8cb"),.52,3.2)
+	light(sign,Vector3(0,.368,.487),Color("fff2dd"),.52,3.2)
 
 func approach_lights():
 	# Wall positions measured in the original maintenance tunnel and at
@@ -72,7 +72,7 @@ func approach_lights():
 	for spec in [[Vector3(-24,-9.3055,-54.16),PI,11.],[Vector3(-31.267,-9.3055,-64.86),PI*.5,16.6]]:
 		var root=mount(self,spec[0],spec[1])
 		var length=spec[2]
-		plate(root,Vector3(0,.75,0),Vector3(length,.145,.018),TEAL)
+		plate(root,Vector3(0,.75,0),Vector3(length,.145,.018),Wayfinding.TRANSIT)
 		plate(root,Vector3(0,.69,.011),Vector3(length,.014,.007),GOLD)
 		for y in [2.33,2.43]:
 			plate(root,Vector3(0,y,.049),Vector3(length,.041,.052),CAST)
@@ -108,7 +108,7 @@ func build_counter():
 	var stand=mount(root,Vector3(-.76,0,.018))
 	plate(stand,Vector3(0,1.,0),Vector3(.023,.42,.027),TRIM)
 	plate(stand,Vector3(0,1.265,0),Vector3(.425,.467,.039),INK)
-	plate(stand,Vector3(0,1.265,.021),Vector3(.39,.43,.011),TEAL)
+	Wayfinding.enamel(stand,Vector3(0,1.265,.021),Vector3(.39,.43,.011),Wayfinding.TRANSIT)
 	print_on(stand,Vector3(0,1.43,.03),"槐 荫 站 · 接 应",.038)
 	badge=print_on(stand,Vector3(0,1.352,.03),"",.063)
 	turnout=print_on(stand,Vector3(0,1.278,.03),"",.04)
@@ -163,7 +163,7 @@ func build_plate():
 		push_error("Transfer station: missing left boarding leaf")
 		return
 	plate(train_tag,Vector3(0,1.309,0),Vector3(.495,.266,.027),INK)
-	plate(train_tag,Vector3(0,1.309,.016),Vector3(.466,.236,.011),TEAL)
+	Wayfinding.enamel(train_tag,Vector3(0,1.309,.016),Vector3(.466,.236,.011),Wayfinding.TRANSIT)
 	carriage=print_on(train_tag,Vector3(-.054,1.354,.024),"",.068)
 	destination=print_on(train_tag,Vector3(-.054,1.254,.024),"",.053)
 	plate(train_tag,Vector3(.171,1.309,.024),Vector3(.106,.23,.006),PAPER)

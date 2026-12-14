@@ -1,4 +1,5 @@
 extends "res://scripts/campaign/field_hardware.gd"
+const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 ## Three enamel numbers echo the lamps outside. The pull line is independent
 ## of the moving leaves, on the safe side of their sweep.
 var windows=[]
@@ -92,10 +93,10 @@ func setup(alley,mounting: Node3D):
 		plate(bar,Vector3(x,1.16,0),Vector3(.143,2.91,.22),CAST)
 	plate(bar,Vector3(0,2.54,0),Vector3(6.88,.18,.24),CAST)
 	var sign=mount(bar,Vector3(0,2.533,-.128),PI)
-	plate(sign,Vector3.ZERO,Vector3(2.39,.48,.09),TEAL)
-	preload("res://scripts/campaign/scene_wayfinding.gd").letter(print_on(sign,Vector3(0,0,.051),"↑   便利店    20 m",.248))
-	lit(plate(sign,Vector3(0,-.218,.059),Vector3(2.39,.019,.019),TRIM),GREEN)
-	lamp=light(bar,Vector3(0,2.9,-1.32),GREEN,1.2,4.8)
+	Wayfinding.enamel(sign,Vector3.ZERO,Vector3(2.39,.48,.09),Color("27334a"))
+	Wayfinding.letter(print_on(sign,Vector3(0,0,.051),"↑   便利店    20 m",.248))
+	lit(plate(sign,Vector3(0,-.218,.059),Vector3(2.39,.019,.019),TRIM),GOLD)
+	lamp=light(bar,Vector3(0,2.9,-1.32),Color("ffe5c0"),1.2,4.8)
 	plate(bar,Vector3(0,2.534,.526),Vector3(.098,.11,1.061),CAST)
 	plate(bar,Vector3(0,2.43,1),Vector3(.229,.164,.174),INK)
 	beacon=lit(plate(bar,Vector3(0,2.429,1.091),Vector3(.159,.098,.012),WIRE),GOLD)
