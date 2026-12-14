@@ -4464,40 +4464,40 @@ Objects:  {
 	Video: 2278883195824, "Video::DiffuseColor_Texture", "Clip" {
 		Type: "Clip"
 		Properties70:  {
-			P: "Path", "KString", "XRefUrl", "", "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\body radition guy.png"
-			P: "RelPath", "KString", "XRefUrl", "", "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\body radition guy.png"
+			P: "Path", "KString", "XRefUrl", "", "Textures/Heavy hazmat suit/body radition guy.png"
+			P: "RelPath", "KString", "XRefUrl", "", "Textures/Heavy hazmat suit/body radition guy.png"
 		}
 		UseMipMap: 0
-		Filename: "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\body radition guy.png"
-		RelativeFilename: "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\body radition guy.png"
+		Filename: "Textures/Heavy hazmat suit/body radition guy.png"
+		RelativeFilename: "Textures/Heavy hazmat suit/body radition guy.png"
 	}
 	Video: 2278883196784, "Video::DiffuseColor_Texture_1", "Clip" {
 		Type: "Clip"
 		Properties70:  {
-			P: "Path", "KString", "XRefUrl", "", "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\shoes radiation guy.png"
-			P: "RelPath", "KString", "XRefUrl", "", "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\shoes radiation guy.png"
+			P: "Path", "KString", "XRefUrl", "", "Textures/Heavy hazmat suit/shoes radiation guy.png"
+			P: "RelPath", "KString", "XRefUrl", "", "Textures/Heavy hazmat suit/shoes radiation guy.png"
 		}
 		UseMipMap: 0
-		Filename: "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\shoes radiation guy.png"
-		RelativeFilename: "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\shoes radiation guy.png"
+		Filename: "Textures/Heavy hazmat suit/shoes radiation guy.png"
+		RelativeFilename: "Textures/Heavy hazmat suit/shoes radiation guy.png"
 	}
 	Video: 2274581285616, "Video::DiffuseColor_Texture_2", "Clip" {
 		Type: "Clip"
 		Properties70:  {
-			P: "Path", "KString", "XRefUrl", "", "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\guantelets radiation.png"
-			P: "RelPath", "KString", "XRefUrl", "", "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\guantelets radiation.png"
+			P: "Path", "KString", "XRefUrl", "", "Textures/Heavy hazmat suit/guantelets radiation.png"
+			P: "RelPath", "KString", "XRefUrl", "", "Textures/Heavy hazmat suit/guantelets radiation.png"
 		}
 		UseMipMap: 0
-		Filename: "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\guantelets radiation.png"
-		RelativeFilename: "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\guantelets radiation.png"
+		Filename: "Textures/Heavy hazmat suit/guantelets radiation.png"
+		RelativeFilename: "Textures/Heavy hazmat suit/guantelets radiation.png"
 	}
 	Texture: 2278883189744, "Texture::DiffuseColor_Texture", "" {
 		Type: "TextureVideoClip"
 		Version: 202
 		TextureName: "Texture::DiffuseColor_Texture"
 		Media: "Video::DiffuseColor_Texture"
-		FileName: "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\body radition guy.png"
-		RelativeFilename: "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\body radition guy.png"
+		FileName: "Textures/Heavy hazmat suit/body radition guy.png"
+		RelativeFilename: "Textures/Heavy hazmat suit/body radition guy.png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"
@@ -4508,8 +4508,8 @@ Objects:  {
 		Version: 202
 		TextureName: "Texture::DiffuseColor_Texture_1"
 		Media: "Video::DiffuseColor_Texture_1"
-		FileName: "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\shoes radiation guy.png"
-		RelativeFilename: "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\shoes radiation guy.png"
+		FileName: "Textures/Heavy hazmat suit/shoes radiation guy.png"
+		RelativeFilename: "Textures/Heavy hazmat suit/shoes radiation guy.png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"
@@ -4520,8 +4520,8 @@ Objects:  {
 		Version: 202
 		TextureName: "Texture::DiffuseColor_Texture_2"
 		Media: "Video::DiffuseColor_Texture_2"
-		FileName: "C:\Users\isaac\Documents\long lake\Assets\Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\guantelets radiation.png"
-		RelativeFilename: "Radiation Workers – Retro PSX Character Pack\Textures\Heavy hazmat suit\guantelets radiation.png"
+		FileName: "Textures/Heavy hazmat suit/guantelets radiation.png"
+		RelativeFilename: "Textures/Heavy hazmat suit/guantelets radiation.png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"

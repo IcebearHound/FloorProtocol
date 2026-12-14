@@ -4473,60 +4473,60 @@ Objects:  {
 	Video: 1486901631376, "Video::DiffuseColor_Texture", "Clip" {
 		Type: "Clip"
 		Properties70:  {
-			P: "Path", "KString", "XRefUrl", "", "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\arma pesada.png"
-			P: "RelPath", "KString", "XRefUrl", "", "minimosnter\texture\arma pesada.png"
+			P: "Path", "KString", "XRefUrl", "", "texture/arma pesada.png"
+			P: "RelPath", "KString", "XRefUrl", "", "texture/arma pesada.png"
 		}
 		UseMipMap: 0
-		Filename: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\arma pesada.png"
-		RelativeFilename: "minimosnter\texture\arma pesada.png"
+		Filename: "texture/arma pesada.png"
+		RelativeFilename: "texture/arma pesada.png"
 	}
 	Video: 1486901637136, "Video::DiffuseColor_Texture_1", "Clip" {
 		Type: "Clip"
 		Properties70:  {
-			P: "Path", "KString", "XRefUrl", "", "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\cabeza mosnter (2).png"
-			P: "RelPath", "KString", "XRefUrl", "", "minimosnter\texture\cabeza mosnter (2).png"
+			P: "Path", "KString", "XRefUrl", "", "texture/cabeza mosnter (2).png"
+			P: "RelPath", "KString", "XRefUrl", "", "texture/cabeza mosnter (2).png"
 		}
 		UseMipMap: 0
-		Filename: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\cabeza mosnter (2).png"
-		RelativeFilename: "minimosnter\texture\cabeza mosnter (2).png"
+		Filename: "texture/cabeza mosnter (2).png"
+		RelativeFilename: "texture/cabeza mosnter (2).png"
 	}
 	Video: 1486901637616, "Video::DiffuseColor_Texture_2", "Clip" {
 		Type: "Clip"
 		Properties70:  {
-			P: "Path", "KString", "XRefUrl", "", "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\body mosnter (1).png"
-			P: "RelPath", "KString", "XRefUrl", "", "minimosnter\texture\body mosnter (1).png"
+			P: "Path", "KString", "XRefUrl", "", "texture/body mosnter (1).png"
+			P: "RelPath", "KString", "XRefUrl", "", "texture/body mosnter (1).png"
 		}
 		UseMipMap: 0
-		Filename: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\body mosnter (1).png"
-		RelativeFilename: "minimosnter\texture\body mosnter (1).png"
+		Filename: "texture/body mosnter (1).png"
+		RelativeFilename: "texture/body mosnter (1).png"
 	}
 	Video: 1486901638096, "Video::DiffuseColor_Texture_3", "Clip" {
 		Type: "Clip"
 		Properties70:  {
-			P: "Path", "KString", "XRefUrl", "", "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\manos mosutro (1).png"
-			P: "RelPath", "KString", "XRefUrl", "", "minimosnter\texture\manos mosutro (1).png"
+			P: "Path", "KString", "XRefUrl", "", "texture/manos mosutro (1).png"
+			P: "RelPath", "KString", "XRefUrl", "", "texture/manos mosutro (1).png"
 		}
 		UseMipMap: 0
-		Filename: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\manos mosutro (1).png"
-		RelativeFilename: "minimosnter\texture\manos mosutro (1).png"
+		Filename: "texture/manos mosutro (1).png"
+		RelativeFilename: "texture/manos mosutro (1).png"
 	}
 	Video: 1486901638576, "Video::DiffuseColor_Texture_4", "Clip" {
 		Type: "Clip"
 		Properties70:  {
-			P: "Path", "KString", "XRefUrl", "", "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\piernas mosnter (1).png"
-			P: "RelPath", "KString", "XRefUrl", "", "minimosnter\texture\piernas mosnter (1).png"
+			P: "Path", "KString", "XRefUrl", "", "texture/piernas mosnter (1).png"
+			P: "RelPath", "KString", "XRefUrl", "", "texture/piernas mosnter (1).png"
 		}
 		UseMipMap: 0
-		Filename: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\piernas mosnter (1).png"
-		RelativeFilename: "minimosnter\texture\piernas mosnter (1).png"
+		Filename: "texture/piernas mosnter (1).png"
+		RelativeFilename: "texture/piernas mosnter (1).png"
 	}
 	Texture: 1489288974672, "Texture::DiffuseColor_Texture", "" {
 		Type: "TextureVideoClip"
 		Version: 202
 		TextureName: "Texture::DiffuseColor_Texture"
 		Media: "Video::DiffuseColor_Texture"
-		FileName: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\arma pesada.png"
-		RelativeFilename: "minimosnter\texture\arma pesada.png"
+		FileName: "texture/arma pesada.png"
+		RelativeFilename: "texture/arma pesada.png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"
@@ -4537,8 +4537,8 @@ Objects:  {
 		Version: 202
 		TextureName: "Texture::DiffuseColor_Texture_1"
 		Media: "Video::DiffuseColor_Texture_1"
-		FileName: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\cabeza mosnter (2).png"
-		RelativeFilename: "minimosnter\texture\cabeza mosnter (2).png"
+		FileName: "texture/cabeza mosnter (2).png"
+		RelativeFilename: "texture/cabeza mosnter (2).png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"
@@ -4549,8 +4549,8 @@ Objects:  {
 		Version: 202
 		TextureName: "Texture::DiffuseColor_Texture_2"
 		Media: "Video::DiffuseColor_Texture_2"
-		FileName: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\body mosnter (1).png"
-		RelativeFilename: "minimosnter\texture\body mosnter (1).png"
+		FileName: "texture/body mosnter (1).png"
+		RelativeFilename: "texture/body mosnter (1).png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"
@@ -4561,8 +4561,8 @@ Objects:  {
 		Version: 202
 		TextureName: "Texture::DiffuseColor_Texture_3"
 		Media: "Video::DiffuseColor_Texture_3"
-		FileName: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\manos mosutro (1).png"
-		RelativeFilename: "minimosnter\texture\manos mosutro (1).png"
+		FileName: "texture/manos mosutro (1).png"
+		RelativeFilename: "texture/manos mosutro (1).png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"
@@ -4573,8 +4573,8 @@ Objects:  {
 		Version: 202
 		TextureName: "Texture::DiffuseColor_Texture_4"
 		Media: "Video::DiffuseColor_Texture_4"
-		FileName: "C:\Users\isaac\Documents\long lake\Assets\minimosnter\texture\piernas mosnter (1).png"
-		RelativeFilename: "minimosnter\texture\piernas mosnter (1).png"
+		FileName: "texture/piernas mosnter (1).png"
+		RelativeFilename: "texture/piernas mosnter (1).png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"
