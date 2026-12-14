@@ -2,6 +2,8 @@ extends RefCounted
 ## Canonical 24-unit line glyphs. Runtime only rasterizes an action family once.
 ## Existing correct common symbols are still sourced from the licensed library.
 const PATHS={
+	"toast":'<path d="m3 9 7-2 1 11-4 1zm-1 0 9-2M5 8 4 4H2m19 5-7-2-1 11 4 1zm1 0-9-2m6 1 1-4h2M12 2v2M5 13l5-1m4 0 5 1"/>',
+	"stand_up":'<path d="M3 7v10h9m-8 0v4m7-4v4M9 6l2 5h5l1 9M20 10V2l-3 3m3-3 3 3"/><circle cx="8" cy="3" r="1.8"/>',
 	"look_back":'<path d="M7 2 3 6l4 4M3 6h11a7 7 0 0 1 7 7M2 16q9-11 18 0-9 11-18 0Z"/><circle cx="11" cy="16" r="2.6"/>',
 	"equip":'<path d="M3 15.5h4l2.4 1.3h4.1a1.6 1.6 0 0 1 0 3.2H9l-4 1H3m12-1.7 4.7-3.3a1.55 1.55 0 1 1 1.8 2.5l-5 3H8"/><rect x="9" y="3" width="8" height="8" rx="1.4"/><path d="m9 7 4 2 4-2M3 14v8"/>',
 	"held":'<path d="M3 15.5h4l2.4 1.3h4.1a1.6 1.6 0 0 1 0 3.2H9l-4 1H3m12-1.7 4.7-3.3a1.55 1.55 0 1 1 1.8 2.5l-5 3H8M3 14v8"/><rect x="9" y="6" width="8" height="7" rx="1.5"/>',

@@ -17,6 +17,7 @@ var radio: Node3D
 var fittings: Node3D
 var modifiers={}
 var slices={}
+var drinks=preload("res://scripts/campaign/booth_toast.gd").new()
 var food_segments=[]
 const SEATS=[0,2,1,3,4,6,5,7]
 const Slice=preload("res://scripts/campaign/five_day_pizza_slice.gd")
@@ -30,10 +31,12 @@ func setup(world):
 	props.hide()
 
 func set_tables():
-	# Keep clear of the original cups, dishes and change on the four tables.
+	# Centre each tray between the two places. The table setting temporarily
+	# replaces the imported used dishes while the shop is serving.
 	var source=w.Assets.instantiate("pizza")
 	var wedge=Slice.build(source); source.free()
-	for at in [Vector3(58.4,.885,-63.1),Vector3(61.4,.885,-63.1),Vector3(58.68,.885,-65.38),Vector3(61.6,.885,-65.45)]:
+	for front in [0,1,4,5]:
+		var at=drinks.place(front)+Vector3(0,.835,-.79)
 		var node=Node3D.new(); props.add_child(node); node.position=Space.point(c,"B06",at); food.append(node)
 		var segments=[]
 		for segment in 8:
@@ -46,6 +49,7 @@ func set_tables():
 	var host=load("res://scripts/staff_avatar.gd").new(); host.name="PizzaHost"; props.add_child(host); host.build(false,3,"cast/psx/Character_13"); host.position=Space.point(c,"B06",Vector3(60.11,.04,-67.89)); host.rotation.y=0
 	fittings=preload("res://scripts/campaign/diner_fittings.gd").new()
 	props.add_child(fittings); fittings.build(self)
+	drinks.build(self)
 
 func initialize(event: String):
 	if event!="D3-03": return
@@ -62,18 +66,33 @@ func together() -> bool:
 
 func start(who: Dictionary,publish: bool=true) -> bool:
 	var s=c.model.data.five_day.world.pizza
-	if s.active: return true
+	if s.active or s.eaten: return true
 	if not together(): c.send_message(int(who.id),"请让全队走进店内卡座旁，再一起分享这顿饭。"); return true
 	s.seats={}; var ids=c.game.players.keys(); ids.sort()
 	for i in ids.size(): s.seats[str(ids[i])]=SEATS[i]
-	s.active=true; s.elapsed=0.0; s.initiator=int(who.id)
+	s.active=true; s.elapsed=0.0; s.initiator=int(who.id); s.toasts={}
 	if publish: w.commit()
 	return true
+
+func can_raise(id: int) -> bool:
+	return seated(id) and drinks.available(c.public.five_day.world.pizza,id,MEAL_SECONDS)
+
+func toast(id: int):
+	var f=c.model.data.five_day
+	if f.event!="D3-03" or not c.game.players.has(id): return
+	var s=f.world.get("pizza",{})
+	if not drinks.available(s,id,MEAL_SECONDS) or not together(): return
+	if not s.has("toasts"): s.toasts={}
+	s.toasts[str(int(s.seats[str(id)]))]=maxf(.26,float(s.elapsed))
+	w.commit()
+
+func stand(s: Dictionary):
+	s.active=false; s.seats={}; s.erase("toasts")
 
 func cancel(id: int):
 	var s=c.model.data.five_day.world.get("pizza",{})
 	if not s.get("active",false) or not s.seats.has(str(id)): return
-	s.active=false; s.elapsed=0.0; s.seats={}; w.commit()
+	stand(s); s.elapsed=0.0; w.commit()
 
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-03": return ""
@@ -91,7 +110,7 @@ func effect(event: String,task: String,who: Dictionary):
 		# existing timed share stays cancellable and owns all nutrition.
 		start(who,false)
 	elif task=="share":
-		s.active=false; s.eaten=true; s.seats={}
+		stand(s); s.eaten=true
 		for id in c.game.players:
 			if not c.model.data.get("nutrition",{}).has(str(id)): Nutrition.bind(c.model.data,id,c.member_tokens.get(id,"five-meal-"+str(id)))
 			var profile=Nutrition.state(c.model.data,id); profile.hunger=minf(100,float(profile.hunger)+45)
@@ -115,7 +134,7 @@ func tick(delta: float):
 	for id in ids:
 		if not s.seats.has(str(id)): changed=true
 	if changed or not together():
-		s.active=false; s.elapsed=0.0; s.seats={}; w.commit(); return
+		stand(s); s.elapsed=0.0; w.commit(); return
 	s.elapsed=minf(MEAL_SECONDS,float(s.elapsed)+delta)
 	if float(s.elapsed)>=MEAL_SECONDS:
 		var id=int(s.initiator)
@@ -132,14 +151,13 @@ func pose(p) -> bool:
 	var entering=not saved.has(p.peer_id)
 	if entering: saved[p.peer_id]={"avatar":p.avatar.transform,"top":p.avatar.top_level,"yaw":p.yaw,"pitch":p.pitch,"camera":p.camera.transform if p.local else Transform3D.IDENTITY}
 	var seat=int(c.public.five_day.world.pizza.seats[str(p.peer_id)])
-	var column=seat%2; var booth=seat/4; var side=(seat/2)%2
-	var at=c.ORIGIN+Space.point(c,"B06",Vector3(58.38 if column==0 else 61.56,.05,-62.35-2.32*booth-1.67*side))
-	var yaw=PI if side==0 else 0.0
+	var at=c.ORIGIN+Space.point(c,"B06",drinks.place(seat))
+	var yaw=drinks.facing(seat)
 	p.velocity=Vector3.ZERO; p.avatar.top_level=true; p.avatar.global_position=at; p.avatar.global_rotation=Vector3(0,yaw,0); p.avatar.locomotion="seated"; p.avatar.moving=false
 	if p.local:
-		if entering: p.yaw=wrapf(yaw+PI,-PI,PI); p.pitch=-.285
+		if entering: p.yaw=wrapf(yaw+PI,-PI,PI); p.pitch=-.349
 		p.arm_motion.conceal(); p.lamp.visible=false
-		p.camera.global_position=at+Vector3(0,1.15,0); p.camera.global_rotation=Vector3(p.pitch,p.yaw,0)
+		p.camera.global_position=at+Basis(Vector3.UP,yaw)*Vector3(0,1.253,-.092); p.camera.global_rotation=Vector3(p.pitch,p.yaw,0)
 	return true
 
 func release(p):
@@ -151,6 +169,7 @@ func release(p):
 	saved.erase(p.peer_id)
 
 func restore():
+	drinks.clear()
 	if c:
 		for p in c.game.players.values(): release(p)
 	for modifier in modifiers.values():
@@ -162,15 +181,16 @@ func visuals(delta: float=0.):
 	var f=c.public.five_day; var s=f.world.get("pizza",{})
 	props.visible=not s.is_empty() and f.event in ["D3-03","D3-04"]
 	if props.visible and not is_instance_valid(fittings): set_tables()
-	if is_instance_valid(fittings): fittings.sync(self,s,delta)
+	if is_instance_valid(fittings):
+		fittings.sync(self,s,delta)
+		drinks.sync(s,props.visible)
 	if not props.visible:
 		for p in c.game.players.values(): release(p)
 		return
 	if s.active: ensure_hands()
 	var eaten=s.get("eaten",false); var active=s.get("active",false); var elapsed=float(s.get("elapsed",0))
-	# A table loses one wedge per actual diner, on that diner's side.
-	var occupied=[]
-	for seat in s.seats.values(): occupied.append(int(seat))
+	# Only the shared tray reflects the reply. No inventory portion is created.
+	var occupied=drinks.served(s)
 	for row in food.size():
 		food[row].visible=not s.get("packed",false)
 		var front=occupied.has(row%2+4*int(row/2))

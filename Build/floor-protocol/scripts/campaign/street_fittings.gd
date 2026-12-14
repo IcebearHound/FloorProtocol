@@ -200,14 +200,7 @@ func bakery():
 		rod(at+Vector3.UP*.148,at+Vector3.UP*.15,.116,CLAY,PAINT,16)
 	soft(Vector3(0,.545,0),Vector3(1.93,.026,.69),.025,CLAY)
 	box(Vector3(0,.546,.345),Vector3(1.84,.008,.004),IVORY)
-	# Leave the west story seat clear for the hand-over.
-	locate(Vector3(58.53,.858,-63.11),PI/2)
-	for i in 2:
-		var at=Vector3(.269*(1-i*2),0,-.19+.135*i)
-		turn(at,[Vector2(.042,0),Vector2(.061,.159),Vector2(.061,.163),Vector2(0,.163)],CLAY if i else ENAMEL)
-		turn(at,[Vector2(.053,.077),Vector2(.058,.116)],IVORY)
-		turn(at,[Vector2(.064,.158),Vector2(.064,.171),Vector2(.055,.179),Vector2(0,.179)],PAPER)
-		rod(at+Vector3.UP*.173,at+Vector3(.019,.25,0),.005,SAFFRON,PAINT)
+	# Cups are independent moving props owned by the dinner, not baked into the shop.
 
 func dispatch():
 	locate(Vector3(-38.8,.96,68.51),PI)

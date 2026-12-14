@@ -817,6 +817,7 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_view": preparation.surveillance.viewed(id,value,station); return
 	if action=="five_backup" and value=="recharge": preparation.surveillance.recharge(id); return
 	if action=="five_meal_cancel": pizza.cancel(id); return
+	if action=="five_meal_toast": pizza.toast(id); return
 	if action=="five_night_cargo": night.cargo(id,value); return
 	if action=="five_cargo":
 		if value=="drop": drop_cargo(id)

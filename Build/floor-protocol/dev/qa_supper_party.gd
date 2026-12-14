@@ -39,7 +39,7 @@ func check(ok: bool,title: String):
 	checks+=1
 	if not ok: failures.append(title); push_error(title)
 func run():
-	for n in [1,2,4,8]:
+	for n in range(1,9):
 		var host=Host.new(); var meal=host.meal
 		meal.c=host; meal.w=host
 		var ids=[1,421,54,910,43,20,6,854].slice(0,n)
@@ -65,14 +65,49 @@ func run():
 			seats[p.avatar.global_position]=true
 		check(seats.size()==n,"one place per guest")
 		if n>=2: check(s.seats.values().has(2),"two diners face each other")
-		meal.tick(6.8); meal.cancel(last.peer_id)
+		meal.toast(999)
+		check(not s.has("toasts") or s.toasts.is_empty(),"outsider cannot move a cup")
+		# An already occupied save from before the gesture has no toasts.
+		s.erase("toasts"); host.commit()
+		meal.tick(.5)
+		check(meal.can_raise(1),"optional on an existing table without the new field")
+		meal.toast(1)
+		meal.tick(1.18); meal.toast(1); host.commit()
+		var snap=host.public.five_day.world.pizza
+		check(snap.toasts.size()==1 and snap.toasts["0"]==.5 and not meal.can_raise(1),"repeat F cannot reset the gesture")
+		var raised=meal.drinks.motion(snap,2).origin.y>1.
+		check(raised==(n==1) and meal.drinks.served(snap).size()==maxi(n,2),"only empty opposite place echoes")
+		if n>1:
+			var opposite=0
+			for id in ids:
+				if int(s.seats[str(id)])==2: opposite=id
+			check(meal.can_raise(opposite),"opposite player retains the choice")
+			meal.toast(opposite)
+			if n%2:
+				var lone=ids.duplicate(); lone.sort()
+				meal.toast(lone.back())
+			meal.tick(.72); host.commit()
+			check(meal.drinks.motion(host.public.five_day.world.pizza,2).origin.y>1.,"the other player's own F lifts their drink")
+		if n>1 and n%2:
+			var empty=meal.SEATS[n]
+			meal.tick(.45); host.commit()
+			var reply=host.public.five_day.world.pizza
+			check(meal.drinks.motion(reply,empty).origin.y>1. and meal.drinks.served(reply).size()==n+1,"the unpaired diner hears an answer at their table alone")
+		meal.tick(3.5 if n>1 and n%2 else 4.); host.commit()
+		check(not meal.can_raise(last.peer_id),"no cue when there is not enough time to raise and set down a cup")
+		meal.cancel(last.peer_id)
+		check(not s.has("toasts") and not meal.can_raise(1),"cancellation clears the whole table")
 		check(not s.active and host.completed==0 and meal.Nutrition.state(data,1).hunger==23.,"any guest may leave before completion")
 		for p in host.game.players.values(): check(not meal.pose(p) and not p.avatar.top_level,"return to body")
 		if n>1:
 			meal.start(who); host.game.players.erase(last.peer_id); meal.tick(.1)
 			check(not s.active and host.completed==0,"disconnect cancels without granting the meal")
 			host.game.players[last.peer_id]=last
-		meal.start(who); meal.tick(7.); meal.tick(7.)
+		meal.start(who)
+		check(s.toasts.is_empty(),"no previous gesture leaks into a fresh seating")
+		meal.tick(7.); meal.tick(7.)
+		meal.start(who); meal.toast(1)
+		check(not s.active and not s.has("toasts"),"late inputs cannot restart a served meal")
 		check(host.completed==1 and s.eaten,"single completion after rejoining")
 		for p in host.game.players.values():
 			check(meal.Nutrition.state(data,p.peer_id).hunger==68. and p.stamina==120.,"one portion per identity")

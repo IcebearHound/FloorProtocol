@@ -16,11 +16,15 @@ func usable() -> bool:
 const RADIAL=Vector3(-.8,0,.6)
 const BOARD=Basis(RADIAL,Vector3.UP,Vector3(-.6,0,-.8))
 const GRIP=Vector3(.176,0,0)
+# Feed the tip towards the mouth, not the fingers. Keep the palm facing
+# across the body as the crust gets shorter and the elbow comes in.
+const PALM_AXIS=Vector3(-.96,0,-.28)
 var support_error=INF
 var lip_error=INF
 var palm=Vector3.ZERO
 var lip=Vector3.ZERO
 var captured_frame=-1
+var cup_error=INF
 
 func _process_modification():
 	if not usable() or not equipment.palms.has("right"): return
@@ -34,10 +38,18 @@ func _process_modification():
 	var target=pickup.lerp(to_mouth,amount)+Vector3.UP*.04*sin(amount*PI)
 	# Solve in the same Skin frame that is rendered, not a stale wrist pose
 	# restored by Skeleton3D at the end of the previous frame.
-	equipment.solve("left",player.avatar.to_global(Vector3(.225,.86,.415)))
-	var down=-basis.y; var forward=basis.z
-	equipment.orient_grip("left",Basis(down,forward,down.cross(forward)))
-	equipment.orient_pizza_grip(RADIAL)
+	var s=meal.c.public.five_day.world.pizza
+	var seat=int(s.seats[str(player.peer_id)])
+	var cup=meal.drinks.motion(s,seat)
+	var take=meal.drinks.grasp(s,seat)
+	var grip=cup*Vector3(.093,.061,-.087)
+	var wrist_at=player.avatar.to_global(Vector3(.206,.864,.366).lerp(grip,take))
+	equipment.reach_with_clavicle(equipment.chains.left,wrist_at)
+	equipment.solve("left",wrist_at)
+	var frame=basis*cup.basis*Basis(Vector3.UP,-.79*take)*Basis(Vector3.BACK,-PI*.5*take)*Basis(Vector3.DOWN,Vector3.BACK,Vector3.LEFT)
+	equipment.orient_grip("left",frame)
+	cup_error=equipment.world_pose(equipment.chains.left.hand).origin.distance_to(player.avatar.to_global(grip)) if take>.999 else INF
+	equipment.orient_pizza_grip(PALM_AXIS)
 	for i in 2:
 		var support=equipment.pizza_skin_support(basis)
 		if support.is_empty(): return
@@ -45,7 +57,15 @@ func _process_modification():
 		var goal=wrist+target-support.point
 		equipment.reach_with_clavicle(equipment.chains.right,goal)
 		equipment.solve("right",goal)
-		equipment.orient_pizza_grip(RADIAL)
+		equipment.orient_pizza_grip(PALM_AXIS)
+
+func update_arms():
+	# Seated blends the hips down 58 cm. Do not expose standing shoulders
+	# above the eye during that blend or a stale pose after resuming.
+	if not usable() or float(meal.c.public.five_day.world.pizza.elapsed)<.23 or captured_frame<Engine.get_process_frames()-1:
+		if is_instance_valid(arms): arms.hide()
+		return
+	super.update_arms()
 
 func capture():
 	if not usable():

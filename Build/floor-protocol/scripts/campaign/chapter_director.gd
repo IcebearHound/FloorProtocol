@@ -728,7 +728,7 @@ func refresh_objective_hud(delta: float=0.0):
 	if retreat:
 		title.text="东门   00:%02d"%ceili(public.five_day.gate_remaining)
 		field_heading.text="他们来了"
-	objective_hud.visible=camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	objective_hud.visible=camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not (home_story and is_instance_valid(game.local_player) and five_day.pizza.seated(game.local_player.peer_id)) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
@@ -1573,7 +1573,10 @@ func dispatch_input(event: InputEvent) -> bool:
 			if five_day.medical_care.rest.sleeping(): return five_day.medical_care.rest.input(event)
 			if not event.echo: request("five_meal_cancel","")
 			return true
-		if seated_key in [KEY_E,KEY_Q,KEY_F,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J]: return true
+		if seated_key==KEY_F:
+			if not event.echo and five_day.pizza.can_raise(game.multiplayer.get_unique_id()): request("five_meal_toast","")
+			return true
+		if seated_key in [KEY_E,KEY_Q,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J,KEY_T,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]: return true
 	if is_instance_valid(item_intro.grip) and item_intro.grip.input(self,event): return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
 	# Hiding owns cabinet input before story hotspots can operate a door or UI.
@@ -2227,7 +2230,7 @@ func goal_text() -> String:
 				return "再试一处锁扣" if left==1 else "确认锁扣" if left==0 else "试试地板上的锁扣  ·  %s / 3"%(3-left)
 		if public.five_day.event=="D3-04" and not public.five_day.done.has("arrive") and not public.five_day.done.has("survivor") and is_instance_valid(game.local_player) and is_instance_valid(targets.get("five_camp_survivor")):
 			if game.local_player.global_position.distance_to(targets.five_camp_survivor.global_position)<8.: return "有人摔倒了，拉她一把？"
-		if public.five_day.event=="D3-03" and five_day.pizza.seated(game.multiplayer.get_unique_id()): return "空格   起身"
+		if public.five_day.event=="D3-03" and five_day.pizza.seated(game.multiplayer.get_unique_id()): return "趁热吃"
 		if is_instance_valid(phone_power) and not phone_power.needed_dock().is_empty():
 			if five_day.phone_intro.current(public)=="wifi_check": return "取回手机，检查住处的网络"
 			return "先到%s取回手机"%phone_power.dock_location()

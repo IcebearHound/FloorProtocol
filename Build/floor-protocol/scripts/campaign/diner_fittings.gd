@@ -1,5 +1,5 @@
 extends "res://scripts/campaign/field_hardware.gd"
-## Table lamps, last order and the shop's speakerphone. All state changes
+## Table lamps, last order and the shop's landline. All state changes
 ## follow the shared meal; loading a save never replays the exchange.
 const RED=Color("962d1c")
 const CREAM=Color("e8c997")
@@ -19,6 +19,7 @@ var call_led: StandardMaterial3D
 var bell: AudioStreamPlayer3D
 var rustle: AudioStreamPlayer3D
 var ring: AudioStreamPlayer3D
+var receiver=preload("res://scripts/campaign/last_call.gd").new()
 var last=-1
 var elapsed=0.
 var cue=-1
@@ -86,11 +87,11 @@ func build(meal):
 	disc(service,Vector3(0,.09,0),.009,.009,.022,INK)
 	disc(service,Vector3(0,.103,0),.019,.019,.008,GOLD)
 	bell=sound(service,BELL,Vector3.ZERO,-16.)
-	var phone=mount(stand,Vector3(.432,0,-.059),-.35)
+	var phone=mount(stand,Vector3(.429,0,-.119),-.21)
 	plate(phone,Vector3(0,.022,0),Vector3(.21,.044,.188),INK)
-	plate(phone,Vector3(-.054,.064,0),Vector3(.052,.035,.208),CAST)
-	for z in [-.08,.08]:
-		plate(phone,Vector3(-.054,.057,z),Vector3(.069,.064,.054),CAST)
+	for z in [-.051,.051]:
+		plate(phone,Vector3(-.054,.057,z),Vector3(.051,.03,.017),CAST)
+	receiver.install(host,phone)
 	for i in 12:
 		plate(phone,Vector3(.007+.031*(i%3),.048,-.056+.029*int(i/3)),Vector3(.023,.009,.019),TRIM)
 	call_led=lit(plate(phone,Vector3(.032,.047,.069),Vector3(.064,.007,.011),RED),Color("ff3514"))
@@ -120,6 +121,10 @@ func sync(meal,s: Dictionary,delta: float):
 	visible=here
 	counter.collision_layer=1 if here else 0
 	if not here:
+		if last>=0:
+			receiver.sync(0.)
+			ring.stop()
+			cue=-1
 		last=-1
 		return
 	var phase=3 if s.packed else 2 if s.eaten else 1 if s.active else 0
@@ -139,9 +144,10 @@ func sync(meal,s: Dictionary,delta: float):
 		if cue>0 and elapsed>1.+.26*cue:
 			meal.c.game.sound.spatial("step",meal.c.targets.five_pizza_window.global_position+Vector3(2.4-.4*cue,-1.4,1.76),-16.)
 			cue=cue+1 if cue<4 else -1
-	var phone_on=phase==3 and elapsed>.54
+	var phone_on=phase==3 and elapsed>.54 and elapsed<6.
 	call_led.emission_energy_multiplier=0. if not phone_on else (3.+2.9*cos(elapsed*24.) if elapsed<1.55 else 1.5)
-	host.rotation.y=.58*smoothstep(.75,1.41,elapsed) if phone_on else 0.
+	receiver.sync(minf(elapsed,maxf(0.,7.2-elapsed)) if phase==3 else 0.)
+	if receiver.lift>.02 and ring.playing: ring.stop()
 	var power=1. if meal.c.public.five_day.event=="D3-03" else .08
 	spill.light_energy=1.55*power if s.eaten else 0.
 	rim.light_energy=2.25 if s.eaten else 0.

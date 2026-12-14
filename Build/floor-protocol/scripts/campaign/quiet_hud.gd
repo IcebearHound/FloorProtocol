@@ -88,7 +88,16 @@ func reveal(at: int):
 	reveal_until = at + RevealMillis
 
 func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_context: Dictionary):
-	var consuming=inv.c.active and inv.c.nutrition_view.effects.has(inv.c.game.local_player.peer_id)
+	var diner=inv.c.game.local_player.peer_id
+	if inv.c.active and inv.c.five_day.pizza.seated(diner):
+		for button in inv.buttons: button.hide()
+		var leave=Action.cue(&"stand_up","空格","空格 起身","起身")
+		var table=[leave]
+		if inv.c.five_day.pizza.can_raise(diner): table.push_front(Action.cue(&"toast","F","F 举杯","举杯"))
+		inv.c.handbook.quickbar.text="   ·   ".join(table.map(func(row): return row.label))
+		Action.draw_footer(inv.c.handbook.quickbar,table)
+		return
+	var consuming=inv.c.active and inv.c.nutrition_view.effects.has(diner)
 	var expanded=at<reveal_until and not consuming
 	for b in inv.buttons:
 		# Collapse the *view*, never the slot array. Number keys retain
