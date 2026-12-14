@@ -44,6 +44,20 @@ class GpuFrameRequest extends RefCounted:
 		if is_instance_valid(owner): owner._receive_optical_frame(key,serial,image)
 		source=null
 
+# All camera surfaces show the same amber mark on recorded pixels.
+# Put it on the texture control, never in the viewport being recorded.
+class ReplayMark extends Control:
+	const Ink=preload("res://scripts/registry_skin.gd")
+	const AMBER=Color("f5bd7d")
+	func _draw():
+		var height=minf(size.y,size.x*9./16.)
+		var start=(size-Vector2(height*16./9.,height))*.5+Vector2(16,16)
+		draw_rect(Rect2(start,Vector2(148,46)),Color("171410f8"))
+		for x in [14,24]:
+			var tip=start+Vector2(x,23)
+			draw_colored_polygon([tip,tip+Vector2(9,8),tip+Vector2(9,-8)],AMBER)
+		draw_string(Ink.BODY,start+Vector2(49,30),"录像回放",HORIZONTAL_ALIGNMENT_LEFT,-1,19,AMBER)
+
 const LIMIT=60
 const PhoneClock=preload("res://scripts/campaign/phone_clock.gd")
 var chapter
@@ -52,6 +66,7 @@ var sample_at={}
 var sample_stamps={}
 var selected=-1
 var feed: TextureRect
+var replay_mark: ReplayMark
 var caption: Label
 var slider: HSlider
 var resume_button: Button
@@ -77,6 +92,7 @@ func clear():
 	if is_instance_valid(caption): caption.text="LIVE / 等待录像"
 
 func reset_replay():
+	if is_instance_valid(replay_mark): replay_mark.hide()
 	selected=-1; shown=null; shown_image=null
 
 func remove_channel(key: String):
@@ -150,6 +166,9 @@ func _store_optical_frame(key: String,img: Image,stamp: Dictionary):
 
 func build(parent: VBoxContainer,texture: TextureRect,status: Label=null):
 	feed=texture; reset_replay()
+	replay_mark=ReplayMark.new(); replay_mark.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	replay_mark.hide(); feed.add_child(replay_mark)
+	replay_mark.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	caption=chapter.label("",17)
 	if status!=null:
 		var labels=HBoxContainer.new()
@@ -175,6 +194,7 @@ func refresh():
 	var list=frames.get(chapter.channel,[])
 	slider.max_value=maxi(0,list.size()-1); slider.editable=not list.is_empty()
 	resume_button.disabled=selected<0
+	if is_instance_valid(replay_mark): replay_mark.visible=selected>=0 and not list.is_empty()
 	if selected<0:
 		shown=null; shown_image=null
 		feed.texture=chapter.optical_views[chapter.channel].get_texture() if chapter.optical_views.has(chapter.channel) else null

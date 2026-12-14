@@ -1099,6 +1099,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						if not check(kit.alarm_sound.playing and kit.alarm_model.is_visible_in_tree() and not c.public.five_day.world.preparation.alarm_tested,"real test lights and plays before receipt"): return false
 						tested_beacon=true
 						await capture_endpoint("alarm-live")
+				if event=="D5-04" and task_id=="bar" and not screen_captured and float(c.public.five_day.holds.get("bar",{}).get("progress",0))>=1.5:
+					screen_captured=true
+					if DisplayServer.get_name()!="headless":
+						var contact=c.five_day.refuge.grip(p)
+						if not check(not contact.is_empty() and contact.part==c.five_day.underground.brace.body and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"the carrier grips the actual descending spare"): return false
+						await capture_endpoint("seating-brace")
 				if event=="D5-03" and task_id=="crank" and not screen_captured and float(c.public.five_day.holds.get("crank",{}).get("progress",0))>=1.7:
 					screen_captured=true
 					if DisplayServer.get_name()!="headless":
@@ -2886,20 +2892,31 @@ func fifth_day_refuge_route():
 				if not await close_door(c.five_day.refuge.DOORS[name]): return
 				var target=c.targets[c.five_day.refuge.targets[name]]
 				if not await walk_target("actual inside resettable stop: "+name,c.five_day.refuge.targets[name],target.get_parent().to_global(target.get_meta("approach",target.position))): return
-				await aim(target); key(KEY_E); key(KEY_E,false); await step(60)
+				await aim(target); key(KEY_E); key(KEY_E,false); await step(21)
+				if DisplayServer.get_name()!="headless":
+					await RenderingServer.frame_post_draw
+					var catch_grip=c.five_day.refuge.grip(p)
+					if not check(not catch_grip.is_empty() and catch_grip.part==c.five_day.refuge.fittings[name].grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"hand tracks moving inside stop: "+name): return
+					await capture_endpoint("seat-"+name)
+				await step(39)
 				if not check(c.five_day.refuge.state().doors[name].uses>0,"normal E physically resets inside stop: "+name): return
 			if not early and not await refuge_alarm(): return
 			if not await phone_monitor(): return
 			var channel=""
 			for i in 3000:
-				for candidate in ["entry","yard"]:
-					if c.five_day.refuge.route_clear(candidate): channel=candidate; break
+				for candidate in ["yard","entry"] if c.channel=="yard" else ["entry","yard"]:
+					if c.five_day.refuge.route_clear(candidate) and c.public.cameras.has(candidate) and c.Household.camera_online(c.public,candidate): channel=candidate; break
 				if not channel.is_empty(): break
 				await step()
 			if not check(not channel.is_empty(),"actual alarm establishes at least one currently clear entrance"): return
 			if not await monitor_channel(channel): return
 			await step(135)
 			if not check(channel in c.public.five_day.world.refuge_pressure.viewed,"actual current clear entrance is registered from live optical session"): return
+			if DisplayServer.get_name()!="headless":
+				await RenderingServer.frame_post_draw
+				var receiver=c.five_day.refuge.receiver
+				if not check(receiver.mode=="seen" and receiver.fraction==1.,"confirmation follows the authoritative observation"): return
+				await capture_endpoint("confirmed")
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 			if not await physical("delay",false): return
 		if not c.public.five_day.done.has("cache"):

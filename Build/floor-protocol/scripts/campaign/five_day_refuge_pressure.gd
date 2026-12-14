@@ -3,6 +3,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Existing residents reach and strike original doors; reusable stops buy time.
 const DOORS={"front":"home_door","garage":"garage_front"}
 const ACTORS={"siege_0":"front","well_watcher":"garage"}
+const Echo=preload("res://scripts/campaign/refuge_echo.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 const FEEDS=["entry","yard"]
 const LIVE_SECONDS=2.0
@@ -21,6 +22,7 @@ var fittings={}
 var sessions={}
 var view_pulse=0.0
 var view_channel=""
+var receiver: Control
 func state() -> Dictionary: return c.model.data.five_day.world.get("refuge_pressure",{})
 func active() -> bool: return c.model.data.five_day.event in ["D5-04","D5-05","D5-06","D5-07"]
 func setup(world):
@@ -47,11 +49,18 @@ func door_action(id: int,key: String):
 	var s=state().doors[key]
 	if s.breached or s.charge>0: return
 	if c.model.flag(DOORS[key]+"_open") or w.reinforcement.opening("front" if key=="front" else "shutter")>.025: c.send_message(id,"门还没合上。"); return
-	s.charge=30.0; s.uses+=1; w.commit()
+	s.charge=30.0; s.uses+=1; s["pressed_by"]=id; w.commit()
+func stopped(station: String) -> bool:
+	if station not in DOORS.values() or c.public.five_day.event not in ["D5-04","D5-05","D5-06","D5-07"]: return false
+	var door=c.public.five_day.world.get("refuge_pressure",{}).get("doors",{}).get(DOORS.find_key(station),{})
+	return not door.is_empty() and (door.charge>0 or door.breached)
+
 func door_intercept(id: int,key: String) -> bool:
 	if not active() or state().is_empty(): return false
 	for name in DOORS:
-		if key==DOORS[name] and state().doors[name].charge>0:
+		if key!=DOORS[name]: continue
+		if state().doors[name].breached: return true
+		if state().doors[name].charge>0:
 			c.send_message(id,"门闩抵住了。"); return true
 	return false
 func alarm(id: int):
@@ -103,8 +112,49 @@ func viewed(id: int,action: String,key: String):
 	state().viewed.append(key)
 	w.commit()
 
-func controls():
-	if is_instance_valid(c.camera_feed): c.camera_feed.custom_minimum_size.y=240
+func controls(toolbar: Container=null):
+	if toolbar==null:
+		if is_instance_valid(c.camera_feed): c.camera_feed.custom_minimum_size.y=240
+		return
+	receiver=preload("res://scripts/campaign/refuge_receiver.gd").new()
+	c.switchboard.power.get_parent().add_child(receiver)
+	receiver.install(c.camera_feed)
+
+# The beacon and the two stops are shortcuts into the original phone.
+# Nothing is registered by the shortcut itself, or by recorded pixels.
+func monitor_at(target: String) -> String:
+	var f=c.public.five_day
+	if f.event!="D5-04" or f.done.has("delay") or not f.world.get("well_aid",{}).get("alarm_on",false): return ""
+	var s=f.world.get("refuge_pressure",{})
+	if s.is_empty() or c.phone_power.docked() or c.phone_power.level()<=0 or not c.handbook.phone.device_online("monitor"): return ""
+	if target!="five_fixed_alarm":
+		var key=targets.find_key(target)
+		if key==null or s.doors[key].fraction<.98 or s.doors[key].charge<=0: return ""
+	var choices=approaches(s)
+	if target==targets.garage and "yard" in choices: return "yard"
+	return "" if choices.is_empty() else choices.front()
+
+# When a single approach has cleared, both the HUD and the shortcut
+# prefer that camera. Otherwise either working feed is worth watching.
+func approaches(s: Dictionary) -> Array:
+	var online=[]
+	var clear=[]
+	for lens in FEEDS:
+		if not c.public.cameras.has(lens) or not Household.camera_online(c.public,lens): continue
+		online.append(lens)
+		if ("siege_0" if lens=="entry" else "well_watcher") in s.repelled: clear.append(lens)
+	return online if clear.is_empty() else clear
+
+func monitor_hint(target: String) -> String:
+	var lens=monitor_at(target)
+	return "" if lens.is_empty() else "[ R ] "+("侧院" if lens=="yard" else "门前")+"监控"
+
+func open_monitor(target: String) -> bool:
+	var lens=monitor_at(target)
+	if lens.is_empty(): return false
+	c.channel=lens
+	c.handbook.open("monitor")
+	return true
 
 func live_monitor_channel() -> String:
 	if c.public.five_day.event!="D5-04" or c.paused or c.failure or c.modal_key!="handbook" or c.handbook.page!="monitor" or not c.panel.visible: return ""
@@ -132,14 +182,18 @@ func observe_monitor():
 		var f=c.public.five_day
 		var s=f.world.get("refuge_pressure",{})
 		var hint=""
-		if f.done.has("delay"): hint="脚步声远了。回卫生间。"
+		var replay=is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0
+		if is_instance_valid(receiver) and not s.is_empty():
+			receiver.read(f,current,replay,float(c.public.total_time),LIVE_SECONDS)
+		if f.done.has("delay"): hint="回卫生间装箱"
 		elif not s.is_empty():
 			var step=next_step()
 			if not step.key.is_empty(): hint=step.title
-			elif is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: hint="回到实时画面"
+			elif replay: hint="切回实时镜头再看"
 			elif current.is_empty(): hint="切到门前或侧院"
-			elif ("siege_0" if current=="entry" else "well_watcher") in s.repelled: hint="别切台。再看一眼……"
-			else: hint="等他们走远……"
+			elif ("siege_0" if current=="entry" else "well_watcher") in s.repelled: hint="保持画面"
+			elif not s.repelled.is_empty(): hint="看看另一侧"
+			else: hint="等脚步声走远"
 		if c.switchboard.hint.text!=hint: c.switchboard.hint.text=hint
 	var now:float=c.public.total_time
 	if current!=view_channel:
@@ -157,6 +211,8 @@ func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 	var side=ACTORS[key]; var s=state().doors[side]; var alarm_on=w.underground.aid.state().get("alarm_on",false)
 	body.precise_steps=true; body.max_step=.48; body.travel_speed=1.2 if alarm_on else .65
 	var goal=OUTSIDE[side]
+	if s.get("reply_at",-1.)>=0 and (alarm_on or body.position.distance_to(goal)>.5):
+		s.reply_at=-1. # The source has left. Don't finish the phrase from an empty doorway.
 	if alarm_on:
 		var leg=clampi(int(actor.get("refuge_leg",0)),0,RETURN_ROUTE.size()-1)
 		goal=RETURN_ROUTE[leg]
@@ -189,8 +245,12 @@ func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 		actor.refuge_arrived=true
 		if c.model.flag(DOORS[side]+"_open"):
 			s.breached=true
-		elif float(c.model.data.total_time)-float(s.hit_at)>=2:
-			s.hit_at=c.model.data.total_time; body.play_action("attack",.7); c.game.sound.spatial("door",body.global_position,-21)
+		elif side=="front" and Echo.calling(s,c.model.data.five_day,c.model.data.total_time):
+			var age=float(c.model.data.total_time)-float(s.reply_at)
+			for beat in Echo.replies(c.model.data.five_day):
+				if age-delta<beat and age>=beat: body.play_action("attack",.33)
+		elif float(c.model.data.total_time)-float(s.hit_at)>=Echo.interval(s,side=="garage"):
+			s.hit_at=c.model.data.total_time; body.play_action("attack",.7)
 			if s.charge>0 and s.fraction>=.98: s.charge=maxf(0,s.charge-2)
 			else: s.strength=maxf(0,s.strength-2)
 			if s.strength<=0:
@@ -217,6 +277,7 @@ func tick(delta: float):
 	if w.underground.aid.state().get("alarm_on",false): state().alarm_seconds=minf(3,state().alarm_seconds+dt)
 	for key in DOORS:
 		var s=state().doors[key]; s.fraction=move_toward(float(s.fraction),1.0 if s.charge>0 else 0.0,dt*1.5)
+		if s.fraction>=1. or s.charge<=0: s.erase("pressed_by")
 		if s.breached: c.model.data.flags[DOORS[key]+"_open"]=true
 func visuals():
 	var f=c.public.five_day; var s=f.world.get("refuge_pressure",{})
@@ -225,14 +286,33 @@ func visuals():
 		var door=s.get("doors",{}).get(key,{})
 		var pivot=c.door_pivot(DOORS[key])
 		var closed=is_instance_valid(pivot) and not c.public.flags.get(DOORS[key]+"_open",false) and w.reinforcement.opening("shutter" if key=="garage" else "front")<=.025
-		fittings[key].present(door,c.public.total_time,closed)
+		fittings[key].present(door,c.public.total_time,closed,Echo.replies(f) if key=="front" and door.get("reply_at",-1.)>=0 else [])
 		c.targets[targets[key]].collision_layer=4 if f.event=="D5-04" and fittings[key].visible else 0
+
+# Draw the right hand only for the operator whose press was accepted.
+# The same fraction drives both the moving part and the sleeve.
+func grip(p) -> Dictionary:
+	var f=c.public.five_day
+	var doors=f.world.get("refuge_pressure",{}).get("doors",{})
+	for key in doors:
+		var bolt=doors[key]
+		if int(bolt.get("pressed_by",0))!=p.peer_id or not fittings.has(key) or not fittings[key].visible: continue
+		var t=float(bolt.fraction)
+		if t>0. and t<1.:
+			return {"part":fittings[key].grip,"age":clampf(t*.69,.0,.14) if t<.76 else lerpf(.2,.37,(t-.76)/.24)}
+	var bar=f.world.get("hatch_brace",{})
+	if bar.get("mode","")=="carried" and int(bar.holder)==p.peer_id and w.local_hold=="bar":
+		var t=float(f.holds.get("bar",{}).get("progress",0))
+		if t>0. and is_instance_valid(w.underground.brace.body):
+			return {"part":w.underground.brace.body,"age":minf(t,.14) if t<2.8 else minf(.37,t-2.6)}
+	return {}
 
 func hint(key: String) -> String:
 	var door=c.public.five_day.world.refuge_pressure.doors[key]
 	if door.charge>0:
-		if door.fraction<.98: return "落闩中"
-		return "快撑不住了" if door.charge<=8 else "已抵住"
+		var monitor=monitor_hint(targets[key])
+		if monitor.is_empty() and key=="front" and door.fraction>=.98 and c.near_peephole(): return "[ Q ] 看猫眼"
+		return monitor
 	var part="前门插销" if key=="front" else "车库落杆"
 	return "[ E ] "+("重新扣紧" if door.uses>0 else "压下")+part
 
@@ -260,9 +340,10 @@ func next_step() -> Dictionary:
 		if not dock.is_empty(): return {"key":dock,"title":"取回手机，看看门外"}
 		if not c.phone_power.wireless_enabled() and not c.phone_power.online():
 			return {"key":"","title":"手机没电了，先充电" if c.phone_power.level()<=0 else "打开手机的无线网络"}
-		var yard="well_watcher" in s.repelled and "siege_0" not in s.repelled or not Household.camera_online(c.public,"entry")
-		var feed="侧院" if yard and Household.camera_online(c.public,"yard") else "门前"
-		return {"key":"","title":"手机监控  ·  盯住%s，等人走远"%feed}
+		var choices=approaches(s)
+		if choices.is_empty(): return {"key":"pantry","title":"检查监控供电"}
+		if choices.size()>1: return {"key":"","title":"用监控确认门前或侧院"}
+		return {"key":"","title":"看%s监控，等人走远"%("侧院" if choices.front()=="yard" else "门前")}
 	if not f.done.has("cache"): return {"key":"five_lower_stock","title":"到一楼卫生间，把东西装箱"}
 	var bar=f.world.get("hatch_brace",{})
 	if bar.get("mode","")=="carried" and bar.holder==c.game.local_player.peer_id:
@@ -270,10 +351,10 @@ func next_step() -> Dictionary:
 	var title="进一楼卫生间，关上内门"
 	if c.Layout.in_bathroom(c,c.game.local_player.global_position):
 		title="关上内门" if c.public.flags.get("bath_door_open",false) else "等队友进来"
-		if not f.done.has("bar") and bar.get("mode","")=="ready": title+="  ·  也可先取横杆"
+		if w.underground.brace.available(f): title+="  ·  可取备用横杆"
 	return {"key":"bath_door","title":title}
 
-func restore(): targets={}; fittings={}; sessions={}; view_pulse=0.0; view_channel=""
+func restore(): targets={}; fittings={}; sessions={}; view_pulse=0.0; view_channel=""; receiver=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("doors") is Dictionary or s.doors.size()!=2 or not s.get("repelled") is Array or not s.get("viewed") is Array: return false
 	if not (s.get("alarm_seconds") is int or s.get("alarm_seconds") is float) or not is_finite(float(s.alarm_seconds)) or s.alarm_seconds<0 or s.alarm_seconds>3: return false
@@ -282,6 +363,10 @@ static func valid(s: Variant) -> bool:
 		if not d is Dictionary or not d.get("breached") is bool: return false
 		for field in ["strength","charge","fraction","uses","hit_at"]:
 			if not (d.get(field) is int or d.get(field) is float) or not is_finite(float(d[field])): return false
+		for field in ["pressed_by","reply_at"]:
+			if d.has(field) and (not (d[field] is int or d[field] is float) or not is_finite(float(d[field]))): return false
+		if d.has("pressed_by") and (d.pressed_by<=0 or d.pressed_by!=floor(d.pressed_by)): return false
+		if d.has("reply_at") and (key!="front" or (d.reply_at<0 and d.reply_at!=-1)): return false
 		if d.strength<0 or d.strength>100 or d.charge<0 or d.charge>30 or d.fraction<0 or d.fraction>1 or d.uses<0 or d.uses!=floor(d.uses): return false
 		if d.charge>0 and d.uses==0 or d.strength==0 and not d.breached: return false
 	for key in s.repelled:

@@ -131,9 +131,15 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D5-03":
 		var handle=chapter.five_day.underground.repair.local_grip(player)
 		if is_instance_valid(handle):
-			turn_wheel(handle,delta)
+			wheel_reach=minf(wheel_reach+delta,.14)
+			operate(handle,wheel_reach)
 			return
 	wheel_reach=0.
+	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D5-04":
+		var latch=chapter.five_day.refuge.grip(player)
+		if not latch.is_empty():
+			operate(latch.part,latch.age)
+			return
 	var bag=player.inventory; var acting=bag.busy(player); var progress=bag.progress(player)
 	var action=bag.action if acting else ""
 	var item=player.held_item.current; shown_item=item
@@ -211,7 +217,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 			if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled():
 				# The world model takes over as the bar descends to its seat.
 				model.visible=float(chapter.public.five_day.holds.get(work,{}).get("progress",0))<=0.
-			model.transform=Transform3D(Basis.from_euler(Vector3(-.92,0,-.44)),Vector3(-.32,-.225,-.68)+shift+lower)
+			if key=="hatch_brace":
+				model.transform=Transform3D(Basis.from_euler(Vector3(-.25,-.59,1.51)),Vector3(.15,-.256,-.705)+shift+lower)
+				if model.visible and is_instance_valid(player.equipment) and player.equipment.palms.has("right"):
+					place_sleeve(player.equipment,Transform3D.IDENTITY,.14,model.global_position+Vector3(.002,.029,.108),true)
+			else:
+				model.transform=Transform3D(Basis.from_euler(Vector3(-.92,0,-.44)),Vector3(-.32,-.225,-.68)+shift+lower)
 		if key=="portable_power" and model.visible:
 			var face=model.get_child(0)
 			if is_instance_valid(chapter) and chapter.active:
@@ -281,18 +292,17 @@ func update(delta: float,running: bool=false,speed: float=0):
 
 # Stow the model, not the inventory slot. Match the rotating pin even
 # when the player changes their gaze, aspect ratio or field of view.
-func turn_wheel(handle: Marker3D,delta: float):
+func operate(handle: Node3D,age: float):
 	for model in item_models.values(): model.hide()
 	player.held_detector.hide(); player.held_light.hide(); player.lamp.hide()
 	shown_item="none"
-	wheel_reach=minf(wheel_reach+delta,.14)
 	var at=handle.global_position
 	if not player.camera.is_position_in_frustum(at): return
 	if not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return
 	var uv=player.camera.unproject_position(at)/player.camera.get_viewport().get_visible_rect().size
 	var contact=view_camera.project_position(uv*Vector2(viewport.size),.60)+Vector3(.005,-.036,.008)
 	fill.light_energy=.53
-	place_sleeve(player.equipment,Transform3D.IDENTITY,wheel_reach,contact,true)
+	place_sleeve(player.equipment,Transform3D.IDENTITY,age,contact,true)
 
 # Project the moving handle into the equipment lens. The wrist follows the
 # actual cord even if we are still running or turning to look back.

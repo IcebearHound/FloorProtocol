@@ -141,8 +141,7 @@ func observe_visuals():
 
 func monitor_controls(toolbar: Container=null):
 	if c.public.five_day.event=="D5-04":
-		# The phone has no refuge-specific controls; keep the legacy desk panel.
-		if toolbar==null: w.refuge.controls()
+		w.refuge.controls(toolbar)
 		return
 	if c.public.five_day.event=="D4-04": w.lure.controls(toolbar); return
 	var state=c.public.five_day.world.get("preparation",{})

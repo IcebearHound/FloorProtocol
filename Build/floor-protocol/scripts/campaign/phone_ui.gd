@@ -465,7 +465,7 @@ func app_title(page: String) -> String:
 	if page=="home": return ""
 	if page=="setup": return "欢迎"
 	if page=="lock": return "锁定屏幕"
-	if page=="monitor": return "SAFE-07   /   值守台" if not c.active else "家庭 · 实时镜头"
+	if page=="monitor": return "SAFE-07   /   值守台" if not c.active else "家庭 · 监控"
 	if page=="spiderbot": return "SpiderBot"
 	if page=="call": return "电话"
 	if page=="gallery": return "相册"

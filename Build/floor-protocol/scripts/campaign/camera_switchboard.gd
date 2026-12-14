@@ -78,6 +78,7 @@ func was_seen(key: String) -> bool:
 		"D4-02": return key in f.world.get("preparation",{}).get("viewed",[])
 		"D4-03": return key in f.world.get("intrusion",{}).get("viewed",[])
 		"D4-04": return key in f.world.get("lure",{}).get("clear_views",[]) or (key=="yard" and f.done.has("outside"))
+		"D5-04": return key in f.world.get("refuge_pressure",{}).get("viewed",[])
 	return false
 
 # During the fourth night the live channel doubles as the sound relay.

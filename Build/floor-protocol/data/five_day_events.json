@@ -2294,7 +2294,7 @@
         {
           "id": "bar",
           "station": "hatch",
-          "title": "给旧锁座加横杆，增加抗顶余量",
+          "title": "扣紧备用横杆",
           "needs": [
             "cache"
           ],

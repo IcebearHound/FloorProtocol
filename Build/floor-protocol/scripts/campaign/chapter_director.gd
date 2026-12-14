@@ -2871,7 +2871,8 @@ func update_cameras():
 			if base: base.show()
 	if is_instance_valid(camera_status):
 		online=Household.camera_online(public,channel)
-		camera_status.text="录制中" if online else "失联    /    %s 秒前的画面"%maxi(0,int(float(public.total_time)-float(optical_samples.get(channel,public.total_time)))) if optical_samples.has(channel) else "失联    /    无画面"
+		var recording="后台录制中" if is_instance_valid(optical_archive) and optical_archive.selected>=0 else "录制中"
+		camera_status.text=recording if online else "失联    /    %s 秒前的画面"%maxi(0,int(float(public.total_time)-float(optical_samples.get(channel,public.total_time)))) if optical_samples.has(channel) else "失联    /    无画面"
 
 func clear_optics():
 	if is_instance_valid(optical_archive): optical_archive.clear()

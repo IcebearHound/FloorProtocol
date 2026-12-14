@@ -28,9 +28,13 @@ func initialize():
 	if c.model.data.five_day.event=="D5-04" and state().is_empty():
 		c.model.data.five_day.world.hatch_brace={"mode":"ready","holder":0,"token":""}
 		c.model.data.five_day.branches.erase("extra_bar"); c.model.data.five_day.done.erase("bar")
+static func available(f: Dictionary) -> bool:
+	if f.get("event","")!="D5-04" or not f.done.has("cache"): return false
+	return f.world.get("hatch_brace",{}).get("mode","")=="ready" and int(f.world.get("reserve",{}).get("goods",{}).get("parts",0))>=2
+
 func request(id: int):
 	if c.model.data.five_day.event!="D5-04" or state().is_empty() or state().mode!="ready" or w.request_context(id,KEY).is_empty() or str(c.member_tokens.get(id,"")).is_empty(): return
-	if not c.model.data.five_day.done.has("cache"): c.send_message(id,"先把检修图纸、工具和必需物资存好，再取备用横杆。"); return
+	if not available(c.model.data.five_day): return
 	if not preload("res://scripts/campaign/physical_items.gd").aimed(c.game.players.get(id),c.targets.get(KEY),2.5): return
 	state().mode="carried"; state().holder=id; state().token=c.member_tokens[id]; w.commit()
 	c.equip_owned_item(id,"hatch_brace")
@@ -64,7 +68,7 @@ func visuals():
 	# A parked tool uses the same nonblocking stock convention as before.
 	# The installed spare remains a solid barrier until authorized opening.
 	body.collision_layer=1 if seated else 0
-	c.targets[KEY].collision_layer=4 if f.event=="D5-04" and mode=="ready" and f.done.has("cache") else 0
+	c.targets[KEY].collision_layer=4 if available(f) else 0
 func restore(): body=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or s.get("mode") not in ["ready","carried","installed"] or not s.get("token") is String: return false
