@@ -149,6 +149,7 @@ func _process(_delta):
 			add_child(bubble); bubbles[key]=bubble
 		var label=bubbles[key]; var info=actor_info(key)
 		label.visible=not info.is_empty() and item.until>game.state.elapsed
+		if key=="visitor" and int(item.serial)==game.reception.caption_serial: label.visible=false
 		if label.visible and item.get("counter",false):
 			label.visible=game.reception.reachable(game.local_player) and game.within_reach(info.pos,"reception")
 		if not label.visible: continue

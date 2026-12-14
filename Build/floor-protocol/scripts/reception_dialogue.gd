@@ -13,6 +13,7 @@ var keys: Label
 var last_talk={}
 var ending_until=0
 var motion_serial=-1
+var caption_serial=-1
 var verification_card: PanelContainer
 var verification_values: Dictionary={}
 var pair_card
@@ -20,6 +21,7 @@ const Pair=preload("res://scripts/campaign/double_entry.gd")
 
 func _ready():
 	textbox=preload("res://scripts/dialogue/ev_textbox.gd").new(); textbox.name="EvMeshProReception"
+	textbox.field_subtitles=true
 	textbox.position=Vector2(200,560); textbox.size=Vector2(1040,0); textbox.bottom_limit=865; game.hud.canvas.add_child(textbox)
 	overlay=textbox; speaker=textbox.speaker; subtitle=textbox.body; facts=textbox.facts; keys=textbox.hints
 	textbox.enable_choices(); textbox.choices.confirmed.connect(submit_choice)
@@ -96,7 +98,7 @@ func update_verification_card(s: Dictionary):
 	verification_card.show()
 
 func reset():
-	finish(false); last_talk.clear(); motion_serial=-1
+	finish(false); last_talk.clear(); motion_serial=-1; caption_serial=-1
 
 func label(at: Vector2,extent: Vector2,size: int) -> Label:
 	var n=Label.new(); n.position=at; n.size=extent; n.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; n.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; n.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -187,7 +189,7 @@ func submit_choice(id: String):
 func finish(capture: bool=false,keep_reply: bool=false):
 	var owned=talking; talking=false
 	verification_card.hide()
-	if is_instance_valid(pair_card): pair_card.hide()
+	if is_instance_valid(pair_card): pair_card.leave(keep_reply)
 	textbox.choices.set_options([])
 	if owned and is_instance_valid(game.world.reception_npc): game.world.reception_npc.end_dialogue()
 	if is_instance_valid(camera): camera.queue_free()
@@ -218,6 +220,10 @@ func _process(_delta):
 	camera.global_position=p.camera.global_position; camera.look_at(game.world.reception_npc.global_position+Vector3.UP*1.55)
 	var s=game.state; var reply=s.get("visitor_reply",{})
 	if int(reply.get("serial",-1))==visitor_serial:
+		# Only the listener who already heard this line at the desk
+		# suppresses its overhead echo. Other players still hear it.
+		if not voice.is_empty() and voice.text==reply.text and voice.name==reply.speaker:
+			caption_serial=int(voice.serial)
 		textbox.voice_name=preload("res://scripts/dialogue/qwen_voice.gd").name_for_skin(str(reply.get("speaker","来访员工")),str(s.get("visitor_skin","")))
 		textbox.present(str(reply.get("speaker","来访员工")),str(reply.get("text","")),str(visitor_serial))
 	if int(s.get("visitor_serial",0))!=visitor_serial or s.get("reception_done",false): finish(true,true); return
