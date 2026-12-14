@@ -20,6 +20,15 @@ static func choose(view: Dictionary,tasks: Array,positions: Dictionary,at: Vecto
 	if str(view.five_day.event) not in Workflow.WORK_EVENTS: return tasks[0]
 	var candidates=tasks.filter(func(task): return task.required or task.has("group"))
 	if candidates.is_empty(): candidates=tasks
+	# The pilot is still watching the moving lens. The closer shutter
+	# belongs to a free partner until the feed actually cuts out.
+	if view.five_day.event=="D4-04":
+		var pilot=int(view.five_day.get("world",{}).get("lure",{}).get("pilot",0))
+		var driving=pilot in [0,peer] or view.get("spiderbot",{}).get("inputs",{}).has(str(peer))
+		var priorities=["distance","signal"] if driving else ["close"]
+		for id in priorities:
+			for task in candidates:
+				if task.id==id: return task
 	# Reserve free community stock before leaving on the same shopping trip.
 	for task in candidates:
 		if view.five_day.event=="D4-02" and task.id=="order": return task

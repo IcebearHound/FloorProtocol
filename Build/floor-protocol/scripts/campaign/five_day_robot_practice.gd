@@ -16,8 +16,54 @@ var w:
 var c
 var moved=[]
 var item: Node3D
-var notices=[]
+const MeshKit=preload("res://scripts/campaign/residential_mesh.gd")
 var sound: AudioStreamPlayer3D
+
+func can_unpack() -> bool:
+	var device=c.public.get("spiderbot",{})
+	if not device.get("owned",false) or not device.get("packed",true) or device.get("destroyed",false): return false
+	var p=c.game.local_player
+	return p.inventory.equipped!="spiderbot" and int(preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id).get("spiderbot",0))>0
+
+func link_ready() -> bool:
+	var device=c.public.get("spiderbot",{})
+	return device.get("paired",false) and not device.get("packed",true) and not device.get("destroyed",false) and device.battery>0 and c.spiderbot.local_link()
+
+func dock_hint() -> String:
+	if can_unpack(): return "[ E ] 拿出机器狗"
+	var device=c.public.get("spiderbot",{})
+	if device.get("destroyed",false) or not device.get("owned",false): return ""
+	if device.get("packed",true): return "[ E ] 放上充电座" if c.game.local_player.inventory.equipped=="spiderbot" else ""
+	if link_ready(): return "[ R ] 接入机器狗"
+	return "回充中" if device.battery<=0 and c.spiderbot.actor.position.distance_to(DOCK)<.7 else "机器狗离线"
+
+func at_shutter(key: String) -> bool:
+	if key!="garage_front" or c.public.five_day.event!="D4-02": return false
+	if c.public.five_day.done.has("lure"): return c.public.flags.get("garage_front_open",false)
+	var s=c.public.five_day.world.get("preparation",{})
+	return s.get("fetch_returned",false) and int(s.get("route_index",0))<2 and not c.public.spiderbot.packed
+
+func can_lift(s: Dictionary,bot: Node3D) -> bool:
+	return not s.get("fetch_returned",false) and not s.get("cargo",false) and bot.position.distance_to(FETCH)<=.65 and c.game.clear_line(bot.global_position+Vector3.UP*.28,c.ORIGIN+FETCH)
+
+# Keep the service pack in front of the pickup forks, not under the
+# chassis. Only remove inward motion: backing off and steering still work.
+func approach_cell(motion: Vector3,bot: Node3D,delta: float) -> Vector3:
+	var f=c.model.data.five_day
+	if f.event!="D4-02" or not f.done.has("power"): return motion
+	var s=f.world.get("preparation",{})
+	if s.get("cargo",false) or s.get("fetch_returned",false): return motion
+	var offset: Vector3=FETCH-bot.position; offset.y=0
+	if offset.length_squared()>.59*.59 or not can_lift(s,bot): return motion
+	var axis=offset.normalized().rotated(Vector3.UP,-bot.rotation.y-motion.z*delta*1.8)
+	var inward=Vector2(axis.x,axis.z); var planar=Vector2(motion.x,motion.y)
+	planar-=inward*maxf(0,planar.dot(inward))
+	return Vector3(planar.x,planar.y,motion.z)
+
+func can_return(s: Dictionary,bot: Node3D) -> bool:
+	if s.get("bot_alarm",false): return false
+	if s.get("cargo",false): return true
+	return s.get("escape_practiced",false) and (bot.position.distance_to(DOCK)>.7 or int(s.get("return_index",0))<return_route().size())
 
 func return_route() -> Array:
 	var route=w.lure.AWAY.duplicate(); route.reverse(); route.append_array([ROUTE[2],ROUTE[1],ROUTE[0],DOCK]); return route
@@ -33,25 +79,22 @@ func toggle_return(id: int,s: Dictionary):
 	var spider=c.spiderbot
 	for operator in spider.sessions:
 		if spider.sessions[operator].erase("pilot"):
-			spider.mix_inputs(); c.send_message(0,"已切回手动操控。"); return
-	if s.get("return_index",0)>=return_route().size() and spider.actor.position.distance_to(DOCK)<.7:
-		c.send_message(id,"机器狗已停靠。"); return
-	if s.get("bot_alarm",false):
-		c.send_message(id,"先按 R 关闭警报，再自动回充。"); return
-	spider.sessions[id].pilot={"next":mini(int(s.get("return_index",0)),return_route().size()-1),"best":INF,"stall":0.0}
+			spider.mix_inputs(); return
+	if not can_return(s,spider.actor): return
+	var next=0 if s.get("cargo",false) else mini(int(s.get("return_index",0)),return_route().size()-1)
+	spider.sessions[id].pilot={"next":next,"best":INF,"stall":0.0}
 	spider.mix_inputs()
 
 func assist(delta: float,entry: Dictionary,id: int,bot: Node3D) -> Vector3:
 	var f=c.model.data.five_day; var s=f.world.get("preparation",{})
-	if f.event!="D4-02" or not s.get("escape_practiced",false) or s.get("bot_alarm",false):
+	if f.event!="D4-02" or not (s.get("escape_practiced",false) or s.get("cargo",false)) or s.get("bot_alarm",false):
 		entry.erase("pilot"); return Vector3.ZERO
-	var pilot=entry.pilot; var route=return_route()
+	var pilot=entry.pilot; var route=[DOCK] if s.get("cargo",false) else return_route()
 	var offset: Vector3=route[pilot.next]-bot.position; offset.y=0
 	var distance=offset.length()
 	if distance<.16:
 		if pilot.next==route.size()-1:
 			entry.erase("pilot")
-			c.send_message(id,"已停靠，正在回充。")
 		else:
 			pilot.next+=1; pilot.best=INF; pilot.stall=0.0
 		return Vector3.ZERO
@@ -81,19 +124,39 @@ func setup(world):
 		if s.packed or at.distance_to(previous)<.85:
 			s.position=[DOCK.x,DOCK.y,DOCK.z]
 			if is_instance_valid(c.spiderbot.actor): c.spiderbot.actor.position=DOCK; c.spiderbot.actor.safe=c.ORIGIN+DOCK
-	item=w.visitors.asset("survival/Battery",.13); w.root.add_child(item); item.position=FETCH
-	for row in [[FETCH+Vector3(0,.6,0),"备用电池"],[DOCK+Vector3(0,.7,0),"检修充电座"],[ROUTE[2]+Vector3(0,.65,0),"侧院警报测试位"]]:
-		var label=Label3D.new(); label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=22; label.pixel_size=.003; label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; w.root.add_child(label); label.position=row[0]; label.text=row[1]; notices.append(label)
+	item=Node3D.new(); item.name="ReserveCell"; w.root.add_child(item); item.position=FETCH
+	build_cell()
 	sound=AudioStreamPlayer3D.new(); w.root.add_child(sound); sound.max_distance=ALARM_RADIUS; sound.unit_size=5; sound.volume_db=-15
 	# Existing project alert chime repeats while the alarm is powered.
 	sound.stream=load("res://assets/audio/bell.wav"); sound.bus="SFX"
+
+# The yellow service pack is the same object on the garage floor and
+# on the carrier. Orange corners and pole marks read in the low optics.
+func build_cell():
+	var m=MeshKit.new()
+	var rubber=Color("202728"); var yellow=Color("ffa431"); var ivory=Color("fff1b5")
+	m.soft(Vector3(0,.086,0),Vector3(.237,.153,.145),.014,yellow)
+	for y in [.013,.149]: m.soft(Vector3(0,y,0),Vector3(.248,.025,.157),.013,rubber)
+	for x in [-.087,.087]:
+		m.soft(Vector3(x,.083,0),Vector3(.022,.15,.154),.005,rubber)
+		m.turn(Vector3(x,.161,0),[Vector2(.021,0),Vector2(.021,.013),Vector2(.013,.015),Vector2(.013,.024)],Color("d55934") if x>0 else Color("bac1ba"),m.METAL)
+	for side in [-1,1]:
+		var z=side*.074
+		m.box(Vector3(0,.084,z),Vector3(.123,.079,.004),ivory)
+		for i in 8: m.box(Vector3(-.047+i*.008,.066,z+side*.003),Vector3(.002+i%3*.001,.022,.003),rubber)
+		m.box(Vector3(.036,.088,z+side*.003),Vector3(.029,.006,.003),rubber)
+		m.box(Vector3(.036,.088,z+side*.003),Vector3(.006,.029,.003),rubber)
+		m.box(Vector3(-.022,.103,z+side*.003),Vector3(.065,.009,.003),rubber)
+		m.rod(Vector3(side*.057,.16,0),Vector3(side*.057,.206,0),.006,m.BRASS)
+	m.rod(Vector3(-.06,.206,0),Vector3(.06,.206,0),.012,rubber,m.PAINT)
+	m.mount(item,"CarryPack")
 
 func restore():
 	for row in moved:
 		if is_instance_valid(row.node):
 			row.node.transform=row.transform
 			if row.approach!=null: row.node.set_meta("approach",row.approach)
-	moved=[]; item=null; notices=[]; sound=null
+	moved=[]; item=null; sound=null
 
 func robot_action(id: int,action: String) -> bool:
 	if w.enabled() and c.model.data.five_day.event=="D4-04": return w.lure.robot_action(id,action)
@@ -102,16 +165,15 @@ func robot_action(id: int,action: String) -> bool:
 	if not c.spiderbot.controls(id): return true
 	if not f.done.has("power"): c.send_message(id,"先接好备用供电，再按顺序完成取物与诱导演练。"); return true
 	if action=="inspect":
-		if s.get("escape_practiced",false): toggle_return(id,s); return true
+		if s.get("cargo",false) or s.get("escape_practiced",false): toggle_return(id,s); return true
 		if s.get("lure_tested",false): c.send_message(id,"警报测试已完成。继续沿北侧五个路点，走通远距离诱导通道，再原路返回。"); return true
 		if s.get("fetch_returned",false): c.send_message(id,"取物已完成。打开车库卷帘，走通侧院标记路线，再按 R 测试机载警报。"); return true
-		if s.get("cargo",false): c.send_message(id,"电池已固定在机身，请驶回车库充电座。"); return true
-		if bot.position.distance_to(FETCH)>.65 or not c.game.clear_line(bot.global_position+Vector3.UP*.28,c.ORIGIN+FETCH): c.send_message(id,"驶到车库深处标记的电池旁，按 E 取件。"); return true
+		if not can_lift(s,bot): return true
 		s["cargo"]=true; c.spiderbot.mark_action(id,"取回电池"); w.commit(); return true
 	if action=="alarm":
-		if not s.get("fetch_returned",false): c.send_message(id,"先完成取物并返回充电座。"); return true
+		if not alarm_available(s,bot): return true
 		s["bot_alarm"]=not s.get("bot_alarm",false)
-		c.spiderbot.mark_action(id,"切换机载警报"); c.send_message(id,"机载警报已开启。" if s.bot_alarm else "机载警报已关闭。"); w.commit(); return true
+		c.spiderbot.mark_action(id,"切换机载警报"); w.commit(); return true
 	return false
 
 func tick(delta: float):
@@ -125,7 +187,8 @@ func tick(delta: float):
 		return
 	if s.get("cargo",false) and bot.position.distance_to(DOCK)<.65 and bot.grounded():
 		s.cargo=false; s.fetch_returned=true; c.model.data.supplies.battery+=1
-		c.send_message(0,"电池已随机器狗返回充电座并收入库存。可以驶向侧院测试警报。"); w.commit()
+		for entry in c.spiderbot.sessions.values(): entry.erase("pilot")
+		c.spiderbot.mix_inputs(); w.commit()
 	if s.get("fetch_returned",false):
 		var index=int(s.get("route_index",0))
 		if index<ROUTE.size() and bot.position.distance_to(ROUTE[index])<.9:
@@ -134,7 +197,7 @@ func tick(delta: float):
 		var index=int(s.get("escape_index",0))
 		if index<w.lure.AWAY.size() and bot.position.distance_to(w.lure.AWAY[index])<.9:
 			s["escape_index"]=index+1
-			if index+1==w.lure.AWAY.size(): s["escape_practiced"]=true; c.send_message(0,"北侧通道已走通。松开方向键，按 E 自动回充，或手动开回车库。")
+			if index+1==w.lure.AWAY.size(): s["escape_practiced"]=true
 			w.commit()
 	if s.get("escape_practiced",false):
 		var route=return_route(); var index=int(s.get("return_index",0))
@@ -144,7 +207,7 @@ func tick(delta: float):
 		if in_alarm_test_area(s,bot):
 			s["bot_alarm_seconds"]=float(s.get("bot_alarm_seconds",0))+delta
 			if s.bot_alarm_seconds>=3 and not s.lure_tested:
-					s.lure_tested=true; s.bot_alarm=false; c.send_message(0,"侧院的警报声能听见。沿北侧标记把机器狗驶到远处，再回充电座。"); w.commit()
+				s.lure_tested=true; s.bot_alarm=false; w.commit()
 
 func packed():
 	if not w.enabled() or c.model.data.five_day.event!="D4-02": return
@@ -152,6 +215,7 @@ func packed():
 	# Packing is recovery, not a substitute for either physical drive. Reset
 	# immediately, including pack/deploy requests arriving in the same frame.
 	s["cargo"]=false; s["bot_alarm"]=false
+	for entry in c.spiderbot.sessions.values(): entry.erase("pilot")
 	if not f.done.has("lure"):
 		s["route_index"]=0; s["bot_alarm_seconds"]=0.0; s.lure_tested=false
 		s["escape_index"]=0; s["escape_practiced"]=false
@@ -159,7 +223,7 @@ func packed():
 
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
-	if task=="fetch" and not s.get("fetch_returned",false): return "在充电座配对部署，手机 Space 接入操控。驶到车库深处，E 取回电池，再驶回充电座。"
+	if task=="fetch" and not s.get("fetch_returned",false): return "把机器狗放上充电座，接入镜头取回电池。"
 	if task=="lure":
 		if not s.get("lure_tested",false): return "打开车库卷帘，把机器狗驶到侧院标记点，按 R 测试警报。"
 		if not s.get("escape_practiced",false): return "沿北侧五个标记走通远距离诱导通道，再原路驶回充电座。"
@@ -167,59 +231,59 @@ func guard(task: String) -> String:
 		if c.model.data.spiderbot.packed or c.spiderbot.actor.position.distance_to(DOCK)>.85: return "把机器狗驶回充电座。"
 	return ""
 
-## Read the same side-yard gate as tick(); this is a display, not certifying
-# an alarm or inhibiting a voluntary toggle outside the test position.
+# The clock and the contextual test switch require the same position.
+# An active alarm can always be silenced even after driving out.
+func alarm_available(s: Dictionary,bot: Node3D) -> bool:
+	return s.get("bot_alarm",false) or (s.get("fetch_returned",false) and not s.get("lure_tested",false) and in_alarm_test_area(s,bot))
+
 func in_alarm_test_area(s: Dictionary,bot: Node3D) -> bool:
 	return int(s.get("route_index",0))==ROUTE.size() and bot.position.distance_to(ROUTE[2])<1
 
-func drill_alarm_feedback() -> String:
-	var s=c.public.five_day.world.get("preparation",{})
+# Keep the camera, dial and route strip on the same authoritative leg.
+# No additional checkpoint, inventory grant or state lives in the display.
+func navigation() -> Dictionary:
+	var f=c.public.five_day; var s=f.world.get("preparation",{})
 	var bot=c.spiderbot.actor
-	if not is_instance_valid(bot) or not s.get("fetch_returned",false): return ""
-	var sounding=bool(s.get("bot_alarm",false))
-	if s.get("lure_tested",false):
-		if sounding: return "R 停止警报 · 演练已记录"
-		return "侧院警报测试已记录" if int(s.get("escape_index",0))==0 else ""
-	if not in_alarm_test_area(s,bot):
-		return "警报在响，此处不计时 · R 停止" if sounding else ""
-	var elapsed=clampf(float(s.get("bot_alarm_seconds",0)),0,3)
-	if sounding: return "正在计时 %.1f / 3 秒 · 留在标记内"%elapsed
-	if elapsed>0: return "已计 %.1f / 3 秒 · R 继续测试"%elapsed
-	return "R 开始测试 · 在标记内计时 3 秒"
+	var night=f.event=="D4-04"
+	var sounding=s.get("bot_alarm",false)
+	var auto=returning(c.public.spiderbot)
+	var guide={"mode":"road","alarm":sounding,"auto":auto,"night":night}
+	if not night and not s.get("fetch_returned",false):
+		if s.get("cargo",false):
+			guide.cargo=true
+			return waypoint(guide,"运送电池" if auto else "送回充电座",[DOCK],0)
+		if can_lift(s,bot): return {"mode":"lift","title":"电池就位"}
+		return waypoint(guide,"备用电池",[FETCH],0)
+	if not night and s.get("escape_practiced",false):
+		var progress=int(s.get("return_index",0)); var home=return_route()
+		if progress>=home.size() and bot.position.distance_to(DOCK)<.7 and c.public.spiderbot.speed<.1:
+			return {"mode":"home","title":"已停靠","alarm":sounding}
+		return waypoint(guide,"自动回充" if auto else "返回车库",home,progress)
+	var state=f.world.get("lure",{}) if night else s
+	if (night and f.done.has("outside")) or (not night and s.get("lure_tested",false)):
+		var i=int(state.get("away_index" if night else "escape_index",0))
+		if night and i>=w.lure.AWAY.size(): return {"mode":"stay","title":"留在巷尾","alarm":sounding}
+		return waypoint(guide,"北巷",w.lure.AWAY,i)
+	var index=int(state.get("route_index",0))
+	if not night and index<2:
+		var key=w.reinforcement.DOORS.shutter
+		if not c.public.flags.get(key+"_open",false): return {"mode":"shutter","title":"收起手机，升起卷帘","alarm":sounding}
+		if w.reinforcement.opening("shutter")<.98: return {"mode":"wait","title":"卷帘上升中","alarm":sounding}
+	if night and f.done.has("handoff"): return {"mode":"stay","title":"观察侧院监控","alarm":sounding}
+	var near=bot.position.distance_to(ROUTE[-1])<=1.5 if night else in_alarm_test_area(s,bot)
+	if index>=ROUTE.size() and near:
+		if night and f.done.has("bot") and sounding:
+			return {"mode":"stay","title":"切换声源","alarm":true}
+		var seconds=float(state.get("bot_sound_seconds" if night else "bot_alarm_seconds",0))
+		return {"mode":"test","title":("保持位置" if sounding else "侧院交接" if night else "测试警报"),"alarm":sounding,"elapsed":seconds,"duration":1.5 if night else 3.0}
+	return waypoint(guide,"驶出车库" if index<2 else ("侧院交接" if night else "侧院试音"),ROUTE,index)
 
-func garage_practice_hint() -> String:
-	var key=w.reinforcement.DOORS.shutter
-	if not c.public.get("flags",{}).get(key+"_open",false):
-		return "打开车库卷帘，再驶向侧院"
-	var shutter=c.door_pivot(key)
-	if is_instance_valid(shutter) and float(shutter.get_meta("opening",0))>=.98:
-		return "驶向侧院标记"
-	return "等卷帘升到顶，再驶向侧院"
-
-func guidance() -> String:
-	var s=c.public.five_day.world.get("preparation",{}); var bot=c.spiderbot.actor
-	if not is_instance_valid(bot): return ""
-	var target=FETCH; var title="车库电池 · 靠近 E 取件"
-	if s.get("cargo",false) or s.get("lure_tested",false): target=DOCK; title="返回充电座"
-	elif s.get("fetch_returned",false):
-		var index=mini(int(s.get("route_index",0)),ROUTE.size()-1); target=ROUTE[index]; title="打开车库卷帘，驶向侧院标记" if index<2 else "侧院警报测试位"
-		if c.public.five_day.event=="D4-02" and index<2: title=garage_practice_hint()
-	if c.public.five_day.event=="D4-02" and s.get("lure_tested",false) and not s.get("escape_practiced",false):
-		var index=mini(int(s.get("escape_index",0)),w.lure.AWAY.size()-1); target=w.lure.AWAY[index]; title="北侧逃生通道演练 · 标记 %s/%s"%[index+1,w.lure.AWAY.size()]
-	elif c.public.five_day.event=="D4-02" and s.get("escape_practiced",false):
-		var route=return_route(); var index=mini(int(s.get("return_index",0)),route.size()-1); target=route[index]; title="自动回充 · 移动接管" if returning(c.public.spiderbot) else "返回充电座"
-	if c.public.five_day.event=="D4-04":
-		var index=mini(int(c.public.five_day.world.get("lure",{}).get("route_index",0)),ROUTE.size()-1)
-		target=ROUTE[index]; title="驶出车库" if index<2 else "侧院交接点"
-		if index>=2 and not s.get("bot_alarm",false): title+=" · R 开启警报"
-		if c.public.five_day.done.has("bot") and not c.public.five_day.done.has("handoff") and s.get("bot_alarm",false) and bot.position.distance_to(ROUTE[-1])<=1.5:
-			return "留在这里，让它们跟着声音走。"
-		if c.public.five_day.done.has("outside"):
-			index=mini(int(c.public.five_day.world.lure.get("away_index",0)),w.lure.AWAY.size()-1); target=w.lure.AWAY[index]; title="北巷   %s / %s"%[index+1,w.lure.AWAY.size()]
-	var vector=target-bot.position; vector.y=0
-	var bearing=Vector3.FORWARD.rotated(Vector3.UP,bot.rotation.y).signed_angle_to(vector.normalized(),Vector3.UP)
-	var arrow="↑" if absf(bearing)<.5 else "↓" if absf(bearing)>2.5 else "←" if bearing>0 else "→"
-	return "\n%s %s · %.1f米"%[arrow,title,vector.length()]
+func waypoint(guide: Dictionary,title: String,points: Array,progress: int) -> Dictionary:
+	guide.title=title
+	guide.index=mini(progress,points.size()-1)
+	guide.points=points
+	guide.target=points[guide.index]
+	return guide
 
 func visuals():
 	if not is_instance_valid(item): return
@@ -227,7 +291,6 @@ func visuals():
 	item.visible=active and not s.get("fetch_returned",false)
 	if s.get("cargo",false) and is_instance_valid(c.spiderbot.actor): item.global_position=c.spiderbot.actor.to_global(Vector3(0,.34,0))
 	else: item.position=FETCH
-	for i in notices.size(): notices[i].visible=active or (f.event=="D4-04" and i>0 and not c.public.spiderbot.get("destroyed",false))
 	if s.get("bot_alarm",false) and is_instance_valid(c.spiderbot.actor):
 		sound.global_position=c.spiderbot.actor.global_position
 		if sound.stream and not sound.playing: sound.play()

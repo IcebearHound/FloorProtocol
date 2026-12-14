@@ -35,6 +35,8 @@ func open(selected: String="home",sound: bool=true):
 
 func destination() -> String:
 	var key=unscoped_destination()
+	if key=="spider_dock" and c.five_day.enabled() and c.five_day.preparation.robot.at_shutter("garage_front") and not c.public.flags.get("garage_front_open",false):
+		return "garage_front"
 	if key=="five_camera_console" and c.public.get("five_day",{}).get("event")=="D4-02":
 		var mount=c.five_day.preparation.surveillance.socket()
 		if not mount.is_empty(): return mount
@@ -81,7 +83,8 @@ func unscoped_destination() -> String:
 		if not c.five_day.phone_intro.current(c.public).is_empty(): return ""
 		if str(c.public.five_day.event) in preload("res://scripts/campaign/five_day_workflow.gd").WORK_EVENTS:
 			var focused=c.task_focus.current(c)
-			return c.five_day.physical_key(str(focused.station)) if not focused.is_empty() and focused.station not in c.five_day.phone.STATIONS else ""
+			var station=c.State.FiveDay.guide_station(c.public.five_day,focused)
+			return c.five_day.physical_key(station) if not station.is_empty() and station not in c.five_day.phone.STATIONS else ""
 		if c.public.five_day.event=="E-01" and is_instance_valid(c.five_day.evacuation.lane):
 			var route_step=c.five_day.evacuation.lane.next_step()
 			if not route_step.is_empty(): return route_step.key

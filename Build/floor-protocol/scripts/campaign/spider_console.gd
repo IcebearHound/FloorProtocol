@@ -10,7 +10,6 @@ var feed: TextureRect
 var status: Label
 var team: Label
 var route: Label
-var alarm: Label
 var badge: Label
 var strip: HBoxContainer
 var legends: Label
@@ -40,9 +39,6 @@ func build(bot):
 	horizon.mouse_filter=MOUSE_FILTER_IGNORE; horizon.draw.connect(instruments)
 	status=readout(feed,"连接中",Vector2(46,18),360,20,ICE)
 	team=readout(feed,"",Vector2(34,66),440,17,Registry.INK)
-	alarm=readout(feed,"",Vector2.ZERO,580,20,AMBER,HORIZONTAL_ALIGNMENT_RIGHT)
-	alarm.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT,PRESET_MODE_KEEP_SIZE,24)
-	alarm.offset_top=18
 	route=readout(feed,"",Vector2.ZERO,960,22,Registry.INK,HORIZONTAL_ALIGNMENT_CENTER)
 	route.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM,PRESET_MODE_KEEP_SIZE,24)
 	strip=HBoxContainer.new(); add_child(strip); strip.alignment=BoxContainer.ALIGNMENT_CENTER
@@ -72,26 +68,162 @@ func add_key(key: String,verb: String,action: String,callback: Callable) -> Butt
 	strip.add_child(b); buttons[action]=b
 	return b
 
+const INSTRUMENT=Color("071315dc")
+var nav={}
+var charge=0
+var frame_heading=0.
+var optics: Camera3D
+var chassis: Node3D
+
 func steer(bot,s: Dictionary,online: bool,joined: bool):
 	var c=bot.c
-	var label="操控中" if joined else "旁观"
-	if not online: label="已收起" if s.packed else "电量耗尽" if s.battery<=0 else "断线"
-	status.text="%s     /     %d%%"%[label,ceili(s.battery)]
-	var yaw=posmod(roundi(-rad_to_deg(bot.actor.rotation.y)),360)
-	if heading!=yaw: heading=yaw; horizon.queue_redraw()
+	charge=ceili(s.battery)
+	status.text="操控中" if joined else "旁观"
+	if not online: status.text="已收起" if s.packed else "电量耗尽" if s.battery<=0 else "断线"
+	chassis=bot.actor; optics=bot.camera
+	frame_heading=-chassis.rotation.y
+	heading=posmod(roundi(rad_to_deg(frame_heading)),360)
 	team.visible=c.game.players.size()>1
 	if team.visible: team.text=bot.team_text(s)
-	route.text=""; alarm.text=""
-	if not online: return
-	var f=c.public.get("five_day",{})
-	if c.five_day.enabled() and f.event in ["D4-02","D4-04"]:
-		var ready=f.done.has("power") if f.event=="D4-02" else f.done.has("clear")
-		if ready and joined:
-			route.text=c.five_day.preparation.robot.guidance().strip_edges()
-			if f.event=="D4-02": alarm.text=c.five_day.preparation.robot.drill_alarm_feedback()
-			elif f.world.get("preparation",{}).get("bot_alarm",false): alarm.text="机载警报响起"
-		elif not ready:
-			route.text="等待通电" if f.event=="D4-02" else "先看卧室门前的监控"
+	route.text=""; nav={}
+	if online and c.five_day.enabled() and joined:
+		var f=c.public.five_day
+		if f.event in ["D4-02","D4-04"]:
+			if f.done.has("power" if f.event=="D4-02" else "clear"):
+				nav=c.five_day.preparation.robot.navigation()
+			else:
+				nav={"mode":"wait","title":"等待通电" if f.event=="D4-02" else "先看卧室门前的监控"}
+	horizon.accessibility_name=nav.get("title","")
+	horizon.queue_redraw()
+
+func line(a: Vector2,b: Vector2,color: Color,width:=2.):
+	horizon.draw_line(a,b,color,width,true)
+
+func caption(at: Vector2,value: String,color: Color,px:=20,font: Font=Registry.BODY):
+	horizon.draw_string(font,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+
+func triangle(at: Vector2,angle: float,r: float,color: Color):
+	var arrow=PackedVector2Array()
+	for pt in [Vector2(0,-1),Vector2(.7,.8),Vector2(0,.48),Vector2(-.7,.8)]: arrow.append(at+pt.rotated(angle)*r)
+	horizon.draw_colored_polygon(arrow,color)
+
+func meter():
+	var tint=AMBER if charge<25 else ICE
+	var at=Vector2(127,26)
+	horizon.draw_rect(Rect2(at,Vector2(48,20)),tint,false,2)
+	line(at+Vector2(52,6),at+Vector2(52,14),tint,4)
+	for i in 5:
+		horizon.draw_rect(Rect2(at+Vector2(4+8.5*i,4),Vector2(6,12)),Color(tint,1. if charge>i*20 else .18))
+	caption(at+Vector2(64,18),"%d%%"%charge,tint,22,Registry.INDEX)
+
+func receiver(center: Vector2,level: float,color: Color):
+	horizon.draw_circle(center,32,INSTRUMENT)
+	horizon.draw_arc(center,29,0,TAU,64,Color(color,.26),3,true)
+	if level>0: horizon.draw_arc(center,29,-PI*.5,-PI*.5+TAU*minf(1,level),64,color,4,true)
+	horizon.draw_circle(center,5,color)
+	for r in [12,19]:
+		for a in [0.,PI]: horizon.draw_arc(center,r,a-.79,a+.79,16,color,2.5,true)
+
+# North-up inset. Connect bends in the real drive order; anchor the
+# arrow to chassis heading rather than the lagging replicated yaw.
+func strip_map(area: Vector2,tint: Color):
+	var points: Array=nav.points
+	var first: Vector3=points.front()
+	var rect=Rect2(Vector2(first.x,first.z),Vector2.ZERO)
+	for p in points: rect=rect.expand(Vector2(p.x,p.z))
+	var here=Vector2(chassis.position.x,chassis.position.z)
+	rect=rect.expand(here)
+	var ratio=minf(11.,minf(164./maxf(1,rect.size.x),104./maxf(1,rect.size.y)))
+	var center=area-Vector2(125,96)
+	var offset=center-rect.get_center()*ratio
+	horizon.draw_rect(Rect2(center-Vector2(105,72),Vector2(210,144)),Color("071315c9"))
+	for i in range(-4,5):
+		for j in range(-3,4): horizon.draw_circle(center+Vector2(20*i,20*j),1.1,Color(ICE,.26))
+	var tip=offset+here*ratio
+	for i in points.size():
+		var at=offset+Vector2(points[i].x,points[i].z)*ratio
+		var col=tint if i==nav.index else Color(ICE,.48 if i>nav.index else .27)
+		if i>0:
+			var prev=offset+Vector2(points[i-1].x,points[i-1].z)*ratio
+			line(prev,at,col,2.5)
+		if i==nav.index:
+			line(at,tip,tint,2)
+			horizon.draw_arc(at,9,0,TAU,32,tint,2,true)
+		horizon.draw_circle(at,4,col)
+	triangle(tip,frame_heading,14,Color("0b1419")); triangle(tip,frame_heading,11,Color.WHITE)
+
+func locator(area: Vector2,range_m: float,bearing: float,tint: Color):
+	var focus=chassis.get_parent().to_global(nav.target+Vector3.UP*.1)
+	var screen=optics.unproject_position(focus)*area/Vector2(optics.get_viewport().size)
+	if optics.is_position_behind(focus) or screen.x<54 or screen.x>area.x-54:
+		var side=-1. if bearing<0 else 1.
+		var edge=Vector2(42 if side<0 else area.x-42,area.y*.5)
+		horizon.draw_circle(edge,26,INSTRUMENT)
+		for i in [-1,1]:
+			var mid=edge+Vector2(side*(i*6+5),0)
+			for j in [-1,1]: line(mid,mid+Vector2(-12*side,j*12),tint,3)
+		return
+	# Shallow perspectives put a close cell under the lens: pin the last
+	# bracket to the frame edge until the actual pickup test succeeds.
+	screen.y=clampf(screen.y,96,area.y-58)
+	var r=clampf(70./maxf(.4,range_m-.25),23,66)
+	if nav.points.size()>1:
+		for i in 2:
+			var mid=screen-Vector2(0,13+12*i)
+			for side in [-1,1]: line(mid,mid+Vector2(16*side,-9),tint,4.)
+		horizon.draw_arc(screen,r,0,TAU,64,Color(tint,.84),2.5,true)
+	else:
+		for i in [-1,1]:
+			for j in [-1,1]:
+				var corner=screen+Vector2(i,j)*r
+				for along in [Vector2(-i,0),Vector2(0,-j)]:
+					line(corner,corner+along*15,INSTRUMENT,5)
+					line(corner,corner+along*15,tint,3)
+
+func guidance(area: Vector2):
+	var driving=nav.mode=="road"
+	var tint=ICE if nav.get("auto",false) or nav.mode in ["home","lift"] else AMBER
+	var origin=Vector2(22,area.y-110)
+	var center=origin+Vector2(48,44)
+	var size_x=320 if nav.mode in ["shutter","wait"] else 262
+	horizon.draw_rect(Rect2(origin,Vector2(size_x,88)),INSTRUMENT)
+	var label: String=nav.title
+	var sub=""
+	if driving:
+		var delta: Vector3=nav.target-chassis.position; delta.y=0
+		var bearing=wrapf(atan2(delta.x,-delta.z)-frame_heading,-PI,PI)
+		var dist=delta.length()
+		locator(area,dist,bearing,tint)
+		horizon.draw_arc(center,30,0,TAU,56,Color(tint,.5),2,true)
+		triangle(center,bearing,19,tint)
+		if nav.points.size()>1:
+			strip_map(area,tint)
+			for i in nav.points.size():
+				var width=minf(23.,139./nav.points.size())
+				horizon.draw_rect(Rect2(origin+Vector2(92+width*i,76),Vector2(width-4,3)),tint if i<=nav.index else Color(ICE,.25))
+		sub="%.1f m"%dist
+		if nav.get("auto",false): sub+="    移动接管"
+		elif nav.get("cargo",false): sub+="    已装载"
+		elif nav.points.size()>1: sub+="    %02d / %02d"%[nav.index+1,nav.points.size()]
+	elif nav.mode=="test":
+		receiver(center,nav.elapsed/nav.duration,tint)
+		sub="%.1f / %.1f s"%[nav.elapsed,nav.duration]
+	elif nav.mode in ["home","lift"]:
+		horizon.draw_arc(center,29,0,TAU,64,tint,2.5,true)
+		line(center+Vector2(-13,0),center+Vector2(-4,9),tint,4)
+		line(center+Vector2(-4,9),center+Vector2(14,-10),tint,4)
+		sub=("充电中" if charge<100 else "电量已满") if nav.mode=="home" else "等待装载"
+	elif nav.mode=="stay": receiver(center,1.,tint)
+	else:
+		for i in 4: line(center+Vector2(-19,-18+i*8),center+Vector2(19,-18+i*8),tint,3)
+		if nav.mode=="shutter": sub="Esc"
+	caption(origin+Vector2(92,39 if sub else 52),label,Registry.INK,22)
+	if sub: caption(origin+Vector2(92,66),sub,tint,19)
+	if nav.get("alarm",false):
+		var tag="机载警报" if nav.get("night",false) or nav.mode in ["test","stay"] else "警报响起 · 不计时"
+		var at=Vector2(area.x-62-Registry.BODY.get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x,43)
+		horizon.draw_circle(at-Vector2(17,7),6,AMBER)
+		caption(at,tag,AMBER,19)
 
 func instruments():
 	var area=horizon.size
@@ -103,6 +235,8 @@ func instruments():
 		horizon.draw_rect(Rect2(0,area.y-30-i*3,area.x,30+i*3),Color(.01,.04,.04,alpha))
 	horizon.draw_circle(Vector2(29,36),5,AMBER if dead else ICE)
 	if dead: return
+	meter()
+	if not nav.is_empty(): guidance(area)
 	for i in range(-30,31):
 		var angle=posmod(heading+i,360)
 		if angle%5!=0: continue
@@ -112,6 +246,7 @@ func instruments():
 		if angle%90==0:
 			horizon.draw_string(Registry.INDEX,Vector2(x-20,57),["N","E","S","W"][angle/90],HORIZONTAL_ALIGNMENT_CENTER,40,18,ICE)
 	horizon.draw_colored_polygon(PackedVector2Array([Vector2(center.x-5,13),Vector2(center.x+5,13),Vector2(center.x,20)]),AMBER)
+	if not nav.is_empty(): return
 	for side in [-1,1]:
 		var at=center+Vector2(side*50,0)
 		horizon.draw_line(at,at+Vector2(side*34,0),Color(ICE,.63),1.5)

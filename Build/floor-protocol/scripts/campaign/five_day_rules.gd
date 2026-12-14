@@ -253,7 +253,7 @@ const ACTION_WORDS={
 	"D4-03/live":"看看每间住人的卧室门外",
 	"D4-04/fixed":"留在卧室，用手机打开楼下警报",
 	"D4-04/clear":"看清门外，听脚步有没有下楼",
-	"D4-04/bot":"把机器狗开到侧院，按 R 响警报",
+	"D4-04/bot":"留在卧室，遥控机器狗去侧院",
 	"D4-04/handoff":"关掉屋里的警报，盯住侧院",
 	"D4-04/outside":"盯着车库出口，等最后一个出来",
 	"D4-04/distance":"让机器狗响着，往北巷走",
@@ -364,6 +364,12 @@ static func task_receipt(event: String,task: Dictionary) -> String:
 
 static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if data.five_day.event=="D4-02":
+		if task.id=="fetch" and data.get("spiderbot",{}).get("packed",false): return "到车库充电座放下机器狗"
+		if task.id=="lure":
+			var s=data.five_day.get("world",{}).get("preparation",{})
+			if s.get("escape_practiced",false): return "把机器狗开回充电座"
+			if s.get("lure_tested",false): return "沿北巷走完五个路标"
+			if s.get("fetch_returned",false) and not data.get("flags",{}).get("garage_front_open",false) and int(s.get("route_index",0))<2: return "升起车库卷帘，给机器狗让路"
 		if task.id=="board_bath" and data.get("flags",{}).get("bath_window_open",false): return "合上二楼卫生间外窗"
 		if task.id=="board_latch" and data.get("flags",{}).get("garden_door_left_open",false): return "合上后门"
 	if data.five_day.event=="D3-05" and str(task.id).ends_with("_fit"):
@@ -427,6 +433,9 @@ static func primary(options: Array) -> Dictionary:
 # A player choosing to wait should be directed to the receiver, not the
 # handle whose primary input is to open it.
 static func guide_station(f: Dictionary,task: Dictionary) -> String:
+	# These stations identify the physical target of the live link, not
+	# a safe place for the player to stand during the fourth night.
+	if f.event=="D4-04" and task.get("id","") in ["bot","handoff","outside","distance","signal"]: return "phone"
 	if f.event=="D5-05" and task.get("id","")=="wait": return "portable_radio"
 	return str(task.get("station",""))
 

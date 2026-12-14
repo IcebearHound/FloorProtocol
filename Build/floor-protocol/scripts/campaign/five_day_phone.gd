@@ -222,7 +222,7 @@ func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool)
 		face.mount(tile,apps,task,words,notes)
 		return tile
 	if compact:
-		if task.station in STATIONS:
+		if Rules.guide_station(f,task) in STATIONS:
 			if task.station=="phone_shop" and not apps.phone.online():
 				notes.append("离线 · 联网后可下单；原记录仍可查看。")
 		else:

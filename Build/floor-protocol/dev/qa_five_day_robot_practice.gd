@@ -88,6 +88,7 @@ func run():
 	check(c.map.get_node("Buildings/HouseA/Gameplay/Dock").global_position.distance_to(c.ORIGIN+practice.DOCK)<.1,"rendered native charging cradle moved with marker")
 	game.pointer.focused=true; c.spiderbot.transact(1,"connect",""); c.handbook.open("spiderbot",false)
 	check(c.spiderbot.controls(1),"native authenticated controller connects")
+	var lens=c.spiderbot.console
 	var option=c.panel_body.find_child("ReducedRobotRoll",true,false) as CheckBox
 	check(is_instance_valid(option) and option.is_visible_in_tree(),"motion preference is reachable before the crash")
 	if is_instance_valid(option):
@@ -96,34 +97,51 @@ func run():
 		option.button_pressed=start
 	check(not c.spiderbot.console.buttons.has("handoff"),"practice has no night alarm handoff")
 	check(c.model.data.power==0 and not c.phone_power.online(1) and c.spiderbot.controls(1),"local backup-powered robot connects without mains or a mobile internet package")
+	c.spiderbot.update_controls()
+	check(not lens.buttons.inspect.visible and not lens.buttons.alarm.visible,"empty carrier at dock offers neither load nor alarm")
+	check(practice.navigation().target==practice.FETCH,"live navigation begins at the real battery")
 	c.spiderbot.transact(1,"inspect",""); check(not s.get("cargo",false),"cannot collect practice battery from charger remotely")
 	check(not practice.guard("fetch").is_empty(),"cannot confirm return before actual pickup")
 	print("ROBOT_FIXTURE_MAP ",c.home_scene," active=",preload("res://scripts/campaign/campaign_space.gd").active(c)," local=",bot.position," global=",bot.global_position," ground=",bot.grounded()," safe=",bot.safe)
-	await drive_to(practice.FETCH)
+	await drive_to(practice.FETCH+practice.FETCH.direction_to(practice.DOCK)*.51)
 	var batteries=c.model.data.supplies.battery
 	c.spiderbot.transact(999,"inspect",""); check(not s.get("cargo",false),"unconnected peer cannot pick up")
 	var pickup=InputEventKey.new(); pickup.physical_keycode=KEY_E; pickup.pressed=true
 	game.pointer.focused=true
 	check(c.spiderbot.input(pickup) and s.get("cargo",false),"native E collects battery at physical item")
-	c.spiderbot.transact(1,"inspect",""); check(c.model.data.supplies.battery==batteries,"pickup is cargo rather than remote inventory grant")
+	c.spiderbot.update_controls()
+	check(lens.buttons.inspect.caption=="自动回充" and practice.navigation().target==practice.DOCK,"loaded carrier offers rollback to dock")
+	c.spiderbot.transact(1,"inspect","")
+	check(practice.returning(c.model.data.spiderbot),"loaded return cannot skip the physical ride")
+	c.spiderbot.submit(1,Vector3.RIGHT)
+	check(not practice.returning(c.model.data.spiderbot) and s.cargo,"steering cancels return without dropping the cell")
+	c.spiderbot.submit(1,Vector3.ZERO)
+	check(c.model.data.supplies.battery==batteries,"pickup is cargo rather than remote inventory grant")
 	practice.packed(); check(not s.cargo and not s.get("bot_alarm",false),"packing recovery immediately returns cargo instead of teleporting delivery")
 	c.spiderbot.transact(1,"inspect",""); check(s.cargo,"reset practice item can be picked up again without losing unique progression")
 	await drive_to(practice.DOCK)
 	for i in 12: game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()
 	check(s.fetch_returned and c.model.data.supplies.battery==batteries+1,"physical return unloads exactly one real battery")
+	c.spiderbot.update_controls()
+	check(not lens.buttons.alarm.visible and not lens.buttons.inspect.visible,"charger hides both completed pickup and premature siren")
 	check(f.done.has("fetch"),"real robot return completes fetching without a separate task confirmation")
 	c.spiderbot.transact(1,"connect",""); c.handbook.open("spiderbot",false)
 	c.five_day.set_door("garage_front",true)
 	for i in 150: await step()
 	for at in practice.ROUTE: await drive_to(at)
+	check(practice.navigation().mode=="test" and practice.navigation().duration==3.0,"arrival switches the lens to a three-second alarm dial")
 	check(s.get("route_index",0)==3,"actual garage exit and side yard waypoints reached in order")
 	var power=c.model.data.spiderbot.battery
 	var siren=InputEventKey.new(); siren.physical_keycode=KEY_R; siren.pressed=true
 	game.pointer.focused=true
 	check(c.spiderbot.input(siren),"real R binding starts the side yard alarm")
 	for i in 60: game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()
+	check(practice.navigation().elapsed>0 and practice.navigation().elapsed<3,"dial follows only the on-site robot alarm")
 	check(not s.lure_tested and s.bot_alarm,"earlier fixed alarm time cannot complete a one-second bot test")
 	for i in 130: game.pointer.focused=true; c.spiderbot.send_clock=999; c.spiderbot.submit(1,Vector3.ZERO); c.spiderbot.tick(1.0/60); await step()
+	c.spiderbot.update_controls()
+	check(not c.spiderbot.console.buttons.alarm.visible,"successful test retires siren until the night handoff")
+	check(practice.navigation().target==c.five_day.lure.AWAY[0],"finished alarm points to north instead of stale test directions")
 	check(s.lure_tested and not s.bot_alarm,"three-second side yard alarm test ends safely")
 	check(c.model.data.spiderbot.battery<power-1,"alarm consumes native robot battery")
 	check(not practice.guard("lure").is_empty(),"cannot finish while bot remains outside")

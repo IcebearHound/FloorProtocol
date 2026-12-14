@@ -2432,10 +2432,22 @@ func fourth_day_intrusion_route():
 	if wants_after("D4-04"): await fourth_day_lure_route()
 
 func remote_robot() -> bool:
-	if not await phone_monitor(): return false
-	if not await actual_button("SpiderBot · 移动检修镜头"): return false
-	if not c.spiderbot.controls(1): key(KEY_SPACE); key(KEY_SPACE,false); await step(3)
-	return check(c.spiderbot.viewing() and c.spiderbot.controls(1),"actual carried phone joins deployed robot remotely")
+	if not c.panel.visible or c.handbook.page!="monitor":
+		if not await phone_monitor(): return false
+	# The server can record clear during physics. Inspect after the next
+	# rendered switchboard, not four simulated ticks of the previous frame.
+	await process_frame; await process_frame
+	var board=c.switchboard
+	if not check(c.handbook.destination().is_empty() and c.handbook.navigation_destination().get("mobile",false),"night remote goal uses the handset, never a walking route downstairs"): return false
+	if not check(is_instance_valid(board) and board.takeover.is_visible_in_tree() and not board.robot_view.visible,"live switchboard replaces spectator link with one direct E control"): return false
+	var outside=c.public.five_day.done.has("outside")
+	await capture_endpoint("relay-yard" if outside else "relay-bedroom")
+	if outside:
+		if not await opening_click(board.takeover,"take over after yard crossing"): return false
+	else:
+		key(KEY_E); key(KEY_E,false)
+	await step(5)
+	return check(c.spiderbot.viewing() and c.spiderbot.controls(1),"actual monitor joins deployed robot directly without reopening phone or Space")
 
 func fourth_day_lure_route():
 	# The night's fixed-alarm action requires staying in the assigned bedroom.
@@ -2454,6 +2466,7 @@ func fourth_day_lure_route():
 			await capture_endpoint("lens-rewind")
 			if not await actual_button("返回实时"): return
 			if not check(archive.selected<0 and c.camera_feed.texture==c.optical_views[c.channel].get_texture(),"return button restores the actual camera"): return
+		if not check(not c.switchboard.takeover.is_visible_in_tree() and c.switchboard.robot_view.visible,"before room clears, robot camera remains a spectator link"): return
 		if not await actual_button("开启固定警报"): return
 		if not check(c.public.five_day.done.has("fixed"),"actual bedroom phone starts physical fixed alarm"): return
 	if not c.public.five_day.done.has("clear"):
@@ -2470,8 +2483,10 @@ func fourth_day_lure_route():
 		if not await remote_robot(): return
 		var early=c.panel_body.find_child("WatchRelay",true,false)
 		if not check(is_instance_valid(early) and not early.is_visible_in_tree(),"no relay prompt before the sounding bot reaches the side yard"): return
+		if not check(not c.spiderbot.console.buttons.alarm.visible,"no premature siren while the robot is inside the garage"): return
 		for i in c.five_day.preparation.robot.ROUTE.size():
 			if not await robot_drive("night side-yard handoff point "+str(i+1),c.five_day.preparation.robot.ROUTE[i]): return
+		if not check(c.spiderbot.console.buttons.alarm.visible,"yard arrival enables the real night alarm"): return
 		if not c.public.five_day.world.preparation.get("bot_alarm",false): key(KEY_R); key(KEY_R,false); await step(3)
 		if not await wait_story_fact("D4-04","bot"): return
 		await step(3)
@@ -2481,6 +2496,7 @@ func fourth_day_lure_route():
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.handbook.page=="monitor" and c.channel=="yard","handoff opens the actual yard camera"): return
 		if not check(c.public.five_day.done.has("handoff"),"actual remote phone hands fixed source to deployed sounding robot"): return
+		if not check(not c.switchboard.takeover.is_visible_in_tree() and c.switchboard.reading[0]=="机载警报","yard monitor waits for actual crossings with the outdoor source live"): return
 		await capture_endpoint("lure-robot-handoff")
 		var recall=c.five_day.lure.fixed_alarm_switch
 		recall.pressed.emit(); recall.pressed.emit()
@@ -3810,11 +3826,30 @@ func robot_drive(label: String,to: Vector3,allow_completed_loss: bool=false) -> 
 			var hit=bot.get_slide_collision(i); print("ROBOT_BLOCKER ",hit.get_collider().get_path()," at=",hit.get_position()-c.ORIGIN," normal=",hit.get_normal())
 		print("ROBOT_STATE ",c.model.data.spiderbot," preparation=",c.public.five_day.world.preparation)
 	return check(reached,"physical robot drove: "+label)
+func robot_home(cargo: bool) -> bool:
+	var practice=c.five_day.preparation.robot
+	var bot=c.spiderbot.actor
+	var panel=c.spiderbot.console
+	if not check(panel.buttons.inspect.visible and panel.buttons.inspect.caption=="自动回充","live E keycap changes to assisted return"): return false
+	key(KEY_E); key(KEY_E,false); await step(6)
+	if not check(practice.returning(c.public.spiderbot),"operator engaged physical return via E"): return false
+	for i in (600 if cargo else 3600):
+		if c.failure or not c.spiderbot.controls(1): break
+		if not practice.returning(c.public.spiderbot) and bot.position.distance_to(practice.DOCK)<.7: break
+		await step()
+	await step(10)
+	var f=c.public.five_day
+	if not check(bot.position.distance_to(practice.DOCK)<.7 and bot.grounded() and c.public.spiderbot.speed<.1,"automatic return physically stopped on charging contacts"): return false
+	if cargo: return check(f.world.preparation.get("fetch_returned",false),"delivery unloaded on contact")
+	return check(int(f.world.preparation.get("return_index",0))==practice.return_route().size(),"actual automatic return passed every north and garage marker")
+
 func open_actual_practice_robot() -> bool:
 	# The original charger and parked robot overlap. Use the charger's
 	# advertised R connection, preserving real phone/link authority checks.
 	await aim(c.targets.spider_dock)
 	if not check(c.aim()=="spider_dock","normal ray selects charger for advertised R connection"): return false
+	await step(5)
+	if not check(c.prompt.text.contains("[ R ]") and not c.prompt.text.contains("部署") and not c.prompt.text.contains("配对"),"paired dock offers connection without repeating pairing"): return false
 	key(KEY_R); key(KEY_R,false); await step(3)
 	if not await ready_phone(): return false
 	if not c.spiderbot.viewing(): print("ROBOT_CONNECT_DIAGNOSTIC aim=",c.aim()," page=",c.handbook.page," modal=",c.modal_key," sessions=",c.spiderbot.sessions," notice=",c.notice.text," phone=",c.phone_power.level())
@@ -3831,17 +3866,39 @@ func preparation_robot_route() -> bool:
 		return check(float(c.public.spiderbot.battery)>=80,"completed actual robot practice remains deployed and charged at dock")
 	if not await walk("robot charging dock",point("spider_dock")): return false
 	if not c.public.spiderbot.paired or c.public.spiderbot.packed:
-		if not await take_out_owned("spiderbot"): return false
-		await aim(c.targets.spider_dock)
+		await aim(c.targets.spider_dock); await step(5)
+		if p.inventory.equipped!="spiderbot":
+			if not check(c.prompt.text.contains("拿出机器狗") and not c.prompt.text.contains("[ R ]"),"undeployed charger offers carried unit without premature link"): return false
+			key(KEY_E); key(KEY_E,false); await step(40)
+			if not check(p.inventory.equipped=="spiderbot","charger E takes out the actual owned robot"): return false
+		if not check(c.prompt.text.contains("放上充电座"),"held device gets a specific placement verb"): return false
 		if not check(c.aim()=="spider_dock","normal ray selects original charger with owned robot in hands"): return false
 		key(KEY_E); key(KEY_E,false); await step(40)
 	if not check(c.public.spiderbot.paired and not c.public.spiderbot.packed,"actual E pairs and deploys original owned robot at charging dock"): return false
 	if not await open_actual_practice_robot(): return false
 	if not c.public.five_day.world.preparation.get("fetch_returned",false):
-		if not await robot_drive("garage battery",practice.FETCH): return false
+		# A screenshot resumes after drawing, before the start of the next
+		# physics step. Hold the key across one full physics interval.
+		await step()
+		var initial_yaw=c.spiderbot.actor.rotation.y
+		var initial_time=c.public.total_time
+		key(KEY_LEFT,true,true); await step()
+		var tapped=c.spiderbot.actor.rotation.y
+		key(KEY_LEFT,false,true); await step(3)
+		print("ROBOT_TAP yaw=",initial_yaw," -> ",tapped," -> ",c.spiderbot.actor.rotation.y," elapsed=",c.public.total_time-initial_time," vector=",c.spiderbot.sent_motion)
+		if not check(angle_difference(initial_yaw,tapped)>.01 and is_equal_approx(tapped,c.spiderbot.actor.rotation.y),"one-tick steering tap and release both beat the 80 ms heartbeat"): return false
+		key(KEY_RIGHT,true,true); await step(); key(KEY_RIGHT,false,true); await step()
+		var pickup=practice.FETCH+practice.FETCH.direction_to(practice.DOCK)*.405
+		if not await robot_drive("garage battery",pickup): return false
+		key(KEY_W,true,true); await step(24); key(KEY_W,false,true); await step(3)
+		var bot=c.spiderbot.actor
+		var distance=bot.position.distance_to(practice.FETCH)
+		if not check(distance>.54 and distance<.60 and c.spiderbot.camera.is_position_in_frustum(c.ORIGIN+practice.FETCH+Vector3.UP*.1) and c.spiderbot.console.nav.mode=="lift","holding forward stops the chassis with the real cell still in view"): return false
+		await capture_endpoint("battery-in-reach")
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.public.five_day.world.preparation.get("cargo",false),"actual E secures battery on robot"): return false
-		if not await robot_drive("battery return to dock",practice.DOCK): return false
+		if not await robot_home(true): return false
+		if not check(c.spiderbot.console.nav.mode=="shutter" and c.handbook.destination()=="garage_front","lens and destination redirect operator to the physical shutter"): return false
 		if not check(c.public.five_day.world.preparation.get("fetch_returned",false),"actual carried battery returns to charging dock"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if not c.public.five_day.done.has("fetch") and not await physical("fetch"): return false
@@ -3849,21 +3906,33 @@ func preparation_robot_route() -> bool:
 	if not await walk("open real shutter for robot practice",point("garage_shutter")): return false
 	await aim(c.targets[shutter]); if not c.model.flag(shutter+"_open"): key(KEY_E); key(KEY_E,false); await step(180)
 	if not check(c.model.flag(shutter+"_open") and float(c.door_pivot(shutter).get_meta("opening",0))>.98,"actual shutter clears robot practice exit"): return false
-	if not await walk("operate practice robot from dock",point("spider_dock")): return false
-	if not await open_actual_practice_robot(): return false
+	await aim(c.targets[shutter]); await step(5)
+	if not check(c.prompt.text.contains("[ R ]"),"opened shutter offers live control without backtracking"): return false
+	key(KEY_R); key(KEY_R,false); await step(3)
+	if not await ready_phone(): return false
+	if not check(c.spiderbot.viewing() and c.spiderbot.controls(1),"R resumes linked robot from the raised shutter"): return false
 	if not c.public.five_day.world.preparation.get("escape_practiced",false):
 		for i in practice.ROUTE.size():
 			if not await robot_drive("side-yard practice point "+str(i+1),practice.ROUTE[i]): return false
-		key(KEY_R); key(KEY_R,false); await step(4*60)
+		key(KEY_R); key(KEY_R,false); await step(90)
+		if not check(c.spiderbot.console.nav.mode=="test" and c.spiderbot.console.nav.elapsed>0 and c.spiderbot.console.nav.elapsed<3,"live siren gauge is counting only in the yard"): return false
+		await capture_endpoint("yard-test")
+		await step(150)
 		if not check(c.public.five_day.world.preparation.get("lure_tested",false),"actual robot alarm sounds for three seconds at side-yard point"): return false
 		for i in c.five_day.lure.AWAY.size():
 			if not await robot_drive("north escape practice point "+str(i+1),c.five_day.lure.AWAY[i]): return false
 		if not check(c.public.five_day.world.preparation.get("escape_practiced",false),"actual robot passes all five north escape points"): return false
-	for i in practice.return_route().size():
-		if not await robot_drive("practice return point "+str(i+1),practice.return_route()[i]): return false
+	if not await robot_home(false): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if not c.public.five_day.done.has("lure") and not await physical("lure"): return false
-	await step(30*60)
+	await aim(c.targets[shutter]); await step(6)
+	if not check(c.prompt.text.contains("降下卷帘") and not c.prompt.text.contains("[ R ]"),"finished drill offers closure without a stale remote prompt"): return false
+	await capture_endpoint("shutter-close")
+	key(KEY_E); key(KEY_E,false); await step(180)
+	if not check(not c.model.flag(shutter+"_open") and c.five_day.reinforcement.opening("shutter")<.025,"actual E closes the garage behind the returning robot"): return false
+	for frame in 30*60:
+		if float(c.public.spiderbot.battery)>=80: break
+		await step()
 	return check(not c.public.spiderbot.packed and float(c.public.spiderbot.battery)>=80 and c.spiderbot.actor.position.distance_to(practice.DOCK)<.85,"actual robot returns deployed and charged for night")
 func service_cabin_guidance() -> bool:
 	key(KEY_TAB); key(KEY_TAB,false); await step(3)

@@ -11,9 +11,11 @@ var input_vector=Vector3.ZERO
 var received_at=0.0
 var sessions={} # Host-only identity, input heartbeat and momentary actions.
 var send_clock=0.0
+var sent_motion=Vector3.ZERO
 var window_transfer={}
 var dock_visuals={}
 func reset():
+	send_clock=0; sent_motion=Vector3.ZERO
 	if is_instance_valid(viewport): viewport.queue_free()
 	# Checkpoint retry can reset controllers while keeping the same map alive.
 	# The previous robot body belongs to this controller, not to the new run.
@@ -169,13 +171,17 @@ func transact(id: int,value: String,station: String):
 			s.paired=true; c.model.data.flags.terminal_unlocked=true
 			if s.packed:
 				var at=dock(); s.packed=false; actor.position=at; actor.velocity=Vector3.ZERO; actor.rotation.y=-PI/2; actor.safe=actor.global_position; s.position=[at.x,at.y,at.z]; s.yaw=-PI/2
-			if c.five_day.enabled(): commit(id,"SpiderBot 已配对部署。手机接入实景镜头，按当前剧情标记完成取物、返回和诱导路线演练。"); return
+				if c.five_day.enabled() and c.model.data.five_day.event=="D4-02":
+					var practice=c.five_day.preparation.robot
+					var goal=practice.ROUTE[0] if c.model.data.five_day.world.get("preparation",{}).get("fetch_returned",false) else practice.FETCH
+					actor.rotation.y=atan2(at.x-goal.x,at.z-goal.z); s.yaw=actor.rotation.y
+			if c.five_day.enabled(): commit(id,""); return
 			commit(id,"SpiderBot 已配对。手机「摄像头」可接入实景镜头；检修窗边与室外的两处继电器；开窗后可放出机器狗，下楼收回并带回充电座上传报告，奖励 ¥8 与维修材料。"); return
 		"connect":
 			if not s.paired or s.packed: c.send_message(id,"先到家中的充电座配对并部署机器狗。"); return
 			if s.battery<=0 or p.position.distance_to(actor.global_position)>Rules.RANGE: c.send_message(id,"设备无电或超出 60 米连接范围。"); return
 			sessions[id]={"token":c.member_tokens.get(id,""),"motion":Vector3.ZERO,"at":float(c.model.data.total_time),"action":"","action_until":0.0}; mix_inputs()
-			commit(id,"已加入全队操控，方向输入叠加。WASD 移动与爬楼梯，空格小跳，左右方向键转向，E 检修，F 灯光，Q 释放。",false)
+			commit(id,"",false)
 			if id==c.game.multiplayer.get_unique_id(): c.handbook.open("spiderbot")
 			else: c._spider_open.rpc_id(id)
 			return
@@ -257,6 +263,7 @@ func advance_window_transfer(delta: float):
 		var id=int(window_transfer.id); s.packed=window_transfer.pack; s.window_drop_pending=not s.packed; window_transfer.clear(); actor.safe=actor.global_position
 		commit(id,"机器狗已收进背包。" if s.packed else "机器狗已从窗户放出，手机摄像头可接入操控。")
 func leave():
+	send_clock=0; sent_motion=Vector3.ZERO
 	if is_instance_valid(viewport): viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	if not is_instance_valid(c) or not c.active: return
 	# server_disconnected tears down the GUI after ENet is already inactive.
@@ -309,12 +316,16 @@ func update_controls() -> Dictionary:
 				for action in ["jump","lamp","move","turn"]: available[action]=true
 				var f=c.public.get("five_day",{}); var practice=f.get("world",{}).get("preparation",{})
 				if c.five_day.enabled() and f.event=="D4-02":
-					if f.done.has("power") and not practice.get("escape_practiced",false) and not practice.get("lure_tested",false) and not practice.get("cargo",false) and not practice.get("fetch_returned",false) and actor.position.distance_to(c.five_day.preparation.robot.FETCH)<=.65 and c.game.clear_line(actor.global_position+Vector3.UP*.28,c.ORIGIN+c.five_day.preparation.robot.FETCH): available["inspect"]=true
-					if f.done.has("power") and practice.get("fetch_returned",false): available["alarm"]=true
-					if practice.get("escape_practiced",false) and (actor.position.distance_to(dock())>.7 or c.five_day.preparation.robot.returning(s)):
-						available["inspect"]=true; available["return"]=true
+					if f.done.has("power"):
+						var route=c.five_day.preparation.robot
+						if route.can_lift(practice,actor): available["inspect"]=true
+						if route.alarm_available(practice,actor): available["alarm"]=true
+						if route.can_return(practice,actor) or route.returning(s):
+							available["inspect"]=true; available["return"]=true
 				elif c.five_day.enabled() and f.event=="D4-04":
-					if f.done.has("clear"): available["alarm"]=true
+					var yard=c.five_day.preparation.robot.ROUTE
+					var at_yard=int(f.world.lure.get("route_index",0))>=yard.size() and actor.position.distance_to(yard[-1])<=1.5
+					if f.done.has("clear") and (at_yard or practice.get("bot_alarm",false) or f.done.has("handoff")): available["alarm"]=true
 					if f.done.has("bot") and not f.done.has("handoff") and practice.get("alarm_on",false) and practice.get("bot_alarm",false) and actor.position.distance_to(c.five_day.preparation.robot.ROUTE[-1])<=1.5: available["handoff"]=true
 				else:
 					for key in Rules.RELAYS:
@@ -327,9 +338,9 @@ func update_controls() -> Dictionary:
 		if not button.visible: continue
 		var title=""
 		if action=="lamp": title="关灯" if state().lamp else "开灯"
-		elif action=="alarm": title="停警报" if c.public.five_day.world.get("preparation",{}).get("bot_alarm",false) else "响警报"
+		elif action=="alarm": title="停警报" if c.public.five_day.world.get("preparation",{}).get("bot_alarm",false) else "试响" if c.public.five_day.event=="D4-02" else "响警报"
 		elif action=="inspect":
-			title="取件" if c.five_day.enabled() and c.public.five_day.event=="D4-02" else "检修"
+			title="装载电池" if c.five_day.enabled() and c.public.five_day.event=="D4-02" else "检修"
 			if available.has("return"): title="手动接管" if c.five_day.preparation.robot.returning(state()) else "自动回充"
 		if not title.is_empty() and title!=button.caption: button.rename_verb(title)
 	return available
@@ -350,6 +361,18 @@ func tick(delta: float):
 	if not is_instance_valid(actor): return
 	update_controls()
 	var s=c.model.data.spiderbot if c.game.authority else state()
+	var local=c.game.multiplayer.get_unique_id()
+	if connected(local):
+		if not viewing() or not c.game.pointer.focused or c.paused or c.failure: leave()
+		else:
+			send_clock-=delta
+			# Sample before physics. A short tap or release cannot wait for
+			# the next network keepalive, even on the local host.
+			var vector=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)),float(Input.is_physical_key_pressed(KEY_LEFT))-float(Input.is_physical_key_pressed(KEY_RIGHT)))
+			if vector!=sent_motion or send_clock<=0:
+				sent_motion=vector; send_clock=.08
+				if c.game.authority: submit(local,vector)
+				else: c._spider_drive.rpc_id(1,vector)
 	update_dock_lights(s)
 	if s.get("destroyed",false) and c.five_day.enabled():
 		c.five_day.lure.loss.wreck_tick(delta,s); return
@@ -379,6 +402,8 @@ func tick(delta: float):
 					motion=c.five_day.preparation.robot.assist(delta,entry,id,actor)
 				else: entry.erase("pilot")
 				break
+			if c.five_day.enabled() and not motion.is_zero_approx():
+				motion=c.five_day.preparation.robot.approach_cell(motion,actor,delta)
 			var before=actor.position; actor.drive(Vector2(motion.x,motion.y),motion.z,delta)
 			s.speed=minf(2,Vector2(actor.position.x-before.x,actor.position.z-before.z).length()/maxf(delta,.001))
 			if not c.residential_space.contains(c,actor.global_position): actor.global_position=actor.safe; actor.velocity=Vector3.ZERO; release(0)
@@ -391,23 +416,15 @@ func tick(delta: float):
 	elif not s.packed:
 		actor.position=actor.position.lerp(Vector3(s.position[0],s.position[1],s.position[2]),minf(1,delta*15)); actor.rotation.y=lerp_angle(actor.rotation.y,s.yaw,minf(1,delta*15))
 		if not c.paused and not c.failure: actor.animate(delta,s.speed)
-	var local=c.game.multiplayer.get_unique_id()
-	if connected(local):
-		if not viewing() or not c.game.pointer.focused or c.paused or c.failure: leave()
-		else:
-			send_clock-=delta
-			if send_clock<=0:
-				send_clock=.08
-				var vector=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)),float(Input.is_physical_key_pressed(KEY_LEFT))-float(Input.is_physical_key_pressed(KEY_RIGHT)))
-				if c.game.authority: submit(local,vector)
-				else: c._spider_drive.rpc_id(1,vector)
 	if is_instance_valid(viewport):
 		update_controls()
 		var online=local_link(local) and viewing() and s.paired and not s.packed and s.battery>0
 		viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if online else SubViewport.UPDATE_DISABLED
 		if online:
 			camera.environment=c.device_optical_environment()
-			camera.global_transform=actor.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,.28,-.245))
+			var optics=Basis.IDENTITY
+			if c.five_day.enabled() and c.public.five_day.event=="D4-02": optics=Basis(Vector3.RIGHT,-.12)
+			camera.global_transform=actor.global_transform*Transform3D(optics,Vector3(0,.28,-.245))
 		if viewing() and is_instance_valid(console) and not console.dead:
 			console.steer(self,s,online,connected(local))
 			if online and not s.paid and not c.five_day.enabled():

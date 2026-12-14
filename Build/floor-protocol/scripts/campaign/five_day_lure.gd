@@ -21,22 +21,17 @@ var view_channel=""
 var safety=preload("res://scripts/campaign/five_day_lure_safety.gd").new()
 var loss=preload("res://scripts/campaign/five_day_robot_loss.gd").new()
 var recovery=preload("res://scripts/campaign/five_day_recovery.gd").new()
-var route_labels=[]
 
 var fixed_alarm_switch: Button
 var recall_deadline=0
 var monitor_hint: Label
 func setup(world):
-	w=world; c=w.c; sessions={}; hearing={}; sound_marks={}; view_pulse=0; view_channel=""; safety.setup(world); route_labels=[]
+	w=world; c=w.c; sessions={}; hearing={}; sound_marks={}; view_pulse=0; view_channel=""; safety.setup(world)
 	loss.setup(world)
 	recovery.setup(world)
-	for i in AWAY.size():
-		var label=Label3D.new(); w.root.add_child(label); label.position=AWAY[i]+Vector3.UP*.8
-		label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=23; label.pixel_size=.003; label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
-		label.text="北侧诱导通道 · %s/%s"%[i+1,AWAY.size()]; route_labels.append(label)
 	w.anchor("five_lure_far","北侧诱导终点",AWAY[-1]+Vector3.UP,AWAY[-1])
 	c.targets.five_lure_far.collision_layer=0 # Navigation marker, not an invisible prop.
-func restore(): sessions={}; hearing={}; sound_marks={}; view_pulse=0; view_channel=""; route_labels=[]; fixed_alarm_switch=null; monitor_hint=null; loss.restore()
+func restore(): sessions={}; hearing={}; sound_marks={}; view_pulse=0; view_channel=""; fixed_alarm_switch=null; monitor_hint=null; loss.restore()
 func initialize(event: String):
 	if event!="D4-04": return
 	hearing.clear()
@@ -384,21 +379,21 @@ func viewed(id: int,action: String,key: String):
 	else:
 		session["pulse"]=now
 
-func monitor_status(f: Dictionary) -> String:
+func monitor_status(f: Dictionary,has_receiver: bool=false) -> String:
 	var prep=f.world.get("preparation",{})
 	if f.done.has("signal"): return "机器狗已失联。下楼封门。"
 	if f.done.has("handoff"):
 		if Time.get_ticks_msec()<recall_deadline: return "再按一次，屋里的声音会把它们引回来。"
-		if f.done.has("outside"): return "都出来了。接手机器狗，往北巷走。"
+		if f.done.has("outside"): return "都出来了。往北巷走。"
 		if c.channel!="yard" or (is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0): return "切回侧院，盯着车库出口。"
 		return "别出声。等最后一个也跟出去。"
 	if prep.get("alarm_on",false):
 		var level=ceili(float(prep.alarm_energy))
 		var action="看卧室门外，听楼梯上的脚步。"
-		if f.done.has("clear"): action="把机器狗开到侧院，让它响起来。"
+		if f.done.has("clear"): action="门外空了。去侧院接替警报。"
 		elif f.world.lure.get("heard_lower",false): action="脚步声在楼下。再看一眼卧室门外。"
 		if f.done.has("bot"): action="侧院响了。关掉屋里的警报。"
-		return "固定警报 %d%%    /    "%level+action
+		return action if has_receiver else "固定警报 %d%%    /    "%level+action
 	if c.phone_power.level()<25: return "电量不多。先在床边给手机充电。"
 	return "车库没画面了。让楼下的警报响起来。"
 
@@ -410,12 +405,13 @@ func controls(toolbar: Container=null):
 		if not c.actions.gathering: monitor_hint=c.panel_body.get_child(-1) as Label
 		c.option("关闭固定警报" if f.world.preparation.get("alarm_on",false) else "开启固定警报","five_lure","alarm","")
 		return
-	monitor_hint=c.switchboard.hint; monitor_hint.text=monitor_status(f)
+	monitor_hint=c.switchboard.hint; monitor_hint.text=monitor_status(f,true)
 	fixed_alarm_switch=Button.new()
 	fixed_alarm_switch.custom_minimum_size=Vector2(162,42)
 	fixed_alarm_switch.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	fixed_alarm_switch.pressed.connect(press_fixed)
 	toolbar.add_child(fixed_alarm_switch); toolbar.move_child(fixed_alarm_switch,1)
+	c.switchboard.build_relay(toolbar)
 	update_switch(f)
 
 func press_fixed():
@@ -472,11 +468,10 @@ func visuals():
 	var f=c.public.five_day
 	if is_instance_valid(fixed_alarm_switch): update_switch(f)
 	recovery.visuals()
-	var show_route=(f.event=="D4-02" and f.world.get("preparation",{}).get("lure_tested",false)) or (f.event=="D4-04" and f.done.has("outside") and not c.public.spiderbot.get("destroyed",false))
-	for label in route_labels: label.visible=show_route
 	if c.public.five_day.event!="D4-04": return
 	if is_instance_valid(monitor_hint) and monitor_hint.is_visible_in_tree():
-		var hint=monitor_status(f)
+		var relay=is_instance_valid(c.switchboard) and monitor_hint==c.switchboard.hint
+		var hint=monitor_status(f,relay)
 		if monitor_hint.text!=hint: monitor_hint.text=hint
 	observe_monitor()
 	for key in c.public.five_day.world.actors:

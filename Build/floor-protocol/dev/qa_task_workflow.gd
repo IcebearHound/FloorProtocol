@@ -165,6 +165,21 @@ func run():
 	model.data.five_day.world.window.boarded=true
 	check(Rules.act(model,"D4-04","patch_side",{"id":1,"station":"side_window"}).ok,"intact inspection has no redundant hold prerequisite")
 	var old=model_for("D4-04")
+	var night={"five_day":{"event":"D4-04","world":{"lure":{"pilot":1}}}}
+	var entrance={"garage_shutter":Vector3.ZERO,"spider_lure":Vector3.RIGHT*20}
+	for leg in ["distance","signal"]:
+		var jobs=[task("close","garage_shutter"),task(leg,"spider_lure")]
+		check(Focus.choose(night,jobs,entrance,Vector3.ZERO,1,"garage_shutter").id==leg,"pilot follows the moving camera through "+leg)
+		check(Focus.choose(night,jobs,entrance,entrance.spider_lure,2,"spider_lure").id=="close","free partner can seal doors during "+leg)
+	for id in ["bot","handoff","outside","distance","signal"]:
+		var link=Rules.find_task(old.data,id)
+		check(Rules.guide_station(old.data.five_day,link)=="phone" and link.station!="phone","guide the night operator to the handset without rewriting physical station: "+id)
+	for id in ["close","repair_shutter","repair_inner"]:
+		var door=Rules.find_task(old.data,id)
+		check(Rules.guide_station(old.data.five_day,door)==door.station,"post-loss recovery keeps its walking target: "+id)
+	var practice=model_for("D4-02")
+	check(Rules.guide_station(practice.data.five_day,Rules.find_task(practice.data,"fetch"))=="spider_dock","daytime deployment still leads to the physical cradle")
+	check(Rules.guide_station(practice.data.five_day,Rules.find_task(practice.data,"lure"))=="spider_lure","daytime practice keeps its garage route")
 	old.data.five_day.world={"actors":{},"cargo":{},"serial":0,"window":{"broken":false,"boarded":false}}
 	old.data.five_day.holds.patch_side={"actor":1,"station":"side_window","progress":1.2}
 	var save_path="user://qa-workflow-hold-migration.json"

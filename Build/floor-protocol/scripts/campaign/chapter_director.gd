@@ -2778,9 +2778,10 @@ func build_monitor(robot_entry: Button=null):
 		panel_body.add_child(toolbar); toolbar.add_child(switchboard.hint)
 		if robot_entry!=null:
 			robot_entry.accessibility_name=robot_entry.text
-			robot_entry.text="接入机器狗" if not public.spiderbot.get("destroyed",false) else "最后位置"
+			robot_entry.text="机器狗镜头" if not public.spiderbot.get("destroyed",false) else "最后位置"
 			robot_entry.custom_minimum_size.x=174; robot_entry.size_flags_horizontal=Control.SIZE_FILL
 			toolbar.add_child(robot_entry)
+			switchboard.robot_view=robot_entry
 	else:
 		var selector=OptionButton.new()
 		selector.custom_minimum_size.y=42; selector.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND

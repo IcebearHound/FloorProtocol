@@ -347,6 +347,7 @@ func narrative_station(key: String) -> bool:
 	return key.begins_with("five_") or key in ["phone","visitor","parcel_desk","door_302","shop"] or key in laundry.BINDINGS.values()
 
 func owns(key: String) -> bool:
+	if enabled() and (key=="spider_dock" or preparation.robot.at_shutter(key)): return true
 	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"): return true
 	return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
 
@@ -393,6 +394,11 @@ func charge_blocker_hint(task: Dictionary) -> String:
 	return "身上没有便携电源 · 先取回电源再充电"
 
 func _interaction_hint(key: String) -> String:
+	if key=="spider_dock": return preparation.robot.dock_hint()
+	if preparation.robot.at_shutter(key):
+		if not c.public.flags.get("garage_front_open",false): return "[ E ] 升起卷帘"
+		if c.public.five_day.done.has("lure"): return "[ E ] 降下卷帘"
+		return "[ E ] 降下卷帘"+("  [ R ] 接入机器狗" if preparation.robot.link_ready() else "")
 	if key in [underground.lift.CONTROL,underground.lift.DOOR] and c.public.five_day.event=="D5-03": return underground.lift.hint()
 	var survey=underground.field_hint(key)
 	if not survey.is_empty(): return survey
@@ -539,8 +545,6 @@ func _interaction_hint(key: String) -> String:
 		lines.append(reinforcement.REAR_PHOTO_HINT)
 	var observation_hint=interaction.hint(key)
 	if not observation_hint.is_empty(): lines.push_front(observation_hint)
-	if key=="spider_dock": lines.append("[ F ] 配对部署  [ R ] 接入机器狗实景遥控")
-	if key=="spiderbot": lines.append("[ R ] 接入机器狗实景遥控")
 	if key=="television" and c.public.five_day.world.has("broadcast"): lines.append("[ F ] 电视回放")
 	if key=="five_siege_window" and c.public.five_day.world.has("siege"): lines.append("[ F ] 从封板缝隙观察街面")
 	if key in underground.repair.slots:
@@ -618,8 +622,9 @@ func input(event: InputEvent) -> bool:
 			var site=c.aim().trim_prefix("camera_")
 			if code==KEY_E and not c.public.cameras.has(site): c.camera_install.c=c; c.camera_install.begin(c.aim()); return true
 			if code==KEY_R and c.public.cameras.has(site): c.channel=site; c.handbook.open("terminal"); return true
-		if (c.aim()=="spider_dock" and code in [KEY_F,KEY_R]) or (c.aim()=="spiderbot" and code==KEY_R):
-			c.request("spider","dock" if code==KEY_F else "connect","spider_dock" if code==KEY_F else ""); return true
+		if code==KEY_R and (c.aim() in ["spider_dock","spiderbot"] or (preparation.robot.at_shutter(c.aim()) and not c.public.five_day.done.has("lure") and c.public.flags.get("garage_front_open",false))):
+			if preparation.robot.link_ready(): c.request("spider","connect","")
+			return true
 		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true
 		if code==KEY_J and night.carrying(c.game.multiplayer.get_unique_id()): c.request("five_night_cargo","drop"); return true
 		if code==KEY_E and c.aim()=="five_night_chicken" and c.public.five_day.world.get("night",{}).get("wrapped",false): c.request("five_night_cargo","pickup"); return true
@@ -978,7 +983,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		# these actions. A separate seven-second toast outlives the question
 		# and can contradict the next instruction after the call.
 		var opening_receipt=event in ["D1-01","D1-02","D1-03"] and Rules.RESULTS.has(event+"/"+task)
-		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D4-01"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken","D4-02/food","D4-02/water","D4-02/pickup","D4-02/order"]:
+		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D4-01"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken","D4-02/food","D4-02/water","D4-02/pickup","D4-02/order","D4-02/fetch","D4-02/lure"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line

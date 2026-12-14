@@ -12,6 +12,10 @@ var stage: VBoxContainer
 var power: Label
 var hint: Label
 var next_sample=0.
+var robot_view: Button
+var takeover: Button
+var receiver: Control
+var reading=[]
 
 func build(chapter):
 	c=chapter; name="CameraSwitchboard"
@@ -41,6 +45,7 @@ func build(chapter):
 
 func _process(delta: float):
 	if not is_visible_in_tree(): return
+	if is_instance_valid(receiver): refresh_relay()
 	next_sample-=delta
 	if next_sample>0: return
 	next_sample=.25
@@ -75,6 +80,60 @@ func was_seen(key: String) -> bool:
 		"D4-04": return key in f.world.get("lure",{}).get("clear_views",[]) or (key=="yard" and f.done.has("outside"))
 	return false
 
+# During the fourth night the live channel doubles as the sound relay.
+# Existing spectator access stays available while somebody else drives.
+func build_relay(toolbar: Container):
+	receiver=Control.new()
+	receiver.custom_minimum_size=Vector2(216,52); receiver.mouse_filter=MOUSE_FILTER_IGNORE
+	receiver.draw.connect(draw_receiver)
+	toolbar.add_child(receiver); toolbar.move_child(receiver,0)
+	if is_instance_valid(robot_view):
+		takeover=preload("res://scripts/field_key.gd").new(); takeover.name="DriveRelay"
+		takeover.configure("E","接管机器狗",connect_driver,ONLINE)
+		toolbar.add_child(takeover)
+	refresh_relay()
+
+func can_drive() -> bool:
+	var f=c.public.five_day
+	if f.event!="D4-04" or not f.done.has("clear") or f.done.has("distance"): return false
+	if f.done.has("bot") and not f.done.has("outside"): return false
+	if not c.public.spiderbot.get("inputs",{}).is_empty(): return false
+	if is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0: return false
+	return c.five_day.preparation.robot.link_ready() and c.spiderbot.usable(c.game.multiplayer.get_unique_id())
+
+func connect_driver():
+	if is_visible_in_tree() and can_drive(): c.request("spider","connect","")
+
+func refresh_relay():
+	if is_instance_valid(takeover):
+		takeover.visible=can_drive()
+		robot_view.visible=not takeover.visible
+	var f=c.public.five_day
+	var prep=f.world.get("preparation",{})
+	var fixed=prep.get("alarm_on",false)
+	var moving=prep.get("bot_alarm",false)
+	receiver.visible=f.event=="D4-04" and (fixed or moving)
+	if not receiver.visible: return
+	var charge=ceili(float(prep.alarm_energy if fixed else c.public.spiderbot.battery))
+	var source="双声源" if fixed and moving else "楼下警报" if fixed else "机载警报"
+	var state=[source,charge,fixed]
+	if state==reading: return
+	reading=state
+	receiver.accessibility_name="%s %d%%"%[source,charge]
+	receiver.queue_redraw()
+
+func draw_receiver():
+	if reading.is_empty(): return
+	var color=OFFLINE if reading[2] else ONLINE
+	var center=Vector2(24,receiver.size.y*.5)
+	receiver.draw_circle(center,4,color)
+	for angle in [0.,PI]:
+		for radius in [11,18]:
+			receiver.draw_arc(center,radius,angle-.86,angle+.86,16,color,2,true)
+	receiver.draw_string(Registry.BODY,center+Vector2(31,7),reading[0],HORIZONTAL_ALIGNMENT_LEFT,-1,19,color)
+	receiver.draw_string(Registry.INDEX,center+Vector2(124,7),"%d%%"%reading[1],HORIZONTAL_ALIGNMENT_RIGHT,51,20,color)
+	receiver.draw_line(center+Vector2(188,-13),center+Vector2(188,13),Color(ONLINE,.35),1)
+
 func select(key: String):
 	if is_visible_in_tree() and c.public.cameras.has(key):
 		c.channel=key
@@ -84,6 +143,9 @@ func input(event: InputEvent) -> bool:
 	if not is_visible_in_tree() or not c.game.pointer.focused or c.paused or c.failure: return false
 	if not event is InputEventKey or not event.pressed: return false
 	var key=event.physical_keycode if event.physical_keycode else event.keycode
+	if key==KEY_E and is_instance_valid(takeover) and takeover.is_visible_in_tree():
+		if not event.echo: connect_driver()
+		return true
 	if key<KEY_1 or key>KEY_9 or key-KEY_1>=channels.size(): return false
 	if not event.echo: select(channels[key-KEY_1])
 	return true
