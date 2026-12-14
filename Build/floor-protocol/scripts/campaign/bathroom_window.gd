@@ -27,7 +27,7 @@ static func build(map: Node3D,visual: Node3D,g: Node3D):
 	var glass_shape=CollisionShape3D.new(); glass_shape.shape=BoxShape3D.new(); glass_shape.shape.size=pane.mesh.get_aabb().size
 	glass_shape.position=pane.mesh.get_aabb().get_center(); glass_body.add_child(glass_shape)
 	var area=Area3D.new(); area.name="BathroomWindowInteraction"; area.collision_layer=4; area.collision_mask=0; g.add_child(area)
-	area.global_position=bounds.get_center(); area.set_meta("campaign_target",key); area.set_meta("title","卫生间窗户 · 开关 / 放出机器狗")
+	area.global_position=bounds.get_center(); area.set_meta("campaign_target",key); area.set_meta("title","卫生间外窗")
 	area.set_meta("approach",g.to_local(Vector3(bounds.get_center().x-.85,3.82+map.global_position.y,bounds.get_center().z)))
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=bounds.size+Vector3(.08,0,0); area.add_child(shape)
 	for source in [frame,sash,pane]:

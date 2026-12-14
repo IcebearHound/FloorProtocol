@@ -1,6 +1,6 @@
 extends Control
-## A second look at the registry's elevation. Only the ink moves. No
-## captured input, campaign state, audio buses, timers or scene references.
+## No captured pointer, campaign state or timers. The knock, echo and
+## extra reply live only as long as this particular loading curtain.
 const Type=preload("res://scripts/registry_skin.gd")
 const SHEET=Vector2(1440,900)
 const CORNER=Vector2(1106,326)
@@ -17,10 +17,33 @@ var elapsed=0.
 var dwell=0.
 var steps=0
 var frame=-1
+const KNUCKLE=preload("res://assets/audio/registry_rain/knuckle.ogg")
+const PALM=preload("res://assets/ui/registry/rain/palm.png")
+const REPLY_DELAY=.82
+const EXTRA_DELAY=.68
+var knock_at=Vector2i(-1,-1)
+var beat=-1
+var age=0.
+var voices: Array[AudioStreamPlayer]=[]
+var print_on_glass: TextureRect
 
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	for pitch in [1.15,.83,.61]:
+		var voice=AudioStreamPlayer.new()
+		voice.bus="SFX"; voice.stream=KNUCKLE
+		voice.pitch_scale=pitch; voice.volume_db=-9. if pitch==.83 else -6.
+		add_child(voice); voices.append(voice)
+	# The visitor leaves a print on the observer's lens, not on the room
+	# behind it. Changing windows cannot shake it off.
+	print_on_glass=TextureRect.new()
+	print_on_glass.texture=PALM
+	print_on_glass.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	print_on_glass.mouse_filter=MOUSE_FILTER_IGNORE
+	var ink=CanvasItemMaterial.new(); ink.blend_mode=CanvasItemMaterial.BLEND_MODE_ADD
+	print_on_glass.material=ink
+	add_child(print_on_glass)
 	visibility_changed.connect(reset)
 	reset()
 
@@ -28,6 +51,9 @@ func reset():
 	set_process(is_visible_in_tree())
 	set_process_input(is_visible_in_tree())
 	cell=START; selected=false; elapsed=0.; dwell=0.; steps=0; frame=-1
+	beat=-1; age=0.
+	for voice in voices: voice.stop()
+	print_on_glass.hide()
 	queue_redraw()
 
 static func center(at: Vector2i) -> Vector2:
@@ -45,15 +71,39 @@ static func under(point: Vector2) -> Vector2i:
 	return Vector2i(int(u*8.) if front else 8+int(u*4.),int(y))
 
 func _input(event):
-	if not event is InputEventMouseMotion or size.x<1. or size.y<1.: return
-	var target=under(make_canvas_position_local(event.position)*SHEET/size)
-	if target.x>=0 and (cell!=target or not selected):
+	if not event is InputEventMouse or size.x<1. or size.y<1.: return
+	var tap=event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed
+	if not tap and not event is InputEventMouseMotion: return
+	var point=make_canvas_position_local(event.position)*SHEET/size
+	var target=under(point)
+	if tap and Rect2(ORIGIN,Vector2(522,262)).has_point(point): target=cell
+	if target.x<0: return
+	if cell!=target or not selected:
 		cell=target; selected=true; dwell=0.; steps+=1
 		queue_redraw()
+	if tap and (beat<0 or beat==2 and age>1.):
+		knock_at=cell
+		strike(0)
+
+func strike(index: int):
+	beat=index; age=0.
+	voices[beat].play()
+	print_on_glass.visible=beat==2
+	queue_redraw()
+
+func advance_reply(delta: float):
+	if beat<0: return
+	age+=delta
+	if beat==0 and age>=REPLY_DELAY: strike(1)
+	elif beat==1 and age>=EXTRA_DELAY: strike(2)
+	elif beat==2 and age>=4.:
+		print_on_glass.hide()
+		beat=-1
 
 func _process(delta):
 	elapsed+=delta
 	dwell+=delta
+	advance_reply(delta)
 	# An unhurried stop-motion exposure; no continuous repaint of the poster.
 	var next=int(elapsed*10.)
 	if frame!=next:
@@ -114,7 +164,7 @@ func room():
 		block(70,92,58,70,Color(BLACK,.64))
 		block(76,98,46,57,Color(light,.35))
 	block(12,200,165,34,BLACK)
-	var watching=cell.y==4 or steps>=3
+	var watching=cell.y==4 or steps>=3 and beat<0
 	if watching:
 		var time=dwell if selected else elapsed-2.5
 		var lean=smoothstep(.65,2.35,time)-smoothstep(5.8,7.8,time)
@@ -139,6 +189,10 @@ func room():
 func _draw():
 	if not is_visible_in_tree(): return
 	var scale_factor=size/SHEET
+	if beat==2:
+		print_on_glass.position=(ORIGIN+Vector2(299,27))*scale_factor
+		print_on_glass.size=Vector2(137,205)*scale_factor
+		print_on_glass.modulate=Color(PAPER,.84*(1.-smoothstep(1.,4.,age)))
 	draw_set_transform(ORIGIN*scale_factor,0,scale_factor)
 	room()
 	draw_rect(Rect2(.5,.5,521,261),Color("6b5a4c"),false,1.)
@@ -147,8 +201,24 @@ func _draw():
 	draw_string(Type.INDEX,Vector2(31,44),"%02d F    /    %02d"%[11-cell.y,cell.x+1],HORIZONTAL_ALIGNMENT_LEFT,-1,18,PAPER)
 	var pulse=.74+.18*sin(elapsed*2.6)
 	draw_circle(Vector2(485,38),4.,Color(RED,pulse))
+	if beat>=0:
+		var impact=1.-smoothstep(0.,.5,age)
+		if beat==2: draw_rect(Rect2(10,10,501,226),Color(BLACK,.48*(1.-smoothstep(.1,3.,age))))
+		if impact>0.:
+			var hit=Vector2(369,123) if beat==2 else Vector2(202,119)
+			draw_arc(hit,7.+age*113.,0,TAU,40,Color(PAPER,impact*.76),2.,true)
 	draw_set_transform(Vector2.ZERO,0,scale_factor)
 	var at=center(cell)
+	if beat>=0:
+		# The first answer repeats the chosen address. The uninvited
+		# second tap ALWAYS comes from the supposedly empty seventh floor.
+		var source=center(START if beat==2 else knock_at)
+		var fade=1.-smoothstep(.2,2.4 if beat==2 else .62,age)
+		var color=RED if beat==2 else PAPER
+		draw_arc(source,14.+minf(age,1.)*47.,0,TAU,40,Color(color,fade),2.,true)
+		if beat==2:
+			draw_circle(source,6.,Color(PAPER,fade))
+			draw_arc(source,11.+minf(age,1.)*25.,0,TAU,40,Color(PAPER,fade*.9),1.5,true)
 	for x in [-1,1]:
 		for y in [-1,1]:
 			var corner=at+Vector2(x*18,y*18)
@@ -159,6 +229,10 @@ func _draw():
 	draw_dashed_line(Vector2(816,at.y),Vector2(at.x-23,at.y),Color(PAPER,.54),1.2,5.)
 	draw_string(Type.INDEX,Vector2(785,at.y-12),"%02d F"%(11-cell.y),HORIZONTAL_ALIGNMENT_LEFT,-1,18,BLACK)
 	draw_string(Type.BODY,Vector2(96,620),"值班记录  /  七楼已清空。",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Type.INK)
-	draw_arc(Vector2(440,611),7,0,TAU,18,Type.MUTED,1.8,true)
-	draw_line(Vector2(445,616),Vector2(452,623),Type.MUTED,2.,true)
-	draw_string(Type.BODY,Vector2(461,619),"移动鼠标查看窗户",HORIZONTAL_ALIGNMENT_RIGHT,156,17,Type.MUTED)
+	draw_string(Type.BODY,Vector2(376,620),"移动查看",HORIZONTAL_ALIGNMENT_RIGHT,101,17,Type.MUTED)
+	draw_line(Vector2(495,599),Vector2(495,625),Color("565354"),1.)
+	draw_arc(Vector2(520,609),8,PI,TAU,16,Type.WARM,1.6,true)
+	draw_arc(Vector2(520,616),8,0,PI,16,Type.WARM,1.6,true)
+	for edge in [512,528]: draw_line(Vector2(edge,609),Vector2(edge,616),Type.WARM,1.6,true)
+	draw_line(Vector2(520,604),Vector2(520,610),Type.WARM,2.)
+	draw_string(Type.BODY,Vector2(539,620),"单击敲窗",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Type.WARM)

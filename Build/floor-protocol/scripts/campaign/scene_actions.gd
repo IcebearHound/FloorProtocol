@@ -115,7 +115,13 @@ func hints(key: String) -> String:
 	var station=key; key=c.Layout.base_key(key)
 	if key=="lift_control": return "[ E ] 选择楼层"
 	if key=="records" and talking.is_empty(): return "[ 鼠标左键 / E ] 与保安核对登记"
-	if key=="bath_window": return "[ E ] 开关窗  [ Q ] 放出机器狗  [ C ] 收回机器狗"
+	if key=="bath_window":
+		match c.spiderbot.window_action(station):
+			"open": return "[ E ] 开窗"
+			"close": return "[ E ] 关窗"
+			"window_out": return "[ E ] 关窗  [ Q ] 放出机器狗"
+			"window_in": return "[ E ] 关窗  [ C ] 收回机器狗"
+		return ""
 	if station in c.door_keys():
 		if c.State.FiveDay.refuge_door_locked(c.public,station): return ""
 		if c.five_day.enabled() and c.five_day.refuge.stopped(station): return ""
@@ -176,12 +182,14 @@ func input(event: InputEvent) -> bool:
 		return false
 	if code==KEY_J and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()) and talking.is_empty(): c.request("home_drop"); return true
 	if key in c.door_keys():
+		if base=="bath_window":
+			var action=c.spiderbot.window_action(key)
+			if code==KEY_E and not action.is_empty(): c.request_door(key); return true
+			if (code==KEY_Q and action=="window_out") or (code==KEY_C and action=="window_in"):
+				c.request("spider",action,key); return true
+			return false
 		if code==KEY_E: c.request_door(key); return true
 		if base=="home_door" and code==KEY_V: c.request("delivery_claim","",key); return true
-		if base=="bath_window":
-			if code==KEY_Q: c.request("spider","window_out",key); return true
-			if code==KEY_C: c.request("spider","window_in",key); return true
-			return false
 		if code==KEY_Q and c.Layout.active(c):
 			var job=c.State.Jobs.door_job(c.public,key)
 			if not job.is_empty(): c.request("job_visit",job,key); return true

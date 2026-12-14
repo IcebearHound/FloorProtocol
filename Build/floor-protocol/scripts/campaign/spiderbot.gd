@@ -224,23 +224,58 @@ func transact(id: int,value: String,station: String):
 			if c.five_day.enabled(): c.five_day.preparation.robot.robot_action(id,"alarm")
 func viewing() -> bool: return c.active and c.modal_key=="handbook" and c.handbook.page=="spiderbot" and c.panel.visible
 
+# E is the only action until both the latch and the moving sash are open.
+# Q and C are two directions of the same transfer, never simultaneous.
+func window_action(station: String) -> String:
+	if c.five_day.preparation.boarding.sealed_window(c.public,station): return ""
+	if not window_transfer.is_empty() or c.public.get("window_transfer_active",false): return ""
+	if not c.public.flags.get(station+"_open",false): return "open"
+	var s=c.public.get("spiderbot",{})
+	var id=c.game.multiplayer.get_unique_id()
+	if not c.Layout.active(c) or not s.get("owned",true) or s.get("destroyed",false) or not usable(id): return "close"
+	if not window_open(c.public,station): return "close"
+	var house=c.Layout.house_for_key(station)
+	var g=c.map.get_node("Buildings/"+house+"/Gameplay")
+	if not at_window(c.game.players[id],g,station): return "close"
+	var route=g.get_node("BathroomWindowRoute")
+	return window_direction(c.public,id,house,route.get_node("Inside").global_position,route.get_node("Outside").global_position)
+
+func at_window(player,g,station: String) -> bool:
+	var building=g.get_parent()
+	return building.get_meta("upper_bathroom_bounds").has_point(building.to_local(player.global_position)) and c.Reach.accessible(player,c.targets[station])
+
+func window_open(data: Dictionary,station: String) -> bool:
+	return data.flags.get(station+"_open",false) and float(c.door_pivot(station).get_meta("opening",0))>=.95
+
+func window_direction(data: Dictionary,id: int,house: String,inside: Vector3,outside: Vector3) -> String:
+	var s=data.spiderbot
+	if s.packed:
+		# The inventory has one holder even though the camera is shared.
+		var owner=str(s.get("inventory_holder",""))
+		var token=str(data.get("physical_items",{}).get("members",{}).get(str(id),""))
+		return "window_out" if owner.is_empty() or owner==token else "close"
+	if house!=s.get("house","HouseA"): return "close"
+	var inner=actor.global_position.distance_to(inside)
+	var outer=actor.global_position.distance_to(outside)
+	# After a drop the robot can still be within 1.8 m of the indoor
+	# marker. Do not teleport it back up for another launch.
+	if outer<inner or s.get("window_drop_pending",false):
+		return "window_in" if outer<=.85 else "close"
+	return "window_out" if inner<=1.8 else "close"
+
 func transfer_at_window(id: int,value: String,station: String):
 	if c.model.data.spiderbot.get("destroyed",false): return
 	if not c.Layout.active(c) or c.Layout.base_key(station)!="bath_window" or not c.targets.has(station) or not window_transfer.is_empty(): return
 	var p=c.game.players[id]; var house=c.Layout.house_for_key(station); var g=c.map.get_node("Buildings/"+house+"/Gameplay")
-	if not c.Reach.accessible(p,c.targets[station]) or not g.get_parent().get_meta("upper_bathroom_bounds").has_point(g.get_parent().to_local(p.global_position)):
+	if not at_window(p,g,station):
 		c.send_message(id,"请在二楼卫生间窗前操作。"); return
-	var pivot=c.door_pivot(station)
-	if not c.model.data.flags.get(station+"_open",false) or float(pivot.get_meta("opening",0))<.95:
+	if c.five_day.preparation.boarding.sealed_window(c.model.data,station) or not window_open(c.model.data,station):
 		c.send_message(id,"请先把窗户完全打开。"); return
 	var s=c.model.data.spiderbot
 	var route=g.get_node("BathroomWindowRoute"); var inside=route.get_node("Inside").global_position; var outside=route.get_node("Outside").global_position
-	if value=="window_in":
-		if s.packed or house!=home() or actor.global_position.distance_to(outside)>.85:
-			c.send_message(id,"机器狗不在窗边。落到室外后，可下楼到设备旁收回。"); return
-	else:
-		if not s.packed and (house!=home() or actor.global_position.distance_to(inside)>1.8):
-			c.send_message(id,"请先把机器狗带到窗边，或收进背包。"); return
+	if value!=window_direction(c.model.data,id,house,inside,outside):
+		c.send_message(id,"机器狗不在窗边。落到室外后，可下楼到设备旁收回。" if value=="window_in" else "请先把机器狗带到窗边，或收进背包。")
+		return
 	var from=inside if value=="window_out" else outside; var to=outside if value=="window_out" else inside
 	var query=PhysicsShapeQueryParameters3D.new(); query.shape=actor.get_node("Chassis").shape; query.collision_mask=9; query.exclude=[actor.get_rid()]
 	query.transform=Transform3D(Basis.IDENTITY,from+Vector3.UP*.205); query.motion=to-from; query.margin=.004
@@ -260,7 +295,9 @@ func advance_window_transfer(delta: float):
 	actor.velocity=Vector3.ZERO
 	var s=c.model.data.spiderbot; s.position=[actor.position.x,actor.position.y,actor.position.z]
 	if window_transfer.time>=.8:
-		var id=int(window_transfer.id); s.packed=window_transfer.pack; s.window_drop_pending=not s.packed; window_transfer.clear(); actor.safe=actor.global_position
+		var id=int(window_transfer.id); s.packed=window_transfer.pack; s.window_drop_pending=not s.packed
+		if s.packed: s.inventory_holder=str(c.member_tokens.get(id,""))
+		window_transfer.clear(); actor.safe=actor.global_position
 		commit(id,"机器狗已收进背包。" if s.packed else "机器狗已从窗户放出，手机摄像头可接入操控。")
 func leave():
 	send_clock=0; sent_motion=Vector3.ZERO

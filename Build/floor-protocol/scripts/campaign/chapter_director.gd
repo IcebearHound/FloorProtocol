@@ -20,7 +20,7 @@ var published_revision=-1
 const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
-const LIVE_FIELDS=["five_day","hatch_waiting","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
+const LIVE_FIELDS=["five_day","hatch_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -2572,6 +2572,7 @@ func _campaign_ready(epoch: int):
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
+	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1
 	if view.get("five_day",{}).get("event","")=="D5-06":
 		result["hatch_waiting"]=five_day.hatch_struggle.waiting.size()

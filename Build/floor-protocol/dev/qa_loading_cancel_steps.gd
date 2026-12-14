@@ -56,6 +56,7 @@ func run():
 			if prepared: phases.append("thermal")
 		game.return_menu()
 		await loading.drain_requests()
+		check(preload("res://scripts/campaign/startup_scene_cache.gd").task<0,"validation worker retired: "+phase)
 		for i in 4: await process_frame
 		check(loading.generation!=ticket and not loading.preloading and not loading.foreground_claimed and not loading.busy and loading.pending_requests.is_empty(),"old ticket and reads retired: "+phase)
 		check(not is_instance_valid(partial) and not is_instance_valid(loading.prepared_map) and not is_instance_valid(loading.staging_view) and not game.campaign.active,"cancel discards partial map: "+phase)

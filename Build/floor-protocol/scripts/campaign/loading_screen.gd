@@ -154,6 +154,9 @@ func startup(force_residential: bool=false) -> bool:
 func prepare_runtime(ticket: int) -> bool:
 	if ticket!=generation: return false
 	if runtime_ready: return true
+	# Validate the static inventory while gameplay scripts compile. This
+	# worker only reads files; prepare_resources still awaits its verdict.
+	load("res://scripts/campaign/startup_scene_cache.gd").begin_check()
 	# Overlap imported models/textures with script compilation, never a
 	# second worker or a scripted scene. Leave any unstarted media to the
 	# ordinary asset list. Cancellation drains the same single pending read.
@@ -188,7 +191,6 @@ func prepare_runtime(ticket: int) -> bool:
 	if ticket!=generation: return false
 	if not pending.is_empty() and not await read_resources([pending],ticket): return false
 	runtime_ready=true
-	load("res://scripts/campaign/startup_scene_cache.gd").begin_check()
 	return ticket==generation
 
 func prepare_startup(ticket: int) -> bool:
@@ -296,6 +298,9 @@ func staging_parent() -> Node:
 		game.RenderQuality.viewport(staging_view,game.graphics_quality)
 	return game.campaign
 
+func lighting_progress(done: int,total: int):
+	progress.value=maxf(progress.value,94.+3.*done/total)
+
 func warm_startup_map(ticket: int) -> bool:
 	var trace=load("res://scripts/campaign/loading_trace.gd").new("startup_lighting")
 	# Temporarily bind the staged map for presentation warmup, then restore the
@@ -305,14 +310,17 @@ func warm_startup_map(ticket: int) -> bool:
 	var previous_map=chapter.map; var previous_kind=chapter.map_kind; var previous_public=chapter.public
 	chapter.map=prepared_map; chapter.map_kind="home"
 	chapter.public={"stage":"home","day":1,"flags":{},"power":100.0}
+	caption.text="槐荫里 · 住户灯光"
 	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket)
 	trace.mark("receivers_and_fixtures")
 	if setup_complete and ticket==generation:
-		caption.text="槐荫里 · 街灯"; progress.value=maxf(progress.value,96)
+		caption.text="槐荫里 · 街灯"; progress.value=maxf(progress.value,93)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
 	trace.mark("shadow_batches")
-	caption.text="槐荫里 · 室内灯光"; progress.value=maxf(progress.value,97)
-	var complete=setup_complete and await chapter.home_lighting.warmup(self,ticket,staging_view)
+	var complete=false
+	if setup_complete and ticket==generation:
+		caption.text="槐荫里 · 室内灯光"; progress.value=maxf(progress.value,94)
+		complete=await chapter.home_lighting.warmup(self,ticket,staging_view,lighting_progress)
 	trace.mark("shader_views")
 	if complete and ticket==generation:
 		var camera=Camera3D.new(); camera.far=120
@@ -593,6 +601,11 @@ func read_resources(paths: Array,ticket: int) -> bool:
 			trace.mark("request")
 			if error!=OK:
 				push_error("Resource request failed: "+asset+" code="+str(error)); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
+			var page_index=-1
+			var page_count=0
+			if "/page_" in asset and resources.has(startup_package_path):
+				var pages=resources[startup_package_path].pages
+				page_index=pages.find(asset); page_count=pages.size()
 			var progress_log=Time.get_ticks_msec()
 			pending_requests[asset]=true
 			while true:
@@ -602,7 +615,10 @@ func read_resources(paths: Array,ticket: int) -> bool:
 				if state==ResourceLoader.THREAD_LOAD_LOADED: break
 				if state in [ResourceLoader.THREAD_LOAD_FAILED,ResourceLoader.THREAD_LOAD_INVALID_RESOURCE]:
 					push_error("Resource reading failed: "+asset+" state="+str(state)); finish(false); game.hud.notify("读取资源失败，请检查游戏文件。",8); return false
-				asset_progress(i,paths.size(),float(amount[0]) if not amount.is_empty() else 0.)
+				var fraction=clampf(float(amount[0]),0.,1.) if not amount.is_empty() else 0.
+				if page_index>=0:
+					progress.value=maxf(progress.value,40.+35.*(page_index+.5*fraction)/page_count)
+				else: asset_progress(i,paths.size(),fraction)
 				await get_tree().process_frame
 				if ticket!=generation: return false
 			trace.mark("reading")
@@ -670,6 +686,10 @@ func prepare_neighborhood(ticket: int):
 			# One page worker at a time avoids Godot 4.5 racing while two pages
 			# register the same shared resource. Menu rendering remains parallel.
 			var resource_frame=Engine.get_process_frames()
+			# The first half of each interval follows the worker; the second
+			# follows instantiated pieces. Prefetched reads may already be done.
+			var start=float(page_index)/page_paths.size()
+			var half=.5/page_paths.size()
 			if not await read_resources([page_paths[page_index]],ticket): return
 			# Waiting for IO already yielded this frame; do not charge that wait
 			# to assembly and immediately burn another frame for the first piece.
@@ -679,7 +699,7 @@ func prepare_neighborhood(ticket: int):
 			if page_index+1<page_paths.size() and request_resources([page_paths[page_index+1]],0)!=OK:
 				finish(false); return
 			caption.text="槐荫里 · 街道"
-			if not await assemble_pieces(resources[page_paths[page_index]],ticket,float(page_index)/page_paths.size(),1.0/page_paths.size()): return
+			if not await assemble_pieces(resources[page_paths[page_index]],ticket,start+half,half): return
 	else:
 		assembly_budget_start=Time.get_ticks_usec()
 		if not await assemble_pieces(package,ticket,0.0,1.0): return
@@ -789,6 +809,10 @@ func drain_requests():
 			var loaded=ResourceLoader.load_threaded_get(asset)
 			if loaded!=null: resources[asset]=loaded
 		pending_requests.erase(asset)
+	# Early cancellation can happen before prepare_resources awaits the
+	# inventory worker. A restart or shutdown must also collect that job.
+	var cache=load("res://scripts/campaign/startup_scene_cache.gd")
+	if cache.task>=0: await cache.check(self,generation)
 
 func cancel():
 	# Synchronous cancellation must suspend partial callbacks before model/public

@@ -1,5 +1,5 @@
 extends "res://dev/qa_maintenance.gd"
-## Real D1 room, ray and keyboard; only the later coverage panel uses a
+## Real D1 room, ray and keyboard; coverage and robot states use a
 ## temporary task fixture. Never run against a player's preferences or saves.
 func run():
 	dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
@@ -54,6 +54,12 @@ func drill():
 	check(c.targets.camera_yard.collision_layer==0 and service.hint("camera_room0").is_empty(),"unused sockets release the ray")
 	await floor_test.shot("stairs")
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
+	var before=c.model.data.duplicate(true)
+	var pose=c.spiderbot.actor.global_transform
+	await bathroom()
+	c.model.data=before; c.public=c.model.public_view()
+	c.spiderbot.actor.global_transform=pose
+	for i in 90: c.update_doors(1./60)
 	var f=c.public.five_day
 	c.public.day=4; f.event="D4-02"; f.done={"pickup":true}
 	service.sync_sites()
@@ -80,3 +86,58 @@ func drill():
 	check("已标记" not in c.notice.text,"no duplicate placement paragraph")
 	for key in service.required(): c.public.cameras[key]={"online":true}
 	check("[ F ]" not in service.hint("five_camera_console") and "[ R ]" in service.hint("five_camera_console"),"no next action once fitted")
+
+func bathroom():
+	var key="bath_window"
+	var g=c.map.get_node("Buildings/HouseA/Gameplay")
+	var bot=c.spiderbot
+	var s=c.model.data.spiderbot
+	var sash=c.door_pivot(key)
+	var approach=g.to_global(c.targets[key].get_meta("approach"))
+	await aim_at(approach,key)
+	check(c.aim()==key and c.prompt.text=="[ E ] 开窗","day one has only the window latch")
+	await floor_test.shot("window")
+	await tap(KEY_Q); await tap(KEY_C)
+	check(bot.window_transfer.is_empty() and "机器狗" not in c.notice.text,"hidden robot keys do not send requests")
+	c.door_action(1,key)
+	for i in 90: c.update_doors(1./60)
+	await physics_frame
+	check(sash.get_meta("opening",0)>.95 and c.actions.hints(key)=="[ E ] 关窗","opening the window does not grant a robot")
+	s.owned=true; s.packed=true
+	preload("res://scripts/campaign/physical_items.gd").reconcile(c,1)
+	c.public=c.model.public_view()
+	c.door_action(1,key)
+	check(c.actions.hints(key)=="[ E ] 开窗","closing latch stops launch immediately")
+	for i in 90: c.update_doors(1./60)
+	c.door_action(1,key)
+	check(c.actions.hints(key)=="[ E ] 关窗","no launch during opening")
+	for i in 90: c.update_doors(1./60)
+	await physics_frame; await process_frame; await process_frame
+	check(c.aim()==key and c.prompt.text=="[ E ] 关窗  [ Q ] 放出机器狗","packed robot offers Q only at open sash")
+	await floor_test.shot("window-ready")
+	s.inventory_holder="someone-else"; c.public=c.model.public_view()
+	check(c.actions.hints(key)=="[ E ] 关窗","a teammate’s bag cannot offer launch")
+	bot.transact(1,"window_out",key)
+	check(s.packed and bot.window_transfer.is_empty(),"host rejects a stale launch from a teammate’s bag")
+	s.inventory_holder=str(c.member_tokens[1]); c.public=c.model.public_view()
+	await tap(KEY_Q)
+	var live=c.network_view(c.public)
+	check(not bot.window_transfer.is_empty() and live.window_transfer_active and c.actions.hints(key).is_empty(),"no keys while crossing; peers receive the busy state")
+	if bot.window_transfer.is_empty(): return
+	bot.advance_window_transfer(.8)
+	check(not c.network_view(c.public).window_transfer_active and c.actions.hints(key)=="[ E ] 关窗  [ C ] 收回机器狗","outer ledge offers C instead of a second launch")
+	await process_frame; await process_frame
+	await floor_test.shot("window-return")
+	var outside=bot.actor.global_position
+	bot.actor.global_position-=Vector3.UP
+	check(c.actions.hints(key)=="[ E ] 关窗","a falling robot cannot be relaunched or recalled")
+	bot.actor.global_position=outside
+	s.inventory_holder="previous-operator"
+	await tap(KEY_C)
+	check(bot.window_transfer.get("pack",false),"C starts the reverse transfer")
+	if not bot.window_transfer.is_empty(): bot.advance_window_transfer(.8)
+	check(s.packed and s.inventory_holder==c.member_tokens[1],"retrieval puts the robot in the retriever’s bag")
+	s.destroyed=true; c.public=c.model.public_view()
+	check(c.actions.hints(key)=="[ E ] 关窗","destroyed robot offers neither key")
+	c.public.five_day.world.preparation={"boarding":{"bath":true}}
+	check(c.actions.hints(key).is_empty(),"boarding removes the latch too")

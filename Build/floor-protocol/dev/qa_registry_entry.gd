@@ -112,6 +112,8 @@ func enter(loader,ticket: int,at: int):
 			motion(window.get_global_transform_with_canvas()*point)
 			await process_frame
 			check(window.selected and window.cell==room,"curtain inspection works over the input lock")
+			click(window.get_global_transform_with_canvas()*point)
+			check(window.beat==0 and window.knock_at==room and game.ui_block and loader.generation==ticket,"knock stays inside the curtain")
 			inspected=true
 			await shot("loading")
 	await RenderingServer.frame_post_draw
@@ -121,6 +123,8 @@ func enter(loader,ticket: int,at: int):
 	measurements.cache=loader.startup_package_path
 	var c=game.campaign
 	check(inspected and backwards.is_empty() and last_value==100.,"preparation progress stays monotonic across ownership change")
+	var lookout=loader.panel.find_child("NightWindows",true,false)
+	check(lookout.beat==-1 and not lookout.is_processing(),"no window response in the residence")
 	check(not loader.visible and not game.ui_block and c.active and c.ui.visible and c.objective_hud.is_visible_in_tree() and c.public.five_day.event=="D1-01","first playable room, no extra barrier")
 	check(max_requests<=1,"no simultaneous resource requests")
 	check(loader.preparation_save_attempts==0 and loader.pending_requests.is_empty(),"no staged saves or orphan reads")

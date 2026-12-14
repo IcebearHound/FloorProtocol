@@ -201,12 +201,13 @@ func prepare(chapter,loading,ticket: int) -> bool:
 		await c.get_tree().process_frame
 		if ticket!=loading.generation or not is_instance_valid(c.map) or c.map.get_instance_id()!=instance_id: return false
 		loading.caption.text="槐荫里 · 住处与街坊"
-		loading.progress.value=maxf(loading.progress.value,90.+float(i+1)/steps.size()*5.)
 		var trace=preload("res://scripts/campaign/loading_trace.gd").new("startup_entities")
 		if steps[i].get_object()==underground and steps[i].get_method()==&"setup":
 			if not await underground.setup_async(self,loading,ticket): return false
 		else: steps[i].call()
 		trace.mark(str(i+1))
+		if ticket!=loading.generation: return false
+		loading.progress.value=maxf(loading.progress.value,90.+2.*(i+1)/steps.size())
 	prepared_structure=true
 	return ticket==loading.generation
 

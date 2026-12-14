@@ -518,7 +518,7 @@ func _warmup_loading(loading) -> bool:
 func _warmup_current(ctx,tree,world_map,instance_id: int,epoch: int,run_id: int,loading,ticket: int) -> bool:
 	return _warmup_owned(ctx,tree,world_map,instance_id,epoch,run_id) and _warmup_loading(loading) and ticket==loading.generation
 
-func warmup(loading,ticket: int,background_view: SubViewport=null) -> bool:
+func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callable=Callable()) -> bool:
 	var ctx=c
 	if not is_instance_valid(ctx) or not ctx.is_inside_tree() or not is_instance_valid(ctx.map): return false
 	if not _warmup_loading(loading) or ticket!=loading.generation: return false
@@ -560,6 +560,7 @@ func warmup(loading,ticket: int,background_view: SubViewport=null) -> bool:
 	if is_instance_valid(background_view): background_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	warming=true
 	var complete=true
+	var completed_views=0
 	for sample in samples:
 		if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(home):
 			complete=false; break
@@ -584,6 +585,8 @@ func warmup(loading,ticket: int,background_view: SubViewport=null) -> bool:
 			if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket):
 				complete=false; break
 			warmup_draws+=1
+			completed_views+=1
+			if report.is_valid(): report.call(completed_views,samples.size()*2)
 		if not complete: break
 	var restore_camera=is_instance_valid(camera) and is_instance_valid(main_view) and main_view.get_camera_3d()==camera
 	# Even stale work owns these two local temporary nodes, never new caches.
