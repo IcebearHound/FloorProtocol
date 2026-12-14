@@ -170,7 +170,9 @@ func render():
 func picture(id: String) -> Texture2D:
 	if not captures.has(id):
 		var key=book.rows[id].fact
-		if book.rows[id].entry.has("registration"):
+		if key=="five_group_camera":
+			captures[id]=null # Reopen the archived clip, never the monitor owner's desktop.
+		elif book.rows[id].entry.has("registration"):
 			captures[id]=c.game.field_devices.seal.projection.source.texture
 		else:
 			captures[id]=c.services.photo(key) if c.services.photos.has(key) else null
@@ -241,9 +243,8 @@ func exhibit(host: Control,id: String,held: bool):
 	if buttons.get_child_count()==0: buttons.hide()
 
 func open_quote(id: String):
-	# Keep the photograph that prompted this answer beside its audio,
-	# even when the other plate was pinned for comparison.
-	if book.rows[selected].reel.kind=="照片": state.pin=selected
+	# Keep the actual still or footage in view while hearing a witness.
+	if book.rows[selected].reel.kind in ["照片","录像"]: state.pin=selected
 	apps.record_target=id
 	apps.phone.open("dialogue",false)
 

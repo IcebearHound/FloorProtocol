@@ -15,7 +15,7 @@ const OBSERVE={
 	"E-02/train":.08
 }
 const OUTCOMES=["D1-01/close","D1-02/escape","D1-03/isolate","D1-05/refuse","D1-05/map","D1-05/store",
-	"D2-01/escape","D2-04/escape","D3-01/close","D3-02/lane",
+	"D2-01/escape","D2-04/escape","D3-01/close","D3-02/lane","D4-01/escape",
 	"D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D4-04/close","D5-01/siege","D5-03/return","D5-04/delay","D5-04/gather","D5-05/wait",
 	"E-01/observe","E-01/bridge","E-02/board"]
 const DOOR_ACTIONS=["D1-01/admit","D1-03/open","D2-01/open","D4-01/open"]
@@ -90,7 +90,7 @@ func looking(p,target: Node3D) -> bool:
 func ready_outcome(key: String) -> bool:
 	var c=w.c
 	match key:
-		"D1-01/close","D1-02/escape","D1-03/isolate","D1-05/store","D2-01/escape","D3-01/close","D5-03/return":
+		"D1-01/close","D1-02/escape","D1-03/isolate","D1-05/store","D2-01/escape","D3-01/close","D4-01/escape","D5-03/return":
 			return closed("home_door")
 		"D4-04/close":
 			return w.reinforcement.DOORS.values().all(func(door): return closed(door))
@@ -117,7 +117,6 @@ func hint(key: String) -> String:
 		if name=="D2-03/empty":
 			return "" if w.fuel.observing_empty(w.c.game.local_player.peer_id) else "转身看三号位"
 		if name=="D1-05/bag": return "用手电照清袋中物品"
-		if name=="D4-01/slit" and w.c.public.five_day.world.get("group_visit",{}).get("slit",false): return "观察缝已合上 · 可以松开 E，等来人沿路离开"
 		if spring_action(event,task): return "合实后自动落锁"
 		if OBSERVE.has(name): return "靠近观察 · "+w.Rules.action_words(w.c.public,task)
 	return ""
@@ -142,7 +141,7 @@ func tick(delta: float):
 			var who=w.request_context(int(id),str(task.station))
 			# Optical outcomes use their authoritative camera/session evidence,
 			# including the broadcast's fixed window shot away from the avatar.
-			if name in ["D1-05/map","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
+			if name in ["D1-05/map","D4-01/escape","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
 				var p=c.game.players[id]
 				if not p.downed and not p.hidden and not p.traversing:
 					who={"id":int(id),"online":c.game.players.keys(),"station":str(task.station),"all_here":name=="E-02/board","token":c.member_tokens.get(id,"")}

@@ -14,7 +14,8 @@ const LEGACY_TASK_HISTORY={
 	"两个快递员":["查看速冻披萨旧面单与保温箱"],
 	"洗衣房：门后的人":["看见真管理员始终在柜台"],
 	"加油站：断电的声音":["查看无人检修位"],
-	"四处门都要加固":["领取周师傅保留的最低维修材料","试开合前门","试开合后门","试开合卷帘门","试开合车库内门"],
+	"四处门都要加固":["领取周师傅保留的最低维修材料","试开合前门","试开合后门","试开合卷帘门","试开合车库内门","拍下后门玻璃边锁扣","查看外部释放机构与旧锁罩"],
+	"三人互相作证":["关闭侧边观察缝并确认他们离开"],
 	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离"],
 	"单人检修井任务":["确认原图与机械指示，一人进入手动梯笼","核对实体铭牌上的维护区段号","插入与图纸对应的低压旁路模块","观察机械回位标记；近场呼叫来源不明","手摇完成末段闭锁","带走实体区段铭牌拓印","借监控与警报窗口安全返回"],
 	"转移卫生间":["全队进入一楼卫生间，落锁并保存准备快照"],
@@ -150,7 +151,13 @@ static func tasks(data: Dictionary,station: String="") -> Array:
 	if not active(data): return []
 	var result=[]
 	for task in current(data).tasks:
-		if (station.is_empty() or task.station==station) and available(data,task): result.append(find_task(data,str(task.id)))
+		if (not station.is_empty() and task.station!=station) or not available(data,task): continue
+		var entry=find_task(data,str(task.id))
+		# A teammate can still make the call. Don't send someone who has
+		# just opened the door upstairs to the computer during the chase.
+		if station.is_empty() and data.five_day.event=="D4-01" and task.id in ["escape","slit"]:
+			result.push_front(entry)
+		else: result.append(entry)
 	return result
 
 # A decision is one situation, not two instructions to obey in succession.
@@ -229,8 +236,8 @@ const ACTION_WORDS={
 	"D3-06/face":"窗外有呼吸声，用手电照一照",
 	"D4-01/callback":"回拨社区，问今天有没有人上门",
 	"D4-01/camera":"回看门前录像，看看三个人从哪儿来",
-	"D4-01/escape":"把人引出去，重新关门",
-	"D4-01/slit":"合上观察缝，等他们走远",
+	"D4-01/escape":"把三人挡在门外，全员进屋关门",
+	"D4-01/slit":"拉下侧窗帘",
 	"D4-02/route":"对照巡查消息和监控，确认出门的路",
 	"D4-02/food":"给每个人买够今晚能直接吃的食物",
 	"D4-02/order":"订购社区现货：机器狗、摄像头和警报器",
@@ -327,7 +334,8 @@ const RESULTS={
 	"D3-02/extension":"家属在另一个区","D3-02/surface":"桌子清好了","D3-02/supplies":"密封袋拆开了","D3-02/record":"已记下时间",
 	"D3-01/place":"帆布已放好","D3-01/close":"前门关好了",
 	"D3-01/hospital":"转到了护士站","D4-01/callback":"接通了社区","D4-02/route":"巡查员回了话",
-	"D4-01/camera":"核对了门前录像",
+	"D4-01/ask":"门口有三个人","D4-01/camera":"核对了门前录像",
+	"D4-01/reject":"没让他们进门","D4-01/escape":"三个人都在门外了",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座",
 	"D4-02/lure":"北巷演练结束，机器狗已归位","D4-02/power":"监控已接上备用电源",
 	"D4-03/wake":"床边的影子不见了","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",
@@ -371,6 +379,8 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
+	if data.five_day.event=="D4-01" and task.id=="slit":
+		return "留在屋里，等他们走远" if data.five_day.get("world",{}).get("group_visit",{}).get("slit",false) else "合上侧窗的观察缝"
 	if data.five_day.event=="D5-07":
 		var care=data.five_day.world.get("medical_care",{})
 		if task.id=="comfort":
@@ -747,7 +757,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-06/glass": f.doors.back.damage="temporary_board"
 		"D3-06/bolt": f.doors.inner.damage="none"
 		"D4-01/callback": evidence(model,"group_callback","原社区号码","今日只有室外巡查，没有入户工单。")
-		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","三名来人一起从同一条小路抵达门前。")
+		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","登记表上写着「侧巷，同行：无」。录像里，三人在同一条路上。")
 		"D4-02/food": purchase_minimum(model,"bread",who.get("online",[1]).size()*2,3)
 		"D4-02/water":
 			purchase_minimum(model,"water",who.get("online",[1]).size()*2,2)

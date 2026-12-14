@@ -12,6 +12,7 @@ var negative: Texture2D
 var film: Control
 var item: Dictionary
 var caption=""
+var crop_center=Vector2.INF
 var photo=false
 var rotation_phase=0.
 
@@ -35,8 +36,16 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 		if row.fact=="five_blueprint":
 			still=Print.plan_print()
 		elif row.fact=="five_group_camera":
-			still=Print.recorded_frame(f.get("world",{}).get("group_visit",{}))
-			if still: caption="门前  /  录像定格"
+			var clip=f.get("world",{}).get("group_visit",{})
+			still=Print.recorded_frame(clip)
+			if still:
+				caption="门前  /  录像定格"
+				var pair=clip.get("pair",[])
+				var take=int(pair[0][0]) if pair.size()==2 else 0
+				var frame=clip.frames[take]
+				if frame.get("subjects",[]).size()==3:
+					crop_center=preload("res://scripts/campaign/optical_evidence.gd").focus(frame)
+					caption="门前  /  局部放大"
 		elif row.fact=="five_tv_baseline" and f.get("world",{}).has("broadcast"):
 			film=Print.Screen.new(); add_child(film)
 			film.size=Vector2(1024,768)
@@ -82,7 +91,7 @@ func cassette(tint: Color):
 	draw_rect(Rect2(-192,-54,384,92),tint)
 	draw_rect(Rect2(-192,25,384,9),DARK)
 	draw_rect(Rect2(-192,41,384,4),DARK)
-	var title=item.reel.title.get_slice(" · ",0)
+	var title=str(item.source if item.reel.kind=="现场" else item.reel.title).get_slice(" · ",0)
 	var px=clampi(278/maxi(1,title.length()),16,26)
 	draw_string(Ink.BODY,Vector2(-129,-78),title,HORIZONTAL_ALIGNMENT_LEFT,304,px,DARK)
 	draw_line(Vector2(-129,-69),Vector2(176,-69),Color("816d5d"),1.5,true)
@@ -168,7 +177,14 @@ func _draw():
 	if still:
 		var dim=still.get_size()
 		var extent=dim*minf(size.x/dim.x,size.y/dim.y)
-		draw_texture_rect(still,Rect2(mid-extent*.5,extent),false)
+		if crop_center.is_finite():
+			# Magnify the very same frame selected on the monitor. Old saves
+			# without optical subject coordinates retain their complete image.
+			var span=size*minf(dim.x/size.x,dim.y/size.y)*.43
+			var corner=(crop_center-span*.5).clamp(Vector2.ZERO,dim-span)
+			draw_texture_rect_region(still,Rect2(Vector2.ZERO,size),Rect2(corner,span))
+		else:
+			draw_texture_rect(still,Rect2(mid-extent*.5,extent),false)
 		if not caption.is_empty():
 			draw_rect(Rect2(12,12,158,34),Color("0a0f10e8"))
 			draw_string(Ink.BODY,Vector2(12,36),caption,HORIZONTAL_ALIGNMENT_CENTER,158,17,Ink.INK)

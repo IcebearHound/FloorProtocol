@@ -138,7 +138,8 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			if state.phase=="persuading": body.play_action("interact",.8)
 			if float(c.model.data.total_time)>=float(state.until): state.phase="leaving"
 		"side_look":
-			body.rotation.y=PI/2
+			var window=c.targets.five_side_window.global_position-body.global_position
+			body.rotation.y=rotate_toward(body.rotation.y,atan2(window.x,window.z),delta*1.65)
 			if c.model.data.five_day.world.group_visit.slit: state.phase="leaving"
 		"leaving":
 			var goal=c.ORIGIN+Space.point(c,"A02",Vector3(-22+(index-1)*.65,.2,-13+index*.4))
@@ -211,14 +212,21 @@ func refresh_replay():
 
 func visuals(delta: float):
 	update_privacy_screen()
-	for i in 3:
-		var actor=w.actors.get("group_"+str(i))
-		if not is_instance_valid(actor) or actor.has_meta("group_props"): continue
-		actor.set_meta("group_props",true)
-		if i in [0,1]:
-			var paper=w.visitors.asset("office/paper_single_sheet",.28); actor.add_child(paper); paper.position=Vector3(.2,1.1,.32); paper.rotation.x=PI/2
-		if i==0: actor.add_child(w.Assets.instantiate("community_vest"))
-		if i==1: actor.add_child(w.Assets.instantiate("visitor_clipboard"))
+	var f=c.public.five_day
+	if f.event=="D4-01":
+		var voice=c.dialogue_audio.current.get("source_key","")
+		for i in 3:
+			var key="group_"+str(i)
+			var body=w.actors.get(key)
+			if not is_instance_valid(body) or not f.world.actors.has(key): continue
+			if not body.has_meta("group_props"):
+				var grip=preload("res://scripts/campaign/witness_grip.gd").new()
+				grip.install(body.avatar,i)
+				body.set_meta("group_props",grip)
+			var witness=body.get_meta("group_props")
+			witness.settle(delta,f.world.actors[key],f.done.has("ask"),voice==key)
+			if i==1 and is_instance_valid(c.actions.lens) and c.actions.lens.visible:
+				c.actions.lens.register=witness.line if f.done.has("ask") and witness.on_porch else null
 	if c.modal_key!="five_group_replay" or not c.panel.visible or not is_instance_valid(replay_feed) or not replay_feed.is_visible_in_tree(): return
 	replay_deck.advance(delta)
 	replay_index=replay_deck.index; replay_age=replay_deck.watched
@@ -280,7 +288,7 @@ func privacy_piece(parent: Node3D,at: Vector3,dimensions: Vector3,material: Mate
 
 func dialogue(task: String) -> String:
 	match task:
-		"ask": return "工作人员：社区入户检查，旧通告还在这儿。\n邻居：我从侧巷拐过来，他俩正敲你家门呢。\n登记员：给谁打电话？我们就是社区来的，后面还有好多家。"
+		"ask": return "工作人员：社区入户检查，旧通告还在这儿。\n邻居：都是一个小区的，我认识他。\n登记员：给谁打电话？我们就是社区来的，后面还有好多家。"
 		"callback": return "社区值班员：今天只做室外巡查，没有入户工单。你说的这三个人，不是我们派过去的。"
 		"camera": return "还没到门口，三个人就已经走在一起了。"
 		"reject": return "工作人员继续劝说，登记员忽然停笔，第三人转头看侧窗。关好观察缝，等他们走远。"

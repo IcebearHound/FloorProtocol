@@ -50,9 +50,14 @@ func destination() -> String:
 func safe_destination() -> Dictionary:
 	return c.safe_guidance() if c.active and c.public.stage in c.SafeGuide.STAGES else {}
 
+func waiting_for_departure() -> bool:
+	var f=c.public.get("five_day",{})
+	return f.get("event","")=="D4-01" and not f.done.has("slit") and f.get("world",{}).get("group_visit",{}).get("slit",false)
+
 func unscoped_destination() -> String:
 	var step=safe_destination()
 	if not step.is_empty(): return str(step.key)
+	if waiting_for_departure(): return ""
 	if c.State.FiveDay.parcel_lost(c.public) and is_instance_valid(c.targets.get("five_cargo")): return "five_cargo"
 	if not tracked_place.is_empty() and c.targets.has(tracked_place):
 		if c.five_day.enabled() and not tracked_event.is_empty():
@@ -88,6 +93,8 @@ func unscoped_destination() -> String:
 			var job=c.State.FiveDay.find_task(c.public,c.State.FiveDay.refuge_goal(story))
 			return c.five_day.physical_key(c.State.FiveDay.guide_station(story,job))
 		var tasks=c.State.FiveDay.tasks(c.public)
+		if c.public.five_day.event=="D4-01" and c.State.FiveDay.primary(tasks).get("id")=="callback":
+			return "" # The first call is on the handset, not the upstairs monitor.
 		if c.public.five_day.event=="D3-04":
 			var required=c.State.FiveDay.primary(tasks)
 			if not required.is_empty(): return c.five_day.physical_key(required.station)
@@ -125,6 +132,7 @@ func navigation_destination() -> Dictionary:
 		return {"key":"pin:"+str(own),"pin":true,"goal":pin_goal,"title":"前往标点"}
 	var key=destination()
 	if key.is_empty():
+		if waiting_for_departure(): return {"title":"留在屋里，等他们走远"}
 		var mobile=c.five_day.enabled() and not c.State.FiveDay.tasks(c.public).is_empty()
 		return {"mobile":mobile,"title":"当前任务在手机中操作 · 请打开任务查看" if mobile else "选择任务或点击地图标点"}
 	if not is_instance_valid(c.targets.get(key)): return {"title":"选择任务或点击地图标点"}

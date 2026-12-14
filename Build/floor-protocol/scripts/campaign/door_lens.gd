@@ -11,6 +11,10 @@ var choices
 var phone=false
 var zoom=false
 var ticket: Label3D
+var register: Label3D:
+	set(value):
+		if register!=value: queue_redraw()
+		register=value
 var waybill=false
 var normal: Quaternion
 var frame: ColorRect
@@ -46,7 +50,7 @@ func enter(view: Camera3D,picker,medical: bool):
 func leave():
 	if is_instance_valid(choices):
 		choices.optic=null; choices.scroll.show()
-	camera=null; choices=null; ticket=null; waybill=false
+	camera=null; choices=null; ticket=null; register=null; waybill=false
 	zoom=false; phone=false; hitboxes.clear(); hide()
 
 func hint_callback(available: bool):
@@ -61,7 +65,11 @@ func _process(delta):
 	if not visible or not is_instance_valid(camera): return
 	var look=normal
 	var target=close_fov if zoom else resting_fov
-	if is_instance_valid(ticket) and ticket.is_visible_in_tree():
+	if zoom and is_instance_valid(register) and register.is_visible_in_tree():
+		var sight=register.get_parent().global_position-camera.global_position
+		target=57.
+		look=Basis.looking_at(sight-Vector3.UP*.025,Vector3.UP).get_rotation_quaternion()
+	elif is_instance_valid(ticket) and ticket.is_visible_in_tree():
 		var sight=ticket.global_position-camera.global_position
 		var distance=sight.length()
 		if waybill and distance<3.6:
@@ -101,7 +109,7 @@ func _draw():
 	var line=Color("c9bda53b")
 	draw_line(Vector2(48,y-47),Vector2(size.x-48,y-47),line,1.)
 	action(55,y,"Q","离开",-2,hovered==-2)
-	action(size.x-207,y,"Shift","贴近看",-3,zoom or hovered==-3)
+	action(size.x-207,y,"Shift","看登记表" if is_instance_valid(register) else "贴近看",-3,zoom or hovered==-3)
 	var count=choices.rows.size()-1
 	if count<=0:
 		if phone: action(size.x*.5-85.,y,"Tab","拿出手机",-4,hovered==-4)

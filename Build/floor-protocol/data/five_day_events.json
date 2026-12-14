@@ -1578,7 +1578,7 @@
         {
           "id": "slit",
           "station": "side_window",
-          "title": "关闭侧边观察缝并确认他们离开",
+          "title": "合上观察缝",
           "needs": [
             "@visitors"
           ],

@@ -100,11 +100,15 @@ func add_log(log: Array,facility: bool):
 		if activity:
 			# An action can separate two visits to the same door.
 			previous.erase("speech")
+		elif entry.get("source_key","")=="group_2" and day==4:
+			quotes.five_group_camera=id
 		elif audible=="phone":
 			if kind=="回拨" and entry.get("community_call","") in entry.text: quotes.five_community_callback=id
 			elif source=="张阿姨 · 原号码": quotes.five_aunt_callback=id
 			elif source=="物业值班员 · 原号码": quotes.five_repair_callback=id
 			elif source=="快递站 · 原号码": quotes.five_courier_station=id
+			elif day==4 and source=="社区值班员" and station=="phone" and "入户工单" in entry.text:
+				quotes.five_group_callback=id
 			elif entry.speaker=="周师傅 · 照片回访":
 				if station=="five_frame_back": quotes.five_rear_detail=id
 				elif station=="five_garage_release": quotes.five_release_detail=id

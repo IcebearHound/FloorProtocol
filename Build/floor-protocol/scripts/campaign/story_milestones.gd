@@ -59,6 +59,10 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 			if quantity>0: gains.append(SUPPLIES[key]+" +%s"%quantity)
 		if gains.is_empty() and snapshot.evidence>previous.evidence: gains.append("新记录 +%s"%(snapshot.evidence-previous.evidence))
 		if not gains.is_empty(): text+="\n"+" · ".join(gains.slice(0,3))
+	# An unsafe choice is not an accomplishment. Leave the chase objective
+	# visible and only acknowledge getting everyone back behind the door.
+	if committed and snapshot.event=="D4-01" and snapshot.done.has("open") and not snapshot.done.has("escape"):
+		text=""; remaining=0.
 	# Taking a seat, lifting the box and looking up at the runners already
 	# have immediate physical feedback. The inventory shows the exact count.
 	if committed and (previous.event in ["D3-04","D5-02","D5-03","D5-06"] or (previous.event=="D3-03" and (snapshot.event!="D3-03" or snapshot.done.has("pack") or not snapshot.done.has("share")))):

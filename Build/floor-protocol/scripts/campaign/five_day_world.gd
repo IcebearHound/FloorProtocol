@@ -346,7 +346,9 @@ func tasks_for(key: String) -> Array:
 func narrative_station(key: String) -> bool:
 	return key.begins_with("five_") or key in ["phone","visitor","parcel_desk","door_302","shop"] or key in laundry.BINDINGS.values()
 
-func owns(key: String) -> bool: return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
+func owns(key: String) -> bool:
+	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"): return true
+	return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
 
 func panel(key: String) -> bool:
 	if enabled() and delivery.panel(key): return true
@@ -454,6 +456,11 @@ func _interaction_hint(key: String) -> String:
 	if not spring_hint.is_empty(): return spring_hint
 	var lines=[]
 	var linked_door=operable_door(key)
+	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"):
+		var option=Rules.find_task(c.public,"open")
+		if Rules.available(c.public,option):
+			return "[ E ] 让三人进屋"+("  [ Q ] 看猫眼" if c.near_peephole() else "")
+		return "[ Q ] 看猫眼" if c.near_peephole() else ""
 	if key==linked_door: return "[ E ] 关门" if c.public.flags.get(linked_door+"_open",false) else "[ E ] 开门"
 	var physical_task=interaction.primary(key)
 	if not physical_task.is_empty():
@@ -957,7 +964,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		# these actions. A separate seven-second toast outlives the question
 		# and can contradict the next instruction after the call.
 		var opening_receipt=event in ["D1-01","D1-02","D1-03"] and Rules.RESULTS.has(event+"/"+task)
-		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken"]:
+		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D4-01"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line
@@ -1071,6 +1078,7 @@ func door_intercept(id: int,key: String) -> bool:
 		c.send_message(id,"先在手机里完成联网设置并给周师傅发短信。" if not c.model.data.five_day.done.has("repair_sms") else "先隔门询问、查看维修单，并回拨原登记号码核对预约。"); return true
 	if event in ["D1-03","D2-01","D4-01"] and not c.model.data.five_day.done.has("open"):
 		if event=="D2-01" and c.model.data.five_day.done.has("real_label") and c.model.data.five_day.world.actors.get("fake_courier",{}).get("phase","")=="left": return false
+		if event=="D4-01" and c.model.data.five_day.done.has("reject"): return true
 		var option=Rules.find_task(c.model.data,"open")
 		if Rules.available(c.model.data,option): transact(id,"five_act",event+"/open","home_door")
 		else: c.send_message(id,"先隔门回应这次来访；决定后可以操作门锁。")
@@ -1236,7 +1244,11 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			var who=valid_inputs[id]; var task=Rules.find_task(c.model.data,who.task)
 			var hold=c.model.data.five_day.holds.get(who.task,{})
 			if not task.is_empty() and float(hold.get("progress",0))>=float(task.get("seconds",1)):
-				finish_task(c.model.data.five_day.event,who.task,who); inputs.erase(id)
+				# Closing the shade changes this hold into an observation.
+				# The last visitor leaving, not another E, receipts the task.
+				if c.model.data.five_day.event!="D4-01" or who.task!="slit":
+					finish_task(c.model.data.five_day.event,who.task,who)
+				inputs.erase(id)
 		var pressure_members=hatch_struggle.participants() if c.model.data.five_day.event=="D5-06" else c.game.players.keys()
 		var waiting=c.model.data.five_day.event=="D5-06" and hatch_struggle.awaiting_crew()
 		Rules.tick(c.model,0. if waiting else delta,pressure_members,hatch_struggle.count())
