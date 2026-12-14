@@ -11,8 +11,8 @@ var w:
 	get: return _world.get_ref() if _world else null
 	set(value): _world=weakref(value)
 var c
+var sack
 var stock: Node3D
-var label: Label3D
 var robot=preload("res://scripts/campaign/five_day_robot_practice.gd").new()
 var surveillance=preload("res://scripts/campaign/five_day_surveillance.gd").new()
 var boarding=preload("res://scripts/campaign/five_day_boarding.gd").new()
@@ -46,16 +46,17 @@ func setup(world):
 	w.anchor("five_lower_stock","一楼卫生间 · 应急储备",box.position+Vector3(.08,.53,0),Space.point(c,"A02",Vector3(-11.95,.57,-28.5)))
 	c.targets.five_lower_stock.get_child(0).shape.size=Vector3(.57,.27,.36)
 	reserve.setup(w,box)
-	stock=w.visitors.asset("district/CopyPaperBox",.55); w.root.add_child(stock)
-	stock.position=w.station_target("parcel_desk").global_position-c.ORIGIN+Vector3(-.6,-.16,0)
-	label=Label3D.new(); label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=23; label.pixel_size=.003; label.billboard=BaseMaterial3D.BILLBOARD_ENABLED; w.root.add_child(label); label.position=stock.position+Vector3(0,.55,0)
+	stock=preload("res://scripts/campaign/parcel_loan_case.gd").new()
+	w.root.add_child(stock)
+	stock.global_transform=w.station_target("parcel_desk").global_transform.translated_local(Vector3(-.047,-.136,-.02))
+	stock.build()
 
-func restore(): robot.restore(); surveillance.restore(); boarding.restore(); stock=null; label=null; alarm_sound=null; beacon=null; alarm_model=null
+func restore(): robot.restore(); surveillance.restore(); boarding.restore(); sack=null; stock=null; alarm_sound=null; beacon=null; alarm_model=null
 
 func initialize(event: String):
 	if event!="D4-02": return
 	c.model.data.five_day.world["preparation"]={"stock_received":false,"ordered_cameras":0,"installed":[],"alarm_tested":false,"alarm_energy":100.0,"alarm_seconds":0.0,"alarm_on":false,"fetch_returned":false,"lure_tested":false}
-	c.model.record_activity("社区现货通知","饭店还有面包和饮水，便利店可补电池，钱不够可以记应急账。社区应急设备可在手机预约，今天到驿站免费借用；维修材料同单免费补到六组。外地订单明早送达。",0)
+	c.model.record_activity("社区现货通知","饭店卖面包，便利店有水。只买缺的，钱不够可以赊账。手机预约后到驿站借设备，随包免费补齐四节电池和六组维修件。",0)
 
 func rooms() -> Array:
 	var result=[]
@@ -106,12 +107,13 @@ func effect(event: String,task: String,_who: Dictionary):
 	if task=="order":
 		s.ordered_cameras=rooms().size()+2
 		f.local_order["number"]="LOCAL-"+str(f.codes.order); f.local_order["camera_count"]=s.ordered_cameras
-		f.local_order["description"]="一台SpiderBot、卧室门外/车库/侧院摄像头、独立电池警报器（含服务侧外放端）、侧院导索工具箱及前门/车库可复位止挡；维修材料免费补至六组"
+		f.local_order["description"]="一台SpiderBot、卧室门外/车库/侧院摄像头、独立电池警报器（含服务侧外放端）、侧院导索工具箱及前门/车库可复位止挡；备用电池补至四节，维修材料免费补至六组"
 		f.local_order["equipment_credit"]={"spiderbot":bool(c.model.data.spiderbot.get("owned",false)),"cameras":mini(s.ordered_cameras,owned_cameras())}
 	if task=="pickup":
 		f.local_order["camera_count"]=surveillance.required().size()
 		f.local_order["equipment_credit"]={"spiderbot":bool(c.model.data.spiderbot.get("owned",false)),"cameras":mini(surveillance.required().size(),owned_cameras())}
 		boarding.grant()
+		Rules.Run.issue_cells(c.model.data)
 		if not s.get("repair_granted",false):
 			c.model.data.supplies.parts=int(c.model.data.supplies.get("parts",0))+maxi(0,6-reserve.total(c.model.data,"parts")); s["repair_granted"]=true
 		s.stock_received=true; c.model.data.spiderbot.owned=true
@@ -167,10 +169,7 @@ func tick(delta: float):
 	if f.done.has("windows") and not boarding.guard("windows").is_empty(): f.done.erase("windows")
 	if f.done.has("lure") and not f.world.preparation.get("escape_practiced",false): f.done.erase("lure"); f.done.erase("cache")
 	robot.tick(delta)
-	var required=c.game.players.size()*2
-	for row in [["food","bread"],["water","water"]]:
-		if f.done.has(row[0]) and reserve.total(c.model.data,row[1])<required: f.done.erase(row[0])
-	if Rules.preparation_repairs_due(c.model.data): f.done.erase("water")
+	Rules.Run.refresh(c.model.data,c.game.players.size())
 	reserve.refresh()
 	sleep.tick()
 
@@ -182,6 +181,15 @@ func visuals():
 	if c.handbook.tracked_place.begins_with("camera_") and c.handbook.tracked_place.trim_prefix("camera_") in surveillance.SITES and c.public.cameras.has(c.handbook.tracked_place.trim_prefix("camera_")): c.handbook.tracked_place=""
 	if not is_instance_valid(stock): return
 	var f=c.public.five_day; var s=f.world.get("preparation",{})
+	if f.event=="D4-02" and f.done.has("route") and not f.failed:
+		if not is_instance_valid(sack):
+			sack=preload("res://scripts/campaign/bakery_sack.gd").new()
+			w.root.add_child(sack)
+			sack.setup(c)
+		sack.available=not f.done.has("food")
+	elif is_instance_valid(sack):
+		sack.queue_free()
+		sack=null
 	var installed=bool(s.get("alarm_tested",false))
 	var powered=installed and bool(s.get("alarm_on",false)) and float(s.get("alarm_energy",0))>0
 	if is_instance_valid(alarm_model): alarm_model.present(installed,powered,float(c.public.total_time))
@@ -195,20 +203,13 @@ func visuals():
 	if powered:
 		if not alarm_sound.playing: alarm_sound.play()
 	elif alarm_sound.playing: alarm_sound.stop()
-	stock.visible=f.get("local_order",{}).get("status","")=="reserved" and not s.get("stock_received",false)
-	label.visible=stock.visible; label.text="社区现货 · 当天领取\n"+str(f.get("local_order",{}).get("number",""))
+	stock.show_order(f.get("local_order",{}),int(s.get("supplement",0)))
 
 func dialogue(task: String) -> String:
 	match task:
 		"route": return "社区值班员：早上的三名来人已经离开。饭店、便利店和驿站这条有限路线可通行，办好就回家。主折叠门保持关闭，巡查已开放南侧人行门，夜间收回。现货当天自取，外地订单明早才到。"
-		"food","water":
-			var receipt=c.model.data.five_day.get("purchases",{}).get("bread" if task=="food" else task,{})
-			var line="今晚%s人，每人两份%s。补购%s份，支付¥%s，赊账¥%s。"%[c.game.players.size(),"乡村面包" if task=="food" else "饮水",receipt.get("quantity",0),receipt.get("paid",0),receipt.get("credit",0)]
-			if task=="water":
-				line+="\n备用电池已补至四节。"
-				line+=" 维修材料随社区现货免费补足六组。" if not Rules.community_stock_received(c.model.data) else " 维修材料齐备；领取后用掉的可按 ¥2/组补购。"
-			return line
-		"order": return "已预约社区当天现货：一台SpiderBot、已入住卧室门外及车库/侧院摄像头、独立电池警报器。请到驿站核对LOCAL领取单。"
+		"food","water": return str(c.model.data.five_day.counter_sale.text)
+		"order": return "驿站取件码　"+str(c.model.data.five_day.local_order.number)
 		"pickup": return "驿站员：设备都在这儿，单子对一下。封窗的木条也装好了。检修工具箱在车库西侧，沿导索能送到井口。"
 		"alarm": return "固定警报独立电池测试完成。停电后仍能发声，松开测试键后恢复待机。"
 	return ""

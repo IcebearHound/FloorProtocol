@@ -231,14 +231,17 @@ const REPLIES={
 	"D3-01/decline":"对不住，布得留着。",
 	"D4-01/ask":"谁给你们作证？",
 	"D4-01/reject":"没这张工单。请回吧。",
-	"D4-02/water":"再给我些水和备用电池。",
-	"D4-02/pickup":"这是我的单子。来取设备。",
 	"E-02/batch":"麻烦举高一点。我对一下证件和批次。"
 }
 
 func response(option: Dictionary) -> String:
 	if option.action=="five_delivery": return "打给驿站" if option.value=="callback" else "这件我不收。" if option.value=="reject" else option.text
-	if option.action=="five_act": return REPLIES.get(option.value,option.text)
+	if option.action=="five_act":
+		if option.value=="D4-02/water":
+			var quote=c.State.FiveDay.Run.quote(c.public,"water",c.game.players.size(),int(c.social.money()))
+			return "买"+quote.items+"　"+quote.price
+		if option.value=="D4-02/pickup": return "取设备包　"+str(c.public.five_day.local_order.number)
+		return REPLIES.get(option.value,option.text)
 	return option.text
 
 func refresh_choices():

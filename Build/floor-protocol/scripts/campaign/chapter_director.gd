@@ -1183,6 +1183,8 @@ func nutrition_feedback(id: int,item: String,station: String="",mode: String="dr
 @rpc("authority","call_remote","reliable")
 func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	if not active: return
+	if not game.authority and id==game.multiplayer.get_unique_id():
+		nutrition_cooldowns[id]=float(public.total_time)+1.9
 	# The server has spent a real item. Leave the bag for the hand animation
 	# only on this player, never on a refused request or a different page.
 	if station.is_empty() and id==game.multiplayer.get_unique_id() and modal_key=="handbook" and handbook.page=="inventory" and panel.visible:
@@ -1420,7 +1422,9 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		var user=game.players[id]
 		if user.inventory.amount(value,user)<1: return
 		if Household.carrying(model.data,id): send_message(id,"先放下手中的物资，再使用物品。"); return
-		if float(model.data.total_time)<float(nutrition_cooldowns.get(id,0)): return
+		if float(model.data.total_time)<float(nutrition_cooldowns.get(id,0)):
+			send_message(id,"等手里的动作做完再用。","activity")
+			return
 		var stock=int(model.data.supplies.get(value,0))
 		var before=SupplyGain.readings(model.data,user,value)
 		var response: String

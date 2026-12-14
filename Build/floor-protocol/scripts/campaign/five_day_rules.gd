@@ -2,6 +2,7 @@ extends RefCounted
 ## Host-owned story state. World adapters prove reach, held inputs, geometry,
 ## safe routes and actor positions before submitting a task. UI owns no truth.
 const VERSION=2
+const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Tape=preload("res://scripts/campaign/night_line.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const SkillCheck=preload("res://scripts/campaign/five_day_skill_check.gd")
@@ -112,10 +113,10 @@ static func find_task(data: Dictionary,task_id: String) -> Dictionary:
 				var physical=task.duplicate(true); var night=data.five_day.get("world",{}).get("night",{})
 				physical.title=("查看后门玻璃与加固框" if night.get("broken",false) else "留意后门附近的动静") if task_id=="breach" else "留意车库内的动静" if night.get("started",false) else "和队友留在屋内，查看车库内门"
 				return physical
-			if data.five_day.event=="D4-02" and task_id=="water" and preparation_repairs_due(data):
+			if data.five_day.event=="D4-02" and task_id=="water" and Run.parts_missing(data)>0:
 				var quote=task.duplicate()
-				var shortage=6-load("res://scripts/campaign/five_day_reserve.gd").total(data,"parts")
-				quote.title+="；维修材料 ×%d · ¥2/组"%shortage
+				var shortage=Run.parts_missing(data)
+				quote.title="便利店补货 · 维修件 ×%d"%shortage
 				return quote
 			if data.five_day.event=="D1-05" and task_id=="flashlight" and int(data.supplies.get("flashlight",0))>0:
 				var owned=task.duplicate(true); owned.title="请店长检查现有手电并现场试亮"; return owned
@@ -239,8 +240,8 @@ const ACTION_WORDS={
 	"D4-01/escape":"把三人挡在门外，全员进屋关门",
 	"D4-01/slit":"拉下侧窗帘",
 	"D4-02/route":"对照巡查消息和监控，确认出门的路",
-	"D4-02/food":"给每个人买够今晚能直接吃的食物",
-	"D4-02/order":"订购社区现货：机器狗、摄像头和警报器",
+	"D4-02/food":"去饭店买今晚的面包",
+	"D4-02/order":"订购社区现货 · 手机首页免费预约",
 	"D4-02/cameras":"在住人的卧室门外、侧院和车库装好监控",
 	"D4-02/power":"接通备用电源，逐个试镜头",
 	"D4-02/alarm":"让楼下的警报响满三秒",
@@ -336,6 +337,7 @@ const RESULTS={
 	"D3-01/hospital":"转到了护士站","D4-01/callback":"接通了社区","D4-02/route":"巡查员回了话",
 	"D4-01/ask":"门口有三个人","D4-01/camera":"核对了门前录像",
 	"D4-01/reject":"没让他们进门","D4-01/escape":"三个人都在门外了",
+	"D4-02/order":"驿站已留货","D4-02/pickup":"设备包已领",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座",
 	"D4-02/lure":"北巷演练结束，机器狗已归位","D4-02/power":"监控已接上备用电源",
 	"D4-03/wake":"床边的影子不见了","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",
@@ -565,6 +567,8 @@ static func act(model,event_id: String,task_id: String,who: Dictionary) -> Dicti
 	var checked=guard(model,event_id,task_id,who)
 	if not checked.ok: return checked
 	var f=model.data.five_day; var task=find_task(model.data,task_id)
+	if event_id=="D4-02" and task_id in ["food","water"] and Run.quote(model.data,task_id,who.get("online",[1]).size(),int(model.data.funds)).goods.is_empty():
+		return result(false,"存货已够，不必再买。")
 	var slit_proven=slit_departure_proven(model.data,event_id,task_id)
 	if event_id=="D4-01" and task_id=="slit" and not slit_proven: return result(false,"先合上观察缝，等三名来人沿来路离开。")
 	# A physically sealed slit plus all three real departures is durable world
@@ -611,16 +615,10 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	f.done[task_id]=true
 	if task.has("group"): f.branches[task.group]=task_id
 	f.holds.erase(task_id)
-	var refill_parts=event_id=="D4-02" and task_id=="water" and preparation_repairs_due(model.data)
 	var effects=apply_effects(model,event_id,task_id,who)
 	var message=task_receipt(event_id,task)
-	if refill_parts:
-		var receipt=f.purchases.parts
-		message="维修材料补购%d组 · 实付 ¥%d · 赊账 ¥%d。"%[receipt.quantity,receipt.paid,receipt.credit]
-		model.record_activity("便利店维修材料回执",message,int(who.id),str(task.station))
-	elif event_id=="D4-02" and task_id=="water":
-		message="饮水与备用电池已核对。"
-		if not community_stock_received(model.data): message+="维修材料在驿站随社区现货免费补足。"
+	if event_id=="D4-02" and task_id in ["food","water"]:
+		message=f.counter_sale.text
 	model.record_activity(current(model.data).title,task.title,int(who.id),str(task.station))
 	if not f.failed and complete(model.data):
 		var next=str(current(model.data).next)
@@ -758,11 +756,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D3-06/bolt": f.doors.inner.damage="none"
 		"D4-01/callback": evidence(model,"group_callback","原社区号码","今日只有室外巡查，没有入户工单。")
 		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","登记表上写着「侧巷，同行：无」。录像里，三人在同一条路上。")
-		"D4-02/food": purchase_minimum(model,"bread",who.get("online",[1]).size()*2,3)
-		"D4-02/water":
-			purchase_minimum(model,"water",who.get("online",[1]).size()*2,2)
-			if preparation_repairs_due(model.data): purchase_minimum(model,"parts",6,2)
-			model.data.supplies.battery=int(model.data.supplies.battery)+maxi(0,4-load("res://scripts/campaign/five_day_reserve.gd").total(model.data,"battery"))
+		"D4-02/route": Run.refresh(model.data,who.get("online",[1]).size())
+		"D4-02/food","D4-02/water": Run.checkout(model,task_id,who.get("online",[1]).size())
 		"D4-02/order": f["local_order"]={"status":"reserved","fulfillment":"community_stock","day":4}
 		"D4-02/pickup": f.local_order.status="received"; items.spiderbot=true; items.fixed_alarm=true
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
@@ -846,22 +841,6 @@ static func fail(model,reason: String,kind: String):
 	model.data.five_day.failed=true; model.data.five_day.failure=kind; model.data.outcome=reason
 
 # The LOCAL handoff covers the first six. Only a later shortage is a sale.
-static func community_stock_received(data: Dictionary) -> bool:
-	var f=data.five_day
-	var prep=f.world.get("preparation",{})
-	return f.done.has("pickup") or bool(prep.get("repair_granted",false)) or bool(prep.get("stock_received",false))
-
-static func preparation_repairs_due(data: Dictionary) -> bool:
-	return community_stock_received(data) and load("res://scripts/campaign/five_day_reserve.gd").total(data,"parts")<6
-
-static func purchase_minimum(model,item: String,minimum: int,price: int):
-	var quantity=maxi(0,minimum-load("res://scripts/campaign/five_day_reserve.gd").total(model.data,item)); var cost=quantity*price
-	var paid=mini(int(model.data.funds),cost); model.data.funds-=paid
-	model.data.supplies[item]=int(model.data.supplies.get(item,0))+quantity
-	if not model.data.five_day.has("purchases"): model.data.five_day["purchases"]={}
-	model.data.five_day.purchases[item]={"quantity":quantity,"paid":paid,"credit":cost-paid}
-	model.data.five_day["shopping_credit"]=int(model.data.five_day.get("shopping_credit",0))+cost-paid
-
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary or int(value.get("version",0))!=VERSION: return false
 	if not Tape.valid(value.get("night_line",{})): return false

@@ -59,6 +59,12 @@ func current(c) -> Dictionary:
 	if not zone.is_empty():
 		var nearby=tasks.filter(func(t):return Workflow.zone(id,t.id)==zone and int(f.holds.get(t.id,{}).get("actor",0)) in [0,peer])
 		if not nearby.is_empty(): candidates=nearby
+	# Collecting equipment first opens the installation jobs. On the
+	# street finish nearby errands before recommending a return indoors.
+	# A player's explicit map selection below still takes priority.
+	if id=="D4-02" and f.done.has("pickup") and is_instance_valid(p):
+		var stops=candidates.filter(func(t): return t.id in ["food","water"])
+		if not stops.is_empty() and not c.Layout.contains_home(c,p.global_position): candidates=stops
 	if is_instance_valid(p):
 		for task in candidates:
 			var target=c.five_day.station_target(str(task.station))

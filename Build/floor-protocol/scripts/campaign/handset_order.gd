@@ -23,7 +23,7 @@ func prepare(c):
 		goods=[["spiderbot","机器狗"],["camera","监控 × %d"%coverage],["fixed_alarm","警报器"]]
 		caption="社区应急借用"
 		stamp="免费"
-		footer="卧室门外、车库、侧院　·　维修材料补至六组"
+		footer="驿站自取　·　补齐四节电池、六组维修件"
 	else:
 		goods=[["camera","门前"],["camera","侧院"]]
 		caption="家用摄像头 × 2"

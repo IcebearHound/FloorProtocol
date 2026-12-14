@@ -25,6 +25,8 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 	if not Rules.active(view): reset(); return ""
 	var f=view.five_day
 	var snapshot={"seed":view.get("seed",0),"event":str(f.event),"done":f.done.duplicate(),"history":f.history.duplicate(),"elapsed":float(f.get("elapsed",0)),"items":f.get("items",{}).duplicate(),"supplies":view.get("supplies",{}).duplicate(),"evidence":view.get("evidence",{}).size()}
+	var sale=f.get("counter_sale",{})
+	snapshot["sale"]=int(sale.get("serial",0))
 	var committed=false
 	var rebaseline_wallet=false
 	if not previous.is_empty() and snapshot.seed==previous.seed and snapshot.elapsed>=previous.elapsed:
@@ -33,7 +35,11 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 			if previous.done.keys().all(func(key): return snapshot.done.has(key)):
 				var added=[]
 				for task in Rules.current(view).tasks:
-					if snapshot.done.has(task.id) and not previous.done.has(task.id): added.append(Rules.task_receipt(snapshot.event,task))
+					if not snapshot.done.has(task.id) or previous.done.has(task.id): continue
+					if snapshot.event=="D4-02" and task.id in ["food","water"]:
+						# Having enough at home isn't a transaction.
+						if snapshot.sale>previous.sale and sale.task==task.id: added.append(sale.text)
+					else: added.append(Rules.task_receipt(snapshot.event,task))
 				if not added.is_empty():
 					text="✓ "+str(added.back()) if added.size()==1 else "✓ 已完成 %s 项行动"%added.size()
 					remaining=4.5

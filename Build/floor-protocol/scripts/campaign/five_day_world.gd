@@ -482,6 +482,12 @@ func _interaction_hint(key: String) -> String:
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
 		if path=="D3-02/extension": return "[ E ] 拨内线"
+		if path=="D4-02/pickup":
+			var supplement=int(c.public.five_day.world.preparation.get("supplement",0))
+			return "[ E ] 补领摄像头 ×%d"%supplement if supplement>0 else "[ E ] 领设备包　"+str(c.public.five_day.local_order.number).trim_prefix("LOCAL-")
+		if path=="D4-02/food":
+			var quote=Rules.Run.quote(c.public,"food",c.game.players.size(),int(c.social.money()))
+			return "[ E ] 买"+quote.items+"　"+quote.price if not quote.goods.is_empty() else ""
 		if path=="D3-02/kit": return "[ E ] 接过医疗包"
 		if path=="D3-02/cargo": return "[ E ] 扣紧绑带"
 		if path=="D3-02/trolley" and c.public.five_day.world.clinic.get("crate_loaded",false): return "[ 按住 E ] 推车"
@@ -964,7 +970,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		# these actions. A separate seven-second toast outlives the question
 		# and can contradict the next instruction after the call.
 		var opening_receipt=event in ["D1-01","D1-02","D1-03"] and Rules.RESULTS.has(event+"/"+task)
-		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D4-01"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken"]:
+		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D4-01"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken","D4-02/food","D4-02/water","D4-02/pickup","D4-02/order"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line

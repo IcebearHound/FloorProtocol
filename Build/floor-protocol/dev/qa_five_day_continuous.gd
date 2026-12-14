@@ -946,6 +946,16 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var sample_hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 			print("FITTING_SURFACE_SAMPLE at=",sample-c.ORIGIN," hit=",str(sample_hit.get("collider").get_path()) if sample_hit.has("collider") else ""," hit_at=",sample_hit.get("position",c.ORIGIN)-c.ORIGIN)
 	if not check(index>=0 and index<4,"aim exposes task: "+event+"/"+task_id+" at "+aimed): return false
+	if event=="D4-02" and task_id in ["food","water","pickup"]:
+		await step(16)
+		var gear=c.five_day.preparation
+		if task_id=="food":
+			if not check(is_instance_valid(gear.sack) and gear.sack.is_visible_in_tree() and gear.sack.wrist>=0,"bread travels with the baker's hand"): return false
+			var bill=c.State.FiveDay.Run.quote(c.public,"food",game.players.size(),int(c.social.money()))
+			if not check(c.five_day.hint(aimed).contains(bill.price),"the E prompt quotes the real split before taking the sack"): return false
+		if task_id=="pickup":
+			if not check(gear.stock.is_visible_in_tree() and gear.stock.ticket.text==str(c.public.five_day.local_order.number).trim_prefix("LOCAL-"),"the open case bears this household's pickup number"): return false
+		await capture_endpoint("counter-"+task_id)
 	if event=="D3-06" and task_id=="face" and OS.get_environment("FLOOR_PROTOCOL_WINDOW_E")!="1":
 		if not check(p.effective_flashlight() and not c.public.five_day.world.night.face_started,"first glance alone cannot reveal the window"): return false
 		for i in 55:
@@ -984,6 +994,10 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for i in rows.size():
 			if str(rows[i].id).contains(event+"/"+task_id): choice=i; break
 		if not check(choice>=0,"actual character offers choice: "+event+"/"+task_id): return false
+		if event=="D4-02" and task_id=="water":
+			var quote=c.State.FiveDay.Run.quote(c.public,task_id,game.players.size(),int(c.social.money()))
+			if not check(rows[choice].text.contains(quote.items) and rows[choice].text.contains(quote.price),"counter quotes shortage and credit before Enter"): return false
+			await step(25); await capture_endpoint("counter-quote")
 		for i in rows.size():
 			if c.actions.textbox.choices.selected==choice: break
 			key(KEY_DOWN); key(KEY_DOWN,false)
@@ -1327,7 +1341,8 @@ func phone(task_id: String) -> bool:
 		for button in c.panel_body.find_children("*","Button",true,false):
 			if button.name=="PhoneBack": button.pressed.emit(); break
 		await step(3)
-	var via_home=page=="records" and OS.get_environment("FLOOR_PROTOCOL_CALL_RECORDS")!="1"
+	var quick=event=="D4-02" and task_id=="order" and OS.get_environment("FLOOR_PROTOCOL_ORDER_SHOP")!="1"
+	var via_home=quick or (page=="records" and OS.get_environment("FLOOR_PROTOCOL_CALL_RECORDS")!="1")
 	var app_button: Button
 	for button in c.panel_body.find_children("*","Button",true,false):
 		if button.text==title: app_button=button; break
@@ -1384,7 +1399,15 @@ func phone(task_id: String) -> bool:
 			await capture_endpoint("receiver-"+event+"-"+task_id)
 		elif not check(c.handbook.page=="call" and c.handbook.phone.device.raised,"a live conversation stays on the physical phone"): return false
 	elif page=="shop":
+		var cash=c.social.money()
+		if quick and not check(task_button.name=="ReserveToday" and c.handbook.page=="home","patrol contact turns into a reservation on home"): return false
 		if not await opening_click(task_button,event+"/"+task_id,find_task): return false
+		if quick:
+			if not await wait_story_fact(event,task_id): return false
+			await step(35)
+			if not check(c.social.money()==cash and c.public.five_day.local_order.status=="reserved","reservation spends nothing and grants no pickup"): return false
+			await capture_endpoint("supply-stops")
+			if not await pin_supply_stop(): return false
 	else:
 		task_button.pressed.emit(); await step(3)
 	if event=="D1-04" and task_id in ["incoming","callback"]:
@@ -2005,6 +2028,25 @@ func fourth_day_visit_route():
 	if not await physical("slit"): return
 	check(c.public.five_day.event=="D4-02","actual group callback, stored optical replay, rejection and physical departure unlock procurement")
 	if wants_after("D4-02"): await fourth_day_procurement_route()
+func pin_supply_stop() -> bool:
+	var f=c.public.five_day
+	var first=""
+	for stop in ["food","water","pickup"]:
+		var button=c.panel_body.find_child("Supply_"+stop,true,false)
+		if not check(is_instance_valid(button)!=f.done.has(stop),"home shows only outstanding stop: "+stop): return false
+		if first.is_empty() and not f.done.has(stop): first=stop
+	var target=func(): return c.panel_body.find_child("Supply_"+first,true,false)
+	var station=c.five_day.physical_key(c.State.FiveDay.find_task(c.public,first).station)
+	if not await opening_click(target.call(),"pin "+first,target): return false
+	await step(15)
+	if not check(c.handbook.page=="map" and c.handbook.tracked_place==station and c.task_focus.current(c).id==first and not f.done.has(first),"stop pin routes to a real counter without shopping"): return false
+	var distance=c.panel_body.find_child("MapRouteDistance",true,false)
+	var note=c.panel_body.find_child("MapRouteStatus",true,false)
+	var route=c.handbook.navigation_route()
+	if route.get("staged",false) and route.status=="ready" and not check(distance.text.begins_with("直线") and note.text.contains("%d m"%roundi(route.distance)),"distance to the first door does not label the whole trip"): return false
+	await capture_endpoint("supply-map")
+	return true
+
 func fourth_day_procurement_route():
 	if c.public.five_day.done.has("lure") and c.public.five_day.world.preparation.get("escape_practiced",false):
 		await fourth_day_storage_and_sleep(); return
@@ -2013,18 +2055,19 @@ func fourth_day_procurement_route():
 	if not check(gate.get("daylight_route",false) and float(gate.door_angle)<.01 and float(c.compound_gates.state(c.five_day.camp.KEY).opening)<.01,"daytime patrol opens separate pedestrian leaf while main folding gate remains closed"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")=="passage":
 		await daylight_passage(); return
-	for task in ["food","water"]:
-		if c.public.five_day.done.has(task): continue
-		if not await physical(task): return
-		if task=="food" and not await Survival.diner_fill(self): return
-	# The street walk and reservation precede equipment collection. Use an
-	# existing bottle here while retaining the original two-per-person stock.
-	if not await Survival.bottle(self,"original bottle before community equipment collection",45,false): return
 	if not c.public.five_day.done.has("order"):
-		if not await walk("home entry before community reservation",point("home_door")): return
-		if not await walk_line("inside House Wi-Fi range for community reservation",point("home_door")+Vector3(0,0,-.9)): return
-		if not check(c.phone_power.online(),"actual home Wi-Fi permits community reservation without mobile data"): return
+		# Reserve on the caller's handset before setting out. A checkpoint
+		# already on the street may need the original Wi-Fi fallback.
+		if not c.phone_power.online():
+			if not await walk("home entry before community reservation",point("home_door")): return
+			if not await walk_line("inside House Wi-Fi range for community reservation",point("home_door")+Vector3(0,0,-.9)): return
+		if not check(c.phone_power.online(),"actual network permits community reservation"): return
 		if not await phone("order"): return
+	if not c.public.five_day.done.has("food"):
+		if not await physical("food"): return
+		if not await Survival.diner_fill(self): return
+	if not await Survival.bottle(self,"original bottle before community equipment collection",45,false): return
+	if not c.public.five_day.done.has("water") and not await physical("water"): return
 	if not c.public.five_day.done.has("pickup") and not await physical("pickup"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")=="pickup":
 		check(c.public.five_day.world.preparation.stock_received,"actual community procurement and same-day pickup completed"); return
@@ -3926,6 +3969,12 @@ func drink_water(threshold: float=65) -> bool:
 	if not check(is_instance_valid(water_button),"actual stored drinking water appears in backpack"): return false
 	water_button.pressed.emit(); await step(3)
 	var use_button=c.handbook.phone.inventory_use
+	if is_instance_valid(use_button) and use_button.disabled:
+		if not check(not c.handbook.phone.context_use.visible and float(c.model.data.total_time)<float(c.nutrition_cooldowns.get(1,0)),"bag exposes no premature use shortcut while filling"): return false
+		await capture_endpoint("finishing-fill")
+		for frame in 150:
+			if not use_button.disabled: break
+			await step()
 	if not check(is_instance_valid(use_button) and use_button.visible and not use_button.disabled,"water selection exposes actual Use button"): return false
 	use_button.pressed.emit(); await step(125)
 	print("CONTINUOUS_DRINK before=",before," after=",c.model.data.nutrition["1"].hydration," stock_before=",stock," stock_after=",c.model.data.supplies.get("water",0)," notice=",c.notice.text," personal=",p.inventory.counts)

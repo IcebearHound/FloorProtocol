@@ -21,6 +21,49 @@ func check(ok: bool,detail: String):
 func model_for(event: String):
 	var model=State.new(); model.begin(261025); Rules.enter(model,event); model.data.five_day.world={}; return model
 func task(id: String,station: String) -> Dictionary: return {"id":id,"station":station,"required":true}
+func check_provisions():
+	var model=model_for("D4-02")
+	var data=model.data
+	var f=data.five_day
+	var bread={"id":1,"station":"restaurant","online":[1,2]}
+	var shop={"id":1,"station":"shop","online":[1,2]}
+	data.funds=5
+	data.supplies.water=2; data.supplies.battery=1; data.supplies.bread=1
+	f.world.reserve={"goods":{"water":2,"bread":1,"parts":1}}
+	Rules.Run.refresh(data,2)
+	check(f.done.is_empty(),"stock never authorizes the street before patrol calls back")
+	check(Rules.act(model,"D4-02","route",{"id":1,"station":"phone","online":[1,2]}).ok,"patrol authorizes the last run")
+	check(f.done.has("water") and not f.done.has("food") and not f.has("purchases") and data.funds==5 and data.supplies.battery==1,"stored water removes the shop, not a receipt or free grant")
+	check(not Rules.act(model,"D4-02","water",shop).ok and not f.has("counter_sale"),"no stale purchase against a satisfied list")
+	var before=data.duplicate(true)
+	var price=Rules.Run.quote(data,"food",2,5)
+	check(data==before and price.goods=={"bread":2} and price.paid==5 and price.credit==1,"read-only preview deducts loose and stored bread before splitting payment")
+	check(Rules.act(model,"D4-02","food",bread).ok and data.funds==0 and f.shopping_credit==1 and f.purchases.bread.quantity==2 and f.counter_sale.text.contains(price.price),"sale agrees with quote and exact credit")
+	check(not Rules.act(model,"D4-02","food",bread).ok and f.counter_sale.serial==1,"duplicate purchase cannot take a second credit")
+	Rules.Run.refresh(data,3)
+	check(not f.done.has("food") and not f.done.has("water"),"a third survivor reopens both real shortages")
+	Rules.Run.refresh(data,2)
+	check(f.done.has("food") and f.done.has("water") and f.counter_sale.serial==1,"smaller team clears stops without issuing an invoice")
+	data.supplies.water-=1
+	Rules.Run.refresh(data,2)
+	check(Rules.act(model,"D4-02","water",shop).ok and f.purchases.water.quantity==1 and data.supplies.battery==1 and f.shopping_credit==3,"pay for one bottle only; batteries belong to the equipment bag")
+	f.done.pickup=true
+	Rules.Run.issue_cells(data)
+	check(data.supplies.battery==4,"first equipment pickup tops up to four cells")
+	data.supplies.battery-=1
+	Rules.Run.issue_cells(data)
+	check(data.supplies.battery==3,"a second handoff for cameras never refills used cells")
+	data.supplies.parts=3
+	Rules.Run.refresh(data,2)
+	var refill=Rules.Run.quote(data,"water",2,0)
+	check(not f.done.has("water") and refill.goods=={"parts":2} and refill.credit==4,"later loss of repair stock reopens a parts-only buy")
+	check(Rules.act(model,"D4-02","water",shop).ok and data.supplies.water==2 and data.supplies.parts==5 and f.shopping_credit==7 and f.purchases.water.quantity==1,"only replacement parts billed; previous bottle receipt is retained")
+	var legacy=model_for("D4-02").data
+	legacy.five_day.purchases={"water":{"quantity":0,"paid":0,"credit":0}}
+	legacy.supplies.battery=2
+	Rules.Run.issue_cells(legacy)
+	check(legacy.supplies.battery==2,"older zero-bottle shop visit already granted its free batteries")
+
 func check_springs():
 	var sample=model_for("D3-05")
 	var f=sample.data.five_day
@@ -52,6 +95,7 @@ func run():
 	if not OS.get_environment("FLOOR_WORKFLOW_QA").is_empty(): output=OS.get_environment("FLOOR_WORKFLOW_QA")
 	DirAccess.make_dir_recursive_absolute(output)
 	check_springs()
+	check_provisions()
 	var model=model_for("D3-05"); var view=model.public_view(); view.five_day.done.materials=true
 	var tasks=Rules.tasks(view); var positions={"front_frame":Vector3(20,0,0),"back_door":Vector3(1,0,0),"garage_shutter":Vector3(8,0,0),"garage_inner":Vector3(6,0,0)}
 	check(Focus.choose(view,tasks,positions,Vector3.ZERO,1,"").station=="back_door","work chooses nearby back door instead of authored first front door")

@@ -1609,7 +1609,7 @@
         {
           "id": "food",
           "station": "restaurant",
-          "title": "按人数购入整夜可即食常温食品",
+          "title": "买好今晚的面包",
           "needs": [
             "route"
           ],
@@ -1619,7 +1619,7 @@
         {
           "id": "water",
           "station": "shop",
-          "title": "补足饮水与备用电池",
+          "title": "去便利店补足饮水",
           "needs": [
             "route"
           ],
@@ -1639,7 +1639,7 @@
         {
           "id": "pickup",
           "station": "parcel_desk",
-          "title": "核对当日现货单并领取设备",
+          "title": "去驿站取设备包",
           "needs": [
             "order"
           ],

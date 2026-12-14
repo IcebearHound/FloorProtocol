@@ -95,8 +95,11 @@ func signature() -> int:
 			f.event,f.world.has("broadcast"),f.items.get("blueprint",false),footage,c.phone_power.level()>0])
 	var laundry=c.State.Jobs.state(c.public,"laundry")
 	var washing=ceili(maxf(0,float(laundry.get("ready_at",0))-float(c.public.get("total_time",0)))) if c.handbook.page=="tasks" and laundry.get("completed",[]).size()==2 else 0
+	var street=[]
+	if c.handbook.page=="home" and c.five_day.enabled() and c.public.five_day.event=="D4-02":
+		street=[c.public.five_day.done,c.public.supplies,c.public.five_day.world.get("reserve",{}).get("goods",{}),c.game.players.size()]
 	var pets_clock=0
-	return hash([online(),device_online(c.handbook.page),c.services.revision,c.game.roster,washing,pets_clock,c.public.get("revision",0),c.campaign_inventory.contents(),c.game.state.get("dialogue_log",[]),c.game.state.get("monitor_log",[]),c.game.state.get("orders",[]),c.game.state.get("facility_done",{})])
+	return hash([online(),device_online(c.handbook.page),c.services.revision,c.game.roster,street,washing,pets_clock,c.public.get("revision",0),c.campaign_inventory.contents(),c.game.state.get("dialogue_log",[]),c.game.state.get("monitor_log",[]),c.game.state.get("orders",[]),c.game.state.get("facility_done",{})])
 func setup(chapter,handbook):
 	c=chapter; apps.c=c; apps.phone=self; news.phone=self; settings.setup(self); network.phone=self; juxin.phone=self; lock.phone=self
 	for app in APPS: app_icons[app[0]]=apps.Glass.glyph(app[0],true)
@@ -478,7 +481,8 @@ func home():
 		c.panel_body.add_child(button("打开实体背包",open.bind("inventory"))); return
 	if c.five_day.enabled():
 		c.five_day.phone_intro.shortcut(self,c.panel_body)
-		c.five_day.phone.contact(self)
+		if not c.five_day.phone.contact(self) and c.public.five_day.event=="D4-02":
+			preload("res://scripts/campaign/supply_pass.gd").mount(self)
 	var count=c.services.notifications.unread()
 	var icon_surface=StyleBoxEmpty.new(); icon_surface.set_content_margin_all(7)
 	icon_surface.content_margin_left=2; icon_surface.content_margin_right=2
@@ -687,7 +691,14 @@ func refresh_inventory_detail():
 	inventory_detail.text=inv.receipt_title(selected_item)+"  ×"+str(held[selected_item]) if available else "选择物品"
 	if available and selected_item=="powerbank": inventory_detail.text="充电宝  ×"+str(held[selected_item])
 	inventory_use.visible=available and inv.has_inventory_use(selected_item)
-	context_use.visible=inventory_use.visible
+	# Opening the bag can cancel the prop early, but not the host's
+	# short handling interval after filling a bottle or eating.
+	var waiting=0.
+	if c.active and inventory_use.visible and selected_item not in ["phone","blueprint","flashlight","powerbank"]:
+		var end=c.nutrition_cooldowns.get(c.game.multiplayer.get_unique_id(),0.)
+		waiting=maxf(0.,float(end)-float(c.public.total_time))
+	inventory_use.disabled=waiting>0
+	context_use.visible=inventory_use.visible and not inventory_use.disabled
 	var player=c.game.local_player
 	var equipped: String=player.inventory.equipped if is_instance_valid(player) else ""
 	var use_id: StringName=&"use"
@@ -717,6 +728,7 @@ func refresh_inventory_detail():
 			use_label="收起充电宝" if equipped=="powerbank" else "拿到手中 · E 连接充电"
 	if inspect and available and Catalog.Food.DEFINITIONS.has(selected_item):
 		use_id=&"soup" if selected_item=="food" else &"drink" if selected_item=="water" else &"eat"
+	if waiting>0: use_label="稍候  %.1f s"%maxf(.1,waiting)
 	Action.bind(inventory_use,use_id,use_label)
 	inventory_equip.visible=available and not inv.use_places_in_hand(selected_item)
 	Action.bind(inventory_equip,&"equip")

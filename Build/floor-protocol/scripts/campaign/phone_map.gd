@@ -33,7 +33,12 @@ func route_readback() -> Dictionary:
 	var title=str(live_route.get("title","选择任务或点击地图标点"))
 	var distance="%s m"%roundi(live_route.distance) if status=="ready" else ""
 	var notes: PackedStringArray=[]
-	if live_route.get("staged",false): notes.append("先到接近点")
+	if live_route.get("staged",false) and status=="ready":
+		# The drawn line may stop at a closed door or lift. Its length
+		# is the next leg, never the distance to the named destination.
+		notes.append("先到接近点  ·  "+distance)
+		var here=chapter.game.local_player.global_position
+		distance="直线 %d m"%roundi(here.distance_to(live_route.final_goal))
 	if status=="waiting": notes.append("正在准备路线")
 	elif status=="unreachable": notes.append("无可行步行路线")
 	var goal: Vector3=live_route.get("final_goal",live_route.get("goal",Vector3.INF))
@@ -242,7 +247,10 @@ func _draw():
 	if goal.is_finite():
 		var ink=Color("#8f4b32")
 		if close_marks: draw_arc(goal_point,15,0,TAU,24,ink,3,true)
-		else: draw_circle(goal_point,4,ink)
+		else:
+			draw_circle(goal_point,12,Color("fff8e9"),true,-1,true)
+			draw_circle(goal_point,10,ink,true,-1,true)
+			draw_circle(goal_point,5,Color("ffd09b"),true,-1,true)
 		if not close_marks: map_label(font,goal_point,"目标"+(" · 地下" if goal.y<-.5 else " · 地面") if (goal.y<-.5)!=lower else "目标",ink)
 	for pet in chapter.public.get("companions",{}).values():
 		var at=Vector3(pet.position[0],pet.position[1],pet.position[2])
