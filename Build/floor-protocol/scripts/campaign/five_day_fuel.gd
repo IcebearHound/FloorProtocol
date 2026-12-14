@@ -288,7 +288,7 @@ const COUNTER_DISPLAY_INSET=Vector3(0,0,-1.90)
 const COUNTER_DISPLAY_ATLAS="res://huaiyin_v6/assets/gas/Sweets_others.jpg"
 
 static func _counter_display(map: Node3D) -> MeshInstance3D:
-	if map==null or map.get_meta("layout_revision","")!="huaiyin-v6": return null
+	if map==null or map.get_meta("layout_revision","") not in ["huaiyin-v6",preload("res://scripts/campaign/compact_v8_layout.gd").REVISION]: return null
 	var display=map.get_node_or_null(COUNTER_DISPLAY_PATH) as MeshInstance3D
 	if display==null or display.get_meta("source_node","")!="Gadgets_01" or not display.mesh is ArrayMesh: return null
 	if display.mesh.get_surface_count()!=1 or display.mesh.surface_get_array_len(0)!=24: return null

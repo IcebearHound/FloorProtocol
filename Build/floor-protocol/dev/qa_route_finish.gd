@@ -15,6 +15,34 @@ func follows(frame: Node3D,part: Node3D):
 	check(part.global_position.distance_to(before+frame.get_parent().global_basis*Vector3(2.,0,0))<.002,str(part.name)+" follows host")
 	frame.transform=home_pose
 
+func check_hatch(map: Node3D):
+	var host=map.get_node("CashWindow")
+	var glass=map.get_node("Buildings/B02/Glass_003")
+	var original=host.global_transform.affine_inverse()*glass.global_transform*glass.get_aabb()
+	var upper=host.get_node("TransomFrame")
+	var fitted_top=upper.transform*upper.get_aabb()
+	check(not glass.visible and absf(fitted_top.end.y-original.end.y)<.01 and absf(fitted_top.get_center().x-original.get_center().x)<.01,"service sash fits the original facade")
+	var opening=AABB(Vector3(-.43,.15,-.1),Vector3(.86,.52,.2))
+	for key in ["TillPane","RaisedPane","RadioPane","TransomPane"]:
+		var pane=host.get_node(key)
+		check(pane.mesh==glass.mesh and not opening.intersects(pane.transform*pane.get_aabb()),key+" leaves the hand-off clear")
+	var attendant=AABB(Vector3(-.245,.14,-1.12),Vector3(.49,.58,.46))
+	for key in ["Management_009","Candy_002","Candy_005"]:
+		var prop=map.get_node("Buildings/B02/"+key)
+		var box=host.global_transform.affine_inverse()*prop.global_transform*prop.get_aabb()
+		check(not box.intersects(attendant),key+" clear of the D2-03 attendant")
+
+func check_ward():
+	var ward=c.safe07.fittings.ward
+	for i in c.safe07.BED_POINTS.size():
+		var key=c.safe07.BED_KEYS[i]
+		var target=c.targets[key]
+		var body=target.get_node(target.get_meta("interaction_peers")[0])
+		var bed=ward.get_node("WardBed%02d"%(i+1))
+		var point=bed.to_local(c.map.to_global(c.safe07.BED_POINTS[i]))
+		check(bed.is_visible_in_tree() and not body.get_parent().get_node("bed/Cama").visible and body.get_meta("campaign_target")==key,key+" keeps its original aim surface")
+		check(absf(point.x)<.01 and absf(point.z)<.1 and bed.find_children("*","CollisionObject3D",true,false).is_empty(),key+" centred on sleep point without extra collision")
+
 func run():
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if output.is_empty() or OS.get_environment("APPDATA")!=output+"/profile" or OS.get_environment("LOCALAPPDATA")!=output+"/local" or not "--development" in OS.get_cmdline_user_args():
@@ -46,6 +74,7 @@ func run():
 	cam.cull_mask=1048575 & ~6
 	p.camera.hide()
 	fitted(c.map,["TriageBench","CashWindow","BreakfastService","WashHouse","TillFittings","BakeHouse","Dispatch","WaterPoint","WatchRoom","PumpHead","NetworkShelves","DrainCollar","CabinTrim","BusTrim"])
+	check_hatch(c.map)
 	check(Finish.steps(c.map,c.home_lighting.LAYER).is_empty(),"no duplicate interiors")
 	var event=c.public.five_day.event
 	c.public.five_day.event="D1-05"
@@ -121,6 +150,7 @@ func run():
 	c.model.data.stage="intake"; c.public=c.model.public_view(); c.update_stage(true)
 	await frames(4); c.ui.hide(); game.hud.hide();p.avatar.hide()
 	fitted(c.map,["EastDorm","WestDorm","IntakeJoinery"])
+	check_ward()
 	for row in [
 		["beds",Vector3(-6.65,1.6,-3.2),Vector3(-7.75,1,-5.4)],
 		["ward",Vector3(7.22,1.6,-4.12),Vector3(7.13,1.21,-7.4)],

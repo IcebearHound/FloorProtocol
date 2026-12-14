@@ -12,6 +12,9 @@ func _ready():
 	status.text="正在读取 v8 街区 · 原生地图迁移预览"
 	await get_tree().process_frame
 	map=load("res://scenes/neighborhood/huaiyin_v8.scn").instantiate(); add_child(map)
+	# The standalone preview doesn't run the campaign's counter preparation.
+	preload("res://scripts/campaign/five_day_fuel.gd")._stage_counter_display(map)
+	preload("res://scripts/campaign/neighborhood_preparation.gd").restore_fuel_monitor_glass(map)
 	for job in preload("res://scripts/campaign/street_fittings.gd").steps(map): job.call()
 	var environment=WorldEnvironment.new(); add_child(environment); environment.environment=Environment.new(); environment.environment.background_mode=Environment.BG_COLOR; environment.environment.background_color=Color("7990a0"); environment.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; environment.environment.ambient_light_color=Color("cfdae0"); environment.environment.ambient_light_energy=.75
 	var sun=DirectionalLight3D.new(); add_child(sun); sun.rotation_degrees=Vector3(-48,-24,0); sun.light_energy=.85

@@ -23,42 +23,9 @@ var queue_lights=[]
 var queue_labels=[]
 var progress=[]
 
-# One draped quilt and a piped pillow shared by all eight beds. The old
-# baked pads were offset .6 m towards the next bed, and four were missing.
-func linen(pillow: bool) -> ArrayMesh:
-	var cloth=SurfaceTool.new(); cloth.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var material=StandardMaterial3D.new()
-	material.vertex_color_use_as_albedo=true; material.vertex_color_is_srgb=true
-	material.roughness=.98; material.cull_mode=BaseMaterial3D.CULL_DISABLED
-	cloth.set_material(material)
-	var nx=26 if pillow else 46
-	var nz=15 if pillow else 55
-	for j in nz+1:
-		var v=float(j)/nz
-		for i in nx+1:
-			var u=(i*2./nx)-1.
-			var x=u*.621
-			var z=lerpf(-.493,1.039,v)
-			var fall=maxf(smoothstep(.885,1,absf(u)),smoothstep(.93,1.,v))
-			var seam=pow(absf(cos(u*PI*4)),34)
-			var height=.667+.014*cos(13.*u+v*8.)+.009*sin(42.*u-4.*v)-.018*seam
-			height+=.027*cos(v*PI*8.)*exp(-v*8.)-.223*fall
-			var dye=Color("44645e" if j<3 else "839084")
-			if j in [39,40,41,44]: dye=Color("d6ccb1")
-			if j in [42,43]: dye=Color("945c46")
-			if pillow:
-				x=.41*u*(1.-.105*pow(absf(2*v-1),3))
-				z=-.739+(v-.5)*.438*(1.-.113*pow(absf(u),6))
-				height=.612+.145*pow(maxf(0,(1.-u*u)*sin(PI*v)),.56)
-				height+=.008*cos(u*34.+3.*v)
-				dye=Color("d9d3b9" if absf(u)<.96 and j>0 and j<nz else "a09b89")
-			cloth.set_color(dye)
-			cloth.add_vertex(Vector3(x,height,z))
-			if i>0 and j>0:
-				var end=j*(nx+1)+i
-				for index in [end-nx-2,end-nx-1,end,end-nx-2,end,end-1]: cloth.add_index(index)
-	cloth.generate_normals()
-	return cloth.commit()
+# The clinic stock has its own mattress, side rails and castors. The baked
+# bodies and their aisle targets stay in the map for aim and sleep consent.
+const BED=preload("res://assets/five-day/bed.scn")
 
 func build(f,c):
 	var map=c.map
@@ -70,6 +37,8 @@ func build(f,c):
 		if old: old.hide()
 	for node in map.get_children():
 		if node is OmniLight3D: bulbs.append(node)
+		if node.get_meta("asset_key","")=="haunted/bed":
+			node.get_node("bed/Cama").hide()
 		if node is MeshInstance3D and node.mesh is BoxMesh:
 			var box=node.transform*node.get_aabb()
 			if box.size.y>=3 and minf(box.size.x,box.size.z)<.25:
@@ -86,19 +55,31 @@ func build(f,c):
 		f.slab(node,Vector3.ZERO,Vector3(1.87,.325,.06),DARK)
 		f.slab(node,Vector3(0,.136,.034),Vector3(1.84,.022,.01),MINT,true)
 		f.ink(node,Vector3(0,-.012,.036),["西 寝 室","公 共 餐 厅","东 寝 室"][i],.148)
-	var linens=[linen(false),linen(true)]
 	for i in c.safe07.BED_POINTS.size():
 		var at=c.safe07.BED_POINTS[i]
-		var bed=f.group(self,Vector3(at.x,0,at.z))
-		f.slab(bed,Vector3(0,.53,0),Vector3(1.134,.18,2.01),"b8b4a3")
-		for mesh in linens:
-			var cover=MeshInstance3D.new(); cover.mesh=mesh; bed.add_child(cover)
-		var pin=f.group(self,Vector3(at.x+.659,.609,at.z+.22),PI*.5)
-		pin.rotation.x=-.38
-		f.slab(pin,Vector3.ZERO,Vector3(.39,.186,.026),DARK)
-		f.ink(pin,Vector3(0,0,.016),"%02d   床"%(i+1),.088)
-		var strip=f.slab(pin,Vector3(0,.098,0),Vector3(.37,.014,.034),AMBER,true)
+		var bed=BED.instantiate()
+		bed.name="WardBed%02d"%(i+1)
+		add_child(bed)
+		# Keep the head end clear of the wall and the pillow below the sleep pose.
+		bed.position=Vector3(at.x,0,at.z+.05)
+		bed.scale=Vector3(.82,.81,.64)
+		# Clip the number to the solid part of the rail facing the aisle.
+		var pin=f.group(self,bed.position+Vector3(.587,.518,.341),PI*.5)
+		pin.rotation.x=-.11
+		f.slab(pin,Vector3.ZERO,Vector3(.318,.139,.024),DARK)
+		f.ink(pin,Vector3(0,0,.014),"%02d   床"%(i+1),.076)
+		var strip=f.slab(pin,Vector3(0,.079,0),Vector3(.306,.019,.028),AMBER,true)
 		strip.hide(); bedside.append(strip)
+		# Only the back row has a wall batten. Its spill goes out at lights-out,
+		# independently of the amber indicator for the player's assigned bed.
+		if at.z< -6:
+			var fixture=Vector3(at.x,1.997,-7.706)
+			lamps_on.append(f.slab(self,fixture,Vector3(.726,.024,.168),"fff2d8",true))
+			var light=SpotLight3D.new(); add_child(light)
+			light.position=fixture+Vector3(0,-.035,.044)
+			light.rotation.x=-1.90; light.spot_angle=52; light.spot_range=2.32
+			light.light_color=Color("ffdfb9"); light.light_specular=.28
+			morning_lamps.append(light)
 	vacant=f.group(self,Vector3.ZERO)
 	serving=f.group(self,Vector3.ZERO)
 	var stack=map.get_node_or_null("office_paper_stack")

@@ -88,12 +88,6 @@ func ward(east: bool):
 		# Twin reading shades with a protected strip below the enamel lip.
 		for y in [0.,.046]:
 			box(Vector3(0,.713+y,.077),Vector3(.853,.051,.292 if y else .232),tint if y else IVORY)
-		box(Vector3(0,.68,.099),Vector3(.726,.022,.168),PAPER)
-		for z in [-6.9,-4.7]:
-			locate(Vector3(x,0,z))
-			soft(Vector3(0,.15,.487),Vector3(.854,.193,.79),.044,tint)
-			box(Vector3(0,.15,.884),Vector3(.206,.084,.016),IVORY)
-			rod(Vector3(-.126,.165,.902),Vector3(.126,.165,.902),.016,STEEL)
 	# Privacy tracks run down the side of the bunks. Gather the curtains at
 	# the back, never across a bed reach volume or through the entry door.
 	for x in ([4.39,7.296,10.44] if east else [-10.44,-6.704,-4.394]):

@@ -26,7 +26,9 @@ static func build(map: Node3D,zone: String,key: String):
 		offset=(map.global_transform.affine_inverse()*counter.global_transform*counter.get_aabb()).get_center()-Vector3(-38.8,.48,68.51)
 	match zone:
 		"B01": b.clinic()
-		"B02": b.service_window()
+		"B02":
+			preload("res://scripts/campaign/fuel_service_window.gd").install(map,offset)
+			return
 		"B03": b.breakfast()
 		"B04": b.laundry(map)
 		"B05": b.checkout()
@@ -72,25 +74,6 @@ func clinic():
 	flask(Vector3(-.884,.018,-.532),JADE,1.34,true)
 	flask(Vector3(-.696,.018,-.467),IVORY,1.08)
 	flask(Vector3(-.536,.018,-.535),CLAY,.86)
-
-func service_window():
-	# Floating pane becomes a working payment hatch. Leave the radio bay
-	# and the view to the power pack on the right clear.
-	locate(Vector3(-110.9,1.263,15.767))
-	soft(Vector3(0,-.04,.166),Vector3(1.92,.081,.43),.029,ENAMEL,METAL)
-	soft(Vector3(0,.004,.17),Vector3(1.86,.016,.398),.023,STEEL,METAL)
-	tray(Vector3(-.12,.012,.16),.49,.292,NAVY)
-	box(Vector3(-.12,.032,.16),Vector3(.421,.005,.23),STEEL,METAL)
-	for side in [-1,1]:
-		var x=side*.768
-		tube([Vector3(x,-.39,-.12),Vector3(x,-.39,.035),Vector3(x,-.087,.312),Vector3(x,-.076,.312)],.023,STEEL)
-		box(Vector3(x,-.23,-.046),Vector3(.084,.394,.11),ENAMEL)
-		rod(Vector3(x,-.333,.006),Vector3(x,-.333,.024),.017,STEEL)
-	box(Vector3(-.59,.552,-.113),Vector3(.044,1.16,.117),STEEL,METAL)
-	box(Vector3(-.59,.551,-.037),Vector3(.235,.304,.086),ENAMEL)
-	for i in 7: box(Vector3(-.59,.59+i*.014,.008),Vector3(.157,.007,.009),INK)
-	rod(Vector3(-.59,.474,.006),Vector3(-.59,.474,.02),.027,STEEL)
-	clipboard(Vector3(.5,.013,.142),-.039)
 
 func breakfast():
 	for i in 2:
