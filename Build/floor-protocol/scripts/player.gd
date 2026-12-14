@@ -595,6 +595,9 @@ func _physics_process(delta):
 				story.five_day.laundry.stride.footfall(self,float(story.public.total_time),sample)
 	else: foot_clock=.2
 	var target_height=1.04 if crouching else 1.64
+	if is_instance_valid(game.campaign) and game.campaign.active:
+		var gate=game.campaign.five_day.camp
+		if gate.operating(peer_id)=="survivor": target_height=lerpf(1.218,1.64,gate.rise)
 	var shake = sin(bob)*.022*minf(horizontal/3,1) if game.head_bob else 0.0
 	var camera_position=camera.position; camera_position.y=lerpf(camera_position.y,target_height+shake,minf(delta*12,1))
 	if camera.position!=camera_position: camera.position=camera_position

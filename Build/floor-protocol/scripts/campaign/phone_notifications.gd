@@ -51,6 +51,9 @@ func clear_toast():
 func reading_scene() -> bool:
 	var c=services.c
 	if not c.actions.talking.is_empty(): return true
+	# Let the two matching voices play in the street. Leave unrelated
+	# messages in the regular queue until the caption or its skip ends.
+	if c.dialogue_audio.current.get("source_key","") in ["camp_survivor","camp_pursuer_1"]: return true
 	if is_instance_valid(c.game.get("reception")) and c.game.reception.talking: return true
 	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.page in ["call","records","monitor","spiderbot"])
 

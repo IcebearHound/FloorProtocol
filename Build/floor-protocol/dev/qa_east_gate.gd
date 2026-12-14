@@ -10,6 +10,16 @@ var skipped=false
 var watching=false
 var errors={}
 var snapped={}
+var grip=0.
+var body_reach=0.
+var wrist=0.
+var soles=0.
+var max_hip=0.
+var twin_seen=false
+var warning_clip=""
+var echo_played=false
+var quiet_reply=true
+var helper_error=INF
 
 func snap(tag: String):
 	if snapped.has(tag): return
@@ -23,6 +33,18 @@ func watch_gate():
 	if not is_instance_valid(g.fittings): return
 	for key in ["warning","rollers","motor","click","impact"]:
 		if g.fittings.get(key).playing: sounds[key]=true
+	var audio=c.dialogue_audio
+	var voice=audio.current_voice
+	var source=audio.current.get("source_key","")
+	if source=="camp_pursuer_1" and is_instance_valid(c.services.notifications.toast): quiet_reply=false
+	if is_instance_valid(voice) and voice.player.playing:
+		if source=="camp_survivor" and voice.in_point==0.: warning_clip=voice.player.stream.resource_path
+		if source=="camp_pursuer_1" and not echo_played:
+			var clip=voice.player.stream.resource_path
+			var offset=voice.player.get_playback_position()
+			print("GATE_ECHO ",source," in=",voice.in_point," at=",offset," clip=",clip," text=",audio.current.text)
+			echo_played=clip==warning_clip and not clip.is_empty() and offset>3.5 and voice.positional and audio.current.text==g.Lines.GATE_REPLY and c.actions.textbox.is_visible_in_tree()
+			if echo_played: snap("reply")
 	if f.event!="D3-04": return
 	if f.done.has("arrive"): snap("approach")
 	for key in f.world.actors:
@@ -38,9 +60,29 @@ func watch_gate():
 	var job=h.sampled
 	if job.is_empty() or job!=g.operating(p.peer_id) or h.frame<Engine.get_process_frames()-1: return
 	var progress=f.holds[job].progress
+	if job=="survivor":
+		if progress<.39 or not is_instance_valid(g.relief): return
+		body_reach=maxf(body_reach,h.body_error)
+		grip=maxf(grip,h.error); wrist=maxf(wrist,g.relief.contact_error)
+		soles=maxf(soles,g.relief.foot_error)
+		max_hip=maxf(max_hip,g.relief.hip_height)
+		var tag="on-feet" if progress>1.39 else "rise" if progress>.91 else "clasp"
+		if not snapped.has(tag):
+			print("RESCUE ",tag," elapsed=",progress," eye=",p.camera.position.y," hip=",g.relief.hip_height," player=",p.global_position-c.ORIGIN," reach=",h.body_error," hand=",h.error," wrist=",g.relief.contact_error)
+			snap(tag)
+		return
+	if job=="lock" and progress>.9 and is_instance_valid(g.double_grip):
+		var twin=g.double_grip
+		if p.camera.is_position_in_frustum(twin.cuff.global_position) and p.camera.is_position_in_frustum(twin.actor.global_position+Vector3.UP*1.63):
+			twin_seen=true
+			snap("same-band")
 	if progress>.64:
 		errors[job]=maxf(errors.get(job,0.),h.error)
-		if progress>1.12: snap(job+"-grip")
+		if progress>(2.65 if job=="close" else 1.12): snap(job+"-grip")
+		if progress>3. and job=="close" and is_instance_valid(g.relief) and not snapped.has("winch"):
+			helper_error=g.relief.brace_error
+			print("HELPER error=",helper_error," ",g.relief.actor.global_position-c.ORIGIN," cuff=",g.relief.cuff.global_position-c.ORIGIN," op=",p.global_position-c.ORIGIN)
+			snap("winch")
 
 func aim(target: Node3D):
 	await super.aim(target)
@@ -55,7 +97,24 @@ func travel(job: String) -> float:
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.event!="D3-04": return await super.physical(task_id,move_to_station)
 	if task_id=="survivor":
-		if not await super.physical(task_id,move_to_station): return false
+		var gate=c.five_day.camp
+		if not await walk("camp_survivor",point("camp_survivor")): return false
+		await aim(c.targets.five_camp_survivor)
+		if not check(is_instance_valid(gate.relief) and gate.relief.hip_height<.24 and gate.relief.cuff.is_visible_in_tree(),"the resident sits at road level with her hospital band"): return false
+		key(KEY_E,true,true)
+		for i in 125:
+			if i%6==0: held_poll(KEY_E)
+			if gate.rise>.25: break
+			await step()
+		var lifted=gate.rise
+		key(KEY_E,false,true)
+		await step(29)
+		print("LET_GO rise=",lifted," then=",gate.rise," hold=",c.public.five_day.holds," aim=",c.aim())
+		if not check(lifted>.24 and gate.rise<.01 and not c.public.five_day.holds.has("survivor") and not c.public.five_day.world.camp.rescued,"release gives up the wrist without spending the rescue"): return false
+		snap("released")
+		if not await super.physical(task_id,false): return false
+		print("LIFT hip=",max_hip," rig=",body_reach," grip=",grip," wrist=",wrist," soles=",soles)
+		check(snapped.has("clasp") and snapped.has("rise") and max_hip>1. and body_reach<.018 and grip<.02 and wrist<.018 and soles<.02,"two original sleeves lift to standing; the woman's wrist and feet stay on target")
 		return check(c.public.five_day.world.camp.rescued and c.public.five_day.gate_remaining<0,"rescue is optional and takes place before the alarm")
 	var g=c.five_day.camp
 	var task=c.State.FiveDay.find_task(c.public,task_id)
@@ -127,10 +186,19 @@ func route():
 	RenderingServer.frame_post_draw.connect(watch_gate)
 	if skipped: await unassisted()
 	else: await super.route()
-	await step(40)
+	await step(69)
 	watching=false
 	RenderingServer.frame_post_draw.disconnect(watch_gate)
 	if c.public.five_day.event!="D3-05": return
+	var twin=c.five_day.actors.get("camp_pursuer_1")
+	print("MATCH ",twin_seen," actor=",twin.position," plate=",c.targets.five_camp_latch.position," state=",c.public.five_day.world.actors.camp_pursuer_1)
+	var replies=c.public.dialogue_log.filter(func(row): return row.get("source_key","")=="camp_pursuer_1")
+	if skipped: check(replies.is_empty() and not echo_played,"there is no voice to copy if the team ran past")
+	else:
+		check(quiet_reply,"the echo comes from the bars without a competing phone preview")
+		check(replies.size()==1 and echo_played,"only the warning's last words return once from outside the gate")
+		check(helper_error<.018,"the rescued woman's wrists reach both sides of the second handle")
+	check(twin_seen,"both the second band and the same face are in view when locking the gate")
 	print("GATE_VIEW ",errors," runners=",crossings.keys()," max y=",highest," cart clearance=",closest," sounds=",sounds.keys())
 	check(c.public.five_day.world.camp.damaged and c.public.five_day.gate_remaining<0,"the double hits the closed gate after the deadline clears")
 	check(errors.size()==3 and errors.values().max()<.02,"both visible wrists follow each moving grip after reaching it")

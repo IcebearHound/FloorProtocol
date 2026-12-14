@@ -1130,10 +1130,11 @@
         {
           "id": "survivor",
           "station": "camp_survivor",
-          "title": "扶起路边的女人",
+          "title": "拉她起来",
           "needs": [],
           "required": false,
-          "mode": "interact"
+          "mode": "hold",
+          "seconds": 1.55
         },
         {
           "id": "arrive",

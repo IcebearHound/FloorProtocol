@@ -40,11 +40,30 @@ func take(speaker: String,text: String):
 		var stream=load(path)
 		check(stream is AudioStreamWAV,"offline audio "+text)
 		seconds+=stream.get_length()
-	check(seconds>0 and absf(seconds-clip.seconds)<.03,"clip length "+text)
+	var cut=float(clip.get("in_point",0.))
+	check(cut>=0 and seconds>cut and absf(seconds-cut-clip.seconds)<.03,"clip length "+text)
 
 func _initialize(): call_deferred("run")
 
+func check_cuts():
+	preload("res://scripts/sound.gd").ensure_buses()
+	var voice=Voice.new(); root.add_child(voice)
+	var door="张阿姨 · 101：是我，开个门缝就行，给你留了点东西。今天跑了好几趟，17:20 才刷卡进楼。"
+	for row in [["张阿姨 · 101",door,3.90],[Speech.GATE_OUTSIDE,Speech.GATE_REPLY,3.57],[Speech.GATE_VOICE,Speech.GATE_WARNING,0.]]:
+		take(row[0],row[1])
+		var clip=Voice.lookup(row[0],row[1])
+		check(voice.play_line(row[0],row[1]),"load spoken line "+row[0])
+		for frame in 120:
+			await process_frame
+			if voice.player.playing: break
+		check(voice.player.playing and absf(voice.player.get_playback_position()-row[2])<.15,"seek only within the selected line "+row[0])
+		check(absf(voice.duration()*Voice.Pace.SPEECH_RATE-clip.seconds)<.03,"caption clock counts only audible audio "+row[0])
+	check(AudioServer.get_bus_send(AudioServer.get_bus_index(voice.player.bus))=="Voice","tempo channel feeds the dialogue mixer")
+	voice.stop(); voice.queue_free()
+	check(Voice.active_players==0,"stopping a reused player releases ducking")
+
 func run():
+	await check_cuts()
 	var visit=Visit.new(); var call=Call.new(); call.setup(visit)
 	var local=Pawn.new(); root.add_child(local)
 	var mate=Pawn.new(); root.add_child(mate); mate.position.x=8

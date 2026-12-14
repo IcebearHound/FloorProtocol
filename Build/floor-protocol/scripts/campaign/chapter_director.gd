@@ -2229,7 +2229,7 @@ func goal_text() -> String:
 				var left=3-f.world.underground.locks.size()
 				return "再试一处锁扣" if left==1 else "确认锁扣" if left==0 else "试试地板上的锁扣  ·  %s / 3"%(3-left)
 		if public.five_day.event=="D3-04" and not public.five_day.done.has("arrive") and not public.five_day.done.has("survivor") and is_instance_valid(game.local_player) and is_instance_valid(targets.get("five_camp_survivor")):
-			if game.local_player.global_position.distance_to(targets.five_camp_survivor.global_position)<8.: return "有人摔倒了，拉她一把？"
+			if game.local_player.global_position.distance_to(targets.five_camp_survivor.global_position)<8. and not public.five_day.holds.has("survivor"): return "有人摔倒了，拉她一把？"
 		if public.five_day.event=="D3-03" and five_day.pizza.seated(game.multiplayer.get_unique_id()): return "趁热吃"
 		if is_instance_valid(phone_power) and not phone_power.needed_dock().is_empty():
 			if five_day.phone_intro.current(public)=="wifi_check": return "取回手机，检查住处的网络"

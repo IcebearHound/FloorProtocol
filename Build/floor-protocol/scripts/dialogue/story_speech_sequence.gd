@@ -1,6 +1,12 @@
 extends RefCounted
 ## Fixed utterance pieces around the actual four-digit per-campaign identifier.
 ## A complete match is required; unrelated numbers/text never borrow a clip.
+# The last clause is a cut from the same take, not a second reading.
+const GATE_VOICE="幸存居民"
+const GATE_OUTSIDE="门外的女人"
+const GATE_REPLY="围栏就是这样开的……"
+const GATE_WARNING="救助队里有几个声音和熟人一模一样，"+GATE_REPLY
+const GATE_IN=3.57
 const DIGITS="零一二三四五六七八九"
 const INCIDENT="受理号  HY-D1-"
 # Both parts are played by Dylan. The station take has a clearly spoken 八.

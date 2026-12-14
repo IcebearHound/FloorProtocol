@@ -115,6 +115,13 @@ static func campaign(c,key: String) -> Dictionary:
 			elif skill.phase in ["good","great"]: data.status_text="完美检定 · 操作继续" if skill.phase=="great" else "检定成功 · 操作继续"
 	if not held.is_empty() and int(held.actor)!=id and not held.get("released",false): data.status="waiting"; data.tip="等待同伴完成此处操作"
 	elif data.progress>=1: data.status_text="工时已满 · 等待现场条件满足"; data.seconds=0
+	if f.event=="D3-04" and task.id=="survivor":
+		data.seconds=0; data.tip=""
+		if data.status=="active":
+			data.title="托住她" if progress<.35 else "拉她起来"
+			data.status_text="别松手"
+		if data.status=="waiting": data.status_text="同伴在扶她"
+		return data
 	if f.event=="D3-04" and task.id in ["track","close","lock"]:
 		data.seconds=0; data.tip=""
 		var title={"track":"推开小车","close":"转动绞盘","lock":"拉下插销"}[task.id]

@@ -89,6 +89,11 @@ func reveal(at: int):
 
 func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_context: Dictionary):
 	var diner=inv.c.game.local_player.peer_id
+	if inv.c.active and not inv.c.five_day.camp.operating(diner).is_empty():
+		for button in inv.buttons: button.hide()
+		inv.c.handbook.quickbar.text=""
+		Action.draw_footer(inv.c.handbook.quickbar,[])
+		return
 	if inv.c.active and inv.c.five_day.pizza.seated(diner):
 		for button in inv.buttons: button.hide()
 		var leave=Action.cue(&"stand_up","空格","空格 起身","起身")

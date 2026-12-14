@@ -118,6 +118,32 @@ func run():
 	var f=c.model.data.five_day; var state=f.world.camp; f.done={"arrive":true,"track":true}; state.started=true; state.cleared=true; view()
 	var p1=add_player(1,Vector3(33,0,1.7)); var p2=add_player(2,Vector3(33,0,2.5))
 	await physics_frame; await physics_frame
+	var curb=c.targets.five_camp_survivor.position-Vector3.UP
+	p1.position=curb+Vector3.LEFT*1.68
+	p2.position=curb+Vector3.LEFT*.94
+	await physics_frame
+	var rescue="D3-04/survivor"
+	w.transact(2,"five_act",rescue,"camp_survivor")
+	check(not f.done.has("survivor") and not state.rescued,"a tap cannot bypass the host-side lift")
+	w.transact(1,"five_hold",rescue,"camp_survivor"); step(.1)
+	check(f.holds.has("survivor") and is_zero_approx(f.holds.survivor.progress),"approaching from prompt range gives no lift yet")
+	p1.position=curb+Vector3.LEFT*.94; await physics_frame
+	w.transact(1,"five_hold",rescue,"camp_survivor"); step(.1)
+	w.transact(2,"five_hold",rescue,"camp_survivor")
+	check(int(f.holds.survivor.actor)==1 and not w.inputs.has(2) and is_equal_approx(f.holds.survivor.progress,.1),"only one pair of hands can pull")
+	w.transact(1,"five_hold_stop",rescue,""); step(.05)
+	check(not f.holds.has("survivor"),"letting go releases ownership and progress")
+	w.transact(2,"five_hold",rescue,"camp_survivor"); step(.1)
+	check(int(f.holds.survivor.actor)==2 and is_equal_approx(f.holds.survivor.progress,.1),"a teammate can offer their own hand")
+	c.game.players.erase(2); step(.1)
+	check(not f.holds.has("survivor") and not w.inputs.has(2),"disconnection cannot strand the resident half raised")
+	c.game.players[2]=p2
+	w.transact(1,"five_hold",rescue,"camp_survivor"); step(.1)
+	p1.position=Vector3(33,0,1.7); p2.position=Vector3(33,0,2.5)
+	await physics_frame
+	step(.1)
+	check(not f.holds.has("survivor") and not f.done.has("survivor"),"out-of-reach packets give no rescue or helper")
+	reset_gate()
 	w.camp.visuals(); var stop_at=w.camp.wedge.global_position; var old_fields=state.keys()
 	check(w.camp.wedge.scene_file_path=="res://assets/five-day/authored/door_wedge.tscn" and w.camp.wedge.has_node("TaperedWedge"),"original indexed door wedge reused at original roller")
 	check(w.camp.wedge_body.collision_layer==1 and stop_at.distance_to(gate.to_global(Vector3(5.21,.025,0)))<.02,"prepositioned stop has original small collision and roller-derived placement")

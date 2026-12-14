@@ -471,7 +471,7 @@ func _interaction_hint(key: String) -> String:
 			return "[ 按住 E ] 插入 BP-"+str(int(part))
 		if path=="D5-03/rubbing": return "[ E ] 收起拓印"
 		if path=="D5-03/crank": return "[ 按住 E ] 摇紧"
-		if path=="D3-04/survivor": return "[ E ] 扶她起来"
+		if path=="D3-04/survivor": return "[ 按住 E ] 拉她起来"
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
 		if path=="D3-02/extension": return "[ E ] 拨内线"

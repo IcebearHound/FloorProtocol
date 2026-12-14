@@ -17,18 +17,12 @@ var wedge_body: StaticBody3D
 var wedge_home=Transform3D.IDENTITY
 var fittings: Node3D
 var hands={}
-class ResidentGrip extends "res://scripts/campaign/linen_grip.gd":
-	var waiting=false
-	var breath=0.
-	func _process_modification():
-		if not waiting:
-			super._process_modification()
-			return
-		# One hand protects her ribs, the other reaches up out of the gutter.
-		solve("right",actor.to_global(Vector3(-.134,1.22+.032*sin(breath),.50)))
-		solve("left",actor.to_global(Vector3(.035,1.01,.245)))
-
+const Lines=preload("res://scripts/dialogue/story_speech_sequence.gd")
+const ResidentGrip=preload("res://scripts/campaign/curb_rescue.gd")
 var relief: SkeletonModifier3D
+var double_grip: SkeletonModifier3D
+var reach_time=0.
+var rise=0.
 const RAIL=Vector3(35.2,.13,-1.8)
 const PARK=Vector3(33.2,.13,-4.)
 const HANDLE=Vector3(.672673,0,.73994)
@@ -81,7 +75,8 @@ func restore():
 		if is_instance_valid(mod): mod.queue_free()
 	hands.clear()
 	if is_instance_valid(relief): relief.queue_free()
-	relief=null
+	if is_instance_valid(double_grip): double_grip.queue_free()
+	relief=null; double_grip=null; rise=0.; reach_time=0.
 	original_gate={}; props=null; cart=null; pedestrian=null; pedestrian_body=null; wedge=null; wedge_body=null; fittings=null; failure_age=0.0
 
 func initialize(event: String):
@@ -188,13 +183,25 @@ func effect(event: String,task: String,_who: Dictionary):
 
 func operating(id: int) -> String:
 	if not w or not w.enabled() or c.public.five_day.event!="D3-04": return ""
-	for task in ["track","close","lock"]:
+	for task in ["survivor","track","close","lock"]:
 		var hold=c.public.five_day.holds.get(task,{})
 		if hold.get("working",false) and int(hold.actor)==id: return task
 	return ""
 
-func sync_grips():
+func sync_grips(delta: float):
 	var f=c.public.five_day
+	var twin=w.actors.get("camp_pursuer_1")
+	var returns=f.event in ["D3-04","D3-05"] and is_instance_valid(twin) and not twin.moving
+	if returns:
+		var phase=f.world.actors.get("camp_pursuer_1",{}).get("phase","")
+		returns=phase not in ["left","dispersing"] and twin.global_position.distance_to(c.targets.five_camp_latch.global_position)<2.16
+	if returns:
+		if not is_instance_valid(double_grip):
+			double_grip=ResidentGrip.new()
+			double_grip.install(twin.avatar,true)
+			double_grip.rise=1.
+	elif is_instance_valid(double_grip):
+		double_grip.queue_free(); double_grip=null
 	if f.event!="D3-04" and hands.is_empty() and not is_instance_valid(relief): return
 	for id in hands.keys():
 		var mod=hands[id]; var p=c.game.players.get(id)
@@ -210,12 +217,20 @@ func sync_grips():
 		var mod=preload("res://scripts/campaign/gate_hands.gd").new()
 		p.equipment.rig.add_child(mod); mod.build(self,p); hands[id]=mod
 	var helper=w.actors.get("camp_survivor")
-	var waiting=f.world.actors.get("camp_survivor",{}).get("phase","")=="fallen"
-	if is_instance_valid(helper) and (waiting or assisting(f)) and is_instance_valid(helper.avatar.skeleton):
+	var phase=f.world.actors.get("camp_survivor",{}).get("phase","left")
+	var hold=f.holds.get("survivor",{})
+	var pulling=hold.get("working",false)
+	reach_time=float(hold.get("progress",0.)) if pulling else 0.
+	var next=smoothstep(.35,1.38,reach_time)
+	rise=next if pulling else move_toward(rise,0.,delta*3.8)
+	if is_instance_valid(helper) and phase!="left" and is_instance_valid(helper.avatar.skeleton):
 		if not is_instance_valid(relief):
 			relief=ResidentGrip.new()
-			relief.bind(helper.avatar,Vector3(.157,1.045,.318))
-		relief.waiting=waiting
+			relief.install(helper.avatar,false)
+		relief.waiting=phase=="fallen"
+		relief.helping=assisting(f)
+		if relief.helping: relief.winch=Transform3D(Basis(Vector3.UP,2.15),c.ORIGIN+Space.point(c,"east_gate",WINCH_SIDE))
+		relief.rise=rise
 		relief.breath=float(f.event_seconds)*3.2
 		relief.carried=1. if f.holds.get("close",{}).get("working",false) else .0
 	elif is_instance_valid(relief): relief.queue_free(); relief=null
@@ -235,7 +250,7 @@ func grip_target(p) -> String:
 		if job.is_empty(): return ""
 		holding=false
 	if f.done.has(job): return ""
-	var key={"track":"five_camp_track","close":"five_camp_gate","lock":"five_camp_latch"}.get(job,"")
+	var key={"survivor":"five_camp_survivor","track":"five_camp_track","close":"five_camp_gate","lock":"five_camp_latch"}.get(job,"")
 	if key.is_empty(): return ""
 	var target=c.targets[key]
 	var look=-p.camera.global_basis.z; var toward=p.camera.global_position.direction_to(target.global_position)
@@ -251,11 +266,17 @@ func follow_grip(p,input: Vector2,delta: float) -> Vector2:
 	var key=grip_target(p)
 	if key.is_empty() or operating(p.peer_id)!=w.local_hold: return Vector2.INF
 	var target=c.targets[key].global_position
+	if w.local_hold=="survivor":
+		var line=p.global_position-target; line.y=0.
+		var angle=atan2(line.x,line.z)
+		p.yaw=lerp_angle(p.yaw,angle,1.-exp(-delta*11.))
+		p.pitch=lerpf(p.pitch,lerpf(-.529,-.253,rise),1.-exp(-delta*9.))
+		return Vector2(line.x,line.z).normalized()*clampf((.934-line.length())*8.,-2.5,1.7)
 	var goal=cart.global_position+HANDLE*.849 if w.local_hold=="track" else target+Vector3.LEFT*.626
 	var error=goal-p.global_position
 	var aim=target-p.camera.global_position
 	p.yaw=lerp_angle(p.yaw,atan2(-aim.x,-aim.z),1.-exp(-delta*10.))
-	var tilt=-.436 if w.local_hold=="track" else -.45 if w.local_hold=="close" else -.56
+	var tilt=-.436 if w.local_hold=="track" else -.45 if w.local_hold=="close" else -.395
 	p.pitch=lerpf(p.pitch,tilt,1.-exp(-delta*8.))
 	return Vector2(error.x,error.z).limit_length(.34)*8.
 
@@ -282,6 +303,19 @@ func inputs(delta: float,held: Dictionary):
 	var f=c.model.data.five_day
 	if f.event!="D3-04" or f.failed: return
 	var s=f.world.camp; var gate=c.compound_gates.state(KEY)
+	# Hands only bear weight within reach. Letting go, losing the link or
+	# stepping away relinquishes the grip. No half-lift is banked at the kerb.
+	var pull=f.holds.get("survivor",{})
+	if not pull.is_empty():
+		var id=int(pull.actor)
+		if held.get(id,{}).get("task","")!="survivor":
+			f.holds.erase("survivor")
+		else:
+			var offset=c.game.players[id].global_position-c.targets.five_camp_survivor.global_position
+			if absf(Vector2(offset.x,offset.z).length()-.934)>.165:
+				pull.progress=0.
+				pull.working=true
+				held.erase(id)
 	var push=false; var operators=0; var latching=false
 	for name in ["track","close","lock"]:
 		if f.holds.has(name): f.holds[name].working=false
@@ -410,7 +444,13 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		if state.phase=="fallen":
 			# After the two-hour cut there is no one to help at the curb.
 			if s.locked: state.phase="left"; return
-			body.rotation.y=-PI/2; body.avatar.locomotion="hide_crouch"
+			var rescuer=c.game.players.get(int(f.holds.get("survivor",{}).get("actor",0)))
+			var yaw=-PI/2
+			if is_instance_valid(rescuer):
+				var offset=rescuer.global_position-body.global_position
+				yaw=atan2(offset.x,offset.z)
+			body.rotation.y=lerp_angle(body.rotation.y,yaw,1.-exp(-delta*16.))
+			body.avatar.locomotion="idle"
 			return
 		var help=not s.locked and not f.done.has("close")
 		var destination=WINCH_SIDE if help else Vector3(28.4,.13,2.32)
@@ -442,8 +482,13 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	# One runner is the double of the woman at the second handle.
 	var double_at_gate=index==1 and s.cleared
 	if s.started: goal=Space.point(c,"east_gate",Vector3(36.18,.13,lane))
+	if double_at_gate and s.started:
+		# Stop outside the moving main leaf, beside the last latch. The
+		# second yellow band should be visible through the bars at eye level.
+		goal=c.targets.five_camp_latch.position+Vector3(1.12,-.98,-.56)
 	if s.dead: goal=Space.point(c,"east_gate",Vector3(30,.04,(index-1.5)*1.1))
 	if state.phase=="blocked":
+		if double_at_gate: body.rotation.y=-PI/2; body.avatar.locomotion="idle"; return
 		if float(c.model.data.total_time)>=float(state.until): body.play_action("attack",.8); state.until=float(c.model.data.total_time)+1.5
 		return
 	body.travel_speed=3.55 if double_at_gate else 3.2 if s.locked else 1.7 if not s.started else .63+index*.049
@@ -453,6 +498,10 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	if not body.moving and s.started: body.rotation.y=-PI/2
 	if s.locked and Space.legacy(c,"east_gate",body.position).x<36.5 and Vector2(body.position.x-goal.x,body.position.z-goal.z).length()<.35:
 		state.phase="blocked"
+		# The physical latch ends the countdown. Only a resident who
+		# spoke on the way back has a voice to repeat through the bars.
+		if double_at_gate and s.rescued and f.event=="D3-05":
+			c.model.record_dialogue(Lines.GATE_OUTSIDE,Lines.GATE_REPLY,0,"five_camp_latch","actor",key)
 		if not s.damaged:
 			s.damaged=true; s.impact=1.0; c.game.sound.spatial("door",c.ORIGIN+Space.point(c,"east_gate",Vector3(35.2,1,0)),-10)
 
@@ -486,7 +535,7 @@ func visuals(delta: float=0.):
 			if not owns_actor(key) or not is_instance_valid(w.actors.get(key)): continue
 			var phase=str(c.public.five_day.world.actors[key].phase); var actor=w.actors[key]
 			var running=phase in ["escaping","fleeing","advancing_to_gate","safe"] or key=="camp_pursuer_1" and s.cleared
-			actor.avatar.locomotion="hide_crouch" if phase=="fallen" else "attack" if phase=="blocked" else ("run" if running else "walk") if actor.moving else "idle"
+			actor.avatar.locomotion="idle" if phase=="fallen" or (key=="camp_pursuer_1" and phase=="blocked") else "attack" if phase=="blocked" else ("run" if running else "walk") if actor.moving else "idle"
 			if key=="camp_survivor" and assisting(c.public.five_day) and c.public.five_day.holds.get("close",{}).get("working",false): actor.avatar.locomotion="interact"
 	var cart_position=Vector3(s.cart[0],maxf(.13,float(s.cart[1])),s.cart[2])
 	if cart.position!=cart_position: cart.position=cart_position
@@ -501,11 +550,11 @@ func visuals(delta: float=0.):
 		fittings=preload("res://scripts/campaign/gate_fittings.gd").new()
 		props.add_child(fittings); fittings.build(self)
 	fittings.sync(self,s,delta)
-	sync_grips()
+	sync_grips(delta)
 
 func dialogue(task: String) -> String:
 	match task:
-		"survivor": return "救助队里有几个声音和熟人一模一样，围栏就是这样开的……"
+		"survivor": return Lines.GATE_WARNING
 		"arrive": return "街口的警报响了。有人正往东门来。"
 		"track": return "推车停在路边，门轨空了。"
 		"close": return "折叠门合上了。侧门还开着。"

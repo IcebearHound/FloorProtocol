@@ -1,5 +1,6 @@
 extends Node
 ## Baked Qwen clips. No Python process, GPU inference or network during play.
+const Sequences=preload("res://scripts/dialogue/story_speech_sequence.gd")
 const DIRECTORY="res://assets/voice/qwen/"
 const MANIFEST=DIRECTORY+"manifest.json"
 const Pace=preload("res://scripts/dialogue/dialogue_pace.gd")
@@ -12,6 +13,7 @@ var positional=false
 var voice_position=Vector3.ZERO
 var emitter: WeakRef
 var pending_path=""
+var in_point=0.
 var ticket=0
 var request_serial=0
 var single_request=0
@@ -42,10 +44,14 @@ static func reload_catalog():
 static func lookup(name_tag: String,value: String) -> Dictionary:
 	if not catalog_loaded: reload_catalog()
 	var text=spoken_text(value)
+	if name_tag==Sequences.GATE_OUTSIDE and text==Sequences.GATE_REPLY:
+		var source=lookup(Sequences.GATE_VOICE,Sequences.GATE_WARNING)
+		if not source.has("file") or float(source.get("seconds",0))<=Sequences.GATE_IN: return {}
+		return {"file":source.file,"name":name_tag,"text":text,"in_point":Sequences.GATE_IN,"seconds":float(source.seconds)-Sequences.GATE_IN}
 	var key=(name_tag.strip_edges()+"\n"+text).sha256_text()
 	var lines: Dictionary=catalog.get("lines",{})
 	if not lines.has(key):
-		var sequence=preload("res://scripts/dialogue/story_speech_sequence.gd").compose(catalog,name_tag.strip_edges(),text)
+		var sequence=Sequences.compose(catalog,name_tag.strip_edges(),text)
 		if not sequence.is_empty(): return sequence
 	if not lines.has(key): key=str(catalog.get("text_index",{}).get(text.sha256_text(),""))
 	return lines.get(key,{})
@@ -80,6 +86,7 @@ func play_line(name_tag: String,value: String) -> bool:
 	if file.is_empty() or file.get_file()!=file: return false
 	var path=DIRECTORY+file
 	if not ResourceLoader.exists(path): return false
+	in_point=float(entry.get("in_point",0.))
 	return _load_single(path)
 
 func _next_request() -> int:
@@ -121,6 +128,7 @@ func play_sequence(files: Array) -> bool:
 	return _load_sequence(files.map(func(file): return DIRECTORY+str(file)))
 
 func _load_sequence(paths: Array) -> bool:
+	in_point=0.
 	sequence_streams.resize(paths.size()); active=true; pending_path="sequence"
 	var request_ids=[]
 	# Register every piece before requests: cached results can arrive immediately.
@@ -133,18 +141,18 @@ func _load_sequence(paths: Array) -> bool:
 func _begin(stream):
 	if not stream is AudioStream: active=false; return
 	if not counted: counted=true; active_players+=1
-	player.stream=stream; player.play()
+	player.stream=stream; player.play(in_point)
 
 func ended():
 	active=false
 	if counted: counted=false; active_players=maxi(0,active_players-1)
 
 func stop():
-	ticket+=1; ended(); pending_path=""; single_request=0; sequence_requests.clear(); sequence_streams.clear()
+	ticket+=1; ended(); in_point=0.; pending_path=""; single_request=0; sequence_requests.clear(); sequence_streams.clear()
 	if is_instance_valid(player): player.stop(); player.stream=null
 
 func _exit_tree():
 	stop()
 
 func duration() -> float:
-	return player.stream.get_length()/Pace.SPEECH_RATE if active and is_instance_valid(player) and player.stream!=null else 0.0
+	return (player.stream.get_length()-in_point)/Pace.SPEECH_RATE if active and is_instance_valid(player) and player.stream!=null else 0.0
