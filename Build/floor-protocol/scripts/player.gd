@@ -5,6 +5,7 @@ var campaign_pose_history=PackedVector3Array()
 var avatar_shadow_model=0
 var avatar_shadow_enabled=true
 var free_look_presented=false
+var shoulder=preload("res://scripts/campaign/shoulder_check.gd").new()
 var sidestep=preload("res://scripts/campaign/rush_line.gd").new()
 var station_latched=false
 var turn_phase=1.
@@ -398,6 +399,8 @@ func step_pivot(delta: float):
 	pitch=clampf(pitch+turn_level*part,-1.4,1.4)
 
 func apply_mouse_look(motion: Vector2):
+	if shoulder.applied and not game.ui_block:
+		shoulder.aim(self,motion); return
 	# Unscaled screen pixels preserve sensitivity when canvas stretch changes.
 	yaw-=motion.x*game.sensitivity
 	pitch=clampf(pitch-motion.y*game.sensitivity,-1.40,1.40)
@@ -433,6 +436,7 @@ func choose_fall_angle() -> float:
 func _physics_process(delta):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_player_physics",false) else null
 	free_look_presented=false
+	if local: shoulder.unwind(self)
 	if local and turn_phase<1.: step_pivot(delta)
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
@@ -512,7 +516,7 @@ func _physics_process(delta):
 		return
 	free_look_presented=true
 	face_yaw(yaw)
-	var view_rotation=Vector3(pitch,0,0)
+	var view_rotation=shoulder.step(self,delta)
 	if camera.rotation!=view_rotation: camera.rotation=view_rotation
 	if trace: trace.mark("player/mode_camera")
 	var can_move = (game.pointer.gameplay() or (game.pointer.owns_focus() and monitor)) and game.phase=="playing" and not game.ui_block and not captured and death_until<=game.state.get("elapsed",0) and not hidden

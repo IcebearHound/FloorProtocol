@@ -432,7 +432,7 @@ static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 	if f.event=="D2-04" and f.done.has("light") and not f.done.has("escape"):
 		var actor=f.get("world",{}).get("actors",{}).get("alley_figure",{})
 		if actor.get("phase","") in ["wall","turn"]: return "看巷子尽头的第三盏灯"
-		if f.done.has("wedge"): return "别停，跑到便利店外的大路上！"
+		if f.done.has("wedge"): return "别停，跑到便利店外！"
 	if f.event=="D5-05":
 		match refuge_goal(f):
 			"inspect": return "在白线外核对列车与批次\n也可以沿原路返回"

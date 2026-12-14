@@ -14,6 +14,7 @@ var surface: TextureRect
 var fill: DirectionalLight3D
 var clock=0.0
 var receiver_lift=0.
+var chase_lower=0.
 var knock_at=-1.
 var sway=Vector2.ZERO
 var last_look=Vector2.ZERO
@@ -150,6 +151,15 @@ func update(delta: float,running: bool=false,speed: float=0):
 	var reach=sin(progress*PI) if acting else 0.0
 	var lower=Vector3(0,-.16,.06)*reach if action in ["equip","bag"] else Vector3(0,.02,-.02)*reach
 	lower+=Vector3(0,-.65,.18)*smoothstep(0,1,player.held_item.lowered)
+	# Keep the road clear while sprinting from the alley. A glance
+	# lowers the arm without cycling equipment or changing custody.
+	var retreat=false
+	if is_instance_valid(chapter) and chapter.active:
+		var day=chapter.public.get("five_day",{})
+		retreat=day.get("event","")=="D2-04" and day.done.has("light") and not day.done.has("escape")
+	chase_lower=move_toward(chase_lower,1. if retreat else 0.,delta*5.)
+	if item not in ["flashlight","nutrition"]:
+		lower.y-=maxf(.49*smoothstep(0.,.72,player.shoulder.amount),.21*chase_lower)
 	var counter=clampf((float(player.get_meta("counterstrike_until",0))-Time.get_ticks_msec())/380.0,0,1)
 	lower+=Vector3(-.14,.04,-.20)*sin(counter*PI)
 	var light_at=LIGHT_POSITION+shift+lower+Vector3(0,-.025,.01)*(1.0 if running else 0.0)
@@ -251,6 +261,23 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if age<0. or age>.38 or item!="none": knock_at=-1.
 		elif is_instance_valid(player.equipment) and player.equipment.palms.has("right"):
 			place_sleeve(player.equipment,Transform3D.IDENTITY,age)
+	if retreat: pull_line(chapter,item)
+
+# Project the moving handle into the equipment lens. The wrist follows the
+# actual cord even if we are still running or turning to look back.
+func pull_line(c,item: String):
+	var state=c.public.five_day.world.alley
+	if int(state.get("pulled_by",0))!=player.peer_id: return
+	var age=float(c.public.total_time)-float(state.pulled_at)
+	if age<0. or age>.37 or not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return
+	var chain=c.five_day.alley.fittings.chain
+	var catch_at=chain.global_position
+	if not player.camera.is_position_in_frustum(catch_at): return
+	var uv=player.camera.unproject_position(catch_at)/player.camera.get_viewport().get_visible_rect().size
+	var grip=view_camera.project_position(uv*Vector2(viewport.size),.55)
+	if item_models.has(item): item_models[item].hide()
+	player.held_light.hide()
+	place_sleeve(player.equipment,Transform3D.IDENTITY,age,grip)
 
 # Called only after the final skeleton modifier publishes the held prop.
 # The same skin is rendered in the equipment viewport. Match the final
@@ -273,7 +300,7 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	var change=view.orthonormalized()*world.orthonormalized().affine_inverse()
 	place_sleeve(equipment,change)
 
-func place_sleeve(equipment,change: Transform3D,impact: float=-1.):
+func place_sleeve(equipment,change: Transform3D,impact: float=-1.,handle: Vector3=Vector3.INF):
 	var anchor=player.held_arms
 	if not sleeve_source or sleeve_source.get_ref()!=equipment:
 		for node in anchor.get_children(): node.queue_free()
@@ -317,6 +344,11 @@ func place_sleeve(equipment,change: Transform3D,impact: float=-1.):
 		var pos=Vector3(.25,-.43,-.39).lerp(Vector3(.073,-.016,-.61),raised)+Vector3(.01,-.014,.078)*bounce
 		var direction=Vector3(-.32,.46-bounce*.12,-.89).normalized()
 		var normal=Vector3(-1,.16,-.91).slide(direction).normalized()
+		if handle.is_finite():
+			var reach=smoothstep(0.,.08,impact)*(1.-smoothstep(.2,.37,impact))
+			pos=Vector3(.27,-.46,-.36).lerp(handle+Vector3(.04,-.03,.06),reach)
+			direction=Vector3(-.3,.72,-.59).normalized()
+			normal=Vector3(-.14,-.45,-.81).slide(direction).normalized()
 		frame=Basis(normal,direction,normal.cross(direction))
 		var pose=Transform3D(frame*equipment.palms.right.frame.inverse(),pos)
 		var hand=primary.global_transform*src.get_bone_global_pose(chain.hand)
@@ -338,8 +370,9 @@ func place_sleeve(equipment,change: Transform3D,impact: float=-1.):
 		for child in proxy.get_bone_children(chain.hand):
 			if "thumb" in proxy.get_bone_name(child).to_lower():
 				proxy.set_bone_pose_rotation(child,proxy.get_bone_pose_rotation(child)*Quaternion(Vector3.RIGHT,.56))
+		var curl=smoothstep(.04,.105,impact)*(1.-smoothstep(.20,.29,impact)) if handle.is_finite() else 1.
 		for digit in equipment.palms.right.fingers:
-			var bend=Basis(-frame.z,[0.,1.27,1.52,1.07][digit[1]])
+			var bend=Basis(-frame.z,[0.,1.27,1.52,1.07][digit[1]]*curl)
 			sleeve_solver.orient(digit[0],bend*sleeve_solver.world_pose(digit[0]).basis.orthonormalized())
 	grip_error=wrist.origin.distance_to(sleeve_solver.world_pose(chain.hand).origin)
 	anchor.show()

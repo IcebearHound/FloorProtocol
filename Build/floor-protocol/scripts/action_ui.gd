@@ -14,6 +14,7 @@ const SYMBOLS={
 	&"sound_on":"Sound-Three", &"sound_off":"Sound-None", &"share":"ShareLink",
 }
 const LABELS={
+	&"look_back":"按住回望",
 	&"equip":"拿在手里", &"held":"手中", &"stow":"收起", &"later":"稍后", &"back":"返回", &"close":"关闭",
 	&"cancel":"取消", &"drop":"放下", &"delete":"删除", &"continue":"继续", &"confirm":"确认",
 	&"details":"操作说明", &"hide_details":"收起说明", &"bag":"背包", &"phone":"打开手机",

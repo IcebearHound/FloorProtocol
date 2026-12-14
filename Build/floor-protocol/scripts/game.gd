@@ -343,6 +343,12 @@ func _register_inputs():
 		var event=InputEventKey.new()
 		event.physical_keycode=keys[key]
 		InputMap.action_add_event(key,event)
+	var glance=preload("res://scripts/campaign/shoulder_check.gd").ACTION
+	if not InputMap.has_action(glance):
+		InputMap.add_action(glance)
+		var mouse=InputEventMouseButton.new(); mouse.button_index=MOUSE_BUTTON_MIDDLE
+		var alt=InputEventKey.new(); alt.physical_keycode=KEY_ALT
+		InputMap.action_add_event(glance,mouse); InputMap.action_add_event(glance,alt)
 
 func _load_settings(path: String="user://preferences.cfg"):
 	if path=="user://preferences.cfg" and OS.has_feature("five-day-original-v6-preview"): path="user://preferences-five-day-v6-preview.cfg"

@@ -66,6 +66,18 @@ func investigate() -> bool:
 	await capture_endpoint("number")
 	key(KEY_SHIFT,false); await step(21)
 	if not check(v.camera.fov>73.,"letting go restores wide view"): return false
+	if c.public.five_day.world.has("alley") and c.public.five_day.world.actors.has("alley_figure"):
+		var echo=c.five_day.hospital.echo
+		await step(31)
+		var dist=float(c.public.five_day.world.alley.get("wedged_until",-1.))>=0.
+		if not check(is_instance_valid(echo.visitor) and echo.distant==dist and echo.visitor.appearance==c.public.five_day.world.actors.alley_figure.skin,"the previous night's runner follows at a distance set by the gate"): return false
+		var at=echo.visitor.global_position+Vector3.UP*1.58
+		print("PORCH ",echo.distant," at=",at-c.ORIGIN," eye=",v.camera.global_position-c.ORIGIN," caller=",kit.tote.global_position-c.ORIGIN," projected=",v.camera.unproject_position(at)/root.get_visible_rect().size)
+		await capture_endpoint("shoulder")
+		key(KEY_SHIFT); await step(22)
+		key(KEY_SHIFT,false); await step(19)
+		check(not is_instance_valid(echo.visitor) and not c.public.five_day.done.has("hospital") and not c.model.flag("home_door_open"),"a second look clears the sighting, not the verification or the door")
+		await capture_endpoint("alone")
 	key(KEY_TAB); key(KEY_TAB,false); await step(8)
 	if not check(not v.lens.visible and v.talking.is_empty() and c.panel.visible and c.modal_key=="handbook","Tab returns the eye to the working handset"): return false
 	if not await phone("hospital"): return false

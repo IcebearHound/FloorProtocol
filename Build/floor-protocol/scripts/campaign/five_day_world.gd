@@ -485,9 +485,14 @@ func _interaction_hint(key: String) -> String:
 		if path in ["D2-04/module","D2-04/wedge"]:
 			var part=physical.REQUIRED[path]
 			if int(physical.owned(c.public,c.game.local_player.peer_id).get(part,0))==0:
-				return "让带备用模块的人来换" if part=="alley_module" else "没带门楔，往便利店跑！"
+				return "让带备用模块的人来换" if part=="alley_module" else ""
 			if part=="wedge":
-				if c.game.local_player.global_position.z-c.ORIGIN.z<alley.GATE.z+1: return "先穿过铁门"
+				var runner=c.game.local_player
+				if runner.global_position.z-c.ORIGIN.z<alley.GATE.z+1:
+					return "[ Alt ] 按住回望" if runner.shoulder.cue(runner) else ""
+				var warning=alley.gate_warning(c.public.five_day.world.actors)
+				if not warning.is_empty(): return warning
+				if runner.inventory.busy(runner): return ""
 				return "[ E ] 拉绳关门 · 用一枚门楔"
 			return "[ 按住 E ] 换上备用模块"
 		if path in physical.READY_HERE:
@@ -1794,6 +1799,10 @@ func update_visuals(delta: float):
 			body.position=body.position.lerp(Vector3(state.position[0],state.position[1],state.position[2]),minf(1,delta*15))
 			body.rotation.y=lerp_angle(body.rotation.y,float(state.yaw),minf(1,delta*15)); body.moving=state.moving
 			if state.chasing: body.avatar.locomotion="jump" if state.get("hopping",false) else "run" if state.moving else "idle"
+		# The alley sprint has its own host phase, not the roaming AI's
+		# chasing flag. Both peers should see and hear running feet.
+		var rush=key=="alley_figure" and state.phase=="pursuit"
+		if key=="alley_figure": body.avatar.locomotion="run" if rush and state.moving else "idle"
 		body.pursuit.present(c,body,state)
 		body.visible=not departed
 		var layer=2 if body.visible else 0
@@ -1803,9 +1812,11 @@ func update_visuals(delta: float):
 			foot_clocks[key]=float(foot_clocks.get(key,0))+delta
 			var fleeing=key.begins_with("camp_flee_")
 			if fleeing: body.avatar.locomotion="run"
-			var stride=.26+.023*int(key.right(1)) if fleeing else (.28 if state.chasing and body.avatar.locomotion=="run" else .55)
+			var stride=.26+.023*int(key.right(1)) if fleeing else (.28 if rush or state.chasing and body.avatar.locomotion=="run" else .55)
 			if float(foot_clocks[key])>stride:
-				foot_clocks[key]=0.0; c.game.sound.spatial("step",body.global_position,-19 if fleeing else (-25 if state.chasing else -31))
+				foot_clocks[key]=0.0
+				if rush: c.game.sound.spatial("step_heavy",body.global_position,-13)
+				else: c.game.sound.spatial("step",body.global_position,-19 if fleeing else (-25 if state.chasing else -31))
 	if trace: trace.mark("visuals/story_actors")
 	visitors.visuals()
 	if trace: trace.mark("visuals/visitors")
@@ -1817,7 +1828,7 @@ func update_visuals(delta: float):
 	if trace: trace.mark("visuals/fuel")
 	alley.visuals()
 	if trace: trace.mark("visuals/alley")
-	hospital.visuals()
+	hospital.visuals(delta)
 	if trace: trace.mark("visuals/hospital")
 	clinic.visuals()
 	if trace: trace.mark("visuals/clinic")

@@ -88,9 +88,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	var f=c.model.data.five_day; var s=f.world.alley
 	if task=="wedge":
 		if not f.items.get("wedge",false): return "没带门楔，往便利店跑！"
-		for p in c.game.players.values():
-			if p.position.z-c.ORIGIN.z<GATE.z+1: return "等人过门！"
-		if gate_occupied(): return "门被挡住了，快跑！"
+		return gate_warning(f.world.get("actors",{}))
 	if task=="escape":
 		if not f.world.actors.has("alley_figure") or f.world.actors.alley_figure.phase not in ["pursuit","leaving"]: return "灯正在依次亮起，留意巷道尽头。"
 		if float(s.clear_seconds)<1.5: return "全队到便利店大路，离开巷道并拉开与追击者的距离。"
@@ -118,15 +116,23 @@ func effect(event: String,task: String,who: Dictionary):
 			w.spawn_actor("alley_figure",1,START,"wall"); f.world.actors.alley_figure.yaw=-PI/2; f.world.actors.alley_figure.target=int(who.id); f.world.actors.alley_figure["exit_corner_passed"]=false
 		"wedge":
 			s.closing=true; s["pulled_at"]=float(c.model.data.total_time)
+			s["pulled_by"]=int(who.id)
 		"escape": s.escaped=true; f.world.actors.alley_figure.phase="leaving"
 
-func gate_occupied(closed: float=0.) -> bool:
+# Share eligibility, not authority. A client previews the last replicated
+# actors; the host tests its own live bodies again before spending the wedge.
+func gate_warning(states: Dictionary) -> String:
+	for player in c.game.players.values():
+		if player.global_position.z-c.ORIGIN.z<GATE.z+1: return "等同伴过门"
+	return "铁门被挡住了，快跑！" if gate_occupied(0.,states) else ""
+
+func gate_occupied(closed: float=0.,states=null) -> bool:
 	var gate: Vector3=GATE
 	for p in c.game.players.values():
 		if in_gate_sweep(p,gate,closed): return true
 	# A cached body must not block the gate after a durable departure. A live
 	# actor still blocks it even when its model is hidden by the scene.
-	var states=c.model.data.five_day.world.get("actors",{})
+	if states==null: states=c.model.data.five_day.world.get("actors",{})
 	for key in w.actors:
 		if states.get(key,{}).get("phase","")=="left": continue
 		if in_gate_sweep(w.actors[key],gate,closed): return true
@@ -198,6 +204,9 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 	var s=c.model.data.five_day.world.alley; var now=float(c.model.data.total_time); var elapsed=now-float(s.light_at)
 	body.moving=false
 	if state.phase=="wall":
+		# The wall mark comes from the older map; find this street's
+		# pavement with the same body before the light exposes the shoes.
+		if not body.is_on_floor(): body.move_direct(body.global_position,delta)
 		# Give someone listening at the box a chance to see the turn.
 		# Running for the exit or looking away cannot freeze the pursuit.
 		if elapsed>=2.4 and (elapsed>=5.4 or witnessed()):
@@ -228,6 +237,15 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			if in_gate_sweep(body,GATE,float(s.gate)):
 				body.travel_speed=2.8; body.move_direct(c.ORIGIN+START,delta)
 			return
+		if float(s.gate)>=.999 and now<float(s.wedged_until):
+			# The catch only kicks when the pursuing body reaches the shut
+			# mesh. A distant pull is not a hit, nor is an open doorway.
+			var gap=GATE.z-body.position.z
+			if not s.has("impact_at") and gap>=0. and gap<.43 and absf(body.position.x-GATE.x)<3.25 and target.z>c.ORIGIN.z+GATE.z:
+				s["impact_at"]=now
+				s["impact_x"]=body.position.x-GATE.x
+			if s.has("impact_at") and now-float(s.impact_at)<.68:
+				body.rotation.y=0.; return
 		if float(s.wedged_until)>0 and now>=float(s.wedged_until) and float(s.gate)>0:
 			# The actor pulls back before the wedged leaves swing toward it.
 			# Without this, its own collision would hold the door shut forever.
@@ -240,7 +258,7 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		if body.near(corner,.4) or Space.legacy(c,"B05",body.position).z>= -73: state["exit_corner_passed"]=true
 		if not state.get("exit_corner_passed",false) and Space.legacy(c,"B05",body.position).z< -73 and Space.legacy(c,"B05",p.position-c.ORIGIN).z> -73: target=corner
 		elif Space.legacy(c,"B05",body.position).z< -63 and Space.legacy(c,"B05",p.position-c.ORIGIN).z> -63: target=c.ORIGIN+Space.point(c,"B05",Vector3(24,.16,-62))
-		body.travel_speed=3.85; body.avatar.locomotion="run"
+		body.travel_speed=3.85
 		if Space.legacy(c,"B05",body.position).z< -63: body.move_direct(target,delta)
 		else: body.travel(c,target,delta)
 		body.pursuit.present_target(c,body,p,1.4)
@@ -285,7 +303,10 @@ func visuals():
 		if body.visible and not body.avatar.has_node("AuthoredSmile"):
 			var face=w.Assets.instantiate("smile_animation"); face.name="AuthoredSmile"; body.avatar.add_child(face); face.bind(body.avatar)
 		var recoil=clampf((float(c.public.total_time)-float(s.get("glare_at",-10.)))/1.35,0.,1.)
-		body.avatar.model.rotation.z=.14 if state.phase=="turn" else -.14*sin(PI*recoil)
+		# The turn bends at the spine; tilting the imported model itself
+		# used to swing the shoes off the ground.
+		body.avatar.model.rotation.z=-.14*sin(PI*recoil)
+		fittings.passage(self,body,state,s,float(c.public.total_time))
 
 func dialogue(task: String) -> String:
 	match task:

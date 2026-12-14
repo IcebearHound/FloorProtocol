@@ -113,6 +113,15 @@ func test_gate(m):
 	check(not a.guard("D2-04","wedge",{}).is_empty(),"last teammate must be through before pulling")
 	other.position=a.GATE+Vector3(-.4,0,2)
 	check(a.guard("D2-04","wedge",{}).is_empty(),"all players clear the leaves before the pull")
+	var visitor=Operator.new(); w.map.add_child(visitor)
+	visitor.position=a.GATE+Vector3(1.55,0,-1.77)
+	w.actors["alley_figure"]=visitor
+	f.world.actors["alley_figure"]={"phase":"pursuit"}
+	check(not a.gate_warning(f.world.actors).is_empty() and not a.guard("D2-04","wedge",{}).is_empty(),"a live pursuer in the arc blocks both prompt and spend")
+	var departed={"alley_figure":{"phase":"left"}}
+	check(a.gate_warning(departed).is_empty() and not a.guard("D2-04","wedge",{}).is_empty(),"client hint reads the replica but cannot clear an authoritative obstruction")
+	f.world.actors=departed
+	check(a.guard("D2-04","wedge",{}).is_empty(),"a departed actor does not obstruct the pull")
 	other.position=a.GATE+Vector3(1.55,0,-1.77)
 	check(a.gate_occupied() and not a.gate_occupied(.94),"a passed sector stops blocking the rest of the closing stroke")
 	other.position=a.GATE+Vector3(-.49,0,-3.07)

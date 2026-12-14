@@ -7,6 +7,7 @@ var w:
 	set(value): _world=weakref(value)
 var c
 var carrier: Node3D
+var echo=preload("res://scripts/campaign/porch_echo.gd").new()
 const Carrier=preload("res://scripts/campaign/linen_carrier.gd")
 
 func setup(world):
@@ -19,10 +20,12 @@ func setup(world):
 	target.collision_layer=0
 
 func restore():
+	echo.reset()
 	carrier=null
 
 func initialize(event: String):
 	if event!="D3-01": return
+	echo.reset()
 	var at=c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(0,0,4)
 	w.spawn_actor("hospital_logistics",2,at,"arriving")
 	var f=c.model.data.five_day
@@ -96,14 +99,16 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 			body.travel(c,goal,delta)
 			if body.near(goal,.5): state.phase="left"
 
-func visuals():
+func visuals(delta: float):
 	if not is_instance_valid(carrier): return
 	var f=c.public.five_day
 	var visit=f.world.get("hospital_visit",{})
 	var state=f.world.actors.get("hospital_logistics",{})
 	var can_place=f.event=="D3-01" and state.get("phase","")=="backed_off" and not visit.get("placed",false)
 	c.targets.five_linen_drop.collision_layer=4 if can_place else 0
-	carrier.refresh(w.actors.get("hospital_logistics"),state,visit,float(c.public.total_time))
+	var body=w.actors.get("hospital_logistics")
+	carrier.refresh(body,state,visit,float(c.public.total_time))
+	if f.event=="D3-01" or is_instance_valid(echo.visitor): echo.tick(w,body,delta)
 
 func dialogue(task: String) -> String:
 	match task:
