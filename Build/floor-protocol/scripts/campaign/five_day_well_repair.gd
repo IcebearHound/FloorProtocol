@@ -69,8 +69,6 @@ func setup(world):
 	asset("haunted/fusebox",Vector3(.38,.58,.15),BENCH+Vector3(.27,.83,-.23),PI/2)
 	lever=Node3D.new(); props.add_child(lever); lever.position=BENCH+Vector3(.05,1.12,-.32)
 	asset("haunted/lever",Vector3(.04,.24,.04),Vector3(-.02,-.12,-.02),PI/2,lever)
-	wheel=Node3D.new(); props.add_child(wheel); wheel.position=BENCH+Vector3(.67,1.02,-.39)
-	asset("urban/valve_red_with_handle",Vector3(.28,.28,.07),Vector3(-.14,-.14,-.035),PI/2,wheel)
 	# Feed the original rubbing from the face of the housing; it must
 	# not wind up behind the witness gauge or below the tray.
 	paper=Node3D.new(); props.add_child(paper); paper.name="SectionImpression"
@@ -290,27 +288,62 @@ func looking(id: int,key: String) -> bool:
 	var forward=Vector3(-sin(p.yaw)*cos(p.pitch),sin(p.pitch),-cos(p.yaw)*cos(p.pitch))
 	return direction.dot(forward)>.94
 
-func goal(f,p) -> String:
-	var lift=f.world.get("well_lift",{})
+func local_grip(p) -> Marker3D:
+	if w==null or not is_instance_valid(fittings): return null
+	var lift=c.public.five_day.world.get("well_lift",{})
+	if int(lift.get("owner",0))!=p.peer_id: return null
+	if lift.get("riding",false): return w.underground.well.depth.grip
+	if w.local_hold=="crank" and w.hold_event=="D5-03" and Input.is_physical_key_pressed(KEY_E) and c.public.five_day.holds.has("crank"): return fittings.grip
+	return null
+
+# The HUD and compass must agree on which side of the shaft to use.
+# A delayed glance is a suggestion, never a new condition on the lift.
+func next_step(f,p) -> Dictionary:
+	var car=f.world.get("well_lift",{})
 	var s=f.world.get("well_repair",{})
-	var line=f.world.get("well_tools",{})
-	if s.is_empty() or lift.is_empty(): return ""
+	if s.is_empty() or car.is_empty() or w==null: return {}
+	var u=w.underground
+	var lift=u.lift
+	var inside=lift.inside(p,car.height)
+	var bottom=absf(car.height-u.well.BOTTOM)<.015
+	var top=absf(car.height-u.well.CENTER.y)<.015
+	var returning=f.done.has("rubbing")
+	if int(car.owner) not in [0,p.peer_id]:
+		return {"title":"在指示窗旁留意井口","key":"five_bypass_indicator"}
+	if car.riding:
+		var title="带着拓印上行" if returning else "下到检修台"
+		if bottom and not returning: title="打开舱门，去检修台"
+		if top and returning: title="打开舱门，带拓印回屋"
+		return {"title":title,"key":lift.CONTROL}
+	if inside:
+		if car.door_goal>0:
+			if top and returning: return {"title":"带着拓印回屋","key":"home_door"}
+			if bottom and not returning: return {} # Stepping out to the bench.
+			return {"title":"关上舱门","key":lift.CONTROL}
+		return {"title":"握住手轮","key":lift.CONTROL}
 	if not f.done.has("cage"):
-		if w.underground.lift.inside(p,lift.height): return "关上舱门" if lift.door_goal>0 else "接管梯笼"
-		if line.get("mode","")=="ready" and c.Reach.accessible(p,c.targets.five_bypass_indicator,2.4): return "按 F 把工具箱送到井口"
-		if line.get("blocked",false): return "导索卡住了，看看侧院"
-		if line.get("mode","")=="at_well": return "去车库西侧井口拿工具箱"
-		return ""
-	if int(lift.owner)!=p.peer_id: return "在指示窗旁留意井口"
-	if lift.riding: return "带着拓印上行" if f.done.has("rubbing") else "下到检修台"
-	if f.done.has("rubbing"):
-		if s.get("surfaced",false): return "带着拓印回屋"
-		if f.world.get("well_aid",{}).get("alarm_on",false): return "看清井口再上行"
-		return ""
-	if f.done.has("plate") and not s.inserted and s.selected>0:
-		if s.selected!=expected(c.public): return "拿错了，看看铭牌上的编号"
-		return "插入 BP-"+str(int(s.selected))
-	return ""
+		var line=f.world.get("well_tools",{})
+		var mode=line.get("mode","")
+		if line.get("blocked",false): return {"title":"导索卡住了，去取工具箱","key":u.tools_line.KEY}
+		if mode in ["ready","returning"] and c.residential_space.inside_home(c,p.global_position):
+			return {"title":"在指示窗送出工具箱","key":"five_bypass_indicator"}
+		if mode in ["ready","returning","outbound","at_well"]:
+			return {"title":"到车库外的窄路取工具箱","key":u.tools_line.KEY}
+		if car.resetting: return {"title":"给空舱让路","key":lift.CALL}
+		if not top:
+			var near=p.global_position.distance_to(c.ORIGIN+u.well.CENTER)<3.
+			return {"title":"叫回空舱" if near else "沿车库外的窄路去检修井","key":lift.CALL}
+		return {"title":"走进维护舱" if car.door_goal>0 else "拉开舱门","key":lift.CONTROL if car.door_goal>0 else lift.DOOR}
+	if returning and top and s.get("surfaced",false): return {"title":"带着拓印回屋","key":"home_door"}
+	if returning and (u.watch.checked or lift.inside(p,car.height,1.12)):
+		return {"title":"回到维护舱" if car.door_goal>0 else "拉开舱门","key":lift.CONTROL if car.door_goal>0 else lift.DOOR}
+	if returning: return {"title":"在台下监视器查看井口","key":u.watch.TARGET}
+	if top: return {"title":"回到维护舱，下井检修","key":lift.DOOR}
+	if f.done.has("plate") and not s.inserted:
+		if s.selected==0: return {"title":"按铭牌选一块旁路模块","key":BINDINGS.well_plate}
+		if s.selected!=expected(c.public): return {"title":"拿错了，再看一眼铭牌","key":BINDINGS.well_plate}
+		return {"title":"插入 BP-"+str(int(s.selected)),"key":BINDINGS.well_module}
+	return {}
 
 func guard(task: String,id: int) -> String:
 	if task=="return":

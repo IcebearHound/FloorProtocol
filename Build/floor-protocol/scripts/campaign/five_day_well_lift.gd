@@ -9,6 +9,7 @@ var c
 var geometry
 var drive={}
 var pulse=0.0
+var sent_axis=0
 var riders={}
 var nearby_masks={}
 var reload_pending=false
@@ -21,11 +22,11 @@ func setup(world,mesh):
 	reload_pending=true
 	w.anchor(CALL,"侧院检修井 · 呼叫空舱",geometry.CENTER+Vector3(0,.16,.38),geometry.CENTER+Vector3(0,0,1.2))
 	c.targets[CALL].get_child(0).shape.size=Vector3(.72,.22,.55)
-	w.anchor(CONTROL,"单人维护梯笼 · 手动运行",geometry.CENTER+Vector3(.296,1.1,-.28),geometry.CENTER)
+	w.anchor(CONTROL,"单人维护梯笼 · 手动运行",geometry.CENTER+Vector3(.183,1.127,-.065),geometry.CENTER)
 	w.anchor(DOOR,"维护梯笼 · 手动密闭门",geometry.CENTER+Vector3(0,1.1,.5),geometry.CENTER+Vector3(0,0,1.2))
 	for key in [CONTROL,DOOR]:
 		c.targets[key].reparent(geometry.cabin,true)
-		c.targets[key].position=Vector3(.296,1.1,-.28) if key==CONTROL else Vector3(0,1.1,.5)
+		c.targets[key].position=Vector3(.183,1.127,-.065) if key==CONTROL else Vector3(0,1.1,.5)
 		c.targets[key].set_meta("approach",Vector3.ZERO if key==CONTROL else Vector3(0,0,1.2))
 	geometry.door.set_meta("campaign_target",DOOR)
 
@@ -151,13 +152,20 @@ func pose(p) -> bool:
 
 func local_tick(delta: float):
 	var p=c.game.local_player
-	if not is_instance_valid(p) or c.public.five_day.event!="D5-03" or not c.game.pointer.gameplay() or c.game.ui_block: return
 	var s=c.public.five_day.world.get("well_lift",{})
-	if s.get("owner",0)!=p.peer_id or not inside(p,s.height): return
+	if not is_instance_valid(p) or c.public.five_day.event!="D5-03" or s.get("owner",0)!=p.peer_id or s.door>.01 or s.door_goal>0 or not inside(p,s.height):
+		sent_axis=0; pulse=0.
+		return
+	var axis=0
+	if c.game.pointer.gameplay() and not c.game.ui_block:
+		axis=int(Input.is_physical_key_pressed(KEY_C))-int(Input.is_physical_key_pressed(KEY_F))
 	pulse-=delta
-	if pulse<=0:
-		pulse=.1
-		c.request("five_well_lift","down" if Input.is_physical_key_pressed(KEY_F) else "up" if Input.is_physical_key_pressed(KEY_C) else "stop","")
+	# Direction changes and braking are immediate. Renew only a live drive
+	# or a neutral claim after re-entering the lower car and sealing it.
+	if axis==sent_axis and (pulse>0 or (axis==0 and s.riding)): return
+	if sent_axis!=0 and axis!=sent_axis and not landing(s.height): geometry.depth.engage_brake(false)
+	sent_axis=axis; pulse=.1
+	c.request("five_well_lift","down" if axis<0 else "up" if axis>0 else "stop","")
 
 func visuals():
 	var s=c.public.five_day.world.get("well_lift",{})
@@ -249,7 +257,7 @@ func restore():
 			if c.game.players.has(id): c.game.players[id].traversing=false; c.game.players[id].collision_mask=9
 		for id in nearby_masks:
 			if c.game.players.has(id) and c.game.players[id].collision_mask!=0: c.game.players[id].collision_mask=nearby_masks[id]
-	riders={}; nearby_masks={}; drive={}; geometry=null
+	riders={}; nearby_masks={}; drive={}; geometry=null; sent_axis=0; pulse=0.
 
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary: return false

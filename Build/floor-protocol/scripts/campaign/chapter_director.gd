@@ -2224,8 +2224,8 @@ func goal_text() -> String:
 			var step=five_day.refuge.next_step()
 			if not step.is_empty(): return step.title
 		if public.five_day.event=="D5-03" and is_instance_valid(game.local_player):
-			var goal=five_day.underground.repair.goal(public.five_day,game.local_player)
-			if not goal.is_empty(): return goal
+			var step=five_day.underground.repair.next_step(public.five_day,game.local_player)
+			if not step.is_empty(): return step.title
 		if public.five_day.event=="D5-02":
 			var f=public.five_day
 			if not f.done.has("folder") and five_day.underground.drawer_ready(): return "拿走蓝色文件夹"
@@ -2301,6 +2301,7 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):
+	icon_hints.drive_axis=null
 	if not camera_install.key.is_empty() or vitals.view.busy():
 		prompt.text=""
 		icon_hints.sites=[]; icon_hints.handle=null
@@ -2325,6 +2326,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				prompt.text=grip_hint
 				return
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
+	if key==five_day.underground.lift.CONTROL and public.get("five_day",{}).get("event","")=="D5-03": icon_hints.drive_axis=0
 	if key in safe07.DOORS and is_instance_valid(safe07.service_view) and safe07.service_view.comparing>0.:
 		icon_hints.handle=safe07.fittings.levers.get(key)
 		crosshair.hide()
@@ -2363,7 +2365,12 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		var transfer=public.get("five_day",{}).get("world",{}).get("evacuation",{})
 		if public.stage=="home" and transfer.get("boarded",false) and not transfer.get("arrived",false):
 			prompt.text=""
-		else: prompt.text=five_day.underground.lift.hint() if five_day.underground.lift.riders.has(game.local_player.peer_id) else "梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
+		elif five_day.underground.lift.riders.has(game.local_player.peer_id):
+			icon_hints.drive_axis=five_day.underground.lift.sent_axis
+			interaction_indicator.reset()
+			prompt.text=five_day.underground.lift.hint()
+			return
+		else: prompt.text="梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
 	if not panel.visible and actions.talking.is_empty() and not game.local_player.hidden and not game.local_player.downed and game.local_player.inventory.equipped=="powerbank" and game.local_player.inventory.amount("powerbank",game.local_player)>0:
 		prompt.text="手机充电中 · %s%% · 切换物品可收起"%roundi(phone_power.level()) if phone_power.state().get("source","")=="bank" else "手持充电宝 · [ E ] 连接手机充电 · 切换快捷物品可收起"
 	update_interaction_indicator(key,receipt)

@@ -607,7 +607,7 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_E and c.aim() in underground.repair.slots: c.request("five_well_repair",str(underground.repair.slots.find(c.aim())+1),""); return true
 		if code==KEY_Q and c.aim()==underground.lift.CALL: c.request("five_well_lift","call",""); return true
 		if code==KEY_Q and (c.aim() in [underground.lift.CONTROL,underground.lift.DOOR] or underground.lift.riders.has(c.game.local_player.peer_id)): c.request("five_well_lift","door",""); return true
-		if code in [KEY_F,KEY_C] and underground.lift.riders.has(c.game.local_player.peer_id): c.request("five_well_lift","down" if code==KEY_F else "up",""); return true
+		if code in [KEY_F,KEY_C] and underground.lift.riders.has(c.game.local_player.peer_id): return true # Sample both together in lift.local_tick.
 		if code in [KEY_E,KEY_F,KEY_R] and underground.field_input(c.aim(),code): return true
 		if code==KEY_F and c.aim()=="five_siege_window" and siege.available(): siege.open_peek(); return true
 		if code==KEY_E and c.aim()=="television" and tv.live(): tv.cinema.start(); return true

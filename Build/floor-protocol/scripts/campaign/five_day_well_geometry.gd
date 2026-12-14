@@ -217,16 +217,13 @@ func build_cabin():
 	fitted(asset.find_child("cabin",true,false),cabin,Vector3(.96,2.3,.96),Vector3(-.48,-.012,-.48))
 	for row in [[Vector3(0,-.025,0),Vector3(.96,.05,.96)],[Vector3(-.455,1.13,0),Vector3(.05,2.3,.96)],[Vector3(.455,1.13,0),Vector3(.05,2.3,.96)],[Vector3(0,1.13,-.455),Vector3(.96,2.3,.05)],[Vector3(0,2.275,0),Vector3(.96,.05,.96)]]: body_shape(cabin,row[0],row[1])
 	door=shutter.construct(self,asset.find_child("door",true,false))
-	handwheel=Node3D.new(); handwheel.name="ManualDriveHandwheel"; cabin.add_child(handwheel); handwheel.position=Vector3(.34,1.1,-.28)
-	var wheel_asset=Library.new().instantiate("urban/valve_blue_with_handle"); root.add_child(wheel_asset); wheel_asset.global_transform=Transform3D.IDENTITY
-	fitted(wheel_asset,handwheel,Vector3(.07,.22,.22),Vector3(-.035,-.11,-.11)); wheel_asset.free()
 	depth=preload("res://scripts/campaign/well_depth.gd").new(); cabin.add_child(depth); depth.build(self)
 	cabin.position=Vector3(CENTER.x,PARKED,CENTER.z); asset.free()
 
 func pose(height: float,opening: float):
 	cabin.position.y=height
 	shutter.pose(opening)
-	handwheel.rotation.x=(height-CENTER.y)*8.0
+	handwheel.rotation.z=(height-CENTER.y)*PI
 	depth.sync(CENTER.y-height)
 	# Lid stays up while the cabin intersects ground, then closes over the hole.
 	var fraction=clampf((height-CENTER.y+2.55)/.25,0,1)

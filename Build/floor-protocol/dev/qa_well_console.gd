@@ -6,9 +6,21 @@ func tap(code):
 func route():
 	await fifth_day_well_route()
 
+func fifth_day_well_route():
+	var u=c.five_day.underground
+	if u.tools_line.state().mode=="ready" and c.residential_space.inside_home(c,p.global_position):
+		check(c.handbook.destination()=="five_bypass_indicator","dispatch guidance stays at the indoor indicator before the box is sent")
+	await capture_endpoint("outset")
+	await super.fifth_day_well_route()
+
 func aim(target: Node3D):
 	await super.aim(target)
+	if target==c.targets.five_well_door and not c.public.five_day.done.has("cage"):
+		check(c.handbook.destination()=="five_well_door","compass stops at the closed shutter instead of the hidden drive")
+		await capture_endpoint("shutter")
 	if target==c.targets.five_well_toolbox:
+		var approach=target.get_parent().to_global(target.get_meta("approach"))
+		check(c.handbook.destination()=="five_well_toolbox" and approach.distance_to(p.position)<.4,"route follows the moving toolbox down to the accessible paving")
 		check(c.aim()=="five_well_toolbox" and c.five_day.hint(c.aim()).begins_with("[ E ]"),"marked case is still a real pickup under the reticle")
 		await capture_endpoint("case")
 
@@ -37,12 +49,39 @@ func lift_drive(label: String,code: int,height: float) -> bool:
 	var gauge=u.well.depth
 	if code==KEY_F:
 		key(code,true,true); await step(158)
-		key(code,false,true); await step(26)
+		if not check(p.held_arms.visible and p.arm_motion.shown_item=="none" and p.arm_motion.grip_error<.003,"operator stows the phone and grips the moving wheel"): return false
+		# A rendered frame may batch multiple fixed ticks. Measure all
+		# four representations at the same presentation boundary.
+		print("WELL_FIXED height=",u.lift.state().height," cabin=",u.well.cabin.position.y," digits=",gauge.digits.text)
+		await RenderingServer.frame_post_draw
+		var drop=u.well.CENTER.y-u.lift.state().height
+		var rendered=u.well.CENTER.y-u.well.cabin.position.y
+		var needle_depth=(.163-gauge.needle.position.y)/.326*gauge.range_m
+		print("WELL_PRESENTED drop=",drop," cabin=",rendered," needle=",needle_depth," digits=",gauge.digits.text)
+		if not check(absf(drop-rendered)<.001 and absf(drop-needle_depth)<.001 and gauge.digits.text=="%.1f m"%drop,"cabin, needle and numeric indicator match the actual depth on the displayed frame"): return false
+		await capture_endpoint("drive")
 		var stopped=u.lift.state().height
+		key(code,false,true); await step()
+		check(absf(stopped-u.lift.state().height)<.001,"release brakes on the next physics tick")
+		await RenderingServer.frame_post_draw
+		var contact=gauge.grip.global_position
 		await step(32)
-		if not check(absf(stopped-u.lift.state().height)<.01 and absf(gauge.needle.position.y)<.145,"let go halfway: both cabin and gauge stop between landings"): return false
+		if not check(absf(stopped-u.lift.state().height)<.001 and gauge.grip.global_position.distance_to(contact)<.001 and absf(gauge.needle.position.y)<.145,"let go halfway: both cabin and gauge stop between landings"): return false
 		await capture_endpoint("shaft")
+		key(KEY_C,true,true); await step(17)
+		await RenderingServer.frame_post_draw
+		var reversed=u.lift.state().height
+		check(reversed>stopped+.18 and gauge.grip.global_position.distance_to(contact)>.16,"reverse lifts both the car and the rotating handle")
+		key(KEY_F,true,true); await step(9)
+		check(absf(reversed-u.lift.state().height)<.001,"opposing keys brake instead of silently driving down")
+		key(KEY_F,false,true); key(KEY_C,false,true); await step(2)
+	else:
+		key(code,true,true); await step(278)
+		if not check(p.held_arms.visible and u.lift.sent_axis==1,"the returning operator takes the handwheel back"): return false
+		await capture_endpoint("up")
+		key(code,false,true); await step(2)
 	if not await super.lift_drive(label,code,height): return false
+	await RenderingServer.frame_post_draw
 	return check(absf(gauge.needle.position.y-(-.163 if code==KEY_F else .163))<.002,"depth needle reaches actual landing")
 
 func try_spare() -> bool:
@@ -95,7 +134,7 @@ func check_well_mouth(u) -> bool:
 	if not check(is_instance_valid(face) and face.online and not face.feed.texture and face.latched,"powered but no instant picture; mechanical lock is current"): return false
 	check(face.mode=="taken" and face.buttons[2].disabled and face.buttons[3].disabled,"box in pack cannot move on the guide")
 	await step(50)
-	check(watch.displayed_at<0 and not watch.feed.texture,"no early signal")
+	check(watch.displayed_at<0 and not watch.feed.texture and not watch.checked and c.handbook.destination()==watch.TARGET,"no early signal or premature change of destination")
 	for i in 220:
 		if not watch.frames.is_empty(): break
 		await step()
@@ -105,6 +144,7 @@ func check_well_mouth(u) -> bool:
 		if watch.displayed_at>=frame.time: break
 		await step()
 	if not check(watch.feed.texture==frame.texture and face.silhouette==frame.seen and face.age>=2.,"exposure and sighting travel together through delay buffer"): return false
+	check(watch.checked and c.handbook.destination()==u.lift.CONTROL,"after seeing the delayed frame the operator is directed to the lower cage")
 	await capture_endpoint("monitor")
 	if not face.ringing: tap(KEY_1)
 	await step(5*60)

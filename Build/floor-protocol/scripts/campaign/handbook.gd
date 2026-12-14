@@ -91,6 +91,9 @@ func unscoped_destination() -> String:
 		if c.public.five_day.event=="D5-07" and is_instance_valid(c.game.local_player):
 			var bedside=c.five_day.medical_care.next_step()
 			if not bedside.is_empty(): return bedside.key
+		if c.public.five_day.event=="D5-03" and is_instance_valid(c.game.local_player):
+			var well_step=c.five_day.underground.repair.next_step(c.public.five_day,c.game.local_player)
+			if not well_step.is_empty(): return well_step.key
 		if c.public.five_day.event=="D5-04" and is_instance_valid(c.game.local_player):
 			var refuge_step=c.five_day.refuge.next_step()
 			if not refuge_step.is_empty(): return refuge_step.key

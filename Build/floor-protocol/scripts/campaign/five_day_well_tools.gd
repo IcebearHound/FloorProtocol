@@ -91,6 +91,9 @@ func visuals():
 	if body.get_meta("campaign_target")!=desired: body.set_meta("campaign_target",desired)
 	body.position=STORED if s.get("mode","")=="stored" else START.lerp(END,float(s.get("progress",0)))
 	if body.visible:
+		# Approach from the wide end of the lane, on the paving rather than
+		# at a constant offset below a descending carrier.
+		c.targets[KEY].set_meta("approach",Vector3(0,w.underground.well.CENTER.y-body.position.y,.82))
 		var jam=s.get("blocked",false)
 		badge.albedo_color=Color("ff875f") if jam else Color("ffbd41")
 		badge.emission=badge.albedo_color

@@ -1099,6 +1099,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						if not check(kit.alarm_sound.playing and kit.alarm_model.is_visible_in_tree() and not c.public.five_day.world.preparation.alarm_tested,"real test lights and plays before receipt"): return false
 						tested_beacon=true
 						await capture_endpoint("alarm-live")
+				if event=="D5-03" and task_id=="crank" and not screen_captured and float(c.public.five_day.holds.get("crank",{}).get("progress",0))>=1.7:
+					screen_captured=true
+					if DisplayServer.get_name()!="headless":
+						var repair=c.five_day.underground.repair
+						if not check(repair.local_grip(p)==repair.fittings.grip and p.held_arms.is_visible_in_tree() and p.arm_motion.shown_item=="none" and p.arm_motion.grip_error<.003,"operator grips the red wheel during the real latch stroke"): return false
+						await capture_endpoint("bench")
 				if event=="D4-02" and task_id.begins_with("board_") and not screen_captured:
 					var work=c.public.five_day.holds.get(task_id,{})
 					var fraction=float(work.get("progress",0))/float(task.seconds)

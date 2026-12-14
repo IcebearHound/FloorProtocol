@@ -19,6 +19,7 @@ var camera: Camera3D
 var feed: TextureRect
 var face: Control
 var seen=false
+var checked=false
 var frames=[]
 var pending=false
 var epoch=0
@@ -84,6 +85,7 @@ func sample():
 
 func visuals():
 	c.targets[TARGET].collision_layer=4 if c.public.five_day.event=="D5-03" else 0
+	if c.public.five_day.event!="D5-03" or not c.public.five_day.done.has("rubbing"): checked=false
 	if not is_instance_valid(viewport): return
 	var p=c.game.local_player
 	if c.modal_key!=PANEL or not c.panel.visible: clear(); return
@@ -103,7 +105,9 @@ func visuals():
 	var delay=now-displayed_at if displayed_at>=0 else -1.
 	if delay>DELAY+1.5:
 		feed.texture=null; seen=false
+	elif delay>=DELAY and feed.texture!=null and f.done.has("rubbing") and int(f.world.well_lift.owner)==p.peer_id:
+		checked=true
 	var warmup=clampf((now-float(frames[0].time))/DELAY,0.,1.) if not frames.is_empty() else 0.
 	face.update_state(f,true,delay,seen,warmup)
 
-func restore(): clear(); camera_model=null
+func restore(): clear(); camera_model=null; checked=false

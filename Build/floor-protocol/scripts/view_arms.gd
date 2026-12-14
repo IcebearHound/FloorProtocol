@@ -26,6 +26,7 @@ var sleeve_parts=[]
 var sleeve_solver
 var sleeve_bones=PackedInt32Array()
 var grip_error=0.0
+var wheel_reach=0.
 
 func build(p):
 	player=p
@@ -127,6 +128,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
 	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; player.held_arms.hide()
+	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D5-03":
+		var handle=chapter.five_day.underground.repair.local_grip(player)
+		if is_instance_valid(handle):
+			turn_wheel(handle,delta)
+			return
+	wheel_reach=0.
 	var bag=player.inventory; var acting=bag.busy(player); var progress=bag.progress(player)
 	var action=bag.action if acting else ""
 	var item=player.held_item.current; shown_item=item
@@ -271,6 +278,21 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if retreat: pull_line(chapter,item)
 	if pulling:
 		chapter.five_day.preparation.boarding.draw_hand(player,self)
+
+# Stow the model, not the inventory slot. Match the rotating pin even
+# when the player changes their gaze, aspect ratio or field of view.
+func turn_wheel(handle: Marker3D,delta: float):
+	for model in item_models.values(): model.hide()
+	player.held_detector.hide(); player.held_light.hide(); player.lamp.hide()
+	shown_item="none"
+	wheel_reach=minf(wheel_reach+delta,.14)
+	var at=handle.global_position
+	if not player.camera.is_position_in_frustum(at): return
+	if not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return
+	var uv=player.camera.unproject_position(at)/player.camera.get_viewport().get_visible_rect().size
+	var contact=view_camera.project_position(uv*Vector2(viewport.size),.60)+Vector3(.005,-.036,.008)
+	fill.light_energy=.53
+	place_sleeve(player.equipment,Transform3D.IDENTITY,wheel_reach,contact,true)
 
 # Project the moving handle into the equipment lens. The wrist follows the
 # actual cord even if we are still running or turning to look back.

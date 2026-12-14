@@ -64,7 +64,7 @@ func _process(_delta):
 			var near=here.distance_squared_to(station)<21.16
 			var aimed=(bay or near) and chapter.presentation_aim()==key
 			active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(cue) and cue.visible))
-			if key in ["five_well_plate","five_well_module","five_well_mark","five_well_crank","five_well_rubbing"] and here.distance_to(station)<1.8: active=true
+			if key.begins_with("five_well_") and here.distance_to(station)<1.8: active=true
 			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(station)<2.25: active=true
 			if not active and not lead.is_finite() and (not ready or not route.get("staged",false)):
 				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO

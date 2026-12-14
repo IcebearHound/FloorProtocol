@@ -8,6 +8,7 @@ var pointer: Node3D
 var flag: Label3D
 var station: Label3D
 var station_light: StandardMaterial3D
+var grip: Marker3D
 var wheel_tick: AudioStreamPlayer3D
 var return_tick: AudioStreamPlayer3D
 var fold: AudioStreamPlayer3D
@@ -44,10 +45,12 @@ func build(r):
 	plate(r.lever,Vector3(0,.095,0),Vector3(.078,.046,.057),GOLD)
 	plate(r.lever,Vector3(0,.095,-.029),Vector3(.056,.009,.004),INK)
 	return_tick=source(gauge,CONTACT,-15.,1.05)
-	# A brass grip makes the red wheel readable through a full revolution.
-	plate(r.wheel,Vector3(0,0,.085),Vector3(.036,.036,.17),TRIM)
-	plate(r.wheel,Vector3(.103,.067,-.054),Vector3(.028,.028,.084),GOLD)
-	plate(r.wheel,Vector3(.103,.067,-.098),Vector3(.031,.031,.01),PAPER)
+	plate(self,Vector3(.67,.91,-.239),Vector3(.22,.18,.165),CAST)
+	var base=mount(self,Vector3(.67,1.02,-.39),PI)
+	base.rotation.x=-.58
+	plate(base,Vector3(0,0,-.138),Vector3(.212,.2,.128),INK)
+	r.wheel=mount(base,Vector3.ZERO)
+	grip=preload("res://scripts/campaign/well_drive.gd").build(base,r.wheel,126.,Color("c43e26"))
 	wheel_tick=source(r.wheel,CONTACT,-20.,.78)
 	# The dispensing animation and foley share the bench's local frame,
 	# not map Y (the same ordinate would otherwise be upstairs).

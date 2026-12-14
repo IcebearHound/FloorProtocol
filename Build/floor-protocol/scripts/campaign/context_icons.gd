@@ -14,6 +14,7 @@ var is_notice=false
 var sites=[]
 var drawn_sites=[]
 var handle: Node3D
+var drive_axis=null
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -71,7 +72,14 @@ func _process(_delta):
 	size.y=height
 	var x=(source.get_parent().size.x-surface.size.x)*.5
 	var occupied=is_instance_valid(indicator) and indicator.is_visible_in_tree()
-	var top=minf(694. if occupied else 525.,742.-height)
+	var top=minf(694. if occupied or drive_axis!=null else 525.,742.-height)
+	if drive_axis!=null and get_child_count()==2:
+		# The direction keys never trade places. Show which side is
+		# engaged, and release both highlights when the brake is set.
+		for chip in get_children():
+			if not chip is Prompt or chip.binding not in ["按住 F","按住 C"]: continue
+			var active=drive_axis==(-1 if chip.binding=="按住 F" else 1)
+			if active!=chip.primary: chip.primary=active; chip.queue_redraw()
 	if is_notice: top=minf(752.,827.-height)
 	if is_instance_valid(handle) and not occupied:
 		var eye=get_viewport().get_camera_3d()
