@@ -93,6 +93,10 @@ func visuals():
 	var evacuation=event in ["E-01","E-02"] and p.position.y-c.ORIGIN.y< -8
 	var night=event=="D5-07" and f.world.get("medical_care",{}).get("rotation",{}).get("active",false)
 	drip.global_position=c.ORIGIN+(w.medical_care.surface if night else w.evacuation.bridge+Vector3(0,1,0))
+	if night:
+		var time=float(world.medical_care.rotation.elapsed)
+		drip.volume_db=lerpf(-40.,-23.,smoothstep(4.1,5.7,time))
+	else: drip.volume_db=-27.
 	drip.set_meta("loop_active",evacuation or night)
 	if evacuation or night:
 		if not drip.playing: drip.play()

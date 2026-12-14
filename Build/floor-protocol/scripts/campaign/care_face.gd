@@ -28,7 +28,10 @@ static func read(owner,station: String) -> Dictionary:
 		d.title="轮班表"
 		d.count=count; d.total=total; d.ready=ready; d.lamp=lamp and seconds>0; d.signed=not record.is_empty()
 		d.rows=[["伤情卡","已填" if not record.is_empty() else "还没填"],["床边灯","已固定" if lamp and seconds>0 else "还没亮"],["同意轮班","%d  /  %d"%[count,total]]]
-		d.controls.append(["起身继续值守","rest_cancel","bath"] if ready else ["准备休息","rest_ready","bath"])
+		d.blocker=preload("res://scripts/campaign/five_day_care_rest.gd").missing(s)
+		d.progress=clampf(float(r.get("elapsed",0))/8.,0.,1.)
+		if ready: d.controls.append(["取消轮班","rest_cancel","bath"])
+		elif d.blocker.is_empty(): d.controls.append(["准备休息","rest_ready","bath"])
 	elif station=="five_medical_lamp":
 		d.title="应急灯"
 		d.seconds=seconds
@@ -228,19 +231,10 @@ func draw_wrist():
 
 func draw_watch():
 	plate("守夜交接","A - 02")
-	var center=Vector2(140,183); var due=PI
-	draw_circle(center,95,Color("131a1b"),true,-1,true)
-	for i in 60:
-		var offset=Vector2.UP.rotated(TAU*i/60.)
-		draw_line(center+offset*85,center+offset*(74 if i%5==0 else 81),PAPER if i%5==0 else STEEL,2.3,true)
-	draw_arc(center,67,-PI/3,due-PI/2,48,MINT,4,true)
-	draw_line(center,center+Vector2.UP*54,PAPER,3,true)
-	draw_line(center,center+Vector2.DOWN*39,AMBER,6,true)
-	draw_circle(center,6,AMBER)
+	preload("res://scripts/campaign/night_watch.gd").dial(self,Vector2(140,183),96.,data.progress)
 	word(266,121,"06:00",32,MINT,-1,HORIZONTAL_ALIGNMENT_LEFT,Ink.INDEX)
 	word(378,120,"天亮交班",19,PAPER)
-	var caption="先填伤情卡" if not data.signed else "先固定手电" if not data.lamp else "你已准备好" if data.ready else "还没轮到你"
-	if data.signed and data.lamp and not data.ready: caption="准备好就靠墙坐下"
+	var caption=data.blocker if not data.blocker.is_empty() else "你已准备好" if data.ready else "准备好就靠墙坐下"
 	word(266,174,caption,21,PAPER)
 	for i in mini(8,data.total):
 		draw_circle(Vector2(275+i*32,215),9,MINT if i<data.count else STEEL,true,-1,true)

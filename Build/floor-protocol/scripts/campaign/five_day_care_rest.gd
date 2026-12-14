@@ -7,6 +7,8 @@ var care:
 var poses={}
 var overlay: CanvasLayer
 var display
+var threshold
+var hid_hud=false
 func sleeping() -> bool:
 	return not poses.is_empty() and care!=null and is_instance_valid(care.c.game.local_player) and poses.has(care.c.game.local_player.peer_id)
 
@@ -15,6 +17,8 @@ func setup(owner):
 	overlay=CanvasLayer.new(); overlay.layer=15; care.w.root.add_child(overlay)
 	display=preload("res://scripts/campaign/night_watch.gd").new()
 	overlay.add_child(display)
+	threshold=preload("res://scripts/campaign/bath_threshold.gd").new()
+	care.w.root.add_child(threshold)
 	overlay.hide()
 func state() -> Dictionary: return care.state().get("rotation",{})
 func initialize():
@@ -86,13 +90,22 @@ func ready_here(s: Dictionary) -> bool:
 	var token=Identity.token(care.c,care.c.game.local_player.peer_id)
 	return s.get("members",{}).get(token,{}).get("ready",false)
 
+static func missing(s: Dictionary) -> String:
+	if not s.get("consumed",false): return "先包扎好伤口"
+	if s.get("record",{}).is_empty(): return "先填好伤情卡"
+	if not s.get("lamp_fixed",false): return "先把手电夹好"
+	if float(s.get("light_seconds",0))<=0: return "给手电换电池"
+	if not s.get("comfort",false): return "先让伤者坐稳或喝水"
+	return ""
+
 func hint() -> String:
 	var s=care.c.public.five_day.world.get("medical_care",{}).get("rotation",{})
 	if care.c.public.five_day.event!="D5-07": return ""
-	if s.get("active",false): return ("等同伴回到卫生间。" if not s.waiting.is_empty() else "天色正在变亮。")+"\n[ 空格 ] 起身"
+	if s.get("active",false): return ""
 	if ready_here(s): return "[ 空格 ] 取消轮班 · 等同伴准备"
 	var f=care.c.public.five_day
-	if not f.world.get("medical_care",{}).get("comfort",false): return "照料好伤者再休息"
+	var blocker=missing(f.world.get("medical_care",{}))
+	if not blocker.is_empty(): return blocker
 	if care.c.game.players.size()==1: return "[ E ] 靠墙歇到天亮"
 	return "[ E ] 准备交替休息 · 已准备 %d / %d"%[s.get("members",{}).values().filter(func(row): return row.ready).size(),care.c.game.players.size()]
 func input(event: InputEvent) -> bool:
@@ -110,34 +123,65 @@ func pose(p) -> bool:
 	if token.is_empty() or (s.members.size()>1 and token==watcher(s)): release(p); return false
 	if not poses.has(p.peer_id): poses[p.peer_id]={"avatar":p.avatar.transform,"camera":p.camera.transform if p.local else Transform3D.IDENTITY}
 	var at=s.members[token].position; p.position=care.c.ORIGIN+Vector3(at[0],at[1],at[2]); p.velocity=Vector3.ZERO; p.avatar.locomotion="seated"; p.avatar.moving=false
-	if p.local: p.camera.position=Vector3(0,1.04,0); p.arm_motion.conceal()
+	if p.local:
+		p.camera.position=Vector3(0,1.04,0); p.arm_motion.conceal()
+		if is_instance_valid(p.lamp): p.lamp.hide()
+		var door=care.c.door_pivot("bath_door")
+		if is_instance_valid(door): p.camera.look_at(door.to_global(Vector3(.47,.075,-.064)))
 	return true
 func release(p):
 	if not poses.has(p.peer_id): return
 	var old=poses[p.peer_id]; p.avatar.transform=old.avatar; p.avatar.locomotion="idle"
 	if p.local: p.camera.transform=old.camera
 	poses.erase(p.peer_id)
+func cover_hud(covered: bool):
+	if covered==hid_hud: return
+	if not is_instance_valid(care.c.ui): return
+	if covered and not care.c.ui.visible: return
+	hid_hud=covered
+	care.c.ui.visible=not covered
+
+func showing_clock() -> bool:
+	return is_instance_valid(overlay) and overlay.visible
+
+func suspend():
+	if not is_instance_valid(overlay) or not is_instance_valid(threshold) or not threshold.visible: return
+	overlay.hide()
+	cover_hud(false)
+	threshold.pause(true)
+	care.w.media.drip.stream_paused=true
+
 func visuals():
 	if not is_instance_valid(overlay): return
 	var f=care.c.public.five_day; var s=f.world.get("medical_care",{}).get("rotation",{})
 	overlay.visible=f.event=="D5-07" and s.get("active",false)
 	if not overlay.visible:
+		cover_hud(false)
+		if threshold.visible: threshold.finish()
 		for p in care.c.game.players.values(): release(p)
 		return
 	var p=care.c.game.local_player; var asleep=pose(p)
 	var progress=clampf(float(s.elapsed)/8.,0,1)
 	var solo=s.members.size()==1
-	var phase=progress if solo or s.members.size()>2 and asleep and not s.watchers.has(Identity.token(care.c,p.peer_id)) else fmod(progress*2,1.)
+	var unbroken=solo or not s.watchers.has(Identity.token(care.c,p.peer_id))
+	var phase=progress if unbroken else fmod(progress*2,1.)
 	var stall=""
 	if not s.waiting.is_empty(): stall="等同伴回来。"
 	elif not f.world.medical_care.lamp_fixed or f.world.medical_care.light_seconds<=0: stall="灯灭了，起身去看看。"
-	display.sync(progress,phase,solo,asleep,stall)
+	var blocked=care.c.panel.visible or care.c.game.ui_block
+	overlay.visible=not blocked
+	cover_hud(asleep and not blocked)
+	var peek=asleep and not blocked and care.c.game.pointer.gameplay() and Input.is_physical_key_pressed(KEY_F)
+	display.sync(progress,phase,solo,asleep,stall,peek)
+	threshold.sync(care.c.door_pivot("bath_door"),float(s.elapsed),not stall.is_empty())
 	for member in care.c.game.players.values():
 		if member!=p: pose(member)
 func restore():
 	if care and care.c:
 		for p in care.c.game.players.values(): release(p)
-	poses={}; overlay=null; display=null
+	if hid_hud: cover_hud(false)
+	if is_instance_valid(threshold): threshold.finish()
+	poses={}; overlay=null; display=null; threshold=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("members") is Dictionary or not s.get("watchers") is Array or not s.get("waiting") is Array or not s.get("active") is bool or not s.get("finished") is bool: return false
 	var n=s.get("elapsed")

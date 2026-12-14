@@ -59,21 +59,6 @@ func _process_modification():
 	for finger in palms.right.fingers:
 		orient(finger[0],Basis(frame.z,[0,.28,.65,.40][finger[1]])*world_pose(finger[0]).basis.orthonormalized())
 
-func palm_points(side: String,basis: Basis) -> PackedVector3Array:
-	var wrist=world_pose(chains[side].hand); var inverse=basis.inverse()
-	var points=PackedVector3Array(); var poses={}
-	for vertex in palms[side].skin:
-		var point=Vector3.ZERO; var total=0.0
-		for part in vertex:
-			if not poses.has(part[0]):
-				var bone=world_pose(part[0]); bone.origin-=wrist.origin
-				poses[part[0]]=bone
-			point+=(poses[part[0]]*part[1])*part[2]; total+=float(part[2])
-		if total>0: points.append(inverse*(point/total))
-	if points.is_empty():
-		for point in palms[side].points: points.append(inverse*(wrist.basis*point))
-	return points
-
 func sync_handset():
 	if not presenting or not is_instance_valid(handset) or not chains.has("right"): return
 	# skeleton_updated exposes the final skinned pose, including animation blends.

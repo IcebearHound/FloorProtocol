@@ -441,7 +441,9 @@ func _interaction_hint(key: String) -> String:
 		return "[ E ] 拿起图示卡   [ F ] 看图示"
 	var supplies_hint=medical_care.supplies.hint(key)
 	if not supplies_hint.is_empty(): return supplies_hint
-	if c.public.five_day.event=="D5-07" and c.Layout.base_key(key)=="bath": return medical_care.rest.hint()+"\n[ F ] 看轮班表"
+	if c.public.five_day.event=="D5-07" and c.Layout.base_key(key)=="bath":
+		var watch=medical_care.rest.hint()
+		return watch+"\n[ F ] 看轮班表" if not watch.is_empty() else "[ F ] 看轮班表"
 	if c.public.five_day.event=="D5-05":
 		if key in ["five_gate_metro_near","five_gate_metro_far"]: return "[ E ] 开关地铁方向分隔闸"
 		if key=="five_hatch":

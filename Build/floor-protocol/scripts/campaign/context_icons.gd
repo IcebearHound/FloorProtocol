@@ -15,6 +15,7 @@ var sites=[]
 var drawn_sites=[]
 var handle: Node3D
 var drive_axis=null
+var above_hands=false
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -73,6 +74,7 @@ func _process(_delta):
 	var x=(source.get_parent().size.x-surface.size.x)*.5
 	var occupied=is_instance_valid(indicator) and indicator.is_visible_in_tree()
 	var top=minf(694. if occupied or drive_axis!=null else 525.,742.-height)
+	if above_hands: top=source.get_parent().size.y*.5-height-56.
 	if drive_axis!=null and get_child_count()==2:
 		# The direction keys never trade places. Show which side is
 		# engaged, and release both highlights when the brake is set.

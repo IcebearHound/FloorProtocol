@@ -8,6 +8,7 @@ class ClientGame extends Base.Game:
 	var reconnect_token="care-local-client"
 class ClientContext extends Base.Context:
 	var Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
+	var five_day={"hold_event":""}
 	var aimed=""
 	var requests=[]
 	var paused=false
@@ -110,6 +111,18 @@ func run():
 	input.keycode=KEY_SPACE; w.c.requests=[]
 	s.rotation.members={remote_token:{"ready":true},local_token:{"ready":false}}
 	check(not care.rest.input(input) and w.c.requests.is_empty(),"unready local player cannot revoke teammate consent with Space")
+	var ready_state=s.duplicate(true)
+	ready_state.consumed=true; ready_state.record={"time":45}; ready_state.comfort=true
+	ready_state.lamp_fixed=true; ready_state.light_seconds=20.
+	w.c.public.five_day.world.medical_care=ready_state
+	check(face.read(care,"bath").controls[0][1]=="rest_ready" and "[ E ]" in care.rest.hint(),"one watch entry appears when the bedside is ready")
+	for field in ["consumed","record","lamp_fixed","light_seconds","comfort"]:
+		var value=ready_state[field]
+		ready_state[field]={} if field=="record" else 0. if field=="light_seconds" else false
+		var watch=face.read(care,"bath")
+		check(watch.controls.is_empty() and not watch.blocker.is_empty() and watch.blocker==care.rest.hint(),"no unusable watch shortcut without "+field)
+		ready_state[field]=value
+	w.c.public.five_day.world.medical_care=s
 	s.rotation.members[local_token].ready=true
 	tag=face.read(care,"bath")
 	check(tag.controls.size()==1 and tag.controls[0][1]=="rest_cancel" and care.rest.input(input) and w.c.requests==[["five_medical","rest_cancel"]],"ready identity has only the withdrawal action")

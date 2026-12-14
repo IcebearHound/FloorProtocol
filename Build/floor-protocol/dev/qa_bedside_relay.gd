@@ -2,13 +2,14 @@ extends "res://dev/qa_hatch_relay.gd"
 ## Start directly from a saved, untreated bite. Each side drives its own
 ## camera and keyboard; synchronize only at observable scene transitions.
 func expected_event(): return "D5-07"
+func treated_save(): return expected_event() in ["E-01","E-02"]
 
 func ready() -> bool:
 	return game.phase=="playing" and c.active and not c.receiving_boot and not game.campaign_loading.busy and is_instance_valid(game.local_player) and c.public.get("five_day",{}).get("event","")==expected_event()
 
 func owner_route():
 	var file=OS.get_environment("FLOOR_RELAY_SAVE")
-	if not check(c.model.load_game(file) and c.model.data.five_day.event==expected_event() and c.model.data.five_day.injury.treated==(expected_event() in ["E-01","E-02"]),"correct saved injury stage"): return
+	if not check(c.model.load_game(file) and c.model.data.five_day.event==expected_event() and c.model.data.five_day.injury.treated==treated_save(),"correct saved injury stage"): return
 	if not check(c.model.data.members.has(game.reconnect_token.sha256_text()) and c.model.save_game(),"isolated copy preserves identity"): return
 	game.listen_port=port
 	game.boot_args.append("--host-test"); game.host_game(); game.boot_args.remove_at(game.boot_args.size()-1)

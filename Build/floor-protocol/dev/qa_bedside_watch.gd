@@ -16,6 +16,18 @@ func route():
 	check(props.visible and props.receiver.global_position.is_equal_approx(props.radio_mark.global_position+Vector3.UP*.1) and props.speaker.position.is_equal_approx(props.speaker_slot) and props.radio_mark.global_position.is_equal_approx(c.ORIGIN+props.radio_slot),"dawn leaves both receivers and the tuning ray on the same shelf without overlap")
 	check(not care.rest.overlay.visible and not care.rest.sleeping() and p.camera.position.y>1.4,"dawn returns the player to standing")
 
+func capture_endpoint(tag: String="endpoint"):
+	await super.capture_endpoint(tag)
+	if tag!="watch-start": return
+	var watch=c.five_day.medical_care.rest
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
+	var at=watch.state().elapsed
+	await step(12)
+	check(c.paused and c.ui.visible and c.panel.is_visible_in_tree() and not watch.overlay.visible and watch.threshold.glass.stream_paused and is_equal_approx(watch.state().elapsed,at),"pause covers the watch and freezes its clock and footsteps")
+	await super.capture_endpoint("watch-pause")
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
+	check(not c.paused and watch.overlay.visible and not c.ui.visible and not watch.threshold.glass.stream_paused and watch.state().elapsed>at,"resume restores the same watch, not another intro")
+
 func aim(target: Node3D):
 	await super.aim(target)
 	var name=c.aim()
@@ -29,7 +41,15 @@ func aim(target: Node3D):
 			elif p.inventory.equipped=="care_kit": await capture_endpoint("place-case")
 			elif c.five_day.medical_care.state().lamp_fixed: await capture_endpoint("lit-surface")
 		"five_patient":
-			if p.inventory.equipped=="care_water": await capture_endpoint("offer-drink")
+			if p.inventory.equipped=="care_water":
+				await capture_endpoint("offer-drink")
+				var arm=c.five_day.wound_visuals
+				var solver=arm.view_solver
+				var bounds=solver.palm_bounds("right",arm.palm_pose.basis)
+				var wrist=solver.world_pose(solver.chains.right.hand).origin
+				var foot=arm.bottle_box.get_center()
+				foot.y=arm.bottle_box.position.y
+				check(bounds.size.x<.23 and arm.palm_pose.origin.distance_to(wrist)<.15 and arm.lit_bottle.to_global(foot).distance_to(arm.palm_pose.origin)<.002,"original bottle base rests on the measured palm without a map-offset jump")
 		"bath":
 			if watched: return
 			watched=true

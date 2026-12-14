@@ -399,6 +399,9 @@ func step_pivot(delta: float):
 	pitch=clampf(pitch+turn_level*part,-1.4,1.4)
 
 func apply_mouse_look(motion: Vector2):
+	# The seated view temporarily faces the locked door. Never accumulate
+	# mouse travel to be applied all at once on standing up.
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.sleeping(): return
 	if shoulder.applied and not game.ui_block:
 		shoulder.aim(self,motion); return
 	# Unscaled screen pixels preserve sensitivity when canvas stretch changes.

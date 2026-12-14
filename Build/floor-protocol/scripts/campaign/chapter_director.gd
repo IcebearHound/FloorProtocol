@@ -728,7 +728,7 @@ func refresh_objective_hud(delta: float=0.0):
 	if retreat:
 		title.text="东门   00:%02d"%ceili(public.five_day.gate_remaining)
 		field_heading.text="他们来了"
-	objective_hud.visible=camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not (home_story and is_instance_valid(game.local_player) and five_day.pizza.seated(game.local_player.peer_id)) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	objective_hud.visible=camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.showing_clock() and not (home_story and is_instance_valid(game.local_player) and five_day.pizza.seated(game.local_player.peer_id)) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
@@ -2288,7 +2288,9 @@ func _process(delta: float):
 	if is_instance_valid(household_view): household_view.update()
 	if trace: trace.mark("presentation/household")
 	if State.FiveDay.active(public):
-		if paused or failure: five_day.evacuation.route.cargo_audio={}
+		if paused or failure:
+			five_day.evacuation.route.cargo_audio={}
+			five_day.medical_care.rest.suspend()
 		else: five_day.update_visuals(delta)
 	if trace: trace.mark("presentation/five_day_visuals")
 	if is_instance_valid(stamina_status): stamina_status.visible=false
@@ -2312,6 +2314,7 @@ func _process(delta: float):
 
 func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.drive_axis=null
+	icon_hints.above_hands=false
 	if not camera_install.key.is_empty() or vitals.view.busy():
 		prompt.text=""
 		icon_hints.sites=[]; icon_hints.handle=null
@@ -2337,6 +2340,8 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				return
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
 	if key==five_day.underground.lift.CONTROL and public.get("five_day",{}).get("event","")=="D5-03": icon_hints.drive_axis=0
+	if key=="five_patient" and public.get("five_day",{}).get("event","")=="D5-07":
+		icon_hints.above_hands=five_day.medical_care.bottle_in_hand()
 	if key in safe07.DOORS and is_instance_valid(safe07.service_view) and safe07.service_view.comparing>0.:
 		icon_hints.handle=safe07.fittings.levers.get(key)
 		crosshair.hide()

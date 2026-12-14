@@ -69,6 +69,16 @@ func run():
 		avatar.build(false,3,skin); avatar.set_process(false); avatar.animation.pause()
 		var equipment=preload("res://scripts/actor_equipment.gd").new(); avatar.skeleton.add_child(equipment); equipment.build(player,avatar.skeleton)
 		var phone=preload("res://scripts/held_prop_factory.gd").create("phone",equipment.library); avatar.add_child(phone); phone.hide(); equipment.items.phone=phone
+		# Quantized blend weights must not amplify a map translation into
+		# a different grip. Compare each vertex, not just the mean.
+		for side in ["right","left"]:
+			var near=equipment.palm_points(side,Basis.IDENTITY)
+			player.position.x+=3000.
+			var far=equipment.palm_points(side,Basis.IDENTITY)
+			player.position.x-=3000.
+			var drift=0.
+			for i in near.size(): drift=maxf(drift,near[i].distance_to(far[i]))
+			check(not near.is_empty() and drift<.001,skin+" "+side+" hand stays within 1 mm at apartment origin")
 		avatar.skeleton.skeleton_updated.connect(observe.bind(equipment))
 		for key in ITEMS:
 			player.held_item.current=key

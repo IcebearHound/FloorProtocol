@@ -1628,6 +1628,8 @@ func capture_medical_processing(original_token: String) -> bool:
 		ok=check(indicator.wrap_cue.is_visible_in_tree() and not Rect2(Vector2.ZERO,indicator.size).has_point(panel_point),"six-wrap cue leaves the actual visible wound clear") and ok
 		if game.players.size()==1:
 			ok=check(not indicator.current.get("wrap",{}).get("handoff",true) and not c.objective_hud.visible,"no solo handoff or duplicate objective while wrapping") and ok
+		ok=check(indicator.current.get("status","")=="active","a held E shows active cloth, not the paused cue") and ok
+		await capture_endpoint("medical-wrapping")
 	# Pause through the actual key release before consulting the backup card.
 	# Encoding a screenshot must not finish the remaining care hold first.
 	if s.guidance=="nurse": key(KEY_E,false,true); await step(3)
@@ -3050,14 +3052,34 @@ func fifth_day_refuge_route():
 		var watch=c.five_day.medical_care.rest
 		if not check(watch.state().active and watch.sleeping() and is_equal_approx(p.camera.position.y,1.04),"E starts a seated solo watch"): return
 		await capture_endpoint("watch-start")
-		key(KEY_F); key(KEY_F,false); await step(4)
-		if not check(not c.panel.visible and watch.sleeping() and c.five_day.media.drip.playing,"the sleeping player hears the pipe without opening the wall prompt"): return
+		var saved_yaw=p.yaw; var saved_pitch=p.pitch
+		p.apply_mouse_look(Vector2(275.,190.))
+		key(KEY_F,true,true); await step(16)
+		var threshold=watch.threshold
+		var watching=watch.display.peeking and watch.display.closed<.05 and threshold.visible and threshold.glass.playing
+		var original_aim=p.yaw==saved_yaw and p.pitch==saved_pitch
+		if watching: await capture_endpoint("watch-crack")
+		key(KEY_F,false,true); await step(22)
+		if not check(watching and original_aim and not watch.display.peeking and watch.display.closed>.5,"holding F opens the lids onto the real door without changing standing aim; release closes them"): return
+		if not check(not c.panel.visible and watch.sleeping() and c.five_day.media.drip.playing and not c.ui.visible and not c.five_day.wound_visuals.patient_arm.visible,"the pipe remains audible without a wound, receipt or wall panel over the view"): return
 		key(KEY_SPACE); key(KEY_SPACE,false); await step(3)
 		if not check(not watch.state().active and not watch.sleeping() and p.camera.position.y>1.4,"Space withdraws only local consent and restores standing eye height"): return
+		# A slow GL frame can batch several physics steps before any HUD
+		# presentation. Check the actual first rendered frame after release.
+		print("WATCH_RELEASE pre-draw hud=",c.ui.visible," shaft=",threshold.visible," glass=",threshold.glass.playing)
+		await process_frame
+		if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
+		if not check(c.ui.visible and not threshold.visible and not threshold.glass.playing,"first rendered standing view restores HUD and stops the light and steps"): return
+		if "rest" in OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false): await save_checkpoint("rest")
 		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(240)
 		if not check(watch.sleeping() and watch.overlay.visible and not c.crosshair.visible and not c.objective_hud.visible and c.prompt.text.is_empty(),"rest projection replaces the task and interaction prompts"): return
 		await capture_endpoint("watch-midnight")
-		await step(300)
+		key(KEY_F,true,true); await step(15)
+		await capture_endpoint("watch-shadow")
+		await step(118)
+		await capture_endpoint("watch-empty")
+		key(KEY_F,false,true); await step(167)
+		if not check(c.ui.visible and not watch.overlay.visible and not threshold.visible and not c.five_day.media.drip.playing,"dawn extinguishes the threshold, eyelids and bedside sound and restores the HUD"): return
 		if not check(c.public.five_day.event=="E-01" and c.public.five_day.injury.treated,"actual medical supplies, stable dressing, record, comfort and consent rotation reach dawn"): return
 		if not await boundary_checkpoint("E-01"): return
 		if wants_after("E-01"): await dawn_evacuation_route()

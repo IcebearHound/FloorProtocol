@@ -220,9 +220,9 @@ func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node
 		var support: Vector3=eye.basis*Vector3(.015,.92,.39)
 		var normal: Vector3=(support-y*support.dot(y)).normalized()
 		hand_frame=Basis(normal,y,normal.cross(y)).orthonormalized()
-	if reach!=Vector3.ZERO:
-		# Share pronation with the forearm. Rotating just the hand can
-		# collapse the weighted wrist as the elbow rises past the pin.
+	if reach!=Vector3.ZERO or not palm_up:
+		# Share the twist on both the hatch reach and the inward bedside
+		# turn. The bottle pose already follows the solved palm.
 		var current: Vector3=view_solver.world_pose(hand).basis.orthonormalized()*anatomy.frame.x
 		var turn=current.slide(axis).signed_angle_to(hand_frame.x.slide(axis),axis)
 		var forearm_basis: Basis=view_solver.world_pose(elbow).basis.orthonormalized()
@@ -273,7 +273,7 @@ func bind_bottle(bottle: Node3D):
 		lit_bottle=bottle
 		bottle_box=w.medical_care.supplies.mesh_bounds(bottle,bottle.transform.affine_inverse())
 		for mesh in bottle.find_children("*","MeshInstance3D",true,false):
-			bottle_layers[mesh]=mesh.layers; Layers.set_mask(mesh,mesh.layers|2)
+			bottle_layers[mesh]=mesh.layers; Layers.set_mask(mesh,2)
 	# Move the one original visible world bottle to the measured surface of
 	# this pose's own palm. Neither its target volume nor its custody changes.
 	var scale:=bottle.global_basis.get_scale()
@@ -487,7 +487,7 @@ func visuals():
 		if not build_patient_arm(p): return
 	if meshes.is_empty(): return
 	if bedside:
-		if p.hidden or p.captured or p.downed or p.traversing: release_bottle(); return
+		if p.hidden or p.captured or p.downed or p.traversing or w.medical_care.rest.sleeping(): release_bottle(); return
 		if w.c.panel.visible or p.inventory.bag_open or p.monitor: release_bottle(); return
 		var phone=w.c.handbook.phone.camera_app
 		if is_instance_valid(phone) and phone.live: release_bottle(); return
@@ -503,7 +503,7 @@ func visuals():
 		if not bottle: release_bottle()
 		pose=patient_arm_pose(p,progress,treated,resting,bottle)
 		var pressing=clampf(press_amount,0.,1.) if not treated else 0.
-		view_light.light_energy=lerpf(.33,.47,pressing)
+		view_light.light_energy=.17 if bottle else lerpf(.33,.47,pressing)
 		view_light.global_position=p.camera.to_global(Vector3(.04,-.18,-.29).lerp(Vector3(.04,.05,-.20),pressing))
 	else:
 		var e=f.world.hatch_struggle.get("escape",{})

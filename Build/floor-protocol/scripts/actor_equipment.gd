@@ -366,17 +366,22 @@ func orient_grip(side: String,frame_override: Variant=null):
 	for finger in palms[side].fingers:
 		orient(finger[0],Basis((skin_to_rig*-frame.z).normalized(),angles[finger[1]])*world_pose(finger[0]).basis.orthonormalized())
 
+# The housing map sits 3 km from the origin. Quantized weights can sum
+# slightly below one: blending world positions there can move a grip by
+# an entire hand. Skin around the wrist before returning to world space.
 func palm_points(side: String,basis: Basis) -> PackedVector3Array:
-	var hand=world_pose(chains[side].hand); var inverse=basis.inverse(); var points=PackedVector3Array()
-	var poses={}
+	var wrist=world_pose(chains[side].hand); var inverse=basis.inverse()
+	var points=PackedVector3Array(); var poses={}
 	for vertex in palms[side].skin:
-		var world=Vector3.ZERO
+		var point=Vector3.ZERO; var total=0.0
 		for part in vertex:
-			if not poses.has(part[0]): poses[part[0]]=world_pose(part[0])
-			world+=(poses[part[0]]*part[1])*part[2]
-		points.append(inverse*(world-hand.origin))
+			if not poses.has(part[0]):
+				var bone=world_pose(part[0]); bone.origin-=wrist.origin
+				poses[part[0]]=bone
+			point+=(poses[part[0]]*part[1])*part[2]; total+=float(part[2])
+		if total>0: points.append(inverse*(point/total))
 	if points.is_empty():
-		for point in palms[side].points: points.append(inverse*(hand.basis*point))
+		for point in palms[side].points: points.append(inverse*(wrist.basis*point))
 	return points
 
 func palm_bounds(side: String,basis: Basis) -> AABB:

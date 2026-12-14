@@ -509,6 +509,8 @@ func next_step() -> Dictionary:
 		var alone=int(f.injury.get("actor",0))==p.peer_id
 		var water=Supplies.water_count(c.public)>0
 		return {"key":"five_patient","title":("喝水，或靠墙坐稳" if alone else "递水，或扶同伴坐稳") if water else "靠墙坐稳" if alone else "扶同伴坐稳"}
+	if s.get("rotation",{}).get("active",false) and s.lamp_fixed and float(s.light_seconds)>0:
+		return {"key":"","title":"守住卫生间内门"}
 	if s.lamp_fixed and float(s.light_seconds)>0: return {"key":"bath","title":"靠墙歇到天亮" if c.game.players.size()==1 else "到墙边轮班守夜"}
 	return {"key":"five_medical_lamp","title":"把手电留在黄夹子上"}
 
