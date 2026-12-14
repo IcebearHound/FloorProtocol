@@ -22,6 +22,10 @@ func play_scene():
 	p=game.local_player
 	var chest=c.facility_story.custody
 	var roof=c.facility_story.landing
+	# A cold client can still be building its facility when the server
+	# arrives. Measure the live door transition only after both have loaded.
+	write(side+"-arrived")
+	if not await wait_for(func():return marked(("guest-" if host else "host-")+"arrived"),"both facility worlds loaded",180.): return
 	if not await wait_for(func():return game.state.elapsed>2.95 and roof.status=="电梯断电","locked and in sync",18.): return
 	if not check(roof.visitor.is_empty() and is_instance_valid(roof.placard) and not game.hud.notice.contains("交接完成"),"no stale visitor or shift greeting"): return
 	await shot("landing")
@@ -52,12 +56,39 @@ func play_scene():
 	if not host:
 		key(KEY_E,false)
 		if not await wait_for(func():return game.hud.backpack.visible and p.storage_key==BOX,"guest is browsing actual stock",5.): return
+		if not check(chest.inspection.active and chest.inspection.lens.current and not p.camera.current,"only the guest looks into B-07"): return
+		await shot("tray")
 		await take()
 		if not await wait_for(func():return p.has_meta("physical_container") and not p.inventory.bag_open,"guest selected one battery",4.): return
 		await take()
 	if not await wait_for(func():return int(game.state.containers[BOX].items.battery)==stock-1,"one and only one battery taken",5.): return
 	await step(22)
+	check(p.camera.current and not chest.inspection.active and (not host or not is_instance_valid(chest.monitor.feed)),"the camera and image belong only to the user of the lid")
+	check(chest.battery_rack.cells[1].visible and not chest.battery_rack.cells[2].visible,"both screens match the two remaining cells")
 	check(p.inventory.amount("battery",p)==count+(0 if host else 1) and p.storage_key=="" and chest.displays.battery.visible,"battery belongs only to the guest; remaining stock still visible")
 	await shot("taken")
 	if not await join_at("paid"): return
+	# Both select the same remaining stack before either reaches for it.
+	await take()
+	if not await wait_for(func():return chest.inspection.active and p.storage_key==BOX,"both look in the same drawer",5.): return
+	if not await join_at("browsing"): return
+	var ev=InputEventKey.new()
+	ev.keycode=KEY_E; ev.physical_keycode=KEY_E; ev.shift_pressed=true; ev.pressed=true
+	Input.parse_input_event(ev); Input.flush_buffered_events()
+	await physics_frame; key(KEY_E,false)
+	if not await wait_for(func():return game.storage.intent(p,BOX).get("amount",0)==2 and p.camera.current,"both select the last two cells",5.): return
+	if not await join_at("armed"): return
+	if host: await take()
+	if not await wait_for(func():return game.state.containers[BOX].items.battery==0 and not chest.displays.battery.visible,"both see an empty well",5.): return
+	if not host:
+		if not check(game.storage.intent(p,BOX).get("amount",-1)==0,"guest sees only reselect after the host wins"): return
+		await shot("claimed")
+		await take()
+		if not check(p.has_meta("physical_container") and not p.inventory.bag_open,"stale E neither takes nor reopens the box"): return
+		await take(KEY_BACKSPACE)
+		if not await wait_for(func():return chest.inspection.active and not p.has_meta("physical_container"),"guest reselects from live stock",5.): return
+		await shot("reselect")
+		await take(KEY_ESCAPE)
+	if not await join_at("resolved"): return
+	check(p.inventory.amount("battery",p)==count+(2 if host else 1) and not p.has_meta("physical_container") and p.camera.current,"three, not five, batteries across two players")
 	await step(24 if host else 3)

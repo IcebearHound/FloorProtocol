@@ -41,6 +41,7 @@ static func draw(h):
 			var fade=smoothstep(g.director.Car.AFTER-.34,g.director.Car.AFTER-.05,age)
 			h.rect(Rect2(0,0,1440,900),Color(0,0,0,fade))
 			return
+	if h.backpack.visible and not h.backpack.container.is_empty(): return
 	g.guidance.draw(h)
 	if g.guidance.campaign_facility():
 		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))

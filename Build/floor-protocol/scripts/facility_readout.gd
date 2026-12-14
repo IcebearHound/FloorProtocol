@@ -36,9 +36,22 @@ static func aim(h,key: String):
 		return
 	if key.begins_with("supply_") and s.searched.has(key):
 		var pending=g.storage.intent(g.local_player,key)
-		if not pending.is_empty() and g.local_player.inventory.busy(g.local_player):
-			stamp(h,"取出中",GOLD)
-		else: Prompt.aim(h.canvas,"E",pending.get("title","存取物资"),657. if key=="supply_campaign" else 525.)
+		var y=657. if key=="supply_campaign" else 525.
+		if pending.is_empty():
+			Prompt.aim(h.canvas,"E","存取物资",y)
+		else:
+			var ready=pending.amount>0 and not g.local_player.inventory.busy(g.local_player)
+			var width=Prompt.width("退格","改选")
+			var other=Prompt.width("E",pending.title)+8. if ready else 143. if pending.amount==0 else 0.
+			var start=Vector2(roundf(720.-(other+width)*.5),y)
+			if pending.amount==0:
+				var empty=s.containers[key].items.get(pending.item,0)==0 if pending.take else g.local_player.inventory.amount(pending.item,g.local_player)==0
+				var status=("已取空" if pending.take else "已用完") if empty else ("背包满" if pending.take else "箱已满")
+				h.rect(Rect2(start,Vector2(other-8,46)),CASE)
+				preload("res://scripts/item_icons.gd").draw(h.canvas,pending.item,Rect2(start+Vector2(6,0),Vector2(46,46)),false)
+				h.text(start+Vector2(60,31),status,19,GOLD)
+			elif ready: Prompt.paint(h.canvas,start,"E",pending.title)
+			Prompt.paint(h.canvas,start+Vector2(other,0),"退格","改选",not ready)
 		return
 	# The cabinet shows its remaining stock on the wall. Only the hold
 	# indicator may offer E; a full or empty cabinet has no tap action.

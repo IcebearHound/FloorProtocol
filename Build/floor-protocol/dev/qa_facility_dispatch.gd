@@ -27,6 +27,9 @@ func drill():
 	p=game.local_player; guide=game.guidance; previous=p.position; start=game.state.elapsed
 	game.pointer=TestPointer.new(); game.pointer.game=game; game.pointer.focused=true; game.pointer.engaged=true
 	var roof=c.facility_story.landing; var chest=c.facility_story.custody
+	if "--grips" in OS.get_cmdline_user_args():
+		await grips()
+		return
 	if "--aboard" in OS.get_cmdline_user_args():
 		if not check(game.director.Car.aboard(game.state,p) and roof.stop.collision_layer==0 and not game.subway.active(),"resume at the recorded cabin position with the door open"): return
 		await look_at_site(Vector3(0,1.6,15.),"return")
@@ -81,6 +84,7 @@ func drill():
 	if not check(p.storage_key=="supply_campaign" and chest.amount==1. and chest.displays.battery.visible and stock.battery==3,"opened drawer and actual storage agree"): return
 	if not check(guide.selected=="supply_6","finding the locker hands tracking back to the fuse"): return
 	await floor_test.shot("storage")
+	if "--inspect" in OS.get_cmdline_user_args() and not await inspect(chest,stock,left): return
 	var event=InputEventKey.new(); event.keycode=KEY_E; event.physical_keycode=KEY_E; event.shift_pressed=true; event.pressed=true
 	Input.parse_input_event(event); await process_frame; await process_frame
 	await key_event(KEY_E,false); await floor_test.wait(.18)
@@ -89,6 +93,7 @@ func drill():
 	await tap(KEY_E); await floor_test.wait(.65)
 	if not check(stock.battery==0 and p.inventory.amount("battery",p)==3 and not chest.displays.battery.visible and chest.displays.aid.visible,"physical pickup empties only the chosen well"): return
 	await floor_test.shot("after")
+	if "--inspect" in OS.get_cmdline_user_args() and not await deposit(chest,stock): return
 	c.facility_story.checkpoint()
 	var result=FileAccess.open(dir.path_join("checkout.json"),FileAccess.WRITE)
 	result.store_string(FileAccess.get_file_as_string(c.model.save_path)); result.close()
@@ -96,6 +101,73 @@ func drill():
 	await floor_test.wait(.42)
 	check(game.state.team_fuses==1 and guide.selected=="supply_9" and not game.hud.notice.contains("已取出保险丝"),"the first tube fills one slot without a second banner")
 	await floor_test.shot("fuse")
+
+# Isolated pose fixture, not a source of route saves or stock.
+func grips():
+	game.director.automatic=false; game.monsters.automatic=false
+	await floor_test.wait(2.7)
+	for item in preload("res://scripts/storage.gd").ITEMS:
+		p.inventory.counts[item]=1
+		game.request_action("inventory_equip",item)
+		await floor_test.wait(.81)
+		var shown=p.held_detector if item=="detector" else p.arm_motion.item_models.get(item)
+		if not check(is_instance_valid(shown) and shown.visible and p.held_arms.visible and p.arm_motion.grip_error<.01 and p.equipment.current_item==item,"original hand and matching supply: "+item): return
+		if item=="detector": check(shown.basis.y.dot((-shown.position).normalized())>.6,"reader faces the player")
+		await floor_test.shot("palm-"+item)
+	game.request_action("inventory_equip","none")
+	await floor_test.wait(.65)
+	check(not p.held_arms.visible and not p.held_detector.visible,"stowing supplies clears the hand")
+
+# --inspect spends additional live time at B-07. All input still passes
+# through the game, including clicks on the projected wells.
+func inspect(chest,stock: Dictionary,left: bool) -> bool:
+	var view=game.hud.backpack.storage_view
+	var monitor=chest.monitor
+	var now=game.state.elapsed
+	if not check(view.at_case() and chest.inspection.lens.current and not p.camera.current and monitor.occupants==1,"open on a single claimant in the real lid"): return false
+	var rows=view.commands(true)
+	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="E" and rows[0].title=="取出 ×3","empty pockets cannot offer Q; stack uses the actual three cells"): return false
+	await floor_test.wait(2.64)
+	await floor_test.shot("claimants")
+	if not check(game.state.elapsed>now+2. and game.players.size()==1 and monitor.occupants==2 and monitor.triggered,"the clock continues and a second face appears, not a second player"): return false
+	if not check(monitor.reflection.body.appearance==p.avatar.appearance and monitor.reflection.item.has_node("RiceAndStew")==left,"the second claimant carries the morning choice"): return false
+	var count=stock.aid
+	await click(game.hud.canvas,view.cell(1,0).get_center())
+	await floor_test.wait(.25)
+	if not check(p.camera.current and not view.at_case() and not p.inventory.bag_open and stock.aid==count and game.storage.intent(p,chest.KEY).get("item","")=="aid","click a physical pouch, return to the original camera without taking it"): return false
+	if not check(monitor.answered and monitor.occupants==0,"one sound behind the player as the screen goes out"): return false
+	await floor_test.shot("pouch")
+	await tap(KEY_BACKSPACE); await floor_test.wait(.26)
+	if not check(view.at_case() and not p.has_meta("physical_container") and p.storage_key==chest.KEY,"backspace releases the selection back into the same tray"): return false
+	await tap(KEY_ESCAPE)
+	await floor_test.wait(.24)
+	if not check(p.camera.current and not view.at_case() and not p.inventory.bag_open and not p.has_meta("physical_container") and stock.aid==count,"cancel clears both lens and intent"): return false
+	await tap(KEY_E); await floor_test.wait(.26)
+	return check(view.at_case() and view.selected==0,"return directly to available stock")
+
+func deposit(chest,stock: Dictionary) -> bool:
+	var view=game.hud.backpack.storage_view
+	await tap(KEY_E); await floor_test.wait(.26)
+	if not check(view.at_case() and view.selected==1,"open on a pouch instead of a depleted well"): return false
+	await tap(KEY_LEFT); await floor_test.wait(.16)
+	await floor_test.shot("full")
+	var rows=view.commands(true)
+	if not check(view.selected==0 and rows.size()==1 and rows[0].key=="Q" and rows[0].title=="存入 ×3","no withdrawal for a depleted well and full pockets"): return false
+	await tap(KEY_E)
+	if not check(view.at_case() and not p.has_meta("physical_container"),"hidden withdrawal cannot select an empty well"): return false
+	await tap(KEY_Q); await floor_test.wait(.18)
+	if not check(not view.at_case() and game.storage.intent(p,chest.KEY).get("equip",false),"only a deposit is armed"): return false
+	await tap(KEY_E); await floor_test.wait(.56)
+	await floor_test.shot("hand")
+	if not check(p.held_arms.visible and p.arm_motion.grip_error<.01,"a drawn cell rests on the real sleeve"): return false
+	if not check(p.inventory.equipped=="battery" and stock.battery==0,"draw one cell by hand"): return false
+	await tap(KEY_E); await floor_test.wait(.68)
+	if not check(stock.battery==1 and p.inventory.amount("battery",p)==2 and chest.battery_rack.cells[0].visible and not chest.battery_rack.cells[1].visible,"deposit leaves one cell in the well"): return false
+	await tap(KEY_E); await floor_test.wait(.28)
+	await floor_test.shot("split")
+	if not check(view.at_case() and view.commands(false).size()==2 and view.available(0)==1 and view.available(1)==2,"only one out or two back"): return false
+	await tap(KEY_E); await floor_test.wait(.16); await tap(KEY_E); await floor_test.wait(.67)
+	return check(p.camera.current and stock.battery==0 and p.inventory.amount("battery",p)==3 and not chest.displays.battery.visible,"reclaim exactly the deposited cell before saving")
 
 # Isolate the end of the main route from the longer maintenance playthrough.
 # Only the jobs and case ownership are staged. Keep the actual call timer.

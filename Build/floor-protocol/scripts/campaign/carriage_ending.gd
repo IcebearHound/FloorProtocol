@@ -20,7 +20,7 @@ var followup=""
 func install(h,page: Dictionary):
 	hud=h
 	set_piece=preload("res://scripts/campaign/last_carriage.gd").new()
-	set_piece.install(h.menu_controls,page,h.game.campaign.safe07)
+	set_piece.install(h.menu_controls,page)
 	if set_piece.kind in ["voicemail","office"]: h.game.sound.handset_ring()
 	gradient=GradientTexture2D.new()
 	gradient.gradient=Gradient.new()

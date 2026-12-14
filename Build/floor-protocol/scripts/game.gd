@@ -860,6 +860,7 @@ func _unhandled_input(event):
 		elif key=="power" and not state.fuses_installed: request_action("install_fuse")
 		elif key.begins_with("supply_") and state.searched.has(key):
 			var pending=storage.intent(local_player,key)
+			if pending.get("amount",1)<1: return
 			if pending.get("equip",false): request_action("inventory_equip",pending.item)
 			else: request_action("container_collect",key)
 		elif key.begins_with("door_"): request_action("door",key)

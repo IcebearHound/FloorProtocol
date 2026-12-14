@@ -39,7 +39,7 @@ func build(p,skeleton: Skeleton3D):
 			var tag=actor.Motion.tag(rig.get_bone_name(i))
 			if tag.begins_with(side+"_"): indices[tag.trim_prefix(side+"_")]=i
 		if indices.has("arm") and indices.has("forearm") and indices.has("hand"): chains[side]=indices
-	for spec in [["flashlight","exploration/Flashlight",.20],["detector","exploration/EMF_Detector",.19],["badge","scifi/Prop_KeyCard",.12],["aid","scifi/Prop_HealthPack",.18],["battery","survival/Battery",.078],["lure","exploration/Voice_Recorder",.14],["tool","exploration/Spirit_Box",.19],["terminal","exploration/Thermal_Camera",.23]]:
+	for spec in [["flashlight","exploration/Flashlight",.20],["badge","scifi/Prop_KeyCard",.12],["terminal","exploration/Thermal_Camera",.23]]:
 		var holder: Node3D
 		if spec[0]=="flashlight":
 			holder=Props.create("flashlight",library); actor.add_child(holder)
@@ -509,7 +509,7 @@ func _process_modification():
 	if not items.has(current_item) and not carrying: sync_items(); return
 	hand_error=0
 	for side in chains:
-		if side=="left" and not carrying and current_item not in ["aid","terminal"]: continue
+		if side=="left" and not carrying and current_item!="terminal": continue
 		var sign_x=signf(actor.to_local(world_pose(chains[side].arm).origin).x)
 		var at=Vector3(sign_x*(.22 if carrying else .23),1.10 if carrying else 1.19,.32 if carrying else .33)
 		at.y-=.36 if player.crouching else 0.0
@@ -637,7 +637,8 @@ func sync_items(final_pose: bool=false):
 			continue
 		if key in Props.ON_PALM or (key=="pizza" and pizza_equipment_pose()):
 			if not final_pose: continue
-			var basis=actor.global_basis.orthonormalized(); var support=pizza_skin_support(basis)
+			var basis=actor.global_basis.orthonormalized()
+			var support=supply_support(basis) if key in Props.SUPPLIES else pizza_skin_support(basis)
 			if support.is_empty(): item.hide(); continue
 			if key=="defibrillator": preload("res://scripts/campaign/relay_monitor.gd").update(item,player.revive_progress)
 			var box=library.bounds(item,item.transform.affine_inverse())
@@ -692,6 +693,20 @@ func orient_pizza_grip(radial: Vector3=Vector3.RIGHT):
 			var digit=rig.get_bone_name(bone).to_lower()
 			rotation=rotation*Quaternion(Vector3.RIGHT,-.45 if "thumb" in digit else -.25)
 		rig.set_bone_pose_rotation(bone,rotation)
+
+# A short cylinder can slip off the edge if it is balanced on one
+# vertex. Centre it between the wrist and knuckles, on the palm's skin.
+func supply_support(basis: Basis) -> Dictionary:
+	var skin=flashlight_skin_contact()
+	if skin.is_empty(): return {}
+	var wrist=skin.skin_hand.origin
+	var local=basis.inverse()
+	var box=AABB(Vector3.ZERO,Vector3.ZERO)
+	for point in skin.points: box=box.expand(local*(point-wrist))
+	# Some skins weight only the heel of the hand to the wrist. Use
+	# forearm length to find the palm centre even on fingerless rigs.
+	var palm_length=world_pose(chains.right.forearm).origin.distance_to(world_pose(chains.right.hand).origin)*.28
+	return {"point":wrist+basis*Vector3(-palm_length,box.end.y+.001,box.get_center().z)}
 
 func pizza_skin_support(basis: Basis) -> Dictionary:
 	var skin=flashlight_skin_contact()

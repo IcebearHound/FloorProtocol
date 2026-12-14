@@ -16,7 +16,9 @@ var tape_index=0
 
 func close(audible: bool=true):
 	if not visible: return
-	if container!="": hud.game.request_action("container_close")
+	if container!="":
+		storage_view.dismiss()
+		hud.game.request_action("container_close")
 	container=""
 	visible=false; hud.game.ui_block=hud.game.phase!="playing" or hud.modal!=""
 	if is_instance_valid(hud.game.local_player):
@@ -31,11 +33,7 @@ func sync_storage():
 	if p.storage_key!="" and p.storage_serial!=storage_seen:
 		storage_seen=p.storage_serial
 		open(); container=p.storage_key; storage_view.panel=self
-		storage_view.selected=0
-		var items=hud.game.state.containers.get(container,{"items":{}}).items
-		for i in range(storage_view.Storage.ITEMS.size()):
-			if int(items.get(storage_view.Storage.ITEMS[i],0))>0: storage_view.selected=i; break
-		storage_view.side=0
+		storage_view.present()
 
 func open():
 	var g=hud.game; var p=g.local_player
@@ -78,7 +76,17 @@ func input(event: InputEvent) -> bool:
 		if visible: close()
 		else: open()
 		return true
-	if not visible: return false
+	if not visible:
+		# Right before the physical hand-off, let the player change
+		# their mind without leaving and re-entering the room.
+		if event is InputEventKey and event.pressed and not event.echo and KEY_BACKSPACE in [event.keycode,event.physical_keycode] and g.pointer.gameplay() and not g.ui_block:
+			var p=g.local_player
+			if is_instance_valid(p) and p.has_meta("physical_container"):
+				var key=p.aim_target()
+				if not g.storage.intent(p,key).is_empty():
+					g.request_action("container_open",key)
+					return true
+		return false
 	if event.is_action_pressed("pause"): close(); return true
 	if container!="": storage_view.input(event); return true
 	if event is InputEventKey and event.pressed and not event.echo:

@@ -7,13 +7,19 @@ const FLASHLIGHT_LENS=Vector3(0,0,-0.099999994)
 const FLASHLIGHT_GRIP=Vector3(0,-0.017794117,0.0125)
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
-const ON_PALM=Meals.MENU+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm"]
+const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
+const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm"]
 const SLEEVED=ON_PALM+["flashlight","repair_stock","dirty_sheet","cloth","portable_power","water"]
-const MODELS={"flashlight":"exploration/Flashlight","fuse":"scifi/Prop_HealthPack_Tube","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","water":"survival/WaterBottle","radio":"devices/radio",
-	"aid":"scifi/Prop_HealthPack","bandage":"survival/Bandage","medicine":"scifi/Prop_HealthPack_Tube",
-	"battery":"survival/Battery","parcel":"district/FileBox","water_cargo":"office/water_cooler_bottle"}
+const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","water":"survival/WaterBottle","radio":"devices/radio",
+	"bandage":"survival/Bandage","medicine":"scifi/Prop_HealthPack_Tube",
+	"parcel":"district/FileBox","water_cargo":"office/water_cooler_bottle"}
 static func create(key: String,library) -> Node3D:
 	if preload("res://scripts/story_document_model.gd").supports(key): return preload("res://scripts/story_document_model.gd").create(key,library)
+	if key in SUPPLIES:
+		var supply=preload("res://scripts/campaign/custody_tray.gd").new()
+		supply.name="Held_"+key
+		supply.fit(key,library)
+		return supply
 	if key=="revival": return preload("res://scripts/campaign/echo_charm.gd").make()
 	if key=="defibrillator": return preload("res://scripts/campaign/relay_monitor.gd").make()
 	if key=="cloth": return preload("res://scripts/linen_bundle.gd").create()

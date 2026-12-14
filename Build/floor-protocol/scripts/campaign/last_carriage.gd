@@ -18,7 +18,7 @@ var examining=false
 var elapsed=0.
 var view: SubViewport
 
-func install(parent: Control,receipt: Dictionary,intake):
+func install(parent: Control,receipt: Dictionary):
 	view=SubViewport.new()
 	view.size=Vector2i(1440,900); view.own_world_3d=true
 	view.msaa_3d=Viewport.MSAA_2X
@@ -43,7 +43,7 @@ func install(parent: Control,receipt: Dictionary,intake):
 	build_bag()
 	prop=mount(self,Vector3.ZERO)
 	match kind:
-		"bowl": build_bowl(intake)
+		"bowl": build_bowl()
 		"stub": build_ticket(str(receipt.get("serial","")))
 		"window": build_name()
 		"seam": build_seam()
@@ -121,17 +121,18 @@ func ring(base: Node3D,radius: float,thick: float,y: float,color: Color):
 	var mat=StandardMaterial3D.new(); mat.albedo_color=color; mat.roughness=.27
 	rim.material_override=mat; base.add_child(rim); rim.position.y=y
 
-func build_bowl(intake):
-	var dish=intake.bowl()
+func build_bowl():
+	# Same porcelain as the canteen, without the meal or a dependency on
+	# the unloaded intake. Dull only this bowl, not the shared mesh glaze.
+	var dish=preload("res://scripts/campaign/opposite_setting.gd").porcelain()
 	prop.add_child(dish)
-	dish.get_node("RiceAndStew").hide()
 	dish.scale=Vector3.ONE*2.89
-	var ceramic=dish.get_child(0)
-	ceramic.material_override.roughness=.51
-	ring(dish,.134,.003,.035,Color("1a4046"))
-	ring(dish,.125,.0015,.024,Color("a63e23"))
-	ring(dish,.114,.001,.011,Color("365451"))
-	ring(dish,.069,.004,-.036,GLAZE)
+	dish.material_override=dish.get_active_material(0).duplicate()
+	dish.material_override.roughness=.51
+	ring(dish,.134,.002,.035,Color("1a4046"))
+	ring(dish,.132,.0015,.022,Color("a63e23"))
+	ring(dish,.125,.001,.009,Color("365451"))
+	ring(dish,.052,.0035,-.036,GLAZE)
 	# The outer stroke matches the permanent mark on the security print.
 	# Only the second, still wet, stroke moves when the dish is turned.
 	var bottom=QuadMesh.new(); bottom.size=Vector2(.128,.128)

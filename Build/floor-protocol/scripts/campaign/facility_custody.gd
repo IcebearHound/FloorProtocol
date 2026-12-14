@@ -2,10 +2,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## The original searched flag and shared storage, seen in the room. Never
 ## grants stock: the player must still reach for the part after picking it.
 const KEY="supply_campaign"
-const MODELS={
-	"battery":"survival/Battery","aid":"scifi/Prop_HealthPack","lure":"exploration/Voice_Recorder",
-	"detector":"exploration/EMF_Detector","tool":"exploration/Spirit_Box","fuse":""
-}
+const Items=preload("res://scripts/storage.gd")
+var monitor=preload("res://scripts/campaign/custody_monitor.gd").new()
 const BAND=Color("d27d3d")
 const SEA=Color("2a4d4e")
 const FOAM=Color("121b1a")
@@ -18,7 +16,9 @@ var tray: Node3D
 var target_lid: CollisionShape3D
 var beam: OmniLight3D
 var displays={}
+var battery_rack
 var stamp=""
+var inspection=preload("res://scripts/campaign/custody_inspection.gd").new()
 
 func build(chapter,scene):
 	game=chapter.game
@@ -75,10 +75,7 @@ func build(chapter,scene):
 	for i in 22: plate(cover,Vector3(-.122+i*.0116,-.155,.007),Vector3(.005+.003*(i%2),.067,.003),INK)
 	var back=mount(lid,Vector3(0,-.014,.31))
 	back.rotation.x=PI/2
-	print_on(back,Vector3(0,.083,.004),"B-07",.151)
-	print_on(back,Vector3(0,-.082,.004),stamp,.081,GREEN)
-	for side in [-1,1]:
-		for i in 6: plate(back,Vector3(.285*side,-.16+i*.06,0),Vector3(.12,.009,.008),CAST)
+	monitor.mount_lid(back,stamp)
 	lock=mount(self,Vector3(0,.647,.346))
 	plate(lock,Vector3.ZERO,Vector3(.19,.124,.045),TRIM)
 	plate(lock,Vector3(0,0,.027),Vector3(.164,.102,.018),INK)
@@ -86,20 +83,21 @@ func build(chapter,scene):
 	light(self,Vector3(-.207,1.28,.34),Color("c2eadc"),.62,2.26)
 	beam=light(self,Vector3(0,1.06,.147),GREEN,0.,1.04)
 	var library=game.world.library
-	for i in MODELS.size():
-		var key=MODELS.keys()[i]
+	for i in Items.ITEMS.size():
+		var key=Items.ITEMS[i]
 		var holder=mount(tray,Vector3((i%3-1)*.253,0,(i/3-.5)*.249))
-		if key=="fuse":
-			game.world.tube(Vector3(-.081,.043,0),Vector3(.081,.043,0),.023,game.world.mats.warm_emit,holder)
-			for side in [-1,1]:
-				game.world.tube(Vector3(side*.075,.043,0),Vector3(side*.096,.043,0),.027,game.world.mats.brass,holder)
+		var fitting=preload("res://scripts/campaign/custody_tray.gd").new()
+		holder.add_child(fitting)
+		if key=="battery":
+			battery_rack=fitting
+			battery_rack.batteries(library)
 		else:
-			var mesh=library.place(holder,MODELS[key],Vector3.ZERO,.174 if key!="battery" else .133,-1)
-			var bounds=library.bounds(mesh)
-			if bounds.size.y>bounds.size.z:
-				mesh.rotation.x=PI/2; mesh.position.z=-bounds.size.y*.5; mesh.position.y=bounds.size.z*.5
+			fitting.fit(key,library)
+			if key=="tool": fitting.rotation.y=.31
 		displays[key]=holder
 		holder.hide()
+	add_child(inspection)
+	inspection.build(self)
 
 func place_lid():
 	target_lid.global_transform=lid.global_transform*Transform3D(Basis.IDENTITY,Vector3(0,.045,.30))
@@ -128,6 +126,7 @@ func _process(delta):
 	var pick=game.storage.intent(game.local_player,KEY) if opened and is_instance_valid(game.local_player) else {}
 	for key in displays:
 		var item=displays[key]
-		item.visible=amount>.25 and int(container.items.get(key,0))>0
-		var lift=.146 if pick.get("item","")==key and pick.take else 0.
-		item.position.y=move_toward(item.position.y,lift,delta*.65)
+		var count=int(container.items.get(key,0))
+		item.visible=amount>.25 and count>0
+		if key=="battery": battery_rack.amount(count)
+	inspection.sync(delta,pick)

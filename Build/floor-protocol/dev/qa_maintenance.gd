@@ -229,7 +229,10 @@ func drill():
 			await tap(KEY_E)
 			if not check(game.state.containers[box].items.fuse==1 and game.state.team_fuses==0 and p.inventory.amount("fuse",p)==0,"aimed deposit clears the hand"): return
 			game.state.elapsed+=1
-			await tap(KEY_E); await tap(KEY_E)
+			await tap(KEY_E)
+			if not check(game.hud.backpack.storage_view.selected==5 and game.hud.backpack.storage_view.commands(false).size()==1,"restocked rack focuses the single fuse, withdrawal only"): return
+			await floor_test.shot("02b-single")
+			await tap(KEY_E)
 			if not check(not game.hud.backpack.visible and game.storage.intent(p,box).get("item","")=="fuse","reopen and select withdrawal"): return
 			await tap(KEY_E)
 			if not check(game.state.containers[box].items.fuse==0 and game.state.team_fuses==1 and p.inventory.amount("fuse",p)==1,"return to original physical stock"): return
@@ -292,7 +295,13 @@ func drill():
 	if not check(game.hud.carriage!=null,"completed train opens the carriage without a reload"): return
 	var stage=game.hud.carriage.set_piece
 	if not game.state.campaign_closeout.has("keepsake"): return
+	if stage.kind=="bowl":
+		if not check(is_instance_valid(stage.wet_ink) and is_zero_approx(stage.wet_ink.get_shader_parameter("bleed")),"the canteen bowl has a dry mark before inspection"): return
 	await tap(KEY_E)
 	await floor_test.wait(.95)
 	check(stage.examining and stage.lean==1. and stage.kind==game.state.campaign_closeout.get("keepsake",""),"inspect the part taken from SAFE-07 after departure")
 	await floor_test.shot("05-keepsake")
+	if stage.kind=="bowl":
+		check(is_equal_approx(stage.wet_ink.get_shader_parameter("bleed"),1.),"the second wet circle develops on the upturned base")
+		await tap(KEY_E); await floor_test.wait(.95)
+		check(not stage.examining and is_zero_approx(stage.wet_ink.get_shader_parameter("bleed")),"putting the bowl down releases the clue")

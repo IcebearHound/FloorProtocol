@@ -10,10 +10,12 @@ func reset():
 		game.state.containers[key]={"items":{game.state.loot[key]:1},"revision":0}
 
 func valid(p,key: String) -> bool:
-	return game.phase=="playing" and not p.captured and not p.hidden and p.death_until<=game.state.elapsed and game.state.containers.has(key) and game._near(p,key,4.6)
+	return game.phase=="playing" and not p.captured and not p.downed and not p.hidden and p.death_until<=game.state.elapsed and game.state.containers.has(key) and game._near(p,key,4.6)
 
 func open(p,key: String):
 	if not valid(p,key) or not game.state.searched.has(key): return
+	# Reopening the lid cancels a previously armed pickup, never the stock.
+	if p.has_meta("physical_container"): p.remove_meta("physical_container")
 	p.storage_key=key; p.storage_serial+=1
 	p.task_hold=false; p.hold_progress=0; p.monitor=false; p.badge=false
 	p.inventory.bag_open=true; p.inventory.begin(p,"bag")
@@ -34,6 +36,19 @@ func sealed_fuse(key: String) -> bool:
 	var items=s.get("containers",{}).get(key,{}).get("items",{})
 	return items.size()==1 and items.get("fuse",0)==1
 
+static func limit(item: String) -> int:
+	return 2 if item=="fuse" else 1 if item=="detector" else 3
+
+# One calculation for the choices, the armed prompt and the actual hand-off.
+# A second player can still change either end before the final press.
+static func room(p,items: Dictionary,item: String,take: bool) -> int:
+	var held=p.inventory.amount(item,p)
+	if take:
+		return mini(int(items.get(item,0)),maxi(0,limit(item)-held))
+	var total=0
+	for v in items.values(): total+=int(v)
+	return mini(held,maxi(0,CAPACITY-total))
+
 static func intent(p,key: String) -> Dictionary:
 	var choice=str(p.get_meta("physical_container",""))
 	if choice.is_empty() or choice.get_slice(":",1)!=key: return {}
@@ -42,7 +57,10 @@ static func intent(p,key: String) -> Dictionary:
 	var equip=put and p.inventory.equipped!=item and p.inventory.amount(item,p)>0
 	var verb="拿出" if equip else "存入" if put else "取出"
 	var name=preload("res://scripts/inventory.gd").NAMES[item]
-	return {"item":item,"equip":equip,"take":not put,"title":verb+name+(" · 整组" if not equip and choice.ends_with(":24") else "")}
+	var stock=p.game.state.containers.get(key,{}).get("items",{})
+	var amount=mini(room(p,stock,item,not put),int(choice.get_slice(":",3)))
+	var label=verb+name+(" ×%d"%amount if not equip and amount>1 else "")
+	return {"item":item,"equip":equip,"take":not put,"amount":amount,"title":label}
 
 func action(p,request: String,value: String) -> bool:
 	if request not in ["container_open","container_close","container_transfer","container_collect"]: return false
@@ -60,11 +78,8 @@ func action(p,request: String,value: String) -> bool:
 	if not valid(p,key) or not game.state.searched.has(key): return true
 	if request=="container_transfer":
 		if key!=p.storage_key or not p.inventory.bag_open: return true
-		var item_name=preload("res://scripts/inventory.gd").NAMES[item]
-		if direction=="take" and int(game.state.containers[key].items.get(item,0))<=0:
-			game.notify_player(p.peer_id,"箱内没有"+item_name+"。",2); return true
-		if direction=="put" and p.inventory.amount(item,p)<1:
-			game.notify_player(p.peer_id,"身上没有"+item_name+"。",2); return true
+		if room(p,game.state.containers[key].items,item,direction=="take")<=0:
+			game.notify_player(p.peer_id,"物品已被取走，或目标容量已满。",2); return true
 		p.set_meta("physical_container",value); close(p)
 		# The bag has already closed. Don't eat the player's next E during its opening animation.
 		if p.inventory.action=="bag": p.inventory.action_until=float(game.state.elapsed)
@@ -81,14 +96,8 @@ func transfer(p,key: String,item: String,quantity: int,direction: String) -> boo
 	p.remove_meta("physical_container")
 	var container=game.state.containers[key]; var items=container.items
 	var held=p.inventory.amount(item,p)
-	var stored=int(items.get(item,0)); var amount=0
-	if direction=="take":
-		var limit=2 if item=="fuse" else 1 if item=="detector" else 3
-		amount=mini(quantity,mini(stored,maxi(0,limit-held)))
-	else:
-		var total=0
-		for v in items.values(): total+=int(v)
-		amount=mini(quantity,mini(held,CAPACITY-total))
+	var stored=int(items.get(item,0))
+	var amount=mini(quantity,room(p,items,item,direction=="take"))
 	if amount<=0:
 		game.notify_player(p.peer_id,"物品已被取走，或目标容量已满。",2); return false
 	# Apply both ends synchronously on the server: concurrent requests cannot
@@ -99,7 +108,7 @@ func transfer(p,key: String,item: String,quantity: int,direction: String) -> boo
 	if held+delta==0 and p.inventory.equipped==item: p.inventory.equipped="none"
 	if item=="fuse": game.state.team_fuses+=delta
 	container.revision+=1
-	if item=="fuse" and not (direction=="take" and game.state.get("campaign_mode",false)): game.notify_player(p.peer_id,"已取出保险丝 · 个人 %s / 2" % p.inventory.amount("fuse",p) if direction=="take" else "保险丝已存回此箱，任务导向已更新。",4)
+	if item=="fuse" and not game.state.get("campaign_mode",false): game.notify_player(p.peer_id,"已取出保险丝 · 个人 %s / 2" % p.inventory.amount("fuse",p) if direction=="take" else "保险丝已存回此箱，任务导向已更新。",4)
 	game.broadcast_sound("pickup",game.world.targets[key].position)
 	p.inventory.begin(p,"interact")
 	game.log_event("物资转移",p.name_tag+" / "+key+" / "+item+" / "+str(delta))

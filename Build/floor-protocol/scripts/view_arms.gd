@@ -74,9 +74,9 @@ func build(p):
 	# The actor rig can arrive later or change on reconnect. Bind on first use.
 	player.held_arms=Node3D.new(); player.held_arms.name="EquipmentAnchor"; stage.add_child(player.held_arms); player.held_arms.hide()
 	player.held_light=Props.create("flashlight",library); stage.add_child(player.held_light)
-	player.held_detector=library.place(stage,"exploration/EMF_Detector",Vector3.ZERO,.19,-1)
+	player.held_detector=Props.create("detector",library); stage.add_child(player.held_detector)
 	for model in [player.held_light,player.held_detector]: player.prepare_viewmodel(model)
-	for pair in [["aid","scifi/Prop_HealthPack",.18],["lure","exploration/Voice_Recorder",.14],["badge","scifi/Prop_KeyCard",.12],["battery","survival/Battery",.078],["tool","exploration/Spirit_Box",.19],["terminal","exploration/Thermal_Camera",.23]]:
+	for pair in [["badge","scifi/Prop_KeyCard",.12],["terminal","exploration/Thermal_Camera",.23]]:
 		var holder=Node3D.new(); stage.add_child(holder)
 		var mesh=library.place(holder,pair[1],Vector3.ZERO,pair[2],-1)
 		mesh.position-=library.bounds(mesh).get_center()
@@ -179,12 +179,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 	var light_at=LIGHT_POSITION+shift+lower+Vector3(0,-.025,.01)*(1.0 if running else 0.0)
 	player.held_light.transform=Props.at_grip(player.held_light,Basis.looking_at(Vector3(0,0,-7)-light_at),light_at)
 	player.held_light.visible=player.held_item.shows("flashlight") and not bag.bag_open
-	player.held_detector.transform=Transform3D(Basis(Vector3.RIGHT,1.15)*Basis(Vector3.UP,PI),Vector3(-.22,-.22,-.49)+shift+lower)
+	player.held_detector.transform=Transform3D(Basis.from_euler(Vector3(.65,.17,-.06)),Vector3(.211,-.18,-.52)+shift+lower)
 	player.held_detector.visible=player.held_item.shows("detector") and not player.monitor and not bag.bag_open
 	for key in item_models:
 		var model=item_models[key]
 		model.visible=player.held_item.shows(key) and not player.monitor and not bag.bag_open and not (key=="powerbank" and player.game.ui_block)
-		model.transform=Transform3D(Basis.from_euler(Vector3(.12,-PI/2 if key=="lure" else PI,-.08)),Vector3(-.21,-.20,-.48)+shift+lower+Vector3(.02,.015,-.035)*reach)
+		model.transform=Transform3D(Basis.from_euler(Vector3(.12,PI,-.08)),Vector3(-.21,-.20,-.48)+shift+lower+Vector3(.02,.015,-.035)*reach)
 		if key=="cargo":
 			model.visible=model.visible and filing
 			if model.visible: model.pose(player,shift+lower)
@@ -194,10 +194,15 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.position+=shift+lower+Vector3(.02,.015,-.035)*reach
 			if is_instance_valid(chapter) and chapter.active: preload("res://scripts/story_document_model.gd").update(model,chapter.public)
 		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
-		if model.visible and (key in Props.ON_PALM or key=="water"):
+		if model.visible and (key in Props.ON_PALM or key=="water") and key not in Props.SUPPLIES:
 			var pitch=.12 if key=="water" else .25
 			var turn=-.9 if key in ["repair_pliers","tester","wedge"] else .18
 			model.transform=Transform3D(Basis.from_euler(Vector3(pitch,turn,-.05)),Vector3(.245,-.213,-.51)+shift+lower)
+		if key in Props.SUPPLIES and model.visible:
+			var small=key=="battery"
+			var rest=Vector3(.209,-.191,-.493) if small else Vector3(.223,-.213,-.55)
+			var turn=Vector3(.32,.16,-.14) if small else Vector3(.43,.12,-.08)
+			model.transform=Transform3D(Basis.from_euler(turn),rest+shift+lower+Vector3(-.022,.022,-.049)*reach)
 		if key=="camera" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.20,-1.10,-.085)),Vector3(.264,-.16,-.60)+shift+lower)
 		if key=="fixed_alarm" and model.visible:
@@ -329,7 +334,7 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	if key not in Props.SLEEVED and not preload("res://scripts/story_document_model.gd").supports(key): return
 	var item=equipment.items.get(key) if serving.is_empty() else portion
 	if not is_instance_valid(item): return
-	var shown=player.held_light if key=="flashlight" else item_models.get(key)
+	var shown=player.held_light if key=="flashlight" else player.held_detector if key=="detector" else item_models.get(key)
 	if not is_instance_valid(shown) or not shown.visible or not item.visible: return
 	if key=="flashlight" and equipment.flashlight_pose.is_empty(): return
 	var world=item.global_transform
