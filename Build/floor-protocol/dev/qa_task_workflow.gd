@@ -116,6 +116,26 @@ func run():
 	view.five_day.done.order=true
 	check(Focus.choose(view,Rules.tasks(view),{"restaurant":Vector3(30,0,0),"shop":Vector3(20,0,0),"parcel_desk":Vector3.ONE},Vector3.ZERO,1,"").id=="pickup","shopping follows nearby stock pickup after reservation")
 	check(Focus.choose(view,[],{},Vector3.ZERO,1,"").is_empty(),"empty work list has no fabricated target")
+	var at_work=view.duplicate(true)
+	for key in ["pickup","food","water"]: at_work.five_day.done[key]=true
+	var competing=[task("board_bath","window"),task("cameras","console")]
+	var points={"window":Vector3(7,0,0),"console":Vector3.ZERO}
+	check(Focus.choose(at_work,competing,points,Vector3.ZERO,1,"console").id=="board_bath","a nearby monitor cannot interrupt the current screen pass")
+	at_work.five_day.holds.board_bath={"actor":2}
+	check(Focus.choose(at_work,competing,points,Vector3.ZERO,1,"").id=="cameras","do not compete for the last fitting while another resident works")
+	const Protection=preload("res://scripts/campaign/five_day_boarding.gd")
+	check(not Protection.sealed_window(at_work,"bath_window"),"unworked window retains normal door input")
+	var pane=Rules.find_task(at_work,"board_bath")
+	var latch=Rules.find_task(at_work,"board_latch")
+	at_work.flags.bath_window_open=true
+	at_work.flags.garden_door_left_open=true
+	check(Rules.action_words(at_work,pane)=="合上二楼卫生间外窗" and Rules.action_words(at_work,latch)=="合上后门","open leaves get simple close actions before fitting")
+	at_work.flags.bath_window_open=false
+	at_work.flags.garden_door_left_open=false
+	check(Rules.action_words(at_work,pane)=="封住二楼卫生间外窗" and Rules.action_words(at_work,latch)=="扣紧后门锁片","closed leaves offer the physical fitting")
+	check(Rules.procedural_history({"speaker":"最后采购与设备演练","text":"强化后门玻璃旁锁扣防护"}),"old saves do not speak retired task headings")
+	at_work.five_day.world.preparation={"boarding":{"bath":true}}
+	check(Protection.sealed_window(at_work,"bath_window") and not Protection.sealed_window(at_work,"interior_Door_005"),"only the sealed leaf loses its normal interaction")
 	for event in Rules.catalog():
 		view=model_for(event).public_view()
 		for row in Rules.current(view).tasks:

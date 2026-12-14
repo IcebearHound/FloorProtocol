@@ -1726,7 +1726,7 @@
         {
           "id": "board_bath",
           "station": "five_board_bath",
-          "title": "关闭并封住二楼卫生间外窗",
+          "title": "封住二楼卫生间外窗",
           "needs": [
             "pickup"
           ],
@@ -1737,7 +1737,7 @@
         {
           "id": "board_latch",
           "station": "five_board_latch",
-          "title": "强化后门玻璃旁锁扣防护",
+          "title": "扣紧后门锁片",
           "needs": [
             "pickup"
           ],
@@ -1748,7 +1748,7 @@
         {
           "id": "board_release",
           "station": "five_board_release",
-          "title": "更换车库外部紧急释放锁罩",
+          "title": "换上车库外的锁罩",
           "needs": [
             "pickup"
           ],
@@ -1759,7 +1759,7 @@
         {
           "id": "windows",
           "station": "side_window",
-          "title": "复核全屋封窗与两处锁扣防护",
+          "title": "窗和锁件都已固定",
           "needs": [
             "board_west_front",
             "board_south",

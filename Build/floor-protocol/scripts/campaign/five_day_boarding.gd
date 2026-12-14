@@ -44,12 +44,16 @@ func setup(world):
 		var box=c.map.global_transform.affine_inverse()*mesh.global_transform*mesh.mesh.get_aabb(); bounds=box if bounds.size==Vector3.ZERO else bounds.merge(box)
 	build("bath",bounds,Vector3.LEFT,Space.point(c,"A02",Vector3(-6.3,3.85,-23.35)),"二楼卫生间外窗")
 	# Original metre-scale lock hardware models are indexed in FiveDayAssets.
-	w.anchor("five_board_latch","玻璃旁锁扣 · 防护加固",Space.point(c,"A02",Vector3(-9.25,1.4,-30.95)),Space.point(c,"A02",Vector3(-9.2,.57,-29.9)),"inner_door_latch")
+	w.anchor("five_board_latch","后门锁片",Space.point(c,"A02",Vector3(-9.25,1.4,-30.95)),Space.point(c,"A02",Vector3(-9.2,.57,-29.9)),"inner_door_latch")
 	c.targets.five_board_latch.set_meta("door_proxy","garden_door_left")
-	w.anchor("five_board_release","外部紧急释放锁罩 · 更换加固",Space.point(c,"A02",Vector3(-18.43,1.15,-18.87)),Space.point(c,"A02",Vector3(-18.2,.15,-17.9)))
+	w.anchor("five_board_release","车库外 · 紧急释放锁罩",Space.point(c,"A02",Vector3(-18.43,1.15,-18.87)),Space.point(c,"A02",Vector3(-18.2,.15,-17.9)))
 
 func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: String):
-	var group=Node3D.new(); props.add_child(group); boards[key]=group
+	var group=preload("res://scripts/campaign/folding_screen.gd").new()
+	group.name="Screen_"+key
+	props.add_child(group)
+	group.setup(bounds,inward,boards.size())
+	boards[key]=group
 	var at=bounds.get_center()+inward*.14
 	at.y=approach.y+1.25
 	w.anchor("five_board_"+key,title+" · 封板",at,approach)
@@ -59,7 +63,7 @@ func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: Str
 	var tag=Node3D.new()
 	tag.rotation.y=atan2(inward.x,inward.z)
 	props.add_child(tag); labels[key]=tag
-	tag.position=bounds.get_center()+inward*.014
+	tag.position=bounds.get_center()+inward*(.104 if key=="east" else .014)
 	tag.hide()
 	for side in [-1,1]:
 		var tape=MeshInstance3D.new()
@@ -73,33 +77,6 @@ func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: Str
 		tag.add_child(tape)
 		tape.position=Vector3(.008*side,.01*side,.003*side)
 		tape.rotation.z=side*.79+.048
-	var library=preload("res://scripts/asset_library.gd").new()
-	var length=bounds.size.z if absf(inward.x)>.5 else bounds.size.x
-	var columns=maxi(1,ceili(length/1.35)); var rows=ceili(bounds.size.y/.32)
-	for column in columns:
-		for row in rows:
-			var holder=Node3D.new(); group.add_child(holder)
-			var center=bounds.get_center()+inward*.09
-			center.y=bounds.position.y+.15+row*.32
-			if absf(inward.x)>.5: center.z=bounds.position.z+(column+.5)*length/columns; holder.rotation.y=PI/2
-			else: center.x=bounds.position.x+(column+.5)*length/columns
-			holder.position=center
-			var plank=w.Assets.instantiate("window_board"); holder.add_child(plank); var b=library.bounds(plank)
-			var size=Vector3(length/columns+.035,.285,.07)
-			plank.scale=size/b.size; plank.position=-b.get_center()*plank.scale
-			var body=StaticBody3D.new(); holder.add_child(body); body.collision_layer=0
-			var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=size; body.add_child(shape)
-	# Short boards join onto real timber battens fixed across the frame;
-	# central seams must not float unsupported in the glass opening.
-	for column in columns+1:
-		var holder=Node3D.new(); group.add_child(holder)
-		holder.position=bounds.get_center()+inward*.16
-		if absf(inward.x)>.5: holder.position.z=bounds.position.z+column*length/columns; holder.rotation.y=PI/2
-		else: holder.position.x=bounds.position.x+column*length/columns
-		var plank=w.Assets.instantiate("window_board"); holder.add_child(plank); var b=library.bounds(plank)
-		plank.scale=Vector3(bounds.size.y+.12,.11,.07)/b.size; plank.position=-b.get_center()*plank.scale; plank.rotation.z=PI/2
-		var body=StaticBody3D.new(); holder.add_child(body); body.collision_layer=0
-		var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.11,bounds.size.y+.12,.07); body.add_child(shape)
 
 func restore(): props=null; boards={}; labels={}
 
@@ -107,7 +84,7 @@ func grant():
 	var s=c.model.data.five_day.world.preparation
 	if not s.has("boarding"):
 		s["boarding"]={}; s["board_kits"]=TASKS.size()
-		c.model.record_activity("社区防护材料","随设备领取十组封窗木条与锁扣维修材料，每处一组。",0)
+		c.model.record_activity("社区防护材料","驿站配了八套折叠木帘和两组锁件。",0)
 
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
@@ -127,7 +104,7 @@ func effect(task: String):
 	s.boarding[key]=true; s.board_kits-=1
 
 func door_intercept(id: int,key: String) -> bool:
-	if key=="bath_window" and c.model.data.five_day.world.get("preparation",{}).get("boarding",{}).get("bath",false): c.send_message(id,"外窗已封板固定；机器狗从已演练的车库通道出入。"); return true
+	if sealed_window(c.model.data,key): c.send_message(id,"外窗已封板固定；机器狗从已演练的车库通道出入。"); return true
 	return false
 
 func navigation_goal(key: String,start: Vector3,destination: Vector3) -> Vector3:
@@ -210,12 +187,53 @@ func visuals():
 		var target=c.targets.get("five_board_"+key)
 		var layer=0 if progress.get(key,false) else target_layer
 		if is_instance_valid(target) and target.collision_layer!=layer: target.collision_layer=layer
+	var closed=0
 	for key in boards:
-		var complete=progress.get(key,false); var hold=float(f.holds.get("board_"+key,{}).get("progress",0))/w.Rules.boarding_seconds(f)
-		var count=boards[key].get_child_count(); var visible_count=count if complete else floori(count*hold)
-		var layer=1 if complete else 0
-		for i in count:
-			var plank=boards[key].get_child(i); plank.visible=i<visible_count
-			for child in plank.get_children():
-				if child is StaticBody3D and child.collision_layer!=layer: child.collision_layer=layer
+		if progress.get(key,false): closed+=1
+	for key in boards:
+		var complete=progress.get(key,false)
+		var hold=float(f.holds.get("board_"+key,{}).get("progress",0))/w.Rules.boarding_seconds(f)
+		boards[key].present(c,hold,complete,closed)
 		labels[key].visible=target_layer!=0 and not complete and hold<=0.
+
+static func sealed_window(data: Dictionary,key: String) -> bool:
+	return key=="bath_window" and data.get("five_day",{}).get("world",{}).get("preparation",{}).get("boarding",{}).get("bath",false)
+
+func blocks_assist(hit: Dictionary,origin: Vector3,end: Vector3) -> bool:
+	# Only after trying a direct hit. The completed hardware must not
+	# make the reticle reach backwards to a door or sideways to a switch.
+	if not hit.is_empty() and hit.collider.has_meta("sealed_slat"): return true
+	var fitted=c.public.five_day.world.get("preparation",{}).get("boarding",{})
+	if fitted.is_empty(): return false
+	for key in ["release","latch"]:
+		if not fitted.get(key,false): continue
+		var target=c.targets.get("five_board_"+key)
+		if not is_instance_valid(target): continue
+		var at=target.global_position+Vector3.UP*.034
+		if Geometry3D.get_closest_point_to_segment(at,origin,end).distance_squared_to(at)<.0144: return true
+	return false
+
+func local_work(p) -> String:
+	if w.hold_event!="D4-02" or not w.local_hold.begins_with("board_") or not w.hold_attempt.get("live",false): return ""
+	var f=c.public.five_day
+	var hold=f.holds.get(w.local_hold,{})
+	if f.event!="D4-02" or f.failed or not p.local or int(hold.get("actor",0))!=p.peer_id or hold.get("released",false): return ""
+	return w.local_hold
+
+func draw_hand(p,arms):
+	var task=local_work(p)
+	if task.is_empty() or not is_instance_valid(p.equipment) or not p.equipment.palms.has("right"): return
+	var t=float(c.public.five_day.holds[task].progress)/w.Rules.boarding_seconds(c.public.five_day)
+	if t<.08: return
+	var key=task.trim_prefix("board_")
+	var grip=c.targets["five_board_"+key].global_position+Vector3(0,.025,.056)
+	if boards.has(key):
+		var shade=boards[key]
+		grip=shade.handle.to_global(Vector3(0,0,.1))
+	if p.camera.is_position_behind(grip): return
+	var uv=p.camera.unproject_position(grip)/p.camera.get_viewport().get_visible_rect().size
+	uv.y=clampf(uv.y,.09,.91)
+	var handle=arms.view_camera.project_position(uv*Vector2(arms.viewport.size),.55)
+	# Keep a closed grip until the bottom edge seats, then let go.
+	var reach=.08*clampf((t-.08)/.17,0.,1.)+.12*clampf((t-.25)/.57,0.,1.)+.17*clampf((t-.82)/.18,0.,1.)
+	arms.place_sleeve(p.equipment,Transform3D.IDENTITY,reach,handle,true)

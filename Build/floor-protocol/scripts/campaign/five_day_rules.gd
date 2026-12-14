@@ -17,6 +17,7 @@ const LEGACY_TASK_HISTORY={
 	"加油站：断电的声音":["查看无人检修位"],
 	"四处门都要加固":["领取周师傅保留的最低维修材料","试开合前门","试开合后门","试开合卷帘门","试开合车库内门","拍下后门玻璃边锁扣","查看外部释放机构与旧锁罩"],
 	"三人互相作证":["关闭侧边观察缝并确认他们离开"],
+	"最后采购与设备演练":["关闭并封住二楼卫生间外窗","强化后门玻璃旁锁扣防护","更换车库外部紧急释放锁罩","复核全屋封窗与两处锁扣防护"],
 	"机器狗把它们带走":["驾驶机器狗达到已标记的最低诱导距离"],
 	"单人检修井任务":["确认原图与机械指示，一人进入手动梯笼","核对实体铭牌上的维护区段号","插入与图纸对应的低压旁路模块","观察机械回位标记；近场呼叫来源不明","手摇完成末段闭锁","带走实体区段铭牌拓印","借监控与警报窗口安全返回"],
 	"转移卫生间":["全队进入一楼卫生间，落锁并保存准备快照"],
@@ -362,6 +363,9 @@ static func task_receipt(event: String,task: Dictionary) -> String:
 	return RESULTS.get(event+"/"+str(task.id),task.title)
 
 static func action_words(data: Dictionary,task: Dictionary) -> String:
+	if data.five_day.event=="D4-02":
+		if task.id=="board_bath" and data.get("flags",{}).get("bath_window_open",false): return "合上二楼卫生间外窗"
+		if task.id=="board_latch" and data.get("flags",{}).get("garden_door_left_open",false): return "合上后门"
 	if data.five_day.event=="D3-05" and str(task.id).ends_with("_fit"):
 		var frame=str(task.id).get_slice("_",0)
 		var door=data.five_day.get("world",{}).get("reinforcement",{}).get("doors",{}).get(frame,{})

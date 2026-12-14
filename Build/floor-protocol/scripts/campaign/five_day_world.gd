@@ -456,6 +456,8 @@ func _interaction_hint(key: String) -> String:
 	if not spring_hint.is_empty(): return spring_hint
 	var lines=[]
 	var linked_door=operable_door(key)
+	if key=="five_board_bath" and c.public.flags.get("bath_window_open",false): return "[ E ] 合上外窗"
+	if key=="five_board_latch" and c.public.flags.get("garden_door_left_open",false): return "[ E ] 合上后门"
 	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"):
 		var option=Rules.find_task(c.public,"open")
 		if Rules.available(c.public,option):
@@ -482,6 +484,10 @@ func _interaction_hint(key: String) -> String:
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
 		if path=="D3-02/extension": return "[ E ] 拨内线"
+		if path.begins_with("D4-02/board_"):
+			if path.ends_with("_latch"): return "[ 按住 E ] 扣紧锁片"
+			if path.ends_with("_release"): return "[ 按住 E ] 换锁罩"
+			return "[ 按住 E ] 拉下木帘"
 		if path=="D4-02/pickup":
 			var supplement=int(c.public.five_day.world.preparation.get("supplement",0))
 			return "[ E ] 补领摄像头 ×%d"%supplement if supplement>0 else "[ E ] 领设备包　"+str(c.public.five_day.local_order.number).trim_prefix("LOCAL-")
@@ -957,7 +963,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event in ["D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache"] or event=="D3-05" and task!="weakness" and task!="release":
+	if event in ["D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"

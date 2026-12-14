@@ -255,13 +255,18 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if light_obstructed: player.lamp.global_position=hit.position+hit.normal*.025
 	player.lamp.visible=player.effective_flashlight()
 	if player.held_light.visible: preload("res://scripts/campaign/inspection_light.gd").indicate(player.held_light,player.lamp.visible)
-	fill.light_energy=lerpf(fill.light_energy,1.1 if player.flashlight else .45,blend)
+	var energy=1.1 if player.flashlight else .45
+	var pulling=item=="none" and is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D4-02" and not chapter.five_day.preparation.boarding.local_work(player).is_empty()
+	if pulling: energy=.62 if chapter.five_day.local_hold=="board_release" else .21
+	fill.light_energy=lerpf(fill.light_energy,energy,blend)
 	if knock_at>=0.:
 		var age=float(chapter.public.total_time)-knock_at if is_instance_valid(chapter) and chapter.active else -1.
 		if age<0. or age>.38 or item!="none": knock_at=-1.
 		elif is_instance_valid(player.equipment) and player.equipment.palms.has("right"):
 			place_sleeve(player.equipment,Transform3D.IDENTITY,age)
 	if retreat: pull_line(chapter,item)
+	if pulling:
+		chapter.five_day.preparation.boarding.draw_hand(player,self)
 
 # Project the moving handle into the equipment lens. The wrist follows the
 # actual cord even if we are still running or turning to look back.
@@ -300,7 +305,7 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	var change=view.orthonormalized()*world.orthonormalized().affine_inverse()
 	place_sleeve(equipment,change)
 
-func place_sleeve(equipment,change: Transform3D,impact: float=-1.,handle: Vector3=Vector3.INF):
+func place_sleeve(equipment,change: Transform3D,impact: float=-1.,handle: Vector3=Vector3.INF,overhand: bool=false):
 	var anchor=player.held_arms
 	if not sleeve_source or sleeve_source.get_ref()!=equipment:
 		for node in anchor.get_children(): node.queue_free()
@@ -346,7 +351,8 @@ func place_sleeve(equipment,change: Transform3D,impact: float=-1.,handle: Vector
 		var normal=Vector3(-1,.16,-.91).slide(direction).normalized()
 		if handle.is_finite():
 			var reach=smoothstep(0.,.08,impact)*(1.-smoothstep(.2,.37,impact))
-			pos=Vector3(.27,-.46,-.36).lerp(handle+Vector3(.04,-.03,.06),reach)
+			var grasp=Vector3(.018,.015,.003) if overhand else Vector3(.04,-.03,.06)
+			pos=Vector3(.27,-.46,-.36).lerp(handle+grasp,reach)
 			direction=Vector3(-.3,.72,-.59).normalized()
 			normal=Vector3(-.14,-.45,-.81).slide(direction).normalized()
 		frame=Basis(normal,direction,normal.cross(direction))

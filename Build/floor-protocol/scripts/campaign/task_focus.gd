@@ -25,6 +25,11 @@ static func choose(view: Dictionary,tasks: Array,positions: Dictionary,at: Vecto
 		if view.five_day.event=="D4-02" and task.id=="order": return task
 	var free=candidates.filter(func(task): return int(view.five_day.get("holds",{}).get(task.id,{}).get("actor",peer)) in [0,peer])
 	if not free.is_empty(): candidates=free
+	# Stay on the current work pass. Walking past the upstairs monitor
+	# mustn't switch the objective to cameras halfway through a room.
+	if view.five_day.event=="D4-02" and view.five_day.done.has("pickup"):
+		var frames=candidates.filter(func(t): return t.id.begins_with("board_"))
+		if not frames.is_empty() and not candidates.any(func(t): return t.id in ["food","water"]): candidates=frames
 	var best=candidates[0]; var distance=INF
 	for task in candidates:
 		if not positions.has(task.station): continue

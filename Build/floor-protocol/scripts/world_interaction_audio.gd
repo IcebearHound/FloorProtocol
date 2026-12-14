@@ -4,6 +4,9 @@ signal cue_played(key: String,source_id: int)
 const POOL_SIZE=4
 const MAX_DISTANCE=12.0
 const CUES={
+	"slat_unroll":{"sample":"step_scrape","db":-26.0,"pitch":.84},
+	"slat_catch":{"sample":"work","db":-21.0,"pitch":1.12},
+	"slat_reply":{"sample":"step_heavy","db":-19.0,"pitch":.73},
 	"cabinet_open":{"sample":"door","db":-26.0,"pitch":1.22},
 	"cabinet_close":{"sample":"door","db":-27.0,"pitch":1.34},
 	"drawer_open":{"sample":"work","db":-28.0,"pitch":.84},

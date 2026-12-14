@@ -36,6 +36,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 				var added=[]
 				for task in Rules.current(view).tasks:
 					if not snapshot.done.has(task.id) or previous.done.has(task.id): continue
+					if snapshot.event=="D4-02" and task.id.begins_with("board_"): continue
 					if snapshot.event=="D4-02" and task.id in ["food","water"]:
 						# Having enough at home isn't a transaction.
 						if snapshot.sale>previous.sale and sale.task==task.id: added.append(sale.text)

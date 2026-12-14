@@ -779,7 +779,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not await clinic_guidance(): return false
 		for at in c.five_day.clinic.route_waypoints(c.five_day.physical_key(task.station),p.position):
 			if not await walk_line("public side of delivered medical trolley",at): return false
-	if event=="D4-02" and task_id=="board_bath":
+	if move_to_station and event=="D4-02" and task_id=="board_bath":
 		# Prepared scenes retain an instance-relative NodePath, not a Node.
 		var doorway=preload("res://scripts/campaign/huaiyin_doors.gd").passage_link(c.door_pivot("interior_Door_005"))
 		if not check(is_instance_valid(doorway),"upper bathroom passage resolves inside the actual loaded scene"): return false
@@ -1073,6 +1073,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			# work timer. Keep the actual key held until the real guard accepts.
 			var medical_captured=false
 			var clinic_captured=false
+			var screen_captured=false
 			var fitting=event=="D3-05" and task_id.ends_with("_fit")
 			var fitting_stage=int(c.public.five_day.world.reinforcement.doors[task_id.get_slice("_",0)].get("work",{}).get("stage",0)) if fitting else 0
 			var fitting_captured=false
@@ -1091,6 +1092,27 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						if c.public.five_day.event!=event or c.public.five_day.done.has("slit") or c.failure: break
 						await step()
 					return check(c.public.five_day.event=="D4-02" and c.public.five_day.world.group_visit.slit and c.five_day.group_visit.all_phase("left"),"actual departure completes after key release and movement without reopening slit")
+				if event=="D4-02" and task_id.begins_with("board_") and not screen_captured:
+					var work=c.public.five_day.holds.get(task_id,{})
+					var fraction=float(work.get("progress",0))/float(task.seconds)
+					if fraction>=.46:
+						var site=task_id.trim_prefix("board_")
+						var fitting_view=c.five_day.preparation.boarding
+						print("SLAT_CONTACT ",site," f=",fraction," item=",p.held_item.current," sleeve=",p.held_arms.visible," error=",p.arm_motion.grip_error," work=",fitting_view.local_work(p))
+						if DisplayServer.get_name()!="headless" and not check(p.held_item.current=="none" and p.held_arms.is_visible_in_tree() and not p.arm_motion.sleeve_parts.is_empty() and p.arm_motion.grip_error<.004,"free hand stays on the fitting: "+site): return false
+						if site in ["east","entry_side","bath","release","latch"]:
+							await capture_endpoint("grip-"+site)
+						if site=="east":
+							var stock=c.public.five_day.world.preparation.board_kits
+							key(KEY_E,false,true); await step(6)
+							var stopped=fitting_view.boards.east.last
+							await step(19)
+							print("SLAT_PAUSE f=",stopped," end=",fitting_view.boards.east.last," held=",p.held_item.current)
+							if not check(stopped>0 and stopped<1 and stopped==fitting_view.boards.east.last and stock==c.public.five_day.world.preparation.board_kits,"releasing a half-drawn screen holds the fold without spending material"): return false
+							if not check(p.held_item.current==p.held_item.desired(p) and fitting_view.boards.east.rows.all(func(row): return row.get_child(1).collision_layer==0),"release restores equipment; partial wood cannot block the player"): return false
+							await capture_endpoint("paused-east")
+							key(KEY_E,true,true); await step(3)
+						screen_captured=true
 				if event=="D1-03" and task_id=="board" and i==60: await capture_endpoint("original-six-board-work")
 				if repairing:
 					var current_repair_stage=int(c.five_day.lure.recovery.work.state(repair_key).stage)
@@ -1182,6 +1204,17 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for i in body.get_slide_collision_count():
 			var collision=body.get_slide_collision(i); print("CLINIC_MOVING_BLOCKER ",collision.get_collider().get_path()," normal=",collision.get_normal()," at=",collision.get_position()-c.ORIGIN)
 	var completed=check(c.public.five_day.event!=event or c.public.five_day.done.has(task_id),"input completed: "+event+"/"+task_id+" notice="+c.notice.text)
+	if completed and event=="D4-02" and task_id.begins_with("board_"):
+		var site=task_id.trim_prefix("board_")
+		# All physics ticks in a slow frame may finish before the
+		# presentation pass installs the new solid and retires the hint.
+		await process_frame
+		await process_frame
+		var screens=c.five_day.preparation.boarding.boards
+		if screens.has(site) and not check(screens[site].secured and screens[site].rows.all(func(row): return row.visible and row.get_child(1).collision_layer==1),"only the secured screen blocks passage: "+site): return false
+		if site in ["bath","release","latch"]:
+			await step(12)
+			if not check(c.aim()=="" and c.prompt.text=="","no through-wall door or switch action on finished "+site+": "+c.aim()): return false
 	if completed and event=="D1-02" and task_id=="parcel": return await draw_pickup("parcel")
 	return completed
 func visitor(task_id: String) -> bool:
@@ -2079,7 +2112,10 @@ func fourth_day_procurement_route():
 		if not await physical(task): return
 		if int(c.model.data.supplies.get("food",0))>0 and not await preparation_meal(): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")=="windows":
-		check(c.public.five_day.done.has("windows"),"actual full-house window and both lock-cover reinforcement completed"); return
+		var fitted=c.public.five_day.world.preparation
+		check(c.public.five_day.done.has("windows"),"actual full-house window and both lock-cover reinforcement completed")
+		check(fitted.board_kits==0 and fitted.boarding.size()==10 and fitted.boarding.values().all(func(done): return done),"eight panes and two lock fittings consume exactly one set each")
+		return
 	# The repair walk consumes real time and hydration. Eat existing food
 	# before camera work rather than waiting until after a depletion failure.
 	if not await preparation_meal(): return
