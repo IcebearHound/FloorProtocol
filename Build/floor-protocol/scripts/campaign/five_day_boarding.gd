@@ -46,7 +46,7 @@ func setup(world):
 	# Original metre-scale lock hardware models are indexed in FiveDayAssets.
 	w.anchor("five_board_latch","玻璃旁锁扣 · 防护加固",Space.point(c,"A02",Vector3(-9.25,1.4,-30.95)),Space.point(c,"A02",Vector3(-9.2,.57,-29.9)),"inner_door_latch")
 	c.targets.five_board_latch.set_meta("door_proxy","garden_door_left")
-	w.anchor("five_board_release","外部紧急释放锁罩 · 更换加固",Space.point(c,"A02",Vector3(-18.35,1.15,-18.93)),Space.point(c,"A02",Vector3(-18.2,.15,-17.9)),"garage_lock_cover")
+	w.anchor("five_board_release","外部紧急释放锁罩 · 更换加固",Space.point(c,"A02",Vector3(-18.43,1.15,-18.87)),Space.point(c,"A02",Vector3(-18.2,.15,-17.9)))
 
 func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: String):
 	var group=Node3D.new(); props.add_child(group); boards[key]=group

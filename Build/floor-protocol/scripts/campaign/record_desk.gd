@@ -241,6 +241,9 @@ func exhibit(host: Control,id: String,held: bool):
 	if buttons.get_child_count()==0: buttons.hide()
 
 func open_quote(id: String):
+	# Keep the photograph that prompted this answer beside its audio,
+	# even when the other plate was pinned for comparison.
+	if book.rows[selected].reel.kind=="照片": state.pin=selected
 	apps.record_target=id
 	apps.phone.open("dialogue",false)
 

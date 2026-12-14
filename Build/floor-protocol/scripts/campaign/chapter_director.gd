@@ -1792,7 +1792,7 @@ func query_aim() -> String:
 		var nearby=door_nodes.has(key) and distance<1.9
 		# At the upstairs landing a closed bedroom door can be behind the
 		# player. Keep side-pull assistance for closing an open leaf only.
-		if nearby and key.begins_with("interior_") and not public.flags.get(key+"_open",false): nearby=false
+		if nearby and (key.begins_with("interior_") or base_key in ["bedroom_door","bath_door","hall_door"]) and not public.flags.get(key+"_open",false): nearby=false
 		if base_key=="bed" and distance<2.0:
 			nearby=(forward.y<-.2 and alignment>.5) or not State.FiveDay.tasks(public,"bed").is_empty()
 		# A spent target on this crowded bench must not hand its prompt to

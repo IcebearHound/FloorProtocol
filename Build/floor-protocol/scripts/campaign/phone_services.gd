@@ -11,6 +11,7 @@ var error=""
 var album=""
 var known={}
 var photos={}
+const Exposure=preload("res://scripts/campaign/repair_exposure.gd")
 var initialized=false
 var session=-1
 var next_nonce=0
@@ -112,11 +113,13 @@ func _process(_delta):
 	for key in current:
 		# The archive owns its two portraits. A snapshot here would
 		# show the player's feet or the counter, not the negative.
-		if not known.has(key) and not current[key].has("registration"): fresh.append(key)
+		if known.has(key) or current[key].has("registration"): continue
+		if key in Exposure.LABELS: capture([key],key)
+		else: fresh.append(key)
 	known=current
 	if not fresh.is_empty(): capture(fresh)
 
-func capture(keys: Array):
+func capture(keys: Array,detail: String=""):
 	if DisplayServer.get_name()=="headless": return
 	var source=c.game.get_viewport().get_camera_3d()
 	if not is_instance_valid(source): return
@@ -124,15 +127,38 @@ func capture(keys: Array):
 	var target_album=album; var target_session=session
 	var view=SubViewport.new(); view.size=Vector2i(960,540); view.world_3d=source.get_world_3d(); view.render_target_update_mode=SubViewport.UPDATE_ONCE; add_child(view)
 	var camera=Camera3D.new(); view.add_child(camera); camera.global_transform=source.global_transform; camera.fov=source.fov; camera.near=source.near; camera.far=source.far; camera.cull_mask=source.cull_mask; camera.environment=source.environment; camera.current=true
+	if not detail.is_empty(): Exposure.frame(c,camera,detail)
 	await RenderingServer.frame_post_draw
 	var shot=view.get_texture().get_image(); view.queue_free()
-	if shot==null or shot.is_empty() or session!=target_session: return
+	if session!=target_session or c.boot_generation!=target_session or album!=target_album: return
+	var recorded=archive(shot,keys,"现场近照" if not detail.is_empty() else "本机发现时视角")
+	if detail.is_empty(): return
+	# The gallery copy is deletable and has a 60-photo limit. An inspector's
+	# evidence must survive both a full camera roll and a user deleting a copy.
+	var printout=Exposure.new()
+	var problem="没有拍到画面"
+	if shot and not shot.is_empty():
+		var sensor=c.handbook.phone.prepare_camera(c)
+		var error_text=sensor.store_picture(shot,Exposure.LABELS[detail])
+		problem="" if recorded else "仅存入相册，核验照片写入失败"
+		if not error_text.is_empty():
+			problem="相册已满，已存入记录与核验" if recorded and sensor.photos.size()>=60 else "仅存入记录与核验" if recorded else "保存失败，请检查磁盘空间"
+	printout.develop(c,detail,shot,problem)
+
+func archive(shot: Image,keys: Array,caption: String) -> bool:
+	if not shot or shot.is_empty(): return false
+	var next=photos.duplicate()
 	for key in keys:
-		var path=target_album+"/"+str(key).sha256_text()+".png"
-		if shot.save_png(path)==OK: photos[key]={"path":path,"time":Time.get_datetime_string_from_system(),"view":"本机发现时视角"}
-	var file=FileAccess.open(target_album+"/index.json",FileAccess.WRITE)
-	if file: file.store_string(JSON.stringify(photos))
-	revision+=1
+		var path=album+"/"+str(key).sha256_text()+".png"
+		if shot.save_png(path)!=OK: return false
+		next[key]={"path":path,"time":Time.get_datetime_string_from_system(),"view":caption}
+	var file=FileAccess.open(album+"/index.tmp",FileAccess.WRITE)
+	if not file: return false
+	file.store_string(JSON.stringify(next)); file.flush()
+	var status=file.get_error(); file.close()
+	if status!=OK or DirAccess.rename_absolute(album+"/index.tmp",album+"/index.json")!=OK: return false
+	photos=next; revision+=1
+	return true
 
 func photo(key: String) -> Texture2D:
 	var path=str(photos.get(key,{}).get("path",""))

@@ -29,7 +29,7 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 		if row.entry.exposed: still=projection.get_texture()
 	elif picture:
 		photo=true; still=picture
-		caption="发现时的视角"
+		caption="现场近照" if row.reel.kind=="照片" else "发现时的视角"
 	else:
 		var f=c.public.get("five_day",{})
 		if row.fact=="five_blueprint":

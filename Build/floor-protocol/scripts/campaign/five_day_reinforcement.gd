@@ -1,7 +1,7 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const REAR_FRAME="five_frame_back"
-const REAR_PHOTO_HINT="[ Q ] 拍下后门玻璃边锁扣"
+const REAR_PHOTO_HINT="[ Q ] 拍下锁扣"
 const BINDINGS={"front_frame":"five_frame_front","back_door":"five_frame_back","garage_shutter":"five_frame_shutter","garage_inner":"five_frame_inner","repair_crate":"five_repair_crate","garage_release":"five_garage_release"}
 const DOORS={"front":"home_door","back":"garden_door_left","shutter":"garage_front","inner":"hall_door"}
 var _world: WeakRef
@@ -18,6 +18,7 @@ const Items=preload("res://scripts/campaign/physical_items.gd")
 const SEAT_TIME=.42
 var crate: Node3D
 var hardware={}
+var inserts=preload("res://scripts/campaign/repair_fittings.gd").new()
 var inner_keeper: Node3D
 var stations={}
 const WORK_SECONDS={"front":.85,"back":1.25,"shutter":.9,"inner":.85}
@@ -37,7 +38,8 @@ func setup(world):
 	clip_light.spot_range=2.4; clip_light.spot_angle=27; clip_light.spot_angle_attenuation=1.25
 	clip_light.light_cull_mask=1|c.home_lighting.LAYER; clip_light.hide()
 	w.anchor("five_repair_crate","周师傅预留维修箱 · 四门材料",Space.point(c,"A02",Vector3(-17.2,1.1,-23)),Space.point(c,"A02",Vector3(-17.8,.35,-23)))
-	w.anchor("five_garage_release","外部紧急释放机构 · 旧锁罩",Space.point(c,"A02",Vector3(-18.35,1.15,-18.93)),Space.point(c,"A02",Vector3(-18.2,.05,-17.9)),"garage_lock_cover")
+	w.anchor("five_garage_release","外部紧急释放机构 · 旧锁罩",Space.point(c,"A02",Vector3(-18.43,1.15,-18.87)),Space.point(c,"A02",Vector3(-18.2,.05,-17.9)))
+	inserts.install(w)
 	crate=w.visitors.asset("district/CopyPaperBox",.5); props.add_child(crate); crate.position=Space.point(c,"A02",Vector3(-17.2,.35,-23))
 	for key in DOORS:
 		bolts[key]=[]
@@ -96,7 +98,9 @@ func inner_work_site(step: int) -> Vector3:
 	if builtin_inner_latch(): return Vector3(-12.93,1.13,-25.97 if step==0 else -26.015)
 	return Space.point(c,"A02",Vector3(-12.76,1.13,-25.34 if step==0 else -25.19))
 
-func restore(): props=null; bolts={}; marks={}; previous_latches={}; crate=null; hardware={}; inner_keeper=null; stations={}
+func restore():
+	inserts.clear()
+	props=null; bolts={}; marks={}; previous_latches={}; crate=null; hardware={}; inner_keeper=null; stations={}
 
 func initialize(event: String):
 	if event!="D3-05": return
@@ -121,6 +125,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-05": return ""
 	var s=c.model.data.five_day.world.reinforcement
 	var key=task.get_slice("_",0)
+	if task=="weakness" and (c.model.flag("garden_door_left_open") or opening("back")>=.025): return "等后门合实再拍。"
 	if task.ends_with("_fit") and not fit_complete(key):
 		var why=fit_access(key)
 		return why if not why.is_empty() else "继续安装当前固定件，再到下一处实体安装位。"
@@ -142,8 +147,16 @@ func effect(event: String,task: String,_who: Dictionary):
 		s.doors[key].phase="fitted"
 	elif task in DOORS: s.doors[task].locked=true
 	elif task=="weakness":
+		# Q may already have exposed the glass before the fourth door.
+		# Do not take another shot from the last door or from a later save.
+		if not s.has("rear_photo_pending"): expose_glass()
 		s.glass_checked=true; s.erase("rear_photo_pending")
-	elif task=="release": s.release_checked=true
+	elif task=="release":
+		w.Rules.evidence(c.model,"release_detail","车库外 · 卷帘锁罩","卷帘已经落到底。外面的旧锁罩却锈穿了。")
+		s.release_checked=true
+
+func expose_glass():
+	w.Rules.evidence(c.model,"rear_detail","后门 · 玻璃边锁扣","门框已经固定。锁扣旁边只隔着一层玻璃。")
 
 func rear_photo_offered(view: Dictionary,key: String) -> bool:
 	if key!=REAR_FRAME or not w.Rules.active(view): return false
@@ -162,6 +175,7 @@ func take_rear_photo(id: int,station: String) -> bool:
 	var physical=preload("res://scripts/campaign/physical_items.gd")
 	if not physical.live(p) or p.focus_blocked or (p.local and c.game.ui_block) or not physical.aimed(p,c.targets.get(REAR_FRAME),4.6): return false
 	c.model.data.five_day.world.reinforcement["rear_photo_pending"]=true
+	expose_glass()
 	return true
 
 func inputs(delta: float,held: Dictionary):
@@ -258,11 +272,14 @@ func visuals():
 	# bolt and moving door, then restore them for the later physical repair tasks.
 	for target in BINDINGS.values(): c.targets[target].collision_layer=0 if c.public.five_day.event=="D4-02" else 4
 	var s=c.public.five_day.get("world",{}).get("reinforcement",{}); props.visible=not s.is_empty()
-	if s.is_empty(): return
+	if s.is_empty():
+		inserts.clear()
+		return
 	crate.visible=not s.materials
 	var player=c.game.local_player
 	var lighting=c.public.five_day.event=="D3-05" and Items.live(player) and player.camera.current and player.inventory.equipped=="repair_stock" and not c.game.ui_block
 	clip_light.visible=false
+	inserts.sync(c,c.public.five_day,opening("back")<.025,clip_light)
 	for key in DOORS:
 		var door=s.doors[key]; var work=door.get("work",{}); var progress=1.0 if door.fitted else 0.0
 		if not work.is_empty(): progress=1.0 if door.fitted else clampf((float(work.stage)+float(work.elapsed)/float(WORK_SECONDS[key]))/float(WORK_COUNTS[key]),0,1)

@@ -101,7 +101,7 @@ func add_row(list: Control,i: int):
 	var head=camera.phone.apps.text(meta,stamp,20)
 	Registry.type(head,Registry.INDEX,20,Glass.INK)
 	var caption="热成像" if item.thermal else "照片"
-	if item.lens=="未登记镜头": caption=item.lens
+	if item.lens=="未登记镜头" or item.lens in preload("res://scripts/campaign/repair_exposure.gd").LABELS.values(): caption=item.lens
 	button.accessibility_name=stamp+"  "+caption
 	camera.phone.apps.text(meta,caption,16,Glass.BLUE if caption!="照片" else Glass.MUTED)
 	row.mouse_filter=MOUSE_FILTER_IGNORE

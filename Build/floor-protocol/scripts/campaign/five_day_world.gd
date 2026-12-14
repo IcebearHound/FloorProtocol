@@ -759,7 +759,6 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_rear_photo":
 		if value=="D3-05" and reinforcement.take_rear_photo(id,station):
 			commit()
-			c.send_message(id,"照片已留存","activity")
 		return
 	if action=="five_call_skip":
 		if station=="phone": community_call.skip_line(id,value)
@@ -958,7 +957,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		# these actions. A separate seven-second toast outlives the question
 		# and can contradict the next instruction after the call.
 		var opening_receipt=event in ["D1-01","D1-02","D1-03"] and Rules.RESULTS.has(event+"/"+task)
-		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken"]:
+		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken"]:
 			c.send_message(int(who.id),str(routed.activity) if event=="D1-02" and task in ["threshold","enter"] else response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line

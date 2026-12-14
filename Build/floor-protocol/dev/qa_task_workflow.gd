@@ -113,6 +113,7 @@ func run():
 	var runtime=Runtime.new(); root.add_child(runtime)
 	var pawn=Pawn.new(); runtime.add_child(pawn); runtime.local_player=pawn
 	var chapter=Chapter.new(); chapter.game=runtime; chapter.handbook.c=chapter; chapter.five_day.c=chapter
+	chapter.five_day.preparation.surveillance.c=chapter
 	chapter.phone_power=preload("res://scripts/campaign/phone_power.gd").new(); chapter.phone_power.c=chapter; chapter.add_child(chapter.phone_power)
 	chapter.public=model_for("D3-05").public_view(); chapter.public.five_day.done.materials=true
 	positions={"five_frame_front":Vector3(20,0,0),"five_frame_back":Vector3(1,0,0),"five_frame_shutter":Vector3(8,0,0),"five_frame_inner":Vector3(6,0,0)}

@@ -83,6 +83,16 @@ func dispose():
 
 func signature() -> int:
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()
+	# A hand changing from torch to phone, hunger ticking, or another
+	# player's movement must not destroy the active still or tape player.
+	if c.handbook.page=="records" and apps.records_tab in ["线索对照","对话与通话"] and c.five_day.enabled():
+		var f=c.public.five_day
+		var facts=c.public.get("evidence",{})
+		# The next morning's camera captures a new frame every 1.3 s.
+		# None of those frames belongs to the desk until verification.
+		var footage=f.world.get("group_visit",{}).get("frames",[]).size() if facts.has("five_group_camera") else 0
+		return hash([facts,c.services.photos,c.public.get("dialogue_serial",0),
+			f.event,f.world.has("broadcast"),f.items.get("blueprint",false),footage,c.phone_power.level()>0])
 	var laundry=c.State.Jobs.state(c.public,"laundry")
 	var washing=ceili(maxf(0,float(laundry.get("ready_at",0))-float(c.public.get("total_time",0)))) if c.handbook.page=="tasks" and laundry.get("completed",[]).size()==2 else 0
 	var pets_clock=0
@@ -868,4 +878,7 @@ func tick():
 		refresh_inventory_detail(); return
 	if c.game.get_viewport().gui_is_dragging(): return
 	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","call","terminal","notifications","home"]:
+		if c.handbook.page=="records" and c.phone_power.level()>0:
+			var desk=c.panel_body.get_node_or_null("RecordDesk")
+			if desk and not desk.track.is_empty(): return
 		open(c.handbook.page,false)

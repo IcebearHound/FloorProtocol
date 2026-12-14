@@ -1366,7 +1366,7 @@
         {
           "id": "weakness",
           "station": "back_door",
-          "title": "拍下后门玻璃边锁扣",
+          "title": "拍下玻璃旁的锁扣",
           "needs": [
             "front",
             "back",
@@ -1379,7 +1379,7 @@
         {
           "id": "release",
           "station": "garage_release",
-          "title": "查看外部释放机构与旧锁罩",
+          "title": "拍下车库外的旧锁罩",
           "needs": [
             "weakness"
           ],

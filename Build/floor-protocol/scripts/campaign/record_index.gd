@@ -7,6 +7,7 @@ const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 const LABELS={
 	"five_dead_line":"断线回声","five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
 	"five_community_callback":"社区回电","five_courier_station":"快递站","five_hospital_callback":"护士站",
+	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩",
 	"five_group_callback":"入户工单","five_group_camera":"门前录像","five_tv_baseline":"电视通告",
 	"five_blueprint":"旧图纸","five_bypass_indicator":"指示窗","five_plate":"铭牌拓印",
 	"five_wire_notice":"有线扩音端","five_radio_standby":"收音机","five_correction":"更正广播",
@@ -47,6 +48,7 @@ func collect(c):
 		var kind="记录"
 		if key=="five_plate": kind="拓印"
 		elif key=="five_blueprint": kind="图纸"
+		elif key in ["five_rear_detail","five_release_detail"]: kind="照片"
 		elif key.ends_with("_callback") or key in ["five_courier_station","five_evac_answer"]: kind="电话"
 		elif key=="five_aunt_sms": kind="短信"
 		elif key in ["five_tv_baseline","five_wire_notice","five_radio_standby","five_correction","five_dawn_broadcast"]: kind="广播"
@@ -103,6 +105,9 @@ func add_log(log: Array,facility: bool):
 			elif source=="张阿姨 · 原号码": quotes.five_aunt_callback=id
 			elif source=="物业值班员 · 原号码": quotes.five_repair_callback=id
 			elif source=="快递站 · 原号码": quotes.five_courier_station=id
+			elif entry.speaker=="周师傅 · 照片回访":
+				if station=="five_frame_back": quotes.five_rear_detail=id
+				elif station=="five_garage_release": quotes.five_release_detail=id
 
 func neighbor(id: String,step: int) -> String:
 	var ids=rows[id].reel.ids

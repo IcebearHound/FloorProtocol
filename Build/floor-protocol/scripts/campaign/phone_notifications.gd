@@ -35,7 +35,7 @@ var ring_count=0
 var ring_next=0
 # Keep the record and its captured photograph, but let the voice give away
 # the answer. A fact can be available before the corresponding audio starts.
-const CALL_FACTS=["five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback"]
+const CALL_FACTS=["five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback","five_rear_detail","five_release_detail"]
 func reset():
 	inbox_filter="全部"; expanded_notice=""; entries.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
 	next_toast_at=0
@@ -76,7 +76,7 @@ func dialogue_started(entry: Dictionary):
 	if not primed: return
 	var c=services.c
 	push("dialogue:"+str(entry.id),str(c.game.roster.get(int(entry.get("actor",1)),{}).get("name","队友"))+" 与 "+str(entry.speaker),str(entry.text),"dialogue",str(entry.speaker),false)
-	if entry.get("station","") in ["safe_wake","five_laundry_back","five_laundry_washer","laundry_service","five_laundry_exit","five_alley_panel","alley_light","five_shop_safe"] or entry.get("source_key","") in ["evac_receiver","train_pa","fuel_inspection","fuel_staff","fuel_intercom","hospital_logistics"] or reading_scene():
+	if entry.get("station","") in ["safe_wake","five_laundry_back","five_laundry_washer","laundry_service","five_laundry_exit","five_alley_panel","alley_light","five_shop_safe"] or entry.get("source_key","") in ["evac_receiver","train_pa","fuel_inspection","fuel_staff","fuel_intercom","hospital_logistics"] or entry.get("speaker","")=="周师傅 · 照片回访" or reading_scene():
 		clear_toast()
 		return
 	if initiated_locally(entry):

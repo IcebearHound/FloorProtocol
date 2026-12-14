@@ -64,6 +64,7 @@ func door_action(event: String,task: Dictionary) -> bool: return task_key(event,
 func primary(key: String) -> Dictionary:
 	var event=str(w.c.public.five_day.event)
 	for task in w.tasks_for(key):
+		if event=="D3-05" and task.id=="weakness" and w.c.public.flags.get("garden_door_left_open",false): continue
 		if event=="D5-05" and task.id=="cross": continue # The physical line is crossed on foot, never by pressing E.
 		if not automatic(event,task) and not door_action(event,task) and task.mode not in ["broadcast","ride"]:
 			if event=="D5-02" and task.id=="lock" and w.c.public.five_day.world.get("underground",{}).get("locks",[]).size()==3:
