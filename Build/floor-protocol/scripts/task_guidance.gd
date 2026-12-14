@@ -49,7 +49,7 @@ func campaign_facility() -> bool:
 func fuse_steps(out: Array,s: Dictionary,p):
 	if s.get("power_done",false): return
 	if s.get("fuses_installed",false):
-		add_task(out,"power","校准主配电",false,"在配电面板按显示的顺序校准。",{"area":"主配电面板"})
+		add_task(out,"power","校准主配电",false,"从左到右看上排灯窗，拨下方同图案的开关。",{"area":"主配电面板"})
 		return
 	var inserted=clampi(int(s.get("fuses_inserted",0)),0,2)
 	var held=int(p.inventory.amount("fuse",p))

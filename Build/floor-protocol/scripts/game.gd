@@ -857,7 +857,6 @@ func _unhandled_input(event):
 			sound.ui("open" if local_player.monitor else "close")
 		elif key=="exit" and state.get("campaign_mode",false) and director.lift_step(local_player)=="equip" and _near(local_player,key):
 			request_action("inventory_equip","case")
-		elif key=="power" and not state.fuses_installed: request_action("install_fuse")
 		elif key.begins_with("supply_") and state.searched.has(key):
 			var pending=storage.intent(local_player,key)
 			if pending.get("amount",1)<1: return
@@ -1285,25 +1284,30 @@ func _action(id: int,action: String,value: String):
 			p.inventory.counts.fuse-=1; state.team_fuses-=1; state["fuses_inserted"]=int(state.get("fuses_inserted",0))+1
 			if p.inventory.counts.fuse==0: p.inventory.equipped="none"
 			state.fuses_installed=state.fuses_inserted>=2; p.inventory.begin(p,"interact")
-			notify_player(id,"保险丝已安装 %s / 2"%state.fuses_inserted,3)
+			broadcast_sound("battery_insert",world.targets.power.position)
 		"repair_digit":
-			if not _near(p,"power") or state.power_done or state.elapsed<state.repair_next: return
-			if value not in ["1","2","3"]: return
-			if not state.fuses_installed:
-				notify_player(id,"先从背包拿出保险丝，对准配电面板按 E 安装两枚。",5)
-				return
+			if not state.fuses_installed or state.power_done or state.elapsed<state.repair_next: return
+			if value not in ["1","2","3"] or p.monitor or p.inventory.bag_open: return
+			if not _near(p,"power") or not load("res://scripts/campaign/physical_items.gd").aimed(p,world.targets.power.area,4.6): return
+			# A closed blade cannot be raised a second time, even if two
+			# players pull the same breaker on this frame.
+			if state.sequence.slice(0,state.repair_step).has(int(value)): return
 			p.inventory.begin(p,"interact")
-			state.repair_next=state.elapsed+(.55 if p.role==2 else .95)
+			state["breaker_delay"]=.55 if p.role==2 else .95
+			state.repair_next=state.elapsed+state.breaker_delay
 			var digit=int(value)
 			if digit==state.sequence[state.repair_step]:
+				broadcast_sound("switch",world.targets.power.position)
 				state.repair_step+=1
 				if state.repair_step>=3:
 					state.power_done=true
-					broadcast("备用配电已接通。电梯等待其余两项许可。",6)
+					broadcast_sound("work",world.targets.power.position)
 					log_event("任务完成","配电校准")
 			else:
 				state.repair_step=0
-				violate(p,16,"错误的校准触发了设施警报。回路已复位。")
+				state["breaker_trip"]=digit
+				violate(p,16,"备用回路跳闸",false)
+				broadcast_sound("locker_rattle",world.targets.power.position)
 				expedition.noise(p,world.targets.power.position)
 				director.add_pressure(15)
 		"tool":
@@ -1323,11 +1327,11 @@ func _action(id: int,action: String,value: String):
 			p.tool_charges-=1
 			p.inventory.begin(p,"tool")
 
-func violate(p,amount: float,reason: String):
+func violate(p,amount: float,reason: String,announce: bool=true):
 	p.exposure=minf(100,p.exposure+amount)
 	state.violations+=1
 	log_event("身份破绽",p.name_tag+"："+reason)
-	notify_player(p.peer_id,reason,5)
+	if announce: notify_player(p.peer_id,reason,5)
 	if p.local: sound.effect("threat",-18)
 
 func objectives_done() -> bool:

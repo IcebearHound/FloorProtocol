@@ -42,6 +42,18 @@ static func draw(h):
 			h.rect(Rect2(0,0,1440,900),Color(0,0,0,fade))
 			return
 	if h.backpack.visible and not h.backpack.container.is_empty(): return
+	if g.field_devices.inspecting() or g.field_devices.pulling():
+		preload("res://scripts/facility_dial.gd").clock(h,s.remaining)
+		if g.field_devices.inspecting(): g.field_devices.cabinet.inspection.cue(h)
+		else:
+			var center=Vector2(720,809)
+			h.canvas.draw_circle(center,28.,Color("090e11e6"))
+			h.canvas.draw_arc(center,23.,-PI/2,-PI/2+TAU*clampf(p.hold_progress/2.,0.,1.),48,AMBER,3.,true)
+			h.canvas.draw_string(h.font,center+Vector2(-20,7),"E",HORIZONTAL_ALIGNMENT_CENTER,40,20,PAPER)
+		if g.guidance.campaign_facility():
+			preload("res://scripts/pursuit_cue.gd").draw(h,g,p)
+			preload("res://scripts/facility_signals.gd").draw(h,g,p)
+		return
 	g.guidance.draw(h)
 	if g.guidance.campaign_facility():
 		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))

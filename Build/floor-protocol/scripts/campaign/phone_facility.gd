@@ -60,7 +60,7 @@ func tick(delta: float):
 			if gained>0: c.item_intro.pending.append({"key":key,"count":gained,"facility":true})
 	observed_inventory=held.duplicate(); inventory_initialized=true
 	c.item_intro.tick()
-	c.campaign_inventory.slots.visible=not c.game.ui_block and not p.monitor and not p.hidden
+	c.campaign_inventory.slots.visible=not c.game.ui_block and not p.monitor and not p.hidden and not c.game.field_devices.inspecting() and not c.game.field_devices.pulling()
 	c.handbook.quickbar.visible=c.campaign_inventory.slots.visible
 	c.handbook.stamina.visible=c.campaign_inventory.slots.visible
 	preload("res://scripts/campaign/pixel_status_bar.gd").update_stamina(c.handbook.stamina,p)

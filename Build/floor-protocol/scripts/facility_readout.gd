@@ -92,23 +92,10 @@ static func aim(h,key: String):
 static func draw(h,key: String):
 	var g=h.game; var s=g.state; var p=g.local_player
 	if key=="power":
-		if s.power_done: stamp(h,"备用回路已接通"); return
-		if not s.fuses_installed:
-			var inserted=int(s.get("fuses_inserted",0))
-			var held=p.inventory.amount("fuse",p)
-			h.rect(Rect2(644,516,152,44),CASE)
-			for i in 2:
-				var center=Vector2(685+70*i,538)
-				var color=MINT if i<inserted else GOLD if i<inserted+held else DIM
-				h.rect(Rect2(center-Vector2(22,6),Vector2(44,12)),Color.TRANSPARENT,color)
-				for side in [-1,1]: h.rect(Rect2(center+Vector2(20*side-5,-9),Vector2(10,18)),color)
-				if i<inserted: h.line(center-Vector2(18,0),center+Vector2(18,0),MINT,5.)
-			if held>0:
-				if p.inventory.busy(p): stamp(h,"取出中" if p.inventory.action=="equip" else "锁紧中",GOLD,595.)
-				else: Prompt.aim(h.canvas,"E","插入保险丝" if p.inventory.equipped=="fuse" else "拿出保险丝",565.)
-			else: stamp(h,"还缺 %d 枚保险丝"%(2-inserted) if s.team_fuses==0 else "等同伴带来保险丝",GOLD,595.)
-			return
-		sequence(h,s.sequence,s.repair_step,s.repair_next-s.elapsed)
+		if s.power_done or not g._near(p,key) or p.downed: return
+		if s.fuses_installed: Prompt.aim(h.canvas,"E","查看回路")
+		elif p.inventory.amount("fuse",p)>0 and not p.inventory.busy(p):
+			Prompt.aim(h.canvas,"E","插入保险丝" if p.inventory.equipped=="fuse" else "拿出保险丝",565.)
 		return
 	var index=int(key.get_slice("_",2)); var job=s.orders[index]
 	if s.has("double_entry"):

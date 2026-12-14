@@ -35,7 +35,10 @@ func _ready():
 	s.sequence=[2,1,3]; s.team_fuses=0; s.fuses_installed=false; s.repair_next=0; s.repair_step=0; s.power_done=false
 	await press(KEY_2); check(s.repair_step==0 and not s.fuses_installed,"no fuse bypass from key")
 	s.team_fuses=2; game.request_action("repair_digit","bad"); check(s.team_fuses==2 and not s.fuses_installed,"invalid input cannot consume fuses")
-	await press(KEY_E); check(game.hud.modal.is_empty() and not game.ui_block and game.hud.notice.contains("2 → 1 → 3"),"E reads live power without menu")
+	var panel=game.field_devices.cabinet
+	await press(KEY_E)
+	check(p.camera.current and not panel.inspection.active and not game.ui_block and game.hud.modal.is_empty() and not game.hud.notice.contains("2 → 1 → 3"),"empty panel cannot reveal the answer or capture input")
+	check(panel.windows.all(func(pane):return pane.get_shader_parameter("symbol")==0),"windows dark without cartridges")
 	p.inventory.counts.fuse=2; p.inventory.action_until=0
 	await press(KEY_E)
 	check(p.inventory.equipped=="fuse" and p.inventory.amount("fuse",p)==2,"take fuse in hand without spending")
@@ -43,6 +46,7 @@ func _ready():
 		s.elapsed+=1
 		await press(KEY_E)
 		check(p.inventory.amount("fuse",p)==1-i and int(s.fuses_inserted)==i+1,"fit physical fuse "+str(i+1))
+	check(panel.inspection.lens.current and panel.windows.map(func(pane):return pane.get_shader_parameter("symbol"))==s.sequence,"two cartridges light the physical sequence")
 	var selected=game.campaign.campaign_inventory.selected
 	game.campaign.enabled=true; game.campaign.active=false
 	await press(KEY_2)
@@ -62,6 +66,8 @@ func _ready():
 	await press(KEY_1); s.elapsed=s.repair_next+.1
 	await press(KEY_3); check(s.power_done and s.repair_step==3,"three real keys complete power")
 	await wait(.1); await shot("power-completed")
+	s.elapsed+=1.7; await wait(.1)
+	check(p.camera.current and not panel.inspection.active,"finished panel releases input")
 	for i in range(6):
 		var job=s.orders[i]; job.active=true; job.seen=false; job.done=false; job.step=0; job.values=[0,0,0]; job.next=0
 		job.code=[2,1,3] if i%2==0 else [1,2,3]

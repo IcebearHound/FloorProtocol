@@ -107,7 +107,9 @@ func execution_pose(t: float,dropped: Transform3D):
 func update(delta: float,running: bool=false,speed: float=0):
 	# Equipment belongs to the player's eyes. A fixed observation or narrative
 	# camera has no first-person hands layered over its image.
-	if player.get_viewport().get_camera_3d()!=player.camera: conceal(); return
+	var station=player.game.field_devices
+	var loading=is_instance_valid(station) and station.inspecting() and player.held_item.shows("fuse") and player.inventory.equipped=="fuse" and not player.game.state.fuses_installed
+	if not loading and player.get_viewport().get_camera_3d()!=player.camera: conceal(); return
 	var chapter=player.game.campaign
 	if player.game.state.get("metro",{}).has("escort") and player.game.hud.rules_visible: conceal(); return
 	if is_instance_valid(chapter) and chapter.enabled and is_instance_valid(chapter.panel) and chapter.panel.visible: conceal(); return
@@ -201,6 +203,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if key in Props.SUPPLIES and model.visible:
 			var small=key=="battery"
 			var rest=Vector3(.209,-.191,-.493) if small else Vector3(.223,-.213,-.55)
+			if loading: rest=Vector3(.384,-.206,-.573)
 			var turn=Vector3(.32,.16,-.14) if small else Vector3(.43,.12,-.08)
 			model.transform=Transform3D(Basis.from_euler(turn),rest+shift+lower+Vector3(-.022,.022,-.049)*reach)
 		if key=="camera" and model.visible:

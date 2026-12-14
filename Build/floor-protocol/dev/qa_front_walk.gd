@@ -6,6 +6,7 @@ var was=""
 var life=100
 var steps={}
 var dodges=0
+var pushes=0
 const Cue=preload("res://scripts/pursuit_cue.gd")
 
 func advance():
@@ -16,6 +17,15 @@ func advance():
 		steps[cue.text]=true
 		print("FOCUS ",s.elapsed," ",cue," sight=",s.mimic," near=",s.mimic.distance_to(p.position))
 		await floor_test.shot("cue-"+str(steps.size()))
+	# A pursuer can reach the reader before the lift's scripted rush.
+	# Use only the prompt that is actually on screen, after reaction time.
+	if s.elevator_called and cue.get("text","")=="推开":
+		for i in 10: await super.advance()
+		if Cue.mark(game,p).get("text","")=="推开":
+			await click(game.hud.canvas,Vector2(720,450),MOUSE_BUTTON_RIGHT)
+			pushes+=1
+			print("LIFT PUSH ",s.elapsed," break=",p.get_meta("deflected_until",0.)," hp=",p.health)
+			await floor_test.shot("push-"+str(pushes))
 	if s.elevator_called and cue.get("kind","")=="brute" and cue.text=="避开冲撞" and not p.sidestep.active(p):
 		# The arc is relative to the actual camera. A side key is not offered
 		# until the player turns far enough for that step to clear the lane.

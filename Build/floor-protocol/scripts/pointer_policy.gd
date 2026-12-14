@@ -69,6 +69,7 @@ func resume_from_ui():
 
 func blocked() -> bool:
 	if game.phase!="playing" or game.ui_block or not is_instance_valid(game.local_player): return true
+	if is_instance_valid(game.field_devices) and game.field_devices.inspecting(): return true
 	if game.local_player.monitor or game.local_player.captured or game.local_player.death_until>game.state.get("elapsed",0): return true
 	if game.hud.rules_visible or not game.hud.modal.is_empty() or game.hud.backpack.visible: return true
 	if is_instance_valid(game.campaign_loading) and game.campaign_loading.busy: return true
