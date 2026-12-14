@@ -3,11 +3,11 @@ extends PanelContainer
 const Media=preload("res://scripts/campaign/five_day_broadcast_media.gd")
 const Bloodlines=preload("res://scripts/registry_skin.gd")
 const CLIPS=[
-	{"kind":"cctv","title":"昨夜 · 楼道监控","tag":"监控回放 / CAM 01","description":"101 门前的来访记录。敲门、回头，以及最后留下的空走廊。","duration":12.0},
-	{"kind":"main","title":"槐荫片区 · 紧急通告","tag":"国家应急广播 / 槐防 005 号","description":"异常拟态生物防范通告：上门核验、居家安全与救援识别。"},
-	{"kind":"night","title":"有线端 · 提前撤离通知","tag":"广播存档 / 夜间片段","description":"有线端传来的提前撤离消息。请留意通知的来源与措辞。"},
-	{"kind":"correction","title":"正式频道 · 更正通告","tag":"广播存档 / 更正片段","description":"正式频道对先前通知的更正与核验提醒。"},
-	{"kind":"morning","title":"清晨 · 撤离通知","tag":"国家应急广播 / 清晨片段","description":"清晨撤离安排与集合前的安全提醒。"}
+	{"kind":"cctv","preset":"楼道监控","title":"昨夜 · 楼道监控","tag":"监控回放 / CAM 01","description":"101 门前的来访记录。敲门、回头，以及最后留下的空走廊。","duration":12.0},
+	{"kind":"main","preset":"紧急通告","title":"槐荫片区 · 紧急通告","tag":"国家应急广播 / 槐防 005 号","description":"异常拟态生物防范通告：上门核验、居家安全与救援识别。"},
+	{"kind":"night","preset":"提前撤离","title":"有线端 · 提前撤离通知","tag":"广播存档 / 夜间片段","description":"有线端传来的提前撤离消息。请留意通知的来源与措辞。"},
+	{"kind":"correction","preset":"正式更正","title":"正式频道 · 更正通告","tag":"广播存档 / 更正片段","description":"正式频道对先前通知的更正与核验提醒。"},
+	{"kind":"morning","preset":"清晨通知","title":"清晨 · 撤离通知","tag":"国家应急广播 / 清晨片段","description":"清晨撤离安排与集合前的安全提醒。"}
 ]
 var hud
 var viewer: Control
@@ -36,52 +36,136 @@ var lazy_preparation=false
 var media_enabled=true
 var preparing=false
 
+const WATER=Color("9df2cf")
+const BLACK=Color("0a1011")
+const PANEL=Color("182022")
+const DIM=Color("b4c2bd")
+const TYPE=Bloodlines.BODY
+const PLAY=preload("res://assets/ui/library_icons/Play.svg")
+const PAUSE=preload("res://assets/ui/library_icons/Pause.svg")
+const REPLAY=preload("res://assets/ui/library_icons/Repeat-Right.svg")
+const PREVIOUS=preload("res://assets/ui/library_icons/SolidArrow-Left.svg")
+const NEXT=preload("res://assets/ui/library_icons/SolidArrow-Right.svg")
+
+func surface(bg: Color,edge: Color,depth: int,margin: int) -> StyleBoxFlat:
+	var face=StyleBoxFlat.new()
+	face.bg_color=bg; face.border_color=edge; face.border_width_bottom=depth
+	face.content_margin_left=margin; face.content_margin_right=margin
+	return face
+
+func strip(body: Control,height: int,gap: int) -> HBoxContainer:
+	var row=HBoxContainer.new()
+	row.custom_minimum_size.y=height
+	row.add_theme_constant_override("separation",gap)
+	body.add_child(row)
+	return row
+
 func build(owner,embedded: bool=false):
 	hud=owner; name="MenuCGPanel"
 	lazy_preparation=embedded; media_enabled=not embedded
 	position=Vector2.ZERO if embedded else Vector2(60,48)
 	size=Vector2(1152,864) if embedded else Vector2(1320,804)
-	add_theme_stylebox_override("panel",Bloodlines.box("panel"))
-	var body=VBoxContainer.new(); body.add_theme_constant_override("separation",14); add_child(body)
-	var header=HBoxContainer.new(); body.add_child(header)
-	var title=label(header,"影 像 档 案  /  CG 放映室",24 if embedded else 28); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	button(header,"返回值班室  ·  Esc",hud.close_modal)
-	label(body,"值班室电视接收记录   ·   含剧情片段，请按需观看",16,Bloodlines.MUTED)
-	body.add_child(HSeparator.new())
-	var columns=HBoxContainer.new(); columns.add_theme_constant_override("separation",24); columns.size_flags_vertical=Control.SIZE_EXPAND_FILL; body.add_child(columns)
-	var library=VBoxContainer.new(); library.custom_minimum_size.x=280 if embedded else 320; library.add_theme_constant_override("separation",12); columns.add_child(library)
-	label(library,"馆藏片段  /  %02d"%CLIPS.size(),19,Bloodlines.RED)
-	var scroll=ScrollContainer.new(); scroll.custom_minimum_size=Vector2(280 if embedded else 320,360); scroll.size_flags_vertical=Control.SIZE_EXPAND_FILL; scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; library.add_child(scroll)
-	var list=VBoxContainer.new(); list.size_flags_horizontal=Control.SIZE_EXPAND_FILL; list.add_theme_constant_override("separation",12); scroll.add_child(list)
+	var housing=surface(PANEL,BLACK,0,22)
+	housing.content_margin_top=12; housing.content_margin_bottom=20
+	add_theme_stylebox_override("panel",housing)
+	var body=VBoxContainer.new()
+	body.add_theme_constant_override("separation",8)
+	add_child(body)
+	var header=strip(body,51,18)
+	stamp=label(header,"",30,WATER)
+	stamp.add_theme_font_override("font",Bloodlines.INDEX)
+	stamp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	stamp.custom_minimum_size.x=118
+	stamp.add_theme_stylebox_override("normal",surface(BLACK,WATER,3,6))
+	heading=label(header,"",27)
+	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	button(header,"离开   Esc",hud.close_modal).name="LeaveTV"
+	viewer=Control.new(); viewer.name="PlaybackScreen"
+	viewer.custom_minimum_size.y=410
+	viewer.size_flags_vertical=Control.SIZE_EXPAND_FILL; viewer.clip_contents=true
+	body.add_child(viewer)
+	var black=ColorRect.new()
+	black.color=Color.BLACK; viewer.add_child(black)
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	viewer.gui_input.connect(picture_input)
+	viewer.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	# Keep the recording clear. Only pause, end or loss of signal brings
+	# back the source notes, and leave them above any decoder created later.
+	caption=label(viewer,"",22,Bloodlines.WARM)
+	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	caption.offset_top=-54; caption.z_index=1
+	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_stylebox_override("normal",surface(Color("0a1011ed"),BLACK,0,12))
+	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	progress=HSlider.new(); progress.name="PlaybackProgress"; progress.step=.1
+	progress.custom_minimum_size.y=28; progress.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	progress.tooltip_text="拖动定位"
+	for state in ["slider","grabber_area","grabber_area_highlight"]:
+		var track=surface(BLACK if state=="slider" else WATER,BLACK,0,0)
+		track.content_margin_top=4; track.content_margin_bottom=4
+		progress.add_theme_stylebox_override(state,track)
+	body.add_child(progress)
+	progress.drag_started.connect(begin_scrub); progress.drag_ended.connect(end_scrub); progress.value_changed.connect(progress_changed)
+	var deck=strip(body,53,8)
+	button(deck,"",step.bind(-1),PREVIOUS).tooltip_text="上一段"
+	pause_button=button(deck,"暂停",toggle_pause,PAUSE); pause_button.name="PausePlayback"
+	pause_button.custom_minimum_size.x=144; pause_button.tooltip_text="空格  暂停 / 继续"
+	button(deck,"",step.bind(1),NEXT).tooltip_text="下一段"
+	button(deck,"重播   R",replay,REPLAY)
+	status=label(deck,"",24,WATER)
+	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var bank=strip(body,69,7)
 	for i in CLIPS.size():
 		var clip=CLIPS[i]
-		var row=button(list,"%02d  %s\n%s"%[i+1,clip.title,clip.tag],play_clip.bind(i))
-		row.name="Clip_%s"%clip.kind; row.custom_minimum_size=Vector2(260 if embedded else 300,88); row.alignment=HORIZONTAL_ALIGNMENT_LEFT; row.add_theme_font_size_override("font_size",16)
+		var row=button(bank,"%d    %s"%[i+1,clip.preset],play_clip.bind(i))
+		row.name="Clip_%s"%clip.kind; row.tooltip_text=clip.tag
+		row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.toggle_mode=true; rows.append(row)
-	var note=label(library,"选择片段即开始放映\n空格 暂停 / 继续　·　R 从头重播",15,Bloodlines.MUTED); note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var screen=VBoxContainer.new(); screen.size_flags_horizontal=Control.SIZE_EXPAND_FILL; screen.add_theme_constant_override("separation",10); columns.add_child(screen)
-	heading=label(screen,"",23)
-	viewer=Control.new(); viewer.name="PlaybackScreen"; viewer.custom_minimum_size=Vector2(0,410); viewer.size_flags_vertical=Control.SIZE_EXPAND_FILL; viewer.clip_contents=true; screen.add_child(viewer)
-	var black=ColorRect.new(); black.color=Color.BLACK; viewer.add_child(black); black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); black.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	stamp=label(viewer,"",16); stamp.position=Vector2(18,12); stamp.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	caption=label(screen,"",16,Bloodlines.MUTED); caption.custom_minimum_size.y=48; caption.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	progress=HSlider.new(); progress.name="PlaybackProgress"; progress.custom_minimum_size.y=24; progress.step=.1; progress.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND; progress.tooltip_text="点击或拖动，跳转播放位置"; screen.add_child(progress)
-	progress.drag_started.connect(begin_scrub); progress.drag_ended.connect(end_scrub); progress.value_changed.connect(progress_changed)
-	var controls=HBoxContainer.new(); controls.add_theme_constant_override("separation",10); screen.add_child(controls)
-	button(controls,"上一段",step.bind(-1))
-	pause_button=button(controls,"暂停",toggle_pause); pause_button.name="PausePlayback"
-	button(controls,"重播",replay)
-	button(controls,"下一段",step.bind(1))
-	status=label(controls,"",15,Bloodlines.MUTED); status.size_flags_horizontal=Control.SIZE_EXPAND_FILL; status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	play_clip(0)
 	rows[0].grab_focus()
 	if media_enabled: prepare_players()
 
-func label(parent: Node,text: String,font_size: int,color: Color=Bloodlines.INK) -> Label:
-	var result=Label.new(); result.text=text; result.add_theme_font_size_override("font_size",font_size); result.add_theme_color_override("font_color",color); parent.add_child(result); return result
+func picture_input(event: InputEvent):
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		toggle_pause()
+		viewer.accept_event()
 
-func button(parent: Node,text: String,action: Callable) -> Button:
-	var result=Button.new(); result.text=text; result.custom_minimum_size.y=42; result.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND; result.pressed.connect(action); parent.add_child(result); return result
+func label(parent: Node,text: String,font_size: int,color: Color=Bloodlines.INK) -> Label:
+	var result=Label.new()
+	result.text=text; result.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	Bloodlines.type(result,TYPE,font_size,color)
+	parent.add_child(result)
+	return result
+
+func button(parent: Node,text: String,action: Callable,icon: Texture2D=null) -> Button:
+	var result=Button.new()
+	result.text=text; result.custom_minimum_size=Vector2(78,46)
+	result.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	result.add_theme_font_override("font",TYPE)
+	result.add_theme_font_size_override("font_size",23)
+	result.add_theme_constant_override("h_separation",12)
+	result.add_theme_constant_override("icon_max_width",25)
+	result.icon=icon
+	if text.is_empty(): result.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	result.add_theme_stylebox_override("normal",surface(Color("303a3b"),BLACK,5,16))
+	result.add_theme_stylebox_override("hover",surface(Color("475150"),Bloodlines.WARM,5,16))
+	result.add_theme_stylebox_override("disabled",surface(PANEL,BLACK,5,16))
+	var selection=surface(WATER,Color("509778"),2,16)
+	result.add_theme_stylebox_override("pressed",selection)
+	result.add_theme_stylebox_override("hover_pressed",selection)
+	result.add_theme_color_override("font_pressed_color",BLACK)
+	result.add_theme_color_override("font_hover_pressed_color",BLACK)
+	result.add_theme_color_override("font_color",Bloodlines.INK)
+	result.add_theme_color_override("font_focus_color",Bloodlines.INK)
+	result.add_theme_color_override("font_hover_color",Bloodlines.INK)
+	var border=surface(Color.TRANSPARENT,Bloodlines.WARM,0,0)
+	border.set_border_width_all(2)
+	result.add_theme_stylebox_override("focus",border)
+	result.pressed.connect(action)
+	parent.add_child(result)
+	return result
 
 func stop_playback():
 	closing=true; media_enabled=false; set_process(false); set_process_input(false); current=-1
@@ -108,7 +192,7 @@ func play_clip(index: int):
 	video=null
 	current=posmod(index,CLIPS.size()); clock=0; paused=false; ended=false; error=false; focused_pause=false; scrubbing=false
 	var clip=CLIPS[current]
-	heading.text=clip.title; caption.text=clip.description; stamp.text=""
+	heading.text=clip.title; caption.text=clip.description; stamp.text="CH   %02d"%(current+1)
 	for i in rows.size(): rows[i].set_pressed_no_signal(i==current)
 	duration=12.0 if current==0 else Media.duration(clip.kind)
 	progress.max_value=duration
@@ -135,7 +219,7 @@ func prepare_players():
 			var stream=ClassDB.instantiate("FFmpegVideoStream") as VideoStream
 			stream.set_file(path)
 			var player=VideoStreamPlayer.new(); player.name="ArchiveFilm_"+CLIPS[index].kind; player.expand=true; player.bus="Voice"; player.buffering_msec=150; player.mouse_filter=Control.MOUSE_FILTER_IGNORE
-			var aspect=AspectRatioContainer.new(); aspect.name="Film_"+CLIPS[index].kind; aspect.ratio=16.0/9.0 if index==0 else 4.0/3.0; aspect.stretch_mode=AspectRatioContainer.STRETCH_FIT
+			var aspect=AspectRatioContainer.new(); aspect.name="Film_"+CLIPS[index].kind; aspect.mouse_filter=Control.MOUSE_FILTER_IGNORE; aspect.ratio=16.0/9.0 if index==0 else 4.0/3.0; aspect.stretch_mode=AspectRatioContainer.STRETCH_FIT
 			viewer.add_child(aspect); aspect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); aspect.mouse_filter=Control.MOUSE_FILTER_IGNORE; aspect.hide(); aspect.add_child(player)
 			player.stream=stream; player.finished.connect(func():
 				if current==index and not closing: finish())
@@ -195,7 +279,9 @@ func seek_to(seconds: float,keep_paused: bool=false):
 
 func refresh():
 	pause_button.text="重播" if ended else "继续" if paused else "暂停"
+	pause_button.icon=REPLAY if ended else PLAY if paused else PAUSE
 	pause_button.disabled=error or waiting
+	caption.visible=error or paused or ended
 	progress.editable=not error and not waiting
 	if not scrubbing: progress.set_value_no_signal(clock)
 	if scrubbing: return
@@ -219,7 +305,14 @@ func _input(event: InputEvent):
 	if not is_visible_in_tree() or hud==null or not hud.game.pointer.owns_focus(): return
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
-		if key==KEY_SPACE: toggle_pause(); get_viewport().set_input_as_handled()
-		elif key==KEY_R: replay(); get_viewport().set_input_as_handled()
+		if scrubbing: return
+		if key==KEY_SPACE: toggle_pause()
+		elif key==KEY_R: replay()
+		elif key>=KEY_1 and key<KEY_1+CLIPS.size():
+			var channel=key-KEY_1
+			rows[channel].grab_focus()
+			play_clip(channel)
+		else: return
+		get_viewport().set_input_as_handled()
 
 func _exit_tree(): stop_playback()
