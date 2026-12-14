@@ -149,7 +149,9 @@ func advance(at: float,delta: float,camera: Camera3D,state: Dictionary,lamp_on: 
 	# Change the distance only in the dark, then let the water keep the
 	# reflection during the empty interval. No strobe or camera jump.
 	var caught=close_up and hand_age>=.23
-	var empty=response and hand_age>=2.25 and hand_age<4.9
+	# Even during the reflection-only interval the player can turn off
+	# the lamp to see who's actually standing at the glass.
+	var empty=response and lamp_on and hand_age>=2.25 and hand_age<4.9
 	var dark_pulse=0.0
 	if response and fx:
 		dark_pulse=smoothstep(.0,.19,hand_age)*(1.0-smoothstep(.25,.54,hand_age))
@@ -158,7 +160,8 @@ func advance(at: float,delta: float,camera: Camera3D,state: Dictionary,lamp_on: 
 	var target=1.0 if caught else .55 if off else 0.0
 	var speed=36. if close_up and fx else 4.2
 	approach=lerpf(approach,target,1.0-exp(-delta*speed))
-	presence=move_toward(presence,0.0 if empty else 1.0,delta*(9.0 if empty else 1.2))
+	var fade_speed=9.0 if empty else 3.6 if off else 1.2
+	presence=move_toward(presence,0.0 if empty else 1.0,delta*fade_speed)
 	var breath=.96+.055*sin(at*1.42)+.03*sin(at*2.13)
 	var fault=0.0
 	if fx and state.foot_age>0.0:
