@@ -379,7 +379,7 @@ func create_cloth(section: Array) -> ArrayMesh:
 func wound_texture() -> Texture2D:
 	# Uneven low-resolution pressure bruising and broken scab lines in the
 	# original rust-red range, projected into the surface rather than a disk.
-	var pixels:=Image.create(48,48,false,Image.FORMAT_RGBA8)
+	var pixels:=Image.create_empty(48,48,false,Image.FORMAT_RGBA8)
 	var grazes: Array[Vector2]=[Vector2(-.50,-.27),Vector2(-.17,-.46),Vector2(.18,-.44),Vector2(.49,-.20),Vector2(-.43,.38),Vector2(-.06,.50),Vector2(.36,.41)]
 	for y in 48:
 		for x in 48:

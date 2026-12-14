@@ -53,7 +53,7 @@ static func texture(payload: String) -> Texture2D:
 				cells[y][x]=value!=((x+y)%2==0); index+=1
 		right-=2
 	format_bits(cells,reserved)
-	var img=Image.create(296,296,false,Image.FORMAT_RGB8); img.fill(Color.WHITE)
+	var img=Image.create_empty(296,296,false,Image.FORMAT_RGB8); img.fill(Color.WHITE)
 	for y in SIZE:
 		for x in SIZE:
 			if cells[y][x]: img.fill_rect(Rect2i((x+4)*8,(y+4)*8,8,8),Color.BLACK)

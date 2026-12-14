@@ -23,6 +23,7 @@ class Context extends RefCounted:
 	var model=State.new()
 	var public={}
 	var game=Game.new()
+	var dialogue_audio={"current":{}}
 	var Reach=ReachStub.new()
 	var member_tokens={1:"a".repeat(64)}
 	var targets={}
@@ -81,7 +82,7 @@ func reset_case(count: int=6):
 	c.model.begin_five_day(7412); Rules.enter(c.model,"D4-01")
 	c.model.data.total_time=1094.466666666
 	c.model.data.five_day.done={"ask":true,"callback":true}
-	var image=Image.create(4,4,false,Image.FORMAT_RGB8); image.fill(Color(.2,.4,.6))
+	var image=Image.create_empty(4,4,false,Image.FORMAT_RGB8); image.fill(Color(.2,.4,.6))
 	var jpeg=Marshalls.raw_to_base64(image.save_jpg_to_buffer(.72)); var frames=[]
 	for i in count: frames.append({"at":1000+i*1.3,"jpeg":jpeg})
 	c.model.data.five_day.world={"actors":{},"preparation":{"boarding":{"east":true}},"group_visit":{"frames":frames,"slit_progress":0}}

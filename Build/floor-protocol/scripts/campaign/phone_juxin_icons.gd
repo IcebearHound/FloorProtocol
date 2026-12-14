@@ -17,7 +17,7 @@ static func texture(key: String) -> Texture2D:
 		var used=image.get_used_rect(); var glyph=image.get_region(used)
 		var ratio=minf(float(SIZE.x*4-4)/used.size.x,float(SIZE.y*4-8)/used.size.y)
 		glyph.resize(maxi(1,roundi(used.size.x*ratio)),maxi(1,roundi(used.size.y*ratio)),Image.INTERPOLATE_LANCZOS)
-		var canvas=Image.create(SIZE.x*4,SIZE.y*4,false,Image.FORMAT_RGBA8); canvas.fill(Color.TRANSPARENT)
+		var canvas=Image.create_empty(SIZE.x*4,SIZE.y*4,false,Image.FORMAT_RGBA8); canvas.fill(Color.TRANSPARENT)
 		canvas.blit_rect(glyph,Rect2i(Vector2i.ZERO,glyph.get_size()),(canvas.get_size()-glyph.get_size())/2)
 		cache[key]=ImageTexture.create_from_image(canvas); return cache[key]
 	return null
