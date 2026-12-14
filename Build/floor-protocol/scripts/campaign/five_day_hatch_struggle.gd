@@ -92,6 +92,7 @@ func setup(world):
 func fraction(task: String) -> float:
 	var row=w.Rules.find_task(c.public,task)
 	var work=c.public.five_day.holds.get(task,{})
+	if not work.get("engaged",true): return 0.
 	return clampf(float(work.get("progress",0))/maxf(.01,float(row.get("seconds",1))),0.,1.)
 
 func holding_for_crew() -> bool:
@@ -104,6 +105,8 @@ func goal() -> String:
 	var peer=c.game.local_player.peer_id
 	if s.get("grabbed",false):
 		if int(f.injury.get("actor",0))==peer: return "抽回手臂"
+		if escape.aid_key:
+			return "撑住垫片，留意盖板" if escape.aid_key==KEY_Q else "拉住同伴，留意盖板"
 		if holding_for_crew() and needed(s,required()+1)>0: return "踩住别松，等同伴挣脱"
 		if needed(s,required())>0: return "踩住黄踏片，稳住盖板"
 		return "松开踏片，去拉同伴" if holding_for_crew() else "靠近销座，拉住同伴"
@@ -196,6 +199,10 @@ func usable(id: int,key: String) -> bool:
 	var p=c.game.players.get(id); var target=c.targets.get(key)
 	return is_instance_valid(p) and is_instance_valid(target) and not p.downed and not p.hidden and not p.traversing and c.Reach.accessible(p,target,2.1) and p.global_position.distance_to(target.global_position)<1.35
 func request(id: int,key: String):
+	if key=="lift":
+		pressers.erase(id)
+		w.transact(id,"five_hold_stop","D5-06/press","")
+		return
 	if c.model.data.five_day.event!="D5-06" or id not in participants() or key not in edges or not usable(id,key): return
 	var token=str(c.member_tokens.get(id,""))
 	if token.is_empty(): return
@@ -256,15 +263,42 @@ func effect(task: String,who: Dictionary):
 			c.model.data.five_day.injury["used"]=["撑握垫片"] if s.get("escape",{}).get("tool_spent",false) else []
 		"latch": s.latched=true; s.bar="installed"; s.holder=0; s.token=""; s.stop=false; s["settle_seconds"]=0.0; pressers={}
 func input(event: InputEvent) -> bool:
+	if c.public.five_day.event!="D5-06" or not event is InputEventKey: return false
+	if event.physical_keycode==KEY_E and not event.pressed: lift_foot()
 	if escape.input(event): return true
-	if c.public.five_day.event!="D5-06" or not event is InputEventKey or event.physical_keycode!=KEY_E: return false
-	if not event.pressed: local_edge=""; return false
+	if event.physical_keycode!=KEY_E or not event.pressed: return false
 	if event.echo: return false
 	var key=c.aim()
 	if key not in edges: return false
 	if pad_taken(key): return true
 	planted_at=c.game.local_player.global_position
-	local_edge=key; pulse=0; c.request("five_hatch_pressure",local_edge,""); return true
+	local_edge=key; pulse=.1; c.request("five_hatch_pressure",local_edge,""); return true
+
+func lift_foot():
+	if local_edge.is_empty(): return
+	local_edge=""
+	c.request("five_hatch_pressure","lift","")
+
+# Only the operator gets a first-person hand, and only while actually
+# operating the fitting: paused task progress persists after releasing E.
+func grip(p) -> Dictionary:
+	if escape.aid_key and Input.is_physical_key_pressed(escape.aid_key) and not c.game.ui_block and c.game.pointer.gameplay():
+		var fingers=w.wound_visuals.fingers
+		if is_instance_valid(fingers) and fingers.is_visible_in_tree() and escape.local_assist():
+			var grip_at=fingers.spacer if escape.aid_key==KEY_Q else fingers.shoulder
+			if grip_at.is_visible_in_tree(): return {"part":grip_at,"age":minf(.14,maxf(0.,float(c.public.total_time)-escape.help_since))}
+	var job=w.local_hold
+	if w.hold_event!="D5-06" or job not in ["bar","pin","latch"] or not Input.is_physical_key_pressed(KEY_E): return {}
+	var f=c.public.five_day
+	if f.done.has(job) or c.game.ui_block or not c.game.pointer.gameplay() or not is_instance_valid(fittings): return {}
+	var hold=f.holds.get(job,{})
+	if not hold.get("engaged",true) or int(hold.get("actor",0))!=p.peer_id or c.presentation_aim()!=w.physical_key(hold.station): return {}
+	var grip_at=fittings.catch_handle if job=="latch" else fittings.stem
+	if not grip_at.is_visible_in_tree(): return {}
+	var age=minf(float(hold.progress),.14)
+	if job=="latch": age+=smoothstep(.86,1.,fraction(job))*.23
+	return {"part":grip_at,"age":age}
+
 # A planted foot does not lift when the player turns to look at the
 # operator. Moving off the switch still cancels, as does loss of reach.
 func planted() -> bool:
@@ -277,9 +311,9 @@ func local_tick(delta: float):
 	if c.public.five_day.event!="D5-06": local_edge=""; return
 	if local_edge.is_empty(): return
 	if participants().size()>1:
-		if not planted(): local_edge=""; return
+		if not planted(): lift_foot(); return
 	elif not Input.is_physical_key_pressed(KEY_E) or not c.game.pointer.gameplay() or c.game.ui_block or c.presentation_aim()!=local_edge:
-		local_edge=""; return
+		lift_foot(); return
 	pulse-=delta
 	if pulse<=0: pulse=.1; c.request("five_hatch_pressure",local_edge,"")
 func refresh_crew():
@@ -363,8 +397,10 @@ func visuals():
 			c.game.sound.spatial("step_metal",c.ORIGIN+at+Vector3.DOWN*.6,-8 if beat==2 else -12)
 	# Only the current fitting should steal the ray. Keep the edge inputs
 	# alive for partners and for solo re-presses when the stop slips.
+	var needs_feet=active and (participants().size()>1 or not s.get("stop",false))
+	var slipping=active and not f.done.has("pin") and f.pressure>=12.
 	for key in edges:
-		c.targets[key].collision_layer=4 if active and (not f.done.has("release") or participants().size()>1 or not s.get("stop",false)) else 0
+		c.targets[key].collision_layer=4 if active and (needs_feet or slipping or key==local_edge) else 0
 	c.targets.five_final_bar.collision_layer=4 if active and f.done.has("press") and not f.done.has("bar") else 0
 	c.targets.five_final_pin.collision_layer=4 if active and f.done.has("bar") and not f.done.has("release") else 0
 	rod.visible=active or s.get("latched",false); rod.position=c.targets.five_final_bar.position; rod.rotation.z=0
@@ -409,6 +445,7 @@ func visuals():
 		fittings.sync(self,f,s)
 	else: fittings.hide()
 	if f.event=="D5-07" and s.get("latched",false):
+		fittings.sound_load(float(s.get("settle_seconds",7)),true)
 		w.underground.cover.transform=cover_pose
 		w.underground.cover.rotation.z+=impact*.01
 func restore():

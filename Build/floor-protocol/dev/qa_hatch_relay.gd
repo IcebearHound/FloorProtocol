@@ -27,7 +27,14 @@ func capture_endpoint(tag: String="endpoint"):
 		var arm=c.five_day.wound_visuals
 		check(arm.local_layers and not is_instance_valid(arm.contact) and arm.fingers.is_visible_in_tree(),"operator keeps the original first-person hand")
 		check(c.interaction_indicator.escape_cue.is_visible_in_tree() and not c.objective_hud.visible,"only operator receives the directional cue")
-		if rescue: await wait_for(func():return marked("helped"),"deliberate assist before operator starts pulling",14.)
+		if rescue:
+			if not await wait_for(func():return c.interaction_indicator.current.get("support","")=="shoulder","victim sees the live shoulder support",10.): return
+			await shot("shoulder"); write("shoulder-seen")
+			if int(c.five_day.preparation.reserve.state().goods.parts)>0:
+				if not await wait_for(func():return c.interaction_indicator.current.get("support","")=="tool" and arm.fingers.spacer.is_visible_in_tree(),"installed shim bears against the trapped hand",6.): return
+				await shot("shim"); write("shim-seen")
+			if not await wait_for(func():return marked("helped"),"deliberate assist before operator starts pulling",14.): return
+			check(c.interaction_indicator.current.get("support","")=="","going back to the pedal clears help on the victim's HUD")
 
 func wait_for(condition: Callable,label: String,seconds: float=120.) -> bool:
 	var deadline=Time.get_ticks_msec()+int(seconds*1000)
@@ -353,15 +360,22 @@ func help_at_pin():
 	check(cue.card_layout=="assist" and cue.current.get("spacer")==(cost>0) and not cue.current.get("seated",false),"spacer requires an actual part after pinning")
 	check(cue.get_global_rect().end.x<me.camera.unproject_position(c.five_day.wound_visuals.grip.global_position).x,"both help options leave the trapped wrist visible")
 	e_key(true)
-	if not await wait_for(func():return c.public.five_day.world.hatch_struggle.escape.assisted,"server credits shoulder support",4.): return
+	if not await wait_for(func():return c.public.five_day.world.hatch_struggle.escape.get("support","")=="shoulder","server credits live shoulder support",4.): return
+	if not await wait_for(func():return marked("shoulder-seen"),"shoulder received by host",5.): return
+	await create_timer(.18).timeout
+	await shot("pulling")
+	check(h.grip(me).get("part")==c.five_day.wound_visuals.fingers.shoulder and me.held_arms.is_visible_in_tree() and me.arm_motion.grip_error<.003,"helper pulls the patient's actual shoulder")
 	e_key(false)
+	if not await wait_for(func():return c.public.five_day.world.hatch_struggle.escape.get("support","")=="","shoulder assistance ends on key-up",4.): return
 	check(int(c.public.five_day.world.reserve.goods.parts)==cost,"shoulder support consumes no supplies")
 	key(KEY_Q,true)
 	if cost>0:
 		if not await wait_for(func():return c.public.five_day.world.hatch_struggle.escape.tool_spent,"server seats a spacer",4.): return
 		await create_timer(.42).timeout
+		if not await wait_for(func():return marked("shim-seen"),"shim received by host",5.): return
 		await shot("spacer")
-		check(cue.current.get("key","")=="Q" and cue.current.seated,"installed spacer no longer asks for material")
+		check(h.grip(me).get("part")==c.five_day.wound_visuals.fingers.spacer and me.held_arms.is_visible_in_tree() and me.arm_motion.grip_error<.003,"helper holds the visible tab of the single shim")
+		check(c.public.five_day.world.hatch_struggle.escape.get("support","")=="tool" and cue.current.get("key","")=="Q" and cue.current.seated,"installed spacer no longer asks for material")
 		check(h.escape.has_spacer() and int(c.public.five_day.world.reserve.goods.parts)==cost-1,"one spacer for the whole hold")
 	else:
 		await create_timer(.42).timeout

@@ -1585,6 +1585,10 @@ func dispatch_input(event: InputEvent) -> bool:
 			if not event.echo and five_day.pizza.can_raise(game.multiplayer.get_unique_id()): request("five_meal_toast","")
 			return true
 		if seated_key in [KEY_E,KEY_Q,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J,KEY_T,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]: return true
+	# The trapped hand owns its keys before any doors, bags or tool slots
+	# behind the camera. Pause, full screen and chat remain available.
+	if event is InputEventKey and not game.ui_block and game.pointer.gameplay() and preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.get("five_day",{}),game.multiplayer.get_unique_id()):
+		if five_day.hatch_struggle.escape.input(event): return true
 	if is_instance_valid(item_intro.grip) and item_intro.grip.input(self,event): return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
 	# Hiding owns cabinet input before story hotspots can operate a door or UI.
@@ -2290,6 +2294,8 @@ func _process(delta: float):
 	if is_instance_valid(stamina_status): stamina_status.visible=false
 	refresh_objective_hud(delta)
 	crosshair.visible=camera_install.key.is_empty() and not panel.visible and not five_day.medical_care.rest.sleeping() and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	if preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.get("five_day",{}),game.multiplayer.get_unique_id()):
+		campaign_inventory.slots.hide(); handbook.quickbar.hide(); crosshair.hide()
 	var receipt=visible_completion_receipt()
 	refresh_story_notice(receipt)
 	if trace: trace.mark("presentation/objective_hud")

@@ -10,6 +10,7 @@ var pads=[]
 var plate_mount: Node3D
 var split: Node3D
 var latch: Node3D
+var catch_handle: Node3D
 var pin_light: StandardMaterial3D
 var stem: Node3D
 var rack: OmniLight3D
@@ -20,6 +21,7 @@ var tug: AudioStreamPlayer3D
 var last_effort=-1
 var previous=-1
 var next_hit=-1.
+var last_hit=-1
 var breach: Tween
 
 func speaker(at: Vector3,db: float) -> AudioStreamPlayer3D:
@@ -50,10 +52,20 @@ func build(h):
 		chip.rotation=Vector3(-.12*(i%3),.18*i,0)
 		var rim=plate(split,Vector3(offset,.016,.046),Vector3(.047,.012,.022),Color("75412a"))
 		rim.rotation.z=.07*(i%3)
+	# Recessed until the pin snaps home. The visible red crosspiece is
+	# also the grip target; its two exposed bands show the lever travel.
+	var seat=mount(plate_mount,Vector3(-.27,.009,.31))
+	plate(seat,Vector3.ZERO,Vector3(.108,.018,.138),INK)
+	for side in [-1,1]:
+		plate(seat,Vector3(.04*side,.022,0),Vector3(.018,.039,.067),TRIM)
 	latch=mount(plate_mount,Vector3(-.27,.042,.31))
-	plate(latch,Vector3(0,0,-.022),Vector3(.045,.04,.132),TRIM)
-	plate(latch,Vector3(0,0,.047),Vector3(.15,.042,.042),RED)
-	lit(plate(latch,Vector3(0,.023,.047),Vector3(.055,.005,.022),PAPER),GOLD)
+	plate(latch,Vector3.ZERO,Vector3(.109,.032,.032),CAST)
+	plate(latch,Vector3(0,0,.052),Vector3(.044,.035,.107),TRIM)
+	var crosspiece=plate(latch,Vector3(0,0,.102),Vector3(.226,.045,.048),RED)
+	catch_handle=mount(crosspiece,Vector3(-.063,0,0))
+	for side in [-1,1]:
+		lit(plate(crosspiece,Vector3(.089*side,0,0),Vector3(.016,.047,.05),PAPER),GOLD)
+		plate(crosspiece,Vector3(.114*side,0,0),Vector3(.009,.052,.054),CAST)
 	pin_light=lit(plate(plate_mount,Vector3(-.1,.012,-.236),Vector3(.206,.012,.021),GOLD),GOLD)
 	for x in [-.192,-.008]:
 		plate(plate_mount,Vector3(x,.016,-.164),Vector3(.022,.03,.13),PAINT)
@@ -95,9 +107,20 @@ func fit_grip(h,bent: bool):
 	stem.position=h.rod.position+Vector3.UP*(h.bar_mesh.last_bend if bent else 0.)
 	stem.rotation.z=h.rod.rotation.z
 
+func sound_load(seconds: float,settling: bool):
+	var hit=(2 if seconds>=5. else 1 if seconds>=2. else 0) if settling else floori(seconds/1.25)
+	if hit==last_hit: return
+	last_hit=hit
+	# Do not replay old knocks on a late join.
+	var onset=(5. if hit==2 else 2.) if settling else hit*1.25
+	if hit==0 or seconds-onset>.24: return
+	strike.volume_db=(-9. if hit==1 else -16.) if settling else -4.
+	strike.pitch_scale=(.73 if hit==1 else .63) if settling else .76+.12*sin(hit*2.1)
+	strike.play()
+
 func sync(h,f: Dictionary,s: Dictionary):
 	if not visible:
-		previous=-1; next_hit=f.event_seconds+1.4; show()
+		previous=-1; last_hit=-1; next_hit=f.event_seconds+1.4; show()
 	var now: float=f.event_seconds
 	var stage=4 if s.get("released",false) else 3 if s.get("pin_spent",false) else 2 if s.get("bar","")=="carried" else 1 if f.done.has("press") else 0
 	if stage!=previous:
@@ -114,8 +137,11 @@ func sync(h,f: Dictionary,s: Dictionary):
 			last_effort=phase
 	else: last_effort=-1
 	var pressure=float(f.pressure)*.01
-	if now>=next_hit:
-		strike.pitch_scale=.75+.16*cos(now); strike.play()
+	if stage>=3:
+		# The strike is the force bending the rod, not a second metronome.
+		sound_load(float(s.get("load_seconds",0.)),false)
+	elif now>=next_hit:
+		strike.volume_db=-4.; strike.pitch_scale=.75+.16*cos(now); strike.play()
 		next_hit=now+lerpf(2.25,.73,pressure)+.22*sin(now)
 	var contact=1. if f.done.has("press") else h.fraction("press")
 	var knock=sin(now*42.)*.009 if strike.playing else 0.
@@ -135,7 +161,7 @@ func sync(h,f: Dictionary,s: Dictionary):
 		var row=pads[i]
 		var down=(int(s.get("pressed_pads",0)) & (1<<i))!=0
 		var travel=(1. if down else 0.) if team else contact
-		var waiting=not down and (stage==0 or short)
+		var waiting=not down and (stage==0 or short or not team and stage in [1,2] and f.pressure>=12)
 		row.shoe.rotation.x=-.4*(1.-travel)
 		row.lamp.emission=GOLD if waiting else GREEN
 		row.lamp.emission_energy_multiplier=2.4*pulse if waiting else 1.2 if down else .22

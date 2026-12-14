@@ -10,6 +10,7 @@ class Resident extends Node3D:
 	var local=false
 	var held_item=preload("res://scripts/held_item_state.gd").new()
 	var crouching=false
+	var traversing=false
 	var hidden=false
 	var captured=false
 	func carrying_cargo(): return false

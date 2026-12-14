@@ -7,6 +7,9 @@ var h:
 	get: return _h.get_ref() if _h else null
 var pulses={}
 var local_clock=0.0
+var local_value=""
+var aid_key=0
+var help_since=0.
 var poses={}
 func setup(owner): _h=weakref(owner); pulses={}
 func state() -> Dictionary: return h.state().get("escape",{})
@@ -32,15 +35,18 @@ func has_spacer() -> bool:
 	var world=h.c.public.five_day.world
 	return world.hatch_struggle.escape.tool_spent or int(world.get("reserve",{}).get("goods",{}).get("parts",0))>0
 func request(id: int,value: String):
+	if value=="stop":
+		pulses.erase(id)
+		return
 	if h.c.model.data.five_day.event!="D5-06" or not h.state().get("grabbed",false): return
 	var s=state(); var patient=patient_id()
 	if s.is_empty() or patient==0: return
 	if id==patient and h.usable(id,"five_final_pin"):
 		if value in ["mode_direction","mode_hold"]:
 			s.mode="hold" if value=="mode_hold" else "direction"; s.progress=0.0; pulses.erase(id); h.w.commit(); return
-		if value=="hold" and s.mode=="hold" or value in DIRECTIONS and s.mode=="direction":
+		if value=="hold" and s.mode=="hold" or (value in DIRECTIONS or value=="down") and s.mode=="direction":
 			pulses[id]={"token":h.c.member_tokens[id],"value":value,"at":float(h.c.model.data.total_time)}
-	elif can_assist(id) and value in ["shoulder","tool"]:
+	elif value in ["shoulder","tool"] and not h.live(id) and can_assist(id):
 		if value=="tool" and not s.tool_spent:
 			var goods=h.w.preparation.reserve.state().goods
 			if int(goods.get("parts",0))<1: h.c.send_message(id,"没有剩余垫片可撑开抓握；仍可拉住伤者肩侧协助。"); return
@@ -53,12 +59,15 @@ func tick(delta: float):
 	if not h.state().get("grabbed",false) or state().is_empty(): return
 	var s=state(); var id=patient_id()
 	h.c.model.data.five_day.injury.actor=id
+	s["support"]=""
 	if id==0: return
 	var helping=false; var tool=false
 	for peer in pulses:
-		if peer!=id and fresh(int(peer)) and can_assist(int(peer)):
+		if peer!=id and fresh(int(peer)) and not h.live(int(peer)) and can_assist(int(peer)):
 			helping=true; tool=tool or pulses[peer].value=="tool" and s.tool_spent
-	if helping: s.assisted=true
+	if helping:
+		s.assisted=true
+		s.support="tool" if tool else "shoulder"
 	if not fresh(id) or not h.usable(id,"five_final_pin"): return
 	var expected=DIRECTIONS[mini(2,int(s.phase))]
 	var correct=pulses[id].value==("hold" if s.mode=="hold" else expected)
@@ -67,38 +76,69 @@ func tick(delta: float):
 	if s.progress<1.5: return
 	s.phase+=1; s.progress=0.0; pulses.erase(id)
 	if s.phase<3: return
-	s.ready=true
+	s.ready=true; s.support=""; pulses.clear()
 	# The model still owns the task transition. Only this completed physical
 	# sequence supplies its held-work proof; ordinary hold packets cannot.
 	var who=h.w.request_context(id,"hatch_pin")
 	if who.is_empty(): return
 	h.c.model.data.five_day.holds.release={"actor":id,"station":"hatch_pin","progress":4.0}
 	h.w.finish_task("D5-06","release",who)
+static func trapped(f: Dictionary,id: int) -> bool:
+	return f.get("event","")=="D5-06" and f.world.get("hatch_struggle",{}).get("grabbed",false) and int(f.injury.get("actor",0))==id
+
+# Read the chord once by the same rule in both the cue and the simulation.
+# Overlapping two directions during a changeover pauses rather than guessing.
+static func direction() -> int:
+	var pressed=3 if Input.is_physical_key_pressed(KEY_DOWN) else -1
+	for i in CODES.size():
+		if not Input.is_physical_key_pressed(CODES[i]): continue
+		if pressed!=-1: return -2
+		pressed=i
+	return pressed
+
 func input(event: InputEvent) -> bool:
 	var f=h.c.public.five_day; var s=f.world.get("hatch_struggle",{})
 	if f.event!="D5-06" or not s.get("grabbed",false) or not event is InputEventKey: return false
-	var id=h.c.game.multiplayer.get_unique_id(); var code=event.physical_keycode
+	var id=h.c.game.multiplayer.get_unique_id()
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if id==int(f.injury.get("actor",0)):
 		if code==KEY_H and event.pressed and not event.echo:
-			h.c.request("five_hatch_escape","mode_direction" if s.get("escape",{}).get("mode","")=="hold" else "mode_hold",""); return true
-		if code in CODES or code==KEY_E: return true
-	elif h.c.presentation_aim()=="five_final_pin" and code in [KEY_E,KEY_Q]: return true
-	return false
+			h.c.request("five_hatch_escape","mode_direction" if s.get("escape",{}).get("mode","")=="hold" else "mode_hold","")
+		return code in CODES or code in [KEY_DOWN,KEY_H,KEY_E,KEY_Q,KEY_F,KEY_TAB,KEY_B,KEY_I,KEY_C,KEY_R,KEY_J,KEY_V,KEY_SPACE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8]
+	if code not in [KEY_E,KEY_Q]: return false
+	if not event.pressed and code==aid_key:
+		aid_key=0; send_effort("",0.)
+		return true
+	if h.c.presentation_aim()!="five_final_pin": return false
+	if event.pressed and not event.echo and local_assist() and (code!=KEY_Q or has_spacer()):
+		aid_key=code; help_since=float(h.c.public.total_time)
+	return true
+
+# A new effort and its release travel immediately. The heartbeat timeout
+# still protects a peer that disappears without sending a key-up.
+func send_effort(value: String,delta: float):
+	local_clock-=delta
+	if value==local_value and (value.is_empty() or local_clock>0.): return
+	local_value=value; local_clock=.1
+	h.c.request("five_hatch_escape","stop" if value.is_empty() else value,"")
+
 func local_tick(delta: float):
 	var f=h.c.public.five_day; var s=f.world.get("hatch_struggle",{}); var e=s.get("escape",{})
-	if f.event!="D5-06" or not s.get("grabbed",false) or e.is_empty() or not h.c.game.pointer.gameplay() or h.c.game.ui_block: return
-	local_clock-=delta
-	if local_clock>0: return
-	local_clock=.1; var id=h.c.game.multiplayer.get_unique_id(); var value=""
-	if id==int(f.injury.get("actor",0)):
-		if e.mode=="hold" and Input.is_physical_key_pressed(KEY_E): value="hold"
-		elif e.mode=="direction":
-			for i in 3:
-				if Input.is_physical_key_pressed(CODES[i]): value=DIRECTIONS[i]; break
-	elif h.local_edge.is_empty() and h.c.presentation_aim()=="five_final_pin" and local_assist():
-		if Input.is_physical_key_pressed(KEY_Q) and has_spacer(): value="tool"
-		elif Input.is_physical_key_pressed(KEY_E): value="shoulder"
-	if not value.is_empty(): h.c.request("five_hatch_escape",value,"")
+	if f.event!="D5-06" or not s.get("grabbed",false) or e.is_empty():
+		local_value=""; aid_key=0; return
+	var id=h.c.game.multiplayer.get_unique_id(); var value=""
+	if h.c.game.pointer.gameplay() and not h.c.game.ui_block:
+		if id==int(f.injury.get("actor",0)):
+			if e.mode=="hold" and Input.is_physical_key_pressed(KEY_E): value="hold"
+			elif e.mode=="direction":
+				var arrow=direction()
+				if arrow>=0: value="down" if arrow==3 else DIRECTIONS[arrow]
+		elif aid_key and Input.is_physical_key_pressed(aid_key) and h.local_edge.is_empty() and h.c.presentation_aim()=="five_final_pin" and local_assist():
+			if aid_key==KEY_Q and has_spacer(): value="tool"
+			elif aid_key==KEY_E: value="shoulder"
+	if value.is_empty(): aid_key=0
+	send_effort(value,delta)
+
 static func mode_instruction(hold_mode: bool,progress: float) -> String:
 	var action="H 改回方向键" if hold_mode else "H 改用长按 E"
 	return action+(" · 本段进度会重来" if progress>0 else "")
@@ -134,9 +174,10 @@ func release(p):
 func restore():
 	if h and h.c:
 		for p in h.c.game.players.values(): release(p)
-	pulses={}; poses={}
+	pulses={}; poses={}; aid_key=0; local_value=""; local_clock=0.
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or s.get("mode") not in ["direction","hold"]: return false
+	if s.get("support","") not in ["","tool","shoulder"]: return false
 	for key in ["ready","tool_spent","assisted"]:
 		if not s.get(key) is bool: return false
 	for key in ["phase","progress","yaw"]:

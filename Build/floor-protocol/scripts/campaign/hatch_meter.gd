@@ -31,7 +31,7 @@ func show_load(c):
 	var h=c.five_day.hatch_struggle
 	var pending=h.waiting.size() if c.game.authority else int(c.public.get("hatch_waiting",0))
 	stop=s.get("stop",false)
-	var can_unload=stop and f.pressure>=12.
+	var can_unload=stop and not f.done.has("pin") and f.pressure>=12.
 	var peer=int(f.injury.get("actor",0))
 	var caught=s.get("grabbed",false) and peer!=c.game.local_player.peer_id
 	var actor=c.game.players.get(peer)
@@ -71,7 +71,7 @@ func show_load(c):
 	pad_accent=Ink.RULE if covered else YELLOW
 	pad_caption="踏片  %d / %d"%[count,maxi(1,need-int(stop))]
 	if stop and count==0 and need==1:
-		pad_caption="可回踩卸力" if can_unload else "已松脚"
+		pad_caption="可回踩卸力" if can_unload else "止挡已卡住" if f.done.has("pin") else "已松脚"
 		if can_unload: pad_accent=YELLOW
 	accessibility_name="%s，压力 %d%%，%s，%s"%[title,load_percent,state,pad_caption]
 	if caught: accessibility_name+="，%s 被抓住，挣脱 %d%%"%[patient,roundi(struggle*100./3.)]

@@ -135,8 +135,9 @@ func update(delta: float,running: bool=false,speed: float=0):
 			operate(handle,wheel_reach)
 			return
 	wheel_reach=0.
-	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D5-04":
-		var latch=chapter.five_day.refuge.grip(player)
+	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","") in ["D5-04","D5-06"]:
+		var day=chapter.five_day
+		var latch=day.refuge.grip(player) if chapter.public.five_day.event=="D5-04" else day.hatch_struggle.grip(player)
 		if not latch.is_empty():
 			operate(latch.part,latch.age)
 			return
@@ -216,13 +217,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var work="pin" if key=="hatch_bar" else "bar"
 			if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled():
 				# The world model takes over as the bar descends to its seat.
-				model.visible=float(chapter.public.five_day.holds.get(work,{}).get("progress",0))<=0.
-			if key=="hatch_brace":
-				model.transform=Transform3D(Basis.from_euler(Vector3(-.25,-.59,1.51)),Vector3(.15,-.256,-.705)+shift+lower)
-				if model.visible and is_instance_valid(player.equipment) and player.equipment.palms.has("right"):
-					place_sleeve(player.equipment,Transform3D.IDENTITY,.14,model.global_position+Vector3(.002,.029,.108),true)
-			else:
-				model.transform=Transform3D(Basis.from_euler(Vector3(-.92,0,-.44)),Vector3(-.32,-.225,-.68)+shift+lower)
+				var held=chapter.public.five_day.holds.get(work,{})
+				model.visible=not held.get("engaged",true) or float(held.get("progress",0))<=0.
+			model.transform=Transform3D(Basis.from_euler(Vector3(-.25,-.59,1.51)),Vector3(.15,-.256,-.705)+shift+lower)
+			if model.visible and is_instance_valid(player.equipment) and player.equipment.palms.has("right"):
+				place_sleeve(player.equipment,Transform3D.IDENTITY,.14,model.global_position+Vector3(.002,.029,.108),true)
 		if key=="portable_power" and model.visible:
 			var face=model.get_child(0)
 			if is_instance_valid(chapter) and chapter.active:

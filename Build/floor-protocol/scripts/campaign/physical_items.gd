@@ -223,7 +223,7 @@ static func effect(w,event: String,task: String,id: int):
 	if path=="D2-02/load": inventory.laundry_ticket=0
 	if path=="D4-02/power": w.preparation.reserve.state().gear.portable_power=true
 	if path=="D5-07/record":
-		inventory.medical_card=0
+		inventory["medical_card"]=0
 		w.preparation.reserve.state().gear.erase("medical_card")
 	reconcile(c,id)
 	# Installing or handing over the last copy empties the hand. Never

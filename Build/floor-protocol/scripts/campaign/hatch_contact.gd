@@ -52,7 +52,9 @@ func detach():
 func update(at: Vector3,amount: float,grabbed: bool,escape: Dictionary,clock: float):
 	if trapped and not grabbed: getting_up=clock+.38
 	trapped=grabbed
-	if trapped: getting_up=0.
+	if trapped:
+		getting_up=0.
+		fingers.loosen(escape)
 	insertion=amount
 	if getting_up>0. and clock>=getting_up: getting_up=0.
 	if getting_up>0.:
@@ -181,6 +183,7 @@ func follow_arm():
 	var pose=Transform3D(Basis(axis.cross(face),axis,face),elbow.lerp(wrist,.62))
 	if trapped:
 		grip.global_transform=pose
+		fingers.shoulder.global_position=equipment.world_pose(arm.arm).origin
 		fingers.anchor(split.global_position)
 	else:
 		wound.global_transform=pose

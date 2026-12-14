@@ -26,13 +26,15 @@ static func campaign(c,key: String) -> Dictionary:
 			data.step_keys=["","",""] if hold_mode else arrows
 			if not hold_mode:
 				data.key=arrows[phase]
-				for i in 3:
-					if Input.is_physical_key_pressed(HatchEscape.CODES[i]): pressed=i; break
+				pressed=HatchEscape.direction()
+			data.support=escape.get("support","")
+			data.conflict=pressed==-2
 			var held=Input.is_physical_key_pressed(KEY_E) if hold_mode else pressed==phase
-			var wrong=pressed>=0 and pressed!=phase
+			var wrong=data.conflict or (pressed>=0 and pressed!=phase)
 			data.status="wrong" if wrong else "active" if held else "paused" if progress>0 else "idle"
 			if hold_mode: data.status_text="连续按住 E · 不用换键"
-			elif wrong: data.status_text="松开 %s · 按住 %s"%[arrows[pressed],data.key]
+			elif data.conflict: data.status_text="只按一个方向"
+			elif wrong: data.status_text="松开 %s · 按住 %s"%["↓" if pressed==3 else arrows[pressed],data.key]
 			else: data.status_text="继续按住 %s"%data.key if held else "按住方向键 %s"%data.key
 			data.tip=HatchEscape.mode_instruction(hold_mode,progress)
 			if w.hatch_struggle.participants().size()>1: data.tip+=" · 同伴可拉扶加速"
@@ -42,7 +44,7 @@ static func campaign(c,key: String) -> Dictionary:
 			var rescue=w.hatch_struggle.escape
 			if not rescue.local_assist(): return {}
 			var spacer=rescue.has_spacer()
-			var button="Q" if spacer and Input.is_physical_key_pressed(KEY_Q) else "E" if Input.is_physical_key_pressed(KEY_E) else ""
+			var button="Q" if spacer and rescue.aid_key==KEY_Q else "E" if rescue.aid_key==KEY_E else ""
 			var data=hold("assist","协助同伴挣脱",4.5,int(escape.phase)*1.5+float(escape.progress),not button.is_empty(),"assist")
 			data.event="D5-06"; data.key=button; data.spacer=spacer; data.seated=escape.tool_spent
 			data.tip=""; data.seconds=0

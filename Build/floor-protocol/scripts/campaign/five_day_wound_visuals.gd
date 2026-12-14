@@ -220,6 +220,13 @@ func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node
 		var support: Vector3=eye.basis*Vector3(.015,.92,.39)
 		var normal: Vector3=(support-y*support.dot(y)).normalized()
 		hand_frame=Basis(normal,y,normal.cross(y)).orthonormalized()
+	if reach!=Vector3.ZERO:
+		# Share pronation with the forearm. Rotating just the hand can
+		# collapse the weighted wrist as the elbow rises past the pin.
+		var current: Vector3=view_solver.world_pose(hand).basis.orthonormalized()*anatomy.frame.x
+		var turn=current.slide(axis).signed_angle_to(hand_frame.x.slide(axis),axis)
+		var forearm_basis: Basis=view_solver.world_pose(elbow).basis.orthonormalized()
+		view_solver.orient(elbow,Basis(axis,turn*.72)*forearm_basis)
 	view_solver.orient(hand,hand_frame*anatomy.frame.inverse())
 	for i in thumb_joints.size():
 		var bone: int=thumb_joints[i]
@@ -513,6 +520,7 @@ func visuals():
 		# Fingers wrap around, rather than down the length of the forearm.
 		grip.show()
 		grip.global_transform=pose
+		fingers.loosen(s.get("escape",{}))
 		fingers.anchor(w.hatch_struggle.fittings.split.global_position)
 		return
 	if bedside:

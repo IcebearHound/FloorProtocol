@@ -401,7 +401,9 @@ func take_card(id: int):
 	var gear=w.preparation.reserve.state().gear
 	if gear.get("medical_card",false):
 		gear.erase("medical_card")
-		Physical.bag(c.model.data,token).medical_card=1
+		# Dot assignment creates a StringName for a newly retrieved card.
+		# Inventory keys must already be Strings before a JSON round trip.
+		Physical.bag(c.model.data,token)["medical_card"]=1
 		Physical.reconcile(c,id)
 		w.commit()
 	if int(Physical.owned(c.model.data,id).get("medical_card",0))>0:

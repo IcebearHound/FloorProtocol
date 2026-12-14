@@ -554,7 +554,11 @@ static func hold_tick(model,delta: float,validated_inputs: Dictionary):
 		var hold=f.holds[key]; var who=validated_inputs.get(int(hold.actor),{})
 		if SkillCheck.retired(str(f.event),str(key)): hold.erase("skill_check")
 		if hold.get("released",false): continue
-		if who.get("task","")!=key or who.get("station","")!=hold.station or not who.get("held",false):
+		var engaged=who.get("task","")==key and who.get("station","")==hold.station and who.get("held",false)
+		# Taking a hand off a rod keeps the work, not a suspended rod
+		# or a frozen operator. Observers use the same validated signal.
+		if f.event=="D5-06" and key in ["bar","pin"]: hold.engaged=engaged
+		if not engaged:
 			continue # Medical care preserves progress on a safe interruption.
 		var task=find_task(model.data,key)
 		if not available(model.data,task): f.holds.erase(key); continue

@@ -10,7 +10,19 @@ func route():
 func aim(target: Node3D):
 	await super.aim(target)
 	if c.public.five_day.event=="D5-06" and not current_job.is_empty():
+		if current_job=="pin":
+			check(p.held_arms.is_visible_in_tree() and p.arm_motion.item_models.hatch_bar.is_visible_in_tree() and p.arm_motion.grip_error<.003,"the operator carries one red bar in the hand en route to the seat")
 		await capture_endpoint("look-"+current_job)
+
+func pause_insertion() -> bool:
+	var h=c.five_day.hatch_struggle
+	var partial=float(c.model.data.five_day.holds.pin.progress)
+	key(KEY_E,false,true); await step(8)
+	await capture_endpoint("pin-interrupted")
+	if not check(h.grip(p).is_empty() and not h.rod.visible and p.arm_motion.item_models.hatch_bar.is_visible_in_tree() and p.held_arms.is_visible_in_tree(),"interruption returns the one rod to the hand instead of leaving it in mid-air"): return false
+	if not check(is_equal_approx(partial,c.model.data.five_day.holds.pin.progress) and not h.state().pin_spent,"interruption retains pin progress without consuming the part"): return false
+	key(KEY_E,true,true)
+	return true
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.event!="D5-06": return await super.physical(task_id,move_to_station)
@@ -31,6 +43,13 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 					if not check(not bounds.intersects(AABB(other.position-dims*.5,dims)),"independent co-op triggers: "+key+" / "+str(other.name)): return false
 				boxes.append(pad)
 			if not check(h.state().stop and not c.panel.visible,"treadle catches without opening a modal"): return false
+			if not check(not h.pressers.has(p.peer_id),"the foot is up on the authority at key release"): return false
+			# Collision layers are presented once per render, not once per
+			# fixed tick. Wait for the new frame before testing its ray.
+			if DisplayServer.get_name()=="headless": await process_frame
+			else: await RenderingServer.frame_post_draw
+			await step()
+			if not check(c.aim() not in h.edges and c.targets.five_pressure_0.collision_layer==0,"stable stop retires the idle pedal until it can relieve load"): return false
 			# Stay in place long enough to hear the stop start slipping.
 			for i in 960:
 				if float(c.public.five_day.pressure)>=13.: break
@@ -47,7 +66,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			key(KEY_E,true,true)
 			for i in 65:
 				held_poll(KEY_E); await step()
-			key(KEY_E,false,true); await step(4)
+			key(KEY_E,false,true); await step()
+			if not check(not h.pressers.has(p.peer_id) and not w.inputs.has(p.peer_id) and h.count()==1,"foot releases immediately, only the solo stop remains"): return false
+			await step(3)
 			if not check(float(c.public.five_day.pressure)<peak-3. and h.state().stop,"stepping back onto the same pad unloads it without another task"): return false
 		"bar":
 			if not check(not c.panel.visible and p.inventory.equipped=="hatch_bar" and h.state().holder==p.peer_id,"pulling the red handle puts the original rod directly into the operator's hand"): return false
@@ -58,13 +79,15 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var wound=w.wound_visuals
 			if not check(wound.grip.visible and wound.fingers.is_visible_in_tree() and wound.patient_arm.visible and not c.panel.visible,"the trapped arm is the local player's skinned arm, not a popup"): return false
 			if not check(h.rod.visible and h.fittings.stem.visible and h.rod.position.z<h.at.z-.10,"red handle is visible clear of the spare bar"): return false
+			key(KEY_TAB); key(KEY_TAB,false); key(KEY_B); key(KEY_B,false); await step(3)
+			if not check(not c.panel.visible and not c.campaign_inventory.slots.visible and not c.handbook.quickbar.visible and not c.crosshair.visible,"a trapped hand cannot open inventory or phone; equipment shortcuts withdraw"): return false
 			await capture_endpoint("grip")
 			return await test_pull(h)
 		"latch":
 			await step(5)
 			if not check(not w.wound_visuals.grip.visible and h.escape.poses.is_empty(),"release restores the camera and frees the injured arm"): return false
 			if not check(not h.fittings.visible and not c.interaction_indicator.escape_cue.is_visible_in_tree(),"dawn clears the rescue cues and fitting lights"): return false
-			if not check(not c.hatch_meter.is_visible_in_tree(),"no pressure meter after latching"): return false
+			if not check(not c.hatch_meter.is_visible_in_tree() and c.campaign_inventory.slots.visible and c.handbook.quickbar.visible and c.crosshair.visible,"no pressure meter after latching and field controls return"): return false
 			if not check(h.state().latched and int(w.preparation.reserve.state().goods.parts)==before,"latch never spends a second pin"): return false
 	return true
 
@@ -106,7 +129,14 @@ func test_pull(h) -> bool:
 	key(KEY_LEFT,true,true); await step(25)
 	if not check(e.state().progress>0. and e.state().phase==0,"correct direction begins to loosen grip"): return false
 	await capture_endpoint("left")
-	key(KEY_LEFT,false,true)
+	var partial=float(e.state().progress)
+	key(KEY_UP,true,true); await step(6)
+	if not check(is_equal_approx(partial,e.state().progress) and not e.fresh(p.peer_id) and Feedback.campaign(c,c.aim()).get("conflict",false),"overlapping arrows pause at the current position, no free progress or penalty"): return false
+	key(KEY_UP,false,true); await step(4)
+	if not check(e.state().progress>partial,"releasing the extra key resumes immediately"): return false
+	partial=float(e.state().progress)
+	key(KEY_LEFT,false,true); await step(8)
+	if not check(not e.fresh(p.peer_id) and is_equal_approx(partial,e.state().progress),"key release stops movement before the heartbeat timeout"): return false
 	if OS.get_environment("FLOOR_PROTOCOL_HATCH_HOLD")!="1": return true
 	key(KEY_H); key(KEY_H,false); await step(3)
 	if not check(e.state().mode=="hold" and e.state().progress==0. and e.state().phase==0,"H changes mode and restarts just this step"): return false
@@ -118,6 +148,10 @@ func test_pull(h) -> bool:
 		var phase=int(e.state().phase)
 		if phase<3 and e.state().progress>.25 and phase not in observed:
 			observed.append(phase)
+			# Check the presented hand, not the previous render's skeleton.
 			await capture_endpoint("pull-"+str(phase))
+			var fingers=c.five_day.wound_visuals.fingers
+			var angle=fingers.digits[3][0].rotation.y
+			if not check(angle<-.33 if phase>=1 else absf(angle)<.04,"index finger peels off with actual effort: "+str(phase)): return false
 	key(KEY_E,false,true); await step(4)
 	return check(observed==[0,1,2] and c.public.five_day.done.has("release") and c.public.five_day.injury.token==c.member_tokens[p.peer_id],"one continuous hold traverses all three steps and preserves the real patient's identity")

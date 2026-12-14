@@ -1099,6 +1099,15 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						if not check(kit.alarm_sound.playing and kit.alarm_model.is_visible_in_tree() and not c.public.five_day.world.preparation.alarm_tested,"real test lights and plays before receipt"): return false
 						tested_beacon=true
 						await capture_endpoint("alarm-live")
+				if event=="D5-06" and task_id in ["bar","pin","latch"] and not screen_captured and c.five_day.hatch_struggle.fraction(task_id)>=.47:
+					screen_captured=true
+					if DisplayServer.get_name()!="headless":
+						var h=c.five_day.hatch_struggle
+						var contact=h.grip(p)
+						var part=h.fittings.catch_handle if task_id=="latch" else h.fittings.stem
+						if not check(contact.get("part")==part and p.held_arms.is_visible_in_tree() and p.arm_motion.shown_item=="none" and p.arm_motion.grip_error<.003,"operator follows the actual moving hatch grip: "+task_id): return false
+						await capture_endpoint("hand-"+task_id)
+						if task_id=="pin" and has_method("pause_insertion") and not await call("pause_insertion"): return false
 				if event=="D5-04" and task_id=="bar" and not screen_captured and float(c.public.five_day.holds.get("bar",{}).get("progress",0))>=1.5:
 					screen_captured=true
 					if DisplayServer.get_name()!="headless":
