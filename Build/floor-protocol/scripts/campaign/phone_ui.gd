@@ -28,6 +28,9 @@ var backdrop: ColorRect
 var content_signature=0
 var network_seen=false
 var pickup_page=""
+var return_gear=""
+var return_boot=-1
+var return_peer=0
 var pickup_sound=true
 var pickup_until=0
 var inventory_detail: Label
@@ -170,6 +173,13 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	if is_instance_valid(surface): surface.queue_free()
 	if ticket!=loading.generation: return
 func closed(teardown: bool=false):
+	var restore=return_gear
+	return_gear=""
+	var p=c.game.local_player
+	if not teardown and not restore.is_empty() and c.active and not c.failure and return_boot==c.boot_generation and not juxin.world_show and is_instance_valid(p) and p.peer_id==return_peer and p.inventory.available(restore,p):
+		# Reliable requests preserve order even if the guest closes the app
+		# before the handset equip snapshot arrives. The host checks both ends.
+		c.request("equip_item",restore,"phone_return")
 	apps.line_page.confirm=""
 	if c.five_day.enabled(): c.five_day.phone_intro.clear_overlay()
 	pickup_page=""
@@ -185,8 +195,14 @@ func closed(teardown: bool=false):
 		c.game.local_player.monitor=false; c.game.local_player.stationary_monitor=false
 		# Session teardown can run after ENet has flushed its final disconnect.
 		if not teardown: c.game.request_action("inventory_bag","close")
+func select_phone():
+	# Explicit phone selection (bag or belt) is not a temporary interruption.
+	open("home")
+	return_gear=""
+
 func stow_for_item(key: String):
 	if key=="phone": return
+	return_gear=""
 	pickup_page=""
 	juxin.world_show=false; juxin.showing_code=false; juxin.transfer_peer=0
 	if c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["inventory","fridge"]: c.close_panel()
@@ -234,12 +250,17 @@ func open(page: String,sound: bool=true):
 	var paper_map=c.five_day.enabled() and c.public.five_day.items.get("paper_map",false) and page=="map"
 	if c.phone_power.level()<=0 and page not in ["home","inventory","fridge"] and not paper_map: page="home"
 	if c.active and c.actions.mandatory() and not c.failure: return
+	if c.panel.visible and (is_instance_valid(c.wardrobe.cabinets.rig(c.modal_key)) or c.Layout.base_key(c.modal_key)=="fridge"): c.close_panel()
 	# Opening a phone app really equips the handset, so the selected hotbar
 	# slot and the first-person/world equipment follow the same state.
 	if page not in ["inventory","fridge"] and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped!="phone":
-		if c.active: c.request("equip_item","phone")
+		if c.active:
+			var p=c.game.local_player
+			var held=p.inventory.equipped
+			if return_gear.is_empty() and c.five_day.enabled() and (held in c.item_intro.IMMEDIATE or held in Catalog.Physical.REQUIRED.values()) and p.inventory.available(held,p):
+				return_gear=held; return_boot=c.boot_generation; return_peer=p.peer_id
+			c.request("equip_item","phone")
 		else: c.game.request_action("inventory_equip","phone")
-	if c.panel.visible and (is_instance_valid(c.wardrobe.cabinets.rig(c.modal_key)) or c.Layout.base_key(c.modal_key)=="fridge"): c.close_panel()
 	if page=="fridge": c.open_panel(c.handbook.fridge_station); return
 	# Wide evidence pages use the right edge for tabs and the close button.
 	# Retire an already-visible preview, not its unread message or voice.

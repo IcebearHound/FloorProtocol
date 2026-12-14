@@ -233,7 +233,9 @@ func hint(key: String) -> String:
 		if not c.public.cameras.is_empty(): commands+="  [ R ] 查看监控"
 		return commands.strip_edges()
 	if not key.begins_with("camera_") or key.trim_prefix("camera_") not in SITES or not available(key): return ""
-	return "[ E ] 安装并检查方向" if not c.public.cameras.has(key.trim_prefix("camera_")) else "[ R ] 查看监控 · 已安装"
+	if c.public.cameras.has(key.trim_prefix("camera_")): return "[ R ] 查看监控"
+	c.camera_install.c=c
+	return c.camera_install.offer()
 
 func marked_goal() -> String:
 	var key=c.handbook.tracked_place

@@ -728,7 +728,7 @@ func refresh_objective_hud(delta: float=0.0):
 	if retreat:
 		title.text="东门   00:%02d"%ceili(public.five_day.gate_remaining)
 		field_heading.text="他们来了"
-	objective_hud.visible=not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	objective_hud.visible=camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.sleeping() and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
@@ -1256,6 +1256,9 @@ func perform(id: int,action: String,value: String,station: String):
 			if int(record.get("actor",0))==id and record.get("station","")==handoff.station and record.get("voice_source","")==handoff.voice_source and record.get("source_key","")==handoff.source_key:
 				for entry in entries: entry["caption_id"]=serial
 				break
+	introduce_items(id,entries)
+
+func introduce_items(id: int,entries: Array):
 	if id==game.multiplayer.get_unique_id(): _introduce_items(entries)
 	elif not game.practice: _introduce_items.rpc_id(id,entries)
 
@@ -1405,6 +1408,9 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		physical.bag(model.data,member_tokens[id]).clinic_crate=0; f.world.clinic.crate_loaded=true
 		game.players[id].inventory.equipped="none"; five_day.commit(); send_message(id,"已把密封医疗箱放上用品车。按住 E 握把推车。"); return
 	if action=="equip_item":
+		if station=="phone_return":
+			var holder=game.players[id]
+			if holder.inventory.equipped!="phone" or holder.captured or holder.traversing or holder.revive_target!=0 or not holder.inventory.available(value,holder): return
 		equip_owned_item(id,value); return
 	if action=="field_ration":
 		var offer=preload("res://scripts/campaign/field_ration.gd")
@@ -1568,6 +1574,7 @@ func dispatch_input(event: InputEvent) -> bool:
 			if not event.echo: request("five_meal_cancel","")
 			return true
 		if seated_key in [KEY_E,KEY_Q,KEY_F,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J]: return true
+	if is_instance_valid(item_intro.grip) and item_intro.grip.input(self,event): return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
 	# Hiding owns cabinet input before story hotspots can operate a door or UI.
 	if is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player) and game.pointer.gameplay() and event is InputEventKey and event.pressed and not event.echo:
@@ -2270,7 +2277,7 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/five_day_visuals")
 	if is_instance_valid(stamina_status): stamina_status.visible=false
 	refresh_objective_hud(delta)
-	crosshair.visible=not panel.visible and not five_day.medical_care.rest.sleeping() and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
+	crosshair.visible=camera_install.key.is_empty() and not panel.visible and not five_day.medical_care.rest.sleeping() and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	var receipt=visible_completion_receipt()
 	refresh_story_notice(receipt)
 	if trace: trace.mark("presentation/objective_hud")
@@ -2286,7 +2293,7 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):
-	if vitals.view.busy():
+	if not camera_install.key.is_empty() or vitals.view.busy():
 		prompt.text=""
 		icon_hints.sites=[]; icon_hints.handle=null
 		interaction_indicator.reset()
@@ -2329,7 +2336,6 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and actions.talking.is_empty() and Household.carrying(public,game.multiplayer.get_unique_id()):
 		if State.FiveDay.active(public):
 			if prompt.text.is_empty() and game.local_player.inventory.equipped=="parcel": prompt.text="[ J ] 放下包裹"
-			elif key=="five_parcel_shelf" and game.local_player.inventory.equipped!="parcel": prompt.text="[ B ] 拿出包裹，再放到架上"
 		else: prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · E 放下 / 到 101 门前直接签收"
 	if State.FiveDay.active(public) and key=="five_cargo": prompt.text="[ E ] 接手包裹"
 	if prompt.text.is_empty() and not panel.visible and actions.talking.is_empty() and game.players.size()==2 and public.get("five_day",{}).get("event","")=="E-01" and public.five_day.done.has("sign"):
@@ -2828,7 +2834,7 @@ func update_cameras():
 			var camera_target=targets["camera_"+key]
 			var housing=CameraMount.build(map,map.to_local(camera_target.global_position),views[key][1],camera_target.get_meta("surface_normal",Vector3.DOWN)); cameras[key]=housing
 			home_lighting.prepare_camera(housing,str(key))
-			cam.position=CameraMount.lens_position(housing); cam.look_at(views[key][1]); cam.position-=cam.global_basis.z*.012; cam.near=.015
+			CameraMount.align_lens(cam,housing,views[key][1])
 			var base=map.get_node_or_null("CCTVBase_"+key)
 			if base: base.hide()
 		var v=optical_views[key]

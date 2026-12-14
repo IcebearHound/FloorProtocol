@@ -408,7 +408,7 @@ func _interaction_hint(key: String) -> String:
 	var board_hint=window.emergency.hint(key)
 	if not board_hint.is_empty(): return board_hint
 	var tool_hint=repair_tool.hint(key)
-	if not tool_hint.is_empty(): return tool_hint
+	if key==repair_tool.WORKER or not tool_hint.is_empty(): return tool_hint
 	if key==underground.lift.CALL: return underground.lift.call_hint()
 	var extra_hint=delivery.hint(key)
 	if not extra_hint.is_empty(): return extra_hint
@@ -460,6 +460,9 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if path in ["D2-01/entry_camera","D2-01/side_camera"]:
+			c.camera_install.c=c
+			return c.camera_install.offer()
 		if path=="D5-03/module":
 			var part=c.public.five_day.world.well_repair.selected
 			if part==0: return "先从架上拿一块模块"
@@ -486,7 +489,13 @@ func _interaction_hint(key: String) -> String:
 				if c.game.local_player.global_position.z-c.ORIGIN.z<alley.GATE.z+1: return "先穿过铁门"
 				return "[ E ] 拉绳关门 · 用一枚门楔"
 			return "[ 按住 E ] 换上备用模块"
-		if physical.GRANTS.has(path) or physical.REQUIRED.has(path): return ("[ 按住 E ] " if physical_task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,physical_task)+(" · 背包选中后递交" if physical.REQUIRED.has(path) else "")
+		if path in physical.READY_HERE:
+			var part=physical.REQUIRED[path]
+			var p=c.game.local_player
+			if int(physical.owned(c.public,p.peer_id).get(part,0))<=0: return "需要"+c.campaign_inventory.receipt_title(part)
+			if p.inventory.equipped!=part: return "[ E ] 拿出"+c.campaign_inventory.receipt_title(part)
+			if path=="D3-02/trolley": return "[ E ] 把医疗箱放上车"
+		if physical.GRANTS.has(path) or physical.REQUIRED.has(path): return ("[ 按住 E ] " if physical_task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,physical_task)
 	if conversation(key):
 		return "[ Q ] 猫眼 / 隔门询问" if key=="visitor" else "[ E ] 交谈"
 	if key=="five_patient" and c.public.five_day.event=="D5-07" and c.public.five_day.done.has("kit") and not c.public.five_day.done.has("dress"):
@@ -590,6 +599,10 @@ func input(event: InputEvent) -> bool:
 		var aimed=c.aim()
 		if code==KEY_Q and reinforcement.rear_photo_offered(c.public,aimed):
 			c.request("five_rear_photo","D3-05","back_door"); return true
+		if code==KEY_E and aimed==repair_tool.WORKER:
+			if not repair_tool.carrying(c.public,c.game.local_player.peer_id): return true
+			if c.game.local_player.inventory.equipped!="repair_pliers":
+				c.campaign_inventory.equip("repair_pliers"); return true
 		if code==KEY_E and aimed==repair_tool.TOOL: c.request("five_repair_tool","pickup",""); return true
 		# The ordinary interaction operates the real leaf and its linked frame.
 		if code==KEY_E and aimed in c.door_keys(): c.request_door(aimed); return true
@@ -599,11 +612,6 @@ func input(event: InputEvent) -> bool:
 		var item_task=interaction.primary(aimed)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
-		if code==KEY_E and item_path in ["D2-03/charge","D3-01/place","D5-03/module"]:
-			var part=physical.REQUIRED[item_path]
-			var p=c.game.local_player
-			if p.inventory.equipped!=part and int(physical.owned(c.public,p.peer_id).get(part,0))>0:
-				c.request("equip_item",part); return true
 		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
 		if code==KEY_J and carrying(c.public,c.game.multiplayer.get_unique_id()): c.request("five_cargo","drop"); return true
 		if code==KEY_E and c.aim()=="five_cargo": c.request("five_cargo","pickup"); return true

@@ -86,6 +86,7 @@ func run():
 			print("CABINET_RAY ",hit.collider.get_path()," META ",hit.collider.get_meta("campaign_target","")," AT ",hit.position)
 			var excludes=query.exclude; excludes.append(hit.collider.get_rid()); query.exclude=excludes
 		print("CABINET_DIAGNOSTIC ",rig.global_transform," TOOL ",tool.global_position," PLAYER ",p.global_position," AIM ",c.aim()); finish(); return
+	check(c.targets[Repair.WORKER].collision_layer==0 and c.five_day.hint(Repair.WORKER).is_empty(),"before pickup the repairer cannot mask the cabinet or ask for empty hands")
 	var key=InputEventKey.new(); key.physical_keycode=KEY_E; key.pressed=true
 	c.input(key)
 	check(repair.state().mode=="held" and Catalog.contents(c.public,p.peer_id).get("repair_pliers",0)==1,"E picks actual cabinet pliers into backpack")
@@ -118,6 +119,9 @@ func run():
 	ally.inventory.equipped="repair_pliers"; ally.inventory.action_until=0; aim_at(ally,p.global_position+Vector3.UP*1.2); await physics_frame
 	check(Physical.transfer(c,2,p.peer_id,"repair_pliers"),"receiver can hand original pliers back")
 	ally.global_position+=Vector3(5,0,0); p.inventory.action_until=0
+	# This fixture freezes the main loop. Sync the same visible target layers
+	# that normal play updates after each change of custody.
+	repair.visuals(); await physics_frame
 	# Aim at the actual moving NPC anchor; stage no received-tool state.
 	var worker=c.targets[Repair.WORKER]; found=false
 	for offset in [Vector3(0,0,1.1),Vector3(.65,0,1),Vector3(-.65,0,1),Vector3(0,0,-1.1)]:
@@ -125,7 +129,10 @@ func run():
 		if Physical.aimed(p,worker,2.5) and c.Reach.accessible(p,worker,2.2): found=true; break
 	check(found,"real worker has reachable aimed handoff surface")
 	repair.handoff(p.peer_id); check(repair.state().mode=="held","NPC refuses pliers still in backpack")
-	c.campaign_inventory.equip("repair_pliers"); p.inventory.action_until=0
+	check(c.aim()==Repair.WORKER and c.five_day.hint(Repair.WORKER)=="[ E ] 拿出电线钳","worker offers a draw only to the holder")
+	c.input(key)
+	check(repair.state().mode=="held" and p.inventory.equipped=="repair_pliers","first worker E draws stowed pliers without committing the handoff")
+	p.inventory.action_until=0
 	var xyz=p.global_position; p.global_position+=Vector3(0,0,6); aim_at(p,worker.global_position)
 	repair.handoff(p.peer_id); check(repair.state().mode=="held","distant NPC handoff rejected")
 	p.global_position=xyz; aim_at(p,worker.global_position); await physics_frame
@@ -146,6 +153,7 @@ func run():
 	var ledger=c.model.data.physical_items
 	for path in Physical.GRANTS:
 		var event=path.get_slice("/",0); var task=path.get_slice("/",1)
+		if path=="D3-02/cargo": c.five_day.clinic.initialize(event)
 		Physical.effect(c.five_day,event,task,p.peer_id)
 		var received=Physical.grants(c.model.data,path)
 		for item in received: check(int(Physical.bag(c.model.data,c.member_tokens[p.peer_id]).get(item,0))>=int(received[item]),"owned quest grant: "+path+"/"+item)
@@ -174,7 +182,10 @@ func adapter_checks(p):
 	var saved=c.model.data.duplicate(true); var token=c.member_tokens[p.peer_id]
 	for path in ["D3-01/place","D2-02/load","D2-01/glass","D3-05/front_fit","E-02/medical"]:
 		var event=path.get_slice("/",0); var task=path.get_slice("/",1); c.model.data.five_day.event=event; c.public=c.model.public_view()
-		if event=="D3-01": c.five_day.hospital.visuals()
+		if event=="D3-01":
+			c.five_day.hospital.initialize(event)
+			c.model.data.five_day.world.actors.hospital_logistics.phase="backed_off"
+			c.public=c.model.public_view(); c.five_day.hospital.visuals()
 		if event=="E-02": c.five_day.evacuation.initialize(); c.public=c.model.public_view(); c.five_day.evacuation.visuals(0)
 		var job=c.five_day.Rules.find_task(c.model.data,task); var target=c.five_day.station_target(str(job.station))
 		var found=await approach_target(p,target); check(found,"real aimed handoff surface: "+path)

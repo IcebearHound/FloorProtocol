@@ -20,6 +20,7 @@ var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
 var visual: Node3D
+var shelf_light: OmniLight3D
 var source=Vector3.ZERO
 var work_played=false
 
@@ -29,6 +30,13 @@ func setup(world,at: Vector3):
 	w.c.targets[TOOL].set_meta("cabinet_proxy",CABINET)
 	var shape=w.c.targets[TOOL].get_child(0); shape.shape.size=Vector3(.22,.12,.20)
 	w.anchor(WORKER,"周师傅",at+Vector3(0,.5,.6),at+Vector3(0,0,1))
+	w.c.targets[WORKER].get_child(0).shape.size=Vector3(.41,.62,.39)
+	# Warm bounce under the router shelf. The lamp belongs to the cabinet,
+	# not the tool: the newly empty shelf stays legible after the pickup.
+	shelf_light=OmniLight3D.new(); shelf_light.name="RouterShelfLight"
+	shelf_light.light_color=Color("ffe6bf"); shelf_light.light_energy=.014
+	shelf_light.omni_range=.37; shelf_light.omni_attenuation=1.6
+	w.root.add_child(shelf_light); shelf_light.position=source+Vector3(.10,.112,0)
 	visual=w.Assets.instantiate("pliers"); visual.name="RepairPliers"; w.root.add_child(visual)
 	initialize(); visuals()
 
@@ -58,7 +66,6 @@ func pickup(id: int):
 	if not is_instance_valid(rig) or rig.opening<.92 or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
 	if p.carrying_cargo() or not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets[TOOL],2.2): return
 	s.mode="held"; s.holder=id; s.token=c.member_tokens.get(id,"")
-	c.send_message(id,"电线钳已放入背包。按 B 打开背包，选中拿出后对准周师傅按 E。","activity")
 	w.commit()
 
 func release(id: int,view: Dictionary={}) -> bool:
@@ -73,7 +80,7 @@ func handoff(id: int):
 	var c=w.c; var s=state(); var p=c.game.players.get(id)
 	if not carrying(c.model.data,id) or s.token!=c.member_tokens.get(id,"!"): c.send_message(id,"从弱电柜里拿起钳子，再递给周师傅。","activity"); return
 	if not preload("res://scripts/campaign/physical_items.gd").held(c,id,"repair_pliers") or not preload("res://scripts/campaign/physical_items.gd").aimed(p,c.targets[WORKER],2.5):
-		c.send_message(id,"从背包选中电线钳，拿稳后对准周师傅按 E。","activity"); return
+		c.send_message(id,"对准周师傅，再按 E 递交。" if p.inventory.equipped=="repair_pliers" else "对准周师傅按 E 拿出电线钳。","activity"); return
 	var actor=w.actors.get("repair")
 	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or not is_instance_valid(actor): return
 	var rig=c.wardrobe.cabinets.rig(CABINET)
@@ -139,31 +146,29 @@ func tick(delta: float):
 func hint(key: String) -> String:
 	if w==null: return ""
 	if w.c.public.five_day.event!="D1-01": return ""
-	if key==TOOL: return "[ E ] 电线钳放入背包"
-	if key==WORKER:
-		var s=w.c.public.five_day.world.get("repair_tool",{})
-		if s.get("mode","")=="finished": return "接头接通了  ·  Tab  试试家里的 Wi-Fi"
-		if s.get("mode","")=="repairing":
-			var rig=w.c.wardrobe.cabinets.rig(CABINET)
-			return "维修暂停，请打开弱电柜" if is_instance_valid(rig) and rig.opening<.92 else "周师傅正在更换接头"
-		return "[ E ] 递交手里的钳子"
+	if key==TOOL: return "[ E ] 取电线钳"
+	if key==WORKER and carrying(w.c.public,w.c.game.multiplayer.get_unique_id()):
+		return "[ E ] 递给周师傅" if w.c.game.local_player.inventory.equipped=="repair_pliers" else "[ E ] 拿出电线钳"
 	return ""
 
 func visuals():
 	if not is_instance_valid(visual): return
 	var c=w.c; var f=c.public.get("five_day",{}); var world=f.get("world",{}); var s=world.get("repair_tool",{})
 	var active=f.get("event","")=="D1-01"; var rig=c.wardrobe.cabinets.rig(CABINET)
+	shelf_light.visible=active and is_instance_valid(rig) and rig.opening>.2
 	var in_cabinet=s.get("mode","cabinet") in ["cabinet","finished"]
 	visual.visible=active and (in_cabinet or s.get("mode","")=="repairing")
 	visual.position=source
 	var actor=w.actors.get("repair")
 	if is_instance_valid(actor):
-		c.targets[WORKER].global_position=actor.global_position+Vector3(0,1.1,0)+actor.global_basis*Vector3(.25,0,.23)
+		# Centre the interaction on his torso. The animated right hand crosses
+		# the cabinet ray; it is not a second button over the empty shelf.
+		c.targets[WORKER].global_position=actor.global_position+Vector3.UP*1.25
 		if s.get("mode","")=="repairing": visual.global_transform=Transform3D(actor.global_basis,actor.global_position+actor.global_basis*Vector3(.25,1.1,.23))
-	c.targets[TOOL].collision_layer=4 if active and s.get("mode","cabinet")=="cabinet" and is_instance_valid(rig) and rig.opening>.92 else 0
-	c.targets[WORKER].collision_layer=4 if active and is_instance_valid(actor) and world.get("actors",{}).get("repair",{}).get("phase","")=="repairing" else 0
+	c.targets[TOOL].collision_layer=4 if active and f.done.has("admit") and s.get("mode","cabinet")=="cabinet" and is_instance_valid(rig) and rig.opening>.92 else 0
+	c.targets[WORKER].collision_layer=4 if active and s.get("mode","")=="held" and is_instance_valid(actor) and world.get("actors",{}).get("repair",{}).get("phase","")=="repairing" else 0
 
-func restore(): visual=null; work_played=false; _world=null
+func restore(): visual=null; shelf_light=null; work_played=false; _world=null
 static func valid(s) -> bool:
 	if not s is Dictionary or s.get("mode","") not in ["cabinet","held","repairing","finished"]: return false
 	if not s.get("holder") is float and not s.get("holder") is int: return false

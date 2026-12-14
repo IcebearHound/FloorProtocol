@@ -331,8 +331,8 @@ func tick():
 	var p=c.game.local_player
 	if not is_instance_valid(p): return
 	preload("res://scripts/campaign/pixel_status_bar.gd").update_stamina(stamina,p)
-	stamina.visible=not c.panel.visible and c.actions.talking.is_empty()
-	quickbar.visible=not c.panel.visible and c.actions.talking.is_empty() and not p.hidden
+	stamina.visible=c.camera_install.key.is_empty() and not c.panel.visible and c.actions.talking.is_empty()
+	quickbar.visible=stamina.visible and not p.hidden
 	if c.Layout.active(c): return
 	if c.public.stage=="intake" and c.public.get("safe07",{}).get("activities",{}).has(str(p.peer_id)):
 		c.instrument.clear_leg()

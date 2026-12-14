@@ -139,6 +139,24 @@ func phone_opening() -> bool:
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
 	return check(not game.ui_block,"opening phone closes and returns control")
 
+func draw_pickup(key_name: String) -> bool:
+	for i in 100:
+		var cue=c.item_intro.grip
+		if is_instance_valid(cue) and cue.visible and cue.item==key_name: break
+		await step()
+	await step(12)
+	await capture_endpoint("hand-"+key_name)
+	var grip=c.item_intro.grip
+	if not check(not game.ui_block and not c.panel.visible and p.inventory.equipped!=key_name and p.inventory.available(key_name,p) and is_instance_valid(grip) and grip.visible and grip.item==key_name,"single pickup keeps movement and offers only the owned item: "+key_name):
+		print("GRIP_MISSING pending=",c.item_intro.pending," ui=",c.modal_key," gear=",p.inventory.equipped," shown=",c.item_intro.shown," cue=",grip.item if is_instance_valid(grip) else "absent")
+		return false
+	key(KEY_G); key(KEY_G,false); await step(10)
+	if not check(grip.raised and p.inventory.equipped==key_name and not game.ui_block,"G raises the real item in the world: "+key_name): return false
+	await step(30)
+	if key_name=="parcel":
+		return check(c.five_day.carrying(c.public,p.peer_id) and is_instance_valid(c.five_day.parcel) and c.five_day.parcel.visible,"same unique parcel remains in actual custody and has its world model")
+	return true
+
 func take_out_owned(key_name: String) -> bool:
 	if p.inventory.equipped==key_name: return await acknowledge_items()
 	if c.modal_key=="item_intro":
@@ -594,15 +612,12 @@ func d1_repair_tool() -> bool:
 		if not check(rig.opening>.92,"ordinary E opens actual cabinet leaf for pliers"): return false
 		if repair.state().mode=="cabinet":
 			await aim(c.targets[repair.TOOL])
-			if c.aim()!=repair.TOOL:
-				d1_tool_diagnostic(repair,rig,"initial fixed approach failed")
-				if not await walk("D1 cabinet tool outward clearance",rig.exit_position()+rig.global_basis*Vector3(.50,0,.55)): return false
-				if not await walk("D1 cabinet tool side approach",rig.exit_position()+rig.global_basis*Vector3(0,0,.55)): return false
-				await aim(c.targets[repair.TOOL])
-				d1_tool_diagnostic(repair,rig,"after real outward and side walk")
+			await capture_endpoint("pliers-aim")
+			if c.aim()!=repair.TOOL: d1_tool_diagnostic(repair,rig,"initial approach failed")
 			if not check(c.aim()==repair.TOOL,"normal ray selects real pliers inside original cabinet"): return false
 			key(KEY_E); key(KEY_E,false); await step(40)
-		if not await take_out_owned("repair_pliers"): return false
+		if not await draw_pickup("repair_pliers"): return false
+		elif not await take_out_owned("repair_pliers"): return false
 		if not check(repair.carrying(c.public,p.peer_id) and p.held_item.shows("repair_pliers"),"ordinary E takes unique pliers and raises actual held model"): return false
 		await aim(c.targets[repair.WORKER])
 		if not check(c.aim()==repair.WORKER,"normal ray selects actual repairer for handoff"): return false
@@ -642,7 +657,7 @@ func d1_emergency_boards() -> bool:
 		await aim(c.targets[emergency.KEY])
 	if not check(c.aim()==emergency.KEY,"normal ray selects actual emergency boards"): return false
 	key(KEY_E); key(KEY_E,false); await step(40)
-	if not await take_out_owned("window_boards"): return false
+	if not await draw_pickup("window_boards"): return false
 	return check(emergency.carrying(c.public,p.peer_id) and int(emergency.last_contact.get("holder",0))==p.peer_id and emergency.bundle.get_child_count()==emergency.COUNT,"ordinary E takes the same six boards and binds them to actual hands")
 
 func station_callback() -> bool:
@@ -710,7 +725,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		var owned=preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id)
 		if not check(c.public.five_day.world.clinic.get("crate_loaded",false) and int(owned.get("clinic_crate",0))==0 and p.inventory.equipped=="none","ordinary E moves the one original medical crate from hands onto actual trolley"): return false
 		await capture_endpoint("clinic-crate-loaded")
-	if (event=="D2-01" and task_id in ["entry_camera","side_camera","glass"]) or (event=="D2-02" and task_id=="load") or (event=="D3-01" and task_id=="place") or (event=="D3-06" and task_id=="dispose") or (event=="D4-02" and task_id in ["power","alarm"]) or (event=="D4-04" and task_id in ["repair_shutter","repair_inner"]):
+	if event=="D2-01" and task_id in ["entry_camera","side_camera","glass"] and not await acknowledge_items(): return false
+	if (event=="D2-02" and task_id=="load") or (event=="D3-01" and task_id=="place") or (event=="D3-06" and task_id=="dispose") or (event=="D4-02" and task_id in ["power","alarm"]) or (event=="D4-04" and task_id in ["repair_shutter","repair_inner"]):
 		var needed=preload("res://scripts/campaign/physical_items.gd").REQUIRED[event+"/"+task_id]
 		if not await take_out_owned(needed): return false
 	if event=="D1-03" and task_id=="board" and not await d1_emergency_boards(): return false
@@ -839,8 +855,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	else: await aim(c.five_day.station_target(task.station))
 	if event=="D1-02" and task_id in ["parcel","store"]:
 		var item_hint=c.five_day.hint(c.aim())
-		var expected_hint="[ E ] "+str(task.title)+(" · 背包选中后递交" if task_id=="store" else "")
-		if not check(item_hint==expected_hint,"actual parcel hint preserves action/title and only handoff requires backpack selection: "+task_id): return false
+		var expected_hint="[ E ] "+str(task.title)
+		if not check(item_hint==expected_hint,"actual parcel hint shows only the action that works now: "+task_id): return false
 		# ReviewPointer deliberately never captures the desktop. Its disengaged
 		# HUD has the ordinary resume-click prompt, so compare the production hint
 		# above rather than treating that isolated HUD state as a gameplay fault.
@@ -942,6 +958,13 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.004,"same original sleeve holds the torch without moving its lens"): return false
 		await step(154)
 		return check(c.public.five_day.event=="D4-01" and c.public.five_day.world.night.trace,"mist clears into the same persistent morning trace")
+	if event=="D2-01" and task_id in ["entry_camera","side_camera","glass"]:
+		var part=preload("res://scripts/campaign/physical_items.gd").REQUIRED[event+"/"+task_id]
+		if p.inventory.equipped!=part:
+			var stock=p.inventory.amount(part,p)
+			if not check(c.five_day.hint(aimed).begins_with("[ E ] 拿出"),"mount offers the owned part without reopening inventory: "+part): return false
+			key(KEY_E); key(KEY_E,false); await step(38)
+			if not check(p.inventory.equipped==part and p.inventory.amount(part,p)==stock and not game.ui_block and not c.public.five_day.done.has(task_id),"first E readies but never installs or spends "+part): return false
 	if insert:
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
@@ -967,8 +990,47 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
 		await exit_dialogue()
 	if task_id in ["entry_camera","side_camera"]:
-		if not check(c.camera_install.key==task.station and is_instance_valid(c.camera_install.preview),"camera installation opens live angle preview"): return false
-		key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
+		var lens=c.camera_install
+		if not check(lens.key==task.station and is_instance_valid(lens.preview),"camera installation opens live angle preview"): return false
+		key(KEY_E,false); await step(8)
+		var fixed=task_id=="entry_camera"
+		var start=lens.preview.global_basis
+		key(KEY_Q); key(KEY_Q,false); await step(5)
+		if not check(lens.hint.locked==fixed and lens.angle==(0 if fixed else 5) and lens.preview.global_basis.is_equal_approx(start)==fixed,"only the adjustable lens responds to Q"): return false
+		if not check(not c.objective_hud.visible and not c.campaign_inventory.slots.visible and c.prompt.text.is_empty(),"lens clears field HUD without hiding speech"): return false
+		print("LENS_TEST ",lens.key," lens=",lens.preview.global_position-c.ORIGIN," at=",c.targets[task.station].global_position-c.ORIGIN," facing=",-lens.preview.global_basis.z)
+		await capture_endpoint("finder-"+task_id)
+		var original_pose=lens.preview.global_transform if fixed else Transform3D.IDENTITY
+		if fixed:
+			var stock=p.inventory.amount("camera",p)
+			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
+			if not check(not game.ui_block and p.camera.current and lens.key.is_empty() and p.inventory.amount("camera",p)==stock,"cancel restores the actual room and keeps the camera"): return false
+			key(KEY_E); key(KEY_E,false); await step(6)
+			if not check(is_instance_valid(lens.hint) and lens.key==task.station,"E reopens the same installation"): return false
+			key(KEY_ENTER); key(KEY_ENTER,false)
+		else:
+			key(KEY_E); key(KEY_E,false); await step(3)
+			if not check(lens.angle==0 and lens.preview.global_basis.is_equal_approx(start),"E returns to original sight line"): return false
+			original_pose=lens.preview.global_transform
+			var at=lens.hint.get_global_transform_with_canvas()*lens.hint.rect_for(KEY_ENTER).get_center()
+			var was_listening=game.is_processing_input()
+			game.set_process_input(true)
+			var motion=InputEventMouseMotion.new(); motion.position=at; motion.global_position=at; root.push_input(motion,true)
+			print("LENS_POINTER ",at," viewport=",root.get_visible_rect()," hovered=",lens.hint.hover," before=",was_listening)
+			for state in [true,false]:
+				var click=InputEventMouseButton.new()
+				click.button_index=MOUSE_BUTTON_LEFT; click.position=at; click.global_position=at; click.pressed=state
+				root.push_input(click,true); await process_frame
+			game.set_process_input(was_listening)
+		await step(3)
+		if not check(lens.key.is_empty() and p.camera.current and not game.ui_block,"confirm restores camera and control: "+task_id): return false
+		var channel=str(task.station).trim_prefix("camera_")
+		for frame in 50:
+			if c.optical_views.has(channel): break
+			await step()
+		if not check(c.optical_views.has(channel),"installed camera becomes an optical feed"): return false
+		var actual=c.optical_views[channel].get_node("OpticalCamera")
+		if not check(actual.global_position.distance_to(original_pose.origin)<.002 and actual.global_basis.z.dot(original_pose.basis.z)>.99999,"installed sensor reproduces preview origin and angle: "+channel): return false
 	if task.mode=="hold":
 		if not check(Input.is_physical_key_pressed(KEY_E),"physical held-key polling works"): return false
 		if event=="D3-02" and task_id in ["trolley","wheelchair"]:
@@ -1106,7 +1168,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for i in body.get_slide_collision_count():
 			var collision=body.get_slide_collision(i); print("CLINIC_MOVING_BLOCKER ",collision.get_collider().get_path()," normal=",collision.get_normal()," at=",collision.get_position()-c.ORIGIN)
 	var completed=check(c.public.five_day.event!=event or c.public.five_day.done.has(task_id),"input completed: "+event+"/"+task_id+" notice="+c.notice.text)
-	if completed and event=="D1-02" and task_id=="parcel": return await take_out_owned("parcel")
+	if completed and event=="D1-02" and task_id=="parcel": return await draw_pickup("parcel")
 	return completed
 func visitor(task_id: String) -> bool:
 	if c.public.five_day.done.has(task_id): return true
@@ -1651,6 +1713,7 @@ func route():
 		if not await physical("pressure"): return
 		if not await physical("question"): return
 		if not await phone("private_call"): return
+		if not check(p.inventory.equipped=="parcel" and c.five_day.carrying(c.public,p.peer_id) and c.five_day.parcel.visible,"after calling 101 the same physical box returns without reopening the bag"): return
 		if not await physical("excuse"): return
 		if not await close_door("home_door"): return
 		if not await physical("escape"): return
@@ -3867,8 +3930,13 @@ func drink_water(threshold: float=65) -> bool:
 	use_button.pressed.emit(); await step(125)
 	print("CONTINUOUS_DRINK before=",before," after=",c.model.data.nutrition["1"].hydration," stock_before=",stock," stock_after=",c.model.data.supplies.get("water",0)," notice=",c.notice.text," personal=",p.inventory.counts)
 	if not check(int(c.model.data.supplies.get("water",0))==stock-1 and c.model.data.nutrition["1"].hydration>=minf(100,before+45)-1,"normal inventory use consumes one bottle and restores hydration"): return false
-	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	return check(not game.ui_block,"closing backpack restores movement after drinking")
+	return await finish_portion("closing backpack restores movement after drinking")
+func finish_portion(label: String) -> bool:
+	# Accepted portions close the pack themselves; Escape here would open Pause.
+	for i in 180:
+		if not c.nutrition_view.effects.has(1): break
+		await step()
+	return check(not c.nutrition_view.effects.has(1) and not game.ui_block and not c.panel.visible and game.pointer.gameplay(),label)
 func preparation_meal(item: String="food") -> bool:
 	# Eat the existing stew before a long drive; preserve the two reserved
 	# loaves and water bottles instead of silently replenishing them.
@@ -3898,8 +3966,7 @@ func preparation_meal(item: String="food") -> bool:
 	use_button.pressed.emit(); await step(125)
 	var benefit=c.Nutrition.FOODS[item]
 	if not check(int(c.model.data.supplies.get(item,0))==stock-1 and n.hunger>=minf(100,float(before.hunger)+float(benefit.hunger))-1 and n.hydration>=minf(100,float(before.hydration)+float(benefit.hydration))-1,"actual existing ration consumes one portion and applies its ordinary nutritional benefit: "+item): return false
-	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	return check(not game.ui_block,"actual meal completes and backpack closes")
+	return await finish_portion("actual meal completes and backpack closes")
 func inspect_clinic_grip():
 	var clinic=c.five_day.clinic; var pivot=c.door_pivot(clinic.DOOR)
 	var target=c.targets.five_medical_wheelchair

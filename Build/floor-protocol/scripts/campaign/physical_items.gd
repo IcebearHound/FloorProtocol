@@ -6,6 +6,9 @@ const ASSETS={"evac_toolbox":"well_toolbox","clinic_crate":"insulated_box","dirt
 const PICKUPS={"D1-02/parcel":"parcel","D1-05/flashlight":"flashlight","D3-03/pack":"pizza","D4-02/food":"bread"}
 const GRANTS={"D1-02/parcel":{},"D1-05/flashlight":{},"D3-03/pack":{},"D4-02/food":{},"D1-05/paper_map":{"paper_map":1},"D2-01/receive":{"replacement_glass":1},"D2-02/ticket":{"laundry_ticket":1,"dirty_sheet":1},"D2-02/cloth":{"cloth":1},"D2-02/wedge":{"wedge":2},"D2-03/power":{"portable_power":1,"tester":1,"strap":1,"alley_module":1},"D3-02/cargo":{"clinic_crate":1},"D3-02/kit":{"medical_kit":1,"medical_card":1},"D3-05/materials":{"repair_stock":4},"D4-02/pickup":{"fixed_alarm":1},"D5-02/folder":{"blueprint":1},"D5-03/rubbing":{"plate_rubbing":1},"D5-07/record":{"medical_record":1}}
 const REQUIRED={"D2-01/entry_camera":"camera","D2-01/side_camera":"camera","D4-04/repair_shutter":"parts","D4-04/repair_inner":"parts","D1-03/board":"window_boards","D5-03/module":"well_bypass","D1-02/store":"parcel","D2-01/glass":"replacement_glass","D2-02/load":"dirty_sheet","D2-04/module":"alley_module","D2-04/wedge":"wedge","D2-03/charge":"portable_power","D3-01/place":"cloth","D3-02/trolley":"clinic_crate","D3-05/front_fit":"repair_stock","D3-05/back_fit":"repair_stock","D3-05/shutter_fit":"repair_stock","D3-05/inner_fit":"repair_stock","D3-06/dispose":"contaminated_parcel","D4-02/power":"portable_power","D4-02/alarm":"fixed_alarm","D5-04/bar":"hatch_brace","D5-06/pin":"hatch_bar","E-02/route":"blueprint","E-02/medical":"medical_record"}
+# A first press can ready the player's own part. A second press (or hold)
+# still has to pass the normal physical handoff/installation checks.
+const READY_HERE=["D1-02/store","D1-03/board","D2-01/glass","D2-02/load","D2-03/charge","D3-01/place","D3-02/trolley","D4-02/power","D4-02/alarm","D5-03/module"]
 const CONSUME=["D2-01/glass","D2-02/load","D2-04/module","D2-04/wedge","D3-01/place","D3-02/trolley","D3-05/front_fit","D3-05/back_fit","D3-05/shutter_fit","D3-05/inner_fit","D4-02/power","D4-02/alarm","E-02/medical"]
 const CARE={"medical_kit":"care_kit","dressing":"care_dressing","water":"care_water","dirty_canvas":"dirty_canvas"}
 static func grants(view: Dictionary,path: String) -> Dictionary:
@@ -201,7 +204,12 @@ static func task_guard(w,event: String,task: String,id: int) -> String:
 		if not live(p) or p.inventory.bag_open or p.monitor or p.inventory.busy(p): return "先腾出手。"
 		if int(owned(w.c.model.data,id).get(key,0))<1:
 			return "让带备用模块的人来换。" if task=="module" else "你没带门楔，直接往便利店跑！"
-	elif not held(w.c,id,key): return "从背包选中「"+load(CatalogPath).title(key)+"」，拿稳后对准交接处按 E。"
+	elif not held(w.c,id,key):
+		var title=load(CatalogPath).title(key)
+		if int(owned(w.c.model.data,id).get(key,0))<=0: return "需要"+title
+		if w.c.game.players[id].inventory.equipped==key: return "等手稳住，再试一次。"
+		if event+"/"+task in READY_HERE: return "按 E 拿出"+title
+		return "从背包拿出"+title
 	if not aimed(w.c.game.players.get(id),w.station_target(str(job.get("station",""))),4.6): return "对准实际交接处，靠近后按 E。"
 	return ""
 static func effect(w,event: String,task: String,id: int):
@@ -289,7 +297,8 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 		for task in c.model.data.five_day.holds.keys():
 			if task!="dress" and int(c.model.data.five_day.holds[task].get("actor",0))==id: c.model.data.five_day.holds.erase(task)
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
-	c.send_message(id,"已递出："+load(CatalogPath).title(key),"activity"); c.send_message(to,"收到："+load(CatalogPath).title(key)+" · 从背包选中后拿出。","activity")
+	c.send_message(id,"已递出："+load(CatalogPath).title(key),"activity")
+	c.introduce_items(to,[{"key":key,"count":1}])
 	return true
 static func give_target(c,p) -> int:
 	var item=p.inventory.equipped
@@ -336,6 +345,8 @@ static func input(c,event: InputEvent) -> bool:
 			if item in reserve.GOODS: c.request("physical_reserve","put:"+item,aimed_key); return true
 	if task.is_empty(): return false
 	var path=str(c.public.five_day.event)+"/"+str(task.id)
+	if path in READY_HERE and p.inventory.equipped!=REQUIRED[path] and int(owned(c.public,p.peer_id).get(REQUIRED[path],0))>0:
+		c.campaign_inventory.equip(REQUIRED[path]); return true
 	if path=="D3-02/trolley" and not c.public.five_day.world.get("clinic",{}).get("crate_loaded",false): c.request("physical_clinic_load","",str(task.station)); return true
 	if not GRANTS.has(path) and not REQUIRED.has(path): return false
 	if path=="D5-07/record" and w.medical_care.wants_card(): return false

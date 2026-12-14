@@ -138,7 +138,7 @@ func item_icon(key: String) -> Texture2D:
 	return icon_cache[cache_key]
 func use(key: String):
 	if not c.active and not has_inventory_use(key): return
-	if key=="phone": c.handbook.phone.open("home"); return
+	if key=="phone": c.handbook.phone.select_phone(); return
 	if key=="blueprint" and c.active:
 		var reader=c.game.local_player
 		if not c.failure and not c.paused and is_instance_valid(reader) and not reader.downed and not reader.captured and not reader.hidden and not reader.traversing and reader.inventory.amount(key,reader)>0:
@@ -156,7 +156,7 @@ func use(key: String):
 func equip(key: String):
 	var p=c.game.local_player
 	if not is_instance_valid(p) or (key!="none" and p.inventory.amount(key,p)<=0): return
-	if key=="phone": c.handbook.phone.open("home"); return
+	if key=="phone": c.handbook.phone.select_phone(); return
 	c.handbook.phone.stow_for_item(key)
 	if c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="inventory": c.close_panel()
 	if c.active: c.request("equip_item",key)
@@ -313,7 +313,7 @@ func tick():
 	if not inventory_ready(): slots.hide(); return
 	if contents()!=cached_contents or context!=("layout" if c.active else "facility"): reconcile()
 	elif phone_task_reminder()!=cached_phone_task: refresh_slots()
-	slots.visible=not c.panel.visible and c.actions.talking.is_empty()
+	slots.visible=c.camera_install.key.is_empty() and not c.panel.visible and c.actions.talking.is_empty()
 	if quiet_layout!=c.enabled:
 		quiet_layout=c.enabled
 		if quiet_layout:

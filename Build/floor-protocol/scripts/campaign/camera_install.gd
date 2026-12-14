@@ -3,38 +3,61 @@ var c
 var key=""
 var angle=0.0
 var preview: Camera3D
-var hint: Label
+var hint: Control
+var fitting: Node3D
 func calibrated_entry() -> bool: return c.five_day.enabled() and (key=="camera_entry" or key.trim_prefix("camera_") in c.five_day.preparation.surveillance.SITES)
+func offer() -> String:
+	var p=c.game.local_player
+	if not is_instance_valid(p) or not p.inventory.available("camera",p): return "需要备用摄像头"
+	return "[ E ] 拿出摄像头" if p.inventory.equipped!="camera" else "[ E ] 取景"
+
 func begin(station: String):
 	if not c.targets.has(station) or c.game.local_player.downed: return
-	if not preload("res://scripts/campaign/physical_items.gd").held(c,c.game.local_player.peer_id,"camera"):
-		c.message("先从背包选中摄像头，拿出后对准安装处按 E。"); return
-	if int(c.public.supplies.get("camera",0))<1: c.message("没有备用摄像头，请先在团队购物车订购。"); return
+	var p=c.game.local_player
+	# Local preview uses the replicated bag, not a guest's empty host ledger.
+	# perform() still checks the actual owner, aim, station and final stock.
+	if not p.inventory.available("camera",p):
+		c.message("需要备用摄像头"); return
+	if p.inventory.equipped!="camera":
+		c.campaign_inventory.equip("camera"); return
+	if p.inventory.busy(p) or p.monitor or p.inventory.bag_open: return
 	key=station; angle=0; c.game.ui_block=true; c.game.pointer.suspend()
 	preview=Camera3D.new(); preview.fov=78; preview.near=.03; preview.environment=c.environment; c.add_child(preview); preview.current=true
 	if c.five_day.enabled() and key=="camera_yard": preview.fov=95
-	hint=Label.new(); hint.position=Vector2(400,690); hint.size=Vector2(640,90); hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; hint.add_theme_font_size_override("font_size",23); c.ui.add_child(hint)
+	hint=preload("res://scripts/campaign/mount_finder.gd").new()
+	c.ui.add_child(hint)
 	refresh()
 func refresh():
 	var view=c.Layout.camera_views(c).get(key.trim_prefix("camera_"),[])
 	if view.is_empty(): cancel(); return
-	preview.global_position=view[0]; preview.look_at(view[0]+(view[1]-view[0]).rotated(Vector3.UP,deg_to_rad(angle)))
-	hint.text="安装角度 %s°\nQ / E 旋转 · Enter 确认安装 · Esc 取消"%roundi(angle)
-	if calibrated_entry(): hint.text="门前广角位 · 已校准共同来路与门廊\nEnter 确认安装 · Esc 取消"
-	if calibrated_entry() and key!="camera_entry": hint.text="已校准门前与通道 · 检查实际画面\nEnter 安装 · Esc 取消"
+	var target=c.targets[key]
+	var normal=target.get_meta("surface_normal",Vector3.DOWN)
+	var subject=view[0]+(view[1]-view[0]).rotated(Vector3.UP,deg_to_rad(angle))
+	if not is_instance_valid(fitting):
+		fitting=c.CameraMount.build(c.map,c.map.to_local(target.global_position),subject,normal)
+		fitting.hide()
+	else: c.CameraMount.aim(fitting,subject,normal)
+	c.CameraMount.align_lens(preview,fitting,subject)
+	hint.present(c.Layout.camera_label(key.trim_prefix("camera_")),calibrated_entry(),-angle,preview.fov)
 func input(event: InputEvent) -> bool:
 	if key.is_empty(): return false
 	if not c.active or c.failure or c.game.local_player.downed: cancel(); return true
+	var code=0
 	if event is InputEventKey and event.pressed:
-		var code=event.physical_keycode if event.physical_keycode else event.keycode
-		if code in [KEY_Q,KEY_E] and not calibrated_entry(): angle=wrapf(angle+(-5 if code==KEY_Q else 5),-180,180); refresh()
-		elif code==KEY_ENTER and not event.echo:
-			var station=key; var yaw=str(angle); cancel(); c.request("install_angle",yaw,station)
-		elif code==KEY_ESCAPE: cancel()
+		code=event.physical_keycode if event.physical_keycode else event.keycode
+		if event.echo and code not in [KEY_Q,KEY_E]: return true
+	elif event is InputEventMouse: code=hint.pointer(event)
+	if code in [KEY_Q,KEY_E] and not calibrated_entry():
+		angle=wrapf(angle+(5 if code==KEY_Q else -5),-180,180); refresh()
+	elif code in [KEY_ENTER,KEY_KP_ENTER]:
+		var station=key; var yaw=str(angle); cancel(); c.request("install_angle",yaw,station)
+	elif code==KEY_ESCAPE: cancel()
 	return true
 func cancel():
 	if key.is_empty(): return
 	key=""
+	if is_instance_valid(fitting): fitting.queue_free()
+	fitting=null
 	if is_instance_valid(preview): preview.queue_free()
 	if is_instance_valid(hint): hint.queue_free()
 	preview=null; hint=null

@@ -398,7 +398,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 					"cabinet": return "从弱电柜里取出电线钳" if opened else "打开弱电柜，取出电线钳"
 					"held":
 						if peer>0 and int(tool.get("holder",0))!=peer: return "同伴拿着电线钳，等他递给周师傅"
-						return "拿出电线钳，对准周师傅按 E"
+						return "把电线钳递给周师傅"
 					"repairing": return "周师傅正在换接头，保持柜门敞开" if opened else "打开弱电柜，让周师傅继续维修"
 	return action_words(data,task)
 

@@ -155,7 +155,8 @@ func input(event: InputEvent) -> bool:
 func hint(key: String) -> String:
 	if w==null: return ""
 	if key==KEY: return "[ E ] 拿起应急板"
-	if key=="five_side_window" and carrying(w.c.public,w.c.game.multiplayer.get_unique_id()): return "[ 按住 E ] 固定应急板"
+	if key=="five_side_window" and carrying(w.c.public,w.c.game.multiplayer.get_unique_id()):
+		return "[ 按住 E ] 固定应急板" if w.c.game.local_player.inventory.equipped=="window_boards" else "[ E ] 拿出应急板"
 	return ""
 
 func land(s: Dictionary,p=null):

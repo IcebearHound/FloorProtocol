@@ -58,6 +58,7 @@ var shown={}
 var boot=-1
 var recent={}
 var until=0
+var grip: Control
 var pickup: PanelContainer
 var pickup_stack: VBoxContainer
 var selected_key=""
@@ -73,7 +74,9 @@ func visible_caption_id() -> int:
 func tick():
 	if boot!=c.boot_generation:
 		boot=c.boot_generation; shown.clear(); recent.clear(); until=0
+		if is_instance_valid(grip): grip.clear()
 		if is_instance_valid(pickup): pickup.hide()
+	if is_instance_valid(grip): grip.refresh(c,Time.get_ticks_msec())
 	if not c.active and not c.phone_facility.active():
 		pending.clear(); current={}; recent.clear(); until=0
 		if is_instance_valid(pickup): pickup.hide()
@@ -106,6 +109,18 @@ func tick():
 		if rows.is_empty():
 			for _i in count: pending.pop_front()
 			return
+	# A single playable prop goes straight into custody. No panel, mouse
+	# capture or default equip. Mixed deliveries retain their selection tray.
+	if rows.size()==1 and not facility and rows[0].key in IMMEDIATE and not rows[0].get("stowed",false) and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped!=rows[0].key:
+		for _i in count: pending.pop_front()
+		if not is_instance_valid(grip):
+			grip=preload("res://scripts/campaign/pickup_grip.gd").new()
+			c.panel.get_parent().add_child(grip)
+		grip.offer(rows[0],item_title(rows[0]),Catalog.ui_icon(rows[0].key),now)
+		grip.refresh(c,now)
+		if is_instance_valid(pickup): pickup.hide()
+		shown[rows[0].key]=true
+		return
 	var featured=first_primary(rows)
 	var modal=str(first.get("key",""))=="journal" or not featured.is_empty()
 	if modal:
@@ -151,6 +166,7 @@ func can_take(key: String) -> bool:
 	return is_instance_valid(p) and not p.downed and not p.hidden and not p.captured and p.inventory.amount(key,p)>0
 
 func unobstructed() -> bool:
+	if is_instance_valid(grip) and grip.visible: return false
 	var p=c.game.local_player
 	if c.panel.visible or c.game.ui_block or c.failure or c.paused or not c.actions.talking.is_empty() or not is_instance_valid(p) or p.downed or p.captured or p.hidden: return false
 	var box=c.actions.textbox
