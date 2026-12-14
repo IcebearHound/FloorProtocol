@@ -21,7 +21,7 @@ var page="wire"
 var pulse=0.0
 var deck
 var update_button: Button
-var subtitle: Label
+var signal_strip
 
 func state() -> Dictionary: return c.model.data.five_day.world.get("refuge_radio",{})
 func setup(world):
@@ -31,15 +31,12 @@ func setup(world):
 	var at=Vector3(shelf.end.x-.07,shelf.end.y+.105,shelf.get_center().z)-c.ORIGIN
 	w.anchor("five_wired_speaker","卫生间有线扩音端",at,w.approach("pipe")-c.ORIGIN)
 	c.targets.five_wired_speaker.get_child(0).shape.size=Vector3(.14,.22,.15)
-	speaker=w.Assets.instantiate("wired_speaker"); w.root.add_child(speaker)
-	var bounds=preload("res://scripts/asset_library.gd").new().bounds(speaker)
-	speaker.scale=Vector3.ONE*(.20/maxf(.01,bounds.size.y)); speaker.position=at-bounds.get_center()*speaker.scale
+	speaker=preload("res://scripts/campaign/line_cabinet.gd").new()
+	w.root.add_child(speaker); speaker.build(true)
+	speaker.position=at; speaker.scale=Vector3.ONE*(.20/2.22); speaker.rotation.y=PI*.5
 	var layer=CanvasLayer.new(); layer.layer=6; w.root.add_child(layer)
-	subtitle=Label.new(); layer.add_child(subtitle); subtitle.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	subtitle.offset_left=170; subtitle.offset_right=-170; subtitle.offset_top=85; subtitle.offset_bottom=195
-	subtitle.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; subtitle.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_override("font",load("res://assets/fonts/NotoSansCJKsc-Regular.otf")); subtitle.add_theme_font_size_override("font_size",20)
-	subtitle.add_theme_color_override("font_shadow_color",Color.BLACK); subtitle.add_theme_constant_override("shadow_outline_size",5); subtitle.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	signal_strip=preload("res://scripts/campaign/refuge_signal.gd").new()
+	signal_strip.install(layer)
 
 func initialize():
 	var f=c.model.data.five_day
@@ -219,20 +216,29 @@ static func subtitle_sentence(kind: String,seconds: float,codes: Dictionary) -> 
 	if pieces.is_empty(): return ""
 	return pieces[mini(pieces.size()-1,int(clampf(seconds/(40. if kind=="dawn" else LENGTH.wire),0,1)*pieces.size()))]+"。"
 
-func layout_subtitle():
-	if not is_instance_valid(subtitle): return
-	var view=subtitle.get_viewport_rect().size
-	var margin=minf(170,maxf(24,view.x*.08))
-	subtitle.offset_left=margin; subtitle.offset_right=-margin
-	# Recalculate the content height after text/font/width changes. The original
-	# fixed 110-pixel box can otherwise overlap or clip a larger wrapped caption.
-	subtitle.offset_bottom=subtitle.offset_top+maxf(110,subtitle.get_minimum_size().y)
+func room_signal(f: Dictionary,s: Dictionary):
+	var id=c.game.multiplayer.get_unique_id()
+	var programme=float(f.elapsed)-float(s.started)
+	if not f.correction_published and programme<length("wire") and nearby(id,"five_wired_speaker"):
+		signal_strip.listen("wire",f.codes,subtitle_sentence("wire",programme,f.codes),programme/length("wire"))
+	elif powered(c.public) and nearby(id,"pipe"):
+		if f.correction_published:
+			var t=Film.correction_offset(f)
+			if t<length("correction"):
+				signal_strip.listen("correction",f.codes,subtitle_sentence("correction",t,f.codes),t/length("correction"))
+			else:
+				signal_strip.listen("record",f.codes,"更正通告已播完，可在收音机上复听。",1.)
+		elif not f.done.has("radio"):
+			signal_strip.listen("radio",f.codes,"撤离尚未启动，请保持联络，继续待命。",0.)
+		else: signal_strip.hide()
+	else: signal_strip.hide()
 
 func visuals():
 	var f=c.public.five_day; var s=f.world.get("refuge_radio",{}); var active=f.event=="D5-05" and not s.is_empty()
 	if not active and c.modal_key=="five_refuge_radio": c.close_panel()
+	speaker.indicator.emission_energy_multiplier=2. if active and not f.done.has("wire") else .06
 	speaker.visible=c.public.day>=5; c.targets.five_wired_speaker.collision_layer=4 if active else 0
-	subtitle.visible=false
+	if not active or c.panel.visible or c.paused or c.failure: signal_strip.hide()
 	if not active: return
 	if c.modal_key=="five_refuge_radio" and c.panel.visible and not c.paused and not c.failure:
 		if is_instance_valid(band): band.update_view()
@@ -243,23 +249,9 @@ func visuals():
 		if is_instance_valid(deck): deck.refresh(c.public)
 	else:
 		if pulse>0: c.request("five_refuge_radio","stop",""); pulse=0
-		var local_id=c.game.multiplayer.get_unique_id(); var programme=float(f.elapsed)-float(s.started)
-		var text=""
-		if not f.correction_published and programme<length("wire") and nearby(local_id,"five_wired_speaker"):
-			var sentence=subtitle_sentence("wire",programme,f.codes)
-			if not sentence.is_empty(): text="有线扩音端："+sentence
-		elif f.correction_published and powered(c.public) and nearby(local_id,"pipe"):
-			var correction_at=Film.correction_offset(f)
-			if correction_at<length("correction"):
-				var sentence=subtitle_sentence("correction",correction_at,f.codes)
-				if not sentence.is_empty(): text="正式频道 "+str(f.codes.frequency)+" · "+Film.correction_time(f.codes)+" · "+str(f.codes.update)+"\n"+sentence
-			else: text="电池收音机 · 通告 "+str(f.codes.update)+"已播完，记录仍可复听。"
-		elif powered(c.public) and nearby(local_id,"pipe"):
-			text="电池收音机 · 正式频道 "+str(f.codes.frequency)+"：撤离尚未启动，请保持联络，继续待命。"
-		if not c.panel.visible and not c.paused and not c.failure:
-			subtitle.text=text; subtitle.visible=not text.is_empty(); layout_subtitle()
+		if not c.panel.visible and not c.paused and not c.failure: room_signal(f,s)
 
-func restore(): sessions={}; band=null; speaker=null; subtitle=null; deck=null; update_button=null; pulse=0
+func restore(): sessions={}; band=null; speaker=null; signal_strip=null; deck=null; update_button=null; pulse=0
 
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("announced") is bool or not s.get("receipts") is Dictionary or s.receipts.size()>128: return false

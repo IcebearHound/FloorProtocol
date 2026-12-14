@@ -67,7 +67,30 @@ func run():
 			check(tap(KEY_C) and r.deck.script_text.visible and not r.deck.subtitle.visible,"key reveals text only on request")
 			await snap(kind+"-text")
 			check(r.deck.script_text.get_rect().end.y<750,"transcript clears the command row: "+kind)
-			check(tap(KEY_C) and r.deck.subtitle.visible,"key returns to listening")
+			check(tap(KEY_C) and (r.deck.comparison.visible if kind=="archive" else r.deck.subtitle.visible),"key returns to the active receiver: "+kind)
+		if kind=="archive":
+			var board=r.deck.comparison
+			check(board.stored and board.ready_wire and not r.deck.subtitle.visible and not r.deck.stamp.visible,"archive uses live source pairs without a second caption or clock")
+			f.done.erase("wire"); r.deck.refresh(c.public)
+			check(board.tracks[1].disabled and tap(KEY_2) and not board.player.playing,"wire comparison cannot reveal an unheard notice")
+			f.done.wire=true; r.deck.refresh(c.public)
+			for i in 3:
+				if i>0: check(tap(KEY_RIGHT) and board.topic==i,"move to the next comparison")
+				for channel in 2:
+					check(tap(KEY_1 if channel==0 else KEY_2) and board.selected==channel and board.player.playing,"hear an actual excerpt, not an estimated progress timer")
+					await create_timer(.24).timeout
+					var sample=board.player.get_playback_position()
+					check(sample>=float(board.cue[0])-.08 and sample<float(board.cue[1]) and board.elapsed>0. and board.quote.text==board.cue[2],"caption and original playback stay within the chosen source segment")
+					check(board.quote.get_visible_line_count()==board.quote.get_line_count() and board.quote.get_rect().end.y<478,"quoted speech clears the archive gauge")
+					await snap("compare-%d-%d"%[i,channel])
+					if channel==1 and i==1:
+						await create_timer(3.2).timeout
+						check(board.selected<0 and not board.player.playing and board.quote.text==board.cue[2],"the wire sample stops at the cue end and leaves the chosen quote available")
+			check(tap(KEY_C) and not board.visible and not board.player.playing,"opening text stops the sample")
+			check(tap(KEY_C) and board.topic==2 and board.visible,"requested topic survives reading")
+			check(tap(KEY_LEFT) and tap(KEY_1) and tap(KEY_R) and not board.visible and not board.player.playing,"original film and excerpts never overlap")
+			await create_timer(.24).timeout
+			check(tap(KEY_R) and board.visible and board.topic==1 and not is_instance_valid(r.deck.film),"closing the film restores the same comparison")
 		if kind=="wire":
 			check(not r.deck.current_caption.contains("免检") and r.deck.current_caption.contains("二号站台"),"future sentence not shown before its cue")
 			check(tap(KEY_R) and is_instance_valid(r.deck.film),"R activates original clip")

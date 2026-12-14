@@ -52,7 +52,9 @@ static func play(q) -> bool:
 	if not await q.opening_click(band.watch_button,"listen through the next time signal"): return false
 	if not q.check(band.watching and radio.sessions[1].watch,"real watch button enters the voluntary time lapse"): return false
 	await q.step(35)
-	q.key(KEY_ESCAPE); q.key(KEY_ESCAPE,false); await q.step(6)
+	q.key(KEY_ESCAPE); q.key(KEY_ESCAPE,false)
+	if not q.check(not radio.sessions.has(1) and not c.panel.visible,"Esc cancels host watch before another physics step"): return false
+	await q.step(6)
 	var paused_at=f.elapsed; var sim_at=c.model.data.total_time
 	await q.step(60)
 	if not q.check(absf(f.elapsed-paused_at-(c.model.data.total_time-sim_at))<.06 and not f.correction_published and not f.branches.has("broadcast_choice"),"Esc ends time lapse immediately, ordinary clock and exit choice remain"): return false

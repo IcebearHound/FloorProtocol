@@ -453,7 +453,10 @@ func _interaction_hint(key: String) -> String:
 			if Rules.available(c.public,Rules.find_task(c.public,"back")) and c.game.players.values().all(func(player):return c.Layout.in_bathroom(c,player.global_position)) and float(f.world.underground.gates.metro)<.01:
 				return "[ E ] 关好活地板 · 要下去请对准梯口"
 			return "[ E ] 沿梯道下行 · W / S 攀爬"
-		if key=="five_wired_speaker": return "[ E / F ] 查阅有线端记录  [ Q ] 复查白天通告"
+		if key=="five_wired_speaker":
+			var f=c.public.five_day
+			var paired=f.done.has("wire") and refuge_radio.Film.Media.matches(f.codes)
+			return "[ E / F ] 听有线广播  [ Q ] "+("对照录音" if paired else "白天通告")
 		if key=="pipe":
 			var f=c.public.five_day
 			if f.correction_published: return "[ E / F ] 收听更正通告"

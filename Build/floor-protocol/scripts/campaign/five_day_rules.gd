@@ -467,7 +467,7 @@ static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 				if f.get("world",{}).get("false_platform",{}).get("group",false): return "栅栏落下了"
 				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "没有列车。沿原路返回\n最后一人关好地铁分隔闸"
 				return "沿梯道回到卫生间\n全员到齐后关好活地板"
-			"archive": return "对准扩音端按 Q 复查白天通告\n也可以打开活地板"
+			"archive": return "在扩音器旁核对白天通告\n也可以打开活地板"
 			"radio": return "守在收音机旁，等正式通告" if f.branches.has("broadcast_choice") else "核对收音机的正式频道\n也可以打开活地板"
 			"wait": return DECISIONS.broadcast_choice
 			"correction": return "到收音机旁核对新通告"

@@ -35,6 +35,7 @@ var dimmed=false
 var timer=0.
 var current_caption=""
 var dispatch_note: Label
+var comparison
 
 func label_at(at: Vector2,width: float,px: int,tone: Color,face: Font=Registry.BODY) -> Label:
 	var l=Label.new(); l.position=at; l.size=Vector2(width,px+12)
@@ -88,6 +89,11 @@ func build(owner):
 		dispatch_note=label_at(Vector2(698,636),662,21,accent)
 		dispatch_note.add_theme_constant_override("line_spacing",5)
 		dispatch_note.text="第%s批    /    维护段 %s    /    %s · %s 车厢\n黄线后核验    ·    %s"%[record.batch,record.section,record.destination,record.carriage,record.answer]
+	if page=="archive" and approval:
+		comparison=preload("res://scripts/campaign/refuge_comparison.gd").new()
+		add_child(comparison); comparison.build(self)
+		timestamp.text="A-02     /     TV    +    LINE"
+		show_comparison()
 	if page=="radio":
 		radio.band=radio.Band.new(); radio.band.build(owner,self)
 		radio.band.position=Vector2(692,439); radio.band.size=Vector2(640,257)
@@ -116,6 +122,15 @@ func row_radio_position():
 	source.position.y=134; headline.position.y=168; stamp.position.y=261
 	subtitle.position.y=324; subtitle.add_theme_font_size_override("font_size",24)
 
+func show_comparison():
+	if not is_instance_valid(comparison): return
+	comparison.visible=not script_text.visible and not is_instance_valid(film)
+	subtitle.visible=not script_text.visible and not comparison.visible
+	stamp.visible=subtitle.visible
+	source.position.y=102 if script_text.visible or comparison.visible else 201
+	headline.position.y=138 if script_text.visible or comparison.visible else 244
+	headline.text="录音对照" if comparison.visible else "白天的通告"
+
 func toggle_text():
 	script_text.visible=not script_text.visible
 	subtitle.visible=not script_text.visible
@@ -123,6 +138,7 @@ func toggle_text():
 	if page=="archive":
 		source.position.y=103 if script_text.visible else 201
 		headline.position.y=146 if script_text.visible else 244
+		show_comparison()
 	shortcuts[KEY_C].rename_verb("收起原文" if script_text.visible else "查看原文")
 	if page=="dawn": refresh(radio.c.public)
 	queue_redraw()
@@ -146,13 +162,13 @@ func toggle_film():
 	film.position=Vector2(50,171); film.size=Vector2(604,453)
 	film.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(film); film.finished.connect(stop_film)
-	prop.hide(); dim_room(true); film.play()
+	prop.hide(); show_comparison(); dim_room(true); film.play()
 	shortcuts[KEY_R].rename_verb("停止回放")
 
 func stop_film():
 	if not is_instance_valid(film): return
 	film.stop(); film.queue_free(); film=null
-	prop.show(); dim_room(false)
+	prop.show(); dim_room(false); show_comparison()
 	shortcuts[KEY_R].rename_verb("重播原片")
 
 func stop_recording():
@@ -164,6 +180,7 @@ func on_hide():
 	if not is_visible_in_tree(): shutdown()
 
 func shutdown():
+	if is_instance_valid(comparison): comparison.stop()
 	stop_recording()
 	if is_instance_valid(film): film.stop()
 	if is_instance_valid(prop): prop.studio.render_target_update_mode=SubViewport.UPDATE_DISABLED
@@ -175,6 +192,7 @@ func key_input(event: InputEvent) -> bool:
 	if shortcuts.has(code) and shortcuts[code].visible and not shortcuts[code].disabled:
 		if not event.echo: shortcuts[code].pressed.emit()
 		return true
+	if is_instance_valid(comparison) and comparison.handle(code,event.echo): return true
 	if is_instance_valid(radio.band): return radio.band.key_input(event)
 	return false
 
@@ -198,6 +216,9 @@ func refresh(view: Dictionary):
 		radio.update_button.visible=latest; radio.update_button.disabled=not latest
 	var token=radio.c.member_tokens.get(radio.c.game.multiplayer.get_unique_id(),"")
 	checked=float(s.get("receipts",{}).get(token,{}).get(page,0.))
+	if is_instance_valid(comparison):
+		comparison.sync(f,checked>=duration-.05)
+		if comparison.visible: return
 	var t=float(view.total_time)-timer
 	if page=="wire": t=float(f.elapsed)-float(s.get("started",f.elapsed))
 	if page=="correction": t=Film.correction_offset(f)
@@ -266,12 +287,13 @@ func _process(dt: float):
 	if is_instance_valid(replay_audio): replay_audio.stream_paused=radio.c.paused or radio.c.failure
 
 func level() -> float:
+	if is_instance_valid(comparison) and comparison.visible: return comparison.level()
 	if not playing or not BARS.has(clip): return .06
 	return BARS[clip][clampi(floori(112.*progress),0,111)]*.01
 
 func _draw():
 	draw_line(Vector2(68,751),Vector2(1372,751),Color("ffffff30"),1)
-	if script_text.visible: return
+	if script_text.visible or (is_instance_valid(comparison) and comparison.visible): return
 	var y=stamp.position.y+15
 	draw_circle(Vector2(705,y),5,accent)
 	if page=="radio":

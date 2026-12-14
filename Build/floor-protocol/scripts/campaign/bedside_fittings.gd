@@ -22,6 +22,9 @@ var knock: AudioStreamPlayer3D
 var last=""
 var alarm_at=-100.
 var afterbeat=false
+var rack: Node3D
+var line_lamp: OmniLight3D
+var radio_lamp: OmniLight3D
 var radio_mark: Node3D
 var receiver: Node3D
 var speaker: Node3D
@@ -48,7 +51,10 @@ func build(care):
 	original_mark=radio_mark.position
 	original_speaker=speaker.position
 	original_pipe=receiver.position
-	var rack=mount(self,surface+Vector3(-.196,.394,0))
+	rack=mount(care.w.root,surface+Vector3(-.196,.394,0))
+	rack.hide()
+	line_lamp=light(rack,Vector3(.29,.21,-.20),Color("ffb77b"),.20,1.2)
+	radio_lamp=light(rack,Vector3(.31,.21,.10),Color("9bdece"),.15,1.25)
 	plate(rack,Vector3.ZERO,Vector3(.235,.028,.632),CAST)
 	for side in [-1,1]:
 		plate(rack,Vector3(-.097,-.06,.265*side),Vector3(.02,.142,.027),TRIM)
@@ -115,16 +121,30 @@ func build(care):
 
 func sync(care,f: Dictionary,s: Dictionary):
 	var morning=f.event=="E-01"
-	if not morning and (f.event!="D5-07" or not s.has("supplies")):
+	var nursing=f.event=="D5-07" and s.has("supplies")
+	var listening=f.event=="D5-05"
+	# Mount both receivers before the first wire call. Keep the same
+	# shelf through the struggle and dawn, with both hitboxes on the props.
+	if listening or f.event=="D5-06" or nursing or morning:
+		if not rack.visible:
+			radio_mark.global_position=care.c.ORIGIN+radio_slot
+			receiver.global_position=care.c.ORIGIN+radio_slot+Vector3.UP*.1
+			speaker.position=speaker_slot
+			care.c.targets.five_wired_speaker.position=speaker_slot
+			rack.show()
+		line_lamp.visible=listening
+		radio_lamp.visible=listening and care.w.refuge_radio.powered(care.c.public)
+		if listening:
+			line_lamp.light_energy=.06 if f.done.has("wire") else .21
+			radio_lamp.light_energy=.20 if f.done.has("wire") else .035
+	elif rack.visible:
+		restore()
+		care.c.targets.five_wired_speaker.position=original_speaker
+	if not morning and not nursing:
 		if visible:
-			restore()
 			hide(); last=""; afterbeat=false; alarm_at=-100.
 		return
-	if not visible:
-		radio_mark.global_position=care.c.ORIGIN+radio_slot
-		receiver.global_position=care.c.ORIGIN+radio_slot+Vector3.UP*.1
-		speaker.position=speaker_slot
-		show()
+	if not visible: show()
 	if morning:
 		canvas.hide(); lid.hide(); pin.hide(); packing.hide()
 		red.light_energy=.015; stock.light_energy=.082; table.light_energy=.13
@@ -163,6 +183,7 @@ func sync(care,f: Dictionary,s: Dictionary):
 	last=stamp
 
 func restore():
+	if is_instance_valid(rack): rack.hide()
 	if is_instance_valid(radio_mark): radio_mark.position=original_mark
 	if is_instance_valid(receiver): receiver.position=original_pipe
 	if is_instance_valid(speaker): speaker.position=original_speaker

@@ -904,6 +904,10 @@ func close_panel(teardown: bool=false):
 	if modal_key=="five_evac_record": five_day.evacuation.observation.close()
 	camera_install.c=self; camera_install.cancel()
 	if actions.mandatory() and active and not failure: return
+	if not teardown and modal_key=="five_refuge_radio" and five_day.enabled() and public.five_day.event=="D5-05":
+		# End voluntary time lapse on input, not on the next rendered frame.
+		five_day.refuge_radio.pulse=0.
+		request("five_refuge_radio","stop","")
 	if modal_key=="five_broadcast_record":
 		# Hiding the panel alone leaves a playing decoder and a muted room.
 		clear_panel()
