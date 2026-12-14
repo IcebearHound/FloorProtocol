@@ -14,6 +14,9 @@ void fragment() {
 	float hiss=noise(vec2(row,tick));
 	glass.x+=fault*(hiss-.5)*.099;
 	vec3 tap=texture(camera_feed,glass).rgb;
+	// Simulate the phosphor and grain in display space. A constant noise
+	// floor added to linear shadows used to wash out the entire corridor.
+	if (!OUTPUT_IS_SRGB) tap=pow(max(tap,vec3(0.)),vec3(1./2.2));
 	float grey=dot(tap,vec3(.27,.63,.10));
 	float scan=.81+.19*sin(glass.y*980.);
 	float edge=1.-smoothstep(.12,.52,dot(q,q));
@@ -22,5 +25,6 @@ void fragment() {
 	vec3 out_c=phosphor*scan*edge+(grain-.45)*.034+fault*pow(hiss,5.)*.36;
 	if (any(lessThan(glass,vec2(0.)))||any(greaterThan(glass,vec2(1.)))) out_c=vec3(.012);
 	vec3 lens=vec3(.009,.016,.015)+vec3(.031,.035,.034)*(1.-smoothstep(.07,.16,abs(q.y+.32*q.x+.44)));
-	ALBEDO=mix(lens,out_c,signal_level);
+	vec3 display=mix(lens,out_c,signal_level);
+	ALBEDO=OUTPUT_IS_SRGB ? display : pow(max(display,vec3(0.)),vec3(2.2));
 }
