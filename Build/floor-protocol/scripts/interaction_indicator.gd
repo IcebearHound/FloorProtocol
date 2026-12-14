@@ -136,6 +136,12 @@ func layout_card(data: Dictionary):
 	escape_cue.visible=escape; wrap_cue.visible=wrap; crossing_cue.visible=crossing
 	inset.visible=not (escape or wrap or crossing)
 	shell.shadow_size=0 if escape or wrap or crossing else 6
+	if crossing and data.crossing.get("solo",false):
+		if card_layout!="rail":
+			card_layout="rail"; shell.bg_color=Color.TRANSPARENT
+			set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+			offset_left=36; offset_right=350; offset_top=32; offset_bottom=123
+		return
 	if assist or wrap or crossing:
 		var side="crossing" if crossing else "wrap" if wrap else "assist"
 		if card_layout!=side:
@@ -186,7 +192,7 @@ func layout_card(data: Dictionary):
 			offset_top=-90 if beside_care else -393; offset_bottom=10 if beside_care else -293
 func render(data: Dictionary):
 	layout_card(data)
-	if card_layout=="crossing":
+	if card_layout in ["crossing","rail"]:
 		crossing_cue.sync(data); skill_circle.reset(); show()
 		return
 	if card_layout=="wrap":

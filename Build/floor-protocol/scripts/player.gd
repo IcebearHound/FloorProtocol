@@ -128,6 +128,7 @@ const JUMP_SPEED=6.7
 const GRAVITY=18.0
 var grounded=true
 var shoulder_turn=false
+var rail_heading=INF
 var jump_buffer=0.0
 var ground_grace=0.0
 var equipment: SkeletonModifier3D
@@ -202,6 +203,17 @@ func _process(delta):
 	if not downed and down_blend==0: fall_set=false; fall_angle=0.
 	var route=game.campaign.five_day.evacuation.route if is_instance_valid(game.campaign) and game.campaign.active else null
 	var partner=route.pair.partner(self) if route else null
+	var on_rail=route!=null and route.solo_rail(self) and not downed
+	if on_rail or is_finite(rail_heading):
+		# Turn the chest into the grip, not the camera. The capsule and
+		# mouse retain their normal look heading even on a full look back.
+		if not is_finite(rail_heading): rail_heading=rotation.y+PI
+		var goal=-PI*.5 if on_rail else rotation.y+PI
+		rail_heading=rotate_toward(rail_heading,goal,delta*9.)
+		if downed or partner or (not on_rail and absf(angle_difference(rail_heading,goal))<.001):
+			rail_heading=INF
+			if not downed: avatar_rotation.y=PI
+		else: avatar_rotation.y=rail_heading-rotation.y
 	if partner or shoulder_turn:
 		avatar_rotation.y=route.pair.heading(self,partner)-rotation.y if partner else PI
 		shoulder_turn=partner!=null
@@ -568,7 +580,7 @@ func _physics_process(delta):
 	if is_instance_valid(game.campaign) and game.campaign.active and not game.campaign.access.riders.is_empty():
 		horizontal_velocity=game.campaign.access.guard_lip(self,horizontal_velocity,delta)
 	velocity.x=horizontal_velocity.x; velocity.z=horizontal_velocity.y
-	var skill_block=partner!=null or (is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked())
+	var skill_block=guided or partner!=null or (is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked())
 	if trace: trace.mark("player/input_velocity")
 	step_vertical(delta,can_move and not monitor and not inventory.bag_open and not inventory.busy(self) and not skill_block,can_move and not skill_block and Input.is_action_just_pressed("jump"))
 	if trace: trace.mark("player/vertical")

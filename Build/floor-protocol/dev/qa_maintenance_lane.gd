@@ -29,7 +29,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await step(52)
 		var token=c.member_tokens[p.peer_id]
 		if not check(ev.state().observations[token].steps>.3 and not c.public.five_day.done.has("steps"),"looking at the locked grille begins the encounter"): return false
+		check(lane.relays[0].emission_energy_multiplier>1. and lane.relays[2].emission_energy_multiplier<.1 and c.prompt.text.is_empty(),"first real footstep lights one socket without a prompt over the figure")
 		p.pitch=-1.4; await step(12)
+		check(lane.relays.all(func(bulb): return bulb.emission_energy_multiplier<.1),"turning away drops every gate contact")
 		if not check(ev.state().observations[token].steps==0.,"looking away interrupts the observation"): return false
 		await aim(c.targets.five_evac_steps); await step(22)
 		Input.action_press("forward"); await step(9); Input.action_release("forward")
@@ -54,6 +56,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	var ok=await super.physical(task_id,move_to_station)
 	if ok and task_id=="steps":
 		p.yaw=0.; p.pitch=-.45; await step(18)
+		check(not ev.route.phantom.visible and lane.relays.all(func(bulb): return bulb.emission==lane.GREEN),"the last knock clears the grille")
 		key(KEY_J); key(KEY_J,false); await step(10)
 		if not check(ev.route.state().cargo.mode=="ground" and p.inventory.equipped=="none" and not c.panel.visible,"J sets the original case on the dry bank and frees the hand"): return false
 		await aim(c.targets.five_evac_cargo)
@@ -66,3 +69,46 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		check(c.public.five_day.items.plate_rubbing and c.public.five_day.items.blueprint and lane.done,"pressing the correct number keeps both original documents")
 		await capture_endpoint("lit-number")
 	return ok
+
+func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18) -> bool:
+	var ok=await super.walk_line(label,to,sprint,precision)
+	if ok and label=="original bank to shallow bridge head" and to.distance_to(c.ORIGIN+c.five_day.evacuation.route.start)<.1:
+		p.yaw=PI*.5; p.pitch=-.21; await step(6)
+		await capture_endpoint("bridge")
+	return ok
+
+func capture_endpoint(tag: String="endpoint"):
+	await super.capture_endpoint(tag)
+	if tag!="held-rail": return
+	# Sample only with W released. Encoding a frame while advancing a manual
+	# scheduler would move the capsule without the matching campaign ticks.
+	var route=c.five_day.evacuation.route
+	var rig=route.hand_rigs[p.peer_id]
+	var at=p.global_position; var yaw=p.yaw; var pitch=p.pitch
+	var cue=c.interaction_indicator
+	check(cue.visible and cue.card_layout=="rail" and cue.current.crossing.linked and not c.objective_hud.visible and c.prompt.text.is_empty(),"the live rail replaces both the objective and duplicate Q prompt")
+	check(absf(cue.current.get("progress",0.)-inverse_lerp(route.start.x,route.end.x,at.x-c.ORIGIN.x))<.02,"plank gauge follows actual progress")
+	p.yaw=PI*.5; p.pitch=-.63; await step(10)
+	check(rig.arm_root.visible and route.supported() and rig.snapshot.hands.right.point.distance_to(route.case_grip.global_position)<.003,"left palm on the pipe and right palm on the original handle")
+	for side in ["left","right"]:
+		var chain=p.equipment.chains[side]; var solver=rig.view_rigs[side].solver
+		var elbow=solver.world_pose(chain.forearm).origin
+		var wrist=solver.world_pose(chain.hand)
+		var fingers=wrist.basis.orthonormalized()*p.equipment.palms[side].frame.y
+		var bend=rad_to_deg(fingers.angle_to(wrist.origin-elbow))
+		var reach=wrist.origin.distance_to(rig.snapshot.hands[side].point)
+		print("RAIL_GRIP ",side," bend_deg=",bend," contact_from_wrist_m=",reach)
+		check(bend<36. and reach>.04 and reach<.105,"grip is past the wrist without folding it: "+side)
+	await super.capture_endpoint("two-hands")
+	p.yaw=PI*.5-.43; p.pitch=-.58
+	for frame in 56:
+		if route.echoed: break
+		await step()
+	check(route.echoed and route.water_echo.position.z<route.at.z-.52,"the unoccupied side answers once after stopping")
+	await step(11); await super.capture_endpoint("water-echo")
+	var echo=route.water_echo.position
+	for turn in [1.24,-1.24,PI]:
+		p.yaw=PI*.5+turn; await step(22)
+		check(route.supported() and p.avatar.global_basis.z.dot(Vector3.LEFT)>.99 and p.global_position.distance_to(at)<.05,"free look cannot pull either hand or the feet off the crossing: "+str(turn))
+	check(route.water_echo.position==echo and p.inventory.equipped=="evac_toolbox","turning around keeps the same case in hand")
+	p.yaw=yaw; p.pitch=pitch; await step(8)

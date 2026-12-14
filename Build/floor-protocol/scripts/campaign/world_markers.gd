@@ -64,6 +64,10 @@ func _process(_delta):
 			var near=here.distance_squared_to(station)<21.16
 			var aimed=(bay or near) and chapter.presentation_aim()==key
 			active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(cue) and cue.visible))
+			# Keep the mesh and rail in view. Their own lights take over from
+			# the destination label, not from deliberate map pins.
+			if key=="five_evac_steps" and aimed: active=true
+			if key=="five_evac_support" and here.distance_to(station)<1.7: active=true
 			if key.begins_with("five_well_") and here.distance_to(station)<1.8: active=true
 			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(station)<2.25: active=true
 			if not active and not lead.is_finite() and (not ready or not route.get("staged",false)):

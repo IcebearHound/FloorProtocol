@@ -426,7 +426,7 @@ func _interaction_hint(key: String) -> String:
 	if not extra_hint.is_empty(): return extra_hint
 	if c.public.five_day.event=="E-01" and is_instance_valid(evacuation.lane):
 		var inspect=evacuation.lane.hint(key)
-		if not inspect.is_empty(): return inspect
+		if key=="five_evac_steps" or not inspect.is_empty(): return inspect
 	var evacuation_hint=evacuation.route.hint(key)
 	if key=="five_evac_support" or not evacuation_hint.is_empty(): return evacuation_hint
 	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ F ] 观察下方双闸"

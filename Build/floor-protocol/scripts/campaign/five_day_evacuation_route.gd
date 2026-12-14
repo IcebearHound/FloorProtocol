@@ -28,6 +28,11 @@ var extra_delay=-1.0
 var extra_clock=0.0
 var arrival_sound=false
 var water_sound: AudioStreamPlayer3D
+var water_surface: ShaderMaterial
+var last_wake=Vector3(0,0,-10)
+var water_echo: AudioStreamPlayer3D
+var quiet_since=-1.
+var echoed=false
 var start: Vector3
 var end: Vector3
 var at: Vector3
@@ -73,10 +78,15 @@ func setup(evac):
 	props=Node3D.new(); props.name="OriginalEvacuationRoute"; e.props.add_child(props)
 	# Local indexed pallet planks create a short, walkable bridge above the
 	# existing shallow floor. No void, instant kill or injured-player teleport.
+	var wood=ShaderMaterial.new()
+	wood.shader=preload("res://shaders/service_timber.gdshader")
+	wood.set_shader_parameter("bridge",props.to_global(at))
 	for i in 10:
 		var plank=e.w.Assets.instantiate("window_board"); props.add_child(plank)
 		var b=Library.new().bounds(plank); plank.scale=Vector3(.61,.09,1.04)/b.size
 		plank.position=Vector3(at.x-2.7+i*.6,at.y+.025,at.z)-b.position*plank.scale-Vector3(.305,0,.52)
+		if plank is MeshInstance3D: plank.material_override=wood
+		for mesh in plank.find_children("*","MeshInstance3D",true,false): mesh.material_override=wood
 		var solid=StaticBody3D.new(); props.add_child(solid); solid.position=Vector3(at.x-2.7+i*.6,at.y+.07,at.z)
 		var shape=CollisionShape3D.new(); solid.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.61,.09,1.04); solids.append(solid)
 	for side in [-1,1]:
@@ -88,8 +98,10 @@ func setup(evac):
 			post.scale=Vector3(.045,.85,.045)/b.size; post.position=at+Vector3(x-.0225,.02,side*.63)-b.position*post.scale
 	# The original floor remains the bottom of the shallow puddle.
 	var water=e.w.Assets.instantiate("evac_shallow_water"); props.add_child(water); water.position=at+Vector3(0,.008,0)
-	var original_water=e.c.map.get_node_or_null("Ground/SharedCourtyard/Water")
-	if original_water is MeshInstance3D: water.material_override=original_water.get_active_material(0)
+	water_surface=ShaderMaterial.new()
+	water_surface.shader=preload("res://shaders/drain_swell.gdshader")
+	water.material_override=water_surface
+	last_wake=Vector3(0,0,-10)
 	case=e.w.Assets.instantiate("well_toolbox"); props.add_child(case)
 	var bounds=Library.new().bounds(case); case.scale=Vector3.ONE*(.42/maxf(bounds.size.x,bounds.size.z)); case.set_meta("base",-bounds.get_center()*case.scale); case.set_meta("box_bounds",bounds)
 	build_handle(bounds)
@@ -102,6 +114,10 @@ func setup(evac):
 	phantom=load("res://scripts/staff_avatar.gd").new(); props.add_child(phantom); phantom.build(false,4,"cast/psx/Character_Male_34")
 	phantom.position=Vector3(-2.15,-9.305532,-30.25)
 	water_sound=AudioStreamPlayer3D.new(); props.add_child(water_sound); water_sound.stream=load("res://assets/five-day/evac-water-step.ogg"); water_sound.bus="SFX"; water_sound.max_distance=14; water_sound.unit_size=4; water_sound.volume_db=-22
+	water_echo=water_sound.duplicate()
+	props.add_child(water_echo)
+	water_echo.pitch_scale=.74; water_echo.volume_db=-14
+	quiet_since=-1.; echoed=false
 	for key in ["evac_wrong_branch_voice","evac_drip_audio"]:
 		var slot=e.w.Assets.instantiate(key); props.add_child(slot); slot.position=Vector3(1.5,-8,-46) if key=="evac_wrong_branch_voice" else at
 	var lamp=OmniLight3D.new(); props.add_child(lamp); lamp.position=Vector3(-2.15,-6.9,-46); lamp.omni_range=5; lamp.light_energy=.22; lamp.light_color=Color("8ea69b")
@@ -166,7 +182,8 @@ func live_player(p,ladder: bool=false,case_equip: bool=false) -> bool:
 	return not p.downed and not p.hidden and not p.captured and p.death_until<=p.game.state.get("elapsed",0) and (not p.traversing or (ladder and e.c.access.riders.has(p.peer_id))) and not p.inventory.bag_open and (not busy or taking_out) and not p.monitor and p.hold_progress<=0
 func bind_case(p,palm: Vector3):
 	if not is_instance_valid(case) or not is_instance_valid(case_grip) or p.inventory.equipped!="evac_toolbox" or not live_player(p,true) or not carrying(e.c.public,p.peer_id): return
-	case.global_basis=(p.avatar.global_basis*Basis(Vector3.UP,PI) if pair.partner(p)!=null else p.global_basis).orthonormalized()*Basis.from_scale(case.scale)
+	# A turn of the head cannot yaw the bar out of the carrying hand.
+	case.global_basis=(p.avatar.global_basis*Basis(Vector3.UP,PI)).orthonormalized()*Basis.from_scale(case.scale)
 	case.global_position=palm-case.global_basis*case_grip.position
 	var bounds: AABB=case.get_meta("box_bounds")
 	case_contact={"peer":p.peer_id,"ticks":Time.get_ticks_msec(),"point":case.global_transform*bounds.get_center()-e.c.ORIGIN-Vector3.UP*.05}
@@ -215,7 +232,12 @@ func support_targets(helper,current_pose: bool=false) -> Dictionary:
 		# is only for verification; reusing its prior-frame shoulder while
 		# walking leaves the palm behind the moving body at low render rates.
 		var shoulder: Vector3=modifier.skin_shoulder("left") if current_pose else modifier.snapshot.body.left.shoulder
-		var rail=rail_contact(shoulder)
+		# Lead the left shoulder along the fixed rail, not the camera yaw.
+		# Project back onto the real pipe so the hand stops at either end.
+		var forward=shoulder
+		forward.x=maxf(helper.global_position.x-.32,shoulder.x-.265)
+		forward.y=maxf(forward.y,e.c.ORIGIN.y+at.y+1.13)
+		var rail=rail_contact(forward)
 		return {"left":rail} if not rail.is_empty() else {}
 	var cargo=e.c.public.five_day.world.get("evacuation",{}).get("route",{}).get("cargo",{})
 	if cargo.get("mode","")=="held" and cargo.get("holder","")==e.identity(e.c.public,helper.peer_id): return {}
@@ -243,6 +265,10 @@ func solo_rail(p) -> bool:
 	var s=f.world.get("evacuation",{}).get("route",{})
 	var token=e.identity(e.c.public,p.peer_id)
 	return not token.is_empty() and s.get("support","")==token and s.get("crossings",{}).get(token,0)!=3
+
+func gripping_rail(p) -> bool:
+	var hands=hand_rigs.get(p.peer_id)
+	return solo_rail(p) and is_instance_valid(hands) and hands.touching(["left"])
 
 func along_rail(p,input: Vector2) -> Vector2:
 	# W/S move along the pipe even when the player turns to look at the
@@ -515,6 +541,43 @@ func guard() -> String:
 	# key must not be needed to certify an otherwise complete crossing.
 	if not cargo.crossed or cargo.mode not in ["ground","held"] or Vector3(cargo.position[0],at.y,cargo.position[2]).distance_to(end)>1.3: return "把原工具箱传到桥另一端，等全员及伤者站稳。"
 	return "" if e.all_near(end,3) else "让全员及伤者在桥另一端集合。"
+func displace_water(offset: Vector3,now: float):
+	water_surface.set_shader_parameter("trail",last_wake)
+	last_wake=Vector3(offset.x,offset.z,now)
+	water_surface.set_shader_parameter("wake",last_wake)
+	water_surface.set_shader_parameter("clock",now)
+
+func bridge_sound(c):
+	var now=float(c.game.state.elapsed)
+	if now-last_wake.z<1.5: water_surface.set_shader_parameter("clock",now)
+	var stopped=true
+	var listener=null
+	for id in c.game.players:
+		var p=c.game.players[id]; var offset=p.global_position-c.ORIGIN-at
+		if absf(offset.x)>=3.3 or absf(offset.z)>=1.2 or absf(offset.y)>=.4 or p.downed or p.traversing: continue
+		if c.game.sound.moved("evac_water_"+str(id),p.global_position,.60):
+			# On a board the displaced water starts at its nearest edge.
+			# Off the boards the contact is the actual player's footfall.
+			offset.z=clampf(absf(offset.z),.52,1.2)*(-1 if offset.z<0. else 1)
+			displace_water(offset,now)
+			water_sound.global_position=p.global_position; water_sound.play()
+		if p.velocity.length_squared()>.04: stopped=false
+		if p==c.game.local_player and absf(offset.x)<2.27: listener=p
+	if echoed: return
+	# Repeat the extra step from the gate once, on the empty side of the
+	# walkway. This pause is optional and never advances a crossing.
+	if not listener or not stopped or c.public.five_day.event!="E-01":
+		quiet_since=-1.
+		return
+	if quiet_since<0.: quiet_since=now
+	if now-quiet_since<.55: return
+	echoed=true
+	var foot=listener.global_position-c.ORIGIN-at
+	foot=Vector3(maxf(-2.87,foot.x-1.46),.01,-.86 if foot.z>=0. else .86)
+	displace_water(foot,now)
+	water_echo.position=at+foot
+	water_echo.play()
+
 func visuals():
 	var c=e.c; var visible=e.active(c.public); props.visible=visible
 	ensure_hands()
@@ -524,11 +587,7 @@ func visuals():
 	var s=c.public.get("five_day",{}).get("world",{}).get("evacuation",{}).get("route",{})
 	if s.is_empty(): cargo_audio={}; return
 	var cargo=s.cargo; var point=Vector3(cargo.position[0],cargo.position[1],cargo.position[2])
-	if visible:
-		for id in c.game.players:
-			var p=c.game.players[id]; var position=p.global_position-c.ORIGIN
-			if absf(position.x-at.x)<3.3 and absf(position.z-at.z)<1.2 and absf(position.y-at.y)<.4 and c.game.sound.moved("evac_water_"+str(id),p.global_position,.60) and not p.downed and not p.traversing:
-				water_sound.global_position=p.global_position; water_sound.play()
+	if visible: bridge_sound(c)
 	if cargo.mode!="held" or case_contact.is_empty():
 		if case.rotation!=Vector3.ZERO: case.rotation=Vector3.ZERO
 		var case_position=point+case.get_meta("base")+Vector3.UP*.05

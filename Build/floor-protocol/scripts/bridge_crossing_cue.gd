@@ -15,13 +15,35 @@ func sync(row: Dictionary):
 func label(x: float,y: float,value: String,px: int=18,color: Color=BONE):
 	draw_string(FACE,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
-func key(x: float,letter: String,active: bool):
-	draw_rect(Rect2(x,72,28,26),ME,active,-1 if active else 1.3,true)
-	draw_string(FACE,Vector2(x,92),letter,HORIZONTAL_ALIGNMENT_CENTER,28,17,INK if active else ME)
+func key(x: float,letter: String,active: bool,y: float=72):
+	draw_rect(Rect2(x,y,28,26),ME,active,-1 if active else 1.3,true)
+	draw_string(FACE,Vector2(x,y+20),letter,HORIZONTAL_ALIGNMENT_CENTER,28,17,INK if active else ME)
+
+func rail(link: Dictionary):
+	var color=MATE if link.linked else ME
+	draw_rect(Rect2(0,0,308,86),INK)
+	# The grip closes around the pipe on the first real palm contact.
+	draw_line(Vector2(13,25),Vector2(47,25),color,4,true)
+	for i in 4:
+		var x=21.+6.*i
+		var y=18. if link.linked else 12.
+		draw_line(Vector2(x,y),Vector2(x,y+11.),INK,6,true)
+		draw_line(Vector2(x,y),Vector2(x,y+11.),color,3,true)
+	for i in 10:
+		var full=(i+1)<=data.progress*10.
+		draw_rect(Rect2(59+i*16,18,13,14),color if full else Color("384446"))
+	draw_line(Vector2(59+157*data.progress,14),Vector2(59+157*data.progress,36),BONE,2.)
+	label(235,31,"%.1f m"%((1.-data.progress)*6.),18,color)
+	key(17,"W",link.axis<0.,46); label(54,66,"前进")
+	key(110,"S",link.axis>0.,46); label(147,66,"后退")
+	key(212,"Q",false,46); label(249,66,"松手")
 
 func _draw():
 	if data.is_empty(): return
 	var link=data.crossing
+	if link.get("solo",false):
+		rail(link)
+		return
 	draw_rect(Rect2(0,0,314,110),INK)
 	# Two shoulders meeting under one arm.
 	for i in 2:

@@ -30,8 +30,8 @@ var done=false
 var handle_lamp
 var scope: Node3D
 var gate_mark: Node3D
-var rail_marker: Node3D
-var rail_light: StandardMaterial3D
+var relays=[]
+const STRIKES=[.52,1.37,2.15]
 var header: Node3D
 
 func sound(at: Vector3,clip: AudioStream) -> AudioStreamPlayer3D:
@@ -58,8 +58,17 @@ func build(owner,steps: Vector3,sign: Vector3):
 	gate_mark=e.w.underground.gate_labels.metro
 	plate(header,Vector3.ZERO,Vector3(.83,.147,.043),INK)
 	print_on(header,Vector3(0,0,.023),"检 修 区    /    07",.084)
-	for side in [-1,1]:
-		lit(plate(header,Vector3(.373*side,0,.025),Vector3(.036,.076,.017),PAINT),GOLD)
+	# Three independent contacts in the old gate annunciator. No
+	# progress overlay between the player and the face behind the mesh.
+	var block=mount(header,Vector3(0,-.157,0))
+	plate(block,Vector3.ZERO,Vector3(.49,.167,.081),CAST)
+	plate(block,Vector3(0,.09,.027),Vector3(.54,.016,.18),TRIM)
+	for i in 3:
+		var socket=Vector3((i-1)*.143,0,.045)
+		tube(block,socket,.061,.039,INK).rotation.x=PI*.5
+		var lens=tube(block,socket+Vector3(0,0,.025),.045,.021,Color("543221"))
+		lens.rotation.x=PI*.5
+		relays.append(lit(lens,GOLD))
 	# The left raised bank is 1.15 m from the brickwork. The inspection
 	# target stops on the face of the console, not on the player's feet.
 	junction=sign+Vector3(-.991,1.48,0)
@@ -75,11 +84,27 @@ func build(owner,steps: Vector3,sign: Vector3):
 	var bounds: AABB=box.get_meta("box_bounds")
 	var top=bounds.get_center(); top.y=bounds.end.y
 	var base=mount(box,top); base.scale=Vector3.ONE/box.scale
+	var half=bounds.size*box.scale*.5
 	for side in [-1,1]:
-		var tag=plate(base,Vector3(.115*side,.003,0),Vector3(.034,.005,.118),GOLD)
-		lit(tag,GOLD).emission_energy_multiplier=.47
+		var foot=Vector3(.07*side,.004,0)
+		plate(base,foot,Vector3(.031,.008,.059),CAST)
+		for end in [-1,1]:
+			tube(base,foot+Vector3(0,.005,.02*end),.004,.005,TRIM)
+		var tag=plate(base,Vector3(.094*side,.002,0),Vector3(.018,.003,.152),PAINT)
+		lit(tag,GOLD).emission_energy_multiplier=.17
 		for j in [-1,0,1]:
-			plate(base,Vector3(.115*side,.006,.034*j),Vector3(.032,.003,.011),INK).rotation.y=-.4
+			plate(base,Vector3(.094*side,.004,.038*j),Vector3(.017,.002,.013),INK).rotation.y=-.4
+		plate(base,Vector3(half.x*side,-.046,0),Vector3(.004,.009,.379),TRIM)
+		plate(base,Vector3(0,-.046,half.z*side),Vector3(.198,.009,.004),TRIM)
+		for end in [-1,1]:
+			var clasp=mount(base,Vector3(.064*end,-.043,half.z*side),PI if side<0 else 0.)
+			plate(clasp,Vector3.ZERO,Vector3(.034,.066,.006),CAST)
+			plate(clasp,Vector3(0,.003,.005),Vector3(.022,.042,.005),Color("b58140"))
+			tube(clasp,Vector3(0,.018,.011),.005,.03,TRIM).rotation.z=PI*.5
+	var id_plate=mount(base,Vector3(0,.002,.132))
+	id_plate.rotation.x=-PI*.5
+	plate(id_plate,Vector3.ZERO,Vector3(.122,.063,.004),Color("c28339"))
+	print_on(id_plate,Vector3(0,0,.003),"07",.046,INK)
 	handle_lamp=light(base,Vector3(0,.223,0),Color("f2ca8b"),.041,.68)
 
 func build_viewfinder(spot: Vector3):
@@ -145,32 +170,54 @@ func build_panel():
 	plate(edge,Vector3.ZERO,Vector3(.42,.167,.018),INK)
 	print_on(edge,Vector3(0,0,.011),"选段",.108,GOLD)
 
+func tube(parent: Node3D,at: Vector3,radius: float,length: float,color: Color) -> MeshInstance3D:
+	var ring=plate(parent,at,Vector3.ONE,color)
+	var pipe=CylinderMesh.new()
+	pipe.radial_segments=16; pipe.rings=1
+	pipe.top_radius=radius; pipe.bottom_radius=radius; pipe.height=length
+	ring.mesh=pipe
+	return ring
+
 func build_bridge():
-	var at=e.bridge
-	var deck=mount(self,at)
+	var deck=mount(self,e.bridge)
 	for side in [-1,1]:
 		var z=side*.63+.0225
 		if side>0:
+			# Bonded wraps stay put as the hand slides. A dark band remains
+			# legible at full bloom, including when the light changes colour.
 			for i in 7:
-				var x=2.93-i*.98
-				var strip=plate(deck,Vector3(x,.875,z),Vector3(.156,.047,.047),PAINT)
-				path_lights.append([lit(strip,GOLD),i])
-		for i in 10:
-			plate(deck,Vector3(2.7-.6*i,.117,.475*side),Vector3(.48,.002,.038),PAINT)
+				var x=2.58-i*.86
+				var centre=Vector3(x,.8725,z)
+				var wrap=tube(deck,centre,.0245,.581,PAINT)
+				wrap.rotation.z=PI*.5
+				path_lights.append([lit(wrap,GOLD),x])
+				for offset in [-.217,.217]:
+					tube(deck,centre+Vector3.RIGHT*offset,.025,.039,INK).rotation.z=PI*.5
 		for x in [2.7,0.,-2.7]:
-			plate(deck,Vector3(x,.789,z),Vector3(.056,.081,.056),CAST)
-	rail_marker=mount(deck,Vector3(2.5,.875,.652))
-	rail_light=lit(plate(rail_marker,Vector3.ZERO,Vector3(.36,.054,.054),PAINT),GOLD)
-	var placard=mount(deck,Vector3(2.93,.713,.65),PI/2)
-	plate(placard,Vector3.ZERO,Vector3(.48,.174,.019),INK)
-	print_on(placard,Vector3(0,0,.011),"扶 栏",.09,GOLD)
-	for x in [-2.74,2.74]:
-		light(deck,Vector3(x,1.32,.72),Color("ffbf72"),.23,2.55)
-	light(deck,Vector3(0,1.76,-.68),Color("76acaa"),.25,2.87)
-	for i in 5:
-		var chevron=mount(deck,Vector3(2.4-i*1.2,.12,0))
-		for side in [-1,1]:
-			plate(chevron,Vector3(0,0,.07*side),Vector3(.043,.002,.174),PAPER).rotation.y=-.62*side
+			tube(deck,Vector3(x,.8725,z),.031,.075,CAST).rotation.z=PI*.5
+			tube(deck,Vector3(x,.819,z),.031,.036,TRIM)
+			tube(deck,Vector3(x,.03,z),.065,.053,CAST)
+		var wall=mount(deck,Vector3(0,0,side*1.395),PI if side>0 else 0.)
+		# The short low light run and feed line follow the actual recess.
+		plate(wall,Vector3(0,.139,.017),Vector3(6.37,.278,.038),Color("243334"))
+		plate(wall,Vector3(0,.277,.039),Vector3(6.37,.035,.041),Color("673924"))
+		tube(wall,Vector3(0,.558,.032),.022,6.38,CAST).rotation.z=PI*.5
+		for x in [-2.12,0.,2.12]:
+			var face=mount(wall,Vector3(x,.56,.056))
+			plate(face,Vector3.ZERO,Vector3(.75,.212,.079),INK)
+			plate(face,Vector3(0,.106,.032),Vector3(.811,.025,.155),CAST)
+			var shade=Color("7ed9d3") if x==0. else Color("ffab54")
+			var bulb=tube(face,Vector3(0,0,.063),.039,.633,PAPER)
+			bulb.rotation.z=PI*.5
+			lit(bulb,shade).emission_energy_multiplier=1.55
+			for clip in [-.236,0.,.236]:
+				plate(face,Vector3(clip,0,.102),Vector3(.019,.175,.018),CAST)
+			light(face,Vector3(0,.014,.214),shade,.26,1.92)
+	var placard=mount(deck,Vector3(2.78,.713,.65),PI/2-.41)
+	plate(placard,Vector3.ZERO,Vector3(.42,.156,.019),INK)
+	print_on(placard,Vector3(0,0,.011),"扶 栏",.086,GOLD)
+	light(deck,Vector3(2.68,1.49,.74),Color("ffbf72"),.21,2.55)
+	light(deck,Vector3(0,1.76,-.68),Color("76acaa"),.19,2.87)
 	var exit_sign=mount(deck,Vector3(-3.7,1.63,-1.36))
 	plate(exit_sign,Vector3.ZERO,Vector3(1.24,.314,.024),TEAL)
 	print_on(exit_sign,Vector3(0,0,.014),"←   黄线核验区",.124)
@@ -252,7 +299,7 @@ func next_step() -> Dictionary:
 		if not s.cargo.crossed and s.cargo.holder==token: return {"key":"five_evac_support","title":"回到桥头，手提工具箱过桥"}
 		return {"key":"five_evac_bridge","title":"等同伴和工具箱到对岸"}
 	if s.cargo.holder==token and p.inventory.equipped!="evac_toolbox": return {"key":"five_evac_support","title":"从背包拿出工具箱"}
-	if s.support==token: return {"key":"five_evac_bridge","title":"W / S 沿栏走   Q 松手" if c.game.players.size()==1 else "扶稳，和同伴一起走"}
+	if s.support==token: return {"key":"five_evac_bridge","title":"扶栏过桥" if c.game.players.size()==1 else "扶稳，和同伴一起走"}
 	if point.x<e.bridge.x and s.crossings.get(token,0)!=2: return {"key":"five_evac_support","title":"退回桥头，再扶稳过桥"}
 	if point.distance_to(e.bridge)>5.: return {"key":"five_evac_support","title":"前方左转，去黄标桥头" if point.x>junction.x-2 else "沿地灯去桥头"}
 	if c.game.players.size()==1: return {"key":"five_evac_support","title":"蹲下，靠近左边黄扶手" if not p.crouching else "对准左侧黄标按 Q 扶栏"}
@@ -269,7 +316,7 @@ func hint(key: String) -> String:
 		if pick==rejected and float(c.public.total_time)<until: return "末位不符 · 再看拓印"
 		return "[ E ] 按下 "+plates(str(f.codes.section))[pick]
 	if key=="five_evac_steps" and not f.done.has("steps"):
-		return "等最后一个人过闸" if not f.world.evacuation.route.gate_secured else "别动，听…"
+		return "等最后一个人过闸" if not f.world.evacuation.route.gate_secured else ""
 	return ""
 
 func sync(f: Dictionary,s: Dictionary):
@@ -287,12 +334,6 @@ func sync(f: Dictionary,s: Dictionary):
 	scope.visible=active and not f.done.has("open")
 	header.visible=active and s.route.gate_secured
 	gate_mark.visible=not active
-	var grip=c.targets.five_evac_support
-	rail_marker.visible=active and c.game.players.size()==1 and grip.collision_layer!=0
-	if rail_marker.visible:
-		rail_marker.global_position=grip.global_position
-		rail_light.emission=GREEN if s.route.support==token else GOLD
-		rail_light.emission_energy_multiplier=1. if s.route.support==token else .63+.26*sin(now*5.)
 	var right=0 if pads[0].label.text==stamp else 1
 	var passed=f.done.has("sign") or not active
 	if started and passed and not done: switch.pitch_scale=1.04; switch.play()
@@ -307,9 +348,15 @@ func sync(f: Dictionary,s: Dictionary):
 		var lightbar=pads[i].bulb
 		lightbar.emission=GREEN if selected else WIRE if error else GOLD
 		lightbar.emission_energy_multiplier=2. if selected or error or pick==i else .17 if passed else .55
+	var held=s.route.support==token
+	var grip=c.targets.five_evac_support
+	var contact=grip.position.x-e.bridge.x
+	var steady=held and e.route.gripping_rail(p)
 	for row in path_lights:
-		var lit_up=passed and (s.route.get("support","")==token or fmod(now*3.,7.)-row[1]<1. and fmod(now*3.,7.)>=row[1])
-		row[0].emission_energy_multiplier=1.65 if lit_up else .32
+		var near_hand=passed and grip.collision_layer!=0 and absf(contact-row[1])<.445
+		var band=row[0]
+		band.emission=GREEN if steady and near_hand else GOLD
+		band.emission_energy_multiplier=.56 if steady and near_hand else .49+.12*sin(now*5.) if near_hand else .127
 	if f.event=="E-02" and s.get("boarded",false):
 		back_lamp.light_energy=0.
 		gate_lamp.light_energy=.19
@@ -322,14 +369,27 @@ func sync(f: Dictionary,s: Dictionary):
 	if f.done.has("steps"):
 		if lost<=0.: lost=now if started else now-1.
 	elif locked: lost=0.
-	var away=smoothstep(.0,.54,now-lost) if lost>0. else 0.
-	ghost.visible=locked and away<1.
-	var lean=smoothstep(.5,2.1,seen)
-	ghost.position=gate+Vector3(.23*(1.-lean)+away*1.36,0,1.2-.91*lean+.18*away)
-	ghost.rotation.y=PI-.27*(1.-lean)-away*1.45
-	ghost.rotation.z=.11*smoothstep(1.85,2.5,seen)
-	ghost.moving=ghost.visible and ((seen>.48 and seen<2.) or away>0.)
-	back_lamp.light_energy=(.31+1.15*lean)*(1.-away) if locked else 0.
-	gate_lamp.light_energy=.19 if not locked else .07+.12*lean
-	if locked and started and seen>=2.15 and previous<2.15 and previous>=0.: brake.play()
+	# The stranger advances in two steps, then hits the mesh. Cutting the
+	# light hides his departure; no sideways slide or camera takeover.
+	var clear=f.done.has("steps")
+	var restore=smoothstep(.14,.65,now-lost) if clear else 0.
+	var beat=0.
+	for i in STRIKES.size():
+		var age=seen-STRIKES[i]
+		var hit=age>=0. and locked
+		if hit:
+			beat=maxf(beat,1.-smoothstep(.0,.27,age))
+			if started and previous>=0. and previous<STRIKES[i] and not clear:
+				if i==2: brake.play()
+				else: c.game.sound.spatial("step",ghost.global_position,-16.+i*2.)
+		relays[i].emission=GREEN if clear else GOLD
+		relays[i].emission_energy_multiplier=1.14*restore if clear else 2.5 if hit else .025
+	var lean=.42*smoothstep(.17,.52,seen)+.37*smoothstep(.97,1.37,seen)+.21*smoothstep(2.,2.15,seen)
+	ghost.visible=locked and not clear
+	ghost.position=gate+Vector3(.23*(1.-lean),0,1.26-1.01*lean)
+	ghost.rotation.y=PI-.27*(1.-lean)
+	ghost.rotation.z=.14*smoothstep(1.85,2.15,seen)
+	ghost.moving=ghost.visible and ((seen>.17 and seen<.56) or (seen>.97 and seen<1.41))
+	back_lamp.light_energy=(.31+1.39*lean+.49*beat)*(1.-smoothstep(2.65,2.98,seen)) if ghost.visible else 0.
+	gate_lamp.light_energy=.19*restore if clear else .075+.37*beat if locked else .19
 	previous=seen; started=true

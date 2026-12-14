@@ -74,8 +74,13 @@ func instruction(p,s: Dictionary,token: String) -> String:
 
 func guide(p) -> Dictionary:
 	var r=owner.get_ref(); var c=r.e.c; var f=c.public.five_day
-	if c.game.players.size()<2 or not f.done.has("sign") or not near(p): return {}
+	if not f.done.has("sign") or not near(p): return {}
 	var s=f.world.evacuation.route; var token=r.e.identity(c.public,p.peer_id)
+	if c.game.players.size()==1:
+		if not r.solo_rail(p): return {}
+		var along=clampf(inverse_lerp(r.start.x,r.end.x,p.global_position.x-c.ORIGIN.x),0.,1.)
+		var grip={"solo":true,"linked":r.gripping_rail(p),"axis":Input.get_axis("forward","back")}
+		return {"id":"rail","source":"crossing","status":"active","event":"E-01","title":"扶栏过桥","progress":along,"crossing":grip}
 	var mate=partner(p)
 	var helper=token!=f.injury.token
 	if mate==null:
