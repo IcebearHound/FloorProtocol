@@ -22,10 +22,23 @@ func wrong_door():
 	await exit_dialogue()
 	if not await open_door("first"): return
 	var low=p.health
+	var separate=false
+	var nearest=INF
+	var spacing=INF
+	var members=c.five_day.group_visit.members()
 	await capture_endpoint("admit")
 	for tick in 2400:
 		if c.failure: break
 		await step()
+		var cue=c.survival.close_call
+		if not separate and cue.caption.is_visible_in_tree() and c.icon_hints.is_visible_in_tree() and "关门" in c.prompt.text:
+			separate=not cue.caption.get_global_rect().intersects(c.icon_hints.get_global_rect())
+			if separate: await capture_endpoint("warning")
+		for actor in members:
+			var at=c.five_day.actors[actor].global_position
+			nearest=minf(nearest,at.distance_to(p.global_position))
+			for other in members:
+				if actor!=other: spacing=minf(spacing,at.distance_to(c.five_day.actors[other].global_position))
 		if p.health<low:
 			print("HEALTH ",low," -> ",p.health)
 			if low==p.max_health(): await capture_endpoint("approach")
@@ -33,6 +46,14 @@ func wrong_door():
 	if not check(c.failure and p.downed,"holding one's ground fails without scripted damage"): return
 	await step(53)
 	await capture_endpoint("fail")
+	print("PORCH_CLEARANCE camera=",nearest," guests=",spacing)
+	check(separate,"the warning and E close-door prompt are readable simultaneously")
+	check(spacing>.45,"visitors keep separate silhouettes in the doorway")
+	check(nearest>.55,"no visitor walks through the camera on cooldown or after the last contact")
+	var lesson=c.panel_body.find_child("PorchLesson",true,false)
+	check(is_instance_valid(lesson) and lesson.is_visible_in_tree() and not lesson.called and not lesson.watched,"the restored decision still needs both independent checks")
+	await step(55)
+	await capture_endpoint("lesson")
 	key(KEY_ENTER); key(KEY_ENTER,false)
 	await step(25)
 	p=game.local_player

@@ -5,8 +5,12 @@ extends SceneTree
 const Pursuit=preload("res://scripts/campaign/five_day_pursuit.gd")
 class Chapter extends "res://scripts/campaign/chapter_director.gd":
 	var live_bytes=0
+	var drop_next=false
 	func apply_live(packet: PackedByteArray):
 		live_bytes=packet.size()
+		if drop_next:
+			drop_next=false
+			return
 		super.apply_live(packet)
 	func update_stage(_force: bool=false): pass
 class Game extends Node3D:
@@ -114,7 +118,16 @@ func run():
 	act(10.6); await sync()
 	check(guest.game.local_player.health==100 and guest.public.five_day.world.actors.visitor.tell.phase=="miss","defender leaves reach; miss arrives without damage")
 	check(guest.game.cues.back()[0]=="cloth" and host.game.local_player.health==100,"miss does not spill over to a nearer player")
-	act(11.5); await sync()
+	# Lose the first recovery datagram on purpose. The next regular
+	# 10 Hz update must remove the cue without another reliable action.
+	var before=guest.received_clock_sequence
+	guest.drop_next=true
+	act(11.5); host.sync_state(false)
+	for i in 150:
+		await process_frame
+		if not guest.drop_next: break
+	check(not guest.drop_next and guest.live_bytes<=1200 and guest.received_clock_sequence==before and guest.survival.close_call.visible,"a lost recovery datagram leaves the previous local state intact")
+	act(11.61); await sync()
 	check(not guest.survival.close_call.visible,"recovery removes local cue")
 	host.game.players[remote].position.z=1.2
 	act(12.6); await sync()

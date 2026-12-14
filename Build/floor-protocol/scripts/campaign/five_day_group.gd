@@ -58,6 +58,22 @@ func initialize(event: String):
 func owns_actor(key: String) -> bool: return key.begins_with("group_")
 func members() -> Array:
 	return c.model.data.five_day.world.actors.keys().filter(func(key): return owns_actor(str(key)))
+# Story bodies collide with the house, not each other. Queue behind a
+# nearer visitor at the threshold, but let a clear flank advance normally.
+func crowded(body,target) -> bool:
+	var to=target.global_position-body.global_position
+	to.y=0
+	if to.length_squared()>9. or to.length_squared()<.01: return false
+	for key in members():
+		var other=w.actors.get(key)
+		if not is_instance_valid(other) or body==other: continue
+		var gap=other.global_position-body.global_position
+		if absf(gap.y)>.65: continue
+		gap.y=0
+		if gap.length_squared()>.66*.66 or (to-gap).length_squared()>=to.length_squared(): continue
+		if gap.dot(to.normalized())>.06: return true
+	return false
+
 func all_phase(phase: String) -> bool:
 	return members().size()==3 and members().all(func(key): return c.model.data.five_day.world.actors[key].phase==phase)
 

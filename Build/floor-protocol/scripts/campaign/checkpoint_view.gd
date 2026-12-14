@@ -8,7 +8,8 @@ static func lesson(c) -> String:
 	match c.public.five_day.event:
 		"D1-02":
 			if visitor=="aunt": return "她抬手时往后退。绕过墙角后按住 Ctrl 蹲行，别让脚步暴露你。"
-		"D1-03","D2-01","D4-01": return "别把它关在屋里。从另一扇门绕出去，等它跟出来，再回屋关门。"
+		"D4-01": return "绕到另一扇门，把三人都引到屋外再关门。"
+		"D1-03","D2-01": return "别把它关在屋里。从另一扇门绕出去，等它跟出来，再回屋关门。"
 		"D2-02": return "后间太窄。听见动静就往柜台退，别停在门框里。"
 		"D2-04": return "灯一亮就往便利店的大路跑，把巷门留在身后。"
 		"D4-03": return "拍门声停了也别开门。先通过房内的监控确认走廊。"
@@ -72,11 +73,14 @@ static func show_in(c):
 		roles.show_lesson(c)
 		var h=c.five_day.hatch_struggle
 		if is_instance_valid(h.fittings): h.fittings.break_free(h)
-	if not hint.is_empty(): stack.add_child(c.label(hint,21))
+	var checkpoint=c.model.data.get("checkpoint",{}) if c.game.authority else {}
+	var retry_at=checkpoint.get("five_day",{})
+	if story and c.public.five_day.event=="D4-01" and c.vitals.last_contact.begins_with("group_") and retry_at.get("event")=="D4-01" and not retry_at.branches.has("visitors"):
+		stack.add_child(preload("res://scripts/campaign/porch_lesson.gd").new(retry_at.done))
+	elif not hint.is_empty(): stack.add_child(c.label(hint,21))
 	stack.add_spacer(false).custom_minimum_size.y=9
 	if not c.game.authority:
 		stack.add_child(c.label("等房主重试",19)); return
-	var checkpoint=c.model.data.get("checkpoint",{})
 	var action="从检查点重试"
 	if Rules.active(checkpoint):
 		action="重试　"+Rules.field_title(checkpoint)

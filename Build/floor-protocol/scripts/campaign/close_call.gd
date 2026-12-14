@@ -10,7 +10,8 @@ var releasing=false
 func setup(c,screen):
 	name="CloseCall"; mouse_filter=MOUSE_FILTER_IGNORE
 	screen.add_child(self); set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	caption=c.label("闪 开",24); caption.mouse_filter=MOUSE_FILTER_IGNORE
+	caption=c.label("闪开",20); caption.autowrap_mode=TextServer.AUTOWRAP_OFF
+	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; caption.mouse_filter=MOUSE_FILTER_IGNORE
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	caption.add_theme_color_override("font_color",Color("ffe1c3"))
 	caption.add_theme_color_override("font_outline_color",Color("180b0b"))
@@ -41,7 +42,8 @@ func present(c,p,shown: bool):
 	bearing=Vector2(to.x,to.z).angle()+p.yaw
 	progress=clampf((Pursuit.RECOVER-end)/.26 if releasing else 1-end/Pursuit.TELL,0,1)
 	caption.visible=not releasing
-	caption.size=Vector2(152,46); caption.position=size*.5+Vector2(-76,87)
+	# Keep the reticle clear and leave the interaction lane at +75 for E.
+	caption.size=Vector2(84,36); caption.position=size*.5+Vector2(-42,24)
 	show(); queue_redraw()
 
 func _draw():
@@ -53,6 +55,13 @@ func _draw():
 	var alpha=(1.0-progress)*.7 if releasing else 1.0
 	var ink=Color("ec7155").lerp(Color("ffcea5"),progress)
 	var mid=size*.5
+	if not releasing:
+		var panel=caption.get_rect()
+		draw_rect(panel,Color("220e0cd9"))
+		for side in [-1,1]:
+			var tip=panel.get_center()+Vector2(side*(29.+7.*progress),0)
+			draw_polyline(PackedVector2Array([tip+Vector2(-side*5,-7),tip,tip+Vector2(-side*5,7)]),ink,2.2,true)
+		draw_rect(Rect2(panel.position.x,panel.end.y-2,panel.size.x*progress,2),ink)
 	for side in [-1,1]:
 		var start=bearing+side*gap
 		var end=start+side*length
