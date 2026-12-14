@@ -1,10 +1,75 @@
 extends Control
-## Screen decoration only. Room dust is owned by menu_dust.gd in world space.
+## Key legends sit outside the moving menu. V and E are also real mouse
+## targets, so no interaction depends on finding a patch of bare wall.
+const Visual=preload("res://scripts/registry_skin.gd")
+var actions: Array[Button]=[]
+var row: Control
+var back: Button
+var version: Label
+var veil=ShaderMaterial.new()
+
+class Keycap extends Button:
+	var cap: String
+	var caption: String
+	func _draw():
+		var color=Color("fff3da") if is_hovered() else Color("b9bcb4")
+		var w=44. if cap.length()>1 else 26.
+		var border=Color("ed8665") if is_hovered() else Color("959d977e")
+		draw_rect(Rect2(1,9,w,23),border,false,1.,true)
+		draw_string(Visual.BODY,Vector2(1,26),cap,HORIZONTAL_ALIGNMENT_CENTER,w,14,color)
+		draw_string(Visual.BODY,Vector2(w+12,26),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,color)
 
 func _ready():
-	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	mouse_filter=MOUSE_FILTER_IGNORE
 	size=Vector2(1440,900)
+	var shade=ColorRect.new(); shade.size=size; shade.mouse_filter=MOUSE_FILTER_IGNORE
+	veil.shader=preload("res://shaders/menu_atmosphere.gdshader")
+	shade.material=veil; add_child(shade)
 
-func _draw():
-	# Fine frame lines leave the composition open.
-	draw_line(Vector2(72,823),Vector2(1368,823),Color(.78,.75,.71,.27),1,true)
+func build(stage):
+	veil.set_shader_parameter("sheet",0.)
+	row=Control.new(); row.mouse_filter=MOUSE_FILTER_IGNORE; row.z_index=2; add_child(row)
+	_key(row,76,"V","环顾值班室",func(): stage.navigation.set_exploring(true))
+	_key(row,229,"E","敲窗",func(): stage.choose("glass",stage.game.hud))
+	_key(row,330,"F11","全屏",func():
+		stage.game.display_settings.toggle(stage.get_window())
+		stage.game.save_settings())
+	back=_key(self,76,"Esc","返回菜单",func():
+		if stage.drawer_inspecting: stage.set_drawer_inspection(false)
+		else: stage.navigation.set_exploring(false))
+	back.z_index=2
+	var keys=stage._label(row,"↑ ↓  选择     Enter  确认",Vector2(472,838),15,Visual.MUTED)
+	keys.mouse_filter=MOUSE_FILTER_IGNORE
+	version=stage._label(self,"v"+stage.game.VERSION,Vector2(875,841),13,Color("858d89"))
+
+func _key(parent: Control,x: float,cap: String,caption: String,action: Callable) -> Button:
+	var b=Keycap.new(); b.cap=cap; b.caption=caption
+	b.name="Key_"+cap; b.position=Vector2(x,832)
+	b.size=Vector2((62 if cap.length()>1 else 42)+16*caption.length(),42)
+	b.mouse_default_cursor_shape=CURSOR_POINTING_HAND; b.focus_mode=FOCUS_NONE
+	b.accessibility_name=caption
+	for state in ["normal","hover","hover_pressed","pressed","focus"]:
+		b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	parent.add_child(b); actions.append(b)
+	b.pressed.connect(action)
+	return b
+
+func explore(exploring: bool,openness: float):
+	var ratio=1.6/get_viewport().get_visible_rect().size.aspect()
+	veil.set_shader_parameter("rail",openness)
+	version.scale.x=ratio
+	row.scale.x=ratio; row.position.x=76.*(1.-ratio)
+	back.scale.x=ratio
+	row.visible=not exploring; row.modulate.a=openness
+	back.visible=exploring; back.modulate.a=1.-openness
+
+func contains(screen: Vector2) -> bool:
+	for key in actions:
+		if key.is_visible_in_tree() and key.get_global_rect().has_point(screen): return true
+	return false
+
+func drawer(open: bool):
+	if not is_instance_valid(back): return
+	back.caption="收起抽屉" if open else "返回菜单"
+	back.accessibility_name=back.caption
+	back.queue_redraw()

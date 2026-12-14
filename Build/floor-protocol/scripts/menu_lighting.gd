@@ -1,9 +1,10 @@
 extends RefCounted
 ## Room-only lighting. Diffuse fills work on both renderers without GI captures
 ## or another shadow pass, and follow the practical source that motivates them.
-const DESK_ENERGY=2.05
+const DESK_ENERGY=3.35
 const FOG_DENSITY=.010
 var desk_bounce: OmniLight3D
+var corridor_fill: OmniLight3D
 
 func build(scene: Node3D) -> Environment:
 	var environment=Environment.new()
@@ -27,7 +28,7 @@ func build(scene: Node3D) -> Environment:
 	moon.look_at(scene.to_global(Vector3(-1.15,.38,.35)))
 	moon.shadow_bias=.025; moon.shadow_normal_bias=.8; moon.shadow_blur=1.5
 	var lamp=scene.get_node("DeskLamp") as SpotLight3D
-	lamp.light_color=Color("edc28e"); lamp.light_energy=DESK_ENERGY
+	lamp.light_color=Color("ffb269"); lamp.light_energy=DESK_ENERGY
 	lamp.spot_attenuation=.9
 	var ceiling=scene.get_node("Ceiling") as MeshInstance3D
 	ceiling.mesh=preload("res://assets/menu_registry/TRAPPED/AgedCeiling.res")
@@ -41,15 +42,19 @@ func build(scene: Node3D) -> Environment:
 	wall_return.light_color=Color("abb9bb"); wall_return.light_energy=.12
 	wall_return.omni_range=3.2; wall_return.light_specular=0.0; wall_return.shadow_enabled=false
 	_fill(scene,"WindowReturn",Vector3(2.65,1.65,-.5),"9db9cd",.24,3.1)
-	desk_bounce=_fill(scene,"DeskReturn",Vector3(-1.65,1.08,.65),"cbb18b",.20,2.2)
+	desk_bounce=_fill(scene,"DeskReturn",Vector3(-1.69,1.19,.31),"f6aa68",.64,2.1)
+	corridor_fill=_fill(scene,"CorridorReturn",Vector3(-.58,1.84,-1.02),"77d5cc",1.35,3.9)
+	corridor_fill.light_specular=.7
+	_fill(scene,"SwitchboardReturn",Vector3(.34,1.52,.35),"95c9d9",.91,2.75)
 	var crt=scene.get_node_or_null("TRAPPEDDressing/CRTSpill") as SpotLight3D
 	if crt:
 		crt.light_color=Color("89b9af"); crt.light_energy=1.35
 	return environment
 
-func update(lamp_energy: float):
+func update(lamp_energy: float,tube: float):
 	# Reuse the lamp's damped power so switching off also removes its bounce.
-	desk_bounce.light_energy=.20*clampf(lamp_energy/DESK_ENERGY,0.0,1.1)
+	desk_bounce.light_energy=.64*clampf(lamp_energy/DESK_ENERGY,0.0,1.1)
+	corridor_fill.light_energy=1.35*tube
 
 func _fill(scene: Node3D,label: String,at: Vector3,tint: String,energy: float,radius: float) -> OmniLight3D:
 	var light=OmniLight3D.new(); light.name=label; light.position=at

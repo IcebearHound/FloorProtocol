@@ -276,3 +276,16 @@ The giant head is extracted and sculpted from the previously imported `Character
 ## 07 号夜班与检修灯（2026-12-14）
 
 设施区的夜班服、面罩、听筒、票根和工牌由本项目建模，布面复用住宅的 Fabric028 贴图。四段预警音 assets/audio/porter_*.wav 由 dev/generate_porter_audio.py 用波形与滤波噪声合成，无外部录音。检修灯沿用本地 Exploration 包的 Flashlight.fbx（assets/library/manifest.json），加装本项目制作的护圈、握片、滑动开关和灯尾指示盘。
+
+## 七楼雨廊 · 主菜单（2026-12-15）
+
+以下美术由 OpenAI 内置图像生成工具为本项目生成，位于 `assets/ui/registry/rain/`。各图的制作提示要点：
+
+- `passage.png`：上世纪九十年代住宅外廊，夜雨、湿砖反光、冷白灯管和一盏红灯，空无一人。
+- `visitor.png`：撑朱红纸伞的成年黑衣访客，湿发遮脸，冷色轮廓光，透明底。
+- `palm.png`：黑底白色湿手印，掌纹和下滑的水痕；用作雾玻璃透明度遮罩。
+- `stroke.png`：一笔干刷朱砂，保留飞白，透明底。
+- `notice.png`：槐荫里旧纸告示「夜间来访，先行登记。听见敲窗，请勿回应。」末句红线、07 圆章。
+- `docket.png`：横向旧档案纸，订孔、折痕、水渍和右上角 07 红章。文字、照片和控件由引擎排版。
+
+雨水、倒影、访客远近、雾气、蒸汽与灯光由 Godot 实时绘制。原值班室的器具、侧窗、指示灯、人物图集、字体和音效沿用各自来源。新增 `assets/audio/registry_rain/eaves.ogg` 和 `knuckle.ogg` 由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，分别为循环立体声雨棚环境音和单声道玻璃叩击声，未使用外部录音。

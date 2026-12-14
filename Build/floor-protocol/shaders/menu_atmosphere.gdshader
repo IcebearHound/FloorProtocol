@@ -1,9 +1,15 @@
 shader_type canvas_item;
 render_mode unshaded;
+uniform float sheet = 1.0;
+uniform float rail = 0.0;
 void fragment() {
-	vec2 uv=UV;
-	float border=smoothstep(0.35,0.78,distance(uv,vec2(0.5,0.48)));
-	float footer=smoothstep(0.78,0.94,uv.y)*0.88;
-	float header=(1.0-smoothstep(0.0,0.16,uv.y))*0.38;
-	COLOR=vec4(0.037,0.034,0.038,clamp(border*0.18+footer+header,0.0,0.94));
+	vec2 p = (UV-vec2(.58,.45))*vec2(1.13,1.);
+	float border = smoothstep(.22,.73,length(p));
+	float footer = smoothstep(.795,.97,UV.y);
+	float shadow = .035+.44*border+.11*(1.-smoothstep(.0,.16,UV.y));
+	float density = mix(shadow,.91,footer);
+	float shadow_left = rail*(1.-smoothstep(.13,.46,UV.x+.16*(1.-rail)));
+	vec3 tint = mix(vec3(.014,.022,.028),vec3(.036,.053,.056),shadow_left);
+	density = mix(density,1.,shadow_left*.86);
+	COLOR = vec4(tint,mix(density,.76+.22*density,sheet));
 }

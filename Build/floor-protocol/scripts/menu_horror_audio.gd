@@ -1,5 +1,5 @@
 extends Node3D
-## Menu-only library audio. Four spatial voices and one quiet ambience are reused.
+## Menu-only spatial voices and two quiet, independently mixed beds.
 signal cue_played(key: String,at: float,event_id: String)
 const LEVELS={"red_fault":-17.0,"blackout":-27.0,"footstep":-18.0,"glass_glimpse":-26.0}
 const PRIORITIES={"red_fault":3,"glass_glimpse":2,"footstep":1,"blackout":0}
@@ -10,6 +10,11 @@ var priorities: Array[int]=[]
 var started: Array[int]=[]
 var samples={}
 var drone: AudioStreamPlayer
+var rain: AudioStreamPlayer
+var knock_stream=preload("res://assets/audio/registry_rain/knuckle.ogg")
+var knock_voices: Array[AudioStreamPlayer3D]=[]
+var knock_index=0
+var rain_db=-25.0
 var active=false
 var last_at=-1.0
 var last_anomaly=-1
@@ -32,12 +37,37 @@ func build():
 	drone=AudioStreamPlayer.new(); drone.name="QuietHorrorDrone"; drone.bus="SFX"
 	drone.stream=load("res://assets/audio/menu_horror/drone.ogg").duplicate()
 	drone.stream.loop=true; drone.volume_db=-70.0; add_child(drone)
+	rain=AudioStreamPlayer.new(); rain.name="RainOnTin"; rain.bus="SFX"
+	rain.stream=preload("res://assets/audio/registry_rain/eaves.ogg")
+	rain.volume_db=-70.; add_child(rain)
+	# Short overlapping tails keep hand-played rhythms distinct. Never
+	# steal a channel from the corridor footsteps or the side window.
+	for i in 3:
+		var tap=AudioStreamPlayer3D.new(); tap.name="GlassTap%d"%i
+		tap.bus="SFX"; tap.stream=knock_stream; tap.unit_size=4.3
+		tap.max_distance=22.; tap.max_db=-1.5
+		add_child(tap); knock_voices.append(tap)
+
+func strike(at: Vector3,answering: bool,extra: bool):
+	if not active or knock_voices.is_empty(): return
+	var voice=knock_voices[knock_index]
+	knock_index=(knock_index+1)%knock_voices.size()
+	voice.stop()
+	voice.position=at
+	voice.pitch_scale=.61 if extra else .83 if answering else 1.15
+	voice.volume_db=-4. if extra else -5. if answering else -3.5
+	voice.play()
+
+func hush_glass():
+	for tap in knock_voices:
+		if tap.playing: tap.stop()
 
 func set_active(value: bool):
 	if active==value: return
 	active=value
 	if not active:
 		for voice in pool: voice.stop()
+		hush_glass()
 		last_at=-1.0
 
 func _process(delta: float):
@@ -45,6 +75,9 @@ func _process(delta: float):
 	if active and not drone.playing: drone.play()
 	drone.volume_db=move_toward(drone.volume_db,DRONE_DB if active else -70.0,delta*40.0)
 	if not active and drone.volume_db<=-69.0: drone.stop()
+	if active and not rain.playing: rain.play()
+	rain.volume_db=move_toward(rain.volume_db,rain_db if active else -70.0,delta*64.)
+	if not active and rain.volume_db<=-69.0: rain.stop()
 
 func _snapshot(at: float,state: Dictionary,window: String):
 	last_at=at; last_anomaly=int(state.anomaly_id); last_red=int(state.red_id)
@@ -95,5 +128,7 @@ func _play(key: String,at: float,event_id: String,point: Vector3):
 
 func _exit_tree():
 	for voice in pool: voice.stop(); voice.stream=null
+	for tap in knock_voices: tap.stop(); tap.stream=null
+	if is_instance_valid(rain): rain.stop(); rain.stream=null
 	if is_instance_valid(drone): drone.stop(); drone.stream=null
 	samples.clear()

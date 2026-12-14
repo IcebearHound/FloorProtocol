@@ -2,24 +2,22 @@ extends RefCounted
 ## One owner for sidebar state, cancellable transitions and camera emphasis.
 const EDGE_WIDTH=18.0
 const EDGE_DWELL=.14
-const SHOW_X=54.0
-const HIDDEN_X=-430.0
+const SHOW_X=76.0
+const HIDDEN_X=-458.0
 var stage
-var panel: PanelContainer
-var shortcuts: Label
-var edge_hint: Label
-var exploring=true
-var openness=0.0
-var room_emphasis=1.0
+var panel
+var exploring=false
+var openness=1.0
+var room_emphasis=0.0
 var preview_right=false
 var edge_time=0.0
 var edge_armed=false
 var focus_key="new"
 var motion: Tween
 
-func attach(owner,navigation: PanelContainer,keys: Label,edge: Label):
+func attach(owner,navigation: PanelContainer):
 	detach()
-	stage=owner; panel=navigation; shortcuts=keys; edge_hint=edge
+	stage=owner; panel=navigation
 	exploring=false; openness=1.0; room_emphasis=0.0; preview_right=false; edge_time=0.0; edge_armed=false
 	set_menu_input(true)
 	apply_pose()
@@ -27,17 +25,47 @@ func attach(owner,navigation: PanelContainer,keys: Label,edge: Label):
 
 func detach():
 	if is_instance_valid(motion): motion.kill()
-	motion=null; panel=null; shortcuts=null; edge_hint=null
+	motion=null; panel=null
 
 func moving() -> bool:
 	return is_instance_valid(motion) and motion.is_running()
 
 func contains(screen: Vector2) -> bool:
-	return is_instance_valid(panel) and panel.is_visible_in_tree() and panel.get_global_rect().has_point(screen)
+	if not is_instance_valid(panel): return false
+	return (panel.is_visible_in_tree() and panel.get_global_rect().has_point(screen)) or on_stamp(screen) or stage.atmosphere.contains(screen)
+
+func on_stamp(screen: Vector2) -> bool:
+	return is_instance_valid(panel) and panel.seal.is_visible_in_tree() and panel.seal.get_global_rect().has_point(screen)
+
+func follow(key: String):
+	if not is_instance_valid(panel): return
+	var active=key in stage.PRIMARY and not stage.buttons[key].disabled
+	for item in stage.PRIMARY:
+		var b=stage.buttons[item]
+		b.mark(item==key if active else b.primary)
+
+func keyboard(event: InputEvent) -> bool:
+	if exploring or not is_instance_valid(panel): return false
+	if not (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up") or event.is_action_pressed("ui_focus_next")): return false
+	var current=panel.get_viewport().gui_get_focus_owner()
+	if not stage.pointer_mode and is_instance_valid(current) and panel.is_ancestor_of(current): return false
+	var first=stage.hover if stage.hover in stage.PRIMARY and not stage.buttons[stage.hover].disabled else focus_key
+	var b=stage.buttons[first]
+	if event.is_action_pressed("ui_down") and not b.focus_neighbor_bottom.is_empty():
+		b=b.get_node(b.focus_neighbor_bottom)
+	elif event.is_action_pressed("ui_up") and not b.focus_neighbor_top.is_empty():
+		b=b.get_node(b.focus_neighbor_top)
+	stage.pointer_mode=false
+	b.grab_focus()
+	stage.select(stage.buttons.find_key(b))
+	if event.is_action_pressed("ui_accept"):
+		stage.choose(first,stage.game.hud)
+	return true
 
 func set_exploring(value: bool,keyboard: bool=false):
 	if not is_instance_valid(panel) or value==exploring: return
 	exploring=value; edge_time=0; edge_armed=false
+	stage.object_labels.reset_layout()
 	var focused=panel.get_viewport().gui_get_focus_owner()
 	if value and is_instance_valid(focused) and panel.is_ancestor_of(focused): focused.release_focus()
 	set_menu_input(not value)
@@ -57,6 +85,9 @@ func set_menu_input(enabled: bool):
 		if not is_instance_valid(b): continue
 		b.mouse_filter=Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 		b.focus_mode=Control.FOCUS_ALL if enabled else Control.FOCUS_NONE
+	for key in stage.props.items:
+		var surface=stage.room_buttons[key] if key in stage.PRIMARY else stage.buttons[key]
+		surface.focus_mode=Control.FOCUS_NONE if enabled else Control.FOCUS_ALL
 	panel.mouse_filter=Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 
 func _animate_openness(value: float):
@@ -64,18 +95,16 @@ func _animate_openness(value: float):
 
 func apply_pose():
 	if not is_instance_valid(panel): return
-	panel.position.x=lerpf(HIDDEN_X,SHOW_X,openness)
+	var ratio=stage.game.hud.canvas.scale.y/stage.game.hud.canvas.scale.x
+	panel.scale.x=ratio
+	panel.masthead.scale=Vector2.ONE*minf(1.,1.03/ratio)
+	panel.position.x=lerpf(HIDDEN_X*ratio,SHOW_X+maxf(0.,1.-ratio)*170.,openness)
 	panel.modulate.a=smoothstep(0.0,.85,openness)
-	if is_instance_valid(shortcuts): shortcuts.modulate.a=openness
-	if is_instance_valid(edge_hint): edge_hint.modulate.a=(1.0-openness)*.75
-	stage.wall_ledger.visible=openness>.55
-	for line in stage.wall_ledger.get_children(): line.modulate.a=smoothstep(.55,1.0,openness)*.83
-	# Restore the original wall title as the foreground menu leaves the room.
-	for index in [4,5,6]:
-		var title=stage.scene.get_node("Baked_Label3D_"+str(index))
-		title.visible=openness<.98; title.modulate.a=1.0-openness
+	stage.atmosphere.explore(exploring,openness)
 
 func update(delta: float,screen: Vector2,enabled: bool):
+	if is_instance_valid(panel) and not is_equal_approx(panel.scale.x,stage.game.hud.canvas.scale.y/stage.game.hud.canvas.scale.x):
+		apply_pose()
 	if not is_instance_valid(panel) or not enabled:
 		edge_time=0; return
 	var dt=minf(delta,.05)
@@ -95,5 +124,5 @@ func update(delta: float,screen: Vector2,enabled: bool):
 	else: edge_time=0
 
 func instruction() -> String:
-	if exploring: return "点击物品互动 · 移至最左侧唤回菜单 · Esc / Tab 返回"
-	return "右移预览值班室 · 点击场景空白处，收起菜单自由探索"
+	if exploring: return "点选物件     ·     Esc / Tab  返回菜单"
+	return ""
