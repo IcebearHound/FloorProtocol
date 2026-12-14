@@ -14,6 +14,7 @@ var surface: TextureRect
 var fill: DirectionalLight3D
 var clock=0.0
 var receiver_lift=0.
+var knock_at=-1.
 var sway=Vector2.ZERO
 var last_look=Vector2.ZERO
 var light_obstructed=false
@@ -245,6 +246,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 	player.lamp.visible=player.effective_flashlight()
 	if player.held_light.visible: preload("res://scripts/campaign/inspection_light.gd").indicate(player.held_light,player.lamp.visible)
 	fill.light_energy=lerpf(fill.light_energy,1.1 if player.flashlight else .45,blend)
+	if knock_at>=0.:
+		var age=float(chapter.public.total_time)-knock_at if is_instance_valid(chapter) and chapter.active else -1.
+		if age<0. or age>.38 or item!="none": knock_at=-1.
+		elif is_instance_valid(player.equipment) and player.equipment.palms.has("right"):
+			place_sleeve(player.equipment,Transform3D.IDENTITY,age)
 
 # Called only after the final skeleton modifier publishes the held prop.
 # The same skin is rendered in the equipment viewport. Match the final
@@ -259,6 +265,15 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	var shown=player.held_light if key=="flashlight" else item_models.get(key)
 	if not is_instance_valid(shown) or not shown.visible or not item.visible: return
 	if key=="flashlight" and equipment.flashlight_pose.is_empty(): return
+	var world=item.global_transform
+	var view=shown.global_transform
+	if key=="flashlight":
+		var grip=Props.marker_transform(item,"Grip")
+		world*=grip; view*=grip
+	var change=view.orthonormalized()*world.orthonormalized().affine_inverse()
+	place_sleeve(equipment,change)
+
+func place_sleeve(equipment,change: Transform3D,impact: float=-1.):
 	var anchor=player.held_arms
 	if not sleeve_source or sleeve_source.get_ref()!=equipment:
 		for node in anchor.get_children(): node.queue_free()
@@ -289,16 +304,23 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 			part.mesh=extracted.mesh; part.skin=source.skin; part.skeleton=part.get_path_to(skeleton)
 			player.prepare_viewmodel(part)
 			sleeve_parts.append({"part":part,"source":weakref(source),"slots":extracted.surfaces})
-	var world=item.global_transform
-	var view=shown.global_transform
-	if key=="flashlight":
-		var grip=Props.marker_transform(item,"Grip")
-		world*=grip; view*=grip
-	var change=view.orthonormalized()*world.orthonormalized().affine_inverse()
 	if sleeve_parts.is_empty(): return
 	var primary=sleeve_parts[0].source.get_ref()
 	if not is_instance_valid(primary): return
 	var proxy=sleeve_solver.rig; var chain=equipment.chains.right; var src=equipment.rig
+	# A bare knuckle strike uses the same jacket and Skin as the carried
+	# coat. The raised wrist lands at the sound cue and recoils on the glass.
+	var frame=Basis.IDENTITY
+	if impact>=0.:
+		var raised=smoothstep(0.,.095,impact)*(1.-smoothstep(.18,.38,impact))
+		var bounce=sin((impact-.1)*31.)*exp(-maxf(impact-.1,0.)*12.) if impact>.1 else 0.
+		var pos=Vector3(.25,-.43,-.39).lerp(Vector3(.073,-.016,-.61),raised)+Vector3(.01,-.014,.078)*bounce
+		var direction=Vector3(-.32,.46-bounce*.12,-.89).normalized()
+		var normal=Vector3(-1,.16,-.91).slide(direction).normalized()
+		frame=Basis(normal,direction,normal.cross(direction))
+		var pose=Transform3D(frame*equipment.palms.right.frame.inverse(),pos)
+		var hand=primary.global_transform*src.get_bone_global_pose(chain.hand)
+		change=pose*hand.orthonormalized().affine_inverse()
 	var base=change*primary.global_transform
 	var wrist=base*src.get_bone_global_pose(chain.hand)
 	var joint=(base*src.get_bone_global_pose(chain.arm)).origin
@@ -312,6 +334,13 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 		proxy.set_bone_pose_scale(i,src.get_bone_pose_scale(i))
 	sleeve_solver.solve("right",wrist.origin)
 	sleeve_solver.orient(chain.hand,wrist.basis.orthonormalized())
+	if impact>=0.:
+		for child in proxy.get_bone_children(chain.hand):
+			if "thumb" in proxy.get_bone_name(child).to_lower():
+				proxy.set_bone_pose_rotation(child,proxy.get_bone_pose_rotation(child)*Quaternion(Vector3.RIGHT,.56))
+		for digit in equipment.palms.right.fingers:
+			var bend=Basis(-frame.z,[0.,1.27,1.52,1.07][digit[1]])
+			sleeve_solver.orient(digit[0],bend*sleeve_solver.world_pose(digit[0]).basis.orthonormalized())
 	grip_error=wrist.origin.distance_to(sleeve_solver.world_pose(chain.hand).origin)
 	anchor.show()
 	for info in sleeve_parts:

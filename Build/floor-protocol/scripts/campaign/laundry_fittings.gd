@@ -31,6 +31,14 @@ var last_slide=-1.
 var knocked=0
 var settle=-1.
 var initialized=false
+var strike=-1.
+var played=0
+var pulsed=0
+var touch: AudioStreamPlayer3D
+var flash: OmniLight3D
+var marks=[]
+var answer=[]
+var hit_at=-1.
 
 func mount(parent: Node3D,at: Vector3,angle: float=0.) -> Node3D:
 	var node=Node3D.new()
@@ -118,16 +126,29 @@ func setup(c,door: Node3D):
 	plate(washer,"洗衣"); plate(dryer,"烘干")
 	dial=print_on(washer,Vector3(.116,0,.022),"--",.073,AMBER)
 	print_on(dryer,Vector3(.116,0,.022),"取衣口",.039)
-	cloth=preload("res://scripts/campaign/five_day_assets.gd").instantiate("canvas")
-	add_child(cloth); cloth.position=dry+Vector3(0,-.14,-.26)
+	# The same tagged, folded linen that will be in hand. The door
+	# conceals it until the drum is still; no second floating pickup.
+	cloth=mount(self,dry+Vector3(0,-.056,.055))
+	cloth.add_child(preload("res://scripts/linen_bundle.gd").create())
+	part(cloth,Vector3(0,-.055,-.066),Vector3(.348,.019,.339),STEEL)
+	part(cloth,Vector3(0,-.046,.109),Vector3(.352,.035,.014),DARK)
+	cloth.hide()
 	var jamb=to_local(door.global_position)
 	fill(wash+Vector3(-.7,1.45,-1.),Color("ddf5ff"),1.14,3.1)
 	fill(to_local(c.targets.laundry_service.global_position)+Vector3(-1.06,1.,-.46),Color("fff1cd"),.84,2.5)
 	spill=fill(jamb+Vector3(.77,1.87,-.92),Color("ffe0ae"),.93,1.84)
+	# Three small sockets in the dryer trim catch the rhythm, not a HUD timer.
+	for i in 3:
+		var dot=part(dryer,Vector3(.054+.061*i,-.05,.027),Vector3(.046,.012,.006),DARK)
+		dot.material_override=dot.material_override.duplicate()
+		dot.material_override.emission=AMBER; dot.material_override.emission_enabled=true
+		marks.append(dot.material_override)
+	touch=emitter(dry,"knuckle",-8.); touch.max_polyphony=3; touch.pitch_scale=1.28
+	flash=fill(dry+Vector3(.03,.24,.19),AMBER,0.,.66)
 	motor=emitter(wash,"drum",-16.)
 	rail=emitter(jamb+Vector3(.09,1.31,-.7),"rail",-18.)
 	detent=emitter(rail.position,"bolt",-12.)
-	taps=emitter(rail.position,"knuckle",-10.)
+	taps=emitter(rail.position,"knuckle",-10.); taps.max_polyphony=3
 
 func signal_lamp(index: int,color: Color,strength: float):
 	var material=lamp_paints[index]
@@ -141,11 +162,27 @@ func update(c,f: Dictionary,state: Dictionary,now: float):
 	var remaining=maxf(0,float(state.ready_at)-now)
 	var running=remaining>0.
 	var done=bool(state.collected)
-	cloth.visible=not done
+	var open_for=now-float(state.ready_at)
+	cloth.visible=start>=0. and not done and open_for>.21
+	if cloth.visible:
+		cloth.position.z=dryer.position.z+lerpf(-.08,.065,smoothstep(.21,.45,open_for))
+	var beats: Array=state.get("beats",[])
 	if start!=loaded:
+		played=beats.size(); pulsed=played; strike=-1.
 		motor.stop()
 		if running and now>=start and now-start<motor.stream.get_length(): motor.play(now-start)
 		loaded=start
+	if not running and motor.playing: motor.stop()
+	if beats.size()>pulsed:
+		pulsed=beats.size()
+		if now-start-float(beats.back())*.001<.48: strike=now
+		else: played=pulsed
+	var age=now-strike-.1
+	if played<pulsed and age>=0.:
+		touch.play(); played=pulsed
+	flash.light_energy=.082*exp(-age*16.) if age>=0. and age<.42 else 0.
+	for i in marks.size():
+		marks[i].emission_energy_multiplier=2.6 if i<played and not done else .07
 	dial.text="--" if start<0 else "%02d"%ceili(remaining)
 	dial.modulate=AMBER if running else READY
 	signal_lamp(0,AMBER if running else READY,1.2+sin(now*9)*.6 if running else .23 if start>=0 else 1.5)
@@ -159,7 +196,7 @@ func update(c,f: Dictionary,state: Dictionary,now: float):
 	if sliding and (travel<=0. or now-last_slide>.15):
 		sliding=false; rail.stop()
 	if state.latched and not locked and initialized:
-		detent.play(); settle=now
+		detent.play(); settle=now; answer=preload("res://scripts/campaign/drum_rhythm.gd").reply(state)
 	if not state.latched: settle=-1.; knocked=0
 	locked=state.latched
 	progress=travel
@@ -169,8 +206,13 @@ func update(c,f: Dictionary,state: Dictionary,now: float):
 	var echo_age=now-float(state.get("echo_at",-1.))
 	var echoing=float(state.get("echo_at",-1.))>=0 and not locked and echo_age<2.3
 	spill.light_energy=.36 if echoing else .93
-	if settle>=0. and f.event=="D2-02" and knocked<3 and now-settle>=[.29,.69,1.66][knocked]:
+	if settle>=0. and f.event=="D2-02" and knocked<answer.size() and now-settle>=answer[knocked]:
 		taps.position.y=[1.48,1.28,.19][knocked]
 		taps.pitch_scale=[.99,1.12,.59][knocked]
-		taps.play(); knocked+=1
+		taps.play(); knocked+=1; hit_at=now
+	var impact=now-hit_at
+	if locked and impact>=0. and impact<.32:
+		# The light and the seated rail answer together. Never move collision.
+		bolt.rotation.x+=sin(impact*68.)*exp(-impact*12.)*.39
+		spill.light_energy*=1.-.83*exp(-impact*13.)
 	initialized=true

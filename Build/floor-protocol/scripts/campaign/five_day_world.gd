@@ -403,6 +403,7 @@ func _interaction_hint(key: String) -> String:
 		# The seated brass bolt is the state indicator. Don't keep an Open
 		# prompt or a third completion caption over it.
 		if key=="five_laundry_back" and c.public.five_day.world.get("laundry",{}).get("latched",false): return ""
+		if key==laundry.Rhythm.GLASS and laundry.Rhythm.running(c.public): return laundry.hint(key)
 		var local_hint=laundry.hint(key)
 		if not local_hint.is_empty(): return local_hint
 	var board_hint=window.emergency.hint(key)
@@ -757,6 +758,9 @@ func transact(id: int,action: String,value: String,station: String):
 		return
 	if action=="five_call_skip":
 		if station=="phone": community_call.skip_line(id,value)
+		return
+	if action=="five_knock":
+		if value.is_empty() and station==laundry.Rhythm.GLASS: laundry.knock(id)
 		return
 	if action=="five_repair_tool":
 		if value=="pickup": repair_tool.pickup(id)

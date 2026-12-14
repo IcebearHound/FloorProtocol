@@ -856,6 +856,7 @@ static func valid(value: Variant) -> bool:
 	if not value is Dictionary or int(value.get("version",0))!=VERSION: return false
 	if not Tape.valid(value.get("night_line",{})): return false
 	if value.has("world") and not value.world is Dictionary: return false
+	if not preload("res://scripts/campaign/drum_rhythm.gd").valid(value.get("world",{}).get("laundry",{})): return false
 	if value.get("world",{}).has("intrusion") and not load("res://scripts/campaign/neighborhood_layout.gd").valid_night_snapshot(value.world.intrusion): return false
 	if not load("res://scripts/campaign/five_day_visitors.gd").valid(value.get("world",{})): return false
 	if value.get("world",{}).has("community_call") and not load("res://scripts/campaign/five_day_community_call.gd").valid(value.world.community_call): return false

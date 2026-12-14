@@ -4174,7 +4174,8 @@ func run():
 	result["time_scale"]=Engine.time_scale
 	result["resume_file"]=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_FILE")
 	result["survival_receipts"]=survival_receipts
-	result["survival_helper_sha256"]=FileAccess.get_sha256("res://dev/qa_survival_inputs.gd")
+	if not OS.get_cmdline_user_args().has("--skip-helper-digest"):
+		result["survival_helper_sha256"]=FileAccess.get_sha256("res://dev/qa_survival_inputs.gd")
 	result["experience_timeline"]=experience_timeline
 	result["phone_openings"]=phone_open_count
 	result["actual_menu_start"]=menu_start

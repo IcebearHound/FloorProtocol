@@ -192,6 +192,7 @@ func reconcile():
 		var empty=order.find("")
 		if empty>=0: order[empty]=key
 		else: order.append(key)
+	if initialized and c.active: c.item_intro.retire_spent(cached_contents,held)
 	cached_contents=held; initialized=true
 	refresh_slots(); save_layout()
 func save_layout():

@@ -172,6 +172,17 @@ func unobstructed() -> bool:
 	var box=c.actions.textbox
 	return not (is_instance_valid(pickup) and is_instance_valid(box) and box.is_visible_in_tree() and pickup.get_global_rect().intersects(box.get_global_rect()))
 
+# A fast handoff or deposit can spend a prop before its receipt fades.
+# Remove only the spent rows; the others keep the original deadline.
+func retire_spent(previous: Dictionary,held: Dictionary):
+	if recent.is_empty(): return
+	var count=recent.size()
+	for key in recent.keys():
+		if int(previous.get(key,0))>0 and int(held.get(key,0))<=0: recent.erase(key)
+	if count==recent.size(): return
+	if recent.is_empty(): pickup.hide()
+	else: draw_passive()
+
 func show_passive(rows: Array,now: int):
 	if now>=until: recent.clear()
 	for entry in rows:
@@ -180,6 +191,9 @@ func show_passive(rows: Array,now: int):
 		if recent.has(key): row.count=int(row.get("count",0))+int(entry.get("count",1))
 		recent[key]=row
 	until=now+PASSIVE_MS
+	draw_passive()
+
+func draw_passive():
 	if not is_instance_valid(pickup):
 		pickup=PanelContainer.new(); pickup.name="PickupReceipt"; pickup.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		var bg=receipt_surface(Color("#191c20ef"),Color("#3d3f42"))

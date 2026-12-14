@@ -41,7 +41,7 @@ static func sources(w):
 	for path in GRANTS:
 		# These grants already have a scene-owned source. A second handheld
 		# proxy would float over the moving drawer or mask the printed number.
-		if path.get_slice("/",0)!=event or path in ["D3-02/cargo","D3-02/kit","D3-03/pack","D5-02/folder","D5-03/rubbing","D5-07/record"]: continue
+		if path.get_slice("/",0)!=event or path in ["D2-02/cloth","D3-02/cargo","D3-02/kit","D3-03/pack","D5-02/folder","D5-03/rubbing","D5-07/record"]: continue
 		var task=w.Rules.find_task(w.c.public,path.get_slice("/",1))
 		if task.is_empty() or not w.Rules.available(w.c.public,task): continue
 		var target=w.station_target(str(task.station))
@@ -332,6 +332,9 @@ static func input(c,event: InputEvent) -> bool:
 	if not legacy.is_empty(): c.request(legacy[0],legacy[1],c.aim()); return true
 	if not c.five_day.enabled(): return false
 	var aimed_key=c.aim(); var w=c.five_day; var task=w.interaction.primary(aimed_key)
+	if aimed_key==w.laundry.Rhythm.GLASS and w.laundry.Rhythm.running(c.public):
+		w.laundry.try_glass(p)
+		return true
 	if aimed_key=="five_lower_stock":
 		var selected=str(c.get_meta("physical_pickup",""))
 		if not selected.is_empty(): c.remove_meta("physical_pickup"); c.request("physical_reserve",selected,aimed_key); return true

@@ -5,7 +5,8 @@ const BINDINGS={"laundry_counter":"laundry_service","laundry_washer":"five_laund
 const BACK="service_Laundry_DoorsWood"
 const FRONT="service_Laundry_Door"
 const COUNTER_YAW=-PI*.5
-const CYCLE_SECONDS=5.65
+const Rhythm=preload("res://scripts/campaign/drum_rhythm.gd")
+const CYCLE_SECONDS=Rhythm.CYCLE_MS*.001
 # Two lines at the door and counter (1.76 s, 1.20 s at DialogueTempo).
 const CALL_GAP=3.5
 const ECHO_LENGTH=2.16/preload("res://scripts/dialogue/dialogue_pace.gd").SPEECH_RATE
@@ -22,6 +23,8 @@ var original_admin: Node3D
 var fittings: Node3D
 var observed={}
 var listened={}
+var tap_pending=-1.
+var stride=preload("res://scripts/campaign/second_stride.gd").new()
 
 func setup(world):
 	w=world; c=w.c
@@ -43,13 +46,14 @@ func setup(world):
 		mesh.reparent(hinge,true); panels[pair[0]]={"mesh":mesh,"parent":parent,"transform":original,"hinge":hinge}
 
 func restore():
+	stride.reset()
 	for panel in panels.values():
 		if is_instance_valid(panel.mesh) and is_instance_valid(panel.parent): panel.mesh.reparent(panel.parent,true); panel.mesh.transform=panel.transform
 		if is_instance_valid(panel.hinge): panel.hinge.queue_free()
 	panels={}
 	if is_instance_valid(original_admin): original_admin.show()
 	if is_instance_valid(fittings): fittings.queue_free()
-	original_admin=null; fittings=null
+	original_admin=null; fittings=null; tap_pending=-1.
 	observed.clear(); listened.clear()
 
 func initialize(event: String):
@@ -60,6 +64,25 @@ func initialize(event: String):
 	w.spawn_actor("laundry_admin",4,Space.point(c,"B04",Vector3(-45.27,.17,-70.98)),"counter")
 	f.world.actors.laundry_admin.skin="cast/psx/Character_35_Female"
 	w.set_door(BACK,false)
+
+func try_glass(p):
+	var state=c.public.five_day.world.laundry
+	if state.get("beats",[]).size()>=Rhythm.LIMIT: return
+	if not w.interaction.looking(p,c.targets[Rhythm.GLASS]): return
+	tap_pending=float(c.public.total_time)
+	c.request("five_knock","",Rhythm.GLASS)
+
+func knock(id: int):
+	var data=c.model.data
+	if not Rhythm.running(data): return
+	var p=c.game.players.get(id)
+	var door=c.targets.get(Rhythm.GLASS)
+	if not is_instance_valid(p) or p.captured or p.lift_riding or p.monitor or p.revive_target!=0 or p.inventory.bag_open or p.inventory.busy(p): return
+	if not w.interaction.looking(p,door) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,door,2.2): return
+	if not Rhythm.record(data.five_day.world.laundry,float(data.total_time)): return
+	data.revision+=1
+	c.public=c.model.public_view()
+	c.sync_state()
 
 func room_inside(p: Vector3) -> bool:
 	var point=Space.legacy(c,"B04",p-c.ORIGIN)
@@ -216,15 +239,20 @@ func hint(key: String) -> String:
 	if key=="five_laundry_washer" and f.done.has("ticket") and not f.done.has("load"):
 		var p=c.game.local_player
 		if p.inventory.equipped=="dirty_sheet": return "[ E ] 放入外套"
-		return "[ B ] 拿出外套" if p.inventory.amount("dirty_sheet",p)>0 else "让拿着外套的人来"
+		return "[ E ] 拿出外套" if p.inventory.amount("dirty_sheet",p)>0 else "让拿着外套的人来"
 	if key=="five_laundry_dryer" and f.done.has("load") and not state.collected:
-		return "还在转" if float(state.ready_at)>float(c.public.total_time) else "[ E ] 拉开机门，取出帆布"
+		if Rhythm.running(c.public):
+			if tap_pending>=0. and float(c.public.total_time)-tap_pending<.2: return ""
+			if is_instance_valid(fittings) and float(c.public.total_time)-fittings.strike<.2: return ""
+			return "[ E ] 敲敲机门" if state.get("beats",[]).size()<Rhythm.LIMIT else ""
+		return "[ E ] 取出帆布"
 	return ""
 
 func visuals(delta: float):
 	var f=c.public.five_day; var state=f.world.get("laundry",{})
 	if is_instance_valid(original_admin): original_admin.visible=not f.world.actors.has("laundry_admin")
 	var player=c.game.local_player
+	stride.tick(w,player,delta)
 	if state.is_empty() or not is_instance_valid(player) or player.global_position.distance_squared_to(c.targets.five_laundry_back.global_position)>24.*24.:
 		if is_instance_valid(fittings):
 			fittings.queue_free(); fittings=null
@@ -242,13 +270,20 @@ func visuals(delta: float):
 		shadow.avatar.rotation.z=.125
 	var now=float(c.public.total_time)
 	fittings.update(c,f,state,now)
+	if tap_pending>=0. and fittings.strike>=tap_pending:
+		if now-tap_pending<.36 and player.inventory.equipped=="none":
+			player.arm_motion.knock_at=fittings.strike
+		tap_pending=-1.
 	var elapsed=now-float(state.loaded_at)
 	for key in panels:
 		var hinge=panels[key].hinge
 		var angle=0.
 		if f.event=="D2-02":
 			if key=="washer" and state.loaded_at>=0 and elapsed<.87: angle=1.09
-			if key=="dryer" and state.loaded_at>=0 and now>=float(state.ready_at): angle=-1.31 if state.collected else -.23
+			if key=="dryer" and state.loaded_at>=0 and now>=float(state.ready_at): angle=-1.46 if state.collected else -1.32
+			elif key=="dryer" and fittings.strike>=0.:
+				var age=now-fittings.strike-.10
+				if age>0. and age<.28: angle=.041*sin(age*62.)*exp(-age*14.)
 		hinge.rotation.y=move_toward(hinge.rotation.y,angle,delta*3.8)
 
 func dialogue(task: String) -> String:

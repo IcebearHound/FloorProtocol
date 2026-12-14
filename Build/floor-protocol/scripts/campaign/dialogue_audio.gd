@@ -74,6 +74,12 @@ func door_speech(row: Dictionary) -> bool:
 	return row.get("station","")=="visitor" and row.get("source_key","")=="repair"
 
 func enqueue(entry: Dictionary):
+	# Putting the coat in answers the counter, even on a quick turn.
+	# Don't let old instructions push the player's line past the stop
+	# cue and the real echo past the moment the bolt is available.
+	if entry.get("station","")=="five_laundry_washer" and entry.get("source_key","")=="operator":
+		pending=pending.filter(func(row): return row.get("station","")!="laundry_service")
+		if current.get("station","")=="laundry_service": interrupt_presentation()
 	# Zhou reacts to the new relay or to the shout. Don't let older repair
 	# advice play over the turn or the sprint; retain the transcript.
 	if entry.get("station","") in ["five_alley_panel","alley_light"]:

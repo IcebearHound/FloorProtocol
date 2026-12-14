@@ -584,7 +584,11 @@ func _physics_process(delta):
 		foot_clock+=delta
 		if foot_clock > (.34 if run else .53 if not crouching else .85):
 			foot_clock=0
-			game.sound.effect("step_metal" if game.world.layout.at(position).id in ["pump","power","dense"] else "step",-23 if not crouching else -33,randf_range(.94,1.07))
+			var sample="step_metal" if game.world.layout.at(position).id in ["pump","power","dense"] else "step"
+			game.sound.effect(sample,-23 if not crouching else -33,randf_range(.94,1.07))
+			var story=game.campaign
+			if is_instance_valid(story) and story.active and story.public.get("five_day",{}).get("event","")=="D2-03" and not story.public.five_day.done.has("register"):
+				story.five_day.laundry.stride.footfall(self,float(story.public.total_time),sample)
 	else: foot_clock=.2
 	var target_height=1.04 if crouching else 1.64
 	var shake = sin(bob)*.022*minf(horizontal/3,1) if game.head_bob else 0.0
