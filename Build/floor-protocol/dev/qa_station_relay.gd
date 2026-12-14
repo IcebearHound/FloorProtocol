@@ -17,6 +17,13 @@ func report(label):
 	print("PLATFORM ",label," aim=",c.aim()," at=",p.position-c.ORIGIN," prompt=",c.prompt.text," notice=",c.notice.text)
 
 func stage_task(id: String,station: String,target: String) -> bool:
+	if id=="train":
+		mark_player(1,c.ORIGIN+e.entry+Vector3(.12,0,4.42))
+		p.yaw=0.; p.pitch=-.22
+		await step(20)
+		var ghost=e.route.phantom
+		if not check(ghost.is_visible_in_tree() and ghost.position.distance_to(e.entry)<2. and e.transfer.tracks.tiles.get_shader_parameter("trail")==1.,"an invitation brings the caller and wet prints to the actual door"): return false
+		await shot("boarding-line")
 	mark_player(1,c.five_day.approach(station))
 	await step(22)
 	if not await focus_on(target): return false
@@ -27,20 +34,27 @@ func stage_task(id: String,station: String,target: String) -> bool:
 	return await wait_for(func(): return c.public.five_day.done.has(id),"real action "+id,8.)
 
 func phone_test() -> bool:
+	var at=c.five_day.approach("station_phone")
+	var point=at+Vector3(.52 if host else -.52,0,.12)
 	if host:
-		var at=c.five_day.approach("station_phone")
-		mark_player(1,at+Vector3(.52,0,.12))
+		mark_player(1,point)
 		mark_player(c.ready_peers.keys()[0],at+Vector3(-.52,0,.12))
 		write("position")
 	elif not await wait_for(func():return marked("position"),"declared phone positions"): return false
-	await step(42)
+	# The file flags synchronize the test, not the game's reliable pose
+	# channel. Wait for the actual local camera to reach the phone.
+	if not await wait_for(func():return p.position.distance_to(point)<.23,"authoritative phone mark reached locally",12.): return false
+	await step(12)
+	report("phone-mark")
 	if not await focus_on("five_evac_phone"): return false
+	if not check(e.route.phantom.is_visible_in_tree() and e.route.phantom.position.distance_to(e.transfer.desk)<3.,"both clients see one caller before pickup"): return false
 	await take()
 	if not check(c.modal_key=="five_evac_record" and c.field_panel.keys[KEY_R].is_visible_in_tree(),"incoming visible to both"): return false
 	if not await join_at("lift"): return false
 	if not host: await take()
 	if not await wait_for(func(): return s().get("line",{}).get("invited",false),"guest's invitation arrives on shared circuit",5.): return false
 	if not check(s().live.size()==2 and not s().boarded,"two people, no third identity"): return false
+	if not check(not e.route.phantom.visible,"the unlisted figure has left the phone on both clients"): return false
 	await shot("invited")
 	if not await join_at("invite"): return false
 	if host: await take(KEY_R)
@@ -61,6 +75,7 @@ func phone_test() -> bool:
 
 func play_scene():
 	p=game.local_player; game.pointer.engaged=true; e=c.five_day.evacuation
+	if not host and not await wait_for(func():return c.arrival_epoch==c.session_clock_epoch,"lobby pose received",20.): return
 	await step(36)
 	if not await join_at("spawn") or not await phone_test(): return
 	if host:
@@ -74,6 +89,10 @@ func play_scene():
 	if not await wait_for(func():return e.ride.active(c.public),"party boards automatically",50.): return
 	if not check(s().manifest.size()==2 and s().seats.size()==2 and s().line.invited,"actual pair assigned two seats, no extra seat"): return
 	var index=e.ride.slot(c.public,p.peer_id)
+	if not await wait_for(func():return s().ride_seconds>=6.,"card reaches patient",12.): return
+	var received=is_instance_valid(e.ride.receiver) and e.ride.receiver.is_visible_in_tree()
+	if not check(received==(e.ride.patient(c.public)==p) and e.ride.card.is_visible_in_tree(),"only the patient gets the first-person sleeve, both see the same returned card"): return
+	await shot("handoff")
 	if not await wait_for(func():return is_instance_valid(e.stranger) and e.route.phantom.visible,"both see the extra passenger",20.): return
 	await shot("before")
 	if not await join_at("ghost"): return

@@ -4,7 +4,11 @@ extends RefCounted
 const SIZE=Vector2(.26,.19)
 const STEPS=["1  洁净 / 污染分开","2  拆开密封敷料","3  记下受伤时间"]
 const DIAGRAM="""<svg xmlns="http://www.w3.org/2000/svg" width="900" height="600" viewBox="0 0 900 600">
-<rect width="900" height="600" fill="#f8f4e8"/><g stroke="#263c43" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<rect width="900" height="600" fill="#e4decd"/>
+<path d="M16 8H884V592H16Z" stroke="#788b81" stroke-width="3" fill="none"/>
+<path d="M56 20V76M28 48H84" stroke="#983a29" stroke-width="21"/>
+<path d="M750 29H869M750 51H834M750 71H809" stroke="#536960" stroke-width="9"/>
+<path d="M20 420H880V581H20Z" fill="#c5d3c6"/><path d="M45 500H855" stroke="#96a69f" stroke-width="2"/><g stroke="#263c43" stroke-width="10" fill="none" stroke-linecap="round" stroke-linejoin="round">
 <path d="M20 90H880M300 100V390M600 100V390M20 410H880"/>
 <path d="M40 275H265M55 275V330M250 275V330"/><path d="M45 165H145V255H45Z" fill="#d8ede5"/><path d="M175 175L240 160L260 220L195 240Z" fill="#dec6be"/>
 <path d="M68 203L90 226L127 183" stroke="#397565"/><path d="M188 185L240 223M235 179L194 229" stroke="#aa4b39"/>
@@ -38,9 +42,9 @@ func setup(parent: Node3D):
 	texture=prepare_diagram()
 	face=MeshInstance3D.new(); face.name="PrintedEmergencyDiagrams"; paper.add_child(face); var plane=PlaneMesh.new(); plane.size=SIZE; face.mesh=plane; face.position.y=.0012
 	var mat=StandardMaterial3D.new(); mat.albedo_texture=texture; mat.roughness=1; mat.cull_mode=BaseMaterial3D.CULL_DISABLED; face.material_override=mat
-	labels.append(print_line("医院图示卡 · 留给接诊人员",Vector3(0,.002,-.082),.00020))
+	labels.append(print_line("医院图示卡 · 留给接诊人员",Vector3(0,.002,-.080),.00043))
 	for i in 3: labels.append(print_line(STEPS[i],Vector3((i-1)*SIZE.x/3.0,.002,.025),.00015))
-	record_label=print_line("受伤：____ : ____\n部位：________  已用：________",Vector3(0,.002,.065),.00018)
+	record_label=print_line("受伤：____ : ____\n部位：________  已用：________",Vector3(0,.002,.064),.000345)
 	content_key="blank"
 func print_line(text: String,at: Vector3,pixel: float) -> Label3D:
 	var label=Label3D.new(); paper.add_child(label); label.text=text; label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); label.font_size=28; label.pixel_size=pixel; label.outline_size=0; label.modulate=Color("263c43"); label.no_depth_test=false; label.billboard=BaseMaterial3D.BILLBOARD_DISABLED; label.position=at; label.rotation.x=-PI/2

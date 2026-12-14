@@ -326,7 +326,7 @@ func pull_line(c,item: String):
 func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
 	var key=equipment.current_item if serving.is_empty() else serving
-	if key not in Props.SLEEVED: return
+	if key not in Props.SLEEVED and not preload("res://scripts/story_document_model.gd").supports(key): return
 	var item=equipment.items.get(key) if serving.is_empty() else portion
 	if not is_instance_valid(item): return
 	var shown=player.held_light if key=="flashlight" else item_models.get(key)
@@ -406,6 +406,14 @@ func place_sleeve(equipment,change: Transform3D,impact: float=-1.,handle: Vector
 		proxy.set_bone_pose_rotation(i,src.get_bone_pose_rotation(i))
 		proxy.set_bone_pose_scale(i,src.get_bone_pose_scale(i))
 	sleeve_solver.solve("right",wrist.origin)
+	if impact<0. and preload("res://scripts/story_document_model.gd").supports(equipment.current_item):
+		var fore=sleeve_solver.world_pose(chain.forearm)
+		var axis=(wrist.origin-fore.origin).normalized()
+		var pad=equipment.palms.right.frame.x
+		var before=sleeve_solver.world_pose(chain.hand).basis.orthonormalized()*pad
+		var after=wrist.basis.orthonormalized()*pad
+		var roll=before.slide(axis).signed_angle_to(after.slide(axis),axis)
+		sleeve_solver.orient(chain.forearm,Basis(axis,roll*.7)*fore.basis.orthonormalized())
 	sleeve_solver.orient(chain.hand,wrist.basis.orthonormalized())
 	if impact>=0.:
 		for child in proxy.get_bone_children(chain.hand):

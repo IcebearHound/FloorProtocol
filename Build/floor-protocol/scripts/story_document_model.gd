@@ -46,7 +46,16 @@ static func art(key: String) -> Texture2D:
 			marks='<rect x="65" y="165" width="470" height="220" rx="8"/><path d="M80 180L520 370M80 220L470 380M130 165L530 330M80 290L320 385" stroke="#c6c6b9" stroke-width="3"/><path d="M100 205H500M100 345H500"/>'
 		"laundry_ticket":
 			marks='<rect x="100" y="160" width="400" height="240" stroke-dasharray="16 12"/><path d="M220 210L185 315H335M300 205V355" stroke-width="18"/><path d="M370 215H445M370 245H445M370 275H445"/>'
-	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="600" height="760" viewBox="0 0 600 760"><rect width="600" height="760" fill="#f1eddf"/><path d="M38 112H562M38 '+('645' if key=="blueprint" else '570')+'H562" stroke="#a4afa5" stroke-width="3"/><g fill="none" stroke="'+ink+'" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">'+marks+'</g>'+('' if key=="blueprint" else '<path d="M60 650H540M60 680H420" fill="none" stroke="#b3b9ad" stroke-width="4"/>')+'</svg>'
+	var stock='<rect width="600" height="760" fill="#d9d1b8"/><path d="M0 380H600V760H0Z" fill="#d4caae"/>'
+	if key=="blueprint":
+		ink="#1e495a"
+		stock='<rect width="600" height="760" fill="#c0cebf"/><path d="M0 380H600V760H0Z" fill="#b3c4b9"/>'
+		var grid=""
+		for u in range(30,580,30): grid+="M%d 30V730"%u
+		for v in range(30,740,30): grid+="M30 %dH570"%v
+		stock+='<path d="'+grid+'" stroke="#8faca9" stroke-width="1"/><rect x="21" y="22" width="558" height="712" fill="none" stroke="#537477" stroke-width="4"/><path d="M38 55H137V97H38ZM470 55H556V65H470ZM470 78H526V88H470Z" fill="#35595f"/>'
+	stock+='<path d="M289 0L301 760M0 377L600 379" stroke="#483d32" opacity=".15" stroke-width="6"/><path d="M293 0L305 760M0 381L600 383" stroke="#fff8dd" opacity=".53" stroke-width="4"/><path d="M600 0L545 0L600 59Z" fill="#a9a48d"/>'
+	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="600" height="760" viewBox="0 0 600 760">'+stock+'<path d="M38 112H562M38 '+('645' if key=="blueprint" else '570')+'H562" stroke="#a4afa5" stroke-width="3"/><g fill="none" stroke="'+ink+'" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">'+marks+'</g>'+('' if key=="blueprint" else '<path d="M60 650H540M60 680H420" fill="none" stroke="#b3b9ad" stroke-width="4"/>')+'</svg>'
 	var image=Image.new(); var error=image.load_svg_from_string(svg)
 	if error!=OK: push_error("Cannot rasterize printed document: "+key); return null
 	textures[key]=ImageTexture.create_from_image(image); return textures[key]
@@ -69,8 +78,10 @@ static func create(key: String,library) -> Node3D:
 	var face=MeshInstance3D.new(); face.name="PrintedFace"; root.add_child(face)
 	var plane=QuadMesh.new(); plane.size=Vector2(.215,.275); face.mesh=plane; face.position.z=.0011
 	var print_material=StandardMaterial3D.new(); print_material.albedo_texture=art(key); print_material.roughness=.96; face.material_override=print_material
-	label(root,"DocumentTitle",TYPES[key],Vector3(0,.11,.0015),.00025)
+	label(root,"DocumentTitle",TYPES[key],Vector3(0,.11,.0015),.00048)
 	if key=="blueprint":
+		var stamp=label(root,"SegmentMark","",Vector3(-.043,.034,.0015),.00079)
+		stamp.modulate=Color("993d27"); stamp.rotation.z=.09
 		label(root,"HatchOrientation","卫生间盖板 · 从门口看",Vector3(0,.007,.0015),.00036)
 	label(root,"DocumentDetail","线路示意 · 非等比例" if key=="blueprint" else "原件随行 · 展开核对",Vector3(0,-.112 if key=="blueprint" else -.10,.0015),.00031 if key=="blueprint" else .00019)
 	if key=="plate_rubbing": label(root,"SectionIdentifier","区段 / 旁路",Vector3(0,.015,.0015),.00038)
@@ -81,12 +92,42 @@ static func update(root: Node3D,view: Dictionary):
 		var provider=root.get_meta("medical_document_provider",null)
 		var record=view.get("five_day",{}).get("world",{}).get("medical_care",{}).get("record",{})
 		if provider!=null and not record.is_empty(): provider.update_record(record)
+	elif key=="blueprint":
+		var story=view.get("five_day",{})
+		root.get_node("SegmentMark").text=str(story.get("codes",{}).get("section","")) if story.get("items",{}).get("plate_rubbing",false) else ""
 	elif key=="plate_rubbing":
 		var section=str(view.get("five_day",{}).get("codes",{}).get("section",""))
 		if section.is_empty(): return
 		var expected=int(section.trim_prefix("M-"))%3+1
 		root.get_node("SectionIdentifier").text=section+"\nBP-"+str(expected)
+static func reading_basis(actor: Node3D) -> Basis:
+	return actor.global_basis.orthonormalized()*Basis(Vector3.UP,PI)*Basis.from_euler(Vector3(-.37,-.21,.085))
+
+static func pinch() -> Basis:
+	# Across the lower outside corner, leaving the notes and diagram clear.
+	var digits=Vector3(-.86,.48,-.18).normalized()
+	var face=Vector3.FORWARD.slide(digits).normalized()
+	return Basis(face,digits,face.cross(digits))
+
+static func present(equipment,item: Node3D,key: String):
+	var wrist=equipment.world_pose(equipment.chains.right.hand)
+	var face=wrist.basis.orthonormalized()*equipment.palms.right.frame*pinch().inverse()
+	var size=Medical.SIZE if key in ["medical_record","medical_card"] else Vector2(.22,.28)
+	var corner=Vector3(size.x*.5,-size.y*.5,0)
+	# Use the lowest pad inside the actual sheet footprint, not a bounding
+	# box centre. On the mitten rigs only one articulated digit is present.
+	var seat=corner+Vector3(.104,-.012,0)
+	var depth=INF
+	for offset in equipment.palm_points("right",face):
+		var digit=seat+offset
+		if digit.x<=corner.x and digit.y>=corner.y: depth=minf(depth,digit.z)
+	if not is_finite(depth):
+		item.hide()
+		return
+	seat.z=.002-depth
+	item.global_transform=Transform3D(face,wrist.origin-face*seat)
+
 static func first_person_pose() -> Transform3D:
 	# Printed +Z faces the reader. Generic props use a 180-degree turn, which
 	# hid these sheets' printed side and reduced horizontal paper to an edge.
-	return Transform3D(Basis.from_euler(Vector3(-.12,0,-.09)),Vector3(-.20,-.14,-.56))
+	return Transform3D(Basis.from_euler(Vector3(-.25,-.21,.086)),Vector3(.263,-.118,-.613))

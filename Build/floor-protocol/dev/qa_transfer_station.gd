@@ -35,6 +35,9 @@ func reclaim_evacuation_case() -> bool:
 	return await super.reclaim_evacuation_case()
 
 func aim(target: Node3D):
+	if c.public.stage!="home":
+		await super.aim(target)
+		return
 	var e=c.five_day.evacuation
 	if target==c.targets.five_evac_train and not plate_checked and not c.public.five_day.done.has("train"):
 		plate_checked=true
@@ -50,3 +53,49 @@ func aim(target: Node3D):
 		if not check(e.state().observations[c.member_tokens[1]].get("train",0)==0.,"an interrupted number check restarts"): return
 	await super.aim(target)
 	if target==c.targets.five_evac_train: await capture_endpoint("number")
+	if target==c.targets.five_evac_phone and e.Call.phase(c.public.five_day,c.public.total_time)=="incoming":
+		check(e.route.phantom.is_visible_in_tree() and e.route.phantom.position.distance_to(e.transfer.desk)<3.,"the unlisted caller is actually beside the ringing handset")
+		await capture_endpoint("caller")
+
+func capture_endpoint(tag: String="endpoint"):
+	var e=c.five_day.evacuation
+	if tag=="station-actual-platform-leg-2":
+		# At the platform turn, look down the last stretch of guide strip.
+		var delta=e.entry+c.ORIGIN-p.global_position
+		p.yaw=atan2(-delta.x,-delta.z); p.pitch=-.25
+		await step(6)
+	if tag.begins_with("station-held-"):
+		var key=tag.trim_prefix("station-held-")
+		await step(35)
+		var arm=p.arm_motion
+		var page=arm.item_models.get(key)
+		check(p.held_arms.is_visible_in_tree() and arm.overlay.visible and is_instance_valid(page) and page.is_visible_in_tree() and arm.grip_error<.003,"an original sleeve holds the sheet at the final wrist: "+key)
+		if key=="blueprint" and is_instance_valid(page):
+			check(page.get_node("SegmentMark").text==c.public.five_day.codes.section and c.public.five_day.items.plate_rubbing,"printed segment is the one physically rubbed in this run")
+	if tag.begins_with("checkpoint-") or tag.begins_with("station-held-"):
+		var lamps=e.transfer.lamps
+		var ok=true
+		for task in e.w.Rules.current(c.public).tasks:
+			if not lamps.has(task.id): continue
+			var power=lamps[task.id].emission_energy_multiplier
+			if c.public.five_day.done.has(task.id): ok=ok and power>0. and power<.7
+			elif e.w.Rules.available(c.public,task): ok=ok and power>.7
+			else: ok=ok and power==0.
+		check(ok,"only available services call for attention: "+tag)
+	if tag=="train-card-returned":
+		var ride=e.ride
+		check(ride.cradle and ride.cradle.patient_arm.is_visible_in_tree() and ride.cradle.dressing.is_visible_in_tree(),"the seated patient receives the page on their bandaged arm")
+		var box=c.actions.textbox
+		var first=INF
+		var half=ride.medical_card.SIZE*.5
+		for x in [-half.x,half.x]:
+			for z in [-half.y,half.y]:
+				first=minf(first,p.camera.unproject_position(ride.card.to_global(Vector3(x,0,z))).y)
+		check(box.is_visible_in_tree() and box.get_global_rect().end.y<first,"live train caption clears every corner of the original medical record")
+	await super.capture_endpoint(tag)
+	if tag=="train-card-returned":
+		# Looking away lets the uninvited passenger enter the aisle.
+		for i in 900:
+			if not e.ride.active(c.public) or c.public.five_day.world.evacuation.ride_seconds>=15.: break
+			await step()
+		if e.ride.active(c.public): await super.capture_endpoint("one-too-many")

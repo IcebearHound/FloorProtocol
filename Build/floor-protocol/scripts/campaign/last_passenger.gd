@@ -12,6 +12,7 @@ var previous=-1.
 var previous_step=-1
 var cleared=false
 var glow: OmniLight3D
+var spill: OmniLight3D
 var voice: AudioStreamPlayer3D
 var progress=0.
 var matched=false
@@ -73,6 +74,7 @@ func mount(e):
 	set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
 	offset_left=-157; offset_right=157; offset_top=-181; offset_bottom=-119
 	glow=e.transfer.light(e.train_frame,Vector3.ZERO,Color("c67343"),0.,2.76)
+	spill=e.transfer.light(e.train_frame,Vector3.ZERO,Color("8ad1c6"),0.,2.24)
 	voice=AudioStreamPlayer3D.new(); e.train_frame.add_child(voice)
 	voice.stream=preload("res://assets/five-day/authored/platform-aboard.wav")
 	voice.bus="SFX"; voice.pitch_scale=.82; voice.unit_size=3.; voice.volume_db=-7.
@@ -104,7 +106,9 @@ func sync(e,s: Dictionary):
 		lamps[i].bulb.light_energy=.78*scale
 		lamps[i].strip.emission_energy_multiplier=1.2*scale
 		if previous>=0. and previous<10.+i*.55 and t>=10.+i*.55: c.game.sound.spatial("switch",lamps[i].bulb.global_position,-12)
-	glow.light_energy=.65*smoothstep(FIRST,FIRST+.56,t) if in_view else 0.
+	var reveal=smoothstep(FIRST,FIRST+.56,t) if in_view else 0.
+	glow.light_energy=(.54+.31*progress)*reveal
+	spill.light_energy=2.07*reveal
 	if in_view:
 		if is_instance_valid(player):
 			var look=gaze(player)
@@ -113,7 +117,10 @@ func sync(e,s: Dictionary):
 		figure.position=at
 		figure.rotation=Vector3(0.,1.56-close*.58,.088+.07*close)
 		figure.moving=progress<=0. and close<1. and waiting==0
-		glow.global_position=here+Vector3(-.47,1.28,-.53)
+		# The live aisle fitting behind his shoulder picks out the head;
+		# looking directly at him brings out the face, not an outline HUD.
+		spill.global_position=here+Vector3(-.48,1.69,.32)
+		glow.global_position=here+Vector3(.73,1.33,-.31)
 		voice.global_position=here+Vector3.UP*1.36
 		if invited and previous>=0. and previous<FIRST: voice.play()
 		var index=int(close*(8. if invited else 3.))

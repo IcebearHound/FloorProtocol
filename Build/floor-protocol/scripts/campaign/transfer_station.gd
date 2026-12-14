@@ -20,6 +20,7 @@ var carriage: Label3D
 var destination: Label3D
 var code: Label3D
 var train_tag: Node3D
+var tracks
 var route_marks=[]
 var plate_lamps=[]
 var ceiling=[]
@@ -40,6 +41,9 @@ func build(owner,origin: Vector3):
 	e.props.add_child(self)
 	desk=origin
 	if not e.Space.active(e.c): approach_lights()
+	tracks=preload("res://scripts/campaign/platform_tracks.gd").new()
+	add_child(tracks)
+	tracks.install(e,desk)
 	build_counter()
 	build_plate()
 
@@ -97,7 +101,8 @@ func build_counter():
 	for i in 4:
 		var pad=mount(root,Vector3([-1.44,-.45,.45,1.44][i],2.067,-.213))
 		var task=["answer","batch","medical","terminal"][i]
-		lamps[task]=lit(plate(pad,Vector3.ZERO,Vector3(.42,.024,.014),PAINT),GOLD)
+		plate(pad,Vector3(0,0,-.007),Vector3(.475,.047,.009),INK)
+		lamps[task]=lit(plate(pad,Vector3.ZERO,Vector3(.42,.024,.014),CAST),GOLD)
 	var stand=mount(root,Vector3(-.76,0,.018))
 	plate(stand,Vector3(0,1.,0),Vector3(.023,.42,.027),TRIM)
 	plate(stand,Vector3(0,1.265,0),Vector3(.425,.467,.039),INK)
@@ -107,7 +112,7 @@ func build_counter():
 	turnout=print_on(stand,Vector3(0,1.278,.03),"",.04)
 	plate(stand,Vector3(0,1.151,.028),Vector3(.38,.133,.006),PAPER)
 	section=print_on(stand,Vector3(0,1.151,.032),"",.087,INK)
-	lamps.route=lit(plate(stand,Vector3(0,1.066,.028),Vector3(.3,.013,.012),PAINT),GOLD)
+	lamps.route=lit(plate(stand,Vector3(0,1.066,.028),Vector3(.3,.013,.012),CAST),GOLD)
 	var stand_med=mount(root,Vector3(.748,0,.018))
 	plate(stand_med,Vector3(0,.93,0),Vector3(.028,.29,.026),TRIM)
 	plate(stand_med,Vector3(0,1.151,0),Vector3(.388,.365,.04),INK)
@@ -133,8 +138,9 @@ func build_counter():
 		plate(stop,Vector3(0,.331,0),Vector3(.068,.61,.068),CAST)
 		lit(plate(stop,Vector3(0,.665,0),Vector3(.081,.126,.081),PAINT),GOLD)
 		light(stop,Vector3(0,.67,.2),Color("ffb960"),.11,1.53)
-	for i in 26:
-		lit(plate(root,Vector3(-2.+i*.16,.009,2.21),Vector3(.115,.004,.13),GOLD),GOLD).emission_energy_multiplier=.43
+	if not tracks.tiles:
+		for i in 26:
+			lit(plate(root,Vector3(-2.+i*.16,.009,2.21),Vector3(.115,.004,.13),GOLD),GOLD).emission_energy_multiplier=.43
 	shots.five_evac_receiver=[desk+Vector3(-.484,1.442,1.23),desk+Vector3(-.478,1.382,-.046),39.]
 	shots.five_evac_medic=[desk+Vector3(.552,1.428,1.33),desk+Vector3(.469,1.329,-.087),40.]
 	shots.five_evac_phone=[desk+Vector3(-1.285,1.371,.207),desk+Vector3(-1.198,.84,-.223),40.]
@@ -224,10 +230,17 @@ func sync(f: Dictionary,s: Dictionary):
 	telephone(f,t)
 	for i in route_marks.size():
 		route_marks[i].emission_energy_multiplier=.31+.99*maxf(0.,1.-absf(fmod(t*3.,12.)-i-1.))
-	for key in lamps:
-		var active=f.event=="E-02" and not f.done.has(key)
-		lamps[key].emission=GOLD if active else GREEN
-		lamps[key].emission_energy_multiplier=1.35 if f.event=="E-02" else .1
+	tracks.sync(e,f,s,t)
+	if f.event=="E-02":
+		for task in e.w.Rules.current(e.c.public).tasks:
+			var key=task.id
+			if not lamps.has(key): continue
+			var done=f.done.has(key)
+			var ready=e.w.Rules.available(e.c.public,task)
+			lamps[key].emission=GREEN if done else GOLD
+			lamps[key].emission_energy_multiplier=.57 if done else 1.32+.56*sin(t*4.) if ready else 0.
+	else:
+		for lamp in lamps.values(): lamp.emission_energy_multiplier=0.
 	badge.text=r.staff.credential
 	turnout.text="%s    /    第 %s 批"%[r.staff.time,r.staff.batch]
 	section.text=r.entrance.section
@@ -303,7 +316,7 @@ func hint(key: String) -> String:
 	var p=c.game.local_player
 	if not item.is_empty():
 		if int(Items.owned(c.public,p.peer_id).get(item,0))==0: return "让带图纸的队友来" if id=="route" else "让带伤情卡的队友来"
-		if p.inventory.busy(p): return "正在取出…"
+		if p.inventory.busy(p): return tip
 	return "[ E ] "+verb(id)+"   "+tip
 
 func use(task: Dictionary):

@@ -26,7 +26,7 @@ var serial=0
 var output="res://qa/equipment-binding"
 var camera: Camera3D
 const SKINS=["cast/psx/Character_23_Female_Doctor","cast/psx/Character_24_Female_Doctor","cast/psx/Character_17_Female_Police","characters/employee"]
-const ITEMS=["water","flashlight","detector","badge","aid","battery","lure","tool","terminal","powerbank","phone","camera","radio","repair_pliers"]
+const ITEMS=["water","flashlight","detector","badge","aid","battery","lure","tool","terminal","powerbank","phone","camera","radio","repair_pliers","blueprint","paper_map","plate_rubbing","laundry_ticket","medical_card","medical_record"]
 func _initialize(): call_deferred("run")
 func check(ok: bool,label: String):
 	checks.append({"name":label,"passed":ok})
@@ -38,10 +38,17 @@ func observe(equipment):
 	var item=equipment.items[key]; var hand=equipment.world_pose(equipment.chains.right.hand)
 	var bounds=equipment.library.bounds(item,item.transform.affine_inverse())
 	var distance=INF; var inverse=item.global_transform.affine_inverse()
+	var sheet=preload("res://scripts/story_document_model.gd").supports(key)
+	var extent=Vector2(.13,.095) if key in ["medical_card","medical_record"] else Vector2(.11,.14)
+	var pad=INF
 	for vertex in equipment.palms.right.skin:
-		var world=Vector3.ZERO
-		for part in vertex: world+=(equipment.world_pose(part[0])*part[1])*part[2]
-		var point=inverse*world
+		var world=Vector3.ZERO; var weight=0.
+		for part in vertex:
+			world+=(equipment.world_pose(part[0])*part[1])*part[2]
+			weight+=part[2]
+		var point=inverse*(world/weight)
+		if sheet and absf(point.x)<=extent.x and absf(point.y)<=extent.y:
+			pad=minf(pad,point.z)
 		var closest=Vector3(clampf(point.x,bounds.position.x,bounds.end.x),clampf(point.y,bounds.position.y,bounds.end.y),clampf(point.z,bounds.position.z,bounds.end.z))
 		distance=minf(distance,point.distance_to(closest))
 	if distance==INF:
@@ -49,7 +56,7 @@ func observe(equipment):
 			var local=inverse*(hand*point)
 			var closest=Vector3(clampf(local.x,bounds.position.x,bounds.end.x),clampf(local.y,bounds.position.y,bounds.end.y),clampf(local.z,bounds.position.z,bounds.end.z))
 			distance=minf(distance,local.distance_to(closest))
-	observed={"key":key,"distance":distance,"wrist":hand.origin,"item":item.global_position,"basis":item.global_basis,"error":equipment.hand_error}
+	observed={"key":key,"sheet":sheet,"pad":pad,"distance":distance,"wrist":hand.origin,"item":item.global_position,"basis":item.global_basis,"error":equipment.hand_error}
 func shot(label: String,player):
 	if DisplayServer.get_name()=="headless": return
 	camera.position=player.to_global(Vector3(-.85,1.42,1.05)); camera.look_at(player.to_global(Vector3(-.17,1.23,.28)))
@@ -89,6 +96,8 @@ func run():
 				var label=skin+"/"+key+"/"+pose[0]+"/"+str(player.held_item.lowered)
 				check(serial>before and observed.get("key","")==key,label+" updated from rendered skeleton")
 				if observed.is_empty(): continue
+				if observed.sheet:
+					check(observed.pad>=.001 and observed.pad<=.003,label+" actual pad touches printed side without piercing it")
 				check(observed.distance<.025,label+" hand touches prop ("+str(observed.distance)+")")
 				if player.held_item.lowered==0: check(observed.error<.055,label+" arm reaches without stretching")
 				check(absf(observed.basis.get_scale().x-1)<.001,label+" item retains world size")

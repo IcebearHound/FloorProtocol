@@ -724,7 +724,7 @@ func refresh_objective_hud(delta: float=0.0):
 	# The resident can still be speaking when the player takes the trolley.
 	if is_instance_valid(actions.textbox):
 		var counter=is_instance_valid(actions.evidence_focus) and actions.evidence_focus.visible
-		actions.textbox.field_baseline=233. if retreat else 864. if counter else 739.
+		actions.textbox.field_baseline=171. if five_day.evacuation.ride.active(public) else 233. if retreat else 864. if counter else 739.
 	if retreat:
 		title.text="东门   00:%02d"%ceili(public.five_day.gate_remaining)
 		field_heading.text="他们来了"

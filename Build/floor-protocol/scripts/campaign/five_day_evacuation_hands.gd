@@ -177,6 +177,16 @@ func reach(side: String,point: Vector3,normal: Vector3):
 		var pitch=.21 if side==case_side else .08
 		fingers=along*cos(pitch)+Vector3.DOWN*sin(pitch)
 		normal=Vector3.DOWN*cos(pitch)-along*sin(pitch)
+	else:
+		# Brace the near shoulder with the fingers turned up, cradle the
+		# forearm with the other hand. The helper's view can turn freely;
+		# do not project the view ray onto the patient's arm (singular
+		# precisely when the helper is looking straight at it).
+		var patient=route.support_patient()
+		if is_instance_valid(patient):
+			var forward=patient.avatar.global_basis.z
+			var along=Vector3.UP+.83*forward if side=="right" else .67*Vector3.UP-.81*forward
+			if along.slide(normal).length()>.14: fingers=along.slide(normal).normalized()
 	var frame=Basis(normal,fingers,normal.cross(fingers)).orthonormalized()
 	var wrist_basis=frame*equipment.palms[side].frame.inverse()*Basis.from_scale(hand.basis.get_scale())
 	var wrist=point-wrist_basis*offset
@@ -190,8 +200,7 @@ func reach(side: String,point: Vector3,normal: Vector3):
 		equipment.reach_with_clavicle(equipment.chains[side],converted)
 	equipment.solve(side,converted)
 	var solved=(rig.global_basis*source.global_basis.inverse()*wrist_basis).orthonormalized()
-	if solid: align_hand(equipment,side,solved)
-	else: equipment.orient(equipment.chains[side].hand,solved)
+	align_hand(equipment,side,solved)
 	for finger in equipment.palms[side].fingers:
 		# Start from source joint rests, rather than accumulating last frame's
 		# curl or a competing equipment grip on the same finger chain.
@@ -230,8 +239,8 @@ func capture():
 	for side in equipment.chains:
 		# The knuckle end of this Skin shares weights with the first finger
 		# bones. Include that geometry for a grip; the palm-only vertices
-		# end just 18 mm from the wrist. Keep the original support-pair tags.
-		var grip=targets.has(side) and hard_grip(side)
+		# end just 18 mm from the wrist, inside the sleeve on some skins.
+		var grip=targets.has(side)
 		var points=final_points(side+("_hand" if grip else "_palm")); var hand=skin_hand(side)
 		if points.is_empty(): continue
 		var reference=targets.get(side,hand.origin+player.avatar.global_basis*Vector3(0,.025,.025))
@@ -303,7 +312,7 @@ func update_view_rigs():
 		var tangent=rest-closest; tangent-=normal*(tangent.dot(normal)/normal.length_squared())
 		var radius=sqrt(maxf(0,reach*reach-closest.distance_squared_to(local_hand)))
 		var anchor=camera.to_global(closest+tangent.limit_length(radius))
-		var grip=targets.has(side) and hard_grip(side)
+		var grip=targets.has(side)
 		var joint=Vector3.ZERO
 		if grip:
 			# Solve backwards from the same final wrist. Give the elbow
@@ -314,6 +323,8 @@ func update_view_rigs():
 			var look=-camera.global_basis.z
 			var aside=smoothstep(.26,.9,look.dot(outward))
 			var pole=(outward*.37-along+Vector3.UP*.12).normalized()
+			if not hard_grip(side):
+				pole=(camera.global_basis*Vector3(-.46 if side=="left" else .28,-.38,.74)-along*.75).normalized()
 			var near_lens=camera.global_basis*Vector3(0,-.57,.82)
 			pole=pole.lerp(near_lens,aside*.48).normalized()
 			var upper=shoulder.distance_to(source_elbow)

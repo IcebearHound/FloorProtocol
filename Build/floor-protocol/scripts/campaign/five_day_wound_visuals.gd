@@ -181,7 +181,7 @@ func build_patient_arm(p) -> bool:
 		meshes.append({"copy":copy,"source":weakref(source)})
 	return not meshes.is_empty()
 
-func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null,reach: Vector3=Vector3.ZERO,supporting: bool=false,lens: Camera3D=null) -> Transform3D:
+func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node3D=null,reach: Vector3=Vector3.ZERO,supporting: bool=false,lens: Node3D=null) -> Transform3D:
 	var palm_up:=supporting or bottle!=null
 	var eye: Transform3D=lens.global_transform if lens else p.camera.global_transform
 	view_solver.actor=lens if lens else p.camera

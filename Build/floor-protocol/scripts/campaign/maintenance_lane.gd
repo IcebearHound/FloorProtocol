@@ -357,7 +357,7 @@ func sync(f: Dictionary,s: Dictionary):
 		var band=row[0]
 		band.emission=GREEN if steady and near_hand else GOLD
 		band.emission_energy_multiplier=.56 if steady and near_hand else .49+.12*sin(now*5.) if near_hand else .127
-	if f.event=="E-02" and s.get("boarded",false):
+	if f.event=="E-02":
 		back_lamp.light_energy=0.
 		gate_lamp.light_energy=.19
 		return

@@ -14,6 +14,8 @@ var card_label: Label3D
 var card_home={}
 var medic_home={}
 var offered=false
+var receiver: Node3D
+var cradle
 func setup(evac):
 	_evac=weakref(evac); seats=[]; poses={}; offered=false
 	for mesh in e.train_frame.find_children("*","MeshInstance3D",true,false):
@@ -120,14 +122,58 @@ func hand(p) -> Vector3:
 		for i in rig.get_bone_count():
 			if Motion.tag(rig.get_bone_name(i))=="right_hand": return (rig.global_transform*rig.get_bone_global_pose(i)).origin
 	return p.global_position+Vector3.UP*.9
+# The wrist belongs to the seated body. Turning to the aisle must not
+# sweep the paper across the windows or drag the sleeve with the gaze.
+func receive(hurt,seconds: float,lap: Transform3D) -> Transform3D:
+	if not hurt.local or not is_instance_valid(hurt.equipment) or seconds<2.4:
+		if is_instance_valid(receiver): receiver.hide()
+		return lap
+	if not is_instance_valid(receiver):
+		receiver=Node3D.new()
+		receiver.name="SeatedPatient"
+		e.train_frame.add_child(receiver)
+		cradle=preload("res://scripts/campaign/five_day_wound_visuals.gd").new()
+		cradle.setup_arm(receiver)
+		cradle.first_person_layers(true)
+	if cradle.source_rig!=hurt.equipment.rig or not is_instance_valid(cradle.patient_arm):
+		if not cradle.build_patient_arm(hurt): return lap
+	if cradle.meshes.is_empty(): return lap
+	receiver.show()
+	receiver.global_transform=hurt.global_transform*Transform3D(Basis(Vector3.RIGHT,-.12),Vector3.UP*1.04)
+	var lift=smoothstep(2.4,4.6,seconds)
+	var lower=1.-lift+smoothstep(9.5,11.35,seconds)
+	var reach=Vector3(.059,-.047,.126)+Vector3(.018,-.239,.066)*lower
+	reach.y+=.003*sin(seconds*2.4)
+	var pose=cradle.patient_arm_pose(hurt,0.,true,false,null,reach,true,receiver)
+	cradle.local_dressing(pose,"seated",1.,true)
+	cradle.view_light.position=Vector3(.03,.085,-.235)
+	cradle.view_light.light_energy=.26-.18*lower
+	cradle.view_light.show()
+	# The bottle grip samples the middle of the palm. The wider page
+	# also spans the curled fingertips. Lay its underside on the highest
+	# supporting pad so the fingers never poke through the diagrams.
+	var solver=cradle.view_solver
+	var wrist=solver.world_pose(solver.chains.right.hand).origin
+	var page=cradle.palm_pose.rotated_local(Vector3.RIGHT,.36).translated_local(Vector3(-.079,0.,-.008))
+	var seat=page.basis.inverse()*(page.origin-wrist)
+	var height=-INF
+	var half=medical_card.SIZE*.5
+	for v in solver.palm_points("right",page.basis):
+		if absf(v.x-seat.x)<=half.x and absf(v.z-seat.z)<=half.y: height=maxf(height,v.y)
+	if is_finite(height): page.origin+=page.basis.y*(height-seat.y+.002)
+	return page
+
 func visuals():
 	var view=e.c.public
 	if not active(view):
+		if is_instance_valid(receiver): receiver.hide()
 		for p in e.c.game.players.values(): release(p)
 		return
 	for p in e.c.game.players.values(): pose(p)
 	var s=view.five_day.world.evacuation; var hurt=patient(view); var ret=s.get("card_return",{})
-	if not is_instance_valid(hurt) or not is_instance_valid(card) or ret.get("token","")!=view.five_day.injury.get("token",""): return
+	if not is_instance_valid(hurt) or not is_instance_valid(card) or ret.get("token","")!=view.five_day.injury.get("token",""):
+		if is_instance_valid(receiver): receiver.hide()
+		return
 	if card.get_parent()!=e.train_frame: card.reparent(e.train_frame,true)
 	if medical_card: medical_card.owner="train"; medical_card.update_record(s.get("medical",{}))
 	var donor=null
@@ -142,13 +188,17 @@ func visuals():
 	var seconds=float(s.ride_seconds)
 	if seconds>=1.5 and not offered and not ret.get("returned",false) and is_instance_valid(donor):
 		offered=true; (donor.avatar if donor is CharacterBody3D else donor).play_action("offer",3.5)
-	var lap=hurt.global_position+Basis(Vector3.UP,hurt.rotation.y)*Vector3(.13,.77,-.37)
-	var from=hand(donor) if is_instance_valid(donor) else lap
+	var lap=receive(hurt,seconds,hurt.global_transform.translated_local(Vector3(.13,.77,-.37)))
+	var from=hand(donor) if is_instance_valid(donor) else lap.origin
 	var progress=clampf((seconds-2.0)/3.0,0,1); var placed=ret.get("returned",false) or progress>=1
-	card.show(); card.global_position=lap if placed else from.lerp(lap,smoothstep(0,1,progress))+Vector3.UP*sin(progress*PI)*.08
-	card.global_rotation=Vector3(0,hurt.rotation.y,0)
+	card.show()
+	var offset=Vector3.UP*sin(progress*PI)*.08
+	card.global_transform=lap if placed else Transform3D(hurt.global_basis,from).interpolate_with(lap,smoothstep(0,1,progress)).translated(offset)
 	if is_instance_valid(card_label): card_label.show()
 func restore():
+	if is_instance_valid(receiver): receiver.queue_free()
+	receiver=null
+	cradle=null
 	if e and e.c:
 		for p in e.c.game.players.values(): release(p)
 	# The provider owns the printed face; restore never frees that shared page.

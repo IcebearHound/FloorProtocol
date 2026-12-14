@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 ## own joint axes. Item contacts are measured from the skinned hand, rather
 ## than putting the item's center inside the wrist.
 const Props=preload("res://scripts/held_prop_factory.gd")
+const Document=preload("res://scripts/story_document_model.gd")
 # Published only from the final original Skeleton3D/Skin callback.
 var flashlight_pose={}
 var pizza_face_cache={}
@@ -207,7 +208,7 @@ func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) 
 func capture_final_pose():
 	push.present(self)
 	sync_items(true)
-	if player.local and current_item in Props.SLEEVED and is_instance_valid(player.held_arms):
+	if player.local and (current_item in Props.SLEEVED or Document.supports(current_item)) and is_instance_valid(player.held_arms):
 		player.arm_motion.bind_sleeve(self)
 	var repair=well_repair()
 	if repair==null or not repair.presenting(player) or current_item!="well_bypass":
@@ -323,6 +324,21 @@ func sharing_phone() -> bool:
 func orient_grip(side: String,frame_override: Variant=null):
 	if not palms.has(side) or carrying: return
 	if side=="right" and frame_override==null and (current_item in Props.ON_PALM or (current_item=="pizza" and pizza_equipment_pose())): orient_pizza_grip(); return
+	if side=="right" and Document.supports(current_item):
+		var face=Document.reading_basis(actor)
+		var frame=face*Document.pinch()
+		var chain=chains.right
+		var wrist=world_pose(chain.hand)
+		var elbow=world_pose(chain.forearm)
+		var axis=(wrist.origin-elbow.origin).normalized()
+		var old=wrist.basis.orthonormalized()*palms.right.frame.x
+		var roll=old.slide(axis).signed_angle_to(frame.x.slide(axis),axis)
+		orient(chain.forearm,Basis(axis,roll*.7)*elbow.basis.orthonormalized())
+		orient(chain.hand,frame*palms.right.frame.inverse())
+		for finger in palms.right.fingers:
+			rig.reset_bone_pose(finger[0])
+			orient(finger[0],Basis(-frame.z,[0.,.11,-.08,.04][finger[1]])*world_pose(finger[0]).basis.orthonormalized())
+		return
 	var normal=actor.global_basis*Vector3.UP
 	var fingers=actor.global_basis*Vector3.BACK
 	# A flashlight is held along the forearm while fingers wrap across its
@@ -584,8 +600,11 @@ func sync_items(final_pose: bool=false):
 	for key in items:
 		var item=items[key]; item.visible=key==current_item and not carrying and not actor.get_meta("sleep_pose",false)
 		if not item.visible or not chains.has("right"): continue
-		if preload("res://scripts/story_document_model.gd").supports(key) and is_instance_valid(player.game.campaign) and player.game.campaign.active:
-			preload("res://scripts/story_document_model.gd").update(item,player.game.campaign.public)
+		if Document.supports(key):
+			if not final_pose: continue
+			if is_instance_valid(player.game.campaign) and player.game.campaign.active: Document.update(item,player.game.campaign.public)
+			Document.present(self,item,key)
+			continue
 		if key in ["repair_stock","dirty_sheet","cloth","portable_power"]:
 			if not final_pose: continue
 			var seat=flashlight_skin_contact()
