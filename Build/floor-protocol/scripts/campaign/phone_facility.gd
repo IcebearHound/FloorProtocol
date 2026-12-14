@@ -98,6 +98,7 @@ func tasks(phone):
 	for line in [false,true]:
 		var chosen=guide.prefer_maintenance==line
 		var tab=apps.action(row,"泵房维护道" if line else "正门电梯",route_change.bind(line))
+		preload("res://scripts/campaign/wayfinding.gd").decorate(tab,"water" if line else "lift")
 		tab.name="FacilityRouteSwitch" if not chosen else "FacilityCurrentRoute"
 		tab.toggle_mode=true; tab.set_pressed_no_signal(chosen)
 		if chosen: tab.theme_type_variation="PhonePrimary"

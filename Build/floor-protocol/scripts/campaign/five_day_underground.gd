@@ -126,9 +126,6 @@ func setup_async(world,loading,ticket: int) -> bool:
 		step.call()
 	return ticket==loading.generation
 
-func label(text: String,at: Vector3,pixel: float=.006) -> Label3D:
-	var result=Label3D.new(); props.add_child(result); result.text=text; result.position=at; result.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); result.font_size=24; result.pixel_size=pixel; result.outline_size=3; return result
-
 func build_gate(key: String,z: float):
 	var body=AnimatableBody3D.new(); body.name="MetroSupplyGate" if key=="metro" else "MunicipalIsolationGate"; body.sync_to_physics=false; body.collision_layer=1; body.collision_mask=2; props.add_child(body)
 	var library=preload("res://scripts/asset_library.gd").new()
@@ -142,7 +139,8 @@ func build_gate(key: String,z: float):
 	var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); collision.shape.size=Vector3(width,height,.16); collision.position.y=height/2; body.add_child(collision)
 	body.position=Vector3(x,-10.0 if Space.active(c) else FLOOR+.02,z); gates[key]=body
 	preload("res://scripts/campaign/line_fittings.gd").crossing(body,width,height,key=="metro")
-	gate_labels[key]=label("地铁方向 · 分隔闸" if key=="metro" else "市政方向 · 隔离栅",Vector3(x,-7.25 if Space.active(c) else FLOOR+4.9,z+.18)); gate_labels[key].billboard=BaseMaterial3D.BILLBOARD_ENABLED
+	var lintel=body.position+Vector3.UP*(2.59 if Space.active(c) else 3.42)
+	gate_labels[key]=preload("res://scripts/campaign/scene_wayfinding.gd").passage(props,lintel,width,key=="metro")
 	for side in [-1,1]:
 		var name="five_gate_"+key+("_near" if side==1 else "_far")
 		w.anchor(name,"地铁方向闸门" if key=="metro" else "市政方向隔离栅",Vector3(x-.8,-8.9 if Space.active(c) else FLOOR+2.0,z+side*.25),Vector3(x-.8,-10.0 if Space.active(c) else -9.305532,z+side*1.1))

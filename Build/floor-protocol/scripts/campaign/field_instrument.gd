@@ -2,6 +2,7 @@ extends MarginContainer
 ## The neighborhood map and the shelter itinerary own navigation. This
 ## instrument only projects their next leg, relative to the player's gaze.
 const CLOCK=preload("res://scripts/campaign/phone_clock.gd")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const TYPE=preload("res://assets/fonts/Oswald-Variable.ttf")
 const FACE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const INK=Color("0c1012")
@@ -117,7 +118,7 @@ func refresh():
 	mode="service" if not service.is_empty() else "aim" if not active_key.is_empty() else "walk" if meters>=0 else "phone" if (mobile or not prompt.is_empty()) and target.is_empty() else "clock"
 	needle.visible=mode=="walk"
 	readout.visible=needle.visible
-	var state=[mode,pin,meters,remaining,minutes,place,prompt,service,progress]
+	var state=[mode,target,pin,meters,remaining,minutes,place,prompt,service,progress]
 	if state==previous: return
 	previous=state
 	via.visible=mode!="service" and not place.is_empty()
@@ -152,9 +153,11 @@ func draw_needle():
 
 func draw_readout():
 	var text="%d m"%meters
-	var x=maxf(21,TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x*.5+7)
-	readout.draw_rect(Rect2(MID.x-x,71,x*2,22),INK)
-	readout.draw_string(TYPE,Vector2(MID.x-x,88),text,HORIZONTAL_ALIGNMENT_CENTER,x*2,16,RED if remaining>=0 else COOL if pin else WARM)
+	var tint=RED if remaining>=0 else COOL if pin else WARM
+	var x=maxf(30,TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x*.5+16)
+	readout.draw_rect(Rect2(MID.x-x,70,x*2,23),INK)
+	Signs.stamp(readout,Vector2(MID.x-x+13,81),"pin" if pin else Signs.symbol(target),17,tint)
+	readout.draw_string(TYPE,Vector2(MID.x-x+21,88),text,HORIZONTAL_ALIGNMENT_CENTER,x*2-24,16,tint)
 
 func _draw():
 	var tint=RED if remaining>=0 else COOL if pin or mode in ["aim","service"] else WARM
@@ -201,8 +204,8 @@ func _draw():
 		draw_arc(MID,15,0,TAU,32,COOL,1.6,true)
 		for side in 4:
 			var n=Vector2.UP.rotated(side*PI*.5)
-			draw_line(MID+n*10,MID+n*21,COOL,2,true)
-		draw_circle(MID,3,COOL)
+			draw_line(MID+n*15,MID+n*21,COOL,2,true)
+		Signs.stamp(self,MID,Signs.symbol(target),20,COOL)
 	elif mode=="clock":
 		var hour=Vector2.UP.rotated(minutes*TAU/720.)
 		var minute=Vector2.UP.rotated(minutes*TAU/60.)

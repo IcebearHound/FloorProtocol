@@ -1,4 +1,5 @@
 extends Control
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 var chapter
 var marker_shapes=[]
 var marker_labels=[]
@@ -72,7 +73,7 @@ func _process(_delta):
 			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(station)<2.25: active=true
 			if not active and not lead.is_finite() and (not ready or not route.get("staged",false)):
 				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO
-				marker(station,title,Color("ffd277"),camera,nudge)
+				marker(station,title,Color("ffd277"),camera,nudge,Signs.symbol(key))
 		var dial=chapter.instrument
 		if busy or not ready and not station.is_finite():
 			dial.clear_leg(route.get("mobile",false))
@@ -104,7 +105,7 @@ func _process(_delta):
 			if ready and str(id)==str(chapter.game.multiplayer.get_unique_id()) and (not manual or lead.is_finite()): continue
 			var pin=chapter.map_pins[id]
 			var point=chapter.handbook.map_pin_position(pin)
-			if point.is_finite(): marker(point+Vector3.UP*.55,str(pin.get("name","队友"))+" 标点",Color("8bc9ff"),camera)
+			if point.is_finite(): marker(point+Vector3.UP*.55,str(pin.get("name","队友"))+" 标点",Color("8bc9ff"),camera,Vector2.ZERO,"pin")
 	while marker_shapes.size()>marker_labels.size(): marker_shapes.pop_back().queue_free()
 	queue_redraw()
 # A map query may be reused across .65 m of walking. Project onto
@@ -157,24 +158,32 @@ func shape(index: int) -> Node2D:
 	# Keep these draw commands alive. Rebuilding a stroked arc every frame
 	# forces expensive native canvas geometry updates even when it is unchanged.
 	var ring=Node2D.new(); ring.show_behind_parent=true; add_child(ring)
-	ring.draw.connect(func(): ring.draw_arc(Vector2.ZERO,7,0,TAU,16,Color.WHITE,2))
+	ring.draw.connect(func():
+		ring.draw_circle(Vector2.ZERO,14,Color("10171cfa"),true,-1,true)
+		ring.draw_arc(Vector2.ZERO,13,0,TAU,32,Color.WHITE,1.6,true))
 	var arrow=Node2D.new(); ring.add_child(arrow)
-	arrow.draw.connect(func(): arrow.draw_line(Vector2.ZERO,Vector2(13,0),Color.WHITE,2))
+	arrow.draw.connect(func():
+		var path=PackedVector2Array([Vector2(16,-5),Vector2(21,0),Vector2(16,5)])
+		arrow.draw_polyline(path,Color("10171c"),5,true)
+		arrow.draw_polyline(path,Color.WHITE,2.5,true))
+	var glyph=Sprite2D.new(); glyph.scale=Vector2.ONE*(18./96.)
+	glyph.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	ring.add_child(glyph)
 	marker_shapes.append(ring)
 	return ring
 func label_layout(edge: Vector2,title: String,suffix: String,font: Font) -> Dictionary:
-	var limit=maxf(1,size.x-96)
+	var limit=maxf(1,size.x-116)
 	var label=title+suffix
 	if font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>limit:
 		while not title.is_empty() and font.get_string_size(title+"…"+suffix,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>limit:
 			title=title.left(title.length()-1)
 		label=title+"…"+suffix
 	var width=minf(limit,font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
-	var at=edge+Vector2(11,5)
-	if at.x+width>size.x-32: at.x=edge.x-11-width
+	var at=edge+Vector2(26,5)
+	if at.x+width>size.x-32: at.x=edge.x-26-width
 	at.x=clampf(at.x,32,maxf(32,size.x-32-width))
 	return {"text":label,"origin":at,"width":width}
-func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO):
+func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO,kind: String="flag"):
 	var font=chapter.game.hud.theme.default_font
 	var behind=camera.is_position_behind(at)
 	var local=camera.to_local(at); var bearing=Vector2(local.x,-local.y)
@@ -190,13 +199,14 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	var label=label_layout(edge,text,suffix,font)
 	# Different objectives can share a screen edge. Keep the true destination
 	# closest to its projection; shift subsequent breadcrumbs by whole lines.
-	var box=Rect2(Vector2(minf(edge.x-9,label.origin.x),edge.y-11),Vector2(label.width+22,22))
+	var box=Rect2(Vector2(minf(edge.x-22,label.origin.x),edge.y-15),Vector2(label.width+48,30))
 	var direction=1 if edge.y<size.y*.5 else -1
 	for _i in marker_labels.size():
 		if not marker_labels.any(func(previous): return box.intersects(previous.bounds)): break
-		box.position.y+=direction*26; edge.y+=direction*26; label.origin.y+=direction*26
+		box.position.y+=direction*32; edge.y+=direction*32; label.origin.y+=direction*32
 	label.bounds=box
 	var ring=shape(marker_labels.size()); ring.position=edge; ring.modulate=color
+	ring.get_child(1).texture=Signs.icon(kind)
 	var arrow=ring.get_child(0); arrow.visible=offscreen
 	if offscreen: arrow.rotation=(point-size*.5).angle()
 	label.color=color; marker_labels.append(label)

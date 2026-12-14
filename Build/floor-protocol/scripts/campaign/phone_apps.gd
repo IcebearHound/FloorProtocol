@@ -1,5 +1,6 @@
 extends RefCounted
 const UI=preload("res://scripts/icon_ui.gd")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Avatar=preload("res://scripts/campaign/phone_avatar.gd")
@@ -80,16 +81,38 @@ func heading(title: String,subtitle: String):
 
 func map_search(parent: Control=null,include_navigation: bool=true):
 	if parent==null: parent=c.panel_body
-	var search=LineEdit.new(); search.name="MapPlaceQuery"; search.placeholder_text="搜索地点，如保安、快递、医院"; search.custom_minimum_size.y=42; parent.add_child(search)
-	var places=HFlowContainer.new(); places.add_theme_constant_override("h_separation",8); parent.add_child(places)
-	for place in [["保安亭","records"],["快递站","parcel_desk"],["便利店","shop"],["医院","hospital_pharmacy"],["回家","home_door"]]:
+	var search=LineEdit.new(); search.name="MapPlaceQuery"; search.placeholder_text="搜索地点"; search.clear_button_enabled=true; search.custom_minimum_size.y=42; parent.add_child(search)
+	var list=ScrollContainer.new(); list.custom_minimum_size.y=272
+	list.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+	parent.add_child(list)
+	var places=HFlowContainer.new(); places.add_theme_constant_override("h_separation",8); places.add_theme_constant_override("v_separation",6)
+	places.size_flags_horizontal=Control.SIZE_EXPAND_FILL; list.add_child(places)
+	var locations=[["保安亭","records","门卫 保安室"],["快递站","parcel_desk","槐荫驿站 快递"],["便利店","shop","六一二"],["医院","hospital_pharmacy","药房"],["回家","home_door","A 栋住所"]]
+	if c.Layout.active(c):
+		locations.append_array([
+			["邻里餐馆","diner_service","饭店 餐厅"],["洗衣店","laundry_service","自助洗衣房"],["加油站","gas_service","加油"],
+			["中心花园","civic_park","园艺"],["设备间","power_home","配电箱"],["公交站","transport","槐荫里站"],
+			["公寓","lift_call_0","槐荫公寓 电梯"],["宠物照护","pet_keeper","寄养"],["披萨店","pizza_entry_0","披萨店入口"],
+			["水塔","civic_water","供水 设备管理员"],["空置旧宅","civic_abandoned","旧屋 看护人"]
+		])
+		for gate in Signs.GATES: locations.append([Signs.GATES[gate],"compound_"+gate,"小区"+Signs.GATES[gate]])
+		for shaft in Signs.SHAFTS: locations.append([Signs.SHAFTS[shaft],shaft,"梯道 地下通道 下行"])
+	for place in locations:
+		if not is_instance_valid(c.targets.get(place[1])): continue
 		var button=action(places,place[0],func():
 			c.handbook.tracked_place=place[1]; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
 			c.handbook.clear_approach_intent()
 			phone.open("map",false))
-		button.custom_minimum_size.x=72; button.add_theme_font_size_override("font_size",14)
-		search.text_changed.connect(func(value): button.visible=value.is_empty() or str(place[0]).contains(value))
-	if include_navigation: action(parent,"导航当前任务",navigate_current_task)
+		Signs.decorate(button,"apartment" if place[1]=="lift_call_0" else Signs.symbol(place[1]),19)
+		button.custom_minimum_size.x=116; button.add_theme_font_size_override("font_size",16)
+		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+		search.text_changed.connect(func(value): button.visible=(place[0]+" "+place[2]).containsn(value.strip_edges()))
+	var empty=text(parent,"未找到地点",16,MUTED); empty.hide()
+	search.text_changed.connect(func(_v):
+		list.scroll_vertical=0
+		list.visible=places.get_children().any(func(b):return b.visible)
+		empty.visible=not list.visible)
+	if include_navigation: Signs.decorate(action(parent,"导航当前任务",navigate_current_task),"route")
 
 func navigate_current_task():
 	c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"

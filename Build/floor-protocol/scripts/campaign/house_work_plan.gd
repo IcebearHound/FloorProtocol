@@ -2,6 +2,7 @@ extends Control
 ## A local, north-up schematic. Pins only bind the existing map action.
 const Flow=preload("res://scripts/campaign/five_day_workflow.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const PEACH=Color("ffbc8b")
 const CHALK=Color("beccd0")
 const INK=Color("13191e")
@@ -46,6 +47,10 @@ func setup(c,where: String,options: Array,caption: Label,choose: Callable):
 		var key=str(task.id).get_slice("_",0) if zone=="门框" else str(task.id)
 		var spec=PINS[key]
 		var b=Button.new(); b.name="WorkPoint_"+str(task.id); b.text=spec[0]
+		var symbol="garage" if key=="shutter" else "door" if zone=="门框" else "lock" if zone=="锁件" else "window"
+		Signs.decorate(b,symbol,17)
+		b.add_theme_constant_override("h_separation",3)
+		b.add_theme_color_override("icon_hover_color",INK); b.add_theme_color_override("icon_pressed_color",INK)
 		b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		b.add_theme_font_size_override("font_size",17)
 		b.add_theme_color_override("font_hover_color",INK); b.add_theme_color_override("font_pressed_color",INK)
@@ -81,12 +86,13 @@ func highlight(key: String):
 		var tint=CHALK if points[id].busy else PEACH
 		b.add_theme_stylebox_override("normal",chip(tint if hot else Color("2c353b"),tint))
 		b.add_theme_color_override("font_color",INK if hot else tint)
+		b.add_theme_color_override("icon_normal_color",INK if hot else tint)
 	queue_redraw()
 
 func place_buttons():
 	for key in points:
 		var spec=PINS[key]; var b=points[key].button
-		b.size=Vector2(64 if b.text.length()<=2 else 84,42)
+		b.size=Vector2(64 if b.text.length()<=2 else 82 if b.text.length()==3 else 100,42)
 		var pivot=Vector2(spec[3],spec[4])*size
 		b.position=(pivot-b.size*.5).clamp(Vector2(4,2),(size-b.size-Vector2(4,2)).max(Vector2(4,2))).round()
 	queue_redraw()
@@ -125,10 +131,8 @@ func _draw():
 		draw_arc(Vector2(.466,.23)*size,23,0,PI*.5,18,CHALK,1.2,true)
 		line(Vector2(.466,.23),Vector2(.466,.302),CHALK)
 	for i in 9: line(Vector2(.498,.305+i*.019),Vector2(.564,.305+i*.019),wall)
-	draw_string(get_theme_default_font(),Vector2(13,22),"北",HORIZONTAL_ALIGNMENT_LEFT,20,14,CHALK)
-	draw_line(Vector2(20,31),Vector2(20,49),CHALK,1.5)
-	draw_line(Vector2(20,31),Vector2(15,37),CHALK,1.5)
-	draw_line(Vector2(20,31),Vector2(25,37),CHALK,1.5)
+	draw_string(get_theme_default_font(),Vector2(8,19),"北",HORIZONTAL_ALIGNMENT_LEFT,20,14,CHALK)
+	Signs.stamp(self,Vector2(15,32),"north",16,CHALK)
 	for key in finished:
 		var spec=PINS[key]; var at=Vector2(spec[1],spec[2])*size
 		draw_circle(at,10,AQUA,true,-1,true)

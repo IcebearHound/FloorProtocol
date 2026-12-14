@@ -1,5 +1,6 @@
 extends RefCounted
 ## The notebook is an information/inventory UI, never a scene action chooser.
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 var c
 var page="home"
 var fridge_station="fridge"
@@ -128,6 +129,10 @@ func map_pin_position(pin) -> Vector3:
 	return c.map.to_global(point) if point.is_finite() else Vector3.INF
 
 func marker_title(key: String) -> String:
+	if key.begins_with("compound_G-"):
+		var gate=key.get_slice("_",1)
+		if Signs.GATES.has(gate): return "槐荫里 · "+Signs.GATES[gate]
+	if Signs.SHAFTS.has(key): return Signs.SHAFTS[key]+" · 下行"
 	if key=="pipe" and c.public.get("five_day",{}).get("event","")=="D5-05": return "电池收音机"
 	return str(c.targets[key].get_meta("title","任务目的地")).get_slice("/",0)
 

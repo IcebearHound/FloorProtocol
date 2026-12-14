@@ -1,0 +1,114 @@
+extends "res://dev/qa_hallway_hud.gd"
+## Use an isolated profile and FLOOR_PROTOCOL_QA_DIR, as in qa_hallway_hud.
+## Only the presentation state and camera positions are staged here.
+const Map=preload("res://scripts/campaign/phone_map.gd")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
+
+func snap(tag: String):
+	for i in 8: await process_frame
+	await floor_test.shot(tag)
+
+func current_map():
+	for control in c.panel_body.find_children("*","Control",true,false):
+		if control.get_script()==Map: return control
+	return null
+
+func layout_ok(view) -> bool:
+	for i in view.occupied_labels.size():
+		for j in range(i):
+			if view.occupied_labels[i].intersects(view.occupied_labels[j]): return false
+	return true
+
+func drill():
+	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
+	for kind in Signs.PATHS:
+		var mask=Signs.icon(kind)
+		if not check(mask!=null and mask.get_size()==Vector2(96,96) and mask.get_image().get_used_rect().has_area(),"stencil "+kind): return
+	var labels=c.map.find_children("WayfindingIcon","Sprite3D",true,false)
+	print("ENAMEL ",labels.size())
+	check(labels.size()>=40 and labels.all(func(n):return not n.no_depth_test),"depth-tested scene lettering")
+	check(c.map.find_children("StreetDirectory","Node3D",true,false).size()==8,"two directories per gate")
+	for key in c.five_day.underground.gate_labels:
+		var lintel=c.five_day.underground.gate_labels[key]
+		check(lintel.find_children("WayfindingIcon","Sprite3D",true,false).size()==2 and not c.five_day.underground.gates[key].is_ancestor_of(lintel),"fixed near and return panels at "+key)
+	c.handbook.tracked_place="home_door"
+	await snap("walk")
+	var f=c.public.five_day
+	c.public.day=4; f.event="D4-02"; f.done={"pickup":true}
+	c.handbook.tracked_place=""
+	c.handbook.phone.open("map",false)
+	await snap("district")
+	var view=current_map()
+	if not check(is_instance_valid(view),"actual phone map"): return
+	print("STREET ",view.size," ",view.badges.map(func(m):return m.title))
+	check(layout_ok(view),"district labels and symbols do not overlap")
+	check(view.badges.filter(func(m):return m.kind=="gate").size()==4,"all four live gates marked")
+	check(view.badges.any(func(m):return m.kind=="cctv"),"overview groups residential cameras")
+	var at=Vector2(47,21)
+	check(at.distance_to(view.map_point(view.screen_point(at)))<.001,"map coordinate round-trip")
+	await click(c.panel_body.find_child("MapSwitchLayer",true,false))
+	await snap("passages")
+	check(view.below() and view.badges.any(func(m):return m.kind=="metro") and view.badges.any(func(m):return m.kind=="ladder"),"station and access shafts on lower layer")
+	check(layout_ok(view),"passage labels and symbols do not overlap")
+	await click(c.panel_body.find_child("MapLocate",true,false))
+	await snap("local")
+	check(not view.below() and view.zoom>=3,"locate returns to player floor and enlarges details")
+	view.reset_view()
+	await click(c.panel_body.find_child("MapFindPlace",true,false))
+	await snap("directory")
+	var query=c.panel_body.find_child("MapPlaceQuery",true,false)
+	query.text="北门"; query.text_changed.emit(query.text)
+	var gates=query.get_parent().find_children("*","Button",true,false).filter(func(b):return b.is_visible_in_tree())
+	check(gates.size()==1 and gates[0].icon==Signs.icon("gate") and "北门" in c.handbook.marker_title("compound_G-N"),"north-gate search, sign and route agree")
+	query.text="驿站"; query.text_changed.emit(query.text)
+	await snap("search")
+	var places=query.get_parent().find_children("*","Button",true,false).filter(func(b):return b.is_visible_in_tree())
+	if not check(places.size()==1 and places[0].icon==Signs.icon("parcel"),"station alias filters real navigation shortcuts"): return
+	await click(places[0])
+	await snap("track")
+	view=current_map()
+	check(c.handbook.destination()=="parcel_desk" and view.route_readback().symbol=="parcel","selection drives the route and its readout")
+	c.close_panel()
+	c.map_pins["21"]={"x":-45.,"z":70.,"name":"小林"}
+	await snap("pin")
+	c.map_pins.clear()
+	c.handbook.tracked_place=""
+	var start=p.global_transform
+	for key in c.compound_gates.gates:
+		var gate=c.compound_gates.gates[key]
+		print("GATE ",key," ",gate.node.global_basis)
+		var target=gate.node.to_global(Vector3(gate.middle,1.9,0))
+		var inside=1 if key in ["compound_G-N","compound_G-W"] else -1
+		floor_test.pose(target+gate.node.global_basis.z*inside*11.-Vector3.UP*1.68,target)
+		await snap(key)
+	for pair in [
+		["north",Vector3(-34,.15,-41.8),Vector3(-36.17,3.1,-47.6)],
+		["entrance",Vector3(-34,.15,-54),Vector3(-36.17,3.1,-47.6)],
+		["metro",Vector3(-11,.17,-52),Vector3(-11,3.1,-60)],
+		["lift",Vector3(-42.6,.2,-19),Vector3(-42.6,2.5,-23)],
+		["room",Vector3(-41.6,4.2,-20.385),Vector3(-45.8,6.95,-20.385)],
+		["hospital",Vector3(-80.6,3.4,-36),Vector3(-80.6,5.2,-46)],
+		["metro_gate",Vector3(-1,-9.3,-26.1),Vector3(0,-6.6,-31.2)],
+		["metro_return",Vector3(-1,-9.3,-36.4),Vector3(0,-6.6,-31.2)],
+		["municipal",Vector3(-1,-9.3,-29.3),Vector3(0,-6.6,-24.)]]:
+		floor_test.pose(c.map.to_global(pair[1]),c.map.to_global(pair[2]))
+		await snap(pair[0])
+	p.global_transform=start
+	f=c.public.five_day
+	f.event="D4-02"; f.done={"pickup":true}
+	f.world.preparation={"stock_received":true,"alarm_energy":74.,"board_kits":8,"boarding":{}}
+	c.public.cameras.entry={"online":true,"yaw":0.}
+	c.handbook.phone.open("map",false)
+	view=current_map()
+	if not check(is_instance_valid(view),"reopen for device detail"): return
+	view.locate()
+	view.zoom_at(2.,view.size*.5)
+	await snap("sockets")
+	# An installed-camera notification can rebuild the phone on its next tick.
+	view=current_map()
+	if not check(is_instance_valid(view) and view.zoom>=6,"zoom survives a phone refresh"): return
+	var cameras=view.badges.filter(func(m):return m.kind=="cctv")
+	print("CAMERAS ",cameras.size()," of ",c.Layout.camera_views(c).size())
+	check(cameras.any(func(m):return m.hollow) and cameras.any(func(m):return not m.hollow),"vacant and installed mounts at street scale")
+	check(view.alarm_coverage().any(func(row):return row.kind=="fixed" and "74%" in row.label),"alarm has its own battery readout")
+	check(layout_ok(view),"close-up labels and symbols do not overlap")

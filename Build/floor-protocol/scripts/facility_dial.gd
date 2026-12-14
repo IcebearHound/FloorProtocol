@@ -7,6 +7,7 @@ const AMBER=Color("ffc185")
 const MINT=Color("89e2ce")
 const RED=Color("ff8063")
 const SMOKE=Color("0a1014db")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const EDGE=Color("56605f")
 
 static func keycap(h,at: Vector2,key: String):
@@ -103,8 +104,9 @@ static func draw(h,objective: String):
 	h.line(Vector2(42,34),Vector2(42,132),ink,3.)
 	needle(h,guide,p,job,ink)
 	var meters=roundi(p.position.distance_to(job.pos))
-	h.text(Vector2(136,69),"急救路线" if job.key=="medical_station" else "泵房维护道" if guide.prefer_maintenance else "正门电梯",16,DIM)
-	h.text(Vector2(250,69),"%d m"%meters,18,ink)
+	Signs.stamp(h.canvas,Vector2(145,63),Signs.symbol(job.key),20,ink)
+	h.text(Vector2(162,69),"急救路线" if job.key=="medical_station" else "泵房维护道" if guide.prefer_maintenance else "正门电梯",16,DIM)
+	h.text(Vector2(264,69),"%d m"%meters,18,ink)
 	h.text(Vector2(136,106),objective,20,PAPER)
 	if fuse_job:
 		h.line(Vector2(right-6,52),Vector2(right-6,114),EDGE)

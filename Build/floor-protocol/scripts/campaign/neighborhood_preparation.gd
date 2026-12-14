@@ -91,6 +91,8 @@ static func restore_fuel_monitor_glass(map: Node3D):
 	display.set_surface_override_material(2,glass)
 
 static func apply_render(map: Node3D):
+	# Prepared packages already contain their lettering, not the live overlays.
+	preload("res://scripts/campaign/scene_wayfinding.gd").street(map)
 	if map.has_meta("prepared_runtime_render"): return
 	for step in render_steps(map): step.call()
 	map.set_meta("prepared_runtime_render",true)

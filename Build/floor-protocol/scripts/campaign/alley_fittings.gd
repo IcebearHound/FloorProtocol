@@ -93,7 +93,7 @@ func setup(alley,mounting: Node3D):
 	plate(bar,Vector3(0,2.54,0),Vector3(6.88,.18,.24),CAST)
 	var sign=mount(bar,Vector3(0,2.533,-.128),PI)
 	plate(sign,Vector3.ZERO,Vector3(2.39,.48,.09),TEAL)
-	print_on(sign,Vector3(0,0,.051),"↑   便利店    20 m",.248)
+	preload("res://scripts/campaign/scene_wayfinding.gd").letter(print_on(sign,Vector3(0,0,.051),"↑   便利店    20 m",.248))
 	lit(plate(sign,Vector3(0,-.218,.059),Vector3(2.39,.019,.019),TRIM),GREEN)
 	lamp=light(bar,Vector3(0,2.9,-1.32),GREEN,1.2,4.8)
 	plate(bar,Vector3(0,2.534,.526),Vector3(.098,.11,1.061),CAST)

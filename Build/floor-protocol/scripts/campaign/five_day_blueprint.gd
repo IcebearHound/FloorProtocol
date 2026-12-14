@@ -12,6 +12,7 @@ const DARK=Color("142934")
 const GOLD=Color("ffd07b")
 const RUST=Color("fb915f")
 const SECTIONS=["去地铁","检修井","工具箱","闭锁","活地板"]
+const SYMBOLS=["metro","ladder","tools","lock","hatch"]
 const NOTES=[
 	"从活地板向东，岔口左转。穿过地铁闸，沿井边步道去核验区。",
 	"车库西墙外，沿花池找井口。梯笼只进一人，关紧门再按住下行，松手停。",
@@ -57,7 +58,7 @@ func legend(c):
 	for i in SECTIONS.size():
 		var button=Button.new()
 		button.name="MapPin"+str(i+1); button.accessibility_name=SECTIONS[i]
-		button.position=PINS[i]; button.size=Vector2(124,48)
+		button.position=PINS[i]; button.size=Vector2(151,48)
 		button.toggle_mode=true; button.flat=true; button.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 		for state in ["normal","pressed","hover","hover_pressed","focus"]:
 			button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
@@ -161,7 +162,7 @@ func diagram():
 	ink(Vector2(645,250),"闭锁" if latched else "未锁" if power else "失电",18,LINE if latched else RUST)
 	ink(Vector2(793,250),"井边步道  →  核验区",19,PAPER)
 	ink(Vector2(625,359),"市政隔离栅",19)
-	ink(Vector2(792,402),"排水检修步道",18)
+	ink(Vector2(829,402),"排水检修步道",18)
 	ink(Vector2(618,466),"市政侧单独隔离",18,RUST)
 	draw_line(Vector2(685,165),Vector2(685,192),LINE,1.3)
 	trace(PATHS[0],progress,GOLD,5.)
@@ -200,10 +201,11 @@ func _draw():
 		var pos=PINS[i]
 		var hot=tabs[i].is_hovered() or tabs[i].has_focus()
 		var tint=GOLD if i==selected or (i==4 and tracing and progress<1) else PAPER if hot else LINE
-		var b=Rect2(pos,Vector2(124,48))
+		var b=Rect2(pos,tabs[i].size)
 		draw_rect(b,NAVY); draw_rect(b,tint,false,2 if hot else 1)
 		draw_rect(Rect2(pos,Vector2(36,48)),tint)
 		ink(pos+Vector2(13,32),str(i+1),22,DARK,Ink.INDEX)
-		ink(pos+Vector2(47,32),SECTIONS[i],21,tint)
+		preload("res://scripts/campaign/wayfinding.gd").stamp(self,pos+Vector2(55,24),SYMBOLS[i],25,tint)
+		ink(pos+Vector2(75,32),SECTIONS[i],21,tint)
 	var tape=PackedVector2Array([Vector2(42,527),Vector2(911,523),Vector2(904,543),Vector2(912,559),Vector2(903,588),Vector2(39,595),Vector2(46,579),Vector2(38,557)])
 	draw_colored_polygon(tape,PAPER)

@@ -3,6 +3,7 @@ extends Control
 ## the loaded room, not a second copy of the navigable layout.
 const INK=Color("e0e9e0")
 const PASS=preload("res://scripts/campaign/shelter_pass.gd")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const GRID=Color("42615e57")
 const FLOOR=Color("1d3636")
 const MINT=Color("90c8b8")
@@ -66,7 +67,9 @@ func _draw():
 	for i in 2:
 		var x=-7.4 if not i else 7.4
 		var here=pass_view.bed>=0 and chapter.safe07.room_for(pass_view.bed)==chapter.safe07.DOORS[i]
-		legend(project(Vector3(x,0,-2.92),s),"西寝室" if not i else "东寝室",AMBER if here else INK)
+		var at=project(Vector3(x,0,-2.92),s)
+		Signs.stamp(self,at-Vector2(34,0),"bed",21,AMBER if here else INK)
+		legend(at+Vector2(8,0),"西寝室" if not i else "东寝室",AMBER if here else INK)
 	var desks=[["register","接待台"],["medical","医务台"],["meal","配餐台"]]
 	for station in desks:
 		var key=station[0]
@@ -84,18 +87,22 @@ func _draw():
 			if not chapter.targets.has(key): continue
 			var mark=project(chapter.map.to_local(chapter.targets[key].global_position),s)
 			var tint=AMBER if key==selected else INK
-			draw_rect(Rect2(mark-Vector2(4,4),Vector2(8,8)),tint)
+			draw_circle(mark,13,Color("122426"),true,-1,true)
+			Signs.stamp(self,mark,Signs.symbol(key),19,tint)
 			legend(mark+Vector2(0,26 if key=="morning_log" else -26),station[1],tint)
 	elif chapter.targets.has("safe_meal_table"):
 		var mat=project(chapter.map.to_local(chapter.targets.safe_meal_table.global_position),s)
 		draw_rect(Rect2(mat-Vector2(.51,.51)*s,Vector2.ONE*s),Color("41776a"))
+		Signs.stamp(self,mat,"meal",19,INK)
 		legend(mat+Vector2(1.42*s,0),"餐桌",AMBER if selected=="safe_meal_table" else INK)
-	draw_string(FACE,Vector2(16,25),"N ↑",HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
+	Signs.stamp(self,Vector2(22,20),"north",19,INK)
+	draw_string(FACE,Vector2(38,26),"北",HORIZONTAL_ALIGNMENT_LEFT,-1,15,INK)
 	if chapter.targets.has(selected):
 		var pos=project(chapter.map.to_local(chapter.targets[selected].global_position),s)
 		draw_circle(pos,19,Color(AMBER,.19),true,-1,true)
 		draw_circle(pos,13,AMBER,false,3,true)
-		draw_circle(pos,4,AMBER,true,-1,true)
+		if selected not in ["safe_meal_table","morning_log","alarm"] and selected not in chapter.safe07.BED_KEYS:
+			draw_circle(pos,4,AMBER,true,-1,true)
 	var player=chapter.game.local_player
 	var me=project(chapter.map.to_local(player.global_position),s)
 	var forward=chapter.map.global_basis.inverse()*(-player.global_basis.z)
@@ -119,11 +126,14 @@ func page(apps):
 	key.add_child(HSeparator.new())
 	# The destination can change while the map is open (e.g. a team-mate
 	# checks the other morning record). Keep its caption and marker together.
-	var caption=apps.text(key,"",24,AMBER)
+	var destination=apps.row(key)
+	var symbol=Signs.image(destination,"register",27,AMBER)
+	var caption=apps.text(destination,"",24,AMBER)
 	var place=apps.text(key,"",19,INK)
 	var legend_row=apps.row(key)
 	apps.text(legend_row,"▲  你的位置",17,PLAYER_INK)
 	apps.text(legend_row,"◎  目的地",17,AMBER)
 	var refresh=func():
 		var now=c.safe_guidance(); caption.text=now.place; place.text=now.text
+		symbol.texture=Signs.icon("bed" if now.key.is_empty() else Signs.symbol(now.key))
 	refresh.call(); draw.connect(refresh)

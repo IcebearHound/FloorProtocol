@@ -1,6 +1,7 @@
 extends RefCounted
 const Action=preload("res://scripts/action_ui.gd")
 const UI=preload("res://scripts/icon_ui.gd")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["network","联机管理"],["settings","设置"]]
 const WIDE_APPS=["map","news","records","monitor","spiderbot","gallery","network"]
@@ -410,7 +411,9 @@ func map_page():
 	var sidebar=VBoxContainer.new(); sidebar.custom_minimum_size.x=260; sidebar.add_theme_constant_override("separation",14); workspace.add_child(sidebar)
 	var main=VBoxContainer.new(); main.size_flags_horizontal=Control.SIZE_EXPAND_FILL; workspace.add_child(main)
 	var map=load("res://scripts/campaign/phone_map.gd").new(); map.chapter=c; map.custom_minimum_size=Vector2(0,maxf(420,c.panel.size.y-180))
-	if c.Layout.active(c): map.external_readback=true
+	if c.Layout.active(c):
+		map.external_readback=true
+		map.custom_minimum_size.y-=10
 	main.add_child(map)
 	if c.Layout.active(c): neighborhood_map_tools(sidebar,main,map)
 	else: legacy_map_sidebar(sidebar)
@@ -418,8 +421,10 @@ func map_page():
 func legacy_map_sidebar(sidebar: Control):
 	apps.map_search(sidebar)
 	var legend=HFlowContainer.new(); legend.add_theme_constant_override("h_separation",12); sidebar.add_child(legend)
-	for mark in [["●  目标",Color("#efb48e")],["▲  你",Color("#a7c5e7")],["●  犬",Color("#d6acec")]]:
-		var key=Label.new(); key.text=mark[0]; key.add_theme_color_override("font_color",mark[1]); key.add_theme_font_size_override("font_size",15); legend.add_child(key)
+	for mark in [["flag","目标",Color("#efb48e")],["locate","你",Color("#a7c5e7")],["dog","犬",Color("#d6acec")]]:
+		var row=HBoxContainer.new(); legend.add_child(row)
+		Signs.image(row,mark[0],17,mark[2])
+		var key=Label.new(); key.text=mark[1]; key.add_theme_color_override("font_color",mark[2]); key.add_theme_font_size_override("font_size",15); row.add_child(key)
 	if c.active and c.targets.has(c.handbook.destination()): apps.text(sidebar,"正在追踪 · "+str(c.targets[c.handbook.destination()].get_meta("title","任务目标")),16)
 	apps.text(sidebar,"滚轮缩放 · 拖动平移\n左键标点 · 右键取消\n标点全队共享",15,apps.MUTED)
 
@@ -427,33 +432,48 @@ func map_disclosure(sidebar: Control,title: String,button_name: String,icon: Str
 	var extra=VBoxContainer.new(); extra.add_theme_constant_override("separation",8)
 	var button=apps.action(sidebar,title,func(): pass,icon)
 	button.name=button_name; button.toggle_mode=true
+	button.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	button.toggled.connect(func(expanded): extra.visible=expanded)
 	sidebar.add_child(extra); extra.hide()
 	return extra
 
 func neighborhood_map_tools(sidebar: Control,main: Control,map):
-	var layer_label=apps.text(sidebar,"",15,apps.MUTED); layer_label.name="MapDisplayedLayer"
+	var layer_row=apps.row(sidebar)
+	Signs.image(layer_row,"layers",21,apps.MUTED)
+	var layer_label=apps.text(layer_row,"",16,apps.MUTED); layer_label.name="MapDisplayedLayer"
 	var card=apps.card(sidebar)
-	var title=apps.text(card,"",22); title.name="MapCurrentTarget"
+	var target_row=apps.row(card); target_row.add_theme_constant_override("separation",9)
+	var marker=Signs.image(target_row,"flag",26,apps.ACCENT)
+	var title=apps.text(target_row,"",20); title.name="MapCurrentTarget"
 	var distance=apps.text(card,"",17); distance.name="MapRouteDistance"
 	var note=apps.text(card,"",16); note.name="MapRouteStatus"
 	var update=func(row: Dictionary):
 		layer_label.text=row.layer
+		marker.texture=Signs.icon(row.symbol)
 		title.text=row.title
 		distance.text=row.distance; distance.visible=not row.distance.is_empty()
 		note.text=row.note; note.visible=not row.note.is_empty()
 	map.readback_changed.connect(update)
 	update.call(map.route_readback())
 	var primary=apps.action(sidebar,"导航当前任务",apps.navigate_current_task,"track"); primary.name="MapCurrentTask"
+	Signs.decorate(primary,"route")
+	primary.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	primary.theme_type_variation="PhonePrimary"
 	var places=map_disclosure(sidebar,"找地点","MapFindPlace","map"); apps.map_search(places,false)
+	Signs.decorate(sidebar.get_node("MapFindPlace"),"search")
 	var help=map_disclosure(sidebar,"地图操作","MapControlsHelp","records")
 	apps.text(help,"滚轮：缩放\n左键拖动：平移\n左键点击：标点（全队可见）\n右键：取消自己的标点",16,apps.MUTED)
-	var zoom=apps.row(help)
-	for item in [["缩小",func(): map.zoom_at(.8,map.size*.5)],["放大",func(): map.zoom_at(1.25,map.size*.5)],["全图",map.reset_view]]: zoom.add_child(apps.action_detached(item[0],item[1]))
-	var tools=HBoxContainer.new(); main.add_child(tools)
+	var tools=apps.row(main); tools.add_theme_constant_override("separation",6)
+	tools.alignment=BoxContainer.ALIGNMENT_CENTER
 	var locate=apps.action_detached("定位",map.locate); locate.name="MapLocate"; tools.add_child(locate)
 	var next_layer=apps.action_detached("切换层",map.toggle_layer); next_layer.name="MapSwitchLayer"; tools.add_child(next_layer)
+	Signs.decorate(locate,"locate"); Signs.decorate(next_layer,"layers")
+	for item in [["缩小","minus",func(): map.zoom_at(.8,map.size*.5)],["放大","plus",func(): map.zoom_at(1.25,map.size*.5)],["全图","fit",map.reset_view]]:
+		var button=apps.action_detached(item[0],item[2])
+		Signs.decorate(button,item[1]); tools.add_child(button)
+	for button in tools.get_children():
+		button.custom_minimum_size.x=100
+		button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 
 func app_title(page: String) -> String:
 	if page=="tasks" and c.phone_facility.route_tasks_active(): return "撤离行动"

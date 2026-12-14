@@ -60,6 +60,7 @@ func build(gate: Node3D):
 		area.set_meta("campaign_target",key); area.set_meta("title","小区折叠门 · 缓慢开关"); gate.add_child(area)
 		var trigger=CollisionShape3D.new(); trigger.shape=BoxShape3D.new(); trigger.shape.size=Vector3(.65,1.7,1.3); area.add_child(trigger)
 		preload("res://scripts/campaign/street_fittings.gd").gate(area,head)
+		preload("res://scripts/campaign/scene_wayfinding.gd").gate(area,str(gate.name),side)
 		# A broad interaction area covers both faces; keep the nearer switch selectable.
 		if side<0: c.targets[key]=area
 		else:

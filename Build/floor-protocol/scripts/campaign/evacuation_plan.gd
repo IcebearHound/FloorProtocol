@@ -2,11 +2,13 @@ extends Control
 ## The same floor polygons and door openings drive the world, the walking
 ## compass and this plan. No enemy locations, unseen contents or puzzle codes.
 const Ink=preload("res://scripts/registry_skin.gd")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const PAPER=Color("eee6d8")
 const HONEY=Color("ffc483")
 const TEAL=Color("85e6df")
 const BLUEPRINT=Color("151e25")
 const ROOMS={"pump":"泵房","dense":"密集库","medical":"医务","power":"配电","office":"办公","ward":"病区","archive":"档案","supply":"设备","reception":"接待"}
+const SYMBOLS={"pump":"water","dense":"archive","medical":"medical","power":"power","office":"register","ward":"bed","archive":"archive","supply":"tools","reception":"register"}
 var guide
 var pointing=""
 var custody=Rect2()
@@ -19,7 +21,8 @@ func setup(g):
 	name="EvacuationPlan"
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	custom_minimum_size.y=286
-	accessibility_name="设施平面图 · 点选圆点追踪"
+	accessibility_name="设施平面图 · 点选标记追踪"
+	mouse_exited.connect(func(): pointing=""; tooltip_text="")
 	guide.update_route()
 
 func project(point: Vector3) -> Vector2:
@@ -75,7 +78,7 @@ func _draw():
 		if ROOMS.has(area.id):
 			var bounds=Rect2(poly[0],Vector2.ZERO)
 			for point in poly: bounds=bounds.expand(point)
-			captions.append([bounds.get_center(),ROOMS[area.id]])
+			captions.append([bounds.get_center(),area.id])
 	for gate in layout.portals:
 		var at=project(gate.pos)
 		var side=gate.normal.orthogonal()*3.
@@ -86,21 +89,39 @@ func _draw():
 	for caption in captions:
 		var center: Vector2=caption[0]
 		if start.distance_to(center)<21 or pins.values().any(func(pos): return pos.distance_to(center)<19): continue
-		draw_string(Ink.BODY,center+Vector2(-26,5),caption[1],HORIZONTAL_ALIGNMENT_CENTER,52,13,Color("b1c6cd"))
+		var tint=Color("b1c6cd")
+		var kind=caption[1]
+		if plan_scale>=4.5:
+			Signs.stamp(self,center-Vector2(0,8),SYMBOLS[kind],16,tint)
+			center.y+=9
+		draw_string(Ink.BODY,center+Vector2(-26,5),ROOMS[kind],HORIZONTAL_ALIGNMENT_CENTER,52,13,tint)
 	if guide.routed and guide.route_points.size()>1:
 		var trace: PackedVector2Array=transform*guide.route_points
 		draw_polyline(trace,Color("151e25b0"),5.,true)
 		draw_polyline(trace,HONEY,2.,true)
+	# Paint the selected job last; a nearby optional stop can never hide it.
+	var highlights=[]
 	for entry in guide.entries:
 		var at=pins[entry.key]
 		var main=entry.key==guide.selected
 		var color=HONEY if main else PAPER if not entry.optional else Color("91a5b0")
 		if entry.key=="rescue": color=Color("ff7063")
 		if main or entry.key==pointing:
-			draw_circle(at,13.+sin(Time.get_ticks_msec()*.004),Color(color,.2))
-			draw_arc(at,9,0,TAU,28,color,1.8,true)
-		draw_circle(at,5 if main else 4,BLUEPRINT)
-		draw_circle(at,3.5 if main else 2.5,color,not entry.optional or main,1.4 if entry.optional and not main else -1.,true)
+			if main: highlights.append([at,entry.key,color])
+			else: highlights.push_front([at,entry.key,color])
+			continue
+		var crowded=pins.keys().any(func(k): return k!=entry.key and at.distance_to(pins[k])<19)
+		if crowded or at.distance_to(start)<18:
+			draw_circle(at,4,BLUEPRINT)
+			draw_circle(at,2.5,color,not entry.optional,1.4 if entry.optional else -1.,true)
+		else:
+			draw_circle(at,9,BLUEPRINT,true,-1,true)
+			Signs.stamp(self,at,Signs.symbol(entry.key),15,color)
+	for mark in highlights:
+		draw_circle(mark[0],16.+sin(Time.get_ticks_msec()*.004),Color(mark[2],.21),true,-1,true)
+		draw_circle(mark[0],11,BLUEPRINT,true,-1,true)
+		draw_circle(mark[0],11,mark[2],false,1.7,true)
+		Signs.stamp(self,mark[0],Signs.symbol(mark[1]),16,mark[2])
 	# B-07 and the first fuse share a room, barely nine pixels apart.
 	# Give the locker its own full hit area outside the floor polygons.
 	custody=Rect2()
@@ -113,11 +134,13 @@ func _draw():
 		draw_polyline(PackedVector2Array([at,link,Vector2(link.x,custody.end.y)]),Color(tint,.7),1.5,true)
 		draw_rect(custody,Color("344441") if hot else Color("18292d"))
 		draw_rect(custody,tint,false,1.5)
-		draw_string(Ink.BODY,custody.position+Vector2(0,23),"B-07",HORIZONTAL_ALIGNMENT_CENTER,81,19,tint)
+		Signs.stamp(self,custody.position+Vector2(16,17),"parcel",17,tint)
+		draw_string(Ink.BODY,custody.position+Vector2(20,23),"B-07",HORIZONTAL_ALIGNMENT_CENTER,58,19,tint)
 		draw_string(Ink.BODY,custody.position+Vector2(0,45),"寄存箱",HORIZONTAL_ALIGNMENT_CENTER,81,15,PAPER)
 	var facing=Vector2(-sin(p.yaw),-cos(p.yaw))
 	draw_colored_polygon(PackedVector2Array([start+facing*12,start+facing.rotated(2.45)*8,start-facing*3,start+facing.rotated(-2.45)*8]),TEAL)
-	draw_string(Ink.BODY,Vector2(12,22),"设施层",HORIZONTAL_ALIGNMENT_LEFT,-1,14,PAPER)
+	Signs.stamp(self,Vector2(19,17),"north",18,PAPER)
+	draw_string(Ink.BODY,Vector2(34,22),"设施层",HORIZONTAL_ALIGNMENT_LEFT,-1,14,PAPER)
 	draw_circle(Vector2(18,size.y-20),4,TEAL)
 	draw_string(Ink.BODY,Vector2(29,size.y-15),"你",HORIZONTAL_ALIGNMENT_LEFT,-1,15,TEAL)
 	if not job.is_empty():

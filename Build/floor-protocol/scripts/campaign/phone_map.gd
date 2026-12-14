@@ -2,6 +2,15 @@ extends "res://scripts/campaign/legacy_phone_map.gd"
 ## Geometry is baked from the playable scene; no per-frame scene scans.
 static var atlas: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/huaiyin-v6-cartography.json"))
 const COLORS={"road":"ffffff","paving":"d2ccc3","paint":"a6ab91","fence":"939c9e","park":"c8beb0"}
+const HEADER=36.
+const PAPER=Color("f9f3e7")
+const INK=Color("25383c")
+const DEST=Color("b34523")
+const Apartment=preload("res://scripts/campaign/huaiyin_apartment.gd")
+var badges=[]
+var hover_name=""
+var pointer=Vector2.INF
+
 var zoom=1.0
 var center=Vector2(10,-2.5)
 var dragging=false
@@ -45,7 +54,7 @@ func route_readback() -> Dictionary:
 	if goal.is_finite():
 		var target_lower=chapter.map.to_local(goal).y<-.5
 		if target_lower!=lower: notes.append("目标在地下" if target_lower else "目标在地面")
-	return {"layer":"地下通道" if lower else "地面层","title":title,"distance":distance,"note":" · ".join(notes)}
+	return {"layer":"地下通道" if lower else "地面层","title":title,"distance":distance,"note":" · ".join(notes),"symbol":"phone" if live_route.get("mobile",false) else Signs.symbol(str(live_route.get("key","")))}
 
 func refresh_readback():
 	if not chapter.Layout.active(chapter): return
@@ -57,18 +66,175 @@ func refresh_readback():
 	if row==last_readback: return
 	last_readback=row
 	readback_changed.emit(row)
-func map_label(font,at: Vector2,value: String,color: Color=Color("#29272c")):
+
+func vacant(box: Rect2) -> bool:
+	if box.position.y<HEADER+3 or not Rect2(Vector2.ZERO,size).grow(-3).encloses(box): return false
+	for used in occupied_labels:
+		if box.intersects(used): return false
+	return true
+
+func map_label(font,at: Vector2,value: String,color: Color=INK,radius: float=12):
 	if not Rect2(Vector2.ZERO,size).has_point(at): return
-	var extent=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,17)
-	for offset in [Vector2(-extent.x*.5,-7),Vector2(-extent.x*.5,20),Vector2(12,5),Vector2(-extent.x-12,5),Vector2(-extent.x*.5,-30),Vector2(-extent.x*.5,43),Vector2(-extent.x*.5,-53),Vector2(24,28),Vector2(-extent.x-24,28)]:
-		var baseline=at+offset
-		var bounds=Rect2(baseline-Vector2(4,20),extent+Vector2(8,6))
-		if bounds.position.y<26 or not Rect2(Vector2.ZERO,size).encloses(bounds): continue
-		if occupied_labels.any(func(other): return other.intersects(bounds)): continue
-		occupied_labels.append(bounds)
-		draw_string_outline(font,baseline,value,HORIZONTAL_ALIGNMENT_LEFT,-1,17,4,Color("#f3ebe0"))
-		draw_string(font,baseline,value,HORIZONTAL_ALIGNMENT_LEFT,-1,17,color)
+	var w=ceilf(font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
+	var reach=radius+3
+	for offset in [Vector2(-w*.5,reach+9),Vector2(-w*.5,-reach-9),Vector2(reach+1,0),Vector2(-w-reach-1,0),Vector2(reach,reach),Vector2(-w-reach,reach),Vector2(reach,-reach),Vector2(-w-reach,-reach)]:
+		var center=(at+offset).round()
+		var box=Rect2(center-Vector2(3,11),Vector2(w+6,22))
+		if not vacant(box): continue
+		occupied_labels.append(box)
+		draw_string_outline(font,center+Vector2(0,6),value,HORIZONTAL_ALIGNMENT_LEFT,-1,16,5,PAPER)
+		draw_string(font,center+Vector2(0,6),value,HORIZONTAL_ALIGNMENT_LEFT,-1,16,color)
 		return
+
+# Reserve symbols first. A leader keeps a displaced sign connected to its
+# real location; clicking still uses map coordinates, never the label box.
+func badge(at: Vector2,kind: String,caption: String,show_name: bool=true,radius: float=12,force_color: Color=Color.TRANSPARENT,hollow: bool=false):
+	if not Rect2(Vector2.ZERO,size).has_point(at) or at.y<HEADER: return
+	var ink=Signs.ink(kind) if force_color==Color.TRANSPARENT else force_color
+	var span=Vector2.ONE*(radius+2)
+	var shifts=[Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2(-1,-1),Vector2(1,1),Vector2(-1,1),Vector2(1,-1)]
+	if kind=="cctv": shifts.append_array([2*Vector2.DOWN,2*Vector2.UP,2*Vector2.LEFT,2*Vector2.RIGHT])
+	for shift in shifts:
+		var pos=(at+shift*(radius+16)).round()
+		var box=Rect2(pos-span,span*2)
+		if not vacant(box): continue
+		occupied_labels.append(box)
+		if shift!=Vector2.ZERO:
+			draw_line(at,pos,PAPER,4,true)
+			draw_line(at,pos,ink,1.6,true)
+			draw_circle(at,3,ink,true,-1,true)
+		badges.append({"point":pos,"kind":kind,"title":caption,"ink":ink,"radius":radius,"caption":show_name,"hollow":hollow})
+		return
+
+func landmarks(lower: bool):
+	# The live gate assemblies include the shifted north and south passages.
+	if not lower:
+		for b in atlas.buildings:
+			if not Signs.SITES.has(b.id): continue
+			var at=Vector2(b.bounds_min[0]+b.bounds_size[0]*.5,b.bounds_min[2]+b.bounds_size[2]*.5)
+			var detail=b.id in ["A07","A08"]
+			badge(screen_point(at),Signs.SITES[b.id],b.title,not detail or zoom>=1.5,10 if detail else 13)
+		for key in Signs.GATES:
+			var gate=chapter.compound_gates.gates.get("compound_"+key)
+			if gate==null: continue
+			var at=chapter.map.to_local(gate.node.to_global(Vector3(gate.middle,0,0)))
+			badge(screen_point(Vector2(at.x,at.z)),"gate",Signs.GATES[key],true,10)
+	else:
+		badge(screen_point(Vector2(-55,6)),"tools","地下检修间")
+		badge(screen_point(Vector2(44,-74)),"metro","槐荫里站 · 站台")
+		badge(screen_point(Vector2(-22,-74)),"stairs","站厅楼梯",zoom>=1.5,10)
+		for key in ["five_gate_metro_near","five_gate_municipal_near"]:
+			var gate=chapter.targets.get(key)
+			if not is_instance_valid(gate) or zoom<2: continue
+			var at=chapter.map.to_local(gate.global_position)
+			badge(screen_point(Vector2(at.x,at.z)),"gate",chapter.handbook.marker_title(key),true,10)
+	for entry in atlas.get("accesses",[]):
+		if entry.id=="A03_Bathroom": continue
+		var at=entry.tunnel if lower else entry.surface
+		var station=entry.id=="M"
+		badge(screen_point(Vector2(at[0],at[1])),"metro" if station else "ladder",entry.title,lower or station or zoom>=1.6,12 if station else 10)
+
+func draw_badges(font):
+	for mark in badges:
+		var point=mark.point
+		var hot=point.distance_to(pointer)<=mark.radius+3
+		if hot:
+			hover_name=mark.title
+			draw_circle(point,mark.radius+5,Color(mark.ink,.28),true,-1,true)
+		draw_circle(point+Vector2(0,1.5),mark.radius+1.5,Color("1a23283d"),true,-1,true)
+		draw_circle(point,mark.radius+1.5,PAPER,true,-1,true)
+		draw_circle(point,mark.radius,mark.ink,not mark.hollow,1.8 if mark.hollow else -1,true)
+		Signs.stamp(self,point,mark.kind,mark.radius*1.55,mark.ink if mark.hollow else PAPER)
+		if mark.caption: map_label(font,point,mark.title,INK,mark.radius+2)
+
+func draw_route(lower: bool):
+	# A continuous stroke avoids a white seam at each navmesh vertex.
+	var leg=PackedVector2Array()
+	for p in route_points:
+		if (p.y<-.5)!=lower:
+			draw_leg(leg)
+			leg.clear()
+			continue
+		var point=screen_point(Vector2(p.x,p.z))
+		if leg.is_empty() or leg[-1].distance_squared_to(point)>.01: leg.append(point)
+	draw_leg(leg)
+
+func draw_leg(leg: PackedVector2Array):
+	if leg.size()<2: return
+	draw_polyline(leg,PAPER,9,true)
+	draw_polyline(leg,DEST,5.5,true)
+	var until_arrow=43.
+	for i in range(1,leg.size()):
+		var a=leg[i-1]
+		var b=leg[i]
+		var length=a.distance_to(b)
+		var forward=a.direction_to(b)
+		while until_arrow<length:
+			var pos=a+forward*until_arrow
+			var across=forward.orthogonal()*4
+			draw_polyline(PackedVector2Array([pos-forward*4-across,pos+forward*2,pos-forward*4+across]),PAPER,2.3,true)
+			until_arrow+=68.
+		until_arrow-=length
+
+func camera_marks(lower: bool):
+	var views=chapter.Layout.camera_views(chapter)
+	var cameras=chapter.public.get("cameras",{})
+	var cluster=Vector2.ZERO
+	var count=0
+	var fitted=0
+	for key in views:
+		var view=views[key]
+		var at=chapter.map.to_local(view[0])
+		if (at.y<-.5)!=lower: continue
+		var point=screen_point(Vector2(at.x,at.z))
+		var installed=cameras.has(key)
+		if zoom<2.4:
+			# At district scale all the mounts on the house share one symbol.
+			cluster+=point
+			count+=1
+			if installed: fitted+=1
+			continue
+		if not Rect2(Vector2.ZERO,size).grow(24).has_point(point): continue
+		var ink=Color("9a472d") if installed else Color("495c6d")
+		var dir=chapter.map.global_basis.inverse()*(view[1]-view[0])
+		var look=Vector2(dir.x,dir.z).normalized()
+		var end=point+look*27
+		draw_colored_polygon(PackedVector2Array([point,end+look.orthogonal()*11,end-look.orthogonal()*11]),Color(ink,.26))
+		var name=chapter.Layout.camera_label(key)
+		badge(point,"cctv",name,zoom>=4,10,ink,not installed)
+	if count>0:
+		badge(cluster/count,"cctv","住宅监控 · 已装 %d / %d · 放大查看机位"%[fitted,count],false,10,Color("9a472d") if fitted else Color("495c6d"),not fitted)
+
+func heading(at: Vector2,ahead: Vector2,tint: Color):
+	var wing=ahead.orthogonal()*7
+	draw_colored_polygon(PackedVector2Array([at+ahead*11,at+wing-ahead*7,at-ahead*3,at-wing-ahead*7]),tint)
+
+func draw_key(font,lower: bool):
+	draw_rect(Rect2(0,0,size.x,HEADER),INK)
+	Signs.stamp(self,Vector2(20,18),"north",20,PAPER)
+	draw_string(font,Vector2(36,24),"北    /    槐荫里    "+("地下通道" if lower else "地面层"),HORIZONTAL_ALIGNMENT_LEFT,-1,16,PAPER)
+	if not hover_name.is_empty():
+		draw_string(font,Vector2(240,24),hover_name,HORIZONTAL_ALIGNMENT_LEFT,maxf(1,size.x-310),16,Color("ffd28d"))
+	elif size.x>=640:
+		var keys=[["heading","你"],["flag","目标"],["pin","标点"],["ladder","出入口"]]
+		var x=246.
+		for item in keys:
+			if item[0]=="heading": heading(Vector2(x,18),Vector2.UP,Color("8feaff"))
+			else: Signs.stamp(self,Vector2(x,18),item[0],18,Color("ffe1ae") if item[0]=="flag" else PAPER)
+			draw_string(font,Vector2(x+15,24),item[1],HORIZONTAL_ALIGNMENT_LEFT,-1,15,PAPER)
+			x+=47+item[1].length()*15
+		if not lower and x+265<size.x:
+			for state in [true,false]:
+				draw_circle(Vector2(x,18),9,PAPER,state,-1 if state else 1.5,true)
+				Signs.stamp(self,Vector2(x,18),"cctv",14,INK if state else PAPER)
+				draw_string(font,Vector2(x+14,24),"已装监控" if state else "安装点",HORIZONTAL_ALIGNMENT_LEFT,-1,15,PAPER)
+				x+=99
+	draw_string(font,Vector2(size.x-60,24),"×%.1f"%zoom,HORIZONTAL_ALIGNMENT_LEFT,-1,16,PAPER)
+	var length=20*factor()
+	draw_line(Vector2(12,size.y-15),Vector2(12+length,size.y-15),INK,2)
+	for x in [12,12+length]: draw_line(Vector2(x,size.y-20),Vector2(x,size.y-14),INK,2)
+	draw_string(font,Vector2(12,size.y-23),"20 m",HORIZONTAL_ALIGNMENT_LEFT,-1,14,INK)
+
 func below() -> bool:
 	return chapter.map.to_local(chapter.game.local_player.global_position).y<-.5 if layer<0 else layer==1
 func toggle_layer():
@@ -111,7 +277,12 @@ static func location(at: Vector3) -> String:
 	for b in atlas.buildings:
 		if b.id=="A03": continue
 		var rect=Rect2(b.bounds_min[0],b.bounds_min[2],b.bounds_size[0],b.bounds_size[2])
-		if at.y>=-.5 and rect.grow(2).has_point(Vector2(at.x,at.z)): return b.title+(" · 二层" if b.id in ["A01","A02","A03"] and at.y>3 else "")
+		if at.y<-.5 or not rect.grow(2).has_point(Vector2(at.x,at.z)): continue
+		var floor_number=1
+		if b.id=="A01": floor_number=clampi(1+roundi((at.y-Apartment.ORIGIN.y)/Apartment.STOREY),1,Apartment.FLOORS)
+		elif b.id=="B01": floor_number=clampi(1+roundi(at.y/3.2),1,3)
+		elif b.id=="A02" and at.y>3: floor_number=2
+		return b.title+(" · "+"一二三四五六七"[floor_number-1]+"层" if floor_number>1 else "")
 	return "地下通道" if at.y<-.5 else "槐荫里街区"
 func _gui_input(event):
 	if not chapter.Layout.active(chapter): return
@@ -126,7 +297,7 @@ func _gui_input(event):
 		elif event.button_index==MOUSE_BUTTON_LEFT:
 			if event.pressed: dragging=true; travel=0
 			else:
-				if dragging and travel<6 and event.position.y>23:
+				if dragging and travel<6 and event.position.y>HEADER:
 					chapter.handbook.map_route_mode="pin"
 					var committed=chapter.request_map_pin(map_point(event.position),false,1 if below() else 0)
 					update_route()
@@ -141,9 +312,6 @@ func painted(points: PackedVector2Array,color: Color):
 	var projected=PackedVector2Array()
 	for p in points: projected.append(screen_point(p))
 	draw_colored_polygon(projected,color)
-func dot(at: Vector3,color: Color,label: String,font):
-	var point=screen_point(Vector2(at.x,at.z)); draw_circle(point,4,color)
-	if not label.is_empty(): map_label(font,point,label,color)
 func alarm_coverage() -> Array:
 	var rows=[]
 	if not is_instance_valid(chapter) or not chapter.five_day.enabled() or below(): return rows
@@ -170,114 +338,95 @@ func draw_alarm_coverage(font):
 		var label=str(row.label)
 		var extent=font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,18)
 		var side=-1 if row.kind=="robot" else 1
-		var width=extent.x+28
+		var width=extent.x+53
 		var x=point.x+54 if side>0 else point.x-54-width
 		x=clampf(x,6,maxf(6,size.x-width-6))
 		for shift in [-side*52,side*52,-side*94,side*94]:
 			var box=Rect2(Vector2(x,point.y+shift-16),Vector2(width,34))
-			if box.position.y<28 or box.end.y>size.y-40: continue
+			if box.position.y<HEADER+2 or box.end.y>size.y-40: continue
 			if occupied_labels.any(func(other): return other.intersects(box)): continue
 			occupied_labels.append(box.grow(3))
 			draw_line(point,box.get_center(),ink,2.0,true)
 			draw_rect(box,Color("28282e"))
 			draw_rect(Rect2(box.position,Vector2(5,34)),ink.lightened(.25))
-			draw_string(font,box.position+Vector2(15,24),label,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.WHITE)
+			Signs.stamp(self,box.position+Vector2(22,17),"robot" if row.kind=="robot" else "alarm",21,ink.lightened(.55))
+			draw_string(font,box.position+Vector2(40,24),label,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color.WHITE)
 			break
 func _draw():
 	if not is_instance_valid(chapter) or not chapter.Layout.active(chapter): super._draw(); return
 	var font=chapter.game.hud.theme.default_font
-	occupied_labels.clear()
-	draw_rect(Rect2(Vector2.ZERO,size),Color("e5dfd5"))
 	var lower=below()
-	var selected=chapter.handbook.destination()
-	var goal=chapter.map.to_local(chapter.targets[selected].global_position) if chapter.targets.has(selected) else Vector3.INF
-	var me=chapter.map.to_local(chapter.game.local_player.global_position)
-	var me_point=screen_point(Vector2(me.x,me.z))
-	var goal_point=screen_point(Vector2(goal.x,goal.z)) if goal.is_finite() else Vector2.INF
-	var close_marks=goal.is_finite() and (goal.y<-.5)==(me.y<-.5) and goal_point.distance_to(me_point)<17
-	# Reserve the actual marker footprints before laying out any text.
-	occupied_labels.append(Rect2(me_point-Vector2(9,9),Vector2(18,18)))
-	if goal.is_finite(): occupied_labels.append(Rect2(goal_point-Vector2(12,12),Vector2(24,24)))
-	for row in [] if lower else surfaces:
-		if row.kind=="fence":
-			var points=row.points; var a=points[0].lerp(points[3],.5); var b=points[1].lerp(points[2],.5)
-			draw_line(screen_point(a),screen_point(b),Color(COLORS.fence),1.5)
-		else: painted(row.points,Color(COLORS[row.kind]))
-	for i in 0 if lower else atlas.buildings.size():
-		var b=atlas.buildings[i]
-		var rect=Rect2(screen_point(Vector2(b.bounds_min[0],b.bounds_min[2])),Vector2(b.bounds_size[0],b.bounds_size[2])*factor())
-		var color=Color("b4c0c7") if b.id=="A02" else Color("cdb9a6") if b.id=="A05" else Color("c9c5c1")
-		if b.id!="park": draw_rect(rect,color)
-		draw_rect(rect,Color("a39b92"),false,1)
-	var views=chapter.Layout.camera_views(chapter)
-	for view in views.values():
-		var at=chapter.map.to_local(view[0])
-		if (at.y<-.5)==lower:
-			occupied_labels.append(Rect2(screen_point(Vector2(at.x,at.z))-Vector2(8,7),Vector2(16,14)))
-	draw_alarm_coverage(font)
-	# Names are placed after all shapes, so later buildings cannot cover labels.
-	if not lower:
-		for b in atlas.buildings:
-			if b.id=="A03": continue
-			if str(b.id).begins_with("T") or b.id in ["residents","bus_stop"] or float(b.bounds_size[0])<.1: continue
-			if zoom<1.5 and b.id in ["A07","A08","A09"]: continue
-			var at=Vector2(b.bounds_min[0]+b.bounds_size[0]*.5,b.bounds_min[2]+b.bounds_size[2]*.5)
-			map_label(font,screen_point(at),str(b.title))
-		for region in [[Vector2(-9,-41),"小区北门"],[Vector2(27,-1),"小区东门"],[Vector2(-45,-1),"小区西门"],[Vector2(-9,39),"小区南门"]]: map_label(font,screen_point(region[0]),region[1],Color("#655d57"))
+	occupied_labels.clear()
+	badges.clear()
+	hover_name=""
+	pointer=get_local_mouse_position()
+	draw_rect(Rect2(Vector2.ZERO,size),Color("d2dedb") if lower else Color("ece6da"))
+	# A survey grid gives the underground passages some scale away from the roads.
 	if lower:
+		var step=20*factor()
+		if step<=0: return
+		var zero=screen_point(Vector2.ZERO)
+		for x in range(ceili((size.x+step)/step)):
+			var u=fposmod(zero.x,step)+step*x
+			draw_line(Vector2(u,0),Vector2(u,size.y),Color("3655631c"))
+		for y in range(ceili((size.y+step)/step)):
+			var v=fposmod(zero.y,step)+step*y
+			draw_line(Vector2(0,v),Vector2(size.x,v),Color("3655631c"))
 		for row in underground: painted(row.points,Color("607a86"))
-	for i in range(1,route_points.size()):
-		if (route_points[i-1].y<-.5)!=lower or (route_points[i].y<-.5)!=lower: continue
-		var a=screen_point(Vector2(route_points[i-1].x,route_points[i-1].z)); var b=screen_point(Vector2(route_points[i].x,route_points[i].z))
-		draw_line(a,b,Color.WHITE,8,true); draw_line(a,b,Color("965137"),5,true)
-	for key in views:
-		var view=views[key]; var at=chapter.map.to_local(view[0])
+	else:
+		for row in surfaces: painted(row.points,Color(COLORS[row.kind]))
+		for b in atlas.buildings:
+			var rect=Rect2(screen_point(Vector2(b.bounds_min[0],b.bounds_min[2])),Vector2(b.bounds_size[0],b.bounds_size[2])*factor())
+			if not rect.has_area() or b.id=="residents": continue
+			var color=Signs.ink(Signs.SITES[b.id]).lerp(PAPER,.74) if Signs.SITES.has(b.id) else Color("dad6cd")
+			draw_rect(rect,color)
+			draw_rect(rect,Color("655f5844"),false,1)
+	draw_route(lower)
+	var me=chapter.game.local_player
+	var local=chapter.map.to_local(me.global_position)
+	var here=screen_point(Vector2(local.x,local.z))
+	occupied_labels.append(Rect2(here-Vector2(15,15),Vector2(30,30)))
+	occupied_labels.append(Rect2(6,size.y-40,20*factor()+14,34))
+	if not external_readback: occupied_labels.append(Rect2(0,size.y-68,size.x,40))
+	var key=chapter.handbook.destination()
+	var goal=Vector3.INF
+	if chapter.handbook.map_route_mode!="pin" and is_instance_valid(chapter.targets.get(key)):
+		goal=chapter.map.to_local(chapter.targets[key].global_position)
+	var point=screen_point(Vector2(goal.x,goal.z)) if goal.is_finite() else Vector2.INF
+	var close_goal=goal.is_finite() and (goal.y<-.5)==(local.y<-.5) and point.distance_to(here)<24
+	if goal.is_finite() and not close_goal:
+		# Flattening the floors can put the destination directly under the player.
+		# Keep the real point, but give the floor callout its own space.
+		var title="目标" if (goal.y<-.5)==lower else ("目标 · 地下" if goal.y<-.5 else "目标 · 地面")
+		badge(point,"flag",title,true,14,DEST)
+	for id in chapter.map_pins:
+		var pin=chapter.map_pins[id]
+		var world=chapter.handbook.map_pin_position(pin)
+		if not world.is_finite(): continue
+		var at=chapter.map.to_local(world)
 		if (at.y<-.5)!=lower: continue
-		var point=screen_point(Vector2(at.x,at.z)); var installed=chapter.public.get("cameras",{}).has(key)
-		var color=Color("925039") if installed else Color("66778a")
-		draw_rect(Rect2(point-Vector2(5,4),Vector2(10,8)),color,installed,-1 if installed else 2)
-		var direction=(view[1]-view[0]); var look=Vector2(direction.x,direction.z).normalized()
-		draw_line(point,point+look*15,color,2,true)
-		if zoom>=4 or point.distance_to(get_local_mouse_position())<14: map_label(font,point,chapter.Layout.camera_label(key),color)
-	for entry in atlas.get("accesses",[]):
-		if entry.id=="A03_Bathroom": continue
-		var at=entry.tunnel if lower else entry.surface; var point=screen_point(Vector2(at[0],at[1]))
-		draw_rect(Rect2(point-Vector2(3,3),Vector2(6,6)),Color("f4d58d"),false,1.5)
-		if zoom>=2: map_label(font,point,entry.title,Color("#594a3e"))
-	if goal.is_finite():
-		var ink=Color("#8f4b32")
-		if close_marks: draw_arc(goal_point,15,0,TAU,24,ink,3,true)
-		else:
-			draw_circle(goal_point,12,Color("fff8e9"),true,-1,true)
-			draw_circle(goal_point,10,ink,true,-1,true)
-			draw_circle(goal_point,5,Color("ffd09b"),true,-1,true)
-		if not close_marks: map_label(font,goal_point,"目标"+(" · 地下" if goal.y<-.5 else " · 地面") if (goal.y<-.5)!=lower else "目标",ink)
-	for pet in chapter.public.get("companions",{}).values():
-		var at=Vector3(pet.position[0],pet.position[1],pet.position[2])
-		if (at.y<-.5)==lower: dot(at,Color("d6acec"),"犬",font)
+		var own=str(id)==str(chapter.game.multiplayer.get_unique_id())
+		badge(screen_point(Vector2(at.x,at.z)),"pin","我的标点" if own else str(pin.get("name","队友"))+" 标点",true,12,Color("156a7b"))
 	for id in chapter.game.players:
-		var p=chapter.game.players[id]; var at=chapter.map.to_local(p.global_position)
-		var label="你" if p==chapter.game.local_player else str(chapter.game.roster.get(id,{}).get("name","队友"))
+		var p=chapter.game.players[id]
+		var at=chapter.map.to_local(p.global_position)
+		var label="你" if p==me else str(chapter.game.roster.get(id,{}).get("name","队友"))
 		if (at.y<-.5)!=lower: label+=" · "+("地下" if at.y<-.5 else "地面")
-		if p==chapter.game.local_player:
-			var point=screen_point(Vector2(at.x,at.z))
-			var look=chapter.map.global_basis.inverse()*(-p.global_basis.z)
-			var ahead=Vector2(look.x,look.z).normalized()
-			var across=ahead.orthogonal()
-			draw_circle(point,11,Color("#1b2937"),true,-1,true)
-			draw_colored_polygon(PackedVector2Array([point+ahead*14,point+across*7-ahead*6,point-ahead*3,point-across*7-ahead*6]),Color("#b0ebff"))
-			if label!="你": map_label(font,point,label,Color("#34495a"))
-		else: dot(at,Color("#556e8b"),label,font)
-	for pin in chapter.map_pins.values():
-		var point=chapter.handbook.map_pin_position(pin)
-		if not point.is_finite(): continue
-		var at=chapter.map.to_local(point)
-		if (at.y<-.5)!=lower: continue
-		var p=screen_point(Vector2(at.x,at.z)); draw_arc(p,7,0,TAU,16,Color("8bc9ff"),2); draw_line(p-Vector2(10,0),p+Vector2(10,0),Color("8bc9ff"),1)
-	draw_rect(Rect2(0,0,size.x,23),Color("393537"))
-	draw_string(font,Vector2(10,16),("北 ↑  槐荫里 / 地下通道" if lower else "北 ↑     ▲ 你    ■ 已装监控    □ 安装点    槐荫里 / 地面层")+"    ×%.1f"%zoom,HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("f5ecde"))
-	var length=20*factor(); draw_line(Vector2(12,size.y-15),Vector2(12+length,size.y-15),Color("#4a4644"),2)
-	draw_string(font,Vector2(12,size.y-21),"20 m",HORIZONTAL_ALIGNMENT_LEFT,-1,12,Color("#403c39"))
+		if p==me:
+			if label!="你": map_label(font,here,label,INK,15)
+		else: badge(screen_point(Vector2(at.x,at.z)),"person",label,true,11,Color("395c83"))
+	for pet in chapter.public.get("companions",{}).values():
+		if (pet.position[1]<-.5)==lower: badge(screen_point(Vector2(pet.position[0],pet.position[2])),"dog","犬",true,10,Color("764984"))
+	draw_alarm_coverage(font)
+	landmarks(lower)
+	camera_marks(lower)
+	draw_badges(font)
+	var look=chapter.map.global_basis.inverse()*(-me.global_basis.z)
+	var ahead=Vector2(look.x,look.z).normalized()
+	draw_circle(here,15,DEST if close_goal else PAPER,true,-1,true)
+	draw_circle(here,12,Color("132d3e"),true,-1,true)
+	heading(here,ahead,Color("8feaff"))
+	draw_key(font,lower)
 	if not external_readback:
-		draw_rect(Rect2(4,size.y-65,size.x-8,34),Color("#302c2d"))
+		draw_rect(Rect2(4,size.y-65,size.x-8,34),INK)
 		draw_string(font,Vector2(12,size.y-42),route_text,HORIZONTAL_ALIGNMENT_LEFT,size.x-24,14,Color.WHITE)

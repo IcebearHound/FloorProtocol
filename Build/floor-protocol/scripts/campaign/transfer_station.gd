@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## The yellow line, on-duty staff, desk equipment and moving door have
 ## separate physical sources. F frames a close-up; E works in the room.
 const Items=preload("res://scripts/campaign/physical_items.gd")
+const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const KEYS=["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic","five_evac_train"]
 const SHOW={"route":"取出检修图","medical":"拿出伤情卡"}
 const ACT={"batch":"核对当班证件","route":"出示检修图","answer":"接起电话","terminal":"查车次","medical":"递交伤情卡"}
@@ -47,23 +48,24 @@ func build(owner,origin: Vector3):
 	build_counter()
 	build_plate()
 
-func direction(at: Vector3,yaw: float,toward: String):
+func direction(at: Vector3,yaw: float,toward: String,symbol: String):
 	var sign=mount(self,at,yaw)
 	plate(sign,Vector3.ZERO,Vector3(2.12,.62,.061),INK)
 	plate(sign,Vector3(0,0,.032),Vector3(2.04,.56,.012),TEAL)
 	plate(sign,Vector3(-.717,0,.04),Vector3(.513,.56,.01),GOLD)
 	print_on(sign,Vector3(-.717,0,.053),"07",.34,INK)
-	print_on(sign,Vector3(.295,0,.051),toward,.218)
+	Wayfinding.emblem(sign,Vector3(-.228,0,.051),symbol,.314,PAPER)
+	print_on(sign,Vector3(.468,0,.051),toward,.211)
 	lit(plate(sign,Vector3(0,.322,.064),Vector3(1.83,.021,.091),PAPER),PAPER)
 	light(sign,Vector3(0,.368,.487),Color("76e8cb"),.52,3.2)
 
 func approach_lights():
 	# Wall positions measured in the original maintenance tunnel and at
 	# the foot of the public stair. No barricades or waypoint colliders.
-	direction(Vector3(-31.26,-7.63,-55.53),PI*.5,"接应站   →")
-	direction(Vector3(-30,-7.63,-75.17),0.,"上楼   →")
-	direction(Vector3(-3.66,-3.54,-73.7),-PI*.5,"站台   ↓")
-	direction(Vector3(11.19,-8.42,-71.40),PI,"黄线   ←")
+	direction(Vector3(-31.26,-7.63,-55.53),PI*.5,"接应站   →","register")
+	direction(Vector3(-30,-7.63,-75.17),0.,"上楼   →","stairs")
+	direction(Vector3(-3.66,-3.54,-73.7),-PI*.5,"站台   ↓","metro")
+	direction(Vector3(11.19,-8.42,-71.40),PI,"黄线   ←","metro")
 	for side in [-1,1]:
 		plate(self,Vector3(-3.66,-2.31,-73.7+side*.91),Vector3(.044,1.86,.044),CAST)
 		plate(self,Vector3(11.19+side*.91,-7.13,-71.40),Vector3(.044,2.28,.044),CAST)

@@ -2,6 +2,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## A live landing, not a cutscene. The visitor occupies only the shallow
 ## recess behind the leaves. The actual call station and exit checks stay put.
 const Car=preload("res://scripts/campaign/dispatch_car.gd")
+const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 var cabin=Car.new()
 var stop=StaticBody3D.new()
 var backing: MeshInstance3D
@@ -17,6 +18,7 @@ var leaves=[]
 var lamps=[]
 var sign: Label3D
 var car: Label3D
+var lift_mark: Sprite3D
 var status=""
 var beam: OmniLight3D
 var inside: OmniLight3D
@@ -61,7 +63,8 @@ func build(c):
 			plate(leaf,Vector3(0,y,.044),Vector3(1.21,.017,.015),INK)
 		plate(leaf,Vector3(0,-.185,.046),Vector3(1.217,.224,.019),Color("18393a"))
 		plate(leaf,Vector3(0,-.308,.046),Vector3(1.217,.016,.017),BRASS)
-		print_on(leaf,Vector3(-side*.215,-.191,.059),"隔 离 区" if side<0 else "严 禁 进 入",.109,Color("e1d9b8"))
+		print_on(leaf,Vector3(-side*.274,-.191,.059),"隔 离 区" if side<0 else "严 禁 进 入",.109,Color("e1d9b8"))
+		Wayfinding.emblem(leaf,Vector3(side*.095,-.185,.06),"lock" if side<0 else "no_entry",.161,Color("e1d9b8"))
 		for i in 4:
 			plate(leaf,Vector3(side*(.258+i*.083),-.186,.059),Vector3(.036,.146,.007),BRASS).rotation.z=side*.41
 		for line in 7:
@@ -79,7 +82,8 @@ func build(c):
 			plate(self,Vector3(side*2.37,.19+j*.043,.158),Vector3(.878,.018,.016),INK)
 	plate(self,Vector3(0,2.76,.009),Vector3(3.7,.302,.362),INK)
 	plate(self,Vector3(0,2.62,.154),Vector3(3.42,.031,.092),TRIM)
-	car=print_on(self,Vector3(0,2.768,.203),"07",.189,STOP)
+	car=print_on(self,Vector3(.14,2.768,.203),"07",.189,STOP)
+	lift_mark=Wayfinding.emblem(self,Vector3(0,2.768,.203),"lift",.218,STOP)
 	# Flush face over the existing interactive call box, never a second ray.
 	var panel=mount(self,Vector3(-2.35,1.29,.193))
 	plate(panel,Vector3.ZERO,Vector3(1.026,1.356,.068),INK)
@@ -159,6 +163,8 @@ func update_sign(s: Dictionary):
 	sign.text=next; sign.modulate=color
 	car.text="07    /    下行站台" if doors else "上 行     %02d"%Car.floor_number(s) if called else "07    /    交档" if working else "07    /    隔离区"
 	car.modulate=color
+	lift_mark.modulate=color
+	lift_mark.position.x=-.5*car.font.get_string_size(car.text,HORIZONTAL_ALIGNMENT_CENTER,-1,car.font_size).x*car.pixel_size-.073
 	tag.text="S-"+str(chapter.public.code) if not visitor.is_empty() else "走入轿厢" if doors else "前往  07" if called else "出楼档案" if working else "交接工单" if s.get("power_done",false) else "备用配电   /   B"
 	beam.light_color=color
 

@@ -87,6 +87,7 @@ func text3(value: String,pos: Vector3,size: int=38,color: Color=Color("d0d0b8"),
 	label.position=pos
 	label.rotation.y=rotation_y
 	add_child(label)
+	if typography.is_scene_sign(value,"floor"): preload("res://scripts/campaign/scene_wayfinding.gd").letter(label)
 	return label
 
 func target(key: String,pos: Vector3,title: String,size: Vector3=Vector3(.65,.7,.4)):

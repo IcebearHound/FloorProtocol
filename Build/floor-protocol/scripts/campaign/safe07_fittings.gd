@@ -36,6 +36,7 @@ func ink(parent: Node3D,at: Vector3,copy: String,height: float,tint: String=PAPE
 	var line=Label3D.new(); parent.add_child(line)
 	line.font=FONT; line.font_size=48; line.pixel_size=height/48; line.outline_size=0
 	line.text=copy; line.position=at; line.modulate=Color(tint)
+	preload("res://scripts/campaign/scene_wayfinding.gd").letter(line)
 	return line
 
 func install(c):

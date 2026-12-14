@@ -57,7 +57,7 @@ func build(owner,steps: Vector3,sign: Vector3):
 	header=mount(self,gate+Vector3(0,2.37,-.16),PI)
 	gate_mark=e.w.underground.gate_labels.metro
 	plate(header,Vector3.ZERO,Vector3(.83,.147,.043),INK)
-	print_on(header,Vector3(0,0,.023),"检 修 区    /    07",.084)
+	preload("res://scripts/campaign/scene_wayfinding.gd").letter(print_on(header,Vector3(0,0,.023),"检 修 区    /    07",.084))
 	# Three independent contacts in the old gate annunciator. No
 	# progress overlay between the player and the face behind the mesh.
 	var block=mount(header,Vector3(0,-.157,0))
@@ -220,7 +220,7 @@ func build_bridge():
 	light(deck,Vector3(0,1.76,-.68),Color("76acaa"),.19,2.87)
 	var exit_sign=mount(deck,Vector3(-3.7,1.63,-1.36))
 	plate(exit_sign,Vector3.ZERO,Vector3(1.24,.314,.024),TEAL)
-	print_on(exit_sign,Vector3(0,0,.014),"←   黄线核验区",.124)
+	preload("res://scripts/campaign/scene_wayfinding.gd").letter(print_on(exit_sign,Vector3(0,0,.014),"←   黄线核验区",.124))
 	light(exit_sign,Vector3(0,.19,.32),Color("8bdfcf"),.18,1.9)
 
 static func plates(code: String) -> Array:

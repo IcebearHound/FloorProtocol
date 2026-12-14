@@ -26,7 +26,9 @@ static func is_scene_sign(text: String,kind: String) -> bool:
 static func apply_scene_signs(scene: Node,kind: String):
 	# Applied once when an authored scene enters the tree, never during drawing.
 	for label in scene.find_children("*","Label3D",true,false):
-		if is_scene_sign(label.text,kind): label.font=FONT
+		if not is_scene_sign(label.text,kind): continue
+		label.font=FONT
+		if kind in ["floor","metro"]: preload("res://scripts/campaign/scene_wayfinding.gd").letter(label)
 
 static func apply(control: Control):
 	if control is RichTextLabel:

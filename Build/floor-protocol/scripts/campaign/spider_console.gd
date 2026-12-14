@@ -139,6 +139,7 @@ func strip_map(area: Vector2,tint: Color):
 	horizon.draw_rect(Rect2(center-Vector2(105,72),Vector2(210,144)),Color("071315c9"))
 	for i in range(-4,5):
 		for j in range(-3,4): horizon.draw_circle(center+Vector2(20*i,20*j),1.1,Color(ICE,.26))
+	preload("res://scripts/campaign/wayfinding.gd").stamp(horizon,center+Vector2(-92,-58),"north",17,ICE)
 	var tip=offset+here*ratio
 	for i in points.size():
 		var at=offset+Vector2(points[i].x,points[i].z)*ratio
@@ -150,6 +151,10 @@ func strip_map(area: Vector2,tint: Color):
 			line(at,tip,tint,2)
 			horizon.draw_arc(at,9,0,TAU,32,tint,2,true)
 		horizon.draw_circle(at,4,col)
+	var end=offset+Vector2(points.back().x,points.back().z)*ratio
+	if end.distance_to(tip)>22:
+		horizon.draw_circle(end,10,INSTRUMENT,true,-1,true)
+		preload("res://scripts/campaign/wayfinding.gd").stamp(horizon,end,"flag",16,tint)
 	triangle(tip,frame_heading,14,Color("0b1419")); triangle(tip,frame_heading,11,Color.WHITE)
 
 func locator(area: Vector2,range_m: float,bearing: float,tint: Color):
