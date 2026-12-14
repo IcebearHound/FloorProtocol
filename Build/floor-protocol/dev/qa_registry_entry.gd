@@ -12,6 +12,15 @@ var measurements={}
 var last_value=-1.
 var backwards=[]
 var started=0
+var last_draw=0
+var longest_draw=0
+
+# Follow actual draws, including the frame on which the curtain disappears.
+# Coroutine resumes can skip that interval or include extra screenshot waits.
+func observe_draw():
+	var now=Time.get_ticks_msec()
+	longest_draw=maxi(longest_draw,now-last_draw)
+	last_draw=now
 
 func _initialize(): call_deferred("run")
 
@@ -78,18 +87,24 @@ func run():
 	var ticket=loader.generation
 	var button=game.menu_stage.buttons.get("new")
 	var at=Time.get_ticks_msec()
+	last_draw=at
+	RenderingServer.frame_post_draw.connect(observe_draw)
 	if check(is_instance_valid(button) and button.is_visible_in_tree() and press(button),"real Start button accepted a click"):
 		check(await enter(loader,ticket,at)==true,"complete entry inspection")
+	RenderingServer.frame_post_draw.disconnect(observe_draw)
 	print("REGISTRY_ENTRY ",JSON.stringify({"times":measurements,"errors":failures,"regressions":backwards.slice(0,5)}))
 	game.request_quit()
 
 func enter(loader,ticket: int,at: int):
 	var inspected=false
-	var peak=0
 	var max_requests=0
 	var observed_heat=false
+	var shift=false
+	var protected=true
+	var ready_floor=false
+	var misses=0
+	var cuts=preload("res://scripts/campaign/vent_geometry_cut.gd")
 	var heat_path=preload("res://scripts/campaign/thermal_preparation.gd").path()
-	var prev=at
 	while game.phase!="playing" or loader.busy or loader.preloading:
 		await process_frame
 		max_requests=maxi(max_requests,loader.pending_requests.size())
@@ -98,8 +113,13 @@ func enter(loader,ticket: int,at: int):
 			if "--prepared" in OS.get_cmdline_user_args():
 				var street=loader.resources.get(loader.startup_package_path)
 				check(street!=null and not street.pages.is_empty() and loader.resources.has_all(Array(street.pages)),"thermal load follows all street pages")
+		if loader.progress.value>=98. and not ready_floor:
+			ready_floor=true
+			misses=cuts.cache_misses
+		if game.phase=="playing" and loader.busy:
+			shift=true
+			protected=protected and game.ui_block and loader.visible and not game.pointer.engaged
 		var now=Time.get_ticks_msec()
-		peak=maxi(peak,now-prev); prev=now
 		if now-at>180000:
 			check(false,"timed out entering the residence")
 			return false
@@ -117,9 +137,10 @@ func enter(loader,ticket: int,at: int):
 			inspected=true
 			await shot("loading")
 	await RenderingServer.frame_post_draw
-	measurements.play_ms=Time.get_ticks_msec()-started
-	measurements.start_ms=measurements.play_ms-at
-	measurements.longest_frame_ms=peak
+	var rendered=Time.get_ticks_msec()
+	measurements.play_ms=rendered-started
+	measurements.start_ms=rendered-at
+	measurements.longest_frame_ms=longest_draw
 	measurements.cache=loader.startup_package_path
 	var c=game.campaign
 	check(inspected and backwards.is_empty() and last_value==100.,"preparation progress stays monotonic across ownership change")
@@ -131,9 +152,46 @@ func enter(loader,ticket: int,at: int):
 	if "--prepared" in OS.get_cmdline_user_args():
 		check(not loader.startup_package_path.is_empty() and c.map.get_meta("prepared_runtime_layout",false),"paged map consumed")
 		check(observed_heat and c.handbook.phone.camera_app.thermal_scene.prepared,"thermal map bound")
+		check(ready_floor and cuts.cache_misses==misses and game.world.dressing.lockers.size()==5,"five floor lockers use prepared geometry")
+		check(shift and protected,"round binding and final sensor frame remain behind the curtain")
+		if RenderingServer.get_current_rendering_method()=="forward_plus":
+			var quality=game.render_quality_ticket
+			check(quality!=null and quality.done and quality.report.status=="completed" and quality.report.materials>0,"street quality pass finished before control")
 	await shot("apartment")
+	if "--controls" in OS.get_cmdline_user_args(): await control_checks(c)
 	if "--camera" in OS.get_cmdline_user_args(): await camera_checks(c)
 	return true
+
+func control_checks(c):
+	# Exercise the same click and movement handlers without allowing a
+	# hidden script to capture the desktop. Feed look deltas to the camera
+	# handler directly; native unhandled mouse events require OS capture.
+	game.pointer=preload("res://dev/pointer_phone_input.gd").new()
+	game.pointer.setup(game)
+	var p=game.local_player
+	var position=p.global_position
+	var serial=p.inventory.serial
+	var center=Vector2(root.size)*.5
+	check(not game.pointer.engaged and c.icon_hints.is_visible_in_tree() and c.icon_hints.get_child_count()==2 and "鼠标左键" in c.prompt.text,"mouse and pause chips await the first click")
+	click(center)
+	check(game.pointer.engaged and p.inventory.serial==serial,"first click takes control without using the held item")
+	var yaw=p.yaw
+	p.apply_mouse_look(Vector2(31,0))
+	Input.action_press("forward")
+	for i in 10: await physics_frame
+	Input.action_release("forward")
+	await process_frame
+	check(absf(yaw-p.yaw)>.01 and p.global_position.distance_to(position)>.08 and "鼠标左键" not in c.prompt.text,"first look and steps move the player and retire the chips")
+	await shot("walk")
+	await key(KEY_F1)
+	check(not game.pointer.engaged and "鼠标左键" in c.prompt.text,"F1 restores the capture affordance")
+	await key(KEY_ESCAPE)
+	check(c.panel.visible and not c.icon_hints.is_visible_in_tree(),"pause owns the surface")
+	await key(KEY_ESCAPE)
+	await process_frame
+	check(not c.panel.visible and not game.pointer.engaged,"leaving pause cannot grant mouse capture")
+	click(center)
+	check(game.pointer.engaged,"fresh gesture resumes control")
 
 func key(code: Key):
 	for down in [true,false]:

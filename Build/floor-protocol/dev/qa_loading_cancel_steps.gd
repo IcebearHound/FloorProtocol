@@ -2,6 +2,7 @@ extends SceneTree
 class TestGame extends "res://scripts/game.gd":
 	func _load_settings(path: String="user://qa-loading-cancel.cfg"): super._load_settings(path)
 	func save_settings(path: String="user://qa-loading-cancel.cfg"): super.save_settings(path)
+const PLATFORM="res://scenes/metro_platform.tscn"
 var checks=[]
 var failures=[]
 func _initialize(): call_deferred("run")
@@ -18,6 +19,10 @@ func reached(game,phase: String) -> bool:
 		"pieces": return not loading.static_ready and progress>40 and progress<75
 		"cabinets": return progress>=79 and progress<82 and not loading.static_ready
 		"render": return progress>=82 and progress<86 and not loading.prepared_map.get_meta("prepared_runtime_render",false)
+		"platform": return loading.static_ready and loading.pending_requests.has(PLATFORM)
+		"quality":
+			var work=game.render_quality_ticket
+			return work!=null and not work.done and work.report.get("work_started",false) and loading.prepared_map.has_meta("quality_job")
 		"thermal":
 			var camera=game.campaign.handbook.phone.camera_app
 			return is_instance_valid(camera) and camera.thermal_scene.prepared and not camera.thermal_scene.entries.is_empty() and loading.prepared_path.is_empty()
@@ -53,11 +58,21 @@ func run():
 				phases.append_array(["cabinets","render"])
 			else:
 				prepared=DisplayServer.get_name()!="headless" and not preload("res://scripts/campaign/startup_scene_cache.gd").skip_thermal and ResourceLoader.exists(preload("res://scripts/campaign/thermal_preparation.gd").path())
-			if prepared: phases.append("thermal")
+			if prepared:
+				phases.append("thermal")
+				if not game.facility_ready and not loading.resources.has(PLATFORM) and not ResourceLoader.has_cached(PLATFORM):
+					phases.append("platform")
+				if RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless":
+					phases.append("quality")
+		var work=game.render_quality_ticket if phase=="quality" else null
 		game.return_menu()
 		await loading.drain_requests()
 		check(preload("res://scripts/campaign/startup_scene_cache.gd").task<0,"validation worker retired: "+phase)
 		for i in 4: await process_frame
+		if phase=="platform":
+			check(loading.resources.get(PLATFORM) is PackedScene,"retired platform request collected for restart")
+		if phase=="quality":
+			check(work!=null and work.done and work.report.status=="owner_exit" and work.report.retained_nodes==0 and work.report.retained_materials==0,"quality work releases staged nodes and materials on map exit")
 		check(loading.generation!=ticket and not loading.preloading and not loading.foreground_claimed and not loading.busy and loading.pending_requests.is_empty(),"old ticket and reads retired: "+phase)
 		check(not is_instance_valid(partial) and not is_instance_valid(loading.prepared_map) and not is_instance_valid(loading.staging_view) and not game.campaign.active,"cancel discards partial map: "+phase)
 		check(Engine.max_fps==60 and not root.disable_3d and not game.ui_block and not loading.visible and game.phase=="menu","cancel restores presentation: "+phase)

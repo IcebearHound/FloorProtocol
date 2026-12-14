@@ -2322,6 +2322,13 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		return
 	icon_hints.sites=[]
 	icon_hints.handle=null
+	# Regaining focus is not a click. While the pointer is released, don't
+	# expose the door, held-item or installation action behind the cursor.
+	if not panel.visible and actions.talking.is_empty() and not game.pointer.gameplay() and not game.pointer.blocked() and not paused and not failure and not game.local_player.downed:
+		five_day.refresh_hold_attempt("")
+		interaction_indicator.reset()
+		prompt.text="[ 鼠标左键 ] 控制视角  [ Esc ] 暂停 / 保存"
+		return
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
@@ -2357,7 +2364,6 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	var furniture_hint=furniture.hint(key)
 	if not furniture_hint.is_empty() and not panel.visible and not prompt.text.split("\n").has(furniture_hint): prompt.text+=("\n" if not prompt.text.is_empty() else "")+furniture_hint
 	if not panel.visible and five_day.enabled() and game.local_player.peer_id==int(public.five_day.injury.get("actor",0)) and not five_day.hatch_struggle.escape.hint().is_empty(): prompt.text=five_day.hatch_struggle.escape.hint()
-	if not panel.visible and actions.talking.is_empty() and not game.pointer.gameplay(): prompt.text="单击画面继续控制 · Esc 暂停 / 保存"
 	if not panel.visible and actions.talking.is_empty() and Household.carrying(public,game.multiplayer.get_unique_id()):
 		if State.FiveDay.active(public):
 			if prompt.text.is_empty() and game.local_player.inventory.equipped=="parcel": prompt.text="[ J ] 放下包裹"

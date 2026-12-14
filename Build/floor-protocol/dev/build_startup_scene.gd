@@ -199,12 +199,20 @@ func run():
 		pending_static_capture=null
 		if not package or not capture_valid:
 			push_error("Deferred static partition parity failed"); game.request_quit(); return
+	# The shared session binds the floor before spawning the first player.
+	# Capture its locker cuts and two default staff poses here, never the
+	# live floor nodes or the temporary input meshes built while cutting.
+	var cut=preload("res://scripts/campaign/vent_geometry_cut.gd")
+	package.geometry_inputs=cut.startup_geometry.values()
+	var previous_cuts=cut.startup_cuts.size()
+	var previous_roles=libraries.size()
+	game.ensure_facility()
+	cut.record_startup=false
+	libraries.merge(motion.library_cache,true)
+	print("STARTUP_FITTINGS cuts=",cut.startup_cuts.size()-previous_cuts," roles=",libraries.size()-previous_roles)
 	package.motion_libraries=libraries
 	package.cast_profiles=preload("res://scripts/cast.gd").profile_cache.duplicate()
-	var cut=preload("res://scripts/campaign/vent_geometry_cut.gd")
 	package.geometry_cuts=cut.startup_cuts.duplicate()
-	package.geometry_inputs=cut.startup_geometry.values()
-	cut.record_startup=false
 	var texture_snapshot=preload("res://dev/startup_texture_snapshot.gd").new()
 	texture_snapshot.freeze(package)
 	if texture_snapshot.failed: game.request_quit(); return

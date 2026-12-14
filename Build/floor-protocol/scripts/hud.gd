@@ -417,7 +417,12 @@ func _draw_pointer_prompt():
 		if not facility_recapture_available(): return
 		var mark=facility_recapture_mark()
 		if mark: canvas.draw_texture_rect(mark,FACILITY_RECAPTURE_AREA,false)
-	else: text(Vector2(505,795),"单击画面继续控制 · Esc / F1 释放鼠标",18,Color("d5cdbb"))
+	else:
+		var chip=preload("res://scripts/field_prompt.gd")
+		var gap=chip.width("鼠标左键","控制视角")+8.
+		var at=Vector2(roundf((1440.-gap-chip.width("Esc","暂停"))*.5),764.)
+		chip.paint(canvas,at,"鼠标左键","控制视角")
+		chip.paint(canvas,at+Vector2(gap,0),"Esc","暂停",false)
 
 func _draw():
 	if not font: return

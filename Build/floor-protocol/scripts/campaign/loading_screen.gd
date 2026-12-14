@@ -202,7 +202,14 @@ func prepare_startup(ticket: int) -> bool:
 	static_scene_prepared.emit(prepared_map)
 	if ticket!=generation: return false
 	static_ready=true
+	# The shared round always opens the platform scene in subway.setup.
+	# Parse it during resident setup, not on the player handoff frame.
+	var platform="res://scenes/metro_platform.tscn"
+	var warm_platform=not game.facility_ready and not resources.has(platform)
+	if warm_platform and request_resources([platform],0)!=OK:
+		game.hud.notify("读取站台失败，请重新入住。",8); return false
 	if not await prepare_activation(ticket): return false
+	if warm_platform and not await read_resources([platform],ticket): return false
 	caption.text="槐荫里 · 住户"
 	await get_tree().process_frame
 	if ticket!=generation: return false
@@ -315,6 +322,13 @@ func warm_startup_map(ticket: int) -> bool:
 	trace.mark("receivers_and_fixtures")
 	if setup_complete and ticket==generation:
 		caption.text="槐荫里 · 街灯"; progress.value=maxf(progress.value,93)
+		# In Forward+, changing thousands of material samplers together on
+		# the first live frame forces a large pipeline flush. Spread the
+		# static pass over shadow preparation. The normal bind still covers
+		# new objects and any settings changes during the loading screen.
+		if RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").recording:
+			if game.render_quality_ticket==null or game.render_quality_ticket.done:
+				game.render_quality_ticket=game.DeferredQuality.scene_deferred(staged,game.graphics_quality)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
 	trace.mark("shadow_batches")
 	var complete=false
@@ -411,6 +425,11 @@ func begin(resume: bool=false):
 		game.start_campaign(resume)
 		activating_prepared=false; prepared_initial={}
 		if game.phase!="playing": finish(false,true); return
+		# The synchronous round resets ui_block. Keep ownership until the
+		# live sensor pass draws, separately from player and world binding.
+		game.ui_block=true
+		await get_tree().process_frame
+		if ticket!=generation: return
 		if not await finish_sensors(ticket): return
 		if ticket==generation: finish(game.phase=="playing")
 		return
