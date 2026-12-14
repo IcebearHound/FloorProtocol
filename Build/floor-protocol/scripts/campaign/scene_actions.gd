@@ -93,7 +93,9 @@ func context_hints(key: String) -> String:
 
 func hints(key: String) -> String:
 	var safe_hint=c.safe07.hint(key)
-	if not safe_hint.is_empty(): return safe_hint
+	# A completed intake counter already shows its own stamped display.
+	# Do not resurrect the legacy interaction on top of the returned slip.
+	if not safe_hint.is_empty() or (c.public.get("stage","")=="intake" and key in ["register","medical","meal","safe_meal_table"]): return safe_hint
 	if key.begins_with("charger_"): return c.phone_power.dock_hint(key)
 	var light_hint=c.home_lighting.hint(key)
 	if not light_hint.is_empty(): return light_hint

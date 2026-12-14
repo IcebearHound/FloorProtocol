@@ -60,6 +60,13 @@ func tick():
 func local_intake_line(entry: Dictionary) -> bool:
 	return int(entry.get("actor",0))==c.game.multiplayer.get_unique_id() and str(entry.get("station","")) in ["register","medical","meal"]
 
+# Stop only the abandoned interaction. Preserve the transcript and
+# other patients' turns, including a completed doctor's follow-up.
+func cancel_service(peer: int,station: String):
+	var belongs=func(row): return int(row.get("actor",0))==peer and row.get("station","")==station
+	pending=pending.filter(func(row): return not belongs.call(row))
+	if belongs.call(current): interrupt_presentation()
+
 func entrance_invitation(entry: Dictionary) -> bool:
 	return entry.get("voice_source","")=="actor" and entry.get("source_key","")=="aunt" and entry.get("station","")=="five_aunt"
 

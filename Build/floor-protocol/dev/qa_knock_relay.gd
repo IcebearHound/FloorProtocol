@@ -26,6 +26,9 @@ func play_scene():
 	if not is_instance_valid(safe.fittings): return
 	var slot=safe.fittings.slots[door]
 	if not check(slot.lit==[2,3] and safe.service_view.cuff.visible and slot.paper.visible and not safe.hint(door).contains("敲门"),"two players, two taps, one extra beat"): return
+	var diner=safe.live_row(p.peer_id).get("meal",false)
+	var paper=safe.service_view
+	if not check(paper.ticket.is_visible_in_tree()==diner and (not diner or paper.serial.text==paper.number.text),"only a player who ate holds a personal stub beside the shared ticket"): return
 	await shot("echo")
 	if not await join_at("echo"): return
 	if not host: await take()
@@ -35,6 +38,6 @@ func play_scene():
 	if not await wait_for(func():return not c.public.flags[door+"_open"],"guest closes the door",5.): return
 	await step(54); await point_at(c.targets[door])
 	c.request("safe07","knock",door); await step(12)
-	check(c.public.safe07.knocks[door].taps.size()==2 and not safe.hint(door).contains("敲门") and not safe.service_view.cuff.visible and c.handbook.destination()=="meal","closing again cannot repeat or trap the party")
+	check(c.public.safe07.knocks[door].taps.size()==2 and not safe.hint(door).contains("敲门") and not safe.service_view.cuff.visible and not paper.ticket.visible and c.handbook.destination()=="meal","closing again cannot repeat or trap the party")
 	await join_at("done")
 	await step(18 if host else 3)

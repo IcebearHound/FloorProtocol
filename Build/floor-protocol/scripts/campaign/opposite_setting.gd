@@ -8,8 +8,12 @@ const LACQUER=Color("ad5a31")
 const OTHER=Vector3(.025,.036,-.674)
 const REST=Vector3(.245,.013,-.172)
 const STROKES=[.095,.39,.69]
+const ANSWER=.171
+var guest=preload("res://scripts/campaign/supper_guest.gd").new()
 static var china: ArrayMesh
 var sticks: Node3D
+var dining=false
+var bite: MeshInstance3D
 var pair=[]
 var opposite: Node3D
 var steam: MeshInstance3D
@@ -75,6 +79,7 @@ static func clink(hz: float) -> AudioStreamWAV:
 
 func install(c):
 	name="UnclaimedPlace"
+	add_child(guest); guest.install()
 	opposite=mount(self,OTHER)
 	opposite.name="Reflection"
 	opposite.add_child(porcelain())
@@ -104,10 +109,16 @@ void fragment(){
 	opposite.add_child(steam); steam.position.y=.173
 	near_lamp=light(opposite,Vector3(0,.225,-.055),Color("ffd998"),.12,.63)
 	sticks=mount(self,REST)
+	bite=MeshInstance3D.new()
+	var spoonful=SphereMesh.new(); spoonful.radius=.018; spoonful.height=.027
+	var stew=StandardMaterial3D.new(); stew.albedo_color=Color("f0bb65")
+	spoonful.material=stew
+	bite.mesh=spoonful; sticks.add_child(bite)
+	bite.position=Vector3(0,.002,.005); bite.hide()
 	for side in [-1,1]:
 		var rod=mount(sticks,Vector3(side*.014,0,0))
 		pair.append(rod)
-		plate(rod,Vector3(0,0,.112),Vector3(.010,.010,.225),Color("dfad67"))
+		plate(rod,Vector3(0,0,.112),Vector3(.007,.007,.225),Color("dfad67"))
 		plate(rod,Vector3(0,0,.28),Vector3(.015,.015,.115),LACQUER)
 		for at in [.235,.247,.318]:
 			plate(rod,Vector3(0,0,at),Vector3(.016,.016,.006),PAPER)
@@ -127,7 +138,9 @@ func sounds(c,t: float):
 	for stroke in STROKES:
 		if last_bite<stroke and t>=stroke:
 			c.game.sound.spatial("supper_ping",global_position,-14)
-		if last_bite<stroke+.171 and t>=stroke+.171:
+		if last_bite<stroke+ANSWER and t>=stroke+ANSWER:
+			if stroke==STROKES.back():
+				c.game.sound.spatial("step_scrape",guest.chair.global_position,-16)
 			c.game.sound.spatial("supper_answer",opposite.global_position,-11)
 			knocks+=1
 	last_bite=t
@@ -135,6 +148,7 @@ func sounds(c,t: float):
 func eat(c,t: float):
 	if last_bite<0.: knocks=0
 	sounds(c,t)
+	guest.pose(t,STROKES,ANSWER,0.)
 	var amount=0.; var age=0.
 	for start in STROKES:
 		amount+=smoothstep(start+.085,start+.184,t)/3.
@@ -143,11 +157,18 @@ func eat(c,t: float):
 	steam.visible=amount>.08
 	# The other bowl slides up from the far edge as the first bite leaves.
 	opposite.position=OTHER+Vector3(0,-.23*(1.-smoothstep(.0,.082,t)),-.596*(1.-smoothstep(.085,.285,t)))
-	var raised=smoothstep(.0,.093,t)
-	var lift=sin(PI*age)*(1.-smoothstep(.865,.94,t))
-	var tip=Vector3(.02+.09*lift,.086+lift*.25,.04+lift*.37)
-	var k=raised*(1.-smoothstep(.924,1.,t))
-	lay(REST.lerp(tip,k)+Vector3.UP*(.12*sin(PI*k)),k*.48,k*(.44-.34*lift),.014-.006*k)
+	var raised=smoothstep(.015,.106,t)
+	var lift=smoothstep(.025,.53,age)*(1.-smoothstep(.61,.986,age))
+	# Take each bite out through the lower edge rather than stopping
+	# in mid-air in the middle of the lens.
+	var camera=c.game.local_player.camera
+	var mouth=to_local(camera.to_global(Vector3(.057,-.168,-.148)))
+	var tip=Vector3(.02,.093-.052*amount,.023).lerp(mouth,lift)
+	tip.y+=.064*sin(PI*lift)
+	var k=raised*(1.-smoothstep(.917,.997,t))
+	lay(REST.lerp(tip,k)+Vector3.UP*(.12*sin(PI*k)),k*(.74+.52*lift),k*(.5-.67*lift),.014-.004*k)
+	bite.visible=age>.055 and age<.565
+	dining=true
 
 func sync(c,task: Dictionary,row: Dictionary,delta: float):
 	var stage=c.public.stage
@@ -158,8 +179,11 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 		transfer=0.
 	mark_was_there=marked
 	mode="idle"
+	dining=false
+	bite.hide()
 	if stage=="morning":
 		mode="breakfast"
+		guest.pose(0.,STROKES,ANSWER,1.)
 		opposite.hide()
 		var bowl=c.safe07.serving_bowls[0]
 		sticks.visible=marked and bowl.visible
@@ -177,6 +201,7 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 	sticks.show()
 	opposite.visible=done or eating
 	if not done and not eating:
+		guest.pose(0.,STROKES,ANSWER,0.)
 		lay(REST,0.,0.,.014)
 		return
 	if eating:
@@ -189,6 +214,7 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 	var prev=transfer
 	transfer=minf(1.,transfer+delta/.61)
 	if prev<.85 and transfer>=.85: c.game.sound.spatial("supper_ping",opposite.global_position,-11)
+	guest.pose(1.,STROKES,ANSWER,transfer if marked else 0.)
 	var k=smoothstep(.0,1.,transfer) if marked else 0.
 	var across=OTHER+Vector3(-.168,.043,0)
 	lay(REST.lerp(across,k)+Vector3.UP*(.253*sin(PI*k)),PI*.5*k,.2*sin(PI*k),.014)

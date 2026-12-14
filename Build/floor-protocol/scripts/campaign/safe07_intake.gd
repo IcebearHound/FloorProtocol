@@ -24,7 +24,7 @@ var ready={}
 var bowls={}
 var serving_bowls=[]
 var actors={}
-var actor_serials={}
+var staff_work={}
 var fittings
 var service_view: Node3D
 var counters: Node3D
@@ -38,6 +38,19 @@ static func export_lines() -> Array:
 
 func enabled() -> bool:
 	return c!=null and c.active and c.map_kind=="intake" and c.public.get("stage","") in ["intake","safe_night","morning"]
+
+# Lean toward the actual mat, never toward the view ray. Turning to
+# follow the sound must not drag the player's head around the table.
+func table_lean(p) -> Vector3:
+	if not enabled() or not is_instance_valid(service_view): return Vector3.ZERO
+	var task=c.public.safe07.activities.get(str(p.peer_id),{})
+	if task.get("action","")!="eat": return Vector3.ZERO
+	var t=(float(c.public.total_time)-float(task.started))/DURATIONS.eat
+	var k=smoothstep(0.,.16,t)*(1.-smoothstep(.845,1.,t))
+	var reach=p.to_local(service_view.place.global_position)
+	reach.y=0.
+	var lean=clampf(reach.length()-.705,0.,.47)
+	return (reach.normalized()+Vector3.DOWN*.29)*lean*k
 
 static func valid(data: Dictionary) -> bool:
 	if not data.has("safe07"): return true
@@ -116,13 +129,13 @@ func reset():
 	counters=null; pending_serving.clear()
 	for dish in bowls.values()+serving_bowls:
 		if is_instance_valid(dish): dish.queue_free()
-	map_id=0; work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); actor_serials.clear()
+	map_id=0; work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); staff_work.clear()
 
 func setup(chapter):
 	c=chapter
 	if not enabled() or not is_instance_valid(c.map): return
 	if map_id==c.map.get_instance_id(): return
-	map_id=c.map.get_instance_id(); work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); actor_serials.clear()
+	map_id=c.map.get_instance_id(); work.clear(); ready.clear(); bowls.clear(); serving_bowls.clear(); actors.clear(); staff_work.clear()
 	for actor in c.map.get_children():
 		if actor.has_meta("resident_index"): actors[int(actor.get_meta("resident_index"))]=actor
 	# The original Area3Ds mark the bedside aisle, not the furniture.
@@ -289,7 +302,7 @@ func finish_work(id: int,task: Dictionary):
 			n.hunger=minf(100,float(n.hunger)+55); n.hydration=minf(100,float(n.hydration)+45)
 			p.health=minf(p.max_health(),p.health+12); p.stamina=p.max_stamina(); c.vitals.remember(p)
 			c.model.fact("meal","晚餐票 · 12","票角夹在碗沿上，印着 S-%s。和腕带上的号码一样。配餐员说，明早还得拿这张票来。"%c.model.data.code)
-			c.send_message(id,"餐票收好了。"); c.game.sound.spatial("cloth",p.global_position,-27)
+			c.game.sound.spatial("cloth",p.global_position,-27)
 
 func say(id: int,speaker: String,text: String,station: String):
 	c.model.record_dialogue(speaker,text,id,station)
@@ -401,10 +414,10 @@ func hint(key: String) -> String:
 		return {"register":"核对腕带…","medical":"伸出手臂…","take":"接过热饭…","eat":"热气扑在脸上。"}[activity.action]
 	if key!="register" and not row.get("register",false): return "先到接待台登记"
 	if key not in ["register","medical"] and not row.get("medical",false): return "先到医务台找陈医生"
-	if key=="register": return "[ E ] 核对清单并签名" if not row.get("register",false) else "登记副联已收好"
-	if key=="medical": return "[ E ] 接受陈医生检查" if not row.get("medical",false) else "体检已完成"
+	if key=="register": return "[ E ] 核对清单并签名" if not row.get("register",false) else ""
+	if key=="medical": return "[ E ] 接受陈医生检查" if not row.get("medical",false) else ""
 	if key=="meal" and not row.get("meal_taken",false) and not c.Reach.accessible(c.game.local_player,c.targets[key],1.43): return "靠近配餐口"
-	if key=="meal": return "[ E ] 接过碗和餐票" if not row.get("meal_taken",false) else "转身找绿色餐垫" if not row.get("meal",false) else "热饭已吃完"
+	if key=="meal": return "[ E ] 接过碗和餐票" if not row.get("meal_taken",false) else ""
 	if key=="safe_meal_table":
 		if row.get("meal",false): return "[ Q ] 在对面的碗上横放筷子" if can_mark(c.public,row) else ""
 		return "[ E ] 放下饭碗吃饭" if row.get("meal_taken",false) else "先到配餐台领饭"
@@ -431,6 +444,9 @@ func input(key: String,code: int) -> bool:
 	var action={"register":"register","medical":"medical","meal":"take","safe_meal_table":"eat"}.get(key,"")
 	if key in BED_KEYS: action="bed"
 	if action.is_empty(): return false
+	var row=live_row(c.game.multiplayer.get_unique_id())
+	var completed={"register":"register","medical":"medical","take":"meal_taken"}.get(action,"")
+	if not completed.is_empty() and row.get(completed,false): return true
 	c.request("safe07",action,key); return true
 
 func bowl() -> Node3D:
@@ -439,6 +455,20 @@ func bowl() -> Node3D:
 	CounterService.fill_bowl(root)
 	return root
 
+# The same motion may start again before its old deadline. Release the
+# previous actor as soon as the host drops that job, even on a client.
+func release_counters(active: Dictionary,live: Dictionary):
+	for peer in staff_work.keys():
+		var old=staff_work[peer]
+		if active.get(peer,{}).get("started",-1)==old.started: continue
+		staff_work.erase(peer)
+		var actor=actors.get(old.index)
+		if is_instance_valid(actor) and actor.action==old.motion:
+			actor.action_until=actor.clock
+		var field="meal_taken" if old.action=="take" else old.action
+		if not live.get(peer,{}).get(field,false):
+			c.dialogue_audio.cancel_service(int(peer),old.station)
+
 func visuals(delta: float):
 	if is_instance_valid(fittings):
 		fittings.sync(c.public)
@@ -446,6 +476,7 @@ func visuals(delta: float):
 		fittings.ward.sync(c)
 		fittings.intercom.sync(c)
 	var live=c.public.get("safe07",{}).get("live",{}); var active_work=c.public.get("safe07",{}).get("activities",{})
+	release_counters(active_work,live)
 	var taken=live.values().filter(func(row):return row.get("meal_taken",false)).size()
 	# The particular serving moved by the attendant becomes this player's
 	# carried bowl only after the host has committed that real portion.
@@ -489,11 +520,6 @@ func visuals(delta: float):
 			Setting.set_portion(food,portion)
 		else: Setting.set_portion(food,1.)
 		dish.global_position=at; dish.visible=not p.downed and not p.hidden
-	if is_instance_valid(service_view):
-		var local_id=c.game.multiplayer.get_unique_id()
-		var local_task=active_work.get(str(local_id),{})
-		var local_record=CounterService.record_for(c.public,patient_token(local_id))
-		service_view.sync(c,local_task,live.get(str(local_id),{}),bowls.get(local_id),not local_record.is_empty(),delta)
 	var registering=false; var medical_active=false; var meal_active=false
 	for id in active_work:
 		var task=active_work[id]
@@ -501,11 +527,12 @@ func visuals(delta: float):
 			# A diner at the table is not being served at the distant counter.
 			continue
 		var index=0 if task.action=="register" else 1 if task.action=="medical" else 2
-		var actor=actors.get(index); var serial=str(task.started)+":"+task.action
+		var actor=actors.get(index)
 		if not is_instance_valid(actor): continue
-		if actor_serials.get(int(id),"")!=serial:
-			actor_serials[int(id)]=serial
-			actor.play_action("inspect" if index==1 else "offer",DURATIONS[task.action])
+		if not staff_work.has(id):
+			var motion="inspect" if index==1 else "offer"
+			staff_work[id]={"index":index,"motion":motion,"started":task.started,"action":task.action,"station":task.station}
+			actor.play_action(motion,DURATIONS[task.action])
 		if not is_instance_valid(counters): continue
 		var age=maxf(0,float(c.public.total_time)-float(task.started))
 		if index==0:
@@ -524,6 +551,11 @@ func visuals(delta: float):
 		if not medical_active: counters.idle(1,actors.get(1))
 		if c.public.stage=="morning": counters.breakfast(actors.get(2))
 		elif not meal_active: counters.idle(2,actors.get(2))
+	if is_instance_valid(service_view):
+		var local_id=c.game.multiplayer.get_unique_id()
+		var local_task=active_work.get(str(local_id),{})
+		var local_record=CounterService.record_for(c.public,patient_token(local_id))
+		service_view.sync(c,local_task,live.get(str(local_id),{}),bowls.get(local_id),not local_record.is_empty(),delta)
 
 func patient_token(id: int) -> String:
 	if c.game.authority: return token(id)

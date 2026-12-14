@@ -1,11 +1,16 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## A receipt you can recognise without opening the case book. The number,
 ## dressing and dish all follow the existing intake record, never a local flag.
-const Arm=preload("res://scripts/campaign/five_day_wound_visuals.gd")
+const Arm=preload("res://scripts/campaign/intake_diner.gd")
 const Layers=preload("res://scripts/render_layers.gd")
 var arm
 var cuff: Node3D
 var number: Label3D
+var papers
+var pulse=[]
+var seal: Node3D
+var reader: Node3D
+var settled_action=""
 var ticket: Node3D
 var serial: Label3D
 var place: Node3D
@@ -49,23 +54,34 @@ func setup_hand(c):
 	arm=Arm.new(); arm.setup_arm(self); arm.first_person_layers(true)
 	cuff=mount(self,Vector3.ZERO)
 	var ring=MeshInstance3D.new()
-	var mesh=CylinderMesh.new(); mesh.top_radius=.044; mesh.bottom_radius=.048; mesh.height=.034
+	var mesh=CylinderMesh.new(); mesh.top_radius=.044; mesh.bottom_radius=.048; mesh.height=.042
 	var vinyl=StandardMaterial3D.new(); vinyl.albedo_color=TEAL; mesh.material=vinyl
 	ring.mesh=mesh; cuff.add_child(ring)
-	plate(cuff,Vector3(0,0,.048),Vector3(.088,.035,.009),PAPER)
-	plate(cuff,Vector3(-.039,0,.053),Vector3(.008,.035,.002),PAINT)
-	number=print_on(cuff,Vector3(.003,0,.054),"S-"+str(c.public.code),.021,INK)
+	plate(cuff,Vector3(0,0,.048),Vector3(.094,.042,.009),PAPER)
+	plate(cuff,Vector3(-.04,0,.053),Vector3(.011,.042,.002),PAINT)
+	number=print_on(cuff,Vector3(.005,.001,.054),"S-"+str(c.public.code),.024,INK)
+	for side in [-1,1]:
+		var rivet=MeshInstance3D.new(); cuff.add_child(rivet)
+		var pin=CylinderMesh.new()
+		pin.top_radius=.0025; pin.bottom_radius=.0029; pin.height=.0025
+		rivet.mesh=pin; rivet.rotation.x=PI*.5; rivet.position=Vector3(-.04,.014*side,.055)
+	reader=mount(cuff,Vector3(0,-.024,.045))
+	plate(reader,Vector3.ZERO,Vector3(.083,.014,.014),INK)
+	for i in 6:
+		pulse.append(lit(plate(reader,Vector3(-.0325+i*.013,0,.007),Vector3(.010,.008,.002),CAST),GREEN))
+	seal=mount(cuff,Vector3(.047,0,.049))
+	plate(seal,Vector3.ZERO,Vector3(.02,.027,.009),PAPER)
+	for size in [Vector3(.015,.005,.002),Vector3(.005,.015,.002)]:
+		plate(seal,Vector3(0,0,.005),size,WIRE)
+	reader.hide(); seal.hide()
 	on_hand(cuff)
 
 func setup_stub(c):
-	ticket=mount(self,Vector3.ZERO)
-	plate(ticket,Vector3.ZERO,Vector3(.188,.056,.002),Color("f3cb91"))
-	plate(ticket,Vector3(-.072,0,.002),Vector3(.043,.056,.001),TEAL)
-	print_on(ticket,Vector3(-.072,0,.003),"12",.026)
-	serial=print_on(ticket,Vector3(.021,.004,.003),"S-"+str(c.public.code),.03,INK)
-	plate(ticket,Vector3(.02,-.017,.002),Vector3(.117,.002,.001),WIRE)
-	plate(ticket,Vector3(.083,.024,0),Vector3(.012,.019,.007),TRIM)
-	on_hand(ticket)
+	papers=preload("res://scripts/campaign/intake_papers.gd").new()
+	add_child(papers)
+	papers.setup("S-"+str(c.public.code))
+	ticket=papers.ticket
+	serial=papers.serial
 
 func on_hand(piece: Node3D):
 	piece.hide()
@@ -74,7 +90,7 @@ func on_hand(piece: Node3D):
 
 func hide_view():
 	cuff.hide()
-	if is_instance_valid(ticket): ticket.hide()
+	if is_instance_valid(papers): papers.hide_all()
 	if is_instance_valid(arm.patient_arm): arm.patient_arm.hide()
 	arm.dressing.hide(); arm.view_light.hide()
 
@@ -97,7 +113,7 @@ func raise_evidence(c,lens: Camera3D,amount: float,slip: bool) -> Transform3D:
 		# The choice also works during avatar reconstruction on reconnect.
 		return lens.global_transform*Transform3D(Basis(Vector3.RIGHT,.37),Vector3(.09,-.13,-.68))
 	var reach=Vector3(-.032 if slip else -.077,.129 if slip else .076,-.146)
-	if comparing>0.: reach+=Vector3(.097,-.078,.042)
+	if comparing>0.: reach+=Vector3(.198,-.118,.042)
 	reach.y-=.39*(1.-amount)
 	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,true,lens)
 	arm.view_light.global_position=lens.to_global(Vector3(.052,.016,-.31))
@@ -124,10 +140,12 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	var age=float(c.public.total_time)-float(task.get("started",0))
 	var t=clampf(age/float(c.safe07.DURATIONS.get(action,1)),0.,1.)
 	for lamp in lamps: lamp.visible=c.public.stage=="intake"
+	if is_instance_valid(p): papers.cues(c,p,action,t,row)
 	if last_action!=action:
 		if held and last_action=="take": lift=.26
 		if action=="eat": c.game.sound.spatial("switch",place.global_position,-24)
-		settle=.88 if last_action in ["register","medical"] and row.get(last_action,false) else 0.
+		settled_action=last_action if last_action in ["register","medical"] and row.get(last_action,false) else ""
+		settle=1.34 if settled_action=="register" else .88 if settled_action=="medical" else 0.
 		last_action=action
 	settle=maxf(0.,settle-delta)
 	lift=maxf(0.,lift-delta)
@@ -139,28 +157,46 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	if at_slot(c,p,row):
 		comparing=minf(1.,comparing+delta*2.6)
 		raise_evidence(c,p.camera,smoothstep(0.,1.,comparing),false)
+		if cuff.visible and row.get("meal",false): papers.compare(arm)
 		return
 	comparing=0.
 	if not view: return
 	if action=="eat":
-		ticket.global_transform=place.global_transform*Transform3D(Basis(Vector3.RIGHT,-PI*.5),Vector3(-.226,.012,.105))
-		ticket.rotation.y+=.11; ticket.show()
+		papers.lay(place,t)
+		if prepare_arm(p) and setting.dining:
+			var grip=arm.eat(p,setting.pair[1])
+			if injured:
+				arm.local_dressing(grip,"dinner",1.,true)
+				if is_instance_valid(arm.local_cloth):
+					arm.local_cloth.material_override.set_shader_parameter("tint",Color("dbd9c9"))
+			cuff.global_transform=grip.translated_local(Vector3(0,.079,0))
+			seal.visible=row.get("medical",false)
+			reader.hide()
+			cuff.show()
 		return
 	if not held and action not in ["register","medical","take"] and settle<=0.: return
 	if not prepare_arm(p): return
 	var serve=action=="take"
-	var up=held or serve
+	var signing=action=="register" or (action=="" and settle>0. and settled_action=="register")
+	var up=held or serve or signing
 	var extension=smoothstep(.0,.23,age) if not action.is_empty() else smoothstep(0.,.44,settle)
 	var reach=Vector3(-.312,.103-.32*(1.-extension),-.044)
-	if up:
+	if signing:
+		# Turn the carbon copy towards the clerk and pull it back when
+		# the host returns the signed number. Keep the eyes free to look.
+		var offer=smoothstep(.39,.80,t) if action=="register" else smoothstep(.84,1.34,settle)
+		reach=Vector3(.012,.042,-.023)+Vector3(-.158,.065,-.159)*offer
+		reach.y-=.409*(1.-extension)
+	elif up:
 		reach=Vector3(.007,.053,-.047)
 		if serve:
 			reach+=Vector3(-.14,-.175*(1.-smoothstep(.0,.52,t))-.084*smoothstep(.48,1.,t),-.106)
 		elif lift>0.:
 			reach+=Vector3(-.14,-.084,-.106)*smoothstep(0.,.26,lift)
 	elif action=="medical":
-		var turn=sin(smoothstep(.11,.84,t)*PI)
-		reach+=Vector3(.078,.04,-.025)*turn
+		var turn=sin(smoothstep(.11,.90,t)*PI)
+		reach+=Vector3(.095,.087,-.079)*turn
+		reach.y+=.008*sin(t*PI*5.)*turn
 	reach.y+=.003*sin(float(c.public.total_time)*3.5)
 	var pose=arm.patient_arm_pose(p,0.,true,false,null,reach,up)
 	arm.view_light.global_position=p.camera.to_global(Vector3(.023,.019,-.25))
@@ -170,11 +206,20 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		if is_instance_valid(arm.local_cloth):
 			var fresh=1. if row.get("medical",false) else smoothstep(.47,.77,t) if action=="medical" else 0.
 			arm.local_cloth.material_override.set_shader_parameter("tint",Color("ac8565").lerp(Color("dbd9c9"),fresh))
+	if signing: papers.registration(c,arm,row)
 	if row.get("register",false) or action=="register" and t>.27:
+		seal.visible=row.get("medical",false)
+		reader.visible=action=="medical"
+		if reader.visible:
+			for i in pulse.size():
+				pulse[i].emission_energy_multiplier=.06+1.55*clampf(t*pulse.size()-i+.35,0.,1.)
 		cuff.global_transform=pose*Transform3D(Basis.IDENTITY,Vector3(0,.079,0))
 		cuff.show()
 	if held:
 		# Contact comes from the animated palm, not a second camera-only bowl.
 		dish.global_transform=arm.palm_pose*Transform3D(Basis.IDENTITY,Vector3(0,.036,0))
-		ticket.global_transform=dish.global_transform*Transform3D(Basis(Vector3.RIGHT,-.44),Vector3(-.139,.007,.119))
-		ticket.show()
+		papers.on_rim(dish)
+	elif serve:
+		var pending=c.safe07.pending_serving
+		if int(pending.get("peer",-1))==p.peer_id:
+			papers.on_rim(c.safe07.serving_bowls[int(pending.slot)])

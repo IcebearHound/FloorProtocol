@@ -1,0 +1,139 @@
+extends "res://scripts/campaign/field_hardware.gd"
+## Local copies, not another inventory. The station owns the numbers and
+## quantities. A reconnect gets its counterfoil from the same meal record.
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const RECEIPT=Vector2(.246,.145)
+const SLIP=Vector2(.179,.077)
+const TONGUE=Vector3(.065,.032,0)
+# 45 degrees around the existing porcelain profile (r=.135, top y=.038).
+const RIM=Vector3(-.09546,.036,.09546)
+const SEAL=Color("962f22")
+const BLUE=Color("184144")
+const STOCK=Color("e5c890")
+var copy: Node3D
+var serial: Label3D
+var ticket: Node3D
+var clip: Node3D
+var counts=[]
+var assigned: Label3D
+var stamp: Node3D
+var slip_home: Transform3D
+var clipped=false
+var last_task=""
+var previous=0.
+
+func setup(code: String):
+	copy=mount(self,Vector3.ZERO)
+	copy.name="B07Counterfoil"
+	plate(copy,Vector3.ZERO,Vector3(RECEIPT.x,RECEIPT.y,.0016),Color("d2d0b7"))
+	plate(copy,Vector3(0,.05,.001),Vector3(.237,.035,.0007),BLUE)
+	print_on(copy,Vector3(-.072,.05,.002),"B-07",.029)
+	print_on(copy,Vector3(.049,.051,.002),"保 管 副 联",.019)
+	for i in 3:
+		var x=(i-1)*.076
+		var icon=Sprite3D.new()
+		icon.texture=Catalog.ui_icon(["aid","battery","parts"][i])
+		icon.pixel_size=.037/float(icon.texture.get_width())
+		icon.position=Vector3(x-.014,.002,.002)
+		copy.add_child(icon)
+		counts.append(print_on(copy,Vector3(x+.017,.002,.002),"",.024,INK))
+		if i!=2: plate(copy,Vector3(x+.037,.003,.001),Vector3(.001,.041,.0006),Color("7b9182"))
+	for i in 17:
+		plate(copy,Vector3(-.112+.014*i,-.027,.001),Vector3(.009,.0015,.0005),BLUE)
+	assigned=print_on(copy,Vector3(-.064,-.048,.002),"",.019,INK)
+	stamp=mount(copy,Vector3(.05,-.047,.002))
+	stamp.rotation.z=.049
+	for side in [-1,1]:
+		plate(stamp,Vector3(0,.016*side,0),Vector3(.117,.0016,.0009),SEAL)
+		plate(stamp,Vector3(.058*side,0,0),Vector3(.0016,.033,.0009),SEAL)
+	print_on(stamp,Vector3(0,0,.001),code,.026,SEAL)
+	ticket=mount(self,Vector3.ZERO)
+	ticket.name="SupperTwelve"
+	plate(ticket,Vector3.ZERO,Vector3(SLIP.x,SLIP.y,.0016),STOCK)
+	plate(ticket,Vector3(-.062,0,.001),Vector3(.05,.076,.0006),BLUE)
+	print_on(ticket,Vector3(-.062,0,.002),"12",.037)
+	print_on(ticket,Vector3(.019,.023,.002),"晚 餐   /   0 7",.013,BLUE)
+	serial=print_on(ticket,Vector3(.024,-.006,.002),code,.029,INK)
+	for i in 11:
+		plate(ticket,Vector3(-.028+.0107*i,-.031,.001),Vector3(.006,.0016,.0005),SEAL)
+	# Folded spring clip: the rear jaw stays inside the rim, the front
+	# jaw bites the ticket at TONGUE. Neither part sits over the serial.
+	clip=mount(self,Vector3.ZERO)
+	clip.name="RimClip"
+	plate(clip,Vector3(0,.007,0),Vector3(.026,.005,.025),TRIM)
+	for side in [-1,1]:
+		var jaw=mount(clip,Vector3(0,-.004,.011*side))
+		jaw.rotation.x=-side*.28
+		plate(jaw,Vector3.ZERO,Vector3(.023,.024,.004),CAST)
+		plate(jaw,Vector3(0,-.006,.003*side),Vector3(.022,.007,.002),PAINT)
+	plate(clip,Vector3(0,.011,0),Vector3(.012,.006,.015),INK)
+	for piece in [copy,ticket,clip]:
+		piece.hide()
+		for node in piece.find_children("*","GeometryInstance3D",true,false):
+			node.layers=2
+			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func hide_all():
+	copy.hide()
+	ticket.hide()
+	clip.hide()
+	clipped=false
+
+func on_rim(dish: Node3D):
+	var anchor=dish.to_global(RIM)
+	clip.global_transform=Transform3D(dish.global_basis*Basis(Vector3.UP,-PI*.25),anchor)
+	var basis=dish.global_basis*Basis.from_euler(Vector3(-.47,-.21,.04))
+	ticket.global_transform=Transform3D(basis,anchor-basis*TONGUE)
+	slip_home=ticket.global_transform
+	ticket.show()
+	clip.show()
+	clipped=true
+
+func lay(place: Node3D,t: float):
+	var flat=place.global_transform*Transform3D(Basis(Vector3.UP,.11)*Basis(Vector3.RIGHT,-PI*.5),Vector3(-.226,.006,.105))
+	var k=smoothstep(.0,.18,t)
+	ticket.global_transform=flat
+	if k<1. and slip_home.origin.distance_to(place.global_position)<2.:
+		ticket.global_transform=slip_home.interpolate_with(flat,k).translated(Vector3.UP*(.059*sin(k*PI)))
+	ticket.show()
+
+# Seat the underside on actual finger pads. The pose is read-only: a
+# ticket cannot turn the player or pull the hand off the original rig.
+func hold(arm,piece: Node3D,size: Vector2,offset: Vector2):
+	var solver=arm.view_solver
+	var basis=arm.palm_pose.basis*Basis(Vector3.RIGHT,-.63)
+	var wrist=solver.world_pose(solver.chains.right.hand).origin
+	var center=basis.inverse()*(arm.palm_pose.origin-wrist)+Vector3(offset.x,offset.y,0)
+	var height=-INF
+	for v in solver.palm_points("right",basis):
+		if absf(v.x-center.x)<=size.x*.5 and absf(v.y-center.y)<=size.y*.5:
+			height=maxf(height,v.z)
+	if not is_finite(height): return
+	center.z=height+.0014
+	piece.global_transform=Transform3D(basis,wrist+basis*center)
+	piece.show()
+
+func registration(c,arm,row: Dictionary):
+	for i in 3:
+		counts[i].text=str(int(c.public.custody.get(["aid","battery","parts"][i],0)))
+	var done=row.get("register",false)
+	stamp.visible=done
+	assigned.text="%02d  床"%(int(row.bed)+1) if done else "待 核"
+	hold(arm,copy,RECEIPT,Vector2(-.073,.025))
+
+func compare(arm):
+	hold(arm,ticket,SLIP,Vector2(-.048,.018))
+
+func cues(c,p,action: String,t: float,row: Dictionary):
+	if action!=last_task:
+		if last_task=="register" and row.get("register",false):
+			c.game.sound.spatial("switch",p.camera.global_position,-14)
+		if last_task=="medical" and row.get("medical",false):
+			c.game.sound.spatial("scanner",p.camera.global_position,-21)
+		previous=0.
+		last_task=action
+	if action=="register" and previous<.23 and t>=.23:
+		c.game.sound.spatial("cloth",p.camera.global_position,-19)
+	if action=="medical" and previous<.5 and t>=.5:
+		c.game.sound.spatial("bandage" if not c.safe07.CounterService.record_for(c.public,c.safe07.patient_token(p.peer_id)).is_empty() else "switch",p.camera.global_position,-20)
+	previous=t

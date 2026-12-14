@@ -56,12 +56,14 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 		var place=c.safe07.service_view.setting
 		check(place.mode=="open" and place.knocks==3 and place.rice.scale.x>.99,"the far dish fills in three answering strokes")
 		print("ECHO after: ",place.mode," ray ",c.aim()," prompt ",c.prompt.text)
+		check(place.guest.shadow.is_visible_in_tree() and place.guest.pigment.get_shader_parameter("turn")>.95,"the empty chair turns after three answers")
 		await capture_endpoint("opposite")
 		if not "--unmarked" in OS.get_cmdline_user_args():
 			var before=c.model.data.nutrition.duplicate(true)
 			c.safe07.perform(p.peer_id,"safe07","rest_sticks","meal")
 			check(not c.safe07.profile(p.peer_id).has("rested_sticks"),"the counter cannot mark the table")
 			key(KEY_Q); key(KEY_Q,false); await step(42)
+			check(not place.guest.shadow.visible and place.guest.chair.position.is_equal_approx(place.guest.SEAT),"laying the sticks breaks the reflection")
 			await capture_endpoint("across")
 			check(place.mode=="marked" and c.safe07.live_row(p.peer_id).get("rested_sticks",false),"Q lays the red pair across the opposite bowl")
 			check("横放" not in c.prompt.text and "吃饭" not in c.prompt.text and not c.safe07.bowls.has(p.peer_id),"no repeat action, no second meal")
