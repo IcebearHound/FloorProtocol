@@ -11,6 +11,20 @@ const PAPER=Color("f3e8cb")
 const WIRE=Color("b9482d")
 const GREEN=Color("86ffce")
 var palette={}
+
+# Both inspection ports share one optical layer. Add nearby stationary
+# scenery, including slabs and lights assigned to neighbouring rooms, but
+# never the operators standing between the target and its close-up lens.
+const HARDWARE=1<<17
+
+static func include_station_layers(machine: Node3D,target: Node3D,bounds: AABB):
+	for root in [machine,target.find_parent("Areas")]:
+		if not root: continue
+		for part in root.find_children("*","VisualInstance3D",true,false):
+			if not (part.layers & 1) or part.layers & HARDWARE: continue
+			if root!=machine and not bounds.intersects(part.global_transform*part.get_aabb()): continue
+			preload("res://scripts/render_layers.gd").set_mask(part,part.layers|HARDWARE)
+
 func mount(parent: Node3D,at: Vector3,yaw: float=0.) -> Node3D:
 	var node=Node3D.new()
 	parent.add_child(node); node.position=at; node.rotation.y=yaw

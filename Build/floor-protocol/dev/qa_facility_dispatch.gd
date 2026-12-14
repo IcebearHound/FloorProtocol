@@ -198,11 +198,26 @@ func call_lift():
 	if not check(p.inventory.equipped=="case" and not s.elevator_called and game.hud.interaction_indicator.visible,"one tap takes the owned dossier out, not into the lift"): return
 	await key_event(KEY_E,true)
 	await floor_test.wait(.48); await floor_test.shot("file")
+	var reader=lift.intake
+	if not check(reader.live and reader.framing() and reader.sheet.visible and reader.pressure>0. and not game.ui_block and reader.feed.find_world_3d()==p.get_world_3d(),"live rear corridor and physical intake, controls remain active"): return
 	await key_event(KEY_E,false); await floor_test.wait(.2)
-	if not check(not s.case_delivered and p.hold_progress==0.,"interrupted intake returns the file"): return
+	if not check(not s.case_delivered and not s.elevator_called and p.hold_progress==0. and p.camera.current and p.inventory.equipped=="case" and s.case_carrier==p.peer_id and not reader.sheet.visible,"interrupted intake returns the file"): return
+	await floor_test.shot("returned")
+	await key_event(KEY_E,true); await floor_test.wait(.42)
+	if not check(reader.framing(),"second attempt engages the tray"): return
+	var yaw=p.yaw
+	await tap(KEY_C); await floor_test.wait(.35)
+	await key_event(KEY_E,false)
+	if not check(absf(angle_difference(yaw,p.yaw))>3.1 and p.camera.current and not reader.live and not reader.sheet.visible and not s.elevator_called and s.case_carrier==p.peer_id and p.inventory.equipped=="case" and p.hold_progress==0.,"pivot with E held withdraws the file before turning"): return
+	await floor_test.shot("withdrawn")
+	await tap(KEY_C); await floor_test.wait(.38)
+	for i in 6:
+		face(game.world.targets.exit.position)
+		await advance()
 	await key_event(KEY_E,true); await floor_test.wait(1.19)
 	await key_event(KEY_E,false)
 	if not check(s.case_delivered and s.elevator_called and p.inventory.equipped!="case" and game.director.lift_step(p)=="wait","delivered and hands free"): return
+	if not check(p.camera.current and not reader.live and reader.feed.render_target_update_mode==SubViewport.UPDATE_DISABLED and reader.heading.text=="已入柜","receipt restores floor display and parks the feed"): return
 	var deadline=s.elevator_ready_at
 	await key_event(KEY_E,true); await floor_test.wait(2.25)
 	check(p.hold_progress==0 and not game.hud.interaction_indicator.visible and deadline==s.elevator_ready_at and not game.subway.active(),"no progress, repeated call or early departure")

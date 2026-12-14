@@ -69,6 +69,31 @@ func advance():
 		print("INJURY ",s.elapsed," ",life," at ",p.position," active=",p.aim_target())
 		await floor_test.shot("hurt-"+str(roundi(s.elapsed)))
 
+func turn_away() -> bool:
+	# React to the bearing shown, including time to read it. Never turn
+	# automatically on a hidden target or on a monster's spawn event.
+	for i in 8: await super.advance()
+	var prompt=Cue.mark(game,p).get("text","")
+	if not prompt in ["C   回身","C   抽回"]: return false
+	print("READER ",s.elapsed," ",prompt," hold=",p.hold_progress)
+	await floor_test.shot("rear")
+	await tap(KEY_C)
+	await key_event(KEY_E,false)
+	while p.turn_phase<1. and not stopped(): await super.advance()
+	if not check(p.camera.current and not s.elevator_called and s.case_carrier==p.peer_id and p.inventory.equipped=="case","turn retains the unfiled dossier"): return false
+	for i in 5: await super.advance()
+	if not check(Cue.mark(game,p).get("text","")=="推开","attacker is now in reach"): return false
+	await click(game.hud.canvas,Vector2(720,450),MOUSE_BUTTON_RIGHT)
+	print("READER PUSH ",s.elapsed," break=",p.get_meta("deflected_until",0.)," hp=",p.health)
+	if not check(p.get_meta("deflected_until",0.)>s.elapsed,"turn and push before returning to the reader"): return false
+	await floor_test.shot("repel")
+	await tap(KEY_C)
+	while p.turn_phase<1. and not stopped(): await super.advance()
+	for i in 6:
+		face(game.world.targets.exit.position)
+		await super.advance()
+	return check(p.aim_target()=="exit","turn back to the original contact")
+
 func drill():
 	s=game.state
 	print("PLAN ",s.difficulty," visitors=",s.visitor_required," orders=",s.orders_required," kit=",game.local_player.supplies)
@@ -85,13 +110,20 @@ func drill():
 	if not check(game.objectives_done() and s.case_carrier==p.peer_id,"dossier secured and work complete"): return
 	if not await travel("exit"): return
 	if not check(game.director.lift_step(p)=="equip","dossier available at reader"): return
-	# Hold once through drawing and feeding the file. Release as soon as
-	# the reader changes; look down the aisle for the first rush.
 	await key_event(KEY_E,true)
 	var until=s.elapsed+2.6
-	while not s.elevator_called and s.elapsed<until and not stopped(): await advance()
+	var filmed=false
+	while not s.elevator_called and s.elapsed<until and not stopped():
+		await advance()
+		if Cue.mark(game,p).get("text","") in ["C   回身","C   抽回"]:
+			if not await turn_away(): return
+			await key_event(KEY_E,true)
+			until=s.elapsed+1.9
+		elif not filmed and p.hold_key=="exit" and p.hold_progress>.35:
+			filmed=true
+			await floor_test.shot("feed")
 	await key_event(KEY_E,false)
-	if not check(s.case_delivered and s.elevator_called,"one hold feeds dossier, calls car"): return
+	if not check(s.case_delivered and s.elevator_called,"completed hold feeds dossier, calls car"): return
 	print("FILED ",s.elapsed," hp=",p.health)
 	await floor_test.shot("call")
 	face(Vector3(0,1.56,11))

@@ -343,6 +343,12 @@ func on_hold(p,key: String,delta: float) -> bool:
 	if (key=="archive" and s.archive_done) or (key=="exit" and s.get("campaign_mode",false) and lift_step(p) not in ["file","call"]):
 		p.hold_progress=0
 		return true
+	# The motor needs continuous contact, not just an aim check at the
+	# last tick. A pivot or occlusion returns the binder to the carrier.
+	if key=="exit" and s.get("campaign_mode",false):
+		if p.monitor or p.inventory.bag_open or p.inventory.busy(p) or (p.local and p.turn_phase<1.) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.exit.area,4.6):
+			p.hold_progress=0.
+			return true
 	p.hold_progress+=delta
 	if key=="archive" and s.has("double_entry") and not preload("res://scripts/campaign/double_entry.gd").sealed(s):
 		p.hold_progress=0
@@ -422,7 +428,8 @@ func _process(_delta):
 	dossier.position=s.get("case_pos",Vector3.ZERO)+Vector3(0,.08,0)
 	if s.get("case_carrier",0)!=0 and game.players.has(s.case_carrier):
 		var p=game.players[s.case_carrier]
-		dossier.visible=p.held_item.shows("cargo") and (not p.local or p.dev_third_person)
+		var feeding=s.get("campaign_mode",false) and p.hold_key=="exit" and p.hold_progress>0.
+		dossier.visible=not feeding and p.held_item.shows("cargo") and (not p.local or p.dev_third_person)
 		dossier.global_position=p.avatar.to_global(Vector3(0,.89 if p.crouching else 1.25,.45)); dossier.rotation.y=p.rotation.y
 		dossier.position.y-=.4*p.held_item.lowered
 	case_label.visible=s.get("case_ground",false)

@@ -23,6 +23,17 @@ func play_scene():
 		await point_at(game.world.targets.exit.area)
 		if not check(game.pointer.gameplay() and p.aim_target()=="exit","guest aims at reader"): return
 		key(KEY_E)
+	var reader=c.facility_story.landing.intake
+	if not await wait_for(func():return reader.sheet.visible and reader.pressure>.4,"guest inserts the original folder",9.): return
+	if not check((host and p.camera.current and not reader.live) or (not host and reader.framing() and reader.live),"only the carrier looks into the reader"): return
+	await shot("insert")
+	if not host:
+		await step(12)
+		key(KEY_E,false)
+	if not await wait_for(func():return not reader.sheet.visible and p.camera.current and game.director.lift_step(p)==("escort" if host else "file"),"withdrawal leaves guest holding the folder",5.): return
+	if not check(not game.state.elevator_called and not game.state.case_delivered,"no premature call"): return
+	if not await join_at("returned"): return
+	if not host: key(KEY_E)
 	if not await wait_for(func():return game.state.elevator_called and game.state.case_delivered,"one hold from guest calls lift",9.): return
 	if not host:
 		key(KEY_E,false)

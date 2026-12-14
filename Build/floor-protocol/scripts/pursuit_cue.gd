@@ -10,7 +10,7 @@ const STILL=Color("8be2cd")
 const TRACK=Color("46504f")
 const BLACK=Color("0b0a09cc")
 const EYE="eye"
-const KEYS={"F  关手电":["F","关手电"],"Ctrl  蹲下":["Ctrl","蹲下"],"C   回头":["C","回头"]}
+const KEYS={"F  关手电":["F","关手电"],"Ctrl  蹲下":["Ctrl","蹲下"],"C   回头":["C","回头"],"C   回身":["C","回身"],"C   抽回":["C","抽回转身"]}
 const Rush=preload("res://scripts/campaign/rush_line.gd")
 
 static func heading(p,at: Vector3) -> Vector2:
@@ -60,9 +60,12 @@ static func mark(g,p) -> Dictionary:
 		var fill=clampf(1.-distance/12.,0.,1.)
 		var text="拉开距离"
 		var options=[]
+		var bearing=heading(p,m.pos)
 		if committed:
 			text="退开"
 			if not rush and g.campaign.survival.can_counter(p,m): text="推开"
+			elif not rush and m.mode=="windup" and bearing.y>.88 and p.can_pivot() and p.turn_phase==1.:
+				text="C   抽回" if p.hold_key=="exit" and p.hold_progress>0. and p.peer_id==s.get("case_carrier",0) else "C   回身"
 			if rush:
 				if off_line:
 					text="等它冲过"; color=STILL
@@ -73,7 +76,7 @@ static func mark(g,p) -> Dictionary:
 		elif m.kind=="listener" and distance>=2.2 and not p.crouching: text="Ctrl  蹲下"
 		elif m.kind=="watcher" and distance>=1.8 and p.effective_flashlight(): text="F  关手电"
 		highest=urgency
-		focus={"kind":m.kind,"text":text,"dir":heading(p,m.pos),"color":color,"fill":fill,"options":options}
+		focus={"kind":m.kind,"text":text,"dir":bearing,"color":color,"fill":fill,"options":options}
 	if not focus.is_empty(): return focus
 	var relief=float(p.get_meta("deflected_until",0.))-s.elapsed
 	if relief>0.: return {"kind":"break","text":"趁现在走","dir":Vector2.ZERO,"color":STILL,"fill":relief}
@@ -146,6 +149,9 @@ static func draw(h,g,p):
 		c.draw_string(h.font,Vector2(x+12,277),help[0],HORIZONTAL_ALIGNMENT_CENTER,key_width,19,DIM)
 		var center=Vector2(x+key_width+36,269)
 		if focus.kind==EYE: eye(c,center,color)
+		elif help[0]=="C":
+			c.draw_arc(center,10.,0.,PI*1.68,22,color,2.3,true)
+			c.draw_polyline(PackedVector2Array([center+Vector2(-1,-12),center+Vector2(6,-9),center+Vector2(2,-3)]),color,2.3,true)
 		elif focus.kind=="watcher":
 			c.draw_arc(center,10,0,TAU,24,color,1.7,true)
 			c.draw_circle(center,4.,color)

@@ -4,6 +4,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 const Car=preload("res://scripts/campaign/dispatch_car.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 var cabin=Car.new()
+var intake=preload("res://scripts/campaign/dispatch_intake.gd").new()
 var stop=StaticBody3D.new()
 var backing: MeshInstance3D
 var slot=[]
@@ -113,6 +114,7 @@ func build(c):
 	beam=light(self,Vector3(-.72,2.13,1.22),STOP,.62,3.43)
 	inside=light(self,Vector3(.23,1.78,.22),Color("a0fff0"),0.,1.8)
 	cabin.install(world,leaves,c)
+	intake.install(panel,self)
 	for key in Signals.PATHS: icons[key]=Signals.icon(key)
 	# Start shut. A saved or reconnecting party never gets a flash of
 	# the impostor before the authoritative facility clock arrives.
@@ -123,6 +125,7 @@ func build(c):
 	set_process(true)
 
 func detach():
+	intake.standby()
 	cabin.detach()
 	if is_instance_valid(gate_sign): gate_sign.show(); gate_sign=null
 	stop.collision_layer=0
@@ -153,7 +156,7 @@ func post_rules(rules: Array):
 func update_sign(s: Dictionary):
 	var called=Car.called(s)
 	var ready=chapter.game.objectives_done() if s.get("power_done",false) else false
-	var next="可呼叫" if ready else "待交接" if s.get("power_done",false) else "门禁失效" if not visitor.is_empty() else "电梯断电"
+	var next=("可呼叫" if s.get("case_delivered",false) else "请交档") if ready else "待交接" if s.get("power_done",false) else "门禁失效" if not visitor.is_empty() else "电梯断电"
 	var doors=called and s.elapsed>=s.elevator_ready_at
 	if called: next="已到站" if doors else "上行  %02d"%Car.floor_number(s)
 	if status==next: return
@@ -199,7 +202,7 @@ func sync_car(s):
 	var feed=0.
 	if is_instance_valid(owner) and owner.hold_key=="exit": feed=clampf(owner.hold_progress/Car.FILE_TIME,0.,1.)
 	if s.get("case_delivered",false): feed=1.
-	shutter.position.y=-.263-.102*sin(PI*feed)
+	intake.update(self,s,owner,feed)
 	for i in slot.size():
 		var color=GREEN if (i+1)<=feed*6. else GOLD if working else INK
 		slot[i].emission=color; slot[i].albedo_color=color
@@ -207,10 +210,16 @@ func sync_car(s):
 
 func _process(_delta):
 	var game=chapter.game; var s=game.state
-	if game.phase!="playing" or game.subway.active() or not s.get("campaign_mode",false) or not is_instance_valid(game.local_player): return
+	if game.phase!="playing" or game.subway.active() or not s.get("campaign_mode",false) or not is_instance_valid(game.local_player):
+		intake.standby()
+		return
 	if not is_instance_valid(placard): post_rules(s.rules)
 	var t=float(s.elapsed)
-	if t==elapsed: return
+	if t==elapsed:
+		if intake.live and not game.field_devices.available():
+			intake.standby()
+			sign.show(); tag.show()
+		return
 	if elapsed>t and visitor.is_empty(): elapsed=t
 	var fresh=chapter.public.get("evidence",{}).has("morning_return") and t<JAM and is_instance_valid(pocket)
 	if fresh and elapsed<0 and t<.4: game.sound.spatial("switch",global_position,-11)

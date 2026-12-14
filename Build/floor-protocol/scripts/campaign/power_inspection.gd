@@ -1,7 +1,7 @@
 extends Node3D
 ## A temporary look at the physical face. The original player stays put:
 ## both the client and the authority check the same unmodified aim ray.
-const FACE_LAYER=1<<17
+const Hardware=preload("res://scripts/campaign/field_hardware.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
 var game
 var panel
@@ -14,23 +14,10 @@ var exit_at=-1.
 func build(g,cabinet):
 	game=g; panel=cabinet
 	lens=Camera3D.new(); add_child(lens)
-	# The operator looks through the fixed inspection port. Keep the
-	# existing room, fittings and light, never a teammate's shoulder.
-	include_hardware(panel)
-	# The floor slab and the far wall through the door belong to
-	# neighbouring areas, not to the power room's props.
-	var rooms=g.world.targets.power.area.find_parent("Areas")
-	if rooms: include_hardware(rooms)
-	lens.cull_mask=FACE_LAYER; lens.near=.76
+	Hardware.include_station_layers(panel,g.world.targets.power.area,panel.global_transform*AABB(Vector3(-8.,-3.,-9.),Vector3(16.,6.,11.)))
+	lens.cull_mask=Hardware.HARDWARE; lens.near=.76
 	lens.position=Vector3(0,0,1.6)
 	lens.fov=51.
-
-func include_hardware(root: Node3D):
-	var bounds=panel.global_transform*AABB(Vector3(-8.,-3.,-9.),Vector3(16.,6.,11.))
-	for part in root.find_children("*","VisualInstance3D",true,false):
-		if not part.layers & 1: continue
-		if root!=panel and not bounds.intersects(part.global_transform*part.get_aabb()): continue
-		preload("res://scripts/render_layers.gd").set_mask(part,part.layers|FACE_LAYER)
 
 func can_work(p) -> bool:
 	return game.field_devices.available() and not p.downed and not p.inventory.bag_open and not p.traversing and p.revive_target==0 and game._near(p,"power") and p.aim_target()=="power"

@@ -901,7 +901,9 @@ func _physics_process(delta):
 			input_clock=0
 			var p=local_player
 			var packet={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"yaw":p.yaw,"pitch":p.pitch,"busy":ui_block or hud.rules_visible or not pointer.gameplay(),"badge":p.badge,"crouch":p.crouching,"flashlight":p.flashlight,"monitor":p.monitor,"stationary":p.stationary_monitor,"channel":p.channel,"hold":pointer.gameplay() and not hud.rules_visible and Input.is_action_pressed("interact") and not ui_block and not p.inventory.busy(p),"target":p.aim_target() if not ui_block else ""}
-			if state.get("campaign_mode",false): packet["grasp"]=Input.is_action_pressed("interact")
+			if state.get("campaign_mode",false):
+				packet["grasp"]=Input.is_action_pressed("interact")
+				if p.turn_phase<1. and packet.target=="exit": packet.hold=false
 			if p.hidden: packet["quiet"]=not packet.busy and Input.is_action_pressed("sprint")
 			if authority: _accept_input(p.peer_id,packet)
 			else: _input_packet.rpc_id(1,packet)

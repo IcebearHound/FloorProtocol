@@ -246,6 +246,7 @@ static func facility(g,key: String) -> Dictionary:
 		data.title="合上旁路"; data.status_text="向上推闸"
 	if key=="exit" and s.get("campaign_mode",false):
 		data.title="呼叫电梯" if s.case_delivered else "交档并呼梯"
+		if not s.case_delivered and p.inventory.busy(p): return {}
 	if key=="medical_station" and g.guidance.campaign_facility():
 		data.title="包扎伤口" if p.health<p.max_health() else "稳定身份"
 		data.status_text="取用中" if data.status=="active" else "公用  %d / 2"%int(s.medical_uses)

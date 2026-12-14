@@ -62,7 +62,13 @@ func completed_console(key: String) -> bool:
 	var jobs: Array=game.state.get("orders",[])
 	return index>=0 and index<jobs.size() and jobs[index].active and jobs[index].done
 
+func filing() -> bool:
+	if not is_instance_valid(game.campaign): return false
+	var story=game.campaign.facility_story
+	return is_instance_valid(story) and is_instance_valid(story.landing) and story.landing.intake.framing()
+
 func pulling() -> bool:
+	if filing(): return true
 	for stand in refills.values():
 		if is_instance_valid(stand) and is_instance_valid(stand.prior) and stand.lens.current: return true
 	return false
