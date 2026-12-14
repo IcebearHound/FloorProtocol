@@ -21,6 +21,7 @@ var grip_bounds={}
 ## temporary and are restored before ordinary scene _process reads them.
 var well_module_pose={}
 var well_module_target={}
+var push=preload("res://scripts/campaign/ward_push.gd").new()
 var well_arm_root: Node3D
 var well_arm_meshes=[]
 var well_arm_error=""
@@ -109,18 +110,21 @@ func build_well_arm():
 	# Stay outside avatar's layer-4 subtree; player/build_equipment assigns all
 	# avatar meshes layer 4 after this component's build has returned.
 	player.add_child(well_arm_root); well_arm_root.hide()
+	copy_arm("right",well_arm_root,well_arm_meshes)
+	if well_arm_meshes.is_empty(): well_arm_error="Original right-arm Skin triangles unavailable"
+
+func copy_arm(side: String,mount: Node3D,meshes: Array):
 	var sources=[]; actor.Motion.collect_meshes(actor.model,sources)
 	for source in sources:
 		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=rig: continue
-		var extracted=build_well_arm_mesh(source)
+		var extracted=build_well_arm_mesh(source,side)
 		if extracted.mesh.get_surface_count()==0: continue
-		var copy=MeshInstance3D.new(); well_arm_root.add_child(copy)
-		copy.name="OriginalRightArm_"+str(well_arm_meshes.size())
+		var copy=MeshInstance3D.new(); mount.add_child(copy)
+		copy.name=("OriginalRightArm_" if side=="right" else "OriginalLeftArm_")+str(meshes.size())
 		copy.mesh=extracted.mesh; copy.skin=source.skin; copy.skeleton=copy.get_path_to(rig); copy.layers=1
 		copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		copy.global_transform=source.global_transform
-		well_arm_meshes.append({"source":weakref(source),"copy":copy,"mesh":source.mesh,"skin":source.skin,"surfaces":extracted.surfaces})
-	if well_arm_meshes.is_empty(): well_arm_error="Original right-arm Skin triangles unavailable"
+		meshes.append({"side":side,"source":weakref(source),"copy":copy,"mesh":source.mesh,"skin":source.skin,"surfaces":extracted.surfaces})
 
 func update_well_arm():
 	var show_arm=well_arm_visible()
@@ -128,11 +132,14 @@ func update_well_arm():
 	if not is_instance_valid(well_arm_root): return
 	well_arm_root.visible=show_arm
 	if not show_arm: return
-	for row in well_arm_meshes:
+	refresh_arms(well_arm_meshes)
+
+func refresh_arms(meshes: Array):
+	for row in meshes:
 		var source=row.source.get_ref(); var copy: MeshInstance3D=row.copy
 		if not is_instance_valid(source): copy.hide(); continue
 		if source.mesh!=row.mesh or source.skin!=row.skin:
-			var extracted=build_well_arm_mesh(source)
+			var extracted=build_well_arm_mesh(source,row.side)
 			copy.mesh=extracted.mesh; copy.skin=source.skin
 			row.mesh=source.mesh; row.skin=source.skin; row.surfaces=extracted.surfaces
 		copy.global_transform=source.global_transform; copy.layers=1
@@ -146,6 +153,7 @@ func _process(_delta: float):
 
 func _exit_tree():
 	if is_instance_valid(well_arm_root): well_arm_root.queue_free()
+	push.release()
 
 func cache_well_palm_skin():
 	well_palm_surfaces=[]; well_palm_cached=true; well_capture_bones={}
@@ -197,6 +205,7 @@ func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) 
 	return origin+basis*(contact+Vector3(0,.001,0))
 
 func capture_final_pose():
+	push.present(self)
 	sync_items(true)
 	if player.local and current_item in Props.SLEEVED and is_instance_valid(player.held_arms):
 		player.arm_motion.bind_sleeve(self)
@@ -449,6 +458,8 @@ func solve(side: String,target: Vector3):
 
 func _process_modification():
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
+	if push.pose(self):
+		current_item=""; carrying=false; sync_items(); return
 	if player.traversing and actor.locomotion=="seated":
 		current_item=""; carrying=false; sync_items(); return
 	if (is_instance_valid(hatch_contact) and hatch_contact.at_cover()) or actor.get_meta("sleep_pose",false) or (is_instance_valid(player.game.campaign) and player.game.campaign.active and (player.game.campaign.five_day.pizza.seated(player.peer_id) or not player.game.campaign.five_day.camp.operating(player.peer_id).is_empty())):

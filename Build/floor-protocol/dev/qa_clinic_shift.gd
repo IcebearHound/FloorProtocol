@@ -8,10 +8,42 @@ var prompts=false
 var opened_bag=false
 var job=""
 var pen_error=-1.
+var palms={}
 
 func snap(tag: String):
 	if not shots.has(tag):
 		shots[tag]=true; capture_endpoint(tag)
+
+func displayed():
+	if c.public.five_day.event!="D3-02": return
+	var ward=c.five_day.clinic; var rig=ward.fittings
+	if job in ["trolley","wheelchair"] and is_instance_valid(p.equipment):
+		var push_pose=p.equipment.push
+		if push_pose.active and push_pose.grip>=1.:
+			var thing=ward.cart if job=="trolley" else ward.chair
+			if not palms.has(job): palms[job]={"samples":0,"reach":0.,"wrist":0.}
+			var sample=palms[job]
+			sample.samples+=1
+			if job=="wheelchair" and rig.listener.turn>.98:
+				snap("patient")
+				var center=rig.shutter.global_position
+				if absf(thing.global_position.x-center.x+.51)<.09 and not shots.has("pass"):
+					print("DOORWAY ",center-c.ORIGIN," chair=",thing.global_position-c.ORIGIN," hand=",push_pose.targets.right-c.ORIGIN)
+					snap("pass")
+			if push_pose.error>maxf(.025,sample.reach):
+				print("PUSH_REACH ",job," ",sample.samples," delta=",push_pose.error," stance=",thing.to_local(p.global_position)," heading=",thing.rotation.y)
+			sample.reach=maxf(sample.reach,push_pose.error)
+			for side in ["left","right"]:
+				var arm=push_pose.parts.filter(func(row):return row.side==side and row.copy.is_visible_in_tree())
+				if arm.is_empty():
+					sample.wrist=INF
+					continue
+				var sleeve=arm[0].copy
+				var rig_view=sleeve.get_node(sleeve.skeleton)
+				var wrist=sleeve.global_transform*rig_view.get_bone_global_pose(p.equipment.chains[side].hand)
+				sample.wrist=maxf(sample.wrist,wrist.origin.distance_to(push_pose.targets[side]))
+			if sample.samples==20: snap(job+"-grasp")
+			if sample.samples==145: snap(job+"-straight")
 
 func watch():
 	var f=c.public.five_day
@@ -25,6 +57,9 @@ func watch():
 		if rig.wheels[i][0].playing: sounds[i]=true
 	if job=="label" and c.aim()=="five_medical_table": snap("receipt")
 	var phase=ward.demo.phase
+	if phase=="supplies" and ward.demo.progress>.59 and not shots.has("open"):
+		check(ward.demo.hands.opening and ward.demo.hands.package_error<.035,"both nurse wrists track the roll and the seal")
+		snap("open")
 	if phase=="record" and ward.demo.progress>.1 and ward.demo.hands.wrist_error<INF:
 		pen_error=maxf(pen_error,ward.demo.hands.wrist_error)
 	if phase in ["surface","supplies","record"] and ward.demo.progress>.42: snap(phase)
@@ -53,6 +88,8 @@ func push(task_id: String) -> bool:
 	key(KEY_E,true,true); await step(78)
 	key(KEY_E,false,true); await step(15)
 	var parked=body.global_position; var feet=p.global_position
+	var hand=p.equipment.push
+	if not check(not hand.active and (not is_instance_valid(hand.sleeves) or not hand.sleeves.visible),"release the bar with both hands: "+task_id): return false
 	await step(20)
 	if not check(feet.z-start.z>.72 and feet.distance_to(p.global_position)<.02 and parked.distance_to(body.global_position)<.02 and not c.public.five_day.holds.has(task_id),"E moves both; release parks both: "+task_id): return false
 	key(KEY_E,true,true)
@@ -62,6 +99,11 @@ func push(task_id: String) -> bool:
 			snap(task_id+"-bend")
 		await step()
 	key(KEY_E,false,true); await step(5)
+	var sweep=palms.get(task_id,{})
+	print("PUSH_SWEEP ",task_id," ",sweep)
+	if not check(sweep.get("samples",0)>30 and sweep.wrist<.01,"both visible sleeve wrists stay on the moving handles: "+task_id): return false
+	if not check(sweep.reach<.025,"the full character also reaches the handles through the corner: "+task_id): return false
+	if not freight and not check(shots.has("patient") and shots.has("pass"),"the passenger looks back and both grips cross the swinging door"): return false
 	return check(c.public.five_day.done.has(task_id) and shots.has(task_id+"-bend") and start.x-p.global_position.x>2.7,"same grip steers around real corner without W, strafe or mouse correction: "+task_id)
 
 func demonstrate() -> bool:
@@ -111,7 +153,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 func route():
 	if not check(native_route_scheduler and current_endpoint()=="D3-02" and c.public.five_day.done.is_empty(),"live third morning before touching the cart"): return
 	process_frame.connect(watch)
+	RenderingServer.frame_post_draw.connect(displayed)
 	await super.route()
+	RenderingServer.frame_post_draw.disconnect(displayed)
 	process_frame.disconnect(watch)
 	if not failures.is_empty(): return
 	check(pen_error>=0 and pen_error<.035,"writing wrist follows the pen, peak error in metres: "+str(pen_error))

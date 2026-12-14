@@ -6,10 +6,33 @@ class Demonstrator extends "res://scripts/campaign/linen_grip.gd":
 	var head=-1
 	var tip: Vector3
 	var wrist_error=INF
+	var opening=false
+	var sample_at: Vector3
+	var flap_at: Vector3
+	var peel=0.
+	var package_error=INF
+
+	func cradle(side: String,target: Vector3,fingers: Vector3,normal: Vector3):
+		var chain=chains[side]
+		reach_with_clavicle(chain,target)
+		solve(side,target)
+		var palm=normal.slide(fingers).normalized()
+		orient_grip(side,Basis(palm,fingers,palm.cross(fingers)))
+		return target.distance_to(world_pose(chain.hand).origin)
 
 	func _process_modification():
 		if studying and head>=0:
 			orient(head,Basis(actor.global_basis.x.normalized(),.47)*world_pose(head).basis.orthonormalized())
+		if opening:
+			# Hold the roll from below and peel from the far edge. The
+			# timer can stop at any point without an idle swing of either arm.
+			var under=sample_at+Vector3(-.036,-.067,.075)
+			var above=flap_at+Vector3(.077,.035,.06)
+			var pick=smoothstep(.0,.29,peel)
+			above=actor.to_global(Vector3(-.18,1.32,.26)).lerp(above,pick)
+			package_error=maxf(cradle("left",under,Vector3(.38,.16,-.91).normalized(),Vector3.UP),
+				cradle("right",above,Vector3(-.67,-.24,-.7).normalized(),Vector3.DOWN))
+			return
 		if not writing: return
 		# Leave room between wrist and pen for the fingers of the original
 		# skin. The off hand stays on its own side of the card.
@@ -80,7 +103,13 @@ func visuals():
 	elif s.get("kit",false):
 		var patient_at=clinic.chair.position+Vector3(-.65,0,-.5); patient_at.y=homes.nurse.y
 		var return_progress=clampf(float(f.get("event_seconds",0))/1.5,0,1) if f.event in ["D3-02","D3-03"] else 1.0
-		clinic.nurse.position=(origin+Vector3(-.055,-origin.y,.343)).lerp(patient_at,smoothstep(0,1,return_progress)); clinic.nurse.rotation.y=atan2(clinic.chair.position.x-clinic.nurse.position.x,clinic.chair.position.z-clinic.nurse.position.z); clinic.nurse.locomotion="idle" if return_progress<1 else "interact"
+		var lead=origin+Vector3(-.055,-origin.y,.343)
+		var heading=patient_at-lead
+		var arrival=clinic.chair.position-patient_at
+		clinic.nurse.position=lead.lerp(patient_at,smoothstep(.19,.92,return_progress))
+		clinic.nurse.rotation.y=lerp_angle(PI,atan2(heading.x,heading.z),smoothstep(.07,.34,return_progress))
+		clinic.nurse.rotation.y=lerp_angle(clinic.nurse.rotation.y,atan2(arrival.x,arrival.z),smoothstep(.75,1.,return_progress))
+		clinic.nurse.locomotion="interact" if return_progress>=1 else "walk" if return_progress>.19 else "idle"
 	else:
 		clinic.nurse.locomotion="idle"; clinic.nurse.position=homes.nurse; clinic.nurse.rotation.y=homes.yaw
 	if active and not s.get("kit",false):
@@ -94,6 +123,7 @@ func visuals():
 		hands.cache_palms()
 		for i in hands.rig.get_bone_count():
 			if clinic.nurse.Motion.tag(hands.rig.get_bone_name(i))=="head": hands.head=i; break
+	hands.opening=active and phase=="supplies"
 	hands.writing=active and phase=="record"
 	hands.tip=pen.global_position
 func bone_at(index: int) -> Vector3:
@@ -105,11 +135,18 @@ func sync():
 		# The nurse's original animated hand carries the cloth away from the
 		# demonstrated clean half, then leaves it on the dirty side.
 		if progress<.6: dirty.global_position=bone_at(hand).lerp(origin+Vector3(-.52,0,-.23),smoothstep(.25,.6,progress))
-	elif phase=="supplies":
-		var take=smoothstep(0,.35,progress); var release=smoothstep(.65,1,progress)
-		clinic.dressing.global_position=clinic.props.to_global(homes.dressing).lerp(bone_at(left),take).lerp(origin+Vector3(-.35,.065,-.08),release)
-		seal.global_position=clinic.dressing.global_position+Vector3(.03, .015+sin(progress*PI)*.035,0); seal.rotation.z=lerpf(0,-1.3,smoothstep(.25,.75,progress)); seal.position.x+=.12*smoothstep(.25,.75,progress)
-	elif phase=="record":
+	if phase in ["supplies","supplied","record","recorded"]:
+		var t=progress if phase=="supplies" else 1.
+		var take=smoothstep(0,.33,t); var release=smoothstep(.72,1,t)
+		var sample=origin+Vector3(-.104,.226,.032)
+		var opened=origin+Vector3(-.32,.065,-.096)
+		clinic.dressing.global_position=clinic.props.to_global(homes.dressing).lerp(sample,take).lerp(opened,release)
+		var peel=smoothstep(.28,.69,t)
+		var rise=.069+sin(peel*PI)*.084+.045*peel
+		seal.global_position=(clinic.dressing.global_position+Vector3(.128*peel,rise,0)).lerp(origin+Vector3(-.477,.008,-.118),release)
+		seal.rotation.z=-1.38*peel*(1.-smoothstep(.84,1,t))
+		hands.sample_at=clinic.dressing.global_position; hands.flap_at=seal.global_position; hands.peel=t
+	if phase=="record":
 		pen.global_position=origin+Vector3(.064+.009*sin(progress*TAU*7),.002,lerpf(.082,-.07,progress)); pen.rotation=Vector3(.244,0,-.25)
 func restore():
 	if clinic!=null and is_instance_valid(clinic.nurse) and clinic.nurse.skeleton.skeleton_updated.is_connected(sync): clinic.nurse.skeleton.skeleton_updated.disconnect(sync)

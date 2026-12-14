@@ -26,6 +26,23 @@ var active_echo=false
 var locked=-1
 var latch=0.
 var turn=0.
+var listener
+
+# He tries to see who is pushing. The doorway clears his sightline on
+# the bend, so letting go also arrests the turn. No time-based cutaway.
+class Listener extends SkeletonModifier3D:
+	var head=-1
+	var spine=-1
+	var turn=0.
+	func _process_modification():
+		if turn<=0.: return
+		var rig=get_skeleton()
+		var up=(rig.global_basis.inverse()*Vector3.UP).normalized()
+		for joint in [spine,head]:
+			if joint<0: continue
+			var bone=rig.get_bone_global_pose(joint)
+			bone.basis=Basis(up,(.74 if joint==spine else 1.32)*turn)*bone.basis
+			rig.set_bone_global_pose(joint,bone)
 
 func sound(parent: Node3D,clip: AudioStreamWAV,at: Vector3,level: float) -> AudioStreamPlayer3D:
 	var s=AudioStreamPlayer3D.new(); parent.add_child(s)
@@ -116,7 +133,15 @@ func build(ward):
 	relay=light(self,gate+Vector3(.5,.22,0),Color("ff722e"),0,2.6)
 	sentry=light(self,Vector3(lane.x,1.7,lane.z),Color("ffbf52"),0.,2.8)
 	# Repeat the patient's location on the chair's back, facing the helper.
-	var tag_back=mount(ward.chair,Vector3(0,.935,-.506),PI)
+	var rig=ward.patient.skeleton
+	if is_instance_valid(rig):
+		listener=Listener.new()
+		for i in rig.get_bone_count():
+			match ward.patient.Motion.tag(rig.get_bone_name(i)):
+				"spine": listener.spine=i
+				"head": listener.head=i
+		rig.add_child(listener)
+	var tag_back=mount(ward.chair,Vector3(0,.935,-.506)*ward.CHAIR_SCALE,PI)
 	plate(tag_back,Vector3.ZERO,Vector3(.286,.106,.009),PAPER)
 	print_on(tag_back,Vector3(0,0,.006),"观察区  /  06",.037,INK)
 	light(ward.chair,Vector3(.14,1.17,-.86),Color("fff6de"),.24,.73)
@@ -155,9 +180,9 @@ func fit_leaf(pivot: Node3D):
 		var mat=lit(slit,Color("ff842f")); mat.emission_energy_multiplier=0; slats.append(mat)
 		plate(shutter,Vector3(0,y,.025),Vector3(.257,.014,.024),CAST).rotation.x=.27
 	for x in [-.208,.208]:
-		plate(shutter,Vector3(x,-.605,.042),Vector3(.047,.052,.098),TRIM)
-	plate(shutter,Vector3(0,-.605,.09),Vector3(.51,.045,.045),TRIM)
-	plate(shutter,Vector3(0,-.605,.09),Vector3(.326,.048,.048),TEAL)
+		plate(shutter,Vector3(x,-.605,.017),Vector3(.047,.052,.045),TRIM)
+	plate(shutter,Vector3(0,-.605,.045),Vector3(.51,.045,.032),TRIM)
+	plate(shutter,Vector3(0,-.605,.045),Vector3(.326,.048,.036),TEAL)
 
 
 func echo():
@@ -166,6 +191,9 @@ func echo():
 
 func refresh(f: Dictionary,s: Dictionary,pivot: Node3D):
 	if is_instance_valid(name_tag): name_tag.hide()
+	if is_instance_valid(listener):
+		var glance=smoothstep(.48,1.49,-float(s.get("chair_yaw",0.)))
+		listener.turn=glance*smoothstep(.12,1.18,absf(pivot.rotation.y)) if is_instance_valid(pivot) else glance
 	if not is_instance_valid(leaf): fit_leaf(pivot)
 	var next=1 if s.get("crate_loaded",false) or s.get("delivered",false) else 0
 	if locked!=next:

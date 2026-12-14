@@ -2,6 +2,9 @@ extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const BINDINGS={"community_crate":"five_medical_trolley","hospital_trolley":"five_medical_trolley","hospital_lane":"five_medical_lane","hospital_table":"five_medical_table","hospital_wheelchair":"five_medical_wheelchair","hospital_isolation":"five_medical_isolation","hospital_phone":"five_medical_phone","nurse":"five_medical_nurse"}
 const DOOR="service_Hospital_Door_swing"
+# The source hospital prop was a metre wide at stock scale; its wheels
+# and grips went through the half-open ward door despite the .72 m chassis.
+const CHAIR_SCALE=Vector3(.708,.835,.84)
 const CART_PICKUP_TITLE="门诊入口的物资车"
 var CART_START:
 	get: return Space.point(c,"B01",Vector3(-80.65,.04,-49))
@@ -47,9 +50,10 @@ func setup(world):
 	cart=body("MedicalSupplyTrolley",Vector3(.7,.85,.7)); cart.add_child(w.visitors.asset("district/CopyPaperBox",.65)); cart.get_child(1).position.y=.7
 	cart.set_meta("campaign_target","five_medical_trolley")
 	cart.add_child(w.Assets.instantiate("trolley"))
-	chair=body("PatientWheelchair",Vector3(.72,1.2,1.15)); chair.add_child(w.Assets.instantiate("wheelchair"))
+	chair=body("PatientWheelchair",Vector3(.72,1.2,1.15)); var frame=w.Assets.instantiate("wheelchair")
+	chair.add_child(frame); frame.scale*=CHAIR_SCALE
 	chair.set_meta("campaign_target","five_medical_wheelchair")
-	patient=load("res://scripts/staff_avatar.gd").new(); chair.add_child(patient); patient.build(false,3,"cast/psx/Character_Male_34"); patient.locomotion="seated"; patient.position.y=.25
+	patient=load("res://scripts/staff_avatar.gd").new(); chair.add_child(patient); patient.build(false,3,"cast/psx/Character_Male_34"); patient.locomotion="seated"; patient.position=Vector3(0,.134,.048)
 	bed=body("CrossingEmergencyBed",Vector3(1.25,1.05,3.0)); bed.add_child(preload("res://assets/five-day/bed.scn").instantiate()); bed.rotation.y=PI/2
 	kit=w.visitors.asset("medical/Med_2",.28); props.add_child(kit); kit.position=Space.point(c,"B01",Vector3(-85.91,1.161,-40.50))
 	dressing=w.visitors.asset("medical/Med_14",.15); props.add_child(dressing); dressing.position=Space.point(c,"B01",Vector3(-86.33,1.124,-39.92))
@@ -90,18 +94,30 @@ func grip_target(player) -> String:
 	if (-player.camera.global_basis.z).dot(direction)<.65 or not c.Reach.accessible(player,target): return ""
 	return key
 
+# The holder is the last operator accepted by the host, not every
+# bystander looking at a handle or holding E near the same trolley.
+func pushed_by(id: int):
+	var f=c.public.five_day
+	if f.event!="D3-02": return null
+	var s=f.world.get("clinic",{})
+	if f.holds.has("trolley") and int(s.get("cart_owner",0))==id: return cart
+	if f.holds.has("wheelchair") and int(s.get("chair_owner",0))==id: return chair
+	return null
+
 func follow_grip(player,input: Vector2,delta: float) -> Vector2:
 	if absf(input.x)>.1 or input.y>.05 or grip_target(player).is_empty(): return Vector2.INF
 	var freight=w.local_hold=="trolley"
 	var s=c.public.five_day.world.clinic
 	if int(s.cart_owner if freight else s.chair_owner)!=int(player.peer_id): return Vector2.INF
 	var node=cart if freight else chair
-	var arm_length=1.12 if freight else 1.34
+	# Keep the feet outside the chassis, close enough for two real
+	# hands. Allow for the lag of the follow spring and the moving load.
+	var arm_length=.74 if freight else .931
 	var offset=Vector3(0,0,-arm_length).rotated(Vector3.UP,node.rotation.y)
 	var correction=node.global_position+offset-player.global_position
 	var to=node.global_position-player.camera.global_position
 	player.yaw=lerp_angle(player.yaw,atan2(-to.x,-to.z),1.-exp(-delta*10.5))
-	player.pitch=lerpf(player.pitch,-.435 if freight else -.37,1.-exp(-delta*6.))
+	player.pitch=lerpf(player.pitch,-.54 if freight else -.445,1.-exp(-delta*6.))
 	return Vector2(correction.x,correction.z).limit_length(.345)*8.
 
 func initialize(event: String):
@@ -331,7 +347,7 @@ func visuals():
 		body.rotation.y=yaw
 		var target=c.targets[pair[2]]
 		var rear=Vector3.FORWARD.rotated(Vector3.UP,yaw)
-		target.position=body.position+Vector3.UP+rear*(.32 if body==cart else .62)
+		target.position=body.position+Vector3.UP+rear*(.32 if body==cart else .525)
 		target.set_meta("approach",body.position+rear*(1.31 if body==cart else 1.6))
 	c.targets.five_medical_trolley.set_meta("title","物资车的黄把手" if s.collected else CART_PICKUP_TITLE)
 	demo.visuals()
