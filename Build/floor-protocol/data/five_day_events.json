@@ -1798,7 +1798,7 @@
         {
           "id": "alarm",
           "station": "fixed_alarm",
-          "title": "测试固定警报的声域与能耗",
+          "title": "试响楼下警报",
           "needs": [
             "power"
           ],

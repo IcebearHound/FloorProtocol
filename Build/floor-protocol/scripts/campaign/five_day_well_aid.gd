@@ -30,7 +30,7 @@ func request(id: int,action: String):
 	if f.event not in ["D4-02","D5-03","D5-04"] or state().is_empty() or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
 	var prep=f.world.get("preparation",{})
 	if f.event=="D4-02":
-		if action!="preview" or not c.Reach.accessible(p,c.targets.five_fixed_alarm): return
+		if action!="preview" or not f.done.has("alarm") or not c.Reach.accessible(p,c.targets.five_fixed_alarm): return
 		action="off" if state().alarm_on else "on"; state()["preview_seconds"]=0.0
 	if action=="battery":
 		if not c.Reach.accessible(p,c.targets.five_fixed_alarm) or prep.is_empty(): return
@@ -45,7 +45,6 @@ func request(id: int,action: String):
 		if not f.items.get("fixed_alarm",false) or float(prep.get("alarm_energy",0))<=0: c.send_message(id,"固定警报无可用电量。到屋内警报器旁用一节备用电池更换。"); return
 		prep.alarm_on=false
 	state().alarm_on=action=="on"; w.commit()
-	if f.event=="D4-02": c.send_message(id,"外墙响了三秒。和屋里用的是同一块电池。"); return
 	if f.event=="D5-04": c.send_message(id,"外放响了。" if state().alarm_on else "外放停了。")
 func panel(key: String) -> bool:
 	if key!="five_fixed_alarm": return false

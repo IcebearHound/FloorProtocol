@@ -34,7 +34,20 @@ func setup(world):
 	alarm_sound=AudioStreamPlayer3D.new(); w.root.add_child(alarm_sound); alarm_sound.position=ALARM; alarm_sound.stream=load("res://assets/audio/bell.wav"); alarm_sound.max_distance=ALARM_RADIUS; alarm_sound.unit_size=7; alarm_sound.volume_db=-13; alarm_sound.bus="SFX"
 	beacon=preload("res://scripts/campaign/field_hardware.gd").new()
 	w.root.add_child(beacon); beacon.position=ALARM; beacon.rotation.y=PI/2
-	beacon.plate(beacon,Vector3(0,-.2,0),Vector3(.28,.19,.19),beacon.TEAL)
+	# Keep the battery and mounting post in the room before the lamp
+	# is raised. Both poses use the same floor contact and stem.
+	var post=Node3D.new()
+	post.name="EmptyStand"
+	beacon.add_child(post)
+	post.position.y=-.105
+	for part in ["StandStem","StandFoot"]: post.add_child(alarm_model.get_node(part).duplicate())
+	beacon.plate(beacon,Vector3(0,-.2,0),Vector3(.28,.19,.19),beacon.CAST)
+	beacon.plate(beacon,Vector3(0,-.102,0),Vector3(.29,.018,.2),beacon.TRIM)
+	beacon.plate(beacon,Vector3(0,-.292,0),Vector3(.29,.018,.2),beacon.INK)
+	beacon.plate(beacon,Vector3(0,-.17,.096),Vector3(.132,.051,.003),beacon.TEAL)
+	for side in [-1,1]:
+		for n in 4: beacon.plate(beacon,Vector3(.098*side,-.156-n*.012,.098),Vector3(.045,.006,.006),beacon.INK)
+		beacon.plate(beacon,Vector3(.132*side,-.124,.097),Vector3(.01,.01,.005),beacon.GOLD)
 	beacon.print_on(beacon,Vector3(0,-.17,.098),"外  放",.035)
 	beacon.plate(beacon,Vector3(0,-.235,.097),Vector3(.22,.036,.01),beacon.INK)
 	for i in 5:
@@ -190,11 +203,15 @@ func visuals():
 	elif is_instance_valid(sack):
 		sack.queue_free()
 		sack=null
-	var installed=bool(s.get("alarm_tested",false))
+	# The three-second test runs on the mounted unit. Waiting for its
+	# receipt here made the live test both dark and silent.
+	var testing=f.event=="D4-02" and s.get("alarm_on",false)
+	var installed=testing or bool(s.get("alarm_tested",false))
 	var powered=installed and bool(s.get("alarm_on",false)) and float(s.get("alarm_energy",0))>0
 	if is_instance_valid(alarm_model): alarm_model.present(installed,powered,float(c.public.total_time))
 	beacon.visible=s.get("stock_received",false)
 	if beacon.visible:
+		beacon.get_node("EmptyStand").visible=not installed
 		var remote=f.world.get("well_aid",{}).get("alarm_on",false)
 		var lamp=beacon.get_child(-1)
 		lamp.light_color=Color("ff572b") if remote else Color("ffd698")
@@ -210,6 +227,6 @@ func dialogue(task: String) -> String:
 		"route": return "社区值班员：早上的三名来人已经离开。饭店、便利店和驿站这条有限路线可通行，办好就回家。主折叠门保持关闭，巡查已开放南侧人行门，夜间收回。现货当天自取，外地订单明早才到。"
 		"food","water": return str(c.model.data.five_day.counter_sale.text)
 		"order": return "驿站取件码　"+str(c.model.data.five_day.local_order.number)
-		"pickup": return "驿站员：设备都在这儿，单子对一下。封窗的木条也装好了。检修工具箱在车库西侧，沿导索能送到井口。"
+		"pickup": return "驿站员：设备都在这儿，单子对一下。折叠木帘也装好了。检修工具箱在车库西侧，沿导索能送到井口。"
 		"alarm": return "固定警报独立电池测试完成。停电后仍能发声，松开测试键后恢复待机。"
 	return ""

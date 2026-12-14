@@ -732,7 +732,7 @@ func refresh_objective_hud(delta: float=0.0):
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
-	if home_story and public.five_day.event=="D4-02" and handbook.tracked_place.begins_with("camera_"):
+	if home_story and public.five_day.event=="D4-02" and not public.five_day.done.has("cameras"):
 		var coverage=five_day.preparation.surveillance.marked_progress()
 		if not coverage.is_empty(): work=coverage
 	instrument.context(self,home_story,retreat,work)

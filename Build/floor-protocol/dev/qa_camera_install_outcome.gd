@@ -95,6 +95,13 @@ func run():
 		var target=Node3D.new(); root.add_child(target); target.position=s.SITES[key][0]; c.targets["camera_"+key]=target
 	var console=Node3D.new(); root.add_child(console); c.targets.five_camera_console=console
 	reset_fixture()
+	var feet={"yard":Vector3(1,0,0),"garage":Vector3(7,0,0),"room":Vector3(0,3.2,0)}
+	check(s.nearest(Vector3.ZERO,feet,"")=="yard","the yard mount is first beside the shutter")
+	feet.erase("yard")
+	check(s.nearest(Vector3.ZERO,feet,"yard")=="garage","a finished outdoor seat gives way to the ground-floor socket")
+	check(s.nearest(Vector3(0,3.2,0),feet,"garage")=="room","reaching the landing prioritizes a vacant bedroom mount")
+	feet.erase("room"); feet.erase("garage")
+	check(s.nearest(Vector3.ZERO,feet,"garage").is_empty(),"no phantom camera goal once the last seat is full")
 	check(w.interaction.automatic("D4-02",Rules.find_task(c.model.data,"cameras")),"camera coverage is a production automatic outcome")
 	check(w.interaction.primary("five_camera_console").is_empty(),"console has no registration primary")
 	check(not "[ E ]" in s.hint("five_camera_console"),"console hint removes installation registration")

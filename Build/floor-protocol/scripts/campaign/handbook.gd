@@ -35,6 +35,9 @@ func open(selected: String="home",sound: bool=true):
 
 func destination() -> String:
 	var key=unscoped_destination()
+	if key=="five_camera_console" and c.public.get("five_day",{}).get("event")=="D4-02":
+		var mount=c.five_day.preparation.surveillance.socket()
+		if not mount.is_empty(): return mount
 	if not c.Layout.active(c): return key
 	if key=="pipe" and c.public.get("five_day",{}).get("event","")=="D5-05": return key # shared refuge in A02
 	var house=c.Layout.assignment(c,c.game.multiplayer.get_unique_id()).house

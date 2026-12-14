@@ -16,6 +16,7 @@ static func build(parent: Node3D,mount: Vector3,subject: Vector3,normal: Vector3
 	var root=Node3D.new(); root.name="InstalledCCTV"; parent.add_child(root); root.position=mount
 	var model=Library.new().instantiate("home/cctv"); root.add_child(model)
 	root.set_meta("asset_source","home/cctv")
+	preload("res://scripts/campaign/patrol_lens.gd").fit(model)
 	aim(root,subject,normal)
 	if parent.has_meta("device_fittings_revision"):
 		# The permanent socket already supplies these exact vendor parts.

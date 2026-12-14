@@ -15,13 +15,15 @@ var w:
 	set(value): _world=weakref(value)
 var c
 var mounts={}
+var rings={}
 var sessions={}
 var watch_key=""
 var watch_at=-1.0
 var active_sites=null
+var suggested=""
 
 func setup(world):
-	w=world; c=w.c; mounts={}; sessions={}; watch_key=""; watch_at=-1.0
+	w=world; c=w.c; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
 	for key in SITES:
 		var row=SITES[key]; var at=row[0]; var normal=Vector3.DOWN
 		var ray: PhysicsRayQueryParameters3D
@@ -36,14 +38,18 @@ func setup(world):
 		mounts[key]=at
 		w.anchor("camera_"+key,row[3]+" · 摄像头安装位",at,row[2]); c.targets["camera_"+key].set_meta("surface_normal",normal)
 		var base=preload("res://scripts/campaign/camera_mount.gd").build_base(w.root,at,c.ORIGIN+row[1],normal); base.name="FiveCameraBase_"+key
+		rings[key]=preload("res://scripts/campaign/patrol_lens.gd").empty_socket(base)
 		c.home_lighting.prepare_camera(base,key)
+		# Room preparation removes emission from housings. Keep the
+		# removable work ring legible even during a mains outage.
+		rings[key].set_surface_override_material(1,rings[key].mesh.surface_get_material(1))
 	# Stand on the original hallway floor outside the stairwell parapet.
 	w.anchor("five_camera_console","室内监控 · 核对已入住卧室",Space.point(c,"A02",Vector3(-10.8,5,-24.2)),Space.point(c,"A02",Vector3(-10.8,3.85,-25.35)))
 
 	active_sites=null
 	sync_sites()
 
-func restore(): active_sites=null; mounts={}; sessions={}; watch_key=""; watch_at=-1.0
+func restore(): active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
 
 func required() -> Array:
 	var keys=[]
@@ -65,7 +71,8 @@ func install(id: int,key: String) -> bool:
 	if not c.model.spend("camera"): c.send_message(id,"摄像头库存不足，回驿站补领本次队伍所需设备。"); return true
 	c.model.data.cameras[key]={"battery":120.0,"online":true,"installed_at":c.model.data.total_time,"yaw":0.0}
 	c.model.data.flags.terminal_unlocked=true
-	c.send_message(id,"已接通"+str(SITES[key][3])+"。按 R 查看实际画面，核对门前与盲区。"); w.commit(); return true
+	w.commit()
+	return true
 
 func viewed(id: int,action: String,key: String):
 	if c.model.data.five_day.event=="D5-04": w.refuge.viewed(id,action,key); return
@@ -107,6 +114,7 @@ func sync_sites():
 	for site in mounts:
 		var target=c.targets.get("camera_"+site)
 		if target is Area3D: target.collision_layer=4 if site in active else 0
+		if rings.has(site): rings[site].visible=site in active and not c.public.cameras.has(site)
 	var console=c.targets.get("five_camera_console")
 	if console is Area3D: console.collision_layer=0 if active.is_empty() else 4
 
@@ -237,17 +245,50 @@ func hint(key: String) -> String:
 	c.camera_install.c=c
 	return c.camera_install.offer()
 
-func marked_goal() -> String:
-	var key=c.handbook.tracked_place
-	if not key.begins_with("camera_") or not installing(): return ""
+# The console is a switchboard, not a registration step. Once camera
+# work is selected, guide the player directly to a vacant physical socket.
+static func nearest(at: Vector3,approaches: Dictionary,last: String) -> String:
+	var best=""
+	var cost=INF
+	for key in approaches:
+		var destination: Vector3=approaches[key]
+		var score=at.distance_to(destination)+absf(at.y-destination.y)*4.
+		if key==last: score-=2.
+		if score<cost: best=key; cost=score
+	return best
+
+func socket() -> String:
+	if not installing() or not is_instance_valid(c.game.local_player): return ""
+	var points={}
+	for site in required():
+		var key="camera_"+site
+		var target=c.targets.get(key)
+		if c.public.cameras.has(site) or not is_instance_valid(target): continue
+		points[key]=target.get_parent().to_global(target.get_meta("approach"))
+	suggested=nearest(c.game.local_player.global_position,points,suggested)
+	return suggested
+
+func guided_key() -> String:
+	if not installing() or c.handbook.map_route_mode=="pin": return ""
+	var key=c.handbook.destination()
+	if not key.begins_with("camera_"): return ""
 	var site=key.trim_prefix("camera_")
-	if site not in required() or c.public.cameras.has(site): return ""
-	if is_instance_valid(c.game.local_player) and c.game.local_player.global_position.distance_to(c.targets[key].global_position)<3.6:
-		return "抬头找摄像头安装座"
-	return "安装镜头 · "+str(SITES[site][3])
+	return key if site in required() and not c.public.cameras.has(site) else ""
+
+func marked_goal() -> String:
+	var key=guided_key()
+	if key.is_empty(): return ""
+	var site=key.trim_prefix("camera_")
+	var player=c.game.local_player
+	var target=c.targets[key]
+	var delta=target.get_parent().to_global(target.get_meta("approach"))-player.global_position
+	if absf(delta.y)<1. and Vector2(delta.x,delta.z).length()<1.85:
+		if c.presentation_aim()==key: return "安装镜头 · "+str(SITES[site][3])
+		return "抬头找墙上的黄圈" if site=="yard" else "抬头找天花板上的黄圈"
+	return "装镜头 · "+str(SITES[site][3])
 
 func marked_progress() -> Dictionary:
-	if marked_goal().is_empty(): return {}
+	if guided_key().is_empty(): return {}
 	var sites=required()
 	var count=sites.filter(func(key):return c.public.cameras.has(key)).size()
 	return {"text":"已装镜头 %d / %d"%[count,sites.size()],"fraction":float(count)/sites.size(),"bars":[[count,sites.size()]]}

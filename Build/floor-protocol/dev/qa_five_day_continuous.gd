@@ -1074,6 +1074,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			var medical_captured=false
 			var clinic_captured=false
 			var screen_captured=false
+			var tested_beacon=false
 			var fitting=event=="D3-05" and task_id.ends_with("_fit")
 			var fitting_stage=int(c.public.five_day.world.reinforcement.doors[task_id.get_slice("_",0)].get("work",{}).get("stage",0)) if fitting else 0
 			var fitting_captured=false
@@ -1092,6 +1093,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						if c.public.five_day.event!=event or c.public.five_day.done.has("slit") or c.failure: break
 						await step()
 					return check(c.public.five_day.event=="D4-02" and c.public.five_day.world.group_visit.slit and c.five_day.group_visit.all_phase("left"),"actual departure completes after key release and movement without reopening slit")
+				if event=="D4-02" and task_id=="alarm" and not tested_beacon:
+					var kit=c.five_day.preparation
+					if kit.alarm_model.powered and kit.alarm_model.flash_level>.55 and float(c.public.five_day.holds.get("alarm",{}).get("progress",0))>.35:
+						if not check(kit.alarm_sound.playing and kit.alarm_model.is_visible_in_tree() and not c.public.five_day.world.preparation.alarm_tested,"real test lights and plays before receipt"): return false
+						tested_beacon=true
+						await capture_endpoint("alarm-live")
 				if event=="D4-02" and task_id.begins_with("board_") and not screen_captured:
 					var work=c.public.five_day.holds.get(task_id,{})
 					var fraction=float(work.get("progress",0))/float(task.seconds)
@@ -1171,6 +1178,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						await aim(c.targets.five_patient)
 						if not check(c.aim()=="five_patient","normal ray selects same patient to resume paused dressing"): return false
 						key(KEY_E,true,true); await step()
+			if event=="D4-02" and task_id=="alarm" and not check(tested_beacon,"alarm gave physical feedback during the hold"): return false
 			if event=="D5-07" and task_id=="dress" and not check(medical_captured,"actual dressing captures an unfinished treatment frame"): return false
 	elif event=="D3-03" and task_id=="share":
 		await step(8*60)
@@ -2119,18 +2127,32 @@ func fourth_day_procurement_route():
 	# The repair walk consumes real time and hydration. Eat existing food
 	# before camera work rather than waiting until after a depletion failure.
 	if not await preparation_meal(): return
-	for camera in c.five_day.preparation.surveillance.required():
-		if c.public.cameras.has(camera): continue
-		if not await take_out_owned("camera"): return
+	var needed=c.five_day.preparation.surveillance.required()
+	for i in needed.size():
+		var missing=needed.filter(func(site): return not c.public.cameras.has(site))
+		if missing.is_empty(): break
+		var socket=c.handbook.destination()
+		var camera=socket.trim_prefix("camera_")
+		if not check(socket.begins_with("camera_") and camera in missing,"objective leads directly to an empty mount: "+socket): return
+		if not await acknowledge_items(): return
 		var target=c.targets["camera_"+camera]
 		var at=target.get_parent().to_global(target.get_meta("approach",target.position))
 		if not await walk_target("indoor camera mount "+camera,"camera_"+camera,at): return
 		await aim(target)
 		if not check(c.aim()=="camera_"+camera,"normal ray selects camera mount: "+camera): return
+		var ring=c.five_day.preparation.surveillance.rings[camera]
+		if not check(ring.is_visible_in_tree(),"vacant mount has a visible amber seat: "+camera): return
+		if p.inventory.equipped!="camera":
+			key(KEY_E); key(KEY_E,false); await step(40)
+			if not check(p.inventory.equipped=="camera" and c.camera_install.key.is_empty() and not c.panel.visible,"E takes the camera directly to hand without opening the bag"): return
+		var unit=p.arm_motion.item_models.get("camera")
+		if not check(is_instance_valid(unit) and unit.is_visible_in_tree() and unit.get_meta("asset_key","")=="home/cctv" and unit.find_child("WeatherSeal",true,false)!=null,"hand holds the actual camera head: "+camera): return
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.camera_install.key=="camera_"+camera and is_instance_valid(c.camera_install.preview),"actual indoor camera angle preview opens: "+camera): return
 		key(KEY_ENTER); key(KEY_ENTER,false); await step(3)
 		if not check(c.public.cameras.has(camera),"actual confirmation installs physical indoor camera: "+camera): return
+		await process_frame; await process_frame
+		if not check(not ring.visible and c.handbook.destination()!=socket,"installed socket releases the route and removes only its guide: "+camera): return
 	for i in 60:
 		if c.public.five_day.done.has("cameras"): break
 		await step()

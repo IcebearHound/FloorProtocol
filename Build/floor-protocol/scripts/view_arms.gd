@@ -184,6 +184,10 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var pitch=.12 if key=="water" else .25
 			var turn=-.9 if key in ["repair_pliers","tester","wedge"] else .18
 			model.transform=Transform3D(Basis.from_euler(Vector3(pitch,turn,-.05)),Vector3(.245,-.213,-.51)+shift+lower)
+		if key=="camera" and model.visible:
+			model.transform=Transform3D(Basis.from_euler(Vector3(.20,-1.10,-.085)),Vector3(.264,-.16,-.60)+shift+lower)
+		if key=="fixed_alarm" and model.visible:
+			model.transform=Transform3D(Basis.from_euler(Vector3(.28,-.86,-.07)),Vector3(.279,-.15,-.665)+shift+lower)
 		if key=="revival" and model.visible:
 			preload("res://scripts/campaign/echo_charm.gd").update(model,player.revive_progress)
 			var beat=sin(PI*fmod(player.revive_progress*3.,1.))

@@ -520,6 +520,7 @@ func _interaction_hint(key: String) -> String:
 			if int(physical.owned(c.public,p.peer_id).get(part,0))<=0: return "需要"+c.campaign_inventory.receipt_title(part)
 			if p.inventory.equipped!=part: return "[ E ] 拿出"+c.campaign_inventory.receipt_title(part)
 			if path=="D3-02/trolley": return "[ E ] 把医疗箱放上车"
+			if path=="D4-02/power": return "[ E ] 接上电源"
 		if physical.GRANTS.has(path) or physical.REQUIRED.has(path): return ("[ 按住 E ] " if physical_task.mode=="hold" else "[ E ] ")+Rules.action_words(c.public,physical_task)
 	if conversation(key):
 		return "[ Q ] 猫眼 / 隔门询问" if key=="visitor" else "[ E ] 交谈"
@@ -561,7 +562,8 @@ func _interaction_hint(key: String) -> String:
 		var outer=c.public.five_day.world.well_aid.alarm_on
 		return "[ E ] "+("关闭外放" if outer else "打开外放")+"    [ F ] 电池  %d%%"%ceili(c.public.five_day.world.preparation.alarm_energy)
 	if key in refuge.targets.values(): return refuge.hint(refuge.targets.find_key(key))
-	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-02": lines.append("[ F ] 试放服务侧外放 · 3秒后自动停止，与室内共用电池")
+	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"):
+		lines.append("[ F ] 停止外放" if c.public.five_day.world.get("well_aid",{}).get("alarm_on",false) else "[ F ] 试响外墙喇叭 3 秒")
 	if key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false): lines.append("[ F ] 补充监控备用电量 · 电池 ×1")
 	if lines.is_empty(): return "[ E ] 打开手机 · 回拨与资料" if key=="phone" else ""
 	return "\n".join(lines)
@@ -606,7 +608,7 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_F and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
 		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-04": c.request("five_lure","battery",""); return true
 		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D5-03": c.request("five_well_aid","battery",""); return true
-		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02": c.request("five_well_aid","preview",""); return true
+		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"): c.request("five_well_aid","preview",""); return true
 		if code==KEY_F and c.aim()=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false): c.request("five_backup","recharge","pantry"); return true
 		if c.aim()=="five_camera_console" and preparation.surveillance.available(c.aim()):
 			if code==KEY_F and preparation.surveillance.installing() and preparation.surveillance.required().any(func(site):return not c.public.cameras.has(site)):
@@ -963,7 +965,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 	if actor>0: preload("res://scripts/campaign/physical_items.gd").effect(self,event,task,actor)
 	var line=dialogue(event,task)
 	var feedback=preload("res://scripts/campaign/five_day_story_feedback.gd")
-	if event in ["D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":
+	if event in ["D5-02","D5-03","D5-04","D5-06","D5-07","E-01"] or event+"/"+task in ["D4-02/cache","D4-04/cache","D4-02/windows","D4-02/cameras","D4-02/power","D4-02/alarm"] or (event=="D4-02" and task.begins_with("board_")) or event=="D3-05" and task!="weakness" and task!="release":
 		# The fitting and latch already have a physical cue and a HUD receipt.
 		c.model.data.five_day["last_line"]=""
 		c.model.data.five_day["last_line_kind"]="activity"

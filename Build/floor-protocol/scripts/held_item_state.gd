@@ -16,6 +16,9 @@ func desired(p) -> String:
 		var gate=preload("res://scripts/campaign/double_entry.gd").STATION
 		if p.game.within_reach(p.position,gate) and p.aim_target()==gate: return "none"
 	var chapter=p.game.campaign
+	if p.inventory.equipped=="fixed_alarm" and is_instance_valid(chapter) and chapter.active:
+		var f=chapter.public.get("five_day",{})
+		if f.get("event")=="D4-02" and f.get("holds",{}).get("alarm",{}).get("actor",0)==p.peer_id and f.world.preparation.get("alarm_on",false): return "none"
 	if p.local and is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D4-02" and not chapter.five_day.preparation.boarding.local_work(p).is_empty(): return "none"
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("stage","")=="intake" and chapter.safe07.hands_busy(p.peer_id): return "none"
 	if is_instance_valid(chapter) and chapter.active and p.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,p.peer_id): return "window_boards"

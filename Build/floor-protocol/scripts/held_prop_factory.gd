@@ -7,9 +7,9 @@ const FLASHLIGHT_LENS=Vector3(0,0,-0.099999994)
 const FLASHLIGHT_GRIP=Vector3(0,-0.017794117,0.0125)
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
-const ON_PALM=Meals.MENU+["revival","defibrillator","parts","repair_pliers","tester","wedge"]
+const ON_PALM=Meals.MENU+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm"]
 const SLEEVED=ON_PALM+["flashlight","repair_stock","dirty_sheet","cloth","portable_power","water"]
-const MODELS={"flashlight":"exploration/Flashlight","fuse":"scifi/Prop_HealthPack_Tube","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","water":"survival/WaterBottle","camera":"exploration/Photo_Camera","radio":"devices/radio",
+const MODELS={"flashlight":"exploration/Flashlight","fuse":"scifi/Prop_HealthPack_Tube","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","water":"survival/WaterBottle","radio":"devices/radio",
 	"aid":"scifi/Prop_HealthPack","bandage":"survival/Bandage","medicine":"scifi/Prop_HealthPack_Tube",
 	"battery":"survival/Battery","parcel":"district/FileBox","water_cargo":"office/water_cooler_bottle"}
 static func create(key: String,library) -> Node3D:
@@ -20,6 +20,9 @@ static func create(key: String,library) -> Node3D:
 	if key=="dirty_sheet": return preload("res://scripts/laundry_coat.gd").create()
 	if key=="powerbank": return preload("res://scripts/powerbank_model.gd").create()
 	var holder=Node3D.new(); holder.name="Held_"+key
+	if key=="camera":
+		preload("res://scripts/campaign/patrol_lens.gd").carry(holder,library)
+		return holder
 	if key=="repair_pliers":
 		var model=preload("res://scripts/campaign/five_day_assets.gd").instantiate("pliers"); holder.add_child(model)
 		var bounds=library.bounds(model); model.position=-bounds.get_center()
@@ -45,6 +48,11 @@ static func create(key: String,library) -> Node3D:
 	if key=="care_water": holder.free(); return create("water",library)
 	if physical.ASSETS.has(key):
 		var model=preload("res://scripts/campaign/five_day_assets.gd").instantiate(physical.ASSETS[key]); holder.add_child(model)
+		if key=="fixed_alarm":
+			# The wall plate stays with the battery stand, not on the palm.
+			model.get_node("WallMount").free()
+			model.position=-library.bounds(model).get_center()
+			return holder
 		if key in ["hatch_bar","hatch_brace"]:
 			var spare=key=="hatch_brace"
 			var box=library.bounds(model)

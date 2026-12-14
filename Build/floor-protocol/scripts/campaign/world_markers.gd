@@ -54,7 +54,10 @@ func _process(_delta):
 		if not manual and detour.is_empty() and is_instance_valid(chapter.targets.get(key)):
 			var target=chapter.targets[key]
 			station=target.global_position
-			var title=chapter.handbook.marker_title(key)
+			# The dial already measures walking distance to the socket.
+			# A second distance to the ceiling is not a second route.
+			var socket=key.begins_with("camera_") and chapter.public.get("five_day",{}).get("event")=="D4-02"
+			var title="" if socket else chapter.handbook.marker_title(key)
 			var bay=key=="five_fuel_window" and chapter.Reach.accessible(chapter.game.local_player,target)
 			if bay:
 				station=chapter.five_day.fuel.inspection_point(); title="三号位"
@@ -179,7 +182,7 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	if edge.x<330: edge.y=minf(edge.y,size.y-218)
 	if edge.x>size.x-470: edge.y=minf(edge.y,size.y-164)
 	var offscreen=behind or not point.is_equal_approx(edge)
-	var suffix=" · %s m"%roundi(chapter.game.local_player.global_position.distance_to(at))
+	var suffix="" if text.is_empty() else " · %s m"%roundi(chapter.game.local_player.global_position.distance_to(at))
 	var label=label_layout(edge,text,suffix,font)
 	# Different objectives can share a screen edge. Keep the true destination
 	# closest to its projection; shift subsequent breadcrumbs by whole lines.
@@ -204,5 +207,6 @@ func _draw():
 			draw_polyline(path,Color("86ded2") if chapter.instrument.pin else Color("ffc185"),2.3,true)
 	var font=chapter.game.hud.theme.default_font
 	for label in marker_labels:
+		if label.text.is_empty(): continue
 		draw_string_outline(font,label.origin,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,14,4,Color("101715"))
 		draw_string(font,label.origin,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,14,label.color)

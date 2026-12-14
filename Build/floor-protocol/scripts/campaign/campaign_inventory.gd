@@ -389,7 +389,8 @@ static func use_item(model,key: String) -> String:
 	if key not in Catalog.DEFINITIONS: return "这个物品需要在对应地点使用。"
 	if key in ["radio","parcel","water_cargo"]: return "对准放置点使用 E，搬运物品使用 E 放下。"
 	if model.data.stage not in ["home"]: return "当前阶段请按现场流程交接物资。"
-	if key in ["parts","camera"]: return "对准配电箱、工作台或摄像头安装座，使用对应按键。"
+	if key=="camera": return "对准底座按 E 取景，回车安装。"
+	if key=="parts": return "对准配电箱或工作台使用。"
 	if key=="battery":
 		if model.data.power>=POWER_LIMIT: return "备用电源已满。"
 		if not model.spend(key): return "背包没有电池。"
