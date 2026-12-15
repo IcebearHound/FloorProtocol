@@ -106,12 +106,19 @@ func drill():
 func grips():
 	game.director.automatic=false; game.monsters.automatic=false
 	await floor_test.wait(2.7)
-	for item in preload("res://scripts/storage.gd").ITEMS:
+	for item in ["flashlight"]+preload("res://scripts/storage.gd").ITEMS:
 		p.inventory.counts[item]=1
 		game.request_action("inventory_equip",item)
 		await floor_test.wait(.81)
-		var shown=p.held_detector if item=="detector" else p.arm_motion.item_models.get(item)
-		if not check(is_instance_valid(shown) and shown.visible and p.held_arms.visible and p.arm_motion.grip_error<.01 and p.equipment.current_item==item,"original hand and matching supply: "+item): return
+		var shown=p.held_light if item=="flashlight" else p.held_detector if item=="detector" else p.arm_motion.item_models.get(item)
+		if not check(is_instance_valid(shown) and shown.visible and p.held_arms.visible and p.arm_motion.grip_error<.003 and p.equipment.current_item==item,"original hand and matching supply: "+item): return
+		# Measure the actual first-person proxy, not the hidden full-body rig.
+		var chain=p.equipment.chains.right
+		var solver=p.arm_motion.sleeve_solver
+		var wrist=solver.world_pose(chain.hand)
+		var forearm=wrist.origin-solver.world_pose(chain.forearm).origin
+		var knuckles=wrist.basis.orthonormalized()*p.equipment.palms.right.frame.y
+		check(forearm.angle_to(knuckles)<deg_to_rad(30.),"first-person wrist follows the forearm: "+item)
 		if item=="detector": check(shown.basis.y.dot((-shown.position).normalized())>.6,"reader faces the player")
 		await floor_test.shot("palm-"+item)
 	game.request_action("inventory_equip","none")

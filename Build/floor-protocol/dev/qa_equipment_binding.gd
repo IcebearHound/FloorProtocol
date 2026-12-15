@@ -2,6 +2,7 @@ extends SceneTree
 ## Check real rigs during skeleton_updated, before Godot restores working poses.
 class InventoryStub:
 	extends RefCounted
+	var equipped="none"
 	func busy(_player): return false
 	func progress(_player): return 0.0
 class CampaignStub extends RefCounted:
@@ -18,6 +19,8 @@ class PlayerStub:
 	var local=false
 	var crouching=false
 	var peer_id=1
+	func hold(key: String):
+		inventory.equipped=key; held_item.current=key
 var checks=[]
 var failures=[]
 var samples=[]
@@ -25,8 +28,13 @@ var observed={}
 var serial=0
 var output="res://qa/equipment-binding"
 var camera: Camera3D
-const SKINS=["cast/psx/Character_23_Female_Doctor","cast/psx/Character_24_Female_Doctor","cast/psx/Character_17_Female_Police","characters/employee"]
-const ITEMS=["water","flashlight","detector","badge","aid","battery","lure","tool","terminal","powerbank","phone","camera","radio","repair_pliers","blueprint","paper_map","plate_rubbing","laundry_ticket","medical_card","medical_record"]
+# Include both single-chain mitts and independent fingers, including
+# an imported hand whose first hinge is beyond the fingertips.
+const SKINS=["cast/psx/Character_23_Female_Doctor","cast/psx/Character_24_Female_Doctor","cast/psx/Character_17_Female_Police","characters/employee",
+	"cast/psx/Character_20_Female_Police","cast/psx/Character_41_Female","cast/psx/Character_Male_34",
+	"cast/psx/Character_19_Police","cast/psx/Character_43_Female","cast/psx/Character_Male_40"]
+const ITEMS=["water","flashlight","detector","badge","aid","battery","lure","tool","terminal","powerbank","phone","camera","radio","repair_pliers","blueprint","paper_map","plate_rubbing","laundry_ticket","medical_card","medical_record",
+	"fuse","parts","bread","cloth","portable_power"]
 func _initialize(): call_deferred("run")
 func check(ok: bool,label: String):
 	checks.append({"name":label,"passed":ok})
@@ -57,6 +65,14 @@ func observe(equipment):
 			var closest=Vector3(clampf(local.x,bounds.position.x,bounds.end.x),clampf(local.y,bounds.position.y,bounds.end.y),clampf(local.z,bounds.position.z,bounds.end.z))
 			distance=minf(distance,local.distance_to(closest))
 	observed={"key":key,"sheet":sheet,"pad":pad,"distance":distance,"wrist":hand.origin,"item":item.global_position,"basis":item.global_basis,"error":equipment.hand_error}
+	if preload("res://scripts/equipment_grip.gd").supports(key):
+		var elbow=equipment.world_pose(equipment.chains.right.forearm).origin
+		var knuckles=hand.basis.orthonormalized()*equipment.palms.right.frame.y
+		observed.bend=rad_to_deg((hand.origin-elbow).angle_to(knuckles))
+	if key=="flashlight":
+		var pose=equipment.flashlight_pose
+		observed.seated=pose.get("source","")=="skeleton_updated" and pose.grip_world.origin.distance_to(pose.vertex)<.0015
+		if observed.seated: observed.seat=inverse*pose.skin_hand.origin
 func shot(label: String,player):
 	if DisplayServer.get_name()=="headless": return
 	camera.position=player.to_global(Vector3(-.85,1.42,1.05)); camera.look_at(player.to_global(Vector3(-.17,1.23,.28)))
@@ -88,7 +104,8 @@ func run():
 			check(not near.is_empty() and drift<.001,skin+" "+side+" hand stays within 1 mm at apartment origin")
 		avatar.skeleton.skeleton_updated.connect(observe.bind(equipment))
 		for key in ITEMS:
-			player.held_item.current=key
+			player.hold(key)
+			var seat=Vector3.INF
 			for pose in [["idle",0.0,0.0],["walk",.3,.7],["run",.4,-1.1],["crouch",.2,PI],["idle",.5,.2]]:
 				player.rotation.y=pose[2]; player.crouching=pose[0]=="crouch"; player.held_item.lowered=pose[1] if pose[0]=="idle" else 0.0
 				avatar.animation.play("motion/"+pose[0]); avatar.animation.pause(); avatar.animation.seek(pose[1],true); avatar.animation.advance(0)
@@ -96,6 +113,13 @@ func run():
 				var label=skin+"/"+key+"/"+pose[0]+"/"+str(player.held_item.lowered)
 				check(serial>before and observed.get("key","")==key,label+" updated from rendered skeleton")
 				if observed.is_empty(): continue
+				if observed.has("bend"):
+					check(observed.bend<30.,label+" palm extends from forearm ("+str(observed.bend)+" degrees)")
+				if key=="flashlight":
+					check(observed.seated,label+" barrel grip meets the final skinned palm")
+					if observed.seated:
+						if not seat.is_finite(): seat=observed.seat
+						check(seat.distance_to(observed.seat)<.003,label+" wrist stays on the same part of the barrel")
 				if observed.sheet:
 					check(observed.pad>=.001 and observed.pad<=.003,label+" actual pad touches printed side without piercing it")
 				check(observed.distance<.025,label+" hand touches prop ("+str(observed.distance)+")")
@@ -106,16 +130,16 @@ func run():
 				if skin==SKINS[0] and pose[0]=="idle" and player.held_item.lowered==0 and key in ["water","flashlight","phone"]: await shot(key+"-grip",player)
 				samples.append({"label":label,"contact_distance":observed.distance,"hand_error":observed.error})
 		# Simulate a later modifier rolling the wrist after the equipment pose.
-		player.held_item.current="water"; player.held_item.lowered=0; await settle()
+		player.hold("water"); player.held_item.lowered=0; await settle()
 		equipment.active=false; equipment._process_modification_with_delta(0.); equipment.sync_items()
 		var old_basis=equipment.items.water.global_basis
 		var old_hand=equipment.world_pose(equipment.chains.right.hand)
 		var turn=Basis(Vector3.FORWARD,.3)
 		equipment.orient(equipment.chains.right.hand,turn*old_hand.basis.orthonormalized()); equipment.sync_items()
 		check(equipment.items.water.global_basis.is_equal_approx(turn*old_basis),skin+" prop follows final wrist roll")
-		equipment.active=true; player.held_item.current="none"; await settle()
+		equipment.active=true; player.hold("none"); await settle()
 		check(equipment.items.values().all(func(item): return not item.visible),skin+" stowing hides all items")
-		player.held_item.current="water"; await settle(); avatar.set_meta("sleep_pose",true); await settle()
+		player.hold("water"); await settle(); avatar.set_meta("sleep_pose",true); await settle()
 		check(equipment.items.values().all(func(item): return not item.visible),skin+" sleep hides all items")
 		player.free(); await process_frame
 	var report={"checks":checks,"failures":failures,"samples":samples,"renderer":RenderingServer.get_current_rendering_method()}

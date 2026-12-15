@@ -3,9 +3,11 @@ extends SkeletonModifier3D
 ## own joint axes. Item contacts are measured from the skinned hand, rather
 ## than putting the item's center inside the wrist.
 const Props=preload("res://scripts/held_prop_factory.gd")
+const Grip=preload("res://scripts/equipment_grip.gd")
 const Document=preload("res://scripts/story_document_model.gd")
 # Published only from the final original Skeleton3D/Skin callback.
 var flashlight_pose={}
+var grip_pose=Grip.new()
 var pizza_face_cache={}
 var player
 var actor: Node3D
@@ -50,6 +52,7 @@ func build(p,skeleton: Skeleton3D):
 		holder.hide(); items[spec[0]]=holder
 	var bank=preload("res://scripts/powerbank_model.gd").create(); actor.add_child(bank); bank.hide(); items.powerbank=bank
 	cache_palms()
+	if chains.has("right"): grip_pose.fit(self)
 	rig.skeleton_updated.connect(capture_final_pose)
 
 func well_repair():
@@ -156,6 +159,13 @@ func _exit_tree():
 	if is_instance_valid(well_arm_root): well_arm_root.queue_free()
 	push.release()
 
+func ensure_palm_skin():
+	var stale=not well_palm_cached
+	for row in well_palm_surfaces:
+		var source=row.source.get_ref()
+		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: stale=true; break
+	if stale: cache_well_palm_skin()
+
 func cache_well_palm_skin():
 	well_palm_surfaces=[]; well_palm_cached=true; well_capture_bones={}
 	var sources=[]; actor.Motion.collect_meshes(actor.model,sources)
@@ -191,7 +201,19 @@ func cache_well_palm_skin():
 				if valid and arm_amount>.5:
 					for part in parts: well_capture_bones[part[0]]=true
 				if valid and amount>=.5: captured.append(parts)
-			if not captured.is_empty(): well_palm_surfaces.append({"source":weakref(source),"mesh":source.mesh,"skin":source.skin,"vertices":captured,"surface":surface})
+			if captured.is_empty(): continue
+			# Hand weights often stop at the heel. Keep the proximal crease
+			# separately, excluding curled tips and the opposing thumb. These
+			# weights are fixed by the Skin, not the current animation frame.
+			var palm=[]; var crease=[]
+			for vertex in captured:
+				var heel=0.; var proximal=0.
+				for part in vertex:
+					if part[0]==chains.right.hand: heel+=part[2]
+					elif grip_pose.knuckles.has(part[0]): proximal+=part[2]
+				if heel>=.5: palm.append(vertex)
+				if heel+proximal>=.09: crease.append(vertex)
+			well_palm_surfaces.append({"source":weakref(source),"mesh":source.mesh,"skin":source.skin,"vertices":captured,"palm":palm,"crease":crease,"surface":surface})
 
 func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) -> Vector3:
 	# The authored housing begins at local Y=0. Its whole underface must be
@@ -215,11 +237,7 @@ func capture_final_pose():
 		well_module_pose={}; update_well_arm(); return
 	# Record the same final joint transforms consumed by original Skin. No
 	# additional solve here, and no generated palm fallback counts as actual.
-	var stale=not well_palm_cached
-	for row in well_palm_surfaces:
-		var source=row.source.get_ref()
-		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: stale=true; break
-	if stale: cache_well_palm_skin()
+	ensure_palm_skin()
 	if well_palm_surfaces.is_empty():
 		well_module_pose={}; well_arm_error="Original skinned palm vertices unavailable"; update_well_arm(); return
 	var joint=world_pose(chains.right.hand); var bones={}; var bone_local={}; var skin_bind_world={}; var points=PackedVector3Array(); var mesh_poses={}
@@ -341,12 +359,6 @@ func orient_grip(side: String,frame_override: Variant=null):
 		return
 	var normal=actor.global_basis*Vector3.UP
 	var fingers=actor.global_basis*Vector3.BACK
-	# A flashlight is held along the forearm while fingers wrap across its
-	# barrel. The generic prop frame points the digits along the barrel.
-	if current_item in ["repair_stock","dirty_sheet","cloth","portable_power"]: fingers=actor.global_basis*Vector3.LEFT
-	# Right wrist outside the grip, fingertips curling towards the centre.
-	if current_item=="flashlight": fingers=actor.global_basis*Vector3.RIGHT
-	if current_item=="water": normal=actor.global_basis*Vector3.RIGHT
 	if current_item=="phone":
 		normal=player.global_basis*Vector3(0,0,-1 if sharing_phone() else 1)
 		fingers=player.global_basis*Vector3.UP
@@ -354,15 +366,10 @@ func orient_grip(side: String,frame_override: Variant=null):
 		fingers=fingers.slerp(aim,smoothstep(0,1,player.held_item.lowered)).normalized()
 		normal=(normal-fingers*normal.dot(fingers)).normalized()
 	var frame: Basis=frame_override if frame_override is Basis else Basis(normal.normalized(),fingers.normalized(),normal.cross(fingers).normalized())
-	# Imported Skin uses the source MeshInstance model matrix, which can
-	# differ from rig.global_transform. Command the wrist and curl axis in
-	# rig coordinates so the rendered original palm receives this world frame.
-	var skin_to_rig=flashlight_skin_to_rig() if current_item in ["flashlight","repair_stock","dirty_sheet","cloth","portable_power"] else Basis.IDENTITY
-	orient(chains[side].hand,skin_to_rig*frame*palms[side].frame.inverse())
-	if current_item in ["well_bypass","dirty_sheet","cloth","portable_power"]:
-		# The module or folded coat rests on the original open hand. Generic curled equipment
-		# fingers bend upward through its housing; restore actual imported local
-		# finger rests, including the thumb, without changing any Skin geometry.
+	orient(chains[side].hand,frame*palms[side].frame.inverse())
+	if current_item=="well_bypass":
+		# The module rests on the original open hand. Restore the imported
+		# finger rests so the fingertips don't turn up through its housing.
 		var open_bones: Array=Array(rig.get_bone_children(chains[side].hand))
 		while not open_bones.is_empty():
 			var bone=int(open_bones.pop_back())
@@ -378,9 +385,9 @@ func orient_grip(side: String,frame_override: Variant=null):
 		return
 	# Bend the actual finger joints into a relaxed grip, using the palm's
 	# measured axes rather than assuming imported bones rotate around X.
-	var angles=[0,.12,.35,.20] if current_item=="phone" else [0,1.2,1.5,1.0] if current_item=="flashlight" else [0,.25,.65,.45]
+	var angles=[0,.12,.35,.20] if current_item=="phone" else [0,.25,.65,.45]
 	for finger in palms[side].fingers:
-		orient(finger[0],Basis((skin_to_rig*-frame.z).normalized(),angles[finger[1]])*world_pose(finger[0]).basis.orthonormalized())
+		orient(finger[0],Basis(-frame.z.normalized(),angles[finger[1]])*world_pose(finger[0]).basis.orthonormalized())
 
 # The housing map sits 3 km from the origin. Quantized weights can sum
 # slightly below one: blending world positions there can move a grip by
@@ -508,6 +515,9 @@ func _process_modification_with_delta(_delta: float):
 		if player.local and player.game.campaign.enabled: player.game.campaign.mesh_layers(prop,4)
 	if not items.has(current_item) and not carrying: sync_items(); return
 	hand_error=0
+	if not carrying and chains.has("right") and Grip.supports(current_item):
+		grip_pose.pose(self)
+		return
 	for side in chains:
 		if side=="left" and not carrying and current_item!="terminal": continue
 		var sign_x=signf(actor.to_local(world_pose(chains[side].arm).origin).x)
@@ -521,42 +531,24 @@ func _process_modification_with_delta(_delta: float):
 		orient_grip(side)
 
 func flashlight_skin_to_rig() -> Basis:
-	var stale=not well_palm_cached
-	for row in well_palm_surfaces:
-		var source=row.source.get_ref()
-		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: stale=true; break
-	if stale: cache_well_palm_skin()
+	ensure_palm_skin()
 	var primary: MeshInstance3D; var best=0
+	var fitted=Grip.supports(current_item)
 	for row in well_palm_surfaces:
-		var count=0
-		for vertex in row.vertices:
-			var weight=0.0
-			for part in vertex:
-				if int(part[0])==int(chains.right.hand): weight+=float(part[2])
-			if weight>=.5: count+=1
+		var count=row.crease.size() if fitted else row.palm.size()
 		if count>best: best=count; primary=row.source.get_ref()
 	return (rig.global_basis*primary.global_basis.inverse()).orthonormalized() if is_instance_valid(primary) else Basis.IDENTITY
 
 func flashlight_skin_contact() -> Dictionary:
 	# Reuse the source-aware original right-palm Skin cache used by the well
 	# module. Keep its bind identities, all positive influences and source mesh.
-	var stale=not well_palm_cached
-	for row in well_palm_surfaces:
-		var source=row.source.get_ref()
-		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: stale=true; break
-	if stale: cache_well_palm_skin()
+	ensure_palm_skin()
 	var points=PackedVector3Array(); var spans=[]; var poses={}
 	var primary: MeshInstance3D; var primary_count=0
+	var fitted=Grip.supports(current_item)
 	for row in well_palm_surfaces:
 		var source: MeshInstance3D=row.source.get_ref()
-		# Contact is on the palm body, not a curled fingertip that can cross
-		# the palm's center and lift the entire barrel as its joints bend.
-		var eligible=[]
-		for vertex in row.vertices:
-			var weight=0.0
-			for influence in vertex:
-				if int(influence[0])==int(chains.right.hand): weight+=float(influence[2])
-			if weight>=.5: eligible.append(vertex)
+		var eligible=row.crease if fitted else row.palm
 		if eligible.is_empty(): continue
 		if eligible.size()>primary_count: primary=source; primary_count=eligible.size()
 		spans.append([points.size(),source,row,eligible])
@@ -570,19 +562,24 @@ func flashlight_skin_contact() -> Dictionary:
 	var hand=primary.global_transform*rig.get_bone_global_pose(chains.right.hand)
 	var frame=hand.basis.orthonormalized()*palms.right.frame
 	var basis=Basis(frame.y,frame.x,-frame.z)
-	# The thumb now points down the lamp, not back towards its cap.
-	if current_item=="flashlight": basis=Basis(-frame.y,frame.x,frame.z)
-	var inverse=basis.inverse(); var locals=PackedVector3Array(); var box=AABB()
-	for point in points:
-		var local=inverse*(point-hand.origin); locals.append(local)
-		box=AABB(local,Vector3.ZERO) if locals.size()==1 else box.expand(local)
-	var center=box.get_center(); var nearest=INF
-	for point in locals:
-		var transverse=point-center; transverse.y=0; nearest=minf(nearest,transverse.length_squared())
-	var selected=-1; var height=-INF
-	for index in locals.size():
-		var point=locals[index]; var transverse=point-center; transverse.y=0
-		if transverse.length_squared()<=nearest+.000144 and point.y>height: selected=index; height=point.y
+	var selected=-1; var nearest=INF
+	if fitted:
+		basis=frame*grip_pose.palm_in_item(current_item).inverse()
+		var pad=hand.origin+frame*grip_pose.pad
+		for index in points.size():
+			var distance=points[index].distance_squared_to(pad)
+			if distance<nearest: selected=index; nearest=distance
+	else:
+		var inverse=basis.inverse(); var locals=PackedVector3Array(); var box=AABB()
+		for point in points:
+			var local=inverse*(point-hand.origin); locals.append(local)
+			box=AABB(local,Vector3.ZERO) if locals.size()==1 else box.expand(local)
+		var center=box.get_center(); var height=-INF
+		for point in locals:
+			var transverse=point-center; transverse.y=0; nearest=minf(nearest,transverse.length_squared())
+		for index in locals.size():
+			var point=locals[index]; var transverse=point-center; transverse.y=0
+			if transverse.length_squared()<=nearest+.000144 and point.y>height: selected=index; height=point.y
 	# Build evidence only for the selected vertex, not every palm vertex.
 	var record={}
 	for span in spans:
@@ -605,19 +602,6 @@ func sync_items(final_pose: bool=false):
 			if is_instance_valid(player.game.campaign) and player.game.campaign.active: Document.update(item,player.game.campaign.public)
 			Document.present(self,item,key)
 			continue
-		if key in ["repair_stock","dirty_sheet","cloth","portable_power"]:
-			if not final_pose: continue
-			var seat=flashlight_skin_contact()
-			if seat.is_empty(): item.hide(); continue
-			if key=="portable_power":
-				if is_instance_valid(player.game.campaign) and player.game.campaign.active:
-					preload("res://scripts/campaign/five_day_charge_panel.gd").readout(item.get_child(0),player.game.campaign.public)
-				var feet=item.get_child(0).get_node("RubberFeet")
-				var support=item.get_child(0).transform*feet.transform*feet.mesh.get_aabb()
-				item.global_transform=Transform3D(seat.basis,seat.contact-seat.basis*Vector3(0,support.position.y,0))
-			else:
-				item.global_transform=Transform3D(seat.basis,seat.contact+seat.basis*Vector3(0,.042,-.006))
-			continue
 		if key=="flashlight":
 			# Intermediate modifier passes set visibility only. Position and evidence
 			# come from the final skeleton_updated pose consumed by original Skin.
@@ -629,6 +613,15 @@ func sync_items(final_pose: bool=false):
 			pose.grip_world=item.global_transform*Props.marker_transform(item,"Grip")
 			pose.source="skeleton_updated"; pose.frame=Engine.get_process_frames()
 			flashlight_pose=pose; continue
+		if Grip.supports(key):
+			if not final_pose and key!="water": continue
+			var seat=flashlight_skin_contact()
+			if seat.is_empty(): item.hide(); continue
+			if key=="portable_power" and is_instance_valid(player.game.campaign) and player.game.campaign.active:
+				preload("res://scripts/campaign/five_day_charge_panel.gd").readout(item.get_child(0),player.game.campaign.public)
+			if not grip_bounds.has(key): grip_bounds[key]=library.bounds(item,item.transform.affine_inverse())
+			item.global_transform=grip_pose.mount(key,seat,grip_bounds[key])
+			continue
 		if key=="revival":
 			if not final_pose: continue
 			var palm=flashlight_skin_contact()
@@ -638,7 +631,7 @@ func sync_items(final_pose: bool=false):
 		if key in Props.ON_PALM or (key=="pizza" and pizza_equipment_pose()):
 			if not final_pose: continue
 			var basis=actor.global_basis.orthonormalized()
-			var support=supply_support(basis) if key in Props.SUPPLIES else pizza_skin_support(basis)
+			var support=pizza_skin_support(basis)
 			if support.is_empty(): item.hide(); continue
 			if key=="defibrillator": preload("res://scripts/campaign/relay_monitor.gd").update(item,player.revive_progress)
 			var box=library.bounds(item,item.transform.affine_inverse())
@@ -650,7 +643,6 @@ func sync_items(final_pose: bool=false):
 		# axes leave props upright when another pose rolls the hand.
 		var frame=world_pose(chains.right.hand).basis.orthonormalized()*palms.right.frame
 		var basis=Basis(-frame.z,frame.x,-frame.y)
-		if key=="water": basis=Basis(-frame.x,-frame.z,-frame.y)
 		if not grip_bounds.has(key): grip_bounds[key]=library.bounds(item,item.transform.affine_inverse())
 		var bounds: AABB=grip_bounds[key]
 		if key=="phone":
@@ -665,10 +657,6 @@ func sync_items(final_pose: bool=false):
 		else:
 			var grip=Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)
 			var contact=palm_contact("right",basis,1,1)+Vector3(0,.001,0)-grip
-			if key=="water":
-				# A bottle is gripped around its body, not balanced by its base
-				# on the highest finger vertex. Keep the body beside the palm.
-				contact=palm_contact("right",basis,0,-1)-Vector3(bounds.end.x-.006,bounds.get_center().y,bounds.get_center().z)
 			item.global_transform=Transform3D(basis,hand+basis*contact)
 
 func pizza_equipment_pose() -> bool:
@@ -693,20 +681,6 @@ func orient_pizza_grip(radial: Vector3=Vector3.RIGHT):
 			var digit=rig.get_bone_name(bone).to_lower()
 			rotation=rotation*Quaternion(Vector3.RIGHT,-.45 if "thumb" in digit else -.25)
 		rig.set_bone_pose_rotation(bone,rotation)
-
-# A short cylinder can slip off the edge if it is balanced on one
-# vertex. Centre it between the wrist and knuckles, on the palm's skin.
-func supply_support(basis: Basis) -> Dictionary:
-	var skin=flashlight_skin_contact()
-	if skin.is_empty(): return {}
-	var wrist=skin.skin_hand.origin
-	var local=basis.inverse()
-	var box=AABB(Vector3.ZERO,Vector3.ZERO)
-	for point in skin.points: box=box.expand(local*(point-wrist))
-	# Some skins weight only the heel of the hand to the wrist. Use
-	# forearm length to find the palm centre even on fingerless rigs.
-	var palm_length=world_pose(chains.right.forearm).origin.distance_to(world_pose(chains.right.hand).origin)*.28
-	return {"point":wrist+basis*Vector3(-palm_length,box.end.y+.001,box.get_center().z)}
 
 func pizza_skin_support(basis: Basis) -> Dictionary:
 	var skin=flashlight_skin_contact()

@@ -2,6 +2,7 @@ extends RefCounted
 
 # Equipment retains its own depth buffer, action motion and lighting.
 # Reuse the local avatar's actual right arm where we have a stable grasp.
+const Grip=preload("res://scripts/equipment_grip.gd")
 const Props=preload("res://scripts/held_prop_factory.gd")
 # Keep the tail indicator above the action rail, including at a jog.
 const LIGHT_POSITION=Vector3(.265,-.194,-.494)
@@ -27,6 +28,13 @@ var sleeve_solver
 var sleeve_bones=PackedInt32Array()
 var grip_error=0.0
 var wheel_reach=0.
+
+# Only the close-up rig uses the equipment light's shadow map. Let the
+# housing cast on the palm without adding casters to the level or cutscenes.
+func prepare_held(model: Node3D):
+	player.prepare_viewmodel(model)
+	for part in model.find_children("*","MeshInstance3D",true,false):
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 func build(p):
 	player=p
@@ -55,7 +63,7 @@ func build(p):
 	fill=DirectionalLight3D.new(); stage.add_child(fill)
 	fill.rotation_degrees=Vector3(-32,-28,0)
 	fill.light_color=Color("d3ccbb"); fill.light_energy=1.1; fill.light_cull_mask=2
-	fill.shadow_enabled=true
+	fill.shadow_enabled=true; fill.shadow_opacity=.8
 	fill.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
 	fill.directional_shadow_max_distance=2.0
 	fill.shadow_bias=.015
@@ -75,7 +83,7 @@ func build(p):
 	player.held_arms=Node3D.new(); player.held_arms.name="EquipmentAnchor"; stage.add_child(player.held_arms); player.held_arms.hide()
 	player.held_light=Props.create("flashlight",library); stage.add_child(player.held_light)
 	player.held_detector=Props.create("detector",library); stage.add_child(player.held_detector)
-	for model in [player.held_light,player.held_detector]: player.prepare_viewmodel(model)
+	for model in [player.held_light,player.held_detector]: prepare_held(model)
 	for pair in [["badge","scifi/Prop_KeyCard",.12],["terminal","exploration/Thermal_Camera",.23]]:
 		var holder=Node3D.new(); stage.add_child(holder)
 		var mesh=library.place(holder,pair[1],Vector3.ZERO,pair[2],-1)
@@ -152,7 +160,10 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if not fx.is_empty() and fx.station.is_empty() and fx.item!="pizza" and fx.item in chapter.Nutrition.FOODS:
 			meal=fx; item=meal.item
 	if item not in ["none","flashlight","detector","nutrition","cargo","well_bypass","window_boards"] and not item_models.has(item):
-		var prop=preload("res://scripts/held_prop_factory.gd").create(item,player.game.world.library); stage.add_child(prop); player.prepare_viewmodel(prop); prop.hide(); item_models[item]=prop
+		var prop=Props.create(item,player.game.world.library); stage.add_child(prop)
+		if Grip.supports(item): prepare_held(prop)
+		else: player.prepare_viewmodel(prop)
+		prop.hide(); item_models[item]=prop
 	var filing=item=="cargo" and player.game.state.get("case_carrier",0)==player.peer_id
 	if filing and not item_models.has("cargo"):
 		var folder=preload("res://scripts/facility_dossier.gd").new()
@@ -166,7 +177,15 @@ func update(delta: float,running: bool=false,speed: float=0):
 	var shift=Vector3(-sway.x,sway.y+sin(clock*1.7)*.002,0)+Vector3(sin(player.bob*.5)*.004,sin(player.bob)*.004,0)*amount
 	var reach=sin(progress*PI) if acting else 0.0
 	var lower=Vector3(0,-.16,.06)*reach if action in ["equip","bag"] else Vector3(0,.02,-.02)*reach
-	lower+=Vector3(0,-.65,.18)*smoothstep(0,1,player.held_item.lowered)
+	var stow=smoothstep(0.,1.,player.held_item.lowered)
+	var swing=Basis.IDENTITY
+	if stow>0. and meal.is_empty() and Grip.supports(item):
+		# The old straight drop spent most of the switch below the screen.
+		# Draw in an arc from the right hip, leaving the last part of the
+		# travel for clearing large objects. Reversal retraces the same arc.
+		lower+=Vector3(.052,-.19,.05)*stow+Vector3(0,-.46,.13)*pow(stow,4)
+		swing=Basis.from_euler(Vector3(-.18,.04,-.22)*smoothstep(.15,1.,player.held_item.lowered))
+	else: lower+=Vector3(0,-.65,.18)*stow
 	# Keep the road clear while sprinting from the alley. A glance
 	# lowers the arm without cycling equipment or changing custody.
 	var retreat=false
@@ -179,9 +198,9 @@ func update(delta: float,running: bool=false,speed: float=0):
 	var counter=clampf((float(player.get_meta("counterstrike_until",0))-Time.get_ticks_msec())/380.0,0,1)
 	lower+=Vector3(-.14,.04,-.20)*sin(counter*PI)
 	var light_at=LIGHT_POSITION+shift+lower+Vector3(0,-.025,.01)*(1.0 if running else 0.0)
-	player.held_light.transform=Props.at_grip(player.held_light,Basis.looking_at(Vector3(0,0,-7)-light_at),light_at)
+	player.held_light.transform=Props.at_grip(player.held_light,swing*Basis.looking_at(Vector3(0,0,-7)-light_at),light_at)
 	player.held_light.visible=player.held_item.shows("flashlight") and not bag.bag_open
-	player.held_detector.transform=Transform3D(Basis.from_euler(Vector3(.65,.17,-.06)),Vector3(.211,-.18,-.52)+shift+lower)
+	player.held_detector.transform=Transform3D(swing*Basis.from_euler(Vector3(.65,.17,-.06)),Vector3(.211,-.18,-.52)+shift+lower)
 	player.held_detector.visible=player.held_item.shows("detector") and not player.monitor and not bag.bag_open
 	for key in item_models:
 		var model=item_models[key]
@@ -198,8 +217,9 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
 		if model.visible and (key in Props.ON_PALM or key=="water") and key not in Props.SUPPLIES:
 			var pitch=.12 if key=="water" else .25
-			var turn=-.9 if key in ["repair_pliers","tester","wedge"] else .18
-			model.transform=Transform3D(Basis.from_euler(Vector3(pitch,turn,-.05)),Vector3(.245,-.213,-.51)+shift+lower)
+			var turn=-.9 if key in ["tester","wedge"] else .18
+			var angles=Vector3(.42,-.69,.025) if key=="repair_pliers" else Vector3(pitch,turn,-.05)
+			model.transform=Transform3D(Basis.from_euler(angles),Vector3(.245,-.213,-.51)+shift+lower)
 		if key in Props.SUPPLIES and model.visible:
 			var small=key=="battery"
 			var rest=Vector3(.209,-.191,-.493) if small else Vector3(.223,-.213,-.55)
@@ -279,6 +299,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if key=="lure" and action=="lure":
 			model.position.z-=.16*reach
 			if progress>.68: model.hide()
+		if model.visible and key==item and stow>0.: model.basis=swing*model.basis
 	var lens=player.held_light.global_transform*Props.marker_transform(player.held_light,"Lens")
 	var origin=overlay_to_world(lens.origin)
 	var forward=overlay_to_world(lens*Vector3(0,0,-.05))-origin
@@ -383,6 +404,7 @@ func place_sleeve(equipment,change: Transform3D,impact: float=-1.,handle: Vector
 			var part=MeshInstance3D.new(); anchor.add_child(part)
 			part.mesh=extracted.mesh; part.skin=source.skin; part.skeleton=part.get_path_to(skeleton)
 			player.prepare_viewmodel(part)
+			part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 			sleeve_parts.append({"part":part,"source":weakref(source),"slots":extracted.surfaces})
 	if sleeve_parts.is_empty(): return
 	var primary=sleeve_parts[0].source.get_ref()
@@ -413,12 +435,26 @@ func place_sleeve(equipment,change: Transform3D,impact: float=-1.,handle: Vector
 	var elbow=(base*src.get_bone_global_pose(chain.forearm)).origin
 	var length=joint.distance_to(elbow)+elbow.distance_to(wrist.origin)
 	var anchor_delta=wrist.origin+Vector3(.52,-.55,.66).normalized()*length*.82-joint
+	var holding=impact<0. and Grip.supports(equipment.current_item)
+	if holding:
+		# Follow the real hand's approach instead of pinning the elbow
+		# below every item irrespective of which way its handle points.
+		var direction=wrist.basis.orthonormalized()*equipment.palms.right.frame.y
+		var fore=direction.slerp(Vector3(-.5,.80,-.34).normalized(),.35)
+		var upper=joint.distance_to(elbow)
+		elbow=wrist.origin-fore*elbow.distance_to(wrist.origin)
+		anchor_delta=elbow+Vector3(.26,-.15,.95).normalized()*upper-joint
 	proxy.global_transform=base.translated(anchor_delta)
 	for i in sleeve_bones:
 		proxy.set_bone_pose_position(i,src.get_bone_pose_position(i))
 		proxy.set_bone_pose_rotation(i,src.get_bone_pose_rotation(i))
 		proxy.set_bone_pose_scale(i,src.get_bone_pose_scale(i))
-	sleeve_solver.solve("right",wrist.origin)
+	if holding:
+		sleeve_solver.swing(chain.arm,chain.forearm,elbow)
+		sleeve_solver.swing(chain.forearm,chain.hand,wrist.origin)
+		Grip.align_wrist(sleeve_solver,chain,wrist.basis.orthonormalized())
+	else:
+		sleeve_solver.solve("right",wrist.origin)
 	if impact<0. and preload("res://scripts/story_document_model.gd").supports(equipment.current_item):
 		var fore=sleeve_solver.world_pose(chain.forearm)
 		var axis=(wrist.origin-fore.origin).normalized()
@@ -427,7 +463,7 @@ func place_sleeve(equipment,change: Transform3D,impact: float=-1.,handle: Vector
 		var after=wrist.basis.orthonormalized()*pad
 		var roll=before.slide(axis).signed_angle_to(after.slide(axis),axis)
 		sleeve_solver.orient(chain.forearm,Basis(axis,roll*.7)*fore.basis.orthonormalized())
-	sleeve_solver.orient(chain.hand,wrist.basis.orthonormalized())
+	if not holding: sleeve_solver.orient(chain.hand,wrist.basis.orthonormalized())
 	if impact>=0.:
 		for child in proxy.get_bone_children(chain.hand):
 			if "thumb" in proxy.get_bone_name(child).to_lower():
