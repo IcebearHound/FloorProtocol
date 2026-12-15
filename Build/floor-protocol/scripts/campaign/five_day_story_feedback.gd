@@ -47,8 +47,8 @@ const SPOKEN={
 	"D3-02/extension":[["内线护士","病人的妻子在另一隔离区，正在接受观察，没有到这扇门外来。"]],
 	"D3-02/record":[["林护士","要是真伤着了，记一下几点。送来时给我们看。"]],
 	"D3-02/kit":[["林护士","这个带上。里面有张卡，怎么用都画着，别扔。这包是给住户备的，你拿着。"]],
-	"D3-03/gather":[["披萨店主","坐吧，趁热吃。今天这些总得分掉。"]],
-	"D3-03/pack":[["披萨店主","明天不开门了，这些带回去。你慢慢说，谁进去了？"]],
+	"D3-03/gather":[["披萨店主","坐。汽水都倒好了，碰一个吧。"]],
+	"D3-03/pack":[["披萨店主","托着底，烫。"],["披萨店主","喂？……你说谁进去了？"]],
 	"D3-03/window":[["社区广播","附近居民尽快返回小区，从东侧折叠门进入。"]],
 	"D3-04/survivor":[[Sequences.GATE_VOICE,Sequences.GATE_WARNING]],
 	"D3-05/weakness":[["周师傅 · 照片回访","玻璃旁边也得挡一下，从这儿能伸手进去。"]],
@@ -118,6 +118,11 @@ static func record(model,event: String,task: String,narrative: String,who: Dicti
 	var key=event+"/"+task
 	if key in ["D1-04/incoming","D1-04/callback"]: return {"activity":"","speech":[]}
 	var speech=SPOKEN.get(key,[])
+	if key=="D3-03/share":
+		var memory=model.data.five_day.world.get("pizza",{}).get("souvenir")
+		var album=preload("res://scripts/campaign/booth_album.gd")
+		if memory==album.EMPTY: speech=[["披萨店主","……她以前就爱坐窗边。"]]
+		elif memory==album.FRIENDS: speech=[["披萨店主","开业那天，你们这桌最热闹。"]]
 	if key=="D1-03/ask" and model.data.five_day.branches.get("aunt_exposed",false): speech=[["张阿姨？","东西给我。"]]
 	# Keep the true per-campaign identifier in the utterance and evidence.
 	if key=="D1-01/slip": speech=[["周师傅",Sequences.sentence("repair_slip",str(model.data.five_day.codes.repair))]]

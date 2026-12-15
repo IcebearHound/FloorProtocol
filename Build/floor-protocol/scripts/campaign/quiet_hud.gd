@@ -8,6 +8,7 @@ const SlotSide = 56
 const Gap = 8
 const RailWidth = 6 * SlotSide + 5 * Gap
 
+var toast_pin: PanelContainer
 var reveal_until := 0
 var clear_cell := InventorySkin.slot("normal").duplicate() as StyleBoxFlat
 var revealed_cell := InventorySkin.slot("normal").duplicate() as StyleBoxFlat
@@ -55,6 +56,7 @@ func install(rail: HBoxContainer, buttons: Array, footer: Label):
 
 func uninstall(rail: HBoxContainer, buttons: Array, footer: Label):
 	reveal_until = 0
+	if is_instance_valid(toast_pin): toast_pin.queue_free(); toast_pin=null
 	rail.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	rail.alignment=BoxContainer.ALIGNMENT_BEGIN
 	rail.position = Vector2(908, 782)
@@ -87,20 +89,65 @@ func layout_footer(footer: Label):
 func reveal(at: int):
 	reveal_until = at + RevealMillis
 
+# Anchor the one optional action to the paper cup. If the player turns
+# to look at a friend, return the action to the footer until it is in shot.
+func toast_at_table(c,footer: Label,diner: int) -> bool:
+	var location=int(c.public.five_day.world.pizza.seats[str(diner)])
+	var cups=c.five_day.pizza.drinks.cups
+	if location<0 or location>=cups.size() or not is_instance_valid(cups[location]): return false
+	var cup=cups[location]
+	if not cup.is_visible_in_tree(): return false
+	var camera=c.game.local_player.camera
+	var target=cup.to_global(Vector3.UP*.223)
+	if not camera.is_position_in_frustum(target): return false
+	var point=camera.unproject_position(target)
+	var view=footer.get_viewport_rect()
+	if point.y>view.end.y*.77 or point.y<65. or point.x<72. or point.x>view.end.x-72.:return false
+	if not is_instance_valid(toast_pin):
+		toast_pin=PanelContainer.new(); toast_pin.name="RaiseCup"
+		toast_pin.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		var frame=StyleBoxFlat.new()
+		frame.bg_color=Color("171411eb")
+		frame.set_corner_radius_all(4); frame.content_margin_left=9; frame.content_margin_right=11
+		frame.content_margin_top=5; frame.content_margin_bottom=5
+		toast_pin.add_theme_stylebox_override("panel",frame)
+		var row=Action.hint(&"toast","F","举杯",23)
+		var title=Label.new(); title.text="举杯"; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		Action.Registry.type(title,Action.Registry.BODY,17,Color("ffe2ba"))
+		row.add_child(title)
+		toast_pin.add_child(row)
+		footer.add_child(toast_pin)
+		toast_pin.draw.connect(_toast_stem)
+	toast_pin.visible=true
+	toast_pin.reset_size()
+	toast_pin.position=(footer.get_global_transform_with_canvas().affine_inverse()*point-Vector2(toast_pin.size.x*.5,toast_pin.size.y+13)).round()
+	return true
+
+func _toast_stem():
+	var tip=Vector2(toast_pin.size.x*.5,toast_pin.size.y)
+	toast_pin.draw_colored_polygon(PackedVector2Array([tip+Vector2.LEFT*5,tip+Vector2.RIGHT*5,tip+Vector2.DOWN*5]),Color("ffc38e"))
+
 func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_context: Dictionary):
 	var diner=inv.c.game.local_player.peer_id
+	var sitting=inv.c.active and inv.c.five_day.pizza.seated(diner)
+	if not sitting and is_instance_valid(toast_pin): toast_pin.hide()
 	if inv.c.active and not inv.c.five_day.camp.operating(diner).is_empty():
 		for button in inv.buttons: button.hide()
 		inv.c.handbook.quickbar.text=""
 		Action.draw_footer(inv.c.handbook.quickbar,[])
 		return
-	if inv.c.active and inv.c.five_day.pizza.seated(diner):
+	if sitting:
 		for button in inv.buttons: button.hide()
 		var leave=Action.cue(&"stand_up","空格","空格 起身","起身")
 		var table=[leave]
-		if inv.c.five_day.pizza.can_raise(diner): table.push_front(Action.cue(&"toast","F","F 举杯","举杯"))
+		var anchored=false
+		if inv.c.five_day.pizza.can_raise(diner):
+			table.push_front(Action.cue(&"toast","F","F 举杯","举杯"))
+			anchored=toast_at_table(inv.c,inv.c.handbook.quickbar,diner)
+		if not anchored and is_instance_valid(toast_pin): toast_pin.hide()
 		inv.c.handbook.quickbar.text="   ·   ".join(table.map(func(row): return row.label))
-		Action.draw_footer(inv.c.handbook.quickbar,table)
+		Action.draw_footer(inv.c.handbook.quickbar,[leave] if anchored else table)
 		return
 	var consuming=inv.c.active and inv.c.nutrition_view.effects.has(diner)
 	var expanded=at<reveal_until and not consuming

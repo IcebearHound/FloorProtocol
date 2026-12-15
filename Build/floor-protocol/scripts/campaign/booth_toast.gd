@@ -1,6 +1,7 @@
 extends RefCounted
 ## One shared meal clock. A vacant place answers late; an occupied place
 ## only moves if its own player raises a cup. No task, loot or timer bonus.
+const Album=preload("res://scripts/campaign/booth_album.gd")
 const Objects=preload("res://scripts/campaign/route_objects.gd")
 const REST=Vector3(.286,.808,.512)
 const DURATION=1.9
@@ -37,6 +38,29 @@ static func served(s: Dictionary) -> Array:
 		if not occupied(s,seat^2) and age(s,seat)>1.06: places.append(seat^2)
 	return places
 
+# Only a completed toast can leave a trace. Never treat a quiet human
+# across the table as an empty seat, even in an eight-player session.
+static func keepsake(s: Dictionary) -> int:
+	if not s.get("active",false):return int(s.get("souvenir",Album.NEXT_DOOR))
+	var snapshot=Album.NEXT_DOOR
+	for who in s.seats.values():
+		var seat=int(who)
+		if age(s,seat)<1.06: continue
+		if not occupied(s,seat^2): return Album.EMPTY
+		if age(s,seat^2)>=1.06: snapshot=Album.FRIENDS
+	return snapshot
+
+# A single soft dip of the answering table's pendant, not a screen flash.
+# Directly sample the meal clock so pausing and restoring never retrigger it.
+static func pendant_dip(s: Dictionary,tray: int) -> float:
+	if not s.get("active",false) or tray>=4: return 0.
+	var front=(tray%2)+4*int(tray/2)
+	for seat in [front,front+2]:
+		if occupied(s,seat^2): continue
+		var t=age(s,seat)
+		if t>=.5: return smoothstep(.5,1.06,t)*(1.-smoothstep(1.18,1.98,t))
+	return 0.
+
 static func grasp(s: Dictionary,seat: int) -> float:
 	var t=age(s,seat)
 	return smoothstep(0.,.21,t)*(1.-smoothstep(1.38,1.62,t))
@@ -65,14 +89,14 @@ func build(meal):
 	for seat in 8:
 		var setting=meal.fittings.mount(meal.props,meal.Space.point(meal.c,"B06",place(seat)),facing(seat))
 		var b=Objects.new()
-		var color=b.CLAY if (seat&2)==0 else b.ENAMEL
-		b.turn(Vector3.ZERO,[Vector2(0,0),Vector2(.036,0),Vector2(.048,.139),Vector2(.05,.144)],color)
-		b.turn(Vector3.ZERO,[Vector2(.041,.045),Vector2(.044,.081)],b.IVORY)
+		b.turn(Vector3.ZERO,[Vector2(0,0),Vector2(.035,0),Vector2(.036,.003),Vector2(.0388,.032)],b.IVORY,b.PAINT,36)
+		b.turn(Vector3.ZERO,[Vector2(.0456,.111),Vector2(.048,.139),Vector2(.05,.144)],b.IVORY,b.PAINT,36)
 		b.turn(Vector3.ZERO,[Vector2(.05,.139),Vector2(.051,.146),Vector2(.047,.148),Vector2(.044,.155),Vector2(0,.155)],b.PAPER)
 		b.turn(Vector3.ZERO,[Vector2(.015,.155),Vector2(.014,.158),Vector2(0,.158)],b.IVORY)
 		b.rod(Vector3.UP*.155,Vector3(.008,.223,0),.004,b.SAFFRON,b.PAINT)
 		b.rod(Vector3(.008,.223,0),Vector3(.008,.224,0),.0027,b.INK,b.PAINT)
 		var cup=b.mount(setting,"Soda")
+		Album.sleeve(cup,(seat&2)==0)
 		cups.append(cup)
 		taps.append(meal.fittings.sound(cup,clip,Vector3.UP*.08,-14.))
 

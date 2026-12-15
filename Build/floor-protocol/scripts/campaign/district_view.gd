@@ -3,7 +3,8 @@ var map_id=0
 var lamps=[]
 var shop_lamps=[]
 var district: Node3D
-var closed_sign: Label3D
+const Signs=preload("res://scripts/campaign/shop_signs.gd")
+var hours_plate: StandardMaterial3D
 var daylight: DirectionalLight3D
 func collect(node: Node):
 	# Room circuits, window spill and the shutter follow their own controls.
@@ -24,9 +25,8 @@ func update(chapter):
 			collect(chapter.map.get_node("Buildings")); daylight=chapter.map.get_node("Sun")
 		else:
 			daylight=DirectionalLight3D.new(); daylight.name="DistrictSkyLight"; daylight.rotation_degrees=Vector3(-30,-42,0); daylight.light_color=Color("a2b5c4"); daylight.shadow_enabled=true; district.add_child(daylight)
-		closed_sign=Label3D.new(); closed_sign.name="ShopServiceNotice"; closed_sign.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); closed_sign.font_size=28; closed_sign.pixel_size=.006; closed_sign.outline_size=4
-		if chapter.Layout.active(chapter): chapter.map.get_node("Buildings/SixTwelve").add_child(closed_sign); closed_sign.position=Vector3(-1.5,1.5,.5)
-		else: district.add_child(closed_sign); closed_sign.position=Vector3(-25.7,1.5,18.18)
+		var street=chapter.Layout.active(chapter)
+		hours_plate=Signs.hours(chapter.map.get_node("Buildings/SixTwelve") if street else district,street)
 	if not is_instance_valid(district): return
 	var v=chapter.public; var operating=v.stage=="home" and v.day<=5
 	daylight.light_energy=maxf(.075,.48-float(v.day)*.055) if v.stage=="home" else .08
@@ -34,5 +34,6 @@ func update(chapter):
 		var factor=1.0 if v.day<=3 else .35 if v.day<=5 and operating else .06
 		if lamp is SpotLight3D: factor=.8 if v.day<=3 else .15
 		lamp.light_energy=float(lamp.get_meta("authored_energy"))*factor
-	closed_sign.text="今日营业\n饮水配送 / 店内收银" if operating else "暂停营业\n配送已经停止"
-	closed_sign.modulate=Color("e2dcc4") if operating else Color("b2a899")
+	# City lighting and the store's last sales day are not the same.
+	var store_open=chapter.five_day.delivery.operating(v) if chapter.five_day.enabled() else operating
+	Signs.set_hours(hours_plate,store_open)

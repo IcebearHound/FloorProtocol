@@ -10,6 +10,7 @@ static func steps(map: Node3D) -> Array:
 		["water-pump","PumpHead"]
 	]:
 		if not map.has_node(row[1]): jobs.append(build.bind(map,row[0],row[1]))
+	if not map.has_node("Shopfronts"): jobs.append(preload("res://scripts/campaign/shop_signs.gd").install.bind(map))
 	if map.has_node("BoardingStop/StationNameplate") and not map.has_node("BoardingStop/BusTrim"):
 		jobs.append(bus.bind(map.get_node("BoardingStop")))
 	var car=map.get_node_or_null("ResidentialElevator/Car")

@@ -1,0 +1,69 @@
+extends "res://dev/qa_five_day_continuous.gd"
+## Independent inspection lens over the live district. D1 for open shops,
+## D3-03 for the last invitation and D3-06 for the evening power cut.
+const Signs=preload("res://scripts/campaign/shop_signs.gd")
+var eye: Camera3D
+
+func aim_at(tag: String,center: Vector3,step_back: Vector3,angle: float):
+	eye.global_position=center+step_back
+	eye.look_at(center)
+	eye.fov=angle
+	await process_frame; await process_frame
+	await capture_endpoint(tag)
+
+func route():
+	if not check(DisplayServer.get_name()!="headless","requires live shop facades"):return
+	await step(12)
+	var map=c.map
+	var shop=map.get_node_or_null("Shopfronts")
+	if not check(shop!=null and ["Diner","Noodles","WashHouse","SixTwelve","Spin","Oven","Studio","Posters","Album","Shutter"].all(func(n):return shop.has_node(n)),"fronts, lightbox and closed studio fitted"):return
+	var count=shop.get_child_count()
+	Signs.install(map)
+	check(shop.get_child_count()==count and shop.find_children("*","CollisionObject3D",true,false).is_empty(),"no duplicate plates or hits")
+	var diner=Signs.find(map,"B03","Sing_DINER")
+	var laundry=Signs.find(map,"B04","Sign_Laundry")
+	check(not diner.visible and not Signs.find(map,"B04","Text").visible and laundry.visible,"replace letters without removing the laundry hangers")
+	check(absf(shop.get_node("Diner").position.x-Signs.bounds(map,diner).get_center().x)<.001 and absf(shop.get_node("WashHouse").position.x-Signs.bounds(map,laundry).get_center().x)<.001,"original mounting centers, in the actual district")
+	var store=Signs.find(map,"B05","6twelve")
+	var pizza=Signs.find(map,"B06","building_01_001")
+	var board=Signs.find(map,"B06","Cube_033")
+	if not check(store.visible and pizza.visible and board.visible and map.has_meta("pizza_menu"),"full original buildings remain visible"):return
+	var title=pizza.get_surface_override_material(9)
+	if not check(title is StandardMaterial3D and title.albedo_texture==Signs.MARKET and title.uv1_offset.y>.5,"the native pizza lightbox uses the lower panel"):return
+	check(store.get_surface_override_material(11).albedo_texture==Signs.GLASS and store.get_active_material(12).albedo_texture!=Signs.GLASS,"the grocery band never repaints the rest of the building")
+	var display=map.get_node("Buildings/SixTwelve/ShopServiceNotice")
+	var hours=display.get_node("Enamel").material_override
+	check(hours.albedo_texture==Signs.HOURS and (hours.uv1_offset.y<.5)==c.five_day.delivery.operating(c.public),"actual hanging notice follows the store calendar")
+	check(display.position.x>=3.5 and display.has_node("Twine"),"leave the left encounter window transparent")
+	for path in c.civic_view.SPEAKERS.values():
+		var speaker=c.map.get_node_or_null(path)
+		if speaker:
+			check(not speaker.get_children().any(func(child):return child is Label3D and child.visible and child.text==str(speaker.name)),"no overhead name: "+path)
+	var chalk=map.get_meta("pizza_menu")
+	var invitation=c.public.day>3 or c.public.five_day.event=="D3-03" or "D3-03" in c.public.five_day.history
+	check(board.get_surface_override_material(0)==chalk and (chalk.uv1_offset.y>.5)==invitation,"counter chalk follows the actual invitation")
+	var dark=c.Household.evening(c.public)
+	var spin=shop.get_node("Spin")
+	var connected=[title,chalk,spin.get_active_material(0),spin.get_active_material(1)]
+	check(absf(shop.get_node("Oven").position.z-shop.get_node("Studio").position.z)<.01,"lightboxes meet at shared edge")
+	for key in ["Diner","WashHouse","Noodles"]:
+		connected.append(shop.get_node(key+"/Enamel").material_override)
+	check(connected.all(func(m):return m.emission_enabled and (m.emission_operator!=BaseMaterial3D.EMISSION_OP_MULTIPLY or m.emission_texture==m.albedo_texture and m.emission_texture!=null) and (m.emission_energy_multiplier==0.)==dark),"all municipal sign lights follow the real shop outage")
+	check(shop.get_node("SixTwelve/Enamel").material_override.emission_energy_multiplier>0,"generator-backed store retains its light")
+	var ui=c.ui.visible; var hud=game.hud.visible
+	c.ui.hide(); game.hud.hide()
+	eye=Camera3D.new(); c.map.add_child(eye)
+	eye.cull_mask=p.camera.cull_mask & ~6; eye.environment=p.camera.environment; eye.current=true
+	for row in [["Diner",10.,1.55],["WashHouse",10.,-1.1],["SixTwelve",14.,2.8]]:
+		var at=shop.get_node(row[0]).global_position
+		await aim_at(row[0],at-Vector3.UP*.84,Vector3(row[2],map.global_position.y+2.46-at.y,row[1]),43.)
+	await aim_at("hours",display.global_position,Vector3(-.25,-.1,2.17),39.)
+	var menu=map.to_global(Signs.bounds(map,board).get_center())
+	await aim_at("pizza",menu+Vector3(2.45,0,9.24),Vector3(1.35,-1.42,8.86),47.)
+	await aim_at("chalk",menu-Vector3.UP*.71,Vector3(.32,-.73,4.6),47.)
+	var west=Signs.find(map,"B06","Decorative_Sign_051")
+	if check(west!=null and not west.visible,"printed local photographs replace unrelated adverts"):
+		var at=map.to_global(Signs.bounds(map,west).get_center())
+		await aim_at("album",at+Vector3(0,.18,-.85),Vector3(2.25,-.29,.07),64.)
+	eye.queue_free(); p.camera.current=true
+	c.ui.visible=ui; game.hud.visible=hud

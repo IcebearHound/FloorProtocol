@@ -1,6 +1,9 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## Table lamps, last order and the shop's landline. All state changes
 ## follow the shared meal; loading a save never replays the exchange.
+const Album=preload("res://scripts/campaign/booth_album.gd")
+var counter_print: MeshInstance3D
+var booth_print: MeshInstance3D
 const RED=Color("962d1c")
 const CREAM=Color("e8c997")
 const KRAFT=Color("cc965c")
@@ -39,6 +42,9 @@ func sound(parent: Node3D,clip: AudioStreamWAV,at: Vector3,level: float):
 	return s
 
 func pendant(parent: Node3D,at: Vector3,energy: float):
+	# Compatibility already receives the late sunlight across the front
+	# tables. Protect the rim of the white cup and the serving paper.
+	if RenderingServer.get_current_rendering_method()=="gl_compatibility" and energy<1.: energy*=.61
 	var stem=mount(parent,at)
 	plate(stem,Vector3(0,.5,0),Vector3(.012,.92,.012),INK)
 	disc(stem,Vector3(0,.135,0),.04,.046,.106,TRIM)
@@ -73,14 +79,9 @@ func build(meal):
 	for y in [-.14,-.16,-.86]: plate(stand,Vector3(0,y,.279),Vector3(1.18,.009,.01),CREAM)
 	for i in 22: plate(stand,Vector3(-.56+i*.0533,-.21-.048*(i%2),.277),Vector3(.0533,.048,.005),PAPER)
 	pendant(stand,Vector3(0,1.09,.1),1.36)
-	# The late notice is a folded card, not another task target.
-	var sign=mount(stand,Vector3(-.418,.08,.159),.11)
-	sign.rotation.x=-.16
-	plate(sign,Vector3.ZERO,Vector3(.294,.163,.006),PAPER)
-	plate(sign,Vector3(0,0,-.027),Vector3(.294,.163,.006),KRAFT).rotation.x=.32
-	print_on(sign,Vector3(0,.032,.004),"明 日 歇 业",.046,RED)
-	plate(sign,Vector3(0,-.002,.004),Vector3(.243,.003,.002),RED)
-	print_on(sign,Vector3(0,-.034,.004),"槐 荫 披 萨",.024,INK)
+	# One print by the till, its twin on the little table by the window.
+	counter_print=Album.easel(self,stand,Vector3(-.409,.001,.152),.18,.283)
+	booth_print=Album.easel(self,self,meal.food[0].position+Vector3(.369,-.026,-.008),-.39,.224)
 	var service=mount(stand,Vector3(-.398,0,-.097))
 	disc(service,Vector3(0,.012,0),.065,.073,.024,INK)
 	disc(service,Vector3(0,.05,0),.033,.059,.056,TRIM)
@@ -98,22 +99,27 @@ func build(meal):
 	ring=sound(phone,RING,Vector3.ZERO,-19.)
 	box=mount(stand,Vector3.ZERO,-.055); box.name="LastOrder"
 	rustle=sound(stand,FOLD,Vector3.ZERO,-13.)
+	# The last take-out box is folded kraft, not a second plate of food.
 	plate(box,Vector3(0,.028,0),Vector3(.406,.056,.406),KRAFT)
-	plate(box,Vector3(0,.06,0),Vector3(.413,.012,.413),CREAM)
-	for x in [-.16,.16]:
-		plate(box,Vector3(x,.032,.204),Vector3(.032,.042,.003),CREAM)
-		plate(box,Vector3(x,.067,0),Vector3(.012,.002,.413),RED)
-		plate(box,Vector3(x,.034,.207),Vector3(.012,.056,.003),RED)
-	disc(box,Vector3(0,.068,-.035),.098,.098,.002,RED)
-	disc(box,Vector3(0,.07,-.035),.089,.089,.002,CREAM)
-	var seal=mount(box,Vector3(0,.072,-.035),-.2)
-	for i in 8:
-		plate(seal,Vector3(0,0,.054-.014*i),Vector3(.016+.014*i,.002,.015),RED)
-	plate(seal,Vector3(0,0,-.055),Vector3(.13,.003,.012),RED)
-	for pos in [Vector3(-.026,.002,-.024),Vector3(.024,.002,-.019),Vector3(0,.002,.013)]:
-		disc(seal,pos,.011,.011,.002,CREAM)
-	print_on(box,Vector3(0,.069,.111),"趁 热 吃",.048,RED).rotation.x=-PI/2
-	print_on(box,Vector3(0,.032,.205),"槐 荫 披 萨",.027,RED)
+	plate(box,Vector3(0,.057,0),Vector3(.413,.011,.413),Color("b27c46"))
+	plate(box,Vector3(0,.064,0),Vector3(.413,.004,.413),Color("e5b778"))
+	var paper=StandardMaterial3D.new()
+	paper.albedo_texture=preload("res://assets/fieldwork/pizza_carton.png")
+	paper.roughness=.94
+	paper.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var lid=MeshInstance3D.new(); lid.name="KraftPrint"
+	lid.mesh=QuadMesh.new(); lid.mesh.size=Vector2(.414,.414)
+	lid.rotation.x=-PI/2; lid.position.y=.0668
+	lid.material_override=paper; lid.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	box.add_child(lid)
+	# A receipt tucked under the lip, two folded locking tabs and steam holes.
+	for x in [-.171,.171]:
+		plate(box,Vector3(x,.038,.204),Vector3(.043,.041,.004),Color("e5b778"))
+		plate(box,Vector3(x,.035,.207),Vector3(.012,.042,.002),RED)
+		var vent=disc(box,Vector3(x*.69,.033,.204),.005,.005,.003,INK)
+		vent.rotation.x=PI/2
+	plate(box,Vector3(0,.034,.205),Vector3(.167,.038,.003),Color("eee0b7"))
+	print_on(box,Vector3(0,.035,.207),"趁 热 吃",.025,RED)
 	visible=false
 
 func sync(meal,s: Dictionary,delta: float):
@@ -127,6 +133,9 @@ func sync(meal,s: Dictionary,delta: float):
 			cue=-1
 		last=-1
 		return
+	var keepsake=meal.drinks.keepsake(s)
+	Album.expose(booth_print,keepsake)
+	Album.expose(counter_print,keepsake if s.eaten else Album.NEXT_DOOR)
 	var phase=3 if s.packed else 2 if s.eaten else 1 if s.active else 0
 	if last!=phase:
 		elapsed=10. if last<0 else 0.
@@ -152,5 +161,6 @@ func sync(meal,s: Dictionary,delta: float):
 	spill.light_energy=1.55*power if s.eaten else 0.
 	rim.light_energy=2.25 if s.eaten else 0.
 	for i in lamps.size():
-		lamps[i][0].light_energy=lamps[i][1]*power
-		lenses[i].emission_energy_multiplier=1.2*power
+		var mains=power*(1.-.89*meal.drinks.pendant_dip(s,i))
+		lamps[i][0].light_energy=lamps[i][1]*mains
+		lenses[i].emission_energy_multiplier=1.2*mains

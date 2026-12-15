@@ -44,6 +44,14 @@ func update(c):
 		map_id=c.map.get_instance_id(); props.clear(); seen.clear()
 		var root=c.map.get_node_or_null("CivicJobs")
 		if root: props=root.get_children()
+		# People introduce themselves during approach/dialogue. Leave physical
+		# lettering (opening hours, clinic signs and door numbers) in place.
+		for path in SPEAKERS.values():
+			var speaker=c.map.get_node_or_null(path)
+			if not speaker: continue
+			for child in speaker.get_children():
+				if child is Label3D and child.text==speaker.get_meta("display_name",""):
+					child.hide()
 	for holder in props:
 		var key=str(holder.get_meta("job")); var index=int(holder.get_meta("step")); var mode=Rules.JOBS[key].mode
 		var accepted=not Rules.state(c.public,key).is_empty()

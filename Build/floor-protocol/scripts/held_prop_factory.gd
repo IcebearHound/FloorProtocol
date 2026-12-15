@@ -115,6 +115,7 @@ static func close_pizza_cuts(model: Node3D,bitten: float=0.):
 	# Finish the two cuts through the original pizza mesh. Original exterior
 	# vertices, UVs and material remain; no proxy primitive is substituted.
 	for node in model.find_children("*","MeshInstance3D",true,false):
+		if node.mesh.has_meta("sealed_cuts"): continue
 		var mesh=ArrayMesh.new()
 		for surface in node.mesh.get_surface_count():
 			var arrays=node.mesh.surface_get_arrays(surface)

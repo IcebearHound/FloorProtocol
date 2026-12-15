@@ -43,7 +43,7 @@ func watch():
 			snap("toast")
 			grip=maxf(grip,meal.modifiers[p.peer_id].cup_error)
 		if t>1.14 and t<1.3:
-			echo=meal.drinks.cups[2].position.y>1. and not meal.food_segments[0][2].visible
+			echo=meal.drinks.cups[2].position.y>1. and not meal.food_segments[0][2].visible and rig.lamps[0][0].light_energy<rig.lamps[0][1]*.47 and is_equal_approx(rig.lamps[1][0].light_energy,rig.lamps[1][1])
 			snap("answer")
 		if t>2. and t<2.3: snap("after")
 		var hand=meal.modifiers[p.peer_id]
@@ -94,12 +94,16 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step(41)
 			check(not c.objective_hud.visible and "举杯" in c.handbook.quickbar.text and not "背包" in c.handbook.quickbar.text,"the seated footer replaces unavailable inventory and waypoint hints")
 			if not check(meal.seated(p.peer_id) and p.avatar.locomotion=="seated" and not c.panel.visible,"one E begins the actual seat pose without choices"): return false
+			var pin=c.handbook.quickbar.get_node_or_null("RaiseCup")
+			check(pin and pin.is_visible_in_tree() and c.handbook.quickbar.get_meta("action_footer_cues",[]).size()==1,"one cue on the cup, not two prompts")
+			check(meal.drinks.cups[0].has_node("Sun") and meal.drinks.cups[2].has_node("Moon"),"matching sun and moon cups")
 			start_hunger=hunger()
 			var door=c.model.flag("pizza_entry_0_open")
 			key(KEY_E); key(KEY_E,false); await step(5)
 			check(c.model.flag("pizza_entry_0_open")==door and meal.seated(p.peer_id) and c.prompt.text.is_empty(),"seated E does not operate furniture or doors")
 			key(KEY_SPACE); key(KEY_SPACE,false); await step(8)
 			check(not meal.seated(p.peer_id) and not c.public.five_day.done.has("share") and hunger()<=start_hunger and not meal.fittings.box.visible,"standing early grants neither food nor leftovers")
+			check(not pin.visible and not c.model.data.five_day.world.pizza.has("souvenir"),"leaving early removes the cup action without a keepsake")
 			check(p.global_position.distance_to(original_body)<.08 and Vector2(p.yaw,p.pitch).distance_to(original_look)<.02,"standing restores the aisle and original view")
 			await aim(c.targets.five_pizza_table)
 			key(KEY_E); key(KEY_E,false); await step(8)
@@ -118,6 +122,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			snap("stood")
 			print("TOAST palm=",grip," echo=",echo," ice=",taps)
 			check(c.objective_hud.visible and "背包" in c.handbook.quickbar.text,"standing returns the normal HUD")
+			var album=meal.fittings.Album
+			var photo=album.NEXT_DOOR if decline else album.EMPTY
+			check(meal.fittings.booth_print.get_meta("photo")==photo and meal.fittings.counter_print.get_meta("photo")==photo and c.public.five_day.world.pizza.get("souvenir")==photo,"the same photograph travels from the table to the till")
 			if decline: check(not echo and taps.is_empty() and not shots.has("toast"),"no unprompted reply")
 			else: check(grip<.012 and echo and taps.size()==2 and taps.has(0) and taps.has(2),"cup follows left grip; only the vacant opposite place answers")
 			print("SUPPER_SKIN palm=",contact," lip=",lip," bites=",bites.keys())

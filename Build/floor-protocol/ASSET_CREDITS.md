@@ -306,6 +306,10 @@ The giant head is extracted and sculpted from the previously imported `Character
 - `ash`、`enamel`、`old_zinc`：封窗木纹、设备烤漆、折弯件和电源金属表面。
 - `aid`、`battery`、`torch`、`bracket`、`power_station`：单件透明插画。食物、日用、洗衣、维修、避难、巡查与光学设备合绘在 `provisions`、`everyday`、`laundry`、`service`、`refuge`、`watch`、`optics`，格位与物品身份以 [item_icons.gd](scripts/item_icons.gd) 为准。
 
+### 槐荫里沿街商铺 · assets/fieldwork
+
+邻里餐馆与洗衣店（shopfronts）、六一二便利店与小满披萨（storefronts）、门楣与汤面灯箱（market_glass）、便利店营业吊牌（market_hours）、照相馆与落闸（studio_shutter）、手写黑板（pizza_chalk）、带走餐盒（pizza_carton）、烤饼表面（oven_pie）、双款汽水杯纸（xiaoman_soda）、店铺旧海报（xiaoman_prints）与虚构街坊的八张合照和随拍（xiaoman_album）由 OpenAI ImageGen 为本作生成。灯箱、挂架、霓虹灯管、餐盒装配和切片截面由工程程序建模。沿用原街区建筑、门窗与交互位置；原场景和物品授权见对应条目。
+
 ### 近景人物 · assets/cast_detail
 
 81 套外观沿用工程内 Characters_psx_01 的原骨架、蒙皮和基础服装贴图。两张虚构成年人物面部图集（plates_0、plates_1）和一张服装图集（plates_2）由 OpenAI ImageGen 生成，保存为带 mipmap 的 Godot 纹理资源。22 套外观使用单独标定的五官，六名住户另有服装细节。眼镜为工程自制的蒙皮网格。

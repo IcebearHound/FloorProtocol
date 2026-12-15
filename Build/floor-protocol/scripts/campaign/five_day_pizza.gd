@@ -19,6 +19,7 @@ var modifiers={}
 var slices={}
 var drinks=preload("res://scripts/campaign/booth_toast.gd").new()
 var food_segments=[]
+const Signs=preload("res://scripts/campaign/shop_signs.gd")
 const SEATS=[0,2,1,3,4,6,5,7]
 const Slice=preload("res://scripts/campaign/five_day_pizza_slice.gd")
 const Hands=preload("res://scripts/campaign/five_day_pizza_hands.gd")
@@ -34,17 +35,21 @@ func set_tables():
 	# Centre each tray between the two places. The table setting temporarily
 	# replaces the imported used dishes while the shop is serving.
 	var source=w.Assets.instantiate("pizza")
-	var wedge=Slice.build(source); source.free()
+	var wedges=[]
+	for segment in 8:
+		wedges.append(Slice.build(source,0,segment))
+	source.free()
 	for front in [0,1,4,5]:
 		var at=drinks.place(front)+Vector3(0,.835,-.79)
 		var node=Node3D.new(); props.add_child(node); node.position=Space.point(c,"B06",at); food.append(node)
 		var segments=[]
 		for segment in 8:
-			var piece=wedge.duplicate(); node.add_child(piece); piece.rotation.y=segment*TAU/8
+			var piece=wedges[segment].duplicate(); node.add_child(piece); piece.rotation.y=segment*TAU/8
+			piece.position=piece.basis.x*.002
 			piece.scale.y*=.49
 			segments.append(piece)
 		food_segments.append(segments)
-	wedge.free()
+	for piece in wedges: piece.free()
 	radio=w.Assets.instantiate("radio"); radio.name="ShopEmergencyRadio"; props.add_child(radio); radio.position=Space.point(c,"B06",Vector3(62.01,1.52,-62.065)); radio.rotation.y=PI
 	var host=load("res://scripts/staff_avatar.gd").new(); host.name="PizzaHost"; props.add_child(host); host.build(false,3,"cast/psx/Character_13"); host.position=Space.point(c,"B06",Vector3(60.11,.04,-67.89)); host.rotation.y=0
 	fittings=preload("res://scripts/campaign/diner_fittings.gd").new()
@@ -55,7 +60,7 @@ func initialize(event: String):
 	if event!="D3-03": return
 	c.model.data.five_day.world["pizza"]={"active":false,"elapsed":0.0,"seats":{},"eaten":false,"packed":false,"initiator":0}
 	w.set_door("pizza_entry_0",true); w.set_door("pizza_entry_1",true)
-	c.model.record_dialogue("披萨店主 · 原登记电话","都过来吃吧，我明天不开了。今天这些总得吃掉。你们家几个？一块儿来。",0)
+	c.model.record_dialogue("小满披萨 · 原登记电话","今天我请客。靠窗那桌给你们留着呢，趁热来。明天就歇了。",0)
 
 func inside(p) -> bool:
 	var at=Space.legacy(c,"B06",p.global_position-c.ORIGIN)
@@ -110,6 +115,7 @@ func effect(event: String,task: String,who: Dictionary):
 		# existing timed share stays cancellable and owns all nutrition.
 		start(who,false)
 	elif task=="share":
+		s.souvenir=drinks.keepsake(s)
 		stand(s); s.eaten=true
 		for id in c.game.players:
 			if not c.model.data.get("nutrition",{}).has(str(id)): Nutrition.bind(c.model.data,id,c.member_tokens.get(id,"five-meal-"+str(id)))
@@ -179,6 +185,8 @@ func restore():
 func visuals(delta: float=0.):
 	if not is_instance_valid(props): return
 	var f=c.public.five_day; var s=f.world.get("pizza",{})
+	# The owner never came back to erase the last invitation.
+	Signs.menu(c.map,not s.is_empty() or "D3-03" in f.get("history",[]) or int(c.public.day)>3)
 	props.visible=not s.is_empty() and f.event in ["D3-03","D3-04"]
 	if props.visible and not is_instance_valid(fittings): set_tables()
 	if is_instance_valid(fittings):
@@ -206,9 +214,9 @@ func visuals(delta: float=0.):
 
 func dialogue(task: String) -> String:
 	match task:
-		"gather": return "店主：坐吧，趁热吃。今天这些总得分掉。"
-		"share": return "大家吃完了这一轮披萨。店里暂时安静下来。"
-		"pack": return "店里的电话响了。店主：你慢慢说，谁进去了？"
+		"gather": return "店主：坐。汽水都倒好了，碰一个吧。"
+		"share": return "吃完了。柜台上的铃响了一声。"
+		"pack": return "店主：托着底，烫。\n电话响了。店主：喂？……你说谁进去了？"
 		"window": return "东侧街口的人群正从营地方向跑来。社区广播：附近居民尽快返回小区，从东侧折叠门进入。"
 	return ""
 
@@ -219,9 +227,12 @@ func mouth_amount() -> float:
 	return smoothstep(5.2,5.65,elapsed)*(1.0-smoothstep(5.9,6.3,elapsed))
 
 func ensure_hands():
+	var seats=c.public.five_day.world.pizza.seats
 	for id in modifiers.keys():
 		var modifier=modifiers[id]; var p=c.game.players.get(id)
-		if not is_instance_valid(modifier) or not is_instance_valid(p) or modifier.equipment!=p.equipment:
+		var segment=6 if int(seats.get(str(id),0))%4<2 else 2
+		var moved=slices[id][0].get_meta("pie_segment",segment)!=segment
+		if moved or not is_instance_valid(modifier) or not is_instance_valid(p) or modifier.equipment!=p.equipment:
 			if is_instance_valid(modifier): modifier.queue_free()
 			modifiers.erase(id)
 			for piece in slices.get(id,[]):
@@ -232,8 +243,10 @@ func ensure_hands():
 		if modifiers.has(id) or not is_instance_valid(p.equipment) or not is_instance_valid(p.equipment.rig): continue
 		var modifier=Hands.new(); p.equipment.rig.add_child(modifier); modifier.build(self,p); modifiers[id]=modifier
 		var source=w.Assets.instantiate("pizza"); var pieces=[]
+		# Take the exact segment that disappears from this side of the tray.
+		var segment=6 if int(seats.get(str(id),0))%4<2 else 2
 		for bite in 3:
-			var piece=Slice.build(source,bite)
+			var piece=Slice.build(source,bite,segment)
 			preload("res://scripts/held_prop_factory.gd").close_pizza_cuts(piece,Slice.BITTEN[bite])
 			for mesh in piece.find_children("*","MeshInstance3D",true,false): mesh.scale.y*=.49
 			props.add_child(piece); piece.hide(); pieces.append(piece)

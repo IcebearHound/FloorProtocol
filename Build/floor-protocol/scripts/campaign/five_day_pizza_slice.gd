@@ -1,9 +1,15 @@
 extends RefCounted
-## Slice the indexed pizza mesh, preserving its UVs and original materials.
+## The district's indexed disc gets a raised, hand-shaped crust. Other
+## authored pies still use geometric clipping with the original UVs.
 ## The three bite meshes remove food geometry instead of shrinking a prop.
 const BITTEN=[0.,.074,.138]
-static func build(source: Node3D,bite: int=0) -> Node3D:
+const Oven=preload("res://scripts/campaign/baked_pie.gd")
+static func build(source: Node3D,bite: int=0,segment: int=0) -> Node3D:
 	var root=source.duplicate() as Node3D
+	if source.scene_file_path=="res://assets/five-day/pizza.glb" and root.has_node("IndexedPizza"):
+		root.get_node("IndexedPizza").mesh=Oven.portion(segment,BITTEN[bite])
+		root.set_meta("pie_segment",segment)
+		return root
 	for node in root.find_children("*","MeshInstance3D",true,false):
 		var result=ArrayMesh.new()
 		for surface in node.mesh.get_surface_count():
