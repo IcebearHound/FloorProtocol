@@ -290,3 +290,11 @@ The giant head is extracted and sculpted from the previously imported `Character
 `assets/ui/registry/rain/` 中的美术由同一工具生成。正面雨窗将七楼雨廊 `passage.png`、伞下访客 `visitor.png` 和湿手印遮罩 `palm.png` 合成在一块玻璃上，窗边贴着 `notice.png`。读档楼窗共用湿手印遮罩。菜单沿用干刷朱砂笔触 `stroke.png` 和横向旧档案纸 `docket.png`。
 
 环境音和拟音由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，未使用外部录音。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 用于值班室雨窗和加载画面的楼窗。
+
+## 槐荫里 · 住宅与随身物品
+
+`assets/fieldwork/` 中的原画和材质由 OpenAI 图像生成工具为本项目制作。场景中的五金、布面、机身和读数分别由游戏网格与实时状态组成。
+
+- `foyer_oil`、`old_brass`、`porch_number`、`forget_me_not`：磨旧的入户门漆、黄铜、槐荫里 A02 搪瓷门牌、褪色碎花棉布。
+- `ash`、`enamel`、`old_zinc`：封窗木纹、设备烤漆、折弯件和电源金属表面。
+- `aid`、`battery`、`torch`、`bracket`、`power_station`：单件透明插画。食物、日用、洗衣、维修、避难、巡查与光学设备合绘在 `provisions`、`everyday`、`laundry`、`service`、`refuge`、`watch`、`optics`，格位与物品身份以 [item_icons.gd](scripts/item_icons.gd) 为准。

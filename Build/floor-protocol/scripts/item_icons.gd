@@ -10,6 +10,9 @@ const FIELD_ART = "res://assets/ui/items/field/"
 const FIELD_SCANS = {
 	"aid": "res://assets/fieldwork/aid.png",
 	"battery": "res://assets/fieldwork/battery.png",
+	"flashlight": "res://assets/fieldwork/torch.png",
+	"repair_stock": "res://assets/fieldwork/bracket.png",
+	"portable_power": "res://assets/fieldwork/power_station.png",
 }
 const FIELD_IDS = [
 	"aid", "alley_module", "badge", "bandage", "battery", "blueprint", "bread",
@@ -24,6 +27,46 @@ const FIELD_IDS = [
 ]
 const FIELD_ART_ALIASES = {"care_water": "water", "care_kit": "medical_kit", "evac_toolbox": "well_toolbox"}
 
+# Slots follow the painted sheets, left to right. AtlasTexture keeps the
+# cutouts on a shared GPU page. All non-UI (3D printed) assets stay separate.
+const SHEETS={
+	"provisions":["food","bread","dumplings","noodle_soup","pizza","sandwich","muffin","curry","water"],
+	"everyday":["phone","bandage","repair_pliers","paper_map","medical_kit","radio","medical_card","medical_record","powerbank"],
+	"laundry":["parcel","dirty_sheet","laundry_ticket","clean_laundry","cloth","dirty_laundry","clinic_crate","contaminated_parcel","dirty_canvas"],
+	"service":["tester","alley_module","well_bypass","wedge","strap","parts","well_toolbox","fixed_alarm","window_boards"],
+	"refuge":["blueprint","plate_rubbing","replacement_glass","hatch_brace","hatch_bar","water_cargo","defibrillator","care_dressing","medicine"],
+	"watch":["badge","case","detector","fuse","lure","resident_key","tapes","terminal","tool"],
+	"optics":["camera","spiderbot"],
+}
+
+static func artwork(asset: String) -> Texture2D:
+	if FIELD_SCANS.has(asset): return load(FIELD_SCANS[asset])
+	for page in SHEETS:
+		var index=SHEETS[page].find(asset)
+		if index<0: continue
+		var cut=AtlasTexture.new()
+		cut.atlas=load("res://assets/fieldwork/"+page+".png")
+		var columns=2 if page=="optics" else 3
+		var width=cut.atlas.get_width()/columns
+		var row=floori(float(index)/columns)
+		var start=Vector2((index%columns)*width,row*width)
+		# Fit the actual transparent gutters, particularly the clipboard
+		# clip and rolled canvas, rather than cutting the top off a prop.
+		if page=="everyday": start.y=[0,409,819][row]
+		if asset=="dirty_canvas": start.x-=14
+		if asset=="strap": start.x-=8
+		if asset=="case": start.x+=8
+		if asset=="noodle_soup": start.x+=4
+		# Mips sample both sides of the atlas boundary. Leave the empty
+		# part of a close neighbour's cell transparent, not in the sample.
+		var left=24 if asset=="detector" else 0
+		var right=28 if asset=="contaminated_parcel" else 0
+		cut.region=Rect2(start+Vector2(left,0),Vector2(width-left-right,width))
+		cut.margin=Rect2(left,0,left+right,0)
+		cut.filter_clip=true
+		return cut
+	return load(FIELD_ART+asset+".svg")
+
 static func field_asset_id(key: String) -> String:
 	if key.begins_with("npc_") and key.ends_with("_key"): return "resident_key"
 	if key in FIELD_IDS: return key
@@ -33,7 +76,7 @@ static func field_texture(key: String) -> Texture2D:
 	var asset=field_asset_id(key)
 	if asset.is_empty(): return null
 	var name="field:"+asset
-	if not textures.has(name): textures[name]=load(FIELD_SCANS.get(asset,FIELD_ART+asset+".svg"))
+	if not textures.has(name): textures[name]=artwork(asset)
 	return textures[name]
 
 static func survival_texture(key: String) -> Texture2D:

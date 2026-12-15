@@ -786,6 +786,7 @@ func refresh_inventory_detail():
 		var picture=preload("res://scripts/story_document_model.gd").art(selected_item) if selected_item=="blueprint" else inv.item_icon(selected_item)
 		inventory_inspection.examine(c,selected_item,picture,number)
 	elif looking and selected_item=="phone": inventory_inspection.update_phone(c)
+	elif looking and selected_item=="portable_power": inventory_inspection.update_power(c)
 	if inspect:
 		inventory_actions.visible=inventory_equip.visible or inventory_notes_button.visible
 		var accent: StyleBox=inventory_quiet_action if inventory_use.visible else InventorySkin.slot("primary")

@@ -86,7 +86,9 @@ static func instantiate(key: String) -> Node3D:
 	var path=str(definition.get("scene",""))
 	if not path.is_empty() and ResourceLoader.exists(path):
 		var model=load(path).instantiate()
-		if key in ["pliers","door_wedge","power_tester","bypass_module"]:
+		if key=="portable_power":
+			preload("res://scripts/campaign/workshop_metal.gd").fit(model)
+		elif key in ["pliers","door_wedge","power_tester","bypass_module"]:
 			preload("res://scripts/campaign/service_fittings.gd").dress(key,model)
 		return model
 	if definition.has("video") and FileAccess.file_exists(definition.video):

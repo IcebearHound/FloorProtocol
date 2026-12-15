@@ -96,6 +96,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		rig=Props.create(item,library)
 	if item=="radio": retract_aerial(rig)
 	if item=="phone" and chapter is Node: update_phone(chapter)
+	if item=="portable_power" and chapter is Node: update_power(chapter)
 	bounds=library.bounds(rig)
 	rig.position-=bounds.get_center()
 	bounds.position=-bounds.size*.5
@@ -103,7 +104,9 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	yaw=.59; pitch=.44
 	match item:
 		"flashlight","strap": yaw=1.15
-		"parts","pizza","repair_stock": pitch=.95
+		"parts","pizza": pitch=.95
+		"repair_stock": yaw=.38; pitch=.33
+		"portable_power": yaw=PI-.36; pitch=.26
 		"defibrillator": yaw=.21; pitch=1.13
 		"repair_pliers": pitch=1.23; yaw=1.02
 		"tester": pitch=1.05; yaw=.78
@@ -118,6 +121,13 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	art.texture=surface.get_texture()
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape=Control.CURSOR_DRAG
+
+func update_power(chapter):
+	var face=rig.get_child(0)
+	var before=face.get_meta("meter",-1)
+	preload("res://scripts/campaign/five_day_charge_panel.gd").readout(face,chapter.public)
+	if before!=face.get_meta("meter",-1):
+		surface.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func update_phone(chapter):
 	var code=rig.get_node("PhoneItemScreen")

@@ -1,16 +1,16 @@
 extends RefCounted
-## The patio has authored opposing faces. Keep their geometry and collision,
+## The patio and entry have opposing faces. Keep their geometry and collision,
 ## but give only the outward-facing triangles the exterior sunlight layer.
 static func panel(mesh: MeshInstance3D) -> bool:
 	var source=str(mesh.get_meta("source_node",mesh.name))
 	return source.begins_with("garden_gate") or str(mesh.get_parent().name)=="NightPaneAndFrame"
 
-static func split(mesh: MeshInstance3D,home: Node3D,interior_layer: int):
+static func split(mesh: MeshInstance3D,frame: Node3D,interior_layer: int,outward=Vector3.FORWARD):
 	if mesh.has_meta("home_portal_side") or not mesh.mesh is ArrayMesh: return
 	var source=mesh.mesh
 	if source.get_blend_shape_count()>0 or mesh.skin: return
 	var inside=ArrayMesh.new(); var outside=ArrayMesh.new()
-	var normal_basis=home.global_basis.inverse()*mesh.global_basis.inverse().transposed()
+	var normal_basis=frame.global_basis.inverse()*mesh.global_basis.inverse().transposed()
 	for s in source.get_surface_count():
 		if source.surface_get_primitive_type(s)!=Mesh.PRIMITIVE_TRIANGLES: return
 		var arrays=source.surface_get_arrays(s); var vertices=arrays[Mesh.ARRAY_VERTEX]
@@ -22,9 +22,9 @@ static func split(mesh: MeshInstance3D,home: Node3D,interior_layer: int):
 		var inner=PackedInt32Array(); var outer=PackedInt32Array()
 		for i in range(0,indices.size(),3):
 			var normal=(normal_basis*(normals[indices[i]]+normals[indices[i+1]]+normals[indices[i+2]])).normalized()
-			# This original doorway faces the back garden (-Z in the house).
+			# The garden faces -Z in house space; the entry faces +Z in hinge space.
 			# Frame edges and handles belong to the dim indoor receiving side.
-			var target=outer if normal.dot(Vector3.FORWARD)>.5 else inner
+			var target=outer if normal.dot(outward)>.5 else inner
 			for j in 3: target.append(indices[i+j])
 		var material=mesh.get_active_material(s)
 		if material is BaseMaterial3D:

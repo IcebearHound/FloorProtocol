@@ -10,6 +10,11 @@ static func steps(map: Node3D,layer: int) -> Array:
 	var jobs=[]
 	var home=map.get_node("Buildings/HouseA")
 	var visual=map.get_node("Buildings/A02")
+	var front=home.get_node("Door_home_door")
+	if not front.has_node("HallBrass"):
+		jobs.append(preload("res://scripts/campaign/foyer_leaf.gd").install.bind(front,layer))
+	if not home.has_node("PrintedCotton"):
+		jobs.append(preload("res://scripts/campaign/printed_cotton.gd").install.bind(home,visual,layer))
 	if not home.has_node("ReadingRoom"):
 		jobs.append(bedrooms.bind(home,visual,layer))
 		jobs.append(living.bind(home,visual,layer))
@@ -172,10 +177,5 @@ static func porch(home: Node3D):
 		b.box(Vector3(x,1.797,5.288),Vector3(.012,2.663,.013),b.BRASS,b.METAL)
 	b.box(Vector3(-1.655,3.138,5.241),Vector3(1.247,.104,.117),paint)
 	b.runner(Vector3(-1.659,.478,5.731),Vector2(1.184,.72),paint)
-	b.box(Vector3(-2.593,1.899,5.221),Vector3(.492,.387,.126),paint)
-	b.box(Vector3(-2.593,2.115,5.216),Vector3(.536,.057,.186),b.INK)
-	b.box(Vector3(-2.593,1.996,5.287),Vector3(.364,.049,.009),b.INK)
-	b.box(Vector3(-2.593,1.845,5.287),Vector3(.209,.077,.011),b.BRASS,b.METAL)
-	for j in 5:
-		b.box(Vector3(-2.69+j*.048,1.755,5.285),Vector3(.022,.019,.011),b.INK)
+	preload("res://scripts/campaign/foyer_leaf.gd").letter_box(home)
 	b.mount(home,"PorchJoinery",1,31)

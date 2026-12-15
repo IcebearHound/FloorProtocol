@@ -35,7 +35,7 @@ static func create(key: String,library) -> Node3D:
 		return holder
 	var physical=preload("res://scripts/campaign/physical_items.gd")
 	if key=="repair_stock":
-		build_frame_kit(holder,library); return holder
+		preload("res://scripts/campaign/workshop_metal.gd").kit(holder); return holder
 	if key=="parts":
 		preload("res://scripts/campaign/service_fittings.gd").dress("parts",holder)
 		return holder
@@ -94,25 +94,6 @@ static func create(key: String,library) -> Node3D:
 
 # Two spare fasteners clipped into a folded steel bracket, rather than
 # one 32 cm bolt that occludes the actual work. Same model in either hand.
-static func build_frame_kit(holder: Node3D,library):
-	var bracket=Node3D.new(); bracket.name="SpringKit"; holder.add_child(bracket)
-	var steel=StandardMaterial3D.new(); steel.albedo_color=Color("65727a"); steel.metallic=.52; steel.roughness=.36
-	var edge=steel.duplicate(); edge.albedo_color=Color("d2dad7")
-	var tape=steel.duplicate(); tape.albedo_color=Color("df8c43"); tape.metallic=0
-	for part in [["Web",Vector3(.164,.078,.008),Vector3.ZERO,steel],
-		["Lip",Vector3(.164,.007,.035),Vector3(0,-.038,.014),edge],
-		["Fold",Vector3(.009,.078,.034),Vector3(.078,0,.013),steel],
-		["Tape",Vector3(.026,.083,.014),Vector3(-.049,0,-.001),tape],
-		["Stripe",Vector3(.004,.083,.015),Vector3(-.042,0,-.001),steel],
-		["Stripe2",Vector3(.004,.083,.015),Vector3(-.051,0,-.001),steel]]:
-		var mesh=BoxMesh.new(); mesh.size=part[1]
-		var piece=MeshInstance3D.new(); piece.mesh=mesh; piece.material_override=part[3]
-		piece.name=part[0]; piece.position=part[2]; bracket.add_child(piece)
-	for x in [-.009,.041]:
-		var bolt=preload("res://scripts/campaign/five_day_assets.gd").instantiate("frame_bolt"); bracket.add_child(bolt)
-		var bounds=library.bounds(bolt); var ratio=.041/maxf(.001,bounds.size.length())
-		bolt.scale*=ratio; bolt.position=Vector3(x,.002,.009)-bounds.get_center()*ratio
-
 static func marker_transform(holder: Node3D,marker_name: String) -> Transform3D:
 	# Preserve every nested affine transform, including model scale. This also
 	# works before entering a World3D and never subtracts global coordinates.
