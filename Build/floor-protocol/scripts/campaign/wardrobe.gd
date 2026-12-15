@@ -71,7 +71,9 @@ func apply_outfit(p):
 			for s in range(original.get_surface_count()):
 				var arrays=original.surface_get_arrays(s).duplicate(true)
 				var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
-				var colors=PackedColorArray(); colors.resize(vertices.size())
+				var colors=arrays[Mesh.ARRAY_COLOR]
+				if colors==null:
+					colors=PackedColorArray(); colors.resize(vertices.size()); colors.fill(Color.BLACK)
 				var stride=int(bones.size()/maxi(1,vertices.size())) if bones!=null else 0
 				for v in range(vertices.size()):
 					var cloth=0.0
@@ -82,13 +84,19 @@ func apply_outfit(p):
 						var tag=actor.Motion.tag(rig.get_bone_name(bone))
 						var bone_name=rig.get_bone_name(bone).to_lower()
 						if tag in ["hips","spine","chest","left_thigh","right_thigh","left_shin","right_shin","left_arm","right_arm","left_forearm","right_forearm"] or "shoulder" in bone_name: cloth+=weights[v*stride+j]
-					colors[v]=Color(1 if cloth>.5 else 0,0,0,1)
+					colors[v].r=1.0 if cloth>.5 else 0.0
 				arrays[Mesh.ARRAY_COLOR]=colors
 				masked.add_surface_from_arrays(original.surface_get_primitive_type(s),arrays,[],{},original.surface_get_format(s)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 			node.set_meta("outfit_masked",masked)
 		node.mesh=node.get_meta("outfit_masked")
 		for s in range(materials.size()):
 			var source=materials[s]
+			if source is ShaderMaterial and source.shader==preload("res://shaders/cast_detail.gdshader"):
+				var tailored=source.duplicate()
+				tailored.set_shader_parameter("cloth_color",COLORS[p.home_outfit])
+				node.set_surface_override_material(s,tailored)
+				continue
+			node.set_surface_override_material(s,source)
 			if not source is StandardMaterial3D or not source.albedo_texture: continue
 			var mat=ShaderMaterial.new(); mat.shader=preload("res://shaders/wardrobe_cloth.gdshader")
 			mat.set_shader_parameter("atlas",source.albedo_texture); mat.set_shader_parameter("base_color",source.albedo_color); mat.set_shader_parameter("cloth_color",COLORS[p.home_outfit]); node.set_surface_override_material(s,mat)

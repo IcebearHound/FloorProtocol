@@ -24,6 +24,7 @@ var animation_sleep_time=0.0
 var animation_resume_active=true
 var animation_resume_mode=Node.PROCESS_MODE_INHERIT
 var motion_visibility: VisibleOnScreenNotifier3D
+var detailed_face: MeshInstance3D
 
 func _ready():
 	add_to_group("dialogue_actors")
@@ -61,6 +62,7 @@ func _ready():
 			model.set_meta("equipment_rest_transform",model.transform)
 		var refreshed=Motion.build(self)
 		animation=refreshed.player; animated_bones=refreshed.bones
+	install_detail()
 	if animation.has_animation("motion/"+locomotion):
 		animation.play("motion/"+locomotion); animation.seek(0,true)
 
@@ -92,8 +94,27 @@ func build(threat: bool=false,role: int=0,skin: String=""):
 		if not rigs.is_empty(): skeleton=rigs[0]
 	animation.play("motion/idle")
 	animation.seek(0,true)
+	install_detail()
 	if threat:
 		weapon=load("res://scripts/actor_weapon.gd").new(); add_child(weapon); weapon.build(self)
+
+func install_detail():
+	# Keep the original fit, bone binds, clips and gameplay anchors. Both
+	# prepacked residents and dynamically built visitors use this same mesh.
+	detailed_face=null
+	if DisplayServer.get_name()=="headless" or not appearance.begins_with("cast/psx/Character_"): return
+	var path="res://assets/cast_detail/"+appearance.get_file().trim_prefix("Character_")+".res"
+	if not ResourceLoader.exists(path): return
+	for body in model.find_children("*","MeshInstance3D",true,false):
+		if not body.skin or not body.mesh: continue
+		var original=body.get_active_material(0)
+		body.mesh=load(path)
+		if body.mesh.surface_get_material(0) is ShaderMaterial:
+			body.set_surface_override_material(0,null)
+			detailed_face=body
+		else:
+			body.set_surface_override_material(0,original)
+		break
 
 func find_nodes(n: Node):
 	if n is MeshInstance3D: preload("res://scripts/asset_library.gd").bind_parent_skin(n)

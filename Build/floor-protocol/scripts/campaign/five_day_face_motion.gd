@@ -1,5 +1,7 @@
 extends Node3D
-## Original low-poly lips with animated corner lift / silent mouth opening.
+## Detailed faces deform the painted lip line in skinned UV space. Other
+## visitors retain the original tracked lip geometry.
+var detailed_face: MeshInstance3D
 @export var expression="smile"
 @export var amount=0.0
 var avatar_ref: WeakRef
@@ -14,6 +16,10 @@ var mouth_offset=Vector3(0,.027,.16)
 var rest_head_basis=Basis.IDENTITY
 func bind(avatar):
 	avatar_ref=weakref(avatar)
+	detailed_face=avatar.detailed_face
+	if detailed_face:
+		lip.hide(); mouth.hide()
+		return
 	mouth_offset.y=MOUTH_HEIGHT.get(avatar.appearance,.027)
 	if avatar.skeleton:
 		for i in avatar.skeleton.get_bone_count():
@@ -57,6 +63,9 @@ func _ready():
 	mouth=MeshInstance3D.new(); mouth.name="MouthCavity"; add_child(mouth); mouth.mesh=SphereMesh.new(); mouth.mesh.radius=.029; mouth.mesh.height=.058; mouth.mesh.radial_segments=12; mouth.mesh.rings=4
 	var dark=StandardMaterial3D.new(); dark.albedo_color=Color("302329"); dark.roughness=1; mouth.material_override=dark; mouth.position.z=-.001
 func shape(value: float):
+	if is_instance_valid(detailed_face):
+		detailed_face.set_instance_shader_parameter("expression",value if expression=="smile" else -value)
+		return
 	if mesh_expression!=expression:
 		lip.mesh=preload("res://scripts/prepared_interactions.gd").expression(expression)
 		mesh_expression=expression; last_amount=-1.0
@@ -64,10 +73,13 @@ func shape(value: float):
 	last_amount=value; lip.set_blend_shape_value(0,value)
 	var width=.027+.005*value; var gap=.001 if expression=="smile" else .008*value
 	mouth.scale=Vector3(width/.029,maxf(.015,gap/.029),.15); mouth.visible=expression!="smile" and value>.12
+func _exit_tree():
+	if is_instance_valid(detailed_face): detailed_face.set_instance_shader_parameter("expression",0.)
+
 func _process(delta: float):
 	clock+=delta
 	var avatar=avatar_ref.get_ref() if avatar_ref else null
-	if avatar:
+	if avatar and not is_instance_valid(detailed_face):
 		top_level=true; var at=avatar.global_position+Vector3(0,1.64,.105)
 		var basis=avatar.global_basis.orthonormalized()
 		if avatar.skeleton and head_bone>=0:
