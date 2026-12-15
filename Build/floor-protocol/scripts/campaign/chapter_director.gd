@@ -154,6 +154,8 @@ var threat_nav_ready=false
 var threat_nav_clock=0.0
 var optical_views={}
 var optical_samples={}
+const Cadence=preload("res://scripts/campaign/optical_cadence.gd")
+var optical_cadence=Cadence.new()
 var camera_status: Label
 var switchboard
 var facility_story: Node
@@ -2853,26 +2855,34 @@ func note_optical_sample(key: String):
 	optical_samples[key]=float(public.total_time)
 	if is_instance_valid(optical_archive): optical_archive.note_sample(key,public)
 
-func update_cameras():
-	if map_kind!="home" or not is_instance_valid(map): return
+func mount_views() -> Dictionary:
 	var views={"entry":[Vector3(-1.6,2.3,5.4),Vector3(.5,1.3,7.5)],"elevator":[Vector3(7.5,2.3,8.8),Vector3(-4,1.2,7.7)],"living":[Vector3(4,2.3,4.8),Vector3(-2,1.2,0)]}
 	if Layout.active(self): views=Layout.camera_views(self)
 	else:
 		for key in views: views[key]=[ORIGIN+views[key][0],ORIGIN+views[key][1]]
+	return views
+
+func update_cameras():
+	if map_kind!="home" or not is_instance_valid(map): return
+	var views={}
+	var background=[]
 	var online=Household.cameras_online(public)
-	var sampled_this_frame=false
+	var environment=device_optical_environment() if not public.cameras.is_empty() else null
 	# A historical frame is already an ImageTexture. Keep recording every
 	# channel at its normal background cadence while replay is on screen.
 	var live_requested=(modal_key in ["monitor","computer"] or modal_key=="handbook" and handbook.page=="monitor" and handbook.phone.device_online("monitor")) and panel.visible
 	live_requested=live_requested and (not is_instance_valid(optical_archive) or optical_archive.selected<0)
 	for key in public.cameras:
-		if not views.has(key) or not targets.has("camera_"+key): continue
+		if not targets.has("camera_"+key): continue
 		if not optical_views.has(key):
+			# Mount transforms matter only when fitting a lens, not each frame.
+			if views.is_empty(): views=mount_views()
+			if not views.has(key): continue
 			var v=SubViewport.new(); v.size=Vector2i(384,216); v.world_3d=game.get_world_3d(); v.render_target_update_mode=SubViewport.UPDATE_DISABLED; add_child(v)
 			# A monitor sees the same walls and openings as the player.
 			v.use_occlusion_culling=get_viewport().use_occlusion_culling
 			load("res://scripts/campaign/horror_presentation.gd").camera_fx(v,game.horror_fx)
-			var cam=Camera3D.new(); cam.name="OpticalCamera"; cam.fov=78; cam.environment=device_optical_environment(); cam.cull_mask=5; v.add_child(cam); cam.position=views[key][0]; cam.look_at(views[key][1]); optical_views[key]=v
+			var cam=Camera3D.new(); cam.name="OpticalCamera"; cam.fov=78; cam.environment=environment; cam.cull_mask=5; v.add_child(cam); cam.position=views[key][0]; cam.look_at(views[key][1]); optical_views[key]=v
 			if five_day.enabled() and key=="yard": cam.fov=95
 			var camera_target=targets["camera_"+key]
 			var housing=CameraMount.build(map,map.to_local(camera_target.global_position),views[key][1],camera_target.get_meta("surface_normal",Vector3.DOWN)); cameras[key]=housing
@@ -2882,13 +2892,19 @@ func update_cameras():
 			if base: base.hide()
 		var v=optical_views[key]
 		var optical_camera=v.get_node("OpticalCamera") as Camera3D
-		optical_camera.environment=device_optical_environment()
-		if online and Household.camera_online(public,key):
-			if live_requested and key==channel: v.render_target_update_mode=SubViewport.UPDATE_ALWAYS; note_optical_sample(str(key))
-			elif not sampled_this_frame and float(public.total_time)-float(optical_samples.get(key,-10))>1:
-				v.render_target_update_mode=SubViewport.UPDATE_ONCE; note_optical_sample(str(key)); sampled_this_frame=true
-			elif v.render_target_update_mode==SubViewport.UPDATE_ALWAYS: v.render_target_update_mode=SubViewport.UPDATE_DISABLED
-		else: v.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		if optical_camera.environment!=environment: optical_camera.environment=environment
+		if not online or not Household.camera_online(public,key):
+			v.render_target_update_mode=SubViewport.UPDATE_DISABLED
+		elif live_requested and key==channel:
+			v.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+			note_optical_sample(str(key))
+		else:
+			if v.render_target_update_mode==SubViewport.UPDATE_ALWAYS: v.render_target_update_mode=SubViewport.UPDATE_DISABLED
+			background.append(key)
+	var due=optical_cadence.next(background,optical_samples,float(public.total_time),Engine.get_process_frames())
+	if not due.is_empty():
+		optical_views[due].render_target_update_mode=SubViewport.UPDATE_ONCE
+		note_optical_sample(due)
 	for key in optical_views.keys():
 		if not public.cameras.has(key):
 			optical_views[key].queue_free(); optical_views.erase(key); optical_samples.erase(key)
@@ -2904,7 +2920,7 @@ func update_cameras():
 func clear_optics():
 	if is_instance_valid(optical_archive): optical_archive.clear()
 	for v in optical_views.values(): v.queue_free()
-	optical_views.clear(); optical_samples.clear(); camera_view=null; cameras.clear()
+	optical_views.clear(); optical_samples.clear(); optical_cadence=Cadence.new(); camera_view=null; cameras.clear()
 
 func enter_facility():
 	# Build the facility's walkable grid when it first becomes the playable

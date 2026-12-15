@@ -1,6 +1,7 @@
 extends RefCounted
 const TREE_LOD="res://assets/huaiyin-v6-tree-canopy-lod.res"
 const CITY_INDICES=preload("res://assets/huaiyin-city-index-lods.res")
+const SKYLINE=preload("res://assets/huaiyin-skyline-indices.res")
 
 static func city_signature(source: ArrayMesh) -> String:
 	var hash=HashingContext.new(); hash.start(HashingContext.HASH_SHA256)
@@ -29,7 +30,10 @@ static func city_lod(source: ArrayMesh) -> ArrayMesh:
 			var vertex=bytes.decode_u16(index*2) if stride==2 else bytes.decode_u32(index*4)
 			if vertex>=vertex_count: return source
 		surfaces[surface].index_count=count; surfaces[surface].index_data=bytes
-		surfaces[surface].erase("lods")
+		# Low quality has a different first index buffer. Retain the
+		# distant tiers only if even the closest tier is lighter than it.
+		if surface!=source.get_meta("skyline_surface",-1) or surfaces[surface].lods[1].size()>=bytes.size():
+			surfaces[surface].erase("lods")
 		# Bind the live material, including runtime distance haze, never an
 		# editor snapshot. Every other original packed attribute stays intact.
 		surfaces[surface].material=source.surface_get_material(surface)
@@ -125,8 +129,9 @@ static func retire_base_occluders(map: Node3D) -> int:
 
 static func apply_tree_lods(map: Node3D) -> int:
 	# The optimized base surface is byte-identical; three additional index
-	# levels only reduce distant detail. Keep the validated GL path unchanged.
-	if RenderingServer.get_current_rendering_method()!="forward_plus": return 0
+	# levels only reduce distant detail. Both desktop renderers select the
+	# index buffer per lens, including small security-camera viewports.
+	if RenderingServer.get_current_rendering_method() not in ["forward_plus","gl_compatibility"]: return 0
 	var decoration=map.get_node_or_null("Decoration")
 	if not decoration: return 0
 	var candidate: ArrayMesh=load(TREE_LOD)
@@ -147,9 +152,51 @@ static func apply_tree_lods(map: Node3D) -> int:
 			node.mesh=sources[source]; node.lod_bias=8.0; count+=1
 	return count
 
+# Only the distant metal and cornice trim gets new index levels. Godot picks
+# the level from the projected error of each city cell for EACH lens. Near
+# geometry, glass, windows, lighting and haze retain the original attributes.
+# These three buffers are coupled to specific packed vertices in the district
+# (the same geometry keys as CITY_INDICES), not a node or material name.
+static func skyline_mesh(source: ArrayMesh) -> ArrayMesh:
+	if source.has_meta("skyline_surface"): return source
+	var heavy=false
+	for i in source.get_surface_count():
+		if source.surface_get_array_index_len(i)>=30000: heavy=true; break
+	if not heavy: return source
+	var tier: Dictionary=SKYLINE.get_meta("entries").get(city_signature(source),{})
+	if tier.is_empty(): return source
+	var surface=int(tier.surface)
+	var surfaces=source.get("_surfaces").duplicate(true)
+	surfaces[surface].lods=tier.lods
+	var result=ArrayMesh.new()
+	result.set("_surfaces",surfaces)
+	result.resource_name=source.resource_name
+	result.custom_aabb=source.custom_aabb
+	result.shadow_mesh=source.shadow_mesh
+	result.set_meta("skyline_surface",surface)
+	return result
+
+static func fit_skyline(map: Node3D):
+	if map.has_meta("native_city_rows") or map.get_meta("layout_revision","")!="huaiyin-v6": return
+	var families=city_sources(map)
+	for source in families:
+		var mesh=skyline_mesh(source)
+		if mesh==source: continue
+		# The imported MultiMeshes can also be in a second, still loading scene.
+		# Keep instance transforms intact and never modify a shared source.
+		var variants={}
+		for node in families[source]:
+			var original=node.multimesh
+			if not variants.has(original):
+				var variant=original.duplicate()
+				variant.mesh=mesh
+				variants[original]=variant
+			node.multimesh=variants[original]
+
 ## Forward+ uses both spatial tiers. GL keeps cheap ground batches intact;
 ## splitting only the expensive distant buildings avoids extra submissions.
 static func select_spatial_batches(map: Node3D):
+	fit_skyline(map)
 	var split_ground=RenderingServer.get_current_rendering_method()!="gl_compatibility"
 	for node in map.find_children("*","MultiMeshInstance3D",true,false):
 		var path=str(node.get_meta("spatial_chunk_source",str(map.get_path_to(node))))

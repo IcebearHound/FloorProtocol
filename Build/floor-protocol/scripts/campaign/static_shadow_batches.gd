@@ -94,9 +94,11 @@ static func eligible(node: MeshInstance3D,map: Node3D,cache: Dictionary={}) -> b
 		if arrays.size()!=Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX]==null or arrays[Mesh.ARRAY_VERTEX].is_empty(): return false
 		if (arrays[Mesh.ARRAY_NORMAL]!=null)!=normals: return false
 	return cull>=0 and node.transform.basis.determinant()>0
+static func supported() -> bool:
+	return DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]
+
 static func apply(map: Node3D) -> Dictionary:
-	if DisplayServer.get_name()=="headless": return {"reason":"no_shadow_renderer"}
-	if RenderingServer.get_current_rendering_method()!="forward_plus": return {"reason":"preserve_compatibility_shadow_path"}
+	if not supported(): return {"reason":"no_shadow_renderer"}
 	return build(map)
 static func candidates_for(map: Node3D) -> Array:
 	var candidates=[]
@@ -190,7 +192,7 @@ static func build(map: Node3D) -> Dictionary:
 
 static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 	if ticket!=loading.generation or not is_instance_valid(map): return false
-	if DisplayServer.get_name()=="headless" or RenderingServer.get_current_rendering_method()!="forward_plus" or map.has_meta("static_shadow_batches"): return true
+	if not supported() or map.has_meta("static_shadow_batches"): return true
 	var groups={}; var inputs={}; var clean_meshes={}; var start=Time.get_ticks_usec(); var clock=start
 	# Surface reads synchronize with the render thread. Yielding after every
 	# source forces a fresh renderer fence on every frame; small batches amortize

@@ -550,7 +550,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			paths.append(load("res://scripts/campaign/huaiyin_hospital.gd").ADDITION)
 			paths.append(load("res://scripts/campaign/huaiyin_courtyard.gd").ADDITION)
 			paths.append(load("res://scripts/campaign/huaiyin_sewer_layout.gd").HARDWARE)
-			if RenderingServer.get_current_rendering_method()=="forward_plus": paths.append(load("res://scripts/campaign/huaiyin_render_budget.gd").TREE_LOD)
+			if RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]: paths.append(load("res://scripts/campaign/huaiyin_render_budget.gd").TREE_LOD)
 		var cuts=load("res://scripts/campaign/vent_geometry_cut.gd").CACHE_PATH
 		if ResourceLoader.exists(cuts): paths.append(cuts)
 		for monster in ["res://assets/library/cast/wrapper/MonsterPSX.fbx","res://assets/library/cast/frankie/big frankie/big frankie.glb"]: paths.append(monster)

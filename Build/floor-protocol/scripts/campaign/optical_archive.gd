@@ -107,7 +107,9 @@ func note_sample(key: String,view: Dictionary):
 	# Bind the camera's story clock at the render request, not when delayed
 	# GPU readback arrives, or when the player later opens the timeline.
 	var sampled:=float(view.total_time)
-	if sampled-float(sample_at.get(key,-2))<1 or _readback_pending.has(key): return
+	# An in-flight ticket already owns its request stamp. The lens may
+	# advance before that ticket returns; preserve the next source's clock.
+	if sampled-float(sample_at.get(key,-2))<1: return
 	var stamp={"total":sampled}
 	if int(view.get("day",0))>0 and view.has("stage") and view.has("clock"):
 		stamp["story_day"]=int(view.day)
@@ -124,11 +126,12 @@ func capture():
 	if not chapter.Household.cameras_online(view): return
 	for key in chapter.optical_views:
 		if not chapter.Household.camera_online(view,key) or _readback_pending.has(key): continue
-		var time=float(view.total_time)
-		if time-float(sample_at.get(key,-2))<1: continue
-		if not chapter.optical_samples.has(key) or float(chapter.optical_samples[key])<=float(sample_at.get(key,-2)): continue
+		# Age the captured pixels, not the viewer. A frozen last live frame
+		# must not become a new recording a second after closing the panel.
+		var sampled=float(chapter.optical_samples.get(key,-2))
+		if sampled-float(sample_at.get(key,-2))<1: continue
 		var viewport=chapter.optical_views[key]
-		var stamp=capture_stamp(str(key),float(chapter.optical_samples[key]))
+		var stamp=capture_stamp(str(key),sampled)
 		if not _readback_sync.has(key) and RenderingServer.get_rendering_device()!=null:
 			_readback_serial+=1
 			var job=GpuFrameRequest.new()
