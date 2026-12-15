@@ -15,6 +15,8 @@ var clock_label: Label
 const Office=preload("res://scripts/menu_office.gd")
 var office: Node3D
 var door: Node3D
+var passage: Node3D
+var listening: Node3D
 var desk=preload("res://scripts/registry_desk.gd").new()
 var clock_model: Node3D
 var clock_second=-1
@@ -51,7 +53,7 @@ var horror_audio: Node3D
 var object_labels=preload("res://scripts/menu_object_labels.gd").new()
 const PRIMARY=["new","continue","network","identity","modes","settings","exit"]
 var base_camera=Vector3(.405,2.103,4.92)
-var focus=Vector3(-.18,1.378,-1.1)
+var focus=Vector3(-.123,1.378,-1.1)
 func build(owner):
 	_build_room(owner)
 	_build_props()
@@ -74,9 +76,12 @@ func _build_room(owner):
 	camera.environment=lighting.build(scene)
 	camera.h_offset=0.0
 	office=Office.new(); scene.add_child(office); office.build(scene)
+	passage=preload("res://scripts/registry_passage.gd").new()
+	scene.add_child(passage); passage.build()
 	door=preload("res://scripts/menu_door.gd").new()
 	scene.add_child(door); door.build(office)
-	door.struck.connect(_door_struck)
+	for surface in [passage,door]:
+		surface.struck.connect(_struck.bind(surface))
 	desk.place(scene)
 	preload("res://scripts/horror_typography.gd").apply_scene_signs(scene,"registry")
 	for node in scene.get_children():
@@ -87,18 +92,21 @@ func _build_room(owner):
 	desk_lamp=scene.get_node("DeskLamp")
 	drawer_reading_light=scene.get_node("DrawerReadingLight")
 
-func _door_struck(uv: Vector2,answering: bool,extra: bool):
-	var point=door.point_at(uv)
+func _struck(uv: Vector2,answering: bool,extra: bool,surface: Node3D):
+	var point=surface.point_at(uv)
 	if extra:
-		horror_audio.rattle(door.point_at(Vector2(.92,.52)))
-		if door.response:
+		if surface==door:
+			door.rattle(time)
+			horror_audio.rattle(door.point_at(Vector2(.92,.52)))
+		if surface.response:
 			point=to_local(camera.global_position+camera.global_basis.z*.7+camera.global_basis.x*.83)
-	horror_audio.strike(point,answering,extra)
+	horror_audio.strike(point,answering,extra,surface==passage)
 
 func _build_props():
 	var dust=preload("res://scripts/menu_dust.gd").new(); scene.add_child(dust)
 	props=preload("res://scripts/menu_props.gd").new(); add_child(props); props.build(self)
 	desk.dress(scene,props)
+	props.add_fixture("glass",passage,passage.pane,AABB(Vector3(-1.978,-1.098,-.012),Vector3(3.956,2.21,.024)),"七楼连廊","轻敲玻璃")
 	props.add_fixture("door",door,door.face,AABB(Vector3(-.619,.03,-.09),Vector3(1.24,2.41,.222)),"07 号门","敲门")
 	props.add_fixture("keys",office.rack,office.hooks,AABB(Vector3(-.37,-.425,-.055),Vector3(.74,.85,.124)),"钥匙板","拨动红牌")
 	tv_gallery=preload("res://scripts/menu_tv_gallery.gd").new(); add_child(tv_gallery); tv_gallery.build(self)
@@ -153,7 +161,7 @@ func present(hud):
 	tv_gallery.close(false)
 	tv_gallery.warmup(hud)
 	navigation.detach()
-	door.cancel(); horror_audio.hush_door()
+	_silence()
 	feedback_until=0.
 	menu_epoch+=1; transition_busy=false
 	page=""; buttons.clear(); room_buttons.clear(); hover=""; hint=null; clock_label=null
@@ -188,8 +196,8 @@ func choose(key: String,hud):
 	if key=="continue" and is_instance_valid(buttons.get(key)) and buttons[key].disabled:
 		feedback="还没有可读取的调查进度。"; feedback_until=time+2.
 		return
-	if key=="door":
-		knock_door(Vector2(.5,.48))
+	if key in ["glass","door"]:
+		_knock(passage if key=="glass" else door,Vector2(.5,.48))
 		return
 	if not props.activate(key): return
 	select(key)
@@ -201,7 +209,7 @@ func choose(key: String,hud):
 		"cabinet":
 			set_drawer_inspection(not drawer_inspecting)
 			feedback="第一层抽屉。两份文件，都是为你准备的。" if drawer_inspecting else "抽屉合上了。"
-		"lamp": feedback="灯亮了。门链不响了。" if props.lamp_on else "门缝里有双眼睛。"
+		"lamp": feedback="灯亮了。她又退回去了。" if props.lamp_on else "灯灭了。那把伞近了。"
 		"keys":
 			door.rattle(time); horror_audio.rattle(Office.RACK_AT,true)
 			feedback="709 的牌子还在。钥匙呢？"
@@ -227,9 +235,19 @@ func choose(key: String,hud):
 			return
 	feedback_until=time+3.5
 
-func knock_door(uv: Vector2):
+func _knock(surface: Node3D,uv: Vector2):
 	feedback_until=0.
-	door.knock(time,uv)
+	if listening!=surface:
+		if listening:
+			listening.cancel()
+			horror_audio.hush_knocks()
+		listening=surface
+	surface.knock(time,uv)
+
+func _silence():
+	listening=null
+	door.cancel(); passage.cancel()
+	horror_audio.hush_knocks()
 
 func room_interactive() -> bool:
 	return game.pointer.owns_focus() and navigation_enabled() and not navigation.moving()
@@ -274,7 +292,7 @@ func _layout_objects(delta: float=1.0/60.0):
 	object_labels.arrange(self,delta)
 
 func clear_desk(hud):
-	navigation.detach(); door.cancel(); horror_audio.hush_door()
+	navigation.detach(); _silence()
 	for child in hud.menu_controls.get_children(): child.queue_free()
 	menu_epoch+=1; props.highlight("")
 	object_labels.reset_layout()
@@ -309,7 +327,7 @@ func _process(delta: float):
 	# The opaque loading screen covers this room completely.
 	if is_instance_valid(game.campaign_loading) and (game.campaign_loading.busy or game.campaign_loading.foreground_claimed):
 		horror_audio.set_active(false)
-		door.cancel()
+		_silence()
 		return
 	active=game.phase in ["menu","lobby","connecting"]; visible=active
 	props.set_active(active)
@@ -317,7 +335,7 @@ func _process(delta: float):
 	if not active:
 		tv_gallery.close(false)
 		props.highlight("")
-		door.cancel()
+		_silence()
 		return
 	time+=delta; camera.current=true
 	update_clock(time)
@@ -346,14 +364,22 @@ func _process(delta: float):
 	update_exit_light(time,sign_flash)
 	var open_floor=owns_focus and navigation_enabled() and not drawer_inspecting
 	if not open_floor:
-		door.cancel(); horror_audio.hush_door()
+		_silence()
+	passage.finger=Vector2(-1,-1)
+	if open_floor and pointer_mode and hover=="glass" and not navigation.moving() and _control_at(pointer)=="":
+		var uv=passage.under(camera,pointer)
+		if passage.on_glass(uv): passage.finger=uv
+	passage.advance(time,delta,camera,exit_state,props.lamp_on,game.horror_fx)
 	door.advance(time,delta,exit_state,props.lamp_on,game.horror_fx,open_floor)
-	office.update(time,door.tube,door.impulse)
-	horror_audio.rain_db=-27. if open_floor and door.taps.is_empty() else -35.
+	var voltage=minf(passage.tube,door.tube)
+	office.update(time,voltage,door.impulse)
+	if not open_floor: horror_audio.rain_db=-35.
+	elif listening and (not listening.taps.is_empty() or listening.reply_age<1.2): horror_audio.rain_db=-30.
+	else: horror_audio.rain_db=-22. if hover=="glass" else -25.
 	if is_instance_valid(hint) and game.hud.modal=="": _describe(pointer)
 	var lamp=desk_lamp
 	lamp.light_energy=lerpf(lamp.light_energy,DESK_LIGHT_ENERGY*(1-.045*sin(time*1.7)) if props.lamp_on else 0.0,1-exp(-delta*9))
-	lighting.update(lamp.light_energy,door.tube)
+	lighting.update(lamp.light_energy,voltage)
 	desk.update(time,lamp.light_energy/DESK_LIGHT_ENERGY,open_floor and hover=="network")
 	horror_audio.advance(time,exit_state,door.glimpse)
 
@@ -363,8 +389,8 @@ func _describe(pointer: Vector2):
 	props.highlights.set_shader_parameter("cursor_uv",pointer/get_viewport().get_visible_rect().size if local_glint else Vector2(-1,-1))
 	if time<feedback_until:
 		message=feedback
-	elif not door.taps.is_empty() or door.reply_age<4.2:
-		message=door.hint()
+	elif listening and (not listening.taps.is_empty() or listening.reply_age<4.2):
+		message=listening.hint()
 	elif not navigation.exploring and hover in PRIMARY and (not pointer_mode or navigation_contains(pointer)):
 		message=buttons[hover].description
 	elif drawer_inspecting and hover=="":
@@ -377,7 +403,7 @@ func _describe(pointer: Vector2):
 			message_motion.tween_property(hint,"modulate:a",1.,.16).from(.24)
 	clock_label.visible=not game.campaign_loading.preloading
 	if is_instance_valid(navigation.panel):
-		var echo=1.-smoothstep(2.5,5.0,door.reply_age) if door.response else 0.
+		var echo=1.-smoothstep(2.5,5.0,listening.reply_age) if listening and listening.response else 0.
 		navigation.panel.ink.set_shader_parameter("echo",echo)
 	var stretch=game.hud.canvas.scale.y/game.hud.canvas.scale.x
 	var middle=lerpf(720.,925.,navigation.openness)
@@ -402,12 +428,12 @@ func update_view(delta: float,normalized_pointer: Vector2):
 	# The angle across the desk opens to the full room without a camera cut.
 	var close=navigation.openness
 	var lean=Vector3(view_pointer.x,-view_pointer.y,0)
-	var wide=base_camera+lean*Vector3(.45,.24,0)+Vector3.FORWARD*.22
-	var near_eye=Vector3(.55,1.923,3.33)+lean*Vector3(.26,.146,0)+Vector3.FORWARD*.12*navigation.room_emphasis
+	var wide=base_camera+lean*Vector3(.45,.24,0)
+	var near_eye=Vector3(-.045,1.771,2.943)+lean*Vector3(.26,.146,0)+Vector3.FORWARD*.12*navigation.room_emphasis
 	var eye=wide.lerp(near_eye,close)+drift*lerpf(1.,.54,close)
 	camera.position=to_global(eye.lerp(Office.DRAWERS+Vector3(0,2.18,1.45),drawer_blend))
 	var wide_aim=focus+lean*Vector3(1.08,.71,0)
-	var near_aim=Vector3(-1.679,1.315,-1.548)+lean*Vector3(.48,.25,0)
+	var near_aim=Vector3(-1.829,1.175,-1.665)+lean*Vector3(.48,.25,0)
 	var aim=wide_aim.lerp(near_aim,close).lerp(Office.DRAWERS+Vector3(0,.83,.47),drawer_blend)
 	camera.fov=lerpf(lerpf(49.0,47.0-navigation.room_emphasis,close),38.0,drawer_blend)
 	var aspect=get_viewport().get_visible_rect().size.aspect()
@@ -478,14 +504,15 @@ func input(event: InputEvent) -> bool:
 	if not drawer_inspecting and event.is_action_pressed("verify"):
 		pointer_mode=false; navigation.set_exploring(not navigation.exploring,true); return true
 	if not drawer_inspecting and event.is_action_pressed("interact"):
-		knock_door(Vector2(.47,.5)); return true
+		_knock(door if navigation.exploring and hover=="door" else passage,Vector2(.47,.5)); return true
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		if navigation_contains(event.position): return false
 		var key=pointer_target(event.position)
 		# Buttons may paint outside their base square. Route all room clicks
 		# through the same hit geometry as hover, exactly once on mouse-down.
-		if key=="door" and _control_at(event.position)=="":
-			knock_door(door.under(camera,event.position)); return true
+		if key in ["glass","door"] and _control_at(event.position)=="":
+			var surface=passage if key=="glass" else door
+			_knock(surface,surface.under(camera,event.position)); return true
 		if key!="": choose(key,game.hud); return true
 		if not navigation.exploring:
 			navigation.set_exploring(true); return true

@@ -11,6 +11,7 @@ var started: Array[int]=[]
 var samples={}
 var drone: AudioStreamPlayer
 var rain: AudioStreamPlayer
+var glass_stream=preload("res://assets/audio/registry_rain/knuckle.ogg")
 var knock_stream=preload("res://assets/audio/registry_rain/door.ogg")
 var latch: AudioStreamPlayer3D
 var knock_voices: Array[AudioStreamPlayer3D]=[]
@@ -45,19 +46,24 @@ func build():
 	latch.unit_size=4.3; latch.max_distance=16.; add_child(latch)
 	# Allow hand-played rhythms to overlap without stealing a footstep.
 	for i in 3:
-		var tap=AudioStreamPlayer3D.new(); tap.name="DoorTap%d"%i
+		var tap=AudioStreamPlayer3D.new(); tap.name="Knock%d"%i
 		tap.bus="SFX"; tap.stream=knock_stream; tap.unit_size=4.3
 		tap.max_distance=22.; tap.max_db=-1.5
 		add_child(tap); knock_voices.append(tap)
 
-func strike(at: Vector3,answering: bool,extra: bool):
+func strike(at: Vector3,answering: bool,extra: bool,glass: bool=false):
 	if not active or knock_voices.is_empty(): return
 	var voice=knock_voices[knock_index]
 	knock_index=(knock_index+1)%knock_voices.size()
 	voice.stop()
 	voice.position=at
-	voice.pitch_scale=.77 if extra else .92 if answering else 1.19
-	voice.volume_db=-5.5 if extra else -8. if answering else -6.5
+	voice.stream=glass_stream if glass else knock_stream
+	if glass:
+		voice.pitch_scale=.61 if extra else .83 if answering else 1.15
+		voice.volume_db=-4. if extra else -5. if answering else -3.5
+	else:
+		voice.pitch_scale=.77 if extra else .92 if answering else 1.19
+		voice.volume_db=-5.5 if extra else -8. if answering else -6.5
 	voice.play()
 
 func rattle(at: Vector3,keys: bool=false):
@@ -66,7 +72,7 @@ func rattle(at: Vector3,keys: bool=false):
 	latch.volume_db=-6.5 if keys else -5.
 	latch.play(.57 if keys else 0.)
 
-func hush_door():
+func hush_knocks():
 	if is_instance_valid(latch): latch.stop()
 	for tap in knock_voices:
 		if tap.playing: tap.stop()
@@ -76,7 +82,7 @@ func set_active(value: bool):
 	active=value
 	if not active:
 		for voice in pool: voice.stop()
-		hush_door()
+		hush_knocks()
 		last_at=-1.0
 
 func _process(delta: float):
@@ -111,10 +117,10 @@ func advance(at: float,state: Dictionary,event: String):
 		_play("red_fault",at,"red_%d"%last_red,preload("res://scripts/menu_office.gd").SIGN_AT)
 	var step=_step_index(float(state.foot_age))
 	if anomaly>=0 and step>last_step:
-		_play("footstep",at,"step_%d_%d"%[anomaly,step],Vector3(2.18,.10,[-2.35,-1.64,-1.12][step]))
+		_play("footstep",at,"step_%d_%d"%[anomaly,step],preload("res://scripts/menu_office.gd").TRAIL[step]+Vector3.UP*.1)
 		last_step=step
 	if not event.is_empty() and event!=last_glimpse:
-		_play("glass_glimpse",at,event,Vector3(.12,1.69,-2.17))
+		_play("glass_glimpse",at,event,preload("res://scripts/menu_office.gd").DOOR_AT+Vector3.UP*1.69)
 		last_glimpse=event
 	last_anomaly=anomaly; last_at=at
 

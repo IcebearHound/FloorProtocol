@@ -31,10 +31,10 @@ func run():
 	var outage=float(events.outage_start)
 	var recovery_start=outage+stage.exit_flicker.OUTAGE_DURATION
 	stage.time=0; stage.update_clock(0); stage.update_exit_light(0); await pose()
-	check(stage.props.items.size()==19,"nineteen physical interactions")
+	check(stage.props.items.size()==20,"twenty physical interactions")
 	var prints=stage.anomalies.find_children("Footprint_*","MeshInstance3D",false,false)
 	check(prints.size()==3,"only three unusual footprints remain")
-	check(prints.all(func(p): return absf(p.position.x-2.18)<.10 and is_equal_approx(p.position.y,.002)),"footprints form one narrow trail on floor")
+	check(prints.all(func(p): return absf(p.position.x-1.39)<.14 and is_equal_approx(p.position.y,.003)),"footprints lead through the aisle, clear of the door")
 	check(prints.all(func(p): return not p.visible),"footprints are absent by default")
 	check(prints[0].material_override!=prints[1].material_override and prints[1].material_override!=prints[2].material_override and prints[0].material_override!=prints[2].material_override,"each footprint has independent opacity control")
 	verify_records()
@@ -76,9 +76,9 @@ func run():
 	check(sign_material.get_shader_parameter("alarm")==0.0 and red_glow.light_color==Color("779079") and red_glow.light_energy>.25,"fault restores the normally lit green sign and green light")
 	var restored_sign=await capture("02c-exit-green-restored")
 	var wall_gain=0.0; var wall_samples=0
-	for z in [-2.1,-2.24,-2.4]:
+	for x in [1.576,1.67,1.805]:
 		for y in [2.15,2.85]:
-			var point=Vector2i(stage.camera.unproject_position(stage.to_global(Vector3(3.30,y,z))))
+			var point=Vector2i(stage.camera.unproject_position(stage.to_global(Vector3(x,y,-3.0325))))
 			if Rect2i(Vector2i.ZERO,red_sign.get_size()).has_point(point):
 				wall_gain+=red_sign.get_pixelv(point).r-restored_sign.get_pixelv(point).r; wall_samples+=1
 	check(wall_samples==6 and wall_gain/wall_samples>.005,"red lamp visibly illuminates concrete above and below the changing sign")

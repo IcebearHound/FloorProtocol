@@ -277,7 +277,7 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 设施区的夜班服、面罩、听筒、票根和工牌由本项目建模，布面复用住宅的 Fabric028 贴图。四段预警音 assets/audio/porter_*.wav 由 dev/generate_porter_audio.py 用波形与滤波噪声合成，无外部录音。检修灯沿用本地 Exploration 包的 Flashlight.fbx（assets/library/manifest.json），加装本项目制作的护圈、握片、滑动开关和灯尾指示盘。
 
-## 七楼值班室 · 07 号门（2026-12-15）
+## 七楼值班室 · 雨窗与 07 号门（2026-12-15）
 
 以下美术由 OpenAI 内置图像生成工具为本项目生成。位于 `assets/ui/registry/duty/` 的五张图，制作提示要点如下：
 
@@ -287,6 +287,6 @@ The giant head is extracted and sculpted from the previously imported `Character
 - `rules.png`：旧纸质《本层须知》，关于夜访登记和门外多敲一声的告示，红章、胶带。
 - `relief.png`：穿深色衣服、侧头窥视的成年访客，透明底。门板、门框在同一 3D 场景里遮挡人像。
 
-沿用 `assets/ui/registry/rain/` 中的干刷朱砂笔触 `stroke.png`、横向旧档案纸 `docket.png` 和用于读档楼窗的湿手印遮罩 `palm.png`。旧版雨廊、伞下访客及告示（`passage.png`、`visitor.png`、`notice.png`）是同一工具生成的原始美术，已不在值班室中使用。
+`assets/ui/registry/rain/` 中的美术由同一工具生成。正面雨窗将七楼雨廊 `passage.png`、伞下访客 `visitor.png` 和湿手印遮罩 `palm.png` 合成在一块玻璃上，窗边贴着 `notice.png`。读档楼窗共用湿手印遮罩。菜单沿用干刷朱砂笔触 `stroke.png` 和横向旧档案纸 `docket.png`。
 
-环境音和拟音由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，未使用外部录音。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 只用于加载画面的楼窗。
+环境音和拟音由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，未使用外部录音。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 用于值班室雨窗和加载画面的楼窗。

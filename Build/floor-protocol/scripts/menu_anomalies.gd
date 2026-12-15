@@ -41,7 +41,7 @@ func _footprints():
 		material.set_shader_parameter("reveal",0.0); footprint_materials.append(material)
 		var print_mesh=MeshInstance3D.new(); print_mesh.name="Footprint_%02d"%i
 		var plane=PlaneMesh.new(); plane.size=Vector2(.29,.66); print_mesh.mesh=plane
-		print_mesh.position=Vector3(2.18+(.07 if i%2 else -.07),.002,[-2.35,-1.64,-1.12][i])
+		print_mesh.position=preload("res://scripts/menu_office.gd").TRAIL[i]
 		print_mesh.rotation.y=[-.18,PI+.16,.38][i]
 		print_mesh.material_override=material; print_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		print_mesh.hide(); footprint_meshes.append(print_mesh); add_child(print_mesh)

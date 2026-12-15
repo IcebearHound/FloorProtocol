@@ -1,7 +1,7 @@
 extends RefCounted
 ## Everything on the desk is anchored to the same models as the actions.
 ## Position models before collision setup, then dress the moving props.
-const NOTICE=preload("res://assets/ui/registry/duty/rules.png")
+const NOTICE=preload("res://assets/ui/registry/rain/notice.png")
 const Office=preload("res://scripts/menu_office.gd")
 const FORM=preload("res://assets/menu_registry/ArchivePaper/Shift_Log.png")
 const LETTERS=preload("res://scripts/registry_skin.gd").DISPLAY
@@ -16,11 +16,11 @@ func top(x: float,z: float) -> Vector3:
 
 func place(scene: Node3D):
 	var clock=scene.get_node("office_wall_clock")
-	clock.position=Vector3(-2.19,2.196,-1.948)
-	clock.scale=Vector3.ONE*1.065
+	clock.position=Vector3(-.01,2.39,-1.635)
+	clock.scale=Vector3.ONE*.84
 	var board=scene.get_node("NoticeBoard")
-	board.position=Vector3(-1.481,1.993,-1.955)
-	board.rotation.z=-.047
+	board.position=Vector3(.395,1.74,-1.696)
+	board.rotation.z=-.041
 	board.get_node("IndexedModel").scale=Vector3(.68,1.16,.33)
 	for i in range(3,7): scene.get_node("Baked_Label3D_"+str(i)).hide()
 	var cabinet=scene.get_node("office_file_cabinet_large")
@@ -34,7 +34,7 @@ func place(scene: Node3D):
 	chair.position=Vector3(1.604,0,-.177)
 	chair.rotation.y=-.81
 	var lamp=scene.get_node("residential_circular_desklamp")
-	lamp.position=top(-.393,-.218)
+	lamp.position=top(-.865,-.218)
 	lamp.rotation.y=1.86
 	var light=scene.get_node("DeskLamp")
 	light.position=lamp.position+Vector3(0,.423,.09)

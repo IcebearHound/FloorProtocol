@@ -32,7 +32,7 @@ func build(stage):
 	veil.set_shader_parameter("sheet",0.)
 	row=Control.new(); row.mouse_filter=MOUSE_FILTER_IGNORE; row.z_index=2; add_child(row)
 	_key(row,76,"V","环顾值班室",func(): stage.navigation.set_exploring(true))
-	_key(row,229,"E","敲门",func(): stage.choose("door",stage.game.hud))
+	_key(row,229,"E","敲窗",func(): stage.choose("glass",stage.game.hud))
 	_key(row,330,"F11","全屏",func():
 		stage.game.display_settings.toggle(stage.get_window())
 		stage.game.save_settings())

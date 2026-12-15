@@ -3,7 +3,7 @@ extends "res://dev/qa_registry_duty.gd"
 func run():
 	await open_office()
 	var hud=game.hud
-	check(stage.active and stage.buttons.size()==19,"nineteen room controls")
+	check(stage.active and stage.buttons.size()==20,"twenty room controls")
 	var camera_before=stage.camera.position
 	await create_timer(.4).timeout
 	check(stage.camera.position.distance_to(camera_before)>.0001,"idle camera motion is active")
@@ -57,7 +57,7 @@ func run():
 		await shot("05-lobby-%d"%viewport.x)
 	game.roster.clear(); game.phase="menu"
 	hud.show_menu(); await settle(.6)
-	check(stage.buttons.size()==19,"leaving the roster restores every control")
+	check(stage.buttons.size()==20,"leaving the roster restores every control")
 	for id in stage.buttons:
 		var button=stage.buttons[id]
 		if button.is_visible_in_tree(): check(root.get_visible_rect().encloses(button.get_global_rect()),"720p click target fits: "+id)

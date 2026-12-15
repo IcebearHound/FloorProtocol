@@ -8,7 +8,9 @@ void fragment() {
 	float footer = smoothstep(.795,.97,UV.y);
 	float shadow = .035+.44*border+.11*(1.-smoothstep(.0,.16,UV.y));
 	float density = mix(shadow,.91,footer);
-	float shadow_left = rail*(1.-smoothstep(.13,.46,UV.x+.16*(1.-rail)));
+	// The key cabinet fades behind the title, never across the umbrella.
+	float heading = 1.-smoothstep(.19,.38,UV.y);
+	float shadow_left = rail*(1.-smoothstep(.16+.099*heading,.46,UV.x+.16*(1.-rail)));
 	vec3 tint = mix(vec3(.014,.022,.028),vec3(.036,.053,.056),shadow_left);
 	density = mix(density,1.,shadow_left*.86);
 	COLOR = vec4(tint,mix(density,.76+.22*density,sheet));

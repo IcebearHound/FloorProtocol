@@ -16,7 +16,7 @@ func sweep(fps: int):
 				var anchor=stage.camera.unproject_position(stage.object_labels.marker_world(stage,key))
 				max_offset=maxf(max_offset,marker.get_global_rect().get_center().distance_to(anchor))
 				if stage.pointer_target(marker.get_global_rect().get_center())!=key: clicks+=1
-	check(hidden==0,str(fps)+"fps / all eleven markers stay visible through every corner and reversal")
+	check(hidden==0,str(fps)+"fps / all twelve markers stay visible through every corner and reversal")
 	check(max_step<=360.0/fps+.01,str(fps)+"fps / no marker teleports: "+str(max_step)+"px maximum frame step")
 	check(max_offset<=16.01,str(fps)+"fps / avoidance remains within 16px of fixed anchor")
 	check(anchors==stage.object_labels.marker_anchors,str(fps)+"fps / local object anchors never change")

@@ -42,9 +42,10 @@ func build(scene: Node3D) -> Environment:
 	wall_return.position=Vector3(-1.4,2.15,-.7)
 	wall_return.light_color=Color("abb9bb"); wall_return.light_energy=.16
 	wall_return.omni_range=3.2; wall_return.light_specular=0.0; wall_return.shadow_enabled=false
+	_fill(scene,"ExitLanding",Vector3(2.146,1.922,-5.394),"85aeae",.86,2.85)
 	_fill(scene,"EastStore",Vector3(2.095,2.23,.128),"aac4c9",.856,3.21)
 	desk_bounce=_fill(scene,"DeskReturn",Vector3(-1.29,1.19,.31),"f6aa68",.61,1.97)
-	corridor_fill=_fill(scene,"CorridorReturn",Vector3(-.95,1.92,-.346),"91cccd",.68,3.5)
+	corridor_fill=_fill(scene,"CorridorReturn",Vector3(-.58,1.84,-1.02),"77d5cc",1.35,3.9)
 	corridor_fill.light_specular=.7
 	_fill(scene,"SwitchboardReturn",Vector3(.73,1.52,.472),"acc8ce",.58,2.85)
 	var crt=scene.get_node_or_null("TRAPPEDDressing/CRTSpill") as SpotLight3D
@@ -55,7 +56,7 @@ func build(scene: Node3D) -> Environment:
 func update(lamp_energy: float,tube: float):
 	# Reuse the lamp's damped power so switching off also removes its bounce.
 	desk_bounce.light_energy=.61*clampf(lamp_energy/DESK_ENERGY,0.0,1.1)
-	corridor_fill.light_energy=.68*tube
+	corridor_fill.light_energy=1.35*tube
 
 func _fill(scene: Node3D,label: String,at: Vector3,tint: String,energy: float,radius: float) -> OmniLight3D:
 	var light=OmniLight3D.new(); light.name=label; light.position=at

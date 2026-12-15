@@ -2,8 +2,8 @@ extends RefCounted
 ## Labels are solved in a 900-high, square-pixel coordinate space. Only
 ## the final positions are converted into the stretched HUD canvas.
 const NAMES=["tv","settings","new","continue","network","exit","identity","modes"]
-const MARKERS=["lamp","mug","pen","clock","chair","cabinet","desk","notice","sign","door","keys"]
-const CLEAR=["settings","tv","mug","lamp","clock","pen","network","new","continue","notice","sign","keys","identity","modes"]
+const MARKERS=["lamp","mug","pen","clock","chair","cabinet","desk","notice","sign","glass","door","keys"]
+const CLEAR=["settings","tv","mug","lamp","clock","pen","network","new","continue","notice","sign","keys","chair","identity","modes"]
 const MARKER_POINTS={
 	"lamp":Vector3(.5,.85,.5),"chair":Vector3(.44,.86,.5),
 	"clock":Vector3(.836,.778,.5),"notice":Vector3(.84,.15,.5),
@@ -14,13 +14,13 @@ const MARKER_POINTS={
 }
 # Preferred centre of the complete printed ticket relative to its pin.
 const SIDES={
-	"tv":Vector2(-119,-60),"settings":Vector2(-131,-63),"exit":Vector2(121,50),
-	"new":Vector2(-59,103),"continue":Vector2(-17,113),"network":Vector2(83,107),
+	"tv":Vector2(-119,-60),"settings":Vector2(-131,-63),"exit":Vector2(0,-60),
+	"new":Vector2(-59,103),"continue":Vector2(-17,113),"network":Vector2(43,119),
 	"identity":Vector2(-169,-52),"modes":Vector2(169,-52),
 	"lamp":Vector2(92,-32),"mug":Vector2(-93,65),"pen":Vector2(2,87),
 	"clock":Vector2(102,-55),"chair":Vector2(117,5),"cabinet":Vector2(-41,91),
 	"desk":Vector2(-54,91),"notice":Vector2(86,31),"sign":Vector2(85,-73),
-	"door":Vector2(-121,36),"keys":Vector2(69,111)
+	"glass":Vector2(-101,-38),"door":Vector2(-93,95),"keys":Vector2(91,86)
 }
 var marker_anchors={}
 var marker_centers={}
@@ -36,10 +36,15 @@ func reset_layout():
 
 func _project(stage,key: String) -> Rect2:
 	var data=stage.props.items[key]
+	# A rotated chair or phone has a much wider world-axis box than the
+	# actual silhouette. Project its local mesh corners just once.
+	var single=data.meshes.size()==1
+	var part=data.meshes[0] if single else data.node
+	var bounds=part.get_aabb() if single else data.label_bounds
 	var result=Rect2()
 	var first=true
 	for i in 8:
-		var world=data.node.to_global(data.label_bounds.get_endpoint(i))
+		var world=part.to_global(bounds.get_endpoint(i))
 		if stage.camera.is_position_behind(world): continue
 		var point: Vector2=stage.camera.unproject_position(world)/stage.game.hud.canvas.scale.y
 		if first: result=Rect2(point,Vector2.ZERO); first=false
@@ -48,6 +53,7 @@ func _project(stage,key: String) -> Rect2:
 
 func marker_world(stage,key: String) -> Vector3:
 	var data=stage.props.items[key]
+	if key=="glass": return stage.to_global(stage.passage.point_at(Vector2(.245,.34)))
 	if key=="door": return stage.to_global(stage.door.point_at(Vector2(.843,.532)))
 	if key=="tv": return stage.tv_gallery.television.to_global(Vector3(-.258,.325,.217))
 	if not marker_anchors.has(key):
@@ -58,7 +64,7 @@ func marker_world(stage,key: String) -> Vector3:
 			local=data.node.to_local(front.to_global(front.get_aabb().get_center()))
 		elif key=="settings": local=Vector3(-.038,.10,.066) # Ignore the whip antenna.
 		elif key=="desk": local=Vector3(.922,.81,.395)
-		elif key=="exit": local=Vector3(.03,-.39,.125)
+		elif key=="exit": local=Vector3(.03,-.492,.125)
 		marker_anchors[key]=local
 	return data.node.to_global(marker_anchors[key])
 
@@ -97,6 +103,10 @@ func arrange(stage,delta: float=1./60.):
 		if stage.camera.is_position_behind(world):
 			button.hide(); continue
 		if not wide:
+			# The whole pane is interactive. Keep the title view clear while
+			# tracing the fog, unless the pointer is near the left mullion.
+			if key=="glass" and target.distance_to(mouse)>94. and not button.contains(stage.cursor):
+				button.hide(); continue
 			# A large or partly cropped surface can be hit far from its usual
 			# pin. Latch that first hit so the caption never chases the cursor.
 			if focused==key and hit_anchor==Vector2.ZERO:
@@ -121,6 +131,17 @@ func arrange(stage,delta: float=1./60.):
 	# Protect the objects themselves, not just their hot spots. In
 	# particular the whip antenna extends far above the radio's pin.
 	if wide or focused!="":
+		if not drawer:
+			# Keep the red umbrella, handprint and reflection in the clear.
+			var pane=stage.passage
+			var a=stage.camera.unproject_position(stage.to_global(pane.point_at(Vector2(.36,.13))))
+			var b=stage.camera.unproject_position(stage.to_global(pane.point_at(Vector2(.68,.92))))
+			surfaces.append(Rect2(a/canvas.y,(b-a)/canvas.y))
+			if wide:
+				# Keep the service number and the opening beside the chain readable.
+				a=stage.camera.unproject_position(stage.to_global(stage.door.point_at(Vector2(.14,.16))))
+				b=stage.camera.unproject_position(stage.to_global(stage.door.point_at(Vector2(1.19,.43))))
+				surfaces.append(Rect2(a/canvas.y,(b-a)/canvas.y))
 		for key in CLEAR:
 			if points.has(key): surfaces.append(_project(stage,key))
 	# Visible names are stable across focus changes. Reserve space for

@@ -1,13 +1,9 @@
-extends Node3D
+extends "res://scripts/menu_knock_surface.gd"
 ## Door 07. Its leaf, chain, visitor, lights and knock pattern share the
 ## same local space and stage clock. No timers can fire behind a modal.
-signal struck(uv: Vector2,answering: bool,extra: bool)
 const Office=preload("res://scripts/menu_office.gd")
 const LEAF=preload("res://assets/ui/registry/duty/leaf.png")
 const CALLER=preload("res://assets/ui/registry/duty/relief.png")
-const SILENCE=.82
-const EXTRA_DELAY=.68
-const MAX_TAPS=7
 const REST_ANGLE=.44
 const FAR_PIN=Vector3(.675,1.34,.115)
 var hinge: Node3D
@@ -19,13 +15,6 @@ var alarm: OmniLight3D
 var throat: ShaderMaterial
 var flare: ShaderMaterial
 var chain: Array[MeshInstance3D]=[]
-var taps: Array[Vector3]=[]
-var answer=-1
-var next_beat=0.
-var response=false
-var reply_age=10.
-var last_reply=-10.
-var last_hit=-10.
 var last_rattle=-10.
 var impulse=0.
 var tube=1.
@@ -35,7 +24,13 @@ var glimpse=""
 func build(room):
 	name="Door07"
 	position=Office.DOOR_AT
+	rotation.y=Office.DOOR_ANGLE
+	# A short angled vestibule leaves the exit corridor open on its left.
+	var plaster=room.back.material_override
+	room.box(self,Vector3(0,2.896,-.13),Vector3(1.82,.85,.272),plaster)
 	for side in [-1,1]:
+		room.box(self,Vector3(side*.816,1.236,-.13),Vector3(.191,2.472,.272),plaster)
+		room.box(self,Vector3(side*.895,1.66,-.713),Vector3(.036,3.32,1.408),room.enamel)
 		room.box(self,Vector3(side*.659,1.25,-.15),Vector3(.118,2.5,.51),room.enamel)
 		room.box(self,Vector3(side*.668,1.25,.058),Vector3(.136,2.51,.073),room.steel)
 		room.box(self,Vector3(side*.716,1.25,.102),Vector3(.012,2.51,.018),room.black)
@@ -91,7 +86,7 @@ func _sconce(room):
 
 func _recess(room):
 	throat=ShaderMaterial.new(); throat.shader=preload("res://shaders/menu_red_hall.gdshader")
-	room.front(self,Vector3(0,1.26,-1.11),Vector2(2.31,3.1),throat)
+	room.front(self,Vector3(0,1.26,-1.11),Vector2(1.737,2.54),throat)
 	backlight=OmniLight3D.new(); backlight.name="EmergencySpill"
 	backlight.position=Vector3(.464,1.58,-.094); backlight.light_color=Color("ff240e")
 	backlight.omni_range=2.54; backlight.light_energy=2.8; backlight.light_specular=.86
@@ -125,39 +120,15 @@ func _swing(angle: float,jerk: float):
 		chain[i].transform=Transform3D(orientation.scaled_local(Vector3(1.65,1,1)),point)
 
 func cancel():
-	taps.clear()
-	answer=-1; response=false; last_hit=-10.; last_reply=-10.; reply_age=10.
-	impulse=0.; openness=0.; glimpse=""
+	super.cancel()
+	last_rattle=-10.; impulse=0.; openness=0.; glimpse=""
 	if is_instance_valid(visitor): visitor.hide()
 
 func rattle(at: float):
 	last_rattle=at
 
-func knock(at: float,uv: Vector2):
-	if at-last_hit<.105 and answer<0: return
-	if answer>=0 or taps.size()>=MAX_TAPS or reply_age<5.4: cancel()
-	last_hit=at
-	taps.append(Vector3(uv.x,uv.y,at))
-	next_beat=at+SILENCE
-	struck.emit(uv,false,false)
-
-func _reply(at: float):
-	if taps.is_empty() or at<next_beat: return
-	answer+=1
-	var extra=answer==taps.size()
-	var note=taps[mini(answer,taps.size()-1)]
-	var point=Vector2(1.-note.x,note.y)
-	if extra:
-		response=taps.size()==3
-		last_reply=at; last_rattle=at
-		taps.clear(); answer=-1
-	else:
-		next_beat+=taps[answer+1].z-note.z if answer+1<taps.size() else EXTRA_DELAY
-	last_hit=at
-	struck.emit(point,true,extra)
-
 func point_at(uv: Vector2) -> Vector3:
-	return position+hinge.transform*Vector3(uv.x*1.176,2.429-uv.y*2.374,.041)
+	return transform*hinge.transform*Vector3(uv.x*1.176,2.429-uv.y*2.374,.041)
 
 func under(camera: Camera3D,screen: Vector2) -> Vector2:
 	var eye=hinge.to_local(camera.project_ray_origin(screen))
@@ -173,9 +144,8 @@ func hint() -> String:
 	return "敲门"
 
 func advance(at: float,delta: float,state: Dictionary,lamp_on: bool,fx: bool,awake: bool):
-	if awake: _reply(at)
-	reply_age=at-last_reply
-	var hit=at-last_hit
+	if awake: advance_phrase(at)
+	var hit=at-last_hit.z
 	var ring=at-last_rattle
 	impulse=sin(ring*19.)*exp(-ring*2.2) if ring>=0. and ring<3. else 0.
 	var bump=sin(hit*45.)*exp(-hit*10.) if hit>=0. and hit<1. else 0.

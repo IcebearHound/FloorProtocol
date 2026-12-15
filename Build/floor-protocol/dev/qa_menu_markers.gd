@@ -37,7 +37,7 @@ func pose(id: String,pointer: Vector2,drawer: String="",sidebar: bool=false):
 		check(linked,id+" / connector and verb are clickable: "+k)
 		rows.append({"key":k,"pin":first,"label":ticket,"physical_target":stage.props.pick(first)})
 		stage.select(""); stage._layout_objects()
-	if not sidebar: check(visible==(2 if drawer!="" else 17),id+" / every active prop appears once")
+	if not sidebar: check(visible==(2 if drawer!="" else 18),id+" / every active prop appears once")
 	measurements.back().targets=rows
 	if not sidebar and pointer==Vector2.ZERO: arrows(id)
 

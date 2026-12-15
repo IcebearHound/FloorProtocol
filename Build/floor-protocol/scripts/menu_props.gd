@@ -118,7 +118,8 @@ func highlight(key: String):
 	if items.has(selected):
 		for mesh in items[selected].meshes: mesh.material_overlay=null
 	selected=key
-	if items.has(selected):
+	# On the glass the highlight is a moving clearing in the condensation.
+	if items.has(selected) and selected!="glass":
 		for mesh in items[selected].meshes: mesh.material_overlay=highlights
 
 func animate(key: String):
