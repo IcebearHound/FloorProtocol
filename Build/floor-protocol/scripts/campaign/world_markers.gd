@@ -68,6 +68,12 @@ func _process(_delta):
 			# Keep the mesh and rail in view. Their own lights take over from
 			# the destination label, not from deliberate map pins.
 			if key=="five_evac_steps" and aimed: active=true
+			if near and key in ["pipe","five_wired_speaker"] and chapter.public.get("five_day",{}).get("event","")=="D5-05":
+				# The amber/green pools already identify the two inputs here.
+				# Leave the cue on approach, never on top of a neighbouring dial.
+				var delta_to_shelf=station-camera.global_position
+				if delta_to_shelf.length_squared()<4.6 and -camera.global_basis.z.dot(delta_to_shelf.normalized())>.70 and chapter.Reach.accessible(chapter.game.local_player,target,3.1):
+					active=true
 			if key=="five_evac_support" and here.distance_to(station)<1.7: active=true
 			if key.begins_with("five_well_") and here.distance_to(station)<1.8: active=true
 			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(station)<2.25: active=true

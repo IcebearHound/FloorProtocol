@@ -11,6 +11,7 @@ var w:
 	get: return _world.get_ref() if _world else null
 var c
 var speaker: Node3D
+var washroom
 func length(kind: String) -> float:
 	if kind=="dawn": return Film.Media.duration("morning") if Film.Media.matches(c.public.five_day.codes) else 40.
 	if Film.Media.matches((c.model.data if c.game.authority else c.public).five_day.codes) and kind in ["wire","correction"]:
@@ -28,6 +29,9 @@ func setup(world):
 	_world=weakref(world); c=w.c; sessions={}
 	var machine=c.map.get_node("Buildings/A02/Washing_machine_d_02")
 	var shelf=machine.global_transform*machine.mesh.get_aabb()
+	washroom=preload("res://scripts/campaign/swallow_room.gd").new()
+	w.root.add_child(washroom)
+	washroom.fit(Vector3(shelf.get_center().x,shelf.end.y,shelf.get_center().z)-c.ORIGIN,machine.get_parent())
 	var at=Vector3(shelf.end.x-.07,shelf.end.y+.105,shelf.get_center().z)-c.ORIGIN
 	w.anchor("five_wired_speaker","卫生间有线扩音端",at,w.approach("pipe")-c.ORIGIN)
 	c.targets.five_wired_speaker.get_child(0).shape.size=Vector3(.14,.22,.15)
@@ -250,6 +254,7 @@ func room_signal(f: Dictionary,s: Dictionary):
 	else: signal_strip.hide()
 
 func visuals():
+	washroom.sync(c.public,speaker.position)
 	var f=c.public.five_day; var s=f.world.get("refuge_radio",{}); var active=f.event=="D5-05" and not s.is_empty()
 	if not active and c.modal_key=="five_refuge_radio": c.close_panel()
 	speaker.indicator.emission_energy_multiplier=2. if active and not f.done.has("wire") else .06
@@ -272,7 +277,7 @@ func visuals():
 		if pulse>0: c.request("five_refuge_radio","stop",""); pulse=0
 		if not c.panel.visible and not c.paused and not c.failure: room_signal(f,s)
 
-func restore(): sessions={}; band=null; speaker=null; signal_strip=null; deck=null; update_button=null; pulse=0
+func restore(): sessions={}; band=null; speaker=null; washroom=null; signal_strip=null; deck=null; update_button=null; pulse=0
 
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("announced") is bool or not s.get("receipts") is Dictionary or s.receipts.size()>128: return false

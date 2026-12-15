@@ -1847,6 +1847,12 @@ func query_aim() -> String:
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
 		var candidate_score=distance-(.4 if nearby else 0)
+		# The speakers sit a palm apart. Keep a direct hit, but don't let
+		# the nearer cabinet steal a glance above the rack or at its twin.
+		if key in ["pipe","five_wired_speaker"] and public.get("five_day",{}).get("event","")=="D5-05":
+			var facing=forward.dot(camera.global_position.direction_to(target.global_position))
+			if facing<.996: continue
+			candidate_score=distance+(1.-facing)*22.
 		# LOS is only needed for a candidate that can replace the current best.
 		if (nearby or alignment>.91) and candidate_score<score and Reach.accessible(p,target):
 			best=key; score=candidate_score

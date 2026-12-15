@@ -315,6 +315,8 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 07 回线的总机、门前包裹、活地板与悬空听筒四幅听觉意象（exchange_night）及调谐表玻璃（tuning_glass）采用 OpenAI ImageGen 原画。表针、波形、倒计时、接听状态与通话尾号由本局信号驱动。串音印象与游戏内实拍证据分开处理。
 
+一层盥洗间的釉面砖（jade_porcelain）、四版芦苇花砖（returning_swallow）、潮湿石灰墙（rain_limewash）、双机控制面板（twin_fascia）、洗衣用品包装（flock_powder）及筒内湿衣（inside_spin）为 OpenAI ImageGen 原创贴图。游戏按房间切砖、给釉边倒角，电话和燕子由本局回线状态选取。旋钮、止水阀、线管和线头为程序化网格。
+
 六一二便利店、邻里餐馆、药房和加油站的柜台贴面、收银机外壳、飞雀热敏纸（till_formica、till_impactor、sparrow_receipt），以及四张票背网点印画（carbon_copy）采用 OpenAI ImageGen 原画。商品模型与背包、手持共用，销售数据和收款印章由游戏实时绘制。
 
 ### 槐荫里沿街商铺 · assets/fieldwork
