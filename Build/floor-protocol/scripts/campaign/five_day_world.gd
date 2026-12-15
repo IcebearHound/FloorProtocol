@@ -32,8 +32,10 @@ class UndergroundOcclusionGroup extends Node3D:
 		var source=map.get_node_or_null("Underground")
 		if source==null: return
 		var groups={}; var inverse=global_transform.affine_inverse()
+		var platform=source.get_node_or_null("B10")
 		for mesh in source.find_children("*","MeshInstance3D",true,false):
 			if not mesh.mesh or mesh.skin or not mesh.is_visible_in_tree() or (mesh.layers&1)==0: continue
+			if mesh.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
 			if mesh.transparency!=0 or mesh.visibility_range_begin!=0:
 				continue
 			var parent: Node=mesh; var moving=false
@@ -43,21 +45,27 @@ class UndergroundOcclusionGroup extends Node3D:
 				parent=parent.get_parent()
 			if moving: continue
 			var pose=inverse*mesh.global_transform
-			if pose.basis.determinant()<=0: continue
+			# The imported B10 shell uses reflected coordinates. Only the fixed
+			# double-sided station tiles are safe; St_02 opens a real passage,
+			# and the shadow-only copies include the train before it moves.
+			var mirror=pose.basis.determinant()<0.
+			if is_zero_approx(pose.basis.determinant()): continue
+			if mirror and (mesh.get_parent()!=platform or str(mesh.name) not in ["St","St_01","St_03","Stairs_01"]): continue
 			var bounds: AABB=pose*mesh.mesh.get_aabb()
 			if bounds.size.length()<3: continue
 			var cell=(bounds.get_center()/Vector3(16,4,16)).floor(); var included=false
 			for surface in mesh.mesh.get_surface_count():
 				var mat=mesh.get_active_material(surface)
 				if not mat is StandardMaterial3D or mat.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or mat.no_depth_test or mat.cull_mode==BaseMaterial3D.CULL_FRONT: continue
+				if mirror and mat.cull_mode!=BaseMaterial3D.CULL_DISABLED: continue
 				if mat.grow or mat.billboard_mode!=BaseMaterial3D.BILLBOARD_DISABLED or mat.proximity_fade_enabled or mat.distance_fade_mode!=BaseMaterial3D.DISTANCE_FADE_DISABLED: continue
 				var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var indices=arrays[Mesh.ARRAY_INDEX]
 				if indices==null or indices.is_empty(): indices=PackedInt32Array(range(vertices.size()))
 				for index in range(0,indices.size()-2,3):
 					var a=pose*vertices[indices[index]]; var b=pose*vertices[indices[index+1]]; var d=pose*vertices[indices[index+2]]
-					if (b-a).cross(d-a).length()<1.0: continue
+					if (b-a).cross(d-a).length_squared()<(.00000001 if mirror else 1.): continue
 					if not groups.has(cell): groups[cell]=PackedVector3Array()
-					groups[cell].append_array(PackedVector3Array([a,b,d])); included=true
+					groups[cell].append_array(PackedVector3Array([a,d,b] if mirror else [a,b,d])); included=true
 			if included:
 				# Real opaque enclosure geometry must remain available wherever its
 				# exact triangles can occlude. Never leave a distance-hidden wall's

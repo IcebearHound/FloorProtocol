@@ -85,7 +85,7 @@ func cache_skin():
 				for side in equipment.chains:
 					if float(tags.get(side,0))>=.35: keep[vertex]|=1 if side=="left" else 2
 			if rows.is_empty(): continue
-			surfaces.append({"source":weakref(mesh),"skin":mesh.skin,"mesh":mesh.mesh,"rows":rows})
+			surfaces.append(ContactSurface.new(mesh,rows))
 			# First person uses the same source Skin and arm triangles; the body
 			# itself retains its original camera layer and material assignments.
 			if not player.local: continue
@@ -106,25 +106,90 @@ func cache_skin():
 				copy.set_surface_override_material(0,mesh.get_active_material(surface)); arm_meshes.append({"source":weakref(mesh),"copy":copy,"surface":surface,"side":side})
 	if is_instance_valid(arm_root): arm_root.hide()
 
+# Palm, finger and sleeve sets overlap. Pre-index the original vertex order
+# once; a skeleton_updated receipt then evaluates each bind only once. Keep
+# the original 4/8-weight order and sum in mesh space before going to world.
+class ContactSurface:
+	var source: WeakRef
+	var mesh: Mesh
+	var skin: Skin
+	var ends:=PackedInt32Array([0])
+	var bone_index:=PackedInt32Array()
+	var rest:=PackedVector3Array()
+	var weight:=PackedFloat64Array()
+	var used:=PackedInt32Array()
+	var primary_for: Dictionary={}
+	var groups: Dictionary={}
+
+	func _init(node: MeshInstance3D,rows: Array):
+		source=weakref(node)
+		mesh=node.mesh
+		skin=node.skin
+		var active={}
+		for i in rows.size():
+			var vertex=rows[i]
+			for part in vertex.parts:
+				active[part[0]]=true
+				bone_index.append(part[0])
+				rest.append(part[1])
+				weight.append(part[2])
+			ends.append(bone_index.size())
+			for tag in vertex.tags:
+				var strength=float(vertex.tags[tag])
+				if strength<.35: continue
+				if not groups.has(tag): groups[tag]=PackedInt32Array()
+				groups[tag].append(i)
+				if strength>=.5 and tag.ends_with("_hand"):
+					primary_for[tag.trim_suffix("_hand")]=true
+		used=PackedInt32Array(active.keys())
+
+	func collect(rig: Skeleton3D,tags: Array,result: Dictionary):
+		var node:=source.get_ref() as MeshInstance3D
+		if not is_instance_valid(node) or node.mesh!=mesh or node.skin!=skin: return
+		var selection:=PackedInt32Array()
+		var single:=tags.size()==1
+		if single:
+			if not groups.has(tags[0]): return
+			selection=groups[tags[0]]
+		var poses: Array[Transform3D]=[]
+		poses.resize(rig.get_bone_count())
+		for bone in used: poses[bone]=rig.get_bone_global_pose(bone)
+		var points:=PackedVector3Array()
+		points.resize(selection.size() if single else ends.size()-1)
+		for i in points.size():
+			var j:=selection[i] if single else i
+			var point:=Vector3.ZERO
+			for k in range(ends[j],ends[j+1]):
+				point+=(poses[bone_index[k]]*rest[k])*weight[k]
+			points[i]=point
+		points=node.global_transform*points
+		if single:
+			result[tags[0]].append_array(points)
+			return
+		for tag in tags:
+			if not groups.has(tag): continue
+			var pick: PackedInt32Array=groups[tag]
+			var selected:=PackedVector3Array()
+			selected.resize(pick.size())
+			for i in pick.size(): selected[i]=points[pick[i]]
+			result[tag].append_array(selected)
+
 func primary(side: String):
-	for row in surfaces:
-		var source=row.source.get_ref()
-		if is_instance_valid(source) and row.rows.any(func(vertex): return float(vertex.tags.get(side+"_hand",0))>=.5): return source
+	for surface in surfaces:
+		var source=surface.source.get_ref()
+		if is_instance_valid(source) and surface.primary_for.has(side): return source
 	return null
 
+func sample_points(tags: Array) -> Dictionary:
+	var result={}
+	for tag in tags: result[tag]=PackedVector3Array()
+	for surface in surfaces: surface.collect(rig,tags,result)
+	return result
+
+# Gate IK can change bones between hands. One request always resamples
+# that exact pose, even within the same render frame.
 func final_points(tag: String) -> PackedVector3Array:
-	var points=PackedVector3Array(); var bones={}
-	for row in surfaces:
-		var source=row.source.get_ref()
-		if not is_instance_valid(source) or source.mesh!=row.mesh or source.skin!=row.skin: continue
-		for vertex in row.rows:
-			if float(vertex.tags.get(tag,0))<.35: continue
-			var point=Vector3.ZERO
-			for part in vertex.parts:
-				if not bones.has(part[0]): bones[part[0]]=rig.get_bone_global_pose(part[0])
-				point+=(bones[part[0]]*part[1])*part[2]
-			points.append(source.global_transform*point)
-	return points
+	return sample_points([tag])[tag]
 
 func nearest(points: PackedVector3Array,to: Vector3) -> Vector3:
 	var result=points[0]; var distance=INF
@@ -236,12 +301,17 @@ func _process_modification_with_delta(_delta: float):
 func capture():
 	if not usable(): snapshot={}; update_arms(false); return
 	var hands={}; var body={}
+	var tags=[]
+	for side in equipment.chains:
+		tags.append(side)
+		tags.append(side+("_hand" if targets.has(side) else "_palm"))
+	var pose=sample_points(tags)
 	for side in equipment.chains:
 		# The knuckle end of this Skin shares weights with the first finger
 		# bones. Include that geometry for a grip; the palm-only vertices
 		# end just 18 mm from the wrist, inside the sleeve on some skins.
 		var grip=targets.has(side)
-		var points=final_points(side+("_hand" if grip else "_palm")); var hand=skin_hand(side)
+		var points=pose[side+("_hand" if grip else "_palm")]; var hand=skin_hand(side)
 		if points.is_empty(): continue
 		var reference=targets.get(side,hand.origin+player.avatar.global_basis*Vector3(0,.025,.025))
 		# A nearest-to-target search at the start of a lift catches the
@@ -250,7 +320,7 @@ func capture():
 			reference=hand.origin+hand.basis.orthonormalized()*equipment.palms[side].frame*Vector3(.021,.063,0)
 		var center=nearest(points,reference)
 		hands[side]={"point":center,"offset":hand.basis.inverse()*(center-hand.origin),"target":targets.get(side,center),"error":center.distance_to(targets.get(side,center))}
-		var arm_points=final_points(side)
+		var arm_points=pose[side]
 		if not arm_points.is_empty():
 			var source=primary(side)
 			body[side]={"points":arm_points,"shoulder":(source.global_transform*rig.get_bone_global_pose(equipment.chains[side].arm)).origin,"forearm":(source.global_transform*rig.get_bone_global_pose(equipment.chains[side].forearm)).origin}

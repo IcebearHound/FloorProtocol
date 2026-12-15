@@ -11,6 +11,7 @@ var stops=[]
 var display: Label
 var status: Label
 var last=""
+var requested=-1
 
 func build(elevator):
 	lift=elevator
@@ -52,7 +53,7 @@ func build(elevator):
 				bg.border_width_bottom=2
 				button.add_theme_stylebox_override(mode,bg)
 			button.draw.connect(draw_cap.bind(button,i,number))
-			button.pressed.connect(c.request.bind("lift",str(i),"lift_control"))
+			button.pressed.connect(choose.bind(i))
 			stops[i]=button; grid.add_child(button)
 	var back=preload("res://scripts/field_key.gd").new()
 	back.configure("Esc","收起",c.close_panel); add_child(back)
@@ -73,8 +74,19 @@ func draw_cap(b: Button,index: int,number: String):
 func _process(_delta):
 	if is_visible_in_tree(): refresh()
 
+func choose(stop: int):
+	requested=stop
+	lift.c.request("lift",str(stop),"lift_control")
+	if is_visible_in_tree(): refresh()
+
 func refresh():
 	var s=lift.c.public.elevator
+	# Release the pointer only after the host accepts this particular floor.
+	# Calling a stopped car or being turned away leaves the controls in reach.
+	if requested>=0 and (requested in s.queue or s.phase!="idle" and requested==int(s.target)):
+		requested=-1
+		lift.c.close_panel()
+		return
 	var token=str([s.floor,s.phase,s.target,s.queue])
 	if token==last: return
 	last=token

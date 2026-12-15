@@ -182,6 +182,11 @@ func prepare_viewmodel(node: Node):
 	for child in node.get_children(): prepare_viewmodel(child)
 
 func _process(delta):
+	# Compute the range from the final local camera for this render. The
+	# train, lift, hiding and remote-view branches can skip walking physics.
+	if local and is_instance_valid(camera):
+		var view_far=preload("res://scripts/campaign/campaign_space.gd").view_distance(game.campaign,camera)
+		if camera.far!=view_far: camera.far=view_far
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.ride.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
@@ -521,8 +526,6 @@ func _physics_process(delta):
 	if camera.position.x!=0: camera.position.x=0
 	var view_mask=1048571 if is_instance_valid(game.campaign) and game.campaign.enabled else 1048575
 	if camera.cull_mask!=view_mask: camera.cull_mask=view_mask
-	var view_far=1500 if is_instance_valid(game.campaign) and game.campaign.active and is_instance_valid(game.campaign.map) and game.campaign.map.get_meta("layout_revision","")=="huaiyin-v6" else 650 if is_instance_valid(game.campaign) and game.campaign.active else 75
-	if camera.far!=view_far: camera.far=view_far
 	if death_until>game.state.get("elapsed",0):
 		velocity=Vector3.ZERO; lamp.visible=false
 		return

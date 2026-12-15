@@ -129,17 +129,30 @@ func tick(delta: float):
 	if s.phase=="opening" and last_phase!="opening": c.game.sound.spatial("metro_chime",c.ORIGIN+center()+Vector3(0,y+2,0),-26)
 	last_phase=s.phase
 	var rig=c.map.get_node("ResidentialElevator"); var car=rig.get_node("Car")
-	if car.position.y!=y: car.position.y=y
-	var opening=float(s.door)
-	for node in [car]+rig.get_children().filter(func(n): return str(n.name).begins_with("Landing") and str(n.name).trim_prefix("Landing").is_valid_int()):
-		var door=opening if node==car or node.name=="Landing"+str(int(s.floor)) else 0.0
+	var cabin_pos: Vector3=car.position
+	cabin_pos.y=y
+	if car.position!=cabin_pos: car.position=cabin_pos
+	var levels=heights()
+	var current=int(s.floor)
+	var caption=str(labels()[current]).get_slice(" ",0)
+	if s.phase=="moving": caption+=" ↑" if levels[int(s.target)]>float(s.y) else " ↓"
+	# The same index names the landing, its button and its authored height.
+	# Do not walk trim, light fittings and labels to rediscover the doors.
+	for floor_id in range(-1,levels.size()):
+		var node=car if floor_id<0 else rig.get_node_or_null("Landing"+str(floor_id))
+		if not node: continue
+		var door=float(s.door) if floor_id<0 or floor_id==current else 0.
 		for side in [-1,1]:
-			var leaf=node.get_node("LeftLeaf" if side<0 else "RightLeaf"); var x=side*(.505+door*1.04)
-			if leaf.position.x!=x: leaf.position.x=x
+			# Compare positions at the transform's precision. A double scalar
+			# compared to a float component dirtied idle doors every fixed tick.
+			var leaf=node.get_node("LeftLeaf" if side<0 else "RightLeaf")
+			var at: Vector3=leaf.position
+			at.x=side*(.505+door*1.04)
+			if leaf.position!=at: leaf.position=at
 		var gate=node.get_node("ClosedGate"); var layer=0 if door>.96 else 1
 		if gate.collision_layer!=layer: gate.collision_layer=layer
 		var display=node.get_node_or_null("Display")
-		if display: display.text=str(labels()[int(s.floor)]).get_slice(" ",0)+((" ↑" if heights()[int(s.target)]>float(s.y) else " ↓") if s.phase=="moving" else "")
+		if display and display.text!=caption: display.text=caption
 	for p in c.game.players.values():
 		if not p.lift_riding: continue
 		p.position=c.ORIGIN+center()+cabin_basis()*(Vector3(0,y,0)+p.lift_offset); p.target_pos=p.position; p.grounded=true

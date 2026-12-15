@@ -2,6 +2,23 @@ extends RefCounted
 ## Only authored legacy points are translated. Mesh bounds, directions and sizes
 ## already belong to the active map and must never pass through this adapter.
 const REVISION="single-villa-compact-v8-bathroom-1f"
+# The original platform is a roofed box. Keep the entire station, both
+# stair landings and the train's full 42 m travel inside the view, even
+# when turning around. This also rejects above-ground furniture authored
+# to bypass occlusion for security footage. Never shorten the outdoor,
+# street-stair, floor-plan, thermal or surveillance lenses.
+const B10_PLATFORM=AABB(Vector3(8.,-11.,-83.3),Vector3(63.,3.8,13.2))
+const B10_SIGHT=AABB(Vector3(-36.,-18.,-91.),Vector3(151.,26.,46.))
+
+static func view_distance(c,eye: Camera3D) -> float:
+	if not is_instance_valid(c) or not c.active: return 75.
+	if not is_instance_valid(c.map) or c.map.get_meta("layout_revision","")!="huaiyin-v6": return 650.
+	var at=c.map.to_local(eye.global_position)
+	if not B10_PLATFORM.has_point(at) or not eye.current or eye.get_cull_mask_value(3) or not c.map.has_node("Underground/MetroEnclosure"): return 1500.
+	var forward=-(c.map.global_basis.inverse()*eye.global_basis.z).normalized()
+	var depth=(B10_SIGHT.get_support(forward)-at).dot(forward)
+	return maxf(32.,ceilf((depth+8.)/8.)*8.)
+
 static func active(c) -> bool:
 	return c!=null and is_instance_valid(c.map) and c.map.get_meta("layout_revision","")==REVISION
 static func offset(c,zone: String) -> Vector3:
