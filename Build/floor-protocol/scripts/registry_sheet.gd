@@ -20,7 +20,7 @@ func build(owner,key: String):
 	if key=="notice": _notice()
 	else:
 		_picture(PAPER,Rect2(Vector2.ZERO,size)).modulate=Color("e2dfdb")
-		_label("槐荫里管理处      /      七楼值班室",Vector2(53,38),16,PENCIL)
+		_label("槐荫里管理处      /      七楼值班室",Vector2(53,38),17,PENCIL)
 		_label(TITLES[key],Vector2(51,67),40,INK,true)
 		_rule(52,132,652)
 		match key:
@@ -51,14 +51,14 @@ func _identity():
 	_refresh_photo()
 	visibility_changed.connect(_refresh_photo)
 	_action("Appearance","选择员工外观",Rect2(52,321,210,47),func(): game.hud.open_modal("cast"))
-	_label("登记姓名",Vector2(310,152),17,PENCIL)
+	_label("登记姓名",Vector2(310,152),19,PENCIL)
 	var field=game.hud.field(self,Rect2(310,186,394,55),"夜班员工",game.display_name)
 	field.name="EmployeeName"; field.max_length=16
 	_field_style(field)
 	field.add_theme_color_override("caret_color",RED)
 	field.add_theme_color_override("font_placeholder_color",PENCIL)
 	field.text_changed.connect(func(value): game.display_name=value if value!="" else "夜班员工")
-	_label("值班岗位",Vector2(310,270),17,PENCIL)
+	_label("值班岗位",Vector2(310,270),19,PENCIL)
 	var roles=_choice("Post",Rect2(310,307,394,55),game.ROLES,game.selected_role)
 	roles.item_selected.connect(func(i): game.selected_role=i)
 
@@ -109,7 +109,7 @@ func _notice():
 	note.rotation=-.028; note.modulate=Color("e2dccf")
 	_label("交班备忘",Vector2(469,12),40,Visual.INK,true)
 	var reminders=[
-		["先登记，再进入。","翻开桌上的登记簿，开始调查。"],
+		["先登记，再进入。","翻开桌上的值班簿，开始调查。"],
 		["先核验，再相信。","留意屋里的东西，记住它们原来的样子。"],
 		["别一个人值守。","拿起电话，叫上同事一起过夜班。"]]
 	for i in reminders.size():

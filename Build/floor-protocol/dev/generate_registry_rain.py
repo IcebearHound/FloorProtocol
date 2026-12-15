@@ -1,4 +1,4 @@
-"""Synthesize the registry's seamless 19 s rain bed and a mono pane knock.
+"""Synthesize the rain bed, loading-screen knuckle and duty room door.
 Requires NumPy and imageio-ffmpeg. No external audio samples.
 """
 
@@ -134,6 +134,42 @@ def knock():
     return tap
 
 
+def door():
+    # The low panel thump dies quickly enough to play back a short rhythm.
+    n = int(SR * .76)
+    t = np.arange(n) / SR
+    hit = .67 * noise(n, 380, 3620, 4) * np.exp(-465 * t)
+    hit += .55 * noise(n, 80, 580, 4) * np.exp(-54 * t)
+    for hz, gain, life in [(79, .62, .076), (126, .77, .052), (154, .48, .042),
+                           (257, .36, .065), (421, .19, .028), (799, .09, .105)]:
+        hit += gain * np.sin(2 * np.pi * hz * t) * np.exp(-t / life)
+    for delay, scale in [(.014, .17), (.037, -.12), (.062, .13), (.093, .06)]:
+        hit += scale * np.roll(hit, round(delay * SR))
+    return np.tanh(hit * 1.35) * (1 - np.exp(-t * 2100))
+
+
+def latch():
+    # Drag on a dry hinge, settling into a faint double click of the chain.
+    n = round(SR * 1.39)
+    t = np.arange(n) / SR
+    hz = 260 + 82 * np.sin(t * 4.1) + 14 * np.sin(18 * t) + 6 * noise(n, 23, 72)
+    phase = np.cumsum(2 * np.pi * hz / SR)
+    scrape = .2 * noise(n, 96, 875) + .09 * noise(n, 840, 3030)
+    for harmonic, level in [(1, .32), (2.04, .08), (3.16, .055), (5.06, .027)]:
+        scrape += level * np.sin(phase * harmonic)
+    scrape *= np.exp(-((t - .34) / .19) ** 2) * (.6 + .38 * np.cos(phase * .044))
+    result = scrape + .35 * np.roll(scrape, 1440)
+    for when, volume in [(.043, .51), (.62, .39), (.655, .65), (.74, .29), (.97, .11)]:
+        age = np.maximum(0., t - when)
+        ring = noise(n, 850, 4970) * np.exp(-age * 410)
+        for hz in [805, 1741, 2793, 3214]:
+            ring += .19 * np.sin(age * hz * 2 * np.pi) * np.exp(-age * hz / 95.)
+        result += volume * ring * (1 - np.exp(-age * 5300))
+    return result
+
+
 if __name__ == "__main__":
     write("eaves", rain(), 0.84)
     write("knuckle", knock(), 0.93)
+    write("door", door(), .87)
+    write("latch", latch(), .79)

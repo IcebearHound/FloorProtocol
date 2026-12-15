@@ -1,5 +1,5 @@
 extends RefCounted
-## Hard cuts only: broken glimpses, a long empty pause, then a held stare.
+## Motor targets for the door: partial movements, a pause and a held stare.
 ## A session/event seed varies the cuts without changing them on time seeks.
 const DURATION=4.30
 const PULSES=[Vector2(0.0,.26),Vector2(.39,.48),Vector2(.60,.87),Vector2(2.14,2.32),Vector2(2.53,3.05)]

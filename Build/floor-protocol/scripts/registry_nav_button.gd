@@ -55,8 +55,8 @@ func _draw():
 		var point=Vector2(x-21,mid)
 		draw_colored_polygon(PackedVector2Array([point+Vector2(-4,-5),point+Vector2(4,0),point+Vector2(-4,5)]),Color(1.,.92,.79,weight))
 	var label=text.get_slice("    /    ",0)
-	var color=Color("d6d3ca").lerp(Color("fff4d9"),weight)
-	if disabled: color=Color("898c86")
+	var color=Color("e3ded2").lerp(Color("fff4d9"),weight)
+	if disabled: color=Color("94978f")
 	var baseline=Vector2(x,mid+10)
 	draw_string(face,baseline+Vector2(1,2),label,HORIZONTAL_ALIGNMENT_LEFT,-1,27,Color("00000094"))
 	draw_string(face,baseline,label,HORIZONTAL_ALIGNMENT_LEFT,-1,27,color)
@@ -66,4 +66,5 @@ func _draw():
 		draw_rect(Rect2(pos,Vector2(11,9)),color,false,1.5,true)
 		draw_arc(pos+Vector2(5.5,0),3.8,PI,TAU,16,color,1.5,true)
 	elif "    /    " in text:
-		draw_string(Visual.BODY,Vector2(end,mid+6),text.get_slice("    /    ",1),HORIZONTAL_ALIGNMENT_LEFT,-1,16,color)
+		draw_line(Vector2(end,mid-8),Vector2(end,mid+9),Color(color,.66),1.,true)
+		draw_string(Visual.BODY,Vector2(end+13,mid+6),text.get_slice("    /    ",1),HORIZONTAL_ALIGNMENT_LEFT,-1,17,color)

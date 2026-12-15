@@ -2,35 +2,15 @@ extends RefCounted
 const Visual=preload("res://scripts/registry_skin.gd")
 const LABELS={"new":"开始调查","continue":"继续旅程","network":"联机值守","identity":"身份与外观","modes":"特别值班","settings":"游戏设置","exit":"退出游戏"}
 
-class SurfaceButton extends Button:
-	var marker=false
-	func setup(key: String,title: String,icon: bool):
-		name="Prop_"+key; marker=icon; accessibility_name=title
-		if not marker: text=title
-		# A floating label and its moving 3D surface both act on mouse-down.
-		# Don't let the next camera tick cancel a press on a tiny marker.
-		action_mode=BaseButton.ACTION_MODE_BUTTON_PRESS
-		mouse_default_cursor_shape=CURSOR_POINTING_HAND
-		set_meta("ui_audio_bound",true)
-		for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
-			add_theme_stylebox_override(state,StyleBoxEmpty.new())
-		for state in ["font_color","font_hover_color","font_pressed_color","font_hover_pressed_color","font_focus_color","font_disabled_color"]:
-			add_theme_color_override(state,Color.TRANSPARENT)
-		add_theme_font_size_override("font_size",16)
-		size=Vector2(36,36) if marker else Vector2(126,36)
-	func _draw():
-		var c=size*.5
-		var lit=is_hovered() or has_focus()
-		var ink=Color("fff3d9") if lit else Color("ddd8c9")
-		if marker:
-			draw_circle(c,7,Color("0b0f12cb"))
-			draw_arc(c,11 if lit else 7,0,TAU,24,ink,1.,true)
-			draw_circle(c,3.5 if lit else 2.,Color("ff8061") if lit else ink,true,-1.,true)
-		else:
-			var width=Visual.BODY.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-			var left=c.x-width*.5
-			draw_rect(Rect2(left-11,2,width+22,32),Color("883523ed") if lit else Color("090f12d9"))
-			draw_string(Visual.BODY,Vector2(left,c.y+6),text,HORIZONTAL_ALIGNMENT_LEFT,-1,16,ink if not disabled else Visual.MUTED)
+const SurfaceButton=preload("res://scripts/menu_object_tag.gd")
+const DESCRIPTIONS={
+	"new":"从槐荫里入住的第一天开始。",
+	"network":"创建房间，或加入同事的夜班。",
+	"identity":"登记姓名、岗位和员工外观。",
+	"modes":"选择设施夜班，或搭乘末班列车。",
+	"settings":"调整画面、声音和操作方式。",
+	"exit":"签退后离开值班室。"
+}
 
 static func present(stage,hud):
 	var content=Control.new(); content.name="BloodlinesMenu"
@@ -41,30 +21,27 @@ static func present(stage,hud):
 	panel.seal.pressed.connect(func(): stage.choose("notice",hud))
 	for key in stage.PRIMARY:
 		var b=preload("res://scripts/registry_nav_button.gd").new()
-		b.name="Menu_"+key; b.text=LABELS[key]; b.description=stage.props.items[key].hint
+		b.name="Menu_"+key; b.text=LABELS[key]; b.description=DESCRIPTIONS.get(key,"")
 		panel.choices.add_child(b); stage.buttons[key]=b
 		b.focus_entered.connect(func(): stage.pointer_mode=false; stage.navigation.focus_key=key; stage.select(key))
 		b.pressed.connect(func(): stage.choose(key,hud))
-	for spec in stage.props.SPECS:
-		var key=str(spec[0])
+	for key in stage.props.items:
 		var b=SurfaceButton.new()
-		b.setup(key,"CG 放映室" if key=="tv" else spec[2],key in stage.object_labels.MARKERS)
+		b.setup(key,stage.props.items[key].title)
 		b.pressed.connect(func(): stage.choose(key,hud))
 		b.focus_entered.connect(func(): stage.pointer_mode=false; stage.select(key))
 		content.add_child(b)
 		if key in stage.PRIMARY: stage.room_buttons[key]=b; b.hide()
 		else: stage.buttons[key]=b
-	stage.clock_label=stage._label(content,"",Vector2(1128,837),16,Visual.MUTED)
+	stage.clock_label=stage._label(content,"",Vector2(1128,836),17,Color("cdc8bc"))
 	stage.clock_label.name="ShiftTime"; stage.clock_label.size=Vector2(232,34)
 	stage.clock_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	stage.update_clock(stage.time)
-	stage.object_title=stage._label(content,"",Vector2(510,752),22,Visual.INK)
-	stage.object_title.add_theme_font_override("font",Visual.DISPLAY)
-	stage.hint=stage._label(content,"",Vector2(510,788),17,Color("e5dfd1"))
-	for label in [stage.object_title,stage.hint]:
-		label.size=Vector2(850,34); label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_color_override("font_shadow_color",Color("000000f4"))
-		label.add_theme_constant_override("shadow_outline_size",4)
+	stage.hint=stage._label(content,"",Vector2(510,788),20,Color("f2e6ce"))
+	stage.hint.name="ShiftMessage"; stage.hint.size=Vector2(840,34)
+	stage.hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	stage.hint.add_theme_color_override("font_shadow_color",Color("000000f4"))
+	stage.hint.add_theme_constant_override("shadow_outline_size",4)
 	stage.atmosphere.build(stage)
 	stage.atmosphere.drawer(stage.drawer_inspecting)
 	stage.navigation.attach(stage,panel)

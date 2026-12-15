@@ -3,23 +3,23 @@ extends Node
 ## the seven main actions also have projected, keyboard-accessible labels.
 const LAYER=1 << 19
 const SPECS=[
-	["new","residential_paper_stack","入住登记","翻开登记簿 · 开始调查"],
-	["continue","Baked_Node3D_7","封存档案","翻开旧档案 · 继续旅程"],
-	["network","residential_desk_phone_with_cable","值班电话","拿起电话 · 与同事联机"],
-	["identity","IdentityFrame","身份档案","查看证件 · 姓名、岗位与外观"],
-	["modes","TimetableBacking","末班时刻","查看时刻表 · 特别值班"],
-	["settings","exploration_Voice_Recorder","值班收音机","调试收音机 · 画面与声音设置"],
-	["exit","CorridorEnd","离开本层","出口只剩下墙 · 结束本次值守"],
-	["lamp","residential_circular_desklamp","台灯","按下开关 · 切换桌面灯光"],
-	["mug","office_mug","值班茶杯","拿起茶杯 · 片刻休息"],
-	["pen","office_pen","登记用笔","拨动钢笔 · 留下一行字"],
-	["clock","office_wall_clock","挂钟","听一声钟响 · 查看夜班时间"],
-	["tv","TRAPPEDDressing/Static_TRAPPED_CRT_WornCase","电视 · CG 放映室","打开影像档案 · 监控回放与槐荫应急广播"],
-	["chair","office_office_chair_black_alt","入座值班","坐进值班椅 · 开始调查"],
-	["cabinet","office_file_cabinet_large","值班抽屉","查看第一层抽屉 · 值班记录"],
-	["desk","office_desk1_weathered","旧木桌","轻敲桌面 · 听听房间的回声"],
-	["notice","NoticeBoard","本层须知","阅读告示 · 夜间值守的三条约定"],
-	["sign","Baked_Label3D_2","安全出口灯","检查指示灯 · 它还在亮着"]
+	["new","residential_paper_stack","值班簿","开始调查"],
+	["continue","Baked_Node3D_7","封存档案","继续上次调查"],
+	["network","residential_desk_phone_with_cable","值班电话","联机值守"],
+	["identity","IdentityFrame","身份档案","身份与外观"],
+	["modes","TimetableBacking","末班时刻表","特别值班"],
+	["settings","exploration_Voice_Recorder","收音机","游戏设置"],
+	["exit","CorridorEnd","楼层出口","退出游戏"],
+	["lamp","residential_circular_desklamp","台灯","关灯"],
+	["mug","office_mug","搪瓷杯","拿起杯子"],
+	["pen","office_pen","钢笔","签交班表"],
+	["clock","office_wall_clock","挂钟","听报时"],
+	["tv","TRAPPEDDressing/Static_TRAPPED_CRT_WornCase","旧电视","监控与广播"],
+	["chair","office_office_chair_black_alt","值班椅","入座开始调查"],
+	["cabinet","office_file_cabinet_large","文件柜","拉开抽屉"],
+	["desk","office_desk1_weathered","值班桌","轻敲桌面"],
+	["notice","NoticeBoard","本层须知","取下告示"],
+	["sign","Baked_Label3D_2","出口灯","检查指示灯"]
 ]
 var stage
 var items={}
@@ -40,8 +40,6 @@ func build(owner):
 	stage=owner
 	highlights=ShaderMaterial.new()
 	highlights.shader=preload("res://shaders/menu_highlight.gdshader")
-	# Pull the chair out from behind the desk so every furnishing can be reached.
-	stage.scene.get_node("office_office_chair_black_alt").position=Vector3(.94,0,.35)
 	for spec in SPECS:
 		var node=stage.scene.get_node(spec[1])
 		var meshes=[]
@@ -77,6 +75,16 @@ func build(owner):
 		var body=StaticBody3D.new(); body.collision_layer=LAYER; body.collision_mask=0; mesh.add_child(body); colliders.append(body)
 		var shape=CollisionShape3D.new(); shape.shape=preload("res://scripts/prepared_interactions.gd").collision(stage.scene,mesh); body.add_child(shape)
 
+# The moving hardware is made in the room, not baked into the old shell.
+# A slim pick box can cover a key ring or the door as well as its frame.
+func add_fixture(key: String,root: Node3D,face: MeshInstance3D,bounds: AABB,title: String,hint: String):
+	var body=StaticBody3D.new(); body.collision_layer=LAYER; body.collision_mask=0
+	body.set_meta("menu_prop",key); root.add_child(body); colliders.append(body)
+	var shape=CollisionShape3D.new(); var box=BoxShape3D.new()
+	box.size=bounds.size; shape.shape=box; shape.position=bounds.get_center()
+	body.add_child(shape)
+	items[key]={"node":root,"meshes":[face],"title":title,"hint":hint,"origin":root.transform,"center":bounds.get_center(),"label_bounds":bounds}
+
 func _collect(node: Node,out: Array):
 	if node is MeshInstance3D and node.mesh: out.append(node)
 	for child in node.get_children(): _collect(child,out)
@@ -106,7 +114,7 @@ func drawer_contains(screen: Vector2) -> bool:
 	return false
 
 func highlight(key: String):
-	if key==selected: return
+	if selected==key: return
 	if items.has(selected):
 		for mesh in items[selected].meshes: mesh.material_overlay=null
 	selected=key
@@ -133,8 +141,8 @@ func animate(key: String):
 			tween.tween_interval(.3)
 		"new","continue","network","settings":
 			tween.tween_property(node,"position",node.position+Vector3(0,.10,.04),duration)
-		"exit":
-			tween.tween_interval(.35) # The concrete wall cannot swing like a door.
+		"exit","keys":
+			tween.tween_interval(.35) # The rack and the far wall stay fixed.
 		"cabinet":
 			tween.tween_interval(.35) # Drawer movement has its own cancellable tween.
 		"tv":
@@ -152,11 +160,13 @@ func activate(key: String) -> bool:
 	if now<int(busy_until.get(key,0)): return false
 	busy_until[key]=now+650
 	interactions[key]=int(interactions.get(key,0))+1
+	if key=="keys": return true
 	animate(key)
 	var cue="cloth" if key in ["new","continue","notice","identity","modes"] else "door" if key in ["exit","cabinet","chair"] else "switch" if key in ["lamp","settings","sign"] else "bell" if key in ["network","clock"] else "click"
 	stage.game.sound.effect(cue,-19.0,1.15 if key=="mug" else 1.0)
 	if key=="lamp":
 		lamp_on=not lamp_on
+		items.lamp.hint="关灯" if lamp_on else "开灯"
 		for entry in lamp_materials: entry.material.emission_energy_multiplier=entry.energy if lamp_on else 0.0
 	return true
 

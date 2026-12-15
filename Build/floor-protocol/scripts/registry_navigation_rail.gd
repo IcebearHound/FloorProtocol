@@ -1,6 +1,6 @@
 extends PanelContainer
 ## Only the column of live controls claims the mouse. The ink and the
-## falloff to the window can run outside it without covering a desk prop.
+## falloff into the room can run outside it without covering a desk prop.
 const Visual=preload("res://scripts/registry_skin.gd")
 const ORIGIN=Vector2(76,74)
 var ink=ShaderMaterial.new()
@@ -31,7 +31,7 @@ func build(subtitle: String):
 	logo.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ink.shader=preload("res://shaders/registry_ink.gdshader")
 	logo.material=ink; logo.mouse_filter=MOUSE_FILTER_IGNORE; masthead.add_child(logo)
-	# The red chop is a second way to read the notice on the far window.
+	# The red chop is a second way to read the notice taped up beside Door 07.
 	seal=Button.new(); seal.name="NightStamp"; seal.accessibility_name="本层须知"
 	seal.position=Vector2(399,43); seal.size=Vector2(48,70)
 	seal.focus_mode=Control.FOCUS_NONE; seal.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND

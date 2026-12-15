@@ -5,8 +5,8 @@ const GREEN_POWER=.94
 const RED_DURATION=3.4
 const TRANSITION=.30
 const OUTAGE_DURATION=3.25
-const WindowFlash=preload("res://scripts/menu_window_flash.gd")
-const RECOVERY_DURATION=WindowFlash.DURATION
+const DoorPulse=preload("res://scripts/menu_door_pulse.gd")
+const RECOVERY_DURATION=DoorPulse.DURATION
 var session_seed=0
 var cached_block=-1
 var cached_schedule={}
@@ -47,13 +47,15 @@ func sample(at: float) -> Dictionary:
 	else:
 		var recovery_start=outage+OUTAGE_DURATION
 		var recovery_block=block
-		# Preserve the event and its dark gaps across a 24-second block boundary.
+		# Let a recovery finish even if it runs into the next block.
 		if at<recovery_start and block>0:
 			recovery_start=float(schedule(block-1).outage_start)+OUTAGE_DURATION
 			recovery_block=block-1
 		var recovery=at-recovery_start
 		if recovery>=0 and recovery<RECOVERY_DURATION:
-			state.glimpse=WindowFlash.sample(recovery,session_seed+recovery_block*3571)
-			state.power=GREEN_POWER if state.glimpse>0 else 0.0
+			state.glimpse=DoorPulse.sample(recovery,session_seed+recovery_block*3571)
+			# The sign catches twice, then holds. Only the door continues
+			# to move during the last pause; keep the exit legible.
+			if recovery<.92 and state.glimpse==0.: state.power=0.
 			state.glimpse_id=recovery_block
 	return state

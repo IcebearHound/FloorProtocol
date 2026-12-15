@@ -1,174 +1,182 @@
 extends RefCounted
-## Place names outside projected furnishings, favoring authored sides and spacing.
+## Labels are solved in a 900-high, square-pixel coordinate space. Only
+## the final positions are converted into the stretched HUD canvas.
 const NAMES=["tv","settings","new","continue","network","exit","identity","modes"]
-const FOREGROUND=["tv","settings","lamp","mug","pen","clock","new","continue","network","chair","notice","identity","modes"]
-const PREFERRED={"tv":0,"settings":6,"new":4,"continue":4,"network":4,"exit":2,"identity":6,"modes":2}
-const GAP=14.0
-const MARKERS=["lamp","mug","pen","clock","chair","cabinet","desk","notice","sign"]
-const MARKER_POINTS={"lamp":Vector3(.5,.85,.5),"chair":Vector3(.5,.78,.5),"desk":Vector3(.88,.98,.8),"notice":Vector3(.92,.13,.5)}
-const MARKER_NUDGES=[Vector2.ZERO,Vector2(0,-16),Vector2(0,16),Vector2(-16,0),Vector2(16,0),Vector2(-11,-11),Vector2(11,-11),Vector2(-11,11),Vector2(11,11)]
-var sides={}
-var rectangles={}
+const MARKERS=["lamp","mug","pen","clock","chair","cabinet","desk","notice","sign","door","keys"]
+const CLEAR=["settings","tv","mug","lamp","clock","pen","network","new","continue","notice","sign","keys","identity","modes"]
+const MARKER_POINTS={
+	"lamp":Vector3(.5,.85,.5),"chair":Vector3(.44,.86,.5),
+	"clock":Vector3(.836,.778,.5),"notice":Vector3(.84,.15,.5),
+	"keys":Vector3(.436,.524,.99),"sign":Vector3(.918,.82,.5),
+	"pen":Vector3(.865,.5,.5),"mug":Vector3(.195,.795,.5),
+	"new":Vector3(.26,.38,.86),"continue":Vector3(.41,.53,.85),
+	"identity":Vector3(.22,.48,.35),"modes":Vector3(.89,.48,.54)
+}
+# Preferred centre of the complete printed ticket relative to its pin.
+const SIDES={
+	"tv":Vector2(-119,-60),"settings":Vector2(-131,-63),"exit":Vector2(121,50),
+	"new":Vector2(-59,103),"continue":Vector2(-17,113),"network":Vector2(83,107),
+	"identity":Vector2(-169,-52),"modes":Vector2(169,-52),
+	"lamp":Vector2(92,-32),"mug":Vector2(-93,65),"pen":Vector2(2,87),
+	"clock":Vector2(102,-55),"chair":Vector2(117,5),"cabinet":Vector2(-41,91),
+	"desk":Vector2(-54,91),"notice":Vector2(86,31),"sign":Vector2(85,-73),
+	"door":Vector2(-121,36),"keys":Vector2(69,111)
+}
 var marker_anchors={}
 var marker_centers={}
-var marker_offsets={}
-var layout_signature=[]
-var solved_centers={}
-var name_offsets={}
-var solve_age=0.0
+var hit_anchor=Vector2.ZERO
+var offsets={}
+var previous_size=Vector2.ZERO
+var last_focus=""
+var entries={}
 
 func reset_layout():
-	sides.clear(); marker_centers.clear(); marker_offsets.clear()
-	layout_signature.clear(); solved_centers.clear(); name_offsets.clear(); solve_age=0.0
+	marker_centers.clear(); offsets.clear()
+	entries.clear(); last_focus=""
 
-func project(stage,key: String) -> Rect2:
+func _project(stage,key: String) -> Rect2:
 	var data=stage.props.items[key]
-	var box: AABB=data.label_bounds
-	var first=true
 	var result=Rect2()
+	var first=true
 	for i in 8:
-		var world: Vector3=data.node.to_global(box.get_endpoint(i))
-		# A close drawer can put the rest of the room behind the camera.
+		var world=data.node.to_global(data.label_bounds.get_endpoint(i))
 		if stage.camera.is_position_behind(world): continue
-		var point: Vector2=stage.camera.unproject_position(world)/stage.game.hud.canvas.scale
+		var point: Vector2=stage.camera.unproject_position(world)/stage.game.hud.canvas.scale.y
 		if first: result=Rect2(point,Vector2.ZERO); first=false
 		else: result=result.expand(point)
 	return result
 
-func arrange(stage,delta: float=1.0/60.0):
-	var limits=Rect2(40 if stage.navigation.exploring else 500,115,1362 if stage.navigation.exploring else 902,615)
-	var occupied: Array[Rect2]=[]
-	var marker_space: Array[Rect2]=[]
-	var centers={}
-	var signature=[stage.navigation.exploring,stage.drawer_inspecting,stage.game.hud.canvas.scale]
-	var solve=delta<=0.0
-	solve_age+=maxf(0.0,delta)
-	for key in NAMES:
-		var button=stage.room_buttons.get(key) if key in stage.PRIMARY else stage.buttons.get(key)
-		if not is_instance_valid(button): continue
-		signature.append([key,button.visible,button.size])
-		if not button.visible: continue
-		var center: Vector2=stage.camera.unproject_position(stage.props.center(key))/stage.game.hud.canvas.scale
-		centers[key]=center
-		if not solved_centers.has(key) or center.distance_squared_to(solved_centers[key])>16.0: solve=true
-	# Keep projection and marker damping at display rate. The combinatorial
-	# overlap search only needs rerunning after a meaningful layout change.
-	solve=solve or signature!=layout_signature or solve_age>=.15
-	if not solve:
-		for key in centers:
-			var button=stage.room_buttons.get(key) if key in stage.PRIMARY else stage.buttons.get(key)
-			button.position=(centers[key]+name_offsets[key]).clamp(limits.position,limits.end-button.size)
-			occupied.append(button.get_rect())
-		arrange_markers(stage,limits,occupied,delta,false)
-		return
-	layout_signature=signature; solved_centers=centers; solve_age=0.0
-	if not stage.drawer_inspecting:
-		for key in MARKERS:
-			var marker=stage.buttons.get(key)
-			if not is_instance_valid(marker): continue
-			var anchor: Vector2=stage.camera.unproject_position(marker_world(stage,key))/stage.game.hud.canvas.scale
-			var half: Vector2=marker.size*.5
-			anchor=anchor.clamp(limits.position+half,limits.end-half)
-			marker_space.append(Rect2(anchor-half,marker.size).grow(16))
-			if marker_centers.has(key): marker_space.append(Rect2(marker_centers[key]-half,marker.size).grow(4))
-	rectangles.clear()
-	for key in FOREGROUND:
-		if stage.props.items[key].node.is_visible_in_tree(): rectangles[key]=project(stage,key)
-	for key in NAMES:
-		var button=stage.room_buttons.get(key) if key in stage.PRIMARY else stage.buttons.get(key)
-		if not is_instance_valid(button) or not button.visible: continue
-		var center: Vector2=stage.camera.unproject_position(stage.props.center(key))/stage.game.hud.canvas.scale
-		# The exit is a concrete backdrop, not a foreground prop to surround.
-		var subject: Rect2=rectangles.get(key,Rect2(center-Vector2(12,12),Vector2(24,24)))
-		var options=positions(subject,button.size)
-		var preferred=int(PREFERRED[key])
-		var preference=[preferred,preferred+8,preferred+16,preferred+24,int(sides.get(key,preferred))]
-		if key=="settings": preference.append_array([4,12,20,28])
-		for i in options.size():
-			if i not in preference: preference.append(i)
-		var best=Rect2(); var best_cost=INF; var best_side=preference[0]
-		for index in preference:
-			var candidate=Rect2(options[index].clamp(limits.position,limits.end-button.size),button.size)
-			var cost=overlap(candidate.grow(6),subject)*1000
-			for previous in occupied: cost+=overlap(candidate.grow(8),previous)*1000
-			for blocked in marker_space: cost+=overlap(candidate.grow(6),blocked)*1000
-			for other in rectangles:
-				if other!=key: cost+=overlap(candidate.grow(6),rectangles[other])
-			if cost<best_cost:
-				best=candidate; best_cost=cost; best_side=index
-			if cost==0: break
-		button.position=best.position; occupied.append(best); sides[key]=best_side
-		name_offsets[key]=best.position-center
-	arrange_markers(stage,limits,occupied,delta)
-
-func arrange_markers(stage,limits: Rect2,occupied: Array[Rect2],delta: float,solve: bool=true):
-	var dt=clampf(delta,0.0,.05)
-	for key in MARKERS:
-		var marker=stage.buttons.get(key)
-		if not is_instance_valid(marker): continue
-		# The close drawer has its own document labels; room hotspots cannot act here.
-		if stage.drawer_inspecting:
-			marker.hide(); continue
-		var data=stage.props.items[key]
-		if not data.node.is_visible_in_tree():
-			marker.hide(); continue
-		var world=marker_world(stage,key)
-		var anchor: Vector2=stage.camera.unproject_position(world)/stage.game.hud.canvas.scale
-		# Keep the same local anchor even when a ray hits a different prop. View motion
-		# must never trigger a new surface search, a distant fallback, or hiding.
-		var previous: Vector2=marker_offsets.get(key,Vector2.ZERO)
-		var best=previous
-		if solve:
-			var best_cost=marker_cost(anchor,previous,previous,marker.size,occupied)
-			for offset in MARKER_NUDGES:
-				var cost=marker_cost(anchor,offset,previous,marker.size,occupied)
-				if cost<best_cost-4.0: best=offset; best_cost=cost
-		marker_offsets[key]=best
-		var half: Vector2=marker.size*.5
-		# Screen edges retain the marker rather than dropping it out of the room UI.
-		var target=(anchor+best).clamp(limits.position+half,limits.end-half)
-		var current: Vector2=marker_centers.get(key,target)
-		var eased=current.lerp(target,1.0-exp(-dt*12.0))
-		var center=current.move_toward(eased,360.0*dt)
-		marker_centers[key]=center
-		marker.position=center-half; marker.show(); occupied.append(marker.get_rect())
-
 func marker_world(stage,key: String) -> Vector3:
 	var data=stage.props.items[key]
+	if key=="door": return stage.to_global(stage.door.point_at(Vector2(.843,.532)))
+	if key=="tv": return stage.tv_gallery.television.to_global(Vector3(-.258,.325,.217))
 	if not marker_anchors.has(key):
 		var box: AABB=data.label_bounds
-		marker_anchors[key]=box.position+box.size*MARKER_POINTS.get(key,Vector3(.5,.5,.5))
+		var local=box.position+box.size*MARKER_POINTS.get(key,Vector3(.5,.5,.5))
 		if key=="cabinet":
 			var front=data.node.find_child("FirstDrawerFront",true,false)
-			marker_anchors[key]=data.node.to_local(front.to_global(front.get_aabb().get_center()))
+			local=data.node.to_local(front.to_global(front.get_aabb().get_center()))
+		elif key=="settings": local=Vector3(-.038,.10,.066) # Ignore the whip antenna.
+		elif key=="desk": local=Vector3(.922,.81,.395)
+		elif key=="exit": local=Vector3(.03,-.39,.125)
+		marker_anchors[key]=local
 	return data.node.to_global(marker_anchors[key])
 
-func marker_cost(anchor: Vector2,offset: Vector2,previous: Vector2,size: Vector2,occupied: Array[Rect2]) -> float:
-	var rect=Rect2(anchor+offset-size*.5,size).grow(4)
-	var cost=offset.length_squared()*.1+offset.distance_squared_to(previous)*.05
-	for other in occupied: cost+=overlap(rect,other)*100.0
+func arrange(stage,delta: float=1./60.):
+	var canvas=stage.game.hud.canvas.scale
+	var ratio=canvas.y/canvas.x
+	var hud=Vector2(ratio,1)
+	var span=Vector2(1440./ratio,900)
+	var wide=stage.navigation.exploring
+	var drawer=stage.drawer_inspecting
+	if previous_size!=canvas:
+		previous_size=canvas; reset_layout()
+	var inset=36. if wide else stage.navigation.panel.position.x/ratio+336.
+	var limits=Rect2(inset,52.,span.x-inset-32.,735.)
+	var mouse=stage.cursor/canvas.y
+	var focused=stage.hover
+	if not stage.room_interactive() or (not wide and (not stage.pointer_mode or stage.navigation_contains(stage.cursor))):
+		focused=""
+	if last_focus!=focused:
+		if last_focus in MARKERS or not wide: offsets.erase(last_focus)
+		hit_anchor=Vector2.ZERO
+		last_focus=focused
+	var points={}
+	var blocks: Array[Rect2]=[]
+	var surfaces: Array[Rect2]=[]
+	if not wide:
+		blocks.append(Rect2(0,35,stage.navigation.panel.position.x/ratio+452.,220.))
+	for key in stage.props.items:
+		var item=stage.props.items[key]
+		var button=stage.room_buttons[key] if key in stage.PRIMARY else stage.buttons[key]
+		entries[key]=button
+		if drawer!=(key in ["identity","modes"]) or not item.node.is_visible_in_tree() or (drawer and stage.drawer_blend<.94):
+			button.hide(); continue
+		var world=marker_world(stage,key)
+		var target=stage.camera.unproject_position(world)/canvas.y
+		if stage.camera.is_position_behind(world):
+			button.hide(); continue
+		if not wide:
+			# A large or partly cropped surface can be hit far from its usual
+			# pin. Latch that first hit so the caption never chases the cursor.
+			if focused==key and hit_anchor==Vector2.ZERO:
+				if not limits.grow(-9.).has_point(target) or (key in ["desk","exit","chair"] and target.distance_to(mouse)>95.):
+					hit_anchor=mouse
+			if focused==key and hit_anchor!=Vector2.ZERO:
+				target=hit_anchor
+			elif not limits.grow(-9.).has_point(target):
+				button.hide(); continue
+		var hint=item.hint
+		if key=="continue":
+			hint="尚无存档" if button.disabled else "继续调查  "+stage.buttons[key].text.get_slice("    /    ",1)
+		button.prepare(ratio,not wide or key in MARKERS,hint)
+		var pin=target.clamp(limits.position+Vector2.ONE*16,limits.end-Vector2.ONE*16)
+		if button.marker and wide:
+			var old=marker_centers.get(key,pin)
+			var dt=clampf(delta,0.,.05)
+			pin=old.move_toward(old.lerp(pin,1.-exp(-dt*35.)),360.*dt)
+			marker_centers[key]=pin
+		points[key]=pin
+		blocks.append(Rect2(pin-Vector2.ONE*19,Vector2.ONE*38))
+	# Protect the objects themselves, not just their hot spots. In
+	# particular the whip antenna extends far above the radio's pin.
+	if wide or focused!="":
+		for key in CLEAR:
+			if points.has(key): surfaces.append(_project(stage,key))
+	# Visible names are stable across focus changes. Reserve space for
+	# their verbs even before the player points at them.
+	for key in NAMES:
+		if not points.has(key): continue
+		var button=entries[key]
+		if button.marker: continue
+		var pin=points[key]
+		var ticket=_caption(key,button,pin,blocks,surfaces,limits)
+		var card=Rect2(ticket.position+Vector2((ticket.size.x-button.size.x)*.5,0),button.size)
+		button.place(pin*hud,_to_hud(card,hud),_to_hud(ticket,hud),key==focused,1.)
+		blocks.append(ticket.grow(6))
+	for key in points:
+		var button=entries[key]
+		if not button.marker: continue
+		var pin=points[key]
+		var hot=key==focused
+		var alpha=1. if hot or wide else 1.-smoothstep(20.,84.,pin.distance_to(mouse))
+		if not wide and (not stage.pointer_mode or stage.navigation_contains(stage.cursor)): alpha=0.
+		var hit=Rect2(pin-button.size*.5,button.size)
+		var ticket=_caption(key,button,pin,blocks,surfaces,limits) if hot else Rect2()
+		button.place(pin*hud,_to_hud(hit,hud),_to_hud(ticket,hud),hot,alpha)
+
+func _to_hud(rect: Rect2,hud: Vector2) -> Rect2:
+	return Rect2(rect.position*hud,rect.size*hud)
+
+func _caption(key: String,button,pin: Vector2,blocks: Array[Rect2],surfaces: Array[Rect2],limits: Rect2) -> Rect2:
+	var size=button.ticket_size()
+	var preferred: Vector2=SIDES[key]
+	# Camera drift must not send a readable ticket to another side. Keep
+	# a small amount of hysteresis at the edges of the neighbouring pins.
+	if offsets.has(key):
+		var remembered=_fit(pin+offsets[key],size,limits)
+		if _cost(remembered.grow(-3.),blocks)==0.: return remembered
+	var candidates=[preferred,preferred*Vector2(-1,1),Vector2(0,-88),Vector2(0,91),
+		Vector2(-115,-51),Vector2(115,-51),Vector2(-113,65),Vector2(113,65),
+		Vector2(-142,5),Vector2(142,5),Vector2(0,-134),Vector2(-91,120),
+		Vector2(91,120),Vector2(0,138),Vector2(-122,-105),Vector2(122,-105)]
+	var best=Rect2(); var minimum=INF
+	for offset in candidates:
+		var box=_fit(pin+offset,size,limits)
+		# Other hit targets always outrank avoiding a decorative edge.
+		var cost=_cost(box,blocks)*10000.+_cost(box,surfaces)
+		if cost<minimum:
+			minimum=cost; best=box
+		if cost==0.: break
+	offsets[key]=best.get_center()-pin
+	return best
+
+func _fit(center: Vector2,size: Vector2,limits: Rect2) -> Rect2:
+	return Rect2((center-size*.5).clamp(limits.position,limits.end-size),size)
+
+func _cost(rect: Rect2,blocks: Array[Rect2]) -> float:
+	var cost=0.
+	for block in blocks:
+		if rect.intersects(block): cost+=rect.intersection(block).get_area()
 	return cost
-
-func positions(box: Rect2,size: Vector2) -> Array[Vector2]:
-	var center=box.get_center()
-	var result: Array[Vector2]=[]
-	for gap in [GAP,GAP+28,GAP+64,GAP+112]:
-		result.append_array([
-			Vector2(center.x-size.x*.5,box.position.y-gap-size.y),
-			Vector2(box.end.x+gap,box.position.y-size.y*.5),
-			Vector2(box.end.x+gap,center.y-size.y*.5),
-			Vector2(box.end.x+gap,box.end.y+gap),
-			Vector2(center.x-size.x*.5,box.end.y+gap),
-			Vector2(box.position.x-gap-size.x,box.end.y+gap),
-			Vector2(box.position.x-gap-size.x,center.y-size.y*.5),
-			Vector2(box.position.x-gap-size.x,box.position.y-size.y*.5)
-		])
-	# At an extreme camera angle, a lateral nudge can clear a neighboring prop.
-	for point in result.duplicate():
-		result.append(point+Vector2(40,0)); result.append(point-Vector2(40,0))
-	return result
-
-func overlap(one: Rect2,two: Rect2) -> float:
-	if not one.intersects(two): return 0.0
-	return one.intersection(two).get_area()
 

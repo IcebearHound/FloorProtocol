@@ -265,7 +265,7 @@ Source: `Library/AssetPack/Inventory_Phone/Humble Gift - Smart UI v1.0/Sprites/3
 
 0.9.53 adds distinct project-authored cover printing on the same unmodified notebook meshes and atlas. A spatial material dyes only the front-cover UV island: oxblood leather with fine gilt rules and a personnel seal, versus dark green leather with rubbed ink, a title panel and a two-column handover ledger. Original paper, buckle, spine and underside atlas colours remain unchanged. Fine surface response derives from the original atlas luminance; no replacement image or additional prop geometry is introduced. Cover headings, numbers and stamps remain Huiwen text attached to each notebook.
 
-## Main-menu anatomical window fragments (2026-10-02)
+## Main-menu anatomical window fragments (2026-10-02, archived)
 
 The giant head is extracted and sculpted from the previously imported `Characters_psx_01/Models/Rig/Male/Character_Male_34.fbx`, through `WindowVisitor/WindowVisitor.obj`. Original human UVs supply subtle monochrome surface detail; the closed head mesh is enlarged, subdivided and locally reshaped, with physically recessed anatomy. The six-toed giant foot is project-authored continuous 3D geometry, rebuilt with a continuous plantar contour, concave medial arch, broad big toe, descending small toes, an overlong second toe and a hooked extra toe. It ends at the heel and contains no ankle or leg geometry. Both use neutral shaded skin and a camera-synchronized isolated 3D pass, with one randomly chosen motionless fragment per 4.3-second manual or automatic illumination cycle. Authoring script: `Tools/game/Export-MenuWindowParts.py` (`--foot-only` preserves the existing head); source, manifold checks and SHA-256: `assets/menu_registry/WindowParts/source.json`. Library originals are unchanged. The existing character index provides no explicit licence statement; no additional licence is inferred.
 
@@ -277,15 +277,16 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 设施区的夜班服、面罩、听筒、票根和工牌由本项目建模，布面复用住宅的 Fabric028 贴图。四段预警音 assets/audio/porter_*.wav 由 dev/generate_porter_audio.py 用波形与滤波噪声合成，无外部录音。检修灯沿用本地 Exploration 包的 Flashlight.fbx（assets/library/manifest.json），加装本项目制作的护圈、握片、滑动开关和灯尾指示盘。
 
-## 七楼雨廊 · 主菜单（2026-12-15）
+## 七楼值班室 · 07 号门（2026-12-15）
 
-以下美术由 OpenAI 内置图像生成工具为本项目生成，位于 `assets/ui/registry/rain/`。各图的制作提示要点：
+以下美术由 OpenAI 内置图像生成工具为本项目生成。位于 `assets/ui/registry/duty/` 的五张图，制作提示要点如下：
 
-- `passage.png`：上世纪九十年代住宅外廊，夜雨、湿砖反光、冷白灯管和一盏红灯，空无一人。
-- `visitor.png`：撑朱红纸伞的成年黑衣访客，湿发遮脸，冷色轮廓光，透明底。
-- `palm.png`：黑底白色湿手印，掌纹和下滑的水痕；用作雾玻璃透明度遮罩。
-- `stroke.png`：一笔干刷朱砂，保留飞白，透明底。
-- `notice.png`：槐荫里旧纸告示「夜间来访，先行登记。听见敲窗，请勿回应。」末句红线、07 圆章。
-- `docket.png`：横向旧档案纸，订孔、折痕、水渍和右上角 07 红章。文字、照片和控件由引擎排版。
+- `plaster.png`：老式值班室的两色抹灰墙，起皮、洇水，正视平光。
+- `leaf.png`：磨旧的绿漆门板，褪色的 07 喷字；锁、把手、铰链和门链另由引擎建模。
+- `keys.png`：锈蚀的挂钥匙板和成排旧铜钥匙，正面视图。709 号红牌可单独晃动。
+- `rules.png`：旧纸质《本层须知》，关于夜访登记和门外多敲一声的告示，红章、胶带。
+- `relief.png`：穿深色衣服、侧头窥视的成年访客，透明底。门板、门框在同一 3D 场景里遮挡人像。
 
-雨水、倒影、访客远近、雾气、蒸汽与灯光由 Godot 实时绘制。原值班室的器具、侧窗、指示灯、人物图集、字体和音效沿用各自来源。新增 `assets/audio/registry_rain/eaves.ogg` 和 `knuckle.ogg` 由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，分别为循环立体声雨棚环境音和单声道玻璃叩击声，未使用外部录音。
+沿用 `assets/ui/registry/rain/` 中的干刷朱砂笔触 `stroke.png`、横向旧档案纸 `docket.png` 和用于读档楼窗的湿手印遮罩 `palm.png`。旧版雨廊、伞下访客及告示（`passage.png`、`visitor.png`、`notice.png`）是同一工具生成的原始美术，已不在值班室中使用。
+
+环境音和拟音由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，未使用外部录音。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 只用于加载画面的楼窗。

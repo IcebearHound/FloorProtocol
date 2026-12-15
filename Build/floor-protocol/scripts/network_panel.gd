@@ -21,7 +21,8 @@ var total=0
 func build(owner,entry_mode: String=""):
 	game=owner; hud=game.hud; name="NetworkPanel"
 	mode=entry_mode
-	position=Vector2(172,130); size=Vector2(1096,632)
+	size=Vector2(1096,632)
+	_fit(); get_viewport().size_changed.connect(_fit)
 	mount_set()
 	connecting=game.phase=="connecting"
 	var lobby=game.phase=="lobby"
@@ -53,8 +54,20 @@ func build(owner,entry_mode: String=""):
 		game.network_entry_mode=mode
 		build_entry()
 
+func _fit():
+	var ratio=1.6/get_viewport().get_visible_rect().size.aspect()
+	scale=Vector2(ratio,1.)*minf(1.,1376./(size.x*ratio))
+	position=(Vector2(1440,900)-size*scale)*.5
+
 func tag(id: String,value: String,r: Rect2,px=18,tint=BONE,face=Appearance.BODY,parent=self) -> Label:
 	var l=Label.new(); l.name=id; l.text=value; l.mouse_filter=MOUSE_FILTER_IGNORE
+	if id in ["NamePlate","NetworkRole","HostPlate","AddressPlate","LineType"]:
+		var strip=StyleBoxFlat.new()
+		strip.bg_color=Color.TRANSPARENT; strip.border_color=BRASS
+		strip.border_width_left=3; strip.content_margin_left=12
+		strip.expand_margin_top=-7; strip.expand_margin_bottom=-7
+		l.add_theme_stylebox_override("normal",strip)
+		px=18; tint=Color("d8d9c9")
 	Appearance.type(l,face,px,tint)
 	l.clip_text=true; l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -146,7 +159,7 @@ func build_entry():
 	for i in game.ROLES.size():
 		key("Role"+str(i),game.ROLES[i],Rect2(462+149*i,274,139,55),select_role.bind(i))
 	select_role(game.selected_role)
-	status=tag("NetworkStatus","",Rect2(462,446,586,48),16,DULL)
+	status=tag("NetworkStatus","",Rect2(462,446,586,48),17,DULL)
 	if mode=="host":
 		tag("HostPlate","本机端口",Rect2(462,348,380,34),17,DULL)
 		tag("HostPort","UDP    /    %d"%game.listen_port,Rect2(462,384,230,52),27,LIME,Appearance.INDEX)
@@ -233,14 +246,17 @@ func build_session():
 			slot.draw.connect(empty_socket.bind(slot,i))
 			continue
 		var id=ids[i]; var member=game.roster[id]
-		var label=tag("NetworkMember_"+str(id),member.name,Rect2(41,0,143,49),18,TYPE,Appearance.BODY,slot)
+		# One column for the name, one for the role. That keeps long names
+		# from painting underneath the role or erasing the host's post.
+		var label=tag("NetworkMember_"+str(id),member.name,Rect2(44,0,144,49),18,TYPE,Appearance.BODY,slot)
 		var role=game.ROLES[clampi(int(member.role),0,game.ROLES.size()-1)]
 		var who="房主" if id==1 else ""
 		if id==game.multiplayer.get_unique_id(): who+=" · 你" if who!="" else "你"
-		var title=tag("Seat"+str(i),who+"  /  "+role if who!="" else role,Rect2(153,0,125,49),14,TYPE,Appearance.BODY,slot)
-		label.size.x=107 if who!="" else 150
-		if who=="房主 · 你": title.text="房主 · 你"
+		var title=tag("Seat"+str(i),role,Rect2(194,0,78,49),16,Color("3b453e"),Appearance.BODY,slot)
 		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		if who!="":
+			label.position.y=1.; label.size.y=26
+			tag("Badge"+str(i),who,Rect2(44,23,144,22),14,Color("663519"),Appearance.BODY,slot)
 		slot.tooltip_text=member.name+"  /  "+role
 		slot.draw.connect(occupied_socket.bind(slot,id))
 		sockets[id]=slot

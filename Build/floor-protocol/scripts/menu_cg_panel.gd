@@ -12,6 +12,7 @@ const CLIPS=[
 var hud
 var viewer: Control
 var heading: Label
+var source_tag: Label
 var caption: Label
 var status: Label
 var stamp: Label
@@ -79,6 +80,12 @@ func build(owner,embedded: bool=false):
 	stamp.add_theme_stylebox_override("normal",surface(BLACK,WATER,3,6))
 	heading=label(header,"",27)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	# The curved screen cannot show a desktop tooltip reliably. Print the
+	# active reel's source in the bezel, never over the actual picture.
+	source_tag=label(header,"",19,Bloodlines.WARM)
+	source_tag.name="ReelSource"
+	source_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	source_tag.add_theme_stylebox_override("normal",surface(Color("0e1719"),Color("9e8061"),2,15))
 	button(header,"离开   Esc",hud.close_modal).name="LeaveTV"
 	viewer=Control.new(); viewer.name="PlaybackScreen"
 	viewer.custom_minimum_size.y=410
@@ -120,7 +127,7 @@ func build(owner,embedded: bool=false):
 	for i in CLIPS.size():
 		var clip=CLIPS[i]
 		var row=button(bank,"%d    %s"%[i+1,clip.preset],play_clip.bind(i))
-		row.name="Clip_%s"%clip.kind; row.tooltip_text=clip.tag
+		row.name="Clip_%s"%clip.kind; row.accessibility_description=clip.tag
 		row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		row.toggle_mode=true; rows.append(row)
 	play_clip(0)
@@ -193,6 +200,7 @@ func play_clip(index: int):
 	current=posmod(index,CLIPS.size()); clock=0; paused=false; ended=false; error=false; focused_pause=false; scrubbing=false
 	var clip=CLIPS[current]
 	heading.text=clip.title; caption.text=clip.description; stamp.text="CH   %02d"%(current+1)
+	source_tag.text=clip.tag
 	for i in rows.size(): rows[i].set_pressed_no_signal(i==current)
 	duration=12.0 if current==0 else Media.duration(clip.kind)
 	progress.max_value=duration

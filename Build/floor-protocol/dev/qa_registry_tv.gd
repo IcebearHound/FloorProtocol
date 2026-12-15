@@ -44,12 +44,14 @@ func run():
 	if not stage.tv_gallery.input_ready or not is_instance_valid(panel) or not is_instance_valid(panel.video):
 		check(false,"television playback opened"); quit(1); return
 	await shot("monitor")
+	check(panel.source_tag.text==panel.CLIPS[0].tag and panel.source_tag.is_visible_in_tree(),"CCTV source is printed without hovering")
 	check(panel.players.size()==1 and panel.current==0 and panel.clock>0.,"one running decoder")
 	await tap_glass(panel.rows[2]); await settle(.62)
 	check(panel.current==2 and panel.clock>0. and panel.players.size()==2,"switch to the wire")
 	await tap_glass(panel.pause_button); await settle(.18)
 	check(panel.paused and panel.video.paused,"pause the picture")
 	await shot("wire")
+	check(panel.source_tag.text==panel.CLIPS[2].tag,"the source follows a pointer change")
 	await key(KEY_SPACE); await settle(.23)
 	check(not panel.paused and not panel.video.paused,"resume by keyboard")
 	await tap_glass(panel.viewer); await frames()
@@ -57,6 +59,7 @@ func run():
 	await key(KEY_4); await settle(.65)
 	check(panel.current==3 and panel.rows[3].button_pressed and panel.clock>0.,"number key plays the correction")
 	await shot("correction")
+	check(panel.source_tag.text==panel.CLIPS[3].tag and panel.get_rect().encloses(panel.source_tag.get_global_rect()),"the source follows a keyboard change inside the bezel")
 	await key(KEY_R); await frames(3)
 	check(panel.current==3 and panel.clock<.5,"rewind in place")
 	await key(KEY_ESCAPE); await settle(1.32)

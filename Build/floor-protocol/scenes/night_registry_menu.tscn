@@ -1,4 +1,4 @@
-[gd_scene load_steps=194 format=4]
+[gd_scene load_steps=189 format=4]
 
 [ext_resource type="Texture2D" path="res://assets/menu_registry/TRAPPED/textures/wallpaper_color_tile.png" id="4_51605"]
 [ext_resource type="Texture2D" path="res://assets/menu_registry/Atmosphere/Concrete033_2K_Color.jpg" id="4_bwhun"]
@@ -167,24 +167,6 @@ size = Vector3(0.16, 3.34, 4.88)
 
 [sub_resource type="BoxMesh" id="BoxMesh_d2abd"]
 size = Vector3(2.4, 3.3, 0.2)
-
-[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_4vp1q"]
-albedo_color = Color(0.31764707, 0.35686275, 0.34509805, 1)
-metallic = 0.72
-roughness = 0.36
-texture_filter = 5
-
-[sub_resource type="BoxMesh" id="BoxMesh_bugri"]
-size = Vector3(0.03, 0.03, 1.6)
-
-[sub_resource type="BoxMesh" id="BoxMesh_il60j"]
-size = Vector3(0.03, 0.03, 1.6)
-
-[sub_resource type="BoxMesh" id="BoxMesh_u6uyg"]
-size = Vector3(0.03, 0.03, 1.6)
-
-[sub_resource type="BoxMesh" id="BoxMesh_bps80"]
-size = Vector3(0.03, 0.03, 1.6)
 
 [sub_resource type="StandardMaterial3D" id="StandardMaterial3D_duwt4"]
 resource_name = "Indexed_Desk"
@@ -1136,41 +1118,13 @@ font = ExtResource("11_iqhc7")
 font_size = 24
 outline_size = 0
 
-[node name="WindowMoonlight" type="SpotLight3D" parent="."]
+[node name="PassageRim" type="SpotLight3D" parent="."]
 transform = Transform3D(-0.71569157, -0.30912083, 0.6262826, 0, 0.89671797, 0.44260246, -0.6984165, 0.31676686, -0.64177346, 3.13, 2.05, -2.1)
 light_color = Color(0.8509804, 0.6745098, 0.38431373, 1)
 light_energy = 1.15
 shadow_enabled = true
 spot_range = 7.0
 spot_angle = 39.0
-
-[node name="WindowBar_0" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 1.75, 0.83)
-visible = false
-material_override = SubResource("StandardMaterial3D_4vp1q")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_bugri")
-
-[node name="WindowBar_1" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 2.13, 0.83)
-visible = false
-material_override = SubResource("StandardMaterial3D_4vp1q")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_il60j")
-
-[node name="WindowBar_2" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 2.51, 0.83)
-visible = false
-material_override = SubResource("StandardMaterial3D_4vp1q")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_u6uyg")
-
-[node name="WindowBar_3" type="MeshInstance3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.9, 2.89, 0.83)
-visible = false
-material_override = SubResource("StandardMaterial3D_4vp1q")
-cast_shadow = 0
-mesh = SubResource("BoxMesh_bps80")
 
 [node name="WallBounce" type="OmniLight3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.15, 2.7, -0.6)

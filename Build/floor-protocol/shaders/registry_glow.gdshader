@@ -26,6 +26,10 @@ void fragment() {
 		float radius = length(p);
 		float bulb = (1.0-smoothstep(.03,.063,radius));
 		light = vec3(1.,.018,.005)*(bulb*2.+pow(max(0.,1.-2.*radius),4.)*.58);
+	} else if (kind == 3) {
+		float radial = pow(max(0.,1.-2.*length(p)),3.4);
+		float leak = exp(-dot(p*vec2(6.,26.),p*vec2(6.,26.)));
+		light = vec3(1.,.045,.009)*(.56*radial+.32*leak);
 	} else {
 		float t = seconds*1.67;
 		float h = 1.-UV.y;

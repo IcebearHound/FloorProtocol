@@ -11,7 +11,8 @@ var started: Array[int]=[]
 var samples={}
 var drone: AudioStreamPlayer
 var rain: AudioStreamPlayer
-var knock_stream=preload("res://assets/audio/registry_rain/knuckle.ogg")
+var knock_stream=preload("res://assets/audio/registry_rain/door.ogg")
+var latch: AudioStreamPlayer3D
 var knock_voices: Array[AudioStreamPlayer3D]=[]
 var knock_index=0
 var rain_db=-25.0
@@ -20,8 +21,7 @@ var last_at=-1.0
 var last_anomaly=-1
 var last_red=-1
 var last_step=-1
-var last_window=""
-var seen_window={"auto":"","click":""}
+var last_glimpse=""
 
 func build():
 	name="MenuHorrorAudio"
@@ -40,10 +40,12 @@ func build():
 	rain=AudioStreamPlayer.new(); rain.name="RainOnTin"; rain.bus="SFX"
 	rain.stream=preload("res://assets/audio/registry_rain/eaves.ogg")
 	rain.volume_db=-70.; add_child(rain)
-	# Short overlapping tails keep hand-played rhythms distinct. Never
-	# steal a channel from the corridor footsteps or the side window.
+	latch=AudioStreamPlayer3D.new(); latch.name="DoorChain"; latch.bus="SFX"
+	latch.stream=preload("res://assets/audio/registry_rain/latch.ogg")
+	latch.unit_size=4.3; latch.max_distance=16.; add_child(latch)
+	# Allow hand-played rhythms to overlap without stealing a footstep.
 	for i in 3:
-		var tap=AudioStreamPlayer3D.new(); tap.name="GlassTap%d"%i
+		var tap=AudioStreamPlayer3D.new(); tap.name="DoorTap%d"%i
 		tap.bus="SFX"; tap.stream=knock_stream; tap.unit_size=4.3
 		tap.max_distance=22.; tap.max_db=-1.5
 		add_child(tap); knock_voices.append(tap)
@@ -54,11 +56,18 @@ func strike(at: Vector3,answering: bool,extra: bool):
 	knock_index=(knock_index+1)%knock_voices.size()
 	voice.stop()
 	voice.position=at
-	voice.pitch_scale=.61 if extra else .83 if answering else 1.15
-	voice.volume_db=-4. if extra else -5. if answering else -3.5
+	voice.pitch_scale=.77 if extra else .92 if answering else 1.19
+	voice.volume_db=-5.5 if extra else -8. if answering else -6.5
 	voice.play()
 
-func hush_glass():
+func rattle(at: Vector3,keys: bool=false):
+	if not active or not is_instance_valid(latch): return
+	latch.position=at; latch.pitch_scale=1.47 if keys else 1.
+	latch.volume_db=-6.5 if keys else -5.
+	latch.play(.57 if keys else 0.)
+
+func hush_door():
+	if is_instance_valid(latch): latch.stop()
 	for tap in knock_voices:
 		if tap.playing: tap.stop()
 
@@ -67,7 +76,7 @@ func set_active(value: bool):
 	active=value
 	if not active:
 		for voice in pool: voice.stop()
-		hush_glass()
+		hush_door()
 		last_at=-1.0
 
 func _process(delta: float):
@@ -79,35 +88,34 @@ func _process(delta: float):
 	rain.volume_db=move_toward(rain.volume_db,rain_db if active else -70.0,delta*64.)
 	if not active and rain.volume_db<=-69.0: rain.stop()
 
-func _snapshot(at: float,state: Dictionary,window: String):
+func _snapshot(at: float,state: Dictionary,event: String):
 	last_at=at; last_anomaly=int(state.anomaly_id); last_red=int(state.red_id)
-	last_step=_step_index(float(state.foot_age)); last_window=window
-	if not window.is_empty(): seen_window[window.get_slice("_",0)]=window
+	last_step=_step_index(float(state.foot_age))
+	if not event.is_empty(): last_glimpse=event
 
 func _step_index(age: float) -> int:
 	return clampi(floori((age-.09)/.58),-1,2) if age>=0 else -1
 
-func advance(at: float,state: Dictionary,window: String):
+func advance(at: float,state: Dictionary,event: String):
 	if not active or pool.is_empty(): return
 	# A time seek/re-entry establishes the current state without replaying missed cues.
 	if last_at<0 or at<last_at or at-last_at>.50:
-		_snapshot(at,state,window)
+		_snapshot(at,state,event)
 		return
 	var anomaly=int(state.anomaly_id)
 	if anomaly>=0 and anomaly!=last_anomaly:
 		last_step=-1
-		_play("blackout",at,"outage_%d"%anomaly,Vector3(2.55,2.57,-6.70))
+		_play("blackout",at,"outage_%d"%anomaly,preload("res://scripts/menu_office.gd").SIGN_AT)
 	if state.alarm>0 and int(state.red_id)!=last_red:
 		last_red=int(state.red_id)
-		_play("red_fault",at,"red_%d"%last_red,Vector3(2.55,2.57,-6.70))
+		_play("red_fault",at,"red_%d"%last_red,preload("res://scripts/menu_office.gd").SIGN_AT)
 	var step=_step_index(float(state.foot_age))
 	if anomaly>=0 and step>last_step:
 		_play("footstep",at,"step_%d_%d"%[anomaly,step],Vector3(2.18,.10,[-2.35,-1.64,-1.12][step]))
 		last_step=step
-	if not window.is_empty() and window!=seen_window[window.get_slice("_",0)]:
-		_play("glass_glimpse",at,window,Vector3(3.27,1.72,-2.0))
-		seen_window[window.get_slice("_",0)]=window
-		last_window=window
+	if not event.is_empty() and event!=last_glimpse:
+		_play("glass_glimpse",at,event,Vector3(.12,1.69,-2.17))
+		last_glimpse=event
 	last_anomaly=anomaly; last_at=at
 
 func _play(key: String,at: float,event_id: String,point: Vector3):
@@ -129,6 +137,7 @@ func _play(key: String,at: float,event_id: String,point: Vector3):
 func _exit_tree():
 	for voice in pool: voice.stop(); voice.stream=null
 	for tap in knock_voices: tap.stop(); tap.stream=null
+	if is_instance_valid(latch): latch.stop(); latch.stream=null
 	if is_instance_valid(rain): rain.stop(); rain.stream=null
 	if is_instance_valid(drone): drone.stop(); drone.stream=null
 	samples.clear()

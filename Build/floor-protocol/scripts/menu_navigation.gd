@@ -13,6 +13,7 @@ var preview_right=false
 var edge_time=0.0
 var edge_armed=false
 var focus_key="new"
+var pending_focus=""
 var motion: Tween
 
 func attach(owner,navigation: PanelContainer):
@@ -25,7 +26,7 @@ func attach(owner,navigation: PanelContainer):
 
 func detach():
 	if is_instance_valid(motion): motion.kill()
-	motion=null; panel=null
+	motion=null; panel=null; pending_focus=""
 
 func moving() -> bool:
 	return is_instance_valid(motion) and motion.is_running()
@@ -45,7 +46,10 @@ func follow(key: String):
 		b.mark(item==key if active else b.primary)
 
 func keyboard(event: InputEvent) -> bool:
-	if exploring or not is_instance_valid(panel): return false
+	if not is_instance_valid(panel): return false
+	if exploring: return _room_keyboard(event)
+	if stage.pointer_mode and event.is_action_pressed("ui_accept") and stage.hover!="":
+		stage.choose(stage.hover,stage.game.hud); return true
 	if not (event.is_action_pressed("ui_accept") or event.is_action_pressed("ui_down") or event.is_action_pressed("ui_up") or event.is_action_pressed("ui_focus_next")): return false
 	var current=panel.get_viewport().gui_get_focus_owner()
 	if not stage.pointer_mode and is_instance_valid(current) and panel.is_ancestor_of(current): return false
@@ -62,12 +66,52 @@ func keyboard(event: InputEvent) -> bool:
 		stage.choose(first,stage.game.hud)
 	return true
 
+func focus_room():
+	if not exploring or stage.pointer_mode or pending_focus.is_empty(): return
+	var target=stage.object_labels.entries.get(pending_focus)
+	if not is_instance_valid(target) or not target.is_visible_in_tree() or target.disabled: return
+	pending_focus=""
+	target.grab_focus()
+	stage.select(target.key)
+
+func _room_keyboard(event: InputEvent) -> bool:
+	var direction=Vector2.ZERO
+	if event.is_action_pressed("ui_left"): direction=Vector2.LEFT
+	elif event.is_action_pressed("ui_right"): direction=Vector2.RIGHT
+	elif event.is_action_pressed("ui_up"): direction=Vector2.UP
+	elif event.is_action_pressed("ui_down"): direction=Vector2.DOWN
+	elif not event.is_action_pressed("ui_accept"): return false
+	var labels=stage.object_labels.entries
+	var current=labels.get(stage.hover)
+	if not is_instance_valid(current) or not current.is_visible_in_tree():
+		pending_focus="identity" if stage.drawer_inspecting else "door"
+	elif direction==Vector2.ZERO:
+		stage.choose(current.key,stage.game.hud)
+		return true
+	else:
+		# Measure from the drawn controls, not scene order. Suppress very
+		# oblique jumps, including to the disabled resume shortcut.
+		var score=INF
+		var origin=current.get_global_rect().get_center()
+		for other in labels.values():
+			if other==current or other.disabled or not other.is_visible_in_tree(): continue
+			var offset=other.get_global_rect().get_center()-origin
+			var forward=direction.dot(offset)
+			if forward<offset.length()*.32 or forward<=0.: continue
+			var candidate=forward+2.2*absf(direction.cross(offset))
+			if candidate<score:
+				score=candidate; pending_focus=other.key
+	stage.pointer_mode=false
+	focus_room()
+	return true
+
 func set_exploring(value: bool,keyboard: bool=false):
 	if not is_instance_valid(panel) or value==exploring: return
 	exploring=value; edge_time=0; edge_armed=false
 	stage.object_labels.reset_layout()
+	pending_focus=("identity" if stage.drawer_inspecting else "door") if value and keyboard else ""
 	var focused=panel.get_viewport().gui_get_focus_owner()
-	if value and is_instance_valid(focused) and panel.is_ancestor_of(focused): focused.release_focus()
+	if is_instance_valid(focused): focused.release_focus()
 	set_menu_input(not value)
 	stage.select(""); stage.feedback_until=0
 	if is_instance_valid(motion): motion.kill()
@@ -122,7 +166,3 @@ func update(delta: float,screen: Vector2,enabled: bool):
 			if edge_time>=EDGE_DWELL: set_exploring(false)
 		else: edge_time=0
 	else: edge_time=0
-
-func instruction() -> String:
-	if exploring: return "点选物件     ·     Esc / Tab  返回菜单"
-	return ""

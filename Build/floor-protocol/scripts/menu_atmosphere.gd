@@ -6,18 +6,20 @@ var actions: Array[Button]=[]
 var row: Control
 var back: Button
 var version: Label
+var directions: Label
 var veil=ShaderMaterial.new()
 
 class Keycap extends Button:
 	var cap: String
 	var caption: String
 	func _draw():
-		var color=Color("fff3da") if is_hovered() else Color("b9bcb4")
+		var color=Color("fff2d9") if is_hovered() else Color("d0cec1")
 		var w=44. if cap.length()>1 else 26.
-		var border=Color("ed8665") if is_hovered() else Color("959d977e")
-		draw_rect(Rect2(1,9,w,23),border,false,1.,true)
-		draw_string(Visual.BODY,Vector2(1,26),cap,HORIZONTAL_ALIGNMENT_CENTER,w,14,color)
-		draw_string(Visual.BODY,Vector2(w+12,26),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,color)
+		var border=Color("ff936b") if is_hovered() else Color("abae9eaa")
+		if is_hovered(): draw_rect(Rect2(1,8,w,25),Color("a32c1991"))
+		draw_rect(Rect2(1,8,w,25),border,false,1.15,true)
+		draw_string(Visual.BODY,Vector2(1,26),cap,HORIZONTAL_ALIGNMENT_CENTER,w,15,color)
+		draw_string(Visual.BODY,Vector2(w+12,26),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17,color)
 
 func _ready():
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -30,7 +32,7 @@ func build(stage):
 	veil.set_shader_parameter("sheet",0.)
 	row=Control.new(); row.mouse_filter=MOUSE_FILTER_IGNORE; row.z_index=2; add_child(row)
 	_key(row,76,"V","环顾值班室",func(): stage.navigation.set_exploring(true))
-	_key(row,229,"E","敲窗",func(): stage.choose("glass",stage.game.hud))
+	_key(row,229,"E","敲门",func(): stage.choose("door",stage.game.hud))
 	_key(row,330,"F11","全屏",func():
 		stage.game.display_settings.toggle(stage.get_window())
 		stage.game.save_settings())
@@ -38,14 +40,14 @@ func build(stage):
 		if stage.drawer_inspecting: stage.set_drawer_inspection(false)
 		else: stage.navigation.set_exploring(false))
 	back.z_index=2
-	var keys=stage._label(row,"↑ ↓  选择     Enter  确认",Vector2(472,838),15,Visual.MUTED)
-	keys.mouse_filter=MOUSE_FILTER_IGNORE
-	version=stage._label(self,"v"+stage.game.VERSION,Vector2(875,841),13,Color("858d89"))
+	directions=stage._label(self,"",Vector2(472,837),16,Color("c9c5b9"))
+	directions.z_index=2
+	version=stage._label(self,"v"+stage.game.VERSION,Vector2(850,839),14,Color("9da5a0"))
 
 func _key(parent: Control,x: float,cap: String,caption: String,action: Callable) -> Button:
 	var b=Keycap.new(); b.cap=cap; b.caption=caption
 	b.name="Key_"+cap; b.position=Vector2(x,832)
-	b.size=Vector2((62 if cap.length()>1 else 42)+16*caption.length(),42)
+	b.size=Vector2((63 if cap.length()>1 else 43)+17*caption.length(),42)
 	b.mouse_default_cursor_shape=CURSOR_POINTING_HAND; b.focus_mode=FOCUS_NONE
 	b.accessibility_name=caption
 	for state in ["normal","hover","hover_pressed","pressed","focus"]:
@@ -58,6 +60,10 @@ func explore(exploring: bool,openness: float):
 	var ratio=1.6/get_viewport().get_visible_rect().size.aspect()
 	veil.set_shader_parameter("rail",openness)
 	version.scale.x=ratio
+	directions.scale.x=ratio
+	directions.text="方向键  选择     Enter  互动" if exploring else "↑ ↓  选择     Enter  确认"
+	directions.position.x=76.+ratio*(187. if exploring else 396.)
+	directions.modulate.a=1.-openness if exploring else openness
 	row.scale.x=ratio; row.position.x=76.*(1.-ratio)
 	back.scale.x=ratio
 	row.visible=not exploring; row.modulate.a=openness

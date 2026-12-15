@@ -12,7 +12,9 @@ var active=false
 var page=""
 var atmosphere: Control
 var clock_label: Label
-var passage: Node3D
+const Office=preload("res://scripts/menu_office.gd")
+var office: Node3D
+var door: Node3D
 var desk=preload("res://scripts/registry_desk.gd").new()
 var clock_model: Node3D
 var clock_second=-1
@@ -34,7 +36,7 @@ var transition_busy=false
 var menu_epoch=0
 var feedback_until=0.0
 var feedback=""
-var object_title: Label
+var message_motion: Tween
 var shake=0.0
 var sign_flash=0.0
 var exit_sign_material: ShaderMaterial
@@ -48,9 +50,8 @@ var exit_state={}
 var horror_audio: Node3D
 var object_labels=preload("res://scripts/menu_object_labels.gd").new()
 const PRIMARY=["new","continue","network","identity","modes","settings","exit"]
-const LABEL_OFFSETS={"new":Vector2(-42,54),"continue":Vector2(4,112),"network":Vector2(62,53),"identity":Vector2(-48,28),"modes":Vector2(55,65),"settings":Vector2(-22,-50),"exit":Vector2(20,65),"notice":Vector2(145,72),"desk":Vector2(0,22),"clock":Vector2(32,0)}
-var base_camera=Vector3(0,2.12,4.65)
-var focus=Vector3(-.35,1.32,-1.1)
+var base_camera=Vector3(.405,2.103,4.92)
+var focus=Vector3(-.18,1.378,-1.1)
 func build(owner):
 	_build_room(owner)
 	_build_props()
@@ -72,9 +73,10 @@ func _build_room(owner):
 	camera=game.preview_camera
 	camera.environment=lighting.build(scene)
 	camera.h_offset=0.0
-	passage=preload("res://scripts/registry_passage.gd").new()
-	scene.add_child(passage); passage.build()
-	passage.struck.connect(_glass_struck)
+	office=Office.new(); scene.add_child(office); office.build(scene)
+	door=preload("res://scripts/menu_door.gd").new()
+	scene.add_child(door); door.build(office)
+	door.struck.connect(_door_struck)
 	desk.place(scene)
 	preload("res://scripts/horror_typography.gd").apply_scene_signs(scene,"registry")
 	for node in scene.get_children():
@@ -85,22 +87,26 @@ func _build_room(owner):
 	desk_lamp=scene.get_node("DeskLamp")
 	drawer_reading_light=scene.get_node("DrawerReadingLight")
 
-func _glass_struck(uv: Vector2,answering: bool,extra: bool):
-	var point=passage.point_at(uv)
-	if extra and passage.response:
-		point=to_local(camera.global_position+camera.global_basis.z*.7+camera.global_basis.x*.83)
+func _door_struck(uv: Vector2,answering: bool,extra: bool):
+	var point=door.point_at(uv)
+	if extra:
+		horror_audio.rattle(door.point_at(Vector2(.92,.52)))
+		if door.response:
+			point=to_local(camera.global_position+camera.global_basis.z*.7+camera.global_basis.x*.83)
 	horror_audio.strike(point,answering,extra)
 
 func _build_props():
 	var dust=preload("res://scripts/menu_dust.gd").new(); scene.add_child(dust)
 	props=preload("res://scripts/menu_props.gd").new(); add_child(props); props.build(self)
 	desk.dress(scene,props)
+	props.add_fixture("door",door,door.face,AABB(Vector3(-.619,.03,-.09),Vector3(1.24,2.41,.222)),"07 号门","敲门")
+	props.add_fixture("keys",office.rack,office.hooks,AABB(Vector3(-.37,-.425,-.055),Vector3(.74,.85,.124)),"钥匙板","拨动红牌")
 	tv_gallery=preload("res://scripts/menu_tv_gallery.gd").new(); add_child(tv_gallery); tv_gallery.build(self)
 
 func _build_anomalies():
 	anomalies=preload("res://scripts/menu_anomalies.gd").new(); scene.add_child(anomalies); anomalies.build(scene)
 	exit_flicker.configure()
-	anomalies.visitor_pass.configure(exit_flicker.session_seed)
+
 	horror_audio=preload("res://scripts/menu_horror_audio.gd").new(); add_child(horror_audio)
 	horror_audio.build()
 	var sign_mesh=props.items.sign.meshes[0]
@@ -147,11 +153,10 @@ func present(hud):
 	tv_gallery.close(false)
 	tv_gallery.warmup(hud)
 	navigation.detach()
-	anomalies.reset_window()
-	passage.cancel(); horror_audio.hush_glass()
+	door.cancel(); horror_audio.hush_door()
 	feedback_until=0.
 	menu_epoch+=1; transition_busy=false
-	page=""; buttons.clear(); room_buttons.clear(); hover=""; hint=null; clock_label=null; object_title=null
+	page=""; buttons.clear(); room_buttons.clear(); hover=""; hint=null; clock_label=null
 	object_labels.reset_layout()
 	props.reset_motion()
 	props.set_drawer_open(drawer_inspecting,false)
@@ -183,14 +188,8 @@ func choose(key: String,hud):
 	if key=="continue" and is_instance_valid(buttons.get(key)) and buttons[key].disabled:
 		feedback="还没有可读取的调查进度。"; feedback_until=time+2.
 		return
-	if key=="glass":
-		knock_glass(Vector2(.5,.48))
-		return
-	if key=="window":
-		if anomalies.flash_window(time):
-			update_exit_light(time)
-			horror_audio.advance(time,exit_state,anomalies.window_event)
-		feedback="灯光一闪。玻璃后面，似乎一直站着什么。"; feedback_until=time+3.0
+	if key=="door":
+		knock_door(Vector2(.5,.48))
 		return
 	if not props.activate(key): return
 	select(key)
@@ -202,14 +201,17 @@ func choose(key: String,hud):
 		"cabinet":
 			set_drawer_inspection(not drawer_inspecting)
 			feedback="第一层抽屉。两份文件，都是为你准备的。" if drawer_inspecting else "抽屉合上了。"
-		"lamp": feedback="灯亮了。伞又退回去了。" if props.lamp_on else "灯灭了。她离玻璃更近了。"
+		"lamp": feedback="灯亮了。门链不响了。" if props.lamp_on else "门缝里有双眼睛。"
+		"keys":
+			door.rattle(time); horror_audio.rattle(Office.RACK_AT,true)
+			feedback="709 的牌子还在。钥匙呢？"
 		"mug": feedback="杯沿还是温的。上一位值班员已经失踪三天了。"
 		"pen":
 			desk.sign_log(game.display_name)
 			feedback="你没握笔。纸上却多了你的签名。"
 		"clock": feedback=preload("res://scripts/menu_clock.gd").display_at(time)+"。末班车已经驶离，值班室的灯还亮着。"
 		"desk": feedback="叩、叩。木桌的回声在空房间里散开。"; shake=.22
-		"sign": feedback="灯指向这面墙。可登记簿上，昨晚有人从这里离开。"; sign_flash=1.1
+		"sign": feedback="灯还亮着。登记簿上，离岗那一栏却是空的。"; sign_flash=1.1
 		_:
 			transition_busy=true
 			var epoch=menu_epoch
@@ -225,9 +227,9 @@ func choose(key: String,hud):
 			return
 	feedback_until=time+3.5
 
-func knock_glass(uv: Vector2):
+func knock_door(uv: Vector2):
 	feedback_until=0.
-	passage.knock(time,uv)
+	door.knock(time,uv)
 
 func room_interactive() -> bool:
 	return game.pointer.owns_focus() and navigation_enabled() and not navigation.moving()
@@ -240,17 +242,20 @@ func pointer_target(screen: Vector2) -> String:
 	var label=_control_at(screen)
 	if label!="": return label
 	if navigation.on_stamp(screen): return "notice"
-	if navigation_contains(screen): return ""
-	if anomalies.window_contains(screen,camera): return "window"
+	if navigation_contains(screen) or screen.y>game.hud.canvas.scale.y*790.: return ""
 	var item=props.pick(screen)
-	if item=="" and not drawer_inspecting and passage.on_glass(passage.under(camera,screen)): return "glass"
+	if drawer_inspecting and item not in ["identity","modes"]: return ""
 	return item
 
 func _control_at(screen: Vector2) -> String:
-	for bank in [buttons,room_buttons]:
-		for key in bank:
-			var button=bank[key]
-			if is_instance_valid(button) and button.is_visible_in_tree() and button.get_global_rect().has_point(screen): return key
+	for key in PRIMARY:
+		var primary=buttons.get(key)
+		if is_instance_valid(primary) and primary.is_visible_in_tree() and primary.get_global_rect().has_point(screen): return key
+	var current=object_labels.entries.get(hover)
+	if is_instance_valid(current) and current.contains(screen): return hover
+	for key in object_labels.entries:
+		var tag=object_labels.entries[key]
+		if is_instance_valid(tag) and tag.contains(screen): return key
 	return ""
 
 func navigation_contains(screen: Vector2) -> bool:
@@ -266,39 +271,14 @@ func _layout_objects(delta: float=1.0/60.0):
 		return
 	if drawer_returning:
 		drawer_returning=false; object_labels.reset_layout()
-	for key in props.items:
-		if key in object_labels.MARKERS: continue # Surface anchors own diamond placement and visibility.
-		var primary=key in PRIMARY
-		var button=room_buttons.get(key) if primary else buttons.get(key)
-		if not is_instance_valid(button): continue
-		var center=props.center(key)
-		var point=camera.unproject_position(center)/game.hud.canvas.scale
-		var left=40.0 if navigation.exploring else 500.0
-		button.visible=not camera.is_position_behind(center) and point.x>left and point.y>100 and point.y<710 and (not primary or navigation.exploring) and (not key in ["identity","modes"] or (props.drawer_open and hover==key))
-		var offset=LABEL_OFFSETS.get(key,Vector2(0,-22))
-		if drawer_inspecting and key in ["identity","modes"]: offset=Vector2(0,45)
-		button.position=(point+offset-button.size*.5).clamp(Vector2(left,115),Vector2(1402,710)-button.size)
-	if navigation.exploring:
-		object_labels.arrange(self,delta)
-		for key in object_labels.MARKERS: buttons[key].modulate.a=1.
-		return
-	# The close shot has no edge-pinned controls. A marker must stay on
-	# its own prop even if a chair or the cabinet is out of frame.
-	var mouse=cursor/game.hud.canvas.scale
-	var limits=Rect2(424,40,974,748)
-	for key in object_labels.MARKERS:
-		var marker=buttons[key]
-		var world=object_labels.marker_world(self,key)
-		var anchor=camera.unproject_position(world)/game.hud.canvas.scale
-		marker.position=anchor-marker.size*.5
-		marker.visible=limits.has_point(anchor) and not camera.is_position_behind(world)
-		marker.modulate.a=1.0-smoothstep(45,145,anchor.distance_to(mouse))
+	object_labels.arrange(self,delta)
 
 func clear_desk(hud):
-	navigation.detach(); passage.cancel(); horror_audio.hush_glass()
+	navigation.detach(); door.cancel(); horror_audio.hush_door()
 	for child in hud.menu_controls.get_children(): child.queue_free()
 	menu_epoch+=1; props.highlight("")
-	buttons.clear(); room_buttons.clear(); hover=""; hint=null; clock_label=null; object_title=null
+	object_labels.reset_layout()
+	buttons.clear(); room_buttons.clear(); hover=""; hint=null; clock_label=null
 	Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 	_backdrop(hud.menu_controls)
 
@@ -329,8 +309,7 @@ func _process(delta: float):
 	# The opaque loading screen covers this room completely.
 	if is_instance_valid(game.campaign_loading) and (game.campaign_loading.busy or game.campaign_loading.foreground_claimed):
 		horror_audio.set_active(false)
-		anomalies.reset_window()
-		passage.cancel()
+		door.cancel()
 		return
 	active=game.phase in ["menu","lobby","connecting"]; visible=active
 	props.set_active(active)
@@ -338,8 +317,7 @@ func _process(delta: float):
 	if not active:
 		tv_gallery.close(false)
 		props.highlight("")
-		anomalies.reset_window()
-		passage.cancel()
+		door.cancel()
 		return
 	time+=delta; camera.current=true
 	update_clock(time)
@@ -353,66 +331,58 @@ func _process(delta: float):
 	elif not owns_focus or page!="" or game.hud.modal!="" or transition_busy or navigation_contains(pointer) or _control_at(pointer)!="" or (navigation.exploring and pointer.x/game.hud.canvas.scale.x<24): mouse=view_pointer
 	if not owns_focus: select("")
 	update_view(delta,mouse)
-	anomalies.sync_view(camera)
 	shake=maxf(0.0,shake-delta); sign_flash=maxf(0.0,sign_flash-delta)
 	if shake>0: camera.position.y+=sin(time*85)*shake*.015
 	if page=="" and game.phase=="menu":
-		_layout_objects(delta)
 		if room_interactive():
 			if pointer_mode: select(pointer_target(pointer) if visible_rect.has_point(pointer) else "")
-			Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hover!="" else Input.CURSOR_ARROW)
+			var clickable=hover!="" and not buttons[hover].disabled
+			Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if clickable else Input.CURSOR_ARROW)
 		else:
 			props.highlight("")
 			if not tv_gallery.active: Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+		_layout_objects(delta)
+		if room_interactive() and not pointer_mode: navigation.focus_room()
 	update_exit_light(time,sign_flash)
 	var open_floor=owns_focus and navigation_enabled() and not drawer_inspecting
 	if not open_floor:
-		passage.cancel(); horror_audio.hush_glass()
-	passage.finger=passage.under(camera,pointer) if open_floor and hover=="glass" else Vector2(-1,-1)
-	passage.advance(time,delta,camera,exit_state,props.lamp_on,game.horror_fx)
-	# Leave space for the quiet reply, even with the camera pulled back.
-	if not open_floor: horror_audio.rain_db=-35.
-	elif not passage.taps.is_empty() or passage.hand_age<1.2: horror_audio.rain_db=-30.
-	else: horror_audio.rain_db=-22. if hover=="glass" else -25.
-	if is_instance_valid(object_title) and game.hud.modal=="": _describe(pointer)
+		door.cancel(); horror_audio.hush_door()
+	door.advance(time,delta,exit_state,props.lamp_on,game.horror_fx,open_floor)
+	office.update(time,door.tube,door.impulse)
+	horror_audio.rain_db=-27. if open_floor and door.taps.is_empty() else -35.
+	if is_instance_valid(hint) and game.hud.modal=="": _describe(pointer)
 	var lamp=desk_lamp
 	lamp.light_energy=lerpf(lamp.light_energy,DESK_LIGHT_ENERGY*(1-.045*sin(time*1.7)) if props.lamp_on else 0.0,1-exp(-delta*9))
-	lighting.update(lamp.light_energy,passage.tube)
+	lighting.update(lamp.light_energy,door.tube)
 	desk.update(time,lamp.light_energy/DESK_LIGHT_ENERGY,open_floor and hover=="network")
-	horror_audio.advance(time,exit_state,anomalies.window_event)
+	horror_audio.advance(time,exit_state,door.glimpse)
 
 func _describe(pointer: Vector2):
-	var title=""
-	var message=navigation.instruction()
-	if drawer_inspecting: message="点选文件查看，单击抽屉外返回"
-	if hover=="window":
-		title="值班室侧窗"; message="对面的窗，刚才有人吗？"
-	elif hover=="glass":
-		title="七楼连廊"; message=passage.hint()
-	elif props.items.has(hover):
-		var item=props.items[hover]
-		var local_glint=pointer_mode and hover in ["desk","chair","cabinet","exit"]
-		props.highlights.set_shader_parameter("cursor_uv",pointer/get_viewport().get_visible_rect().size if local_glint else Vector2(-1,-1))
-		title=item.title; message=item.hint
-		if hover in PRIMARY and is_instance_valid(buttons.get(hover)):
-			var action=buttons[hover]
-			if action.disabled or (not navigation.exploring and (not pointer_mode or navigation_contains(pointer))):
-				message=action.description
-				title=""
+	var message=""
+	var local_glint=pointer_mode and hover in ["desk","chair","cabinet","exit","door"]
+	props.highlights.set_shader_parameter("cursor_uv",pointer/get_viewport().get_visible_rect().size if local_glint else Vector2(-1,-1))
 	if time<feedback_until:
-		title=""; message=feedback
-	elif not passage.taps.is_empty() or passage.hand_age<4.2:
-		title=""; message=passage.hint()
-	object_title.text=title; hint.text=message
+		message=feedback
+	elif not door.taps.is_empty() or door.reply_age<4.2:
+		message=door.hint()
+	elif not navigation.exploring and hover in PRIMARY and (not pointer_mode or navigation_contains(pointer)):
+		message=buttons[hover].description
+	elif drawer_inspecting and hover=="":
+		message="选择档案，或点抽屉外收起。"
+	if hint.text!=message:
+		hint.text=message
+		if is_instance_valid(message_motion): message_motion.kill()
+		if not message.is_empty():
+			message_motion=hint.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			message_motion.tween_property(hint,"modulate:a",1.,.16).from(.24)
 	clock_label.visible=not game.campaign_loading.preloading
 	if is_instance_valid(navigation.panel):
-		var echo=1.-smoothstep(2.5,5.0,passage.hand_age) if passage.response else 0.
+		var echo=1.-smoothstep(2.5,5.0,door.reply_age) if door.response else 0.
 		navigation.panel.ink.set_shader_parameter("echo",echo)
 	var stretch=game.hud.canvas.scale.y/game.hud.canvas.scale.x
 	var middle=lerpf(720.,925.,navigation.openness)
-	for label in [object_title,hint]:
-		label.scale.x=stretch
-		label.position.x=middle-label.size.x*.5*stretch
+	hint.scale.x=stretch
+	hint.position.x=middle-hint.size.x*.5*stretch
 	clock_label.scale.x=stretch
 	clock_label.position.x=1360.-clock_label.size.x*stretch
 
@@ -423,20 +393,22 @@ func update_view(delta: float,normalized_pointer: Vector2):
 	# Translation plus a wider look target gives true foreground/background
 	# parallax. Exponential damping remains consistent across frame rates.
 	var bounded=normalized_pointer.clamp(Vector2(-.5,-.5),Vector2(.5,.5))
-	view_pointer=view_pointer.lerp(bounded,1.0-exp(-minf(delta,.05)*4.5))
+	var dt=minf(delta,.05)
+	# Limit extreme reversals as well as damping small motions. Even the
+	# closest pins can then follow the lens without crossing other props.
+	view_pointer=view_pointer.move_toward(view_pointer.lerp(bounded,1.-exp(-dt*5.)),dt*1.26)
 	var drift=Vector3(sin(time*.14)*.045,sin(time*.19)*.015,0)
 	drawer_blend=lerpf(drawer_blend,1.0 if drawer_inspecting else 0.0,1.0-exp(-minf(delta,.05)*5.5))
-	# The menu looks across the actual desk. Pulling back reveals the side
-	# window, TV and drawers without cutting to a second scene.
+	# The angle across the desk opens to the full room without a camera cut.
 	var close=navigation.openness
 	var lean=Vector3(view_pointer.x,-view_pointer.y,0)
 	var wide=base_camera+lean*Vector3(.45,.24,0)+Vector3.FORWARD*.22
-	var near_eye=passage.REST_EYE+lean*Vector3(.33,.16,0)+Vector3.FORWARD*.12*navigation.room_emphasis
+	var near_eye=Vector3(.55,1.923,3.33)+lean*Vector3(.26,.146,0)+Vector3.FORWARD*.12*navigation.room_emphasis
 	var eye=wide.lerp(near_eye,close)+drift*lerpf(1.,.54,close)
-	camera.position=to_global(eye.lerp(Vector3(-2.95,2.18,.55),drawer_blend))
+	camera.position=to_global(eye.lerp(Office.DRAWERS+Vector3(0,2.18,1.45),drawer_blend))
 	var wide_aim=focus+lean*Vector3(1.08,.71,0)
-	var near_aim=Vector3(-1.84,1.213,-1.72)+lean*Vector3(.46,.25,0)
-	var aim=wide_aim.lerp(near_aim,close).lerp(Vector3(-2.95,.83,-.43),drawer_blend)
+	var near_aim=Vector3(-1.679,1.315,-1.548)+lean*Vector3(.48,.25,0)
+	var aim=wide_aim.lerp(near_aim,close).lerp(Office.DRAWERS+Vector3(0,.83,.47),drawer_blend)
 	camera.fov=lerpf(lerpf(49.0,47.0-navigation.room_emphasis,close),38.0,drawer_blend)
 	var aspect=get_viewport().get_visible_rect().size.aspect()
 	if aspect<1.6 and drawer_blend<1.:
@@ -453,6 +425,7 @@ func set_drawer_inspection(value: bool):
 	props.set_drawer_open(value)
 	select("")
 	if value: navigation.set_exploring(true)
+	if not pointer_mode: navigation.pending_focus="identity" if value else "cabinet"
 
 func finish_drawer_return():
 	drawer_inspecting=false; drawer_returning=false; drawer_blend=0.0
@@ -467,7 +440,8 @@ func input(event: InputEvent) -> bool:
 	# including touch emulation and windows stretched to a different size.
 	if event is InputEventMouse:
 		cursor=event.position
-		if event is InputEventMouseMotion: pointer_mode=true
+		if event is InputEventMouseMotion:
+			pointer_mode=true; navigation.pending_focus=""
 	if game.hud.modal!="" and event.is_action_pressed("pause"):
 		game.hud.close_modal(); return true
 	if tv_gallery.active: return tv_gallery.input(event)
@@ -487,7 +461,7 @@ func input(event: InputEvent) -> bool:
 		var on_document_name=false
 		for key in ["identity","modes"]:
 			var button=room_buttons.get(key)
-			if is_instance_valid(button) and button.is_visible_in_tree() and button.get_global_rect().has_point(event.position): on_document_name=true
+			if is_instance_valid(button) and button.contains(event.position): on_document_name=true
 		if not on_document_name and not props.drawer_contains(event.position):
 			set_drawer_inspection(false); game.sound.effect("door",-19.0); return true
 	if game.phase=="menu" and page!="" and game.hud.modal=="" and event.is_action_pressed("pause"):
@@ -504,12 +478,14 @@ func input(event: InputEvent) -> bool:
 	if not drawer_inspecting and event.is_action_pressed("verify"):
 		pointer_mode=false; navigation.set_exploring(not navigation.exploring,true); return true
 	if not drawer_inspecting and event.is_action_pressed("interact"):
-		knock_glass(Vector2(.47,.5)); return true
+		knock_door(Vector2(.47,.5)); return true
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
-		if _control_at(event.position)!="" or navigation_contains(event.position): return false
+		if navigation_contains(event.position): return false
 		var key=pointer_target(event.position)
-		if key=="glass":
-			knock_glass(passage.under(camera,event.position)); return true
+		# Buttons may paint outside their base square. Route all room clicks
+		# through the same hit geometry as hover, exactly once on mouse-down.
+		if key=="door" and _control_at(event.position)=="":
+			knock_door(door.under(camera,event.position)); return true
 		if key!="": choose(key,game.hud); return true
 		if not navigation.exploring:
 			navigation.set_exploring(true); return true
