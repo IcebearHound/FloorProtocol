@@ -2,6 +2,7 @@ extends Control
 ## The public station stays locked throughout. This is leakage from the
 ## house switchboard, not an alternative way of earning a broadcast receipt.
 const Registry=preload("res://scripts/registry_skin.gd")
+const Sound=preload("res://scripts/campaign/night_recordings.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const MINT=Color("aad8c4")
 const GOLD=Color("f4be7d")
@@ -86,6 +87,9 @@ var strength=0.0
 var last_touched=-10.0
 var watch_button: Button
 var hiss: AudioStreamPlayer
+var leak: AudioStreamPlayer
+var replay: Button
+var cursor=-1
 
 func build(owner,parent: Control):
 	receiver=owner
@@ -102,16 +106,49 @@ func build(owner,parent: Control):
 		watch_button.add_theme_stylebox_override(state,border)
 	for state in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
 		watch_button.add_theme_color_override(state,Color("141719"))
+	replay=watch_button.duplicate()
+	replay.name="CheckTape"; replay.text="重听   T"
+	replay.custom_minimum_size=Vector2(116,39); replay.size=Vector2(116,39)
+	replay.position=Vector2(267,194)
+	var normal=StyleBoxFlat.new(); normal.bg_color=Color("203637")
+	replay.add_theme_stylebox_override("normal",normal)
+	replay.add_theme_color_override("font_color",MINT)
+	replay.pressed.connect(repeat_line)
+	add_child(replay); replay.reset_size()
 	watch_button.pressed.connect(toggle_watch)
 	add_child(watch_button); watch_button.hide()
 	hiss=AudioStreamPlayer.new(); hiss.bus="SFX"; add_child(hiss)
+	leak=AudioStreamPlayer.new(); leak.bus="Voice"; add_child(leak)
+	leak.finished.connect(next_line)
 	visibility_changed.connect(silence)
 	seen=parts(c.public.five_day)
 	update_view()
 
+func play_line(n: int):
+	leak.stream=Sound.splice(Sound.bleed_parts(receiver.c.public.five_day,n))
+	leak.play()
+
+func repeat_line():
+	if cursor!=-1:
+		leak.stop(); cursor=-1
+	else:
+		cursor=0
+		play_line(cursor)
+	replay.text="重听   T" if cursor==-1 else "停止   T"
+
+func next_line():
+	if cursor<0: return
+	cursor+=1
+	if cursor==COUNT:
+		cursor=-1; replay.text="重听   T"
+	elif is_visible_in_tree():
+		play_line(cursor)
+
 func silence():
 	if is_visible_in_tree(): return
 	if is_instance_valid(hiss): hiss.stop()
+	if is_instance_valid(leak): leak.stop()
+	cursor=-1
 	dragging=false; watching=false; lock_time=0
 
 func toggle_watch():
@@ -141,6 +178,8 @@ func move_dial(value: int):
 func key_input(e: InputEvent) -> bool:
 	if not is_visible_in_tree() or not e is InputEventKey or not e.pressed: return false
 	var code=e.physical_keycode if e.physical_keycode else e.keycode
+	if code==KEY_T and not e.echo and replay.visible:
+		repeat_line(); return true
 	if code in [KEY_LEFT,KEY_RIGHT] and seen<COUNT:
 		move_dial(dial+(-2 if code==KEY_LEFT else 2)); return true
 	if code in [KEY_ENTER,KEY_KP_ENTER] and not e.echo and watch_button.visible:
@@ -179,7 +218,7 @@ func _process(delta: float):
 	if seen<COUNT:
 		if last_touched>=0 and absi(dial-peak(receiver.c.public.five_day,seen))<=TOLERANCE: lock_time=minf(LOCK,lock_time+delta)
 		else: lock_time=0
-		if clock-last_touched<1.25:
+		if clock-last_touched<1.25 and not leak.playing:
 			if not hiss.stream: hiss.stream=static_loop()
 			if not hiss.playing: hiss.play()
 			hiss.volume_db=-19.0-12.0*strength-42*smoothstep(.77,1.25,clock-last_touched)
@@ -196,12 +235,21 @@ func update_view():
 	var n=parts(f)
 	if n!=seen:
 		seen=n; lock_time=0; hiss.stop()
+		if n>0 and n<=COUNT and is_visible_in_tree():
+			# Newly tuned speech only: opening an old receipt must not
+			# restart the programme. A new lock interrupts the prior line.
+			play_line(n-1)
 		c.game.sound.effect("click",-16,.81+n*.13)
 		if n==COUNT: c.game.sound.spatial("locker_tap",c.targets.five_hatch.global_position,-13)
 	var distance=absi(peak(f,n)-dial) if n<COUNT else 0
 	strength=1.0-smoothstep(TOLERANCE,23,distance)
 	mouse_default_cursor_shape=Control.CURSOR_HSIZE if n<COUNT else Control.CURSOR_ARROW
 	watch_button.visible=can_wait(f)
+	replay.visible=n==COUNT and not watching
+	if not replay.visible and cursor!=-1: repeat_line()
+	if c.paused or not c.game.pointer.focused:
+		if cursor!=-1: repeat_line()
+		elif leak.playing: leak.stop()
 	if watch_button.visible:
 		watch_button.position=Vector2(size.x-236,194)
 		var title="停止加速" if watching else "加速守听"
@@ -248,6 +296,7 @@ func _draw():
 		draw_rect(Rect2(needle-5,50,10,5),GOLD)
 	if not complete and active: draw_rect(Rect2(24,151,span*lock_time/LOCK,2),GOLD)
 	var words=script_lines(f)[seen-1] if seen else "电流声里，像是有人拿起了听筒。"
+	if cursor>=0: words=script_lines(f)[cursor]
 	if watching and not complete: words="旋钮不动了。电流声慢慢退下去。"
 	line(words,32,181,19,Registry.INK)
 	var hint="拖动旋钮、点波峰或按 ← → 调谐。"
@@ -257,8 +306,7 @@ func _draw():
 		if receiver.votes()<receiver.c.game.players.size():
 			hint="等同伴也在收音机前选择守听。"
 	elif complete:
-		hint="已收录三段串音。"
-		if not f.done.has("archive"): hint+="到扩音器旁按 Q 对照白天通告。"
+		hint="手机   /   07 回线" if f.done.has("archive") else "在扩音器按 Q 对照白天通告"
 	elif active: hint="接通中，别动旋钮……"
 	elif seen>0: hint="信号偏了。移到新的波峰。"
 	line(hint,32,221,17,Registry.MUTED)

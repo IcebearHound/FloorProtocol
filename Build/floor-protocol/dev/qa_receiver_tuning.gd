@@ -114,10 +114,16 @@ static func play(q) -> bool:
 		if not q.check(Band.parts(f)==i+1 and not f.correction_published and not f.branches.has("broadcast_choice"),"stable dial catches only its own fragment "+str(i+1)): return false
 		await q.step(34)
 		if not q.check(radio.deck.memory.visible and radio.deck.shot==i and radio.deck.clarity>.93,"the sound resolves into its own memory "+str(i+1)):return false
+		if not q.check(band.leak.playing and band.leak.stream.get_length()>2. and band.leak.bus=="Voice","the line itself is audible through the dialogue mixer "+str(i+1)): return false
 		await q.capture_endpoint("signal-"+str(i+1))
 	await q.step(144)
 	if not q.check(radio.deck.shot==3 and not radio.deck.ring_pending and radio.deck.developed>=.99,"the cable leads through the floor after the third line"):return false
 	await q.capture_endpoint("signal-below")
+	if not q.check(band.replay.get_rect().end.x+9<=band.watch_button.position.x,"the replay and acceleration keys are independent targets"): return false
+	if not await q.opening_click(band.replay,"play the crossed line from the start"): return false
+	if not q.check(band.cursor==0 and band.leak.playing,"the exchange and the current parcel number start the review"): return false
+	q.key(KEY_T); q.key(KEY_T,false)
+	if not q.check(band.cursor==-1 and not band.leak.playing,"T stops only this recording"): return false
 	var saved=JSON.parse_string(FileAccess.get_file_as_string(c.model.save_path))
 	if not q.check(Band.parts(saved.five_day)==3 and saved.evidence.has(Band.FACT) and saved.evidence[Band.FACT].text.contains(str(f.codes.parcel).right(4)) and c.State.FiveDay.valid(saved.five_day),"three lines and this parcel number persist in an ordinary valid save"): return false
 	if not await q.opening_click(band.watch_button,"listen through the next time signal"): return false

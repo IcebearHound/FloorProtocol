@@ -5,6 +5,7 @@ const Call=preload("res://scripts/campaign/five_day_community_call.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 const LABELS={
+	"line_parcel":"门牌","line_waybill":"签收人","line_canvas":"隔帘","line_visit":"多出来的一双鞋","line_carrier":"空频",
 	"five_dead_line":"断线回声","five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
 	"five_community_callback":"社区回电","five_courier_station":"快递站","five_hospital_callback":"护士站",
 	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩",
@@ -48,6 +49,7 @@ func collect(c):
 		var kind="记录"
 		if key.begins_with("carbon:"): kind="小票"
 		elif key=="switchboard_leak": kind="串音"
+		elif key.begins_with("line_") and LABELS.has(key): kind="底带"
 		elif key=="five_plate": kind="拓印"
 		elif key=="five_blueprint": kind="图纸"
 		elif key in ["five_rear_detail","five_release_detail"]: kind="照片"

@@ -317,6 +317,10 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 一层盥洗间的釉面砖（jade_porcelain）、四版芦苇花砖（returning_swallow）、潮湿石灰墙（rain_limewash）、双机控制面板（twin_fascia）、洗衣用品包装（flock_powder）及筒内湿衣（inside_spin）为 OpenAI ImageGen 原创贴图。游戏按房间切砖、给釉边倒角，电话和燕子由本局回线状态选取。旋钮、止水阀、线管和线头为程序化网格。
 
+07 回线磁带机（operator_deck）和下班后的六张印象（shift_prints）为 OpenAI ImageGen 原画。带轮、表头、按键、录音波形、进度和下一次接入由游戏驱动。印象不充当现场照片。
+
+assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本项目的原创台词和虚构角色描述在离线制作环境中合成，采用 [Qwen3-TTS 1.7B VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign/tree/5ecdb67327fd37bb2e042aab12ff7391903235d3)（Apache-2.0）和 qwen-tts 0.1.1，不使用真人参考音频。另加原创电话滤波、走带轻抖、线路底噪、笔尖声、鞋跟和木板叩响。尾号由当局数字拼接，出包只带成品 PCM 录音。
+
 六一二便利店、邻里餐馆、药房和加油站的柜台贴面、收银机外壳、飞雀热敏纸（till_formica、till_impactor、sparrow_receipt），以及四张票背网点印画（carbon_copy）采用 OpenAI ImageGen 原画。商品模型与背包、手持共用，销售数据和收款印章由游戏实时绘制。
 
 ### 槐荫里沿街商铺 · assets/fieldwork

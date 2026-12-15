@@ -41,6 +41,17 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 		if row.fact=="switchboard_leak":
 			still=preload("res://assets/fieldwork/exchange_night.png")
 			caption="串音  /  印象"
+		elif row.fact=="line_brake":
+			var motif=AtlasTexture.new()
+			motif.atlas=preload("res://assets/fieldwork/returning_swallow.png")
+			var tile=motif.atlas.get_size()*.5
+			motif.region=Rect2(Vector2(tile.x,0),tile)
+			motif.filter_clip=true; still=motif
+			caption="07 回线  /  印象"
+		elif row.reel.kind=="底带":
+			var number=int(preload("res://scripts/campaign/night_line.gd").ROLLS[row.fact.trim_prefix("line_")][0])
+			still=preload("res://scripts/campaign/operator_controls.gd").crop(number-1)
+			caption="07 回线  /  印象"
 		elif row.fact=="five_blueprint":
 			still=Print.plan_print()
 		elif row.fact=="five_group_camera":

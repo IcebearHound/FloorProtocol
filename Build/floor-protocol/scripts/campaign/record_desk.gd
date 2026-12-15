@@ -4,6 +4,8 @@ extends VBoxContainer
 const Index=preload("res://scripts/campaign/record_index.gd")
 const Trace=preload("res://scripts/campaign/return_signal.gd")
 const Art=preload("res://scripts/campaign/record_media.gd")
+const Exchange=preload("res://scripts/campaign/night_recordings.gd")
+var recorder: AudioStreamPlayer
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
 const Ink=preload("res://scripts/registry_skin.gd")
 const Horror=preload("res://scripts/horror_typography.gd")
@@ -193,7 +195,7 @@ func exhibit(host: Control,id: String,held: bool):
 	host.add_child(sheet)
 	var media=Trace.new() if has_trace(row) else Art.new()
 	sheet.add_child(media)
-	var original=row.fact in ["five_blueprint","five_group_camera","five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction","five_plate","five_aunt_sms"]
+	var original=reel.kind=="底带" or row.fact in ["line_brake","five_blueprint","five_group_camera","five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction","five_plate","five_aunt_sms"]
 	if media is Trace:
 		media.setup(c,row.entry)
 	else:
@@ -356,6 +358,7 @@ func has_trace(row: Dictionary) -> bool:
 func replayable(id: String) -> bool:
 	if has_trace(book.rows[id]): return true
 	var row=book.rows[id]
+	if Exchange.has_fact(c.public.get("five_day",{}),row.fact): return true
 	if row.reel.mode!="speech" or id.begins_with("facility:"): return false
 	if int(row.entry.get("actor",0)) not in [0,c.game.multiplayer.get_unique_id()]: return false
 	var clip=Voice.lookup(str(row.entry.speaker),str(row.entry.text))
@@ -369,6 +372,11 @@ func play(id: String):
 	var entry=book.rows[id].entry
 	if has_trace(book.rows[id]):
 		samples[id].media.begin()
+	elif Exchange.has_fact(c.public.get("five_day",{}),book.rows[id].fact):
+		if not is_instance_valid(recorder):
+			recorder=AudioStreamPlayer.new(); recorder.bus="Voice"; add_child(recorder)
+		recorder.stream=Exchange.replay(c.public.five_day,book.rows[id].fact)
+		recorder.play()
 	else:
 		if not is_instance_valid(voice):
 			voice=Voice.new(); add_child(voice)
@@ -378,6 +386,7 @@ func play(id: String):
 	set_process(true)
 
 func stop_audio():
+	if is_instance_valid(recorder): recorder.stop()
 	if is_instance_valid(voice_art) and voice_art is Trace: voice_art.stop()
 	elif is_instance_valid(voice): voice.stop()
 	if is_instance_valid(voice_key) and samples.has(track): voice_key.text=samples[track].label
@@ -389,6 +398,9 @@ func _process(delta):
 		stop_audio(); return
 	if voice_art is Trace:
 		if not voice_art.active: stop_audio()
+		return
+	if is_instance_valid(recorder) and Exchange.has_fact(c.public.get("five_day",{}),book.rows[track].fact):
+		if not recorder.playing: stop_audio()
 		return
 	if not voice.active:
 		stop_audio(); return

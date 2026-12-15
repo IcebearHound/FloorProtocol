@@ -86,6 +86,8 @@ func signature() -> int:
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()
 	# A hand changing from torch to phone, hunger ticking, or another
 	# player's movement must not destroy the active still or tape player.
+	if c.handbook.page=="records" and apps.records_tab==apps.line_page.TAB and c.five_day.enabled():
+		return hash([apps.line_page.signature(c.public),c.phone_power.level()>0])
 	if c.handbook.page=="records" and apps.records_tab in ["线索对照","对话与通话"] and c.five_day.enabled():
 		var f=c.public.five_day
 		var facts=c.public.get("evidence",{})
@@ -194,7 +196,7 @@ func closed(teardown: bool=false):
 		# Reliable requests preserve order even if the guest closes the app
 		# before the handset equip snapshot arrives. The host checks both ends.
 		c.request("equip_item",restore,"phone_return")
-	apps.line_page.confirm=""
+	apps.line_page.confirm=""; apps.line_page.result=""
 	if c.five_day.enabled(): c.five_day.phone_intro.clear_overlay()
 	pickup_page=""
 	juxin.clear_chrome()
