@@ -111,9 +111,9 @@ func _process(_delta):
 	if notification_clock>=.1: notification_clock=0; notifications.observe()
 	var current=facts(); var fresh=[]
 	for key in current:
-		# The archive owns its two portraits. A snapshot here would
-		# show the player's feet or the counter, not the negative.
-		if known.has(key) or current[key].has("registration"): continue
+		# Originals in the archive already own their image. Do not take
+		# an extra photo of the player's feet or a half-turned printout.
+		if known.has(key) or current[key].has("registration") or key.begins_with("carbon:"): continue
 		if key in Exposure.LABELS: capture([key],key)
 		else: fresh.append(key)
 	known=current

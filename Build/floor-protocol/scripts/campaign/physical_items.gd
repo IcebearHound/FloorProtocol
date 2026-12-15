@@ -405,7 +405,7 @@ static func legacy_action(c,station: String) -> Array:
 	var civic=c.State.Civic.parse_target(station)
 	if not civic.is_empty() and c.State.Civic.JOBS[civic[0]].mode=="carry": return ["civic_work",station]
 	for key in c.State.Civic.JOBS:
-		if station==c.State.Civic.JOBS[key].giver and c.State.Civic.open(c.public) and not c.State.Civic.state(c.public,key).get("paid",false): return ["civic_visit",key]
+		if not c.State.Civic.SALES.has(station) and station==c.State.Civic.JOBS[key].giver and c.State.Civic.open(c.public) and not c.State.Civic.state(c.public,key).get("paid",false): return ["civic_visit",key]
 	return []
 static func legacy_guard(c,id: int,action: String,value: String,station: String) -> String:
 	var key=""

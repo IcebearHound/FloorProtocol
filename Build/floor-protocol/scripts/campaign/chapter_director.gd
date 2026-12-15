@@ -54,6 +54,8 @@ var loading_trace_ticks=0
 var stamina_status: Label
 var item_intro=preload("res://scripts/campaign/item_introduction.gd").new()
 var actions=preload("res://scripts/campaign/scene_actions.gd").new()
+const Till=preload("res://scripts/campaign/neighborhood_till.gd")
+var counter: Till
 var wardrobe=preload("res://scripts/campaign/wardrobe.gd").new()
 var character_panel=preload("res://scripts/campaign/character_panel.gd").new()
 var elevator=preload("res://scripts/campaign/elevator.gd").new()
@@ -854,6 +856,7 @@ func refresh_loaded_hud():
 	update_interaction_prompt()
 
 func message(text: String,duration: float=7,kind: String=""):
+	if modal_key==Till.KEY and is_instance_valid(counter) and counter.receive(text,kind):return
 	if kind.begins_with(SupplyGain.PREFIX):
 		survival.supply_gain.start(kind.trim_prefix(SupplyGain.PREFIX),text)
 		game.sound.ui_notice(text)
@@ -891,6 +894,7 @@ func option(text: String,action: String,value: String="",station: String=""):
 	else: field_panel.verb(self,text,action,submit)
 
 func clear_panel():
+	counter=null
 	field_panel.clear()
 	panel_body.size_flags_vertical=Control.SIZE_FILL
 	handbook.phone.retain_inventory_view()
@@ -910,6 +914,7 @@ func close_panel(teardown: bool=false):
 		# End voluntary time lapse on input, not on the next rendered frame.
 		five_day.refuge_radio.pulse=0.
 		request("five_refuge_radio","stop","")
+	if modal_key==Till.KEY:clear_panel()
 	if modal_key=="five_broadcast_record":
 		# Hiding the panel alone leaves a playing decoder and a muted room.
 		clear_panel()
@@ -933,6 +938,15 @@ func close_panel(teardown: bool=false):
 func open_panel(key: String):
 	if actions.mandatory() and key!=actions.talking and not failure: return
 	if panel.visible and modal_key!=key and (is_instance_valid(wardrobe.cabinets.rig(modal_key)) or Layout.base_key(modal_key)=="fridge"): close_panel()
+	if key==Till.KEY:
+		if is_instance_valid(counter):counter.refresh()
+		return
+	if Till.branch(self,key):
+		if not Till.hint(self,key).is_empty():
+			var surface=Till.new()
+			surface.open(self,key)
+			counter=surface
+		return
 	if key=="monitor": handbook.open("terminal"); return
 	if key=="handbook": handbook.open(handbook.page); return
 	if key=="developer": developer_tools.open(); return
@@ -1015,16 +1029,6 @@ func _build_content(key: String):
 		"journal", "evidence":
 			paragraph("线索按日期与来源保存。请把来访者的说法与其他记录对照。")
 			for fact in public.evidence.values(): paragraph("第 %s 天 · %s\n%s"%[fact.day,fact.source,fact.text])
-		"shop":
-			paragraph("余额 ¥%s · 商店营业至第 5 天，请提前补充储备。"%public.funds)
-			paragraph("“你们楼的照明跳闸了？店里是另一条供电线。这支手电装好电池了，三块钱，先试一下。”" if Household.evening(public) else "“照明用品还在整理，傍晚来看看。”")
-			if int(public.supplies.get("flashlight",0))==0 and (public.day>1 or Household.evening(public)): option("购买手电筒  ¥3 · 停电应急","buy","flashlight")
-			elif int(public.supplies.get("flashlight",0))==0: paragraph("手电筒 · 傍晚到货")
-			else: paragraph("手电筒已购入 · 在背包或快捷格拿出，F 开关灯。")
-			for k in campaign_inventory.Catalog.SHOP_ITEMS:
-				if k=="flashlight": continue
-				var info=campaign_inventory.Catalog.DEFINITIONS[k]
-				option("购买 %s  ¥%s  %s"%[item_name(k),info.price,campaign_inventory.Catalog.Food.benefit(k)],"buy",k)
 		"pantry":
 			paragraph(inventory_text())
 			option("备用供电 · 电池 ×1","ups")
@@ -1176,7 +1180,7 @@ func permitted(action: String,value: String,station: String) -> bool:
 	if action in ["fridge","radio","block_power"]: return Domestic.permitted(action,value,station)
 	if action.begins_with("home_"): return Household.STATIONS.get(action,"!") == station
 	var choices={"register":["intake:register"],"medical":["intake:medical"],"meal":["intake:meal","morning:list","morning:withdraw"],"sleep":["sleep:","wake:"],"morning_log":["morning:log"],"alarm":["morning:alarm"]}
-	if station=="shop": return action=="buy"
+	if station=="shop": return action=="buy" and value in Till.Rules.Catalog.SHOP_ITEMS
 	if station.begins_with("neighbor_"): return action=="talk" and value==station.trim_prefix("neighbor_")
 	if station.begins_with("camera_"): return action in ["install","remove","camera_battery"] and value==station.trim_prefix("camera_")
 	return (action+":"+value) in choices.get(station,[])
@@ -1252,6 +1256,7 @@ func perform(id: int,action: String,value: String,station: String):
 			# Picking the case off the moving guide stows it. Leave the player's
 			# hands free for the lift, not a second take-or-stow question.
 			if key=="well_toolbox" and action=="five_well_tools" and value=="take": entry["stowed"]=true
+			if action in ["buy","civic_buy"]:entry["stowed"]=true
 			entries.append(entry)
 	if not baseline and model.data.get("evidence",{}).has("resident_0"): entries.append({"key":"journal","count":1})
 	if entries.is_empty(): return
@@ -1306,7 +1311,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		var connected=phone_power.voice_online(id) if voice else phone_power.online(id)
 		if not connected: send_message(id,"当前无法拨通。请检查手机电量并关闭飞行模式。" if voice else "手机离线。请连接已修好的 Wi-Fi，或使用已购买的蜂窝时长包。"); return
 	if State.FiveDay.active(model.data) and enabled and active and game.authority:
-		if int(model.data.day)>=5 and action in ["buy","phone_buy","cart_checkout"]: send_message(id,"街面围困，社区配送与商店采购已停止。请利用屋内储备。"); return
+		if int(model.data.day)>=5 and action in ["phone_buy","cart_checkout"]: send_message(id,"街面围困，社区配送与商店采购已停止。请利用屋内储备。"); return
 		if action=="remove" and value=="entry": send_message(id,"门前机位正在承担来访留证，先保留摄像头和机内电池。"); return
 		if action=="remove" and value in five_day.preparation.surveillance.SITES: send_message(id,"此机位用于整夜警戒，请保留已安装的设备。"); return
 		if action.begins_with("five_"):
@@ -1463,8 +1468,21 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		send_message(id,"今日来访登记在 A 栋，请到实际来访门前核验。"); return
 	var p=game.players[id]; var target=targets[station]
 	if (station.begins_with("neighbor_") or station.begins_with("job_") or station.begins_with("pet_") or station=="parcel_desk") and (not target.is_visible_in_tree() or target.collision_layer==0): send_message(id,"作业点状态已更新，请按当前提示继续。" if station.begins_with("job_") else "这里暂时无人接待。"); return
-	if p.global_position.distance_to(Reach.nearest(target,p.global_position+Vector3.UP))>Reach.RANGE: send_message(id,"请到现场操作，距离太远。"); return
-	if not Reach.accessible(p,target): send_message(id,"中间有遮挡，请走到设备前。"); return
+	var sale=action in ["buy","civic_buy"]
+	var ticket=Till.PREFIX+station+":"+value+":" if sale else ""
+	if p.global_position.distance_to(Reach.nearest(target,p.global_position+Vector3.UP))>Reach.RANGE: send_message(id,"请到现场操作，距离太远。",ticket); return
+	if not Reach.accessible(p,target): send_message(id,"中间有遮挡，请走到设备前。",ticket); return
+	if action=="civic_ticket":
+		if not Till.Rules.available(model.data,station) or State.Civic.Ticket.seen(model.data,station):return
+		if p.downed or p.captured or p.traversing or not target.is_visible_in_tree() or target.collision_layer==0:return
+	if action=="civic_info" and not Till.Rules.available(model.data,station):return
+	if sale:
+		var reason=Till.Rules.refusal(model.data,station,value,int(model.data.funds)*100,game.players.size()==1)
+		if not target.is_visible_in_tree() or target.collision_layer==0: reason="柜台已关闭"
+		if p.downed or p.captured or p.traversing:reason="目前无法购买"
+		if not reason.is_empty():
+			send_message(id,reason,ticket)
+			return
 	if action=="home_light":
 		var response=home_lighting.toggle(model,station)
 		model.data.revision=int(model.data.get("revision",0))+1; public=model.public_view()
@@ -1482,6 +1500,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		var upstairs: AABB=house.get_meta("upper_bathroom_bounds",AABB())
 		if not upstairs.has_point(house.to_local(p.global_position)):
 			send_message(id,"请进入对应房屋的卫生间，再把物资放进储备柜。"); return
+	var stock_before=int(model.data.supplies.get(value,0)) if sale else 0
 	var legacy_health=float(model.data.health)
 	var before=str(model.data.stage)
 	var morning_record: String=State.SAFE07_MORNING_RECORDS.get(value,"") if before=="morning" and action=="morning" else ""
@@ -1490,6 +1509,12 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	var local_pos=p.position-ORIGIN
 	var old_day=int(model.data.day)
 	var response=model.act(action,value,{"id":id,"station":station,"token":member_tokens.get(id,""),"position":[local_pos.x,local_pos.y,local_pos.z],"house":Layout.house_for_key(station),"layout_revision":Layout.REVISION if Layout.active(self) else "","job_room_valid":Layout.active(self) and Layout.job_space(self,station,game.players[id].global_position)})
+	if sale:
+		# Persist the buyer's physical stack, not just the aggregate.
+		load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
+		if int(model.data.supplies.get(value,0))==stock_before+1:
+			ticket+="ok"
+			response=Till.Rules.Catalog.title(value)+"  ×1"
 	if action=="radio" and value=="pickup" and five_day.enabled() and Domestic.radio_location(model.data)=="packed":
 		response="收好收音机了。储备箱在一楼卫生间。"
 	if float(model.data.health)!=legacy_health:
@@ -1520,8 +1545,9 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	elif modal_key!="":
 		if before!=public.stage or action=="rest": close_panel()
 		elif modal_key!="handbook" or handbook.page!="inventory": open_panel(modal_key)
+	if action=="civic_ticket":return
 	var notice_source=SAFE07_RECORD_NOTICE+morning_record if new_morning_record and response==State.SAFE07_TRANSCRIBED and model.has_fact(morning_record) else ""
-	send_message(id,response if response!="FAIL" else "内门被打开了。可以从核验前恢复。",notice_source)
+	send_message(id,response if response!="FAIL" else "内门被打开了。可以从核验前恢复。",ticket if sale else notice_source)
 
 func _facility_threat_script() -> Script: return load("res://scripts/facility_threat_view.gd")
 
@@ -1570,6 +1596,7 @@ func dispatch_input(event: InputEvent) -> bool:
 		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true
 		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
 		if modal_key=="lift_control" and elevator.key_input(event): return true
+		if modal_key==Till.KEY and is_instance_valid(counter) and counter.key_input(event):return true
 		if field_panel.input(self,event): return true
 		if modal_key=="five_broadcast_master" and is_instance_valid(five_day.tv.transport) and five_day.tv.transport.key_input(event): return true
 		if modal_key=="five_broadcast_record" and is_instance_valid(five_day.tv.tuner) and five_day.tv.tuner.key_input(event): return true
@@ -1610,6 +1637,7 @@ func dispatch_input(event: InputEvent) -> bool:
 				if cabinet_code in [KEY_E,KEY_C,KEY_V]: return true
 	if services.notifications.input(event): return true
 	if furniture.input(event): return true
+	if Till.browse(self,event):return true
 	if five_day.input(event): return true
 	if life_view.sleeping and not event.is_action_pressed("fullscreen"): return true
 	if get_viewport().gui_get_focus_owner() is LineEdit and not event.is_action_pressed("pause"): return false
@@ -2361,7 +2389,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		crosshair.hide()
 	five_day.refresh_hold_attempt(key)
 	prompt.text=actions.context_hints(key) if not panel.visible and actions.talking.is_empty() else ""
-	if five_day.owns(key) and not panel.visible and actions.talking.is_empty(): prompt.text=five_day.hint(key)
+	if not panel.visible and actions.talking.is_empty():
+		if Till.branch(self,key):prompt.text=Till.hint(self,key)
+		elif five_day.owns(key):prompt.text=five_day.hint(key)
 	if not panel.visible and actions.talking.is_empty():
 		var door_hint=clinic_door_hint(key)
 		if not door_hint.is_empty():

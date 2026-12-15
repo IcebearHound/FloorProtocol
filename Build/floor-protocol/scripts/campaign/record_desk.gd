@@ -146,7 +146,7 @@ func render():
 		large.prepare(c,book.rows[zoom],picture(zoom)); large.custom_minimum_size.y=570
 		var bottom=apps.row(self)
 		hint(bottom,book.rows[zoom].source,20,Ink.INK)
-		control(bottom,"FoldPhoto","F    收起照片",toggle_zoom.bind(zoom),174)
+		control(bottom,"FoldPhoto","F    收起小票" if book.rows[zoom].fact.begins_with("carbon:") else "F    收起照片",toggle_zoom.bind(zoom),174)
 		return
 	var rack=selected in book.work_orders and fixed.is_empty()
 	if rack: device_copies()
@@ -170,7 +170,11 @@ func render():
 func picture(id: String) -> Texture2D:
 	if not captures.has(id):
 		var key=book.rows[id].fact
-		if key=="five_group_camera":
+		if key.begins_with("carbon:"):
+			var carbon=preload("res://scripts/campaign/carbon_ticket.gd")
+			var site=key.trim_prefix(carbon.NAME)
+			captures[id]=carbon.print_for(site) if carbon.SITES.has(site) else null
+		elif key=="five_group_camera":
 			captures[id]=null # Reopen the archived clip, never the monitor owner's desktop.
 		elif book.rows[id].entry.has("registration"):
 			captures[id]=c.game.field_devices.seal.projection.source.texture
@@ -221,7 +225,7 @@ func exhibit(host: Control,id: String,held: bool):
 	var buttons=apps.row(lines)
 	var prefix="Left" if held else "Right"
 	if picture(id):
-		var photo_text="查看现场" if original or media is Trace else "放大照片"
+		var photo_text="放大小票" if row.fact.begins_with("carbon:") else "查看现场" if original or media is Trace else "放大照片"
 		control(buttons,prefix+"Photo",photo_text if held else "F    "+photo_text,toggle_zoom.bind(id))
 	if not held and book.quotes.has(row.fact):
 		control(buttons,"FindQuote","找到原话",open_quote.bind(book.quotes[row.fact]))

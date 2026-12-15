@@ -7,6 +7,7 @@ var gathering=false
 var options=[]
 var descriptions=[]
 var talking=""
+var counter_answers=[]
 var speaker: Label
 var subtitle: RichTextLabel
 var textbox
@@ -66,10 +67,11 @@ func collect(key: String,force: bool=false) -> Array:
 	return options
 
 func add(text: String,action: String,value: String,station: String):
-	if action=="close": return
+	if action=="close" or action=="civic_info" and value in counter_answers:return
 	var physical=preload("res://scripts/campaign/physical_items.gd")
 	if action=="five_act" and (physical.GRANTS.has(value) or physical.REQUIRED.has(value)): return
-	if action in ["job_work","radio","help","civic_visit"]: return
+	if action in ["job_work","radio","help"]: return
+	if action=="civic_visit" and station not in c.State.Civic.SALES: return
 	if action=="job_visit" and not c.five_day.enabled(): return
 	options.append({"text":text,"action":action,"value":value,"station":station if not station.is_empty() else cached_key})
 
@@ -220,6 +222,7 @@ func input(event: InputEvent) -> bool:
 
 func execute(index: int):
 	var action=options[index].duplicate()
+	if action.action=="civic_info": counter_answers.append(action.value)
 	if action.action=="install": c.camera_install.c=c; c.camera_install.begin(action.station); return
 	c.request(action.action,action.value,action.station)
 	collect(talking if not talking.is_empty() else cached_key,true)
@@ -320,6 +323,7 @@ func begin(key: String):
 	if c.panel.visible: c.close_panel()
 	finish();
 	if not talking.is_empty(): return
+	counter_answers.clear()
 	talking=key; c.game.ui_block=true; c.game.pointer.suspend()
 	c.services.notifications.clear_toast()
 	var base=c.Layout.base_key(key)
@@ -327,7 +331,9 @@ func begin(key: String):
 	if base=="phone": speaker.text="社区值守台 · 通话中"
 	var character_name=c.State.Voice.speaker(base)
 	if c.five_day.enabled():
-		character_name=c.five_day.speaker(str(c.public.five_day.event))
+		if c.civic_view.SPEAKERS.has(base) and c.five_day.tasks_for(key).is_empty():
+			character_name=str(c.civic_view.SPEAKERS[base]).get_file()
+		else:character_name=c.five_day.speaker(str(c.public.five_day.event))
 		if base=="shop" and c.day4_shop_service(): character_name="便利店 · 许店长"
 		if base=="visitor" and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): character_name="快递员 · 预约配送"
 	if not character_name.is_empty(): speaker.text=character_name

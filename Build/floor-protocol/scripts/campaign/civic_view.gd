@@ -24,14 +24,33 @@ func reset():
 	map_id=0; props.clear(); seen.clear(); signature=[]
 func panel(c,key: String) -> bool:
 	var handled=false
-	if key=="hospital_pharmacy": c.heading("药师陈姐 / 医院药房"); c.option("咨询药品与救援用品","civic_info","",key)
+	if c.five_day.enabled() and Rules.Ticket.STAFF.has(key):
+		var person=Rules.Ticket.STAFF[key]
+		c.paragraph(person[1])
+		c.option(person[4 if Rules.Ticket.seen(c.public,key) else 2],"civic_info","counter",key)
+		if key=="hospital_pharmacy":c.option("哪些东西能救急？","civic_info","",key)
+		return true
+	if key=="hospital_pharmacy":
+		c.paragraph("是自己受伤了，还是替同伴备着？")
+		c.option("哪些东西能救急？","civic_info","",key)
+		return true
 	for job in Rules.JOBS:
 		if Rules.JOBS[job].giver!=key: continue
-		c.heading(Rules.JOBS[job].speaker); c.paragraph(Rules.JOBS[job].brief)
-		c.option("委托 / 交接与领取奖励","civic_visit",job,key); handled=true
-	for item in Rules.SALES.get(key,[]):
-		var definition=c.campaign_inventory.Catalog.DEFINITIONS[item]
-		c.option("购买 "+definition.name+" · ¥"+str(definition.price)+"  "+c.campaign_inventory.Catalog.Food.benefit(item),"civic_buy",item,key); handled=true
+		var assignment=Rules.state(c.public,job)
+		var spec=Rules.JOBS[job]
+		c.heading(spec.speaker)
+		if assignment.is_empty():
+			c.paragraph(spec.brief)
+			c.option("我来帮忙  ·  ¥%d"%spec.reward,"civic_visit",job,key)
+		elif assignment.paid:
+			c.paragraph(Rules.Voice.CIVIC[job].repeat)
+		elif assignment.step==2:
+			c.paragraph("辛苦了！东西和工钱都给你留好了。")
+			c.option("收下 ¥%d 和%s"%[spec.reward,c.campaign_inventory.Catalog.title(spec.item)],"civic_visit",job,key)
+		else:
+			c.paragraph(Rules.Voice.CIVIC[job].pending)
+			c.option("在地图上指给我看","civic_visit",job,key)
+		handled=true
 	var parsed=Rules.parse_target(key)
 	if not parsed.is_empty(): c.option(Rules.verb(parsed[0],parsed[1]),"civic_work",key,key); handled=true
 	return handled

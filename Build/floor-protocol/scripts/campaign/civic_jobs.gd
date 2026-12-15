@@ -1,4 +1,5 @@
 extends RefCounted
+const Ticket=preload("res://scripts/campaign/carbon_ticket.gd")
 const Voice=preload("res://scripts/campaign/narrative_voice.gd")
 ## Public-building work is independent of the residents' introduction chain.
 const JOBS={
@@ -21,7 +22,9 @@ static func parse_target(key: String) -> Array:
 			if key==target(job,step): return [job,step]
 	return []
 static func permitted(action: String,value: String,station: String) -> bool:
-	if action=="civic_info": return value.is_empty() and SALES.has(station)
+	if action=="civic_ticket":return value.is_empty() and Ticket.SITES.has(station)
+	if action=="civic_info":
+		return station in Ticket.STAFF and value=="counter" or station=="hospital_pharmacy" and value.is_empty()
 	if action=="civic_visit": return JOBS.has(value) and JOBS[value].giver==station
 	if action=="civic_buy": return value in SALES.get(station,[])
 	return action=="civic_work" and value==station and not parse_target(value).is_empty()
@@ -42,7 +45,15 @@ static func verb(key: String,step: int) -> String:
 	return ("提起" if step==0 else "放入交接处 · ")+JOBS[key].parcel if JOBS[key].mode=="carry" else "收进回收筐" if JOBS[key].mode=="clean" else "检查控制开关" if key=="water" else "检修门禁接点"
 static func act(s,action: String,value: String,who: Dictionary) -> String:
 	if not open(s.data): return "社区服务已暂停。已领取的物资保留在背包中。"
-	if action=="civic_info": return "给自己买？恢复药能补 55 点生命。给同伴备一台起搏器吧。\n要是哪天你倒下了，他们能从你包里拿，不用拿命换。钱从公账上扣。"
+	if action=="civic_ticket":
+		var site=str(who.get("station",""))
+		if Ticket.SITES.has(site):Ticket.file(s,site)
+		return ""
+	if action=="civic_info":
+		var site=str(who.get("station",""))
+		if value=="counter" and Ticket.STAFF.has(site):
+			return Ticket.STAFF[site][5 if Ticket.seen(s.data,site) else 3]
+		return "自己用，拿恢复药。怕同伴倒下，就备台起搏器。你倒下时，他们也能从你包里拿。"
 	if action=="civic_buy":
 		var vendor=who.get("station","")
 		if value not in SALES.get(vendor,[]): return "这里不出售这个物品。"

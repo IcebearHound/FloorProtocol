@@ -220,7 +220,11 @@ func act(action: String,value: String="",who: Dictionary={}) -> String:
 			if Jobs.JOBS[value].has("speaker"): speaker=Jobs.JOBS[value].speaker
 		if action=="pet": speaker="寄养员 · 阿岚"
 		if action=="civic_visit" and Civic.JOBS.has(value): speaker=Civic.JOBS[value].speaker
-		if action=="civic_info": speaker="药师陈姐"
+		if action=="civic_info":
+			var station=str(who.get("station",""))
+			speaker=Civic.Ticket.STAFF.get(station,["药师陈姐"])[0]
+			record_dialogue(speaker,body,int(who.get("id",1)),station)
+			return body
 		if action=="intake": speaker={"register":"接待员","medical":"陈医生","meal":"配餐员"}.get(value,"接待员")
 		if action=="morning": speaker="入口值守台" if value=="alarm" else "调查记录"
 		# A written record is not a new person speaking. Keep its history,

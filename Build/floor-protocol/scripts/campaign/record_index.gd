@@ -46,7 +46,8 @@ func collect(c):
 		var title=LABELS.get(key,source.get_slice(" · ",0))
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
-		if key=="five_plate": kind="拓印"
+		if key.begins_with("carbon:"): kind="小票"
+		elif key=="five_plate": kind="拓印"
 		elif key=="five_blueprint": kind="图纸"
 		elif key in ["five_rear_detail","five_release_detail"]: kind="照片"
 		elif key.ends_with("_callback") or key in ["five_courier_station","five_evac_answer"]: kind="电话"

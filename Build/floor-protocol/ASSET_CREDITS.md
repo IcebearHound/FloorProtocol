@@ -313,6 +313,8 @@ The giant head is extracted and sculpted from the previously imported `Character
 灶台汤底、面点表皮、蔬菜、笼屉竹编与瓷碗釉下画（kitchen_stock、bread_day、steamer_skin、china_ware）采用 OpenAI ImageGen 原画。porcelain_kitchen 按釉色、食材与盛食前后两套截面生成网格。
 食堂专用搪瓷麦穗纹、碗底印字及釉裂磨痕（one_portion）采用 OpenAI ImageGen 原画。
 
+六一二便利店、邻里餐馆、药房和加油站的柜台贴面、收银机外壳、飞雀热敏纸（till_formica、till_impactor、sparrow_receipt），以及四张票背网点印画（carbon_copy）采用 OpenAI ImageGen 原画。商品模型与背包、手持共用，销售数据和收款印章由游戏实时绘制。
+
 ### 槐荫里沿街商铺 · assets/fieldwork
 
 邻里餐馆与洗衣店（shopfronts）、六一二便利店与小满披萨（storefronts）、门楣与汤面灯箱（market_glass）、便利店营业吊牌（market_hours）、照相馆与落闸（studio_shutter）、手写黑板（pizza_chalk）、带走餐盒（pizza_carton）、烤饼表面（oven_pie）、双款汽水杯纸（xiaoman_soda）、店铺旧海报（xiaoman_prints）与虚构街坊的八张合照和随拍（xiaoman_album）由 OpenAI ImageGen 为本作生成。灯箱、挂架、霓虹灯管、餐盒装配和切片截面由工程程序建模。沿用原街区建筑、门窗与交互位置；原场景和物品授权见对应条目。

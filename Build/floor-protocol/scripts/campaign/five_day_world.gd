@@ -311,7 +311,7 @@ func conversation(key: String) -> bool:
 	var tasks=tasks_for(key)
 	# These are one-time invitations. Their old interaction volumes can
 	# still be in the aiming ray when the visitor has turned hostile.
-	if key in ["five_aunt","door_302","five_group_visitor"] and tasks.is_empty(): return false
+	if key in ["five_aunt","door_302","five_group_visitor","shop","diner_service"] and tasks.is_empty(): return false
 	if not tasks.is_empty() and tasks.all(func(task): return interaction.automatic(str(c.public.five_day.event),task) or interaction.door_action(str(c.public.five_day.event),task)): return key=="visitor"
 	# A shared counter can first host dialogue, then a real latch or repair.
 	# Its physical work must keep E instead of reopening an empty choice menu.

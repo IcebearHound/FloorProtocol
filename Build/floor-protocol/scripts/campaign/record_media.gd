@@ -22,7 +22,12 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 	clip_contents=true
 	mouse_filter=MOUSE_FILTER_IGNORE
 	size_flags_horizontal=SIZE_EXPAND_FILL
-	if row.entry.has("registration"):
+	if row.fact.begins_with("carbon:"):
+		var ticket=preload("res://scripts/campaign/carbon_ticket.gd")
+		var site=row.fact.trim_prefix(ticket.NAME)
+		if ticket.SITES.has(site):
+			still=ticket.print_for(site)
+	elif row.entry.has("registration"):
 		# Local identity is intentional. The person who verifies the glass
 		# sees their own duplicate, even if a teammate released the latch.
 		var projection=c.game.field_devices.seal.projection
