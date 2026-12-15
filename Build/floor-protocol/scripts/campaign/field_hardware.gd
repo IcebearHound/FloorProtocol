@@ -10,6 +10,8 @@ const GOLD=Color("ffbd41")
 const PAPER=Color("f3e8cb")
 const WIRE=Color("b9482d")
 const GREEN=Color("86ffce")
+const Castings=preload("res://scripts/campaign/casting_surface.gd")
+const SKINS={INK:Castings.RUBBER,CAST:Castings.IRON,TRIM:Castings.ZINC,TEAL:Castings.JADE,PAINT:Castings.ORANGE}
 var palette={}
 
 # Both inspection ports share one optical layer. Add nearby stationary
@@ -34,7 +36,9 @@ func plate(root: Node3D,at: Vector3,extent: Vector3,color: Color) -> MeshInstanc
 	if not palette.has(color):
 		var mat=StandardMaterial3D.new()
 		mat.albedo_color=color; mat.roughness=.76
-		if color==TRIM: mat.metallic=.55; mat.roughness=.42
+		if SKINS.has(color):
+			mat.set_meta("original_dye",color)
+			Castings.coat(mat,SKINS[color])
 		palette[color]=mat
 	return panel_mesh(root,at,extent,palette[color])
 
@@ -47,6 +51,12 @@ static func panel_mesh(root: Node3D,at: Vector3,extent: Vector3,material: Materi
 
 func lit(panel: MeshInstance3D,color: Color) -> StandardMaterial3D:
 	var mat=panel.material_override.duplicate()
+	# Only the housing is coated. A dark scan over a signal cell must
+	# never bury its live colour or change the rest of the palette.
+	if mat.has_meta("original_dye"):
+		mat.albedo_color=mat.get_meta("original_dye")
+		mat.albedo_texture=null; mat.uv1_triplanar=false
+		mat.metallic=.0; mat.roughness=.76
 	mat.emission_enabled=true; mat.emission=color; mat.emission_energy_multiplier=1.2
 	panel.material_override=mat
 	return mat

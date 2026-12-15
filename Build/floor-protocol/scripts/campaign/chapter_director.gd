@@ -1489,7 +1489,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	var old_day=int(model.data.day)
 	var response=model.act(action,value,{"id":id,"station":station,"token":member_tokens.get(id,""),"position":[local_pos.x,local_pos.y,local_pos.z],"house":Layout.house_for_key(station),"layout_revision":Layout.REVISION if Layout.active(self) else "","job_room_valid":Layout.active(self) and Layout.job_space(self,station,game.players[id].global_position)})
 	if action=="radio" and value=="pickup" and five_day.enabled() and Domestic.radio_location(model.data)=="packed":
-		response="收音机装好了。去一楼卫生间按 F 开箱。"
+		response="收好收音机了。储备箱在一楼卫生间。"
 	if float(model.data.health)!=legacy_health:
 		var change=float(model.data.health)-legacy_health
 		if change<0: vitals.damage(p,-change)

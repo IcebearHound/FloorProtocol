@@ -100,7 +100,7 @@ func run():
 	var marks=Node3D.new(); marks.name="Gameplay"; home.add_child(marks)
 	var radio=Marker3D.new(); radio.name="RadioBathroom"; marks.add_child(radio)
 	w.refuge_radio.speaker=Node3D.new(); w.root.add_child(w.refuge_radio.speaker)
-	for id in ["pipe","bath_door"]: w.anchor(id,id,Vector3.ZERO,Vector3.ZERO)
+	for id in ["pipe","bath_door","five_wired_speaker"]: w.anchor(id,id,Vector3.ZERO,Vector3.ZERO)
 	var machine=MeshInstance3D.new(); machine.name="Washing_machine_d_02"; room.add_child(machine); machine.mesh=BoxMesh.new(); machine.position.y=.5
 	var entries=Node3D.new(); entries.name="Entrances"; c.map.add_child(entries); var entry=Node3D.new(); entry.name="A02_Bathroom"; entries.add_child(entry); entry.set_meta("shaft_center",Vector3.ZERO)
 	Rules.enter(c.model,"D5-07"); f.injury={"actor":1,"token":"a".repeat(64),"time":1000,"part":"右前臂","used":["密封敷料","包扎用品"],"treated":true}; care.setup(w); care.initialize(); view()

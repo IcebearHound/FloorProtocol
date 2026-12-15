@@ -3843,19 +3843,32 @@ func approach_reserve() -> bool:
 func preparation_stock() -> bool:
 	if not await approach_reserve(): return false
 	var reserve=c.five_day.preparation.reserve
-	if OS.get_environment("FLOOR_PROTOCOL_RESERVE_LIST")=="1":
+	var latch=OS.get_environment("FLOOR_PROTOCOL_RESERVE_HOLD")=="1"
+	if latch or OS.get_environment("FLOOR_PROTOCOL_RESERVE_LIST")=="1":
 		var before=phone_open_count
-		await aim(c.targets.five_lower_stock); key(KEY_F); key(KEY_F,false); await step(6); await process_frame
-		var scroll=c.panel_body.get_parent()
-		if not check(c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"manifest fits all current gear without scrolling"): return false
+		await aim(c.targets.five_lower_stock)
+		if latch:
+			await step(5)
+			print("LATCH ",p.inventory.equipped," / ",reserve.hint()," prompt ",c.prompt.text)
+			if not check(c.aim()=="five_lower_stock" and reserve.hint().begins_with("[ 按住 E ]") and c.prompt.text==reserve.hint() and not c.panel.visible,"only the stock shortage offers a direct hold"): return false
+		else:
+			key(KEY_F); key(KEY_F,false); await step(6); await process_frame
+			var scroll=c.panel_body.get_parent()
+			if not check(c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"manifest fits all current gear without scrolling"): return false
 		await capture_endpoint("reserve-"+current_endpoint())
 		key(KEY_E,true,true)
-		for tick in 600:
+		var witnessed=false
+		for tick in 900:
 			held_poll(KEY_E); await step()
 			if not reserve.packing.active(): break
+			if not witnessed and reserve.packing.spent>.32:
+				c._process(DT)
+				var hud=c.interaction_indicator
+				if not check(hud.packing_cue.is_visible_in_tree() and hud.current.tray==reserve.packing.order and not c.panel.visible,"directed packing is visible away from player's hands"): return false
+				witnessed=true; await capture_endpoint("queue-"+current_endpoint())
 		key(KEY_E,false,true); await step(4)
 		print("CABINET_RESULT ",reserve.state()," stock guard=",reserve.guard()," control=",game.ui_block)
-		return check(not game.ui_block and reserve.guard().is_empty() and phone_open_count==before,"one checklist handles all current gear and provisions without reopening a bag")
+		return check(witnessed and not game.ui_block and reserve.guard().is_empty() and phone_open_count==before,"one checklist handles all current gear and provisions without reopening a bag")
 	var physical_items=preload("res://scripts/campaign/physical_items.gd")
 	for item in reserve.GOODS:
 		var count=int(physical_items.owned(c.public,1).get(item,0))

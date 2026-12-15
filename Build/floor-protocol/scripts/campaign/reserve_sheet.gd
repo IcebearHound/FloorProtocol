@@ -2,6 +2,8 @@ extends Control
 ## Contents of the moulded field case. Selecting an object stages it in the
 ## world; only the usual aimed, host-authorized handoff moves inventory.
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Tray=preload("res://scripts/campaign/reserve_strip.gd")
+const ENAMEL=preload("res://assets/fieldwork/hammertone.png")
 const PAPER=Color("f5ebcf")
 const ASH=Color("b2bdb7")
 const OCHRE=Color("ffc375")
@@ -28,6 +30,12 @@ func _draw():
 	draw_style_box(coat(Color("41524e"),18,Color("68736a"),3),rim.grow(-3))
 	draw_style_box(coat(Color("273530"),13,Color("172221"),3),rim.grow(-12))
 	draw_style_box(coat(Color("0c1213"),9,Color("53615a"),2),Rect2(18,73,814,tiers*147+6))
+	# Same hammered finish, stencil and recessed foam as the case in hand.
+	for y in [16,size.y-94]:
+		draw_texture_rect_region(ENAMEL,Rect2(18,y,814,67 if y>16 else 55),Rect2(0,0,730,64),Color(1.,.94,.89,.56))
+	for i in slots.size():
+		var at=ORIGIN+Vector2(i%4,floori(i/4.))*PITCH
+		draw_texture_rect(Tray.POCKET,Rect2(at-Vector2(2,2),PITCH),false)
 	for x in [71,674]:
 		draw_rect(Rect2(x,0,105,16),INK)
 		for i in 6:
@@ -40,7 +48,7 @@ func _draw():
 			draw_line(Vector2(x-3,y+2),Vector2(x+3,y-2),INK,1.8,true)
 	# Ceramic number plate, taped name and worn paint stripe.
 	draw_style_box(coat(Color("e7dfc4"),2),Rect2(53,26,152,37))
-	draw_rect(Rect2(53,26,10,37),Color("c4673a"))
+	Tray.badge(self,Rect2(53,26,37,37))
 	for i in 8:
 		var x=365+12*i
 		draw_line(Vector2(x,55),Vector2(x+9,35),Color("90825c"),5,true)
@@ -117,10 +125,9 @@ func item(box,row: Dictionary,index: int):
 		slot.accessibility_name=row.title+" · "+row.info
 	slot.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if primary else Control.CURSOR_ARROW
 	for state in ["normal","hover","pressed","focus"]:
-		var base=Color("392e21") if row.missing else Color("192220")
-		var skin=coat(base if state=="normal" else base.lightened(.09),10,Color("101616"),2)
-		skin.border_width_top=6
-		if state=="focus" or state=="hover": skin=coat(Color.TRANSPARENT if state=="focus" else base.lightened(.08),10,tint,2)
+		var base=Color("8849182e") if row.missing else Color("14413736") if row.goal>0 else Color.TRANSPARENT
+		var skin=coat(base,10)
+		if state!="normal": skin=coat(Color.TRANSPARENT if state=="focus" else Color(tint,.13),10,tint,3 if state=="focus" else 2)
 		slot.add_theme_stylebox_override(state,skin)
 	var icon=Catalog.ui_icon("radio" if row.key=="radio" else row.item)
 	for shadow in [true,false]:
@@ -160,7 +167,7 @@ func build(box):
 	c.panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
 	c.panel.size=extent+Vector2(52,40); c.panel.position=(c.panel.get_parent().size-c.panel.size)*.5
 	custom_minimum_size=extent; c.panel_body.add_child(self)
-	label(self,"避 难 储 备",Vector2(64,24),Vector2(139,40),23,INK,HORIZONTAL_ALIGNMENT_CENTER)
+	label(self,"避难储备",Vector2(91,24),Vector2(112,40),23,INK,HORIZONTAL_ALIGNMENT_CENTER)
 	label(self,"一楼   /   %d 人"%c.game.players.size(),Vector2(224,24),Vector2(139,40),18,ASH)
 	label(self,"物资   %02d  /  %d"%[used,box.CAPACITY],Vector2(476,24),Vector2(186,40),18,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
 	keycap("合上    F",Vector2(689,24),Vector2(105,42),c.close_panel)
@@ -171,6 +178,7 @@ func build(box):
 	if planned>0:
 		neutral="按住 E 装箱，松手就停"; prompt="只补缺口"
 		var b=keycap("装箱    ·    %d 项"%planned,latch+Vector2(12,36),Vector2(174,61),box.packing.prepare.bind(box),true)
+		b.name="FillShortages"
 		b.accessibility_name="按清单存放　%d 项"%planned
 		label(self,"按住  E",latch+Vector2(0,98),Vector2(198,34),18,OCHRE,HORIZONTAL_ALIGNMENT_CENTER)
 	elif gap.is_empty() and box.w.interaction.primary(TARGET).get("id","")=="cache":

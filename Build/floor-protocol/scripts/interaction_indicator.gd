@@ -26,6 +26,7 @@ var inset: MarginContainer
 var shell: StyleBoxFlat
 var escape_cue
 var wrap_cue
+var packing_cue
 var crossing_cue
 
 func _ready():
@@ -69,6 +70,9 @@ func _ready():
 	wrap_cue=preload("res://scripts/bedside_wrap_cue.gd").new()
 	wrap_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(wrap_cue); wrap_cue.hide()
+	packing_cue=preload("res://scripts/campaign/reserve_strip.gd").new()
+	packing_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	add_child(packing_cue); packing_cue.hide()
 	crossing_cue=preload("res://scripts/bridge_crossing_cue.gd").new()
 	crossing_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(crossing_cue); crossing_cue.hide()
@@ -134,8 +138,16 @@ func layout_card(data: Dictionary):
 	var wrap=data.has("wrap")
 	var crossing=data.has("crossing")
 	escape_cue.visible=escape; wrap_cue.visible=wrap; crossing_cue.visible=crossing
-	inset.visible=not (escape or wrap or crossing)
-	shell.shadow_size=0 if escape or wrap or crossing else 6
+	var packing=data.has("tray")
+	packing_cue.visible=packing
+	inset.visible=not (escape or wrap or crossing or packing)
+	shell.shadow_size=0 if not inset.visible else 6
+	if packing:
+		if card_layout!="packing":
+			card_layout="packing"; shell.bg_color=Color.TRANSPARENT
+			set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT)
+			offset_left=36; offset_right=376; offset_top=-64; offset_bottom=104
+		return
 	if crossing and data.crossing.get("solo",false):
 		if card_layout!="rail":
 			card_layout="rail"; shell.bg_color=Color.TRANSPARENT
@@ -157,7 +169,7 @@ func layout_card(data: Dictionary):
 		return
 	# Keep the nurse's demonstration and the wounded forearm visible while
 	# the player works. The ordinary hold panel stays beside these actions.
-	var beside_care=data.get("source","")=="packing" or (data.get("event","")=="D3-02" and data.get("id","") in ["surface","supplies","record"]) or (data.get("event","")=="D5-07" and data.get("id","")=="dress")
+	var beside_care=(data.get("event","")=="D3-02" and data.get("id","") in ["surface","supplies","record"]) or (data.get("event","")=="D5-07" and data.get("id","")=="dress")
 	var push=data.get("kind","")=="push_route"
 	var caption_visible=is_instance_valid(campaign_caption) and campaign_caption.is_visible_in_tree()
 	beside_care=beside_care or (clinic_door(data) and caption_visible)
@@ -192,6 +204,9 @@ func layout_card(data: Dictionary):
 			offset_top=-90 if beside_care else -393; offset_bottom=10 if beside_care else -293
 func render(data: Dictionary):
 	layout_card(data)
+	if card_layout=="packing":
+		packing_cue.sync(data); skill_circle.reset(); show()
+		return
 	if card_layout in ["crossing","rail"]:
 		crossing_cue.sync(data); skill_circle.reset(); show()
 		return

@@ -16,11 +16,26 @@ func clear():
 
 func active() -> bool: return not order.is_empty()
 
+func available(box) -> Array:
+	var c=box.c
+	return box.manifest(c.public,c.game.local_player.peer_id).filter(func(r): return r.amount>0)
+
+# Directly holding at the latch is an alternative to the full F drawer.
+# A tap must not change the equipped item, even before its first handoff.
+func hold_at_latch(box) -> bool:
+	var c=box.c
+	if c.panel.visible or c.failure or c.paused: return false
+	clear()
+	order=available(box)
+	if order.is_empty(): return false
+	event=c.public.five_day.event; phase="priming"
+	return true
+
 func prepare(box,pressed: bool=false):
 	var c=box.c
 	if not c.panel.visible or c.modal_key!=TARGET or c.failure or c.paused: return
 	clear()
-	order=box.manifest(c.public,c.game.local_player.peer_id).filter(func(r): return r.amount>0)
+	order=available(box)
 	if order.is_empty():
 		if pressed and box.w.interaction.primary(TARGET).get("id","")=="cache" and box.first_gap(c.public,c.game.local_player.peer_id).is_empty():
 			preload("res://scripts/campaign/reserve_sheet.gd").confirm(c)
@@ -75,6 +90,9 @@ func tick(box,delta: float):
 	if not Input.is_physical_key_pressed(KEY_E):
 		cancel(c); return
 	clock+=delta
+	if phase=="priming":
+		if clock<.18: return
+		phase="start"; clock=0.
 	if clock>3:
 		cancel(c); c.message("没放稳，再开箱试试。"); return
 	var row=order[index]
@@ -113,7 +131,7 @@ func feedback() -> Dictionary:
 	var row=order[index]; var holding=phase!="armed"
 	var title="存放"+row.title+"  × "+str(row.amount)
 	if row.key=="radio": title=row.info
-	var progress=(index+minf(.96,spent/REACH_SECONDS))/order.size()
-	return {"id":"reserve","source":"packing","kind":"hold","key":"E","title":title,"status":"active" if holding else "idle","progress":progress,
-		"status_text":("装箱" if holding else "按住 E 存放")+"    %d / %d"%[index+1,order.size()],
-		"tip":"松手即停" if holding else "对准储备箱 · 按 F 重选"}
+	var fraction=minf(.96,spent/REACH_SECONDS)
+	return {"id":"reserve","source":"packing","kind":"hold","key":"E","title":title,
+		"status":"active" if holding else "idle","progress":(index+fraction)/order.size(),
+		"tray":order,"index":index,"fraction":fraction}

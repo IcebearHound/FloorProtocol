@@ -119,7 +119,7 @@ func request(id: int,value: String):
 		value="radio" if key=="radio" else ("put:" if key in GOODS else "gear_put:")+key
 	var taking=false
 	if value=="store_all":
-		c.send_message(id,"按 F 打开储备箱，保持对准，按住 E 逐项补齐。"); return
+		c.send_message(id,"对准储备箱，按住 E 补货，或按 F 选一件。"); return
 	elif value.begins_with("gear_put:"):
 		if s.gear.get(key,false): return
 		store_gear(key,id)
@@ -268,6 +268,8 @@ func hint() -> String:
 		if gear in gear_names(c.public): return "[ E ] 存入"+gear_names(c.public)[gear]+"    "+options
 	var task=w.interaction.primary("five_lower_stock")
 	if task.get("id","")=="cache":
+		var ready=packing.available(self).size()
+		if ready>0: return "[ 按住 E ] 补入 %d 项    [ F ] 开箱"%ready
 		var gap=first_gap(c.public,p.peer_id)
 		if not gap.is_empty(): return "[ F ] 开箱    /    "+gap
 		return "[ E ] 封箱    "+options

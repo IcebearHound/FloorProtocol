@@ -299,6 +299,8 @@ The giant head is extracted and sculpted from the previously imported `Character
 - `carton`、`waybill`、`polyfoam`、`cold_chain`、`dispatch`：瓦楞纸、槐荫驿站面单、发泡保温层、冷链贴纸和喜鹊搪瓷站牌。收件信息、单号和签收状态由场景排印。
 - `folded_linen`、`blue_stock`：街区折图与深蓝晒图的空白纸张，使用 OpenAI ImageGen 生成。街道、检修通道、路线和标记均由实际场景与当前进度绘制。
 - `frottage`、`washer_stub`：石墨拓印和 4 号洗衣票使用 OpenAI ImageGen 生成。拓印上的检修段号和旁路模块取自本局存档。
+- `safety_orange`、`hammertone`、`vulcanite`：设备橙漆、锤纹绿漆和硫化橡胶由 OpenAI ImageGen 生成；止挡、铸件、信号窗和滚花握把为游戏内建模。
+- `shelter_tag`、`foam_tray`：一楼避难箱的磨损丝印标牌与凹槽衬垫。物资数量、短缺项、存入进度和三盏存量指示灯为游戏实时绘制。
 - `extractor`：站台端部旧风井的铆接百叶与警示漆，使用 OpenAI ImageGen 生成。
 - `signoff`：电视节目结束后显示的 4:3 停播测试图，使用 OpenAI ImageGen 生成。
 - `ash`、`enamel`、`old_zinc`：封窗木纹、设备烤漆、折弯件和电源金属表面。

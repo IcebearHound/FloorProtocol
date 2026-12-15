@@ -13,6 +13,10 @@ static func dress(key: String,model: Node3D):
 	if key=="pliers":
 		for part in ["Jaw1","Jaw-1","Grip1","Grip-1"]:
 			model.get_node(part).free()
+	if not meshes.has(key) and key=="parts":
+		var tin=preload("res://scripts/campaign/casting_surface.gd").new()
+		tin.spares()
+		meshes[key]=tin.bake()
 	if not meshes.has(key):
 		var builder=new()
 		match key:
@@ -20,7 +24,6 @@ static func dress(key: String,model: Node3D):
 			"power_tester": builder.tester()
 			"bypass_module": builder.module_case()
 			"door_wedge": builder.tread()
-			"parts": builder.tin()
 		meshes[key]=builder.finish()
 	var relief=MeshInstance3D.new()
 	relief.name="Detail"
@@ -80,19 +83,3 @@ func tread():
 	for z in range(-44,68,8):
 		var y=(z+70)*32./140.
 		strip(Vector2(-22,z),Vector2(22,z),4,y-1,y+1.6,IRON if z<48 else OCHRE)
-
-func tin():
-	strip(Vector2(-80,0),Vector2(80,0),109,-19,3,IRON)
-	for z in [-54,54]:
-		strip(Vector2(-81,z),Vector2(81,z),4,-15,18,STEEL)
-	for x in [-80,80,-20]:
-		strip(Vector2(x,-54),Vector2(x,54),3,-15,18,STEEL)
-	for z in [-35,-12,11,34]:
-		strip(Vector2(0,z),Vector2(61,z),9,4,12,STEEL)
-		disc(Vector2(0,z),9,2,16,SILVER,6)
-		disc(Vector2(0,z),4,14,17,CHARCOAL,6)
-		for x in range(41,61,3): strip(Vector2(x,z-5),Vector2(x,z+5),1.3,11,13,IRON)
-	for z in [-23,22]:
-		disc(Vector2(-49,z),20,3,15,CHARCOAL)
-		disc(Vector2(-49,z),18,14,17,OCHRE if z<0 else STEEL,12)
-		disc(Vector2(-49,z),9,16,18,CHARCOAL)

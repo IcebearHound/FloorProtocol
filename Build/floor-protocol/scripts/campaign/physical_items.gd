@@ -349,6 +349,7 @@ static func input(c,event: InputEvent) -> bool:
 			if gear in reserve.gear_names(): c.request("physical_reserve","gear_put:"+gear,aimed_key); return true
 			if item=="radio": c.request("physical_reserve","radio",aimed_key); return true
 			if item in reserve.GOODS: c.request("physical_reserve","put:"+item,aimed_key); return true
+		if task.get("id","")=="cache" and reserve.packing.hold_at_latch(reserve): return true
 	if task.is_empty(): return false
 	var path=str(c.public.five_day.event)+"/"+str(task.id)
 	if path in READY_HERE and p.inventory.equipped!=REQUIRED[path] and int(owned(c.public,p.peer_id).get(REQUIRED[path],0))>0:

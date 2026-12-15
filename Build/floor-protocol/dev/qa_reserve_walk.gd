@@ -22,7 +22,10 @@ func fill(stop_after: int=0) -> bool:
 			seen.append(item); print("LIVE_HAND ",item," at ",tick)
 		if stop_after and box.packing.index>=stop_after: break
 		if not stop_after and not captured and box.packing.index==1 and box.packing.spent>.38:
-			captured=true; c._process(DT); await capture_endpoint("handoff")
+			captured=true; c._process(DT)
+			var hud=c.interaction_indicator
+			if not check(hud.packing_cue.is_visible_in_tree() and not hud.inset.visible and hud.current.index==1 and hud.current.fraction>.5 and hud.current.tray==box.packing.order,"one confirmed stack, an advancing held item and the actual remaining order replace the generic hold card"): return false
+			await capture_endpoint("handoff")
 	print("HANDOFF_END hands=",seen," phase=",box.packing.phase," done=",box.packing.index," stock=",box.state()," notice=",c.notice.text)
 	key(KEY_E,false,true); await step(4)
 	if not check(not box.packing.active() and not c.panel.visible,"release restores field control without a queued operation"): return false
@@ -38,20 +41,37 @@ func route():
 	if not await approach_reserve(): return
 	var base=phone_open_count
 	var bottles=box.total(c.public,"water"); var cells=box.total(c.public,"battery")
-	if not await sheet(): return
-	await capture_endpoint("manifest")
+	var direct=OS.get_environment("FLOOR_PROTOCOL_RESERVE_HOLD")=="1"
 	var interrupt=OS.get_environment("FLOOR_PROTOCOL_STOCK_INTERRUPT")=="1"
-	if interrupt:
-		if not await actual_button("按清单存放　5 项"): return
+	if direct:
+		await aim(c.targets.five_lower_stock); await step(4)
+		print("LATCH ",p.inventory.equipped," / ",box.hint()," prompt ",c.prompt.text)
+		if not check(c.aim()=="five_lower_stock" and box.hint().begins_with("[ 按住 E ]") and c.prompt.text==box.hint() and not c.panel.visible,"physical latch offers direct hold and F before opening the manifest"): return
+		await capture_endpoint("latch")
+		var untouched=box.state().duplicate(true); var held=p.inventory.equipped
+		key(KEY_E,true,true); key(KEY_E,false,true); await step(30)
+		if not check(box.state()==untouched and not box.packing.active() and p.inventory.equipped==held and not c.panel.visible and not c.interaction_indicator.packing_cue.is_visible_in_tree(),"a tap cannot deposit, draw anything or leave a queue behind"): return
+	else:
+		if not await sheet(): return
+		await capture_endpoint("manifest")
+	if interrupt and not direct:
+		if not await opening_click(c.panel_body.find_child("FillShortages",true,false),"arm the item sequence on the real latch"): return
 		if not check(box.packing.phase=="armed" and not game.ui_block,"sheet arms handoff without moving any item"): return
+	if interrupt:
 		if not await fill(1): return
 		var partial=box.state().duplicate(true)
 		await step(90)
 		if not check(box.state()==partial and int(partial.goods.get("bread",0))==2 and partial.goods.size()==1,"one completed stack persists and unattended queue does not run"): return
-		if not await sheet(): return
-		key(KEY_E,true,true); await step(8); p.pitch=1.3; await step(3); key(KEY_E,false,true); await step(36)
-		if not check(not box.packing.active() and box.state()==partial and p.inventory.equipped=="none","looking away cancels without depositing or leaving a staged stack in hand"): return
-		if not await sheet(): return
+		if not direct and not await sheet(): return
+		key(KEY_E,true,true)
+		for tick in 72:
+			held_poll(KEY_E); await step()
+			if p.inventory.equipped=="water": break
+		if not check(box.packing.active() and p.inventory.equipped=="water","next stack really is in hand before looking away"): return
+		p.pitch=1.3; await step(3); key(KEY_E,false,true); await step(36)
+		if not check(not box.packing.active() and box.state()==partial and p.inventory.equipped=="none" and not c.interaction_indicator.packing_cue.is_visible_in_tree(),"looking away cancels without depositing or leaving a staged stack in hand"): return
+		if direct: await aim(c.targets.five_lower_stock)
+		elif not await sheet(): return
 	if not await fill(): return
 	var owned=Items.owned(c.public,1); var s=box.state()
 	if not check(s.goods.bread==2 and s.goods.water==2 and s.goods.parts==6 and s.gear.medical_kit and s.gear.portable_power and s.radio_cell and c.Domestic.radio_location(c.public)=="bathroom","two rations and six repair units, installed backup, kit and powered radio"): return
