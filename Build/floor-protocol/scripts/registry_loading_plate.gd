@@ -7,6 +7,7 @@ var caption: Label
 var progress: ProgressBar
 var amount: Label
 func _ready():
+	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	var glass=Lookout.new()
@@ -57,10 +58,8 @@ func _draw():
 	draw_line(Vector2(795,746),Vector2(1286,746),Color("#523a35"),1)
 	draw_string(Visual.BODY,Vector2(795,773),"槐荫里   /   住宅立面",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#251e1d"))
 	draw_string(Visual.INDEX,Vector2(1185,773),"FIG.  01—A",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("#352421"))
-	draw_rect(Rect2(96,110,10,24),Visual.RED)
-	draw_string(Visual.INDEX,Vector2(122,131),"NIGHT REGISTRY    /    07",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Visual.INK)
-	draw_string(Visual.DISPLAY,Vector2(88,249),"本层须知",HORIZONTAL_ALIGNMENT_LEFT,-1,94,Visual.INK)
-	draw_string(Visual.INDEX,Vector2(489,207),"FLOOR",HORIZONTAL_ALIGNMENT_LEFT,-1,25,Visual.MUTED)
-	draw_string(Visual.INDEX,Vector2(489,242),"PROTOCOL",HORIZONTAL_ALIGNMENT_LEFT,-1,25,Visual.MUTED)
+	draw_rect(Rect2(96,82,10,24),Visual.RED)
+	draw_string(Visual.INDEX,Vector2(122,103),"NIGHT REGISTRY    /    07",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Visual.INK)
+	draw_texture_rect(Visual.WORDMARK,Rect2(95,127,448,168),false)
 	draw_line(Vector2(96,815),Vector2(617,815),Visual.RULE,1)
 	draw_string(Visual.BODY,Vector2(96,846),"先核验，再相信。",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Visual.MUTED)

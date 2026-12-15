@@ -13,12 +13,7 @@ class Imprint extends Control:
 	var lit=false
 	func _draw():
 		var typeface=Visual.DISPLAY
-		var paper=Color("f3eddd")
-		var offsets=[Vector2(-4,0),Vector2(-1,3),Vector2(0,-3),Vector2(2,2)]
-		for i in 4:
-			var at=Vector2(i*96,105)+offsets[i]
-			draw_string(typeface,at+Vector2(2,3),"本层须知"[i],HORIZONTAL_ALIGNMENT_LEFT,-1,98,Color("491d17b5"))
-			draw_string(typeface,at,"本层须知"[i],HORIZONTAL_ALIGNMENT_LEFT,-1,98,paper)
+		draw_texture_rect(Visual.WORDMARK,Rect2(0,2,392,147),false)
 		draw_set_transform(Vector2(423,78),-.035 if lit else .082,Vector2.ONE*(1.07 if lit else 1.))
 		var seal=Color("ff965c") if lit else Color("e75338")
 		draw_rect(Rect2(-17,-27,34,54),Color("2309079c"))
@@ -26,10 +21,6 @@ class Imprint extends Control:
 		draw_rect(Rect2(-14,-24,28,48),seal,false,1.,true)
 		draw_string(typeface,Vector2(-11,-4),"夜",HORIZONTAL_ALIGNMENT_LEFT,-1,22,seal)
 		draw_string(typeface,Vector2(-11,19),"班",HORIZONTAL_ALIGNMENT_LEFT,-1,22,seal)
-		draw_set_transform(Vector2.ZERO)
-		var face=FontVariation.new()
-		face.base_font=Visual.INDEX; face.spacing_glyph=6
-		draw_string(face,Vector2(5,148),"FLOOR PROTOCOL",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color("d0c8b7"))
 
 func build(subtitle: String):
 	name="MenuNavigation"; position=ORIGIN; size=Vector2(326,708)
@@ -37,6 +28,7 @@ func build(subtitle: String):
 	var body=Control.new(); body.mouse_filter=MOUSE_FILTER_IGNORE; add_child(body)
 	masthead=Control.new(); masthead.mouse_filter=MOUSE_FILTER_IGNORE; body.add_child(masthead)
 	var logo=Imprint.new(); logo.name="Title"; logo.size=Vector2(455,164)
+	logo.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ink.shader=preload("res://shaders/registry_ink.gdshader")
 	logo.material=ink; logo.mouse_filter=MOUSE_FILTER_IGNORE; masthead.add_child(logo)
 	# The red chop is a second way to read the notice on the far window.
