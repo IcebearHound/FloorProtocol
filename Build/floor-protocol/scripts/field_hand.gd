@@ -1,0 +1,183 @@
+extends RefCounted
+## Close-up rig only. The actor's skeleton still owns the world item and triggers
+## the final display callback. The view rig never inherits its finger topology.
+const MODEL=preload("res://assets/fieldwork/field_hand.glb")
+const FINISH=preload("res://shaders/field_hand.gdshader")
+const Document=preload("res://scripts/story_document_model.gd")
+const GRIPS={
+	"flashlight":"Torch", "battery":"Cell", "fuse":"Fuse", "water":"Bottle",
+	"detector":"Reader", "lure":"Recorder", "tool":"Meter", "repair_pliers":"Pliers",
+	"hatch_bar":"Bar", "hatch_brace":"Brace"
+}
+# Height of the actual underside in the prop frame (metres), palm yaw (radians),
+# and grip. Bent dishes, feet and straps often sit well above the lowest vertex.
+const SUPPORTS={
+	"food":[-.0258,.63,"Bowl"], "curry":[-.0258,.63,"Bowl"], "noodle_soup":[-.0258,.63,"Bowl"],
+	"dumplings":[-.028,.63,"Carry"], "muffin":[-.0285,.63,"Cup"],
+	"sandwich":[-.02205,.79,"Bowl"], "bread":[-.0286,.73,"Bowl"],
+	"aid":[.0043,-.265,"Carry"], "revival":[0.,-.30,"Carry"], "defibrillator":[-.03,-.35,"Carry"],
+	"parts":[-.019,-.65,"Carry"], "tester":[-.048,.43,"Carry"], "wedge":[-.0366,.43,"Carry"],
+	"camera":[-.0544,.63,"Carry"], "fixed_alarm":[-.105,.39,"Carry"],
+	"repair_stock":[-.039,-.30,"Carry"], "dirty_sheet":[-.0437,-.29,"Carry"],
+	"cloth":[-.027,-.26,"Carry"], "portable_power":[-.13,PI-.44,"Carry"]
+}
+
+var model: Node3D
+var mesh: MeshInstance3D
+var rig: Skeleton3D
+var poses: AnimationPlayer
+var finish: ShaderMaterial
+var socket: int
+var forearm: int
+var wrist: int
+var sleeve: int
+var costume=0
+var clip=""
+var curl=-1.
+var slider=0.
+
+func supports(key: String) -> bool:
+	return GRIPS.has(key) or SUPPORTS.has(key) or Document.supports(key)
+
+func build(player):
+	model=MODEL.instantiate()
+	player.held_arms.add_child(model)
+	rig=model.get_node("Skeleton3D")
+	mesh=rig.get_node("FieldHand")
+	poses=model.get_node("AnimationPlayer")
+	socket=rig.find_bone("Socket")
+	forearm=rig.find_bone("Forearm")
+	wrist=rig.find_bone("Wrist")
+	sleeve=rig.find_bone("UpperSleeve")
+	player.prepare_viewmodel(model)
+	mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	finish=ShaderMaterial.new()
+	finish.shader=FINISH
+	mesh.material_override=finish
+
+func visible() -> bool:
+	return is_instance_valid(mesh) and mesh.is_visible_in_tree()
+
+func bone_pose(bone: int) -> Transform3D:
+	return mesh.global_transform*rig.get_bone_global_pose(bone)
+
+# Only the local prop interpolates. Its light and tail indicator still answer
+# the input immediately; the index pad travels the slider's 6 mm in sync.
+func update_torch(shown: Node3D,lit: bool,delta: float):
+	preload("res://scripts/campaign/inspection_light.gd").indicate(shown,lit)
+	var goal=1. if lit else 0.
+	slider=move_toward(slider,goal,delta*9.) if clip=="Torch" else goal
+	shown.get_node("Slider").position.z=lerpf(-.014,-.020,smoothstep(0.,1.,slider))
+
+func carry(key: String,shown: Node3D,lowered: float) -> float:
+	var target=shown.global_transform
+	var grip=GRIPS.get(key)
+	if Document.supports(key):
+		var size=Document.Medical.SIZE if key in ["medical_card","medical_record"] else Vector2(.22,.28)
+		target=target.translated_local(Vector3(size.x,-size.y,0)*.5)
+		grip="Paper"
+	elif SUPPORTS.has(key):
+		var seat=SUPPORTS[key]
+		target=target.translated_local(Vector3(0,seat[0],0))
+		target.basis*=Basis(Vector3.UP,seat[1])
+		grip=seat[2]
+	# The fingers finish closing as the hand comes up, even if the draw reverses.
+	var squeeze=1.-smoothstep(.02,.87,lowered)
+	# Torch: 0–200 ms closes the grip; 200–300 ms slides just the index.
+	if key=="flashlight": squeeze*=(2.+smoothstep(0.,1.,slider))/3.
+	return place(target,grip,squeeze)
+
+func reach(age: float,handle: Vector3,overhand: bool) -> float:
+	var raised=smoothstep(0.,.095,age)*(1.-smoothstep(.18,.38,age))
+	var bounce=sin((age-.1)*31.)*exp(-maxf(age-.1,0.)*12.) if age>.1 else 0.
+	var pos=Vector3(.25,-.43,-.39).lerp(Vector3(.073,-.016,-.61),raised)+Vector3(.01,-.014,.078)*bounce
+	var direction=Vector3(-.32,.46-bounce*.12,-.89).normalized()
+	var normal=Vector3(-1,.16,-.91).slide(direction).normalized()
+	var grip="Knock"
+	var squeeze=smoothstep(.0,.08,age)*(1.-smoothstep(.23,.36,age))
+	if handle.is_finite():
+		grip="Clutch"
+		var extension=smoothstep(0.,.08,age)*(1.-smoothstep(.2,.37,age))
+		pos=Vector3(.27,-.46,-.36).lerp(handle,extension)
+		direction=Vector3(-.3,.72,-.59).normalized()
+		normal=(Vector3(-.14,-.45,-.81) if overhand else Vector3(-.96,.02,-.18)).slide(direction).normalized()
+		squeeze=smoothstep(.04,.105,age)*(1.-smoothstep(.20,.29,age))
+	return place(Transform3D(Basis(normal.cross(direction),direction,-normal),pos),grip,squeeze)
+
+func place(target: Transform3D,grip: String,squeeze: float) -> float:
+	model.global_transform=target
+	if grip!=clip or not is_equal_approx(curl,squeeze):
+		if grip!=clip:
+			poses.play(grip)
+			clip=grip
+		curl=squeeze
+		poses.seek(poses.get_animation(grip).length*curl,true)
+		poses.pause()
+	# Socket is the wrist target baked into each grip in prop coordinates.
+	# Bend from the elbow and counterrotate the wrist, leaving all contacts
+	# fixed. Fold the upper sleeve back out of frame on high/central reaches.
+	var aim=target*rig.get_bone_global_pose(socket)
+	var forward=aim.basis.y
+	var rest=Vector3(-.44,.71,-.55).normalized()
+	var direction=forward.slerp(rest,minf(.7,.42/maxf(.001,forward.angle_to(rest))))
+	var bend=Quaternion(Vector3.UP,aim.basis.inverse()*direction)
+	rig.set_bone_pose_position(forearm,bend*rig.get_bone_rest(forearm).origin)
+	rig.set_bone_pose_rotation(forearm,bend)
+	rig.set_bone_pose_rotation(wrist,bend.inverse())
+	var elbow=bone_pose(forearm)
+	var shoulder=Vector3(.28,minf(-.43,elbow.origin.y-.19),.04)
+	var back=elbow.basis.inverse()*(shoulder-elbow.origin).normalized()
+	rig.set_bone_pose_rotation(sleeve,Quaternion(Vector3.DOWN,back))
+	return bone_pose(wrist).origin.distance_to(aim.origin)
+
+# Sample the original glove/skin and cuff once per costume, never once per frame.
+# Hand-bone UVs are often exactly on the edge of the shirt in the PSX atlases;
+# include the finger bones, and sample the inside of their triangles instead.
+func dress(equipment):
+	var actor=equipment.actor
+	if costume==actor.model.get_instance_id(): return
+	costume=actor.model.get_instance_id()
+	var meshes=[]
+	actor.Motion.collect_meshes(actor.model,meshes)
+	var swatches=[[],[]]
+	var chain=equipment.chains.right
+	for node in meshes:
+		if not node.skin or not node.mesh or node.get_node_or_null(node.skeleton)!=equipment.rig: continue
+		var slots={}
+		for i in node.skin.get_bind_count():
+			var bone=node.skin.get_bind_bone(i)
+			if bone<0: bone=equipment.rig.find_bone(node.skin.get_bind_name(i))
+			while bone!=-1 and bone!=chain.forearm and bone!=chain.hand: bone=equipment.rig.get_bone_parent(bone)
+			if bone>=0: slots[i]=0 if bone==chain.hand else 1
+		if slots.is_empty(): continue
+		for surface in node.mesh.get_surface_count():
+			var mat=node.get_active_material(surface)
+			if not mat is BaseMaterial3D or not mat.albedo_texture: continue
+			var a=node.mesh.surface_get_arrays(surface)
+			var uv=a[Mesh.ARRAY_TEX_UV]; var bones=a[Mesh.ARRAY_BONES]
+			if uv==null or bones==null: continue
+			var stride=int(bones.size()/uv.size())
+			var pixels=mat.albedo_texture.get_image()
+			if not pixels or (pixels.is_compressed() and pixels.decompress()!=OK): continue
+			var weights=a[Mesh.ARRAY_WEIGHTS]
+			var ix=a[Mesh.ARRAY_INDEX]
+			if ix==null: ix=range(uv.size())
+			for i in range(0,ix.size(),3):
+				var first=ix[i]*stride
+				if not slots.has(bones[first]) or weights[first]<.55: continue
+				var group=slots[bones[first]]
+				if slots.get(bones[ix[i+1]*stride])!=group or slots.get(bones[ix[i+2]*stride])!=group: continue
+				var pos=(uv[ix[i]]+uv[ix[i+1]]+uv[ix[i+2]])/3.
+				swatches[group].append(pixels.get_pixelv(Vector2i(pos.posmod(1.)*Vector2(pixels.get_size())))*mat.albedo_color)
+	var skin=swatch(swatches[0],Color("d89b77"))
+	var coat=swatch(swatches[1],skin)
+	var glove=skin.v<.39 and skin.s<.30
+	var same=absf(coat.r-skin.r)+absf(coat.g-skin.g)+absf(coat.b-skin.b)<.28
+	finish.set_shader_parameter("skin",skin.lerp(Color("cea08c"),.20) if not glove else skin.lightened(.095))
+	finish.set_shader_parameter("glove",1.0 if glove else 0.0)
+	finish.set_shader_parameter("jacket",Color("46564f") if same else coat.lerp(Color("49504a"),.32))
+
+func swatch(samples: Array,base: Color) -> Color:
+	if samples.is_empty(): return base
+	samples.sort_custom(func(a,b): return a.get_luminance()<b.get_luminance())
+	return samples[samples.size()*3/5]

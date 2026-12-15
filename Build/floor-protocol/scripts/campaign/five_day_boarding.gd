@@ -248,4 +248,4 @@ func draw_hand(p,arms):
 	var handle=arms.view_camera.project_position(uv*Vector2(arms.viewport.size),.55)
 	# Keep a closed grip until the bottom edge seats, then let go.
 	var reach=.08*clampf((t-.08)/.17,0.,1.)+.12*clampf((t-.25)/.57,0.,1.)+.17*clampf((t-.82)/.18,0.,1.)
-	arms.place_sleeve(p.equipment,Transform3D.IDENTITY,reach,handle,true)
+	arms.reach_hand(p.equipment,reach,handle,true)

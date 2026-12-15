@@ -311,3 +311,9 @@ The giant head is extracted and sculpted from the previously imported `Character
 81 套外观沿用工程内 Characters_psx_01 的原骨架、蒙皮和基础服装贴图。两张虚构成年人物面部图集（plates_0、plates_1）和一张服装图集（plates_2）由 OpenAI ImageGen 生成，保存为带 mipmap 的 Godot 纹理资源。22 套外观使用单独标定的五官，六名住户另有服装细节。眼镜为工程自制的蒙皮网格。
 
 在工程目录用项目指定的 Godot 依次执行 `--headless --script res://dev/bake_cast_detail.gd`（重建网格，可在 `--` 后指定如 `07 23_Female_Doctor`）、`--script res://dev/generate_staff_grid.gd`（重新渲染选人和手机共用图集，完成后让编辑器重新导入）。用 `--script res://dev/qa_cast_detail.gd` 验证剧情选角、行走、换装及表情，设置 `FLOOR_PROTOCOL_QA_DIR` 可保存近景。
+
+### 第一人称持物 · assets/fieldwork/field_hand.glb
+
+手掌、五指和腕部取自 Dan Ulrich 的 **Hand - Realistic**（[Blender Studio Human Base Meshes v1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip)，模型元数据与包内 README 均标记为 CC0）。工程重做了关节蒙皮、指节与甲床细节、顶点着色、袖管、针织袖口及压扣。34 根骨骼和 16 段握姿动画保存在同一份 GLB 内；游戏只加载这份文件，不依赖外部素材包。
+
+[近景手臂](scripts/field_hand.gd) 按道具和动作采样姿态，分别从手和前臂的原服装贴图取色。动画的 `Socket` 在道具坐标系中定位腕部，`Forearm` 与 `Wrist` 的旋转相抵；调整动作时保留这三个骨骼名及起止帧。`Torch` 前 200 ms 完成包握，200–300 ms 只移动食指，对应手电滑钮从 −14 mm 到 −20 mm 的行程。`UV` 与 `UV2.x` 保存静止网格坐标，`UV2.y` 区分甲面、衣料、皮革、铜扣和针织物，供 [材质](shaders/field_hand.gdshader) 使用。第三人称及场景中的角色继续使用角色自身骨架。

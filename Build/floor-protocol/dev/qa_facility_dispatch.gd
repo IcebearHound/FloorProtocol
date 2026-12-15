@@ -111,19 +111,51 @@ func grips():
 		game.request_action("inventory_equip",item)
 		await floor_test.wait(.81)
 		var shown=p.held_light if item=="flashlight" else p.held_detector if item=="detector" else p.arm_motion.item_models.get(item)
-		if not check(is_instance_valid(shown) and shown.visible and p.held_arms.visible and p.arm_motion.grip_error<.003 and p.equipment.current_item==item,"original hand and matching supply: "+item): return
-		# Measure the actual first-person proxy, not the hidden full-body rig.
-		var chain=p.equipment.chains.right
-		var solver=p.arm_motion.sleeve_solver
-		var wrist=solver.world_pose(chain.hand)
-		var forearm=wrist.origin-solver.world_pose(chain.forearm).origin
-		var knuckles=wrist.basis.orthonormalized()*p.equipment.palms.right.frame.y
-		check(forearm.angle_to(knuckles)<deg_to_rad(30.),"first-person wrist follows the forearm: "+item)
+		var hand=p.arm_motion.hand
+		if not check(is_instance_valid(shown) and shown.visible and hand.visible() and p.arm_motion.grip_error<.003 and p.equipment.current_item==item,"skinned hand and matching supply: "+item): return
+		var wrist=hand.bone_pose(hand.wrist)
+		var forearm=wrist.origin-hand.bone_pose(hand.forearm).origin
+		check(forearm.angle_to(wrist.basis.y)<deg_to_rad(30.),"first-person wrist follows the forearm: "+item)
+		check(touches(hand,shown,item),"grip meets the displayed housing: "+item)
 		if item=="detector": check(shown.basis.y.dot((-shown.position).normalized())>.6,"reader faces the player")
 		await floor_test.shot("palm-"+item)
 	game.request_action("inventory_equip","none")
 	await floor_test.wait(.65)
 	check(not p.held_arms.visible and not p.held_detector.visible,"stowing supplies clears the hand")
+
+# Check the rendered skin, independently of the wrist target. Build the
+# prop BVH only in this drill, not on the game thread during an ordinary draw.
+func touches(hand,shown: Node3D,item: String) -> bool:
+	# Work in millimetres so a short normal probe against a small ring
+	# or a knurled surface isn't rounded out by triangle intersections.
+	var mm=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*1000.),Vector3.ZERO)*shown.global_transform.affine_inverse()
+	var faces=PackedVector3Array()
+	for part in shown.find_children("*","MeshInstance3D",true,false):
+		if part.mesh and part.is_visible_in_tree(): faces.append_array(mm*part.global_transform*part.mesh.get_faces())
+	var prop=TriangleMesh.new()
+	if faces.is_empty() or not prop.create_from_faces(faces): return false
+	var held=hand.mesh as MeshInstance3D
+	var baked=held.bake_mesh_from_current_skeleton_pose()
+	if not baked: return false
+	var skin=baked.surface_get_arrays(0)
+	var points=mm*held.global_transform*skin[Mesh.ARRAY_VERTEX]
+	var normals=skin[Mesh.ARRAY_NORMAL]
+	var bones=held.mesh.surface_get_arrays(0)[Mesh.ARRAY_BONES]
+	var stride=int(bones.size()/points.size())
+	var hits={}
+	for i in points.size():
+		var bind=held.skin.get_bind_name(bones[i*stride])
+		var tag=String(bind).trim_suffix("Roll").trim_suffix("Base").trim_suffix("Mid").trim_suffix("Tip")
+		if hits.has(tag) or tag in ["Forearm","UpperSleeve"]: continue
+		var step=mm.basis*held.global_basis*normals[i]*.0025
+		if not prop.intersect_segment(points[i]-step,points[i]+step).is_empty():
+			hits[tag]=true
+	print("SKIN_CONTACT ",item," ",hits.keys())
+	if item=="aid": return hits.has("Wrist") or hits.size()>=2
+	var count=0
+	for digit in ["Index","Middle","Ring","Little"]:
+		if hits.has(digit): count+=1
+	return hits.has("Thumb") and count>=3
 
 # --inspect spends additional live time at B-07. All input still passes
 # through the game, including clicks on the projected wells.

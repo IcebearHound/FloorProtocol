@@ -30,8 +30,13 @@ func drill():
 	await floor_test.wait(.54)
 	if not check(p.inventory.equipped=="flashlight" and p.effective_flashlight() and p.lamp.visible,"F stows the phone and lights the corridor"): return
 	await floor_test.shot("beam")
-	check(p.held_arms.visible and p.arm_motion.sleeve_parts.any(func(s): return s.part.is_visible_in_tree()) and p.arm_motion.grip_error<.003,"local sleeve holds the real lamp with avatar hidden")
+	check(p.held_arms.visible and p.arm_motion.hand.visible() and p.arm_motion.grip_error<.003,"local sleeve holds the real lamp with avatar hidden")
 	check(p.held_light.get_node("Power").visible and p.equipment.items.flashlight.get_node("Power").visible,"tail indicators light on both props")
+	var hand=p.arm_motion.hand
+	var tip=hand.rig.find_bone("IndexTip")
+	var lit_index=p.held_light.to_local(hand.bone_pose(tip).origin)
+	var slider=p.held_light.get_node("Slider")
+	var lit_z=slider.position.z
 	for role in ["watcher","brute","listener","stalker"]:
 		slot.kind=role
 		slot.key=keys[role]
@@ -52,6 +57,8 @@ func drill():
 			check(not p.effective_flashlight() and slot.target==0 and lens.aperture<.08,"switch off before contact to break tracking")
 			await floor_test.shot("lost")
 			check(not p.held_light.get_node("Power").visible and not p.equipment.items.flashlight.get_node("Power").visible,"tail indicators follow switch off")
+			var released=p.held_light.to_local(hand.bone_pose(tip).origin)
+			check(is_equal_approx(slider.position.z-lit_z,.006) and released.z-lit_index.z>.003,"index follows the moving slide switch")
 			game.monsters.automatic=false
 			await tap(KEY_F)
 			slot.mode="idle"; slot.target=0; slot.yaw=0.

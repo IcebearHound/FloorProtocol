@@ -965,7 +965,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await step(108)
 		if not check(c.five_day.night.mist.is_visible_in_tree() and c.prompt.text.is_empty() and not c.objective_hud.visible,"no work prompts over the breathing pane"): return false
 		await capture_endpoint("night-window-face")
-		if not check(p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.004,"same original sleeve holds the torch without moving its lens"): return false
+		if not check(p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.004,"close-up hand holds the torch without moving its lens"): return false
 		await step(154)
 		return check(c.public.five_day.event=="D4-01" and c.public.five_day.world.night.trace,"mist clears into the same persistent morning trace")
 	if event=="D2-01" and task_id in ["entry_camera","side_camera","glass"]:
@@ -1127,7 +1127,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						var site=task_id.trim_prefix("board_")
 						var fitting_view=c.five_day.preparation.boarding
 						print("SLAT_CONTACT ",site," f=",fraction," item=",p.held_item.current," sleeve=",p.held_arms.visible," error=",p.arm_motion.grip_error," work=",fitting_view.local_work(p))
-						if DisplayServer.get_name()!="headless" and not check(p.held_item.current=="none" and p.held_arms.is_visible_in_tree() and not p.arm_motion.sleeve_parts.is_empty() and p.arm_motion.grip_error<.004,"free hand stays on the fitting: "+site): return false
+						if DisplayServer.get_name()!="headless" and not check(p.held_item.current=="none" and p.held_arms.is_visible_in_tree() and p.arm_motion.hand.visible() and p.arm_motion.grip_error<.004,"free hand stays on the fitting: "+site): return false
 						if site in ["east","entry_side","bath","release","latch"]:
 							await capture_endpoint("grip-"+site)
 						if site=="east":
@@ -1181,7 +1181,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 						if not check(stopped==c.public.five_day.world.reinforcement.doors.shutter.work and not c.public.five_day.done.has(task_id),"releasing the clamp mid-turn stops all work without consuming stock"): return false
 						key(KEY_E,true,true); await step(4)
 					await capture_endpoint("door-fitting-"+task_id.get_slice("_",0))
-					if not check(p.held_arms.is_visible_in_tree() and not p.arm_motion.sleeve_parts.is_empty() and p.arm_motion.grip_error<.004,"source-skin wrist stays on fitting through presentation: "+task_id): return false
+					if not check(p.held_arms.is_visible_in_tree() and p.arm_motion.hand.visible() and p.arm_motion.grip_error<.004,"skinned wrist stays on fitting through presentation: "+task_id): return false
 				if event=="D3-02" and task_id in ["surface","supplies","record"] and not clinic_captured and float(c.public.five_day.holds.get(task_id,{}).get("progress",0))>=.8:
 					clinic_captured=true
 					print("CLINIC_DEMONSTRATION_FRAME task=",task_id," phase=",c.five_day.clinic.demo.phase," progress=",c.five_day.clinic.demo.progress," card_visible=",c.five_day.clinic.card.is_visible_in_tree()," nurse=",c.five_day.clinic.nurse.global_transform)

@@ -228,6 +228,8 @@ func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) 
 	return origin+basis*(contact+Vector3(0,.001,0))
 
 func capture_final_pose():
+	# A replaced costume can still flush its last skeleton update before queue_free.
+	if not is_inside_tree(): return
 	push.present(self)
 	sync_items(true)
 	if player.local and (current_item in Props.SLEEVED or Document.supports(current_item)) and is_instance_valid(player.held_arms):
