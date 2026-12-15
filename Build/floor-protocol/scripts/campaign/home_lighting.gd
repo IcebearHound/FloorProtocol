@@ -4,6 +4,7 @@ const LAYER=1<<19
 const PREFIX="home_light_"
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 const Tasks=preload("res://scripts/campaign/household_tasks.gd")
+const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const StableMesh=preload("res://scripts/campaign/foliage_stability.gd")
 const PatioReceivers=preload("res://scripts/campaign/home_patio_receivers.gd")
 const Finish=preload("res://scripts/campaign/residential_finish.gd")
@@ -34,6 +35,14 @@ const PANEL_ROOMS={
 	"Light_switch_006":"bath","Light_switch_007":"garage","Light_switch_008":"garage",
 	"Light_switch_009":"bedroom0","Light_switch_010":"bedroom0","Light_switch_011":"bedroom1",
 	"Light_switch_012":"upper_bath","Light_switch_013":"bedroom2","Light_switch_014":"upper_bath"
+}
+# Each of the two ground-floor bays has three frames behind a single screen.
+# Keys are the physical work sites in FiveDayBoarding, not room circuits.
+const WINDOW_SCREENS={
+	"Window_frame":"north","Window_frame_002":"north","Window_frame_003":"north",
+	"Window_frame_001":"east","Window_frame_005":"east","Window_frame_007":"east",
+	"Window_frame_004":"entry_side","Window_frame_006":"south","Window_frame_008":"west_front",
+	"Window_frame_009":"bath","Window_frame_010":"west","Window_frame_011":"north_room"
 }
 var c
 var map_id=0
@@ -121,7 +130,7 @@ func finish_setup():
 		if name.begins_with("Desk_lamp") or name=="Lamp_01": desk(holder,home,mesh,name)
 		if name.begins_with("Window_frame"):
 			var box: AABB=home.global_transform.affine_inverse()*mesh.global_transform*mesh.get_aabb()
-			window_light(holder,box)
+			window_light(holder,box,WINDOW_SCREENS[name])
 	memory=preload("res://scripts/campaign/home_memory.gd").new()
 	memory.name="HomeMemory"; holder.add_child(memory)
 	memory.install(LAYER,visual)
@@ -243,11 +252,11 @@ func illumination(downward: bool,distance: float) -> Light3D:
 	var light: Light3D
 	if downward and RenderingServer.get_current_rendering_method()=="gl_compatibility":
 		var spot=SpotLight3D.new(); spot.spot_range=distance
-		spot.spot_attenuation=1.5; spot.spot_angle=70; spot.spot_angle_attenuation=.1
+		spot.spot_attenuation=1.34; spot.spot_angle=70; spot.spot_angle_attenuation=.28
 		spot.rotation.x=-PI/2; light=spot
 	else:
-		var omni=OmniLight3D.new(); omni.omni_range=distance; omni.omni_attenuation=1.5; light=omni
-	light.name="Illumination"; light.light_color=Color("ffe4bc"); light.light_energy=0
+		var omni=OmniLight3D.new(); omni.omni_range=distance; omni.omni_attenuation=1.34; light=omni
+	light.name="Illumination"; light.light_color=Color("ffe8c9"); light.light_energy=0
 	light.light_specular=.2; light.light_cull_mask=LAYER|5; light.light_bake_mode=Light3D.BAKE_DISABLED
 	light.shadow_bias=.025; light.shadow_normal_bias=.6
 	light.light_size=.12; light.distance_fade_enabled=false
@@ -380,6 +389,7 @@ func desk(holder: Node3D,home: Node3D,mesh: MeshInstance3D,name: String):
 	var box: AABB=home.global_transform.affine_inverse()*mesh.global_transform*mesh.get_aabb()
 	var center=box.get_center(); var at=Vector3(center.x,box.position.y+box.size.y*.72,center.z)
 	var key=PREFIX+name.to_lower(); var row=fixture(holder,key,"台灯",at,.045,.2)
+	row.light.light_color=Color("ffca8d")
 	if row.light is OmniLight3D: row.light.omni_range=2.7
 	else: row.light.spot_range=2.7
 	# Desk lamps share the room's original wall panel; the lamp itself is not a switch.
@@ -391,14 +401,16 @@ func desk(holder: Node3D,home: Node3D,mesh: MeshInstance3D,name: String):
 		var tint=Color("56736b") if center.x<0 else Color("b57247")
 		preload("res://scripts/campaign/home_tabletop.gd").lamp(row,LAYER,box.size,tint)
 
-func window_light(holder: Node3D,box: AABB):
+func window_light(holder: Node3D,box: AABB,screen: String):
 	var home=holder.get_parent(); var center=box.get_center(); var inward=Vector3.ZERO
 	if box.size.x<box.size.z: inward=Vector3.LEFT if center.x>0 else Vector3.RIGHT
 	else: inward=Vector3.FORWARD if center.z>0 else Vector3.BACK
 	var light=SpotLight3D.new(); light.name="WindowDaylight"; holder.add_child(light)
 	light.position=center+inward*.22
 	light.look_at(home.to_global(center+inward*3+Vector3.DOWN*.75),Vector3.UP)
-	light.spot_range=4.3; light.spot_angle=80; light.spot_angle_attenuation=.47; light.spot_attenuation=1.5
+	light.set_meta("screen",screen)
+	light.spot_range=4.3; light.spot_angle=80; light.spot_angle_attenuation=.86; light.spot_attenuation=1.38
+	light.light_specular=.1
 	light.light_color=Color("cbd8e7"); light.light_cull_mask=LAYER|5
 	light.light_bake_mode=Light3D.BAKE_DISABLED; light.light_energy=0
 	windows.append(light)
@@ -447,14 +459,14 @@ func include_home(reference: WeakRef,epoch: int=-1):
 func tick():
 	if warming or not is_instance_valid(c) or not Layout.active(c) or c.map.get_instance_id()!=map_id: return
 	var night=Tasks.evening(c.public)
-	var signature=[night,c.environment.get_instance_id() if c.environment else 0]
+	var minute=Clock.minutes(c.public)
+	var signature=[minute,night,c.environment.get_instance_id() if c.environment else 0]
 	if signature!=environment_signature:
 		environment_signature=signature
-		if c.environment:
-			c.environment.ambient_light_energy=.006 if night else .055
-			c.environment.ambient_light_sky_contribution=0.0
+		# Same-day time changes don't need another city-wide quality pass.
+		if c.environment: c.neighborhood_environment.sync_clock(c,minute,night)
 	# Release all daylight slots after sunset, including on Compatibility.
-	if is_instance_valid(memory): memory.sync(c.public,night,powered(c.public),windows,c.game.local_player)
+	if is_instance_valid(memory): memory.sync(c.public,minute,night,powered(c.public),windows,c.game.local_player)
 	var active=[]
 	var supply=powered(c.public)
 	for key in fixtures:

@@ -36,9 +36,10 @@ func setup(world):
 	shop_sequence.setup(self)
 	# Simulate daylight bouncing off the pale front siding, not a camera flash.
 	porch_fill=OmniLight3D.new(); props.add_child(porch_fill)
-	porch_fill.position=c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(-.44,1.91,-.53)
-	porch_fill.light_color=Color("ffe8ce"); porch_fill.light_energy=.48
-	porch_fill.omni_range=2.6; porch_fill.omni_attenuation=1.28; porch_fill.hide()
+	porch_fill.position=c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(-.44,2.12,.44)
+	porch_fill.light_color=Color("ffe8ce"); porch_fill.light_energy=.32
+	porch_fill.light_specular=.035; porch_fill.light_cull_mask&=~c.home_lighting.LAYER
+	porch_fill.omni_range=3.35; porch_fill.omni_attenuation=1.1; porch_fill.hide()
 	var at=doorstep()
 	w.anchor("five_delivered_parcel","门边的纸箱",at-Vector3.UP*.16,at+Vector3(0,-.3,1.0))
 	c.targets.five_delivered_parcel.get_child(0).shape.size=Vector3(.663,.45,.44)

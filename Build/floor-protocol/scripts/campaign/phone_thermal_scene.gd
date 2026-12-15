@@ -183,6 +183,8 @@ func cells_for(box: AABB) -> Array:
 
 func register(node: Node3D):
 	if not (node is MeshInstance3D or node is MultiMeshInstance3D or node is OccluderInstance3D): return
+	# Light scattering has no physical surface or temperature.
+	if node.get_meta("optical_only",false): return
 	var id=node.get_instance_id()
 	if entries.has(id): return
 	if node is MeshInstance3D and not node.mesh: return

@@ -3,6 +3,7 @@ extends RefCounted
 const NAMES = ["低", "中", "高"]
 const DESCRIPTIONS = ["优先流畅 · 精简远景城市，保留手电阴影", "均衡表现 · 原生清晰度与柔和接触阴影", "细腻光影 · 更平滑的边缘与间接光层次"]
 const DIELECTRICS = ["Dark_Wood", "Medium_Wood", "Fabric_3", "Fabric_5", "Fabric_6"]
+const STREET_AIR_PRIORITY = -80
 
 static func viewport(view: Viewport, level: int):
 	view.scaling_3d_scale = .8 if level == 0 else 1.0
@@ -50,6 +51,16 @@ static func material(mat: Material, level: int, seen: Dictionary):
 	if not mat or seen.has(mat): return
 	seen[mat] = true
 	if mat is StandardMaterial3D:
+		# These imported leaf cards are opaque cutouts. Alpha prepass used to
+		# draw their dark fringes over the atmospheric perspective a second time.
+		if mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS:
+			if (mat.resource_name.begins_with("Tree") or mat.resource_name in ["Branches", "fence"]) and mat.albedo_texture and mat.albedo_texture.resource_path.begins_with("res://huaiyin_v6/assets/"):
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+				mat.alpha_scissor_threshold = .38
+			elif mat.resource_name in ["MI_Glass", "MI_StreetDecals"] and mat.next_pass:
+				# These belong to the distant city, behind street air, unlike
+				# the transparent doors and windows in the playable district.
+				mat.render_priority = STREET_AIR_PRIORITY - 1
 		# Correct known wood/fabric imports, preserving actual metal and pixel art.
 		if mat.resource_name in DIELECTRICS:
 			mat.metallic = 0.0

@@ -1,0 +1,121 @@
+extends "./qa_home_light_motion.gd"
+## Launch with --script res://dev/qa_district_light.gd -- --development --five-day-dev
+## Inherit the real switch, power, motion, prewarming and flashlight tests.
+const Clock=preload("res://scripts/campaign/phone_clock.gd")
+const STREET_EYE=Vector3(-131.3,1.72,-53.02)
+const STREET_AIM=Vector3(-105.3,3.72,-53.02)
+
+func visit(event: String):
+	c.State.FiveDay.enter(c.model,event)
+	c.public=c.model.public_view()
+	c.update_stage()
+	c.five_day.visitors.visuals()
+
+func rendering_checks(lighting):
+	await super.rendering_checks(lighting)
+	var saved=c.model.data.duplicate(true)
+	var old_camera=p.camera.global_transform
+	var shadows=game.neighborhood_shadows
+	c.model.data.flags.home_lights={}
+	await check_street(lighting)
+	check_optics(lighting)
+	check_alley()
+	game.set_neighborhood_shadows(2)
+	visit("D4-02")
+	await check_windows(lighting)
+	if DisplayServer.get_name()!="headless": await check_tunnel()
+	game.set_neighborhood_shadows(shadows)
+	c.model.data=saved; c.public=c.model.public_view(); c.update_stage()
+	c.five_day.alley.visuals()
+	p.camera.global_transform=old_camera
+
+func check_street(lighting):
+	var home=c.map.get_node("Buildings/HouseA")
+	var sun=c.map.get_node("Sun")
+	var sky=c.environment.sky
+	var lamps=c.neighborhood_environment.lamps
+	var municipal=lamps.road+lamps.garden
+	var effects=c.map.get_node("Atmosphere").get_child_count()
+	check(lamps.road.size()==76 and lamps.garden.size()==24 and lamps.halos.multimesh.instance_count==municipal.size(),"one optical glow per authored road and garden lamp")
+	check(municipal.all(func(light):return not light.shadow_enabled and not (light.light_cull_mask & lighting.LAYER)),"street lamps neither cast extra shadows nor illuminate closed rooms")
+	var directions={}
+	var levels={}
+	for event in ["E-01","D1-01","D1-02","D1-04","D1-05","D3-06"]:
+		visit(event)
+		var at=Clock.text(c.public)
+		var direction=sun.global_basis.z
+		directions[event]=direction
+		levels[event]=sun.light_energy
+		check(direction.y>0 and direction.is_equal_approx(sky.sky_material.get_shader_parameter("key_direction")),at+" sky disc follows the light above the horizon")
+		if event=="D1-01":
+			check(lamps.towers.size()==18 and lamps.towers.all(func(f):return f.material_overlay==null),"no window emission on daytime housing")
+			check(municipal.all(func(lamp):return not lamp.visible and is_zero_approx(lamp.light_energy)) and not lamps.halos.visible and lamps.lenses.values().all(func(m):return is_zero_approx(m.emission_energy_multiplier)),"morning turns off the source, lens and halo, not just the bulb")
+		if event=="D1-04":
+			check(sun.light_color.b<.65 and lamps.previous>0. and lamps.previous<1.,"same-day afternoon has warmer side light and dimming controls")
+		if event=="D3-06":
+			check(municipal.all(func(lamp):return lamp.visible and lamp.light_energy>0) and lamps.halos.visible and lamps.lenses.values().all(func(m):return m.emission_energy_multiplier>0),"night restores both kinds of lamp and their lenses")
+			check(lamps.towers.all(func(f):return f.material_overlay==lamps.flats) and lamps.residences.size()==5,"only the decorative blocks gain lit windows")
+			var camera_env=c.device_optical_environment()
+			check(camera_env!=c.environment and camera_env.sky==sky and camera_env.ambient_light_energy>c.environment.ambient_light_energy,"remote low-light optics share the sky but not the gain")
+		await shot("street-"+event,home.to_local(c.ORIGIN+STREET_EYE),home.to_local(c.ORIGIN+STREET_AIM))
+	check(directions["D1-01"].x*directions["D1-04"].x<0 and levels["D1-02"]>levels["D1-01"] and levels["D1-01"]>levels["E-01"],"daylight crosses the street, peaking near midday")
+	if not shots.is_empty():
+		check(shots["street-D3-06"]<shots["street-D1-01"]*.7,"night reads darker at the identical street viewpoint")
+	check(c.map.get_node("Atmosphere").get_child_count()==effects and c.neighborhood_environment.lamps==lamps and c.environment.sky==sky,"time changes reuse the same sky and lamp batch")
+
+func check_optics(lighting):
+	var thermal=c.handbook.phone.camera_app.thermal_scene
+	var lamps=c.neighborhood_environment.lamps
+	var optics=[c.map.get_node("Atmosphere/StreetAir"),lamps.halos]+lighting.memory.dust.values()
+	for item in lighting.memory.pools: optics.append(item.mesh)
+	for mesh in optics: thermal.register(mesh)
+	check(not thermal.entries.is_empty() and optics.all(func(mesh):return mesh.get_meta("optical_only",false) and not thermal.entries.has(mesh.get_instance_id())),"atmospheric effects never become thermal occluders")
+
+func check_alley():
+	var lamps=c.neighborhood_environment.lamps
+	visit("D2-04")
+	var alley=c.five_day.alley
+	alley.initialize("D2-04")
+	c.public=c.model.public_view()
+	for count in [0,1,3]:
+		c.public.five_day.world.alley.lamps=count
+		alley.visuals()
+		check(alley.lenses.size()==3 and alley.lamps.filter(func(light):return light.visible).size()==count and alley.lenses.filter(func(m):return m.emission_energy_multiplier>0.).size()==count and lamps.lenses.Lights_01.emission_energy_multiplier>0.,"alley reveal remains independent at "+str(count)+" lamps")
+func check_windows(lighting):
+	var sun=c.map.get_node("Sun")
+	var east=lighting.windows.filter(func(light):return light.get_meta("screen")=="east")
+	var north=lighting.windows.filter(func(light):return light.get_meta("screen")=="north")
+	var room=lighting.memory
+	var direct=east[0].light_energy
+	check(not sun.shadow_enabled and not (sun.light_cull_mask & lighting.LAYER) and direct>0,"shadowless preset still lights the house only through its apertures")
+	var eye=Vector3(1.675,2.12,4.25)
+	var aim=Vector3(3.35,1.73,.1)
+	await shot("bay-open",eye,aim)
+	c.public.five_day.world["preparation"]={"boarding":{"east":true}}
+	c.five_day.preparation.boarding.visuals()
+	lighting.tick()
+	check(east.size()==3 and east.all(func(light):return light.light_energy<direct*.15) and north.all(func(light):return is_equal_approx(light.light_energy,direct)),"one fitted screen shades only its three frames")
+	check(not room.dust.east.visible and room.dust.west.visible and room.pools.all(func(item):return item.mesh.visible==(item.screen!="east")),"blocked sunlight removes local floor light and dust")
+	await shot("bay-boarded",eye,aim)
+	if not shots.is_empty(): check(shots["bay-boarded"]<shots["bay-open"],"the screened room actually darkens")
+	c.public.five_day.world.preparation.boarding.clear()
+	c.five_day.preparation.boarding.visuals()
+	lighting.tick()
+	check(room.dust.east.visible and is_equal_approx(east[0].light_energy,direct),"restoring an earlier snapshot restores light without advancing time")
+	var spill=room.patio.light_energy
+	c.public.five_day.world["night"]={"glass_fixed":true}
+	lighting.tick()
+	check(room.patio.light_energy>0 and room.patio.light_energy<spill,"patching one sliding leaf retains indirect light from the other")
+
+func check_tunnel():
+	var home=c.map.get_node("Buildings/HouseA")
+	var track=c.map.get_node("Underground/DistantTrackTunnels")
+	var cap=track.get_node("West/BlackTermination")
+	var end=cap.to_global(cap.get_aabb().get_center())
+	var eye=end+end.direction_to(track.get_node("East/BlackTermination").global_position)*42.
+	var air=c.map.get_node("Atmosphere/StreetAir")
+	await shot("track",home.to_local(eye),home.to_local(end))
+	air.hide()
+	await shot("track-reference",home.to_local(eye),home.to_local(end))
+	air.show()
+	check(end.y< -2. and absf(shots.track-shots["track-reference"])<.003,"street haze leaves the underground tunnel as dark as the unfiltered view")

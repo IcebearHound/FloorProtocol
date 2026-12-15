@@ -20,5 +20,5 @@ void fragment() {
 	SPECULAR=.13;
 	// Fabric transmits weak sky light after dark, even in a power cut.
 	EMISSION = ALBEDO * (.08+.42*crease) * daylight;
-	if (night) { EMISSION = vec3(.012,.028,.044)*(.10+.9*crease)*weave; }
+	if (night) { EMISSION = vec3(.012,.028,.044)*(.10+.9*crease)*weave*daylight; }
 }

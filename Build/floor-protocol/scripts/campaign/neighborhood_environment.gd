@@ -1,9 +1,18 @@
 extends RefCounted
-## Godot Skies shared by optical cameras. Vegetation must be authored in beds.
+## The public story clock owns daylight. Optical cameras share the same sky;
+## the phone's thermal scene has no atmospheric overlay.
+const Clock=preload("res://scripts/campaign/phone_clock.gd")
+const SKY=preload("res://shaders/district_sky.gdshader")
+const AIR=preload("res://shaders/district_air.gdshader")
+const Lamps=preload("res://scripts/campaign/dusk_lamps.gd")
 var map_id=0
 var material: ShaderMaterial
-var day_sky: Material
-var night_sky: ProceduralSkyMaterial
+var day_sky: ShaderMaterial
+var night_sky: ShaderMaterial
+var air: ShaderMaterial
+var lamps
+var last_minute=-1
+var last_night=false
 
 func update(c):
 	if c.map_kind!="home" or not is_instance_valid(c.map):
@@ -43,30 +52,107 @@ func update_v6(c):
 	c.game.apply_neighborhood_graphics()
 	if map_id!=c.map.get_instance_id():
 		map_id=c.map.get_instance_id()
-		c.environment=c.map.get_node("Atmosphere/WorldEnvironment").environment.duplicate(true)
+		var world=c.map.get_node("Atmosphere/WorldEnvironment")
+		c.environment=world.environment.duplicate(false)
 		load("res://scripts/campaign/neighborhood_preparation.gd").apply_render(c.map)
-		day_sky=c.environment.sky.sky_material
-		night_sky=ProceduralSkyMaterial.new()
-		night_sky.sky_top_color=Color("070e20")
-		# Match the distant-city night haze without a photographed treeline.
-		night_sky.sky_horizon_color=Color("1c2433")
-		night_sky.ground_horizon_color=night_sky.sky_horizon_color
-		night_sky.ground_bottom_color=Color("070b14")
-		night_sky.sky_curve=.3; night_sky.ground_curve=.3
-		night_sky.sun_angle_max=1.0
-	var night=c.Household.evening(c.public)
-	var sun=c.map.get_node("Sun")
-	sun.light_energy=.05 if night else float(c.map.get_meta("day_sun_energy",.46))
-	sun.rotation_degrees.x=32 if night else float(c.map.get_meta("day_sun_elevation",-32))
-	c.environment.ambient_light_energy=.006 if night else .055
-	c.environment.ambient_light_sky_contribution=0.0
-	c.environment.sky.sky_material=night_sky if night else day_sky
-	c.environment.fog_enabled=false
-	c.map.get_node("Atmosphere/WorldEnvironment").environment=c.environment
+		# Keep the prepared map's seamless noise; don't start new generators
+		# or edit the Sky shared with another instance or the editor.
+		var source=c.environment.sky.sky_material
+		day_sky=ShaderMaterial.new(); day_sky.shader=SKY
+		for key in ["cloud_tex_01","cloud_tex_02","wind_speed"]:
+			day_sky.set_shader_parameter(key,source.get_shader_parameter(key))
+		night_sky=day_sky.duplicate()
+		night_sky.set_shader_parameter("night",true)
+		c.environment.sky=c.environment.sky.duplicate(false)
+		c.environment.ambient_light_sky_contribution=0.0
+		c.environment.fog_enabled=false
+		world.environment=c.environment
+		air=install_air(c.map)
+		lamps=Lamps.new()
+		lamps.install(c.map,c.home_lighting.LAYER)
+	# update_environment and district_view can reset energy on stage changes.
+	last_minute=-1
+	sync_clock(c,Clock.minutes(c.public),c.Household.evening(c.public))
 	c.game.local_player.camera.environment=c.environment
+
+func install_air(map: Node3D) -> ShaderMaterial:
+	var veil=MeshInstance3D.new()
+	veil.name="StreetAir"
+	var sheet=QuadMesh.new(); sheet.size=Vector2(2,2)
+	var mist=ShaderMaterial.new(); mist.shader=AIR
+	# After opaque depth, before glass, rain and the light halos.
+	mist.render_priority=preload("res://scripts/render_quality.gd").STREET_AIR_PRIORITY
+	veil.mesh=sheet; veil.material_override=mist
+	veil.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	veil.ignore_occlusion_culling=true
+	veil.extra_cull_margin=1000.
+	veil.set_meta("optical_only",true)
+	map.get_node("Atmosphere").add_child(veil)
+	return mist
+
+func sync_clock(c,minute: int,night: bool):
+	if map_id!=c.map.get_instance_id() or (last_minute==minute and last_night==night): return
+	last_minute=minute; last_night=night
+	var hour=minute/60.
+	var sun=c.map.get_node("Sun") as DirectionalLight3D
+	var material_now=night_sky if night else day_sky
+	var zenith: Color
+	var horizon: Color
+	var clouds: Color
+	var afterglow: float
+	var density: float
+	var street: float
+	if night:
+		# Moonrise, not the daytime Sun shining upwards through the road.
+		var passage=fposmod(hour-18.,24.)/12.
+		var dusk=1.-smoothstep(18.,20.5,hour) if hour>=18. else 0.
+		sun.rotation_degrees=Vector3(-18.-33.*sin(passage*PI),lerpf(-61.,68.,passage),0)
+		sun.light_energy=.075+.019*dusk
+		sun.light_color=Color("aacffe")
+		zenith=Color("0d1b31").lerp(Color("202f56"),dusk)
+		horizon=Color("365165").lerp(Color("99828a"),dusk)
+		clouds=Color("324456").lerp(Color("af8b8e"),dusk)
+		afterglow=.49*dusk
+		density=.0081
+		street=1.
+		c.environment.ambient_light_color=Color("b7d5ed")
+		c.environment.ambient_light_energy=.006
+	else:
+		var noon=maxf(0.,sin(PI*clampf((hour-6.)/12.,0.,1.)))
+		var dawn=1.-smoothstep(6.,9.,hour)
+		var late=smoothstep(14.,18.,hour)
+		var low=maxf(dawn,late)
+		sun.rotation_degrees=Vector3(-8.-47.*noon,lerpf(-59.,67.,(hour-6.)/12.),0)
+		sun.light_energy=float(c.map.get_meta("day_sun_energy",.46))*(.53+.64*sqrt(noon))
+		sun.light_color=Color("fff4e0").lerp(Color("ffaf71") if late>dawn else Color("ffcd91"),low)
+		zenith=Color("376a94").lerp(Color("414e75") if late>dawn else Color("44658a"),low)
+		horizon=Color("b0cdcf").lerp(Color("ed9b74") if late>dawn else Color("f6c59a"),low)
+		clouds=Color("edf1eb").lerp(Color("f9b58c") if late>dawn else Color("ffe4bf"),low)
+		afterglow=.62*low
+		density=.0029+.0034*low
+		street=maxf(1.-smoothstep(6.,7.25,hour),smoothstep(16.75,17.75,hour))
+		c.environment.ambient_light_color=Color("c3d6eb").lerp(Color("adc0e2"),low)
+		c.environment.ambient_light_energy=.055
+	var direction=sun.global_basis.z.normalized()
+	material_now.set_shader_parameter("disc_color",sun.light_color)
+	material_now.set_shader_parameter("key_direction",direction)
+	material_now.set_shader_parameter("zenith",zenith)
+	material_now.set_shader_parameter("cloud_light",clouds)
+	air.set_shader_parameter("density",density)
+	var glow_direction=Vector3(.88,0,.475) if night else direction
+	for surface in [material_now,air]:
+		surface.set_shader_parameter("glow_direction",glow_direction)
+		surface.set_shader_parameter("horizon",horizon)
+		surface.set_shader_parameter("afterglow",afterglow)
+	c.environment.sky.sky_material=material_now
+	lamps.set_level(street)
+	lamps.windows(hour,night)
 	var city=c.map.get_node("Backdrop/DistantCity").material_override
 	city.set_shader_parameter("daylight",0.0 if night else 1.0)
-	for haze in c.map.get_node("Backdrop").get_meta("distance_materials",[]): haze.set_shader_parameter("daylight",0.0 if night else 1.0)
+	city.set_shader_parameter("air_horizon",horizon)
+	for haze in c.map.get_node("Backdrop").get_meta("distance_materials",[]):
+		haze.set_shader_parameter("daylight",0.0 if night else 1.0)
+		haze.set_shader_parameter("air_horizon",horizon)
 
 func noise(seed_value: int,frequency: float,size: int) -> NoiseTexture2D:
 	var n=FastNoiseLite.new(); n.seed=seed_value; n.frequency=frequency

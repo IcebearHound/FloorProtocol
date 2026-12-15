@@ -1,10 +1,10 @@
 extends Node3D
 ## The house tells time from the same public snapshot as the phone. No extra
 ## quest flags, recorded inputs or save migration for a visual discovery.
-const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const PRINT=preload("res://shaders/home_ferry.gdshader")
 const LINEN=preload("res://shaders/home_linen.gdshader")
 const SUNPRINT=preload("res://shaders/home_sunprint.gdshader")
+const MOTES=preload("res://shaders/window_dust.gdshader")
 const TYPE=preload("res://assets/fonts/汇文明朝体.otf")
 const DIGITS=preload("res://assets/fonts/Oswald-Variable.ttf")
 const NOTES=["出门记得收衣服","衣服收进来了","谁的白衬衫？","拿灯照照那幅画","船还在等我。","别回头。"]
@@ -19,9 +19,14 @@ var paper=paint(CREAM)
 var red=paint(OXIDE)
 var ink=paint(INK)
 var ferry=ShaderMaterial.new()
-var cloth=ShaderMaterial.new()
+var linen={}
 var pools=[]
-var reflection: SpotLight3D
+var dust={}
+var west: SpotLight3D
+var dining: SpotLight3D
+var patio: SpotLight3D
+var screens={}
+var patio_patched=false
 var picture: MeshInstance3D
 var page: Label3D
 var note: Label3D
@@ -76,7 +81,7 @@ func letters(parent: Node3D,at: Vector3,text: String,height: float,color: Color,
 
 func install(mask: int,visual: Node3D):
 	layer=mask
-	ferry.shader=PRINT; cloth.shader=LINEN
+	ferry.shader=PRINT
 	hang_print()
 	hang_page()
 	hang_clock()
@@ -86,12 +91,12 @@ func install(mask: int,visual: Node3D):
 		if key.begins_with("Alarm_clock"): clock_display(mesh,key=="Alarm_clock_01_001")
 	# Each rod clears the original lintel. Leave the bathroom sash, the two
 	# emergency-board jambs, and the sightline to the yard unobstructed.
-	curtains(Vector3(-7.353,6.435,-1.132),PI/2,1.186,1.718,.285)
-	curtains(Vector3(-5.309,6.50,4.821),PI,1.887,2.535,.405)
-	curtains(Vector3(1.726,6.34,-6.61),0,1.702,1.763,.397)
-	curtains(Vector3(1.737,6.50,7.137),PI,2.033,2.30,.385)
-	curtains(Vector3(2.615,3.246,7.109),PI,4.728,2.610,.54)
-	curtains(Vector3(5.64,3.246,.772),-PI/2,4.737,2.610,.508)
+	curtains("west",Vector3(-7.353,6.435,-1.132),PI/2,1.186,1.718,.285)
+	curtains("west_front",Vector3(-5.309,6.50,4.821),PI,1.887,2.535,.405)
+	curtains("south",Vector3(1.726,6.34,-6.61),0,1.702,1.763,.397)
+	curtains("north_room",Vector3(1.737,6.50,7.137),PI,2.033,2.30,.385)
+	curtains("north",Vector3(2.615,3.246,7.109),PI,4.728,2.610,.54)
+	curtains("east",Vector3(5.64,3.246,.772),-PI/2,4.737,2.610,.508)
 	morning_light()
 
 func hang_print():
@@ -184,7 +189,9 @@ func stair_edges():
 		run.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; run.visibility_range_end=15
 		add_child(run)
 
-func curtains(at: Vector3,yaw: float,width: float,height: float,panel: float):
+func curtains(screen: String,at: Vector3,yaw: float,width: float,height: float,panel: float):
+	var cloth=ShaderMaterial.new(); cloth.shader=LINEN
+	linen[screen]=cloth
 	var rod=pivot(self,"Linen",at,yaw)
 	var length=width+.071
 	var pole=CylinderMesh.new()
@@ -221,50 +228,103 @@ func curtains(at: Vector3,yaw: float,width: float,height: float,panel: float):
 		var panel_mesh=part(rod,surface.commit(),Vector3.ZERO,cloth)
 		panel_mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 
-func pool(at: Vector3,size: Vector2,rotation_radians: Vector3,slope: float,amount: float):
+func pool(screen: String,at: Vector3,size: Vector2,rotation_radians: Vector3,slope: float,amount: float):
 	var sheet=QuadMesh.new(); sheet.size=size
 	var shader=ShaderMaterial.new(); shader.shader=SUNPRINT
 	shader.set_shader_parameter("slope",slope)
+	if screen=="east":
+		# The fixed tabletop is 2.07 by 1.21 m, centred at (3.79, .02).
+		# Compare the footprint in metres; a wider light patch need not
+		# move or resize the furniture shadow.
+		shader.set_shader_parameter("dining_floor",Vector4(at.x-3.79,at.z-.02,size.x,size.y))
 	var sun=part(self,sheet,at,shader); sun.rotation=rotation_radians
-	pools.append([sun,shader,amount])
+	sun.set_meta("optical_only",true)
+	pools.append({"screen":screen,"mesh":sun,"amount":amount})
+
+func motes(screen: String,at: Vector3,span: Vector3):
+	# Real room coordinates, so dust stays put as the eye moves. No particle
+	# simulation, physics tick or per-frame updates on the CPU.
+	var cloud=MultiMeshInstance3D.new(); cloud.name="Dust_"+screen
+	var mesh=QuadMesh.new(); mesh.size=Vector2.ONE
+	var batch=MultiMesh.new(); batch.transform_format=MultiMesh.TRANSFORM_3D
+	batch.mesh=mesh; batch.instance_count=68
+	var rng=RandomNumberGenerator.new(); rng.seed=1457
+	for i in batch.instance_count:
+		var pos=(Vector3(rng.randf(),rng.randf(),rng.randf())-Vector3.ONE*.5)*span
+		batch.set_instance_transform(i,Transform3D(Basis.IDENTITY,pos))
+	cloud.multimesh=batch; cloud.position=at; cloud.layers=layer
+	cloud.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cloud.visibility_range_end=10.
+	cloud.material_override=ShaderMaterial.new(); cloud.material_override.shader=MOTES
+	cloud.set_meta("optical_only",true)
+	add_child(cloud); dust[screen]=cloud
+
+func bounce(key: String,distance: float) -> SpotLight3D:
+	var light=SpotLight3D.new(); light.name=key
+	light.spot_range=distance; light.spot_angle=78.; light.spot_attenuation=1.23; light.spot_angle_attenuation=.85
+	light.light_bake_mode=Light3D.BAKE_DISABLED
+	light.light_cull_mask=layer; light.light_specular=.05; light.light_energy=0.
+	add_child(light)
+	return light
 
 func morning_light():
-	# Window-leak bounce falls back onto the print. Exterior sunlight is
-	# deliberately masked out of this shell, including on Compatibility.
-	reflection=SpotLight3D.new(); reflection.name="WestBounce"
-	add_child(reflection)
-	reflection.spot_angle=78.; reflection.spot_attenuation=1.23; reflection.spot_angle_attenuation=.5
-	reflection.light_bake_mode=Light3D.BAKE_DISABLED
-	reflection.light_cull_mask=layer; reflection.light_specular=.05; reflection.light_energy=0.
-	pool(Vector3(-4.488,5.25,-1.824),Vector2(3.06,2.8),Vector3.ZERO,.52,.31)
-	pool(Vector3(-4.06,3.81,-.364),Vector2(3.37,2.46),Vector3(-PI/2,0,0),-.336,.15)
-	pool(Vector3(3.55,.486,.49),Vector2(4.79,4.10),Vector3(-PI/2,0,0),.43,.16)
+	west=bounce("WestBounce",4.07)
+	dining=bounce("DiningBounce",4.85)
+	patio=bounce("PatioBounce",5.1)
+	patio.position=Vector3(3.06,2.59,-6.59)
+	patio.look_at(to_global(Vector3(3.95,1.54,-3.38)))
+	pool("west",Vector3(-4.488,5.25,-1.824),Vector2(3.06,2.8),Vector3.ZERO,.52,.31)
+	pool("west",Vector3(-4.06,3.81,-.364),Vector2(3.37,2.46),Vector3(-PI/2,0,0),-.336,.15)
+	pool("east",Vector3(3.55,.486,.49),Vector2(4.79,4.10),Vector3(-PI/2,0,0),.43,.16)
+	pool("patio",Vector3(3.13,.486,-5.39),Vector2(2.74,2.59),Vector3(-PI/2,0,0),-.29,.085)
+	motes("west",Vector3(-5.93,5.37,-.854),Vector3(2.34,1.35,1.13))
+	motes("east",Vector3(4.25,1.99,.96),Vector3(2.49,1.72,3.35))
 
-func daylight(night: bool,hour: int,windows: Array):
+func transmission(screen: String) -> float:
+	# The repair covers one leaf of the rear sliding door, not the full bay.
+	if screen=="patio": return .54 if patio_patched else 1.
+	return .09 if screens.get(screen,false) else 1.
+
+func daylight(night: bool,hour: float,windows: Array):
 	var morning=1.-smoothstep(8.,13.,hour)
 	var late=smoothstep(14.,18.,hour)
-	var clear=(1.-late*.7) if not night else 0.
-	var warmth=morning+.84*late
-	var tint=Color("dbe8ff").lerp(Color("ffca91"),warmth)
+	var clear=0. if night else lerpf(.32,1.,smoothstep(6.,8.,hour))*(1.-.6*late)
+	var tint=Color("e2edff").lerp(Color("ffcf9e"),morning).lerp(Color("ffa367"),late)
+	var twilight=1.-smoothstep(18.,20.5,hour) if hour>=18. else 0.
+	var moon=Color("84afed").lerp(Color("e7bcc9"),twilight)
 	for light in windows:
 		light.visible=not night
-		light.light_energy=clear*(1.31 if light.position.y>4 else 1.13)
+		light.light_energy=clear*transmission(light.get_meta("screen"))*(1.31 if light.position.y>4 else 1.13)
 		light.light_color=tint
-	# The west window catches the street light. Keep a short, grazing
-	# reflection on the exit, never a room-wide fill or a switched bulb.
-	reflection.position=Vector3(-6.97,5.76,-.81) if night else Vector3(-5.81,5.98,-1.064)
-	reflection.look_at(to_global(Vector3(-6.32,5.18,-1.79) if night else Vector3(-7.23,5.05,.674)))
-	reflection.spot_range=2.35 if night else 4.07
-	reflection.light_energy=.104 if night else clear*(.75+.45*morning)
-	reflection.light_color=Color("6f96c3") if night else tint
-	cloth.set_shader_parameter("night",night)
-	cloth.set_shader_parameter("daylight",clear*(.41+.24*morning))
+	# After dark the exit, dining chairs and counter catch grazing light.
+	# Keep it local: deep rooms and the garage still need their switches.
+	west.position=Vector3(-6.97,5.76,-.81) if night else Vector3(-5.81,5.98,-1.064)
+	west.look_at(to_global(Vector3(-6.32,5.18,-1.79) if night else Vector3(-7.23,5.05,.674)))
+	west.spot_range=2.75 if night else 4.07
+	west.light_energy=transmission("west")*(.135 if night else clear*(.75+.45*morning))
+	west.light_color=moon if night else tint
+	dining.position=Vector3(5.45,2.57,.86) if night else Vector3(4.08,1.39,1.08)
+	dining.look_at(to_global(Vector3(3.23,1.32,2.8) if night else Vector3(1.03,1.89,2.35)))
+	dining.light_energy=transmission("east")*(.36 if night else clear*.52)
+	dining.light_color=moon if night else tint
+	patio.light_energy=transmission("patio")*(.28 if night else clear*1.52)
+	patio.light_color=moon if night else tint.lerp(Color("d5e9ff"),.46)
+	for screen in linen:
+		linen[screen].set_shader_parameter("night",night)
+		linen[screen].set_shader_parameter("daylight",transmission(screen)*(1. if night else clear*(.41+.24*morning)))
+	var direct=clear*(.34+.66*maxf(morning,late))
+	for screen in dust:
+		dust[screen].visible=not night and not screens.get(screen,false)
+		dust[screen].material_override.set_shader_parameter("strength",direct)
+		dust[screen].material_override.set_shader_parameter("light_tint",tint)
 	for item in pools:
-		item[1].set_shader_parameter("night",night)
-		item[1].set_shader_parameter("strength",item[2]*(.105 if night else clear*(.33+.67*morning)))
-		item[1].set_shader_parameter("hour",1.-morning)
+		item.mesh.visible=not screens.get(item.screen,false)
+		var material=item.mesh.material_override
+		material.set_shader_parameter("light_tint",moon if night else tint)
+		material.set_shader_parameter("strength",item.amount*transmission(item.screen)*(.102 if night else direct))
+		material.set_shader_parameter("hour",.72 if night else 1.-morning+.5*late)
 
-func sync(view: Dictionary,night: bool,powered: bool,windows: Array,player):
+func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,player):
 	var day=clampi(int(view.get("day",1)),1,NOTES.size())
 	var saved=view.get("evidence",{}).has("line_brake")
 	var gave=view.get("five_day",{}).get("branches",{}).get("donation","")=="donate"
@@ -275,9 +335,12 @@ func sync(view: Dictionary,night: bool,powered: bool,windows: Array,player):
 		ferry.set_shader_parameter("answered",answered)
 		page.text="%02d"%day
 		note.text="两个人，都到了。" if saved else NOTES[day-1]
-	var minute=Clock.minutes(view)
 	var signature=minute*4+int(night)*2+int(powered)
-	if signature!=previous_time:
+	var world=view.get("five_day",{}).get("world",{})
+	var fitted=world.get("preparation",{}).get("boarding",{})
+	var patched=world.get("night",{}).get("glass_fixed",false)
+	if signature!=previous_time or fitted!=screens or patched!=patio_patched:
+		screens=fitted.duplicate(); patio_patched=patched
 		previous_time=signature
 		var hours=minute/60; var minutes=minute%60
 		var time="%02d:%02d"%[hours,minutes]
@@ -285,7 +348,7 @@ func sync(view: Dictionary,night: bool,powered: bool,windows: Array,player):
 		minute_hand.rotation.z=-TAU*minutes/60.
 		for led in clocks:
 			led.text=time; led.visible=powered
-		daylight(night,hours,windows)
+		daylight(night,minute/60.,windows)
 	var strength=0.0
 	if day>=4 and not answered and is_instance_valid(player) and is_instance_valid(player.lamp) and player.lamp.is_visible_in_tree():
 		var to_picture=picture.global_position-player.lamp.global_position

@@ -1,5 +1,6 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Street=preload("res://scripts/campaign/dusk_lamps.gd")
 ## One host clock owns the reveal, collision gate and pursuit. All transforms
 ## are persisted in world state; a late client only presents that state.
 const BINDINGS={"alley_panel":"five_alley_panel","alley_gate":"five_alley_gate","shop_safe":"five_shop_safe"}
@@ -16,6 +17,7 @@ var w:
 var c
 var props: Node3D
 var lamps=[]
+var lenses: Array[BaseMaterial3D]=[]
 var hinges=[]
 var fittings: Node3D
 var previous_lamps=-1
@@ -63,6 +65,15 @@ func setup(world):
 		for i in 3:
 			var mesh=source.duplicate(); props.add_child(mesh); mesh.global_transform=source.global_transform
 			mesh.global_position+=c.ORIGIN+Space.point(c,"B05",Vector3(29.4,.15,-83-i*4.3))-base
+			# Prepared and direct map loads duplicate the pole at different
+			# times. The reveal needs its own switched glass either way.
+			for surface in mesh.mesh.get_surface_count():
+				var lens=mesh.get_active_material(surface)
+				if lens is BaseMaterial3D and lens.resource_name==Street.STREET_GLASS:
+					lens=lens.duplicate(); lens.emission_energy_multiplier=0.
+					mesh.set_surface_override_material(surface,lens)
+					lenses.append(lens)
+					break
 			var light=OmniLight3D.new(); props.add_child(light); light.position=Space.point(c,"B05",Vector3(27.7,4.8,-83-i*4.3)); light.omni_range=7; light.light_energy=2; light.light_color=Color("ffe3b5"); lamps.append(light)
 	var lib=preload("res://scripts/asset_library.gd").new()
 	for side in 2:
@@ -75,6 +86,7 @@ func setup(world):
 		var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); collision.shape.size=Vector3(3.35,2.25,.12); collision.position=Vector3(sign*1.675,1.125,0); body.add_child(collision)
 
 func restore():
+	lenses.clear()
 	for item in decoration_collisions:
 		if is_instance_valid(item[0]): item[0].collision_layer=item[1]
 	decoration_collisions=[]; props=null; fittings=null; lamps=[]; hinges=[]; previous_lamps=-1; module_visual=null; spent_module=null; tester_visual=null; wedge_visual=null; cover_hinge=null; previous_step=-1; previous_gate=-1.0
@@ -288,7 +300,9 @@ func visuals():
 	wedge_visual.visible=float(s.gate)>=.99 and float(s.wedged_until)>float(c.public.total_time)
 	if previous_step>=0 and step!=previous_step and step in [1,2,3]: c.game.sound.spatial("switch",c.ORIGIN+PANEL,-25)
 	previous_step=step
-	for i in lamps.size(): lamps[i].visible=int(s.lamps)>i
+	if previous_lamps!=int(s.lamps):
+		for i in lamps.size(): lamps[i].visible=int(s.lamps)>i
+		for i in lenses.size(): lenses[i].emission_energy_multiplier=Street.STREET_EMISSION if int(s.lamps)>i else 0.
 	if previous_lamps>=0 and int(s.lamps)>previous_lamps:
 		c.game.sound.spatial("switch",c.ORIGIN+Space.point(c,"B05",Vector3(27,3,-83-(int(s.lamps)-1)*4.3)),-24)
 	previous_lamps=int(s.lamps)

@@ -1,0 +1,103 @@
+extends RefCounted
+## The municipal circuits are independent of the house supply and of the
+## three scripted alley lamps. Bind only their authored poles and lanterns.
+const HALO=preload("res://shaders/lamp_halo.gdshader")
+const STREET_GLASS="Lights_01"
+const STREET_EMISSION=2.35
+var road: Array[OmniLight3D]=[]
+var garden: Array[OmniLight3D]=[]
+var lenses: Dictionary={}
+var halos: MultiMeshInstance3D
+var towers: Array[MeshInstance3D]=[]
+var residences: Array[ShaderMaterial]=[]
+var flats: ShaderMaterial
+var previous=-1.0
+
+func install(map: Node3D,indoor_layer: int):
+	var mounts: Array[Transform3D]=[]
+	var centers={}
+	for node in map.get_node("StreetLights").get_children():
+		if node is OmniLight3D:
+			road.append(node)
+		elif node is MeshInstance3D:
+			bind_lens(map,node,STREET_GLASS,3.2,mounts,centers)
+	var grounds=map.get_node("Ground/GardenLandscape")
+	for post in grounds.find_children("Lantern_*","Node3D",false,false):
+		for light in post.find_children("*","OmniLight3D",true,false): garden.append(light)
+		for mesh in post.find_children("*","MeshInstance3D",true,false):
+			bind_lens(map,mesh,"lantern_lightMAT",1.85,mounts,centers)
+	configure(road,indoor_layer,Color("ffcc8d"))
+	configure(garden,indoor_layer,Color("ffdcaa"))
+	var batch=MultiMesh.new()
+	batch.transform_format=MultiMesh.TRANSFORM_3D
+	var quad=QuadMesh.new(); quad.size=Vector2.ONE
+	batch.mesh=quad; batch.instance_count=mounts.size()
+	for i in mounts.size(): batch.set_instance_transform(i,mounts[i])
+	halos=MultiMeshInstance3D.new()
+	halos.name="Lamplight"; halos.multimesh=batch
+	halos.material_override=ShaderMaterial.new(); halos.material_override.shader=HALO
+	halos.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	halos.set_meta("optical_only",true)
+	map.get_node("Atmosphere").add_child(halos)
+	# The T blocks are sealed scenery. Never project a false window onto
+	# HouseA, A01's walkable apartments or the shops on the blackout circuit.
+	flats=ShaderMaterial.new(); flats.shader=preload("res://huaiyin_v6/map/backdrop_haze.gdshader")
+	flats.set_shader_parameter("windows_only",true)
+	for block in map.get_node("Buildings").get_children():
+		if not str(block.get_meta("building_id","")).begins_with("T"): continue
+		for facade in block.find_children("flat_*","MeshInstance3D",false,false):
+			towers.append(facade)
+	# Farther away the same facade atlas already has a distance pass.
+	# Reuse it, rather than redrawing the entire distant neighbourhood.
+	for haze in map.get_node("Backdrop").get_meta("distance_materials",[]):
+		var atlas=haze.get_shader_parameter("alpha_texture")
+		if atlas and atlas.resource_path.ends_with("_houses.png"): residences.append(haze)
+
+func windows(hour: float,night: bool):
+	var fraction=0.
+	if night:
+		fraction=lerpf(.23,.065,smoothstep(19.,24.,hour)) if hour>=18. else .045
+	for facade in towers:
+		if night!=(facade.material_overlay==flats): facade.material_overlay=flats if night else null
+	flats.set_shader_parameter("lit_fraction",fraction)
+	for haze in residences: haze.set_shader_parameter("lit_fraction",fraction)
+
+func configure(lamps: Array[OmniLight3D],indoor_layer: int,tint: Color):
+	for lamp in lamps:
+		lamp.light_cull_mask&=~indoor_layer
+		lamp.light_specular=.24
+		lamp.light_color=tint
+
+func bind_lens(map: Node3D,node: MeshInstance3D,key: String,diameter: float,mounts: Array[Transform3D],centers: Dictionary):
+	for surface in node.mesh.get_surface_count():
+		var original=node.get_active_material(surface) as BaseMaterial3D
+		if not original or original.resource_name!=key: continue
+		# Don't switch the source material shared by shops, distant buildings
+		# and the separate alley puzzle. One local lens per fixture design.
+		if not lenses.has(key): lenses[key]=original.duplicate()
+		node.set_surface_override_material(surface,lenses[key])
+		# The arm and lamp glass are offset from the pole, sometimes by
+		# more than a metre. Cache the actual light surface in mesh space.
+		if not centers.has(node.mesh):
+			var vertices: PackedVector3Array=node.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+			var bounds=AABB(vertices[0],Vector3.ZERO)
+			for v in vertices: bounds=bounds.expand(v)
+			centers[node.mesh]=bounds.get_center()
+		var at=map.to_local(node.to_global(centers[node.mesh]))
+		mounts.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*diameter),at))
+		break
+
+func dim(lamps: Array[OmniLight3D],energy: float):
+	for lamp in lamps:
+		lamp.light_energy=energy
+		lamp.visible=energy>0.
+
+func set_level(level: float):
+	if is_equal_approx(previous,level): return
+	previous=level
+	dim(road,level*1.42)
+	dim(garden,level*.74)
+	for key in lenses:
+		lenses[key].emission_energy_multiplier=level*(STREET_EMISSION if key==STREET_GLASS else 1.65)
+	halos.visible=level>0.
+	halos.material_override.set_shader_parameter("strength",level*.19)
