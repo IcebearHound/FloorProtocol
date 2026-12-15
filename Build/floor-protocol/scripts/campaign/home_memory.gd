@@ -25,6 +25,10 @@ var dust={}
 var west: SpotLight3D
 var dining: SpotLight3D
 var patio: SpotLight3D
+var garage: SpotLight3D
+var shutter: Node3D
+var opened=-1.
+var spill=0.
 var screens={}
 var patio_patched=false
 var picture: MeshInstance3D
@@ -79,7 +83,7 @@ func letters(parent: Node3D,at: Vector3,text: String,height: float,color: Color,
 	parent.add_child(n)
 	return n
 
-func install(mask: int,visual: Node3D):
+func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB):
 	layer=mask
 	ferry.shader=PRINT
 	hang_print()
@@ -97,7 +101,28 @@ func install(mask: int,visual: Node3D):
 	curtains("north_room",Vector3(1.737,6.50,7.137),PI,2.033,2.30,.385)
 	curtains("north",Vector3(2.615,3.246,7.109),PI,4.728,2.610,.54)
 	curtains("east",Vector3(5.64,3.246,.772),-PI/2,4.737,2.610,.508)
+	shutter=roller
+	garage_finish(slab)
 	morning_light()
+
+func garage_finish(bounds: AABB):
+	# The continuous outdoor paving also runs under this room. A 2 mm
+	# concrete finish between the shutters takes indoor light even with
+	# shadow maps disabled. Leave the original walking slab untouched.
+	var plane=PlaneMesh.new()
+	plane.size=Vector2(bounds.size.x-.15,bounds.size.z-.08)
+	var mat=StandardMaterial3D.new()
+	mat.albedo_texture=preload("res://assets/library/residential_surfaces/Concrete033_2K_Color.jpg")
+	mat.roughness_texture=preload("res://assets/library/residential_surfaces/Concrete033_2K_Roughness.jpg")
+	mat.metallic_specular=.23
+	mat.uv1_scale=Vector3(plane.size.x/2.6,plane.size.y/2.6,1.)
+	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	var finish=preload("res://scripts/campaign/surface_finish.gd")
+	finish.relief(mat,finish.PLASTER,.36)
+	var at=bounds.get_center()
+	at.y=preload("res://scripts/campaign/garden_plan.gd").LEVEL+.002
+	var floor_surface=part(self,plane,at,mat)
+	floor_surface.name="GarageFinish"; floor_surface.visibility_range_end=0
 
 func hang_print():
 	# The original west wall slopes inward by 35 mm per metre of height.
@@ -263,7 +288,7 @@ func bounce(key: String,distance: float) -> SpotLight3D:
 	var light=SpotLight3D.new(); light.name=key
 	light.spot_range=distance; light.spot_angle=78.; light.spot_attenuation=1.23; light.spot_angle_attenuation=.85
 	light.light_bake_mode=Light3D.BAKE_DISABLED
-	light.light_cull_mask=layer; light.light_specular=.05; light.light_energy=0.
+	light.light_cull_mask=layer|4; light.light_specular=.05; light.light_energy=0.
 	add_child(light)
 	return light
 
@@ -273,6 +298,11 @@ func morning_light():
 	patio=bounce("PatioBounce",5.1)
 	patio.position=Vector3(3.06,2.59,-6.59)
 	patio.look_at(to_global(Vector3(3.95,1.54,-3.38)))
+	# A sliver of outside light along the shutter runner. Its raking angle
+	# separates the shelves and anyone standing at the door in a power cut.
+	garage=bounce("RollerSpill",4.35)
+	garage.light_cull_mask|=1
+	garage.spot_angle=62.; garage.spot_attenuation=.86
 	pool("west",Vector3(-4.488,5.25,-1.824),Vector2(3.06,2.8),Vector3.ZERO,.52,.31)
 	pool("west",Vector3(-4.06,3.81,-.364),Vector2(3.37,2.46),Vector3(-PI/2,0,0),-.336,.15)
 	pool("east",Vector3(3.55,.486,.49),Vector2(4.79,4.10),Vector3(-PI/2,0,0),.43,.16)
@@ -309,6 +339,9 @@ func daylight(night: bool,hour: float,windows: Array):
 	dining.light_color=moon if night else tint
 	patio.light_energy=transmission("patio")*(.28 if night else clear*1.52)
 	patio.light_color=moon if night else tint.lerp(Color("d5e9ff"),.46)
+	garage.light_color=moon if night else tint
+	spill=.44 if night else .59*clear
+	opened=-1.
 	for screen in linen:
 		linen[screen].set_shader_parameter("night",night)
 		linen[screen].set_shader_parameter("daylight",transmission(screen)*(1. if night else clear*(.41+.24*morning)))
@@ -349,6 +382,13 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		for led in clocks:
 			led.text=time; led.visible=powered
 		daylight(night,minute/60.,windows)
+	var gap=float(shutter.get_meta("opening",0.))
+	if not is_equal_approx(gap,opened):
+		opened=gap
+		var entry=smoothstep(0.,.93,gap)
+		garage.position=Vector3(-6.90,1.57,3.28).lerp(Vector3(-5.36,1.85,5.13),entry)
+		garage.look_at(to_global(Vector3(-4.50,1.43,4.68).lerp(Vector3(-5.22,.64,1.74),entry)))
+		garage.light_energy=spill+(.15 if night else .87)*entry
 	var strength=0.0
 	if day>=4 and not answered and is_instance_valid(player) and is_instance_valid(player.lamp) and player.lamp.is_visible_in_tree():
 		var to_picture=picture.global_position-player.lamp.global_position

@@ -4,6 +4,7 @@ extends RefCounted
 enum { PAINT, METAL, WOOD, CLOTH, GLAZE }
 const OAK=preload("res://assets/library/residential_surfaces/Wood006_2K_Color.jpg")
 const LINEN=preload("res://assets/library/residential_surfaces/Fabric028_2K_Color.jpg")
+const Surfaces=preload("res://scripts/campaign/surface_finish.gd")
 const BRASS=Color("ce9b58")
 const INK=Color("292b2b")
 const IVORY=Color("ede0c4")
@@ -126,11 +127,13 @@ func surface(finish: int) -> StandardMaterial3D:
 	m.vertex_color_use_as_albedo=true
 	m.vertex_color_is_srgb=true
 	m.roughness=[.7,.33,.59,.96,.28][finish]
-	if finish==METAL: m.metallic=.55
+	if finish==METAL: m.metallic=.72
 	if finish in [WOOD,CLOTH]:
 		m.uv1_triplanar=true
 		m.uv1_scale=Vector3(.74,.74,.74) if finish==WOOD else Vector3.ONE*1.85
 		m.albedo_texture=OAK if finish==WOOD else LINEN
+		Surfaces.relief(m,Surfaces.OAK if finish==WOOD else Surfaces.WEAVE,.27 if finish==WOOD else .43)
+		m.metallic_specular=.32 if finish==WOOD else .16
 		# Both scans are dark (walnut and unbleached sackcloth). Normalize
 		# their base tint before dyeing with the per-vertex sRGB palette.
 		m.albedo_color=Color(2.18,2.36,2.42) if finish==WOOD else Color(1.99,2.05,2.35)

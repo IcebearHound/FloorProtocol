@@ -37,6 +37,13 @@ static func environment(env: Environment, level: int):
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.6
 	env.volumetric_fog_enabled = forward and level == 2 and bool(env.get_meta("quality_volumetric_source"))
+	if env.get_meta("district_lighting",false):
+		# Keep short creases under feet, chair legs and countertop objects
+		# even on a directly lit surface. Avoid a broad dark halo on walls.
+		env.ssao_radius = .35 if level == 1 else .44
+		env.ssao_intensity = 1.32 if level == 1 else 1.48
+		env.ssao_detail = .78
+		env.ssao_light_affect = .32
 	if env.get_meta("menu_lighting",false):
 		# Small props need tight contact shading; broad AO muddies the wall joints.
 		env.ssao_radius = .30 if level == 1 else .42
@@ -65,6 +72,12 @@ static func material(mat: Material, level: int, seen: Dictionary):
 		if mat.resource_name in DIELECTRICS:
 			mat.metallic = 0.0
 			mat.roughness = .82 if "Wood" in mat.resource_name else .94
+		if mat.albedo_texture and mat.albedo_texture.resource_path.begins_with("res://huaiyin_v6/assets/"):
+			if mat.resource_name.begins_with("Tree") or mat.resource_name in ["Branches", "Grass"]:
+				mat.metallic = 0.
+				mat.metallic_specular = .14
+				if mat.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR:
+					mat.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
 		if not mat.has_meta("quality_source_filter"):
 			mat.set_meta("quality_source_filter", mat.texture_filter)
 		var original: int = mat.get_meta("quality_source_filter")

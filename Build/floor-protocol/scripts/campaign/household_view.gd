@@ -60,6 +60,7 @@ func update():
 		if apartment:
 			apartment_lamps=apartment.find_children("*","Light3D",true,false)
 		cargo_root=Node3D.new(); cargo_root.name="CarriedCargo"; c.map.add_child(cargo_root)
+		cargo_root.add_to_group("travelling_prop")
 		cargo_model=load("res://scripts/asset_library.gd").new().place(cargo_root,"district/CopyPaperBox",Vector3.ZERO,.30,1,0,false); cargo_art="default"
 		cargo_label=Label3D.new(); cargo_label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); cargo_label.font_size=24; cargo_label.pixel_size=.003; cargo_label.position=Vector3(0,.26,.27); cargo_root.add_child(cargo_label)
 		cargo_area=Area3D.new(); cargo_area.position=Vector3(0,.28,0); cargo_area.collision_layer=4; cargo_area.collision_mask=0; cargo_root.add_child(cargo_area)

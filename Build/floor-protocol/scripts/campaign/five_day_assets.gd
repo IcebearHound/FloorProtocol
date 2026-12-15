@@ -82,10 +82,17 @@ static func instantiate(key: String) -> Node3D:
 	if definition.has("audio"):
 		var audio=AudioStreamPlayer3D.new(); audio.name=key; audio.stream=load(definition.audio); audio.set_meta("asset_key",key); return audio
 	if definition.has("library"):
-		return preload("res://scripts/asset_library.gd").new().instantiate(definition.library)
+		var prop=preload("res://scripts/asset_library.gd").new().instantiate(definition.library)
+		if key in ["medical_kit","sealed_dressing","medical_flashlight","radio","spiderbot","hatch_brace_pipe"]:
+			prop.add_to_group("travelling_prop")
+		return prop
 	var path=str(definition.get("scene",""))
 	if not path.is_empty() and ResourceLoader.exists(path):
 		var model=load(path).instantiate()
+		if key in ["portable_power","insulated_box","pliers","door_wedge","power_tester","bypass_module","well_toolbox",
+				"fixed_alarm","canvas","fixed_strap","lighting_module","blue_folder","visitor_clipboard","medical_blanket",
+				"trolley","wheelchair","pizza","transparent_bag","router","replacement_glass","repair_cover","community_vest"]:
+			model.add_to_group("travelling_prop")
 		if key=="portable_power":
 			preload("res://scripts/campaign/workshop_metal.gd").fit(model)
 		elif key=="insulated_box":

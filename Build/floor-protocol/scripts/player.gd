@@ -163,13 +163,10 @@ func build():
 		camera.current=true
 		lamp=SpotLight3D.new()
 		lamp.position=Vector3(.15,-.14,-.10)
-		lamp.light_color=Color("e4e3c7")
-		lamp.light_energy=2.65
 		lamp.spot_range=19
 		lamp.spot_angle=38
-		lamp.spot_attenuation=1.25
-		lamp.spot_angle_attenuation=1.15
 		lamp.shadow_enabled=true
+		preload("res://scripts/campaign/inspection_light.gd").focus(lamp)
 		lamp.light_volumetric_fog_energy=.35
 		lamp.light_cull_mask=1
 		camera.add_child(lamp)

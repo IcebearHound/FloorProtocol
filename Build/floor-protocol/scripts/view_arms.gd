@@ -13,6 +13,7 @@ var view_camera: Camera3D
 var overlay: CanvasLayer
 var surface: TextureRect
 var fill: DirectionalLight3D
+var lighting=preload("res://scripts/held_lighting.gd").new()
 var clock=0.0
 var receiver_lift=0.
 var chase_lower=0.
@@ -70,6 +71,7 @@ func build(p):
 	var rim=DirectionalLight3D.new(); stage.add_child(rim)
 	rim.rotation_degrees=Vector3(12,155,0); rim.light_color=Color("738b9b")
 	rim.light_energy=.3; rim.light_cull_mask=2
+	lighting.setup(fill,rim,settings)
 	overlay=CanvasLayer.new(); overlay.layer=0; player.add_child(overlay)
 	surface=TextureRect.new(); overlay.add_child(surface)
 	surface.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -142,14 +144,14 @@ func update(delta: float,running: bool=false,speed: float=0):
 		var handle=chapter.five_day.underground.repair.local_grip(player)
 		if is_instance_valid(handle):
 			wheel_reach=minf(wheel_reach+delta,.14)
-			operate(handle,wheel_reach)
+			operate(handle,wheel_reach,delta)
 			return
 	wheel_reach=0.
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","") in ["D5-04","D5-06"]:
 		var day=chapter.five_day
 		var latch=day.refuge.grip(player) if chapter.public.five_day.event=="D5-04" else day.hatch_struggle.grip(player)
 		if not latch.is_empty():
-			operate(latch.part,latch.age)
+			operate(latch.part,latch.age,delta)
 			return
 	var bag=player.inventory; var acting=bag.busy(player); var progress=bag.progress(player)
 	var action=bag.action if acting else ""
@@ -310,10 +312,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if light_obstructed: player.lamp.global_position=hit.position+hit.normal*.025
 	player.lamp.visible=player.effective_flashlight()
 	if player.held_light.visible: preload("res://scripts/campaign/inspection_light.gd").indicate(player.held_light,player.lamp.visible)
-	var energy=1.1 if player.flashlight else .45
 	var pulling=item=="none" and is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D4-02" and not chapter.five_day.preparation.boarding.local_work(player).is_empty()
-	if pulling: energy=.62 if chapter.five_day.local_hold=="board_release" else .21
-	fill.light_energy=lerpf(fill.light_energy,energy,blend)
+	if not lighting.update(player,chapter,delta,item!="none" or pulling or retreat or knock_at>=0.):
+		var energy=1.1 if player.flashlight else .45
+		if pulling: energy=.62 if chapter.five_day.local_hold=="board_release" else .21
+		fill.light_energy=lerpf(fill.light_energy,energy,blend)
 	if knock_at>=0.:
 		var age=float(chapter.public.total_time)-knock_at if is_instance_valid(chapter) and chapter.active else -1.
 		if age<0. or age>.38 or item!="none": knock_at=-1.
@@ -325,7 +328,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 
 # Stow the model, not the inventory slot. Match the rotating pin even
 # when the player changes their gaze, aspect ratio or field of view.
-func operate(handle: Node3D,age: float):
+func operate(handle: Node3D,age: float,delta: float):
 	for model in item_models.values(): model.hide()
 	player.held_detector.hide(); player.held_light.hide(); player.lamp.hide()
 	shown_item="none"
@@ -334,7 +337,7 @@ func operate(handle: Node3D,age: float):
 	if not is_instance_valid(player.equipment) or not player.equipment.palms.has("right"): return
 	var uv=player.camera.unproject_position(at)/player.camera.get_viewport().get_visible_rect().size
 	var contact=view_camera.project_position(uv*Vector2(viewport.size),.60)+Vector3(.005,-.036,.008)
-	fill.light_energy=.53
+	if not lighting.update(player,player.game.campaign,delta,true): fill.light_energy=.53
 	place_sleeve(player.equipment,Transform3D.IDENTITY,age,contact,true)
 
 # Project the moving handle into the equipment lens. The wrist follows the

@@ -101,6 +101,8 @@ func build(grey: bool,width: float) -> Node3D:
 			box(Vector3(.069-i*.001,.016-.017*i,z+.0005),Vector3(.102-.013*(i%2),.006,.001),Color("bd5742") if i==0 else ink)
 	var holder=Node3D.new()
 	holder.name="GreyParcel" if grey else "Parcel101"
+	holder.add_to_group("travelling_prop")
+	holder.set_meta("contact_size",Vector3(3.6*x,h,3.6*z)*(width/(2*x)))
 	var shell=mount(holder,"SealedCarton",1,27.)
 	shell.scale=Vector3.ONE*(width/(2*x))
 	return holder

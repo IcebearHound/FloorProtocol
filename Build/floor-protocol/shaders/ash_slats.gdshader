@@ -31,5 +31,5 @@ void fragment() {
 	vec3 wood = pow(clamp(timber, vec3(.01), vec3(1.)), vec3(2.2));
 	ALBEDO = OUTPUT_IS_SRGB ? pow(wood, vec3(.4545)) : wood;
 	ROUGHNESS = clamp(.73 - 1.5 * fibre + wear * .18, .45, .94);
-	EMISSION = OUTPUT_IS_SRGB ? pow(wood * .122, vec3(.4545)) : wood * .122;
+	SPECULAR = 0.27;
 }

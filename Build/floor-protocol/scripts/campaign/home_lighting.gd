@@ -8,6 +8,9 @@ const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const StableMesh=preload("res://scripts/campaign/foliage_stability.gd")
 const PatioReceivers=preload("res://scripts/campaign/home_patio_receivers.gd")
 const Finish=preload("res://scripts/campaign/residential_finish.gd")
+const Surface=preload("res://scripts/campaign/surface_finish.gd")
+const Moving=preload("res://scripts/campaign/moving_receivers.gd")
+const Held=preload("res://scripts/held_lighting.gd")
 const GLOW=.7
 const WARM_VIEWS=[
 	[Vector3(-.25,2.15,4.6),Vector3(4,1.45,1.3)],
@@ -49,6 +52,7 @@ var map_id=0
 var fixtures={}
 var windows=[]
 var memory: Node3D
+var receivers: Moving
 var environment_signature=[]
 var shadow_signature=[]
 var shadow_order=[]
@@ -133,7 +137,18 @@ func finish_setup():
 			window_light(holder,box,WINDOW_SCREENS[name])
 	memory=preload("res://scripts/campaign/home_memory.gd").new()
 	memory.name="HomeMemory"; holder.add_child(memory)
-	memory.install(LAYER,visual)
+	# The garage is a step below the house. Limit the continuous driveway
+	# to the space between the actual roller doors.
+	var slab=visual.get_node("ConcreteBare")
+	var garage: AABB=home.global_transform.affine_inverse()*slab.global_transform*slab.get_aabb()
+	var bounds: AABB=home.get_meta("home_bounds")
+	var front=home.get_node("Door_garage_front")
+	garage.position.z=home.get_node("Door_garage_rear").position.z
+	garage.end=Vector3(garage.end.x,bounds.position.y,front.position.z)
+	memory.install(LAYER,visual,front,garage)
+	receivers=Moving.new()
+	receivers.install(c,home,LAYER,garage)
+	for lamp in c.map.find_children("*","Light3D",true,false): Held.register(lamp,c.map)
 	refresh_cameras()
 	var tree=c.get_tree(); tree_reference=weakref(tree)
 	if not tree.node_added.is_connected(camera_added): tree.node_added.connect(camera_added)
@@ -160,7 +175,10 @@ func prepare_surface(mesh: MeshInstance3D,materials: Dictionary,meshes: Dictiona
 	else:
 		for i in mesh.mesh.get_surface_count():
 			var source=mesh.get_active_material(i)
-			if source is BaseMaterial3D: mesh.set_surface_override_material(i,non_emissive(source,materials))
+			if not source is BaseMaterial3D: continue
+			if source.resource_name=="Glass" and str(mesh.get_meta("source_node",mesh.name)) in ["Blender_Vaso","Coffee_maker_cup"]:
+				mesh.set_surface_override_material(i,Surface.vessel(source,materials))
+			else: mesh.set_surface_override_material(i,non_emissive(source,materials))
 
 func outdoor_portal(mesh: MeshInstance3D) -> bool:
 	if mesh.has_meta("home_portal_side"): return mesh.get_meta("home_portal_side")=="outside"
@@ -234,6 +252,7 @@ func prepare_receiver(mesh: MeshInstance3D,meshes: Dictionary):
 func non_emissive(source: BaseMaterial3D,materials: Dictionary) -> BaseMaterial3D:
 	if not materials.has(source):
 		var material=source.duplicate(); material.emission_enabled=false; material.emission_energy_multiplier=0
+		Surface.furnishing(material)
 		materials[source]=material
 	return materials[source]
 
@@ -255,7 +274,10 @@ func illumination(downward: bool,distance: float) -> Light3D:
 		spot.spot_attenuation=1.34; spot.spot_angle=70; spot.spot_angle_attenuation=.28
 		spot.rotation.x=-PI/2; light=spot
 	else:
-		var omni=OmniLight3D.new(); omni.omni_range=distance; omni.omni_attenuation=1.34; light=omni
+		var omni=OmniLight3D.new(); omni.omni_range=distance
+		omni.omni_attenuation=1.34 if downward else 1.06
+		omni.shadow_opacity=.91
+		light=omni
 	light.name="Illumination"; light.light_color=Color("ffe8c9"); light.light_energy=0
 	light.light_specular=.2; light.light_cull_mask=LAYER|5; light.light_bake_mode=Light3D.BAKE_DISABLED
 	light.shadow_bias=.025; light.shadow_normal_bias=.6
@@ -281,6 +303,24 @@ func target(parent: Node3D,key: String,title: String,at: Vector3,size: Vector3) 
 
 func ceiling(holder: Node3D,data: Array):
 	var key=PREFIX+data[0]; var row=fixture(holder,key,data[1],data[2],.115,.35)
+	# Broad return off the plaster, separate from the CFL shadow budget.
+	# Place it over the occupied part of each room. The short cone ends
+	# before the next storey; the ceiling itself stays in the bulb's light.
+	var bounce=SpotLight3D.new(); bounce.name="Return_"+data[0]
+	bounce.position=data[2]-Vector3.UP*.26
+	bounce.rotation.x=-PI/2
+	if data[0]=="living":
+		bounce.position=Vector3(2.64,3.14,3.36)
+		bounce.rotation.x=-1.08
+	elif data[0]=="garage":
+		bounce.position=Vector3(-5.14,3.15,1.55)
+		bounce.rotation.x=-2.08
+	bounce.light_color=Color("ffd7ab"); bounce.light_specular=.03
+	bounce.spot_angle=69; bounce.spot_angle_attenuation=1.18
+	bounce.spot_range=3.64; bounce.spot_attenuation=.52
+	bounce.light_bake_mode=Light3D.BAKE_DISABLED
+	bounce.light_cull_mask=LAYER|4; bounce.light_energy=0.; bounce.hide()
+	holder.add_child(bounce); row.bounce=bounce
 	# A powered but open circuit has a small locator on its wall panels.
 	var pilot=matte(Color("475454"))
 	pilot.emission_enabled=true; pilot.emission=Color("94e4cd")
@@ -429,6 +469,7 @@ func include_player_flashlight(player):
 func camera_added(node: Node):
 	if node is Camera3D: include_home.call_deferred(weakref(node),lifecycle_epoch)
 	elif node is MeshInstance3D: include_cabinet.call_deferred(weakref(node),lifecycle_epoch)
+	elif node is Light3D and is_instance_valid(c.map): Held.register(node,c.map)
 
 func include_cabinet(reference: WeakRef,epoch: int=-1):
 	if epoch>=0 and epoch!=lifecycle_epoch: return
@@ -437,7 +478,11 @@ func include_cabinet(reference: WeakRef,epoch: int=-1):
 	var cabinets=c.map.get_node_or_null("Cabinets")
 	if not cabinets: return
 	var rig=mesh.get_parent()
-	while rig and rig.get_parent()!=cabinets: rig=rig.get_parent()
+	while rig and rig.get_parent()!=cabinets:
+		if rig.has_meta("sheltered_body"):
+			Moving.receive(mesh,true,LAYER)
+			return
+		rig=rig.get_parent()
 	if not rig: return
 	var key=str(rig.get_meta("cabinet_key",""))
 	if key.begins_with("cabinet_housea_") or key in ["wardrobe","bath_storage"]:
@@ -492,6 +537,9 @@ func tick():
 func present(row: Dictionary,on: bool):
 	for light in row.lights:
 		light.visible=on; light.light_energy=row.energy if on else 0.0
+	if row.has("bounce"):
+		row.bounce.visible=on
+		row.bounce.light_energy=.16 if on else 0.
 	for material in row.materials: material.emission_energy_multiplier=GLOW if on else 0.0
 
 func set_shadows(circuits: Array):
@@ -516,6 +564,8 @@ func reset():
 	var tree=tree_reference.get_ref() if tree_reference else null
 	if is_instance_valid(tree) and tree.node_added.is_connected(camera_added): tree.node_added.disconnect(camera_added)
 	tree_reference=null
+	if is_instance_valid(receivers): receivers.free()
+	receivers=null
 	fixtures.clear(); windows.clear(); memory=null; c=null; map_id=0
 	environment_signature=[]; shadow_signature=[]; shadow_order=[]
 	warming=false; warmed_map_id=0; warmup_draws=0

@@ -23,5 +23,4 @@ void fragment() {
 	ALBEDO = OUTPUT_IS_SRGB ? pow(paint, vec3(.4545)) : paint;
 	METALLIC = mix(.32 + .31 * (1. - clip) - .24 * grip, .8, scratch);
 	ROUGHNESS = clamp(.60 + .2 * oxide - .36 * scratch - .13 * grip, .2, .85);
-	EMISSION = OUTPUT_IS_SRGB ? pow(paint * .13, vec3(.4545)) : paint * .13;
 }

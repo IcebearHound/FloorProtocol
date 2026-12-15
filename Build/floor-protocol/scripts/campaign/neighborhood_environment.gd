@@ -64,7 +64,16 @@ func update_v6(c):
 		night_sky=day_sky.duplicate()
 		night_sky.set_shader_parameter("night",true)
 		c.environment.sky=c.environment.sky.duplicate(false)
-		c.environment.ambient_light_sky_contribution=0.0
+		# The reflection pass contains only broad lighting, not the visible
+		# disc or animated clouds. Dark varnish can pick up a window without
+		# reflecting a second, unoccluded sun through the roof.
+		c.environment.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+		c.environment.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+		c.environment.set_meta("district_lighting",true)
+		var sun=c.map.get_node("Sun") as DirectionalLight3D
+		sun.shadow_bias=.038
+		sun.shadow_normal_bias=.83
+		sun.shadow_blur=.91
 		c.environment.fog_enabled=false
 		world.environment=c.environment
 		air=install_air(c.map)
@@ -106,17 +115,19 @@ func sync_clock(c,minute: int,night: bool):
 		# Moonrise, not the daytime Sun shining upwards through the road.
 		var passage=fposmod(hour-18.,24.)/12.
 		var dusk=1.-smoothstep(18.,20.5,hour) if hour>=18. else 0.
+		var midnight=smoothstep(21.,24.5,hour if hour>=18. else hour+24.)
 		sun.rotation_degrees=Vector3(-18.-33.*sin(passage*PI),lerpf(-61.,68.,passage),0)
 		sun.light_energy=.075+.019*dusk
 		sun.light_color=Color("aacffe")
-		zenith=Color("0d1b31").lerp(Color("202f56"),dusk)
-		horizon=Color("365165").lerp(Color("99828a"),dusk)
-		clouds=Color("324456").lerp(Color("af8b8e"),dusk)
+		zenith=Color("0d1b31").lerp(Color("060e1d"),midnight).lerp(Color("202f56"),dusk)
+		horizon=Color("365165").lerp(Color("203448"),midnight).lerp(Color("99828a"),dusk)
+		clouds=Color("324456").lerp(Color("1b2b40"),midnight).lerp(Color("af8b8e"),dusk)
 		afterglow=.49*dusk
 		density=.0081
 		street=1.
 		c.environment.ambient_light_color=Color("b7d5ed")
 		c.environment.ambient_light_energy=.006
+		c.environment.ambient_light_sky_contribution=.36+.045*dusk
 	else:
 		var noon=maxf(0.,sin(PI*clampf((hour-6.)/12.,0.,1.)))
 		var dawn=1.-smoothstep(6.,9.,hour)
@@ -133,6 +144,7 @@ func sync_clock(c,minute: int,night: bool):
 		street=maxf(1.-smoothstep(6.,7.25,hour),smoothstep(16.75,17.75,hour))
 		c.environment.ambient_light_color=Color("c3d6eb").lerp(Color("adc0e2"),low)
 		c.environment.ambient_light_energy=.055
+		c.environment.ambient_light_sky_contribution=.25
 	var direction=sun.global_basis.z.normalized()
 	material_now.set_shader_parameter("disc_color",sun.light_color)
 	material_now.set_shader_parameter("key_direction",direction)

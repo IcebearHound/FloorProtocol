@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, diffuse_lambert_wrap;
 
 // Rest-space coordinates follow the skin even when the head turns.
 // UV2 is millimetres from the nose; COLOR.g feathers into the original hair and ears.
@@ -46,6 +46,10 @@ void fragment() {
 	float coverage = COLOR.g;
 	vec3 albedo = mix(base * .80, skin, coverage);
 	ALBEDO = albedo * COLOR.b;
-	ROUGHNESS = mix(.87, .62, coverage);
-	SPECULAR = .27;
+	// Soft light around cheeks, a broader fabric response at the shoulder.
+	// Both lobes follow the incident light, including its colour and shadows.
+	ROUGHNESS = mix(.79, .64, coverage);
+	SPECULAR = mix(.22, .30, coverage);
+	RIM = mix(.18, .09, coverage);
+	RIM_TINT = mix(.68, .85, coverage);
 }

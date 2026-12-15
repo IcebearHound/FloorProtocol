@@ -24,8 +24,25 @@ float stars(vec3 ray) {
 	return smoothstep(0.986, 1.0, r.z) * (1.0 - smoothstep(0.0, 0.20, d));
 }
 
-void sky() {
-	vec3 ray = EYEDIR;
+// Indirect light, in linear radiance. Cool upper hemisphere, muted ground
+// return and one broad key reflection. No noise lookups in the cube pass.
+vec3 irradiance(vec3 ray) {
+	vec3 ground = night ? vec3(0.016, 0.017, 0.022) : vec3(0.097, 0.076, 0.061);
+	vec3 dome = night ? vec3(0.050, 0.087, 0.145) : vec3(0.188, 0.284, 0.426);
+	float high = smoothstep(-0.42, 0.92, ray.y);
+	vec3 indirect = mix(ground, dome, high);
+	float facing = max(0.0, dot(ray, key_direction));
+	vec3 key = night ? vec3(0.078, 0.138, 0.205) : vec3(0.55, 0.46, 0.35);
+	float west = max(dot(ray, glow_direction), 0.0);
+	indirect += (night ? 0.08 : 0.28) * vec3(1.0, 0.38, 0.13) * afterglow * west * west;
+	indirect += key * pow(facing, 13.0);
+	#if CURRENT_RENDERER == RENDERER_COMPATIBILITY
+		indirect = pow(indirect, vec3(1.0 / 2.2));
+	#endif
+	return indirect;
+}
+
+vec3 visible_sky(vec3 ray) {
 	float y = max(0.0, ray.y);
 	float dist = length(ray - key_direction);
 	float facing = max(dot(ray, key_direction), 0.0);
@@ -55,5 +72,13 @@ void sky() {
 	float disc = 1.0 - smoothstep(radius - 0.0015, radius + 0.0015, dist);
 	float glow = exp(-abs(dist - radius) * 54.0);
 	sky_tint += disc_color.rgb * (disc * (night ? 1.8 : 5.0) + glow * (night ? 0.11 : 0.48));
-	COLOR = mix(sky_tint, cloud, cover * 0.88) * (1.0 + 0.62 * min(ray.y, 0.0));
+	return mix(sky_tint, cloud, cover * 0.88) * (1.0 + 0.62 * min(ray.y, 0.0));
+}
+
+void sky() {
+	if (AT_CUBEMAP_PASS) {
+		COLOR = irradiance(EYEDIR);
+	} else {
+		COLOR = visible_sky(EYEDIR);
+	}
 }

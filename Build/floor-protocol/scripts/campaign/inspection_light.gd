@@ -11,6 +11,30 @@ const OCHRE=Color("df9237")
 const SCRAPE=Color("e2c69a")
 static var shells={}
 static var enamel: StandardMaterial3D
+static var lens: GradientTexture2D
+
+static func focus(lamp: SpotLight3D):
+	# Shape the existing cone rather than adding an unshadowed halo through
+	# closed doors. Compatibility uses the native angular falloff alone.
+	lamp.light_color=Color("fff1dd")
+	lamp.light_energy=1.32
+	lamp.light_specular=.32
+	lamp.spot_attenuation=.72
+	lamp.spot_angle_attenuation=.46
+	lamp.shadow_bias=.028
+	lamp.shadow_normal_bias=.52
+	lamp.shadow_blur=1.28
+	if RenderingServer.get_current_rendering_method()!="forward_plus": return
+	if not lens:
+		var falloff=Gradient.new()
+		falloff.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.98),Color(1,1,1,.78),Color(1,1,1,.42),Color(1,1,1,0)])
+		falloff.offsets=PackedFloat32Array([0.,.25,.5,.76,1.])
+		falloff.interpolation_mode=Gradient.GRADIENT_INTERPOLATE_CUBIC
+		lens=GradientTexture2D.new(); lens.gradient=falloff
+		lens.fill=GradientTexture2D.FILL_RADIAL
+		lens.fill_from=Vector2(.5,.5); lens.fill_to=Vector2(1.,.5)
+		lens.width=256; lens.height=256
+	lamp.light_projector=lens
 
 func collar(a,b,r,c: Color,finish=METAL,lip=.65):
 	turn(Vector3.ZERO,[Vector2(r-4,a),Vector2(r-lip,a),Vector2(r,a+lip),

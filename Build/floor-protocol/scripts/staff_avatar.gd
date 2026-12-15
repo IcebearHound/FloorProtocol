@@ -104,16 +104,18 @@ func install_detail():
 	detailed_face=null
 	if DisplayServer.get_name()=="headless" or not appearance.begins_with("cast/psx/Character_"): return
 	var path="res://assets/cast_detail/"+appearance.get_file().trim_prefix("Character_")+".res"
-	if not ResourceLoader.exists(path): return
+	var detailed=ResourceLoader.exists(path)
 	for body in model.find_children("*","MeshInstance3D",true,false):
 		if not body.skin or not body.mesh: continue
-		var original=body.get_active_material(0)
-		body.mesh=load(path)
-		if body.mesh.surface_get_material(0) is ShaderMaterial:
-			body.set_surface_override_material(0,null)
-			detailed_face=body
-		else:
+		if detailed:
+			var original=body.get_active_material(0)
+			body.mesh=load(path)
+			if body.mesh.surface_get_material(0) is ShaderMaterial:
+				body.set_surface_override_material(0,null)
+				detailed_face=body
+				return
 			body.set_surface_override_material(0,original)
+		preload("res://scripts/campaign/surface_finish.gd").clothing(body)
 		break
 
 func find_nodes(n: Node):

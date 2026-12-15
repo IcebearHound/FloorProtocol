@@ -6,6 +6,9 @@ var district: Node3D
 var closed_sign: Label3D
 var daylight: DirectionalLight3D
 func collect(node: Node):
+	# Room circuits, window spill and the shutter follow their own controls.
+	# Their startup energy is often zero, not an authored street-light level.
+	if node.name==&"HomeLighting": return
 	if node is Light3D:
 		if not node.has_meta("authored_energy"): node.set_meta("authored_energy",node.light_energy)
 		lamps.append(node)

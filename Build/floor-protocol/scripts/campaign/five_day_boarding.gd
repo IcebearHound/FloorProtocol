@@ -54,6 +54,10 @@ func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: Str
 	group.witness=key=="west_front"
 	props.add_child(group)
 	group.setup(bounds,inward,boards.size(),key=="north")
+	# These slats fold inside the glass. They take the light of the
+	# room, not the street sun that the closed screen is blocking.
+	for part in group.find_children("*","MeshInstance3D",true,false):
+		preload("res://scripts/render_layers.gd").set_mask(part,c.home_lighting.LAYER)
 	boards[key]=group
 	var at=bounds.get_center()+inward*.14
 	at.y=approach.y+1.25
