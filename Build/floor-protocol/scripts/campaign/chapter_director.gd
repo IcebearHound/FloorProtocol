@@ -1779,7 +1779,8 @@ func query_aim() -> String:
 		var key=str(hit.collider.get_meta("campaign_target",hit.collider.get_meta("door_target","")))
 		if State.FiveDay.refuge_door_locked(public,key) or five_day.preparation.boarding.sealed_window(public,key): return ""
 		if Layout.base_key(key)!="visitor" and targets.has(key) and Reach.accessible(p,targets[key]): return key
-	if five_day.enabled() and five_day.preparation.boarding.blocks_assist(hit,q.from,q.to): return ""
+	if five_day.enabled() and five_day.preparation.boarding.blocks_assist(hit,q.from,q.to):
+		return "five_warm_print" if five_day.preparation.boarding.warm_print(hit) else ""
 	# Looking down into the loaded tote must not offer to close the door
 	# behind the player. Direct door hits still operate the real leaf.
 	if looking_into_carrier(camera) and public.five_day.done.has("place"): return ""

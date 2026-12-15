@@ -51,6 +51,7 @@ func setup(world):
 func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: String):
 	var group=preload("res://scripts/campaign/folding_screen.gd").new()
 	group.name="Screen_"+key
+	group.witness=key=="west_front"
 	props.add_child(group)
 	group.setup(bounds,inward,boards.size(),key=="north")
 	boards[key]=group
@@ -198,6 +199,13 @@ func visuals():
 
 static func sealed_window(data: Dictionary,key: String) -> bool:
 	return key=="bath_window" and data.get("five_day",{}).get("world",{}).get("preparation",{}).get("boarding",{}).get("bath",false)
+
+func warm_print(hit: Dictionary) -> bool:
+	if hit.is_empty() or not hit.collider.has_meta("sealed_slat"): return false
+	var screen=boards.get("west_front")
+	if not is_instance_valid(screen) or not screen.secured or screen.prints.size()!=4 or not screen.is_ancestor_of(hit.collider): return false
+	var at=screen.to_local(hit.position)
+	return absf(at.x)<.78 and at.y>-.69 and at.y<.23 and at.z>0 and c.public.five_day.event=="D4-02" and c.phone_power.level()>0 and not c.phone_power.docked()
 
 func blocks_assist(hit: Dictionary,origin: Vector3,end: Vector3) -> bool:
 	# Only after trying a direct hit. The completed hardware must not

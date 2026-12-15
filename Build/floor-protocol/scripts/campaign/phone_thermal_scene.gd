@@ -1,4 +1,5 @@
 extends RefCounted
+const PrintTrace=preload("res://scripts/campaign/fourth_print.gd")
 ## Prepared map proxies are loaded before play. New live actors use a small queue.
 ## Source meshes are shared. Instances are written only when they change.
 const CELL=24.0
@@ -269,7 +270,9 @@ func create_proxy(id: int):
 	else: return
 	if proxy is GeometryInstance3D:
 		proxy.layers=source.layers; proxy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		proxy.material_override=material(row.temperature)
+		# A local trace has an IR response of its own, including its alpha
+		# mask. A flat proxy would turn every fingerprint into a solid tile.
+		proxy.material_override=source.infrared if source is PrintTrace else material(row.temperature)
 		proxy.lod_bias=source.lod_bias; proxy.extra_cull_margin=source.extra_cull_margin
 		proxy.visibility_range_end=source.visibility_range_end
 		proxy.visibility_range_end_margin=source.visibility_range_end_margin

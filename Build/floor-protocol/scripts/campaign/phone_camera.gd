@@ -431,7 +431,13 @@ func capture():
 	if is_instance_valid(captured_view): captured_view.scaling_3d_scale=saved_scale
 	if token!=generation or not is_instance_valid(view): return
 	var picture=captured_view.get_texture().get_image()
-	var problem=store_picture(picture,"前置" if front else "后置",thermal,zoom)
+	# Record the actual sensor (including free look), not the player's feet.
+	var frame=[]
+	if not front:
+		var pose=camera.get_camera_transform()
+		for axis in [pose.origin,pose.basis.z,pose.basis.y]:
+			frame.append_array([axis.x,axis.y,axis.z])
+	var problem=store_picture(picture,"前置" if front else "后置",thermal,zoom,frame)
 	if not problem.is_empty():
 		finder.notify(problem,true); phone.c.game.sound.ui("error")
 	else:
@@ -442,7 +448,7 @@ func capture():
 
 # A local picture, not proof for a host-side mission. Share the same limit,
 # index transaction and rollback for the phone shutter and received frames.
-func store_picture(picture: Image,lens: String,infrared: bool=false,magnification: float=1.0) -> String:
+func store_picture(picture: Image,lens: String,infrared: bool=false,magnification: float=1.0,frame: Array=[]) -> String:
 	storage()
 	if photos.size()>=60: return "相册已满，请先删除不需要的照片。"
 	var filename="IMG_%s_%s.png"%[int(Time.get_unix_time_from_system()),Time.get_ticks_msec()]
@@ -450,6 +456,10 @@ func store_picture(picture: Image,lens: String,infrared: bool=false,magnificatio
 		return "照片保存失败，请检查磁盘空间。"
 	var at=phone.c.game.local_player.global_position
 	photos.push_front({"file":filename,"day":phone.c.public.get("day",1),"time":phone.time_text(),"lens":lens,"thermal":infrared,"zoom":magnification,"position":[at.x,at.y,at.z]})
+	if not frame.is_empty():
+		photos.front().frame=frame
+		photos.front().scene=phone.c.public.get("stage","home")
+		photos.front().taken=int(Time.get_unix_time_from_system())
 	if save_index(): selected=filename; return ""
 	photos.pop_front(); DirAccess.remove_absolute(album+"/"+filename)
 	return "相册索引写入失败，照片未保存。"

@@ -15,6 +15,9 @@ var info: Label
 var strip: ScrollContainer
 var remove: Button
 var cancel: Button
+var compare: Button
+var wipe=preload("res://scripts/campaign/photo_wipe.gd").new()
+var partner=-1
 
 func setup(sensor):
 	camera=sensor
@@ -38,9 +41,12 @@ func setup(sensor):
 	unavailable.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	Registry.type(unavailable,Registry.BODY,19,Glass.MUTED)
 	mat.add_child(unavailable)
+	mat.add_child(wipe)
 	var bar=camera.phone.apps.row(stage)
 	info=camera.phone.apps.text(bar,"",18)
 	info.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	compare=action(bar,"滑动对照",toggle_compare,138)
+	compare.name="ComparePhoto"
 	cancel=action(bar,"取消",disarm,98)
 	remove=action(bar,"删除照片",erase,148)
 	remove.name="RemovePhoto"; disarm()
@@ -126,8 +132,9 @@ func _process(_delta):
 	set_process(false)
 
 func select(i: int):
-	disarm()
-	if selected==i: return
+	if selected==i:
+		disarm()
+		return
 	if selected>=0: rows[selected].remove_theme_stylebox_override("normal")
 	selected=i
 	rows[i].add_theme_stylebox_override("normal",Glass.style("selected",8))
@@ -140,15 +147,64 @@ func select(i: int):
 	if not unavailable.visible:
 		picture.texture=ImageTexture.create_from_image(image)
 		if not previews[i].texture: preview(i,image)
-	info.text="第 %d 天    %s      /      %s    %s    %.0f×"%[item.day,item.time,item.lens,"热成像" if item.thermal else "照片",item.zoom]
+	partner=find_partner(i) if picture.texture else -1
+	disarm()
+
+# Old album entries and received frames have no optical pose. Never guess
+# a match from a timestamp, the filename or the player's position.
+static func matches(a: Dictionary,b: Dictionary) -> bool:
+	for shot in [a,b]:
+		if shot.lens!="后置" or not shot.get("frame") is Array or shot.frame.size()!=9: return false
+		for value in shot.frame:
+			if typeof(value) not in [TYPE_INT,TYPE_FLOAT] or not is_finite(value): return false
+		if typeof(shot.get("taken")) not in [TYPE_INT,TYPE_FLOAT]: return false
+	if a.thermal==b.thermal or a.zoom!=b.zoom or a.day!=b.day or a.get("scene")!=b.get("scene"): return false
+	if absf(a.taken-b.taken)>120.: return false
+	for i in [0,3,6]:
+		var offset=Vector3(a.frame[i]-b.frame[i],a.frame[i+1]-b.frame[i+1],a.frame[i+2]-b.frame[i+2])
+		if offset.length()>(.025 if i==0 else .005): return false
+	return true
+
+func find_partner(i: int) -> int:
+	for distance in range(1,items.size()):
+		for j in [i-distance,i+distance]:
+			if j>=0 and j<items.size() and matches(items[i],items[j]): return j
+	return -1
+
+func toggle_compare():
+	if wipe.visible:
+		disarm()
+		return
+	if partner<0 or cancel.visible: return
+	var other=read(partner)
+	if not other or other.is_empty() or other.get_size()!=Vector2i(picture.texture.get_size()):
+		partner=-1; compare.hide()
+		info.text="无法对照，请重新拍摄另一张照片"
+		return
+	var second=ImageTexture.create_from_image(other)
+	if items[selected].thermal: wipe.open(second,picture.texture)
+	else: wipe.open(picture.texture,second)
+	if not previews[partner].texture: preview(partner,other)
+	picture.hide(); remove.hide()
+	info.text="拖动分界线"
+	compare.text="返回单张"
 
 func disarm():
+	wipe.close()
+	picture.visible=not items.is_empty()
+	compare.visible=partner>=0
+	compare.text="滑动对照"
 	cancel.hide(); remove.text="删除照片"
+	remove.visible=not items.is_empty()
 	remove.remove_theme_color_override("font_color")
+	if selected<0: return
+	var item=items[selected]
+	info.text="第 %d 天    %s      /      %s    %s    %.0f×"%[item.day,item.time,item.lens,"热成像" if item.thermal else "照片",item.zoom]
 
 func erase():
-	if selected<0: return
+	if selected<0 or wipe.visible: return
 	if not cancel.visible:
+		compare.hide()
 		cancel.show(); remove.text="确认删除"
 		remove.add_theme_color_override("font_color",Registry.RED)
 		return

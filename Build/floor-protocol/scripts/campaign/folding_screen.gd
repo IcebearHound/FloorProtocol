@@ -3,12 +3,16 @@ extends Node3D
 ## owns each site, so a partial pull never spends a kit or adds collision.
 const Paper=preload("res://scripts/campaign/prop_surface.gd")
 const Timber=preload("res://shaders/ash_slats.gdshader")
+const Ash=preload("res://assets/fieldwork/ash.png")
+const Metal=preload("res://shaders/painted_fittings.gdshader")
+const Enamel=preload("res://assets/fieldwork/enamel.png")
 const RAIL=Color("323936")
 const BRASS=Color("ad8750")
 const STEEL=Color("969489")
 const ENAMEL=Color("e49435")
 const BLACK=Color("1c201f")
 var rows=[]
+var plank_width=0.
 var height=0.
 var step=0.
 var handle: MeshInstance3D
@@ -21,6 +25,8 @@ const Sound=preload("res://scripts/world_interaction_audio.gd")
 const REPLIES=[.56,1.18,2.08]
 var seated_at=-1.
 var replies=0
+var witness=false
+var prints=[]
 
 static func rails(width: float) -> Array:
 	var marks=[]
@@ -70,12 +76,26 @@ func inspection_rim() -> ArrayMesh:
 			s.strip(pt-Vector2(3,1),pt+Vector2(3,1),2,45,46,BLACK)
 	return s.finish()
 
+func surface_hardware() -> ShaderMaterial:
+	var fitting=ShaderMaterial.new()
+	fitting.shader=Metal
+	fitting.set_shader_parameter("enamel",Enamel)
+	return fitting
+
 func board_part(timber: Node3D,solid: StaticBody3D,cut: int,size: Vector3,at=Vector3.ZERO):
 	var slat=MeshInstance3D.new()
 	var box=BoxMesh.new()
 	box.size=size
 	var grain=ShaderMaterial.new()
 	grain.shader=Timber
+	# Pick a different part of the scan per fold. The four pieces of the
+	# port share one continuous grain, even while the shutter is folding.
+	var dx=(.91 if cut%2==0 else -.91)/maxf(2.24,plank_width)
+	var start=Vector2(.5,.14+.72*fmod(cut*.381966,1.))
+	var scale_uv=Vector2(dx,-.73)
+	var origin=start+Vector2(at.x,at.y)*scale_uv
+	grain.set_shader_parameter("ash",Ash)
+	grain.set_shader_parameter("mapping",Vector4(dx,scale_uv.y,origin.x,origin.y))
 	grain.set_shader_parameter("cut",float(cut))
 	grain.set_shader_parameter("half_board",Vector2(size.x,size.y)*.5)
 	box.material=grain
@@ -95,7 +115,10 @@ func setup(bounds: AABB,inward: Vector3,number: int,inspection=false):
 	height=bounds.size.y
 	var count=maxi(3,ceili(height/.242))
 	step=height/count
+	plank_width=width
+	var finish=surface_hardware()
 	var trim=clip_set(width,step*497.)
+	trim.surface_set_material(0,finish)
 	var size=Vector3(width,step-.008,.072)
 	for n in count:
 		var row=Node3D.new()
@@ -119,6 +142,7 @@ func setup(bounds: AABB,inward: Vector3,number: int,inspection=false):
 				board_part(timber,solid,cut,Vector3(SLOT.x,lip,size.z),Vector3(offset,side*(size.y-lip)*.5,0))
 			var rim=MeshInstance3D.new()
 			rim.mesh=inspection_rim()
+			rim.mesh.surface_set_material(0,finish)
 			rim.rotation.x=PI/2
 			rim.position.x=offset
 			timber.add_child(rim)
@@ -131,6 +155,7 @@ func setup(bounds: AABB,inward: Vector3,number: int,inspection=false):
 		row.hide()
 	handle=MeshInstance3D.new()
 	handle.mesh=grip_mesh()
+	handle.mesh.surface_set_material(0,finish)
 	handle.rotation.x=PI/2
 	add_child(handle)
 	handle.hide()
@@ -163,13 +188,17 @@ func present(c,fraction: float,done: bool,closed: int):
 		if last<.14 and fraction>=.14 and not done: Sound.play(c,self,"slat_unroll")
 		if done and last>0.:
 			Sound.play(c,self,"slat_catch")
-			# After the first and final pane three quieter taps come back
-			# from the other side. Never replay on restoring a sealed room.
-			if closed in [1,8]:
+			# The porch window uses the same taps as the first and last
+			# pane, never a second set if the two coincide.
+			if witness or closed in [1,8]:
 				seated_at=now
 				replies=0
 	draw_to(fraction,done)
-	if seated_at<0.: return
+	if witness and (not active or not done):
+		clear_prints()
+	if seated_at<0.:
+		if witness and active and done: show_prints(4)
+		return
 	if not active or not done or now<seated_at or now-seated_at>REPLIES.back()+.45:
 		seated_at=-1.
 		rattle(0.)
@@ -179,9 +208,22 @@ func present(c,fraction: float,done: bool,closed: int):
 	if replies<REPLIES.size() and age>=REPLIES[replies]:
 		Sound.play(c,self,"slat_reply")
 		replies+=1
+		if witness: show_prints(replies)
 	if replies>0:
 		var dt=age-REPLIES[replies-1]
 		rattle(.024*sin(dt*60.)*exp(-dt*17.))
+
+func show_prints(count: int):
+	while prints.size()<count:
+		var mark=preload("res://scripts/campaign/fourth_print.gd").new()
+		mark.place(self,prints.size())
+		prints.append(mark)
+
+func clear_prints():
+	for mark in prints:
+		mark.hide()
+		mark.queue_free()
+	prints.clear()
 
 func rattle(offset: float):
 	# Move just the board and its clips. The newly secured collider stays put.

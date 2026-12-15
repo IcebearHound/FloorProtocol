@@ -306,6 +306,12 @@ func open(page: String,sound: bool=true):
 		c.game.request_action("inventory_bag","open" if page=="inventory" else "close")
 	trace_response("bag_action")
 	camera_app.stop()
+	# Only configure the lens after the normal custody, power and unlock
+	# gates. This is still the player's camera with the ordinary album.
+	if page=="print_camera":
+		page="camera"
+		camera_app.thermal=true; camera_app.front=false
+		camera_app.zoom=1.; camera_app.bearing=Vector2.ZERO
 	juxin.clear_chrome()
 	apps.entry=null; apps.chat_body=null; apps.shop_search=null
 	lock.field=null; lock.dots=null; lock.message=null; lock.pin_submit=Callable()

@@ -1,40 +1,35 @@
 shader_type spatial;
-// Local metres: the grain stays the same size on the narrow landing
-// casement and the wide living-room glass. Each slat has its own cut.
-uniform float cut=0.;
+// Every fold gets a strip of the same piece of sawn ash. Coordinates in
+// metres continue across the four cuts around the inspection opening.
+uniform sampler2D ash : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 half_board;
+uniform vec4 mapping;
+uniform float cut;
 varying vec2 face;
+varying vec2 grain_uv;
+
 void vertex() {
-	face=VERTEX.xy+vec2(0.,VERTEX.z*.41);
+	face = VERTEX.xy;
+	vec2 wrapped = face + NORMAL.xy * (VERTEX.z - .036);
+	grain_uv = wrapped * mapping.xy + mapping.zw;
 }
-float fleck(vec2 at) {
-	vec3 p=fract(at.xyx*.1031);
-	p+=dot(p,p.yzx+33.33);
-	return fract((p.x+p.y)*p.z);
-}
-float grain(vec2 at) {
-	vec2 n=floor(at);
-	vec2 k=fract(at);
-	k=k*k*(3.-2.*k);
-	return mix(mix(fleck(n),fleck(n+vec2(1.,0.)),k.x),
-		mix(fleck(n+vec2(0.,1.)),fleck(n+1.),k.x),k.y);
-}
+
 void fragment() {
-	vec2 p=face+vec2(cut*2.271,cut);
-	float wide=grain(p*vec2(2.,15.));
-	vec2 knot=vec2(fract(p.x*.71+.5)-.5,face.y-.04*sin(cut*34.));
-	float whorl=length(knot*vec2(1.,1.7));
-	float y=p.y+wide*.018+exp(-whorl*18.)*.018;
-	float fibres=grain(vec2(p.x*8.,y*260.));
-	float line=sin(y*594.+wide*19.+sin(p.x*14.)*1.3+fibres*2.);
-	float val=.38+.30*wide+.18*fibres+.1*line+.13*sin(cut*7.);
-	val-=.27*(1.-smoothstep(.0,.033,whorl));
-	float rim=min(half_board.x-abs(face.x),half_board.y-abs(face.y-.015));
-	vec3 stain=mix(vec3(.061,.026,.014),vec3(.386,.187,.074),clamp(val,0.,1.));
-	vec3 wood=mix(stain,vec3(.50,.31,.16),smoothstep(.66,.94,fibres)*(1.-smoothstep(.0,.028,rim)));
-	// Compatibility's output is sRGB. Preserve the low diffuse bounce
-	// inside the unpowered rooms without turning daylight timber orange.
-	ALBEDO=OUTPUT_IS_SRGB ? pow(wood,vec3(.4545)) : wood;
-	ROUGHNESS=.76+.16*fibres;
-	EMISSION=OUTPUT_IS_SRGB ? pow(wood*.088,vec3(.4545)) : wood*.088;
+	// Read the scan in its original colour space. Use the fibres to break
+	// up the cut edge and the roughness of what little varnish remains.
+	vec3 scan = texture(ash, grain_uv).rgb;
+	float field = textureLod(ash, grain_uv, 4.0).g;
+	float fibre = scan.g - field;
+	vec2 edge = half_board - abs(face);
+	float dist = min(edge.x, edge.y);
+	float wear = 1.0 - smoothstep(.001, .006 + .031 * max(fibre, 0.0), dist);
+	float rim = 1.0 - smoothstep(.0, .003, dist);
+	vec3 timber = scan * vec3(1.09, 1.16, 1.22) + fibre * .43;
+	timber *= .98 + .082 * sin(2.4 * cut);
+	timber = mix(timber, vec3(.80, .63, .42), wear * clamp(.34 + fibre * 5., .02, .83));
+	timber *= 1. - .29 * rim;
+	vec3 wood = pow(clamp(timber, vec3(.01), vec3(1.)), vec3(2.2));
+	ALBEDO = OUTPUT_IS_SRGB ? pow(wood, vec3(.4545)) : wood;
+	ROUGHNESS = clamp(.73 - 1.5 * fibre + wear * .18, .45, .94);
+	EMISSION = OUTPUT_IS_SRGB ? pow(wood * .122, vec3(.4545)) : wood * .122;
 }

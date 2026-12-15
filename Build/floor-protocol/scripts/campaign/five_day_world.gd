@@ -376,6 +376,7 @@ func panel(key: String) -> bool:
 	return true
 
 func hint(key: String) -> String:
+	if key=="five_warm_print": return "[ F ] 查看掌印余温"
 	if is_instance_valid(evacuation.transfer):
 		var tip=evacuation.transfer.hint(key)
 		if not tip.is_empty() or key=="five_evac_phone": return tip
@@ -609,6 +610,8 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
 		if code not in [KEY_F,KEY_E,KEY_Q,KEY_C,KEY_R,KEY_J,KEY_SPACE]: return false
+		if code==KEY_F and c.aim()=="five_warm_print":
+			c.handbook.open("print_camera"); return true
 		if code==KEY_F and medical_care.supports_panel(c.aim()): c.open_panel(c.aim()); return true
 		if code==KEY_E and c.aim()==underground.tools_line.KEY: c.request("five_well_tools","take",""); return true
 		if code==KEY_E and c.aim()==underground.brace.KEY: c.request("five_hatch_brace","take",""); return true

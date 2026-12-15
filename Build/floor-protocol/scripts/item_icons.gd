@@ -7,6 +7,10 @@ static var textures={}
 # Studio-lit equipment illustrations. Exact item IDs only: parts and upgrades
 # still have separate identities even though their legacy icon used one filename.
 const FIELD_ART = "res://assets/ui/items/field/"
+const FIELD_SCANS = {
+	"aid": "res://assets/fieldwork/aid.png",
+	"battery": "res://assets/fieldwork/battery.png",
+}
 const FIELD_IDS = [
 	"aid", "alley_module", "badge", "bandage", "battery", "blueprint", "bread",
 	"camera", "care_dressing", "case", "clean_laundry", "clinic_crate", "cloth", "contaminated_parcel",
@@ -29,7 +33,7 @@ static func field_texture(key: String) -> Texture2D:
 	var asset=field_asset_id(key)
 	if asset.is_empty(): return null
 	var name="field:"+asset
-	if not textures.has(name): textures[name]=load(FIELD_ART+asset+".svg")
+	if not textures.has(name): textures[name]=load(FIELD_SCANS.get(asset,FIELD_ART+asset+".svg"))
 	return textures[name]
 
 static func survival_texture(key: String) -> Texture2D:
