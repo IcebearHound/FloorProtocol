@@ -55,6 +55,8 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 		await step(4)
 		var place=c.safe07.service_view.setting
 		check(place.mode=="open" and place.knocks==3 and place.rice.scale.x>.99,"the far dish fills in three answering strokes")
+		check(place.empty.is_visible_in_tree() and place.empty.position==Vector3.UP*.041 and place.empty.mesh==place.opposite.get_child(0).mesh,"leave the printed bottom of the emptied bowl in reach")
+		check(not c.safe07.bowls.has(p.peer_id) and not place.empty.has_node("RiceAndStew"),"the near place holds no second meal")
 		print("ECHO after: ",place.mode," ray ",c.aim()," prompt ",c.prompt.text)
 		check(place.guest.shadow.is_visible_in_tree() and place.guest.pigment.get_shader_parameter("turn")>.95,"the empty chair turns after three answers")
 		await capture_endpoint("opposite")
@@ -84,6 +86,7 @@ func choose_evidence(station: String,choice: String) -> bool:
 func morning_conversation(station: String,choice: String) -> bool:
 	if station=="meal":
 		var place=c.safe07.service_view.setting
+		check(not place.empty.is_visible_in_tree(),"clear the near bowl before breakfast without moving the pencil mark")
 		var expected=expect_mark()
 		check(place.mode=="breakfast" and place.sticks.visible==expected,"personal marker survives sleep, or stays absent")
 		await aim(c.targets[station])

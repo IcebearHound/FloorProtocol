@@ -79,6 +79,9 @@ func tick(c,delta: float):
 			if fx.item=="pizza" and not fx.get("cue_attempted",false):
 				fx["cue_attempted"]=true; preload("res://scripts/world_interaction_audio.gd").play(c,prop,"cargo_pickup")
 		fx.time+=delta
+		if fx.item in preload("res://scripts/campaign/counter_meals.gd").EDIBLES and fx.time>=.92 and not fx.get("tasted",false):
+			fx["tasted"]=true
+			preload("res://scripts/campaign/counter_meals.gd").tasted(prop,fx.item,true)
 		if fx.item=="water":
 			if fx.station.is_empty() and fx.mode=="drink":
 				Spring.level(prop,Spring.after_sip(float(fx.time)))

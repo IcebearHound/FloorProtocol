@@ -16,6 +16,7 @@ var dining=false
 var bite: MeshInstance3D
 var pair=[]
 var opposite: Node3D
+var empty: MeshInstance3D
 var steam: MeshInstance3D
 var rice: MeshInstance3D
 var near_lamp: OmniLight3D
@@ -26,32 +27,50 @@ var mark_was_there=false
 var mode=""
 var knocks=0
 
-# The enamel lip, foot and well share a single indexed mesh. Keep the
-# original radius and underside plane: the morning pencil line goes there.
+# The morning pencil mark still uses the unbroken underside at -35 mm.
+# The grey-blue rim is visible in both bowls. Only the LAST bite uncovers
+# the whole printed rule on the inside face.
+const ENAMEL=preload("res://assets/fieldwork/one_portion.png")
+const WELL=[Vector2(0,-.022),Vector2(.045,-.022),Vector2(.077,-.018),Vector2(.101,-.006),Vector2(.120,.012),Vector2(.126,.032),Vector2(.131,.038)]
 static func porcelain() -> MeshInstance3D:
 	if china==null:
 		var profile=[Vector2(0,-.035),Vector2(.055,-.035),Vector2(.057,-.03),
 			Vector2(.074,-.028),Vector2(.102,-.014),Vector2(.121,.004),
-			Vector2(.131,.018),Vector2(.133,.024),Vector2(.135,.031),Vector2(.135,.036),
-			Vector2(.131,.038),Vector2(.126,.032),Vector2(.120,.012),Vector2(.101,-.006),
-			Vector2(.077,-.018),Vector2(.045,-.022),Vector2(0,-.022)]
+			Vector2(.131,.018),Vector2(.133,.024),Vector2(.135,.031),Vector2(.135,.036)]
+		for i in range(WELL.size()-1,-1,-1):profile.append(WELL[i])
 		var tool=SurfaceTool.new()
 		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		var white=Color("e5ddc6").srgb_to_linear()
-		for j in profile.size():
-			var slope=profile[mini(profile.size()-1,j+1)]-profile[maxi(0,j-1)]
-			for i in 48:
-				var v=Vector2.RIGHT.rotated(i*TAU/48.)
-				var p=profile[j]
-				tool.set_normal(Vector3(v.x*slope.y,-slope.x,v.y*slope.y).normalized())
-				tool.set_color(RIM.srgb_to_linear() if j in [7,9,10] else white)
-				tool.add_vertex(Vector3(v.x*p.x,p.y,v.y*p.x))
-				if j==0: continue
-				var a=(j-1)*48+i; var b=(j-1)*48+(i+1)%48
-				for k in [a,b,a+48,b,b+48,a+48]: tool.add_index(k)
+		# Separate the UV islands while retaining the same normal at each
+		# join. Top-down print uses the guest's real viewing direction.
+		var cursor=0
+		for j in profile.size()-1:
+			for side in 2:
+				var ring=j+side
+				var slope=profile[mini(profile.size()-1,ring+1)]-profile[maxi(0,ring-1)]
+				var p=profile[ring]
+				for i in 65:
+					var v=Vector2.RIGHT.rotated(i*TAU/64.)
+					var uv=Vector2(.75,.617)+v*p.x*Vector2(1.7,2.55)
+					if j>=10:
+						uv=Vector2(.25,.62)+v*p.x*Vector2(1.813,2.72)
+					elif j>=3 and j<=6:
+						var u=absf(i-32.)/32.
+						uv=Vector2(.008+.984*u,.024+.199*(7.-ring)/4.)
+					tool.set_uv(uv)
+					tool.set_normal(Vector3(v.x*slope.y,-slope.x,v.y*slope.y).normalized())
+					tool.set_color(RIM.srgb_to_linear() if j in [7,8,9] else Color.WHITE)
+					tool.add_vertex(Vector3(v.x*p.x,p.y,v.y*p.x))
+			for i in 64:
+				var a=cursor+i
+				if profile[j].x>0.:
+					for k in [a,a+1,a+65]:tool.add_index(k)
+				if profile[j+1].x>0.:
+					for k in [a+1,a+66,a+65]:tool.add_index(k)
+			cursor+=130
 		var glaze=StandardMaterial3D.new()
 		glaze.vertex_color_use_as_albedo=true; glaze.roughness=.29
-		glaze.cull_mode=BaseMaterial3D.CULL_DISABLED
+		glaze.albedo_texture=ENAMEL
+		glaze.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		tool.set_material(glaze)
 		china=tool.commit()
 	var shape=MeshInstance3D.new(); shape.mesh=china
@@ -60,8 +79,15 @@ static func porcelain() -> MeshInstance3D:
 static func set_portion(food: MeshInstance3D,amount: float):
 	food.visible=amount>.003
 	var radius=sqrt(clampf(amount,.002,1.))
-	food.scale=Vector3(radius,1.,radius)
-	food.position.y=-.053*(1.-radius)
+	food.scale=Vector3(radius,.45+.55*radius,radius)
+	# Slide the meniscus down the inner wall instead of leaving a floating
+	# disc as the portion shrinks (and on the opposite side, grows).
+	var edge=radius*Food.FILL_RADIUS
+	for j in range(1,WELL.size()):
+		if edge>WELL[j].x:continue
+		var h=remap(edge,WELL[j-1].x,WELL[j].x,WELL[j-1].y,WELL[j].y)
+		food.position.y=h-food.scale.y*Food.FILL_Y
+		break
 
 # Short pairs of pitched ceramic modes with a dry wooden onset.
 static func clink(hz: float) -> AudioStreamWAV:
@@ -80,6 +106,13 @@ static func clink(hz: float) -> AudioStreamWAV:
 func install(c):
 	name="UnclaimedPlace"
 	add_child(guest); guest.install()
+	# Leave the emptied vessel in front of the diner. Never create a
+	# second serving, interaction target, ticket or inventory entitlement.
+	empty=porcelain()
+	add_child(empty)
+	empty.name="OnePerPerson"
+	empty.position.y=.041
+	empty.hide()
 	opposite=mount(self,OTHER)
 	opposite.name="Reflection"
 	opposite.add_child(porcelain())
@@ -181,6 +214,7 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 	mode="idle"
 	dining=false
 	bite.hide()
+	empty.hide()
 	if stage=="morning":
 		mode="breakfast"
 		guest.pose(0.,STROKES,ANSWER,1.)
@@ -208,6 +242,7 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 		mode="eating"
 		eat(c,clampf((float(c.public.total_time)-float(task.started))/c.safe07.DURATIONS.eat,0.,1.))
 		return
+	empty.visible=stage=="intake"
 	mode="marked" if marked else "open"
 	opposite.position=OTHER
 	set_portion(rice,1.); steam.show()

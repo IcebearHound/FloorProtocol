@@ -108,7 +108,13 @@ func drill():
 	check(p.held_arms.visible and p.arm_motion.item_models.food.visible and grip.contact_error<.001 and not is_instance_valid(grip.arms) and not bottle.get_node("OpenSpout").visible,"bowl supported on the animated palm in both views")
 	await create_timer(.36).timeout
 	await floor_test.shot("taste")
-	await create_timer(1.9).timeout
+	var fx=c.nutrition_view.effects.get(p.peer_id,{})
+	while float(fx.get("time",2))<1.1 and c.nutrition_view.effects.has(p.peer_id): await process_frame
+	var body=c.nutrition_view.props.get(p.peer_id)
+	var closeup=p.arm_motion.item_models.food.find_child("Serving_food",true,false)
+	check(is_instance_valid(body) and body.find_child("Serving_food",true,false).mesh==meals.bites.food and closeup.is_visible_in_tree() and closeup.mesh==meals.bites.food,"the first sip lowers the broth for owner and bystanders")
+	await floor_test.shot("second")
+	await create_timer(1.65).timeout
 	await tap(KEY_B); await click(slot_for("battery"))
 	check(not receipt.visible and phone.field_benefit.rows[0][3]==27,"receipt clears and cell clamps to remaining capacity")
 	await click(phone.inventory_use)

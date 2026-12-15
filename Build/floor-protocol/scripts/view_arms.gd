@@ -216,6 +216,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 			if is_instance_valid(chapter) and chapter.active: preload("res://scripts/story_document_model.gd").update(model,chapter.public)
 		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
 		if model.visible and key in Props.Meals.MENU:
+			Props.Meals.tasted(model,key,false)
 			model.transform=ration_pose(key,0.,shift+lower)
 		elif model.visible and (key in Props.ON_PALM or key=="water") and key not in Props.SUPPLIES:
 			var pitch=.12 if key=="water" else .25
@@ -245,6 +246,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
 			model.transform=ration_pose(key,float(meal.time),shift+lower)
 			if key=="water": Props.Meals.Spring.level(model,Props.Meals.Spring.after_sip(float(meal.time)))
+			elif key in Props.Meals.MENU: Props.Meals.tasted(model,key,float(meal.time)>=.92)
 		if key=="pizza": model.rotation=Vector3(-.55,PI,.08)
 		if key in ["hatch_bar","hatch_brace"] and model.visible:
 			var work="pin" if key=="hatch_bar" else "bar"
@@ -390,10 +392,21 @@ func reach_hand(equipment,age: float,handle: Vector3=Vector3.INF,overhand: bool=
 func ration_pose(item: String,t: float,offset: Vector3) -> Transform3D:
 	var raise=smoothstep(.13,.83,t)*(1.0-smoothstep(1.05,1.47,t))
 	var start=Vector3(.174,-.194,-.513)
-	var end=Vector3(.048,-.171,-.244) if item=="water" else Vector3(.035,-.181,-.264)
-	var tilt=.12+raise*(1.40+.09*smoothstep(.85,1.04,t)) if item=="water" else .25+raise*.16
-	var pose=Basis(Vector3.BACK,-.05+raise*.08)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.UP,-.52 if item=="water" else -1.13)
-	return Transform3D(pose,start.lerp(end,raise)+offset*(1.0-.85*raise)+Vector3.DOWN*.44*smoothstep(1.16,1.5,t))
+	var end=Vector3(.048,-.171,-.244)
+	var tilt=.12+raise*(1.40+.09*smoothstep(.85,1.04,t))
+	var turn=-.52
+	var lower=1.16
+	if item!="water":
+		# Ease back from the lips before the hand drops. The cut edge
+		# faces the lens; keep the bowl steady enough to see inside.
+		var pastry=item in ["bread","muffin","sandwich"]
+		raise=smoothstep(.13,.83,t)*(1.-smoothstep(.98,1.34,t))
+		turn=.43+raise*.42 if pastry else .05
+		end=Vector3(.051,-.146,-.235) if pastry else Vector3(.039,-.14,-.282)
+		tilt=.12+raise*.16 if pastry else .18+raise*.20
+		lower=1.31
+	var pose=Basis(Vector3.BACK,-.05+raise*.08)*Basis(Vector3.RIGHT,tilt)*Basis(Vector3.UP,turn)
+	return Transform3D(pose,start.lerp(end,raise)+offset*(1.0-.85*raise)+Vector3.DOWN*.44*smoothstep(lower,1.5,t))
 
 func overlay_to_world(point: Vector3) -> Vector3:
 	# Match normalized screen coordinates at the same camera-space depth.

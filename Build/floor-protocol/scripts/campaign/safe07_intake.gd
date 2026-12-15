@@ -451,7 +451,11 @@ func input(key: String,code: int) -> bool:
 
 func bowl() -> Node3D:
 	var root=Node3D.new()
-	root.add_child(Setting.porcelain())
+	var vessel=Setting.porcelain()
+	# This service bowl lives in the map frame; the second one lives on
+	# the rotated place setting. Both stamps should face the actual seat.
+	vessel.rotation.y=-PI*.5
+	root.add_child(vessel)
 	CounterService.fill_bowl(root)
 	return root
 

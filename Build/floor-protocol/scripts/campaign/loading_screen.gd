@@ -190,6 +190,17 @@ func prepare_runtime(ticket: int) -> bool:
 			slice_start=Time.get_ticks_usec()
 	if ticket!=generation: return false
 	if not pending.is_empty() and not await read_resources([pending],ticket): return false
+	# Build before the first mouth contact, not in a live 60 Hz hand pose.
+	# Share immutable meshes with the pack, the baker and every local player.
+	var meals=load("res://scripts/campaign/counter_meals.gd")
+	for key in meals.EDIBLES:
+		for tasted in [false,true]:
+			if ticket!=generation:return false
+			meals.portion(key,tasted)
+			if Time.get_ticks_usec()-slice_start>=5000:
+				await get_tree().process_frame
+				slice_start=Time.get_ticks_usec()
+	if ticket!=generation:return false
 	runtime_ready=true
 	return ticket==generation
 

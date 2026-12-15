@@ -208,35 +208,15 @@ func idle(index: int,actor):
 		report.erase("medical")
 	elif index==2: report.erase("take")
 
-# The existing CC0 inventory curry supplies only the food pixels. The bowl
-# remains the original world mesh and moves through the same one-portion path.
-const RiceSheet=preload("res://assets/food/Red_Curry_Rice_Bowl.png")
+# Keep the object that the server hands over, including the reflection's
+# independent portion. The printed bottom remains part of the bowl.
+const FILL_RADIUS=.1224
+const FILL_Y=.020
 static var rice_mesh: ArrayMesh
-static var rice_material: StandardMaterial3D
-
-static func rice_vertex(tool: SurfaceTool,radius: float,step: int):
-	var angle=TAU*float(step)/40.0
-	var polar=Vector2(cos(angle),sin(angle))*radius
-	# First angled dish in the 96×96-cell atlas. Remap the visible
-	# ellipse of the food, not the shaded profile of the source bowl.
-	tool.set_uv((Vector2(48,35.5)+polar*Vector2(28.5,9.25))/RiceSheet.get_size())
-	tool.set_normal((Vector3.UP+Vector3(polar.x,0,polar.y)*.22).normalized())
-	var rise=.019*(1.0-radius*radius)+.006*maxf(0.0,polar.x)*(1.0-radius)
-	tool.add_vertex(Vector3(polar.x*.120,.036+rise,polar.y*.120))
-
 static func fill_bowl(bowl: Node3D):
 	if rice_mesh==null:
-		var tool=SurfaceTool.new(); tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		for seg in range(40):
-			rice_vertex(tool,0.0,seg); rice_vertex(tool,.33,seg); rice_vertex(tool,.33,seg+1)
-			for inner in [.33,.66]:
-				var radius=float(inner)
-				var edge=minf(1.0,radius+.34)
-				rice_vertex(tool,radius,seg); rice_vertex(tool,edge,seg); rice_vertex(tool,edge,seg+1)
-				rice_vertex(tool,radius,seg); rice_vertex(tool,edge,seg+1); rice_vertex(tool,radius,seg+1)
-		rice_mesh=tool.commit()
-		rice_material=StandardMaterial3D.new(); rice_material.albedo_texture=RiceSheet
-		rice_material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_NEAREST; rice_material.roughness=.78
-		rice_material.cull_mode=BaseMaterial3D.CULL_DISABLED
-	var food=MeshInstance3D.new(); food.name="RiceAndStew"; food.mesh=rice_mesh; food.material_override=rice_material
+		rice_mesh=preload("res://scripts/campaign/porcelain_kitchen.gd").new().ration(FILL_RADIUS,FILL_Y)
+	var food=MeshInstance3D.new()
+	food.name="RiceAndStew"
+	food.mesh=rice_mesh
 	bowl.add_child(food)
