@@ -72,6 +72,15 @@ func move_direct(goal: Vector3,delta: float,arrival: float=.05):
 
 func travel(c,goal: Vector3,delta: float):
 	if not pursuit.swing.is_empty(): return
+	# An idle walker at a final stop used to plan a fresh doorway route
+	# sixty times a second. Recheck static support every tick: moving ground,
+	# displacement, pursuit and an active doorway lane still use normal travel.
+	if not can_jump and not hopping and not precise_steps and not moving and near(goal,.02) and absf(global_position.y-goal.y)<.38 and not c.five_day.chase_lanes.has(get_instance_id()) and preload("res://scripts/player_motion_guard.gd").idle_supported(self):
+		velocity=Vector3.ZERO
+		hop_cooldown=maxf(0,hop_cooldown-delta)
+		if is_instance_valid(avatar): avatar.locomotion="idle"
+		c.compound_gates.contact(self)
+		return
 	var doorway=normal_door_waypoint(c,goal)
 	if doorway.is_finite(): move_direct(doorway,delta,.005); return
 	if can_jump: super.travel(c,goal,delta); return

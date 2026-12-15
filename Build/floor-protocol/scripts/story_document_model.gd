@@ -22,6 +22,38 @@ static func label(parent: Node3D,name_tag: String,text: String,at: Vector3,pixel
 	node.text=text; node.position=at; node.pixel_size=pixel; node.font_size=28; node.outline_size=0
 	node.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); node.modulate=Color("263c43")
 	node.billboard=BaseMaterial3D.BILLBOARD_DISABLED; node.no_depth_test=false; return node
+# The shopkeeper circles the same pair the player marked. Print landmarks
+# over the surveyed footprints; the paper does not invent a walkable path.
+static func street_print() -> String:
+	const Stencil=preload("res://scripts/campaign/wayfinding.gd")
+	const Scale=1.60
+	const Origin=Vector2(284,349)
+	var atlas=preload("res://scripts/campaign/phone_map.gd").atlas
+	var plan=""
+	var stamps=""
+	var pigments={"road":"#fffef4","park":"#98b38e","paving":"#cec2ac"}
+	for surface in atlas.surfaces:
+		if not pigments.has(surface.kind): continue
+		var points=PackedStringArray()
+		for point in surface.points:
+			var at=Origin+Vector2(point[0],point[1])*Scale
+			points.append("%.2f,%.2f"%[at.x,at.y])
+		plan+='<polygon points="'+" ".join(points)+'" stroke="none" fill="'+pigments[surface.kind]+'"/>'
+	for b in atlas.buildings:
+		var span=Vector2(b.bounds_size[0],b.bounds_size[2])*Scale
+		if span.x<=0 or span.y<=0 or b.id=="residents": continue
+		var corner=Origin+Vector2(b.bounds_min[0],b.bounds_min[2])*Scale
+		var center=corner+span*.5
+		var tone="#aec0ae" if Stencil.SITES.has(b.id) else "#ccc6b5"
+		plan+='<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="%s" stroke="#697873" stroke-width="1.6"/>'%[corner.x,corner.y,span.x,span.y,tone]
+		if b.id in ["A02","B05","B01","B07"]:
+			var circled=b.id in ["A02","B05"]
+			var paint="#ad4332" if circled else "#335558"
+			stamps+='<g transform="translate(%.2f %.2f)">'%[center.x,center.y]
+			if circled: stamps+='<path d="M20 16C54 -32 -28 -40 -29 1C-32 34 24 37 29 7" stroke="'+paint+'" stroke-width="4"/>'
+			stamps+='<circle r="21" fill="'+paint+'" stroke="none"/><path transform="translate(-15 -15) scale(1.25)" d="'+Stencil.PATHS[Stencil.SITES[b.id]]+'" stroke="#fff4d7" stroke-width="2.1"/></g>'
+	return plan+stamps+'<path d="M539 147l-12 40 12-7 12 7z" stroke="none" fill="#345459"/>'
+
 static func art(key: String) -> Texture2D:
 	if textures.has(key): return textures[key]
 	var ink="#36535a"; var marks=""
@@ -31,23 +63,17 @@ static func art(key: String) -> Texture2D:
 			# are a schematic, with no invented metric distances or identifiers.
 			marks='<path d="M65 230H415V140H535M65 230V140M415 230V330"/><rect x="54" y="129" width="22" height="22"/><rect x="455" y="130" width="12" height="22"/><rect x="404" y="285" width="22" height="12"/><circle cx="110" cy="230" r="12"/><circle cx="415" cy="230" r="8"/><g stroke-width="3.8" transform="translate(98 380) scale(2.05)">'+Blueprint.HATCH_VIEW_MARKS+'</g>'
 		"paper_map":
-			# Reuse the same existing cartography asset as the offline phone map.
-			var atlas=preload("res://scripts/campaign/phone_map.gd").atlas
-			var scale_factor=minf(520.0/float(atlas.bounds[2]),410.0/float(atlas.bounds[3]))
-			for surface in atlas.surfaces:
-				if surface.kind not in ["road","paving","park"]: continue
-				var points=[]
-				for point in surface.points: points.append("%.2f,%.2f"%[40+(point[0]-atlas.bounds[0])*scale_factor,145+(point[1]-atlas.bounds[1])*scale_factor])
-				marks+='<polygon points="'+" ".join(points)+'" stroke="none" fill="'+("#c2d4bc" if surface.kind=="park" else "#d5d5c8")+'"/>'
-			for building in atlas.buildings:
-				var pos=building.bounds_min; var dimensions=building.bounds_size
-				marks+='<rect x="%.2f" y="%.2f" width="%.2f" height="%.2f" fill="#94aaa0" stroke="#6a8077" stroke-width="1"/>'%[40+(pos[0]-atlas.bounds[0])*scale_factor,145+(pos[2]-atlas.bounds[1])*scale_factor,dimensions[0]*scale_factor,dimensions[2]*scale_factor]
+			marks=street_print()
 		"plate_rubbing":
-			marks='<rect x="65" y="165" width="470" height="220" rx="8"/><path d="M80 180L520 370M80 220L470 380M130 165L530 330M80 290L320 385" stroke="#c6c6b9" stroke-width="3"/><path d="M100 205H500M100 345H500"/>'
+			textures[key]=preload("res://assets/fieldwork/frottage.png")
+			return textures[key]
 		"laundry_ticket":
-			marks='<rect x="100" y="160" width="400" height="240" stroke-dasharray="16 12"/><path d="M220 210L185 315H335M300 205V355" stroke-width="18"/><path d="M370 215H445M370 245H445M370 275H445"/>'
+			textures[key]=preload("res://assets/fieldwork/washer_stub.png")
+			return textures[key]
 	var stock='<rect width="600" height="760" fill="#d9d1b8"/><path d="M0 380H600V760H0Z" fill="#d4caae"/>'
-	if key=="blueprint":
+	if key=="paper_map":
+		stock='<rect width="600" height="760" fill="#f2ecdc"/><rect x="20" y="22" width="560" height="714" fill="none" stroke="#446260" stroke-width="4"/>'
+	elif key=="blueprint":
 		ink="#1e495a"
 		stock='<rect width="600" height="760" fill="#c0cebf"/><path d="M0 380H600V760H0Z" fill="#b3c4b9"/>'
 		var grid=""
@@ -58,6 +84,7 @@ static func art(key: String) -> Texture2D:
 	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="600" height="760" viewBox="0 0 600 760">'+stock+'<path d="M38 112H562M38 '+('645' if key=="blueprint" else '570')+'H562" stroke="#a4afa5" stroke-width="3"/><g fill="none" stroke="'+ink+'" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">'+marks+'</g>'+('' if key=="blueprint" else '<path d="M60 650H540M60 680H420" fill="none" stroke="#b3b9ad" stroke-width="4"/>')+'</svg>'
 	var image=Image.new(); var error=image.load_svg_from_string(svg)
 	if error!=OK: push_error("Cannot rasterize printed document: "+key); return null
+	image.generate_mipmaps()
 	textures[key]=ImageTexture.create_from_image(image); return textures[key]
 static func create(key: String,library) -> Node3D:
 	var root=Node3D.new(); root.name="Printed_"+key; root.set_meta("document_key",key)
@@ -77,14 +104,26 @@ static func create(key: String,library) -> Node3D:
 	root.set_meta("asset_source","res://assets/library/office/paper_single_sheet.glb")
 	var face=MeshInstance3D.new(); face.name="PrintedFace"; root.add_child(face)
 	var plane=QuadMesh.new(); plane.size=Vector2(.215,.275); face.mesh=plane; face.position.z=.0011
-	var print_material=StandardMaterial3D.new(); print_material.albedo_texture=art(key); print_material.roughness=.96; face.material_override=print_material
+	var print_material=StandardMaterial3D.new()
+	print_material.albedo_texture=art(key)
+	print_material.roughness=.96
+	print_material.detail_enabled=key in ["paper_map","blueprint"]
+	print_material.detail_albedo=preload("res://assets/fieldwork/folded_linen.png")
+	print_material.detail_blend_mode=BaseMaterial3D.BLEND_MODE_MUL
+	print_material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	face.material_override=print_material
+	# The ticket is its own front print. Do not set another title on top.
+	if key=="laundry_ticket": return root
 	label(root,"DocumentTitle",TYPES[key],Vector3(0,.11,.0015),.00048)
 	if key=="blueprint":
 		var stamp=label(root,"SegmentMark","",Vector3(-.043,.034,.0015),.00079)
 		stamp.modulate=Color("993d27"); stamp.rotation.z=.09
 		label(root,"HatchOrientation","卫生间盖板 · 从门口看",Vector3(0,.007,.0015),.00036)
-	label(root,"DocumentDetail","线路示意 · 非等比例" if key=="blueprint" else "原件随行 · 展开核对",Vector3(0,-.112 if key=="blueprint" else -.10,.0015),.00031 if key=="blueprint" else .00019)
-	if key=="plate_rubbing": label(root,"SectionIdentifier","区段 / 旁路",Vector3(0,.015,.0015),.00038)
+	var note={"paper_map":"六一二便利店   /   A 栋住所","blueprint":"线路示意 · 非等比例","plate_rubbing":"检修段号   /   旁路模块"}
+	label(root,"DocumentDetail",note.get(key,"原件"),Vector3(0,-.112 if key=="blueprint" else -.081,.0015),.00033)
+	if key=="plate_rubbing":
+		var section=label(root,"SectionIdentifier","区段 / 旁路",Vector3(0,0,.0015),.00078)
+		section.modulate=Color("302e30"); section.rotation.z=-.017
 	return root
 static func update(root: Node3D,view: Dictionary):
 	var key=str(root.get_meta("document_key",""))

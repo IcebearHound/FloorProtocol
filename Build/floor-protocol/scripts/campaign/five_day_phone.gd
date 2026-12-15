@@ -343,6 +343,7 @@ func decision_card(apps,group: String,options: Array):
 
 func track(apps,target: String,event: String):
 	c.handbook.tracked_place=target; c.handbook.tracked_event=event; c.handbook.map_route_mode="task"
+	c.handbook.map_frame_request=true
 	apps.phone.open("map",false)
 
 func actions(apps,parent: Control,station: String):

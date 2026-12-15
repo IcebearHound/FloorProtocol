@@ -102,6 +102,7 @@ func map_search(parent: Control=null,include_navigation: bool=true):
 		var button=action(places,place[0],func():
 			c.handbook.tracked_place=place[1]; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
 			c.handbook.clear_approach_intent()
+			c.handbook.map_frame_request=c.Layout.active(c)
 			phone.open("map",false))
 		Signs.decorate(button,"apartment" if place[1]=="lift_call_0" else Signs.symbol(place[1]),19)
 		button.custom_minimum_size.x=116; button.add_theme_font_size_override("font_size",16)
@@ -117,6 +118,7 @@ func map_search(parent: Control=null,include_navigation: bool=true):
 func navigate_current_task():
 	c.handbook.tracked_place=""; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
 	c.handbook.select_current_approach()
+	c.handbook.map_frame_request=c.Layout.active(c) and not c.handbook.destination().is_empty()
 	phone.open("tasks" if c.five_day.enabled() and c.handbook.destination().is_empty() else "map",false)
 
 func tasks():

@@ -1093,7 +1093,7 @@ func place_map_pin(id: int,at: Vector2,remove: bool=false,pin_layer: int=0) -> b
 		if not landing.is_finite(): return reject_map_pin(id,"标点未更新：所选楼层没有可站立的落脚点，或导航尚未就绪。请换个位置或稍后重试；原标点已保留。")
 		map_pins[str(id)]={"x":landing.x,"y":landing.y,"z":landing.z,"layer":pin_layer,"name":str(game.roster.get(id,{}).get("name","队友")).left(24)}
 	if not game.practice: _map_pin_view.rpc(map_pins)
-	if not remove and five_day.enabled(): five_day.record_map_pin(id,at)
+	if not remove and pin_layer==0 and five_day.enabled(): five_day.record_map_pin(id,at)
 	return true
 
 func reject_map_pin(id: int,reason: String) -> bool:
@@ -1564,6 +1564,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
+		if modal_key=="handbook" and handbook.page=="inventory" and event.is_action_pressed("pause") and handbook.phone.exit_inspection(): return true
 		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true
 		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
 		if modal_key=="lift_control" and elevator.key_input(event): return true
@@ -2868,6 +2869,8 @@ func update_cameras():
 		if not views.has(key) or not targets.has("camera_"+key): continue
 		if not optical_views.has(key):
 			var v=SubViewport.new(); v.size=Vector2i(384,216); v.world_3d=game.get_world_3d(); v.render_target_update_mode=SubViewport.UPDATE_DISABLED; add_child(v)
+			# A monitor sees the same walls and openings as the player.
+			v.use_occlusion_culling=get_viewport().use_occlusion_culling
 			load("res://scripts/campaign/horror_presentation.gd").camera_fx(v,game.horror_fx)
 			var cam=Camera3D.new(); cam.name="OpticalCamera"; cam.fov=78; cam.environment=device_optical_environment(); cam.cull_mask=5; v.add_child(cam); cam.position=views[key][0]; cam.look_at(views[key][1]); optical_views[key]=v
 			if five_day.enabled() and key=="yard": cam.fov=95

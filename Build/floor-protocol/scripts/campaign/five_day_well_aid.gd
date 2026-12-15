@@ -78,7 +78,8 @@ func move(body,actor: Dictionary,delta: float):
 	if body.global_position.distance_to(goal)<.25: s.waypoint=clampi(int(s.waypoint)+(1 if inward else -1),0,ROUTE.size()-1)
 	actor.phase="well_approach" if inward else "well_alarm" if s.alarm_on else "well_wait"
 	for p in c.game.players.values():
-		if p.downed or p.hidden or p.traversing or c.residential_space.inside_home(c,p.global_position): continue
+		if p.downed or p.hidden or p.traversing or body.global_position.distance_to(p.global_position)>1.25: continue
+		if c.residential_space.inside_home(c,p.global_position): continue
 		body.pursuit.present_target(c,body,p,1.25)
 func visuals():
 	if not is_instance_valid(sound): return

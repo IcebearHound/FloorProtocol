@@ -1,11 +1,34 @@
 extends RefCounted
 class UndergroundOcclusionGroup extends Node3D:
 	var original_ranges=[]
+	var station: Node3D
+	var sky: DirectionalLight3D
+	var enclosed=false
+
+	func _process(_delta):
+		var eye=get_viewport().get_camera_3d()
+		var inside=false
+		if is_instance_valid(eye) and not eye.get_cull_mask_value(3):
+			var at=station.to_local(eye.global_position)
+			# Sealed halls, both platform tracks and the departure bore. Keep
+			# daylight on the street stair, open wells and all upper floors.
+			inside=at.y < -3.8 and at.z < -66 and at.z > -84 and at.x > -33 and at.x < 270
+		if inside==enclosed: return
+		enclosed=inside
+		# Layer 3 is the exterior/third-person view (also every home CCTV).
+		# Do not switch off the Sun for remote footage filmed on the surface.
+		preload("res://scripts/render_layers.gd").set_mask(sky,4 if enclosed else 1)
+
 	func _exit_tree():
+		if enclosed and is_instance_valid(sky) and sky.layers==4:
+			preload("res://scripts/render_layers.gd").set_mask(sky,1)
 		for row in original_ranges:
 			var source=row[0].get_ref()
 			if is_instance_valid(source): source.visibility_range_end=row[1]; source.visibility_range_end_margin=row[2]
 	func build(map: Node3D,excluded: Array):
+		station=map
+		sky=map.get_node_or_null("Sun") as DirectionalLight3D
+		set_process(sky!=null and sky.layers==1 and map.has_node("Underground/MetroEnclosure"))
 		var source=map.get_node_or_null("Underground")
 		if source==null: return
 		var groups={}; var inverse=global_transform.affine_inverse()
@@ -185,7 +208,7 @@ func prepare_underground_occlusion():
 	# This runs after static_scene_prepared and the real event adapters, so
 	# source cuts/portals have their final geometry. No static bake is changed.
 	if not is_instance_valid(root) or root.has_node("OriginalUndergroundOcclusion"): return
-	if RenderingServer.get_current_rendering_method()!="forward_plus" or not root.get_viewport().use_occlusion_culling: return
+	if RenderingServer.get_current_rendering_method() not in ["forward_plus","gl_compatibility"] or not root.get_viewport().use_occlusion_culling: return
 	var excluded=[]
 	for row in false_platform.train+evacuation.train_parts+evacuation.door_records:
 		var node=row.get("node",row.get("source"))

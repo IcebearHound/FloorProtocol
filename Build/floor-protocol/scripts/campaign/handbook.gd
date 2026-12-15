@@ -16,6 +16,7 @@ var map_route_query=NavigationPathQueryParameters3D.new()
 var map_route_result=NavigationPathQueryResult3D.new()
 var tracked_event=""
 var map_zoom=1.0
+var map_frame_request=false
 var map_center=Vector2(10,-2.5)
 var navigation=preload("res://scripts/campaign/residential_navigation.gd").new()
 var phone=preload("res://scripts/campaign/phone_ui.gd").new()
@@ -64,6 +65,9 @@ func unscoped_destination() -> String:
 	var step=safe_destination()
 	if not step.is_empty(): return str(step.key)
 	if waiting_for_departure(): return ""
+	if c.public.get("five_day",{}).get("event","")=="E-02" and is_instance_valid(c.targets.get("five_evac_cargo")):
+		var desk=c.five_day.evacuation.transfer
+		if is_instance_valid(desk) and not desk.recover_case().is_empty(): return "five_evac_cargo"
 	if c.State.FiveDay.parcel_lost(c.public) and is_instance_valid(c.targets.get("five_cargo")): return "five_cargo"
 	if not tracked_place.is_empty() and c.targets.has(tracked_place):
 		if c.five_day.enabled() and not tracked_event.is_empty():

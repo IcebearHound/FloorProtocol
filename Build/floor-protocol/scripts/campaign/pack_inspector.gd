@@ -1,6 +1,9 @@
 extends Panel
 ## One inspection surface. Only the currently examined prop has a model,
 ## in its own world, using the exact meshes handed to the player's rig.
+signal request_lens(enabled: bool)
+const Docs=preload("res://scripts/story_document_model.gd")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Props=preload("res://scripts/held_prop_factory.gd")
 const Text=preload("res://scripts/registry_skin.gd")
 const MODELS=["flashlight","water","battery","parts","repair_pliers","powerbank","camera","radio","tester","wedge","well_bypass","portable_power","well_toolbox","evac_toolbox","fixed_alarm","strap","hatch_bar","hatch_brace","repair_stock","water_cargo","medical_kit","clinic_crate","care_kit","care_water","care_dressing","parcel","pizza","defibrillator","bandage","medicine","phone"]+preload("res://scripts/campaign/counter_meals.gd").MENU
@@ -17,6 +20,21 @@ var yaw=0.
 var pitch=0.
 var bounds: AABB
 var module_number=0
+var enlarged=false
+var lens: Button
+var toolbar=HBoxContainer.new()
+var legend=HBoxContainer.new()
+var item_name=Label.new()
+var close_lens: Button
+var more: Button
+var less: Button
+var power: Button
+var initial_pose=Vector2.ZERO
+var magnification=1.
+var offset=Vector2.ZERO
+var pulling=false
+var moved=0.
+var paper_record=[]
 
 func _init():
 	name="InventoryInspectionArt"
@@ -30,8 +48,14 @@ func _init():
 	add_child(art)
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art.offset_top=15; art.offset_bottom=-15
+	lens=tool_button(self,"InspectItem","查看","fit",func():request_lens.emit(true))
+	lens.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	lens.grow_horizontal=Control.GROW_DIRECTION_BEGIN
+	lens.offset_top=9; lens.offset_right=-9; lens.offset_left=-90; lens.offset_bottom=45
+	tools()
+	lens.hide(); toolbar.hide(); legend.hide()
 	visibility_changed.connect(func():
-		turning=false
+		turning=false; pulling=false
 		if is_instance_valid(surface): surface.render_target_update_mode=SubViewport.UPDATE_ONCE if is_visible_in_tree() else SubViewport.UPDATE_DISABLED)
 
 func _draw():
@@ -44,7 +68,7 @@ func _draw():
 		var a=size*corner+signv*8
 		for dir in [Vector2.RIGHT,Vector2.DOWN]:
 			draw_line(a,a+signv*dir*14,Color("94b8a8"),2.)
-	if is_instance_valid(rig):
+	if is_instance_valid(rig) and not enlarged:
 		var base=Vector2(size.x*.5,size.y-18)
 		draw_rect(Rect2(base-Vector2(51,12),Vector2(102,24)),Color("112020dd"))
 		draw_arc(base-Vector2(31,0),7,-.55,4.6,20,Color("a2cebb"),1.5,true)
@@ -85,7 +109,8 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	art.offset_bottom=-15
 	art.texture=texture
 	queue_redraw()
-	if item not in MODELS: return
+	lens.visible=item in MODELS or Docs.supports(item)
+	if not lens.visible: return
 	if surface==null: stage()
 	var library=chapter.game.world.library
 	if item=="well_bypass":
@@ -94,6 +119,8 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		preload("res://scripts/campaign/five_day_bp_face.gd").install(rig)
 	else:
 		rig=Props.create(item,library)
+	paper_record=[]
+	if Docs.supports(item) and chapter is Node: update_paper(chapter)
 	if item=="radio": retract_aerial(rig)
 	if item=="phone" and chapter is Node: update_phone(chapter)
 	if item=="portable_power" and chapter is Node: update_power(chapter)
@@ -117,7 +144,9 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		"phone": yaw=-.36; pitch=.16
 		"radio": yaw=.34; pitch=.25
 		"well_bypass": yaw=.32; pitch=.68
-	pose()
+	if Docs.supports(item): yaw=-.13; pitch=.075
+	initial_pose=Vector2(yaw,pitch)
+	reset_lens()
 	art.offset_bottom=-32
 	art.texture=surface.get_texture()
 	mouse_filter=Control.MOUSE_FILTER_STOP
@@ -152,20 +181,121 @@ func retract_aerial(holder: Node3D):
 	folded.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
 	body.mesh=folded
 
+func update_paper(chapter):
+	var f=chapter.public.get("five_day",{})
+	var fields=[f.get("codes",{}).get("section",""),f.get("items",{}).get("plate_rubbing",false)]
+	if current in ["medical_card","medical_record"]: fields.append(f.get("world",{}).get("medical_care",{}).get("record",{}))
+	if fields==paper_record: return
+	paper_record=fields.duplicate(true)
+	Docs.update(rig,chapter.public)
+	surface.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func tool_button(parent: Control,id: String,title: String,symbol: String,action: Callable) -> Button:
+	var key=Button.new()
+	key.name=id; key.text=title; key.accessibility_name=title
+	key.custom_minimum_size=Vector2(42,36)
+	key.add_theme_font_override("font",Text.BODY); key.add_theme_font_size_override("font_size",16)
+	if not symbol.is_empty(): Signs.decorate(key,symbol,18)
+	key.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	key.pressed.connect(action); parent.add_child(key)
+	return key
+
+func tools():
+	add_child(toolbar); toolbar.name="InspectTools"
+	toolbar.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	toolbar.offset_top=12; toolbar.offset_left=14; toolbar.offset_right=-14
+	toolbar.add_theme_constant_override("separation",9)
+	close_lens=tool_button(toolbar,"InspectReturn","返回背包","",func():request_lens.emit(false))
+	item_name.add_theme_font_override("font",Text.BODY)
+	item_name.add_theme_font_size_override("font_size",21)
+	item_name.add_theme_color_override("font_color",Color("ffda9c"))
+	item_name.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	item_name.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	toolbar.add_child(item_name)
+	less=tool_button(toolbar,"InspectSmaller","","minus",func():zoom_by(.8))
+	less.accessibility_name="缩小"
+	power=tool_button(toolbar,"InspectReset","复位","",reset_lens)
+	power.custom_minimum_size.x=122
+	more=tool_button(toolbar,"InspectLarger","","plus",func():zoom_by(1.25))
+	more.accessibility_name="放大"
+	add_child(legend); legend.name="InspectLegend"
+	legend.mouse_filter=MOUSE_FILTER_IGNORE
+	legend.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	legend.offset_bottom=-10; legend.offset_top=-40
+	legend.alignment=BoxContainer.ALIGNMENT_CENTER
+	legend.add_theme_constant_override("separation",8)
+	for row in [["LMB","旋转"],["RMB","放大后平移"],["滚轮","缩放"]]:
+		legend.add_child(preload("res://scripts/action_ui.gd").keycap(row[0]))
+		var hint=Label.new(); hint.text=row[1]; hint.add_theme_font_size_override("font_size",16)
+		hint.add_theme_color_override("font_color",Color("cbe3d9")); legend.add_child(hint)
+		if row[0]!="滚轮":
+			var space=Control.new(); space.custom_minimum_size.x=17; legend.add_child(space)
+
+func focus_on(value: bool,title: String):
+	enlarged=value
+	turning=false; pulling=false
+	item_name.text=title
+	lens.visible=not value; toolbar.visible=value; legend.visible=value
+	art.offset_top=52 if value else 15; art.offset_bottom=-42 if value else -32
+	mouse_force_pass_scroll_events=not value
+	surface.size=Vector2i(1536,792) if value else Vector2i(520,344)
+	reset_lens()
+	if value: close_lens.grab_focus()
+	else: lens.grab_focus()
+	queue_redraw()
+
+func reset_lens():
+	yaw=initial_pose.x; pitch=initial_pose.y
+	if enlarged and Docs.supports(current): yaw=0.; pitch=0.
+	magnification=1.; offset=Vector2.ZERO
+	pose()
+
 func pose():
 	spin.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.UP,yaw)
 	var projected=spin.transform*bounds
-	camera.size=maxf(bounds.size.length()*.65,maxf(projected.size.y,projected.size.x*.67)*1.09)
+	var aspect=float(surface.size.x)/surface.size.y
+	var fit=maxf(bounds.size.length()*.65,maxf(projected.size.y,projected.size.x/aspect)*1.09)
+	camera.size=fit/magnification
+	var limit=maxf(0.,(fit-camera.size)*.53)
+	offset=offset.clamp(Vector2(-limit,-limit),Vector2(limit,limit))
+	camera.position=Vector3(offset.x,offset.y,3.)
+	if enlarged:
+		power.text="复位   %d%%"%roundi(magnification*100)
+		less.disabled=is_equal_approx(magnification,1.)
+		more.disabled=is_equal_approx(magnification,3.5)
 	surface.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func screen_delta(pixels: Vector2) -> Vector2:
+	var height=minf(art.size.y,art.size.x*surface.size.y/surface.size.x)
+	return Vector2(pixels.x,-pixels.y)*camera.size/maxf(1.,height)
+
+func zoom_by(scale_by: float,delta:=Vector2.ZERO):
+	var to=clampf(magnification*scale_by,1.,3.5)
+	offset+=screen_delta(delta)*(1.-magnification/to)
+	magnification=to
+	pose()
 
 func _gui_input(event: InputEvent):
 	if not is_instance_valid(rig): return
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		turning=event.pressed; pointer=event.position
-		accept_event()
-	elif turning and event is InputEventMouseMotion:
+	if event is InputEventMouseButton:
+		var button=event.button_index
+		if enlarged and button in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			if event.pressed: zoom_by(1.25 if button==MOUSE_BUTTON_WHEEL_UP else .8,event.position-art.get_rect().get_center())
+			accept_event()
+		elif button==MOUSE_BUTTON_LEFT:
+			var inspect=turning and not event.pressed and not enlarged and moved<6. and Rect2(Vector2.ZERO,size).has_point(event.position)
+			turning=event.pressed; pointer=event.position; moved=0.
+			accept_event()
+			if inspect: request_lens.emit(true)
+		elif enlarged and button==MOUSE_BUTTON_RIGHT:
+			pulling=event.pressed; pointer=event.position
+			accept_event()
+	elif event is InputEventMouseMotion and (turning or pulling):
 		var delta=event.position-pointer
-		pointer=event.position
-		yaw+=delta.x*.019; pitch=clampf(pitch+delta.y*.017,-1.5,1.5)
+		pointer=event.position; moved+=delta.length()
+		if pulling: offset-=screen_delta(delta)
+		elif moved>=6.:
+			var speed=.009 if enlarged else .019
+			yaw+=delta.x*speed; pitch=clampf(pitch+delta.y*speed,-1.5,1.5)
 		pose()
 		accept_event()

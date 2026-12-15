@@ -297,5 +297,9 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 - `foyer_oil`、`old_brass`、`porch_number`、`forget_me_not`：磨旧的入户门漆、黄铜、槐荫里 A02 搪瓷门牌、褪色碎花棉布。
 - `carton`、`waybill`、`polyfoam`、`cold_chain`、`dispatch`：瓦楞纸、槐荫驿站面单、发泡保温层、冷链贴纸和喜鹊搪瓷站牌。收件信息、单号和签收状态由场景排印。
+- `folded_linen`、`blue_stock`：街区折图与深蓝晒图的空白纸张，使用 OpenAI ImageGen 生成。街道、检修通道、路线和标记均由实际场景与当前进度绘制。
+- `frottage`、`washer_stub`：石墨拓印和 4 号洗衣票使用 OpenAI ImageGen 生成。拓印上的检修段号和旁路模块取自本局存档。
+- `extractor`：站台端部旧风井的铆接百叶与警示漆，使用 OpenAI ImageGen 生成。
+- `signoff`：电视节目结束后显示的 4:3 停播测试图，使用 OpenAI ImageGen 生成。
 - `ash`、`enamel`、`old_zinc`：封窗木纹、设备烤漆、折弯件和电源金属表面。
 - `aid`、`battery`、`torch`、`bracket`、`power_station`：单件透明插画。食物、日用、洗衣、维修、避难、巡查与光学设备合绘在 `provisions`、`everyday`、`laundry`、`service`、`refuge`、`watch`、`optics`，格位与物品身份以 [item_icons.gd](scripts/item_icons.gd) 为准。

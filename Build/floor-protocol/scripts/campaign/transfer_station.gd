@@ -274,9 +274,23 @@ func on_site() -> bool:
 	var f=e.c.public.get("five_day",{})
 	return f.get("event","")=="E-02" and not f.world.get("evacuation",{}).get("boarded",false)
 
+# The packed originals stay in the same physical case even after the
+# crossing. After a drop there is no teammate holding them.
+func recover_case() -> String:
+	if not on_site(): return ""
+	var f=e.c.public.five_day
+	var cargo=f.world.evacuation.get("route",{}).get("cargo",{})
+	if cargo.get("mode","")!="ground": return ""
+	if f.done.has("batch") and not f.done.has("route") and f.world.get("reserve",{}).get("gear",{}).get("blueprint",false):
+		return "捡回工具箱，检修图在里面"
+	if f.done.has("medical") and f.done.has("train"): return "带上工具箱，一起登车"
+	return ""
+
 func next_step() -> String:
 	var c=e.c
 	if not on_site() or not is_instance_valid(c.game.local_player): return ""
+	var recovery=recover_case()
+	if not recovery.is_empty(): return recovery
 	var at=c.game.local_player.global_position-c.ORIGIN
 	var f=c.public.five_day
 	if not f.done.has("batch") and not e.Space.active(c):
@@ -287,7 +301,6 @@ func next_step() -> String:
 	if f.done.has("medical") and not f.done.has("train"):
 		return "看左门上的车号" if at.x>e.entry.x-4 else "沿站台找亮着黄灯的车门"
 	if f.done.has("medical") and f.done.has("train"):
-		if f.world.evacuation.route.cargo.mode=="ground": return "带上工具箱，一起登车"
 		return "从亮灯的车门上车"
 	return ""
 
@@ -317,7 +330,9 @@ func hint(key: String) -> String:
 	var item=document(id)
 	var p=c.game.local_player
 	if not item.is_empty():
-		if int(Items.owned(c.public,p.peer_id).get(item,0))==0: return "让带图纸的队友来" if id=="route" else "让带伤情卡的队友来"
+		if int(Items.owned(c.public,p.peer_id).get(item,0))==0:
+			if id=="route" and not recover_case().is_empty(): return tip
+			return "让带图纸的队友来" if id=="route" else "让带伤情卡的队友来"
 		if p.inventory.busy(p): return tip
 	return "[ E ] "+verb(id)+"   "+tip
 

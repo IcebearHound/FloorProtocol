@@ -2,9 +2,15 @@ function Wait-EngineFence([string]$OwnedLog,[int]$WrapperId) {
     # On Windows the console wrapper can return while the child is still
     # retiring. Wait briefly, but never terminate or overlap another engine.
     $deadline=[DateTime]::UtcNow.AddSeconds(8)
+    $engine='^(Godot.*|windows_release_x86_64|FloorProtocol.*)\.exe$'
     do {
-        $present=@(Get-CimInstance Win32_Process | Where-Object {
-            if ($_.Name -notmatch '^(Godot.*|windows_release_x86_64|FloorProtocol.*)\.exe$') { return $false }
+        # Most launches have no engine. Use the local process table first:
+        # WMI can be unavailable even when the last editor exited cleanly.
+        # If one is present, still require a successful ownership/mode check.
+        $running=@(Get-Process -ErrorAction Stop | Where-Object { ($_.ProcessName+'.exe') -match $engine })
+        if (!$running.Count) { return }
+        $present=@(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+            if ($_.Name -notmatch $engine) { return $false }
             if ($OwnedLog) {
                 return $_.ParentProcessId -eq $WrapperId -or ($_.CommandLine -and $_.CommandLine.Replace('/','\').Contains($OwnedLog.Replace('/','\')))
             }

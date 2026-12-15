@@ -216,6 +216,7 @@ func build(world: Node3D):
 				else: revised.surface_set_material(i,tunnel_materials[mat])
 		if revised: tunnel_meshes[tunnel_source]=revised; mesh.mesh=revised
 	service_connection()
+	close_track_return()
 	light("ConcourseLamp",Vector3(-6,HALL+3,-74),10)
 	light("PublicStairLamp",Vector3(6,-5.5,-74),9)
 	for x in [28,44,60]: light("PlatformLamp"+str(x),Vector3(x,-5.6,-74.2),12)
@@ -224,6 +225,57 @@ func build(world: Node3D):
 	map.set_meta("metro_layout_revision",REVISION)
 	map.set_meta("metro_layout_build_ms",(Time.get_ticks_usec()-started)/1000.0)
 	map.set_meta("metro_layout_candidate",{"relocation":relocation,"hole":hole,"changes":changes})
+func close_track_return():
+	# The former access cut through two perpendicular walls. After relocation
+	# the lintel opened onto the underside of the city. Infill behind it,
+	# outside both the 1.20 m service ramp and the rail envelope.
+	var end=map.get_node("Underground/MetroEnclosure/WestAccessLintel") as MeshInstance3D
+	var cap: AABB=(map.global_transform.affine_inverse()*end.global_transform)*end.get_aabb()
+	var lip=cap.end.x
+	var z=cap.end.z-.94
+	var floor_y=-10.08
+	var height=cap.position.y-floor_y
+	box("ServiceReturn",Vector3(lip+.09,-8.6,z),Vector3(.22,6.16,2.07),concrete)
+	# The narrow vertical cut in the first tunnel section also shows sky
+	# from a carriage window. Back it on the outside of the original wall.
+	box("ServiceLiner",Vector3(lip+8.32,-8.26,-78.0),Vector3(16.83,6.91,.18),concrete)
+	# Looking back up the grade used to reveal the sky under the landing.
+	box("Apron",Vector3(lip-.18,-11.02,-77.35),Vector3(.46,1.58,2.40),concrete,false)
+	var frame=metal.duplicate()
+	frame.roughness=.53; frame.albedo_color=Color("67736c")
+	frame.albedo_texture=preload("res://assets/fieldwork/old_zinc.png")
+	frame.uv1_triplanar=true; frame.uv1_scale=Vector3.ONE*2
+	var center=Vector3(lip-.047,floor_y+height*.47,z)
+	box("ExtractorRim",center,Vector3(.09,height*.90,1.57),frame,false)
+	var plate=MeshInstance3D.new()
+	plate.name="ServiceAirIntake"
+	var face=QuadMesh.new(); face.size=Vector2(1.51,height*.865)
+	var grille=StandardMaterial3D.new()
+	grille.albedo_texture=preload("res://assets/fieldwork/extractor.png")
+	grille.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	grille.roughness=.69; grille.metallic=.18
+	face.material=grille; plate.mesh=face
+	addition.add_child(plate)
+	plate.position=center+Vector3.LEFT*.048; plate.rotation.y=-PI*.5
+	var hood=Vector3(lip-.19,cap.position.y+.085,z)
+	var glass=StandardMaterial3D.new()
+	glass.albedo_color=Color("c6b795"); glass.emission_enabled=true
+	glass.emission=Color("ffdea1"); glass.emission_energy_multiplier=2.2
+	box("ExtractorShade",hood,Vector3(.32,.12,.67),frame,false)
+	box("ExtractorLamp",hood+Vector3.DOWN*.072,Vector3(.207,.038,.54),glass,false)
+	var bulb=OmniLight3D.new(); bulb.name="ExtractorLight"
+	bulb.position=hood+Vector3(-.29,-.46,0); bulb.omni_range=3.75
+	bulb.light_color=Color("ffdfac"); bulb.light_energy=1.45
+	bulb.distance_fade_enabled=true; bulb.distance_fade_begin=24; bulb.distance_fade_length=12
+	addition.add_child(bulb)
+	# Reflectors at the edge of the service ledge give the black bore depth.
+	var strip=glass.duplicate()
+	strip.emission=Color("ce8741"); strip.emission_energy_multiplier=.57
+	for i in 4:
+		var foot=Vector3(lip+1.4+i*4.08,-9.42,-78.28)
+		box("ShaftBracket"+str(i),foot,Vector3(.24,.13,.09),frame,false)
+		box("ShaftMarker"+str(i),foot+Vector3.FORWARD*.05,Vector3(.16,.052,.018),strip,false)
+
 func entry_ramp(material: Material,hole: Rect2):
 	var x0=hole.position.x; var x1=hole.end.x; var z0=hole.end.y; var z1=-58.46
 	var points=[Vector3(x0,-.16,z0),Vector3(x1,-.16,z0),Vector3(x1,.15,z1),Vector3(x0,.15,z1)]

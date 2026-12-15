@@ -502,7 +502,7 @@ func fuel_follow_public_map() -> bool:
 		var goal: Vector3 = route.goal
 		var rendered_end: Vector3 = c.map.to_global(map_view.route_points[-1])
 		var is_staged: bool = route.get("staged", false)
-		if not check(rendered_end.distance_to(goal) < .65 and map_view.route_text.contains("先到接近点") == is_staged,
+		if not check(rendered_end.distance_to(goal) < .65 and map_view.route_text.contains("先走这一段") == is_staged,
 			"drawn leg ends at the currently advertised approach, and is labelled as a leg when incomplete"): return false
 		if not check(not visited.any(func(old: Vector3): return old.distance_to(goal) < .4),
 			"moving to the marked approach advances the map, not a dead-end loop"): return false
@@ -564,7 +564,7 @@ func fuel_guidance(task_id: String) -> bool:
 			"actual charge map reaches its displayed goal on the existing route"): return false
 		var waypoints=c.five_day.fuel.route_waypoints(key,p.global_position)
 		if route.staged:
-			if not check(not waypoints.is_empty() and route.goal.distance_to(waypoints[0])<.1 and map_view.route_text.contains("先到接近点"),
+			if not check(not waypoints.is_empty() and route.goal.distance_to(waypoints[0])<.1 and map_view.route_text.contains("先走这一段"),
 				"charge map shows the surveyed first doorway stage and labels it as such"): return false
 		else:
 			for at in waypoints:

@@ -190,6 +190,10 @@ func bind_case(p,palm: Vector3):
 	if e.c.game.authority:
 		var cargo=state().get("cargo",{})
 		if cargo.get("mode","")=="held" and cargo.get("holder","")==e.c.member_tokens.get(p.peer_id,"!"):
+			# Observe every final Skin binding at delivery. A slow draw can age
+			# it past 250 ms before the next physics burst, even on successive
+			# frames. Keep custody, but never use this timer as crossing proof.
+			cargo_acquire=.25
 			var point: Vector3=case_contact.point; cargo.position=[point.x,point.y,point.z]
 func land_case(cargo: Dictionary,p=null):
 	# Project the last observed box centre onto a real standing surface. The

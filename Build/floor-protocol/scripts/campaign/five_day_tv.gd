@@ -11,6 +11,8 @@ var w:
 	get: return _world.get_ref() if _world else null
 	set(value): _world=weakref(value)
 var c
+const SIGNOFF=preload("res://assets/fieldwork/signoff.png")
+var last_signal=""
 var viewport: SubViewport
 var film: Control
 var ready_video: VideoStreamPlayer
@@ -84,6 +86,7 @@ func restore():
 	if is_instance_valid(ready_video): ready_video.stop()
 	for binding in bindings:
 		if is_instance_valid(binding.node): binding.node.set_surface_override_material(binding.surface,binding.original)
+	last_signal=""
 	bindings=[]; screens=[]; sessions={}; cinema_sessions={}; viewport=null; film=null; ready_video=null; reading=false; transport=null; from_tuner=false; tuner=null; record_next=null; record_finish=null; record_complete_view=false; south_tv=null
 
 func duration() -> float: return Film.duration((c.model.data if c.game.authority else c.public).five_day.codes)
@@ -330,21 +333,35 @@ func local_action(action: String,value: String="") -> bool:
 	if target>=0 and target<(shots.size() if record_complete_view else aired): show_record_page(target)
 	return true
 
+func set_signal(powered: bool,finished: bool):
+	var signal_mode="off" if not powered else "closed" if finished else "live"
+	if signal_mode==last_signal: return
+	last_signal=signal_mode
+	# A closed station transmits the same card in every room. Bind it
+	# directly, including on a late join, without rendering the old decoder.
+	var live_image=signal_mode=="live"
+	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if live_image else SubViewport.UPDATE_DISABLED
+	if not live_image and is_instance_valid(ready_video): ready_video.stop()
+	var source=viewport.get_texture() if live_image else SIGNOFF
+	for binding in bindings:
+		binding.material.set_shader_parameter("powered",powered)
+		binding.material.set_shader_parameter("programme",source)
+
 func visuals():
 	cinema.visuals()
-	var s=c.public.five_day.world.get("broadcast",{}); var playing=not s.is_empty()
-	for binding in bindings: binding.material.set_shader_parameter("powered",playing and float(c.public.power)>0)
-	if not playing: return
-	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
-	var elapsed=float(s.elapsed)-LEAD
-	film.visible=not is_instance_valid(ready_video) or elapsed<0
-	if film.visible: film.present(maxf(0,elapsed),c.public.five_day.codes)
-	if is_instance_valid(ready_video):
-		ready_video.visible=elapsed>=0
-		if elapsed>=0 and elapsed<duration():
-			if not ready_video.is_playing(): ready_video.play(); ready_video.stream_position=elapsed
-			elif absf(ready_video.stream_position-elapsed)>.4: ready_video.stream_position=elapsed
-		ready_video.paused=c.paused or c.failure or elapsed<0 or elapsed>=duration()
+	var s=c.public.five_day.world.get("broadcast",{})
+	set_signal(not s.is_empty() and float(c.public.power)>0,s.get("finished",false))
+	if s.is_empty(): return
+	if last_signal=="live":
+		var elapsed=float(s.elapsed)-LEAD
+		film.visible=not is_instance_valid(ready_video) or elapsed<0
+		if film.visible: film.present(maxf(0,elapsed),c.public.five_day.codes)
+		if is_instance_valid(ready_video):
+			ready_video.visible=elapsed>=0
+			if elapsed>=0 and elapsed<duration():
+				if not ready_video.is_playing(): ready_video.play(); ready_video.stream_position=elapsed
+				elif absf(ready_video.stream_position-elapsed)>.4: ready_video.stream_position=elapsed
+			ready_video.paused=c.paused or c.failure or elapsed<0 or elapsed>=duration()
 	if c.modal_key=="five_broadcast_record" and c.panel.visible:
 		if reading and float(c.public.total_time)>=pulse: pulse=float(c.public.total_time)+.2; c.request("five_broadcast","pulse","")
 		update_record_controls(s,Film.shots(c.public.five_day.codes))

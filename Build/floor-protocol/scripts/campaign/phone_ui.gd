@@ -342,6 +342,7 @@ func open(page: String,sound: bool=true):
 	var top=HBoxContainer.new(); top.name="PhoneAppHeader"; top.add_theme_constant_override("separation",10); c.panel_body.add_child(top)
 	if page!="home":
 		var back=button("",func():
+			if page=="inventory" and exit_inspection(): return
 			if page=="settings" and not settings.section.is_empty(): settings.back()
 			else: open("home"),42)
 		back.name="PhoneBack"; back.set_meta("ui_cue","cancel"); UI.decorate(back,"back","返回" if page=="settings" else "主屏幕",true); apps.Glass.circle(back,"back"); top.add_child(back)
@@ -422,7 +423,7 @@ func map_page():
 	var map=load("res://scripts/campaign/phone_map.gd").new(); map.chapter=c; map.custom_minimum_size=Vector2(0,maxf(420,c.panel.size.y-180))
 	if c.Layout.active(c):
 		map.external_readback=true
-		map.custom_minimum_size.y-=10
+		map.custom_minimum_size.y-=34
 	main.add_child(map)
 	if c.Layout.active(c): neighborhood_map_tools(sidebar,main,map)
 	else: legacy_map_sidebar(sidebar)
@@ -447,6 +448,13 @@ func map_disclosure(sidebar: Control,title: String,button_name: String,icon: Str
 	return extra
 
 func neighborhood_map_tools(sidebar: Control,main: Control,map):
+	if not map.stop_points.is_empty():
+		map.errand=preload("res://scripts/campaign/survey_sheet.gd").Homeward.new()
+		sidebar.add_child(map.errand)
+		map.errand.stamp(c.public.five_day.world.get("map_places",[]))
+		map.errand.pressed.connect(func():
+			map.frame_route()
+			c.game.sound.ui("tab"))
 	var layer_row=apps.row(sidebar)
 	Signs.image(layer_row,"layers",21,apps.MUTED)
 	var layer_label=apps.text(layer_row,"",16,apps.MUTED); layer_label.name="MapDisplayedLayer"
@@ -455,33 +463,47 @@ func neighborhood_map_tools(sidebar: Control,main: Control,map):
 	var marker=Signs.image(target_row,"flag",26,apps.ACCENT)
 	var title=apps.text(target_row,"",20); title.name="MapCurrentTarget"
 	var distance=apps.text(card,"",17); distance.name="MapRouteDistance"
-	var note=apps.text(card,"",16); note.name="MapRouteStatus"
+	var note=apps.text(card,"",16,apps.ACCENT); note.name="MapRouteStatus"
+	var primary=apps.action(sidebar,"导航当前任务",apps.navigate_current_task,"track"); primary.name="MapCurrentTask"
+	primary.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	primary.theme_type_variation="PhonePrimary"
 	var update=func(row: Dictionary):
+		var stamping=is_instance_valid(map.errand) and not c.public.five_day.done.has("map")
+		var mobile=map.live_route.get("mobile",false)
+		primary.visible=not stamping
+		primary.text="打开任务" if mobile else "导航当前任务"
+		Signs.decorate(primary,"phone" if mobile else "route")
+		layer_row.visible=not stamping
 		layer_label.text=row.layer
+		card.get_parent().visible=not mobile and not row.title.is_empty()
 		marker.texture=Signs.icon(row.symbol)
 		title.text=row.title
 		distance.text=row.distance; distance.visible=not row.distance.is_empty()
 		note.text=row.note; note.visible=not row.note.is_empty()
 	map.readback_changed.connect(update)
 	update.call(map.route_readback())
-	var primary=apps.action(sidebar,"导航当前任务",apps.navigate_current_task,"track"); primary.name="MapCurrentTask"
-	Signs.decorate(primary,"route")
-	primary.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	primary.theme_type_variation="PhonePrimary"
 	var places=map_disclosure(sidebar,"找地点","MapFindPlace","map"); apps.map_search(places,false)
 	Signs.decorate(sidebar.get_node("MapFindPlace"),"search")
 	var help=map_disclosure(sidebar,"地图操作","MapControlsHelp","records")
-	apps.text(help,"滚轮：缩放\n左键拖动：平移\n左键点击：标点（全队可见）\n右键：取消自己的标点",16,apps.MUTED)
+	for gesture in [["LMB","点按","全队标点"],["RMB","点按","撤回标点"],["LMB","拖动","平移"],["滚轮","","缩放"]]:
+		var hint=apps.row(help)
+		hint.add_child(preload("res://scripts/action_ui.gd").keycap(gesture[0]))
+		if gesture[1]: apps.text(hint,gesture[1],16,apps.MUTED)
+		apps.text(hint,gesture[2],16).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var tools=apps.row(main); tools.add_theme_constant_override("separation",6)
 	tools.alignment=BoxContainer.ALIGNMENT_CENTER
 	var locate=apps.action_detached("定位",map.locate); locate.name="MapLocate"; tools.add_child(locate)
-	var next_layer=apps.action_detached("切换层",map.toggle_layer); next_layer.name="MapSwitchLayer"; tools.add_child(next_layer)
+	var route=apps.action_detached("路线",map.frame_route); route.name="MapFitRoute"; tools.add_child(route)
+	Signs.decorate(route,"route")
+	var next_layer=apps.action_detached("看地面" if map.below() else "看地下",map.toggle_layer); next_layer.name="MapSwitchLayer"; tools.add_child(next_layer)
+	map.readback_changed.connect(func(_state): next_layer.text="看地面" if map.below() else "看地下")
 	Signs.decorate(locate,"locate"); Signs.decorate(next_layer,"layers")
-	for item in [["缩小","minus",func(): map.zoom_at(.8,map.size*.5)],["放大","plus",func(): map.zoom_at(1.25,map.size*.5)],["全图","fit",map.reset_view]]:
+	for item in [["缩小","minus",func(): map.zoom_at(.8,map.chart_center())],["放大","plus",func(): map.zoom_at(1.25,map.chart_center())],["全图","fit",map.reset_view]]:
 		var button=apps.action_detached(item[0],item[2])
 		Signs.decorate(button,item[1]); tools.add_child(button)
 	for button in tools.get_children():
-		button.custom_minimum_size.x=100
+		button.autowrap_mode=TextServer.AUTOWRAP_OFF
+		button.custom_minimum_size.x=108 if button==next_layer else 88
 		button.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 
 func app_title(page: String) -> String:
@@ -595,6 +617,7 @@ func inventory():
 	trace_response("inventory_reuse_refresh")
 func retain_inventory_view():
 	if not is_instance_valid(inventory_view) or inventory_view.get_parent()!=c.panel_body: return
+	exit_inspection()
 	inventory_view.hide(); inventory_preview_box.hide()
 	inventory_preview_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 func build_inventory_view(loading=null,ticket: int=0):
@@ -613,6 +636,7 @@ func build_inventory_view(loading=null,ticket: int=0):
 	inventory_preview_box.hide()
 	inventory_inspection=preload("res://scripts/campaign/pack_inspector.gd").new()
 	inventory_inspection.custom_minimum_size.y=INSPECTION_HEIGHT
+	inventory_inspection.request_lens.connect(inspection_mode)
 	left.add_child(inventory_inspection); inventory_inspection.hide()
 	inventory_notes_panel=ScrollContainer.new(); inventory_notes_panel.name="InventoryNotesSpace"
 	inventory_notes_panel.custom_minimum_size=Vector2(240,310)
@@ -700,6 +724,29 @@ func shortcut(parent: Control,key: String,title: String) -> HBoxContainer:
 	label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	return row
 
+# Reuse the actual inspection world. The grid remains in place with its
+# scroll, hotkeys and selection, and no second model or render loop.
+func inspection_mode(large: bool):
+	if inventory_inspection.enlarged==large: return
+	var left=inventory_detail.get_parent()
+	var pair=left.get_parent()
+	if large:
+		inventory_inspection.set_meta("home_index",inventory_inspection.get_index())
+		inventory_inspection.custom_minimum_size.y=pair.size.y
+		inventory_inspection.reparent(inventory_view,false)
+		pair.hide()
+	else:
+		inventory_inspection.custom_minimum_size.y=INSPECTION_HEIGHT
+		inventory_inspection.reparent(left,false)
+		left.move_child(inventory_inspection,inventory_inspection.get_meta("home_index"))
+		pair.show()
+	inventory_inspection.focus_on(large,inventory_detail.text)
+
+func exit_inspection() -> bool:
+	if not is_instance_valid(inventory_inspection) or not inventory_inspection.enlarged: return false
+	inspection_mode(false)
+	return true
+
 func refresh_inventory_detail():
 	if not is_instance_valid(inventory_detail): return
 	var inv=c.campaign_inventory; var held=inv.contents()
@@ -780,11 +827,13 @@ func refresh_inventory_detail():
 		inventory_notes_text.text=notes
 	var looking=inspect and available and not opened
 	field_benefit.display(c.game,selected_item if looking else "")
+	if not looking or inventory_inspection.current!=selected_item: exit_inspection()
 	inventory_inspection.visible=looking
 	var number=inv.carried_module() if selected_item=="well_bypass" else 0
 	if looking and (inventory_inspection.current!=selected_item or inventory_inspection.module_number!=number):
-		var picture=preload("res://scripts/story_document_model.gd").art(selected_item) if selected_item=="blueprint" else inv.item_icon(selected_item)
+		var picture=inv.item_icon(selected_item)
 		inventory_inspection.examine(c,selected_item,picture,number)
+	elif looking and inventory_inspection.Docs.supports(selected_item): inventory_inspection.update_paper(c)
 	elif looking and selected_item=="phone": inventory_inspection.update_phone(c)
 	elif looking and selected_item=="portable_power": inventory_inspection.update_power(c)
 	if inspect:

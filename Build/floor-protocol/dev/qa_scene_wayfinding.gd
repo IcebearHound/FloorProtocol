@@ -45,6 +45,10 @@ func drill():
 		check(lintel.find_children("WayfindingIcon","Sprite3D",true,false).size()==2 and not c.five_day.underground.gates[key].is_ancestor_of(lintel),"fixed near and return panels at "+key)
 	c.handbook.tracked_place="home_door"
 	await snap("walk")
+	# Opening the phone can equip it and request a fresh public snapshot.
+	# Let the genuine equip complete before staging the display-only day.
+	c.request("equip_item","phone")
+	await create_timer(.55).timeout
 	var f=c.public.five_day
 	c.public.day=4; f.event="D4-02"; f.done={"pickup":true}
 	c.handbook.tracked_place=""
@@ -52,12 +56,16 @@ func drill():
 	await snap("district")
 	var view=current_map()
 	if not check(is_instance_valid(view),"actual phone map"): return
-	print("STREET ",view.size," ",view.badges.map(func(m):return m.title))
+	print("STREET ",c.public.day," ",c.public.five_day.event," ",view.size," ",view.badges.map(func(m):return m.title))
 	check(layout_ok(view),"district labels and symbols do not overlap")
 	check(view.badges.filter(func(m):return m.kind=="gate").size()==4,"all four live gates marked")
 	check(view.badges.any(func(m):return m.kind=="cctv"),"overview groups residential cameras")
 	var at=Vector2(47,21)
 	check(at.distance_to(view.map_point(view.screen_point(at)))<.001,"map coordinate round-trip")
+	var cursor=view.screen_point(at)
+	view.zoom_at(1.8,cursor)
+	check(view.map_point(cursor).distance_to(at)<.001,"cursor anchored wheel zoom")
+	view.reset_view()
 	await click(c.panel_body.find_child("MapSwitchLayer",true,false))
 	await snap("passages")
 	check(view.below() and view.badges.any(func(m):return m.kind=="metro") and view.badges.any(func(m):return m.kind=="ladder"),"station and access shafts on lower layer")
@@ -76,10 +84,19 @@ func drill():
 	await snap("search")
 	var places=query.get_parent().find_children("*","Button",true,false).filter(func(b):return b.is_visible_in_tree())
 	if not check(places.size()==1 and places[0].icon==Signs.icon("parcel"),"station alias filters real navigation shortcuts"): return
+	# A previous manual pan must not leave a newly selected place off screen.
+	view.zoom=7; view.center=Vector2(103,-90); view.persist()
 	await click(places[0])
 	await snap("track")
 	view=current_map()
 	check(c.handbook.destination()=="parcel_desk" and view.route_readback().symbol=="parcel","selection drives the route and its readout")
+	var sheet=Rect2(0,view.HEADER,view.size.x,view.size.y-view.HEADER).grow(-18)
+	for target in [c.map.to_local(p.global_position),c.map.to_local(c.targets.parcel_desk.global_position)]:
+		check(sheet.has_point(view.screen_point(Vector2(target.x,target.z))),"new tracking request fits both endpoints")
+	check(Array(view.route_points).all(func(point):return sheet.has_point(view.screen_point(Vector2(point.x,point.z)))),"route bends stay inside the map")
+	await click(c.panel_body.find_child("MapLocate",true,false))
+	await click(c.panel_body.find_child("MapFitRoute",true,false))
+	check(view.badges.any(func(mark):return mark.kind=="flag"),"route control restores destination after a manual move")
 	c.close_panel()
 	c.map_pins["21"]={"x":-45.,"z":70.,"name":"小林"}
 	await snap("pin")

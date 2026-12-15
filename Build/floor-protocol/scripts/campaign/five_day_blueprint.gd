@@ -127,14 +127,12 @@ func trace(points: Array,fraction: float,color: Color,width: float):
 func backing():
 	rect(3,7,1088,627,Color("0000008d"))
 	rect(0,0,1088,628,PAPER)
-	rect(5,5,1078,618,NAVY)
+	draw_texture_rect(preload("res://assets/fieldwork/blue_stock.png"),Rect2(5,5,1078,618),false)
 	# Cyanotype ruling, fold ridges, registration crosses and pencil wear.
 	for i in 53:
 		rect(24+i*20,22,1,584,Color("85e4f419") if i%5==0 else Color("85e4f40c"))
 	for i in 30:
 		rect(22,24+i*20,1044,1,Color("85e4f419") if i%5==0 else Color("85e4f40c"))
-	for x in [373,731]:
-		rect(x-8,5,8,618,Color("06172524")); rect(x,5,2,618,Color("00000031")); rect(x+2,5,3,618,Color("fff1d41a"))
 	for x in [25,1063]:
 		for y in [25,603]:
 			rect(x-9,y,19,1,LINE); rect(x,y-9,1,19,LINE)

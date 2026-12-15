@@ -32,6 +32,7 @@ func input(event: InputEvent) -> bool:
 			if c.modal_key=="handbook" and (key==KEY_TAB or c.handbook.page==page): c.close_panel()
 			else: c.handbook.open(page)
 			return true
+		if key==KEY_ESCAPE and c.modal_key=="handbook" and c.handbook.page=="inventory" and c.handbook.phone.exit_inspection(): return true
 		if key==KEY_ESCAPE and c.modal_key in ["handbook","item_intro"]: c.close_panel(); return true
 	if c.modal_key in ["handbook","item_intro"]: return false # Let Control receive mouse and scrolling.
 	return c.campaign_inventory.input(event)
