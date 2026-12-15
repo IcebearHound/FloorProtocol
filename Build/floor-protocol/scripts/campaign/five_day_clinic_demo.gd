@@ -9,6 +9,9 @@ class Demonstrator extends "res://scripts/campaign/linen_grip.gd":
 	var opening=false
 	var sample_at: Vector3
 	var flap_at: Vector3
+	var flap_angle=0.
+	var digits=[]
+	var table=0.
 	var peel=0.
 	var package_error=INF
 
@@ -17,21 +20,29 @@ class Demonstrator extends "res://scripts/campaign/linen_grip.gd":
 		reach_with_clavicle(chain,target)
 		solve(side,target)
 		var palm=normal.slide(fingers).normalized()
-		orient_grip(side,Basis(palm,fingers,palm.cross(fingers)))
+		orient(chain.hand,Basis(palm,fingers,palm.cross(fingers))*palms[side].frame.inverse())
 		return target.distance_to(world_pose(chain.hand).origin)
 
 	func _process_modification_with_delta(_delta: float):
 		if studying and head>=0:
 			orient(head,Basis(actor.global_basis.x.normalized(),.47)*world_pose(head).basis.orthonormalized())
 		if opening:
-			# Hold the roll from below and peel from the far edge. The
+			# Hold the folded pad from below and peel from the far edge. The
 			# timer can stop at any point without an idle swing of either arm.
-			var under=sample_at+Vector3(-.036,-.067,.075)
-			var above=flap_at+Vector3(.077,.035,.06)
-			var pick=smoothstep(.0,.29,peel)
+			for digit in digits:rig.reset_bone_pose(digit)
+			# Slide the palm in after lifting the corner. The original rig's
+			# thumb is 40 mm above the wrist, the pad 10.5 mm thick below
+			# its centre. Retract before either hand can hit the desk.
+			var draw_back=1.-smoothstep(.049,.103,sample_at.y-table)
+			var under=sample_at+Vector3(-.041,-.0506,.084+.165*draw_back)
+			under.y=maxf(table+.027,under.y)
+			# Follow the lifted paper instead of curling a fist through it.
+			var turn=Basis(Vector3.BACK,flap_angle)
+			var above=flap_at+turn*Vector3(.071,.0545,.083)
+			var pick=smoothstep(.0,.12,peel)
 			above=actor.to_global(Vector3(-.18,1.32,.26)).lerp(above,pick)
-			package_error=maxf(cradle("left",under,Vector3(.38,.16,-.91).normalized(),Vector3.UP),
-				cradle("right",above,Vector3(-.67,-.24,-.7).normalized(),Vector3.DOWN))
+			package_error=maxf(cradle("left",under,Vector3(.38,-.082,-.91).normalized(),Vector3.UP),
+				cradle("right",above,turn*Vector3(-.49,-.081,-.87).normalized(),turn*Vector3.DOWN))
 			return
 		if not writing: return
 		# Leave room between wrist and pen for the fingers of the original
@@ -75,9 +86,8 @@ func setup(owner):
 	var barrel=CylinderMesh.new(); barrel.height=.148; barrel.top_radius=.007; barrel.bottom_radius=.004
 	var ink=StandardMaterial3D.new(); ink.albedo_color=Color("15485c")
 	shaft.mesh=barrel; shaft.material_override=ink; shaft.position.y=.074
-	# A thin folded flap cut from the same original package mesh represents the
-	# demonstration seal; hospital demonstration does not open the reserved kit.
-	seal=clinic.w.visitors.asset("medical/Med_14",.15); clinic.props.add_child(seal); seal.scale.y=.09; seal.name="DemonstrationPackageSeal"
+	# This peel belongs to the teaching sample, not the reserved case.
+	seal=preload("res://scripts/campaign/field_clinic.gd").seal(); clinic.props.add_child(seal); seal.name="DemonstrationPackageSeal"
 	homes={"kit":clinic.kit.position,"dressing":clinic.dressing.position,"card":clinic.card.position,"nurse":clinic.nurse.position,"yaw":clinic.nurse.rotation.y}
 	if not clinic.nurse.skeleton.skeleton_updated.is_connected(sync): clinic.nurse.skeleton.skeleton_updated.connect(sync)
 func stage(f: Dictionary) -> Dictionary:
@@ -90,11 +100,11 @@ func visuals():
 	var f=clinic.c.public.five_day; var s=f.world.get("clinic",{}); var active=f.event=="D3-02"; var row=stage(f)
 	phase=row.phase; progress=row.progress
 	var origin=homes.card
-	dirty.visible=active; clean.visible=active and phase!="idle"; seal.visible=active and phase in ["supplies","supplied","record","recorded"]
+	dirty.visible=active; clean.visible=active and phase!="idle"; seal.visible=active and phase not in ["idle","done"]
 	pen.visible=active and phase=="record"
 	var clean_progress=progress if phase=="surface" else 1.0 if s.get("surface",false) else 0.0
 	dirty.position=origin+Vector3(.04,.0,-.10).lerp(Vector3(-.52,0,-.23),smoothstep(0,1,clean_progress)); clean.position=origin+Vector3(0,-.0068,0)
-	clinic.kit.position=homes.kit; clinic.dressing.position=homes.dressing; seal.position=homes.dressing+Vector3(0,.07,0); seal.rotation=Vector3.ZERO; pen.position=origin+Vector3(0,.01,.144)
+	clinic.kit.position=homes.kit; clinic.dressing.position=homes.dressing; seal.position=homes.dressing+Vector3.UP*preload("res://scripts/campaign/field_clinic.gd").PAD; seal.rotation=Vector3.ZERO; seal.scale.y=1.; pen.position=origin+Vector3(0,.01,.144)
 	clinic.kit.visible=active and not s.get("kit",false); clinic.dressing.visible=active and not s.get("kit",false) and phase!="idle"
 	if active and phase not in ["idle","done"]:
 		clinic.nurse.locomotion="interact" if phase in ["surface","supplies","record"] else "idle"
@@ -121,6 +131,12 @@ func visuals():
 	hands.studying=active and phase in ["surface","supplies","record"]
 	if hands.studying and hands.palms.is_empty():
 		hands.cache_palms()
+		for side in hands.chains:
+			var bones=Array(hands.rig.get_bone_children(hands.chains[side].hand))
+			while not bones.is_empty():
+				var bone=int(bones.pop_back())
+				hands.digits.append(bone)
+				bones.append_array(Array(hands.rig.get_bone_children(bone)))
 		for i in hands.rig.get_bone_count():
 			if clinic.nurse.Motion.tag(hands.rig.get_bone_name(i))=="head": hands.head=i; break
 	hands.opening=active and phase=="supplies"
@@ -137,15 +153,16 @@ func sync():
 		if progress<.6: dirty.global_position=bone_at(hand).lerp(origin+Vector3(-.52,0,-.23),smoothstep(.25,.6,progress))
 	if phase in ["supplies","supplied","record","recorded"]:
 		var t=progress if phase=="supplies" else 1.
-		var take=smoothstep(0,.33,t); var release=smoothstep(.72,1,t)
+		var take=smoothstep(.11,.35,t); var release=smoothstep(.72,1,t)
 		var sample=origin+Vector3(-.104,.226,.032)
-		var opened=origin+Vector3(-.32,.065,-.096)
+		var opened=origin+Vector3(-.251,.001,-.03)
 		clinic.dressing.global_position=clinic.props.to_global(homes.dressing).lerp(sample,take).lerp(opened,release)
 		var peel=smoothstep(.28,.69,t)
-		var rise=.069+sin(peel*PI)*.084+.045*peel
-		seal.global_position=(clinic.dressing.global_position+Vector3(.128*peel,rise,0)).lerp(origin+Vector3(-.477,.008,-.118),release)
+		var rise=preload("res://scripts/campaign/field_clinic.gd").PAD+sin(peel*PI)*.093+.08*peel
+		seal.global_position=(clinic.dressing.global_position+Vector3(.128*peel,rise,0)).lerp(origin+Vector3(.208,-.008,-.008),release)
+		seal.scale.y=lerpf(1.,.075,smoothstep(0.,.5,peel))
 		seal.rotation.z=-1.38*peel*(1.-smoothstep(.84,1,t))
-		hands.sample_at=clinic.dressing.global_position; hands.flap_at=seal.global_position; hands.peel=t
+		hands.sample_at=clinic.dressing.global_position; hands.flap_at=seal.global_position; hands.peel=t; hands.flap_angle=seal.rotation.z; hands.table=origin.y-.011
 	if phase=="record":
 		pen.global_position=origin+Vector3(.064+.009*sin(progress*TAU*7),.002,lerpf(.082,-.07,progress)); pen.rotation=Vector3(.244,0,-.25)
 func restore():

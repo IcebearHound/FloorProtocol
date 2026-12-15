@@ -20,7 +20,7 @@ func setup(owner):
 	var kit=care.w.preparation.reserve.kit
 	if is_instance_valid(kit):
 		care.models.medical_kit.queue_free(); care.models.medical_kit=kit
-	var water=load("res://assets/nutrition/bottle.glb").instantiate(); care.w.root.add_child(water)
+	var water=preload("res://scripts/campaign/spring_bottle.gd").make(); care.w.root.add_child(water)
 	var bounds=preload("res://scripts/asset_library.gd").new().bounds(water)
 	water.scale=Vector3.ONE*(.22/maxf(.01,bounds.size.y)); care.models.water=water
 	# Functional interaction height stays on care.surface. Physical supplies
@@ -245,6 +245,15 @@ func show_in_hand(p,model: Node3D,item: String):
 func visuals():
 	if is_instance_valid(support_arm): support_arm.hide()
 	var f=care.c.public.five_day; var s=f.world.get("medical_care",{}); var layout=s.get("supplies",{}); var active=f.event=="D5-07"
+	# Open the very same case that left the reserve; the two spring
+	# catches move before the lid. Interrupted holds also rewind visually.
+	var kit_open=0.
+	if active:
+		if s.get("opened",false):kit_open=1.
+		elif f.get("holds",{}).has("kit"):
+			var duration=care.w.Rules.find_task(care.c.public,"kit").get("seconds",1.)
+			kit_open=float(f.holds.kit.progress)/maxf(.01,duration)
+	preload("res://scripts/campaign/field_clinic.gd").open_to(care.models.medical_kit,kit_open)
 	# Once care is possible, the bottle that was staged on the washer can
 	# be picked up again without enabling rays for the other staged props.
 	var water_pickup=active and not s.get("comfort",false) and layout.get("water",{}).get("mode","")=="clean" and care.comfort_ready(care.c.public)

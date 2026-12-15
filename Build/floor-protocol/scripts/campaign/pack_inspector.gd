@@ -135,6 +135,10 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		"parcel": yaw=.19; pitch=1.11
 		"repair_stock": yaw=.38; pitch=.33
 		"portable_power": yaw=PI-.36; pitch=.26
+		"medical_kit","care_kit": yaw=.36; pitch=.23
+		"care_dressing": yaw=.15; pitch=1.21
+		"bandage": yaw=.33; pitch=.62
+		"medicine": yaw=.56; pitch=.27
 		"defibrillator": yaw=.21; pitch=1.13
 		"repair_pliers": pitch=1.23; yaw=1.02
 		"tester": pitch=1.05; yaw=.78

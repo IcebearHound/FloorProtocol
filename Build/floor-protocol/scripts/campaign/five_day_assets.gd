@@ -53,8 +53,8 @@ const DEFINITIONS={
 	"transparent_bag":{"scene":"res://assets/five-day/authored/transparent_bag.tscn","source":"Original model authored in dev/build_missing_five_day_models.gd; measured metre-scale low-poly geometry"},
 	"insulated_box":{"scene":"res://assets/five-day/authored/insulated_box.tscn","source":"Original model authored in dev/build_missing_five_day_models.gd; measured metre-scale low-poly geometry"},
 	"chicken":{"scene":"res://assets/five-day/chicken.scn","source":"Library/AssetPack/character/stylooanimalassetpack/glb/chichen.glb","review":"qa/five-day-asset-candidates.png","height":.43},
-	"medical_kit":{"library":"medical/Med_2","source":"Library index + assets/library/manifest.json","review":"qa/five-day-asset-candidates.png","height":.26},
-	"sealed_dressing":{"library":"medical/Med_14","source":"Library index + assets/library/manifest.json","review":"qa/five-day-asset-candidates.png","height":.12},
+	"medical_kit":{"factory":"res://scripts/campaign/field_clinic.gd","source":"Original Huaiyin clinic stock / clinic_badges and clinic_linen","review":"dev/qa_field_clinic.gd","height":.26},
+	"sealed_dressing":{"factory":"res://scripts/campaign/field_clinic.gd","source":"Original Huaiyin clinic stock / clinic_badges and clinic_linen","review":"dev/qa_field_clinic.gd","height":.12},
 	"radio":{"library":"devices/radio","source":"Library/AssetPack/Object/radio/radio.obj + radio_hires.png","height":.862066},
 	"spiderbot":{"library":"neighborhood/spiderbot","source":"Library/AssetPack/character/LowPoly_SpiderBot_Rzenn.fbx","height":.26},
 	"train":{"library":"metro/train","source":"Existing Metro_PSX model and metro layout","height":3.6},
@@ -79,11 +79,13 @@ const DEFINITIONS={
 
 static func instantiate(key: String) -> Node3D:
 	var definition=DEFINITIONS.get(key,{})
+	if definition.has("factory"):
+		return preload("res://scripts/campaign/field_clinic.gd").kit() if key=="medical_kit" else preload("res://scripts/campaign/field_clinic.gd").packet()
 	if definition.has("audio"):
 		var audio=AudioStreamPlayer3D.new(); audio.name=key; audio.stream=load(definition.audio); audio.set_meta("asset_key",key); return audio
 	if definition.has("library"):
 		var prop=preload("res://scripts/asset_library.gd").new().instantiate(definition.library)
-		if key in ["medical_kit","sealed_dressing","medical_flashlight","radio","spiderbot","hatch_brace_pipe"]:
+		if key in ["medical_flashlight","radio","spiderbot","hatch_brace_pipe"]:
 			prop.add_to_group("travelling_prop")
 		return prop
 	var path=str(definition.get("scene",""))
@@ -115,7 +117,7 @@ static func missing() -> Array:
 			var source=library.manifest.get("map_replacements",{}).get(entry.library,entry.library)
 			available=library.manifest.models.has(source) and ResourceLoader.exists(str(library.manifest.models.get(source,"")))
 		else:
-			for kind in ["scene","audio","video"]:
+			for kind in ["scene","audio","video","factory"]:
 				var path=str(entry.get(kind,""))
 				if not path.is_empty() and ResourceLoader.exists(path): available=true; break
 		if not available: keys.append(key)

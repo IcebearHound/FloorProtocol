@@ -1,4 +1,5 @@
 extends RefCounted
+const Spring=preload("res://scripts/campaign/spring_bottle.gd")
 const Food=preload("res://scripts/campaign/food_catalog.gd")
 var prototypes={}
 var props={}
@@ -20,7 +21,7 @@ func prepare(c):
 	var library=preload("res://scripts/asset_library.gd").new()
 	for key in ["bottle","aid","battery"]:
 		var node=Node3D.new(); c.add_child(node); node.hide(); node.process_mode=Node.PROCESS_MODE_DISABLED
-		var model=load("res://assets/nutrition/bottle.glb").instantiate() if key=="bottle" else library.instantiate("survival/Bandage" if key=="aid" else "survival/Battery"); node.add_child(model)
+		var model=Spring.make(true) if key=="bottle" else preload("res://scripts/campaign/field_clinic.gd").bandage() if key=="aid" else library.instantiate("survival/Battery"); node.add_child(model)
 		var bounds=library.bounds(model); var factor=(.23 if key=="bottle" else .10)/maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
 		model.scale=Vector3.ONE*factor; model.position=-bounds.get_center()*factor
 		if key=="bottle":
@@ -78,6 +79,14 @@ func tick(c,delta: float):
 			if fx.item=="pizza" and not fx.get("cue_attempted",false):
 				fx["cue_attempted"]=true; preload("res://scripts/world_interaction_audio.gd").play(c,prop,"cargo_pickup")
 		fx.time+=delta
+		if fx.item=="water":
+			if fx.station.is_empty() and fx.mode=="drink":
+				Spring.level(prop,Spring.after_sip(float(fx.time)))
+			else:
+				# Water from the tap enters the prop while the stream is visible.
+				var bottle=prop.get_child(0)
+				var fill=smoothstep(.0,.34,float(fx.time))
+				Spring.level(bottle,fill if fx.mode=="fill" else minf(fill,Spring.after_sip(float(fx.time))))
 		if not is_instance_valid(prop) or not player or fx.time>=1.5:
 			if is_instance_valid(prop): prop.queue_free()
 			clear_hands(id); props.erase(id); effects.erase(id); continue

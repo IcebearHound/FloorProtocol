@@ -48,6 +48,21 @@ func view(): c.public=c.model.public_view()
 func hold(task,amount):
 	c.model.data.five_day.holds={task:{"actor":1,"station":"nurse","progress":amount*2}}
 	view(); w.clinic.demo.visuals()
+var gap=Vector2.INF
+func measure():
+	var hands=w.clinic.demo.hands
+	if not hands.opening:return
+	gap=Vector2.INF
+	for side in ["left","right"]:
+		var turn=Basis.IDENTITY if side=="left" else Basis(Vector3.BACK,hands.flap_angle)
+		var center=hands.sample_at if side=="left" else hands.flap_at
+		var offset=turn.inverse()*(hands.world_pose(hands.chains[side].hand).origin-center)
+		for v in hands.palm_points(side,turn):
+			var local=v+offset
+			if maxf(absf(local.x),absf(local.z))>.075:continue
+			if side=="left":gap.x=minf(gap.x,-local.y-.0105)
+			else:gap.y=minf(gap.y,local.y-.0005)
+
 func run():
 	w.c=c; w.root=Node3D.new(); root.add_child(w.root); c.map=Node3D.new(); w.root.add_child(c.map)
 	c.model.begin_five_day(81352); Rules.enter(c.model,"D3-02"); c.model.data.five_day["world"]={}; w.clinic.setup(w); w.clinic.initialize("D3-02"); view()
@@ -65,7 +80,12 @@ func run():
 	var cover=mat.global_transform*mat.get_aabb()
 	check(provider.face.global_position.y>cover.end.y and provider.face.global_position.y-cover.end.y<.005,"printed face sits on the clean mat without sinking into it")
 	w.clinic.effect("D3-02","surface",{"id":1}); hold("supplies",.2); var package_from=w.clinic.dressing.global_position
-	hold("supplies",.8)
+	demo.hands.modification_processed.connect(measure)
+	for phase in [.28,.48,.63,.8]:
+		hold("supplies",phase)
+		await process_frame; await process_frame
+		check(demo.hands.package_error<.005 and gap.abs().length()<.003,"nurse's skinned fingers meet cotton and turning seal at "+str(phase))
+	demo.hands.modification_processed.disconnect(measure)
 	check(w.clinic.dressing.global_position.distance_to(package_from)>.02 and absf(demo.seal.rotation.z)>1,"ordinary E supply hold visibly lifts sealed original package and peels flap")
 	check(demo.seal.visible and w.clinic.kit.visible,"hospital sample shows seal and retains reserved emergency kit")
 	w.clinic.effect("D3-02","supplies",{"id":1}); hold("record",.2); var pen_from=demo.pen.global_position

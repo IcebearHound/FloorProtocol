@@ -22,6 +22,18 @@ static func apply(map: Node3D):
 			# a centre pillar. Replace them with the accessible lobby entrance.
 			node.free()
 	var addition=load(ADDITION).instantiate(); visual.add_child(addition)
+	# The unopened reserve case and the nurse's sample own the near desk.
+	# Move the stationary stock carton to the reception desk, keeping the
+	# two printed paper labels legible and both player work surfaces clear.
+	addition.get_node("Med_1").position+=Vector3(-12.3,0,1.3)
+	for pair in [["Med_9",.11,.31],["Med_18",.13,-.16]]:
+		var jar=addition.get_node(pair[0])
+		var model=preload("res://scripts/campaign/field_clinic.gd").medicine()
+		jar.get_node(pair[0]).free()
+		jar.add_child(model)
+		jar.scale=Vector3.ONE*(float(pair[1])/.132)
+		jar.position.y=1.048+float(pair[1])*.5
+		jar.rotation.y=-1.12+float(pair[2])
 	# Face the north road. The old south entrance faced the neighbouring
 	# apartment wall across a narrow service alley. Rotate gameplay with it.
 	visual.rotate_y(PI)

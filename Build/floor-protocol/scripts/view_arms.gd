@@ -244,6 +244,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if not meal.is_empty() and key==item:
 			model.visible=player.held_item.shows("nutrition") and not player.monitor and not bag.bag_open
 			model.transform=ration_pose(key,float(meal.time),shift+lower)
+			if key=="water": Props.Meals.Spring.level(model,Props.Meals.Spring.after_sip(float(meal.time)))
 		if key=="pizza": model.rotation=Vector3(-.55,PI,.08)
 		if key in ["hatch_bar","hatch_brace"] and model.visible:
 			var work="pin" if key=="hatch_bar" else "bar"

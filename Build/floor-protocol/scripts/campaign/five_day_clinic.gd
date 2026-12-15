@@ -55,8 +55,8 @@ func setup(world):
 	chair.set_meta("campaign_target","five_medical_wheelchair")
 	patient=load("res://scripts/staff_avatar.gd").new(); chair.add_child(patient); patient.build(false,3,"cast/psx/Character_Male_34"); patient.locomotion="seated"; patient.position=Vector3(0,.134,.048)
 	bed=body("CrossingEmergencyBed",Vector3(1.25,1.05,3.0)); bed.add_child(preload("res://assets/five-day/bed.scn").instantiate()); bed.rotation.y=PI/2
-	kit=w.visitors.asset("medical/Med_2",.28); props.add_child(kit); kit.position=Space.point(c,"B01",Vector3(-85.91,1.161,-40.50))
-	dressing=w.visitors.asset("medical/Med_14",.15); props.add_child(dressing); dressing.position=Space.point(c,"B01",Vector3(-86.33,1.124,-39.92))
+	kit=preload("res://scripts/campaign/field_clinic.gd").kit(.28); props.add_child(kit); kit.position=Space.point(c,"B01",Vector3(-85.93,1.161,-40.50)); kit.rotation.y=2.02
+	dressing=preload("res://scripts/campaign/field_clinic.gd").packet(.15,false); props.add_child(dressing); dressing.position=Space.point(c,"B01",Vector3(-86.15,1.059,-39.775))
 	medical_card.setup(w.root); card=medical_card.paper; medical_card.place("clinic",props,Space.point(c,"B01",Vector3(-85.91,1.059,-39.747)),false)
 	nurse=load("res://scripts/staff_avatar.gd").new(); props.add_child(nurse); nurse.build(false,3,"cast/psx/Character_24_Female_Doctor"); nurse.position=Space.point(c,"B01",Vector3(-85.34,0,-39.23)); nurse.rotation.y=PI*.83
 	demo.setup(self)

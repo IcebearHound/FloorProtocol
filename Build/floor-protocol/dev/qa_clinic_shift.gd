@@ -58,7 +58,7 @@ func watch():
 	if job=="label" and c.aim()=="five_medical_table": snap("receipt")
 	var phase=ward.demo.phase
 	if phase=="supplies" and ward.demo.progress>.59 and not shots.has("open"):
-		check(ward.demo.hands.opening and ward.demo.hands.package_error<.035,"both nurse wrists track the roll and the seal")
+		check(ward.demo.hands.opening and ward.demo.hands.package_error<.035,"both nurse wrists track the folded pad and the seal")
 		snap("open")
 	if phase=="record" and ward.demo.progress>.1 and ward.demo.hands.wrist_error<INF:
 		pen_error=maxf(pen_error,ward.demo.hands.wrist_error)
@@ -106,12 +106,32 @@ func push(task_id: String) -> bool:
 	if not freight and not check(shots.has("patient") and shots.has("pass"),"the passenger looks back and both grips cross the swinging door"): return false
 	return check(c.public.five_day.done.has(task_id) and shots.has(task_id+"-bend") and start.x-p.global_position.x>2.7,"same grip steers around real corner without W, strafe or mouse correction: "+task_id)
 
+# The campaign is 3 km from world zero. Checking only visibility flags
+# missed a badge that could quantize behind its plate on an actual walk.
+func ink_on_lid(kit: Node3D) -> bool:
+	var plaque=kit.get_node("LowerHinge/ClinicStock")
+	var printed=root.get_texture().get_image()
+	var viewport=p.camera.get_viewport().get_visible_rect().size
+	var red=0
+	for x in 36:
+		for y in 17:
+			var pos=plaque.mesh.center_offset+Vector3((x-17.5)*.005,(y-8)*.005,0)
+			var uv=p.camera.unproject_position(plaque.to_global(pos))/viewport
+			if not Rect2(Vector2.ZERO,Vector2.ONE).has_point(uv):continue
+			var ink=printed.get_pixelv(Vector2i(uv*Vector2(printed.get_size())))
+			if ink.r>.10 and ink.r>ink.g*1.55 and ink.r>ink.b*1.4:red+=1
+	print("VISIBLE_CASE_INK ",red)
+	return red>24
+
 func demonstrate() -> bool:
 	if not await walk("nurse",point("nurse")): return false
 	await aim(c.targets.five_medical_nurse)
 	if not check(c.aim()=="five_medical_nurse","normal aim selects the card and nurse"): return false
 	key(KEY_E,true,true); await step(38)
 	key(KEY_E,false,true); await step(5)
+	var kit=c.five_day.clinic.kit
+	var facing=kit.global_basis.z.normalized().dot((p.camera.global_position-kit.global_position).normalized())
+	if not check(kit.is_visible_in_tree() and facing>.46 and kit.has_node("LowerHinge/ClinicStock"),"reserve case label faces the player at the nurse's desk"):return false
 	var paused=float(c.public.five_day.holds.get("surface",{}).get("progress",0))
 	await step(18)
 	if not check(paused>0 and paused==c.public.five_day.holds.surface.progress,"letting go leaves the demonstration at this exact point"): return false
@@ -121,6 +141,7 @@ func demonstrate() -> bool:
 		await step()
 	await step(18); key(KEY_E,false,true); await step(2)
 	await capture_endpoint("signed")
+	if not check(ink_on_lid(kit),"printed red pulse and case label survive at the actual world offset"):return false
 	var s=c.public.five_day.world.clinic
 	if not check(s.surface and s.supplies and s.recorded and not s.kit and c.five_day.clinic.medical_card.demo_written,"one hold shows all three gestures and never takes the kit"): return false
 	return check(shots.has("surface") and shots.has("supplies") and shots.has("record"),"all three physical phases rendered")

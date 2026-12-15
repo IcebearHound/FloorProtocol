@@ -522,7 +522,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		if await load("res://scripts/campaign/startup_scene_cache.gd").check(self,ticket) and path==SCENES[0]:
 			startup_package_path=load("res://scripts/campaign/startup_scene_cache.gd").path()
 	if ticket!=generation: return false
-	var paths=[PACKAGE if path==SCENES[0] else path,"res://assets/library/home_v087/cctv/cctv_rectangular_assembled.glb",load("res://scripts/carried_backpack.gd").ASSET,"res://assets/nutrition/bottle.glb","res://assets/nutrition/bread.glb"]
+	var paths=[PACKAGE if path==SCENES[0] else path,"res://assets/library/home_v087/cctv/cctv_rectangular_assembled.glb",load("res://scripts/carried_backpack.gd").ASSET,"res://assets/nutrition/bread.glb"]
 	if path==SCENES[0] and not startup_package_path.is_empty(): paths[0]=startup_package_path
 	var thermal_cache=load("res://scripts/campaign/thermal_preparation.gd")
 	var thermal=DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").skip_thermal and ResourceLoader.exists(thermal_cache.path()) and not thermal_cache.recording and not load("res://scripts/campaign/offline_preparation.gd").recording

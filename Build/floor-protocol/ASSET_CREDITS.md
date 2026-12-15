@@ -306,6 +306,11 @@ The giant head is extracted and sculpted from the previously imported `Character
 - `ash`、`enamel`、`old_zinc`：封窗木纹、设备烤漆、折弯件和电源金属表面。
 - `aid`、`battery`、`torch`、`bracket`、`power_station`：单件透明插画。食物、日用、洗衣、维修、避难、巡查与光学设备合绘在 `provisions`、`everyday`、`laundry`、`service`、`refuge`、`watch`、`optics`，格位与物品身份以 [item_icons.gd](scripts/item_icons.gd) 为准。
 
+### 槐荫泉 · assets/fieldwork
+
+饮用水瓶身画、封标（spring_label）与冷凝水珠高度图（dew_height）由 OpenAI ImageGen 生成。瓶口、螺纹、瓶盖、注塑槽和薄壁由工程按手部比例建模，表面与水线由 clear_pet 着色器绘制。
+社区医院的急救箱铭牌、槐荫药房瓶贴（clinic_badges）和密封敷料、棉纱织纹（clinic_linen）由 OpenAI ImageGen 绘制；提手、搭扣、包边、合页、折叠敷料与琥珀瓶由工程建模。
+
 ### 槐荫里沿街商铺 · assets/fieldwork
 
 邻里餐馆与洗衣店（shopfronts）、六一二便利店与小满披萨（storefronts）、门楣与汤面灯箱（market_glass）、便利店营业吊牌（market_hours）、照相馆与落闸（studio_shutter）、手写黑板（pizza_chalk）、带走餐盒（pizza_carton）、烤饼表面（oven_pie）、双款汽水杯纸（xiaoman_soda）、店铺旧海报（xiaoman_prints）与虚构街坊的八张合照和随拍（xiaoman_album）由 OpenAI ImageGen 为本作生成。灯箱、挂架、霓虹灯管、餐盒装配和切片截面由工程程序建模。沿用原街区建筑、门窗与交互位置；原场景和物品授权见对应条目。

@@ -19,6 +19,7 @@ class Player extends CharacterBody3D:
 	var hidden=false
 	var traversing=false
 	var monitor=false
+	var equipment=null
 	var focus_blocked=false
 	var light_on=true
 	var game
@@ -44,6 +45,7 @@ class Game extends RefCounted:
 	var players={}
 	var local_player
 	var campaign
+	var authority=true
 	var state={"elapsed":0.0}
 class Model extends RefCounted:
 	var data={}
@@ -59,6 +61,10 @@ class Context extends RefCounted:
 	var ORIGIN=Vector3.ZERO
 	var Reach=preload("res://scripts/interaction_reach.gd")
 	var messages=[]
+	var five_day={"hold_event":""}
+	func equip_owned_item(id: int,key: String):
+		if preload("res://scripts/campaign/physical_items.gd").owned(model.data,id).has(key):
+			game.players[id].inventory.equipped=key
 	func send_message(_id,text): messages.append(text)
 class World extends RefCounted:
 	const Rules=preload("res://scripts/campaign/five_day_rules.gd")
@@ -76,9 +82,19 @@ func check(ok,label):
 	checks+=1; print("PASS " if ok else "FAIL ",label)
 	if not ok: failures+=1
 func _initialize(): call_deferred("run")
-func reach(care,p,key,pair: bool=false):
+func supply_model(item: String) -> Node3D:
+	match item:
+		"medical_kit":return preload("res://scripts/campaign/field_clinic.gd").kit(.26)
+		"dressing":return preload("res://scripts/campaign/field_clinic.gd").packet(.071)
+		"water":return preload("res://scripts/campaign/spring_bottle.gd").make()
+		_:return preload("res://scripts/campaign/five_day_assets.gd").instantiate("canvas")
+
+func aim(care,p,key):
 	var at=care.c.targets[key].global_position-(p.global_position+Vector3.UP*1.64)
 	p.yaw=atan2(-at.x,-at.z); p.pitch=atan2(at.y,Vector2(at.x,at.z).length())
+
+func reach(care,p,key,pair: bool=false):
+	aim(care,p,key)
 	var held=care.supplies.carried(care.c.member_tokens[1])
 	if not held.is_empty(): p.inventory.equipped=preload("res://scripts/campaign/physical_items.gd").CARE[held]
 	care.supplies.request(p.peer_id,key,pair)
@@ -177,10 +193,11 @@ func run():
 	check(w.c.model.data.supplies.battery==battery-1,"repeat fixation cannot spend second battery")
 	check(Care.beam_geometry(Vector3(0,1,1),Vector3.FORWARD,Vector3(0,1,0)) and not Care.beam_geometry(Vector3(0,1,4),Vector3.FORWARD,Vector3(0,1,0)),"care beam respects actual bedside distance")
 	for item in Supplies.KEYS:
-		var object=MeshInstance3D.new(); object.mesh=BoxMesh.new(); root.add_child(object); care.models[item]=object; care.supplies.resting_bases[item]=object.basis
+		var object=supply_model(item); root.add_child(object); care.models[item]=object; care.supplies.resting_bases[item]=object.basis
 		care.supplies.homes[item]=Vector3(-1,1,0); care.supplies.clean_points[item]=Vector3(1,1,0)
 	var original_kit=care.models.medical_kit
 	care.supplies.visuals()
+	check(original_kit.get_node("LowerHinge").rotation.x>.95,"both latches and the lid follow the opened state")
 	check(care.models.medical_kit==original_kit and original_kit.visible and original_kit.position==care.supplies.clean_points.medical_kit,"production visuals keep same existing kit object on actual clean position")
 	check(w.c.targets.five_care_kit.collision_layer==0 and w.c.targets.five_care_dressing.collision_layer==0,"placed item rays no longer intercept ordinary clean-shelf opening action")
 	p.inventory.equipped="care_kit"; s.supplies.medical_kit={"mode":"held","holder":token}; care.supplies.visuals()
@@ -192,6 +209,7 @@ func run():
 	p.inventory.equipped="flashlight"
 	check(held.desired(p)=="flashlight","previous torch is visible when selected after putting down the kit")
 	s.supplies.medical_kit={"mode":"clean","holder":""}; w.c.model.data.five_day.event="D4-04"; original_kit.show(); care.supplies.visuals()
+	check(original_kit.get_node("LowerHinge").rotation.x==0,"reset the lid on leaving care")
 	check(original_kit.visible and original_kit.position==care.supplies.homes.medical_kit and not care.models.dressing.visible,"outside D5-07 original reserve kit remains under reserve visibility and returns home")
 	for object in care.models.values(): object.queue_free()
 	for node in w.c.targets.values(): node.queue_free()

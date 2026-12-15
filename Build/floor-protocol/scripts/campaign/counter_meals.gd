@@ -49,10 +49,15 @@ func profile(path: Array,center: Vector3,scale: Vector2,angle: float,n:=28,fold:
 func oval(pos: Vector3,r: Vector3,ink: Color,angle:=0.,steps:=10):
 	profile([[0,-r.y,ink],[.8,-r.y*.6,ink.darkened(.18)],[1.,0,ink],[.8,r.y*.67,ink],[.46,r.y*.92,ink.lightened(.06)],[0,r.y,ink.lightened(.1)]],pos,Vector2(r.x,r.z),angle,steps)
 
-# The source bottle has a hex cap on its top 6.6% and a shoulder ending
+const Spring=preload("res://scripts/campaign/spring_bottle.gd")
+
+# The original imported bottle has a hex cap on its top 6.6% and a shoulder ending
 # at y=.4343. Keep the original UVs and material below that seam. The
 # threaded spout reaches exactly the same height as the sealed bottle.
 static func open_bottle(holder: Node3D,opened: bool):
+	if holder.has_meta("spring_bottle"):
+		Spring.uncork(holder,opened)
+		return
 	var neck=holder.get_node_or_null("OpenSpout")
 	if not neck and not opened: return
 	if neck and neck.visible==opened: return

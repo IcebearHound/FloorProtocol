@@ -57,8 +57,8 @@ func clinic():
 	tray(Vector3(.32,0,-.7),.62,.32,ENAMEL)
 	for i in 4: flask(Vector3(.12+i*.132,.018,-.745),[JADE,CLAY,NAVY,JADE][i],1.23 if i==0 else .74,i==0)
 	files(Vector3(.33,0,-.98),4,0)
-	clipboard(Vector3(-.14,0,.81),-.22)
-	stamp(Vector3(.089,0,.77))
+	clipboard(Vector3(.253,0,.342),-.12)
+	stamp(Vector3(.49,0,.337))
 	# Chrome stretcher and coloured end bands below the old folding tabletop.
 	for x in [-.651,.651]:
 		rod(Vector3(x,-.34,-1.03),Vector3(x,-.34,1.03),.021,STEEL)

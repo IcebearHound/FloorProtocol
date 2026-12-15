@@ -10,8 +10,7 @@ const Meals=preload("res://scripts/campaign/counter_meals.gd")
 const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
 const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm"]
 const SLEEVED=ON_PALM+["flashlight","repair_stock","dirty_sheet","cloth","portable_power","water"]
-const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","water":"survival/WaterBottle","radio":"devices/radio",
-	"bandage":"survival/Bandage","medicine":"scifi/Prop_HealthPack_Tube",
+const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","radio":"devices/radio",
 	"water_cargo":"office/water_cooler_bottle"}
 static func create(key: String,library) -> Node3D:
 	if preload("res://scripts/story_document_model.gd").supports(key): return preload("res://scripts/story_document_model.gd").create(key,library)
@@ -20,6 +19,9 @@ static func create(key: String,library) -> Node3D:
 		supply.name="Held_"+key
 		supply.fit(key,library)
 		return supply
+	if key=="bandage": return preload("res://scripts/campaign/field_clinic.gd").bandage()
+	if key=="medicine": return preload("res://scripts/campaign/field_clinic.gd").medicine()
+	if key=="water": return preload("res://scripts/campaign/spring_bottle.gd").make()
 	if key=="revival": return preload("res://scripts/campaign/echo_charm.gd").make()
 	if key=="defibrillator": return preload("res://scripts/campaign/relay_monitor.gd").make()
 	if key=="cloth": return preload("res://scripts/linen_bundle.gd").create()
@@ -74,7 +76,7 @@ static func create(key: String,library) -> Node3D:
 			# Exact imported side-window geometry and the actual world glass shader.
 			var glass=ShaderMaterial.new(); glass.shader=preload("res://shaders/house_window.gdshader")
 			model.get_node("OriginalSideWindowPane").material_override=glass
-		var bounds=library.bounds(model); var factor=(.24 if key=="strap" else .26 if key=="portable_power" else .32)/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
+		var bounds=library.bounds(model); var factor=(.24 if key=="strap" else .15 if key=="care_dressing" else .26 if key=="portable_power" else .32)/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
 		model.scale*=factor; model.position=-bounds.get_center()*factor; return holder
 	if key=="phone":
 		preload("res://scripts/campaign/phone_device.gd").build_portable(holder,"PhoneItemScreen")

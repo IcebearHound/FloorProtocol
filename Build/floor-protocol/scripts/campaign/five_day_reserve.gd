@@ -21,7 +21,7 @@ var medical_card_at=Vector3.ZERO
 func setup(world,box: Node3D):
 	w=world; c=w.c; packing.clear()
 	locker=box
-	kit=w.visitors.asset("medical/Med_2",.26); w.root.add_child(kit)
+	kit=preload("res://scripts/campaign/field_clinic.gd").kit(.26); w.root.add_child(kit)
 	var library=preload("res://scripts/asset_library.gd").new()
 	kit.position=box.position+Vector3(-.119,box.LID+.002-library.bounds(kit).position.y,0)
 	for key in ["blueprint","plate_rubbing","medical_card"]:

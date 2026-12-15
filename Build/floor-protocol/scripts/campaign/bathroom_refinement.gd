@@ -25,7 +25,7 @@ static func apply(map: Node3D):
 		for i in 2:
 			var prop=supplies.get_child(i)
 			if i==1:
-				prop.free(); prop=load("res://assets/nutrition/bottle.glb").instantiate(); prop.name="ReserveWaterBottle"; supplies.add_child(prop)
+				prop.free(); prop=preload("res://scripts/campaign/spring_bottle.gd").make(); prop.name="ReserveWaterBottle"; supplies.add_child(prop)
 			prop.global_basis=Basis.IDENTITY
 			var lib=preload("res://scripts/asset_library.gd").new(); var b: AABB=supplies.global_transform*lib.bounds(prop)
 			var factor=.20/maxf(b.size.x,maxf(b.size.y,b.size.z)); prop.global_basis=Basis.IDENTITY.scaled(Vector3.ONE*factor)
