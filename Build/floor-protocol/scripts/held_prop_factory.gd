@@ -12,7 +12,7 @@ const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pli
 const SLEEVED=ON_PALM+["flashlight","repair_stock","dirty_sheet","cloth","portable_power","water"]
 const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","water":"survival/WaterBottle","radio":"devices/radio",
 	"bandage":"survival/Bandage","medicine":"scifi/Prop_HealthPack_Tube",
-	"parcel":"district/FileBox","water_cargo":"office/water_cooler_bottle"}
+	"water_cargo":"office/water_cooler_bottle"}
 static func create(key: String,library) -> Node3D:
 	if preload("res://scripts/story_document_model.gd").supports(key): return preload("res://scripts/story_document_model.gd").create(key,library)
 	if key in SUPPLIES:
@@ -26,6 +26,9 @@ static func create(key: String,library) -> Node3D:
 	if key=="dirty_sheet": return preload("res://scripts/laundry_coat.gd").create()
 	if key=="powerbank": return preload("res://scripts/powerbank_model.gd").create()
 	var holder=Node3D.new(); holder.name="Held_"+key
+	if key=="parcel":
+		holder.add_child(preload("res://scripts/campaign/post_carton.gd").aunt(.32))
+		return holder
 	if key=="camera":
 		preload("res://scripts/campaign/patrol_lens.gd").carry(holder,library)
 		return holder
@@ -87,13 +90,11 @@ static func create(key: String,library) -> Node3D:
 				var marker=Marker3D.new(); marker.name=spec[0]; marker.position=spec[1]; holder.add_child(marker)
 		return holder
 	var solid=MeshInstance3D.new(); var block=BoxMesh.new(); block.size=Vector3(.18,.13,.065); solid.mesh=block
-	var body=StandardMaterial3D.new(); body.albedo_color=Color("d2b185") if key in ["dirty_laundry","clean_laundry","parcel"] else Color("e0e1df"); body.roughness=.8; solid.material_override=body; holder.add_child(solid)
+	var body=StandardMaterial3D.new(); body.albedo_color=Color("d2b185") if key in ["dirty_laundry","clean_laundry"] else Color("e0e1df"); body.roughness=.8; solid.material_override=body; holder.add_child(solid)
 	var label=MeshInstance3D.new(); var face=QuadMesh.new(); face.size=Vector2(.13,.10); label.mesh=face; label.position.z=.034
 	var print_material=StandardMaterial3D.new(); print_material.albedo_texture=Catalog.icon(key); print_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; print_material.cull_mode=BaseMaterial3D.CULL_DISABLED; label.material_override=print_material; holder.add_child(label)
 	return holder
 
-# Two spare fasteners clipped into a folded steel bracket, rather than
-# one 32 cm bolt that occludes the actual work. Same model in either hand.
 static func marker_transform(holder: Node3D,marker_name: String) -> Transform3D:
 	# Preserve every nested affine transform, including model scale. This also
 	# works before entering a World3D and never subtracts global coordinates.

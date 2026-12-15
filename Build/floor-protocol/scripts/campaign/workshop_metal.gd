@@ -7,6 +7,7 @@ const FACE=Basis(Vector3.RIGHT,PI*.5)
 const ALLOY=Color("c1c7c3")
 const DARK=Color("373631")
 const BOOT=Color("302e2b")
+const BELLY=.0145 # shell sits on a separate molded rubber base
 const AMBER=Color("f7a942")
 static var meshes={}
 
@@ -14,6 +15,7 @@ static func build(key: String) -> ArrayMesh:
 	if not meshes.has(key):
 		var b=new()
 		if key=="repair_stock": b.bracket()
+		elif key=="station_base": b.baseplate()
 		else: b.station()
 		meshes[key]=b.bake()
 	return meshes[key]
@@ -26,6 +28,9 @@ static func fit(model: Node3D):
 	var housing=MeshInstance3D.new(); housing.name="BatteryHousing"
 	housing.mesh=build("portable_power")
 	model.add_child(housing)
+	var base=MeshInstance3D.new(); base.name="RubberFeet"
+	base.mesh=build("station_base")
+	model.add_child(base)
 
 static func kit(holder: Node3D):
 	var part=MeshInstance3D.new(); part.name="SpringKit"
@@ -69,10 +74,21 @@ func bracket():
 		box(Vector3(x,.039+d,0),Vector3(w,.00055,.008),color,GLAZE)
 		box(Vector3(x,-.036,.031+d),Vector3(w,.008,.00055),color,GLAZE)
 
+func baseplate():
+	# The flat tread between the four corner boots is the real contact
+	# surface. It keeps the powered unit level on the desk and on a palm.
+	soft(Vector3(0,BELLY*.5,0),Vector3(.267,BELLY,.17),.013,BOOT,GLAZE,Basis.IDENTITY,.002)
+	for side in [-1,1]:
+		soft(Vector3(0,.011,side*.097),Vector3(.235,.011,.03),.005,DARK,GLAZE)
+		for i in 9:
+			box(Vector3((i-4)*.021,.009,side*.111),Vector3(.009,.012,.004),BOOT,GLAZE)
+		for z in [-.092,.092]:
+			soft(Vector3(side*.151,.031,z),Vector3(.061,.062,.065),.015,BOOT,GLAZE,Basis.IDENTITY,.009)
+
 func station():
 	# Front is -Z on the original metre-scale asset.
 	pose.basis=Basis(Vector3.UP,PI)
-	soft(Vector3(0,.155,0),Vector3(.342,.281,.224),.023,Color("b8efdc"),PAINT,Basis.IDENTITY,.011)
+	soft(Vector3(0,BELLY+.1405,0),Vector3(.342,.281,.224),.023,Color("b8efdc"),PAINT,Basis.IDENTITY,.011)
 	soft(Vector3(0,.281,0),Vector3(.345,.019,.227),.019,DARK,GLAZE)
 	soft(Vector3(0,.299,0),Vector3(.35,.033,.232),.021,Color("b3e8db"),PAINT,Basis.IDENTITY,.008)
 	# Recessed readout, glass, engraved ID plate and cooling fins.
@@ -105,7 +121,6 @@ func screw(at: Vector3,angle: float):
 func upright(side: int):
 	soft(Vector3(side*.11,.317,0),Vector3(.052,.015,.059),.007,BOOT,GLAZE)
 	for z in [-.092,.092]:
-		soft(Vector3(side*.151,.031,z),Vector3(.061,.062,.065),.015,BOOT,GLAZE,Basis.IDENTITY,.009)
 		soft(Vector3(side*.156,.292,z),Vector3(.051,.052,.063),.014,BOOT,GLAZE,Basis.IDENTITY,.009)
 		box(Vector3(side*.165,.168,z),Vector3(.021,.234,.044),Color("282929"),GLAZE)
 	soft(Vector3(.153*side,.255,.116),Vector3(.043,.011,.034),.006,AMBER,GLAZE,FACE)

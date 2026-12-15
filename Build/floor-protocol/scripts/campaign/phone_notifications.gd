@@ -217,7 +217,7 @@ func observe():
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
 		# The station's physical display and the HUD have already given
 		# the result. Keep the transcript, not a third, full-width popup.
-		var quiet=fact.has("registration") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in ["five_dead_line","five_plate","five_blueprint","five_bypass_indicator","five_laundry_escape","five_train_terminal","five_train_observed","morning_knock","morning_echo","morning_return","morning_bowl","morning_stub","receipt","medic","meal"]
+		var quiet=fact.has("registration") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in ["five_aunt_sms","five_dead_line","five_plate","five_blueprint","five_bypass_indicator","five_laundry_escape","five_train_terminal","five_train_observed","morning_knock","morning_echo","morning_return","morning_bowl","morning_stub","receipt","medic","meal"]
 		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
 	for key in d.get("cameras",{}): push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已接入，可以查看实时画面。","terminal","设备管家")
 	for row in d.get("phone_orders",[]):
@@ -257,12 +257,19 @@ func observe():
 	if dirty: dirty=false; save()
 func mark_npc_sms_read(messages: Array):
 	var changed=false
+	var senders={}
 	for item in messages:
+		senders["npc:"+str(item.from)]=true
 		var key="npc-sms:"+str(hash(item))
 		# Reconcile an already stored record before marking the displayed chat read.
 		push(key,"新短信 · "+str(item.from),str(item.text),"messages",str(item.from),false)
 		for entry in entries:
 			if str(entry.get("key",""))==key and not entry.get("read",false): entry.read=true; changed=true
+	# The thread is already on screen. Withdraw only those invitations,
+	# not another resident's message or a live dialogue caption.
+	if toast_page=="messages" and senders.has(toast_sender): dismiss_toast()
+	if not pending.is_empty():
+		pending=pending.filter(func(row): return row[2]!="messages" or not senders.has(row[4]))
 	if changed: save(); services.revision+=1
 func update_toast_copy():
 	if not is_instance_valid(toast) or not is_instance_valid(toast_preview): return

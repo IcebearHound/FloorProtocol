@@ -44,7 +44,9 @@ static func build(map: Node3D,zone: String,key: String):
 		"B04": b.task_light(host,Vector3(-45.78,3.32,-74.59),4.3,4.3,false)
 		"B05": b.task_light(host,Vector3(3.52,4.12,-77.86),4.45,4.8,false)
 		"B06": b.task_light(host,Vector3(58.86,2.77,-68.2),3.65,3.3)
-		"B07": b.task_light(host,Vector3(-38.8,2.59,68.38),3.25,3.3)
+		"B07":
+			b.task_light(host,Vector3(-38.8,2.59,68.38),3.25,3.3)
+			b.dispatch_face(map,host)
 	# Only the convenience store has a generator during the evening outage.
 	if zone in ["B03","B04","B06","B07"]:
 		host.get_node("Downlight").set_meta("circuit","shop")
@@ -187,15 +189,30 @@ func bakery():
 
 func dispatch():
 	locate(Vector3(-38.8,.96,68.51),PI)
-	# Faceplate and two ledger drawers. The scripted document stack is at
-	# local x=-.7, exactly .243 m above the original plain block.
+	# Faceplate and two ledger drawers.
 	box(Vector3(0,-.465,.33),Vector3(1.99,.887,.026),ENAMEL)
 	box(Vector3(0,-.061,.35),Vector3(1.99,.018,.018),BRASS,METAL)
 	for x in [-.474,.474]:
 		box(Vector3(x,-.306,.354),Vector3(.889,.328,.04),JADE)
 		tube([Vector3(x-.126,-.307,.37),Vector3(x-.126,-.307,.427),Vector3(x+.126,-.307,.427),Vector3(x+.126,-.307,.37)],.014,BRASS)
-	soft(Vector3(-.7,.12,.05),Vector3(.568,.239,.521),.026,KRAFT)
-	for z in [-.208,.308]: box(Vector3(-.7,.12,z),Vector3(.079,.237,.009),IVORY)
+	# The dispatch tray stays behind when the courier hands over the box.
+	var center=Vector3(-.7,0,.05)
+	for sign_x in [-1,1]:
+		for sign_z in [-1,1]:
+			soft(center+Vector3(.197*sign_x,.012,.15*sign_z),Vector3(.066,.024,.057),.01,RUBBER)
+	soft(center+Vector3(0,.092,0),Vector3(.519,.142,.403),.03,ENAMEL,PAINT,Basis.IDENTITY,.017)
+	soft(center+Vector3(0,.157,0),Vector3(.526,.019,.41),.022,JADE)
+	soft(center+Vector3(0,.186,0),Vector3(.36,.052,.28),.024,RUBBER)
+	soft(center+Vector3(0,.224,0),Vector3(.566,.032,.473),.016,STEEL,METAL)
+	for side in [-1,1]:
+		rod(center+Vector3(-.259,.239,.219*side),center+Vector3(.259,.239,.219*side),.006,STEEL)
+	box(center+Vector3(-.046,.093,.204),Vector3(.252,.081,.009),RUBBER)
+	box(center+Vector3(-.046,.093,.21),Vector3(.226,.063,.004),PAPER)
+	for i in 19:
+		box(center+Vector3(i*.011-.145,.113,.213),Vector3(.003,.011 if i%3 else .019,.002),INK)
+	box(center+Vector3(-.131,.091,.215),Vector3(.005,.05,.003),CLAY,PAINT,Basis(Vector3.BACK,.33))
+	rod(center+Vector3(.151,.092,.183),center+Vector3(.151,.092,.226),.038,BRASS)
+	box(center+Vector3(.151,.092,.226),Vector3(.005,.038,.002),INK)
 	clipboard(Vector3(.045,0,.034),.148)
 	stamp(Vector3(.304,0,.046))
 	tray(Vector3(.686,0,0),.48,.368,NAVY)
@@ -204,6 +221,52 @@ func dispatch():
 	for x in [-.78,.78]: rod(Vector3(x,1.73,.09),Vector3(x,4.18,.09),.014,INK)
 	soft(Vector3(0,1.751,.09),Vector3(1.89,.162,.314),.051,ENAMEL)
 	soft(Vector3(0,1.663,.09),Vector3(1.84,.025,.275),.041,IVORY)
+
+	# Hung behind the counter, not painted over the street in screen space.
+	for side in [-1,1]:
+		rod(Vector3(side*.655,1.26,-.91),Vector3(side*.655,4.18,-.91),.009,INK)
+	soft(Vector3(0,1.137,-.916),Vector3(1.62,.54,.026),.019,ENAMEL,METAL)
+	for x in [-.783,.783]:
+		for y in [.892,1.382]:
+			rod(Vector3(x,y,-.926),Vector3(x,y,-.887),.013,BRASS)
+	# Desk clerk's rolling code display with a physical name plate.
+	soft(Vector3(.015,.012,-.204),Vector3(.493,.024,.131),.012,INK)
+	for x in [-.141,.171]:
+		rod(Vector3(x,.024,-.204),Vector3(x,.157,-.204),.015,BRASS)
+	soft(Vector3(.015,.175,-.204),Vector3(.48,.202,.086),.015,ENAMEL)
+	box(Vector3(.015,.209,-.159),Vector3(.446,.098,.009),RUBBER)
+	box(Vector3(.015,.12,-.157),Vector3(.447,.058,.007),PAPER)
+	for x in [-.193,.224]:
+		rod(Vector3(x,.12,-.17),Vector3(x,.12,-.149),.006,BRASS)
+
+func dispatch_face(map: Node3D,host: Node3D):
+	# Keep the staff actor and spatial audio anchor, but replace its
+	# floating white title with the actual attendant's name on the desk.
+	for child in map.get_node("Buildings/ParcelStation/驿站小方").get_children():
+		if child is Label3D and child.text=="驿站小方": child.hide()
+	var counter=preload("res://scripts/campaign/field_hardware.gd").new()
+	counter.name="Counter"
+	host.add_child(counter); counter.transform=pose
+	var sign=MeshInstance3D.new(); var print_face=QuadMesh.new()
+	print_face.size=Vector2(1.616,.539)
+	sign.name="Magpie"; sign.mesh=print_face
+	var glaze=StandardMaterial3D.new()
+	glaze.albedo_texture=preload("res://assets/fieldwork/dispatch.png")
+	glaze.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	glaze.roughness=.76; sign.material_override=glaze
+	counter.add_child(sign); sign.position=Vector3(0,1.137,-.901)
+	var clerk=counter.print_on(counter,Vector3(.015,.12,-.152),"当班   /   小 方",.042,INK)
+	clerk.name="Clerk"
+	var digits=counter.print_on(counter,Vector3(.015,.209,-.152),"",.073,Color("86ffce"))
+	digits.name="Readout"
+	digits.font=preload("res://assets/fonts/Oswald-Variable.ttf")
+	for node in [sign,clerk,digits]:
+		node.visibility_range_end=host.visibility_range_end
+	# One localized lamp for the sorting face, on the shop circuit.
+	var spot=task_light(counter,Vector3(-1.15,1.67,.87),3.46,2.9,false)
+	spot.set_meta("circuit","shop")
+	spot.transform=spot.transform.looking_at(Vector3(-.62,.97,-.52),Vector3.UP)
+	spot.spot_angle=58
 
 func cooler():
 	locate(Vector3(-34.255,.17,-8.585),-PI/2)

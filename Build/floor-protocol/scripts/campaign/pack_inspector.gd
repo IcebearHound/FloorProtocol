@@ -3,7 +3,7 @@ extends Panel
 ## in its own world, using the exact meshes handed to the player's rig.
 const Props=preload("res://scripts/held_prop_factory.gd")
 const Text=preload("res://scripts/registry_skin.gd")
-const MODELS=["flashlight","water","battery","parts","repair_pliers","powerbank","camera","radio","tester","wedge","well_bypass","portable_power","well_toolbox","evac_toolbox","fixed_alarm","strap","hatch_bar","hatch_brace","repair_stock","water_cargo","medical_kit","clinic_crate","care_kit","care_water","care_dressing","pizza","defibrillator","bandage","medicine","phone"]+preload("res://scripts/campaign/counter_meals.gd").MENU
+const MODELS=["flashlight","water","battery","parts","repair_pliers","powerbank","camera","radio","tester","wedge","well_bypass","portable_power","well_toolbox","evac_toolbox","fixed_alarm","strap","hatch_bar","hatch_brace","repair_stock","water_cargo","medical_kit","clinic_crate","care_kit","care_water","care_dressing","parcel","pizza","defibrillator","bandage","medicine","phone"]+preload("res://scripts/campaign/counter_meals.gd").MENU
 const MAT=Color("1f3131")
 var surface: SubViewport
 var rig: Node3D
@@ -105,6 +105,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	match item:
 		"flashlight","strap": yaw=1.15
 		"parts","pizza": pitch=.95
+		"parcel": yaw=.19; pitch=1.11
 		"repair_stock": yaw=.38; pitch=.33
 		"portable_power": yaw=PI-.36; pitch=.26
 		"defibrillator": yaw=.21; pitch=1.13

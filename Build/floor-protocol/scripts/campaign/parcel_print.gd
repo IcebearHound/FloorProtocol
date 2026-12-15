@@ -1,41 +1,65 @@
 extends "res://scripts/campaign/field_hardware.gd"
-## The printed surface, not a world-space caption, is the observation target.
-const WARM=Color("efdfb8")
-const COLD=Color("f5f0da")
+## The printed surface itself is the observation target. Only the courier
+## supplies the dynamic number; neither texture contains a baked-in code.
+const WAYBILL=preload("res://assets/fieldwork/waybill.png")
+const FREEZER=preload("res://assets/fieldwork/cold_chain.png")
+
+func slip(food: bool):
+	var face=MeshInstance3D.new()
+	face.name="Adhesive"
+	face.mesh=QuadMesh.new()
+	face.mesh.size=Vector2(.324,.209)
+	var mat=StandardMaterial3D.new()
+	mat.albedo_texture=FREEZER if food else WAYBILL
+	mat.roughness=.86
+	mat.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	face.material_override=mat
+	face.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(face)
+
+func address(box: Node3D,width: float):
+	box.add_child(self)
+	name="AuntWaybill"
+	scale=Vector3.ONE*(width/.5)
+	position=Vector3(0,.154,-.018)*(width/.5)
+	rotation=Vector3(-PI/2,.055,0)
+	slip(false)
+	# A second, small sorting stub is legible from the queue. The full
+	# instruction is for the carrier looking down at the parcel.
+	var stub=Node3D.new()
+	box.add_child(stub)
+	stub.name="SortingStub"
+	stub.scale=scale
+	stub.position=Vector3(.068,.005,.182)*(width/.5)
+	stub.rotation.z=-.062
+	plate(stub,Vector3.ZERO,Vector3(.155,.11,.001),Color("fff1ca"))
+	plate(stub,Vector3(-.067,0,.0007),Vector3(.012,.11,.0006),Color("b13e26"))
+	print_on(stub,Vector3(.008,0,.0014),"101",.064,INK)
+	print_on(self,Vector3(.011,.071,.0012),"槐 荫 驿 站    /    张女士",.025,TEAL)
+	print_on(self,Vector3(-.066,.003,.0012),"101",.076,INK)
+	print_on(self,Vector3(.069,.004,.0012),"请先来电\n勿放门口",.024,INK)
 
 func attach(box: Node3D,food: bool,number: String,width: float=.65) -> Label3D:
 	box.add_child(self)
 	if food:
 		position=Vector3(.007,.189,.17)
 		rotation.z=-.053
-		for side in [-1,1]:
-			plate(self,Vector3(side*.19,-.016,-.003),Vector3(.054,.305,.003),Color("355568"))
-		plate(self,Vector3(.009,-.011,-.001),Vector3(.327,.187,.003),Color("af9d7e")).rotation.z=.062
+		plate(self,Vector3(.006,-.01,-.003),Vector3(.333,.211,.003),Color("af9d7e")).rotation.z=.062
+		print_on(self,Vector3(.06,.052,.002),"冷 链    /    -18°C",.022,Color("8f371f"))
+		print_on(self,Vector3(.065,-.054,.002),"已 签 收",.024,Color("aa3720")).rotation.z=.094
 	else:
-		# CopyPaperBox is open. Close it and tape the folded slip to the lid.
 		var factor=width/.65
-		var top=mount(box,Vector3.UP*.18*factor,PI)
-		top.scale=Vector3.ONE*factor
-		plate(top,Vector3.ZERO,Vector3(.657,.017,.426),Color("6d7370"))
-		for x in [-.267,.267]:
-			plate(top,Vector3(x,.009,0),Vector3(.058,.003,.428),Color("9c835f"))
-			plate(top,Vector3(x,-.043,.215),Vector3(.058,.11,.003),Color("997f58"))
-		plate(top,Vector3(0,.009,0),Vector3(.382,.003,.038),Color("c0a979"))
 		scale=Vector3.ONE*factor
 		position=Vector3(0,.238,-.05)*factor
 		rotation=Vector3(-1.075,PI,0.)
-		plate(top,Vector3(0,.058,-.119),Vector3(.323,.192,.003),Color("dacdb6")).rotation.x=1.075
+		# Folded carbon copy. Its viewer-facing edge meets the taped lid.
+		plate(self,Vector3(0,0,-.002),Vector3(.325,.209,.003),Color("dfceb3"))
+		plate(self,Vector3(0,.162,-.088),Vector3(.324,.209,.003),Color("d5bb96")).rotation.x=2.15
 		light(self,Vector3(.14,.09,.48),Color("fff1d7"),.28,1.23)
-	var tint=Color("aa4526") if food else TEAL
-	plate(self,Vector3.ZERO,Vector3(.324,.192,.004),WARM if food else COLD)
-	plate(self,Vector3(-.146,0,.003),Vector3(.022,.19,.002),tint)
-	plate(self,Vector3(.009,.03,.003),Vector3(.266,.003,.002),tint)
-	print_on(self,Vector3(.008,.061,.006),"冷  链    /    -18°C" if food else "槐 荫 快 递    /    House",.026,tint)
-	var text=print_on(self,Vector3(.01,-.008,.006),"速冻披萨" if food else number,.055 if food else .074 if number.length()<=4 else .032,INK)
+		print_on(self,Vector3(.01,.071,.002),"槐 荫 快 递    /    House",.026,TEAL)
+	slip(food)
+	var words="速冻披萨" if food else number
+	var size=.043 if food else .073 if number.length()<=4 else .032
+	var text=print_on(self,Vector3(.061 if food else .012,0,.0024),words,size,INK)
 	text.name="DeliveryLabel"; text.set_meta("paper_waybill",true)
-	for i in 32:
-		plate(self,Vector3(-.121+i*.006,-.065,.004),Vector3(.001+(i%4)*.0009,.024,.001),CAST)
-	if food:
-		plate(self,Vector3(.107,-.062,.005),Vector3(.072,.027,.002),tint).rotation.z=.107
-		print_on(self,Vector3(.107,-.062,.008),"已签收",.018,COLD).rotation.z=.107
 	return text

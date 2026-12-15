@@ -241,7 +241,7 @@ func visuals():
 			grip.bind(actor.avatar,Vector3(.256,1.226,.32))
 	if f.world.get("delivery_placed",false):
 		if not is_instance_valid(delivery):
-			delivery=asset("district/CopyPaperBox",.65); props.add_child(delivery); delivery.position=doorstep()
+			delivery=preload("res://scripts/campaign/post_carton.gd").order(.65); props.add_child(delivery); delivery.position=doorstep()
 			delivery.position.y-=.218 # Set the carton base on the porch slab.
 			delivery_label=Print.new().attach(delivery,false,f.codes.order)
 		delivery.visible=not f.world.get("delivery_received",false)

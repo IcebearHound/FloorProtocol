@@ -1,0 +1,135 @@
+extends SceneTree
+const State=preload("res://scripts/campaign/campaign_state.gd")
+const Delivery=preload("res://scripts/campaign/five_day_delivery.gd")
+var checks=0
+var failures=[]
+class LocalDelivery extends "res://scripts/campaign/five_day_delivery.gd":
+	func reachable(_id: int,_key: String) -> bool: return true
+	func phone_allowed(_id: int) -> bool: return true
+class Host extends RefCounted:
+	var model
+	var game={"players":{1:{}}}
+	var panel={"visible":false}
+	var public={}
+	var notices=[]
+	var member_tokens={}
+	func send_message(_id: int,text: String,_kind: String=""): notices.append(text)
+class World extends RefCounted:
+	var c
+	var commits=0
+	var opened=0
+	func spawn_actor(key: String,_skin: int,_at: Vector3,phase: String):
+		c.model.data.five_day.world.actors[key]={"phase":phase,"chasing":false,"target":0,"until":0}
+	func set_door(_key: String,_open: bool,_id: int): opened+=1
+	func commit(): commits+=1; c.public=c.model.public_view()
+	func isolated() -> bool: return false
+class Layout extends RefCounted:
+	static func home_point(_c,_key: String) -> Vector3: return Vector3.ZERO
+class Context extends Host:
+	var Layout=load("res://dev/qa_optional_delivery_rules.gd").Layout
+	var ORIGIN=Vector3.ZERO
+func _initialize(): call_deferred("run")
+func check(ok: bool,label: String):
+	checks+=1; print("PASS " if ok else "FAIL ",label)
+	if not ok: failures.append(label)
+func model():
+	var m=State.new(); m.begin_five_day(26141002); m.data.five_day["order"]={"status":"received"}; m.data.five_day.world={"actors":{}}
+	m.data.five_day.event="D2-02"; m.data.day=2; m._checkpoint(); return m
+func run():
+	var m=model(); var s=Delivery.state(m.data); var old=m.data.funds
+	Delivery.add(m,"battery"); Delivery.add(m,"camera")
+	var rev=str(s.revision); Delivery.checkout(m,rev)
+	check(s.orders.size()==1 and m.data.funds==old-7,"cart charges exact goods plus one shipping fee")
+	Delivery.checkout(m,rev); check(s.orders.size()==1 and m.data.funds==old-7,"stale and repeated checkout cannot charge twice")
+	check(s.orders[0].status=="ordered" and s.orders[0].delivery_day==3,"extra order is next-day station pickup, separate from fixed order")
+	Delivery.arrive(m); check(s.orders[0].status=="ordered","no early ordinary arrival")
+	m.data.day=3; Delivery.arrive(m); check(s.orders[0].status=="station","ordinary shipment arrives on next event day")
+	var before=m.data.supplies.battery; Delivery.claim(m,s.orders[0]); Delivery.claim(m,s.orders[0])
+	check(m.data.supplies.battery==before+1 and s.orders[0].status=="claimed","actual goods handed off once")
+	m.restore_checkpoint(); check(m.data.five_day.delivery.orders[0].status=="claimed" and m.data.funds==old-7 and m.data.supplies.battery==before+1,"story retry conserves paid ledger, money and one delivery")
+	check(m.data.wallet_log[-1].delta==-7,"story retry retains the payment receipt")
+	m=model(); m.data.funds=6; m.data.day=1; m.data.supplies.flashlight=0
+	Delivery.add(m,"water"); Delivery.checkout(m,str(Delivery.state(m.data).revision))
+	check(m.data.funds==6 and Delivery.state(m.data).orders.is_empty(),"optional checkout reserves first-night torch money even with explicit zero torch")
+	m=model(); m.data.supplies.battery=12; m._checkpoint(); m.data.supplies.battery=10
+	Delivery.add(m,"battery"); Delivery.checkout(m,str(Delivery.state(m.data).revision)); m.data.day=3; Delivery.arrive(m)
+	Delivery.claim(m,Delivery.state(m.data).orders[0])
+	check(m.data.supplies.battery==10 and Delivery.state(m.data).orders[0].status=="station","checkpoint capacity cannot turn 12 restored stock into 13 through retry")
+	m=model(); m.data.funds=14; m._checkpoint() # ¥12 device + ¥2 freight; a fresh run has only ¥10.
+	Delivery.add(m,"spiderbot"); Delivery.checkout(m,str(Delivery.state(m.data).revision)); m.data.day=3; Delivery.arrive(m)
+	check(Delivery.state(m.data).orders.size()==1 and m.data.funds==0,"paid for one device and freight before the community grant")
+	m.data.spiderbot.owned=true; m.data.spiderbot.paired=true; m.data.spiderbot.packed=false
+	old=m.data.funds; Delivery.claim(m,Delivery.state(m.data).orders[0]); Delivery.claim(m,Delivery.state(m.data).orders[0])
+	check(m.data.funds==old+12 and m.data.spiderbot.paired and not m.data.spiderbot.packed,"community device acquired before old paid delivery receives one equipment credit without resetting device")
+	check(m.valid(m.data),"equipment credit and private optional ledger validate")
+	m=model(); Delivery.add(m,"battery"); Delivery.checkout(m,str(Delivery.state(m.data).revision)); m.data.day=3; Delivery.arrive(m)
+	var host=Context.new(); host.model=m; var world=World.new(); world.c=host
+	var module=LocalDelivery.new(); module.w=world; module.c=host
+	m.data.five_day.world.actors["aunt"]={"phase":"leaving","chasing":false}
+	m.data.day=1; module.tick(.1)
+	check(m.data.five_day.world.actors.aunt.phase=="leaving","same-day departure remains on its actual route")
+	m.data.day=3
+	check(module.safe_window(m.data),"completed D1 departure does not permanently block later-day delivery")
+	module.tick(.1)
+	check(m.data.five_day.world.actors.aunt.phase=="left","past-day departure retires without changing its position or main task")
+	m.data.five_day.world.actors.aunt={"phase":"leaving","chasing":true}; module.tick(.1)
+	check(m.data.five_day.world.actors.aunt.chasing and m.data.five_day.world.actors.aunt.phase=="leaving" and not module.safe_window(m.data),"historical cleanup never cancels or hides an active chase")
+	m.data.five_day.world.actors.aunt={"phase":"left","chasing":false}
+	m.data.five_day.world.actors["group_0"]={"phase":"leaving","chasing":false}
+	module.dispatch(m,1); check(Delivery.state(m.data).orders[0].status=="queued" and Delivery.state(m.data).visit.is_empty(),"main visitors still leaving queue optional visitor without overlap")
+	m.data.five_day.world.actors.group_0.phase="left"; module.tick(.1)
+	check(not Delivery.state(m.data).visit.is_empty(),"queued appointment starts after actual main visitor leaves")
+	s=Delivery.state(m.data); s.visit.mimic=false; s.visit.checked=true; s.visit.examined=true
+	s.orders[0].status="door"; m.data.five_day.world.actors[Delivery.ACTOR].phase="waiting"
+	check(not m.public_view().five_day.delivery.visit.has("mimic"),"public snapshot contains no hidden visitor identity")
+	before=m.data.supplies.battery; module.request(1,"pickup:1",Delivery.PICKUP)
+	check(m.data.supplies.battery==before,"station request cannot steal door shipment before its verification")
+	module.request(1,"door_claim","visitor")
+	check(m.data.supplies.battery==before and s.orders[0].status=="door","a conversation is not physical collection")
+	module.request(1,"door_claim",Delivery.PACKAGE)
+	check(m.data.dialogue_log.back().kind=="activity" and m.data.dialogue_log.back().speaker.contains(s.orders[0].number),"one order receipt, not an NPC line")
+	module.request(1,"door_claim",Delivery.PACKAGE); module.request(1,"reject","visitor"); module.request(1,"pickup:1",Delivery.PICKUP)
+	check(m.data.supplies.battery==before+1 and s.orders[0].status=="claimed","request-level claim/reject/pickup replay cannot reopen terminal order")
+	s.orders[0].status="reserved"; s.visit.mimic=true; m.data.five_day.world.actors[Delivery.ACTOR].phase="waiting"; m.data.five_day.world.actors[Delivery.ACTOR].chasing=true
+	module.request(1,"reject","visitor"); check(m.data.five_day.world.actors[Delivery.ACTOR].chasing,"fake pursuit cannot be cancelled with a reject button")
+	s.visit.event="D3-02"; module.request(1,"admit","visitor"); check(world.opened==0,"stale visit panel cannot open a later story event door")
+	s.orders[0].status="station"; s.visit={}; m.data.five_day.world.actors[Delivery.ACTOR].phase="left"; m.data.five_day.world.actors[Delivery.ACTOR].chasing=false
+	old=m.data.funds; m.data.day=5; module.tick(.1); module.tick(.1)
+	check(s.orders[0].status=="refunded" and m.data.funds==old+int(s.orders[0].paid),"Day5 stop returns the entire remaining payment exactly once")
+	check(not Delivery.selling(m.data) and not Delivery.operating(m.data),"Day5 forbids buying, dispatch and collection")
+	check(not module.safe_window(m.data),"Day5 cannot spawn an optional visitor")
+	var saved=JSON.parse_string(JSON.stringify(m.data)); check(m.valid(saved),"optional ledger serializes into a valid real campaign schema")
+	Delivery.state(m.data).orders[0].goods.battery=-1; check(not m.valid(m.data),"negative or malformed optional inventory cannot load")
+	refund_to_absent_buyer()
+	var directory=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
+	if directory.is_empty(): directory="res://qa"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(directory))
+	FileAccess.open(directory.path_join("optional-delivery-20261002-rules.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures,"scope":"rule and request guards; explicit event, visitor identity, reach and inventory fixtures, not a campaign walk"},"\t"))
+	print("OPTIONAL_DELIVERY_RULES ",checks," checks ",failures.size()," failures"); quit(0 if failures.is_empty() else 1)
+
+func refund_to_absent_buyer():
+	var buyer="b".repeat(64); var collector="c".repeat(64)
+	for device in [true,false]:
+		var m=model(); m.local_wallet_token=collector
+		var account=Delivery.Accounts.ensure(m.data,buyer); account.cents=1800
+		Delivery.Accounts.ensure(m.data,collector); m._checkpoint()
+		m.begin_wallet(buyer)
+		Delivery.add(m,"spiderbot" if device else "battery")
+		Delivery.checkout(m,str(Delivery.state(m.data).revision)); m.end_wallet()
+		var ledger=Delivery.state(m.data)
+		if ledger.orders.is_empty(): check(false,"paid co-op order"); return
+		var row=ledger.orders[0]
+		check(row.payer_wallet==buyer and not Delivery.public_ledger(ledger).orders[0].has("payer_wallet"),"receipt is bound to a private buyer identity")
+		m.data.day=3; Delivery.arrive(m)
+		if device:
+			m.data.spiderbot.owned=true
+			m.begin_wallet(collector)
+			Delivery.claim(m,row); Delivery.claim(m,row); m.end_wallet()
+		else:
+			var host=Context.new(); host.model=m; var world=World.new(); world.c=host
+			var module=LocalDelivery.new(); module.w=world; module.c=host
+			m.data.day=5; module.tick(.1); module.tick(.1)
+		var expected=1600 if device else 1800
+		for state in [m.data,m.data.checkpoint]:
+			var balances=state.personal_wallets
+			check(balances[buyer].cents==expected and balances[buyer].ledger.size()==2 and balances[collector].cents==1000,"refund stays with the buyer in play and on retry; only freight retained for a claimed shipment")

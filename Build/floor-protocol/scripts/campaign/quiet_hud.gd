@@ -161,7 +161,9 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 			phone="手机留在"+power.dock_location()
 			phone_hint=Action.cue(&"phone","",phone,phone)
 	var pushing=inv.c.active and is_instance_valid(player) and is_instance_valid(player.equipment) and player.equipment.push.active
-	if consuming or pushing: context=Action.cue(&"")
+	if held=="parcel" and inv.c.active and not consuming and inv.c.five_day.can_set_down_parcel():
+		context=Action.cue(&"drop","J","J 放下包裹","放下包裹")
+	elif consuming or pushing: context=Action.cue(&"")
 	elif inv.c.active and free_hint and not expanded and is_instance_valid(player) and player.shoulder.cue(player):
 		context=Action.cue(&"look_back","中键","按住鼠标中键或 Alt 回望","按住回望")
 	var caption=str(context.label)

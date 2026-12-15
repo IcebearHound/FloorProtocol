@@ -186,6 +186,8 @@ const ACTION_WORDS={
 	"D1-02/private_call":"避开她，拨通讯录里的号码",
 	"D1-02/speaker":"打开免提，让她听听电话里的声音",
 	"D1-02/threshold":"跟到 101 门口，看看杯子和影子",
+	"D1-02/parcel":"抱起 101 的包裹",
+	"D1-02/store":"把 101 的包裹放在餐桌上",
 	"D1-03/isolate":"把人引出去，关门",
 	"D1-03/window":"看看侧窗的玻璃碎在哪一边",
 	"D1-04/incoming":"Tab　查看陌生来电",

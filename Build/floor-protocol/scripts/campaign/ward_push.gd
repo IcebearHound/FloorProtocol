@@ -96,6 +96,11 @@ func balance(e,t: float):
 func pose(e) -> bool:
 	var p=e.player; var c=p.game.campaign
 	active=false
+	# Like pushing the cart, carrying a box uses both original wrists. The
+	# generic cargo pose stays available for the older neighbourhood errands.
+	if p.inventory.equipped=="parcel" and p.held_item.shows("cargo") and not p.downed and not p.captured and not p.traversing and not e.actor.get_meta("sleep_pose",false):
+		grip=0.
+		if preload("res://scripts/campaign/parcel_hold.gd").pose(e): return true
 	if not is_instance_valid(c) or not c.active or c.public.get("five_day",{}).get("event","")!="D3-02":
 		grip=0.; return false
 	var ward=c.five_day.clinic

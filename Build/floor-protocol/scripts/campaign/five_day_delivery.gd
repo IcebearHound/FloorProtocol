@@ -1,6 +1,8 @@
 extends RefCounted
 ## Optional orders have their own ledger and visitor; story tasks never consume it.
+const Carton=preload("res://scripts/campaign/post_carton.gd")
 const Print=preload("res://scripts/campaign/parcel_print.gd")
+const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const SHIPPING=2
 const ACTOR="optional_courier"
@@ -23,6 +25,7 @@ var carried_id=""
 var carried_label: Label3D
 var station_parcel: Node3D
 var station_label: Label3D
+var reader: Label3D
 var observed={}
 
 static func initial() -> Dictionary:
@@ -99,16 +102,46 @@ static func claim(model,row: Dictionary) -> String:
 		if item!="spiderbot" and total_owned(d,item)+int(row.goods[item])>12: return "共用库存已满，订单原样保留，腾出空间后再领取。"
 		var cp=d.get("checkpoint",{})
 		if item!="spiderbot" and cp.has("five_day") and total_owned(cp,item)+int(row.goods[item])>12: return "这批物资暂无法全部收妥，请先完成当前行动再来领取；货物继续为你保留。"
+	if equipment_credit>0:
+		if not refund(model,row,equipment_credit,"已有设备抵扣 "): return "设备款未能退回，货物保留在原处。"
+		row["equipment_credit"]=equipment_credit
 	for item in granted:
 		if item=="spiderbot": d.spiderbot.owned=true; d.spiderbot.packed=true
 		else: d.supplies[item]=int(d.supplies.get(item,0))+int(granted[item])
-	if equipment_credit>0:
-		d.funds+=equipment_credit; row["equipment_credit"]=equipment_credit
-		if not d.has("wallet_log"): d.wallet_log=[]
-		d.wallet_log.append({"day":d.day,"title":"已有设备抵扣 "+row.number,"delta":equipment_credit,"balance":d.funds})
-		if d.wallet_log.size()>100: d.wallet_log.pop_front()
-	row.status="claimed"; mirror_checkpoint(model,equipment_credit,granted)
-	return "已领取 "+row.number+"："+describe(granted)+"。仅交付一次，放入家庭共用物资。"+("已有合格机器狗，设备价 ¥%s 已退回；原设备状态保留。"%equipment_credit if equipment_credit>0 else "")
+	row.status="claimed"; mirror_checkpoint(model,0,granted)
+	var receipt=describe(granted)+" 已放进共用物资" if not granted.is_empty() else ""
+	if equipment_credit>0: receipt+=(" · " if not receipt.is_empty() else "")+"已有机器狗，¥%s 已原路退回"%equipment_credit
+	return receipt
+# A teammate can collect the order. Both duplicate equipment credits and
+# cancellations belong to the original buyer, never to the hands at the desk.
+static func refund(model,row: Dictionary,amount: int,reason: String) -> bool:
+	var payer=str(row.get("payer_wallet",""))
+	if payer.is_empty(): payer=model.local_wallet_token
+	var states=[model.data]
+	if model.data.get("checkpoint",{}).has("five_day"): states.append(model.data.checkpoint)
+	var title=reason+str(row.number)
+	if payer.is_empty():
+		# A pre-wallet save still has a single communal balance.
+		for data in states:
+			data.funds+=amount
+			if not data.has("wallet_log"): data.wallet_log=[]
+			data.wallet_log.append({"day":data.day,"title":title,"delta":amount,"balance":data.funds})
+			if data.wallet_log.size()>100: data.wallet_log.pop_front()
+		return true
+	# A retry can have a different balance. Stage only the affected wallets;
+	# a refused credit must not consume the goods or credit either one twice.
+	var pending=[]
+	for data in states:
+		var staged={"day":data.day,"personal_wallets":{}}
+		var saved=data.get("personal_wallets",{}).get(payer)
+		if saved!=null: staged.personal_wallets[payer]=saved.duplicate(true)
+		if not Accounts.credit(staged,payer,amount*100,title) or not Accounts.valid(staged): return false
+		pending.append(staged.personal_wallets[payer])
+	for i in states.size():
+		if not states[i].has("personal_wallets"): states[i].personal_wallets={}
+		states[i].personal_wallets[payer]=pending[i]
+	return true
+
 static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
 	# Keep paid entitlements through a later story retry without changing its
 	# event, actor positions or story completion. Unclaimed goods remain real.
@@ -121,7 +154,8 @@ static func mirror_checkpoint(model,funds_delta: int=0,goods: Dictionary={}):
 	var ledger=state(model.data).duplicate(true); ledger.visit={}
 	for row in ledger.orders:
 		if row.status in ["queued","reserved","door"]: row.status="station"
-	cp.five_day["delivery"]=ledger; cp.funds=int(cp.funds)+funds_delta
+	cp.five_day["delivery"]=ledger
+	if model.wallet_actor.is_empty(): cp.funds=int(cp.funds)+funds_delta
 	if funds_delta!=0 and not model.data.get("wallet_log",[]).is_empty():
 		if not cp.has("wallet_log"): cp.wallet_log=[]
 		cp.wallet_log.append(model.data.wallet_log[-1].duplicate(true))
@@ -152,6 +186,7 @@ static func valid(value: Variant) -> bool:
 		var paid=SHIPPING
 		for item in row.goods: paid+=int(Catalog.DEFINITIONS[item].price)*int(row.goods[item])
 		if int(row.paid)!=paid: return false
+		if row.has("payer_wallet") and (not row.payer_wallet is String or row.payer_wallet.length() not in [0,64]): return false
 		if row.has("equipment_credit") and (row.status!="claimed" or row.equipment_credit!=Catalog.DEFINITIONS.spiderbot.price or not row.goods.has("spiderbot")): return false
 		if row.has("station_examined") and not row.station_examined is bool: return false
 	var visit=value.visit
@@ -169,25 +204,23 @@ static func valid_goods(value: Variant,empty: bool) -> bool:
 
 func setup(world):
 	w=world; c=w.c
-	var desk=c.targets.parcel_desk; var at=desk.global_position-c.ORIGIN+Vector3(.7,0,0)
+	var desk=c.targets.parcel_desk; var at=desk.global_position-c.ORIGIN+Carton.SCALE_CENTER+Vector3.UP*.124
 	var approach=desk.get_parent().to_global(desk.get_meta("approach",desk.position))-c.ORIGIN
 	w.anchor(PICKUP,"额外订单 · 驿站自提",at,approach)
 	var doorstep=w.visitors.doorstep()
 	w.anchor(PACKAGE,"预约包裹",doorstep-Vector3.UP*.19,doorstep+Vector3(0,-.3,1))
 	c.targets[PACKAGE].get_child(0).shape.size=Vector3(.52,.4,.35)
-	parcel=w.visitors.asset("district/CopyPaperBox",.5); w.root.add_child(parcel)
+	parcel=Carton.order(.5); w.root.add_child(parcel)
 	parcel.position=doorstep-Vector3.UP*.259
 	label=Print.new().attach(parcel,false,"HY-EX-0000-000",.5)
-	station_parcel=w.visitors.asset("district/CopyPaperBox",.45); w.root.add_child(station_parcel)
-	# DispatchCounter is 0.96 m high; the desk anchor sits at 1.10 m.
-	# Rest the 0.45 m carton's base on the counter rather than inside it.
-	station_parcel.position=at-Vector3.UP*.016
+	station_parcel=Carton.order(.45); w.root.add_child(station_parcel)
+	station_parcel.position=at
 	c.targets[PICKUP].get_child(0).shape.size=Vector3(.47,.43,.34)
 	var toward=approach-at
 	station_parcel.rotation.y=atan2(-toward.x,-toward.z)
 	station_label=Print.new().attach(station_parcel,false,"HY-EX-0000-000",.45)
 	if c.game.authority: state(c.model.data)
-func restore(): parcel=null; label=null; grip=null; carried=null; carried_id=""; carried_label=null; station_parcel=null; station_label=null; observed.clear()
+func restore(): reader=null; parcel=null; label=null; grip=null; carried=null; carried_id=""; carried_label=null; station_parcel=null; station_label=null; observed.clear()
 func safe_window(data: Dictionary) -> bool:
 	if not operating(data) or data.five_day.event not in WINDOWS: return false
 	for key in data.five_day.get("world",{}).get("actors",{}):
@@ -264,7 +297,7 @@ func observe(delta: float) -> bool:
 		else: observed.erase(source)
 	return changed
 func request(id: int,value: String,station: String):
-	var d=c.model.data; var s=state(d); var verb=value.get_slice(":",0); var argument=value.get_slice(":",1); var response=""
+	var d=c.model.data; var s=state(d); var verb=value.get_slice(":",0); var argument=value.get_slice(":",1); var response=""; var title="预约包裹"
 	if verb in ["add","remove","checkout","dispatch","cancel","callback"] and not phone_allowed(id): c.send_message(id,"请用有电且联网的随身手机联系原站点。"); return
 	if verb in ["add","remove","checkout"]:
 		response=add(c.model,argument) if verb=="add" else remove(c.model,argument) if verb=="remove" else checkout(c.model,argument)
@@ -280,6 +313,7 @@ func request(id: int,value: String,station: String):
 		if row.is_empty() or row.status!="station": c.send_message(id,"本单不在柜台待取。请先正常取消或拒收预约来访，原货随后回站。"); return
 		var waiting=s.orders.filter(func(entry): return entry.status=="station")
 		if waiting.is_empty() or int(waiting[0].id)!=int(row.id) or not row.get("station_examined",false): c.send_message(id,"先看清柜台上这只箱子的面单。"); return
+		title="自提 · "+str(row.number)
 		response=claim(c.model,row)
 	elif verb in ["examine","reject","admit","callback","door_claim"]:
 		if s.visit.is_empty(): c.send_message(id,"当前没有额外预约来访。"); return
@@ -308,6 +342,7 @@ func request(id: int,value: String,station: String):
 				if visit.mimic or row.status!="door": c.send_message(id,"包装与订单不符，无法签收。本单真实货物仍在驿站。"); return
 				if not visit.examined or not visit.checked: c.send_message(id,"请先查看面单并用原站点号码核对本次配送。"); return
 				if actor.get("phase","") not in ["waiting","leaving","left"]: c.send_message(id,"先等快递员放下箱子并实际后退。"); return
+				title="签收 · "+str(row.number)
 				response=claim(c.model,row)
 				if row.status=="claimed" and actor.get("phase","")!="left": actor.phase="leaving"
 	else: return
@@ -317,8 +352,12 @@ func request(id: int,value: String,station: String):
 	elif verb=="reject":
 		c.send_message(id,response,"parcel_return")
 		c.model.record_activity("预约包裹",response,id,station)
+	elif verb=="admit" and not s.visit.mimic:
+		c.model.record_dialogue("快递员",response.trim_prefix("快递员："),id,station)
 	else:
-		c.send_message(id,response); c.model.record_dialogue("额外订单",response,id)
+		# Shopping confirmations are receipts, not another actor's spoken line.
+		c.send_message(id,response,"activity")
+		c.model.record_activity(title,response,id,station)
 	w.commit()
 	if c.panel.visible and c.modal_key in [PICKUP,"visitor",PACKAGE]: c.open_panel(c.modal_key)
 	elif c.panel.visible and c.modal_key=="handbook": c.handbook.open(c.handbook.page,false)
@@ -396,12 +435,8 @@ func tick(delta: float):
 	if not operating(d):
 		for row in s.orders:
 			if row.status not in ["claimed","refunded"]:
-				row.status="refunded"
-				var payer=str(row.get("payer_wallet",c.model.local_wallet_token))
-				if payer.is_empty(): payer=c.model.local_wallet_token
-				preload("res://scripts/campaign/phone_accounts.gd").credit(d,payer,int(row.paid)*100,"配送停供退款 "+row.number)
-				if d.get("checkpoint",{}) is Dictionary and not d.checkpoint.is_empty(): preload("res://scripts/campaign/phone_accounts.gd").credit(d.checkpoint,payer,int(row.paid)*100,"配送停供退款 "+row.number)
-				mirror_checkpoint(c.model,int(row.paid)); changed=true
+				if not refund(c.model,row,int(row.paid),"配送停供退款 "): continue
+				row.status="refunded"; mirror_checkpoint(c.model); changed=true
 	elif s.visit.is_empty() and safe_window(d):
 		for row in s.orders:
 			if row.status=="queued": launch(c.model,row); changed=true; break
@@ -440,6 +475,18 @@ func visuals():
 		label.text=row.number
 	station_parcel.visible=operating(c.public) and not station.is_empty()
 	if station_parcel.visible: station_label.text=station[0].number
+	# During a streamed load the desk arrives after the delivery anchors.
+	if not is_instance_valid(reader): reader=c.map.get_node_or_null("Dispatch/Counter/Readout")
+	if is_instance_valid(reader):
+		var story=c.public.five_day
+		var code=""
+		# The display confirms the SMS only after the player opens it.
+		# Other orders retain their full number on the actual shipping slip.
+		if story.event=="D1-02" and story.done.has("sms") and not story.done.has("parcel"):
+			code=str(story.codes.parcel)
+		elif station_parcel.visible:
+			code=str(station[0].number).right(8)
+		if reader.text!=code: reader.text=code
 	var body=w.actors.get(ACTOR)
 	if is_instance_valid(body) and body.visible and not visit.is_empty():
 		# The observed package description is part of the visible scene, not an
@@ -448,7 +495,7 @@ func visuals():
 		var contents=kind+"/"+str(visit.order)
 		if carried_id!=contents or not is_instance_valid(carried):
 			if is_instance_valid(carried): carried.queue_free()
-			carried=preload("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box") if kind=="food" else w.visitors.asset("district/CopyPaperBox",.5)
+			carried=preload("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box") if kind=="food" else Carton.order(.5)
 			body.add_child(carried)
 			carried.position=Vector3(0,1.047,.376) if kind=="food" else Vector3(0,1.196,.376)
 			if kind=="food": carried.rotation.x=-.14

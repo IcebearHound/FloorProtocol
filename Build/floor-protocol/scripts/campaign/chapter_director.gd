@@ -2368,11 +2368,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	var furniture_hint=furniture.hint(key)
 	if not furniture_hint.is_empty() and not panel.visible and not prompt.text.split("\n").has(furniture_hint): prompt.text+=("\n" if not prompt.text.is_empty() else "")+furniture_hint
 	if not panel.visible and five_day.enabled() and game.local_player.peer_id==int(public.five_day.injury.get("actor",0)) and not five_day.hatch_struggle.escape.hint().is_empty(): prompt.text=five_day.hatch_struggle.escape.hint()
-	if not panel.visible and actions.talking.is_empty() and Household.carrying(public,game.multiplayer.get_unique_id()):
-		if State.FiveDay.active(public):
-			if prompt.text.is_empty() and game.local_player.inventory.equipped=="parcel": prompt.text="[ J ] 放下包裹"
-		else: prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · E 放下 / 到 101 门前直接签收"
-	if State.FiveDay.active(public) and key=="five_cargo": prompt.text="[ E ] 接手包裹"
+	if not panel.visible and actions.talking.is_empty() and not State.FiveDay.active(public) and Household.carrying(public,game.multiplayer.get_unique_id()):
+		prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · E 放下 / 到 101 门前直接签收"
+	if not panel.visible and actions.talking.is_empty() and State.FiveDay.active(public) and key=="five_cargo": prompt.text="[ E ] 接手包裹"
 	if prompt.text.is_empty() and not panel.visible and actions.talking.is_empty() and game.players.size()==2 and public.get("five_day",{}).get("event","")=="E-01" and public.five_day.done.has("sign"):
 		var route=five_day.evacuation.route
 		var p_local=game.local_player

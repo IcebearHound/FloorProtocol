@@ -855,7 +855,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	else: await aim(c.five_day.station_target(task.station))
 	if event=="D1-02" and task_id in ["parcel","store"]:
 		var item_hint=c.five_day.hint(c.aim())
-		var expected_hint="[ E ] "+str(task.title)
+		var expected_hint="[ E ] "+("把 101 的包裹放在餐桌上" if task_id=="store" else "抱起 101 的包裹")
 		if not check(item_hint==expected_hint,"actual parcel hint shows only the action that works now: "+task_id): return false
 		# ReviewPointer deliberately never captures the desktop. Its disengaged
 		# HUD has the ordinary resume-click prompt, so compare the production hint

@@ -45,6 +45,8 @@ class UndergroundOcclusionGroup extends Node3D:
 			var resource=ArrayOccluder3D.new(); resource.set_arrays(vertices,PackedInt32Array(range(vertices.size())))
 			var instance=OccluderInstance3D.new(); instance.occluder=resource; add_child(instance)
 
+const Carton=preload("res://scripts/campaign/post_carton.gd")
+const Grip=preload("res://scripts/campaign/parcel_hold.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Physical adapter. Host validates target reach, active peers, live input and
 ## scene outcomes. Rules is the only owner of narrative transitions.
@@ -70,6 +72,7 @@ var hold_feedback_sent={}
 var last_event=""
 var last_message=""
 var parcel: Node3D
+var counter_box: CollisionShape3D
 var moving_parcel: Area3D
 var actor_accumulator=0.0
 var window=preload("res://scripts/campaign/five_day_window.gd").new()
@@ -134,7 +137,8 @@ func prepare_anchors():
 	anchor("five_aunt","张阿姨？",Space.point(c,"A01",Vector3(-42.0,1.45,-21.0)),Space.point(c,"A01",Vector3(-40.8,.19,-21.0)))
 	# Stand beside the original storage corner; the former approach was inside
 	# A02's native Trash_can_01_002 collider and projected away on navigation.
-	anchor("five_parcel_shelf","包裹暂存处",Space.point(c,"A02",Vector3(-7.1,1.15,-26.9)),Space.point(c,"A02",Vector3(-7.05,.57,-26.5)))
+	# Use the free corner opposite the charging pad, clear of the bowl.
+	anchor("five_parcel_shelf","餐桌",Space.point(c,"A02",Vector3(-8.15,1.51,-23.77)),Space.point(c,"A02",Vector3(-8.15,.57,-22.91)))
 	anchor("five_side_window","侧窗",Space.point(c,"A02",Vector3(-5.28,1.9,-25.0)),Space.point(c,"A02",Vector3(-6.25,.57,-25.0)))
 	anchor("five_shop_window","便利店玻璃外的顾客",Space.point(c,"B05",Vector3(5.0,1.8,-74.4)),Space.point(c,"B05",Vector3(5.0,.66,-75.7)))
 	anchor("five_shop_register","便利店收银记录",Space.point(c,"B05",Vector3(3.4,1.95,-78)),Space.point(c,"B05",Vector3(3.2,.66,-77.0)))
@@ -253,6 +257,7 @@ func reset():
 		for key in c.targets.keys():
 			if not is_instance_valid(c.targets[key]) or root.is_ancestor_of(c.targets[key]): c.targets.erase(key)
 		root.queue_free()
+	remove_counter_box()
 	root=null; actors={}; inputs={}; map_id=0; local_hold=""; hold_event=""; last_event=""; parcel=null; moving_parcel=null
 
 func anchor(key: String,title: String,at: Vector3,approach: Vector3,asset: String=""):
@@ -665,7 +670,7 @@ func input(event: InputEvent) -> bool:
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
 		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
-		if code==KEY_J and carrying(c.public,c.game.multiplayer.get_unique_id()): c.request("five_cargo","drop"); return true
+		if code==KEY_J and can_set_down_parcel(): c.request("five_cargo","drop"); return true
 		if code==KEY_E and c.aim()=="five_cargo": c.request("five_cargo","pickup"); return true
 		if code!=KEY_E: return false
 		var task=interaction.primary(aimed)
@@ -1796,6 +1801,16 @@ static func carrying(view: Dictionary,id: int) -> bool:
 	var cargo=view.get("five_day",{}).get("world",{}).get("cargo",{})
 	return not cargo.get("stored",false) and int(cargo.get("holder",0))==id
 
+func can_set_down_parcel() -> bool:
+	var player=c.game.local_player
+	return is_instance_valid(player) and not c.game.ui_block and player.inventory.equipped=="parcel" and carrying(c.public,player.peer_id)
+
+func remove_counter_box():
+	if not is_instance_valid(counter_box): return
+	counter_box.disabled=true
+	counter_box.queue_free()
+	counter_box=null
+
 func drop_cargo(id: int):
 	window.emergency.release(id,c.model.data)
 	if not carrying(c.model.data,id): return
@@ -1804,6 +1819,7 @@ func drop_cargo(id: int):
 	if is_instance_valid(p):
 		var at=p.position-c.ORIGIN
 		cargo.position=[at.x,at.y+.15,at.z]
+		cargo["yaw"]=p.yaw
 
 func pickup_cargo(id: int):
 	var cargo=c.model.data.five_day.world.cargo; var p=c.game.players.get(id)
@@ -1922,21 +1938,43 @@ func update_visuals(delta: float):
 	evacuation.visuals(delta)
 	if trace: trace.mark("visuals/evacuation")
 	var cargo=world.get("cargo",{})
-	if not cargo.is_empty():
+	# Same visible object from the scale to the table, even when a peer
+	# picks it up or an interrupted hand-off resumes with a different holder.
+	var on_scale=cargo.is_empty() and c.public.five_day.event=="D1-02"
+	if not on_scale: remove_counter_box()
+	if not cargo.is_empty() or on_scale:
 		if not is_instance_valid(parcel):
-			parcel=preload("res://scripts/asset_library.gd").new().instantiate("district/CopyPaperBox"); root.add_child(parcel)
-			var lib=preload("res://scripts/asset_library.gd").new(); var b=lib.bounds(parcel)
-			parcel.scale*=.5/maxf(.01,b.size.x)
+			parcel=Carton.aunt()
+			root.add_child(parcel)
+		if on_scale:
+			var desk=station_target("parcel_desk")
+			parcel.position=desk.global_position-c.ORIGIN+Carton.SCALE_CENTER+Vector3.UP*Carton.HEIGHT
+			parcel.rotation.y=PI
+			# Looking straight at the carton and looking at the collection
+			# sheet must resolve to the same authoritative hand-off.
+			if not is_instance_valid(counter_box):
+				counter_box=CollisionShape3D.new()
+				counter_box.shape=BoxShape3D.new()
+				counter_box.shape.size=Vector3(.50,Carton.HEIGHT*2,.36)
+				counter_box.transform=desk.global_transform.affine_inverse()*parcel.global_transform
+				desk.add_child(counter_box)
+			return
+		if not is_instance_valid(moving_parcel):
 			moving_parcel=Area3D.new(); moving_parcel.name="ParcelPickup"; moving_parcel.collision_layer=4; moving_parcel.collision_mask=0; root.add_child(moving_parcel)
 			moving_parcel.set_meta("campaign_target","five_cargo"); moving_parcel.set_meta("title","张阿姨的包裹 / 接手")
 			var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.65,.55,.55); moving_parcel.add_child(shape); c.targets.five_cargo=moving_parcel
 		var at=Vector3(cargo.position[0],cargo.position[1],cargo.position[2])
-		if cargo.get("stored",false): at=station_target("parcel_shelf").global_position-c.ORIGIN
 		var owner=c.game.players.get(int(cargo.holder))
+		var stored=cargo.get("stored",false)
 		parcel.visible=not is_instance_valid(owner) or owner.inventory.equipped=="parcel"
 		if is_instance_valid(owner):
-			at=owner.position-c.ORIGIN+Vector3(0,.8,0)+Vector3(0,0,-.65).rotated(Vector3.UP,owner.yaw); parcel.rotation.y=owner.yaw
-		parcel.position=at; moving_parcel.position=at
+			parcel.transform=Grip.carry_pose(owner)
+			at=parcel.position
+		else:
+			if stored: at=station_target("parcel_shelf").global_position-c.ORIGIN
+			parcel.position=at
+			parcel.rotation=Vector3(0,-.054 if stored else float(cargo.get("yaw",0.)),0)
+		moving_parcel.position=at
 		var dropped=int(cargo.holder)==0 and not cargo.get("stored",false)
 		moving_parcel.collision_layer=4 if dropped else 0
 		# A dropped package is 15 cm above the floor, not at a standing
