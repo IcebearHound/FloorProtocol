@@ -121,7 +121,6 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		rig=Props.create(item,library)
 	paper_record=[]
 	if Docs.supports(item) and chapter is Node: update_paper(chapter)
-	if item=="radio": retract_aerial(rig)
 	if item=="phone" and chapter is Node: update_phone(chapter)
 	if item=="portable_power" and chapter is Node: update_power(chapter)
 	bounds=library.bounds(rig)
@@ -171,19 +170,6 @@ func update_phone(chapter):
 	preload("res://scripts/campaign/phone_device.gd").sync_portable(code,chapter,chapter.game.multiplayer.get_unique_id(),"")
 	if state!=[clock.text,clock.visible,body.get_meta("battery",-1)]:
 		surface.render_target_update_mode=SubViewport.UPDATE_ONCE
-
-# The pack carries the radio with its telescoping antenna stowed. Alter a
-# private copy of the single OBJ surface; leave the deployed radio untouched.
-func retract_aerial(holder: Node3D):
-	var body=holder.find_child("IndexedModel",true,false) as MeshInstance3D
-	var arrays=body.mesh.surface_get_arrays(0)
-	var points: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
-	for i in points.size():
-		if points[i].y>.14: points[i].y=.14+(points[i].y-.14)*.055
-	arrays[Mesh.ARRAY_VERTEX]=points
-	var folded=ArrayMesh.new()
-	folded.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-	body.mesh=folded
 
 func update_paper(chapter):
 	var f=chapter.public.get("five_day",{})

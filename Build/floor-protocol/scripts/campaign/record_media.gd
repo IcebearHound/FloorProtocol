@@ -38,7 +38,10 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 		caption="现场近照" if row.reel.kind=="照片" else "发现时的视角"
 	else:
 		var f=c.public.get("five_day",{})
-		if row.fact=="five_blueprint":
+		if row.fact=="switchboard_leak":
+			still=preload("res://assets/fieldwork/exchange_night.png")
+			caption="串音  /  印象"
+		elif row.fact=="five_blueprint":
 			still=Print.plan_print()
 		elif row.fact=="five_group_camera":
 			var clip=f.get("world",{}).get("group_visit",{})

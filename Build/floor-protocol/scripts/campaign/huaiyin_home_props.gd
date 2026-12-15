@@ -24,7 +24,9 @@ static func apply(map: Node3D):
 static func apply_house(home: Node3D,visual: Node3D):
 	var g=home.get_node("Gameplay")
 	var revision=int(g.get_meta("home_props_revision",0))
-	if revision>=3: return
+	if revision>=3:
+		preload("res://scripts/campaign/radio_controls.gd").fit(g.get_node("PortableRadio"))
+		return
 	var lib=Library.new()
 	# Seat the receiver on the free front strip of the TV cabinet. The
 	# cabinet and TV are original meshes; never infer support from old markers.
@@ -32,6 +34,7 @@ static func apply_house(home: Node3D,visual: Node3D):
 	var at=Vector3(cabinet.position.x+.10,cabinet.end.y,cabinet.position.z+.30)
 	var old=g.get_node("PortableRadio"); old.free()
 	var radio=Radio.place(g,at,-PI/2); radio.name="PortableRadio"
+	preload("res://scripts/campaign/radio_controls.gd").fit(radio)
 	radio.set_meta("bathroom_yaw",PI/2)
 	g.get_node("RadioLiving").position=at
 	var box=Radio.body_bounds(radio)

@@ -8,7 +8,7 @@ const FLASHLIGHT_GRIP=Vector3(0,-0.017794117,0.0125)
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
 const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
-const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm"]
+const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio"]
 const SLEEVED=ON_PALM+["flashlight","repair_stock","dirty_sheet","cloth","portable_power","water"]
 const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","radio":"devices/radio",
 	"water_cargo":"office/water_cooler_bottle"}
@@ -83,6 +83,9 @@ static func create(key: String,library) -> Node3D:
 		return holder
 	if MODELS.has(key):
 		var model=library.instantiate(MODELS[key]); holder.add_child(model)
+		if key=="radio":
+			var controls=preload("res://scripts/campaign/radio_controls.gd")
+			controls.fit(model); controls.fold(model)
 		var bounds=library.bounds(model); var factor=.20/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
 		model.scale*=factor; model.position=-bounds.get_center()*factor
 		if key=="flashlight":

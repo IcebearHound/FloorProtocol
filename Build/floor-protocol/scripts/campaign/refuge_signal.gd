@@ -3,6 +3,7 @@ extends Control
 ## controls the spatial player, a clock or the listening receipt.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
+const Band=preload("res://scripts/campaign/radio_sideband.gd")
 const BARS=preload("res://scripts/campaign/broadcast_levels.gd").BARS
 const WIRE=Color("ffc182")
 const FM=Color("a1e1ce")
@@ -44,8 +45,26 @@ func listen(channel: String,codes: Dictionary,line: String,amount: float):
 	if changed or progress!=amount:
 		progress=amount; queue_redraw()
 
+func standby(f: Dictionary,votes: int,total: int):
+	var title="收音机    /    下次报时"
+	if votes>0 and total>1: title="同伴守听    %d / %d"%[votes,total]
+	var time=Band.remaining(f)
+	if kind!="wait" or clock!=time or source.text!=title:
+		kind="wait"; clock=time; sound=""; tint=FM
+		source.text=title; source.add_theme_color_override("font_color",tint)
+		progress=clampf(-Film.correction_offset(f)/Film.correction_delay(f),0.,1.)
+		layout(); queue_redraw()
+	show()
+
 func layout():
 	var view=get_viewport_rect().size
+	words.visible=kind!="wait"
+	if kind=="wait":
+		size=Vector2(324,50)
+		position=Vector2(roundf((view.x-size.x)*.5),42 if view.x>=1320 else 154)
+		source.position=Vector2(60,11)
+		return
+	source.position=Vector2(63,9)
 	# Clear the objective and compass at narrow aspect ratios. Let the
 	# speech wrap rather than squeezing the type to a single line.
 	var width=minf(660.,view.x-52. if view.x<1320 else view.x-840.)
@@ -58,6 +77,14 @@ func layout():
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),Color("0d1013ee"))
 	draw_rect(Rect2(0,0,3,size.y),tint)
+	if kind=="wait":
+		var dial=Vector2(31,25)
+		draw_arc(dial,14,0.,TAU,40,Color(FM,.19),2.,true)
+		draw_arc(dial,14,-PI*.5,-PI*.5+TAU*progress,40,FM,2.,true)
+		draw_line(dial,dial+Vector2(0,-8),FM,1.6,true)
+		draw_line(dial,dial+Vector2(5,4),FM,1.6,true)
+		draw_string(Ink.INDEX,Vector2(size.x-118,34),clock,HORIZONTAL_ALIGNMENT_RIGHT,96,25,Ink.INK)
+		return
 	var has_voice=BARS.has(sound)
 	for i in 8:
 		var height=4.

@@ -231,6 +231,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 				rest=Vector3(.232,-.187,-.526); turn=Vector3(.30,.29,.085)
 			if loading: rest=Vector3(.384,-.206,-.573)
 			model.transform=Transform3D(Basis.from_euler(turn),rest+shift+lower+Vector3(-.022,.022,-.049)*reach)
+		if key=="radio" and model.visible:
+			model.transform=Transform3D(Basis.from_euler(Vector3(.29,-.32,-.11)),Vector3(.227,-.154,-.512)+shift+lower)
 		if key=="camera" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.20,-1.10,-.085)),Vector3(.264,-.16,-.60)+shift+lower)
 		if key=="fixed_alarm" and model.visible:

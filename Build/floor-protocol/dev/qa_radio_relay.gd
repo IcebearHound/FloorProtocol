@@ -57,6 +57,21 @@ func run():
 	var first=str(Band.peak(f,0))
 	tick("watch","watch",10)
 	check(Band.parts(f)==0 and not r.sessions[1].watch,"a pair of watch packets cannot invent a reception")
+	var baseline=f.elapsed
+	f.done.erase("archive")
+	tick("wait","wait",3)
+	check(is_equal_approx(f.elapsed-baseline,.3) and r.votes()==0,"skipping the leak cannot bypass comparing both actual sources")
+	f.done.archive=true
+	baseline=f.elapsed; tick("wait","50",3)
+	check(is_equal_approx(f.elapsed-baseline,.3) and r.votes()==1,"only one radio is ready; the team still hears ordinary time")
+	baseline=f.elapsed; tick("wait","wait",3)
+	check(is_equal_approx(f.elapsed-baseline,1.8) and r.votes()==2 and Band.parts(f)==0 and not c.model.has_fact(Band.FACT),"all listeners can stay on the public station; the separate leak is not solved")
+	baseline=f.elapsed; f.world.false_platform={"opened":true}; tick("wait","wait",3)
+	check(is_equal_approx(f.elapsed-baseline,.3) and r.votes()==0,"no fast-forward with an open hatch")
+	f.world.erase("false_platform"); f.branches.broadcast_choice="descend"
+	baseline=f.elapsed; tick("wait","wait",2)
+	check(is_equal_approx(f.elapsed-baseline,.2) and r.votes()==0,"the committed descent cannot be bypassed")
+	f.branches.erase("broadcast_choice")
 	tick(first,first,4); tick("100","0",2); tick(first,first,4)
 	check(Band.parts(f)==0,"searching past the peak interrupts stability")
 	tick(first,first,6)

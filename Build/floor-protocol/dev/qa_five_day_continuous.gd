@@ -2954,8 +2954,12 @@ func fifth_day_refuge_route():
 		if not c.public.five_day.done.has("wire") and not await refuge_device("wire"): return
 		if not c.public.five_day.done.has("archive") and not await refuge_device("archive"): return
 		if not await refuge_device("radio"): return
-		if OS.get_environment("FLOOR_PROTOCOL_SIDEBAND")=="1":
-			if not await preload("res://dev/qa_receiver_tuning.gd").play(self): return
+		var tuning=preload("res://dev/qa_receiver_tuning.gd")
+		match OS.get_environment("FLOOR_PROTOCOL_SIDEBAND"):
+			"1":
+				if not await tuning.play(self): return
+			"wait":
+				if not await tuning.standby(self): return
 		for i in 8000:
 			if c.public.five_day.correction_published: break
 			if i%60==0 and not await Survival.bottle(self,"native original radio correction waiting",45): return

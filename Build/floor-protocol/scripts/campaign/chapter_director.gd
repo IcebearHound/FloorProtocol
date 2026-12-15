@@ -20,7 +20,7 @@ var published_revision=-1
 const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
-const LIVE_FIELDS=["five_day","hatch_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
+const LIVE_FIELDS=["five_day","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -761,14 +761,13 @@ func refresh_objective_hud(delta: float=0.0):
 	milestone_receipt.visible=not milestone_receipt.text.is_empty()
 
 # Keep a single, exact completion only when it is already readable
-# in the hospital task HUD. A missing or combined receipt cannot replace it.
-func visible_clinic_receipt() -> String:
+# in the task HUD. A missing or combined receipt cannot replace it.
+func visible_task_receipt() -> String:
 	if not milestone_receipt.is_visible_in_tree() or not State.FiveDay.active(public): return ""
 	var story: Dictionary=public.five_day
-	if story.event!="D3-02": return ""
 	var first_line=milestone_receipt.text.get_slice("\n",0)
 	for task in State.FiveDay.current(public).tasks:
-		var line=str(State.FiveDay.RESULTS.get("D3-02/"+str(task.id),task.title))
+		var line=State.FiveDay.task_receipt(story.event,task)
 		if story.done.has(task.id) and first_line=="✓ "+line: return line
 	return ""
 
@@ -789,8 +788,8 @@ func visible_completion_receipt() -> Dictionary:
 			var title=str(State.FiveDay.find_task(public,choice).get("title",""))
 			if not title.is_empty() and milestone_receipt.text.get_slice("\n",0)=="✓ "+title:
 				return {"event":event,"title":title}
-	if event=="D3-02":
-		var title=visible_clinic_receipt()
+	if event in ["D3-02","D5-05"]:
+		var title=visible_task_receipt()
 		return {} if title.is_empty() else {"event":event,"title":title}
 	if not State.FiveDay.active(public) or paused or failure or story.get("failed",false) or not milestone_receipt.is_visible_in_tree(): return {}
 	var candidates=MAINTENANCE_READBACKS.get(event,[])
@@ -2617,6 +2616,8 @@ func network_view(view: Dictionary) -> Dictionary:
 	session_clock_sequence+=1
 	if view.get("five_day",{}).get("event","")=="D5-06":
 		result["hatch_waiting"]=five_day.hatch_struggle.waiting.size()
+	elif view.get("five_day",{}).get("event","")=="D5-05":
+		result["radio_waiting"]=five_day.refuge_radio.votes()
 	result["session_clock"]={"epoch":session_clock_epoch,"sequence":session_clock_sequence,"elapsed":float(game.state.get("elapsed",0))}
 	return result
 

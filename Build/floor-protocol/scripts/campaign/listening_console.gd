@@ -36,6 +36,17 @@ var timer=0.
 var current_caption=""
 var dispatch_note: Label
 var comparison
+var memory: TextureRect
+var clarity=0.
+var shot=0
+var developed=1.
+var develop_age=0.
+var last_part=0
+var ring_pending=false
+var turning=false
+var near_knob=false
+var origin=Vector2.ZERO
+var start_dial=0
 
 func label_at(at: Vector2,width: float,px: int,tone: Color,face: Font=Registry.BODY) -> Label:
 	var l=Label.new(); l.position=at; l.size=Vector2(width,px+12)
@@ -62,6 +73,18 @@ func build(owner):
 	var shader=ShaderMaterial.new(); shader.shader=preload("res://shaders/listening_room.gdshader")
 	shader.set_shader_parameter("warmth",Color("385759") if battery else Color("76523a"))
 	backdrop.show_behind_parent=true; backdrop.material=shader; add_child(backdrop)
+	if page=="radio":
+		memory=TextureRect.new()
+		memory.name="UnderTheBoards"
+		memory.texture=radio.Band.SCENES
+		memory.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		memory.position=Vector2(-4,48)
+		memory.size=Vector2(698,464)
+		memory.mouse_filter=MOUSE_FILTER_IGNORE
+		memory.material=ShaderMaterial.new()
+		memory.material.shader=preload("res://shaders/crossed_line.gdshader")
+		add_child(memory); memory.hide()
+		last_part=radio.Band.parts(c.public.five_day)
 	prop=ART.new(); add_child(prop); prop.position=Vector2(-3,0 if battery else 67); prop.prepare(battery)
 	source=label_at(Vector2(696,201),575,20,accent)
 	source.text="应急广播   /   "+codes.notice if page=="archive" else codes.frequency if battery else "槐荫片区   /   楼内有线"
@@ -253,7 +276,10 @@ func refresh(view: Dictionary):
 		if not radio.powered(view): indicator="供电中断"; caption="装好独立电池，再试一次。"
 		elif latest: indicator="收到新通告"; caption="新的报时信号。按 Q 接听。"
 		elif is_instance_valid(radio.band) and radio.band.watching:
-			indicator="守听中    /    距下次报时 %d 秒"%ceili(maxf(0,-Film.correction_offset(f)))
+			var total=radio.c.game.players.size()
+			var ready=radio.votes()
+			indicator="加速守听" if ready>=total else "等待同伴    %d / %d"%[ready,total]
+			caption="把收音机留在这个频道。"
 		else: indicator="待命记录"
 	elif page=="archive":
 		if recorded:
@@ -277,10 +303,67 @@ func refresh(view: Dictionary):
 	stamp.text=indicator+suffix
 	queue_redraw()
 
+func _gui_input(e: InputEvent):
+	if not memory or not is_instance_valid(radio.band): return
+	var band=radio.band
+	if not band.is_visible_in_tree() or band.seen>=band.COUNT:
+		turning=false; return
+	if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_LEFT and not e.pressed:
+		turning=false; return
+	if e is InputEventMouseMotion and turning:
+		var shift=e.position-origin
+		band.move_dial(start_dial+roundi((shift.x-shift.y)*.46))
+		accept_event()
+	if not e is InputEventMouseButton or not e.pressed or e.position.distance_to(prop.knob())>52*prop.scale.x: return
+	if e.button_index==MOUSE_BUTTON_LEFT:
+		turning=true; start_dial=band.dial; origin=e.position
+	elif e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+		band.move_dial(band.dial+(2 if e.button_index==MOUSE_BUTTON_WHEEL_UP else -2))
+	else: return
+	accept_event()
+
+func recall(dt: float):
+	var band=radio.band
+	var active=band.visible and band.seen<band.COUNT
+	if not active: turning=false
+	near_knob=active and get_local_mouse_position().distance_to(prop.knob())<52*prop.scale.x
+	mouse_default_cursor_shape=CURSOR_DRAG if turning else CURSOR_POINTING_HAND if near_knob else CURSOR_ARROW
+	prop.turn_to(band.dial,active and not band.watching,dt)
+	var count=band.seen
+	var next=maxi(0,count-1)
+	if count!=last_part:
+		last_part=count; develop_age=0
+		ring_pending=count==radio.Band.COUNT
+	develop_age+=dt
+	if count==radio.Band.COUNT and develop_age>2.3:
+		next=3
+		if ring_pending and band.visible:
+			radio.c.game.sound.handset_ring()
+			ring_pending=false
+	var strength=1. if count else 0.
+	if count==0 and band.last_touched>=0 and not band.watching:
+		strength=.64*band.strength
+	if not band.visible: strength=0.
+	clarity=move_toward(clarity,strength,dt*1.92)
+	memory.visible=clarity>.001
+	if next!=shot:
+		memory.material.set_shader_parameter("previous_shot",shot)
+		shot=next; developed=0.
+		memory.material.set_shader_parameter("shot",shot)
+	if memory.visible:
+		developed=minf(1.,developed+dt*1.95)
+		memory.material.set_shader_parameter("transition",developed)
+		memory.material.set_shader_parameter("age",develop_age)
+		memory.material.set_shader_parameter("amount",clarity)
+	var lift=smoothstep(0.,1.,clarity)
+	prop.position=Vector2(-3,0).lerp(Vector2(99,300),lift)
+	prop.scale=Vector2.ONE*(1.-.29*lift)
+
 func _process(dt: float):
 	if not is_visible_in_tree(): return
 	if page=="dawn": refresh(radio.c.public)
 	age+=dt
+	if memory and is_instance_valid(radio.band): recall(dt)
 	var cursor=get_local_mouse_position()/size*2.-Vector2.ONE
 	prop.inspect(age,cursor.limit_length(),level())
 	if is_instance_valid(film): film.paused=radio.c.paused or radio.c.failure
@@ -291,12 +374,34 @@ func level() -> float:
 	if not playing or not BARS.has(clip): return .06
 	return BARS[clip][clampi(floori(112.*progress),0,111)]*.01
 
+func time_signal(f: Dictionary):
+	var remaining=maxf(0.,-Film.correction_offset(f))
+	var arc=clampf(remaining/Film.correction_delay(f),0.,1.)
+	var center=Vector2(1164,212)
+	var active=radio.band.watching and radio.votes()>=radio.c.game.players.size()
+	var light=radio.Band.GOLD if active else accent
+	draw_arc(center,32,0.,TAU,60,Color(light,.16),3.,true)
+	if arc>0.:
+		draw_arc(center,32,-PI*.5,-PI*.5+TAU*arc,60,light,3.,true)
+	for i in 12:
+		var vec=Vector2.from_angle(TAU*i/12.)
+		draw_line(center+vec*23.,center+vec*26.,Color(light,.65),1.6,true)
+	if active:
+		for i in [-7,4]:
+			draw_colored_polygon(PackedVector2Array([center+Vector2(i-3,-8),center+Vector2(i+6,0),center+Vector2(i-3,8)]),light)
+	else:
+		draw_line(center,center+Vector2(0,-16),light,1.9,true)
+		draw_line(center,center+Vector2(11,6),light,1.9,true)
+	draw_string(Registry.BODY,Vector2(1218,201),"下次报时",HORIZONTAL_ALIGNMENT_LEFT,-1,18,light)
+	draw_string(Registry.INDEX,Vector2(1216,245),radio.Band.remaining(f),HORIZONTAL_ALIGNMENT_LEFT,-1,40,Registry.INK)
+
 func _draw():
 	draw_line(Vector2(68,751),Vector2(1372,751),Color("ffffff30"),1)
 	if script_text.visible or (is_instance_valid(comparison) and comparison.visible): return
 	var y=stamp.position.y+15
 	draw_circle(Vector2(705,y),5,accent)
 	if page=="radio":
+		if is_instance_valid(radio.band) and radio.band.is_visible_in_tree(): time_signal(radio.c.public.five_day)
 		draw_line(Vector2(695,304),Vector2(1320,304),Color("55726c"),2)
 		draw_line(Vector2(695,304),Vector2(695+625*clampf(checked/duration,0,1),304),accent,2)
 		return

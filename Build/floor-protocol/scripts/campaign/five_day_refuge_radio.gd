@@ -79,10 +79,11 @@ func permitted(id: int,kind: String) -> bool:
 
 func request(id: int,action: String,kind: String):
 	if action=="stop": sessions.erase(id); return
-	var dial=-1; var watch=false
+	var dial=-1; var watch=false; var wait=false
 	if action=="pulse" and kind.begins_with("radio:"):
 		var position=kind.trim_prefix("radio:")
 		if position=="watch": watch=true
+		elif position=="wait": wait=true
 		elif position.is_valid_int() and int(position)>=0 and int(position)<=100: dial=int(position)
 		else: return
 		kind="radio"
@@ -94,7 +95,9 @@ func request(id: int,action: String,kind: String):
 		var session=sessions.get(id,{})
 		if session.get("token","")==token and session.get("kind","")==kind:
 			session.at=float(c.model.data.total_time)
-			session["dial"]=dial; session["watch"]=watch and Band.can_watch(c.model.data.five_day)
+			session["dial"]=dial
+			var f=c.model.data.five_day
+			session["watch"]=(watch and Band.can_watch(f)) or (wait and Band.can_wait(f))
 		return
 	if action!="confirm": return
 	var reason=guard(kind,id)
@@ -158,12 +161,23 @@ func tick(delta: float):
 			return
 	Band.watch(f,c.game.players,sessions,dt)
 
+# Only the count goes over the live channel, never a vote or elapsed
+# time in the save. Losing power, range or membership revokes the session.
+func votes() -> int:
+	if c.game.authority: return Band.votes(c.game.players,sessions)
+	return int(c.public.get("radio_waiting",0))
+
 func input(event: InputEvent) -> bool:
 	if c.public.five_day.event!="D5-05" or not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code not in [KEY_E,KEY_F,KEY_Q]: return false
 	if c.aim()=="five_wired_speaker": open("archive" if code==KEY_Q else "wire"); return true
-	if c.aim()=="pipe": open("correction" if c.public.five_day.correction_published else "radio"); return true
+	if c.aim()=="pipe":
+		var f=c.public.five_day
+		open("correction" if f.correction_published else "radio")
+		if code==KEY_F and powered(c.public) and Band.can_wait(f) and is_instance_valid(band):
+			band.toggle_watch()
+		return true
 	return false
 
 func open(kind: String):
@@ -230,6 +244,8 @@ func room_signal(f: Dictionary,s: Dictionary):
 				signal_strip.listen("record",f.codes,"更正通告已播完，可在收音机上复听。",1.)
 		elif not f.done.has("radio"):
 			signal_strip.listen("radio",f.codes,"撤离尚未启动，请保持联络，继续待命。",0.)
+		elif Band.can_wait(f):
+			signal_strip.standby(f,votes(),c.game.players.size())
 		else: signal_strip.hide()
 	else: signal_strip.hide()
 
@@ -241,6 +257,11 @@ func visuals():
 	if not active or c.panel.visible or c.paused or c.failure: signal_strip.hide()
 	if not active: return
 	if c.modal_key=="five_refuge_radio" and c.panel.visible and not c.paused and not c.failure:
+		# Follow the live programme at the first syllable, even if nobody
+		# touches Q. A deliberate trip back to the older record stays put.
+		if page=="radio" and is_instance_valid(deck) and not deck.latest and f.correction_published and powered(c.public) and f.done.has("radio"):
+			open("correction")
+			return
 		if is_instance_valid(band): band.update_view()
 		if float(c.public.total_time)>=pulse:
 			pulse=float(c.public.total_time)+.2

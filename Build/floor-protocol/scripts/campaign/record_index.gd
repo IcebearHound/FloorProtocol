@@ -10,7 +10,7 @@ const LABELS={
 	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩",
 	"five_group_callback":"入户工单","five_group_camera":"门前录像","five_tv_baseline":"电视通告",
 	"five_blueprint":"旧图纸","five_bypass_indicator":"指示窗","five_plate":"铭牌拓印",
-	"five_wire_notice":"有线扩音端","five_radio_standby":"收音机","five_correction":"更正广播",
+	"five_wire_notice":"有线扩音端","five_radio_standby":"收音机","switchboard_leak":"07 回线","five_correction":"更正广播",
 	"five_dawn_broadcast":"清晨报时","five_evac_batch":"接应员证件","five_evac_route":"入口段号",
 	"five_evac_answer":"社区回电","five_evac_terminal":"站内终端","five_evac_train":"车身铭牌"
 }
@@ -47,6 +47,7 @@ func collect(c):
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
 		if key.begins_with("carbon:"): kind="小票"
+		elif key=="switchboard_leak": kind="串音"
 		elif key=="five_plate": kind="拓印"
 		elif key=="five_blueprint": kind="图纸"
 		elif key in ["five_rear_detail","five_release_detail"]: kind="照片"

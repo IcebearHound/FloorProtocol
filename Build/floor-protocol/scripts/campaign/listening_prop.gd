@@ -1,6 +1,11 @@
 extends SubViewportContainer
 ## Inspection light and equipment camera, independent of the player's view
 ## and of live cameras in the level. All units here are in decimetres.
+const Fittings=preload("res://scripts/campaign/radio_controls.gd")
+var fittings: Node3D
+var tuning: MeshInstance3D
+var needle: MeshInstance3D
+var needle_at=50.
 var body: Node3D
 var lens: Camera3D
 var indicator: StandardMaterial3D
@@ -16,6 +21,18 @@ func wired():
 func radio():
 	var set=preload("res://assets/library/portable_radio/radio.tscn").instantiate()
 	body.add_child(set); set.scale=Vector3.ONE*12.7; set.position.y=-.67
+	fittings=Fittings.fit(set,true)
+	tuning=fittings.get_node("Tuning")
+	needle=fittings.get_node("Line")
+
+func turn_to(value: int,lit: bool,dt: float):
+	needle_at=lerpf(needle_at,float(value),1.-exp(-dt*22.))
+	tuning.rotation.z=(.5-needle_at*.01)*TAU*1.6
+	needle.visible=lit
+	needle.position.y=(needle_at*.01-.5)*Fittings.TRAVEL
+
+func knob() -> Vector2:
+	return position+scale*lens.unproject_position(tuning.to_global(Vector3(0,0,12)))
 
 func light(source: Vector3,hex: String,amount: float):
 	var point=DirectionalLight3D.new(); studio.add_child(point)

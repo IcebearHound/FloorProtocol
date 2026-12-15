@@ -379,6 +379,9 @@ func narrative_station(key: String) -> bool:
 	return key.begins_with("five_") or key in ["phone","visitor","parcel_desk","door_302","shop"] or key in laundry.BINDINGS.values()
 
 func owns(key: String) -> bool:
+	# The receiver stays usable between programmes even when the only
+	# pending objective is the hatch. Its reader, not a task, owns E/F.
+	if key=="pipe" and enabled() and c.public.five_day.event=="D5-05": return true
 	if enabled() and (key=="spider_dock" or preparation.robot.at_shutter(key)): return true
 	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"): return true
 	return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
@@ -492,7 +495,10 @@ func _interaction_hint(key: String) -> String:
 		if key=="pipe":
 			var f=c.public.five_day
 			if f.correction_published: return "[ E / F ] 收听更正通告"
-			if f.done.has("wire") and not f.branches.has("broadcast_choice"): return "[ E / F ] 守听正式频道 · 可调谐串音"
+			if refuge_radio.powered(c.public) and refuge_radio.Band.can_wait(f):
+				var tuner=not refuge_radio.Band.can_watch(f)
+				return ("[ E ] 调谐串音" if tuner else "[ E ] 听待命记录")+"  [ F ] 加速守听"
+			if refuge_radio.Band.open_line(f): return "[ E / F ] 核对频道 · 调谐串音"
 			return "[ E / F ] 核对独立电池收音机 · 正式频道"
 	var camera_hint=preparation.surveillance.hint(key)
 	if not camera_hint.is_empty(): return camera_hint
