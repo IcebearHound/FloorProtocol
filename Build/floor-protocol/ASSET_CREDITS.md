@@ -317,6 +317,8 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 一层盥洗间的釉面砖（jade_porcelain）、四版芦苇花砖（returning_swallow）、潮湿石灰墙（rain_limewash）、双机控制面板（twin_fascia）、洗衣用品包装（flock_powder）及筒内湿衣（inside_spin）为 OpenAI ImageGen 原创贴图。游戏按房间切砖、给釉边倒角，电话和燕子由本局回线状态选取。旋钮、止水阀、线管和线头为程序化网格。
 
+末班车的站台（opposite_track）、管线（cross_tunnel）、凝露（carriage_condensation）、玻璃掌纹（behind_glass）、燕纹椅布（night_seats）为 OpenAI ImageGen 原画。车窗按既有旅程位移计算视差；轮对、风噪、敲窗和制动声（axles）为项目自制的程序合成音轨。
+
 07 回线磁带机（operator_deck）和下班后的六张印象（shift_prints）为 OpenAI ImageGen 原画。带轮、表头、按键、录音波形、进度和下一次接入由游戏驱动。印象不充当现场照片。
 
 assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本项目的原创台词和虚构角色描述在离线制作环境中合成，采用 [Qwen3-TTS 1.7B VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign/tree/5ecdb67327fd37bb2e042aab12ff7391903235d3)（Apache-2.0）和 qwen-tts 0.1.1，不使用真人参考音频。另加原创电话滤波、走带轻抖、线路底噪、笔尖声、鞋跟和木板叩响。尾号由当局数字拼接，出包只带成品 PCM 录音。

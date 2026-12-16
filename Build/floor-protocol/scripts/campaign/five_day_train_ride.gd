@@ -22,7 +22,13 @@ func setup(evac):
 		if not str(mesh.get_meta("source_node",mesh.name)).begins_with("seats"): continue
 		var cushion=cushion_surface(mesh,e.entry.y,e.c.ORIGIN)
 		if cushion.is_empty(): continue
-		var at: Vector3=cushion.point; var toward=e.interior.get_center()-at; toward.y=0
+		# The long bench has a vertical handrail at its exact centre.
+		# Sit one place inwards on the same measured cushion. The short
+		# two-seat benches have end rails only.
+		var at: Vector3=cushion.point
+		if (mesh.global_transform*mesh.get_aabb()).size.x>3.:
+			at.x=move_toward(at.x,e.interior.get_center().x,.46)
+		var toward=e.interior.get_center()-at; toward.y=0
 		seats.append({"point":Vector3(at.x,e.entry.y,at.z),"yaw":atan2(-toward.x,-toward.z),"cushion":at,"source":str(mesh.get_meta("source_node",mesh.name))})
 	seats.sort_custom(func(a,b): return a.source.naturalnocasecmp_to(b.source)<0)
 	card=e.w.preparation.reserve.documents.get("medical_card")

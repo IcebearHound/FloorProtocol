@@ -32,6 +32,7 @@ var bridge: Vector3
 var bar: StaticBody3D
 var threshold: MeshInstance3D
 var train_frame: Node3D
+var windows
 var transit_masks={}
 var train_parts=[]
 var last_offset=0.0
@@ -230,6 +231,8 @@ func build_train():
 	ride.setup(self)
 	var center=Vector3(b.get_center().x,entry.y,b.get_center().z)
 	preload("res://scripts/campaign/line_fittings.gd").carriage(train_frame,center,0.)
+	windows=preload("res://scripts/campaign/rain_carriage.gd").new()
+	windows.install(self,center)
 func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); body.add_child(shape); shape.shape=mesh.mesh.create_trimesh_shape()
 	return body
@@ -569,13 +572,18 @@ func visuals(delta: float=0):
 			stranger=Stranger.new()
 			stranger.mount(self)
 		stranger.sync(self,s)
-	elif is_instance_valid(stranger): stranger.hide()
+		if is_instance_valid(windows) and not windows.is_processing(): windows.begin()
+	else:
+		if is_instance_valid(stranger): stranger.hide()
+		if is_instance_valid(windows): windows.stop()
 func restore():
 	visuals_initialized=false; visuals_active=false
 	route.clear_hands()
 	if is_instance_valid(lane) and is_instance_valid(lane.gate_mark): lane.gate_mark.show()
 	if is_instance_valid(stranger): stranger.queue_free()
 	stranger=null
+	if is_instance_valid(windows): windows.stop()
+	windows=null
 	lane=null; transfer=null
 	receiver.restore()
 	ride.restore()

@@ -57,6 +57,22 @@ func aim(target: Node3D):
 		check(e.route.phantom.is_visible_in_tree() and e.route.phantom.position.distance_to(e.transfer.desk)<3.,"the unlisted caller is actually beside the ringing handset")
 		await capture_endpoint("caller")
 
+# Inspect the overlay when the card changes hands, not after a subclass
+# has spent the next 25 seconds looking at the passenger instead.
+func train_ride_assertions(with_card: bool=false) -> bool:
+	if not await super.train_ride_assertions(with_card): return false
+	if not with_card: return true
+	var e=c.five_day.evacuation
+	var ride=e.ride
+	if not check(ride.cradle and ride.cradle.patient_arm.is_visible_in_tree() and ride.cradle.dressing.is_visible_in_tree(),"the seated patient receives the page on their bandaged arm"): return false
+	var box=c.actions.textbox
+	var first=INF
+	var half=ride.medical_card.SIZE*.5
+	for x in [-half.x,half.x]:
+		for z in [-half.y,half.y]:
+			first=minf(first,p.camera.unproject_position(ride.card.to_global(Vector3(x,0,z))).y)
+	return check(box.is_visible_in_tree() and box.get_global_rect().end.y<first,"live train caption clears every corner of the original medical record")
+
 func capture_endpoint(tag: String="endpoint"):
 	var e=c.five_day.evacuation
 	if tag=="station-actual-platform-leg-2":
@@ -82,16 +98,6 @@ func capture_endpoint(tag: String="endpoint"):
 			elif e.w.Rules.available(c.public,task): ok=ok and power>.7
 			else: ok=ok and power==0.
 		check(ok,"only available services call for attention: "+tag)
-	if tag=="train-card-returned":
-		var ride=e.ride
-		check(ride.cradle and ride.cradle.patient_arm.is_visible_in_tree() and ride.cradle.dressing.is_visible_in_tree(),"the seated patient receives the page on their bandaged arm")
-		var box=c.actions.textbox
-		var first=INF
-		var half=ride.medical_card.SIZE*.5
-		for x in [-half.x,half.x]:
-			for z in [-half.y,half.y]:
-				first=minf(first,p.camera.unproject_position(ride.card.to_global(Vector3(x,0,z))).y)
-		check(box.is_visible_in_tree() and box.get_global_rect().end.y<first,"live train caption clears every corner of the original medical record")
 	await super.capture_endpoint(tag)
 	if tag=="train-card-returned":
 		# Looking away lets the uninvited passenger enter the aisle.
