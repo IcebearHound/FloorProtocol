@@ -25,6 +25,7 @@ var item_models={}
 var shown_item="flashlight"
 var hand=preload("res://scripts/field_hand.gd").new()
 var grip_error=0.0
+var work_reach=0.
 var wheel_reach=0.
 
 # Only the close-up rig uses the equipment light's shadow map. Let the
@@ -129,8 +130,6 @@ func update(delta: float,running: bool=false,speed: float=0):
 		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D3-02" and Input.is_physical_key_pressed(KEY_E):
 		conceal(); return
-	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D2-03" and chapter.five_day.local_hold in ["cart","isolate"] and Input.is_physical_key_pressed(KEY_E) and chapter.five_day.hold_attempt.get("live",false):
-		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,player.peer_id): conceal(); return
 	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="well_bypass" and preload("res://scripts/campaign/five_day_well_repair.gd").carrying(chapter.public,player.peer_id): conceal(); return
 	if is_instance_valid(chapter) and is_instance_valid(chapter.handbook.phone.camera_app) and chapter.handbook.phone.camera_app.live: conceal(); return
@@ -138,6 +137,13 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
 	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; player.held_arms.hide()
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event in ["D2-02","D2-03"] and Input.is_physical_key_pressed(KEY_E):
+		var contact=work_grip(chapter)
+		if is_instance_valid(contact):
+			work_reach=minf(.14,work_reach+delta)
+			operate(contact,work_reach,delta)
+			return
+	work_reach=0.
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D5-03":
 		var handle=chapter.five_day.underground.repair.local_grip(player)
 		if is_instance_valid(handle):
@@ -334,6 +340,23 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if retreat: pull_line(chapter,item)
 	if pulling:
 		chapter.five_day.preparation.boarding.draw_hand(player,self)
+
+# Anchor the palm to the granted moving part. A paused latch keeps
+# its throw, not the operator's hand; watching a teammate never stows gear.
+func work_grip(chapter) -> Node3D:
+	var day=chapter.five_day
+	var f=chapter.public.five_day
+	if day.hold_event!=f.event or not day.hold_attempt.get("live",false): return null
+	if int(f.holds.get(day.local_hold,{}).get("actor",0))!=player.peer_id: return null
+	if day.hold_event=="D2-02" and day.local_hold=="latch":
+		var lock=day.laundry.fittings
+		if is_instance_valid(lock) and lock.progress>0. and not lock.locked: return lock.grip
+	elif day.hold_event=="D2-03":
+		var bay=day.fuel.stage
+		if not is_instance_valid(bay) or not bay.is_visible_in_tree(): return null
+		if day.local_hold=="cart" and int(f.world.fuel.cart_owner)==player.peer_id: return bay.cart_grip
+		if day.local_hold=="isolate" and f.world.fuel.gate<1.: return bay.slide_grip
+	return null
 
 # Stow the model, not the inventory slot. Match the rotating pin even
 # when the player changes their gaze, aspect ratio or field of view.

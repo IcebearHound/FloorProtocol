@@ -59,7 +59,10 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		for i in 52:
 			held_poll(KEY_E); await step()
 			if hardware.progress>.33: break
+		if not check(p.arm_motion.work_grip(c)==hardware.grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"the hand travels on the bolt before release"): return false
+		await capture_endpoint("throw")
 		key(KEY_E,false,true); await step(8)
+		if not check(p.arm_motion.work_reach==0.,"partly thrown bolt lets go"): return false
 		var partial=hardware.bolt.position.x
 		if not check(partial>unlocked and hardware.progress<.7,"first pull visibly moves the bolt partway"): return false
 		var overlay

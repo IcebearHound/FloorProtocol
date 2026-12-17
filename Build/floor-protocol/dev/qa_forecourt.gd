@@ -36,7 +36,9 @@ func watch():
 		print("SOURCE ",src," ",player.stream.resource_path.get_file()," ",player.global_position-c.ORIGIN)
 	if f.world.actors.get("fuel_shadow",{}).get("phase","")=="watching" and store.observing_empty(p.peer_id):
 		snap("figure")
-	if f.world.fuel.gate>.36 and f.world.fuel.gate<.8: snap("lever")
+	if f.world.fuel.gate>.36 and f.world.fuel.gate<.8 and not shots.has("lever"):
+		check(p.arm_motion.work_grip(c)==stage.slide_grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"the moving yoke is in the operator's hand")
+		snap("lever")
 	if store.charge_panel.plug.visible and store.charge_panel.last_level>.47: snap("current")
 
 func take_out_owned(key_name: String) -> bool:
@@ -60,13 +62,16 @@ func push():
 	key(KEY_E,true,true)
 	for i in 86:
 		held_poll(KEY_E); await step()
-		if i==57: snap("wheels")
+		if i==57:
+			if not check(p.arm_motion.work_grip(c)==store.stage.cart_grip and p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.003,"a hand on the rolling trolley instead of the phone"): return false
+			snap("wheels")
 	key(KEY_E,false,true); await step(14)
 	var stopped=store.cart.global_position; var feet=p.global_position
 	var before=store.remaining(c.public.five_day.world.fuel)
 	await step(24)
 	if not check(origin.z-feet.z>.7 and before>1. and before<5.6,"E alone moves both feet and the crate"): return false
 	if not check(stopped.distance_to(store.cart.global_position)<.02 and feet.distance_to(p.global_position)<.02 and not c.public.five_day.holds.has("cart"),"release stops both, retaining the crate position"): return false
+	if not check(p.arm_motion.shown_item==p.held_item.current and p.arm_motion.work_reach==0.,"let go to recover the original equipment"): return false
 	await capture_endpoint("released")
 	key(KEY_E,true,true)
 	for i in 600:
@@ -91,6 +96,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step(36); await capture_endpoint("reply")
 		"isolate":
 			if not check(c.public.five_day.world.fuel.gate>.99 and c.five_day.fuel.stage.handle.position.y<1.04,"the lever follows the actual closing gate"): return false
+			if not check(c.five_day.fuel.stage.limit.emission==c.five_day.fuel.stage.GREEN and c.five_day.fuel.stage.slide_grip.global_position.y<c.five_day.fuel.gate.global_position.y,"the stop lamp and grip reach the bottom with the gate"): return false
+			await capture_endpoint("seated")
 		"power":
 			await step(38)
 			if not check(p.inventory.equipped=="portable_power" and p.held_arms.is_visible_in_tree() and not game.ui_block,"the received pack is already on the player's hand"): return false

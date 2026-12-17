@@ -1,17 +1,18 @@
 extends Node3D
 ## The number plates face the aisle, not the camera. Only the moving half
 ## of the lock follows the door. The host owns both the hold and the bolt.
+const Cast=preload("res://scripts/campaign/casting_surface.gd")
 const LETTERS=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const AMBER=Color("ffab53")
 const READY=Color("87f4c5")
 const DARK=Color("202829")
 const ENAMEL=Color("33514f")
 const STEEL=Color("989d96")
-const BRASS=Color("bf8950")
 const WHITE=Color("f0e7d4")
 var paints={}
 var leaf: Node3D
 var pivot: Node3D
+var grip: Node3D
 var bolt: Node3D
 var washer: Node3D
 var dryer: Node3D
@@ -52,8 +53,8 @@ func part(parent: Node3D,at: Vector3,extent: Vector3,color: Color) -> MeshInstan
 	if not paints.has(color):
 		var paint=StandardMaterial3D.new()
 		paint.albedo_color=color
-		paint.metallic=.52 if color in [STEEL,BRASS] else .12
-		paint.roughness=.47 if color in [STEEL,BRASS] else .64
+		paint.roughness=.64
+		if color==STEEL: Cast.coat(paint,Cast.ZINC)
 		paints[color]=paint
 	node.material_override=paints[color]
 	node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -80,28 +81,42 @@ func plate(parent: Node3D,words: String):
 
 func assemble_lock():
 	var face=mount(leaf,Vector3(.043,1.325,0),PI/2)
-	part(face,Vector3(.553,.39,0),Vector3(.42,.153,.011),STEEL)
-	part(face,Vector3(.553,.39,.008),Vector3(.408,.141,.009),ENAMEL)
-	print_on(face,Vector3(.553,.39,.014),"员 工 间",.071)
-	part(face,Vector3(.67,0,.013),Vector3(.672,.137,.024),DARK)
-	part(face,Vector3(.67,0,.032),Vector3(.65,.12,.018),STEEL)
-	part(face,Vector3(.67,0,.043),Vector3(.566,.063,.009),DARK)
-	for x in [.377,.957]:
-		for y in [-.04,.04]:
-			part(face,Vector3(x,y,.048),Vector3(.013,.013,.008),DARK).rotation.z=.78
+	var steel=Cast.new()
+	steel.casting(Vector3(.553,.39,.002),Vector3(.44,.166,.017),.019,Cast.ZINC)
+	steel.casting(Vector3(.553,.39,.011),Vector3(.428,.155,.01),.016,Cast.JADE)
+	for x in [.368,.738]: steel.stud(Vector3(x,.39,.016),.65)
+	print_on(face,Vector3(.553,.39,.019),"员 工 间",.071)
+	steel.casting(Vector3(.67,0,.009),Vector3(.672,.148,.024),.018,Cast.RUBBER)
+	steel.casting(Vector3(.67,0,.031),Vector3(.666,.139,.028),.016,Cast.ZINC)
+	steel.casting(Vector3(.67,0,.047),Vector3(.558,.081,.008),.011,Cast.IRON)
+	for x in [.373,.963]:
+		for y in [-.044,.044]: steel.stud(Vector3(x,y,.045),.77)
+	# Two loop guides. Both still enclose the shank at the end of the throw.
+	for x in [.554,.902]:
+		steel.turn(Vector3(x,0,.082),[Vector2(.024,-.022),Vector2(.034,-.022),Vector2(.039,-.017),Vector2(.039,.017),Vector2(.034,.022),Vector2(.024,.022),Vector2(.024,-.022)],Color.WHITE,Cast.ZINC,20,Cast.AXLE)
+		for y in [-.047,.047]:
+			steel.casting(Vector3(x,y,.064),Vector3(.045,.035,.049),.008,Cast.ZINC)
+			steel.stud(Vector3(x,y,.089),.69)
+	steel.attach(face,"Guides")
 	bolt=mount(face,Vector3(.672,0,.082))
-	part(bolt,Vector3.ZERO,Vector3(.512,.048,.044),BRASS)
-	part(bolt,Vector3(-.02,.013,.024),Vector3(.467,.006,.003),WHITE)
-	part(bolt,Vector3(-.06,0,.056),Vector3(.029,.034,.085),BRASS)
-	part(bolt,Vector3(-.06,-.03,.097),Vector3(.051,.136,.038),DARK)
-	part(bolt,Vector3(-.06,-.055,.118),Vector3(.039,.047,.006),BRASS)
-	for x in [.44,.908]:
-		part(face,Vector3(x,0,.074),Vector3(.067,.097,.077),DARK)
-		part(face,Vector3(x,0,.115),Vector3(.061,.088,.014),STEEL)
+	var slide=Cast.new()
+	slide.turn(Vector3.ZERO,[Vector2(0,-.363),Vector2(.019,-.363),Vector2(.022,-.358),Vector2(.022,.253),Vector2(.018,.264),Vector2(0,.264)],Color.WHITE,Cast.COPPER,18,Cast.AXLE)
+	slide.rod(Vector3(-.06,0,.005),Vector3(-.06,0,.101),.016,Color.WHITE,Cast.ZINC,14)
+	slide.turn(Vector3(-.06,0,.097),[Vector2(0,-.104),Vector2(.016,-.104),Vector2(.021,-.097),Vector2(.021,.012),Vector2(.016,.021),Vector2(0,.021)],Color.WHITE,Cast.RUBBER,18)
+	for i in 8:
+		var point=Vector3(-.06,-.087+i*.012,.097)
+		slide.rod(point,point+Vector3.UP*.0035,.022,Color.WHITE,Cast.COPPER if i in [0,7] else Cast.RUBBER,16)
+	slide.attach(bolt,"ThumbTurn")
+	grip=mount(bolt,Vector3(-.06,-.043,.104))
 	var frame=mount(self,to_local(pivot.global_position)+Vector3(.043,1.325,-1.117),PI/2)
-	part(frame,Vector3(0,0,.044),Vector3(.105,.157,.089),DARK)
-	part(frame,Vector3(0,0,.108),Vector3(.116,.128,.044),STEEL)
-	part(frame,Vector3(0,0,.133),Vector3(.078,.015,.007),BRASS)
+	var keep=Cast.new()
+	keep.casting(Vector3(0,0,.022),Vector3(.115,.183,.046),.014,Cast.IRON)
+	for side in [-1,1]:
+		keep.casting(Vector3(0,side*.047,.082),Vector3(.101,.032,.079),.006,Cast.ZINC)
+		keep.stud(Vector3(0,side*.076,.045),.8)
+	keep.casting(Vector3(0,0,.128),Vector3(.101,.123,.026),.011,Cast.ZINC)
+	keep.casting(Vector3(0,0,.141),Vector3(.071,.012,.004),.004,Cast.COPPER)
+	keep.attach(frame,"Keeper")
 
 func emitter(at: Vector3,kind: String,level: float) -> AudioStreamPlayer3D:
 	var player=AudioStreamPlayer3D.new()
