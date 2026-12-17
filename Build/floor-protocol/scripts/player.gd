@@ -69,6 +69,7 @@ var stationary_monitor = false
 var channel = 0
 var bob = 0.0
 var foot_clock = 0.0
+var soles=preload("res://scripts/shoe_contact.gd").new()
 var target_pos = Vector3.ZERO
 var target_yaw = 0.0
 var last_safe = Vector3.ZERO
@@ -495,6 +496,7 @@ func _physics_process(delta):
 		update_locomotion()
 		avatar.visible=not captured and (not is_instance_valid(game.spectator) or not game.spectator.active or game.spectator.target_id!=peer_id)
 		if death_until>game.state.get("elapsed",0): avatar.play_action("death",death_until-game.state.elapsed)
+		elif is_instance_valid(game.campaign) and game.campaign.active: soles.peer(self,game.campaign)
 		return
 	if captured:
 		velocity=Vector3.ZERO; lamp.visible=false; arm_motion.conceal(); return
@@ -584,6 +586,8 @@ func _physics_process(delta):
 	if trace: trace.mark("player/input_velocity")
 	step_vertical(delta,can_move and not monitor and not inventory.bag_open and not inventory.busy(self) and not skill_block,can_move and not skill_block and Input.is_action_just_pressed("jump"))
 	if trace: trace.mark("player/vertical")
+	var foot_start=global_position
+	var fall_velocity=velocity.y
 	if game.phase=="playing":
 		if dev_noclip and game.practice: position+=velocity*delta
 		else: move_with_steps(delta)
@@ -598,16 +602,17 @@ func _physics_process(delta):
 	update_stamina(delta,run)
 	if trace: trace.mark("player/post_motion")
 	var horizontal=Vector2(velocity.x,velocity.z).length()
-	if horizontal>.2 and has_floor_support():
+	if is_instance_valid(game.campaign) and game.campaign.active:
+		var distance=Vector2(global_position.x-foot_start.x,global_position.z-foot_start.z).length()
+		if grounded and horizontal>.2: bob+=distance*2.7
+		soles.local(self,game.campaign,distance,fall_velocity,run)
+	elif horizontal>.2 and has_floor_support():
 		bob+=delta*horizontal*2.7
 		foot_clock+=delta
 		if foot_clock > (.34 if run else .53 if not crouching else .85):
 			foot_clock=0
 			var sample="step_metal" if game.world.layout.at(position).id in ["pump","power","dense"] else "step"
 			game.sound.effect(sample,-23 if not crouching else -33,randf_range(.94,1.07))
-			var story=game.campaign
-			if is_instance_valid(story) and story.active and story.public.get("five_day",{}).get("event","")=="D2-03" and not story.public.five_day.done.has("register"):
-				story.five_day.laundry.stride.footfall(self,float(story.public.total_time),sample)
 	else: foot_clock=.2
 	var target_height=1.04 if crouching else 1.64
 	if is_instance_valid(game.campaign) and game.campaign.active:
