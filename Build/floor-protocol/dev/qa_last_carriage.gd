@@ -39,14 +39,16 @@ func drill():
 	var h=game.hud
 	if not check(game.phase=="result" and h.carriage!=null,"Continue reaches the last carriage"): return
 	var stage=h.carriage.set_piece
-	var kind="bowl" if c.model.has_fact("morning_bowl") else "stub"
-	if not check(stage.kind==kind and is_instance_valid(h.carriage.target),"completed breakfast selects "+kind): return
+	var kind=preload("res://scripts/campaign/night_line.gd").keepsake(c.model.data)
+	if kind.is_empty(): kind="bowl" if c.model.has_fact("morning_bowl") else "stub"
+	if not check(stage.kind==kind and is_instance_valid(h.carriage.target),"completed receipt selects "+kind): return
 	var frozen=c.model.data.facility_closeout.duplicate(true)
 	await create_timer(.42).timeout
 	await snap("arrival")
 	await tap(KEY_E)
 	await create_timer(.94).timeout
 	check(stage.examining and stage.lean==1.,"E reveals the other side")
+	if stage.echo: await create_timer(3.4).timeout
 	await snap("turn")
 	await tap(KEY_DOWN); await tap(KEY_DOWN)
 	check(h.closeout_more.has_focus(),"keyboard goes from keepsake to details")
@@ -86,7 +88,11 @@ func start_over():
 	await game.campaign_loading.begin(true)
 	await process_frame; await process_frame
 	await click(game.hud.menu_controls.get_node("NewCampaignFromResult"))
-	await click(game.hud.modal_controls.get_node("ConfirmCampaignOverwrite"))
+	var books=game.hud.modal_controls
+	if not check(books.cards[0].record.ready and books.index==1,"completed first book preserved by default"): return
+	await click(books.cards[0])
+	if not check(books.index==0 and books.take.text.begins_with("覆盖"),"only the selected fixture will be replaced"): return
+	await click(books.get_node("ConfirmCampaignOverwrite"))
 	while game.campaign_loading.busy or game.campaign_loading.foreground_claimed or game.campaign_loading.preloading: await process_frame
 	await process_frame; await process_frame
 	check(game.phase=="playing" and c.active and c.public.stage=="home" and game.hud.carriage==null,"confirmed restart enters the street campaign")
@@ -94,12 +100,13 @@ func start_over():
 
 func legacy():
 	var h=game.hud
-	for kind in ["seam","window","voicemail","office",""]:
+	for kind in ["seam","window","voicemail","office","stub","bowl",""]:
 		var sample=c.State.new(); sample.begin(261212)
 		sample.data.stage="complete"; sample.data.route="elevator"
 		sample.data.outcome="末班车驶离站台。所有乘客均已完成交接。"
 		var f=sample.data.five_day
-		if not kind.is_empty(): sample.fact("line_receipt","SAFE-07","夏禾")
+		if kind in ["stub","bowl"]: sample.fact("morning_"+kind,"SAFE-07","早餐")
+		elif not kind.is_empty(): sample.fact("line_receipt","SAFE-07","夏禾")
 		if kind in ["seam","window"]: sample.fact("line_brake","07 回线","接通")
 		if kind=="seam": f.branches.donation="donate"
 		if kind=="office":
@@ -111,6 +118,25 @@ func legacy():
 		if not kind.is_empty():
 			await tap(KEY_E)
 			await create_timer(.96).timeout
-			check(h.carriage.set_piece.examining,"prior prop turns: "+kind)
+			var wrap=h.carriage.set_piece
+			check(wrap.examining and wrap.lean>=.99,"prior prop turns: "+kind)
+			if kind=="seam":
+				check(wrap.other.visible and wrap.hem.rotation.x<-.65 and is_instance_valid(wrap.prop.find_child("ReturnedLinen",true,false)),"a loose seam releases the note")
+			if kind in ["voicemail","office"]:
+				var phone=wrap.call
+				check(phone.issued and phone.replay.playing and phone.view.size.y>600 and phone.waveform.size()==33 and phone.waveform.min()<.1 and phone.waveform.max()>.9,"a real answering machine: "+kind)
+				await snap("wire-"+kind)
+				await click(h.closeout_more)
+				check(h.closeout_expanded and phone.replay.stream_paused,"the audio waits behind the record")
+				await tap(KEY_ESCAPE); await process_frame; await process_frame
+				check(not h.closeout_expanded and not phone.replay.stream_paused,"the audio follows the handset")
+			if kind in ["office","window"]:
+				await create_timer(1.12).timeout
+				await snap("glass-"+kind)
+				await create_timer(2.62).timeout
+				check(wrap.echo.time>=3.65 and wrap.echo.office==(kind=="office"),"correct late reflection: "+kind)
+			if wrap.call:
+				await create_timer(2.89).timeout
+				check(not wrap.call.replay.playing and is_equal_approx(wrap.call.playhead,1.),"answer finishes once")
 		else: check(not is_instance_valid(h.carriage.target),"no invented clue for old receipt")
 		await snap("prior-"+kind)

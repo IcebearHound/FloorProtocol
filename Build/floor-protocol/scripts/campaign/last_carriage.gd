@@ -2,17 +2,18 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## A small independent set: the facility and every peer can unload normally.
 ## The clue comes only from the completed receipt, never the live shift.
 const INK_BLEED=preload("res://scripts/campaign/second_circle.gdshader")
-const LEATHER=Color("69402b")
-const PIPING=Color("b78347")
 const BRASS=Color("b09160")
 const GLAZE=Color("d6c9aa")
 const NAME_FONT=preload("res://scripts/horror_typography.gd").FONT
 var kind=""
 var prop: Node3D
 var other: Node3D
-var wake: Label3D
+var echo
+var call
+var hem: Node3D
+var details=false
 var wet_ink: ShaderMaterial
-var fabric: NoiseTexture2D
+const PAPER_FIBRES=preload("res://assets/fieldwork/folded_linen.png")
 var lean=0.
 var examining=false
 var elapsed=0.
@@ -33,19 +34,11 @@ func install(parent: Control,receipt: Dictionary):
 	camera.environment=env
 	kind=receipt.get("keepsake","")
 	build_compartment()
-	fabric=NoiseTexture2D.new()
-	var grain=FastNoiseLite.new(); grain.frequency=.21
-	fabric.noise=grain; fabric.width=320; fabric.height=192
-	fabric.seamless=true
-	var fade=Gradient.new()
-	fade.colors=PackedColorArray([Color(.48,.48,.48),Color(.99,.99,.99)])
-	fabric.color_ramp=fade
 	build_bag()
 	prop=mount(self,Vector3.ZERO)
 	match kind:
 		"bowl": build_bowl()
 		"stub": build_ticket(str(receipt.get("serial","")))
-		"window": build_name()
 		"seam": build_seam()
 		"voicemail","office": build_phone()
 	place()
@@ -69,6 +62,10 @@ func build_compartment():
 	var rain=ShaderMaterial.new(); rain.shader=preload("res://scripts/campaign/carriage_glass.gdshader")
 	glass.material_override=rain; glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	frame.add_child(glass); glass.position.z=.02
+	rain.set_shader_parameter("condensation",preload("res://assets/fieldwork/carriage_condensation.png"))
+	if kind in ["office","window"]:
+		echo=preload("res://scripts/campaign/carriage_echo.gd").new()
+		echo.install(glass,kind=="office")
 	for y in [-1.237,.791]:
 		plate(frame,Vector3(0,y,.035),Vector3(3.41,.085,.15),TRIM)
 		plate(frame,Vector3(0,y+.034,.115),Vector3(3.39,.012,.012),BRASS)
@@ -77,12 +74,9 @@ func build_compartment():
 	var post=mount(self,Vector3(-.83,.54,-3.54))
 	plate(post,Vector3.ZERO,Vector3(.54,2.96,.22),Color("486363"))
 	rail(post,Vector3(.14,0,.18),.042,3.18,BRASS)
-	var bench=mount(self,Vector3(0,-.96,-2.56))
+	var bench=mount(self,Vector3(0,-.85,-2.56))
 	plate(bench,Vector3(0,-.36,.22),Vector3(6.,.32,1.56),TEAL)
-	for i in range(-4,5):
-		var x=i*.63
-		plate(bench,Vector3(x,0,0),Vector3(.616,.71,.24),Color("296065"))
-		plate(bench,Vector3(x,.333,.113),Vector3(.616,.012,.029),Color("678888"))
+	preload("res://scripts/campaign/night_luggage.gd").new().seating(bench)
 	rail(bench,Vector3(0,.36,.013),.065,6.,TEAL,true)
 	rail(bench,Vector3(0,.465,0),.022,6.,BRASS,true)
 	light(self,Vector3(1.42,.53,-2.95),Color("81ddff"),.94,3.4)
@@ -90,29 +84,16 @@ func build_compartment():
 	light(self,Vector3(1.5,.17,-1.31),Color("f9b975"),.31,1.32)
 
 func build_bag():
-	var bag=mount(self,Vector3(.63,-.742,-1.87),-.19)
-	plate(bag,Vector3.ZERO,Vector3(1.24,.49,.594),Color("382922"))
-	plate(bag,Vector3(0,.228,0),Vector3(1.253,.109,.612),LEATHER)
-	palette[LEATHER].albedo_texture=fabric
-	palette[LEATHER].albedo_color=Color("906142")
-	palette[Color("382922")].albedo_texture=fabric
-	palette[Color("382922")].albedo_color=Color("65402e")
-	for y in [.161,.28]:
-		plate(bag,Vector3(0,y,.306),Vector3(1.251,.006,.006),PIPING)
-	for x in [-.44,.44]:
-		plate(bag,Vector3(x,.006,.308),Vector3(.103,.536,.016),Color("41271d"))
-		plate(bag,Vector3(x,.139,.322),Vector3(.104,.109,.021),BRASS)
-		plate(bag,Vector3(x,.138,.334),Vector3(.084,.072,.01),LEATHER)
-		for side in [-1,1]:
-			var seam=x+side*.038
-			plate(bag,Vector3(seam,.018,.319),Vector3(.003,.101,.002),PIPING)
-		plate(bag,Vector3(x,.287,0),Vector3(.102,.009,.613),Color("41271d"))
-		plate(bag,Vector3(x,.165,.341),Vector3(.01,.065,.006),BRASS)
-	plate(bag,Vector3(0,.121,.315),Vector3(.411,.112,.009),Color("211f1a"))
-	for x in [-.167,.167]:
-		plate(bag,Vector3(x,.118,.33),Vector3(.045,.07,.016),BRASS)
-	plate(bag,Vector3(0,.116,.365),Vector3(.308,.044,.078),LEATHER)
-	print_on(bag,Vector3(-.286,.123,.308),"07",.054,Color("c2a179"))
+	var bag=mount(self,Vector3(.63,-.802,-1.89),-.18)
+	var case_mesh=preload("res://scripts/campaign/night_luggage.gd")
+	case_mesh.new().trunk(bag)
+	print_on(bag,Vector3(0,.233,.324),"07   /   槐 荫",.028,Color("fae3b2"))
+	var pass_tag=mount(bag,Vector3(-.288,.085,.343))
+	pass_tag.rotation.z=-.14
+	var card=plate(pass_tag,Vector3.ZERO,Vector3(.152,.185,.005),Color.WHITE)
+	card.material_override.albedo_texture=preload("res://assets/fieldwork/shelter_tag.png")
+	print_on(pass_tag,Vector3(.005,-.027,.006),"07",.061,Color("6b271c"))
+	print_on(pass_tag,Vector3(.011,.06,.006),"随 行",.021)
 
 func ring(base: Node3D,radius: float,thick: float,y: float,color: Color):
 	var mesh=TorusMesh.new()
@@ -157,13 +138,13 @@ func half_ticket(sign_x: int) -> Node3D:
 			mesh.surface_add_vertex(Vector3(edge,y,0))
 	mesh.surface_end()
 	var paper=MeshInstance3D.new(); paper.mesh=mesh
-	var mat=StandardMaterial3D.new(); mat.albedo_color=Color("f1ce99"); mat.albedo_texture=fabric
+	var mat=StandardMaterial3D.new(); mat.albedo_color=Color("f1ce99"); mat.albedo_texture=PAPER_FIBRES
 	mat.emission_enabled=true; mat.emission=Color("9b7b4e"); mat.emission_energy_multiplier=.48
 	paper.material_override=mat; half.add_child(paper)
 	for y in [-.15,.15]:
 		plate(half,Vector3(.214*sign_x,y,.002),Vector3(.36,.005,.002),WIRE)
 	for i in 10:
-		plate(half,Vector3(.035*sign_x,.137-i*.03,.002),Vector3(.006,.013,.002),LEATHER)
+		plate(half,Vector3(.035*sign_x,.137-i*.03,.002),Vector3(.006,.013,.002),Color("7d4737"))
 	return half
 
 func build_ticket(serial: String):
@@ -179,40 +160,49 @@ func build_ticket(serial: String):
 		plate(other,Vector3(.079+i*.009,-.105,.002),Vector3(.003+.002*(i%3),.034,.002),INK)
 
 func build_seam():
-	plate(prop,Vector3.ZERO,Vector3(.78,.45,.023),Color("99865c"))
-	for i in 23:
-		var stitch=plate(prop,Vector3(-.342+i*.031,.123+.005*sin(i),.017),Vector3(.023,.008,.005),WIRE)
-		stitch.rotation.z=.1*sin(i)
-	plate(prop,Vector3(0,.067,.024),Vector3(.78,.025,.017),LEATHER)
+	var linen=mount(prop,Vector3.ZERO)
+	linen.rotation.x=PI*.5
+	linen.scale=Vector3.ONE*2.61
+	var tailor=preload("res://scripts/tailor_folds.gd").new()
+	tailor.roll(Color("e1d4b6"),Vector3(0,-.008,0),Vector3(.315,.022,.192),.013,2.55,Color("928268"))
+	tailor.roll(Color("fff4d9"),Vector3(0,.011,0),Vector3(.303,.022,.18),-.009,1.37,Color("b4a983"))
+	tailor.finish(linen,"ReturnedLinen")
+	tailor.laundry_mark(linen,Vector3(.10,.024,.057),.088,.051,-.012,true)
 	other=mount(prop,Vector3.ZERO)
-	plate(other,Vector3.ZERO,Vector3(.63,.19,.006),GLAZE)
-	var note=print_on(other,Vector3(0,0,.006),"明天不用来接班了。",.058,INK)
+	var slip=plate(other,Vector3.ZERO,Vector3(.656,.19,.005),Color("fdf5ed"))
+	slip.material_override.albedo_texture=preload("res://assets/fieldwork/folded_linen.png")
+	var note=print_on(other,Vector3(-.004,0,.006),"明天不用来接班了。",.062,INK)
 	note.font=NAME_FONT
+	# Conceal the writing inside a folded binding. Only the red thread
+	# moves with the thumb; no caption reads the note before it clears.
+	hem=mount(prop,Vector3(0,.125,.086))
+	var binding=plate(hem,Vector3.ZERO,Vector3(.783,.179,.027),Color("c8b68d"))
+	binding.material_override.albedo_texture=preload("res://assets/fieldwork/clinic_linen.png")
+	binding.material_override.uv1_scale=Vector3(2.,.42,1.)
+	for i in 26:
+		var stitch=plate(hem,Vector3(-.359+i*.0285,-.047+.007*sin(i*2.9),.016),Vector3(.022,.006,.004),Color("b02313"))
+		stitch.rotation.z=.25*sin(i*.94)
+	var loose=Castings.new()
+	loose.tube([Vector3(.348,-.046,.016),Vector3(.377,-.077,.02),Vector3(.382,-.087,.025),Vector3(.391,-.091,.035),Vector3(.389,-.133,.071),Vector3(.371,-.16,.07),Vector3(.325,-.14,.047)],.0048,Color("c6321b"),loose.PAINT)
+	loose.attach(hem,"LooseThread")
 
 func build_phone():
-	var device=preload("res://scripts/campaign/phone_device.gd")
-	var body=mount(prop,Vector3.ZERO); body.scale=Vector3(.063,.075,.075)
-	device.build_handset(body); device.set_display(body,device.Display.CALL)
-	print_on(prop,Vector3(0,.123,.023),"一〇一" if kind=="office" else "本机号码",.054)
-	other=mount(prop,Vector3(0,-.123,.023))
-	for i in 20:
-		var bar=plate(other,Vector3(-.114+i*.012,.0,0),Vector3(.006,.01+.087*absf(sin(i*7.2)*cos(i*3.)),.002),PAPER)
-		lit(bar,Color("ea9c73"))
-	wake=print_on(prop,Vector3(0,.05,.023),"来电",.032,Color("ffcc99"))
-
-func build_name():
-	wake=print_on(prop,Vector3.ZERO,"夏禾",.45,Color("c2ddd8"))
-	wake.font=NAME_FONT; wake.rotation.z=.087
+	call=preload("res://scripts/campaign/station_call.gd").new()
+	call.install(prop,kind=="office")
 
 func _process(delta):
+	var obscured=details or not view.get_parent().is_visible_in_tree()
+	if call: call.refresh(examining,lean,obscured)
+	if obscured: return
 	elapsed+=delta
+	if echo: echo.refresh(lean,examining,delta)
 	lean=move_toward(lean,1. if examining else 0.,delta*1.26)
 	place()
 
 func place():
 	var t=smoothstep(0.,1.,lean)
 	var bob=.004*sin(elapsed*1.64)
-	prop.position=Vector3(.621,-.237+bob,-1.825).lerp(Vector3(.486,-.03+bob,-1.36),t)
+	prop.position=Vector3(.621,-.312+bob,-1.825).lerp(Vector3(.486,-.03+bob,-1.36),t)
 	prop.rotation=Vector3(-.35*(1.-t),-.092*(1.-t),-.091+.14*t)
 	match kind:
 		"bowl":
@@ -225,15 +215,12 @@ func place():
 			other.position=Vector3(.853*(1.-t),.39*(1.-t),-.107*(1.-t))
 			other.rotation.z=-.37*(1.-t)
 		"seam":
-			other.position=Vector3(.025,-.057+.192*(1.-t),.019)
-			other.rotation.z=.053
-			other.visible=t>.15
-		"window":
-			prop.position=Vector3(1.259,.453,-3.63)
-			wake.modulate=Color(.72,.89,.88,t)
+			hem.rotation.x=-.78*t
+			hem.position.y=.125+.083*t
+			other.position=Vector3(.015,.122-.153*t,.073)
+			other.rotation.z=.042*t
+			other.visible=t>.05
 		"voicemail","office":
-			prop.rotation.z=-.41+.49*t
-			prop.position.y+=.123*(1.-t)
-			other.visible=t>.36
-			other.scale.y=.71+.28*sin(elapsed*9.)
-			wake.text="未接来电" if kind=="office" and examining else ("语音留言" if examining else "来电")
+			prop.rotation.z=-.295+.343*t
+			prop.position.y+=.109*(1.-t)
+			if kind=="office": prop.position.x-=.194*t

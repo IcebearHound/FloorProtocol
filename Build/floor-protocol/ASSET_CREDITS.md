@@ -352,3 +352,5 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 4.9 版修复了住宅、便利店、餐馆、拖车区、野营道具、花池和登记室门的原模型贴图路径。抽屉柜与床铺等旧版分离遮罩改用同一材质的原图透明通道；住宅源包缺失的 Fabric_15、Wood_15、Plastic_03、Plaster_02 保留原材质参数，不用其他来源的贴图替换。
 
 assets/after_hours/ 的便利店与披萨店台词用原创文本和虚构人物描述经上述 Qwen3-TTS VoiceDesign 离线分角色连录，按呼吸分句，店外顾客加隔窗滤波。101 被当面拆穿后的四个字取自原有两段录音剪接，不使用真人参考。游戏内只播放分轨 PCM，不下载、运行或随包分发模型。
+
+assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-TTS VoiceDesign 离线合成（版本同上），另制按键音、听筒落座和线路底噪。车窗的回忆与物件重新使用 exchange_night、behind_glass、carriage_condensation、night_seats、clinic_linen、folded_linen、shelter_tag、vulcanite 与 old_brass 等原画。

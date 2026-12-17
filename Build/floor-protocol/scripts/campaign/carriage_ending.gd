@@ -79,7 +79,7 @@ func choice(words: String,slot: int,callback: Callable) -> Button:
 
 func area() -> Rect2:
 	if set_piece.kind=="window": return Rect2(724,121,617,335)
-	if set_piece.examining: return Rect2(780,205,534,604)
+	if set_piece.examining: return Rect2(750,205,534,604)
 	match set_piece.kind:
 		"stub": return Rect2(903,452,284,318)
 		"bowl": return Rect2(824,477,423,292)
@@ -95,7 +95,7 @@ func inspect():
 
 func hint():
 	var lit=target.has_focus() or target.is_hovered()
-	var center=1039 if set_piece.kind!="window" else 1027
+	var center=916 if set_piece.kind=="office" and set_piece.examining else 1039
 	var y=437 if set_piece.kind=="window" else (785 if set_piece.examining else 744)
 	var label=ACTIONS[set_piece.kind][int(set_piece.examining)]
 	var x=center-(hud.font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x+47.)*.5
@@ -109,6 +109,7 @@ func draw(page: Dictionary):
 	hud.canvas.draw_texture_rect(set_piece.view.get_texture(),screen,false)
 	hud.canvas.draw_texture_rect(gradient,screen,false)
 	var details=hud.closeout_expanded
+	set_piece.details=details
 	if details: hud.rect(screen,Color("070b0cdd"))
 	var has_prop=is_instance_valid(target)
 	hud.rect(Rect2(111,231,29,3),WARM)
@@ -126,6 +127,9 @@ func draw(page: Dictionary):
 		return
 	# Reveal only the part the player has actually turned over.
 	var shown=smoothstep(.54,.96,set_piece.lean)
+	if set_piece.echo:
+		var end=2.86 if set_piece.kind=="window" else 1.04
+		shown*=smoothstep(end,end+.42,set_piece.echo.time)
 	hud.paragraph(Vector2(111,383),lead,521,24,PAPER)
 	if shown>0.:
 		hud.paragraph(Vector2(111,437),followup,516,24,Color(WARM,shown))
