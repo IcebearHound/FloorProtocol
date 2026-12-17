@@ -43,7 +43,9 @@ static func build(map: Node3D,zone: String,key: String):
 	match zone:
 		"B03": b.task_light(host,Vector3(-96.3,3.48,-78.52),3.45,2.4)
 		"B04": b.task_light(host,Vector3(-45.78,3.32,-74.59),4.3,4.3,false)
-		"B05": b.task_light(host,Vector3(3.52,4.12,-77.86),4.45,4.8,false)
+		"B05":
+			b.task_light(host,Vector3(3.52,4.12,-77.86),4.45,4.8,false)
+			preload("res://scripts/campaign/display_stock.gd").install(map,host)
 		"B06": b.task_light(host,Vector3(58.86,2.77,-68.2),3.65,3.3)
 		"B07":
 			b.task_light(host,Vector3(-38.8,2.59,68.38),3.25,3.3)
