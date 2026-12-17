@@ -8,13 +8,13 @@ uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_neare
 varying flat vec3 centre;
 varying flat mat3 local_space;
 varying flat float opacity;
-varying flat float parcel;
+varying flat float shape;
 
 void vertex() {
 	centre = MODELVIEW_MATRIX[3].xyz;
 	local_space = inverse(mat3(MODELVIEW_MATRIX));
 	opacity = 1.0 - smoothstep(8.0, 16.0, length(centre));
-	parcel = INSTANCE_CUSTOM.r;
+	shape = 3.0 * INSTANCE_CUSTOM.r;
 }
 void fragment() {
 	float z = textureLod(scene_depth, SCREEN_UV, 0.0).r;
@@ -25,12 +25,21 @@ void fragment() {
 	#endif
 	vec4 view = INV_PROJECTION_MATRIX * vec4(ndc, 1.0);
 	vec3 p = local_space * (view.xyz / max(view.w, 0.00001) - centre);
+	// Exclude vertical faces when a shoe steps next to a door or kerb.
+	vec3 n=cross(dFdx(p),dFdy(p));
+	float up=smoothstep(.22,.64,abs(n.y)*inversesqrt(max(dot(n,n),1e-18)));
 	float surface = 1.0 - smoothstep(0.07, 0.42, abs(p.y));
 	float pool = 1.0 - smoothstep(0.03, 0.5, length(p.xz));
-	vec2 sole = vec2(abs(p.x)-0.125, p.z);
-	float contact = 1.0 - smoothstep(0.025, 0.255, length(sole));
-	ALBEDO = vec3(0.0);
-	float base = max(abs(p.x), abs(p.z));
-	float carton = 0.53 * (1.0 - smoothstep(0.23, 0.48, base));
-	ALPHA = mix(0.29 * pool + 0.38 * contact, carton, parcel) * surface * opacity;
+	float ink = .26 * pool;
+	if (shape > 2.5) {
+		vec2 sole=vec2(abs(p.x)-.125,p.z);
+		ink+=.38*(1.-smoothstep(.025,.255,length(sole)));
+	} else if (shape > 1.5) {
+		vec2 sole=vec2(p.x,max(0.,abs(p.z)-.095));
+		ink=.54*(1.-smoothstep(.08,.42,length(sole)))+.27*(1.-smoothstep(.15,.50,length(p.xz)));
+	} else if (shape > .5) {
+		ink=.53*(1.-smoothstep(.23,.48,max(abs(p.x),abs(p.z))));
+	}
+	ALBEDO=vec3(0.);
+	ALPHA=ink*surface*opacity*up;
 }

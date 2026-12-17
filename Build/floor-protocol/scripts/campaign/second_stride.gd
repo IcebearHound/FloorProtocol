@@ -49,6 +49,7 @@ func build(w):
 	figure=Avatar.new(); figure.name="Afterimage04"
 	w.root.add_child(figure); figure.hide(); figure.build(false,3,COAT)
 	figure.remove_from_group("dialogue_actors")
+	figure.add_to_group(preload("res://scripts/campaign/moving_receivers.gd").GHOST)
 	figure.scale=Vector3(.99,1.095,.99)
 	var skin=figure.skeleton
 	if is_instance_valid(skin):

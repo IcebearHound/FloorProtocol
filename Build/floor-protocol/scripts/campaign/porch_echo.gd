@@ -29,6 +29,7 @@ func enter(w,night: Dictionary,body):
 	if not floor_hit.is_empty(): mark.y=floor_hit.position.y
 	visitor=Avatar.new(); visitor.name="OutsideTheFrame"
 	w.root.add_child(visitor); visitor.remove_from_group("dialogue_actors")
+	visitor.add_to_group(preload("res://scripts/campaign/moving_receivers.gd").GHOST)
 	visitor.build(false,3,night.actors.alley_figure.skin)
 	var skin=visitor.skeleton
 	if is_instance_valid(skin):

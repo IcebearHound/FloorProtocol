@@ -100,6 +100,13 @@ func step(count: int=1):
 	if not check(trace.seen_at>=0 and nearest<.24 and not who is CollisionObject3D,"the visitor is on the actual walked line without a hitbox"): return
 	await super.step(71)
 	check(rest.distance_to(who.global_position)<.01 and trace.played>0 and absf(trace.bend.tilt)>.4,"caught figure stops, tilts its head and answers")
+	var receivers=c.map.get_node_or_null("MovableReceivers")
+	if not check(who.is_in_group("silent_walkers") and not who.is_in_group("dialogue_actors") and is_instance_valid(receivers),"the double meets the road but cannot take over a conversation"): return
+	var soles=0
+	for k in receivers.used:
+		var body_at=receivers.to_global(receivers.marks[k].origin)
+		if receivers.shapes[k]==receivers.SOLE and body_at.distance_to(rest)<.36: soles+=1
+	check(soles==2,"both actual shoes project onto the street")
 	await capture_endpoint("turn-"+str(sightlines.size()))
 	p.yaw=yaw; p.pitch=pitch
 	await super.step(26)

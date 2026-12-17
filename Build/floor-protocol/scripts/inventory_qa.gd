@@ -131,7 +131,7 @@ func _ready():
 			if clip.track_get_type(track)!=Animation.TYPE_ROTATION_3D: continue
 			var first=clip.track_get_key_value(track,0)
 			for index in [5,11,19]:
-				if first.angle_to(clip.track_get_key_value(track,index))>.03: changes=true
+				if first.angle_to(clip.rotation_track_interpolate(track,clip.length*index/32.))>.03: changes=true
 		check(changes,"real_skeletal_movement_"+action)
 	for action in ["bag","equip","battery","aid","lure","scan","interact"]:
 		bag.begin(p,action); var start=s.elapsed; var wrists=[]

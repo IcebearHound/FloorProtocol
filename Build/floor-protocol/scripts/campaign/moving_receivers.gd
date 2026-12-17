@@ -5,6 +5,8 @@ extends MultiMeshInstance3D
 const Layers=preload("res://scripts/render_layers.gd")
 const CONTACT=preload("res://shaders/ground_contact.gdshader")
 const PROP=&"travelling_prop"
+const GHOST=&"silent_walkers"
+enum { BODY, PARCEL, SOLE, FALLBACK }
 var game
 var map: Node3D
 var home: Node3D
@@ -13,7 +15,7 @@ var garage: AABB
 var sun: DirectionalLight3D
 var interior: int
 var marks: Array[Transform3D]=[]
-var shapes: Array[bool]=[]
+var shapes: Array[int]=[]
 var used=0
 
 func install(chapter,house: Node3D,mask: int,lower: AABB):
@@ -64,31 +66,60 @@ func route(body: Node3D):
 	for part in body.find_children("*","MeshInstance3D",true,false):
 		receive(part,inside,interior)
 
-func contact(body: Node3D,footprint: Vector3,parcel:=false):
+# The head may be talking to a camera while the live ankles are a step apart.
+# Store joint indices on the skeleton: swapping uniforms can swap the rig too.
+static func pair(skin: Skeleton3D) -> Vector2i:
+	if skin.has_meta("shoe_pair"): return skin.get_meta("shoe_pair")
+	var index=Vector2i(-1,-1)
+	for i in skin.get_bone_count():
+		match preload("res://scripts/actor_motion.gd").tag(skin.get_bone_name(i)):
+			"left_foot": index.x=i
+			"right_foot": index.y=i
+	skin.set_meta("shoe_pair",index)
+	return index
+
+func feet(actor):
+	var z=actor.global_basis.z
+	var basis=Basis(Vector3.UP,atan2(z.x,z.z))
+	var skin: Skeleton3D=actor.skeleton
+	if not is_instance_valid(skin) or actor.animation_sleeping:
+		patch(actor.global_position,basis,Vector3(1.1,.52,.78),FALLBACK)
+		return
+	var joints=pair(skin)
+	if joints.x<0 or joints.y<0:
+		patch(actor.global_position,basis,Vector3(1.1,.52,.78),FALLBACK)
+		return
+	patch(actor.global_position,basis,Vector3(1.12,.53,.96),BODY)
+	# Imported ankle pivots sit 7–10 cm above the heel. Keep the projection
+	# upright on a curb and fade the raised foot from its actual height.
+	for side in 2:
+		var ankle=skin.global_transform*skin.get_bone_global_pose(joints[side]).origin
+		var toe=basis*Basis(Vector3.UP,.105 if side==0 else -.105)
+		patch(ankle+toe.z*.058-Vector3.UP*.087,toe,Vector3(.285,.425,.48),SOLE)
+
+func patch(at: Vector3,basis: Basis,extent: Vector3,shape: int):
 	# One depth-tested batch for both optical eyes and security cameras.
 	# No physics queries, separate lights or ground planes per character.
-	var at=body.global_position-Vector3.UP*footprint.y
-	var z=body.global_basis.z
-	var basis=Basis(Vector3.UP,atan2(z.x,z.z))
-	var patch=Transform3D(basis.scaled_local(Vector3(footprint.x,.52,footprint.z)),to_local(at))
+	var patch=Transform3D(global_basis.inverse()*basis.scaled_local(extent),to_local(at))
 	if used==marks.size():
 		marks.append(patch)
-		shapes.append(parcel)
+		shapes.append(-1)
 		multimesh.set_instance_transform(used,patch)
-		multimesh.set_instance_custom_data(used,Color(float(parcel),0,0))
-	elif marks[used]!=patch:
+	elif not marks[used].is_equal_approx(patch):
 		marks[used]=patch
 		multimesh.set_instance_transform(used,patch)
-	if shapes[used]!=parcel:
-		shapes[used]=parcel
-		multimesh.set_instance_custom_data(used,Color(float(parcel),0,0))
+	if shapes[used]!=shape:
+		shapes[used]=shape
+		multimesh.set_instance_custom_data(used,Color(float(shape)/3.,0,0))
 	used+=1
 
 func sync():
 	if not is_visible_in_tree() or not is_instance_valid(sun): return
 	var actors=get_tree().get_nodes_in_group("dialogue_actors")
+	# An apparition leaves no dialogue target. It still meets the pavement.
+	if get_tree().has_group(GHOST): actors.append_array(get_tree().get_nodes_in_group(GHOST))
 	var props=get_tree().get_nodes_in_group(PROP)
-	var count=actors.size()+props.size()
+	var count=3*actors.size()+props.size()
 	if count>multimesh.instance_count:
 		multimesh.instance_count=nearest_po2(count)
 		marks.clear(); shapes.clear()
@@ -105,9 +136,12 @@ func sync():
 		if not map.is_ancestor_of(actor) and not actor.get_parent() in game.players.values(): continue
 		if is_instance_valid(player) and player.avatar==actor: continue
 		route(actor)
-		if actor.global_basis.y.length()<1.5 and actor.locomotion!="seated": contact(actor,Vector3(1.10,0,.78))
+		if actor.global_basis.y.length()<1.5 and actor.locomotion!="seated": feet(actor)
 	for prop in props:
 		if not prop.is_visible_in_tree() or prop.get_viewport()!=get_viewport() or not map.is_ancestor_of(prop): continue
 		route(prop)
-		if prop.has_meta("contact_size"): contact(prop,prop.get_meta("contact_size"),true)
+		if prop.has_meta("contact_size"):
+			var size=prop.get_meta("contact_size")
+			var z=prop.global_basis.z
+			patch(prop.global_position-Vector3.UP*size.y,Basis(Vector3.UP,atan2(z.x,z.z)),Vector3(size.x,.52,size.z),PARCEL)
 	if multimesh.visible_instance_count!=used: multimesh.visible_instance_count=used

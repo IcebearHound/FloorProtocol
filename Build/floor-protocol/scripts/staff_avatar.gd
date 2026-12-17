@@ -28,6 +28,8 @@ var detailed_face: MeshInstance3D
 var blink_at=0.
 var blink_amount=0.
 var glance_at=0.
+var previous_mark=Vector3.INF
+var step_rate=1.
 
 func _ready():
 	add_to_group("dialogue_actors")
@@ -235,12 +237,26 @@ func _process(delta):
 		face_dialogue()
 		if is_instance_valid(detailed_face): animate_eyes()
 	if not animation: return
-	if clock<action_until: return
+	if clock<action_until:
+		previous_mark=Vector3.INF
+		return
 	action=""
 	var next=locomotion if locomotion!="idle" else "walk" if moving else "idle"
 	if is_instance_valid(dialogue_camera) and next not in ["offer","seated","death","stun"]: next="interact"
 	if not Motion.DURATIONS.has(next): next="idle"
-	animation.speed_scale=1.0
+	if not moving and next in ["crouch","carry"]: next+="_idle"
+	if rendered and Motion.GAITS.has(next):
+		var at=global_position
+		if previous_mark.is_finite() and delta>.0001:
+			var speed=Vector2(at.x-previous_mark.x,at.z-previous_mark.z).length()/delta
+			# A teleport or late network sample isn't a stride.
+			if speed<10.:
+				step_rate=lerpf(step_rate,Motion.cadence(next,speed),1.-exp(-delta*12.))
+		previous_mark=at
+	else:
+		previous_mark=Vector3.INF
+		step_rate=1.
+	animation.speed_scale=step_rate
 	if animation.current_animation!="motion/"+next or not animation.is_playing():
 		if animation_sleeping: animation_sleep_time=clock
 		animation.play("motion/"+next,.16)
