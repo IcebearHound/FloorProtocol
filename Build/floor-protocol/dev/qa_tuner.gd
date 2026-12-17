@@ -55,6 +55,16 @@ func route():
 	if not check(deck.segment==4 and not deck.playing and voice.volume_db==level,"changing presets stops the old track"): return
 	await keypress(KEY_LEFT)
 	if not check(deck.segment==3,"back without changing the programme clock"): return
+	if not await opening_click(deck.reel_button,"personal bulletin from the phone"): return
+	await step(15)
+	if not check(deck.reading_digest() and deck.playing and not deck.film.is_playing() and deck.digest.index==3 and deck.digest.voice.playing and voice.volume_db< -70,"revisit a chosen cue with no duplicate soundtrack"): return
+	await capture_endpoint("reel-preset")
+	await keypress(KEY_V)
+	await step(8)
+	if not check(not deck.reading_digest() and not deck.digest.voice.playing and deck.segment==3 and not deck.playing and deck.film.paused and is_equal_approx(level,voice.volume_db),"V returns to the same silent preset and restores the room"): return
+	await keypress(KEY_V)
+	await keypress(KEY_RIGHT)
+	if not check(deck.segment==4 and not deck.reading_digest() and not deck.digest.voice.playing and is_equal_approx(level,voice.volume_db),"changing channel interrupts a local bulletin cleanly"): return
 	for i in deck.presets.size():
 		if not await opening_click(deck.presets[i],"select preset "+str(i+1)): return
 		for n in 6: await process_frame

@@ -31,6 +31,8 @@ func input(event: InputEvent) -> bool:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
 		if code==KEY_F: toggle_window(); return true
 		if code==KEY_Q: focus(); return true
+		if code==KEY_V and tv.live() and tv.Media.matches(c.public.five_day.codes):
+			tv.read_headlines(); return true
 		if code==KEY_R and not c.public.five_day.world.broadcast.finished:
 			tv.read_instead(); return true
 		if code in [KEY_C,KEY_ESCAPE]: finish(); return true

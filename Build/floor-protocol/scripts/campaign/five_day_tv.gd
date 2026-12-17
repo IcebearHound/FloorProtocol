@@ -281,6 +281,13 @@ func read_instead():
 	record_complete_view=true
 	show_record_page(int(gaps[0]) if not gaps.is_empty() else shots.size()-1)
 
+func read_headlines():
+	# Unlike the original uninterrupted programme these are local presets.
+	# Older protocols retain their own exact session codes and soundtrack.
+	if not Media.matches(c.public.five_day.codes): return
+	read_instead()
+	if is_instance_valid(tuner) and tuner.is_inside_tree(): tuner.play_digest()
+
 func finish_reading():
 	c.request("five_broadcast","end_reading","")
 	if c.public.five_day.done.has("broadcast") and c.modal_key=="five_broadcast_record": c.close_panel()

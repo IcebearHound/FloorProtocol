@@ -11,6 +11,7 @@ var subtitle_backing=ColorRect.new()
 var subtitle=Label.new()
 var inset=TextureRect.new()
 var window_key
+var bulletin_key
 var record_key
 var focus_key
 var street=false
@@ -73,6 +74,9 @@ func link_live(tv,toggle: Callable,record: Callable):
 	verbs.move_child(window_key,1)
 	record_key=verb("R","选段",record)
 	verbs.move_child(record_key,2)
+	if tv.Media.matches(tv.c.public.five_day.codes):
+		bulletin_key=verb("V","看快报",tv.read_headlines)
+		verbs.move_child(bulletin_key,2)
 	inset.texture=tv.viewport.get_texture()
 	inset.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
 	inset.size=Vector2(256,192)
@@ -101,6 +105,7 @@ func programme(time_left: int,shot: Dictionary,count: int,words: String,can_look
 	section=int(shot.get("id",0))
 	progress=shot.get("progress",0.)
 	record_key.visible=live
+	if bulletin_key: bulletin_key.visible=live
 	window_key.visible=can_look
 	knock=tap
 	inset.visible=live and street

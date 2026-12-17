@@ -43,6 +43,12 @@ var missed: Button
 var chain: Button
 var sequence=[]
 var continuous=false
+var digest
+var reel_button
+var replay=false
+var advancing=false
+const METAL=preload("res://assets/fieldwork/hammertone.png")
+const LENS=preload("res://assets/fieldwork/tuning_glass.png")
 
 func setup(owner_tv):
 	tv=owner_tv
@@ -102,9 +108,11 @@ func setup(owner_tv):
 		var b=bare("Preset%02d"%(i+1),rect,"%02d  %s"%[i+1,shots[i].title],tune.bind(i))
 		presets.append(b)
 	button(KEY_LEFT,"←","上一段",Vector2(12,650),tv.local_action.bind("previous"))
-	button(KEY_SPACE,"Space","播放本段",Vector2(176,650),toggle)
-	button(KEY_RIGHT,"→","下一段",Vector2(396,650),tv.local_action.bind("next"))
-	button(KEY_T,"T","完整录像" if film else "旧版示例录像",Vector2(574,650),tv.local_action.bind("master"))
+	button(KEY_SPACE,"Space","播放本段",Vector2(149,650),toggle)
+	button(KEY_RIGHT,"→","下一段",Vector2(330,650),tv.local_action.bind("next"))
+	if film:
+		reel_button=button(KEY_V,"V","看快报",Vector2(467,650),play_digest)
+	button(KEY_T,"T","完整录像" if film else "旧版示例录像",Vector2(620 if film else 552,650),tv.local_action.bind("master"))
 	button(KEY_ESCAPE,"Esc","返回",Vector2(1066,6),c.close_panel)
 	missed=button(KEY_Q,"Q","下个漏段",Vector2(826,543),tv.open_next_record_gap)
 	more=button(KEY_F,"F","全部段落",Vector2(1018,543),scope)
@@ -180,7 +188,7 @@ func refresh(s: Dictionary,r: Dictionary,count: int,gaps: Array):
 	var target=clampi(tv.record_page,0,available-1) if available else -1
 	get_node("ScreenPlay").accessibility_name="播放或暂停本段" if available else "调出完整通告"
 	if target!=segment: load_segment(target)
-	chain.visible=continuous or not sequence.is_empty()
+	chain.visible=not reading_digest() and (continuous or not sequence.is_empty())
 	if segment<0:
 		route_card.show()
 		title.text="等待第一段播完"
@@ -219,7 +227,52 @@ func next_missed():
 	set_continuous(true)
 	toggle()
 
-func load_segment(index: int):
+func reading_digest() -> bool:
+	return is_instance_valid(digest) and digest.visible
+
+func play_digest():
+	if not film: return
+	if reading_digest():
+		load_segment(segment)
+		return
+	# Switching the scope is the same personal action as selecting the
+	# twelve illuminated presets. It never changes a teammate's clock.
+	if not tv.record_complete_view and available<shots.size(): tv.read_instead()
+	if segment<0: return
+	replay=sequence.is_empty()
+	if not replay and segment not in sequence: tune(sequence[0])
+	load_segment(segment,true)
+
+func start_digest():
+	if not is_instance_valid(digest):
+		digest=preload("res://scripts/campaign/bulletin_stills.gd").new()
+		picture.add_child(digest)
+	digest.play(segment,tv.read_time(shots[segment]),codes.notice,motion.button_pressed)
+	started=true; playing=true; chain.hide()
+	dim(true)
+	buttons[KEY_SPACE].rename_verb("暂停")
+	reel_button.rename_verb("原片段")
+	transcript(true)
+	queue_redraw()
+
+func next_cut():
+	# Let the host tell us when this still has a receipt. A short cue,
+	# dropped frame or reconnect must never jump over an unread panel.
+	if not playing or not reading_digest() or not digest.complete or fraction<1.: return
+	var target=segment+1 if replay else tv.next_record_gap(sequence)
+	if target>=0 and target<shots.size():
+		advancing=true
+		tv.show_record_page(target)
+		advancing=false
+	else:
+		started=false; playing=false
+		dim(tv.c.public.five_day.event=="D5-01")
+		buttons[KEY_SPACE].rename_verb("重听本段")
+		queue_redraw()
+
+func load_segment(index: int,brief=false):
+	if is_instance_valid(digest): digest.close()
+	if reel_button: reel_button.rename_verb("看快报")
 	set_continuous(false)
 	playing=false; started=false; priming=0; segment=index; route_card.hide()
 	if film: film.stop(); film.visible=false
@@ -233,7 +286,10 @@ func load_segment(index: int):
 	tv.record_page=index
 	title.text=shot.title
 	cursor=shot.start
-	if film and index<shots.size()-1:
+	if brief or advancing:
+		route_card.hide()
+		start_digest()
+	elif film and index<shots.size()-1:
 		# Decode a still, silently. Playback always starts from the true
 		# in-point, not the preview frame, and cannot leak into the next shot.
 		film.volume_db=-80; film.play(); film.paused=false
@@ -243,10 +299,10 @@ func load_segment(index: int):
 		sound.stream=load("res://assets/five-day/authored/day-%02d.wav"%int(shot.id))
 		legacy.visible=true; legacy.reduce_motion=motion.button_pressed
 		legacy.present(lerpf(shot.start,shot.end,.6),codes,false)
-	transcript(true)
+	if not reading_digest(): transcript(true)
 	tv.reading=true
 	tv.c.request("five_broadcast","read",str(index))
-	dim(tv.c.public.five_day.event=="D5-01")
+	dim(reading_digest() or tv.c.public.five_day.event=="D5-01")
 
 func dim(on: bool):
 	if not is_instance_valid(room) or on==attenuated: return
@@ -256,6 +312,15 @@ func dim(on: bool):
 
 func toggle():
 	if segment<0: return
+	if reading_digest():
+		if not started:
+			start_digest()
+			return
+		playing=not playing
+		digest.pause(not playing)
+		dim(playing or tv.c.public.five_day.event=="D5-01")
+		buttons[KEY_SPACE].rename_verb("暂停" if playing else "继续")
+		return
 	playing=not playing
 	route_card.hide()
 	if film:
@@ -288,6 +353,7 @@ func end_segment():
 func transcript(force: bool=false):
 	var text=Film.format_text(shots[segment].narration,codes)
 	var part=Film.Media.caption(cursor).replace("\n","") if playing and film else ""
+	if reading_digest(): part=str(digest.cue[2]).replace("\n","")
 	if not force and part==last_cue: return
 	last_cue=part
 	captions.clear()
@@ -297,8 +363,13 @@ func transcript(force: bool=false):
 	captions.push_color(AMBER); captions.add_text(part); captions.pop()
 	captions.add_text(text.substr(offset+part.length()))
 
-func _process(_delta):
+func _process(delta):
 	if segment<0: return
+	if reading_digest():
+		if not playing: return
+		digest.advance(delta,motion.button_pressed)
+		next_cut()
+		return
 	if priming>0:
 		priming-=1
 		if priming==0: film.paused=true; film.visible=true
@@ -311,6 +382,7 @@ func _process(_delta):
 	transcript(); queue_redraw()
 
 func _exit_tree():
+	if is_instance_valid(digest): digest.close()
 	dim(false)
 	if film: film.stop()
 	if sound: sound.stop()
@@ -351,6 +423,7 @@ func draw_route():
 
 func _draw():
 	if not title: return
+	draw_texture_rect(METAL,Rect2(-17,-10,1246,744),false,Color(.65,.68,.61,.57))
 	slab(SCREEN.grow(12),Color("15191a"),20)
 	slab(SCREEN.grow(5),Color("404743"),12)
 	slab(SCREEN.grow(3),Color("0b1011"),11)
@@ -360,8 +433,8 @@ func _draw():
 		draw_circle(Vector2(812,16+i*694),4,Color("161919"))
 		draw_line(Vector2(809,14+i*694),Vector2(815,18+i*694),Color("484f50"),1)
 	text_at(Vector2(836,43),"国家应急广播",22,Ink.INK)
-	text_at(Vector2(986,42),"%02d / %02d"%[credited.size(),shots.size()],20,MINT,Ink.INDEX)
-	slab(Rect2(828,73,360,89),Color("111817"),9)
+	text_at(Vector2(979,42),"已收%d段"%credited.size(),18,MINT)
+	draw_texture_rect(LENS,Rect2(826,68,365,101),false)
 	text_at(Vector2(842,124),"%02d"%(segment+1) if available else "--",40,AMBER,Ink.INDEX)
 	for i in 24:
 		var color=Color("34413d")
@@ -390,7 +463,7 @@ func _draw():
 		text_at(Vector2(836,577),"已收齐" if credited.size()==shots.size() else "同步播出中" if not available else "本段已收录" if fraction==1 else "正在收录",19,MINT)
 	for i in 4:
 		slab(Rect2(836,674+8*i,342,4),Color("141b1b"),2)
-	if segment>=0:
+	if segment>=0 and not reading_digest():
 		var shot=shots[segment]
 		var progress=clampf((cursor-shot.start)/(shot.end-shot.start),0.,1.)
 		draw_line(Vector2(22,635),Vector2(776,635),Color("454b49"),3)
