@@ -20,6 +20,58 @@ var delivery_selection: WeakRef
 var delivery_selection_layer=0
 var contact=preload("res://scripts/campaign/invitation_contact.gd").new()
 
+var welcome
+var greeted=false
+
+static func arriving(f: Dictionary) -> bool:
+	return f.get("event","")=="D1-02" and f.done.has("parcel") and not f.branches.has("invitation")
+
+func roadside(f: Dictionary,visitor) -> bool:
+	if not arriving(f) or not is_instance_valid(visitor): return false
+	var line=f.world.get("actors",{}).get("aunt",{})
+	return line.get("phase","")=="inviting" and not line.get("chasing",false)
+
+func sees(visitor,other,radius: float) -> bool:
+	if not is_instance_valid(other) or other.hidden or other.downed or other.traversing: return false
+	var eye=visitor.global_position+Vector3.UP*1.45
+	var shoulder=other.global_position+Vector3.UP*(.97 if other.crouching else 1.34)
+	return eye.distance_squared_to(shoulder)<radius*radius and c.game.clear_line(eye,shoulder)
+
+func face_parcel(body,delta: float):
+	var f=c.model.data.five_day
+	if not roadside(f,body): return
+	var person=c.game.players.get(int(f.world.cargo.get("holder",0)))
+	if not sees(body,person,13.): return
+	var offset=person.global_position-body.global_position
+	body.rotation.y=rotate_toward(body.rotation.y,atan2(offset.x,offset.z),delta*2.65)
+
+func doorstep(body):
+	var f=c.public.five_day
+	var p=c.game.local_player
+	var visible=roadside(f,body)
+	if not arriving(f): greeted=false
+	elif visible and not greeted and not c.game.ui_block and sees(body,p,6.):
+		var look=body.global_position+Vector3.UP*1.49-p.camera.global_position
+		greeted=(-p.camera.global_basis.z).dot(look.normalized())>.74
+	if not is_instance_valid(welcome) and visible and is_instance_valid(body.avatar.skeleton):
+		welcome=preload("res://scripts/campaign/welcome_at_101.gd").new()
+		welcome.attach(body.avatar)
+	if not is_instance_valid(welcome): return
+	var close=is_instance_valid(p) and p.global_position.distance_squared_to(body.global_position)<17.*17.
+	var reach=0.
+	if visible and close:
+		var carrier=c.game.players.get(int(f.world.cargo.get("holder",0)))
+		if sees(body,carrier,10.):
+			var gap=carrier.global_position.distance_to(body.global_position)
+			reach=1.-smoothstep(3.1,9.8,gap)
+	welcome.cue(reach,not visible,close)
+
+func first_question(f: Dictionary) -> String:
+	if not arriving(f) or int(f.world.get("cargo",{}).get("holder",0))==0 or f.done.has("pressure") or f.done.has("question"): return ""
+	if greeted:
+		return "她不是说不回来吗？" if f.done.has("private_call") else "路口那个人，是张阿姨吗？"
+	return ""
+
 func setup(world):
 	_world=weakref(world); c=w.c; observation.clear()
 	unit=c.map.get_node_or_null(UNIT)
@@ -281,6 +333,8 @@ func update_delivery_selection():
 	var inviting=original and str(f.get("event",""))=="D1-02" and f.get("done",{}).has("question") and not f.get("branches",{}).has("invitation")
 	delivery.collision_layer=0 if entered or inviting else delivery_selection_layer
 func restore():
+	if is_instance_valid(welcome): welcome.queue_free()
+	welcome=null; greeted=false
 	var delivery=delivery_selection.get_ref() if delivery_selection else null
 	if is_instance_valid(delivery): delivery.collision_layer=delivery_selection_layer
 	delivery_selection=null; delivery_selection_layer=0

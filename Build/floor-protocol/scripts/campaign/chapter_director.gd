@@ -2286,6 +2286,9 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D1-02":
+			var greeting=five_day.invitation.first_question(public.five_day)
+			if not greeting.is_empty(): return greeting
 		if public.five_day.event=="E-02" and is_instance_valid(five_day.evacuation.transfer):
 			var next=five_day.evacuation.transfer.next_step()
 			if not next.is_empty(): return next

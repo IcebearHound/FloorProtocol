@@ -180,7 +180,10 @@ const DECISIONS={
 }
 static func parcel_lost(data: Dictionary) -> bool:
 	var f=data.get("five_day",{})
-	if f.get("event","")!="D1-02" or not f.done.has("escape") or f.done.has("store"): return false
+	if f.get("event","")!="D1-02" or not f.done.has("parcel") or f.done.has("store"): return false
+	# Restore navigation to a box set down at the post office, too. Do not
+	# point back into a chase while the first priority is to get out.
+	if f.branches.has("invitation") and not f.done.has("escape"): return false
 	var cargo=f.get("world",{}).get("cargo",{})
 	return not cargo.is_empty() and not cargo.get("stored",false) and int(cargo.get("holder",0))==0
 
@@ -188,7 +191,7 @@ static func parcel_lost(data: Dictionary) -> bool:
 # ledger from actual dialogue. Before the fact, show an action, not its result.
 const ACTION_WORDS={
 	"D1-02/sms":"看看张阿姨的三条短信，留意时间",
-	"D1-02/private_call":"避开她，拨通讯录里的号码",
+	"D1-02/private_call":"拨打张阿姨的原号码",
 	"D1-02/speaker":"打开免提，让她听听电话里的声音",
 	"D1-02/threshold":"跟到 101 门口，看看杯子和影子",
 	"D1-02/parcel":"抱起 101 的包裹",
@@ -463,6 +466,11 @@ static func refuge_goal(f: Dictionary) -> String:
 static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 	var task=primary(options)
 	var f=data.five_day
+	if f.event=="D1-02" and f.done.has("parcel") and not f.branches.has("invitation") and not f.done.has("pressure") and not f.done.has("question"):
+		var holder=int(f.get("world",{}).get("cargo",{}).get("holder",0))
+		if holder==0: return "捡起 101 的包裹"
+		if holder!=peer and peer>0: return "在回家路口接应同伴"
+		return "抱着包裹走到回家路口"
 	if f.event=="D3-01" and f.done.has("donate") and not f.done.has("place"):
 		var courier=f.get("world",{}).get("actors",{}).get("hospital_logistics",{})
 		if courier.get("phase","")=="backing_off": return "等他退到台阶外"
@@ -771,7 +779,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D1-02/sms":
 			evidence(model,"aunt_sms","通讯录：张阿姨 · 三条带时间戳短信","我在城西，今天回不去。取件码 "+f.codes.parcel+"。先放你家，别放101门口。")
 		"D1-02/parcel": items.parcel=true
-		"D1-02/private_call": evidence(model,"aunt_callback","拨打原通讯录号码","张阿姨在城西，确认今天不回来；面前的人没有接听。")
+		"D1-02/private_call": evidence(model,"aunt_callback","拨打原通讯录号码","张阿姨在城西，今天回不来。她让你先把包裹放在自己家。")
 		"D1-02/accuse","D1-02/speaker","D1-02/enter": f.branches.aunt_exposed=true; effects.append("pursuit:aunt")
 		"D1-02/store": items.parcel_stored=true
 		"D1-03/refuse": f.branches.broken_window=true; effects.append("door_hits_then_window_break")

@@ -165,7 +165,7 @@ func finishing_steps() -> Array:
 
 func prepare_anchors():
 	setup_router()
-	anchor("five_aunt","张阿姨？",Space.point(c,"A01",Vector3(-42.0,1.45,-21.0)),Space.point(c,"A01",Vector3(-40.8,.19,-21.0)))
+	anchor("five_aunt","回家路口",Space.point(c,"A01",Vector3(-42.0,1.45,-21.0)),Space.point(c,"A01",Vector3(-40.8,.19,-21.0)))
 	# Stand beside the original storage corner; the former approach was inside
 	# A02's native Trash_can_01_002 collider and projected away on navigation.
 	# Use the free corner opposite the charging pad, clear of the bowl.
@@ -1473,7 +1473,8 @@ func move_actors(delta: float):
 					state.phase="repairing"
 				elif state.phase=="leaving": state.phase="left"
 		elif key=="aunt":
-			if state.phase=="arriving":
+			if state.phase=="inviting": invitation.face_parcel(body,delta)
+			elif state.phase=="arriving":
 				destination=c.Layout.home_point(c,"Visitor")
 				body.travel_speed=1.7
 				if not state.get("front_path",false):
@@ -1935,7 +1936,9 @@ func update_visuals(delta: float):
 		body.visible=not departed
 		var layer=2 if body.visible else 0
 		if body.collision_layer!=layer: body.collision_layer=layer
-		if key=="aunt": window_pose(body,state)
+		if key=="aunt":
+			window_pose(body,state)
+			invitation.doorstep(body)
 		if body.visible and body.moving:
 			foot_clocks[key]=float(foot_clocks.get(key,0))+delta
 			var fleeing=key.begins_with("camp_flee_")
@@ -2079,7 +2082,7 @@ func dialogue(event: String,task: String) -> String:
 		"D1-02/parcel": return "快递员：取件码对，101面单。箱子有点大，你用两只手抱好。"
 		"D1-02/question": return "回来了呀。来，阿姨给你开门。拿回来啦？放我家，进来喝杯茶，歇会儿。"
 		"D1-02/excuse": return "有什么急事？喝口水再走……那你一会儿过来啊。"
-		"D1-02/private_call": return "原通讯录拨通。电话里的张阿姨：拿到了？先放你那儿啊，我今天肯定回不来。面前的人没有接听。"
+		"D1-02/private_call": return "原通讯录拨通。电话里的张阿姨：拿到了？先放你那儿啊，我今天肯定回不来。"
 		"D1-03/ask": return "是我。你拿回来那个快递，给我吧。我都过来了。开一下门，就拿个东西。"
 		"D1-03/measure":
 			var dimensions=c.model.data.five_day.world.window.measurement

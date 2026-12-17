@@ -112,9 +112,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	await capture_endpoint("danger-failure")
 	var retry: Button
 	for button in c.panel_body.find_children("*","Button",true,false):
-		if button.text=="从本阶段检查点恢复": retry=button; break
+		if button.get_script()==preload("res://scripts/field_key.gd") and button.legend=="Enter" and button.accessibility_name.begins_with("重试") and button.accessibility_name.contains("已领取包裹"):
+			retry=button
+			break
 	if not check(is_instance_valid(retry) and not retry.disabled,"failure exposes the actual checkpoint recovery button"): return false
-	retry.pressed.emit(); await step(180); p=game.local_player
+	if not await opening_click(retry,"click the marked parcel checkpoint"): return false
+	await step(165); p=game.local_player
 	if not check(not c.failure and not p.downed and not game.ui_block and c.public.five_day.event=="D1-02","actual retry restores a playable parcel checkpoint without resetting Day1 repair"): return false
 	if not check(c.member_tokens[1]==token and c.public.five_day.codes.repair==repair and "D1-01" in c.public.five_day.history,"retry retains the original identity, session codes and completed repair history"): return false
 	if not await phone("sms"): return false

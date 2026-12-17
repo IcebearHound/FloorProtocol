@@ -65,7 +65,7 @@ const SPOKEN={
 const MIXED_ACTIVITY={
 	"D1-02/threshold":"杯子里没有水。门后的脚步正在靠近。",
 	"D1-02/enter":"", # Genuine contact owns the original notice, not task commitment.
-	"D1-02/private_call":"电话接通了。面前的人没拿起手机。",
+	"D1-02/private_call":"拨通了张阿姨留在通讯录里的号码。",
 	"D1-05/bag":"灯光照清了店外顾客手中的两节散装电池，没有手电筒。",
 	"D1-05/receipt":"许店长翻出当日收银记录。",
 	"D1-05/refuse":"店外的人看向玩家，离开窗前并沿街走远。",

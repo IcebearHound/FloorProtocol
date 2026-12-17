@@ -54,7 +54,8 @@ func present(e):
 		var fore=e.world_pose(chain.forearm)
 		var upper=e.world_pose(chain.arm)
 		var sign_x=-1. if side=="left" else 1.
-		var lower_axis=(p.camera.global_basis*Vector3((-.145 if narrow else .52)*sign_x,-.74,.68)).normalized()
+		var flare=.31 if p.inventory.equipped=="parcel" else -.145 if narrow else .52
+		var lower_axis=(p.camera.global_basis*Vector3(flare*sign_x,-.74,.68)).normalized()
 		var upper_axis=(p.camera.global_basis*Vector3((-.12 if narrow else .22)*sign_x,-.4,.95)).normalized()
 		var wrist=hand
 		wrist.origin=targets[side]
