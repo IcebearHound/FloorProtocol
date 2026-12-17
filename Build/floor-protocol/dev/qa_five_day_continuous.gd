@@ -2278,6 +2278,11 @@ func charge_phone_if_low(minimum_level: float=25) -> bool:
 	key(KEY_E); key(KEY_E,false); await step(3)
 	if not check(c.phone_power.state().get("source","")==chosen,"normal E places actual phone on powered charger"): return false
 	var before: float=c.phone_power.level()
+	var fast=c.phone_power.rapid_limit(c.public,c.phone_power.state())>=85.
+	if fast:
+		key(KEY_F); key(KEY_F,false); await step(4)
+		if not check(c.phone_power.state().get("rapid",false),"F transfers reserve power at the actual pad"):return false
+		await capture_endpoint("emergency-charge")
 	for frame in 60*600:
 		if c.phone_power.level()>=85 or c.failure or p.downed or not c.phone_power.chargers_powered(c.public) or c.phone_power.state().get("source","")!=chosen: break
 		# Waiting beside the pad still spends real survival time. Use the

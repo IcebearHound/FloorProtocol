@@ -10,6 +10,13 @@ const INITIAL_LEVEL=64.0
 const WIRELESS_GAME_HOURS_TO_FULL=8.0
 const WIRELESS_SECONDS_TO_FULL=preload("res://scripts/campaign/nutrition_rules.gd").DAY_SECONDS*WIRELESS_GAME_HOURS_TO_FULL/24.0
 const WIRELESS_RATE=100.0/WIRELESS_SECONDS_TO_FULL
+# A player can deliberately divert the house battery through the
+# emergency regulator. Normal pads, mains and portable banks don't
+# consume this premium. Never spend the last 10% of the shared supply.
+const RAPID_LIMIT=85.
+const RAPID_RATE=6.
+const RAPID_PRICE=1.25
+const RESERVE_FLOOR=120.
 const DEFAULT_SETTINGS={"low_power":false,"airplane":false,"cellular":true,"wifi":true,"brightness":.75,"quiet":false}
 var c
 var peers={}
@@ -43,7 +50,9 @@ func ensure(id: int) -> Dictionary:
  for key in DEFAULT_SETTINGS:
   if not s.settings.has(key): s.settings[key]=DEFAULT_SETTINGS[key]
  s.level=clampf(float(s.get("level",100)),0,100); s.bank_uses=clampi(int(s.get("bank_uses",0)),0,2)
- if str(s.get("source","")).begins_with("charger_") and not peers.has(id): s.source=""
+ if not peers.has(id):
+  s.erase("rapid")
+  if str(s.get("source","")).begins_with("charger_"): s.source=""
  peers[id]=s
  return s
 func preference(key: String,id: int=0):
@@ -116,13 +125,23 @@ func dock_location() -> String:
  if not is_instance_valid(pad): return "充电座"
  return str(pad.get_meta("title","充电座")).get_slice(" · ",0)
 
+static func rapid_limit(view: Dictionary,phone: Dictionary) -> float:
+ var charge=float(phone.level)
+ if not str(phone.get("source","")).begins_with("charger_") or charge>=RAPID_LIMIT or mains(view) or not chargers_powered(view): return charge
+ var cells=view.five_day.world.preparation
+ var budget=maxf(0.,float(cells.backup_seconds)-RESERVE_FLOOR)
+ return minf(RAPID_LIMIT,charge+budget/RAPID_PRICE)
+
 func dock_hint(key: String) -> String:
  var source=str(state().get("source",""))
  var powered=chargers_powered(c.public)
  if not c.Reach.accessible(c.game.local_player,c.targets[key],PICKUP_RANGE): return "靠近床头充电座" if key!="charger_3" else "靠近充电座"
  if source==key:
   var label="已充满" if level()>=99.9 else ("充电中" if powered else "已停电")
-  return "[ E ] 拿回手机 · %s %d%%"%[label,roundi(level())]
+  var pickup="[ E ] 拿回手机 · %s %d%%"%[label,roundi(level())]
+  if state().get("rapid",false): return pickup+"  [ F ] 停止快充"
+  if rapid_limit(c.public,state())>=level()+1.: return pickup+"  [ F ] 应急快充"
+  return pickup
  if docked(): return "手机在另一处充电座上"
  if not source.is_empty(): return "手机已连接充电宝"
  if not powered: return "充电座没电了"
@@ -156,6 +175,15 @@ func perform(id: int,action: String,value: String):
   save_clock=29.0; publish()
   return
  if c.paused or c.failure or c.game.players[id].downed: return
+ if action in ["rapid_on","rapid_off"]:
+  if str(s.get("source",""))!=value or not can_pickup(id): return
+  if action=="rapid_on":
+   if c.game.players[id].hidden or c.game.players[id].captured: return
+   if s.get("rapid",false) or rapid_limit(c.model.data,s)<float(s.level)+1.: return
+   s["rapid"]=true
+  elif not s.erase("rapid"): return
+  publish()
+  return
  var message=""
  if action=="pickup":
   if not docked(id): return
@@ -184,6 +212,7 @@ func perform(id: int,action: String,value: String):
    s.source=value; modes[id]="standby"; c.social.perform(id,"pose","")
    message="离开时记得拿手机，它会留在充电座上。"
  else: return
+ if not docked(id): s.erase("rapid")
  c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state(); publish()
  c.send_message(id,message)
 func spend_bank(id: int) -> bool:
@@ -201,14 +230,35 @@ func advance(id: int,delta: float):
   if c.map_kind=="home":
    if chargers_powered(c.public) and c.targets.has(source):
     var rate=MAINS_RATE if mains(c.public) else WIRELESS_RATE
-    s.level=minf(100,s.level+delta*rate)
-   else: s.level=maxf(0,s.level-delta*drain_rate(id))
+    if s.get("rapid",false): divert_power(id,s,delta)
+    else: s.level=minf(100,s.level+delta*rate)
+   else:
+    reset_regulator(s)
+    s.level=maxf(0,s.level-delta*drain_rate(id))
    return
-  s.source=""; source=""
+  s.source=""; source=""; reset_regulator(s)
  if source=="bank":
   s.level=minf(100,s.level+delta*2.0)
   if s.level>=100: s.source=""
  else: s.level=maxf(0,s.level-delta*drain_rate(id))
+func reset_regulator(s: Dictionary):
+ # Send the cut-off frame even though the high-frequency pulse has ended.
+ if s.erase("rapid"): net_clock=1.
+
+func divert_power(id: int,s: Dictionary,delta: float):
+ # The live reserve, not a replicated view, owns both sides of each
+ # transfer. A second player in this tick only sees the unspent energy.
+ var cap=rapid_limit(c.model.data,s)
+ var p=c.game.players[id]
+ if cap<=s.level or p.downed or p.hidden or p.captured or not can_pickup(id):
+  reset_regulator(s)
+  return
+ var cells=c.model.data.five_day.world.preparation
+ var delivered=minf(cap-float(s.level),RAPID_RATE*delta)
+ cells.backup_seconds-=delivered*RAPID_PRICE
+ s.level+=delivered
+ if s.level>=cap-.00001: reset_regulator(s)
+
 func publish():
  if not c.game.practice:
   for id in c.ready_peers:
@@ -237,7 +287,8 @@ func _process(delta: float):
    if not c.paused and not c.failure: advance(id,minf(delta,.25))
    else: ensure(id)
   net_clock+=delta; save_clock+=delta
-  if net_clock>=1: net_clock=0; publish()
+  if net_clock>=1. or (net_clock>=.14 and peers.values().any(func(s): return s.get("rapid",false))):
+   net_clock=0; publish()
   if save_clock>=30: save_clock=0; c.model.save_game()
  if level()<=0 and (phone.camera_app.live or (c.modal_key=="handbook" and c.panel.visible and c.handbook.page not in ["home","inventory","fridge"])): phone.open("home",false)
 
@@ -257,5 +308,11 @@ func input(event: InputEvent) -> bool:
  if not event is InputEventKey or not event.pressed or event.echo: return false
  var key=event.physical_keycode if event.physical_keycode else event.keycode
  var p=c.game.local_player
- if key!=KEY_E or not is_instance_valid(p) or p.hidden or p.downed or p.captured or p.inventory.equipped!="powerbank" or p.inventory.amount("powerbank",p)<=0: return false
+ if not is_instance_valid(p) or p.hidden or p.downed or p.captured: return false
+ if key==KEY_F and docked() and can_pickup() and c.aim()==state().source:
+  var stop=state().get("rapid",false)
+  if stop or rapid_limit(c.public,state())>=level()+1.:
+   request("rapid_off" if stop else "rapid_on",str(state().source))
+   return true
+ if key!=KEY_E or docked() or p.inventory.equipped!="powerbank" or p.inventory.amount("powerbank",p)<=0: return false
  request("bank"); return true

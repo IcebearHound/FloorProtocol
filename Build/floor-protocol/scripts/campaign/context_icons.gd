@@ -11,6 +11,8 @@ var matcher=RegEx.new()
 var use_chips=false
 var indicator: Control
 var is_notice=false
+var pad=null
+var meter: Control
 var sites=[]
 var drawn_sites=[]
 var handle: Node3D
@@ -28,9 +30,15 @@ func _ready():
 	if is_notice: source.self_modulate.a=0.
 
 func rebuild(value: String):
-	signature=value; use_chips=false; drawn_sites=[]
+	signature=value; use_chips=false; drawn_sites=[]; meter=null
 	for child in get_children(): remove_child(child); child.queue_free()
 	if value.is_empty(): return
+	if pad:
+		meter=preload("res://scripts/campaign/charge_dial.gd").new()
+		meter.bind_pad(pad)
+		add_child(meter)
+		use_chips=true
+		return
 	drawn_sites=sites.duplicate(true)
 	var commands=[]
 	var end=0
@@ -64,7 +72,9 @@ func append_status(fragment: String):
 func _process(_delta):
 	if not is_instance_valid(source): return
 	var value=source.text
-	if value!=signature or sites!=drawn_sites: rebuild(value)
+	if is_instance_valid(meter) and pad and not value.is_empty():
+		meter.update_dial()
+	elif is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites: rebuild(value)
 	if not is_notice: source.visible=false
 	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible)
 	if not visible: return

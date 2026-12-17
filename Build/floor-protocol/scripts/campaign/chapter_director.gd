@@ -2361,6 +2361,7 @@ func _process(delta: float):
 
 func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.drive_axis=null
+	icon_hints.pad=null
 	icon_hints.above_hands=false
 	if not camera_install.key.is_empty() or vitals.view.busy() or handbook.phone.camera_app.live:
 		prompt.text=""
@@ -2439,10 +2440,12 @@ func update_interaction_prompt(receipt: Dictionary={}):
 			prompt.text=five_day.underground.lift.hint()
 			return
 		else: prompt.text="梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
-	if not panel.visible and actions.talking.is_empty() and not game.local_player.hidden and not game.local_player.downed and game.local_player.inventory.equipped=="powerbank" and game.local_player.inventory.amount("powerbank",game.local_player)>0:
+	if not panel.visible and actions.talking.is_empty() and not game.local_player.hidden and not game.local_player.downed and phone_power.carried() and game.local_player.inventory.equipped=="powerbank" and game.local_player.inventory.amount("powerbank",game.local_player)>0:
 		prompt.text="手机充电中 · %s%% · 切换物品可收起"%roundi(phone_power.level()) if phone_power.state().get("source","")=="bank" else "手持充电宝 · [ E ] 连接手机充电 · 切换快捷物品可收起"
 	update_interaction_indicator(key,receipt)
 	if not physical_hint.is_empty() and not panel.visible and actions.talking.is_empty(): prompt.text=physical_hint
+	if key.begins_with("charger_") and key==phone_power.state().get("source","") and prompt.text.begins_with("[ E ] 拿回手机"):
+		icon_hints.pad=phone_power
 	if key=="five_camera_console" and five_day.enabled() and not prompt.text.is_empty() and prompt.text==five_day.preparation.surveillance.hint(key):
 		icon_hints.sites=five_day.preparation.surveillance.coverage()
 

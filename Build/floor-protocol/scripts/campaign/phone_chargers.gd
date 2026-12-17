@@ -45,10 +45,11 @@ func _process(delta: float):
   var supplied=power.chargers_powered(power.c.public)
   var active=occupied and supplied
   var full=active and power.peers.values().any(func(s): return s.get("source","")==key and float(s.level)>=100)
+  var rapid=active and power.peers.values().any(func(s): return s.get("source","")==key and s.get("rapid",false))
   var mat=docks[key].ring.material_override
-  mat.albedo_color=Color("a2f8ce") if full else Color("74efd0")*(.7+.3*sin(clock*4)) if active else Color("5ab4ad") if supplied else Color("e3a054") if occupied else Color("353536")
+  mat.albedo_color=Color("ffad4d")*(.78+.22*sin(clock*8)) if rapid else Color("a2f8ce") if full else Color("74efd0")*(.7+.3*sin(clock*4)) if active else Color("5ab4ad") if supplied else Color("e3a054") if occupied else Color("353536")
   docks[key].label.modulate=Color("bafae4") if supplied else Color("ffc47e") if occupied else Color("888780")
-  docks[key].label.text="已充满" if full else "充电中" if active else "充电暂停" if occupied else "无线充电" if supplied else "已断电"
+  docks[key].label.text="快充" if rapid else "已充满" if full else "充电中" if active else "充电暂停" if occupied else "无线充电" if supplied else "已断电"
  for id in power.peers:
   var s=power.peers[id]; var source=str(s.get("source",""))
   if source.is_empty() or not power.c.game.players.has(id): continue
