@@ -78,8 +78,32 @@ func handoff(module,event: String,task: String,method: String):
 	check(campaign.model.data.supplies==stock,event+"/"+task+" partial work handoff spends no materials")
 	if task.begins_with("board_"):
 		check(int(f.world.preparation.board_kits)==10,event+"/"+task+" unfinished handoff preserves board kits")
-		module.boarding.effect(task); module.boarding.effect(task)
-		check(int(f.world.preparation.board_kits)==9 and f.world.preparation.boarding[task.trim_prefix("board_")],event+"/"+task+" completed placement spends one kit even if effect repeats")
+		var current=f.world.preparation
+		var bank=Rules.Work.circuit(task)
+		var affected=[task] if bank.is_empty() else bank
+		# Simultaneous strokes and a delayed duplicate packet must consume
+		# precisely one set at each real frame, never one per player.
+		for id in affected:
+			if id!=task: f.holds[id]={"actor":1,"progress":.4}
+		module.boarding.effect(task)
+		for id in affected: module.boarding.effect(id)
+		check(int(current.board_kits)==10-affected.size() and current.boarding.size()==affected.size() and affected.all(func(id):return current.boarding.get(id.trim_prefix("board_"),false) and f.done.has(id) and not f.holds.has(id)),event+"/"+task+" releases its exact frames once, retiring competing holds")
+func partial_bank(module):
+	prepare("D4-02","board_north")
+	var f=campaign.model.data.five_day
+	var s=f.world.preparation
+	s.boarding={"east":true}
+	f.done.board_east=true
+	s.board_kits=1
+	check(not module.guard("board_north").is_empty(),"one kit cannot latch two frames")
+	module.effect("board_north")
+	check(s.boarding.size()==1 and s.board_kits==1,"short stock cannot partially trip a circuit")
+	s.board_kits=9
+	check(Rules.find_task(campaign.model.data,"board_north").title.contains("2 扇"),"an older independent screen is not counted again")
+	module.effect("board_entry_side")
+	check(s.board_kits==7 and s.boarding.size()==3 and f.done.has("board_north") and not f.done.has("board_west_front"),"a legacy placement survives settlement of the remaining pair")
+	check(module.guard("windows")!="","the manual pane, bathroom and lock catches must still be fitted")
+
 func body(size: Vector3,layer: int) -> CharacterBody3D:
 	var node=CharacterBody3D.new(); node.collision_layer=layer; node.collision_mask=11; scene.add_child(node)
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=size; shape.position.y=size.y/2; node.add_child(shape)
@@ -100,6 +124,7 @@ func run():
 	handoff(group,"D4-01","slit","claim_work")
 	handoff(preparation,"D4-02","alarm","claim_work")
 	for task in ["west_front","south","west","east","north","entry_side","north_room","release"]: handoff(preparation,"D4-02","board_"+task,"claim_work")
+	partial_bank(preparation.boarding)
 	for task in ["patch_back","patch_side","sweep_lower","sweep_0","sweep_1","sweep_2"]: handoff(recovery,"D4-04",task,"claim_work")
 	var floor=StaticBody3D.new(); scene.add_child(floor); floor.collision_layer=1
 	var floor_shape=CollisionShape3D.new(); floor_shape.shape=BoxShape3D.new(); floor_shape.shape.size=Vector3(220,.2,220); floor_shape.position=Vector3(-65,-.1,-10); floor.add_child(floor_shape)

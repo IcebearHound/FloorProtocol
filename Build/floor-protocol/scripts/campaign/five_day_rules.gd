@@ -2,6 +2,7 @@ extends RefCounted
 ## Host-owned story state. World adapters prove reach, held inputs, geometry,
 ## safe routes and actor positions before submitting a task. UI owns no truth.
 const VERSION=2
+const Work=preload("res://scripts/campaign/five_day_workflow.gd")
 const Run=preload("res://scripts/campaign/last_supply_run.gd")
 const Tape=preload("res://scripts/campaign/night_line.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
@@ -95,12 +96,16 @@ static func find_task(data: Dictionary,task_id: String) -> Dictionary:
 			if data.five_day.event=="D4-02" and task_id.begins_with("board_"):
 				var board=task.duplicate()
 				board.seconds=boarding_seconds(data.five_day)
+				var count=Work.count_left(data.five_day,task_id)
+				if count>1:
+					board.title=("客厅" if task_id in Work.FRONT else "卧室")+"联动帘 · 拉下 %d 扇"%count
+				elif task_id=="board_west_front": board.title="手动拉下西卧北窗的木帘"
 				return board
 			if data.five_day.event=="D4-04" and task_id.begins_with("sweep_"):
 				var check_room=task.duplicate()
 				check_room.seconds=.75
 				return check_room
-			if data.five_day.event=="D4-04" and task_id in ["patch_back","patch_side"] and not load("res://scripts/campaign/five_day_workflow.gd").patch_needed(data,task_id.trim_prefix("patch_")):
+			if data.five_day.event=="D4-04" and task_id in ["patch_back","patch_side"] and not Work.patch_needed(data,task_id.trim_prefix("patch_")):
 				var inspection=task.duplicate(true)
 				inspection.mode="interact"
 				inspection.title="确认后门原封板完整" if task_id=="patch_back" else "确认侧窗原封板完整"

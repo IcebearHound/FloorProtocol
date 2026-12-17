@@ -25,6 +25,7 @@ var finished=[]
 var here=Vector2(-1,-1)
 var facing=Vector2.UP
 var selected=""
+var linked=[]
 var message: Label
 
 func setup(c,where: String,options: Array,caption: Label,choose: Callable):
@@ -79,11 +80,14 @@ func chip(fill: Color,edge: Color) -> StyleBoxFlat:
 
 func highlight(key: String):
 	selected=key
+	# Show the common release independently of keyboard/mouse focus.
+	# A lone fitted-by-hand pane stays brass, even in the same room.
+	linked=points.keys().filter(func(id):return not Flow.circuit(id).is_empty())
 	if not is_instance_valid(message): return
 	message.text=points[key].text
 	for id in points:
 		var b=points[id].button; var hot=id==selected
-		var tint=CHALK if points[id].busy else PEACH
+		var tint=CHALK if points[id].busy else AQUA if id in linked and linked.size()>1 else PEACH
 		b.add_theme_stylebox_override("normal",chip(tint if hot else Color("2c353b"),tint))
 		b.add_theme_color_override("font_color",INK if hot else tint)
 		b.add_theme_color_override("icon_normal_color",INK if hot else tint)
@@ -133,6 +137,21 @@ func _draw():
 	for i in 9: line(Vector2(.498,.305+i*.019),Vector2(.564,.305+i*.019),wall)
 	draw_string(get_theme_default_font(),Vector2(8,19),"北",HORIZONTAL_ALIGNMENT_LEFT,20,14,CHALK)
 	Signs.stamp(self,Vector2(15,32),"north",16,CHALK)
+	if linked.size()>1:
+		# Follow the outside walls, never draw across room labels or stairs.
+		var path=[Vector2(.545,.19),Vector2(.545,.177),Vector2(.70,.177),Vector2(.835,.177),Vector2(.835,.46)]
+		if zone=="二楼":
+			path=[Vector2(.70,.177),Vector2(.573,.177),Vector2(.573,.263),Vector2(.167,.263),Vector2(.167,.806),Vector2(.617,.806)]
+		var tint=AQUA if selected in linked else Color(AQUA,.68)
+		for i in range(1,path.size()):
+			draw_dashed_line(path[i-1]*size,path[i]*size,tint,2.,5.,true,true)
+		for id in linked:
+			var spec=PINS[id]
+			var at=Vector2(spec[1],spec[2])
+			var foot={"board_entry_side":0,"board_north":2,"board_east":4,"board_north_room":0,"board_west":3,"board_south":5}[id]
+			var edge=path[foot]
+			if id=="board_west": edge.y=at.y
+			line(at,edge,tint,2.)
 	for key in finished:
 		var spec=PINS[key]; var at=Vector2(spec[1],spec[2])*size
 		draw_circle(at,10,AQUA,true,-1,true)
@@ -145,5 +164,7 @@ func _draw():
 	for key in points:
 		var spec=PINS[key]; var at=Vector2(spec[1],spec[2])*size
 		var b=points[key].button
-		draw_line(at,b.position+b.size*.5,PEACH,1.5,true)
-		draw_circle(at,5,PEACH,true,-1,true)
+		var tint=AQUA if key in linked and linked.size()>1 else PEACH
+		draw_line(at,b.position+b.size*.5,tint,1.5,true)
+		if key==selected: draw_arc(at,9.,0.,TAU,24,tint,1.6,true)
+		draw_circle(at,5,tint,true,-1,true)

@@ -7,7 +7,7 @@ var checked_doors=false
 func route():
 	if c.public.five_day.event=="D4-02" and OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")=="windows":
 		await fourth_day_procurement_route()
-		check(c.public.five_day.done.has("windows"),"all ten actual jobs completed before the same-event endpoint")
+		check(c.public.five_day.done.has("windows"),"eight panes and two independent locks secured before the same-event endpoint")
 		return
 	await super.route()
 
@@ -37,6 +37,7 @@ func worksheet(task_id: String) -> bool:
 	var pins=plan.find_children("WorkPoint_*","Button",false,false)
 	for b in pins:
 		if not check(plan.get_global_rect().encloses(b.get_global_rect()) and not pins.any(func(other):return b!=other and b.get_global_rect().intersects(other.get_global_rect())),"unobstructed physical map pin: "+str(b.name)): return false
+	if f.event=="D4-02" and not check(plan.linked.size()==3 and plan.linked.has(task_id) and plan.message.text.contains("3 扇"),"ground-floor diagram traces the three working catches"):return false
 	await capture_endpoint("worksheet-"+str(f.event))
 	if not await tap_named("WorkPoint_"+task_id): return false
 	var target=c.five_day.physical_key(task.station)
@@ -53,8 +54,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		checked_doors=true
 		if not await worksheet(task_id): return false
 	var ok=await super.physical(task_id,move_to_station)
-	if ok and task_id in ["board_east","board_north"] and not c.public.five_day.done.has("board_entry_side"):
+	if ok and task_id=="board_east":
+		var next=c.task_focus.current(c)
+		if not check(Flow.FRONT.all(func(id):return c.public.five_day.done.has(id)) and not next.is_empty() and not next.id in Flow.FRONT and c.handbook.destination() not in ["five_board_east","five_board_entry_side","five_board_north"],"the HUD and map retire the full ground-floor circuit without a second trip to the phone"): return false
+	if ok and task_id=="board_west_front" and not c.public.five_day.done.has("board_south"):
 		var before=phone_open_count; var next=c.task_focus.current(c)
 		var waypoint=c.handbook.destination()
-		return check(Flow.zone("D4-02",next.id)=="一楼" and c.goal_text()==next.title and waypoint==c.five_day.physical_key(next.station) and waypoint!=c.five_day.physical_key("five_"+task_id) and before==phone_open_count,"without reopening phone the real HUD and map pick another unfinished place on the selected floor")
+		print("WORK_LINK next=",next.id," goal=",c.goal_text()," station=",next.station," waypoint=",waypoint," requested=",c.handbook.tracked_place)
+		return check(Flow.zone("D4-02",next.id)=="二楼" and c.goal_text()==next.title and waypoint==c.five_day.physical_key(next.station) and waypoint!=c.five_day.physical_key("five_"+task_id) and before==phone_open_count,"without reopening phone the real HUD and map pick another unfinished place on the selected floor")
 	return ok

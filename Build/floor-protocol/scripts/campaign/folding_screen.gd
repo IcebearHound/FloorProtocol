@@ -181,16 +181,16 @@ func draw_to(fraction: float,done: bool):
 	handle.position.z=step*.65*sin(PI*fmod(down/step,1.))
 	secured=done
 
-func present(c,fraction: float,done: bool,closed: int):
+func present(c,fraction: float,done: bool,echo: bool):
 	var now=float(c.public.total_time)
 	var active=c.public.five_day.event=="D4-02" and not c.failure
 	if active and last>=0. and not secured:
 		if last<.14 and fraction>=.14 and not done: Sound.play(c,self,"slat_unroll")
 		if done and last>0.:
 			Sound.play(c,self,"slat_catch")
-			# The porch window uses the same taps as the first and last
-			# pane, never a second set if the two coincide.
-			if witness or closed in [1,8]:
+			# Only one pane in a bank answers. The handprint has
+			# its own knocks, never a second set on that same pane.
+			if witness or echo:
 				seated_at=now
 				replies=0
 	draw_to(fraction,done)

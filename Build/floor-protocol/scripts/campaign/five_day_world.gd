@@ -547,7 +547,8 @@ func _interaction_hint(key: String) -> String:
 		if path.begins_with("D4-02/board_"):
 			if path.ends_with("_latch"): return "[ 按住 E ] 扣紧锁片"
 			if path.ends_with("_release"): return "[ 按住 E ] 换锁罩"
-			return "[ 按住 E ] 拉下木帘"
+			var count=Rules.Work.count_left(c.public.five_day,path.get_slice("/",1))
+			return "[ 按住 E ] 联动落帘 × %d"%count if count>1 else "[ 按住 E ] 拉下木帘"
 		if path=="D4-02/pickup":
 			var supplement=int(c.public.five_day.world.preparation.get("supplement",0))
 			return "[ E ] 补领摄像头 ×%d"%supplement if supplement>0 else "[ E ] 领设备包　"+str(c.public.five_day.local_order.number).trim_prefix("LOCAL-")

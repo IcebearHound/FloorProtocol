@@ -975,6 +975,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(c.five_day.hint(aimed).begins_with("[ E ] 拿出"),"mount offers the owned part without reopening inventory: "+part): return false
 			key(KEY_E); key(KEY_E,false); await step(38)
 			if not check(p.inventory.equipped==part and p.inventory.amount(part,p)==stock and not game.ui_block and not c.public.five_day.done.has(task_id),"first E readies but never installs or spends "+part): return false
+	if event=="D4-02" and task_id in ["board_east","board_south","board_west_front"]:
+		await capture_endpoint("release-"+task_id)
 	if insert:
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
@@ -1137,6 +1139,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 							await step(19)
 							print("SLAT_PAUSE f=",stopped," end=",fitting_view.boards.east.last," held=",p.held_item.current)
 							if not check(stopped>0 and stopped<1 and stopped==fitting_view.boards.east.last and stock==c.public.five_day.world.preparation.board_kits,"releasing a half-drawn screen holds the fold without spending material"): return false
+							for peer in ["north","entry_side"]:
+								var shade=fitting_view.boards[peer]
+								if not check(shade.last>0 and shade.last<stopped and shade.rows.all(func(row):return row.get_child(1).collision_layer==0),"the paired spring takes up slack without arming a partial screen: "+peer): return false
 							if not check(p.held_item.current==p.held_item.desired(p) and fitting_view.boards.east.rows.all(func(row): return row.get_child(1).collision_layer==0),"release restores equipment; partial wood cannot block the player"): return false
 							await capture_endpoint("paused-east")
 							key(KEY_E,true,true); await step(3)
@@ -1241,6 +1246,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await process_frame
 		var screens=c.five_day.preparation.boarding.boards
 		if screens.has(site) and not check(screens[site].secured and screens[site].rows.all(func(row): return row.visible and row.get_child(1).collision_layer==1),"only the secured screen blocks passage: "+site): return false
+		for peer in c.State.FiveDay.Work.circuit(task_id):
+			var pane=screens[peer.trim_prefix("board_")]
+			if not check(c.public.five_day.done.has(peer) and not c.public.five_day.holds.has(peer) and c.targets["five_"+peer].collision_layer==0 and pane.secured and pane.rows.all(func(row):return row.visible and row.get_child(1).collision_layer==1),"the same pull secures the entire circuit and retires its work points: "+peer): return false
 		if site in ["bath","release","latch"]:
 			await step(12)
 			if not check(c.aim()=="" and c.prompt.text=="","no through-wall door or switch action on finished "+site+": "+c.aim()): return false

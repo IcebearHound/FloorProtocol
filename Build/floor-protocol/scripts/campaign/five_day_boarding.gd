@@ -1,4 +1,6 @@
 extends RefCounted
+const Flow=preload("res://scripts/campaign/five_day_workflow.gd")
+const Release=preload("res://scripts/campaign/blind_release.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const HOUSE_ROUTE_EVENTS=["D4-02","D4-04","D5-01","D5-02","D5-03","D5-04"]
 ## Each exterior pane is boarded at its own physical work point. Shower glass
@@ -63,25 +65,11 @@ func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: Str
 	at.y=approach.y+1.25
 	w.anchor("five_board_"+key,title+" · 封板",at,approach)
 	if key=="bath": c.targets["five_board_"+key].set_meta("door_proxy","bath_window")
-	# Two strips of inspection tape adhere to the inside of the glass.
-	# The actual work prompt belongs to the reticle, not every window.
-	var tag=Node3D.new()
-	tag.rotation.y=atan2(inward.x,inward.z)
-	props.add_child(tag); labels[key]=tag
-	tag.position=bounds.get_center()+inward*(.104 if key=="east" else .014)
+	var tag=Release.new()
+	props.add_child(tag)
+	labels[key]=tag
+	tag.fit(group,key,c.home_lighting.LAYER)
 	tag.hide()
-	for side in [-1,1]:
-		var tape=MeshInstance3D.new()
-		var patch=BoxMesh.new()
-		patch.size=Vector3(.31,.049,.003)
-		var paper=StandardMaterial3D.new()
-		paper.albedo_color=Color("e3a451") if side<0 else Color("ffcd77")
-		paper.roughness=.92
-		paper.emission_enabled=true; paper.emission=Color("ffb043"); paper.emission_energy_multiplier=.21
-		patch.material=paper; tape.mesh=patch
-		tag.add_child(tape)
-		tape.position=Vector3(.008*side,.01*side,.003*side)
-		tape.rotation.z=side*.79+.048
 
 func restore(): props=null; boards={}; labels={}
 
@@ -89,24 +77,53 @@ func grant():
 	var s=c.model.data.five_day.world.preparation
 	if not s.has("boarding"):
 		s["boarding"]={}; s["board_kits"]=TASKS.size()
-		c.model.record_activity("社区防护材料","驿站配了八套折叠木帘和两组锁件。",0)
+		c.model.record_activity("社区防护材料","客厅和卧室各有三扇联动帘。西卧北窗、浴室窗要手拉，另有两组门锁件。",0)
 
 func guard(task: String) -> String:
 	var s=c.model.data.five_day.world.preparation
 	if task.begins_with("board_"):
-		if int(s.get("board_kits",0))<=0: return "请先到驿站领取本次封窗与锁扣材料。"
+		var left=int(s.get("board_kits",0))
+		if left<=0: return "先到驿站领折帘和锁件。"
+		if left<remaining(s,task).size(): return "这组折帘还缺材料。"
 		if task=="board_bath" and (c.model.flag("bath_window_open") or absf(c.door_pivot("bath_window").rotation.y)>.03): return "先按 E 合上卫生间外窗，再固定封板。"
 		if task=="board_latch" and w.reinforcement.opening("back")>.025: return "先关闭后门，让玻璃旁锁扣与门框对齐。"
 	if task in ["windows","cache","rest"]:
 		for key in TASKS:
-			if not s.get("boarding",{}).get(key,false): return "还有外窗或锁扣未加固，请按清单逐处施工。"
+			if not s.get("boarding",{}).get(key,false): return "还有没落锁的窗帘或门扣。"
 	return ""
+
+# Older saves can already have one or two independent panes secured.
+# Only the remaining catches participate. Neither the count nor a list
+# of peers comes from the player who starts the stroke.
+static func remaining(s: Dictionary,task: String) -> Array:
+	var bank=Flow.circuit(task)
+	var panes=s.get("boarding",{})
+	var result=[]
+	for id in ([task] if bank.is_empty() else bank):
+		var key=id.trim_prefix("board_")
+		if key in TASKS and not panes.get(key,false): result.append(key)
+	return result
 
 func effect(task: String):
 	if not task.begins_with("board_"): return
-	var key=task.trim_prefix("board_"); var s=c.model.data.five_day.world.preparation
+	var key=task.trim_prefix("board_")
+	var f=c.model.data.five_day
+	var s=f.world.preparation
 	if key not in TASKS or s.get("boarding",{}).get(key,false): return
-	s.boarding[key]=true; s.board_kits-=1
+	var peers=remaining(s,task)
+	if int(s.get("board_kits",0))<peers.size(): return
+	# One validated stroke trips a bank of spring catches. Commit all
+	# the colliders, resources and mission flags in the same host tick.
+	if key not in ["release","latch"]:
+		if not s.has("first_screen"):
+			s["first_screen"]=key if not s.boarding.keys().any(func(k): return k not in ["latch","release"]) else ""
+		s["last_screen"]=key
+	for peer in peers:
+		var id="board_"+peer
+		s.boarding[peer]=true
+		f.done[id]=true
+		f.holds.erase(id)
+	s.board_kits-=peers.size()
 
 func door_intercept(id: int,key: String) -> bool:
 	if sealed_window(c.model.data,key): c.send_message(id,"外窗已封板固定；机器狗从已演练的车库通道出入。"); return true
@@ -195,11 +212,25 @@ func visuals():
 	var closed=0
 	for key in boards:
 		if progress.get(key,false): closed+=1
+	var seconds=w.Rules.boarding_seconds(f)
 	for key in boards:
 		var complete=progress.get(key,false)
-		var hold=float(f.holds.get("board_"+key,{}).get("progress",0))/w.Rules.boarding_seconds(f)
-		boards[key].present(c,hold,complete,closed)
-		labels[key].visible=target_layer!=0 and not complete and hold<=0.
+		var task="board_"+key
+		var hold=float(f.holds.get(task,{}).get("progress",0))/seconds
+		var bank=Flow.circuit(task)
+		if not bank.is_empty() and not complete and not f.holds.is_empty():
+			for peer in bank:
+				if peer==task or not f.holds.has(peer): continue
+				var pull=float(f.holds[peer].progress)/seconds
+				# Slack takes up along the bank. Let go and every fold
+				# stays where it is. Never spend kits or block a ray early.
+				var slack=.074*absi(bank.find(peer)-bank.find(task))
+				hold=maxf(hold,(pull-slack)/(1.-slack))
+		var echo=key==s.get("first_screen","") or (closed==boards.size() and key==s.get("last_screen",""))
+		boards[key].present(c,hold,complete,echo)
+		var tag=labels[key]
+		tag.visible=target_layer!=0 and not complete and hold<.21
+		if tag.visible: tag.follow(hold)
 
 static func sealed_window(data: Dictionary,key: String) -> bool:
 	return key=="bath_window" and data.get("five_day",{}).get("world",{}).get("preparation",{}).get("boarding",{}).get("bath",false)

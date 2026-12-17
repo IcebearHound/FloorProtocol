@@ -9,6 +9,20 @@ const BOARD_ZONES={
 	"锁件":["board_latch","board_release"]
 }
 
+# Three spring catches per release circuit. The western witness
+# pane and the bathroom are independent, as are both lock fittings.
+const FRONT=["board_entry_side","board_north","board_east"]
+const ROOMS=["board_west","board_south","board_north_room"]
+static func circuit(task: String) -> Array:
+	if task in FRONT: return FRONT
+	if task in ROOMS: return ROOMS
+	return []
+
+static func count_left(f: Dictionary,task: String) -> int:
+	var group=circuit(task)
+	if group.is_empty(): return 1
+	return group.size()-done_in(f.done,group)
+
 static func zone(event: String,id: String) -> String:
 	if event=="D3-05" and id.get_slice("_",0) in DOOR_KEYS: return "门框"
 	if event=="D4-02" and id.begins_with("board_"):
