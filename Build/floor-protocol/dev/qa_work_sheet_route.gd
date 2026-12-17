@@ -54,6 +54,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		checked_doors=true
 		if not await worksheet(task_id): return false
 	var ok=await super.physical(task_id,move_to_station)
+	if ok and task_id in ["board_latch","board_release"]:
+		var locks=c.five_day.preparation.boarding.locks
+		var latch=task_id=="board_latch"
+		var seated=(locks.rear==1. and locks.barrel.position.x<-.02 and locks.barrel.basis.is_equal_approx(Basis(Vector3.RIGHT,2.72))) if latch else (locks.front==1. and locks.cap.visible and not locks.hood.visible and absf(locks.cap.rotation.x)<.01 and locks.pawl.rotation.z< -1.5)
+		if not check(seated,"last millimetres physically seated: "+task_id): return false
+		await capture_endpoint("seated-"+task_id)
 	if ok and task_id=="board_east":
 		var next=c.task_focus.current(c)
 		if not check(Flow.FRONT.all(func(id):return c.public.five_day.done.has(id)) and not next.is_empty() and not next.id in Flow.FRONT and c.handbook.destination() not in ["five_board_east","five_board_entry_side","five_board_north"],"the HUD and map retire the full ground-floor circuit without a second trip to the phone"): return false
@@ -63,3 +69,22 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		print("WORK_LINK next=",next.id," goal=",c.goal_text()," station=",next.station," waypoint=",waypoint," requested=",c.handbook.tracked_place)
 		return check(Flow.zone("D4-02",next.id)=="二楼" and c.goal_text()==next.title and waypoint==c.five_day.physical_key(next.station) and waypoint!=c.five_day.physical_key("five_"+task_id) and before==phone_open_count,"without reopening phone the real HUD and map pick another unfinished place on the selected floor")
 	return ok
+
+func capture_endpoint(tag: String="endpoint"):
+	if tag not in ["grip-latch","grip-release"]:
+		await super.capture_endpoint(tag)
+		return
+	var locks=c.five_day.preparation.boarding.locks
+	var site=tag.trim_prefix("grip-")
+	var part=locks.barrel if site=="latch" else locks.cap
+	var stock=c.public.five_day.world.preparation.board_kits
+	await super.capture_endpoint(tag)
+	key(KEY_E,false,true)
+	await step(7)
+	var pose=part.global_transform
+	var fraction=locks.rear if site=="latch" else locks.front
+	await step(11)
+	print("LOCK_HOLD ",site," f=",fraction," apparent_tip=",p.camera.unproject_position(locks.contact(site)))
+	check(part.is_visible_in_tree() and pose==part.global_transform and fraction>.35 and fraction<1. and stock==c.public.five_day.world.preparation.board_kits,"released hardware stays in its seat without spending a kit: "+site)
+	await super.capture_endpoint("released-"+site)
+	key(KEY_E,true,true); await step(3)

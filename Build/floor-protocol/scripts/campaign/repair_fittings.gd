@@ -4,8 +4,7 @@ extends RefCounted
 const Trim=preload("res://scripts/campaign/route_objects.gd")
 var mark: MeshInstance3D
 var cover: MeshInstance3D
-var original: Material
-var worn: ShaderMaterial
+var locks=preload("res://scripts/campaign/replacement_locks.gd").new()
 
 static func fastener(m,at: Vector3,angle: float):
 	m.turn(at,[Vector2(.007,0),Vector2(.007,.003),Vector2(.005,.004),Vector2(0,.004)],m.STEEL,m.METAL,12,m.FACE)
@@ -20,25 +19,29 @@ func install(w):
 	legend.outline_size=3; legend.modulate=Color("efe7d0")
 	legend.font_size=34; legend.pixel_size=.00038
 	cover=assembly.get_node("LockShroud")
-	original=cover.material_override
-	worn=ShaderMaterial.new(); worn.shader=preload("res://shaders/shroud_enamel.gdshader")
+	var worn=ShaderMaterial.new(); worn.shader=preload("res://shaders/shroud_enamel.gdshader")
 	cover.material_override=worn
 	var m=Trim.new()
 	m.soft(Vector3(0,.05,-.032),Vector3(.203,.024,.151),.014,m.RUBBER,m.PAINT,m.FACE)
 	m.soft(Vector3(0,.05,-.019),Vector3(.191,.013,.144),.011,Color("536068"),m.METAL,m.FACE)
-	for x in [-1.,1.]:
-		for y in [-1.,1.]: fastener(m,Vector3(x*.067,.05+y*.034,.038),.43+x*.4+y*.72)
-	m.soft(Vector3(0,.088,.038),Vector3(.071,.003,.019),.003,m.INK,m.PAINT,m.FACE)
 	m.rod(Vector3(-.071,.105,.018),Vector3(.071,.105,.018),.008,m.INK)
 	for x in [-.06,-.023,.014,.051]:
 		m.rod(Vector3(x-.011,.105,.018),Vector3(x+.011,.105,.018),.01,m.STEEL)
 	m.turn(Vector3(0,.05,.038),[Vector2(.014,0),Vector2(.023,.002),Vector2(.022,.008),Vector2(.019,.01),Vector2(.012,.009),Vector2(.012,0)],m.BRASS,m.METAL,28,m.FACE)
 	m.turn(Vector3(0,.05,.044),[Vector2(.011,0),Vector2(.010,.004),Vector2(0,.004)],m.STEEL,m.METAL,28,m.FACE)
 	m.box(Vector3(0,.05,.0481),Vector3(.0035,.013,.001),m.INK)
+	m.mount(assembly,"WeatherSeal")
+	locks.weather_hood(assembly,cover)
+	legend.reparent(cover,false)
+	legend.position.y-=.05
+	m=Trim.new()
+	for x in [-1.,1.]:
+		for y in [-1.,1.]: fastener(m,Vector3(x*.067,.05+y*.034,.038),.43+x*.4+y*.72)
+	m.soft(Vector3(0,.088,.038),Vector3(.071,.003,.019),.003,m.INK,m.PAINT,m.FACE)
 	for side in [-1.,1.]:
 		for n in 4:
 			m.box(Vector3(side*(.031+.008*n),.05,.038),Vector3(.004,.016,.002),m.SAFFRON,m.PAINT,Basis(Vector3.BACK,-side*.39))
-	m.mount(assembly,"WeatherSeal")
+	m.mount(cover,"OldEnamel").position.y=-.05
 	var frame=c.targets.five_frame_back
 	var back=Trim.new()
 	back.soft(Vector3(0,.024,-.048),Vector3(.21,.085,.118),.009,Color("293234"),back.METAL,back.FACE)
@@ -46,8 +49,9 @@ func install(w):
 	back.soft(Vector3(-.113,.025,.035),Vector3(.034,.079,.064),.004,back.STEEL,back.METAL,back.FACE)
 	for x in [-.082,.082]:
 		for y in [-.007,.057]: fastener(back,Vector3(x,y,.012),.86+x*10-y*7)
-	back.turn(Vector3(.028,.07,.075),[Vector2(.009,-.012),Vector2(.014,-.011),Vector2(.014,.002),Vector2(.011,.005),Vector2(0,.005)],back.SAFFRON,back.PAINT,16,Basis(Vector3.RIGHT,.23))
-	back.mount(w.root,"InsideLatchKeeper").position=frame.position+Vector3(0,-.1,-.05)
+	var keeper=back.mount(w.root,"InsideLatchKeeper")
+	keeper.position=frame.position+Vector3(0,-.1,-.05)
+	locks.rear_bolt(keeper,c.home_lighting.LAYER)
 	mark=MeshInstance3D.new()
 	mark.name="OutsidePalm"; mark.mesh=QuadMesh.new()
 	mark.mesh.size=Vector2(.224,.263)
@@ -81,8 +85,6 @@ func clear():
 func sync(c,f: Dictionary,closed: bool,light: SpotLight3D):
 	if is_instance_valid(focus): focus.hide()
 	mark.visible=f.event=="D3-05" and closed
-	var finish=original if f.world.get("preparation",{}).get("boarding",{}).get("release",false) else worn
-	if cover.material_override!=finish: cover.material_override=finish
 	if f.event!="D3-05" or not f.done.has("back") or f.done.has("release"): return
 	var back=not f.done.has("weakness")
 	if back and (not closed or f.world.reinforcement.get("rear_photo_pending",false) or not f.world.reinforcement.doors.back.locked): return

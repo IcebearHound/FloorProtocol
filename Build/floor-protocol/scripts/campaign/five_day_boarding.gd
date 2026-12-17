@@ -23,10 +23,12 @@ var c
 var props: Node3D
 var boards={}
 var labels={}
+var locks
 var garage_bounds=AABB()
 
 func setup(world):
-	w=world; c=w.c; props=Node3D.new(); props.name="FourthDayBoarding"; w.root.add_child(props)
+	w=world; c=w.c; locks=w.reinforcement.inserts.locks
+	props=Node3D.new(); props.name="FourthDayBoarding"; w.root.add_child(props)
 	var garage_floor=c.map.get_node("Buildings/A02/ConcreteBare") as MeshInstance3D
 	garage_bounds=garage_floor.global_transform*garage_floor.mesh.get_aabb()
 	garage_bounds.position.y-=.2; garage_bounds.size.y+=2.7
@@ -45,8 +47,8 @@ func setup(world):
 		if not mesh.mesh: continue
 		var box=c.map.global_transform.affine_inverse()*mesh.global_transform*mesh.mesh.get_aabb(); bounds=box if bounds.size==Vector3.ZERO else bounds.merge(box)
 	build("bath",bounds,Vector3.LEFT,Space.point(c,"A02",Vector3(-6.3,3.85,-23.35)),"二楼卫生间外窗")
-	# Original metre-scale lock hardware models are indexed in FiveDayAssets.
-	w.anchor("five_board_latch","后门锁片",Space.point(c,"A02",Vector3(-9.25,1.4,-30.95)),Space.point(c,"A02",Vector3(-9.2,.57,-29.9)),"inner_door_latch")
+	# The inspection fittings carry the moving bolt and hood. No static duplicate.
+	w.anchor("five_board_latch","后门锁片",Space.point(c,"A02",Vector3(-9.25,1.4,-30.95)),Space.point(c,"A02",Vector3(-9.2,.57,-29.9)))
 	c.targets.five_board_latch.set_meta("door_proxy","garden_door_left")
 	w.anchor("five_board_release","车库外 · 紧急释放锁罩",Space.point(c,"A02",Vector3(-18.43,1.15,-18.87)),Space.point(c,"A02",Vector3(-18.2,.15,-17.9)))
 
@@ -213,6 +215,10 @@ func visuals():
 	for key in boards:
 		if progress.get(key,false): closed+=1
 	var seconds=w.Rules.boarding_seconds(f)
+	if locks:
+		for key in ["latch","release"]:
+			var stroke=1. if progress.get(key,false) else float(f.holds.get("board_"+key,{}).get("progress",0))/seconds
+			locks.follow(c,key,stroke)
 	for key in boards:
 		var complete=progress.get(key,false)
 		var task="board_"+key
@@ -269,14 +275,14 @@ func draw_hand(p,arms):
 	var t=float(c.public.five_day.holds[task].progress)/w.Rules.boarding_seconds(c.public.five_day)
 	if t<.08: return
 	var key=task.trim_prefix("board_")
-	var grip=c.targets["five_board_"+key].global_position+Vector3(0,.025,.056)
-	if boards.has(key):
-		var shade=boards[key]
-		grip=shade.handle.to_global(Vector3(0,0,.1))
+	var grip: Vector3
+	var blind=boards.has(key)
+	if blind: grip=boards[key].handle.to_global(Vector3(0,0,.1))
+	else: grip=locks.contact(key)
 	if p.camera.is_position_behind(grip): return
 	var uv=p.camera.unproject_position(grip)/p.camera.get_viewport().get_visible_rect().size
 	uv.y=clampf(uv.y,.09,.91)
-	var handle=arms.view_camera.project_position(uv*Vector2(arms.viewport.size),.55)
+	var handle=arms.view_camera.project_position(uv*Vector2(arms.viewport.size),.55 if blind else .79)
 	# Keep a closed grip until the bottom edge seats, then let go.
 	var reach=.08*clampf((t-.08)/.17,0.,1.)+.12*clampf((t-.25)/.57,0.,1.)+.17*clampf((t-.82)/.18,0.,1.)
 	arms.reach_hand(p.equipment,reach,handle,true)
