@@ -2094,7 +2094,7 @@ Objects:  {
 			Property: "LastFrame", "int", "",0
 			Property: "Width", "int", "",0
 			Property: "Height", "int", "",0
-			Property: "Path", "charptr", "", "ground-planters.psd"
+			Property: "Path", "charptr", "", "Textures/ground-planters.png"
 			Property: "StartFrame", "int", "",0
 			Property: "StopFrame", "int", "",0
 			Property: "PlaySpeed", "double", "",1
@@ -2105,8 +2105,8 @@ Objects:  {
 			Property: "AccessMode", "enum", "",0
 		}
 		UseMipMap: 0
-		Filename: "ground-planters.psd"
-		RelativeFilename: ".\Ground-Planters\Textures\ground-planters.psd"
+		Filename: "Textures/ground-planters.png"
+		RelativeFilename: "Textures/ground-planters.png"
 	}
 	Texture: "Texture::ground-planters.psd", "TextureVideoClip" {
 		Type: "TextureVideoClip"
@@ -2130,8 +2130,8 @@ Objects:  {
 			Property: "VideoProperty", "object", ""
 		}
 		Media: "Video::ground-planters.psd"
-		FileName: "ground-planters.psd"
-		RelativeFilename: ".\Ground-Planters\Textures\ground-planters.psd"
+		FileName: "Textures/ground-planters.png"
+		RelativeFilename: "Textures/ground-planters.png"
 		ModelUVTranslation: 0,0
 		ModelUVScaling: 1,1
 		Texture_Alpha_Source: "None"

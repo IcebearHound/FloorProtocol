@@ -9,7 +9,7 @@
 从 `Build/floor-protocol` 在 PowerShell 执行：
 
 ```powershell
-$godot = "../tools/godot-4.9-dev-d7d1032fc-source/windows-editor/godot.windows.editor.x86_64.exe"
+$godot = "../tools/godot-4.9-dev-d7d1032fc-fp1/windows-editor/godot.windows.editor.x86_64.exe"
 # 例：只重建张阿姨、林护士、周师傅。省略 -- 及其后的编号即重建全部。
 & $godot --headless --path . --script res://dev/bake_cast_detail.gd -- 29_Female 23_Female_Doctor 07
 

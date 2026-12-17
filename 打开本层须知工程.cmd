@@ -1,4 +1,4 @@
 @echo off
 pushd "%~dp0Build\floor-protocol"
-start "" "..\tools\godot-4.9-dev-d7d1032fc-source\windows-editor\godot.windows.editor.x86_64.exe" --editor --path .
+start "" "..\tools\godot-4.9-dev-d7d1032fc-fp1\windows-editor\godot.windows.editor.x86_64.exe" --editor --path .
 popd

@@ -2496,7 +2496,7 @@
       <init_from>Metal_07.jpg</init_from>
     </image>
     <image id="Metal_08_jpg_001" name="Metal_08_jpg_001">
-      <init_from>Metal_08.jpg.001.jpg</init_from>
+      <init_from>Metal_08.jpg</init_from>
     </image>
     <image id="Metal_09_jpg" name="Metal_09_jpg">
       <init_from>Metal_09.jpg</init_from>
@@ -2505,7 +2505,7 @@
       <init_from>Metal_10.jpg</init_from>
     </image>
     <image id="Metal_jpg_001" name="Metal_jpg_001">
-      <init_from>Metal.jpg.001.jpg</init_from>
+      <init_from>Metal.jpg</init_from>
     </image>
     <image id="Mop" name="Mop">
       <init_from>Mop.png</init_from>
@@ -2538,13 +2538,13 @@
       <init_from>Plastic_03.jpg</init_from>
     </image>
     <image id="Plastic_04_jpg_001" name="Plastic_04_jpg_001">
-      <init_from>Plastic_04.jpg.001.jpg</init_from>
+      <init_from>Plastic_04.jpg</init_from>
     </image>
     <image id="Plastic_05_png_001" name="Plastic_05_png_001">
-      <init_from>Plastic_05.png.001.png</init_from>
+      <init_from>Plastic_05.png</init_from>
     </image>
     <image id="Plastic_06_jpg_001" name="Plastic_06_jpg_001">
-      <init_from>Plastic_06.jpg.001.jpg</init_from>
+      <init_from>Plastic_06.jpg</init_from>
     </image>
     <image id="Plastic_07_png" name="Plastic_07_png">
       <init_from>Plastic_07.png</init_from>

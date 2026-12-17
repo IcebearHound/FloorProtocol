@@ -1,0 +1,24 @@
+diff --git a/core/io/resource.h b/core/io/resource.h
+index dd432b9..29fd2f7 100644
+--- a/core/io/resource.h
++++ b/core/io/resource.h
+@@ -70,0 +71 @@ private:
++	friend class ResourceLoader;
+diff --git a/core/io/resource_loader.cpp b/core/io/resource_loader.cpp
+index be050c9..3d4399b 100644
+--- a/core/io/resource_loader.cpp
++++ b/core/io/resource_loader.cpp
+@@ -595,0 +596,7 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
++				// Register atomically, but do not send changed under ResourceCache::lock.
++				// On a worker this takes thread_load_mutex; _load_start takes the
++				// same locks in reverse order. Respect a block owned by the resource.
++				const bool defer_changed = !Thread::is_main_thread() && load_task.resource->emit_changed_state == Resource::EMIT_CHANGED_UNBLOCKED;
++				if (defer_changed) {
++					load_task.resource->_block_emit_changed();
++				}
+@@ -596,0 +604,5 @@ void ResourceLoader::_run_load_task(void *p_userdata) {
++				if (defer_changed) {
++					ResourceCache::lock.unlock();
++					pending_unlock = false;
++					load_task.resource->_unblock_emit_changed();
++				}

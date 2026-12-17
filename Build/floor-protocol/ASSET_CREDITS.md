@@ -49,7 +49,7 @@
 | 家具、管道、医疗物品、工具与员工模型 | 用户提供的 `E:/GameDevelop/Library/AssetPack` | 逐包路径、采用数量和许可情况见 `LIBRARY_CATALOG.md`；原始档案未修改 |
 | Sci-Fi Essentials、Modular SciFi MegaKit 的设备道具 | Quaternius，用户 Library 中 Standard 包 | 包内 `License_Standard.txt` 明确 CC0；保存在 `assets/licenses/library` |
 | 7 首情境音乐 | Clément Panchout，用户 Library/Music | 用户已确认可商用；按原文件名保留作者署名 |
-| 33 个异响音效 | ROHHSA，VOL4PT2-FREE | 用户已确认可商用；按包内 README 署名，原 README 随包保留 |
+| 33 个异响音效 | ROHHSA，VOL4PT2-FREE | 用户已确认可商用；按包内 README 署名，原 README 随包保留。工程中的 006、008、040、055、071、095 仅去除 RIFF 声明结束位置之后的文件尾，所有 PCM 采样和格式信息原样保留 |
 | 基础环境低音、规则铃、脚步、设备声、心跳 | `generate_assets.py` 原创程序化合成 | 与新增第三方音乐、异响共同构成运行时声音 |
 | 地砖材质 | `generate_assets.py` 原创生成 | 无第三方素材依赖 |
 
@@ -348,3 +348,5 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 101 走廊留存录像：室内的喝止声用虚构音色描述和原创短句经上述 Qwen3-TTS VoiceDesign 离线合成，门外三种声音由工程已有的角色台词片段剪辑。双声道门闩、脚步与撞击声由 dev/make_corridor_tape.py 合成。画面为实时布景，通讯录沿用 waybill、hammertone、everyday、provisions 等 ImageGen 底图。
 
 六种路面各四个落脚声（assets/treads），由 dev/make_footfalls.py 使用 NumPy 2.3.5 合成。木板、瓷砖、干路、积水、泥地、隧道的跟趾碰撞、回声和飞溅均为原创，无外部采样。
+
+4.9 版修复了住宅、便利店、餐馆、拖车区、野营道具、花池和登记室门的原模型贴图路径。抽屉柜与床铺等旧版分离遮罩改用同一材质的原图透明通道；住宅源包缺失的 Fabric_15、Wood_15、Plastic_03、Plaster_02 保留原材质参数，不用其他来源的贴图替换。

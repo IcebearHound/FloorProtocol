@@ -73,7 +73,10 @@ function New-PreparedAssetStage([string]$SourceRoot) {
         }
     }
     foreach ($name in '.gdignore','uid_cache.bin','global_script_class_cache.cfg','extension_list.cfg','scene_groups_cache.cfg') {
-        Copy-Item -LiteralPath (Join-Path $SourceRoot ".godot/$name") -Destination (Join-Path $view '.godot')
+        $cache=Join-Path $SourceRoot ".godot/$name"
+        # Godot 4.9 omits this index for a fresh project with no scene groups.
+        if ($name -eq 'scene_groups_cache.cfg' -and !(Test-Path -LiteralPath $cache)) { continue }
+        Copy-Item -LiteralPath $cache -Destination (Join-Path $view '.godot')
     }
     foreach ($name in 'handset.scn','interactions.res','portraits.res') {
         Copy-Item -LiteralPath (Join-Path $SourceRoot "assets/prepared/$name") -Destination $prepared
