@@ -39,6 +39,8 @@ static func steps(map: Node3D,layer: int) -> Array:
 				if Layout.occupied(level,i) and not unit.has_node("Living"):
 					jobs.append(Flats.furnish.bind(unit,level,i))
 	jobs.append_array(preload("res://scripts/campaign/street_fittings.gd").steps(map))
+	if map.has_node("Decoration/FEATURE-1/NormalCar1") and not map.has_node("Decoration/FEATURE-1/Saloon"):
+		jobs.append(preload("res://scripts/campaign/parked_saloons.gd").install.bind(map))
 	return jobs
 
 static func network_shelf(map: Node3D,layer: int):
