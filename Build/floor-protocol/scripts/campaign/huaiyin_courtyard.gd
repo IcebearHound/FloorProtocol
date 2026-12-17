@@ -108,6 +108,7 @@ static func apply(map: Node3D):
 			for at in load(NAVIGATION).get_meta("resident_routes")[key]:
 				var marker=Marker3D.new(); marker.position=at; route.add_child(marker)
 	var garden=map.get_node("Ground/GardenLandscape")
+	preload("res://scripts/campaign/courtyard_sedge.gd").apply(garden)
 	map.set_meta("courtyard_refinement",{"bounds":BOUNDS,"retired_plants":retired,"green_area":garden.get_meta("planted_area_m2"),"plants":garden.get_meta("plant_counts"),"assets":["PSX_Forest_Asset_Pack","ground-planters","lantern_pack"]})
 static func prepare_navigation(map: Node3D):
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and ResourceLoader.exists(NAVIGATION): map.get_node("Navigation").navigation_mesh=load(NAVIGATION)
