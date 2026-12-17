@@ -344,3 +344,5 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 手掌、五指和腕部取自 Dan Ulrich 的 **Hand - Realistic**（[Blender Studio Human Base Meshes v1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip)，模型元数据与包内 README 均标记为 CC0）。工程重做了关节蒙皮、指节与甲床细节、顶点着色、袖管、针织袖口及压扣。34 根骨骼和 16 段握姿动画保存在同一份 GLB 内；游戏只加载这份文件，不依赖外部素材包。
 
 [近景手臂](scripts/field_hand.gd) 按道具和动作采样姿态，分别从手和前臂的原服装贴图取色。动画的 `Socket` 在道具坐标系中定位腕部，`Forearm` 与 `Wrist` 的旋转相抵；调整动作时保留这三个骨骼名及起止帧。`Torch` 前 200 ms 完成包握，200–300 ms 只移动食指，对应手电滑钮从 −14 mm 到 −20 mm 的行程。`UV` 与 `UV2.x` 保存静止网格坐标，`UV2.y` 区分甲面、衣料、皮革、铜扣和针织物，供 [材质](shaders/field_hand.gdshader) 使用。第三人称及场景中的角色继续使用角色自身骨架。
+
+101 走廊留存录像：室内的喝止声用虚构音色描述和原创短句经上述 Qwen3-TTS VoiceDesign 离线合成，门外三种声音由工程已有的角色台词片段剪辑。双声道门闩、脚步与撞击声由 dev/make_corridor_tape.py 合成。画面为实时布景，通讯录沿用 waybill、hammertone、everyday、provisions 等 ImageGen 底图。

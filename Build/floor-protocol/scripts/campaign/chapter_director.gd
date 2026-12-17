@@ -917,7 +917,7 @@ func close_panel(teardown: bool=false):
 		# End voluntary time lapse on input, not on the next rendered frame.
 		five_day.refuge_radio.pulse=0.
 		request("five_refuge_radio","stop","")
-	if modal_key==Till.KEY:clear_panel()
+	if modal_key==Till.KEY or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
 	if modal_key=="five_broadcast_record":
 		# Hiding the panel alone leaves a playing decoder and a muted room.
 		clear_panel()
@@ -1601,6 +1601,9 @@ func dispatch_input(event: InputEvent) -> bool:
 		if modal_key=="handbook" and handbook.page=="inventory" and event.is_action_pressed("pause") and handbook.phone.exit_inspection(): return true
 		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true
 		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
+		if modal_key=="item_intro":
+			var register=panel_body.get_node_or_null("ResidentRegister")
+			if register and register.key_input(event): return true
 		if modal_key=="lift_control" and elevator.key_input(event): return true
 		if modal_key==Till.KEY and is_instance_valid(counter) and counter.key_input(event):return true
 		if field_panel.input(self,event): return true
@@ -1777,6 +1780,16 @@ func query_aim() -> String:
 			var inner_q=PhysicsRayQueryParameters3D.create(q.from,q.to,13); inner_q.collide_with_areas=true; inner_q.exclude=[p.get_rid(),hit.collider.get_rid()]
 			var inner_hit=p.get_world_3d().direct_space_state.intersect_ray(inner_q)
 			if not inner_hit.is_empty() and inner_hit.collider is Area3D and inner_hit.collider.get_meta("campaign_target","") in [five_day.repair_tool.TOOL,"five_router","five_window_boards"]: hit=inner_hit
+	# Chair groups can include the whole seating corner (even the ottoman).
+	# Only ignore that interaction volume, never solid scenery or another seat.
+	if not hit.is_empty() and hit.collider is Area3D and furniture.furniture.has(hit.collider.get_meta("campaign_target","")):
+		var detail_q=PhysicsRayQueryParameters3D.create(q.from,q.to,13)
+		detail_q.collide_with_areas=true; detail_q.exclude=[p.get_rid(),hit.collider.get_rid()]
+		var detail=p.get_world_3d().direct_space_state.intersect_ray(detail_q)
+		if not detail.is_empty() and detail.collider is Area3D:
+			var prop=str(detail.collider.get_meta("campaign_target",""))
+			if targets.get(prop)==detail.collider and not furniture.furniture.has(prop) and Layout.base_key(prop)!="visitor" and Reach.accessible(p,detail.collider):
+				hit=detail
 	# The open 101 frame has a fixed door interaction volume across its opening.
 	# A directly aimed dropped parcel takes priority, with the original solid LOS.
 	if five_day.enabled() and not hit.is_empty() and hit.collider is Area3D:

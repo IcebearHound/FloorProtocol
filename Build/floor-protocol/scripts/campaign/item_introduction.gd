@@ -2,7 +2,7 @@ extends RefCounted
 const Action=preload("res://scripts/action_ui.gd")
 const Registry=preload("res://scripts/registry_skin.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
-const Case=preload("res://scripts/campaign/psx_case.gd")
+const Register=preload("res://scripts/campaign/resident_register.gd")
 const DESCRIPTIONS={
 	"defibrillator":"靠近倒地同伴，按住 E 三秒。用掉一台，同伴恢复一半生命。你没带时可以用对方随身的那台。",
 	"parcel":"核对面单后送到一楼 101，由张阿姨签收。搬运途中按 E 可放下，队友也可在现场接手。",
@@ -424,34 +424,25 @@ func build():
 	var stack: VBoxContainer=c.panel_body
 	tiles={}; equip=null; receipt_bag=null
 	if journal:
-		c.heading("通讯录与留存录像")
-		Case.preview(c.panel_body)
-		c.paragraph("住户通讯录 · 六户居民的日常习惯")
-		for resident in c.State.RESIDENTS: c.paragraph(resident[0]+"："+resident[1])
-		c.heading("101 留存的门外录像")
-		c.paragraph("录像里，住户反锁内门，喊了声「别进来」。跟进屋的那个人停在门外，先后换了三种声音叫门，始终没碰门板。外门的破门者没有停下。")
-		c.paragraph("内容已保存在手机证据页，可按 R 复查。")
-	else:
-		if rows.size()==1:
-			stack=receipt_stack("SingleReceipt")
-			var entry: Dictionary=rows[0]
-			var row=HBoxContainer.new(); row.name="ReceiptSingle"; row.add_theme_constant_override("separation",14); stack.add_child(row)
-			row.add_child(item_icon(entry,76))
-			var lines=VBoxContainer.new(); lines.size_flags_vertical=Control.SIZE_SHRINK_CENTER; lines.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(lines)
-			var title=receipt_type(row_title(entry),22)
-			title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; lines.add_child(title)
-			if str(entry.key)=="well_bypass": lines.add_child(receipt_type("对照原图与铭牌核对 BP 编号。",16,Registry.MUTED))
-		else:
-			stack=grouped_receipt(rows)
-		equip=Button.new(); equip.text="拿在手里"; equip.theme_type_variation=&"BloodlinesPrimary"
-		equip.custom_minimum_size=Vector2(136,42)
-		equip.pressed.connect(func(): take_out(selected_key))
-	var close=Button.new(); close.name="ItemIntroDismiss"; close.text="继续" if journal else "稍后"
-	close.custom_minimum_size=Vector2(88,42); close.pressed.connect(c.close_panel)
-	if journal:
-		Action.bind(close,&"continue","继续"); Action.show_title(close)
-		c.panel_body.add_child(close)
+		var book=Register.new()
+		book.install(c)
 		return
+	if rows.size()==1:
+		stack=receipt_stack("SingleReceipt")
+		var entry: Dictionary=rows[0]
+		var row=HBoxContainer.new(); row.name="ReceiptSingle"; row.add_theme_constant_override("separation",14); stack.add_child(row)
+		row.add_child(item_icon(entry,76))
+		var lines=VBoxContainer.new(); lines.size_flags_vertical=Control.SIZE_SHRINK_CENTER; lines.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(lines)
+		var title=receipt_type(row_title(entry),22)
+		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART; lines.add_child(title)
+		if str(entry.key)=="well_bypass": lines.add_child(receipt_type("对照原图与铭牌核对 BP 编号。",16,Registry.MUTED))
+	else:
+		stack=grouped_receipt(rows)
+	equip=Button.new(); equip.text="拿在手里"; equip.theme_type_variation=&"BloodlinesPrimary"
+	equip.custom_minimum_size=Vector2(136,42)
+	equip.pressed.connect(func(): take_out(selected_key))
+	var close=Button.new(); close.name="ItemIntroDismiss"; close.text="稍后"
+	close.custom_minimum_size=Vector2(88,42); close.pressed.connect(c.close_panel)
 	var actions=HBoxContainer.new(); actions.name="ReceiptActions"; actions.add_theme_constant_override("separation",8); stack.add_child(actions)
 	equip.theme_type_variation=&""
 	skin_receipt_controls(equip,false); skin_receipt_controls(close,false)

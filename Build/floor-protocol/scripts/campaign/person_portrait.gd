@@ -16,6 +16,9 @@ static func add_live(parent: Control,skin: String,extent: int=64):
 		var texture=AtlasTexture.new(); texture.atlas=load("res://assets/textures/staff-grid.png")
 		texture.region=Rect2((i%9)*108+26,int(i/9)*108+10,56,57)
 		var portrait=TextureRect.new(); portrait.texture=texture; portrait.custom_minimum_size=Vector2(extent,extent); portrait.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; portrait.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; parent.add_child(portrait); return portrait
+	return photograph(parent,skin,extent)
+
+static func photograph(parent: Control,skin: String,extent: int):
 	var holder=SubViewportContainer.new(); holder.custom_minimum_size=Vector2(extent,extent); holder.stretch=true; holder.mouse_filter=Control.MOUSE_FILTER_IGNORE; parent.add_child(holder)
 	var view=SubViewport.new(); view.size=Vector2i(extent*2,extent*2); view.own_world_3d=true; view.transparent_bg=false; view.render_target_update_mode=SubViewport.UPDATE_ONCE; holder.add_child(view)
 	var actor=load("res://scripts/staff_avatar.gd").new(); view.add_child(actor); actor.build(false,3,skin); actor.set_process(false)
