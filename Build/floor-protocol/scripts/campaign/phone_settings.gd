@@ -12,8 +12,8 @@ const SEARCH_ITEMS=[
 	["Wi-Fi","network","wifi House 互联网"],["House Wi-Fi","network","wifi House 住宅 路由器"],
 	["电池","battery","电量 充电 充电宝"],["低电量模式","battery","省电 蜂窝"],
 	["显示与亮度","display","屏幕 画面"],["屏幕亮度","display","手机 耗电"],["游戏亮度","display","画面"],["画质","display","图像 性能"],["街区阴影","display","渲染"],["恐怖画面滤镜","display","效果"],
-	["声音","sound","音频 音量"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
-	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["镜头起伏","controls","晃动"],["点按切换奔跑","controls","Shift 切换 跑步 冲刺"],
+	["声音","sound","音频 音量"],["声音方位","sound","辅助 听障 脚步 声源 方向"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
+	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["垂直视野","controls","镜头 FOV 视角"],["反转纵轴","controls","反转 Y 鼠标 上下"],["镜头起伏","controls","晃动"],["点按切换奔跑","controls","Shift 切换 跑步 冲刺"],
 	["密码与安全","security","密码 安全 PIN Face ID 人脸"],["更改密码","security","password pin 修改密码"],["录入人脸","security","Face ID 人脸识别 扫描"],["删除人脸","security","Face ID 人脸识别"],
 	["通用","general","系统"],["关于本机","about","名称 版本 机型"],["系统版本号","about","开发者 调试"],["名称","about","手机"],["机型","about","手机"],["游戏版本","about","版本"]
 ]
@@ -123,8 +123,8 @@ func game_toggle(parent: Control,title: String,key: String):
 func slider(parent: Control,title: String,low: float,high: float,value: float,callback: Callable,suffix: String="%",read: Callable=Callable()):
 	var r=row(parent,title); text(r,title,16)
 	var number=text(r,"",14,MUTED); number.size_flags_horizontal=Control.SIZE_SHRINK_END; number.custom_minimum_size.x=56; number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var s=preload("res://scripts/settings_ui.gd").Tuning.new(); s.name="PhoneSlider_"+title; s.min_value=low; s.max_value=high; s.step=.00005 if high<.01 else .01; s.value=value; s.custom_minimum_size=Vector2(0,40); s.size_flags_horizontal=Control.SIZE_EXPAND_FILL; s.tooltip_text=title; parent.add_child(s)
-	var display=func(v): number.text=str(snappedf(v/.00185,.01))+"×" if high<.01 else str(roundi(v*100))+suffix
+	var s=preload("res://scripts/settings_ui.gd").Tuning.new(); s.name="PhoneSlider_"+title; s.tune(low,high,value,suffix); s.custom_minimum_size=Vector2(0,40); s.size_flags_horizontal=Control.SIZE_EXPAND_FILL; s.tooltip_text=title; parent.add_child(s)
+	var display=func(v): number.text=s.readout(v)
 	display.call(value); s.value_changed.connect(func(v): display.call(v); callback.call(v))
 	s.drag_started.connect(func(): s.set_meta("dragging",true)); s.drag_ended.connect(func(_changed): s.set_meta("dragging",false))
 	if read.is_valid(): bindings.append({"control":s,"read":read,"display":display})
@@ -205,6 +205,7 @@ func page():
 			var music_bus=AudioServer.get_bus_index("Music")
 			var playback=group()
 			switch_row(playback,"播放背景音乐","Toggle_music_enabled",func(): return not AudioServer.is_bus_mute(music_bus),func(on): AudioServer.set_bus_mute(music_bus,not on); g.save_settings())
+			game_toggle(playback,"声音方位","noise_cues")
 			var bank=preload("res://scripts/audition.gd").Bank.new()
 			bank.install(playback)
 			for spec in [["主音量","Master"],["背景音乐","Music"],["环境与动作","SFX"],["界面音效","UI"],["对话与配音","Voice"]]:
@@ -216,10 +217,12 @@ func page():
 				bank.watch(fader,spec[0],spec[1],true)
 			toggle(group(),"勿扰模式","quiet"); note("关闭背景音乐会保留音量。勿扰关闭手机横幅与提示音，消息仍保存在通知中心。")
 		"controls":
-			slider(group(),"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v,"",func(): return g.sensitivity).persist(g)
+			slider(group(),"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v,"×",func(): return g.sensitivity).persist(g)
+			slider(group(),"垂直视野",g.VIEW_MIN,g.VIEW_MAX,g.walking_fov,func(v): g.walking_fov=v,"°",func(): return g.walking_fov).persist(g)
 			var assist=group()
 			game_toggle(assist,"镜头起伏","head_bob")
 			var sprint=game_toggle(assist,"点按切换奔跑","tap_to_run")
+			game_toggle(assist,"反转纵轴","invert_y")
 			var deck=preload("res://scripts/key_deck.gd").new()
 			deck.attach(group("常用按键"),g,true)
 			sprint.toggled.connect(func(_on): deck.refresh())

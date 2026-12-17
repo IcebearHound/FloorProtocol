@@ -1,5 +1,7 @@
 extends Node
 signal skill_check_cue(kind: String)
+const Hearing=preload("res://scripts/nearby_sounds.gd")
+var bearings: Control
 
 var game: Node
 var samples={}
@@ -247,6 +249,18 @@ func spatial(key: String,pos: Vector3,volume: float=-10):
 	p.volume_db=volume
 	p.global_position=pos
 	p.play()
+	if not game.get("noise_cues") or not p.playing or game.phase!="playing": return
+	var glyph=Hearing.kind(key)
+	if glyph<0: return
+	var layer=game.campaign.ui if is_instance_valid(game.campaign) and game.campaign.active else game.hud
+	if not is_instance_valid(layer): return
+	if is_instance_valid(bearings) and bearings.get_parent()!=layer:
+		bearings.queue_free()
+		bearings=null
+	if not is_instance_valid(bearings):
+		bearings=Hearing.new()
+		bearings.mount(game,layer)
+	bearings.sounded(glyph,pos,volume)
 
 func _process(delta):
 	clock+=delta

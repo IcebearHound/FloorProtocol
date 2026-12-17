@@ -12,9 +12,19 @@ func exercise_settings() -> bool:
 	var area=c.panel_body
 	var footer=area.find_child("SettingsActions",true,false)
 	if not check(area.get_parent().get_global_rect().encloses(footer.get_global_rect()),"pause actions fit without scrolling"): return false
+	var captions=area.find_child("Toggle_noise_cues",true,false)
+	if not check(captions and not game.noise_cues and area.find_child("AudioPage",true,false).get_global_rect().encloses(captions.get_global_rect()),"optional direction switch fits in pause screen"): return false
+	if not await opening_click(captions,"enable direction markers"): return false
 	await capture_endpoint("pause-sound")
 	if not await opening_click(c.panel_body.find_child("SettingsTab2",true,false),"controls"): return false
 	await step(5)
+	var fov=area.find_child("Slider_垂直视野",true,false)
+	var point=fov.get_global_rect().get_center()-Vector2(fov.size.x*.24,0)
+	mouse(root,point,true); await process_frame
+	mouse(root,point,false); await process_frame
+	var chosen=game.walking_fov
+	if not check(absf(chosen-68.)<=1. and chosen==fov.value,"pause slider selects a narrower walking view"): return false
+	if not await opening_click(area.find_child("Toggle_invert_y",true,false),"invert Y"): return false
 	var control=c.panel_body.find_child("Toggle_tap_to_run",true,false)
 	if not await opening_click(control,"tap to run"): return false
 	await step(6)
@@ -23,8 +33,14 @@ func exercise_settings() -> bool:
 	await capture_endpoint("controls")
 	game.tap_to_run=false
 	game._load_settings()
-	if not check(game.tap_to_run,"the local preference survives a reload"): return false
-	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
+	if not check(game.tap_to_run and game.noise_cues,"run and sound preferences survive a reload"): return false
+	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(40)
+	if not check(game.invert_y and absf(p.camera.fov-chosen)<.4 and p.arm_motion.view_camera.fov==58,"walking changes field of view without resizing held objects"): return false
+	var starting=Vector2(p.yaw,p.pitch)
+	p.screen_look(Vector2(12,8))
+	if not check(is_equal_approx(p.pitch,starting.y+8*game.sensitivity) and is_equal_approx(p.yaw,starting.x-12*game.sensitivity),"real free look inverts only the requested axis"): return false
+	p.screen_look(Vector2(-12,-8))
+	await capture_endpoint("narrow-view")
 	if not await phone_app("设置"): return false
 	if not await opening_click(area.find_child("Settings_声音",true,false),"phone sound"): return false
 	await step(8)
@@ -33,11 +49,21 @@ func exercise_settings() -> bool:
 	var player=area.find_child("Audition",true,false)
 	if not check(is_instance_valid(player) and player.playing and player.bus=="Master","phone auditions use local mixer"): return false
 	await capture_endpoint("phone-sound")
+	var hearing=area.find_child("GameToggle_noise_cues",true,false)
+	if not check(hearing and hearing.button_pressed,"the phone reads the same sound preference"): return false
+	if not await opening_click(hearing,"disable direction markers"): return false
+	if not check(not game.noise_cues,"phone updates the actual preference"): return false
 	if not await opening_click(area.find_child("PhoneBack",true,false),"return to settings"): return false
 	await step(8)
 	if not check(not is_instance_valid(player) or not player.playing,"phone navigation cuts the test tone"): return false
 	if not await opening_click(c.panel_body.find_child("Settings_操作与辅助",true,false),"phone controls"): return false
 	await step(8)
+	var vertical=area.find_child("GameToggle_invert_y",true,false)
+	var lens=area.find_child("PhoneSlider_垂直视野",true,false)
+	if not check(vertical.button_pressed and lens.value==chosen,"phone inherits the desktop lens and Y axis"): return false
+	if not await opening_click(vertical,"normal Y axis"): return false
+	lens.value=game.VIEW_DEFAULT
+	if not check(not game.invert_y and game.walking_fov==79,"handset can restore the original camera"): return false
 	var toggle=c.panel_body.find_child("GameToggle_tap_to_run",true,false)
 	var guide=c.panel_body.find_child("KeyDeck",true,false)
 	if not check(is_instance_valid(toggle) and toggle.button_pressed and guide.accessibility_name.contains("B 背包"),"the phone reads the same setting and physical backpack key"): return false

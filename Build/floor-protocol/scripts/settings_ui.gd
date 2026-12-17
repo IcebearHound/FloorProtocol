@@ -26,6 +26,17 @@ class Tuning extends HSlider:
 	var dragging=false
 	var changed_in_drag=false
 	var write: Callable
+	var unit: String
+	func tune(low: float,high: float,current: float,symbol: String):
+		unit=symbol
+		min_value=low
+		max_value=high
+		step=.00005 if unit=="×" else 1. if unit=="°" else .01
+		value=current
+	func readout(v: float) -> String:
+		if unit=="×": return "%.2f×"%(v/.00185)
+		if unit=="°": return str(roundi(v))+"°"
+		return str(roundi(v*100))+unit
 	func persist(game):
 		write=game.save_settings
 		drag_started.connect(func(): dragging=true)
@@ -49,15 +60,15 @@ class ModeChoice extends OptionButton:
 		select(i)
 		sizes.disabled=i==2
 
-static func slider_row(g,parent: Control,title: String,low: float,high: float,current: float,callback: Callable) -> HSlider:
+static func slider_row(g,parent: Control,title: String,low: float,high: float,current: float,callback: Callable,unit: String="%") -> HSlider:
 	var r=row(parent,title); var slider=Tuning.new(); slider.name="Slider_"+title
-	slider.min_value=low; slider.max_value=high; slider.step=.00005 if title=="鼠标灵敏度" else .01; slider.value=current
+	slider.tune(low,high,current,unit)
 	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL; slider.size_flags_vertical=Control.SIZE_SHRINK_CENTER; slider.custom_minimum_size.y=42; slider.tooltip_text=title; r.add_child(slider)
 	Appearance.fader(slider)
 	slider.accessibility_name=title
 	var value=label(r,"",17,true); value.custom_minimum_size.x=56; value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; value.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	Bloodlines.type(value,Bloodlines.INDEX,19,Appearance.AMBER)
-	var display=func(v): value.text=("%.2f×"%(v/.00185)) if high<.01 else str(roundi(v*100))+"%"
+	var display=func(v): value.text=slider.readout(v)
 	display.call(slider.value); slider.value_changed.connect(func(v): display.call(v); callback.call(v))
 	slider.persist(g)
 	return slider
@@ -135,7 +146,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 	var audio=tab_pages[0].get_child(0)
 	var monitor=preload("res://scripts/audition.gd").new()
 	monitor.attach(tabs,tab_pages[0])
-	audio.add_theme_constant_override("separation",13)
+	audio.add_theme_constant_override("separation",7)
 	for spec in [["主音量","Master"],["背景音乐","Music"],["环境与动作音效","SFX"],["界面音效","UI"],["对话与配音","Voice"]]:
 		var bus=AudioServer.get_bus_index(spec[1])
 		var fader=slider_row(g,audio,spec[0],0,1,db_to_linear(AudioServer.get_bus_volume_db(bus)),func(v):
@@ -147,6 +158,26 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 		bar.custom_minimum_size.y=49
 		if spec[1]=="Music": music_toggle(bar,g)
 		else: monitor.player.watch(fader,spec[0],spec[1])
+	var subtitle_switch=toggle_row(audio,"声音方位",g,"noise_cues")
+	subtitle_switch.tooltip_text="用短弧提示附近的声音。上方是面前，下方是身后。"
+	subtitle_switch.custom_minimum_size.x=76
+	var legend=subtitle_switch.get_parent().get_child(1)
+	var strip=HBoxContainer.new()
+	strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	legend.add_child(strip)
+	strip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	strip.alignment=BoxContainer.ALIGNMENT_CENTER
+	strip.add_theme_constant_override("separation",7)
+	const Hear=preload("res://scripts/nearby_sounds.gd")
+	for i in Hear.ICONS.size():
+		var sample=Hear.new()
+		sample.preview=i
+		sample.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		sample.custom_minimum_size=Vector2(24,24)
+		strip.add_child(sample)
+		var title_key=label(strip,Hear.ICONS[i],16,true)
+		title_key.custom_minimum_size.x=48
+		title_key.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	var graphics=tab_pages[1].get_child(0)
 	display_rows(graphics,g,true)
 	graphics.add_theme_constant_override("separation",5)
@@ -173,15 +204,17 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 		mode.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 		row_fx.move_child(mode,2)
 	var controls=tab_pages[2].get_child(0)
-	var response=slider_row(g,controls,"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v)
-	Appearance.Sweep.new().attach(tabs,tab_pages[2],response)
+	var response=slider_row(g,controls,"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v,"×")
+	var view=slider_row(g,controls,"垂直视野",g.VIEW_MIN,g.VIEW_MAX,g.walking_fov,func(v): g.walking_fov=v,"°")
 	var options=HBoxContainer.new(); options.add_theme_constant_override("separation",16); controls.add_child(options)
-	for choice in [["镜头起伏","head_bob"],["点按切换奔跑","tap_to_run"]]:
+	for choice in [["镜头起伏","head_bob"],["点按切换奔跑","tap_to_run"],["反转纵轴","invert_y"]]:
 		var side=VBoxContainer.new(); side.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		options.add_child(side)
 		var switch=toggle_row(side,choice[0],g,choice[1])
 		var block=switch.get_parent(); block.add_theme_constant_override("separation",4)
 		block.get_child(0).custom_minimum_size.x=110
+		switch.custom_minimum_size.x=78
+	Appearance.Sweep.new().attach(tabs,tab_pages[2],response,view,options.find_child("Toggle_invert_y",true,false),g.VIEW_DEFAULT)
 	var deck=preload("res://scripts/key_deck.gd").new()
 	deck.attach(controls,g)
 	options.find_child("Toggle_tap_to_run",true,false).toggled.connect(func(_on): deck.refresh())

@@ -158,7 +158,7 @@ func build():
 	if local:
 		camera=Camera3D.new()
 		camera.position.y=1.64
-		camera.fov=79
+		camera.fov=game.walking_fov
 		camera.near=.06
 		camera.far=75
 		add_child(camera)
@@ -359,11 +359,8 @@ func toggle_flashlight():
 
 func _unhandled_input(event):
 	if captured or not local or not game.pointer.owns_focus() or game.phase != "playing" or death_until>game.state.get("elapsed",0): return
-	if event is InputEventMouseMotion and hidden and not hide_cabinet.is_empty() and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-		hide_look.x=clampf(hide_look.x-event.screen_relative.x*game.sensitivity,-.44,.44)
-		hide_look.y=clampf(hide_look.y-event.screen_relative.y*game.sensitivity,-.26,.26)
-	if event is InputEventMouseMotion and not hidden and death_until<=game.state.get("elapsed",0) and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
-		apply_mouse_look(event.screen_relative)
+	if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+		screen_look(event.screen_relative)
 	if downed: return
 	if is_instance_valid(game.campaign) and game.campaign.active:
 		if event.is_action_pressed("flashlight") and not game.ui_block: toggle_flashlight()
@@ -413,6 +410,14 @@ func step_pivot(delta: float):
 	var part=smoothstep(0.,1.,turn_phase)-t
 	yaw+=PI*part
 	pitch=clampf(pitch+turn_level*part,-1.4,1.4)
+
+# One physical-pixel conversion shared by free look, the phone and the
+# cabinet slot. Scripted camera moves and UI dragging are not mouse input.
+func screen_look(motion: Vector2):
+	if game.invert_y: motion.y=-motion.y
+	if not hidden: apply_mouse_look(motion)
+	elif not hide_cabinet.is_empty():
+		hide_look=(hide_look-motion*game.sensitivity).clamp(Vector2(-.44,-.26),Vector2(.44,.26))
 
 func apply_mouse_look(motion: Vector2):
 	# The seated view temporarily faces the locked door. Never accumulate
@@ -634,7 +639,7 @@ func _physics_process(delta):
 	var shake = sin(bob)*.022*minf(horizontal/3,1) if game.head_bob else 0.0
 	var camera_position=camera.position; camera_position.y=lerpf(camera_position.y,target_height+shake,minf(delta*12,1))
 	if camera.position!=camera_position: camera.position=camera_position
-	camera.fov=lerpf(camera.fov,82.0 if run and game.head_bob else 79.0,1.0-exp(-delta*7.0))
+	camera.fov=lerpf(camera.fov,game.walking_fov+(3.0 if run and game.head_bob else 0.),1.0-exp(-delta*7.0))
 	lamp.visible=effective_flashlight() and not captured and death_until<=game.state.get("elapsed",0) and not hidden
 	view_running=run
 	debug_view()

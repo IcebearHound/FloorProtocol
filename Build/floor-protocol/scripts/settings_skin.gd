@@ -64,9 +64,17 @@ class Exposure extends Control:
 class Sweep extends Control:
 	const Dial=preload("res://assets/fieldwork/tuning_glass.png")
 	var slider: HSlider
+	var angle: HSlider
+	var flip: Button
+	var reference: float
 	var offset=Vector2.ZERO
-	func attach(tabs: Control,page: Control,fader: HSlider):
+	func attach(tabs: Control,page: Control,fader: HSlider,fov: HSlider,invert: Button,default_angle: float):
 		name="SightGlass"
+		angle=fov
+		flip=invert
+		reference=tan(deg_to_rad(default_angle)*.5)
+		angle.value_changed.connect(func(_value): queue_redraw())
+		flip.toggled.connect(func(_down): queue_redraw())
 		custom_minimum_size=Vector2(130,124); slider=fader
 		mouse_default_cursor_shape=CURSOR_CROSS
 		tabs.add_child(self)
@@ -80,12 +88,16 @@ class Sweep extends Control:
 			var screen=get_screen_transform()
 			offset=screen*event.position-screen*Vector2(size.x*.5,55.)
 			queue_redraw()
+	func displacement() -> Vector2:
+		var ratio=reference/tan(deg_to_rad(angle.value)*.5)
+		var axis=Vector2(1,-1 if flip.button_pressed else 1)
+		return offset*axis*(slider.value/.00185)*ratio
 	func _draw():
 		var lens=Rect2(0,12,size.x,86)
 		var center=lens.get_center()
 		draw_texture_rect(Dial,lens,false)
 		var spread=Vector2(54,36)
-		var aim=center+(offset*(slider.value/.00185)).clamp(-spread,spread)
+		var aim=center+displacement().clamp(-spread,spread)
 		for a in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
 			draw_line(center+a*12,center+a*32,Color("675f51"),1.)
 			draw_line(aim+a*4,aim+a*9,AMBER,1.5,true)

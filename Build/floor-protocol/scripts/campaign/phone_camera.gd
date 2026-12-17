@@ -156,12 +156,7 @@ func input(event: InputEvent) -> bool:
 		return true
 	if event is InputEventMouseMotion:
 		if pointer.gameplay():
-			var p=phone.c.game.local_player
-			if p.hidden and not p.hide_cabinet.is_empty():
-				var look=event.screen_relative*phone.c.game.sensitivity
-				p.hide_look.x=clampf(p.hide_look.x-look.x,-.44,.44); p.hide_look.y=clampf(p.hide_look.y-look.y,-.26,.26)
-			elif not p.hidden:
-				p.apply_mouse_look(event.screen_relative)
+			phone.c.game.local_player.screen_look(event.screen_relative)
 		return true
 	return false
 

@@ -34,7 +34,7 @@ func run():
 	repair.flags.cabinets.cabinet_housea_side.open=true
 	check(Rules.objective(repair,1).begins_with("从弱电柜"),"open cabinet doesn't ask to open again")
 	repair.five_day.world.repair_tool={"mode":"held","holder":2}
-	check(Rules.objective(repair,1).contains("同伴") and Rules.objective(repair,2).contains("按 E"),"only carrier is told to hand the pliers over")
+	check(Rules.objective(repair,1).contains("同伴") and Rules.objective(repair,2)=="把电线钳递给周师傅","only carrier is told to hand the pliers over")
 	repair.five_day.world.repair_tool.mode="repairing"
 	check(Rules.objective(repair,1).contains("正在换接头"),"handoff is not requested during actual work")
 	repair.flags.cabinets.cabinet_housea_side.open=false
@@ -82,6 +82,8 @@ class LookGame extends Node:
 	var local_player
 	var pointer=Pointer.new()
 	var sensitivity=.002
+	var invert_y=false
+	var campaign
 
 class MapProbe extends "res://scripts/campaign/phone_ui.gd":
 	var opened=""
@@ -133,7 +135,12 @@ func look_test():
 		motion.relative=motion.screen_relative*scale_factor
 		p.yaw=0; p.pitch=0
 		check(cam.input(motion) and is_equal_approx(p.yaw,-.12) and is_equal_approx(p.pitch,.06),"phone view uses unscaled aim at %s"%scale_factor)
+	game.invert_y=true
+	p.pitch=0; p.yaw=0
+	check(cam.input(motion) and is_equal_approx(p.yaw,-.12) and is_equal_approx(p.pitch,-.06),"inverting the phone's Y axis leaves horizontal aim and speed alone")
 	p.hidden=true; p.hide_cabinet={"key":"test"}; p.hide_look=Vector2.ZERO
+	cam.input(motion); check(p.hide_look.is_equal_approx(Vector2(-.12,-.06)),"cabinet inherits the same Y axis")
+	game.invert_y=false; p.hide_look=Vector2.ZERO
 	cam.input(motion); check(p.hide_look.is_equal_approx(Vector2(-.12,.06)),"cabinet look uses same sensitivity")
 	game.pointer.engaged=false; cam.input(motion)
 	check(p.hide_look.is_equal_approx(Vector2(-.12,.06)),"released pointer does not turn view")

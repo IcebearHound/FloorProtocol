@@ -125,7 +125,7 @@ func stop():
 	if not active: return
 	active=false; token=-1; last_time=-1
 	player.camera.position=Vector3(0,1.64,0)
-	player.camera.rotation=Vector3(player.pitch,0,0); player.camera.fov=79
+	player.camera.rotation=Vector3(player.pitch,0,0); player.camera.fov=player.game.walking_fov
 	player.arm_motion.view_camera.transform=saved_view
 	player.arm_motion.view_camera.fov=saved_view_fov
 	player.arm_motion.fill.light_energy=.65

@@ -42,6 +42,12 @@ var roster = {}
 var state = {}
 var phase = "menu"
 var ui_block = false
+const VIEW_MIN=60.
+const VIEW_MAX=92.
+const VIEW_DEFAULT=79.
+var walking_fov=VIEW_DEFAULT
+var invert_y=false
+var noise_cues=false
 var sensitivity = .00185
 var game_brightness=1.0
 var display_adjustment
@@ -362,6 +368,9 @@ func _load_settings(path: String="user://preferences.cfg"):
 		config.set_value("identity","reconnect_token",reconnect_token); config.save(path)
 	if config.load(path)==OK:
 		sensitivity=clampf(config.get_value("control","sensitivity",.00185),.0006,.004)
+		walking_fov=clampf(roundf(float(config.get_value("control","walking_fov",VIEW_DEFAULT))),VIEW_MIN,VIEW_MAX)
+		invert_y=bool(config.get_value("control","invert_y",false))
+		noise_cues=bool(config.get_value("control","noise_cues",false))
 		head_bob=config.get_value("control","head_bob",true)
 		tap_to_run=bool(config.get_value("control","tap_to_run",false))
 		horror_fx=config.get_value("graphics","horror_fx",true)
@@ -388,6 +397,9 @@ func save_settings(path: String="user://preferences.cfg"):
 	var config=ConfigFile.new()
 	display_settings.write(config)
 	config.set_value("control","sensitivity",sensitivity)
+	config.set_value("control","walking_fov",walking_fov)
+	config.set_value("control","invert_y",invert_y)
+	config.set_value("control","noise_cues",noise_cues)
 	config.set_value("control","head_bob",head_bob)
 	config.set_value("control","tap_to_run",tap_to_run)
 	config.set_value("graphics","horror_fx",horror_fx)
