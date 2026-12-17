@@ -24,7 +24,6 @@ var toast_messages=[]
 var toast_title: Label
 var toast_preview: Label
 var toast_skip: Button
-var toast_dialogue_id=0
 var serial=0
 var robot_online=false
 var pending=[]
@@ -45,12 +44,14 @@ func clear_toast():
 	if toast_tween and toast_tween.is_valid(): toast_tween.kill()
 	toast_tween=null; toast_fading=false
 	if is_instance_valid(toast): toast.queue_free()
-	toast=null; toast_until=0; toast_started=0; toast_dialogue_id=0
+	toast=null; toast_until=0; toast_started=0
 	toast_sender=""; toast_person=""; toast_page=""; toast_messages.clear(); toast_title=null; toast_preview=null; toast_skip=null
 
 func reading_scene() -> bool:
 	var c=services.c
 	if not c.actions.talking.is_empty(): return true
+	var box=c.actions.textbox
+	if is_instance_valid(box) and box.is_visible_in_tree() and not c.dialogue_audio.current.is_empty() and str(box.identity)==str(c.dialogue_audio.current.id): return true
 	# Let the two matching voices play in the street. Leave unrelated
 	# messages in the regular queue until the caption or its skip ends.
 	if c.dialogue_audio.current.get("source_key","") in ["camp_survivor","camp_pursuer_1"]: return true
@@ -66,38 +67,22 @@ func advance_pending():
 func skip_toast() -> bool:
 	if not is_instance_valid(toast): return false
 	# Dismiss only the preview, retaining unread entries and their full content.
-	var dialogue_id=toast_dialogue_id
 	clear_toast()
 	next_toast_at=Time.get_ticks_msec()+TOAST_GAP_MSEC
-	if dialogue_id>0: services.c.dialogue_audio.skip_current(dialogue_id)
 	advance_pending(); return true
 
 func dialogue_started(entry: Dictionary):
 	if not primed: return
 	var c=services.c
 	push("dialogue:"+str(entry.id),str(c.game.roster.get(int(entry.get("actor",1)),{}).get("name","队友"))+" 与 "+str(entry.speaker),str(entry.text),"dialogue",str(entry.speaker),false)
-	if entry.get("station","") in ["safe_wake","five_laundry_back","five_laundry_washer","laundry_service","five_laundry_exit","five_alley_panel","alley_light","five_shop_safe"] or entry.get("source_key","") in ["evac_receiver","train_pa","fuel_inspection","fuel_staff","fuel_intercom","hospital_logistics"] or entry.get("speaker","")=="周师傅 · 照片回访" or reading_scene():
+	# DialogueAudio invokes this only once the matching caption is on
+	# screen. Its Backspace prompt owns this line, even in co-op. Keep
+	# the full entry in the phone, never another preview of the caption.
+	# Return a just-arrived SMS or evidence slip to the ordinary queue.
+	if is_instance_valid(toast):
+		if not toast_fading and toast_page!="dialogue" and not toast_messages.is_empty() and Time.get_ticks_msec()-toast_started<1200:
+			pending.push_front([toast_person,toast_messages.back(),toast_page,toast_person,toast_sender])
 		clear_toast()
-		return
-	if initiated_locally(entry):
-		if toast_dialogue_id>0: clear_toast()
-		return
-	# Follow the utterance actually presented, never the latest committed log row.
-	# An older preview is retained in history, but cannot remain over this line.
-	clear_toast()
-	show_toast("对话 · "+str(entry.speaker),str(entry.text),"dialogue",str(entry.speaker),"dialogue:"+str(entry.id))
-	if is_instance_valid(toast): toast_dialogue_id=int(entry.id)
-
-func initiated_locally(entry: Dictionary) -> bool:
-	var c=services.c; var id=c.game.multiplayer.get_unique_id()
-	if int(entry.get("actor",0))==id: return true
-	if not c.actions.talking.is_empty() and str(entry.get("station",""))==c.actions.talking: return true
-	# Repair chatter is authored as a nearby broadcast, but its actual tool
-	# handoff operator is still the initiating player (including old saves).
-	if str(entry.get("station",""))==preload("res://scripts/campaign/five_day_repair_tool.gd").WORKER:
-		var repair=c.public.get("five_day",{}).get("world",{}).get("repair_tool",{})
-		return int(repair.get("operator",0))==id and str(repair.get("operator_token","")) in ["",c.game.reconnect_token.sha256_text()]
-	return false
 
 static func skip_key(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo or event.ctrl_pressed or event.alt_pressed or event.meta_pressed: return false
@@ -105,7 +90,7 @@ static func skip_key(event: InputEvent) -> bool:
 
 func skip_preview_input(event: InputEvent) -> bool:
 	# Facility previews own only the displayed card, never story dialogue.
-	if not is_instance_valid(toast) or not toast.is_visible_in_tree() or toast_fading or toast_dialogue_id!=0: return false
+	if not is_instance_valid(toast) or not toast.is_visible_in_tree() or toast_fading: return false
 	if not skip_key(event) or event.shift_pressed: return false
 	return skip_toast()
 
@@ -152,7 +137,7 @@ func dismiss_toast():
 	animation.tween_property(banner,"modulate:a",0.0,EXIT_SECONDS)
 	animation.tween_callback(func():
 		if toast!=banner: return
-		toast=null; toast_tween=null; toast_fading=false; toast_dialogue_id=0
+		toast=null; toast_tween=null; toast_fading=false
 		toast_sender=""; toast_person=""; toast_page=""; toast_messages.clear(); toast_title=null; toast_preview=null; toast_skip=null
 		next_toast_at=Time.get_ticks_msec()+TOAST_GAP_MSEC
 		banner.queue_free())
@@ -261,7 +246,7 @@ func observe():
 		if five_day_route() and c.State.FiveDay.procedural_history(line): continue
 		var actor=c.game.roster.get(int(line.get("actor",1)),{}).get("name","队友")
 		# History can arrive several utterances ahead of the audible caption queue.
-		# Only dialogue_audio.play may stage a banner when that exact caption starts.
+		# Once audible, that line has a single presentation in the scene.
 		push("dialogue:"+str(line.get("id",index)),str(actor)+" 与 "+str(line.speaker),str(line.text),"dialogue",str(line.speaker),false)
 	for item in d.get("five_day",{}).get("messages",[]): push("npc-sms:"+str(hash(item)),"新短信 · "+str(item.from),str(item.text),"messages",str(item.from),c.phone_power.level()>0,"npc:"+str(item.from))
 	if c.phone_power.level()<=0: clear_toast()

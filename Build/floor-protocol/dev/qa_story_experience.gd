@@ -70,6 +70,7 @@ func run():
 	check(receipt.tick(data,6,true)=="","hidden UI receipts expire rather than replay later")
 	data.five_day.done.repair_sms=true; data.five_day.done.ask=true
 	check(receipt.tick(data,.1,true).contains("2 项"),"same-frame completions coalesce")
+	check(receipt.single.is_empty(),"combined activity is never a single hold receipt")
 	data.five_day.done.erase("ask")
 	check(receipt.tick(data,.1,true)=="","rollback clears stale completion")
 	data.five_day.history.append("D1-01"); data.five_day.event="D1-02"; data.five_day.done={}
@@ -126,6 +127,7 @@ func run():
 	# Exercise production widgets without building or copying the full world.
 	var runtime=Runtime.new(); root.add_child(runtime)
 	var chapter=Chapter.new(); chapter.game=runtime; chapter.public=view("D1-01")
+	chapter.five_day.preparation.surveillance.c=chapter
 	var screen=Control.new(); screen.size=Vector2(1440,900); root.add_child(screen)
 	screen.theme=load("res://assets/ui/bloodlines/theme.tres")
 	chapter.panel=PanelContainer.new(); chapter.panel.hide()
@@ -133,6 +135,29 @@ func run():
 	check(not chapter.task_progress.visible and not chapter.task_progress_bar.visible,"unseen story steps have no completion meter")
 	chapter.public.five_day.done.wifi_check=true; chapter.refresh_objective_hud(.1)
 	check(chapter.milestone_receipt.visible and not chapter.task_progress_bar.visible,"first confirmed action produces a receipt without spoiling later choices")
+	var handoff=chapter.visible_completion_receipt()
+	check(chapter.matches_completion_card({"id":"wifi_check","event":"D1-01","source":"five_day","title":"查看网络"},handoff),"same physical action can retire its hold even with different verbs")
+	check(not chapter.matches_completion_card({"id":"ask","event":"D1-01","source":"five_day","title":handoff.title},handoff),"same line from another task cannot retire its card")
+	check(not chapter.matches_completion_card({"id":"wifi_check","event":"D1-02","source":"five_day","title":handoff.title},handoff),"no cross-chapter receipt")
+	chapter.public=view("D1-05"); chapter.refresh_objective_hud(.1)
+	chapter.public.five_day.done.flashlight=true; chapter.public.supplies.flashlight=int(chapter.public.supplies.get("flashlight",0))+1
+	chapter.refresh_objective_hud(.1)
+	check(chapter.milestone_receipt.item=="flashlight" and is_instance_valid(chapter.milestone_receipt.picture) and chapter.milestone_receipt.extra.text=="手电筒 +1","actual inventory gain lights the matching object in the field instrument")
+	check(chapter.visible_completion_receipt().get("id","")=="flashlight","a supply count does not cover up the exact action")
+	chapter.paused=true; chapter.refresh_objective_hud(.1)
+	check(chapter.visible_completion_receipt().is_empty(),"hidden cash or supply result cannot replace a hold")
+	chapter.paused=false
+	chapter.public=view("D1-02"); chapter.refresh_objective_hud(.1)
+	chapter.public.five_day.done.threshold=true; chapter.refresh_objective_hud(.1)
+	check(chapter.milestone_receipt.main.text.contains("杯子") and chapter.milestone_receipt.main.text.contains("脚步"),"the threshold clue survives without an additional toast")
+	chapter.public.five_day.done.enter=true; chapter.refresh_objective_hud(.1)
+	check(chapter.visible_completion_receipt().is_empty() and not chapter.milestone_receipt.visible,"never congratulate the player for starting a pursuit")
+	chapter.public=view("D4-02"); chapter.refresh_objective_hud(.1)
+	chapter.public.five_day.done.food=true; chapter.refresh_objective_hud(.1)
+	check(not chapter.milestone_receipt.visible,"finding food already at home is not a purchase")
+	chapter.public.five_day.counter_sale={"serial":1,"task":"water","text":"饮水  ×2   −¥4.00"}
+	chapter.public.five_day.done.water=true; chapter.refresh_objective_hud(.1)
+	check(chapter.visible_completion_receipt().get("title","")=="饮水  ×2   −¥4.00","the vendor's live amount takes priority over the static result")
 	var workflow=preload("res://scripts/campaign/five_day_workflow.gd")
 	var frames=view("D3-05")
 	frames.five_day.done={"front":true,"back":true,"shutter":true}

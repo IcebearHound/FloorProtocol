@@ -102,7 +102,7 @@ var instrument
 var task_progress: Label
 var task_progress_bar: ProgressBar
 var hatch_meter
-var milestone_receipt: Label
+var milestone_receipt
 var milestones=preload("res://scripts/campaign/story_milestones.gd").new()
 var task_focus=preload("res://scripts/campaign/task_focus.gd").new()
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
@@ -710,15 +710,7 @@ func build_objective_hud(screen: Control):
 	hatch_meter=preload("res://scripts/campaign/hatch_meter.gd").new()
 	objective_hud.add_child(hatch_meter)
 	hatch_meter.hide()
-	milestone_receipt=label("",16)
-	milestone_receipt.add_theme_color_override("font_color",instrument.COOL)
-	var slip=StyleBoxFlat.new()
-	slip.bg_color=Color("091110da")
-	slip.content_margin_top=5; slip.content_margin_bottom=5
-	slip.content_margin_left=13; slip.content_margin_right=10
-	slip.border_width_left=2; slip.border_color=instrument.COOL
-	milestone_receipt.add_theme_stylebox_override("normal",slip)
-	milestone_receipt.hide()
+	milestone_receipt=preload("res://scripts/campaign/field_readback.gd").new()
 	objective_hud.add_child(milestone_receipt)
 	# This read-only overlay must never intercept first-person mouse input.
 	for control in objective_hud.find_children("*","Control",true,false):
@@ -761,61 +753,15 @@ func refresh_objective_hud(delta: float=0.0):
 	if task_progress.visible: task_progress_bar.value=100.0*work.fraction
 	var can_present=objective_hud.visible and not paused and not failure and not game.ui_block
 	var wallet=social.wallet_receipt_context() if is_instance_valid(social) else {}
-	milestone_receipt.text=milestones.tick(public,0.0 if paused else delta,can_present,wallet)
-	milestone_receipt.visible=not milestone_receipt.text.is_empty()
-
-# Keep a single, exact completion only when it is already readable
-# in the task HUD. A missing or combined receipt cannot replace it.
-func visible_task_receipt() -> String:
-	if not milestone_receipt.is_visible_in_tree() or not State.FiveDay.active(public): return ""
-	var story: Dictionary=public.five_day
-	var first_line=milestone_receipt.text.get_slice("\n",0)
-	for task in State.FiveDay.current(public).tasks:
-		var line=State.FiveDay.task_receipt(story.event,task)
-		if story.done.has(task.id) and first_line=="✓ "+line: return line
-	return ""
-
-# Only merge a hold with its own, already visible completion receipt.
-const MAINTENANCE_READBACKS={"D5-03":["module","crank"],"D5-04":["bar"]}
+	var lines=milestones.tick(public,0.0 if paused else delta,can_present,wallet)
+	milestone_receipt.present(lines,milestones)
 
 func visible_completion_receipt() -> Dictionary:
-	var story: Dictionary=public.get("five_day",{})
-	var event: String=story.get("event","")
-	if event in ["D5-07","E-02"] and milestone_receipt.is_visible_in_tree():
-		for id in story.done:
-			var text=State.FiveDay.RESULTS.get(event+"/"+str(id),"")
-			if not text.is_empty() and milestone_receipt.text.get_slice("\n",0)=="✓ "+text:
-				return {"event":event,"title":text}
-	if event=="D1-02" and milestone_receipt.is_visible_in_tree():
-		for choice in ["accuse","speaker"]:
-			if not story.done.has(choice): continue
-			var title=str(State.FiveDay.find_task(public,choice).get("title",""))
-			if not title.is_empty() and milestone_receipt.text.get_slice("\n",0)=="✓ "+title:
-				return {"event":event,"title":title}
-	if event in ["D1-05","D3-02","D5-05"]:
-		var title=visible_task_receipt()
-		return {} if title.is_empty() else {"event":event,"title":title}
-	if not State.FiveDay.active(public) or paused or failure or story.get("failed",false) or not milestone_receipt.is_visible_in_tree(): return {}
-	var candidates=MAINTENANCE_READBACKS.get(event,[])
-	if event in Workflow.WORK_EVENTS and is_instance_valid(interaction_indicator):
-		var card=interaction_indicator.current
-		if card.get("event","")==event and card.get("source","")=="five_day":
-			candidates=[card.id]
-	for id in candidates:
-		if not story.get("done",{}).get(id,false): continue
-		var task=State.FiveDay.find_task(public,id)
-		if task.is_empty(): continue
-		var title=State.FiveDay.task_receipt(event,task)
-		if not title.is_empty() and milestone_receipt.text=="✓ "+title:
-			return {"event":event,"id":id,"title":title}
-	return {}
+	if not State.FiveDay.active(public) or paused or failure or public.five_day.get("failed",false) or not milestone_receipt.is_visible_in_tree(): return {}
+	return milestones.visible_receipt(public,milestone_receipt.text)
 
 func matches_completion_card(card: Dictionary,receipt: Dictionary) -> bool:
-	if receipt.get("event","")=="D5-04" and receipt.get("id","")=="bar":
-		return card.get("id","")=="bar" and card.get("event","")=="D5-04" and card.get("source","")=="five_day" and State.FiveDay.RESULTS["D5-04/bar"]==receipt.title
-	if receipt.get("event","")=="D3-02" and card.get("event","")=="D3-02" and card.get("source","")=="five_day":
-		return State.FiveDay.RESULTS.get("D3-02/"+str(card.get("id","")),card.get("title",""))==receipt.title
-	return not receipt.is_empty() and card.get("source","")=="five_day" and card.get("event","")==receipt.event and card.get("title","")==receipt.title and (not receipt.has("id") or card.get("id","")==receipt.id)
+	return not receipt.is_empty() and card.get("source","")=="five_day" and card.get("event","")==receipt.event and card.get("id","")==receipt.id
 
 func refresh_story_notice(receipt: Dictionary):
 	# Only an actually visible card for this newly transcribed record can
@@ -823,11 +769,11 @@ func refresh_story_notice(receipt: Dictionary):
 	if notice_kind.begins_with(SAFE07_RECORD_NOTICE) and services.notifications.presents_fact(notice_kind.trim_prefix(SAFE07_RECORD_NOTICE)):
 		notice.text=""; notice_time=0; notice_kind=""
 	if not receipt.is_empty() and notice_kind=="activity" and notice.text==receipt.title:
-		# For maintenance, consume only the activity paired with the same
-		# current hold. Out-of-order or independent feedback stays readable.
-		if not receipt.has("id") or matches_completion_card(interaction_indicator.current,receipt) and interaction_indicator.current.get("status","")!="failed":
-			# Do not redisplay a duplicate when the shorter task receipt expires.
-			notice.text=""; notice_time=0
+		# Never swallow a failed or unrelated hold. A direct action has
+		# no hold card; the just-committed result itself is its receipt.
+		var held=interaction_indicator.current
+		if held.is_empty() or (matches_completion_card(held,receipt) and held.get("status","")!="failed"):
+			notice.text=""; notice_time=0; notice_kind=""
 	# This caption follows the replicated shot rather than a seven-second
 	# message which could arrive late or outlive the camera override.
 	if five_day.night.door_view(public) and not five_day.night.skip_camera:
@@ -2501,7 +2447,7 @@ func present_interaction(data: Dictionary,receipt: Dictionary,outcome: String):
 	var previous: Dictionary=interaction_indicator.current
 	if previous.get("event","") in ["D3-04","D5-06","D5-07"] and outcome=="complete":
 		interaction_indicator.reset(); outcome=""
-	if matches_completion_card(previous,receipt) and (outcome=="complete" or previous.get("status","")=="complete") and (not receipt.has("id") or outcome!="failed"):
+	if matches_completion_card(previous,receipt) and (outcome=="complete" or previous.get("status","")=="complete") and outcome!="failed":
 		# A newer actionable card can take over in this very frame.
 		interaction_indicator.reset(); outcome=""
 	interaction_indicator.present(data,outcome)

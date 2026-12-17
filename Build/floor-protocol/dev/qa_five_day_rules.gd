@@ -38,6 +38,11 @@ func run():
 			var snapshot=matches.front().duplicate(true)
 			check(Rules.action_words({"five_day":{"event":scene}},matches.front())==Rules.ACTION_WORDS[path] and matches.front()==snapshot,"presentation does not change task identity or history: "+path)
 
+	for event in Rules.catalog():
+		for task in Rules.catalog()[event].tasks:
+			var path=event+"/"+task.id
+			var outcome=Rules.task_receipt(event,task)
+			check(Rules.RESULTS.has(path) and not outcome.is_empty() and outcome!=task.title and outcome.length()<=24,"completion has a concise, separate result: "+path)
 	for path in Rules.RESULTS:
 		var scene=path.get_slice("/",0); var action=path.get_slice("/",1)
 		var matches=Rules.catalog().get(scene,{}).get("tasks",[]).filter(func(t): return t.id==action)

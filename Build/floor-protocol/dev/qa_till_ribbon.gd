@@ -28,6 +28,10 @@ func route():
 	if not check(not seq.bag_lit(p) and p.global_position.distance_to(stance)<.1 and -p.lamp.global_basis.z.dot((bag.global_position-p.lamp.global_position).normalized())<cos(deg_to_rad(38.)),"lighting the counter never counts as observing the bag"): return
 	if not await physical("bag"): return
 	await capture_endpoint("battery-bag")
+	var tray=c.services.notifications
+	var history=tray.entries.filter(func(row): return row.page=="dialogue" and row.body=="今天就卖了你这一支。")
+	if not check(history.size()==1 and tray.toast_page!="dialogue","last audible reply is archived exactly once, never copied into a banner"): return
+	if not check(c.visible_completion_receipt().get("id","")=="bag" and c.milestone_receipt.main.text=="袋里只有两节电池","the field readback confirms what the player saw, not another direction"): return
 	if not check(ribbon.visible and ribbon.stand and not ribbon.display.visible and not c.public.five_day.done.has("receipt"),"sale feeds out without taking attention or awarding a fact"): return
 	if not await walk("till",point("shop_register")): return
 	await aim(till)

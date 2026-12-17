@@ -141,6 +141,8 @@ func layout_card(data: Dictionary):
 	var packing=data.has("tray")
 	packing_cue.visible=packing
 	inset.visible=not (escape or wrap or crossing or packing)
+	# A special cue can also be a hold (e.g. helping a trapped partner).
+	if not inset.visible: grow_vertical=GROW_DIRECTION_END
 	shell.shadow_size=0 if not inset.visible else 6
 	if packing:
 		if card_layout!="packing":
@@ -186,10 +188,14 @@ func layout_card(data: Dictionary):
 		shell.bg_color=Color("#0a0f12ba") if lean else Color("#0a0f12db")
 		shell.set_corner_radius_all(4 if lean else 0)
 		set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT if beside_care or by_caption or layout=="short_side" else Control.PRESET_CENTER_BOTTOM)
+		grow_vertical=GROW_DIRECTION_BEGIN if layout=="short" else GROW_DIRECTION_END
 		if layout=="short_side":
 			offset_left=36; offset_right=384; offset_top=-53; offset_bottom=9
 		elif lean:
-			offset_left=-174; offset_right=174; offset_top=-273; offset_bottom=-211
+			offset_left=-174; offset_right=174; # Two lines of the licensed CJK font need 67 px, not 62.
+			# Keep the lower edge clear of the 690 px field prompt even
+			# if a wider localisation wraps onto an extra line.
+			offset_top=-286; offset_bottom=-218
 		elif layout=="instrument":
 			offset_left=-168; offset_right=168; offset_top=-252; offset_bottom=-152
 		elif by_caption:

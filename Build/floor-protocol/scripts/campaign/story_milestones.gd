@@ -14,8 +14,19 @@ var money_remaining=0.0
 var money_presented=false
 var wallet_scope={}
 var wallet_id=0
+# A displayed task has identity, not just a caption. A group, chapter
+# transition, wallet settlement or rollback is never the same as a hold.
+var single={}
+var artwork=""
+
+func visible_receipt(view: Dictionary,shown: String) -> Dictionary:
+	if single.is_empty() or remaining<=0. or not presented: return {}
+	var story=view.get("five_day",{})
+	if story.get("event","")!=single.event or not story.get("done",{}).get(single.id,false): return {}
+	return single if shown.get_slice("\n",0)=="✓ "+single.title else {}
 
 func reset():
+	single={}; artwork=""
 	previous={}; text=""; remaining=0.0; presented=false
 	money_text=""; money_remaining=0.0; money_presented=false; wallet_scope={}; wallet_id=0
 
@@ -28,19 +39,25 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 	var sale=f.get("counter_sale",{})
 	snapshot["sale"]=int(sale.get("serial",0))
 	var committed=false
+	var record={}
 	var rebaseline_wallet=false
 	if not previous.is_empty() and snapshot.seed==previous.seed and snapshot.elapsed>=previous.elapsed:
 		if snapshot.event==previous.event and snapshot.history==previous.history:
 			# A checkpoint rollback removes done keys. Rebaseline without a reward.
 			if previous.done.keys().all(func(key): return snapshot.done.has(key)):
 				var added=[]
+				var recent=""
 				for task in Rules.current(view).tasks:
 					if not snapshot.done.has(task.id) or previous.done.has(task.id): continue
 					if snapshot.event=="D4-02" and task.id.begins_with("board_"): continue
+					var count=added.size()
 					if snapshot.event=="D4-02" and task.id in ["food","water"]:
 						# Having enough at home isn't a transaction.
 						if snapshot.sale>previous.sale and sale.task==task.id: added.append(sale.text)
 					else: added.append(Rules.task_receipt(snapshot.event,task))
+					if count<added.size(): recent=task.id
+				if added.size()==1:
+					record={"event":snapshot.event,"id":recent,"title":str(added.front())}
 				if not added.is_empty():
 					text="✓ "+str(added.back()) if added.size()==1 else "✓ 已完成 %s 项行动"%added.size()
 					remaining=4.5
@@ -58,22 +75,32 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 		rebaseline_wallet=not previous.is_empty()
 	if committed:
 		presented=false
+		single=record
+		artwork=""
 		var gains=[]
 		for key in UNLOCKS:
-			if snapshot.items.get(key,false) and not previous.items.get(key,false): gains.append(UNLOCKS[key])
+			if snapshot.items.get(key,false) and not previous.items.get(key,false):
+				gains.append(UNLOCKS[key])
+				if artwork.is_empty() and key!="nurse_channel": artwork=key
 		for key in SUPPLIES:
 			var quantity=int(snapshot.supplies.get(key,0))-int(previous.supplies.get(key,0))
-			if quantity>0: gains.append(SUPPLIES[key]+" +%s"%quantity)
+			if quantity>0:
+				gains.append(SUPPLIES[key]+" +%s"%quantity)
+				if artwork.is_empty(): artwork=key
 		if gains.is_empty() and snapshot.evidence>previous.evidence: gains.append("新记录 +%s"%(snapshot.evidence-previous.evidence))
 		if not gains.is_empty(): text+="\n"+" · ".join(gains.slice(0,3))
 	# An unsafe choice is not an accomplishment. Leave the chase objective
 	# visible and only acknowledge getting everyone back behind the door.
+	if committed and not single.is_empty() and single.event+"/"+single.id in [
+		"D1-02/enter","D1-02/accuse","D1-02/speaker","D1-03/open","D2-01/open","D5-05/cross"]:
+		text=""; remaining=0.
 	if committed and snapshot.event=="D4-01" and snapshot.done.has("open") and not snapshot.done.has("escape"):
 		text=""; remaining=0.
 	# Taking a seat, lifting the box and looking up at the runners already
 	# have immediate physical feedback. The inventory shows the exact count.
 	if committed and (previous.event in ["D3-04","D5-02","D5-03","D5-06"] or (previous.event=="D3-03" and (snapshot.event!="D3-03" or snapshot.done.has("pack") or not snapshot.done.has("share")))):
 		text=""; remaining=0.
+	if remaining<=0. or text.is_empty(): single={}; artwork=""
 	observe_wallet(wallet,rebaseline_wallet)
 	previous=snapshot
 	# Hidden receipts still expire; only an unseen, live receipt gets one readable window.
@@ -82,7 +109,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 	if money_remaining>0 and can_present and not money_presented:
 		money_remaining=maxf(money_remaining,FIRST_VISIBLE_SECONDS); money_presented=true
 	var lines=[]
-	if remaining>0 and can_present: lines.append(text)
+	if remaining>0 and can_present and not text.is_empty(): lines.append(text)
 	if money_remaining>0 and can_present: lines.append(money_text)
 	return "\n".join(lines)
 
