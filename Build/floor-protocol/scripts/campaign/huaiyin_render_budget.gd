@@ -128,14 +128,13 @@ static func retire_base_occluders(map: Node3D) -> int:
 	return baked.get_child_count()
 
 static func apply_tree_lods(map: Node3D) -> int:
-	# The optimized base surface is byte-identical; three additional index
-	# levels only reduce distant detail. Both desktop renderers select the
-	# index buffer per lens, including small security-camera viewports.
 	if RenderingServer.get_current_rendering_method() not in ["forward_plus","gl_compatibility"]: return 0
 	var decoration=map.get_node_or_null("Decoration")
 	if not decoration: return 0
 	var candidate: ArrayMesh=load(TREE_LOD)
-	var sources={}; var count=0
+	var leaves: ShaderMaterial
+	var bark: ShaderMaterial
+	var count=0
 	for feature in decoration.get_children():
 		if not str(feature.name).begins_with("FEATURE-"): continue
 		for node in feature.get_children():
@@ -144,12 +143,25 @@ static func apply_tree_lods(map: Node3D) -> int:
 			var source=node.mesh
 			if not source is ArrayMesh or source.get_surface_count()!=1: continue
 			if source.surface_get_array_len(0)!=220050 or source.surface_get_array_index_len(0)!=1244160: continue
-			if not sources.has(source):
-				var mesh=candidate if sources.is_empty() else candidate.duplicate()
-				mesh.surface_set_material(0,source.surface_get_material(0))
-				sources[source]=mesh
+			if not leaves:
+				leaves=ShaderMaterial.new()
+				leaves.shader=preload("res://shaders/street_sophora.gdshader")
+				bark=ShaderMaterial.new()
+				bark.shader=preload("res://shaders/avenue_bark.gdshader")
+				bark.set_shader_parameter("bark",preload("res://huaiyin_v6/assets/trailer/BarkDecidious.jpg"))
+				bark.set_shader_parameter("grain",preload("res://assets/fieldwork/ash.png"))
+				bark.set_shader_parameter("wash",preload("res://assets/fieldwork/rain_limewash.png"))
+			# Keep every branch, placement, collision and the authored source
+			# unmodified. Only fit the four parts of this specific prefab.
+			for limb in feature.get_children():
+				if limb is MeshInstance3D and limb.mesh is ArrayMesh and limb.mesh.get_surface_count()==1 and limb.mesh.surface_get_array_len(0) in [332,4648,2988,664]:
+					limb.material_override=bark
 			node.set_meta("lod_source_mesh",source)
-			node.mesh=sources[source]; node.lod_bias=8.0; count+=1
+			node.mesh=candidate
+			node.material_override=leaves
+			node.extra_cull_margin=.12
+			node.lod_bias=1.0
+			count+=1
 	return count
 
 # Only the distant metal and cornice trim gets new index levels. Godot picks
