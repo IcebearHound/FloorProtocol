@@ -20,6 +20,20 @@ func photograph(label: String):
 		var img=view.get_texture().get_image()
 		check(img.save_webp(folder.path_join(label+".webp"),true,.96)==OK,"saving "+label)
 
+func check_mouth(actor):
+	var face=Face.new(); actor.add_child(face); face.set_process(false); face.bind(actor)
+	var contact=preload("res://scripts/actor_equipment.gd").new()
+	contact.actor=actor; contact.rig=actor.skeleton
+	for yaw in [0.,1.15]:
+		actor.rotation.y=yaw
+		face.follow_lips(actor)
+		var held=contact.pizza_mouth()
+		check(face.head_bone>=0 and held.get("source")=="articulated_skin_lip_seam","live lip anchor "+actor.appearance)
+		check(held.get("point",Vector3.ZERO).distance_to(face.global_transform*Vector3(0,0,.008))<.001,"food follows lips "+actor.appearance)
+	actor.rotation.y=0.
+	contact.free()
+	face.free()
+
 func run():
 	if DisplayServer.get_name()=="headless": quit(1); return
 	root.unfocusable=true; root.position=Vector2i(-32000,-32000)
@@ -45,8 +59,25 @@ func run():
 		check(data[Mesh.ARRAY_VERTEX].size()>3000 and data[Mesh.ARRAY_WEIGHTS].size()==8*data[Mesh.ARRAY_VERTEX].size(),"skinned detail "+entry.key)
 		if mesh.surface_get_material(0) is ShaderMaterial:
 			count+=1
-			check(mesh.surface_get_material(0).get_shader_parameter("plate")!=null,"missing face plate "+entry.key)
-	check(count==22 and entries.size()==81,"cast coverage")
+			var slot=mesh.surface_find_by_name("portrait")
+			check(slot>0 and mesh.has_meta("lip_socket"),"articulated portrait "+entry.key)
+			if slot<0: continue
+			var skin=mesh.surface_get_arrays(slot)
+			var n=skin[Mesh.ARRAY_VERTEX].size()
+			check(n>17000 and skin[Mesh.ARRAY_WEIGHTS].size()==8*n,"anatomical skin "+entry.key)
+			check(skin[Mesh.ARRAY_CUSTOM0]!=null and skin[Mesh.ARRAY_CUSTOM0].size()==4*n,"lid and lip motion "+entry.key)
+			check(mesh.surface_get_material(slot).get_shader_parameter("plate")!=null,"missing face plate "+entry.key)
+			var fabric=mesh.surface_get_material(0)
+			check(mesh.surface_get_name(0)=="garment" and fabric.get_shader_parameter("atlas")!=null,"outfit "+entry.key)
+			if fabric.get_shader_parameter("style")>=0:
+				check(fabric.get_shader_parameter("tailoring")!=null,"tailored skin "+entry.key)
+			var masked=entry.key.get_file() in ["Character_21_Police","Character_22_Police"]
+			check(mesh.surface_find_by_name("hood" if masked else "hair")>slot or entry.key.ends_with("Character_13"),"head covering "+entry.key)
+			var hand_vertices=0
+			for p in data[Mesh.ARRAY_TEX_UV2]:
+				if p.y<0.: hand_vertices+=1
+			check(hand_vertices>1000,"fitted hands "+entry.key)
+	check(count==81 and entries.size()==81,"cast coverage")
 	# The stored scenes predate current casting. Use the real director to
 	# reconcile each appearance and attach its dialogue area before rendering.
 	var director=preload("res://scripts/campaign/chapter_director.gd").new()
@@ -62,8 +93,11 @@ func run():
 			actor.position=Vector3((col-1)*.425,0,0); actor.rotation=Vector3.ZERO; actor.show()
 			actor.set_process(false); actor.animation.seek(0,true); actor.animation.pause()
 			check(actor.detailed_face!=null and actor.appearance==Residents.SKINS[i],"packed resident "+str(i))
+			check_mouth(actor)
 			group.append(actor)
 		await photograph("residents-"+str(row))
+		for actor in group: actor.rotation_degrees.y=85
+		await photograph("profile-"+str(row))
 		for actor in group:
 			actor.rotation_degrees.y=48
 			actor.animation.play("motion/walk"); actor.animation.seek(.23,true); actor.animation.pause()
@@ -81,9 +115,22 @@ func run():
 		face.expression="silent" if i==2 else "smile"; face.shape(0. if i==0 else 1.)
 		faces.append(face)
 		wardrobe.apply_outfit({"avatar":actor,"home_outfit":i})
-		check(actor.detailed_face.get_active_material(0).get_shader_parameter("plate")!=null,"wardrobe preserves face")
+		var slot=actor.detailed_face.mesh.surface_find_by_name("portrait")
+		check(actor.detailed_face.get_active_material(slot).get_shader_parameter("plate")!=null,"wardrobe preserves face")
 		check(actor.detailed_face.get_instance_shader_parameter("expression")==[0.,1.,-1.][i],"isolated expression "+str(i))
 	await photograph("expressions")
+	var doctor=actors[0]
+	doctor.clock=doctor.blink_at+.08
+	doctor.animate_eyes()
+	check(doctor.detailed_face.get_instance_shader_parameter("blink")==1. and actors[1].blink_amount==0.,"independent blink")
+	await photograph("blink")
+	doctor.clock+=.2
+	doctor.animate_eyes()
+	check(doctor.detailed_face.get_instance_shader_parameter("blink")==0.,"reopen eyes")
+	doctor.locomotion="sleep"; doctor.animate_eyes()
+	check(doctor.blink_amount==1. and actors[1].blink_amount==0.,"eyes closed while asleep")
+	doctor.locomotion="idle"; doctor.animate_eyes()
+	check(doctor.blink_amount==0.,"awake after sleep")
 	for i in 3:
 		faces[i].free()
 		check(actors[i].detailed_face.get_instance_shader_parameter("expression")==0.,"expression cleared")
@@ -93,8 +140,10 @@ func run():
 	wardrobe.apply_outfit({"avatar":actors[1],"home_outfit":1})
 	check(actors[1].detailed_face.get_active_material(1) is StandardMaterial3D,"glasses survive change")
 	actors[0].change_appearance("cast/psx/Character_05")
-	check(actors[0].detailed_face==null and actors[0].model.find_children("*","MeshInstance3D",true,false)[0].get_active_material(0)!=null,"regular skin")
+	check(actors[0].detailed_face!=null and actors[0].detailed_face.mesh.surface_find_by_name("portrait")>0,"registry skin")
 	await photograph("change")
+	actors[0].change_appearance("characters/employee")
+	check(actors[0].detailed_face==null and actors[0].model.find_children("*","MeshInstance3D",true,false)[0].get_active_material(0)!=null,"non-registry skin")
 	view.free()
 	print("CAST_DETAIL employees=",entries.size()," faces=",count," failures=",failures)
 	quit(0 if failures.is_empty() else 1)

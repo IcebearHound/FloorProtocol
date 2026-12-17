@@ -25,6 +25,9 @@ var animation_resume_active=true
 var animation_resume_mode=Node.PROCESS_MODE_INHERIT
 var motion_visibility: VisibleOnScreenNotifier3D
 var detailed_face: MeshInstance3D
+var blink_at=0.
+var blink_amount=0.
+var glance_at=0.
 
 func _ready():
 	add_to_group("dialogue_actors")
@@ -49,7 +52,8 @@ func _ready():
 	# Older packed seated actors can contain an already-lowered model root.
 	# Rebuilding from that pose subtracts the seated drop for a second time.
 	var legacy_seated=locomotion=="seated" and not model.has_meta("equipment_rest_transform")
-	if int(baked.get_meta("motion_revision",0))<Motion.REVISION or legacy_seated:
+	var refit=not is_equal_approx(Motion.arm_clearance(appearance),baked.get_meta("relaxed_arms",0.))
+	if int(baked.get_meta("motion_revision",0))<Motion.REVISION or legacy_seated or refit:
 		baked.stop(); remove_child(baked); baked.queue_free()
 		for rig in rigs: rig.reset_bone_poses()
 		if model.has_meta("equipment_rest_transform"):
@@ -113,10 +117,31 @@ func install_detail():
 			if body.mesh.surface_get_material(0) is ShaderMaterial:
 				body.set_surface_override_material(0,null)
 				detailed_face=body
+				blink_amount=0.
+				blink_at=clock+1.7+float(get_instance_id()%263)*.011
+				glance_at=blink_at-.92
 				return
 			body.set_surface_override_material(0,original)
 		preload("res://scripts/campaign/surface_finish.gd").clothing(body)
 		break
+
+func animate_eyes():
+	# Drive only this mesh instance, without advancing gameplay randomness or
+	# writing shader parameters on every frame between blinks.
+	var closed=locomotion in ["sleep","death"] or action in ["sleep","death"]
+	if not closed and clock>=glance_at:
+		# Sub-millimetre eye movement, smaller when facing the dialogue camera.
+		var phase=clock+float(get_instance_id()%97)
+		var offset=Vector2(sin(phase*3.8)*.71,cos(phase*2.6)*.31)
+		detailed_face.set_instance_shader_parameter("glance",offset*(.36 if dialogue_active else 1.))
+		glance_at=clock+1.16+sin(phase)*.59
+	if not closed and clock<blink_at and blink_amount==0.: return
+	var t=clock-blink_at
+	var amount=1. if closed else smoothstep(.0,.074,t)*(1.-smoothstep(.091,.204,t))
+	if not closed and t>=.204: blink_at=clock+3.7+sin(clock*2.1)*1.12
+	if amount!=blink_amount:
+		blink_amount=amount
+		detailed_face.set_instance_shader_parameter("blink",amount)
 
 func find_nodes(n: Node):
 	if n is MeshInstance3D: preload("res://scripts/asset_library.gd").bind_parent_skin(n)
@@ -206,7 +231,9 @@ func _process(delta):
 			# Generated clips contain pose tracks only. Catch up the current
 			# clip before showing it; story/action deadlines kept advancing.
 			if animation_resume_active: animation.advance(maxf(0,clock-animation_sleep_time))
-	if rendered: face_dialogue()
+	if rendered:
+		face_dialogue()
+		if is_instance_valid(detailed_face): animate_eyes()
 	if not animation: return
 	if clock<action_until: return
 	action=""

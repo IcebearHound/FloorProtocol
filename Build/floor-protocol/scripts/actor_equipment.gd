@@ -72,13 +72,20 @@ func arm_bone(bone: int,side: String="right") -> bool:
 		bone=rig.get_bone_parent(bone)
 	return false
 
+func arm_surface_count(mesh: Mesh) -> int:
+	# Detailed cast skins keep both arms, hands and all sleeve weights in
+	# the garment. Do not scan the much denser head, glasses and hair.
+	if mesh is ArrayMesh and mesh.get_surface_count()>0 and mesh.surface_get_name(0)=="garment":
+		return 1
+	return mesh.get_surface_count()
+
 func build_well_arm_mesh(source: MeshInstance3D,side: String="right") -> Dictionary:
 	var result=ArrayMesh.new(); var surfaces=[]; var allowed={}
 	for bind in source.skin.get_bind_count():
 		var bone=source.skin.get_bind_bone(bind)
 		if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
 		if bone>=0 and bone<rig.get_bone_count() and arm_bone(bone,side): allowed[bind]=true
-	for surface in source.mesh.get_surface_count():
+	for surface in arm_surface_count(source.mesh):
 		if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
 		var arrays=source.mesh.surface_get_arrays(surface)
 		var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
@@ -176,7 +183,7 @@ func cache_well_palm_skin():
 			var bone=source.skin.get_bind_bone(bind)
 			if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
 			binds.append(bone)
-		for surface in source.mesh.get_surface_count():
+		for surface in arm_surface_count(source.mesh):
 			if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
 			var arrays=source.mesh.surface_get_arrays(surface)
 			var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
@@ -305,7 +312,7 @@ func cache_palms():
 				var bone=mesh.skin.get_bind_bone(bind)
 				if bone<0: bone=rig.find_bone(mesh.skin.get_bind_name(bind))
 				indices.append(bone); binds.append(pose.affine_inverse()*world_pose(bone)*mesh.skin.get_bind_pose(bind) if bone>=0 else Transform3D.IDENTITY)
-			for surface in mesh.mesh.get_surface_count():
+			for surface in arm_surface_count(mesh.mesh):
 				var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
 				if bones==null or weights==null or vertices.is_empty(): continue
 				var stride=int(bones.size()/vertices.size())
@@ -703,7 +710,7 @@ func pizza_mouth() -> Dictionary:
 	var mesh=source.get_ref() if source is WeakRef else null
 	if is_instance_valid(mesh) and mesh.mesh==pizza_face_cache.mesh and mesh.skin==pizza_face_cache.skin:
 		var head=mesh.global_transform*rig.get_bone_global_pose(pizza_face_cache.bone)
-		return {"point":head*pizza_face_cache.local,"source":"original_head_Skin_lower_face_band"}
+		return {"point":head*pizza_face_cache.local,"source":pizza_face_cache.label}
 	var head_bone=-1
 	for bone in rig.get_bone_count():
 		if actor.Motion.tag(rig.get_bone_name(bone))=="head": head_bone=bone; break
@@ -711,6 +718,13 @@ func pizza_mouth() -> Dictionary:
 	var meshes=[]; actor.Motion.collect_meshes(actor.model,meshes)
 	for node in meshes:
 		if not node.skin or node.get_node_or_null(node.skeleton)!=rig: continue
+		if node.mesh and node.mesh.has_meta("lip_socket"):
+			# The seam is known in head-bone space. Hair volume and posture
+			# must not move food up to the nose or below the chin.
+			var local=node.mesh.get_meta("lip_socket")*Vector3(0,0,.008)
+			var joint=node.global_transform*rig.get_bone_global_pose(head_bone)
+			pizza_face_cache={"source":weakref(node),"mesh":node.mesh,"skin":node.skin,"bone":head_bone,"local":local,"label":"articulated_skin_lip_seam"}
+			return {"point":joint*local,"source":pizza_face_cache.label}
 		var indices=[]; var binds=[]
 		for bind in node.skin.get_bind_count():
 			var bone=node.skin.get_bind_bone(bind)
@@ -748,6 +762,6 @@ func pizza_mouth() -> Dictionary:
 		# point. The 8mm outward clearance avoids pushing through closed lips.
 		var mouth=actor.to_global(Vector3(center.x,height,front+.008))
 		var head=node.global_transform*rig.get_bone_global_pose(head_bone)
-		pizza_face_cache={"source":weakref(node),"mesh":node.mesh,"skin":node.skin,"bone":head_bone,"local":head.affine_inverse()*mouth}
+		pizza_face_cache={"source":weakref(node),"mesh":node.mesh,"skin":node.skin,"bone":head_bone,"local":head.affine_inverse()*mouth,"label":"original_head_Skin_lower_face_band"}
 		return {"point":mouth,"source":"original_head_Skin_lower_face_band"}
 	return {}

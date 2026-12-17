@@ -14,12 +14,13 @@ func run():
 	var settings=Environment.new()
 	settings.background_mode=Environment.BG_COLOR; settings.background_color=Color("1a2520")
 	settings.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-	settings.ambient_light_color=Color.WHITE; settings.ambient_light_energy=.7
+	settings.ambient_light_color=Color("e0eaff"); settings.ambient_light_energy=.61
 	env.environment=settings; stage.add_child(env)
-	var light=DirectionalLight3D.new(); light.rotation_degrees=Vector3(-20,-25,0); stage.add_child(light)
+	var light=DirectionalLight3D.new(); light.rotation_degrees=Vector3(-24,-32,0); light.light_energy=1.42; stage.add_child(light)
+	var rim=DirectionalLight3D.new(); rim.rotation_degrees=Vector3(-16,128,0); rim.light_color=Color("c1dcff"); rim.light_energy=1.36; stage.add_child(rim)
 	var camera=Camera3D.new(); stage.add_child(camera)
 	# Leave the top 10 px clear for the registry and phone sub-rectangles.
-	camera.projection=Camera3D.PROJECTION_ORTHOGONAL; camera.size=.79
+	camera.projection=Camera3D.PROJECTION_ORTHOGONAL; camera.size=.65
 	camera.position=Vector3(0,1.53,3); camera.current=true
 	var atlas=Image.create_empty(972,972,false,Image.FORMAT_RGBA8)
 	var entries=load("res://scripts/cast.gd").employees()
@@ -28,6 +29,19 @@ func run():
 		body.build(false,3,entries[i].key)
 		body.animation.play("motion/idle"); body.animation.seek(.15,true); body.animation.pause()
 		body.set_process(false)
+		# Both registry (58x55) and phone (56x57) crop this square.
+		# Anchor to the mouth rather than letting a tall hairstyle or
+		# shorter rig shift the eyes between neighbouring portraits.
+		if body.detailed_face and body.detailed_face.mesh.has_meta("lip_socket"):
+			var rig=body.skeleton
+			for b in rig.get_bone_count():
+				if body.Motion.tag(rig.get_bone_name(b))!="head": continue
+				var joint=rig.global_transform*rig.get_bone_global_pose(b)
+				var mouth=joint*body.detailed_face.mesh.get_meta("lip_socket")
+				camera.position.y=mouth.origin.y-.052
+				break
+		else:
+			camera.position.y=1.58
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var img=view.get_texture().get_image(); img.convert(Image.FORMAT_RGBA8)

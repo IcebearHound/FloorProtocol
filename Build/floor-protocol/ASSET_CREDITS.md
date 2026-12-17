@@ -335,9 +335,9 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 ### 近景人物 · assets/cast_detail
 
-81 套外观沿用工程内 Characters_psx_01 的原骨架、蒙皮和基础服装贴图。两张虚构成年人物面部图集（plates_0、plates_1）和一张服装图集（plates_2）由 OpenAI ImageGen 生成，保存为带 mipmap 的 Godot 纹理资源。22 套外观使用单独标定的五官，六名住户另有服装细节。眼镜为工程自制的蒙皮网格。
+81 套外观保留 Characters_psx_01 的骨架、躯干和基础服装贴图。头颈及手部取自 Dan Ulrich 的 **Body Female - Realistic** 和 **Body Male - Realistic**（[Blender Studio Human Base Meshes v1.4.1](https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip)，CC0）。[anatomy.npz](dev/cast/anatomy.npz) 保存裁切后的局部网格、轮廓和遮蔽数据。眼球、发束、眼镜、针织面罩、翻领和表情形变由工程生成，沿用各自的动作骨架。
 
-在工程目录用项目指定的 Godot 依次执行 `--headless --script res://dev/bake_cast_detail.gd`（重建网格，可在 `--` 后指定如 `07 23_Female_Doctor`）、`--script res://dev/generate_staff_grid.gd`（重新渲染选人和手机共用图集，完成后让编辑器重新导入）。用 `--script res://dev/qa_cast_detail.gd` 验证剧情选角、行走、换装及表情，设置 `FLOOR_PROTOCOL_QA_DIR` 可保存近景。
+五张虚构成年人物面部图集（plates_0、1、4、5、6）和三张服装图集（plates_2、3、7）由 OpenAI ImageGen 生成，保存为带 mipmap 的 Godot 纹理。游戏直接读取拟合后的网格和纹理；标定、重建及选人头像的更新步骤见[人物制作说明](dev/cast/README.md)。
 
 ### 第一人称持物 · assets/fieldwork/field_hand.glb
 

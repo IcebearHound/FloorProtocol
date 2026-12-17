@@ -49,6 +49,29 @@ static func cache_signature(avatar: Node3D,rigs: Array) -> String:
 			data.append([rig.get_bone_name(bone),rig.get_bone_parent(bone),rig.get_bone_pose_position(bone),rig.get_bone_pose_rotation(bone),rig.get_bone_pose_scale(bone)])
 	return var_to_str(data).sha256_text()
 
+# These imported rigs have different elbow axes, hand lengths and hip widths.
+# Resting abduction measured against the fitted fingertips and clothed thigh.
+# Leave active grips and gestures on their authored trajectories.
+static func arm_clearance(key: String) -> float:
+	if not key.begins_with("cast/psx/Character_"): return 0.
+	match key.get_file().trim_prefix("Character_"):
+		"16","21_Police","43_Female": return deg_to_rad(1.)
+		"14","22_Female_Firefighter","25_Female_Police","39_Female","Female_10": return deg_to_rad(2.)
+		"Female_13","19_Female_Police","24_Female_Doctor","26_Female_Police","44_Female","45_Female","Female_06","Female_12","Female_14","Male_37","Male_40": return deg_to_rad(3.)
+		"17_Female_Police","30_Female","Female_05","20_Female_Police","33_Female","Female_16","Male_36","Male_39": return deg_to_rad(4.)
+		"23_Female_Doctor","23_Firefighter","29_Female","Female_03","Female_11","40_Female","Male_33","Male_38": return deg_to_rad(5.)
+		"32_Female","Female_15","34_Female": return deg_to_rad(6.)
+		"Male_35": return deg_to_rad(7.)
+		"Female_02","35_Female","37_Female","38_Female": return deg_to_rad(8.)
+		"31_Female","Female_04","Female_08","Female_09": return deg_to_rad(9.)
+		"Male_34","36_Female","46_Female": return deg_to_rad(10.)
+		"32": return deg_to_rad(11.)
+		"41_Female","10","11","05","07","08","17_Police","19_Police","42_Female": return deg_to_rad(12.)
+		"21_Female_Firefighter","Female_07","26_Doctor": return deg_to_rad(13.)
+		"12","06","22_Police": return deg_to_rad(14.)
+		"30","09","24_Firefighter": return deg_to_rad(16.)
+	return 0.
+
 static func build(avatar: Node3D) -> Dictionary:
 	var rigs=[]
 	find_rigs(avatar.model,rigs)
@@ -59,6 +82,8 @@ static func build(avatar: Node3D) -> Dictionary:
 	var player=AnimationPlayer.new()
 	player.name="Motion"
 	player.set_meta("motion_revision",REVISION)
+	var splay=arm_clearance(avatar.appearance)
+	if splay>0.: player.set_meta("relaxed_arms",splay)
 	avatar.add_child(player)
 	player.root_node=NodePath("..")
 	var signature=cache_signature(avatar,rigs)
@@ -114,6 +139,8 @@ static func build(avatar: Node3D) -> Dictionary:
 				for k in range(1 if role=="" else 33):
 					var t=float(k)/32
 					var angles=visitor_pose(role,t) if visitor else pose(role,action,t,avatar.uncanny)
+					if splay>0. and role.ends_with("_forearm") and action in ["idle","walk","run","crouch","hide","hide_crouch","seated","jump"]:
+						angles.z+=splay if role=="left_forearm" else -splay
 					if heavy and action=="idle": angles+=HeavySkin.breathe(role,t)
 					if rig.name=="GeneratedRig" and action.begins_with("kill") and role.ends_with("_arm"):
 						angles.z=(.32 if role.begins_with("left") else -.32)*smoothstep(0,.12,t*Timeline.DURATION)

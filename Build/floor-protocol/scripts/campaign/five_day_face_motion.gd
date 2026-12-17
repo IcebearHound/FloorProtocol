@@ -1,5 +1,5 @@
 extends Node3D
-## Detailed faces deform the painted lip line in skinned UV space. Other
+## Detailed faces deform their own eyelids and lips. Other
 ## visitors retain the original tracked lip geometry.
 var detailed_face: MeshInstance3D
 @export var expression="smile"
@@ -19,6 +19,10 @@ func bind(avatar):
 	detailed_face=avatar.detailed_face
 	if detailed_face:
 		lip.hide(); mouth.hide()
+		for i in avatar.skeleton.get_bone_count():
+			if avatar.Motion.tag(avatar.skeleton.get_bone_name(i))=="head":
+				head_bone=i; break
+		follow_lips(avatar)
 		return
 	mouth_offset.y=MOUTH_HEIGHT.get(avatar.appearance,.027)
 	if avatar.skeleton:
@@ -76,10 +80,18 @@ func shape(value: float):
 func _exit_tree():
 	if is_instance_valid(detailed_face): detailed_face.set_instance_shader_parameter("expression",0.)
 
+func follow_lips(avatar):
+	if head_bone<0 or not detailed_face.mesh.has_meta("lip_socket"): return
+	top_level=true
+	var joint=avatar.skeleton.global_transform*avatar.skeleton.get_bone_global_pose(head_bone)
+	global_transform=joint*detailed_face.mesh.get_meta("lip_socket")
+
 func _process(delta: float):
 	clock+=delta
 	var avatar=avatar_ref.get_ref() if avatar_ref else null
-	if avatar and not is_instance_valid(detailed_face):
+	if avatar and is_instance_valid(detailed_face):
+		follow_lips(avatar)
+	elif avatar:
 		top_level=true; var at=avatar.global_position+Vector3(0,1.64,.105)
 		var basis=avatar.global_basis.orthonormalized()
 		if avatar.skeleton and head_bone>=0:

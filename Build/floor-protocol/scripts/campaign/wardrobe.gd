@@ -66,6 +66,14 @@ func apply_outfit(p):
 			node.mesh=original
 			for s in range(materials.size()): node.set_surface_override_material(s,materials[s])
 			continue
+		if original.surface_get_name(0)=="garment":
+			# The detailed body already carries a cloth mask. Share its Skin,
+			# including custom face motion data and unpainted accessories.
+			node.set_meta("outfit_masked",original)
+			var tailored=materials[0].duplicate()
+			tailored.set_shader_parameter("cloth_color",COLORS[p.home_outfit])
+			node.set_surface_override_material(0,tailored)
+			continue
 		if not node.has_meta("outfit_masked"):
 			var masked=ArrayMesh.new()
 			for s in range(original.get_surface_count()):
