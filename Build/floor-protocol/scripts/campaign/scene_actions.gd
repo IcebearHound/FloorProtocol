@@ -115,6 +115,8 @@ func hints(key: String) -> String:
 		if c.access.shafts.has(str(c.targets[key].get_meta("shaft",""))): return "同伴正在爬梯"
 		return "[ E ] "+str(c.targets[key].get_meta("title","使用梯道"))
 	var station=key; key=c.Layout.base_key(key)
+	if key=="duty_partition":
+		return "[ E ] 敲门" if is_instance_valid(c.elevator.landing_door) and c.elevator.landing_door.reachable(c,c.game.local_player) else ""
 	if key=="lift_control": return "[ E ] 选择楼层"
 	if key=="records" and talking.is_empty(): return "[ 鼠标左键 / E ] 与保安核对登记"
 	if key=="bath_window":
@@ -178,6 +180,11 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_E and CabinetPolicy.network(key): c.request("cabinet","toggle",key); return true
 		if code==KEY_Q and cabinet.can_hide: c.request("cabinet","hide",key); return true
 		if cabinet.can_hide and code in [KEY_E,KEY_C,KEY_V]: return true
+		return false
+	if key=="duty_partition":
+		if code==KEY_E and is_instance_valid(c.elevator.landing_door) and c.elevator.landing_door.reachable(c,c.game.local_player):
+			c.request("lift","knock",key)
+			return true
 		return false
 	if key=="lift_control":
 		if code==KEY_E: c.open_panel("lift_control"); return true

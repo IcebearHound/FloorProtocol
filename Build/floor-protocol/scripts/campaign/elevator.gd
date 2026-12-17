@@ -3,7 +3,13 @@ extends RefCounted
 const HEIGHTS=[-9.6,-6.4,-3.2,0.0,3.2]
 const LABELS=["B1 地下车库","1F 入户大堂","2F 住户层","3F 我的住所","4F 住户层"]
 const CENTER=Vector3(11,0,4.65)
+const Car=preload("res://scripts/campaign/huaiyin_car.gd")
+const Face=preload("res://scripts/campaign/lift_face.gd")
+const Line=preload("res://scripts/campaign/lift_intercom.gd")
 const SPEED=1.8
+var carrier
+var silver
+var landing_door
 const WALK_SPEED=1.65
 const WALK_LIMIT=Vector2(.83,.68)
 var c
@@ -59,9 +65,22 @@ func save_position(p) -> Vector3:
 	var rig=c.map.get_node_or_null("ResidentialElevator")
 	var at=center(); at.y=heights()[clampi(int(state.get("floor",default_floor())),0,heights().size()-1)]
 	return c.ORIGIN+at+(rig.global_basis*Vector3(0,0,2.5) if rig else Vector3(0,0,2.5))
+func callable_floor(floor_index: int) -> bool:
+	var s=c.public.get("elevator",{})
+	if s.is_empty() or c.public.stage!="home": return false
+	if s.phase in ["idle","opening"] and floor_index==int(s.floor): return false
+	return (Face.lights(s)&(1<<floor_index))==0
+
 func request(id: int,value: String,station: String):
-	if not present() or not value.is_valid_int(): return
-	var destination=int(value)
+	if not present() or not c.game.players.has(id): return
+	if station=="duty_partition" and value=="knock":
+		if is_instance_valid(landing_door): landing_door.accept(c,id)
+		return
+	var call=value=="bell"
+	if call:
+		if station!="lift_control" or heights().size()!=7: return
+	elif not value.is_valid_int(): return
+	var destination=0 if call else int(value)
 	if destination<0 or destination>=heights().size(): return
 	var p=c.game.players[id]; var target=c.targets.get(station)
 	if p.hidden or not is_instance_valid(target): return
@@ -70,9 +89,13 @@ func request(id: int,value: String,station: String):
 		if not inside(p,.05) and not p.lift_riding: c.send_message(id,"请进入轿厢后选择楼层。"); return
 	elif station!="lift_call_"+str(destination) or not c.Reach.accessible(p,target,2.0): return
 	if c.public.stage not in ["home"]: c.send_message(id,"电梯已切入应急停运，请使用楼梯。"); return
-	if destination==int(state.floor) and state.phase=="idle": c.send_message(id,"电梯已在本层，直接进入即可。"); return
+	if call:
+		Line.connect_line(c,id,state)
+		return
+	if destination==int(state.floor) and state.phase in ["idle","opening"]: return
 	if destination!=int(state.target) and destination not in state.queue: state.queue.append(destination)
-	c.public=c.model.public_view(); c.sync_state(); c.send_message(id,"已登记："+labels()[destination]+"。")
+	c.model.data.revision=int(c.model.data.get("revision",0))+1
+	c.public=c.model.public_view(); c.sync_state()
 func capture():
 	for p in c.game.players.values():
 		if not p.hidden and inside(p,.18):
@@ -97,6 +120,9 @@ func accept_motion(p,pos: Vector3,delta: float) -> bool:
 	return true
 func advance(delta: float):
 	var s=c.model.data.elevator
+	if s.has("intercom"):
+		s.intercom-=delta
+		if s.intercom<=0.: s.erase("intercom")
 	if s.phase=="idle": s.dwell=maxf(0,float(s.get("dwell",0))-delta)
 	if s.phase=="idle" and float(s.get("dwell",0))<=0 and not s.queue.is_empty():
 		s.target=int(s.queue.pop_front()); s.phase="closing"; capture()
@@ -134,7 +160,28 @@ func tick(delta: float):
 	if car.position!=cabin_pos: car.position=cabin_pos
 	var levels=heights()
 	var current=int(s.floor)
-	var caption=str(labels()[current]).get_slice(" ",0)
+	var passing=Face.nearest(levels,y) if s.phase=="moving" else current
+	if levels.size()==7 and car.has_node("ElevatorNewCabin"):
+		if not is_instance_valid(carrier) or carrier.get_parent()!=car:
+			carrier=car.get_node_or_null("HuaiyinOne")
+			if not carrier:
+				carrier=Car.new()
+				carrier.install(car,labels())
+		carrier.update_state(s,passing,Face.lights(s))
+		if not is_instance_valid(silver) or silver.get_parent()!=carrier:
+			silver=carrier.get_node_or_null("BlindSpot")
+			if not silver:
+				silver=preload("res://scripts/campaign/lift_silver.gd").new()
+				silver.mount(carrier)
+		silver.update(c,delta,passing)
+		if not is_instance_valid(landing_door):
+			var landing=rig.get_node("Landing6")
+			landing_door=landing.get_node_or_null("NightShift")
+			if not landing_door:
+				landing_door=preload("res://scripts/campaign/seventh_landing.gd").new()
+				landing_door.install(c,landing)
+		landing_door.tick(c,delta)
+	var caption=str(labels()[passing]).get_slice(" ",0)
 	if s.phase=="moving": caption+=" ↑" if levels[int(s.target)]>float(s.y) else " ↓"
 	# The same index names the landing, its button and its authored height.
 	# Do not walk trim, light fittings and labels to rediscover the doors.

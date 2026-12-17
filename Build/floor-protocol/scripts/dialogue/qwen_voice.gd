@@ -77,6 +77,11 @@ func _process(_delta):
 	var actor=emitter.get_ref()
 	if is_instance_valid(actor): player.global_position=actor.global_position+Vector3.UP*1.5
 
+func play_recording(clip: AudioStream):
+	stop()
+	active=true
+	_begin(clip)
+
 func play_line(name_tag: String,value: String) -> bool:
 	stop()
 	var entry=lookup(name_tag,value)

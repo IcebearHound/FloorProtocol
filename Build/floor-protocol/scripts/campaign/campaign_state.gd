@@ -458,6 +458,9 @@ func valid(value: Variant) -> bool:
 		for field in ["y","door"]:
 			if not (lift.get(field) is int or lift.get(field) is float) or not is_finite(float(lift[field])): return false
 		if lift.y<(.149 if v6 else -9.601) or lift.y>(24.151 if apartment else 24.651 if old_apartment else 3.351 if v6 else 3.201) or lift.door<0 or lift.door>1: return false
+		if lift.has("intercom"):
+			var seconds=lift.intercom
+			if not apartment or not (seconds is float or seconds is int) or not is_finite(float(seconds)) or seconds<0 or seconds>32: return false
 		var dwell=lift.get("dwell",0)
 		if not (dwell is int or dwell is float) or not is_finite(float(dwell)) or dwell<0 or dwell>2.5: return false
 		if not lift.get("queue") is Array or lift.queue.size()>stop_count: return false

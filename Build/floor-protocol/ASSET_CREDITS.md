@@ -317,6 +317,10 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 一层盥洗间的釉面砖（jade_porcelain）、四版芦苇花砖（returning_swallow）、潮湿石灰墙（rain_limewash）、双机控制面板（twin_fascia）、洗衣用品包装（flock_powder）及筒内湿衣（inside_spin）为 OpenAI ImageGen 原创贴图。游戏按房间切砖、给釉边倒角，电话和燕子由本局回线状态选取。旋钮、止水阀、线管和线头为程序化网格。
 
+槐荫公寓电梯面板（brushed_call）为 OpenAI ImageGen 原画。游戏将数字、压印、登记灯和对讲按键叠在同一块钢板上，轿厢与放大操作共享图面。内饰混用项目内既有 WoodFine、old_zinc、old_brass、till_formica、returning_swallow 材质。七楼隔墙复用本作值班室的门扇、门链、访客与敲门声。
+
+电梯对讲（lift_zhou、lift_upstairs、lift_mirror、lift_listen）由项目原创台词与虚构人物音色描述经下述 Qwen3-TTS VoiceDesign 离线合成，单独剪辑、均衡和混响后作为录音播放，无真人声音参考。
+
 末班车的站台（opposite_track）、管线（cross_tunnel）、凝露（carriage_condensation）、玻璃掌纹（behind_glass）、燕纹椅布（night_seats）为 OpenAI ImageGen 原画。车窗按既有旅程位移计算视差；轮对、风噪、敲窗和制动声（axles）为项目自制的程序合成音轨。
 
 07 回线磁带机（operator_deck）和下班后的六张印象（shift_prints）为 OpenAI ImageGen 原画。带轮、表头、按键、录音波形、进度和下一次接入由游戏驱动。印象不充当现场照片。

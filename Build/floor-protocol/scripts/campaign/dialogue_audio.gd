@@ -135,6 +135,8 @@ func audible(entry: Dictionary) -> bool:
 	if not is_instance_valid(listener): return false
 	var camera=listener.get("camera")
 	var at=camera.global_position if is_instance_valid(camera) else listener.global_position+Vector3.UP*1.6
+	if entry.get("source_key","")=="lift_control":
+		return absf(at.y-origin.at.y)<2.45 and at.distance_to(origin.at)<5.
 	return at.distance_to(origin.at)<=18.0
 
 func remote_call(entry: Dictionary) -> bool:
@@ -188,7 +190,11 @@ func play(entry: Dictionary):
 		voice.player.attenuation_filter_cutoff_hz=2600.
 		voice.player.volume_db=0.
 		c.five_day.clinic.fittings.echo()
-	if voice.play_line(speaker,str(entry.text)):
+	var take=preload("res://scripts/campaign/lift_intercom.gd").TAKES.get(entry.text) if station=="lift_control" else null
+	if take:
+		voice.play_recording(take)
+		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),take.get_length())
+	elif voice.play_line(speaker,str(entry.text)):
 		var clip=Voice.lookup(speaker,str(entry.text))
 		var duration=float(clip.get("seconds",0))*Pace.SPEECH_RATE/voice.player.pitch_scale
 		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),duration)

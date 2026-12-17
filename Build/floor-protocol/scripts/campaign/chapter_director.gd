@@ -545,6 +545,10 @@ func rebalance_team():
 	public=model.public_view()
 	sync_state()
 
+@rpc("authority","call_remote","reliable")
+func _seventh_tap(uv: Vector2):
+	if is_instance_valid(elevator.landing_door): elevator.landing_door.tap(uv)
+
 @rpc("authority","call_remote","unreliable_ordered")
 func _evacuation_pose(pos: Vector3):
 	if not active or not is_instance_valid(game.local_player) or not pos.is_finite(): return
@@ -1021,7 +1025,10 @@ func _build_content(key: String):
 			option(text,"job_work",key,key)
 		return
 	if key=="lift_control": elevator.options(); return
-	if key.begins_with("lift_call_"): option("呼叫电梯","lift",key.trim_prefix("lift_call_"),key); return
+	if key.begins_with("lift_call_"):
+		var level=key.trim_prefix("lift_call_")
+		if elevator.callable_floor(int(level)): option("呼叫电梯","lift",level,key)
+		return
 	if key!="failure": heading(TITLES.get(public.stage,"本层须知"))
 	var stage=str(public.stage); var day=int(public.day); var daily="d%s_"%day
 	match key:
