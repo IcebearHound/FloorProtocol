@@ -285,6 +285,7 @@ func visuals(delta: float):
 				var age=now-fittings.strike-.10
 				if age>0. and age<.28: angle=.041*sin(age*62.)*exp(-age*14.)
 		hinge.rotation.y=move_toward(hinge.rotation.y,angle,delta*3.8)
+	fittings.machines.tick(fittings,now,state.loaded_at,state.ready_at,fittings.strike,state.collected)
 
 func dialogue(task: String) -> String:
 	match task:

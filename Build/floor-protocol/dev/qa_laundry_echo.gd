@@ -7,6 +7,13 @@ var sounds={}
 var knock_heights=[]
 var origins=[]
 var first_ticket=-1.
+var turning=false
+var empty=false
+var printed=false
+var clear=false
+var stopped=false
+var tracked=false
+var worst_hinge_error=0.
 
 func snapshot(tag: String):
 	if seen.has(tag): return
@@ -23,7 +30,28 @@ func observe():
 		if emitter.playing: sounds[sound]=true
 	if hardware.taps.playing and hardware.taps.position.y not in knock_heights:
 		knock_heights.append(hardware.taps.position.y)
-	if hardware.motor.playing and hardware.motor.get_playback_position()>1.2: snapshot("dial")
+	var machines=hardware.machines
+	var at=float(machines.drive.get_shader_parameter("spin"))
+	var active=float(machines.drive.get_shader_parameter("torque"))
+	if not empty and hardware.loaded<0. and not machines.drive.get_shader_parameter("full") and hardware.dial.text=="待机": empty=true
+	if not printed and hardware.motor.playing and hardware.dial.text.ends_with(" 秒") and machines.drive.get_shader_parameter("full"): printed=true
+	if tracked and hardware.dial.text=="完成" and not machines.swing.get_shader_parameter("full"): clear=true
+	if hardware.motor.playing and active>.37 and at>0. and at<4.*TAU:
+		turning=true
+		snapshot("dial")
+	if turning and not hardware.motor.playing and is_equal_approx(at,TAU*4.) and is_zero_approx(active):
+		stopped=true
+	for row in machines.followers:
+		var expected=row[0].global_transform*row[1]
+		var shown=row[2].global_transform
+		worst_hinge_error=maxf(worst_hinge_error,expected.origin.distance_to(shown.origin))
+	if hardware.cloth.visible and not tracked and absf(laundry.panels.dryer.hinge.rotation.y)>1.1:
+		tracked=true
+		snapshot("open-dryer")
+	if not seen.has("banks"):
+		seen.banks=true
+		print("LAUNDRY_BANK ",machines.fronts," ",machines.covers)
+		check(machines.fronts==16 and machines.covers==32 and machines.followers.size()==2,"16 washer controls, 32 fitted portholes and only two moving fronts")
 	var audio=c.dialogue_audio
 	var row=audio.current
 	var voice=audio.current_voice
@@ -92,6 +120,8 @@ func route():
 	await super.route()
 	process_frame.disconnect(observe)
 	if not failures.is_empty(): return
+	check(empty and printed and clear,"an empty washer, seconds in motion and an empty dryer after pickup")
+	check(turning and stopped and tracked and worst_hinge_error<.0002,"spin comes to rest on host time, fitted lids follow both hinges under .2 mm: "+str(worst_hinge_error))
 	check(clips.has("operator") and clips.operator==clips.get("five_laundry_back",""),"same played voice asset, not another actor reading the line")
 	check(origins.size()==2 and origins[0].distance_to(origins[1])>1.5,"two different physical locations for that one voice")
 	check(sounds.size()==4 and knock_heights.size()==3 and knock_heights[0]>knock_heights[1] and knock_heights[2]<.25,"motor, slide, detent, three descending knocks: "+str(sounds)+" "+str(knock_heights))

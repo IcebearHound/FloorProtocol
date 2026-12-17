@@ -18,6 +18,7 @@ var washer: Node3D
 var dryer: Node3D
 var lamp_paints=[]
 var dial: Label3D
+var machines=preload("res://scripts/campaign/laundry_portholes.gd").new()
 var cloth: Node3D
 var spill: OmniLight3D
 var motor: AudioStreamPlayer3D
@@ -136,10 +137,13 @@ func setup(c,door: Node3D):
 	assemble_lock()
 	var wash=to_local(c.targets.five_laundry_washer.global_position)
 	var dry=to_local(c.targets.five_laundry_dryer.global_position)
-	washer=mount(self,wash+Vector3(0,.391,-.116),PI)
-	dryer=mount(self,dry+Vector3(0,.503,.046))
+	machines.fit(self,c.five_day.laundry.panels)
+	washer=mount(self,Vector3.ZERO)
+	washer.transform=machines.stations.washer.translated_local(Vector3(0,.392,.035))
+	dryer=mount(self,Vector3.ZERO)
+	dryer.transform=machines.stations.dryer.translated_local(Vector3(0,.552,.047))
 	plate(washer,"洗衣"); plate(dryer,"烘干")
-	dial=print_on(washer,Vector3(.116,0,.022),"--",.073,AMBER)
+	dial=print_on(washer,Vector3(.116,0,.022),"待机",.056,AMBER)
 	print_on(dryer,Vector3(.116,0,.022),"取衣口",.039)
 	# The same tagged, folded linen that will be in hand. The door
 	# conceals it until the drum is still; no second floating pickup.
@@ -198,7 +202,7 @@ func update(c,f: Dictionary,state: Dictionary,now: float):
 	flash.light_energy=.082*exp(-age*16.) if age>=0. and age<.42 else 0.
 	for i in marks.size():
 		marks[i].emission_energy_multiplier=2.6 if i<played and not done else .07
-	dial.text="--" if start<0 else "%02d"%ceili(remaining)
+	dial.text="待机" if start<0 else "%02d 秒"%ceili(remaining) if running else "完成"
 	dial.modulate=AMBER if running else READY
 	signal_lamp(0,AMBER if running else READY,1.2+sin(now*9)*.6 if running else .23 if start>=0 else 1.5)
 	signal_lamp(1,READY,1.65 if start>=0 and not running and not done else .04)
