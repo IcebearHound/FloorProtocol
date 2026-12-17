@@ -14,7 +14,18 @@ var item: Dictionary
 var caption=""
 var crop_center=Vector2.INF
 var photo=false
-var rotation_phase=0.
+const RECEIVERS=["five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction"]
+var inbox=[]
+var sleeve: TextureRect
+var equipment
+var elapsed=-1.
+var broadcast=""
+const Film=preload("res://scripts/campaign/five_day_broadcast_media.gd")
+const CLIPS={"five_wire_notice":"night","five_dawn_broadcast":"morning","five_correction":"correction"}
+var rotation_phase=0.:
+	set(value):
+		rotation_phase=value
+		if sleeve: sleeve.material.set_shader_parameter("run",value*.435)
 
 func prepare(c,row: Dictionary,picture: Texture2D):
 	item=row
@@ -69,10 +80,33 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 			film=Print.Screen.new(); add_child(film)
 			film.size=Vector2(1024,768)
 			film.present(0,f.codes,false)
+		elif row.fact=="five_aunt_sms":
+			inbox=f.get("messages",[]).filter(func(msg): return msg.get("from","")=="张阿姨 · 通讯录" and msg.has("text") and msg.has("time"))
+		elif row.fact in RECEIVERS:
+			var radio=row.fact!="five_wire_notice"
+			equipment=preload("res://scripts/campaign/listening_prop.gd").new()
+			add_child(equipment)
+			equipment.prepare(radio)
+			if radio: equipment.turn_to(50,false,0.)
+			equipment.inspect(1.,Vector2.ZERO,0.)
+			equipment.studio.render_target_update_mode=SubViewport.UPDATE_ONCE
+			if row.fact in CLIPS and Film.matches(f.get("codes",{})):
+				broadcast=CLIPS[row.fact]
+		elif row.reel.mode=="speech" or row.reel.kind in ["电话","录音","广播","录像"]:
+			cassette()
 	resized.connect(layout)
 	layout()
 
 func layout():
+	if equipment:
+		var pixels=Vector2(equipment.studio.size)
+		var usable=Vector2(size.x,maxf(0.,size.y-65.))
+		equipment.scale=Vector2.ONE*minf(usable.x/pixels.x,usable.y/pixels.y)
+		equipment.position=.5*(usable-equipment.scale*pixels)
+	if sleeve:
+		var fit=minf(size.x/526.,size.y/354.)
+		sleeve.scale=Vector2.ONE*fit
+		sleeve.position=size*.5-(sleeve.size*.5*fit).rotated(sleeve.rotation)
 	if film:
 		var k=minf(size.x/1024.,size.y/550.)
 		film.scale=Vector2.ONE*k
@@ -84,75 +118,94 @@ func slab(r: Rect2,color: Color,radius: int=5):
 	shape.bg_color=color; shape.set_corner_radius_all(radius)
 	draw_style_box(shape,r)
 
-func screw(at: Vector2):
-	draw_circle(at,5,Color("111414"),true,-1,true)
-	draw_circle(at,3.2,Color("747774"),true,-1,true)
-	draw_line(at-Vector2(2,2),at+Vector2(2,2),DARK,1.8,true)
+func cassette():
+	var tape=AtlasTexture.new()
+	tape.atlas=preload("res://assets/fieldwork/operator_deck.png")
+	# Import limits may downsample the negative differently on each axis.
+	var ratio=tape.atlas.get_size()/Vector2(1122,1402)
+	tape.region=Rect2(Vector2(128,433)*ratio,Vector2(922,608)*ratio)
+	tape.filter_clip=true
+	sleeve=TextureRect.new(); add_child(sleeve)
+	sleeve.mouse_filter=MOUSE_FILTER_IGNORE
+	sleeve.texture=tape
+	sleeve.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	sleeve.size=Vector2(461,304)
+	sleeve.rotation=-.041
+	sleeve.material=ShaderMaterial.new()
+	sleeve.material.shader=preload("res://shaders/operator_deck.gdshader")
+	var label=Control.new(); sleeve.add_child(label)
+	label.mouse_filter=MOUSE_FILTER_IGNORE
+	label.position=Vector2(107,31)
+	label.rotation=-.054
+	label.size=Vector2(253,57)
+	label.draw.connect(inscribe.bind(label))
 
-func reel(at: Vector2):
-	draw_circle(at,28,DARK,true,-1,true)
-	draw_circle(at,23,PAPER,true,-1,true)
-	draw_circle(at,18,DARK,true,-1,true)
-	for i in 6:
-		var axis=Vector2.from_angle(i*TAU/6.+rotation_phase)
-		draw_line(at+axis*12,at+axis*20,PAPER,5,true)
-
-func cassette(tint: Color):
-	slab(Rect2(-226,-136,452,286),Color("080a0ac0"),14)
-	slab(Rect2(-225,-143,450,283),Color("676762"),12)
-	slab(Rect2(-225,-141,450,280),Color("292d2d"),12)
-	for i in 39:
-		var y=i*6-118
-		draw_line(Vector2(-223,y),Vector2(223,y),Color("faf6e510"),2)
-	for x in [-208,208]:
-		for y in [-126,122]: screw(Vector2(x,y))
-	slab(Rect2(-192,-120,384,190),PAPER,9)
-	draw_rect(Rect2(-192,-54,384,92),tint)
-	draw_rect(Rect2(-192,25,384,9),DARK)
-	draw_rect(Rect2(-192,41,384,4),DARK)
+func inscribe(label: Control):
 	var title=str(item.source if item.reel.kind=="现场" else item.reel.title).get_slice(" · ",0)
-	var px=clampi(278/maxi(1,title.length()),16,26)
-	draw_string(Ink.BODY,Vector2(-129,-78),title,HORIZONTAL_ALIGNMENT_LEFT,304,px,DARK)
-	draw_line(Vector2(-129,-69),Vector2(176,-69),Color("816d5d"),1.5,true)
-	slab(Rect2(-180,-111,40,44),DARK,3)
-	draw_string(Ink.INDEX,Vector2(-180,-78),"%02d"%item.reel.day if item.reel.day else "07",HORIZONTAL_ALIGNMENT_CENTER,40,26,PAPER)
-	slab(Rect2(-146,-46,292,76),DARK,36)
-	slab(Rect2(-138,-39,276,62),Color("54554e"),30)
-	draw_rect(Rect2(-64,-29,128,40),Color("191c1d"))
-	draw_rect(Rect2(-17,-29,40,40),Color("7e786e"))
-	for i in range(-5,6): draw_line(Vector2(i*11,-28),Vector2(i*11,-18 if i%5==0 else -22),Color("ede3ce"))
-	reel(Vector2(-106,-8)); reel(Vector2(106,-8))
-	draw_colored_polygon(PackedVector2Array([Vector2(-152,138),Vector2(-135,83),Vector2(135,83),Vector2(152,138)]),Color("414343"))
-	for x in [-110,-65,65,110]: draw_circle(Vector2(x,119),8,DARK,true,-1,true)
-	screw(Vector2(0,98))
+	var stock=preload("res://assets/fieldwork/waybill.png")
+	var note=Rect2(Vector2.ZERO,label.size)
+	label.draw_rect(Rect2(0,3,253,58),Color("191409a0"))
+	label.draw_texture_rect_region(stock,note,Rect2(stock.get_size()*Vector2(.23,.44),stock.get_size()*Vector2(.62,.17)),Color("e2c997"))
+	label.draw_rect(Rect2(9,10,39,36),Color("934126"),false,2)
+	label.draw_string(Ink.INDEX,Vector2(9,37),"%02d"%item.reel.day if item.reel.day else "07",HORIZONTAL_ALIGNMENT_CENTER,39,25,Color("8b3214"))
+	var px=clampi(183/maxi(1,title.length()),14,24)
+	label.draw_string(Ink.BODY,Vector2(54,28+px*.34),title,HORIZONTAL_ALIGNMENT_CENTER,190,px,Color("1c3044"))
 
-func receiver(wired: bool):
-	if not wired:
-		draw_line(Vector2(-155,-100),Vector2(120,-154),Color("afae9f"),5,true)
-		draw_circle(Vector2(120,-154),6,PAPER,true,-1,true)
-	slab(Rect2(-204,-102,408,237),Color("070909"),15)
-	slab(Rect2(-204,-112,408,237),Color("a7a28c"),15)
-	slab(Rect2(-200,-104,400,225),Color("656457"),12)
-	slab(Rect2(-191,-98,382,209),Color("303534"),11)
-	for x in [-179,179]:
-		for y in [-86,99]: screw(Vector2(x,y))
-	draw_circle(Vector2(-76,6),85,Color("131819"),true,-1,true)
-	for i in range(-9,10):
-		var span=sqrt(84.*84.-i*i*72.25)
-		draw_line(Vector2(-76-span,i*8.5+6),Vector2(-76+span,i*8.5+6),Color("595b53"),5,true)
-		draw_line(Vector2(-76-span,i*8.5+4),Vector2(-76+span,i*8.5+4),Color("a7a18f"),1,true)
-	slab(Rect2(32,-78,127,43),PAPER,3)
-	draw_string(Ink.BODY,Vector2(32,-49),"有线扩音" if wired else "收音机",HORIZONTAL_ALIGNMENT_CENTER,127,20,DARK)
-	draw_circle(Vector2(94,30),46,Color("111515"),true,-1,true)
-	draw_circle(Vector2(94,26),37,Color("928d7a"),true,-1,true)
-	draw_circle(Vector2(94,23),32,Color("c0b8a0"),true,-1,true)
-	draw_line(Vector2(104,8),Vector2(112,-3),DARK,4,true)
-	draw_circle(Vector2(154,72),5,RUST if wired else TEAL,true,-1,true)
+func thread_print():
+	# Use the three incoming messages, including this run's actual pickup code.
+	slab(Rect2(-222,-160,444,328),Color("00000085"),21)
+	slab(Rect2(-222,-165,444,328),Color("70807a"),21)
+	slab(Rect2(-220,-163,440,324),Color("141d21"),20)
+	draw_circle(Vector2(-179,-126),20,Color("b8cbbb"),true,-1,true)
+	draw_string(Ink.BODY,Vector2(-199,-118),"张",HORIZONTAL_ALIGNMENT_CENTER,40,21,DARK)
+	draw_string(Ink.BODY,Vector2(-148,-118),str(inbox[0].from),HORIZONTAL_ALIGNMENT_LEFT,308,19,PAPER)
+	draw_line(Vector2(-204,-94),Vector2(204,-94),Color("64756f"),1.)
+	var y=-82
+	for msg in inbox:
+		var words=str(msg.text)
+		var width=Ink.BODY.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x
+		var tall=width>300
+		var height=73 if tall else 47
+		var code=words.begins_with("取件码")
+		slab(Rect2(-199,y,minf(width,300)+29,height),Color("d4b385") if code else Color("29413f"),11)
+		draw_multiline_string(Ink.BODY,Vector2(-185,y+30),words,HORIZONTAL_ALIGNMENT_LEFT,300,20,2,DARK if code else Color("edf4e9"))
+		draw_string(Ink.INDEX,Vector2(137,y+height-12),str(msg.time),HORIZONTAL_ALIGNMENT_RIGHT,60,18,Color("94a09e"))
+		y+=height+11
+
+func listen(t: float):
+	elapsed=t
+	queue_redraw()
+
+func transmission():
+	var active=elapsed>=0.
+	var text="有线扩音端" if item.fact=="five_wire_notice" else "独立电池收音机"
+	var ink=RUST if item.fact=="five_wire_notice" else TEAL
+	var bar=Rect2(14,size.y-62,size.x-28,58)
+	if bar.size.x<20: return
+	draw_texture_rect(preload("res://assets/fieldwork/tuning_glass.png"),bar,false)
+	if active and broadcast!="":
+		var recording=Film.manifest().clips[broadcast]
+		text=""
+		for cue in recording.cues:
+			if elapsed>=float(cue[0]) and elapsed<float(cue[1]):
+				text=cue[2]; break
+		var fraction=clampf(elapsed/float(recording.duration),0.,1.)
+		draw_rect(Rect2(22,bar.end.y-7,(bar.size.x-16)*fraction,3),ink)
+	var px=clampi(int((bar.size.x-29)/maxi(text.length(),1)),15,20)
+	var lines=Ink.BODY.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>bar.size.x-24.
+	draw_multiline_string(Ink.BODY,bar.position+Vector2(12,24 if lines else 35),text,HORIZONTAL_ALIGNMENT_CENTER,bar.size.x-24,px,2,ink)
+
+func rubbing():
+	var paper=preload("res://assets/fieldwork/frottage.png")
+	draw_rect(Rect2(-231,-130,480,280),Color("03050599"))
+	draw_texture_rect_region(paper,Rect2(-240,-140,480,280),Rect2(paper.get_size()*Vector2(0,.26),paper.get_size()*Vector2(1,.47)))
+	var number=str(item.entry.text)
+	draw_string(Ink.BODY,Vector2(-186,13),number,HORIZONTAL_ALIGNMENT_CENTER,372,clampi(349/maxi(number.length(),1),16,43),Color("3e342ac9"))
 
 func slip():
-	var plan=item.fact=="five_plate"
 	slab(Rect2(-180,-100,372,224),Color("06090999"))
-	draw_rect(Rect2(-186,-112,372,224),Color("b4b9ae") if plan else PAPER)
+	var stock=preload("res://assets/fieldwork/waybill.png")
+	draw_texture_rect_region(stock,Rect2(-186,-112,372,224),Rect2(stock.get_size()*Vector2(.09,.32),stock.get_size()*Vector2(.83,.4)))
 	for i in range(-74,102,27): draw_line(Vector2(-163,i),Vector2(163,i),Color("766c5a55"),1)
 	if item.reel.kind=="短信":
 		draw_polyline(PackedVector2Array([Vector2(-186,-112),Vector2(0,19),Vector2(186,-112)]),Color("867868"),3,true)
@@ -161,7 +214,7 @@ func slip():
 	else:
 		draw_rect(Rect2(-158,-94,80,38),Color("904437"))
 		draw_string(Ink.BODY,Vector2(-158,-67),item.reel.kind,HORIZONTAL_ALIGNMENT_CENTER,80,20,PAPER)
-		var title=str(item.entry.text) if plan else item.reel.title
+		var title=item.reel.title
 		draw_string(Ink.BODY,Vector2(-164,16),title,HORIZONTAL_ALIGNMENT_CENTER,328,clampi(305/maxi(title.length(),1),16,32),DARK)
 		slab(Rect2(-50,-131,100,35),Color("d0b885aa"),1)
 
@@ -187,12 +240,13 @@ func _draw():
 	var area=Rect2(Vector2.ZERO,size)
 	var plan=not photo and item.fact=="five_blueprint"
 	draw_rect(area,Color("1b3850") if plan else Color("101416"))
-	if film: return
+	if film or sleeve: return
 	if negative: contact_sheet(); return
 	var mid=size*.5
 	if not still or plan:
 		for i in range(0,int(size.x),26): draw_line(Vector2(i,0),Vector2(i,size.y),Color("bccccc0c"))
 		for i in range(0,int(size.y),26): draw_line(Vector2(0,i),Vector2(size.x,i),Color("bccccc0c"))
+	if equipment: transmission(); return
 	if still:
 		var dim=still.get_size()
 		var extent=dim*minf(size.x/dim.x,size.y/dim.y)
@@ -210,9 +264,7 @@ func _draw():
 		return
 	var k=minf(size.x/526.,size.y/354.)
 	draw_set_transform(mid,-.041,Vector2.ONE*k)
-	if item.fact in ["five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction"]:
-		receiver(item.fact=="five_wire_notice")
-	elif item.reel.mode=="speech" or item.reel.kind in ["电话","录音","广播","录像"]:
-		cassette(TEAL if item.reel.kind in ["通话","电话","回拨"] else RUST)
+	if item.fact=="five_plate": rubbing()
+	elif inbox.size()==3: thread_print()
 	else: slip()
 	draw_set_transform(Vector2.ZERO,0)

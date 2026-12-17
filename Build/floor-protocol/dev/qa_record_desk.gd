@@ -51,6 +51,15 @@ func route():
 	await capture_endpoint("first")
 	if start=="D1-03":
 		if not check(desk().selected=="fact:five_aunt_callback","most recent discovery is the private call, not the last alphabetical key"): return
+		if not check(desk().samples.has(desk().selected),"play a verified call directly from its receipt"): return
+		await push(KEY_R)
+		for j in 120:
+			if desk().voice and desk().voice.player.playing and desk().voice_art.rotation_phase>0.: break
+			await process_frame
+		if not check(desk().track==desk().selected and desk().voice.player.playing and desk().voice_art.rotation_phase>0.,"tape turns during direct speech playback"): return
+		await capture_endpoint("listening")
+		await push(KEY_R)
+		if not check(desk().track.is_empty() and not desk().voice.player.playing,"stop receipt playback before comparing"): return
 		if c.services.photos.has("five_aunt_callback"):
 			if not await tap("RightPhoto"): return
 			if not check(desk().zoom==desk().selected and find_control("RecordMedia").photo,"original local discovery image enlarged"): return
@@ -59,7 +68,33 @@ func route():
 		if not await tap("PinRecord"): return
 		if not check(desk().fixed=="fact:five_aunt_callback" and desk().selected=="fact:five_aunt_sms","compare her words against the earlier text message"): return
 	elif start=="D5-05":
-		if not check(desk().selected=="fact:five_wire_notice","wired notice most recent after midnight"): return
+		if facts.has("five_radio_standby"):
+			var newest="fact:switchboard_leak" if facts.has("switchboard_leak") else "fact:five_radio_standby"
+			if not check(desk().selected==newest,"latest independent reception follows the wired notice"): return
+			if not await select("fact:five_wire_notice"): return
+		elif not check(desk().selected=="fact:five_wire_notice","wired notice most recent after midnight"): return
+		if c.public.five_day.correction_published and c.public.five_day.done.has("wait"):
+			if not check(desk().on_air and desk().samples[desk().selected].button.disabled and c.five_day.media.speech.playing,"on-air correction takes priority over the old bulletin"): return
+			await push(KEY_R)
+			if not check(desk().track.is_empty(),"keyboard cannot talk over the live correction"): return
+			await capture_endpoint("priority")
+			for j in 2400:
+				if current_endpoint()=="D5-06": break
+				await process_frame
+			await step(4)
+			if not check(current_endpoint()=="D5-06" and not c.panel.visible and not game.ui_block and c.public.five_day.grace>0.,"first knock returns the player's hands before the pressure rises"): return
+			await capture_endpoint("cut-in")
+			return
+		if preload("res://scripts/campaign/five_day_broadcast_media.gd").matches(c.public.five_day.codes):
+			var db=c.five_day.media.speech.volume_db
+			await push(KEY_R)
+			for j in 190:
+				if desk().voice_art and desk().voice_art.elapsed>.75: break
+				await process_frame
+			if not check(desk().track=="fact:five_wire_notice" and desk().recorder.playing and desk().voice_art.elapsed>.75,"live caption follows actual night recording"): return
+			await capture_endpoint("wired")
+			await push(KEY_R)
+			if not check(desk().track.is_empty() and is_equal_approx(c.five_day.media.speech.volume_db,db),"room gain restored"): return
 		await push(KEY_Q)
 		if not await select("fact:five_tv_baseline"): return
 		if not check(desk().fixed=="fact:five_wire_notice","surface and screen shown together"): return

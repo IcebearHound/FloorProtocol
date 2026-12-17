@@ -26,6 +26,7 @@ var voice
 var captures={}
 var voice_art: Control
 var voice_key: Button
+var on_air=false
 
 func setup(owner_apps,history: bool):
 	name="RecordDesk"
@@ -132,6 +133,7 @@ func _input(event):
 
 func render():
 	stop_audio()
+	set_process(false)
 	samples.clear()
 	for child in get_children():
 		if child==voice: continue
@@ -168,6 +170,10 @@ func render():
 		var compare=control(tools,"PinRecord","Q    并排对照" if fixed.is_empty() else "Q    结束对照",pin,184)
 		compare.theme_type_variation=&"PhonePrimary"
 	if not rack or list.size()!=book.work_orders.size(): rail(list,i)
+	on_air=false
+	if not samples.is_empty():
+		sync_priority()
+		set_process(true)
 
 func picture(id: String) -> Texture2D:
 	if not captures.has(id):
@@ -195,7 +201,7 @@ func exhibit(host: Control,id: String,held: bool):
 	host.add_child(sheet)
 	var media=Trace.new() if has_trace(row) else Art.new()
 	sheet.add_child(media)
-	var original=reel.kind=="底带" or row.fact in ["line_brake","five_blueprint","five_group_camera","five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast","five_correction","five_plate","five_aunt_sms"]
+	var original=reel.kind=="底带" or row.fact in Index.ORIGINALS
 	if media is Trace:
 		media.setup(c,row.entry)
 	else:
@@ -242,7 +248,7 @@ func exhibit(host: Control,id: String,held: bool):
 	if reel.ids.size()>1 and not held:
 		control(buttons,"PrevLine","←  上一句" if mode=="speech" else "←  上一条",line_step.bind(-1))
 		control(buttons,"NextLine","下一句  →" if mode=="speech" else "下一条  →",line_step.bind(1))
-	if replayable(id):
+	if (media is Art and media.broadcast!="") or replayable(id):
 		var b=control(buttons,prefix+"Play","听原声" if held else "R    听原声",play.bind(id))
 		b.add_theme_color_override("font_color",GREEN)
 		samples[id]={"button":b,"media":media,"label":b.text}
@@ -355,9 +361,15 @@ func draw_knobs(face: Control,job: Dictionary,rotary: bool):
 func has_trace(row: Dictionary) -> bool:
 	return row.fact==Trace.KEY and Trace.valid_offsets(row.entry.get("offsets"))
 
+func voice_row(id: String) -> Dictionary:
+	var row=book.rows[id]
+	if row.reel.kind=="电话" and book.quotes.has(row.fact):
+		return book.rows[book.quotes[row.fact]]
+	return row
+
 func replayable(id: String) -> bool:
 	if has_trace(book.rows[id]): return true
-	var row=book.rows[id]
+	var row=voice_row(id)
 	if Exchange.has_fact(c.public.get("five_day",{}),row.fact): return true
 	if row.reel.mode!="speech" or id.begins_with("facility:"): return false
 	if int(row.entry.get("actor",0)) not in [0,c.game.multiplayer.get_unique_id()]: return false
@@ -365,17 +377,37 @@ func replayable(id: String) -> bool:
 	var files=clip.get("files",[clip.get("file","")])
 	return not files.is_empty() and files.all(func(file): return not str(file).is_empty() and ResourceLoader.exists(Voice.DIRECTORY+file))
 
+func local_priority() -> bool:
+	if not c.active or c.public.get("five_day",{}).get("event","") not in ["D5-05","D5-06","D5-07","E-01"]: return false
+	var output=c.five_day.media
+	return output.section in ["wire","correction","dawn"] and is_instance_valid(output.speech) and output.speech.playing
+
+func sync_priority():
+	var priority=local_priority()
+	if priority==on_air: return
+	on_air=priority
+	if priority and not track.is_empty(): stop_audio()
+	for sample in samples.values():
+		sample.button.disabled=priority
+		sample.button.text="现场播出中" if priority else sample.label
+
 func play(id: String):
+	if local_priority(): return
 	var same=track==id
 	stop_audio()
 	if same or not is_visible_in_tree() or c.paused or c.failure: return
-	var entry=book.rows[id].entry
+	var entry=voice_row(id).entry
+	var art=samples[id].media
 	if has_trace(book.rows[id]):
 		samples[id].media.begin()
-	elif Exchange.has_fact(c.public.get("five_day",{}),book.rows[id].fact):
+	elif art.broadcast!="" or Exchange.has_fact(c.public.get("five_day",{}),book.rows[id].fact):
 		if not is_instance_valid(recorder):
 			recorder=AudioStreamPlayer.new(); recorder.bus="Voice"; add_child(recorder)
-		recorder.stream=Exchange.replay(c.public.five_day,book.rows[id].fact)
+		if art.broadcast!="":
+			# Local playback never seeks the shared programme or earns a receipt.
+			recorder.stream=load(Art.Film.audio(art.broadcast))
+		else:
+			recorder.stream=Exchange.replay(c.public.five_day,book.rows[id].fact)
 		recorder.play()
 	else:
 		if not is_instance_valid(voice):
@@ -385,24 +417,32 @@ func play(id: String):
 	voice_key.text="停止"
 	set_process(true)
 
+func _exit_tree():
+	stop_audio()
+
 func stop_audio():
 	if is_instance_valid(recorder): recorder.stop()
+	if is_instance_valid(voice_art) and voice_art is Art and voice_art.broadcast!="":
+		voice_art.listen(-1.)
 	if is_instance_valid(voice_art) and voice_art is Trace: voice_art.stop()
 	elif is_instance_valid(voice): voice.stop()
 	if is_instance_valid(voice_key) and samples.has(track): voice_key.text=samples[track].label
 	voice_key=null; voice_art=null; track=""
-	set_process(false)
 
 func _process(delta):
-	if track.is_empty() or not is_visible_in_tree() or c.paused or c.failure or not c.game.pointer.focused:
-		stop_audio(); return
+	if not is_visible_in_tree() or c.paused or c.failure or not c.game.pointer.focused:
+		if not track.is_empty(): stop_audio()
+		return
+	sync_priority()
+	if track.is_empty(): return
 	if voice_art is Trace:
 		if not voice_art.active: stop_audio()
 		return
-	if is_instance_valid(recorder) and Exchange.has_fact(c.public.get("five_day",{}),book.rows[track].fact):
+	if is_instance_valid(recorder) and (voice_art.broadcast!="" or Exchange.has_fact(c.public.get("five_day",{}),book.rows[track].fact)):
 		if not recorder.playing: stop_audio()
+		elif voice_art.broadcast!="": voice_art.listen(recorder.get_playback_position())
 		return
 	if not voice.active:
 		stop_audio(); return
 	if voice.player.playing:
-		voice_art.rotation_phase+=delta*2.3; voice_art.queue_redraw()
+		voice_art.rotation_phase+=delta*2.3

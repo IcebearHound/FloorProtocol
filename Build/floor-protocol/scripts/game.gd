@@ -2,8 +2,8 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.10.0-dev.20261214"
-const NETWORK_PROTOCOL = 96
+const VERSION = "0.11.0-dev.20261217"
+const NETWORK_PROTOCOL = 97
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")

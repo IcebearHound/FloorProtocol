@@ -113,7 +113,7 @@ func _process(_delta):
 	for key in current:
 		# Originals in the archive already own their image. Do not take
 		# an extra photo of the player's feet or a half-turned printout.
-		if known.has(key) or current[key].has("registration") or key.begins_with("carbon:") or key in ["switchboard_leak","line_brake"]: continue
+		if known.has(key) or current[key].has("registration") or key.begins_with("carbon:") or key in preload("res://scripts/campaign/record_index.gd").ORIGINALS: continue
 		if key.begins_with("line_") and c.public.get("five_day",{}).get("night_line",{}).has(key.trim_prefix("line_")): continue
 		if key in Exposure.LABELS: capture([key],key)
 		else: fresh.append(key)

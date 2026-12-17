@@ -4,6 +4,14 @@ extends RefCounted
 const Call=preload("res://scripts/campaign/five_day_community_call.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
+# These discoveries arrive with a source of their own. Keep a local
+# photo if one exists from an older visit, but don't render the city
+# a second time just because a resident answered their phone.
+const CALLS=["five_repair_callback","five_aunt_callback","five_community_callback",
+	"five_group_callback","five_hospital_callback","five_courier_station","five_evac_answer"]
+const ORIGINALS=CALLS+["line_brake","switchboard_leak","five_blueprint","five_group_camera",
+	"five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast",
+	"five_correction","five_plate","five_aunt_sms"]
 const LABELS={
 	"line_parcel":"门牌","line_waybill":"签收人","line_canvas":"隔帘","line_visit":"多出来的一双鞋","line_carrier":"空频",
 	"five_dead_line":"断线回声","five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
@@ -53,7 +61,7 @@ func collect(c):
 		elif key=="five_plate": kind="拓印"
 		elif key=="five_blueprint": kind="图纸"
 		elif key in ["five_rear_detail","five_release_detail"]: kind="照片"
-		elif key.ends_with("_callback") or key in ["five_courier_station","five_evac_answer"]: kind="电话"
+		elif key in CALLS or key.ends_with("_callback"): kind="电话"
 		elif key=="five_aunt_sms": kind="短信"
 		elif key in ["five_tv_baseline","five_wire_notice","five_radio_standby","five_correction","five_dawn_broadcast"]: kind="广播"
 		elif key=="five_group_camera": kind="录像"
@@ -110,6 +118,7 @@ func add_log(log: Array,facility: bool):
 			if kind=="回拨" and entry.get("community_call","") in entry.text: quotes.five_community_callback=id
 			elif source=="张阿姨 · 原号码": quotes.five_aunt_callback=id
 			elif source=="物业值班员 · 原号码": quotes.five_repair_callback=id
+			elif source=="林护士 · 医院内线" and day==3 and "H03-17" in entry.text: quotes.five_hospital_callback=id
 			elif source=="快递站 · 原号码": quotes.five_courier_station=id
 			elif day==4 and source=="社区值班员" and station=="phone" and "入户工单" in entry.text:
 				quotes.five_group_callback=id

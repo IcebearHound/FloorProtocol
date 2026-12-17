@@ -4,12 +4,12 @@
 
 ## 本地重建
 
-先按[开发引擎说明](../../../../Tools/game/GodotDevelopment.md)准备项目指定的 Godot 4.9.dev.2940f7956，并用编辑器导入当前工程。解压 [Blender 4.5.9 Windows x64](https://download.blender.org/release/Blender4.5/blender-4.5.9-windows-x64.zip) 到仓库的 `Build/tools/`，使用自带的 Python 3.11.11 和 NumPy 1.26.4。安装在别处时，把 `FLOOR_CAST_PYTHON` 指向其中 `4.5/python/bin/python.exe` 的绝对路径。运行游戏不需要这些制作工具。
+先按[开发引擎说明](../../../../Tools/game/GodotDevelopment.md)准备项目指定的 Godot 4.9.dev.d7d1032fc，并用编辑器导入当前工程。解压 [Blender 4.5.9 Windows x64](https://download.blender.org/release/Blender4.5/blender-4.5.9-windows-x64.zip) 到仓库的 `Build/tools/`，使用自带的 Python 3.11.11 和 NumPy 1.26.4。安装在别处时，把 `FLOOR_CAST_PYTHON` 指向其中 `4.5/python/bin/python.exe` 的绝对路径。运行游戏不需要这些制作工具。
 
 从 `Build/floor-protocol` 在 PowerShell 执行：
 
 ```powershell
-$godot = "../tools/godot-4.9-dev-2940f7956-source/windows-editor/godot.windows.editor.x86_64.exe"
+$godot = "../tools/godot-4.9-dev-d7d1032fc-source/windows-editor/godot.windows.editor.x86_64.exe"
 # 例：只重建张阿姨、林护士、周师傅。省略 -- 及其后的编号即重建全部。
 & $godot --headless --path . --script res://dev/bake_cast_detail.gd -- 29_Female 23_Female_Doctor 07
 

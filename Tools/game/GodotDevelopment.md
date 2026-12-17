@@ -1,10 +1,10 @@
-# Windows 开发引擎 · 4.9.dev.custom_build.2940f7956
+# Windows 开发引擎 · 4.9.dev.custom_build.d7d1032fc
 
-本工程使用 [Godot master 的 2940f7956 源码](https://github.com/godotengine/godot/commit/2940f7956aa0a23e7486bacfb6182b2b65f6825a)，Windows x86-64。场景里仍有旧版动画库字段。这个版本的[官方 Windows 构建](https://github.com/godotengine/godot/blob/2940f7956aa0a23e7486bacfb6182b2b65f6825a/.github/workflows/windows_builds.yml)不含[读入这些字段的兼容分支](https://github.com/godotengine/godot/blob/2940f7956aa0a23e7486bacfb6182b2b65f6825a/scene/animation/animation_mixer.cpp)。编辑器和发布模板都要用 `deprecated=yes`，否则地图能加载，部分角色和门却不动。
+本工程使用 [Godot master 的 d7d1032fc 源码](https://github.com/godotengine/godot/commit/d7d1032fc6fa5c47be38441704dcbcc6fbad22fc)，Windows x86-64。场景里仍有旧版动画库字段。该提交的[Windows CI](https://github.com/godotengine/godot/blob/d7d1032fc6fa5c47be38441704dcbcc6fbad22fc/.github/workflows/windows_builds.yml) 中，标为 `Editor w/o deprecated code` 的 MSVC 编辑器关闭了[读取旧动画库的兼容分支](https://github.com/godotengine/godot/blob/d7d1032fc6fa5c47be38441704dcbcc6fbad22fc/scene/animation/animation_mixer.cpp)。编辑器和发布模板都要用 `deprecated=yes`，否则地图能加载，部分角色和门却不动。
 
 ## 已有同事编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-2940f7956-source/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.custom_build.2940f7956`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-d7d1032fc-source/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.custom_build.d7d1032fc`。下面是首次构建方法。
 
 ## 从原始源码编译
 
@@ -14,7 +14,7 @@
 
 ```powershell
 git init godot
-git -C godot fetch --depth=1 https://github.com/godotengine/godot.git 2940f7956aa0a23e7486bacfb6182b2b65f6825a
+git -C godot fetch --depth=1 https://github.com/godotengine/godot.git d7d1032fc6fa5c47be38441704dcbcc6fbad22fc
 git -C godot checkout --detach FETCH_HEAD
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
@@ -37,7 +37,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-2940f7956-source/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-d7d1032fc-source/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|
@@ -49,7 +49,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 从游戏仓库根目录运行。首次导入会花一些时间。
 
 ```powershell
-$engine = 'Build/tools/godot-4.9-dev-2940f7956-source'
+$engine = 'Build/tools/godot-4.9-dev-d7d1032fc-source'
 $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 & $editor --version
 & "$engine/windows-template/godot.windows.template_release.x86_64.console.exe" --version

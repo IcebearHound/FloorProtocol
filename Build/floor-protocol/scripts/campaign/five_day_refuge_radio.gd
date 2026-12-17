@@ -23,6 +23,8 @@ var pulse=0.0
 var deck
 var update_button: Button
 var signal_strip
+var following_night=false
+var correction_on_air=false
 
 func state() -> Dictionary: return c.model.data.five_day.world.get("refuge_radio",{})
 func setup(world):
@@ -256,6 +258,15 @@ func room_signal(f: Dictionary,s: Dictionary):
 func visuals():
 	washroom.sync(c.public,speaker.position)
 	var f=c.public.five_day; var s=f.world.get("refuge_radio",{}); var active=f.event=="D5-05" and not s.is_empty()
+	# Do not let an open archive hide the moment that a live bulletin
+	# breaks in, or the first knock underfoot. This edge is local: a
+	# late join or reopening the phone does not close it repeatedly.
+	var bulletin=active and f.correction_published and powered(c.public)
+	if following_night and c.modal_key in ["handbook","five_broadcast_record"]:
+		if f.event=="D5-06" or (bulletin and not correction_on_air and nearby(c.game.multiplayer.get_unique_id(),"pipe")):
+			c.close_panel()
+	following_night=active
+	correction_on_air=bulletin
 	if not active and c.modal_key=="five_refuge_radio": c.close_panel()
 	speaker.indicator.emission_energy_multiplier=2. if active and not f.done.has("wire") else .06
 	speaker.visible=c.public.day>=5; c.targets.five_wired_speaker.collision_layer=4 if active else 0
@@ -277,7 +288,7 @@ func visuals():
 		if pulse>0: c.request("five_refuge_radio","stop",""); pulse=0
 		if not c.panel.visible and not c.paused and not c.failure: room_signal(f,s)
 
-func restore(): sessions={}; band=null; speaker=null; washroom=null; signal_strip=null; deck=null; update_button=null; pulse=0
+func restore(): following_night=false; correction_on_air=false; sessions={}; band=null; speaker=null; washroom=null; signal_strip=null; deck=null; update_button=null; pulse=0
 
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or not s.get("announced") is bool or not s.get("receipts") is Dictionary or s.receipts.size()>128: return false
