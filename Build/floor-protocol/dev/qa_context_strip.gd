@@ -21,6 +21,7 @@ func run():
 	if not out.is_empty() and DisplayServer.get_name()!="headless":
 		RenderingServer.force_draw(false)
 		root.get_texture().get_image().save_png(out.path_join("shortcuts.png"))
+	await doors(strip,label,chapter)
 	label.text="双手正忙\n[ E ] 放下纸箱\n沿楼梯下楼"
 	await process_frame; await process_frame
 	check(not label.visible and strip.visible and not strip.get_rect().intersects(caption.get_rect()),"mixed context remains whole and clear of subtitles")
@@ -34,3 +35,37 @@ func run():
 	check(not label.visible and not strip.visible,"modal suppresses stale hints")
 	chapter.free(); screen.queue_free(); await process_frame
 	print("CONTEXT_STRIP failures=",failures); quit(0 if failures.is_empty() else 1)
+
+func doors(strip,label,c):
+	var pivot=Node3D.new(); root.add_child(pivot)
+	strip.leaf=pivot
+	label.text="[ E ] 开关门  [ Q ] 看猫眼"
+	for row in [["hinge","开门","关门"],["sliding","拉开移门","合上移门"],["overhead","抬起车库门","放下车库门"],["shutter","升起卷帘","降下卷帘"]]:
+		pivot.set_meta("door_motion",row[0]); strip.requested_open=false
+		pivot.rotation=Vector3.ZERO; pivot.set_meta("opening",0.)
+		await process_frame; await process_frame
+		var chip=strip.door_chip
+		check(is_instance_valid(chip) and chip.text==row[1] and chip.aperture==0.,row[0]+" closed leaf")
+		strip.requested_open=true
+		pivot.rotation=Vector3(PI*.25,PI*-.25,0); pivot.set_meta("opening",.5)
+		await process_frame; await process_frame
+		check(chip==strip.door_chip and chip.text==row[2] and is_equal_approx(chip.aperture,.5),row[0]+" pending close, physical gap halfway")
+		check(strip.get_child(1).motion=="iris" and strip.get_child(1).position.x>=chip.position.x+chip.size.x,"lens and label keep separate keycaps")
+		if not out.is_empty() and DisplayServer.get_name()!="headless":
+			await RenderingServer.frame_post_draw
+			root.get_texture().get_image().save_webp(out.path_join(row[0]+".webp"))
+	pivot.set_meta("door_motion","hinge")
+	strip.requested_open=false; label.text="[ E ] 开门"
+	await process_frame; await process_frame
+	check(strip.door_chip!=null and strip.door_chip.text=="开门","story owns the same physical leaf")
+	label.text="[ E ] 让三人进屋"
+	await process_frame; await process_frame
+	check(strip.door_chip==null and strip.get_child(0).text=="让三人进屋","a story choice is not a generic toggle")
+	var day={"event":"D3-06","world":{"night":{"started":true}}}
+	var view={"flags":{"hall_door_open":true},"five_day":day}
+	check(c.five_day.night.crossing(view,"hall_door"),"do not close on a crossing passenger")
+	view.flags.hall_door_open=false
+	check(not c.five_day.night.crossing(view,"hall_door"),"old closed-door save can still open")
+	day.event="D3-05"; day.world.reinforcement={"active":true}
+	check(c.five_day.reinforcement.stowed(day,"garage_rear") and not c.five_day.reinforcement.stowed(day,"garage_front"),"only the rear curtain is stowed")
+	pivot.free(); strip.leaf=null

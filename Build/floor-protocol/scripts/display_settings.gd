@@ -20,6 +20,9 @@ func apply(window: Window):
 	# Expand the viewport to the actual screen aspect, including ultrawide.
 	window.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
 	if DisplayServer.get_name()=="headless" or window!=window.get_tree().root: return
+	# Background probes and embedded captures own their viewport. Reading
+	# player preferences must not restore or centre that native window.
+	if window.unfocusable or window.mode==Window.MODE_MINIMIZED: return
 	window.mode=Window.MODE_WINDOWED
 	window.borderless=mode==2
 	if mode==2:

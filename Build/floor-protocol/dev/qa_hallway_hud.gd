@@ -44,14 +44,29 @@ func drill():
 	for house in ["HouseA","HouseB"]: c.model.act("reinforce","",{"house":house})
 	check(count==c.model.data.supplies.parts and c.model.data.reinforcement==0,"stale upgrade requests spend nothing")
 	await aim_at(c.Layout.home_point(c,"EntryInside","HouseA"),"home_door")
-	check(c.aim()=="home_door" and "开关门" in c.prompt.text and "猫眼" in c.prompt.text and "加固" not in c.prompt.text,"real door has E and Q only")
+	check(c.aim()=="home_door" and "[ E ] 试门" in c.prompt.text and "猫眼" in c.prompt.text and "加固" not in c.prompt.text,"before the appointment, E tests the lock and Q looks outside")
+	var chip=c.icon_hints.door_chip
+	check(is_instance_valid(chip) and chip.motion=="bolt" and chip.accessibility_name.ends_with("试门"),"live bolt replaces an impossible open command")
+	await floor_test.shot("latched")
+	var leaf=c.door_pivot("home_door")
+	var latch=leaf.get_node("Latch")
+	var shut=leaf.rotation.y
+	await key_event(KEY_E,true)
+	if latch.age<.045: await create_timer(.045-latch.age).timeout
+	await floor_test.shot("handle")
+	check(latch.short_press and absf(latch.grip.rotation.z)>.001 and is_equal_approx(leaf.rotation.y,shut),"only the handle yields to the first attempt")
+	await key_event(KEY_E,false)
+	check(not c.model.flag("home_door_open") and not c.model.data.five_day.done.has("admit"),"trying the bolt does not admit the visitor")
+	await create_timer(.3).timeout
 	await tap(KEY_C)
 	check(count==c.model.data.supplies.parts and c.model.data.reinforcement==0 and "固定件" not in c.notice.text,"C does not install an extra fastener")
 	await floor_test.shot("door")
+	check(is_zero_approx(latch.grip.rotation.z) and is_equal_approx(leaf.rotation.y,shut),"handle returns without moving the lock")
 	var hall=c.ORIGIN+c.targets.five_camera_console.get_meta("approach")
 	await aim_at(hall,"five_camera_console")
 	check(c.aim().is_empty() and service.hint("five_camera_console").is_empty() and "安装" not in c.prompt.text,"no early tasks over the stairs")
 	check(c.targets.camera_yard.collision_layer==0 and service.hint("camera_room0").is_empty(),"unused sockets release the ray")
+	check(not c.targets.five_camera_console.visible and not is_instance_valid(service.channels),"no tester before the equipment arrives")
 	await floor_test.shot("stairs")
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
 	var before=c.model.data.duplicate(true)
@@ -79,12 +94,15 @@ func drill():
 	await tap(KEY_F)
 	await create_timer(.3).timeout
 	await floor_test.shot("coverage")
+	check(is_instance_valid(service.channels) and service.channels.is_visible_in_tree() and service.channels.multimesh.visible_instance_count==6,"rail tester shows three, two and one lights below installed, marked and empty sockets")
 	var rows=c.icon_hints.sites
 	check(rows.size()==service.required().size() and rows[0][2] and rows[1][3],"installed, marked and vacant are distinct")
 	check(c.instrument.target=="camera_garage" and c.instrument.mode=="walk" and "车库" in c.objective.text,"diagram, objective and first turn agree")
 	check(c.instrument.stops==[[1,3]] and c.task_progress.text=="已装镜头 1 / 3","camera guidance replaces unrelated window counts")
 	check("已标记" not in c.notice.text,"no duplicate placement paragraph")
 	for key in service.required(): c.public.cameras[key]={"online":true}
+	service.sync_sites()
+	check(service.channels.multimesh.visible_instance_count==9,"the last camera lights the last bank")
 	check("[ F ]" not in service.hint("five_camera_console") and "[ R ]" in service.hint("five_camera_console"),"no next action once fitted")
 
 func bathroom():

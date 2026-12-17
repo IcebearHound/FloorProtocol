@@ -19,6 +19,17 @@ class Latch extends Node3D:
 	var age=1.
 	var swing=0.
 	var rate=0.
+	var short_press=false
+
+	# Give a blocked local attempt some travel, with a hard stop. Never
+	# rotate the actual leaf or write a door flag on the client.
+	func test_bolt() -> bool:
+		if age<.38: return false
+		short_press=true
+		age=0.
+		rate=1.28
+		set_process(true)
+		return true
 
 	func _ready():
 		last_angle=get_parent().rotation.y
@@ -37,12 +48,15 @@ class Latch extends Node3D:
 		if absf(change)>.55:
 			speed=0.; last_speed=0.; age=1.; swing=0.; rate=0.
 		elif absf(last_angle)<.024 and absf(angle)>=.024:
-			age=0.
+			short_press=false; age=0.
 		rate+=(speed-last_speed)*1.8
 		last_angle=angle; last_speed=speed
 		age+=delta
 		var press=smoothstep(0.,.08,age)*(1.-smoothstep(.1,.38,age))
-		grip.rotation.z=-.39*press
+		if short_press:
+			press=smoothstep(0.,.052,age)*(1.-smoothstep(.07,.18,age))
+			press+=.48*smoothstep(.12,.19,age)*(1.-smoothstep(.2,.29,age))
+		grip.rotation.z=(-.162 if short_press else -.39)*press
 		var remaining=minf(delta,.2)
 		while remaining>0.:
 			var dt=minf(remaining,1./120.)

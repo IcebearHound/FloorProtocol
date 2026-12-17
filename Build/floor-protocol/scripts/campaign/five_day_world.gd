@@ -1163,20 +1163,32 @@ func door_intercept(id: int,key: String) -> bool:
 	if enabled() and laundry.door_intercept(id,key): return true
 	if enabled() and hospital.door_intercept(id,key): return true
 	if enabled() and clinic.door_intercept(id,key): return true
-	if not enabled() or key!="home_door" or c.model.flag("home_door_open"): return false
-	var event=str(c.model.data.five_day.event)
-	if event=="D1-01" and not c.model.data.five_day.done.has("admit"):
-		if Rules.available(c.model.data,Rules.find_task(c.model.data,"admit")):
-			transact(id,"five_act",event+"/admit","home_door"); return true
-		c.send_message(id,"先在手机里完成联网设置并给周师傅发短信。" if not c.model.data.five_day.done.has("repair_sms") else "先隔门询问、查看维修单，并回拨原登记号码核对预约。"); return true
-	if event in ["D1-03","D2-01","D4-01"] and not c.model.data.five_day.done.has("open"):
-		if event=="D2-01" and c.model.data.five_day.done.has("real_label") and c.model.data.five_day.world.actors.get("fake_courier",{}).get("phase","")=="left": return false
-		if event=="D4-01" and c.model.data.five_day.done.has("reject"): return true
-		var option=Rules.find_task(c.model.data,"open")
-		if Rules.available(c.model.data,option): transact(id,"five_act",event+"/open","home_door")
-		else: c.send_message(id,"先隔门回应这次来访；决定后可以操作门锁。")
-		return true
-	return false
+	if not enabled(): return false
+	var task=visitor_gate(c.model.data,key)
+	if task.is_empty(): return false
+	if task=="rejected": return true
+	var day=c.model.data.five_day
+	if Rules.available(c.model.data,Rules.find_task(c.model.data,task)):
+		transact(id,"five_act",day.event+"/"+task,"home_door")
+	elif task=="admit":
+		c.send_message(id,"先在手机里完成联网设置并给周师傅发短信。" if not day.done.has("repair_sms") else "先隔门询问、查看维修单，并回拨原登记号码核对预约。")
+	else:
+		c.send_message(id,"先隔门回应这次来访；决定后可以操作门锁。")
+	return true
+
+# Only the next legal action may be advertised, even between two calls.
+func visitor_gate(view: Dictionary,key: String) -> String:
+	if key!="home_door" or view.flags.get("home_door_open",false): return ""
+	var day=view.five_day
+	if day.event=="D1-01" and not day.done.has("admit"): return "admit"
+	if day.event not in ["D1-03","D2-01","D4-01"] or day.done.has("open"): return ""
+	if day.event=="D2-01" and day.done.has("real_label") and day.world.actors.get("fake_courier",{}).get("phase","")=="left": return ""
+	if day.event=="D4-01" and day.done.has("reject"): return "rejected"
+	return "open"
+
+func latch_held(view: Dictionary,key: String) -> bool:
+	var task=visitor_gate(view,key)
+	return not task.is_empty() and (task=="rejected" or not Rules.available(view,Rules.find_task(view,task)))
 
 func commit():
 	c.model.data.revision=int(c.model.data.get("revision",0))+1

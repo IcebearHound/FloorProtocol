@@ -1937,6 +1937,14 @@ func _survival_feedback(id: int,kind: String):
 	if enabled: survival.feedback(id,kind)
 
 func request_door(key: String,source: String=""):
+	# The five-day world and general controls both land here, before sending
+	# the real request. Never echo a blocked tap on another player's client.
+	if key=="home_door" and five_day.enabled() and five_day.latch_held(public,key):
+		icon_hints.rattle()
+		var pivot=door_pivot(key)
+		var latch=pivot.get_node_or_null("Latch") if is_instance_valid(pivot) else null
+		if is_instance_valid(latch) and latch.test_bolt():
+			preload("res://scripts/world_interaction_audio.gd").play(self,latch,"lock_cam")
 	if game.authority: door_action(1,key,false,source)
 	else: _door_request.rpc_id(1,key,source)
 
@@ -2373,6 +2381,7 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):
+	icon_hints.leaf=null
 	icon_hints.drive_axis=null
 	icon_hints.pad=null
 	icon_hints.above_hands=false
@@ -2414,6 +2423,8 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		icon_hints.handle=safe07.fittings.levers.get(key)
 		crosshair.hide()
 	five_day.refresh_hold_attempt(key)
+	icon_hints.leaf=door_pivot(key)
+	if icon_hints.leaf: icon_hints.requested_open=public.flags.get(key+"_open",false)
 	prompt.text=actions.context_hints(key) if not panel.visible and actions.talking.is_empty() else ""
 	if not panel.visible and actions.talking.is_empty():
 		if Till.branch(self,key):prompt.text=Till.hint(self,key)

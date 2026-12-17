@@ -2,6 +2,11 @@ extends HFlowContainer
 ## Shortcut chips are display-only. Never abbreviate away a condition or a
 ## second meaning (e.g. "反向操作 · 请让开门板滑动路径").
 const Prompt=preload("res://scripts/field_prompt.gd")
+const DoorKey=preload("res://scripts/campaign/door_keycap.gd")
+var leaf: Node3D
+var requested_open=false
+var leaf_id=0
+var door_chip: DoorKey
 const FieldInfo=preload("res://scripts/campaign/field_context.gd")
 var source: Label
 var caption: Control
@@ -30,7 +35,7 @@ func _ready():
 	if is_notice: source.self_modulate.a=0.
 
 func rebuild(value: String):
-	signature=value; use_chips=false; drawn_sites=[]; meter=null
+	signature=value; use_chips=false; drawn_sites=[]; meter=null; door_chip=null
 	for child in get_children(): remove_child(child); child.queue_free()
 	if value.is_empty(): return
 	if pad:
@@ -49,6 +54,12 @@ func rebuild(value: String):
 		end=part.get_end()
 		if not sites.is_empty():
 			commands.append([key,hint])
+		elif (key=="E" and hint in ["开关门","开门","关门","试门"] and leaf_id) or (key=="Q" and hint=="看猫眼"):
+			var cap=DoorKey.new()
+			cap.configure(key,hint,not use_chips)
+			if key=="E": door_chip=cap
+			cap.watch(leaf,requested_open)
+			add_child(cap); use_chips=true
 		elif Prompt.width(key,hint)<=size.x:
 			var chip=Prompt.new()
 			chip.configure(key,hint,not use_chips)
@@ -69,12 +80,19 @@ func append_status(fragment: String):
 		var info=FieldInfo.new()
 		info.configure(words,size.x); add_child(info)
 
+func rattle():
+	if is_instance_valid(door_chip) and door_chip.motion=="bolt": door_chip.rattle()
+
 func _process(_delta):
 	if not is_instance_valid(source): return
 	var value=source.text
+	var current=leaf.get_instance_id() if is_instance_valid(leaf) else 0
+	var switched=leaf_id!=current
+	leaf_id=current
 	if is_instance_valid(meter) and pad and not value.is_empty():
 		meter.update_dial()
-	elif is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites: rebuild(value)
+	elif switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites: rebuild(value)
+	elif is_instance_valid(door_chip): door_chip.watch(leaf,requested_open)
 	if not is_notice: source.visible=false
 	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible)
 	if not visible: return

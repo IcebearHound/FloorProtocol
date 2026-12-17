@@ -19,7 +19,10 @@ var rings={}
 var sessions={}
 var watch_key=""
 var watch_at=-1.0
+const Tester=preload("res://scripts/campaign/coverage_tester.gd")
 var active_sites=null
+var last_pin=""
+var channels: MultiMeshInstance3D
 var suggested=""
 
 func setup(world):
@@ -46,7 +49,7 @@ func setup(world):
 	# Stand on the original hallway floor outside the stairwell parapet.
 	w.anchor("five_camera_console","室内监控 · 核对已入住卧室",Space.point(c,"A02",Vector3(-10.8,5,-24.2)),Space.point(c,"A02",Vector3(-10.8,3.85,-25.35)))
 
-	active_sites=null
+	active_sites=null; channels=null
 	sync_sites()
 
 func restore(): active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
@@ -109,14 +112,21 @@ func sync_sites():
 	# Dormant sockets must not steal the ray from a light, door or parcel.
 	var active=c.public.get("cameras",{}).keys().filter(func(site):return mounts.has(site))
 	if installing(): active.append_array(required())
-	if active==active_sites: return
+	var pin=c.handbook.tracked_place if not active.is_empty() and c.handbook else ""
+	if active==active_sites and pin==last_pin: return
+	last_pin=pin
 	active_sites=active
 	for site in mounts:
 		var target=c.targets.get("camera_"+site)
 		if target is Area3D: target.collision_layer=4 if site in active else 0
 		if rings.has(site): rings[site].visible=site in active and not c.public.cameras.has(site)
 	var console=c.targets.get("five_camera_console")
-	if console is Area3D: console.collision_layer=0 if active.is_empty() else 4
+	if console is Area3D:
+		console.collision_layer=0 if active.is_empty() else 4
+		console.visible=not active.is_empty()
+		if console.visible:
+			if not is_instance_valid(channels): channels=Tester.new().fix_to(console)
+			Tester.show_channels(channels,coverage())
 
 func coverage() -> Array:
 	var result=[]
@@ -236,7 +246,7 @@ func hint(key: String) -> String:
 	if key=="five_camera_console":
 		if not available(key): return ""
 		var missing=required().any(func(site):return not c.public.cameras.has(site))
-		var commands="[ F ] 标记下一处安装位" if missing and installing() else ""
+		var commands="[ F ] 标记下一处" if missing and installing() else ""
 		if not c.public.cameras.is_empty(): commands+="  [ R ] 查看监控"
 		return commands.strip_edges()
 	if not key.begins_with("camera_") or key.trim_prefix("camera_") not in SITES or not available(key): return ""

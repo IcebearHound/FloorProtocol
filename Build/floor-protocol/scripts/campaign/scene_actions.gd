@@ -128,7 +128,9 @@ func hints(key: String) -> String:
 		return ""
 	if station in c.door_keys():
 		if c.State.FiveDay.refuge_door_locked(c.public,station): return ""
-		if c.five_day.enabled() and c.five_day.refuge.stopped(station): return ""
+		if c.five_day.enabled():
+			if c.five_day.refuge.stopped(station) or c.five_day.night.crossing(c.public,station): return ""
+			if c.five_day.reinforcement.stowed(c.public.five_day,station): return ""
 		if station==c.five_day.laundry.BACK and c.five_day.enabled() and c.public.five_day.world.get("laundry",{}).get("latched",false):
 			return ""
 		if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.public,station):
@@ -136,7 +138,16 @@ func hints(key: String) -> String:
 		if c.door_pivot(station).get_meta("door_obstructed",false):
 			return "[ E ] 反向操作 · 请让开门板滑动路径" if c.door_pivot(station).get_meta("door_motion","")=="sliding" else "[ E ] 反向操作 · 请让开门板下方"
 		if c.Layout.active(c) and not c.State.Jobs.door_job(c.public,station).is_empty(): return "[ E ] 开关门  [ Q ] 敲门 / 邻里委托"
-		return "[ E ] 开关门"+("  [ V ] 签收快递" if key=="home_door" and c.public.get("phone_orders",[]).any(func(o): return o.get("status","")=="door" and o.get("house","HouseA")==c.Layout.house_for_key(station)) else "")+("  [ Q ] 看猫眼" if key=="home_door" and c.near_peephole() else "")+("  [ C ] 加固门框" if key=="home_door" and c.near_peephole() and c.State.can_reinforce_frame(c.public,c.Layout.house_for_key(station)) else "")
+		if key!="home_door": return "[ E ] 开关门"
+		var held=c.five_day.enabled() and c.five_day.latch_held(c.public,station)
+		var door_text="[ E ] 试门" if held else "[ E ] 开关门"
+		var house=c.Layout.house_for_key(station)
+		if c.public.get("phone_orders",[]).any(func(o):return o.get("status","")=="door" and o.get("house","HouseA")==house):
+			door_text+="  [ V ] 签收快递"
+		if c.near_peephole():
+			door_text+="  [ Q ] 看猫眼"
+			if c.State.can_reinforce_frame(c.public,house): door_text+="  [ C ] 加固门框"
+		return door_text
 	if key=="fridge": return "[ E ] 打开冰箱"
 	if key=="bath_storage": return "[ E ] 打开储备柜"
 	if key=="journal": return "[ E ] 查看通讯录与留存录像"

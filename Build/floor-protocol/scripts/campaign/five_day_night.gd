@@ -145,15 +145,18 @@ func shutter_target() -> float:
 	if str(f.get("event",""))!="D3-06" or not s.get("broken",false) or s.get("shutter_fixed",false) or s.get("shutter_manual",false): return -1.0
 	return .45
 
+# A closed leaf in an older checkpoint must still be openable.
+func crossing(view: Dictionary,key: String) -> bool:
+	if key!="hall_door" or view.five_day.event!="D3-06" or not view.flags.get("hall_door_open",false): return false
+	var s=view.five_day.world.get("night",{})
+	return s.get("started",false) and not s.get("fallen",false)
+
 func door_intercept(_id: int,key: String) -> bool:
 	# The shared door route has already checked the real leaf/handle reach.
 	# Release the accident's fixed position, then let its original E toggle run.
 	if c.model.data.five_day.event!="D3-06": return false
 	var s=c.model.data.five_day.world.get("night",{})
-	if key=="hall_door":
-		# Do not close on the crossing body. A closed leaf in an older
-		# checkpoint must still be openable.
-		return s.get("started",false) and not s.get("fallen",false) and c.model.flag("hall_door_open")
+	if key=="hall_door": return crossing(c.model.data,key)
 	if key!="garage_front": return false
 	if s.get("broken",false): s["shutter_manual"]=true
 	return false

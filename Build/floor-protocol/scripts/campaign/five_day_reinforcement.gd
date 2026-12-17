@@ -258,12 +258,13 @@ func prepare(target: String,task: Dictionary) -> bool:
 		return true
 	return false
 
+func stowed(day: Dictionary,key: String) -> bool:
+	return key=="garage_rear" and day.event=="D3-05" and not day.world.get("reinforcement",{}).is_empty()
+
 func door_intercept(id: int,key: String) -> bool:
-	if not w.enabled() or c.model.data.five_day.event!="D3-05": return false
-	var s=c.model.data.five_day.world.get("reinforcement",{})
-	if s.is_empty(): return false
-	if key=="garage_rear": c.send_message(id,"车库后侧辅助卷帘已收好；本次加固车库主门和通往室内的小门。"); return true
-	return false
+	if not w.enabled() or not stowed(c.model.data.five_day,key): return false
+	c.send_message(id,"后侧卷帘已收好。去车库正门和通往室内的小门。")
+	return true
 
 func visuals():
 	if not is_instance_valid(props): return
