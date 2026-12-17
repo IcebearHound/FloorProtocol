@@ -25,7 +25,65 @@ func fixture():
 	var sources=[]
 	for i in 5: sources.append(make_source(buildings,"Wall"+str(i),Vector3(i+1,1,1)))
 	return {"map":map,"root":buildings,"sources":sources}
+func mixed(plus_normals: bool):
+	var f=fixture()
+	var expected=PackedVector3Array()
+	var normal_stream=PackedVector3Array()
+	for i in f.sources.size():
+		var n=f.sources[i]
+		# Two triangles, shared vertices in every second mesh.
+		var corners=PackedVector3Array([Vector3.ZERO,Vector3.RIGHT,Vector3.UP,Vector3(1,1,0)])
+		var face=PackedInt32Array([0,1,2,1,3,2])
+		var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
+		n.rotation=Vector3(0.,i*PI*.125,0.)
+		if i>=2: n.scale=Vector3(1.49,.77,.61)
+		if i%2==1:
+			arrays[Mesh.ARRAY_VERTEX]=corners
+			arrays[Mesh.ARRAY_INDEX]=face
+		else:
+			var plain=PackedVector3Array()
+			for j in face: plain.append(corners[j])
+			arrays[Mesh.ARRAY_VERTEX]=plain
+		if plus_normals:
+			var smooth=Vector3(.5,.3,-1).normalized()
+			var normals=PackedVector3Array(); normals.resize(arrays[Mesh.ARRAY_VERTEX].size()); normals.fill(smooth)
+			arrays[Mesh.ARRAY_NORMAL]=normals
+			# Compare unit directions, not scaled lengths. A stretched
+			# smooth normal must stay perpendicular to its original tangent.
+			var target=(n.basis.inverse().transposed()*smooth).normalized()
+			for j in normals.size(): normal_stream.append(target)
+		var shadow=ArrayMesh.new(); shadow.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		n.mesh.shadow_mesh=shadow
+		for j in face: expected.append(n.transform*corners[j])
+	var report=Batches.build(f.map)
+	var list=f.root.get_children().filter(func(n):return n.get_meta("static_shadow_batch",false))
+	check(list.size()==1 and report.triangles==10,"count every indexed and plain input triangle once")
+	if list.size()==1:
+		var b=list[0]
+		# Mesh.get_faces() builds a physics triangle mesh, snapping to 0.1 mm.
+		# Check the vertices actually referenced by the render submission.
+		var submitted=b.mesh.surface_get_arrays(0)
+		var vertices=b.transform*submitted[Mesh.ARRAY_VERTEX]
+		var actual=PackedVector3Array()
+		var indices=submitted[Mesh.ARRAY_INDEX]
+		if indices==null:
+			actual=vertices
+		else:
+			for j in indices: actual.append(vertices[j])
+		print("SHADOW_STREAM normals=",plus_normals," submitted=",actual.size()," expected=",expected.size())
+		var same=actual.size()==expected.size()
+		for i in mini(actual.size(),expected.size()):
+			if actual[i].distance_to(expected[i])>.00001: same=false; break
+		check(same,"mixed submissions retain all transformed faces and their winding")
+		var stream=submitted[Mesh.ARRAY_NORMAL]
+		var match_normals=stream==null if not plus_normals else stream!=null and stream.size()==normal_stream.size()
+		if match_normals and plus_normals:
+			for i in normal_stream.size():
+				if stream[i].dot(normal_stream[i])<.999: match_normals=false; break
+		check(match_normals,"normal bias follows rotation and nonuniform stretch, or stays absent")
+	f.map.free()
 func run():
+	mixed(false); mixed(true)
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000)
 	var f=fixture(); var before=[]
 	for source in f.sources: before.append(source.transform*source.mesh.get_faces())
@@ -72,6 +130,19 @@ func run():
 	check(batch.transform*batch.mesh.get_faces()==expected,"procedural primitive geometry retains exact shadow triangles")
 	f.sources[0].mesh.size=Vector3(2,2,2); await process_frame
 	check(batch.get_meta("disabled",false),"editing a procedural mesh wakes its resource guard")
+	f.map.free()
+	f=fixture(); expected=PackedVector3Array()
+	for i in f.sources.size():
+		var primitive=BoxMesh.new()
+		primitive.size=Vector3(1.5 if i==1 else 1.,1.,.5)
+		primitive.subdivide_height=1 if i==2 else 0
+		primitive.flip_faces=i==3
+		primitive.material=StandardMaterial3D.new()
+		f.sources[i].mesh=primitive
+		expected.append_array(f.sources[i].transform*primitive.get_faces())
+	report=Batches.build(f.map)
+	var varied=f.root.get_children().filter(func(n): return n.get_meta("static_shadow_batch",false))
+	check(report.sources==5 and varied.size()==1 and varied[0].transform*varied[0].mesh.get_faces()==expected,"the box cache distinguishes size, subdivisions and reversed faces")
 	f.map.free()
 	f=fixture()
 	var expected_shadow=PackedVector3Array()

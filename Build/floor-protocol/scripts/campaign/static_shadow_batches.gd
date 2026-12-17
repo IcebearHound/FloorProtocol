@@ -10,12 +10,14 @@ static func geometry(node: MeshInstance3D) -> Mesh:
 static func shadow_arrays(mesh: Mesh,cache: Dictionary) -> Array:
 	if cache.has(mesh): return cache[mesh]
 	if mesh is PrimitiveMesh:
-		# The native tessellator has already produced CPU arrays. Keep those
-		# instead of uploading a temporary ArrayMesh just to read it back.
-		var tool=SurfaceTool.new(); tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-		tool.append_from(mesh,0,Transform3D.IDENTITY)
-		cache[mesh]=[tool.commit_to_arrays()]
-		return cache[mesh]
+		# These all expose the same position/index/normal stream. The material
+		# and lightmap UVs aren't part of the shadow submission. Avoid one
+		# rendering fence per procedural panel with identical dimensions.
+		var identity: Variant=mesh
+		if mesh is BoxMesh and mesh.get_script()==null:
+			identity=[&"box",mesh.size,mesh.subdivide_width,mesh.subdivide_height,mesh.subdivide_depth,mesh.flip_faces]
+		if not cache.has(identity): cache[identity]=[mesh.get_mesh_arrays()]
+		return cache[identity]
 	var surfaces=[]
 	for surface in mesh.get_surface_count():
 		var arrays=mesh.surface_get_arrays(surface)
@@ -57,7 +59,7 @@ static func validate_batch(reference: WeakRef):
 		var source=row[0].get_ref()
 		if not is_instance_valid(source) or source.get_parent()!=batch.get_parent() or source.transform!=row[1] or not source.visible:
 			disable_batch(reference); return
-static func eligible(node: MeshInstance3D,map: Node3D,cache: Dictionary={}) -> bool:
+static func eligible(node: MeshInstance3D,map: Node3D) -> bool:
 	if not node.mesh or node.skin or node.top_level or not node.is_visible_in_tree() or not node.visible: return false
 	if not node.mesh is ArrayMesh and not node.mesh is PrimitiveMesh: return false
 	if node.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON or node.material_overlay or node.transparency!=0 or node.visibility_range_begin!=0: return false
@@ -83,16 +85,16 @@ static func eligible(node: MeshInstance3D,map: Node3D,cache: Dictionary={}) -> b
 		if not material is StandardMaterial3D or material.next_pass or material.no_depth_test or material.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or material.grow or material.billboard_mode!=BaseMaterial3D.BILLBOARD_DISABLED or material.proximity_fade_enabled or material.distance_fade_mode!=BaseMaterial3D.DISTANCE_FADE_DISABLED: return false
 		if cull>=0 and cull!=material.cull_mode: return false
 		cull=material.cull_mode
+	# Inspect only the surface descriptors here. Many meshes never reach
+	# four compatible surfaces; reading those buffers would stall the GPU.
 	var shadow=geometry(node)
-	if shadow.get_surface_count()==0: return false
-	var surfaces=shadow_arrays(shadow,cache)
-	if surfaces[0].size()!=Mesh.ARRAY_MAX: return false
-	var normals=surfaces[0][Mesh.ARRAY_NORMAL]!=null
-	for surface in shadow.get_surface_count():
-		if shadow is ArrayMesh and shadow.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: return false
-		var arrays=surfaces[surface]
-		if arrays.size()!=Mesh.ARRAY_MAX or arrays[Mesh.ARRAY_VERTEX]==null or arrays[Mesh.ARRAY_VERTEX].is_empty(): return false
-		if (arrays[Mesh.ARRAY_NORMAL]!=null)!=normals: return false
+	if shadow.get_surface_count()==0 or shadow is PointMesh: return false
+	if shadow is ArrayMesh:
+		var normals=shadow.surface_get_format(0)&Mesh.ARRAY_FORMAT_NORMAL
+		for i in shadow.get_surface_count():
+			if shadow.surface_get_primitive_type(i)!=Mesh.PRIMITIVE_TRIANGLES: return false
+			var format=shadow.surface_get_format(i)
+			if format&Mesh.ARRAY_FLAG_USE_2D_VERTICES or (format&Mesh.ARRAY_FORMAT_NORMAL)!=normals: return false
 	return cull>=0 and node.transform.basis.determinant()>0
 static func supported() -> bool:
 	return DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]
@@ -107,44 +109,66 @@ static func candidates_for(map: Node3D) -> Array:
 		if root: candidates.append_array(root.find_children("*","MeshInstance3D",true,false))
 	return candidates
 
-static func group_candidate(node: MeshInstance3D,map: Node3D,groups: Dictionary,inputs: Dictionary):
-	if not eligible(node,map,inputs): return
+static func group_candidate(node: MeshInstance3D,map: Node3D,groups: Dictionary):
+	if not eligible(node,map): return
 	var bounds: AABB=node.transform*node.mesh.get_aabb()
 	var cell=(bounds.get_center()/CELL).floor()
 	var material=node.get_active_material(0)
-	var normals=shadow_arrays(geometry(node),inputs)[0][Mesh.ARRAY_NORMAL]!=null
+	var target=geometry(node)
+	var normals=not target is ArrayMesh or bool(target.surface_get_format(0)&Mesh.ARRAY_FORMAT_NORMAL)
 	var key=[node.get_parent(),cell,node.layers,material.cull_mode,node.visibility_range_end,node.visibility_range_end_margin,node.visibility_range_fade_mode,node.ignore_occlusion_culling,node.extra_cull_margin,normals]
 	if not groups.has(key): groups[key]=[]
 	groups[key].append(node)
 
-static func merge_group(key: Array,groups: Dictionary,inputs: Dictionary,clean_meshes: Dictionary) -> Array:
+static func merge_group(key: Array,groups: Dictionary,inputs: Dictionary) -> Array:
 	var nodes: Array=groups[key]; var original_surfaces=0
 	for node in nodes: original_surfaces+=node.mesh.get_surface_count()
 	if original_surfaces<4: return [0,0,0,0]
 	var center: Vector3=key[1]*CELL+CELL*.5
-	var tool=SurfaceTool.new(); tool.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sources=[]; var vertex_count=0
+	var sources=[]
+	var positions=PackedVector3Array()
+	var normals=PackedVector3Array()
+	var indices=PackedInt32Array()
+	# Transform the cached CPU vertices once, not by uploading stripped
+	# copies and re-reading them through SurfaceTool for every instance.
+	# A single indexed draw must also reference nonindexed triangles.
 	for node in nodes:
 		var pose: Transform3D=node.transform; pose.origin-=center
-		var shadow=geometry(node)
-		if not clean_meshes.has(shadow):
-			var clean=ArrayMesh.new()
-			for original in shadow_arrays(shadow,inputs):
-			# Match the original normals as well as triangle positions: shadow
-			# normal bias must not change. Imported vertex-only shadow meshes
-			# retain that same vertex-only format in a separate group.
-				var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
-				arrays[Mesh.ARRAY_VERTEX]=original[Mesh.ARRAY_VERTEX]
-				arrays[Mesh.ARRAY_NORMAL]=original[Mesh.ARRAY_NORMAL]
-				arrays[Mesh.ARRAY_INDEX]=original[Mesh.ARRAY_INDEX]
-				clean.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-			clean_meshes[shadow]=clean
-		for surface in shadow.get_surface_count():
-			tool.append_from(clean_meshes[shadow],surface,pose)
-			vertex_count+=maxi(clean_meshes[shadow].surface_get_array_index_len(surface),clean_meshes[shadow].surface_get_array_len(surface))
+		# The shader transforms smooth normals by the inverse transpose on
+		# nonuniform instances. The merged mesh no longer has that basis.
+		# Mesh octahedral encoding already normalizes each result.
+		var direction=Transform3D(pose.basis.inverse().transposed(),Vector3.ZERO) if key[9] else Transform3D.IDENTITY
+		for surface in shadow_arrays(geometry(node),inputs):
+			if surface.size()!=Mesh.ARRAY_MAX or not surface[Mesh.ARRAY_VERTEX] is PackedVector3Array: return [0,0,0,0]
+			var points: PackedVector3Array=surface[Mesh.ARRAY_VERTEX]
+			if points.is_empty() or (surface[Mesh.ARRAY_NORMAL]!=null)!=key[9]: return [0,0,0,0]
+			var first=positions.size()
+			positions.append_array(pose*points)
+			if key[9]:
+				var directions: PackedVector3Array=surface[Mesh.ARRAY_NORMAL]
+				if directions.size()!=points.size(): return [0,0,0,0]
+				normals.append_array(direction*directions)
+			var start=indices.size()
+			if surface[Mesh.ARRAY_INDEX]==null or surface[Mesh.ARRAY_INDEX].is_empty():
+				if points.size()%3: return [0,0,0,0]
+				indices.resize(start+points.size())
+				for j in points.size(): indices[start+j]=first+j
+			else:
+				var faces: PackedInt32Array=surface[Mesh.ARRAY_INDEX]
+				if faces.size()%3: return [0,0,0,0]
+				indices.append_array(faces)
+				if first>0:
+					for j in range(start,indices.size()): indices[j]+=first
 		sources.append([weakref(node),node.transform])
+	var vertex_count=indices.size()
 	if vertex_count==0: return [0,0,0,0]
-	var mesh=tool.commit()
+	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=positions
+	if key[9]: arrays[Mesh.ARRAY_NORMAL]=normals
+	arrays[Mesh.ARRAY_INDEX]=indices
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	if mesh.get_surface_count()!=1: return [0,0,0,0]
 	var material=StandardMaterial3D.new(); material.cull_mode=key[3]; mesh.surface_set_material(0,material)
 	var batch=MeshInstance3D.new(); batch.name="StaticShadowBatch"; batch.mesh=mesh; batch.position=center
 	batch.layers=key[2]; batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
@@ -182,25 +206,24 @@ static func complete(map: Node3D,totals: Array,start: int) -> Dictionary:
 
 static func build(map: Node3D) -> Dictionary:
 	if map.has_meta("static_shadow_batches"): return map.get_meta("static_shadow_batches")
-	var groups={}; var inputs={}; var clean_meshes={}; var start=Time.get_ticks_usec()
-	for node in candidates_for(map): group_candidate(node,map,groups,inputs)
+	var groups={}; var inputs={}; var start=Time.get_ticks_usec()
+	for node in candidates_for(map): group_candidate(node,map,groups)
 	var totals=[0,0,0,0]
 	for key in groups:
-		var row=merge_group(key,groups,inputs,clean_meshes)
+		var row=merge_group(key,groups,inputs)
 		for i in 4: totals[i]+=row[i]
 	return complete(map,totals,start)
 
 static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 	if ticket!=loading.generation or not is_instance_valid(map): return false
 	if not supported() or map.has_meta("static_shadow_batches"): return true
-	var groups={}; var inputs={}; var clean_meshes={}; var start=Time.get_ticks_usec(); var clock=start
-	# Surface reads synchronize with the render thread. Yielding after every
-	# source forces a fresh renderer fence on every frame; small batches amortize
-	# that cost while still returning input/rendering between bounded chunks.
+	var groups={}; var inputs={}; var start=Time.get_ticks_usec(); var clock=start
+	# Collect cheap descriptors first. Read geometry only for groups
+	# large enough to replace at least four draw calls.
 	var scanned=0
 	var candidates=candidates_for(map)
 	for node in candidates:
-		group_candidate(node,map,groups,inputs)
+		group_candidate(node,map,groups)
 		scanned+=1
 		if (scanned%32==0 or scanned==candidates.size()) and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
 			await loading.get_tree().process_frame
@@ -209,7 +232,7 @@ static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 	var totals=[0,0,0,0]
 	var merged=0
 	for key in groups:
-		var row=merge_group(key,groups,inputs,clean_meshes)
+		var row=merge_group(key,groups,inputs)
 		for i in 4: totals[i]+=row[i]
 		merged+=1
 		if (merged%4==0 or merged==groups.size()) and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
