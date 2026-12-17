@@ -1,0 +1,56 @@
+extends SceneTree
+## Follow the real dispatch, stop/restart and the notebook's shared replay path.
+const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
+const Dialogue=preload("res://scripts/campaign/five_day_story_feedback.gd")
+const Shop=preload("res://scripts/campaign/five_day_shop_sequence.gd")
+var count=0
+var bad=[]
+func check(ok: bool,reason: String):
+	count+=1
+	if not ok: bad.append(reason); push_error(reason)
+func _initialize(): call_deferred("run")
+func run():
+	preload("res://scripts/sound.gd").ensure_buses()
+	var reader=Voice.new(); root.add_child(reader)
+	var recordings={}
+	for actor in Voice.Night.TAKES:
+		for text in Voice.Night.TAKES[actor]:
+			var entry=Voice.lookup(actor,text)
+			var path=Voice.recording(entry)
+			check(Voice.playable(entry) and path.begins_with(Voice.Night.DIRECTORY) and not recordings.has(path),"distinct take: "+text)
+			recordings[path]=true
+			check(reader.play_line(actor,text),"queue: "+text)
+			for frame in 180:
+				await process_frame
+				if reader.player.playing: break
+			var clip=reader.player.stream
+			check(reader.active and reader.player.playing and clip is AudioStreamWAV and clip.resource_path==path and absf(clip.get_length()-entry.seconds)<.001,"actual stream and caption clock: "+text)
+			reader.stop()
+			check(not reader.player.playing and reader.player.stream==null,"interrupt before next line: "+text)
+	check(recordings.size()==14,"complete set of retail conversations plus exposed visitor")
+	check(Voice.lookup("张阿姨 · 原号码","东西给我。").is_empty(),"the private number never borrows the imitator")
+	check(not Voice.playable({"file":"../shop01.wav","after_hours":true}),"a recording is a filename, not an arbitrary resource")
+	check(not Voice.playable({}) and not Voice.playable({"files":[]}),"no empty replay buttons")
+	for event in Dialogue.SPOKEN:
+		for row in Dialogue.SPOKEN[event]:
+			check(Voice.playable(Voice.lookup(row[0],row[1])),"authored line: "+event+" / "+row[1])
+	var seconds=0.
+	for row in Shop.LINES:
+		var take=Voice.lookup(row[0],row[1])
+		var beat=Shop.beat(row)
+		check(Voice.playable(take) and beat>take.seconds/Voice.Pace.SPEECH_RATE,"glass reply finishes: "+row[1])
+		seconds+=beat
+	check(seconds<10.5,"no five-second fixed timer between the four replies")
+	var original=Shop.LINES[0]
+	reader.play_line(original[0],original[1]); reader.stop()
+	var last=Shop.LINES[-1]
+	reader.play_line(last[0],last[1])
+	for frame in 120:
+		await process_frame
+		if reader.player.playing: break
+	check(reader.player.playing and reader.player.stream.resource_path==Voice.recording(Voice.lookup(last[0],last[1])),"newest two-sentence request wins")
+	reader.stop(); reader.queue_free()
+	await process_frame
+	check(Voice.active_players==0,"no orphaned voice")
+	print("AFTER_HOURS ",count," checks ",bad.size()," failures; window ",seconds," seconds")
+	quit(0 if bad.is_empty() else 1)

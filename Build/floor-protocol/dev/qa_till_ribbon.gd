@@ -1,11 +1,26 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Resume the actual D1 checkout; keep the original conversation, power,
 ## beam, timer, angles, authority checks and choice. Don't spawn anyone.
+var heard=[]
+func trace_window():
+	var sound=c.dialogue_audio
+	var talk=sound.current
+	var voice=sound.current_voice
+	if talk.get("station","")!="five_shop_window" or heard.has(talk.text): return
+	if not is_instance_valid(voice) or not voice.player.playing: return
+	var source=sound.Origin.resolve(c,talk)
+	if not source.get("available",false) or not voice.player is AudioStreamPlayer3D: return
+	var file=sound.Voice.recording(sound.Voice.lookup(talk.speaker,talk.text))
+	if source.at.distance_to(voice.player.global_position)<.15 and voice.player.stream.resource_path==file:
+		print("GLASS_VOICE ",talk.source_key," ",file," at ",voice.player.global_position-c.ORIGIN)
+		heard.append(talk.text)
 func route():
 	if not check(current_endpoint()=="D1-05" and c.public.five_day.done.has("flashlight") and not c.public.five_day.done.has("receipt"),"resume at the counter, no sales evidence"): return
 	var till=c.targets.five_shop_register
 	var ribbon=c.five_day.visitors.receipt
 	if not await wait_actor("shop_customer","trading"): return
+	var first_line=int(c.public.five_day.world.actors.shop_customer.get("shop_line",0))
+	process_frame.connect(trace_window)
 	await aim(till); await step(11)
 	if not check(not ribbon.is_visible_in_tree() and not ribbon.display and not c.public.five_day.done.has("receipt"),"no floating answer or ticket before the exchange"): return
 	await capture_endpoint("before-sale")
@@ -28,6 +43,9 @@ func route():
 	if not check(not seq.bag_lit(p) and p.global_position.distance_to(stance)<.1 and -p.lamp.global_basis.z.dot((bag.global_position-p.lamp.global_position).normalized())<cos(deg_to_rad(38.)),"lighting the counter never counts as observing the bag"): return
 	if not await physical("bag"): return
 	await capture_endpoint("battery-bag")
+	process_frame.disconnect(trace_window)
+	var expected=seq.LINES.slice(first_line).map(func(line): return line[1])
+	if not check(heard==expected,"remaining storefront replies sound in order from either side of the glass: "+str(heard)): return
 	var tray=c.services.notifications
 	var history=tray.entries.filter(func(row): return row.page=="dialogue" and row.body=="今天就卖了你这一支。")
 	if not check(history.size()==1 and tray.toast_page!="dialogue","last audible reply is archived exactly once, never copied into a banner"): return

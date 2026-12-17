@@ -374,8 +374,7 @@ func replayable(id: String) -> bool:
 	if row.reel.mode!="speech" or id.begins_with("facility:"): return false
 	if int(row.entry.get("actor",0)) not in [0,c.game.multiplayer.get_unique_id()]: return false
 	var clip=Voice.lookup(str(row.entry.speaker),str(row.entry.text))
-	var files=clip.get("files",[clip.get("file","")])
-	return not files.is_empty() and files.all(func(file): return not str(file).is_empty() and ResourceLoader.exists(Voice.DIRECTORY+file))
+	return Voice.playable(clip)
 
 func local_priority() -> bool:
 	if not c.active or c.public.get("five_day",{}).get("event","") not in ["D5-05","D5-06","D5-07","E-01"]: return false

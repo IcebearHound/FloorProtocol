@@ -1,10 +1,12 @@
 extends RefCounted
 ## The window conversation starts with the tried lamp, before either clue is
 ## inspected. The existing interaction adapter still owns observation progress.
+# Final value is the gap after the audible line, not a second reading timer.
+const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
 const LINES=[
-	["店外顾客？","老板，手电坏的，给我换一个。","actor","shop_customer",5.0],
-	["许店长","什么时候买的？","node","shop_staff",3.0],
-	["店外顾客？","刚才啊。你出来看嘛。","actor","shop_customer",4.0],
+	["店外顾客？","老板，手电坏的，给我换一个。","actor","shop_customer",.51],
+	["许店长","什么时候买的？","node","shop_staff",.42],
+	["店外顾客？","刚才啊。你出来看嘛。","actor","shop_customer",.72],
 	["许店长","今天就卖了你这一支。","node","shop_staff",0.0]
 ]
 const CUSTOMER=Vector3(6.33,.72,-73.14)
@@ -57,7 +59,11 @@ var v:
 
 func setup(visitor): _visitor=weakref(visitor)
 func start(row: Dictionary):
-	row.shop_line=0; row.shop_next_at=float(v.c.model.data.total_time)+4.0
+	row.shop_line=0; row.shop_next_at=float(v.c.model.data.total_time)+3.65
+
+static func beat(line: Array) -> float:
+	var clip=Voice.lookup(line[0],line[1])
+	return Voice.Pace.caption_ms(line[1].length(),float(clip.get("seconds",0)))*.001+line[4]
 
 func tick():
 	var c=v.c; var f=c.model.data.five_day
@@ -75,7 +81,7 @@ func tick():
 	var line=LINES[index]
 	if index==0: c.game.sound.spatial("door",v.c.targets.five_shop_window.global_position,-28)
 	c.model.record_dialogue(str(line[0]),str(line[1]),0,"five_shop_window",str(line[2]),str(line[3]))
-	row.shop_line=index+1; row.shop_next_at=float(c.model.data.total_time)+float(line[4])
+	row.shop_line=index+1; row.shop_next_at=float(c.model.data.total_time)+beat(line)
 	v.w.commit()
 
 func inside(player) -> bool:

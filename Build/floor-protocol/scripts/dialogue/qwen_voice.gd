@@ -3,6 +3,7 @@ extends Node
 const Sequences=preload("res://scripts/dialogue/story_speech_sequence.gd")
 const DIRECTORY="res://assets/voice/qwen/"
 const MANIFEST=DIRECTORY+"manifest.json"
+const Night=preload("res://scripts/dialogue/after_hours.gd")
 const Pace=preload("res://scripts/dialogue/dialogue_pace.gd")
 static var catalog: Dictionary={}
 static var catalog_loaded=false
@@ -48,6 +49,8 @@ static func lookup(name_tag: String,value: String) -> Dictionary:
 		var source=lookup(Sequences.GATE_VOICE,Sequences.GATE_WARNING)
 		if not source.has("file") or float(source.get("seconds",0))<=Sequences.GATE_IN: return {}
 		return {"file":source.file,"name":name_tag,"text":text,"in_point":Sequences.GATE_IN,"seconds":float(source.seconds)-Sequences.GATE_IN}
+	var cut=Night.get_cut(name_tag.strip_edges(),text)
+	if not cut.is_empty(): return cut
 	var key=(name_tag.strip_edges()+"\n"+text).sha256_text()
 	var lines: Dictionary=catalog.get("lines",{})
 	if not lines.has(key):
@@ -82,15 +85,24 @@ func play_recording(clip: AudioStream):
 	active=true
 	_begin(clip)
 
+static func recording(entry: Dictionary) -> String:
+	var file=str(entry.get("file",""))
+	if file.is_empty() or file.get_file()!=file: return ""
+	return (Night.DIRECTORY if entry.get("after_hours",false) else DIRECTORY)+file
+
+static func playable(entry: Dictionary) -> bool:
+	if entry.has("files"):
+		return not entry.files.is_empty() and entry.files.all(func(file): return ResourceLoader.exists(recording({"file":file})))
+	var path=recording(entry)
+	return path!="" and ResourceLoader.exists(path)
+
 func play_line(name_tag: String,value: String) -> bool:
 	stop()
 	var entry=lookup(name_tag,value)
 	if entry.is_empty(): return false
 	if entry.has("files"): return play_sequence(entry.files)
-	var file=str(entry.get("file",""))
-	if file.is_empty() or file.get_file()!=file: return false
-	var path=DIRECTORY+file
-	if not ResourceLoader.exists(path): return false
+	var path=recording(entry)
+	if path=="" or not ResourceLoader.exists(path): return false
 	in_point=float(entry.get("in_point",0.))
 	return _load_single(path)
 
