@@ -1,0 +1,175 @@
+extends Node3D
+## The rain belongs to the street, not the player's screen. All optical
+## cameras see the same moving field and the same lamp positions. The
+## listener is the player, even when looking at a remote camera.
+const FIELD=Vector2(420,300)
+const CENTRE=FIELD*.5
+const DROPS=preload("res://shaders/eaves_rain.gdshader")
+const EAVES=preload("res://assets/audio/registry_rain/eaves.ogg")
+# Rain intensity and residual surface water, in story time.
+const FRONT={
+	"D1-05":Vector2(.53,.81),
+	"D2-01":Vector2(0.,.74),
+	"D2-02":Vector2(0.,.37),
+	"D2-04":Vector2(.94,1.),
+	"D3-01":Vector2(0.,.59),
+	"D3-02":Vector2(0.,.39),
+	"D3-04":Vector2(.32,.47),
+	"D3-05":Vector2(.76,1.),
+	"D3-06":Vector2(.53,.93),
+	"D4-01":Vector2(0.,.82),
+	"D4-02":Vector2(0.,.34),
+	"D4-04":Vector2(.32,.48),
+	"D5-01":Vector2(0.,.58),
+	"E-01":Vector2(.37,.91),
+	"E-02":Vector2(.37,.91)
+}
+var c
+var batch: MultiMeshInstance3D
+var patter: AudioStreamPlayer
+var exposed: Image
+var surface: Texture2D
+var pools: Texture2D
+var lamp_height=0.
+var rain=0.
+var grade=-1
+var drop_count=0
+var grid_ms=0.
+var listening=false
+var origin=Vector3.ZERO
+
+func mount(chapter):
+	c=chapter
+	name="PassingShower"
+	c.map.get_node("Atmosphere").add_child(self)
+	origin=c.map.global_position
+	set_process(false)
+
+func forecast() -> Vector2:
+	return FRONT.get(c.public.get("five_day",{}).get("event",""),Vector2.ZERO)
+
+func mark(sheet: Image,rect: Rect2,tint: Color,scale_factor: float):
+	var start=Vector2i(((rect.position+CENTRE)*scale_factor).floor())
+	var end=Vector2i(((rect.end+CENTRE)*scale_factor).ceil())
+	var region=Rect2i(start,end-start).intersection(Rect2i(Vector2i.ZERO,sheet.get_size()))
+	if region.has_area(): sheet.fill_rect(region,tint)
+
+func shelter(box: AABB):
+	if not box.has_surface() or box.end.y<1.92 or box.size.x<.85 or box.size.z<.85: return
+	var rect=Rect2(box.position.x,box.position.z,box.size.x,box.size.z)
+	mark(exposed,rect.grow(.17),Color.BLACK,2.)
+
+func rooflines():
+	# Conservative silhouettes: sloping roofs and canopies should keep
+	# their edges dry too. Do not trace raindrops per frame or per camera.
+	for place in c.map.get_node("Buildings").get_children():
+		if not place is Node3D: continue
+		if place.has_meta("home_bounds"):
+			shelter(place.transform*place.get_meta("home_bounds"))
+		for node in place.find_children("*","MeshInstance3D",true,false):
+			if not node.mesh: continue
+			var box=node.global_transform*node.get_aabb()
+			box.position-=origin
+			shelter(box)
+
+func install(air: ShaderMaterial,lights):
+	var start=Time.get_ticks_usec()
+	exposed=Image.create(int(FIELD.x)*2,int(FIELD.y)*2,false,Image.FORMAT_R8)
+	exposed.fill(Color(.24,0,0))
+	var roads=c.map.get_meta("road_bounds",[])
+	for strip in roads: mark(exposed,strip.grow(2.42),Color(.79,0,0),2.)
+	for strip in roads: mark(exposed,strip,Color.WHITE,2.)
+	rooflines()
+	surface=ImageTexture.create_from_image(exposed)
+	air.set_shader_parameter("pavement",surface)
+	# Fine grain from the zinc plate breaks up the glints, not a colour overlay.
+	air.set_shader_parameter("tooth",load("res://assets/fieldwork/old_zinc.png"))
+	air.set_shader_parameter("district_origin",origin)
+	# The real bulb is offset from its pole. Encode the aligned positions
+	# instead of a row of screen-space highlights or an extra mirror camera.
+	var bulbs=Image.create(int(FIELD.x),int(FIELD.y),false,Image.FORMAT_RGBAH)
+	bulbs.fill(Color(0.,0.,0.,0.))
+	for lamp in lights.road:
+		var point=lamp.global_position-origin
+		lamp_height+=point.y
+		mark(bulbs,Rect2(point.x,point.z,0.,0.).grow(5.),Color(point.x,point.z,point.y,1.),1.)
+	lamp_height/=maxi(1,lights.road.size())
+	pools=ImageTexture.create_from_image(bulbs)
+	air.set_shader_parameter("posts",pools)
+	air.set_shader_parameter("lamp_height",lamp_height)
+	grid_ms=(Time.get_ticks_usec()-start)*.001
+
+func make_rain():
+	var mesh=MultiMesh.new()
+	mesh.transform_format=MultiMesh.TRANSFORM_3D
+	mesh.use_custom_data=true
+	var sheet=QuadMesh.new()
+	sheet.size=Vector2.ONE
+	mesh.mesh=sheet
+	mesh.instance_count=3420
+	var dice=RandomNumberGenerator.new()
+	dice.seed=737213
+	for i in mesh.instance_count:
+		mesh.set_instance_transform(i,Transform3D.IDENTITY)
+		mesh.set_instance_custom_data(i,Color(dice.randf(),dice.randf(),dice.randf(),dice.randf()))
+	mesh.custom_aabb=AABB(Vector3(-220,-1,-160),Vector3(440,55,320))
+	batch=MultiMeshInstance3D.new()
+	batch.name="Shower"
+	batch.multimesh=mesh
+	batch.ignore_occlusion_culling=true
+	batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	batch.set_meta("optical_only",true)
+	var drops=ShaderMaterial.new()
+	drops.shader=DROPS
+	drops.render_priority=preload("res://scripts/render_quality.gd").STREET_AIR_PRIORITY+2
+	drops.set_shader_parameter("exposed",surface)
+	drops.set_shader_parameter("district_origin",origin)
+	batch.material_override=drops
+	add_child(batch)
+	patter=AudioStreamPlayer.new()
+	patter.name="Eaves"
+	patter.bus="SFX"
+	patter.stream=EAVES
+	patter.volume_db=-70.
+	add_child(patter)
+
+func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
+	if not surface and conditions.y>0.: install(air,lights)
+	air.set_shader_parameter("wetness",conditions.y)
+	air.set_shader_parameter("intensity",conditions.x)
+	air.set_shader_parameter("lamp_power",street)
+	rain=conditions.x
+	if rain>0. and not is_instance_valid(batch): make_rain()
+	if not is_instance_valid(batch): return
+	batch.visible=rain>0.
+	if not batch.visible:
+		patter.stop()
+		patter.volume_db=-70.
+		set_process(false)
+		return
+	grade=-1
+	set_budget()
+	batch.material_override.set_shader_parameter("evening",street)
+	if not patter.playing: patter.play()
+	set_process(true)
+
+func set_budget():
+	var value=clampi(int(c.game.graphics_quality),0,2)
+	if grade==value: return
+	grade=value
+	drop_count=roundi([1350,2520,3420][grade]*rain)
+	batch.multimesh.visible_instance_count=drop_count
+
+func outside(at: Vector3) -> bool:
+	if not exposed or at.y-origin.y<-.6: return false
+	var cell=Vector2i(((Vector2(at.x-origin.x,at.z-origin.z)+CENTRE)*2.).floor())
+	return Rect2i(Vector2i.ZERO,exposed.get_size()).has_point(cell) and exposed.get_pixelv(cell).r>.1
+
+func _process(delta):
+	if not is_instance_valid(c) or not is_instance_valid(c.game.local_player): return
+	set_budget()
+	var at=c.game.local_player.global_position
+	listening=outside(at)
+	var silent=c.paused or c.failure or c.map_kind!="home" or at.y-origin.y< -1.7
+	var target=-70. if silent else lerpf(-18.,-10.,rain)-(0. if listening else 12.)
+	patter.volume_db=move_toward(patter.volume_db,target,delta*38.)

@@ -11,6 +11,7 @@ var day_sky: ShaderMaterial
 var night_sky: ShaderMaterial
 var air: ShaderMaterial
 var lamps
+var weather
 var last_minute=-1
 var last_night=false
 
@@ -79,6 +80,8 @@ func update_v6(c):
 		air=install_air(c.map)
 		lamps=Lamps.new()
 		lamps.install(c.map,c.home_lighting.LAYER)
+		weather=preload("res://scripts/campaign/street_weather.gd").new()
+		weather.mount(c)
 	# update_environment and district_view can reset energy on stage changes.
 	last_minute=-1
 	sync_clock(c,Clock.minutes(c.public),c.Household.evening(c.public))
@@ -145,6 +148,20 @@ func sync_clock(c,minute: int,night: bool):
 		c.environment.ambient_light_color=Color("c3d6eb").lerp(Color("adc0e2"),low)
 		c.environment.ambient_light_energy=.055
 		c.environment.ambient_light_sky_contribution=.25
+	var front=weather.forecast()
+	weather.set_front(air,lamps,front,street)
+	var shower=front.x
+	material_now.set_shader_parameter("storm",shower)
+	if shower>0.:
+		density+=shower*(.006 if night else .0039)
+		var sky_tone=Color("263c50") if night else Color("758798")
+		var rain_line=Color("506674") if night else Color("b5c3c9")
+		zenith=zenith.lerp(sky_tone,shower*.65)
+		horizon=horizon.lerp(rain_line,shower*.6)
+		clouds=clouds.lerp(rain_line,shower*.65)
+		afterglow*=1.-shower*.62
+		sun.light_energy*=1.-shower*(.08 if night else .46)
+		c.environment.ambient_light_energy+=shower*(.007 if night else .032)
 	var direction=sun.global_basis.z.normalized()
 	material_now.set_shader_parameter("disc_color",sun.light_color)
 	material_now.set_shader_parameter("key_direction",direction)

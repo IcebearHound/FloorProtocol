@@ -10,6 +10,7 @@ uniform vec4 cloud_light : source_color;
 uniform vec4 disc_color : source_color;
 uniform float afterglow;
 uniform bool night;
+uniform float storm = 0.0;
 uniform sampler2D cloud_tex_01 : repeat_enable, filter_linear_mipmap;
 uniform sampler2D cloud_tex_02 : repeat_enable, filter_linear_mipmap;
 uniform vec2 wind_speed = vec2(0.018, 0.01);
@@ -61,8 +62,8 @@ vec3 visible_sky(vec3 ray) {
 	float detail = texture(cloud_tex_01, uv * 1.75 + wind * 1.42).r;
 	float edge = texture(cloud_tex_01, uv * 4.9 + wind * 3.4).r;
 	float density = dot(vec3(broad, detail, edge), vec3(0.54, 0.32, 0.14));
-	float cover = smoothstep(0.463, 0.645, density) * smoothstep(0.014, 0.18, y);
-	float body = smoothstep(0.52, 0.76, density);
+	float cover = smoothstep(0.463, 0.645, density + storm * 0.239) * smoothstep(0.014, 0.18, y);
+	float body = smoothstep(0.52, 0.76, density + storm * 0.105);
 	vec3 cloud = mix(cloud_light.rgb, mix(zenith.rgb, horizon.rgb, 0.49), body * 0.86);
 	cloud += aureole * (1.0 - body) * (night ? 0.13 : 1.45);
 	if (night && ray.y > 0.06) {
@@ -72,7 +73,7 @@ vec3 visible_sky(vec3 ray) {
 	float disc = 1.0 - smoothstep(radius - 0.0015, radius + 0.0015, dist);
 	float glow = exp(-abs(dist - radius) * 54.0);
 	sky_tint += disc_color.rgb * (disc * (night ? 1.8 : 5.0) + glow * (night ? 0.11 : 0.48));
-	return mix(sky_tint, cloud, cover * 0.88) * (1.0 + 0.62 * min(ray.y, 0.0));
+	return mix(sky_tint, cloud, cover * (0.88 + 0.12 * storm)) * (1.0 + 0.62 * min(ray.y, 0.0));
 }
 
 void sky() {
