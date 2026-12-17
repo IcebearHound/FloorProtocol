@@ -36,7 +36,7 @@ func render(apps,page: String):
 			apps.text(c.panel_body,"社区不再接单，便利店与驿站无法正常往返。请查看屋内储备，按已确认的检修资料准备通路。")
 			c.five_day.delivery.render_shop(apps)
 			return
-		apps.text(c.panel_body,"槐荫到家       "+c.social.formatted(),21)
+		preload("res://scripts/campaign/phone_market.gd").header(apps,f)
 		if f.event=="D1-04" or (f.event=="D4-02" and not f.has("local_order")):
 			var sheet=preload("res://scripts/campaign/handset_order.gd").new()
 			sheet.prepare(c)
@@ -46,10 +46,6 @@ func render(apps,page: String):
 			if Rules.tasks(c.public,"phone_shop").is_empty():
 				apps.text(c.panel_body,"先给社区回个电话" if f.event=="D1-04" else "先确认巡查路线",17,apps.MUTED)
 		actions(apps,c.panel_body,"phone_shop")
-		for key in ["order","local_order"]:
-			if not f.has(key): continue
-			var order=f[key]
-			apps.text(c.panel_body,str(order.get("number","社区现货预约"))+"    "+{"paid":"已支付 · 次日配送","received":"已签收","reserved":"已预留 · 到社区现场领取"}.get(order.status,order.status))
 		if f.event!="D1-04" and not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。"); return
 		c.five_day.delivery.render_shop(apps)
 

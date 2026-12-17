@@ -14,7 +14,7 @@ func _ready():
  caption.hide() # Draw digits inside the battery bounds, independent of Label minimum height.
 func _process(_delta: float):
  if not phone or not is_visible_in_tree(): return
- var level=roundi(phone.c.phone_power.level()); var charging=not str(phone.c.phone_power.state().get("source","")).is_empty()
+ var level=phone.c.phone_power.shown_percent(); var charging=not str(phone.c.phone_power.state().get("source","")).is_empty()
  caption.text=str(level)
  caption.add_theme_color_override("font_color",Color("10251d") if light or charging or level<=20 else Color.WHITE)
  tooltip_text="蜂窝：%s\nHouse Wi-Fi：%s\n手机电量：%s%% · %s"%["4G" if phone.cellular_online() else "无服务",phone.c.phone_power.wifi_status(),level,"正在充电" if charging else "低电量模式" if phone.c.phone_power.preference("low_power") else "电池供电"]
@@ -41,7 +41,7 @@ func _draw():
  if filled.size.x>0: draw_style_box(pill(color,2),filled)
  if filled.size.x>4: draw_texture_rect(FILL,Rect2(filled.position+Vector2(2,1),Vector2(filled.size.x-4,11)),false,color)
  if charging: draw_line(Vector2(109,7),Vector2(107,13),Color("b3d1e7"),1.5,true); draw_line(Vector2(107,13),Vector2(111,12),Color("b3d1e7"),1.5,true); draw_line(Vector2(111,12),Vector2(109,18),Color("b3d1e7"),1.5,true)
- var font=caption.get_theme_font("font"); var number=str(roundi(level)); var extent=font.get_string_size(number,HORIZONTAL_ALIGNMENT_LEFT,-1,11)
+ var font=caption.get_theme_font("font"); var number=str(phone.c.phone_power.shown_percent()); var extent=font.get_string_size(number,HORIZONTAL_ALIGNMENT_LEFT,-1,11)
  var baseline=4+(17-font.get_ascent(11)-font.get_descent(11))*.5+font.get_ascent(11)
  draw_string(font,Vector2(71+(33-extent.x)*.5,baseline),number,HORIZONTAL_ALIGNMENT_LEFT,-1,11,caption.get_theme_color("font_color"))
 static func pill(color: Color,radius: int) -> StyleBoxFlat:

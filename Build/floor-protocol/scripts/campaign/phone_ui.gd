@@ -803,7 +803,7 @@ func refresh_inventory_detail():
 			use_label="收起手电筒" if equipped=="flashlight" else "拿出手电筒"
 		"powerbank":
 			use_id=&"stow" if equipped=="powerbank" else &"equip"
-			use_label="收起充电宝" if equipped=="powerbank" else "拿到手中 · E 连接充电"
+			use_label="收起充电宝" if equipped=="powerbank" else ("拿到手中 · E 连接充电" if c.phone_power.state().get("source","")=="" and c.phone_power.level()<99.9 else "拿出充电宝")
 	if inspect and available and Catalog.Food.DEFINITIONS.has(selected_item):
 		use_id=&"soup" if selected_item=="food" else &"drink" if selected_item=="water" else &"eat"
 	if waiting>0: use_label="稍候  %.1f s"%maxf(.1,waiting)
@@ -887,7 +887,7 @@ func backpack_preview(parent: Control):
 func debug_page():
 	if not c.developer_tools.available():
 		line("设备诊断",24); line("开发调试工具仅在单人本地模式可用。",16)
-		line("电量 %s%% · %s"%[roundi(c.phone_power.level()),settings.network_text()],16)
+		line("电量 %s%% · %s"%[c.phone_power.shown_percent(),settings.network_text()],16)
 		line("游戏 "+c.game.VERSION+" · 联机协议 "+str(c.game.NETWORK_PROTOCOL),14); return
 	var travel=c.developer_tools.teleport
 	line("地点传送",21)
@@ -932,8 +932,7 @@ func time_text() -> String:
 	return preload("res://scripts/campaign/phone_clock.gd").text(c.public,c.phone_facility.active(),float(c.game.state.get("elapsed",0)))
 
 func device_status_text() -> String:
-	var battery=100
-	battery=roundi(c.phone_power.level())
+	var battery=c.phone_power.shown_percent()
 	return "%s  ·  %s  ·  电量 %s%%"%[time_text(),settings.network_text(),battery]
 
 func tick():

@@ -35,7 +35,7 @@ func _ready():
 
 func start(item: String,text: String):
 	title=Catalog.title(item)
-	texture=Catalog.icon(item)
+	texture=Catalog.ui_icon(item)
 	gain=text
 	accessibility_name=title+" −1    "+gain
 	remaining=1.85

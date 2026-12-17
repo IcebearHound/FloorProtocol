@@ -9,7 +9,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
 const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
 const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio"]
-const SLEEVED=ON_PALM+["flashlight","repair_stock","dirty_sheet","cloth","portable_power","water"]
+const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","cloth","portable_power","water"]
 const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","radio":"devices/radio",
 	"water_cargo":"office/water_cooler_bottle"}
 static func create(key: String,library) -> Node3D:

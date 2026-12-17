@@ -4,6 +4,7 @@ const Carton=preload("res://scripts/campaign/post_carton.gd")
 const Print=preload("res://scripts/campaign/parcel_print.gd")
 const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Market=preload("res://scripts/campaign/phone_market.gd")
 const SHIPPING=2
 const ACTOR="optional_courier"
 const PICKUP="five_extra_pickup"
@@ -63,12 +64,11 @@ static func checkout(model,revision: String) -> String:
 	if not revision.is_valid_int() or int(revision)!=int(s.revision): return "队友已修改购物车，请核对后再付款。"
 	if s.cart.is_empty(): return "购物车为空。"
 	if s.orders.size()>=60: return "订单记录已满，请使用已有物资。"
-	var cost=SHIPPING
+	var cost=total(s.cart)
 	for item in s.cart:
 		if not available(d,item,0): return "已有物资或待取货数量已变化，请调整购物车。"
-		cost+=int(Catalog.DEFINITIONS[item].price)*int(s.cart[item])
 	# The first torch and fixed camera/glass order remain affordable.
-	if int(d.funds)-cost<3 and int(d.day)==1 and int(d.supplies.get("flashlight",0))<=0: return "请留出首晚手电筒的 ¥3。"
+	if int(d.funds)-cost<3 and needs_lamp(d): return "请留出首晚手电筒的 ¥3。"
 	if int(d.funds)<cost: return "余额不足，含运费合计 ¥%s。"%cost
 	s.serial+=1; d.funds-=cost
 	var number="HY-EX-%s-%03d"%[str(d.five_day.codes.order),int(s.serial)]
@@ -516,12 +516,14 @@ func product(apps,grid: GridContainer,item: String,data: Dictionary,count: int):
 	var button=apps.action(slot,"",c.request.bind("five_delivery","add:"+item,"phone_shop"))
 	button.accessibility_name="加入："+title+" · ¥"+str(price)
 	button.tooltip_text=button.accessibility_name
-	button.icon=Catalog.icon(item); button.expand_icon=true
+	button.icon=Catalog.ui_icon(item); button.expand_icon=true
 	button.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	button.add_theme_constant_override("icon_max_width",48)
-	button.custom_minimum_size=Vector2(0,60)
+	button.add_theme_constant_override("icon_max_width",62)
+	button.custom_minimum_size=Vector2(0,78)
 	button.disabled=not apps.phone.online() or not available(data,item)
-	var caption=apps.text(slot,title,15); caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	if count>0: button.add_theme_stylebox_override("normal",apps.Glass.style("selected",8))
+	var short_name={"powerbank":"充电宝","spiderbot":"检修机器狗"}.get(item,title)
+	var caption=apps.text(slot,short_name,15); caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	var controls=HBoxContainer.new(); slot.add_child(controls)
 	controls.add_theme_constant_override("separation",2)
 	if count>0:
@@ -536,22 +538,61 @@ func product(apps,grid: GridContainer,item: String,data: Dictionary,count: int):
 	more.custom_minimum_size=Vector2(32,34); more.size_flags_horizontal=Control.SIZE_SHRINK_CENTER
 	more.accessibility_name="再加一件"+title if count>0 else "加购"+title
 	more.disabled=button.disabled
-	if count>0: caption.text+="  ¥%s"%price
+	if count>0:
+		caption.text+="  ¥%s"%price
+	elif item=="powerbank":
+		caption.text+=" · 2 次"
+
+func show_order(apps,row: Dictionary):
+	var body=VBoxContainer.new()
+	body.add_theme_constant_override("separation",6)
+	c.panel_body.add_child(body)
+	Market.Slip.new().stamp(body,row)
+	if not operating(c.public): return
+	if row.status=="station":
+		var choices=apps.row(body)
+		var track=apps.action(choices,"导航自提",func():c.handbook.tracked_place=PICKUP; c.handbook.map_route_mode="task"; apps.phone.open("map",false),"map")
+		track.accessibility_name="地图追踪自提 "+row.number
+		var send=apps.action(choices,"预约送货",c.request.bind("five_delivery","dispatch:"+str(row.id),"phone"))
+		send.accessibility_name="原站点预约送货 "+row.number
+		send.disabled=not apps.phone.online()
+	elif row.status=="queued":
+		var cancel=apps.action(body,"取消预约，改为自提",c.request.bind("five_delivery","cancel:"+str(row.id),"phone"))
+		cancel.accessibility_name="取消预约，改为自提 "+row.number
 
 func render_shop(apps):
 	var data=c.public; var s=data.five_day.get("delivery",initial())
-	if not s.cart.is_empty():
-		var cost=SHIPPING
-		for item in s.cart: cost+=int(Catalog.DEFINITIONS[item].price)*int(s.cart[item])
-		var button=apps.action(c.panel_body,"支付额外订单 ¥%s"%cost,func():c.request("five_delivery","checkout:"+str(s.revision),"phone_shop"))
+	var live=selling(data)
+	var newest=int(s.orders[-1].id) if not s.orders.is_empty() else 0
+	var focus=int(s.visit.get("order",newest))
+	if live and not s.cart.is_empty():
+		var cost=total(s.cart)
+		Market.Tray.new().fill(c.panel_body,s.cart,SHIPPING,cost)
+		var available_cents=c.social.cents()
+		var hold=needs_lamp(data)
+		var enough=available_cents>=cost*100+(300 if hold else 0)
+		var text="支付 ¥%d"%cost
+		if not enough:
+			text="首晚手电筒需留 ¥3" if hold and available_cents>=cost*100 else "还差 "+Accounts.money(cost*100-available_cents)
+		# Bind the revision shown in THIS tray. A later remote edit must not
+		# silently retarget the click to a different team order.
+		var button=apps.action(c.panel_body,text,c.request.bind("five_delivery","checkout:"+str(s.revision),"phone_shop"))
+		button.accessibility_name="支付额外订单 ¥%s"%cost if enough else text
 		button.theme_type_variation="PhonePrimary"
-		button.disabled=not selling(data) or not apps.phone.online() or apps.c.social.money()<cost
-		if apps.c.social.money()<cost: apps.text(c.panel_body,"还差 ¥%s"%(cost-apps.c.social.money()),16,apps.ACCENT)
-	if selling(data):
-		var head=apps.row(c.panel_body)
-		apps.text(head,"全队购物车",18,apps.ACCENT)
-		var fare=apps.text(head,"次晨到站   ·   运费 ¥%s"%SHIPPING,15,apps.MUTED)
-		fare.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+		button.disabled=not apps.phone.online() or not enough
+	if focus>0:
+		var featured=order(data,focus)
+		if not featured.is_empty(): show_order(apps,featured)
+	if not s.visit.is_empty():
+		var verify=apps.action(c.panel_body,"回拨原驿站核验",c.request.bind("five_delivery","callback","phone"),"call")
+		verify.accessibility_name="独立回拨本次预约的原快递站号码"
+		if s.visit.get("observed","")!="": apps.text(c.panel_body,"现场记录："+str(s.visit.observed))
+	if live:
+		if s.cart.is_empty():
+			var head=apps.row(c.panel_body)
+			apps.text(head,"全队购物车",18,apps.ACCENT)
+			var fare=apps.text(head,"明早到站  ·  运费 ¥%s"%SHIPPING,15,apps.MUTED)
+			fare.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		var grid=GridContainer.new(); grid.columns=3
 		grid.add_theme_constant_override("h_separation",7); grid.add_theme_constant_override("v_separation",7)
 		c.panel_body.add_child(grid)
@@ -560,13 +601,15 @@ func render_shop(apps):
 		apps.text(c.panel_body,"首单核验后，可加购补给。",16,apps.MUTED)
 	elif not s.orders.is_empty():
 		apps.text(c.panel_body,"未领取的包裹已连同运费退款。",16,apps.MUTED)
-	for row in s.orders:
-		var status={"ordered":"已付款 · 第%s天到站"%row.delivery_day,"station":"已到驿站 · 可自提或预约","queued":"预约已登记 · 等待门口空闲","reserved":"预约来访处理中 · 真实货物保留","door":"灰纸箱已送至门边 · 等待核验签收","claimed":"已领取","refunded":"配送停供 · 已含运费全额退款"}[row.status]
-		var body=apps.card(c.panel_body,row.number,status); apps.text(body,describe(row.goods)+" · 实付 ¥"+str(row.paid))
-		if operating(data) and row.status=="station":
-			apps.action(body,"地图追踪自提 "+row.number,func():c.handbook.tracked_place=PICKUP; c.handbook.map_route_mode="task"; apps.phone.open("map",false))
-			var button=apps.action(body,"原站点预约送货 "+row.number,func():c.request("five_delivery","dispatch:"+str(row.id),"phone")); button.disabled=not apps.phone.online()
-		if operating(data) and row.status=="queued": apps.action(body,"取消预约，改为自提 "+row.number,func():c.request("five_delivery","cancel:"+str(row.id),"phone"))
-	if not s.visit.is_empty():
-		apps.action(c.panel_body,"独立回拨本次预约的原快递站号码",func():c.request("five_delivery","callback","phone"))
-		if s.visit.get("observed","")!="": apps.text(c.panel_body,"现场记录："+str(s.visit.observed))
+	if s.orders.size()>1:
+		apps.text(c.panel_body,"其他包裹",18,apps.ACCENT)
+		for i in range(s.orders.size()-1,-1,-1):
+			if int(s.orders[i].id)!=focus: show_order(apps,s.orders[i])
+
+static func total(cart: Dictionary) -> int:
+	var cost=SHIPPING
+	for item in cart: cost+=int(Catalog.DEFINITIONS[item].price)*int(cart[item])
+	return cost
+
+static func needs_lamp(data: Dictionary) -> bool:
+	return int(data.day)==1 and int(data.supplies.get("flashlight",0))<=0

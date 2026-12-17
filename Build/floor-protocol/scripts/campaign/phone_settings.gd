@@ -13,7 +13,7 @@ const SEARCH_ITEMS=[
 	["电池","battery","电量 充电 充电宝"],["低电量模式","battery","省电 蜂窝"],
 	["显示与亮度","display","屏幕 画面"],["屏幕亮度","display","手机 耗电"],["游戏亮度","display","画面"],["画质","display","图像 性能"],["街区阴影","display","渲染"],["恐怖画面滤镜","display","效果"],
 	["声音","sound","音频 音量"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
-	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["镜头起伏","controls","晃动"],
+	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["镜头起伏","controls","晃动"],["点按切换奔跑","controls","Shift 切换 跑步 冲刺"],
 	["密码与安全","security","密码 安全 PIN Face ID 人脸"],["更改密码","security","password pin 修改密码"],["录入人脸","security","Face ID 人脸识别 扫描"],["删除人脸","security","Face ID 人脸识别"],
 	["通用","general","系统"],["关于本机","about","名称 版本 机型"],["系统版本号","about","开发者 调试"],["名称","about","手机"],["机型","about","手机"],["游戏版本","about","版本"]
 ]
@@ -22,8 +22,7 @@ var section=""
 var rows=[]
 var groups=[]
 var bindings=[]
-var battery_label: Label
-var battery_bar: ProgressBar
+var energy: Control
 const Echo=preload("res://scripts/campaign/return_signal.gd")
 var circuit: Control
 var probe: Control
@@ -51,7 +50,7 @@ func reveal_setting(title: String):
 func back(): navigate("general" if section=="about" else "")
 func clear_view():
 	if phone!=null: phone.lock.security.reset()
-	bindings.clear(); rows.clear(); groups.clear(); battery_label=null; battery_bar=null; circuit=null; probe=null; primary=null; primary_action=""; target_title=""
+	bindings.clear(); rows.clear(); groups.clear(); energy=null; circuit=null; probe=null; primary=null; primary_action=""; target_title=""
 func skin():
 	phone.apps.skin()
 static func box(color: Color,radius: int,padding: int) -> StyleBoxFlat:
@@ -106,19 +105,21 @@ func switch_row(parent: Control,title: String,name: String,read: Callable,write:
 			# enters so one neutral request cue also suppresses incidental hover.
 			if switch.button_pressed!=previous: phone.c.game.sound.ui("tab")
 			switch.grab_focus(); r.accept_event())
+	return switch
 func toggle(parent: Control,title: String,key: String):
 	switch_row(parent,title,"PhoneToggle_"+key,func(): return phone.c.phone_power.preference(key),func(on): phone.c.phone_power.request("setting",key+":"+("1" if on else "0")),func(): return toggle_status(key))
 func toggle_status(key: String) -> String:
 	var power=phone.c.phone_power; var on=bool(power.preference(key))
 	if key=="wifi": return power.wifi_status()
+	if key=="low_power": return "蜂窝已暂停 · 可用 Wi-Fi" if on else "省电 45% · 暂停蜂窝数据"
 	if key=="cellular":
 		if not on: return "已关闭"
 		if power.preference("airplane"): return "已开启 · 飞行模式暂停连接"
 		if power.preference("low_power"): return "已开启 · 低电量模式暂停连接"
 		return "已开启 · 4G 可用" if phone.cellular_online() else "已开启 · 无服务"
-	return ("已开启" if on else "已关闭")+{"airplane":" · 暂停所有无线连接" if on else "","low_power":" · 耗电减少 45%" if on else "","quiet":" · 通知仍会保存" if on else ""}.get(key,"")
+	return ("已开启" if on else "已关闭")+{"airplane":" · 暂停所有无线连接" if on else "","quiet":" · 通知仍会保存" if on else ""}.get(key,"")
 func game_toggle(parent: Control,title: String,key: String):
-	switch_row(parent,title,"GameToggle_"+key,func(): return phone.c.game.get(key),func(on): phone.c.game.set(key,on); phone.c.game.save_settings())
+	return switch_row(parent,title,"GameToggle_"+key,func(): return phone.c.game.get(key),func(on): phone.c.game.set(key,on); phone.c.game.save_settings())
 func slider(parent: Control,title: String,low: float,high: float,value: float,callback: Callable,suffix: String="%",read: Callable=Callable()):
 	var r=row(parent,title); text(r,title,16)
 	var number=text(r,"",14,MUTED); number.size_flags_horizontal=Control.SIZE_SHRINK_END; number.custom_minimum_size.x=56; number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -157,7 +158,7 @@ func search_home(search: LineEdit):
 			elif node.visible: seen=true
 		empty.visible=not query.is_empty() and count==0)
 func page():
-	skin(); rows=[]; groups=[]; bindings=[]; battery_label=null; battery_bar=null; circuit=null; probe=null; primary=null; primary_action=""
+	skin(); rows=[]; groups=[]; bindings=[]; energy=null; circuit=null; probe=null; primary=null; primary_action=""
 	var c=phone.c; var g=c.game; var p=c.panel_body
 	if section not in ["","network"]: text(p,TITLES.get(section,"设置"),26)
 	match section:
@@ -188,11 +189,9 @@ func page():
 				body.get_child(-1).custom_minimum_size.y=44
 			var buy=Button.new(); buy.text="购买蜂窝时长包"; buy.custom_minimum_size.y=44; p.add_child(buy); buy.pressed.connect(func(): phone.apps.store_section="蜂窝时长"; phone.open("shop"))
 		"battery":
-			var body=group(); caption(row(body,"电池"),"电池"); battery_label=text(body,"",34); battery_bar=ProgressBar.new(); battery_bar.custom_minimum_size.y=12; battery_bar.show_percentage=false; body.add_child(battery_bar)
+			energy=preload("res://scripts/campaign/phone_energy.gd").new()
+			energy.mount(group(),c.phone_power)
 			toggle(group(),"低电量模式","low_power")
-			note("暂停蜂窝连接，减少 45% 耗电；保留 Wi-Fi、相机、地图和本地记录。关闭后恢复原蜂窝设置。")
-			var tips=group("充电"); value_row(tips,"床头或餐桌无线充电","按 E 放下或取回手机。市电下每 8 秒补 10%，接备用电源时降为慢充。")
-			value_row(tips,"充电宝","从背包拿到手中，按 E 连接；每个可充满两次。")
 		"display":
 			slider(group("手机屏幕"),"屏幕亮度",.15,1,float(c.phone_power.preference("brightness")),func(v): c.phone_power.request("setting","brightness:"+str(v)); apply_screen(v),"%",func(): return c.phone_power.preference("brightness"))
 			note("屏幕亮度越低，手机耗电越少。")
@@ -212,8 +211,12 @@ func page():
 			toggle(group(),"勿扰模式","quiet"); note("关闭背景音乐会保留音量。勿扰关闭手机横幅与提示音，消息仍保存在通知中心。")
 		"controls":
 			slider(group(),"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v; g.save_settings(),"",func(): return g.sensitivity)
-			game_toggle(group(),"镜头起伏","head_bob"); note("灵敏度以默认值为 1×。")
-			note("WASD 移动 · Shift 奔跑 · Ctrl 蹲下\nE 互动 · F 手电 · I 背包\nTab 手机 · Esc 收起 / 游戏设置")
+			var assist=group()
+			game_toggle(assist,"镜头起伏","head_bob")
+			var sprint=game_toggle(assist,"点按切换奔跑","tap_to_run")
+			var deck=preload("res://scripts/key_deck.gd").new()
+			deck.attach(group("常用按键"),g,true)
+			sprint.toggled.connect(func(_on): deck.refresh())
 		"general":
 			link(group(),"关于本机","槐荫 Phone",navigate.bind("about")); note("设备设置随个人手机存档；画面、声音和操作偏好自动保存在本机。")
 		"about":
@@ -248,12 +251,9 @@ func update():
 	if section=="" and phone.c.handbook.page=="settings":
 		for item in rows:
 			if not is_instance_valid(item[0]) or not item[0].get_meta("summary",false): continue
-			var value=network_summary() if item[1]=="网络与连接" else str(roundi(phone.c.phone_power.level()))+"%"
+			var value=network_summary() if item[1]=="网络与连接" else str(phone.c.phone_power.shown_percent())+"%"
 			var labels=item[0].find_children("*","Label",true,false); labels[1].text=value; item[0].tooltip_text=item[1]+" · "+value
-	if is_instance_valid(battery_label):
-		var charging=not str(phone.c.phone_power.state().get("source","")).is_empty()
-		battery_label.text=str(roundi(phone.c.phone_power.level()))+"%"+(" · 充电中" if charging else ""); battery_bar.value=phone.c.phone_power.level()
-		battery_label.add_theme_color_override("font_color",Color("a9c8df") if charging else Color("ffd60a") if phone.c.phone_power.preference("low_power") else INK)
+	if is_instance_valid(energy): energy.pull()
 	if is_instance_valid(circuit): sync_link()
 
 func sync_link():

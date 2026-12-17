@@ -48,6 +48,7 @@ func max_health() -> float: return Progression.health(stats())
 func speed_multiplier() -> float: return Progression.speed(stats())
 const SPRINT_REARM=0.32
 var sprint_exhausted=false
+var pace=preload("res://scripts/steady_run.gd").new()
 var crouching = false
 var badge = false
 var badge_until=0.0
@@ -454,7 +455,10 @@ func choose_fall_angle() -> float:
 func _physics_process(delta):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_player_physics",false) else null
 	free_look_presented=false
-	if local: shoulder.unwind(self)
+	if local:
+		shoulder.unwind(self)
+		if pace.latched or pace.seconds>0.:
+			if game.ui_block or not game.pointer.gameplay() or downed or hidden or captured or traversing or lift_riding: pace.reset()
 	if local and turn_phase<1.: step_pivot(delta)
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self,delta): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
@@ -545,19 +549,23 @@ func _physics_process(delta):
 	crouching = can_move and not partner and (guided or Input.is_action_pressed("crouch"))
 	badge = can_move and not monitor and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
 	var input = Input.get_vector("left","right","forward","back") if can_move else Vector2.ZERO
-	var run = can_move and Input.is_action_pressed("sprint") and not sprint_exhausted and stamina>0 and input.length()>.1 and not crouching and not monitor and not badge and input.y<.5
+	var request_run=pace.wants(game.tap_to_run,can_move and not crouching and not monitor and not badge,input,delta)
+	var run=request_run and not sprint_exhausted and stamina>0
 	var speed = 5.0 if run else 2.85
 	if crouching: speed=1.45
 	if monitor or badge: speed=minf(speed,1.75)
-	if inventory.busy(self): speed=minf(speed,1.65); run=false
+	var working=inventory.busy(self)
+	if working: speed=minf(speed,1.65); run=false
 	if game.state.get("case_carrier",0)==peer_id:
 		speed=minf(speed,2.3)
 		run=false
-	if carrying_cargo():
+	var loaded=carrying_cargo()
+	if loaded:
 		speed=minf(speed,2.85); run=false
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.enabled(): speed=minf(speed,game.campaign.five_day.evacuation.route.speed(peer_id))
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.enabled(): speed=minf(speed,game.campaign.five_day.invitation.speed(peer_id))
 	# Carrying or escorting someone below walking speed is not a sprint.
+	if pace.latched and (loaded or working or (request_run and speed<=2.85 and (not sprint_exhausted or speed<2.85))): pace.reset()
 	run=run and speed>2.85
 	speed*=speed_multiplier()*(dev_speed if game.practice else 1.0)
 	var dir=transform.basis*Vector3(input.x,0,input.y)
@@ -573,7 +581,7 @@ func _physics_process(delta):
 			"D3-02": follow=shift.clinic.follow_grip(self,input,delta)
 			"D3-04": follow=shift.camp.follow_grip(self,input,delta)
 		if follow.is_finite():
-			desired=follow; run=false
+			desired=follow; run=false; pace.reset()
 	var horizontal_velocity=steer(planar,desired,delta)
 	if sidestep.active(self):
 		horizontal_velocity=sidestep.motion
@@ -599,13 +607,14 @@ func _physics_process(delta):
 		if campaign_pose_history.size()>32: campaign_pose_history.remove_at(0)
 	# A closed door should not drain the burst or pump the lens.
 	run=run and Vector2(velocity.x,velocity.z).length_squared()>.25
+	var travel=Vector2(global_position.x-foot_start.x,global_position.z-foot_start.z).length()
+	pace.advance(self,delta,run,travel,input.y<-.55)
 	update_stamina(delta,run)
 	if trace: trace.mark("player/post_motion")
 	var horizontal=Vector2(velocity.x,velocity.z).length()
 	if is_instance_valid(game.campaign) and game.campaign.active:
-		var distance=Vector2(global_position.x-foot_start.x,global_position.z-foot_start.z).length()
-		if grounded and horizontal>.2: bob+=distance*2.7
-		soles.local(self,game.campaign,distance,fall_velocity,run)
+		if grounded and horizontal>.2: bob+=travel*2.7
+		soles.local(self,game.campaign,travel,fall_velocity,run)
 	elif horizontal>.2 and has_floor_support():
 		bob+=delta*horizontal*2.7
 		foot_clock+=delta
@@ -656,7 +665,7 @@ func update_stamina(delta: float,running: bool):
 	var recovery=28.0 if game.state.get("elapsed",0)<coffee_until else 19.0
 	if is_instance_valid(game.campaign) and game.campaign.active: recovery*=game.campaign.Nutrition.stamina_factor(game.campaign.public,peer_id)
 	var limit=stamina_limit()
-	stamina=clampf(stamina+delta*(-16.0 if running else recovery),0,limit)
+	stamina=clampf(stamina+delta*(-pace.cost() if running else recovery),0,limit)
 	if stamina<=0: sprint_exhausted=true
 	elif stamina>=limit*SPRINT_REARM: sprint_exhausted=false
 

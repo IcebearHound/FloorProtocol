@@ -46,6 +46,7 @@ var sensitivity = .00185
 var game_brightness=1.0
 var display_adjustment
 var head_bob = true
+var tap_to_run=false
 var horror_fx = true
 var graphics_quality = 1
 var render_quality_ticket
@@ -362,6 +363,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 	if config.load(path)==OK:
 		sensitivity=clampf(config.get_value("control","sensitivity",.00185),.0006,.004)
 		head_bob=config.get_value("control","head_bob",true)
+		tap_to_run=bool(config.get_value("control","tap_to_run",false))
 		horror_fx=config.get_value("graphics","horror_fx",true)
 		game_brightness=clampf(float(config.get_value("graphics","brightness",1.0)),.65,1.5)
 		graphics_quality=clampi(int(config.get_value("graphics","quality",1)),0,2)
@@ -387,6 +389,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	display_settings.write(config)
 	config.set_value("control","sensitivity",sensitivity)
 	config.set_value("control","head_bob",head_bob)
+	config.set_value("control","tap_to_run",tap_to_run)
 	config.set_value("graphics","horror_fx",horror_fx)
 	config.set_value("graphics","brightness",game_brightness)
 	config.set_value("graphics","quality",graphics_quality)

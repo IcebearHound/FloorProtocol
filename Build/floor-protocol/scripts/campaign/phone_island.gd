@@ -32,7 +32,7 @@ func _draw():
  var rect=Rect2(Vector2((196-capsule.x)*.5,0),capsule)
  face_box.bg_color=Color("020304"); face_box.set_corner_radius_all(ceili(minf(22,capsule.y*.5))); face_box.anti_aliasing=true
  draw_style_box(face_box,rect)
- var level=roundi(phone.c.phone_power.level()); var charging=not source.is_empty(); var font=get_theme_default_font(); var green=Color("#aecbe0")
+ var level=phone.c.phone_power.shown_percent(); var charging=not source.is_empty(); var font=get_theme_default_font(); var green=Color("#aecbe0")
  if recognizing or success:
   var center=Vector2(rect.position.x+36,rect.size.y*.5); var color=green if success else Color("4e8df8")
   var breath=1.0 if success else .70+.30*sin(pulse*5)

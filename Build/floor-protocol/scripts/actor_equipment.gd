@@ -630,6 +630,7 @@ func sync_items(final_pose: bool=false):
 				preload("res://scripts/campaign/five_day_charge_panel.gd").readout(item.get_child(0),player.game.campaign.public)
 			if not grip_bounds.has(key): grip_bounds[key]=library.bounds(item,item.transform.affine_inverse())
 			item.global_transform=grip_pose.mount(key,seat,grip_bounds[key])
+			if key=="powerbank": preload("res://scripts/powerbank_link.gd").sync(item,player)
 			continue
 		if key=="revival":
 			if not final_pose: continue

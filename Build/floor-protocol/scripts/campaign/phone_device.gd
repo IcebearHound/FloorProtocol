@@ -77,7 +77,7 @@ static func build_handset(parent: Node3D):
 static func generate_handset(parent: Node3D):
 	preload("res://scripts/campaign/handset_mesh.gd").new().build(parent)
 
-enum Display { SLEEP, STANDBY, CODE, CHARGE, WORK_ORDER, CALL, HOME }
+enum Display { SLEEP, STANDBY, CODE, CHARGE, WORK_ORDER, CALL, HOME, TETHER }
 const BODY_SCALE=.028
 
 static func set_display(body: Node3D,mode: int,level: float=0.):
@@ -111,7 +111,7 @@ static func build_portable(holder: Node3D,code_name: String) -> MeshInstance3D:
 static func sync_portable(code: MeshInstance3D,chapter,id: int,payload: String):
 	var body=code.get_parent().get_node("PhoneShell")
 	var clock=body.get_node("StandbyClock") as Label3D
-	var level=roundi(chapter.phone_power.level_for(id))
+	var level=chapter.phone_power.shown_percent(id)
 	var mode=Display.CODE if not payload.is_empty() else (Display.STANDBY if level>0 else Display.SLEEP)
 	if mode==Display.STANDBY:
 		var now=chapter.handbook.phone.time_text()

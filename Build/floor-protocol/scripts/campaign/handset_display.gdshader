@@ -59,11 +59,20 @@ void fragment() {
 		float led=1.-smoothstep(.018,.022,length((p-vec2(.27,.188))*ratio));
 		c+=vec3(.91,.37,.138)*led;
 	}
-	if(mode==3){
+	if(mode==3 || mode==7){
 		vec2 d=(p-.5)*ratio;
 		float band=1.-smoothstep(.016,.021,abs(length(d)-.326));
 		float a=atan(d.x,-d.y)/6.283185;
-		c+=mix(vec3(.028,.046,.057),vec3(.24,.886,.625),step(fract(a+1.),charge))*band;
+		vec3 mint=vec3(.24,.886,.625);
+		c+=mix(vec3(.028,.046,.057),mint,step(fract(a+1.),charge))*band;
+		if(mode==7) {
+			// The pad has a numeric readout, the pocket charger a pulsing bolt.
+			vec2 q=d*sign(-d.y);
+			float x=q.x+.35*q.y;
+			float edge=max(max(x-.025,-.109-q.y*.48-x),-q.y-.182);
+			c+=mint*(1.-smoothstep(-.007,.006,edge))*(.84+.16*sin(TIME*4.));
+			c+=mint*.049*(1.-smoothstep(.1,.44,length(d)));
+		}
 	}
 	if(mode!=0 && mode!=6){
 		c+=white*line((p-vec2(.5,.971))*ratio,vec2(.134,.008),.007);

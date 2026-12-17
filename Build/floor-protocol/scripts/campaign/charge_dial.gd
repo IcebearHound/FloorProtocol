@@ -19,6 +19,7 @@ var phase=-1
 var eta=0
 var title=""
 var verbs=[]
+var last_bank=[]
 
 func bind_pad(p):
 	name="ChargeDial"
@@ -29,6 +30,12 @@ func bind_pad(p):
 
 func update_dial():
 	var live=power.state()
+	if not power.docked():
+		update_bank(live)
+		return
+	if not last_bank.is_empty():
+		last_bank.clear(); phase=-1; custom_minimum_size.y=149.
+		queue_redraw()
 	var view=power.c.public
 	var battery=float(live.level)
 	var cap=power.rapid_limit(view,live)
@@ -37,7 +44,7 @@ func update_dial():
 	mains_on=power.chargers_powered(view)
 	rapid=live.get("rapid",false)
 	available=rapid or cap>=battery+1.
-	charge=floori(battery+.001)
+	charge=power.shown_percent()
 	ceiling=floori(cap)
 	supply=clampi(roundi(float(bank.get("backup_seconds",0))/12.),0,100)
 	cost=ceili((cap-battery)*power.RAPID_PRICE/12.)
@@ -51,6 +58,39 @@ func update_dial():
 	if index!=phase:
 		phase=index
 		queue_redraw()
+
+func update_bank(live: Dictionary):
+	var p=power.c.game.local_player
+	var running=live.get("source","")=="bank"
+	available=power.ready_bank(p)
+	mains=false; mains_on=running; rapid=false
+	charge=power.shown_percent()
+	supply=power.remaining_uses(p)
+	eta=ceili((100.-float(live.level))/power.BANK_RATE)
+	title="随身充电" if running else ("手机已满" if charge==100 else "充电宝")
+	verbs=[["E","连接手机"]] if available else []
+	accessibility_name="手机 %d%%，%s，剩余 %d 次"%[charge,title,supply]
+	if available: accessibility_name+="，E 连接手机"
+	var tick=Time.get_ticks_msec()/66 if running else -1
+	var next=[tick,charge,supply,eta,available,title]
+	if next==last_bank: return
+	last_bank=next
+	phase=tick
+	custom_minimum_size.y=149. if available else 96.
+	queue_redraw()
+
+func draw_bank(_tint: Color):
+	var at=Vector2(111,57)
+	var half=Vector2(63,12)
+	for i in 2:
+		draw_rect(Rect2(at,half),Color("38484b"))
+		if supply>=i+1: draw_rect(Rect2(at,half),GREEN)
+		at.x+=68.
+	text(Vector2(251,71),"余 %d 次"%supply,FAINT,17,107,true)
+	if eta>0: text(Vector2(224,32),"约 %d 秒充满"%eta,Ink.INK,16,134,true)
+	if available:
+		var w=Key.width("E","连接手机")
+		Key.paint(self,Vector2((size.x-w)*.5,103),"E","连接手机",true)
 
 func text(at: Vector2,words: String,color: Color,px: int,width: float,right=false):
 	draw_string(Ink.BODY,at,words,HORIZONTAL_ALIGNMENT_RIGHT if right else HORIZONTAL_ALIGNMENT_LEFT,width,px,color)
@@ -66,6 +106,9 @@ func _draw():
 		draw_arc(mid,38,sweep,sweep+.62,12,Color(tint,.76),1.9,true)
 	draw_string(Ink.INDEX,mid+Vector2(-29,8),str(charge)+"%",HORIZONTAL_ALIGNMENT_CENTER,58,23,Ink.INK)
 	text(Vector2(109,32),title,tint,20,128)
+	if not last_bank.is_empty():
+		draw_bank(tint)
+		return
 	if available: text(Vector2(231,31),("还需 " if rapid else "快充约 ")+str(eta)+" 秒",Ink.INK,16,127,true)
 	var rail=Rect2(109,47,249,7)
 	draw_rect(rail,Color("333e42"))

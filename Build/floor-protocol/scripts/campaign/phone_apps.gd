@@ -295,21 +295,15 @@ func contacts() -> Array:
 	return result
 
 func cellular_store():
-	heading("蜂窝流量包", "我的零钱 "+c.social.formatted())
-	text(c.panel_body,"可用 %s 秒"%ceili(c.phone_power.cellular_remaining()),16,ACCENT)
+	var traffic=preload("res://scripts/campaign/phone_traffic.gd")
+	traffic.new().mount(self)
 	if c.five_day.enabled() and c.five_day.phone_intro.current(c.public)=="repair_sms" and phone.cellular_online():
 		var next=action(c.panel_body,"联系周师傅报修",c.five_day.phone_intro.navigate.bind(phone,"repair_sms"))
 		next.name="OpenRepairChat"
+		next.theme_type_variation="PhonePrimary"
 	for minutes in c.social.PACKS:
-		var pack=c.social.PACKS[minutes]
-		var option=row(c.panel_body)
-		var duration=text(option,minutes+" 分钟",20); duration.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-		var b=action(option,c.social.Accounts.money(int(pack.price))+"   开通",c.social.request.bind("pack",minutes))
-		b.name="BuyDataPack_"+minutes
-		b.accessibility_name="购买 "+minutes+" 分钟   "+c.social.Accounts.money(int(pack.price))
-		b.custom_minimum_size=Vector2(160,48); b.size_flags_horizontal=Control.SIZE_SHRINK_END
-		b.disabled=c.social.cents()<int(pack.price) or c.paused or c.failure or not c.phone_power.voice_online()
-	text(c.panel_body,"按秒扣时。暂停、断网或连上可用 Wi-Fi 时停计。",15,MUTED)
+		traffic.Offer.new().show_pack(self,minutes,c.social.PACKS[minutes])
+	text(c.panel_body,"暂停、断网或连上可用 Wi-Fi 时不扣时。",15,MUTED)
 
 func records():
 	var sections=["线索对照","对话与通话","回拨与资料"]

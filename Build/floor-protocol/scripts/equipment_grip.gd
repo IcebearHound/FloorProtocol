@@ -19,7 +19,7 @@ const ROUND={
 	"battery":Basis(Vector3.BACK,Vector3.UP,Vector3.LEFT),
 	"fuse":Basis(Vector3.BACK,Vector3.UP,Vector3.LEFT)
 }
-const READERS=["detector","lure","tool","repair_pliers"]
+const READERS=["powerbank","detector","lure","tool","repair_pliers"]
 # The shared finger bones on the PSX cast need different targets from
 # individual fingers. Classify by the actual skeleton, not outfit ID.
 enum Hand {CRADLE, SPLIT, SHORT, PINCH, MITT}
@@ -34,7 +34,7 @@ var pad: Vector3
 var reach=0.
 
 static func supports(key: String) -> bool:
-	return key in Props.SLEEVED and key not in ["revival","defibrillator"]
+	return key in Props.SLEEVED and key not in ["revival","defibrillator","phone"]
 
 func fit(e):
 	var rig: Skeleton3D=e.rig

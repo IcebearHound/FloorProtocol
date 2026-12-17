@@ -6,7 +6,7 @@ const FINISH=preload("res://shaders/field_hand.gdshader")
 const Document=preload("res://scripts/story_document_model.gd")
 const GRIPS={
 	"flashlight":"Torch", "battery":"Cell", "fuse":"Fuse", "water":"Bottle",
-	"detector":"Reader", "lure":"Recorder", "tool":"Meter", "repair_pliers":"Pliers",
+	"detector":"Reader", "powerbank":"Bottle", "phone":"Paper", "lure":"Recorder", "tool":"Meter", "repair_pliers":"Pliers",
 	"hatch_bar":"Bar", "hatch_brace":"Brace"
 }
 # Height of the actual underside in the prop frame (metres), palm yaw (radians),
@@ -72,7 +72,19 @@ func update_torch(shown: Node3D,lit: bool,delta: float):
 func carry(key: String,shown: Node3D,lowered: float) -> float:
 	var target=shown.global_transform
 	var grip=GRIPS.get(key)
-	if Document.supports(key):
+	# Fit in prop space. The handset rests on the little finger; the thumb
+	# slides down the thicker stack so the full LED ring stays readable.
+	if key=="powerbank":
+		var link=shown.get_node_or_null("Tether")
+		if link and link.visible:
+			target*=Transform3D(Basis.from_euler(Vector3(.067,-.026,-.057)),Vector3(.0103,-.048,-.0019))
+		else:
+			target*=Transform3D(Basis.from_euler(Vector3(-.121,-.062,-.114)),Vector3(.007,-.033,-.0033))
+	elif key=="phone":
+		target=target.orthonormalized()
+		if target.basis.z.z<0.: target.basis*=Basis(Vector3.UP,PI)
+		target*=Transform3D(Basis.from_euler(Vector3(.01,-.016,.035)),Vector3(.0364,-.0745,.0014))
+	elif Document.supports(key):
 		var size=Document.Medical.SIZE if key in ["medical_card","medical_record"] else Vector2(.22,.28)
 		target=target.translated_local(Vector3(size.x,-size.y,0)*.5)
 		grip="Paper"
@@ -85,6 +97,8 @@ func carry(key: String,shown: Node3D,lowered: float) -> float:
 	var squeeze=1.-smoothstep(.02,.87,lowered)
 	# Torch: 0–200 ms closes the grip; 200–300 ms slides just the index.
 	if key=="flashlight": squeeze*=(2.+smoothstep(0.,1.,slider))/3.
+	if key=="powerbank": squeeze*=.935
+	if key=="phone": squeeze*=.83
 	return place(target,grip,squeeze)
 
 func reach(age: float,handle: Vector3,overhand: bool) -> float:

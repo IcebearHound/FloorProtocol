@@ -1868,8 +1868,16 @@ func route():
 			if not await visitor("real_label"): return
 			await exit_dialogue()
 			if not await physical("receive"): return
-		for task in ["entry_camera","side_camera","shards","glass"]:
+		var broken=c.public.five_day.branches.get("broken_window",false)
+		for task in ["entry_camera","side_camera"]:
+			if c.public.five_day.done.has(task): continue
 			if not await physical(task): return
+		if broken:
+			for task in ["shards","glass"]:
+				if c.public.five_day.done.has(task): continue
+				if not await physical(task): return
+			if not check(c.public.five_day.branches.get("glass_repaired",false),"a broken side window must be repaired before leaving"): return
+		elif not check(not c.public.five_day.branches.get("glass_repaired",false),"the intact window needs no shards or replacement glass"): return
 		if not check(c.public.five_day.event=="D2-02","continuous route reaches laundry after actual delivery and angle-preview installation"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D2-02": return
 	# The normal walk to Laundry can be long after the original courier work.

@@ -90,7 +90,7 @@ func build(p):
 		var mesh=library.place(holder,pair[1],Vector3.ZERO,pair[2],-1)
 		mesh.position-=library.bounds(mesh).get_center()
 		player.prepare_viewmodel(holder); holder.hide(); item_models[pair[0]]=holder
-	var bank=preload("res://scripts/powerbank_model.gd").create(); stage.add_child(bank); player.prepare_viewmodel(bank); bank.hide(); item_models.powerbank=bank
+	var bank=preload("res://scripts/powerbank_model.gd").create(); stage.add_child(bank); prepare_held(bank); bank.hide(); item_models.powerbank=bank
 	last_look=Vector2(player.yaw,player.pitch)
 	update(0)
 
@@ -281,7 +281,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 					if int(work.get("actor",0))==player.peer_id:
 						turn=sin(PI*float(work.get("elapsed",0))/float(chapter.five_day.reinforcement.WORK_SECONDS[frame]))
 			model.transform=Transform3D(Basis.from_euler(Vector3(.16,-.17,-.12+.22*turn)),Vector3(.26,-.183,-.52)+shift+lower+Vector3(-.026,.026,-.082)*turn)
-		if key=="powerbank": model.position.x=.24+shift.x+lower.x
+		if key=="powerbank":
+			if model.visible or model.has_node("Tether"):
+				var paired=preload("res://scripts/powerbank_link.gd").sync(model,player)
+				if paired: prepare_held(paired)
+			model.transform=Transform3D(Basis.from_euler(Vector3(.30,-.24,-.14)),Vector3(.218,-.147,-.487)+shift+lower)
 		if key=="phone":
 			var code=chapter.social.payload(player.peer_id) if is_instance_valid(chapter) and chapter.social.views.get(player.peer_id,{}).get("kind","")!="" else ""
 			var screen=model.get_node("PhoneItemScreen") as MeshInstance3D
@@ -292,14 +296,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var at_ear=not sharing and line.get("station","")=="phone" and int(line.get("actor",0))==player.peer_id and (line.get("voice_source","")=="phone" or line.has("community_call"))
 			receiver_lift=move_toward(receiver_lift,1. if at_ear else 0.,delta*5.) if model.visible and not sharing else 0.
 			var lift=smoothstep(0.,1.,receiver_lift)
-			var angle=Vector3(-.10,PI-.12 if sharing else -.12,.06)+Vector3(.14,-1.1,-.18)*lift
-			var pos=Vector3(.23,-.14 if sharing else -.20,-.58 if sharing else -.53)+Vector3(.25,.24,.30)*lift
-			# At rest the standby clock belongs at the edge of the frame.
-			# Showing a code and lifting a call retain their full poses.
-			if not sharing:
-				pos+=Vector3(.002,-.076,0)*(1.-lift)
-				angle.x-=.21*(1.-lift)
-			model.transform=Transform3D(Basis.from_euler(angle),pos+shift+lower)
+			var angle=Vector3(-.05,PI-.19 if sharing else -.19,.04)+Vector3(.14,-1.1,-.18)*lift
+			var pos=Vector3(.222,-.14 if sharing else -.197,-.58 if sharing else -.525)+Vector3(.25,.24,.30)*lift
+			# The close-up fits the hand. Keep the physical scanner and QR
+			# corners in the full-size world rig unchanged.
+			model.transform=Transform3D(Basis.from_euler(angle).scaled(Vector3.ONE*.75),pos+shift+lower)
 			# The panel closes before the 3D phone finishes lowering.
 			# Never draw the first-person phone underneath that same device.
 			if is_instance_valid(chapter):
@@ -373,7 +374,9 @@ func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	var item=equipment.items.get(key) if serving.is_empty() else portion
 	if not is_instance_valid(item): return
 	var shown=player.held_light if key=="flashlight" else player.held_detector if key=="detector" else item_models.get(key)
-	if not is_instance_valid(shown) or not shown.visible or not item.visible: return
+	# The local actor deliberately hides its world handset outside sharing
+	# and camera mode. Its view model still needs a hand on the rail.
+	if not is_instance_valid(shown) or not shown.visible or (not item.visible and key!="phone"): return
 	if key=="flashlight" and equipment.flashlight_pose.is_empty(): return
 	carry_hand(equipment,key,shown)
 

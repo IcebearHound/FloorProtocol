@@ -20,6 +20,11 @@ var animation_time=0.0
 var damage_flash=false
 var previous_ratio=-1.0
 var rearm=0.0
+var rhythm=0
+func set_rhythm(next: int):
+	if rhythm==next: return
+	rhythm=next; queue_redraw()
+
 func set_rearm(next: float):
 	if rearm==next: return
 	rearm=next; queue_redraw()
@@ -56,6 +61,11 @@ func _draw():
 	elif animation_time>0: pigment=Color.WHITE
 	draw_rect(Rect2(Vector2.ZERO,size),Color("#131417c9"))
 	if rearm>0.0: pigment=Color("ee9d70")
+	elif rhythm>0:
+		pigment=Color("8adebf") if rhythm>1 else Color("efc69c")
+		for n in rhythm:
+			var at=Vector2(39+n*7,14)
+			draw_polyline(PackedVector2Array([at+Vector2(0,-4),at+Vector2(4,0),at+Vector2(0,4)]),pigment,1.65,true)
 	var track=Rect2(34,12,39,4) if need else TRACK
 	var mark=Rect2(7,3.5,20,20) if need else STATUS_MARK
 	if status_glyph: draw_texture_rect(status_glyph,mark,false,pigment if need or rearm>0.0 else STATUS_INK)

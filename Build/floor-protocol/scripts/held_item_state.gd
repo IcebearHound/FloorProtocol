@@ -27,7 +27,7 @@ func desired(p) -> String:
 	if is_instance_valid(c) and c.active and p.inventory.equipped=="repair_pliers" and preload("res://scripts/campaign/five_day_repair_tool.gd").carrying(c.public,p.peer_id): return "repair_pliers"
 	if is_instance_valid(c) and c.active and p.inventory.equipped=="well_bypass" and preload("res://scripts/campaign/five_day_well_repair.gd").carrying(c.public,p.peer_id): return "well_bypass"
 	if is_instance_valid(c) and c.enabled and p.inventory.equipped=="powerbank" and p.inventory.amount("powerbank",p)>0:
-		return "none" if c.phone_power.state(p.peer_id).get("source","")=="bank" else "powerbank"
+		return "powerbank"
 	if is_instance_valid(c) and c.active:
 		var f=c.public.get("five_day",{})
 		if f.get("event","")=="D5-07":

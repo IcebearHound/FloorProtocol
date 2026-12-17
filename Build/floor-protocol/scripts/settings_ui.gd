@@ -24,7 +24,7 @@ static func slider_row(parent: Control,title: String,low: float,high: float,curr
 	slider.min_value=low; slider.max_value=high; slider.step=.00005 if title=="鼠标灵敏度" else .01; slider.value=current
 	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL; slider.size_flags_vertical=Control.SIZE_SHRINK_CENTER; slider.custom_minimum_size.y=42; slider.tooltip_text=title; r.add_child(slider)
 	var value=label(r,"",17,true); value.custom_minimum_size.x=56; value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; value.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	var display=func(v): value.text=str(roundi((v-low)/(high-low)*100))+"%"
+	var display=func(v): value.text=("%.2f×"%(v/.00185)) if high<.01 else str(roundi(v*100))+"%"
 	display.call(slider.value); slider.value_changed.connect(func(v): display.call(v); callback.call(v))
 	return slider
 
@@ -32,6 +32,7 @@ static func toggle_row(parent: Control,title: String,g,key: String):
 	var r=row(parent,title); var spacer=Control.new(); spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL; r.add_child(spacer)
 	var toggle=CheckButton.new(); toggle.name="Toggle_"+key; toggle.button_pressed=g.get(key); toggle.text="开启" if toggle.button_pressed else "关闭"; toggle.tooltip_text=title; toggle.custom_minimum_size.x=112; r.add_child(toggle)
 	toggle.toggled.connect(func(on): toggle.text="开启" if on else "关闭"; g.set(key,on); g.save_settings())
+	return toggle
 
 static func music_toggle(parent: Control,g):
 	var r=row(parent,"播放背景音乐"); var spacer=Control.new(); spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL; r.add_child(spacer)
@@ -107,12 +108,17 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 	if RenderingServer.get_current_rendering_method()!="forward_plus": label(graphics,"兼容模式下，部分高级光影会自动简化。",14,true)
 	var controls=tab_pages[2].get_child(0)
 	slider_row(controls,"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v; g.save_settings())
-	toggle_row(controls,"镜头起伏",g,"head_bob")
-	controls.add_child(HSeparator.new())
-	var bag_key="B" if is_instance_valid(g.campaign) and g.campaign.active else "I"
+	var options=HBoxContainer.new(); options.add_theme_constant_override("separation",16); controls.add_child(options)
+	for choice in [["镜头起伏","head_bob"],["点按切换奔跑","tap_to_run"]]:
+		var side=VBoxContainer.new(); side.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		options.add_child(side)
+		var switch=toggle_row(side,choice[0],g,choice[1])
+		var block=switch.get_parent(); block.add_theme_constant_override("separation",4)
+		block.get_child(0).custom_minimum_size.x=110
+	var deck=preload("res://scripts/key_deck.gd").new()
+	deck.attach(controls,g)
+	options.find_child("Toggle_tap_to_run",true,false).toggled.connect(func(_on): deck.refresh())
 	var key_guide=VBoxContainer.new(); key_guide.add_theme_constant_override("separation",3); controls.add_child(key_guide)
-	label(key_guide,"常用操作",20)
-	label(key_guide,"W A S D   移动      Shift   奔跑      Ctrl   蹲下\nE   互动      F   手电      %s   背包\nEsc   设置 / 返回      Tab   随身终端"%bag_key,16,true)
 	if is_instance_valid(g.guidance) and g.guidance.campaign_facility():
 		var release=Action.hint(&"","F1","释放鼠标")
 		release.name="FacilityReleasePointerGuide"
@@ -123,11 +129,17 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 			icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.mouse_filter=Control.MOUSE_FILTER_IGNORE; release.add_child(icon)
 		key_guide.add_child(release)
-	label(key_guide,"设施和地铁 · Y 附近发言 / F5–F8 快捷说话",19)
-	var phrase_keys=label(key_guide,Speech.quick_phrase_help(is_instance_valid(g.subway) and g.subway.active()),16)
-	phrase_keys.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-	var phrase_note=label(key_guide,"只说话，不执行操作。话语会在现场发声，也可能被模仿。",16,true)
-	phrase_note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+	if not deck.route:
+		var voice=HBoxContainer.new(); voice.add_theme_constant_override("separation",12)
+		key_guide.add_child(voice)
+		voice.add_child(Action.hint(&"","Y","附近发言"))
+		var warning=label(voice,"声音会被模仿",16,true)
+		warning.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		var phrases=GridContainer.new(); phrases.columns=2; phrases.add_theme_constant_override("h_separation",12)
+		key_guide.add_child(phrases)
+		var lines=Speech.QUICK if is_instance_valid(g.subway) and g.subway.active() else Speech.FLOOR_QUOTES
+		for index in lines.size():
+			phrases.add_child(Action.hint(&"",OS.get_keycode_string(Speech.QUICK_KEYS[index]),lines[index]))
 	root.add_child(HSeparator.new()); label(root,"设置即时生效 · 自动保存",14,true)
 	var footer=VBoxContainer.new(); footer.name="SettingsActions"; footer.add_theme_constant_override("separation",10); root.add_child(footer)
 	var focus_back=func():

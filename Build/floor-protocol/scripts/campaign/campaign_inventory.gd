@@ -51,9 +51,10 @@ func contents() -> Dictionary:
 	return out
 func item_title(key: String) -> String:
 	if key=="powerbank":
-		var token=str(c.public.get("physical_items",{}).get("members",{}).get(str(c.game.multiplayer.get_unique_id()),""))
-		var fresh=c.public.get("physical_items",{}).get("bags",{}).get(token,{}).get("powerbank",0) if c.public.has("physical_items") else c.public.get("supplies",{}).get("powerbank",0)
-		return "充电宝 · 个人剩余 %s 次 / 未拆封 %s 个"%[c.phone_power.state().get("bank_uses",0),fresh]
+		var player=c.game.local_player
+		if not is_instance_valid(player): return "充电宝"
+		var uses=c.phone_power.remaining_uses(player)
+		return "充电宝 · 可充 %d 次"%uses if uses>0 else "充电宝 · 本次用完"
 	if c.active and key=="parcel" and str(c.public.get("cargo",{}).get("item","")).begins_with("civic:"):
 		return c.State.Civic.JOBS[str(c.public.cargo.item).trim_prefix("civic:")].parcel
 	return Catalog.title(key) if c.active else preload("res://scripts/inventory.gd").NAMES.get(key,Catalog.title(key))
@@ -114,7 +115,12 @@ func inventory_notes(key: String) -> String:
 		if key=="aid": return "H  快速包扎 · 恢复 40 生命，降低 40 身份暴露。没有急救包时，按 H 追踪急救站。"
 		return preload("res://scripts/inventory.gd").DESCRIPTIONS.get(key,"")
 	if key=="phone": return cached_phone_task.trim_prefix("手机任务 · ") if not cached_phone_task.is_empty() else "按 Tab 查看消息、任务和地图。"
-	if key=="powerbank": return item_title(key).trim_prefix("充电宝 · ")+"\n拿在手里，按 E 给手机充电。"
+	if key=="powerbank":
+		var left=item_title(key).trim_prefix("充电宝 · ")
+		if c.phone_power.state().get("source","")=="bank": return left+"\n正在给手机充电。"
+		if c.phone_power.docked(): return left+"\n手机留在了底座上。"
+		if c.phone_power.level()>=99.9: return left+"\n手机已充满。"
+		return left+"\n拿在手里，按 E 给手机充电。"
 	if Catalog.DEFINITIONS.get(key,{}).has("heal"): return "受伤后右键使用。生命已满时，留给下次。"
 	if Catalog.Food.DEFINITIONS.has(key):
 		if key=="water": return "右键喝掉一瓶。口渴时再喝，没喝完的水带不走。"
@@ -355,8 +361,10 @@ func quick_cue(held: String) -> Dictionary:
 	var item: String=quick[selected]
 	var player=c.game.local_player
 	if held=="blueprint" and player.inventory.amount(held,player)>0: return Action.cue(&"read","RMB","右键展开旧检修图纸")
-	if held=="powerbank" and player.inventory.amount(held,player)>0:
-		return Action.cue(&"charge","E","E 连接充电 · "+item_title(held),item_title(held))
+	if held=="powerbank":
+		# The dial owns both connection and countdown. E returns to the scene
+		# while charging, even when the battery stays in hand.
+		return Action.cue(&"")
 	if item=="powerbank":
 		return Action.cue(&"equip",str(selected+1),"按快捷栏数字键拿出充电宝")
 	if item=="flashlight":

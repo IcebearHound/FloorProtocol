@@ -2453,10 +2453,15 @@ func update_interaction_prompt(receipt: Dictionary={}):
 			prompt.text=five_day.underground.lift.hint()
 			return
 		else: prompt.text="梯子 · W 上行 / S 下行 · 松键停留 · 可反向返回"
-	if not panel.visible and actions.talking.is_empty() and not game.local_player.hidden and not game.local_player.downed and phone_power.carried() and game.local_player.inventory.equipped=="powerbank" and game.local_player.inventory.amount("powerbank",game.local_player)>0:
-		prompt.text="手机充电中 · %s%% · 切换物品可收起"%roundi(phone_power.level()) if phone_power.state().get("source","")=="bank" else "手持充电宝 · [ E ] 连接手机充电 · 切换快捷物品可收起"
 	update_interaction_indicator(key,receipt)
 	if not physical_hint.is_empty() and not panel.visible and actions.talking.is_empty(): prompt.text=physical_hint
+	# A connected charger leaves E free for the world. A new connection
+	# takes priority only while the player actually holds a usable cell.
+	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay() and phone_power.carried() and phone_power.holding_bank(game.local_player):
+		var connect=phone_power.ready_bank(game.local_player)
+		if connect or (prompt.text.is_empty() and phone_power.state().get("source","")=="bank"):
+			prompt.text="[ E ] 连接手机" if connect else "随身充电"
+			icon_hints.pad=phone_power
 	if key.begins_with("charger_") and key==phone_power.state().get("source","") and prompt.text.begins_with("[ E ] 拿回手机"):
 		icon_hints.pad=phone_power
 	if key=="five_camera_console" and five_day.enabled() and not prompt.text.is_empty() and prompt.text==five_day.preparation.surveillance.hint(key):

@@ -6,6 +6,7 @@ const PICKUP_RANGE=2.4
 # Mains only: 8 seconds buys 10% for a quick departure. During an
 # outage the current-limited backup still takes eight game hours.
 const MAINS_RATE=1.25
+const BANK_RATE=2.
 const INITIAL_LEVEL=64.0
 const WIRELESS_GAME_HOURS_TO_FULL=8.0
 const WIRELESS_SECONDS_TO_FULL=preload("res://scripts/campaign/nutrition_rules.gd").DAY_SECONDS*WIRELESS_GAME_HOURS_TO_FULL/24.0
@@ -97,6 +98,25 @@ func wifi_status(id: int=0) -> String:
  return "不在 House 信号范围内"
 func online(id: int=0) -> bool: return cellular_online(id) or wifi_online(id)
 func level_for(id: int=0) -> float: return float(state(id).get("level",100))
+func shown_percent(id: int=0) -> int:
+ # Never display a dead or fully charged handset while the controls
+ # still let the player make calls or spend a charge.
+ var battery=level_for(id)
+ if battery<=0.: return 0
+ return 100 if battery>=99.9 else clampi(roundi(battery),1,99)
+
+func remaining_uses(p) -> int:
+ var s=state(p.peer_id)
+ var count=int(s.get("bank_uses",0))
+ var fresh=maxi(0,p.inventory.amount("powerbank",p)-(1 if count>0 or s.get("source","")=="bank" else 0))
+ return fresh*2+count
+
+func holding_bank(p) -> bool:
+ return p.inventory.equipped=="powerbank" and p.inventory.amount("powerbank",p)>0 and not (p.hidden or p.downed or p.captured or p.traversing or p.carrying_cargo())
+
+func ready_bank(p) -> bool:
+ return holding_bank(p) and str(state(p.peer_id).get("source","")).is_empty() and level_for(p.peer_id)<99.9 and remaining_uses(p)>0
+
 func drain_rate(id: int) -> float:
  var rate=float(RATES.get(modes.get(id,"standby"),.006))
  if cellular_in_use(id): rate+=CELLULAR_RATE
@@ -127,7 +147,11 @@ func dock_location() -> String:
 
 static func rapid_limit(view: Dictionary,phone: Dictionary) -> float:
  var charge=float(phone.level)
- if not str(phone.get("source","")).begins_with("charger_") or charge>=RAPID_LIMIT or mains(view) or not chargers_powered(view): return charge
+ if not str(phone.get("source","")).begins_with("charger_"): return charge
+ return boost_ceiling(view,charge)
+
+static func boost_ceiling(view: Dictionary,charge: float) -> float:
+ if charge>=RAPID_LIMIT or mains(view) or not chargers_powered(view): return charge
  var cells=view.five_day.world.preparation
  var budget=maxf(0.,float(cells.backup_seconds)-RESERVE_FLOOR)
  return minf(RAPID_LIMIT,charge+budget/RAPID_PRICE)
@@ -138,7 +162,7 @@ func dock_hint(key: String) -> String:
  if not c.Reach.accessible(c.game.local_player,c.targets[key],PICKUP_RANGE): return "靠近床头充电座" if key!="charger_3" else "靠近充电座"
  if source==key:
   var label="已充满" if level()>=99.9 else ("充电中" if powered else "已停电")
-  var pickup="[ E ] 拿回手机 · %s %d%%"%[label,roundi(level())]
+  var pickup="[ E ] 拿回手机 · %s %d%%"%[label,shown_percent()]
   if state().get("rapid",false): return pickup+"  [ F ] 停止快充"
   if rapid_limit(c.public,state())>=level()+1.: return pickup+"  [ F ] 应急快充"
   return pickup
@@ -147,7 +171,7 @@ func dock_hint(key: String) -> String:
  if not powered: return "充电座没电了"
  if peers.values().any(func(other): return other.get("source","")==key): return "队友正在使用充电座"
  if level()>=99.9: return "手机已满电"
- return "[ E ] 放上手机充电 · %d%%"%roundi(level())
+ return "[ E ] 放上手机充电 · %d%%"%shown_percent()
 
 func request(action: String,value: String=""):
  if c.game.authority: perform(c.game.multiplayer.get_unique_id(),action,value)
@@ -190,7 +214,9 @@ func perform(id: int,action: String,value: String):
   if not can_pickup(id): c.send_message(id,"手机在充电座上，请靠近后再拿起。"); return
   s.source=""; message="已拿起手机。"
  elif action=="bank":
-  if c.game.players[id].inventory.equipped!="powerbank": c.send_message(id,"先从背包拿出充电宝，再按 E 连接手机。"); return
+  var actor=c.game.players[id]
+  if actor.hidden or actor.captured or actor.traversing or actor.carrying_cargo(): return
+  if actor.inventory.equipped!="powerbank": c.send_message(id,"先从背包拿出充电宝，再按 E 连接手机。"); return
   if not str(s.get("source","")).is_empty(): message="手机正在充电。"
   elif s.level>=99.9: message="手机电量已满，不会消耗充电次数。"
   else:
@@ -198,7 +224,7 @@ func perform(id: int,action: String,value: String):
     s.bank_uses=2
    if s.bank_uses<=0: message="没有可用充电宝，请提前网购并签收。"
    else:
-    s.bank_uses-=1; s.source="bank"; message="已连接充电宝 · 充满约需 50 秒 · 剩余 %s 次"%s.bank_uses
+    s.bank_uses-=1; s.source="bank"; message=""
  elif action=="dock":
   if not c.targets.has(value) or not value.begins_with("charger_") or not c.Reach.accessible(c.game.players[id],c.targets[value],PICKUP_RANGE): return
   if s.get("source","")==value: s.source=""; message="已拿起手机。"
@@ -214,7 +240,7 @@ func perform(id: int,action: String,value: String):
  else: return
  if not docked(id): s.erase("rapid")
  c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state(); publish()
- c.send_message(id,message)
+ if not message.is_empty(): c.send_message(id,message)
 func spend_bank(id: int) -> bool:
  var physical=preload("res://scripts/campaign/physical_items.gd")
  var items=physical.bag(c.model.data,str(c.member_tokens.get(id,"")))
@@ -238,7 +264,7 @@ func advance(id: int,delta: float):
    return
   s.source=""; source=""; reset_regulator(s)
  if source=="bank":
-  s.level=minf(100,s.level+delta*2.0)
+  s.level=minf(100,s.level+delta*BANK_RATE)
   if s.level>=100: s.source=""
  else: s.level=maxf(0,s.level-delta*drain_rate(id))
 func reset_regulator(s: Dictionary):
@@ -314,5 +340,5 @@ func input(event: InputEvent) -> bool:
   if stop or rapid_limit(c.public,state())>=level()+1.:
    request("rapid_off" if stop else "rapid_on",str(state().source))
    return true
- if key!=KEY_E or docked() or p.inventory.equipped!="powerbank" or p.inventory.amount("powerbank",p)<=0: return false
+ if key!=KEY_E or not ready_bank(p): return false
  request("bank"); return true

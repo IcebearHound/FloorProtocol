@@ -1,0 +1,92 @@
+extends Control
+## Mirrors the current play space, not both conflicting keyboard layouts.
+## Light a key when pressed without swallowing or replaying its input.
+const Ink=preload("res://scripts/registry_skin.gd")
+const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
+const AMBER=Color("ffc489")
+const BLACK=Color("16191b")
+const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"I":KEY_I,"G":KEY_G}
+var game
+var handset=false
+var route=false
+var entries=[]
+var held={}
+var cap=StyleBoxFlat.new()
+var down=StyleBoxFlat.new()
+var bed=StyleBoxFlat.new()
+
+func attach(parent: Control,g,small=false):
+	game=g; handset=small
+	name="KeyDeck"
+	mouse_filter=MOUSE_FILTER_IGNORE
+	route=is_instance_valid(g.campaign) and (g.campaign.active or g.phase=="menu")
+	entries=[
+		["WASD","移动"],["Shift","奔跑"],["Ctrl","蹲下"],
+		["E","互动"],["F","手电"],["B" if route else "I","背包"],
+		["Tab","手机" if route else "终端"],["Space","跳跃"],
+		["Alt","回头看"] if route and (not g.campaign.active or g.campaign.public.stage=="home") else (["Esc","返回"] if route else ["C","转身"])
+	]
+	if handset:
+		entries.append(["Esc","收起"] if entries[-1][0]!="Esc" else ["G","拿取"])
+	size_flags_horizontal=SIZE_EXPAND_FILL
+	custom_minimum_size.y=5.*49. if handset else 3.*49.
+	cap.bg_color=Color("34383d"); cap.border_color=Color("616366")
+	cap.set_border_width_all(1); cap.border_width_bottom=3; cap.set_corner_radius_all(4)
+	down.bg_color=Glass.BLUE if handset else AMBER; down.set_corner_radius_all(4)
+	bed.bg_color=Color("ffffff09"); bed.set_corner_radius_all(5)
+	parent.add_child(self)
+	visibility_changed.connect(sync)
+	sync()
+
+func sync():
+	held.clear()
+	set_process_input(is_visible_in_tree())
+	refresh()
+
+func refresh():
+	var words=PackedStringArray()
+	for pair in entries:
+		words.append(str(pair[0])+" "+verb(pair))
+	accessibility_name="，".join(words)
+	queue_redraw()
+
+func verb(pair: Array) -> String:
+	if pair[0]=="Shift": return "点按奔跑" if game.tap_to_run else "按住奔跑"
+	return pair[1]
+
+func _input(event):
+	if not event is InputEventKey or event.echo: return
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if event.pressed: held[code]=true
+	else: held.erase(code)
+	queue_redraw()
+
+func _notification(what):
+	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		held.clear()
+		queue_redraw()
+
+func key(at: Vector2,key_name: String,w: float,h: float):
+	var active=held.has(KEYS[key_name])
+	var rect=Rect2(at+Vector2(0,2 if active else 0),Vector2(w,h-(2 if active else 0)))
+	draw_style_box(down if active else cap,rect)
+	var px=13 if h<24 else 16
+	draw_string(Ink.INDEX,rect.position+Vector2(0,h*.5+px*.33-1.),key_name,HORIZONTAL_ALIGNMENT_CENTER,w,px,BLACK if active else Ink.INK)
+
+func _draw():
+	var cols=2 if handset else 3
+	var w=floorf(size.x/cols)
+	for i in entries.size():
+		var pair=entries[i]
+		var corner=Vector2((i%cols)*w,(i/cols)*49.)
+		draw_style_box(bed,Rect2(corner+Vector2(3,1),Vector2(w-6,46)))
+		var mid=corner+Vector2(37 if handset else 46,24)
+		if pair[0]=="WASD":
+			for n in 4:
+				var place=mid+Vector2(0,-10) if n==0 else mid+Vector2((n-2)*20,10)
+				key(place-Vector2(9,9),"WASD"[n],18,19)
+		else:
+			var width=52. if pair[0].length()>3 else 38. if pair[0].length()>1 else 30.
+			key(mid-Vector2(width/2.,14.),pair[0],width,29.)
+		var at=mid+Vector2(35 if handset else 42,6)
+		draw_string(Ink.BODY,at,verb(pair),HORIZONTAL_ALIGNMENT_LEFT,-1,15 if handset else 17,Glass.INK if handset else Ink.INK)
