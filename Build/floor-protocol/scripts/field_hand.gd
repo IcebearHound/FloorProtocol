@@ -19,7 +19,7 @@ const SUPPORTS={
 	"parts":[-.019,-.65,"Carry"], "tester":[-.048,.43,"Carry"], "wedge":[-.0366,.43,"Carry"],
 	"camera":[-.0544,.63,"Carry"], "fixed_alarm":[-.105,.39,"Carry"], "radio":[-.07937,.56,"Carry"],
 	"repair_stock":[-.039,-.30,"Carry"], "dirty_sheet":[-.0437,-.29,"Carry"],
-	"cloth":[-.027,-.26,"Carry"], "portable_power":[-.13,PI-.44,"Carry"]
+	"cloth":[-.043,-.26,"Carry"], "portable_power":[-.13,PI-.44,"Carry"]
 }
 
 var model: Node3D

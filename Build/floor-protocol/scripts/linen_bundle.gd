@@ -1,24 +1,18 @@
-extends "res://scripts/campaign/field_hardware.gd"
-## One folded bundle from washer 04, in hand and on the bottom of the tote.
-static func create() -> Node3D:
-	var bundle=load("res://scripts/linen_bundle.gd").new()
-	bundle.name="CleanLinen"; bundle.fold()
-	return bundle
+extends RefCounted
+## Match the four-sheet stack used by the outlet, palm and tote.
+const Folds=preload("res://scripts/tailor_folds.gd")
 
-func fold():
+static func create() -> Node3D:
+	var bundle=Node3D.new(); bundle.name="CleanLinen"
+	var b=Folds.new()
+	var blue=Color("23565c")
+	var cotton=Color("fffef1")
 	for i in 4:
-		var sheet=preload("res://assets/five-day/authored/canvas.tscn").instantiate()
-		add_child(sheet)
-		sheet.position=Vector3((i%2)*.004,-.032+i*.021,(i%2)*.009)
-		sheet.scale=Vector3(.362,.186,.188)
-		var dye=StandardMaterial3D.new()
-		dye.albedo_color=Color("e7dfbe") if i%2 else Color("d5caab")
-		dye.roughness=.98
-		sheet.get_node("canvas").material_override=dye
+		var shift=Vector3(.004*(i%2),-.032+.021*i,.008*(i%2))
+		b.roll(cotton if i%2 else Color("dde1df"),shift,Vector3(.306,.022,.198),-.037+.029*i,i*1.12,Color("a7bdb4"))
 	for x in [-.092,.092]:
-		plate(self,Vector3(x,.046,.003),Vector3(.021,.006,.216),TEAL)
-		for z in [-.102,.108]: plate(self,Vector3(x,0,z),Vector3(.021,.091,.007),TEAL)
-	var tag=mount(self,Vector3(.033,.051,.017),-.084)
-	plate(tag,Vector3.ZERO,Vector3(.132,.004,.082),PAPER)
-	plate(tag,Vector3(-.055,.002,0),Vector3(.013,.003,.079),PAINT)
-	print_on(tag,Vector3(.004,.0035,0),"04",.059,TEAL).rotation.x=-PI*.5
+		b.bind(x,blue)
+		b.stud(Vector3(x,.047,-.006),.0051)
+	b.finish(bundle,"Selvedges")
+	Folds.laundry_mark(bundle,Vector3(.002,.046,.013),.108,.062,-.02,true)
+	return bundle

@@ -1,60 +1,31 @@
 extends RefCounted
-## Folded work coat. The lower fold sits on the same palm in the world
-## and the equipment viewport. Local Y is up, +Z faces the wearer.
-const Parts=preload("res://scripts/campaign/phone_device.gd")
-const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
-
-static func textile(tint: String) -> StandardMaterial3D:
-	var mat=Parts.material(Color(tint))
-	mat.roughness=.95
-	mat.cull_mode=BaseMaterial3D.CULL_DISABLED
-	return mat
-
-static func fold(parent: Node3D,at: Vector3,size: Vector3,turn: float,mat: Material) -> MeshInstance3D:
-	# Octagonal creases taper into the tucked edges of each fold.
-	var rim=[Vector2(-.83,1),Vector2(.85,.94),Vector2(1,.5),Vector2(.98,-.62),Vector2(.68,-1),Vector2(-.77,-1),Vector2(-1,-.41),Vector2(-1,.5)]
-	var rings=[]
-	for v in [-1.,-.87,-.27,.48,.91,1.]:
-		var ring=PackedVector3Array()
-		var tucked=absf(v)==1.
-		for pt in rim:
-			var x=pt.x*(.87 if tucked else 1.)+.024*sin(7*v)
-			var y=pt.y*(.4 if tucked else 1.)+.08*sin(11*v+4*pt.x)
-			ring.append(Vector3(x,y,v)*size*.5)
-		rings.append(ring)
-	var surface=SurfaceTool.new(); surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in rim.size():
-		var j=(i+1)%rim.size()
-		for n in rings.size()-1:
-			var a=rings[n]; var b=rings[n+1]
-			for vertex in [a[i],a[j],b[i],b[i],a[j],b[j]]: surface.add_vertex(vertex)
-		if i>0 and j>0:
-			for vertex in [rings[0][0],rings[0][j],rings[0][i],rings[-1][0],rings[-1][i],rings[-1][j]]: surface.add_vertex(vertex)
-	surface.generate_normals()
-	var mesh=MeshInstance3D.new()
-	mesh.mesh=surface.commit(); mesh.material_override=mat
-	parent.add_child(mesh); mesh.position=at; mesh.rotation.y=turn
-	return mesh
+## Work coat on the palm: a turned collar, open neck, pocket, pleated sleeve
+## and cuff. The detachable claim check has the same print as its inventory item.
+const Folds=preload("res://scripts/tailor_folds.gd")
 
 static func create() -> Node3D:
-	var root=Node3D.new(); root.name="Held_dirty_sheet"
-	var lining=textile("273534"); var canvas=textile("536963"); var seam=textile("819087")
-	var copper=Parts.material(Color("cb9153"),.45)
-	fold(root,Vector3(0,-.024,0),Vector3(.219,.039,.17),-.05,lining)
-	fold(root,Vector3(0,.003,0),Vector3(.226,.038,.175),.016,canvas)
-	Parts.block(root,Vector3(.003,.022,0),Vector3(.011,.004,.161),lining)
-	Parts.block(root,Vector3(.003,.024,0),Vector3(.002,.002,.161),copper)
-	Parts.block(root,Vector3(.006,.027,.053),Vector3(.009,.003,.026),copper).rotation.y=.22
-	var sleeve=fold(root,Vector3(-.017,.031,-.002),Vector3(.076,.027,.19),.98,canvas)
-	var cuff=fold(sleeve,Vector3(0,0,.068),Vector3(.079,.031,.042),0.,lining)
-	for z in [-.01,.012]:
-		Parts.block(cuff,Vector3(0,.016,z),Vector3(.067,.002,.003),seam)
-	Parts.block(cuff,Vector3(-.021,.018,.003),Vector3(.009,.004,.009),copper)
-	var tag=Parts.block(root,Vector3(-.05,.047,-.026),Vector3(.062,.003,.047),textile("e4d1a2"))
-	tag.rotation.y=-.23
-	Parts.block(tag,Vector3(-.024,.002,0),Vector3(.006,.001,.047),textile("ac442c"))
-	var number=Label3D.new()
-	number.font=FONT; number.font_size=58; number.pixel_size=.00065
-	number.text="04"; number.outline_size=0; number.modulate=Color("252927")
-	tag.add_child(number); number.position=Vector3(.004,.0035,0); number.rotation.x=-PI/2
-	return root
+	var coat=Node3D.new(); coat.name="Held_dirty_sheet"
+	var b=Folds.new()
+	var lining=Color("374335"); var shell=Color("62795a")
+	var edge=Color("b2b286"); var cuff=Color("475f48")
+	b.roll(lining,Vector3(0,-.024,0),Vector3(.219,.0394,.17),-.05,2.)
+	b.roll(shell,Vector3(0,.003,0),Vector3(.226,.038,.175),.016,1.,Color("626c4a"))
+	b.panel(cuff,[Vector3(-.009,.023,-.072),Vector3(.01,.022,-.072),Vector3(.011,.02,.074),Vector3(-.009,.019,.076)],.002,edge)
+	for z in [-.0325,-.002,.028,.058]: b.stud(Vector3(.001,.024,z),.0055)
+	# Turn both tips back over the dark facing. There is no flat printed neck.
+	b.panel(Color("232820"),[Vector3(-.055,.023,-.076),Vector3(.052,.023,-.076),Vector3(.007,.025,-.041),Vector3(-.01,.025,-.041)],.001,lining)
+	b.roll(cuff,Vector3(0,.031,-.073),Vector3(.102,.024,.024),.035,2.7,edge)
+	for s in [-1.,1.]:
+		b.panel(shell,[Vector3(s*.046,.041,-.076),Vector3(s*.057,.028,-.058),Vector3(s*.044,.026,-.016),Vector3(s*.006,.031,-.04)],.0065,edge)
+	b.panel(cuff,[Vector3(.032,.024,-.011),Vector3(.09,.021,-.01),Vector3(.089,.02,.048),Vector3(.035,.023,.05)],.004,edge)
+	b.panel(shell,[Vector3(.031,.026,-.014),Vector3(.09,.025,-.015),Vector3(.091,.025,.005),Vector3(.035,.029,.01)],.002,edge)
+	b.stud(Vector3(.062,.03,.001),.004)
+	var arm=Vector3(-.035,.033,.034)
+	var angle=1.16
+	b.roll(shell,arm,Vector3(.061,.025,.161),angle,3.1,cuff)
+	var end=arm+Basis(Vector3.UP,angle)*Vector3(0,.001,.065)
+	b.roll(cuff,end,Vector3(.066,.031,.038),angle,2.,edge)
+	b.stud(end+Vector3(.009,.016,-.014),.0052)
+	b.finish(coat,"CottonDrill")
+	Folds.laundry_mark(coat,Vector3(-.063,.049,.019),-.21,.055,.05)
+	return coat
