@@ -229,7 +229,7 @@ func choose(key: String,hud):
 			props.highlight(""); Input.set_default_cursor_shape(Input.CURSOR_ARROW)
 			match key:
 				"new","chair": hud.request_new_campaign(func(): game.campaign_loading.begin())
-				"continue": game.campaign_loading.begin(true)
+				"continue": hud.request_resume_campaign()
 				"settings": hud.open_modal("settings")
 				_: dialog(key,hud)
 			return

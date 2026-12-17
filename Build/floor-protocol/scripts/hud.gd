@@ -3,6 +3,7 @@ extends CanvasLayer
 const Adwit=preload("res://scripts/registry_skin.gd")
 const Layout=preload("res://scripts/hud_layout.gd")
 const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
+const Archive=preload("res://scripts/shift_archive.gd")
 const CAMPAIGN_OVERWRITE="campaign_overwrite"
 const RecaptureMouse=preload("res://scripts/action_glyph_paths.gd")
 const FACILITY_RECAPTURE_AREA=Rect2(645,764,150,48)
@@ -147,7 +148,7 @@ func open_modal(kind: String):
 	game.ui_block=true
 	if is_instance_valid(game.local_player): game.local_player.monitor=false
 	game.pointer.suspend()
-	modal_controls=Control.new()
+	modal_controls=load("res://scripts/shift_tray.gd").new() if kind==CAMPAIGN_OVERWRITE else Control.new()
 	if game.phase in ["menu","lobby","connecting"]: modal_controls.theme=menu_theme()
 	modal_controls.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	canvas.add_child(modal_controls)
@@ -187,32 +188,50 @@ func close_modal(capture_mouse: bool=true):
 		game.sound.ui("close")
 		game.pointer.resume_from_ui()
 
+func request_resume_campaign():
+	_open_books(func():game.campaign_loading.begin(true),true)
+
 func request_new_campaign(launch: Callable):
+	_open_books(launch,false)
+
+func _open_books(launch: Callable,resume: bool):
 	var source=String(game.phase)
 	if not launch.is_valid() or not _can_launch_new_campaign(source) or not modal.is_empty(): return
 	var path=String(game.campaign.model.save_path)
-	if not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"):
+	var records=Archive.scan(game)
+	var play=records.filter(func(r): return r.ready)
+	if not resume and not records.any(func(r): return r.used):
+		launch.call()
+		return
+	if resume and play.is_empty():
+		notify("没有可继续的调查。")
+		return
+	if resume and play.size()==1 and not play[0].backup and play[0].path==path:
 		launch.call()
 		return
 	var focused=get_viewport().gui_get_focus_owner()
 	var previous_focus=weakref(focused) if is_instance_valid(focused) else null
+	var prints=records.map(func(r): return Archive.imprint(r.path))
 	open_modal(CAMPAIGN_OVERWRITE)
-	var layer=modal_controls
-	var active_panel=weakref(layer)
-	var cancel=button(layer,Rect2(444,492,248,50),"保留当前存档",func():
+	var active_panel=weakref(modal_controls)
+	var cancel=func():
+		if modal!=CAMPAIGN_OVERWRITE or modal_controls!=active_panel.get_ref(): return
 		close_modal()
 		var restore_focus=previous_focus.get_ref() if previous_focus else null
-		if is_instance_valid(restore_focus) and restore_focus.is_visible_in_tree(): restore_focus.grab_focus())
-	cancel.name="CancelCampaignOverwrite"
-	var confirm=button(layer,Rect2(718,492,278,50),"替换存档并开始",func():
+		if is_instance_valid(restore_focus) and restore_focus.is_visible_in_tree(): restore_focus.grab_focus()
+	var confirm=func(entry):
 		if modal!=CAMPAIGN_OVERWRITE or modal_controls!=active_panel.get_ref(): return
 		if not launch.is_valid() or not _can_launch_new_campaign(source) or game.campaign.model.save_path!=path:
 			close_modal()
 			return
+		var proof=prints[entry.slot-1]
+		if proof.is_empty() or proof!=Archive.imprint(entry.path):
+			modal_controls.outdated()
+			return
+		game.campaign_loading.select_save_path(entry.path)
 		close_modal(false)
-		launch.call(),true)
-	confirm.name="ConfirmCampaignOverwrite"
-	cancel.grab_focus.call_deferred()
+		launch.call()
+	modal_controls.install(self,records,resume,cancel,confirm)
 
 func _can_launch_new_campaign(source: String) -> bool:
 	if source not in ["menu","lobby","result"] or game.phase!=source: return false
@@ -254,7 +273,7 @@ func show_result():
 				guidance.position=Vector2(166,616); guidance.size=Vector2(545,70)
 				guidance.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 				guidance.add_theme_font_size_override("font_size",20)
-				guidance.text="没有可用的设施检查点。可返回主菜单，选择「开始调查」重新开始双幕。"
+				guidance.text="没有可用的设施检查点。回到值班室，选「开始调查」另起一卷。"
 				menu_controls.add_child(guidance)
 			else:
 				var caption="从设施入口检查点恢复" if at_entry else "从最近战役检查点恢复"
@@ -437,7 +456,7 @@ func _draw():
 			game.speech.draw(self)
 	_draw_pointer_prompt()
 	var phone_up=game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and is_instance_valid(game.campaign.panel) and game.campaign.panel.visible
-	if now<notice_until and not phone_up and not (game.phase=="playing" and is_instance_valid(game.reception) and game.reception.talking):
+	if now<notice_until and modal!=CAMPAIGN_OVERWRITE and not phone_up and not (game.phase=="playing" and is_instance_valid(game.reception) and game.reception.talking):
 		var y=98 if game.phase=="playing" else 31
 		if monitor_panel.visible: y=31
 		if game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and is_instance_valid(game.local_player) and game.local_player.monitor: y=22
@@ -480,7 +499,7 @@ func _draw_menu():
 				if address.contains(".") and not address.begins_with("127.") and not address.begins_with("169.254."): addresses.append(address)
 			text(Vector2(99,686),"UDP 24572  /  "+(", ".join(addresses.slice(0,2)) if addresses.size()>0 else "127.0.0.1"),15,accent)
 	line(Vector2(98,845),Vector2(432,845))
-	text(Vector2(99,873),"双幕与夜班  "+game.VERSION+"  /  GODOT 4.5",13,muted)
+	text(Vector2(99,873),"07 回线  "+game.VERSION,13,muted)
 	text(Vector2(1006,76),"NIGHT SHIFT   /   SECTOR 07",15,muted)
 	if game.phase!="menu":
 		rect(Rect2(992,685,368,129),Color(0.036,0.035,0.036,.78),Color("5f5c59"))
@@ -498,12 +517,7 @@ func _draw_modal():
 		return
 	rect(Rect2(0,0,1440,900),Color(0.02,0.02,0.02,.63))
 	if modal=="settings": return
-	if modal==CAMPAIGN_OVERWRITE:
-		canvas.draw_style_box(Adwit.box("panel"),Rect2(408,309,624,274))
-		text(Vector2(444,370),"开始新旅程？",30,pale,true)
-		paragraph(Vector2(444,399),"新旅程会替换当前的双幕战役存档。",550,21,muted)
-		line(Vector2(444,459),Vector2(996,459),Adwit.RULE)
-		return
+	if modal==CAMPAIGN_OVERWRITE: return
 	canvas.draw_style_box(Adwit.box("panel"),Rect2(407,176,626,544))
 	var titles={"settings":"夜 班 设 置"}
 	text(Vector2(440,224),titles.get(modal,""),29,accent)

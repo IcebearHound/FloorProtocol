@@ -386,32 +386,65 @@ func restore_checkpoint():
 	if snapshot.get("stage","") not in STAGES or not FiveDay.valid(snapshot.get("five_day",{})): return
 	data=data.checkpoint.duplicate(true); data.outcome=""; _checkpoint()
 
+# Only rotate a known-good primary. If the loader recovered a damaged file
+# from .bak, the first autosave must not copy the damaged one over the rescue.
+var loaded_backup=false
+var _written_primary=PackedByteArray()
+
+func _stage(path: String,bytes: PackedByteArray) -> bool:
+	var file=FileAccess.open(path,FileAccess.WRITE)
+	if not file: return false
+	var complete=file.store_buffer(bytes)
+	file.flush()
+	complete=complete and file.get_error()==OK and file.get_position()==bytes.size()
+	file.close()
+	return complete
+
 func save_game(path: String="") -> bool:
 	settle_wallet()
 	if path.is_empty(): path=save_path
-	var file=FileAccess.open(path+".tmp",FileAccess.WRITE)
-	if not file: error="无法写入战役存档。旧存档仍保留。"; return false
-	file.store_string(JSON.stringify(data,"",true,true)); file.flush(); file.close()
 	var full=ProjectSettings.globalize_path(path)
+	var next=JSON.stringify(data,"",true,true).to_utf8_buffer()
+	if not _stage(path+".tmp",next):
+		error="无法写入战役存档。旧存档仍保留。"; return false
 	if FileAccess.file_exists(path):
-		var backup=DirAccess.copy_absolute(full,full+".bak")
-		if backup!=OK: error="无法备份旧存档，本次未替换。"; return false
-	var code=DirAccess.rename_absolute(full+".tmp",full)
-	if code!=OK: error="存档替换失败，可从备份恢复。"; return false
+		var previous=FileAccess.get_file_as_bytes(path)
+		if previous.is_empty() and FileAccess.get_open_error()!=OK:
+			error="无法读取旧存档，本次未替换。"; return false
+		var known=not previous.is_empty() and previous==_written_primary
+		if known or not FileAccess.file_exists(path+".bak") or not _decode(previous).is_empty():
+			if not _stage(path+".bak.tmp",previous) or DirAccess.rename_absolute(full+".bak.tmp",full+".bak")!=OK:
+				error="无法备份旧存档，本次未替换。"; return false
+	if DirAccess.rename_absolute(full+".tmp",full)!=OK:
+		error="存档替换失败，可从备份恢复。"; return false
+	_written_primary=next
+	error=""
 	return true
+
+func _decode(bytes: PackedByteArray) -> Dictionary:
+	if bytes.is_empty(): return {}
+	var parser=JSON.new()
+	if parser.parse(bytes.get_string_from_utf8())!=OK or not parser.data is Dictionary: return {}
+	var parsed=parser.data
+	var lift=preload("res://scripts/campaign/elevator.gd")
+	lift.recover_inactive_legacy_stop(parsed)
+	# The actual facility transition checkpoint carries the same dormant
+	# lift, while a prior residential checkpoint must stay strict.
+	if parsed.get("checkpoint") is Dictionary: lift.recover_inactive_legacy_stop(parsed.checkpoint)
+	return parsed if valid(parsed) else {}
 
 func load_game(path: String="") -> bool:
 	if path.is_empty(): path=save_path
+	loaded_backup=false
+	_written_primary=PackedByteArray()
 	for candidate in [path,path+".bak"]:
 		if not FileAccess.file_exists(candidate): continue
-		var parsed=JSON.parse_string(FileAccess.get_file_as_string(candidate))
-		if parsed is Dictionary:
-			var lift=preload("res://scripts/campaign/elevator.gd")
-			lift.recover_inactive_legacy_stop(parsed)
-			# The real facility transition checkpoint carries the same dormant
-			# lift, while a prior residential checkpoint must stay strict.
-			if parsed.get("checkpoint") is Dictionary: lift.recover_inactive_legacy_stop(parsed.checkpoint)
-		if not valid(parsed): continue
+		var bytes=FileAccess.get_file_as_bytes(candidate)
+		var parsed=_decode(bytes)
+		if parsed.is_empty(): continue
+		loaded_backup=candidate!=path
+		if not loaded_backup: _written_primary=bytes
+		error=""
 		data=normalize_json(parsed)
 		# Later-day saves retain their previous torch as an owned inventory item.
 		if int(data.day)>1 and not data.supplies.has("flashlight"): data.supplies["flashlight"]=1

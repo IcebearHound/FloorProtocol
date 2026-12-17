@@ -267,8 +267,8 @@ func build_session():
 			if chosen in endpoints: selected=endpoints.find(chosen)
 		endpoints.append("127.0.0.1:"+str(game.listen_port))
 		key("NetworkStartCampaign","新剧情",Rect2(462,520,190,56),func(): hud.request_new_campaign(func(): game.campaign_loading.begin()),"amber")
-		var resume=key("NetworkResume","继续存档",Rect2(661,520,188,56),func(): game.campaign_loading.begin(true))
-		resume.disabled=not game.campaign_loading.resume_reader().load_game()
+		var resume=key("NetworkResume","继续存档",Rect2(661,520,188,56),hud.request_resume_campaign)
+		resume.disabled=not preload("res://scripts/shift_archive.gd").scan(game).any(func(r):return r.ready)
 		if resume.disabled: resume.tooltip_text="房主没有可用的剧情存档"
 		key("NetworkStartShift","设施夜班",Rect2(858,520,190,56),func(): game.start_round(),"dark")
 	else:

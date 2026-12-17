@@ -101,6 +101,14 @@ func setup(owner):
 	startup_indicator.loading=self
 	game.hud.canvas.add_child(startup_indicator)
 	hide()
+func select_save_path(path: String):
+	# A menu click may land while the staged street has borrowed chapter.model.
+	# Bind the real chapter too, so finishing or cancelling the warm-up cannot
+	# put the player back into the archive they just chose to preserve.
+	if activation_model!=null and game.campaign.model==activation_model:
+		activation_previous.model.save_path=path
+	game.campaign.model.save_path=path
+
 func resume_reader():
 	var saved=game.campaign.State.new()
 	saved.save_path=game.campaign.model.save_path

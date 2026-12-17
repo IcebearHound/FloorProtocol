@@ -101,8 +101,8 @@ func _leave():
 
 func _archive():
 	_label("旧档案按照日期整齐码放。\n最近的那一份，还夹着你的书签。",Vector2(52,184),23,INK,true)
-	var resume=_action("Resume","取出最近的档案 · 继续调查",Rect2(52,325,652,58),func(): game.campaign_loading.begin(true),true)
-	resume.disabled=not game.campaign_loading.resume_reader().load_game()
+	var resume=_action("Resume","取出档案 · 继续调查",Rect2(52,325,652,58),game.hud.request_resume_campaign,true)
+	resume.disabled=not preload("res://scripts/shift_archive.gd").scan(game).any(func(r):return r.ready)
 
 func _notice():
 	var note=_picture(NOTICE,Rect2(3,12,389,518))
