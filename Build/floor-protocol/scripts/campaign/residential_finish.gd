@@ -41,6 +41,8 @@ static func steps(map: Node3D,layer: int) -> Array:
 	jobs.append_array(preload("res://scripts/campaign/street_fittings.gd").steps(map))
 	if map.has_node("Decoration/FEATURE-1/NormalCar1") and not map.has_node("Decoration/FEATURE-1/Saloon"):
 		jobs.append(preload("res://scripts/campaign/parked_saloons.gd").install.bind(map))
+	if map.get_meta("layout_revision","")=="huaiyin-v6" and not map.has_node("Decoration/Roadside"):
+		jobs.append(preload("res://scripts/campaign/avenue_fittings.gd").install.bind(map))
 	return jobs
 
 static func network_shelf(map: Node3D,layer: int):
