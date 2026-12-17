@@ -9,6 +9,10 @@ var sampled=false
 func exercise_settings() -> bool:
 	if not check(not game.tap_to_run,"the established hold scheme remains default"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(5)
+	var area=c.panel_body
+	var footer=area.find_child("SettingsActions",true,false)
+	if not check(area.get_parent().get_global_rect().encloses(footer.get_global_rect()),"pause actions fit without scrolling"): return false
+	await capture_endpoint("pause-sound")
 	if not await opening_click(c.panel_body.find_child("SettingsTab2",true,false),"controls"): return false
 	await step(5)
 	var control=c.panel_body.find_child("Toggle_tap_to_run",true,false)
@@ -22,6 +26,16 @@ func exercise_settings() -> bool:
 	if not check(game.tap_to_run,"the local preference survives a reload"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
 	if not await phone_app("设置"): return false
+	if not await opening_click(area.find_child("Settings_声音",true,false),"phone sound"): return false
+	await step(8)
+	var test=area.find_child("Listen_Master",true,false)
+	if not await opening_click(test,"test the receiver"): return false
+	var player=area.find_child("Audition",true,false)
+	if not check(is_instance_valid(player) and player.playing and player.bus=="Master","phone auditions use local mixer"): return false
+	await capture_endpoint("phone-sound")
+	if not await opening_click(area.find_child("PhoneBack",true,false),"return to settings"): return false
+	await step(8)
+	if not check(not is_instance_valid(player) or not player.playing,"phone navigation cuts the test tone"): return false
 	if not await opening_click(c.panel_body.find_child("Settings_操作与辅助",true,false),"phone controls"): return false
 	await step(8)
 	var toggle=c.panel_body.find_child("GameToggle_tap_to_run",true,false)

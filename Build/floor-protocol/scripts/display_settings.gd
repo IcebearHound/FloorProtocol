@@ -2,7 +2,12 @@ extends RefCounted
 ## All display entry points share the same persisted mode and window size.
 const MODES=["全屏","窗口化","窗口化全屏"]
 const SIZES=[Vector2i(1280,720),Vector2i(1440,900),Vector2i(1600,900),Vector2i(1920,1080),Vector2i(2560,1440),Vector2i(3440,1440),Vector2i(3840,2160)]
-var mode=1
+signal mode_changed(value: int)
+var mode=1:
+	set(value):
+		if value==mode: return
+		mode=value
+		mode_changed.emit(mode)
 var resolution=Vector2i(1440,900)
 func read(config: ConfigFile,window: Window):
 	mode=clampi(int(config.get_value("display","mode",1)),0,2)

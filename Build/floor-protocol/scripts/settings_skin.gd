@@ -1,7 +1,169 @@
 extends RefCounted
-## Shared with the main menu; settings no longer introduce a second palette.
-const Bloodlines=preload("res://scripts/registry_skin.gd")
-static func build(base: Theme) -> Theme:
-	return base
-static func panel() -> StyleBox:
-	return Bloodlines.box("panel")
+## Control panels on the desk and in the field share the receiver's materials.
+const Ink=preload("res://scripts/registry_skin.gd")
+const Glyphs=preload("res://scripts/campaign/phone_settings_icons.gd")
+const Rubber=preload("res://assets/fieldwork/vulcanite.png")
+const Zinc=preload("res://assets/fieldwork/old_zinc.png")
+const AMBER=Color("ffc486")
+const MINT=Color("8fd5bc")
+
+static func panel(in_field=false) -> StyleBox:
+	var face=Shell.new()
+	# The campaign already has a padded margin around its ScrollContainer.
+	face.set_content_margin_all(9. if in_field else 34.)
+	return face
+
+class Shell extends StyleBox:
+	const Brass=preload("res://assets/fieldwork/old_brass.png")
+	func _draw(item: RID,rect: Rect2):
+		var rs=RenderingServer
+		var edge=rect.grow(-3.)
+		var lip=rect.grow(-6.)
+		rs.canvas_item_add_rect(item,rect,Color("100e0d"))
+		Zinc.draw_rect(item,edge,false,Color("746c66"))
+		Brass.draw_rect(item,lip,false,Color("d4c1ad"))
+		rs.canvas_item_add_rect(item,lip.grow(-2.),Color("0c0b0b"))
+		Rubber.draw_rect(item,rect.grow(-13.),false,Color("484b57"))
+		for x in [rect.position.x+19,rect.end.x-19]:
+			for y in [rect.position.y+19,rect.end.y-19]:
+				var at=Vector2(x,y)
+				rs.canvas_item_add_circle(item,at+Vector2(0,1),5.,Color("0d0d0e"))
+				rs.canvas_item_add_circle(item,at,3.6,Color("95867a"))
+				rs.canvas_item_add_line(item,at-Vector2(2,1),at+Vector2(2,1),Color("211d18"),1.6,true)
+
+class Exposure extends Control:
+	const Print=preload("res://assets/fieldwork/behind_glass.png")
+	const Dial=preload("res://assets/fieldwork/tuning_glass.png")
+	var level: float
+	func attach(tabs: Control,page: Control,slider: HSlider):
+		name="Exposure"; custom_minimum_size=Vector2(130,131)
+		mouse_filter=MOUSE_FILTER_IGNORE
+		tabs.add_child(self)
+		level=slider.value
+		slider.value_changed.connect(change)
+		page.visibility_changed.connect(func(): visible=page.is_visible_in_tree())
+		visible=page.is_visible_in_tree()
+	func change(v: float):
+		level=v
+		queue_redraw()
+	func _draw():
+		var rect=Rect2(Vector2(0,12),size-Vector2(0,12))
+		draw_texture_rect(Dial,rect,false)
+		# World brightness is applied below the HUD. Reproduce its multiply
+		# on this dark print and strip, never on the settings labels.
+		var pane=rect.grow(-6.)
+		draw_rect(pane,Color("090a0a"))
+		var side=pane.size.y-22.
+		var square=Rect2(pane.get_center().x-side*.5,pane.position.y+2,side,side)
+		draw_texture_rect(Print,square,false,Color(.75*level,.82*level,.82*level))
+		var w=floorf((pane.size.x-8.)/6.)
+		for i in 6:
+			var gray=[.032,.070,.11,.18,.38,.8][i]*level
+			draw_rect(Rect2(pane.position.x+4+i*w,pane.end.y-15,w-1.,10),Color(gray,gray,gray))
+
+class Sweep extends Control:
+	const Dial=preload("res://assets/fieldwork/tuning_glass.png")
+	var slider: HSlider
+	var offset=Vector2.ZERO
+	func attach(tabs: Control,page: Control,fader: HSlider):
+		name="SightGlass"
+		custom_minimum_size=Vector2(130,124); slider=fader
+		mouse_default_cursor_shape=CURSOR_CROSS
+		tabs.add_child(self)
+		page.visibility_changed.connect(func(): visible=page.is_visible_in_tree())
+		visible=page.is_visible_in_tree()
+		slider.value_changed.connect(func(_level): queue_redraw())
+		mouse_exited.connect(func(): offset=Vector2.ZERO; queue_redraw())
+	func _gui_input(event):
+		if event is InputEventMouseMotion:
+			# Calibrate unscaled physical pixels as the player controller does.
+			var screen=get_screen_transform()
+			offset=screen*event.position-screen*Vector2(size.x*.5,55.)
+			queue_redraw()
+	func _draw():
+		var lens=Rect2(0,12,size.x,86)
+		var center=lens.get_center()
+		draw_texture_rect(Dial,lens,false)
+		var spread=Vector2(54,36)
+		var aim=center+(offset*(slider.value/.00185)).clamp(-spread,spread)
+		for a in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
+			draw_line(center+a*12,center+a*32,Color("675f51"),1.)
+			draw_line(aim+a*4,aim+a*9,AMBER,1.5,true)
+		draw_arc(center,22.,0.,TAU,32,Color("657064"),1.,true)
+		draw_circle(aim,1.7,MINT)
+		draw_string(Ink.BODY,Vector2(0,119),"移动鼠标试瞄",HORIZONTAL_ALIGNMENT_CENTER,size.x,15,Ink.MUTED)
+
+static func rib(on: bool,fill: Color,focus=false):
+	var s=StyleBoxFlat.new()
+	s.bg_color=fill; s.set_corner_radius_all(4)
+	s.set_border_width_all(1)
+	s.border_width_bottom=3
+	s.border_color=AMBER if focus else Color("151411")
+	s.border_width_left=4 if on else 1
+	s.set_content_margin_all(6)
+	s.content_margin_left=12; s.content_margin_right=12
+	s.shadow_color=Color("00000052"); s.shadow_size=1; s.shadow_offset=Vector2(0,1)
+	return s
+
+static func button(b: Button,primary=false):
+	var off=Color("373737") if not primary else Color("d9a46d")
+	b.add_theme_stylebox_override("normal",rib(false,off))
+	b.add_theme_stylebox_override("hover",rib(false,Color("494644") if not primary else AMBER))
+	for state in ["pressed","hover_pressed"]:
+		b.add_theme_stylebox_override(state,rib(true,Color("533d2e") if not primary else Color("c99663"),true))
+	var focus=StyleBoxFlat.new(); focus.draw_center=false; focus.border_color=AMBER
+	focus.set_border_width_all(2); focus.set_corner_radius_all(4)
+	b.add_theme_stylebox_override("focus",focus)
+	b.add_theme_color_override("font_color",Ink.INK if not primary else Color("1c1714"))
+	for state in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
+		b.add_theme_color_override(state,AMBER if not primary else Color("191411"))
+	b.add_theme_font_size_override("font_size",18)
+
+static func instrument(b: Button,icon: String):
+	b.icon=Glyphs.icon(icon)
+	b.add_theme_color_override("icon_normal_color",Ink.MUTED)
+	b.add_theme_color_override("icon_pressed_color",AMBER)
+	b.add_theme_color_override("icon_hover_color",Ink.INK)
+	b.add_theme_constant_override("h_separation",13)
+	b.custom_minimum_size.y=56
+	b.set_meta("ui_cue","tab")
+
+static func fader(slider: HSlider):
+	# Keep all pointer, keyboard, focus and accessibility behaviour on the
+	# native slider. Only its face is replaced.
+	var grip=PlaceholderTexture2D.new()
+	grip.size=Vector2(24,32)
+	slider.add_theme_icon_override("grabber",grip)
+	slider.add_theme_icon_override("grabber_highlight",grip)
+	slider.add_theme_constant_override("center_grabber",0)
+	var cap=Fader.new()
+	cap.name="Fader"; cap.owner_slider=slider
+	cap.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	slider.self_modulate=Color(1,1,1,0)
+	slider.add_child(cap); cap.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	slider.value_changed.connect(func(_v): cap.queue_redraw())
+	for sig in [slider.mouse_entered,slider.mouse_exited,slider.focus_entered,slider.focus_exited,slider.drag_started]:
+		sig.connect(cap.queue_redraw)
+
+class Fader extends Control:
+	var owner_slider: HSlider
+	func _draw():
+		var active=owner_slider.has_focus() or owner_slider.get_global_rect().has_point(get_global_mouse_position())
+		var y=floorf(size.y*.5)
+		var gap=12.
+		var length=maxf(1.,size.x-gap*2.)
+		var x=roundf(gap+owner_slider.ratio*length)
+		var rail=Rect2(gap-2,y-4,length+4,9)
+		draw_rect(rail,Color("0b0d0d"))
+		draw_rect(Rect2(gap,y-2,x-gap,5),AMBER if active else Color("bf9469"))
+		draw_line(Vector2(gap,y+5),Vector2(gap+length,y+5),Color("635955"))
+		for i in 21:
+			var dx=roundf(gap+i*length*.05)
+			draw_line(Vector2(dx,y-7),Vector2(dx,y-(15 if i%5==0 else 11)),Color("94867a") if dx<=x else Color("585653"))
+		draw_rect(Rect2(x-12,y-15,24,34),Color("090a0c"))
+		draw_texture_rect(Zinc,Rect2(x-10,y-14,20,29),false,Color(1.21,1.13,1.) if active else Color("d2d0cc"))
+		for dy in [-10,-7,6,9]:
+			draw_rect(Rect2(x-7,y+dy,14,1),Color("514f4d"))
+		draw_rect(Rect2(x-10,y-2,20,4),Color("252423"))
+		draw_rect(Rect2(x-10,y-1,20,2),AMBER if active else Color("9f481f"))
+		if active: draw_rect(Rect2(x-12,y-16,24,33),AMBER,false,1.)

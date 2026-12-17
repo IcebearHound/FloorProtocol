@@ -123,11 +123,12 @@ func game_toggle(parent: Control,title: String,key: String):
 func slider(parent: Control,title: String,low: float,high: float,value: float,callback: Callable,suffix: String="%",read: Callable=Callable()):
 	var r=row(parent,title); text(r,title,16)
 	var number=text(r,"",14,MUTED); number.size_flags_horizontal=Control.SIZE_SHRINK_END; number.custom_minimum_size.x=56; number.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	var s=HSlider.new(); s.name="PhoneSlider_"+title; s.min_value=low; s.max_value=high; s.step=.00005 if high<.01 else .01; s.value=value; s.custom_minimum_size=Vector2(0,40); s.size_flags_horizontal=Control.SIZE_EXPAND_FILL; s.tooltip_text=title; parent.add_child(s)
+	var s=preload("res://scripts/settings_ui.gd").Tuning.new(); s.name="PhoneSlider_"+title; s.min_value=low; s.max_value=high; s.step=.00005 if high<.01 else .01; s.value=value; s.custom_minimum_size=Vector2(0,40); s.size_flags_horizontal=Control.SIZE_EXPAND_FILL; s.tooltip_text=title; parent.add_child(s)
 	var display=func(v): number.text=str(snappedf(v/.00185,.01))+"×" if high<.01 else str(roundi(v*100))+suffix
 	display.call(value); s.value_changed.connect(func(v): display.call(v); callback.call(v))
 	s.drag_started.connect(func(): s.set_meta("dragging",true)); s.drag_ended.connect(func(_changed): s.set_meta("dragging",false))
 	if read.is_valid(): bindings.append({"control":s,"read":read,"display":display})
+	return s
 func note(value: String) -> Label: return text(phone.c.panel_body,value,13,MUTED)
 func choices(parent: Control,title: String,names: Array,read: Callable,callback: Callable):
 	caption(row(parent,title),title)
@@ -196,21 +197,26 @@ func page():
 			slider(group("手机屏幕"),"屏幕亮度",.15,1,float(c.phone_power.preference("brightness")),func(v): c.phone_power.request("setting","brightness:"+str(v)); apply_screen(v),"%",func(): return c.phone_power.preference("brightness"))
 			note("屏幕亮度越低，手机耗电越少。")
 			preload("res://scripts/settings_ui.gd").display_rows(group("显示"),g)
-			slider(group("游戏画面"),"游戏亮度",.65,1.5,g.game_brightness,func(v): g.set_game_brightness(v); g.save_settings(),"%",func(): return g.game_brightness)
+			slider(group("游戏画面"),"游戏亮度",.65,1.5,g.game_brightness,g.set_game_brightness,"%",func(): return g.game_brightness).persist(g)
 			var body=group(); choices(body,"画质",g.RenderQuality.NAMES,func(): return g.graphics_quality,func(i): g.set_graphics_quality(i); g.save_settings())
 			choices(body,"街区阴影",["完整","近景","关闭"],func(): return g.neighborhood_shadows,func(i): g.set_neighborhood_shadows(i); g.save_settings())
 			game_toggle(body,"恐怖画面滤镜","horror_fx"); note("游戏亮度改变场景显示；手机亮度改变随身屏幕。F11 切换全屏。")
 		"sound":
 			var music_bus=AudioServer.get_bus_index("Music")
-			switch_row(group(),"播放背景音乐","Toggle_music_enabled",func(): return not AudioServer.is_bus_mute(music_bus),func(on): AudioServer.set_bus_mute(music_bus,not on); g.save_settings())
+			var playback=group()
+			switch_row(playback,"播放背景音乐","Toggle_music_enabled",func(): return not AudioServer.is_bus_mute(music_bus),func(on): AudioServer.set_bus_mute(music_bus,not on); g.save_settings())
+			var bank=preload("res://scripts/audition.gd").Bank.new()
+			bank.install(playback)
 			for spec in [["主音量","Master"],["背景音乐","Music"],["环境与动作","SFX"],["界面音效","UI"],["对话与配音","Voice"]]:
-				var bus=AudioServer.get_bus_index(spec[1]); slider(group(),spec[0],0,1,db_to_linear(AudioServer.get_bus_volume_db(bus)),func(v):
+				var bus=AudioServer.get_bus_index(spec[1])
+				var fader=slider(group(),spec[0],0,1,db_to_linear(AudioServer.get_bus_volume_db(bus)),func(v):
 					AudioServer.set_bus_volume_db(bus,linear_to_db(v))
-					if spec[1]!="Music": AudioServer.set_bus_mute(bus,false)
-					g.save_settings(),"%",func(): return db_to_linear(AudioServer.get_bus_volume_db(bus)))
+					if spec[1]!="Music": AudioServer.set_bus_mute(bus,false),"%",func(): return db_to_linear(AudioServer.get_bus_volume_db(bus)))
+				fader.persist(g)
+				bank.watch(fader,spec[0],spec[1],true)
 			toggle(group(),"勿扰模式","quiet"); note("关闭背景音乐会保留音量。勿扰关闭手机横幅与提示音，消息仍保存在通知中心。")
 		"controls":
-			slider(group(),"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v; g.save_settings(),"",func(): return g.sensitivity)
+			slider(group(),"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v,"",func(): return g.sensitivity).persist(g)
 			var assist=group()
 			game_toggle(assist,"镜头起伏","head_bob")
 			var sprint=game_toggle(assist,"点按切换奔跑","tap_to_run")
