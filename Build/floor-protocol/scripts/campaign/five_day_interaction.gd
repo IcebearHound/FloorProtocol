@@ -120,7 +120,13 @@ func hint(key: String) -> String:
 		if name=="D3-03/window": return "望向街口"
 		if name=="D2-03/empty":
 			return "" if w.fuel.observing_empty(w.c.game.local_player.peer_id) else "转身看三号位"
-		if name=="D1-05/bag": return "用手电照清袋中物品"
+		if name=="D1-05/bag":
+			var player=w.c.game.local_player
+			return "用手电照向窗外" if is_instance_valid(player) and not player.effective_flashlight() else ""
+		if name=="D1-05/receipt":
+			var roll=w.visitors.receipt
+			if not is_instance_valid(roll) or not roll.visible or (is_instance_valid(roll.display) and roll.display.visible): return ""
+			return "看小票"
 		if spring_action(event,task): return "合实后自动落锁"
 		if OBSERVE.has(name): return "靠近观察 · "+w.Rules.action_words(w.c.public,task)
 	return ""

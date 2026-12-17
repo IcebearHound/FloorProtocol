@@ -352,7 +352,7 @@ func begin(key: String):
 		if c.civic_view.SPEAKERS.has(base) and c.five_day.tasks_for(key).is_empty():
 			character_name=str(c.civic_view.SPEAKERS[base]).get_file()
 		else:character_name=c.five_day.speaker(str(c.public.five_day.event))
-		if base=="shop" and c.day4_shop_service(): character_name="便利店 · 许店长"
+		if base=="shop" and c.attended_checkout(): character_name="便利店 · 许店长"
 		if base=="visitor" and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): character_name="快递员 · 预约配送"
 	if not character_name.is_empty(): speaker.text=character_name
 	collect(key,true)
@@ -412,7 +412,7 @@ func begin(key: String):
 		evidence_focus.enter(c,key)
 
 func bind_actor():
-	if talking=="shop" and c.day4_shop_service():
+	if talking=="shop" and c.attended_checkout():
 		# Bind the real resident for this shift, never the nearest passerby.
 		var area=c.targets.get("neighbor_3")
 		var keeper=area.get_parent() if is_instance_valid(area) else null

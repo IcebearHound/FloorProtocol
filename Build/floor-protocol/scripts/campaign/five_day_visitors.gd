@@ -43,9 +43,8 @@ func setup(world):
 	var at=doorstep()
 	w.anchor("five_delivered_parcel","门边的纸箱",at-Vector3.UP*.16,at+Vector3(0,-.3,1.0))
 	c.targets.five_delivered_parcel.get_child(0).shape.size=Vector3(.663,.45,.44)
-	receipt=asset("office/paper_single_sheet",.25); props.add_child(receipt); receipt.position=Space.point(c,"B05",Vector3(3.4,1.72,-78))
-	var caption=Label3D.new(); caption.text="收银记录\n19:03 手电 × 1\n19:05 电池 × 2"; caption.font_size=28; caption.pixel_size=.0025; caption.position=Space.point(c,"B05",Vector3(3.4,1.95,-78)); caption.billboard=BaseMaterial3D.BILLBOARD_ENABLED; props.add_child(caption)
-	receipt.set_meta("receipt_label",caption)
+	receipt=preload("res://scripts/campaign/till_ribbon.gd").new()
+	receipt.install(c,props)
 	emergency_lamp=OmniLight3D.new(); props.add_child(emergency_lamp); emergency_lamp.position=Space.point(c,"B05",Vector3(4.2,2.65,-76)); emergency_lamp.light_color=Color("ffd6a0"); emergency_lamp.light_energy=2.4; emergency_lamp.omni_range=7; emergency_lamp.hide()
 
 func asset(key: String,length: float) -> Node3D:
@@ -111,7 +110,7 @@ func move(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		if float(c.model.data.total_time)-float(state.flicker_at)>=.55: state.phase="leaving"
 		return
 	if key=="shop_customer":
-		if state.phase=="trading": body.rotation.y=PI; body.moving=false
+		if state.phase=="trading": shop_sequence.face_window(body,delta)
 		elif state.phase=="leaving":
 			# The shop's sloped EntranceWalk is physically continuous but its
 			# baked nav island stops at the curb. Follow that short clear walk
@@ -180,7 +179,7 @@ func tick():
 			if not is_instance_valid(counter) or not c.Reach.accessible(player,counter): continue
 			# The player tries the delivered lamp with the existing F switch.
 			Feedback.record(c.model,"D1-05","flashlight_lit","",{"id":int(id)},"shop")
-			w.spawn_actor("shop_customer",4,Space.point(c,"B05",Vector3(5,.2,-72.9)),"trading")
+			w.spawn_actor("shop_customer",4,Space.point(c,"B05",shop_sequence.CUSTOMER),"trading")
 			shop_sequence.start(actors.shop_customer)
 			w.commit()
 			break
@@ -224,15 +223,16 @@ func visuals():
 	# One soft dip; no full-white flash or repeated strobe. Evidence and the
 	# neighbouring-window movement remain available at reduced light change.
 	emergency_lamp.light_energy=2.4*(1.0-.45*sin(PI*clampf(age/.55,0,1))) if age>=0 and age<.55 else 2.4
-	receipt.visible=f.event=="D1-05"; receipt.get_meta("receipt_label").visible=receipt.visible
+	receipt.update(self,f,customer)
 	for key in ["shop_customer","fake_courier"]:
 		var actor=w.actors.get(key)
-		if not is_instance_valid(actor) or actor.has_meta("clue_props"): continue
+		if not is_instance_valid(actor): continue
+		if key=="shop_customer" and actor.has_node("ShopEvidenceBag"):
+			actor.get_node("ShopEvidenceBag").lifting=customer.get("phase","") in ["trading","window_shift"]
+		if actor.has_meta("clue_props"): continue
 		actor.set_meta("clue_props",true)
 		if key=="shop_customer":
-			var empty=preload("res://scripts/campaign/five_day_assets.gd").instantiate("transparent_bag"); empty.name="ShopEvidenceBag"; actor.add_child(empty); empty.position=Vector3(.24,1.20,.28)
-			for i in 2:
-				var battery=asset("survival/Battery",.10); actor.add_child(battery); battery.position=Vector3(.21+i*.07,1.20,.28)
+			preload("res://scripts/campaign/counterfeit_bag.gd").new().install(actor)
 		else:
 			fake_box=preload("res://scripts/campaign/five_day_assets.gd").instantiate("insulated_box")
 			actor.add_child(fake_box); fake_box.position=Vector3(0,1.047,.376)

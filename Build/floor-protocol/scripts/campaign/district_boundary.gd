@@ -1,10 +1,53 @@
 extends RefCounted
 var c
-var warning: Label
-var marker: Label3D
+var warning: ReturnGauge
+
+class ReturnGauge extends Control:
+	const Ink=preload("res://scripts/registry_skin.gd")
+	var turn=0.
+	var metres=0
+	var gap=0.
+	func _ready():
+		mouse_filter=Control.MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_CENTER_TOP)
+		offset_left=-201.; offset_right=201.
+		offset_top=84.; offset_bottom=174.
+	func guide(p,point: Vector3,left: float):
+		var delta=point-p.position
+		turn=wrapf(p.yaw-atan2(-delta.x,-delta.z),-PI,PI)
+		metres=roundi(delta.length())
+		gap=maxf(0.,left)
+		accessibility_name="距社区边界 %.1f 米，越界自动返回。安全点 %d 米"%[gap,metres]
+		show(); queue_redraw()
+	func _draw():
+		var tint=Ink.RED if gap<2. else Color("ffc783")
+		draw_rect(Rect2(41,9,359,72),Color("101519ed"))
+		draw_rect(Rect2(91,47,289,1),Color("696455"))
+		draw_string(Ink.BODY,Vector2(94,36),"社区边界",HORIZONTAL_ALIGNMENT_LEFT,114,19,tint)
+		draw_string(Ink.BODY,Vector2(201,35),"越界自动返回",HORIZONTAL_ALIGNMENT_LEFT,156,16,Ink.MUTED)
+		draw_string(Ink.INDEX,Vector2(315,37),"%.1f m"%gap,HORIZONTAL_ALIGNMENT_RIGHT,64,22,tint)
+		draw_string(Ink.BODY,Vector2(94,70),"安全点",HORIZONTAL_ALIGNMENT_LEFT,73,16,Ink.INK)
+		draw_string(Ink.INDEX,Vector2(167,71),"%d m"%metres,HORIZONTAL_ALIGNMENT_LEFT,72,20,Ink.INK)
+		for k in 8:
+			var at=Vector2(245+k*17,66)
+			var stroke=tint if k<ceili(gap) else Color("3f4441")
+			draw_line(at,at+Vector2(4,-11),stroke,10,true)
+		var hub=Vector2(45,45)
+		draw_circle(hub,44,Color("0c1114f5"))
+		draw_arc(hub,39,0,TAU,60,Color(tint,.61),1.6,true)
+		for mark in 16:
+			var n=Vector2.UP.rotated(TAU*mark/16.)
+			draw_line(hub+n*(29 if mark%4==0 else 32),hub+n*36,tint,1.45,true)
+		var arrow=PackedVector2Array()
+		for d in [Vector2(0,-25),Vector2(13,14),Vector2(0,8),Vector2(-13,14)]:
+			arrow.append(hub+d.rotated(turn))
+		draw_colored_polygon(arrow,tint)
+
 const SAFE=[Vector3(-52,-6.4,20.5),Vector3(-28,-6.4,21),Vector3(12,-6.4,21),Vector3(44,-6.4,21),Vector3(68,-6.4,21),Vector3(-46,-6.4,36),Vector3(12,-6.4,36),Vector3(43,-6.4,36),Vector3(0,-6.4,-32),Vector3(26,-6.4,-36),Vector3(34,-6.4,65)]
 func setup(chapter,screen: Control):
-	c=chapter; warning=c.label("",19); warning.position=Vector2(355,220); warning.size=Vector2(730,95); warning.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; warning.add_theme_color_override("font_color",Color("e7bd8a")); preload("res://scripts/horror_typography.gd").apply(warning); screen.add_child(warning); warning.hide()
+	c=chapter; warning=ReturnGauge.new()
+	warning.name="CommunityEdge"; screen.add_child(warning); warning.hide()
+
 func margin(pos: Vector3) -> float:
 	var b=c.residential_space.bounds(c); var at=pos-c.ORIGIN
 	return minf(minf(at.x-b.position.x,b.end.x-at.x),minf(at.z-b.position.z,b.end.z-at.z))
@@ -34,7 +77,6 @@ func return_player(p):
 func tick():
 	if not is_instance_valid(warning): return
 	warning.hide()
-	if is_instance_valid(marker): marker.hide()
 	if not c.active or c.map_kind!="home" or c.failure or c.paused: return
 	var p=c.game.local_player
 	if not is_instance_valid(p) or p.dev_flying or p.dev_noclip: return
@@ -43,9 +85,6 @@ func tick():
 			if actor.dev_flying or actor.dev_noclip or actor.hidden or actor.lift_riding: continue
 			var lower=c.residential_space.bounds(c).position.y if c.Layout.active(c) else -10.5
 			if margin(actor.position)<0 or actor.position.y<c.ORIGIN.y+lower: return_player(actor)
-	if margin(p.position)>=8 or c.game.ui_block or not c.actions.talking.is_empty(): return
-	var safe=nearest(p.position)
-	warning.text="前方超出社区安全范围\n继续向外移动将返回最近安全点 · 沿 ◇ 标记返回"; warning.show()
-	if not is_instance_valid(marker):
-		marker=Label3D.new(); marker.name="SafeReturnMarker"; marker.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); marker.font_size=38; marker.pixel_size=.008; marker.billboard=BaseMaterial3D.BILLBOARD_ENABLED; marker.no_depth_test=true; marker.modulate=Color("e7bd8a"); c.map.add_child(marker)
-	marker.global_position=safe+Vector3.UP*1.6; marker.text="◇ 安全点\n%s m"%roundi(p.position.distance_to(safe)); marker.show()
+	var gap=margin(p.position)
+	if gap>=8 or c.game.ui_block or not c.actions.talking.is_empty(): return
+	warning.guide(p,nearest(p.position),gap)

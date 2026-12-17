@@ -7,6 +7,39 @@ static func carriage(frame: Node3D,center: Vector3,yaw: float):
 	b.handholds()
 	b.mount(frame,"StrapsAndRails",1,25.)
 
+# An actual backlit header just inside the boarding vestibule. +Z faces
+# the boarding gap. Leave the crossing slab and all train bodies alone.
+static func baggage(frame: Node3D,center: Vector3) -> Node3D:
+	var panel=Node3D.new(); panel.name="ToolboxLightbox"
+	frame.add_child(panel); panel.position=center
+	var casework=new()
+	casework.soft(Vector3.ZERO,Vector3(1.18,.225,.086),.031,STEEL,METAL)
+	casework.box(Vector3(0,0,.044),Vector3(1.14,.187,.018),Color("0c2524"))
+	for x in [-.427,.427]:
+		casework.rod(Vector3(x,.102,0),Vector3(x,.791,0),.014,STEEL)
+		casework.box(Vector3(x,.126,0),Vector3(.082,.047,.067),RUBBER)
+	casework.mount(panel,"Cabinet")
+	var glyph=new()
+	var glow=Color("ffcf77")
+	var mid=Vector3(-.437,-.014,.056)
+	glyph.box(mid,Vector3(.14,.091,.005),glow)
+	glyph.box(mid+Vector3.UP*.051,Vector3(.063,.029,.005),glow)
+	for side in [-1.,1.]:
+		glyph.box(Vector3(.479*side,-.077,.057),Vector3(.087,.008,.005),glow)
+		glyph.box(Vector3(.469+.024*side,-.001,.057),Vector3(.077,.014,.005),glow,PAINT,Basis(Vector3.BACK,side*.711))
+	var icon=glyph.mount(panel,"Luggage")
+	var light=icon.get_active_material(0)
+	light.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	var nameplate=Label3D.new(); nameplate.name="Boarding"
+	panel.add_child(nameplate); nameplate.position=Vector3(.016,0,.056)
+	nameplate.text="带好工具箱，上车"
+	nameplate.font=preload("res://scripts/registry_skin.gd").BODY
+	nameplate.font_size=48; nameplate.pixel_size=.00198
+	nameplate.modulate=Color("cfefdd"); nameplate.outline_size=0
+	nameplate.double_sided=false; nameplate.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	panel.hide()
+	return panel
+
 func handholds():
 	for side in [-1,1]:
 		for span in [[-8.86,1.54,2],[-3.44,4.62,6],[3.54,4.62,6],[8.85,1.54,2]]:

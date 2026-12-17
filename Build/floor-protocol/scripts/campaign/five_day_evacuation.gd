@@ -208,8 +208,7 @@ func build_train():
 	var manifest_at=Vector3(entry.x,entry.y+1.2,interior.position.z+.25)
 	w.anchor("five_evac_inside","全员登车 / 乘车抵达",manifest_at,Vector3(entry.x,entry.y,interior.get_center().z))
 	c.targets.five_evac_inside.get_child(0).shape.size=Vector3(.7,.5,.18)
-	label("five_evac_inside","接应员在车内清点人数",manifest_at+Vector3.UP*.4)
-	signs.five_evac_inside.reparent(train_frame,true)
+	signs.five_evac_inside=preload("res://scripts/campaign/line_fittings.gd").baggage(train_frame,entry+Vector3(0,2.127,-.94))
 	for key in ["five_evac_inside","five_evac_train"]: c.targets[key].reparent(train_frame,true); c.targets[key].set_meta("approach",train_frame.to_local(c.ORIGIN+(Vector3(entry.x,entry.y,interior.get_center().z) if key=="five_evac_inside" else entry+Vector3(0,-.04,.65))))
 	bar=StaticBody3D.new(); train_frame.add_child(bar); bar.position=entry+Vector3(0,1.2,0); bar.collision_layer=1
 	var shape=CollisionShape3D.new(); bar.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(1.36,2.4,.12)
@@ -237,7 +236,7 @@ func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); body.add_child(shape); shape.shape=mesh.mesh.create_trimesh_shape()
 	return body
 func label(key: String,value: String,at: Vector3):
-	var n=Label3D.new(); props.add_child(n); n.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); n.font_size=22; n.pixel_size=.0035; n.billboard=BaseMaterial3D.BILLBOARD_ENABLED; n.position=at; n.text=value; signs[key]=n
+	var n=Label3D.new(); props.add_child(n); n.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); n.font_size=22; n.pixel_size=.0035; n.billboard=BaseMaterial3D.BILLBOARD_DISABLED; n.position=at; n.text=value; signs[key]=n
 func initialize():
 	if not active(c.model.data): return
 	var f=c.model.data.five_day
@@ -553,7 +552,6 @@ func visuals(delta: float=0):
 		sound_departed=true; c.game.sound.spatial("metro_depart",train_frame.to_global(entry),-20)
 	if visible:
 		signs.five_evac_inside.visible=not s.get("boarded",false) and opening>0
-		signs.five_evac_inside.text="带好工具箱，上车"
 		c.targets.five_evac_inside.set_meta("title","列车转运 · SAFE-07" if s.get("boarded",false) else "车内点名 / 全员登车")
 	if visible and not s.get("sources",{}).is_empty():
 		var train=s.sources.terminal

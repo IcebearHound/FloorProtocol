@@ -792,7 +792,7 @@ func visible_completion_receipt() -> Dictionary:
 			var title=str(State.FiveDay.find_task(public,choice).get("title",""))
 			if not title.is_empty() and milestone_receipt.text.get_slice("\n",0)=="✓ "+title:
 				return {"event":event,"title":title}
-	if event in ["D3-02","D5-05"]:
+	if event in ["D1-05","D3-02","D5-05"]:
 		var title=visible_task_receipt()
 		return {} if title.is_empty() else {"event":event,"title":title}
 	if not State.FiveDay.active(public) or paused or failure or story.get("failed",false) or not milestone_receipt.is_visible_in_tree(): return {}
@@ -2122,7 +2122,7 @@ func update_stage(force: bool=false):
 		update_environment(); district_view.update(self); neighborhood_environment.update(self)
 		game.RenderQuality.environment(environment,game.graphics_quality)
 		game.RenderQuality.scene(map,game.graphics_quality)
-	refresh_day4_shop_shift()
+	refresh_shop_shift()
 	home_lighting.tick()
 	if stage_trace: stage_trace.mark("environment")
 	companions.setup(self)
@@ -2201,13 +2201,16 @@ func create_npc(kind: String):
 func day4_shop_service() -> bool:
 	return State.FiveDay.active(public) and public.five_day.event=="D4-02" and public.five_day.done.has("route") and not public.five_day.failed
 
-func refresh_day4_shop_shift():
+func attended_checkout() -> bool:
+	return day4_shop_service() or (State.FiveDay.active(public) and public.five_day.event=="D1-05" and not public.five_day.failed)
+
+func refresh_shop_shift():
 	var area=targets.get("neighbor_3")
 	if not is_instance_valid(area): return
 	var keeper=area.get_parent()
 	if int(keeper.get_meta("resident_index",-1))!=3: return
 	var counter=targets.get("shop")
-	if day4_shop_service():
+	if attended_checkout():
 		if not keeper.visible: keeper.show()
 		if not keeper.has_meta("day4_shop_shift"):
 			keeper.set_meta("day4_shop_shift",keeper.global_rotation.y)

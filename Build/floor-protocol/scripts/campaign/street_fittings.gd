@@ -140,7 +140,8 @@ func porthole(r: float,dryer: bool):
 	tube([Vector3(x,-.082,.013),Vector3(x,-.072,.062),Vector3(x,.072,.062),Vector3(x,.082,.013)],.021,RUBBER,PAINT)
 
 func checkout():
-	locate(Vector3(3.97,1.887,-77.824),-PI/2)
+	var printer=preload("res://scripts/campaign/till_ribbon.gd")
+	locate(printer.COUNTER,PI/2)
 	# Short change track and thermal printer. Leave both the existing keypad
 	# and the story slip on the customer side exposed.
 	tray(Vector3(.211,0,.036),.353,.228,ENAMEL)
@@ -149,10 +150,7 @@ func checkout():
 		rod(at,at+Vector3.UP*.005,.016,BRASS if i%2 else STEEL,METAL,14)
 	soft(Vector3(-.156,.092,-.001),Vector3(.226,.184,.246),.037,NAVY,PAINT,Basis.IDENTITY,.021)
 	soft(Vector3(-.156,.18,-.005),Vector3(.216,.03,.232),.028,STEEL)
-	box(Vector3(-.156,.196,.028),Vector3(.163,.005,.022),INK)
-	box(Vector3(-.156,.232,.021),Vector3(.122,.09,.004),PAPER,PAINT,Basis(Vector3.RIGHT,-.22))
-	for i in 5:
-		box(Vector3(-.161,.208+i*.012,.029-.0027*i),Vector3(.079 if i!=3 else .045,.004,.002),NAVY)
+	box(printer.SLOT-Vector3.UP*.001,Vector3(.163,.005,.022),INK)
 	box(Vector3(-.156,.113,.124),Vector3(.143,.039,.013),INK)
 	for i in 3: box(Vector3(-.202+i*.041,.113,.132),Vector3(.026,.018,.007),[JADE,IVORY,SAFFRON][i])
 	locate(Vector3(3.736,1.878,-78.07),-PI/2)

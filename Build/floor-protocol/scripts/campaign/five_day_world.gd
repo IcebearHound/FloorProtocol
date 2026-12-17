@@ -171,8 +171,8 @@ func prepare_anchors():
 	# Use the free corner opposite the charging pad, clear of the bowl.
 	anchor("five_parcel_shelf","餐桌",Space.point(c,"A02",Vector3(-8.15,1.51,-23.77)),Space.point(c,"A02",Vector3(-8.15,.57,-22.91)))
 	anchor("five_side_window","侧窗",Space.point(c,"A02",Vector3(-5.28,1.9,-25.0)),Space.point(c,"A02",Vector3(-6.25,.57,-25.0)))
-	anchor("five_shop_window","便利店玻璃外的顾客",Space.point(c,"B05",Vector3(5.0,1.8,-74.4)),Space.point(c,"B05",Vector3(5.0,.66,-75.7)))
-	anchor("five_shop_register","便利店收银记录",Space.point(c,"B05",Vector3(3.4,1.95,-78)),Space.point(c,"B05",Vector3(3.2,.66,-77.0)))
+	anchor("five_shop_window","便利店玻璃外的顾客",Space.point(c,"B05",Vector3(6.36,1.96,-74.08)),Space.point(c,"B05",Vector3(6.36,.66,-75.92)))
+	anchor("five_shop_register","便利店收银记录",Space.point(c,"B05",preload("res://scripts/campaign/till_ribbon.gd").EYE),Space.point(c,"B05",Vector3(5.92,.66,-77.47)))
 
 func prepare_resident_policy():
 	# All source actors remain ordinary neighbours; the day's visitors are owned
@@ -2090,7 +2090,7 @@ func dialogue(event: String,task: String) -> String:
 		"D1-05/flashlight": return "电池装好了，你按一下。"
 		"D1-05/bag": return "门外：老板，手电坏的，给我换一个。\n灯光照清了他手里的两节散装电池，没有手电筒。"
 		"D1-05/receipt": return "许店长翻过收银记录：今天只卖了一支手电，就是刚给你的这一支。电池单独卖过两节。"
-		"D1-05/refuse": return "许店长隔着玻璃：你先把东西举高。\n门外的人看向你，随后离开窗前，沿街走远。"
+		"D1-05/refuse": return "许店长：我问他话，他怎么一直盯着你？\n门外的人看向你，随后离开窗前，沿街走远。"
 		"D1-05/paper_map": return "认得回去的路吧？这个拿着。纸质街区简图已放入随身记录，手机没电也能看。"
 		"D2-01/ask": return "快递。开下门。摄像头，两个。"+("还有块玻璃，都这儿了。" if c.model.data.five_day.order.glass else "都这儿了。")
 		"D2-01/label": return "旧食品面单：速冻披萨。\n门外：箱子是借的。隔着门哪看得清，你开一下。"

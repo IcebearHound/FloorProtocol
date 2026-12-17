@@ -3243,6 +3243,10 @@ func dawn_evacuation_route():
 			if not await reclaim_evacuation_case(): return
 			if not evacuation.aboard(p):
 				if not await walk_target("real train doorway before boarding","five_evac_train",point("train_door")): return
+				var lamp_box=evacuation.signs.five_evac_inside
+				if not check(lamp_box.get_parent()==evacuation.train_frame and lamp_box.is_visible_in_tree() and lamp_box.get_node("Boarding").billboard==BaseMaterial3D.BILLBOARD_DISABLED,"toolbox pictogram travels with the car, never billboarded"): return
+				await aim(lamp_box)
+				await capture_endpoint("boarding-signal")
 				if not await walk_line("actual original carriage entry",c.ORIGIN+Vector3(evacuation.entry.x,evacuation.entry.y,evacuation.interior.get_center().z)): return
 			if not check(evacuation.aboard(p),"native movement places injured passenger within actual carriage"): return
 			for i in 600:
