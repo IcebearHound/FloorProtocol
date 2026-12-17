@@ -10,7 +10,9 @@ var camera: Camera3D
 var choices
 var phone=false
 var zoom=false
-var ticket: Label3D
+var ticket: Node3D
+var counterfoil=""
+var primary=-1
 var register: Label3D:
 	set(value):
 		if register!=value: queue_redraw()
@@ -43,19 +45,31 @@ func enter(view: Camera3D,picker,medical: bool):
 	close_fov=49. if medical else 69.
 	normal=camera.quaternion
 	camera.fov=resting_fov
-	zoom=false; phone=false; entry=0.; hovered=-1
+	zoom=false; phone=false; entry=0.; hovered=-1; primary=-1
 	choices.scroll.hide()
 	show(); queue_redraw()
 
 func leave():
 	if is_instance_valid(choices):
 		choices.optic=null; choices.scroll.show()
-	camera=null; choices=null; ticket=null; register=null; waybill=false
+	camera=null; choices=null; ticket=null; counterfoil=""; register=null; waybill=false; primary=-1
 	zoom=false; phone=false; hitboxes.clear(); hide()
 
 func hint_callback(available: bool):
 	if available!=phone:
 		phone=available; queue_redraw()
+
+func service_visit(face: Node3D,story: Dictionary):
+	var slip=preload("res://scripts/campaign/repair_ticket.gd").retained(story) if is_instance_valid(face) else ""
+	var next=-1
+	var done=story.get("done",{})
+	if done.has("ask") and choices.rows.size()<=1:
+		if not done.has("slip"):
+			if is_instance_valid(face) and face.is_visible_in_tree() and not slip.is_empty(): next=-3
+		elif phone and not done.has("callback"): next=-4
+		elif done.has("callback") and not done.has("admit"): next=-2
+	if ticket!=face or counterfoil!=slip or next!=primary: queue_redraw()
+	ticket=face; counterfoil=slip; primary=next
 
 func parcel(face: Label3D):
 	waybill=true
@@ -79,7 +93,9 @@ func _process(delta):
 			var offset=-distance*(.024 if ground else .055) if zoom else .31 if ground else .14
 			look=Basis.looking_at(sight+Vector3.UP*offset,Vector3.UP).get_rotation_quaternion()
 		elif zoom and not waybill and distance<2.5:
-			look=Basis.looking_at(sight-Vector3.UP*.096,Vector3.UP).get_rotation_quaternion()
+			# Centre a real 148 mm screen inside the clear part of the glass.
+			target=clampf(rad_to_deg(2.*atan(.19/maxf(distance,.01))),20.,50.)
+			look=Basis.looking_at(sight-Vector3.UP*.032,Vector3.UP).get_rotation_quaternion()
 	camera.fov=move_toward(camera.fov,target,delta*(212. if waybill else 168.))
 	camera.quaternion=camera.quaternion.slerp(look,1.-exp(-delta*17.))
 	if entry<1.:
@@ -106,13 +122,17 @@ func _draw():
 	var font=get_theme_default_font()
 	hitboxes.clear()
 	var y=size.y-63.
+	var comparing=is_instance_valid(ticket) and ticket.is_visible_in_tree() and not counterfoil.is_empty() and not waybill
+	if comparing and zoom:
+		preload("res://scripts/campaign/repair_ticket.gd").remembered(self,counterfoil,Vector2(50,size.y*.41))
 	var line=Color("c9bda53b")
 	draw_line(Vector2(48,y-47),Vector2(size.x-48,y-47),line,1.)
-	action(55,y,"Q","离开",-2,hovered==-2)
-	action(size.x-207,y,"Shift","看登记表" if is_instance_valid(register) else "贴近看",-3,zoom or hovered==-3)
+	var lit=hovered if hovered!=-1 else primary if not zoom else -1
+	action(55,y,"Q","回到门前" if primary==-2 else "离开",-2,lit==-2)
+	action(size.x-207,y,"Shift","看登记表" if is_instance_valid(register) else "对尾号" if comparing else "贴近看",-3,zoom or lit==-3)
 	var count=choices.rows.size()-1
 	if count<=0:
-		if phone: action(size.x*.5-85.,y,"Tab","拿出手机",-4,hovered==-4)
+		if phone: action(size.x*.5-85.,y,"Tab","查物业号码" if primary==-4 else "拿出手机",-4,lit==-4)
 		return
 	var total=0.
 	for i in count: total+=47.+font.get_string_size(choices.rows[i].text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x

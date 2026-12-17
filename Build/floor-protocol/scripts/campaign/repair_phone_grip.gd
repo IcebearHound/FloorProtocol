@@ -1,6 +1,8 @@
 extends "res://scripts/actor_equipment.gd"
 ## Work-order handset uses the existing visitor skin, evaluated after animation.
-const CLEARANCE=.0015
+const CLEARANCE=.001
+# Small pronation for the thumb to support one rim while fingertips meet the opposite corner.
+const ROLL=.045
 var handset: Node3D
 var handset_bounds: AABB
 var lens=Vector3.ZERO
@@ -53,23 +55,23 @@ func _process_modification_with_delta(_delta: float):
 	var outward=(lens-world_pose(chains.right.hand).origin).normalized()
 	var up=(Vector3.UP-outward*Vector3.UP.dot(outward)).normalized()
 	var frame=Basis(outward,up,outward.cross(up)).orthonormalized()
-	orient(chains.right.hand,frame*palms.right.frame.inverse())
+	orient(chains.right.hand,Basis(frame.y,ROLL)*frame*palms.right.frame.inverse())
 	# This source rig shares one Index chain across its four fingers. Fold that
 	# existing chain behind the rear shell, rather than leaving a flat wave.
 	for finger in palms.right.fingers:
-		orient(finger[0],Basis(frame.z,[0,.28,.65,.40][finger[1]])*world_pose(finger[0]).basis.orthonormalized())
+		orient(finger[0],Basis(-frame.z,[0,-.068,.098,.136][finger[1]])*world_pose(finger[0]).basis.orthonormalized())
 
 func sync_handset():
 	if not presenting or not is_instance_valid(handset) or not chains.has("right"): return
 	# skeleton_updated exposes the final skinned pose, including animation blends.
 	var wrist=world_pose(chains.right.hand)
-	var frame=wrist.basis.orthonormalized()*palms.right.frame
+	var frame=wrist.basis.orthonormalized()*palms.right.frame*Basis(Vector3.UP,-ROLL)
 	var basis=Basis(-frame.z,frame.y,frame.x).orthonormalized()
 	var hand_box=palm_bounds("right",basis)
 	# Support the rear housing on the complete original hand's front surface.
 	# All fingers remain behind the glass, rather than selecting a centre point
 	# that leaves the thumb or fingertips inside the thin housing.
-	var offset=Vector3(hand_box.get_center().x,hand_box.get_center().y,hand_box.end.z+CLEARANCE)-Vector3(handset_bounds.get_center().x,handset_bounds.position.y+.055,handset_bounds.position.z)
+	var offset=Vector3(hand_box.get_center().x,hand_box.get_center().y,hand_box.end.z+CLEARANCE)-Vector3(handset_bounds.get_center().x,handset_bounds.position.y+.061,handset_bounds.position.z)
 	# A rolled forearm may rise above the wrist during a turn. Keep the lower
 	# housing above its actual skin, rather than allowing it through the glass.
 	var forearm_top=-INF; var poses={}; var inverse=basis.inverse()

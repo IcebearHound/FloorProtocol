@@ -85,7 +85,10 @@ func camera_visible(camera: Camera3D,id: int,task: String="D2-01/real_label") ->
 		var props=v.w.delivery.optical_props(); box=props.get("box"); label=props.get("label")
 	if not is_instance_valid(camera) or not is_instance_valid(box) or not is_instance_valid(label): return false
 	if not box.is_visible_in_tree() or not label.is_visible_in_tree(): return false
-	if (camera.cull_mask&label.layers)==0: return false
+	# The repair reference is a marker pinned to the OLED. Only its
+	# physical screen owns a render layer; the waybill still owns its own.
+	var surface=label.get_parent() if label is Marker3D else label
+	if not surface is VisualInstance3D or (camera.cull_mask&surface.layers)==0: return false
 	var face=label.global_position
 	if camera.global_position.distance_to(face)>6 or not camera.is_position_in_frustum(face): return false
 	var facing=label.global_basis.z.normalized().dot((camera.global_position-face).normalized())

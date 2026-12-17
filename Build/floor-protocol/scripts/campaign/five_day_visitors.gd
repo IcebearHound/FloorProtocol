@@ -16,7 +16,7 @@ const Print=preload("res://scripts/campaign/parcel_print.gd")
 var fake_box: Node3D
 var fake_label: Label3D
 var repair_phone: Node3D
-var repair_label: Label3D
+var repair_label: Node3D
 var repair_grip: SkeletonModifier3D
 var peek=preload("res://scripts/campaign/five_day_delivery_peek.gd").new()
 var shop_sequence=preload("res://scripts/campaign/five_day_shop_sequence.gd").new()
@@ -193,13 +193,9 @@ func repair_display():
 	if showing and not is_instance_valid(repair_phone):
 		repair_phone=Node3D.new(); repair_phone.name="RepairWorkOrderPhone"; actor.add_child(repair_phone)
 		var device=preload("res://scripts/campaign/phone_device.gd")
-		var body=Node3D.new(); body.scale=Vector3.ONE*device.BODY_SCALE; repair_phone.add_child(body)
+		var body=Node3D.new(); body.scale=Vector3.ONE*.0176; repair_phone.add_child(body)
 		device.build_handset(body); device.set_display(body,device.Display.WORK_ORDER)
-		var provider=Label3D.new(); provider.name="ServiceHeader"; provider.font=preload("res://scripts/registry_skin.gd").BODY
-		provider.text="上门服务"; provider.font_size=48; provider.pixel_size=.008
-		provider.position=Vector3(.22,2.46,.27); provider.outline_size=0; provider.double_sided=false
-		body.add_child(provider)
-		repair_label=Label3D.new(); repair_label.name="RepairWorkOrderNumber"; repair_label.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); repair_label.font_size=48; repair_label.pixel_size=.00052; repair_label.modulate=Color("182722"); repair_label.outline_size=0; repair_label.double_sided=false; repair_label.position=Vector3(0,-.018,.009); repair_phone.add_child(repair_label)
+		repair_label=preload("res://scripts/campaign/repair_ticket.gd").handset(body,str(f.codes.repair))
 		repair_grip=preload("res://scripts/campaign/repair_phone_grip.gd").new()
 		repair_grip.configure(actor.avatar,repair_phone)
 	if not is_instance_valid(repair_phone): return
@@ -210,7 +206,6 @@ func repair_display():
 		if actor.avatar.locomotion=="offer": actor.avatar.locomotion="idle"
 		return
 	actor.avatar.locomotion="offer"
-	repair_label.text="维修单\n"+str(f.codes.repair)
 
 func visuals():
 	if not is_instance_valid(props): return

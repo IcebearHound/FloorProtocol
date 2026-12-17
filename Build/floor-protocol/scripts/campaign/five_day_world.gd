@@ -1104,7 +1104,7 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 		if not tool_reason.is_empty(): return tool_reason
 		if task in ["ask","slip"] and repair.get("phase","")!="waiting": return "周师傅正沿门外小路走来。"
 		if task in ["pliers","network"] and repair.get("phase","")!="repairing": return "请让周师傅走到弱电柜旁。"
-		if task=="network" and not c.phone_power.wifi_online(int(who.id)): return "在 House 内连接 Wi-Fi，再查看网络状态。"
+		if task=="network" and not c.phone_power.wifi_online(int(who.id)): return "回家连上 Wi-Fi，再看网络状态。"
 		if task=="close" and repair.get("phase","")!="left": return "周师傅正在收工具离开，请留出门口。"
 	if event=="D1-02":
 		var invitation_reason=invitation.guard(task,int(who.id))
@@ -1112,7 +1112,7 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 		if task=="store" and not carrying(c.model.data,int(who.id)): return "包裹需要实际抱到家里。掉落的包裹仍可接手。"
 		if task in ["question","excuse","accuse","speaker","threshold"] and not f.items.get("parcel",false): return "先到驿站核对面单并取件。"
 		if task=="escape":
-			if not c.game.players.values().all(func(p): return sheltered_inside_home(p)): return "先让全队回到 House。"
+			if not c.game.players.values().all(func(p): return sheltered_inside_home(p)): return "等同伴都回家。"
 			if c.model.flag("home_door_open"): return "先关好前门。"
 			if not isolated(): return "先与追逐者拉开距离，用关闭的门隔断追击。"
 	if event=="D1-03":
@@ -2075,7 +2075,7 @@ func dialogue(event: String,task: String) -> String:
 	match event+"/"+task:
 		"D1-01/ask": return "家里有人吧？修网的，老周。住一〇三那个。物业说你这儿连不上。"
 		"D1-01/slip": return "看得清吗？底下，"+codes.repair+"。你要打电话问，就问，我等着。"
-		"D1-01/callback": return "物业原登记号码：今天有这张维修单，尾号"+codes.repair+"，周师傅上门检查 House 网络。"
+		"D1-01/callback": return "物业原登记号码：今天有这张维修单，尾号"+codes.repair+"，周师傅上门检查宽带。"
 		"D1-01/pliers": return "钳子已交给周师傅，接头重新卡牢。"
 		"D1-01/network": return "行了。有事再找我。"
 		"D1-02/sms": return "张阿姨：在家吗？帮阿姨拿个快递，我还在城西，今天回不去了。\n取件码 "+codes.parcel+"。\n先放你家啊，别搁我门口。谢谢啦。"

@@ -301,7 +301,12 @@ func refresh_choices():
 			lens.hint_callback(false)
 			lens.parcel(c.five_day.delivery.optical_props().get("label"))
 		elif f.event=="D1-01":
-			lens.ticket=c.five_day.visitors.repair_label
+			lens.service_visit(c.five_day.visitors.repair_label,f)
+			# The rim carries the next action. Keep guidance in text-only
+			# conversations or if an actual optical control isn't available.
+			if lens.primary!=-1:
+				textbox.details("")
+				clue=""
 		elif f.event=="D2-01":
 			var doorstep=c.five_day.visitors
 			lens.parcel(doorstep.delivery_label if f.world.get("delivery_placed",false) else doorstep.fake_label)

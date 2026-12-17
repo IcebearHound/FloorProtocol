@@ -425,6 +425,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 	if data.five_day.event=="D5-05" and task.id=="radio": return "核对独立电池收音机的频道与报时"
 	if data.five_day.event=="D1-01":
 		match task.id:
+			"admit": return "核对尾号，再给周师傅开门"
 			"wifi_check": return "Tab 打开手机，检查住处的网络"
 			"data_pack": return "开通临时流量，联系维修师傅"
 			"repair_sms": return "给周师傅发报修短信"
@@ -770,7 +771,7 @@ static func enter(model,event_id: String):
 static func apply_effects(model,event_id: String,task_id: String,who: Dictionary) -> Array:
 	var f=model.data.five_day; var items=f.items; var effects=[]; var key=event_id+"/"+task_id
 	match key:
-		"D1-01/callback": evidence(model,"repair_callback","物业登记号码回拨","维修单尾号 "+f.codes.repair+"，周师傅今日上门检查 House 网络。")
+		"D1-01/callback": evidence(model,"repair_callback","物业登记号码回拨","维修单尾号 "+f.codes.repair+"，周师傅今天上门查宽带。")
 		"D1-01/network":
 			f.branches.network_repaired=true; model.data.funds+=20
 			if not model.data.has("wallet_log"): model.data.wallet_log=[]

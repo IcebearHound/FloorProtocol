@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode unshaded, fog_disabled;
 // 0 sleep, 1 standby, 2 registration code, 3 charging, 4 work order, 5 call, 6 native home.
 uniform int mode = 0;
+uniform sampler2D work_order : source_color, filter_linear, repeat_disable;
 uniform float charge : hint_range(0.,1.) = .0;
 float hash(vec2 p) {
 	vec3 v = fract(p.xyx * vec3(.1131,.1059,.0967));
@@ -54,10 +55,8 @@ void fragment() {
 	}
 	if(mode==5) c=c*.46 + vec3(.014,.017,.023);
 	if(mode==4){
-		c=mix(vec3(.018,.045,.078),vec3(.034,.113,.163),p.y);
-		c=mix(c,vec3(.91,.77,.535),line((p-vec2(.5,.58))*ratio,vec2(.446,.39),.04));
-		float led=1.-smoothstep(.018,.022,length((p-vec2(.27,.188))*ratio));
-		c+=vec3(.91,.37,.138)*led;
+		c=texture(work_order,p).rgb;
+		if(OUTPUT_IS_SRGB) c*=c;
 	}
 	if(mode==3 || mode==7){
 		vec2 d=(p-.5)*ratio;
