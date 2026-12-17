@@ -23,6 +23,8 @@ var played=0
 var pattern=[]
 var bend
 var left_shop=false
+var palm: MeshInstance3D
+var pressed=-1.
 
 # The head tilts after the feet stop. Animate the original neck in actor
 # space rather than rotating the feet or leaning the whole body out of place.
@@ -39,6 +41,8 @@ class Listen extends SkeletonModifier3D:
 		skeleton.set_bone_global_pose(head,pose)
 
 func reset():
+	if is_instance_valid(palm): palm.queue_free()
+	palm=null; pressed=-1.
 	if is_instance_valid(figure): figure.queue_free()
 	figure=null; sound=null; bend=null
 	tracks.clear(); contacts.clear()
@@ -89,7 +93,15 @@ func tick(w,p,delta: float):
 	if f.event!="D2-03" or f.done.has("register") or not is_instance_valid(p):
 		if last.is_finite() or left_shop: reset()
 		return
-	if stage>=2 or c.paused or c.failure: return
+	if c.paused or c.failure: return
+	if is_instance_valid(palm):
+		var dt=float(c.public.total_time)-pressed
+		if dt>=9.:
+			palm.queue_free(); palm=null
+		else:
+			palm.mesh.material.set_shader_parameter("breath",1.-smoothstep(2.,9.,dt))
+			palm.mesh.material.set_shader_parameter("pressure",1.-smoothstep(.035,.53,dt))
+	if stage>=2: return
 	if p.downed or p.hidden or p.captured or p.traversing or p.lift_riding or p.dev_noclip:
 		reset(); return
 	var pos=p.global_position
@@ -108,7 +120,13 @@ func tick(w,p,delta: float):
 			retire(); return
 		if is_instance_valid(bend): bend.tilt=(.47 if stage==0 else -.69)*smoothstep(.12,.95,age)
 		if played<pattern.size() and age>=pattern[played]:
-			sound.play(); played+=1
+			sound.play()
+			if stage==1:
+				if played==0:
+					var ward=c.map.get_node_or_null("Buildings/B01/WardRails")
+					if ward: palm=ward.impression(figure.global_position)
+				pressed=now
+			played+=1
 		return
 	if travel<APPROACH[stage]: return
 	var delay=DELAYS[stage]

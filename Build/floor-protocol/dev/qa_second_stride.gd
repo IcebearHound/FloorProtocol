@@ -108,6 +108,16 @@ func step(count: int=1):
 		if receivers.shapes[k]==receivers.SOLE and body_at.distance_to(rest)<.36: soles+=1
 	check(soles==2,"both actual shoes project onto the street")
 	await capture_endpoint("turn-"+str(sightlines.size()))
+	var ward=c.map.get_node("Buildings/B01/WardRails")
+	if sightlines.size()==1:
+		check(not is_instance_valid(trace.palm),"no early print on the first reply")
+	elif rest.distance_to(c.ORIGIN+Vector3(-72.92,-.176,-25.295))<1.65:
+		if not check(is_instance_valid(trace.palm) and trace.palm.get_parent()==ward and trace.palm.global_position.distance_to(rest+Vector3.UP*1.62)<2.5,"second reply leaves a mark on the physical ward window"): return
+		var look=trace.palm.global_position-p.camera.global_position
+		p.yaw=atan2(-look.x,-look.z)
+		p.pitch=atan2(look.y,Vector2(look.x,look.z).length())
+		await super.step(12)
+		await capture_endpoint("ward-echo")
 	p.yaw=yaw; p.pitch=pitch
 	await super.step(26)
 	check(not who.visible,"looking away clears the sighting")
@@ -122,6 +132,7 @@ func route():
 	process_frame.disconnect(listen)
 	if current_endpoint()=="D2-04":
 		check(sightlines.size()==2 and sightlines[0]>sightlines[1] and heard.min()>0,"two actual spatial footsteps and sightings close the distance on the walk")
+		check(not is_instance_valid(c.five_day.laundry.stride.palm) and not c.map.has_node("Buildings/B01/WardRails/ColdPalm"),"condensation has cleared from the actual pane")
 		check(not is_instance_valid(c.five_day.laundry.stride.figure),"reflected figure released on reaching the fuel counter")
 	if not laundry: return
 	print("RHYTHM_REPLY ",replies," taps=",strikes)

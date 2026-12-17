@@ -96,8 +96,10 @@ func run():
 	var away=p.position; p.position=home.to_global(Vector3(-5,.57,-6)); p.target_pos=p.position; await frames()
 	c.perform(1,"home_light","toggle",key)
 	check(not lighting.switched(c.public,key),"host rejects remote operation outside switch reach")
+	var before_aim=Engine.get_frames_drawn()
 	check(await aim_panel(target),"living room original panel is reachable and selected by the real view ray")
 	var input=InputEventKey.new(); input.pressed=true; input.physical_keycode=KEY_E
+	rendering.frames_before_first_switch=Engine.get_frames_drawn()-before_aim
 	var switch_start=Time.get_ticks_usec()
 	var pipeline_start=Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)
 	check(c.actions.input(input),"E key operates the physical light switch")

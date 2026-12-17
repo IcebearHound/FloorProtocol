@@ -1,0 +1,82 @@
+extends SceneTree
+## All eight prefab variants on the two published plans. For live lighting
+## (including night transfer), also run qa_district_light.gd.
+const Roof=preload("res://scripts/campaign/tenement_roof.gd")
+const STREET="res://huaiyin_v6/assets/urban/"
+const SHAPES=["flat_Lshape_vertical_stripes","flat_square_brick","flat_square_concrete","flat_Lshape","flat_Lshape_brick","flat_Lshape_large_alt","flat_square_brick_alt","flat_square_concrete_alt"]
+var camera=Camera3D.new()
+var folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
+var failures=0
+
+func _initialize(): run.call_deferred()
+
+func check(value: bool,message: String):
+	if value: print("PASS ",message)
+	else:
+		failures+=1
+		push_error(message)
+
+func photo(label: String,at: Vector3,target: Vector3):
+	camera.global_position=at
+	camera.look_at(target,Vector3.UP)
+	for tick in 4: await process_frame
+	await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_webp(folder.path_join(label+".webp"),false,.95)==OK,label)
+
+func run():
+	var env=Environment.new()
+	env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("a6bccc")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color=Color("adc6d9")
+	env.ambient_light_energy=.33
+	camera.environment=env
+	camera.fov=62.
+	root.add_child(camera)
+	camera.current=true
+	var sun=DirectionalLight3D.new()
+	sun.rotation_degrees=Vector3(-42,141,0)
+	sun.light_color=Color("fff3da")
+	sun.light_energy=1.55
+	sun.shadow_enabled=true
+	root.add_child(sun)
+	var row: Array[MeshInstance3D]=[]
+	var originals: Array[Material]=[]
+	for i in SHAPES.size():
+		var family=SHAPES[i]
+		var model=load(STREET+family+"/"+family+".glb").instantiate()
+		root.add_child(model)
+		var facade=model.find_children("*","MeshInstance3D",true,false)[0]
+		facade.global_transform=Transform3D(Basis.IDENTITY,Vector3(24*i,0,0))
+		originals.append(facade.get_active_material(0))
+		row.append(facade)
+	var near_eye=Vector3(24,1.64,-29)
+	var near_aim=Vector3(13,12,0)
+	await photo("before",near_eye,near_aim)
+	var roof=Roof.new()
+	var start=Time.get_ticks_usec()
+	for i in row.size(): roof.fit(row[i],18 if i==2 else i+8)
+	print("TENEMENT_FIT_US ",Time.get_ticks_usec()-start)
+	for i in row.size():
+		var facade=row[i]
+		var kit=facade.get_node_or_null("RainGoods")
+		var s=facade.material_override
+		check(s is ShaderMaterial and s.shader==Roof.WALL and s.get_shader_parameter("atlas")==originals[i].albedo_texture and facade.mesh.surface_get_material(0)==originals[i],"preserve source and doors "+SHAPES[i])
+		if not kit or not s: continue
+		check(s.get_shader_parameter("elbow")==SHAPES[i].begins_with("flat_Lshape"),"use own floor plan "+SHAPES[i])
+		var aligned=kit.multimesh.instance_count>40
+		for part in kit.multimesh.instance_count:
+			var xf=kit.multimesh.get_instance_transform(part)
+			if xf.origin.y-xf.basis.y.y*.5<3.45: aligned=false
+		roof.fit(facade,18 if i==2 else i+8)
+		check(aligned and kit==facade.get_node("RainGoods") and s==facade.material_override and facade.find_children("*","MultiMeshInstance3D",false,false).size()==1,"one batch above the street "+SHAPES[i])
+	var service=row[2].get_node("Discharge")
+	var lane=service.get_aabb()
+	check(lane.position.z>=-.15 and lane.end.z<=.005 and service.get_meta("optical_only",false),"hoods and collars stay flush")
+	await photo("discharge",Vector3(58.92,1.54,-4.4),Vector3(59.52,2.38,0))
+	await photo("after",near_eye,near_aim)
+	await photo("street",Vector3(14,1.65,-76),Vector3(14,11,0))
+	await photo("sill",Vector3(23,4,-17),Vector3(18,8,-9))
+	await photo("side",Vector3(104,1.6,-13),Vector3(120,11,3))
+	print("TENEMENT_RESULT failures=",failures)
+	quit(0 if not failures else 1)

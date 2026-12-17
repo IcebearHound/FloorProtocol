@@ -161,7 +161,9 @@ func sync_clock(c,minute: int,night: bool):
 		clouds=clouds.lerp(rain_line,shower*.65)
 		afterglow*=1.-shower*.62
 		sun.light_energy*=1.-shower*(.08 if night else .46)
-		c.environment.ambient_light_energy+=shower*(.007 if night else .032)
+		# Overcast daylight scatters. After dark, wet windows and streets
+		# reflect the lamps locally; rain must not light sealed bedrooms.
+		if not night: c.environment.ambient_light_energy+=shower*.032
 	var direction=sun.global_basis.z.normalized()
 	material_now.set_shader_parameter("disc_color",sun.light_color)
 	material_now.set_shader_parameter("key_direction",direction)

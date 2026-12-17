@@ -43,9 +43,12 @@ func install(map: Node3D,indoor_layer: int):
 	# HouseA, A01's walkable apartments or the shops on the blackout circuit.
 	flats=ShaderMaterial.new(); flats.shader=preload("res://huaiyin_v6/map/backdrop_haze.gdshader")
 	flats.set_shader_parameter("windows_only",true)
+	preload("res://scripts/campaign/ward_veil.gd").new().mount(map)
+	var roof=preload("res://scripts/campaign/tenement_roof.gd").new()
 	for block in map.get_node("Buildings").get_children():
 		if not str(block.get_meta("building_id","")).begins_with("T"): continue
 		for facade in block.find_children("flat_*","MeshInstance3D",false,false):
+			roof.fit(facade,int(str(block.get_meta("building_id")).trim_prefix("T")))
 			towers.append(facade)
 	# Farther away the same facade atlas already has a distance pass.
 	# Reuse it, rather than redrawing the entire distant neighbourhood.

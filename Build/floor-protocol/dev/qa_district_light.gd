@@ -34,6 +34,13 @@ func check_street(lighting):
 	var sun=c.map.get_node("Sun")
 	var sky=c.environment.sky
 	var lamps=c.neighborhood_environment.lamps
+	var goods=c.map.get_node("Buildings").find_children("RainGoods","MultiMeshInstance3D",true,false)
+	check(goods.size()==18 and goods.all(func(g):return g.get_parent() in lamps.towers and g.get_parent().material_override.shader==preload("res://shaders/tenement.gdshader")),"only the eighteen sealed blocks carry the new skins and fittings")
+	var pipes=c.map.get_node("Buildings/T18/flat_square_concrete/Discharge")
+	print("SERVICE_LANE ",pipes.get_aabb())
+	check(pipes.get_meta("optical_only",false) and pipes.get_aabb().position.z>=-.15 and pipes.get_aabb().end.z<=.005,"the service wall leaves the alley and line of sight open")
+	var ward=c.map.get_node("Buildings/B01/WardRails")
+	check(ward.panes.size()==22 and ward.get_child_count()==2 and ward.get_children().all(func(part):return part is MeshInstance3D and part.get_meta("optical_only",false) and part.mesh and part.get_child_count()==0),"all ward windows share two batches without extra solids")
 	var municipal=lamps.road+lamps.garden
 	var effects=c.map.get_node("Atmosphere").get_child_count()
 	check(lamps.road.size()==76 and lamps.garden.size()==24 and lamps.halos.multimesh.instance_count==municipal.size(),"one optical glow per authored road and garden lamp")
@@ -58,6 +65,11 @@ func check_street(lighting):
 			var camera_env=c.device_optical_environment()
 			check(camera_env!=c.environment and camera_env.sky==sky and camera_env.ambient_light_energy>c.environment.ambient_light_energy,"remote low-light optics share the sky but not the gain")
 		await shot("street-"+event,home.to_local(c.ORIGIN+STREET_EYE),home.to_local(c.ORIGIN+STREET_AIM))
+		if event in ["D1-02","D1-04","D3-06"]:
+			await shot("post-"+event,home.to_local(c.ORIGIN+Vector3(-13.3,1.72,-.4)),home.to_local(c.ORIGIN+Vector3(-13.25,6,78)))
+		if event=="D1-02":
+			await shot("ward-"+event,home.to_local(c.ORIGIN+Vector3(-78.4,1.46,-25.63)),home.to_local(c.ORIGIN+Vector3(-74.6,1.82,-23.17)))
+			await shot("turn-"+event,home.to_local(c.ORIGIN+Vector3(-8.65,1.72,44.75)),home.to_local(c.ORIGIN+Vector3(-12.5,9,67)))
 	check(directions["D1-01"].x*directions["D1-04"].x<0 and levels["D1-02"]>levels["D1-01"] and levels["D1-01"]>levels["E-01"],"daylight crosses the street, peaking near midday")
 	if not shots.is_empty():
 		check(shots["street-D3-06"]<shots["street-D1-01"]*.7,"night reads darker at the identical street viewpoint")
@@ -67,6 +79,7 @@ func check_optics(lighting):
 	var thermal=c.handbook.phone.camera_app.thermal_scene
 	var lamps=c.neighborhood_environment.lamps
 	var optics=[c.map.get_node("Atmosphere/StreetAir"),lamps.halos]+lighting.memory.dust.values()
+	optics.append_array(c.map.get_node("Buildings/B01/WardRails").get_children())
 	for item in lighting.memory.pools: optics.append(item.mesh)
 	for mesh in optics: thermal.register(mesh)
 	check(not thermal.entries.is_empty() and optics.all(func(mesh):return mesh.get_meta("optical_only",false) and not thermal.entries.has(mesh.get_instance_id())),"atmospheric effects never become thermal occluders")

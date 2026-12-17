@@ -626,10 +626,19 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	for sample in samples:
 		if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(home):
 			complete=false; break
-		camera.global_position=home.to_global(sample[1]); camera.look_at(home.to_global(sample[2]))
 		for all_on in [false,true]:
 			if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket):
 				complete=false; break
+			var eye=home.to_global(sample[1])
+			var look=home.to_global(sample[2])
+			# The original living-room sweep faced away from the entry.
+			# On GLES use the single-circuit draw to cover the reverse view,
+			# including the latch, switch and fittings at the first toggle.
+			if not all_on and sample[0]==circuits[0] and RenderingServer.get_current_rendering_method()=="gl_compatibility":
+				look=fixtures[sample[0]].target.global_position
+				eye=look+home.global_basis*Vector3(.22,.42,-1.28)
+			camera.global_position=eye
+			camera.look_at(look)
 			var active=circuits if all_on else [sample[0]]
 			set_shadows(active.slice(0,3))
 			for row in fixtures.values(): present(row,row.circuit in active)
