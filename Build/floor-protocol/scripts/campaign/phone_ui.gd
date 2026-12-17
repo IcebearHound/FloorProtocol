@@ -96,6 +96,11 @@ func signature() -> int:
 		var footage=f.world.get("group_visit",{}).get("frames",[]).size() if facts.has("five_group_camera") else 0
 		return hash([facts,c.services.photos,c.public.get("dialogue_serial",0),
 			f.event,f.world.has("broadcast"),f.items.get("blueprint",false),footage,c.phone_power.level()>0])
+	# Do not discard an endorsed slip on unrelated roster, food or dialogue
+	# changes. A payment, transfer or connection change must requote it.
+	if c.handbook.page=="shop" and apps.store_section=="商城" and c.five_day.enabled() and c.public.five_day.event=="D1-04":
+		var f=c.public.five_day
+		return hash([f.event,f.done,f.branches,f.world.get("community_call",{}).get("incident",""),f.world.get("window",{}).get("measurement",[]),c.social.cents(),online()])
 	var laundry=c.State.Jobs.state(c.public,"laundry")
 	var washing=ceili(maxf(0,float(laundry.get("ready_at",0))-float(c.public.get("total_time",0)))) if c.handbook.page=="tasks" and laundry.get("completed",[]).size()==2 else 0
 	var street=[]

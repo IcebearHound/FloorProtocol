@@ -530,6 +530,11 @@ func _interaction_hint(key: String) -> String:
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
+		if path=="D1-05/flashlight":
+			if c.game.local_player.inventory.amount("flashlight",c.game.local_player)>0: return "[ E ] 试亮手电"
+			var quote=Rules.night_quote(c.public,"flashlight",int(c.social.money()))
+			if quote.cover==0: return "[ E ] 买手电 · ¥3"
+			return "[ E ] 凭单领手电" if quote.due==0 else "[ E ] 手电 · 自付 ¥%d　社区补 ¥%d"%[quote.due,quote.cover]
 		if path in ["D2-01/entry_camera","D2-01/side_camera"]:
 			c.camera_install.c=c
 			return c.camera_install.offer()
@@ -929,6 +934,12 @@ func transact(id: int,action: String,value: String,station: String):
 	if event=="D5-07" and task=="rest" and action in ["five_hold","five_act"]: medical_care.rest.request(id,true); return
 	var rule_check=Rules.guard(c.model,event,task,who)
 	if not rule_check.ok: task_refusal(id,action,event,task,attempt,rule_check.text); return
+	if event=="D1-04" and task=="checkout":
+		if action!="five_phone" or value.count("/")>2: return
+		if value.count("/")==2:
+			var slip=value.get_slice("/",2)
+			if slip.is_empty(): return
+			who["counterfoil"]=slip
 	if event=="D1-04" and task in ["incoming","callback"] and action=="five_phone":
 		community_call.request(id,task,who); return
 	if event=="D1-01" and task=="pliers":

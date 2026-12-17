@@ -166,6 +166,16 @@ func push(key: String,title: String,body: String,page: String,person: String="�
 	if entries.size()>150: entries.pop_back()
 	services.revision+=1
 	if primed and banner and not c.phone_power.preference("quiet"):
+		# Keep all receipts in history, but do not read obsolete balances
+		# out over the shop (or ahead of the next resident's call).
+		if page=="wallet":
+			pending=pending.filter(func(row): return row[2]!="wallet")
+			if toast_page=="wallet" and not toast_fading and is_instance_valid(toast):
+				toast_messages=[body]
+				toast_until=Time.get_ticks_msec()+TOAST_MSEC
+				update_toast_copy()
+				dirty=true
+				return
 		pending.append([title,body,page,person,identity])
 	dirty=true
 func presents_fact(key: String) -> bool:
@@ -234,11 +244,14 @@ func observe():
 			pending=pending.filter(func(row): return row[2]!="spiderbot")
 			var title="机器狗已损毁"; var message="移动镜头传输中断，最后坐标与诱导记录已保存。今夜无需取回设备。"
 			push(key,title,message,"spiderbot","设备管家")
-	var new_transaction=false
-	for transaction in c.social.own.get("ledger",[]):
+	# Newest first on the host; push() prepends, so replay a snapshot
+	# in chronological order even if several charges arrived together.
+	var ledger=c.social.own.get("ledger",[])
+	for i in range(ledger.size()-1,-1,-1):
+		var transaction=ledger[i]
 		if not transaction.has("id"): continue
 		var key="wallet:"+str(transaction.id)
-		if not seen.has(key): new_transaction=true
+		if seen.has(key): continue
 		push(key,"账户余额变动",str(transaction.title)+" · "+c.social.Accounts.money(int(transaction.delta))+" · 余额 "+c.social.Accounts.money(int(transaction.balance)),"wallet","巨信钱包")
 	balance=c.social.cents()
 	for index in d.get("dialogue_log",[]).size():

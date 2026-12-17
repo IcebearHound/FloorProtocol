@@ -41,12 +41,11 @@ func render(apps,page: String):
 			var sheet=preload("res://scripts/campaign/handset_order.gd").new()
 			sheet.prepare(c)
 			c.panel_body.add_child(sheet)
-			if f.event=="D1-04" and f.branches.get("broken_window",false):
-				apps.text(c.panel_body,"明早送到家门口",17,apps.MUTED)
 			if Rules.tasks(c.public,"phone_shop").is_empty():
 				apps.text(c.panel_body,"先给社区回个电话" if f.event=="D1-04" else "先确认巡查路线",17,apps.MUTED)
 		actions(apps,c.panel_body,"phone_shop")
-		if f.event!="D1-04" and not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。"); return
+		if f.event=="D1-04": return
+		if not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。"); return
 		c.five_day.delivery.render_shop(apps)
 
 func records(apps,f: Dictionary):
@@ -351,14 +350,25 @@ func actions(apps,parent: Control,station: String):
 		if event=="D1-02" and task_id=="sms": continue
 		var first_order=event=="D1-04" and task_id=="checkout" and station=="phone_shop"
 		var reserve=event=="D4-02" and task_id=="order" and station=="phone_shop"
-		var title="确认下单 · ¥%s"%Rules.first_order_total(c.public) if first_order else "免费预约　·　今天去驿站取" if reserve else task.title
+		var title="免费预约　·　今天去驿站取" if reserve else task.title
+		var route=event+"/"+task_id
+		var slip: Button
+		if first_order:
+			var quote=Rules.night_quote(c.public,task_id,int(c.social.money()))
+			title="确认下单 · ¥%d"%quote.total
+			if quote.cover>0:
+				slip=preload("res://scripts/campaign/handset_order.gd").Counterfoil.new()
+				slip.prepare(parent,quote)
+				route+="/"+quote.claim
+				title="确认下单 · 自付 ¥%d"%quote.due if quote.due>0 else "凭受理联下单 · 无需支付"
 		var button=apps.action(parent,title,func():
 			if station=="phone_map": c.handbook.tracked_place="shop"; c.handbook.tracked_event=event; c.handbook.map_route_mode="task"
-			c.request("five_phone",event+"/"+task_id,station))
+			c.request("five_phone",route,station))
 		if first_order: button.name="StoryFirstOrderCheckout"
 		if station=="phone_shop":
 			button.disabled=not apps.phone.online()
-			button.accessibility_name=task.title
+			button.accessibility_name=title
 			button.theme_type_variation=&"PhonePrimary"; button.custom_minimum_size.y=54
-			if first_order and c.social.money()<Rules.first_order_total(c.public):
-				apps.text(parent,"还差 ¥%s，可做社区工作或请同伴转账。"%(Rules.first_order_total(c.public)-c.social.money()),16,apps.ACCENT)
+			if slip:
+				slip.disabled=button.disabled
+				slip.connect_payment(button)

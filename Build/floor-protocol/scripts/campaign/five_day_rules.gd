@@ -665,12 +665,42 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 static func first_order_total(data: Dictionary) -> int:
 	return 24 if data.five_day.branches.get("broken_window",false) else 16
 
+# Coverage is a direct payment to these two vendors, never a grant to a
+# wallet. The personal wallet adapter trades whole yuan and keeps the fen.
+static func night_quote(data: Dictionary,task: String,balance: int) -> Dictionary:
+	var f=data.five_day
+	var lamp=task=="flashlight"
+	var total=3 if lamp else first_order_total(data)
+	var due=clampi(balance,0,total)
+	# A callback predating the incident numbers still has the original
+	# household repair number. Never mint a new number while drawing a page.
+	var incident=str(f.get("world",{}).get("community_call",{}).get("incident",""))
+	if incident.is_empty(): incident="WX-"+str(f.codes.repair)
+	var claim=""
+	if due<total and not lamp: claim="%s:%d:%d"%[incident,total,due]
+	return {"total":total,"due":due,"cover":total-due,"ref":incident,"claim":claim}
+
+static func pay_night_vendor(data: Dictionary,task: String):
+	var quote=night_quote(data,task,int(data.funds))
+	var title="便利店 · 手电筒" if task=="flashlight" else "槐荫驿站 · 住宅防护"
+	if quote.cover>0: title+="（社区补 ¥%d）"%quote.cover
+	data.funds-=quote.due
+	if not data.has("wallet_log"): data.wallet_log=[]
+	data.wallet_log.append({"day":data.day,"delta":-quote.due,"balance":data.funds,"title":title})
+	if data.wallet_log.size()>100: data.wallet_log.pop_front()
+
 static func special_guard(model,event_id: String,task_id: String,who: Dictionary) -> Dictionary:
 	var f=model.data.five_day
 	var all_here=["D1-05/rest","D2-04/rest","D3-03/gather","D3-04/lock","D3-05/rest","D3-06/chicken","D3-06/rest","D4-02/rest","D4-04/rest","D5-04/gather","D5-05/back","D5-07/rest","E-02/medical","E-02/board"]
 	var key=event_id+"/"+task_id
-	if key=="D1-04/checkout" and int(model.data.funds)<first_order_total(model.data): return result(false,"个人零钱不足。可先完成社区工作，或由队友转账。")
-	if key=="D1-05/flashlight" and not owns_flashlight(model.data,who) and int(model.data.funds)<3: return result(false,"个人零钱不足，手电筒需要 ¥3。")
+	if key=="D1-04/checkout":
+		var quote=night_quote(model.data,task_id,int(model.data.funds))
+		if who.get("counterfoil","")!=quote.claim:
+			return result(false,"先在社区受理联上盖章，再确认自付金额。" if quote.cover>0 else "余额已变化，请重新核对订单。")
+	if key=="D1-05/flashlight" and not owns_flashlight(model.data,who) and int(model.data.funds)<3:
+		var order=f.get("order",{})
+		if order.get("status","")!="paid" or order.get("number","")!=f.codes.order:
+			return result(false,"先核对驿站的防护订单。")
 	if key in all_here and not who.get("all_here",false): return result(false,"还有同伴未到达安全集合位置。")
 	if event_id=="D5-03":
 		if task_id=="cage":
@@ -747,10 +777,11 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D1-04/callback": evidence(model,"community_callback","原登记社区号码","受理号 "+str(f.world.get("community_call",{}).get("incident",""))+"。城西有张阿姨登记，值班员刚刚通话确认其未返回。")
 		"D1-04/checkout":
 			f["order"]={"number":f.codes.order,"camera":2,"glass":f.branches.get("broken_window",false),"due_day":2,"delivery":"door","status":"paid"}
-			model.data.funds-=first_order_total(model.data)
+			pay_night_vendor(model.data,task_id)
 		"D1-05/flashlight":
 			if not owns_flashlight(model.data,who):
-				model.data.supplies["flashlight"]=int(model.data.supplies.get("flashlight",0))+1; model.data.funds-=3
+				model.data.supplies["flashlight"]=int(model.data.supplies.get("flashlight",0))+1
+				pay_night_vendor(model.data,task_id)
 		"D1-05/paper_map": items.paper_map=true
 		"D2-01/station": evidence(model,"courier_station","原登记快递站号码","送件员刚从站点出发，灰纸箱，尾号 "+f.codes.order+"，与首单订单一致。")
 		"D2-01/receive": f.order.status="received"; model.data.supplies.camera+=2

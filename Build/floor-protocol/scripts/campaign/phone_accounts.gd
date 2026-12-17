@@ -49,7 +49,7 @@ static func credit(data: Dictionary,token: String,cents: int,title: String) -> b
 	account.ledger.push_front({"id":account.serial,"day":int(data.get("day",1)),"delta":cents,"balance":account.cents,"title":title})
 	if account.ledger.size()>100: account.ledger.pop_back()
 	return true
-static func money(cents: int) -> String: return "¥ %d.%02d"%[cents/100,absi(cents)%100]
+static func money(cents: int) -> String: return "¥ %s%d.%02d"%["-" if cents<0 else "",absi(cents)/100,absi(cents)%100]
 static func valid(data: Dictionary) -> bool:
 	var wallets=data.get("personal_wallets",{})
 	if not wallets is Dictionary or wallets.size()>128: return false
