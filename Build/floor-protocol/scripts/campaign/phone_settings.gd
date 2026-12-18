@@ -12,7 +12,7 @@ const SEARCH_ITEMS=[
 	["Wi-Fi","network","wifi House 互联网"],["House Wi-Fi","network","wifi House 住宅 路由器"],
 	["电池","battery","电量 充电 充电宝"],["低电量模式","battery","省电 蜂窝"],
 	["显示与亮度","display","屏幕 画面"],["屏幕亮度","display","手机 耗电"],["游戏亮度","display","画面"],["画质","display","图像 性能"],["街区阴影","display","渲染"],["恐怖画面滤镜","display","效果"],
-	["声音","sound","音频 音量"],["声音方位","sound","辅助 听障 脚步 声源 方向"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
+	["声音","sound","音频 音量"],["字幕大小","sound","文字 字号 大字 对白"],["加深字幕底色","sound","对比度 背景"],["声音方位","sound","辅助 听障 脚步 声源 方向"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
 	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["垂直视野","controls","镜头 FOV 视角"],["反转纵轴","controls","反转 Y 鼠标 上下"],["镜头起伏","controls","晃动"],["点按切换奔跑","controls","Shift 切换 跑步 冲刺"],
 	["密码与安全","security","密码 安全 PIN Face ID 人脸"],["更改密码","security","password pin 修改密码"],["录入人脸","security","Face ID 人脸识别 扫描"],["删除人脸","security","Face ID 人脸识别"],
 	["通用","general","系统"],["关于本机","about","名称 版本 机型"],["系统版本号","about","开发者 调试"],["名称","about","手机"],["机型","about","手机"],["游戏版本","about","版本"]
@@ -206,6 +206,9 @@ func page():
 			var playback=group()
 			switch_row(playback,"播放背景音乐","Toggle_music_enabled",func(): return not AudioServer.is_bus_mute(music_bus),func(on): AudioServer.set_bus_mute(music_bus,not on); g.save_settings())
 			game_toggle(playback,"声音方位","noise_cues")
+			var subtitles=group()
+			choices(subtitles,"字幕大小",["标准","加大","特大"],func(): return g.subtitle_size,func(i): g.subtitle_size=i; g.save_settings())
+			game_toggle(subtitles,"加深字幕底色","dark_subtitles")
 			var bank=preload("res://scripts/audition.gd").Bank.new()
 			bank.install(playback)
 			for spec in [["主音量","Master"],["背景音乐","Music"],["环境与动作","SFX"],["界面音效","UI"],["对话与配音","Voice"]]:

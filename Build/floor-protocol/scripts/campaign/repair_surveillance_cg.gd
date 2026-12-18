@@ -70,6 +70,8 @@ func start():
 	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	box=preload("res://scripts/dialogue/ev_textbox.gd").new()
 	box.voiced=false; box.silent=true; box.field_subtitles=true; overlay.add_child(box)
+	box.listen_to(c.game)
+	box.grow_vertical=Control.GROW_DIRECTION_BEGIN
 	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	box.offset_left=206; box.offset_right=-206; box.offset_top=-155; box.offset_bottom=-55
 	var frame=Control.new(); overlay.add_child(frame); frame.mouse_filter=Control.MOUSE_FILTER_IGNORE

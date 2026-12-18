@@ -48,6 +48,18 @@ const VIEW_DEFAULT=79.
 var walking_fov=VIEW_DEFAULT
 var invert_y=false
 var noise_cues=false
+signal captions_changed
+var subtitle_size=0:
+	set(value):
+		var index=clampi(value,0,2)
+		if subtitle_size==index: return
+		subtitle_size=index
+		captions_changed.emit()
+var dark_subtitles=false:
+	set(value):
+		if dark_subtitles==value: return
+		dark_subtitles=value
+		captions_changed.emit()
 var sensitivity = .00185
 var game_brightness=1.0
 var display_adjustment
@@ -371,6 +383,8 @@ func _load_settings(path: String="user://preferences.cfg"):
 		walking_fov=clampf(roundf(float(config.get_value("control","walking_fov",VIEW_DEFAULT))),VIEW_MIN,VIEW_MAX)
 		invert_y=bool(config.get_value("control","invert_y",false))
 		noise_cues=bool(config.get_value("control","noise_cues",false))
+		subtitle_size=int(config.get_value("accessibility","subtitle_size",0))
+		dark_subtitles=bool(config.get_value("accessibility","dark_subtitles",false))
 		head_bob=config.get_value("control","head_bob",true)
 		tap_to_run=bool(config.get_value("control","tap_to_run",false))
 		horror_fx=config.get_value("graphics","horror_fx",true)
@@ -400,6 +414,8 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("control","walking_fov",walking_fov)
 	config.set_value("control","invert_y",invert_y)
 	config.set_value("control","noise_cues",noise_cues)
+	config.set_value("accessibility","subtitle_size",subtitle_size)
+	config.set_value("accessibility","dark_subtitles",dark_subtitles)
 	config.set_value("control","head_bob",head_bob)
 	config.set_value("control","tap_to_run",tap_to_run)
 	config.set_value("graphics","horror_fx",horror_fx)

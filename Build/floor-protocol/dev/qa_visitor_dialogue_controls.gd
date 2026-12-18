@@ -22,6 +22,9 @@ class PlayerFixture extends Node3D:
 class SoundFixture extends RefCounted:
 	func ui(_key): pass
 class GameFixture extends Node:
+	signal captions_changed
+	var subtitle_size=2
+	var dark_subtitles=true
 	var ui_block=true
 	var pointer=PointerFixture.new()
 	var local_player
@@ -41,6 +44,7 @@ func run():
 	var box=preload("res://scripts/dialogue/ev_textbox.gd").new(); box.voiced=false; box.silent=true; box.field_subtitles=true
 	box.position=Vector2(200,575); box.size=Vector2(1040,0); box.bottom_limit=865; screen.add_child(box); box.enable_choices()
 	var actions=Actions.new(); var story=StoryFixture.new(); var game=GameFixture.new(); root.add_child(game)
+	box.listen_to(game)
 	var player=PlayerFixture.new(); game.add_child(player); player.camera=Camera3D.new(); player.add_child(player.camera); game.local_player=player
 	var view={"stage":"home","day":1,"revision":1,"clock":480,"flags":{},"evidence":{},"five_day":{"version":2,"event":"D1-01","failed":false,"branches":{},"done":{"wifi_check":true,"data_pack":true,"repair_sms":true}}}
 	story.public=view; story.actions=actions
@@ -52,6 +56,10 @@ func run():
 	check(box.visible and box.choices.visible and box.choices.rows.size()==2,"first inquiry coexists with caption and explicit exit")
 	var caption=box.get_global_rect(); var choices=box.choices.get_global_rect()
 	check(choices.position.x>=caption.end.x+20 and is_equal_approx(choices.end.y,865),"choices occupy separate bottom-right column")
+	check(box.reply_height>0 and box.letter_size==35 and box.dark_backing and box.body.get_line_count()==2 and box.body.get_content_height()<=box.body.size.y+2,"large high-contrast dialogue fits its own side of the reply strip")
+	var spoken=box.source_text
+	game.subtitle_size=0; game.dark_subtitles=false; game.captions_changed.emit(); await frames()
+	check(box.letter_size==25 and box.row_break==-1 and box.body.get_parsed_text()==spoken,"widening restores the printed line, not a changed transcript")
 	view.five_day.done.ask=true; view.revision+=1; actions.transcript_until=Time.get_ticks_msec()-1
 	actions.refresh_choices(); await frames()
 	check(box.visible and box.source_text.contains("修网的") and box.choices.rows.size()==1,"automatic work-order observation keeps expired caption and exit")

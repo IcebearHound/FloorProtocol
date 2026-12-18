@@ -23,6 +23,7 @@ func _ready():
 	textbox=preload("res://scripts/dialogue/ev_textbox.gd").new(); textbox.name="EvMeshProReception"
 	textbox.field_subtitles=true
 	textbox.position=Vector2(200,560); textbox.size=Vector2(1040,0); textbox.bottom_limit=865; game.hud.canvas.add_child(textbox)
+	textbox.listen_to(game)
 	overlay=textbox; speaker=textbox.speaker; subtitle=textbox.body; facts=textbox.facts; keys=textbox.hints
 	textbox.enable_choices(); textbox.choices.confirmed.connect(submit_choice)
 	build_verification_card()

@@ -30,6 +30,21 @@ var field_baseline=739.
 var feather: GradientTexture2D
 var band_width=0.
 var mast: HBoxContainer
+var letter_size=25
+var dark_backing=false
+
+# Reflow the live cue without restarting the reveal clock or the recording.
+# Archive cards are part of the phone UI and keep their own type scale.
+func listen_to(game):
+	game.captions_changed.connect(apply_captions.bind(game))
+	apply_captions(game)
+
+func apply_captions(game):
+	letter_size=[25,30,35][game.subtitle_size]
+	dark_backing=game.dark_subtitles
+	subtitle_style(reply_height>0)
+	measure_band()
+
 
 # Walking subtitles share the same line, reveal clock and skip target as a
 # conversation. Keep history, name bubbles and optical replays independent.
@@ -37,10 +52,12 @@ func subtitle_style(live: bool):
 	var rows=mast.get_parent()
 	rows.add_theme_constant_override("separation",5 if live else 1)
 	mast.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN if live else Control.SIZE_SHRINK_CENTER
-	speaker.add_theme_font_size_override("font_size",22 if live else 19)
+	var extra=roundi((letter_size-25)*.6)
+	speaker.add_theme_font_size_override("font_size",(22 if live else 19)+extra)
+	hints.add_theme_font_size_override("font_size",15+roundi(extra*.67))
 	speaker.add_theme_color_override("font_color",Color("ffc388"))
 	body.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT if live else HORIZONTAL_ALIGNMENT_CENTER
-	body.add_theme_font_size_override("normal_font_size",25)
+	body.add_theme_font_size_override("normal_font_size",letter_size)
 	var paper=StyleBoxEmpty.new()
 	paper.content_margin_top=8; paper.content_margin_bottom=12
 	paper.content_margin_left=18 if live else 28; paper.content_margin_right=0 if live else 28
@@ -58,12 +75,50 @@ func subtitle_style(live: bool):
 		body.add_theme_color_override("font_outline_color",Color("08090ab0"))
 	queue_redraw()
 
+# Keep the work order, tape key and reveal clock tied to the spoken text.
+# Only the typeset copy gets a soft return at a pause in the sentence.
+var row_break=-1
+var decorated=false
+var last_width=-1.
+var natural_span=0.
+
 func measure_band():
-	band_width=380.
+	last_width=-1.
+	natural_span=0.
 	for line in source_text.split("\n"):
-		var span=body.get_theme_font("normal_font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,25).x
-		band_width=maxf(band_width,span+56.)
+		natural_span=maxf(natural_span,line_span(line))
+	reflow()
+
+func line_span(line: String) -> float:
+	return body.get_theme_font("normal_font").get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,letter_size).x
+
+func reflow():
+	var width=floorf(body.size.x-body.get_theme_stylebox("normal").get_minimum_size().x)
+	if width==last_width: return
+	last_width=width
+	var cut=-1
+	var longest=natural_span
+	# A 30-character line at the peephole used to leave "上。" alone.
+	# Only split a plain two-line cue, never a code, name or authored break.
+	if not decorated and width>0 and natural_span>width and natural_span<1.94*width and "\n" not in source_text:
+		for i in range(2,source_text.length()-2):
+			if source_text[i-1] not in "，。！？；：、": continue
+			if source_text[i] in "」』）”’！？…": continue
+			var span=maxf(line_span(source_text.left(i)),line_span(source_text.substr(i)))
+			if span<width-2 and span<longest:
+				longest=span
+				cut=i
+	band_width=maxf(380.,longest+56.)
+	if cut!=row_break:
+		var count=body.visible_characters
+		if row_break>0 and count>row_break: count-=1
+		row_break=cut
+		body.text=escaped(source_text.insert(cut,"\n") if cut>0 else source_text)
+		body.visible_characters=visible_letters(count)
 	queue_redraw()
+
+func visible_letters(count: int) -> int:
+	return count+1 if row_break>0 and count>row_break else count
 
 # Give only a live exchange the lower edge of the frame. The same node
 # returns to a short subtitle during exploration and camera feeds.
@@ -91,6 +146,9 @@ func stage_replies(height: float):
 func _draw():
 	if field_subtitles and reply_height<=0 and feather:
 		var span=minf(size.x,maxf(band_width,mast.size.x+32))
+		if dark_backing:
+			draw_rect(Rect2((size.x-span)*.5,0,span,size.y),Color("040606f7"))
+			return
 		var fade=minf(132,size.x*.13)
 		if bottom_limit==0: fade=0
 		var w=minf(size.x,span)+fade*2
@@ -100,6 +158,7 @@ func _draw():
 	var extent=get_parent().size if get_parent() is Control else Vector2(1440,900)
 	var height=maxf(reply_height,size.y)+191
 	draw_texture_rect(veil,Rect2(-position.x,extent.y-position.y-height,extent.x,height),false)
+	if field_subtitles and dark_backing: draw_rect(Rect2(Vector2.ZERO,size),Color("040606f7"))
 	draw_rect(Rect2(1,13,3,23),Color("ffc388"))
 
 
@@ -133,6 +192,7 @@ func _ready():
 		hints.reparent(mast); hints.autowrap_mode=TextServer.AUTOWRAP_OFF
 		hints.add_theme_color_override("font_color",Color("bcb9ae"))
 		body.visible_characters_behavior=TextServer.VC_CHARS_AFTER_SHAPING
+		body.resized.connect(reflow)
 		subtitle_style(false)
 	voice=AudioStreamPlayer.new(); voice.bus="Voice"; voice.stream=BLIP; voice.volume_db=-29; add_child(voice)
 	if voiced:
@@ -170,13 +230,14 @@ func present(name_tag: String,value: String,token: String="",animate: bool=true,
 	if source_text==value and identity==token: return
 	voice.stop()
 	source_text=value; identity=token; elapsed=0; last_blip=-1; reveal=animate
-	if field_subtitles: measure_band()
+	row_break=-1; decorated=trusted_styles
 	var formatted=escaped(value)
 	# Only explicitly authored lines may opt into EvMeshPro animation tags.
 	if trusted_styles:
 		for effect in ["WAVE","SCALE","RAINBOW","ROTATE"]:
 			formatted=formatted.replace("[lb]"+effect+"]","[ev_"+effect.to_lower()+"]").replace("[lb]/"+effect+"]","[/ev_"+effect.to_lower()+"]")
 	body.text=formatted; body.visible_characters=0 if animate else -1
+	if field_subtitles: measure_band()
 	voice.pitch_scale=.92+float(posmod(name_tag.hash(),17))*.01
 	if is_instance_valid(qwen_voice):
 		qwen_voice.stop()
@@ -200,15 +261,16 @@ func _process(delta):
 		# width and current font's minimum, rather than resetting both dimensions.
 		size.y=get_combined_minimum_size().y
 		if reply_height>0: position.y=bottom_limit-size.y
-		elif field_subtitles: position.y=minf(field_baseline,bottom_limit)-size.y
+		elif field_subtitles: position.y=maxf(18.,minf(field_baseline,bottom_limit)-size.y)
 		else: position.y=minf(575,bottom_limit-size.y)
 	if not is_visible_in_tree() or not reveal: return
 	elapsed+=delta
 	var speech_length=qwen_voice.duration() if is_instance_valid(qwen_voice) else 0.0
-	var rate=maxf(Pace.TEXT_RATE,body.get_total_character_count()/maxf(speech_length,.4)) if speech_length>0 else Pace.TEXT_RATE
-	var count=mini(body.get_total_character_count(),int(elapsed*rate))
-	body.visible_characters=count
-	if count>=body.get_total_character_count(): complete(false); return
+	var length=body.get_total_character_count()-int(row_break>0)
+	var rate=maxf(Pace.TEXT_RATE,length/maxf(speech_length,.4)) if speech_length>0 else Pace.TEXT_RATE
+	var count=mini(length,int(elapsed*rate))
+	body.visible_characters=visible_letters(count)
+	if count>=length: complete(false); return
 	if not silent and not (is_instance_valid(qwen_voice) and qwen_voice.active) and count/3>last_blip:
 		last_blip=count/3
 		if count>0 and not source_text.substr(count-1,1).strip_edges().is_empty(): voice.play()

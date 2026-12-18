@@ -135,14 +135,30 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 	var tabs=VBoxContainer.new(); tabs.name="SettingsTabs"; tabs.custom_minimum_size.x=136; tabs.add_theme_constant_override("separation",6); columns.add_child(tabs)
 	var pages=Control.new(); pages.name="SettingsPages"; pages.custom_minimum_size.y=page_height; pages.size_flags_horizontal=Control.SIZE_EXPAND_FILL; columns.add_child(pages)
 	var tab_buttons=[]; var tab_pages=[]; var group=ButtonGroup.new()
-	for i in 3:
-		var scroll=ScrollContainer.new(); scroll.name=["AudioPage","GraphicsPage","ControlsPage"][i]; scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.follow_focus=true; pages.add_child(scroll)
+	for i in 4:
+		var scroll=ScrollContainer.new(); scroll.name=["AudioPage","GraphicsPage","ControlsPage","SubtitlesPage"][i]; scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.follow_focus=true; pages.add_child(scroll)
 		var page=VBoxContainer.new(); page.size_flags_horizontal=Control.SIZE_EXPAND_FILL; page.add_theme_constant_override("separation",10); scroll.add_child(page); scroll.visible=i==0; tab_pages.append(scroll)
-		var tab=action(tabs,["声音","画面","操作"][i],func():
+		var tab=action(tabs,["声音","画面","操作","字幕"][i],func():
 			for j in tab_pages.size(): tab_pages[j].visible=i==j
 			for j in tab_buttons.size(): tab_buttons[j].set_pressed_no_signal(i==j))
-		Appearance.instrument(tab,["声音","显示与亮度","操作与辅助"][i])
+		Appearance.instrument(tab,["声音","显示与亮度","操作与辅助","对话与配音"][i])
 		tab.alignment=HORIZONTAL_ALIGNMENT_LEFT; tab.name="SettingsTab"+str(i); tab.toggle_mode=true; tab.button_group=group; tab.set_pressed_no_signal(i==0); tab_buttons.append(tab)
+	var captions=tab_pages[3].get_child(0)
+	var spool=preload("res://scripts/dialogue/playback_sample.gd").new()
+	captions.add_child(spool)
+	var sizes=row(captions,"字幕大小")
+	var fonts=ButtonGroup.new()
+	for n in 3:
+		var option=action(sizes,["标准","加大","特大"][n],func():
+			if g.subtitle_size==n: return
+			g.subtitle_size=n
+			g.save_settings())
+		option.name="SubtitleSize"+str(n)
+		option.toggle_mode=true; option.button_group=fonts
+		option.set_pressed_no_signal(g.subtitle_size==n)
+	toggle_row(captions,"加深字幕底色",g,"dark_subtitles")
+	var replay=action(spool,"试听",spool.listen)
+	spool.mount(g,replay)
 	var audio=tab_pages[0].get_child(0)
 	var monitor=preload("res://scripts/audition.gd").new()
 	monitor.attach(tabs,tab_pages[0])

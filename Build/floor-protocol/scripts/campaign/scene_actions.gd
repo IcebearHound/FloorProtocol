@@ -36,6 +36,7 @@ func setup(chapter,screen: Control):
 	textbox=preload("res://scripts/dialogue/ev_textbox.gd").new(); textbox.name="EvMeshProCampaign"
 	textbox.silent=true; textbox.voiced=false; textbox.field_subtitles=true
 	textbox.position=Vector2(200,575); textbox.size=Vector2(1040,0); textbox.bottom_limit=865; screen.add_child(textbox)
+	textbox.listen_to(c.game)
 	speaker=textbox.speaker; subtitle=textbox.body; textbox.hide()
 	textbox.enable_choices(); textbox.choices.confirmed.connect(submit_choice)
 	lens=preload("res://scripts/campaign/door_lens.gd").new()
