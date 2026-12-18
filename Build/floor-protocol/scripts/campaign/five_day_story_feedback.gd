@@ -63,7 +63,7 @@ const SPOKEN={
 	"E-02/train_pa":[["车内广播","本次列车开往 SAFE-07 安全区。请各位坐稳，行李放在座位下。需要医护人员帮助的乘客，请举手示意。"]]
 }
 const MIXED_ACTIVITY={
-	"D1-02/threshold":"杯子里没有水。门后的脚步正在靠近。",
+	"D1-02/threshold":"她说进来喝茶。倒水声响了，桌上唯一的杯子却是倒扣的。",
 	"D1-02/enter":"", # Genuine contact owns the original notice, not task commitment.
 	"D1-02/private_call":"拨通了张阿姨留在通讯录里的号码。",
 	"D1-05/bag":"灯光照清了店外顾客手中的两节散装电池，没有手电筒。",

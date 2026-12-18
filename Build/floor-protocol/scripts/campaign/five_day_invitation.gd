@@ -1,6 +1,7 @@
 extends RefCounted
 ## Uses the authored Unit101 opening and the same host-owned aunt body.
 ## Observation, crossing and retreat are world facts, not dialogue buttons.
+const Tea=preload("res://scripts/campaign/upturned_cup.gd")
 const UNIT="Buildings/NPCResidence/Floor1/Unit101"
 const DOOR="npc_302"
 const CUP="five_aunt_empty_cup"
@@ -13,6 +14,8 @@ var w:
 var c
 var unit: Node3D
 var entry=Vector3.ZERO
+var tray: Node3D
+var turn_cup=false
 var cup: Node3D
 var table: Node3D
 var lamp: OmniLight3D
@@ -94,9 +97,12 @@ func setup(world):
 	var table_shape=CollisionShape3D.new(); table_shape.shape=BoxShape3D.new(); table_shape.shape.size=b.size; table_body.add_child(table_shape)
 	# Reuse the indexed ceramic mug; no liquid mesh is added.
 	cup=lib.instantiate("office/mug"); cup.name="EmptyInvitationCup"; w.root.add_child(cup)
+	Tea.invert(cup)
 	var cb=lib.bounds(cup); cup.scale*=.12/maxf(.01,cb.size.y); cb=lib.bounds(cup)
 	var top=Vector3(at.x,b.end.y,at.z)
-	cup.position=top-Vector3(cb.get_center().x,cb.position.y,cb.get_center().z)
+	tray=Tea.service(w.root,top)
+	top+=Tea.POSITION
+	cup.position=top-Vector3.UP*cb.position.y
 	cup.set_meta("asset_source","res://assets/library/office/mug.glb"); cup.set_meta("liquid",false)
 	w.anchor(CUP,"茶杯",top+Vector3.UP*.06,entry-c.ORIGIN+Vector3(.8,.04,0))
 	# The moving actor casts its own shadow onto the actual room/corridor.
@@ -119,6 +125,21 @@ func state() -> Dictionary:
 func owns(event: String,task: String) -> bool: return event=="D1-02" and task in TASKS
 func local_at(p) -> Vector3:
 	return unit.global_basis.inverse()*(p.global_position-entry)
+func offered(f: Dictionary) -> bool:
+	return f.get("event","")=="D1-02" and f.done.has("question") and not f.branches.has("invitation")
+
+func at_threshold(p) -> bool:
+	if not is_instance_valid(unit) or not is_instance_valid(p): return false
+	var at=local_at(p)
+	return absf(at.z)<=1.0 and absf(at.y)<=.6 and at.x<=1.7 and at.x>= -2.0
+
+func viewing_tea(p) -> bool:
+	# An open frame still has a full-width interaction volume. Give the
+	# smaller, visible tea service a quiet focus inside it, not a door key.
+	if not at_threshold(p) or not door_open() or not is_instance_valid(cup): return false
+	var eye=p.camera.global_position
+	return -p.camera.global_basis.z.dot(eye.direction_to(cup.global_position))>.982 and cup_unobstructed(p)
+
 func can_operate_door(key: String,id: int) -> bool:
 	# The one original invitation door remains operable after actual entry,
 	# including reopening it after home isolation to retrieve the dropped box.
@@ -154,7 +175,7 @@ func guard(task: String,id: int) -> String:
 	if not is_instance_valid(unit) or not is_instance_valid(p) or p.downed: return "先到101实际门口。"
 	var at=local_at(p)
 	if task=="threshold":
-		if not door_open() or absf(at.z)>1.0 or absf(at.y)>.6 or at.x>1.7 or at.x< -2.0: return "从101开着的真实门口看向茶杯。"
+		if not door_open() or not at_threshold(p): return "从101开着的真实门口看向茶杯。"
 		if not is_instance_valid(cup) or not w.interaction.looking(p,c.targets.get(CUP)): return "看清屋内的茶杯，再决定是否进去。"
 		if not invitation_ready() or not cup_unobstructed(p): return "留意门后的脚步，再看清屋内的茶杯。"
 	elif task=="retreat":
@@ -323,7 +344,16 @@ func visuals():
 	contact.update_visuals()
 	if not is_instance_valid(cup): return
 	var visible=c.public.get("five_day",{}).get("event","")=="D1-02"
-	cup.visible=visible; table.visible=visible; lamp.visible=visible
+	cup.visible=visible; table.visible=visible; lamp.visible=visible; tray.visible=visible
+	# One audible pour, from the teapot and not the player. Latch only on
+	# observing a fresh change; a save at the threshold must not play it again.
+	if visible:
+		var f=c.public.five_day
+		var witnessed=f.done.has("threshold")
+		if turn_cup and witnessed and not f.branches.has("invitation"):
+			c.game.sound.spatial("dry_cup",tray.global_position+Vector3(-.14,.16,0),-9.)
+		turn_cup=not witnessed and not f.branches.has("invitation")
+	else: turn_cup=false
 	if c.targets.has(CUP): c.targets[CUP].collision_layer=4 if visible else 0
 func update_delivery_selection():
 	var delivery=delivery_selection.get_ref() if delivery_selection else null
@@ -333,7 +363,7 @@ func update_delivery_selection():
 	var f=c.public.get("five_day",{}); var s=f.get("world",{}).get("invitation",{})
 	var original=is_instance_valid(c.map) and is_instance_valid(unit) and unit==c.map.get_node_or_null(UNIT) and delivery==c.map.get_node_or_null("Buildings/NPCResidence/Interact_door_302")
 	var entered=original and str(f.get("event",""))=="D1-02" and str(f.get("branches",{}).get("invitation",""))=="enter" and f.get("done",{}).has("enter") and int(s.get("observer",0))>0 and str(s.get("token","")).length()==64
-	var inviting=original and str(f.get("event",""))=="D1-02" and f.get("done",{}).has("question") and not f.get("branches",{}).has("invitation")
+	var inviting=original and offered(f)
 	delivery.collision_layer=0 if entered or inviting else delivery_selection_layer
 func restore():
 	if is_instance_valid(welcome): welcome.queue_free()
@@ -341,7 +371,7 @@ func restore():
 	var delivery=delivery_selection.get_ref() if delivery_selection else null
 	if is_instance_valid(delivery): delivery.collision_layer=delivery_selection_layer
 	delivery_selection=null; delivery_selection_layer=0
-	contact.clear(); observation.clear(); unit=null; cup=null; table=null; lamp=null
+	contact.clear(); observation.clear(); unit=null; tray=null; turn_cup=false; cup=null; table=null; lamp=null
 
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary: return false

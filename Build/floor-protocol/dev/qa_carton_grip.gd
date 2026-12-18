@@ -22,6 +22,7 @@ class Carrier extends Node3D:
 	var grounded=true
 	var bob=0.
 	var yaw=0.
+	var pitch=0.
 	var velocity=Vector3.ZERO
 	var inventory={"equipped":"parcel"}
 	var held_item=preload("res://scripts/held_item_state.gd").new()
@@ -66,7 +67,8 @@ func run():
 	for spec in preload("res://scripts/cast.gd").employees():
 		if "--sample" in OS.get_cmdline_user_args() and spec.key.get_file() not in ["Character_07","Character_20_Female_Police","Character_29_Female","Character_41_Female","Character_Male_34"]: continue
 		keys.append(spec.key)
-	var clips=[["carry_idle",.68,0.,0.],["carry",.28,.91,3.5],["carry",.83,PI,2.7],["crouch",.24,-1.35,1.15]]
+	var clips=[["carry_idle",.68,0.,0.],["carry",.28,.91,3.5],["carry",.83,PI,2.7],["crouch",.24,-1.35,1.15],
+		["carry_idle",.68,0.,0.,-.48],["carry",.28,.91,3.5,-.36],["carry",.83,PI,2.7,-.65],["crouch",.24,-1.35,1.15,-.59]]
 	for key in keys:
 		var carrier=Carrier.new()
 		root.add_child(carrier)
@@ -82,6 +84,7 @@ func run():
 		rig.skeleton_updated.connect(inspect.bind(e))
 		for pose in clips:
 			carrier.crouching=pose[0]=="crouch"
+			carrier.pitch=pose[4] if pose.size()>4 else 0.
 			carrier.yaw=pose[2]; carrier.rotation.y=pose[2]
 			carrier.velocity=Vector3.RIGHT*pose[3]
 			carrier.bob=pose[1]*TAU
@@ -89,7 +92,7 @@ func run():
 			actor.animation.pause()
 			actor.animation.seek(pose[1],true); actor.animation.advance(0)
 			ready=false
-			sample=pose[0]+" "+str(pose[1])
+			sample=pose[0]+" "+str(pose[1])+" pitch "+str(carrier.pitch)
 			for i in 6:
 				await process_frame
 				if ready: break

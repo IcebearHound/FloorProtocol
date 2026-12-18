@@ -71,6 +71,15 @@ func _draw():
 func impress():
 	var p=mark.size*.5
 	var ink=Gauge.COOL if positive else Gauge.WARM
+	if bearing=="threshold" and positive:
+		# The handle, mouth, and inverted foot. Water falls beside it.
+		mark.draw_polyline(PackedVector2Array([p+Vector2(-10,8),p+Vector2(-8,-8),p+Vector2(3,-8),p+Vector2(5,8)]),ink,2.,true)
+		mark.draw_line(p+Vector2(-13,8),p+Vector2(11,8),ink,2.,true)
+		mark.draw_line(p+Vector2(-6,-11),p+Vector2(1,-11),ink,2.,true)
+		mark.draw_arc(p+Vector2(5,0),4.,-PI*.5,PI*.5,10,ink,2.,true)
+		mark.draw_line(p+Vector2(10,-12),p+Vector2(10,-7),Gauge.WARM,2.,true)
+		mark.draw_circle(p+Vector2(13,-2),1.5,Gauge.WARM,true,-1.,true)
+		return
 	if picture:
 		mark.draw_circle(p,20,Color("293739"),true,-1.,true)
 		mark.draw_texture_rect(picture,Rect2(p-Vector2.ONE*22,Vector2.ONE*44),false)

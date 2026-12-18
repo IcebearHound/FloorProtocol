@@ -69,6 +69,11 @@ func unscoped_destination() -> String:
 		var desk=c.five_day.evacuation.transfer
 		if is_instance_valid(desk) and not desk.recover_case().is_empty(): return "five_evac_cargo"
 	if c.State.FiveDay.parcel_lost(c.public) and is_instance_valid(c.targets.get("five_cargo")): return "five_cargo"
+	# Once she leaves the junction, lead late arrivals to her door. At
+	# the threshold let the player choose, without an arrow steering them.
+	if c.five_day.enabled() and c.five_day.invitation.offered(c.public.five_day):
+		if tracked_place.is_empty() or (not tracked_event.is_empty() and tracked_place in ["five_aunt","door_302"]):
+			return "" if c.five_day.invitation.at_threshold(c.game.local_player) else "door_302"
 	if not tracked_place.is_empty() and c.targets.has(tracked_place):
 		if c.five_day.enabled() and not tracked_event.is_empty():
 			var current=tracked_event==str(c.public.five_day.event) and c.State.FiveDay.tasks(c.public).any(func(task): return task_uses_route_key(task,tracked_place))
@@ -151,6 +156,8 @@ func navigation_destination() -> Dictionary:
 	var key=destination()
 	if key.is_empty():
 		if waiting_for_departure(): return {"title":"留在屋里，等他们走远"}
+		if c.five_day.enabled() and c.five_day.invitation.offered(c.public.five_day):
+			return {"title":c.goal_text()}
 		var mobile=c.five_day.enabled() and not c.State.FiveDay.tasks(c.public).is_empty()
 		return {"mobile":mobile,"title":"当前任务在手机中操作 · 请打开任务查看" if mobile else "选择任务或点击地图标点"}
 	if not is_instance_valid(c.targets.get(key)): return {"title":"选择任务或点击地图标点"}

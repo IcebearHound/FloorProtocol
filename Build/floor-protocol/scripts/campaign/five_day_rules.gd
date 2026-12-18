@@ -193,7 +193,7 @@ const ACTION_WORDS={
 	"D1-02/sms":"看看张阿姨的三条短信，留意时间",
 	"D1-02/private_call":"拨打张阿姨的原号码",
 	"D1-02/speaker":"打开免提，让她听听电话里的声音",
-	"D1-02/threshold":"跟到 101 门口，看看杯子和影子",
+	"D1-02/threshold":"站在 101 门外，看她的茶桌",
 	"D1-02/parcel":"抱起 101 的包裹",
 	"D1-02/store":"把 101 的包裹放在餐桌上",
 	"D1-03/isolate":"把人引出去，关门",
@@ -327,7 +327,7 @@ const RESULTS={
 	"D1-01/close":"前门关好了",
 	"D1-02/sms":"记下了取件码","D1-02/parcel":"收到了 101 的包裹","D1-02/question":"她说她回来了",
 	"D1-02/pressure":"问起了短信里的交代","D1-02/excuse":"婉拒了邀请","D1-02/private_call":"张阿姨接了电话",
-	"D1-02/accuse":"当面质问了她","D1-02/speaker":"两边都能听见了","D1-02/threshold":"杯子里没水，门后的脚步越来越近",
+	"D1-02/accuse":"当面质问了她","D1-02/speaker":"两边都能听见了","D1-02/threshold":"倒水声响起，杯子却倒扣着",
 	"D1-02/enter":"跨过了门槛","D1-02/retreat":"退回了门外","D1-02/escape":"回到家，前门关好了",
 	"D1-02/store":"包裹放在家里了",
 	"D1-03/ask":"门外的人在要包裹","D1-03/refuse":"门锁没动","D1-03/open":"前门开了",
@@ -519,6 +519,14 @@ static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 		if holder==0: return "捡起 101 的包裹"
 		if holder!=peer and peer>0: return "在回家路口接应同伴"
 		return "抱着包裹走到回家路口"
+	if f.event=="D1-02" and f.done.has("question") and not f.branches.has("invitation"):
+		var waiting=f.get("world",{}).get("actors",{}).get("aunt",{}).get("phase","")
+		if f.done.has("threshold"):
+			var witness=int(f.get("world",{}).get("invitation",{}).get("observer",0))
+			if 0<peer and witness>0 and witness!=peer: return "在 101 门外接应同伴"
+			return "跨进去，还是往后退？"
+		if waiting in ["invitation_wait","invitation_approach"] and data.get("flags",{}).get("npc_302_open",false):
+			return ACTION_WORDS["D1-02/threshold"]
 	if f.event=="D3-01" and f.done.has("donate") and not f.done.has("place"):
 		var courier=f.get("world",{}).get("actors",{}).get("hospital_logistics",{})
 		if courier.get("phase","")=="backing_off": return "等他退到台阶外"

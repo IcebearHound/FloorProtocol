@@ -44,6 +44,7 @@ func _ready():
 	for key in ["roomtone","bell","step","click","door","threat","heart","success"]:
 		samples[key]=load("res://assets/audio/%s.wav" % key)
 	preload("res://scripts/shoe_contact.gd").bank(samples)
+	samples["dry_cup"]=preload("res://assets/steep/dry_cup.wav")
 	for id in sfx_ids:
 		samples["alien_%03d" % id]=load("res://assets/library/sfx/%03d.wav" % id)
 	for kind in preload("res://scripts/campaign/night_uniform.gd").DYES:

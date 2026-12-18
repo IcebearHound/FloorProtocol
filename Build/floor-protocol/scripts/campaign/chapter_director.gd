@@ -1719,6 +1719,7 @@ func query_aim() -> String:
 	if not is_instance_valid(game.local_player): return ""
 	var p=game.local_player; var camera=p.camera
 	if five_day.enabled():
+		if five_day.invitation.offered(public.five_day) and five_day.invitation.viewing_tea(p): return ""
 		if public.five_day.event=="D5-07" and is_instance_valid(five_day.medical_care.patient) and five_day.medical_care.at_wrist(p): return "five_patient"
 		if public.five_day.event=="D5-06" and five_day.hatch_struggle.planted(): return five_day.hatch_struggle.local_edge
 		if public.five_day.event=="D2-03" and five_day.fuel.grip_target(p): return "five_fuel_cart"
