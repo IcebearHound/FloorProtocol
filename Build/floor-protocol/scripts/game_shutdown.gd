@@ -1,21 +1,51 @@
 extends Node
 ## Own the exit UI outside the game being closed.
 class ExitCurtain extends CanvasLayer:
+	# The game scene and its clocks can be gone before the renderer is
+	# drained. Keep the closing doors and their indicator on this layer.
+	var face: Control
+	var clock=0.
 	var caption: Label
-	var clock=0.0
+
 	func _process(delta):
 		clock+=delta
-		caption.text="正在退出"+"·".repeat(1+int(clock*3.0)%3)
+		face.queue_redraw()
+
+	func doors():
+		var light=Color("f2bf89")
+		var brass=Color("9c7956")
+		var center=Vector2(face.size.x*.5,face.size.y*.5-29)
+		var opening=31.*(1.-smoothstep(.0,.51,clock))
+		face.draw_rect(Rect2(center-Vector2(54,72),Vector2(108,144)),Color("09090a"))
+		face.draw_rect(Rect2(center-Vector2(51,69),Vector2(102,138)),brass,false,1.)
+		face.draw_rect(Rect2(center-Vector2(47,65),Vector2(94,130)),Color("302822"))
+		for side in [-1.,1.]:
+			var width=46.-opening
+			var leaf=center+Vector2(-47 if side<0 else 1.+opening,-64)
+			face.draw_rect(Rect2(leaf,Vector2(width,128)),Color("17191a"))
+			face.draw_line(center+Vector2(side*(opening+2.),-64),center+Vector2(side*(opening+2.),64),light,1.6)
+			for k in 2:
+				var x=center.x+side*(opening+5.+4.*k)
+				face.draw_line(Vector2(x,center.y-64),Vector2(x,center.y+64),Color("4b4033"),1.)
+		var count=posmod(int(clock*7.),7)
+		for i in 7:
+			var at=center+Vector2(12.*(i-3),-84)
+			face.draw_circle(at,2.5,light if i==count else Color("473e33"))
 
 func show_curtain(theme: Theme):
 	var curtain=ExitCurtain.new(); curtain.name="ExitCurtain"; curtain.layer=1000
 	curtain.process_mode=Node.PROCESS_MODE_ALWAYS; add_child(curtain)
 	var background=ColorRect.new(); background.color=Color("100e10")
 	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); curtain.add_child(background)
-	var center=CenterContainer.new(); center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); background.add_child(center)
-	var caption=Label.new(); caption.text="正在退出…"; caption.theme=theme
-	caption.add_theme_font_size_override("font_size",28); caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	center.add_child(caption); curtain.caption=caption
+	curtain.face=background
+	background.draw.connect(curtain.doors)
+	var caption=Label.new(); caption.text="正在离开"; caption.theme=theme
+	caption.add_theme_font_size_override("font_size",22); caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_color_override("font_color",Color("edc394"))
+	background.add_child(caption); curtain.caption=caption
+	caption.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	caption.offset_left=-350; caption.offset_right=350; caption.offset_top=64; caption.offset_bottom=110
+	return curtain
 
 func draw_boundary(tree: SceneTree):
 	if DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled and get_window().mode!=Window.MODE_MINIMIZED:
@@ -53,12 +83,14 @@ func leave_network(game):
 func finish(game: Node,previous_phase: String="menu",previous_process_mode: int=Node.PROCESS_MODE_INHERIT):
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	var tree=get_tree()
-	show_curtain(game.hud.theme)
+	var curtain=show_curtain(game.hud.theme)
 	await draw_boundary(tree)
 	var error=persist(game)
 	if not error.is_empty():
 		abort_exit(game,previous_phase,previous_process_mode,error)
 		return
+	if is_instance_valid(game.campaign) and game.campaign.enabled and game.authority:
+		curtain.caption.text="进度已保存"
 	leave_network(game)
 	if needs_windows_workaround():
 		# Godot 4.5.1's RD material/shader destruction can race and crash or spin

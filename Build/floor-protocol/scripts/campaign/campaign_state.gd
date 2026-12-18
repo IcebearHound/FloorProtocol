@@ -28,10 +28,13 @@ const NEIGHBOR_REQUESTS=[
 	["替 203 换一组电池","老何的收音机恢复后会记下救援联络频道。","battery","water"]]
 var data={}
 var error=""
+signal deposit_changed
+var deposit={}
 var save_path=SAVE
 var projection_cache={}
 
 func begin(seed_value: int):
+	deposit={}
 	var rng=RandomNumberGenerator.new(); rng.seed=seed_value
 	var candidates=[0,1,2,3,4,5]; var replaced=[]
 	for i in range(3): replaced.append(candidates.pop_at(rng.randi_range(0,candidates.size()-1)))
@@ -401,8 +404,17 @@ func _stage(path: String,bytes: PackedByteArray) -> bool:
 	return complete
 
 func save_game(path: String="") -> bool:
-	settle_wallet()
 	if path.is_empty(): path=save_path
+	var ok=_replace_file(path)
+	if path==save_path:
+		# Local feedback only. Never replicate machine time, file system
+		# details or host receipt status into a campaign or checkpoint.
+		deposit={"ok":ok,"path":path,"clock":Time.get_time_string_from_system()}
+		deposit_changed.emit()
+	return ok
+
+func _replace_file(path: String) -> bool:
+	settle_wallet()
 	var full=ProjectSettings.globalize_path(path)
 	var next=JSON.stringify(data,"",true,true).to_utf8_buffer()
 	if not _stage(path+".tmp",next):
@@ -442,6 +454,7 @@ func load_game(path: String="") -> bool:
 		var bytes=FileAccess.get_file_as_bytes(candidate)
 		var parsed=_decode(bytes)
 		if parsed.is_empty(): continue
+		if path==save_path: deposit={}
 		loaded_backup=candidate!=path
 		if not loaded_backup: _written_primary=bytes
 		error=""

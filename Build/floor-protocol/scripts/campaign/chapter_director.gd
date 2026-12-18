@@ -666,6 +666,8 @@ func build_ui():
 	var feedback=preload("res://scripts/campaign/context_icons.gd").new()
 	feedback.source=notice; feedback.is_notice=true; feedback.caption=actions.textbox; feedback.modal=panel
 	screen.add_child(feedback)
+	var alarm=preload("res://scripts/deposit_imprint.gd").new()
+	screen.add_child(alarm); alarm.listen(self,true)
 	survival.setup(self,screen)
 	boundary.setup(self,screen)
 
@@ -1287,8 +1289,15 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if action in ["save","menu"]:
 		if id!=1: send_message(id,"战役由房主保存；离开后请联系原房主继续。"); return
 		remember_members()
-		if model.save_game(): send_message(id,"战役已保存。")
-		else: send_message(id,model.error); return
+		var saved=model.save_game()
+		# While the host has pause open the archive owns this cue. A notice
+		# behind the menu should not turn into stale text on unpausing.
+		var report="战役已保存。" if saved else model.error
+		if modal_key=="pause" and panel.visible:
+			if saved: game.sound.ui_notice(report)
+			else: game.sound.ui("error")
+		else: send_message(id,report)
+		if not saved: return
 		if action=="menu": game.return_menu()
 		return
 	if action=="pause_vote":

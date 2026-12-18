@@ -117,7 +117,7 @@ static func display_rows(parent: Control,g,compact=false):
 		mode.tooltip_text="F11 切换全屏 / 窗口"
 	else: label(parent,"窗口化全屏使用桌面分辨率 · F11 切换全屏 / 窗口",14,true)
 
-static func content(parent: Control,g,close: Callable,subtitle: String,page_height: float=366) -> VBoxContainer:
+static func content(parent: Control,g,close: Callable,subtitle: String,page_height: float=366,archive=null) -> VBoxContainer:
 	var root=VBoxContainer.new(); root.name="SettingsContent"; root.size_flags_horizontal=Control.SIZE_EXPAND_FILL; root.theme=g.hud.theme; root.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; root.add_theme_constant_override("separation",14); parent.add_child(root)
 	if g.phase in ["menu","lobby","connecting"]: root.theme=g.hud.menu_theme()
 	var header=HBoxContainer.new(); root.add_child(header)
@@ -130,6 +130,11 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 	context.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	context.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	header.move_child(context,1); header.add_theme_constant_override("separation",24)
+	if archive!=null:
+		var stamp=preload("res://scripts/deposit_imprint.gd").new()
+		header.add_child(stamp)
+		header.move_child(stamp,2)
+		stamp.listen(archive)
 	root.add_child(HSeparator.new())
 	var columns=HBoxContainer.new(); columns.add_theme_constant_override("separation",24); root.add_child(columns)
 	var tabs=VBoxContainer.new(); tabs.name="SettingsTabs"; tabs.custom_minimum_size.x=136; tabs.add_theme_constant_override("separation",6); columns.add_child(tabs)
@@ -271,7 +276,7 @@ static func campaign(c):
 	var context=str(c.TITLES.get(c.public.stage,"本层须知"))
 	if c.active and c.public.stage=="home":
 		context="第 %d 天   /   %s   ·   %s"%[c.public.day,c.handbook.phone.time_text(),context]
-	var footer=content(c.panel_body,c.game,resume,context,364 if c.game.practice else 338)
+	var footer=content(c.panel_body,c.game,resume,context,364 if c.game.practice else 338,c if c.game.authority else null)
 	var actions=HBoxContainer.new(); actions.add_theme_constant_override("separation",10); footer.add_child(actions)
 	action(actions,"继续游戏",resume,true)
 	if c.game.authority: action(actions,"保存进度",func(): c.request("save","","pause"))
