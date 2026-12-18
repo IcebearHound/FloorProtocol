@@ -60,28 +60,33 @@ function New-PreparedAssetStage([string]$SourceRoot) {
     $view=Join-Path $stage 'project'
     $prepared=Join-Path $view 'assets/prepared'
     $null=New-Item -ItemType Directory -Path @($prepared,(Join-Path $view '.godot'))
-    Copy-Item -LiteralPath (Join-Path $SourceRoot 'project.godot') -Destination $view
-    foreach ($path in 'scripts','shaders','data','scenes','addons','huaiyin_v6','dev','.godot/imported') {
-        $null=New-Item -ItemType Junction -Path (Join-Path $view $path) -Target (Join-Path $SourceRoot $path)
-    }
-    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'assets') -Force) {
-        if ($file.Name -eq 'prepared') { continue }
-        if ($file.PSIsContainer) {
-            $null=New-Item -ItemType Junction -Path (Join-Path $view ('assets/'+$file.Name)) -Target $file.FullName
-        } else {
-            Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $view 'assets')
+    try {
+        Copy-Item -LiteralPath (Join-Path $SourceRoot 'project.godot') -Destination $view
+        foreach ($path in 'scripts','shaders','data','scenes','addons','huaiyin_v6','dev','.godot/imported') {
+            $null=New-Item -ItemType Junction -Path (Join-Path $view $path) -Target (Join-Path $SourceRoot $path)
         }
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $SourceRoot 'assets') -Force) {
+            if ($file.Name -eq 'prepared') { continue }
+            if ($file.PSIsContainer) {
+                $null=New-Item -ItemType Junction -Path (Join-Path $view ('assets/'+$file.Name)) -Target $file.FullName
+            } else {
+                Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $view 'assets')
+            }
+        }
+        foreach ($name in '.gdignore','uid_cache.bin','global_script_class_cache.cfg','extension_list.cfg','scene_groups_cache.cfg') {
+            $cache=Join-Path $SourceRoot ".godot/$name"
+            # Godot 4.9 omits this index for a fresh project with no scene groups.
+            if ($name -eq 'scene_groups_cache.cfg' -and !(Test-Path -LiteralPath $cache)) { continue }
+            Copy-Item -LiteralPath $cache -Destination (Join-Path $view '.godot')
+        }
+        foreach ($name in 'handset.scn','interactions.res','portraits.res') {
+            Copy-Item -LiteralPath (Join-Path $SourceRoot "assets/prepared/$name") -Destination $prepared
+        }
+        return @{Root=$stage; Project=$view; Prepared=$prepared; Recovery=(Join-Path $stage 'previous-products')}
+    } catch {
+        Remove-PreparationTemp $stage
+        throw
     }
-    foreach ($name in '.gdignore','uid_cache.bin','global_script_class_cache.cfg','extension_list.cfg','scene_groups_cache.cfg') {
-        $cache=Join-Path $SourceRoot ".godot/$name"
-        # Godot 4.9 omits this index for a fresh project with no scene groups.
-        if ($name -eq 'scene_groups_cache.cfg' -and !(Test-Path -LiteralPath $cache)) { continue }
-        Copy-Item -LiteralPath $cache -Destination (Join-Path $view '.godot')
-    }
-    foreach ($name in 'handset.scn','interactions.res','portraits.res') {
-        Copy-Item -LiteralPath (Join-Path $SourceRoot "assets/prepared/$name") -Destination $prepared
-    }
-    return @{Root=$stage; Project=$view; Prepared=$prepared; Recovery=(Join-Path $stage 'previous-products')}
 }
 
 # Official 4.9 templates run the project alongside the executable, without
@@ -127,7 +132,7 @@ function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$
     Invoke-Preparation 'verify' @('--rendering-method','forward_plus','--audio-driver','Dummy','--unfocusable','--script','res://dev/verify_prepared_resources.gd') 'PREPARED_RESOURCES_VERIFIED failures=0' $Stage.Project $Godot
 }
 
-function Publish-PreparedAssets([hashtable]$Stage,[string]$Destination) {
+function Publish-PreparedAssets([hashtable]$Stage,[string]$Destination,[scriptblock]$CheckInstalled) {
     $names=@(foreach ($renderer in 'forward_plus','gl_compatibility') {
         "world_$renderer.res"; "startup_$renderer.res"; "startup_$renderer.res.json"; "thermal_$renderer.res"
     })
@@ -145,10 +150,14 @@ function Publish-PreparedAssets([hashtable]$Stage,[string]$Destination) {
     foreach ($page in $pages) {
         if (Test-Path -LiteralPath (Join-Path $Destination $page.Name)) { throw "New page path is already occupied: $($page.Name)" }
     }
-    foreach ($page in $pages) { Copy-Item -LiteralPath $page.FullName -Destination $Destination -Recurse }
     $installed=[Collections.Generic.List[string]]::new()
     $tempSuffix='.'+[guid]::NewGuid().ToString('N')+'.tmp'
+    $copies=[Collections.Generic.List[string]]::new()
     try {
+        foreach ($page in $pages) {
+            $copies.Add($page.Name)
+            Copy-Item -LiteralPath $page.FullName -Destination $Destination -Recurse
+        }
         foreach ($name in $names) {
             $to=Join-Path $Destination $name
             $temporary=$to+$tempSuffix
@@ -160,6 +169,7 @@ function Publish-PreparedAssets([hashtable]$Stage,[string]$Destination) {
             }
             $installed.Add($name)
         }
+        if ($CheckInstalled) { & $CheckInstalled }
     } catch {
         $failure=$_
         $rollbackFailures=@()
@@ -176,8 +186,73 @@ function Publish-PreparedAssets([hashtable]$Stage,[string]$Destination) {
                 }
             } catch { $rollbackFailures+= $name+': '+$_ }
         }
-        if ($rollbackFailures.Count) { throw "Prepared publication failed; restore $($Stage.Recovery). Rollback: $rollbackFailures. Cause: $failure" }
-        throw "Prepared publication failed; prior published paths restored. Recovery: $($Stage.Recovery). Cause: $failure"
+        if ($rollbackFailures.Count) {
+            $Stage.KeepRecovery=$true
+            throw "Prepared publication failed; restore $($Stage.Recovery). Rollback: $rollbackFailures. Cause: $failure"
+        }
+        Remove-GeneratedPages $Destination $copies.ToArray()
+        foreach ($name in $names) {
+            $scratch=(Join-Path $Destination $name)+$tempSuffix
+            if ([IO.File]::Exists($scratch)) { [IO.File]::Delete($scratch) }
+        }
+        throw "Prepared publication failed; prior published paths restored. Cause: $failure"
     }
 }
 
+# Only the unique workspaces created for this invocation are disposable.
+# A staged project contains junctions into the real game. Unlink the directory
+# entries themselves, never enumerate (or recursively remove) their targets.
+function Remove-PreparationTemp([string]$Path) {
+    $parent=[IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\','/')
+    $root=[IO.DirectoryInfo]::new($Path)
+    if ($root.Parent.FullName -ne $parent -or $root.Name -notmatch '^FloorProtocol-prepare-(?:user-)?[a-f0-9]{32}$') {
+        throw "Not a private preparation directory: $Path"
+    }
+    if (!$root.Exists) { return }
+    if (($root.Attributes -band [IO.FileAttributes]::ReparsePoint) -or (Resolve-Path -LiteralPath $root.FullName).Path -ne $root.FullName) {
+        throw "Unexpected preparation root: $Path"
+    }
+    $folders=[Collections.Generic.Queue[IO.DirectoryInfo]]::new()
+    $folders.Enqueue($root)
+    while ($folders.Count) {
+        $folder=$folders.Dequeue()
+        foreach ($child in $folder.EnumerateFileSystemInfos()) {
+            if ($child.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+                if (!$child.FullName.StartsWith($root.FullName+'\',[StringComparison]::OrdinalIgnoreCase) -or
+                    !$child.Attributes.HasFlag([IO.FileAttributes]::Directory) -or
+                    (Get-Item -LiteralPath $child.FullName -Force).LinkType -ne 'Junction') {
+                    throw "Unexpected link in the preparation workspace: $($child.FullName)"
+                }
+                [IO.Directory]::Delete($child.FullName,$false)
+            } elseif ($child -is [IO.DirectoryInfo]) {
+                $folders.Enqueue($child)
+            }
+        }
+    }
+    $root.Delete($true)
+}
+
+# A directory name alone is not proof of ownership. Leave other contents,
+# links, and any directories created after the publication began untouched.
+function Remove-GeneratedPages {
+    [CmdletBinding()]
+    param([string]$Destination,[string[]]$Names)
+    $base=[IO.DirectoryInfo]::new($Destination)
+    if ($base.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Prepared folder is a link: $Destination" }
+    foreach ($name in $Names) {
+        if ($name -notmatch '^startup_(?:forward_plus|gl_compatibility)_pages_[0-9]+_[0-9]+$') { throw "Not a page set: $name" }
+        $folder=[IO.DirectoryInfo]::new([IO.Path]::Combine($base.FullName,$name))
+        if (!$folder.Exists) { continue }
+        if ($folder.Parent.FullName -ne $base.FullName -or ($folder.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
+            (Resolve-Path -LiteralPath $folder.FullName).Path -ne $folder.FullName) { continue }
+        $entries=@($folder.EnumerateFileSystemInfos())
+        $owned=$true
+        foreach ($entry in $entries) {
+            if ($entry.Attributes -band ([IO.FileAttributes]::Directory -bor [IO.FileAttributes]::ReparsePoint) -or
+                $entry.Name -notmatch '^(?:shared|page)_[0-9]+\.res$') { $owned=$false; break }
+        }
+        if (!$owned) { Write-Warning "Keeping mixed page directory: $($folder.FullName)"; continue }
+        foreach ($entry in $entries) { $entry.Delete() }
+        $folder.Delete($false)
+    }
+}
