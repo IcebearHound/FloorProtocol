@@ -28,24 +28,33 @@ var last_event=""
 var interval=0.0
 
 func grip_exit_hint(view: Dictionary,peer: int,yaw: float) -> String:
+	return grip_exit(view,peer,yaw).get("hint","")
+
+func grip_exit(view: Dictionary,peer: int,yaw: float) -> Dictionary:
 	var story: Dictionary=view.get("five_day",{})
-	if story.get("event","")!="D1-02": return ""
-	if not w or not w.invitation: return ""
+	if story.get("event","")!="D1-02": return {}
+	if not w or not w.invitation: return {}
 	var grip: Dictionary=w.invitation.contact.presentation_state()
-	if grip.get("contact_phase","")!="holding" or int(grip.get("grabbed",0))!=peer: return ""
-	if not w.invitation.contact.presentation_identity_matches(peer,str(grip.get("grab_token",""))): return ""
+	if grip.get("contact_phase","")!="holding" or int(grip.get("grabbed",0))!=peer: return {}
+	if not w.invitation.contact.presentation_identity_matches(peer,str(grip.get("grab_token",""))): return {}
 	var unit=w.invitation.unit
-	if not is_instance_valid(unit): return ""
+	if not is_instance_valid(unit): return {}
 	# The actual escape test uses the doorway's outward axis, not the S key.
 	# Express that same axis in the player's horizontal movement frame.
 	var local=unit.global_basis.x.rotated(Vector3.UP,-yaw)
 	var action=("right" if local.x>0 else "left") if absf(local.x)>absf(local.z) else ("back" if local.z>0 else "forward")
 	var direction={"forward":"向前","back":"后退","left":"向左","right":"向右"}[action]
+	var cap=""
+	var hint=direction+"移动，朝门外挣脱"
 	for binding in InputMap.action_get_events(action):
 		if binding is InputEventKey:
 			var code=binding.keycode if binding.physical_keycode==0 else DisplayServer.keyboard_get_keycode_from_physical(binding.physical_keycode)
-			if code!=0: return "[ 按住 %s ] %s，朝门外挣脱"%[OS.get_keycode_string(code),direction]
-	return direction+"移动，朝门外挣脱"
+			if code!=0:
+				cap=OS.get_keycode_string(code)
+				hint="[ 按住 %s ] %s，朝门外挣脱"%[cap,direction]
+				break
+	return {"cap":cap,"direction":direction,"hint":hint,"towards":Vector2(local.x,local.z).normalized(),
+		"fraction":clampf(float(grip.get("effort",0.))/w.invitation.FREE_SECONDS,0.,1.),"down":Input.is_action_pressed(action)}
 
 func setup(world): _world=weakref(world); reset()
 func reset(): observed.clear(); last_event=""; interval=0.0

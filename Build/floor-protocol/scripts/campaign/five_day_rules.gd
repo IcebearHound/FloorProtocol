@@ -457,8 +457,17 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 			if care.get("rotation",{}).get("active",false): return "守到天亮"
 	if task.id=="store" and parcel_lost(data): return "包裹掉了。循标记找回，按 E 捡起"
 	if data.five_day.event=="D1-02" and task.id=="escape":
-		if data.five_day.get("world",{}).get("actors",{}).get("aunt",{}).get("chasing",false):
+		var scene=data.five_day.get("world",{})
+		var contact=scene.get("invitation",{})
+		var caught=int(contact.get("grabbed",0))
+		if caught>0:
+			return "往门外挣，别被她拉进去" if peer==0 or peer==caught else "让开门口，给同伴留条退路"
+		if contact.get("contact_phase","")=="approach" and int(contact.get("pending",0))>0:
+			return "快退到门外"
+		if scene.get("actors",{}).get("aunt",{}).get("chasing",false):
 			return "甩开她，回家关门\n拐弯后按住 Ctrl 蹲行"
+		var holder=int(scene.get("cargo",{}).get("holder",0))
+		if holder==0 or (peer>0 and holder!=peer): return "先回家，关好前门"
 		return "带包裹回家，关好前门"
 	if data.five_day.event=="D5-05" and task.id=="radio": return "核对独立电池收音机的频道与报时"
 	if data.five_day.event=="D1-01":

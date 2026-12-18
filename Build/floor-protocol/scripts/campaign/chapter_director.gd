@@ -2344,6 +2344,7 @@ func _process(delta: float):
 func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.leaf=null
 	icon_hints.drive_axis=null
+	icon_hints.grip={}
 	icon_hints.pad=null
 	icon_hints.above_hands=false
 	if not camera_install.key.is_empty() or vitals.view.busy() or handbook.phone.camera_app.live:
@@ -2368,13 +2369,16 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				if is_instance_valid(interaction_indicator): interaction_indicator.reset()
 				prompt.text=""
 				return
-			var grip_hint=five_day.interaction.grip_exit_hint(public,player.peer_id,player.yaw)
+			var grip_hint=five_day.interaction.grip_exit(public,player.peer_id,player.yaw)
 			if not grip_hint.is_empty():
 				# Do not advertise picking up the dropped box or opening another
 				# object over the arm the player is physically trying to release.
 				five_day.refresh_hold_attempt("")
 				if is_instance_valid(interaction_indicator): interaction_indicator.reset()
-				prompt.text=grip_hint
+				if notice_kind=="activity" and notice.text==preload("res://scripts/campaign/five_day_story_feedback.gd").MIXED_ACTIVITY["D1-02/threshold"]:
+					notice.text=""; notice_time=0.; notice_kind=""
+				icon_hints.grip=grip_hint
+				prompt.text=grip_hint.hint
 				return
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
 	if key==five_day.underground.lift.CONTROL and public.get("five_day",{}).get("event","")=="D5-03": icon_hints.drive_axis=0

@@ -6,6 +6,7 @@ const DOOR="npc_302"
 const CUP="five_aunt_empty_cup"
 const TASKS=["threshold","enter","retreat"]
 const APPROACH_SECONDS=6.0
+const FREE_SECONDS=1.1
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -64,7 +65,8 @@ func doorstep(body):
 		if sees(body,carrier,10.):
 			var gap=carrier.global_position.distance_to(body.global_position)
 			reach=1.-smoothstep(3.1,9.8,gap)
-	welcome.cue(reach,not visible,close)
+	var phase=str(f.world.get("invitation",{}).get("contact_phase",""))
+	welcome.cue(reach,not visible,close,phase)
 
 func first_question(f: Dictionary) -> String:
 	if not arriving(f) or int(f.world.get("cargo",{}).get("holder",0))==0 or f.done.has("pressure") or f.done.has("question"): return ""
@@ -265,7 +267,8 @@ func tick(delta: float):
 			w.drop_cargo(int(s.grabbed))
 			var line="她扣住了你的手臂。"
 			f.last_line=line; f.last_line_kind="activity"; c.model.record_activity("现场记录",line,int(s.grabbed),"door_302")
-			c.send_message(int(s.grabbed),line,"activity"); w.commit()
+			# The real wrist and release dial now own the notice. Retain the activity record.
+			w.commit()
 		return
 	if int(s.grabbed)>0:
 		var p=c.game.players.get(int(s.grabbed)); var aunt=f.world.actors.aunt
@@ -280,8 +283,8 @@ func tick(delta: float):
 			end_contact(s,aunt); w.commit(); return
 		if actual_contact<0: return # Await actual paired skinning; no effort accrual.
 		# Actual outward movement, validated by the normal Player motion path.
-		if p.velocity.dot(unit.global_basis.x)>.12: s.effort=minf(1.1,float(s.effort)+clampf(delta,0,.25))
-		if s.effort>=1.1:
+		if p.velocity.dot(unit.global_basis.x)>.12: s.effort=minf(FREE_SECONDS,float(s.effort)+clampf(delta,0,.25))
+		if s.effort>=FREE_SECONDS:
 			end_contact(s,aunt); aunt.until=float(c.model.data.total_time)+.7
 			c.send_message(p.peer_id,"手臂挣开了。门还开着，沿来路离开。","activity"); w.commit()
 		return
@@ -345,7 +348,7 @@ static func valid(value: Variant) -> bool:
 	for key in ["observer","grabbed","effort"]:
 		var n=value.get(key)
 		if not (n is int or n is float) or not is_finite(float(n)) or n<0: return false
-	if value.observer!=floor(value.observer) or value.grabbed!=floor(value.grabbed) or value.effort>1.1: return false
+	if value.observer!=floor(value.observer) or value.grabbed!=floor(value.grabbed) or value.effort>FREE_SECONDS: return false
 	for key in ["token","grab_token"]:
 		if not value.get(key) is String or value[key].length() not in [0,64]: return false
 	if not value.get("walking") is bool or not value.get("position") is Array or value.position.size()!=3: return false

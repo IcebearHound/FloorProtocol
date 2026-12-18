@@ -55,15 +55,33 @@ func invitation_cross_and_release() -> bool:
 	var s=invitation.state()
 	if not check(c.public.five_day.done.has("enter") and c.public.five_day.branches.get("invitation","")=="enter" and s.get("contact_phase","")=="holding" and int(s.get("grabbed",0))==p.peer_id,"actual entry waits for original rendered forearm contact before holding"): return false
 	if not check(not c.public.five_day.world.actors.aunt.chasing and not c.five_day.carrying(c.public,p.peer_id) and c.public.five_day.items.parcel,"actual grip pauses pursuit and drops the conserved parcel"): return false
+	if not check(c.goal_text().contains("往门外挣") and c.State.FiveDay.objective(c.public,p.peer_id+1).contains("让开门口"),"no errand during a hold; the other resident leaves the exit clear"): return false
 	await capture_endpoint("101-actual-grip")
+	if DisplayServer.get_name()!="headless":
+		var dial=c.icon_hints.wrist
+		if not check(is_instance_valid(dial) and dial.is_visible_in_tree() and dial.face.cap=="S" and dial.face.towards.y>.9 and is_zero_approx(dial.face.fraction),"stationary latch faces back and does not accrue effort"): return false
+		if not check(c.five_day.interaction.grip_exit(c.public,p.peer_id+1,p.yaw).is_empty(),"only the captured player sees the wrist"): return false
+		p.pitch=-.84
+		await step(4)
+		await capture_endpoint("101-arm")
+	var pull=0.; var turned=false
 	var start=p.global_position; var outward=invitation.unit.global_basis.x.normalized()
 	p.yaw=atan2(-outward.x,-outward.z); p.pitch=0.0
 	Input.action_press("forward")
 	for i in 300:
 		if invitation.state().get("contact_phase","")=="released" or c.failure: break
 		await step()
+		if is_instance_valid(c.icon_hints.wrist) and c.icon_hints.wrist.is_visible_in_tree():
+			var sample=c.icon_hints.wrist.face
+			if sample.cap=="W" and sample.towards.y<-.9 and sample.down: turned=true
+			if pull<.29 and sample.fraction>=.29: await capture_endpoint("101-escape")
+			pull=maxf(pull,sample.fraction)
 	Input.action_release("forward"); await step(2)
 	s=invitation.state()
+	if DisplayServer.get_name()!="headless":
+		print("LIVE_PULL ",[turned,pull,s.effort])
+		check(turned and pull>0. and pull<=float(s.effort)/invitation.FREE_SECONDS+.001,"dial turns with the exit and never leads authoritative effort")
+		check(not is_instance_valid(c.icon_hints.wrist) or not c.icon_hints.wrist.is_visible_in_tree(),"no stale dial during the chase")
 	return check(s.get("contact_phase","")=="released" and int(s.get("grabbed",0))==0 and (p.global_position-start).dot(outward)>.04 and c.public.five_day.world.actors.aunt.chasing,"real outward controller movement releases the actual grip before pursuit")
 func contact_trace(tag: String):
 	var invite=c.five_day.invitation; var contact=invite.contact; var body=c.five_day.actors.get("aunt"); var s=invite.state()
@@ -105,6 +123,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not check(first_hit and not p.downed and p.health>0,"first real pursuit hit is survivable"): return false
 	if not check(not c.five_day.carrying(c.public,1) and c.public.five_day.items.parcel and not c.public.five_day.world.cargo.stored,"real hit drops the one parcel and preserves its entitlement"): return false
 	await capture_endpoint("danger-first-hit")
+	if DisplayServer.get_name()!="headless":
+		check(c.survival.blood.stains.size()==3 and c.survival.blood.stains[0].node.size.x>0.,"the first real attack deposits peripheral droplets")
 	for i in 2400:
 		if c.failure: break
 		await step()
@@ -118,6 +138,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if not check(is_instance_valid(retry) and not retry.disabled,"failure exposes the actual checkpoint recovery button"): return false
 	if not await opening_click(retry,"click the marked parcel checkpoint"): return false
 	await step(165); p=game.local_player
+	check(c.survival.blood.stains.is_empty(),"no spray left over after retry")
 	if not check(not c.failure and not p.downed and not game.ui_block and c.public.five_day.event=="D1-02","actual retry restores a playable parcel checkpoint without resetting Day1 repair"): return false
 	if not check(c.member_tokens[1]==token and c.public.five_day.codes.repair==repair and "D1-01" in c.public.five_day.history,"retry retains the original identity, session codes and completed repair history"): return false
 	if not await phone("sms"): return false

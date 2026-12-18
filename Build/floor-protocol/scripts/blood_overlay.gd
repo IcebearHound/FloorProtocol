@@ -1,5 +1,8 @@
 extends Control
-
+## One short spray per hit. No redraws or scene reads between impacts.
+const HEIGHT=preload("res://assets/fieldwork/dew_height.png")
+const GLAZE=preload("res://shaders/impact_spray.gdshader")
+const LIFE=2.6
 var stains=[]
 var elapsed=0.0
 var serial=0
@@ -7,37 +10,50 @@ var serial=0
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	set_process(false)
 
 func impact(point: Vector2,index: int):
-	var rng=RandomNumberGenerator.new(); rng.seed=7919+index*217+serial*43
+	var rng=RandomNumberGenerator.new()
+	rng.seed=7919+index*217+serial*43
 	serial+=1
-	var size=get_viewport_rect().size
-	point=point.clamp(size*.14,size*.86)
-	for i in range(15):
-		var pos=point+Vector2(rng.randf_range(-.29,.29)*size.x,rng.randf_range(-.25,.25)*size.y)
-		# Keep the central face readable while peripheral drops streak down.
-		if pos.distance_to(size*.5)<size.y*.12: pos.x+=size.x*.19
-		var radius=rng.randf_range(3,15)
-		var shape=PackedVector2Array()
-		for j in range(10): shape.append(Vector2.from_angle(j*TAU/10)*radius*rng.randf_range(.6,1.35))
-		stains.append({"pos":pos,"shape":shape,"born":elapsed,"speed":rng.randf_range(8,32),"radius":radius})
-	if stains.size()>60: stains=stains.slice(-60)
-	queue_redraw()
+	var canvas=get_viewport_rect().size
+	var shift=(point/canvas-Vector2(.5,.5)).clamp(Vector2(-.34,-.34),Vector2(.34,.34))*.44
+	var side=1. if (index+serial)%2==0 else -1.
+	# Asymmetric deposits: a coarse side, a faint opposite mist and a splash
+	# across a corner. Protect the aim point and subtitles at any aspect.
+	for k in 3:
+		var pos=Vector2([.34,-.38,.26][k]*side,[.014,-.03,-.38][k])
+		pos+=Vector2(rng.randf_range(-.035,.035),rng.randf_range(-.088,.088))+shift
+		var radius=Vector2([.24,.17,.26][k],[.48,.43,.23][k])
+		var drop=TextureRect.new()
+		drop.texture=HEIGHT
+		drop.mouse_filter=Control.MOUSE_FILTER_IGNORE
+		drop.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+		add_child(drop)
+		drop.anchor_left=.5+pos.x-radius.x; drop.anchor_top=.5+pos.y-radius.y
+		drop.anchor_right=.5+pos.x+radius.x; drop.anchor_bottom=.5+pos.y+radius.y
+		var tint=ShaderMaterial.new()
+		tint.shader=GLAZE
+		tint.set_shader_parameter("dew",HEIGHT)
+		tint.set_shader_parameter("offset",Vector2(rng.randf(),rng.randf()))
+		tint.set_shader_parameter("scale_factor",rng.randf_range(.23,.39)+(.15 if k==1 else 0.))
+		tint.set_shader_parameter("fall",rng.randf_range(.044,.097))
+		tint.set_shader_parameter("centre",pos)
+		tint.set_shader_parameter("radius",radius)
+		tint.set_shader_parameter("handed",signf(pos.x))
+		tint.set_shader_parameter("opacity",[.96,.7,.82][k])
+		drop.material=tint
+		stains.append({"node":drop,"born":elapsed})
+	while stains.size()>12: stains.pop_front().node.queue_free()
+	set_process(true)
 
 func clear():
-	stains.clear(); queue_redraw()
+	for s in stains: s.node.hide(); s.node.queue_free()
+	stains.clear()
+	set_process(false)
 
 func _process(delta):
 	elapsed+=delta
-	var had_stains=not stains.is_empty()
-	stains=stains.filter(func(s): return elapsed-s.born<2.6)
-	if had_stains: queue_redraw()
-
-func _draw():
-	for s in stains:
-		var age=elapsed-s.born; var alpha=.78*(1-smoothstep(1.1,2.6,age))
-		var pos=s.pos+Vector2(0,age*s.speed)
-		draw_set_transform(pos)
-		draw_colored_polygon(s.shape,Color(.25,.008,.018,alpha))
-		draw_line(Vector2(0,-age*s.speed),Vector2.ZERO,Color(.34,.014,.019,alpha*.6),maxf(1,s.radius*.28),true)
-	draw_set_transform(Vector2.ZERO)
+	while not stains.is_empty() and elapsed-stains.front().born>=LIFE: stains.pop_front().node.queue_free()
+	if stains.is_empty(): set_process(false)
+	for s in stains: s.node.material.set_shader_parameter("age",(elapsed-s.born)/LIFE)

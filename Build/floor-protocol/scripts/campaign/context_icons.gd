@@ -23,6 +23,8 @@ var drawn_sites=[]
 var handle: Node3D
 var drive_axis=null
 var above_hands=false
+var grip={}
+var wrist: Control
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -35,9 +37,15 @@ func _ready():
 	if is_notice: source.self_modulate.a=0.
 
 func rebuild(value: String):
-	signature=value; use_chips=false; drawn_sites=[]; meter=null; door_chip=null
+	signature=value; use_chips=false; drawn_sites=[]; meter=null; door_chip=null; wrist=null
 	for child in get_children(): remove_child(child); child.queue_free()
 	if value.is_empty(): return
+	if not grip.is_empty():
+		wrist=preload("res://scripts/campaign/wrist_cue.gd").new()
+		add_child(wrist)
+		wrist.present(grip)
+		use_chips=true
+		return
 	if pad:
 		meter=preload("res://scripts/campaign/charge_dial.gd").new()
 		meter.bind_pad(pad)
@@ -89,7 +97,11 @@ func _process(_delta):
 	var current=leaf.get_instance_id() if is_instance_valid(leaf) else 0
 	var switched=leaf_id!=current
 	leaf_id=current
-	if is_instance_valid(meter) and pad and not value.is_empty():
+	if is_instance_valid(wrist) and not grip.is_empty() and value==grip.hint:
+		signature=value
+		wrist.present(grip)
+	elif is_instance_valid(wrist) or (not grip.is_empty() and value==grip.hint): rebuild(value)
+	elif is_instance_valid(meter) and pad and not value.is_empty():
 		meter.update_dial()
 	elif switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites: rebuild(value)
 	elif is_instance_valid(door_chip): door_chip.watch(leaf,requested_open)

@@ -9,6 +9,7 @@ var reach=0.
 var released=false
 var show_key=false
 var rung=false
+var gripped=false
 var delay=-1.
 var pair: AudioStreamPlayer3D
 var band: MeshInstance3D
@@ -53,7 +54,12 @@ func attach(avatar):
 	pendant.add_child(pair)
 	rig.skeleton_updated.connect(hand_frame)
 
-func cue(toward: float,letting_go: bool,nearby: bool):
+func cue(toward: float,letting_go: bool,nearby: bool,phase: String):
+	# Let the same key ring locate the hand even outside the field of view.
+	if nearby and is_instance_valid(pair) and ((phase=="holding" and not gripped) or (gripped and phase=="released")):
+		pair.pitch_scale=1.22 if gripped else .96
+		pair.play()
+	gripped=phase=="holding"
 	show_key=nearby
 	released=letting_go
 	extend_to=toward if not released else 0.
