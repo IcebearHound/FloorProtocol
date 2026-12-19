@@ -23,9 +23,7 @@ func setup(owner):
 	if not is_instance_valid(actor): return
 	actor.name="StationReceiver"
 	card=prop("scifi/Prop_KeyCard",.18,"ReceptionCredential")
-	credential=Label3D.new(); card.add_child(credential); credential.name="PrintedCredential"
-	credential.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); credential.font_size=26; credential.pixel_size=.0003; credential.outline_size=0
-	credential.position=Vector3(0,-.035,.011); credential.modulate=Color("152321"); credential.no_depth_test=false
+	attach_pass()
 	card.set_meta("physical_document",true)
 	lamp=prop("survival/Flashlight",.115,"ChestLamp")
 	lamp.get_child(0).rotation.y=PI
@@ -46,6 +44,36 @@ func prop(key: String,length: float,title: String) -> Node3D:
 	source.position-=box.get_center()
 	var fit=Node3D.new(); holder.add_child(fit); source.reparent(fit,false); fit.scale=Vector3.ONE*factor
 	holder.set_meta("asset_source",key); return holder
+func attach_pass():
+	# Keep the old access key behind the paper, held by its strap, not buried
+	# in the performer's closed fingers. The moving hinge stays on the wrist.
+	var fit=card.get_child(0)
+	var sleeve=preload("res://scripts/campaign/field_hardware.gd").new()
+	card.add_child(sleeve)
+	sleeve.name="GatePass"
+	sleeve.position=Vector3(.055,-.116,.091)
+	fit.reparent(sleeve,false)
+	fit.position=Vector3(.0,.016,-.016)
+	sleeve.plate(sleeve,Vector3.ZERO,Vector3(.157,.163,.010),sleeve.INK)
+	var paper=StandardMaterial3D.new()
+	paper.albedo_texture=preload("res://assets/fieldwork/shelter_tag.png")
+	paper.roughness=.4
+	paper.emission_enabled=true
+	paper.emission_texture=paper.albedo_texture
+	paper.emission=Color.WHITE
+	paper.emission_energy_multiplier=.21
+	sleeve.panel_mesh(sleeve,Vector3(0,0,.005),Vector3(.148,.153,.002),paper)
+	sleeve.plate(sleeve,Vector3(0,.082,.003),Vector3(.049,.014,.014),sleeve.TRIM)
+	for side in [-1,1]:
+		var from=Vector3(side*.018,.086,0.)
+		var to=Vector3(-.057+side*.012,.125,-.09)
+		var ribbon=sleeve.plate(sleeve,(from+to)*.5,Vector3(.013,.005,from.distance_to(to)),sleeve.WIRE)
+		ribbon.look_at(sleeve.to_global(to))
+	sleeve.print_on(sleeve,Vector3(0,.056,.007),"槐 荫 站",.019)
+	sleeve.print_on(sleeve,Vector3(.023,.004,.007),"接 应",.024,sleeve.INK)
+	credential=sleeve.print_on(sleeve,Vector3(.0,-.051,.007),"",.033,sleeve.INK)
+	credential.name="PrintedCredential"
+
 func initialize():
 	if e.state().is_empty() or e.state().has("receiver"): return
 	var complete=e.c.model.data.five_day.done.has("batch") or e.state().get("boarded",false)

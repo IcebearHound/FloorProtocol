@@ -5,6 +5,7 @@ var reader
 var station: String
 var camera: Camera3D
 var clock=0.
+var inspect=0.
 
 func open(owner,source: String):
 	optics(owner,source)
@@ -12,7 +13,7 @@ func open(owner,source: String):
 	if not task.is_empty():
 		var b=action(KEY_E,reader.verb(task.id),submit.bind(task))
 		c.field_panel.keys[KEY_1]=b
-	set_process(station=="five_evac_train")
+	set_process(station in ["five_evac_train","five_evac_receiver"])
 
 func optics(owner,source: String,split: bool=false):
 	station=source; reader=owner.transfer
@@ -36,6 +37,19 @@ func frame_camera():
 	camera.global_position=root.to_global(pose[0])
 	camera.look_at(root.to_global(pose[1]))
 	camera.fov=pose[2]
+	# Keep the blue register beside the physical pass, easing forward
+	# only after the attendant has lifted his hand.
+	if station=="five_evac_receiver" and inspect>0.:
+		var pass_id=reader.e.receiver.credential
+		if not is_instance_valid(pass_id): return
+		var aim=pass_id.global_position
+		var ledger=reader.badge.global_position
+		var t=smoothstep(0.,1.,inspect)
+		var middle=aim.lerp(ledger,.47)+Vector3(.0,-.031,.0)
+		var where=Vector3(middle.x+.03,middle.y+.038,maxf(aim.z,ledger.z)+.81)
+		camera.global_position=camera.global_position.lerp(where,t)
+		camera.look_at(root.to_global(pose[1]).lerp(middle,t))
+		camera.fov=lerpf(pose[2],30.,t)
 
 func submit(task: Dictionary):
 	c.close_panel()
@@ -44,7 +58,12 @@ func submit(task: Dictionary):
 
 func _process(delta: float):
 	if not is_instance_valid(reader) or not is_visible_in_tree(): return
-	if station=="five_evac_train":
+	if station=="five_evac_receiver":
+		var card=reader.e.receiver.card
+		if not is_instance_valid(card): return
+		inspect=move_toward(inspect,1. if card.is_visible_in_tree() else 0.,delta*2.6)
+		frame_camera()
+	elif station=="five_evac_train":
 		frame_camera()
 		if not c.paused and clock<=0.:
 			c.request("five_evac_observe","plate",""); clock=.22

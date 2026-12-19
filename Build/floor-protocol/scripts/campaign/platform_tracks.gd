@@ -5,6 +5,7 @@ var tiles: ShaderMaterial
 var bays=[]
 var shadow_light: OmniLight3D
 var last_side=""
+var print_behind_car: MeshInstance3D
 
 func install(e,desk: Vector3):
 	position=desk
@@ -61,6 +62,11 @@ func install(e,desk: Vector3):
 	light(self,Vector3(-3.31,1.94,1.73),Color("b4cfcb"),.46,4.31)
 
 func sync(e,f: Dictionary,s: Dictionary,now: float):
+	# The same line that brings the shadow to the door leaves a handset
+	# hanging in the print behind the car. No independent timer or save.
+	if tiles and f.event=="E-02":
+		if not print_behind_car: print_behind_car=e.c.map.get_node_or_null("B10Concourse/Handset")
+		if print_behind_car: print_behind_car.visible=s.get("line",{}).get("invited",false)
 	if f.event!="E-02" or s.get("boarded",false):
 		shadow_light.light_energy=0.
 		return

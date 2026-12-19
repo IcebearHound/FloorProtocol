@@ -887,6 +887,15 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"F shows just this physical source: "+task_id): return false
 		if task_id=="answer" and not await station_callback(): return false
 		await capture_endpoint("source-"+task_id)
+		if task_id=="batch" and OS.get_environment("FLOOR_PROTOCOL_COUNTER_PASS")=="1":
+			var desk=c.five_day.evacuation.receiver
+			for tick in 440:
+				if desk.card.is_visible_in_tree(): break
+				await step()
+			if not check(desk.card.is_visible_in_tree(),"attendant lifts the actual badge while we read"): return false
+			await step(42)
+			if not check(desk.credential.is_visible_in_tree() and desk.credential.text==c.public.five_day.world.evacuation.sources.staff.credential and c.modal_key=="five_evac_record","readable credential shares the source without auto-accepting"): return false
+			await capture_endpoint("counter-pass")
 		if task_id=="train" and OS.get_environment("FLOOR_PROTOCOL_PLATE_CLOSEUP")=="1":
 			await step(195)
 			if not check(c.public.five_day.done.has("train") and c.modal_key=="five_evac_record","reading the real plate through F is enough to verify it"): return false
