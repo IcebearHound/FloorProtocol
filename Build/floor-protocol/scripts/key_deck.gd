@@ -5,12 +5,13 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const AMBER=Color("ffc489")
 const BLACK=Color("16191b")
-const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"I":KEY_I,"G":KEY_G}
+const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"I":KEY_I,"G":KEY_G,"F1":KEY_F1,"Q":KEY_Q}
 var game
 var handset=false
 var route=false
 var entries=[]
 var held={}
+var stride=49.
 var cap=StyleBoxFlat.new()
 var down=StyleBoxFlat.new()
 var bed=StyleBoxFlat.new()
@@ -28,8 +29,13 @@ func attach(parent: Control,g,small=false):
 	]
 	if handset:
 		entries.append(["Esc","收起"] if entries[-1][0]!="Esc" else ["G","拿取"])
+	if route and (not g.campaign.active or g.campaign.five_day.enabled()):
+		entries.append_array([["鼠标左键","按住细看"],["Q","猫眼 / 躲藏"]])
+		if not handset:
+			entries.append(["F1","释放鼠标"])
+			stride=42.
 	size_flags_horizontal=SIZE_EXPAND_FILL
-	custom_minimum_size.y=5.*49. if handset else 3.*49.
+	custom_minimum_size.y=ceilf(float(entries.size())/(2. if handset else 3.))*stride
 	cap.bg_color=Color("34383d"); cap.border_color=Color("616366")
 	cap.set_border_width_all(1); cap.border_width_bottom=3; cap.set_corner_radius_all(4)
 	down.bg_color=Glass.BLUE if handset else AMBER; down.set_corner_radius_all(4)
@@ -51,10 +57,16 @@ func refresh():
 	queue_redraw()
 
 func verb(pair: Array) -> String:
+	if pair[0]=="Ctrl": return "点按蹲下" if game.tap_to_crouch else "按住蹲下"
 	if pair[0]=="Shift": return "点按奔跑" if game.tap_to_run else "按住奔跑"
 	return pair[1]
 
 func _input(event):
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+		if event.pressed: held["鼠标左键"]=true
+		else: held.erase("鼠标左键")
+		queue_redraw()
+		return
 	if not event is InputEventKey or event.echo: return
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if event.pressed: held[code]=true
@@ -73,15 +85,32 @@ func key(at: Vector2,key_name: String,w: float,h: float):
 	var px=13 if h<24 else 16
 	draw_string(Ink.INDEX,rect.position+Vector2(0,h*.5+px*.33-1.),key_name,HORIZONTAL_ALIGNMENT_CENTER,w,px,BLACK if active else Ink.INK)
 
+func mouse(mid: Vector2):
+	var active=held.has("鼠标左键")
+	var p=mid+Vector2(0,2 if active else 0)
+	var ink=Glass.BLUE if handset else AMBER
+	draw_rect(Rect2(p-Vector2(10,4),Vector2(20,8)),cap.bg_color)
+	for side in [-1,1]:
+		draw_arc(p+Vector2(0,4*side),10.,0.,TAU*0.5*side,24,Ink.INK,1.4,true)
+		draw_line(p+Vector2(10*side,-4),p+Vector2(10*side,4),Ink.INK,1.4,true)
+	draw_line(p-Vector2(0,13),p,Ink.INK,1.2,true)
+	draw_line(p-Vector2(10,0),p+Vector2(10,0),Ink.INK,1.2,true)
+	for i in 8:
+		var h=4.+sqrt(81.-i*i)
+		draw_line(p-Vector2(1+i,1),p-Vector2(1+i,h-1.),ink if active else Color(ink,.64),1.1)
+	draw_circle(p-Vector2(0,6),1.8,Ink.INK,true,-1,true)
+
 func _draw():
 	var cols=2 if handset else 3
 	var w=floorf(size.x/cols)
 	for i in entries.size():
 		var pair=entries[i]
-		var corner=Vector2((i%cols)*w,(i/cols)*49.)
-		draw_style_box(bed,Rect2(corner+Vector2(3,1),Vector2(w-6,46)))
-		var mid=corner+Vector2(37 if handset else 46,24)
-		if pair[0]=="WASD":
+		var corner=Vector2((i%cols)*w,(i/cols)*stride)
+		draw_style_box(bed,Rect2(corner+Vector2(3,1),Vector2(w-6,stride-3.)))
+		var mid=corner+Vector2(37 if handset else 46,floorf(stride*.5))
+		if pair[0]=="鼠标左键":
+			mouse(mid)
+		elif pair[0]=="WASD":
 			for n in 4:
 				var place=mid+Vector2(0,-10) if n==0 else mid+Vector2((n-2)*20,10)
 				key(place-Vector2(9,9),"WASD"[n],18,19)

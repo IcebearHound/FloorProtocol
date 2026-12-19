@@ -7,7 +7,7 @@ static func lesson(c) -> String:
 	if visitor.is_empty(): return ""
 	match c.public.five_day.event:
 		"D1-02":
-			if visitor=="aunt": return "她抬手时往后退。绕过墙角后按住 Ctrl 蹲行，别让脚步暴露你。"
+			if visitor=="aunt": return "她抬手时往后退。绕过墙角后用 Ctrl 蹲行，别让脚步暴露你。"
 		"D4-01": return "绕到另一扇门，把三人都引到屋外再关门。"
 		"D1-03","D2-01": return "别把它关在屋里。从另一扇门绕出去，等它跟出来，再回屋关门。"
 		"D2-02": return "后间太窄。听见动静就往柜台退，别停在门框里。"

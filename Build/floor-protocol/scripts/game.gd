@@ -12,7 +12,7 @@ const RULES = {
 	"bell": ["第二声铃响后，停止移动。", "首铃预告 4 秒；第二声后在走廊静止 4 秒。房间内可继续工作。"],
 	"quiet": ["静默时段，请勿开启有声设备。", "每 72 秒的最后 20 秒为静默时段；开启咖啡机、广播或诱饵会留下破绽。"],
 	"light": ["黄灯期间，请关闭手电。", "走廊灯变黄后有 2 秒准备；在线摄像机会记录亮着的手电。按 F 关闭。"],
-	"crouch": ["经过红框门时，保持低姿。", "北侧红色门框处由感应器核验姿态。按住 Ctrl 低姿通过。"]
+	"crouch": ["经过红框门时，保持低姿。", "北侧红色门框处由感应器核验姿态。用 Ctrl 蹲下再通过。"]
 }
 var world: Node3D
 var facility_ready=false
@@ -65,6 +65,7 @@ var game_brightness=1.0
 var display_adjustment
 var head_bob = true
 var tap_to_run=false
+var tap_to_crouch=false
 var horror_fx = true
 var graphics_quality = 1
 var render_quality_ticket
@@ -387,6 +388,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 		dark_subtitles=bool(config.get_value("accessibility","dark_subtitles",false))
 		head_bob=config.get_value("control","head_bob",true)
 		tap_to_run=bool(config.get_value("control","tap_to_run",false))
+		tap_to_crouch=bool(config.get_value("control","tap_to_crouch",false))
 		horror_fx=config.get_value("graphics","horror_fx",true)
 		game_brightness=clampf(float(config.get_value("graphics","brightness",1.0)),.65,1.5)
 		graphics_quality=clampi(int(config.get_value("graphics","quality",1)),0,2)
@@ -418,6 +420,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("accessibility","dark_subtitles",dark_subtitles)
 	config.set_value("control","head_bob",head_bob)
 	config.set_value("control","tap_to_run",tap_to_run)
+	config.set_value("control","tap_to_crouch",tap_to_crouch)
 	config.set_value("graphics","horror_fx",horror_fx)
 	config.set_value("graphics","brightness",game_brightness)
 	config.set_value("graphics","quality",graphics_quality)

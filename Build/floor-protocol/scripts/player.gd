@@ -49,6 +49,7 @@ func max_health() -> float: return Progression.health(stats())
 func speed_multiplier() -> float: return Progression.speed(stats())
 const SPRINT_REARM=0.32
 var sprint_exhausted=false
+var stance=preload("res://scripts/low_stance.gd").new()
 var pace=preload("res://scripts/steady_run.gd").new()
 var crouching = false
 var badge = false
@@ -554,7 +555,7 @@ func _physics_process(delta):
 	var route=game.campaign.five_day.evacuation.route if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active else null
 	var guided=route!=null and route.solo_rail(self)
 	var partner=route.pair.partner(self) if route else null
-	crouching = can_move and not partner and (guided or Input.is_action_pressed("crouch"))
+	crouching=stance.wants(self,can_move,guided,partner!=null)
 	badge = can_move and not monitor and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
 	var input = Input.get_vector("left","right","forward","back") if can_move else Vector2.ZERO
 	var request_run=pace.wants(game.tap_to_run,can_move and not crouching and not monitor and not badge,input,delta)

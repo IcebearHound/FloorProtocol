@@ -67,8 +67,19 @@ class Sweep extends Control:
 	var angle: HSlider
 	var flip: Button
 	var reference: float
+	const Lens=preload("res://scripts/campaign/eye_focus.gd")
 	var offset=Vector2.ZERO
-	func attach(tabs: Control,page: Control,fader: HSlider,fov: HSlider,invert: Button,default_angle: float):
+	var focusable=false
+	var holding=false
+	var phase=0.
+	var hovering=false
+	func attach(tabs: Control,page: Control,fader: HSlider,fov: HSlider,invert: Button,default_angle: float,with_lens: bool):
+		focusable=with_lens
+		set_process(false)
+		accessibility_name="移动鼠标试瞄，按住左键细看" if focusable else "移动鼠标试瞄"
+		mouse_entered.connect(func(): hovering=true; queue_redraw())
+		visibility_changed.connect(func():
+			if not is_visible_in_tree(): reset())
 		name="SightGlass"
 		angle=fov
 		flip=invert
@@ -81,8 +92,25 @@ class Sweep extends Control:
 		page.visibility_changed.connect(func(): visible=page.is_visible_in_tree())
 		visible=page.is_visible_in_tree()
 		slider.value_changed.connect(func(_level): queue_redraw())
-		mouse_exited.connect(func(): offset=Vector2.ZERO; queue_redraw())
+		mouse_exited.connect(reset)
+	func reset():
+		offset=Vector2.ZERO
+		hovering=false
+		holding=false
+		phase=0.
+		set_process(false)
+		queue_redraw()
+	func _notification(what):
+		if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT: reset()
+	func _process(dt):
+		phase=move_toward(phase,1. if holding else 0.,dt/(Lens.IN_TIME if holding else Lens.OUT_TIME))
+		queue_redraw()
+		if phase==0. or phase==1.: set_process(false)
 	func _gui_input(event):
+		if focusable and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+			holding=event.pressed
+			set_process(true)
+			accept_event()
 		if event is InputEventMouseMotion:
 			# Calibrate unscaled physical pixels as the player controller does.
 			var screen=get_screen_transform()
@@ -98,12 +126,19 @@ class Sweep extends Control:
 		draw_texture_rect(Dial,lens,false)
 		var spread=Vector2(54,36)
 		var aim=center+displacement().clamp(-spread,spread)
+		var zoom=pow(Lens.POWER,smoothstep(0.,1.,phase))
+		if focusable:
+			var height=roundi(11.*zoom)
+			draw_string(Ink.INDEX,center+Vector2(-40.,height*.35),"07",HORIZONTAL_ALIGNMENT_CENTER,80,height,Color(MINT,.68))
 		for a in [Vector2.UP,Vector2.RIGHT,Vector2.DOWN,Vector2.LEFT]:
-			draw_line(center+a*12,center+a*32,Color("675f51"),1.)
+			draw_line(center+a*(10.*zoom),center+a*34,Color("675f51"),1.)
 			draw_line(aim+a*4,aim+a*9,AMBER,1.5,true)
-		draw_arc(center,22.,0.,TAU,32,Color("657064"),1.,true)
+		draw_arc(center,11.*zoom if focusable else 22.,0.,TAU,48,Color("657064"),1.,true)
 		draw_circle(aim,1.7,MINT)
-		draw_string(Ink.BODY,Vector2(0,119),"移动鼠标试瞄",HORIZONTAL_ALIGNMENT_CENTER,size.x,15,Ink.MUTED)
+		var label="移动鼠标试瞄"
+		if focusable and hovering: label="按住左键细看"
+		if phase>0.: label="× %.2f"%zoom
+		draw_string(Ink.BODY,Vector2(0,119),label,HORIZONTAL_ALIGNMENT_CENTER,size.x,15,AMBER if phase>0. else Ink.MUTED)
 
 static func rib(on: bool,fill: Color,focus=false):
 	var s=StyleBoxFlat.new()

@@ -24,5 +24,6 @@ static func update_stamina(bar: TextureProgressBar,p):
 	var capacity=p.stamina_limit()/maxf(1,p.max_stamina())
 	bar.get_node("UnavailableCapacity").available=capacity
 	bar.set_rearm(capacity*p.SPRINT_REARM if p.sprint_exhausted else 0.0)
-	bar.set_rhythm(2 if p.pace.locked else 1 if p.view_running and (p.pace.latched or p.pace.settled>0) else 0)
-	bar.tooltip_text="体力 %d / %d · 完整上限 %d · 灰色斜纹部分暂不可用"%[p.stamina,p.stamina_limit(),p.max_stamina()]
+	bar.set_low_stance(p.crouching and p.free_look_presented)
+	bar.set_rhythm(0 if bar.low else 2 if p.pace.locked else 1 if p.view_running and (p.pace.latched or p.pace.settled>0) else 0)
+	bar.tooltip_text=("蹲行 · " if bar.low else "")+"体力 %d / %d · 完整上限 %d · 灰色斜纹部分暂不可用"%[p.stamina,p.stamina_limit(),p.max_stamina()]

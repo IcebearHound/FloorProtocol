@@ -464,7 +464,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 		if contact.get("contact_phase","")=="approach" and int(contact.get("pending",0))>0:
 			return "快退到门外"
 		if scene.get("actors",{}).get("aunt",{}).get("chasing",false):
-			return "甩开她，回家关门\n拐弯后按住 Ctrl 蹲行"
+			return "甩开她，回家关门\n拐弯后用 Ctrl 蹲行"
 		var holder=int(scene.get("cargo",{}).get("holder",0))
 		if holder==0 or (peer>0 and holder!=peer): return "先回家，关好前门"
 		return "带包裹回家，关好前门"

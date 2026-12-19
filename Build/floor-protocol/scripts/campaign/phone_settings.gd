@@ -13,7 +13,7 @@ const SEARCH_ITEMS=[
 	["电池","battery","电量 充电 充电宝"],["低电量模式","battery","省电 蜂窝"],
 	["显示与亮度","display","屏幕 画面"],["屏幕亮度","display","手机 耗电"],["游戏亮度","display","画面"],["画质","display","图像 性能"],["街区阴影","display","渲染"],["恐怖画面滤镜","display","效果"],
 	["声音","sound","音频 音量"],["字幕大小","sound","文字 字号 大字 对白"],["加深字幕底色","sound","对比度 背景"],["声音方位","sound","辅助 听障 脚步 声源 方向"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
-	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["垂直视野","controls","镜头 FOV 视角"],["反转纵轴","controls","反转 Y 鼠标 上下"],["镜头起伏","controls","晃动"],["点按切换奔跑","controls","Shift 切换 跑步 冲刺"],
+	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["垂直视野","controls","镜头 FOV 视角"],["反转纵轴","controls","反转 Y 鼠标 上下"],["镜头起伏","controls","晃动"],["点按切换奔跑","controls","Shift 切换 跑步 冲刺"],["点按切换蹲下","controls","Ctrl 低姿 蹲行 轻声"],
 	["密码与安全","security","密码 安全 PIN Face ID 人脸"],["更改密码","security","password pin 修改密码"],["录入人脸","security","Face ID 人脸识别 扫描"],["删除人脸","security","Face ID 人脸识别"],
 	["通用","general","系统"],["关于本机","about","名称 版本 机型"],["系统版本号","about","开发者 调试"],["名称","about","手机"],["机型","about","手机"],["游戏版本","about","版本"]
 ]
@@ -226,9 +226,11 @@ func page():
 			game_toggle(assist,"镜头起伏","head_bob")
 			var sprint=game_toggle(assist,"点按切换奔跑","tap_to_run")
 			game_toggle(assist,"反转纵轴","invert_y")
+			var crouch=game_toggle(assist,"点按切换蹲下","tap_to_crouch")
 			var deck=preload("res://scripts/key_deck.gd").new()
 			deck.attach(group("常用按键"),g,true)
 			sprint.toggled.connect(func(_on): deck.refresh())
+			crouch.toggled.connect(func(_on): deck.refresh())
 		"general":
 			link(group(),"关于本机","槐荫 Phone",navigate.bind("about")); note("设备设置随个人手机存档；画面、声音和操作偏好自动保存在本机。")
 		"about":

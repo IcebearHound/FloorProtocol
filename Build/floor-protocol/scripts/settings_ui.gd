@@ -227,18 +227,19 @@ static func content(parent: Control,g,close: Callable,subtitle: String,page_heig
 	var controls=tab_pages[2].get_child(0)
 	var response=slider_row(g,controls,"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v,"×")
 	var view=slider_row(g,controls,"垂直视野",g.VIEW_MIN,g.VIEW_MAX,g.walking_fov,func(v): g.walking_fov=v,"°")
-	var options=HBoxContainer.new(); options.add_theme_constant_override("separation",16); controls.add_child(options)
-	for choice in [["镜头起伏","head_bob"],["点按切换奔跑","tap_to_run"],["反转纵轴","invert_y"]]:
+	var options=HBoxContainer.new(); options.add_theme_constant_override("separation",12); controls.add_child(options)
+	for choice in [["镜头起伏","head_bob"],["点按奔跑","tap_to_run"],["点按蹲下","tap_to_crouch"],["反转纵轴","invert_y"]]:
 		var side=VBoxContainer.new(); side.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		options.add_child(side)
 		var switch=toggle_row(side,choice[0],g,choice[1])
 		var block=switch.get_parent(); block.add_theme_constant_override("separation",4)
-		block.get_child(0).custom_minimum_size.x=110
-		switch.custom_minimum_size.x=78
-	Appearance.Sweep.new().attach(tabs,tab_pages[2],response,view,options.find_child("Toggle_invert_y",true,false),g.VIEW_DEFAULT)
+		block.get_child(0).custom_minimum_size.x=76
+		switch.custom_minimum_size.x=72
 	var deck=preload("res://scripts/key_deck.gd").new()
 	deck.attach(controls,g)
-	options.find_child("Toggle_tap_to_run",true,false).toggled.connect(func(_on): deck.refresh())
+	Appearance.Sweep.new().attach(tabs,tab_pages[2],response,view,options.find_child("Toggle_invert_y",true,false),g.VIEW_DEFAULT,deck.entries.any(func(row): return row[0]=="鼠标左键"))
+	for movement in ["Toggle_tap_to_run","Toggle_tap_to_crouch"]:
+		options.find_child(movement,true,false).toggled.connect(func(_on): deck.refresh())
 	var key_guide=VBoxContainer.new(); key_guide.add_theme_constant_override("separation",3); controls.add_child(key_guide)
 	if is_instance_valid(g.guidance) and g.guidance.campaign_facility():
 		var release=Action.hint(&"","F1","释放鼠标")
