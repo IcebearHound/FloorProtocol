@@ -79,6 +79,13 @@ func tabs(parent: Control,items: Array,selected: String,callback: Callable,disab
 func heading(title: String,subtitle: String):
 	text(c.panel_body,title,28); text(c.panel_body,subtitle,16,MUTED)
 
+func track_place(key: String,sound: bool=false):
+	if not is_instance_valid(c.targets.get(key)): return
+	c.handbook.tracked_place=key; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
+	c.handbook.clear_approach_intent()
+	c.handbook.map_frame_request=c.Layout.active(c)
+	phone.open("map",sound)
+
 func map_search(parent: Control=null,include_navigation: bool=true):
 	if parent==null: parent=c.panel_body
 	var search=LineEdit.new(); search.name="MapPlaceQuery"; search.placeholder_text="搜索地点"; search.clear_button_enabled=true; search.custom_minimum_size.y=42; parent.add_child(search)
@@ -99,11 +106,7 @@ func map_search(parent: Control=null,include_navigation: bool=true):
 		for shaft in Signs.SHAFTS: locations.append([Signs.SHAFTS[shaft],shaft,"梯道 地下通道 下行"])
 	for place in locations:
 		if not is_instance_valid(c.targets.get(place[1])): continue
-		var button=action(places,place[0],func():
-			c.handbook.tracked_place=place[1]; c.handbook.tracked_event=""; c.handbook.map_route_mode="task"
-			c.handbook.clear_approach_intent()
-			c.handbook.map_frame_request=c.Layout.active(c)
-			phone.open("map",false))
+		var button=action(places,place[0],track_place.bind(place[1]))
 		Signs.decorate(button,"apartment" if place[1]=="lift_call_0" else Signs.symbol(place[1]),19)
 		button.custom_minimum_size.x=116; button.add_theme_font_size_override("font_size",16)
 		button.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -336,21 +339,10 @@ func records():
 	c.panel_body.add_child(desk); desk.setup(self,records_tab=="对话与通话")
 
 func family():
-	heading("我的家庭", "")
-	var router=card(c.panel_body,"路由器",c.phone_power.wifi_status())
-	text(router,"House Wi-Fi",18,ACCENT); action(router,"网络设置",func(): phone.settings.navigate("network"),"settings")
-	var cams=c.public.get("cameras",{})
-	var camera=card(c.panel_body,"摄像头","%s 台设备"%cams.size())
-	action(camera,"打开实时画面",phone.open.bind("monitor"),"camera")
-	var robot=c.public.get("spiderbot",{})
-	if robot.get("owned",false):
-		var bot=card(c.panel_body,"SpiderBot","已损毁" if robot.get("destroyed",false) else "已配对" if robot.get("paired",false) else "等待配对")
-		text(bot,"电量 %s%%"%roundi(float(robot.get("battery",100))),16,ACCENT); action(bot,"查看设备",phone.open.bind("spiderbot"))
-	var prep=c.public.get("five_day",{}).get("world",{}).get("preparation",{})
-	if prep.get("stock_received",false):
-		var alarm=card(c.panel_body,"独立电池警报器","正在鸣响" if prep.get("alarm_on",false) else "待机")
-		text(alarm,"电量 %s%% · %s"%[roundi(float(prep.get("alarm_energy",100))),"已通过测试" if prep.get("alarm_tested",false) else "待测试"],16,ACCENT)
-		if c.targets.has("five_fixed_alarm"): action(alarm,"定位设备",func(): c.handbook.tracked_place="five_fixed_alarm"; phone.open("map"),"map")
+	var devices=preload("res://scripts/campaign/home_link.gd").new()
+	c.panel_body.add_child(devices)
+	devices.setup(phone)
+
 func offline():
 	card(c.panel_body,"无法连接网络","连接已修好的 Wi-Fi，或使用已购买的蜂窝时长包。")
 	action(c.panel_body,"网络设置",func(): phone.settings.navigate("network"),"settings")

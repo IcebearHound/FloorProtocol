@@ -176,7 +176,7 @@ func transact(id: int,value: String,station: String):
 					var goal=practice.ROUTE[0] if c.model.data.five_day.world.get("preparation",{}).get("fetch_returned",false) else practice.FETCH
 					actor.rotation.y=atan2(at.x-goal.x,at.z-goal.z); s.yaw=actor.rotation.y
 			if c.five_day.enabled(): commit(id,""); return
-			commit(id,"SpiderBot 已配对。手机「摄像头」可接入实景镜头；检修窗边与室外的两处继电器；开窗后可放出机器狗，下楼收回并带回充电座上传报告，奖励 ¥8 与维修材料。"); return
+			commit(id,"手机「家庭」已接入机器狗。检修窗边和室外的继电器，再带回充电座上传报告，可得 ¥8 和维修材料。"); return
 		"connect":
 			if not s.paired or s.packed: c.send_message(id,"先到家中的充电座配对并部署机器狗。"); return
 			if s.battery<=0 or p.position.distance_to(actor.global_position)>Rules.RANGE: c.send_message(id,"设备无电或超出 60 米连接范围。"); return

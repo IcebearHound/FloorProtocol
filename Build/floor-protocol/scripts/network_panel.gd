@@ -249,6 +249,7 @@ func build_session():
 		# One column for the name, one for the role. That keeps long names
 		# from painting underneath the role or erasing the host's post.
 		var label=tag("NetworkMember_"+str(id),member.name,Rect2(44,0,144,49),18,TYPE,Appearance.BODY,slot)
+		preload("res://scripts/member_label.gd").fit(label,member.name)
 		var role=game.ROLES[clampi(int(member.role),0,game.ROLES.size()-1)]
 		var who="房主" if id==1 else ""
 		if id==game.multiplayer.get_unique_id(): who+=" · 你" if who!="" else "你"

@@ -285,13 +285,9 @@ func _boot(view: Dictionary):
 		var kind="intake" if view.stage in ["intake","safe_night","morning"] else "home"
 		var loading=game.campaign_loading
 		remote_loading=loading
-		loading.cancel()
-		var ticket=loading.generation
-		loading.busy=true; loading.show(); loading.caption.text="正在同步街区 · 读取地图"; game.ui_block=true
-		loading.progress.value=0; game.pointer.suspend()
 		game.guidance.set_process(false)
 		if is_instance_valid(game.local_player): game.local_player.set_physics_process(false)
-		var prepared=await loading.prepare_resources(path,ticket,map_kind!=kind or not is_instance_valid(map))
+		var prepared=await loading.receive_round(path,map_kind!=kind or not is_instance_valid(map))
 		if generation!=boot_generation: return
 		if not prepared: boot_failed(); return
 		if is_instance_valid(game.local_player): game.local_player.set_physics_process(true)
@@ -357,15 +353,20 @@ func _boot(view: Dictionary):
 		if not await remote_loading.finish_sensors(remote_loading.generation): return
 		if generation!=boot_generation: return
 	if not game.authority:
-		if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
-			multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,15000,120000)
+		# A fast guest can reach the door before the host finishes its
+		# first light pass. Keep ENet's cold-start window through the
+		# reliable spawn confirmation, not just our own asset loading.
 		arrival_epoch=-1
 		receiving_boot=false
+		if trace.enabled: print("ARRIVAL_READY t=",Time.get_ticks_msec()," epoch=",session_clock_epoch)
 		_campaign_ready.rpc_id(1,session_clock_epoch)
 		if remote_loading!=null:
 			remote_loading.caption.text="正在同步避险室" if at_hatch else "正在确认位置"
-			var deadline=Time.get_ticks_msec()+15000
-			while arrival_epoch!=session_clock_epoch and generation==boot_generation and Time.get_ticks_msec()<deadline:
+			var started=Time.get_ticks_msec()
+			while arrival_epoch!=session_clock_epoch and generation==boot_generation:
+				var waiting_ms=Time.get_ticks_msec()-started
+				if waiting_ms>=120000: break
+				if waiting_ms>4000: remote_loading.caption.text="等待房主确认位置"
 				await get_tree().process_frame
 			if generation!=boot_generation: return
 			if arrival_epoch!=session_clock_epoch:
@@ -377,6 +378,8 @@ func _boot(view: Dictionary):
 			if failure:
 				open_panel("failure")
 				return
+		if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
+			multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,15000,120000)
 	if game.authority:
 		for id in game.players: vitals.bind(game.players[id],member_tokens.get(id,""))
 		rebalance_team()
@@ -582,7 +585,9 @@ func _restore_pose(pos: Vector3,ready_epoch: int=-1):
 	if not active or not is_instance_valid(game.local_player): return
 	var p=game.local_player; p.position=pos; p.target_pos=pos; p.last_safe=pos
 	p.campaign_pose_history.clear()
-	if ready_epoch>=0: arrival_epoch=ready_epoch
+	if ready_epoch>=0:
+		arrival_epoch=ready_epoch
+		if "--profile-loading" in OS.get_cmdline_user_args(): print("ARRIVAL_RESTORED t=",Time.get_ticks_msec()," epoch=",ready_epoch)
 	# The first authoritative pose is also sent for brand new players and
 	# safe spawn fallbacks. It is an acknowledgement, not a restore notice.
 	if sealed_refuge(): face_treadle(p)
@@ -2620,6 +2625,7 @@ func _campaign_ready(epoch: int):
 	if is_instance_valid(social): social.stamps.erase(id)
 	sync_state()
 	_restore_pose.rpc_id(id,game.players[id].position,epoch)
+	if "--profile-loading" in OS.get_cmdline_user_args(): print("ARRIVAL_SENT t=",Time.get_ticks_msec()," epoch=",epoch)
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()

@@ -3,6 +3,7 @@ const Action=preload("res://scripts/action_ui.gd")
 const UI=preload("res://scripts/icon_ui.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const HomeLink=preload("res://scripts/campaign/home_link.gd")
 const APPS=[["juxin","巨信"],["camera","相机"],["news","新闻"],["map","地图"],["tasks","邻里互助"],["records","记录与核验"],["terminal","家庭"],["shop","商店"],["inventory","背包"],["notifications","通知中心"],["network","联机管理"],["settings","设置"]]
 const WIDE_APPS=["map","news","records","monitor","spiderbot","gallery","network"]
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
@@ -83,6 +84,7 @@ func dispose():
 	device=null; camera_app=null; backdrop=null; c=null
 
 func signature() -> int:
+	if c.handbook.page=="terminal": return hash(HomeLink.readout(c))
 	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active(): return c.game.guidance.presentation_signature()
 	# A hand changing from torch to phone, hunger ticking, or another
 	# player's movement must not destroy the active still or tape player.
@@ -262,6 +264,7 @@ func open(page: String,sound: bool=true):
 		if c.phone_power.docked(): return # Guests wait for the authoritative pickup.
 		pickup_page=""
 	if page=="terminal" and c.phone_facility.active(): page="monitor"
+	elif page=="monitor" and c.active and (c.public.get("cameras",{}).is_empty() or not c.public.flags.get("terminal_unlocked",false)): page="terminal"
 	if page in ["messages","wallet","character","upgrades"]:
 		juxin.tab={"messages":"chat","wallet":"wallet","character":"role","upgrades":"role"}[page]
 		if page=="upgrades": juxin.role_page="training"
@@ -286,9 +289,9 @@ func open(page: String,sound: bool=true):
 			c.request("equip_item","phone")
 		else: c.game.request_action("inventory_equip","phone")
 	if page=="fridge": c.open_panel(c.handbook.fridge_station); return
-	# Wide evidence pages use the right edge for tabs and the close button.
-	# Retire an already-visible preview, not its unread message or voice.
-	if page in ["call","records","monitor","spiderbot"]: c.services.notifications.clear_toast()
+	# Keep the top-right controls clear. Retire the preview, not the
+	# unread message or voice. Later messages stay in the normal queue.
+	if reserves_header(page): c.services.notifications.clear_toast()
 	c.game.hud.rules_visible=false
 	if is_instance_valid(c.game.reception): c.game.reception.finish(false)
 	if c.handbook.page=="spiderbot" and page!="spiderbot": c.spiderbot.leave()
@@ -398,8 +401,6 @@ func open(page: String,sound: bool=true):
 		"monitor":
 			if not device_online(page): device_offline()
 			elif not c.active: c.phone_facility.terminal(self)
-			elif not c.public.flags.get("terminal_unlocked",false): line("摄像头尚未连接。
-安装第一台摄像头后启用远程监看。")
 			else:
 				var robot_entry: Button
 				if c.public.get("spiderbot",{}).get("paired",false): robot_entry=button("SpiderBot · 移动检修镜头",open.bind("spiderbot"))
@@ -921,6 +922,8 @@ func cellular_online() -> bool: return c.phone_power.cellular_online()
 
 func online() -> bool:
 	return c.phone_power.online()
+func reserves_header(page: String) -> bool:
+	return page in WIDE_APPS or page in ["call","terminal","inventory","fridge"]
 func device_online(page: String) -> bool:
 	if page=="monitor" and c.phone_facility.active(): return true # Local receiver, not a home camera
 	if page=="spiderbot": return c.spiderbot.local_link()
@@ -931,8 +934,7 @@ static func ending_controller_pending(view: Dictionary) -> bool:
 	if not robot.get("owned",false) or not robot.get("destroyed",false) or int(story.get("version",0))!=2: return false
 	return view.get("stage","") in ["intake","safe_night"] or (story.get("event","")=="E-02" and story.get("world",{}).get("evacuation",{}).get("boarded",false))
 func device_offline():
-	apps.card(c.panel_body,"设备连接中断","请检查手机电量、Wi-Fi 开关和设备供电，并回到连接范围内。")
-	apps.action(c.panel_body,"网络设置",func(): settings.navigate("network"),"settings")
+	HomeLink.disconnected(self)
 func time_text() -> String:
 	return preload("res://scripts/campaign/phone_clock.gd").text(c.public,c.phone_facility.active(),float(c.game.state.get("elapsed",0)))
 

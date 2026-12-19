@@ -56,7 +56,7 @@ func reading_scene() -> bool:
 	# messages in the regular queue until the caption or its skip ends.
 	if c.dialogue_audio.current.get("source_key","") in ["camp_survivor","camp_pursuer_1"]: return true
 	if is_instance_valid(c.game.get("reception")) and c.game.reception.talking: return true
-	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.page in ["call","records","monitor","spiderbot"])
+	return c.panel.visible and (c.modal_key!="handbook" or c.handbook.phone.reserves_header(c.handbook.page))
 
 func advance_pending():
 	var c=services.c
@@ -214,14 +214,18 @@ func observe():
 		# the result. Keep the transcript, not a third, full-width popup.
 		var quiet=fact.has("registration") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in ["five_aunt_sms","five_dead_line","five_plate","five_blueprint","five_bypass_indicator","five_laundry_escape","five_train_terminal","five_train_observed","morning_knock","morning_echo","morning_return","morning_bowl","morning_stub","receipt","medic","meal"]
 		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
-	for key in d.get("cameras",{}): push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已接入，可以查看实时画面。","terminal","设备管家")
+	var home_visible=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="terminal"
+	for key in d.get("cameras",{}):
+		push("camera:"+key+":"+str(d.cameras[key].get("installed_at",0)),"新摄像头已安装",c.Layout.camera_label(key)+"已安装，打开「家庭」查看状态。","terminal","设备管家",not home_visible)
 	for row in d.get("phone_orders",[]):
 		var status=str(row.get("status","claimed")); var id=str(row.get("id",hash(row)))
 		push("order:"+id+":"+status,"新物品送达" if status in ["station","door"] else "配送进度",preload("res://scripts/campaign/item_catalog.gd").title(row.item)+" · "+c.Delivery.status(row),"messages","槐荫配送")
 	var robot=d.get("spiderbot",{}); var destroyed=robot.get("destroyed",false)
-	if robot.get("paired",false) and not destroyed: push("robot:paired","机器狗上线","SpiderBot 已配对，可以从摄像头 APP 进入移动镜头。","spiderbot","设备管家")
+	var first_pair=robot.get("paired",false) and not destroyed and not seen.has("robot:paired")
+	if first_pair: push("robot:paired","机器狗已配对","打开「家庭」，点 SpiderBot 接入移动镜头。","spiderbot","设备管家",not home_visible)
 	var online=not destroyed and robot.get("paired",false) and not robot.get("packed",true) and float(robot.get("battery",0))>0
-	if online and not robot_online: push("robot:online:"+str(d.get("total_time",0)),"机器狗已就绪","移动镜头已上线，可查看画面或远程操控。","spiderbot","设备管家")
+	if online and not robot_online and not first_pair:
+		push("robot:online:"+str(d.get("total_time",0)),"机器狗已就绪","移动镜头已上线，可查看画面或远程操控。","spiderbot","设备管家",not home_visible)
 	robot_online=online
 	if destroyed:
 		var key="robot:destroyed:"+str(robot.get("destroyed_at",0))

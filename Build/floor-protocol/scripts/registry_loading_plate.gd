@@ -6,6 +6,11 @@ const Visual=preload("res://scripts/registry_skin.gd")
 var caption: Label
 var progress: ProgressBar
 var amount: Label
+var cancel_label="":
+	set(value):
+		if cancel_label==value: return
+		cancel_label=value
+		queue_redraw()
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter=MOUSE_FILTER_IGNORE
@@ -62,4 +67,9 @@ func _draw():
 	draw_string(Visual.INDEX,Vector2(122,103),"NIGHT REGISTRY    /    07",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Visual.INK)
 	draw_texture_rect(Visual.WORDMARK,Rect2(95,127,448,168),false)
 	draw_line(Vector2(96,815),Vector2(617,815),Visual.RULE,1)
-	draw_string(Visual.BODY,Vector2(96,846),"先核验，再相信。",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Visual.MUTED)
+	if cancel_label.is_empty():
+		draw_string(Visual.BODY,Vector2(96,846),"先核验，再相信。",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Visual.MUTED)
+	else:
+		draw_rect(Rect2(96,826,47,26),Visual.RED)
+		draw_string(Visual.INDEX,Vector2(96,846),"ESC",HORIZONTAL_ALIGNMENT_CENTER,47,18,Visual.INK)
+		draw_string(Visual.BODY,Vector2(153,846),cancel_label,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Visual.INK)

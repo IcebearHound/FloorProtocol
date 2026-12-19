@@ -306,6 +306,11 @@ func mark_next():
 	var missing=required().filter(func(site):return not c.public.cameras.has(site))
 	if missing.is_empty(): return
 	var index=missing.find(c.handbook.tracked_place.trim_prefix("camera_"))
+	mark_site(missing[(index+1)%missing.size()])
+
+func mark_site(key: String) -> bool:
+	if not installing() or key not in required() or c.public.cameras.has(key): return false
 	c.handbook.tracked_event=""
 	c.handbook.map_route_mode="task"
-	c.handbook.tracked_place="camera_"+str(missing[(index+1)%missing.size()])
+	c.handbook.tracked_place="camera_"+key
+	return true

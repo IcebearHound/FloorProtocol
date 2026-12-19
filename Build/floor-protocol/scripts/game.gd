@@ -614,7 +614,10 @@ func _refresh_campaign_housing():
 
 func _sync_lobby():
 	if not authority or not multiplayer.has_multiplayer_peer() or multiplayer.get_peers().is_empty(): return
-	_lobby_update.rpc(roster,phase)
+	var state_name=phase
+	if phase=="lobby" and not campaign_loading.lobby_destination.is_empty():
+		state_name=campaign_loading.lobby_destination
+	_lobby_update.rpc(roster,state_name)
 
 @rpc("any_peer","call_remote","reliable")
 func _register_employee(employee_name: String,role: int,protocol_version: int=1,skin: String="",resume_token: String=""):
@@ -643,7 +646,7 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 	if is_instance_valid(campaign) and campaign.enabled:
 		var saved=campaign.member_identity(resume_token)
 		if not saved.is_empty(): roster[id]=saved
-	_lobby_update.rpc(roster,phase)
+	_sync_lobby()
 	if phase=="playing":
 		_spawn_player(id)
 		_round_boot.rpc_id(id,roster,state,practice)
@@ -660,10 +663,11 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 @rpc("authority","call_remote","reliable")
 func _lobby_update(data: Dictionary,server_phase: String):
 	roster=data
-	if server_phase=="lobby":
+	if server_phase=="lobby" or server_phase in campaign_loading.LOBBY_SCENES:
 		phase="lobby"
 		connection_deadline=0
 		hud.show_menu()
+		campaign_loading.stage_lobby(server_phase)
 	for id in players.keys():
 		if not roster.has(id):
 			players[id].queue_free()
@@ -773,6 +777,7 @@ func _apply_round_start():
 	snapshot_sequence=0
 	last_snapshot_sequence=0
 	phase="playing"
+	if is_instance_valid(campaign_loading.plate): campaign_loading.plate.cancel_label=""
 	ui_block=false
 	for key in world.doors:
 		world.doors[key].opened=false
@@ -799,7 +804,11 @@ func _input(event):
 		# Returning alone still lets background events reach GUI and player nodes.
 		get_viewport().set_input_as_handled()
 		return
-	if campaign_loading.busy or campaign_loading.foreground_claimed: get_viewport().set_input_as_handled(); return
+	if campaign_loading.busy or campaign_loading.foreground_claimed:
+		get_viewport().set_input_as_handled()
+		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
+			campaign_loading.cancel_lobby()
+		return
 	if not is_instance_valid(hud): return
 	if hud.modal==hud.CAMPAIGN_OVERWRITE:
 		if hud.input_campaign_overwrite(event): get_viewport().set_input_as_handled()

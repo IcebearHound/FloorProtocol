@@ -22,21 +22,41 @@ func click_key(id: String) -> bool:
 func dial():
 	game.menu_stage.present_network(game.hud,"join")
 	await process_frame; await process_frame
+	panel().name_field.text="槐荫巷十七号楼夜班住户小满02"
 	var field=panel().address_field
 	field.text="127.0.0.1:"+str(port); field.text_changed.emit(field.text)
+	if not marked("first-dial"): write("first-dial")
 	if not await click_key("NetworkJoin"): return false
 	return await wait_for(func():return game.phase=="lobby" and game.roster.size()==2,"admitted",15.)
+
+func abort_preview() -> bool:
+	var loader=game.campaign_loading
+	if host: loader.begin()
+	if not await wait_for(func():return loader.lobby_destination=="loading_home" and loader.busy,"both participants leave the switchboard together",18.): return false
+	var ticket=loader.generation
+	if not check(game.phase=="lobby" and game.players.is_empty() and not c.active and not FileAccess.file_exists(c.model.save_path),"loading the street never starts a shift"): return false
+	if not check(loader.plate.cancel_label==("返回值班室" if host else "离开房间"),"load plate shows local exit"): return false
+	await shot("handoff")
+	if not await join_at("before-abort"): return false
+	if host: key(KEY_ESCAPE); key(KEY_ESCAPE,false)
+	if not await wait_for(func():return loader.generation!=ticket and loader.lobby_destination.is_empty() and not loader.busy,"stopped loading returns both participants to the same lobby",12.): return false
+	await step(8)
+	if not check(not loader.visible and not game.ui_block and not is_instance_valid(loader.prepared_map) and game.phase=="lobby" and game.roster.size()==2 and not c.active and not FileAccess.file_exists(c.model.save_path),"no stale room, new save or lost teammate after cancellation"): return false
+	return await join_at("after-abort")
 
 func owner_route():
 	game.listen_port=port
 	game.boot_args.append("--host-test")
 	game.menu_stage.present_network(game.hud,"host")
 	await process_frame; await process_frame
+	panel().name_field.text="槐荫巷十七号楼夜班住户小满01"
 	if not await click_key("NetworkHost"): return
 	if not check(game.phase=="lobby","host created local room"): return
 	write("lobby")
+	if not await wait_for(func():return marked("first-dial"),"guest reached dial pad"): return
 	if not await wait_for(func(): return game.roster.size()==2,"client joined",20.): return
 	if not await roll_call(): return
+	if not await abort_preview(): return
 	if not await wait_for(func():return game.roster.size()==1 and panel().total==1,"departure removes only guest lamp",12.): return
 	write("empty")
 	if not await wait_for(func():return game.roster.size()==2,"new socket",12.): return
@@ -52,6 +72,7 @@ func guest_route():
 	game.selected_role=2
 	if not await dial(): return
 	if not await roll_call(): return
+	if not await abort_preview(): return
 	if not await click_key("NetworkBack"): return
 	if not await wait_for(func():return marked("empty"),"previous seat cleared",15.): return
 	if not await dial(): return
@@ -88,6 +109,16 @@ func play_scene():
 	await step(45)
 	if not check(c.panel.visible and c.handbook.page=="network","in-game group on handset"): return
 	await shot("roster")
+	for id in game.roster:
+		var player=c.panel_body.find_child("NetworkPlayer_"+str(id),true,false)
+		var full=game.roster[id].name
+		var found=false
+		if is_instance_valid(player):
+			for face in player.find_children("*","Label",true,false):
+				if face.accessibility_name!=full: continue
+				var w=face.get_theme_font("font").get_string_size(face.text,HORIZONTAL_ALIGNMENT_LEFT,-1,face.get_theme_font_size("font_size")).x
+				found=w<=face.size.x and face.text.ends_with("01" if id==1 else "02")
+		check(found,"phone card shows distinct suffix of "+full)
 	var strip=c.panel_body.find_child("NetworkRosterTitle",true,false)
 	check(strip.size.y<60 and strip.get_child(0).size.x>65,"horizontal roster heading")
 	var network=c.handbook.phone.network

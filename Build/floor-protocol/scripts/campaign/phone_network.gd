@@ -92,6 +92,7 @@ func resident(grid: Control,id: int):
 	var label=ui.text(details,member.name,22)
 	label.autowrap_mode=TextServer.AUTOWRAP_OFF; label.clip_text=true
 	label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	preload("res://scripts/member_label.gd").fit(label,member.name)
 	top.tooltip_text=member.name
 	var role=g.ROLES[clampi(int(member.role),0,g.ROLES.size()-1)]
 	if id==1: role+="    房主"

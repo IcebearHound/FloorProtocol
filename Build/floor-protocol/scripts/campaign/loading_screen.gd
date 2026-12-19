@@ -8,6 +8,7 @@ var generation=0
 var resources={}
 var pending_requests={}
 var panel: ColorRect
+var plate
 var caption: Label
 var progress: ProgressBar
 var prepared_map: Node3D
@@ -75,6 +76,57 @@ func resume_background():
 	background_paused=false
 const PACKAGE="res://scenes/neighborhood/huaiyin_v6_package.res"
 const SCENES=["res://scenes/neighborhood/huaiyin_v6.scn","res://scenes/safe07_intake.tscn"]
+# The host advertises a destination, never a client-supplied resource path.
+# Until the actual round arrives this is only a static, disabled scene. It
+# cannot advance the clock, write a save, assign a bed or grant readiness.
+const LOBBY_SCENES={"loading_home":SCENES[0],"loading_intake":SCENES[1]}
+var lobby_destination=""
+var lobby_preparing=false
+
+func remote_curtain():
+	cancel()
+	busy=true; game.ui_block=true; game.pointer.suspend()
+	show(); pause_background()
+	caption.text="正在同步街区 · 读取地图"; progress.value=0
+
+func stage_lobby(status: String):
+	if game.authority or game.phase!="lobby": return
+	if status not in LOBBY_SCENES:
+		if not lobby_destination.is_empty(): cancel()
+		return
+	if status==lobby_destination: return
+	remote_curtain()
+	lobby_destination=status; lobby_preparing=true
+	plate.cancel_label="离开房间"
+	var ticket=generation
+	if not pending_requests.is_empty(): await drain_requests()
+	if ticket!=generation: return
+	var path=LOBBY_SCENES[status]
+	var loaded=await prepare_resources(path,ticket)
+	if ticket!=generation: return
+	lobby_preparing=false
+	if not loaded:
+		if busy: finish(false)
+		return
+	caption.text="等房主交接钥匙" if path==SCENES[0] else "等房主核对接待名单"
+
+func receive_round(path: String,assemble: bool) -> bool:
+	# The round may reach a slower guest during preparation or a faster
+	# one after the map is staged. Consume the same generation exactly once.
+	if busy and assemble and LOBBY_SCENES.get(lobby_destination)==path:
+		var ticket=generation
+		game.ui_block=true; game.pointer.suspend()
+		while lobby_preparing and ticket==generation: await get_tree().process_frame
+		if ticket!=generation: return false
+		lobby_destination=""
+		return prepared_path==path and is_instance_valid(prepared_map)
+	# Guests joining a running game have not been in its lobby.
+	remote_curtain()
+	var ticket=generation
+	if not pending_requests.is_empty(): await drain_requests()
+	if ticket!=generation: return false
+	return await prepare_resources(path,ticket,assemble)
+
 func prime(owner):
 	game=owner
 	if early_started_us>0: return
@@ -95,7 +147,7 @@ func resource_label(asset: String) -> String:
 func setup(owner):
 	game=owner; layer=40
 	panel=ColorRect.new(); panel.color=Color("100e10"); panel.theme=game.hud.theme; panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(panel)
-	var plate=preload("res://scripts/registry_loading_plate.gd").new(); panel.add_child(plate)
+	plate=preload("res://scripts/registry_loading_plate.gd").new(); panel.add_child(plate)
 	caption=plate.caption; progress=plate.progress
 	startup_indicator=load("res://scripts/menu_resource_indicator.gd").new()
 	startup_indicator.loading=self
@@ -430,6 +482,10 @@ func begin(resume: bool=false):
 	generation+=1
 	var ticket=generation
 	busy=true; game.ui_block=true; game.pointer.suspend()
+	if game.authority and game.phase=="lobby" and (not resume or saved.data.stage not in ["facility","complete"]):
+		lobby_destination="loading_home" if path==SCENES[0] else "loading_intake"
+		plate.cancel_label="返回值班室"
+		game._sync_lobby()
 	var warmed=prepared_path==path and is_instance_valid(prepared_map) and prepared_map.get_meta("startup_warmed",false)
 	if warmed:
 		# Hand the exact staged scene to the chapter without another loading page.
@@ -852,6 +908,14 @@ func drain_requests():
 	var cache=load("res://scripts/campaign/startup_scene_cache.gd")
 	if cache.task>=0: await cache.check(self,generation)
 
+func cancel_lobby():
+	# After the handoff the host owns the save and the new game is live.
+	if not busy or game.phase!="lobby" or lobby_destination.is_empty(): return
+	if game.authority: cancel()
+	else:
+		game.return_menu()
+		game.menu_stage.present_network(game.hud,"join")
+
 func cancel():
 	# Synchronous cancellation must suspend partial callbacks before model/public
 	# revert. Deferred tree/skin work may still arrive before queue_free flushes.
@@ -909,6 +973,10 @@ func discard_map():
 	prepared_path=""
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func finish(playing: bool,keep_prepared: bool=false):
+	if is_instance_valid(plate): plate.cancel_label=""
+	if not lobby_destination.is_empty():
+		lobby_destination=""; lobby_preparing=false
+		if not playing and game.authority and game.phase=="lobby": game._sync_lobby()
 	var background_only=preloading and not foreground_claimed and not busy
 	if keep_prepared and not playing and is_instance_valid(prepared_map): prepared_map.hide()
 	resume_background()
