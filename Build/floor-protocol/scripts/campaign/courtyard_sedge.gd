@@ -7,9 +7,20 @@ const Soil=preload("res://shaders/courtyard_bank.gdshader")
 const FIELD=Rect2(-56,-48,96,100)
 const RES=Vector2i(960,1000)
 const Branch=preload("res://shaders/courtyard_frond.gdshader")
+const CEDAR="res://assets/huaiyin-v6-courtyard-cedar.res"
 static var fan: ArrayMesh
 static var fern: ArrayMesh
 static var shrub: ArrayMesh
+
+static func cedar_boughs(cedar: ArrayMesh) -> ShaderMaterial:
+	var coat=ShaderMaterial.new()
+	coat.shader=preload("res://shaders/courtyard_cedar.gdshader")
+	coat.set_shader_parameter("foot",cedar.get_meta("foot"))
+	coat.set_shader_parameter("meter",cedar.get_meta("scale"))
+	coat.set_shader_parameter("bark",preload("res://huaiyin_v6/assets/trailer/BarkDecidious.jpg"))
+	coat.set_shader_parameter("grain",preload("res://assets/fieldwork/ash.png"))
+	coat.set_shader_parameter("wash",preload("res://assets/fieldwork/rain_limewash.png"))
+	return coat
 
 static func apply(garden: Node3D):
 	if garden.has_meta("sedge") or not garden.has_node("PlantBatches"): return
@@ -32,11 +43,23 @@ static func apply(garden: Node3D):
 		fan=make_fan()
 		fern=make_fronds(false)
 		shrub=make_fronds(true)
+	var cedar: ArrayMesh=load(CEDAR)
+	var needles=cedar_boughs(cedar)
+	var conifers=0
 	var tiles=0; var count=0; var ferns=0; var hedges=0
 	for tile in garden.get_node("PlantBatches").get_children():
 		if not tile is MultiMeshInstance3D: continue
 		var mesh: ArrayMesh
 		match str(tile.name).get_slice("_",0):
+			"Tree":
+				if not str(tile.name).begins_with("Tree_Type2__1_"): continue
+				mesh=cedar
+				tile.material_override=needles
+				# Always keep this silhouette. The aperture of each camera,
+				# rather than a distance switch, decides its needle detail.
+				tile.visibility_range_end=0.
+				tile.visibility_range_end_margin=0.
+				conifers+=tile.multimesh.instance_count
 			"Grass":
 				mesh=fan
 				tile.visibility_range_end=44.
@@ -53,7 +76,7 @@ static func apply(garden: Node3D):
 	for child in garden.get_children():
 		if child is MeshInstance3D and child.mesh==old_bush:
 			child.mesh=shrub
-	garden.set_meta("sedge",{"tiles":tiles,"banks":banks,"fans":count,"ferns":ferns,"hedges":hedges,"ms":(Time.get_ticks_usec()-started)*.001})
+	garden.set_meta("sedge",{"conifers":conifers,"tiles":tiles,"banks":banks,"fans":count,"ferns":ferns,"hedges":hedges,"ms":(Time.get_ticks_usec()-started)*.001})
 
 static func shade_map(garden: Node3D) -> ImageTexture:
 	# UV on the original terrain is in surveyed metres, independent of camera

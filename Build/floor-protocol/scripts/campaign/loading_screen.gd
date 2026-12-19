@@ -141,7 +141,7 @@ func resource_label(asset: String) -> String:
 	if not runtime_ready: return "准备入住"
 	if asset==PACKAGE or asset==startup_package_path: return "街区地图"
 	if "/page_" in asset: return "街道"
-	if asset.ends_with("courtyard_garden.scn"): return "庭院"
+	if asset.ends_with("courtyard_garden.scn") or asset.ends_with("courtyard-cedar.res"): return "庭院"
 	if asset.ends_with("hospital_upper.scn"): return "医院"
 	if "resident_" in asset: return "邻居"
 	return "生活设施"
@@ -633,6 +633,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			if ResourceLoader.exists(cabinets): paths.append(cabinets)
 			paths.append(load("res://scripts/campaign/huaiyin_hospital.gd").ADDITION)
 			paths.append(load("res://scripts/campaign/huaiyin_courtyard.gd").ADDITION)
+			paths.append(load("res://scripts/campaign/courtyard_sedge.gd").CEDAR)
 			paths.append(load("res://scripts/campaign/huaiyin_sewer_layout.gd").HARDWARE)
 			if RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]: paths.append(load("res://scripts/campaign/huaiyin_render_budget.gd").TREE_LOD)
 		var cuts=load("res://scripts/campaign/vent_geometry_cut.gd").CACHE_PATH

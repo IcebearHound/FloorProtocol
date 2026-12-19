@@ -356,3 +356,5 @@ assets/after_hours/ 的便利店与披萨店台词用原创文本和虚构人物
 assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-TTS VoiceDesign 离线合成（版本同上），另制按键音、听筒落座和线路底噪。车窗的回忆与物件重新使用 exchange_night、behind_glass、carriage_condensation、night_seats、clinic_linen、folded_linen、shelter_tag、vulcanite 与 old_brass 等原画。
 
 101 的杯身和茶具使用既有的 china_ware 等原创材质，杯耳保留自本项目的 office/mug；assets/steep/dry_cup.wav 为水流、气泡与陶瓷共鸣的原创合成音效。
+
+庭院雪松由本项目在 dev/bake_courtyard_cedar.gd 中建模，沿用原庭院种植点的朝向与尺寸。树身使用本地 trailer 的 BarkDecidious.jpg 与本项目 ash、rain_limewash 纹理，针叶和风动为原创着色。
