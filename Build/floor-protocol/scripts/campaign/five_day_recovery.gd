@@ -5,10 +5,13 @@ var w:
 	get: return _world.get_ref() if _world else null
 	set(value): _world=weakref(value)
 var c
+const Trail=preload("res://scripts/campaign/water_stair.gd")
+var trail
 var work=preload("res://scripts/campaign/five_day_recovery_work.gd").new()
 
 func setup(world):
 	w=world; c=w.c; work.setup(self)
+	trail=null
 	for room in 3:
 		var bed=c.targets[w.preparation.sleep.BEDS[room]]
 		var at=bed.get_parent().to_global(bed.get_meta("approach",bed.position))-c.ORIGIN
@@ -78,22 +81,58 @@ func dialogue(task: String) -> String:
 	if task=="repair_shutter": return "卷帘扣紧了。外面的脚步声没停。"
 	if task=="repair_inner": return "插销终于推到底了。"
 	if task.begins_with("patch_"): return "这扇窗封严了。"
-	if task=="sweep_lower": return "楼梯下没人。扶手上有一道湿痕，一直往上。"
-	if task=="sweep_0": return "西卧室没人。电视是关的，屏幕上有一块擦过的地方。"
-	if task=="sweep_1": return "南卧室没人。床底下有股潮味，像刚下过雨。"
-	if task=="sweep_2": return "北卧室没人。枕头上，压着一小块方方正正的印子。"
+	if task=="sweep_lower": return "我没动。湿脚印自己往上走了几级。"
+	if task=="sweep_0": return "西卧室的电视没开。有人从里面擦过屏幕。"
+	if task=="sweep_1": return "南卧室的窗是封死的。水从床底下渗出来。"
+	if task=="sweep_2": return "北卧室的枕头响了两声。上面只剩一块手机大小的湿印。"
 	if task=="repair": return "入口修复完毕。检查卫生间储备后，回卧室休息。"
 	return ""
 
 func visuals():
 	var f=c.public.five_day
-	for task in ["sweep_lower","sweep_0","sweep_1","sweep_2"]:
-		var key="five_clear_lower" if task=="sweep_lower" else "five_clear_room_"+task.trim_prefix("sweep_")
-		if is_instance_valid(c.targets.get(key)): c.targets[key].collision_layer=4 if f.event=="D4-04" and not f.done.has(task) else 0
-	if f.event!="D4-04": return
-	work.visuals()
+	var needed=f.event=="D4-04" and f.done.has("repair_shutter") and f.done.has("repair_inner")
+	if needed and not is_instance_valid(trail):
+		trail=Trail.new()
+		trail.setup(w)
+	for i in Trail.TASKS.size():
+		var key=Trail.KEYS[i]
+		if not is_instance_valid(c.targets.get(key)): continue
+		var live=needed and w.Rules.available(c.public,w.Rules.find_task(c.public,Trail.TASKS[i]))
+		c.targets[key].collision_layer=4 if live else 0
+	if f.event=="D4-04": work.visuals()
 
-func inputs(delta: float,held: Dictionary): work.inputs(delta,held)
+func inputs(delta: float,held: Dictionary):
+	work.inputs(delta,held)
+	var f=c.model.data.five_day
+	if f.event!="D4-04" or not is_instance_valid(trail): return
+	# A held key is not a sighting. Preserve the original cooperative
+	# half-search, but feed its clock only from a live, unobstructed eye.
+	for id in held.keys():
+		if held[id].task in Trail.TASKS: held.erase(id)
+	for i in Trail.TASKS.size():
+		var task=Trail.TASKS[i]
+		if f.done.has(task): continue
+		var target=c.targets[Trail.KEYS[i]]
+		if target.collision_layer==0: continue
+		var hold=f.holds.get(task,{})
+		var owner=int(hold.get("actor",0))
+		var observers=c.game.players.keys()
+		if owner in observers:
+			observers.erase(owner)
+			observers.push_front(owner)
+		for id in observers:
+			if held.has(id): continue
+			var p=c.game.players[id]
+			if p.monitor or p.captured or p.lift_riding or p.revive_target!=0 or not w.interaction.looking(p,target): continue
+			var who=w.request_context(id,Trail.KEYS[i])
+			if who.is_empty() or not guard(task).is_empty(): continue
+			if owner!=id:
+				if owner>0: claim_work(f.event,task,who)
+				if not w.Rules.start_hold(c.model,f.event,task,who).ok: continue
+			who.task=task
+			who.held=true
+			held[id]=who
+			break
 func claim_work(event: String,task: String,who: Dictionary):
 	work.claim(event,task,who)
 	# A released or unreachable worker must not retain the only work slot.

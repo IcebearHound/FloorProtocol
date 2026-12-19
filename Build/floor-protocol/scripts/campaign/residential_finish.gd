@@ -68,6 +68,11 @@ static func network_shelf(map: Node3D,layer: int):
 		b.tube([Vector3(x,.024,.079),Vector3(x,.024,.115),Vector3(.123,.022,.134+.008*i),Vector3(.161,.038,.105),Vector3(.165,.056,-.107)],.004,[b.CLAY,b.IVORY,b.NAVY][i],b.PAINT)
 	b.mount(rig,"NetworkShelves",layer)
 
+static func north_pillow(b,side: int) -> Vector3:
+	var at=Vector3(-.012,4.529,5.355+side*.38)
+	b.pillowcase(at,Vector3(.505,.235,.755),b.NAVY,-.114)
+	return at+Vector3(.012,.116,0.)
+
 static func bedrooms(home,visual,layer):
 	# Clear the front corners for the charging pads before HomeLighting
 	# binds the lamps. Move the original anchors and their colliders together.
@@ -81,7 +86,7 @@ static func bedrooms(home,visual,layer):
 	b.soft(Vector3(1.17,4.41,5.367),Vector3(1.866,.115,1.663),.049,Color("adc2b8"),b.CLOTH,Basis.IDENTITY,.038)
 	for side in [-1,1]:
 		b.pillowcase(Vector3(3.58,4.54,-5.008+side*.335),Vector3(.524,.244,.665),b.CLAY,.071)
-		b.pillowcase(Vector3(-.012,4.529,5.355+side*.38),Vector3(.505,.235,.755),b.NAVY,-.114)
+		north_pillow(b,side)
 	b.throw_over(Vector3(1.971,4.53,-5.011),1.674,.593,Color("ad6141"),-PI/2)
 	b.throw_over(Vector3(1.675,4.47,5.367),1.701,.63,Color("476077"),PI/2)
 	b.book(Vector3(.321,4.648,2.667),b.CLAY,.08)

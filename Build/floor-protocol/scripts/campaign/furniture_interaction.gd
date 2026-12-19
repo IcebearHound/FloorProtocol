@@ -85,9 +85,14 @@ func seat_facing(mesh: MeshInstance3D,bounds: AABB) -> Vector3:
 func session(id: int) -> Dictionary:
 	return c.public.get("furniture_sessions",{}).get(str(id),{})
 
+func available(key: String,data: Dictionary) -> bool:
+	if not furniture.has(key): return false
+	# The enforced night search has its own group sleep, not a nap.
+	return not (furniture[key].bed and data.get("five_day",{}).get("event")=="D4-04")
+
 func hint(key: String) -> String:
 	if not session(c.game.multiplayer.get_unique_id()).is_empty(): return "[ Q / 空格 ] 起身"
-	if furniture.has(key): return "[ Q ] 躺下休息" if furniture[key].bed else "[ E ] 坐下"
+	if available(key,c.public): return "[ Q ] 躺下休息" if furniture[key].bed else "[ E ] 坐下"
 	return ""
 
 func input(event: InputEvent) -> bool:
@@ -98,7 +103,7 @@ func input(event: InputEvent) -> bool:
 		return code in [KEY_E,KEY_C]
 	if code not in [KEY_E,KEY_Q]: return false
 	var key=c.aim()
-	if furniture.has(key) and code==(KEY_Q if furniture[key].bed else KEY_E): c.request("furniture","rest",key); return true
+	if available(key,c.public) and code==(KEY_Q if furniture[key].bed else KEY_E): c.request("furniture","rest",key); return true
 	return false
 
 func transact(id: int,value: String,key: String):
@@ -111,7 +116,7 @@ func transact(id: int,value: String,key: String):
 		var at=Vector3(row.exit[0],row.exit[1],row.exit[2])
 		if not c.residential_space.clear_position(c,at): c.send_message(id,"起身位置被挡住了，请同伴让开。"); return
 		release(id); return
-	if value!="rest" or not furniture.has(key) or p.downed or p.hidden or p.traversing or p.lift_riding or p.carrying_cargo() or c.life_view.sleeping: return
+	if value!="rest" or not available(key,c.model.data) or p.downed or p.hidden or p.traversing or p.lift_riding or p.carrying_cargo() or c.life_view.sleeping: return
 	if not c.Reach.accessible(p,c.targets[key],2.2): return
 	if not session(id).is_empty(): return
 	var item=furniture[key]

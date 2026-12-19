@@ -54,6 +54,9 @@ func _ready():
 	for key in ["bag_open","bag_close","cloth","switch","battery_insert","bandage","recorder_arm","scanner","pickup","work","step_metal","step_heavy","step_scrape"]:
 		samples[key]=load("res://assets/audio/%s.wav" % key)
 	for key in ["metro_arrival","metro_chime","metro_depart"]: samples[key]=load("res://assets/audio/"+key+".wav")
+	samples["step_wet"]=preload("res://assets/landing-step_wet.res")
+	samples["bed_drip"]=preload("res://assets/landing-bed_drip.res")
+	samples["bed_ring"]=preload("res://assets/landing-bed_ring.res")
 	samples["locker_tap"]=samples.click
 	samples["rain_tap"]=preload("res://assets/audio/registry_rain/knuckle.ogg")
 	samples["locker_rattle"]=samples.door

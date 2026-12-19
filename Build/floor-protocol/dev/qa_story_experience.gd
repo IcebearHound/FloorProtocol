@@ -177,7 +177,7 @@ func run():
 	chapter.refresh_objective_hud(.1)
 	check(chapter.task_progress.text.contains("1 / 4") and chapter.task_progress_bar.value==50,"two doors and one of four rooms are half the physical work")
 	f.done.sweep_0=true; chapter.refresh_objective_hud(.1)
-	check(chapter.milestone_receipt.visible and chapter.milestone_receipt.text.contains("西卧室没人"),"the result of a search replaces its instruction")
+	check(chapter.milestone_receipt.visible and chapter.milestone_receipt.text.contains("手印在玻璃里面"),"the result of a search replaces its instruction")
 	chapter.paused=true; chapter.refresh_objective_hud(20)
 	check(not chapter.milestone_receipt.visible and chapter.objective.text.contains("暂停"),"pause hides receipt and keeps pause notice")
 	chapter.paused=false; chapter.panel.show(); chapter.refresh_objective_hud(.1)

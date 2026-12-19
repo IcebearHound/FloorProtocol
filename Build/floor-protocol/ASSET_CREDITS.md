@@ -358,3 +358,5 @@ assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-
 101 的杯身和茶具使用既有的 china_ware 等原创材质，杯耳保留自本项目的 office/mug；assets/steep/dry_cup.wav 为水流、气泡与陶瓷共鸣的原创合成音效。
 
 庭院雪松由本项目在 dev/bake_courtyard_cedar.gd 中建模，沿用原庭院种植点的朝向与尺寸。树身使用本地 trailer 的 BarkDecidious.jpg 与本项目 ash、rain_limewash 纹理，针叶和风动为原创着色。
+
+第四夜的脚印、电视水汽、床边积水和枕上压痕共用本项目的 carriage_condensation 与 palm 纹理。assets/landing-*.res 为 dev/bake_damp_foley.gd 原创合成的湿脚步、滴水和振动声。

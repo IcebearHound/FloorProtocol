@@ -1055,7 +1055,7 @@ func publish_finished_task(event: String,task: String,who: Dictionary,response: 
 		# these actions. A separate seven-second toast outlives the question
 		# and can contradict the next instruction after the call.
 		var opening_receipt=event in ["D1-01","D1-02","D1-03"]
-		if actor>0 and not spoken_call and not opening_receipt and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D4-01"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken","D4-02/food","D4-02/water","D4-02/pickup","D4-02/order","D4-02/fetch","D4-02/lure"]:
+		if actor>0 and not spoken_call and not opening_receipt and not (event=="D4-04" and task.begins_with("sweep_")) and event not in ["D2-02","D2-03","D2-04","D3-01","D3-02","D3-03","D3-04","D3-05","D4-01"] and event+"/"+task not in ["D2-01/label","D2-01/real_label","D3-06/chicken","D4-02/food","D4-02/water","D4-02/pickup","D4-02/order","D4-02/fetch","D4-02/lure"]:
 			c.send_message(int(who.id),response.text,"activity")
 	else:
 		c.model.data.five_day["last_line"]=line
