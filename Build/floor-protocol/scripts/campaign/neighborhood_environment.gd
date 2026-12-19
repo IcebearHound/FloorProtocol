@@ -82,6 +82,9 @@ func update_v6(c):
 		lamps.install(c.map,c.home_lighting.LAYER)
 		weather=preload("res://scripts/campaign/street_weather.gd").new()
 		weather.mount(c)
+		var tower=c.map.get_node_or_null("Buildings/T08/flat_Lshape_vertical_stripes")
+		if tower:
+			preload("res://scripts/campaign/seventh_window.gd").new().mount(c,tower)
 	# update_environment and district_view can reset energy on stage changes.
 	last_minute=-1
 	sync_clock(c,Clock.minutes(c.public),c.Household.evening(c.public))

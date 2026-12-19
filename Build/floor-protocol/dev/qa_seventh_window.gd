@@ -1,0 +1,65 @@
+extends "res://dev/qa_eye_focus.gd"
+## Walk from the original 101 save. Do not move the apartment, tweak a
+## detector, position a player, write a fact or force a camera FOV.
+const Pane=preload("res://scripts/campaign/seventh_window.gd")
+var room
+var observed=false
+
+func route():
+	for pair in [
+		[[],[0.]],[[0,700,830,1250,1650],[0.,.7,.83,1.25,1.65,2.30]],
+		[[0,84],[0.]],[[0,560,395],[0.]],[[0,260],[0.,.26,.91]]]:
+		var t=Pane.programme({"offsets":pair[0]})
+		var correct=t.size()==pair[1].size()
+		if correct:
+			for i in t.size(): correct=correct and is_equal_approx(t[i],pair[1][i])
+		check(correct,"one late reply for valid taps, no invented pattern otherwise "+str(t))
+	room=c.map.get_node("Buildings/T08/flat_Lshape_vertical_stripes/SeventhWindow")
+	if not check(room.age<0 and room.lamps.is_empty(),"no premature light in the bedroom"): return
+	if not await phone("sms"): return
+	if not await physical("parcel"): return
+	if not check(observed,"first-person walk and examination complete"): return
+	check(not is_instance_valid(room),"window gone after leaving the public lane")
+
+func step(count: int=1):
+	await super.step(count)
+	if observed or not is_instance_valid(room) or room.age<0.: return
+	if p.camera.global_position.z-room.global_position.z< -34.: return
+	observed=true
+	var forward=Input.is_action_pressed("forward")
+	var sprint=Input.is_action_pressed("sprint")
+	Input.action_release("forward"); Input.action_release("sprint")
+	await study_room()
+	if forward: Input.action_press("forward")
+	if sprint: Input.action_press("sprint")
+
+func study_room():
+	var expected=Pane.programme(c.public.evidence.get(Pane.Trace.KEY,{}))
+	check(room.taps==expected,"actual household intervals")
+	var target=room.lamps[-1]
+	await step(19)
+	for i in 290:
+		if room.age>room.taps[-1]+.6: break
+		await step()
+	print("AT_WINDOW ",p.position-c.ORIGIN," target ",target.global_position-c.ORIGIN," fov ",p.camera.fov)
+	if not check(target.is_visible_in_tree() and room.watches(p,target.global_position,false) and room.vanished<0.,"unmarked apartment in the natural view"): return
+	await capture_endpoint("daylight")
+	var facts=c.public.evidence.duplicate(true)
+	var done=c.public.five_day.done.duplicate(true)
+	var previous=game.pointer
+	game.pointer=LensPointer.new()
+	game.pointer.game=game; game.pointer.focused=true
+	left(true); await step(2); left(false); await step(4)
+	var pose=p.camera.global_position
+	await aim(target)
+	await step(51)
+	check(room.vanished<0.,"ordinary attention never triggers the reply")
+	left(true); await step(21)
+	check(p.study.held and p.camera.fov<46. and p.camera.global_position.distance_to(pose)<.055,"ordinary lens, stationary feet")
+	await capture_endpoint("visitor")
+	await step(82)
+	check(room.answered and room.vanished>0.4 and not room.lamps.slice(0,-1).any(func(l):return l.visible),"just the wet glass, the last knock behind us")
+	await capture_endpoint("print")
+	left(false); await step(15)
+	game.pointer=previous
+	check(facts==c.public.evidence and done==c.public.five_day.done and is_equal_approx(p.camera.fov,game.walking_fov),"same household record and untouched errands")

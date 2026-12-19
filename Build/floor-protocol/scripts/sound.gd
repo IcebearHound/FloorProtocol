@@ -55,6 +55,7 @@ func _ready():
 		samples[key]=load("res://assets/audio/%s.wav" % key)
 	for key in ["metro_arrival","metro_chime","metro_depart"]: samples[key]=load("res://assets/audio/"+key+".wav")
 	samples["locker_tap"]=samples.click
+	samples["rain_tap"]=preload("res://assets/audio/registry_rain/knuckle.ogg")
 	samples["locker_rattle"]=samples.door
 	samples["radio"]=samples.alien_078
 	samples["record"]=samples.alien_021
@@ -345,7 +346,7 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
-	if key in ["door","locker_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_"):
+	if key in ["door","locker_tap","rain_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_"):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 
 static func chapter_music(view: Dictionary) -> Dictionary:

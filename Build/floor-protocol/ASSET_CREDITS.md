@@ -287,9 +287,9 @@ The giant head is extracted and sculpted from the previously imported `Character
 - `rules.png`：旧纸质《本层须知》，关于夜访登记和门外多敲一声的告示，红章、胶带。
 - `relief.png`：穿深色衣服、侧头窥视的成年访客，透明底。门板、门框在同一 3D 场景里遮挡人像。
 
-`assets/ui/registry/rain/` 中的美术由同一工具生成。正面雨窗将七楼雨廊 `passage.png`、伞下访客 `visitor.png` 和湿手印遮罩 `palm.png` 合成在一块玻璃上，窗边贴着 `notice.png`。读档楼窗共用湿手印遮罩。菜单沿用干刷朱砂笔触 `stroke.png` 和横向旧档案纸 `docket.png`。
+`assets/ui/registry/rain/` 中的美术由同一工具生成。正面雨窗将七楼雨廊 `passage.png`、伞下访客 `visitor.png` 和湿手印遮罩 `palm.png` 合成在一块玻璃上，窗边贴着 `notice.png`。读档楼窗共用湿手印遮罩。首日去驿站时，街角高楼的窗后沿用红伞访客和这张湿手印。菜单沿用干刷朱砂笔触 `stroke.png` 和横向旧档案纸 `docket.png`。
 
-环境音和拟音由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，未使用外部录音。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 用于值班室雨窗和加载画面的楼窗。
+环境音和拟音由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，未使用外部录音。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 用于值班室雨窗、加载画面的楼窗和首日街角的回声。
 
 ## 槐荫里 · 住宅与随身物品
 
