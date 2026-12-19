@@ -1,4 +1,5 @@
 extends Node
+const ExitGate=preload("res://scripts/campaign/house_exit_gate.gd")
 const SupplyGain=preload("res://scripts/campaign/supply_gain.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
@@ -1827,10 +1828,19 @@ func query_aim() -> String:
 		if base_key=="portable_radio" and Domestic.radio_location(public,Layout.house_for_key(key))!="living": continue
 		var at=Reach.nearest(target,camera.global_position); var distance=camera.global_position.distance_to(at)
 		var alignment=forward.dot((at-camera.global_position).normalized())
-		var nearby=door_nodes.has(key) and distance<1.9
-		# At the upstairs landing a closed bedroom door can be behind the
-		# player. Keep side-pull assistance for closing an open leaf only.
-		if nearby and (key.begins_with("interior_") or base_key in ["bedroom_door","bath_door","hall_door"]) and not public.flags.get(key+"_open",false): nearby=false
+		var nearby=false
+		var side_pull=false
+		if door_nodes.has(key):
+			# Direct hits have already won. Don't reach through a closer counter
+			# or let a door three metres away win a 24 degree near miss.
+			if distance>=1.9:
+				if alignment<.996 or (not hit.is_empty() and camera.global_position.distance_to(hit.position)+.16<distance): continue
+			elif public.flags.get(key+"_open",false):
+				# Pull a leaf from the side, or behind you *while escaping*.
+				# A stationary player looking into a room isn't facing the exit.
+				var away=(camera.global_position-at).normalized()
+				nearby=alignment>.15 or p.velocity.dot(away)>.66
+				side_pull=nearby and alignment<=.91
 		if base_key=="bed" and distance<2.0:
 			nearby=(forward.y<-.2 and alignment>.5) or not State.FiveDay.tasks(public,"bed").is_empty()
 		# A spent target on this crowded bench must not hand its prompt to
@@ -1839,7 +1849,9 @@ func query_aim() -> String:
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
-		var candidate_score=distance-(.4 if nearby else 0)
+		# Aimed items beat the optional shoulder pull. A direct ray to
+		# the door or its moving peer is handled before the assist pass.
+		var candidate_score=distance+(broad_range if side_pull else -.4 if nearby else 0.)
 		# The speakers sit a palm apart. Keep a direct hit, but don't let
 		# the nearer cabinet steal a glance above the rack or at its twin.
 		if key in ["pipe","five_wired_speaker"] and public.get("five_day",{}).get("event","")=="D5-05":
@@ -1912,6 +1924,10 @@ func _survival_feedback(id: int,kind: String):
 func request_door(key: String,source: String=""):
 	# The five-day world and general controls both land here, before sending
 	# the real request. Never echo a blocked tap on another player's client.
+	if ExitGate.locked(public,key):
+		icon_hints.rattle()
+		preload("res://scripts/world_interaction_audio.gd").play(self,targets.get(key),"lock_cam")
+		return
 	if key=="home_door" and five_day.enabled() and five_day.latch_held(public,key):
 		icon_hints.rattle()
 		var pivot=door_pivot(key)
@@ -2361,6 +2377,7 @@ func _process(delta: float):
 
 func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.leaf=null
+	icon_hints.interlock={}
 	icon_hints.drive_axis=null
 	icon_hints.grip={}
 	icon_hints.pad=null
@@ -2407,7 +2424,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		crosshair.hide()
 	five_day.refresh_hold_attempt(key)
 	icon_hints.leaf=door_pivot(key)
-	if icon_hints.leaf: icon_hints.requested_open=public.flags.get(key+"_open",false)
+	if icon_hints.leaf:
+		icon_hints.requested_open=public.flags.get(key+"_open",false)
+		if ExitGate.locked(public,key): icon_hints.interlock=ExitGate.seal(public,key)
 	prompt.text=actions.context_hints(key) if not panel.visible and actions.talking.is_empty() else ""
 	if not panel.visible and actions.talking.is_empty():
 		if Till.branch(self,key):prompt.text=Till.hint(self,key)
@@ -2564,7 +2583,6 @@ func tick(delta: float):
 
 func update_doors(delta: float):
 	const Separation=preload("res://scripts/campaign/door_separation.gd")
-	const ExitGate=preload("res://scripts/campaign/house_exit_gate.gd")
 	const BathWindow=preload("res://scripts/campaign/bathroom_window.gd")
 	const Shutter=preload("res://scripts/campaign/garage_shutter.gd")
 	const Doors=preload("res://scripts/campaign/huaiyin_doors.gd")

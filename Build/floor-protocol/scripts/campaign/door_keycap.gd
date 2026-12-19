@@ -11,7 +11,35 @@ const VERBS={
 var motion=""
 var aperture=-1.
 
+var lock_status={}
+var mark_at=0.
+func seal(data: Dictionary):
+	lock_status=data
+	motion="sealed"
+	mouse_filter=Control.MOUSE_FILTER_IGNORE
+	accessibility_name=data.hint
+	text=data.hint
+	mark_at=ceilf(Ink.BODY.get_string_size(data.door,HORIZONTAL_ALIGNMENT_LEFT,-1,19).x)+55.
+	var detail=Ink.BODY.get_string_size(data.reason,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x
+	custom_minimum_size=Vector2(mark_at+81.+ceilf(detail),48.)
+
+func draw_seal():
+	const Glyphs=preload("res://scripts/action_ui.gd")
+	var pulse=minf(1.,absf(shake)*.44)
+	var lock_color=Color("ff996d").lerp(Color("fff1cb"),pulse)
+	draw_rect(Rect2(Vector2.ZERO,size),Color("0b1015eb"))
+	var plate=Rect2(0,0,mark_at,48)
+	draw_texture_rect_region(Rubber,plate,Rect2(24,53,plate.size.x*2.,99.),Color(.96,.94,.85,.73))
+	draw_rect(plate,Color(lock_color,.076+.16*pulse))
+	draw_line(Vector2(0.,.5),Vector2(mark_at,.5),Color(lock_color,.54),1.)
+	draw_texture_rect(Glyphs.glyph(&"lock"),Rect2(9+shake,10,27,27),false,lock_color)
+	draw_string(Ink.BODY,Vector2(41.,31.),lock_status.door,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK)
+	for i in 3: draw_circle(Vector2(mark_at+9.+i*6.,24.),1.5,Color(lock_color,.94-i*.2),true,-1,true)
+	draw_texture_rect(Glyphs.glyph(lock_status.glyph),Rect2(mark_at+31.,11.,26.,26.),false,LIT)
+	draw_string(Ink.BODY,Vector2(mark_at+65.,30.),lock_status.reason,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("e6dcc9"))
+
 func watch(leaf: Node3D,open: bool):
+	if motion=="sealed": return
 	if text=="试门":
 		if motion!="bolt":
 			motion="bolt"; custom_minimum_size.x+=35.; queue_redraw()
@@ -47,6 +75,9 @@ func rattle():
 		turn.tween_property(self,"shake",step,.045)
 
 func _draw():
+	if motion=="sealed":
+		draw_seal()
+		return
 	var face=Rect2(Vector2.ZERO,size)
 	draw_rect(face,Color("080b0ff2"))
 	draw_texture_rect_region(Rubber,face,Rect2(22,90,size.x*1.5,69),Color(.66,.68,.73,.56))

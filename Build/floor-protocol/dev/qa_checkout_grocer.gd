@@ -19,5 +19,6 @@ func walk(label: String,to: Vector3) -> bool:
 			var d=stand.to_global(row[1])-p.camera.global_position
 			p.yaw=atan2(-d.x,-d.z); p.pitch=atan2(d.y,Vector2(d.x,d.z).length())
 			await step(4)
+		if not check(not c.door_nodes.has(c.aim()) and c.presentation_aim()==c.aim(),"stock cannot close a door at the other end of the counter: "+row[0]): return false
 		await capture_endpoint(row[0])
 	return true

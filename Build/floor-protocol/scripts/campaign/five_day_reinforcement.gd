@@ -21,12 +21,13 @@ var hardware={}
 var inserts=preload("res://scripts/campaign/repair_fittings.gd").new()
 var inner_keeper: Node3D
 var stations={}
+var work_event=""
 const WORK_SECONDS={"front":.85,"back":1.25,"shutter":.9,"inner":.85}
 const WORK_COUNTS={"front":2,"back":1,"shutter":2,"inner":2}
 const WORK_TITLES={"front":["前门 · 左框固定件","前门 · 右框固定件"],"back":["后门 · 内侧锁座护片"],"shutter":["卷帘 · 左轨夹具","卷帘 · 右轨夹具"],"inner":["车库内门 · 固定插销座","车库内门 · 推入插销" ]}
 
 func setup(world):
-	w=world; c=w.c; props=Node3D.new(); props.name="FourDoorReinforcement"; w.root.add_child(props)
+	w=world; c=w.c; work_event=""; props=Node3D.new(); props.name="FourDoorReinforcement"; w.root.add_child(props)
 	for row in [["front","前门框",Space.point(c,"A02",Vector3(-13.25,1.5,-19.23)),Space.point(c,"A02",Vector3(-12.9,.57,-20.15))],
 		["back","后门框与玻璃边锁扣",Space.point(c,"A02",Vector3(-9.25,1.5,-30.9)),Space.point(c,"A02",Vector3(-9.2,.57,-29.9))],
 		["shutter","车库卷帘轨道",Space.point(c,"A02",Vector3(-16.5,1.5,-19.35)),Space.point(c,"A02",Vector3(-16.5,.4,-20.5))],
@@ -268,10 +269,15 @@ func door_intercept(id: int,key: String) -> bool:
 
 func visuals():
 	if not is_instance_valid(props): return
-	# Day-four replacement hardware has its own work surfaces at these frames.
-	# Retire the previous day's overlapping work areas while preserving every
-	# bolt and moving door, then restore them for the later physical repair tasks.
-	for target in BINDINGS.values(): c.targets[target].collision_layer=0 if c.public.five_day.event=="D4-02" else 4
+	# These work surfaces overlap the actual doors. Keep a station for
+	# the whole visit that uses it (including the optional detail photo),
+	# not for unrelated knocks, journeys or the replacement hardware.
+	if work_event!=c.public.five_day.event:
+		work_event=c.public.five_day.event
+		var sites={}
+		for task in w.Rules.current(c.public).get("tasks",[]): sites[task.station]=true
+		for station in BINDINGS:
+			c.targets[BINDINGS[station]].collision_layer=4 if sites.has(station) else 0
 	var s=c.public.five_day.get("world",{}).get("reinforcement",{}); props.visible=not s.is_empty()
 	if s.is_empty():
 		inserts.clear()

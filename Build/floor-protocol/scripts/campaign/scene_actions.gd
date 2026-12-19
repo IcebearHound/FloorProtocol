@@ -83,6 +83,16 @@ static func has_shortcut(text: String,shortcut: String) -> bool:
 			if key.strip_edges()==shortcut: return true
 	return false
 
+# Q remains a nearby shortcut when there is someone to answer. Otherwise
+# only advertise the lens when looking at the closed door, not at the room.
+func offer_peephole(key: String) -> bool:
+	if not c.near_peephole(): return false
+	if not c.five_day.enabled(): return true
+	if c.public.flags.get("home_door_open",false): return false
+	if key=="home_door" or not c.five_day.visitor_gate(c.public,"home_door").is_empty(): return true
+	var eye=c.game.local_player.camera
+	return -eye.global_basis.z.dot(eye.global_position.direction_to(c.targets.visitor.global_position))>.65
+
 func context_hints(key: String) -> String:
 	if c.public.stage=="intake" and c.safe07.enabled():
 		var id=c.game.multiplayer.get_unique_id()
@@ -90,7 +100,7 @@ func context_hints(key: String) -> String:
 		if not activity.is_empty() or key=="meal" and c.safe07.live_row(id).get("meal_taken",false): return ""
 	var text=hints(key) if c.targets.has(key) else ""
 	# The aimed interaction owns its keys; nearby peephole is only a fallback.
-	if not has_shortcut(text,"Q") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and c.near_peephole():
+	if not has_shortcut(text,"Q") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and offer_peephole(key):
 		text+=("\n" if not text.is_empty() else "")+"[ Q ] 看猫眼"
 	return text
 
@@ -135,7 +145,7 @@ func hints(key: String) -> String:
 		if station==c.five_day.laundry.BACK and c.five_day.enabled() and c.public.five_day.world.get("laundry",{}).get("latched",false):
 			return ""
 		if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.public,station):
-			return "门已锁定 · "+c.State.FiveDay.EXIT_LOCK_MESSAGE
+			return preload("res://scripts/campaign/house_exit_gate.gd").seal(c.public,station).hint
 		if c.door_pivot(station).get_meta("door_obstructed",false):
 			return "[ E ] 反向操作 · 请让开门板滑动路径" if c.door_pivot(station).get_meta("door_motion","")=="sliding" else "[ E ] 反向操作 · 请让开门板下方"
 		if c.Layout.active(c) and not c.State.Jobs.door_job(c.public,station).is_empty(): return "[ E ] 开关门  [ Q ] 敲门 / 邻里委托"
@@ -145,7 +155,7 @@ func hints(key: String) -> String:
 		var house=c.Layout.house_for_key(station)
 		if c.public.get("phone_orders",[]).any(func(o):return o.get("status","")=="door" and o.get("house","HouseA")==house):
 			door_text+="  [ V ] 签收快递"
-		if c.near_peephole():
+		if offer_peephole(station):
 			door_text+="  [ Q ] 看猫眼"
 			if c.State.can_reinforce_frame(c.public,house): door_text+="  [ C ] 加固门框"
 		return door_text

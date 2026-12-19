@@ -7,6 +7,7 @@ var leaf: Node3D
 var requested_open=false
 var leaf_id=0
 var door_chip: DoorKey
+var interlock={}
 const FieldInfo=preload("res://scripts/campaign/field_context.gd")
 var source: Label
 var caption: Control
@@ -85,11 +86,14 @@ func append_status(fragment: String):
 	for line in fragment.split("\n",false):
 		var words=line.strip_edges().trim_suffix("·").strip_edges()
 		if words.is_empty(): continue
+		if not interlock.is_empty() and interlock.hint==words:
+			door_chip=DoorKey.new(); door_chip.seal(interlock); add_child(door_chip)
+			continue
 		var info=FieldInfo.new()
 		info.configure(words,size.x); add_child(info)
 
 func rattle():
-	if is_instance_valid(door_chip) and door_chip.motion=="bolt": door_chip.rattle()
+	if is_instance_valid(door_chip) and door_chip.motion in ["bolt","sealed"]: door_chip.rattle()
 
 func _process(_delta):
 	if not is_instance_valid(source): return

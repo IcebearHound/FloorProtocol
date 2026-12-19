@@ -1152,7 +1152,7 @@ func world_guard(event: String,task: String,who: Dictionary) -> String:
 
 func door_intercept(id: int,key: String) -> bool:
 	if preload("res://scripts/campaign/house_exit_gate.gd").locked(c.model.data,key):
-		c.send_message(id,Rules.EXIT_LOCK_MESSAGE); return true
+		c.send_message(id,preload("res://scripts/campaign/house_exit_gate.gd").seal(c.model.data,key).hint); return true
 	if enabled() and refuge.door_intercept(id,key): return true
 	if Rules.refuge_door_locked(c.model.data,key):
 		c.send_message(id,"卫生间内门已反锁。保持室内避险，通过收音机核对撤离安排。"); return true

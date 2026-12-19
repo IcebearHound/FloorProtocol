@@ -10,7 +10,6 @@ const SkillCheck=preload("res://scripts/campaign/five_day_skill_check.gd")
 const CATALOG="res://data/five_day_events.json"
 const FIRST_KNOCK={1:"D1-01",2:"D2-01",3:"D3-01",4:"D4-01"}
 const OTHER_EXITS=["garden_door_left","garden_door_right","garage_front","garage_rear"]
-const EXIT_LOCK_MESSAGE="先完成今天的首个敲门任务，再从这扇门出门。"
 const LEGACY_TASK_HISTORY={
 	"停电便利店":["照向透明袋：只有两节散装电池","查看收银记录：今天只卖出一支手电"],
 	"两个快递员":["查看速冻披萨旧面单与保温箱"],

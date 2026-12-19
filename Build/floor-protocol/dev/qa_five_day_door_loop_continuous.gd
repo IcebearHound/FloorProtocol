@@ -8,13 +8,14 @@ func route():
 		if not await walk("prepare original alternate exit "+spec[0],point(spec[1])): return
 		await aim(c.targets[spec[0]])
 		if not c.model.flag(spec[0]+"_open"):
-			key(KEY_X); key(KEY_X,false); await step(120)
-		if not check(c.model.flag(spec[0]+"_open"),"normal X opens original alternate exit "+spec[0]): return
+			key(KEY_E); key(KEY_E,false); await step(120)
+		if not check(c.model.flag(spec[0]+"_open"),"normal E opens original alternate exit "+spec[0]): return
 	if not await walk("return indoors to front mirror",point("visitor")): return
 	if not await wait_actor("aunt","waiting"): return
 	if not await visitor("ask"): return
-	if not await visitor("open"): return
+	# The lens only lets us answer; leave it before pulling the handle.
 	await exit_dialogue()
+	if not await physical("open"): return
 	Input.action_press("sprint")
 	if not await walk("living room furniture detour",point("pantry")): return
 	var entered=false
@@ -33,8 +34,18 @@ func route():
 	if not await walk_line("reenter original front doorway",point("home_door"),true): return
 	if not await close_door("home_door"): return
 	Input.action_release("sprint")
-	if not await physical("isolate",false): return
+	if not await separated(): return
 	check(c.public.five_day.event=="D1-04" and not c.public.five_day.branches.get("broken_window",false),"actual outside pursuer, closed entry and blocked sight complete indoor loop")
+func separated() -> bool:
+	# The outcome is automatic; a completed swing can already have ended
+	# the encounter by the time close_door returns. Never issue another E.
+	for i in 180:
+		if c.public.five_day.event!="D1-03" or c.failure: break
+		await step()
+	var f=c.public.five_day
+	var aunt=f.world.actors.aunt
+	return check(f.event=="D1-04" and "D1-03" in f.history and f.branches.door=="open" and not aunt.chasing and aunt.phase in ["leaving","left"] and not c.model.flag("home_door_open") and not p.downed and not c.failure,"isolation ends the actual pursuit without a second door input")
+
 func finish_interior():
 	Input.action_press("sprint")
 	if not await walk("garage side of original hall doorway",c.five_day.preparation.boarding.hallway_entry()): return
@@ -42,5 +53,5 @@ func finish_interior():
 	if not await close_door("hall_door"): return
 	Input.action_release("sprint")
 	print("LOOP_ISOLATION actor=",c.five_day.actors.aunt.global_position-c.ORIGIN," inside=",c.residential_space.inside_home(c,c.five_day.actors.aunt.global_position)," player_inside=",c.residential_space.inside_home(c,p.global_position)," clear_line=",c.game.clear_line(c.five_day.actors.aunt.global_position+Vector3.UP,p.global_position+Vector3.UP))
-	if not await physical("isolate"): return
+	if not await separated(): return
 	check(c.public.five_day.event=="D1-04" and not c.public.five_day.branches.get("broken_window",false),"successful physical indoor loop advances without invented window damage or glass repair")
