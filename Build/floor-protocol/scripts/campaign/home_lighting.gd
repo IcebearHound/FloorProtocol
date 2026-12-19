@@ -124,6 +124,7 @@ func setup_async(chapter,loading,ticket: int) -> bool:
 func finish_setup():
 	var home=c.map.get_node("Buildings/HouseA"); var visual=c.map.get_node("Buildings/A02")
 	var holder=home.get_node("HomeLighting")
+	preload("res://scripts/campaign/washing_up.gd").fit(c,visual,LAYER)
 	# Retire the two permanent fill lights: they previously survived all switches.
 	for light in visual.find_children("*","Light3D",true,false): light.hide()
 	for row in ROOMS: ceiling(holder,row)

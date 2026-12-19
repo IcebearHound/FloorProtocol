@@ -304,6 +304,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var lift=smoothstep(0.,1.,receiver_lift)
 			var angle=Vector3(-.05,PI-.19 if sharing else -.19,.04)+Vector3(.14,-1.1,-.18)*lift
 			var pos=Vector3(.222,-.14 if sharing else -.197,-.58 if sharing else -.525)+Vector3(.25,.24,.30)*lift
+			# Clear the lower-right sightline without interrupting the call
+			# pose, the QR display, the actual grip or the equipped slot.
+			if not sharing and lift==0.:
+				var inspect=smoothstep(0.,1.,player.study.phase)
+				pos+=Vector3(.045,-.112,.006)*inspect
+				angle+=Vector3(-.17,0.,-.12)*inspect
 			# The close-up fits the hand. Keep the physical scanner and QR
 			# corners in the full-size world rig unchanged.
 			model.transform=Transform3D(Basis.from_euler(angle).scaled(Vector3.ONE*.75),pos+shift+lower)
