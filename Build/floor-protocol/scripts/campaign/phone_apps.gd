@@ -4,6 +4,7 @@ const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Avatar=preload("res://scripts/campaign/phone_avatar.gd")
+const Echo=preload("res://scripts/campaign/crossed_minutes.gd")
 const INK=Glass.INK
 const MUTED=Glass.MUTED
 const ACCENT=Glass.BLUE
@@ -439,6 +440,7 @@ func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: 
 	if c.services.EMOJI.has(emoji):
 		var icon=TextureRect.new(); icon.texture=load("res://assets/ui/phone_emoji/"+emoji+".svg"); icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; icon.custom_minimum_size=Vector2(50,50); icon.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN; node.add_child(icon)
 	if own: Avatar.add(line,c,key,speaker,38)
+	return column
 
 func refresh_chat():
 	if not is_instance_valid(chat_body): return
@@ -454,12 +456,16 @@ func refresh_chat():
 		var repair=c.five_day.enabled() and contact==c.five_day.phone_intro.CONTACT
 		if repair: c.five_day.phone_intro.thread(self)
 		var messages=c.public.get("five_day",{}).get("messages",[]).filter(func(item): return str(item.from)==contact.trim_prefix("npc:"))
+		var tail
 		for item in messages:
 			if repair and item.get("message_id","")=="D1-01/repair_reply": c.five_day.phone_intro.reply(self,item)
-			else: bubble(str(item.from)+" · "+str(item.time),str(item.text))
+			else: tail=bubble(str(item.from)+" · "+str(item.time),str(item.text))
 		c.services.notifications.mark_npc_sms_read(messages)
-		if c.five_day.enabled() and c.public.five_day.event=="D1-02" and not c.public.five_day.done.has("sms") and contact=="npc:张阿姨 · 通讯录":
-			c.request.call_deferred("five_sms_read","D1-02/sms","phone")
+		if c.five_day.enabled() and c.public.five_day.event=="D1-02" and contact=="npc:"+Echo.AUNT:
+			var times=Echo.stamps(c.public.five_day)
+			if not times.is_empty(): Echo.new().attach(tail,c,times)
+			if not c.public.five_day.done.has("sms"):
+				c.request.call_deferred("five_sms_read","D1-02/sms","phone")
 	else:
 		var self_id=c.game.multiplayer.get_unique_id(); var peer=int(contact.trim_prefix("peer:")) if contact!="team" else 0
 		for item in c.services.messages:

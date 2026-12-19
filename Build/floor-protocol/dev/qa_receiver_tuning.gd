@@ -27,6 +27,12 @@ static func knob(q) -> bool:
 		button.position=dest; button.global_position=dest; button.pressed=dest==from
 		q.root.push_input(button,true)
 		await q.step(5)
+	# A slow draw can dispatch several 60 Hz physics ticks in a single
+	# frame. The bronze grip is eased on the presentation clock, not there.
+	var prior=prop.needle.position.y
+	await q.process_frame
+	await q.process_frame
+	print("DIAL_DRAG ",from," -> ",to," value ",initial," -> ",r.band.dial," needle ",prior," -> ",prop.needle.position.y," grip ",angle," -> ",prop.tuning.rotation.z," turning=",r.deck.turning)
 	if not q.check(r.band.dial>initial+12 and not r.deck.turning and prop.needle.visible and prop.needle.position.y>1. and absf(prop.tuning.rotation.z-angle)>.32,"dragging the projected knob turns the metal grip and moves the needle above the printed station"):return false
 	await q.capture_endpoint("turning-knob")
 	return true

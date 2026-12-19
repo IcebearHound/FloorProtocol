@@ -2,6 +2,7 @@ extends Control
 ## Listen first. Written records and original films are deliberate actions,
 ## not the default way to operate a loudspeaker or portable radio.
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
+const Echo=preload("res://scripts/campaign/crossed_minutes.gd")
 const Registry=preload("res://scripts/registry_skin.gd")
 const KeyHint=preload("res://scripts/field_key.gd")
 const ART=preload("res://scripts/campaign/listening_prop.gd")
@@ -36,6 +37,7 @@ var timer=0.
 var current_caption=""
 var dispatch_note: Label
 var comparison
+var clock_pair
 var memory: TextureRect
 var clarity=0.
 var shot=0
@@ -92,6 +94,11 @@ func build(owner):
 	headline.text={"wire":"提前撤离通知","archive":"白天的通告","radio":"电池收音机","correction":"更正通告","dawn":"清晨撤离广播"}[page]
 	timestamp=label_at(Vector2(71,52),500,21,Registry.MUTED,Registry.INDEX)
 	timestamp.text="A-02     /     "+(Film.correction_time(codes) if page=="correction" else Film.wire_time(codes))+"     ·     "+("FM" if battery else "LINE")
+	if page=="correction" and c.public.five_day.done.has("wire") and c.public.evidence.has("five_aunt_sms"):
+		var times=Echo.stamps(c.public.five_day)
+		if not times.is_empty():
+			clock_pair=Echo.new()
+			clock_pair.attach(self,c,times,true)
 	stamp=label_at(Vector2(726,344),568,18,accent)
 	subtitle=label_at(Vector2(698,514),619,29,Registry.INK)
 	subtitle.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -156,6 +163,7 @@ func show_comparison():
 
 func toggle_text():
 	script_text.visible=not script_text.visible
+	if clock_pair: clock_pair.visible=not script_text.visible and not is_instance_valid(film)
 	subtitle.visible=not script_text.visible
 	stamp.visible=subtitle.visible
 	if page=="archive":
@@ -185,12 +193,14 @@ func toggle_film():
 	film.position=Vector2(50,171); film.size=Vector2(604,453)
 	film.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(film); film.finished.connect(stop_film)
+	if clock_pair: clock_pair.hide()
 	prop.hide(); show_comparison(); dim_room(true); film.play()
 	shortcuts[KEY_R].rename_verb("停止回放")
 
 func stop_film():
 	if not is_instance_valid(film): return
 	film.stop(); film.queue_free(); film=null
+	if clock_pair: clock_pair.visible=not script_text.visible
 	prop.show(); dim_room(false); show_comparison()
 	shortcuts[KEY_R].rename_verb("重播原片")
 
