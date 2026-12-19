@@ -5,6 +5,7 @@ var campaign_pose_history=PackedVector3Array()
 var avatar_shadow_model=0
 var avatar_shadow_enabled=true
 var free_look_presented=false
+var study=preload("res://scripts/campaign/eye_focus.gd").new()
 var shoulder=preload("res://scripts/campaign/shoulder_check.gd").new()
 var sidestep=preload("res://scripts/campaign/rush_line.gd").new()
 var station_latched=false
@@ -426,8 +427,9 @@ func apply_mouse_look(motion: Vector2):
 	if shoulder.applied and not game.ui_block:
 		shoulder.aim(self,motion); return
 	# Unscaled screen pixels preserve sensitivity when canvas stretch changes.
-	yaw-=motion.x*game.sensitivity
-	pitch=clampf(pitch-motion.y*game.sensitivity,-1.40,1.40)
+	var gain=game.sensitivity*study.scale
+	yaw-=motion.x*gain
+	pitch=clampf(pitch-motion.y*gain,-1.40,1.40)
 	# Present ordinary free look immediately, between fixed physics ticks.
 	# Capsule heading/movement and scripted traversal poses retain their owner.
 	if free_look_presented and not downed and not traversing and not dev_third_person and not dev_flying and not monitor and not lift_riding and camera.current and not game.ui_block:
@@ -459,6 +461,7 @@ func choose_fall_angle() -> float:
 
 func _physics_process(delta):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_player_physics",false) else null
+	if local and (study.held or study.phase>0.): study.unwind(self)
 	free_look_presented=false
 	if local:
 		shoulder.unwind(self)
@@ -640,6 +643,7 @@ func _physics_process(delta):
 	var camera_position=camera.position; camera_position.y=lerpf(camera_position.y,target_height+shake,minf(delta*12,1))
 	if camera.position!=camera_position: camera.position=camera_position
 	camera.fov=lerpf(camera.fov,game.walking_fov+(3.0 if run and game.head_bob else 0.),1.0-exp(-delta*7.0))
+	study.apply(self,delta,run)
 	lamp.visible=effective_flashlight() and not captured and death_until<=game.state.get("elapsed",0) and not hidden
 	view_running=run
 	debug_view()

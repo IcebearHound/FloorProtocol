@@ -98,6 +98,7 @@ var title: Label
 var field_heading: Label
 var objective: Label
 var objective_hud: VBoxContainer
+var detail_focus=0.
 var instrument
 var task_progress: Label
 var task_progress_bar: ProgressBar
@@ -742,6 +743,14 @@ func refresh_objective_hud(delta: float=0.0):
 	if home_story and public.five_day.event=="D4-02" and not public.five_day.done.has("cameras"):
 		var coverage=five_day.preparation.surveillance.marked_progress()
 		if not coverage.is_empty(): work=coverage
+	# Keep pressure, escape timers and new evidence independent of the lens.
+	# Only the wayfinding instrument and centre dot recede with it.
+	detail_focus=0.
+	if home_story and not game.ui_block and not retreat and public.five_day.event!="D5-06" and is_instance_valid(game.local_player):
+		var lens=game.local_player.study
+		if lens.projected!=0.: detail_focus=smoothstep(.05,.94,lens.phase)
+	instrument.modulate.a=1.-detail_focus
+	crosshair.modulate.a=1.-.84*detail_focus
 	instrument.context(self,home_story,retreat,work)
 	objective.text=instrument.action_line(goal_text())+("\n世界已暂停" if paused else "")
 	var status=work.get("text","")
@@ -1660,6 +1669,9 @@ func dispatch_input(event: InputEvent) -> bool:
 		elif key in door_keys(): request_door(key)
 		elif key!="": actions.collect(key,true)
 		return true
+	# Only a spare click, after cursor recapture, dialogue and field props.
+	if event is InputEventMouseButton and is_instance_valid(game.local_player):
+		return game.local_player.study.press(game.local_player,event)
 	return false
 
 func door_keys() -> Array:

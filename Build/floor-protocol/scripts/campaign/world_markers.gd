@@ -34,7 +34,9 @@ func _process(_delta):
 		# The paired dots show both feet and the remaining span. Don't put
 		# a second "support" target on the patient's own shoulder.
 		var cue=chapter.interaction_indicator
-		if is_instance_valid(cue) and cue.visible and cue.current.has("crossing"): busy=true
+		# A clue on the far side of the glass should not have a flag
+		# printed on top. Teammates' explicit pins still paint below.
+		if chapter.detail_focus>.5 or (is_instance_valid(cue) and cue.visible and cue.current.has("crossing")): busy=true
 		var key="" if busy else chapter.handbook.destination()
 		if key=="five_evac_support" and chapter.game.players.size()>1 and chapter.five_day.evacuation.route.pair.near(chapter.game.local_player):
 			busy=true; key=""

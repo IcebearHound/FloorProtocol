@@ -1,0 +1,56 @@
+extends RefCounted
+## A resident peering at a distant detail. Project through the *same*
+## walking camera: no second view, auto-aim, marked evidence or extra reach.
+const POWER=2.75
+const IN_TIME=.24
+const OUT_TIME=.16
+var held=false
+var phase=0.
+var scale=1.
+var plain=0.
+var projected=0.
+
+func allowed(p) -> bool:
+	return p.free_look_presented and p.turn_phase>=1. and not p.view_running and not p.shoulder.applied and p.shoulder.allowed(p)
+
+func press(p,event: InputEventMouseButton) -> bool:
+	if event.button_index!=MOUSE_BUTTON_LEFT: return false
+	if not event.pressed:
+		var owned=held
+		held=false
+		return owned
+	if not allowed(p): return false
+	held=true
+	return true
+
+func hint(p,verb="按住细看") -> String:
+	return "[ 鼠标左键 ] "+verb if is_instance_valid(p) and not held and phase==0. and allowed(p) else ""
+
+func reset():
+	held=false
+	phase=0.; scale=1.; projected=0.
+
+# Undo only this lens before a scripted pose (chair, cabinet, rescue,
+# forced pivot) gets the camera. Never undo a new owner's field of view.
+func unwind(p):
+	if projected!=0.:
+		if not is_equal_approx(p.camera.fov,projected):
+			reset(); return
+		p.camera.fov=plain
+		projected=0.
+	if not allowed(p):
+		reset(); return
+	if held and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): held=false
+
+func apply(p,delta: float,running: bool):
+	if not held and phase==0.: return
+	if running or not allowed(p):
+		reset(); return
+	phase=move_toward(phase,1. if held else 0.,delta/(IN_TIME if held else OUT_TIME))
+	# Linear travel in log magnification; the same screen motion produces
+	# the same displacement near the reticle at every configured FOV.
+	scale=pow(POWER,-smoothstep(0.,1.,phase))
+	if phase==0.: return
+	plain=p.camera.fov
+	projected=rad_to_deg(2.*atan(tan(deg_to_rad(plain)*.5)*scale))
+	p.camera.fov=projected
