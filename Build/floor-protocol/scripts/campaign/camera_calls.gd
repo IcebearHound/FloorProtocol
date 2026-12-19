@@ -30,8 +30,8 @@ static func refit(data: Dictionary,site: String) -> bool:
 	var f=data.five_day
 	return "D2-01" in f.history or f.event=="D2-01" and f.done.has("side_camera")
 
-static func service(data: Dictionary) -> bool:
-	return data.get("power",600)<480 and data.get("supplies",{}).get("battery",0)>0
+static func service(data: Dictionary,spares: int) -> bool:
+	return data.get("power",600)<480 and spares>0
 
 func sync(data: Dictionary):
 	for site in points:

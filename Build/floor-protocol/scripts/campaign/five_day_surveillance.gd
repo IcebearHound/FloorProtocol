@@ -24,6 +24,7 @@ var active_sites=null
 const Calls=preload("res://scripts/campaign/camera_calls.gd")
 var calls=Calls.new()
 var last_pin=""
+var power_unit: Node3D
 var channels: MultiMeshInstance3D
 var suggested=""
 
@@ -56,6 +57,7 @@ func setup(world):
 	sync_sites()
 
 func restore():
+	power_unit=null
 	calls.restore()
 	active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
 
@@ -215,9 +217,37 @@ func installation_guard(key: String) -> String:
 func recharge(id: int):
 	var p=c.game.players.get(id); var s=c.model.data.five_day.world.get("preparation",{})
 	if not s.get("backup_connected",false) or not is_instance_valid(p) or p.downed or not c.Reach.accessible(p,c.targets.pantry): return
-	if float(s.get("backup_seconds",0))>1000: c.send_message(id,"备用供电充足，保留电池。"); return
+	if not w.preparation.low_backup(s): c.send_message(id,"备用供电充足，保留电池。"); return
 	if not c.model.spend("battery"): c.send_message(id,"没有备用电池。白天仍可在便利店补购。"); return
 	s.backup_seconds=minf(1200,float(s.get("backup_seconds",0))+600); w.commit(); c.send_message(id,"已用一节备用电池补充电量。")
+
+# D2's hand-carried source stays on the granite after it is plugged in
+# on D4. Use the real model, its original feet and live charge display.
+func display_source(s: Dictionary):
+	var on=s.get("backup_connected",false)
+	if not on:
+		if is_instance_valid(power_unit): power_unit.hide()
+		return
+	if not is_instance_valid(power_unit):
+		power_unit=w.Assets.instantiate("portable_power")
+		power_unit.name="KitchenCircuit"
+		w.root.add_child(power_unit)
+		var house=c.map.get_node("Buildings/A02")
+		power_unit.global_transform=house.global_transform*Transform3D(Basis(Vector3.UP,PI/2),Vector3(5.23,1.481,-5.614))
+		var b=preload("res://scripts/campaign/casting_surface.gd").new()
+		var socket=Vector3(.081,.078,-.13)
+		var cord=Color("474846")
+		b.rod(socket,socket-Vector3.BACK*.051,.025,Color.WHITE,b.RUBBER,20)
+		b.rod(socket-Vector3.BACK*.023,socket-Vector3.BACK*.033,.026,Color.WHITE,b.ORANGE,20)
+		b.tube([Vector3(.081,.078,-.174),Vector3(.081,.075,-.196),Vector3(.084,.064,-.213),Vector3(.099,.039,-.225),Vector3(.126,.019,-.23),Vector3(.151,.014,-.224),Vector3(.182,.011,-.206),Vector3(.206,.007,-.163),Vector3(.225,.007,-.103),Vector3(.231,.007,-.047),Vector3(.23,.007,.041),Vector3(.223,.007,.186),Vector3(.218,.007,.5),Vector3(.22,.014,.54),Vector3(.22,.048,.567),Vector3(.22,.21,.567)],.0066,cord,b.RUBBER)
+		b.soft(Vector3(.22,.2,.581),Vector3(.086,.132,.046),.016,b.IVORY,b.PAINT)
+		b.mount(power_unit,"PatchLead",c.home_lighting.LAYER)
+		for node in power_unit.find_children("*","MeshInstance3D",true,false): node.layers=c.home_lighting.LAYER
+	if not power_unit.visible: power_unit.show()
+	var previous=power_unit.get_meta("meter",-1)
+	preload("res://scripts/campaign/five_day_charge_panel.gd").readout(power_unit,c.public)
+	if previous>=0 and power_unit.get_meta("meter")>previous+1:
+		c.game.sound.spatial("switch",power_unit.global_position,-14.)
 
 func connect_power():
 	var f=c.model.data.five_day; var s=f.world.preparation
@@ -260,7 +290,7 @@ func hint(key: String) -> String:
 	if c.public.cameras.has(site):
 		var text="[ R ] 查看监控"
 		if Calls.removable(site,mounts): text+="  [ E ] 拆回摄像头"
-		if Calls.service(c.public): text+="  [ Q ] 换电池"
+		if Calls.service(c.public,w.preparation.cells()): text+="  [ Q ] 换电池"
 		return text
 	if not Calls.refit(c.public,site) and (not mounts.has(site) or not available(key)): return ""
 	c.camera_install.c=c
@@ -276,7 +306,7 @@ func operate(station: String,code: int) -> bool:
 	if code==KEY_E:
 		if Calls.removable(site,mounts): c.request("remove",site,station)
 		return true
-	if code==KEY_Q and Calls.service(c.public):
+	if code==KEY_Q and Calls.service(c.public,w.preparation.cells()):
 		c.request("camera_battery",site,station); return true
 	return false
 

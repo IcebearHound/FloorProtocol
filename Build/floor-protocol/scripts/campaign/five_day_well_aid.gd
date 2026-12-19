@@ -34,7 +34,7 @@ func request(id: int,action: String):
 		action="off" if state().alarm_on else "on"; state()["preview_seconds"]=0.0
 	if action=="battery":
 		if not c.Reach.accessible(p,c.targets.five_fixed_alarm) or prep.is_empty(): return
-		if float(prep.get("alarm_energy",0))>50: c.send_message(id,"固定警报电量充足，保留电池。"); return
+		if not w.preparation.low_alarm(prep): c.send_message(id,"固定警报电量充足，保留电池。"); return
 		if not c.model.spend("battery"): c.send_message(id,"先从一楼储备取回一节电池，再到固定警报旁更换。"); return
 		prep.alarm_energy=100.0; w.commit()
 		if c.panel.visible and c.modal_key=="five_fixed_alarm": c.open_panel("five_fixed_alarm")

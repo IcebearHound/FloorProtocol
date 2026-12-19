@@ -2380,6 +2380,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.interlock={}
 	icon_hints.drive_axis=null
 	icon_hints.grip={}
+	icon_hints.cell={}
 	icon_hints.pad=null
 	icon_hints.above_hands=false
 	if not camera_install.key.is_empty() or vitals.view.busy() or handbook.phone.camera_app.live:
@@ -2477,6 +2478,8 @@ func update_interaction_prompt(receipt: Dictionary={}):
 			icon_hints.pad=phone_power
 	if key.begins_with("charger_") and key==phone_power.state().get("source","") and prompt.text.begins_with("[ E ] 拿回手机"):
 		icon_hints.pad=phone_power
+	if key in ["five_fixed_alarm","pantry"] and five_day.enabled() and not prompt.text.is_empty():
+		icon_hints.cell=five_day.preparation.offer(key)
 	if key=="five_camera_console" and five_day.enabled() and not prompt.text.is_empty() and prompt.text==five_day.preparation.surveillance.hint(key):
 		icon_hints.sites=five_day.preparation.surveillance.coverage()
 

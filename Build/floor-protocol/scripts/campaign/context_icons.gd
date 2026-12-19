@@ -21,6 +21,8 @@ var pad=null
 var meter: Control
 var sites=[]
 var drawn_sites=[]
+var cell={}
+var drawn_cell={}
 var handle: Node3D
 var drive_axis=null
 var above_hands=false
@@ -38,6 +40,7 @@ func _ready():
 	if is_notice: source.self_modulate.a=0.
 
 func rebuild(value: String):
+	drawn_cell=cell
 	signature=value; use_chips=false; drawn_sites=[]; meter=null; door_chip=null; wrist=null
 	for child in get_children(): remove_child(child); child.queue_free()
 	if value.is_empty(): return
@@ -54,6 +57,12 @@ func rebuild(value: String):
 		use_chips=true
 		return
 	drawn_sites=sites.duplicate(true)
+	if not cell.is_empty() and cell.hint in value:
+		var gauge=preload("res://scripts/campaign/cell_meter.gd").new()
+		gauge.bind(cell)
+		add_child(gauge)
+		use_chips=true
+		value=value.replace(cell.hint,"")
 	var commands=[]
 	var end=0
 	for part in matcher.search_all(value):
@@ -107,7 +116,7 @@ func _process(_delta):
 	elif is_instance_valid(wrist) or (not grip.is_empty() and value==grip.hint): rebuild(value)
 	elif is_instance_valid(meter) and pad and not value.is_empty():
 		meter.update_dial()
-	elif switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites: rebuild(value)
+	elif switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites or cell!=drawn_cell: rebuild(value)
 	elif is_instance_valid(door_chip): door_chip.watch(leaf,requested_open)
 	if not is_notice: source.visible=false
 	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible)

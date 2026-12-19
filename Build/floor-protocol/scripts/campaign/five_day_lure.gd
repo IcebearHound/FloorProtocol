@@ -176,7 +176,7 @@ func request(id: int,value: String):
 		w.finish_task("D4-04",value,{"id":id,"online":c.game.players.keys(),"station":station,"all_here":false,"token":c.member_tokens.get(id,"")})
 	elif value=="battery":
 		if w.request_context(id,"fixed_alarm").is_empty(): return
-		if float(f.world.preparation.alarm_energy)>50: c.send_message(id,"警报器尚有足够电量，保留电池。"); return
+		if not w.preparation.low_alarm(f.world.preparation): c.send_message(id,"警报器尚有足够电量，保留电池。"); return
 		if not c.model.spend("battery"): c.send_message(id,"先从卫生间储备取回一节电池。"); return
 		f.world.preparation.alarm_energy=100.0; w.commit()
 

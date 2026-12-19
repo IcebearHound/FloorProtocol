@@ -18,10 +18,10 @@ func sample():
 	var prep=f.world.get("preparation",{})
 	charge=ceili(clampf(float(prep.get("alarm_energy",0)),0,100))
 	sounding=f.world.get("well_aid",{}).get("alarm_on",false)
-	spare=int(c.public.supplies.get("battery",0))
+	spare=c.five_day.preparation.cells()
 	toggle.rename_verb("关外放" if sounding else "开外放")
 	toggle.disabled=charge==0 and not sounding
-	swap.visible=charge<=50 and spare>0
+	swap.visible=c.five_day.preparation.low_alarm(prep) and spare>0
 	queue_redraw()
 
 func _process(delta: float):
@@ -49,5 +49,8 @@ func _draw():
 	word(0,136,"%s%%"%charge,30,col,size.x-64,HORIZONTAL_ALIGNMENT_RIGHT,Ink.INDEX)
 	meter(275,162,size.x-338,charge/100.,col)
 	var note="与屋内警报共用电池"
-	if charge<=50: note="备用电池  ×  %s"%spare if spare>0 else "去储备架取一节电池"
+	if charge<=50:
+		if spare>0: note="备用电池  ×  %s"%spare
+		elif c.five_day.preparation.box_cells()>0: note="从储备箱取一节电池"
+		else: note="身上没有备用电池"
 	word(254,236,note,18,PAPER)

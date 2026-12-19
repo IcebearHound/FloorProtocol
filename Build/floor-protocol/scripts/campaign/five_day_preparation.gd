@@ -21,6 +21,51 @@ var sleep=preload("res://scripts/campaign/five_day_sleep.gd").new()
 var alarm_sound: AudioStreamPlayer3D
 var beacon
 var alarm_model: Node3D
+var last_cell=-1.
+
+# The alarm, cameras and kitchen supply all take a single cell. Public
+# totals include the other residents: only the person here can spend one.
+func cells() -> int:
+	var view=c.public
+	var total=int(view.get("supplies",{}).get("battery",0))
+	if total<=0 or not view.has("physical_items"): return total
+	if not is_instance_valid(c.game.local_player): return 0
+	var gear=view.physical_items
+	var tag=gear.members.get(str(c.game.local_player.peer_id),"")
+	return mini(total,int(gear.bags.get(tag,{}).get("battery",0)))
+
+func box_cells() -> int:
+	return int(c.public.five_day.world.get("reserve",{}).get("goods",{}).get("battery",0))
+
+static func low_alarm(s: Dictionary) -> bool:
+	return float(s.get("alarm_energy",0))<=50.
+
+static func low_backup(s: Dictionary) -> bool:
+	return s.get("backup_connected",false) and float(s.get("backup_seconds",0))<=1000.
+
+func offer(key: String) -> Dictionary:
+	if key not in ["five_fixed_alarm","pantry"]: return {}
+	var f=c.public.five_day
+	var s=f.world.get("preparation",{})
+	var alarm=key=="five_fixed_alarm"
+	if alarm:
+		if f.event not in ["D4-04","D5-03"] or not f.items.get("fixed_alarm",false) or not low_alarm(s): return {}
+	elif not low_backup(s): return {}
+	var charge=float(s.get("alarm_energy",0)) if alarm else float(s.get("backup_seconds",0))/12.
+	var level=clampi(ceili(charge) if alarm else floori(charge),0,100)
+	var spare=cells()
+	var title=("共用警报" if f.event=="D5-03" else "固定警报") if alarm else "监控备用"
+	var verb="换电池" if alarm else "补电"
+	var hint=title+"  %d%%"%level
+	if spare>0: hint+="  [ F ] "+verb+" · 电池 ×1"
+	return {"hint":hint,"title":title,"level":level,"goal":100 if alarm else mini(100,level+50),
+		"verb":verb,"cells":spare,"stored":box_cells()}
+
+func replace_cell(key: String) -> bool:
+	if int(offer(key).get("cells",0))<1: return false
+	if key=="pantry": c.request("five_backup","recharge","pantry")
+	else: c.request("five_lure" if c.public.five_day.event=="D4-04" else "five_well_aid","battery","")
+	return true
 
 func setup(world):
 	w=world; c=w.c
@@ -64,7 +109,7 @@ func setup(world):
 	stock.global_transform=w.station_target("parcel_desk").global_transform.translated_local(Vector3(-.047,-.136,-.02))
 	stock.build()
 
-func restore(): robot.restore(); surveillance.restore(); boarding.restore(); sack=null; stock=null; alarm_sound=null; beacon=null; alarm_model=null
+func restore(): robot.restore(); surveillance.restore(); boarding.restore(); sack=null; stock=null; alarm_sound=null; beacon=null; alarm_model=null; last_cell=-1.
 
 func initialize(event: String):
 	if event!="D4-02": return
@@ -194,6 +239,7 @@ func visuals():
 	if c.handbook.tracked_place.begins_with("camera_") and c.handbook.tracked_place.trim_prefix("camera_") in surveillance.SITES and c.public.cameras.has(c.handbook.tracked_place.trim_prefix("camera_")): c.handbook.tracked_place=""
 	if not is_instance_valid(stock): return
 	var f=c.public.five_day; var s=f.world.get("preparation",{})
+	surveillance.display_source(s)
 	if f.event=="D4-02" and f.done.has("route") and not f.failed:
 		if not is_instance_valid(sack):
 			sack=preload("res://scripts/campaign/bakery_sack.gd").new()
@@ -209,6 +255,10 @@ func visuals():
 	var installed=testing or bool(s.get("alarm_tested",false))
 	var powered=installed and bool(s.get("alarm_on",false)) and float(s.get("alarm_energy",0))>0
 	if is_instance_valid(alarm_model): alarm_model.present(installed,powered,float(c.public.total_time))
+	var energy=float(s.get("alarm_energy",-1))
+	if last_cell>=0. and energy>last_cell+1. and installed:
+		c.game.sound.spatial("switch",beacon.global_position,-14.)
+	last_cell=energy
 	beacon.visible=s.get("stock_received",false)
 	if beacon.visible:
 		beacon.get_node("EmptyStand").visible=not installed

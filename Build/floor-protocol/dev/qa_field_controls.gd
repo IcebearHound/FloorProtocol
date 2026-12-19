@@ -26,8 +26,12 @@ func run():
 	game.pointer=TestPointer.new(); game.pointer.setup(game)
 	c=game.campaign; c.model.save_path="user://qa-field-controls.json"
 	game.start_campaign(false); game.set_physics_process(false)
-	p=game.local_player; p.set_physics_process(false)
+	p=game.local_player
 	c.set_process(false); c.residential_life.set_process(false)
+	# Wait for the local camera to switch from the avatar layer to
+	# first-person visibility before freezing the actor at each prop.
+	await physics_frame; await physics_frame
+	p.set_physics_process(false)
 	game.pointer.focused=true; game.pointer.engaged=true
 	c.refresh_loaded_hud()
 	c.prompt.text=c.actions.hints("home_door")
@@ -45,10 +49,14 @@ func run():
 	c.open_panel("lift_control"); c.refresh_loaded_hud(); c.refresh_story_notice({}); await frames()
 	await press(KEY_2); await frames()
 	check(1 in c.model.data.elevator.queue,"floor key 2 reaches host queue")
-	await click(lift.controls.stops[3].get_global_transform_with_canvas()*Vector2(38,33))
+	check(not c.panel.visible and not c.paused,"an accepted stop stows the insert")
+	c.open_panel("lift_control"); await frames()
+	var four=lift.controls.stops[3]
+	var center=four.get_global_transform_with_canvas()*(four.size*.5)
+	await hover(center); await click(center)
 	check(3 in c.model.data.elevator.queue,"click on 4F uses the map's actual stop")
-	await capture_view("lift")
-	await press(KEY_ESCAPE); check(not c.panel.visible,"close lift without pausing")
+	c.open_panel("lift_control"); await capture_view("lift")
+	await press(KEY_ESCAPE); check(not c.panel.visible and not c.paused,"close lift without pausing")
 	p.position=c.Layout.home_point(c,"EntryInside")
 	c.model.data.flags.fridge_storage={"food":2}
 	c.model.data.supplies.food=2
@@ -103,6 +111,9 @@ func run():
 	c.public.five_day.world.preparation={"alarm_energy":39.}
 	c.public.five_day.world.well_aid={"alarm_on":true}
 	c.public.supplies.battery=1
+	if c.public.has("physical_items"):
+		var stock=preload("res://scripts/campaign/physical_items.gd").bag(c.public,c.public.physical_items.members[str(p.peer_id)])
+		stock.battery=1
 	c.open_panel("five_fixed_alarm")
 	await capture_view("alarm")
 	check(control_named("关外放")!=null and control_named("更换备用电池").visible,"active low-charge alarm offers shutoff and one-cell replacement")
@@ -113,6 +124,7 @@ func run():
 	check(await inserts(),"all interactive inserts reached their final inspection")
 	c.model.data.five_day.event="D5-07"
 	c.public=c.model.public_view()
+	c.public.five_day.world.medical_care={"consumed":true,"record":{"issued":true},"lamp_fixed":true,"light_seconds":132.,"comfort":true}
 	c.open_panel("bath"); await frames()
 	var fired=[]
 	var one=control_named("准备休息")
@@ -191,13 +203,28 @@ func inserts():
 	c.open_panel("five_medical_lamp"); await capture_view("torch")
 	check(c.panel.visible and control_named("用一节储备电池补充手电")!=null,"low mounted flashlight exposes a spare cell")
 	c.close_panel()
-	f.event="E-02"; f.injury={"part":"前臂","treated":true}
-	world.evacuation={"sources":c.five_day.evacuation.Checks.create(c)}
+	# Train optics post an observation which replaces the local snapshot.
+	# Enter the station on the host so the medical counter after it is live.
+	c.State.FiveDay.enter(c.model,"E-02")
+	f=c.model.data.five_day
+	f.injury={"part":"前臂","treated":true}
+	f.done={"route":true,"batch":true}
+	var desk=c.five_day.evacuation
+	c.model.data.total_time=maxf(5.,c.model.data.total_time)
+	desk.initialize()
+	desk.state().line={"invited":false,"dial_at":0.}
+	desk.state().sources.callback.registry.clear()
+	c.public=c.model.public_view()
+	desk.visuals()
 	for key in ["receiver","phone","terminal","train","medic"]:
 		c.five_day.evacuation.record_key="five_evac_"+key
 		c.open_panel("five_evac_record")
 		await capture_view("desk-"+key)
 		check(c.field_panel.has_dock and c.panel.visible,"actual field insert mounted at "+key)
-		if key=="phone": check(control_named("通过原社区号码补核我的队伍登记")!=null,"callback still offers an individual registration")
+		if key=="train":
+			check(c.public.five_day.event=="E-02","checking the train returns a station snapshot")
+		if key=="phone":
+			var reg=c.field_panel.keys.get(KEY_Q)
+			check(is_instance_valid(reg) and reg.is_visible_in_tree() and reg==control_named("补登记"),"callback offers a missing resident their own registration")
 		c.close_panel()
 	return true

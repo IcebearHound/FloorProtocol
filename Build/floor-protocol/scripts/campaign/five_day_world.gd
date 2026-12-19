@@ -622,8 +622,9 @@ func _interaction_hint(key: String) -> String:
 			var cabinet_open=c.public.flags.get("cabinets",{}).get(repair_tool.CABINET,{}).get("open",false)
 			lines.append("[ E ] 关弱电柜门 · 关闭会暂停维修" if cabinet_open else "[ E ] 打开弱电柜门 · 打开后继续维修")
 		else: lines.append("[ E ] 关弱电柜门")
-	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-04": lines.append("[ F ] 更换警报电池 · 电池 ×1")
-	if key=="five_fixed_alarm" and c.public.five_day.event=="D5-03": lines.append("[ F ] 更换共用警报电池 · 电池 ×1")
+	if key in ["five_fixed_alarm","pantry"]:
+		var offer=preparation.offer(key)
+		if not offer.is_empty(): lines.append(offer.hint)
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D5-04":
 		var outer=c.public.five_day.world.well_aid.alarm_on
 		var charge=ceili(c.public.five_day.world.preparation.alarm_energy)
@@ -632,7 +633,6 @@ func _interaction_hint(key: String) -> String:
 	if key in refuge.targets.values(): return refuge.hint(refuge.targets.find_key(key))
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"):
 		lines.append("[ F ] 停止外放" if c.public.five_day.world.get("well_aid",{}).get("alarm_on",false) else "[ F ] 试响外墙喇叭 3 秒")
-	if key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false): lines.append("[ F ] 补充监控备用电量 · 电池 ×1")
 	if lines.is_empty(): return "[ E ] 打开手机 · 回拨与资料" if key=="phone" else ""
 	return "\n".join(lines)
 
@@ -678,10 +678,8 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_E and c.aim()=="television" and tv.live(): tv.cinema.start(); return true
 		if code==KEY_F and c.aim()=="television" and c.public.five_day.world.has("broadcast"): tv.open_record(); return true
 		if code==KEY_F and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
-		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-04": c.request("five_lure","battery",""); return true
-		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D5-03": c.request("five_well_aid","battery",""); return true
+		if code==KEY_F and preparation.replace_cell(c.aim()): return true
 		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"): c.request("five_well_aid","preview",""); return true
-		if code==KEY_F and c.aim()=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false): c.request("five_backup","recharge","pantry"); return true
 		if c.aim()=="five_camera_console" and preparation.surveillance.available(c.aim()):
 			if code==KEY_F and preparation.surveillance.installing() and preparation.surveillance.required().any(func(site):return not c.public.cameras.has(site)):
 				preparation.surveillance.mark_next(); return true

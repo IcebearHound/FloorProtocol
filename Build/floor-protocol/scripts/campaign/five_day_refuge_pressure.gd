@@ -332,7 +332,7 @@ func next_step() -> Dictionary:
 		var need_alarm=not f.world.get("well_aid",{}).get("alarm_on",false) and (s.repelled.is_empty() or s.alarm_seconds<3)
 		var empty=need_alarm and float(prep.get("alarm_energy",0))<=0
 		var dark=not Household.cameras_online(c.public) and prep.get("backup_connected",false)
-		if (empty or dark) and int(c.public.supplies.get("battery",0))<=0 and int(f.world.get("reserve",{}).get("goods",{}).get("battery",0))>0:
+		if (empty or dark) and w.preparation.cells()<=0 and w.preparation.box_cells()>0:
 			return {"key":"five_lower_stock","title":"从储备箱取一节电池"}
 		if dark: return {"key":"pantry","title":"到厨房给监控换电池"}
 		if need_alarm: return {"key":"five_fixed_alarm","title":"给警报器换电池" if empty else "打开外墙喇叭，引开门外的人"}
