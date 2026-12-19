@@ -22,6 +22,7 @@ var activation_model
 var activation_ticket=-1
 var preloading=false
 var foreground_claimed=false
+var claim_serial=0
 var staging_view: SubViewport
 var background_paused=false
 var previous_disable_3d=false
@@ -87,6 +88,7 @@ func remote_curtain():
 	cancel()
 	busy=true; game.ui_block=true; game.pointer.suspend()
 	show(); pause_background()
+	plate.cancel_label="离开房间"
 	caption.text="正在同步街区 · 读取地图"; progress.value=0
 
 func stage_lobby(status: String):
@@ -97,7 +99,6 @@ func stage_lobby(status: String):
 	if status==lobby_destination: return
 	remote_curtain()
 	lobby_destination=status; lobby_preparing=true
-	plate.cancel_label="离开房间"
 	var ticket=generation
 	if not pending_requests.is_empty(): await drain_requests()
 	if ticket!=generation: return
@@ -149,6 +150,7 @@ func setup(owner):
 	panel=ColorRect.new(); panel.color=Color("100e10"); panel.theme=game.hud.theme; panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(panel)
 	plate=preload("res://scripts/registry_loading_plate.gd").new(); panel.add_child(plate)
 	caption=plate.caption; progress=plate.progress
+	plate.cancel_button.pressed.connect(back_out)
 	startup_indicator=load("res://scripts/menu_resource_indicator.gd").new()
 	startup_indicator.loading=self
 	game.hud.canvas.add_child(startup_indicator)
@@ -208,7 +210,10 @@ func startup(force_residential: bool=false) -> bool:
 	progress.value=98
 	# A click owns the loading curtain until begin() activates the ready map.
 	# Otherwise keep the existing menu, including its open settings/page.
-	if not foreground_claimed: hide()
+	if not foreground_claimed:
+		# The last foreground claimant can leave during the physics handoff.
+		prepared_map.hide()
+		hide()
 	return true
 
 func prepare_runtime(ticket: int) -> bool:
@@ -470,13 +475,17 @@ func begin(resume: bool=false):
 		cancel()
 	if not facility_direct and path==SCENES[0] and game.phase=="menu" and not preloading and not startup_complete:
 		startup(true)
+	if game.phase=="menu": plate.cancel_label="返回值班室"
 	if preloading:
+		claim_serial+=1
+		var request=claim_serial
 		var pending_ticket=generation
 		foreground_claimed=true; game.ui_block=true; game.pointer.suspend()
 		show(); pause_background()
 		await get_tree().process_frame
-		while preloading and pending_ticket==generation: await get_tree().process_frame
-		if pending_ticket!=generation: return
+		while preloading and pending_ticket==generation and foreground_claimed and request==claim_serial:
+			await get_tree().process_frame
+		if pending_ticket!=generation or not foreground_claimed or request!=claim_serial: return
 		foreground_claimed=false
 		if not startup_complete: finish(false); return
 	generation+=1
@@ -908,11 +917,24 @@ func drain_requests():
 	var cache=load("res://scripts/campaign/startup_scene_cache.gd")
 	if cache.task>=0: await cache.check(self,generation)
 
-func cancel_lobby():
-	# After the handoff the host owns the save and the new game is live.
-	if not busy or game.phase!="lobby" or lobby_destination.is_empty(): return
-	if game.authority: cancel()
-	else:
+func back_out():
+	if plate.cancel_label.is_empty(): return
+	if game.phase=="menu":
+		game.menu_stage.props.rearm_entry()
+		# Relinquish the foreground without discarding work. A click in this
+		# same frame can claim the job again; only its own request may enter.
+		if foreground_claimed:
+			finish(false,true)
+			foreground_claimed=false
+		elif busy: cancel()
+		return
+	if not busy: return
+	if game.authority:
+		# The host may cancel staging, not roll back an active campaign.
+		if game.phase=="lobby" and not lobby_destination.is_empty(): cancel()
+	elif game.phase in ["lobby","playing"]:
+		# The host can have handed over the round but not the spawn yet.
+		# stop() retires both generations before the next poll.
 		game.return_menu()
 		game.menu_stage.present_network(game.hud,"join")
 
@@ -978,7 +1000,7 @@ func finish(playing: bool,keep_prepared: bool=false):
 		lobby_destination=""; lobby_preparing=false
 		if not playing and game.authority and game.phase=="lobby": game._sync_lobby()
 	var background_only=preloading and not foreground_claimed and not busy
-	if keep_prepared and not playing and is_instance_valid(prepared_map): prepared_map.hide()
+	if keep_prepared and not preloading and not playing and is_instance_valid(prepared_map): prepared_map.hide()
 	resume_background()
 	if not keep_prepared: discard_map()
 	if background_only: hide(); return

@@ -1,6 +1,19 @@
 extends RefCounted
 ## Compile gameplay scripts in short batches while the menu is available.
-const DEPENDENCIES=[
+# The two legacy rooms parse scripts and shaders at first sight. Compile
+# these small types with the other main-thread batches. Packed scenes,
+# their geometry and the phone icon cache remain on their original paths.
+const FACILITY_TYPES=[
+	"res://scripts/editable_floor.gd",
+	"res://scripts/environment_dressing.gd",
+	"res://scripts/floor_plan.gd",
+	"res://scripts/horror_architecture.gd",
+	"res://scripts/metro_platform.gd",
+	"res://scripts/sealed_wing.gd",
+	"res://shaders/standing_water.gdshader",
+	"res://shaders/vessel_glass.gdshader",
+]
+const DEPENDENCIES=FACILITY_TYPES+[
 	"res://scripts/campaign/incremental_scene.gd",
 	"res://scripts/campaign/startup_scene_cache.gd",
 	"res://scripts/menu_resource_indicator.gd",

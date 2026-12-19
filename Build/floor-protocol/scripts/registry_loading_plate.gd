@@ -6,10 +6,13 @@ const Visual=preload("res://scripts/registry_skin.gd")
 var caption: Label
 var progress: ProgressBar
 var amount: Label
+var cancel_button=Button.new()
 var cancel_label="":
 	set(value):
 		if cancel_label==value: return
 		cancel_label=value
+		cancel_button.visible=not value.is_empty()
+		cancel_button.accessibility_name=value
 		queue_redraw()
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -25,6 +28,24 @@ func _ready():
 	progress=ProgressBar.new(); progress.show_percentage=false; progress.custom_minimum_size.y=4; body.add_child(progress)
 	progress.value_changed.connect(func(v): amount.text="%02d%%"%roundi(v))
 	amount.text="00%"
+	cancel_button.name="LeavePlate"
+	cancel_button.visible=not cancel_label.is_empty()
+	cancel_button.focus_mode=FOCUS_NONE
+	cancel_button.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+	for state in ["normal","hover","pressed"]:
+		cancel_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+	add_child(cancel_button)
+	cancel_button.anchor_left=90./1440.; cancel_button.anchor_right=279./1440.
+	cancel_button.anchor_top=818./900.; cancel_button.anchor_bottom=865./900.
+	for event in [cancel_button.mouse_entered,cancel_button.mouse_exited,cancel_button.button_down,cancel_button.button_up]:
+		event.connect(queue_redraw)
+
+func targets_exit(event: InputEvent) -> bool:
+	if not event is InputEventMouse or not cancel_button.is_visible_in_tree(): return false
+	if event is InputEventMouseButton and event.button_index!=MOUSE_BUTTON_LEFT: return false
+	var point=cancel_button.make_canvas_position_local(event.position)
+	return cancel_button.button_pressed or Rect2(Vector2.ZERO,cancel_button.size).has_point(point)
+
 func face(corners: Array,ink: Color):
 	draw_colored_polygon(PackedVector2Array(corners),ink)
 func _draw():
@@ -70,6 +91,9 @@ func _draw():
 	if cancel_label.is_empty():
 		draw_string(Visual.BODY,Vector2(96,846),"先核验，再相信。",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Visual.MUTED)
 	else:
-		draw_rect(Rect2(96,826,47,26),Visual.RED)
-		draw_string(Visual.INDEX,Vector2(96,846),"ESC",HORIZONTAL_ALIGNMENT_CENTER,47,18,Visual.INK)
+		var bright=cancel_button.is_hovered() or cancel_button.button_pressed
+		if bright:
+			draw_rect(Rect2(90,818,189,47),Color(Visual.RED,.32 if cancel_button.button_pressed else .13))
+		draw_rect(Rect2(96,826,47,26),Visual.RED if not bright else Visual.INK)
+		draw_string(Visual.INDEX,Vector2(96,846),"ESC",HORIZONTAL_ALIGNMENT_CENTER,47,18,Visual.BASE)
 		draw_string(Visual.BODY,Vector2(153,846),cancel_label,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Visual.INK)

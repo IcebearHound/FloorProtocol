@@ -1,0 +1,73 @@
+[CmdletBinding()]
+param(
+    [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1c20993ef-fp1/windows-editor/godot.windows.editor.x86_64.exe'),
+    [switch]$Play,
+    [ValidateSet('gl_compatibility','forward_plus')][string]$Renderer = 'gl_compatibility',
+    [ValidateRange(0,2147483647)][int]$GpuIndex
+)
+$ErrorActionPreference = 'Stop'
+$pinAdapter = $PSBoundParameters.ContainsKey('GpuIndex')
+if ($pinAdapter -and (!$Play -or $Renderer -ne 'forward_plus')) {
+    throw 'Use -GpuIndex only with -Play -Renderer forward_plus.'
+}
+$ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
+$Godot = (Resolve-Path -LiteralPath $Godot).Path
+. (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
+
+# Each check receives a private user://, including the simulated save failure.
+# Return the failing lines to the terminal before removing the logs and captures.
+function Test-Scene([string]$Name, [string]$Expected, [switch]$Window) {
+    Wait-EngineFence
+    $profileRoot = Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-' + [guid]::NewGuid().ToString('N'))
+    $bakeLogs = [IO.Directory]::CreateDirectory((Join-Path $profileRoot 'logs')).FullName
+    $options = @('--headless')
+    if ($Window) {
+        $options = @('--rendering-method',$Renderer,'--audio-driver','Dummy','--max-fps','60',
+            '--unfocusable','--windowed','--resolution','1440x900','--position','-12000,-12000')
+        if ($pinAdapter) { $options += @('--gpu-index',[string]$GpuIndex) }
+    }
+    $options += @('--quit-after','36000','--script',"res://dev/qa_$Name.gd")
+    if ($Window) { $options += @('--','--development','--five-day-dev','--skip-helper-digest') }
+    $settings = @{
+        FLOOR_PROTOCOL_TEST_LOCAL_ONLY = '1'
+        FLOOR_PROTOCOL_QA_DIR = $bakeLogs
+        FLOOR_PROTOCOL_QA_TIMING = 'realtime'
+        FLOOR_PROTOCOL_CONTINUOUS_MENU_START = '1'
+        FLOOR_PROTOCOL_CONTINUOUS_STOP = 'D1-02'
+        FLOOR_PROTOCOL_CONTINUOUS_RESULT = (Join-Path $bakeLogs 'route.json')
+        FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP = $null
+        FLOOR_PROTOCOL_CONTINUOUS_RESUME = $null
+        FLOOR_PROTOCOL_CONTINUOUS_FILE = $null
+        FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS = $null
+    }
+    $prior = @{}
+    try {
+        foreach ($key in $settings.Keys) {
+            $prior[$key] = [Environment]::GetEnvironmentVariable($key)
+            [Environment]::SetEnvironmentVariable($key,$settings[$key])
+        }
+        Invoke-Preparation $Name $options $Expected
+        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected | ForEach-Object Line
+    } catch {
+        Get-ChildItem -LiteralPath $bakeLogs -Filter '*.log' |
+            Select-String -Pattern 'ERROR:|FAIL|Assertion failed|RID allocations|leaked at exit' |
+            Select-Object -First 12 | ForEach-Object { Write-Warning $_.Line }
+        $out = Join-Path $bakeLogs "$Name.stdout.log"
+        if (Test-Path -LiteralPath $out) { Get-Content -LiteralPath $out -Tail 4 | Write-Host }
+        throw "Check failed: $Name. Expected: $Expected"
+    } finally {
+        foreach ($key in $prior.Keys) { [Environment]::SetEnvironmentVariable($key,$prior[$key]) }
+        Wait-EngineFence
+        Remove-PreparationTemp $profileRoot
+    }
+}
+
+Test-Scene 'animation_import' 'ANIMATION_IMPORT sampled=8 failures=\[\]'
+Test-Scene 'loader_handoff' 'LOADER_HANDOFF stages=8 reads=\d+ failures=0'
+if ($Play) {
+    Test-Scene 'registry_entry' 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]' -Window
+    Test-Scene 'deposit_imprint' 'IMPRINT \d+ failures=0' -Window
+    Test-Scene 'five_day_continuous' 'FIVE_DAY_CONTINUOUS \d+ checks 0 failures event=D1-02' -Window
+}
+Write-Host 'Floor Protocol checks passed.'

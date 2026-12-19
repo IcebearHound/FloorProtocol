@@ -777,7 +777,7 @@ func _apply_round_start():
 	snapshot_sequence=0
 	last_snapshot_sequence=0
 	phase="playing"
-	if is_instance_valid(campaign_loading.plate): campaign_loading.plate.cancel_label=""
+	if authority and is_instance_valid(campaign_loading.plate): campaign_loading.plate.cancel_label=""
 	ui_block=false
 	for key in world.doors:
 		world.doors[key].opened=false
@@ -805,9 +805,11 @@ func _input(event):
 		get_viewport().set_input_as_handled()
 		return
 	if campaign_loading.busy or campaign_loading.foreground_claimed:
+		# Only the visible exit key may reach the sheet's real Button.
+		if campaign_loading.plate.targets_exit(event): return
 		get_viewport().set_input_as_handled()
 		if event is InputEventKey and event.pressed and not event.echo and event.keycode==KEY_ESCAPE:
-			campaign_loading.cancel_lobby()
+			campaign_loading.back_out()
 		return
 	if not is_instance_valid(hud): return
 	if hud.modal==hud.CAMPAIGN_OVERWRITE:

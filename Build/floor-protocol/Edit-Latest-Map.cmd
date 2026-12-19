@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-set "FLOOR_EDITOR=%~dp0..\tools\godot-4.9-dev-d7d1032fc-fp1\windows-editor\godot.windows.editor.x86_64.exe"
+set "FLOOR_EDITOR=%~dp0..\tools\godot-4.9-dev-1c20993ef-fp1\windows-editor\godot.windows.editor.x86_64.exe"
 set "FLOOR_MAP=%~dp0scenes\neighborhood\campaign_neighborhood.tscn"
 if not exist "%FLOOR_EDITOR%" goto missing_editor
 if not exist "%~dp0project.godot" goto missing_project

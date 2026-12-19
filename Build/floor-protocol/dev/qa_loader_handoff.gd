@@ -36,6 +36,17 @@ func read_stage(path: String) -> bool:
 	return changes==before+1
 
 func run():
+	# Mirror the same main-thread parse boundary as prepare_runtime.
+	# Neither PackedScene can be pinned by this setup: we need real reads.
+	var units=[]
+	for path in preload("res://scripts/campaign/startup_runtime.gd").FACILITY_TYPES:
+		var unit=load(path)
+		if not (unit is Script or unit is Shader):
+			push_error("Missing room type: "+path); quit(1); return
+		units.append(unit)
+	for stage in STAGES:
+		if ResourceLoader.has_cached(stage):
+			push_error("Expected a cold scene before the first handoff: "+stage); quit(1); return
 	for pass_index in 4:
 		for path in STAGES:
 			if not await read_stage(path):

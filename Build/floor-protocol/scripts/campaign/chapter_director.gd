@@ -375,11 +375,11 @@ func _boot(view: Dictionary):
 				game.menu_stage.present_network(game.hud,"join")
 				return
 			remote_loading.finish(true)
-			if failure:
-				open_panel("failure")
-				return
 		if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 			multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,15000,120000)
+		if remote_loading!=null and failure:
+			open_panel("failure")
+			return
 	if game.authority:
 		for id in game.players: vitals.bind(game.players[id],member_tokens.get(id,""))
 		rebalance_team()

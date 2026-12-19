@@ -4,7 +4,7 @@ param(
     [string]$ExportPreset = 'Five Day Original v6 Preview',
     [string]$Python = 'python',
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-d7d1032fc-fp1/windows-editor/godot.windows.editor.x86_64.exe')
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1c20993ef-fp1/windows-editor/godot.windows.editor.x86_64.exe')
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path

@@ -86,6 +86,9 @@ func run():
 	check(loader.preloading and not loader.foreground_claimed,"menu owns one background job")
 	var ticket=loader.generation
 	var button=game.menu_stage.buttons.get("new")
+	if "--exercise-exits" in args:
+		if not await try_exits(loader,ticket,button):
+			game.request_quit(); return
 	var at=Time.get_ticks_msec()
 	last_draw=at
 	RenderingServer.frame_post_draw.connect(observe_draw)
@@ -94,6 +97,30 @@ func run():
 	RenderingServer.frame_post_draw.disconnect(observe_draw)
 	print("REGISTRY_ENTRY ",JSON.stringify({"times":measurements,"errors":failures,"regressions":backwards.slice(0,5)}))
 	game.request_quit()
+
+func try_exits(loader,ticket: int,button: Button) -> bool:
+	var exit=loader.plate.cancel_button
+	if not check(not exit.is_visible_in_tree(),"no escape button behind the desk"): return false
+	for keyboard in [false,true]:
+		if not check(press(button),"real Start opens sheet before cancelling"): return false
+		# The desk moves the camera first; a real press does not show the
+		# loading sheet until that transition has finished.
+		for i in 180:
+			if loader.foreground_claimed: break
+			await process_frame
+		await process_frame
+		if not check(loader.foreground_claimed and loader.generation==ticket and exit.is_visible_in_tree() and exit.accessibility_name=="返回值班室","only the current caller owns the loading sheet"): return false
+		if keyboard:
+			for down in [true,false]:
+				var esc=InputEventKey.new(); esc.keycode=KEY_ESCAPE; esc.pressed=down
+				root.push_input(esc,true)
+		else:
+			motion(exit.get_global_transform_with_canvas()*(exit.size*.5))
+			await shot("cancel-sheet")
+			if not check(press(exit),"click the printed exit"): return false
+		if not check(game.phase=="menu" and not game.ui_block and not root.disable_3d and not loader.foreground_claimed and loader.preloading and not loader.visible and not exit.is_visible_in_tree() and not game.campaign.active and game.players.is_empty() and not FileAccess.file_exists(game.campaign.model.save_path),"back at the live desk, no save, no player and no restarted map"): return false
+	# Click again without waiting for the old caller to resume.
+	return true
 
 func enter(loader,ticket: int,at: int):
 	var inspected=false

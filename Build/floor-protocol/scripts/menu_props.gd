@@ -171,6 +171,11 @@ func activate(key: String) -> bool:
 		for entry in lamp_materials: entry.material.emission_energy_multiplier=entry.energy if lamp_on else 0.0
 	return true
 
+# A deliberate return from the curtain ends the launch debounce. animate()
+# already cancels the previous tween if the ledger is picked up again.
+func rearm_entry():
+	for key in ["new","continue","chair"]: busy_until.erase(key)
+
 func reset_motion():
 	highlight("")
 	for key in tweens:
