@@ -322,6 +322,7 @@ func input(event: InputEvent) -> bool:
 	if not event.pressed or event.echo: return true
 	if console.dead:
 		if key==KEY_E and is_instance_valid(console.echo): console.echo.keep()
+		if key==KEY_R and console.buttons.has("trace") and console.buttons.trace.is_visible_in_tree(): console.buttons.trace.pressed.emit()
 		return true
 	# Don't let Space also activate the last focused button.
 	var available=update_controls()

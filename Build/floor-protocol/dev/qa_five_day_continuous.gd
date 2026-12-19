@@ -2580,10 +2580,12 @@ func fourth_day_lure_route():
 		if not check(c.public.five_day.done.has("distance"),"actual bot and threats reach minimum lure distance"): return
 	if not c.public.five_day.done.has("signal"):
 		if not check(c.public.five_day.done.has("distance") and c.public.five_day.world.lure.get("minimum_lure_complete",false),"physical robot loss follows completed minimum lure distance"): return
-		var overturned_captured=false
+		var overturned_captured=false; var on_side=false
 		for i in 4800:
 			if not overturned_captured and c.public.spiderbot.get("destroyed",false):
 				overturned_captured=true; await capture_endpoint("lure-robot-overturned")
+			if not on_side and overturned_captured and float(c.public.total_time)>=float(c.public.spiderbot.destroyed_at)+1.6:
+				on_side=true; await capture_endpoint("lure-robot-final")
 			if c.public.spiderbot.get("destroyed",false) and float(c.public.total_time)>=float(c.public.spiderbot.get("signal_lost_at",INF))+1: break
 			await step()
 		if not check(c.public.spiderbot.get("destroyed",false),"actual pursuing bodies surround and overturn robot"): return
@@ -2598,6 +2600,7 @@ func fourth_day_lure_route():
 			var screen=c.spiderbot.console
 			await step(90)
 			if not check(is_instance_valid(screen.echo) and screen.echo.is_visible_in_tree(),"witness receives a different lens without reviving the bot"): return
+			if not check(not loss.loss_label.visible and not screen.buttons.trace.visible,"the unlisted channel entirely replaces the failed feed"):return
 			await capture_endpoint("lure-unlisted")
 			var album=c.handbook.phone.camera_app; album.storage()
 			var before=album.photos.size()
@@ -2610,6 +2613,15 @@ func fourth_day_lure_route():
 			if OS.get_environment("FLOOR_PROTOCOL_WATCH_ECHO_END")=="1":
 				await step(450)
 				if not check(not is_instance_valid(screen.echo) and loss.loss_label.is_visible_in_tree(),"unlisted lens times out back to the destroyed sensor"): return
+				var record=loss.loss_label
+				if not check(screen.buttons.trace.is_visible_in_tree() and screen.buttons.stow.caption=="下楼封门" and not screen.buttons.has("save"),"only local replay and the next action are available"):return
+				key(KEY_R); key(KEY_R,false); await step(48)
+				if not check(record.replaying and record.cursor>0 and record.cursor<1,"R retraces only the saved line"): return
+				await capture_endpoint("lure-replay")
+				key(KEY_R); key(KEY_R,false); await step(2)
+				var frozen=record.cursor
+				await step(16)
+				if not check(not record.replaying and record.cursor==frozen and c.spiderbot.viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED,"R freezes the chart, the physical sensor stays off"): return
 				c.handbook.open("spiderbot",false); await step(120)
 				if not check(not is_instance_valid(c.spiderbot.console.echo) and loss.loss_label.is_visible_in_tree(),"late viewer cannot replay the lost channel"): return
 			else:

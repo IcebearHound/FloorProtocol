@@ -1,4 +1,10 @@
 extends "res://dev/qa_five_day_world.gd"
+# Isolate window activation, not the phone hit test. A background
+# window intentionally consumes mouse input before GUI dispatch.
+class ReviewPointer extends "res://scripts/pointer_policy.gd":
+	func owns_focus(): return true
+	func _desktop_capture_allowed(): return false
+
 func run():
 	root.unfocusable=true
 	game=preload("res://dev/qa_isolated_game.gd").new(); root.add_child(game); await frames(); c=game.campaign
@@ -26,6 +32,7 @@ func run():
 	c.model.data.total_time=float(s.destroyed_at)+.7; c.public=c.model.public_view()
 	var previous=loss.reduced; loss.reduced=false; c.handbook.open("spiderbot",false); c.spiderbot.tick(1.0/60)
 	await capture("roll-clean")
+	check(c.spiderbot.camera.rotation.z>.9 and c.spiderbot.camera.rotation.z<1.42,"single physical impact, not a spinning horizon")
 	var box=c.panel_body.find_child("ReducedRobotRoll",true,false) as CheckBox
 	check(is_instance_valid(box),"reduced-motion option is reachable on robot page")
 	if box: box.button_pressed=true
@@ -34,14 +41,47 @@ func run():
 	var config=ConfigFile.new(); config.load(loss.PREFS)
 	check(config.get_value("camera","reduced_robot_roll",false),"rotation preference saved locally")
 	await capture("reduced-clean")
+	var reduced_pose=c.spiderbot.camera.global_transform
+	c.model.data.total_time+=1.5; c.public=c.model.public_view(); c.spiderbot.tick(1./60)
+	check(c.spiderbot.camera.global_transform.is_equal_approx(reduced_pose),"static preference also stops bouncing")
 	if box: box.button_pressed=previous
 	c.model.data.total_time=float(s.destroyed_at)+2.8; c.public=c.model.public_view(); c.spiderbot.tick(1.0/60)
 	await capture("fault-clean")
+	var landed=c.spiderbot.camera.global_transform
+	c.model.data.total_time+=.5; c.public=c.model.public_view(); c.spiderbot.tick(1./60)
+	check(c.spiderbot.camera.global_transform.is_equal_approx(landed),"only the transmission degrades once the lens is on the ground")
 	c.model.data.total_time=float(s.signal_lost_at)+1; c.public=c.model.public_view(); c.spiderbot.tick(1.0/60)
 	await capture("no-signal-clean")
 	check(is_instance_valid(loss.loss_label) and loss.loss_label.is_visible_in_tree(),"post-cutoff no-signal overlay remains visible")
 	c.model.data.total_time=float(s.signal_lost_at)+1.8; c.public=c.model.public_view(); c.spiderbot.tick(1.0/60)
 	check(is_instance_valid(c.spiderbot.console) and not is_instance_valid(c.spiderbot.console.echo),"a restored wreck never plays the witness-only signal")
+	var track=loss.loss_label
+	var last=s.last_record
+	check(track.path[-1].distance_to(Vector2(last.position[0],last.position[2]))<.001 and track.charge==int(last.battery),"broken endpoint and final battery come from the saved unit")
+	if DisplayServer.get_name()!="headless" and last.route.size()>=2:
+		check(track.strip_key.is_visible_in_tree() and track.total>0 and not box.visible,"after the cut, travel record replaces roll toggle")
+		if track.needle.size.x<=0: await capture("wait")
+		game.pointer=ReviewPointer.new(); game.pointer.game=game; game.pointer.focused=true
+		var prior=last.duplicate(true)
+		await process_frame; await process_frame
+		var bar=track.needle
+		var t=track.get_global_transform_with_canvas()
+		var a=t*(bar.position+bar.size*Vector2(.84,.5))
+		var b=t*(bar.position+bar.size*Vector2(.25,.5))
+		var motion=InputEventMouseMotion.new(); motion.position=a; motion.global_position=a
+		root.push_input(motion,true)
+		check(root.gui_get_hovered_control()==track,"pointer hits the active recorded timeline")
+		for down in [true,false]:
+			var mouse=InputEventMouseButton.new()
+			mouse.button_index=MOUSE_BUTTON_LEFT; mouse.position=a if down else b; mouse.global_position=mouse.position; mouse.pressed=down
+			root.push_input(mouse,true); await process_frame
+			if down:
+				var move=InputEventMouseMotion.new(); move.position=b; move.global_position=b; move.relative=b-a; move.button_mask=MOUSE_BUTTON_MASK_LEFT; root.push_input(move,true)
+				await process_frame
+				check(track.dragging and absf(track.cursor-.25)<.01,"real pointer scrubs the travelled line")
+		await capture("trace")
+		check(not track.dragging and absf(track.cursor-.25)<.01 and not track.replaying and s.last_record==prior,"release is stationary and leaves last telemetry intact")
+		check(c.spiderbot.viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED,"the recorder never asks the destroyed lens to render")
 	var notices=c.services.notifications
 	check(not notices.robot_online,"destroyed device never reports live readiness")
 	check(notices.entries.any(func(entry): return str(entry.key).begins_with("robot:destroyed:")),"device-loss notice is stored for all local observers")

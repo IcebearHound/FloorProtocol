@@ -12,7 +12,8 @@ var w:
 var c
 var reduced=false
 var feed: TextureRect
-var loss_label: Label
+var loss_label
+var impact_bearing=0.
 var effect: ShaderMaterial
 var heard=-1.0
 var wreck_id=0
@@ -99,11 +100,7 @@ func ended() -> bool:
 
 func page(console):
 	witness=false
-	feed=console.feed; effect=ShaderMaterial.new()
-	var shader=Shader.new()
-	shader.code="shader_type canvas_item; uniform float fault=0.0; uniform float clock=0.0; uniform bool lost=false; void fragment(){ if(lost){ COLOR=vec4(0.015,0.022,0.025,1.0); } else { vec2 p=UV; float row=floor(UV.y*42.0); p.x+=sin(row*7.0+floor(clock*8.0))*0.06*fault; vec4 color=texture(TEXTURE,clamp(p,vec2(0.0),vec2(1.0))); COLOR=vec4(color.rgb*(1.0-0.25*fault),color.a); }}"
-	effect.shader=shader; feed.material=effect
-	loss_label=c.label("无信号",28); preload("res://scripts/horror_typography.gd").apply(loss_label); feed.add_child(loss_label); loss_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); loss_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; loss_label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; loss_label.mouse_filter=Control.MOUSE_FILTER_IGNORE; loss_label.visible=false
+	feed=console.feed; effect=null; loss_label=null
 	var option=CheckBox.new(); option.name="ReducedRobotRoll"
 	option.text="减弱翻滚"; option.accessibility_name="减弱机器狗翻滚镜头（静态倾斜）"
 	option.button_pressed=reduced; option.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
@@ -111,13 +108,40 @@ func page(console):
 	option.toggled.connect(func(value):
 		reduced=value; var config=ConfigFile.new(); config.load(PREFS); config.set_value("camera","reduced_robot_roll",value); config.save(PREFS))
 	if console.dead:
+		effect=ShaderMaterial.new()
+		effect.shader=preload("res://shaders/spider_break.gdshader")
+		feed.material=effect
+		loss_label=preload("res://scripts/campaign/wreck_recorder.gd").new()
+		loss_label.setup(console,c.public.spiderbot.last_record,option,c)
 		console.badge.text="北巷尽头    /    最后电量 %d%%"%int(c.public.spiderbot.get("last_record",{}).get("battery",0))
+
+func fall(camera: Camera3D,bot: Node3D,yaw: float,age: float):
+	# One shoulder strikes the ground. The sensor lands looking up the
+	# flank from which the physical pursuer arrived. Don't spin the horizon
+	# for the entire transmission, or touch the human's camera.
+	var turn=smoothstep(.07,.53,age)
+	var drop=smoothstep(.21,.49,age)
+	var wobble=sin(clampf((age-.49)*PI/.236,0.,PI))
+	var bounce=wobble*.051
+	var tilt=turn*1.263-wobble*.127+.047*smoothstep(.67,.85,age)
+	var pitch=.256*turn+sin(minf(age,.49)*PI/.49)*.342+wobble*.072
+	var height=.28-.129*drop+.153*sin(clampf(age/.49,0.,1.)*PI)+bounce
+	if reduced: turn=1.; tilt=.28; pitch=.205; height=.212
+	var bearing=lerp_angle(yaw,impact_bearing,turn)
+	var forward=Vector3.FORWARD.rotated(Vector3.UP,bearing)
+	camera.global_position=bot.global_position+Vector3.UP*height+forward*lerpf(.245,.306,turn)
+	camera.global_rotation=Vector3(pitch,bearing,tilt)
 
 func wreck_tick(_delta: float,s: Dictionary):
 	var bot=c.spiderbot.actor; var now=float(c.public.total_time); var age=maxf(0,now-float(s.get("destroyed_at",0))); var lost=now>=float(s.get("signal_lost_at",0))
 	bot.position=Vector3(s.position[0],s.position[1],s.position[2]); bot.rotation.y=float(s.yaw); bot.velocity=Vector3.ZERO; bot.visible=not s.packed; bot.area.collision_layer=0; bot.light.visible=false
 	if wreck_id!=bot.get_instance_id():
 		wreck_id=bot.get_instance_id(); bot.visual.rotation.z=PI/2
+		impact_bearing=float(s.yaw)
+		var attacker=w.actors.get("lure_flank_0")
+		if is_instance_valid(attacker):
+			var vector=attacker.global_position-bot.global_position
+			if Vector2(vector.x,vector.z).length()>.38: impact_bearing=atan2(-vector.x,-vector.z)
 		var bounds=preload("res://scripts/asset_library.gd").new().bounds(bot.visual); bot.visual.position.y+=.015-bounds.position.y
 		for key in ["spiderbot_wreck_shell","spiderbot_motor_audio"]:
 			bot.add_child(w.Assets.instantiate(key))
@@ -132,12 +156,9 @@ func wreck_tick(_delta: float,s: Dictionary):
 	if is_instance_valid(c.spiderbot.viewport):
 		c.spiderbot.viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if viewing and not lost else SubViewport.UPDATE_DISABLED
 		if viewing and not lost:
-			var camera=c.spiderbot.camera
-			camera.global_position=bot.global_position+Vector3(0,.65+sin(minf(age,3)*PI)*.08,0)
-			camera.global_rotation=Vector3(.12 if reduced else sin(age*5.0)*1.0,float(s.yaw),.28 if reduced else age*TAU*.85)
+			fall(c.spiderbot.camera,bot,float(s.yaw),age)
 	if viewing and console.dead:
-		console.status.text="北巷    /    信号中断" if lost else "翻覆    /    图传故障"
-		console.route.text="收起手机，下楼封门" if lost and c.public.five_day.event=="D4-04" and not c.public.five_day.done.has("close") else ""
+		console.status.text="翻覆    /    图传故障"
 		if witness and age>=CUT_TIME+1.35:
 			witness=false
 			if age<CUT_TIME+2.35:
@@ -145,8 +166,12 @@ func wreck_tick(_delta: float,s: Dictionary):
 				if signal_view.tune(console,c.handbook.phone,reduced,now): console.echo=signal_view
 				else: signal_view.free()
 		if is_instance_valid(console.echo): console.echo.tick(now,reduced)
-	if is_instance_valid(effect): effect.set_shader_parameter("clock",age); effect.set_shader_parameter("fault",clampf((age-1.2)/2.0,0,1)); effect.set_shader_parameter("lost",lost)
-	if is_instance_valid(loss_label): loss_label.visible=lost
+		var secure=c.public.five_day.event=="D4-04" and not c.public.five_day.done.has("close")
+		if is_instance_valid(loss_label): loss_label.present(lost,is_instance_valid(console.echo),witness,secure)
+		if is_instance_valid(effect):
+			effect.set_shader_parameter("quiet",reduced)
+			effect.set_shader_parameter("clock",minf(age,CUT_TIME))
+			effect.set_shader_parameter("lost",lost)
 	if heard!=float(s.get("destroyed_at",0)):
 		heard=float(s.get("destroyed_at",0))
 		if age<CUT_TIME:
