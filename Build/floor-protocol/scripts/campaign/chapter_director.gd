@@ -1024,7 +1024,7 @@ func _build_content(key: String):
 				option("聊聊近况","talk",str(index))
 				for job_key in State.Jobs.ORDER:
 					if State.Jobs.JOBS[job_key].person==index: option(State.Jobs.JOBS[job_key].title+" / 询问进展","job_visit",job_key,key)
-			if key.begins_with("camera_"):
+			if key.begins_with("camera_") and not five_day.enabled():
 				var cam=key.trim_prefix("camera_")
 				paragraph("门口看清核验位置，电梯预警来人，客厅保留破门后的室内记录。安装座位置与视野固定，可现场拆回。")
 				option("拆回摄像头" if public.cameras.has(cam) else "安装摄像头","remove" if public.cameras.has(cam) else "install",cam)

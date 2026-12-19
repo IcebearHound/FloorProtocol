@@ -162,7 +162,7 @@ func hints(key: String) -> String:
 	if key=="fridge": return "[ E ] 打开冰箱"
 	if key=="bath_storage": return "[ E ] 打开储备柜"
 	if key=="journal": return "[ E ] 查看通讯录与留存录像"
-	if key=="computer": return "[ E ] 查看监控"
+	if key=="computer": return "[ E ] 家庭终端" if c.five_day.enabled() and c.public.cameras.is_empty() else "[ E ] 查看监控"
 	if key=="wardrobe": return "[ E ] 更衣 / 改名　[ Q ] 躲藏"
 	if key=="parcel_desk" and not c.public.get("home_tasks",{}).get("parcel_done",false): return "[ E ] 拿起包裹  [ Q ] 与配送员核对面单"
 	if key=="errand_cargo": return "[ E ] 接手现场货物"

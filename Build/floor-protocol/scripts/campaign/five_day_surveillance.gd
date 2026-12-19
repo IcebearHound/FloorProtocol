@@ -21,6 +21,8 @@ var watch_key=""
 var watch_at=-1.0
 const Tester=preload("res://scripts/campaign/coverage_tester.gd")
 var active_sites=null
+const Calls=preload("res://scripts/campaign/camera_calls.gd")
+var calls=Calls.new()
 var last_pin=""
 var channels: MultiMeshInstance3D
 var suggested=""
@@ -50,9 +52,12 @@ func setup(world):
 	w.anchor("five_camera_console","室内监控 · 核对已入住卧室",Space.point(c,"A02",Vector3(-10.8,5,-24.2)),Space.point(c,"A02",Vector3(-10.8,3.85,-25.35)))
 
 	active_sites=null; channels=null
+	calls.bind(c,mounts)
 	sync_sites()
 
-func restore(): active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
+func restore():
+	calls.restore()
+	active_sites=null; suggested=""; mounts={}; rings={}; sessions={}; watch_key=""; watch_at=-1.0
 
 func required() -> Array:
 	var keys=[]
@@ -109,6 +114,7 @@ func available(key: String) -> bool:
 	return c.public.cameras.has(site) or (installing() and site in required())
 
 func sync_sites():
+	calls.sync(c.public)
 	# Dormant sockets must not steal the ray from a light, door or parcel.
 	var active=c.public.get("cameras",{}).keys().filter(func(site):return mounts.has(site))
 	if installing(): active.append_array(required())
@@ -249,10 +255,30 @@ func hint(key: String) -> String:
 		var commands="[ F ] 标记下一处" if missing and installing() else ""
 		if not c.public.cameras.is_empty(): commands+="  [ R ] 查看监控"
 		return commands.strip_edges()
-	if not key.begins_with("camera_") or key.trim_prefix("camera_") not in SITES or not available(key): return ""
-	if c.public.cameras.has(key.trim_prefix("camera_")): return "[ R ] 查看监控"
+	if not key.begins_with("camera_"): return ""
+	var site=key.trim_prefix("camera_")
+	if c.public.cameras.has(site):
+		var text="[ R ] 查看监控"
+		if Calls.removable(site,mounts): text+="  [ E ] 拆回摄像头"
+		if Calls.service(c.public): text+="  [ Q ] 换电池"
+		return text
+	if not Calls.refit(c.public,site) and (not mounts.has(site) or not available(key)): return ""
 	c.camera_install.c=c
 	return c.camera_install.offer()
+
+func operate(station: String,code: int) -> bool:
+	var site=station.trim_prefix("camera_")
+	if not c.public.cameras.has(site):
+		if code!=KEY_E or hint(station).is_empty(): return false
+		c.camera_install.c=c; c.camera_install.begin(station); return true
+	if code==KEY_R:
+		c.channel=site; c.handbook.open("monitor"); return true
+	if code==KEY_E:
+		if Calls.removable(site,mounts): c.request("remove",site,station)
+		return true
+	if code==KEY_Q and Calls.service(c.public):
+		c.request("camera_battery",site,station); return true
+	return false
 
 # The console is a switchboard, not a registration step. Once camera
 # work is selected, guide the player directly to a vacant physical socket.

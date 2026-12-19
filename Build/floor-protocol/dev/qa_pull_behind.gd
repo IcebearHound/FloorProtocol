@@ -10,6 +10,8 @@ func inspect(phase: String):
 	print("WAKE ",phase," key=",result," dot=",snappedf(facing,.01)," distance=",cam.global_position.distance_to(at)," at=",p.global_position-c.ORIGIN," badges=",c.prompt.text.replace("\n"," / "))
 	check(c.presentation_aim()==result,"presentation and E agree at "+phase)
 	check("加固" not in c.prompt.text and "[ C ]" not in c.prompt.text,"no construction during an ordinary call at "+phase)
+	if phase=="wall":
+		check(not result.begins_with("camera_") and "摄像头" not in c.prompt.text and not c.camera_install.preview,"no unowned camera on the quiet wall")
 	await capture_endpoint(phase)
 	return result
 

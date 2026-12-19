@@ -686,10 +686,8 @@ func input(event: InputEvent) -> bool:
 			if code==KEY_F and preparation.surveillance.installing() and preparation.surveillance.required().any(func(site):return not c.public.cameras.has(site)):
 				preparation.surveillance.mark_next(); return true
 			if code==KEY_R and not c.public.cameras.is_empty(): c.handbook.open("monitor"); return true
-		if c.aim().begins_with("camera_") and not preparation.surveillance.hint(c.aim()).is_empty():
-			var site=c.aim().trim_prefix("camera_")
-			if code==KEY_E and not c.public.cameras.has(site): c.camera_install.c=c; c.camera_install.begin(c.aim()); return true
-			if code==KEY_R and c.public.cameras.has(site): c.channel=site; c.handbook.open("monitor"); return true
+		var socket=c.aim()
+		if socket.begins_with("camera_") and preparation.surveillance.operate(socket,code): return true
 		if code==KEY_R and (c.aim() in ["spider_dock","spiderbot"] or (preparation.robot.at_shutter(c.aim()) and not c.public.five_day.done.has("lure") and c.public.flags.get("garage_front_open",false))):
 			if preparation.robot.link_ready(): c.request("spider","connect","")
 			return true

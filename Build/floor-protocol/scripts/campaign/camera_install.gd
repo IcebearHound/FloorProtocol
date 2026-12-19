@@ -74,7 +74,7 @@ func perform(id: int,value: String,station: String):
 	if not c.Reach.accessible(c.game.players[id],c.targets[station]): return
 	var camera_key=station.trim_prefix("camera_")
 	if c.model.data.cameras.has(camera_key): c.send_message(id,"队友已在这里安装摄像头。"); return
-	if c.five_day.enabled():
+	if c.five_day.enabled() and not preload("res://scripts/campaign/camera_calls.gd").refit(c.model.data,camera_key):
 		if c.five_day.preparation.surveillance.install(id,camera_key): return
 		var tasks=c.State.FiveDay.tasks(c.model.data,station)
 		if tasks.is_empty(): return
