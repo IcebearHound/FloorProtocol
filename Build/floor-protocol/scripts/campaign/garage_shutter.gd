@@ -72,14 +72,18 @@ static func resolve_slats(pivot: Node3D) -> Array:
 		pivot.set_meta("shutter_queries",queries)
 	return slats
 static func advance(pivot: Node3D,opened: bool,delta: float,target: float=-1.0):
-	var slats=resolve_slats(pivot)
 	var current=float(pivot.get_meta("opening",0.0)); var goal=1.0 if opened else 0.0
 	# A story position uses the same swept collision motion as normal controls.
 	# Negative targets leave the original bool door operation in charge.
 	if target>=0.0: goal=clampf(target,0.0,1.0)
-	var remaining=minf(absf(goal-current),maxf(delta,0)*.45); var queries=pivot.get_meta("shutter_queries")
-	var height=float(pivot.get_meta("shutter_height")); var direction=signf(float(pivot.get_meta("open_angle")))
+	var remaining=minf(absf(goal-current),maxf(delta,0)*.45)
 	pivot.set_meta("door_obstructed",false)
+	# The bound slats and their live shape queries are only used by
+	# a sweep. Resolve again on the first motion after a map replacement.
+	if remaining<=.00001: return
+	var slats=resolve_slats(pivot)
+	var queries=pivot.get_meta("shutter_queries")
+	var height=float(pivot.get_meta("shutter_height")); var direction=signf(float(pivot.get_meta("open_angle")))
 	while remaining>.00001:
 		var step=minf(remaining,.01); var next=move_toward(current,goal,step); var poses=[]
 		for i in slats.size():

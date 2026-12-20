@@ -66,9 +66,8 @@ func ground_position(at: Vector3) -> Vector3:
 	return at
 
 func resident_using_door(key: String) -> bool:
-	if not Layout.active(chapter) or chapter.public.stage!="home": return false
 	var index=3 if key=="service_SixTwelve_Door_Mostrator" else DOORS.find(key)
-	if index<0 or not chapter.targets.has(key): return false
+	if index<0 or not Layout.active(chapter) or chapter.public.stage!="home" or not chapter.targets.has(key): return false
 	for actor in residents:
 		if is_instance_valid(actor) and actor.visible and actor.moving and int(actor.get_meta("resident_index",-1))==index:
 			var to_door=chapter.targets[key].global_position-actor.global_position

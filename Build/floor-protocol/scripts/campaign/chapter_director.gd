@@ -756,7 +756,9 @@ func refresh_objective_hud(delta: float=0.0):
 	objective.text=instrument.action_line(goal_text())+("\n世界已暂停" if paused else "")
 	var status=work.get("text","")
 	var holding=home_story and public.five_day.event=="D5-06"
-	if holding and is_instance_valid(interaction_indicator) and interaction_indicator.visible and interaction_indicator.current.get("source","")=="escape":
+	# The bite can land several physics ticks before the next render.
+	# Project its owner now, not from last frame's interaction card.
+	if holding and preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.five_day,game.multiplayer.get_unique_id()):
 		# The local struggle already shows the required key and pressure.
 		# Teammates keep their own objectives and pressure gauge.
 		objective_hud.hide()
@@ -2611,34 +2613,37 @@ func update_doors(delta: float):
 			Separation.advance(self,pivot,angle,delta)
 		return
 	if map_kind!="home": return
-	for key in door_keys():
+	for key in door_nodes:
 		var pivot=door_pivot(key)
 		if not pivot: continue
 		var open=public.flags.get(key+"_open",false)
-		if residential_life.resident_using_door(key): open=true
-		var exit_locked=ExitGate.locked(public,key)
-		ExitGate.update(self,key,pivot,exit_locked)
-		if exit_locked: open=false
+		if not open and residential_life.resident_using_door(key): open=true
+		var kind=Layout.base_key(key)
+		if kind in ExitGate.Rules.OTHER_EXITS:
+			var locked=ExitGate.locked(public,key)
+			ExitGate.update(self,key,pivot,locked)
+			if locked: open=false
+		var motion=pivot.get_meta("door_motion","")
 		var angle=float(public.flags.get(key+"_angle",pivot.get_meta("open_angle",PI*.52))) if open else 0.0
-		if pivot.get_meta("door_motion","")=="bath_window":
+		if motion=="bath_window":
 			BathWindow.advance(pivot,open,delta)
 			continue
 		if open and absf(angle)<.1: angle=PI*.52
-		if pivot.get_meta("door_motion","")=="shutter":
+		if motion=="shutter":
 			Shutter.advance(pivot,open,delta,five_day.night.shutter_target() if key=="garage_front" and five_day.enabled() else -1.0)
 			Doors.update_navigation(pivot,open)
 			continue
-		if pivot.get_meta("door_motion","")=="sliding":
+		if motion=="sliding":
 			Doors.advance_sliding(pivot,open,delta)
 			Doors.update_navigation(pivot,open)
 			continue
-		if pivot.get_meta("door_motion","")=="overhead":
+		if motion=="overhead":
 			Doors.advance_overhead(pivot,angle,delta)
 			Doors.update_navigation(pivot,open)
 			continue
 		Separation.advance(self,pivot,angle,delta)
 		Doors.update_navigation(pivot,open)
-		if Layout.base_key(key)=="home_door":
+		if kind=="home_door":
 			for i in range(3):
 				var brace=pivot.get_node_or_null("Reinforcement_"+str(i))
 				if brace: brace.visible=i<int(Domestic.flags(public,"HouseB").get("reinforcement",0) if Layout.house_for_key(key)=="HouseB" else public.reinforcement)

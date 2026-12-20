@@ -206,6 +206,26 @@ func observe_monitor():
 		view_pulse=now+PULSE_INTERVAL
 		c.request("five_view","pulse",current)
 
+# The two callers use the pavement on different sides of the same bend.
+# Otherwise they occupy practically the same millimetre at the alarm.
+func return_point(side: String,leg: int) -> Vector3:
+	return RETURN_ROUTE[leg]+(Vector3(0,0,.81) if side=="front" else Vector3.ZERO)
+
+func wait_at_shutter(body,actor: Dictionary,delta: float) -> bool:
+	# On a loaded breach the open flag precedes the actual slats. If a
+	# shoulder is inside the safety margin, the shutter correctly refuses
+	# to move. Back out on the SAME side, never push through the leaf.
+	var gate=c.door_pivot("garage_front")
+	if not is_instance_valid(gate) or float(gate.get_meta("opening",0.))>=.98: return false
+	var away=body.global_position-gate.global_position
+	if absf(away.x)>1.8 or absf(away.z)>.68: return false
+	var at=body.global_position
+	at.z=gate.global_position.z+(.65 if away.z>=0 else -.65)
+	body.move_direct(at,delta,.025)
+	body.rotation.y=PI if away.z>=0 else 0.
+	strike_person(body,actor)
+	return true
+
 func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 	if not active() or key not in ACTORS or state().is_empty(): return false
 	var side=ACTORS[key]; var s=state().doors[side]; var alarm_on=w.underground.aid.state().get("alarm_on",false)
@@ -215,7 +235,7 @@ func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 		s.reply_at=-1. # The source has left. Don't finish the phrase from an empty doorway.
 	if alarm_on:
 		var leg=clampi(int(actor.get("refuge_leg",0)),0,RETURN_ROUTE.size()-1)
-		goal=RETURN_ROUTE[leg]
+		goal=return_point(side,leg)
 		if body.position.distance_to(goal)<.3: actor.refuge_leg=mini(leg+1,RETURN_ROUTE.size()-1)
 		# An early alarm can turn someone at the corner before a first hit.
 		# Count the diversion only after they physically pass the return bend.
@@ -224,9 +244,10 @@ func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 	else:
 		var leg=clampi(int(actor.get("refuge_leg",0)),0,RETURN_ROUTE.size()-1)
 		if leg>0:
-			goal=RETURN_ROUTE[leg-1]
+			goal=return_point(side,leg-1)
 			if body.position.distance_to(goal)<.3: actor.refuge_leg=leg-1
 		elif s.breached:
+			if side=="garage" and not actor.get("refuge_inside",false) and wait_at_shutter(body,actor,delta): return true
 			goal=(c.Layout.home_point(c,"EntryInside")-c.ORIGIN) if side=="front" else Space.point(c,"A02",Vector3(-16.5,.175,-22))
 			if body.position.distance_to(goal)<.5: actor.refuge_inside=true
 			if actor.get("refuge_inside",false):
@@ -236,7 +257,7 @@ func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 				if target!=null: body.travel_speed=1.55; body.travel(c,target.global_position,delta); strike_person(body,actor); return true
 				# Continue physically into the hall after everyone shelters. The
 				# closed original bathroom door remains the barrier; no damage through it.
-				var hall=c.targets.bath_door.global_position+Vector3(0,0,.75)
+				var hall=c.targets.bath_door.global_position+Vector3(0,0,.75 if side=="front" else 1.62)
 				hall.y=c.ORIGIN.y+.57; body.travel(c,hall,delta); return true
 	body.move_direct(c.ORIGIN+goal,delta)
 	if not alarm_on and key in state().repelled and body.position.distance_to(OUTSIDE[side])<3:

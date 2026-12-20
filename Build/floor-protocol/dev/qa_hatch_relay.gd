@@ -106,7 +106,10 @@ func at_hatch(tag: String):
 	if "--prepared" in OS.get_cmdline_user_args():
 		check(not game.campaign_loading.startup_package_path.is_empty() and c.map.get_meta("prepared_runtime_layout",false),"prepared street: "+tag)
 		var sensor=c.handbook.phone.camera_app
-		check(sensor.thermal_scene.prepared and sensor.source_roots[0]==c.map,"thermal scene on live map: "+tag)
+		if DisplayServer.get_name()=="headless":
+			check(not sensor.thermal_scene.prepared,"dedicated server allocates no thermal renderer: "+tag)
+		else:
+			check(sensor.thermal_scene.prepared and not sensor.source_roots.is_empty() and sensor.source_roots[0]==c.map,"thermal scene on live map: "+tag)
 	for i in 10: await physics_frame
 	var f=c.public.five_day
 	var me=game.local_player

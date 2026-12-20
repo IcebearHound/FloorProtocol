@@ -13,6 +13,7 @@ func build(skin: String):
 	collision_layer=2; collision_mask=9; floor_snap_length=.3
 	var shape=CollisionShape3D.new(); shape.shape=CapsuleShape3D.new()
 	shape.shape.radius=.26; shape.shape.height=1.68; shape.position.y=.87; add_child(shape)
+	original_collider=shape
 	avatar=load("res://scripts/staff_avatar.gd").new(); add_child(avatar)
 	avatar.set_meta("visitor_tell",true)
 	avatar.build(false,3,skin)
@@ -130,9 +131,49 @@ func flat_ground_motion(delta: float) -> bool:
 	if not space.intersect_shape(query,1).is_empty(): return false
 	global_position=endpoint; return true
 
+var original_collider: CollisionShape3D
+var straight_query: PhysicsShapeQueryParameters3D
+
+# An uninterrupted step across level ground. The 56 cm prism encloses
+# every point swept by the 52 cm capsule over <= 4 cm of translation.
+# One obstacle anywhere in that hull falls back to the full step/slide.
+# Never use an old clearance result: shutters and gates can move each tick.
+func straight_step(delta: float) -> bool:
+	if can_jump or hopping or velocity.y>0 or not is_instance_valid(original_collider) or original_collider.disabled: return false
+	var motion=Vector3(velocity.x,0,velocity.z)*delta
+	if motion.length_squared()>.0016: return false
+	var shape=original_collider.shape
+	if not shape is CapsuleShape3D or shape.radius>.26001 or not is_equal_approx(shape.height,1.68): return false
+	if not original_collider.global_basis.get_scale().is_equal_approx(Vector3.ONE) or not original_collider.global_basis.y.is_equal_approx(Vector3.UP): return false
+	var center=original_collider.global_position
+	var foot=center-Vector3.UP*.84
+	var space=get_world_3d().direct_space_state
+	var floor_height=INF
+	for point in [foot,foot+motion]:
+		var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(point+Vector3.UP*.014,point-Vector3.UP*.018,collision_mask))
+		if hit.is_empty() or hit.normal.y<.99999 or hit.position.y>foot.y or foot.y-hit.position.y>.01: return false
+		if floor_height<INF and absf(floor_height-hit.position.y)>.0001: return false
+		var ground=hit.collider
+		if not ground is StaticBody3D or ground is AnimatableBody3D or not ground.constant_linear_velocity.is_zero_approx() or not ground.constant_angular_velocity.is_zero_approx(): return false
+		floor_height=hit.position.y
+		if motion==Vector3.ZERO: break
+	if straight_query==null:
+		var hull=BoxShape3D.new()
+		hull.size=Vector3(.561,1.68,.561)
+		straight_query=PhysicsShapeQueryParameters3D.new()
+		straight_query.shape=hull
+	straight_query.collision_mask=collision_mask
+	straight_query.transform=Transform3D(Basis.IDENTITY,center+.5*motion)
+	if not space.intersect_shape(straight_query,1).is_empty(): return false
+	if motion!=Vector3.ZERO: global_position+=motion
+	return true
+
 func physical_motion(delta: float):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_actor_motion",false) else null
 	if precise_steps:
+		if straight_step(delta):
+			if trace: trace.mark("motion/"+str(name)+"/level")
+			velocity.y=0; return
 		if swept_step(delta):
 			if trace: trace.mark("motion/"+str(name)+"/swept_success")
 			velocity.y=0; return
@@ -171,7 +212,7 @@ func swept_step(delta: float) -> bool:
 	# a landing, not extra walking distance; retain the requested step budget.
 	if Vector2(endpoint.x-global_position.x,endpoint.z-global_position.z).length()>motion.length()+.001: return false
 	if not step_guard.walkable_contact(self,endpoint,hit): return false
-	if not get_world_3d().direct_space_state.intersect_shape(step_guard.query(endpoint,self),1).is_empty(): return false
+	if not get_world_3d().direct_space_state.intersect_shape(step_guard.motion_query(endpoint,self),1).is_empty(): return false
 	global_position=endpoint
 	return true
 

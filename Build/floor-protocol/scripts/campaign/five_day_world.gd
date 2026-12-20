@@ -1398,7 +1398,10 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		var scene=c.model.data.get("sleep_scene",{})
 		var age=float(c.model.data.total_time)-float(scene.get("started",-100))
 		var sleep_active=not scene.is_empty() and age>=0 and age<float(scene.get("duration",0))
-		local_snapshot_needed=not chapter_owns_snapshot or not local_hold.is_empty() or c.life_view.sleeping or sleep_active
+		# Only a timed skill check consumes the early hold snapshot. Other
+		# holds get the same authoritative projection later in this tick.
+		var meter=not local_hold.is_empty() and skill_checks.Check.selected(hold_event,local_hold)
+		local_snapshot_needed=not chapter_owns_snapshot or meter or c.life_view.sleeping or sleep_active
 		if local_snapshot_needed: c.public=c.model.public_view()
 		if trace: trace.mark("world/public_view" if local_snapshot_needed else "world/public_view_deferred_to_chapter")
 	if local_snapshot_needed:

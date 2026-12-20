@@ -1,6 +1,7 @@
 extends RefCounted
 ## Instance-local deformation of the indexed pipe, retaining its material/UVs.
 ## The original has only end rings; subdivide longitudinal triangles once.
+const MAX_BEND=.14
 var surfaces=[]
 var half_length=.55
 var last_bend=-1.0
@@ -24,7 +25,19 @@ func build(source: Node3D) -> Node3D:
 				for j in 3: triangle.append(vertex(arrays,int(ids[i+j]) if ids!=null and not ids.is_empty() else i+j))
 				split(triangle,transform,rod.scale.y,expanded)
 			rows.append({"vertices":expanded,"material":original.surface_get_material(index)})
-		surfaces.append({"node":node,"transform":transform,"scale":rod.scale,"rows":rows})
+		# Deflection is exactly linear in load for each vertex. Both poses
+		# share topology, UVs and the original material. Morph the instance
+		# instead of rebuilding and uploading the pipe on every movement.
+		var mesh=ArrayMesh.new()
+		mesh.add_blend_shape("Bow")
+		mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
+		for row in rows:
+			var rest=section(row,transform,rod.scale,0.)
+			var bowed=section(row,transform,rod.scale,MAX_BEND)
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,rest,[bowed])
+			mesh.surface_set_material(mesh.get_surface_count()-1,row.material)
+		node.mesh=mesh
+		surfaces.append({"node":node,"transform":transform,"scale":rod.scale})
 	apply(0)
 	return rod
 func relative_transform(node: Node3D,rod: Node3D) -> Transform3D:
@@ -52,39 +65,40 @@ func split(triangle: Array,transform: Transform3D,scale_y: float,result: Array):
 		result.append_array(triangle); return
 	var edge=spans.find(span); var a=triangle[edge]; var b=triangle[(edge+1)%3]; var other=triangle[(edge+2)%3]; var middle=midpoint(a,b)
 	split([a,middle,other],transform,scale_y,result); split([middle,b,other],transform,scale_y,result)
+func section(row,transform: Transform3D,scale: Vector3,bend: float) -> Array:
+	var inverse=transform.affine_inverse()
+	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array()
+	var sample=row.vertices[0]
+	for pair in [["n",Mesh.ARRAY_NORMAL],["uv",Mesh.ARRAY_TEX_UV],["uv2",Mesh.ARRAY_TEX_UV2],["color",Mesh.ARRAY_COLOR],["tangent",Mesh.ARRAY_TANGENT]]:
+		if not sample.has(pair[0]) or (bend>0. and pair[0] not in ["n","tangent"]): continue
+		match pair[0]:
+			"n": arrays[pair[1]]=PackedVector3Array()
+			"uv","uv2": arrays[pair[1]]=PackedVector2Array()
+			"color": arrays[pair[1]]=PackedColorArray()
+			"tangent": arrays[pair[1]]=PackedFloat32Array()
+	for item in row.vertices:
+		var point: Vector3=transform*item.p
+		var t=clampf(point.y*scale.y/half_length,-1,1)
+		# A smooth bow with zero displacement and slope at both supports.
+		point.x+=bend*(1-t*t)*(1-t*t)/scale.x
+		arrays[Mesh.ARRAY_VERTEX].append(inverse*point)
+		var slope=-4*bend*t*(1-t*t)*scale.y/(half_length*scale.x)
+		if item.has("n"):
+			var normal: Vector3=transform.basis.inverse().transposed()*item.n
+			normal.y-=slope*normal.x
+			arrays[Mesh.ARRAY_NORMAL].append((transform.basis.transposed()*normal).normalized())
+		for pair in [["uv",Mesh.ARRAY_TEX_UV],["uv2",Mesh.ARRAY_TEX_UV2],["color",Mesh.ARRAY_COLOR]]:
+			if bend<=0. and item.has(pair[0]): arrays[pair[1]].append(item[pair[0]])
+		if item.has("tangent"):
+			var tangent: Vector3=transform.basis*Vector3(item.tangent.x,item.tangent.y,item.tangent.z)
+			tangent.x+=slope*tangent.y; tangent=(inverse.basis*tangent).normalized()
+			arrays[Mesh.ARRAY_TANGENT].append_array(PackedFloat32Array([tangent.x,tangent.y,tangent.z,item.tangent.w]))
+	return arrays
+
 func apply(bend: float):
-	bend=clampf(bend,0,.14)
+	bend=clampf(bend,0.,MAX_BEND)
 	if absf(bend-last_bend)<.00025: return
 	last_bend=bend
 	for surface in surfaces:
-		var mesh=ArrayMesh.new(); var transform: Transform3D=surface.transform; var inverse=transform.affine_inverse(); var scale: Vector3=surface.scale
-		for row in surface.rows:
-			var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
-			arrays[Mesh.ARRAY_VERTEX]=PackedVector3Array()
-			var sample=row.vertices[0]
-			for pair in [["n",Mesh.ARRAY_NORMAL],["uv",Mesh.ARRAY_TEX_UV],["uv2",Mesh.ARRAY_TEX_UV2],["color",Mesh.ARRAY_COLOR],["tangent",Mesh.ARRAY_TANGENT]]:
-				if not sample.has(pair[0]): continue
-				match pair[0]:
-					"n": arrays[pair[1]]=PackedVector3Array()
-					"uv","uv2": arrays[pair[1]]=PackedVector2Array()
-					"color": arrays[pair[1]]=PackedColorArray()
-					"tangent": arrays[pair[1]]=PackedFloat32Array()
-			for item in row.vertices:
-				var point: Vector3=transform*item.p
-				var t=clampf(point.y*scale.y/half_length,-1,1)
-				# A smooth bow with zero displacement and slope at both supports.
-				point.x+=bend*(1-t*t)*(1-t*t)/scale.x
-				arrays[Mesh.ARRAY_VERTEX].append(inverse*point)
-				var slope=-4*bend*t*(1-t*t)*scale.y/(half_length*scale.x)
-				if item.has("n"):
-					var normal: Vector3=transform.basis.inverse().transposed()*item.n
-					normal.y-=slope*normal.x
-					arrays[Mesh.ARRAY_NORMAL].append((transform.basis.transposed()*normal).normalized())
-				for pair in [["uv",Mesh.ARRAY_TEX_UV],["uv2",Mesh.ARRAY_TEX_UV2],["color",Mesh.ARRAY_COLOR]]:
-					if item.has(pair[0]): arrays[pair[1]].append(item[pair[0]])
-				if item.has("tangent"):
-					var tangent: Vector3=transform.basis*Vector3(item.tangent.x,item.tangent.y,item.tangent.z)
-					tangent.x+=slope*tangent.y; tangent=(inverse.basis*tangent).normalized()
-					arrays[Mesh.ARRAY_TANGENT].append_array(PackedFloat32Array([tangent.x,tangent.y,tangent.z,item.tangent.w]))
-			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays); mesh.surface_set_material(mesh.get_surface_count()-1,row.material)
-		surface.node.mesh=mesh
+		surface.node.set_blend_shape_value(0,bend/MAX_BEND)
