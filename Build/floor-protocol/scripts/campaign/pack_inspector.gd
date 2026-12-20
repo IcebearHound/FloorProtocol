@@ -80,7 +80,7 @@ func stage():
 	surface.size=Vector2i(520,344)
 	surface.own_world_3d=true; surface.transparent_bg=true
 	surface.render_target_update_mode=SubViewport.UPDATE_DISABLED
-	surface.msaa_3d=Viewport.MSAA_2X
+	preload("res://scripts/render_quality.gd").closeup(surface,Viewport.MSAA_2X)
 	add_child(surface)
 	camera=Camera3D.new(); surface.add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL

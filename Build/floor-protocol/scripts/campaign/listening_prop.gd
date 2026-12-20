@@ -42,7 +42,7 @@ func light(source: Vector3,hex: String,amount: float):
 func prepare(battery: bool):
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	studio=SubViewport.new(); studio.size=Vector2i(736,790 if battery else 682); studio.own_world_3d=true
-	studio.transparent_bg=true; studio.msaa_3d=Viewport.MSAA_4X
+	studio.transparent_bg=true; preload("res://scripts/render_quality.gd").closeup(studio,Viewport.MSAA_4X)
 	studio.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	add_child(studio)
 	body=Node3D.new(); studio.add_child(body)

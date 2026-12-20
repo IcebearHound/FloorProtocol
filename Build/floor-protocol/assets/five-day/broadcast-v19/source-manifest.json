@@ -536,12 +536,12 @@
     }
   ],
   "character_art": "Original deterministic vector silhouette geometry, drawn at 2×. No reference footage or watermark copied.",
-  "prior_reference_file": "C:\\Users\\IcebearHound\\Downloads\\1176372250-1-192.mp4",
+  "prior_reference_file": "1176372250-1-192.mp4",
   "reference_files": [
-    "E:\\GameDevelop\\Video\\Reference\\EAS.mp4",
-    "E:\\GameDevelop\\Video\\Reference\\Happy Child.mp4",
-    "E:\\GameDevelop\\Video\\Reference\\夜间安全教育.mp4",
-    "C:/Users/IcebearHound/Downloads/人类.mp4"
+    "Video/Reference/EAS.mp4",
+    "Video/Reference/Happy Child.mp4",
+    "Video/Reference/夜间安全教育.mp4",
+    "人类.mp4"
   ],
   "output_format": {
     "width": 1280,
@@ -556,7 +556,7 @@
   "font": {
     "file": "汇文明朝体.otf",
     "family": "Huiwen-mincho",
-    "source": "E:\\GameDevelop\\Library\\Fonts\\汇文明朝体.otf",
+    "source": "Library/Fonts/汇文明朝体.otf",
     "sha256": "1ea5d0450c0d034c3e4077f2b533d74fbd1bf1f14d938477389338e64d3d8d9c",
     "license": "Embedded copyright name entry: Public Domain. No separate license file supplied."
   },
@@ -727,7 +727,7 @@
     "word": "类人生物",
     "mode": "duration-only PSOLA with untouched original pitch tier and no gain processing",
     "source_voice": "zh-CN-YunyangNeural",
-    "baseline": "E:\\GameDevelop\\Build\\broadcast-video-v17",
+    "baseline": "Build/broadcast-video-v17",
     "replacement_samples": [
       389712,
       431255

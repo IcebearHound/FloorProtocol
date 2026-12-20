@@ -30,7 +30,7 @@ func observe():
 		if emitter.playing: sounds[sound]=true
 	if hardware.taps.playing and hardware.taps.position.y not in knock_heights:
 		knock_heights.append(hardware.taps.position.y)
-	var machines=hardware.machines
+	var machines=laundry.machines
 	var at=float(machines.drive.get_shader_parameter("spin"))
 	var active=float(machines.drive.get_shader_parameter("torque"))
 	if not empty and hardware.loaded<0. and not machines.drive.get_shader_parameter("full") and hardware.dial.text=="待机": empty=true
@@ -116,10 +116,13 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 
 func route():
 	if not check(current_endpoint()=="D2-02" and c.public.five_day.done.is_empty(),"unplayed laundry checkpoint"): return
+	var bank=c.five_day.laundry.machines
+	if not check(is_instance_valid(bank) and bank.is_inside_tree() and bank.covers==32 and not is_instance_valid(c.five_day.laundry.fittings),"all doors fitted before entering earshot"): return
 	process_frame.connect(observe)
 	await super.route()
 	process_frame.disconnect(observe)
 	if not failures.is_empty(): return
+	check(bank==c.five_day.laundry.machines,"spinning and opening keep the original doors")
 	check(empty and printed and clear,"an empty washer, seconds in motion and an empty dryer after pickup")
 	check(turning and stopped and tracked and worst_hinge_error<.0002,"spin comes to rest on host time, fitted lids follow both hinges under .2 mm: "+str(worst_hinge_error))
 	check(clips.has("operator") and clips.operator==clips.get("five_laundry_back",""),"same played voice asset, not another actor reading the line")

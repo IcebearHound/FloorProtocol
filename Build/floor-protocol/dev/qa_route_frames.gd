@@ -17,7 +17,7 @@ func run():
 	DirAccess.make_dir_recursive_absolute(folder)
 	sink=FileAccess.open(folder.path_join("frames.tsv"),FileAccess.WRITE)
 	if sink==null: quit(2); return
-	sink.store_line("us\tspan_us\tphase\tmode\tdraws\tobjects\tvideo_kib\tframe")
+	sink.store_line("us\tspan_us\tphase\tmode\tdraws\tobjects\tvideo_kib\tframe\tquality\tmsaa\tp_mesh\tp_surface\tp_draw\tp_2d\tp_spec")
 	earlier=Time.get_ticks_usec()
 	process_frame.connect(sample_frame)
 	await super.run()
@@ -41,7 +41,17 @@ func sample_frame():
 	var draws=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	var objects=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_OBJECTS_IN_FRAME)
 	var video=RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1024
-	sink.store_line("%d\t%d\t%s\t%s\t%d\t%d\t%d\t%d"%[now,now-earlier,tag,mode,draws,objects,video,Engine.get_frames_drawn()])
+	# These are cumulative counts. A jump in draws that must compile on demand
+	# (p_draw) is distinct from a busy frame that simply submits many meshes.
+	var quality=game.graphics_quality if is_instance_valid(game) else -1
+	var mesh=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH))
+	var surface=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
+	var draw=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW))
+	var canvas=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS))
+	var special=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SPECIALIZATION))
+	sink.store_line("%d\t%d\t%s\t%s\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d\t%d"%[
+		now,now-earlier,tag,mode,draws,objects,video,Engine.get_frames_drawn(),
+		quality,root.msaa_3d,mesh,surface,draw,canvas,special])
 	earlier=now
 
 func capture_endpoint(tag: String="endpoint"):

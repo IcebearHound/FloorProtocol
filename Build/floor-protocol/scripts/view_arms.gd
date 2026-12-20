@@ -42,7 +42,7 @@ func build(p):
 	viewport.own_world_3d=true
 	viewport.transparent_bg=true
 	viewport.handle_input_locally=false
-	viewport.msaa_3d=Viewport.MSAA_2X
+	preload("res://scripts/render_quality.gd").closeup(viewport,Viewport.MSAA_2X,true)
 	viewport.mesh_lod_threshold=0.0
 	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	player.add_child(viewport)

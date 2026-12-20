@@ -203,6 +203,7 @@ func render(phone):
 	clear_overlay()
 	if not ready(phone): return
 	var key=current(phone.c.public)
+	shown_step=key
 	var story=phone.c.public.get("five_day",{})
 	if key.is_empty() and story.get("event","")=="D1-01" and story.get("done",{}).has("pliers") and not story.done.has("network"): key="network_check"
 	if key.is_empty(): return

@@ -27,7 +27,6 @@ var net_clock=0.0
 var save_clock=0.0
 var world
 var world_map
-var home_signature=-1
 var low_warned=false
 func state(id: int=0) -> Dictionary:
  if id==0: id=c.game.multiplayer.get_unique_id()
@@ -292,7 +291,7 @@ func publish():
 @rpc("authority","call_remote","reliable")
 func _view(data: Dictionary): peers=data
 func reset():
- peers={}; modes={}; mode=""; net_clock=0; save_clock=0; home_signature=-1; low_warned=false
+ peers={}; modes={}; mode=""; net_clock=0; save_clock=0; low_warned=false
  if is_instance_valid(world): world.queue_free()
  world=null; world_map=null
 func _process(delta: float):
@@ -324,10 +323,6 @@ func _process(delta: float):
   var live_lure=story.get("event","")=="D4-04" and story.done.has("fixed") and not story.done.has("signal")
   c.message("手机剩余 %d%% · 警报仍在耗电，尽快完成诱导。"%ceili(level()) if live_lure else "手机电量已低至 20% 以下，请及时充电。")
  if level()>25: low_warned=false
- var signature=hash([level()<=0,state().get("source",""),state().get("bank_uses",0)])
- if signature!=home_signature:
-  home_signature=signature
-  if c.modal_key=="handbook" and c.panel.visible and c.handbook.page=="home": phone.open("home",false)
 
 func input(event: InputEvent) -> bool:
  if not c.enabled or c.game.ui_block or c.paused or c.failure or not c.game.pointer.gameplay() or not c.actions.talking.is_empty() or c.life_view.sleeping: return false

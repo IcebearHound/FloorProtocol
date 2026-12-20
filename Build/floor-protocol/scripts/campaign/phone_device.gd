@@ -15,6 +15,8 @@ var island: Control
 var viewport: SubViewport
 var handset: Node3D
 var rest=Vector2.ZERO
+var lift=1.0
+var last_bounds=Vector2.ZERO
 
 func _draw():
 	var shade=StyleBoxFlat.new(); shade.bg_color=Color("000000bb")
@@ -25,7 +27,7 @@ func setup(owner_phone):
 	phone=owner_phone; panel=phone.c.panel; name="PhysicalPhone"
 	mouse_filter=Control.MOUSE_FILTER_IGNORE; size=SIZE; pivot_offset=SIZE*.5
 	var render=SubViewportContainer.new(); render.mouse_filter=Control.MOUSE_FILTER_IGNORE; render.size=SIZE; add_child(render)
-	viewport=SubViewport.new(); viewport.size=Vector2i(SIZE); viewport.msaa_3d=Viewport.MSAA_2X; viewport.own_world_3d=true; viewport.transparent_bg=true; viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; render.add_child(viewport)
+	viewport=SubViewport.new(); viewport.size=Vector2i(SIZE); preload("res://scripts/render_quality.gd").closeup(viewport,Viewport.MSAA_2X); viewport.own_world_3d=true; viewport.transparent_bg=true; viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; render.add_child(viewport)
 	handset=Node3D.new(); handset.name="HandsetBody"; viewport.add_child(handset)
 	build_handset(handset)
 	var camera=Camera3D.new(); camera.projection=Camera3D.PROJECTION_ORTHOGONAL; camera.size=8.8; camera.position=Vector3(0,0,12); viewport.add_child(camera)
@@ -126,7 +128,12 @@ static func sync_portable(code: MeshInstance3D,chapter,id: int,payload: String):
 		set_display(body,mode,level)
 
 func present(animate: bool):
-	if motion: motion.kill()
+	# A new page, a message, or an authoritative power update can repaint
+	# the native app before the hand stops. Do not finish the pickup early.
+	var ongoing=motion and motion.is_running()
+	var refresh=not animate and raised and ongoing
+	var start=lift if ongoing and visible else 0.0
+	if motion and not refresh: motion.kill()
 	var home=phone.c.handbook.page=="home" and phone.c.phone_power.level()>0
 	set_display(handset,Display.HOME if home else Display.SLEEP)
 	var background=screen_background.get_theme_stylebox("panel")
@@ -135,20 +142,33 @@ func present(animate: bool):
 		var clear=panel.get_theme_stylebox("panel").duplicate()
 		clear.bg_color=Color.TRANSPARENT
 		panel.add_theme_stylebox_override("panel",clear)
-	raised=true; show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if animate else SubViewport.UPDATE_ONCE
-	var available=get_parent().size; var factor=minf(1.0,minf((available.y-12)/SIZE.y,(available.x-20)/SIZE.x))
-	scale=Vector2.ONE*factor; rest=Vector2((available.x-SIZE.x*factor)*.5,(available.y-SIZE.y*factor)*.5)
-	# The call leaves the room and the speaker's live caption in view.
-	if phone.c.handbook.page=="call": rest.x=available.x-SIZE.x*factor-52
-	position=rest; rotation=0; modulate.a=1
-	if not animate: handset.rotation.y=0
+	raised=true; modulate.a=1; show()
+	if refresh:
+		place_on_glass(lift)
+		return
+	viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS if animate else SubViewport.UPDATE_ONCE
+	place_on_glass(start if animate else 1.0)
 	if animate:
-		position+=Vector2(90,available.y*.85); rotation=.14; handset.rotation.y=-.25
-		motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		var raise_time=preload("res://scripts/held_item_state.gd").LOWER_TIME+preload("res://scripts/held_item_state.gd").RAISE_TIME
-		motion.tween_property(self,"position",rest,raise_time); motion.tween_property(self,"rotation",0.0,raise_time); motion.tween_property(handset,"rotation:y",0.0,raise_time)
-		motion.chain().tween_callback(func(): viewport.render_target_update_mode=SubViewport.UPDATE_ONCE)
-	sync_panel()
+		motion=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		motion.tween_method(place_on_glass,start,1.0,raise_time*(1.-start))
+		motion.tween_callback(func(): viewport.render_target_update_mode=SubViewport.UPDATE_ONCE)
+
+# Tweens run after _process. The handset and the sibling native app must
+# move in a single step, even on a long frame or when reopening mid-stow.
+func place_on_glass(amount: float):
+	lift=amount
+	last_bounds=get_parent().size
+	var factor=minf(1.0,minf((last_bounds.y-12.)/SIZE.y,(last_bounds.x-20.)/SIZE.x))
+	scale=Vector2.ONE*factor
+	rest=(last_bounds-SIZE*factor)*.5
+	# Leave room for the live caption beside a call.
+	if phone.c.handbook.page=="call": rest.x=maxf(10.,last_bounds.x-SIZE.x*factor-52.)
+	var remaining=1.-amount
+	position=rest-pivot_offset*(1.-factor)+Vector2(90,last_bounds.y*.85)*remaining
+	rotation=.14*remaining
+	handset.rotation.y=-.08*remaining
+	if raised: sync_panel()
 
 func dismiss(animate: bool=true):
 	if not raised:
@@ -160,9 +180,11 @@ func dismiss(animate: bool=true):
 	raised=false; panel.scale=Vector2.ONE; panel.rotation=0
 	if motion: motion.kill()
 	if not animate: hide(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED; return
-	motion=create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	motion.tween_property(self,"position",rest+Vector2(70,900),.22); motion.tween_property(self,"rotation",.12,.22)
-	motion.chain().tween_callback(func(): hide(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED)
+	# Reverse from the hand's actual position. During stow the shared
+	# panel can already belong to another interaction.
+	motion=create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	motion.tween_method(place_on_glass,lift,0.,.22*lift)
+	motion.tween_callback(func(): hide(); viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED)
 
 func sync_panel():
 	screen_background.modulate=panel.modulate
@@ -171,5 +193,6 @@ func sync_panel():
 
 func _process(_delta):
 	if raised:
-		sync_panel()
+		if last_bounds!=get_parent().size: place_on_glass(lift)
+		else: screen_background.modulate=panel.modulate
 		clock_label.text=phone.time_text()

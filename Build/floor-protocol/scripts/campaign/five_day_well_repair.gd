@@ -41,6 +41,11 @@ const CONTACT_DISTANCE=.018
 const SEAT_DISTANCE=.025
 const CONTACT_ANGLE=.08
 
+# House the entire 170 mm base on the tray, flush to the table's
+# front edge. The short-armed operators gain 30 mm of real reach.
+static func tray_offset(index: int) -> Vector3:
+	return Vector3(-.70+index*.23,1.28,-.24)
+
 static func expected(data: Dictionary) -> int: return int(str(data.five_day.codes.section).trim_prefix("M-"))%3+1
 func state() -> Dictionary: return c.model.data.five_day.world.get("well_repair",{})
 
@@ -59,7 +64,7 @@ func setup(world):
 	# A real raised tray supports all three modules at standing hand height.
 	# Its footprint stays on the .65 m tabletop, behind the existing front edge.
 	var rack=StaticBody3D.new(); rack.name="BypassModuleRack"; props.add_child(rack)
-	for bar in [[Vector3(-.47,1.27,-.21),Vector3(.70,.02,.21)],[Vector3(-.79,1.04,-.21),Vector3(.035,.44,.18)],[Vector3(-.15,1.04,-.21),Vector3(.035,.44,.18)]]:
+	for bar in [[Vector3(-.47,1.27,-.22),Vector3(.70,.02,.21)],[Vector3(-.79,1.04,-.21),Vector3(.035,.44,.18)],[Vector3(-.15,1.04,-.21),Vector3(.035,.44,.18)]]:
 		var shelf=MeshInstance3D.new(); rack.add_child(shelf); shelf.position=BENCH+bar[0]
 		var box=BoxMesh.new(); box.size=bar[1]; shelf.mesh=box
 		var metal=StandardMaterial3D.new(); metal.albedo_color=Color("343b43"); metal.metallic=.7; metal.roughness=.55; shelf.material_override=metal
@@ -97,7 +102,7 @@ func setup(world):
 		var key=BINDINGS[station]; w.anchor(key,"低压旁路 · "+{"well_plate":"区段铭牌","well_module":"模块插座","well_mark":"机械回位标记","well_crank":"末段手摇轮","well_rubbing":"实体拓印"}[station],BENCH+at[station],BENCH+Vector3(at[station].x+.18,.04,BENCH_APPROACH_Z))
 		c.targets[key].get_child(0).shape.size=Vector3(.20,.20,.10)
 	for i in 3:
-		var pos=BENCH+Vector3(-.70+i*.23,1.28,-.21); var key="five_bypass_module_"+str(i+1)
+		var pos=BENCH+tray_offset(i); var key="five_bypass_module_"+str(i+1)
 		# Centre the body on the source object: a normal turn to walk away moves
 		# the imported right shoulder across X, so +.18 was unsafe for pickup.
 		w.anchor(key,"旁路模块 BP-"+str(i+1),pos,BENCH+Vector3(pos.x-BENCH.x,.04,BENCH_APPROACH_Z))
@@ -139,11 +144,14 @@ func module_pose_available(p) -> bool:
 func module_pose_ready(p) -> bool:
 	return module_pose_available(p) and Time.get_ticks_msec()-int(p.equipment.well_module_pose.ticks)<250
 
+func has_lifted(index: int,id: int) -> bool:
+	return shown_module==index and shown_owner==id and pickup_attached and Time.get_ticks_msec()-pickup_lift_started>=int(PICKUP_LIFT_MSEC)
+
 func module_cache_pending(task: String,id: int) -> bool:
 	# Keep the physical guard rejection. A delayed final Skin callback does
 	# not mean that an already attached, fully lifted module was never held.
 	var p=c.game.players.get(id)
-	return task=="module" and operator(id) and presenting(p) and state().selected==expected(c.model.data) and pickup_attached and Time.get_ticks_msec()-pickup_lift_started>=int(PICKUP_LIFT_MSEC) and not module_pose_ready(p)
+	return task=="module" and operator(id) and presenting(p) and state().selected==expected(c.model.data) and has_lifted(int(state().selected),id) and not module_pose_ready(p)
 
 func calibrate_module_grip(observed: Dictionary):
 	if pickup_contact_ready: return
@@ -245,7 +253,6 @@ func module_visuals_update(f: Dictionary,s: Dictionary):
 			module.global_transform=module_socket.global_transform; continue
 		if presenting(p):
 			if module_pose_ready(p): sync_module_hand(p)
-		elif not is_instance_valid(p) or p.inventory.equipped!="well_bypass": module.hide()
 		elif not pickup_attached:
 			# Selected custody can be pending physical pickup. A bag/modal pause
 			# must not make its still-supported original object disappear.
@@ -274,7 +281,8 @@ func request(id: int,action: String):
 	# Walking away before real contact leaves the same object on its support.
 	# Selecting it again must restart this presentation attempt, even though
 	# authoritative selected custody is already the same BP number.
-	if index==shown_module and id==shown_owner and not pickup_attached:
+	if index==shown_module and id==shown_owner:
+		if pickup_attached: return
 		shown_module=0; pickup_contact_ready=false; module_work_active=false
 	state().selected=index; state().holder=id; state().token=c.member_tokens.get(id,""); w.commit()
 	# A deliberate reach at the tray means "take this one", including swaps.
@@ -342,7 +350,15 @@ func next_step(f,p) -> Dictionary:
 	if f.done.has("plate") and not s.inserted:
 		if s.selected==0: return {"title":"按铭牌选一块旁路模块","key":BINDINGS.well_plate}
 		if s.selected!=expected(c.public): return {"title":"拿错了，再看一眼铭牌","key":BINDINGS.well_plate}
-		return {"title":"插入 BP-"+str(int(s.selected)),"key":BINDINGS.well_module}
+		var index=int(s.selected)
+		# A reach can still be pending if the operator backed away, ducked
+		# or resumed a save. Point to the part, not the empty socket.
+		if not has_lifted(index,p.peer_id):
+			var part="BP-"+str(index)
+			var title="靠近 "+part+" 正面" if presenting(p) else "拿起 "+part
+			if p.crouching: title="站起身拿 "+part
+			return {"title":title,"key":slots[index-1]}
+		return {"title":"插入 BP-"+str(index),"key":BINDINGS.well_module}
 	return {}
 
 func guard(task: String,id: int) -> String:
@@ -363,7 +379,7 @@ func guard(task: String,id: int) -> String:
 	if task=="module" and s.selected!=expected(c.model.data): return "插不上。铭牌上刻的是 BP-"+str(expected(c.model.data))+"。"
 	if task=="module":
 		var p=c.game.players.get(id)
-		if not pickup_attached or Time.get_ticks_msec()-pickup_lift_started<int(PICKUP_LIFT_MSEC) or not module_pose_ready(p): return "先在操作台前实际握起模块。"
+		if not has_lifted(int(s.selected),id) or not module_pose_ready(p): return "贴近架子，先把模块拿稳。"
 		# Hold progress and custody still belong to the original host rules.
 		# Before their final tick, require the rendered palm to reach the seat;
 		# a solver target or a completed timer cannot certify physical contact.
@@ -455,7 +471,8 @@ func visuals():
 		var task={"well_plate":"plate","well_module":"module","well_mark":"mark","well_crank":"crank","well_rubbing":"rubbing"}[station]
 		c.targets[BINDINGS[station]].collision_layer=4 if enabled and not f.done.has(task) and w.Rules.available(c.public,w.Rules.find_task(c.public,task)) else 0
 	for i in slots.size():
-		c.targets[slots[i]].collision_layer=4 if enabled and f.done.has("plate") and not s.inserted else 0
+		var empty=pickup_attached and shown_module==i+1
+		c.targets[slots[i]].collision_layer=4 if enabled and f.done.has("plate") and not s.inserted and not empty else 0
 	lever.rotation.x=lerpf(-1.0,0,float(s.get("return_age",0))/3.0)
 	wheel.rotation.z=-float(s.get("turn",0))*TAU*2
 	status.update_state(s)

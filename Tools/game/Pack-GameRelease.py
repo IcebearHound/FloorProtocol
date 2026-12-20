@@ -1,0 +1,144 @@
+"""Stream one tested Windows build to GitHub-sized, byte-concatenable ZIP volumes.
+
+Keep test output private. Only the pass counts, build identity and player inventory
+are included in the archive. Never modify the tested folder or overwrite an archive.
+"""
+import argparse
+import contextlib
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import re
+import runpy
+import zipfile
+
+
+class Volumes:
+    """Unseekable output: finish a part before opening its successor."""
+    def __init__(self, path, limit=1800 * 1024**2):
+        self.path = path
+        self.limit = limit
+        self.part = 0
+        self.output = None
+
+    def close(self):
+        if self.output:
+            self.output.close()
+            self.output = None
+
+    def flush(self):
+        if self.output:
+            self.output.flush()
+
+    def write(self, data):
+        src = memoryview(data)
+        while src:
+            if self.output is None:
+                self.part += 1
+                target = self.path.with_name(f'{self.path.name}.{self.part:03d}')
+                print(target, flush=True)
+                self.output = target.open('xb')
+            written = self.output.write(src[:self.limit - self.output.tell()])
+            src = src[written:]
+            if self.output.tell() == self.limit:
+                self.close()
+        return len(data)
+
+
+def read(path):
+    return json.loads(path.read_text(encoding='utf-8-sig'))
+
+
+def require_pass(folder, side, fixture, exe, stamp):
+    record = read(folder / (side + '.json'))
+    if (record['passed'] is not True or record['code'] != 0 or record['case'] != fixture
+            or record['side'] != side or record.get('player') != str(exe) or record.get('binaries') != stamp):
+        raise ValueError(f'{folder}: missing pass for this exact player ({side})')
+    return (folder / (side + '.log')).read_text(encoding='utf8')
+
+
+def inspect_tests(options, exe, files):
+    stamp = {p.name: [p.stat().st_size, p.stat().st_mtime_ns]
+             for p in files if p.suffix.lower() in ('.exe', '.pck', '.dll')}
+    boot = require_pass(options.boot, 'run', '', exe, stamp)
+    engine = re.search(r'^Godot Engine v(\S+)', boot, re.M)
+    if not engine or 'FLOOR_PROTOCOL_READY ' not in boot:
+        raise ValueError('No standalone boot')
+    require_pass(options.route, 'run', 'qa_route_frames', exe, stamp)
+    route = read(options.route / 'route.json')
+    if (route['failures'] or route['checks'] <= 0 or route['endpoint'] != 'facility'
+            or route['qa_timing'] != 'realtime' or route['actual_menu_start'] is not True
+            or route['resume_checkpoint']):
+        raise ValueError('Need an uninterrupted real-time playthrough from the menu to the facility')
+    network = {}
+    for side in ('host', 'guest'):
+        log = require_pass(options.lobby, side, 'qa_switchboard_relay', exe, stamp)
+        match = re.search(rf'RELAY_END side={side} checks=([1-9]\d*) failures=0\b', log)
+        if not match:
+            raise ValueError(f'No completed switchboard run for {side}')
+        network[side] = int(match[1])
+    return engine[1], dict(launch=True, fiveDayMenuStart=True, freshCampaignToFacility=True,
+                           localNetwork=True, routeChecks=route['checks'], lanChecks=network,
+                           scope='Standalone boot; external QA drivers: solo, two local ENet clients through reconnect.')
+
+
+def assemble(options):
+    player = options.player.resolve(strict=True)
+    exe = player / 'FloorProtocol.exe'
+    pack = exe.with_suffix('.pck')
+    project = options.project.resolve(strict=True)
+    target = options.output.resolve()
+    if target.is_relative_to(player) or target.is_relative_to(project):
+        raise ValueError('Keep release volumes outside the player and project')
+    if not re.fullmatch(r'[0-9a-f]{40}', options.commit):
+        raise ValueError('Use the full tested source commit')
+    verify = runpy.run_path(str(Path(__file__).with_name('Verify-GamePackage.py')))
+    entries = set()
+    features, embedded = verify['packed_identity'](pack, entries=entries)
+    if 'five-day-original-v6-preview' not in features:
+        raise ValueError('Wrong campaign preset')
+    pages = verify['check_player_files'](entries, project)
+    files = []
+    for path in sorted(player.rglob('*')):
+        if path.resolve() != path:
+            raise ValueError(f'Linked path: {path}')
+        if path.is_dir():
+            continue
+        name = path.relative_to(player).as_posix()
+        if not (path in (exe, pack, player / 'ASSET_CREDITS.md') or name.startswith('licenses/')
+                or (path.parent == player and path.suffix.lower() == '.dll')):
+            raise ValueError(f'Unexpected file in export: {name}')
+        files.append(path)
+    engine, checked = inspect_tests(options, exe, files)
+    checked['startupPages'] = pages
+    source = (project / 'scripts/game.gd').read_text(encoding='utf-8-sig')
+    version = re.search(r'^const VERSION\s*=\s*"([0-9a-zA-Z.-]+)"', source, re.M)[1]
+    protocol = int(re.search(r'^const NETWORK_PROTOCOL\s*=\s*(\d+)', source, re.M)[1])
+    if embedded != version or f'config/version="{version}"' not in (project / 'project.godot').read_text(encoding='utf-8-sig'):
+        raise ValueError('Packed, project and script versions disagree')
+    inventory = [dict(file=p.relative_to(player).as_posix(), bytes=p.stat().st_size) for p in files]
+    manifest = dict(version=version, protocol=protocol, commit=options.commit, engine=engine,
+                    builtUtc=datetime.fromtimestamp(pack.stat().st_mtime, timezone.utc).isoformat(),
+                    exportedFeatures=features, verification=checked, files=inventory)
+    # Reuse installed-player checks before starting a multi-gigabyte write.
+    verify['check_inventory'](pack, features, pages, manifest)
+    target.mkdir(parents=True, exist_ok=False)
+    name = target / f'FloorProtocol-{version}-Win64.zip'
+    with contextlib.closing(Volumes(name)) as stream:
+        with zipfile.ZipFile(stream, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
+            for path, row in zip(files, inventory):
+                archive.write(path, 'FloorProtocol/' + row['file'])
+            archive.writestr('FloorProtocol/build-manifest.json', json.dumps(manifest, indent=2) + '\n')
+    print(f'{stream.part} parts. Extract together and verify the installed player before publishing.')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('player', type=Path, help='Directory from Build-Game.ps1 -ReleaseBundle')
+    parser.add_argument('--project', type=Path, required=True, help='Actual source tree used for the export')
+    parser.add_argument('--commit', required=True)
+    for case in ('boot', 'route', 'lobby'):
+        parser.add_argument('--' + case, type=Path, required=True,
+                            help=f'Test-GamePlayer.py --case {case} results')
+    parser.add_argument('--output', type=Path, required=True, help='New directory for the split ZIP')
+    assemble(parser.parse_args())

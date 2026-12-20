@@ -2,8 +2,8 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.11.0-dev.20261217"
-const NETWORK_PROTOCOL = 97
+const VERSION = "0.11.0-dev.20261220"
+const NETWORK_PROTOCOL = 98
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
@@ -391,7 +391,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 		tap_to_crouch=bool(config.get_value("control","tap_to_crouch",false))
 		horror_fx=config.get_value("graphics","horror_fx",true)
 		game_brightness=clampf(float(config.get_value("graphics","brightness",1.0)),.65,1.5)
-		graphics_quality=clampi(int(config.get_value("graphics","quality",1)),0,2)
+		graphics_quality=clampi(int(config.get_value("graphics","quality",RenderQuality.first_tier())),0,2)
 		neighborhood_shadows=clampi(int(config.get_value("graphics","neighborhood_shadows",[2,1,0][graphics_quality])),0,2)
 		selected_skin=config.get_value("identity","skin","")
 		join_address=str(config.get_value("network","last_address",""))

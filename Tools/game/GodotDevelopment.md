@@ -12,6 +12,10 @@
 
 主线程读取手机的任务图标时会先取加载锁，再查询资源缓存。后台载入七层场景时，资源注册完成的 `changed` 通知会反过来申请加载锁。FP1 保持注册的原子性，只把工作线程在这一段产生的通知推迟到释放缓存锁之后，也不解除资源自己已有的信号阻塞。保留手机预热和地图异步加载。
 
+## 导出 3D 标牌时只读取材质属性
+
+`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。用本节以下两份补丁一起编译编辑器。旧编辑器版本串相同，升级时要替换 EXE。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
+
 ## 从原始源码编译
 
 在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。项目验证使用 Python 3.12.14、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
@@ -28,6 +32,8 @@ git -C godot checkout --detach FETCH_HEAD
 if ((git -C godot rev-parse HEAD) -ne '1c20993ef3873430525f437aba20de7a7996c312' -or (git -C godot status --porcelain --untracked-files=no)) { throw '需要干净的指定提交' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-d7d1032fc-fp1.patch"
 if ($LASTEXITCODE) { throw 'FP1 补丁不匹配' }
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1c20993ef-shader-export.patch"
+if ($LASTEXITCODE) { throw '标牌烘焙补丁不匹配' }
 $env:BUILD_NAME = 'floorprotocol1'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path

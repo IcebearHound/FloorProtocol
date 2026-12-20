@@ -229,6 +229,7 @@ func _draw():
 	draw_dashed_line(Vector2(816,at.y),Vector2(at.x-23,at.y),Color(PAPER,.54),1.2,5.)
 	draw_string(Type.INDEX,Vector2(785,at.y-12),"%02d F"%(11-cell.y),HORIZONTAL_ALIGNMENT_LEFT,-1,18,BLACK)
 	draw_string(Type.BODY,Vector2(96,620),"值班记录  /  七楼已清空。",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Type.INK)
+	if not is_processing_input(): return
 	draw_string(Type.BODY,Vector2(376,620),"移动查看",HORIZONTAL_ALIGNMENT_RIGHT,101,17,Type.MUTED)
 	draw_line(Vector2(495,599),Vector2(495,625),Color("565354"),1.)
 	draw_arc(Vector2(520,609),8,PI,TAU,16,Type.WARM,1.6,true)

@@ -758,6 +758,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(int(physical_items.owned(c.public,p.peer_id).get("medical_card",0))==1 and not c.public.five_day.world.reserve.gear.get("medical_card",false),"normal E transfers the one original medical card out of reserve"): return false
 		if not await take_out_owned("medical_card"): return false
 	if event=="D3-02" and task_id=="trolley":
+		# A physics ray can go straight through a stale visual. Inspect the
+		# rendered stock independently of being able to complete the demo.
+		for jar_name in ["Med_9","Med_18"]:
+			var jar=c.map.get_node("Buildings/B01/HospitalUpper/"+jar_name)
+			if not check(jar.has_node("Held_medicine/AmberAndIvory") and not jar.has_node(jar_name),"clinic keeps the replacement prescription bottle only: "+jar_name): return false
+			for model in jar.find_children("*","MeshInstance3D",true,false):
+				var bounds=model.global_transform*model.get_aabb()
+				if not check(bounds.size[bounds.size.max_axis_index()]<.16,"no oversized imported mesh obscures the nurse: "+jar_name+"/"+str(model.name)): return false
 		var cart=c.five_day.clinic.cart; var shape=cart.get_child(0)
 		var query=PhysicsShapeQueryParameters3D.new(); query.shape=shape.shape; query.collision_mask=cart.collision_mask; query.exclude=[cart.get_rid(),p.get_rid()]
 		query.transform=cart.global_transform; query.transform.origin=c.ORIGIN+Vector3(-86,.04,-42.6)+cart.global_basis*shape.position

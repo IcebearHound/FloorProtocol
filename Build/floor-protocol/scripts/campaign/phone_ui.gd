@@ -105,11 +105,17 @@ func signature() -> int:
 		return hash([f.event,f.done,f.branches,f.world.get("community_call",{}).get("incident",""),f.world.get("window",{}).get("measurement",[]),c.social.cents(),online()])
 	var laundry=c.State.Jobs.state(c.public,"laundry")
 	var washing=ceili(maxf(0,float(laundry.get("ready_at",0))-float(c.public.get("total_time",0)))) if c.handbook.page=="tasks" and laundry.get("completed",[]).size()==2 else 0
+	# The first draw already includes the current power source. Compare
+	# that snapshot here instead of rebuilding the launcher on the first tick.
+	var energy=[]
+	if c.handbook.page=="home":
+		var battery=c.phone_power.state()
+		energy=[c.phone_power.level()<=0,battery.get("source",""),battery.get("bank_uses",0)]
 	var street=[]
 	if c.handbook.page=="home" and c.five_day.enabled() and c.public.five_day.event=="D4-02":
 		street=[c.public.five_day.done,c.public.supplies,c.public.five_day.world.get("reserve",{}).get("goods",{}),c.game.players.size()]
 	var pets_clock=0
-	return hash([online(),device_online(c.handbook.page),c.services.revision,c.game.roster,street,washing,pets_clock,c.public.get("revision",0),c.campaign_inventory.contents(),c.game.state.get("dialogue_log",[]),c.game.state.get("monitor_log",[]),c.game.state.get("orders",[]),c.game.state.get("facility_done",{})])
+	return hash([online(),device_online(c.handbook.page),c.services.revision,c.game.roster,energy,street,washing,pets_clock,c.public.get("revision",0),c.campaign_inventory.contents(),c.game.state.get("dialogue_log",[]),c.game.state.get("monitor_log",[]),c.game.state.get("orders",[]),c.game.state.get("facility_done",{})])
 func setup(chapter,handbook):
 	c=chapter; apps.c=c; apps.phone=self; news.phone=self; settings.setup(self); network.phone=self; juxin.phone=self; lock.phone=self
 	for app in APPS: app_icons[app[0]]=apps.Glass.glyph(app[0],true)

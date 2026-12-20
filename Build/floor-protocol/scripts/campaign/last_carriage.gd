@@ -22,7 +22,7 @@ var view: SubViewport
 func install(parent: Control,receipt: Dictionary):
 	view=SubViewport.new()
 	view.size=Vector2i(1440,900); view.own_world_3d=true
-	view.msaa_3d=Viewport.MSAA_2X
+	preload("res://scripts/render_quality.gd").closeup(view,Viewport.MSAA_2X)
 	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	parent.add_child(view); view.add_child(self)
 	var camera=Camera3D.new(); add_child(camera); camera.fov=52.; camera.current=true

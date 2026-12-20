@@ -18,7 +18,6 @@ var washer: Node3D
 var dryer: Node3D
 var lamp_paints=[]
 var dial: Label3D
-var machines=preload("res://scripts/campaign/laundry_portholes.gd").new()
 var cloth: Node3D
 var spill: OmniLight3D
 var motor: AudioStreamPlayer3D
@@ -137,11 +136,11 @@ func setup(c,door: Node3D):
 	assemble_lock()
 	var wash=to_local(c.targets.five_laundry_washer.global_position)
 	var dry=to_local(c.targets.five_laundry_dryer.global_position)
-	machines.fit(self,c.five_day.laundry.panels)
+	var stations=c.five_day.laundry.machines.stations
 	washer=mount(self,Vector3.ZERO)
-	washer.transform=machines.stations.washer.translated_local(Vector3(0,.392,.035))
+	washer.transform=stations.washer.translated_local(Vector3(0,.392,.035))
 	dryer=mount(self,Vector3.ZERO)
-	dryer.transform=machines.stations.dryer.translated_local(Vector3(0,.552,.047))
+	dryer.transform=stations.dryer.translated_local(Vector3(0,.552,.047))
 	plate(washer,"洗衣"); plate(dryer,"烘干")
 	dial=print_on(washer,Vector3(.116,0,.022),"待机",.056,AMBER)
 	print_on(dryer,Vector3(.116,0,.022),"取衣口",.039)

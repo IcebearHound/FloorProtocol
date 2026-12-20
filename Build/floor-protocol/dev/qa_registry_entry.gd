@@ -187,6 +187,7 @@ func enter(loader,ticket: int,at: int):
 	await shot("apartment")
 	if "--controls" in OS.get_cmdline_user_args(): await control_checks(c)
 	if "--camera" in OS.get_cmdline_user_args(): await camera_checks(c)
+	if "--profiles" in OS.get_cmdline_user_args(): await graphics_checks(c)
 	return true
 
 func control_checks(c):
@@ -313,3 +314,31 @@ func camera_checks(c):
 	check(sensor.photos.size()==baseline+2 and not sensor.photos[0].thermal,"next click fires one optical exposure")
 	await key(KEY_TAB)
 	check(not sensor.live and not root.disable_3d,"return to residence")
+
+func graphics_checks(c):
+	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
+	var integrated=RenderingServer.get_video_adapter_type()==RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	var initial=game.graphics_quality
+	var user_file="user://qa-apartment-profile.cfg"
+	check(initial==(0 if forward and integrated else 1),"new resident uses the correct adapter preset")
+	check(game.neighborhood_shadows==[2,1,0][initial],"first street shadow preset matches the adapter")
+	for tier in [0,1,2]:
+		game.set_graphics_quality(tier)
+		var task=game.render_quality_ticket
+		while is_instance_valid(task) and not task.done: await process_frame
+		for i in 3: await process_frame
+		check(is_instance_valid(task) and task.report.status=="completed","quality pass finished for tier "+str(tier))
+		var expected=Viewport.SCREEN_SPACE_AA_DISABLED
+		if forward: expected=Viewport.SCREEN_SPACE_AA_FXAA if tier==0 else Viewport.SCREEN_SPACE_AA_SMAA
+		var samples=Viewport.MSAA_DISABLED if forward else [Viewport.MSAA_DISABLED,Viewport.MSAA_2X,Viewport.MSAA_4X][tier]
+		var scale_3d=[.8,1.,1.125][tier] if forward else (.8 if tier==0 else 1.)
+		check(root.msaa_3d==samples and root.screen_space_aa==expected and is_equal_approx(root.scaling_3d_scale,scale_3d),"apartment sample count, edge filter and resolution "+str(tier))
+		check(c.environment.ssao_enabled==(forward and tier>0) and c.environment.ssil_enabled==(forward and tier==2),"lighting follows preset "+str(tier))
+		check(root.positional_shadow_atlas_size==[1024,2048,4096][tier] and game.neighborhood_shadows==[2,1,0][tier],"shadows follow preset "+str(tier))
+		check(not forward or game.local_player.arm_motion.viewport.msaa_3d==root.msaa_3d and c.handbook.phone.device.viewport.msaa_3d==root.msaa_3d,"Forward+ hands and shell share the street sample count")
+		await shot("tier-"+str(tier))
+	game.set_neighborhood_shadows(1)
+	check(game.save_settings(user_file)==OK,"write a deliberate override to the test profile")
+	game.set_graphics_quality(0)
+	game._load_settings(user_file)
+	check(game.graphics_quality==2 and game.neighborhood_shadows==1,"adapter defaults do not replace saved quality or separate shadows")

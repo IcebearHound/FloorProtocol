@@ -18,6 +18,8 @@ var w:
 	get: return _world.get_ref() if _world else null
 	set(value): _world=weakref(value)
 var c
+const Fronts=preload("res://scripts/campaign/laundry_portholes.gd")
+var machines: Fronts
 var panels={}
 var original_admin: Node3D
 var fittings: Node3D
@@ -44,6 +46,13 @@ func setup(world):
 		hinge.position=bounds.get_center()
 		hinge.position.z=bounds.end.z
 		mesh.reparent(hinge,true); panels[pair[0]]={"mesh":mesh,"parent":parent,"transform":original,"hinge":hinge}
+	# Mount all 32 doors once, while the block is loading. The first
+	# resident crossing the 24 m audio radius must not compile spin glass
+	# or make the whole bank of controls pop into existence.
+	machines=Fronts.new()
+	machines.name="LaundryFronts"
+	w.root.add_child(machines)
+	machines.fit(panels)
 
 func restore():
 	stride.reset()
@@ -51,6 +60,8 @@ func restore():
 		if is_instance_valid(panel.mesh) and is_instance_valid(panel.parent): panel.mesh.reparent(panel.parent,true); panel.mesh.transform=panel.transform
 		if is_instance_valid(panel.hinge): panel.hinge.queue_free()
 	panels={}
+	if is_instance_valid(machines): machines.queue_free()
+	machines=null
 	if is_instance_valid(original_admin): original_admin.show()
 	if is_instance_valid(fittings): fittings.queue_free()
 	original_admin=null; fittings=null; tap_pending=-1.
@@ -257,6 +268,7 @@ func visuals(delta: float):
 		if is_instance_valid(fittings):
 			fittings.queue_free(); fittings=null
 			for panel in panels.values(): panel.hinge.rotation.y=0.
+			machines.tick(0.,-1.,-1.,-1.,true)
 		return
 	if not is_instance_valid(fittings):
 		var door=c.door_pivot(BACK)
@@ -285,7 +297,7 @@ func visuals(delta: float):
 				var age=now-fittings.strike-.10
 				if age>0. and age<.28: angle=.041*sin(age*62.)*exp(-age*14.)
 		hinge.rotation.y=move_toward(hinge.rotation.y,angle,delta*3.8)
-	fittings.machines.tick(fittings,now,state.loaded_at,state.ready_at,fittings.strike,state.collected)
+	machines.tick(now,state.loaded_at,state.ready_at,fittings.strike,state.collected)
 
 func dialogue(task: String) -> String:
 	match task:

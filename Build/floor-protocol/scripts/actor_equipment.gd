@@ -223,16 +223,26 @@ func cache_well_palm_skin():
 			well_palm_surfaces.append({"source":weakref(source),"mesh":source.mesh,"skin":source.skin,"vertices":captured,"palm":palm,"crease":crease,"surface":surface})
 
 func well_palm_contact(points: PackedVector3Array,basis: Basis,origin: Vector3) -> Vector3:
-	# The authored housing begins at local Y=0. Its whole underface must be
-	# outside the complete original hand, not above a low central disk while
-	# the neighbouring finger vertices pass through the housing.
-	var inverse=basis.inverse(); var contact=inverse*(points[0]-origin)
+	# Support the whole 110 x 170 mm underface. When the wrist turns,
+	# the highest vertex can swap from the fingertips to the heel. That
+	# changes the plane's height, not the centre of the grip by 13 cm.
+	var inverse=basis.inverse()
+	var peak=inverse*(points[0]-origin)
+	var span=AABB(peak,Vector3.ZERO)
 	for point in points:
 		var local=inverse*(point-origin)
-		if local.y>contact.y: contact=local
-	# This is one actual outer Skin vertex and the existing 1 mm clearance;
-	# the untouched housing bottom rests on the real open hand support plane.
-	return origin+basis*(contact+Vector3(0,.001,0))
+		if local.y>peak.y: peak=local
+		span=span.expand(local)
+	# The actual highest vertex must stay under the housing, with the
+	# original 1 mm clearance. Leave a narrow rim for transform error.
+	# Straddle the width of this open hand. Let the wrist slip 10 mm
+	# inside the front edge, rather than balancing on one fingertip.
+	var center=span.get_center()
+	center.z=-.075
+	center.x=clampf(center.x,peak.x-.054,peak.x+.054)
+	center.z=clampf(center.z,peak.z-.084,peak.z+.084)
+	center.y=peak.y+.001
+	return origin+basis*center
 
 func capture_final_pose():
 	# A replaced costume can still flush its last skeleton update before queue_free.

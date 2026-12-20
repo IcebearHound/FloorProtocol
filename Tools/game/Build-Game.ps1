@@ -4,22 +4,70 @@ param(
     [string]$ExportPreset = 'Five Day Original v6 Preview',
     [string]$Python = 'python',
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1c20993ef-fp1/windows-editor/godot.windows.editor.x86_64.exe')
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1c20993ef-fp1/windows-editor/godot.windows.editor.x86_64.exe'),
+    [switch]$ReleaseBundle,
+    [ValidateRange(0,2147483647)][int]$GpuIndex
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $Godot = (Resolve-Path -LiteralPath $Godot).Path
 $OutputExecutable = [IO.Path]::GetFullPath($OutputExecutable)
+$outputDir = [IO.Path]::GetDirectoryName($OutputExecutable)
+if ($ReleaseBundle) {
+    if ($ExportPreset -ne 'Five Day Original v6 Preview') { throw 'ReleaseBundle requires the five-day campaign preset.' }
+    if ((Test-Path -LiteralPath $outputDir) -and (Get-ChildItem -LiteralPath $outputDir -Force | Select-Object -First 1)) {
+        throw 'Choose a new, empty directory for the player and its notices.'
+    }
+    if ($OutputExecutable.StartsWith($ProjectRoot.TrimEnd('\','/')+'\',[StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Keep the player outside the all-resources project.'
+    }
+}
 if (Test-Path -LiteralPath $OutputExecutable) { throw 'Use a new output directory; this build command does not overwrite playable releases.' }
 . (Join-Path $PSScriptRoot 'Prepare-Game.ExportTemplate.ps1')
 $releaseTemplate=Resolve-GameReleaseTemplate $ProjectRoot $Godot $ExportPreset
-& (Join-Path $PSScriptRoot 'Prepare-Game.ps1') -ProjectRoot $ProjectRoot -Godot $Godot -ReleaseTemplate $releaseTemplate
-[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($OutputExecutable)) | Out-Null
-& $Godot --headless --path $ProjectRoot --export-release $ExportPreset $OutputExecutable
-if ($LASTEXITCODE -ne 0) { throw 'Game export failed.' }
+$prepare = @{}
+if ($PSBoundParameters.ContainsKey('GpuIndex')) { $prepare.GpuIndex = $GpuIndex }
+& (Join-Path $PSScriptRoot 'Prepare-Game.ps1') -ProjectRoot $ProjectRoot -Godot $Godot -ReleaseTemplate $releaseTemplate @prepare
+# Prepare-Game only retires the previous pages after the new pair works.
+# A clean workspace can be reused for a retry. Mixed directories are never
+# removed here or silently bundled by the all-resources export.
+if ($ReleaseBundle) {
+    $pageSets = @(Get-ChildItem -LiteralPath (Join-Path $ProjectRoot 'assets/prepared') -Directory -Filter 'startup_*_pages_*' -Force)
+    if ($pageSets.Count -ne 2) { throw 'Unexpected old or mixed startup pages. Inspect assets/prepared before export.' }
+    foreach ($renderer in 'forward_plus','gl_compatibility') {
+        $current = @($pageSets | Where-Object Name -Match ("^startup_" + $renderer + "_pages_[0-9]+_[0-9]+$"))
+        if ($current.Count -ne 1 -or ($current[0].Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+            throw "No single local startup page set for $renderer."
+        }
+    }
+}
+[IO.Directory]::CreateDirectory($outputDir) | Out-Null
+# The shader baker needs a rendering device; --headless silently skips it.
+$display = @('--headless')
+if ($ReleaseBundle) {
+    $display = @('--rendering-method','forward_plus','--rendering-driver','vulkan',
+                 '--audio-driver','Dummy','--unfocusable','--minimized')
+    if ($prepare.ContainsKey('GpuIndex')) { $display += @('--gpu-index',[string]$GpuIndex) }
+}
+# A rendering or script error can still produce a PCK and exit code 0.
+$exportErrors = 0
+& $Godot @display --path $ProjectRoot --export-release $ExportPreset $OutputExecutable 2>&1 | ForEach-Object {
+    if ("$_" -match 'ERROR:|leaked at exit') { $exportErrors++ }
+    $_
+}
+if ($LASTEXITCODE -ne 0 -or $exportErrors) {
+    throw "Game export failed (exit $LASTEXITCODE, $exportErrors engine errors)."
+}
 if ($ExportPreset -eq 'Five Day Original v6 Preview') {
-    & $Python (Join-Path $PSScriptRoot 'Verify-GamePackage.py') ([IO.Path]::ChangeExtension($OutputExecutable, '.pck')) --expected-feature 'five-day-original-v6-preview'
-    if ($LASTEXITCODE -ne 0) { throw 'Exported game is missing the five-day campaign feature.' }
+    $checks = @('--expected-feature','five-day-original-v6-preview')
+    if ($ReleaseBundle) { $checks += @('--player-files', $ProjectRoot) }
+    & $Python (Join-Path $PSScriptRoot 'Verify-GamePackage.py') ([IO.Path]::ChangeExtension($OutputExecutable, '.pck')) @checks
+    if ($LASTEXITCODE -ne 0) { throw 'Exported campaign could not be verified.' }
+}
+if ($ReleaseBundle) {
+    $engineRoot = Split-Path -Parent (Split-Path -Parent $Godot)
+    & $Python (Join-Path $PSScriptRoot 'Write-GameNotices.py') $ProjectRoot $engineRoot $outputDir
+    if ($LASTEXITCODE -ne 0) { throw 'Cannot assemble the player notices.' }
 }
 Write-Host 'Export ready for verification. Write build-manifest.json only after package tests pass.'
 

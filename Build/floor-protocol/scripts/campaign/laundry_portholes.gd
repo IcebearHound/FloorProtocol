@@ -1,4 +1,4 @@
-extends RefCounted
+extends Node3D
 ## B04. The imported washer and dryer lids are individually hinged, even
 ## where the surrounding console and tub are a single four-machine mesh.
 const Cast=preload("res://scripts/campaign/casting_surface.gd")
@@ -34,9 +34,9 @@ static func spread(parent: Node3D,title: String,mesh: Mesh,places: Array):
 	optical(member)
 	parent.add_child(member)
 
-func fit(parent: Node3D,panels: Dictionary):
+func fit(panels: Dictionary):
 	var block=panels.washer.parent
-	var inverse=parent.global_transform.affine_inverse()
+	var inverse=global_transform.affine_inverse()
 	var banks={WASH:[],DRY:[]}
 	var controls=[]
 	for door in block.find_children("Laundry*","MeshInstance3D",true,false):
@@ -59,13 +59,13 @@ func fit(parent: Node3D,panels: Dictionary):
 			driven.mesh=porthole(big,true)
 			driven.transform=inverse*door.global_transform*self_frame
 			optical(driven)
-			parent.add_child(driven)
+			add_child(driven)
 			followers.append([door,self_frame,driven])
 		else:
 			banks[key].append(center)
 		covers+=1
-	for key in banks: spread(parent,"Bank_"+key,porthole(key==DRY,false),banks[key])
-	spread(parent,"Controls",console_mesh(),controls)
+	for key in banks: spread(self,"Bank_"+key,porthole(key==DRY,false),banks[key])
+	spread(self,"Controls",console_mesh(),controls)
 	fronts=controls.size()
 
 static func frame(door: MeshInstance3D,big: bool) -> Transform3D:
@@ -76,11 +76,11 @@ static func frame(door: MeshInstance3D,big: bool) -> Transform3D:
 	var by=door.global_transform.basis.get_scale().abs()
 	return Transform3D(Basis.from_scale(Vector3.ONE/by)*axis,socket/by)
 
-func tick(parent: Node3D,now: float,loaded: float,ready: float,strike: float,collected: bool):
-	var inverse=parent.global_transform.affine_inverse()
+func tick(now: float,loaded: float,ready_at: float,strike: float,collected: bool):
+	var inverse=global_transform.affine_inverse()
 	for row in followers: row[2].transform=inverse*row[0].global_transform*row[1]
 	var travel=maxf(0.,now-loaded-1.14) if loaded>=0. else 0.
-	var duration=maxf(0.,ready-loaded-1.14)
+	var duration=maxf(0.,ready_at-loaded-1.14)
 	# Follow the host's start and stop stamps. Leaving earshot, pausing
 	# or watching a late snapshot cannot start a second local cycle.
 	var t=clampf(travel/maxf(.001,duration),0.,1.)

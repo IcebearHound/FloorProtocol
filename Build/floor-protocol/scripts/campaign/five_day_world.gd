@@ -541,6 +541,7 @@ func _interaction_hint(key: String) -> String:
 		if path=="D5-03/module":
 			var part=c.public.five_day.world.well_repair.selected
 			if part==0: return "先从架上拿一块模块"
+			if not underground.repair.has_lifted(int(part),c.game.local_player.peer_id): return ""
 			if c.game.local_player.inventory.equipped!="well_bypass": return "[ E ] 拿出模块"
 			return "[ 按住 E ] 插入 BP-"+str(int(part))
 		if path=="D5-03/rubbing": return "[ E ] 收起拓印"

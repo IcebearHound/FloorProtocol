@@ -1,0 +1,355 @@
+"""Exercise the Windows player, not the editor. Requires the matching checkout.
+
+The direct boot has no overrides. Further cases use a disposable sibling of
+the executable's folder, hard links to just its binaries, and an external
+SceneTree driver. Never put override.cfg or test saves in the distribution.
+"""
+import argparse
+import ctypes as ct
+from ctypes import wintypes
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+
+
+DRIVER = """extends Node
+
+func _ready():
+	call_deferred("begin")
+
+func begin():
+	var tree=get_tree()
+	var fixture=OS.get_environment("FP_ISOLATED_TEST")
+	if OS.has_environment("FP_ISOLATED_QUALITY"):
+		var settings=ConfigFile.new()
+		settings.set_value("graphics","quality",OS.get_environment("FP_ISOLATED_QUALITY").to_int())
+		if settings.save("user://qa-five-day-continuous-preferences.cfg")!=OK:
+			push_error("Could not set isolated graphics quality")
+			tree.quit(3)
+			return
+	var script=load(fixture)
+	if not script is Script or not script.can_instantiate() or script.get_instance_base_type()!=&"SceneTree":
+		push_error("Cannot load external check "+fixture)
+		tree.quit(3)
+		return
+	print("RELEASE_ENTRY ", OS.has_feature("template_release")," ",OS.has_feature("five-day-original-v6-preview")," ",ProjectSettings.get_setting("application/config/name")," ",fixture)
+	tree.current_scene=null
+	tree.root.remove_child(self)
+	queue_free()
+	tree.set_script(script)
+	tree.call("_initialize")
+"""
+SCENE = """[gd_scene format=3]
+
+[ext_resource type="Script" path="{path}/observer.gd" id="qa"]
+
+[node name="Observation" type="Node"]
+script = ExtResource("qa")
+"""
+FIXTURE = re.compile(r"""["'](?:res://dev/|\./)([a-zA-Z0-9_]+\.gd)["']""")
+BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandlerException)|'
+                 r'leaked at exit|resources still in use at exit|RID allocations', re.M)
+DIRECT = 'boot'
+CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
+         'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry',
+         'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
+         'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay',
+         'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay'}
+ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
+        for n in range(1, count + 1)] + ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
+
+
+def link_driver(exe, folder, dev, name):
+    for source in exe.parent.rglob('*'):
+        if source.suffix.lower() not in ('.dll', '.pck', '.exe') or not source.is_file():
+            continue
+        target = folder / source.relative_to(exe.parent)
+        if source.resolve() != source:
+            raise ValueError(f'Linked player file: {source}')
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.link(source, target)
+    path = folder.as_posix()
+    (folder / 'override.cfg').write_text(f'[application]\nrun/main_scene="{path}/observer.tscn"\n', encoding='utf8')
+    (folder / 'observer.gd').write_text(DRIVER, encoding='utf8')
+    (folder / 'observer.tscn').write_text(SCENE.format(path=path), encoding='utf8')
+    fixtures = folder / 'fixtures'
+    fixtures.mkdir()
+    pending = {name + '.gd'}
+    while pending:
+        entry = pending.pop()
+        if (fixtures / entry).exists():
+            continue
+        code = (dev / entry).read_text(encoding='utf-8-sig')
+        pending.update(FIXTURE.findall(code))
+        (fixtures / entry).write_text(code.replace('res://dev/', fixtures.as_posix() + '/'), encoding='utf8')
+    return fixtures / (name + '.gd')
+
+
+def request_close(proc):
+    """WM_CLOSE, like the title bar. Never force shutdown or target another program."""
+    user = ct.WinDLL('user32')
+    visit = ct.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user.EnumWindows.argtypes = [visit, wintypes.LPARAM]
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ct.POINTER(wintypes.DWORD)]
+    user.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    sent = False
+
+    @visit
+    def close(window, _):
+        nonlocal sent
+        pid = wintypes.DWORD()
+        user.GetWindowThreadProcessId(window, ct.byref(pid))
+        if pid.value == proc.pid and proc.poll() is None and user.GetWindowTextLengthW(window):
+            sent = bool(user.PostMessageW(window, 0x0010, 0, 0))
+        return not sent
+
+    user.EnumWindows(close, 0)
+    return sent
+
+
+def clean_boot(proc, output):
+    limit = time.monotonic() + 240
+    while proc.poll() is None and time.monotonic() < limit:
+        if output.is_file() and b'FLOOR_PROTOCOL_READY ' in output.read_bytes():
+            time.sleep(8)
+            return request_close(proc)
+        time.sleep(0.4)
+    return False
+
+
+def arguments(options, log, side):
+    args = ['--log-file', str(log), '--rendering-method', options.renderer, '--max-fps', '60',
+            '--audio-driver', 'Dummy', '--windowed', '--unfocusable', '--position', '-12000,-12000',
+            '--resolution', '1440x900' if side == 'run' else '1280x800',
+            '--quit-after', str(390000 if options.case == 'route' else 18000 if options.case == DIRECT else 68000)]
+    # Two rendered processes can share a test PC without queueing the
+    # whole street twice on a single laptop adapter. Keep separate profiles,
+    # identical match settings and the normal arrival deadlines.
+    adapter = options.guest_gpu if side == 'guest' and options.guest_gpu is not None else options.gpu
+    if side == 'host' and options.headless_host:
+        args += ['--headless']
+    elif adapter is not None:
+        args += ['--gpu-index', str(adapter)]
+    if options.case == DIRECT:
+        return args
+    args += ['--', '--skip-helper-digest']
+    if options.case != 'route':
+        args += ['--development', '--five-day-dev', '--prepared']
+    if side != 'run':
+        args += ['--relay-' + side]
+    if options.case == 'menu':
+        args += ['--exercise-exits', '--controls', '--profile-loading']
+        if options.optics:
+            args += ['--camera', '--profiles']
+    elif options.profile_loading:
+        args += ['--profile-loading']
+    if options.case == 'train':
+        args += ['--check-legacy', '--check-new']
+    return args
+
+
+def validate(options, side, code, log, folder, sent):
+    if code or BAD.search(log):
+        return False
+    if options.case == DIRECT:
+        return sent and 'FLOOR_PROTOCOL_READY ' in log
+    if 'RELEASE_ENTRY true true ' not in log:
+        return False
+    if side != 'run':
+        return bool(re.search(rf'RELAY_END side={side} checks=[1-9]\d* failures=0\b', log))
+    if options.case == 'menu':
+        entry = re.search(r'^REGISTRY_ENTRY (\{[^\r\n]*\})\s*$', log, re.M)
+        if not entry:
+            return False
+        data = json.loads(entry[1])
+        return not data['errors'] and not data['regressions'] and data['times']['cache'].startswith('res://assets/prepared/startup_')
+    if options.case in ('hand', 'hall'):
+        return bool(re.search(r'^HALLWAY [1-9]\d* checks; 0 failures', log, re.M))
+    if options.case in ('front', 'facility', 'retry', 'train'):
+        marker = 'CARRIAGE' if options.case == 'train' else 'MAINTENANCE'
+        return bool(re.search(rf'^{marker} [1-9]\d* checks; 0 failures', log, re.M))
+    if not (folder / 'route.json').is_file():
+        return False
+    route = json.loads((folder / 'route.json').read_text(encoding='utf-8-sig'))
+    return (route['checks'] > 0 and not route['failures'] and route['endpoint'] == options.end
+            and route['qa_timing'] == 'realtime' and route['actual_menu_start'] == (not options.resume)
+            and route['resume_checkpoint'] == options.resume)
+
+
+def exercise(options, tmp):
+    exe = options.player
+    # Tie retained results to exactly this local export, not its disposable links.
+    files = [exe, exe.with_suffix('.pck'), *exe.parent.glob('*.dll')]
+    stamp = {p.name: [p.stat().st_size, p.stat().st_mtime_ns] for p in files}
+    output = tmp / 'report'
+    output.mkdir()
+    case = CASES.get(options.case, '')
+    relay = case.endswith('_relay')
+    environment = {k: v for k, v in os.environ.items()
+                   if not k.startswith(('FLOOR_', 'FIVE_DAY_', 'FP_ISOLATED_'))}
+    if case:
+        box = tmp / 'observation'
+        fixture = link_driver(exe, box, options.project / 'dev', 'qa_' + case)
+        exe = box / exe.name
+        environment.update(FP_ISOLATED_TEST=str(fixture.as_posix()),
+                           FLOOR_PROTOCOL_TEST_LOCAL_ONLY='1', FLOOR_PROTOCOL_QA_DIR=output.as_posix(),
+                           FLOOR_PROTOCOL_QA_TIMING='realtime', FLOOR_PROTOCOL_CONTINUOUS_MENU_START='1',
+                           FLOOR_PROTOCOL_CONTINUOUS_RESULT=(output / 'route.json').as_posix(),
+                           FLOOR_PROTOCOL_CONTINUOUS_STOP=options.end,
+                           FLOOR_PROTOCOL_CONTINUOUS_RESUME=options.resume,
+                           FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS=options.checkpoints)
+        if options.quality is not None:
+            environment['FP_ISOLATED_QUALITY'] = str(options.quality)
+        if options.save:
+            local = tmp / 'checkpoint.json'
+            shutil.copyfile(options.save, local)
+            environment.update(FLOOR_RELAY_SAVE=local.as_posix(), FLOOR_PROTOCOL_CONTINUOUS_FILE=local.as_posix())
+        if relay:
+            with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
+                sock.bind(('127.0.0.1', 0))
+                environment['FLOOR_RELAY_PORT'] = str(sock.getsockname()[1])
+
+    jobs = {}
+    ok = True
+    startup = subprocess.STARTUPINFO()
+    startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    startup.wShowWindow = subprocess.SW_HIDE
+    try:
+        for side in (['host', 'guest'] if relay else ['run']):
+            user = tmp / side
+            profile, cache = user / 'profile', user / 'local'
+            profile.mkdir(parents=True)
+            cache.mkdir()
+            env = dict(environment, APPDATA=str(profile), LOCALAPPDATA=str(cache))
+            args = arguments(options, output / (side + '.log'), side)
+            with (user / 'stdout').open('wb') as out, (user / 'stderr').open('wb') as err:
+                started = datetime.now(timezone.utc)
+                proc = subprocess.Popen([str(exe), *args], cwd=exe.parent, env=env, stdin=subprocess.DEVNULL,
+                                        stdout=out, stderr=err, startupinfo=startup)
+                jobs[side] = (started, proc, args)
+                print(options.case, side, 'pid', proc.pid, 'log', output / (side + '.log'), flush=True)
+        sent = clean_boot(proc, tmp / 'run' / 'stdout') if not case else False
+        while any(proc.poll() is None for _, proc, _ in jobs.values()):
+            if relay and any(proc.poll() not in (None, 0) for _, proc, _ in jobs.values()):
+                (output / 'abort').touch(exist_ok=True)
+            time.sleep(.5)
+    finally:
+        for _, proc, _ in jobs.values():
+            if proc.poll() is None:
+                request_close(proc)
+                proc.wait()
+
+    for side, (start, proc, args) in jobs.items():
+        path = output / (side + '.log')
+        # Stdout includes early boot messages and runs past the last log flush.
+        channels = [f.read_text(encoding='utf8', errors='replace') if f.exists() else ''
+                    for f in [path, tmp / side / 'stdout', tmp / side / 'stderr']]
+        combined = '\n'.join(channels)
+        log = channels[1] or channels[0]
+        for source in [channels[0], channels[2]]:
+            for line in source.splitlines():
+                if (BAD.search(line) or 'WARNING:' in line) and line not in log:
+                    log += '\n' + line
+        path.write_text(log, encoding='utf8')
+        valid = validate(options, side, proc.returncode, combined, output, sent)
+        result = dict(side=side, started=start.isoformat(), case='qa_' + case if case else '',
+                      player=str(options.player), binaries=stamp,
+                      seconds=round((datetime.now(timezone.utc) - start).total_seconds(), 3),
+                      code=proc.returncode, runner=str(exe), args=args, closeRequested=sent, passed=valid)
+        print(side, 'passed' if valid else 'FAILED', 'exit', proc.returncode, 'elapsed', result['seconds'])
+        (output / (side + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
+        for line in log.splitlines():
+            if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'FIVE_DAY_CONTINUOUS ',
+                                                   'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ')):
+                print(line[:420])
+        if not valid:
+            print(log[-700:])
+        ok &= valid
+    if options.output:
+        if ok and (options.case in ('front', 'facility') or options.case == 'route' and options.end == 'facility'):
+            filename = 'qa-route.json' if options.case == 'route' else 'qa-maintenance.json'
+            candidates = list((tmp / 'run' / 'profile').rglob(filename))
+            if len(candidates) != 1:
+                raise RuntimeError(f'Expected one isolated {filename}, got {len(candidates)}')
+            shutil.copyfile(candidates[0], output / 'transition.json')
+        for source in output.iterdir():
+            if not source.is_file() or source.is_symlink():
+                continue
+            if source.suffix in ('.json', '.log', '.tsv') or (
+                    options.captures and source.suffix in ('.webp', '.png', '.jpg')):
+                shutil.copyfile(source, options.output / source.name)
+    return ok
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('player', type=Path, help='Unpacked FloorProtocol.exe')
+    parser.add_argument('--case', choices=[DIRECT, *CASES], default=DIRECT)
+    parser.add_argument('--project', type=Path, default=Path(__file__).resolve().parents[2] / 'Build/floor-protocol')
+    parser.add_argument('--renderer', choices=['forward_plus', 'gl_compatibility'], default='forward_plus')
+    parser.add_argument('--gpu', type=int)
+    parser.add_argument('--guest-gpu', type=int, help='Separate Forward+ adapter for the second player')
+    parser.add_argument('--profile-loading', action='store_true', help='Record asset and activation spans')
+    parser.add_argument('--optics', action='store_true', help='In menu case, also exercise album, sensors and quality profiles')
+    parser.add_argument('--quality', type=int, choices=range(3), help='Test a saved quality preset on a route (default: first launch)')
+    parser.add_argument('--headless-host', action='store_true')
+    parser.add_argument('--save', type=Path, help='Use only a checkpoint made by the matching test')
+    parser.add_argument('--resume', choices=ENDS, default='')
+    parser.add_argument('--end', choices=ENDS)
+    parser.add_argument('--checkpoints', default='', help='Comma separated route stops for subsequent tests')
+    parser.add_argument('--output', type=Path, help='New folder for results and follow-up test saves; default: discard')
+    parser.add_argument('--captures', action='store_true', help='Keep captures in --output for visual review')
+    options = parser.parse_args()
+    if os.name != 'nt':
+        parser.error('Windows player required')
+    if options.gpu is not None and (options.renderer != 'forward_plus' or options.gpu < 0):
+        parser.error('--gpu requires Forward+ and a nonnegative adapter index')
+    if options.guest_gpu is not None and (options.renderer != 'forward_plus' or options.guest_gpu < 0
+                                          or not CASES.get(options.case, '').endswith('_relay')):
+        parser.error('--guest-gpu requires Forward+, a nonnegative index and a two-player case')
+    if options.profile_loading and options.case == DIRECT:
+        parser.error('Use --profile-loading with a QA driver, not standalone boot')
+    if options.optics and options.case != 'menu':
+        parser.error('--optics requires --case menu')
+    if options.quality is not None and options.case != 'route':
+        parser.error('--quality requires --case route')
+    if options.headless_host and not CASES.get(options.case, '').endswith('_relay'):
+        parser.error('--headless-host requires a two-player case')
+    if options.captures and not options.output:
+        parser.error('Select a new --output directory for captured frames')
+    if options.save:
+        options.save = options.save.resolve(strict=True)
+    if not options.save and (options.case in ('lens', 'front', 'facility', 'train', 'retry', 'doors', 'false', 'source', 'records') or options.resume):
+        parser.error('This case requires a QA --save')
+    if options.resume and options.case not in ('route', 'danger', 'doors', 'false', 'source'):
+        parser.error('Only a continuous route accepts --resume')
+    if options.case in ('route', 'danger') and options.save and not options.resume:
+        parser.error('Set --resume to the actual start event')
+    options.resume = options.resume or {'doors': 'D1-03', 'false': 'D5-05', 'source': 'D5-05'}.get(options.case, '')
+    options.end = options.end or {'doors': 'D1-04', 'false': 'D5-06', 'danger': 'D1-03', 'source': 'D5-06'}.get(options.case, 'facility')
+    options.project = options.project.resolve(strict=True)
+    options.player = exe = options.player.resolve(strict=True)
+    if exe.name != 'FloorProtocol.exe' or not exe.with_suffix('.pck').is_file():
+        parser.error('Missing FloorProtocol.exe or FloorProtocol.pck')
+    if any((exe.parent / path).exists() for path in ('override.cfg', 'project.godot', 'dev')):
+        parser.error('Use a standalone build, not the development tree')
+    if options.output:
+        options.output = options.output.resolve()
+        if options.output.is_relative_to(exe.parent) or options.output.is_relative_to(options.project):
+            parser.error('Keep test output outside the player and source project')
+        options.output.mkdir(parents=True, exist_ok=False)
+    # NTFS links avoid another copy of the large pack, even if TEMP is on a different drive.
+    with tempfile.TemporaryDirectory(dir=exe.parent.parent, prefix='fp-player-check-') as parent:
+        return 0 if exercise(options, Path(parent)) else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

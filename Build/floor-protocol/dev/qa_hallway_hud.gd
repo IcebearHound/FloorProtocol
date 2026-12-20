@@ -43,6 +43,19 @@ func drill():
 	var count=c.model.data.supplies.parts
 	for house in ["HouseA","HouseB"]: c.model.act("reinforce","",{"house":house})
 	check(count==c.model.data.supplies.parts and c.model.data.reinforcement==0,"stale upgrade requests spend nothing")
+	# The first hit should be Q's helper area, with the actual closed door
+	# directly behind. This was a dead spot when aiming down at the centre.
+	var threshold=c.targets.home_door.global_position
+	var inside=c.Layout.home_point(c,"EntryInside","HouseA")
+	var stand=threshold+Vector3(-.057,0,-.695)
+	stand.y=inside.y
+	await aim_at(stand,"home_door")
+	var ray=PhysicsRayQueryParameters3D.create(p.camera.global_position,threshold,13)
+	ray.collide_with_areas=true; ray.exclude=[p.get_rid()]
+	var hit=p.get_world_3d().direct_space_state.intersect_ray(ray)
+	check(not hit.is_empty() and hit.collider==c.targets.visitor,"close view crosses the Q trigger before reaching the door")
+	check(c.aim()=="home_door" and c.near_peephole() and "加固" not in c.prompt.text,"door and peephole both work at the overlap")
+	await floor_test.shot("close-latch")
 	await aim_at(c.Layout.home_point(c,"EntryInside","HouseA"),"home_door")
 	check(c.aim()=="home_door" and "[ E ] 试门" in c.prompt.text and "猫眼" in c.prompt.text and "加固" not in c.prompt.text,"before the appointment, E tests the lock and Q looks outside")
 	var chip=c.icon_hints.door_chip

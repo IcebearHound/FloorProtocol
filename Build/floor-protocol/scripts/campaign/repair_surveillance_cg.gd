@@ -50,7 +50,7 @@ func start():
 	layer=CanvasLayer.new(); layer.name="RepairSurveillanceCG"; layer.layer=121; c.add_child(layer)
 	overlay=Control.new(); layer.add_child(overlay); overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.modulate.a=0; overlay.theme=c.game.hud.theme
 	var black=ColorRect.new(); black.color=Color.BLACK; overlay.add_child(black); black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); black.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	view=SubViewport.new(); view.size=Vector2i(960,540); view.own_world_3d=true; view.transparent_bg=false; view.render_target_update_mode=SubViewport.UPDATE_ALWAYS; view.msaa_3d=Viewport.MSAA_2X; layer.add_child(view)
+	view=SubViewport.new(); view.size=Vector2i(960,540); view.own_world_3d=true; view.transparent_bg=false; view.render_target_update_mode=SubViewport.UPDATE_ALWAYS; preload("res://scripts/render_quality.gd").closeup(view,Viewport.MSAA_2X); layer.add_child(view)
 	build_scene()
 	var image=TextureRect.new(); overlay.add_child(image); image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); image.texture=view.get_texture(); image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; image.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	material=ShaderMaterial.new(); material.shader=preload("res://shaders/repair_surveillance.gdshader"); image.material=material

@@ -99,7 +99,7 @@ func mount_set():
 	var source=game.menu_stage.props.items.network.meshes[0]
 	display=SubViewport.new(); display.size=Vector2i(760,580)
 	display.transparent_bg=true; display.own_world_3d=true
-	display.msaa_3d=Viewport.MSAA_2X
+	preload("res://scripts/render_quality.gd").closeup(display,Viewport.MSAA_2X)
 	display.render_target_update_mode=SubViewport.UPDATE_ONCE
 	add_child(display)
 	cradle=Node3D.new(); display.add_child(cradle)

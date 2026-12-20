@@ -114,9 +114,10 @@ function Invoke-StagedReleaseProbe(
     Invoke-Preparation $Name $Arguments $Marker $root (Join-Path $root 'FloorProtocolReleaseProbe.exe') -ProjectEntry
 }
 
-function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$Template) {
+function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$Template,[string[]]$ForwardArgs=@()) {
     foreach ($renderer in 'forward_plus','gl_compatibility') {
         $native=@('--rendering-method',$renderer,'--audio-driver','Dummy','--unfocusable','--windowed','--resolution','640x400','--position','-12000,-12000')
+        if ($renderer -eq 'forward_plus') { $native += $ForwardArgs }
         Invoke-Preparation "world-$renderer" ($native+@('--script','res://dev/build_offline_preparation.gd')) '(?s)OFFLINE_WORLD_BOUNDARY entry=static complete=true.*OFFLINE_PREPARATION_BUILT.*result=0.*OFFLINE_WORLD_SHUTDOWN complete=true' $Stage.Project $Godot
         Invoke-Preparation "startup-$renderer" ($native+@('--script','res://dev/verify_startup_world_use.gd')) ('(?s)OFFLINE_WORLD_CONSUMED renderer='+$renderer+' hits=\d+ expected=\d+ misses=0.*STARTUP_BAKE complete renderer='+$renderer+'\b') $Stage.Project $Godot
         $candidate=Join-Path $Stage.Root "thermal_$renderer.res"
@@ -129,7 +130,7 @@ function Invoke-MatchedPreparedAssets([hashtable]$Stage,[string]$Godot,[string]$
             Invoke-StagedReleaseProbe $Stage "reopen-$renderer" FloorThermalReopenProbe ($native+@('--','--release-template')) ("(?s)THERMAL_REOPEN_ENTRY template_release=true.*THERMAL_REOPEN_COMPLETE renderer=$renderer maps=\d+ result=0")
         }
     }
-    Invoke-Preparation 'verify' @('--rendering-method','forward_plus','--audio-driver','Dummy','--unfocusable','--script','res://dev/verify_prepared_resources.gd') 'PREPARED_RESOURCES_VERIFIED failures=0' $Stage.Project $Godot
+    Invoke-Preparation 'verify' (@('--rendering-method','forward_plus','--audio-driver','Dummy','--unfocusable') + $ForwardArgs + @('--script','res://dev/verify_prepared_resources.gd')) 'PREPARED_RESOURCES_VERIFIED failures=0' $Stage.Project $Godot
 }
 
 function Publish-PreparedAssets([hashtable]$Stage,[string]$Destination,[scriptblock]$CheckInstalled) {

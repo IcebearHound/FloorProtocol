@@ -50,7 +50,13 @@ func own(node: Node,owner: Node):
 	node.scene_file_path=""
 	for child in node.get_children(): child.owner=owner; own(child,owner)
 func pack(node: Node) -> PackedScene:
-	var packed=PackedScene.new(); own(node,node); assert(packed.pack(node)==OK); return packed
+	var packed=PackedScene.new()
+	own(node,node)
+	var status=packed.pack(node)
+	if status!=OK:
+		push_error("Could not capture "+str(node.name)+": "+error_string(status))
+		invalid_storage=true
+	return packed
 func freeze_tree(node: Node):
 	for property in node.get_property_list():
 		if int(property.usage)&PROPERTY_USAGE_STORAGE: freeze_resources(node.get(property.name),str(node.name)+":"+str(property.name))
@@ -75,7 +81,11 @@ func snapshot(node: Node,path: String,out: Dictionary):
 	# Ask Godot which memberships are persistent. WorldEnvironment's private
 	# world group and actors' _ready groups are recreated on tree entry.
 	if not groups.is_empty():
-		var grouped=PackedScene.new(); assert(grouped.pack(node)==OK)
+		var grouped=PackedScene.new()
+		if grouped.pack(node)!=OK:
+			invalid_storage=true
+			push_error("Could not snapshot groups at "+path)
+			return
 		groups=Array(grouped.get_state().get_node_groups(0))
 	groups.sort()
 	out[path]=[node.get_class(),fields,groups]
@@ -99,16 +109,15 @@ func capture(map: Node3D):
 	for node in map.get_node("Buildings/A02").get_children():
 		if node is MeshInstance3D and str(node.name).begins_with("TV_"):
 			node.set_meta("startup_tv_surfaces",{"mesh":node.mesh,"surfaces":preload("res://scripts/campaign/five_day_tv.gd").screen_surfaces(node)})
-	if RenderingServer.get_current_rendering_method()=="gl_compatibility":
-		# Retain the exact static scene as data until preparation finishes. The
-		# live original can then leave the tree before any renderer copy exists.
-		freeze_tree(map)
-		if invalid_storage: bake_game.request_quit(); return
-		pending_static_capture=pack(map)
-		preload("res://scripts/campaign/vent_geometry_cut.gd").record_startup=true
-		print("STARTUP_BAKE deferred_static_data=true")
-		return
-	partition_copy(map.duplicate())
+	# Serialize the final, edited tree on both renderers. A default
+	# Node.duplicate() can instantiate imported scenes again and restore
+	# removed children (e.g. the two superseded meshes at the nurse's desk).
+	# Keeping only the packed snapshot here also avoids two resident worlds.
+	freeze_tree(map)
+	if invalid_storage: bake_game.request_quit(); return
+	pending_static_capture=pack(map)
+	preload("res://scripts/campaign/vent_geometry_cut.gd").record_startup=true
+	print("STARTUP_BAKE deferred_static_data=true")
 func partition_copy(copy: Node3D):
 	for path in copy.get_meta("prepared_residents",[]):
 		var resident=copy.get_node_or_null(path)
@@ -177,7 +186,7 @@ func run():
 	game.campaign.model=TestState.new()
 	game.campaign_loading.static_scene_prepared.connect(capture,CONNECT_ONE_SHOT)
 	var complete=await game.campaign_loading.startup()
-	if not complete or (pending_static_capture==null and (not package or not capture_valid)):
+	if not complete or pending_static_capture==null or invalid_storage:
 		push_error("Static startup bake failed"); game.request_quit(); return
 	var motion=preload("res://scripts/actor_motion.gd")
 	var libraries=motion.library_cache.duplicate()
@@ -190,15 +199,14 @@ func run():
 		actor.build(false,3,definition.key)
 		libraries.merge(motion.library_cache,true)
 		actor.queue_free(); await process_frame
-	if pending_static_capture!=null:
-		var original=game.campaign_loading.prepared_map
-		game.campaign_loading.prepared_map=null
-		original.free(); RenderingServer.force_sync()
-		print("STARTUP_BAKE original_renderer_released=true")
-		partition_copy(pending_static_capture.instantiate())
-		pending_static_capture=null
-		if not package or not capture_valid:
-			push_error("Deferred static partition parity failed"); game.request_quit(); return
+	var original=game.campaign_loading.prepared_map
+	game.campaign_loading.prepared_map=null
+	original.free(); RenderingServer.force_sync()
+	print("STARTUP_BAKE original_renderer_released=true")
+	partition_copy(pending_static_capture.instantiate())
+	pending_static_capture=null
+	if invalid_storage or not package or not capture_valid:
+		push_error("Deferred static partition parity failed"); game.request_quit(); return
 	# The shared session binds the floor before spawning the first player.
 	# Capture its locker cuts and two default staff poses here, never the
 	# live floor nodes or the temporary input meshes built while cutting.

@@ -1,8 +1,36 @@
 extends "res://dev/qa_hallway_hud.gd"
 ## Real phone controls over the physical shell. Keep shell decoration passive.
+var launcher_builds=0
+var sample_count=0
+var moving_count=0
+var drift=0.0
+var lift_shot=false
+
+func inspect_glass():
+	var device=c.handbook.phone.device
+	if not is_instance_valid(device) or not device.raised or not c.panel.is_visible_in_tree(): return
+	sample_count+=1
+	if absf(device.rotation)>.00001: moving_count+=1
+	if not lift_shot and device.lift>.36 and device.lift<.93:
+		lift_shot=true
+		root.get_texture().get_image().save_png(dir.path_join("lift.png"))
+	for corner in [Vector2.ZERO,device.SCREEN.size]:
+		var glass=device.get_global_transform_with_canvas()*(device.SCREEN.position+corner)
+		var app=c.panel.get_global_transform_with_canvas()*corner
+		drift=maxf(drift,glass.distance_to(app))
+
 func drill():
 	var phone=c.handbook.phone
+	var watch=func(child):
+		if child.name=="PhoneAppHeader": launcher_builds+=1
+	c.panel_body.child_entered_tree.connect(watch)
+	RenderingServer.frame_post_draw.connect(inspect_glass)
 	await tap(KEY_TAB); await create_timer(.64).timeout
+	RenderingServer.frame_post_draw.disconnect(inspect_glass)
+	c.panel_body.child_entered_tree.disconnect(watch)
+	check(launcher_builds==1,"first Tab builds one launcher, not a stack of redraws")
+	print("PHONE_GLASS frames=",sample_count," lifting=",moving_count," max_drift=",drift)
+	check(moving_count>0 and sample_count>moving_count and drift<.75,"native UI stays registered to the glass on every rendered lift frame")
 	if not check(c.panel.visible and phone.device.raised,"Tab raises the handset"): return
 	await floor_test.shot("launcher")
 	var records=c.panel_body.find_children("*","Button",true,false).filter(func(b):return b.text=="记录与核验")
@@ -32,6 +60,15 @@ func drill():
 	if is_instance_valid(stand):
 		var lens=stand.to_global(Vector3(.48,3.54,.32)*stand.BODY_SCALE)
 		check(stand.front_camera_pose().origin.distance_to(lens)<.0001,"selfie lens registered")
-	await tap(KEY_TAB); await create_timer(.58).timeout
+	sample_count=0; moving_count=0; drift=0.
+	RenderingServer.frame_post_draw.connect(inspect_glass)
+	await key_event(KEY_TAB,true)
+	var amount=phone.device.lift
+	phone.open("home",false)
+	check(amount>0. and amount<1. and is_equal_approx(phone.device.lift,amount),"a live refresh preserves the in-flight pickup")
+	await key_event(KEY_TAB,false)
+	await create_timer(.58).timeout
+	RenderingServer.frame_post_draw.disconnect(inspect_glass)
+	check(moving_count>0 and sample_count>moving_count and drift<.75,"glass remains registered across a live refresh")
 	check(c.panel.visible and not held.visible,"no duplicate handset when open")
 	c.close_panel()

@@ -2,7 +2,8 @@
 param(
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
     [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1c20993ef-fp1/windows-editor/godot.windows.editor.x86_64.exe'),
-    [string]$ReleaseTemplate
+    [string]$ReleaseTemplate,
+    [ValidateRange(0,2147483647)][int]$GpuIndex
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
@@ -13,6 +14,8 @@ $bakeLogs = Join-Path $ProjectRoot 'qa/offline-preparation'
 New-Item -ItemType Directory -Force -Path $bakeLogs | Out-Null
 $profileRoot=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-'+[guid]::NewGuid().ToString('N'))
 
+$forwardArgs = @()
+if ($PSBoundParameters.ContainsKey('GpuIndex')) { $forwardArgs = @('--gpu-index',[string]$GpuIndex) }
 $stage=$null
 try {
     Invoke-Preparation 'import' @('--headless','--editor','--import') ''
@@ -29,12 +32,12 @@ try {
         Initialize-ReleaseProbe $stage $ReleaseTemplate
         Invoke-StagedReleaseProbe $stage 'release-template-identity' FloorReleaseIdentityProbe @('--headless','--quit-after','8') 'RELEASE_TEMPLATE_IDENTITY template_release=true'
     }
-    Invoke-MatchedPreparedAssets $stage $Godot $ReleaseTemplate
+    Invoke-MatchedPreparedAssets $stage $Godot $ReleaseTemplate -ForwardArgs $forwardArgs
     Wait-EngineFence
     $out=Join-Path $ProjectRoot 'assets/prepared'
     $oldPages=@(Get-ChildItem -LiteralPath $out -Directory -Force | Where-Object Name -Match '^startup_(forward_plus|gl_compatibility)_pages_\d+_\d+$' | ForEach-Object Name)
     Publish-PreparedAssets $stage $out -CheckInstalled {
-        Invoke-Preparation 'published' @('--rendering-method','forward_plus','--audio-driver','Dummy','--unfocusable','--script','res://dev/verify_prepared_resources.gd') 'PREPARED_RESOURCES_VERIFIED failures=0'
+        Invoke-Preparation 'published' (@('--rendering-method','forward_plus','--audio-driver','Dummy','--unfocusable') + $forwardArgs + @('--script','res://dev/verify_prepared_resources.gd')) 'PREPARED_RESOURCES_VERIFIED failures=0'
     }
     Wait-EngineFence
     Remove-GeneratedPages $out $oldPages

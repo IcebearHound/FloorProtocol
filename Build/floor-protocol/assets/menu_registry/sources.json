@@ -789,7 +789,7 @@
   "user_files": [
     {
       "file": "User/exit1.png",
-      "source": "C:\\Users\\IcebearHound\\Downloads\\exit1.jpg",
+      "source": "exit1.jpg",
       "sha256": "86b493c0d9ff4fa9795233dd1ef2c7ff393545193eee7fe19b4622bbd862d066",
       "provided_by": "user",
       "purpose": "exit sign artwork"

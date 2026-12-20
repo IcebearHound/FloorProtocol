@@ -1,0 +1,14 @@
+diff --git a/editor/export/shader_baker/shader_baker_export_plugin.cpp b/editor/export/shader_baker/shader_baker_export_plugin.cpp
+--- a/editor/export/shader_baker/shader_baker_export_plugin.cpp
++++ b/editor/export/shader_baker/shader_baker_export_plugin.cpp
+@@ -326,3 +326,7 @@ Node *ShaderBakerExportPlugin::_customize_scene(Node *p_root, const String &p_path) {
+-			node->get_property_list(&property_list);
+-			for (const PropertyInfo &info : property_list) {
+-				bool valid = false;
++			node->get_property_list(&property_list);
++			for (const PropertyInfo &info : property_list) {
++				// Only material inputs are needed. Global transforms require a live scene tree.
++				if (!properties.has(info.name)) {
++					continue;
++				}
++				bool valid = false;
