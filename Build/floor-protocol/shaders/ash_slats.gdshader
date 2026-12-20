@@ -5,6 +5,7 @@ uniform sampler2D ash : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform vec2 half_board;
 uniform vec4 mapping;
 uniform float cut;
+uniform float flex = 0.0;
 varying vec2 face;
 varying vec2 grain_uv;
 
@@ -12,6 +13,8 @@ void vertex() {
 	face = VERTEX.xy;
 	vec2 wrapped = face + NORMAL.xy * (VERTEX.z - .036);
 	grain_uv = wrapped * mapping.xy + mapping.zw;
+	float along = clamp(face.x / max(half_board.x, 0.001), -1., 1.);
+	VERTEX.z -= flex * (1. - along * along);
 }
 
 void fragment() {

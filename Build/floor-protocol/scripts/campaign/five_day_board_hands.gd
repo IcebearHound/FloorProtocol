@@ -20,19 +20,31 @@ func usable() -> bool:
 
 func _process_modification_with_delta(_delta: float):
 	if not usable(): return
-	var fastening=boards.fastening_target(player,equipment)
 	for side in ["left","right"]:
-		if not equipment.chains.has(side) or not equipment.palms.has(side): continue
-		if side=="right" and not fastening.is_empty():
-			equipment.solve(side,fastening.point); equipment.orient_grip(side,fastening.frame)
-			continue
-		var sign_x=-1.0 if side=="left" else 1.0
-		var at=Vector3(sign_x*.22,1.10-(.36 if player.crouching else 0.0),.34)
-		equipment.solve(side,player.avatar.to_global(at))
-		# Open upward palms support the lower plank instead of folding fingers
-		# into timber. Joint axes come from this player's imported rig.
-		var frame=Basis(player.avatar.global_basis*Vector3.UP,player.avatar.global_basis*Vector3.BACK,player.avatar.global_basis*Vector3.RIGHT)
-		equipment.orient_grip(side,frame)
+		if not equipment.chains.has(side) or not equipment.palms.has(side): return
+	var basis=player.avatar.global_basis.orthonormalized()
+	var low=Vector3(.145,1.055-(.36 if player.crouching else 0.),.295)
+	equipment.solve("left",player.avatar.to_global(low))
+	open_hand("left",basis.y,basis.z)
+	var pose=boards.pushing_pose(player,equipment)
+	var chain=equipment.chains.right
+	var target=pose*Vector3(-.151,-.032,-boards.TOP)
+	# Work back from an actual point on the skinned palm, not the wrist
+	# bone. Both hands remain on the original rig even in first person.
+	var normal=pose.basis.z
+	var fingers=pose.basis.y
+	open_hand("right",normal,fingers)
+	var contact=equipment.palm_contact("right",pose.basis,2,1.)
+	var wrist=target-pose.basis*contact
+	equipment.reach_with_clavicle(chain,wrist)
+	equipment.solve("right",wrist)
+	open_hand("right",normal,fingers)
+
+func open_hand(side: String,normal: Vector3,fingers: Vector3):
+	var frame=Basis(normal,fingers,normal.cross(fingers))
+	equipment.orient(equipment.chains[side].hand,frame*equipment.palms[side].frame.inverse())
+	for digit in equipment.palms[side].fingers:
+		rig.reset_bone_pose(digit[0])
 
 func capture():
 	if not usable():

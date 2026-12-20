@@ -18,6 +18,11 @@ var scale_bar=ProgressBar.new()
 var stops=[]
 var via=Label.new()
 var mode="clock"
+var compact=false:
+	set(value):
+		if compact==value: return
+		compact=value
+		queue_redraw()
 var stage=""
 var target=""
 var minutes=0
@@ -162,11 +167,15 @@ func draw_readout():
 func _draw():
 	var tint=RED if remaining>=0 else COOL if pin or mode in ["aim","service"] else WARM
 	# Smoked glass leaves the apartment visible along its right edge.
-	var vertices=PackedVector2Array([Vector2(41,3),Vector2(size.x,3),Vector2(size.x,size.y-2),Vector2(41,size.y-2)])
+	# Fold the backing down to the date strip while the reticle owns
+	# the action. Keep the clock at the same position in both states.
+	var y0=MID.y-22 if compact else 3.
+	var y1=MID.y+22 if compact else size.y-2.
+	var vertices=PackedVector2Array([Vector2(41,y0),Vector2(size.x,y0),Vector2(size.x,y1),Vector2(41,y1)])
 	var a=Color("0b1013ec"); var b=Color("0b1013ae")
 	draw_polygon(vertices,PackedColorArray([a,b,b,a]))
-	draw_line(Vector2(55,3),vertices[1],Color(tint,.32))
-	draw_line(Vector2(55,size.y-2),vertices[2],Color("a5987b54"))
+	draw_line(Vector2(55,y0),vertices[1],Color(tint,.32))
+	draw_line(Vector2(55,y1),vertices[2],Color("a5987b54"))
 	draw_circle(MID+Vector2(1,2),44,Color("07090baa"),true,-1,true)
 	draw_circle(MID,43,Color("191e20"),true,-1,true)
 	draw_arc(MID,42,0,TAU,68,Color("90836c"),1.4,true)

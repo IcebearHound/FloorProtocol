@@ -2383,9 +2383,9 @@ func _process(delta: float):
 	# While the player is actually working, print the operation once,
 	# beside the key. The counter remains visible above the room.
 	var cue=interaction_indicator
-	var at_work=instrument.stage in Workflow.WORK_EVENTS and is_instance_valid(cue) and cue.title_label.is_visible_in_tree()
-	objective.visible=not (at_work and cue.current.get("source","")=="five_day"
-		and cue.current.get("event","")==instrument.stage and cue.title_label.text==objective.text)
+	var repeated=is_instance_valid(cue) and cue.title_label.is_visible_in_tree() and cue.current.get("source","")=="five_day" and cue.current.get("event","")==instrument.stage and cue.title_label.text==objective.text
+	objective.visible=not repeated
+	instrument.compact=repeated and not task_progress.visible and not instrument.via.visible and instrument.remaining<0
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):

@@ -23,21 +23,21 @@ var active_samples: Array[String]=[]
 var active_cues: Array[String]=[]
 var last_times={}
 
-static func play(chapter,source: Node3D,key: String) -> bool:
+static func play(chapter,source: Node3D,key: String,height:=.55,pitch:=1.) -> bool:
 	if not chapter is Node or not is_instance_valid(chapter) or not is_instance_valid(source) or not source.is_inside_tree(): return false
 	var game=chapter.get("game")
 	if not game is Node or game.get("phase")!="playing" or chapter.get("active")!=true or chapter.get("paused")==true or chapter.get("failure")==true: return false
 	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"): return false
 	var listener=game.get("local_player")
 	if not listener is Node3D or not is_instance_valid(listener) or not listener.is_inside_tree(): return false
-	var at=source.global_position+Vector3.UP*.55
+	var at=source.global_position+Vector3.UP*height
 	if listener.global_position.distance_squared_to(at)>MAX_DISTANCE*MAX_DISTANCE or not CUES.has(key): return false
 	var sound=game.get("sound")
 	if not sound is Node or not sound.is_inside_tree() or not sound.get("samples") is Dictionary or not sound.samples.has(CUES[key].sample): return false
 	var audio=sound.get_node_or_null("WorldInteractionAudio")
 	if not is_instance_valid(audio):
 		audio=load("res://scripts/world_interaction_audio.gd").new(); audio.name="WorldInteractionAudio"; sound.add_child(audio)
-	return audio.emit_cue(sound.samples[CUES[key].sample],key,source.get_instance_id(),at,listener.global_position)
+	return audio.emit_cue(sound.samples[CUES[key].sample],key,source.get_instance_id(),at,listener.global_position,pitch)
 
 func _ready():
 	for i in POOL_SIZE:
@@ -48,7 +48,7 @@ func _ready():
 		voice.finished.connect(_finished.bind(i))
 	set_process(false)
 
-func emit_cue(stream: AudioStream,key: String,source_id: int,at: Vector3,listener: Vector3) -> bool:
+func emit_cue(stream: AudioStream,key: String,source_id: int,at: Vector3,listener: Vector3,pitch:=1.) -> bool:
 	if stream==null or not CUES.has(key) or at.distance_squared_to(listener)>MAX_DISTANCE*MAX_DISTANCE: return false
 	var now=Time.get_ticks_msec(); var sample=str(CUES[key].sample)
 	if now-int(last_times.get(source_id,-1000))<180: return false
@@ -68,7 +68,7 @@ func emit_cue(stream: AudioStream,key: String,source_id: int,at: Vector3,listene
 	# Avoid panning instability for an actor standing at the sound's origin.
 	if at.distance_squared_to(listener)<.04: at+=Vector3(.15,.1,0)
 	var voice=pool[slot]; voice.stop(); voice.global_position=at; voice.stream=stream
-	voice.volume_db=float(CUES[key].db); voice.pitch_scale=float(CUES[key].pitch)
+	voice.volume_db=float(CUES[key].db); voice.pitch_scale=float(CUES[key].pitch)*pitch
 	active_sources[slot]=source_id; active_samples[slot]=sample; active_cues[slot]=key; last_times[source_id]=now
 	if last_times.size()>128: last_times.erase(last_times.keys()[0])
 	voice.play(); cue_played.emit(key,source_id); return true

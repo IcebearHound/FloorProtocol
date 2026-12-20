@@ -1,0 +1,147 @@
+extends "res://dev/qa_route_frames.gd"
+## D1: refuse her, look through the broken pane, take the only kit from
+## the open cabinet and keep E down until all six boards seat.
+var ids=[]
+var sounds=[]
+var at_frame=[]
+var outside=[]
+var filmed={}
+var flat_rows={}
+var skin_samples=0
+var palm_gap=0.
+var off_center=0.
+var below=0.
+var eye
+var stack
+var bind_sound
+var origin=Vector3.INF
+var left=false
+var first_step=0.
+var distance=0.
+var bend=0.
+
+func listen(node):
+	if node.name!="WorldInteractionAudio": return
+	bind_sound=node
+	if not node.cue_played.is_connected(beat): node.cue_played.connect(beat)
+
+func beat(key,source_id):
+	var source=instance_from_id(source_id)
+	if not source is Node3D or not stack.bundle.is_ancestor_of(source): return
+	sounds.append(key)
+	at_frame.append(float(c.public.total_time))
+	outside.append(source.global_position)
+	if source.name!="OutsideTap" and source_id not in ids: check(false,"a real piece must make each knock")
+
+func contact():
+	if not stack.carrying(c.public,p.peer_id) or p.inventory.equipped!="window_boards": return
+	var e=p.equipment
+	if not e.palms.has("right") or not e.palms.has("left"): return
+	var rows=stack.rows_in_place(c.public.five_day.world.emergency_boards)
+	var index=mini(5,floori(rows))
+	if rows-index>.44: return
+	var row=stack.bundle.get_child(index)
+	var frame=row.global_basis
+	# Sample the deformed skin after the modifier, not the bind pose or
+	# the IK solver's requested target. Check against the rendered board.
+	var hand=e.world_pose(e.chains.right.hand).origin+frame*e.palm_contact("right",frame,2,1.)
+	var on_wood=row.to_local(hand)
+	var bottom=stack.bundle.get_child(5)
+	var pose=p.avatar.global_basis.orthonormalized()
+	var support=e.world_pose(e.chains.left.hand).origin+pose*e.palm_contact("left",pose,1,1.)
+	if index<5 or rows<=5.:
+		below=maxf(below,absf(bottom.to_local(support).z-stack.TOP))
+	palm_gap=maxf(palm_gap,absf(on_wood.z+stack.TOP))
+	off_center=maxf(off_center,Vector2(on_wood.x+.151,on_wood.y+.032).length())
+	flat_rows[index]=true
+	skin_samples+=1
+
+func photo(tag):
+	if filmed.has(tag) or captures>0: return
+	filmed[tag]=true
+	capture_endpoint(tag)
+
+func frame():
+	var day=c.public.five_day
+	if day.event not in ["D1-03","D1-04"]: return
+	var aunt=c.five_day.actors.get("aunt")
+	var phase=day.world.actors.aunt.phase
+	if is_instance_valid(aunt):
+		if phase=="rising":
+			origin=aunt.global_position
+			if day.world.window.elapsed>.28: photo("rise")
+		if phase=="leaving" and origin.is_finite():
+			var delta=aunt.global_position-origin
+			first_step=maxf(first_step,delta.x)
+			distance=maxf(distance,delta.length())
+		if phase=="left": left=true
+	var kit=day.world.get("emergency_boards",{})
+	if kit.get("mode")=="installed":
+		photo("sealed")
+		bend=maxf(bend,-stack.joiner.skin.position.z)
+		return
+	if kit.get("mode")!="held" or p.inventory.equipped!="window_boards" or not stack.bundle.visible: return
+	if not eye:
+		eye=p.equipment.rig
+		eye.skeleton_updated.connect(contact)
+	var progress=stack.rows_in_place(kit)
+	if progress<=0.: photo("carry")
+	elif progress>1.28 and progress<1.62: photo("push")
+	elif progress>3.5 and progress<3.88: photo("seat")
+	elif progress>5.05: photo("last")
+
+func solid(slab: Mesh) -> bool:
+	var tris=slab.get_faces()
+	var edges={}
+	for i in range(0,tris.size(),3):
+		for edge in 3:
+			var a=tris[i+edge]
+			var b=tris[i+(edge+1)%3]
+			if not edges.has(a): edges[a]=[]
+			edges[a].append(b)
+	for a in edges:
+		for b in edges[a]:
+			if edges[a].count(b)!=1 or not edges.has(b) or not edges[b].has(a): return false
+	return tris.size()==52*3
+
+# If either end is buried in the wall, only the studs will be visible.
+# Cast before anybody moves to the cabinet, while the reveal is empty.
+func measure_jamb():
+	var space=p.get_world_3d().direct_space_state
+	for sign_x in [-1,1]:
+		var at=stack.installed[2]*Vector3(sign_x*(stack.length/2.-.026),0.,0.)
+		var q=PhysicsRayQueryParameters3D.create(at-Vector3.RIGHT*.50,at+Vector3.RIGHT*.40,1)
+		var hit=space.intersect_ray(q)
+		var gap=hit.position.x-at.x if hit else INF
+		check(gap>=stack.TOP and gap<=.030,"end clip reaches the plaster, board stays outside: "+str(sign_x))
+
+func route():
+	if not check(current_endpoint()=="D1-03","intact day one save at visitor"): return
+	stack=c.five_day.window.emergency
+	measure_jamb()
+	check(solid(stack.joiner.closed),"no exposed edges even from below")
+	for board in stack.bundle.get_children(): ids.append(board.get_instance_id())
+	c.game.sound.child_entered_tree.connect(listen)
+	for child in c.game.sound.get_children(): listen(child)
+	process_frame.connect(frame)
+	await super.route()
+	for i in 460:
+		await process_frame
+		if left and sounds.size()>=7 and stack.vibration_at<0.: break
+	process_frame.disconnect(frame)
+	if is_instance_valid(eye): eye.skeleton_updated.disconnect(contact)
+	if is_instance_valid(bind_sound): bind_sound.cue_played.disconnect(beat)
+	c.game.sound.child_entered_tree.disconnect(listen)
+	var mode=c.public.five_day.world.emergency_boards.mode
+	check(current_endpoint()=="D1-04" and mode=="installed","one continuous boarding completed")
+	check(first_step>.35 and distance>8. and left,"she backs out and crosses the pavement instead of running on the sill")
+	check(ids.size()==6 and stack.bundle.get_child_count()==6,"one finite set")
+	for i in 6:
+		var board=stack.bundle.get_child(i)
+		check(ids[i]==board.get_instance_id() and board.global_transform.is_equal_approx(stack.installed[i]) and board.get_node("FrameFasteners").visible,"same plank fully seated: "+str(i))
+	check(flat_rows.size()==6 and skin_samples>=10 and palm_gap<.015 and below<.012 and off_center<.026,"live palms touch the wood before release")
+	check(sounds==["slat_catch","slat_catch","slat_catch","slat_catch","slat_catch","slat_catch","slat_reply"],"six fasteners followed by one unanswered knock")
+	if at_frame.size()==7:
+		check(at_frame[6]-at_frame[5]>=.56 and at_frame[6]-at_frame[5]<.86 and outside[6].x>stack.installed[2].origin.x+.20,"seventh knock comes later, outside")
+	check(bend>.006 and absf(stack.joiner.skin.position.z)<.00001,"the middle board springs in and settles")
+	print("WINDOW_TEST visitors=",first_step,",",distance,",",left," palm=",palm_gap," center=",off_center," support=",below," rows=",flat_rows.keys()," samples=",skin_samples," impacts=",sounds," at=",at_frame," flex=",bend)

@@ -1483,6 +1483,8 @@ func move_actors(delta: float):
 					if body.near(path,.5): state.front_path=true
 				else: body.move_direct(destination,delta)
 				if body.near(destination,.4): state.phase="waiting"; c.game.sound.spatial("door",body.global_position,-23)
+			elif state.phase=="leaving" and c.model.data.five_day.world.get("window",{}).get("face",false):
+				leave_window(body,state,delta)
 			elif state.phase=="leaving":
 				body.travel_speed=2; body.travel(c,c.ORIGIN+Space.point(c,"A02",Vector3(-22,.2,-13)),delta)
 				if body.near(c.ORIGIN+Space.point(c,"A02",Vector3(-22,.2,-13)),.5): state.phase="left"
@@ -1501,6 +1503,25 @@ func move_actors(delta: float):
 		body.pursuit.resolve(self,key,body,state)
 		state.position=[body.position.x,body.position.y,body.position.z]; state.yaw=body.rotation.y; state.moving=body.moving; state.hopping=body.hopping
 		if trace: trace.mark("actors/"+str(key)+"/"+str(state.phase))
+
+func leave_window(body: CharacterBody3D,state: Dictionary,delta: float):
+	# The nearest nav face at the broken pane is the sill, 75 cm above
+	# her shoes. Follow the same paved strip used on approach instead.
+	# She takes one step backwards without looking away, then turns north.
+	var frame=window.frame_bounds
+	var strip=c.ORIGIN+Vector3(frame.position.x+1.26,.13,frame.get_center().z+.38)
+	var offset=body.global_position-strip
+	if offset.x<-.09 and absf(offset.z)<.65:
+		body.travel_speed=.93
+		body.move_direct(strip,delta)
+		body.rotation.y=-PI*.5
+		return
+	var far=strip-Vector3(0,0,9.6)
+	body.travel_speed=2.12
+	body.move_direct(far,delta)
+	if body.near(far,.21):
+		body.moving=false
+		state.phase="left"
 
 func window_actor(body: CharacterBody3D,state: Dictionary,delta: float):
 	var w=c.model.data.five_day.world.window

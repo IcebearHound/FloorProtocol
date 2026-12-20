@@ -21,6 +21,11 @@ var stock=[]
 var modifiers={}
 var last_contact={}
 var length=1.0
+const Sound=preload("res://scripts/world_interaction_audio.gd")
+var seated=-1
+var reply_at=-1.
+var vibration_at=-1.
+var joiner
 
 func state() -> Dictionary: return w.c.model.data.five_day.world.get("emergency_boards",{}) if w!=null else {}
 static func carrying(view: Dictionary,id: int) -> bool:
@@ -50,6 +55,7 @@ func setup(owner,visual_window):
 	target=c.targets[KEY]; target.get_child(0).shape.size=Vector3(length,.28,.26)
 	target.set_meta("cabinet_proxy",CABINET)
 	var library=preload("res://scripts/asset_library.gd").new()
+	joiner=preload("res://scripts/campaign/window_timber.gd").new()
 	for row in COUNT:
 		var holder=Node3D.new(); holder.name="OriginalBoard"+str(row+1); bundle.add_child(holder)
 		var plank=w.Assets.instantiate("window_board"); holder.add_child(plank); var bounds=library.bounds(plank)
@@ -58,14 +64,13 @@ func setup(owner,visual_window):
 		var body=StaticBody3D.new(); holder.add_child(body); body.collision_layer=0; body.collision_mask=2
 		body.set_meta("campaign_target",KEY)
 		var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=dimensions; body.add_child(shape)
-		var nails=Node3D.new(); nails.name="FrameFasteners"; holder.add_child(nails)
-		var metal=StandardMaterial3D.new(); metal.albedo_color=Color("66615a"); metal.metallic=.6
-		for side in [-1,1]:
-			var nail=MeshInstance3D.new(); nails.add_child(nail); var mesh=CylinderMesh.new()
-			mesh.top_radius=.011; mesh.bottom_radius=.011; mesh.height=.004; mesh.radial_segments=8
-			nail.mesh=mesh; nail.material_override=metal; nail.rotation.x=PI*.5; nail.position=Vector3(side*(length*.5-.045),0,-.02)
-		stock.append(Transform3D(Basis.IDENTITY,Vector3(0,0,(row-2.5)*.041)))
-		var at=Vector3(window.frame_bounds.position.x-.10,window.frame_bounds.position.y+.18+row*.35,window.frame_bounds.get_center().z)
+		joiner.prepare(holder,plank,length,row)
+		# In the cabinet the six planks stand up. Tilt the same bundle
+		# flat across the left palm when carried. The first one is on top.
+		stock.append(Transform3D(Basis.IDENTITY,Vector3(0,0,(row-2.5)*.036)))
+		# The pane is set back in the reveal. Mount on the plaster, not
+		# inside the masonry, or only the screw heads survive the depth test.
+		var at=Vector3(window.frame_bounds.position.x-.145,window.frame_bounds.position.y+.18+row*.35,window.frame_bounds.get_center().z)
 		installed.append(w.root.global_transform*Transform3D(Basis(Vector3.UP,PI*.5),at))
 	initialize(); visuals()
 
@@ -206,33 +211,57 @@ func ensure_hands():
 		if modifiers.has(id) or not is_instance_valid(p.equipment) or not is_instance_valid(p.equipment.rig): continue
 		var modifier=Hands.new(); p.equipment.rig.add_child(modifier); modifier.build(self,p); modifiers[id]=modifier
 
+const FLAT=Basis(Vector3.RIGHT,PI*.5)
+const TOP=.0175
+
+func supported_pose(p,equipment) -> Transform3D:
+	var basis=p.avatar.global_basis.orthonormalized()
+	var contact=equipment.palm_contact("left",basis,1,1)
+	var at=equipment.world_pose(equipment.chains.left.hand).origin+basis*contact
+	var center=at+basis*Vector3(-.145,stock[-1].origin.z+TOP,0.)
+	return Transform3D(basis*FLAT,center)
+
 func bind_hands(p,equipment):
 	if w==null or not is_instance_valid(bundle) or not carrying(w.c.public,p.peer_id): return
-	if not equipment.chains.has("left") or not equipment.chains.has("right") or not equipment.palms.has("left") or not equipment.palms.has("right"): return
-	var basis=p.avatar.global_basis.orthonormalized(); var middle=Vector3.ZERO
-	var fastening=not fastening_target(p,equipment).is_empty()
-	for side in ["left","right"]:
-		if fastening and side=="right": continue
-		var palm=equipment.world_pose(equipment.chains[side].hand).origin+basis*equipment.palm_contact(side,basis,1,1)
-		middle+=palm if fastening else palm*.5
-	if fastening: middle+=basis*Vector3(.22,0,0)
-	bundle.global_transform=Transform3D(basis,middle+Vector3.UP*.14)
-	last_contact={"holder":p.peer_id,"position":w.root.to_local(bundle.global_position),"basis":basis}
+	if not equipment.chains.has("left") or not equipment.palms.has("left"): return
+	bundle.global_transform=supported_pose(p,equipment)
+	last_contact={"holder":p.peer_id,"position":w.root.to_local(bundle.global_position),"basis":p.avatar.global_basis.orthonormalized()}
 	position_planks(w.c.public.five_day.world.get("emergency_boards",{}))
 
-func fastening_target(p,equipment) -> Dictionary:
-	if w==null or not carrying(w.c.public,p.peer_id) or not equipment.chains.has("right"): return {}
-	var f=w.c.public.five_day; var hold=f.holds.get("board",{})
-	if f.event!="D1-03" or int(hold.get("actor",0))!=p.peer_id or float(hold.get("progress",0))<=0: return {}
-	var row=mini(COUNT-1,floori(float(hold.get("progress",0))/SECONDS*COUNT))
-	var pose: Transform3D=installed[row]
-	var shoulder=equipment.world_pose(equipment.chains.right.arm).origin
-	var x=clampf((pose.affine_inverse()*shoulder).x,-length*.5+.045,length*.5-.045)
-	var point=pose*Vector3(x,0,-.026)
-	# Keep work within the imported arm's actual reach; the original hold
-	# station governs access, while this pose never stretches a source bone.
-	var normal=-pose.basis.z.normalized(); var fingers=pose.basis.y.normalized()
-	return {"point":point,"frame":Basis(normal,fingers,normal.cross(fingers))}
+# Ease the leading edge out of the pile before turning it upright. Both
+# wrists and the final skinned mesh use this curve at the same hold time.
+func slat_pose(kit: Transform3D,row: int,amount: float) -> Transform3D:
+	var base=kit*stock[row]
+	if amount<=0.: return base
+	if amount>=1.: return installed[row]
+	var into=smoothstep(.31,.94,amount)
+	var turn=smoothstep(.22,.84,amount)
+	var lift=smoothstep(.0,.38,amount)
+	var face: Transform3D=installed[row]
+	var at=base.origin.lerp(face.origin,into)
+	at+=(base.basis.y*.087+Vector3.UP*.18)*lift*(1.-into)
+	return Transform3D(base.basis.slerp(face.basis,turn),at)
+
+func rows_in_place(s: Dictionary) -> float:
+	if s.get("mode","")=="installed": return float(COUNT)
+	var f=w.c.public.five_day
+	var hold=f.holds.get("board",{})
+	if f.event!="D1-03" or s.get("mode","")!="held" or int(hold.get("actor",0))!=int(s.get("holder",-1)): return 0.
+	return clampf(float(hold.get("progress",0))*COUNT/SECONDS,0.,COUNT)
+
+func pushing_pose(p,equipment) -> Transform3D:
+	var rows=rows_in_place(w.c.public.five_day.world.get("emergency_boards",{}))
+	var row=mini(COUNT-1,floori(rows))
+	var amount=rows-row
+	var kit=supported_pose(p,equipment)
+	var pose=slat_pose(kit,row,minf(amount,.57))
+	# A short push, not a reach all the way to the window. Return to the
+	# NEXT painted mark as the previous plank slides into the rail.
+	var return_to=kit*stock[mini(COUNT-1,row+1)]
+	var back=smoothstep(.51,.98,amount)
+	var push=pose.interpolate_with(return_to,back)
+	push.origin+=Vector3.UP*.060*sin(PI*back)
+	return push
 
 func place_target(s: Dictionary):
 	if not is_instance_valid(target): return
@@ -242,13 +271,13 @@ func place_target(s: Dictionary):
 
 func position_planks(s: Dictionary):
 	if not is_instance_valid(bundle): return
-	var f=w.c.public.five_day; var progress=0.0
-	var hold=f.holds.get("board",{})
-	if s.get("mode","")=="held" and int(hold.get("actor",0))==int(s.get("holder",0)) and f.event=="D1-03": progress=clampf(float(hold.get("progress",0))/SECONDS,0,1)
+	var f=w.c.public.five_day
+	var rows=rows_in_place(s)
 	var completed=s.get("mode","")=="installed"
 	for row in COUNT:
-		var holder=bundle.get_child(row); var amount=1.0 if completed else clampf(progress*COUNT-row,0,1)
-		holder.global_transform=(bundle.global_transform*stock[row]).interpolate_with(installed[row],amount)
+		var holder=bundle.get_child(row)
+		var amount=clampf(rows-row,0.,1.)
+		holder.global_transform=slat_pose(bundle.global_transform,row,amount)
 		holder.get_node("FrameFasteners").visible=amount>=.98
 		for child in holder.get_children():
 			if child is StaticBody3D: child.collision_layer=1 if not f.branches.get("glass_repaired",false) and (completed or s.get("mode","") in ["cabinet","ground"]) else 0
@@ -263,11 +292,45 @@ func visuals():
 	if mode=="cabinet": bundle.global_transform=source
 	elif mode=="ground" or mode=="held":
 		bundle.transform=Transform3D(Basis(Vector3.UP,float(s.get("yaw",0))),Vector3(s.get("position",[0,0,0])[0],s.get("position",[0,0,0])[1],s.get("position",[0,0,0])[2]))
+		if mode=="held": bundle.basis*=FLAT
 	ensure_hands(); position_planks(s); place_target(s)
+	sound_of_work(f,s)
 	var rig=w.c.wardrobe.cabinets.rig(CABINET)
 	target.collision_layer=4 if f.event=="D1-03" and f.world.get("window",{}).get("broken",false) and (mode=="ground" or mode=="cabinet" and is_instance_valid(rig) and rig.opening>=.92) else 0
 
+
+# This observes host-accepted progress once per presentation, not the
+# skeleton update (there can be several of those in one visible frame).
+func sound_of_work(f: Dictionary,s: Dictionary):
+	var now=float(w.c.public.total_time)
+	var held=f.holds.get("board",{})
+	var mode=str(s.get("mode",""))
+	var working=mode=="held" and f.event=="D1-03" and int(held.get("actor",0))==int(s.get("holder",-1))
+	var next=COUNT if mode=="installed" else 0
+	if working: next=clampi(floori(float(held.get("progress",0))*COUNT/SECONDS),0,COUNT-1)
+	if seated>=0 and next>seated and (working or seated>0):
+		var pitch=[.94,1.04,.99,1.06,1.0,.92]
+		Sound.play(w.c,bundle.get_child(next-1),"slat_catch",0.,pitch[next-1])
+		if next==COUNT: reply_at=now+.58
+	seated=next
+	if reply_at>=0. and now>=reply_at:
+		# Six boards, seven impacts. The last one comes from the
+		# far side, when both hands are free. No cue on a restored seal.
+		if mode=="installed" and now-reply_at<.35 and bundle.visible:
+			Sound.play(w.c,bundle.get_child(2).get_node("OutsideTap"),"slat_reply",0.)
+			vibration_at=now
+		reply_at=-1.
+	if vibration_at>=0.:
+		var age=now-vibration_at
+		if age<0. or age>.48 or mode!="installed":
+			vibration_at=-1.
+			joiner.flex(0.)
+		else:
+			# Ring down from the first push. The end clips don't move.
+			joiner.flex(.013*exp(-age*10.)*cos(age*45.))
+
 func restore():
+	seated=-1; reply_at=-1.; vibration_at=-1.; joiner=null
 	for modifier in modifiers.values():
 		if is_instance_valid(modifier): modifier.queue_free()
 	modifiers={}; last_contact={}; installed=[]; stock=[]; bundle=null; target=null; window=null; _world=null

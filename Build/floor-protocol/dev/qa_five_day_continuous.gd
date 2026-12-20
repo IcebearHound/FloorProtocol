@@ -1163,7 +1163,10 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 							await capture_endpoint("paused-east")
 							key(KEY_E,true,true); await step(3)
 						screen_captured=true
-				if event=="D1-03" and task_id=="board" and i==60: await capture_endpoint("original-six-board-work")
+				if event=="D1-03" and task_id=="board" and i==60:
+					await capture_endpoint("original-six-board-work")
+					var title=c.interaction_indicator.title_label
+					if not check(title.is_visible_in_tree() and title.text==c.objective.text and not c.objective.visible and c.title.is_visible_in_tree(),"board action shown once without hiding the day and time"): return false
 				if repairing:
 					var current_repair_stage=int(c.five_day.lure.recovery.work.state(repair_key).stage)
 					if current_repair_stage!=repair_stage and current_repair_stage<c.five_day.lure.recovery.work.STEPS:
