@@ -1,10 +1,10 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol1.1c20993ef
+# Windows 开发引擎 · 4.9.dev.floorprotocol2.1c20993ef
 
 本工程使用 [Godot master 的 1c20993ef 源码](https://github.com/godotengine/godot/commit/1c20993ef3873430525f437aba20de7a7996c312)，Windows x86-64。场景里仍有旧版动画库字段。该提交的[Windows CI](https://github.com/godotengine/godot/blob/1c20993ef3873430525f437aba20de7a7996c312/.github/workflows/windows_builds.yml) 中，标为 `Editor w/o deprecated code` 的 MSVC 编辑器关闭了[读取旧动画库的兼容分支](https://github.com/godotengine/godot/blob/1c20993ef3873430525f437aba20de7a7996c312/scene/animation/animation_mixer.cpp)。编辑器和发布模板都要用 `deprecated=yes`，否则地图能加载，部分角色和门却不动。
 
 ## 已有同事编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1c20993ef-fp1/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol1.1c20993ef`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1c20993ef-fp2/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol2.1c20993ef`。下面是首次构建方法。
 
 ## FP1 修正并发加载卡住的问题
 
@@ -14,7 +14,13 @@
 
 ## 导出 3D 标牌时只读取材质属性
 
-`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。用本节以下两份补丁一起编译编辑器。旧编辑器版本串相同，升级时要替换 EXE。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
+`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。用本节以下三份补丁一起编译编辑器。编辑器和模板要成套更新。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
+
+## FP2 同时准备街区分页和图形管线
+
+默认 Forward+ 在工作线程读每个网格时，还会等这块网格的通用图形管线都编译好。FP2 让线程提交编译任务后继续读取下一块。首次使用管线时仍须拿到有效结果，入住前的灯光和镜头预热也保留。
+
+本工程用 `rendering/renderer/forward_plus/overlap_mesh_pipelines=true` 开启，其他工程默认关闭。Compatibility 和没有画面的专用房主不走这条渲染路径。
 
 ## 从原始源码编译
 
@@ -34,7 +40,9 @@ git -C godot apply --unidiff-zero "$repo/Tools/game/godot-d7d1032fc-fp1.patch"
 if ($LASTEXITCODE) { throw 'FP1 补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1c20993ef-shader-export.patch"
 if ($LASTEXITCODE) { throw '标牌烘焙补丁不匹配' }
-$env:BUILD_NAME = 'floorprotocol1'
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1c20993ef-fp2.patch"
+if ($LASTEXITCODE) { throw 'FP2 补丁不匹配' }
+$env:BUILD_NAME = 'floorprotocol2'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
 & $python -m pip install SCons==4.11.1 zstandard==0.26.0
@@ -56,7 +64,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1c20993ef-fp1/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1c20993ef-fp2/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|
@@ -68,7 +76,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 从游戏仓库根目录运行。首次导入会花一些时间。
 
 ```powershell
-$engine = 'Build/tools/godot-4.9-dev-1c20993ef-fp1'
+$engine = 'Build/tools/godot-4.9-dev-1c20993ef-fp2'
 $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 & $editor --version
 & "$engine/windows-template/godot.windows.template_release.x86_64.console.exe" --version

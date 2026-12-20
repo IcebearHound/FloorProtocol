@@ -1,0 +1,2 @@
+# Match the upstream C++ sources even on Windows checkouts with core.autocrlf.
+godot-*.patch text eol=lf

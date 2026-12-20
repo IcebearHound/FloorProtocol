@@ -44,6 +44,7 @@ theme/custom.editor_hint=""
 limits/opengl/max_renderable_lights=128
 limits/opengl/max_lights_per_object=64
 renderer/rendering_method.mobile="gl_compatibility"
+renderer/forward_plus/overlap_mesh_pipelines=true
 anti_aliasing/quality/msaa_3d=0
 environment/defaults/default_clear_color=Color(0.018, 0.025, 0.024, 1)
 occlusion_culling/use_occlusion_culling=true

@@ -321,6 +321,7 @@ func prepare_activation(ticket: int) -> bool:
 	chapter.targets={}; chapter.door_nodes={}; chapter.cameras={}; chapter.npc=null
 	chapter.wardrobe.c=chapter; chapter.wardrobe.reset()
 	chapter.collect_targets(staged); chapter.compound_gates.setup(chapter)
+	queue_surfaces()
 	await get_tree().process_frame
 	if ticket!=generation: return false
 	chapter.create_npc("home")
@@ -381,6 +382,24 @@ func staging_parent() -> Node:
 		game.RenderQuality.viewport(staging_view,game.graphics_quality)
 	return game.campaign
 
+# Submit dirty surface batches as the neighbourhood enters the tree.
+# This is the same offscreen viewport used by warmup(), not a second
+# instance of the street. An empty mask lets Forward+ enqueue materials
+# without ever showing a partial map or forcing the first live draw.
+func queue_surfaces():
+	if not is_instance_valid(staging_view) or RenderingServer.get_current_rendering_method()!="forward_plus": return
+	if load("res://scripts/campaign/startup_scene_cache.gd").recording: return
+	var camera=staging_view.get_node_or_null("SurfacePass")
+	if not camera:
+		camera=Camera3D.new()
+		camera.name="SurfacePass"
+		camera.cull_mask=0
+		camera.near=.04; camera.far=.075
+		camera.position=Vector3.UP*100.
+		staging_view.add_child(camera)
+		camera.current=true
+	staging_view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
 func lighting_progress(done: int,total: int):
 	progress.value=maxf(progress.value,94.+3.*done/total)
 
@@ -394,6 +413,7 @@ func warm_startup_map(ticket: int) -> bool:
 	chapter.map=prepared_map; chapter.map_kind="home"
 	chapter.public={"stage":"home","day":1,"flags":{},"power":100.0}
 	caption.text="槐荫里 · 住户灯光"
+	queue_surfaces()
 	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket)
 	trace.mark("receivers_and_fixtures")
 	if setup_complete and ticket==generation:
@@ -404,12 +424,15 @@ func warm_startup_map(ticket: int) -> bool:
 		# new objects and any settings changes during the loading screen.
 		if RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").recording:
 			if game.render_quality_ticket==null or game.render_quality_ticket.done:
-				game.render_quality_ticket=game.DeferredQuality.scene_deferred(staged,game.graphics_quality)
+				game.render_quality_ticket=game.DeferredQuality.scene_deferred(staged,game.graphics_quality,5000)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
 	trace.mark("shadow_batches")
 	var complete=false
 	if setup_complete and ticket==generation:
 		caption.text="槐荫里 · 室内灯光"; progress.value=maxf(progress.value,94)
+		if is_instance_valid(staging_view):
+			var probe=staging_view.get_node_or_null("SurfacePass")
+			if is_instance_valid(probe): probe.free()
 		complete=await chapter.home_lighting.warmup(self,ticket,staging_view,lighting_progress)
 	trace.mark("shader_views")
 	if complete and ticket==generation:
@@ -419,6 +442,11 @@ func warm_startup_map(ticket: int) -> bool:
 		camera.cull_mask|=load("res://scripts/campaign/home_lighting.gd").LAYER
 		complete=await finish_sensors(ticket,camera)
 		if is_instance_valid(camera): camera.free()
+		# On a fast lighting pass the incremental sampler walk may
+		# still own thousands of street meshes. Yield, with the same
+		# cancellation token, before handing back a live camera.
+		while complete and ticket==generation and game.render_quality_ticket!=null and not game.render_quality_ticket.done:
+			await get_tree().process_frame
 	if chapter.map==staged or not chapter.active and chapter.map==null:
 		chapter.map=previous_map; chapter.map_kind=previous_kind; chapter.public=previous_public
 	if not chapter.active: chapter.ui.hide()
@@ -804,6 +832,8 @@ func prepare_neighborhood(ticket: int):
 				finish(false); return
 			caption.text="槐荫里 · 街道"
 			if not await assemble_pieces(resources[page_paths[page_index]],ticket,start+half,half): return
+			if page_index==floori(page_paths.size()*.5) or page_index==page_paths.size()-1:
+				queue_surfaces()
 	else:
 		assembly_budget_start=Time.get_ticks_usec()
 		if not await assemble_pieces(package,ticket,0.0,1.0): return
@@ -838,6 +868,7 @@ func finish_neighborhood(ticket: int,trace):
 	for light in prepared_map.find_children("*","DirectionalLight3D",true,false):
 		light.light_cull_mask&=~load("res://scripts/menu_stage.gd").RENDER_LAYER
 	prepared_map.show()
+	queue_surfaces()
 	var preparation=load("res://scripts/campaign/neighborhood_preparation.gd")
 	var steps=[] if prepared_map.get_meta("prepared_runtime_layout",false) else preparation.layout_steps(prepared_map)
 	var budget_start=0

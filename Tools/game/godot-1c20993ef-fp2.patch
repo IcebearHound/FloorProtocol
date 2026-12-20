@@ -1,0 +1,29 @@
+diff --git a/core/config/project_settings.cpp b/core/config/project_settings.cpp
+index 2acbf04..e26f2b9 100644
+--- a/core/config/project_settings.cpp
++++ b/core/config/project_settings.cpp
+@@ -1880,0 +1881 @@ ProjectSettings::ProjectSettings() {
++	GLOBAL_DEF_RST(PropertyInfo(Variant::BOOL, "rendering/renderer/forward_plus/overlap_mesh_pipelines"), false);
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+index f13a6f2..2535bd7 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.cpp
+@@ -5129,0 +5130,4 @@ void RenderForwardClustered::mesh_generate_pipelines(RID p_mesh, bool p_backgrou
++	// The application has its own loading viewport and warms the first views
++	// before handing control to the player. Let concurrent page readers submit
++	// pipelines as on the render thread. First use still requires a valid RID.
++	const bool wait_for_mesh = !p_background_compilation && !overlap_mesh_pipelines;
+@@ -5169 +5173 @@ void RenderForwardClustered::mesh_generate_pipelines(RID p_mesh, bool p_backgrou
+-		_mesh_compile_pipelines_for_surface(surface, global_pipeline_data_required, RSE::PIPELINE_SOURCE_MESH, &pipeline_pairs);
++		_mesh_compile_pipelines_for_surface(surface, global_pipeline_data_required, RSE::PIPELINE_SOURCE_MESH, wait_for_mesh ? &pipeline_pairs : nullptr);
+@@ -5173 +5177 @@ void RenderForwardClustered::mesh_generate_pipelines(RID p_mesh, bool p_backgrou
+-	if (!p_background_compilation && !pipeline_pairs.is_empty()) {
++	if (!pipeline_pairs.is_empty()) {
+@@ -5246,0 +5251 @@ RenderForwardClustered::RenderForwardClustered() {
++	overlap_mesh_pipelines = GLOBAL_GET("rendering/renderer/forward_plus/overlap_mesh_pipelines");
+diff --git a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+index 3dd4f23..366eede 100644
+--- a/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
++++ b/servers/rendering/renderer_rd/forward_clustered/render_forward_clustered.h
+@@ -677,0 +678 @@ private:
++	bool overlap_mesh_pipelines = false;
