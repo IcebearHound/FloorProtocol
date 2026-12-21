@@ -687,6 +687,10 @@ func station_callback() -> bool:
 		key(KEY_Q); key(KEY_Q,false); await step(5)
 	return check(c.field_panel.keys[KEY_E].is_visible_in_tree() and c.field_panel.keys[KEY_E].caption=="确认人数" and not c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_Q].is_visible_in_tree(),"real callback only opens crew confirmation for the registered party")
 
+func sample_glazing(frame: int) -> bool:
+	if frame in [35,82,161,205]: await capture_endpoint("pane-work-"+str(frame))
+	return true
+
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.done.has(task_id): return true
 	if c.public.five_day.event=="D3-03" and task_id=="share" and c.five_day.pizza.seated(p.peer_id):
@@ -1163,8 +1167,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 							await capture_endpoint("paused-east")
 							key(KEY_E,true,true); await step(3)
 						screen_captured=true
-				if event=="D2-01" and task_id=="glass" and i in [35,108,172]:
-					await capture_endpoint("pane-work-"+str(i))
+				if event=="D2-01" and task_id=="glass" and not await sample_glazing(i): return false
 				if event=="D1-03" and task_id=="board" and i==60:
 					await capture_endpoint("original-six-board-work")
 					var title=c.interaction_indicator.title_label

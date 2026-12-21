@@ -137,13 +137,17 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
 	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; player.held_arms.hide()
-	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event in ["D2-02","D2-03"] and Input.is_physical_key_pressed(KEY_E):
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event in ["D2-01","D2-02","D2-03"] and Input.is_physical_key_pressed(KEY_E):
 		var contact=work_grip(chapter)
 		if is_instance_valid(contact):
 			work_reach=minf(.14,work_reach+delta)
 			operate(contact,work_reach,delta)
 			return
 	work_reach=0.
+	# Once the sheet is in the opening, don't also show a loose miniature
+	# while switching grips or when E is released half way through.
+	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="replacement_glass" and is_instance_valid(chapter.five_day.window.press) and chapter.five_day.window.press.progress>0.:
+		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D5-03":
 		var handle=chapter.five_day.underground.repair.local_grip(player)
 		if is_instance_valid(handle):
@@ -354,6 +358,9 @@ func work_grip(chapter) -> Node3D:
 	var f=chapter.public.five_day
 	if day.hold_event!=f.event or not day.hold_attempt.get("live",false): return null
 	if int(f.holds.get(day.local_hold,{}).get("actor",0))!=player.peer_id: return null
+	if day.hold_event=="D2-01" and day.local_hold=="glass":
+		if not f.holds.glass.get("released",false) and is_instance_valid(day.window.press):
+			return day.window.press.local_grip()
 	if day.hold_event=="D2-02" and day.local_hold=="latch":
 		var lock=day.laundry.fittings
 		if is_instance_valid(lock) and lock.progress>0. and not lock.locked: return lock.grip

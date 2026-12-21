@@ -95,6 +95,10 @@ static func campaign(c,key: String) -> Dictionary:
 	if f.event=="D5-06":
 		data.title={"bar":"拔出横杆","pin":"压进销座","latch":"扳下锁扣"}.get(str(task.id),data.title)
 		data.tip=""
+	if f.event=="D2-01" and task.id=="glass":
+		data.title=w.window.Setting.words(data.progress)
+		data.tip=""
+		data.seconds=0
 	if f.event=="D5-03" and task.id in ["module","crank"]:
 		data.title="压入模块" if task.id=="module" else "摇紧红轮"
 	if f.event=="D2-03" and task.id in ["cart","isolate"]:

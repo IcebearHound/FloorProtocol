@@ -300,9 +300,16 @@ func position_planks(s: Dictionary):
 		var holder=bundle.get_child(row)
 		var amount=clampf(rows-row,0.,1.)
 		holder.global_transform=slat_pose(bundle.global_transform,row,amount)
-		holder.get_node("FrameFasteners").visible=amount>=.98
+		var free=false
+		if completed and window.press.progress>0.:
+			free=window.press.removing(row)>0.
+			if free: holder.global_transform=window.press.lower(installed[row],row)
+		if row==2 and amount>=.98 and not f.branches.get("glass_repaired",false):
+			window.press.hitch(holder.global_transform)
+		holder.get_node("FrameFasteners").visible=amount>=.98 and not free
+		var solid=not free and not f.branches.get("glass_repaired",false) and (completed or s.get("mode","") in ["cabinet","ground"])
 		for child in holder.get_children():
-			if child is StaticBody3D: child.collision_layer=1 if not f.branches.get("glass_repaired",false) and (completed or s.get("mode","") in ["cabinet","ground"]) else 0
+			if child is StaticBody3D: child.collision_layer=1 if solid else 0
 
 func visuals():
 	if not is_instance_valid(bundle) or w==null: return
