@@ -180,6 +180,19 @@ static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 static func held(c,id: int,key: String) -> bool:
 	var p=c.game.players.get(id)
 	return live(p) and not p.inventory.bag_open and not p.monitor and p.inventory.equipped==key and int(owned(c.model.data,id).get(key,0))>0 and not p.inventory.busy(p)
+# What would the next local E do? Loading a cart and drawing a part
+# are taps; neither starts a timed job. Never consult model.data here:
+# it belongs to the host and does not represent a guest's pocket.
+static func before_hold(view: Dictionary,p,task: Dictionary) -> bool:
+	var f=view.five_day
+	var path=str(f.event)+"/"+str(task.id)
+	if path=="D3-02/trolley":
+		return not f.world.get("clinic",{}).get("crate_loaded",false)
+	if path=="D2-04/module": return owned(view,p.peer_id).get("alley_module",0)<1
+	if not path in READY_HERE: return false
+	var item=REQUIRED[path]
+	return p.inventory.equipped!=item or owned(view,p.peer_id).get(item,0)<1
+
 static func task_guard(w,event: String,task: String,id: int) -> String:
 	var key=REQUIRED.get(event+"/"+task,"")
 	if event+"/"+task=="D5-07/comfort":

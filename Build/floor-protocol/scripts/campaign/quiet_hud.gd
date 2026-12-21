@@ -211,6 +211,8 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	if held=="parcel" and inv.c.active and not consuming and inv.c.five_day.can_set_down_parcel():
 		context=Action.cue(&"drop","J","J 放下包裹","放下包裹")
 	elif consuming or pushing: context=Action.cue(&"")
+	elif inv.c.active and not expanded and is_instance_valid(player) and player.shoulder.applied and player.shoulder.can_turn(player):
+		context=Action.cue(&"look_back","LMB","左键 转向身后","转身")
 	elif inv.c.active and free_hint and not expanded and is_instance_valid(player) and player.shoulder.cue(player):
 		context=Action.cue(&"look_back","中键","按住鼠标中键或 Alt 回望","按住回望")
 	var caption=str(context.label)

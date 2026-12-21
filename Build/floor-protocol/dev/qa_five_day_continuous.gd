@@ -2094,7 +2094,13 @@ func third_day_route():
 		if not await take_out_owned("flashlight"): return
 		if not p.flashlight: dispatched_key(KEY_F); dispatched_key(KEY_F,false); await step(3)
 		if not check(p.inventory.equipped=="flashlight" and p.flashlight,"after natural sleep, actual backpack and F put a lit flashlight in hand"): return
+		var bed=c.five_day.preparation.sleep.target(p.peer_id)
+		var mattress=str(bed.get_meta("campaign_target","bed"))
+		if not check(c.furniture.furniture.has(mattress) and c.furniture.hint(mattress).is_empty() and not "躺下" in c.prompt.text,"the wake-up search owns the mattress"): return
 		await capture_endpoint("d3-06-after-wake-flashlight")
+		key(KEY_Q); key(KEY_Q,false); await step(4)
+		c.request("furniture","rest",mattress); await step(4)
+		if not check(c.furniture.session(p.peer_id).is_empty() and p.camera.current,"Q and a delayed nap request leave the player upright"): return
 		await step(10*60)
 		for task in ["breach","chicken","wrap","dispose","shutter","glass","bolt","rest","face"]:
 			if c.public.five_day.done.has(task): continue

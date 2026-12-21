@@ -5,11 +5,33 @@ var prototypes={}
 var props={}
 var effects={}
 var item_hands={}
+var springs={}
+func bind_water(c):
+	springs.clear()
+	for key in c.targets:
+		if not str(key).begins_with("water_"): continue
+		var machine=c.targets[key].get_parent().get_node_or_null("SpringWorks")
+		if is_instance_valid(machine) and machine.key==key:
+			springs[key]=machine
+			machine.show_level(int(c.Nutrition.source(c.public,key).remaining),0.,0.)
+
+func water_levels(c,delta: float):
+	for key in springs:
+		var machine=springs[key]
+		if not is_instance_valid(machine): continue
+		var pouring=false
+		for fx in effects.values():
+			if fx.station==key and fx.time>0. and fx.time<.35:
+				pouring=true
+				break
+		machine.show_level(int(c.Nutrition.source(c.public,key).remaining),1. if pouring else 0.,delta)
+
 func clear_hands(id: int):
 	var hands=item_hands.get(id)
 	if is_instance_valid(hands): hands.queue_free()
 	item_hands.erase(id)
 func reset():
+	springs.clear()
 	for id in item_hands.keys(): clear_hands(id)
 	for p in props.values():
 		if is_instance_valid(p): p.queue_free()
@@ -25,8 +47,8 @@ func prepare(c):
 		var bounds=library.bounds(model); var factor=(.23 if key=="bottle" else .10)/maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
 		model.scale=Vector3.ONE*factor; model.position=-bounds.get_center()*factor
 		if key=="bottle":
-			var stream=MeshInstance3D.new(); stream.name="WaterStream"; var mesh=CylinderMesh.new(); mesh.top_radius=.009; mesh.bottom_radius=.009; mesh.height=.075; stream.mesh=mesh
-			var material=StandardMaterial3D.new(); material.albedo_color=Color(.4,.75,1,.7); material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; stream.material_override=material; stream.hide(); node.add_child(stream)
+			var stream=MeshInstance3D.new(); stream.name="WaterStream"; var mesh=CylinderMesh.new(); mesh.top_radius=.0051; mesh.bottom_radius=.0041; mesh.height=.067; stream.mesh=mesh
+			var material=StandardMaterial3D.new(); material.albedo_color=Color(.58,.83,.94,.67); material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED; stream.material_override=material; stream.hide(); node.add_child(stream)
 		prototypes[key]=node
 	for key in Food.ITEMS:
 		if key=="water":
@@ -64,6 +86,7 @@ func play(c,id: int,item: String,station: String="",mode: String="drink"):
 		var hands=preload("res://scripts/campaign/nutrition_drink_hand.gd").new() if drinking else preload("res://scripts/campaign/nutrition_pizza_hands.gd").new()
 		player.equipment.rig.add_child(hands); hands.configure(self,c,player,prop); item_hands[id]=hands
 func tick(c,delta: float):
+	if not springs.is_empty(): water_levels(c,delta)
 	for id in effects.keys():
 		var fx=effects[id]; var prop=props.get(id); var player=c.game.players.get(id)
 		fx.age=float(fx.get("age",0))+delta
@@ -107,4 +130,4 @@ func tick(c,delta: float):
 		prop.rotation=Vector3(-.6 if fx.item=="water" and fx.mode!="fill" and t>.9 and t<1.15 else 0,yaw,0)
 		var stream=prop.get_node_or_null("WaterStream")
 		if stream:
-			stream.visible=t<.35 and not fx.station.is_empty(); stream.global_position=fx.source+Vector3.UP*.153
+			stream.visible=t<.35 and not fx.station.is_empty(); stream.global_position=fx.source+Vector3.UP*.148

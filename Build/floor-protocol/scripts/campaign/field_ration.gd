@@ -4,6 +4,16 @@ extends Control
 const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const Registry=preload("res://scripts/registry_skin.gd")
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Strip=preload("res://scripts/campaign/snoblin_status_strip.gd")
+const Rubber=preload("res://assets/fieldwork/vulcanite.png")
+const HOLD_INK=Color("ffc388")
+var art: Texture2D
+var condition=""
+var label=""
+var gain_food=0
+var gain_water=0
+var pack_hint=false
 const ALERT=20.0
 const HOLD=.65
 var held=""
@@ -15,7 +25,7 @@ var urgent=false
 
 func _ready():
 	name="FieldRation"; mouse_filter=Control.MOUSE_FILTER_IGNORE
-	position=Vector2(52,711); size=Vector2(242,58)
+	position=Vector2(52,686); size=Vector2(242,83)
 	hide()
 
 static func low(view: Dictionary,id: int) -> String:
@@ -87,32 +97,74 @@ func tick(c,delta: float):
 func present(c,p,shown: bool):
 	var primary=low(c.public,p.peer_id) if shown else ""
 	if primary.is_empty() or not available(c):
+		if not held.is_empty(): cancel()
 		hide(); return
+	var n=Nutrition.state(c.public,p.peer_id)
 	var selected=choose(c.public,p.peer_id,c.game.players.size())
-	var critical=float(Nutrition.state(c.public,p.peer_id)[primary])<=Nutrition.LOW_THRESHOLD
-	var note="低于 10 会影响奔跑" if not critical else "体力上限下降" if Nutrition.state(c.public,p.peer_id)[primary]>0 else "正在失去生命"
-	if selected.is_empty():
+	var critical=float(n[primary])<Nutrition.LOW_THRESHOLD
+	var note="低于 10 会影响奔跑" if not critical else "体力受限" if n[primary]>0 else "生命流失"
+	var title="缺水" if primary=="hydration" else "饥饿"
+	var action=""
+	var pack=false
+	var food=0; var water=0
+	if not selected.is_empty():
+		var portion=Nutrition.FOODS[selected]
+		action="喝瓶装水" if selected=="water" else ("喝" if selected=="food" else "吃")+portion.name
+		# Use the same rounded gauge difference as the confirmed receipt.
+		food=roundi(minf(100,n.hunger+portion.hunger))-roundi(n.hunger)
+		water=roundi(minf(100,n.hydration+portion.hydration))-roundi(n.hydration)
+	else:
 		var target="water" if primary=="hydration" else "bread"
 		var stock=c.public.get("five_day",{}).get("world",{}).get("reserve",{}).get("goods",{})
-		if int(stock.get(target,0))>0: note="一楼储备柜有"+("水" if target=="water" else "面包")
-		elif int(Physical.owned(c.public,p.peer_id).get(target,0))>0: note="已预留 · 按 B 决定是否用掉"
-		elif primary=="hydration": note="找饮水机，按 E 取水"
-		else: note="按 B 查看食物"
-	var title="缺水" if primary=="hydration" else "饥饿"
-	if need!=title or item!=selected or urgent!=critical or detail!=note:
-		need=title; item=selected; urgent=critical; detail=note
+		if int(stock.get(target,0))>0:
+			action="一楼储备柜   %s ×%d"%["水" if target=="water" else "面包",int(stock[target])]
+		elif int(Physical.owned(c.public,p.peer_id).get(target,0))>0:
+			action="查看预留物资"; pack=true
+		elif primary=="hydration": action="寻找饮水机"
+		else: action="查看背包"; pack=true
+	if selected!=item or title!=need or critical!=urgent or note!=detail or action!=label or food!=gain_food or water!=gain_water:
+		need=title; condition=primary; item=selected; urgent=critical; detail=note
+		label=action; gain_food=food; gain_water=water; pack_hint=pack
+		art=Catalog.ui_icon(item) if not item.is_empty() else null
+		accessibility_name=need+"，"+detail+"。"+("按住 N " if art else "B " if pack_hint else "")+label
+		if gain_food>0: accessibility_name+="，饱食 +%d"%gain_food
+		if gain_water>0: accessibility_name+="，水分 +%d"%gain_water
 		queue_redraw()
 	show()
 
+func benefit(x: float,key: String,points: int):
+	var tint=Strip.COLORS[key].lightened(.19)
+	draw_texture_rect(Strip._status_texture(key),Rect2(x,55,21,21),false,tint)
+	draw_string(Registry.INDEX,Vector2(x+23,72),"+%d"%points,HORIZONTAL_ALIGNMENT_LEFT,-1,17,tint)
+
 func _draw():
 	var accent=Registry.RED if urgent else Registry.WARM
-	draw_rect(Rect2(Vector2.ZERO,size),Color("141618ed"))
-	draw_rect(Rect2(0,0,3,size.y),accent)
-	draw_string(Registry.BODY,Vector2(12,22),need,HORIZONTAL_ALIGNMENT_LEFT,-1,17,accent)
-	if not item.is_empty():
-		var caption="按住 N   "+("喝水" if item=="water" else ("喝" if item=="food" else "吃")+Nutrition.FOODS[item].name)
-		draw_string(Registry.BODY,Vector2(57,22),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,16,Registry.INK)
-	draw_string(Registry.BODY,Vector2(12,45),detail,HORIZONTAL_ALIGNMENT_LEFT,-1,15,Registry.MUTED)
-	if not held.is_empty():
-		draw_rect(Rect2(3,size.y-4,size.x-3,4),Registry.RULE)
-		draw_rect(Rect2(3,size.y-4,(size.x-3)*minf(1.0,elapsed/HOLD),4),accent)
+	draw_rect(Rect2(Vector2.ZERO,size),Color("101619ee"))
+	draw_texture_rect_region(Rubber,Rect2(0,0,size.x,27),Rect2(41,20,477,54),Color(.7,.7,.7,.5))
+	draw_rect(Rect2(0,0,3,27),accent)
+	draw_texture_rect(Strip._status_texture(condition),Rect2(8,3,21,21),false,accent)
+	draw_string(Registry.BODY,Vector2(32,19),need,HORIZONTAL_ALIGNMENT_LEFT,-1,16,accent)
+	draw_string(Registry.BODY,Vector2(77,19),detail,HORIZONTAL_ALIGNMENT_LEFT,-1,15,Registry.INK)
+	if item.is_empty():
+		var ink=Registry.WARM
+		var at=Vector2(16,40)
+		if pack_hint:
+			draw_rect(Rect2(at,Vector2(31,31)),Registry.MUTED,false)
+			draw_string(Registry.BODY,at+Vector2(0,22),"B",HORIZONTAL_ALIGNMENT_CENTER,31,17,Registry.INK)
+		else:
+			draw_arc(at+Vector2(12,12),10,0.,TAU,28,ink,2.,true)
+			draw_line(at+Vector2(19,19),at+Vector2(27,27),ink,3.,true)
+		draw_string(Registry.BODY,Vector2(60,62),label,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Registry.INK)
+		return
+	if art: draw_texture_rect(art,Rect2(7,30,50,50),false)
+	draw_string(Registry.BODY,Vector2(61,50),label,HORIZONTAL_ALIGNMENT_LEFT,-1,17,Registry.INK)
+	if gain_food>0: benefit(58,"hunger",gain_food)
+	if gain_water>0: benefit(118 if gain_food>0 else 58,"hydration",gain_water)
+	var center=Vector2(211,55)
+	var down=not held.is_empty()
+	draw_circle(center,22,HOLD_INK if down else Color("1c2426"),true,-1,true)
+	draw_arc(center,24,-PI/2,1.5*PI,56,Registry.MUTED,1.4,true)
+	if down: draw_arc(center,24,-PI/2,-PI/2+TAU*minf(1.,elapsed/HOLD),56,HOLD_INK,4.,true)
+	var text=Color("1e1612") if down else HOLD_INK
+	draw_string(Registry.BODY,center+Vector2(-20,-1),"N",HORIZONTAL_ALIGNMENT_CENTER,40,18,text)
+	draw_string(Registry.BODY,center+Vector2(-20,14),"按住",HORIZONTAL_ALIGNMENT_CENTER,40,14,text)

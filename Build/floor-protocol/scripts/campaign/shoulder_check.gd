@@ -10,6 +10,7 @@ var sight=Vector2.ZERO
 var correction=Vector2.ZERO
 var applied=false
 var rearm=false
+var turning=false
 
 func allowed(p) -> bool:
 	var g=p.game; var c=g.campaign
@@ -19,7 +20,19 @@ func allowed(p) -> bool:
 	if p.inventory.bag_open or p.revive_target or p.death_until>g.state.get("elapsed",0): return false
 	return c.actions.talking.is_empty() and c.five_day.local_hold.is_empty() and p.camera.current
 
+# A click with the rear view held means "face what I see".
+# The handoff is one-way and uses the same yaw as the live camera.
+func can_turn(p) -> bool:
+	return not rearm and not turning and Input.is_action_pressed(ACTION) and p.free_look_presented and allowed(p)
+
+func turn(p) -> bool:
+	if not can_turn(p): return false
+	turning=true
+	p.study.held=false
+	return true
+
 func reset():
+	turning=false
 	amount=0.; correction=Vector2.ZERO; applied=false
 	rearm=Input.is_action_pressed(ACTION)
 
@@ -27,7 +40,9 @@ func reset():
 # other camera owners can take over. Never undo a respawn/forced placement.
 func unwind(p):
 	if rearm and not Input.is_action_pressed(ACTION): rearm=false
-	if not applied: return
+	if not applied:
+		if turning and not allowed(p): reset()
+		return
 	applied=false
 	if not Vector2(p.yaw,p.pitch).is_equal_approx(sight):
 		reset(); return
@@ -36,7 +51,7 @@ func unwind(p):
 	if not allowed(p): reset()
 
 func step(p,dt: float) -> Vector3:
-	var down=not rearm and Input.is_action_pressed(ACTION)
+	var down=turning or (not rearm and Input.is_action_pressed(ACTION))
 	if not down and amount==0.: return Vector3(p.pitch,0,0)
 	if not allowed(p):
 		reset(); return Vector3(p.pitch,0,0)
@@ -46,7 +61,14 @@ func step(p,dt: float) -> Vector3:
 		return Vector3(p.pitch,0,0)
 	heading=Vector2(p.yaw,p.pitch)
 	applied=true
-	return pose(p)
+	var eye=pose(p)
+	if turning and amount>=1.:
+		# Transfer after the shoulder catches up. A moving player carries
+		# their momentum through the same braking as a manual about-face.
+		p.face_yaw(sight.x)
+		reset()
+		return Vector3(p.pitch,0.,0.)
+	return eye
 
 func aim(p,motion: Vector2):
 	correction-=motion*p.game.sensitivity

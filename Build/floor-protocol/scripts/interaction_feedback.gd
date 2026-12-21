@@ -78,6 +78,7 @@ static func campaign(c,key: String) -> Dictionary:
 	if str(f.event)=="D5-06" and str(task.id) in ["press","release"]: return {}
 	if w.conversation(key) or key==w.operable_door(key): return {}
 	if not w.charge_blocker_hint(task).is_empty(): return {}
+	if preload("res://scripts/campaign/physical_items.gd").before_hold(c.public,p,task): return {}
 	var fitting=f.event=="D3-05" and str(task.id).ends_with("_fit")
 	var frame=str(task.id).get_slice("_",0)
 	if fitting and not w.reinforcement.fitting_block(frame).is_empty(): return {}

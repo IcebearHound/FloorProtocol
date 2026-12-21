@@ -37,6 +37,10 @@ func open(selected: String="home",sound: bool=true):
 
 func destination() -> String:
 	var key=unscoped_destination()
+	if key=="five_side_window" and c.public.get("five_day",{}).get("event","")=="D1-03":
+		var boards=c.five_day.window.emergency
+		var kit=boards.destination(c.public)
+		if not kit.is_empty() and is_instance_valid(c.targets.get(kit)): return kit
 	if key=="spider_dock" and c.five_day.enabled() and c.five_day.preparation.robot.at_shutter("garage_front") and not c.public.flags.get("garage_front_open",false):
 		return "garage_front"
 	if key=="five_camera_console" and c.public.get("five_day",{}).get("event")=="D4-02":
@@ -141,6 +145,8 @@ func marker_title(key: String) -> String:
 	if key.begins_with("compound_G-"):
 		var gate=key.get_slice("_",1)
 		if Signs.GATES.has(gate): return "槐荫里 · "+Signs.GATES[gate]
+	if key=="five_window_boards":
+		return "玄关柜" if c.public.five_day.world.get("emergency_boards",{}).get("mode","")=="cabinet" else "应急板"
 	if Signs.SHAFTS.has(key): return Signs.SHAFTS[key]+" · 下行"
 	if key=="pipe" and c.public.get("five_day",{}).get("event","")=="D5-05": return "电池收音机"
 	return str(c.targets[key].get_meta("title","任务目的地")).get_slice("/",0)

@@ -71,7 +71,7 @@ static func draw(model,id: int,key: String,mode: String) -> String:
 	if not model.data.has("water_sources"): model.data.water_sources={}
 	model.data.water_sources[key]=water
 	if mode=="fill": model.data.supplies.water=int(model.data.supplies.get("water",0))+1
-	else: model.data.nutrition[str(id)].hydration=minf(100,state(model.data,id).hydration+45)
+	else: restore_consumed(model.data,id,"water")
 	return ("已装好一瓶饮水。" if mode=="fill" else "已补充饮水。")+"桶内剩余 %s 份。"%water.remaining
 static func valid(data: Dictionary) -> bool:
 	for key in ["nutrition","nutrition_profiles"]:

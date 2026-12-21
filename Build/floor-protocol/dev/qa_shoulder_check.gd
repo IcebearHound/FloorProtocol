@@ -44,6 +44,7 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(10)
 			check(not game.ui_block and not p.shoulder.applied,"resuming does not replay the held glance")
 			press_glance(false); await step(5)
+			if not await about_face(): return false
 		return ok
 	var gate=c.five_day.alley
 	var start=p.global_position
@@ -93,6 +94,50 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	if not check(rear_at> -3. and first>=1.24 and got_prompt and run>85 and passed,"the on-foot prompt, look-back and sight of the cord are all reachable"): return false
 	if not check(not p.shoulder.applied and absf(angle_difference(yaw,p.yaw))<.001 and absf(p.pitch+.09)<.001,"release restores the exact heading and pitch"): return false
 	return check(through or hooked and at_pull>4.7,"pull without stopping or choose not to")
+
+func click_turn():
+	# Other movement in the driver is polled. Reopen the real dispatch
+	# for both mouse edges; never activate the desktop window.
+	var listening=game.is_processing_input()
+	var engaged=game.pointer.engaged
+	game.pointer.engaged=true
+	game.set_process_input(true)
+	for down in [true,false]:
+		var click=InputEventMouseButton.new()
+		click.position=root.get_visible_rect().get_center()
+		click.global_position=click.position
+		click.button_index=MOUSE_BUTTON_LEFT; click.pressed=down
+		Input.parse_input_event(click); Input.flush_buffered_events()
+	game.set_process_input(listening)
+	game.pointer.engaged=engaged
+
+func about_face() -> bool:
+	var start_heading=p.yaw
+	var start_pitch=p.pitch
+	press_glance(true); await step(16)
+	if not check(p.shoulder.applied and p.shoulder.can_turn(p),"rear view offers a turn"): return false
+	p.apply_mouse_look(Vector2(-.27/game.sensitivity,-.06/game.sensitivity))
+	await step(8)
+	var eye=-p.camera.global_basis.z
+	var toward=p.yaw
+	var raised=p.pitch
+	snap("commit")
+	print("TURN_HUD ",c.handbook.quickbar.text," / ",c.prompt.text)
+	click_turn(); await step(4)
+	if not check(not p.shoulder.applied and p.shoulder.rearm and not p.study.held and p.study.phase==0.,"click hands over once, without zooming or turning again"): return false
+	if not check(eye.dot(-p.camera.global_basis.z)>.99999 and absf(angle_difference(p.rotation.y,toward))<.001 and absf(p.pitch-raised)<.001,"physical heading catches corrected live camera without a jump"): return false
+	await step(4)
+	press_glance(false); await step(6)
+	if not check(absf(angle_difference(p.yaw,toward))<.001,"release keeps new heading"): return false
+	key(KEY_ALT,true,true); await step(3)
+	click_turn()
+	key(KEY_ALT,false,true)
+	await step(18)
+	if not check(absf(angle_difference(p.yaw,toward+PI))<.001 and not p.shoulder.applied and not p.shoulder.turning and not p.shoulder.rearm,"early click finishes on release and rearms"): return false
+	print("TURN_HANDOFF ",eye," ",p.rotation.y," ",p.pitch)
+	p.yaw=start_heading; p.pitch=start_pitch
+	await step(4)
+	return true
 
 func avatar_aim():
 	return Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)

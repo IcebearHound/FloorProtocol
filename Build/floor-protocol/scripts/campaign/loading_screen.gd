@@ -543,6 +543,7 @@ func begin(resume: bool=false):
 		await get_tree().process_frame
 		if ticket!=generation: return
 		if not await finish_sensors(ticket): return
+		if game.practice and ticket==generation: await first_sight(ticket)
 		if ticket==generation: finish(game.phase=="playing")
 		return
 	show(); pause_background()
@@ -593,6 +594,26 @@ func begin(resume: bool=false):
 		await RenderingServer.frame_post_draw
 		if ticket!=generation: return
 	finish(game.phase=="playing")
+# Off-screen warmup compiles variants, but cannot fill the swapchain,
+# draw the real player, or prepare full-size shadow atlases. Display
+# those frames behind the desk, before accepting a single live input.
+func first_sight(ticket: int):
+	if DisplayServer.get_name()=="headless" or game.phase!="playing": return
+	resume_background()
+	progress.value=100
+	# Keep the curtain opaque while the full-resolution views settle.
+	# A post-draw signal alone can still belong to the previous frame.
+	await get_tree().process_frame
+	if ticket!=generation: return
+	await RenderingServer.frame_post_draw
+	if ticket!=generation: return
+	var openness=0.
+	while openness<1.:
+		await get_tree().process_frame
+		if ticket!=generation: return
+		openness=minf(1.,openness+minf(.05,get_process_delta_time())/.18)
+		panel.modulate.a=1.-smoothstep(0.,1.,openness)
+
 func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	# The shared session needs equipment and facility state even for residents.
 	# Give its one-time construction a separate frame from character spawning,
@@ -1027,6 +1048,7 @@ func discard_map():
 	prepared_path=""
 	if is_instance_valid(staging_view): staging_view.queue_free(); staging_view=null
 func finish(playing: bool,keep_prepared: bool=false):
+	if is_instance_valid(panel): panel.modulate.a=1.
 	if is_instance_valid(plate): plate.cancel_label=""
 	if not lobby_destination.is_empty():
 		lobby_destination=""; lobby_preparing=false

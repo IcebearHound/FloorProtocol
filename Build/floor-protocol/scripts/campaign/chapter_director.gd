@@ -961,11 +961,17 @@ func _build_content(key: String):
 		if not actions.gathering: load("res://scripts/campaign/emergency_storage.gd").panel(self,content_station)
 		return
 	if key.begins_with("water_") and Layout.active(self):
-		if Nutrition.drawn(public,game.multiplayer.get_unique_id(),key):
-			paragraph("已取水 · 每人每台仅一次"); return
-		var left=Nutrition.source(public,key).remaining
-		option("饮用 · 剩余 %s 份"%left,"water_source","drink",key)
-		option("装一瓶带走 · 每人每台仅一次","water_source","fill",key); return
+		var tap=actions.Water.offer(self,key)
+		if not actions.gathering:
+			var gauge=actions.Water.new()
+			gauge.bind(tap,false)
+			panel_body.add_child(gauge)
+		if tap.fill:
+			# In the slot list Q stays second even at full hydration. Input
+			# and the rendered plate both check the live per-player offer.
+			if tap.drink or actions.gathering: option("饮用","water_source","drink",key)
+			option("装瓶带走","water_source","fill",key)
+		return
 	if Layout.active(self) and civic_view.panel(self,key): return
 	if key=="spider_dock":
 		option("配对 / 部署机器狗","spider","dock",key); option("上传检修报告 / 领取报酬","spider","report",key); return
@@ -1470,9 +1476,21 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	if action=="water_source":
 		if float(model.data.total_time)<float(nutrition_cooldowns.get(id,0)): return
 		if Household.carrying(model.data,id): send_message(id,"先放下手中的物资，再取水。"); return
-		var before=Nutrition.source(model.data,station).remaining; var response=Nutrition.draw(model,id,station,value)
-		if Nutrition.source(model.data,station).remaining<before: nutrition_feedback(id,"water",station,value)
-		model.data.revision=int(model.data.get("revision",0))+1; public=model.public_view(); model.save_game(); sync_state(); send_message(id,response); return
+		var before=Nutrition.source(model.data,station).remaining
+		var readings=SupplyGain.readings(model.data,p,"water")
+		var response=Nutrition.draw(model,id,station,value)
+		if Nutrition.source(model.data,station).remaining>=before:
+			send_message(id,response); return
+		# The bottle belongs to this resident in the very first disk write,
+		# including when a guest filled it. The pickup strip shows +1.
+		if value=="fill": preload("res://scripts/campaign/physical_items.gd").reconcile(self,id)
+		nutrition_feedback(id,"water",station,value)
+		model.data.revision=int(model.data.get("revision",0))+1
+		public=model.public_view(); model.save_game(); sync_state()
+		if value=="drink":
+			var gain=SupplyGain.change(readings,SupplyGain.readings(model.data,p,"water"))
+			send_message(id,gain,SupplyGain.PREFIX+"dispenser")
+		return
 	if action=="cache" and Layout.active(self):
 		var house=Layout.house_node(self,Layout.house_for_key(station))
 		var upstairs: AABB=house.get_meta("upper_bathroom_bounds",AABB())
@@ -1674,6 +1692,8 @@ func dispatch_input(event: InputEvent) -> bool:
 		return true
 	# Only a spare click, after cursor recapture, dialogue and field props.
 	if event is InputEventMouseButton and is_instance_valid(game.local_player):
+		if event.pressed and event.button_index==MOUSE_BUTTON_LEFT and game.local_player.shoulder.turn(game.local_player):
+			return true
 		return game.local_player.study.press(game.local_player,event)
 	return false
 
@@ -2091,6 +2111,7 @@ func update_stage(force: bool=false):
 			if is_instance_valid(lighting_root): collect_targets(lighting_root)
 		handbook.phone.camera_app.prime_direct_map(map,path)
 		if activation.is_empty(): collect_targets(map)
+		nutrition_view.bind_water(self)
 		compound_gates.setup(self)
 		if Layout.active(self):
 			Layout.assign(self)
@@ -2288,6 +2309,10 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D1-03":
+			var boards=public.five_day.world.get("emergency_boards",{})
+			if boards.get("mode","")=="held" and int(boards.holder)!=game.multiplayer.get_unique_id():
+				return "同伴正在搬板，留意侧窗"
 		if public.five_day.event=="D1-02":
 			var greeting=five_day.invitation.first_question(public.five_day)
 			if not greeting.is_empty(): return greeting
@@ -2394,6 +2419,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.drive_axis=null
 	icon_hints.grip={}
 	icon_hints.cell={}
+	icon_hints.tap={}
 	icon_hints.pad=null
 	icon_hints.above_hands=false
 	if not camera_install.key.is_empty() or vitals.view.busy() or handbook.phone.camera_app.live:
@@ -2491,6 +2517,8 @@ func update_interaction_prompt(receipt: Dictionary={}):
 			icon_hints.pad=phone_power
 	if key.begins_with("charger_") and key==phone_power.state().get("source","") and prompt.text.begins_with("[ E ] 拿回手机"):
 		icon_hints.pad=phone_power
+	if key.begins_with("water_") and Layout.active(self) and not prompt.text.is_empty():
+		icon_hints.tap=actions.Water.offer(self,key)
 	if key in ["five_fixed_alarm","pantry"] and five_day.enabled() and not prompt.text.is_empty():
 		icon_hints.cell=five_day.preparation.offer(key)
 	if key=="five_camera_console" and five_day.enabled() and not prompt.text.is_empty() and prompt.text==five_day.preparation.surveillance.hint(key):

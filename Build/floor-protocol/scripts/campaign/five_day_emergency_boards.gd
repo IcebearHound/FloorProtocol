@@ -21,6 +21,7 @@ var stock=[]
 var modifiers={}
 var last_contact={}
 var length=1.0
+var pickup_at=Vector3.ZERO
 const Sound=preload("res://scripts/world_interaction_audio.gd")
 var seated=-1
 var reply_at=-1.
@@ -51,7 +52,8 @@ func setup(owner,visual_window):
 	var local_basis=Basis(Vector3.FORWARD,PI*.5-tilt)
 	var center=Vector3(rig.inner.position.x+.155,rig.inner.position.y+minf(rig.inner.size.y*.5,length*.5)+.015,rig.inner.position.z+.13)
 	source=Transform3D(rig.global_basis*local_basis,rig.to_global(center))
-	w.anchor(KEY,"应急板",w.root.to_local(source.origin),rig.exit_position()-c.ORIGIN)
+	pickup_at=w.root.to_local(rig.exit_position()+rig.global_basis*Vector3(.50,0,.15))
+	w.anchor(KEY,"应急板",w.root.to_local(source.origin),pickup_at)
 	target=c.targets[KEY]; target.get_child(0).shape.size=Vector3(length,.28,.26)
 	target.set_meta("cabinet_proxy",CABINET)
 	var library=preload("res://scripts/asset_library.gd").new()
@@ -112,12 +114,21 @@ func pickup(id: int):
 	s.mode="held"; s.holder=id; s.token=c.member_tokens[id]; s.settle=false
 	last_contact={}; ensure_hands(); w.commit()
 
+func empty_grip(id: int,s: Dictionary):
+	# Keep a different item the resident may have switched to. A new
+	# connection can own the same numeric peer ID after a disconnect.
+	if s.token!=w.c.member_tokens.get(id,"!"): return
+	var owner=w.c.game.players.get(id)
+	if is_instance_valid(owner) and owner.inventory.equipped=="window_boards":
+		owner.inventory.equipped="none"
+
 func release(id: int,view: Dictionary={}) -> bool:
 	if view.is_empty():
 		if w==null: return false
 		view=w.c.model.data
 	if not carrying(view,id): return false
 	var s=view.five_day.world.emergency_boards
+	if w!=null and is_same(view,w.c.model.data): empty_grip(id,s)
 	if w!=null and is_instance_valid(bundle):
 		var p=w.c.game.players.get(id) if s.token==w.c.member_tokens.get(id,"!") else null
 		land(s,p)
@@ -146,7 +157,7 @@ func install(id: int) -> bool:
 	# Rules has already verified the original three-second hold. Custody and
 	# geometry are checked again before the only world kit becomes fixed.
 	if not guard(id).is_empty(): return false
-	var s=state(); s.mode="installed"; s.holder=0; s.token=""; s.settle=false
+	var s=state(); empty_grip(id,s); s.mode="installed"; s.holder=0; s.token=""; s.settle=false
 	w.c.model.data.five_day.world.window.boarded=true
 	last_contact={}; return true
 
@@ -263,9 +274,20 @@ func pushing_pose(p,equipment) -> Transform3D:
 	push.origin+=Vector3.UP*.060*sin(PI*back)
 	return push
 
+# The action still belongs to the window, but the first leg ends in
+# front of the hall cabinet (or at the actual dropped stack).
+static func destination(view: Dictionary) -> String:
+	var f=view.five_day
+	if not f.done.has("window") or f.done.has("board"): return ""
+	if f.world.get("emergency_boards",{}).get("mode","") in ["cabinet","ground"]: return KEY
+	return ""
+
 func place_target(s: Dictionary):
 	if not is_instance_valid(target): return
-	if s.get("mode","cabinet")=="cabinet": target.global_transform=source
+	if s.get("mode","cabinet")=="cabinet":
+		target.global_transform=source
+		target.set_meta("approach",pickup_at)
+		return
 	else: target.transform=Transform3D(Basis(Vector3.UP,float(s.get("yaw",0))),Vector3(s.position[0],s.position[1],s.position[2]))
 	target.set_meta("approach",target.position-Vector3(0,.65,0))
 

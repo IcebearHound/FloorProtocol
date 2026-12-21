@@ -529,6 +529,9 @@ func _interaction_hint(key: String) -> String:
 		var charge_block=charge_blocker_hint(physical_task)
 		if not charge_block.is_empty(): return charge_block
 		var path=str(c.public.five_day.event)+"/"+str(physical_task.id)
+		# The available board gesture is already owned by emergency.hint.
+		# Leave the broken pane clear until someone brings the bundle.
+		if path=="D1-03/board": return ""
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		if path=="D1-05/flashlight":
 			if c.game.local_player.inventory.amount("flashlight",c.game.local_player)>0: return "[ E ] 试亮手电"
@@ -725,6 +728,9 @@ func input(event: InputEvent) -> bool:
 		if task.mode=="hold":
 			if c.public.five_day.event=="D3-05" and str(task.id).ends_with("_fit"):
 				if reinforcement.prepare(aimed,task): return true
+			# The physical inventory gets first refusal for drawing or
+			# mounting parts. Don't also request work with empty hands.
+			if preload("res://scripts/campaign/physical_items.gd").before_hold(c.public,c.game.local_player,task): return true
 			local_hold=task.id; hold_event=str(c.public.five_day.event); pulse=0
 			c.request("five_hold",hold_request_value(aimed),task.station)
 		else: c.request("five_act",c.public.five_day.event+"/"+task.id,task.station)

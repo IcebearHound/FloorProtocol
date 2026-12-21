@@ -115,6 +115,30 @@ func measure_jamb():
 		var gap=hit.position.x-at.x if hit else INF
 		check(gap>=stack.TOP and gap<=.030,"end clip reaches the plaster, board stays outside: "+str(sign_x))
 
+func d1_emergency_boards() -> bool:
+	if stack.state().mode!="cabinet": return await super.d1_emergency_boards()
+	var point=c.targets.five_side_window
+	await aim(point)
+	await step(8)
+	if not check(c.aim()=="five_side_window" and c.handbook.destination()==stack.KEY,"broken window routes to the only kit"): return false
+	var route=c.handbook.navigation_destination()
+	if not check(route.title=="玄关柜" and route.goal.distance_to(stack.target.get_parent().to_global(stack.pickup_at))<.005,"guide to cabinet approach, not through its back"): return false
+	if not check(not c.interaction_indicator.visible and not " E " in c.prompt.text,"looking at empty window suggests no impossible hold"): return false
+	key(KEY_E); await step(12)
+	if not check(c.five_day.local_hold=="" and not c.public.five_day.holds.has("board"),"empty hand sends no hold"): return false
+	key(KEY_E,false)
+	await step(6)
+	await capture_endpoint("need-board")
+	if not await super.d1_emergency_boards(): return false
+	if not check(c.handbook.destination()=="five_side_window","new destination after physical pickup"): return false
+	if "--recover-kit" in OS.get_cmdline_user_args():
+		key(KEY_J); key(KEY_J,false); await step(35)
+		if not check(stack.state().mode=="ground" and c.handbook.destination()==stack.KEY and c.handbook.navigation_destination().title=="应急板","lost bundle is the next waypoint"): return false
+		if not check(p.inventory.equipped!="window_boards" and not p.inventory.available("window_boards",p),"dropping the kit clears physical selection"): return false
+		await capture_endpoint("recover-board")
+		if not await super.d1_emergency_boards(): return false
+	return true
+
 func route():
 	if not check(current_endpoint()=="D1-03","intact day one save at visitor"): return
 	stack=c.five_day.window.emergency

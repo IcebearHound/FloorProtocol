@@ -34,6 +34,7 @@ func route():
 	if not check(cue.visible and cue.urgent and p.stamina_limit()<p.max_stamina(),"low hydration actually limits stamina before drinking"): return
 	await press_n(14); await advance_hud(1)
 	if not check(cue.elapsed>.1 and cue.held=="water","visible hold represents one exact item"): return
+	if not check(cue.art==c.campaign_inventory.Catalog.ui_icon("water") and cue.gain_water==45 and cue.gain_food==0 and "按住 N" in cue.accessibility_name,"icon, permitted hotkey and benefit all describe the offered bottle"): return
 	await capture_endpoint("thirst")
 	for i in 44: held_poll(KEY_N); await step()
 	await release_n()
@@ -54,6 +55,8 @@ func route():
 	await advance_hud(108)
 	n.hunger=5; n.hydration=8; await advance_hud(5)
 	if not check(cue.item=="food","stew covers both hunger and dehydration when out of spare water"): return
+	if not check(cue.gain_water==20 and cue.gain_food==38 and cue.art==c.campaign_inventory.Catalog.ui_icon("food"),"both benefits shown for stew"): return
+	await capture_endpoint("stew")
 	var food=int(carried.food)
 	c.request("field_ration","pizza")
 	if not check(Physical.owned(c.public,1).pizza==carried.pizza,"unadvertised alternative cannot be spent by quick action"): return
@@ -78,4 +81,58 @@ func route():
 	key(KEY_E,false,true); await advance_hud()
 	if not check(box.state()==original and box.guard().is_empty(),"no stock creation after low-needs handoff"): return
 	if not await physical("cache",false): return
-	check(not game.ui_block and c.public.five_day.done.has("cache"),"ordinary control and night readiness recover")
+	if not check(not game.ui_block and c.public.five_day.done.has("cache"),"ordinary control and night readiness recover"): return
+	var source="water_HouseA_0"
+	var target=c.targets[source]
+	var at=target.get_parent().to_global(target.get_meta("approach",target.position))
+	if not await walk_target("leave the reserve intact and use an unused cooler",source,at): return
+	await aim(target); await advance_hud()
+	if not check(c.aim()==source and c.icon_hints.has_node("DispenserMeter"),"actual household dispenser shows the sight glass"): return
+	var tap=c.icon_hints.tap
+	var portion=int(c.Nutrition.source(c.model.data,source).remaining)
+	var personal=int(Physical.owned(c.public,1).get("water",0))
+	var level=float(n.hydration)
+	if not check(tap.get("drink",false) and tap.fill and tap.left==portion and tap.benefit=="+45","current portion count and drink benefit, with separate E / Q"): return
+	var fixtures=c.nutrition_view.springs
+	var water_keys=c.targets.keys().filter(func(k):return k.begins_with("water_"))
+	print("ACTIVE_WATER ",water_keys," model=",fixtures.keys())
+	if not check(water_keys.size()==4 and fixtures.has_all(water_keys),"four live taps get a new shell, no dummy interaction"): return
+	for k in fixtures:
+		var plant=fixtures[k]; var anchor=c.targets[k]
+		var end=anchor.get_parent().to_global(anchor.get_meta("spout"))
+		var lip=plant.to_global(preload("res://scripts/campaign/spring_works.gd").LIP)
+		print("SPRING_LIP ",k," tap=",end," error_mm=",snappedf(lip.distance_to(end)*1000.,.1))
+		if not check(lip.distance_to(anchor.global_position)<.38 and lip.distance_to(end)<.002 and plant.jug.is_visible_in_tree() and plant.portions==c.Nutrition.source(c.public,k).remaining,"fitted spout at current pour anchor "+k): return
+	var cooler=fixtures[source]
+	await capture_endpoint("tap")
+	await aim(cooler.jug)
+	await advance_hud(10)
+	await capture_endpoint("tower")
+	await aim(target); await advance_hud()
+	key(KEY_E); key(KEY_E,false); await advance_hud(12)
+	if not check(c.Nutrition.drawn(c.public,1,source) and int(c.Nutrition.source(c.model.data,source).remaining)==portion-1 and float(n.hydration)>level+44,"E draws one portion without taking a bottle"): return
+	var gain=c.survival.supply_gain
+	if not check(gain.tap and gain.visible and gain.title=="饮水机" and gain.gain.contains("+45") and not "−1" in gain.accessibility_name,"receipt is for the source and never implies a bottle spend"): return
+	for frame in 40:
+		if not c.nutrition_view.props.has(1): break
+		if c.nutrition_view.props[1].is_visible_in_tree() and cooler.lever.rotation.x>.06: break
+		await advance_hud(1)
+	var vessel=c.nutrition_view.props.get(1)
+	if not check(is_instance_valid(vessel) and vessel.visible and cooler.lever.rotation.x>.06 and vessel.get_node("WaterStream").visible,"valve goes down while water runs"): return
+	var under=cooler.to_global(preload("res://scripts/campaign/spring_works.gd").LIP)
+	var nozzle=vessel.get_node("WaterStream")
+	var base=vessel.global_position+Vector3.DOWN*.115
+	var grate=cooler.to_global(Vector3(.1,.805,.3))
+	var gap=grate.distance_to(base)
+	print("SPRING_FLOW tray_mm=",gap*1000.," jet_mm=",nozzle.global_position.distance_to(under-Vector3.UP*.032)*1000.," tilt=",cooler.lever.rotation.x," volume=",cooler.volume)
+	if not check(nozzle.global_position.distance_to(under-Vector3.UP*.032)<.002 and gap<.002,"bottle sits on grate, flow starts at cold spout"): return
+	await capture_endpoint("tap-gain")
+	await advance_hud(130)
+	await aim(target); await advance_hud()
+	if not check(c.aim()==source and c.icon_hints.tap.get("state","")=="你已取过" and not c.prompt.text.contains("[") and c.actions.collect(source,true).is_empty(),"used dispenser has no drink or bottle key"): return
+	if not check(is_equal_approx(cooler.volume,float(portion-1)) and is_zero_approx(cooler.lever.rotation.x),"one dose gone from real jug and paddle comes back"): return
+	await capture_endpoint("tap-spent")
+	key(KEY_Q); key(KEY_Q,false); await advance_hud()
+	c.request("water_source","fill",source)
+	await advance_hud()
+	check(int(c.Nutrition.source(c.model.data,source).remaining)==portion-1 and int(Physical.owned(c.public,1).get("water",0))==personal and box.state()==original,"neither the key nor a stale request draws again")

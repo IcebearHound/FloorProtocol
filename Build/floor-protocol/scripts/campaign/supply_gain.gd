@@ -9,6 +9,7 @@ var texture: Texture2D
 var title=""
 var gain=""
 var remaining=0.
+var tap=false
 
 static func readings(data: Dictionary,player,item: String) -> Dictionary:
 	if Catalog.Food.DEFINITIONS.has(item):
@@ -34,10 +35,11 @@ func _ready():
 	hide()
 
 func start(item: String,text: String):
-	title=Catalog.title(item)
-	texture=Catalog.ui_icon(item)
+	tap=item=="dispenser"
+	title="饮水机" if tap else Catalog.title(item)
+	texture=preload("res://scripts/campaign/snoblin_status_strip.gd")._status_texture("hydration") if tap else Catalog.ui_icon(item)
 	gain=text
-	accessibility_name=title+" −1    "+gain
+	accessibility_name=title+("    " if tap else " −1    ")+gain
 	remaining=1.85
 	queue_redraw()
 
@@ -52,5 +54,5 @@ func _draw():
 	draw_rect(Rect2(0,0,3,size.y),MINT)
 	if texture: draw_texture_rect(texture,Rect2(8,6,46,46),false)
 	draw_string(Registry.BODY,Vector2(60,23),title,HORIZONTAL_ALIGNMENT_LEFT,140,17,Registry.INK)
-	draw_string(Registry.INDEX,Vector2(203,23),"−1",HORIZONTAL_ALIGNMENT_RIGHT,26,18,Registry.WARM)
+	if not tap: draw_string(Registry.INDEX,Vector2(203,23),"−1",HORIZONTAL_ALIGNMENT_RIGHT,26,18,Registry.WARM)
 	draw_string(Registry.BODY,Vector2(60,46),gain,HORIZONTAL_ALIGNMENT_LEFT,180,16,MINT)

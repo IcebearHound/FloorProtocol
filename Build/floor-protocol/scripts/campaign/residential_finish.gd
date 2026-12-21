@@ -39,6 +39,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 				if Layout.occupied(level,i) and not unit.has_node("Living"):
 					jobs.append(Flats.furnish.bind(unit,level,i))
 	jobs.append_array(preload("res://scripts/campaign/street_fittings.gd").steps(map))
+	jobs.append(preload("res://scripts/campaign/spring_works.gd").fit.bind(map))
 	if map.has_node("Decoration/FEATURE-1/NormalCar1") and not map.has_node("Decoration/FEATURE-1/Saloon"):
 		jobs.append(preload("res://scripts/campaign/parked_saloons.gd").install.bind(map))
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and not map.has_node("Decoration/Roadside"):

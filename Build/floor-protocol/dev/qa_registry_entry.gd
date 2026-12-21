@@ -128,6 +128,11 @@ func enter(loader,ticket: int,at: int):
 	var observed_heat=false
 	var shift=false
 	var protected=true
+	var drawn=0
+	var fades=0
+	var frame_at=-1
+	var span=-1
+	var reveal=false
 	var ready_floor=false
 	var misses=0
 	var cuts=preload("res://scripts/campaign/vent_geometry_cut.gd")
@@ -145,6 +150,13 @@ func enter(loader,ticket: int,at: int):
 			misses=cuts.cache_misses
 		if game.phase=="playing" and loader.busy:
 			shift=true
+			if not root.disable_3d and game.practice and loader.progress.value>=100.:
+				drawn+=1
+				if frame_at<0: frame_at=Time.get_ticks_msec()
+				if loader.panel.modulate.a<1.:
+					if not reveal: span=Time.get_ticks_msec()-frame_at
+					reveal=true
+					fades+=1
 			protected=protected and game.ui_block and loader.visible and not game.pointer.engaged
 		var now=Time.get_ticks_msec()
 		if now-at>180000:
@@ -170,6 +182,9 @@ func enter(loader,ticket: int,at: int):
 	measurements.longest_frame_ms=longest_draw
 	measurements.cache=loader.startup_package_path
 	var c=game.campaign
+	if "--prepared" in OS.get_cmdline_user_args():
+		print("FIRST_SIGHT live_frames=",drawn," reveal=",fades," covered_ms=",span," lock=",protected)
+		check(drawn>=3 and fades>=2 and span>=0 and protected and loader.panel.modulate.a==1.,"first full-size draw behind the desk, gradual reveal, ready for next load")
 	check(inspected and backwards.is_empty() and last_value==100.,"preparation progress stays monotonic across ownership change")
 	var lookout=loader.panel.find_child("NightWindows",true,false)
 	check(lookout.beat==-1 and not lookout.is_processing(),"no window response in the residence")

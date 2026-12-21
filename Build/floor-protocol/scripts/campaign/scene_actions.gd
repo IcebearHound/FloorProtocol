@@ -1,5 +1,6 @@
 extends RefCounted
 ## World interactions keep their shortcuts; conversations use a shared choice menu.
+const Water=preload("res://scripts/campaign/dispenser_meter.gd")
 const KEYS=[KEY_E,KEY_Q,KEY_C,KEY_V,KEY_Z,KEY_X,KEY_H,KEY_J,KEY_K,KEY_L,KEY_U,KEY_O,KEY_P,KEY_Y]
 const NAMES=["E","Q","C","V","Z","X","H","J","K","L","U","O","P","Y"]
 var c
@@ -114,8 +115,8 @@ func hints(key: String) -> String:
 	if not light_hint.is_empty(): return light_hint
 	var furniture_hint=c.furniture.hint(key)
 	if not furniture_hint.is_empty(): return furniture_hint
-	if key.begins_with("water_") and c.Nutrition.drawn(c.public,c.game.multiplayer.get_unique_id(),key):
-		return "已取水 · 每人每台仅一次"
+	if key.begins_with("water_") and c.Layout.active(c):
+		return Water.offer(c,key).hint
 	var cabinet=c.wardrobe.cabinets.rig(key)
 	if is_instance_valid(cabinet):
 		CabinetPolicy.apply(cabinet)
@@ -241,6 +242,14 @@ func input(event: InputEvent) -> bool:
 	if conversation(key) and talking.is_empty():
 		if code==KEY_E:
 			begin(key)
+			return true
+		return false
+	# Use a fresh decision even between replication ticks. A hidden Drink
+	# binding must never shift Fill onto E or send the previous action.
+	if key.begins_with("water_") and c.Layout.active(c) and code in [KEY_E,KEY_Q]:
+		var tap=Water.offer(c,key)
+		if (tap.drink if code==KEY_E else tap.fill):
+			c.request("water_source","drink" if code==KEY_E else "fill",key)
 			return true
 		return false
 	var index=KEYS.find(code)

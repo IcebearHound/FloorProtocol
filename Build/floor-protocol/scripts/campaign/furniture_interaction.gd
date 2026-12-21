@@ -87,8 +87,14 @@ func session(id: int) -> Dictionary:
 
 func available(key: String,data: Dictionary) -> bool:
 	if not furniture.has(key): return false
-	# The enforced night search has its own group sleep, not a nap.
-	return not (furniture[key].bed and data.get("five_day",{}).get("event")=="D4-04")
+	if not furniture[key].bed: return true
+	# Waking to a sound and group sleep own the mattress. Q is a
+	# reversible nap, never an alternative way of passing the night.
+	var event=data.get("five_day",{}).get("event","")
+	if event in ["D3-06","D4-03","D4-04"]: return false
+	if event in ["D1-05","D2-04","D3-05","D4-02"] and c.State.FiveDay.active(data):
+		return not c.State.FiveDay.available(data,c.State.FiveDay.find_task(data,"rest"))
+	return true
 
 func hint(key: String) -> String:
 	if not session(c.game.multiplayer.get_unique_id()).is_empty(): return "[ Q / 空格 ] 起身"

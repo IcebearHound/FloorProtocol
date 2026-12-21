@@ -57,6 +57,7 @@ func refresh():
 	queue_redraw()
 
 func verb(pair: Array) -> String:
+	if pair[0]=="鼠标左键" and held.has(KEY_ALT) and entries.has(["Alt","回头看"]): return "转向身后"
 	if pair[0]=="Ctrl": return "点按蹲下" if game.tap_to_crouch else "按住蹲下"
 	if pair[0]=="Shift": return "点按奔跑" if game.tap_to_run else "按住奔跑"
 	return pair[1]
@@ -71,12 +72,13 @@ func _input(event):
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if event.pressed: held[code]=true
 	else: held.erase(code)
-	queue_redraw()
+	if code==KEY_ALT: refresh()
+	else: queue_redraw()
 
 func _notification(what):
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
 		held.clear()
-		queue_redraw()
+		refresh()
 
 func key(at: Vector2,key_name: String,w: float,h: float):
 	var active=held.has(KEYS[key_name])
