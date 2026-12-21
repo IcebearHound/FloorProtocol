@@ -17,6 +17,8 @@ var view_light: OmniLight3D
 # this first-person pose is separate; the original actor is not re-posed.
 var press_arm
 var press_amount=0.
+const Jacket=preload("res://scripts/campaign/insulating_cuff.gd")
+var rolled=[]
 var patient_arm: Node3D
 var view_rig: Skeleton3D
 var view_solver: SkeletonModifier3D
@@ -153,6 +155,7 @@ func build_patient_arm(p) -> bool:
 	if not is_instance_valid(source_rig) or not equipment.chains.has("right") or not equipment.palms.has("right"): return false
 	var chain=equipment.chains.right
 	patient_arm=Node3D.new(); patient_arm.name="InjuryOriginalRightArm"; surface_root.add_child(patient_arm); patient_arm.hide()
+	rolled=Jacket.roll(patient_arm)
 	view_rig=Skeleton3D.new(); patient_arm.add_child(view_rig)
 	for bone in source_rig.get_bone_count():
 		view_rig.add_bone(source_rig.get_bone_name(bone))
@@ -240,6 +243,7 @@ func patient_arm_pose(p,progress: float,treated: bool,resting: bool,bottle: Node
 		var source: MeshInstance3D=row.source.get_ref()
 		row.copy.global_transform=view_rig.global_transform*(source_rig.global_transform.affine_inverse()*source.global_transform)
 		row.copy.visible=source.visible
+	Jacket.push_up(rolled,view_solver,"right")
 	patient_arm.show()
 	if palm_up:
 		var up:=hand_frame.x
@@ -413,13 +417,26 @@ func local_dressing(pose: Transform3D,mode: String,progress: float,treated: bool
 		cloth.shader.code="""shader_type spatial;
 render_mode cull_disabled;
 uniform float wound_coverage = 1.0;
-uniform vec4 tint : source_color = vec4(0.765,0.737,0.635,1.0);
+uniform sampler2D weave : source_color, repeat_disable, filter_linear_mipmap;
 void fragment() {
 	if (UV.y > wound_coverage) { discard; }
-	ALBEDO = tint.rgb * (0.97 + sin(UV.x*147.0)*sin(UV.y*214.0)*0.03);
-	ROUGHNESS = 0.97;
+	// Only the unprinted muslin side of the very same dressing pack.
+	float lap = UV.y*6.0 - UV.x + 0.088*sin(UV.x*18.84956);
+	float cotton = texture(weave,vec2(.027+.419*UV.x,.084+.825*UV.y)).r;
+	if (OUTPUT_IS_SRGB) { cotton *= cotton; }
+	float ridge = fract(lap);
+	float edge = 1.0-smoothstep(.025,.147,ridge);
+	float thread = smoothstep(.81,.89,ridge)*(1.0-smoothstep(.9,.99,ridge));
+	float loose = exp2(-58.0*min(UV.y,1.0-UV.y));
+	float stain = smoothstep(.63,.98,cos(6.283185*UV.x-.38))*(1.-smoothstep(.05,.35,abs(UV.y-.57)));
+	vec3 dye = mix(vec3(.97,.96,.89),vec3(.64,.42,.27),stain*(.31+smoothstep(.4,.77,cotton)));
+	ALBEDO = dye*(.26+cotton*.63)*(1.0-.38*edge+.17*thread-.16*loose);
+	if (OUTPUT_IS_SRGB) { ALBEDO = sqrt(ALBEDO); }
+	ROUGHNESS = .95;
+	SPECULAR = .12;
 }
 """
+		cloth.set_shader_parameter("weave",preload("res://assets/fieldwork/clinic_linen.png"))
 		local_cloth.material_override=cloth
 		local_pad=dressing.get_node("SealedPad").duplicate() as MeshInstance3D
 		local_pad.name="FittedPad"; dressing.add_child(local_pad)

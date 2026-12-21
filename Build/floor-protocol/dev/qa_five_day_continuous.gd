@@ -1662,6 +1662,13 @@ func capture_medical_processing(original_token: String) -> bool:
 		if game.players.size()==1:
 			ok=check(not indicator.current.get("wrap",{}).get("handoff",true) and not c.objective_hud.visible,"no solo handoff or duplicate objective while wrapping") and ok
 		ok=check(indicator.current.get("status","")=="active","a held E shows active cloth, not the paused cue") and ok
+		if game.players.size()==1:
+			var aide=visuals.press_arm
+			if not check(is_instance_valid(aide) and aide.visible and aide.cuff[0].is_visible_in_tree(),"both clothed arms in view during self care"): return false
+			var palm=aide.solver.world_pose(aide.solver.chains.left.hand).origin
+			var sleeve_gap=palm.distance_to(aide.cuff[0].global_position)
+			check(sleeve_gap<.002 and aide.cuff[0].layers==2 and visuals.rolled[0].is_visible_in_tree(),"full sleeve meets the left wrist when the right is rolled")
+			check(visuals.local_cloth.material_override.get_shader_parameter("weave")!=null,"opening the field pack reveals its real gauze")
 		await capture_endpoint("medical-wrapping")
 	# Pause through the actual key release before consulting the backup card.
 	# Encoding a screenshot must not finish the remaining care hold first.

@@ -8,11 +8,18 @@ var copies=[]
 var contact: Vector3
 var thumb_side=1.
 
+const Jacket=preload("res://scripts/campaign/insulating_cuff.gd")
+var cuff=[]
+
 func build(p):
 	hide()
 	var equipment=p.equipment
 	original=equipment.rig
 	if not equipment.chains.has("left") or not equipment.palms.has("left"): return
+	cuff=Jacket.install(self)
+	for piece in cuff:
+		piece.layers=2
+		piece.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 	rig=Skeleton3D.new()
 	add_child(rig)
 	for bone in original.get_bone_count():
@@ -64,6 +71,7 @@ func support(p,model: Node3D,base: Basis,box: AABB,item: String):
 	for finger in anatomy.fingers:
 		var angle=[0.,.12,.16,.12][mini(int(finger[1]),3)]
 		solver.orient(finger[0],Basis(-palm.z,angle)*solver.world_pose(finger[0]).basis.orthonormalized())
+	Jacket.follow(cuff,{"shoulder":solver.world_pose(chain.arm),"forearm":solver.world_pose(chain.forearm),"skin_hand":solver.world_pose(chain.hand),"palm":Transform3D(frame,Vector3.ZERO)})
 	for row in copies:
 		row[1].global_transform=rig.global_transform*original.global_transform.affine_inverse()*row[0].global_transform
 		row[1].visible=row[0].visible
@@ -96,6 +104,7 @@ func wrap(p,arm: Transform3D,progress: float,amount: float):
 	for finger in anatomy.fingers:
 		var angle=[0.,.12,.33,.17][mini(int(finger[1]),3)]
 		solver.orient(finger[0],Basis(frame.z,angle*thumb_side)*solver.world_pose(finger[0]).basis.orthonormalized())
+	Jacket.follow(cuff,{"shoulder":solver.world_pose(chain.arm),"forearm":solver.world_pose(chain.forearm),"skin_hand":solver.world_pose(chain.hand),"palm":Transform3D(frame,Vector3.ZERO)})
 	for row in copies:
 		row[1].global_transform=rig.global_transform*original.global_transform.affine_inverse()*row[0].global_transform
 		row[1].visible=row[0].visible

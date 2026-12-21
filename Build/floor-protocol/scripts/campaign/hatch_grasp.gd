@@ -1,10 +1,10 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## Wrist, nail beds and a cuff caught in the opening. Each finger pivots
 ## at the heel of the palm; the arm stays rooted in the actual split.
-const SKIN=Color("99a599")
-const COLD=Color("586576")
-const JOINT=Color("80585d")
-const NAIL=Color("35222b")
+const SKIN=Color("c6ad92")
+const COLD=Color("9a8978")
+const JOINT=Color("966c66")
+const NAIL=Color("8f7054")
 const WRIST=Vector3(-.063,0,-.09)
 const RING=16
 var limb: MeshInstance3D
@@ -15,9 +15,10 @@ var vertices=0
 
 func build(parent: Node3D):
 	parent.add_child(self)
-	var mat=StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo=true; mat.vertex_color_is_srgb=true
-	mat.roughness=.51; mat.metallic_specular=.33; mat.cull_mode=BaseMaterial3D.CULL_DISABLED
+	var mat=ShaderMaterial.new()
+	mat.shader=preload("res://shaders/under_oak.gdshader")
+	mat.set_shader_parameter("salt",preload("res://assets/fieldwork/rain_limewash.png"))
+	mat.set_shader_parameter("twill",preload("res://scripts/campaign/residential_mesh.gd").LINEN)
 	var surface=SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Millimetres, Y towards the patient's wrist. The thumb hooks around
@@ -33,37 +34,55 @@ func build(parent: Node3D):
 	for i in 4:
 		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 		var y=-34.+i*23.
-		var tip=[-8.,10.,19.,12.][i]
-		var spread=[-8.,-4.,2.,10.][i]
+		var tip=[-6.,12.,20.,9.][i]
+		var spread=[-11.,-3.,3.,13.][i]
 		var heel=Vector3(-39,y,-52)
-		var end=Vector3(tip,y+spread,46.-i)
-		var knuckle=Vector3(-35,y+spread*.4,43)
+		var end=Vector3(tip,y+spread,46.-.62*i)
+		var knuckle=Vector3(-31-absf(i-1.65)*4.,y+spread*.4,47.-absf(i-1.7)*4.)
 		sweep(surface,[
 			[heel,12.,14.,COLD],[Vector3(-52,y,-18),11.,12.,SKIN],
 			[Vector3(-55,y,8),11.,11.,JOINT],[Vector3(-48,y,30),8.,9.,SKIN],
 			[knuckle+Vector3(-6,0,-5),10.,11.,COLD],[knuckle,11.,12.,SKIN],
 			[knuckle+Vector3(4,0,2),10.,10.,JOINT],[knuckle+Vector3(6,0,3),9.,10.,COLD],
-			[knuckle.lerp(end,.54)+Vector3(0,0,5),7.,8.,SKIN],
-			[end+Vector3(-11,0,3),8.8,9.5,JOINT],[end+Vector3(-8,0,3),8.,8.4,SKIN],
+			[knuckle.lerp(end,.44)+Vector3(0,0,5),7.,8.,SKIN],
+			[end+Vector3(-12,0,4),8.7,9.5,JOINT],[end+Vector3(-8,0,3),8.,8.4,SKIN],
 			[end,7.,7.,JOINT],[end+Vector3(5,0,-4),5.,4.,NAIL]])
 		sweep(surface,[[end+Vector3(-10,0,10),4.,1.,JOINT],[end+Vector3(-7,0,11),6.,1.6,NAIL],
 			[end+Vector3(1,0,8),6.,2.8,Color("443034")],[end+Vector3(9,1,0),4.,2.,Color("24171a")],
-			[end+Vector3(13+i,2,-10),.3,.5,Color("7f493c")]])
+			[end+Vector3(13+i,2,-10),.3,.5,Color("cfb18e")]],false,false,true)
 		var digit=part(surface,mat)
 		digits.append([digit,heel*.001])
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	# Bow and ridges run along the connecting arm rather than the camera.
-	# The torn sleeve darkens into the gap, not into a visible flat cap.
-	var cloth=Color("292532")
-	sweep(surface,[[Vector3(-1,0,0),29.,26.,COLD],[Vector3(4,-3,4),32.,30.,SKIN],
-		[Vector3(8,-5,7),29.,27.,JOINT],[Vector3(10,-6,8),31.,28.,SKIN],
-		[Vector3(14,-9,11),29.,25.,COLD],[Vector3(20,-13,16),31.,27.,SKIN],
-		[Vector3(31,-19,23),35.,30.,COLD],[Vector3(44,-22,30),41.,34.,SKIN],
-		[Vector3(51,-22,32),46.,40.,COLD],[Vector3(61,-19,31),50.,43.,JOINT],
-		[Vector3(64,-18,30),51.,43.,Color("31222e")],[Vector3(65,-17,29),58.,52.,cloth],
-		[Vector3(68,-15,26),60.,54.,Color("504353")],[Vector3(72,-13,21),54.,46.,cloth],
-		[Vector3(74,-12,19),58.,49.,Color("40333c")],[Vector3(80,-7,12),57.,50.,cloth],
-		[Vector3(92,-2,3),52.,46.,Color("16111c")],[Vector3(106,0,0),38.,37.,Color("08070b")]],true)
+	# Taper the forearm from the two carpal bones into a skewed elbow.
+	# The axial coordinate follows the gap. Cross sections stay millimetres.
+	var cloth=Color("4b5555")
+	var fold=Color("27232a")
+	sweep(surface,[[Vector3(-1,0,0),26.,22.,COLD],[Vector3(1,1,-2),29.,26.,SKIN],
+		[Vector3(3,3,-4),34.,26.,SKIN],[Vector3(4,3,-4),31.,24.,JOINT],
+		[Vector3(6,3,-3),28.,22.,SKIN],[Vector3(10,3,0),25.,22.,COLD],
+		[Vector3(14,1,7),29.,25.,SKIN],[Vector3(18,-3,13),36.,33.,SKIN],
+		[Vector3(21,-8,17),43.,40.,JOINT],[Vector3(25,-13,19),46.,42.,SKIN],
+		[Vector3(28,-16,19),50.,43.,COLD],[Vector3(33,-18,16),51.,44.,COLD]],true)
+	# Frayed serge, a turned-back edge, crushed cuff, sleeve and elbow.
+	sweep(surface,[[Vector3(26,-15,19),44.,39.,JOINT],[Vector3(26.4,-15,19),49.,47.,fold],
+		[Vector3(26.7,-15,19),52.,49.,cloth],[Vector3(27,-14,19),56.,51.,Color("81725f")],
+		[Vector3(28,-14,19),61.,55.,cloth],[Vector3(29,-12,20),60.,54.,fold],
+		[Vector3(31,-11,21),68.,61.,Color("717164")],[Vector3(32,-11,21),66.,61.,cloth],
+		[Vector3(34,-12,22),64.,57.,fold],[Vector3(35,-13,22),69.,64.,cloth],
+		[Vector3(36,-14,23),70.,65.,Color("bc874d")],[Vector3(37,-16,23),70.,65.,Color("b59766")],
+		[Vector3(38,-17,23),70.,65.,cloth],[Vector3(40,-19,23),67.,63.,fold],
+		[Vector3(42,-20,22),71.,66.,cloth],[Vector3(44,-21,22),69.,64.,fold],
+		[Vector3(47,-22,20),77.,71.,Color("585758")],[Vector3(50,-24,19),73.,68.,cloth],
+		[Vector3(55,-23,18),67.,59.,Color("3c3b39")],[Vector3(60,-20,15),69.,62.,cloth],
+		[Vector3(66,-19,14),71.,63.,fold],[Vector3(69,-18,13),78.,72.,Color("69625f")],
+		[Vector3(75,-15,11),66.,65.,Color("333740")],[Vector3(82,-11,8),68.,61.,cloth],
+		[Vector3(91,-3,2),58.,47.,Color("262329")],[Vector3(106,0,0),37.,30.,Color("070609")]],true,true)
+	for i in [-1,1]:
+		var path=[]
+		for segment in [[0,0,20,1.],[3,4,22,2.],[6,4,19.5,1.7],[10,3,22.4,1.9],[14,1,31.,1.2],[18,-3,43,.6]]:
+			var a=Vector3(segment[0],segment[1]+i*(6.+segment[0]*.33),segment[2])
+			path.append([a,segment[3],segment[3],Color("bea580")])
+		sweep(surface,path,true)
 	limb=part(surface,mat)
 	# Folded tab at the exposed end of the shim. One installed part,
 	# independent of which rescuer is currently holding it open.
@@ -87,10 +106,10 @@ func part(surface: SurfaceTool,material: Material) -> MeshInstance3D:
 	vertices=0
 	return node
 
-func sweep(surface: SurfaceTool,rings: Array,parallel: bool=false):
+func sweep(surface: SurfaceTool,rings: Array,parallel: bool=false,fabric: bool=false,hard: bool=false):
 	var start=vertices
 	# Extra sections interpolate the creases without faceted fingers.
-	var steps=3
+	var steps=2 if fabric else 3
 	var count=(rings.size()-1)*steps+1
 	vertices+=count*RING
 	for i in count:
@@ -110,12 +129,25 @@ func sweep(surface: SurfaceTool,rings: Array,parallel: bool=false):
 			var angle=TAU*j/RING
 			var ridge=cos(5.*angle+center.x*.039)
 			var fold=sin(angle*3.+center.x*.05)
-			var radius=1.+(.066*ridge+.032*fold if parallel else .026*ridge)
+			var radius=1.+(.054*ridge+.029*fold if fabric else .018*ridge+.022*fold)
 			var point=center+(side*cos(angle)*width+front*sin(angle)*depth)*radius
-			if parallel and center.x>61.: point.x+=fold*1.65
+			if fabric:
+				point.x+=sin(angle*2.+.3)*1.46+fold*.81
+				if center.x<33.: point.x+=sin(angle*6.)*1.26
+			if parallel and not fabric and width>12.:
+				# Roll the fleshy inside towards the ulna at the cuff.
+				var angle_offset=.72*smoothstep(4.,28.,center.x)
+				point=center+(point-center).rotated(axis,angle_offset)
+			if not fabric and not hard and not parallel:
+				# Slightly flatten the pads; leave more volume on the back.
+				point+=side*(cos(angle)*.41+sin(angle*4.)*.34)
 			var mottling=sin(j*17.5+i*6.7)*cos(j*1.34-i*.54)
-			surface.set_normal((side*cos(angle)*depth+front*sin(angle)*width).normalized())
-			surface.set_color(tint.darkened(clampf(.17-.15*ridge+.13*mottling,0.,.5)))
+			var n=(side*cos(angle)*depth+front*sin(angle)*width).normalized()
+			if parallel and not fabric and width>12.: n=n.rotated(axis,.72*smoothstep(4.,28.,center.x))
+			surface.set_normal(n)
+			var dye=tint.darkened(clampf(.125-.10*ridge+.062*mottling,0.,.36)).srgb_to_linear()
+			dye.a=.18 if fabric else 1. if hard else .54 if parallel else .7
+			surface.set_color(dye)
 			surface.add_vertex(point*.001)
 			if i==0: continue
 			var l=start+(i-1)*RING+j
@@ -132,7 +164,8 @@ func loosen(escape: Dictionary):
 		var pivot: Vector3=digits[i][1]
 		var start=2.55-.61*i
 		var peel=smoothstep(start,start+.69,effort)
-		var twist=Basis(Vector3.UP,-.52*peel-help)
+		var sway=sin(PI*peel)
+		var twist=Basis(Vector3.UP,-.52*peel-help)*Basis(Vector3.RIGHT,sway*(.06-.042*i))
 		digits[i][0].transform=Transform3D(twist,pivot-twist*pivot)
 
 func anchor(gap: Vector3):

@@ -6,7 +6,7 @@ const PIN=Vector3(-.10,.22,-.17)
 class Resident extends Node3D:
 	var avatar
 	var game={"campaign":null,"state":{}}
-	var inventory={}
+	var inventory={"equipped":"hatch_bar"}
 	var local=false
 	var held_item=preload("res://scripts/held_item_state.gd").new()
 	var crouching=false
@@ -79,7 +79,7 @@ func run():
 			check(error<.035,"release target %.4f"%error)
 			path.append(sample.wrist)
 		check(path.size()==4 and path[1].distance_to(path[0])>.08 and path[2].y-path[1].y>.06 and path[2].distance_to(path[3])>.12,"three distinct movements")
-		p.held_item.current="none"; a.locomotion="injured_guard"
+		p.held_item.current="none"; p.inventory.equipped=""; a.locomotion="injured_guard"
 		a.animation.play("motion/injured_guard"); a.animation.pause(); a.animation.seek(.4,true)
 		for clock in [5.,5.5]:
 			contact.update(PIN,0.,false,{},clock)

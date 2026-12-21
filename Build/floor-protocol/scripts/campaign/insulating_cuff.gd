@@ -66,3 +66,36 @@ func pleats(rings: Array):
 			point(radial*radius+Vector3.UP*(y+shift),normal,tint)
 		if previous>=0: join(previous,steps)
 		previous=start
+
+# Push the same working jacket up above the bite; the bandage has to
+# touch the original skin along the middle of the exposed forearm.
+static func roll(mounting: Node3D):
+	var parts=install(mounting)
+	for part in parts:
+		part.layers=2; part.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	var tuck=new()
+	tuck.rolled_end()
+	parts[0].mesh=tuck.bake()
+	return parts
+
+func rolled_end():
+	turn(Vector3.ZERO,[Vector2(.026,.023),Vector2(.043,.001),Vector2(.049,.002),Vector2(.053,.008),Vector2(.054,.011),Vector2(.059,.018),Vector2(.057,.027),Vector2(.061,.033),Vector2(.06,.047),Vector2(.065,.056),Vector2(.064,.076),Vector2(.053,.083),Vector2(.02,.083)],FABRIC,CLOTH,26)
+	turn(Vector3.ZERO,[Vector2(.05,.003),Vector2(.054,.005),Vector2(.054,.007),Vector2(.053,.009)],SEAM,CLOTH)
+	for n in 4:
+		var y=.013+n*.0028
+		turn(Vector3.ZERO,[Vector2(.057,y),Vector2(.059,y+.001),Vector2(.057,y+.002)],HEM,CLOTH)
+	turn(Vector3.ZERO,[Vector2(.058,.022),Vector2(.06,.023),Vector2(.06,.026),Vector2(.057,.027)],TAPE,PAINT)
+	var buckle=Basis(Vector3.UP,-.38)
+	soft(buckle*Vector3(0,.043,.059),Vector3(.022,.008,.041),.006,SADDLE,CLOTH,buckle*FACE)
+	stud(buckle*Vector3(0,.037,.063),.48,buckle*FACE)
+
+static func push_up(parts: Array,eq,side: String):
+	var arm=eq.chains[side]
+	var shoulder=eq.world_pose(arm.arm).origin
+	var elbow=eq.world_pose(arm.forearm).origin
+	var toward=eq.world_pose(arm.hand).origin-elbow
+	var inside=elbow-shoulder
+	var span=minf(.058,toward.length()*.228)
+	var lateral=toward.cross(inside).normalized()
+	align(parts[0],elbow+toward.normalized()*span,elbow,lateral,.058)
+	align(parts[1],elbow,shoulder,lateral,.271)

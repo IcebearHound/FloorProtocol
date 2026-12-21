@@ -78,6 +78,19 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(h.state().pin_spent and int(w.preparation.reserve.state().goods.parts)==before-1 and not Items.owned(c.public,p.peer_id).has("hatch_bar"),"seat consumes one pin and removes the held prop"): return false
 			var wound=w.wound_visuals
 			if not check(wound.grip.visible and wound.fingers.is_visible_in_tree() and wound.patient_arm.visible and not c.panel.visible,"the trapped arm is the local player's skinned arm, not a popup"): return false
+			var cloth=wound.rolled
+			var gap_mark=h.fittings.split.global_position
+			var blade=wound.fingers.limb
+			var arm=wound.view_solver.chains.right
+			var elbow=wound.view_solver.world_pose(arm.forearm).origin
+			var wrist=wound.view_solver.world_pose(arm.hand).origin
+			var slip=blade.to_global(Vector3(.100,0,0)).distance_to(gap_mark)
+			var cuff=cloth[0].global_position
+			var relative=(cuff-elbow).dot(wrist-elbow)/elbow.distance_squared_to(wrist)
+			print("CUFF lip_mm=",slip*1000.," wrist=",wrist," elbow=",elbow," roll=",relative," forearm=",blade.global_basis.x.length()*.1)
+			check(cloth[0].is_visible_in_tree() and cloth[0].layers==2 and relative>.1 and relative<.24,"the rolled jacket clears the grip")
+			check(cloth[1].global_position.distance_to(elbow)<.002,"sleeve tracks the live elbow")
+			check(slip<.001 and blade.material_override is ShaderMaterial,"anchored hand and skin finish")
 			if not check(h.rod.visible and h.fittings.stem.visible and h.rod.position.z<h.at.z-.10,"red handle is visible clear of the spare bar"): return false
 			key(KEY_TAB); key(KEY_TAB,false); key(KEY_B); key(KEY_B,false); await step(3)
 			if not check(not c.panel.visible and not c.campaign_inventory.slots.visible and not c.handbook.quickbar.visible and not c.crosshair.visible,"a trapped hand cannot open inventory or phone; equipment shortcuts withdraw"): return false
