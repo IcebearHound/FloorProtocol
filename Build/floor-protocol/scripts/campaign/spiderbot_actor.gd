@@ -10,38 +10,55 @@ var visual: Node3D
 var skeleton: Skeleton3D
 var light: SpotLight3D
 var area: Area3D
-var phase=0.0
-var gait=0.0
-var rest_rotations={}
+const Walker=preload("res://scripts/campaign/service_walker.gd")
+var gait: Walker.Trot
 var ready_to_restore=true
 var safe=Vector3.ZERO
+var shade: MultiMeshInstance3D
 func build():
 	collision_layer=2; collision_mask=9; floor_snap_length=.28; floor_constant_speed=true
-	var lib=preload("res://scripts/asset_library.gd").new(); visual=lib.instantiate("neighborhood/spiderbot"); visual.name="SpiderBotAsset"; add_child(visual)
-	var b=lib.bounds(visual); var factor=.44/b.size.x; visual.scale*=factor; visual.position-=Vector3(b.get_center().x,b.position.y,b.get_center().z)*factor
-	for mesh in visual.find_children("*","MeshInstance3D",true,false):
-		for surface in mesh.mesh.get_surface_count():
-			var material=mesh.get_active_material(surface)
-			if material is StandardMaterial3D:
-				material=material.duplicate(); material.albedo_color=Color("263638") if "Dark" in material.resource_name else Color("aab7af"); material.metallic=.35; material.roughness=.65; mesh.set_surface_override_material(surface,material)
-	var bones=visual.find_children("*","Skeleton3D",true,false)
-	if not bones.is_empty():
-		skeleton=bones[0]
-		for i in [3,4,7,8,11,12,15,16]: rest_rotations[i]=skeleton.get_bone_pose_rotation(i)
+	visual=Node3D.new(); visual.name="SpiderBotAsset"; add_child(visual)
+	gait=Walker.assemble(visual,preload("res://scripts/asset_library.gd").new())
+	skeleton=gait.rig
+	footprint()
 	var shape=CollisionShape3D.new(); shape.name="Chassis"; shape.shape=CapsuleShape3D.new(); shape.shape.radius=.19; shape.shape.height=.39; shape.position.y=.205; add_child(shape)
 	area=Area3D.new(); area.name="Interaction"; area.position.y=.2; area.collision_layer=4; area.collision_mask=0; area.set_meta("campaign_target","spiderbot"); area.set_meta("title","SpiderBot · 检修机器狗"); add_child(area)
 	shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.52,.42,.52); area.add_child(shape)
-	light=SpotLight3D.new(); light.name="InspectionLamp"; light.position=Vector3(0,.28,-.19); light.spot_range=9; light.spot_angle=48; light.light_energy=1.6; light.light_color=Color("bbd0c1"); light.shadow_enabled=true; add_child(light)
-	var lens=MeshInstance3D.new(); lens.name="Lens"; lens.mesh=SphereMesh.new(); lens.mesh.radius=.025; lens.mesh.height=.05; lens.position=Vector3(0,.28,-.21)
-	var material=StandardMaterial3D.new(); material.albedo_color=Color("263b36"); material.metallic=.8; material.roughness=.18; lens.material_override=material; add_child(lens)
-	var mount=MeshInstance3D.new(); mount.name="OpticalBracket"; mount.mesh=BoxMesh.new(); mount.mesh.size=Vector3(.045,.045,.15); mount.position=Vector3(0,.28,-.135); mount.material_override=material; add_child(mount)
+	light=SpotLight3D.new(); light.name="InspectionLamp"; light.position=Vector3(0,.28,-.241); light.spot_range=9; light.spot_angle=48; light.light_energy=1.6; light.light_color=Color("bbd0c1"); light.shadow_enabled=true; add_child(light)
+
 func animate(delta: float,speed: float):
-	gait=move_toward(gait,clampf(speed/1.5,0,1),delta*5); phase+=delta*9*maxf(.3,gait)
-	if not skeleton: return
+	gait.advance(self,delta,speed)
+	# The low lamp cannot cast useful contact shadows beneath its own
+	# housing. Keep the five soft occluders on the support plane only.
+	shade.visible=absf(velocity.y)<.7
+	if not shade.visible: return
 	for i in 4:
-		var wave=sin(phase+(PI if i in [0,3] else 0)); var upper=[3,7,11,15][i]; var lower=[4,8,12,16][i]
-		skeleton.set_bone_pose_rotation(upper,rest_rotations[upper]*Quaternion(Vector3.UP,wave*.14*gait))
-		skeleton.set_bone_pose_rotation(lower,rest_rotations[lower]*Quaternion(Vector3.RIGHT,maxf(0,wave)*.18*gait))
+		var leg=gait.knees[i]
+		var local=skeleton.transform*skeleton.get_bone_global_pose(leg.first+2)
+		var contact=Vector3(local.origin.x,0,local.origin.z)
+		var strength=1.-smoothstep(.003,.034,local.origin.y-leg.r.y-.01)
+		shade.multimesh.set_instance_transform(i+1,Transform3D(Basis.IDENTITY*(.16*strength+.008),contact+contact.normalized()*.019))
+
+func footprint():
+	var gradient=Gradient.new()
+	gradient.colors=PackedColorArray([Color(0,0,0,.66),Color(0,0,0,.40),Color(0,0,0,0)])
+	gradient.offsets=PackedFloat32Array([0.,.43,1.])
+	var stain=GradientTexture2D.new()
+	stain.width=64; stain.height=64; stain.fill=GradientTexture2D.FILL_RADIAL
+	stain.fill_from=Vector2(.5,.5); stain.fill_to=Vector2(.5,0); stain.gradient=gradient
+	var material=StandardMaterial3D.new()
+	material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.albedo_texture=stain
+	var plane=PlaneMesh.new(); plane.size=Vector2.ONE; plane.material=material
+	shade=MultiMeshInstance3D.new(); shade.name="SoleContact"
+	shade.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shade.multimesh=MultiMesh.new(); shade.multimesh.transform_format=MultiMesh.TRANSFORM_3D
+	shade.multimesh.mesh=plane; shade.multimesh.instance_count=5
+	shade.multimesh.set_instance_transform(0,Transform3D(Basis.IDENTITY*.441,Vector3.ZERO))
+	shade.position.y=.017
+	add_child(shade)
+
 func request_jump():
 	if jump_cooldown<=0: jump_buffer=.15
 func cancel_jump():

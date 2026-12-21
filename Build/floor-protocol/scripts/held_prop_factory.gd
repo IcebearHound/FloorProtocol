@@ -8,9 +8,9 @@ const FLASHLIGHT_GRIP=Vector3(0,-0.017794117,0.0125)
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
 const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
-const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio"]
+const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio","spiderbot"]
 const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","cloth","portable_power","water"]
-const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","spiderbot":"neighborhood/spiderbot","radio":"devices/radio",
+const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","radio":"devices/radio",
 	"water_cargo":"office/water_cooler_bottle"}
 static func create(key: String,library) -> Node3D:
 	if preload("res://scripts/story_document_model.gd").supports(key): return preload("res://scripts/story_document_model.gd").create(key,library)
@@ -30,6 +30,12 @@ static func create(key: String,library) -> Node3D:
 	var holder=Node3D.new(); holder.name="Held_"+key
 	if key=="parcel":
 		holder.add_child(preload("res://scripts/campaign/post_carton.gd").aunt(.32))
+		return holder
+	if key=="spiderbot":
+		var model=preload("res://scripts/campaign/service_walker.gd").portable(library)
+		holder.add_child(model)
+		model.scale=Vector3.ONE*.72
+		model.position.y=-.112
 		return holder
 	if key=="camera":
 		preload("res://scripts/campaign/patrol_lens.gd").carry(holder,library)

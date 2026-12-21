@@ -417,12 +417,22 @@ func tick(delta: float):
 	if not s.get("owned",true):
 		actor.hide(); actor.area.collision_layer=0; actor.collision_layer=0; actor.light.hide(); return
 	actor.visible=not s.packed; actor.area.collision_layer=0 if s.packed else 4; actor.collision_layer=0 if s.packed else 2; actor.light.visible=not s.packed and s.battery>0 and s.lamp
+	actor.gait.lit(actor.light.visible)
 	if c.game.authority:
 		mix_inputs()
 		if not c.paused and not c.failure and not s.packed:
 			if not window_transfer.is_empty():
 				advance_window_transfer(delta); return
 			if actor.ready_to_restore:
+				# A pre-deck parking height is not a wall collision. Keep the
+				# recorded footprint and heading, then run the normal clearance test.
+				var pad=dock_visuals.get(home())
+				if is_instance_valid(pad) and pad.has_node("InductionBed"):
+					var local_at=pad.to_local(actor.global_position)
+					var level=preload("res://scripts/campaign/induction_bed.gd").DECK-.01+.0002
+					if absf(local_at.x)<.352 and absf(local_at.z)<.34 and local_at.y>=-.016 and local_at.y<level:
+						local_at.y=level
+						actor.global_position=pad.to_global(local_at)
 				# Check the robot's own capsule: a human capsule cannot fit its duct.
 				var query=PhysicsShapeQueryParameters3D.new(); query.shape=actor.get_node("Chassis").shape; query.transform=Transform3D(Basis.IDENTITY,actor.global_position+Vector3.UP*.205); query.collision_mask=9
 				var ground=PhysicsRayQueryParameters3D.create(actor.global_position+Vector3.UP*.2,actor.global_position-Vector3.UP*.4,9)

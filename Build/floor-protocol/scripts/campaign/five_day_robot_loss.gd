@@ -136,7 +136,9 @@ func wreck_tick(_delta: float,s: Dictionary):
 	var bot=c.spiderbot.actor; var now=float(c.public.total_time); var age=maxf(0,now-float(s.get("destroyed_at",0))); var lost=now>=float(s.get("signal_lost_at",0))
 	bot.position=Vector3(s.position[0],s.position[1],s.position[2]); bot.rotation.y=float(s.yaw); bot.velocity=Vector3.ZERO; bot.visible=not s.packed; bot.area.collision_layer=0; bot.light.visible=false
 	if wreck_id!=bot.get_instance_id():
-		wreck_id=bot.get_instance_id(); bot.visual.rotation.z=PI/2
+		wreck_id=bot.get_instance_id()
+		bot.gait.settle(); bot.gait.lit(false); bot.gait.sounding(false,0.); bot.shade.hide()
+		bot.visual.transform=Transform3D(Basis(Vector3.BACK,PI*.5),Vector3(.123,0,0))
 		impact_bearing=float(s.yaw)
 		var attacker=w.actors.get("lure_flank_0")
 		if is_instance_valid(attacker):
@@ -144,7 +146,9 @@ func wreck_tick(_delta: float,s: Dictionary):
 			if Vector2(vector.x,vector.z).length()>.38: impact_bearing=atan2(-vector.x,-vector.z)
 		var bounds=preload("res://scripts/asset_library.gd").new().bounds(bot.visual); bot.visual.position.y+=.015-bounds.position.y
 		for key in ["spiderbot_wreck_shell","spiderbot_motor_audio"]:
-			bot.add_child(w.Assets.instantiate(key))
+			var damage=w.Assets.instantiate(key)
+			if key=="spiderbot_wreck_shell": bot.Walker.wreck(damage)
+			bot.add_child(damage)
 	var viewing=c.spiderbot.viewing()
 	var console=c.spiderbot.console
 	if viewing and is_instance_valid(console) and console.is_visible_in_tree() and not console.dead:

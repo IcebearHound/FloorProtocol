@@ -83,9 +83,13 @@ static func instantiate(key: String) -> Node3D:
 		return preload("res://scripts/campaign/field_clinic.gd").kit() if key=="medical_kit" else preload("res://scripts/campaign/field_clinic.gd").packet()
 	if definition.has("audio"):
 		var audio=AudioStreamPlayer3D.new(); audio.name=key; audio.stream=load(definition.audio); audio.set_meta("asset_key",key); return audio
+	if key=="spiderbot":
+		var body=preload("res://scripts/campaign/service_walker.gd").portable(preload("res://scripts/asset_library.gd").new())
+		body.add_to_group("travelling_prop")
+		return body
 	if definition.has("library"):
 		var prop=preload("res://scripts/asset_library.gd").new().instantiate(definition.library)
-		if key in ["medical_flashlight","radio","spiderbot","hatch_brace_pipe"]:
+		if key in ["medical_flashlight","radio","hatch_brace_pipe"]:
 			prop.add_to_group("travelling_prop")
 		return prop
 	var path=str(definition.get("scene",""))

@@ -4051,6 +4051,7 @@ func preparation_robot_route() -> bool:
 			if not check(c.prompt.text.contains("拿出机器狗") and not c.prompt.text.contains("[ R ]"),"undeployed charger offers carried unit without premature link"): return false
 			key(KEY_E); key(KEY_E,false); await step(40)
 			if not check(p.inventory.equipped=="spiderbot","charger E takes out the actual owned robot"): return false
+		await capture_endpoint("folded-walker")
 		if not check(c.prompt.text.contains("放上充电座"),"held device gets a specific placement verb"): return false
 		if not check(c.aim()=="spider_dock","normal ray selects original charger with owned robot in hands"): return false
 		key(KEY_E); key(KEY_E,false); await step(40)

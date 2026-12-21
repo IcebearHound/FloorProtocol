@@ -1,9 +1,11 @@
 extends RefCounted
-## Authored once in dev/author_spiderbot_dock_polish.gd; no runtime mesh generation.
+## The original controller, charger and contacts accept a raised induction bed.
+const Bed=preload("res://scripts/campaign/induction_bed.gd")
 const SCENE=preload("res://assets/devices/spiderbot_dock.tscn")
 static func build(parent: Node3D,at: Vector3) -> Node3D:
 	var dock=SCENE.instantiate() as Node3D
 	dock.name="Dock"; parent.add_child(dock); dock.position=at
+	Bed.new().fit(dock)
 	return dock
 
 static func fit_relay(gameplay: Node3D,dock: Node3D):
@@ -26,6 +28,7 @@ static func apply(map: Node3D):
 		var old=gameplay.get_node("Dock") as Node3D; var pose=old.transform
 		if old.get_meta("design_revision","")!="v088-industrial-polish-1":
 			old.free(); old=build(gameplay,pose.origin); old.transform=pose
+		Bed.new().fit(old)
 		fit_relay(gameplay,old)
 	map.set_meta("spiderbot_dock_polished",true)
 
@@ -35,6 +38,7 @@ static func set_status(dock: Node3D,state: String):
 	var light=dock.get_node("StatusLamp") as MeshInstance3D
 	if not dock.has_meta("status_material_unique"):
 		light.material_override=light.get_active_material(0).duplicate()
+		dock.get_node("EdgeLights").material_override=light.material_override
 		dock.set_meta("status_material_unique",true)
 	var material=light.material_override as StandardMaterial3D
 	var color=Color("a9cfc1") if state=="charged" else Color("edd6a1") if state=="charging" else Color("647e87")

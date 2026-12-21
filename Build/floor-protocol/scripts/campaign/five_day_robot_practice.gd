@@ -16,7 +16,8 @@ var w:
 var c
 var moved=[]
 var item: Node3D
-const MeshKit=preload("res://scripts/campaign/residential_mesh.gd")
+const MeshKit=preload("res://scripts/campaign/casting_surface.gd")
+const Walker=preload("res://scripts/campaign/service_walker.gd")
 var sound: AudioStreamPlayer3D
 
 func can_unpack() -> bool:
@@ -50,7 +51,7 @@ func can_lift(s: Dictionary,bot: Node3D) -> bool:
 # chassis. Only remove inward motion: backing off and steering still work.
 func approach_cell(motion: Vector3,bot: Node3D,delta: float) -> Vector3:
 	var f=c.model.data.five_day
-	if f.event!="D4-02" or not f.done.has("power"): return motion
+	if f.event!="D4-02" or not f.world.get("preparation",{}).get("stock_received",false): return motion
 	var s=f.world.get("preparation",{})
 	if s.get("cargo",false) or s.get("fetch_returned",false): return motion
 	var offset: Vector3=FETCH-bot.position; offset.y=0
@@ -92,7 +93,9 @@ func assist(delta: float,entry: Dictionary,id: int,bot: Node3D) -> Vector3:
 	var pilot=entry.pilot; var route=[DOCK] if s.get("cargo",false) else return_route()
 	var offset: Vector3=route[pilot.next]-bot.position; offset.y=0
 	var distance=offset.length()
-	if distance<.16:
+	# Only the last leg needs contact precision. At the other waypoints
+	# keep the original allowance for turning through the shutter.
+	if distance<(.055 if pilot.next==route.size()-1 else .16):
 		if pilot.next==route.size()-1:
 			entry.erase("pilot")
 		else:
@@ -137,21 +140,45 @@ func setup(world):
 # on the carrier. Orange corners and pole marks read in the low optics.
 func build_cell():
 	var m=MeshKit.new()
-	var rubber=Color("202728"); var yellow=Color("ffa431"); var ivory=Color("fff1b5")
-	m.soft(Vector3(0,.086,0),Vector3(.237,.153,.145),.014,yellow)
-	for y in [.013,.149]: m.soft(Vector3(0,y,0),Vector3(.248,.025,.157),.013,rubber)
-	for x in [-.087,.087]:
-		m.soft(Vector3(x,.083,0),Vector3(.022,.15,.154),.005,rubber)
-		m.turn(Vector3(x,.161,0),[Vector2(.021,0),Vector2(.021,.013),Vector2(.013,.015),Vector2(.013,.024)],Color("d55934") if x>0 else Color("bac1ba"),m.METAL)
-	for side in [-1,1]:
+	var rubber=Color("202728"); var ivory=Color("fff1c9")
+	m.soft(Vector3(0,.086,0),Vector3(.237,.153,.145),.014,Color.WHITE,m.ORANGE)
+	for y in [.013,.149]:
+		m.soft(Vector3(0,y,0),Vector3(.248,.025,.157),.013,Color.WHITE,m.RUBBER)
+		m.soft(Vector3(0,y+.002,0),Vector3(.249,.005,.158),.014,Color.WHITE,m.IRON)
+	for x in [-.093,.093]:
+		var top=Vector3(x,.161,0)
+		var cap=Color("b43924") if x>0 else Color("bac1ba")
+		m.soft(Vector3(x,.083,0),Vector3(.019,.15,.154),.005,Color.WHITE,m.IRON)
+		m.turn(top,[Vector2(.021,0),Vector2(.021,.009),Vector2(.018,.015),Vector2(.014,.015),Vector2(.014,.024),Vector2(.012,.026),Vector2(0,.026)],cap,m.PAINT)
+		m.rod(top+Vector3.UP*.026,top+Vector3.UP*.03,.009,Color.WHITE,m.ZINC,6)
+		m.box(top+Vector3.UP*.0302,Vector3(.013,.001,.003),rubber)
+		if x>0: m.box(top+Vector3.UP*.0302,Vector3(.003,.001,.013),rubber)
+		for z in [-.055,.055]:
+			m.stud(Vector3(x,.162,z),.51,Basis.IDENTITY)
+	# Fluted end caps and two keepers straddling the mounting lugs.
+	for side in [-1.,1.]:
+		for k in range(-3,4):
+			m.soft(Vector3(side*.117,.083,.014*k),Vector3(.008,.097,.007),.003,Color("c6a57a"),m.ORANGE)
+		for x in [-.093,.093]:
+			m.casting(Vector3(x,.043,side*.078),Vector3(.029,.035,.007),.004,m.ZINC)
+			m.box(Vector3(x,.042,side*.082),Vector3(.02,.008,.003),rubber)
+			m.rod(Vector3(x-.012,.032,.083*side),Vector3(x+.012,.032,.083*side),.004,Color.WHITE,m.COPPER)
+		# Duplicated legend, read from either end. Keep + at its post.
 		var z=side*.074
-		m.box(Vector3(0,.084,z),Vector3(.123,.079,.004),ivory)
-		for i in 8: m.box(Vector3(-.047+i*.008,.066,z+side*.003),Vector3(.002+i%3*.001,.022,.003),rubber)
-		m.box(Vector3(.036,.088,z+side*.003),Vector3(.029,.006,.003),rubber)
-		m.box(Vector3(.036,.088,z+side*.003),Vector3(.006,.029,.003),rubber)
-		m.box(Vector3(-.022,.103,z+side*.003),Vector3(.065,.009,.003),rubber)
-		m.rod(Vector3(side*.057,.16,0),Vector3(side*.057,.206,0),.006,m.BRASS)
-	m.rod(Vector3(-.06,.206,0),Vector3(.06,.206,0),.012,rubber,m.PAINT)
+		m.casting(Vector3(0,.084,z),Vector3(.131,.085,.004),.006,m.PAINT,ivory)
+		for i in 12: m.box(Vector3(-.053+i*.005,.063,z+side*.0025),Vector3(.001+i%3*.001,.021,.002),rubber)
+		m.box(Vector3(.036,.088,z+side*.0025),Vector3(.029,.006,.002),rubber)
+		m.box(Vector3(.036,.088,z+side*.0025),Vector3(.006,.029,.002),rubber)
+		m.box(Vector3(-.022,.103,z+side*.0025),Vector3(.065,.009,.002),rubber)
+		var hinge=Vector3(side*.057,.165,0)
+		m.rod(hinge,hinge+Vector3.UP*.041,.006,Color.WHITE,m.COPPER,14)
+		m.rod(hinge-Vector3.BACK*.012,hinge+Vector3.BACK*.012,.011,Color.WHITE,m.ZINC,14)
+		m.rod(hinge-Vector3.BACK*.013,hinge+Vector3.BACK*.013,.006,Color.WHITE,m.RUBBER)
+		var rim=Vector3(.056*side,.206,0)
+		m.rod(rim-Vector3.RIGHT*.006,rim+Vector3.RIGHT*.006,.014,Color.WHITE,m.ZINC,16)
+	m.rod(Vector3(-.052,.206,0),Vector3(.052,.206,0),.012,Color.WHITE,m.RUBBER,18)
+	for i in range(-4,5):
+		m.rod(Vector3(i*.011-.002,.206,0),Vector3(i*.011+.002,.206,0),.0127,rubber,m.PAINT,18)
 	m.mount(item,"CarryPack")
 
 func restore():
@@ -159,6 +186,9 @@ func restore():
 		if is_instance_valid(row.node):
 			row.node.transform=row.transform
 			if row.approach!=null: row.node.set_meta("approach",row.approach)
+	# During transport the chassis owns the same scene instance, outside
+	# the short-lived story root. Retire it before resetting the episode.
+	if is_instance_valid(item) and item.get_parent()==c.spiderbot.actor: item.queue_free()
 	moved=[]; item=null; sound=null
 
 func robot_action(id: int,action: String) -> bool:
@@ -188,7 +218,9 @@ func tick(delta: float):
 		if robot.packed:
 			packed()
 		return
-	if s.get("cargo",false) and bot.position.distance_to(DOCK)<.65 and bot.grounded():
+	# A human can still unload anywhere within the old reach. Don't
+	# interrupt the pilot as soon as the pack crosses that outer radius.
+	if s.get("cargo",false) and bot.position.distance_to(DOCK)<.65 and bot.grounded() and not returning(robot):
 		s.cargo=false; s.fetch_returned=true; c.model.data.supplies.battery+=1
 		for entry in c.spiderbot.sessions.values(): entry.erase("pilot")
 		c.spiderbot.mix_inputs(); w.commit()
@@ -292,8 +324,15 @@ func visuals():
 	if not is_instance_valid(item): return
 	var f=c.public.five_day; var s=f.world.get("preparation",{}); var active=f.event=="D4-02" and s.get("stock_received",false)
 	item.visible=active and not s.get("fetch_returned",false)
-	if s.get("cargo",false) and is_instance_valid(c.spiderbot.actor): item.global_position=c.spiderbot.actor.to_global(Vector3(0,.34,0))
-	else: item.position=FETCH
+	# The remote can advance a physics frame between visual updates. Clip
+	# the cell into the vehicle's transform instead of chasing its last pose.
+	var latched=s.get("cargo",false) and is_instance_valid(c.spiderbot.actor)
+	var parent=c.spiderbot.actor if latched else w.root
+	if item.get_parent()!=parent:
+		item.reparent(parent,false)
+		item.position=Walker.CELL_SEAT if latched else FETCH
+	if is_instance_valid(c.spiderbot.actor):
+		c.spiderbot.actor.gait.sounding(s.get("bot_alarm",false),float(c.public.total_time))
 	if s.get("bot_alarm",false) and is_instance_valid(c.spiderbot.actor):
 		sound.global_position=c.spiderbot.actor.global_position
 		if sound.stream and not sound.playing: sound.play()
