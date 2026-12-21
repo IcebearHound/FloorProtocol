@@ -84,19 +84,12 @@ func setup(world):
 		var desk=Library.new().instantiate("office/desk2_weathered"); props.add_child(desk); var bounds=Library.new().bounds(desk)
 		desk.scale=Vector3(1.4,.78,.65)/bounds.size; desk.position=receiver+Vector3(x,0,-.35)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*desk.scale
 		for mesh in desk.find_children("*","MeshInstance3D",true,false): station_solids.append(collision_for(mesh))
-	var monitor=Library.new().instantiate("office/computer_monitor",true)
-	props.add_child(monitor)
-	var b=Library.new().bounds(monitor)
-	if b.size.length()>0:
-		monitor.scale=Vector3.ONE*(.47/maxf(b.size.y,.01))
-		monitor.position=receiver+Vector3(1.2,.786,-.35)-Vector3(b.get_center().x,b.position.y,b.get_center().z)*monitor.scale
 	var extension=preload("res://scripts/campaign/five_day_assets.gd").instantiate("evac_callback_phone")
 	props.add_child(extension)
 	extension.position=receiver+Vector3(-1.18,.783,-.29)
 	label("terminal_screen","",receiver+Vector3(1.2,1.062,-.122))
 	signs.terminal_screen.billboard=BaseMaterial3D.BILLBOARD_DISABLED
-	signs.terminal_screen.outline_size=0; signs.terminal_screen.pixel_size=.00159
-	signs.terminal_screen.modulate=Color("a9ecbb")
+	signs.terminal_screen.outline_size=0
 	for i in 2:
 		var actor=load("res://scripts/staff_avatar.gd").new(); props.add_child(actor); actor.build(false,i,"cast/psx/Character_24_Female_Doctor" if i==1 else "cast/psx/Character_17_Police"); actor.position=receiver+Vector3(-.39+i*.78,0,-.51); staff.append(actor)
 	self.receiver.setup(self)
@@ -553,9 +546,6 @@ func visuals(delta: float=0):
 	if visible:
 		signs.five_evac_inside.visible=not s.get("boarded",false) and opening>0
 		c.targets.five_evac_inside.set_meta("title","列车转运 · SAFE-07" if s.get("boarded",false) else "车内点名 / 全员登车")
-	if visible and not s.get("sources",{}).is_empty():
-		var train=s.sources.terminal
-		signs.terminal_screen.text=str(train.car)+"\n"+str(train.destination)+"   /   "+str(train.carriage)
 	for key in ["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic"]:
 		# Passenger/card staging has no modal interaction and retains the same
 		# physical seat while the roster waits for a disconnected original identity.

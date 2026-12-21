@@ -6,7 +6,14 @@ const RIM=Color("173e41")
 const RED=Color("d34936")
 const LACQUER=Color("ad5a31")
 const OTHER=Vector3(.025,.036,-.674)
-const REST=Vector3(.245,.013,-.172)
+# Handles are 16 mm across at the first ring and tips are only 7.
+# Pitch from one contact to the next: the mat and hob are flat;
+# a pair across the rim is supported on two chords of the porcelain.
+const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
+const FLAT_SLOPE=.0045/.2325
+const RIM_SLOPE=.0045/.260
+const RIM_LIFT=.038+.0035-.039*RIM_SLOPE
+const REST=Vector3(.245,.00755,-.172)
 const STROKES=[.095,.39,.69]
 const ANSWER=.171
 var guest=preload("res://scripts/campaign/supper_guest.gd").new()
@@ -118,27 +125,7 @@ func install(c):
 	opposite.add_child(porcelain())
 	Food.fill_bowl(opposite)
 	rice=opposite.get_node("RiceAndStew")
-	steam=MeshInstance3D.new()
-	var sheet=QuadMesh.new(); sheet.size=Vector2(.285,.27)
-	var mist=ShaderMaterial.new()
-	mist.shader=Shader.new()
-	mist.shader.code="""shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
-void fragment(){
-	float a=1.-UV.y;
-	float w=UV.x-.5;
-	float s=0.;
-	for(int i=0;i<3;i++){
-		float k=float(i)-1.;
-		float x=w-.185*k-.082*sin(10.*a+4.*k-TIME*2.6)-a*.08*cos(19.*a+3.*k-TIME*3.);
-		float pulse=.55+.45*cos(11.*a+5.*k-TIME*4.);
-		s+=pulse*exp(-x*x/(.0018+.012*a));
-	}
-	ALBEDO=vec3(.92,.87,.74);
-	ALPHA=.31*s*smoothstep(.0,.15,a)*(1.-smoothstep(.32,1.,a));
-}"""
-	steam.mesh=sheet; steam.material_override=mist
-	steam.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	steam=HotPlate.plume()
 	opposite.add_child(steam); steam.position.y=.173
 	near_lamp=light(opposite,Vector3(0,.225,-.055),Color("ffd998"),.12,.63)
 	sticks=mount(self,REST)
@@ -199,7 +186,7 @@ func eat(c,t: float):
 	var tip=Vector3(.02,.093-.052*amount,.023).lerp(mouth,lift)
 	tip.y+=.064*sin(PI*lift)
 	var k=raised*(1.-smoothstep(.917,.997,t))
-	lay(REST.lerp(tip,k)+Vector3.UP*(.12*sin(PI*k)),k*(.74+.52*lift),k*(.5-.67*lift),.014-.004*k)
+	lay(REST.lerp(tip,k)+Vector3.UP*(.12*sin(PI*k)),k*(.74+.52*lift),lerpf(FLAT_SLOPE,.5-.67*lift,k),.014-.004*k)
 	bite.visible=age>.055 and age<.565
 	dining=true
 
@@ -221,12 +208,7 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 		opposite.hide()
 		var bowl=c.safe07.serving_bowls[0]
 		sticks.visible=marked and bowl.visible
-		if sticks.visible:
-			var away=c.safe07.service_view.inspecting
-			var pose=Basis(Vector3.UP,PI*.5+.085)
-			var at=bowl.position+Vector3(-.169,.043,.014)
-			if away: at=Vector3(-.412,.978,-5.026)
-			sticks.global_transform=c.map.global_transform*Transform3D(pose,at)
+		if sticks.visible: on_counter(c.map,0.)
 		return
 	var eating=task.get("action","")=="eat"
 	var other_guest=c.public.safe07.activities.values().any(func(a): return a.action=="eat") and not eating
@@ -236,7 +218,7 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 	opposite.visible=done or eating
 	if not done and not eating:
 		guest.pose(0.,STROKES,ANSWER,0.)
-		lay(REST,0.,0.,.014)
+		lay(REST,0.,FLAT_SLOPE,.014)
 		return
 	if eating:
 		mode="eating"
@@ -251,5 +233,14 @@ func sync(c,task: Dictionary,row: Dictionary,delta: float):
 	if prev<.85 and transfer>=.85: c.game.sound.spatial("supper_ping",opposite.global_position,-11)
 	guest.pose(1.,STROKES,ANSWER,transfer if marked else 0.)
 	var k=smoothstep(.0,1.,transfer) if marked else 0.
-	var across=OTHER+Vector3(-.168,.043,0)
-	lay(REST.lerp(across,k)+Vector3.UP*(.253*sin(PI*k)),PI*.5*k,.2*sin(PI*k),.014)
+	var across=OTHER+Vector3(-.169,RIM_LIFT,0)
+	lay(REST.lerp(across,k)+Vector3.UP*(.253*sin(PI*k)),PI*.5*k,lerpf(FLAT_SLOPE,RIM_SLOPE,k)+.2*sin(PI*k),.014)
+
+# The close-up sets the pair down behind the scale before the bowl
+# leaves it. A hand taking just the ticket never touches the pair.
+func on_counter(map: Node3D,k: float):
+	var across=HotPlate.EXTRA+Vector3(-.169,RIM_LIFT,.014)
+	var rest=Vector3(across.x,HotPlate.TOP+.00355,-5.026)
+	var at=across.lerp(rest,k)+Vector3.UP*(.071*sin(k*PI))
+	var pose=Basis(Vector3.UP,PI*.5+.085)*Basis(Vector3.RIGHT,-lerpf(RIM_SLOPE,FLAT_SLOPE,k))
+	sticks.global_transform=map.global_transform*Transform3D(pose,at)

@@ -125,7 +125,6 @@ static func transfer(parent: Node3D,offset: Vector3):
 		b.box(Vector3(x,-.159,.31),Vector3(1.216,.027,.018),IVORY)
 		for side in [-1,1]:
 			b.rod(Vector3(x+.53*side,-.62,.315),Vector3(x+.53*side,-.104,.315),.014,STEEL)
-	b.files(Vector3(-1.808,0,-.086),4,4)
 	b.clipboard(Vector3(.795,0,.057),-.069)
 	b.stamp(Vector3(1.64,0,.105))
 	b.mount(parent,"TransferLuggage").position=offset

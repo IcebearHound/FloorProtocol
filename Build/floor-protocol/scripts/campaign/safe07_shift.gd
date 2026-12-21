@@ -12,7 +12,14 @@ var ticket: Node3D
 var original_number: Label3D
 var desk_lights=[]
 var lit_strips=[]
+const Piping=preload("res://scripts/campaign/isolation_ward.gd")
+const Response=preload("res://scripts/campaign/safe07_knock.gd")
 var bulbs=[]
+var diffusers=[]
+var ward_light=[]
+var resting={}
+var dimmed={}
+var complete={}
 var morning_lamps=[]
 var bedside=[]
 var assigned_slot=-1
@@ -22,6 +29,8 @@ var form: Node3D
 var registered: Label3D
 var queue_lights=[]
 var queue_labels=[]
+const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
+var pass_rail=HotPlate.new()
 var progress=[]
 
 # The clinic stock has its own mattress, side rails and castors. The baked
@@ -30,6 +39,9 @@ const BED=preload("res://assets/five-day/bed.scn")
 
 func build(f,c):
 	var map=c.map
+	var glazing=Piping.ceiling(self)
+	var skim={}
+	var band
 	for i in range(572,576):
 		var old=map.get_node_or_null("Baked_Label3D_"+str(i))
 		if old: old.hide()
@@ -37,16 +49,26 @@ func build(f,c):
 		var old=map.get_node_or_null("Baked_MeshInstance3D_"+str(i))
 		if old: old.hide()
 	for node in map.get_children():
-		if node is OmniLight3D: bulbs.append(node)
+		if node is OmniLight3D:
+			bulbs.append(node)
+			diffusers.append(Piping.fit(self,node,glazing))
+		if node.get_meta("asset_key","")=="residential/Prop_Misc_Ceiling_Light_Large": node.hide()
 		if node.get_meta("asset_key","")=="haunted/bed":
 			node.get_node("bed/Cama").hide()
 		if node is MeshInstance3D and node.mesh is BoxMesh:
 			var box=node.transform*node.get_aabb()
+			if box.size.y>.09 and box.get_center().y>3.17 and box.size.x>21. and box.size.z>15.:
+				node.material_override=Piping.plaster(node.material_override,true)
 			if box.size.y>=3 and minf(box.size.x,box.size.z)<.25:
+				var previous=node.material_override
+				if not skim.has(previous): skim[previous]=Piping.plaster(previous,false)
+				node.material_override=skim[previous]
 				# Recessed ward-colour kick panels and the steel handrail cap.
 				var span=Vector3(box.size.x+.012,.77,box.size.z+.012)
 				var mid=box.get_center(); mid.y=.54
-				f.slab(self,mid,span,"465957")
+				var bedside_panel=f.slab(self,mid,span,"465957")
+				if not band: band=Piping.trim(bedside_panel.material_override)
+				bedside_panel.material_override=band
 				f.slab(self,mid+Vector3.UP*.427,Vector3(span.x+.04,.069,span.z+.04),"263939")
 				f.slab(self,mid+Vector3.UP*.463,Vector3(span.x+.035,.009,span.z+.035),"a69c7e")
 	# The three openings are not the room numbers. Put the bed numbers
@@ -124,10 +146,11 @@ func build(f,c):
 			f.ink(face,Vector3(0,.045,.006),"暂停接待" if not i else "陈医生   /   离岗",.113)
 			f.ink(face,Vector3(0,-.096,.006),"急事请拨值守直线" if not i else "08:00 – 09:00    隔离区",.063,AMBER)
 		var queue=f.group(serving,Vector3(x+.847,1.115,3.128),-.25)
-		f.slab(queue,Vector3.ZERO,Vector3(.46,.302,.118),DARK)
-		f.slab(queue,Vector3(0,0,.064),Vector3(.413,.217,.016),"101b1a")
+		var terminal=HotPlate.new(); terminal.cradle()
+		terminal.attach(queue,"Bakelite")
+		f.slab(queue,Vector3(0,0,.066),Vector3(.395,.217,.016),"101b1a")
 		queue_labels.append(f.ink(queue,Vector3(0,.012,.077),"请上前",.066,MINT))
-		progress.append(f.slab(queue,Vector3(-.187,-.067,.079),Vector3(.375,.012,.009),MINT,true))
+		progress.append(f.slab(queue,Vector3(0.,-.067,.079),Vector3(.375,.012,.009),MINT,true))
 		var lamp_link=f.slab(queue,Vector3(0,.172,0),Vector3(.233,.04,.061),MINT,true)
 		queue_lights.append(lamp_link)
 	# The copy really crosses the counter; the number follows host registration.
@@ -137,20 +160,20 @@ func build(f,c):
 	f.slab(form,Vector3(0,.012,-.152),Vector3(.451,.002,.031),"5f7971")
 	for i in 5: f.slab(form,Vector3(-.075,.012,-.086+i*.059),Vector3(.297,.002,.005),"756f61")
 	registered=f.ink(form,Vector3(.139,.015,.057),"",.036,"932e22"); registered.rotation.x=-PI*.5
-	for i in 3:
-		var jar=f.group(serving,Vector3(6.18+i*.126,1.06,2.86+.09*(i%2)))
-		f.slab(jar,Vector3.ZERO,Vector3(.098,.216,.098),"916242")
-		f.slab(jar,Vector3(0,.124,0),Vector3(.077,.044,.077),IVORY)
-		f.slab(jar,Vector3(0,.012,.05),Vector3(.092,.097,.006),IVORY)
-		f.slab(jar,Vector3(0,.036,.054),Vector3(.085,.018,.004),"864230")
+	var press=HotPlate.new(); press.jotter()
+	press.attach(form,"Clamp")
+	var tray=HotPlate.new(); tray.apothecary()
+	tray.attach(serving,"Apothecary").position=Vector3(6.303,.955,2.912)
+	pass_rail.install(self,c)
 	# Evidence still on the counter, not a free-floating quest sheet.
 	var card_light=OmniLight3D.new(); vacant.add_child(card_light)
 	card_light.position=Vector3(.34,1.52,-4.378); card_light.light_energy=.21; card_light.omni_range=1.15
 	card_light.light_color=Color("ffe5bb")
-	var holder=f.group(vacant,Vector3(.319,1.13,-4.764),-.12); holder.rotation.x=-.32
-	f.slab(holder,Vector3.ZERO,Vector3(.53,.386,.039),"735b42")
+	var holder=f.group(vacant,Vector3(.319,1.142,-4.764),-.12); holder.rotation.x=-.32
+	var easel=preload("res://scripts/campaign/folding_place.gd").new()
+	easel.docket()
+	easel.attach(holder,"SpringHinge")
 	f.slab(holder,Vector3(0,.012,.023),Vector3(.492,.358,.01),IVORY)
-	f.slab(holder,Vector3(0,.174,.034),Vector3(.191,.041,.023),"8f8e7b")
 	f.ink(holder,Vector3(0,.105,.03),"早餐签领     /    07",.042,DARK)
 	f.slab(holder,Vector3(0,.064,.03),Vector3(.448,.005,.002),DARK)
 	original_number=f.ink(holder,Vector3(0,.02,.03),"",.044,DARK)
@@ -171,9 +194,12 @@ func build(f,c):
 		var batten=f.group(self,Vector3((i-1)*7,3.131,-.75))
 		f.slab(batten,Vector3.ZERO,Vector3(2.62,.069,.22),"38413f")
 		lamps_on.append(f.slab(batten,Vector3(0,-.041,0),Vector3(2.45,.023,.12),"cbebe3",true))
+	for child in get_parent().get_children():
+		if child is SpotLight3D: ward_light.append(child)
 	set_shift(c)
 
 func set_shift(c):
+	resting.clear(); dimmed.clear(); complete.clear()
 	shift=c.public.stage
 	var dawn=shift=="morning"
 	var night=shift=="safe_night"
@@ -189,9 +215,16 @@ func set_shift(c):
 		lamp.light_color=Color("ffe2b9" if meal or not dawn else "a5ccda")
 		lamp.light_energy=.14 if night else .7 if meal else (.25 if dawn else .46)
 		if lamp.position.z>0 and absf(lamp.position.x)>1: lamp.light_energy=.08 if dawn else .42
+		var glass=diffusers[i]
+		glass.albedo_color=Color("576267") if night else Color("cde3ed") if dawn and not meal else Color("ffe5be")
+		if lamp.position.z<0 and absf(lamp.position.x)>1:
+			var door=Response.DOORS[0 if lamp.position.x<0 else 1]
+			resting[door]=[lamp,glass,lamp.light_energy,glass.albedo_color]
+	for flood in ward_light:
+		flood.light_energy=.22 if night else .89 if dawn else 1.06
 	for i in morning_lamps.size():
 		morning_lamps[i].light_energy=0 if night else .62 if dawn else .38
-		lamps_on[i].visible=not night
+	for tube in lamps_on: tube.visible=not night
 
 func sync(c):
 	var view=c.public
@@ -202,6 +235,7 @@ func sync(c):
 		for i in bedside.size(): bedside[i].visible=i==slot
 		assigned_slot=slot
 	if shift=="morning":
+		answer(view)
 		ticket.visible=not view.evidence.has("morning_stub")
 		original_number.text="12    S-"+str(view.code)+"     已领"
 		return
@@ -223,3 +257,22 @@ func sync(c):
 			registered.text="S-"+str(view.code) if done else ""
 			form.position.z=3.194 if done and task.is_empty() else lerpf(2.823,3.194,smoothstep(.35,.94,t))
 			form.rotation.y=-.14*(1-t) if not task.is_empty() else -.04
+
+# The duplicate ticket borrows current from just this room for one
+# slow breath. Use the host's time, even when paused or re-entering.
+func answer(view):
+	var letters=view.get("safe07",{}).get("knocks",{})
+	for door in resting:
+		if complete.has(door): continue
+		var row=letters.get(door)
+		if not row or not row.slip or row.taps.is_empty(): continue
+		var dt=float(view.total_time)-Response.last(row.taps)
+		if dt<0.: continue
+		if dt>=1.92:
+			complete[door]=true
+			if not dimmed.has(door): continue
+		var breath=smoothstep(.0,.36,dt)*(1.-smoothstep(.55,1.92,dt))
+		dimmed[door]=breath
+		var socket=resting[door]
+		socket[0].light_energy=socket[2]*(1.-.71*breath)
+		socket[1].albedo_color=socket[3].lerp(Color("70655b"),breath*.7)

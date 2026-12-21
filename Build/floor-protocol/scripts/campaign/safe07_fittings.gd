@@ -7,6 +7,9 @@ const MINT="aeefd6"
 const PAPER="eee1bf"
 const PLATE="203537"
 const EDGE="b3ac97"
+const Clock=preload("res://scripts/campaign/watch_clock.gd")
+var hands: MeshInstance3D
+var paper: Node3D
 var levers={}
 var slots={}
 var display: Label3D
@@ -47,34 +50,46 @@ func install(c):
 		if not is_instance_valid(pivot): continue
 		var leaf=pivot.get_node_or_null("Leaf")
 		if not is_instance_valid(leaf): continue
+		var rolled=StandardMaterial3D.new()
+		Clock.coat(rolled,Clock.IRON)
+		rolled.uv1_scale=Vector3.ONE*.89
+		rolled.albedo_color=Color(1.57,1.57,1.76)
+		leaf.material_override=rolled
 		var inside=group(leaf,Vector3(0,0,-.046),PI)
 		var outside=group(leaf,Vector3(0,0,.046))
 		var west=door.ends_with("left")
 		for face in [inside,outside]:
-			var sign=group(face,Vector3(0,.425,0))
+			var side=1. if face==inside else -1.
+			var detail=Clock.new()
+			detail.stile(-side)
+			detail.attach(face,"PressedSteel")
+			var sign=group(face,Vector3(0,.425,.009))
 			Wayfinding.enamel(sign,Vector3.ZERO,Vector3(1.06,.405,.018),Wayfinding.BRONZE)
 			Wayfinding.enamel(sign,Vector3(0,.178,.012),Vector3(1.05,.022,.003),Color("dbaf72"))
 			ink(sign,Vector3(0,.045,.014),"07   /   西寝室" if west else "07   /   东寝室",.108)
 			ink(sign,Vector3(0,-.09,.014),"门禁独立     请勿代开" if face==inside else "夜间请保持安静",.047,"eed2a7")
 			var latch=group(face,Vector3(-.69 if face==inside else .69,-.127,.03))
-			slab(latch,Vector3.ZERO,Vector3(.15,.345,.052),PLATE)
-			slab(latch,Vector3(0,.113,.028),Vector3(.08,.022,.008),MINT,true)
+			detail=Clock.new(); detail.faceplate(side); detail.attach(latch,"Rose")
+			slab(latch,Vector3(0,.108,.037),Vector3(.081,.017,.005),MINT,true)
 			var lever=group(latch,Vector3(0,-.01,.06))
-			slab(lever,Vector3.ZERO,Vector3(.066,.066,.085),EDGE)
-			slab(lever,Vector3(.103 if face==inside else -.103,0,.045),Vector3(.248,.041,.05),EDGE)
+			detail=Clock.new(); detail.spindle(side); detail.attach(lever,"TurnedBrass")
 			if face==inside: levers[door]=lever
 		var slot=preload("res://scripts/campaign/safe07_slot.gd").new()
 		slots[door]=slot; inside.add_child(slot); slot.build(c,self,door)
 	# The old trigger was suspended across the open east bedroom doorway.
 	var reader=group(self,c.targets.morning_log.position)
-	slab(reader,Vector3.ZERO,Vector3(.78,.67,.115),EDGE)
-	slab(reader,Vector3(0,0,.064),Vector3(.73,.615,.02),PLATE)
-	slab(reader,Vector3(0,-.005,.08),Vector3(.636,.316,.01),"0a191b",true)
-	ink(reader,Vector3(0,.224,.08),"医务门禁     /     独立记录",.052)
-	display=ink(reader,Vector3(0,.008,.09),"隔离区   ·   在线",.055,MINT)
-	for i in 10:
-		slab(reader,Vector3(-.27+.028*i,-.226,.08),Vector3(.014,.049,.012),"101313")
-	slab(reader,Vector3(.237,-.222,.081),Vector3(.132,.026,.01),MINT,true)
+	var metal=Clock.new(); metal.reader(); metal.attach(reader,"PunchClock")
+	metal=Clock.new(); metal.stamp(); hands=metal.attach(reader,"LastEntry")
+	ink(reader,Vector3(0,.222,.128),"医务门禁   /   独立记录",.044)
+	slab(reader,Vector3(-.098,.006,.145),Vector3(.428,.229,.008),"081415",true)
+	display=ink(reader,Vector3(-.099,.012,.154),"隔离区   ·   在线",.047,MINT)
+	slab(reader,Vector3(.246,-.087,.139),Vector3(.103,.013,.004),MINT,true)
+	paper=group(reader,Vector3(-.066,-.177,.155))
+	slab(paper,Vector3(0,-.108,0),Vector3(.365,.216,.004),"e2d7bf")
+	slab(paper,Vector3(-.148,-.108,.003),Vector3(.008,.216,.002),"a5442b")
+	ink(paper,Vector3(0,-.059,.005),"08:20    医务",.044,"463b31")
+	ink(paper,Vector3(.013,-.127,.005),"陈医生   /   签入",.035,"463b31")
+	paper.rotation.x=-.193
 	var light=OmniLight3D.new(); reader.add_child(light); light.position=Vector3(0,.065,.19); light.light_color=Color(MINT); light.light_energy=.22; light.omni_range=1.05
 	# Hang the canteen ledger where the player can see it behind the server.
 	var ledger=group(self,Vector3(0,2.255,-7.81))
@@ -93,7 +108,13 @@ func sync(view: Dictionary):
 	var state=[morning,view.evidence.has("morning_log"),view.evidence.has("morning_stub")]
 	if last_state==state: return
 	last_state=state
-	display.text=("08:20   陈医生\n隔离区    已签入" if state[1] else "08:20  /  新记录\n按 E 查阅") if morning else "隔离区   ·   在线"
+	hands.visible=morning
+	if state[1] and not paper.visible:
+		paper.scale.y=.03
+		paper.show()
+		create_tween().tween_property(paper,"scale:y",1.,.31).set_trans(Tween.TRANS_SINE)
+	elif not state[1]: paper.hide()
+	display.text=("08:20   陈医生\n隔离区    已签入" if state[1] else "08:20\n新记录") if morning else "隔离区   ·   在线"
 	breakfast.text=("早餐     ·     12 份    撤 1 份" if state[2] else "早餐     ·     本批 13 份") if morning else "晚餐     ·     本批 12 份"
 	breakfast.modulate=Color("ffb586" if morning else "ffde9e")
 

@@ -39,9 +39,20 @@ func choose_evidence(station: String,choice: String) -> bool:
 	var stub=c.safe07.fittings.ward.ticket
 	var other=stub if choice=="list" else bowl
 	var initial=other.transform
+	var pair=c.safe07.service_view.setting.sticks
+	var marked=pair.is_visible_in_tree()
+	var rest=pair.global_transform
 	click_evidence(other); await step(12)
+	var before=pair.global_position.distance_to(rest.origin)
+	await counter_frame()
+	var change=pair.global_position.distance_to(rest.origin)
+	print("PAIR_LIFT ",focus.current," t=",focus.clock," physics_mm=",before*1000.," drawn_mm=",change*1000.)
+	if marked and other==bowl and not check(change>.16,"the pair clears the bowl before it turns"): return false
+	if marked and not check(pair.global_transform.is_equal_approx(rest)==(other==stub),"only turning the bowl moves the pair"): return false
 	if not check(not focus.current.is_empty() and not other.transform.is_equal_approx(initial) and not c.public.evidence.has("morning_list"),"reaching moves the real object before commitment"): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
+	await counter_frame()
+	if marked and not check(pair.is_visible_in_tree() and pair.global_transform.is_equal_approx(rest),"Esc returns the same chopsticks across the rim"): return false
 	if not check(other.transform.is_equal_approx(initial) and not c.public.evidence.has("morning_list") and not focus.visible and not game.ui_block and picker.optic==null and picker.scroll.visible,"Esc puts back the other object and releases UI without recording it"): return false
 	key(KEY_E); key(KEY_E,false); await step(5)
 	key(KEY_SPACE); key(KEY_SPACE,false); await step(3)

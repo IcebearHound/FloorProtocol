@@ -36,6 +36,7 @@ const STEMS={
 	"reply":preload("res://assets/five-day/authored/platform-reply.wav")
 }
 var train_arrow: Label3D
+var query=preload("res://scripts/campaign/query_console.gd").new()
 
 func build(owner,origin: Vector3):
 	_owner=weakref(owner)
@@ -100,6 +101,7 @@ func approach_lights():
 
 func build_counter():
 	var root=mount(self,desk)
+	query.install(self,root,e.signs.terminal_screen)
 	for i in 4:
 		var pad=mount(root,Vector3([-1.44,-.45,.45,1.44][i],2.067,-.213))
 		var task=["answer","batch","medical","terminal"][i]
@@ -146,7 +148,7 @@ func build_counter():
 	shots.five_evac_receiver=[desk+Vector3(-.484,1.442,1.23),desk+Vector3(-.478,1.382,-.046),39.]
 	shots.five_evac_medic=[desk+Vector3(.552,1.428,1.33),desk+Vector3(.469,1.329,-.087),40.]
 	shots.five_evac_phone=[desk+Vector3(-1.285,1.371,.207),desk+Vector3(-1.198,.84,-.223),40.]
-	shots.five_evac_terminal=[desk+Vector3(1.56,1.111,.723),desk+Vector3(1.2,1.053,-.12),25.]
+	shots.five_evac_terminal=[desk+Vector3(1.4,1.124,.824),desk+Vector3(1.2,1.04,-.12),26.]
 
 func build_plate():
 	var start=e.entry
@@ -243,6 +245,7 @@ func sync(f: Dictionary,s: Dictionary):
 			lamps[key].emission_energy_multiplier=.57 if done else 1.32+.56*sin(t*4.) if ready else 0.
 	else:
 		for lamp in lamps.values(): lamp.emission_energy_multiplier=0.
+	query.sync(r.terminal,f.done.has("terminal"))
 	badge.text=r.staff.credential
 	turnout.text="%s    /    第 %s 批"%[r.staff.time,r.staff.batch]
 	section.text=r.entrance.section

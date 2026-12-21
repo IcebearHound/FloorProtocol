@@ -8,7 +8,7 @@ const BED_KEYS=["sleep","safe_bed_1","safe_bed_2","safe_bed_3","safe_bed_4","saf
 const BED_POINTS=[Vector3(-8,.82,-4.7),Vector3(-5.4,.82,-4.7),Vector3(6,.82,-4.7),Vector3(8.6,.82,-4.7),Vector3(-8,.82,-6.9),Vector3(-5.4,.82,-6.9),Vector3(6,.82,-6.9),Vector3(8.6,.82,-6.9)]
 const Knock=preload("res://scripts/campaign/safe07_knock.gd")
 const DOORS=Knock.DOORS
-const DURATIONS={"register":2.4,"medical":4.8,"take":1.0,"eat":3.4}
+const DURATIONS={"register":2.4,"medical":4.8,"take":1.48,"eat":3.4}
 const LINES={
 	"register":["接待员","把清单副联放在桌上，我念一遍，你对一下姓名和物件。"],
 	"medical":["陈医生","手臂伸过来。伤口在哪里？我先看一下，再换干净的敷料。"],
@@ -28,6 +28,7 @@ var staff_work={}
 var fittings
 var service_view: Node3D
 var counters: Node3D
+const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
 var pending_serving={}
 var own_patient=""
 
@@ -498,7 +499,7 @@ func visuals(delta: float):
 			serving_bowls[slot].position=rack_position(slot)
 			if c.public.stage=="morning":
 				var facts=c.public.evidence
-				if slot==0: serving_bowls[slot].position=Vector3(-.242,1.004,-4.821)
+				if slot==0: serving_bowls[slot].position=HotPlate.EXTRA
 				serving_bowls[slot].visible=slot==0 and not facts.has("morning_stub") and not (facts.has("morning_bowl") and facts.has("morning_log"))
 			else: serving_bowls[slot].visible=slot>=taken
 	for id in bowls.keys():
@@ -555,6 +556,8 @@ func visuals(delta: float):
 		if not medical_active: counters.idle(1,actors.get(1))
 		if c.public.stage=="morning": counters.breakfast(actors.get(2))
 		elif not meal_active: counters.idle(2,actors.get(2))
+	if is_instance_valid(fittings):
+		fittings.ward.pass_rail.follow(c.public,serving_bowls)
 	if is_instance_valid(service_view):
 		var local_id=c.game.multiplayer.get_unique_id()
 		var local_task=active_work.get(str(local_id),{})
@@ -570,7 +573,4 @@ func patient_token(id: int) -> String:
 	return str(c.public.get("five_day",{}).get("world",{}).get("evacuation",{}).get("live",{}).get(str(id),""))
 
 func rack_position(slot: int) -> Vector3:
-	# Inner first, then outer; all eight fit the same service counter while
-	# keeping the bowl being handled visible from the normal approach.
-	var x=[-.24,.24,-.69,.69][slot%4]
-	return Vector3(x,.988,-5.29+floorf(slot/4.0)*.28)
+	return HotPlate.well(slot)

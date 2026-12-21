@@ -4,7 +4,7 @@ extends Node3D
 const Motion=preload("res://scripts/actor_motion.gd")
 const ChartFont=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 const CHART_AT=Vector3(6.88,.981,2.74)
-const MEAL_COUNTER=Vector3(0,.988,-4.52)
+const HotPlate=preload("res://scripts/campaign/pass_rail.gd")
 
 class CounterPose extends SkeletonModifier3D:
 	var actor: Node3D
@@ -14,6 +14,10 @@ class CounterPose extends SkeletonModifier3D:
 	var head_pitch=0.0
 	var head_yaw=0.0
 	var assigned={}
+	var lean=0.
+	var approach=1.
+	var cradle=false
+
 	func bind(owner: Node3D,source: Skeleton3D):
 		actor=owner; rig=source
 		for i in rig.get_bone_count():
@@ -33,11 +37,24 @@ class CounterPose extends SkeletonModifier3D:
 		rig.set_bone_pose_rotation(index,(parent_basis.inverse()*Basis(Quaternion(before,after))*old.basis).orthonormalized().get_rotation_quaternion())
 	func show_hands(points: Dictionary,pitch: float=0.0,yaw: float=0.0):
 		targets=points; head_pitch=pitch; head_yaw=yaw
+		lean=0.; approach=1.; cradle=false
 		active=not targets.is_empty()
 		if not active: assigned.clear()
 	func _process_modification_with_delta(_delta: float):
 		if not is_instance_valid(actor) or not is_instance_valid(rig): return
 		assigned.clear()
+		if lean>0. and joints.has_all(["hips","spine"]):
+			# Tilt the pelvis and lumbar joint, not the lower limbs. Keep the
+			# shoe soles in the same pose as the blend on the way in and out.
+			var feet={}
+			for thigh in ["left_thigh","right_thigh"]:
+				if joints.has(thigh): feet[joints[thigh]]=rig.get_bone_global_pose(joints[thigh])
+			var axis=(rig.global_basis.inverse()*actor.global_basis.x).normalized()
+			for joint in [joints.hips,joints.spine]:
+				var old=rig.get_bone_global_pose(joint)
+				old.basis=Basis(axis,lean*(.64 if joint==joints.hips else .36))*old.basis
+				rig.set_bone_global_pose(joint,old)
+			for thigh in feet: rig.set_bone_global_pose(thigh,feet[thigh])
 		var head=int(joints.get("head",-1))
 		if head>=0 and (absf(head_pitch)>.001 or absf(head_yaw)>.001):
 			var parent=rig.get_bone_parent(head)
@@ -49,7 +66,7 @@ class CounterPose extends SkeletonModifier3D:
 			if mini(arm,mini(fore,hand))<0: continue
 			var shoulder=pose(arm).origin; var elbow=pose(fore).origin; var wrist=pose(hand).origin
 			var a=shoulder.distance_to(elbow); var b=elbow.distance_to(wrist)
-			var target: Vector3=targets[side]; var vector=target-shoulder
+			var target=wrist.lerp(targets[side],approach); var vector=target-shoulder
 			if minf(a,b)<.02 or vector.length_squared()<.001: continue
 			var direction=vector.normalized()
 			var reach=clampf(vector.length(),absf(a-b)+.002,a+b-.002)
@@ -61,10 +78,24 @@ class CounterPose extends SkeletonModifier3D:
 			swing(arm,fore,shoulder+direction*along+pole*height)
 			swing(fore,hand,target)
 			assigned[side]=pose(hand).origin.distance_to(target)
+			if cradle: edge_of_dish(side,hand,fore)
+
+	# The two palms on Female_03 have slightly different rest rolls.
+	# The thumb stays above the rim while the fingers curl under it.
+	func edge_of_dish(side: String,hand: int,fore: int):
+		var sign_x=1. if side=="left" else -1.
+		var normal=Vector3(-(.065528 if sign_x>0 else .0448),0.,-sign_x).normalized()
+		var local=Basis(normal,Vector3.UP,normal.cross(Vector3.UP))
+		var flat=Basis(Vector3(-sign_x,0,0),Vector3.BACK,Vector3.UP*sign_x)
+		var rest=actor.global_basis.orthonormalized()*Basis(Vector3.RIGHT,.21)*flat*Basis(Vector3.UP,-.12*sign_x)*local.inverse()
+		var hold=(pose(fore).basis.inverse()*rest).orthonormalized().get_rotation_quaternion()
+		rig.set_bone_pose_rotation(hand,rig.get_bone_pose_rotation(hand).slerp(hold,approach))
+
 
 var chart: Node3D
 var chart_title: Label3D
 var chart_data: Label3D
+var tunic=preload("res://scripts/campaign/canteen_linen.gd").new()
 var poses={}
 var base={}
 var report={}
@@ -78,6 +109,7 @@ func setup(actors: Dictionary):
 		if is_instance_valid(actor.skeleton):
 			var hands=CounterPose.new()
 			hands.name="Safe07CounterHands"; hands.bind(actor,actor.skeleton); poses[index]=hands
+			if index==2: tunic.fit(hands)
 
 static func record_for(view: Dictionary,patient: String) -> Dictionary:
 	if patient.is_empty(): return {}
@@ -127,12 +159,13 @@ func sign(actor,form: Node3D,age: float,duration: float):
 func breakfast(actor):
 	var hands=poses.get(2)
 	if not is_instance_valid(hands) or not is_instance_valid(actor): return
-	actor.position=base[2]+Vector3(.054,0,.388)
+	actor.position=base[2]+Vector3(.054,0,.171)
 	var indicating=1.0 if actor.dialogue_active else .0
 	hands.show_hands({
 		"left":to_global(Vector3(.263,1.019+.205*indicating,-5.251+.066*indicating)),
 		"right":to_global(Vector3(-.136,1.014,-5.277))
-	},.093*indicating,.184*indicating)
+	},.093*indicating-.12,.184*indicating)
+	hands.lean=.244
 
 func mark_medical(doctor,receiver,record: Dictionary,age: float,duration: float):
 	# Set the chart on the actor's side of the real workbench. One hand keeps
@@ -175,26 +208,25 @@ func mark_medical(doctor,receiver,record: Dictionary,age: float,duration: float)
 func serve(actor,bowl_node: Node3D,slot_at: Vector3,age: float,duration: float):
 	if not is_instance_valid(actor) or not is_instance_valid(bowl_node): return
 	var t=clampf(age/duration,0.0,1.0)
-	# Bend toward the selected original serving, lift, then place it down at
-	# the front counter. The other seven bowls stay exactly where they were.
-	var forward=smoothstep(.02,.24,t)*(1.0-smoothstep(.78,1.0,t))
-	actor.position=base[2]+Vector3(slot_at.x*.86,0,.51)*forward
-	# Set the bowl down while it is still within reach, then let the push
-	# carry it over the counter surface to the guest's side.
-	var toward=smoothstep(.23,.55,t)
-	var slide=smoothstep(.52,.91,t)
-	var release=Vector3(slot_at.x*.85,.988,-5.17)
-	var carried=slot_at.lerp(release,toward)+Vector3.UP*sin(toward*PI)*.155
-	bowl_node.position=carried.lerp(MEAL_COUNTER,slide)
+	# Her hips stay behind the back edge. Follow the selected bowl
+	# sideways while carrying, not the now-empty pad where it started.
+	bowl_node.position=HotPlate.pass_at(slot_at,t)
+	var arrive=smoothstep(.015,.211,t)*(1.-smoothstep(.656,.946,t))
+	var grip=HotPlate.pass_at(slot_at,minf(t,.56))
+	actor.position=base[2]+Vector3(grip.x*.97,0,.184)*arrive
 	var hands=poses.get(2)
 	if is_instance_valid(hands):
-		if t>=.10 and t<=.59:
-			var reach=smoothstep(.10,.23,t)
-			var grip=carried
+		var reach=smoothstep(.037,.212,t)*(1.-smoothstep(.566,.773,t))
+		if reach>0.:
+			var wrist=Vector3(.190+.027*(1.-reach),.043+.14*(1.-reach),-.126)
+			var angle=lerpf(.78,1.21,inverse_lerp(-5.326,-5.018,grip.z))*arrive
 			hands.show_hands({
-				"left":to_global(Vector3(grip.x+.102,grip.y+.03+.15*(1.0-reach),grip.z-.046)),
-				"right":to_global(Vector3(grip.x-.102,grip.y+.03+.15*(1.0-reach),grip.z-.046))
-			})
+				"left":to_global(grip+wrist),
+				"right":to_global(grip+Vector3(.003-wrist.x,wrist.y,wrist.z))
+			},-.61*angle)
+			hands.lean=angle
+			hands.approach=reach
+			hands.cradle=true
 		else: hands.show_hands({})
 
 	report["take"]={"bowl":bowl_node.get_instance_id(),"slot":str(slot_at),"position":str(bowl_node.position),"wrist_error":hands.assigned.duplicate() if is_instance_valid(hands) else {}}

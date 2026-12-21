@@ -28,6 +28,7 @@ static func install(map: Node3D):
 		var frame=station.get_node("Poster_%02d"%(i+1))
 		wall.picture(host,bounds(host,frame),EXHIBIT[i])
 	wall.mount(host,"Gallery",dispenser.layers,0.)
+	preload("res://scripts/campaign/platform_girders.gd").install(host,station,dispenser.layers)
 	var guide=station.get_node("metro_map")
 	var b=bounds(host,guide)
 	var paper=Node3D.new(); paper.name="StreetGuide"

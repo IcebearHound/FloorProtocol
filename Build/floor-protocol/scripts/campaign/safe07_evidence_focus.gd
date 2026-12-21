@@ -46,7 +46,10 @@ func restore_prop():
 	if current.is_empty(): return
 	var part=objects[0 if current=="list" else 1]
 	if is_instance_valid(part): part.transform=initial
-	if is_instance_valid(hand): hand.inspecting=false; hand.hide_view()
+	if is_instance_valid(hand):
+		if current=="list" and is_instance_valid(hand.setting) and hand.setting.sticks.visible:
+			hand.setting.on_counter(actions.c.map,0.)
+		hand.inspecting=false; hand.hide_view()
 	if is_instance_valid(mark): mark.hide(); mark.queue_free()
 	mark=null; current=""; clock=0.; queue_redraw()
 
@@ -88,6 +91,13 @@ func _process(delta):
 	var t=clampf(clock/DURATION,0.,1.)
 	var out=smoothstep(.0,.34,t)
 	var dropping=smoothstep(.7,1.,t)
+	# A marked place needs a short lead-in: clear the rim before
+	# turning the dish, then put the pair back after touchdown.
+	if index==0 and hand.setting.sticks.visible:
+		var aside=smoothstep(.0,.11,t)*(1.-smoothstep(.89,1.,t))
+		hand.setting.on_counter(actions.c.map,aside)
+		out=smoothstep(.11,.35,t)
+		dropping=smoothstep(.67,.89,t)
 	var palm=hand.raise_evidence(actions.c,camera,out-dropping,index==1)
 	var from_counter=prop.get_parent().global_transform*initial
 	# Bring the actual counter object into the same measured palm used at

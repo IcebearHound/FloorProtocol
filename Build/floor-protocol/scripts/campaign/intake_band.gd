@@ -28,23 +28,21 @@ func setup(c):
 	name="IntakeBand"
 	setup_hand(c)
 	var table=c.map.get_node("Safe07MealTable")
-	for x in [-.61,.61]:
-		for z in [-.46,.46]:
-			plate(table,Vector3(x,-.46,z),Vector3(.081,.82,.081),CAST)
-			plate(table,Vector3(x,-.815,z),Vector3(.086,.069,.086),INK)
-		plate(table,Vector3(x,-.112,0),Vector3(.052,.13,.98),CAST)
-		plate(table,Vector3(x,-.623,0),Vector3(.047,.049,.92),TRIM)
-	for z in [-.46,.46]: plate(table,Vector3(0,-.112,z),Vector3(1.21,.13,.049),CAST)
+	# Replace the old slab, preserving the same body, sightline and
+	# reach area. The user's mat and the guest share a single top.
+	var bench=preload("res://scripts/campaign/folding_place.gd").new()
+	bench.table()
+	table.material_override=null
+	table.mesh=bench.bake()
 	place=mount(self,table.position+Vector3(-.4,.064,0),-PI*.5)
-	plate(place,Vector3.ZERO,Vector3(.72,.008,.487),TEAL)
-	for side in [-1,1]:
-		plate(place,Vector3(0,.005,.223*side),Vector3(.70,.002,.006),PAPER)
+	var mat=bench.get_script().new()
+	mat.tray()
+	mat.attach(place,"StitchedMat")
 	setting=preload("res://scripts/campaign/opposite_setting.gd").new()
 	place.add_child(setting)
 	setting.install(c)
 	var edge=mount(place,Vector3(0,-.072,.306))
-	plate(edge,Vector3.ZERO,Vector3(.421,.105,.008),TEAL)
-	print_on(edge,Vector3(0,0,.005),"用  餐",.061)
+	print_on(edge,Vector3(0,0,.009),"用  餐",.061)
 	for i in range(3):
 		var at=[Vector3(-7.46,1.93,3.18),Vector3(6.57,1.93,3.18),Vector3(-.45,2.1,-4.83)][i]
 		lamps.append(light(self,at,Color("b7fff5") if i==1 else Color("ffdaa1"),.255,2.13))
@@ -53,24 +51,20 @@ func setup(c):
 func setup_hand(c):
 	arm=Arm.new(); arm.setup_arm(self); arm.first_person_layers(true)
 	cuff=mount(self,Vector3.ZERO)
-	var ring=MeshInstance3D.new()
-	var mesh=CylinderMesh.new(); mesh.top_radius=.044; mesh.bottom_radius=.048; mesh.height=.042
-	var vinyl=StandardMaterial3D.new(); vinyl.albedo_color=TEAL; mesh.material=vinyl
-	ring.mesh=mesh; cuff.add_child(ring)
-	plate(cuff,Vector3(0,0,.048),Vector3(.094,.042,.009),PAPER)
-	plate(cuff,Vector3(-.04,0,.053),Vector3(.011,.042,.002),PAINT)
-	number=print_on(cuff,Vector3(.005,.001,.054),"S-"+str(c.public.code),.024,INK)
-	for side in [-1,1]:
-		var rivet=MeshInstance3D.new(); cuff.add_child(rivet)
-		var pin=CylinderMesh.new()
-		pin.top_radius=.0025; pin.bottom_radius=.0029; pin.height=.0025
-		rivet.mesh=pin; rivet.rotation.x=PI*.5; rivet.position=Vector3(-.04,.014*side,.055)
-	reader=mount(cuff,Vector3(0,-.024,.045))
-	plate(reader,Vector3.ZERO,Vector3(.083,.014,.014),INK)
+	var band=preload("res://scripts/campaign/intake_strap.gd").new()
+	band.bracelet()
+	band.attach(cuff,"Vinyl")
+	number=print_on(cuff,Vector3(.004,.001,.0526),"S-"+str(c.public.code),.024,INK)
+	reader=mount(cuff,Vector3(0,-.026,.045))
+	var edge=Castings.new()
+	edge.casting(Vector3.ZERO,Vector3(.088,.015,.014),.005,Castings.RUBBER)
+	edge.attach(reader,"Pickup")
 	for i in 6:
 		pulse.append(lit(plate(reader,Vector3(-.0325+i*.013,0,.007),Vector3(.010,.008,.002),CAST),GREEN))
-	seal=mount(cuff,Vector3(.047,0,.049))
-	plate(seal,Vector3.ZERO,Vector3(.02,.027,.009),PAPER)
+	seal=mount(cuff,Vector3(.049,0,.050))
+	var snap=Castings.new()
+	snap.casting(Vector3.ZERO,Vector3(.021,.029,.009),.006,Castings.GLAZE,PAPER)
+	snap.attach(seal,"Latch")
 	for size in [Vector3(.015,.005,.002),Vector3(.005,.015,.002)]:
 		plate(seal,Vector3(0,0,.005),size,WIRE)
 	reader.hide(); seal.hide()

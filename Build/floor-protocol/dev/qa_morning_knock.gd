@@ -13,6 +13,18 @@ func compare_stubs(safe,slot) -> bool:
 	var original=props.ticket.is_visible_in_tree() and props.serial.text==props.number.text and not props.papers.clipped
 	return check(original and slot.paper.is_visible_in_tree(),"the dinner stub in hand and the duplicate in the door are both physical")
 
+func safe07_walk_anchor(label: String,at: Vector3) -> bool:
+	if label=="report contradiction" and "--return-counter" in OS.get_cmdline_user_args():
+		if not await super.safe07_walk_anchor("check warming pad",Vector3(0,0,-1)): return false
+		if not await walk_line("inspect scale",c.map.to_global(Vector3(0,0,-3.76))): return false
+		var rail=c.safe07.fittings.ward.pass_rail
+		await aim(rail.ghost)
+		var warm=c.public.evidence.has("morning_bowl")
+		if not check(not c.safe07.serving_bowls[0].visible and rail.ghost.is_visible_in_tree()==warm and not rail.pilots.any(func(n):return n.visible),"the empty scale remembers only the disputed bowl"): return false
+		await capture_endpoint("after-heat" if warm else "cold-scale")
+		if not await walk_line("past the meal ticket",c.map.to_global(Vector3(0,0,-1))): return false
+	return await super.safe07_walk_anchor(label,at)
+
 func knock_path() -> bool:
 	return "--knock" in OS.get_cmdline_user_args()
 
@@ -71,10 +83,15 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	c.request("safe07","knock",door)
 	while c.public.total_time<answer+taps.back()-taps.front()+.1: await step()
 	if not check(slot.lit==[3,3] and not slot.paper.visible and not safe.service_view.ticket.visible and not c.public.evidence.has("morning_echo"),"matched answer does not give the ticket early"): return false
+	var room_lamps=safe.fittings.ward
+	if not check(room_lamps.diffusers.size()==6 and room_lamps.ward_light.size()==2 and room_lamps.resting.size()==2,"each dormitory has a joined lamp and the hall keeps its six diffusers"): return false
+	if not check(room_lamps.dimmed.is_empty(),"the player's taps do not trigger the extra beat"): return false
 	await capture_endpoint("answered")
 	await step(78)
 	if not check(slot.lit==[3,4] and slot.paper.is_visible_in_tree() and c.public.evidence.has("morning_echo") and not c.public.evidence.has("morning_list"),"fourth beat prints a duplicate without resolving breakfast"): return false
 	if not compare_stubs(safe,slot): return false
+	var socket=room_lamps.resting[door]
+	if not check(room_lamps.dimmed.get(door,0.)>.1 and not room_lamps.dimmed.has(other) and socket[0].light_energy<socket[2],"the extra beat drains only this room"): return false
 	await capture_endpoint("carbon")
 	physics_frame.disconnect(monitor_knocks)
 	print("AUDIBLE ",heard.values())
@@ -99,5 +116,14 @@ func morning_door_swing(door: String):
 	var row=c.public.safe07.knocks[door]
 	check(row.opened>=0 and row.slip==knock_path() and not c.safe07.service_view.cuff.visible,"E always opens and lowers the arm")
 	check(is_instance_valid(slot.runner)!=knock_path(),"only the interrupted visitor is visible escaping")
+	if knock_path():
+		var ward=c.safe07.fittings.ward
+		for tick in 65:
+			if ward.complete.has(door): break
+			await step()
+		var lamp=ward.resting[door]
+		check(ward.complete.has(door) and is_equal_approx(lamp[0].light_energy,lamp[2]) and lamp[1].albedo_color.is_equal_approx(lamp[3]),"press and diffuser both recover once")
+	else:
+		check(not c.safe07.fittings.ward.dimmed.has(door),"direct exit does not forge a fourth beat")
 	await capture_endpoint("visitor")
 	await step(27)

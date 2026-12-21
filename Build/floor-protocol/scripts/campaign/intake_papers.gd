@@ -60,13 +60,9 @@ func setup(code: String):
 	# jaw bites the ticket at TONGUE. Neither part sits over the serial.
 	clip=mount(self,Vector3.ZERO)
 	clip.name="RimClip"
-	plate(clip,Vector3(0,.007,0),Vector3(.026,.005,.025),TRIM)
-	for side in [-1,1]:
-		var jaw=mount(clip,Vector3(0,-.004,.011*side))
-		jaw.rotation.x=-side*.28
-		plate(jaw,Vector3.ZERO,Vector3(.023,.024,.004),CAST)
-		plate(jaw,Vector3(0,-.006,.003*side),Vector3(.022,.007,.002),PAINT)
-	plate(clip,Vector3(0,.011,0),Vector3(.012,.006,.015),INK)
+	var clasp=preload("res://scripts/campaign/intake_strap.gd").new()
+	clasp.clip()
+	clasp.attach(clip,"Spring")
 	for piece in [copy,ticket,clip]:
 		piece.hide()
 		for node in piece.find_children("*","GeometryInstance3D",true,false):
