@@ -57,7 +57,8 @@ func doorstep(body):
 	elif visible and not greeted and not c.game.ui_block and sees(body,p,6.):
 		var look=body.global_position+Vector3.UP*1.49-p.camera.global_position
 		greeted=(-p.camera.global_basis.z).dot(look.normalized())>.74
-	if not is_instance_valid(welcome) and visible and is_instance_valid(body.avatar.skeleton):
+	# A checkpoint after refusing the tea must not remove her wrist knot.
+	if not is_instance_valid(welcome) and (visible or f.event=="D1-03") and is_instance_valid(body.avatar.skeleton):
 		welcome=preload("res://scripts/campaign/welcome_at_101.gd").new()
 		welcome.attach(body.avatar)
 	if not is_instance_valid(welcome): return

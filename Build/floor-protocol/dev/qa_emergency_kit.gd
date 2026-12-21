@@ -21,6 +21,52 @@ var distance=0.
 var bend=0.
 var shower=false
 var settled=false
+var poses={}
+var windowsill
+var foot_origin={}
+var slip=0.
+var pavement=0.
+
+func against_glass():
+	var guest=c.five_day.actors.get("aunt")
+	if not is_instance_valid(guest): return
+	if not is_instance_valid(c.five_day.silhouette): return
+	var body=c.five_day.silhouette
+	if not body.active: return
+	var moment=body.age
+	if not body.rising and moment<.30 or body.rising and moment>.67: return
+	for side in body.chains:
+		var chain=body.chains[side]
+		var ankle=body.world_pose(chain.foot).origin
+		if not foot_origin.has(side): foot_origin[side]=ankle
+		slip=maxf(slip,foot_origin[side].distance_to(ankle))
+	var sample="low"
+	if body.rising:
+		if moment<.265: return
+		sample="tilt" if moment>.512 else "appears"
+	if poses.has(sample): return
+	var bounds=preload("res://scripts/cast.gd").posed_bounds(guest.avatar.model,guest)
+	var ray=PhysicsRayQueryParameters3D.create(guest.global_position+Vector3.UP*.35,guest.global_position-Vector3.UP*.4,1)
+	var hit=guest.get_world_3d().direct_space_state.intersect_ray(ray)
+	if hit: pavement=hit.position.y
+	var floor_gap=guest.global_position.y+bounds.position.y-pavement
+	var face=body.world_pose(body.bone.head)
+	var hand=body.world_pose(body.chains.right.hand)
+	var ring=body.rig.get_node_or_null("EmptyHands")
+	var present=is_instance_valid(ring) and is_instance_valid(ring.band) and ring.band.is_visible_in_tree()
+	poses[sample]={"crown":bounds.end.y,"gap":floor_gap,"head":face.basis.orthonormalized(),"keys":present}
+	print("VISITOR ",sample," t=",moment," skin=",bounds," gap_mm=",floor_gap*1000.," hand=",guest.to_local(hand.origin)," head=",guest.to_local(face.origin)," left=",guest.to_local(body.world_pose(body.chains.left.hand).origin)," feet=",foot_origin," keys=",present)
+
+func guest_results():
+	var complete=poses.has_all(["low","appears","tilt"])
+	if not check(complete,"both sides of the window beat"): return
+	check(poses.low.crown<.833 and poses.appears.crown>1.57,"she stays below the windowsill then reaches the glass")
+	var tilt=poses.tilt.head.get_rotation_quaternion().angle_to(poses.appears.head.get_rotation_quaternion())
+	print("VISITOR slip_mm=",slip*1000.," turn_deg=",rad_to_deg(tilt))
+	check(tilt>.18 and tilt<.62,"delayed tilt rather than a horizontal walk cycle")
+	check(poses.values().all(func(item):return item.keys),"same knot on the stranger at the window")
+	check(slip<.006 and poses.values().all(func(item):return absf(item.gap)<.013),"planted shoes and skin at pavement height")
+
 
 func listen(node):
 	if node.name!="WorldInteractionAudio": return
@@ -74,7 +120,12 @@ func frame():
 	elif edges.is_visible_in_tree() and edges.loose.is_visible_in_tree():
 		settled=edges.fall.all(func(t):return t.pack.position.is_equal_approx(t.to) and absf(t.to.z)<1.)
 	if is_instance_valid(aunt):
+		if phase in ["crouched","rising"] and not windowsill:
+			windowsill=aunt.avatar.skeleton
+			windowsill.skeleton_updated.connect(against_glass)
+		if phase=="crouched" and day.world.window.elapsed>.31 and p.camera.global_position.distance_to(aunt.global_position)<2.72: photo("below")
 		if phase=="rising":
+			if day.world.window.elapsed>.52: photo("tilt")
 			origin=aunt.global_position
 			if day.world.window.elapsed>.28: photo("rise")
 		if phase=="leaving" and origin.is_finite():
@@ -169,6 +220,8 @@ func route():
 		await process_frame
 		if left and sounds.size()>=7 and stack.vibration_at<0.: break
 	process_frame.disconnect(frame)
+	if is_instance_valid(windowsill): windowsill.skeleton_updated.disconnect(against_glass)
+	guest_results()
 	if is_instance_valid(eye): eye.skeleton_updated.disconnect(contact)
 	if is_instance_valid(bind_sound): bind_sound.cue_played.disconnect(beat)
 	c.game.sound.child_entered_tree.disconnect(listen)

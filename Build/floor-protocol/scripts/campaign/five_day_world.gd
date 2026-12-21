@@ -1552,11 +1552,17 @@ func window_actor(body: CharacterBody3D,state: Dictionary,delta: float):
 		"rising":
 			if float(w.elapsed)>.9: state.phase="leaving"
 
+var silhouette
 func window_pose(body: CharacterBody3D,state: Dictionary):
-	var w=c.public.five_day.world.get("window",{})
-	var crouch=1.1 if state.phase=="crouched" else 0.0
-	if state.phase=="rising": crouch=1.1*(1.0-clampf(float(w.get("elapsed",0))/.18,0,1))
-	body.avatar.position.y=-crouch
+	var waiting=state.phase in ["crouched","rising"]
+	if waiting:
+		body.avatar.locomotion="idle"
+		if not is_instance_valid(silhouette) and is_instance_valid(body.avatar.skeleton):
+			silhouette=preload("res://scripts/campaign/against_the_pane.gd").new()
+			silhouette.attach(body.avatar)
+	if is_instance_valid(silhouette) and (waiting or silhouette.active):
+		var w=c.public.five_day.world.get("window",{})
+		silhouette.cue(state.phase,float(w.get("elapsed",0.)),c.map.to_global(window.frame_bounds.get_center()))
 
 func chase_door_segment(body,start: Vector3,end: Vector3) -> bool:
 	# Lift the probe off coplanar floor triangles; actual motion still uses the
