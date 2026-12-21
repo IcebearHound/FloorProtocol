@@ -26,16 +26,30 @@ var lamps={}
 var sound_marks={}
 var chips={}
 var door_meshes={}
+var spindles={}
 
 func setup(world):
 	w=world; c=w.c; generation+=1; capture_pending=false
 	for room in 3:
 		var lamp=OmniLight3D.new(); w.root.add_child(lamp); lamp.position=w.preparation.surveillance.mounts["room"+str(room)]+Vector3.DOWN*.12; lamp.light_color=Color(.15,1,.4); lamp.light_energy=.5; lamp.omni_range=.5; lamp.visible=false; lamps[room]=lamp
-		chips[room]=[]; door_meshes[room]=[]
-		for mesh in c.door_pivot(DOORS[room]).find_children("*","MeshInstance3D",true,false): door_meshes[room].append({"node":mesh,"position":mesh.position})
+		chips[room]=[]
 		for i in 6:
 			var chip=w.Assets.instantiate("door_splinter"); w.root.add_child(chip); chip.visible=false; chips[room].append(chip)
+# Preparing the five-day actors comes before fitting the interior
+# hardware. Activation, unlike staging, sees the finished door in both
+# a fresh house and a preheated one.
+func bind_leaves():
+	for room in lamps:
+		door_meshes[room]=[]
+		var pivot=c.door_pivot(DOORS[room])
+		var spring=pivot.get_node_or_null("ReturnSpring")
+		if spring: spindles[room]=spring
+		for mesh in pivot.find_children("*","MeshInstance3D",true,false): door_meshes[room].append({"node":mesh,"position":mesh.position})
+
 func restore():
+	for handle in spindles.values():
+		if is_instance_valid(handle): handle.press(0.)
+	spindles.clear()
 	for rows in door_meshes.values():
 		for row in rows:
 			if is_instance_valid(row.node): row.node.position=row.position
@@ -297,6 +311,26 @@ func visuals(delta: float):
 		var age=float(c.public.total_time)-float(actor.get("next_hit",-10))+1.4
 		var pounding=actor.get("phase","")=="pounding" and int(actor.get("hits",0))>0 and age>=0 and age<.75
 		var door=c.door_pivot(DOORS[room])
+		# Touch the lever only while the visitor is looking directly
+		# into the camera. Its turn ends before the first shoulder blow.
+		var handle=spindles.get(room)
+		if is_instance_valid(handle):
+			var t=float(c.public.total_time)-float(actor.get("look_started",0.))
+			var press=0.
+			if absf(door.rotation.y)<.02 and actor.get("phase","")=="looking":
+				press=.34*smoothstep(.43,1.42,t)*(1.-smoothstep(1.95,2.26,t))
+				const Fitting=preload("res://scripts/campaign/indoor_leaf.gd")
+				var click="latch"+str(room)
+				var phase=int(sound_marks.get(click,0))
+				if phase==0 and press>=.294:
+					sound_marks[click]=1
+					Fitting.latch(c.game.sound,handle.global_position,false)
+				elif phase==1 and press<.095:
+					sound_marks[click]=2
+					Fitting.latch(c.game.sound,handle.global_position,true)
+			elif pounding:
+				press=.13*absf(sin(44.*age))*exp(-age*7.)
+			handle.press(press)
 		var center=Vector3.ZERO; var inward=Vector3.ZERO; var sideways=Vector3.ZERO
 		if pounding:
 			var box=preload("res://scripts/asset_library.gd").new().bounds(door)
@@ -304,7 +338,8 @@ func visuals(delta: float):
 			inward=center-(c.ORIGIN+POSTS[room]); inward.y=0; inward=inward.normalized()
 			sideways=inward.cross(Vector3.UP)
 		for row in door_meshes[room]:
-			var at=row.position+Vector3(0,0,.007*sin(age*65)*exp(-age*8)) if pounding else row.position
+			var axis=handle.shut.z if is_instance_valid(handle) else Vector3.BACK
+			var at=row.position+axis*(.007*sin(age*65)*exp(-age*8)) if pounding else row.position
 			if row.node.position!=at: row.node.position=at
 		for i in chips[room].size():
 			var chip=chips[room][i]; chip.visible=pounding

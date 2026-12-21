@@ -16,7 +16,7 @@ var preview=-1
 
 static func kind(cue: String) -> int:
 	if cue=="step" or cue.begins_with("step_"): return TREAD
-	if cue in ["door","locker_tap","rain_tap","locker_rattle","five_glass","attack_hit"]: return IMPACT
+	if cue in ["door","spindle_stop","spindle_return","locker_tap","rain_tap","locker_rattle","five_glass","attack_hit"]: return IMPACT
 	if cue in ["dry_cup","bed_drip","attack_breath","attack_grab","five_reverse_breath"] or cue.begins_with("alien_") or cue.begins_with("porter_"): return VOICE
 	if cue in ["bell","bed_ring","metro_chime","scanner","supper_answer","supper_ping"]: return BELL
 	return -1

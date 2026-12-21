@@ -73,7 +73,29 @@ static func draw(model,id: int,key: String,mode: String) -> String:
 	if mode=="fill": model.data.supplies.water=int(model.data.supplies.get("water",0))+1
 	else: restore_consumed(model.data,id,"water")
 	return ("已装好一瓶饮水。" if mode=="fill" else "已补充饮水。")+"桶内剩余 %s 份。"%water.remaining
+# The cutting board belongs to the household, not a bag or a member
+# profile. Each physical fruit can leave the board exactly once.
+static func fruit_reading(data: Dictionary,id: int) -> Dictionary:
+	var n=state(data,id)
+	return {"饱食":n.hunger,"水分":n.hydration}
+
+static func take_fruit(data: Dictionary,id: int,i: int) -> Dictionary:
+	if data.stage not in STAGES or i<0 or i>=3 or not data.get("nutrition",{}).has(str(id)): return {}
+	var eaten=int(data.flags.get("apples_taken",0))
+	if eaten&(1<<i): return {}
+	var n=state(data,id)
+	if n.hunger>97. and n.hydration>97.: return {}
+	var before=fruit_reading(data,id)
+	data.flags.apples_taken=eaten|(1<<i)
+	n.hunger=minf(100.,n.hunger+9.)
+	n.hydration=minf(100.,n.hydration+5.)
+	return before
+
 static func valid(data: Dictionary) -> bool:
+	var flags=data.get("flags",{})
+	if not flags is Dictionary: return false
+	var fruit=flags.get("apples_taken",0)
+	if not (fruit is int or fruit is float) or not is_finite(fruit) or fruit!=floor(fruit) or fruit<0 or fruit>7: return false
 	for key in ["nutrition","nutrition_profiles"]:
 		if not data.get(key,{}) is Dictionary: return false
 		for entry in data.get(key,{}).values():

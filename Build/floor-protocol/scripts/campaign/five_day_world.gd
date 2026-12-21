@@ -191,6 +191,7 @@ func prepare_window():
 	c.targets.five_side_window.set_meta("approach",Vector3(side.x-1,.57,side.z))
 
 func initialize_structure():
+	intrusion.bind_leaves()
 	if c.game.authority:
 		if not c.model.data.five_day.has("world"): c.model.data.five_day.world={"actors":{},"cargo":{},"serial":0}
 		for row in c.model.data.five_day.world.get("actors",{}).values(): row.erase("tell")

@@ -1,69 +1,150 @@
 extends RefCounted
-## Both grids render authoritative stock; only requests may transfer items.
-const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
+## A physical place on the left, stacks carried by this player on the right.
+## The grids issue one request; only an authoritative inventory rebuild moves
+## anything. The dark strip between them stays clear of click targets.
+const RackSkin=preload("res://scripts/campaign/inventory_skin.gd")
+const Ink=RackSkin.Registry
+const MINT=Color("94cebc")
+const GOLD=Color("f5ba80")
+const ROW=80
+const GAP=6
+
+class Meter extends Control:
+	var title: String
+	var used: int
+	var capacity: int
+	var cold: bool
+	var mains: bool
+
+	func _draw():
+		var tint=GOLD if used==capacity else MINT
+		# A cut metal badge on the cabinet and a lit divider on the cooler.
+		var k=Rect2(2,6,32,43)
+		draw_rect(k,Color("273637")); draw_rect(k,tint,false,1.6)
+		if cold:
+			draw_line(Vector2(3,21),Vector2(34,21),tint,2.)
+			for y in [10,26]: draw_rect(Rect2(26,y,3,9),tint)
+			draw_circle(Vector2(12,13),2.7,MINT if mains else Ink.RED,true,-1.,true)
+		else:
+			draw_rect(Rect2(17,7,2,42),tint)
+			for x in [11,22]: draw_rect(Rect2(x,23,3,10),tint)
+		draw_string(Ink.DISPLAY,Vector2(51,29),title,HORIZONTAL_ALIGNMENT_LEFT,size.x-123,26,Ink.INK)
+		draw_string(Ink.INDEX,Vector2(size.x-74,28),"%02d / %02d"%[used,capacity],HORIZONTAL_ALIGNMENT_RIGHT,72,20,tint)
+		var unit=(size.x-50.)/capacity
+		for i in capacity:
+			draw_rect(Rect2(51+i*unit,41,unit-4.,5),tint if i<used else Color("465655"))
+
+class Transfer extends Control:
+	var take=true
+	var enabled=false
+	var label=""
+	var status=""
+	func point(direction: bool,available: bool,caption: String,reason: String):
+		take=direction; enabled=available; label=caption; status=reason; queue_redraw()
+	func _draw():
+		var tint=MINT if take else GOLD
+		var sign=1 if take else -1
+		if not enabled: tint=Ink.MUTED
+		draw_rect(Rect2(0,0,size.x,49),Color("202e2f"))
+		draw_rect(Rect2(0,0,3,49),tint)
+		if enabled:
+			var head=Vector2(31+sign*11,25)
+			draw_line(head-Vector2(sign*22,0),head,tint,2.5,true)
+			for s in [-1,1]: draw_line(head-Vector2(sign*7,s*7),head,tint,2.5,true)
+		else: draw_rect(Rect2(22,24,17,2),tint)
+		draw_string(Ink.BODY,Vector2(58,31),status,HORIZONTAL_ALIGNMENT_LEFT,163,18,tint)
+		draw_string(Ink.BODY,Vector2(222,31),label,HORIZONTAL_ALIGNMENT_RIGHT,size.x-238,18,Ink.INK)
 
 static func build(c,station: String,action: String,stock: Dictionary,allowed: Array,capacity: int,title: String):
-	var inv=c.campaign_inventory; inv.reconcile()
-	c.panel.add_theme_stylebox_override("panel",InventorySkin.slot("panel"))
+	var inv=c.campaign_inventory
+	inv.reconcile()
+	var held=inv.contents()
+	var bag=[]
+	var places=[]
+	for item in allowed:
+		for j in int(stock.get(item,0)): places.append(item)
+		if int(held.get(item,0))>0: bag.append(item)
+	var used=places.size()
+	var full=used>=capacity
+	var b=c.panel_body
 	c.panel.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	var used=0
-	for n in stock.values(): used+=int(n)
-	var stored=[]
-	for item in stock:
-		if int(stock[item])>0: stored.append(item)
-	var held=inv.contents(); var items=[]
-	for item in inv.order+inv.quick:
-		if not item.is_empty() and item in held and item not in items: items.append(item)
-	var header=HBoxContainer.new(); c.panel_body.add_child(header)
-	var heading=c.label(title,30); heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	InventorySkin.Registry.type(heading,InventorySkin.Registry.DISPLAY,32,InventorySkin.Registry.INK)
-	header.add_child(heading)
+	RackSkin.apply(c.panel)
+	var header=HBoxContainer.new(); b.add_child(header)
+	var meter=Meter.new()
+	meter.name="ColdGauge" if action=="fridge" else "CabinetGauge"
+	meter.title=title; meter.capacity=capacity; meter.used=used
+	meter.cold=action=="fridge"; meter.mains=c.home_lighting.powered(c.public)
+	meter.custom_minimum_size=Vector2(271,55)
+	meter.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	meter.accessibility_name="%s  %d / %d"%[title,used,capacity]
+	header.add_child(meter)
 	var close=preload("res://scripts/field_key.gd").new()
-	close.configure("Esc","关上",c.close_panel); header.add_child(close)
-	var work=HBoxContainer.new(); work.add_theme_constant_override("separation",32); c.panel_body.add_child(work)
-	var status=c.label("",19)
-	status.add_theme_color_override("font_color",Color("ffc388"))
-	var lines=clampi(ceili(maxi(stored.size(),items.size())/4.0),2,4)
-	var area=lines*89
-	c.panel.size.y=239+area
-	c.panel.position.y=(c.panel.get_parent().size.y-c.panel.size.y)*.5
-	var left=column(c,work,area,"取出   →        %d / %d"%[used,capacity])
-	var right=column(c,work,area,"←   存入        随身背包")
-	grid(c,stored,stock,allowed,station,action,"take",used<capacity,left,status)
-	grid(c,items,held,allowed,station,action,"store",used<capacity,right,status)
-	c.panel_body.add_child(status)
-	InventorySkin.apply(c.panel)
+	close.configure("Esc","关上",c.close_panel)
+	header.add_child(close)
+	var trays=HBoxContainer.new()
+	trays.add_theme_constant_override("separation",20); b.add_child(trays)
+	var left=tray(trays,"取出",MINT)
+	var right=tray(trays,"背包  ·  存入",GOLD)
+	var notice=Transfer.new()
+	notice.name="Transfer"; notice.custom_minimum_size.y=49; b.add_child(notice)
+	var choices=[]
+	for take in [true,false]:
+		var grid=left if take else right
+		var items=places if take else bag
+		var cells=capacity if take else maxi(2,ceili(items.size()*.5)*2)
+		for i in cells:
+			var item=items[i] if i<items.size() else ""
+			var slot=inv.make_slot(item,1 if take else int(held.get(item,0)),i,"storage",Vector2(94,ROW),true)
+			slot.name=("Take" if take else "Store")+str(i)
+			slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+			slot.tooltip_text=""
+			grid.add_child(slot)
+			if item.is_empty():
+				slot.accessibility_name="空位"
+				slot.disabled=true; slot.focus_mode=Control.FOCUS_NONE
+				slot.add_theme_stylebox_override("disabled",RackSkin.slot("disabled"))
+				continue
+			var n=int(c.public.supplies.get(item,0))
+			var enabled=n<12 if take else not full and n>0
+			var label=inv.item_title(item)
+			var move="取出一份" if take else "存入一份"
+			if not enabled: move="背包已满" if take else "没有空位" if full else "无法存入"
+			slot.accessibility_name=move+"  "+label
+			slot.disabled=not enabled
+			var indicate=notice.point.bind(take,enabled,label,move)
+			slot.mouse_entered.connect(indicate)
+			if enabled:
+				slot.focus_entered.connect(indicate)
+				slot.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+				slot.pressed.connect(c.request.bind(action,("take:" if take else "store:")+item,station))
+				choices.append(slot)
+				if choices.size()==1: indicate.call()
+			else:
+				slot.focus_mode=Control.FOCUS_NONE
+				slot.item_image.modulate=Color(1,1,1,.47)
+	if choices.is_empty():
+		notice.point(false,false,"","没有可转移的物品")
+	else:
+		choices[0].grab_focus.call_deferred()
+	# The camera stays on the open door; leave the centre unobstructed.
+	var rows=ceili(maxi(capacity,bag.size())*.5)
+	var width=546
+	var height=76+55+24+40+rows*(ROW+GAP)+49
+	var extent=c.panel.get_parent().size
+	c.panel.size=Vector2(width,minf(height,extent.y-48))
+	c.panel.position=Vector2(extent.x-width-36,roundf((extent.y-c.panel.size.y)*.5))
 
-static func column(c,work: HBoxContainer,area: int,title: String):
-	var col=VBoxContainer.new(); col.size_flags_horizontal=Control.SIZE_EXPAND_FILL; work.add_child(col)
-	var heading=c.label(title,20); heading.add_theme_color_override("font_color",InventorySkin.Registry.WARM); col.add_child(heading)
-	var scroll=ScrollContainer.new(); scroll.custom_minimum_size.y=area; scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-	scroll.follow_focus=true; col.add_child(scroll)
-	var grid=GridContainer.new(); grid.columns=4; grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	grid.add_theme_constant_override("h_separation",8); grid.add_theme_constant_override("v_separation",8)
-	scroll.add_child(grid)
+static func tray(parent: Container,title: String,tint: Color) -> GridContainer:
+	var col=VBoxContainer.new(); parent.add_child(col)
+	col.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	col.add_theme_constant_override("separation",6)
+	var caption=Label.new()
+	Ink.type(caption,Ink.BODY,19,tint)
+	caption.text=title; caption.custom_minimum_size.y=30
+	col.add_child(caption)
+	var grid=GridContainer.new()
+	grid.columns=2
+	grid.add_theme_constant_override("h_separation",GAP)
+	grid.add_theme_constant_override("v_separation",GAP)
+	col.add_child(grid)
 	return grid
-
-static func grid(c,items: Array,counts: Dictionary,allowed: Array,station: String,action: String,mode: String,has_room: bool,parent: GridContainer,status: Label):
-	var count=maxi(4,ceili(items.size()/4.0)*4)
-	for i in range(count):
-		var item=items[i] if i<items.size() else ""
-		var slot=c.campaign_inventory.make_slot(item,int(counts.get(item,0)),i,"storage",Vector2(72,81)); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; parent.add_child(slot)
-		var enabled=not item.is_empty() and item in allowed
-		if mode=="store": enabled=enabled and has_room and int(c.public.supplies.get(item,0))>0
-		else: enabled=enabled and int(c.public.supplies.get(item,0))<12
-		slot.disabled=not enabled
-		if item.is_empty(): continue
-		var label=c.campaign_inventory.item_title(item)
-		var move="取出" if mode=="take" else "存入"
-		var reason="不适合存放在这里" if item not in allowed else "随身已满" if mode=="take" else "没有空位" if not has_room else "这件物品不能存入"
-		var prompt=move+"   "+label+"  × 1" if enabled else label+"    /    "+reason
-		slot.accessibility_name=prompt
-		slot.tooltip_text=""
-		slot.mouse_entered.connect(func(): status.text=prompt)
-		slot.focus_entered.connect(func(): status.text=prompt)
-		if enabled:
-			slot.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-			if status.text.is_empty(): status.text=prompt
-		else: slot.item_image.modulate=Color(1,1,1,.42)
-		slot.pressed.connect(c.request.bind(action,mode+":"+item,station))

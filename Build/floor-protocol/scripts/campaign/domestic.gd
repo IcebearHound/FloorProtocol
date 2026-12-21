@@ -52,16 +52,23 @@ static func panel(c,key: String):
 static func update(c,delta: float):
 	if c.map_kind!="home" or not is_instance_valid(c.map): return
 	if c.Layout.active(c):
+		c.Fruit.sync(c)
 		for house in c.Layout.HOUSES:
 			var h=c.Layout.house_node(c,house); var g=h.get_node("Gameplay"); var f=flags(c.public,house)
 			var door=g.get_node_or_null("FridgeDoor")
 			if door:
 				var angle=move_toward(door.rotation.y,-1.6 if f.get("fridge_open",false) else 0,delta*3)
 				if door.rotation.y!=angle: door.rotation.y=angle
-			var food=g.get_node_or_null("ChilledFood")
-			if food:
-				var portions=preload("res://scripts/campaign/fridge_storage.gd").used(preload("res://scripts/campaign/fridge_storage.gd").contents(f))
-				for i in food.get_child_count(): food.get_child(i).visible=i<portions
+			var fan=h.get_node_or_null("DiningRoom/Rotor")
+			if fan: preload("res://scripts/campaign/tea_room.gd").coast(fan,c.home_lighting.powered(c.public),delta)
+			var cooler=h.get_node_or_null("Icebox")
+			if cooler:
+				preload("res://scripts/campaign/cold_shelves.gd").update(cooler,f,c.home_lighting.powered(c.public),door.rotation.y)
+			else:
+				var food=g.get_node_or_null("ChilledFood")
+				if food:
+					var portions=preload("res://scripts/campaign/fridge_storage.gd").used(preload("res://scripts/campaign/fridge_storage.gd").contents(f))
+					for i in food.get_child_count(): food.get_child(i).visible=i<portions
 			var portable=g.get_node_or_null("PortableRadio"); var location=radio_location(c.public,house)
 			if portable:
 				if not portable.has_meta("authored_transform"): portable.set_meta("authored_transform",portable.transform)

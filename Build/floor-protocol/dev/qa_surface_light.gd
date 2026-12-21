@@ -19,8 +19,8 @@ func rendering_checks(lighting):
 	var sun=c.map.get_node("Sun")
 	var native=c.environment
 	check(native.ambient_light_source==Environment.AMBIENT_SOURCE_SKY and native.reflected_light_source==Environment.REFLECTION_SOURCE_SKY,"diffuse and reflective materials see the district sky")
-	var jug=c.map.get_node("Buildings/A02/Blender_Vaso")
-	check(jug.get_active_material(0) is ShaderMaterial and jug.get_active_material(1) is StandardMaterial3D,"only the glass surface of the blender becomes transparent")
+	var jug=home.get_node("ClearPitcher")
+	check(jug.material_override is ShaderMaterial and jug.material_override.shader==preload("res://shaders/vessel_glass.gdshader") and not c.map.get_node("Buildings/A02/Blender_Vaso").visible and home.get_node("Preparation").mesh.surface_get_material(0) is StandardMaterial3D,"only the replacement glass pitcher is transparent, original hidden and fittings opaque")
 	check(mobile.sheltered(home.to_global(Vector3(2.,1.,6.3))) and not mobile.sheltered(home.to_global(Vector3(-1.5,1.,5.6))),"the projecting bay stays indoors, the doorstep does not")
 	check(mobile.sheltered(home.to_global(SUBJECT)) and not mobile.sheltered(home.to_global(SUBJECT+Vector3.BACK*2.2)),"the sun stops at the roller even below the house floor level")
 	check(lighting.memory.get_node("GarageFinish").layers==lighting.LAYER,"the indoor finish does not receive the shadowless street sun")

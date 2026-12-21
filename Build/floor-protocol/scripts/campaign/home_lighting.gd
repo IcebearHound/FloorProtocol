@@ -130,6 +130,7 @@ func finish_setup():
 	for light in visual.find_children("*","Light3D",true,false): light.hide()
 	for row in ROOMS: ceiling(holder,row)
 	bind_authored_bulbs(holder,home,visual)
+	fixtures[PREFIX+"garage"].bench=preload("res://scripts/campaign/bench_wall.gd").strip(holder,LAYER)
 	bind_wall_switches(holder,home,visual)
 	for mesh in visual.find_children("*","MeshInstance3D",true,false):
 		var name=str(mesh.get_meta("source_node",mesh.name))
@@ -370,7 +371,7 @@ func bulb_center(mesh: MeshInstance3D,home: Node3D,cache: Dictionary) -> Vector3
 	return home.to_local(mesh.to_global(cache[mesh.mesh]))
 
 func bind_authored_bulbs(holder: Node3D,home: Node3D,visual: Node3D):
-	var groups={}; var centers={}
+	var groups={}; var centers={}; var casings={}
 	for mesh in visual.find_children("*","MeshInstance3D",true,false):
 		if not str(mesh.get_meta("source_node",mesh.name)).begins_with("Focus_"): continue
 		var box: AABB=home.global_transform.affine_inverse()*mesh.global_transform*mesh.get_aabb()
@@ -397,6 +398,7 @@ func bind_authored_bulbs(holder: Node3D,home: Node3D,visual: Node3D):
 				# Keep the shader feature constant; a switch changes uniforms only.
 				material.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY; material.emission_enabled=true; material.emission_energy_multiplier=0
 				mesh.set_surface_override_material(s,material); row.materials.append(material)
+			preload("res://scripts/campaign/opal_housing.gd").fit(holder,LAYER,row,entry,casings)
 			if i>0:
 				var light: Light3D
 				if RenderingServer.get_current_rendering_method()=="gl_compatibility": light=illumination(true,3.3)
@@ -544,6 +546,10 @@ func tick():
 			present(row,on)
 
 func present(row: Dictionary,on: bool):
+	if row.has("bench"):
+		row.bench.beam.visible=on
+		row.bench.beam.light_energy=.89 if on else 0.
+		row.bench.tube.emission_energy_multiplier=2.4 if on else 0.
 	for light in row.lights:
 		light.visible=on; light.light_energy=row.energy if on else 0.0
 	if row.has("bounce"):

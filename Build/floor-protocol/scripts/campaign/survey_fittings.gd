@@ -32,8 +32,7 @@ func build(u,cabinet):
 	# move with its drawer, not the cabinet's much higher fixed ray area.
 	folder.get_node("Title").hide()
 	var front=folder.get_node("FolderFront")
-	front.material_override=StandardMaterial3D.new()
-	front.material_override.albedo_color=BLUE
+	preload("res://scripts/campaign/tool_chest.gd").bind_folder(folder,front)
 	plate(front,Vector3(-.03,.06,.003),Vector3(.129,.053,.003),PAPER)
 	print_on(front,Vector3(-.03,.06,.005),"检 修  /  02",.019,INK)
 	plate(front,Vector3(.092,-.026,.004),Vector3(.014,.21,.007),GOLD)

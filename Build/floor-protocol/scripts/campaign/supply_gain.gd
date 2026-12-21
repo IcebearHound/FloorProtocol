@@ -10,6 +10,7 @@ var title=""
 var gain=""
 var remaining=0.
 var tap=false
+var fruit=-1
 
 static func readings(data: Dictionary,player,item: String) -> Dictionary:
 	if Catalog.Food.DEFINITIONS.has(item):
@@ -35,9 +36,11 @@ func _ready():
 	hide()
 
 func start(item: String,text: String):
+	var board=preload("res://scripts/campaign/still_life.gd")
+	fruit=board.TARGETS.find(item)
 	tap=item=="dispenser"
-	title="饮水机" if tap else Catalog.title(item)
-	texture=preload("res://scripts/campaign/snoblin_status_strip.gd")._status_texture("hydration") if tap else Catalog.ui_icon(item)
+	title=board.NAMES[fruit] if fruit>=0 else "饮水机" if tap else Catalog.title(item)
+	texture=null if fruit>=0 else preload("res://scripts/campaign/snoblin_status_strip.gd")._status_texture("hydration") if tap else Catalog.ui_icon(item)
 	gain=text
 	accessibility_name=title+("    " if tap else " −1    ")+gain
 	remaining=1.85
@@ -52,7 +55,15 @@ func present(delta: float,allowed: bool):
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),Color("101d1ef2"))
 	draw_rect(Rect2(0,0,3,size.y),MINT)
-	if texture: draw_texture_rect(texture,Rect2(8,6,46,46),false)
+	if fruit>=0:
+		var skin=preload("res://scripts/campaign/still_life.gd").CHEEK[fruit]
+		draw_line(Vector2(31,21),Vector2(27,11),Registry.WARM,2.2,true)
+		draw_colored_polygon(PackedVector2Array([Vector2(31,17),Vector2(35,10),Vector2(44,9),Vector2(41,15)]),MINT)
+		for x in [26,36]:
+			draw_circle(Vector2(x,30),12.,skin,true,-1.,true)
+			draw_circle(Vector2(x,36),9.,skin,true,-1.,true)
+		draw_arc(Vector2(27,32),9.,3.3,4.5,8,Registry.INK,2.,true)
+	elif texture: draw_texture_rect(texture,Rect2(8,6,46,46),false)
 	draw_string(Registry.BODY,Vector2(60,23),title,HORIZONTAL_ALIGNMENT_LEFT,140,17,Registry.INK)
 	if not tap: draw_string(Registry.INDEX,Vector2(203,23),"−1",HORIZONTAL_ALIGNMENT_RIGHT,26,18,Registry.WARM)
 	draw_string(Registry.BODY,Vector2(60,46),gain,HORIZONTAL_ALIGNMENT_LEFT,180,16,MINT)

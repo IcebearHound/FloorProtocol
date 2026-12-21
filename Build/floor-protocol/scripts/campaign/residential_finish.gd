@@ -11,6 +11,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 	var home=map.get_node("Buildings/HouseA")
 	var visual=map.get_node("Buildings/A02")
 	var front=home.get_node("Door_home_door")
+	jobs.append(preload("res://scripts/campaign/indoor_leaf.gd").fit.bind(home,layer))
 	if not front.has_node("HallBrass"):
 		jobs.append(preload("res://scripts/campaign/foyer_leaf.gd").install.bind(front,layer))
 	if not home.has_node("PrintedCotton"):
@@ -21,10 +22,19 @@ static func steps(map: Node3D,layer: int) -> Array:
 	if not home.has_node("ReadingRoom"):
 		jobs.append(bedrooms.bind(home,visual,layer))
 		jobs.append(living.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/tea_room.gd").fit.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/kitchen_island.gd").fit.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/cold_shelves.gd").fit.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/bench_wall.gd").fit.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/garden_rack.gd").fit.bind(home,visual,layer))
 		jobs.append(utility.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/home_range.gd").install.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").telephone.bind(home,visual,layer))
 		jobs.append(porch.bind(home))
 		jobs.append(network_shelf.bind(map,layer))
+	var chest=map.get_node_or_null("Cabinets/cabinet_housea_tools")
+	if chest and not chest.has_node("SidePressings"):
+		jobs.append(preload("res://scripts/campaign/tool_chest.gd").fit.bind(chest,visual,layer))
 	for linen in [false,true]:
 		var rig=map.get_node_or_null("Cabinets/"+("cabinet_housea_wardrobe_1" if linen else "wardrobe"))
 		if rig and not rig.has_node("Joinery"): jobs.append(Wardrobes.install.bind(map,layer,linen))
@@ -142,17 +152,6 @@ static func living(home,visual,layer):
 		var p=bowl+Vector3(sin(t)*.018*sqrt(i),.097+.004*cos(i),cos(t)*.018*sqrt(i))
 		b.turn(p,[Vector2(.015,0),Vector2(.011,.007),Vector2(.006,.007),Vector2(.004,-.003)],Color(["cd8444","ad5e47","d4ad58"][i%3]),b.PAINT,10)
 	b.mount(home,"PlaceSettings",layer)
-	b=Props.new()
-	b.soft(Vector3(2.936,1.497,-4.515),Vector3(.415,.034,.594),.05,Color("ecc58b"),b.WOOD)
-	for i in 3:
-		var p=Vector3(2.875+.107*(i%2),1.513,-4.666+i*.137)
-		b.turn(p,[Vector2(.043,0),Vector2(.079,.033),Vector2(.081,.082),Vector2(.066,.119),Vector2(.035,.132),Vector2(0,.12)],Color(["ce7041","a7aa55","ab4533"][i]),b.GLAZE,18)
-		b.rod(p+Vector3.UP*.12,p+Vector3(.008,.155,.004),.006,b.INK,b.WOOD)
-	for i in 2:
-		var p=Vector3(5.43,1.48,-3.657-i*.16)
-		b.turn(p,[Vector2(.055,0),Vector2(.067,.01),Vector2(.067,.164),Vector2(.057,.186)],b.IVORY if i==0 else b.JADE,b.GLAZE)
-		b.rod(p+Vector3.UP*.186,p+Vector3.UP*.204,.064,b.BRASS,b.METAL,24)
-	b.mount(home,"Preparation",layer)
 
 static func utility(home,visual,layer):
 	var b=Props.new()

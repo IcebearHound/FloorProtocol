@@ -160,6 +160,7 @@ func hints(key: String) -> String:
 			door_text+="  [ Q ] 看猫眼"
 			if c.State.can_reinforce_frame(c.public,house): door_text+="  [ C ] 加固门框"
 		return door_text
+	if station in c.Fruit.TARGETS: return c.Fruit.hint(c,station)
 	if key=="fridge": return "[ E ] 打开冰箱"
 	if key=="bath_storage": return "[ E ] 打开储备柜"
 	if key=="journal": return "[ E ] 查看通讯录与留存录像"
@@ -231,6 +232,9 @@ func input(event: InputEvent) -> bool:
 	if base=="bath_storage" and code==KEY_E: c.open_panel(key); return true
 	if base=="journal" and code==KEY_E:
 		c.item_intro.show_journal()
+		return true
+	if key in c.Fruit.TARGETS and code==KEY_E:
+		if not c.Fruit.hint(c,key).is_empty(): c.request("taste_fruit","",key)
 		return true
 	if base=="fridge" and code==KEY_E:
 		c.request("fridge","open",key); c.open_panel(key); return true

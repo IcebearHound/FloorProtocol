@@ -43,6 +43,7 @@ var spiderbot:
 		return _spiderbot
 	set(value): _spiderbot=value
 var civic_view=preload("res://scripts/campaign/civic_view.gd").new()
+const Fruit=preload("res://scripts/campaign/still_life.gd")
 const Nutrition=preload("res://scripts/campaign/nutrition_rules.gd")
 var nutrition_view=preload("res://scripts/campaign/nutrition_view.gd").new()
 var nutrition_cooldowns={}
@@ -1149,6 +1150,7 @@ func permitted(action: String,value: String,station: String) -> bool:
 	if action=="reinforce": return Layout.base_key(station)=="home_door" and value.is_empty() and State.can_reinforce_frame(model.data,Layout.house_for_key(station))
 	station=Layout.base_key(station)
 	if action=="home_light": return value=="toggle" and home_lighting.operable(station)
+	if action=="taste_fruit": return station in Fruit.TARGETS and value.is_empty()
 	if action=="water_source": return station.begins_with("water_") and value in ["drink","fill"]
 	if action.begins_with("civic_"): return State.Civic.permitted(action,value,station)
 	if action=="cache": return station=="bath_storage" and load("res://scripts/campaign/emergency_storage.gd").permitted(value)
@@ -1473,6 +1475,9 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		home_lighting.tick(); model.save_game(); sync_state()
 		game.sound.spatial("switch",target.global_position,-23)
 		send_message(id,response); return
+	if action=="taste_fruit":
+		if target.is_visible_in_tree() and target.collision_layer==4: Fruit.take(self,p,station)
+		return
 	if action=="water_source":
 		if float(model.data.total_time)<float(nutrition_cooldowns.get(id,0)): return
 		if Household.carrying(model.data,id): send_message(id,"先放下手中的物资，再取水。"); return
@@ -1878,6 +1883,7 @@ func query_aim() -> String:
 			nearby=(forward.y<-.2 and alignment>.5) or not State.FiveDay.tasks(public,"bed").is_empty()
 		# A spent target on this crowded bench must not hand its prompt to
 		# the next slot. These actions require a direct hit above.
+		if key in Fruit.TARGETS: continue
 		if key in ["five_well_screen","five_well_rubbing"] or key.begins_with("five_bypass_module_"): continue
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
@@ -2109,6 +2115,8 @@ func update_stage(force: bool=false):
 			# its original wall panels when that map becomes the live chapter.
 			var lighting_root=map.get_node_or_null("Buildings/HouseA/HomeLighting")
 			if is_instance_valid(lighting_root): collect_targets(lighting_root)
+			var orchard=map.get_node_or_null("Buildings/HouseA/Orchard")
+			if orchard: collect_targets(orchard)
 		handbook.phone.camera_app.prime_direct_map(map,path)
 		if activation.is_empty(): collect_targets(map)
 		nutrition_view.bind_water(self)

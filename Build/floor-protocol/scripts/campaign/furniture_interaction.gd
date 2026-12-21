@@ -42,7 +42,10 @@ func setup_meshes() -> Array:
 		if not home: continue
 		for mesh in home.find_children("*","MeshInstance3D",true,false):
 			var name_tag=str(mesh.name).to_lower()
-			if not mesh.mesh or not mesh.is_visible_in_tree(): continue
+			# On return visits the furniture pass runs after the lighting
+			# fittings. The visible seat and the authored collision share
+			# one survey mesh; keep that anchor in either setup order.
+			if not mesh.mesh or not mesh.is_visible_in_tree() and not (mesh.has_meta("fitted_seat") and mesh.get_parent().is_visible_in_tree()): continue
 			var bed=name_tag.begins_with("bed_0")
 			if not bed and not ["sofa","armchair","chair"].any(func(part): return name_tag.begins_with(part)): continue
 			meshes.append([mesh,building])

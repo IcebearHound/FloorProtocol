@@ -37,6 +37,7 @@ var note: Label3D
 var hour_hand: Node3D
 var minute_hand: Node3D
 var clocks=[]
+var kitchen: Label3D
 var previous_time=-1
 var previous_day=0
 var donated=false
@@ -89,6 +90,7 @@ func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB):
 	hang_print()
 	hang_page()
 	hang_clock()
+	kitchen=preload("res://scripts/campaign/home_range.gd").minute_dial(self)
 	stair_edges()
 	for mesh in visual.find_children("*","MeshInstance3D",true,false):
 		var key=str(mesh.get_meta("source_node",mesh.name))
@@ -379,6 +381,8 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		var time="%02d:%02d"%[hours,minutes]
 		hour_hand.rotation.z=-TAU*(hours+minutes/60.)/12.
 		minute_hand.rotation.z=-TAU*minutes/60.
+		kitchen.text=time
+		kitchen.visible=powered
 		for led in clocks:
 			led.text=time; led.visible=powered
 		daylight(night,minute/60.,windows)

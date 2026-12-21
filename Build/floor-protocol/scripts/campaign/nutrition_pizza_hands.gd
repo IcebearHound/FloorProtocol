@@ -9,11 +9,12 @@ var chapter:
 var prop: Node3D
 var contact_error=0.0
 var serving=""
+var apple
 
 # The pizza is visible to the world camera. Other first-person meals
 # already have a single matched arm in the equipment viewport.
 func update_arms():
-	if serving=="pizza": super.update_arms()
+	if serving in ["pizza","apple"]: super.update_arms()
 
 func bind_closeup():
 	if player.local and not player.dev_third_person and is_instance_valid(player.held_arms):
@@ -22,12 +23,16 @@ func bind_closeup():
 func configure(owner,c,p,food):
 	_nutrition=weakref(owner); _chapter=weakref(c); player=p; equipment=p.equipment; rig=equipment.rig; prop=food
 	serving=owner.effects[p.peer_id].item
+	if serving=="apple": apple=preload("res://scripts/campaign/cupped_fruit.gd").new()
 	name="NutritionOriginalPizzaHand" if serving=="pizza" else "MealHand"
 	rig.skeleton_updated.connect(capture)
 func usable() -> bool:
 	return nutrition!=null and chapter!=null and is_instance_valid(player) and is_instance_valid(equipment) and player.equipment==equipment and equipment.rig==rig and equipment.chains.has("right") and equipment.palms.has("right") and is_instance_valid(prop) and nutrition.effects.has(player.peer_id) and player.held_item.shows("nutrition") and not player.downed and not player.hidden and not player.captured and not player.inventory.bag_open
 func _process_modification_with_delta(_delta: float):
 	if not usable() or not equipment.chains.has("right") or not equipment.palms.has("right"): return
+	if apple:
+		apple.pose(equipment,player,nutrition.effects[player.peer_id])
+		return
 	var t=float(nutrition.effects[player.peer_id].time)
 	var basis=player.avatar.global_basis.orthonormalized()
 	var hand=player.avatar.to_global(Vector3(.23,1.10,.32))
@@ -57,6 +62,10 @@ func _process_modification_with_delta(_delta: float):
 func capture():
 	if not usable():
 		if is_instance_valid(arms): arms.hide()
+		return
+	if apple:
+		apple.attach(equipment,player,prop)
+		show_hands()
 		return
 	var basis=player.avatar.global_basis.orthonormalized()
 	var support=equipment.pizza_skin_support(basis)
