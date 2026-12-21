@@ -46,14 +46,11 @@ func setup(world):
 	# Preserve the original fuse box. Authored internals and lid move with
 	# authoritative hold progress, so interruption/rejoin retains their pose.
 	var mount=Node3D.new(); props.add_child(mount); mount.position=PANEL; mount.rotation.y=PI/2
-	var tray=MeshInstance3D.new(); mount.add_child(tray); tray.position=Vector3(0,.02,.18)
-	tray.mesh=BoxMesh.new(); tray.mesh.size=Vector3(.8,.04,.32)
-	var tray_material=StandardMaterial3D.new(); tray_material.albedo_color=Color("525857"); tray_material.roughness=.85; tray.material_override=tray_material
 	module_visual=w.Assets.instantiate("lighting_module"); mount.add_child(module_visual); module_visual.position=Vector3(0,.14,.025)
 	spent_module=w.Assets.instantiate("lighting_module"); mount.add_child(spent_module); spent_module.position=module_visual.position
 	tester_visual=w.Assets.instantiate("power_tester"); mount.add_child(tester_visual); tester_visual.position=Vector3(.32,-.2,.2); tester_visual.rotation.x=PI/2
 	wedge_visual=w.Assets.instantiate("door_wedge"); props.add_child(wedge_visual); wedge_visual.position=GATE+Vector3(.08,.025,.03)
-	cover_hinge=Node3D.new(); mount.add_child(cover_hinge); cover_hinge.position=Vector3(-.15,0,.12)
+	cover_hinge=Node3D.new(); mount.add_child(cover_hinge); cover_hinge.position=Vector3(-.15,0,.158)
 	var cover=w.Assets.instantiate("repair_cover"); cover_hinge.add_child(cover); cover.position.x=.15
 	fittings=preload("res://scripts/campaign/alley_fittings.gd").new()
 	props.add_child(fittings); fittings.setup(self,mount)
@@ -124,7 +121,7 @@ func effect(event: String,task: String,who: Dictionary):
 		"module": s.step=2
 		"cover": s.step=3
 		"light":
-			s.step=4; s.light_at=float(c.model.data.total_time)
+			s.step=4; s.light_at=float(c.model.data.total_time); s["switched_by"]=int(who.id)
 			w.spawn_actor("alley_figure",1,START,"wall"); f.world.actors.alley_figure.yaw=-PI/2; f.world.actors.alley_figure.target=int(who.id); f.world.actors.alley_figure["exit_corner_passed"]=false
 		"wedge":
 			s.closing=true; s["pulled_at"]=float(c.model.data.total_time)
@@ -291,12 +288,14 @@ func visuals():
 	var step=int(s.step)
 	# First withdraw the failed module; then seat the spare from the side
 	# tray. The two physical parts stay distinct after interrupted work.
-	var seated=Vector3(0,.14,.025); var tray=Vector3(.3,.04,.2)
-	spent_module.position=Vector3(-.3,.04,.2) if step>=2 else seated.lerp(Vector3(-.3,.04,.2),clampf(module_progress/.48,0,1))
-	module_visual.position=seated if step>=2 else tray.lerp(seated,clampf((module_progress-.48)/.52,0,1))
-	tester_visual.visible=step<2
-	tester_visual.position=Vector3(.32,-.206,.245).lerp(Vector3(.15,-.176,.248),isolate_progress) if step==0 else Vector3(.15,-.176,.248)
-	cover_hinge.rotation.y=-1.35*((1.0-cover_progress) if int(s.step)==2 else 1.0 if int(s.step)==1 else 0.0)
+	fittings.work=isolate_progress if step==0 else module_progress if step==1 else cover_progress
+	fittings.Feed.move_case(spent_module,-1.,1. if step>=2 else clampf(module_progress/.48,0.,1.))
+	fittings.Feed.move_case(module_visual,1.,0. if step>=2 else clampf((1.-module_progress)/.48,0.,1.))
+	# The spring returns the tester to its stop as the hatch closes.
+	var slide=smoothstep(.03,.75,isolate_progress) if step==0 else 1. if step==1 else 1.-smoothstep(.51,.96,cover_progress) if step==2 else 0.
+	tester_visual.position=Vector3(.285,-.177,.238).lerp(Vector3(.122,-.167,.238),slide)
+	var angle=smoothstep(.812,1.,isolate_progress) if step==0 else 1. if step==1 else 1.-smoothstep(.08,.92,cover_progress) if step==2 else 0.
+	cover_hinge.rotation.y=-1.35*angle
 	wedge_visual.visible=float(s.gate)>=.99 and float(s.wedged_until)>float(c.public.total_time)
 	if previous_step>=0 and step!=previous_step and step in [1,2,3]: c.game.sound.spatial("switch",c.ORIGIN+PANEL,-25)
 	previous_step=step

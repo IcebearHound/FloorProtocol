@@ -126,8 +126,6 @@ func update(delta: float,running: bool=false,speed: float=0):
 		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and not chapter.five_day.camp.operating(player.peer_id).is_empty():
 		conceal(); return
-	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D2-04" and chapter.five_day.local_hold in ["isolate","module","cover"] and Input.is_physical_key_pressed(KEY_E):
-		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D3-02" and Input.is_physical_key_pressed(KEY_E):
 		conceal(); return
 	if is_instance_valid(chapter) and chapter.active and player.inventory.equipped=="window_boards" and preload("res://scripts/campaign/five_day_emergency_boards.gd").carrying(chapter.public,player.peer_id): conceal(); return
@@ -137,7 +135,13 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
 	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; player.held_arms.hide()
-	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event in ["D2-01","D2-02","D2-03"] and Input.is_physical_key_pressed(KEY_E):
+	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D2-04":
+		var relay=chapter.public.five_day.world.get("alley",{})
+		var throw_age=float(chapter.public.total_time)-float(relay.get("light_at",-3.))
+		if int(relay.get("switched_by",0))==player.peer_id and throw_age>=0. and throw_age<.37:
+			operate(chapter.five_day.alley.fittings.lever,throw_age,delta)
+			return
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event in ["D2-01","D2-02","D2-03","D2-04"] and Input.is_physical_key_pressed(KEY_E):
 		var contact=work_grip(chapter)
 		if is_instance_valid(contact):
 			work_reach=minf(.14,work_reach+delta)
@@ -360,6 +364,9 @@ func work_grip(chapter) -> Node3D:
 	var f=chapter.public.five_day
 	if day.hold_event!=f.event or not day.hold_attempt.get("live",false): return null
 	if int(f.holds.get(day.local_hold,{}).get("actor",0))!=player.peer_id: return null
+	if day.hold_event=="D2-04" and is_instance_valid(day.alley.fittings):
+		if not f.holds[day.local_hold].get("released",false):
+			return day.alley.fittings.handle(day.local_hold)
 	if day.hold_event=="D2-01" and day.local_hold=="glass":
 		if not f.holds.glass.get("released",false) and is_instance_valid(day.window.press):
 			return day.window.press.local_grip()

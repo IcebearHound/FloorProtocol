@@ -179,7 +179,7 @@ func layout_card(data: Dictionary):
 	var simple=data.get("kind","")=="hold" and not data.has("pressure") and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"] and not data.has("deadline") and str(data.get("title","")).length()<=14
 	if data.get("event","")=="D3-02" and (push or beside_care) and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"]:
 		simple=true; beside_care=false
-	var layout="short_side" if simple and (caption_visible or push or data.get("event","") in ["D3-02","D3-04","D5-06"]) and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
+	var layout="short_side" if simple and (caption_visible or push or data.get("event","") in ["D2-04","D3-02","D3-04","D5-06"]) and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
 	if layout!=card_layout:
 		card_layout=layout
 		var lean=layout in ["short","short_side"]

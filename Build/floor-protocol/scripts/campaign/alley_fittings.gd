@@ -22,6 +22,26 @@ var lights_out=0
 var outline: OmniLight3D
 var twist
 var gates=[]
+const Feed=preload("res://scripts/campaign/alley_switchgear.gd")
+const Tackle=preload("res://scripts/campaign/line_retract.gd")
+var lever: Node3D
+var scanner: Node3D
+var black_tab: Node3D
+var yellow_tab: Node3D
+var grip: Node3D
+var click: AudioStreamPlayer3D
+var loose: AudioStreamPlayer3D
+var detent=-1
+var indicator: Label3D
+var volts: Label3D
+var work=0.
+
+func handle(id: String) -> Node3D:
+	match id:
+		"isolate": return grip if work>.83 else scanner
+		"module": return black_tab if work<.49 else yellow_tab
+		"cover": return grip
+	return null
 
 # Track the real rig. The face turns before the feet; a held door knocks
 # the shoulders back. The hitbox and the player's camera never shake.
@@ -50,44 +70,45 @@ func setup(alley,mounting: Node3D):
 	# Place the work light in front of the lid, not behind the module.
 	var panel=mount(self,mounting.position,mounting.rotation.y)
 	light(panel,Vector3(.27,.48,.65),Color("ffe8c6"),.52,1.56)
-	plate(panel,Vector3(0,.16,-.032),Vector3(.82,.49,.059),CAST)
-	plate(panel,Vector3(0,.19,.002),Vector3(.79,.356,.022),TEAL)
-	plate(panel,Vector3(0,.195,.017),Vector3(.302,.3,.02),INK)
-	plate(panel,Vector3(0,.359,.055),Vector3(.785,.085,.085),INK)
-	print_on(panel,Vector3(-.243,.36,.102),"后 巷 照 明",.038)
+	var box=Feed.new()
+	box.station(); box.attach(panel,"EnamelBoard")
+	print_on(panel,Vector3(-.25,.353,.099),"后 巷 照 明",.038)
 	for i in 3:
-		var x=.297-.122*i
-		var window=plate(panel,Vector3(x,.361,.104),Vector3(.094,.061,.013),CAST)
+		var x=.296-.124*i
+		var window=Feed.round_light(panel,Vector3(x,.353,.11),Vector3(.095,.066,.011))
 		windows.append(lit(window,GOLD))
-		print_on(panel,Vector3(x,.361,.114),"0"+str(i+1),.038,INK)
-	plate(panel,Vector3(0,.406,.099),Vector3(.87,.029,.275),CAST)
-	plate(panel,Vector3(0,.387,.22),Vector3(.674,.008,.015),PAPER)
+		print_on(panel,Vector3(x,.353,.117),"0"+str(i+1),.038,INK)
+	test=lit(Feed.round_light(panel,Feed.TEST+Vector3.BACK*.011,Vector3(.123,.04,.011)),GOLD)
+	volts=print_on(panel,Feed.TEST+Vector3.BACK*.018,"—",.033,INK)
+	print_on(panel,Vector3(-.265,.174,.078),"电 压",.033)
+	print_on(panel,Feed.HOME+Vector3(0,.054,.009),"开",.024)
+	print_on(panel,Feed.HOME+Vector3(0,-.054,.009),"关",.024)
+	breaker=mount(panel,Feed.HOME)
+	var drive=Feed.new()
+	drive.lever(); drive.attach(breaker,"Throw")
+	lever=mount(breaker,Feed.MOTOR)
 	var door=alley.cover_hinge.get_child(0)
-	plate(door,Vector3(0,.195,.01),Vector3(.255,.19,.012),TEAL)
-	for i in 4:
-		plate(door,Vector3(-.039,.137+i*.031,.022),Vector3(.139,.012,.011),INK)
-	plate(door,Vector3(.094,.169,.03),Vector3(.032,.118,.034),GOLD)
-	# Test port on the left, master switch on the right.
-	plate(panel,Vector3(-.263,.212,.042),Vector3(.169,.17,.052),INK)
-	test=lit(plate(panel,Vector3(-.263,.237,.072),Vector3(.12,.042,.012),GOLD),GOLD)
-	print_on(panel,Vector3(-.263,.173,.075),"检 测",.033)
-	plate(panel,Vector3(.283,.213,.044),Vector3(.131,.165,.06),CAST)
-	plate(panel,Vector3(.283,.222,.079),Vector3(.079,.132,.013),INK)
-	breaker=mount(panel,Vector3(.283,.22,.091))
-	plate(breaker,Vector3(0,0,.046),Vector3(.032,.033,.096),TRIM)
-	plate(breaker,Vector3(0,0,.092),Vector3(.117,.041,.039),GOLD)
-	print_on(panel,Vector3(.283,.292,.083),"开",.025)
-	plate(panel,Vector3(0,.019,.343),Vector3(.804,.043,.013),CAST)
-	for x in [-.319,.319]:
-		plate(panel,Vector3(x,-.026,.127),Vector3(.028,.119,.267),CAST).rotation.x=-.25
-	# The tester slides on a captive carriage under the shelf. It remains
-	# supported both while being checked and after a mid-stroke release.
-	plate(panel,Vector3(.198,-.036,.217),Vector3(.342,.062,.05),CAST)
-	plate(panel,Vector3(.198,-.041,.245),Vector3(.314,.02,.012),TRIM)
-	plate(alley.tester_visual,Vector3(0,0,-.115),Vector3(.049,.028,.069),INK)
-	plate(alley.tester_visual,Vector3(0,.025,-.102),Vector3(.073,.06,.019),CAST)
-	plate(alley.spent_module,Vector3(0,.093,.013),Vector3(.071,.01,.116),WIRE)
-	plate(alley.module_visual,Vector3(0,.093,.013),Vector3(.071,.01,.116),GOLD)
+	for node in door.get_children():
+		if node is MeshInstance3D: node.hide()
+	var cover=Feed.new()
+	cover.lid(); cover.attach(door,"VentedDoor")
+	grip=mount(door,Feed.COVER_GRIP)
+	var tester=alley.tester_visual
+	var runner=Feed.new()
+	runner.tester_meter(tester)
+	scanner=mount(tester,Feed.SLED)
+	click=voice(tester,Vector3.ZERO,preload("res://assets/five-day/authored/forecourt-contact.wav"))
+	click.pitch_scale=1.63; click.volume_db=-18.
+	loose=voice(alley.spent_module,Vector3.ZERO,preload("res://assets/five-day/authored/ward-snap.wav"))
+	loose.pitch_scale=.86; loose.volume_db=-17.
+	var lcd=plate(tester,Vector3(0,.0858,-.038),Vector3(.077,.0015,.053),Color("647366"))
+	var inset_glow=lit(lcd,Color("afdbba")); inset_glow.emission_energy_multiplier=.57
+	indicator=print_on(tester,Vector3(0,.0875,-.038),"—",.032,INK)
+	indicator.rotation.x=-PI*.5
+	Feed.new().cartridge(alley.spent_module,true)
+	Feed.new().cartridge(alley.module_visual,false)
+	black_tab=mount(alley.spent_module,Feed.TAB)
+	yellow_tab=mount(alley.module_visual,Feed.TAB)
 	var bar=mount(self,alley.GATE)
 	for x in [-3.37,3.37]:
 		plate(bar,Vector3(x,1.16,0),Vector3(.143,2.91,.22),CAST)
@@ -98,14 +119,15 @@ func setup(alley,mounting: Node3D):
 	lit(plate(sign,Vector3(0,-.218,.059),Vector3(2.39,.019,.019),TRIM),GOLD)
 	lamp=light(bar,Vector3(0,2.9,-1.32),Color("ffe5c0"),1.2,4.8)
 	plate(bar,Vector3(0,2.534,.526),Vector3(.098,.11,1.061),CAST)
-	plate(bar,Vector3(0,2.43,1),Vector3(.229,.164,.174),INK)
-	beacon=lit(plate(bar,Vector3(0,2.429,1.091),Vector3(.159,.098,.012),WIRE),GOLD)
+	var motor=Tackle.new()
+	motor.winch(); motor.attach(bar,"Ratchet")
+	beacon=lit(Feed.round_light(bar,Vector3(0,2.47,1.125),Vector3(.159,.076,.012)),GOLD)
 	chain=mount(bar,Vector3(0,1,1))
-	rope=plate(bar,Vector3(0,1.74,1.),Vector3(.024,1.,.024),GOLD)
-	plate(chain,Vector3(0,.188,0),Vector3(.232,.229,.048),INK)
-	print_on(chain,Vector3(0,.19,.026),"关门",.075)
-	for x in [-.109,.109]: plate(chain,Vector3(x,.036,0),Vector3(.022,.109,.049),CAST)
-	plate(chain,Vector3(0,0,0),Vector3(.274,.051,.055),GOLD)
+	var cable=Tackle.new()
+	cable.cable(); rope=cable.attach(bar,"ThreeStrand")
+	var pull=Tackle.new()
+	pull.grip(); pull.attach(chain,"Bail")
+	print_on(chain,Vector3(0,.149,.033),"关门",.039)
 	backlight=light(bar,Vector3(.18,1.65,1.61),Color("ffce7c"),.63,2.7)
 	# The actor stands against the far wall. The third lamp brings up the
 	# face; an amber spill on the other side draws the player to the gate.
@@ -124,15 +146,33 @@ func voice(parent: Node3D,at: Vector3,clip: AudioStream):
 	out.stream=clip; out.max_distance=24.; out.unit_size=4.3; out.volume_db=-16
 	return out
 
+func tension():
+	var start=Tackle.CROWN
+	var end=chain.transform*Tackle.ANCHOR
+	var diff=start-end
+	rope.position=(start+end)*.5
+	rope.rotation.z=atan2(-diff.x,diff.y)
+	rope.scale.y=maxf(.01,diff.length())
+	rope.visible=end.y<start.y
+
 func refresh(s: Dictionary,now: float,progress: float):
+	indicator.text="—" if s.step>=2 else "0.0" if s.step>0 or progress>.8 else "—" if progress<.12 else "···"
+	# Thresholds advance only on the existing live hold, not when restoring
+	# a saved checkpoint or releasing E partway through a change.
+	var tooth=0 if s.step==0 and progress<=.8 else 1 if s.step==0 or s.step==1 and work<.48 else 2
+	if detent==0 and tooth==1 and s.step==0: click.play()
+	if detent==1 and tooth==2 and s.step==1: loose.play()
+	detent=tooth
 	var count=int(s.lamps)
+	volts.text="24 V" if count>0 else "0.0 V" if s.step>=1 or progress>.8 else indicator.text
 	for i in windows.size():
 		windows[i].emission_energy_multiplier=1.45 if i<count else .0
 		windows[i].albedo_color=GOLD if i<count else TRIM
 	test.emission=GREEN if s.step>0 else GOLD
 	test.albedo_color=test.emission
 	test.emission_energy_multiplier=.82 if s.step>0 else .48+progress*1.25
-	breaker.rotation.x=-.52 if s.step>=4 else .55
+	var powered=smoothstep(.075,.192,now-float(s.get("light_at",now-.22))) if s.step>=4 else 0.
+	breaker.rotation.x=lerpf(.55,-.52,powered)
 	fill.visible=count==3
 	chain.position.y=1.-.19*smoothstep(0.,.42,float(s.gate))
 	chain.rotation.z=sin(now*5.4)*(.04 if s.closing else .008)
@@ -143,13 +183,7 @@ func refresh(s: Dictionary,now: float,progress: float):
 		chain.position.y=lerpf(chain.position.y,2.,smoothstep(.27,.76,age))
 	if age>=0. and age<1.5:
 		chain.rotation.z+=.21*sin(age*11.2)*exp(-age*2.45)
-	var start=Vector3(0,2.4,1.)
-	var end=chain.position+chain.basis.y*.255
-	var diff=start-end
-	rope.position=(start+end)*.5
-	rope.rotation.z=atan2(-diff.x,diff.y)
-	rope.scale.y=maxf(.01,diff.length())
-	rope.visible=end.y<start.y
+	tension()
 	beacon.emission_energy_multiplier=.24 if count<2 or s.wedged_until>0 else 1.25+.73*sin(now*7.)
 	var elapsed=now-float(s.get("glare_at",-10.))
 	var bloom=sin(PI*clampf(elapsed/1.35,0.,1.))
@@ -209,6 +243,7 @@ func passage(alley,body,actor: Dictionary,s: Dictionary,now: float):
 	if hit>=0. and age>=0. and age<1.25:
 		for leaf in gates: leaf[0].position.z=leaf[1]+.107*kick
 		chain.rotation.z+=.18*kick
+		tension()
 		backlight.light_energy*=1.-.95*absf(kick)
 	if is_instance_valid(twist):
 		var turn=now-float(actor.get("turned_at",now))
