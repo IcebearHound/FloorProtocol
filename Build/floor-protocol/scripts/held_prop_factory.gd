@@ -65,6 +65,13 @@ static func create(key: String,library) -> Node3D:
 	if key=="care_water": holder.free(); return create("water",library)
 	if physical.ASSETS.has(key):
 		var model=preload("res://scripts/campaign/five_day_assets.gd").instantiate(physical.ASSETS[key]); holder.add_child(model)
+		if key in ["well_toolbox","evac_toolbox"]:
+			const Chest=preload("res://scripts/campaign/guide_chest.gd")
+			var original=library.bounds(model)
+			var top=Vector3(original.get_center().x,original.end.y,original.get_center().z)
+			var extra=Chest.fit(model,top,original.size,true)
+			var grip=MeshInstance3D.new()
+			extra.add_child(grip); grip.position=Vector3.UP*.07; grip.mesh=Chest.bar_mesh()
 		if key=="fixed_alarm":
 			# The wall plate stays with the battery stand, not on the palm.
 			model.get_node("WallMount").free()

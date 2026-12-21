@@ -352,7 +352,7 @@ func build_view_rigs():
 			skeleton.add_bone(rig.get_bone_name(bone)); skeleton.set_bone_parent(bone,rig.get_bone_parent(bone)); skeleton.set_bone_rest(bone,rig.get_bone_rest(bone))
 		var solver=equipment.get_script().new(); skeleton.add_child(solver)
 		solver.active=false; solver.process_mode=Node.PROCESS_MODE_DISABLED; solver.rig=skeleton; solver.actor=player.camera; solver.chains=equipment.chains
-		view_rigs[side]={"rig":skeleton,"solver":solver,"delta":Transform3D.IDENTITY}
+		view_rigs[side]={"rig":skeleton,"solver":solver,"delta":Transform3D.IDENTITY,"cuffs":[]}
 
 # Closest unit direction which covers a given distance along a plane normal.
 # Work back from the fixed grip; neither segment is stretched.
@@ -421,6 +421,20 @@ func update_view_rigs():
 		else:
 			solve_view_arm(entry,side,hand.origin)
 			entry.solver.orient(chain.hand,hand.basis.orthonormalized())
+
+		# Bind canvas to the projected bones of each active arm. Skin,
+		# handle and support contacts still come from the original mesh.
+		const Cuff=preload("res://scripts/campaign/insulating_cuff.gd")
+		if grip and entry.cuffs.is_empty():
+			entry.cuffs=Cuff.install(arm_root)
+		for part in entry.cuffs: part.visible=grip
+		if grip:
+			var arm=entry.solver.world_pose(chain.arm)
+			var elbow=entry.solver.world_pose(chain.forearm)
+			var joint_hand=entry.solver.world_pose(chain.hand)
+			var across=(joint_hand.basis.orthonormalized()*equipment.palms[side].frame).x
+			Cuff.align(entry.cuffs[0],joint_hand.origin,elbow.origin,across,.232)
+			Cuff.align(entry.cuffs[1],elbow.origin,arm.origin,across,.271)
 
 func solve_view_arm(entry: Dictionary,side: String,target: Vector3):
 	var chain=equipment.chains[side]; var solver=entry.solver

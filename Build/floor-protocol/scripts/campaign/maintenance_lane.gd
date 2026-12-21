@@ -85,27 +85,6 @@ func build(owner,steps: Vector3,sign: Vector3):
 	var bounds: AABB=box.get_meta("box_bounds")
 	var top=bounds.get_center(); top.y=bounds.end.y
 	var base=mount(box,top); base.scale=Vector3.ONE/box.scale
-	var half=bounds.size*box.scale*.5
-	for side in [-1,1]:
-		var foot=Vector3(.07*side,.004,0)
-		plate(base,foot,Vector3(.031,.008,.059),CAST)
-		for end in [-1,1]:
-			tube(base,foot+Vector3(0,.005,.02*end),.004,.005,TRIM)
-		var tag=plate(base,Vector3(.094*side,.002,0),Vector3(.018,.003,.152),PAINT)
-		lit(tag,GOLD).emission_energy_multiplier=.17
-		for j in [-1,0,1]:
-			plate(base,Vector3(.094*side,.004,.038*j),Vector3(.017,.002,.013),INK).rotation.y=-.4
-		plate(base,Vector3(half.x*side,-.046,0),Vector3(.004,.009,.379),TRIM)
-		plate(base,Vector3(0,-.046,half.z*side),Vector3(.198,.009,.004),TRIM)
-		for end in [-1,1]:
-			var clasp=mount(base,Vector3(.064*end,-.043,half.z*side),PI if side<0 else 0.)
-			plate(clasp,Vector3.ZERO,Vector3(.034,.066,.006),CAST)
-			plate(clasp,Vector3(0,.003,.005),Vector3(.022,.042,.005),Color("b58140"))
-			tube(clasp,Vector3(0,.018,.011),.005,.03,TRIM).rotation.z=PI*.5
-	var id_plate=mount(base,Vector3(0,.002,.132))
-	id_plate.rotation.x=-PI*.5
-	plate(id_plate,Vector3.ZERO,Vector3(.122,.063,.004),Color("c28339"))
-	print_on(id_plate,Vector3(0,0,.003),"07",.046,INK)
 	handle_lamp=light(base,Vector3(0,.223,0),Color("f2ca8b"),.041,.68)
 
 func build_viewfinder(spot: Vector3):

@@ -146,15 +146,16 @@ func rail_contact(shoulder: Vector3) -> Dictionary:
 		distance=gap; best={"point":point,"normal":(point-shoulder).normalized()}
 	return best
 func build_handle(bounds: AABB):
-	# The indexed source contains only a bevelled box. Add a visible U handle
-	# to that same box, and retain its original mesh, scale and custody.
-	var unit=case.scale.x; var middle=bounds.get_center(); var top=bounds.end.y
-	var metal=StandardMaterial3D.new(); metal.albedo_color=Color("71767b"); metal.metallic=.8; metal.roughness=.35
-	for x in [-.07,.07]:
-		var post=MeshInstance3D.new(); case.add_child(post); var cylinder=CylinderMesh.new(); cylinder.top_radius=.006/unit; cylinder.bottom_radius=.006/unit; cylinder.height=.07/unit; cylinder.radial_segments=10; cylinder.material=metal; post.mesh=cylinder
-		post.position=Vector3(middle.x+x/unit,top+.035/unit,middle.z)
-	var bar=MeshInstance3D.new(); bar.name="OriginalCaseMetalHandle"; case.add_child(bar); var grip=CylinderMesh.new(); grip.top_radius=.009/unit; grip.bottom_radius=.009/unit; grip.height=.14/unit; grip.radial_segments=12; grip.material=metal; bar.mesh=grip; bar.rotation.z=PI*.5; bar.position=Vector3(middle.x,top+.07/unit,middle.z)
-	case_grip=Marker3D.new(); case_grip.name="HandlePalmContact"; case.add_child(case_grip); case_grip.position=bar.position+Vector3.UP*(.009/unit)
+	const Chest=preload("res://scripts/campaign/guide_chest.gd")
+	var unit=case.scale.x
+	var top=Vector3(bounds.get_center().x,bounds.end.y,bounds.get_center().z)
+	Chest.fit(case,top,bounds.size,true)
+	var bar=MeshInstance3D.new()
+	bar.name="OriginalCaseMetalHandle"; bar.mesh=Chest.bar_mesh()
+	case.add_child(bar); bar.scale=Vector3.ONE/unit
+	bar.position=top+Vector3.UP*(.070/unit)
+	case_grip=Marker3D.new(); case_grip.name="HandlePalmContact"; case.add_child(case_grip)
+	case_grip.position=bar.position+Vector3.UP*(.009/unit)
 func clear_hands():
 	for modifier in hand_rigs.values():
 		if is_instance_valid(modifier): modifier.release(); modifier.queue_free()

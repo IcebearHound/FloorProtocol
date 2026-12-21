@@ -17,12 +17,26 @@ func aim(target: Node3D):
 	await super.aim(target)
 	if target==c.targets.five_well_door and not c.public.five_day.done.has("cage"):
 		check(c.handbook.destination()=="five_well_door","compass stops at the closed shutter instead of the hidden drive")
+		var u=c.five_day.underground.well
+		var q=u.shutter
+		var parts=q.slats
+		if not check(parts.size()==21 and parts.all(func(link):return link.get_node("OverlappingHem").mesh==parts[0].get_node("OverlappingHem").mesh),"all 21 pressed links use the same winding die"): return
+		check(parts[11].get_node("Escutcheon").is_visible_in_tree() and u.door.get_node("TwinGuides").is_visible_in_tree(),"the pull travels on a real link between fixed runners")
 		await capture_endpoint("shutter")
 	if target==c.targets.five_well_toolbox:
 		var approach=target.get_parent().to_global(target.get_meta("approach"))
 		check(c.handbook.destination()=="five_well_toolbox" and approach.distance_to(p.position)<.4,"route follows the moving toolbox down to the accessible paving")
 		check(c.aim()=="five_well_toolbox" and c.five_day.hint(c.aim()).begins_with("[ E ]"),"marked case is still a real pickup under the reticle")
+		var shell=target.get_parent().get_node("Tooling07/Drawbolts")
+		check(shell.is_visible_in_tree(),"draw catches and 07 are present on the actual moving guide load")
 		await capture_endpoint("case")
+		var line=c.five_day.underground.tools_line
+		check(line.sling.is_visible_in_tree(),"four load cables still attached at pickup")
+		p.pitch=.41
+		await step(5)
+		await capture_endpoint("roller")
+		await super.aim(target)
+		check(c.aim()=="five_well_toolbox","looking up at the carriage never consumes the case")
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if task_id=="cage":

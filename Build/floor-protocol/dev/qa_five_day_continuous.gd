@@ -3178,6 +3178,18 @@ func dawn_evacuation_route():
 			if not check(evacuation.route.carrying(c.public,1) and p.inventory.equipped=="evac_toolbox" and not c.panel.visible,"normal E takes the original case directly in hand before departure"): return
 			if not await take_out_evac_case(): return
 			await capture_endpoint("dawn-toolbox-held")
+			var trip=evacuation.route
+			var original=trip.hand_rigs[p.peer_id]
+			var side=original.case_side
+			var sleeve=original.view_rigs[side].cuffs
+			var palm=original.snapshot.hands[side].point
+			var bar=trip.case.get_node("OriginalCaseMetalHandle")
+			var pivot=trip.case_grip.global_position
+			var gap=palm.distance_to(pivot)
+			var cuff_ok=sleeve.size()==2 and sleeve[0].is_visible_in_tree() and sleeve[1].is_visible_in_tree()
+			var cuff_gap=sleeve[0].global_position.distance_to(original.view_targets[side].origin) if cuff_ok else INF
+			print("CHEST contact_mm=",1000*gap," bar=",bar.global_position.distance_to(pivot)," cuff_mm=",1000*cuff_gap," eye=",bar.is_visible_in_tree())
+			if not check(cuff_ok and cuff_gap<.003 and trip.case.has_node("Tooling07/Drawbolts") and bar.is_visible_in_tree() and absf(bar.global_position.distance_to(pivot)-.009)<.0006 and gap<.002,"the stencilled case stays on the same original hand with a 9 mm grip and fitted cuff"): return
 			if not check(not c.five_day.underground.tools_line.body.visible and not c.public.five_day.world.reserve.gear.has("well_tools"),"dawn custody exposes only one original tool case"): return
 		if not c.public.five_day.done.has("observe"):
 			if not await walk("real double-gate hatch observation end",point("hatch_observation")): return

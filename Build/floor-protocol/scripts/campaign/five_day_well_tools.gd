@@ -15,6 +15,9 @@ var c
 var body: AnimatableBody3D
 var shape: BoxShape3D
 var guide: Node3D
+const Gantry=preload("res://scripts/campaign/yard_tackle.gd")
+var trolley: Node3D
+var sling: MeshInstance3D
 var badge: StandardMaterial3D
 func setup(world):
 	_world=weakref(world); c=w.c
@@ -22,14 +25,28 @@ func setup(world):
 	body.set_meta("campaign_target",KEY)
 	var mesh=load("res://assets/five-day/house-toolbox-0.glb").instantiate(); w.root.add_child(mesh)
 	w.underground.well.fitted(mesh,body,Vector3(.32,.28,.57),Vector3(-.16,-.14,-.285)); mesh.free()
+	preload("res://scripts/campaign/guide_chest.gd").fit(body,Vector3.UP*.14,Vector3(.32,.28,.57),false)
 	var collision=CollisionShape3D.new(); shape=BoxShape3D.new(); shape.size=Vector3(.34,.30,.59); collision.shape=shape; body.add_child(collision)
 	w.anchor(KEY,"侧院工具箱 · 可回收",START,START+Vector3(.65,-1.42,0))
 	c.targets[KEY].reparent(body,false); c.targets[KEY].position=Vector3.ZERO; c.targets[KEY].set_meta("approach",Vector3(.65,-1.42,0)); c.targets[KEY].get_child(0).shape.size=shape.size
-	guide=Node3D.new(); guide.name="ExteriorToolGuide"; w.root.add_child(guide); guide.position=START+Vector3.UP*.22
+	guide=Node3D.new(); guide.name="ExteriorToolGuide"; w.root.add_child(guide); guide.position=START+Vector3.UP*Gantry.DROP
 	guide.basis=Basis.looking_at(-(END-START).normalized(),Vector3.UP)
 	var cable=preload("res://scripts/asset_library.gd").new().instantiate("wing/Prop_Cable_3"); w.root.add_child(cable)
-	w.underground.well.fitted(cable,guide,Vector3(.025,.025,START.distance_to(END)),Vector3(-.0125,-.0125,0)); cable.free()
-	var carrier=w.Assets.instantiate("guide_carriage"); body.add_child(carrier)
+	w.underground.well.fitted(cable,guide,Vector3(.025,.025,START.distance_to(END)),Vector3(-.0125,-.0665,0)); cable.free()
+	# Anchor the static rail separately. Keep the authored pulley above the
+	# lid and leave the empty block on the line after the case is carried off.
+	var supports=Gantry.new()
+	supports.girder(START.distance_to(END))
+	supports.attach(guide,"WallBrackets")
+	trolley=Node3D.new(); trolley.name="RollerBlock"; guide.add_child(trolley)
+	var carrier=w.Assets.instantiate("guide_carriage"); trolley.add_child(carrier)
+	carrier.position=Vector3.DOWN*.085
+	var runner=Gantry.new()
+	runner.carriage()
+	runner.attach(trolley,"CheekPlates")
+	var hooks=Gantry.new()
+	hooks.straps()
+	sling=hooks.attach(body,"Bridle")
 	# Mark the two actual ends of the moving case. The interaction legend
 	# belongs at the reticle, not on a billboard visible from the house.
 	var hardware=preload("res://scripts/campaign/field_hardware.gd").new()
@@ -84,6 +101,8 @@ func visuals():
 	var installed=not s.is_empty() and (f.event.begins_with("D5-") or f.items.get("fixed_alarm",false))
 	var evacuated=f.world.get("evacuation",{}).get("route",{}).get("source","")=="well_tools"
 	body.visible=installed and s.get("mode","")!="taken" and not evacuated; guide.visible=installed
+	trolley.position=Vector3.BACK*START.distance_to(END)*float(s.get("progress",0))
+	sling.visible=body.visible and s.get("mode","")!="stored"
 	body.collision_layer=1 if body.visible else 0; c.targets[KEY].collision_layer=4 if body.visible and s.get("mode","")!="stored" and f.event in ["D5-03","D5-04"] else 0
 	# Keep the physical case solid, but relinquish the direct ray to the
 	# stock interaction once the tool line no longer owns this object.
@@ -98,7 +117,7 @@ func visuals():
 		badge.albedo_color=Color("ff875f") if jam else Color("ffbd41")
 		badge.emission=badge.albedo_color
 		badge.emission_energy_multiplier=.6 if jam else .26
-func restore(): body=null; shape=null; guide=null; badge=null
+func restore(): body=null; shape=null; guide=null; badge=null; trolley=null; sling=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or s.get("mode") not in ["ready","outbound","at_well","taken","returning","stored","evacuated"] or not s.get("blocked") is bool or not s.get("token") is String: return false
 	for field in ["progress","holder"]:
