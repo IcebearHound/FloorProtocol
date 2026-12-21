@@ -113,6 +113,7 @@ func build_well_arm_mesh(source: MeshInstance3D,side: String="right") -> Diction
 		# Keep source vertices, weights, bind indices, UVs and outfit colors.
 		# Only the triangle index list changes; no replacement hand geometry.
 		arrays=arrays.duplicate(); arrays[Mesh.ARRAY_INDEX]=selected
+		preload("res://scripts/campaign/palm_relief.gd").mark(source.mesh,surface,arrays)
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},source.mesh.surface_get_format(surface)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		result.surface_set_material(result.get_surface_count()-1,source.get_active_material(surface))
 		surfaces.append(surface)

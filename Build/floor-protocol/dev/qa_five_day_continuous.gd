@@ -1666,6 +1666,14 @@ func capture_medical_processing(original_token: String) -> bool:
 			var aide=visuals.press_arm
 			if not check(is_instance_valid(aide) and aide.visible and aide.cuff[0].is_visible_in_tree(),"both clothed arms in view during self care"): return false
 			var palm=aide.solver.world_pose(aide.solver.chains.left.hand).origin
+			var nails=aide.solver.world_pose(aide.solver.chains.left.hand).basis.orthonormalized()*aide.dorsal
+			var facing=nails.dot((p.camera.global_position-palm).normalized())
+			var basis=visuals.forearm.global_basis
+			var touch=palm+basis*aide.solver.palm_contact("left",basis,2,-1.)
+			var gap=touch.distance_to(aide.mark)
+			print("ROLL dorsal_to_eye=",facing," sign=",aide.roll," seam_mm=",1000*gap)
+			check(gap<.0025,"the actual palm surface touches the outer seam")
+			check(facing>.22,"the palm, not the back of the left hand, presses the gauze")
 			var sleeve_gap=palm.distance_to(aide.cuff[0].global_position)
 			check(sleeve_gap<.002 and aide.cuff[0].layers==2 and visuals.rolled[0].is_visible_in_tree(),"full sleeve meets the left wrist when the right is rolled")
 			check(visuals.local_cloth.material_override.get_shader_parameter("weave")!=null,"opening the field pack reveals its real gauze")

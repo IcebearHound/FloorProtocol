@@ -77,6 +77,24 @@ func run():
 			for p in data[Mesh.ARRAY_TEX_UV2]:
 				if p.y<0.: hand_vertices+=1
 			check(hand_vertices>1000,"fitted hands "+entry.key)
+			var arm=data.duplicate()
+			preload("res://scripts/campaign/palm_relief.gd").mark(mesh,0,arm)
+			var painted=arm[Mesh.ARRAY_COLOR]
+			var original=data[Mesh.ARRAY_COLOR]
+			var backs=[0,0]; var pads=[0,0]; var nails=[0,0]; var changed=0
+			var mid=mesh.get_aabb().get_center().y
+			for i in painted.size():
+				if data[Mesh.ARRAY_TEX_UV2][i].y>=0:
+					if painted[i]!=original[i]: changed+=1
+					continue
+				var hand=int(data[Mesh.ARRAY_VERTEX][i].y>mid)
+				if original[i].r>.02 or original[i].a!=painted[i].a: changed+=1
+				if painted[i].r>.8:
+					backs[hand]+=1
+					if painted[i].a>.85: nails[hand]+=1
+				elif painted[i].r>.05 and painted[i].r<.25: pads[hand]+=1
+			check(changed==0,"unchanged wardrobe and nail beds "+entry.key)
+			check(backs.min()>60 and pads.min()>60 and nails.min()>20,"dorsal surfaces "+entry.key+str([backs,pads,nails]))
 	check(count==81 and entries.size()==81,"cast coverage")
 	# The stored scenes predate current casting. Use the real director to
 	# reconcile each appearance and attach its dialogue area before rendering.

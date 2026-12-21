@@ -101,6 +101,7 @@ func cache_skin():
 					if int(keep.get(a,0))&int(keep.get(b,0))&int(keep.get(c,0))&bit: selected.append_array(PackedInt32Array([a,b,c]))
 				if selected.is_empty(): continue
 				var shown_arrays=arrays.duplicate(); shown_arrays[Mesh.ARRAY_INDEX]=selected
+				preload("res://scripts/campaign/palm_relief.gd").mark(mesh.mesh,surface,shown_arrays)
 				var extracted=ArrayMesh.new(); extracted.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,shown_arrays,[],{},mesh.mesh.surface_get_format(surface)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 				var copy=MeshInstance3D.new(); arm_root.add_child(copy); copy.mesh=extracted; copy.skin=mesh.skin; copy.skeleton=copy.get_path_to(view_rigs[side].rig); copy.layers=1; copy.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				copy.set_surface_override_material(0,mesh.get_active_material(surface)); arm_meshes.append({"source":weakref(mesh),"copy":copy,"surface":surface,"side":side})

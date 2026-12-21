@@ -26,6 +26,7 @@ var inset: MarginContainer
 var shell: StyleBoxFlat
 var escape_cue
 var wrap_cue
+var slats: Control
 var packing_cue
 var crossing_cue
 
@@ -51,6 +52,13 @@ func _ready():
 	title_label=make_label(description,20,PAPER); title_label.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	status_label=make_label(description,16,AMBER)
 	amount_label=make_label(description,14,MUTED)
+	slats=Control.new()
+	slats.custom_minimum_size=Vector2(62,51)
+	slats.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	slats.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	slats.draw.connect(draw_slats)
+	row.add_child(slats)
+	slats.hide()
 	steps=HBoxContainer.new(); steps.add_theme_constant_override("separation",8); body.add_child(steps)
 	for direction in ["←","↑","→"]:
 		var step=make_label(steps,18,MUTED); step.size_flags_horizontal=Control.SIZE_EXPAND_FILL; step.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER; step.text=direction
@@ -132,7 +140,23 @@ func follow_campaign_caption(box: Control):
 func clinic_door(data: Dictionary) -> bool:
 	return data.get("event","")=="D3-02" and data.get("id","")=="door"
 
+# Build bottom-up in exactly the order the six physical catches engage.
+func draw_slats():
+	var rows=clampf(float(current.get("progress",0.)),0.,1.)*6.
+	for i in 6:
+		var y=42.-i*8.
+		slats.draw_rect(Rect2(1,y,60,6),Color("4b4944"))
+		var amount=clampf(rows-float(i),0.,1.)
+		if amount<=0.: continue
+		var length=60.*amount
+		slats.draw_rect(Rect2(1,y,length,6),Color("dfa971") if amount==1. else PAPER)
+		if length>25.: slats.draw_rect(Rect2(20,y,5,6),Color("c9572b"))
+		if amount==1.:
+			for x in [6.,56.]: slats.draw_circle(Vector2(x,y+3.),1.55,Color("523223"))
+
 func layout_card(data: Dictionary):
+	slats.visible=data.get("event","")=="D1-03" and data.get("id","")=="board"
+	if slats.visible: slats.queue_redraw()
 	var assist=data.get("source","")=="assist"
 	var escape=assist or (data.get("kind","")=="qte" and data.get("source","")=="escape")
 	var wrap=data.has("wrap")
@@ -179,7 +203,7 @@ func layout_card(data: Dictionary):
 	var simple=data.get("kind","")=="hold" and not data.has("pressure") and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"] and not data.has("deadline") and str(data.get("title","")).length()<=14
 	if data.get("event","")=="D3-02" and (push or beside_care) and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"]:
 		simple=true; beside_care=false
-	var layout="short_side" if simple and (caption_visible or push or data.get("event","") in ["D2-04","D3-02","D3-04","D5-06"]) and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
+	var layout="short_side" if simple and (slats.visible or caption_visible or push or data.get("event","") in ["D2-04","D3-02","D3-04","D5-06"]) and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
 	if layout!=card_layout:
 		card_layout=layout
 		var lean=layout in ["short","short_side"]
@@ -263,4 +287,10 @@ func render(data: Dictionary):
 			status_label.text="松开暂停" if seconds<=0 else "松开暂停     %.1f 秒"%maxf(0,seconds*(1-progress))
 		elif status=="paused":
 			status_label.text="按住继续    %d%%"%roundi(progress*100)
+	if slats.visible:
+		# Match the authoritative task title; the day clock suppresses
+		# a duplicate objective while this live instrument is on screen.
+		var amount="%d / 6"%floori(progress*6.)
+		if status=="active" and not data.has("status_text"): status_label.text=amount+"    松开暂停"
+		elif status=="paused" and not data.has("status_text"): status_label.text=amount+"    按住继续"
 	skill_circle.present(data.get("skill_check",{}) if status not in ["complete","failed"] else {})

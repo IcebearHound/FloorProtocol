@@ -134,7 +134,7 @@ func present_arm(p,progress: float):
 			if id==operator_id and not hold.get("released",false): break
 	contact.bedside(direction,progress,operator_id==p.peer_id and not hold.get("released",false))
 
-func press_cloth(p,pose: Transform3D,progress: float,hold: Dictionary):
+func press_cloth(p,pose: Transform3D,progress: float,hold: Dictionary,seam: PackedVector3Array):
 	var moving=progress>0. and not hold.get("released",false) and int(hold.get("actor",0))==p.peer_id and Time.get_ticks_msec()/1000.0-dress_stamp<.31
 	press_amount=move_toward(press_amount,1. if moving else 0.,w.root.get_process_delta_time()*5.)
 	if press_amount==0.: return
@@ -143,7 +143,13 @@ func press_cloth(p,pose: Transform3D,progress: float,hold: Dictionary):
 		press_arm=preload("res://scripts/campaign/care_hand.gd").new()
 		surface_root.add_child(press_arm)
 		press_arm.build(p)
-	press_arm.wrap(p,pose,progress,press_amount)
+	var along=lerpf(-.047,.047,clampf(progress-.056,0.,1.))
+	var contact=seam[0]
+	for i in range(1,seam.size()):
+		if along<=seam[i].y:
+			contact=seam[i-1].lerp(seam[i],inverse_lerp(seam[i-1].y,seam[i].y,along))
+			break
+	press_arm.wrap(p,pose,progress,press_amount,pose*contact)
 
 func build_patient_arm(p) -> bool:
 	if is_instance_valid(patient_arm):
@@ -410,7 +416,14 @@ func local_dressing(pose: Transform3D,mode: String,progress: float,treated: bool
 		var box: AABB=sections[1]
 		var back: AABB=sections[0]; var front: AABB=sections[2]
 		var center:=Vector3(box.get_center().x,.009,box.end.z)
-		pad_profiles[mode]={"cloth":create_cloth(sections),"bite":create_wound_patch(profile.foreground,center),"center":box.get_center(),"edge":box.end.z,"width":box.size.x,"tilt":atan2(front.end.z-back.end.z,.094)}
+		var gauze=create_cloth(sections)
+		# Vertex zero of the first quad in each row sits on the outer
+		# generator (a=0). Save that seam once, not a readback per frame.
+		var xyz=gauze.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		var outside=PackedVector3Array()
+		for i in range(0,xyz.size(),24*6): outside.append(xyz[i])
+		outside.append(xyz[xyz.size()-24*6+5])
+		pad_profiles[mode]={"cloth":gauze,"seam":outside,"bite":create_wound_patch(profile.foreground,center),"center":box.get_center(),"edge":box.end.z,"width":box.size.x,"tilt":atan2(front.end.z-back.end.z,.094)}
 	if not is_instance_valid(local_cloth):
 		local_cloth=MeshInstance3D.new(); local_cloth.name="FittedCloth"; dressing.add_child(local_cloth)
 		var cloth:=ShaderMaterial.new(); cloth.shader=Shader.new()
@@ -541,9 +554,11 @@ func visuals():
 		fingers.anchor(w.hatch_struggle.fittings.split.global_position)
 		return
 	if bedside:
-		if not treated and p.inventory.equipped=="none": press_cloth(p,pose,progress,f.get("holds",{}).get("dress",{}))
+		var mode="water" if bottle else "rest" if resting else "treat" if progress>0 and not treated else "guard"
+		local_dressing(pose,mode,progress,treated)
+		if not treated and p.inventory.equipped=="none" and pad_profiles.has(mode):
+			press_cloth(p,pose,progress,f.get("holds",{}).get("dress",{}),pad_profiles[mode].seam)
 		else: press_amount=0.
-		local_dressing(pose,"water" if bottle else "rest" if resting else "treat" if progress>0 and not treated else "guard",progress,treated)
 		return
 
 func restore():

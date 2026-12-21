@@ -9,6 +9,8 @@ var equipment
 var rig: Skeleton3D
 var arms: Node3D
 var copies=[]
+const Cuff=preload("res://scripts/campaign/insulating_cuff.gd")
+var sleeves={}
 
 func build(owner,p):
 	_boards=weakref(owner); player=p; equipment=p.equipment; rig=equipment.rig
@@ -52,6 +54,17 @@ func capture():
 		return
 	boards.bind_hands(player,equipment)
 	update_arms()
+	if not is_instance_valid(arms) or not arms.visible: return
+	for side in ["left","right"]:
+		if not equipment.chains.has(side) or not equipment.palms.has(side): continue
+		if not sleeves.has(side): sleeves[side]=Cuff.install(arms)
+		var bones=equipment.chains[side]
+		var wrist=equipment.world_pose(bones.hand)
+		var elbow=equipment.world_pose(bones.forearm).origin
+		var shoulder=equipment.world_pose(bones.arm).origin
+		var across=(wrist.basis.orthonormalized()*equipment.palms[side].frame).x
+		Cuff.align(sleeves[side][0],wrist.origin,elbow,across,.232)
+		Cuff.align(sleeves[side][1],elbow,shoulder,across,.271)
 
 func arm_bone(bone: int) -> bool:
 	for side in equipment.chains:
@@ -91,6 +104,7 @@ func extract(source: MeshInstance3D) -> Dictionary:
 			if keep.has(a) and keep.has(b) and keep.has(c): selected.append_array(PackedInt32Array([a,b,c]))
 		if selected.is_empty(): continue
 		arrays=arrays.duplicate(); arrays[Mesh.ARRAY_INDEX]=selected
+		preload("res://scripts/campaign/palm_relief.gd").mark(source.mesh,surface,arrays)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},source.mesh.surface_get_format(surface)&Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		mesh.surface_set_material(mesh.get_surface_count()-1,source.get_active_material(surface)); surfaces.append(surface)
 	return {"mesh":mesh,"surfaces":surfaces}

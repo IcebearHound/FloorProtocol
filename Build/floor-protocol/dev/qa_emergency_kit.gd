@@ -26,6 +26,9 @@ var windowsill
 var foot_origin={}
 var slip=0.
 var pavement=0.
+var coverage=0
+var slat_hud={}
+var slip_at_seam=0.
 
 func against_glass():
 	var guest=c.five_day.actors.get("aunt")
@@ -94,6 +97,12 @@ func contact():
 	# the IK solver's requested target. Check against the rendered board.
 	var hand=e.world_pose(e.chains.right.hand).origin+frame*e.palm_contact("right",frame,2,1.)
 	var on_wood=row.to_local(hand)
+	var garment=stack.modifiers[p.peer_id].sleeves
+	if garment.size()==2 and garment.right[0].is_visible_in_tree():
+		coverage+=1
+		for side in garment:
+			var wrist=e.world_pose(e.chains[side].hand).origin
+			slip_at_seam=maxf(slip_at_seam,wrist.distance_to(garment[side][0].global_position))
 	var bottom=stack.bundle.get_child(5)
 	var pose=p.avatar.global_basis.orthonormalized()
 	var support=e.world_pose(e.chains.left.hand).origin+pose*e.palm_contact("left",pose,1,1.)
@@ -101,6 +110,12 @@ func contact():
 		below=maxf(below,absf(bottom.to_local(support).z-stack.TOP))
 	palm_gap=maxf(palm_gap,absf(on_wood.z+stack.TOP))
 	off_center=maxf(off_center,Vector2(on_wood.x+.151,on_wood.y+.032).length())
+	var hud=c.interaction_indicator
+	if hud.is_visible_in_tree() and hud.slats.is_visible_in_tree() and hud.card_layout=="short_side":
+		var spot=p.camera.unproject_position(hand)
+		if not hud.get_global_rect().has_point(spot):
+			var shown=hud.status_label.text.get_slice(" / ",0)
+			if shown.is_valid_int() and absi(int(shown)-index)<=1: slat_hud[shown]=true
 	flat_rows[index]=true
 	skin_samples+=1
 
@@ -246,4 +261,8 @@ func route():
 	check(height<.004,"all scatter patches on the floor under the actual pane")
 	check(shower and settled and not bay.pane.visible and not bay.collision.collision_layer,"one shower and a settled scatter below the loss, never an invisible wall")
 	check(bay.edges.impact.distance_to(c.map.to_global(bay.frame_bounds.get_center()))<.55,"shattering is audible at the strike, not the map origin")
+	print("FASTENERS ",slat_hud)
+	check(slat_hud.size()>=4,"the six-piece window cue follows real boards without covering the pushing hand")
+	print("WORK_SLEEVES samples=",coverage," seam_mm=",slip_at_seam*1000.)
+	check(coverage>3 and slip_at_seam<.003,"both sleeves follow the original moving wrist bones")
 	print("WINDOW_TEST visitors=",first_step,",",distance,",",left," palm=",palm_gap," center=",off_center," support=",below," rows=",flat_rows.keys()," samples=",skin_samples," impacts=",sounds," at=",at_frame," flex=",bend)

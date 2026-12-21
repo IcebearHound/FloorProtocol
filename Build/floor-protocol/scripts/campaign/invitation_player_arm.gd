@@ -46,6 +46,7 @@ func setup(p,source_rig: Skeleton3D,side: String="left",hand_only: bool=false) -
 				if keep.has(a) and keep.has(b) and keep.has(c): selected.append_array(PackedInt32Array([a,b,c]))
 			if selected.is_empty(): continue
 			arrays=arrays.duplicate(); arrays[Mesh.ARRAY_INDEX]=selected
+			preload("res://scripts/campaign/palm_relief.gd").mark(source.mesh,surface,arrays)
 			arm_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays,[],{},source.mesh.surface_get_format(surface))
 			arm_mesh.surface_set_material(arm_mesh.get_surface_count()-1,source.get_active_material(surface))
 			surfaces.append({"vertices":vertices,"bones":bones,"weights":weights,"indices":selected,"skin":source.skin,"stride":stride})

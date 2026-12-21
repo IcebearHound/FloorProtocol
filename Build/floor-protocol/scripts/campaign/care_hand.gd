@@ -6,7 +6,9 @@ var rig: Skeleton3D
 var solver
 var copies=[]
 var contact: Vector3
-var thumb_side=1.
+var dorsal=Vector3.ZERO
+var mark=Vector3.ZERO
+var roll=-1.
 
 const Jacket=preload("res://scripts/campaign/insulating_cuff.gd")
 var cuff=[]
@@ -33,15 +35,12 @@ func build(p):
 	solver.rig=rig; solver.actor=p.camera
 	solver.chains={"left":equipment.chains.left}
 	solver.palms={"left":equipment.palms.left}
-	# Imported rigs use opposite palm normals. Place the thumb on the
-	# upper edge of the wrap, independently of the rest pose's arm roll.
-	for bone in original.get_bone_children(equipment.chains.left.hand):
-		if "thumb" in original.get_bone_name(bone).to_lower():
-			var side=equipment.palms.left.frame.z.dot(original.get_bone_rest(bone).origin)
-			thumb_side=-1. if side<0. else 1.
-			break
 	for source in p.avatar.model.find_children("*","MeshInstance3D",true,false):
 		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=original: continue
+		var nails=preload("res://scripts/campaign/palm_relief.gd").nail_axis(source,original,equipment.chains.left.hand)
+		if not nails.is_zero_approx():
+			dorsal=nails
+			roll=signf(nails.dot(equipment.palms.left.frame.x))
 		var mesh=equipment.build_well_arm_mesh(source,"left").mesh
 		if not mesh.get_surface_count(): continue
 		var skin=MeshInstance3D.new()
@@ -65,12 +64,13 @@ func support(p,model: Node3D,base: Basis,box: AABB,item: String):
 	solver.solve("left",eye*at)
 	var frame=eye.basis*Basis.from_euler(Vector3(.34,-.12,.085))
 	var forward: Vector3=frame*Vector3(.68,0.,-.733).normalized()
-	var palm=Basis(frame.y,forward,frame.y.cross(forward))
+	var normal=-frame.y*roll
+	var palm=Basis(normal,forward,normal.cross(forward))
 	var anatomy=solver.palms.left
 	solver.orient(chain.hand,palm*anatomy.frame.inverse())
 	for finger in anatomy.fingers:
 		var angle=[0.,.12,.16,.12][mini(int(finger[1]),3)]
-		solver.orient(finger[0],Basis(-palm.z,angle)*solver.world_pose(finger[0]).basis.orthonormalized())
+		solver.orient(finger[0],Basis(palm.z,angle*roll)*solver.world_pose(finger[0]).basis.orthonormalized())
 	Jacket.follow(cuff,{"shoulder":solver.world_pose(chain.arm),"forearm":solver.world_pose(chain.forearm),"skin_hand":solver.world_pose(chain.hand),"palm":Transform3D(frame,Vector3.ZERO)})
 	for row in copies:
 		row[1].global_transform=rig.global_transform*original.global_transform.affine_inverse()*row[0].global_transform
@@ -84,7 +84,7 @@ func support(p,model: Node3D,base: Basis,box: AABB,item: String):
 
 # Work along the fitted cloth, rather than animating in screen pixels.
 # source is the original player's left sleeve, skin and palm.
-func wrap(p,arm: Transform3D,progress: float,amount: float):
+func wrap(p,arm: Transform3D,progress: float,amount: float,edge: Vector3):
 	if copies.is_empty(): return
 	var eye: Transform3D=p.camera.global_transform
 	var chain=solver.chains.left
@@ -92,18 +92,22 @@ func wrap(p,arm: Transform3D,progress: float,amount: float):
 	rig.global_transform=eye*Transform3D(Basis(Vector3.UP,PI),Vector3.ZERO)*p.avatar.global_transform.affine_inverse()*original.global_transform
 	rig.global_position+=eye*Vector3(-.29,-.32,-.18)-solver.world_pose(chain.arm).origin
 	var phase=TAU*6.*progress
-	var edge=arm*Vector3(.018*sin(phase),lerpf(-.044,.047,progress)+.011,.087+.009*(1.-cos(phase)))
 	var forward: Vector3=(eye.basis*Vector3(.88,.32+.14*sin(phase),-.38)).normalized()
-	var target=edge-forward*.148
+	var target=edge-forward*.078
 	var lowered=eye*Vector3(-.16,-.54,-.21)
 	solver.solve("left",lowered.lerp(target,smoothstep(0.,1.,amount)))
-	var normal=arm.basis.z.slide(forward).normalized()*thumb_side
+	var normal=arm.basis.z.slide(forward).normalized()*roll
 	var frame=Basis(normal,forward,normal.cross(forward))
 	var anatomy=solver.palms.left
 	solver.orient(chain.hand,frame*anatomy.frame.inverse())
 	for finger in anatomy.fingers:
-		var angle=[0.,.12,.33,.17][mini(int(finger[1]),3)]
-		solver.orient(finger[0],Basis(frame.z,angle*thumb_side)*solver.world_pose(finger[0]).basis.orthonormalized())
+		var angle=[0.,.074,.18,.12][mini(int(finger[1]),3)]
+		solver.orient(finger[0],Basis(frame.z,angle*roll)*solver.world_pose(finger[0]).basis.orthonormalized())
+	# Translate the isolated view rig by the residual, preserving the elbow
+	# bend and all finger rotations. Skin contact follows the growing lap.
+	mark=edge
+	var actual=solver.world_pose(chain.hand).origin+arm.basis*solver.palm_contact("left",arm.basis,2,-1.)
+	rig.global_position+=(edge-actual)*smoothstep(0.,1.,amount)
 	Jacket.follow(cuff,{"shoulder":solver.world_pose(chain.arm),"forearm":solver.world_pose(chain.forearm),"skin_hand":solver.world_pose(chain.hand),"palm":Transform3D(frame,Vector3.ZERO)})
 	for row in copies:
 		row[1].global_transform=rig.global_transform*original.global_transform.affine_inverse()*row[0].global_transform

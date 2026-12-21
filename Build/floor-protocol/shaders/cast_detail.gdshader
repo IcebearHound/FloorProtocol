@@ -30,6 +30,72 @@ float pores(vec2 pos) {
 	return f * (1. - smoothstep(.4,1.4,length(fwidth(pos))));
 }
 
+
+// p runs from the wrist towards the fingertips. Keep all folds in the
+// original rest metric so even a tight fist does not swim under the light.
+float fillet(float d, float w) {
+	float a = d / w;
+	return exp(-a*a);
+}
+
+float ridge(float d) {
+	return .135*fillet(d+1.6,2.25) - .15*fillet(d-2.4,2.6);
+}
+
+float crease(float d, float width) {
+	return .22*fillet(d,width) - .086*fillet(d + 1.7*width,1.6*width);
+}
+
+vec3 weathered(vec3 flesh, float back, float distal, float nail, vec2 metric, vec2 digit_uv) {
+	vec2 p = vec2(metric.x,-1.-metric.y);
+	float t = clamp((p.y-6.)*.0089,0.,1.);
+	float body = smoothstep(4.,31.,p.y) * (1.-smoothstep(100.,145.,p.y));
+	float sweep = 3.3 * sin(t*3.14159);
+	float cross_palm = p.x + sweep;
+	// Four slightly fanned tendons; hollows are broader than the ridges.
+	float width = mix(12.,21.,t);
+	float fan = (cross_palm + 3.) / width;
+	float sinew = ridge(cross_palm+width*1.54)
+		+ ridge(cross_palm+width*.49-1.8)
+		+ ridge(cross_palm-width*.50-1.)
+		+ ridge(cross_palm-width*1.55);
+	float bones = abs(fract(fan)-.5);
+	float at_joint = fillet(p.y-113.+p.x*p.x*.011,10.);
+	float joint = fillet(bones,.31)*at_joint;
+	float groove = fillet(bones-.49,.21) * smoothstep(38.,110.,p.y);
+	float v = p.x - 8.7 + 6.5*sin(p.y*.061+.7) - .026*p.y;
+	float vein = fillet(v,2.9)*fillet(p.y-62.,42.)
+		+ fillet(v+.52*(p.y-46.),2.1)*fillet(p.y-78.,19.);
+	float edge = abs(p.x+.3) - mix(27.,35.,t);
+	float backs = (.81*sinew*body - .138*groove*body + .124*joint
+		- .14*fillet(edge+1.,6.)*body + .33*ridge(v)*fillet(p.y-64.,41.));
+	float tendon = p.y - 17. + .005*p.x*p.x + p.x*.08;
+	float wrist = crease(tendon,1.35)+.7*crease(tendon-6.+p.x*.08,1.);
+	float palm = crease(p.y-95.-p.x*.27+.009*p.x*p.x,1.5)*fillet(p.x+9.,27.)
+		+ crease(p.y-74.+p.x*.35+.007*p.x*p.x,1.6)*fillet(p.x-5.,21.)
+		+ crease(p.x - 2.8 - .007*(p.y-62.)*(p.y-62.),1.45)*fillet(p.y-64.,28.);
+	float thenar = fillet(p.x-21.,13.)*fillet(p.y-54.,35.);
+	float thumb = fillet(p.x-50.,18.)*fillet(p.y-96.,35.);
+	vec3 sun = mix(vec3(1.01,.96,.945),vec3(1.,.79,.73),.77*joint + .48*thenar + .35*thumb);
+	flesh *= mix(vec3(1.14,1.13,1.11),sun,back);
+	flesh *= 1. + mix(-palm + thenar*.12, backs, back) - wrist*(1.-.61*back);
+	flesh *= 1. - vec3(.19,.04,.026)*vein*back;
+
+	// Short, unpolished nails and dust held in the skin around each joint.
+	float y = digit_uv.y + digit_uv.x*digit_uv.x*.022;
+	float bends = crease(y-23.,1.05) + .68*crease(y-26.,.9)
+		+ crease(y-44.,1.25) + .59*crease(y-48.,1.);
+	float shade = fillet(y-22.,6.)+fillet(y-45.,6.);
+	float edge_n = length((digit_uv-vec2(0.,9.3))/vec2(5.6,7.8));
+	float cuticle = fillet(edge_n-1.02,.19);
+	flesh *= 1. - (bends+shade*vec3(.045,.095,.11)+.24*cuticle)*distal;
+	flesh *= 1. + .125*pores(p*.082) + .097*pores(p*.257);
+	float spot = fillet(p.x+19.3,1.6)*fillet(p.y-82.,1.2);
+	flesh *= 1. - .43*spot*back;
+	float shine = fillet(digit_uv.x+1.1,2.05);
+	return mix(flesh,flesh*(1.+.19*shine),nail);
+}
+
 void fragment() {
 	vec2 cut = vec2(UV2.x/422., (UV2.y - drop)/486.);
 	vec2 coord = clamp(cut, vec2(-.488,.009), vec2(.488,.986));
@@ -38,6 +104,7 @@ void fragment() {
 	float valid = style < 0 ? 0. : smoothstep(.00065,.004,max(cloth.r,max(cloth.g,cloth.b)));
 	vec3 base;
 	float dye = COLOR.r;
+	float plate = 0.;
 	vec3 flesh = skin_tone.rgb * vec3(.87,.86,.86);
 	if (UV2.y < 0.) {
 		float nail = (1. - smoothstep(.78,1.16,length((UV-vec2(0.,9.))/vec2(4.9,7.2)))) * COLOR.a;
@@ -48,6 +115,14 @@ void fragment() {
 		base *= 1. + .07*pores(UV2*.31) + .1*pores(UV2*1.52);
 		vec3 nailbed = flesh*mix(vec3(1.29,1.07,1.15),vec3(1.34,1.46,1.42),1.-smoothstep(3.,4.,UV.y));
 		base = mix(base*(1.-.13*folds*COLOR.a),nailbed,nail);
+		// Close-up arm copies use the otherwise empty dye channel. Wardrobe
+		// colours still affect cloth only, never the player's bare hands.
+		if (COLOR.r > .05) {
+			float back = clamp((COLOR.r-.1)/.9,0.,1.);
+			base = mix(base,weathered(base,back,COLOR.a,nail,UV2,UV),smoothstep(1.,17.,-UV2.y));
+			plate = nail;
+			dye = 0.;
+		}
 	} else if (COLOR.b < .5) {
 		float seam = stripe(UV.y-2.4,.56) * (.62+.38*thread(UV.x*2.8));
 		base = trim.rgb;
@@ -144,8 +219,8 @@ void fragment() {
 	float luma = dot(base, vec3(.299,.587,.114));
 	base = mix(base, cloth_color.rgb * (.45 + luma * .9), dye * cloth_color.a);
 	ALBEDO = base;
-	ROUGHNESS = .8;
-	SPECULAR = .18;
+	ROUGHNESS = .8-.42*plate;
+	SPECULAR = .18+.2*plate;
 	RIM = .1;
 	RIM_TINT = .68;
 }

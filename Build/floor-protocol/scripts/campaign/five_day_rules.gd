@@ -112,7 +112,7 @@ static func find_task(data: Dictionary,task_id: String) -> Dictionary:
 			if data.five_day.event=="D1-03" and task_id=="board":
 				var physical=task.duplicate(true)
 				var mode=data.five_day.get("world",{}).get("emergency_boards",{}).get("mode","cabinet")
-				physical.title="搬到侧窗，固定应急板" if mode=="held" else "捡回应急板" if mode=="ground" else "去玄关柜拿应急板"
+				physical.title="固定侧窗应急板" if mode=="held" else "捡回应急板" if mode=="ground" else "去玄关柜拿应急板"
 				return physical
 			if data.five_day.event=="D3-06" and task_id in ["breach","chicken"]:
 				var physical=task.duplicate(true); var night=data.five_day.get("world",{}).get("night",{})
