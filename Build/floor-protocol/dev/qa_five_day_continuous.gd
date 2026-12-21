@@ -1163,6 +1163,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 							await capture_endpoint("paused-east")
 							key(KEY_E,true,true); await step(3)
 						screen_captured=true
+				if event=="D2-01" and task_id=="glass" and i in [35,108,172]:
+					await capture_endpoint("pane-work-"+str(i))
 				if event=="D1-03" and task_id=="board" and i==60:
 					await capture_endpoint("original-six-board-work")
 					var title=c.interaction_indicator.title_label

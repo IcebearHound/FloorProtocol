@@ -123,6 +123,8 @@ func run():
 		check(await aim_panel(panel),"real aim reaches authored panel "+str(panel.get_meta("authored_switch_source")))
 		c.actions.input(input)
 		var members=lighting.fixtures.values().filter(func(item):return item.circuit==panel_key)
+		var plates=lighting.fixtures[panel_key].rockers
+		check(not plates.is_empty() and plates.all(func(n):return n.is_visible_in_tree() and absf(n.rotation.x)>.1 and (n.rotation.x<0.)!=before),"all the physical paddles latch together "+panel_key)
 		check(lighting.switched(c.public,panel_key)!=before and members.all(func(item):return item.on==(not before) and (item.glass.emission_energy_multiplier>0)==(not before)),"E on authored panel synchronizes every assigned bulb and lamp: "+str(panel.get_meta("authored_switch_source")))
 		c.actions.input(input)
 	c.model.data.flags.home_lights[key]=false; c.public=c.model.public_view(); lighting.tick()
@@ -146,7 +148,7 @@ func run():
 	await shot("bedroom-night-lamp",Vector3(-4.2,5.38,3.2),Vector3(-7.2,4.9,2.2))
 	c.model.data.day=4; c.model.data.power=0; c.public=c.model.public_view(); lighting.tick()
 	check(room.clocks.all(func(led):return not led.visible) and lighting.fixtures.home_light_kitchen.pilot.emission_energy_multiplier==0,"power failure blanks digital displays and locators even on open circuits")
-	check(not row.light.visible and row.glass.emission_energy_multiplier==0 and lighting.switched(c.public,key),"power failure extinguishes light and emission while retaining switch position")
+	check(not row.light.visible and row.glass.emission_energy_multiplier==0 and lighting.switched(c.public,key) and row.rockers.all(func(n):return n.rotation.x<0.),"power failure extinguishes light and emission while retaining physical switch position")
 	c.model.data.power=120; c.public=c.model.public_view(); lighting.tick()
 	check(room.clocks.all(func(led):return led.visible) and lighting.fixtures.home_light_kitchen.pilot.emission_energy_multiplier>0,"restored power brings back displays and open-circuit locators")
 	check(row.light.visible and row.glass.emission_enabled,"restoring supply restores the saved on position")

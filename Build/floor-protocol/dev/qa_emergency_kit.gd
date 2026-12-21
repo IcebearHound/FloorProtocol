@@ -19,6 +19,8 @@ var left=false
 var first_step=0.
 var distance=0.
 var bend=0.
+var shower=false
+var settled=false
 
 func listen(node):
 	if node.name!="WorldInteractionAudio": return
@@ -66,6 +68,11 @@ func frame():
 	if day.event not in ["D1-03","D1-04"]: return
 	var aunt=c.five_day.actors.get("aunt")
 	var phase=day.world.actors.aunt.phase
+	var edges=c.five_day.window.edges
+	if edges.flying and edges.is_visible_in_tree() and edges.loose.is_visible_in_tree():
+		shower=shower or edges.fall.any(func(t):return t.pack.position.y>t.to.y+.08)
+	elif edges.is_visible_in_tree() and edges.loose.is_visible_in_tree():
+		settled=edges.fall.all(func(t):return t.pack.position.is_equal_approx(t.to) and absf(t.to.z)<1.)
 	if is_instance_valid(aunt):
 		if phase=="rising":
 			origin=aunt.global_position
@@ -143,6 +150,15 @@ func route():
 	if not check(current_endpoint()=="D1-03","intact day one save at visitor"): return
 	stack=c.five_day.window.emergency
 	measure_jamb()
+	var dock=c.map.get_node("Buildings/HouseA/Gameplay/Dock/RelayMount")
+	var upstairs=c.spiderbot.relay_node("duct_relay")
+	check(dock.global_position.distance_to(upstairs.global_position)<.003,"upper relay follows the moved dock instead of hovering in the bathroom")
+	var curb=c.spiderbot.relay_node("landing_relay").get_node("Junction")
+	var ground=curb.global_transform*curb.get_aabb()
+	var hit=c.map.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(curb.global_position,curb.global_position-Vector3.UP*.43,1))
+	check(not hit.is_empty() and absf(hit.position.y-ground.position.y)<.006,"the outside relay's shoe sits on the actual paving")
+	var bay=c.five_day.window
+	check(not bay.edges.visible and not bay.shards.visible and bay.pane.visible and bay.collision.collision_layer==1,"intact window has no loose or hanging fragments")
 	check(solid(stack.joiner.closed),"no exposed edges even from below")
 	for board in stack.bundle.get_children(): ids.append(board.get_instance_id())
 	c.game.sound.child_entered_tree.connect(listen)
@@ -168,4 +184,13 @@ func route():
 	if at_frame.size()==7:
 		check(at_frame[6]-at_frame[5]>=.56 and at_frame[6]-at_frame[5]<.86 and outside[6].x>stack.installed[2].origin.x+.20,"seventh knock comes later, outside")
 	check(bend>.006 and absf(stack.joiner.skin.position.z)<.00001,"the middle board springs in and settles")
+	var height=0.
+	for data in bay.edges.fall:
+		var pos=bay.edges.to_global(data.to)
+		var floor_hit=c.map.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(pos+Vector3.UP*.055,pos-Vector3.UP*.1,1))
+		height=maxf(height,absf(pos.y-floor_hit.position.y) if not floor_hit.is_empty() else INF)
+	print("GLASS_FOOT loose_mm=",height*1000.," moving=",shower," landed=",settled)
+	check(height<.004,"all scatter patches on the floor under the actual pane")
+	check(shower and settled and not bay.pane.visible and not bay.collision.collision_layer,"one shower and a settled scatter below the loss, never an invisible wall")
+	check(bay.edges.impact.distance_to(c.map.to_global(bay.frame_bounds.get_center()))<.55,"shattering is audible at the strike, not the map origin")
 	print("WINDOW_TEST visitors=",first_step,",",distance,",",left," palm=",palm_gap," center=",off_center," support=",below," rows=",flat_rows.keys()," samples=",skin_samples," impacts=",sounds," at=",at_frame," flex=",bend)

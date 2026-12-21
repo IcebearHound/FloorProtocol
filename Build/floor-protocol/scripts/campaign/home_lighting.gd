@@ -32,6 +32,7 @@ const ROOMS=[
 	["upper_bath","二楼卫生间",Vector3(4.4,6.65,.5)],
 	["garage","车库",Vector3(-5,3.35,0)]
 ]
+const Wall=preload("res://scripts/campaign/wall_rocker.gd")
 const PANEL_ROOMS={
 	"Light_switch":"living","Light_switch_001":"living","Light_switch_003":"living",
 	"Light_switch_004":"kitchen","Light_switch_005":"kitchen",
@@ -327,6 +328,7 @@ func ceiling(holder: Node3D,data: Array):
 	pilot.emission_enabled=true; pilot.emission=Color("94e4cd")
 	pilot.emission_energy_multiplier=0.
 	row.pilot=pilot
+	row.rockers=[]; row.latched=null
 	var mount=CylinderMesh.new(); mount.top_radius=.17; mount.bottom_radius=.17; mount.height=.04
 	mesh_part(row.rig,"CeilingRose",mount,Vector3(0,.19,0),matte(Color("413b31")))
 	var socket=CylinderMesh.new(); socket.top_radius=.055; socket.bottom_radius=.055; socket.height=.11
@@ -405,6 +407,7 @@ func bind_authored_bulbs(holder: Node3D,home: Node3D,visual: Node3D):
 		row.glass=row.materials[0]
 
 func bind_wall_switches(holder: Node3D,home: Node3D,visual: Node3D):
+	var designs=Wall.parts()
 	for mesh in visual.find_children("*","MeshInstance3D",true,false):
 		var name=str(mesh.get_meta("source_node",mesh.name))
 		if not name.begins_with("Light_switch"): continue
@@ -416,10 +419,10 @@ func bind_wall_switches(holder: Node3D,home: Node3D,visual: Node3D):
 		var key=PREFIX+room
 		var row=fixtures[key]
 		var area=target(holder,key,row.title,box.get_center(),box.size+Vector3.ONE*.12)
-		var guide=BoxMesh.new()
-		guide.size=Vector3(.024,.012,.046) if box.size.x<box.size.z else Vector3(.046,.012,.024)
-		var marker=mesh_part(holder,"Locator_"+name,guide,box.get_center()+Vector3.UP*.054,row.pilot)
-		marker.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var outward=Wall.side_of(mesh,home,box)
+		var paddle=Wall.fit(holder,name,designs,row.pilot,LAYER,box.get_center(),outward)
+		row.rockers.append(paddle)
+		mesh.hide()
 		area.set_meta("authored_wall_switch",true)
 		area.set_meta("authored_switch_source",mesh.get_path())
 		if row.target==null: row.target=area
@@ -519,7 +522,12 @@ func tick():
 		if not operable(key): continue
 		var closed=switched(c.public,key)
 		if closed and supply: active.append(key)
-		var pilot=fixtures[key].pilot
+		# A blackout extinguishes the shared locator, not the switch position.
+		var panel=fixtures[key]
+		if panel.latched!=closed:
+			panel.latched=closed
+			for paddle in panel.rockers: paddle.rotation.x=-Wall.LATCH if closed else Wall.LATCH
+		var pilot=panel.pilot
 		var energy=.36 if supply and not closed else 0.
 		if not is_equal_approx(pilot.emission_energy_multiplier,energy): pilot.emission_energy_multiplier=energy
 	if active!=shadow_signature:

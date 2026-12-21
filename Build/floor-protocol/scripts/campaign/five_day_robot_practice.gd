@@ -113,9 +113,12 @@ func setup(world):
 	w=world; c=w.c
 	var g=c.map.get_node("Buildings/HouseA/Gameplay")
 	var marker=g.get_node("SpiderDock"); var previous=c.map.to_local(marker.global_position)
-	for node in [marker,g.get_node("Dock"),c.targets.spider_dock]:
+	# The relay lives beside the dock in the tree but is screwed onto
+	# its RelayMount in space. Record it too so teardown restores both.
+	var relay=g.get_node("SpiderbotRoute/duct_relay")
+	for node in [marker,g.get_node("Dock"),c.targets.spider_dock,relay]:
 		moved.append({"node":node,"transform":node.transform,"approach":node.get_meta("approach") if node.has_meta("approach") else null})
-		# Move all three relative to the original marker, never the already moved one.
+		# Move each piece relative to the original marker, never the already moved one.
 		var offset=c.map.to_local(node.global_position)-previous
 		node.global_position=c.ORIGIN+DOCK+offset
 	c.targets.spider_dock.set_meta("approach",g.to_local(c.ORIGIN+DOCK+Vector3(0,.05,1)))

@@ -15,6 +15,9 @@ static func steps(map: Node3D,layer: int) -> Array:
 		jobs.append(preload("res://scripts/campaign/foyer_leaf.gd").install.bind(front,layer))
 	if not home.has_node("PrintedCotton"):
 		jobs.append(preload("res://scripts/campaign/printed_cotton.gd").install.bind(home,visual,layer))
+	jobs.append(preload("res://scripts/campaign/paving_relay.gd").install.bind(home))
+	if not home.has_node("Washrooms"):
+		jobs.append(preload("res://scripts/campaign/sanitary_ware.gd").fit.bind(home,visual,layer))
 	if not home.has_node("ReadingRoom"):
 		jobs.append(bedrooms.bind(home,visual,layer))
 		jobs.append(living.bind(home,visual,layer))
