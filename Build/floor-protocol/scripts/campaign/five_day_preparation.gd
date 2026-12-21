@@ -245,7 +245,7 @@ func visuals():
 			sack=preload("res://scripts/campaign/bakery_sack.gd").new()
 			w.root.add_child(sack)
 			sack.setup(c)
-		sack.available=not f.done.has("food")
+		sack.sync(c)
 	elif is_instance_valid(sack):
 		sack.queue_free()
 		sack=null

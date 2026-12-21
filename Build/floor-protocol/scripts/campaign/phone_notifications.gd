@@ -241,7 +241,12 @@ func observe():
 		if not transaction.has("id"): continue
 		var key="wallet:"+str(transaction.id)
 		if seen.has(key): continue
-		push(key,"账户余额变动",str(transaction.title)+" · "+c.social.Accounts.money(int(transaction.delta))+" · 余额 "+c.social.Accounts.money(int(transaction.balance)),"wallet","巨信钱包")
+		# The physical order already shows the price, including credit.
+		# File this buyer's wallet entry without a second toast over the hands.
+		var event=d.get("five_day",{})
+		var sale=event.get("counter_sale",{})
+		var at_till=event.get("event","")=="D4-02" and int(sale.get("buyer",0))==c.game.local_player.peer_id and sale.get("wallet_title","")==transaction.title
+		push(key,"账户余额变动",str(transaction.title)+" · "+c.social.Accounts.money(int(transaction.delta))+" · 余额 "+c.social.Accounts.money(int(transaction.balance)),"wallet","巨信钱包",not at_till)
 	balance=c.social.cents()
 	for index in d.get("dialogue_log",[]).size():
 		var line=d.dialogue_log[index]

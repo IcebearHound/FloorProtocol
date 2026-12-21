@@ -69,6 +69,8 @@ func update(c):
 			var speaker=c.map.get_node_or_null(path)
 			if not speaker: continue
 			for child in speaker.get_children():
+				if path==SPEAKERS.diner_service and child.get_script()==preload("res://scripts/staff_avatar.gd"):
+					preload("res://scripts/campaign/diner_shift.gd").uniform(child)
 				if child is Label3D and child.text==speaker.get_meta("display_name",""):
 					child.hide()
 	for holder in props:

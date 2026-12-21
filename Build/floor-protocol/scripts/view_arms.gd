@@ -135,6 +135,11 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if player.dev_third_person or (is_instance_valid(player.game.campaign) and player.game.campaign.active and not player.game.campaign.actions.talking.is_empty()): conceal(); return
 	if player.hidden or player.captured or player.death_until>player.game.state.get("elapsed",0): conceal(); return
 	overlay.show(); viewport.render_target_update_mode=SubViewport.UPDATE_ALWAYS; player.held_arms.hide()
+	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D4-02":
+		var parcel=chapter.five_day.preparation.sack
+		if is_instance_valid(parcel) and parcel.handoff>=0. and parcel.buyer==player and parcel.visible:
+			operate(parcel.handle,parcel.handoff*(.38/parcel.PASS_TIME),delta)
+			return
 	if is_instance_valid(chapter) and chapter.active and chapter.public.get("five_day",{}).get("event","")=="D2-04":
 		var relay=chapter.public.five_day.world.get("alley",{})
 		var throw_age=float(chapter.public.total_time)-float(relay.get("light_at",-3.))

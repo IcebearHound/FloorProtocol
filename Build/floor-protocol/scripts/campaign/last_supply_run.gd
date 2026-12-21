@@ -42,7 +42,7 @@ static func quote(data: Dictionary,task: String,people: int,wallet: int) -> Dict
 	if total>paid: price+=(" + " if paid else "")+"赊 ¥%d"%(total-paid)
 	return {"goods":goods,"items":"、".join(lines),"price":price,"paid":paid,"credit":total-paid,"total":total}
 
-static func checkout(model,task: String,people: int) -> String:
+static func checkout(model,task: String,people: int,buyer: int=0) -> String:
 	var data=model.data
 	var f=data.five_day
 	var ticket=quote(data,task,people,int(data.funds))
@@ -58,10 +58,13 @@ static func checkout(model,task: String,people: int) -> String:
 		data.supplies[item]=int(data.supplies.get(item,0))+amount
 		f.purchases[item]={"quantity":amount,"paid":paid,"credit":cost-paid}
 	f.shopping_credit=int(f.get("shopping_credit",0))+ticket.credit
+	f.counter_sale={"serial":int(f.get("counter_sale",{}).get("serial",0))+1,"task":task,"buyer":buyer,"text":ticket.items+"　"+ticket.price}
 	if ticket.paid>0:
 		if not data.has("wallet_log"): data.wallet_log=[]
-		data.wallet_log.append({"day":data.day,"delta":-ticket.paid,"balance":data.funds,"title":("饭店 · " if task=="food" else "便利店 · ")+ticket.items})
-	f.counter_sale={"serial":int(f.get("counter_sale",{}).get("serial",0))+1,"task":task,"text":ticket.items+"　"+ticket.price}
+		var title=("饭店 · " if task=="food" else "便利店 · ")+ticket.items
+		if ticket.credit>0: title+="（另赊 ¥%d）"%ticket.credit
+		data.wallet_log.append({"day":data.day,"delta":-ticket.paid,"balance":data.funds,"title":title})
+		f.counter_sale["wallet_title"]=title
 	return f.counter_sale.text
 
 static func issue_cells(data: Dictionary):

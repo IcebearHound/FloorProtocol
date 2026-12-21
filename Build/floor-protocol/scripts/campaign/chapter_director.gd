@@ -2469,7 +2469,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		if ExitGate.locked(public,key): icon_hints.interlock=ExitGate.seal(public,key)
 	prompt.text=actions.context_hints(key) if not panel.visible and actions.talking.is_empty() else ""
 	if not panel.visible and actions.talking.is_empty():
-		if Till.branch(self,key):prompt.text=Till.hint(self,key)
+		if key=="diner_service" and is_instance_valid(five_day.preparation.sack) and five_day.preparation.sack.handoff>=0.:
+			prompt.text=""
+		elif Till.branch(self,key):prompt.text=Till.hint(self,key)
 		elif five_day.owns(key):prompt.text=five_day.hint(key)
 	if not panel.visible and actions.talking.is_empty():
 		var door_hint=clinic_door_hint(key)

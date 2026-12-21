@@ -1,15 +1,24 @@
 extends Node3D
-## The baker holds the day's stock by the cord, not at the interaction ray.
-## Follow the animated wrist but let the sack hang vertically under gravity.
+## Stock is only transferred by last_supply_run. A receipt moves the
+## displayed parcel from the seller's hand to that buyer, not all peers.
 const Staff=preload("res://scripts/staff_avatar.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
-const Paper=preload("res://scripts/campaign/prop_surface.gd")
+const Cook=preload("res://scripts/campaign/diner_shift.gd")
+const PASS_TIME=.54
 var available=false
+var spare: Node3D
 var baker
+var cook
 var wrist=-1
 var rest_yaw=0.
 var customer: Node3D
 var turning=false
+var handoff=-1.
+var buyer: Node3D
+var hold: Transform3D
+var handle: Marker3D
+var shown_serial=0
+var fold: AudioStreamPlayer3D
 
 func setup(c):
 	hide()
@@ -19,67 +28,85 @@ func setup(c):
 	for actor in shop.get_children():
 		if actor.get_script()!=Staff or not actor.skeleton: continue
 		baker=actor
+		cook=Cook.uniform(actor)
 		rest_yaw=baker.global_rotation.y
-		for i in baker.skeleton.get_bone_count():
-			if Staff.Motion.tag(baker.skeleton.get_bone_name(i))=="right_hand":
-				wrist=i
-				break
+		wrist=cook.chains.right.hand
+		baker.skeleton.skeleton_updated.connect(on_hook)
 		break
-	build()
-
-func build():
-	var kraft=Paper.new()
-	var sand=Color("d2a062")
-	var fold=Color("a76a39")
-	var ink=Color("8b3223")
-	# Folded gussets, rolled rim, a printed stripe and two twine loops.
-	kraft.slab([Vector2(-131,-74),Vector2(131,-74),Vector2(131,74),Vector2(-131,74)],-397,-389,fold)
-	for sign_x in [-1,1]:
-		for sign_z in [-1,1]:
-			kraft.strip(Vector2(119*sign_x,0),Vector2(131*sign_x,sign_z*74),4,-395,-178,fold)
-	for z in [-74,74]:
-		kraft.strip(Vector2(-132,z),Vector2(132,z),5,-396,-177,sand)
-		kraft.strip(Vector2(-132,z),Vector2(132,z),8,-188,-176,fold)
-		kraft.strip(Vector2(-132,z),Vector2(132,z),6,-376,-346,ink)
-		var offset=signf(z)*5
-		for side in [-1,1]:
-			var a=Vector3(side*76,-205,z+offset)
-			var b=Vector3(side*36,-52,0)
-			var delta=b-a
-			for axis in [Vector3.RIGHT,Vector3.BACK]:
-				var e=axis*4
-				var n=delta.cross(e)
-				for d in [-1,1]:
-					kraft.face(a-e,a+e,b-e,n*d,fold)
-					kraft.face(a+e,b+e,b-e,n*d,fold)
-		for i in 4:
-			var x=(i-1.5)*19
-			kraft.strip(Vector2(x-7,z+offset),Vector2(x+7,z+offset),2,-309+i*8,-268+i*8,ink)
-	kraft.strip(Vector2(-39,0),Vector2(39,0),11,-58,-47,fold)
-	var mesh=MeshInstance3D.new()
-	mesh.mesh=kraft.finish()
-	add_child(mesh)
+	var cut=Cook.Tailor.new()
+	cut.sack()
+	cut.mount(self,"PaperAndTwine",1,33.)
 	for side in [-1,1]:
 		var loaf=Meals.serve("bread")
 		add_child(loaf)
-		loaf.position=Vector3(.065*side,-.192+side*.016,0)
-		loaf.rotation=Vector3(1.35,0,side*1.16)
-		loaf.scale=Vector3(1.18,1.,.94)
+		if side==1: spare=loaf
+		loaf.position=Vector3(.057*side,-.164+side*.021,0)
+		loaf.rotation=Vector3(.43,0,side*1.35)
+		loaf.scale=Vector3(1.26,1.,.96)
+	handle=Marker3D.new()
+	add_child(handle)
+	handle.position.x=-.037
+	fold=AudioStreamPlayer3D.new()
+	add_child(fold)
+	fold.stream=preload("res://assets/five-day/authored/linen-fold.wav")
+	fold.bus="SFX"; fold.volume_db=-14.; fold.pitch_scale=.95
+	fold.unit_size=1.; fold.max_distance=5.
+
+func sync(c):
+	var f=c.public.five_day
+	var sale=f.get("counter_sale",{})
+	var serial=int(sale.get("serial",0))
+	if available and f.done.has("food") and serial>shown_serial and sale.get("task","")=="food" and is_visible_in_tree():
+		var person=c.game.players.get(int(sale.get("buyer",0)))
+		if is_instance_valid(person) and person.global_position.distance_squared_to(baker.global_position)<10.:
+			hold=global_transform
+			buyer=person; handoff=0.
+			fold.play()
+	shown_serial=serial
+	available=not f.done.has("food")
+	if available:
+		var missing=c.State.FiveDay.Run.quote(c.public,"food",c.game.players.size(),0).goods
+		spare.visible=int(missing.get("bread",0))>1
+
+func on_hook():
+	if visible and handoff<0. and cook.palm_contact_ready:
+		global_transform=cook.grip
 
 func _process(delta: float):
-	if not is_instance_valid(baker) or wrist<0 or not is_instance_valid(customer): return
-	var offset=customer.global_position-baker.global_position
+	if not is_instance_valid(baker) or not is_instance_valid(cook) or wrist<0 or not is_instance_valid(customer): return
+	var passing=handoff>=0. and is_instance_valid(buyer)
+	var receiver=buyer if passing else customer
+	var offset=receiver.global_position-baker.global_position
+	var facing=(available or passing)
 	var near=offset.length_squared()<14. and absf(offset.y)<1.
-	if not baker.dialogue_active and ((near and available) or turning):
-		var yaw=atan2(offset.x,offset.z) if available and near else rest_yaw
+	if not baker.dialogue_active and ((near and facing) or turning):
+		var yaw=atan2(offset.x,offset.z) if facing and near else rest_yaw
 		baker.global_rotation.y=rotate_toward(baker.global_rotation.y,yaw,delta*4.)
-		turning=(available and near) or absf(angle_difference(baker.global_rotation.y,rest_yaw))>.001
-	visible=available and offset.length_squared()<900. and baker.is_visible_in_tree()
-	if not visible: return
-	var palm=baker.skeleton.get_bone_global_pose(wrist).origin
-	global_transform=Transform3D(Basis(Vector3.UP,baker.global_rotation.y),baker.skeleton.to_global(palm))
-	translate_object_local(Vector3(0,-.074,.036))
+		turning=(facing and near) or absf(angle_difference(baker.global_rotation.y,rest_yaw))>.001
+	var close=1.-smoothstep(1.74,3.68,offset.length()) if near and (available or (passing and handoff<.12)) else 0.
+	var raised=available and offset.length_squared()<900. and baker.is_visible_in_tree()
+	cook.hand_over(raised or (passing and handoff<.12),close,delta)
+	if handoff<0.:
+		visible=raised and cook.palm_contact_ready
+		on_hook()
+		return
+	handoff+=delta
+	if handoff>PASS_TIME or not is_instance_valid(buyer):
+		handoff=-1.; buyer=null; hide(); return
+	# A brief, unblocked exchange. No camera/reticle snap, pause or
+	# equipment mutation. Let go early if the buyer turns or runs away.
+	var target=buyer.to_global(Vector3(.2,1.04,-.37))
+	if buyer==customer:
+		var local=customer.camera.to_local(hold.origin)
+		if local.z>-.04 or local.length()>3.4:
+			handoff=-1.; buyer=null; hide(); return
+		target=customer.camera.to_global(Vector3(.178,-.185-.372*smoothstep(.315,PASS_TIME,handoff),-.556))
+	var take=smoothstep(.12,.36,handoff)
+	global_position=hold.origin.lerp(target,take)+Vector3.UP*.042*sin(take*PI)
+	global_basis=Basis(Vector3.RIGHT,take*.06)*hold.basis
 
 func _exit_tree():
+	if is_instance_valid(cook):
+		cook.hand_over(false,0.,1.)
 	if turning and is_instance_valid(baker) and baker.is_inside_tree() and not baker.dialogue_active:
 		baker.global_rotation.y=rest_yaw

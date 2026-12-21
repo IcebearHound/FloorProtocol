@@ -880,7 +880,7 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-01/callback": evidence(model,"group_callback","原社区号码","今日只有室外巡查，没有入户工单。")
 		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","登记表上写着「侧巷，同行：无」。录像里，三人在同一条路上。")
 		"D4-02/route": Run.refresh(model.data,who.get("online",[1]).size())
-		"D4-02/food","D4-02/water": Run.checkout(model,task_id,who.get("online",[1]).size())
+		"D4-02/food","D4-02/water": Run.checkout(model,task_id,who.get("online",[1]).size(),int(who.id))
 		"D4-02/order": f["local_order"]={"status":"reserved","fulfillment":"community_stock","day":4}
 		"D4-02/pickup": f.local_order.status="received"; items.spiderbot=true; items.fixed_alarm=true
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
