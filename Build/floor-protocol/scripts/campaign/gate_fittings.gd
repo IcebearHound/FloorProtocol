@@ -1,4 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
+const Deck=preload("res://scripts/campaign/roller_deck.gd")
+var bogie=Deck.new()
 ## East gate machinery. Sound and motion follow replicated travel, not input.
 const HORN=preload("res://assets/five-day/authored/east-horn.wav")
 const DRIVE=preload("res://assets/five-day/authored/east-drive.wav")
@@ -145,17 +147,11 @@ func build_crossing(g):
 
 func build_cart(g):
 	var body=g.cart
-	handle=lit(plate(body,Vector3(0,.853,.27),Vector3(.402,.059,.059),YELLOW),GOLD)
-	for x in [-.188,.188]:
-		plate(body,Vector3(x,.744,.27),Vector3(.038,.16,.038),YELLOW)
-	var loads=mount(body,Vector3(0,.297,-.035))
-	plate(loads,Vector3.ZERO,Vector3(.417,.334,.495),TEAL)
-	plate(loads,Vector3(0,.173,0),Vector3(.434,.049,.516),CAST)
-	for x in [-.136,.136]:
-		plate(loads,Vector3(x,.201,0),Vector3(.036,.008,.517),PAINT)
-		plate(loads,Vector3(x,.008,.251),Vector3(.036,.381,.014),PAINT)
-	plate(loads,Vector3(0,0,.251),Vector3(.158,.045,.013),PAPER)
-	plate(loads,Vector3(0,0,.251),Vector3(.045,.158,.014),PAPER)
+	bogie.fit(body.get_child(1),"gate")
+	var casework=Deck.new()
+	casework.relief_stock()
+	casework.attach(body,"FloodRelief")
+	handle=lit(plate(body,Vector3(0,.879,.278),Vector3(.093,.009,.017),YELLOW),GOLD)
 	cart_lamp=light(body,Vector3(-.32,1.63,.39),Color("ffcb81"),.91,2.86)
 	rollers=sound(body,Vector3.UP*.16,ROLL,-11)
 
@@ -169,6 +165,7 @@ func build_rescue(g):
 	rim_light=light(rescue,Vector3(-.59,1.98,-.81),BLUE,1.37,3.7)
 
 func sync(g,s,delta: float):
+	bogie.roll()
 	var f=g.c.public.five_day; var gate=g.c.compound_gates.state(g.KEY)
 	var here=f.event=="D3-04"
 	rescue.visible=not s.rescued

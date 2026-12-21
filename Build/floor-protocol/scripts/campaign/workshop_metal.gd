@@ -73,6 +73,27 @@ func bracket():
 			box(Vector3(x,-.036+(.003+d)*sign,.014),Vector3(w,.00055,.035),color,GLAZE)
 		box(Vector3(x,.039+d,0),Vector3(w,.00055,.008),color,GLAZE)
 		box(Vector3(x,-.036,.031+d),Vector3(w,.008,.00055),color,GLAZE)
+	# A loaded return spring actually sitting on a captive axle. Both
+	# cheeks run into the folded foot, clear of the threaded ends.
+	var centre=Vector3(0,-.022,.016)
+	rod(centre-Vector3.RIGHT*.036,centre+Vector3.RIGHT*.071,.0036,DARK,METAL,12)
+	for x in [-.028,.063]:
+		var a=centre+Vector3.RIGHT*x
+		soft(a-Vector3.UP*.002,Vector3(.021,.008,.021),.005,Color("426363"),PAINT,Basis(Vector3.BACK,PI*.5),.0012)
+		rod(a-Vector3.RIGHT*.005,a+Vector3.RIGHT*.005,.0067,BRASS,METAL,16)
+	var path=PackedVector3Array()
+	for j in 133:
+		var angle=TAU*j/12.
+		path.append(centre+Vector3(-.021+.077*j/132.,cos(angle)*.0085,sin(angle)*.0085))
+	sweep(path,.00158,Color("e9ce86"),METAL)
+	for x in [-.009,.041]:
+		var top=Vector3(x,.002,.016)
+		turn(top,[Vector2(.006,-.001),Vector2(.006,.001),Vector2(0,.001)],Color("5f5545"),METAL,6,FACE)
+		box(top+Vector3.BACK*.0012,Vector3(.009,.0017,.0005),DARK,METAL,Basis(Vector3.BACK,x*50.))
+	for x in [-.069,.068]:
+		for y in [-.021,.024]:
+			turn(Vector3(x,y,.003),[Vector2(.006,0),Vector2(.005,.001),Vector2(.004,.001),Vector2(.004,0)],ALLOY,METAL,12,FACE)
+			turn(Vector3(x,y,.003),[Vector2(.004,.0001),Vector2(0,.0001)],DARK,METAL,12,FACE)
 
 func baseplate():
 	# The flat tread between the four corner boots is the real contact

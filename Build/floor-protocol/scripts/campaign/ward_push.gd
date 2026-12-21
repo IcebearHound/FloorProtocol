@@ -1,6 +1,8 @@
 extends RefCounted
 ## Fit the player's original hands to the two rails in world space. The
-## local camera sees only sleeve triangles; peers see the same whole rig.
+## local camera sees fitted arms; peers see the same whole rig.
+const Cuff=preload("res://scripts/campaign/insulating_cuff.gd")
+var cuffs={}
 var sleeves: Node3D
 var view: Skeleton3D
 var digits=[]
@@ -18,7 +20,7 @@ const CHAIR=Vector3(.397,1.322,-.624)
 
 func release():
 	if is_instance_valid(sleeves): sleeves.queue_free()
-	parts.clear()
+	parts.clear(); cuffs.clear(); digits.clear()
 
 func present(e):
 	if not active:
@@ -36,6 +38,7 @@ func present(e):
 		view.reset_bone_poses()
 		for side in ["left","right"]:
 			e.copy_arm(side,sleeves,parts)
+			cuffs[side]=Cuff.install(sleeves)
 			var stack=Array(e.rig.get_bone_children(e.chains[side].hand))
 			while not stack.is_empty():
 				var digit=stack.pop_back()
@@ -60,7 +63,13 @@ func present(e):
 		var wrist=hand
 		wrist.origin=targets[side]
 		var elbow=place(fore,hand,wrist.origin,lower_axis)
-		view.set_bone_global_pose(chain.arm,inverse*place(upper,fore,elbow.origin,upper_axis))
+		# This is the reprojected eye skeleton. Attaching to the world
+		# elbow instead would separate the two when rounding a corner.
+		var shoulder=place(upper,fore,elbow.origin,upper_axis)
+		var across=(wrist.basis.orthonormalized()*e.palms[side].frame).x
+		Cuff.align(cuffs[side][0],wrist.origin,elbow.origin,across,.232)
+		Cuff.align(cuffs[side][1],elbow.origin,shoulder.origin,across,.271)
+		view.set_bone_global_pose(chain.arm,inverse*shoulder)
 		view.set_bone_global_pose(chain.forearm,inverse*elbow)
 		view.set_bone_global_pose(chain.hand,inverse*wrist)
 	for digit in digits:

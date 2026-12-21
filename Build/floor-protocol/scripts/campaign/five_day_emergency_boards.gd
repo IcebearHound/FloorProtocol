@@ -60,9 +60,8 @@ func setup(owner,visual_window):
 	joiner=preload("res://scripts/campaign/window_timber.gd").new()
 	for row in COUNT:
 		var holder=Node3D.new(); holder.name="OriginalBoard"+str(row+1); bundle.add_child(holder)
-		var plank=w.Assets.instantiate("window_board"); holder.add_child(plank); var bounds=library.bounds(plank)
+		var plank=stock_plank(holder,library,length)
 		var dimensions=Vector3(length,.28,.035)
-		plank.scale=dimensions/bounds.size; plank.position=-bounds.get_center()*plank.scale
 		var body=StaticBody3D.new(); holder.add_child(body); body.collision_layer=0; body.collision_mask=2
 		body.set_meta("campaign_target",KEY)
 		var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=dimensions; body.add_child(shape)
@@ -75,6 +74,21 @@ func setup(owner,visual_window):
 		var at=Vector3(window.frame_bounds.position.x-.145,window.frame_bounds.position.y+.18+row*.35,window.frame_bounds.get_center().z)
 		installed.append(w.root.global_transform*Transform3D(Basis(Vector3.UP,PI*.5),at))
 	initialize(); visuals()
+
+static func stock_plank(holder: Node3D,library,width: float) -> Node3D:
+	var plank=preload("res://scripts/campaign/five_day_assets.gd").instantiate("window_board"); holder.add_child(plank); var bounds=library.bounds(plank)
+	var dimensions=Vector3(width,.28,.035)
+	plank.scale=dimensions/bounds.size; plank.position=-bounds.get_center()*plank.scale
+	return plank
+
+static func inspection(library,width: float) -> Node3D:
+	var rack=Node3D.new(); rack.name="BoardStock"
+	var mill=preload("res://scripts/campaign/window_timber.gd").new()
+	for row in COUNT:
+		var board=Node3D.new(); board.name="Cut"+str(row+1); rack.add_child(board)
+		board.position=Vector3(-.024*row,.005*row,(row-2.5)*.036)
+		mill.prepare(board,stock_plank(board,library,width),width,row)
+	return rack
 
 func initialize():
 	if w==null or not w.c.game.authority: return

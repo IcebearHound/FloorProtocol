@@ -1964,6 +1964,7 @@ func fuel_route():
 			var model=p.arm_motion.item_models.get("strap")
 			if not check(p.held_item.current=="strap" and is_instance_valid(model) and model.is_visible_in_tree() and model.has_node("FoldedFixedStrap/FoldedWovenBand"),"actual received strap equips the folded band and steel buckle in first person"): return
 			if not check(preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id)==owned_before,"inspecting received strap preserves all original fuel supplies"): return
+			if not check(model.has_node("FoldedFixedStrap/ShortFreeEnd") and p.arm_motion.hand.visible() and p.arm_motion.grip_error<.002,"loose end passes through the buckle and the rolled band rests on a palm"): return
 			await capture_endpoint("fuel-held-strap")
 	if not check(c.public.five_day.event=="D2-04","continuous fuel route physically moves crate, isolates inspection area and charges received power"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D2-04": await alley_route()

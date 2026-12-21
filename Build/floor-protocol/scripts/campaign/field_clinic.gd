@@ -143,14 +143,14 @@ static func packet(width=.15,covered=true) -> Node3D:
 
 ## Revolved strips map an entire print to the circumference once. No cap
 ## UVs or reversed label on the far side of a transparent drum.
-static func wrap_strip(parent: Node3D,key: String,r: float,y: float,h: float,mat: Material,angle=0.):
+static func wrap_strip(parent: Node3D,key: String,r: float,y: float,h: float,mat: Material,angle=0.,arc=TAU):
 	var ribbon=MeshInstance3D.new()
 	ribbon.name=key
 	var st=SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 65:
 		var u=i/64.
-		var a=(u-.5)*TAU+angle
+		var a=(u-.5)*arc+angle
 		var n=Vector3(sin(a),0,cos(a))
 		for k in 2:
 			st.set_normal(n)
@@ -188,12 +188,28 @@ static func bandage() -> Node3D:
 	b.mount(root,"CottonCore",1,24.)
 	var mat=printed(LINEN,Rect2(.005,.005,.485,.99),1.)
 	wrap_strip(root,"Weave",.03815,0,.111,mat)
+	# Folded pharmacy paper locks the end in place. The two sides of
+	# the wrap rise as they reach the tear-off, revealing a cut gauze edge.
+	var liner=Metal.new()
+	for end in [-1.,1.]:
+		var axis=Basis(Vector3.RIGHT,0 if end>0 else PI)
+		for j in 2:
+			var y=.0475+.0021*j
+			liner.turn(Vector3.ZERO,[Vector2(.03808,y),Vector2(.03874,y+.00036),Vector2(.03808,y+.00099)],TEAL,liner.CLOTH,48,axis)
+		for i in 18:
+			var azimuth=Basis(Vector3.UP,(i*TAU/18.+.06*end))
+			var pos=azimuth*Vector3(0,-.052*end,.038)
+			liner.rod(pos,pos+azimuth*Vector3(.002,-.0045*end,.001),.00037,BONE,liner.PAINT,5)
+	liner.turn(Vector3.ZERO,[Vector2(.0381,-.019),Vector2(.03895,-.019),Vector2(.03895,.019),Vector2(.0381,.019)],BONE,liner.PAINT,60)
+	liner.mount(root,"BoundEdges",1,24.)
+	wrap_strip(root,"CottonBand",.03925,0.,.038,printed(BADGES,Rect2(.003,.001,.994,.329)),-.29,3.82)
 	var tail=node("LooseEdge")
 	root.add_child(tail)
-	tail.position=Vector3(-.019,0,.0386)
-	tail.rotation.y=.16
+	tail.rotation.y=-2.22
 	var hem=Metal.new()
-	hem.box(Vector3.ZERO,Vector3(.046,.11,.0014),BONE)
-	hem.mount(tail,"Hem",1,24.)
-	label(tail,"DrawEnd",Vector3.BACK*.00081,Vector2(.046,.11),printed(LINEN,Rect2(.008,.006,.184,.98),1.))
+	hem.box(Vector3(-.007,0,.0404),Vector3(.02,.038,.0019),BONE)
+	hem.box(Vector3(-.016,0,.0409),Vector3(.005,.037,.0019),TEAL)
+	for i in 10:
+		hem.box(Vector3(.001,-.017+.0037*i,.0412),Vector3(.00086,.0017,.00057),GASKET)
+	hem.mount(tail,"TearHere",1,24.)
 	return root

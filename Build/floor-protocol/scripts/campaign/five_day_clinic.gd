@@ -47,7 +47,11 @@ func setup(world):
 		["five_medical_nurse","林护士 · 医疗示范",Space.point(c,"B01",Vector3(-85.92,1.2,-39.83)),Space.point(c,"B01",Vector3(-84.88,.04,-40.28))]]:
 		w.anchor(row[0],row[1],row[2],row[3])
 	c.targets.five_medical_isolation.set_meta("door_proxy",DOOR)
-	cart=body("MedicalSupplyTrolley",Vector3(.7,.85,.7)); cart.add_child(w.visitors.asset("district/CopyPaperBox",.65)); cart.get_child(1).position.y=.7
+	cart=body("MedicalSupplyTrolley",Vector3(.7,.85,.7))
+	var freight=Node3D.new(); freight.name="SealedFreight"
+	cart.add_child(freight); freight.position.y=.7
+	var cooler=w.Assets.instantiate("insulated_box")
+	freight.add_child(cooler); cooler.position.y=-.194
 	cart.set_meta("campaign_target","five_medical_trolley")
 	cart.add_child(w.Assets.instantiate("trolley"))
 	chair=body("PatientWheelchair",Vector3(.72,1.2,1.15)); var frame=w.Assets.instantiate("wheelchair")

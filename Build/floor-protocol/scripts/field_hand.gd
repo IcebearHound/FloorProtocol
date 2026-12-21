@@ -18,6 +18,7 @@ const SUPPORTS={
 	"aid":[.0043,-.265,"Carry"], "revival":[0.,-.30,"Carry"], "defibrillator":[-.03,-.35,"Carry"],
 	"parts":[-.019,-.65,"Carry"], "tester":[-.048,.43,"Carry"], "wedge":[-.0366,.43,"Carry"],
 	"spiderbot":[-.06268,-1.23,"Carry"], "camera":[-.0544,.63,"Carry"], "fixed_alarm":[-.105,.39,"Carry"], "radio":[-.07937,.56,"Carry"],
+	"strap":[-.057,-.555,"Carry"], "clinic_crate":[-.118,-.57,"Carry"],
 	"repair_stock":[-.039,-.30,"Carry"], "dirty_sheet":[-.0437,-.29,"Carry"],
 	"cloth":[-.043,-.26,"Carry"], "portable_power":[-.13,PI-.44,"Carry"]
 }

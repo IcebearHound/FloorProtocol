@@ -1,10 +1,10 @@
 extends "res://scripts/campaign/field_hardware.gd"
+const Deck=preload("res://scripts/campaign/roller_deck.gd")
+var bogie=Deck.new()
 ## Cart hardware, receiving desk, and the empty corridor behind the patient.
 const BUCKLE=preload("res://assets/five-day/authored/ward-snap.wav")
 const ROLL=preload("res://assets/five-day/authored/ward-castors.wav")
 const RAP=preload("res://assets/five-day/authored/ward-rap.wav")
-const STRAP=Color("de8040")
-const ENAMEL=Color("d9ded4")
 const HOSE=Color("18474a")
 var rest: Node3D
 var stamp: Node3D
@@ -56,38 +56,19 @@ func build(ward):
 	var shell=cart.get_child(1)
 	var rack=cart.get_child(2)
 	rack.rotation.y=PI
-	for x in [-.2,.2]:
-		for z in [-.198,.198]:
-			plate(cart,Vector3(x,.314,z),Vector3(.029,.39,.029),TRIM)
-	plate(cart,Vector3(0,.502,0),Vector3(.687,.038,.47),HOSE)
-	plate(cart,Vector3(0,.158,0),Vector3(.419,.058,.381),TEAL)
-	for x in [-.245,.245]:
-		plate(cart,Vector3(x,.751,-.307),Vector3(.027,.529,.027),TRIM)
-		plate(cart,Vector3(x,.526,-.262),Vector3(.033,.055,.11),TEAL)
-	plate(cart,Vector3(0,1.,-.307),Vector3(.534,.031,.031),TRIM)
-	for x in [-.176,.176]:
-		plate(cart,Vector3(x,1.,-.309),Vector3(.158,.042,.042),GOLD)
-	# The straps close around one sealed box, never a second copy.
-	plate(shell,Vector3(0,.178,0),Vector3(.661,.033,.43),ENAMEL)
-	plate(shell,Vector3(0,-.004,-.215),Vector3(.639,.318,.015),TEAL)
+	bogie.fit(rack,"clinic")
+	var stand=Deck.new()
+	stand.treatment()
+	stand.attach(cart,"InstrumentTray")
+	# Snap over the two existing blue bands of the same portable cooler.
 	for side in [-1,1]:
-		for sign_z in [-1,1]:
-			plate(shell,Vector3(side*.236,-.005,sign_z*.225),Vector3(.043,.353,.015),STRAP)
-		plate(shell,Vector3(side*.236,.199,.032),Vector3(.043,.01,.37),STRAP)
-		var clip=mount(shell,Vector3(side*.236,.2,-.15)); clips.append(clip)
-		plate(clip,Vector3(0,0,-.041),Vector3(.052,.014,.113),STRAP)
-		plate(clip,Vector3(0,.008,-.085),Vector3(.064,.026,.045),INK)
-		var led=plate(clip,Vector3(0,.023,-.087),Vector3(.032,.004,.018),GOLD)
+		var clip=mount(shell,Vector3(side*.19,.19,-.061)); clips.append(clip)
+		var lever=Deck.new()
+		lever.toggle()
+		lever.attach(clip,"CamLatch")
+		var led=plate(clip,Vector3(0,.017,-.087),Vector3(.032,.004,.018),GOLD)
 		grips.append(lit(led,GOLD))
-	var tag=mount(shell,Vector3(0,.195,0),PI)
-	tag.rotation.x=-PI/2
-	plate(tag,Vector3.ZERO,Vector3(.357,.26,.005),PAPER)
-	plate(tag,Vector3(0,.034,.004),Vector3(.30,.004,.002),TEAL)
-	print_on(tag,Vector3(.0,.075,.006),"槐荫   /   洁净物资",.031,CAST)
-	print_on(tag,Vector3(0,-.034,.006),"H03-17",.079,INK)
-	for i in 21: plate(tag,Vector3(-.09+i*.009,-.095,.005),Vector3(.002+.001*(i%4),.029,.001),CAST)
-	var face=mount(shell,Vector3(0,.019,-.227),PI)
-	print_on(face,Vector3.ZERO,"H03-17",.081,PAPER)
+	preload("res://scripts/campaign/post_carton.gd").sterile(shell.get_child(0))
 	light(cart,Vector3(.13,1.42,-.44),Color("ffefce"),.55,1.62)
 	snap=sound(cart,BUCKLE,Vector3.UP*.89,-15.)
 	for obj in [cart,ward.chair,ward.bed]:
@@ -207,6 +188,7 @@ func refresh(f: Dictionary,s: Dictionary,pivot: Node3D):
 
 func _process(delta):
 	if not is_visible_in_tree() or locked<0: return
+	bogie.roll()
 	if is_instance_valid(leaf): shutter.global_transform=leaf.global_transform*shutter_offset
 	latch=move_toward(latch,float(locked),delta*3.1)
 	for i in clips.size(): clips[i].rotation.x=1.12*(1.-smoothstep(.0 if i==0 else .45,.61 if i==0 else 1.,latch))

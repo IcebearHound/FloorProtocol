@@ -103,7 +103,9 @@ static func instantiate(key: String) -> Node3D:
 			preload("res://scripts/campaign/workshop_metal.gd").fit(model)
 		elif key=="insulated_box":
 			preload("res://scripts/campaign/post_carton.gd").insulate(model)
-		elif key in ["pliers","door_wedge","power_tester","bypass_module"]:
+		elif key in ["pliers","door_wedge","power_tester","fixed_strap"]:
+			preload("res://scripts/campaign/bench_tools.gd").dress(key,model)
+		elif key=="bypass_module":
 			preload("res://scripts/campaign/service_fittings.gd").dress(key,model)
 		return model
 	if definition.has("video") and FileAccess.file_exists(definition.video):

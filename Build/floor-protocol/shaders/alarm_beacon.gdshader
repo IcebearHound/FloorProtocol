@@ -29,9 +29,20 @@ void fragment() {
         // suppressing the yellow hotspot instead of leaving it permanently lit.
         float detail = clamp(lit.r * 0.3 + lit.g * 0.7, 0.15, 1.0);
         vec3 dark_red = vec3(0.20, 0.004, 0.006) * (0.50 + detail * 0.50);
-        ALBEDO = mix(dark_red, lit * 0.50, flash);
-        EMISSION = lit * flash * 1.15;
-        ROUGHNESS = 0.30;
+        // Graduated Fresnel rings and a narrow highlight at the lip.
+        // Attenuate subpixel ridges; neither pigment nor reflection can
+        // power the light during a genuine dark interval.
+        float ring = UV.y * 19.0;
+        float flute = UV.x * 72.0;
+        float ridges = (1.0 - smoothstep(0.17,0.55,fwidth(ring))) * (1.0 - smoothstep(0.23,0.67,abs(upward)));
+        float bevel = smoothstep(0.64,1.0,fract(ring)) * ridges;
+        float teeth = (1.0-smoothstep(0.23,0.68,fwidth(flute))) * pow(max(0.0,sin(6.283185*flute)),3.0) * ridges;
+        float gloss = 0.5 + 0.5*cos(6.283185*(ring+0.12));
+        float rim = 1.0 - max(0.0,dot(NORMAL,VIEW));
+        float optic = 1.0 - 0.54*bevel + 0.23*teeth + 0.52*pow(rim,2.0);
+        ALBEDO = mix(dark_red*(1.0 + ridges*(0.56*gloss-0.28)), lit * 0.50, flash) * optic;
+        EMISSION = lit * flash * 1.15 * optic;
+        ROUGHNESS = 0.247 + 0.19*bevel;
         METALLIC = 0.0;
     }
 }

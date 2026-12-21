@@ -250,6 +250,10 @@ func update(delta: float,running: bool=false,speed: float=0):
 				rest=Vector3(.232,-.187,-.526); turn=Vector3(.30,.29,.085)
 			if loading: rest=Vector3(.384,-.206,-.573)
 			model.transform=Transform3D(Basis.from_euler(turn),rest+shift+lower+Vector3(-.022,.022,-.049)*reach)
+		if key=="strap" and model.visible:
+			model.transform=Transform3D(Basis.from_euler(Vector3(.36,.21,-.12)),Vector3(.231,-.17,-.505)+shift+lower)
+		if key=="clinic_crate" and model.visible:
+			model.transform=Transform3D(Basis.from_euler(Vector3(.19,.25,-.058)),Vector3(.312,-.168,-.722)+shift+lower)
 		if key=="radio" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.29,-.32,-.11)),Vector3(.227,-.154,-.512)+shift+lower)
 		if key=="spiderbot" and model.visible:

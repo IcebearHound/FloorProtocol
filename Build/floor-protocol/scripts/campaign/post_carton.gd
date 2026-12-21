@@ -42,6 +42,49 @@ static func insulate(container: Node3D):
 	b.cooler()
 	b.mount(container,"InsulatedBody",1,27.)
 
+## The same sealed lot goes from the bag to the supply trolley. The
+## carrier's cam latches are separate; the lot code leaves with the box.
+static func sterile(box: Node3D):
+	var b=new()
+	var pulp=Color("f2e3c3")
+	var jade=Color("1a514b")
+	var ink=Color("243934")
+	var tag=Vector3(0,.377,0)
+	b.soft(tag,Vector3(.294,.005,.230),.006,pulp,METAL)
+	b.box(tag+Vector3.UP*.003+Vector3.BACK*.034,Vector3(.268,.001,.004),jade,METAL)
+	for i in 21:
+		b.box(tag+Vector3(-.09+i*.009,.003,-.095),Vector3(.002+.001*(i%4),.001,.029),ink,METAL)
+	# Tape press on the face towards the reader, die-cut seals on each
+	# side of the lid seam, a folded strap and a pair of steel ferrules.
+	for side in [-1.,1.]:
+		var seal=Vector3(.19*side,.234,.17)
+		b.soft(seal,Vector3(.057,.006,.069),.004,Color("344044"),METAL,Basis(Vector3.RIGHT,PI*.5))
+		for z in [-.027,.027]:
+			b.rod(seal+Vector3(-.028,z,.006),seal+Vector3(.028,z,.006),.004,Color("b69863"))
+		b.box(seal+Vector3(0,-.014,.009),Vector3(.041,.068,.003),Color("436779"),METAL,Basis(Vector3.BACK,.064*side))
+		for j in 4:
+			b.box(seal+Vector3(0,.01-j*.007,.011),Vector3(.037,.001,.0007),Color("bcab85"),METAL)
+		var sign_x=.084*side
+		b.box(Vector3(sign_x,.335,.1756),Vector3(.037,.046,.002),jade,METAL)
+		b.box(Vector3(sign_x,.296,.166),Vector3(.037,.029,.002),jade,METAL)
+		b.box(Vector3(sign_x,.312,.171),Vector3(.037,.019,.002),jade,METAL,Basis(Vector3.RIGHT,.54))
+		b.box(Vector3(sign_x,.337,.177),Vector3(.023,.007,.001),pulp,METAL)
+		b.box(Vector3(sign_x,.337,.1773),Vector3(.007,.023,.001),pulp,METAL)
+	for side in [-1.,1.]:
+		b.soft(Vector3(0,.2,.167*side),Vector3(.297,.004,.126),.011,jade,METAL,Basis(Vector3.RIGHT,PI*.5))
+		b.soft(Vector3(-.097*side,.2,.1695*side),Vector3(.089,.002,.105),.006,pulp,METAL,Basis(Vector3.RIGHT,PI*.5))
+		b.box(Vector3(-.097*side,.2,.171*side),Vector3(.066,.022,.001),jade,METAL)
+		b.box(Vector3(-.097*side,.2,.1713*side),Vector3(.022,.066,.001),jade,METAL)
+	var slab=b.mount(box,"SealedLot",1,27.)
+	var kit=preload("res://scripts/campaign/field_hardware.gd").new()
+	for sign_z in [-1.,1.]:
+		kit.print_on(slab,Vector3(.048*sign_z,.20,.171*sign_z),"H03-17",.051,pulp).rotation.y=PI if sign_z<0 else 0.
+	var slip=kit.mount(slab,tag,PI)
+	slip.rotation.x=-PI/2
+	kit.print_on(slip,Vector3(0,.075,.004),"槐荫   /   洁净物资",.031,jade)
+	kit.print_on(slip,Vector3(0,-.034,.004),"H03-17",.079,ink)
+	kit.free()
+
 func cooler():
 	soft(Vector3(0,.169,0),Vector3(.47,.308,.33),.024,Color("f3ebd8"),CLOTH,Basis.IDENTITY,.012)
 	soft(Vector3(0,.043,0),Vector3(.473,.022,.333),.021,Color("d4c7b0"),CLOTH)

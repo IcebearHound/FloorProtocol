@@ -6,7 +6,10 @@ const Docs=preload("res://scripts/story_document_model.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Props=preload("res://scripts/held_prop_factory.gd")
 const Text=preload("res://scripts/registry_skin.gd")
-const MODELS=["flashlight","water","battery","parts","repair_pliers","powerbank","camera","radio","tester","wedge","well_bypass","portable_power","well_toolbox","evac_toolbox","fixed_alarm","strap","hatch_bar","hatch_brace","repair_stock","water_cargo","medical_kit","clinic_crate","care_kit","care_water","care_dressing","parcel","pizza","defibrillator","bandage","medicine","phone"]+preload("res://scripts/campaign/counter_meals.gd").MENU
+# The lens is a separate 3D world. Inspection copies never own a gameplay
+# body or consume a carried stack; documents keep their live printed face.
+const TASKS=["window_boards","replacement_glass","dirty_sheet","cloth","alley_module","contaminated_parcel","dirty_canvas"]
+const MODELS=["flashlight","water","battery","parts","repair_pliers","powerbank","camera","radio","tester","wedge","well_bypass","portable_power","well_toolbox","evac_toolbox","fixed_alarm","strap","hatch_bar","hatch_brace","repair_stock","water_cargo","medical_kit","clinic_crate","care_kit","care_water","care_dressing","parcel","pizza","defibrillator","bandage","medicine","phone"]+preload("res://scripts/campaign/counter_meals.gd").MENU+TASKS+["revival","spiderbot","aid","lure","detector","tool","fuse"]
 const MAT=Color("1f3131")
 var surface: SubViewport
 var rig: Node3D
@@ -113,7 +116,11 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	if not lens.visible: return
 	if surface==null: stage()
 	var library=chapter.game.world.library
-	if item=="well_bypass":
+	if item=="window_boards":
+		var kit=preload("res://scripts/campaign/five_day_emergency_boards.gd")
+		var measured=chapter.five_day.window.emergency.length if chapter is Node else chapter.board_length
+		rig=kit.inspection(library,measured)
+	elif item=="well_bypass":
 		rig=preload("res://scripts/campaign/five_day_assets.gd").instantiate("bypass_module")
 		rig.get_node("ModuleID").text=("BP-%d"%number if number in [1,2,3] else "")+"\n24V"
 		preload("res://scripts/campaign/five_day_bp_face.gd").install(rig)
@@ -145,6 +152,13 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		"food","noodle_soup","curry","dumplings": yaw=.18; pitch=.8
 		"bread","sandwich": yaw=.27; pitch=.54
 		"phone": yaw=-.36; pitch=.16
+		"replacement_glass": yaw=-.33; pitch=.28
+		"window_boards": yaw=1.05; pitch=.67
+		"dirty_sheet","cloth","dirty_canvas","aid","revival": yaw=.25; pitch=.99
+		"contaminated_parcel": yaw=.53; pitch=.45
+		"water_cargo": yaw=.44; pitch=.39
+		"alley_module": yaw=.31; pitch=.69
+		"detector","tool","lure": yaw=.19; pitch=.9
 		"radio": yaw=.34; pitch=.25
 		"well_bypass": yaw=.32; pitch=.68
 	if Docs.supports(item): yaw=-.13; pitch=.075

@@ -119,6 +119,28 @@ func rod(a: Vector3,b: Vector3,r: float,c: Color,finish=METAL,steps=10):
 		for d in directions: point(end+d*r,along if end==b else -along,c)
 		cap(count-steps,steps,end==b)
 
+## A continuous round section for tension springs, utility hose and cables.
+## Carry one radial vector along the tangent: no fixed-axis flip at vertical
+## turns or hidden end caps at every bend. Points follow the centreline.
+func sweep(path: PackedVector3Array,r: float,c: Color,finish=METAL,steps=8):
+	if path.size()<2: return
+	use(finish)
+	var first=count
+	var along=(path[1]-path[0]).normalized()
+	var u=along.cross(Vector3.UP if absf(along.y)<.95 else Vector3.RIGHT).normalized()
+	var ring=PackedVector2Array()
+	for i in steps: ring.append(Vector2.from_angle(TAU*i/steps))
+	for i in path.size():
+		var tangent=(path[mini(i+1,path.size()-1)]-path[maxi(0,i-1)]).normalized()
+		var v=u.cross(tangent).normalized()
+		u=tangent.cross(v)
+		for a in ring:
+			var radial=u*a.x+v*a.y
+			point(path[i]+radial*r,radial,c)
+		if i: join(count-steps*2,steps)
+	cap(first,steps,false)
+	cap(count-steps,steps,true)
+
 func tube(path: Array,r: float,c: Color,finish=METAL):
 	for i in range(1,path.size()): rod(path[i-1],path[i],r,c,finish,8)
 

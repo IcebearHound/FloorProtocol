@@ -81,14 +81,18 @@ func update():
 	var cargo=v.get("cargo",{})
 	cargo_root.visible=not cargo.is_empty() and v.stage=="home"
 	if cargo_root.visible:
-		var art=str(cargo.item) if str(cargo.item).begins_with("civic:") else "default"
+		var art=str(cargo.item) if cargo.item=="water" or str(cargo.item).begins_with("civic:") else "default"
 		if art!=cargo_art:
 			cargo_model.free(); cargo_art=art
 			var template=c.map.get_node_or_null("CivicJobs/"+art.trim_prefix("civic:")+"0/Prop") if art!="default" else null
-			if template:
+			cargo_label.visible=art!="water"
+			if art=="water":
+				cargo_model=preload("res://scripts/campaign/spring_trio.gd").new().fill()
+				cargo_root.add_child(cargo_model)
+			elif template:
 				cargo_model=template.duplicate(); cargo_root.add_child(cargo_model); cargo_model.show()
 			else: cargo_model=load("res://scripts/asset_library.gd").new().place(cargo_root,"district/CopyPaperBox",Vector3.ZERO,.30,1,0,false)
-		cargo_label.text="饮用水 ×3" if cargo.item=="water" else "101 · 代收件"
+		cargo_label.text="101 · 代收件"
 		if str(cargo.item).begins_with("civic:"): cargo_label.text=c.State.Civic.JOBS.get(str(cargo.item).trim_prefix("civic:"),{}).get("parcel","委托物资")
 		var xyz=cargo.position; cargo_root.position=Vector3(xyz[0],xyz[1],xyz[2])
 		if int(cargo.get("holder",0))!=0:
@@ -179,4 +183,3 @@ func update_jobs():
 		layers[area]=action_layer
 		for collider in layers:
 			if collider.collision_layer!=layers[collider]: collider.collision_layer=layers[collider]
-

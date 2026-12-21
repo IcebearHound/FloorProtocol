@@ -8,10 +8,9 @@ const FLASHLIGHT_GRIP=Vector3(0,-0.017794117,0.0125)
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
 const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
-const ON_PALM=Meals.MENU+SUPPLIES+["revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio","spiderbot"]
+const ON_PALM=Meals.MENU+SUPPLIES+["strap","clinic_crate","revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio","spiderbot"]
 const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","cloth","portable_power","water"]
-const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","radio":"devices/radio",
-	"water_cargo":"office/water_cooler_bottle"}
+const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","radio":"devices/radio"}
 static func create(key: String,library) -> Node3D:
 	if preload("res://scripts/story_document_model.gd").supports(key): return preload("res://scripts/story_document_model.gd").create(key,library)
 	if key in SUPPLIES:
@@ -23,6 +22,7 @@ static func create(key: String,library) -> Node3D:
 	if key=="dirty_canvas": return preload("res://scripts/campaign/quarantine_bundle.gd").used_sheet()
 	if key=="bandage": return preload("res://scripts/campaign/field_clinic.gd").bandage()
 	if key=="medicine": return preload("res://scripts/campaign/field_clinic.gd").medicine()
+	if key=="water_cargo": return preload("res://scripts/campaign/spring_trio.gd").new().fill()
 	if key=="water": return preload("res://scripts/campaign/spring_bottle.gd").make()
 	if key=="revival": return preload("res://scripts/campaign/echo_charm.gd").make()
 	if key=="defibrillator": return preload("res://scripts/campaign/relay_monitor.gd").make()
@@ -67,6 +67,7 @@ static func create(key: String,library) -> Node3D:
 	if key=="care_water": holder.free(); return create("water",library)
 	if physical.ASSETS.has(key):
 		var model=preload("res://scripts/campaign/five_day_assets.gd").instantiate(physical.ASSETS[key]); holder.add_child(model)
+		if key=="clinic_crate": preload("res://scripts/campaign/post_carton.gd").sterile(model)
 		if key in ["well_toolbox","evac_toolbox"]:
 			const Chest=preload("res://scripts/campaign/guide_chest.gd")
 			var original=library.bounds(model)
@@ -87,12 +88,19 @@ static func create(key: String,library) -> Node3D:
 			model.scale*=fit; model.position=-box.get_center()*fit
 			preload("res://scripts/campaign/hatch_sleeve.gd").new().fit(holder,spare)
 			return holder
+		if key=="alley_module":
+			# Reuse the actual alley runner. BP-3 belongs to the well.
+			preload("res://scripts/campaign/alley_switchgear.gd").new().cartridge(model,false)
+			model.position.y=-.047
+			return holder
 		if key=="replacement_glass":
 			# Exact imported side-window geometry and the actual world glass shader.
 			var glass=ShaderMaterial.new(); glass.shader=preload("res://shaders/house_window.gdshader")
 			model.get_node("OriginalSideWindowPane").material_override=glass
 		var bounds=library.bounds(model); var factor=(.24 if key=="strap" else .15 if key=="care_dressing" else .26 if key=="portable_power" else .32)/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
-		model.scale*=factor; model.position=-bounds.get_center()*factor; return holder
+		model.scale*=factor; model.position=-bounds.get_center()*factor
+		if key=="replacement_glass": preload("res://scripts/campaign/transit_glass.gd").new().pack(holder,library.bounds(model))
+		return holder
 	if key=="phone":
 		preload("res://scripts/campaign/phone_device.gd").build_portable(holder,"PhoneItemScreen")
 		return holder

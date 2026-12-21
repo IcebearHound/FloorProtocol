@@ -1,4 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
+const Deck=preload("res://scripts/campaign/roller_deck.gd")
+var bogie=Deck.new()
 ## Measurements are relative to the counter, handle and grid anchors.
 ## The gate, crate and actor retain their collisions in FiveDayFuel.
 const Iron=preload("res://scripts/campaign/forecourt_iron.gd")
@@ -43,6 +45,7 @@ func lens(root: Node3D,at: Vector3,radius: float,length: float,glass: Color,fron
 func setup(fuel):
 	name="BayThree"
 	assemble_station(fuel.radio.position)
+	bogie.fit(fuel.cart.get_child(1),"fuel")
 	assemble_cart()
 	assemble_gate(fuel.GATE_AT)
 	assemble_bay(fuel.GATE_AT+Vector3(0,0,-2.6))
@@ -121,6 +124,7 @@ func assemble_bay(at: Vector3):
 
 func refresh(fuel,state: Dictionary,now: float):
 	crate.visible=not state.collected
+	bogie.roll()
 	crate.position=fuel.cart.position
 	lip.position=fuel.gate.position
 	var progress=float(state.gate)

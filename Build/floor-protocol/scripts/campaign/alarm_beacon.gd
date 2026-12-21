@@ -2,6 +2,7 @@ extends Node3D
 ## Reusable 18 cm diameter / 21 cm height beacon. Origin is the base underside.
 ## Presentation only; the existing host-owned battery and alarm flags decide ON.
 const PERIOD = 0.85
+const Guard=preload("res://scripts/campaign/guard_lamp.gd")
 var powered = false
 var flash_level = 0.0
 var _elapsed = 0.0
@@ -9,6 +10,10 @@ var _lens_material: ShaderMaterial
 @onready var light: OmniLight3D = $PulseLight
 
 func _ready() -> void:
+	var shield=Guard.new()
+	shield.shield()
+	var grille=shield.attach(self,"Cage")
+	grille.layers=$Lens.layers
 	# Each beacon owns its flash state, including in Compatibility rendering.
 	_lens_material = $Lens.material_override.duplicate() as ShaderMaterial
 	$Lens.material_override = _lens_material
@@ -47,6 +52,9 @@ func fit_floor_stand(height: float) -> void:
 	foot.mesh = disk; foot.position.y = -height + 0.006
 	foot.material_override = stem.material_override
 	add_child(foot)
+	var collet=Guard.new()
+	collet.mast(height)
+	collet.attach(self,"Clamp")
 
 static func pulse_at(seconds: float) -> float:
 	# Short, softened flash with a clear dark interval, ~71 flashes per minute.

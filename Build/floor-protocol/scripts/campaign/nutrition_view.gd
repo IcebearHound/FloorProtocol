@@ -43,7 +43,7 @@ func prepare(c):
 	var library=preload("res://scripts/asset_library.gd").new()
 	for key in ["bottle","aid","battery"]:
 		var node=Node3D.new(); c.add_child(node); node.hide(); node.process_mode=Node.PROCESS_MODE_DISABLED
-		var model=Spring.make(true) if key=="bottle" else preload("res://scripts/campaign/field_clinic.gd").bandage() if key=="aid" else library.instantiate("survival/Battery"); node.add_child(model)
+		var model=Spring.make(true) if key=="bottle" else preload("res://scripts/campaign/field_clinic.gd").bandage() if key=="aid" else preload("res://scripts/campaign/nickel_cell.gd").cell(); node.add_child(model)
 		var bounds=library.bounds(model); var factor=(.23 if key=="bottle" else .10)/maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z))
 		model.scale=Vector3.ONE*factor; model.position=-bounds.get_center()*factor
 		if key=="bottle":
