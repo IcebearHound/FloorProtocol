@@ -2444,6 +2444,9 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				if is_instance_valid(interaction_indicator): interaction_indicator.reset()
 				prompt.text=""
 				return
+			# The bundle fills the lower half of the field. Leave its straps
+			# and the way they rest in both hands clear while opening a door.
+			if player.inventory.equipped=="contaminated_parcel": icon_hints.above_hands=true
 			var grip_hint=five_day.interaction.grip_exit(public,player.peer_id,player.yaw)
 			if not grip_hint.is_empty():
 				# Do not advertise picking up the dropped box or opening another

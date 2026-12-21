@@ -15,7 +15,13 @@ var c
 var props: Node3D
 var chicken: CharacterBody3D
 var bird: Node3D
+const Cover=preload("res://scripts/campaign/quarantine_bundle.gd")
 var package: Node3D
+var cinch=0.
+var wrap_seconds=0.
+var receiver
+var pedal_down=false
+var seated=false
 var lid: Node3D
 var original: MeshInstance3D
 var original_layer=1
@@ -35,6 +41,7 @@ var trace: Node3D
 var heard_face=false
 var mist: MeshInstance3D
 var street_glow: SpotLight3D
+var threshold: SpotLight3D
 var beam_time={}
 
 var blood: Node3D
@@ -49,15 +56,22 @@ func setup(world):
 	chicken=CharacterBody3D.new(); chicken.name="ChickenBody"; chicken.collision_layer=0; chicken.collision_mask=1; chicken.floor_snap_length=.25; props.add_child(chicken)
 	var shape=CollisionShape3D.new(); shape.shape=CapsuleShape3D.new(); shape.shape.radius=.13; shape.shape.height=.32; shape.position.y=.18; chicken.add_child(shape)
 	bird=w.Assets.instantiate("blood_chicken_animation"); chicken.add_child(bird)
-	blood=w.Assets.instantiate("chicken_blood"); props.add_child(blood)
-	feathers=w.Assets.instantiate("loose_feathers"); props.add_child(feathers)
-	package=w.Assets.instantiate("canvas"); props.add_child(package)
+	blood=preload("res://scripts/campaign/flight_feathers.gd").transfer(); props.add_child(blood)
+	feathers=preload("res://scripts/campaign/flight_feathers.gd").new().scatter(); props.add_child(feathers)
+	bird.position.y=shape.position.y-shape.shape.height*.5
+	package=Cover.new().assemble()
+	package.add_to_group("travelling_prop")
+	props.add_child(package); package.hide()
 	var bin=preload("res://assets/five-day/metaltrashcan_open.scn").instantiate(); props.add_child(bin)
 	var lib=preload("res://scripts/asset_library.gd").new(); var b=lib.bounds(bin); bin.position=BIN-Vector3(b.get_center().x,b.position.y,b.get_center().z)
 	bin_body=StaticBody3D.new(); props.add_child(bin_body); bin_body.position=BIN+Vector3(0,.43,0)
 	var bin_shape=CollisionShape3D.new(); bin_shape.shape=BoxShape3D.new(); bin_shape.shape.size=Vector3(.73,.87,.84); bin_body.add_child(bin_shape)
 	lid=preload("res://assets/five-day/metaltrashcan_lid.scn").instantiate(); props.add_child(lid); var lb=lib.bounds(lid)
-	lid.position=BIN+Vector3(0,.88,0)-Vector3(lb.get_center().x,lb.position.y,lb.get_center().z); lid.set_meta("closed_position",lid.position)
+	lid.position=BIN+Vector3(0,.88,0)-Vector3(lb.get_center().x,lb.position.y,lb.get_center().z)
+	receiver=preload("res://scripts/campaign/yard_receiver.gd").new()
+	receiver.fit(props,BIN,lid,bin)
+	bin.reparent(receiver.parent,false); bin.position-=BIN
+	bin_body.reparent(receiver.parent,false); bin_body.position-=BIN
 	build_glass(lib)
 	face=load("res://scripts/staff_avatar.gd").new(); props.add_child(face); face.build(false,3,"cast/psx/Character_07"); face.scale=Vector3(7,5.5,6); face.rotation.y=PI/2; face.set_process(false); face.animation.stop()
 	# Imported skinned meshes have a sideways bind AABB. Anchor the visible
@@ -71,6 +85,15 @@ func setup(world):
 	mist.hide(); beam_time.clear()
 	# Graze one side of the face from the street, even if the observer
 	# left the torch downstairs. A narrow cone stays outside the bedroom.
+	# Cold reflected light under the open garage shutter stays on the
+	# threshold even with the torch switched off. It cannot follow the bird.
+	threshold=SpotLight3D.new(); props.add_child(threshold)
+	threshold.position=START+Vector3(-.63,.81,-.66)
+	threshold.look_at(props.to_global(START.lerp(END,.58)+Vector3.UP*.14))
+	threshold.spot_range=3.55; threshold.spot_angle=23.
+	threshold.spot_angle_attenuation=1.
+	threshold.light_color=Color("cadffc"); threshold.light_energy=.87
+	threshold.hide()
 	street_glow=SpotLight3D.new(); street_glow.name="StreetReflection"; props.add_child(street_glow)
 	street_glow.position=Space.point(c,"A02",Vector3(-18.94,5.92,-26.62))
 	street_glow.look_at(props.to_global(Space.point(c,"A02",Vector3(-19.22,5.49,-25.28))))
@@ -112,6 +135,9 @@ func build_glass(lib):
 		var node=MeshInstance3D.new(); node.mesh=PrismMesh.new(); node.mesh.size=Vector3(.12,.015,.16); node.material_override=original.get_active_material(1); fragments.add_child(node); node.position=Space.point(c,"A02",Vector3(-9.15+(i%3)*.26,.58,-30.45+floorf(i/3.0)*.17)); node.rotation.y=i*2.1
 
 func restore():
+	clear_contacts()
+	cinch=0.; wrap_seconds=0.
+	ground=Vector3.INF; receiver=null; pedal_down=false; seated=false
 	if c:
 		for p in c.game.players.values(): release_camera(p)
 	if is_instance_valid(original): original.visible=original_visibility; original.get_node("AssetCollision").collision_layer=original_layer
@@ -236,6 +262,7 @@ func effect(event: String,task: String,who: Dictionary):
 func inputs(_delta: float,held: Dictionary):
 	if c.model.data.five_day.event!="D3-06": return
 	var s=c.model.data.five_day.world.night
+	pedal_down=false
 	for id in held.keys():
 		var who=held[id]
 		match str(who.task):
@@ -243,7 +270,7 @@ func inputs(_delta: float,held: Dictionary):
 				# A dropped parcel cannot keep filling its previous carrier's
 				# hold through the shared Rules tick. The real lid stays put.
 				if int(s.carrier)!=int(who.id): held.erase(id); continue
-				s.lid=minf(1,float(s.lid)+_delta*1.5)
+				pedal_down=true
 			"shutter": s["shutter_manual"]=true; w.set_door("garage_front",false)
 			"glass": w.set_door("garden_door_left",false)
 			"bolt": w.set_door("hall_door",false)
@@ -267,10 +294,14 @@ func tick(delta: float):
 			if direction.length()<.12: s.fallen=true
 	finish_chicken()
 	var carrier=c.game.players.get(int(s.carrier))
-	if int(s.carrier)>0 and (not is_instance_valid(carrier) or carrier.downed): s.carrier=0
+	if int(s.carrier)>0 and (not is_instance_valid(carrier) or carrier.downed):
+		drop(s,carrier)
+	if s.wrapped and not s.disposed and not int(s.carrier): settle(s)
 	if is_instance_valid(carrier) and int(s.carrier)>0:
-		var at=carrier.global_position-c.ORIGIN+Vector3(0,.85,0)+Vector3(0,0,-.55).rotated(Vector3.UP,carrier.yaw); s.parcel=[at.x,at.y,at.z]
+		var at=w.root.to_local(cradle(carrier).origin); s.parcel=[at.x,at.y,at.z]
 	if s.disposed: s.lid=maxf(0,float(s.lid)-delta)
+	else: s.lid=move_toward(float(s.lid),1. if pedal_down and int(s.carrier)>0 else 0.,delta*1.5)
+	pedal_down=false
 	watch_window(delta,s)
 	if s.face_started and not s.face_finished:
 		s.face_time=float(s.face_time)+delta
@@ -316,7 +347,7 @@ func cargo(id: int,action: String):
 	var s=c.model.data.five_day.world.get("night",{}); var p=c.game.players.get(id)
 	if s.is_empty() or not is_instance_valid(p) or s.disposed or p.downed or p.hidden or p.traversing: return
 	if action=="drop" and int(s.carrier)==id:
-		s.carrier=0; var at=p.global_position-c.ORIGIN; s.parcel=[at.x,at.y+.2,at.z]
+		drop(s,p)
 	elif action=="pickup" and s.wrapped and int(s.carrier)==0 and c.Reach.accessible(p,c.targets.five_night_chicken):
 		s.carrier=id
 		# Pickup transfers the one physical parcel, including any partially
@@ -333,18 +364,46 @@ func pose(p) -> bool:
 	if not w or not w.enabled(): release_camera(p); return false
 	var s=c.public.five_day.get("world",{}).get("night",{})
 	if not s.get("started",false) or float(s.get("scene",4))>=3: release_camera(p); return false
-	if not saved_cameras.has(p.peer_id) and p.local and not skip_camera: saved_cameras[p.peer_id]=p.camera.transform
+	if p.local and not skip_camera and not saved_cameras.has(p.peer_id):
+		saved_cameras[p.peer_id]=[p.camera.transform,p.lamp.transform]
 	p.velocity=Vector3.ZERO; p.avatar.moving=false; p.avatar.locomotion="idle"
 	if p.local:
 		# The short door view must retain the player's actual switched-on torch.
 		# Concealing the held arms previously also blacked out the moving bird.
 		p.arm_motion.conceal(); p.lamp.visible=p.effective_flashlight()
-		if not skip_camera: p.camera.look_at(c.ORIGIN+Space.point(c,"A02",Vector3(-13,1.0,-25.6)))
+		if not skip_camera:
+			# Let the existing beam find the movement below the broken catch.
+			# Its power stays under player control and C releases both poses.
+			var t=smoothstep(.28,2.26,float(s.scene))
+			var catch_at=props.to_global(START.lerp(END,.5)+Vector3.UP*.61)
+			var crossing=chicken.global_position+Vector3.UP*.23
+			var turn=catch_at.lerp(crossing,.34+t*.5)
+			if turn.distance_squared_to(p.camera.global_position)>.09: p.camera.look_at(turn)
+			if p.lamp.visible and crossing.distance_squared_to(p.lamp.global_position)>.09:
+				p.lamp.look_at(crossing)
 		else: p.camera.rotation=Vector3(p.pitch,p.yaw-p.rotation.y,0)
 	return true
 
 func release_camera(p):
-	if saved_cameras.has(p.peer_id): p.camera.transform=saved_cameras[p.peer_id]; saved_cameras.erase(p.peer_id)
+	if saved_cameras.has(p.peer_id):
+		p.camera.transform=saved_cameras[p.peer_id][0]
+		p.lamp.transform=saved_cameras[p.peer_id][1]
+		saved_cameras.erase(p.peer_id)
+
+func stand_on_deck():
+	# The survey uses the yard datum. This bay is on the raised veranda,
+	# not the grass. Fit the static collision, prop and target together.
+	var spot=props.to_global(BIN)
+	var test=PhysicsRayQueryParameters3D.create(spot+Vector3.UP*1.15,spot-Vector3.UP*.7,1)
+	test.exclude=[bin_body.get_rid()]
+	var result=props.get_world_3d().direct_space_state.intersect_ray(test)
+	if result.is_empty(): return
+	var at=props.to_local(result.position)
+	receiver.parent.position=at
+	var target=c.targets.five_night_bin
+	target.position=at+Vector3.UP*.866
+	target.set_meta("approach",at+Vector3.BACK*1.1)
+	seated=true
 
 func visuals():
 	if not is_instance_valid(props): return
@@ -358,26 +417,50 @@ func visuals():
 	boards.visible=s.get("glass_fixed",false)
 	for body in boards.find_children("*","StaticBody3D",true,false): body.collision_layer=1 if boards.visible else 0
 	if not present: c.targets.five_night_chicken.collision_layer=0; return
+	if not seated: stand_on_deck()
 	trace.visible=s.trace
+	threshold.visible=s.broken and not s.shutter_fixed
 	fragments.visible=s.broken and not s.glass_fixed
-	chicken.position=Vector3(s.chicken[0],s.chicken[1],s.chicken[2]); chicken.rotation.y=PI/2
-	bird.visible=s.started and not s.wrapped; bird.present(float(s.scene),bool(s.fallen))
-	blood.position=chicken.position; blood.visible=s.started and not s.disposed
-	feathers.position=chicken.position; feathers.visible=s.fallen and not s.disposed
-	package.position=Vector3(s.parcel[0],s.parcel[1],s.parcel[2]); package.visible=s.wrapped and not s.disposed
-	if int(s.get("carrier",0))>0:
-		var owner=c.game.players.get(int(s.carrier)); package.visible=package.visible and is_instance_valid(owner) and owner.inventory.equipped=="contaminated_parcel"
-	var target=c.targets.five_night_chicken; target.position=package.position if s.wrapped else chicken.position+Vector3(0,.5,0)
+	chicken.position=Vector3(s.chicken[0],s.chicken[1],s.chicken[2])
+	# This hen's bill points along local -Z. Use measured horizontal
+	# motion so its feet stop if the inner door holds it on the sill.
+	var path=END-START; path.y=0.
+	var along=path.normalized()
+	chicken.rotation.y=atan2(-along.x,-along.z)
+	var spot=chicken.position+Vector3.UP*bird.position.y
+	var work=c.public.five_day.holds.get("wrap",{})
+	if s.fallen and not s.wrapped and not work.is_empty():
+		if wrap_seconds<=0.: wrap_seconds=float(w.Rules.find_task(c.public,"wrap").seconds)
+		cinch=clampf(float(work.progress)/wrap_seconds,0.,1.)
+	else: cinch=0.
+	var gathering=smoothstep(.272,.607,cinch)
+	bird.visible=s.started and not s.wrapped and cinch<.651
+	if bird.visible:
+		bird.present(float(s.scene),bool(s.fallen),maxf(0.,(chicken.position-START).dot(along)))
+		bird.scale=Vector3(1.-.16*gathering,1.-.13*gathering,1.-.63*gathering)
+		bird.position.x=-.035*gathering
+	blood.position=spot; blood.visible=s.fallen and not s.disposed and cinch<.05
+	feathers.position=spot; feathers.visible=s.fallen and not s.disposed
+	var fold=spot+chicken.basis*Vector3(-.185,.006,0)
+	if cinch>0.:
+		package.visible=true
+		package.transform=Transform3D(chicken.basis,fold)
+		Cover.cinch_at(package,cinch)
+	else:
+		if package.get_node("FoldedShroud").material_override: Cover.cinch_at(package,1.)
+		bind_bundle(s)
+	receiver.follow(c,s,package)
+	var target=c.targets.five_night_chicken
+	target.position=(package.position if s.wrapped else fold)+Vector3.UP*.107
 	var approach=target.position+Vector3(.7,0,0)
 	# The aim surface is above the bird; walking guidance belongs at its feet.
 	# Raising the approach with the target made a valid floor arrival fail.
-	if not s.wrapped: approach.y=chicken.position.y
+	approach.y=package.position.y if s.wrapped else chicken.position.y
 	target.set_meta("approach",approach)
 	# A carried package has no pickup interaction until it is set down.
 	# Otherwise its area sits in front of the camera and steals the bin's ray.
 	# The visible parcel and physical world stay intact, matching D1 cargo.
 	target.collision_layer=4 if s.fallen and not s.disposed and int(s.carrier)==0 else 0
-	lid.position=lid.get_meta("closed_position")+Vector3(0,float(s.lid)*.55,0)
 	var t=float(s.face_time); face.visible=s.face_started and not s.face_finished
 	mist.visible=face.visible
 	street_glow.visible=face.visible
@@ -413,3 +496,64 @@ func dialogue(task: String) -> String:
 		"rest": return "回到卧室，暂时安静下来。再次躺下后，枕边传来一阵气声。"
 		"face": return "巨大的脸缩回窗沿下的黑暗，玻璃上留下擦痕。天亮后需要为窗户补上封板。"
 	return ""
+
+var ground=Vector3.INF
+var contacts={}
+
+func cradle(p) -> Transform3D:
+	var facing=p.avatar.global_basis.orthonormalized()
+	var height=1.03-(.33 if p.crouching else 0.)
+	var point=p.global_position+facing*Vector3(0,height,.398)
+	return Transform3D(facing,point)
+
+func drop(s: Dictionary,p):
+	var at=Vector3(s.parcel[0],s.parcel[1],s.parcel[2])
+	if is_instance_valid(p):
+		at=w.root.to_local(p.global_position+p.avatar.global_basis.orthonormalized()*Vector3(0,.6,.65))
+	s.carrier=0
+	s.parcel=[at.x,at.y,at.z]
+	ground=Vector3.INF
+
+func settle(s: Dictionary):
+	# On the physics tick, not during input. This also supports saves left
+	# by an older carrier with the parcel suspended at their former waist.
+	var at=Vector3(s.parcel[0],s.parcel[1],s.parcel[2])
+	if ground==at: return
+	var space=c.game.get_world_3d().direct_space_state
+	var world=w.root.to_global(at)
+	var ray=PhysicsRayQueryParameters3D.create(world+Vector3.UP*.11,world-Vector3.UP*3.,9)
+	var excluded: Array[RID]=[]
+	for p in c.game.players.values():
+		if is_instance_valid(p): excluded.append(p.get_rid())
+	ray.exclude=excluded
+	var hit=space.intersect_ray(ray)
+	if hit.is_empty(): return
+	ground=w.root.to_local(hit.position+Vector3.UP*.001)
+	s.parcel=[ground.x,ground.y,ground.z]
+	w.commit()
+
+func clear_contacts():
+	for pair in contacts.values():
+		if is_instance_valid(pair): pair.queue_free()
+	contacts.clear()
+
+func bind_bundle(s: Dictionary):
+	if s.disposed: return
+	package.position=Vector3(s.parcel[0],s.parcel[1],s.parcel[2])
+	var id=int(s.get("carrier",0))
+	package.visible=s.wrapped
+	if id==0:
+		package.basis=Basis.IDENTITY
+		return
+	var carrier=c.game.players.get(id)
+	package.visible=package.visible and is_instance_valid(carrier) and carrier.inventory.equipped=="contaminated_parcel"
+	if not package.visible: return
+	package.global_transform=cradle(carrier)
+	if not is_instance_valid(carrier.equipment) or not is_instance_valid(carrier.equipment.rig): return
+	var pair=contacts.get(id)
+	if is_instance_valid(pair) and pair.equipment==carrier.equipment: return
+	if is_instance_valid(pair): pair.queue_free()
+	pair=preload("res://scripts/campaign/night_hands.gd").new()
+	carrier.equipment.rig.add_child(pair)
+	pair.build(self,carrier)
+	contacts[id]=pair

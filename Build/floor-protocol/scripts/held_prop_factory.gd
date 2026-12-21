@@ -19,6 +19,8 @@ static func create(key: String,library) -> Node3D:
 		supply.name="Held_"+key
 		supply.fit(key,library)
 		return supply
+	if key=="contaminated_parcel": return preload("res://scripts/campaign/quarantine_bundle.gd").new().assemble()
+	if key=="dirty_canvas": return preload("res://scripts/campaign/quarantine_bundle.gd").used_sheet()
 	if key=="bandage": return preload("res://scripts/campaign/field_clinic.gd").bandage()
 	if key=="medicine": return preload("res://scripts/campaign/field_clinic.gd").medicine()
 	if key=="water": return preload("res://scripts/campaign/spring_bottle.gd").make()

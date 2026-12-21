@@ -50,7 +50,8 @@ func setup(world):
 	w.anchor("five_patient","伤者 · 前臂处理",approach+Vector3(0,.95,0),approach)
 	patient=c.targets.five_patient
 	for spec in [["medical_kit","medical_kit",surface+Vector3(-.12,.02,0),.20],["dressing","sealed_dressing",surface+Vector3(.15,.02,.10),.10],["blanket","medical_blanket",approach+Vector3(0,.2,0),1.25],["dirty_canvas","canvas",dirty,.7]]:
-		var model=w.Assets.instantiate(spec[1]); w.root.add_child(model)
+		var model=preload("res://scripts/campaign/quarantine_bundle.gd").used_sheet() if spec[0]=="dirty_canvas" else w.Assets.instantiate(spec[1])
+		w.root.add_child(model)
 		var b=preload("res://scripts/asset_library.gd").new().bounds(model)
 		if b.size.length()>.001: model.scale=Vector3.ONE*(float(spec[3])/maxf(.01,b.size.length()))
 		model.position=spec[2]-Vector3(b.get_center().x,b.position.y,b.get_center().z)*model.scale; models[spec[0]]=model
