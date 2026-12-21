@@ -26,6 +26,8 @@ var well_module_pose={}
 var well_module_target={}
 var push=preload("res://scripts/campaign/ward_push.gd").new()
 var well_arm_root: Node3D
+const Cuff=preload("res://scripts/campaign/insulating_cuff.gd")
+var sleeve_parts=[]
 var well_arm_meshes=[]
 var well_arm_error=""
 var well_palm_surfaces=[]
@@ -122,6 +124,7 @@ func build_well_arm():
 	# avatar meshes layer 4 after this component's build has returned.
 	player.add_child(well_arm_root); well_arm_root.hide()
 	copy_arm("right",well_arm_root,well_arm_meshes)
+	sleeve_parts=Cuff.install(well_arm_root)
 	if well_arm_meshes.is_empty(): well_arm_error="Original right-arm Skin triangles unavailable"
 
 func copy_arm(side: String,mount: Node3D,meshes: Array):
@@ -144,6 +147,7 @@ func update_well_arm():
 	well_arm_root.visible=show_arm
 	if not show_arm: return
 	refresh_arms(well_arm_meshes)
+	Cuff.follow(sleeve_parts,well_module_pose)
 
 func refresh_arms(meshes: Array):
 	for row in meshes:

@@ -131,7 +131,33 @@ func build_shaft():
 				# Fitting changes child offsets; reproject in this smaller lid's frame.
 				preload("res://scripts/campaign/huaiyin_manhole_paint.gd").apply_cover(cover,"ServiceWell",true)
 
+# The recut branch and the original corridor share a single wall skin.
+# Never edit the imported material: some pieces also carry concrete.
+var unlined=[]
+func line_gallery():
+	var wall=ShaderMaterial.new()
+	wall.shader=preload("res://shaders/service_lime.gdshader")
+	wall.set_shader_parameter("courses",preload("res://assets/library/residential_surfaces/T_RedBrick_BaseColor.png"))
+	wall.set_shader_parameter("relief",preload("res://assets/library/residential_surfaces/T_RedBrick_Normal.png"))
+	wall.set_shader_parameter("pores",preload("res://assets/library/residential_surfaces/T_RedBrick_ORM.png"))
+	wall.set_shader_parameter("lime",preload("res://assets/fieldwork/rain_limewash.png"))
+	wall.set_shader_parameter("datum",c.ORIGIN+Vector3(0,BANK,0))
+	for area in [c.map.get_node("Underground"),root]:
+		for part in area.find_children("*","MeshInstance3D",true,false):
+			if not part.mesh: continue
+			for i in part.mesh.get_surface_count():
+				var material=part.get_active_material(i)
+				if not material is StandardMaterial3D or not material.albedo_texture: continue
+				if material.albedo_texture.resource_path!="res://huaiyin_v6/assets/sewer/sewer_brick_modern_01.jpg": continue
+				if part.material_override:
+					unlined.append([part,-1,part.material_override])
+					part.material_override=wall
+					break
+				unlined.append([part,i,part.get_surface_override_material(i)])
+				part.set_surface_override_material(i,wall)
+
 func finish_setup():
+	line_gallery()
 	preload("res://scripts/campaign/line_fittings.gd").well_rim(root,CENTER)
 	var light=OmniLight3D.new(); root.add_child(light); light.position=Vector3(CENTER.x,BOTTOM+2.5,CENTER.z); light.light_energy=.9; light.omni_range=5
 
@@ -230,6 +256,11 @@ func pose(height: float,opening: float):
 	cover.rotation.z=float(cover.get_meta("open_angle"))*fraction
 
 func restore():
+	for entry in unlined:
+		if not is_instance_valid(entry[0]): continue
+		if entry[1]<0: entry[0].material_override=entry[2]
+		else: entry[0].set_surface_override_material(entry[1],entry[2])
+	unlined.clear()
 	for stored in original_surfaces:
 		if is_instance_valid(stored.node): stored.node.visible=stored.visible
 		for body in stored.layers:

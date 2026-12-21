@@ -52,28 +52,16 @@ func state() -> Dictionary: return c.model.data.five_day.world.get("well_repair"
 func label(text: String,at: Vector3,pixel: float=.0025) -> Label3D:
 	var node=Label3D.new(); props.add_child(node); node.position=at; node.text=text; node.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); node.font_size=24; node.pixel_size=pixel; node.rotation.y=PI; node.outline_size=3; return node
 
-func asset(key: String,size: Vector3,at: Vector3,yaw: float=0,parent: Node3D=null):
-	var model=preload("res://scripts/asset_library.gd").new().instantiate(key); props.add_child(model); model.global_transform=Transform3D(Basis(Vector3.UP,yaw),Vector3.ZERO)
-	var result=w.underground.well.fitted(model,parent if parent else props,size,at); model.free(); return result
-
 func setup(world):
 	_world=weakref(world); c=w.c
 	props=Node3D.new(); props.name="LowVoltageMaintenance"; w.root.add_child(props)
-	asset("haunted/workbench",Vector3(1.65,.82,.65),BENCH+Vector3(-.825,0,-.325))
 	var solid=StaticBody3D.new(); props.add_child(solid); w.underground.well.body_shape(solid,BENCH+Vector3(0,.41,0),Vector3(1.65,.82,.65))
 	# A real raised tray supports all three modules at standing hand height.
 	# Its footprint stays on the .65 m tabletop, behind the existing front edge.
 	var rack=StaticBody3D.new(); rack.name="BypassModuleRack"; props.add_child(rack)
 	for bar in [[Vector3(-.47,1.27,-.22),Vector3(.70,.02,.21)],[Vector3(-.79,1.04,-.21),Vector3(.035,.44,.18)],[Vector3(-.15,1.04,-.21),Vector3(.035,.44,.18)]]:
-		var shelf=MeshInstance3D.new(); rack.add_child(shelf); shelf.position=BENCH+bar[0]
-		var box=BoxMesh.new(); box.size=bar[1]; shelf.mesh=box
-		var metal=StandardMaterial3D.new(); metal.albedo_color=Color("343b43"); metal.metallic=.7; metal.roughness=.55; shelf.material_override=metal
 		w.underground.well.body_shape(rack,BENCH+bar[0],bar[1])
-	# The measured source arm is .505 m long. Bring the original box face to
-	# the table's front working edge; +Z terminals now reach its z=-.23 face.
-	asset("haunted/fusebox",Vector3(.38,.58,.15),BENCH+Vector3(.27,.83,-.23),PI/2)
 	lever=Node3D.new(); props.add_child(lever); lever.position=BENCH+Vector3(.05,1.12,-.32)
-	asset("haunted/lever",Vector3(.04,.24,.04),Vector3(-.02,-.12,-.02),PI/2,lever)
 	# Feed the original rubbing from the face of the housing; it must
 	# not wind up behind the witness gauge or below the tray.
 	paper=Node3D.new(); props.add_child(paper); paper.name="SectionImpression"
@@ -118,10 +106,9 @@ func setup(world):
 	# The authored module's terminals are -Z. Turn them toward the existing
 	# fusebox, at the original well_module target; the lip leaves its centre open.
 	module_socket.global_transform=Transform3D(Basis(Vector3.UP,PI),c.targets[BINDINGS.well_module].global_position)
-	for bar in [[Vector3(-.067,.045,-.091),Vector3(.012,.112,.014)],[Vector3(.067,.045,-.091),Vector3(.012,.112,.014)],[Vector3(0,-.006,-.091),Vector3(.146,.012,.014)],[Vector3(0,.096,-.091),Vector3(.146,.012,.014)]]:
-		var lip=MeshInstance3D.new(); module_socket.add_child(lip); lip.position=bar[0]
-		var box=BoxMesh.new(); box.size=bar[1]; lip.mesh=box
-		var metal=StandardMaterial3D.new(); metal.albedo_color=Color("343b43"); metal.metallic=.7; metal.roughness=.55; lip.material_override=metal
+	var guides=fittings.Switchboard.new()
+	guides.socket()
+	guides.attach(module_socket,"BypassReceptacle")
 
 
 ## This is presentation of the host's existing selected/inserted custody. No

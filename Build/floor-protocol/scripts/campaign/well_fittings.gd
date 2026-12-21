@@ -3,6 +3,7 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## even while the voice is playing and before the optical buffer catches up.
 const CONTACT=preload("res://assets/five-day/authored/forecourt-contact.wav")
 const FOLD=preload("res://assets/five-day/authored/linen-fold.wav")
+const Switchboard=preload("res://scripts/campaign/return_bank.gd")
 var lamp: OmniLight3D
 var pointer: Node3D
 var flag: Label3D
@@ -28,35 +29,29 @@ func source(parent,clip,db,pitch):
 func build(r):
 	position=r.BENCH
 	lamp=light(self,Vector3(.08,1.79,-.81),Color("ffe3ba"),0.,2.)
-	# The original lever has a tiny edge-on black handle. A fixed, backlit
-	# scale shows its travel; the cap is on the actual moving mesh.
+	var bank=Switchboard.new()
+	bank.station()
+	bank.attach(self,"InstrumentBank")
+	var grip_shell=Switchboard.new()
+	grip_shell.handle()
+	grip_shell.attach(r.lever,"BakeliteGrip")
 	var gauge=mount(self,Vector3(.05,1.12,-.22),PI)
-	plate(gauge,Vector3(0,-.068,-.044),Vector3(.25,.47,.073),CAST)
-	plate(gauge,Vector3(0,.035,0),Vector3(.235,.27,.028),INK)
-	plate(gauge,Vector3(-.065,.025,.021),Vector3(.084,.218,.02),PAPER)
-	for n in 9:
-		plate(gauge,Vector3(-.05,.107-.021*n,.034),Vector3(.034 if n%2==0 else .019,.005,.004),TEAL)
-	lit(plate(gauge,Vector3(-.065,.115,.036),Vector3(.082,.011,.005),GREEN),GREEN)
+	lit(plate(gauge,Vector3(-.065,.115,.035),Vector3(.068,.009,.003),GREEN),GREEN)
 	pointer=mount(gauge,Vector3(-.065,-.054,.046))
-	lit(plate(pointer,Vector3.ZERO,Vector3(.098,.014,.013),WIRE),WIRE)
-	plate(gauge,Vector3(.083,.042,.018),Vector3(.069,.18,.012),TEAL)
-	flag=print_on(gauge,Vector3(.086,.038,.028),"复\n位",.037)
-	plate(gauge,Vector3(0,-.116,.05),Vector3(.085,.11,.105),TRIM)
-	plate(r.lever,Vector3(0,.095,0),Vector3(.078,.046,.057),GOLD)
-	plate(r.lever,Vector3(0,.095,-.029),Vector3(.056,.009,.004),INK)
+	var slide=Castings.new()
+	slide.casting(Vector3(-.032,0,-.004),Vector3(.018,.024,.015),.005,slide.ZINC)
+	slide.attach(pointer,"Guide")
+	lit(plate(pointer,Vector3.ZERO,Vector3(.078,.009,.007),WIRE),WIRE)
+	flag=print_on(gauge,Vector3(.075,.038,.032),"复\n位",.036)
 	return_tick=source(gauge,CONTACT,-15.,1.05)
-	plate(self,Vector3(.67,.91,-.239),Vector3(.22,.18,.165),CAST)
 	var base=mount(self,Vector3(.67,1.02,-.39),PI)
 	base.rotation.x=-.58
-	plate(base,Vector3(0,0,-.138),Vector3(.212,.2,.128),INK)
 	r.wheel=mount(base,Vector3.ZERO)
 	grip=preload("res://scripts/campaign/well_drive.gd").build(base,r.wheel,126.,Color("c43e26"))
 	wheel_tick=source(r.wheel,CONTACT,-20.,.78)
 	# The dispensing animation and foley share the bench's local frame,
 	# not map Y (the same ordinate would otherwise be upstairs).
 	ticket=r.paper; ticket.reparent(self,true)
-	plate(self,Vector3(.397,1.135,-.269),Vector3(.24,.032,.088),INK)
-	plate(self,Vector3(.397,1.147,-.315),Vector3(.214,.007,.005),TRIM)
 	plate(ticket,Vector3.ZERO,Vector3(.212,.151,.004),PAPER)
 	plate(ticket,Vector3(0,.043,.004),Vector3(.18,.006,.002),TEAL)
 	plate(ticket,Vector3(0,-.04,.004),Vector3(.18,.002,.002),TEAL)
@@ -64,15 +59,10 @@ func build(r):
 	fold=source(self,FOLD,-13.,1.1); fold.position=ticket.position
 	# The observation target is the face of the receiver under the tray.
 	var screen=mount(self,Vector3(-.47,1.06,-.278),PI)
-	plate(screen,Vector3(0,-.19,-.092),Vector3(.36,.087,.178),INK)
-	plate(screen,Vector3(0,0,-.085),Vector3(.518,.323,.16),TEAL)
-	plate(screen,Vector3(-.039,0,.002),Vector3(.401,.263,.019),CAST)
-	plate(screen,Vector3(-.039,0,.014),Vector3(.376,.237,.015),INK)
-	station=print_on(screen,Vector3(-.039,0,.025),"",.043,GREEN)
-	station_light=lit(plate(screen,Vector3(.21,.102,.009),Vector3(.032,.021,.022),WIRE),WIRE)
-	for y in [-.088,-.025]:
-		plate(screen,Vector3(.21,y,.011),Vector3(.049,.044,.036),TRIM)
-		plate(screen,Vector3(.21,y,.03),Vector3(.006,.035,.006),INK)
+	station=print_on(screen,Vector3(-.039,0,.021),"",.043,GREEN)
+	station_light=lit(plate(screen,Vector3(.212,.101,.01),Vector3(.032,.021,.008),WIRE),WIRE)
+	var bezel=print_on(screen,Vector3(-.039,.091,.02),"●   01    /    CCTV",.011,TRIM)
+	bezel.shaded=true
 
 func sync(s,enabled,has_paper):
 	lamp.light_energy=.96 if enabled else 0.

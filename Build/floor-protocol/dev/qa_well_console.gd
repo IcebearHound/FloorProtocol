@@ -100,6 +100,30 @@ func try_spare() -> bool:
 	if not check(p.inventory.equipped=="well_bypass" and r.pickup_attached and int(r.state().selected)==index+1 and not game.ui_block,"wrong BP is held, never auto-substituted"): return false
 	check(c.goal_text().contains("拿错了") and not r.guard("module",1).is_empty() and not r.state().inserted,"incorrect module keeps socket empty and points back to plate")
 	check(not c.item_intro.shown.has("well_bypass"),"pickup doesn't trigger a modal inventory receipt")
+	var suit=p.equipment
+	var grip=suit.well_module_pose
+	if not check(suit.well_arm_root.is_visible_in_tree() and suit.sleeve_parts.size()==2 and suit.sleeve_parts[0].is_visible_in_tree(),"visible arc sleeve on the actual operating arm"): return false
+	var cuff=suit.sleeve_parts[0]
+	var delta=cuff.to_global(Vector3.UP*.232).distance_to(grip.forearm.origin)
+	var elbow=suit.sleeve_parts[1]
+	var offset=elbow.to_global(Vector3.UP*.271).distance_to(grip.shoulder.origin)
+	var wrist=cuff.global_position.distance_to(grip.skin_hand.origin)
+	print("BANK cuff_mm=",wrist*1000.," elbow_mm=",1000.*delta," shoulder_mm=",offset*1000.)
+	check(maxf(delta,maxf(offset,wrist))<.002,"insulated sleeve follows the three final joints")
+	var bank=r.fittings.get_node("InstrumentBank")
+	var guide=r.module_socket.get_node("BypassReceptacle")
+	check(bank.mesh.get_surface_count()<=12 and guide.is_visible_in_tree(),"complete service cabinet on one body with recessed terminals")
+	for i in 3:
+		var cartridge=r.module_visuals[i]
+		var id=cartridge.get_node("ModuleID")
+		check(id.text=="BP-"+str(i+1) and id.is_visible_in_tree() and cartridge.get_node("VoltageMark").text=="24V","one bevel transfer for BP-"+str(i+1))
+		check(cartridge.get_node("Detail").mesh==r.module_visuals[0].get_node("Detail").mesh,"shared cartridge casting "+str(i+1))
+	var walls=c.five_day.underground.well.unlined
+	print("BANK surfaces=",walls.size())
+	var behind=false
+	for row in walls:
+		if str(row[0].name)=="AuthoredCutPart4" and row[1]==1 and row[0].get_active_material(1) is ShaderMaterial and row[0].get_active_material(0) is StandardMaterial3D: behind=true
+	check(behind,"the recut brick behind the terminal carries mortar, leaving concrete intact")
 	await capture_endpoint("wrong")
 	return true
 

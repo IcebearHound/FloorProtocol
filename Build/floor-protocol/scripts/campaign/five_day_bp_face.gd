@@ -14,6 +14,7 @@ static func install(module: Node3D) -> void:
 	var code:=id.text.get_slice("\n",0)
 	var volts:=id.text.get_slice("\n",1)
 	shell.mesh=chamfered_shell(shell.mesh.size)
+	preload("res://scripts/campaign/bypass_ferrules.gd").fit(module)
 	var normal:=Vector3(0,sin(-TILT),cos(TILT))
 	var up:=Vector3(0,cos(TILT),sin(TILT))
 	var face_point:=Vector3(0,.09-CHAMFER*.5,.085-CHAMFER*.5)
@@ -80,4 +81,3 @@ static func chamfered_shell(size: Vector3) -> ArrayMesh:
 				vertices.add_vertex(Vector3(x,local.x,local.y))
 	vertices.generate_normals()
 	return vertices.commit()
-
