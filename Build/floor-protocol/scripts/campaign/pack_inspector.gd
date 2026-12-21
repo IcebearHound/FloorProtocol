@@ -129,6 +129,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	paper_record=[]
 	if Docs.supports(item) and chapter is Node: update_paper(chapter)
 	if item=="phone" and chapter is Node: update_phone(chapter)
+	if item=="powerbank" and chapter is Node: update_bank(chapter)
 	if item=="portable_power" and chapter is Node: update_power(chapter)
 	bounds=library.bounds(rig)
 	rig.position-=bounds.get_center()
@@ -151,6 +152,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		"wedge": yaw=1.01
 		"food","noodle_soup","curry","dumplings": yaw=.18; pitch=.8
 		"bread","sandwich": yaw=.27; pitch=.54
+		"powerbank": yaw=-.383; pitch=.243
 		"phone": yaw=-.36; pitch=.16
 		"replacement_glass": yaw=-.33; pitch=.28
 		"window_boards": yaw=1.05; pitch=.67
@@ -168,6 +170,10 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	art.texture=surface.get_texture()
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape=Control.CURSOR_DRAG
+
+func update_bank(chapter):
+	if preload("res://scripts/powerbank_model.gd").readout(rig,chapter.phone_power,0):
+		surface.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func update_power(chapter):
 	var face=rig.get_child(0)

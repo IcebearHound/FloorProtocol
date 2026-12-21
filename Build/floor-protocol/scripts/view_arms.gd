@@ -24,6 +24,9 @@ var light_obstructed=false
 var item_models={}
 var shown_item="flashlight"
 var hand=preload("res://scripts/field_hand.gd").new()
+var driver_hand=preload("res://scripts/field_hand.gd").new()
+var driver_age=0.
+var driver_error=0.
 var grip_error=0.0
 var work_reach=0.
 var wheel_reach=0.
@@ -114,6 +117,7 @@ func execution_pose(t: float,dropped: Transform3D):
 	player.held_light.basis=dropped.basis*Basis.from_euler(Vector3(falling*4,falling*2,-falling*3))
 	player.held_light.visible=t<.85
 func update(delta: float,running: bool=false,speed: float=0):
+	if is_instance_valid(driver_hand.model): driver_hand.model.hide()
 	# Equipment belongs to the player's eyes. A fixed observation or narrative
 	# camera has no first-person hands layered over its image.
 	var station=player.game.field_devices
@@ -296,6 +300,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if key=="dirty_sheet" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.26,-.18,-.09)),Vector3(.205,-.164,-.51)+shift+lower+Vector3(-.035,.023,-.093)*reach)
 		if key=="repair_stock" and model.visible:
+			drive_fastener(chapter,delta)
 			var turn=0.0
 			if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled():
 				var f=chapter.public.five_day
@@ -365,6 +370,25 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if retreat: pull_line(chapter,item)
 	if pulling:
 		chapter.five_day.preparation.boarding.draw_hand(player,self)
+
+# The stock stays in the right hand. Reuse its dressed, skinned rig
+# reflected about the centre of the equipment lens for the free hand.
+func drive_fastener(chapter,delta: float):
+	var handle=null
+	if is_instance_valid(chapter) and chapter.active and chapter.five_day.enabled() and Input.is_physical_key_pressed(KEY_E):
+		handle=chapter.five_day.reinforcement.hand_contact(player)
+	if not is_instance_valid(handle) or not player.camera.is_position_in_frustum(handle.global_position):
+		driver_age=0.
+		return
+	var uv=player.camera.unproject_position(handle.global_position)/player.camera.get_viewport().get_visible_rect().size
+	var at=view_camera.project_position(uv*Vector2(viewport.size),.615)
+	var outfit=player.equipment
+	if not is_instance_valid(driver_hand.model): driver_hand.build(player)
+	driver_hand.dress(outfit)
+	driver_hand.model.show()
+	driver_age=minf(driver_age+delta,.14)
+	driver_error=driver_hand.reach(driver_age,Basis.FLIP_X*at,true)
+	driver_hand.model.global_transform=Transform3D(Basis.FLIP_X,Vector3.ZERO)*driver_hand.model.global_transform
 
 # Anchor the palm to the granted moving part. A paused latch keeps
 # its throw, not the operator's hand; watching a teammate never stows gear.

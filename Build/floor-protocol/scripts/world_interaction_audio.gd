@@ -6,6 +6,7 @@ const MAX_DISTANCE=12.0
 const CUES={
 	"lock_slide":{"sample":"battery_insert","db":-19.0,"pitch":.72},
 	"lock_cam":{"sample":"switch","db":-16.0,"pitch":.84},
+	"ratchet":{"sample":"battery_insert","db":-25.,"pitch":1.28},
 	"slat_unroll":{"sample":"step_scrape","db":-26.0,"pitch":.84},
 	"slat_catch":{"sample":"work","db":-21.0,"pitch":1.12},
 	"slat_reply":{"sample":"step_heavy","db":-19.0,"pitch":.73},

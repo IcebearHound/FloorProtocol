@@ -7,6 +7,7 @@ var error=0.
 var sampled=""
 var frame=-1
 var contacts={}
+var spine=-1
 var hips=-1
 var body_error=0.
 const Lift=preload("res://scripts/campaign/curb_rescue.gd")
@@ -15,7 +16,9 @@ func build(owner,p):
 	_gate=weakref(owner); player=p; equipment=p.equipment; rig=equipment.rig
 	name="GateHandContacts"; cache_skin(); rig.skeleton_updated.connect(capture)
 	for i in rig.get_bone_count():
-		if player.avatar.Motion.tag(rig.get_bone_name(i))=="hips": hips=i; break
+		match player.avatar.Motion.tag(rig.get_bone_name(i)):
+			"hips": hips=i
+			"spine": if spine<0: spine=i
 
 func usable() -> bool:
 	return gate!=null and is_instance_valid(gate.fittings) and is_instance_valid(player) and is_instance_valid(equipment) and equipment.rig==rig and player.equipment==equipment and not player.hidden and not player.downed and not player.captured and not gate.operating(player.peer_id).is_empty()
@@ -27,6 +30,13 @@ func _process_modification_with_delta(_delta: float):
 	var fit=gate.fittings
 	var down=Vector3.DOWN
 	body_error=0.
+	if job=="track":
+		var delta=gate.cart.to_local(player.global_position)-Vector3.BACK*gate.PUSH_FROM
+		delta.y=0.
+		if delta.length()>.268: return
+		if spine>=0:
+			var bend=clampf(.656+delta.z*1.3,.25,.91)
+			equipment.orient(spine,Basis(gate.cart.global_basis.x,-bend)*equipment.world_pose(spine).basis.orthonormalized())
 	if job=="survivor":
 		if not is_instance_valid(gate.relief) or gate.reach_time<=0.: return
 		if hips>=0:
@@ -53,7 +63,7 @@ func _process_modification_with_delta(_delta: float):
 			at=rest.lerp(grasp,smoothstep(.066 if right else 0.,.333 if right else .242,gate.reach_time))
 			palm=(-frame.x+frame.y).normalized() if right else down
 			fingers=-frame.z
-		elif job=="track": at=gate.cart.to_global(Vector3(.137 if right else -.137,.883,.27))
+		elif job=="track": at=gate.cart.to_global(Vector3(.102 if right else -.102,.853,.27))
 		elif job=="lock": at=fit.latch.to_global(Vector3(.083 if right else -.083,.027,.065))
 		elif right:
 			at=fit.wheel.to_global(Vector3(0,.212,.092))+Vector3.BACK*.028
@@ -66,6 +76,18 @@ func _process_modification_with_delta(_delta: float):
 		var local=rig.global_transform*source.global_transform.affine_inverse()
 		var axes=Basis(palm,fingers,palm.cross(fingers))
 		var wrist_basis=(local.basis*axes*equipment.palms[side].frame.inverse()).orthonormalized()
+		if job=="track":
+			# Both hands use the same real knuckles as H03, but this
+			# rail is 60 mm across instead of 45.6. Solve before reaching.
+			var pad=equipment.push.over_rail(equipment,side,1.,.03)
+			var wrist=at-palm*pad.x-fingers*pad.y
+			var dest=local*wrist
+			equipment.reach_with_clavicle(chain,dest)
+			equipment.solve(side,dest)
+			equipment.orient(chain.hand,wrist_basis)
+			body_error=maxf(body_error,equipment.world_pose(chain.hand).origin.distance_to(dest))
+			contacts[side]=[dest,at,wrist_basis,wrist]
+			continue
 		equipment.orient(chain.hand,wrist_basis)
 		# Choose a point on the actual weighted palm, not the wrist pivot.
 		var points=final_points(side+"_palm")
@@ -104,7 +126,9 @@ func update_view_rigs():
 	var normal=Vector3(0,-1,bottom)
 	error=0.
 	for side in view_rigs:
-		if not contacts.has(side): continue
+		if not contacts.has(side):
+			for part in view_rigs[side].cuffs: part.hide()
+			continue
 		var entry=view_rigs[side]; var skeleton=entry.rig; var solver=entry.solver
 		var chain=equipment.chains[side]; var shoulder=equipment.world_pose(chain.arm).origin
 		var hand=contacts[side]; var source=primary(side)
@@ -129,3 +153,13 @@ func update_view_rigs():
 		solver.orient(chain.hand,hand[2])
 		var final=entry.delta*source.global_transform*skeleton.get_bone_global_pose(chain.hand)
 		error=maxf(error,final.origin.distance_to(hand[3]))
+		# Draw on the actual view skin, not the unshifted solver. The two
+		# hands take different projections around the valve and helper.
+		const Cuff=preload("res://scripts/campaign/insulating_cuff.gd")
+		if entry.cuffs.is_empty(): entry.cuffs=Cuff.install(arm_root)
+		for part in entry.cuffs: part.show()
+		var elbow=entry.delta*source.global_transform*skeleton.get_bone_global_pose(chain.forearm)
+		var arm=entry.delta*source.global_transform*skeleton.get_bone_global_pose(chain.arm)
+		var across=(final.basis.orthonormalized()*equipment.palms[side].frame).x
+		Cuff.align(entry.cuffs[0],final.origin,elbow.origin,across,.232)
+		Cuff.align(entry.cuffs[1],elbow.origin,arm.origin,across,.271)

@@ -25,6 +25,10 @@ var stamp: Label
 var hint: Label
 var camera: Camera3D
 var performer
+var lever: Node3D
+var light_band: Node3D
+var inside=[]
+var tried_latch=false
 
 static func repair_entry(entry: Dictionary) -> bool:
 	return str(entry.get("station",""))==Repair.WORKER and str(entry.get("voice_source","")) in ["actor","player"]
@@ -99,9 +103,66 @@ func luminous(mesh: MeshInstance3D):
 	var surface=mesh.material_override
 	surface.emission_enabled=true; surface.emission=Color("bacfbe"); surface.emission_energy_multiplier=1.25
 
+func coat(block_mesh: MeshInstance3D,swatch: Texture2D,repeat: Vector2):
+	var paint: StandardMaterial3D=block_mesh.material_override
+	paint.albedo_texture=swatch
+	paint.uv1_scale=Vector3(repeat.x,repeat.y,1.)
+	paint.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+func latch(scene: Node3D,side: float,z: float):
+	var axis=Node3D.new()
+	scene.add_child(axis); axis.position=Vector3(side*1.615,1.02,z+.34)
+	var bright=Color("d5d5be")
+	block(axis.position+Vector3(side*.035,-.03,0),Vector3(.042,.22,.072),Color("242722"),scene)
+	block(Vector3.ZERO,Vector3(.068,.059,.059),bright,axis)
+	block(Vector3(-side*.033,0,-.083),Vector3(.036,.037,.199),bright,axis)
+	block(Vector3(-side*.013,0,-.17),Vector3(.044,.037,.025),bright,axis)
+	if side>0 or z!=0.: return
+	lever=axis
+	tried_latch=false
+	# A sliver under the door, interrupted from inside the flat.
+	# Cast into the pile of the existing mat; no change to the playable door.
+	light_band=Node3D.new()
+	light_band.name="Unit101"; scene.add_child(light_band)
+	light_band.position=Vector3(-1.633,.027,0)
+	var beam=block(Vector3(0,.014,0),Vector3(.009,.031,.925),Color("ede8cf"),light_band)
+	luminous(beam)
+	inside.clear()
+	for i in 3:
+		var patch=block(Vector3.ZERO,Vector3(.41,.001,1.),Color("ffe9af"),light_band)
+		patch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		patch.material_override.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		patch.material_override.albedo_color=Color("c1b598")
+		inside.append(patch)
+	for i in 2:
+		var occlusion=block(Vector3.ZERO,Vector3(.014,.04,1.),Color("171a16"),light_band)
+		occlusion.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		inside.append(occlusion)
+	light_band.hide()
+
+func behind_door(age: float):
+	light_band.visible=age>=0.
+	if age<0.: return
+	var left=.003+.088*smoothstep(.08,.48,age)
+	var right=.003+.092*smoothstep(.55,.95,age)
+	var cuts=[-.46,-.14-left,-.14+left,.16-right,.16+right,.46]
+	for i in 3:
+		var low=cuts[i*2]
+		var high=cuts[i*2+1]
+		inside[i].position=Vector3(.203,0,(low+high)*.5)
+		inside[i].scale.z=high-low
+	for i in 2:
+		inside[i+3].position=Vector3(.006,.012,[-.14,.16][i])
+		inside[i+3].scale.z=2.*[left,right][i]
+	lever.rotation.x=-.49*(smoothstep(1.1,1.43,age)-smoothstep(1.90,2.04,age))
+	if not tried_latch and age>=1.98:
+		tried_latch=true
+		c.game.sound.effect("locker_tap",-27,.68)
+
 func landing(scene: Node3D,side: float):
 	# Two-tone plaster, conduit, and the cable clips that catch the tube light.
-	block(Vector3(side*1.90,.64,-3),Vector3(.04,1.28,12),Color("435954"),scene)
+	var skirt=block(Vector3(side*1.90,.64,-3),Vector3(.04,1.28,12),Color("bedbce"),scene)
+	coat(skirt,preload("res://assets/fieldwork/foyer_oil.png"),Vector2(8.,1.))
 	for y in [.08,1.29,2.69,2.76]:
 		block(Vector3(side*1.86,y,-3),Vector3(.05,.14 if y<1 else .035,12),Color("323934"),scene)
 	for z in [1.5,-1.2,-3.3,-5.7,-8.4]:
@@ -113,7 +174,7 @@ func landing(scene: Node3D,side: float):
 		for y in [.53,1.53]:
 			block(Vector3(side*1.685,y,z),Vector3(.04,.72,.79),Color("443f38"),scene)
 			block(Vector3(side*1.66,y,z),Vector3(.02,.64,.70),Color("584e43"),scene)
-		block(Vector3(side*1.625,1.02,z+.34),Vector3(.12,.04,.17),Color("abb3a6"),scene)
+		latch(scene,side,z)
 		block(Vector3(side*1.637,1.54,z),Vector3(.03,.047,.047),Color("111813"),scene)
 		block(Vector3(side*1.78,2.44,z),Vector3(.18,.24,.48),Color("242b26"),scene)
 		var plate=Label3D.new(); scene.add_child(plate)
@@ -122,7 +183,8 @@ func landing(scene: Node3D,side: float):
 		plate.font=Ink.INDEX; plate.font_size=60; plate.pixel_size=.0028
 		block(Vector3(side*1.30,.015,z),Vector3(.67,.02,1.08),Color("262a24"),scene)
 		# Fuse box and call key, just outside the door.
-		block(Vector3(side*1.82,1.61,z-.96),Vector3(.18,.52,.37),Color("565e59"),scene)
+		var meter=block(Vector3(side*1.82,1.61,z-.96),Vector3(.18,.52,.37),Color("aaa998"),scene)
+		coat(meter,preload("res://assets/fieldwork/old_zinc.png"),Vector2.ONE)
 		block(Vector3(side*1.72,1.67,z-.96),Vector3(.03,.092,.18),Color("111612"),scene)
 		block(Vector3(side*1.84,2.27,z-.96),Vector3(.06,.81,.04),Color("666963"),scene)
 		block(Vector3(side*1.83,1.23,z+.74),Vector3(.13,.19,.11),Color("21251f"),scene)
@@ -134,7 +196,8 @@ func build_scene():
 	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color=Color("849389"); env.ambient_light_energy=.32
 	block(Vector3(0,-.1,-3),Vector3(4,.2,12),Color("626762"),scene)
 	for side in [-1.,1.]:
-		block(Vector3(2*side,1.5,-3),Vector3(.18,3,12),Color("a9aa98"),scene)
+		var plaster=block(Vector3(2*side,1.5,-3),Vector3(.18,3,12),Color("ebead6"),scene)
+		coat(plaster,preload("res://assets/fieldwork/rain_limewash.png"),Vector2(3.,1.))
 		landing(scene,side)
 	block(Vector3(0,3,-3),Vector3(4,.16,12),Color("727868"),scene)
 	block(Vector3(0,1.5,-9),Vector3(4,3,.16),Color("687168"),scene)
@@ -175,6 +238,7 @@ func tick():
 		if fade>=.3: close(); return
 	else: overlay.modulate.a=clampf(clock/.28,0,1)
 	var flash=performer.advance(clock,empty,c.game.sound)
+	behind_door(clock-empty_clock if empty else -1.)
 	material.set_shader_parameter("clock",clock)
 	material.set_shader_parameter("dropout",.75 if empty and clock-empty_clock<.1 else flash)
 	stamp.text="23:17:%02d"%int(24+clock) if not empty else "23:21:%02d"%int(13+clock-empty_clock)
@@ -195,6 +259,7 @@ func close():
 	active=false; finishing=false
 	if is_instance_valid(layer): layer.queue_free()
 	layer=null; overlay=null; view=null; visitor=null; box=null; material=null; stamp=null; hint=null; camera=null; performer=null
+	inside.clear(); lever=null; light_band=null
 	if c!=null:
 		if is_instance_valid(c.ui): c.ui.visible=saved_ui
 		c.game.ui_block=c.paused or c.failure or c.panel.visible or c.life_view.sleeping or not c.actions.talking.is_empty()

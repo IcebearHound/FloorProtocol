@@ -130,7 +130,7 @@ func place_target(key: String,f: Dictionary):
 		# Repair the same garage-facing clamp surface used during fitting.
 		# The old far side is obscured by the closed original shutter leaf.
 		at=Vector3(-18.22 if step==0 else -14.79,.47,-19.42); approach=Vector3(at.x-(.4 if step==1 else 0.0),.4,-20.25)
-		title="左轨夹 · 校直后扣紧" if step==0 else "右轨夹 · 校直后扣紧"
+		title="右轨夹 · 校直后扣紧" if step==0 else "左轨夹 · 校直后扣紧"
 	else:
 		at=recovery.w.reinforcement.inner_work_site(step); approach=Vector3(-11.95,.57,-25.32)
 		title="内门 · 固定锁座" if step==0 else "内门 · 推入替换插销"
@@ -145,13 +145,13 @@ func visuals():
 		for index in recovery.w.reinforcement.bolts[key].size():
 			var bolt=recovery.w.reinforcement.bolts[key][index]
 			var fitted=amount(key,index%2 if key=="shutter" else 0,f)
-			bolt.node.visible=true; bolt.node.position=bolt.at+bolt.normal*.07*(1-fitted)
-			bolt.node.basis=bolt.basis*Basis(Vector3.BACK,TAU*2*fitted)
+			bolt.node.visible=true
+			recovery.w.reinforcement.Receivers.seat(bolt,fitted)
 		if key=="shutter":
 			for index in clamps.size():
 				var row=clamps[index]; var fitted=amount(key,index,f); var arm=row.arm.get_ref(); var shoe=row.shoe.get_ref()
 				row.node.get_ref().visible=true
-				var center=Transform3D(Basis.IDENTITY,row.arm_rest.origin)
+				var center=Transform3D(Basis.IDENTITY,Vector3(0,.033,.022))
 				var rotation=center*Transform3D(Basis(Vector3.RIGHT,-.55*(1-fitted)),Vector3.ZERO)*center.affine_inverse()
 				arm.transform=rotation*row.arm_rest; shoe.transform=rotation*row.shoe_rest
 		else:

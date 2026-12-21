@@ -18,7 +18,7 @@ var head_bone=-1
 var head_origin=Vector3.ZERO
 var head_basis=Basis.IDENTITY
 var smile_material: StandardMaterial3D
-var teeth_material: ShaderMaterial
+var teeth_material: StandardMaterial3D
 
 func setup(visitor,view_camera: Camera3D):
 	actor=visitor; camera=view_camera
@@ -34,21 +34,15 @@ func setup(visitor,view_camera: Camera3D):
 	var attachment=BoneAttachment3D.new(); attachment.name="ImpostorExpression"; attachment.bone_name=rig.get_bone_name(head_bone); rig.add_child(attachment)
 	face=Node3D.new(); attachment.add_child(face); face.basis=head_basis.inverse()
 	smile_material=skin(Color("271a18"))
-	teeth_material=ShaderMaterial.new(); var tooth_shader=Shader.new()
-	tooth_shader.code="""shader_type spatial;
-	render_mode cull_disabled;
-	void fragment() {
-		float tooth=UV.x*13.0+0.07*sin(UV.x*31.0);
-		float seam=smoothstep(0.43,0.5,abs(fract(tooth)-0.5));
-		float edge=smoothstep(0.08,0.38,abs(UV.x-0.5));
-		float enamel=(1.0-0.72*seam)*(1.0-edge*0.84)*(1.0-0.45*UV.y);
-		ALBEDO=mix(vec3(0.075,0.05,0.045),vec3(0.69,0.65,0.58),enamel);
-		ROUGHNESS=0.74;
-	}"""
-	teeth_material.shader=tooth_shader
+	teeth_material=skin(Color.WHITE)
+	teeth_material.roughness=.74
+	teeth_material.vertex_color_use_as_albedo=true
+	teeth_material.vertex_color_is_srgb=true
 	smile=MeshInstance3D.new(); smile.name="StretchedSmile"; face.add_child(smile); smile.material_override=smile_material
 	teeth=MeshInstance3D.new(); teeth.name="SmileTeeth"; face.add_child(teeth); teeth.material_override=teeth_material
 	# Retain the source face's eyes; the unnatural expression comes from its grin.
+	smile.mesh=ribbon(false)
+	teeth.mesh=ribbon(true)
 	face.hide(); pose(0)
 
 func skin(color: Color) -> StandardMaterial3D:
@@ -75,28 +69,67 @@ func build_knock(rig: Skeleton3D):
 	var library=AnimationLibrary.new(); library.add_animation("knock",clip); actor.animation.add_animation_library("cctv",library)
 	actor.animation.play("cctv/knock"); actor.animation.seek(0,true); actor.animation.pause()
 
-func ribbon(width: float,height: float,teeth_only: bool=false) -> ArrayMesh:
-	var vertices=PackedVector3Array(); var normals=PackedVector3Array(); var uv=PackedVector2Array(); var indices=PackedInt32Array()
-	for i in 33:
-		var u=float(i)/32*2-1; var x=u*width; var arc=u*u
-		var center=.016+.011*arc+.0025*u+.0006*sin(u*9.); var gap=height*(1-arc)
-		var top=center+gap*.42; var bottom=center-gap*.58
-		if teeth_only: bottom=top-gap*(.46+.068*sin(i*2.4))
-		# Wrap around the face instead of a flat billboard floating in front of it.
-		var depth=.116-4.8*x*x+(0.001 if teeth_only else 0.0)
-		vertices.append(Vector3(x,top,depth)); vertices.append(Vector3(x,bottom,depth))
-		normals.append(Vector3(7*x,0,1).normalized()); normals.append(Vector3(7*x,0,1).normalized()); uv.append(Vector2(float(i)/32,0)); uv.append(Vector2(float(i)/32,1))
-		if i<32:
-			var a=i*2; indices.append_array([a,a+1,a+2,a+1,a+3,a+2])
-	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX); arrays[Mesh.ARRAY_VERTEX]=vertices; arrays[Mesh.ARRAY_NORMAL]=normals; arrays[Mesh.ARRAY_TEX_UV]=uv; arrays[Mesh.ARRAY_INDEX]=indices
-	var mesh=ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays); return mesh
+# No shader synthesis or changing topology at the three-second turn.
+# Traces on both strips hold the same head-local coordinates at rest
+# and at full stretch. Each tooth has a dark root and an uneven tip.
+static func enamel(s: float,t: float) -> Color:
+	var tooth=s*13.0+.07*sin(s*31.0)
+	var seam=smoothstep(.395,.5,absf(fposmod(tooth,1.)-.5))
+	var edge=smoothstep(.085,.38,absf(s-.5))
+	var shade=(1.-.80*seam)*(1.-.84*edge)*(1.-.45*t)
+	shade*=.925+.075*sin(floorf(tooth)*7.4)
+	return Color(.075,.05,.045).lerp(Color(.69,.65,.58),shade).linear_to_srgb()
+
+static func strip(teeth_only: bool,amount: float) -> Array:
+	var vertices=PackedVector3Array()
+	var normals=PackedVector3Array()
+	var indices=PackedInt32Array()
+	var finish=PackedColorArray()
+	var width=lerpf(.026,.046,amount)
+	var height=lerpf(.004,.012,amount)
+	var steps=208 if teeth_only else 48
+	for i in steps+1:
+		var s=float(i)/steps
+		var u=s*2.-1.
+		var x=u*width
+		var arc=u*u
+		var center=.016+.011*arc+.0025*u+.0006*sin(u*9.)
+		var gap=height*(1.-arc)
+		var top=center+gap*.42
+		var bottom=top-gap*(.46+.068*sin(s*76.8)) if teeth_only else center-gap*.58
+		var depth=.116-4.8*x*x+(.001 if teeth_only else 0.)
+		var normal=Vector3(7*x,0,1).normalized()
+		vertices.append(Vector3(x,top,depth))
+		vertices.append(Vector3(x,bottom,depth))
+		normals.append(normal)
+		normals.append(normal)
+		if amount>0.: continue
+		if teeth_only:
+			finish.append(enamel(s,0.))
+			finish.append(enamel(s,1.))
+		if i<steps:
+			var a=i*2
+			indices.append_array([a,a+1,a+2,a+1,a+3,a+2])
+	var arrays=[]; arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX]=vertices
+	arrays[Mesh.ARRAY_NORMAL]=normals
+	if not finish.is_empty(): arrays[Mesh.ARRAY_COLOR]=finish
+	if not indices.is_empty(): arrays[Mesh.ARRAY_INDEX]=indices
+	return arrays
+
+static func ribbon(teeth_only: bool) -> ArrayMesh:
+	var mesh=ArrayMesh.new()
+	mesh.add_blend_shape("Grin")
+	mesh.blend_shape_mode=Mesh.BLEND_SHAPE_MODE_NORMALIZED
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,strip(teeth_only,0.),[strip(teeth_only,1.)])
+	mesh.custom_aabb=AABB(Vector3(-.048,.004,.102),Vector3(.096,.031,.020))
+	return mesh
 
 func expression(amount: float):
 	if is_equal_approx(smile_amount,amount): return
 	smile_amount=amount; face.visible=amount>.01
-	if not face.visible: return
-	smile.mesh=ribbon(lerpf(.026,.046,amount),lerpf(.004,.012,amount))
-	teeth.mesh=ribbon(lerpf(.026,.046,amount),lerpf(.004,.012,amount),true)
+	smile.set_blend_shape_value(0,amount)
+	teeth.set_blend_shape_value(0,amount)
 
 func face_target() -> Vector3:
 	return actor.global_transform*(head_origin+Vector3(0,.09,.09))

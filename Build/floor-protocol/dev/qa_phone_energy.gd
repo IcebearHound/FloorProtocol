@@ -118,6 +118,9 @@ func charge():
 	var start=power.level()
 	await step(34)
 	await capture_endpoint("plug")
+	var unit=p.arm_motion.item_models.powerbank.get_node("Aluminium")
+	var skin=unit.get_active_material(0)
+	if not check(skin is ShaderMaterial and is_equal_approx(skin.get_shader_parameter("bars"),2.),"the physical charge windows agree with a sealed unit"): return
 	var dial=c.icon_hints.meter
 	if not check(is_instance_valid(dial) and dial.visible and dial.available and dial.supply==2 and dial.verbs==[["E","连接手机"]],"the hand prompt only advertises a possible connection"): return
 	if not check(p.arm_motion.hand.visible() and p.arm_motion.item_models.powerbank.visible and p.arm_motion.grip_error<.002,"the visible hand has its socket on the held powerbank"): return
@@ -126,6 +129,7 @@ func charge():
 	if not check(power.state().source=="bank" and power.state().bank_uses==1 and power.level()>start,"real held input starts one charge, repeated E spends nothing"): return
 	await step(24)
 	await capture_endpoint("current")
+	if not check(is_equal_approx(unit.get_active_material(0).get_shader_parameter("bars"),1.) and is_equal_approx(skin.get_shader_parameter("bars"),2.),"only the connected cell dims; fresh units retain both windows"): return
 	var tether=p.arm_motion.item_models.powerbank.get_node_or_null("Tether")
 	if not check(is_instance_valid(tether) and tether.is_visible_in_tree() and p.arm_motion.hand.visible() and not power.world.props.has(p.peer_id),"one tethered phone on the held prop, never a second camera-following phone"): return
 	if not check(not dial.available and dial.verbs.is_empty() and c.campaign_inventory.quick_cue("powerbank").label.is_empty(),"no redundant E on the dial or footer"): return
@@ -144,6 +148,7 @@ func charge():
 		await step(1)
 	await step(9)
 	await capture_endpoint("full")
+	if not check(is_equal_approx(unit.get_active_material(0).get_shader_parameter("bars"),1.),"unplugging keeps one window, not two"): return
 	print("PHONE_ENERGY completed=",power.level()," active=",tether.visible," hands=",p.held_item.current," uses=",power.remaining_uses(p))
 	check(power.shown_percent()==100 and not tether.visible and not power.ready_bank(p) and power.remaining_uses(p)==1,"full phone releases the tether without consuming the second use")
 	if p.held_item.current=="phone": check(p.arm_motion.hand.visible() and p.arm_motion.grip_error<.002,"the handset rests in the palm after stowing the charger")

@@ -433,10 +433,10 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 			"back": return "装好后门锁座护片" if flags.get("garden_door_left_open",false) else "打开后门，露出锁座"
 			"shutter":
 				if not flags.get("garage_front_open",false): return "升起卷帘门，露出两侧轨道"
-				return "扣住右轨夹具" if second else "扣住左轨夹具"
+				return "扣住左轨夹具" if second else "扣住右轨夹具"
 			"front":
 				if flags.get("home_door_open",false): return "关上前门，对齐固定件"
-				return "拧紧前门右边的固定件" if second else "拧紧前门左边的固定件"
+				return "拧紧前门左边的固定件" if second else "拧紧前门右边的固定件"
 			"inner":
 				if flags.get("hall_door_open",false): return "关上车库内门，对齐插销"
 				return "把插销推到底" if second else "装上车库内门的插销座"

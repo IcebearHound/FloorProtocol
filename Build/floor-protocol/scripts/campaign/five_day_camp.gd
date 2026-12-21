@@ -25,6 +25,7 @@ var reach_time=0.
 var rise=0.
 const RAIL=Vector3(35.2,.13,-1.8)
 const PARK=Vector3(33.2,.13,-4.)
+const PUSH_FROM=.802
 const HANDLE=Vector3(.672673,0,.73994)
 const WINCH_SIDE=Vector3(33.49,.14,2.47)
 const SILL=Vector3(34.75,1.11,4.63)
@@ -272,7 +273,7 @@ func follow_grip(p,input: Vector2,delta: float) -> Vector2:
 		p.yaw=lerp_angle(p.yaw,angle,1.-exp(-delta*11.))
 		p.pitch=lerpf(p.pitch,lerpf(-.529,-.253,rise),1.-exp(-delta*9.))
 		return Vector2(line.x,line.z).normalized()*clampf((.934-line.length())*8.,-2.5,1.7)
-	var goal=cart.global_position+HANDLE*.849 if w.local_hold=="track" else target+Vector3.LEFT*.626
+	var goal=cart.global_position+HANDLE*PUSH_FROM if w.local_hold=="track" else target+Vector3.LEFT*.626
 	var error=goal-p.global_position
 	var aim=target-p.camera.global_position
 	p.yaw=lerp_angle(p.yaw,atan2(-aim.x,-aim.z),1.-exp(-delta*10.))
@@ -324,7 +325,11 @@ func inputs(delta: float,held: Dictionary):
 			"track":
 				if not at_handle(c.game.players[id]):
 					held.erase(id); continue
-				push=true
+				# A held interaction walks us to the bar. The trolley cannot
+				# roll from the far edge of the interaction volume.
+				var offset=c.game.players[id].global_position-cart.global_position-HANDLE*PUSH_FROM
+				offset.y=0.
+				if offset.length()<.183: push=true
 			"close": operators+=1
 			"lock":
 				if not all_inner():

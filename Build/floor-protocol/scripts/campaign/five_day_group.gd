@@ -3,8 +3,11 @@ const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Day-four visitors and a small, host-recorded optical clip. Saved JPEG frames
 ## are actual rendered images, never a reconstruction of inferred identities.
+# Move the bracket with the campaign camera. The former spot was in
+# the projecting bay window. Seat the full 216 mm disk above the lintel,
+# out of the sweep of the open leaf and the corner of the window.
 var CAMERA_AT:
-	get: return Space.point(c,"A02",Vector3(-11.7,2.8,-18.8))
+	get: return Space.point(c,"A02",Vector3(-12.86,3.312,-18.91))
 var CAMERA_LOOK:
 	get: return Space.point(c,"A02",Vector3(-17,1.0,-12.8))
 var _world: WeakRef
@@ -38,13 +41,21 @@ func setup(world):
 	if is_instance_valid(target):
 		original_camera={"transform":target.transform,"approach":target.get_meta("approach",target.position),"normal":target.get_meta("surface_normal",Vector3.DOWN)}
 		target.global_position=c.ORIGIN+CAMERA_AT
-		target.set_meta("approach",target.get_parent().to_local(c.ORIGIN+Space.point(c,"A02",Vector3(-11.7,.1,-17.7))))
+		target.set_meta("approach",target.get_parent().to_local(c.ORIGIN+Space.point(c,"A02",Vector3(-12.86,.4587,-17.43))))
 		target.set_meta("surface_normal",Vector3.BACK)
+		var base=target.get_parent().get_node_or_null("CameraSocket_foyer")
+		if is_instance_valid(base):
+			original_camera["base"]=base.transform
+			base.global_position=target.global_position
+			c.CameraMount.orient(base,base.get_child(0),c.ORIGIN+CAMERA_LOOK,Vector3.BACK)
 
 func restore():
 	generation+=1; capture_pending=false; textures=[]; replay_feed=null; replay_caption=null; replay_sessions.clear()
 	if c and not original_camera.is_empty() and is_instance_valid(c.targets.get("camera_entry")):
 		var target=c.targets.camera_entry; target.transform=original_camera.transform; target.set_meta("approach",original_camera.approach); target.set_meta("surface_normal",original_camera.normal)
+		if original_camera.has("base"):
+			var base=target.get_parent().get_node_or_null("CameraSocket_foyer")
+			if is_instance_valid(base):base.transform=original_camera.base
 	original_camera={}; privacy_screen=null; privacy_leaf=null; privacy_upper=null
 
 func initialize(event: String):

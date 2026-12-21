@@ -15,7 +15,7 @@ var grip=0.
 var targets={}
 # H03-17 has a transverse bar. The chair has two rear-facing handles
 # measured on the imported frame (not on its broad interaction volume).
-const BAR=Vector3(.176,1.,-.309)
+const BAR=Vector3(.159,1.,-.307)
 const CHAIR=Vector3(.397,1.322,-.624)
 
 func release():
@@ -103,6 +103,110 @@ func balance(e,t: float):
 			turn=Quaternion(axis.normalized(),angle*t)
 	if best>0.: e.orient(spine,Basis(turn)*trunk.basis.orthonormalized())
 
+# A horizontal rail, unlike a suitcase grip, rolls under the first finger
+# joint. Use the posed Skin once per side, in palm axes, before reaching.
+# This also covers mitten rigs with a single hinge and rigid thumbs.
+const Relax=preload("res://scripts/campaign/parcel_hold.gd")
+
+# Project the edges of the deformed palm onto a plane across the bar.
+# Endpoints alone miss the broad triangles across the mitten and thumb.
+static func edges(skin: Dictionary) -> Array:
+	var links={}
+	for part in skin.panels:
+		var data=part[0].surface_get_arrays(part[1])
+		var ids=data[Mesh.ARRAY_INDEX]
+		var direct=ids==null or ids.is_empty()
+		var size=data[Mesh.ARRAY_VERTEX].size() if direct else ids.size()
+		var map=part[2]
+		for j in range(0,size-2,3):
+			var prev=map.get(j+2 if direct else ids[j+2],-1)
+			for k in range(j,j+3):
+				var curr=map.get(k if direct else ids[k],-1)
+				if curr>=0 and prev>=0:
+					links[Vector2i(mini(curr,prev),maxi(curr,prev))]=true
+				prev=curr
+	return links.keys()
+
+static func support(skin: Dictionary,v: PackedVector3Array,bar: float) -> Vector2:
+	var high=0.;var low=0.;var end=0.
+	for p in v:
+		high=maxf(high,p.y); low=minf(low,p.y);end=maxf(end,p.x)
+	var near=maxf(low+.033,.037)
+	var far=maxf(near,minf(high-.031,.121))
+	var radius=bar+.00065
+	# Each sloping edge has a tangent where a moving circle can rest
+	# between its endpoints. Compute this only once per sleeve and cast.
+	var sides=[]
+	for pair in edges(skin):
+		var p=v[pair.x];var q=v[pair.y]
+		if minf(absf(p.z),absf(q.z))>.077 and p.z*q.z>0:continue
+		if absf(q.y-p.y)<.00001:continue
+		var k=(q.x-p.x)/(q.y-p.y)
+		var r=radius*sqrt(1.+k*k)
+		var y=k*radius*radius/r
+		sides.append(Vector4(minf(p.y,q.y)-y,maxf(p.y,q.y)-y,k,p.x+r-k*p.y))
+	var score=INF
+	var pad=Vector2(.046,.071)
+	for i in 32:
+		var reach=lerpf(near,far,i/31.)
+		var depth=.017
+		for p in v:
+			var span=radius*radius-(p.y-reach)*(p.y-reach)
+			if span>=0:depth=maxf(depth,p.x+sqrt(span))
+		for s in sides:
+			if s.x<reach and reach<s.y:depth=maxf(depth,s.z*reach+s.w)
+		# Seat the palm on the upper surface, not on just the fingertips.
+		var gaps=0.;var nearest=INF
+		for p in v:
+			if absf(p.z)>.076:continue
+			var gap=Vector2(p.y-reach,p.x-depth).length()-bar
+			nearest=minf(nearest,gap)
+			gaps+=maxf(0.,.007-gap)
+		var cost=absf(depth-.044)+.27*absf(reach-.09)-minf(gaps*.13,.009)
+		cost+=.65*maxf(0.,depth-end+.004)+.8*maxf(0.,end-depth-.061)
+		cost+=24.*maxf(0.,nearest-.003)
+		if cost<score:
+			score=cost
+			pad=Vector2(depth,reach)
+	return pad
+
+static func rail_joints(e,side: String):
+	var chains=[]
+	for root in e.rig.get_bone_children(e.chains[side].hand):
+		var chain=[root]
+		while chain.size()<4:
+			var next=e.rig.get_bone_children(chain.back())
+			if next.is_empty():break
+			chain.append(next[0])
+		if "thumb" not in e.rig.get_bone_name(root).to_lower():chains.append(chain)
+	return chains
+
+static func over_rail(e,side: String,t: float,bar:=.0228) -> Vector2:
+	var skin=e.palms[side]
+	Relax.relax(e,side)
+	if skin.get("rail_radius",0.)==bar:
+		for finger in skin.rail_curl:
+			var bone=finger[0]
+			var rot=finger[1] if t>=1. else e.rig.get_bone_pose_rotation(bone).slerp(finger[1],t)
+			e.rig.set_bone_pose_rotation(bone,rot)
+		return skin.rail_pad
+	var hand=e.world_pose(e.chains[side].hand)
+	var palm=hand.basis.orthonormalized()*skin.frame
+	skin.rail_curl=[]
+	var desired=Vector3(.20,1.09,2.12)
+	for chain in rail_joints(e,side):
+		for i in chain.size()-1:
+			var joint=e.world_pose(chain[i])
+			var delta=palm.inverse()*(e.world_pose(chain[i+1]).origin-joint.origin)
+			if i==0 and delta.y<=0.:break
+			var bend=wrapf(desired[i]-atan2(delta.x,delta.y),-PI,PI)
+			e.orient(chain[i],Basis(-palm.z,bend)*joint.basis.orthonormalized())
+			skin.rail_curl.append([chain[i],e.rig.get_bone_pose_rotation(chain[i])])
+	skin.rail_radius=bar
+	skin.rail_pad=support(skin,e.palm_points(side,palm),bar)
+	return skin.rail_pad
+
+
 func pose(e) -> bool:
 	var p=e.player; var c=p.game.campaign
 	active=false
@@ -140,7 +244,8 @@ func pose(e) -> bool:
 		var center=base*(bar*Vector3(sign_x,1,1))
 		var forward=base.basis.z
 		var normal=Vector3.DOWN if freight else Vector3.DOWN*.6-base.basis.x*sign_x*.8
-		var wrist=center-normal*(.042 if freight else .029)-forward*(.071 if freight else .039)
+		var pad=over_rail(e,side,1.) if freight else Vector2(.029,.039)
+		var wrist=center-normal*pad.x-forward*pad.y
 		targets[side]=wrist+base.basis*Vector3(sign_x*.058,-.38,-.23)*(1.-t)
 	if spine>=0: balance(e,t)
 	for side in targets:
@@ -152,8 +257,11 @@ func pose(e) -> bool:
 		e.reach_with_clavicle(chain,to)
 		e.solve(side,to)
 		e.orient(chain.hand,palm*e.palms[side].frame.inverse())
-		for digit in e.palms[side].fingers:
-			var curl=Basis(-palm.z,[0.,1.06,1.31,1.20][digit[1]]*t)
-			e.orient(digit[0],curl*e.world_pose(digit[0]).basis.orthonormalized())
+		if freight:
+			if t<1.: over_rail(e,side,t)
+		else:
+			for digit in e.palms[side].fingers:
+				var curl=Basis(-palm.z,[0.,1.06,1.31,1.20][digit[1]]*t)
+				e.orient(digit[0],curl*e.world_pose(digit[0]).basis.orthonormalized())
 		error=maxf(error,to.distance_to(e.world_pose(chain.hand).origin))
 	return true

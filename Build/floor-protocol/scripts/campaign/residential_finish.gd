@@ -31,6 +31,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 		jobs.append(preload("res://scripts/campaign/home_range.gd").install.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").telephone.bind(home,visual,layer))
 		jobs.append(porch.bind(home))
+		jobs.append(preload("res://scripts/campaign/patrol_lens.gd").mounted.bind(home,layer))
 		jobs.append(network_shelf.bind(map,layer))
 	var chest=map.get_node_or_null("Cabinets/cabinet_housea_tools")
 	if chest and not chest.has_node("SidePressings"):

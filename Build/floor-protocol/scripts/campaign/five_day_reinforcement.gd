@@ -18,13 +18,16 @@ const Items=preload("res://scripts/campaign/physical_items.gd")
 const SEAT_TIME=.42
 var crate: Node3D
 var hardware={}
+const Receivers=preload("res://scripts/campaign/frame_receivers.gd")
+const Driver=preload("res://scripts/campaign/frame_driver.gd")
+var drivers={}
 var inserts=preload("res://scripts/campaign/repair_fittings.gd").new()
 var inner_keeper: Node3D
 var stations={}
 var work_event=""
 const WORK_SECONDS={"front":.85,"back":1.25,"shutter":.9,"inner":.85}
 const WORK_COUNTS={"front":2,"back":1,"shutter":2,"inner":2}
-const WORK_TITLES={"front":["前门 · 左框固定件","前门 · 右框固定件"],"back":["后门 · 内侧锁座护片"],"shutter":["卷帘 · 左轨夹具","卷帘 · 右轨夹具"],"inner":["车库内门 · 固定插销座","车库内门 · 推入插销" ]}
+const WORK_TITLES={"front":["前门 · 右框固定件","前门 · 左框固定件"],"back":["后门 · 内侧锁座护片"],"shutter":["卷帘 · 右轨夹具","卷帘 · 左轨夹具"],"inner":["车库内门 · 固定插销座","车库内门 · 推入插销" ]}
 
 func setup(world):
 	w=world; c=w.c; work_event=""; props=Node3D.new(); props.name="FourDoorReinforcement"; w.root.add_child(props)
@@ -42,23 +45,16 @@ func setup(world):
 	w.anchor("five_garage_release","外部紧急释放机构 · 旧锁罩",Space.point(c,"A02",Vector3(-18.43,1.15,-18.87)),Space.point(c,"A02",Vector3(-18.2,.05,-17.9)))
 	inserts.install(w)
 	crate=w.visitors.asset("district/CopyPaperBox",.5); props.add_child(crate); crate.position=Space.point(c,"A02",Vector3(-17.2,.35,-23))
+	var tool=Driver.driver_mesh()
 	for key in DOORS:
+		var driver=Driver.new()
+		driver.install(props,tool,key)
+		drivers[key]=driver
 		bolts[key]=[]
-		for i in 4:
-			var at=Vector3.ZERO; var normal=Vector3.BACK
-			match key:
-				"front": at=Space.point(c,"A02",Vector3(-13.31 if i%2==0 else -12.41,.9 if i<2 else 2.5,-19.08)); normal=Vector3.FORWARD
-				"back": at=Space.point(c,"A02",Vector3(-9.34 if i%2==0 else -8.16,.9 if i<2 else 2.75,-31.08))
-				"shutter": at=Space.point(c,"A02",Vector3(-18.29 if i%2==0 else -14.73,.65 if i<2 else 2.6,-19.26)); normal=Vector3.FORWARD
-				"inner": at=Space.point(c,"A02",Vector3(-12.95,.9 if i<2 else 2.6,-25.13 if i%2==0 else -26.1)); normal=Vector3.RIGHT
-			var node=w.Assets.instantiate("frame_bolt"); props.add_child(node); node.position=at
-			var basis=Basis(Vector3.UP,0 if normal==Vector3.BACK else PI) if key!="inner" else Basis(Vector3.UP,PI/2)
-			bolts[key].append({"node":node,"at":at,"normal":normal,"basis":basis})
 
 	for key in ["back","inner"]:
 		var node=w.Assets.instantiate("inner_door_latch"); props.add_child(node); hardware[key]=[node]
 		if key=="back":
-			node.position=Space.point(c,"A02",Vector3(-8.12,1.15,-31.08)); node.scale=Vector3(1.25,1.4,1)
 			for child in node.get_children():
 				if not child.name.begins_with("LatchBase"): child.hide()
 		else:
@@ -67,10 +63,10 @@ func setup(world):
 				fit_inner_latch(node)
 				inner_keeper=build_inner_keeper(node.get_node("LatchBase").material_override)
 	hardware["shutter"]=[]
-	# Mount the clamps on the original rail's garage-facing surface. The old
-	# far-side placement was hidden behind Door_frame_012's solid collider.
-	for at in [Vector3(-18.22,.3,-19.25),Vector3(-14.79,.3,-19.25)]:
-		var node=w.Assets.instantiate("garage_inner_stop"); props.add_child(node); node.position=Space.point(c,"A02",at); node.rotation.y=PI; hardware.shutter.append(node)
+	for i in 2:
+		var node=w.Assets.instantiate("garage_inner_stop")
+		props.add_child(node); node.rotation.y=PI; hardware.shutter.append(node)
+	Receivers.attach_all(self)
 
 func builtin_inner_latch() -> bool:
 	return c.map.get_meta("layout_revision","")=="huaiyin-v6"
@@ -101,7 +97,7 @@ func inner_work_site(step: int) -> Vector3:
 
 func restore():
 	inserts.clear()
-	props=null; bolts={}; marks={}; previous_latches={}; crate=null; hardware={}; inner_keeper=null; stations={}
+	props=null; bolts={}; drivers={}; marks={}; previous_latches={}; crate=null; hardware={}; inner_keeper=null; stations={}
 
 func initialize(event: String):
 	if event!="D3-05": return
@@ -295,18 +291,13 @@ func visuals():
 			var bolt=bolts[key][index]
 			var amount=clampf(progress*2-float(index%2),0,1) if key in ["front","shutter"] else progress
 			bolt.node.visible=amount>0
-			var bolt_position=bolt.at+bolt.normal*.07*(1-amount)
-			var bolt_basis=bolt.basis*Basis(Vector3.BACK,amount*TAU*2)
-			if bolt.node.position!=bolt_position: bolt.node.position=bolt_position
-			if bolt.node.basis!=bolt_basis: bolt.node.basis=bolt_basis
+			Receivers.seat(bolt,amount)
 		if hardware.has(key):
 			for index in hardware[key].size():
 				var node=hardware[key][index]; var amount=clampf(progress*2-index,0,1) if key=="shutter" else progress
 				node.visible=amount>0
 				if key=="shutter":
-					for part in [node.get_node("StopArm"),node.get_node("RubberShoe")]:
-						var part_rotation=part.rotation; part_rotation.x=-.7*(1-amount)
-						if part.rotation!=part_rotation: part.rotation=part_rotation
+					Receivers.close_arm(node,amount)
 				elif key=="inner":
 					if is_instance_valid(inner_keeper):
 						fit_inner_latch(node)
@@ -323,14 +314,16 @@ func visuals():
 				elif key=="back":
 					var plate_rotation=node.rotation; plate_rotation.y=-.45*(1-amount)
 					if node.rotation!=plate_rotation: node.rotation=plate_rotation
+		drivers[key].sync(self,key,work,progress)
 		var mark=marks[key]
 		var working=c.public.five_day.event=="D3-05" and s.materials
 		var locked=bool(door.locked)
 		if working and previous_latches.has(key) and not previous_latches[key] and locked:
 			c.game.sound.spatial("battery_insert",c.targets["five_frame_"+key].global_position,-14)
 		previous_latches[key]=locked
-		mark.visible=working and not c.public.five_day.done.has(key)
-		if mark.visible:
+		var operated=drivers[key].operator_id>0
+		mark.visible=working and not operated and not c.public.five_day.done.has(key)
+		if mark.visible or operated:
 			var point=c.targets["five_frame_"+key].position
 			var inwards=Vector3.RIGHT if key=="inner" else Vector3.BACK if key=="back" else Vector3.FORWARD
 			mark.position=point+inwards*(.17 if key=="front" else .07)
@@ -341,6 +334,16 @@ func visuals():
 				clip_light.global_position=cam.global_position+cam.global_basis*Vector3(.09,-.10,-.16)
 				clip_light.look_at(mark.global_position)
 				clip_light.visible=true
+
+func hand_contact(p) -> Node3D:
+	if not is_instance_valid(props) or not props.is_visible_in_tree(): return null
+	if w.hold_event!="D3-05" or not str(w.local_hold).ends_with("_fit"): return null
+	# The final kit leaves the bag on the authority tick. Do not re-grip
+	# its socket during the short wait for the presentation update.
+	if p.inventory.equipped!="repair_stock" or w.local_hold in c.public.five_day.done: return null
+	var part=drivers.get(str(w.local_hold).get_slice("_",0))
+	if not is_instance_valid(part) or part.operator_id!=p.peer_id: return null
+	return part.contact if is_instance_valid(part.contact) and part.contact.is_visible_in_tree() else null
 
 # Small, light-catching corner marks at the actual changing socket. They
 # share depth with the house so they can't be seen through a wall.
@@ -390,8 +393,8 @@ func place_work_target(key: String,f: Dictionary):
 	var stage=mini(int(door.get("work",{}).get("stage",0)),int(WORK_COUNTS[key])-1)
 	var at=Vector3.ZERO; var approach=Vector3.ZERO
 	match key:
-		"front": at=Vector3(-13.25 if stage==0 else -12.41,1.5,-19.03); approach=Vector3(at.x,.57,-20.1)
-		"back": at=Vector3(-8.12,1.25,-31.04); approach=Vector3(-8.4,.57,-29.9)
+		"front": at=Vector3(-13.362 if stage==0 else -12.358,1.54,-19.195); approach=Vector3(at.x,.57,-20.1)
+		"back": at=Vector3(-8.155,1.268,-30.987); approach=Vector3(-8.4,.57,-29.9)
 		"shutter": at=Vector3(-18.22 if stage==0 else -14.79,.47,-19.42); approach=Vector3(at.x-(.4 if stage==1 else 0.0),.4,-20.25)
 		"inner": at=Vector3(-12.76,1.13,-25.32 if stage==0 else -25.19); approach=Vector3(-11.95,.57,-25.32)
 	var target_position=inner_work_site(stage) if key=="inner" and is_instance_valid(inner_keeper) else Space.point(c,"A02",at)

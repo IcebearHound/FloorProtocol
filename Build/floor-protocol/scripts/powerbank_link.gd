@@ -12,6 +12,8 @@ static var cable: ArrayMesh
 static func sync(bank: Node3D,player) -> Node3D:
 	var c=player.game.campaign
 	var power=c.phone_power if is_instance_valid(c) and c.enabled else null
+	if bank.visible and is_instance_valid(power):
+		preload("res://scripts/powerbank_model.gd").readout(bank,power,player.peer_id)
 	var paired=bank.visible and is_instance_valid(power) and power.state(player.peer_id).get("source","")=="bank"
 	var link=bank.get_node_or_null("Tether")
 	if not paired:

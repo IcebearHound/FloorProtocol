@@ -312,7 +312,7 @@ func cache_palms():
 		var normal=pose.basis.inverse()*(actor.global_basis*Vector3.BACK)
 		normal=(normal-forward*normal.dot(forward)).normalized()
 		if normal.length_squared()<.5: normal=forward.cross(Vector3.RIGHT).normalized()
-		palms[side]={"frame":Basis(normal,forward,normal.cross(forward)).orthonormalized(),"points":PackedVector3Array(),"skin":[],"fingers":[]}
+		palms[side]={"frame":Basis(normal,forward,normal.cross(forward)).orthonormalized(),"points":PackedVector3Array(),"skin":[],"fingers":[],"panels":[]}
 		for bone in rig.get_bone_count():
 			var label=rig.get_bone_name(bone).to_lower()
 			if not ["index","middle","ring","pinky"].any(func(word): return word in label) or rig.get_bone_children(bone).is_empty(): continue
@@ -331,6 +331,9 @@ func cache_palms():
 				var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
 				if bones==null or weights==null or vertices.is_empty(): continue
 				var stride=int(bones.size()/vertices.size())
+				# Keep only the indices belonging to this hand. A transverse rail
+				# can cut the long edges of a mitten without touching any vertex.
+				var panel={}
 				for v in vertices.size():
 					var weight=0.0; var point=Vector3.ZERO; var parts=[]
 					for j in stride:
@@ -341,7 +344,11 @@ func cache_palms():
 						var ancestor=indices[slot]
 						while ancestor>=0 and ancestor!=hand: ancestor=rig.get_bone_parent(ancestor)
 						if ancestor==hand: weight+=part
-					if weight>=.5: palms[side].points.append(point); palms[side].skin.append(parts)
+					if weight>=.5:
+						panel[v]=palms[side].skin.size()
+						palms[side].points.append(point)
+						palms[side].skin.append(parts)
+				if not panel.is_empty(): palms[side].panels.append([mesh.mesh,surface,panel])
 		# Generated rigs without separate hand weights still get a palm surface.
 		if palms[side].points.is_empty():
 			for x in [-.022,.022]:
