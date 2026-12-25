@@ -355,11 +355,12 @@ func walk(label: String,to: Vector3) -> bool:
 		var hit=KinematicCollision3D.new()
 		if p.test_move(p.global_transform,delta.normalized()*.5,hit):
 			var collider=hit.get_collider(); var door=str(collider.get_meta("campaign_target",""))
-			if door in c.door_keys() and not c.model.flag(door+"_open"):
+			# A lobby guest only sees the replicated door state, never the host save.
+			if door in c.door_keys() and not bool(c.public.flags.get(door+"_open",false)):
 				Input.action_release("forward"); await aim(c.targets[door])
 				if not check(c.aim()==door,"normal ray can operate closed door: "+door): return false
 				key(KEY_E); key(KEY_E,false); await step(120)
-				if not check(c.model.flag(door+"_open"),"normal E opens door: "+door): return false
+				if not check(bool(c.public.flags.get(door+"_open",false)),"normal E opens door: "+door): return false
 				p.pitch=0; continue
 		if OS.get_environment("FLOOR_PROTOCOL_WALK_TRACE")=="1" and c.public.five_day.event=="E-02" and count%15==0:
 			var ground=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(p.position+Vector3.UP*.3,p.position-Vector3.UP*2,9))

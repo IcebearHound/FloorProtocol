@@ -1,20 +1,18 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol2.1c20993ef
+# Windows 开发引擎 · 4.9.dev.floorprotocol2.1d0a6fe97
 
-本工程使用 [Godot master 的 1c20993ef 源码](https://github.com/godotengine/godot/commit/1c20993ef3873430525f437aba20de7a7996c312)，Windows x86-64。场景里仍有旧版动画库字段。该提交的[Windows CI](https://github.com/godotengine/godot/blob/1c20993ef3873430525f437aba20de7a7996c312/.github/workflows/windows_builds.yml) 中，标为 `Editor w/o deprecated code` 的 MSVC 编辑器关闭了[读取旧动画库的兼容分支](https://github.com/godotengine/godot/blob/1c20993ef3873430525f437aba20de7a7996c312/scene/animation/animation_mixer.cpp)。编辑器和发布模板都要用 `deprecated=yes`，否则地图能加载，部分角色和门却不动。
+本工程使用 [Godot master 的 1d0a6fe97 源码](https://github.com/godotengine/godot/commit/1d0a6fe97e8e19781f4915dafa6f745f795ce73e)，Windows x86-64。场景里仍有旧版动画库字段。该提交的[Windows CI](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/.github/workflows/windows_builds.yml) 中，标为 `Editor w/o deprecated code` 的 MSVC 编辑器关闭了[读取旧动画库的兼容分支](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/scene/animation/animation_mixer.cpp)。编辑器和发布模板都要用 `deprecated=yes`，否则地图能加载，部分角色和门却不动。
 
 ## 已有同事编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1c20993ef-fp2/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol2.1c20993ef`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp2/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol2.1d0a6fe97`。下面是首次构建方法。
 
-## FP1 修正并发加载卡住的问题
+## 并行加载：不再应用 FP1
 
-补丁名里的 d7d1032fc 是它首次应用时的基线。当前固定的 1c20993ef 延续原文件、原补丁；两次锁涉及的 resource.h 和 resource_loader.cpp 在这两个提交之间没有变化。
-
-主线程读取手机的任务图标时会先取加载锁，再查询资源缓存。后台载入七层场景时，资源注册完成的 `changed` 通知会反过来申请加载锁。FP1 保持注册的原子性，只把工作线程在这一段产生的通知推迟到释放缓存锁之后，也不解除资源自己已有的信号阻塞。保留手机预热和地图异步加载。
+手机图标预热和楼层异步加载会同时访问资源缓存。上游的 [Resource::set_path](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/core/io/resource.cpp#L79-L118) 在注册路径时已不再调用 `emit_changed()`，不会沿该回调逆序取锁。旧版的 FP1 延迟通知补丁不再需要。游戏仍然并行预热，下面的交接测试会复查两张地图的冷读、图标缓存和显式变更通知。
 
 ## 导出 3D 标牌时只读取材质属性
 
-`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。用本节以下三份补丁一起编译编辑器。编辑器和模板要成套更新。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
+`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。两份补丁沿用首次引入时的文件名，均须在下面锁定的提交上应用。编辑器和模板要成套更新。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
 
 ## FP2 同时准备街区分页和图形管线
 
@@ -33,11 +31,9 @@ $repo = (Get-Location).Path
 # 将此处改为准备工具链的空目录，包含上面解压得到的 mingw64。
 Set-Location 'D:/godot-build'
 git init godot
-git -C godot fetch --depth=1 https://github.com/godotengine/godot.git 1c20993ef3873430525f437aba20de7a7996c312
+git -C godot fetch --depth=1 https://github.com/godotengine/godot.git 1d0a6fe97e8e19781f4915dafa6f745f795ce73e
 git -C godot checkout --detach FETCH_HEAD
-if ((git -C godot rev-parse HEAD) -ne '1c20993ef3873430525f437aba20de7a7996c312' -or (git -C godot status --porcelain --untracked-files=no)) { throw '需要干净的指定提交' }
-git -C godot apply --unidiff-zero "$repo/Tools/game/godot-d7d1032fc-fp1.patch"
-if ($LASTEXITCODE) { throw 'FP1 补丁不匹配' }
+if ((git -C godot rev-parse HEAD) -ne '1d0a6fe97e8e19781f4915dafa6f745f795ce73e' -or (git -C godot status --porcelain --untracked-files=no)) { throw '需要干净的指定提交' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1c20993ef-shader-export.patch"
 if ($LASTEXITCODE) { throw '标牌烘焙补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1c20993ef-fp2.patch"
@@ -64,7 +60,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1c20993ef-fp2/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp2/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|
@@ -76,7 +72,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 从游戏仓库根目录运行。首次导入会花一些时间。
 
 ```powershell
-$engine = 'Build/tools/godot-4.9-dev-1c20993ef-fp2'
+$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp2'
 $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 & $editor --version
 & "$engine/windows-template/godot.windows.template_release.x86_64.console.exe" --version

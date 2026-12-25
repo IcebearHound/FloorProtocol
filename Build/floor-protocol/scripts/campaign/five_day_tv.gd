@@ -1,5 +1,6 @@
 extends RefCounted
 ## Shared wall-clock programme; each identity retains its own information receipt.
+const Fascia=preload("res://scripts/campaign/television_fascia.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const Screen=preload("res://scripts/campaign/five_day_broadcast_screen.gd")
 const DURATION=191.0
@@ -73,11 +74,12 @@ func setup(world):
 		if not str(node.name).begins_with("TV_") or not node is MeshInstance3D: continue
 		for surface in screen_surfaces(node):
 			var i=int(surface.surface); var old=node.get_active_material(i); var box: AABB=surface.box
-			var shader=Shader.new()
-			shader.code="shader_type spatial; render_mode unshaded, cull_disabled; uniform sampler2D programme: source_color, filter_linear; uniform vec2 origin; uniform vec2 extent; uniform bool powered=false; varying vec2 screen_uv; void vertex(){screen_uv=vec2(1.0)-(VERTEX.xz-origin)/extent;} void fragment(){vec2 p=screen_uv; p.x=(p.x-0.5)*1.75/(4.0/3.0)+0.5; ALBEDO=(!powered || p.x<0.0 || p.x>1.0)?vec3(0.006):texture(programme,p).rgb;}"
+			var front=(node.global_basis*surface.normal).normalized()
+			var bezel=Fascia.fit(node,box,front)
+			var shader=preload("res://shaders/tv_cover.gdshader")
 			var material=ShaderMaterial.new(); material.shader=shader; material.set_shader_parameter("programme",viewport.get_texture()); material.set_shader_parameter("origin",Vector2(box.position.x,box.position.z)); material.set_shader_parameter("extent",Vector2(box.size.x,box.size.z))
-			bindings.append({"node":node,"surface":i,"original":old,"material":material}); node.set_surface_override_material(i,material)
-			screens.append({"node":node,"point":box.get_center(),"name":str(node.name),"front":(node.global_basis*surface.normal).normalized()})
+			bindings.append({"node":node,"surface":i,"original":old,"material":material,"bezel":bezel}); node.set_surface_override_material(i,material)
+			screens.append({"node":node,"point":box.get_center(),"name":str(node.name),"front":front})
 	trace.mark("screen_materials")
 	cinema.setup(self)
 
@@ -86,6 +88,7 @@ func restore():
 	if is_instance_valid(ready_video): ready_video.stop()
 	for binding in bindings:
 		if is_instance_valid(binding.node): binding.node.set_surface_override_material(binding.surface,binding.original)
+		if is_instance_valid(binding.get("bezel")): binding.bezel.queue_free()
 	last_signal=""
 	bindings=[]; screens=[]; sessions={}; cinema_sessions={}; viewport=null; film=null; ready_video=null; reading=false; transport=null; from_tuner=false; tuner=null; record_next=null; record_finish=null; record_complete_view=false; south_tv=null
 
@@ -351,6 +354,7 @@ func set_signal(powered: bool,finished: bool):
 	if not live_image and is_instance_valid(ready_video): ready_video.stop()
 	var source=viewport.get_texture() if live_image else SIGNOFF
 	for binding in bindings:
+		if binding.has("bezel"): Fascia.pilot(binding.bezel,powered)
 		binding.material.set_shader_parameter("powered",powered)
 		binding.material.set_shader_parameter("programme",source)
 

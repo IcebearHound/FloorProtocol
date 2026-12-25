@@ -14,6 +14,7 @@ const Finder=preload("res://scripts/campaign/broadcast_viewfinder.gd")
 const Sound=preload("res://scripts/world_interaction_audio.gd")
 const REPLIES=[.16,.78,1.68]
 var last_time=-INF
+const Answer=preload("res://scripts/campaign/porch_answer.gd")
 var sessions={}
 var next_pulse=0.0
 var saved_ui=true
@@ -202,9 +203,17 @@ func visuals():
 	var mask=4 if available() else 0
 	if is_instance_valid(target) and target.collision_layer!=mask: target.collision_layer=mask
 	var age=street_turn()
+	var on_air=c.public.five_day.event=="D5-01" and is_finite(age)
 	for key in w.actors:
 		if not owns(key): continue
 		var actor=w.actors[key]
+		if actor.avatar.appearance==c.RESIDENT_SKINS[0]:
+			var echo=actor.avatar.skeleton.get_node_or_null("Answer101")
+			if not echo and on_air:
+				echo=Answer.new()
+				echo.listen(actor.avatar,int(int(key.trim_prefix("siege_"))/c.RESIDENT_SKINS.size())%3)
+			if echo and (on_air or echo.show_key):
+				echo.answer(age-REPLIES[echo.chorus]-.18,on_air and not actor.moving)
 		# The street turns in three waves. Only turn the visible rig, never
 		# the host's collision body, pursuit heading or saved home position.
 		if age<3. or actor.has_meta("turning"):

@@ -19,15 +19,23 @@ static func steps(map: Node3D,layer: int) -> Array:
 	jobs.append(preload("res://scripts/campaign/paving_relay.gd").install.bind(home))
 	if not home.has_node("Washrooms"):
 		jobs.append(preload("res://scripts/campaign/sanitary_ware.gd").fit.bind(home,visual,layer))
+	if not home.has_node("SlipperBath"):
+		jobs.append(preload("res://scripts/campaign/enamel_bath.gd").install.bind(home,visual,layer))
 	if not home.has_node("ReadingRoom"):
+		jobs.append(preload("res://scripts/campaign/oak_flight.gd").fit.bind(home,visual,layer))
 		jobs.append(bedrooms.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/bedside_radio.gd").shelves.bind(home,visual,layer))
 		jobs.append(living.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/ink_bay.gd").fit.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/drawing_room.gd").fit.bind(home,visual))
+		jobs.append(preload("res://scripts/campaign/television_fascia.gd").controls.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/tea_room.gd").fit.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/kitchen_island.gd").fit.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/cold_shelves.gd").fit.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/bench_wall.gd").fit.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/garden_rack.gd").fit.bind(home,visual,layer))
 		jobs.append(utility.bind(home,visual,layer))
+		jobs.append(preload("res://scripts/campaign/willow_linen.gd").install.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/home_range.gd").install.bind(home,visual,layer))
 		jobs.append(preload("res://scripts/campaign/home_tabletop.gd").telephone.bind(home,visual,layer))
 		jobs.append(porch.bind(home))
@@ -117,10 +125,6 @@ static func bedrooms(home,visual,layer):
 static func living(home,visual,layer):
 	var b=Props.new()
 	b.runner(Vector3(3.688,.478,4.54),Vector2(2.97,2.74),Color("965441"))
-	b.cushion(Vector3(3.293,1.148,2.573),b.CLAY,.2)
-	b.cushion(Vector3(4.683,1.146,2.617),b.JADE,-.34)
-	b.cushion(Vector3(4.004,1.135,6.29),b.IVORY,-2.83)
-	b.cushion(Vector3(2.44,1.14,6.136),b.CLAY,2.51)
 	b.mount(home,"SittingRoom",layer)
 	b=Props.new()
 	# The charger, bowl and vase share the west end of the table. The three

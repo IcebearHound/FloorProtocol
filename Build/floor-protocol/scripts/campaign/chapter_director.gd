@@ -1587,6 +1587,8 @@ func input(event: InputEvent) -> bool:
 	var previous=handling_input; var previous_cache=input_aim_cache
 	handling_input=true; input_aim_cache={}
 	var consumed=dispatch_input(event)
+	if consumed and event.is_action_pressed("jump") and is_instance_valid(game.local_player):
+		game.local_player.consume_jump()
 	handling_input=previous; input_aim_cache=previous_cache
 	return consumed
 func dispatch_input(event: InputEvent) -> bool:
@@ -1620,6 +1622,10 @@ func dispatch_input(event: InputEvent) -> bool:
 			if not event.echo and five_day.pizza.can_raise(game.multiplayer.get_unique_id()): request("five_meal_toast","")
 			return true
 		if seated_key in [KEY_E,KEY_Q,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J,KEY_T,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]: return true
+	# A seated gaze can cross the archive or a delivery. It cannot
+	# operate them. Give Q/Space to the seat before any of those handlers.
+	if event is InputEventKey and is_instance_valid(game.local_player) and not furniture.session(game.local_player.peer_id).is_empty():
+		if furniture.input(event): return true
 	# The trapped hand owns its keys before any doors, bags or tool slots
 	# behind the camera. Pause, full screen and chat remain available.
 	if event is InputEventKey and not game.ui_block and game.pointer.gameplay() and preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.get("five_day",{}),game.multiplayer.get_unique_id()):
@@ -2430,6 +2436,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.tap={}
 	icon_hints.pad=null
 	icon_hints.above_hands=false
+	icon_hints.resting=false
 	if not camera_install.key.is_empty() or vitals.view.busy() or handbook.phone.camera_app.live:
 		prompt.text=""
 		icon_hints.sites=[]; icon_hints.handle=null
@@ -2447,6 +2454,13 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
+			if not furniture.session(player.peer_id).is_empty():
+				five_day.refresh_hold_attempt("")
+				interaction_indicator.reset()
+				crosshair.hide()
+				icon_hints.resting=true
+				prompt.text=furniture.hint("")
+				return
 			if five_day.night.door_view(public) or five_day.pizza.seated(player.peer_id) or five_day.medical_care.rest.sleeping():
 				five_day.refresh_hold_attempt("")
 				if is_instance_valid(interaction_indicator): interaction_indicator.reset()

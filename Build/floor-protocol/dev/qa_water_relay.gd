@@ -10,7 +10,7 @@ func expected_event(): return "D4-02"
 
 func owner_route():
 	var source=OS.get_environment("FLOOR_RELAY_SAVE")
-	if not check(c.model.load_game(source) and c.model.data.five_day.event==expected_event(),"actual day-four checkpoint"): return
+	if not check(c.model.load_game(source) and c.model.data.five_day.event==expected_event(),"actual checkpoint "+expected_event()): return
 	if not check(c.model.data.members.has(game.reconnect_token.sha256_text()) and c.model.save_game(),"preserve the saved household"): return
 	game.listen_port=port
 	game.boot_args.append("--host-test"); game.host_game(); game.boot_args.remove_at(game.boot_args.size()-1)

@@ -38,7 +38,13 @@ func setup(world):
 # Preparing the five-day actors comes before fitting the interior
 # hardware. Activation, unlike staging, sees the finished door in both
 # a fresh house and a preheated one.
+var shower: ShaderMaterial
+var handprint=false
 func bind_leaves():
+	var pane=c.map.get_node_or_null("Buildings/HouseA/Frosted/Shower_Door")
+	shower=pane.material_override if pane else null
+	handprint=false
+	if shower: shower.set_shader_parameter("pressed",false)
 	for room in lamps:
 		door_meshes[room]=[]
 		var pivot=c.door_pivot(DOORS[room])
@@ -47,6 +53,7 @@ func bind_leaves():
 		for mesh in pivot.find_children("*","MeshInstance3D",true,false): door_meshes[room].append({"node":mesh,"position":mesh.position})
 
 func restore():
+	shower=null
 	for handle in spindles.values():
 		if is_instance_valid(handle): handle.press(0.)
 	spindles.clear()
@@ -298,6 +305,12 @@ func tick_replay(state: Dictionary,delta: float):
 
 func visuals(delta: float):
 	var s=c.public.five_day.world.get("intrusion",{})
+	# Only the visitor at the west room leaves a mark inside that room.
+	# Activated is a replicated, saved list, not a timer in the shader.
+	var touched="room0" in s.get("activated",[])
+	if shower and touched!=handprint:
+		handprint=touched
+		shower.set_shader_parameter("pressed",touched)
 	for key in ["shutter","inner"]:
 		var seconds=float(s.get("damage_seconds" if key=="shutter" else "inner_seconds",0))
 		var beat=int(seconds/1.5)

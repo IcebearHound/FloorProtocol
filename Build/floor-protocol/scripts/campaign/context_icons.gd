@@ -28,6 +28,7 @@ var drawn_tap={}
 var handle: Node3D
 var drive_axis=null
 var above_hands=false
+var resting=false
 var grip={}
 var wrist: Control
 
@@ -87,7 +88,7 @@ func rebuild(value: String):
 			add_child(cap); use_chips=true
 		elif Prompt.width(key,hint)<=size.x:
 			var chip=Prompt.new()
-			chip.configure(key,hint,not use_chips)
+			chip.configure(key,hint,not use_chips and not resting)
 			add_child(chip); use_chips=true
 		else:
 			var full=FieldInfo.new()
@@ -142,6 +143,9 @@ func _process(_delta):
 			if not chip is Prompt or chip.binding not in ["按住 F","按住 C"]: continue
 			var active=drive_axis==(-1 if chip.binding=="按住 F" else 1)
 			if active!=chip.primary: chip.primary=active; chip.queue_redraw()
+	# Leave the television, sight lines and centre of the screen clear.
+	# A seated player needs an exit key, not an aim reticle.
+	if resting: top=minf(source.get_parent().size.y-80.,816.)-height
 	if is_notice: top=minf(752.,827.-height)
 	if is_instance_valid(handle) and not occupied:
 		var eye=get_viewport().get_camera_3d()

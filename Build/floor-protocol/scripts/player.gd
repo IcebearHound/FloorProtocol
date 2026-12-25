@@ -134,6 +134,7 @@ var grounded=true
 var shoulder_turn=false
 var rail_heading=INF
 var jump_buffer=0.0
+var jump_handled_frame=-1
 var ground_grace=0.0
 var equipment: SkeletonModifier3D
 var motion_guard=preload("res://scripts/player_motion_guard.gd").new()
@@ -601,7 +602,7 @@ func _physics_process(delta):
 	velocity.x=horizontal_velocity.x; velocity.z=horizontal_velocity.y
 	var skill_block=guided or partner!=null or (is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked())
 	if trace: trace.mark("player/input_velocity")
-	step_vertical(delta,can_move and not monitor and not inventory.bag_open and not inventory.busy(self) and not skill_block,can_move and not skill_block and Input.is_action_just_pressed("jump"))
+	step_vertical(delta,can_move and not monitor and not inventory.bag_open and not inventory.busy(self) and not skill_block,can_move and not skill_block and jump_pressed())
 	if trace: trace.mark("player/vertical")
 	var foot_start=global_position
 	var fall_velocity=velocity.y
@@ -654,6 +655,16 @@ func _physics_process(delta):
 		var strength=pow(1-impact_age/.48,2)
 		camera.rotation.x+=sin(impact_age*63)*.045*strength; camera.rotation.z+=sin(impact_age*47)*.035*strength
 	if trace: trace.mark("player/view_feedback")
+
+# Accepting a viewport event doesn't consume Input's next physics edge.
+# Bind the exclusion to the same tick as Godot, including a tap delivered
+# inside physics_frame. The following press is not on a cooldown.
+func consume_jump():
+	jump_handled_frame=Engine.get_physics_frames()+1
+	jump_buffer=0.
+
+func jump_pressed() -> bool:
+	return Input.is_action_just_pressed("jump") and Engine.get_physics_frames()!=jump_handled_frame
 
 func step_vertical(delta: float,allowed: bool,pressed: bool):
 	ground_grace=.09 if has_floor_support() else maxf(0,ground_grace-delta)

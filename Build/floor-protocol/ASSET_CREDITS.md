@@ -295,6 +295,7 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 `assets/fieldwork/` 中的原画和材质由 OpenAI 图像生成工具为本项目制作。场景中的五金、布面、机身和读数分别由游戏网格与实时状态组成。
 
+- `river_editions`、`rubber_leaf`：《槐荫》第 06、07 期的木刻风封面和橡皮树叶面。客厅杂志与卧室合订本共用两幅印样，叶脉沿每片卷叶的中脊展开。
 - `foyer_oil`、`old_brass`、`porch_number`、`forget_me_not`：磨旧的入户门漆、黄铜、槐荫里 A02 搪瓷门牌、褪色碎花棉布。
 - `carton`、`waybill`、`polyfoam`、`cold_chain`、`dispatch`：瓦楞纸、槐荫驿站面单、发泡保温层、冷链贴纸和喜鹊搪瓷站牌。收件信息、单号和签收状态由场景排印。
 - `folded_linen`、`blue_stock`：街区折图与深蓝晒图的空白纸张，使用 OpenAI ImageGen 生成。街道、检修通道、路线和标记均由实际场景与当前进度绘制。

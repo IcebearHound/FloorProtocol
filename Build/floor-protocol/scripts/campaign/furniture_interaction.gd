@@ -56,21 +56,41 @@ func add_furniture(mesh: MeshInstance3D,building: String,group: Node3D):
 	var bounds=mesh.global_transform*mesh.mesh.get_aabb()
 	if bounds.size.y<.25 or bounds.size.x<.30 or bounds.size.z<.30: return
 	var key="furniture_"+building.to_lower()+"_"+str(mesh.name)
-	var area=Area3D.new(); area.name=key; area.collision_layer=4; area.collision_mask=0; group.add_child(area)
-	area.global_position=bounds.get_center(); area.set_meta("campaign_target",key)
-	area.set_meta("title","床 · 躺下休息" if bed else "沙发 · 坐下" if "sofa" in name_tag else "椅子 · 坐下")
-	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=bounds.size; area.add_child(shape)
-	c.targets[key]=area
+	var sofa=preload("res://scripts/campaign/drawing_room.gd")
+	if building=="A02" and str(mesh.name)==sofa.CASE: return # Archive, not a chair.
+	if building=="A02" and sofa.SEATS.has(str(mesh.name)):
+		var home=c.map.get_node("Buildings/HouseA")
+		var places=sofa.SEATS[str(mesh.name)]
+		for i in places.size():
+			var row=places[i]
+			var here=home.to_global(row[0])
+			var hit=Vector3(row[1].x-.01,.69,row[1].z-.01)
+			var cell=AABB(here-hit*.5+Vector3.UP*.107,hit)
+			var front=Basis(Vector3.UP,row[2])*Vector3.FORWARD
+			var place=here+front*(.064 if i!=3 else .19)
+			# The seated motion puts the sole 18 cm below the root.
+			# Both couches share the rug; the thicker foam compresses.
+			place.y=home.to_global(Vector3.UP*sofa.FLOOR).y+.181
+			put(group,key+("_"+str(i+1) if i else ""),"沙发 · 坐下",cell,place,row[2],false)
+		return
 	var at=bounds.get_center(); at.y=bounds.position.y+(.92 if bed else .18)
 	var facing=seat_facing(mesh,bounds)
 	# Player cameras and the avatar's standing front use local -Z.
 	var yaw=atan2(facing.x,facing.z) if bed else atan2(-facing.x,-facing.z)
-	furniture[key]={"point":at,"yaw":yaw,"bed":bed,"bounds":bounds,"key":key}
+	var title="床 · 躺下休息" if bed else "沙发 · 坐下" if "sofa" in name_tag else "椅子 · 坐下"
+	put(group,key,title,bounds,at,yaw,bed)
 	if bed:
 		var room=int(name_tag.trim_prefix("bed_"))-1
 		var house="HouseA" if building=="A02" else "HouseB"
 		var alias=c.Layout.scoped(house,"bed" if room==0 else "bed_room_"+str(room))
 		furniture[alias]=furniture[key]
+
+func put(group: Node3D,key: String,title: String,bounds: AABB,at: Vector3,yaw: float,bed: bool):
+	var area=Area3D.new(); area.name=key; area.collision_layer=4; area.collision_mask=0; group.add_child(area)
+	area.global_position=bounds.get_center(); area.set_meta("campaign_target",key); area.set_meta("title",title)
+	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=bounds.size; area.add_child(shape)
+	c.targets[key]=area
+	furniture[key]={"point":at,"yaw":yaw,"bed":bed,"bounds":bounds,"key":key}
 
 func seat_facing(mesh: MeshInstance3D,bounds: AABB) -> Vector3:
 	# Imported assets use different forward axes. The high backrest/headboard
@@ -88,8 +108,15 @@ func seat_facing(mesh: MeshInstance3D,bounds: AABB) -> Vector3:
 func session(id: int) -> Dictionary:
 	return c.public.get("furniture_sessions",{}).get(str(id),{})
 
+func occupied(key: String,data: Dictionary) -> bool:
+	# A mattress can also be addressed by its room alias. Compare the
+	# registered place, not the name the ray happened to hit.
+	for row in data.get("furniture_sessions",{}).values():
+		if row.key==furniture[key].key: return true
+	return false
+
 func available(key: String,data: Dictionary) -> bool:
-	if not furniture.has(key): return false
+	if not furniture.has(key) or occupied(key,data): return false
 	if not furniture[key].bed: return true
 	# Waking to a sound and group sleep own the mattress. Q is a
 	# reversible nap, never an alternative way of passing the night.
@@ -109,7 +136,7 @@ func input(event: InputEvent) -> bool:
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if not session(c.game.local_player.peer_id).is_empty():
 		if code in [KEY_Q,KEY_SPACE]: c.request("furniture","leave",""); return true
-		return code in [KEY_E,KEY_C]
+		return code in [KEY_E,KEY_C,KEY_F,KEY_R,KEY_T,KEY_V,KEY_J]
 	if code not in [KEY_E,KEY_Q]: return false
 	var key=c.aim()
 	if available(key,c.public) and code==(KEY_Q if furniture[key].bed else KEY_E): c.request("furniture","rest",key); return true
@@ -125,12 +152,14 @@ func transact(id: int,value: String,key: String):
 		var at=Vector3(row.exit[0],row.exit[1],row.exit[2])
 		if not c.residential_space.clear_position(c,at): c.send_message(id,"起身位置被挡住了，请同伴让开。"); return
 		release(id); return
-	if value!="rest" or not available(key,c.model.data) or p.downed or p.hidden or p.traversing or p.lift_riding or p.carrying_cargo() or c.life_view.sleeping: return
+	if value!="rest" or not furniture.has(key) or p.downed or p.hidden or p.traversing or p.lift_riding or p.carrying_cargo() or c.life_view.sleeping: return
 	if not c.Reach.accessible(p,c.targets[key],2.2): return
 	if not session(id).is_empty(): return
+	if not available(key,c.model.data):
+		# Two inputs might have crossed before either peer saw the owner.
+		if occupied(key,c.model.data): c.send_message(id,"这里已有同伴，请换一个位置。")
+		return
 	var item=furniture[key]
-	for row in c.model.data.get("furniture_sessions",{}).values():
-		if row.key==item.key: c.send_message(id,"这里已有同伴，请换一个位置。"); return
 	var at=item.point
 	key=item.key
 	if not c.model.data.has("furniture_sessions"): c.model.data.furniture_sessions={}
@@ -171,24 +200,37 @@ func restore(p):
 		p.avatar.transform=saved[p.peer_id].avatar; saved.erase(p.peer_id)
 	p.avatar.set_meta("sleep_pose",false); p.avatar.locomotion="idle"; p.collision_mask=9
 	p.motion_guard.air_since=-1; p.campaign_pose_history.clear()
-	if p.local: p.camera.position=Vector3(0,1.64,0); p.camera.rotation.z=0
+	if p.local:
+		p.camera.position=Vector3(0,1.64,0)
+		p.camera.rotation=Vector3(p.pitch,angle_difference(p.rotation.y,p.yaw),0)
 
 func pose(p,delta: float=0.0) -> bool:
 	var row=session(p.peer_id)
 	if row.is_empty() or p.downed or c.life_view.sleeping:
 		if saved.has(p.peer_id): restore(p)
 		return false
-	if not saved.has(p.peer_id): saved[p.peer_id]={"avatar":p.avatar.transform}
+	if not saved.has(p.peer_id):
+		saved[p.peer_id]={"avatar":p.avatar.transform,"heading":p.yaw,"pitch":p.pitch}
+		p.yaw=float(row.yaw)
+		if p.local and not row.bed:p.pitch=0.
 	var t=smoothstep(0,.85,float(c.public.total_time)-float(row.started))
 	var at=Vector3(row.point[0],row.point[1],row.point[2]); var start=Vector3(row.exit[0],row.exit[1],row.exit[2])
 	p.position=start.lerp(at,t); p.target_pos=p.position; p.velocity=Vector3.ZERO; p.collision_mask=0
-	p.rotation.y=float(row.yaw); p.yaw=p.rotation.y; p.target_yaw=p.yaw
+	# Mouse deltas accumulate in an unwrapped yaw. Limit them in that
+	# same space: normalising a fast sweep first can turn the head back.
+	var axis=float(row.yaw)
+	var head=clampf(p.yaw-axis,-1.66,1.66) if p.local and not row.bed else 0.
+	p.face_yaw(axis)
+	p.yaw=axis+head; p.target_yaw=axis
 	p.avatar.moving=false; p.avatar.locomotion="sleep" if row.bed and t>.8 else "seated"
 	p.avatar.set_meta("sleep_pose",bool(row.bed)); p.avatar.transform=saved[p.peer_id].avatar
 	if row.bed:
 		p.avatar.position+=Vector3(0,0,.80)*t; p.avatar.basis=Basis(Vector3.RIGHT,-PI*.5*t)*p.avatar.basis
 	if p.local:
 		p.camera.position=Vector3(0,lerpf(1.64,.22 if row.bed else 1.04,t),0)
-		p.camera.rotation=Vector3(p.pitch-(.9*t if row.bed else 0),0,0); p.camera.cull_mask=1048571
+		var from=angle_difference(p.rotation.y,saved[p.peer_id].heading) if not row.bed else 0.
+		var tilt=p.pitch-.9*t if row.bed else lerpf(saved[p.peer_id].pitch,p.pitch,t)
+		p.camera.rotation=Vector3(tilt,wrapf(from*(1.-t)+head,-PI,PI),0)
+		p.camera.cull_mask=1048571
 		p.arm_motion.conceal(); p.lamp.visible=false; p.update_stamina(delta,false)
 	return true

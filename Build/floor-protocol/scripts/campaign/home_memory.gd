@@ -180,13 +180,11 @@ func hang_clock():
 	disc(rim,.145,.019,.016,red)
 
 func clock_display(mesh: MeshInstance3D,flat: bool):
-	# Cover just the baked display. Preserve the authored case and its buttons.
 	var tr=global_transform.affine_inverse()*mesh.global_transform
 	var face=pivot(self,"Alarm",tr.origin)
 	face.basis=tr.basis.orthonormalized()*Basis(Vector3.RIGHT,PI/2-(0.0 if flat else .156))
-	face.position+=face.basis.z*(.074 if flat else .070)+Vector3.UP*(0.0 if flat else .002)
-	box(face,Vector3.ZERO,Vector3(.232,.102,.005),ink)
-	var led=letters(face,Vector3(0,0,.006),"08:00",.074,Color("f16243"),DIGITS)
+	preload("res://scripts/campaign/bedside_radio.gd").set_on_table(face,mesh,layer,flat)
+	var led=letters(face,Vector3(0,.074,.084),"08:00",.071,Color("f16243"),DIGITS)
 	led.shaded=false; clocks.append(led)
 
 func stair_edges():
