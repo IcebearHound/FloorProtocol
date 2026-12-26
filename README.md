@@ -8,7 +8,7 @@
 
 ## 在 Windows 上试玩
 
-从 [Releases](https://github.com/IcebearHound/FloorProtocol/releases) 获取 Windows 预览时，把该版所有 `.zip.001`、`.zip.002` 等分卷放在同一目录，用 7-Zip 打开第一卷，解压整个文件夹，运行 **FloorProtocol.exe**，不用另装引擎。用源码试玩时，本机配好下方的引擎后，双击 **本层须知开发预览.cmd**。两种入口分开存档。联机时请使用同一个版本，点值班桌上的电话创建或加入房间。
+从 [Releases](https://github.com/IcebearHound/FloorProtocol/releases) 获取 Windows 预览时，把该版所有 `.zip.001`、`.zip.002` 等分卷放在同一目录，用 7-Zip 打开第一卷，解压整个文件夹，运行 **FloorProtocol.exe**，不用另装引擎。GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试玩时，本机配好下方的引擎后，双击 **本层须知开发预览.cmd**。两种入口分开存档。联机时请使用同一个版本，点值班桌上的电话创建或加入房间。
 
 第一次选「开始调查」。如果已有调查记录，可以换一本空白卷。按 **Esc** 查看当前卷号和存入时间，绿色印章表示写入成功。联机时由房主保存。
 
@@ -28,7 +28,7 @@
 
 首次从 GitHub 获取工程：
 
-1. 安装 Git 和 [Git LFS](https://git-lfs.com/)，登录有权访问此私有仓库的 GitHub 账号。用以下命令克隆，确保取回大文件。
+1. 安装 Git 和 [Git LFS](https://git-lfs.com/)，用以下命令克隆公开仓库，确保取回大文件。
 
    ```powershell
    git lfs install
@@ -44,7 +44,7 @@
 
 ## 开发与导出
 
-工程根目录是 `Build/floor-protocol/`，入口场景是 `scenes/startup.tscn`。请保留 `.uid`、`.import`、场景包和项目内的转换资源。仓库只收录游戏工程使用的资源，不含独立素材库、引擎、个人存档、旧试玩包或本机验收目录。第三方素材仅限授权项目使用，勿公开仓库或单独分发素材。
+工程根目录是 `Build/floor-protocol/`，入口场景是 `scenes/startup.tscn`。请保留 `.uid`、`.import`、场景包和项目内的转换资源。仓库只收录游戏工程使用的资源，不含独立素材库、引擎、个人存档、旧试玩包或本机验收目录。第三方素材的使用和再分发遵循各自许可。请勿将它们另打包成素材库分发。
 
 编辑器和 Windows 发布模板都应报告 `4.9.dev.floorprotocol2.1d0a6fe97`。不要用官方 CI 标为 `Editor w/o deprecated code` 的编辑器替换，它关闭了旧动画兼容支持。首次导入完成后，关掉编辑器，在仓库根目录用 PowerShell 运行：
 
@@ -80,7 +80,7 @@ python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobb
 
 比较同一显卡、画质和存档阶段的 `frames.tsv`。分开看加载、走动、面板和读回截图的耗时；`p_draw` 是按需编译的累计次数，判断卡顿要看前后差值。Forward+ 在街区、监控和手持物件上使用同一个采样数。低档用 80% 线性分辨率和 FXAA，中档用原生分辨率和 SMAA，高档用 112.5% 和 SMAA。UI 保持原分辨率。
 
-确认当前提交就是导出用的源码后再分卷。工具核对这次导出的文件和测试记录，直接写分卷，验收清单只进 ZIP。解压复查启动后再发布。测试目录含本机路径和临时存档，用完删除，不随包分发。
+确认当前提交就是导出用的源码后再分卷。工具核对这次导出的文件和测试记录，直接写分卷，验收清单只进 ZIP。解压复查启动后再发布。Release 正文放更新说明，附件只放可玩包分卷。测试目录含本机路径和临时存档，用完删除，不随包分发。
 
 ```powershell
 python Tools/game/Pack-GameRelease.py ../FloorProtocol-Windows --project Build/floor-protocol --commit (git rev-parse HEAD) --boot ../fp-check/boot --route ../fp-check/route --lobby ../fp-check/lobby --output ../fp-volumes
