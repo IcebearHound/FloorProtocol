@@ -38,11 +38,11 @@ func _draw():
 			var x=Vector2(i-6,j-4)
 			if x.length_squared()<19:
 				var pos=Vector2(138,161)+x*15.
-				draw_circle(pos+Vector2.DOWN,5,Color("4f5b53"))
-				draw_circle(pos,5,Color("141a19"))
-	draw_circle(Vector2(138,161),82,Color("141a19"),false,4,true)
+				draw_circle(pos+Vector2.DOWN,5,Color("615b56"))
+				draw_circle(pos,5,Color("18171b"))
+	draw_circle(Vector2(138,161),82,Color("18171b"),false,4,true)
 	draw_circle(Vector2(138,161),85,STEEL,false,1,true)
-	rule(253,86,size.x-294,Color("121a19"),116)
+	rule(253,86,size.x-294,Color("17161b"),116)
 	var col=Ink.RED if charge<=20 else AMBER if charge<=50 else MINT
 	draw_circle(Vector2(281,124),7,Ink.RED if sounding else STEEL)
 	word(300,133,"外放中" if sounding else "没电了" if charge==0 else "待机",22,PAPER)

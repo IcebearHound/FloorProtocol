@@ -39,10 +39,10 @@ var preparing=false
 var still_frames=0
 var still_buffer=0.
 
-const WATER=Color("9df2cf")
-const BLACK=Color("0a1011")
-const PANEL=Color("182022")
-const DIM=Color("b4c2bd")
+const AMBER=Color("efc189")
+const BLACK=Color("0d0f16")
+const PANEL=Color("1c1e29")
+const DIM=Color("c0c3cf")
 const TYPE=Bloodlines.BODY
 const PLAY=preload("res://assets/ui/library_icons/Play.svg")
 const PAUSE=preload("res://assets/ui/library_icons/Pause.svg")
@@ -75,11 +75,11 @@ func build(owner,embedded: bool=false):
 	body.add_theme_constant_override("separation",8)
 	add_child(body)
 	var header=strip(body,51,18)
-	stamp=label(header,"",30,WATER)
+	stamp=label(header,"",30,AMBER)
 	stamp.add_theme_font_override("font",Bloodlines.INDEX)
 	stamp.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
 	stamp.custom_minimum_size.x=118
-	stamp.add_theme_stylebox_override("normal",surface(BLACK,WATER,3,6))
+	stamp.add_theme_stylebox_override("normal",surface(BLACK,AMBER,3,6))
 	heading=label(header,"",27)
 	heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	# The curved screen cannot show a desktop tooltip reliably. Print the
@@ -87,7 +87,7 @@ func build(owner,embedded: bool=false):
 	source_tag=label(header,"",19,Bloodlines.WARM)
 	source_tag.name="ReelSource"
 	source_tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	source_tag.add_theme_stylebox_override("normal",surface(Color("0e1719"),Color("9e8061"),2,15))
+	source_tag.add_theme_stylebox_override("normal",surface(Color("141724"),Color("9e8061"),2,15))
 	button(header,"离开   Esc",hud.close_modal).name="LeaveTV"
 	viewer=Control.new(); viewer.name="PlaybackScreen"
 	viewer.custom_minimum_size.y=410
@@ -105,13 +105,13 @@ func build(owner,embedded: bool=false):
 	caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	caption.offset_top=-54; caption.z_index=1
 	caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	caption.add_theme_stylebox_override("normal",surface(Color("0a1011ed"),BLACK,0,12))
+	caption.add_theme_stylebox_override("normal",surface(Color("0d0f16ed"),BLACK,0,12))
 	caption.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	progress=HSlider.new(); progress.name="PlaybackProgress"; progress.step=.1
 	progress.custom_minimum_size.y=28; progress.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	progress.tooltip_text="拖动定位"
 	for state in ["slider","grabber_area","grabber_area_highlight"]:
-		var track=surface(BLACK if state=="slider" else WATER,BLACK,0,0)
+		var track=surface(BLACK if state=="slider" else AMBER,BLACK,0,0)
 		track.content_margin_top=4; track.content_margin_bottom=4
 		progress.add_theme_stylebox_override(state,track)
 	body.add_child(progress)
@@ -122,7 +122,7 @@ func build(owner,embedded: bool=false):
 	pause_button.custom_minimum_size.x=144; pause_button.tooltip_text="空格  暂停 / 继续"
 	button(deck,"",step.bind(1),NEXT).tooltip_text="下一段"
 	button(deck,"重播   R",replay,REPLAY)
-	status=label(deck,"",24,WATER)
+	status=label(deck,"",24,AMBER)
 	status.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	var bank=strip(body,69,7)
@@ -158,10 +158,10 @@ func button(parent: Node,text: String,action: Callable,icon: Texture2D=null) -> 
 	result.add_theme_constant_override("icon_max_width",25)
 	result.icon=icon
 	if text.is_empty(): result.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	result.add_theme_stylebox_override("normal",surface(Color("303a3b"),BLACK,5,16))
-	result.add_theme_stylebox_override("hover",surface(Color("475150"),Bloodlines.WARM,5,16))
+	result.add_theme_stylebox_override("normal",surface(Color("323747"),BLACK,5,16))
+	result.add_theme_stylebox_override("hover",surface(Color("50576c"),Bloodlines.WARM,5,16))
 	result.add_theme_stylebox_override("disabled",surface(PANEL,BLACK,5,16))
-	var selection=surface(WATER,Color("509778"),2,16)
+	var selection=surface(AMBER,Color("aa6938"),2,16)
 	result.add_theme_stylebox_override("pressed",selection)
 	result.add_theme_stylebox_override("hover_pressed",selection)
 	result.add_theme_color_override("font_pressed_color",BLACK)

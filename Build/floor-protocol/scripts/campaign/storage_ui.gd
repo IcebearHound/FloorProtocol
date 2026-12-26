@@ -20,7 +20,7 @@ class Meter extends Control:
 		var tint=GOLD if used==capacity else MINT
 		# A cut metal badge on the cabinet and a lit divider on the cooler.
 		var k=Rect2(2,6,32,43)
-		draw_rect(k,Color("273637")); draw_rect(k,tint,false,1.6)
+		draw_rect(k,Color("2c394c")); draw_rect(k,tint,false,1.6)
 		if cold:
 			draw_line(Vector2(3,21),Vector2(34,21),tint,2.)
 			for y in [10,26]: draw_rect(Rect2(26,y,3,9),tint)
@@ -32,7 +32,7 @@ class Meter extends Control:
 		draw_string(Ink.INDEX,Vector2(size.x-74,28),"%02d / %02d"%[used,capacity],HORIZONTAL_ALIGNMENT_RIGHT,72,20,tint)
 		var unit=(size.x-50.)/capacity
 		for i in capacity:
-			draw_rect(Rect2(51+i*unit,41,unit-4.,5),tint if i<used else Color("465655"))
+			draw_rect(Rect2(51+i*unit,41,unit-4.,5),tint if i<used else Color("4d5c72"))
 
 class Transfer extends Control:
 	var take=true
@@ -45,7 +45,7 @@ class Transfer extends Control:
 		var tint=MINT if take else GOLD
 		var sign=1 if take else -1
 		if not enabled: tint=Ink.MUTED
-		draw_rect(Rect2(0,0,size.x,49),Color("202e2f"))
+		draw_rect(Rect2(0,0,size.x,49),Color("233042"))
 		draw_rect(Rect2(0,0,3,49),tint)
 		if enabled:
 			var head=Vector2(31+sign*11,25)

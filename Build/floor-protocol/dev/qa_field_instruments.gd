@@ -36,6 +36,7 @@ func drill():
 	await tap(KEY_B)
 	await create_timer(.3).timeout
 	check(c.panel.visible and bars.all(func(bar): return not bar.is_visible_in_tree()) and not inv.slots.visible,"inventory suppresses field controls")
+	await capture("pack")
 	await tap(KEY_ESCAPE)
 	await create_timer(.7).timeout
 	check(bars.all(func(bar): return bar.is_visible_in_tree()),"inventory dismissal restores field controls")

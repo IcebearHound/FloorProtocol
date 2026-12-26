@@ -8,7 +8,7 @@ const MINT=Color("a5dac8")
 const PAPER=Color("dbcdb1")
 const PEN=Color("292c29")
 const SEAL=Color("943929")
-const STEEL=Color("3d4845")
+const STEEL=Color("4c4950")
 var c
 var dock: HBoxContainer
 
@@ -49,21 +49,21 @@ func rule(x: float,y: float,w: float,col: Color,h: float=1):
 
 func plate(title: String,serial: String):
 	var bounds=Rect2(Vector2.ZERO,size)
-	draw_rect(bounds,Color("252d2d"))
-	draw_rect(bounds.grow(-1),Color("55605a"),false,2)
-	draw_rect(bounds.grow(-6),Color("1b2120"),false)
+	draw_rect(bounds,Color("2e2c30"))
+	draw_rect(bounds.grow(-1),Color("71645c"),false,2)
+	draw_rect(bounds.grow(-6),Color("201e21"),false)
 	for point in [Vector2(18,18),Vector2(size.x-18,18),Vector2(18,size.y-18),size-Vector2(18,18)]:
-		draw_circle(point,6,Color("141918"))
-		draw_circle(point-Vector2.ONE,4,Color("75817b"))
+		draw_circle(point,6,Color("17161a"))
+		draw_circle(point-Vector2.ONE,4,Color("94877b"))
 		draw_line(point-Vector2(4,-2),point+Vector2(2,-4),PEN,2,true)
 	word(40,44,title,22,PAPER)
 	word(0,43,serial,19,Ink.MUTED,size.x-40,HORIZONTAL_ALIGNMENT_RIGHT,Ink.INDEX)
-	rule(39,60,size.x-78,Color("535d57"))
+	rule(39,60,size.x-78,Color("685d58"))
 
 func meter(x: float,y: float,w: float,ratio: float,col: Color,segments: int=20):
 	var step=w/segments
 	for i in segments:
-		rule(x+i*step,y,step-3,col if float(i)/segments<ratio else Color("374340"),15)
+		rule(x+i*step,y,step-3,col if float(i)/segments<ratio else Color("464147"),15)
 
 func tag(title: String,serial: String):
 	draw_rect(Rect2(Vector2.ZERO,size),PAPER)
@@ -71,7 +71,7 @@ func tag(title: String,serial: String):
 	rule(0,7,size.x,Color("f5e7c8"),2)
 	for y in range(15,int(size.y),10): rule(53,y,2,Color("928469"),5)
 	draw_circle(Vector2(26,size.y*.5),13,Color("9e8057"))
-	draw_circle(Vector2(26,size.y*.5),8,Color("141a19"))
+	draw_circle(Vector2(26,size.y*.5),8,Color("17171e"))
 	word(80,54,title,26,PEN)
 	word(0,53,serial,21,SEAL,size.x-26,HORIZONTAL_ALIGNMENT_RIGHT,Ink.INDEX)
 	rule(80,71,size.x-106,Color("827961"),2)

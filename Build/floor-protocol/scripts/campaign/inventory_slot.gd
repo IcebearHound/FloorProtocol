@@ -28,7 +28,7 @@ func _init():
 	quantity.offset_left=6; quantity.offset_right=-8; quantity.offset_top=4; quantity.offset_bottom=-5
 	quantity.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; quantity.vertical_alignment=VERTICAL_ALIGNMENT_BOTTOM
 	quantity.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	quantity.add_theme_color_override("font_color",Color("f4f0e5")); quantity.add_theme_color_override("font_outline_color",Color("101614"))
+	quantity.add_theme_color_override("font_color",Color("f4f0e5")); quantity.add_theme_color_override("font_outline_color",Color("0e1420"))
 	quantity.add_theme_constant_override("outline_size",4)
 func keycap(index: int):
 	key_number=Label.new(); key_number.mouse_filter=Control.MOUSE_FILTER_IGNORE; key_number.position=Vector2(5,1)
@@ -61,11 +61,11 @@ func mark(selected: bool):
 func _draw():
 	if not pocket: return
 	var amber=Color("f3bd7e")
-	var mint=Color("92c4b7")
+	var ice=Color("adcff6")
 	if item.is_empty():
 		var mid=(size*.5).round()
 		for dir in [Vector2.UP,Vector2.RIGHT]:
-			draw_line(mid-dir*5,mid+dir*5,Color("445150"),1.5)
+			draw_line(mid-dir*5,mid+dir*5,Color("46546a"),1.5)
 	else:
 		var ink=Color("e6dfd2")
 		if highlighted:
@@ -73,9 +73,9 @@ func _draw():
 			ink=Color("201e1b")
 		draw_string(Registry.BODY,Vector2(2,size.y-6),tag,HORIZONTAL_ALIGNMENT_CENTER,size.x-4,16,ink)
 	if kind=="quick":
-		draw_rect(Rect2(1,1,21,23),amber if highlighted else mint if not item.is_empty() else Color("657370"))
+		draw_rect(Rect2(1,1,21,23),amber if highlighted else ice if not item.is_empty() else Color("72819b"))
 	if get_meta("in_hand",false):
-		draw_rect(Rect2(size.x*.5-10,0,20,3),mint)
+		draw_rect(Rect2(size.x*.5-10,0,20,3),ice)
 
 func show_item(texture: Texture2D,count: int):
 	if pocket:

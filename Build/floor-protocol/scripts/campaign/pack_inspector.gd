@@ -10,7 +10,7 @@ const Text=preload("res://scripts/registry_skin.gd")
 # body or consume a carried stack; documents keep their live printed face.
 const TASKS=["window_boards","replacement_glass","dirty_sheet","cloth","alley_module","contaminated_parcel","dirty_canvas"]
 const MODELS=["flashlight","water","battery","parts","repair_pliers","powerbank","camera","radio","tester","wedge","well_bypass","portable_power","well_toolbox","evac_toolbox","fixed_alarm","strap","hatch_bar","hatch_brace","repair_stock","water_cargo","medical_kit","clinic_crate","care_kit","care_water","care_dressing","parcel","pizza","defibrillator","bandage","medicine","phone"]+preload("res://scripts/campaign/counter_meals.gd").MENU+TASKS+["revival","spiderbot","aid","lure","detector","tool","fuse"]
-const MAT=Color("1f3131")
+const MAT=Color("202d41")
 var surface: SubViewport
 var rig: Node3D
 var spin: Node3D
@@ -63,20 +63,20 @@ func _init():
 
 func _draw():
 	draw_rect(Rect2(Vector2.ZERO,size),MAT)
-	var grid=Color("74979023")
+	var grid=Color("89b4ee26")
 	for x in range(0,ceili(size.x),20): draw_line(Vector2(x,0),Vector2(x,size.y),grid)
 	for y in range(0,ceili(size.y),20): draw_line(Vector2(0,y),Vector2(size.x,y),grid)
 	for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
 		var signv=Vector2.ONE-2*corner
 		var a=size*corner+signv*8
 		for dir in [Vector2.RIGHT,Vector2.DOWN]:
-			draw_line(a,a+signv*dir*14,Color("94b8a8"),2.)
+			draw_line(a,a+signv*dir*14,Color("96b8e1"),2.)
 	if is_instance_valid(rig) and not enlarged:
 		var base=Vector2(size.x*.5,size.y-18)
-		draw_rect(Rect2(base-Vector2(51,12),Vector2(102,24)),Color("112020dd"))
-		draw_arc(base-Vector2(31,0),7,-.55,4.6,20,Color("a2cebb"),1.5,true)
-		draw_polyline(PackedVector2Array([base-Vector2(36,10),base-Vector2(31,7),base-Vector2(35,3)]),Color("a2cebb"),1.4,true)
-		draw_string(Text.BODY,base+Vector2(-16,5),"拖动旋转",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("c1d9cb"))
+		draw_rect(Rect2(base-Vector2(51,12),Vector2(102,24)),Color("0e1827ea"))
+		draw_arc(base-Vector2(31,0),7,-.55,4.6,20,Color("afccef"),1.5,true)
+		draw_polyline(PackedVector2Array([base-Vector2(36,10),base-Vector2(31,7),base-Vector2(35,3)]),Color("afccef"),1.4,true)
+		draw_string(Text.BODY,base+Vector2(-16,5),"拖动旋转",HORIZONTAL_ALIGNMENT_LEFT,-1,14,Color("d0dff1"))
 
 func stage():
 	surface=SubViewport.new()
@@ -237,7 +237,7 @@ func tools():
 	for row in [["LMB","旋转"],["RMB","放大后平移"],["滚轮","缩放"]]:
 		legend.add_child(preload("res://scripts/action_ui.gd").keycap(row[0]))
 		var hint=Label.new(); hint.text=row[1]; hint.add_theme_font_size_override("font_size",16)
-		hint.add_theme_color_override("font_color",Color("cbe3d9")); legend.add_child(hint)
+		hint.add_theme_color_override("font_color",Color("d3e0f1")); legend.add_child(hint)
 		if row[0]!="滚轮":
 			var space=Control.new(); space.custom_minimum_size.x=17; legend.add_child(space)
 

@@ -5,10 +5,10 @@ const Storage=preload("res://scripts/storage.gd")
 const Icons=preload("res://scripts/item_icons.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
 const INK=Color("f4efe5")
-const DIM=Color("b1bdb9")
+const DIM=Color("b9c4d4")
 const GOLD=Color("ffbe80")
 const MINT=Color("8ee2c5")
-const CASE=Color("0c1417f4")
+const CASE=Color("10151ff4")
 const CLOSE=Vector2(1235,98)
 const FACTS={"battery":"终端电量  +45%","aid":"身份暴露  −40","lure":"延时播放  /  3 秒","tool":"职业技能  /  1 次","detector":"扫描附近的异常","fuse":"备用配电  /  B"}
 var panel_ref: WeakRef
@@ -149,7 +149,7 @@ func draw_shelf(h,items: Dictionary,total: int):
 	h.text(Vector2(88,137),title,25,INK)
 	h.text(Vector2(319,137),"%d / %d"%[total,Storage.CAPACITY],19,MINT)
 	for i in Storage.CAPACITY:
-		h.rect(Rect2(89+i*13,176,10,5),MINT if i<total else Color("40514f"))
+		h.rect(Rect2(89+i*13,176,10,5),MINT if i<total else Color("45536a"))
 	if rows==0:
 		var at=Vector2(110,244)
 		var path=PackedVector2Array([Vector2(-8,0),Vector2(7,0),Vector2(14,10),Vector2(33,10),Vector2(40,0),Vector2(55,0),Vector2(55,28),Vector2(-8,28),Vector2(-8,0),Vector2(3,-17),Vector2(44,-17),Vector2(55,0)])
@@ -162,7 +162,7 @@ func draw_shelf(h,items: Dictionary,total: int):
 		if n<1: continue
 		var r=cell(i,0)
 		var hot=i==selected
-		h.rect(r,Color("263b39") if hot else Color("182124"))
+		h.rect(r,Color("354660") if hot else Color("202939"))
 		if hot: highlight(h,r)
 		Icons.draw(h.canvas,key,Rect2(r.position+Vector2(6,3),Vector2(80,80)),true)
 		h.text(r.position+Vector2(97,51),Items.NAMES[key],20,GOLD if hot else INK)
@@ -190,7 +190,7 @@ func draw():
 	for value in items.values(): total+=int(value)
 	if at_case(): draw_drawer(h,items)
 	else:
-		h.rect(Rect2(0,0,1440,900),Color("03080a58"))
+		h.rect(Rect2(0,0,1440,900),Color("050a1358"))
 		draw_shelf(h,items,total)
 	# Inspecting supplies is not a pause. Keep the real clock and the two
 	# active rules, but never render the navigation dial over an item.
@@ -201,7 +201,7 @@ func draw():
 	h.rect(Rect2(974,91,5,75),GOLD)
 	h.text(Vector2(1008,133),"随身背包",27,INK)
 	Prompt.paint(h.canvas,CLOSE,"Esc","收起",false)
-	h.line(Vector2(1008,166),Vector2(1344,166),Color("415050"))
+	h.line(Vector2(1008,166),Vector2(1344,166),Color("47546a"))
 	Icons.draw(h.canvas,key,Rect2(1001,184,113,113),true)
 	h.text(Vector2(1130,225),Items.NAMES[key],25,GOLD)
 	var fact="生命 +40  /  暴露 −40" if key=="aid" and h.game.guidance.campaign_facility() else FACTS[key]
@@ -213,14 +213,14 @@ func draw():
 		var held=p.inventory.amount(item,p)
 		var r=cell(i,1)
 		var capacity=Storage.limit(item)
-		if selected==i: h.rect(r,Color("253a39"))
+		if selected==i: h.rect(r,Color("34455f"))
 		Icons.draw(h.canvas,item,Rect2(r.position+Vector2(6,2),Vector2(44,44)),held>0)
 		var ink=MINT if selected==i else INK if held else DIM
 		h.text(r.position+Vector2(56,31),Items.NAMES[item],19,ink)
 		for bar in capacity:
-			h.rect(Rect2(r.position+Vector2(210+bar*25,19),Vector2(20,9)),MINT if bar<held else Color("40514f"))
+			h.rect(Rect2(r.position+Vector2(210+bar*25,19),Vector2(20,9)),MINT if bar<held else Color("45536a"))
 		h.text(r.position+Vector2(306,32),str(held),21,ink)
-	h.line(Vector2(1008,679),Vector2(1344,679),Color("415050"))
+	h.line(Vector2(1008,679),Vector2(1344,679),Color("47546a"))
 	var buttons=commands(stack)
 	for cmd in buttons: Prompt.paint(h.canvas,cmd.rect.position,cmd.key,cmd.title,side==cmd.which or buttons.size()==1)
 	if buttons.is_empty():

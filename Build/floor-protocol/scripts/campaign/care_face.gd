@@ -136,17 +136,17 @@ func _draw():
 			var on=data.priority==["light","camera"][i]
 			var hot=not b.disabled and (b.is_hovered() or b.has_focus())
 			var col=AMBER if i==0 else MINT
-			var ink=col if on or hot else Color("727b75") if b.disabled else PAPER
+			var ink=col if on or hot else Color("878187") if b.disabled else PAPER
 			var r=b.get_rect()
 			var x=r.position.x; var cx=r.get_center().x
-			draw_rect(r.grow(5),Color("121716"))
-			draw_rect(r,Color("444d48") if hot else Color("313a39"))
+			draw_rect(r.grow(5),Color("12131a"))
+			draw_rect(r,Color("465569") if hot else Color("303b4b"))
 			draw_rect(r,ink if hot else STEEL,false,2)
-			rule(x+1,84,r.size.x-2,Color("646e64"),4)
-			rule(x+1,245,r.size.x-2,Color("1b201d"),11)
+			rule(x+1,84,r.size.x-2,Color("6b7b91"),4)
+			rule(x+1,245,r.size.x-2,Color("202633"),11)
 			draw_rect(Rect2(x+13,97,30,32),ink,false)
 			word(x+13,121,str(i+1),20,ink,30,HORIZONTAL_ALIGNMENT_CENTER,Ink.INDEX)
-			draw_circle(Vector2(r.end.x-25,111),8,Color("121716"))
+			draw_circle(Vector2(r.end.x-25,111),8,Color("12131a"))
 			draw_circle(Vector2(r.end.x-25,111),5,col if on else STEEL)
 			if i==0:
 				draw_arc(Vector2(cx,146),20,2.24,7.18,32,ink,3,true)
@@ -167,7 +167,7 @@ func _draw():
 		word(0,302,caption,18,PAPER,size.x,HORIZONTAL_ALIGNMENT_CENTER)
 	elif key=="five_medical_lamp":
 		plate("应急灯","A-02     DC")
-		rule(38,89,size.x-76,Color("141b19"),126)
+		rule(38,89,size.x-76,Color("161c29"),126)
 		var col=AMBER if data.fixed and data.seconds<300 else MINT
 		word(62,148,"还未固定" if not data.fixed else "%02d:%02d"%[data.seconds/60,data.seconds%60],38,col)
 		word(0,146,"未接入" if not data.fixed else "换电池" if data.seconds<300 else "照明稳定",20,col,size.x-62,HORIZONTAL_ALIGNMENT_RIGHT)

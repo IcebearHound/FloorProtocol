@@ -7,7 +7,7 @@ const LABEL=preload("res://assets/fieldwork/shelter_tag.png")
 const CREAM=Color("f2e9cf")
 const AMBER=Color("ffbf72")
 const ACCEPTED=Color("8de9bd")
-const INK=Color("0a1112")
+const INK=Color("0a101a")
 const COLS=6
 var data: Dictionary
 
@@ -29,18 +29,18 @@ func _draw():
 	var rows=data.tray.size()
 	var count=ceili(rows/float(COLS))
 	var panel=Rect2(0,0,340,64+52*count)
-	draw_rect(panel.grow(2),Color("080d0eb3"))
-	draw_rect(panel,Color("101c1df1"))
+	draw_rect(panel.grow(2),Color("090d16b3"))
+	draw_rect(panel,Color("171e2cf1"))
 	draw_rect(Rect2(0,0,3,panel.size.y),AMBER if active else CREAM)
 	var center=Vector2(35,30)
 	draw_circle(center,21,INK,true,-1,true)
-	draw_arc(center,22,-PI*.5,1.5*PI,64,Color("4b5655"),3,true)
+	draw_arc(center,22,-PI*.5,1.5*PI,64,Color("4d5869"),3,true)
 	if data.fraction>0: draw_arc(center,22,-PI*.5,TAU*data.fraction-PI*.5,64,AMBER,3.5,true)
 	draw_string(get_theme_default_font(),center+Vector2(-19,8),"E",HORIZONTAL_ALIGNMENT_CENTER,38,22,AMBER)
 	var entry=data.tray[data.index]
 	var what=entry.info if entry.key=="radio" else entry.title+" ×"+str(entry.amount)
 	text(Vector2(69,27),213,what,20,CREAM)
-	text(Vector2(69,48),198,"松手即停" if active else "按住装箱",15,Color("b2c2bd") if active else AMBER)
+	text(Vector2(69,48),198,"松手即停" if active else "按住装箱",15,Color("b9c5d7") if active else AMBER)
 	text(Vector2(253,45),69,str(data.index+1)+" / "+str(rows),18,AMBER,true)
 	for i in rows:
 		var row=data.tray[i]

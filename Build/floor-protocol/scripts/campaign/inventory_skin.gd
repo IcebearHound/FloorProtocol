@@ -7,13 +7,13 @@ static func slot(state: String) -> StyleBoxFlat:
 	s.bg_color=Color("#26272be8"); s.border_color=Color("#605e5d"); s.border_width_bottom=1
 	match state:
 		"panel":
-			s.bg_color=Color("141a1afc")
-			s.border_color=Color("6b6a5b")
+			s.bg_color=Color("161b25fc")
+			s.border_color=Color("596679")
 			s.set_border_width_all(1); s.set_content_margin_all(18)
 			s.shadow_size=24; s.shadow_color=Color("00000077")
 		"pocket","belt","mark","rollover":
-			s.bg_color={"pocket":Color("252f30"),"belt":Color("263636"),"mark":Color("554535"),"rollover":Color("414740")}[state]
-			s.border_color=Color("f0b472") if state=="mark" else Color("88b4aa") if state=="rollover" else Color("485553")
+			s.bg_color={"pocket":Color("252e3e"),"belt":Color("2d3c51"),"mark":Color("58412e"),"rollover":Color("374964")}[state]
+			s.border_color=Color("f0b472") if state=="mark" else Color("9fc1ed") if state=="rollover" else Color("49586c")
 			s.set_border_width_all(2 if state=="mark" else 1)
 			s.set_corner_radius_all(3)
 		"primary":
@@ -23,7 +23,7 @@ static func slot(state: String) -> StyleBoxFlat:
 			s.border_width_bottom=0; s.border_width_top=5
 			s.set_content_margin_all(15)
 		"tool":
-			s.bg_color=Color("293635"); s.border_color=Color("52726f")
+			s.bg_color=Color("303e54"); s.border_color=Color("627fa0")
 		"selected","pressed":
 			s.bg_color=Color("#473b37"); s.border_color=Registry.RED; s.border_width_bottom=3
 		"hover":

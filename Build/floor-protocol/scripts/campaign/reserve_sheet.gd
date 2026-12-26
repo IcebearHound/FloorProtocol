@@ -5,10 +5,10 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Tray=preload("res://scripts/campaign/reserve_strip.gd")
 const ENAMEL=preload("res://assets/fieldwork/hammertone.png")
 const PAPER=Color("f5ebcf")
-const ASH=Color("b2bdb7")
+const ASH=Color("bcc4d2")
 const OCHRE=Color("ffc375")
 const MINT=Color("8bd9bb")
-const INK=Color("131d1e")
+const INK=Color("131b26")
 const TARGET="five_lower_stock"
 const PITCH=Vector2(202,147)
 const ORIGIN=Vector2(23,78)
@@ -26,10 +26,10 @@ static func coat(tone: Color,radius: int=5,border: Color=Color.TRANSPARENT,width
 
 func _draw():
 	var rim=Rect2(1,2,size.x-2,size.y-6)
-	draw_style_box(coat(Color("101918"),22),rim.grow(1))
-	draw_style_box(coat(Color("41524e"),18,Color("68736a"),3),rim.grow(-3))
-	draw_style_box(coat(Color("273530"),13,Color("172221"),3),rim.grow(-12))
-	draw_style_box(coat(Color("0c1213"),9,Color("53615a"),2),Rect2(18,73,814,tiers*147+6))
+	draw_style_box(coat(Color("101520"),22),rim.grow(1))
+	draw_style_box(coat(Color("495369"),18,Color("758299"),3),rim.grow(-3))
+	draw_style_box(coat(Color("293447"),13,Color("182231"),3),rim.grow(-12))
+	draw_style_box(coat(Color("0c111b"),9,Color("556379"),2),Rect2(18,73,814,tiers*147+6))
 	# Same hammered finish, stencil and recessed foam as the case in hand.
 	for y in [16,size.y-94]:
 		draw_texture_rect_region(ENAMEL,Rect2(18,y,814,67 if y>16 else 55),Rect2(0,0,730,64),Color(1.,.94,.89,.56))
@@ -39,12 +39,12 @@ func _draw():
 	for x in [71,674]:
 		draw_rect(Rect2(x,0,105,16),INK)
 		for i in 6:
-			draw_rect(Rect2(x+3+i*17,1,14,10),Color("879186"))
-			draw_rect(Rect2(x+3+i*17,6,14,6),Color("505c56"))
+			draw_rect(Rect2(x+3+i*17,1,14,10),Color("8a92a2"))
+			draw_rect(Rect2(x+3+i*17,6,14,6),Color("4f596d"))
 	for x in [31,819]:
 		for y in [31,size.y-35]:
-			draw_circle(Vector2(x,y),6,Color("14201e"))
-			draw_circle(Vector2(x,y),4,Color("859187"))
+			draw_circle(Vector2(x,y),6,Color("141f30"))
+			draw_circle(Vector2(x,y),4,Color("8d95a5"))
 			draw_line(Vector2(x-3,y+2),Vector2(x+3,y-2),INK,1.8,true)
 	# Ceramic number plate, taped name and worn paint stripe.
 	draw_style_box(coat(Color("e7dfc4"),2),Rect2(53,26,152,37))
@@ -54,10 +54,10 @@ func _draw():
 		draw_line(Vector2(x,55),Vector2(x+9,35),Color("90825c"),5,true)
 	for x in [129,641]:
 		draw_style_box(coat(INK,3),Rect2(x,size.y-23,80,22))
-		draw_rect(Rect2(x+5,size.y-22,70,16),Color("65716b"))
+		draw_rect(Rect2(x+5,size.y-22,70,16),Color("6d7686"))
 		draw_rect(Rect2(x+9,size.y-18,62,3),Color("adb0a1"))
 	draw_style_box(coat(INK,6),Rect2(307,size.y-17,236,15))
-	for i in 30: draw_rect(Rect2(322+i*7,size.y-15,3,9),Color("343e38"))
+	for i in 30: draw_rect(Rect2(322+i*7,size.y-15,3,9),Color("313d50"))
 
 static func label(parent: Control,words: String,at: Vector2,extent: Vector2,px: int,tint: Color,align=HORIZONTAL_ALIGNMENT_LEFT) -> Label:
 	var l=Label.new()
@@ -72,7 +72,7 @@ func keycap(words: String,at: Vector2,extent: Vector2,action: Callable,main=fals
 	b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size",20 if main else 17)
 	for state in ["normal","hover","pressed","focus"]:
-		var base=Color("db9b58") if main else Color("475650")
+		var base=Color("db9b58") if main else Color("47546a")
 		var skin=coat(base if state=="normal" else base.lightened(.16),6,INK,1)
 		skin.border_width_bottom=1 if state=="pressed" else 4
 		if state=="focus": skin=coat(Color.TRANSPARENT,6,PAPER,2)
@@ -141,7 +141,7 @@ func item(box,row: Dictionary,index: int):
 		slot.add_child(art)
 	var count="%d/%d"%[row.stock,row.goal] if row.goal>0 else "×%d"%row.stock
 	var slip=label(slot,count,Vector2(8,10),Vector2(49,27),17,tint,HORIZONTAL_ALIGNMENT_CENTER)
-	slip.add_theme_stylebox_override("normal",coat(Color("101615eb"),3))
+	slip.add_theme_stylebox_override("normal",coat(Color("111721ed"),3))
 	label(slot,row.title,Vector2(2,104),Vector2(194,32),18,PAPER if primary else ASH,HORIZONTAL_ALIGNMENT_CENTER)
 	var info="%s   ·   %s     /     随身 ×%d"%[row.title,row.info,row.mine]
 	focus_item(slot,info,action+"    ↵" if primary else "")
