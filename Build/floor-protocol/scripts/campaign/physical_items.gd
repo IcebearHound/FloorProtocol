@@ -69,7 +69,7 @@ static func owned(view: Dictionary,id: int) -> Dictionary:
 	var phone=view.get("phone_profiles",{}).get(token,{})
 	if int(phone.get("bank_uses",0))>0 or phone.get("source","")=="bank" or (not view.has("phone_profiles") and state.get("charged_banks",{}).get(str(id),false)): out.powerbank=int(out.get("powerbank",0))+1
 	var world=view.get("five_day",{}).get("world",{})
-	for spec in [["repair_tool","held","repair_pliers"],["emergency_boards","held","window_boards"],["well_tools","taken","well_toolbox"],["hatch_brace","carried","hatch_brace"]]:
+	for spec in [["emergency_boards","held","window_boards"],["well_tools","taken","well_toolbox"],["hatch_brace","carried","hatch_brace"]]:
 		var row=world.get(spec[0],{})
 		if row.get("mode","")==spec[1] and int(row.get("holder",0))==id: out[spec[2]]=1
 	var cargo=world.get("cargo",{}) if view.has("five_day") else view.get("cargo",{})
@@ -98,8 +98,17 @@ static func reconcile(c,actor: int=0):
 	if robot.get("owned",false) and robot.get("packed",false) and str(robot.get("inventory_holder","")).is_empty(): robot.inventory_holder=token
 	ledger.members={}
 	ledger.charged_banks={}
+	var loan=data.get("five_day",{}).get("world",{}).get("repair_tool",{})
 	for id in c.member_tokens:
-		ledger.members[str(id)]=str(c.member_tokens[id]); bag(data,str(c.member_tokens[id]))
+		var owner=str(c.member_tokens[id])
+		ledger.members[str(id)]=owner
+		var kit=bag(data,owner)
+		if data.has("five_day") and not owner.is_empty():
+			# A personal tool, never a team stock delta. Only the lender's
+			# copy is unavailable during the repair, including after reconnect.
+			var lent=loan.get("mode","")=="repairing" and loan.get("operator_token","")==owner
+			if lent: loan.operator=id
+			kit["repair_pliers"]=0 if lent else 1
 		var phone=data.get("phone_profiles",{}).get(str(c.member_tokens[id]),{})
 		ledger.charged_banks[str(id)]=int(phone.get("bank_uses",0))>0 or phone.get("source","")=="bank"
 	# Quantities remain compatible with existing storage and quest spending.
@@ -164,7 +173,7 @@ static func at_hall_set(p,query: PhysicsRayQueryParameters3D,hit: Dictionary) ->
 
 static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 	if not live(p) or not is_instance_valid(target): return false
-	var eye=p.global_position+Vector3.UP*(1.1 if p.crouching else 1.64)
+	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*range_limit,13); query.collide_with_areas=true; query.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
@@ -262,7 +271,7 @@ static func effect(w,event: String,task: String,id: int):
 			player.inventory.equipped="none"
 static func peer_target(c,p) -> int:
 	if not live(p): return 0
-	var eye=p.camera.global_position if p.local else p.global_position+Vector3.UP*(1.1 if p.crouching else 1.64)
+	var eye=p.camera.global_position if p.local else p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
 	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*2.5,15); query.collide_with_areas=true; query.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
@@ -272,7 +281,7 @@ static func peer_target(c,p) -> int:
 		if other!=p and live(other) and (hit.collider==other or other.is_ancestor_of(hit.collider)): return int(id)
 	return 0
 static func transfer(c,id: int,to: int,key: String) -> bool:
-	if not c.game.authority or id==to or key in ["none","phone"] or not c.member_tokens.has(id) or not c.member_tokens.has(to): return false
+	if not c.game.authority or id==to or key in ["none","phone","repair_pliers"] or not c.member_tokens.has(id) or not c.member_tokens.has(to): return false
 	var p=c.game.players.get(id); var other=c.game.players.get(to)
 	if not live(other) or not held(c,id,key) or peer_target(c,p)!=to: return false
 	var world=c.model.data.get("five_day",{}).get("world",{})
@@ -282,7 +291,6 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 			row=c.model.data.get("spiderbot",{})
 			if not row.get("packed",false) or row.get("inventory_holder","")!=str(c.member_tokens[id]): return false
 			row.inventory_holder=str(c.member_tokens[to]); field=""
-		"repair_pliers": row=world.get("repair_tool",{})
 		"window_boards": row=world.get("emergency_boards",{})
 		"well_toolbox": row=world.get("well_tools",{})
 		"hatch_brace": row=world.get("hatch_brace",{})
@@ -329,7 +337,7 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 	return true
 static func give_target(c,p) -> int:
 	var item=p.inventory.equipped
-	if item in ["none","phone"] or p.inventory.bag_open or p.monitor: return 0
+	if item in ["none","phone","repair_pliers"] or p.inventory.bag_open or p.monitor: return 0
 	var to=peer_target(c,p)
 	if to==0 or int(owned(c.public,p.peer_id).get(item,0))<=0: return 0
 	if item=="evac_toolbox":

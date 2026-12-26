@@ -50,10 +50,11 @@ func run():
 	game.set_process(false); game.set_physics_process(false); c.set_process(false)
 	var p=game.local_player; p.set_physics_process(false); p.set_process_unhandled_input(false)
 	c.handbook.phone.lock.configured=true; c.handbook.phone.lock.unlocked=true; c.item_intro.pending.clear(); c.actions.finish(true); c.close_panel()
+	check(p.inventory.amount("repair_pliers",p)==1 and not c.targets.has("five_repair_pliers"),"start equipped with a personal pair in the bag; no pickup area")
 	var f=c.model.data.five_day
 	for key in ["wifi_check","data_pack","repair_sms","ask","slip","callback","admit"]: f.done[key]=true
 	c.public=c.model.public_view(); c.five_day.initialize_event()
-	var rig=c.wardrobe.cabinets.rig(Repair.CABINET); rig.opening=1; rig.advance(1,0); c.wardrobe.cabinets.state(rig.key).open=true
+	var rig=c.wardrobe.cabinets.rig(Repair.CABINET); rig.opening=1; rig.advance(1,0); c.wardrobe.cabinets.write_state(rig.key,{"open":true})
 	if not f.world.actors.has("repair"): c.five_day.spawn_actor("repair",2,Vector3.ZERO,"repairing")
 	var s=f.world.actors.repair; s.phase="repairing"
 	var at=rig.exit_position()-c.ORIGIN+rig.global_basis.x*.65; s.position=[at.x,at.y,at.z]; s.yaw=rig.view_yaw()
@@ -64,39 +65,21 @@ func run():
 	var repair=c.five_day.repair_tool; repair.tick(0); repair.visuals(); await physics_frame; await physics_frame
 
 	Physical.reconcile(c,p.peer_id); c.public=c.model.public_view()
-	var tool=c.targets[Repair.TOOL]; var found=false
+	var found=false
 	for frame in 100:
 		rig.advance(1,.025); await physics_frame
+	repair.visuals(); await physics_frame
 	check(rig.reached_opening(1),"real cabinet leaves physically finish opening")
-	# Sample only outside the real cabinet opening, never inside its walls.
-	for z in [.55,.8,1.05,1.3]:
-		for x in [0.0,-.12,.12,-.25,.25]:
-			p.global_position=rig.to_global(Vector3(x,.04,z)); aim_at(p,tool.global_position)
-			await physics_frame
-			if Physical.aimed(p,tool,2.2) and c.aim()==Repair.TOOL:
-				found=true; break
-		if found: break
-	check(found,"real cabinet has unobstructed exterior pliers pickup ray")
-	if not found:
-		print("CABINET_SIZE ",rig.size)
-		var query=PhysicsRayQueryParameters3D.create(p.camera.global_position,tool.global_position,13); query.collide_with_areas=true; query.exclude=[p.get_rid()]
-		for pass_index in 5:
-			var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
-			if hit.is_empty(): break
-			print("CABINET_RAY ",hit.collider.get_path()," META ",hit.collider.get_meta("campaign_target","")," AT ",hit.position)
-			var excludes=query.exclude; excludes.append(hit.collider.get_rid()); query.exclude=excludes
-		print("CABINET_DIAGNOSTIC ",rig.global_transform," TOOL ",tool.global_position," PLAYER ",p.global_position," AIM ",c.aim()); finish(); return
-	check(c.targets[Repair.WORKER].collision_layer==0 and c.five_day.hint(Repair.WORKER).is_empty(),"before pickup the repairer cannot mask the cabinet or ask for empty hands")
+	check(not repair.visual.visible and not c.targets.has("five_repair_pliers"),"no visible or interactable pliers in the cabinet")
 	var key=InputEventKey.new(); key.physical_keycode=KEY_E; key.pressed=true
-	c.input(key)
-	check(repair.state().mode=="held" and Catalog.contents(c.public,p.peer_id).get("repair_pliers",0)==1,"E picks actual cabinet pliers into backpack")
-	check(p.inventory.equipped!="repair_pliers" and p.held_item.desired(p)!="repair_pliers","pickup does not automatically equip pliers")
+	check(repair.state().mode=="packed" and Catalog.contents(c.public,p.peer_id).get("repair_pliers",0)==1,"opening the door does not award a second pair")
+	check(p.inventory.equipped!="repair_pliers" and p.held_item.desired(p)!="repair_pliers","initial pliers are stowed")
 	c.campaign_inventory.reconcile()
 	check(c.campaign_inventory.order.has("repair_pliers") and not c.campaign_inventory.quick.has("repair_pliers"),"new pliers appear in backpack partition")
 	if OS.get_environment("FLOOR_PROTOCOL_QA_STOP")=="pickup": await finish(); return
 	if DisplayServer.get_name()!="headless": c.handbook.open("inventory"); await capture("00-pliers-backpack"); c.close_panel()
 	if OS.get_environment("FLOOR_PROTOCOL_QA_STOP")=="backpack": await finish(); return
-	# A real coworker receives the original custody and must select it manually.
+	# A late arrival gets their own tool without taking the first one.
 	game.practice=true
 	game.roster[2]=game.roster[1].duplicate(true); game.roster[2].name="测试队友"; game._spawn_player(2)
 	var ally=game.players[2]; ally.set_physics_process(false); c.member_tokens[2]="qa-physical-receiver".sha256_text()
@@ -109,15 +92,9 @@ func run():
 	check(not Physical.transfer(c,p.peer_id,2,"repair_pliers"),"unequipped pliers cannot be passed")
 	c.campaign_inventory.equip("repair_pliers"); p.inventory.action_until=0; p.held_item.update(p,1); p.held_item.update(p,1)
 	check(p.held_item.desired(p)=="repair_pliers","manual backpack selection produces pliers hand state")
-	p.yaw+=PI; p.rotation.y=p.yaw; p.camera.rotation=Vector3(p.pitch,0,0)
-	check(not Physical.transfer(c,p.peer_id,2,"repair_pliers"),"wrong aim cannot transfer owned pliers")
-	aim_at(p,ally.global_position+Vector3.UP*1.2); await physics_frame
-	check(Physical.transfer(c,p.peer_id,2,"repair_pliers"),"one original pliers transfers to real teammate")
-	check(Catalog.contents(c.public,p.peer_id).get("repair_pliers",0)==0 and Catalog.contents(c.public,2).get("repair_pliers",0)==1 and ally.inventory.equipped!="repair_pliers","sender loses custody and receiver must manually equip")
-	check(not Physical.transfer(c,p.peer_id,2,"repair_pliers"),"duplicate give cannot clone original tool")
-	# Receiver returns it through the same production transfer operation.
-	ally.inventory.equipped="repair_pliers"; ally.inventory.action_until=0; aim_at(ally,p.global_position+Vector3.UP*1.2); await physics_frame
-	check(Physical.transfer(c,2,p.peer_id,"repair_pliers"),"receiver can hand original pliers back")
+	check(not Physical.transfer(c,p.peer_id,2,"repair_pliers") and Physical.give_target(c,p)==0,"personal tools cannot intercept another interaction or stack by transfer")
+	check(Catalog.contents(c.public,p.peer_id).get("repair_pliers",0)==1 and Catalog.contents(c.public,2).get("repair_pliers",0)==1,"new arrival has an independent pair")
+	p.inventory.equipped="none"
 	ally.global_position+=Vector3(5,0,0); p.inventory.action_until=0
 	# This fixture freezes the main loop. Sync the same visible target layers
 	# that normal play updates after each change of custody.
@@ -128,26 +105,32 @@ func run():
 		p.global_position=actor.global_position+offset; aim_at(p,worker.global_position); await physics_frame
 		if Physical.aimed(p,worker,2.5) and c.Reach.accessible(p,worker,2.2): found=true; break
 	check(found,"real worker has reachable aimed handoff surface")
-	repair.handoff(p.peer_id); check(repair.state().mode=="held","NPC refuses pliers still in backpack")
-	check(c.aim()==Repair.WORKER and c.five_day.hint(Repair.WORKER)=="[ E ] 拿出电线钳","worker offers a draw only to the holder")
+	repair.handoff(p.peer_id); check(repair.state().mode=="packed","NPC refuses pliers still in backpack")
+	check(c.aim()==Repair.WORKER and c.five_day.hint(Repair.WORKER)=="[ E ] 拿出电线钳","worker offers to draw personal pliers")
 	c.input(key)
-	check(repair.state().mode=="held" and p.inventory.equipped=="repair_pliers","first worker E draws stowed pliers without committing the handoff")
+	check(repair.state().mode=="packed" and p.inventory.equipped=="repair_pliers","first worker E draws stowed pliers without committing the handoff")
 	p.inventory.action_until=0
 	var xyz=p.global_position; p.global_position+=Vector3(0,0,6); aim_at(p,worker.global_position)
-	repair.handoff(p.peer_id); check(repair.state().mode=="held","distant NPC handoff rejected")
+	repair.handoff(p.peer_id); check(repair.state().mode=="packed","distant NPC handoff rejected")
 	p.global_position=xyz; aim_at(p,worker.global_position); await physics_frame
 	c.input(key)
 	check(repair.state().mode=="repairing" and Catalog.contents(c.public,p.peer_id).get("repair_pliers",0)==0,"E hands selected physical pliers to Zhou and starts repair")
-	check(Repair.valid(repair.state()),"original repair custody schema remains valid")
+	check(p.inventory.equipped=="none" and ally.inventory.amount("repair_pliers",ally)==1,"only the lender has an empty hand and no pliers during the loan")
+	check(Repair.valid(repair.state()),"repair custody schema remains valid")
 	await capture("01-pliers-handoff")
 	if OS.get_environment("FLOOR_PROTOCOL_QA_STOP")=="handoff": await finish(); return
 	# Asset-indexed hand models must contain geometry, including paper and glass.
 	var lib=preload("res://scripts/asset_library.gd").new()
 	for item in Physical.TITLES.keys()+["spiderbot"]:
 		if item in ["window_boards","well_bypass"]: continue
-		var model=preload("res://scripts/held_prop_factory.gd").create(item,lib); c.map.add_child(model)
+		var model=preload("res://scripts/held_prop_factory.gd").create(item,lib)
 		var meshes=model.find_children("*","MeshInstance3D",true,false)
-		check(not meshes.is_empty(),"physical model has geometry: "+item); model.free()
+		check(not meshes.is_empty(),"physical model has geometry: "+item)
+		# Unbind the folded walker's surface overrides before the dummy
+		# renderer releases its last material during node teardown.
+		if item=="spiderbot":
+			for mesh in meshes: mesh.mesh=null
+		model.free()
 	if OS.get_environment("FLOOR_PROTOCOL_QA_STOP")=="models": await finish(); return
 	# Every grant/consume mapping preserves a unique saved bag and rejects absence.
 	var ledger=c.model.data.physical_items
@@ -185,7 +168,10 @@ func adapter_checks(p):
 		if event=="D3-01":
 			c.five_day.hospital.initialize(event)
 			c.model.data.five_day.world.actors.hospital_logistics.phase="backed_off"
-			c.public=c.model.public_view(); c.five_day.hospital.visuals()
+			c.public=c.model.public_view(); c.five_day.hospital.visuals(0)
+		if event=="D3-05":
+			c.five_day.reinforcement.initialize(event)
+			c.public=c.model.public_view(); c.five_day.reinforcement.visuals()
 		if event=="E-02": c.five_day.evacuation.initialize(); c.public=c.model.public_view(); c.five_day.evacuation.visuals(0)
 		var job=c.five_day.Rules.find_task(c.model.data,task); var target=c.five_day.station_target(str(job.station))
 		var found=await approach_target(p,target); check(found,"real aimed handoff surface: "+path)

@@ -101,7 +101,7 @@ func join(id: int):
 	Physical.reconcile(c,id); c.sync_state()
 func drop(id: int):
 	if not host: return
-	closed_ids.append(id); c.five_day.repair_tool.release(id,c.model.data)
+	closed_ids.append(id); preload("res://scripts/campaign/five_day_emergency_boards.gd").recover(c.model.data)
 	if game.players.has(id): game.players[id].queue_free(); game.players.erase(id)
 	c.member_tokens.erase(id); harness.remote=0; Physical.reconcile(c)
 func client_action(seq: int,action: String,key: String):
@@ -177,6 +177,7 @@ func stock_transfer(id: int):
 	peer.yaw=0; c.sync_state()
 
 func run():
+	if OS.has_environment("FLOOR_RELAY_PORT"): port=int(OS.get_environment("FLOOR_RELAY_PORT"))
 	host="--physical-host" in OS.get_cmdline_user_args(); folder=OS.get_environment("FLOOR_PROTOCOL_QA_DIR"); DirAccess.make_dir_recursive_absolute(folder)
 	harness.name="Harness"; harness.main=self; root.add_child(harness); game.name="Game"; harness.add_child(game); c.name="Chapter"; game.add_child(c); c.set_process(false); c.game=game; c.harness=harness; game.campaign=c; game.authority=host; c.active=true; c.enabled=true; c.social=Social.new()
 	c.model.save_path="user://qa-physical-enet-"+str(OS.get_process_id())+".json"; c.model.begin_five_day(96701); c.five_day.c=c
@@ -202,22 +203,26 @@ func run():
 	check(harness.remote>0,"real ENet client connects to host")
 	if harness.remote==0: finish(); return
 	initial_id=harness.remote; var sender=game.players[initial_id]; var receiver=game.players[1]; var token=c.member_tokens[initial_id]
-	var tool=c.model.data.five_day.world.repair_tool; tool.mode="held"; tool.holder=initial_id; tool.token=token
+	preload("res://scripts/campaign/five_day_repair_tool.gd").recover(c.model.data)
+	var tool={"mode":"held","holder":initial_id,"token":token,"position":[0,0,0],"yaw":0.,"settle":false}
+	c.model.data.five_day.world.emergency_boards=tool
 	c.model.data.supplies.battery=2; Physical.reconcile(c,initial_id); c.sync_state()
 	await physics_frame; await physics_frame
-	await send("give","repair_pliers"); check(tool.holder==initial_id,"production RPC rejects unselected unique tool")
-	await send("equip","repair_pliers"); await create_timer(.55).timeout
-	sender.yaw=PI; await send("give","repair_pliers"); check(tool.holder==initial_id,"host rejects remote wrong aim")
-	sender.yaw=0; sender.position=Vector3(0,0,4); await send("give","repair_pliers"); check(tool.holder==initial_id,"host rejects remote distance")
+	await send("equip","repair_pliers"); await create_timer(.55).timeout; await send("duplicate","repair_pliers")
+	check(sender.inventory.equipped=="repair_pliers" and sender.inventory.amount("repair_pliers",sender)==1 and receiver.inventory.amount("repair_pliers",receiver)==1,"personal pliers stay with each member even on duplicate give")
+	await send("give","window_boards"); check(tool.holder==initial_id,"production RPC rejects unselected unique bundle")
+	await send("equip","window_boards"); await create_timer(.55).timeout
+	sender.yaw=PI; await send("give","window_boards"); check(tool.holder==initial_id,"host rejects remote wrong aim")
+	sender.yaw=0; sender.position=Vector3(0,0,4); await send("give","window_boards"); check(tool.holder==initial_id,"host rejects remote distance")
 	sender.position=Vector3.ZERO
 	var wall=StaticBody3D.new(); game.add_child(wall); wall.position=Vector3(0,1.25,-.7); wall.collision_layer=1; var block=CollisionShape3D.new(); block.shape=BoxShape3D.new(); block.shape.size=Vector3(1,2,.1); wall.add_child(block); await physics_frame
-	await send("give","repair_pliers"); check(tool.holder==initial_id,"solid wall rejects remote transfer")
+	await send("give","window_boards"); check(tool.holder==initial_id,"solid wall rejects remote transfer")
 	wall.free(); await physics_frame
-	await send("duplicate","repair_pliers"); check(tool.holder==1 and tool.token==c.member_tokens[1],"duplicate reliable RPC yields exactly one conserved tool")
-	check(sender.inventory.equipped=="none" and receiver.inventory.equipped!="repair_pliers","network recipient is not auto equipped")
-	check(Physical.owned(c.model.data,initial_id).get("repair_pliers",0)==0 and Physical.owned(c.model.data,1).get("repair_pliers",0)==1,"host authoritative ownership moves between peers")
-	c.request("equip_item","repair_pliers"); await create_timer(.55).timeout; c.request("physical_give","repair_pliers",str(initial_id))
-	check(tool.holder==initial_id,"host can return tool to actual network client")
+	await send("duplicate","window_boards"); check(tool.holder==1 and tool.token==c.member_tokens[1],"duplicate reliable RPC yields exactly one conserved bundle")
+	check(sender.inventory.equipped=="none" and receiver.inventory.equipped!="window_boards","network recipient is not auto equipped")
+	check(Physical.owned(c.model.data,initial_id).get("window_boards",0)==0 and Physical.owned(c.model.data,1).get("window_boards",0)==1,"host authoritative ownership moves between peers")
+	c.request("equip_item","window_boards"); await create_timer(.55).timeout; c.request("physical_give","window_boards",str(initial_id))
+	check(tool.holder==initial_id,"host can return bundle to actual network client")
 	await send("equip","battery"); await create_timer(.55).timeout; await send("give","battery")
 	check(Physical.bag(c.model.data,token).battery==1 and Physical.bag(c.model.data,c.member_tokens[1]).battery==1 and c.model.data.supplies.battery==2,"network stack transfer conserves quantity and separates personal bags")
 	await send("forged","battery"); check(c.model.data.supplies.battery==2,"forged recipient creates no quantity")
@@ -240,13 +245,14 @@ func run():
 	if harness.remote>0:
 		check(Physical.owned(c.model.data,harness.remote).get("battery",0)==1,"same member token retains personal stack under new peer ID")
 		check(Physical.owned(c.model.data,harness.remote).get("water",0)==3 and c.five_day.preparation.reserve.state().goods.water==3,"reconnected member and shared storage retain separate balances")
-		check(tool.mode=="cabinet" and Physical.owned(c.model.data,harness.remote).get("repair_pliers",0)==0,"disconnected unique tool returns to physical source without clone")
+		check(tool.mode=="ground" and Physical.owned(c.model.data,harness.remote).get("window_boards",0)==0,"disconnected unique bundle returns to physical source without clone")
+		check(Physical.owned(c.model.data,harness.remote).get("repair_pliers",0)==1,"reconnection restores exactly one personal pair")
 		await send("archive","parcel:A")
 		check(c.model.data.five_day.get("night_line",{}).get("parcel")=="B" and c.phone_power.ensure(harness.remote).level==guest_before-3.0,"new peer ID cannot replace a tape or duplicate its cost")
 		await send("finish")
 	finish()
 func finish():
-	var f=FileAccess.open(folder.path_join("report.json"),FileAccess.WRITE); f.store_string(JSON.stringify({"checks":checks,"failures":failures,"connected":connected_ids,"disconnected":closed_ids,"scope":"Two real ENet processes; production item request/perform and authoritative transfer; physical pawn, movement and UI snapshot fixtures"},"  ")); f.close()
+	var f=FileAccess.open(folder.path_join("report.json" if host else "report-guest.json"),FileAccess.WRITE); f.store_string(JSON.stringify({"checks":checks,"failures":failures,"connected":connected_ids,"disconnected":closed_ids,"scope":"Two real ENet processes; production item request/perform and authoritative transfer; physical pawn, movement and UI snapshot fixtures"},"  ")); f.close()
 	if is_instance_valid(harness): harness.multiplayer.multiplayer_peer=OfflineMultiplayerPeer.new(); harness.queue_free()
 	for i in 5: await process_frame
 	quit(0 if failures.is_empty() else 1)

@@ -14,7 +14,7 @@ func _initialize(): call_deferred("run")
 func run():
 	var model=State.new(); model.begin(17)
 	for spec in [
-		["D1-02",["sms","parcel"],"invitation"],["D1-03",["ask"],"door"],
+		["D1-02",["sms","parcel","pressure"],"invitation"],["D1-03",["ask"],"door"],
 		["D2-01",["ask","label","station"],"courier"],["D3-01",["ask","hospital"],"donation"],
 		["D4-01",["ask","callback","camera"],"visitors"],["D5-05",["wire","archive","radio"],"broadcast_choice"],
 		["D5-07",["surface","light","kit","dress","record"],"power_priority"]
@@ -30,11 +30,13 @@ func run():
 	for id in ["wifi_check","data_pack","repair_sms","ask","slip","callback","admit"]: repair.five_day.done[id]=true
 	repair.five_day.world={"repair_tool":{"mode":"cabinet","holder":0}}
 	repair.flags.cabinets={"cabinet_housea_side":{"open":false}}
-	check(Rules.objective(repair,1).contains("打开弱电柜"),"tool starts inside the closed cabinet")
+	check(Rules.objective(repair,1).contains("打开弱电柜"),"open the door for the technician")
 	repair.flags.cabinets.cabinet_housea_side.open=true
-	check(Rules.objective(repair,1).begins_with("从弱电柜"),"open cabinet doesn't ask to open again")
-	repair.five_day.world.repair_tool={"mode":"held","holder":2}
-	check(Rules.objective(repair,1).contains("同伴") and Rules.objective(repair,2)=="把电线钳递给周师傅","only carrier is told to hand the pliers over")
+	for previous in ["cabinet","held","packed"]:
+		repair.five_day.world.repair_tool={"mode":previous,"holder":2 if previous=="held" else 0}
+		preload("res://scripts/campaign/five_day_repair_tool.gd").recover(repair)
+		check(repair.five_day.world.repair_tool.mode=="packed" and repair.five_day.world.repair_tool.holder==0,"migrate pliers from "+previous)
+		check(Rules.objective(repair,1).contains("背包") and Rules.objective(repair,1)==Rules.objective(repair,2),"any resident can lend personal pliers")
 	repair.five_day.world.repair_tool.mode="repairing"
 	check(Rules.objective(repair,1).contains("正在换接头"),"handoff is not requested during actual work")
 	repair.flags.cabinets.cabinet_housea_side.open=false

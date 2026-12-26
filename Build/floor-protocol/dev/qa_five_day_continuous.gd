@@ -146,7 +146,7 @@ func draw_pickup(key_name: String) -> bool:
 		await step()
 	await step(12)
 	await capture_endpoint("hand-"+key_name)
-	if key_name=="repair_pliers" or key_name=="window_boards":
+	if key_name=="window_boards":
 		var boards=c.five_day.window.emergency
 		if not check(c.aim()!=boards.KEY and boards.hint(boards.KEY).is_empty() and not c.prompt.text.contains("拿起应急板"),"no ghost plank pickup on a solid stack or in occupied hands: "+key_name): return false
 	var grip=c.item_intro.grip
@@ -596,8 +596,8 @@ func d1_tool_diagnostic(repair,rig,label: String):
 	var query=PhysicsRayQueryParameters3D.create(camera.global_position,camera.global_position-camera.global_basis.z*c.Reach.RANGE,13)
 	query.collide_with_areas=true; query.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(query); var collider=hit.get("collider")
-	var data={"label":label,"raw_path":str(collider.get_path()) if is_instance_valid(collider) else "","raw_key":str(collider.get_meta("campaign_target",collider.get_meta("door_target",""))) if is_instance_valid(collider) else "","raw_position":str(hit.get("position",Vector3.ZERO)),"aim":c.aim(),"host_reach2_2":c.Reach.accessible(p,c.targets[repair.TOOL],2.2),"camera":str(camera.global_transform),"host_eye":str(eye),"player":str(p.global_position),"cabinet":str(rig.global_transform),"opening":rig.opening,"cabinet_area_layer":rig.get_node("Interaction").collision_layer,"boxes":{}}
-	for target_key in [repair.TOOL,repair.WORKER]:
+	var data={"label":label,"raw_path":str(collider.get_path()) if is_instance_valid(collider) else "","raw_key":str(collider.get_meta("campaign_target",collider.get_meta("door_target",""))) if is_instance_valid(collider) else "","raw_position":str(hit.get("position",Vector3.ZERO)),"aim":c.aim(),"host_reach2_2":c.Reach.accessible(p,c.targets[repair.WORKER],2.2),"camera":str(camera.global_transform),"host_eye":str(eye),"player":str(p.global_position),"cabinet":str(rig.global_transform),"opening":rig.opening,"cabinet_area_layer":rig.get_node("Interaction").collision_layer,"boxes":{}}
+	for target_key in ["five_router",repair.WORKER]:
 		var target=c.targets[target_key]; var box=target.get_child(0)
 		data.boxes[target_key]={"target":str(target.global_transform),"box":str(box.global_transform),"size":str(box.shape.size),"layer":target.collision_layer}
 	print("D1_TOOL_DIAGNOSTIC ",data)
@@ -605,28 +605,26 @@ func d1_repair_tool() -> bool:
 	if c.public.five_day.done.has("pliers"): return true
 	var repair=c.five_day.repair_tool
 	var rig=c.wardrobe.cabinets.rig(repair.CABINET)
-	if not check(is_instance_valid(rig),"D1 real weak-current cabinet exists for tool pickup"): return false
+	if not check(is_instance_valid(rig),"D1 real weak-current cabinet exists for repair"): return false
 	if not await wait_actor("repair","repairing"): return false
 	if repair.state().mode!="repairing":
-		if not await walk("D1 actual weak-current cabinet tool approach",rig.exit_position()+rig.global_basis*Vector3(.50,0,.15)): return false
+		if not await walk("D1 actual weak-current cabinet approach",rig.exit_position()+rig.global_basis*Vector3(.50,0,.15)): return false
 		if rig.opening<.92:
 			await aim(rig.get_node("Interaction"))
-			if not check(c.aim()==repair.CABINET,"normal ray selects original cabinet door before tool pickup"): return false
+			if not check(c.aim()==repair.CABINET,"normal ray selects original cabinet door for repair"): return false
 			key(KEY_E); key(KEY_E,false); await step(180)
-		if not check(rig.opening>.92,"ordinary E opens actual cabinet leaf for pliers"): return false
-		if repair.state().mode=="cabinet":
-			await aim(c.targets[repair.TOOL])
-			await capture_endpoint("pliers-aim")
-			if c.aim()!=repair.TOOL: d1_tool_diagnostic(repair,rig,"initial approach failed")
-			if not check(c.aim()==repair.TOOL,"normal ray selects real pliers inside original cabinet"): return false
-			key(KEY_E); key(KEY_E,false); await step(40)
-		if not await draw_pickup("repair_pliers"): return false
-		elif not await take_out_owned("repair_pliers"): return false
-		if not check(repair.carrying(c.public,p.peer_id) and p.held_item.shows("repair_pliers"),"ordinary E takes unique pliers and raises actual held model"): return false
+		if not check(rig.opening>.92,"ordinary E opens the cabinet for the technician"): return false
+		if not check(not c.targets.has("five_repair_pliers") and not repair.visual.visible,"no pickup or pliers on the shelf"): return false
+		if not check(p.inventory.amount("repair_pliers",p)==1,"one pair of pliers starts in the backpack"): return false
 		await aim(c.targets[repair.WORKER])
+		if c.aim()!=repair.WORKER: d1_tool_diagnostic(repair,rig,"worker approach failed")
 		if not check(c.aim()==repair.WORKER,"normal ray selects actual repairer for handoff"): return false
+		if p.inventory.equipped!="repair_pliers":
+			key(KEY_E); key(KEY_E,false); await step(42)
+		if not check(p.held_item.shows("repair_pliers"),"worker E draws actual pliers from backpack"): return false
+		await capture_endpoint("hand-repair_pliers")
 		key(KEY_E); key(KEY_E,false); await step(2)
-		if not check(repair.state().mode=="repairing" and repair.state().holder==0,"ordinary E hands original tool to actual repairer"): return false
+		if not check(repair.state().mode=="repairing" and repair.state().holder==0,"ordinary E hands personal tool to actual repairer"): return false
 	# On resume the NPC may already hold the tool; his saved work still needs
 	# the original cabinet open, and completion remains a timed world outcome.
 	elif rig.opening<.92:
@@ -637,6 +635,7 @@ func d1_repair_tool() -> bool:
 	for i in ceili(repair.SECONDS/DT)+180:
 		if c.public.five_day.done.has("pliers") or c.failure: break
 		await step()
+	if not check(p.inventory.amount("repair_pliers",p)==1,"personal pliers return to the backpack"): return false
 	return check(c.public.five_day.done.has("pliers") and repair.state().mode=="finished" and c.public.five_day.branches.get("network_repaired",false),"actual repairer finishes connector work before phone network check")
 
 func d1_emergency_boards() -> bool:

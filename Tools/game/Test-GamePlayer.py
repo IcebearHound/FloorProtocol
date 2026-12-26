@@ -60,7 +60,7 @@ DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
-         'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay',
+         'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay'}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
         for n in range(1, count + 1)] + ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
@@ -226,7 +226,7 @@ def exercise(options, tmp):
     startup.wShowWindow = subprocess.SW_HIDE
     try:
         sides = ['host', 'guest'] if relay else ['run']
-        if options.case == 'crew':
+        if options.case in ('crew', 'kit'):
             sides.append('third')
         for side in sides:
             user = tmp / side

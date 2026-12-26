@@ -627,8 +627,6 @@ func remember_members():
 
 func release_cargo(id: int):
 	if not enabled or not active or not game.authority: return
-	if five_day.enabled() and five_day.repair_tool.release(id,model.data):
-		public=model.public_view(); model.save_game(); sync_state()
 	if five_day.enabled() and five_day.window.emergency.release(id,model.data):
 		public=model.public_view(); model.save_game(); sync_state()
 	if five_day.enabled() and five_day.evacuation.route.release(id):
@@ -1161,11 +1159,26 @@ func request(action: String,value: String="",station: String=""):
 		if game.practice: paused=false
 		close_panel(); return
 	if game.authority: perform(game.multiplayer.get_unique_id(),action,value,station)
+	elif active and arrival_epoch==session_clock_epoch and is_instance_valid(game.local_player):
+		var p=game.local_player
+		_request.rpc_id(1,action,value,station,arrival_epoch,p.trail_revision,Vector2(p.yaw,p.pitch),p.crouching)
 	else: _request.rpc_id(1,action,value,station)
 
 @rpc("any_peer","call_remote","reliable")
-func _request(action: String,value: String,station: String):
-	if game.authority: perform(multiplayer.get_remote_sender_id(),action,value,station)
+func _request(action: String,value: String,station: String,epoch: int=-1,revision: int=0,look: Vector2=Vector2.ZERO,crouch: bool=false):
+	if not game.authority: return
+	var id=multiplayer.get_remote_sender_id()
+	if not game.players.has(id): return
+	# E can beat the next motion datagram, especially on a quick turn.
+	# Use the aim at the press, but always raycast from the last validated
+	# body. The client cannot supply a hit, an owner or a pickup position.
+	if epoch>=0:
+		var p=game.players[id]
+		if epoch!=session_clock_epoch or not ready_peers.has(id) or not look.is_finite(): return
+		if active and not paused and not failure and not p.downed and not p.hidden and not p.traversing and not p.lift_riding and not life_view.sleeping and furniture.session(id).is_empty():
+			if revision!=p.trail_revision: return
+			p.yaw=look.x; p.target_yaw=p.yaw; p.pitch=clampf(look.y,-1.4,1.4); p.crouching=crouch
+	perform(id,action,value,station)
 
 func permitted(action: String,value: String,station: String) -> bool:
 	if action=="reinforce": return Layout.base_key(station)=="home_door" and value.is_empty() and State.can_reinforce_frame(model.data,Layout.house_for_key(station))
@@ -1825,7 +1838,7 @@ func query_aim() -> String:
 		if is_instance_valid(rig) and rig.opening>.92:
 			var inner_q=PhysicsRayQueryParameters3D.create(q.from,q.to,13); inner_q.collide_with_areas=true; inner_q.exclude=[p.get_rid(),hit.collider.get_rid()]
 			var inner_hit=p.get_world_3d().direct_space_state.intersect_ray(inner_q)
-			if not inner_hit.is_empty() and inner_hit.collider is Area3D and inner_hit.collider.get_meta("campaign_target","") in [five_day.repair_tool.TOOL,"five_router","five_window_boards"]: hit=inner_hit
+			if not inner_hit.is_empty() and inner_hit.collider is Area3D and inner_hit.collider.get_meta("campaign_target","") in ["five_router","five_window_boards"]: hit=inner_hit
 	# Chair groups can include the whole seating corner (even the ottoman).
 	# Only ignore that interaction volume, never solid scenery or another seat.
 	if not hit.is_empty() and hit.collider is Area3D and furniture.furniture.has(hit.collider.get_meta("campaign_target","")):

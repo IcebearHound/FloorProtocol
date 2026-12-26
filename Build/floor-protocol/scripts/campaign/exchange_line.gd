@@ -89,7 +89,7 @@ func hint(key: String) -> String:
 func hands_ready(p,data: Dictionary) -> bool:
 	if not Physical.live(p) or p.monitor or p.lift_riding or p.inventory.busy(p) or p.inventory.bag_open: return false
 	if p.revive_target!=0 or p.death_until>c.game.state.get("elapsed",0): return false
-	return not p.carrying_cargo() and not w.carrying(data,p.peer_id) and not w.repair_tool.carrying(data,p.peer_id)
+	return not p.carrying_cargo() and not w.carrying(data,p.peer_id)
 
 func eligible(id: int,key: String) -> bool:
 	var p=c.game.players.get(id)

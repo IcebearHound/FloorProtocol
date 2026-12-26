@@ -716,10 +716,8 @@ func input(event: InputEvent) -> bool:
 			counter_pickup.draw(self)
 			return true
 		if code==KEY_E and aimed==repair_tool.WORKER:
-			if not repair_tool.carrying(c.public,c.game.local_player.peer_id): return true
 			if c.game.local_player.inventory.equipped!="repair_pliers":
 				c.campaign_inventory.equip("repair_pliers"); return true
-		if code==KEY_E and aimed==repair_tool.TOOL: c.request("five_repair_tool","pickup",""); return true
 		# The ordinary interaction operates the real leaf and its linked frame.
 		if code==KEY_E and aimed in c.door_keys(): c.request_door(aimed); return true
 		if code==KEY_E and aimed=="five_medical_power": c.open_panel(aimed); return true
@@ -881,9 +879,6 @@ func transact(id: int,action: String,value: String,station: String):
 		return
 	if action=="five_knock":
 		if value.is_empty() and station==laundry.Rhythm.GLASS: laundry.knock(id)
-		return
-	if action=="five_repair_tool":
-		if value=="pickup": repair_tool.pickup(id)
 		return
 	if action=="five_skill_check": skill_checks.request(id,value,station); return
 	if action=="five_window_boards": window.emergency.request(id,value); return
@@ -1052,9 +1047,11 @@ func finish_task(event: String,task: String,who: Dictionary):
 	var owns_wallet=c.model.wallet_actor.is_empty()
 	if owns_wallet: c.model.begin_wallet(str(c.member_tokens.get(int(who.id),"")))
 	var response=Rules.act(c.model,event,task,who)
+	# A timed pickup may publish/save while applying its effect. Keep the
+	# receiving resident bound through that publish, not just Rules.act().
+	if response.ok: publish_finished_task(event,task,who,response)
 	if owns_wallet: c.model.end_wallet()
-	if not response.ok: c.send_message(int(who.id),response.text); return
-	publish_finished_task(event,task,who,response)
+	if not response.ok: c.send_message(int(who.id),response.text)
 
 func settle_rear_photo():
 	if not c.game.authority or c.paused or c.failure: return
@@ -1949,7 +1946,7 @@ func pickup_cargo(id: int):
 	if id<=0 or int(p.peer_id)!=id or not c.game.roster.has(id) or token.length()!=64: return
 	if request_context(id,"five_cargo").is_empty() or p.captured or p.death_until>c.game.state.get("elapsed",0) or p.revive_target!=0: return
 	if p.inventory.bag_open or p.inventory.busy(p) or p.monitor: return
-	if p.carrying_cargo() or repair_tool.carrying(c.model.data,id) or preload("res://scripts/campaign/five_day_well_repair.gd").carrying(c.model.data,id): return
+	if p.carrying_cargo() or preload("res://scripts/campaign/five_day_well_repair.gd").carrying(c.model.data,id): return
 	if is_instance_valid(moving_parcel) and c.Reach.accessible(p,moving_parcel,2.2):
 		cargo.holder=id; cargo.token=token
 

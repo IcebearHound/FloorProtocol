@@ -1,7 +1,7 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Enter through the ordinary call and cabinet. After handing over, turn
 ## back from the ordinary Esc replay exit and follow the tool using the
-## normal yaw/pitch controls. Keep the original pickup position.
+## normal yaw/pitch controls. Keep the handoff position.
 const Repair=preload("res://scripts/campaign/five_day_repair_tool.gd")
 var shots=[["receive",.22],["stoop",2.66],["snip",3.76],["crimp",6.26],["seat",9.2],["tray",10.7]]
 var began=-1
@@ -45,7 +45,7 @@ func d1_repair_tool() -> bool:
 	await step(8)
 	check(peek and shots.is_empty() and pressed>0 and last_gap<.005,"ordinary E: worker wrist, pliers and die, max error %.5f m"%last_gap)
 	check(repair.bench.online and repair.bench.lamp.visible and not repair.bench.fault.visible,"committed network result reaches LEDs")
-	check(repair.visual.transform.origin.distance_to(repair.bench.tray.origin)<.002,"same tool returned to its tray")
+	check(not repair.visual.visible and p.inventory.amount("repair_pliers",p)==1,"loan returned without leaving a duplicate in the cabinet")
 	print("WORKER_WALL_SECONDS ",elapsed)
 	await capture_endpoint("connected")
 	return failures.is_empty()
