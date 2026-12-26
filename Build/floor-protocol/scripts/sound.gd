@@ -31,7 +31,46 @@ var spatial_pool: Array[AudioStreamPlayer3D]=[]
 var voice_serial=0
 var movement_tracks={}
 var execution_tracks={}
-var sfx_ids=[4,6,7,8,13,17,18,19,21,22,31,33,37,40,47,53,55,66,71,75,77,78,79,83,87,95,98,99,101,108,112,116,123]
+const DEFAULT_SFX_IDS=[4,6,7,8,13,17,18,19,21,22,31,33,37,40,47,53,55,66,71,75,77,78,79,83,87,95,98,99,101,108,112,116,123]
+
+var sfx_ids=DEFAULT_SFX_IDS.duplicate()
+
+# A single catalogue for the loading queue and the live mixer. The boot
+# worker warms only files that _ready would synchronously open anyway.
+static func effects(ids: Array) -> Dictionary:
+	var paths={}
+	for key in ["roomtone","bell","step","click","door","threat","heart","success"]:
+		paths[key]="res://assets/audio/%s.wav" % key
+	for id in ids:
+		paths["alien_%03d" % id]="res://assets/library/sfx/%03d.wav" % id
+	for kind in preload("res://scripts/campaign/night_uniform.gd").DYES:
+		paths["porter_"+kind]="res://assets/audio/porter_%s.wav"%kind
+	for key in ["attack_grab","attack_hit","attack_fall","attack_breath"]:
+		paths[key]="res://assets/audio/%s.wav" % key
+	for key in ["bag_open","bag_close","cloth","switch","battery_insert","bandage","recorder_arm","scanner","pickup","work","step_metal","step_heavy","step_scrape"]:
+		paths[key]="res://assets/audio/%s.wav" % key
+	for key in ["metro_arrival","metro_chime","metro_depart"]: paths[key]="res://assets/audio/"+key+".wav"
+	return paths
+
+static func tracks() -> Dictionary:
+	var paths={}
+	var audio_paths=JSON.parse_string(FileAccess.get_file_as_string("res://assets/library/manifest.json")).audio
+	for key in audio_paths:
+		if key.begins_with("alien_"): continue
+		if "Exploration" in key: paths.exploration=audio_paths[key]
+		elif "Tense" in key: paths.tense=audio_paths[key]
+		elif "victory" in key: paths.victory=audio_paths[key]
+		elif "Dark" in key: paths.dark=audio_paths[key]
+		elif "believe" in key: paths.menu=audio_paths[key]
+		elif "Zombies" in key: paths.lockdown=audio_paths[key]
+		else: paths.shadows=audio_paths[key]
+	paths.platform="res://assets/audio/indexed/platform.wav"
+	paths.terminal="res://assets/audio/indexed/terminal.wav"
+	return paths
+
+static func startup_streams() -> Array:
+	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"): return []
+	return effects(DEFAULT_SFX_IDS).values()+tracks().values()
 
 func _ready():
 	ensure_buses()
@@ -41,19 +80,10 @@ func _ready():
 	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"):
 		set_process(false)
 		return
-	for key in ["roomtone","bell","step","click","door","threat","heart","success"]:
-		samples[key]=load("res://assets/audio/%s.wav" % key)
+	var paths=effects(sfx_ids)
+	for key in paths: samples[key]=load(paths[key])
 	preload("res://scripts/shoe_contact.gd").bank(samples)
 	samples["dry_cup"]=preload("res://assets/steep/dry_cup.wav")
-	for id in sfx_ids:
-		samples["alien_%03d" % id]=load("res://assets/library/sfx/%03d.wav" % id)
-	for kind in preload("res://scripts/campaign/night_uniform.gd").DYES:
-		samples["porter_"+kind]=load("res://assets/audio/porter_%s.wav"%kind)
-	for key in ["attack_grab","attack_hit","attack_fall","attack_breath"]:
-		samples[key]=load("res://assets/audio/%s.wav" % key)
-	for key in ["bag_open","bag_close","cloth","switch","battery_insert","bandage","recorder_arm","scanner","pickup","work","step_metal","step_heavy","step_scrape"]:
-		samples[key]=load("res://assets/audio/%s.wav" % key)
-	for key in ["metro_arrival","metro_chime","metro_depart"]: samples[key]=load("res://assets/audio/"+key+".wav")
 	samples["step_wet"]=preload("res://assets/landing-step_wet.res")
 	samples["bed_drip"]=preload("res://assets/landing-bed_drip.res")
 	samples["bed_ring"]=preload("res://assets/landing-bed_ring.res")
@@ -63,18 +93,7 @@ func _ready():
 	samples["radio"]=samples.alien_078
 	samples["record"]=samples.alien_021
 	prepare_effect_pools()
-	var audio_paths=JSON.parse_string(FileAccess.get_file_as_string("res://assets/library/manifest.json")).audio
-	for key in audio_paths:
-		if key.begins_with("alien_"): continue
-		if "Exploration" in key: music_paths.exploration=audio_paths[key]
-		elif "Tense" in key: music_paths.tense=audio_paths[key]
-		elif "victory" in key: music_paths.victory=audio_paths[key]
-		elif "Dark" in key: music_paths.dark=audio_paths[key]
-		elif "believe" in key: music_paths.menu=audio_paths[key]
-		elif "Zombies" in key: music_paths.lockdown=audio_paths[key]
-		else: music_paths.shadows=audio_paths[key]
-	music_paths.platform="res://assets/audio/indexed/platform.wav"
-	music_paths.terminal="res://assets/audio/indexed/terminal.wav"
+	music_paths=tracks()
 	# Cache library tracks before gameplay so a breach never loads a WAV on demand.
 	for key in music_paths:
 		var stream=load(music_paths[key]).duplicate()

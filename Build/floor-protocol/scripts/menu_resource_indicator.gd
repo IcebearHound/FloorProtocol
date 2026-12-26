@@ -23,13 +23,23 @@ func _ready():
 	status.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	Visual.type(status,Visual.BODY,16,Visual.WARM)
 	row.add_child(status)
-	hide()
-func _process(_delta: float):
+	loading.progress.value_changed.connect(update_progress)
+	get_viewport().size_changed.connect(place)
+	refresh()
+
+func refresh():
 	visible=is_instance_valid(loading) and loading.preloading and not loading.busy and not loading.foreground_claimed and loading.game.phase=="menu"
-	if not visible: return
+	if visible:
+		place()
+		update_progress(loading.progress.value)
+
+func place():
 	scale.x=1.6/get_viewport().get_visible_rect().size.aspect()
 	position=Vector2(1360.-size.x*scale.x,834.)
-	var step=roundi(loading.progress.value)
+
+func update_progress(value: float):
+	if not visible: return
+	var step=floori(value)
 	if ring.step==step: return
 	ring.step=step; ring.queue_redraw()
 	status.text="槐荫里  /  准备入住   %02d%%"%step

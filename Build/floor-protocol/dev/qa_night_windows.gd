@@ -80,4 +80,32 @@ func run():
 	plate.hide()
 	await create_timer(1.).timeout
 	check(glass.beat==-1,"no reply after a handoff")
+	await check_layout()
 	quit(0 if errors.is_empty() else 1)
+
+func check_layout():
+	# A fixed-size child viewport exercises both letterbox orientations
+	# without resizing or moving the user's window.
+	var view=SubViewport.new()
+	view.disable_3d=true; view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	root.add_child(view)
+	var sheet=Plate.new()
+	view.add_child(sheet)
+	var exit=sheet.cancel_button
+	var click=InputEventMouseButton.new()
+	click.button_index=MOUSE_BUTTON_LEFT; click.pressed=true
+	for area in [Vector2i(1024,768),Vector2i(1920,1080),Vector2i(2560,1080)]:
+		view.size=area
+		sheet.present("home"); sheet.cancel_label="返回值班室"
+		await process_frame
+		var corner=sheet.position+sheet.size*sheet.scale
+		check(sheet.scale.x==sheet.scale.y and sheet.position.x>=0 and sheet.position.y>=0 and corner.x<=area.x+.5 and corner.y<=area.y+.5,"uniform print inside "+str(area))
+		click.position=exit.get_global_transform_with_canvas()*(exit.size*.5)
+		check(sheet.targets_exit(click),"scaled return target "+str(area))
+		click.position=sheet.glass.get_global_transform_with_canvas()*Lookout.center(Lookout.START)
+		check(not sheet.targets_exit(click),"knock misses the return action")
+		sheet.present("facility","接待区",true); sheet.cancel_label=""
+		check(not sheet.glass.is_processing_input() and not sheet.progress.visible and not sheet.amount.visible and not exit.visible,"transfer has no window input or invented percentage")
+	sheet.hide()
+	check(not sheet.artwork.is_processing(),"loading sheet size and input")
+	view.queue_free()

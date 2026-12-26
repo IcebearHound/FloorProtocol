@@ -15,6 +15,8 @@ const RULES = {
 	"crouch": ["经过红框门时，保持低姿。", "北侧红色门框处由感应器核验姿态。用 Ctrl 蹲下再通过。"]
 }
 var world: Node3D
+const FACILITY_STEPS=6
+var facility_step=0
 var facility_ready=false
 var hud: CanvasLayer
 var sound: Node
@@ -167,7 +169,7 @@ func _ready():
 	_load_settings()
 	RenderQuality.viewport(get_viewport(),graphics_quality)
 	boot_trace.mark("settings")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 初始化场景",87)
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("打开值班室",87)
 	world=load("res://scripts/world.gd").new()
 	world.game=self
 	add_child(world)
@@ -192,11 +194,12 @@ func _ready():
 	monitoring=load("res://scripts/monitor_system.gd").new()
 	monitoring.game=self
 	add_child(monitoring)
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("接通值班广播",88)
 	sound=load("res://scripts/sound.gd").new()
 	sound.game=self
 	add_child(sound)
 	boot_trace.mark("services")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 布置值班室",89)
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("布置值班室",89)
 	preview_camera=Camera3D.new()
 	preview_camera.position=preload("res://scripts/floor_plan.gd").SPAWN+Vector3(.6,1.67,0)
 	preview_camera.fov=75
@@ -208,7 +211,7 @@ func _ready():
 	if has_meta("boot_loader"): await menu_stage.build_async(self,get_meta("boot_loader"))
 	else: menu_stage.build(self)
 	boot_trace.mark("menu_build")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 准备主界面控件",92)
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("整理桌面物件",92)
 	menu_stage.update_view(0,Vector2.ZERO) # The first draw already uses the menu camera pose.
 	var fx=CanvasLayer.new()
 	fx.layer=1
@@ -226,7 +229,7 @@ func _ready():
 	hud.game=self
 	add_child(hud)
 	boot_trace.mark("hud")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 初始化交互系统",94)
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("检查值班设备",94)
 	subway=load("res://scripts/subway.gd").new(); subway.name="Subway"; subway.game=self; add_child(subway)
 	field_devices=load("res://scripts/field_devices.gd").new(); field_devices.game=self; add_child(field_devices)
 	speech=load("res://scripts/speech.gd").new(); speech.name="Speech"; speech.game=self; add_child(speech)
@@ -235,10 +238,10 @@ func _ready():
 	guidance=load("res://scripts/task_guidance.gd").new(); guidance.game=self; add_child(guidance)
 	spectator=load("res://scripts/spectator.gd").new(); spectator.game=self; add_child(spectator)
 	boot_trace.mark("gameplay_services")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 初始化剧情系统",96)
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("核对值班记录",96)
 	campaign=load("res://scripts/campaign/chapter_director.gd").new(); campaign.name="Campaign"; campaign.game=self; add_child(campaign)
 	boot_trace.mark("chapter")
-	if has_meta("boot_loader"): await get_meta("boot_loader").step("正在启动 · 完成初始化",98)
+	if has_meta("boot_loader"): await get_meta("boot_loader").step("准备交班",98)
 	add_child(campaign_loading); campaign_loading.setup(self)
 	var horror=preload("res://scripts/campaign/horror_presentation.gd").new(); horror.name="HorrorPresentation"; horror.game=self; add_child(horror)
 	if boot_args.has("--development"): campaign.model.save_path="user://campaign-five-day-v2-dev.json"
@@ -699,13 +702,25 @@ func _spawn_player(id: int):
 		preview_camera.current=false
 
 func ensure_facility():
+	# Network round packets and non-menu starts still need a synchronous
+	# entry point. Complete (rather than repeat) any interrupted warmup.
+	while not facility_ready: prepare_facility_step()
+
+func prepare_facility_step():
 	if facility_ready: return
-	world.build()
-	director.build(); director.set_process(true)
-	orders.build(); subway.setup(); facilities.build(); field_devices.build()
-	monitoring.build_regions(); world.add_monitor_screen()
-	facility_ready=true
-	world.hide()
+	match facility_step:
+		0:
+			world.hide()
+			world.attach_floor()
+		1: world.build()
+		2:
+			director.build(); director.set_process(true)
+			orders.build()
+		3: subway.setup()
+		4: facilities.build(); field_devices.build()
+		5: monitoring.build_regions(); world.add_monitor_screen()
+	facility_step+=1
+	facility_ready=facility_step==FACILITY_STEPS
 
 func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facility: bool=false):
 	if not authority: return
@@ -1404,22 +1419,49 @@ func _build_navigation():
 	nav.cell_size=Vector2(.5,.5)
 	nav.diagonal_mode=AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	nav.update()
+	# Rasterise each current room only inside its own bounds. The transfer
+	# car can change the lobby polygon, so never reuse a previous floor mask.
+	nav.fill_solid_region(nav.region,true)
+	var cells={}
+	for room in world.layout.zones: _mark_walkable(cells,room.poly)
+	for corridor in world.layout.corridors: _mark_walkable(cells,corridor)
+	for section in subway.PLATFORM:
+		var bounds=_grid_bounds(section)
+		for x in range(bounds.position.x,bounds.end.x):
+			for z in range(bounds.position.y,bounds.end.y):
+				var cell=Vector2i(x,z)
+				if section.has_point(Vector2(cell)*nav.cell_size): cells[cell]=true
+	trace.mark("floor_mask")
 	var shape=BoxShape3D.new()
 	shape.size=Vector3(.44,1.0,.44)
 	var query=PhysicsShapeQueryParameters3D.new()
 	query.shape=shape
 	query.collision_mask=1
-	for x in range(nav.region.position.x,nav.region.end.x):
-		for z in range(nav.region.position.y,nav.region.end.y):
-			var pos=Vector3(x*.5,.85,z*.5)
-			var valid=_inside_floor(Vector2(pos.x,pos.z))
-			if valid:
-				query.transform=Transform3D(Basis.IDENTITY,pos)
-				valid=get_world_3d().direct_space_state.intersect_shape(query,1).is_empty()
-			nav.set_point_solid(Vector2i(x,z),not valid)
+	var space=get_world_3d().direct_space_state
+	for cell in cells:
+		var point=Vector2(cell)*nav.cell_size
+		query.transform=Transform3D(Basis.IDENTITY,Vector3(point.x,.85,point.y))
+		if space.intersect_shape(query,1).is_empty(): nav.set_point_solid(cell,false)
 	nav_ready=true
 	nav_subway_enabled=subway.enabled
 	trace.mark("rebuild")
+
+func _grid_bounds(bounds: Rect2) -> Rect2i:
+	# Polygon edges are inclusive; Rect2i.end is exclusive.
+	var start=Vector2i((bounds.position/nav.cell_size).floor())
+	var end=Vector2i((bounds.end/nav.cell_size).ceil())+Vector2i.ONE
+	return Rect2i(start,end-start).intersection(nav.region)
+
+func _mark_walkable(cells: Dictionary,polygon: PackedVector2Array):
+	if polygon.is_empty(): return
+	var bounds=Rect2(polygon[0],Vector2.ZERO)
+	for point in polygon: bounds=bounds.expand(point)
+	var area=_grid_bounds(bounds)
+	for x in range(area.position.x,area.end.x):
+		for z in range(area.position.y,area.end.y):
+			var cell=Vector2i(x,z)
+			if not cells.has(cell) and Geometry2D.is_point_in_polygon(Vector2(cell)*nav.cell_size,polygon):
+				cells[cell]=true
 
 func _inside_floor(p: Vector2) -> bool:
 	return world.layout.contains(p) or (is_instance_valid(subway) and subway.contains(p))

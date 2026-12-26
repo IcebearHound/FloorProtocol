@@ -54,20 +54,27 @@ var object_labels=preload("res://scripts/menu_object_labels.gd").new()
 const PRIMARY=["new","continue","network","identity","modes","settings","exit"]
 var base_camera=Vector3(.405,2.103,4.92)
 var focus=Vector3(-.123,1.378,-1.1)
+# Keep the tool/editor entry and the live menu in precisely the same order.
+# On a cold driver, a single room + prop build used to miss many draws.
+func build_steps() -> Array:
+	return office.build_steps(scene)+[_place_passage,_place_door,_place_desk,_build_props,_dress_props,_build_anomalies,_finish_build]
+
 func build(owner):
 	_build_room(owner)
-	_build_props()
-	_build_anomalies()
-	_finish_build()
+	for step in build_steps(): step.call()
 
 func build_async(owner,loader):
+	var trace=preload("res://scripts/campaign/loading_trace.gd").new("office")
 	_build_room(owner)
-	await loader.step("正在启动 · 准备值班室物件",90)
-	_build_props()
-	await loader.step("正在启动 · 准备值班室光影",91)
-	_build_anomalies()
-	await loader.step("正在启动 · 完成值班室布置",92)
-	_finish_build()
+	trace.mark("room")
+	var steps=build_steps()
+	var slice_start=0
+	for i in steps.size():
+		if Time.get_ticks_usec()-slice_start>=5000:
+			await loader.step("布置值班室" if i<steps.size()-3 else "点亮值班室",89.+3.*(i+1)/steps.size())
+			slice_start=Time.get_ticks_usec()
+		steps[i].call()
+		trace.mark(steps[i].get_method())
 
 func _build_room(owner):
 	game=owner; name="MenuStage"; position=Vector3(-180,0,0)
@@ -75,13 +82,19 @@ func _build_room(owner):
 	camera=game.preview_camera
 	camera.environment=lighting.build(scene)
 	camera.h_offset=0.0
-	office=Office.new(); scene.add_child(office); office.build(scene)
+	office=Office.new(); scene.add_child(office)
+
+func _place_passage():
 	passage=preload("res://scripts/registry_passage.gd").new()
 	scene.add_child(passage); passage.build()
+
+func _place_door():
 	door=preload("res://scripts/menu_door.gd").new()
 	scene.add_child(door); door.build(office)
 	for surface in [passage,door]:
 		surface.struck.connect(_struck.bind(surface))
+
+func _place_desk():
 	desk.place(scene)
 	preload("res://scripts/horror_typography.gd").apply_scene_signs(scene,"registry")
 	for node in scene.get_children():
@@ -105,6 +118,8 @@ func _struck(uv: Vector2,answering: bool,extra: bool,surface: Node3D):
 func _build_props():
 	var dust=preload("res://scripts/menu_dust.gd").new(); scene.add_child(dust)
 	props=preload("res://scripts/menu_props.gd").new(); add_child(props); props.build(self)
+
+func _dress_props():
 	desk.dress(scene,props)
 	props.add_fixture("glass",passage,passage.pane,AABB(Vector3(-1.978,-1.098,-.012),Vector3(3.956,2.21,.024)),"七楼连廊","轻敲玻璃")
 	props.add_fixture("door",door,door.face,AABB(Vector3(-.619,.03,-.09),Vector3(1.24,2.41,.222)),"07 号门","敲门")

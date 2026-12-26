@@ -41,8 +41,12 @@ func active() -> bool:
 func frozen() -> bool:
 	return active() and game.state.metro.stage in ["departing","ambush"]
 
+const PLATFORM=[Rect2(-7.9,38.15,9.25,28.7),Rect2(1.32,40.6,3.85,22.8)]
+
 func contains(point: Vector2) -> bool:
-	return Rect2(-7.9,38.15,9.25,28.7).has_point(point) or Rect2(1.32,40.6,3.85,22.8).has_point(point)
+	for section in PLATFORM:
+		if section.has_point(point): return true
+	return false
 
 func onboard(pos: Vector3) -> bool:
 	return pos.x>1.65 and pos.x<5.16 and pos.z>40.65+travel and pos.z<63.3+travel and absf(pos.y)<.4
@@ -114,7 +118,9 @@ func move_player(p,pos: Vector3):
 func arrive(pos: Vector3):
 	if not is_instance_valid(game.local_player): return
 	move_player(game.local_player,pos)
-	game.speech.close(); game.hud.close_modal(); game.pointer.resume_from_ui()
+	game.speech.close(); game.hud.close_modal()
+	if game.state.get("campaign_mode",false): game.campaign_loading.crossing("metro","设施区")
+	game.pointer.resume_from_ui()
 
 func ticket_input(event: InputEvent) -> bool:
 	if not active() or frozen() or game.phase!="playing" or game.ui_block or game.hud.modal!="" or game.hud.backpack.visible: return false

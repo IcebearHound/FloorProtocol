@@ -106,8 +106,11 @@ func define():
 func contains(point: Vector2) -> bool:
 	for z in zones:
 		if Geometry2D.is_point_in_polygon(point,z.poly): return true
+	# corridor() always emits axis-aligned rectangles, in min/max order.
+	# Include both edges. A ray through a far corner can otherwise mark a
+	# point well outside the corridor as floor (notably at -33, -59).
 	for shape in corridors:
-		if Geometry2D.is_point_in_polygon(point,shape): return true
+		if point.x>=shape[0].x and point.x<=shape[2].x and point.y>=shape[0].y and point.y<=shape[2].y: return true
 	return false
 
 func at(pos: Vector3) -> Dictionary:

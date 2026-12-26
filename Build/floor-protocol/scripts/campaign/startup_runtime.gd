@@ -1,7 +1,7 @@
 extends RefCounted
-## Compile gameplay scripts in short batches while the menu is available.
+## Compile one ordered script graph on the loading thread.
 # The two legacy rooms parse scripts and shaders at first sight. Compile
-# these small types with the other main-thread batches. Packed scenes,
+# these small types with the other gameplay scripts. Packed scenes,
 # their geometry and the phone icon cache remain on their original paths.
 const FACILITY_TYPES=[
 	"res://scripts/editable_floor.gd",
@@ -13,11 +13,28 @@ const FACILITY_TYPES=[
 	"res://shaders/standing_water.gdshader",
 	"res://shaders/vessel_glass.gdshader",
 ]
-const DEPENDENCIES=FACILITY_TYPES+[
+# Keep the paged shell type (and its NeighborhoodPackage base class)
+# first: only once both are resident can the loader stream street pages.
+const SHARED=["res://scripts/campaign/startup_scene_data.gd"]+FACILITY_TYPES+[
 	"res://scripts/campaign/incremental_scene.gd",
 	"res://scripts/campaign/startup_scene_cache.gd",
 	"res://scripts/menu_resource_indicator.gd",
 	"res://scripts/staff_avatar.gd",
+	# These dynamic loads otherwise compile in the one synchronous frame
+	# that binds equipment and swaps from the desk to the live chapter.
+	"res://scripts/player.gd",
+	"res://scripts/actor_equipment.gd",
+	"res://scripts/campaign/shift_fittings.gd",
+	"res://scripts/horror_typography.gd",
+	"res://scripts/campaign/optical_archive.gd",
+	"res://scripts/campaign/residential_life.gd",
+	"res://scripts/campaign/household_view.gd",
+	"res://scripts/campaign/context_icons.gd",
+	"res://scripts/interaction_indicator.gd",
+	"res://scripts/campaign/phone_power.gd",
+	"res://scripts/campaign/phone_services.gd",
+	"res://scripts/campaign/phone_social.gd",
+	"res://scripts/campaign/facility_story.gd",
 	"res://scripts/campaign/loading_trace.gd",
 	"res://scripts/campaign/static_shadow_batches.gd",
 	"res://scripts/campaign/home_lighting.gd",
@@ -27,6 +44,10 @@ const DEPENDENCIES=FACILITY_TYPES+[
 	"res://scripts/carried_backpack.gd",
 	"res://scripts/campaign/thermal_preparation.gd",
 	"res://scripts/campaign/offline_preparation.gd",
+]
+# A shift restored at the facility needs the same roster, chapter and
+# inventory code, but none of the street construction or layout passes.
+const NEIGHBORHOOD=[
 	"res://scripts/campaign/compound_gate_collision.gd",
 	"res://scripts/campaign/vent_geometry_cut.gd",
 	"res://scripts/campaign/apartment_cabinet_cache.gd",
@@ -56,8 +77,10 @@ const DEPENDENCIES=FACILITY_TYPES+[
 	"res://scripts/world/neighborhood_navigation.gd",
 	"res://scripts/campaign/neighborhood_preparation.gd",
 	"res://scripts/campaign/preparation_state.gd",
-	# Warm the large branches before their parents. A single load of
-	# five_day_world otherwise compiles all five days in one menu frame.
+]
+# Resolve the big subgraphs individually so progress advances and the
+# compiler can be stopped between them before it reaches five_day_world.
+const STORY=[
 	"res://scripts/campaign/five_day_phone.gd",
 	"res://scripts/campaign/five_day_visitors.gd",
 	"res://scripts/campaign/five_day_delivery.gd",
@@ -99,3 +122,5 @@ const DEPENDENCIES=FACILITY_TYPES+[
 	"res://scripts/campaign/handbook.gd",
 	"res://scripts/campaign/neighborhood_environment.gd",
 ]
+const FACILITY=SHARED+STORY
+const DEPENDENCIES=SHARED+NEIGHBORHOOD+STORY

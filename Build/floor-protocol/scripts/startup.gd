@@ -2,12 +2,14 @@ extends CanvasLayer
 ## Paint the loading plate before compiling scripts or requesting content.
 signal completed(game: Node)
 const MAIN="res://scenes/main.tscn"
-# The room contains meshes, textures and materials, no scripts. Its only
-# shared font already belongs to the loading plate. Allow this one worker
-# to run while the main thread compiles small sections of the script graph.
+# Room and audio stream through one IO request while a dedicated thread
+# prepares the script graph. Only the main thread builds the scene tree.
+const ScriptBatch=preload("res://scripts/loading_scripts.gd")
 const ROOM="res://scenes/night_registry_menu.tscn"
+# The first completed type publishes the clip list for the IO lane.
+const SOUND="res://scripts/sound.gd"
 const SCRIPTS=[
-	"res://scripts/campaign/loading_screen.gd", "res://scripts/sound.gd", MAIN,
+	SOUND, "res://scripts/campaign/loading_screen.gd", MAIN,
 	"res://scripts/world.gd", "res://scripts/expedition.gd",
 	"res://scripts/night_director.gd", "res://scripts/work_orders.gd",
 	"res://scripts/encounters.gd", "res://scripts/locker_pressure.gd",
@@ -60,7 +62,8 @@ func _ready():
 	var panel=ColorRect.new(); panel.color=Color("100e10")
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(panel)
 	var plate=preload("res://scripts/registry_loading_plate.gd").new(); panel.add_child(plate)
-	caption=plate.caption; progress=plate.progress; caption.text="正在读取值班室"
+	plate.present("boot")
+	caption=plate.caption; progress=plate.progress; caption.text="读取值班室"
 	start.call_deferred()
 
 func close():
@@ -75,19 +78,27 @@ func step(text: String,value: float):
 	await get_tree().process_frame
 
 func read_content() -> String:
-	# One outstanding request at a time. Even on close or a failed script
-	# load, collect the worker before releasing the graph. On 4.9-dev loading
-	# GDScript on a worker can retain handles through shutdown.
-	var scripts_done=0
+	var scripts=ScriptBatch.new()
+	if scripts.start(SCRIPTS,profiling)!=OK: return MAIN
 	var media_done=0
 	var fault=""
 	var pending=""
 	var requested_at=0
 	var files=[ROOM]+MEDIA
-	while scripts_done<SCRIPTS.size() or media_done<files.size():
-		var stopping=closing or not fault.is_empty()
-		if pending.is_empty():
-			if stopping: break
+	var validation=-1
+	var queued_streams=false
+	while true:
+		var compiled=scripts.collect(resources)
+		if compiled and not scripts.fault.is_empty(): fault=scripts.fault
+		if closing or not fault.is_empty():
+			scripts.cancel()
+			if compiled and pending.is_empty(): break
+		elif pending.is_empty():
+			if not queued_streams and scripts.count()>0:
+				# This type is already pinned; do not load it a second time on
+				# the main thread or construct an audio player on a worker.
+				files.append_array(ResourceLoader.get_cached_ref(SOUND).startup_streams())
+				queued_streams=true
 			if media_done<files.size():
 				var path=files[media_done]
 				var resident=ResourceLoader.get_cached_ref(path)
@@ -95,9 +106,18 @@ func read_content() -> String:
 					resources[path]=resident
 					media_done+=1
 					continue
-				if ResourceLoader.load_threaded_request(path,"",false)!=OK: return path
+				if ResourceLoader.load_threaded_request(path,"",false)!=OK:
+					fault=path
+					continue
 				pending=path
 				requested_at=Time.get_ticks_usec()
+			else:
+				# The interactions file is now resident. Validate its inputs
+				# while the remaining scripts compile, before any picking.
+				if validation<0:
+					var interactions=preload("res://scripts/prepared_interactions.gd")
+					validation=WorkerThreadPool.add_task(interactions.available,false,"Validate menu interactions")
+				if compiled: break
 		var fraction=0.
 		if not pending.is_empty():
 			var amount=[]
@@ -105,44 +125,32 @@ func read_content() -> String:
 			if status==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 				if not amount.is_empty(): fraction=float(amount[0])
 			else:
-				if status==ResourceLoader.THREAD_LOAD_INVALID_RESOURCE: return pending
-				resources[pending]=ResourceLoader.load_threaded_get(pending)
-				if status!=ResourceLoader.THREAD_LOAD_LOADED or resources[pending]==null: return pending
+				if status!=ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+					resources[pending]=ResourceLoader.load_threaded_get(pending)
+				if not resources.get(pending): fault=pending
 				if profiling: print("BOOT_RESOURCE ",pending," ",(Time.get_ticks_usec()-requested_at)/1000.0," ms")
 				pending=""; media_done+=1
 				continue
-		if not stopping and scripts_done<SCRIPTS.size():
-			var start_us=Time.get_ticks_usec()
-			while scripts_done<SCRIPTS.size():
-				var path=SCRIPTS[scripts_done]
-				var at=Time.get_ticks_usec()
-				resources[path]=load(path)
-				if resources[path]==null:
-					fault=path
-					break
-				scripts_done+=1
-				if profiling: print("BOOT_RESOURCE ",path," ",(Time.get_ticks_usec()-at)/1000.0," ms")
-				if Time.get_ticks_usec()-start_us>=6000: break
-		caption.text="正在启动 · 读取值班室" if media_done==0 else "正在启动 · 准备故事内容"
-		progress.value=maxf(progress.value,85.0*(scripts_done+media_done+fraction)/(SCRIPTS.size()+files.size()))
+		var done=scripts.count()
+		caption.text="读取值班室" if media_done==0 else "整理值班记录" if done<SCRIPTS.size()/2 else "装订住户档案"
+		var room=clampf(media_done+fraction,0.,1.)
+		var media=(maxf(0.,media_done-1.+fraction)/(files.size()-1)) if queued_streams else 0.
+		progress.value=maxf(progress.value,72.*done/SCRIPTS.size()+7.*room+6.*media)
 		await get_tree().process_frame
+	if validation>=0:
+		caption.text="核对物件清单"; progress.value=85.
+		while not WorkerThreadPool.is_task_completed(validation): await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(validation)
 	return fault
 
 func start():
-	# Draw before starting the first script dependency graph.
+	# The first sheet must reach a real draw before any heavy work begins.
 	await get_tree().process_frame
+	if closing: get_tree().quit(); return
 	var fault=await read_content()
 	if closing: get_tree().quit(); return
 	if not fault.is_empty(): failed(fault); return
-	await step("正在启动 · 校验物件交互数据",85)
-	# Hash/mtime checks are filesystem work too. Complete them before scene
-	# construction can call collision(), with no other resource job in flight.
-	var interactions=load("res://scripts/prepared_interactions.gd")
-	var validation=WorkerThreadPool.add_task(interactions.available,false,"Validate menu interactions")
-	while not WorkerThreadPool.is_task_completed(validation): await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(validation)
-	if closing: get_tree().quit(); return
-	await step("正在启动 · 初始化主界面",86)
+	await step("打开值班室",86)
 	game=resources[MAIN].instantiate()
 	game.set_meta("boot_loader",self)
 	# _ready still runs; partial services must not process input/ticks.
@@ -153,7 +161,7 @@ func start():
 	# otherwise retain nodes/resources through engine teardown).
 	while not game.boot_ready: await get_tree().process_frame
 	if closing: close_game(); return
-	await step("正在启动 · 准备显示主界面",99)
+	await step("点亮值班室",99)
 	await warm_menu()
 	# Keep the curtain until the final batch has actually drawn.
 	await get_tree().process_frame
@@ -179,9 +187,12 @@ func warm_menu():
 		if visual.visible and visual.get_viewport()==game.get_viewport():
 			visuals.append(visual); visual.hide()
 	get_viewport().disable_3d=previous_disable_3d
+	var batch=4 if RenderingServer.get_current_rendering_method()=="gl_compatibility" else 24
 	for i in visuals.size():
 		visuals[i].show()
-		if i%4==3: await get_tree().process_frame
+		if (i+1)%batch==0:
+			progress.value=99.+.9*(i+1)/visuals.size()
+			await get_tree().process_frame
 
 func close_game():
 	game.remove_meta("boot_loader")

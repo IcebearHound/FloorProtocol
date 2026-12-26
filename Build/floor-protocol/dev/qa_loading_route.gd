@@ -1,0 +1,221 @@
+extends "res://dev/qa_registry_entry.gd"
+## Measure real presentations, not engine delta (clamped on long frames).
+## Exercise the authored map changes with isolated stage fixtures, not a
+## five-day playthrough. Do not read back any frames during a timing run.
+var phase="boot"
+var last_us=0
+var samples=[]
+var captures="--captures" in OS.get_cmdline_user_args()
+var prepared="--prepared" in OS.get_cmdline_user_args()
+const SAVE="user://campaign-five-day-v2-dev.json"
+const SEED=909147
+
+func sample():
+	var now=Time.get_ticks_usec()
+	if last_us>0:
+		var owner=current_scene if phase=="boot" else game.campaign_loading
+		var label=owner.caption.text if is_instance_valid(owner) and owner.get("caption") else ""
+		var percent=owner.progress.value if is_instance_valid(owner) and owner.get("progress") else 0.
+		samples.append([phase,now-last_us,label,percent])
+	last_us=now
+
+func report():
+	RenderingServer.frame_post_draw.disconnect(sample)
+	var frames=FileAccess.open(dir.path_join("loading.tsv"),FileAccess.WRITE)
+	frames.store_line("stage\tus\tcaption\tprogress")
+	var groups={}
+	for row in samples:
+		frames.store_line("%s\t%d\t%s\t%.2f"%row)
+		if not groups.has(row[0]): groups[row[0]]=[]
+		groups[row[0]].append(row[1])
+	frames.close()
+	for key in groups:
+		var spans=groups[key]
+		spans.sort()
+		print("LOAD_METRICS ",key," frames=",spans.size()," ms=",snappedf(spans.reduce(func(a,b): return a+b,0)/1000.,.1)," p95=",spans[floori(.95*(spans.size()-1))]/1000.," max=",spans.back()/1000.," over100=",spans.filter(func(v):return v>100000).size())
+
+func run():
+	if dir.is_empty() or DisplayServer.get_name()=="headless" or "--development" not in OS.get_cmdline_user_args() or FileAccess.file_exists(SAVE):
+		quit(2); return
+	var saved=""
+	for from in ["intake","safe_night","morning","facility"]:
+		if "--from-"+from in OS.get_cmdline_user_args(): saved=from
+	if not saved.is_empty():
+		var model=load("res://scripts/campaign/campaign_state.gd").new()
+		model.begin_five_day(SEED)
+		model.transition(saved)
+		if not model.save_game(SAVE): quit(2); return
+	root.unfocusable=true
+	last_us=Time.get_ticks_usec()
+	RenderingServer.frame_post_draw.connect(sample)
+	var boot=load("res://scenes/startup.tscn").instantiate()
+	root.add_child(boot); current_scene=boot
+	boot.progress.value_changed.connect(measure)
+	if captures: await shot("startup")
+	game=await boot.completed
+	check(backwards.is_empty() and last_value==100.,"boot completes monotonically")
+	last_value=-1.
+	var loader=game.campaign_loading
+	loader.progress.value_changed.connect(measure)
+	game.pointer=MenuPointer.new(); game.pointer.game=game
+	await process_frame
+	if saved.is_empty():
+		phase="home"
+		if check(press(game.menu_stage.buttons.new),"start at the real desk"):
+			await route(loader)
+	else:
+		phase="continue_"+saved
+		await resume_route(loader,saved)
+	report()
+	print("TRAVEL_RESULT ",JSON.stringify(failures))
+	game.request_quit()
+
+func resume_route(loader,saved: String):
+	var c=game.campaign
+	var place="facility" if saved=="facility" else "intake"
+	var deadline=Time.get_ticks_msec()+120000
+	while not game.menu_stage.room_interactive() and Time.get_ticks_msec()<deadline: await process_frame
+	check(not loader.preloading and not is_instance_valid(loader.prepared_map),"no speculative street assembly for "+saved)
+	if not check(press(game.menu_stage.buttons["continue"]),"continue from the desk"): return
+	var seen=false
+	while game.phase!="playing" or loader.busy:
+		if Time.get_ticks_msec()>deadline: check(false,"continue timeout"); return
+		await process_frame
+		if loader.visible and not seen:
+			seen=true
+			check(loader.plate.destination==place and loader.plate.cancel_button.is_visible_in_tree(),"actual destination and return action")
+			if captures: await shot(phase)
+	check(seen and backwards.is_empty() and last_value==100. and not game.ui_block and not loader.visible,"continue covered until ready")
+	check(c.model.data.stage==saved and c.model.data.seed==SEED,"same saved stage and seed")
+	check(loader.startup_package_path.is_empty() and not loader.resources.keys().any(func(path): return "/page_" in path),"no residential pages requested")
+	if place=="intake":
+		check(c.map_kind=="intake" and c.active and c.ui.visible and c.safe07.enabled(),"continue at reception")
+		if prepared: check(c.handbook.phone.camera_app.thermal_scene.prepared,"reception sensor ready")
+		# Leave a committed transfer before its deferred draw. The old
+		# completion must not reveal gameplay over the restored menu.
+		c.model.transition("facility")
+		c.public=c.model.public_view()
+		c.enter_facility()
+		var ticket=loader.generation
+		check(loader.busy and loader.visible,"transfer holds the input lock")
+		phase="return_to_menu"
+		game.return_menu()
+		for i in 5: await RenderingServer.frame_post_draw
+		check(loader.generation!=ticket and game.phase=="menu" and not loader.visible and not loader.busy and not game.ui_block and not game.pointer.engaged,"cancelled reveal cannot capture the desk")
+	else:
+		check(game.nav_ready and not c.active and is_instance_valid(c.facility_story) and game.world.visible,"continue at facility")
+		check(loader.facility_runtime_only and not loader.resources.has("res://scripts/campaign/neighborhood_preparation.gd"),"skip street builders on a direct shift")
+		# The lighter set of scripts must never stand in for a full street
+		# when the player chooses a blank volume in the same process.
+		phase="another_volume"
+		game.return_menu()
+		await process_frame
+		var other="user://qa-blank-volume.json"
+		loader.select_save_path(other)
+		loader.startup()
+		var until=Time.get_ticks_msec()+90000
+		while loader.preloading and (loader.facility_runtime_only or not loader.runtime_ready) and Time.get_ticks_msec()<until:
+			await process_frame
+		check(loader.runtime_ready and not loader.facility_runtime_only and loader.resources.has("res://scripts/campaign/neighborhood_preparation.gd"),"blank volume adds the street scripts")
+		loader.cancel()
+		await loader.drain_requests()
+		check(not FileAccess.file_exists(other) and not c.active and not game.ui_block,"the new volume was only staged")
+
+func route(loader):
+	var c=game.campaign
+	var deadline=Time.get_ticks_msec()+240000
+	var snapped=false
+	while game.phase!="playing" or loader.busy or loader.preloading:
+		await process_frame
+		if captures and not snapped and loader.visible and loader.progress.value>=46:
+			snapped=true; await shot("street")
+		if Time.get_ticks_msec()>deadline:
+			check(false,"home timeout"); return
+	await RenderingServer.frame_post_draw
+	if not check(backwards.is_empty() and last_value==100. and c.map_kind=="home" and c.active and not game.ui_block,"occupied home after continuous loading"): return
+	if prepared: check(not loader.startup_package_path.is_empty() and c.handbook.phone.camera_app.thermal_scene.prepared,"use baked street and camera")
+	phase="living_room"
+	for i in 90: await RenderingServer.frame_post_draw
+	phase="intake"
+	var old=weakref(c.map)
+	var at=Time.get_ticks_usec()
+	c.model.transition("intake")
+	c.five_day.commit()
+	print("TRAVEL_COMMIT ",phase," ms=",(Time.get_ticks_usec()-at)/1000.)
+	await settle(loader)
+	if not check(not old.get_ref() and c.map_kind=="intake" and c.safe07.enabled() and c.targets.has("register") and not game.ui_block,"reception reachable after train handoff"): return
+	if prepared: check(c.handbook.phone.camera_app.source_roots[0]==c.map,"reception camera rebound to the new map")
+	c.update_stage()
+	check(not loader.busy and not loader.visible,"ordinary updates on the same map have no curtain")
+	phase="reception"
+	for i in 90: await RenderingServer.frame_post_draw
+	if captures: await shot("reception")
+	# A host can move the party on before a dormitory door has settled.
+	var pivot=c.door_pivot(c.safe07.DOORS[0])
+	if not check(is_instance_valid(pivot),"dormitory door found"): return
+	load("res://scripts/campaign/door_separation.gd").advance(c,pivot,pivot.rotation.y+.4,.02)
+	check(game.local_player in pivot.get_meta("door_separation").passengers,"door is moving across the handoff")
+	phase="facility"
+	old=weakref(c.map)
+	at=Time.get_ticks_usec()
+	c.model.transition("facility")
+	c.public=c.model.public_view()
+	c.enter_facility()
+	print("TRAVEL_COMMIT ",phase," ms=",(Time.get_ticks_usec()-at)/1000.)
+	await settle(loader)
+	check(not old.get_ref() and not c.active and is_instance_valid(c.facility_story) and game.nav_ready and not game.ui_block and game.world.visible,"facility ready with its navigation")
+	check(null not in game.local_player.get_collision_exceptions(),"no collision exceptions for retired bodies")
+	if captures: await shot("landing")
+	if "--grid" in OS.get_cmdline_user_args():
+		verify_grid()
+		await RenderingServer.frame_post_draw
+	phase="metro"
+	at=Time.get_ticks_usec()
+	game.subway.begin(true)
+	print("TRAVEL_COMMIT ",phase," ms=",(Time.get_ticks_usec()-at)/1000.)
+	await settle(loader)
+	check(game.subway.active() and game.subway.enabled and game.nav_subway_enabled and not game.ui_block,"arrival at the platform")
+	if "--grid" in OS.get_cmdline_user_args():
+		verify_grid()
+		await RenderingServer.frame_post_draw
+
+func settle(loader):
+	var deadline=Time.get_ticks_msec()+30000
+	var presented=false
+	for i in 1800:
+		await RenderingServer.frame_post_draw
+		if loader.visible and not presented:
+			presented=true
+			check(loader.plate.destination==phase and loader.busy and game.ui_block and not loader.plate.cancel_button.is_visible_in_tree(),"covered transfer to "+phase)
+			var esc=InputEventKey.new(); esc.keycode=KEY_ESCAPE; esc.pressed=true
+			root.push_input(esc,true)
+			esc.pressed=false; root.push_input(esc,true)
+			check(loader.visible and game.phase=="playing","no rollback of a committed transfer")
+			if captures: await shot(phase)
+		if not loader.busy and (phase=="intake" or game.nav_ready) and i>=2: break
+		if Time.get_ticks_msec()>deadline: break
+	print("TRAVEL_SHEET ",phase," visible=",presented)
+	check(presented and not loader.busy and not loader.visible and not loader.plate.artwork.is_processing() and not loader.plate.glass.is_processing_input(),"retire the "+phase+" sheet and its input")
+
+func verify_grid():
+	# Rebuild and compare every cell in the same physics snapshot. Use
+	# point queries against the floor plan, independent of the rasterizer.
+	phase="grid_"+phase
+	game._build_navigation()
+	var grid=game.nav
+	var shape=BoxShape3D.new(); shape.size=Vector3(.44,1.,.44)
+	var query=PhysicsShapeQueryParameters3D.new(); query.shape=shape; query.collision_mask=1
+	var space=game.get_world_3d().direct_space_state
+	var mismatch=0
+	for x in range(grid.region.position.x,grid.region.end.x):
+		for z in range(grid.region.position.y,grid.region.end.y):
+			var at=Vector3(x*.5,.85,z*.5)
+			var valid=game._inside_floor(Vector2(at.x,at.z))
+			if valid:
+				query.transform=Transform3D(Basis.IDENTITY,at)
+				valid=space.intersect_shape(query,1).is_empty()
+			if valid==grid.is_point_solid(Vector2i(x,z)):
+				if mismatch<4: print("GRID_MISMATCH ",phase," at=",at," walkable=",valid)
+				mismatch+=1
+	check(not game._inside_floor(Vector2(-33,-59)) and grid.is_point_solid(Vector2i(-66,-118)),"no phantom floor outside the west corridors")
+	check(mismatch==0,"%s: %d cells, %d mismatches"%[phase,grid.region.get_area(),mismatch])

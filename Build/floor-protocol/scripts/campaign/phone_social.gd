@@ -229,10 +229,7 @@ func obstructed(lens: Camera3D,at: Vector3) -> bool:
 	var hit=lens.get_world_3d().direct_space_state.intersect_ray(ray)
 	return not hit.is_empty() and origin.distance_to(hit.position)<origin.distance_to(at)-.025
 
-func _process(delta: float):
-	if not c.enabled or c.game.phase!="playing" or c.game.campaign_loading.busy: return
-	if session!=c.boot_generation:
-		session=c.boot_generation; views.clear(); stamps.clear(); requests.clear(); seen.clear(); pending.clear(); stowed_items.clear(); local_pose=""; revision+=1
+func attach_handsets():
 	for id in handsets.keys():
 		if not c.game.players.has(id) or not is_instance_valid(handsets[id]):
 			if is_instance_valid(handsets[id]): handsets[id].queue_free()
@@ -240,6 +237,12 @@ func _process(delta: float):
 	for id in c.game.players:
 		if not handsets.has(id):
 			var prop=preload("res://scripts/campaign/world_phone.gd").new(); prop.social=self; prop.player=c.game.players[id]; c.game.players[id].add_child(prop); handsets[id]=prop
+
+func _process(delta: float):
+	if not c.enabled or c.game.phase!="playing" or c.game.campaign_loading.busy: return
+	if session!=c.boot_generation:
+		session=c.boot_generation; views.clear(); stamps.clear(); requests.clear(); seen.clear(); pending.clear(); stowed_items.clear(); local_pose=""; revision+=1
+	attach_handsets()
 	var phone=c.handbook.phone
 	if phone.juxin.world_show and not c.phone_power.online():
 		phone.juxin.world_show=false; phone.juxin.showing_code=false

@@ -1,8 +1,20 @@
 extends Control
-## A sectional elevation printed as a two-ink night plate. Static art redraws
-## only on resize; the native bar below is driven by the actual loading job.
+## The loading sheet has one coordinate system, including the hot spots.
+## Scale the print uniformly instead of stretching it on wide monitors.
 const Lookout=preload("res://scripts/registry_lookout.gd")
 const Visual=preload("res://scripts/registry_skin.gd")
+const Print=preload("res://scripts/registry_loading_print.gd")
+const STOPS={
+	"intake":["接待区","SAFE-07   /   INTAKE","登记时，请核对自己的姓名和编号。"],
+	"facility":["设施区","FLOOR  07   /   FACILITY","每次交班，先确认本层须知。"],
+	"metro":["地铁站台","PLATFORM   /   EXIT","上车前，核对目的地、灯组和车窗。"],
+}
+var artwork=Print.new()
+var glass=Lookout.new()
+var destination="home"
+var origin=""
+var transferring=false
+var meter=Control.new()
 var caption: Label
 var progress: ProgressBar
 var amount: Label
@@ -14,19 +26,36 @@ var cancel_label="":
 		cancel_button.visible=not value.is_empty()
 		cancel_button.accessibility_name=value
 		queue_redraw()
+
 func _ready():
 	texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mouse_filter=MOUSE_FILTER_IGNORE
-	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	var glass=Lookout.new()
+	size=Lookout.SHEET
+	get_viewport().size_changed.connect(fit)
+	fit()
+	add_child(artwork)
 	glass.name="NightWindows"; add_child(glass)
-	var body=VBoxContainer.new(); body.anchor_left=.066; body.anchor_top=.788
-	body.anchor_right=.43; body.anchor_bottom=.788; body.add_theme_constant_override("separation",12); add_child(body)
-	var row=HBoxContainer.new(); body.add_child(row)
-	caption=Label.new(); caption.size_flags_horizontal=SIZE_EXPAND_FILL; Visual.type(caption,Visual.BODY,16,Visual.INK); row.add_child(caption)
-	amount=Label.new(); Visual.type(amount,Visual.INDEX,18,Visual.MUTED); row.add_child(amount)
-	progress=ProgressBar.new(); progress.show_percentage=false; progress.custom_minimum_size.y=4; body.add_child(progress)
-	progress.value_changed.connect(func(v): amount.text="%02d%%"%roundi(v))
+	# The splash baker hides this whole group. It cannot show a
+	# percentage or an interactive control before the engine is running.
+	meter.mouse_filter=MOUSE_FILTER_IGNORE; meter.size=size
+	add_child(meter); meter.visibility_changed.connect(queue_redraw)
+	caption=Label.new(); caption.position=Vector2(96,683); caption.size=Vector2(418,55)
+	caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	Visual.type(caption,Visual.BODY,21,Visual.INK)
+	meter.add_child(caption)
+	amount=Label.new(); amount.position=Vector2(506,667); amount.size=Vector2(112,72)
+	amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	amount.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+	Visual.type(amount,Visual.INDEX,44,Visual.WARM)
+	meter.add_child(amount)
+	progress=ProgressBar.new(); progress.show_percentage=false
+	progress.position=Vector2(96,748); progress.size=Vector2(522,7); progress.step=.01
+	for key in ["background","fill"]:
+		var ink=StyleBoxFlat.new()
+		ink.bg_color=Visual.RULE if key=="background" else Visual.RED
+		progress.add_theme_stylebox_override(key,ink)
+	meter.add_child(progress)
+	progress.value_changed.connect(func(v): amount.text="%02d%%"%floori(v))
 	amount.text="00%"
 	cancel_button.name="LeavePlate"
 	cancel_button.visible=not cancel_label.is_empty()
@@ -35,10 +64,27 @@ func _ready():
 	for state in ["normal","hover","pressed"]:
 		cancel_button.add_theme_stylebox_override(state,StyleBoxEmpty.new())
 	add_child(cancel_button)
-	cancel_button.anchor_left=90./1440.; cancel_button.anchor_right=279./1440.
-	cancel_button.anchor_top=818./900.; cancel_button.anchor_bottom=865./900.
+	cancel_button.position=Vector2(90,818); cancel_button.size=Vector2(189,47)
 	for event in [cancel_button.mouse_entered,cancel_button.mouse_exited,cancel_button.button_down,cancel_button.button_up]:
 		event.connect(queue_redraw)
+	var signal_lights=Control.new()
+	signal_lights.mouse_filter=MOUSE_FILTER_IGNORE
+	meter.add_child(signal_lights)
+	signal_lights.draw.connect(draw_signal.bind(signal_lights))
+	artwork.moving.draw.connect(signal_lights.queue_redraw)
+
+func fit():
+	var area=get_viewport().get_visible_rect().size
+	var ratio=minf(area.x/size.x,area.y/size.y)
+	scale=Vector2.ONE*ratio
+	position=((area-size*ratio)*.5).round()
+
+func present(place: String,from: String="",crossing: bool=false):
+	destination=place; origin=from; transferring=crossing
+	artwork.destination=destination
+	glass.visible=not STOPS.has(destination)
+	progress.visible=not transferring; amount.visible=not transferring
+	queue_redraw()
 
 func targets_exit(event: InputEvent) -> bool:
 	if not event is InputEventMouse or not cancel_button.is_visible_in_tree(): return false
@@ -46,47 +92,50 @@ func targets_exit(event: InputEvent) -> bool:
 	var point=cancel_button.make_canvas_position_local(event.position)
 	return cancel_button.button_pressed or Rect2(Vector2.ZERO,cancel_button.size).has_point(point)
 
-func face(corners: Array,ink: Color):
-	draw_colored_polygon(PackedVector2Array(corners),ink)
+
+func draw_signal(lights: Control):
+	# Do not turn time into a percentage. A passing light shows activity
+	# between real work milestones and for transfers of unknown duration.
+	var t=fposmod(artwork.clock*.65,1.)
+	if STOPS.has(destination):
+		var x=lerpf(120.,594.,t)
+		lights.draw_circle(Vector2(x,421),6.,Visual.WARM)
+	if transferring:
+		for i in 12:
+			var level=pow(1.-fposmod(t-i/12.,1.),3.)
+			lights.draw_rect(Rect2(97+i*44,748,37,7),Visual.RULE.lerp(Visual.RED,level))
+	elif progress.value<100:
+		var at=96.+522.*progress.ratio
+		lights.draw_rect(Rect2(at-2,743,4,17),Color(Visual.INK,.65+.35*sin(artwork.clock*5.)))
+
+func transfer_slip():
+	var stop=STOPS[destination]
+	draw_string(Visual.INDEX,Vector2(97,211),stop[1],HORIZONTAL_ALIGNMENT_LEFT,-1,27,Visual.RED)
+	draw_string(Visual.DISPLAY,Vector2(90,337),stop[0],HORIZONTAL_ALIGNMENT_LEFT,-1,106,Visual.INK)
+	draw_line(Vector2(108,421),Vector2(606,421),Visual.RED,3.)
+	for i in range(1,8):
+		var x=108.+62.25*i
+		draw_line(Vector2(x,413),Vector2(x,429),Visual.RULE,2.)
+	draw_circle(Vector2(108,421),10.,Visual.INK)
+	draw_circle(Vector2(108,421),6.,Visual.BASE)
+	draw_circle(Vector2(606,421),11.,Visual.RED)
+	draw_circle(Vector2(606,421),4.,Visual.BASE)
+	draw_string(Visual.BODY,Vector2(96,469),origin,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Visual.MUTED)
+	draw_string(Visual.BODY,Vector2(317,469),stop[0],HORIZONTAL_ALIGNMENT_RIGHT,301,21,Visual.INK)
+	draw_rect(Rect2(96,572,4,27),Visual.RED)
+	draw_string(Visual.BODY,Vector2(115,593),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,20,Visual.WARM)
+
 func _draw():
-	draw_set_transform(Vector2.ZERO,0,size/Vector2(1440,900))
-	draw_rect(Rect2(0,0,1440,900),Visual.BASE)
-	draw_rect(Rect2(743,82,596,736),Color("#d6cec0"))
-	draw_rect(Rect2(773,111,536,678),Color("#c4604c"))
-	# Front and return walls share a single projected floor datum.
-	var corner=Lookout.CORNER
-	var u=Lookout.FRONT; var v=Lookout.SIDE; var h=Vector2(0,392)
-	var front=Color("#373638"); var side=Color("#252529"); var lit=Color("#d7c4aa")
-	face([corner+u,corner,corner+h,corner+u+h],front)
-	face([corner,corner+v,corner+v+h,corner+h],side)
-	face([corner+u,corner+u+v,corner+v,corner],Color("#a79885"))
-	# Offset rooftop stair enclosure.
-	var p=corner+u*.50+v*.20
-	var a=u*.28; var b=v*.36; var up=Vector2(0,-37)
-	face([p+a,p,p+up,p+a+up],front); face([p,p+b,p+b+up,p+up],side)
-	face([p+up+a,p+up,p+up+b,p+up+a+b],lit)
-	var aerial=p+up+a*.7+b*.7
-	draw_line(aerial,aerial-Vector2(0,24),side,1.5,true)
-	draw_line(aerial-Vector2(10,14),aerial+Vector2(7,-20),side,1,true)
-	for floor_index in 11:
-		var floor_at=corner+Vector2(0,12+floor_index*34)
-		draw_line(floor_at+u,floor_at,Color("#8a8177"),2,true)
-		draw_line(floor_at,floor_at+v,Color("#615a54"),1.2,true)
-		for col in 8:
-			var q=floor_at+u*((col+.22)/8.0)+Vector2(0,6); var w=u*.078
-			var window=Color("#f08b65") if floor_index==4 and col==3 else lit if (col*13+floor_index*17)%11 in [0,3,5] else Color("#171719")
-			face([q,q+w,q+w+Vector2(0,19),q+Vector2(0,19)],window)
-			draw_line(q+w*.56,q+w*.56+Vector2(0,19),front,1,true)
-		for col in 4:
-			var q=floor_at+v*((col+.20)/4.0)+Vector2(0,6); var w=v*.15
-			face([q,q+w,q+w+Vector2(0,19),q+Vector2(0,19)],Color("#857a6e") if (col+floor_index*3)%7==0 else Color("#151517"))
-	draw_string(Visual.INDEX,Vector2(795,156),"PL.  01",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Color("#362a28"))
-	draw_line(Vector2(795,746),Vector2(1286,746),Color("#523a35"),1)
-	draw_string(Visual.BODY,Vector2(795,773),"槐荫里   /   住宅立面",HORIZONTAL_ALIGNMENT_LEFT,-1,15,Color("#251e1d"))
-	draw_string(Visual.INDEX,Vector2(1185,773),"FIG.  01—A",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Color("#352421"))
+	draw_rect(Rect2(Vector2.ZERO,size),Visual.BASE)
+	draw_rect(Rect2(743,82,596,736),Color("d6cec0"))
 	draw_rect(Rect2(96,82,10,24),Visual.RED)
 	draw_string(Visual.INDEX,Vector2(122,103),"NIGHT REGISTRY    /    07",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Visual.INK)
-	draw_texture_rect(Visual.WORDMARK,Rect2(95,127,448,168),false)
+	if STOPS.has(destination): transfer_slip()
+	else: draw_texture_rect(Visual.WORDMARK,Rect2(95,127,448,168),false)
+	if meter.visible and not transferring:
+		for i in 21:
+			var x=96.+i*26.1
+			draw_line(Vector2(x,763),Vector2(x,773 if i%5==0 else 768),Visual.RULE,1.)
 	draw_line(Vector2(96,815),Vector2(617,815),Visual.RULE,1)
 	if cancel_label.is_empty():
 		draw_string(Visual.BODY,Vector2(96,846),"先核验，再相信。",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Visual.MUTED)

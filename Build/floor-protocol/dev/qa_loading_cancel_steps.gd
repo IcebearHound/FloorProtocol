@@ -9,6 +9,44 @@ func _initialize(): call_deferred("run")
 func check(ok: bool,label: String):
 	checks.append({"pass":ok,"detail":label})
 	if not ok: failures.append(label); push_error(label)
+
+# Use the production field sheets for both inventories. The original food
+# tiles stay in the catalog for the world, not for inventory thumbnails.
+class WarmupTicket extends Node:
+	var game
+	var generation=1
+
+func check_handset(game):
+	var catalog=load("res://scripts/campaign/item_catalog.gd")
+	var art=catalog.Icons
+	var phone=game.campaign.handbook.phone
+	var inventory=game.campaign.campaign_inventory
+	var missing=[]
+	for key in art.FIELD_IDS:
+		var cached=art.textures.get("field:"+key)
+		if not cached or inventory.item_icon(key)!=cached or art.texture(key)!=cached: missing.append(key)
+	check(missing.is_empty(),"both inventories use the already prepared field art; missing: "+str(missing))
+	var food=catalog.icon_cache.get("dish:food")
+	check(food is AtlasTexture and food.atlas==load("res://assets/food/Hearty_Stew_Bowl.png") and food.region==Rect2(0,0,96,96),"world food keeps its own atlas frame")
+	var original=catalog.icon_cache.get("phone")
+	check(original!=null,"generic handheld texture retained")
+	if original==null: return
+	var gate=WarmupTicket.new(); gate.game=game; root.add_child(gate)
+	var view=phone.inventory_view
+	var stock=inventory.contents().duplicate(true)
+	# Even a single missing icon must offer a cancellation point before
+	# the final UI work. The live game keeps its original loading ticket.
+	var interrupt=func():
+		if catalog.icon_cache.has("phone"): gate.generation=2
+	process_frame.connect(interrupt)
+	catalog.icon_cache.erase("phone")
+	await phone.warmup(gate,1,true)
+	process_frame.disconnect(interrupt)
+	check(gate.generation==2 and catalog.icon_cache.get("phone")==original,"a single cold icon yields before opening the phone")
+	check(not phone.device.visible and phone.inventory_view==view and inventory.contents()==stock,"cancelled warmup preserves the live handset and supplies")
+	catalog.icon_cache["phone"]=original
+	gate.free()
+
 func reached(game,phase: String) -> bool:
 	var loading=game.campaign_loading
 	if phase=="imports":
@@ -67,6 +105,7 @@ func run():
 		var work=game.render_quality_ticket if phase=="quality" else null
 		game.return_menu()
 		await loading.drain_requests()
+		check(loading.script_job==null,"private script thread joined: "+phase)
 		check(preload("res://scripts/campaign/startup_scene_cache.gd").task<0,"validation worker retired: "+phase)
 		for i in 4: await process_frame
 		if phase=="platform":
@@ -80,7 +119,21 @@ func run():
 		check(not is_instance_valid(camera) or (camera.sensors.is_empty() and camera.thermal_scene.entries.is_empty()),"no retired thermal proxies: "+phase)
 		if not failures.is_empty(): break
 	if failures.is_empty():
+		var warm_map
+		if prepared and not game.facility_ready:
+			# The last cancellable frames build the shared equipment, after
+			# the street is ready but before the game has created the roster.
+			loading.begin(false)
+			var deadline=Time.get_ticks_msec()+180000
+			while (loading.busy or loading.foreground_claimed) and game.facility_step==0 and Time.get_ticks_msec()<deadline:
+				await process_frame
+			warm_map=loading.prepared_map
+			check(loading.startup_complete and is_instance_valid(warm_map) and loading.busy and not game.facility_ready,"reached the final entry handoff")
+			loading.back_out()
+			await process_frame
+			check(not loading.busy and not loading.visible and not game.ui_block and game.players.is_empty() and not FileAccess.file_exists(game.campaign.model.save_path),"leaving the handoff creates no player or save")
 		await loading.begin(false)
+		if warm_map!=null: check(game.campaign.map==warm_map,"restart uses the same warmed map")
 		check(game.campaign.active and not loading.busy and not game.ui_block,"restart completes after mid-assembly cancellations")
 		if is_instance_valid(game.campaign.map):
 			check(game.campaign.map.get_meta("prepared_runtime_render",false),"completed map has prepared rendering")
@@ -90,18 +143,21 @@ func run():
 			var sensor=game.campaign.handbook.phone.camera_app
 			check(is_instance_valid(sensor) and sensor.thermal_scene.prepared and sensor.source_roots[0]==game.campaign.map,"complete thermal map bound to the replacement map")
 			if is_instance_valid(sensor):
-				# The HUD equips an item at hand-off. Observe the live sensor
-				# across that boundary, including any newly attached actor meshes.
+				# At handoff the lift, uniform and held props must already be in
+				# the sensor view. No simulation step should be needed to add them.
 				var heat=sensor.thermal_scene
+				check(game.local_player.has_node("CarriedBackpack") and game.local_player.has_node("HeldPhone") and is_instance_valid(game.campaign.elevator.carrier),"wearables and lift are ready before the first tick")
+				check(heat.is_ready(),"sensor registry is complete at handoff")
 				print("CANCEL_HANDOFF pending=",heat.pending.size()," selected=",heat.selected_registry_count," registered=",heat.counters.registered," baked=",heat.counters.baked)
-				if not heat.pending.is_empty():
-					var node=heat.pending.back().get_ref()
-					if is_instance_valid(node): print("CANCEL_ATTACHMENT ",node.get_path())
-				await process_frame
-				await RenderingServer.frame_post_draw
-				print("CANCEL_FIRST_FRAME ready=",heat.is_ready()," pending=",heat.pending.size()," counters=",heat.counters)
-				check(heat.is_ready() and heat.counters.baked>0 and heat.counters.map_walks==0 and heat.counters.baked_rebuilds==0,"first rendered frame has ready sensors without rescanning the replacement map")
+				for frame in 3:
+					await process_frame
+					await RenderingServer.frame_post_draw
+					if not heat.pending.is_empty():
+						var node=heat.pending.back().get_ref()
+						if is_instance_valid(node): print("CANCEL_ATTACHMENT ",node.get_path())
+					check(heat.is_ready() and heat.counters.baked>0 and heat.counters.map_walks==0 and heat.counters.baked_rebuilds==0,"live frame %d has ready sensors without rescanning the replacement map"%(frame+1))
 		check(Engine.max_fps==60 and not root.disable_3d,"completion restores presentation")
+		if failures.is_empty(): await check_handset(game)
 	FileAccess.open(out.path_join("cancel.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks,"failures":failures},"\t"))
 	print("CANCEL_STEPS checks=",checks.size()," failures=",failures.size())
 	game.return_menu()

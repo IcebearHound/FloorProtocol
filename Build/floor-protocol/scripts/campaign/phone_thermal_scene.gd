@@ -68,10 +68,14 @@ func replace_roots(next_roots: Array):
 	for node in roots:
 		if is_instance_valid(node) and node not in previous: pending.append(weakref(node))
 
-func clear():
+func clear(releasing_view: bool=false):
 	transfer_root=null; transfer_sources.clear()
-	for row in entries.values():
-		if is_instance_valid(row.proxy): row.proxy.queue_free()
+	# Both baked chunks and live proxies belong to the sensor's viewport.
+	# When throwing that viewport away, release its tree once instead of
+	# queuing thousands of children for separate deletion first.
+	if not releasing_view:
+		for row in entries.values():
+			if is_instance_valid(row.proxy): row.proxy.queue_free()
 	roots.clear(); pending.clear(); entries.clear(); grid.clear(); moving.clear(); active.clear()
 	candidates.clear(); wanted.clear(); registry_order.clear(); candidate_at=0; materials.clear(); stage=null; selection_clock=0
 	trim_at=0; proxy_count=0
@@ -123,17 +127,21 @@ func matches_source(source: Node,row: Dictionary) -> bool:
 	return is_instance_valid(source) and source.get_class()==row["class"] and (row.name.begins_with("@") or str(source.name)==row.name)
 
 func added(node: Node):
+	if roots.is_empty() or not (node is GeometryInstance3D or node is OccluderInstance3D): return
 	if transfer_sources.has(node.get_instance_id()): return
-	if node is GeometryInstance3D or node is OccluderInstance3D:
+	# Reject our own proxies before walking any ancestors. This signal sees
+	# every added node, including those in unrelated SubViewports.
+	if is_instance_valid(stage) and stage.is_ancestor_of(node): return
+	for source_root in roots:
+		if not is_instance_valid(source_root) or not source_root.is_ancestor_of(node) or node.get_viewport()!=source_root.get_viewport(): continue
 		var ancestor=node
 		while ancestor:
 			if ancestor.name in [&"Backdrop",&"BakedOcclusion"]: return
 			ancestor=ancestor.get_parent()
-		for source_root in roots:
-			if is_instance_valid(source_root) and source_root.is_ancestor_of(node) and node.get_viewport()==source_root.get_viewport():
-				pending.append(weakref(node)); return
+		pending.append(weakref(node)); return
 
 func removed(node: Node):
+	if entries.is_empty(): return
 	var id=node.get_instance_id()
 	if transfer_sources.has(id): return
 	remove_entry(id)

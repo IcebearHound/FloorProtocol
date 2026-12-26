@@ -139,6 +139,33 @@ func advance(delta: float):
 			for p in c.game.players.values():
 				if p.lift_riding: p.lift_riding=false; p.motion_guard.air_since=-1; p.last_safe=p.position
 	c.public.elevator=s.duplicate(true)
+# Install the visible fixtures without advancing the authoritative lift,
+# running the intercom or moving any passengers during a load.
+func prepare_fittings():
+	if not present(): return
+	var rig=c.map.get_node("ResidentialElevator")
+	bind_fittings(rig,rig.get_node("Car"),heights())
+
+func bind_fittings(rig: Node3D,car: Node3D,levels: Array) -> bool:
+	if levels.size()!=7 or not car.has_node("ElevatorNewCabin"): return false
+	if not is_instance_valid(carrier) or carrier.get_parent()!=car:
+		carrier=car.get_node_or_null("HuaiyinOne")
+		if not carrier:
+			carrier=Car.new()
+			carrier.install(car,labels())
+	if not is_instance_valid(silver) or silver.get_parent()!=carrier:
+		silver=carrier.get_node_or_null("BlindSpot")
+		if not silver:
+			silver=preload("res://scripts/campaign/lift_silver.gd").new()
+			silver.mount(carrier)
+	if not is_instance_valid(landing_door):
+		var landing=rig.get_node("Landing6")
+		landing_door=landing.get_node_or_null("NightShift")
+		if not landing_door:
+			landing_door=preload("res://scripts/campaign/seventh_landing.gd").new()
+			landing_door.install(c,landing)
+	return true
+
 func tick(delta: float):
 	if not present(): return
 	if not c.public.has("elevator"):
@@ -161,25 +188,9 @@ func tick(delta: float):
 	var levels=heights()
 	var current=int(s.floor)
 	var passing=Face.nearest(levels,y) if s.phase=="moving" else current
-	if levels.size()==7 and car.has_node("ElevatorNewCabin"):
-		if not is_instance_valid(carrier) or carrier.get_parent()!=car:
-			carrier=car.get_node_or_null("HuaiyinOne")
-			if not carrier:
-				carrier=Car.new()
-				carrier.install(car,labels())
+	if bind_fittings(rig,car,levels):
 		carrier.update_state(s,passing,Face.lights(s))
-		if not is_instance_valid(silver) or silver.get_parent()!=carrier:
-			silver=carrier.get_node_or_null("BlindSpot")
-			if not silver:
-				silver=preload("res://scripts/campaign/lift_silver.gd").new()
-				silver.mount(carrier)
 		silver.update(c,delta,passing)
-		if not is_instance_valid(landing_door):
-			var landing=rig.get_node("Landing6")
-			landing_door=landing.get_node_or_null("NightShift")
-			if not landing_door:
-				landing_door=preload("res://scripts/campaign/seventh_landing.gd").new()
-				landing_door.install(c,landing)
 		landing_door.tick(c,delta)
 	var caption=str(labels()[passing]).get_slice(" ",0)
 	if s.phase=="moving": caption+=" ↑" if levels[int(s.target)]>float(s.y) else " ↓"

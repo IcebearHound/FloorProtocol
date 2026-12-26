@@ -58,14 +58,13 @@ static func pipe(parent: Node3D,a: Vector3,b: Vector3,r: float,mat: Material) ->
 	return part
 
 func build(scene: Node3D):
+	for step in build_steps(scene): step.call()
+
+func build_steps(scene: Node3D) -> Array:
 	name="DutyOffice"
 	for mat in [steel,enamel]:
 		mat.albedo_texture=IRON; mat.uv1_triplanar=true
-	_walls(scene)
-	_monitor(scene.get_node("TRAPPEDDressing"))
-	_archive()
-	_key_rack()
-	_conduit()
+	return [_walls.bind(scene),_monitor.bind(scene.get_node("TRAPPEDDressing")),_archive,_key_rack,_conduit]
 
 func _walls(scene: Node3D):
 	# Keep the architectural backstop behind the rain gallery and its trim.

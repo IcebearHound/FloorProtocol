@@ -18,6 +18,13 @@ func valid_static_scene(scene: PackedScene,label: String,failures: Array):
 			if str(state.get_node_property_name(i,property))=="multimesh":
 				var mesh=state.get_node_property_value(i,property)
 				if mesh and mesh.instance_count>0 and mesh.buffer.is_empty(): failures.append("Empty authored instance buffer: "+label)
+# In GLES3, retain each group while deferred texture work is submitted
+# and drawn. A flush after dropping the pages is too late. Waiting for
+# two process boundaries spans a draw even when run() starts mid-frame.
+func flush_uploads():
+	if RenderingServer.render_loop_enabled and DisplayServer.get_name()!="headless" and RenderingServer.get_current_rendering_method()=="gl_compatibility":
+		await process_frame
+		await process_frame
 func run():
 	var failures=[]
 	var menu_error=MenuContract.inspect_disk(root)
@@ -26,6 +33,7 @@ func run():
 	var inputs=cache.inventory("res://",{})
 	var required=cache.required_steps()
 	var package=load("res://scenes/neighborhood/huaiyin_v6_package.res")
+	await flush_uploads()
 	valid_static_scene(package.shell,"neighborhood shell",failures)
 	for i in package.pieces.size(): valid_static_scene(package.pieces[i],"neighborhood piece "+str(i),failures)
 	valid_ownership(load("res://scenes/neighborhood/courtyard_garden.scn"),"garden",failures)
@@ -36,11 +44,13 @@ func run():
 			failures.append("Missing or stale startup scene "+renderer)
 		else:
 			var startup=load(startup_path)
+			await flush_uploads()
 			valid_static_scene(startup.shell,"startup shell "+renderer,failures)
 			for i in startup.pieces.size(): valid_static_scene(startup.pieces[i],"startup piece "+str(i),failures)
 			for page_path in startup.pages:
 				if not ResourceLoader.exists(page_path): failures.append("Missing startup page "+page_path); continue
 				var page=load(page_path)
+				await flush_uploads()
 				for i in page.pieces.size(): valid_static_scene(page.pieces[i],page_path+"/"+str(i),failures)
 		var path=cache.DIRECTORY+"world_"+renderer+".res"
 		if not ResourceLoader.exists(path): failures.append("Missing "+path); continue
@@ -72,6 +82,7 @@ func run():
 					if node is MultiMeshInstance3D and node.multimesh.instance_count>0 and node.multimesh.buffer.is_empty(): failures.append("Empty thermal instance buffer")
 				count+=item.rows.size(); branch.free()
 			if count!=entry.count or count==0: failures.append("Incomplete thermal geometry "+scene_path)
+		await flush_uploads()
 	var portrait=preload("res://scripts/campaign/person_portrait.gd")
 	if not ResourceLoader.exists(portrait.PORTRAITS) or load(portrait.PORTRAITS).steps.size()!=10: failures.append("Missing portraits")
 	if not ResourceLoader.exists(preload("res://scripts/campaign/phone_device.gd").HANDSET): failures.append("Missing handset")

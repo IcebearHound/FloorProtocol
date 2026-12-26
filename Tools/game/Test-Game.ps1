@@ -4,12 +4,13 @@ param(
     [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp2/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$Play,
     [ValidateSet('gl_compatibility','forward_plus')][string]$Renderer = 'gl_compatibility',
-    [ValidateRange(0,2147483647)][int]$GpuIndex
+    [ValidateRange(0,2147483647)][int]$GpuIndex,
+    [switch]$Loading
 )
 $ErrorActionPreference = 'Stop'
 $pinAdapter = $PSBoundParameters.ContainsKey('GpuIndex')
-if ($pinAdapter -and (!$Play -or $Renderer -ne 'forward_plus')) {
-    throw 'Use -GpuIndex only with -Play -Renderer forward_plus.'
+if ($pinAdapter -and ((!$Play -and !$Loading) -or $Renderer -ne 'forward_plus')) {
+    throw 'Use -GpuIndex only with -Play or -Loading and -Renderer forward_plus.'
 }
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
 $Godot = (Resolve-Path -LiteralPath $Godot).Path
@@ -17,7 +18,7 @@ $Godot = (Resolve-Path -LiteralPath $Godot).Path
 
 # Each check receives a private user://, including the simulated save failure.
 # Return the failing lines to the terminal before removing the logs and captures.
-function Test-Scene([string]$Name, [string]$Expected, [switch]$Window) {
+function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]]$GameArgs = @()) {
     Wait-EngineFence
     $profileRoot = Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-' + [guid]::NewGuid().ToString('N'))
     $bakeLogs = [IO.Directory]::CreateDirectory((Join-Path $profileRoot 'logs')).FullName
@@ -26,9 +27,11 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window) {
         $options = @('--rendering-method',$Renderer,'--audio-driver','Dummy','--max-fps','60',
             '--unfocusable','--windowed','--resolution','1440x900','--position','-12000,-12000')
         if ($pinAdapter) { $options += @('--gpu-index',[string]$GpuIndex) }
+        if ($Name -eq 'loading_route') { $options += '--disable-vsync' }
     }
     $options += @('--quit-after','36000','--script',"res://dev/qa_$Name.gd")
     if ($Window) { $options += @('--','--development','--five-day-dev','--skip-helper-digest') }
+    $options += $GameArgs
     $settings = @{
         FLOOR_PROTOCOL_TEST_LOCAL_ONLY = '1'
         FLOOR_PROTOCOL_QA_DIR = $bakeLogs
@@ -48,7 +51,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window) {
             [Environment]::SetEnvironmentVariable($key,$settings[$key])
         }
         Invoke-Preparation $Name $options $Expected
-        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected | ForEach-Object Line
+        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^PASS grid_' | ForEach-Object Line
     } catch {
         Get-ChildItem -LiteralPath $bakeLogs -Filter '*.log' |
             Select-String -Pattern 'ERROR:|FAIL|Assertion failed|RID allocations|leaked at exit' |
@@ -58,8 +61,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window) {
         throw "Check failed: $Name. Expected: $Expected"
     } finally {
         foreach ($key in $prior.Keys) { [Environment]::SetEnvironmentVariable($key,$prior[$key]) }
-        Wait-EngineFence
-        Remove-PreparationTemp $profileRoot
+        try { Wait-EngineFence } finally { Remove-PreparationTemp $profileRoot }
     }
 }
 
@@ -69,5 +71,15 @@ if ($Play) {
     Test-Scene 'registry_entry' 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]' -Window
     Test-Scene 'deposit_imprint' 'IMPRINT \d+ failures=0' -Window
     Test-Scene 'five_day_continuous' 'FIVE_DAY_CONTINUOUS \d+ checks 0 failures event=D1-02' -Window
+}
+if ($Loading) {
+    # Each call has its own user directory; no screenshot readback in timings.
+    Test-Scene 'night_windows' 'PASS loading sheet size and input' -Window
+    Test-Scene 'registry_entry' 'PASS close before Main while room worker is active' -Window -GameArgs '--close-during-read'
+    Test-Scene 'loading_cancel_steps' 'CANCEL_STEPS checks=\d+ failures=0' -Window -GameArgs '--prepared'
+    Test-Scene 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared','--grid'
+    foreach ($destination in 'intake','facility') {
+        Test-Scene 'loading_route' 'TRAVEL_RESULT \[\]' -Window -GameArgs '--prepared',"--from-$destination"
+    }
 }
 Write-Host 'Floor Protocol checks passed.'

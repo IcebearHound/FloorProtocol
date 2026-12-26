@@ -16,7 +16,8 @@ func paint():
 	root.add_child(surface)
 	var plate=preload("res://scripts/registry_loading_plate.gd").new()
 	surface.add_child(plate)
-	plate.progress.get_parent().hide()
+	plate.meter.hide()
+	plate.artwork.set_process(false)
 	var eye=plate.get_node("NightWindows")
 	eye.set_process(false); eye.set_process_input(false); eye.queue_redraw()
 	for i in 3: await process_frame

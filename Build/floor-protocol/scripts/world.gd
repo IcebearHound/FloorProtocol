@@ -190,9 +190,21 @@ func poster(pos: Vector3,rot: float,title: String,subtitle: String):
 		arm.rotation.z=side*.24
 		box(Vector3(side*.053,-.30,.04),Vector3(.06,.19,.013),mats.ink,false,n)
 
+# Keep staged geometry under the hidden World so leaving the last load
+# step cannot leak an orphan. The regular build path can still run at once.
+var staged_floor: Node3D
+func attach_floor():
+	if is_instance_valid(staged_floor) or OS.has_environment("FLOOR_BAKE_MAP"): return
+	if not ResourceLoader.exists("res://scenes/floor_07.tscn"): return
+	staged_floor=load("res://scenes/floor_07.tscn").instantiate()
+	add_child(staged_floor)
+
 func build():
-	if ResourceLoader.exists("res://scenes/floor_07.tscn") and not OS.has_environment("FLOOR_BAKE_MAP"):
-		var map=load("res://scenes/floor_07.tscn").instantiate(); add_child(map); map.bind(self); return
+	attach_floor()
+	if is_instance_valid(staged_floor):
+		staged_floor.bind(self)
+		staged_floor=null
+		return
 	font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 	mats.wall=mat("bebdaf")
 	mats.wall.albedo_texture=load("res://assets/textures/plaster.jpg")

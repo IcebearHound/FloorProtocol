@@ -35,6 +35,8 @@ var well_palm_cached=false
 var well_capture_bones={}
 var library=preload("res://scripts/asset_library.gd").new()
 
+const STARTING_GEAR=[["flashlight","exploration/Flashlight",.20],["badge","scifi/Prop_KeyCard",.12],["terminal","exploration/Thermal_Camera",.23]]
+
 func build(p,skeleton: Skeleton3D):
 	player=p; actor=p.avatar; rig=skeleton; name="EquipmentPose"
 	for side in ["left","right"]:
@@ -43,7 +45,7 @@ func build(p,skeleton: Skeleton3D):
 			var tag=actor.Motion.tag(rig.get_bone_name(i))
 			if tag.begins_with(side+"_"): indices[tag.trim_prefix(side+"_")]=i
 		if indices.has("arm") and indices.has("forearm") and indices.has("hand"): chains[side]=indices
-	for spec in [["flashlight","exploration/Flashlight",.20],["badge","scifi/Prop_KeyCard",.12],["terminal","exploration/Thermal_Camera",.23]]:
+	for spec in STARTING_GEAR:
 		var holder: Node3D
 		if spec[0]=="flashlight":
 			holder=Props.create("flashlight",library); actor.add_child(holder)

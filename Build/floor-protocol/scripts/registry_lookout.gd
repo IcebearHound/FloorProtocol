@@ -56,6 +56,10 @@ func reset():
 	print_on_glass.hide()
 	queue_redraw()
 
+static func illuminated(at: Vector2i) -> bool:
+	if at.x<8: return (at.x*13+at.y*17)%11 in [0,3,5]
+	return (at.x-8+at.y*3)%7==0
+
 static func center(at: Vector2i) -> Vector2:
 	var axis=FRONT/8. if at.x<8 else SIDE/4.
 	return CORNER+axis*(at.x%8+.53)+Vector2(0,27.5+at.y*34.)
@@ -124,7 +128,7 @@ func person(x: float,y: float,ink: Color):
 
 func room():
 	var index=cell.y*12+cell.x
-	var dark=(cell.x*13+cell.y*17)%11 not in [0,3,5] if cell.x<8 else ((cell.x-8)+cell.y*3)%7!=0
+	var dark=not illuminated(cell)
 	var light=Color("e29864") if cell==START else Color("656f75") if dark else Color("d4b98b")
 	var mid=Color("333a41") if dark and cell!=START else Color("8f543e") if cell==START else Color("8d7054")
 	block(0,0,522,262,BLACK)
@@ -144,6 +148,8 @@ func room():
 	draw_circle(Vector2(389,97),21,Color(light,.53))
 	draw_line(Vector2(389,97),Vector2(389,80),BLACK,2)
 	draw_line(Vector2(389,97),Vector2(378,106),BLACK,3)
+	var hand=Vector2.UP.rotated(floorf(elapsed)*TAU/60.)
+	draw_line(Vector2(389,97)-hand*4.,Vector2(389,97)+hand*18.,Color("9f3426"),1.5,true)
 	block(354,189,154,47,BLACK)
 	for i in 9:
 		var h=13+(index*27+i*17)%31
@@ -228,7 +234,11 @@ func _draw():
 	draw_circle(Vector2(807,at.y),4.,PAPER)
 	draw_dashed_line(Vector2(816,at.y),Vector2(at.x-23,at.y),Color(PAPER,.54),1.2,5.)
 	draw_string(Type.INDEX,Vector2(785,at.y-12),"%02d F"%(11-cell.y),HORIZONTAL_ALIGNMENT_LEFT,-1,18,BLACK)
-	draw_string(Type.BODY,Vector2(96,620),"值班记录  /  七楼已清空。",HORIZONTAL_ALIGNMENT_LEFT,-1,18,Type.INK)
+	var note="值班记录  /  七楼已清空。"
+	if beat==0: note="叩。"
+	elif beat==1: note="回声  /  %d 楼。"%(11-knock_at.y)
+	elif beat==2: note="多了一声。是七楼。"
+	draw_string(Type.BODY,Vector2(96,620),note,HORIZONTAL_ALIGNMENT_LEFT,-1,18,Type.RED if beat==2 else Type.INK)
 	if not is_processing_input(): return
 	draw_string(Type.BODY,Vector2(376,620),"移动查看",HORIZONTAL_ALIGNMENT_RIGHT,101,17,Type.MUTED)
 	draw_line(Vector2(495,599),Vector2(495,625),Color("565354"),1.)

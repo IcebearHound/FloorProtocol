@@ -18,7 +18,17 @@ static func geometry(pivot: Node3D) -> Dictionary:
 		var query=PhysicsShapeQueryParameters3D.new(); query.shape=shape; query.collision_mask=2; query.margin=.015
 		data.shapes.append({"query":query,"local":local})
 	pivot.set_meta("door_separation",data)
+	# A room can unload halfway through the swing. Players survive map changes;
+	# retire the leaf's exceptions while its physics bodies are still valid.
+	pivot.tree_exiting.connect(retire.bind(data))
 	return data
+
+static func retire(data: Dictionary):
+	for player in data.passengers:
+		if not is_instance_valid(player): continue
+		for body in data.bodies:
+			if is_instance_valid(body): player.remove_collision_exception_with(body)
+	data.passengers.clear()
 
 static func place(p,at: Vector3):
 	p.global_position=at; p.target_pos=p.position; p.last_safe=p.position

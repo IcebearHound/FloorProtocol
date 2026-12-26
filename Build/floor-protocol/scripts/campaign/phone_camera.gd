@@ -402,7 +402,7 @@ func stop():
 	view=null; camera=null; thermal_stage=null
 
 func release_sensors():
-	stop(); thermal_scene.clear()
+	stop(); thermal_scene.clear(true)
 	for sensor in sensors.values():
 		if is_instance_valid(sensor.view): sensor.view.queue_free()
 	sensors.clear(); source_world=null; source_roots.clear(); thermal_materials.clear(); pair_revision=Vector2i(-1,-1)

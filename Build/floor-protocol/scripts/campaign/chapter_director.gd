@@ -377,6 +377,8 @@ func _boot(view: Dictionary):
 				game.network_error="位置同步超时。请重新连接房主。"
 				game.menu_stage.present_network(game.hud,"join")
 				return
+			await remote_loading.first_sight(remote_loading.generation)
+			if generation!=boot_generation: return
 			remote_loading.finish(true)
 		if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 			multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,15000,120000)
@@ -813,6 +815,15 @@ func clinic_door_hint(key: String) -> String:
 	# E still gives the route explanation, but the isolated leaf will not open.
 	return "[ E ] 试试门闩"
 
+# Populate the same visible props as the first live ticks, before selecting
+# thermal proxies. Never advance the world, send a pose or grant an item.
+func prepare_field_props():
+	if not active or game.phase!="playing": return
+	if campaign_inventory.inventory_ready(): campaign_inventory.attach_backpacks()
+	if enabled and is_instance_valid(social): social.attach_handsets()
+	civic_view.update(self)
+	elevator.prepare_fittings()
+
 func refresh_loaded_hud():
 	# Commit presentation before the loading curtain is removed, even when
 	# no physics tick or gameplay gesture has occurred since activation.
@@ -897,7 +908,7 @@ func close_panel(teardown: bool=false):
 	actions.finish()
 	if was_open: game.sound.ui("close")
 	handbook.phone.closed(teardown)
-	modal_key=""; panel.hide(); game.ui_block=false
+	modal_key=""; panel.hide(); game.ui_block=game.campaign_loading.busy
 	if not teardown and not storage_key.is_empty(): request("cabinet","storage_close",storage_key)
 	if not teardown and not fridge_key.is_empty(): request("fridge","close",fridge_key)
 	if was_open: game.pointer.resume_from_ui()
@@ -2096,7 +2107,9 @@ func update_stage(force: bool=false):
 	if map_kind!=kind or not is_instance_valid(map):
 		access.c=self; access.reset()
 		var trace=load("res://scripts/campaign/loading_trace.gd").new("map")
-		if is_instance_valid(map): map.queue_free()
+		if is_instance_valid(map):
+			if map_kind=="home" and kind=="intake": game.campaign_loading.crossing("intake","槐荫里")
+			map.queue_free()
 		var path="res://scenes/safe07_intake.tscn" if kind=="intake" else home_scene
 		map=game.campaign_loading.take_map(path)
 		var packed=load(path) if not is_instance_valid(map) else null
@@ -3083,6 +3096,11 @@ func enter_facility():
 	if _spiderbot!=null: _spiderbot.reset()
 	survival.cooldowns.clear()
 	active=false; paused=false; close_panel(); ui.hide()
+	if map_kind=="intake": game.campaign_loading.crossing("facility","SAFE-07 接待区")
+	# The whole reception is retiring. Sever its thermal registry once,
+	# before node_removed would prune those sources one at a time.
+	if is_instance_valid(map) and is_instance_valid(handbook.phone.camera_app):
+		handbook.phone.camera_app.discard_prepared(map)
 	game.world.show(); game.hud.canvas.show(); game.guidance.set_process(true)
 	game.local_player.camera.environment=null
 	game.local_player.avatar.hide(); mesh_layers(game.local_player.avatar,1)

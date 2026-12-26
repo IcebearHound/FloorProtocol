@@ -138,50 +138,64 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	await preload("res://scripts/story_document_model.gd").prepare(loading,ticket)
 	if ticket!=loading.generation: return
 	prepare_inventory_preview()
+	# A cache hit is not a frame of work. Keep warm re-entry cheap and
+	# still yield for input between cold icon uploads on slower machines.
+	var budget_us=2500 if quiet else 8000
+	var slice_start=Time.get_ticks_usec()
 	for index in Catalog.STORY_ICONS.size():
 		Catalog.icon(Catalog.STORY_ICONS[index])
-		if index%6==5:
+		if Time.get_ticks_usec()-slice_start>=budget_us:
 			await loading.get_tree().process_frame
 			if ticket!=loading.generation: return
+			slice_start=Time.get_ticks_usec()
 	# Ordinary supplies can arrive after the opening load. Prepare their same
 	# textures too, before a first backpack refresh needs several at once.
 	# A player may not exist yet, so this cannot depend on current ownership.
+	var retained=Catalog.icon_cache.size()
 	for key in Catalog.DEFINITIONS:
-		var before=Catalog.icon_cache.size()
 		Catalog.icon(key)
-		if Catalog.icon_cache.size()!=before:
+		if Time.get_ticks_usec()-slice_start>=budget_us:
 			await loading.get_tree().process_frame
 			if ticket!=loading.generation: return
+			slice_start=Time.get_ticks_usec()
+			retained=Catalog.icon_cache.size()
+	# Even a single newly inserted icon gets a cancellation boundary
+	# before touching the handset UI. A wholly warm pass needs none.
+	if retained!=Catalog.icon_cache.size():
+		await loading.get_tree().process_frame
+		if ticket!=loading.generation: return
+		slice_start=Time.get_ticks_usec()
 	# Imported 2D item art is separate from the existing billboard cache.
 	# Warm the edited inventory thumbnails in the same bounded batches as story art.
 	for index in Catalog.Icons.FIELD_IDS.size():
 		Catalog.ui_icon(Catalog.Icons.FIELD_IDS[index])
-		if index%6==5:
+		if Time.get_ticks_usec()-slice_start>=budget_us:
 			await loading.get_tree().process_frame
 			if ticket!=loading.generation: return
+			slice_start=Time.get_ticks_usec()
 	# Facility inventory keeps its original alternate artwork. Retain those
 	# textures in the existing chapter-cleared cache, using a separate prefix.
 	for key in preload("res://scripts/inventory.gd").ORDER:
-		var before=Catalog.icon_cache.size()
 		var path="res://assets/ui/items/"+key+".png"
 		var cache_key="facility:"+key
 		if Catalog.survival_icon(key)==null and ResourceLoader.exists(path) and not Catalog.icon_cache.has(cache_key): Catalog.icon_cache[cache_key]=load(path)
-		if Catalog.icon_cache.size()!=before:
+		if Time.get_ticks_usec()-slice_start>=budget_us:
 			await loading.get_tree().process_frame
 			if ticket!=loading.generation: return
+			slice_start=Time.get_ticks_usec()
 	if is_instance_valid(c.ui) and not is_instance_valid(inventory_view):
 		await build_inventory_view(loading,ticket)
 		if ticket!=loading.generation: return
 	for key in ["look","back","close"]: UI.icon(key)
 	for key in ["back","close"]:
 		apps.Glass.glyph(key)
-		await loading.get_tree().process_frame
-		if ticket!=loading.generation: return
 	if is_instance_valid(c.game.local_player):
 		for key in c.campaign_inventory.contents():
 			c.campaign_inventory.item_icon(key)
-			await loading.get_tree().process_frame
-			if ticket!=loading.generation: return
+			if Time.get_ticks_usec()-slice_start>=budget_us:
+				await loading.get_tree().process_frame
+				if ticket!=loading.generation: return
+				slice_start=Time.get_ticks_usec()
 	if app_icons.is_empty():
 		for app in APPS: app_icons[app[0]]=apps.Glass.glyph(app[0],true)
 	if DisplayServer.get_name()=="headless": return

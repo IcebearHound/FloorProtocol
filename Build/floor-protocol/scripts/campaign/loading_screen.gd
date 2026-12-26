@@ -3,10 +3,19 @@ signal static_scene_prepared(map: Node3D)
 ## Resource parsing runs in ResourceLoader's worker; scene-tree mutation stays
 ## on the main thread. Strong references keep warmed resources in the cache.
 var game
-var busy=false
+var busy=false:
+	set(value):
+		busy=value
+		if is_instance_valid(startup_indicator): startup_indicator.refresh()
 var generation=0
 var resources={}
 var pending_requests={}
+const ScriptBatch=preload("res://scripts/loading_scripts.gd")
+const Cache=preload("res://scripts/campaign/startup_scene_cache.gd")
+const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
+const FLOOR="res://scenes/floor_07.tscn"
+const PLATFORM="res://scenes/metro_platform.tscn"
+var script_job
 var panel: ColorRect
 var plate
 var caption: Label
@@ -20,8 +29,14 @@ var activating_prepared=false
 var activation_previous={}
 var activation_model
 var activation_ticket=-1
-var preloading=false
-var foreground_claimed=false
+var preloading=false:
+	set(value):
+		preloading=value
+		if is_instance_valid(startup_indicator): startup_indicator.refresh()
+var foreground_claimed=false:
+	set(value):
+		foreground_claimed=value
+		if is_instance_valid(startup_indicator): startup_indicator.refresh()
 var claim_serial=0
 var staging_view: SubViewport
 var background_paused=false
@@ -33,7 +48,7 @@ var paused_menu_views=[]
 # scene requests overlap (invalid RIDs / native heap corruption). Keep one
 # resource worker; parsing still runs off the main thread alongside rendering.
 const RESOURCE_CONCURRENCY=1
-var startup_indicator: Control
+var startup_indicator
 # Menu work leaves room for rendering/input. The opaque curtain can spend
 # more of each frame on assembly without sleeping at the old 30 FPS cap.
 var FRAME_BUDGET_US: int:
@@ -46,11 +61,14 @@ var assembly_budget_start=0
 var static_ready=false
 var waiting_for_start=false
 var runtime_ready=false
+var facility_runtime_only=false
 var startup_media=[]
-# A previously started scene may still own deferred map or sensor callbacks.
-# Retire it through the original path, not the fresh-menu shortcut.
-var scene_preparation_started=false
-const RUNTIME=preload("res://scripts/campaign/startup_runtime.gd").DEPENDENCIES
+# The shared entry may outlive its progress sheet. A replacement may start
+# once both the script batch and the single scene read have been collected.
+const Runtime=preload("res://scripts/campaign/startup_runtime.gd")
+const RUNTIME=Runtime.DEPENDENCIES
+const RECEPTION=["intake","safe_night","morning"]
+const DISPATCH="res://scenes/campaign_facilities.tscn"
 func pause_background():
 	if background_paused: return
 	background_paused=true
@@ -84,12 +102,47 @@ const LOBBY_SCENES={"loading_home":SCENES[0],"loading_intake":SCENES[1]}
 var lobby_destination=""
 var lobby_preparing=false
 
-func remote_curtain():
+# Live map changes commit the roster, spawn and save synchronously. Only
+# presentation may yield; never delay or repeat that authoritative commit.
+func crossing(place: String,from: String):
+	if busy or preloading or foreground_claimed or game.phase!="playing" or game.quitting: return
+	if DisplayServer.get_name()=="headless" or not RenderingServer.render_loop_enabled: return
+	generation+=1
+	busy=true; game.ui_block=true; game.pointer.suspend()
+	plate.present(place,from,true)
+	plate.cancel_label=""
+	caption.text={"intake":"核对接待名单","facility":"确认通行路线","metro":"开启站台照明"}[place]
+	show()
+	# Modal teardown and navigation refresh can run in this same tick.
+	complete_crossing.call_deferred(generation,place)
+
+func complete_crossing(ticket: int,place: String):
+	if ticket!=generation: return
+	game.ui_block=true
+	await get_tree().process_frame
+	if ticket!=generation: return
+	if place=="facility" and game.authority:
+		while ticket==generation and game.phase=="playing" and (not game.nav_ready or game.nav_subway_enabled!=game.subway.enabled):
+			await get_tree().process_frame
+	elif place=="intake":
+		await finish_sensors(ticket)
+	if ticket!=generation: return
+	await first_sight(ticket)
+	if ticket!=generation: return
+	hide(); panel.modulate.a=1.
+	busy=false
+	var chapter=game.campaign
+	game.ui_block=chapter.active and is_instance_valid(chapter.panel) and chapter.panel.visible
+	game.pointer.resume_from_ui()
+
+func remote_curtain(path: String):
 	cancel()
 	busy=true; game.ui_block=true; game.pointer.suspend()
+	plate.present("intake" if path==SCENES[1] else "home","联机大厅")
 	show(); pause_background()
 	plate.cancel_label="离开房间"
-	caption.text="正在同步街区 · 读取地图"; progress.value=0
+	caption.text="核对接待名单" if path==SCENES[1] else "正在同步街区 · 读取地图"
+	progress.value=0
 
 func stage_lobby(status: String):
 	if game.authority or game.phase!="lobby": return
@@ -97,10 +150,10 @@ func stage_lobby(status: String):
 		if not lobby_destination.is_empty(): cancel()
 		return
 	if status==lobby_destination: return
-	remote_curtain()
+	remote_curtain(LOBBY_SCENES[status])
 	lobby_destination=status; lobby_preparing=true
 	var ticket=generation
-	if not pending_requests.is_empty(): await drain_requests()
+	if script_job!=null or not pending_requests.is_empty(): await drain_requests()
 	if ticket!=generation: return
 	var path=LOBBY_SCENES[status]
 	var loaded=await prepare_resources(path,ticket)
@@ -122,9 +175,9 @@ func receive_round(path: String,assemble: bool) -> bool:
 		lobby_destination=""
 		return prepared_path==path and is_instance_valid(prepared_map)
 	# Guests joining a running game have not been in its lobby.
-	remote_curtain()
+	remote_curtain(path)
 	var ticket=generation
-	if not pending_requests.is_empty(): await drain_requests()
+	if script_job!=null or not pending_requests.is_empty(): await drain_requests()
 	if ticket!=generation: return false
 	return await prepare_resources(path,ticket,assemble)
 
@@ -167,17 +220,12 @@ func resume_reader():
 	var saved=game.campaign.State.new()
 	saved.save_path=game.campaign.model.save_path
 	return saved
-func can_continue_facility_directly(saved) -> bool:
-	if game.phase!="menu" or game.campaign.active or saved.data.get("stage","")!="facility": return false
-	if scene_preparation_started or preloading or startup_complete or not pending_requests.is_empty(): return false
-	return activation_model==null and not is_instance_valid(prepared_map) and not is_instance_valid(staging_view) and not is_instance_valid(game.campaign.map)
 func startup(force_residential: bool=false) -> bool:
 	if busy or preloading or startup_complete or game.campaign.active or game.phase!="menu": return false
 	if not force_residential:
 		# The menu only predicts where Continue will land. The button still validates the actual save.
 		var saved=resume_reader()
-		if saved.load_game() and (saved.data.stage=="complete" or can_continue_facility_directly(saved)): return false
-	scene_preparation_started=true
+		if saved.load_game() and (saved.data.stage in RECEPTION or saved.data.stage in ["facility","complete"]): return false
 	generation+=1
 	var ticket=generation
 	preloading=true; foreground_claimed=false; startup_complete=false; player_motion_warmed=false; static_ready=false; waiting_for_start=false
@@ -186,7 +234,7 @@ func startup(force_residential: bool=false) -> bool:
 	if ticket!=generation: return false
 	# A cancelled ResourceLoader job cannot be interrupted. Collect it before
 	# a replacement generation requests anything, preserving the single worker.
-	if not pending_requests.is_empty(): await drain_requests()
+	if script_job!=null or not pending_requests.is_empty(): await drain_requests()
 	if ticket!=generation: return false
 	var complete=await prepare_runtime(ticket)
 	if complete: complete=await prepare_startup(ticket)
@@ -218,43 +266,78 @@ func startup(force_residential: bool=false) -> bool:
 
 func prepare_runtime(ticket: int) -> bool:
 	if ticket!=generation: return false
-	if runtime_ready: return true
-	# Validate the static inventory while gameplay scripts compile. This
-	# worker only reads files; prepare_resources still awaits its verdict.
-	load("res://scripts/campaign/startup_scene_cache.gd").begin_check()
-	# Overlap imported models/textures with script compilation, never a
-	# second worker or a scripted scene. Leave any unstarted media to the
-	# ordinary asset list. Cancellation drains the same single pending read.
+	var facility_only=not preloading and plate.destination=="facility"
+	if runtime_ready and (not facility_runtime_only or facility_only): return true
+	runtime_ready=false
+	var scripts=Runtime.FACILITY if facility_only else RUNTIME
+	# Drive two independent queues. The private thread only compiles types;
+	# the engine worker reads at most one model, texture or validated page.
+	Cache.begin_check()
 	var imports=[]
 	if preloading:
 		startup_media=startup_asset_paths()
 		for asset in startup_media:
 			if asset.get_extension() in ["glb","gltf","png"] and not resources.has(asset):
 				imports.append(asset)
+		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
+	var job=ScriptBatch.new()
+	if job.start(scripts,"--profile-loading" in OS.get_cmdline_user_args())!=OK:
+		finish(false); game.hud.notify("无法读取故事内容，请重新进入。",8); return false
+	script_job=job
 	var pending=""
-	# Keep GDScript graphs on the main thread (see startup.gd). Yield between
-	# batches, not after each cached dependency, so the menu keeps responding.
-	var slice_start=Time.get_ticks_usec()
-	for i in RUNTIME.size():
-		var path=RUNTIME[i]
-		if ticket!=generation: return false
+	var checked_index=false
+	var queued_pages=false
+	var queue_rooms=not preloading and not game.facility_ready
+	var success=true
+	var scale_end=15.
+	if not preloading and plate.destination=="intake": scale_end=48.
+	if not preloading and plate.destination=="facility": scale_end=62.
+	while ticket==generation and not job.collect(resources):
+		progress.value=maxf(progress.value,scale_end*job.count()/scripts.size())
 		if not pending.is_empty() and ResourceLoader.load_threaded_get_status(pending)!=ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			if not await read_resources([pending],ticket): return false
+			if not await read_resources([pending],ticket):
+				success=false; break
 			pending=""
+		if ticket!=generation: break
+		if preloading and not checked_index and job.count()>0 and (Cache.checked or Cache.task>=0 and WorkerThreadPool.is_task_completed(Cache.task)):
+			checked_index=true
+			if await Cache.check(self,ticket):
+				startup_package_path=Cache.path()
+				imports.push_front(startup_package_path)
+			if ticket!=generation: break
+		if queue_rooms and job.count()>Runtime.FACILITY_TYPES.size():
+			# Do not let the resource worker compile a script of its own.
+			# The facility types ahead of the story graph now have owners.
+			queue_rooms=false
+			if ResourceLoader.exists(FLOOR): imports.append(FLOOR)
+			imports.append(PLATFORM)
+			if plate.destination=="facility": imports.append(DISPATCH)
 		if pending.is_empty() and not imports.is_empty():
 			pending=imports.pop_front()
 			if request_resources([pending],0)!=OK:
-				finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
-		resources[path]=load(path)
-		if resources[path]==null:
-			push_error("Failed to load gameplay script: "+path)
-			finish(false); game.hud.notify("读取故事内容失败，请检查游戏文件。",8); return false
-		progress.value=maxf(progress.value,15.*(i+1)/RUNTIME.size())
-		if Time.get_ticks_usec()-slice_start>=5000:
-			await get_tree().process_frame
-			slice_start=Time.get_ticks_usec()
-	if ticket!=generation: return false
+				finish(false); game.hud.notify("读取资源失败，请重新入住。",8)
+				success=false; break
+			if not preloading: caption.text="检查设备与通道"
+			elif pending==startup_package_path: caption.text="槐荫里 · 读取街区地图"
+			elif "/page_" in pending: caption.text="槐荫里 · 读取街道"
+			else: caption.text="槐荫里 · 准备入住"
+		if checked_index and not queued_pages and not startup_package_path.is_empty() and resources.has(startup_package_path):
+			# The first street pages dominate IO. Their data type is already
+			# pinned by the first script in RUNTIME. Leave later scripted
+			# residents to normal, ordered assembly after compilation.
+			imports=Array(resources[startup_package_path].pages.slice(0,2))+imports
+			queued_pages=true
+		await get_tree().process_frame
+	if ticket!=generation or not success:
+		job.cancel()
+		while not job.collect(resources): await get_tree().process_frame
+	if script_job==job: script_job=null
+	if ticket!=generation or not success: return false
+	if not job.fault.is_empty():
+		push_error("Failed to load gameplay script: "+job.fault)
+		finish(false); game.hud.notify("读取故事内容失败，请检查游戏文件。",8); return false
 	if not pending.is_empty() and not await read_resources([pending],ticket): return false
+	var slice_start=Time.get_ticks_usec()
 	# Build before the first mouth contact, not in a live 60 Hz hand pose.
 	# Share immutable meshes with the pack, the baker and every local player.
 	var meals=load("res://scripts/campaign/counter_meals.gd")
@@ -266,7 +349,9 @@ func prepare_runtime(ticket: int) -> bool:
 				await get_tree().process_frame
 				slice_start=Time.get_ticks_usec()
 	if ticket!=generation:return false
+	facility_runtime_only=facility_only
 	runtime_ready=true
+	progress.value=maxf(progress.value,scale_end)
 	return ticket==generation
 
 func prepare_startup(ticket: int) -> bool:
@@ -280,12 +365,11 @@ func prepare_startup(ticket: int) -> bool:
 	static_ready=true
 	# The shared round always opens the platform scene in subway.setup.
 	# Parse it during resident setup, not on the player handoff frame.
-	var platform="res://scenes/metro_platform.tscn"
-	var warm_platform=not game.facility_ready and not resources.has(platform)
-	if warm_platform and request_resources([platform],0)!=OK:
+	var warm_platform=not game.facility_ready and not resources.has(PLATFORM)
+	if warm_platform and request_resources([PLATFORM],0)!=OK:
 		game.hud.notify("读取站台失败，请重新入住。",8); return false
 	if not await prepare_activation(ticket): return false
-	if warm_platform and not await read_resources([platform],ticket): return false
+	if warm_platform and not await read_resources([PLATFORM],ticket): return false
 	caption.text="槐荫里 · 住户"
 	await get_tree().process_frame
 	if ticket!=generation: return false
@@ -481,7 +565,7 @@ func begin(resume: bool=false):
 	var path=SCENES[0]
 	var resume_prepared=false
 	var saved=null
-	var facility_direct=false
+	var facility=false
 	if resume:
 		saved=resume_reader()
 		if not saved.load_game():
@@ -494,15 +578,16 @@ func begin(resume: bool=false):
 			game.campaign.apply_completed_result(saved.data)
 			game.phase="result"; game.hud.show_result()
 			return
-		if saved.data.stage in ["intake","safe_night","morning"]: path=SCENES[1]
-		facility_direct=can_continue_facility_directly(saved)
-		resume_prepared=not facility_direct and path==SCENES[0] and saved.FiveDay.active(saved.public_view())
-	if path!=SCENES[0] and (preloading or startup_complete):
-		# Continue owns the saved destination. Do not finish assembling a
-		# whole suburb only to discard it outside the reception counter.
+		if saved.data.stage in RECEPTION: path=SCENES[1]
+		facility=saved.data.stage=="facility"
+		resume_prepared=not facility and path==SCENES[0] and saved.FiveDay.active(saved.public_view())
+	if (facility or path!=SCENES[0]) and (preloading or startup_complete):
+		# A different slot may have started a speculative street. Invalidate
+		# its callbacks now; drain its reads below before binding this save.
 		cancel()
-	if not facility_direct and path==SCENES[0] and game.phase=="menu" and not preloading and not startup_complete:
+	if not facility and path==SCENES[0] and game.phase=="menu" and not preloading and not startup_complete:
 		startup(true)
+	plate.present("facility" if facility else "intake" if path==SCENES[1] else "home","值班室" if game.phase=="menu" else "联机大厅")
 	if game.phase=="menu": plate.cancel_label="返回值班室"
 	if preloading:
 		claim_serial+=1
@@ -523,7 +608,7 @@ func begin(resume: bool=false):
 		lobby_destination="loading_home" if path==SCENES[0] else "loading_intake"
 		plate.cancel_label="返回值班室"
 		game._sync_lobby()
-	var warmed=prepared_path==path and is_instance_valid(prepared_map) and prepared_map.get_meta("startup_warmed",false)
+	var warmed=not facility and prepared_path==path and is_instance_valid(prepared_map) and prepared_map.get_meta("startup_warmed",false)
 	if warmed:
 		# Hand the exact staged scene to the chapter without another loading page.
 		# Sensor activation still yields frames. Keep the curtain up until the
@@ -543,64 +628,67 @@ func begin(resume: bool=false):
 		await get_tree().process_frame
 		if ticket!=generation: return
 		if not await finish_sensors(ticket): return
-		if game.practice and ticket==generation: await first_sight(ticket)
+		if ticket==generation: await first_sight(ticket)
 		if ticket==generation: finish(game.phase=="playing")
 		return
 	show(); pause_background()
-	if facility_direct: caption.text="正在恢复设施 · 准备设备"
-	else: caption.text="前往 SAFE-07 · 接待区" if path==SCENES[1] else "槐荫里 · 准备入住"
+	if facility: caption.text="恢复设施记录"
+	else: caption.text="核对接待名单" if path==SCENES[1] else "槐荫里 · 准备入住"
 	progress.value=0
 	await get_tree().process_frame
 	if ticket!=generation: return
-	if not pending_requests.is_empty():
+	if script_job!=null or not pending_requests.is_empty():
 		await drain_requests()
 		if ticket!=generation: return
 	if not await prepare_runtime(ticket): return
-	if facility_direct:
-		# Keep the regular cache verdict/thermal check, without requesting a residential scene.
-		await load("res://scripts/campaign/startup_scene_cache.gd").check(self,ticket)
+	if not is_instance_valid(game.campaign.ui):
+		game.campaign.build_ui()
+		game.campaign.ui.hide()
+		await get_tree().process_frame
+		if ticket!=generation: return
+	if facility:
+		await Cache.check(self,ticket)
 		if ticket!=generation: return
 	elif not await prepare_resources(path,ticket): return
 	if not resume and path==SCENES[0]:
-		if not is_instance_valid(game.campaign.ui): game.campaign.build_ui()
 		if not await prepare_activation(ticket):
 			if ticket==generation: finish(false)
 			return
 		if not await warm_startup_map(ticket): return
-	if not await prepare_entry_session(ticket,facility_direct): return
+	if not await prepare_entry_session(ticket,facility): return
 	activating_prepared=not resume and not prepared_initial.is_empty()
-	if facility_direct:
-		game.start_campaign(true,saved)
-		# The synchronous round boot resets ui_block; this curtain still owns input.
-		game.ui_block=true; game.pointer.suspend()
-	else: game.start_campaign(resume)
+	# Only a local Continue may use the already-normalized save. Network
+	# hosts still bind the roster and read through the shared round path.
+	game.start_campaign(resume,saved if facility and game.phase=="menu" else null)
 	activating_prepared=false; prepared_initial={}
-	if facility_direct and game.phase!="playing": finish(false); return
-	caption.text="正在恢复设施 · 准备手持设备" if facility_direct else "准备随身设备"
+	if game.phase!="playing": finish(false); return
+	game.ui_block=true; game.pointer.suspend()
+	if facility and game.subway.active(): plate.present("metro","值班室")
+	caption.text="准备随身设备"
+	await get_tree().process_frame
+	if ticket!=generation: return
 	# Intake and convoy maps have no residential lighting owner to prewarm.
 	if game.campaign.map_kind=="home":
 		if not await game.campaign.home_lighting.warmup(self,ticket): return
 	await game.campaign.handbook.phone.warmup(self,ticket,preloading)
 	if not await finish_sensors(ticket): return
-	if facility_direct:
-		# start_round owns the real navigation build; keep input blocked until that and the draw settle.
+	if ticket!=generation: return
+	if facility:
+		caption.text="确认通行路线"
 		while ticket==generation and (not game.nav_ready or game.nav_subway_enabled!=game.subway.enabled): await get_tree().process_frame
 		if ticket!=generation: return
-	resume_background()
-	progress.value=100
-	await get_tree().process_frame
-	if ticket!=generation: return
-	if facility_direct and DisplayServer.get_name()!="headless":
-		await RenderingServer.frame_post_draw
-		if ticket!=generation: return
-	finish(game.phase=="playing")
+	await first_sight(ticket)
+	if ticket==generation: finish(game.phase=="playing")
 # Off-screen warmup compiles variants, but cannot fill the swapchain,
 # draw the real player, or prepare full-size shadow atlases. Display
 # those frames behind the desk, before accepting a single live input.
 func first_sight(ticket: int):
-	if DisplayServer.get_name()=="headless" or game.phase!="playing": return
+	if game.phase!="playing" or ticket!=generation: return
 	resume_background()
-	progress.value=100
+	if not plate.transferring:
+		caption.text="已抵达" if plate.destination!="home" else "槐荫里 · 已入住"
+		progress.value=100
+	if DisplayServer.get_name()=="headless" or not RenderingServer.render_loop_enabled or get_window().mode==Window.MODE_MINIMIZED: return
 	# Keep the curtain opaque while the full-resolution views settle.
 	# A post-draw signal alone can still belong to the previous frame.
 	await get_tree().process_frame
@@ -608,46 +696,63 @@ func first_sight(ticket: int):
 	await RenderingServer.frame_post_draw
 	if ticket!=generation: return
 	var openness=0.
+	var reveal=.32 if plate.transferring else .18
 	while openness<1.:
 		await get_tree().process_frame
 		if ticket!=generation: return
-		openness=minf(1.,openness+minf(.05,get_process_delta_time())/.18)
+		openness=minf(1.,openness+minf(.05,get_process_delta_time())/reveal)
 		panel.modulate.a=1.-smoothstep(0.,1.,openness)
 
 func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	# The shared session needs equipment and facility state even for residents.
 	# Give its one-time construction a separate frame from character spawning,
 	# binding the chapter and drawing the first room. Never claim input early.
-	caption.text="正在恢复设施 · 检查设备" if restoring_facility else "入住 · 随身物品"
-	progress.value=98
+	if restoring_facility:
+		caption.text="读取设施与站台"
+		var rooms=[DISPATCH] if game.facility_ready else [FLOOR,PLATFORM,DISPATCH]
+		if not await read_resources(rooms,ticket): return false
+		progress.value=maxf(progress.value,88.)
+		# Facility Continue skips prepare_resources. Warm the same handset
+		# before the roster transaction rather than on the first live frame.
+		caption.text="准备随身设备"
+		await game.campaign.handbook.phone.warmup(self,ticket,true)
+		if ticket!=generation: return false
+	elif not game.facility_ready and not await read_resources([PLATFORM],ticket): return false
+	# Equipment is instantiated inside the synchronous roster transaction.
+	# Hold its imported models before that frame, including on a direct resume.
+	var manifest=game.world.library.manifest
+	for spec in load("res://scripts/actor_equipment.gd").STARTING_GEAR:
+		var path=manifest.models[manifest.get("map_replacements",{}).get(spec[1],spec[1])]
+		if not resources.has(path) and not await read_resources([path],ticket): return false
+	caption.text="检查随身物品"
+	progress.value=maxf(progress.value,98.)
 	await get_tree().process_frame
 	if ticket!=generation: return false
-	if not game.facility_ready:
-		game.ensure_facility()
+	while not game.facility_ready:
+		game.prepare_facility_step()
+		progress.value=maxf(progress.value,98.+.9*game.facility_step/game.FACILITY_STEPS)
 		await get_tree().process_frame
 		if ticket!=generation: return false
-	caption.text="正在恢复设施 · 同步人员与任务" if restoring_facility else "入住 · 交接钥匙"
+	caption.text="交接钥匙" if plate.destination=="home" else "同步人员与任务"
 	progress.value=99
 	return true
 func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true) -> bool:
 	# Remote campaign boot and direct loader callers also enter here.
-	if not runtime_ready and not await prepare_runtime(ticket): return false
+	if (not runtime_ready or facility_runtime_only) and not await prepare_runtime(ticket): return false
 	# Hosts and remote boots use the same assets and incremental assembly.
 	# Cancellation must never finish or activate a newer loading generation.
 	if ticket!=generation: return false
-	scene_preparation_started=true
 	if assemble_neighborhood and prepared_path==path and is_instance_valid(prepared_map): return true
 	if busy: pause_background()
 	if assemble_neighborhood:
 		# The shared roster and equipment need the floor at activation. Read
 		# the packed data during phone warmup; world.build still owns binding.
-		var floor_path="res://scenes/floor_07.tscn"
-		var warm_floor=preloading and not game.facility_ready and ResourceLoader.exists(floor_path)
-		if warm_floor and request_resources([floor_path],0)!=OK:
+		var warm_floor=not game.facility_ready and ResourceLoader.exists(FLOOR)
+		if warm_floor and request_resources([FLOOR],0)!=OK:
 			finish(false); game.hud.notify("读取设施失败，请重新入住。",8); return false
 		await game.campaign.handbook.phone.warmup(self,ticket,preloading)
 		if ticket!=generation: return false
-		if warm_floor and not await read_resources([floor_path],ticket): return false
+		if warm_floor and not await read_resources([FLOOR],ticket): return false
 	if ticket!=generation: return false
 	if startup_package_path.is_empty():
 		# Both destinations need the thermal validity verdict. Reading its
@@ -667,7 +772,6 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		# The two-map thermal bundle references street foliage even when
 		# resuming in intake. 4.9.dev f2547cfee leaks one RefCounted when
 		# a worker first resolves the include. Stream the meshes as usual.
-		const GRASS_DITHER="res://assets/BinbunGrass/src/shader/util/dither.gdshaderinc"
 		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 	if path==SCENES[0]:
 		var prepared=load("res://scripts/campaign/offline_preparation.gd").path()
@@ -695,9 +799,7 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			if startup_media.is_empty(): startup_media=startup_asset_paths()
 			for asset in SCENES.slice(1)+startup_media:
 				if asset not in paths: paths.append(asset)
-	# Optional actor / facility assets can trigger large indivisible driver
-	# uploads. Background reads only the paged static cache; fetch those assets
-	# after Start, behind the loading curtain, through the same single worker.
+	# A remote state packet for an already-bound map needs only its index.
 	if not assemble_neighborhood and not startup_package_path.is_empty(): paths=[startup_package_path]
 	if not await read_resources(paths,ticket): return false
 	if assemble_neighborhood:
@@ -707,7 +809,9 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			prepared_map=resources[path].instantiate(); prepared_map.position=game.campaign.ORIGIN
 			prepared_map.process_mode=Node.PROCESS_MODE_DISABLED; staging_parent().add_child(prepared_map)
 			load("res://scripts/campaign/neighborhood_preparation.gd").apply_layout(prepared_map)
-		if ticket!=generation: return false
+		# A failed page read can retire the map without changing the ticket.
+		# Never warm a sensor or publish a path for an abandoned scene.
+		if ticket!=generation or not is_instance_valid(prepared_map): return false
 		if defer_heat and not await read_resources([thermal_cache.path()],ticket): return false
 		if not await prepare_sensors(path,ticket): return false
 		prepared_path=path
@@ -735,6 +839,8 @@ func request_resources(paths: Array,start: int) -> Error:
 func asset_progress(index: int,count: int,portion: float):
 	if not runtime_ready or count==1: return
 	var value=15.+portion*5. if index==0 else 20.+20.*(index-1+portion)/(count-1)
+	if not preloading and plate.destination=="intake": value=48.+34.*(index+portion)/count
+	if not preloading and plate.destination=="facility": value=62.+26.*(index+portion)/count
 	progress.value=maxf(progress.value,value)
 
 func read_resources(paths: Array,ticket: int) -> bool:
@@ -744,9 +850,13 @@ func read_resources(paths: Array,ticket: int) -> bool:
 			push_error("Resource request failed near: "+str(paths[i])); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
 		var asset=paths[i]
 		if not resources.has(asset):
-			if paths[0]==SCENES[1]: caption.text="SAFE-07 · 接待区"
-			elif "/thermal_" in asset: caption.text="校准现场镜头"
-			elif not asset.ends_with("/floor_07.tscn"): caption.text="槐荫里 · "+resource_label(asset)
+			if runtime_ready:
+				if "/thermal_" in asset: caption.text="校准现场镜头"
+				elif asset==FLOOR or asset==PLATFORM: caption.text="读取站台" if asset==PLATFORM else "读取设施"
+				elif paths[0]==SCENES[1]: caption.text="准备接待区"
+				elif asset==DISPATCH: caption.text="检查交班设备"
+				elif not preloading and (progress.value>=86. or plate.destination!="home"): caption.text="检查随身物品"
+				else: caption.text="槐荫里 · "+resource_label(asset)
 			var trace=load("res://scripts/campaign/loading_trace.gd").new("preload "+asset)
 			var error=OK
 			if ResourceLoader.load_threaded_get_status(asset)==ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -756,7 +866,7 @@ func read_resources(paths: Array,ticket: int) -> bool:
 				push_error("Resource request failed: "+asset+" code="+str(error)); finish(false); game.hud.notify("读取资源失败，请重新入住。",8); return false
 			var page_index=-1
 			var page_count=0
-			if "/page_" in asset and resources.has(startup_package_path):
+			if runtime_ready and "/page_" in asset and resources.has(startup_package_path):
 				var pages=resources[startup_package_path].pages
 				page_index=pages.find(asset); page_count=pages.size()
 			var progress_log=Time.get_ticks_msec()
@@ -801,10 +911,13 @@ func prepare_sensors(scene_path: String,ticket: int) -> bool:
 	return false
 
 func finish_sensors(ticket: int,preview_camera: Camera3D=null) -> bool:
+	if ticket!=generation: return false
+	if preview_camera==null: game.campaign.prepare_field_props()
 	var sensor=game.campaign.handbook.phone.camera_app
 	if not is_instance_valid(sensor): return ticket==generation
 	if sensor.thermal_scene.prepared:
-		caption.text="校准现场镜头"; progress.value=maxf(progress.value,97)
+		if not plate.transferring:
+			caption.text="校准现场镜头"; progress.value=maxf(progress.value,97)
 		if not await sensor.finish_preparation(self,ticket,preview_camera): return false
 	return ticket==generation
 func prepare_neighborhood(ticket: int):
@@ -863,11 +976,15 @@ func prepare_neighborhood(ticket: int):
 func assemble_pieces(package,ticket: int,portion: float,span: float) -> bool:
 	for i in package.pieces.size():
 		var piece=await incremental_scene.instantiate(package.pieces[i],prepared_map.get_node(package.parents[i]),self,ticket)
-		if ticket!=generation or not is_instance_valid(piece): return false
-		progress.value=40.+(portion+float(i+1)/package.pieces.size()*span)*35.
+		if ticket!=generation: return false
+		if not is_instance_valid(piece):
+			finish(false); game.hud.notify("街区场景不完整，请检查游戏文件。",8); return false
+		# Notify the UI once per presented slice, not once per static prop.
 		if Time.get_ticks_usec()-assembly_budget_start>=FRAME_BUDGET_US:
+			progress.value=40.+(portion+float(i+1)/package.pieces.size()*span)*35.
 			await get_tree().process_frame; assembly_budget_start=Time.get_ticks_usec()
 			if ticket!=generation: return false
+	progress.value=40.+(portion+span)*35.
 	return ticket==generation
 func prepare_legacy_navigation(prepared_map: Node3D):
 	load("res://scripts/campaign/huaiyin_water_facilities.gd").prepare_navigation(prepared_map)
@@ -957,6 +1074,10 @@ func finish_neighborhood(ticket: int,trace):
 	if ticket!=generation: return
 	await get_tree().process_frame
 func drain_requests():
+	var job=script_job
+	if job:
+		while not job.collect(resources): await get_tree().process_frame
+		if script_job==job: script_job=null
 	for asset in pending_requests.keys():
 		while ResourceLoader.load_threaded_get_status(asset)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			await get_tree().process_frame
@@ -979,6 +1100,11 @@ func back_out():
 		if foreground_claimed:
 			finish(false,true)
 			foreground_claimed=false
+		elif busy and startup_complete and is_instance_valid(prepared_map):
+			# The player left after page assembly but before spawning. Retire
+			# only the entry callback; the staged street is still reusable.
+			generation+=1
+			finish(false,true)
 		elif busy: cancel()
 		return
 	if not busy: return
@@ -992,6 +1118,7 @@ func back_out():
 		game.menu_stage.present_network(game.hud,"join")
 
 func cancel():
+	if script_job: script_job.cancel()
 	# Synchronous cancellation must suspend partial callbacks before model/public
 	# revert. Deferred tree/skin work may still arrive before queue_free flushes.
 	if activation_model!=null and is_instance_valid(prepared_map): defer_prepared_signals(prepared_map)
