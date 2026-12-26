@@ -9,6 +9,7 @@ const DARK=Color("373631")
 const BOOT=Color("302e2b")
 const BELLY=.0145 # shell sits on a separate molded rubber base
 const AMBER=Color("f7a942")
+const INLET=Vector3(.195,.269,-.013)
 static var meshes={}
 
 static func build(key: String) -> ArrayMesh:
@@ -124,6 +125,15 @@ func station():
 	for side in [-1,1]:
 		upright(side)
 		port(.081*side)
+	# Dedicated side input, separate from the two capped output sockets.
+	# Station geometry faces the opposite way on the asset's local Y axis.
+	var face=Basis(Vector3.BACK,PI*.5)
+	var seat=pose.basis.inverse()*INLET
+	turn(seat,[Vector2(.039,-.026),Vector2(.041,-.018),Vector2(.041,-.013),Vector2(.037,-.008),Vector2(.023,-.008),Vector2(0,-.008)],DARK,GLAZE,28,face)
+	turn(seat,[Vector2(.037,-.011),Vector2(.037,-.004),Vector2(.035,0),Vector2(.031,0),Vector2(.030,-.009)],AMBER,METAL,28,face)
+	for side in [-1,1]:
+		var pin=seat+Vector3(0,0,.011*side)
+		turn(pin,[Vector2(.009,-.009),Vector2(.009,-.005),Vector2(.006,-.004),Vector2(.006,-.008)],BRASS,METAL,16,face)
 	# Carrying arch, molded rubber grip with finger grooves.
 	var path=[Vector3(-.11,.321,0),Vector3(-.101,.353,0),Vector3(-.091,.364,0),Vector3(.091,.364,0),Vector3(.101,.353,0),Vector3(.11,.321,0)]
 	tube(path,.012,BOOT,GLAZE)

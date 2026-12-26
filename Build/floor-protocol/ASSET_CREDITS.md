@@ -361,3 +361,15 @@ assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-
 庭院雪松由本项目在 dev/bake_courtyard_cedar.gd 中建模，沿用原庭院种植点的朝向与尺寸。树身使用本地 trailer 的 BarkDecidious.jpg 与本项目 ash、rain_limewash 纹理，针叶和风动为原创着色。
 
 第四夜的脚印、电视水汽、床边积水和枕上压痕共用本项目的 carriage_condensation 与 palm 纹理。assets/landing-*.res 为 dev/bake_damp_foley.gd 原创合成的湿脚步、滴水和振动声。
+
+住宅的胶木座机、听筒、线圈和孔盘由本项目建模。assets/switchboard/ 中的胶木纹与总机号签使用 OpenAI ImageGen 生成，摘挂机、铃声、拨盘和棘轮音效使用 OpenAI Sound 生成。话筒中的对白沿用本项目角色和报号录音；拨号音由运行时合成。手部动作沿用本项目 fieldwork 手模及服装采样。
+
+assets/turnback/platform-drop.wav 为使用 OpenAI Sound 生成并剪辑的站台落闸音效。同目录 enamel.png 使用 OpenAI ImageGen 生成，供二号站台核验牌与失联后的回退面板共用。
+
+SAFE-07 值守电话的机身、听筒、滑梭及按键由本项目建模。assets/ward_castings/oxblood.png 为使用 OpenAI ImageGen 生成的深红胶木纹理。
+
+护士站内线由本项目建模。assets/visiting_hours/ivory.png（象牙色机壳）、glass.png 和 eye.png（探视海报的两幅印样）均为 OpenAI ImageGen 生成的原创美术，玻璃中的倒影随游戏内线索变化。
+
+住宅厨房的门框、嵌板、五金件为本项目建模。assets/scullery/lacquer.png（漆木）、gabbro.png（磨面石）与 swallow.png（双燕瓷砖）是 OpenAI ImageGen 生成的原创材质。
+
+槐荫里院路使用 OpenAI ImageGen 原创材质 assets/forecourt/concrete.png（水洗混凝土）与 sophora.png（落叶），沿用场地测绘中的接缝和植被遮阴。

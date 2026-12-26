@@ -1,0 +1,121 @@
+"""Local tests for the release boundary. No GitHub, editor or real player."""
+import contextlib
+import importlib.util
+import io
+from pathlib import Path
+import runpy
+import tempfile
+import unittest
+from unittest.mock import patch
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+spec = importlib.util.spec_from_file_location("deliver", HERE / "Publish-GameRelease.py")
+release = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(release)
+pack = runpy.run_path(str(HERE / "Pack-GameRelease.py"))
+
+
+class ReleaseTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="fp-release-test-")
+        self.addCleanup(tmp.cleanup)
+        self.storage = Path(tmp.name).resolve()
+        self.root = self.storage / "FloorProtocol"
+        self.root.mkdir()
+        self.file = self.root / "FloorProtocol.pck"
+        self.file.write_bytes(bytes(range(256)) * 85)
+        (self.root / "build-manifest.json").write_bytes(b"{}")
+        self.inventory = dict(files=[dict(file=self.file.name)])
+        self.details = dict(name="Preview", body="one\ntwo", target_commitish="1" * 40,
+                            tag_name="v1.0.0-dev.1", prerelease=True)
+
+    def write(self, extra=False):
+        with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.closing(pack["Volumes"](self.storage / "Test.zip", limit=2557)) as split:
+                with zipfile.ZipFile(split, "w") as archive:
+                    for path in self.root.iterdir():
+                        archive.write(path, "FloorProtocol/" + path.name)
+                    if extra:
+                        archive.writestr("FloorProtocol/player-save.json", "test")
+        return sorted(self.storage.glob("Test.zip.*"))
+
+    def test_across_parts_and_tail(self):
+        parts = self.write()
+        self.assertGreater(len(parts), 2)
+        release.check_zip(parts, self.root, self.inventory)
+        self.file.write_bytes(b"x" * self.file.stat().st_size)
+        with self.assertRaisesRegex(ValueError, "Data differs"):
+            release.check_zip(parts, self.root, self.inventory)
+
+    def test_reject_unlisted(self):
+        with self.assertRaisesRegex(ValueError, "Unexpected"):
+            release.check_zip(self.write(extra=True), self.root, self.inventory)
+
+    def test_reader_rejects_extra_download_bytes(self):
+        with self.assertRaisesRegex(ValueError, "trailing"):
+            release.compare(io.BytesIO(self.file.read_bytes() + b"!"), self.file)
+
+    def test_partial_draft_and_public_retry(self):
+        parts = {p.name: p for p in self.write()}
+        history = []
+        info = dict(id=39, assets=[], html_url="preview", **self.details)
+        release_url = release.API + "/39"
+
+        def request(method, url, **payload):
+            if method == "POST":
+                self.assertEqual(url, release.API)
+                self.assertTrue(payload["draft"])
+                history.append("create")
+                info.update(payload)
+            elif method == "PATCH":
+                self.assertEqual(url, release_url)
+                self.assertEqual(len(info["assets"]), len(parts))
+                history.append("publish")
+                info.update(payload, published_at="today")
+            else:
+                self.assertEqual((method, url), ("GET", release_url))
+            return info.copy()
+
+        def upload(args, check):
+            self.assertTrue(check)
+            self.assertEqual(args[:3], ["gh", "release", "upload"])
+            self.assertNotIn("--clobber", args)
+            part = Path(args[4])
+            if len(info["assets"]) == 1 and "retry" not in history:
+                raise OSError("interrupted")
+            history.append(part.name)
+            info["assets"].append(dict(name=part.name, size=part.stat().st_size, state="uploaded"))
+
+        def find(_tag):
+            return info.copy() if history else None
+
+        with patch.object(release, "check_refs", return_value=None), patch.object(release, "request", request), \
+                patch.object(release, "find_release", find), patch.object(release, "read_back") as fetch, \
+                patch.object(release.subprocess, "run", upload), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaises(ValueError):
+                release.deliver(self.details, parts, publish=False)
+            self.assertFalse(history)
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                release.deliver(self.details, parts, publish=True)
+            self.assertTrue(info["draft"])
+            info["assets"][0]["state"] = "starter"
+            with self.assertRaisesRegex(ValueError, "attachment"):
+                release.deliver(self.details, parts, publish=True)
+            info["assets"][0]["state"] = "uploaded"
+            history.append("retry")
+            release.deliver(self.details, parts, publish=True)
+            self.assertEqual(fetch.call_count, len(parts) + 1)
+            self.assertEqual(history, ["create", next(iter(parts)), "retry", *list(parts)[1:], "publish"])
+            before = list(history)
+            release.deliver(self.details, parts, publish=True)
+            self.assertEqual(before, history)
+            self.assertEqual(fetch.call_count, 2 * len(parts) + 1)
+            info["target_commitish"] = "3" * 40
+            with self.assertRaisesRegex(ValueError, "target_commitish"):
+                release.deliver(self.details, parts, publish=True)
+            self.assertEqual(before, history)
+
+
+if __name__ == "__main__":
+    unittest.main()

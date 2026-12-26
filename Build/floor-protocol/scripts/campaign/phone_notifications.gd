@@ -34,7 +34,7 @@ var ring_count=0
 var ring_next=0
 # Keep the record and its captured photograph, but let the voice give away
 # the answer. A fact can be available before the corresponding audio starts.
-const CALL_FACTS=["five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback","five_rear_detail","five_release_detail"]
+const CALL_FACTS=["exchange_carbon","exchange_101","five_repair_callback","five_aunt_callback","five_community_callback","five_courier_station","five_hospital_callback","five_group_callback","five_rear_detail","five_release_detail"]
 func reset():
 	inbox_filter="全部"; expanded_notice=""; entries.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
 	next_toast_at=0

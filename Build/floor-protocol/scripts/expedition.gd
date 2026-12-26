@@ -154,10 +154,10 @@ func action(p,action_name: String,key: String) -> bool:
 		var distance=game.monsters.nearest_distance(p.position)
 		if s.mimic_active: distance=minf(distance,p.position.distance_to(s.mimic))
 		p.emf_signal=3 if distance<4 else 2 if distance<9 else 1 if distance<15 else 0
-		var repelled=game.director.repel(p)
-		repelled=game.monsters.repel(p) or repelled
-		if repelled: return true
-		game.notify_player(p.peer_id,["感应：未发现近距离信号。","感应：微弱信号。","感应：附近有未登记实体。","感应：极强反应。就在附近。"] [p.emf_signal],5)
+		# Both can be in range. Their field clocks are independent
+		# of the six-second meter sample and of each other.
+		game.director.repel(p)
+		game.monsters.repel(p)
 		return true
 	if action_name!="extra": return false
 	if p.hidden:

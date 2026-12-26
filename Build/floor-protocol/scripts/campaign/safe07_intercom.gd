@@ -1,80 +1,100 @@
 extends Node3D
-## The handset and the recording are one station. Taking a look at a frame
-## never submits a report, and leaving returns control without changing facts.
+## Tape and receiver share one camera. The deck controls only transport;
+## the evidence picker remains the authority for a confirmed report.
 const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
-const DARK="172827"
-const MINT="a3edd4"
+const Parts=preload("res://scripts/campaign/safe07_watchset.gd")
+const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const CLICK=preload("res://assets/five-day/authored/forecourt-contact.wav")
 const CENTER=Vector3(-.244,.155,.277)
 const WIDTH=1.06
+const SPAN=WIDTH*.92
+const BONE=Color("f2e2c0")
+const AMBER=Color("ffb055")
+const MINT=Color("a3edd4")
 var handset: MeshInstance3D
+var hook: MeshInstance3D
+var cord: MeshInstance3D
 var saw_closeup=false
 var glass: MeshInstance3D
 var tape
 var camera: Camera3D
-var controls: Label3D
+var actions
 var idle: Label3D
+var line: Label3D
 var lamp: OmniLight3D
-var led: MeshInstance3D
+var jewel: StandardMaterial3D
+var snap: AudioStreamPlayer3D
 var dragging=false
 var alerted=false
 var started=false
 var ready_for_review=false
+var caps={}
+var legends={}
+var shuttle: MeshInstance3D
+var rail_hint: Label3D
+var lift=0.
+var hover=""
+var pressed=""
+var dwell=0.
+var shown=-1
 
-func install(f,c):
+func lettering(host: Node3D,at: Vector3,copy: String,h: float,color:=BONE) -> Label3D:
+	var label=Label3D.new()
+	label.font=FONT; label.font_size=56; label.pixel_size=h/56.
+	label.outline_size=2; label.outline_modulate=Color("101818")
+	label.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	label.modulate=color; label.text=copy
+	host.add_child(label); label.position=at
+	return label
+
+func install(_f,c):
 	name="CallBox07"
 	position=Vector3(0,1.385,7.196); rotation.y=PI
 	var unit=c.map.get_node("haunted_phone")
 	# Both the static phone and its collision travel with the handset.
 	unit.position=Vector3(-.635,1.173,6.992)
-	unit.get_node("phone").hide() # The wall set has its own corded handset.
+	unit.get_node("phone").hide()
 	var reach=c.targets.alarm.get_child(0)
 	reach.shape=reach.shape.duplicate()
 	reach.shape.size=Vector3(1.8,1.34,.553)
-	# A recessed two-tone case, drop shelf for the receiver, tray and cable risers.
-	f.slab(self,Vector3(0,.12,-.385),Vector3(2.12,1.593,.647),"35433e")
-	f.slab(self,Vector3(0,.12,-.035),Vector3(2.041,1.531,.124),"675f4f")
-	f.slab(self,Vector3(0,.12,.024),Vector3(1.995,1.48,.068),DARK)
-	f.slab(self,Vector3(0,.817,.063),Vector3(1.95,.041,.023),"dc9965",true)
-	f.ink(self,Vector3(-.244,.68,.094),"07     /     入 口 值 守",.093)
-	f.ink(self,Vector3(.636,.68,.094),"直 线",.093,MINT)
-	for i in 3: f.slab(self,Vector3(-.91+.069*i,1.292,-.403),Vector3(.037,1.035,.041),"8c887a")
-	f.slab(self,CENTER-Vector3(0,0,.122),Vector3(1.239,.8,.22),"45453d")
-	f.slab(self,CENTER-Vector3(0,0,.01),Vector3(1.124,.69,.018),"13191a")
-	f.slab(self,CENTER,Vector3(WIDTH,.636,.009),"091012",true)
-	f.slab(self,Vector3(.632,-.246,.156),Vector3(.522,.058,.351),"a29b83")
-	f.slab(self,Vector3(.632,.134,.071),Vector3(.494,.653,.039),"2e3e37")
-	for i in 9:
-		f.slab(self,Vector3(.634,.37-i*.021,.1),Vector3(.255,.009,.012),"111817")
-	# Recessed handgrip with a separate hook switch and a coiled cord.
-	f.slab(self,Vector3(.631,.025,.153),Vector3(.236,.394,.089),"171b1b")
-	handset=f.slab(self,Vector3(.631,.024,.23),Vector3(.093,.374,.086),"994832")
-	for side in [-1,1]:
-		var cap=f.group(self,Vector3(.631,.023+side*.164,.233))
-		f.slab(cap,Vector3.ZERO,Vector3(.202,.088,.138),"aa573a")
-		f.slab(cap,Vector3(0,0,-.076),Vector3(.184,.075,.027),"212522")
-		for i in 7:
-			f.slab(cap,Vector3(-.061+.02*i,0,.07),Vector3(.008,.043,.006),"432821")
-	var cord=CylinderMesh.new()
-	cord.height=.557; cord.top_radius=.012; cord.bottom_radius=.012; cord.radial_segments=7
-	var wire=MeshInstance3D.new(); wire.mesh=cord
-	var rubber=StandardMaterial3D.new(); rubber.albedo_color=Color("101515")
-	wire.material_override=rubber; add_child(wire); wire.position=Vector3(.568,-.407,.355)
-	var turns=TorusMesh.new(); turns.inner_radius=.019; turns.outer_radius=.032; turns.rings=10; turns.ring_segments=5
-	for i in 16:
-		var loop=MeshInstance3D.new(); loop.mesh=turns; loop.material_override=rubber; add_child(loop)
-		loop.position=Vector3(.568,-.282-i*.023,.355); loop.rotation.z=.32
-	f.slab(self,Vector3(.568,-.146,.32),Vector3(.031,.036,.09),"171a19")
-	f.slab(self,Vector3(.568,-.666,.179),Vector3(.024,.024,.361),"171a19")
-	f.ink(self,Vector3(.792,-.463,.067),"07",.086)
-	controls=f.ink(self,Vector3(-.244,-.36,.067),"",.057,MINT)
-	idle=f.ink(self,CENTER+Vector3(0,0,.012),"等待连线",.073,MINT)
-	led=f.slab(self,Vector3(.634,.476,.102),Vector3(.167,.043,.014),"ff8650",true)
-	lamp=OmniLight3D.new(); add_child(lamp); lamp.position=Vector3(.14,.22,.644); lamp.light_energy=.88; lamp.omni_range=1.9
-	lamp.light_color=Color("7edcce"); lamp.light_specular=.16
+	var body=Parts.new()
+	body.cabinet(CENTER); body.ticks(SPAN,Tape.LAST,Tape.RATE)
+	body.attach(self,"EnamelHousing")
+	lettering(self,Vector3(-.779,.674,.116),"07",.084)
+	lettering(self,Vector3(-.425,.674,.071),"入 口 值 守",.075)
+	body=Parts.new(); body.phone()
+	handset=body.attach(self,"OxbloodReceiver"); handset.position=Parts.SET
+	body=Parts.new(); body.hook()
+	hook=body.attach(self,"Fork"); hook.position=Vector3(.626,.165,.222)
+	body=Parts.new(); body.flex()
+	cord=body.attach(self,"ReturnFlex"); cord.position=Parts.POST
+	body=Parts.new(); body.jewel()
+	var led=body.attach(self,"Pilot"); led.position=Parts.JEWEL
+	jewel=led.mesh.surface_get_material(0)
+	jewel.emission_enabled=true; jewel.roughness=.19
+	line=lettering(self,Vector3(.675,.443,.18),"",.048)
+	body=Parts.new(); body.shuttle()
+	shuttle=body.attach(self,"Jog"); shuttle.position=Parts.RACK-Vector3.RIGHT*SPAN*.5
+	rail_hint=lettering(self,Vector3(-.795,-.255,.269),"拖动",.032)
+	for id in Parts.KEYS:
+		body=Parts.new(); body.button(id)
+		var cap=body.attach(self,"Transport_"+id)
+		caps[id]=cap; cap.position=Parts.KEYS[id][0]+Vector3.BACK*.033
+		legends[id]=lettering(cap,Vector3(0,.002,.018),Parts.KEYS[id][2],.039)
+	lamp=OmniLight3D.new(); add_child(lamp)
+	lamp.position=Vector3(.17,.434,.90); lamp.omni_range=1.9
+	lamp.light_color=Color("ffe3bc"); lamp.light_specular=.55
+	snap=AudioStreamPlayer3D.new(); add_child(snap)
+	snap.bus="SFX"; snap.stream=CLICK; snap.max_distance=9.; snap.unit_size=1.55
 	glass=MeshInstance3D.new(); add_child(glass); glass.position=CENTER+Vector3(0,0,.011)
 	var quad=QuadMesh.new(); quad.size=Vector2(WIDTH,.636); glass.mesh=quad
 	glass.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	glass.hide()
+	var face=StandardMaterial3D.new()
+	face.albedo_color=Color("0b191b"); face.roughness=.24; face.metallic_specular=.21
+	quad.material=face
+	idle=lettering(self,glass.position+Vector3.BACK*.002,"",.072,MINT)
+	# Update after the 8 Hz viewport advances; never drift a second clock.
+	process_priority=2; set_process(false)
 	sync(c)
 
 func sync(c):
@@ -85,20 +105,32 @@ func sync(c):
 		c.game.sound.spatial("bell",global_position,-17)
 		alerted=true
 	started=true; ready_for_review=can_play
-	led.visible=can_play
-	controls.text="配餐口    /    通道  03" if can_play else "内线   /   仅限紧急呼叫"
-	idle.text="03    /    08:20\n收到录像" if can_play else "待机"
+	idle.text="配餐口    /    通道 03\n08:20   收到录像" if can_play else "待机\n仅限紧急呼叫"
 	if can_play and is_instance_valid(camera):
 		c.actions.textbox.present("入口值守台",c.State.Voice.greeting("alarm",c.public),"incoming_record")
-	lamp.light_energy=.72 if can_play else .48
+	lamp.light_energy=1.03 if can_play else .58
 	update_tape(c)
+	indicate()
+
+func indicate():
+	var active=is_instance_valid(camera)
+	line.text="通话" if active else "来电" if ready_for_review else "内线"
+	var enamel=MINT if active else AMBER if ready_for_review else Color("443934")
+	jewel.albedo_color=enamel
+	jewel.emission=enamel if active or ready_for_review else Color.BLACK
+	for id in legends:
+		legends[id].modulate=BONE if active and (id=="end" or is_instance_valid(tape)) else Color("b7ad97")
+	rail_hint.modulate=BONE if is_instance_valid(tape) else Color("b7ad97")
 
 func open(c,eye: Camera3D):
+	actions=c.actions
 	camera=eye; camera.fov=57
 	camera.global_position=to_global(Vector3(-.016,.112,1.642))
 	camera.look_at(to_global(Vector3(-.016,.091,.23)))
 	c.game.sound.spatial("switch",global_position,-16)
 	update_tape(c)
+	indicate()
+	set_process(true)
 
 func update_tape(c):
 	if not is_instance_valid(camera) or not ready_for_review or is_instance_valid(tape): return
@@ -110,17 +142,20 @@ render_mode unshaded, cull_disabled, fog_disabled;
 uniform sampler2D recording : source_color, filter_linear;
 void fragment(){
 	vec2 p=UV-.5;
-	vec2 at=p*(1.+dot(p,p)*.082)+.5;
+	vec2 at=p*(1.+dot(p,p)*.047)+.5;
 	vec3 cam=texture(recording,at).rgb;
 	float y=dot(cam,vec3(.299,.587,.114));
-	float scan=.93+.07*cos(at.y*1324.);
-	float edge=1.-smoothstep(.47,.5,max(abs(p.x),abs(p.y)));
-	vec3 phosphor=vec3(.69,1.,.88)*(y*1.17+.024)+cam*.15;
-	ALBEDO=mix(vec3(.006,.019,.017),phosphor,edge*scan*(1.-dot(p,p)*.54));
+	float scan=.95+.05*cos(at.y*1324.);
+	vec2 bezel=abs(p)-vec2(.463,.452);
+	float dome=length(max(bezel*vec2(1.66,1.),vec2(0.)));
+	float edge=1.-smoothstep(.031,.048,dome);
+	vec3 phosphor=vec3(.72,1.,.89)*(y*1.16+.017)+cam*.17;
+	float pane=.054*pow(max(0.,1.-UV.y*2.7),4.)+.024*smoothstep(.33,.49,p.x-p.y*.21);
+	ALBEDO=mix(vec3(.006,.019,.017),phosphor,edge*scan*(1.-dot(p,p)*.49))+pane*vec3(.63,.91,1.);
 }"""
 	material.shader=fx; material.set_shader_parameter("recording",tape.get_texture())
-	glass.material_override=material; glass.show(); idle.hide()
-	controls.text="拖动定位      ←  →  逐帧      R   重播"
+	glass.material_override=material; idle.hide()
+	align_shuttle()
 
 func can_report() -> bool:
 	# Reconnecting the call should not demand another full playback. A player
@@ -130,33 +165,128 @@ func can_report() -> bool:
 	return saw_closeup and is_instance_valid(tape)
 
 func close():
-	camera=null; dragging=false
-	if not is_instance_valid(tape): return
-	glass.hide(); glass.material_override=null
-	tape.queue_free(); tape=null
-	idle.show(); controls.text="配餐口    /    通道  03"
+	camera=null; actions=null; dragging=false; hover=""; pressed=""; dwell=0.
+	if is_instance_valid(tape):
+		glass.material_override=null
+		tape.queue_free(); tape=null
+	idle.show(); align_shuttle(); indicate()
+	tick(Parts.SET,.78,-17.)
+	# Keep processing just long enough to seat the set on its fork.
+
+func align_shuttle():
+	var frame=tape.frame if is_instance_valid(tape) else 0
+	if shown==frame: return
+	shown=frame
+	shuttle.position.x=Parts.RACK.x+(float(frame)/Tape.LAST-.5)*SPAN
+
+func _process(delta: float):
+	var active=is_instance_valid(camera)
+	if active:
+		if not actions.c.game.pointer.focused:
+			dragging=false; hover=""
+		align_shuttle()
+	var next=move_toward(lift,1. if active else 0.,delta*5.5)
+	if next!=lift:
+		lift=next
+		var travel=smoothstep(0.,1.,lift)
+		handset.position=Parts.SET+Vector3(-.009,.016,.025)*travel
+		handset.rotation=Vector3(.03,-.19,-.047)*travel
+		hook.rotation.x=-.22*travel
+		# Anchor the flex at its gland and transform the tail with the grip.
+		var rest=Parts.SET+Parts.TAIL-Parts.POST
+		var live=handset.transform*Parts.TAIL-Parts.POST
+		cord.basis=Basis(Quaternion(rest.normalized(),live.normalized())).scaled(Vector3.ONE*live.length()/rest.length())
+		if active: actions.evidence_focus.queue_redraw()
+	dwell=maxf(0.,dwell-delta)
+	if dwell==0.: pressed=""
+	for id in caps:
+		var z=.021 if pressed==id else .037 if hover==id else .033
+		var cap=caps[id]
+		cap.position.z=move_toward(cap.position.z,Parts.KEYS[id][0].z+z,delta*.32)
+		if active and (id=="end" or is_instance_valid(tape)):
+			legends[id].modulate=AMBER if hover==id or pressed==id else BONE
+	if active and is_instance_valid(tape):
+		rail_hint.modulate=AMBER if dragging or hover=="scrub" else BONE
+		shuttle.position.z=Parts.RACK.z+(-.0025 if dragging else .0015 if hover=="scrub" else 0.)
+	if not active and lift==0.:
+		for id in caps: caps[id].position.z=Parts.KEYS[id][0].z+.033
+		shuttle.position.z=Parts.RACK.z
+		set_process(false)
+
+func tick(at: Vector3,pitch: float,db: float):
+	snap.position=at; snap.pitch_scale=pitch; snap.volume_db=db
+	snap.play()
+
+func strike(id: String):
+	var cap=caps[id]
+	pressed=id; dwell=.094
+	cap.position.z=Parts.KEYS[id][0].z+.021
+	legends[id].modulate=AMBER
+	if id=="end":
+		actions.finish()
+		return
+	tick(cap.position,.94 if id=="replay" else 1.15,-20.)
+	if id=="replay":
+		tape.restart()
+	else:
+		tape.rolling=false
+		tape.seek(tape.frame+(1 if id=="next" else -1))
+	align_shuttle()
+
+func pick(pos: Vector3,ray: Vector3,hit: Vector3) -> String:
+	if is_instance_valid(tape):
+		if absf(hit.x-glass.position.x)<=WIDTH*.5 and absf(hit.y-glass.position.y)<=.318: return "scrub"
+		if absf(hit.x-Parts.RACK.x)<=.589 and absf(hit.y-Parts.RACK.y)<=.042: return "scrub"
+	for id in caps:
+		if id!="end" and not is_instance_valid(tape): continue
+		var center=Parts.KEYS[id][0]+Vector3.BACK*.05
+		var v=pos+ray*((center.z-pos.z)/ray.z)-center
+		if absf(v.x)<=Parts.KEYS[id][1]*.5+.009 and absf(v.y)<=.055: return id
+	# Also accept the raised ear and mouth caps beyond the old central grip.
+	if is_instance_valid(tape):
+		var face=handset.transform*Vector3(0,0,.06)
+		var local=handset.transform.affine_inverse()*(pos+ray*((face.z-pos.z)/ray.z))
+		if Vector2(local.x,absf(local.y)-.168).length()<.105: return "receiver"
+	return ""
+
+func scrub(x: float):
+	var frame=roundi(((x-Parts.RACK.x)/SPAN+.5)*Tape.LAST)
+	if dragging and tape.frame==clampi(frame,0,Tape.LAST) and not tape.rolling: return
+	if not dragging or (floori(float(frame)/Tape.RATE)!=floori(float(tape.frame)/Tape.RATE) and not snap.playing):
+		tick(shuttle.position,1.43,-24.)
+	dragging=true; tape.rolling=false
+	tape.seek(clampi(frame,0,Tape.LAST))
+	align_shuttle()
 
 func input(event: InputEvent) -> bool:
-	if not is_instance_valid(tape) or not is_instance_valid(camera): return false
-	if event is InputEventKey and event.pressed and not event.alt_pressed and not event.is_command_or_control_pressed():
+	if not is_instance_valid(camera): return false
+	if is_instance_valid(tape) and event is InputEventKey and event.pressed and not event.alt_pressed and not event.is_command_or_control_pressed():
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key==KEY_R:
-			if not event.echo: tape.restart()
+			if not event.echo: strike("replay")
 			return true
 		if key in [KEY_LEFT,KEY_RIGHT]:
-			tape.rolling=false
-			tape.seek(tape.frame+(1 if key==KEY_RIGHT else -1))
+			strike("next" if key==KEY_RIGHT else "back")
 			return true
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed and dragging:
-		dragging=false; return true
-	if (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed) or (event is InputEventMouseMotion and dragging):
-		var pos=to_local(camera.project_ray_origin(event.position))
-		var ray=global_basis.inverse()*camera.project_ray_normal(event.position)
-		if ray.z>=-.001: return false
-		var hit=pos+ray*((glass.position.z-pos.z)/ray.z)-glass.position
-		if not dragging and (absf(hit.x)>WIDTH*.5 or absf(hit.y)>.318): return false
-		dragging=true
-		tape.rolling=false
-		tape.seek(roundi((hit.x/(WIDTH*.92)+.5)*Tape.LAST))
+	if event is InputEventMouseButton:
+		if event.button_index!=MOUSE_BUTTON_LEFT: return false
+		if not event.pressed:
+			if not dragging: return false
+			dragging=false; hover=""
+			return true
+	elif not event is InputEventMouseMotion: return false
+	var pos=to_local(camera.project_ray_origin(event.position))
+	var ray=global_basis.inverse()*camera.project_ray_normal(event.position)
+	if ray.z>=-.001: return false
+	var hit=pos+ray*((glass.position.z-pos.z)/ray.z)
+	if dragging:
+		scrub(hit.x)
 		return true
-	return false
+	hover=pick(pos,ray,hit)
+	if event is InputEventMouseMotion or hover.is_empty(): return false
+	match hover:
+		"scrub": scrub(hit.x)
+		"receiver":
+			if can_report(): actions.evidence_focus.activate(0)
+		_: strike(hover)
+	return true

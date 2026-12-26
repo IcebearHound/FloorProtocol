@@ -104,6 +104,8 @@ var last_event=""
 var last_message=""
 var parcel: Node3D
 var counter_box: CollisionShape3D
+var dispatch=preload("res://scripts/campaign/counter_handover.gd").new()
+var counter_pickup=preload("res://scripts/campaign/counter_pickup.gd").new()
 var moving_parcel: Area3D
 var actor_accumulator=0.0
 var window=preload("res://scripts/campaign/five_day_window.gd").new()
@@ -139,6 +141,7 @@ var interaction=preload("res://scripts/campaign/five_day_interaction.gd").new()
 var skill_checks=preload("res://scripts/campaign/five_day_skill_input.gd").new()
 var invitation=preload("res://scripts/campaign/five_day_invitation.gd").new()
 var repair_tool=preload("res://scripts/campaign/five_day_repair_tool.gd").new()
+var exchange=preload("res://scripts/campaign/exchange_line.gd").new()
 var community_call=preload("res://scripts/campaign/five_day_community_call.gd").new()
 
 func enabled() -> bool: return c!=null and Rules.active(c.public)
@@ -161,7 +164,7 @@ func structure_steps() -> Array:
 		hatch_struggle.setup.bind(self),medical_care.setup.bind(self),evacuation.setup.bind(self),
 		media.setup.bind(self),wound_visuals.setup.bind(self),prepare_resident_policy]
 func finishing_steps() -> Array:
-	return [invitation.setup.bind(self),community_call.setup.bind(self),prepare_window,visitors.setup.bind(self),delivery.setup.bind(self)]
+	return [invitation.setup.bind(self),exchange.setup.bind(self),community_call.setup.bind(self),prepare_window,visitors.setup.bind(self),delivery.setup.bind(self)]
 
 func prepare_anchors():
 	setup_router()
@@ -255,6 +258,7 @@ func reset():
 	delivery.restore()
 	invitation.restore()
 	repair_tool.restore()
+	exchange.restore()
 	community_call.restore()
 	interaction.reset()
 	skill_checks.reset()
@@ -290,6 +294,8 @@ func reset():
 			if not is_instance_valid(c.targets[key]) or root.is_ancestor_of(c.targets[key]): c.targets.erase(key)
 		root.queue_free()
 	remove_counter_box()
+	dispatch.reset()
+	counter_pickup.sent_until=0
 	root=null; actors={}; inputs={}; map_id=0; local_hold=""; hold_event=""; last_event=""; parcel=null; moving_parcel=null
 
 func anchor(key: String,title: String,at: Vector3,approach: Vector3,asset: String=""):
@@ -309,14 +315,13 @@ func setup_router():
 	preload("res://scripts/campaign/cabinet_policy.gd").apply(rig)
 	var at=rig.to_global(Vector3(0,.65,-rig.size.z*.6))-c.ORIGIN
 	anchor("five_router","弱电柜内 · 网络线路",at,rig.exit_position()-c.ORIGIN)
-	var router=Assets.instantiate("router"); router.name="RouterInsideCabinet"; rig.add_child(router)
-	router.position=Vector3(0,.65,-rig.size.z*.6)
 	c.targets.five_router.set_meta("cabinet_proxy",rig.key)
 	c.targets.five_router.get_child(0).shape.size=Vector3(.26,.14,.14)
 	repair_tool.setup(self,at+Vector3(.12,-.13,.10))
 
 func conversation(key: String) -> bool:
 	if not enabled(): return false
+	if key=="parcel_desk" and counter_pickup.settled(c): return false
 	var tasks=tasks_for(key)
 	# These are one-time invitations. Their old interaction volumes can
 	# still be in the aiming ray when the visitor has turned hostile.
@@ -416,6 +421,9 @@ func panel(key: String) -> bool:
 	return true
 
 func hint(key: String) -> String:
+	if key=="parcel_desk" and counter_pickup.settled(c):
+		return "[ E ] 抱起包裹" if counter_pickup.can_draw(self) else ""
+	if key in exchange.Desk.SETS: return exchange.hint(key)
 	if key=="five_warm_print": return "[ F ] 查看掌印余温"
 	if is_instance_valid(evacuation.transfer):
 		var tip=evacuation.transfer.hint(key)
@@ -553,7 +561,7 @@ func _interaction_hint(key: String) -> String:
 		if path=="D3-04/survivor": return "[ 按住 E ] 拉她起来"
 		if path in ["D3-03/gather","D3-03/share"]: return "[ E ] 坐下吃" if path.ends_with("gather") else "[ E ] 接着吃"
 		if path=="D3-03/pack": return "[ E ] 接过披萨盒"
-		if path=="D3-02/extension": return "[ E ] 拨内线"
+		if path=="D3-02/extension": return "[ E ] 查看内线"
 		if path.begins_with("D4-02/board_"):
 			if path.ends_with("_latch"): return "[ 按住 E ] 扣紧锁片"
 			if path.ends_with("_release"): return "[ 按住 E ] 换锁罩"
@@ -663,6 +671,10 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
 		if code not in [KEY_F,KEY_E,KEY_Q,KEY_C,KEY_R,KEY_J,KEY_SPACE]: return false
+		if code==KEY_E and c.aim()=="five_medical_phone" and clinic.line_live():
+			clinic.open_extension(); return true
+		if code==KEY_E and c.aim() in exchange.Desk.SETS:
+			exchange.begin(c.aim()); return true
 		if code==KEY_F and c.aim()=="five_warm_print":
 			c.handbook.open("print_camera"); return true
 		if code==KEY_F and medical_care.supports_panel(c.aim()): c.open_panel(c.aim()); return true
@@ -700,6 +712,9 @@ func input(event: InputEvent) -> bool:
 		var aimed=c.aim()
 		if code==KEY_Q and reinforcement.rear_photo_offered(c.public,aimed):
 			c.request("five_rear_photo","D3-05","back_door"); return true
+		if code==KEY_E and aimed=="parcel_desk" and counter_pickup.settled(c):
+			counter_pickup.draw(self)
+			return true
 		if code==KEY_E and aimed==repair_tool.WORKER:
 			if not repair_tool.carrying(c.public,c.game.local_player.peer_id): return true
 			if c.game.local_player.inventory.equipped!="repair_pliers":
@@ -837,6 +852,9 @@ func task_refusal(id: int,action: String,event: String,task: String,attempt: Str
 
 func transact(id: int,action: String,value: String,station: String):
 	if not enabled() or not c.game.authority or c.failure or c.paused: return
+	if action==exchange.ACTION:
+		exchange.request(id,value,station)
+		return
 	if action=="five_hold_stop":
 		# Releasing E ends this actor's pulse immediately. The timeout still covers disconnects.
 		var pending=inputs.get(id,{})
@@ -929,6 +947,10 @@ func transact(id: int,action: String,value: String,station: String):
 	if event=="D1-01" and task=="network" and action!="five_network_view": return
 	if event=="D1-01" and task=="network" and not c.phone_power.wifi_online(id): return
 	if event=="D1-02" and task=="sms" and action!="five_sms_read": return
+	# 04 and 05 are engaged. 07 can be heard but has no nurse.
+	# Only the physical 06 contact invokes the ordinary guarded action.
+	if event=="D3-02" and task=="extension":
+		if action!="five_act" or station!="hospital_phone" or value!="D3-02/extension/06": return
 	var who=request_context(id,station)
 	if action in ["five_phone","five_network_view","five_sms_read","five_intrusion_confirm","five_group_confirm"] and station in phone.STATIONS:
 		var player=c.game.players.get(id)
@@ -1289,6 +1311,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if c.loading_trace_ticks>0 else null
 	setup(c)
 	visitors.peek.local_tick(delta)
+	exchange.tick(delta)
 	if trace: trace.mark("world/setup_peek")
 	if c.paused or c.failure:
 		clear_hold_attempt()
@@ -2039,6 +2062,8 @@ func update_visuals(delta: float):
 	# Same visible object from the scale to the table, even when a peer
 	# picks it up or an interrupted hand-off resumes with a different holder.
 	var on_scale=cargo.is_empty() and c.public.five_day.event=="D1-02"
+	dispatch.sync(c,on_scale,cargo,delta)
+	if dispatch.pending==0: counter_pickup.sent_until=0
 	if not on_scale: remove_counter_box()
 	if not cargo.is_empty() or on_scale:
 		if not is_instance_valid(parcel):
@@ -2068,6 +2093,7 @@ func update_visuals(delta: float):
 		if is_instance_valid(owner):
 			parcel.transform=Grip.carry_pose(owner)
 			at=parcel.position
+			dispatch.handoff(parcel,owner,c)
 		else:
 			if stored: at=station_target("parcel_shelf").global_position-c.ORIGIN
 			parcel.position=at

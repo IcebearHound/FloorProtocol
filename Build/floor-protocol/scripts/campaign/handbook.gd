@@ -95,6 +95,8 @@ func unscoped_destination() -> String:
 		var dock=c.phone_power.needed_dock()
 		if not dock.is_empty() and not c.phone_power.can_pickup(): return dock
 		if not c.five_day.phone_intro.current(c.public).is_empty(): return ""
+		if c.public.five_day.event=="D1-02" and not c.five_day.counter_pickup.goal(c.five_day).is_empty():
+			return "parcel_desk" if c.five_day.counter_pickup.on_pan(c.five_day) else ""
 		if str(c.public.five_day.event) in preload("res://scripts/campaign/five_day_workflow.gd").WORK_EVENTS:
 			var focused=c.task_focus.current(c)
 			var station=c.State.FiveDay.guide_station(c.public.five_day,focused)
@@ -152,6 +154,10 @@ func marker_title(key: String) -> String:
 	return str(c.targets[key].get_meta("title","任务目的地")).get_slice("/",0)
 
 func navigation_destination() -> Dictionary:
+	# The platform closes behind the last entrant. No street pin or
+	# handheld action can open it. Keep the pin for a genuine return.
+	if c.active and c.public.get("five_day",{}).get("event","")=="D5-05" and c.State.FiveDay.platform_sealed(c.public.five_day):
+		return {"title":c.goal_text(),"sealed":true}
 	if map_route_mode=="pin":
 		var own=c.game.multiplayer.get_unique_id()
 		var pin=c.map_pins.get(str(own),c.map_pins.get(own,{}))
@@ -162,6 +168,9 @@ func navigation_destination() -> Dictionary:
 	var key=destination()
 	if key.is_empty():
 		if waiting_for_departure(): return {"title":"留在屋里，等他们走远"}
+		if c.five_day.enabled() and c.public.five_day.event=="D1-02":
+			var pickup=c.five_day.counter_pickup.goal(c.five_day)
+			if not pickup.is_empty(): return {"title":pickup}
 		if c.five_day.enabled() and c.five_day.invitation.offered(c.public.five_day):
 			return {"title":c.goal_text()}
 		var mobile=c.five_day.enabled() and not c.State.FiveDay.tasks(c.public).is_empty()

@@ -1,6 +1,10 @@
 extends "res://scripts/campaign/field_hardware.gd"
 const Deck=preload("res://scripts/campaign/roller_deck.gd")
+const Joinery=preload("res://scripts/campaign/ward_joinery.gd")
 var bogie=Deck.new()
+const Pharmacy=preload("res://scripts/campaign/ward_room.gd")
+var room: Node3D
+var ward_owner: WeakRef
 ## Cart hardware, receiving desk, and the empty corridor behind the patient.
 const BUCKLE=preload("res://assets/five-day/authored/ward-snap.wav")
 const ROLL=preload("res://assets/five-day/authored/ward-castors.wav")
@@ -77,11 +81,10 @@ func build(ward):
 		wheels.append([s,obj,Vector3.INF,0])
 	var desk=ward.c.targets.five_medical_table
 	rest=mount(self,desk.position-Vector3.UP*.137,2.36)
-	light(rest,Vector3(.35,.53,.52),Color("ffe7bb"),.58,1.1)
+	light(rest,Vector3(.35,.53,.52),Color("ffe7bb"),.23,1.1)
 	plate(rest,Vector3.ZERO,Vector3(.43,.029,.245),HOSE)
 	var sign_face=mount(rest,Vector3(0,.133,-.01)); sign_face.rotation.x=-.22
-	plate(sign_face,Vector3.ZERO,Vector3(.454,.268,.02),TEAL)
-	plate(sign_face,Vector3(0,.008,.011),Vector3(.426,.22,.004),PAPER)
+	var frame=Joinery.new(); frame.desk_holder(); frame.attach(sign_face,"Counterfoil")
 	print_on(sign_face,Vector3(0,.072,.017),"洁 净 物 资  /  签 收",.038,TEAL)
 	clinic_card=print_on(sign_face,Vector3(0,-.025,.017),"H03-17",.097,INK)
 	stamp=mount(sign_face,Vector3(.17,-.077,.022)); stamp.rotation.z=.14
@@ -90,6 +93,7 @@ func build(ward):
 	cloth=preload("res://scripts/linen_bundle.gd").create(); add_child(cloth)
 	cloth.position=desk.position+Vector3(-.6,-.104,-.036)
 	cloth.rotation.y=PI*.43
+	ward_owner=weakref(ward)
 	# Keep this open lane clear: the signal is painted on the floor.
 	var lane=ward.c.targets.five_medical_lane.position
 	var space=mount(self,Vector3(lane.x,.016,lane.z))
@@ -143,27 +147,16 @@ func fit_leaf(pivot: Node3D):
 	shutter_offset=closed.affine_inverse()*Transform3D(Basis(Vector3.UP,-PI*.5),at)
 	shutter=mount(self,Vector3.ZERO)
 	shutter.global_transform=leaf.global_transform*shutter_offset
-	plate(shutter,Vector3.ZERO,Vector3(.492,.259,.023),TRIM)
-	plate(shutter,Vector3(0,0,.015),Vector3(.468,.236,.012),HOSE)
-	plate(shutter,Vector3(-.127,0,.025),Vector3(.17,.184,.005),PAPER)
-	print_on(shutter,Vector3(-.127,0,.029),"06",.122,TEAL)
+	room.isolation(panel,shutter,box.size.z)
+	print_on(shutter,Vector3(-.127,0,.032),"06",.122,TEAL)
 	print_on(shutter,Vector3(.096,.032,.024),"观 察 区",.052)
-	print_on(shutter,Vector3(.096,-.044,.024),"请走侧门",.029,GOLD)
-	for x in [-.225,.225]:
-		for y in [-.106,.106]: plate(shutter,Vector3(x,y,.023),Vector3(.009,.009,.005),TRIM)
+	print_on(shutter,Vector3(.096,-.051,.024),"请走侧门",.035,GOLD)
 	# A louvred speaking grille catches the two knocks. Only the reflected
 	# light moves; there is no second patient behind the glass.
-	plate(shutter,Vector3(0,-.303,0),Vector3(.302,.21,.023),TRIM)
-	plate(shutter,Vector3(0,-.303,.013),Vector3(.272,.183,.006),INK)
 	for i in 6:
 		var y=-.231-.029*i
 		var slit=plate(shutter,Vector3(0,y-.009,.018),Vector3(.247,.007,.003),INK)
 		var mat=lit(slit,Color("ff842f")); mat.emission_energy_multiplier=0; slats.append(mat)
-		plate(shutter,Vector3(0,y,.025),Vector3(.257,.014,.024),CAST).rotation.x=.27
-	for x in [-.208,.208]:
-		plate(shutter,Vector3(x,-.605,.017),Vector3(.047,.052,.045),TRIM)
-	plate(shutter,Vector3(0,-.605,.045),Vector3(.51,.045,.032),TRIM)
-	plate(shutter,Vector3(0,-.605,.045),Vector3(.326,.048,.036),TEAL)
 
 
 func echo():
@@ -172,6 +165,11 @@ func echo():
 
 func refresh(f: Dictionary,s: Dictionary,pivot: Node3D):
 	if is_instance_valid(name_tag): name_tag.hide()
+	# The crate is loaded with the rest of the district on D1, but the
+	# room itself is not in use until the real D3 handoff.
+	if not is_instance_valid(room):
+		room=Pharmacy.new(); add_child(room); room.install(ward_owner.get_ref(),self)
+	room.sync(f,s)
 	if is_instance_valid(listener):
 		var glance=smoothstep(.48,1.49,-float(s.get("chair_yaw",0.)))
 		listener.turn=glance*smoothstep(.12,1.18,absf(pivot.rotation.y)) if is_instance_valid(pivot) else glance

@@ -158,7 +158,14 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await capture_endpoint("strapped")
 			if not check(ward.fittings.locked==1 and ward.fittings.latch>.96 and c.public.five_day.world.clinic.crate_loaded,"one tap closes the real buckles"): return false
 		"label":
-			if not check(ward.fittings.stamp.visible and ward.fittings.cloth.visible==c.public.five_day.world.hospital_visit.donated,"observed receipt and visible linen match prior handoff"): return false
+			# The ledger changes on a physics tick; the table is presented in
+			# _process. Check the very first frame the player can see afterwards.
+			if DisplayServer.get_name()=="headless":
+				await process_frame
+				await physics_frame
+			else:
+				await RenderingServer.frame_post_draw
+			if not check(ward.fittings.stamp.is_visible_in_tree() and ward.fittings.cloth.is_visible_in_tree()==c.public.five_day.world.hospital_visit.donated,"observed receipt and visible linen match prior handoff"): return false
 		"door":
 			# Stop and listen like a player; hearing the echo is not a quest lock.
 			for i in 720:

@@ -78,6 +78,27 @@ static func pair(skin: Skeleton3D) -> Vector2i:
 	skin.set_meta("shoe_pair",index)
 	return index
 
+# Skeleton3D restores its animation after submitting the modified pose.
+# Reading the ankle at frame_pre_draw would leave two standing footprints
+# behind the kneeling repairer. Retain the last *local* submitted joints;
+# root movement and uniform changes remain independent of animation ticks.
+class ContactPose extends RefCounted:
+	var joints: Vector2i
+	var rest: Array[Basis]=[]
+	var feet: Array[Transform3D]=[]
+	func _init(skin: Skeleton3D,indices: Vector2i):
+		joints=indices
+		for side in 2:
+			rest.append(skin.get_bone_global_rest(joints[side]).basis.inverse())
+			feet.append(Transform3D.IDENTITY)
+		sample(skin)
+		skin.skeleton_updated.connect(sample.bind(skin))
+
+	func sample(skin: Skeleton3D):
+		for side in 2:
+			var foot=skin.get_bone_global_pose(joints[side])
+			feet[side]=Transform3D(foot.basis*rest[side],foot.origin)
+
 func feet(actor):
 	var z=actor.global_basis.z
 	var basis=Basis(Vector3.UP,atan2(z.x,z.z))
@@ -89,13 +110,25 @@ func feet(actor):
 	if joints.x<0 or joints.y<0:
 		patch(actor.global_position,basis,Vector3(1.1,.52,.78),FALLBACK)
 		return
-	patch(actor.global_position,basis,Vector3(1.12,.53,.96),BODY)
-	# Imported ankle pivots sit 7–10 cm above the heel. Keep the projection
-	# upright on a curb and fade the raised foot from its actual height.
+	if not skin.has_meta("contact_pose"):
+		skin.set_meta("contact_pose",ContactPose.new(skin,joints))
+	var planted: ContactPose=skin.get_meta("contact_pose")
+	var frame=skin.global_transform
+	var centre=frame*((planted.feet[0].origin+planted.feet[1].origin)*.5)
+	centre.y=actor.global_position.y
+	patch(centre,basis,Vector3(1.12,.53,.96),BODY)
+	var rest_frame=frame.basis.orthonormalized()
+	var local=rest_frame.transposed()*basis
 	for side in 2:
-		var ankle=skin.global_transform*skin.get_bone_global_pose(joints[side]).origin
-		var toe=basis*Basis(Vector3.UP,.105 if side==0 else -.105)
-		patch(ankle+toe.z*.058-Vector3.UP*.087,toe,Vector3(.285,.425,.48),SOLE)
+		var foot=planted.feet[side]
+		var ankle=frame*foot.origin
+		var toe=rest_frame*foot.basis*local*Basis(Vector3.UP,.105 if side==0 else -.105)
+		# When a heel rises the contact moves to the tip and shortens.
+		# Project onto the floor; never incline the receiver into a step.
+		var pitch=smoothstep(.33,.97,-toe.z.y)
+		var at=ankle+toe.z*(.058+.077*pitch)-toe.y*.087
+		var flat=Basis(Vector3.UP,atan2(-toe.x.z,toe.x.x))
+		patch(at,flat,Vector3(.285,.425,.48-.26*pitch),SOLE)
 
 func patch(at: Vector3,basis: Basis,extent: Vector3,shape: int):
 	# One depth-tested batch for both optical eyes and security cameras.

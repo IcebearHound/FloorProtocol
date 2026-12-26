@@ -9,12 +9,12 @@ const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 # a second time just because a resident answered their phone.
 const CALLS=["five_repair_callback","five_aunt_callback","five_community_callback",
 	"five_group_callback","five_hospital_callback","five_courier_station","five_evac_answer"]
-const ORIGINALS=CALLS+["line_brake","switchboard_leak","five_blueprint","five_group_camera",
+const ORIGINALS=CALLS+["exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
 	"five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast",
 	"five_correction","five_plate","five_aunt_sms"]
 const LABELS={
 	"line_parcel":"门牌","line_waybill":"签收人","line_canvas":"隔帘","line_visit":"多出来的一双鞋","line_carrier":"空频",
-	"five_dead_line":"断线回声","five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
+	"exchange_carbon":"总机报号","exchange_101":"101 回声","five_dead_line":"断线回声","five_repair_callback":"物业值班室","five_aunt_sms":"张阿姨的短信","five_aunt_callback":"张阿姨的电话",
 	"five_community_callback":"社区回电","five_courier_station":"快递站","five_hospital_callback":"护士站",
 	"five_rear_detail":"后门锁扣","five_release_detail":"卷帘锁罩",
 	"five_group_callback":"入户工单","five_group_camera":"门前录像","five_tv_baseline":"电视通告",
@@ -56,7 +56,7 @@ func collect(c):
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
 		if key.begins_with("carbon:"): kind="小票"
-		elif key=="switchboard_leak": kind="串音"
+		elif key in ["switchboard_leak","exchange_carbon","exchange_101"]: kind="串音"
 		elif key.begins_with("line_") and LABELS.has(key): kind="底带"
 		elif key=="five_plate": kind="拓印"
 		elif key=="five_blueprint": kind="图纸"

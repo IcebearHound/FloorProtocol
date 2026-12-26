@@ -2,6 +2,7 @@ extends "res://dev/qa_five_day_continuous.gd"
 ## Off-screen pacing diagnostics, not a GPU benchmark. Keep native time
 ## and simulated time separate. Mark screenshot readbacks and boot separately
 ## so a WebP encode cannot be misattributed to walking past a doorway.
+var timing: FileAccess
 var sink: FileAccess
 var earlier=0
 var captures=0
@@ -18,11 +19,26 @@ func run():
 	sink=FileAccess.open(folder.path_join("frames.tsv"),FileAccess.WRITE)
 	if sink==null: quit(2); return
 	sink.store_line("us\tspan_us\tphase\tmode\tdraws\tobjects\tvideo_kib\tframe\tquality\tmsaa\tp_mesh\tp_surface\tp_draw\tp_2d\tp_spec")
+	# Let the standalone --profile-loading run attribute gameplay cost too.
+	# Keep the original frame log comparable and measurement opt-in.
+	if OS.get_environment("FLOOR_PROTOCOL_MEASURE_VIEWPORT")=="1" or "--profile-loading" in OS.get_cmdline_user_args():
+		timing=FileAccess.open(folder.path_join("viewport.tsv"),FileAccess.WRITE)
+		if not timing: sink.close(); quit(2); return
+		timing.store_line("us\tcpu_ms\tgpu_ms\tphysics_ms\tprocess_ms\tsetup_ms\tprimitives\tframe\tphysics_frame\tvisible_draws\tshadow_draws\tvisible_primitives\tshadow_primitives")
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),true)
+	scoped=OS.get_environment("FLOOR_PROTOCOL_ROUTE_SCOPES")=="1" and "--profile-loading" in OS.get_cmdline_user_args()
+	if scoped: physics_frame.connect(fixed_start)
 	earlier=Time.get_ticks_usec()
 	process_frame.connect(sample_frame)
 	await super.run()
 	process_frame.disconnect(sample_frame)
 	sink.close()
+	if scoped:
+		physics_frame.disconnect(fixed_start)
+		write_costs(folder.path_join("scopes.tsv"))
+	if timing:
+		RenderingServer.viewport_set_measure_render_time(root.get_viewport_rid(),false)
+		timing.close()
 
 func sample_frame():
 	var now=Time.get_ticks_usec()
@@ -35,6 +51,7 @@ func sample_frame():
 		elif game.ui_block or c.panel.visible: mode="panel"
 		elif not c.actions.talking.is_empty(): mode="speech"
 	if captures or earlier<=last_read: mode="capture"
+	if scoped: sample_costs(now,tag,mode)
 	if tag!=last_tag:
 		sink.flush()
 		last_tag=tag
@@ -53,9 +70,83 @@ func sample_frame():
 		now,now-earlier,tag,mode,draws,objects,video,Engine.get_frames_drawn(),
 		quality,root.msaa_3d,mesh,surface,draw,canvas,special])
 	earlier=now
+	if not timing: return
+	var rid=root.get_viewport_rid()
+	timing.store_line("%d\t%.3f\t%.3f\t%.3f\t%.3f\t%.3f\t%d\t%d\t%d\t%d\t%d\t%d\t%d"%[
+		earlier,RenderingServer.viewport_get_measured_render_time_cpu(rid),
+		RenderingServer.viewport_get_measured_render_time_gpu(rid),
+		1000.*Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS),
+		1000.*Performance.get_monitor(Performance.TIME_PROCESS),
+		RenderingServer.get_frame_setup_time_cpu(),
+		Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME),
+		Engine.get_frames_drawn(),Engine.get_physics_frames(),
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+		root.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)])
 
 func capture_endpoint(tag: String="endpoint"):
 	captures+=1
 	await super.capture_endpoint(tag)
 	captures-=1
 	last_read=Time.get_ticks_usec()
+
+# Optional cost attribution for short extracts. Enable with --profile-loading
+# and FLOOR_PROTOCOL_ROUTE_SCOPES=1. Group by the mode at the BEGINNING of
+# each interval. Parent and child clocks overlap; compare, don't sum them.
+const CostLog=preload("res://scripts/campaign/loading_trace.gd")
+var scoped=false
+var cost_group=""
+var cost_totals={}
+var first_fixed=0
+var fixed_at=0
+
+func fixed_start():
+	if first_fixed==0: first_fixed=Time.get_ticks_usec()
+
+func tally(row: Dictionary,label: String,ms: float):
+	var sample=row.get(label)
+	if sample==null:
+		sample=[0,0.,0.]
+		row[label]=sample
+	sample[0]+=1
+	sample[1]+=ms
+	sample[2]=maxf(sample[2],ms)
+
+func sample_costs(now: int,tag: String,mode: String):
+	var fixed=Engine.get_physics_frames()
+	if cost_group!="" and mode!="capture" and mode!="startup" and earlier>last_read:
+		if not cost_totals.has(cost_group): cost_totals[cost_group]={}
+		var row=cost_totals[cost_group]
+		tally(row,"interval",(now-earlier)*.001)
+		tally(row,"fixed_window",(now-first_fixed)*.001 if first_fixed else 0.)
+		tally(row,"outside_fixed",(first_fixed-earlier if first_fixed else now-earlier)*.001)
+		for i in fixed-fixed_at: tally(row,"physics_tick",0.)
+		for span in CostLog.samples:
+			if span.scope in ["first_tick","game_fixed_tick"]: tally(row,span.label,span.ms)
+	CostLog.samples.clear()
+	first_fixed=0
+	fixed_at=fixed
+	cost_group=""
+	if mode=="startup" or mode=="capture": return
+	cost_group=tag+"\t"+mode
+	if c.loading_trace_ticks<20:
+		c.loading_trace_ticks=120
+		c.set_meta("profile_fixed_detail",true)
+		c.set_meta("profile_presentation",true)
+		p.set_meta("profile_player_physics",true)
+		for actor in c.five_day.actors.values():
+			if is_instance_valid(actor): actor.set_meta("profile_actor_motion",true)
+
+func write_costs(path: String):
+	var table=FileAccess.open(path,FileAccess.WRITE)
+	if table==null:
+		push_error("Could not save timing breakdown")
+		quit(2)
+		return
+	table.store_line("phase\tmode\tlabel\tcount\tsum_ms\tmax_ms")
+	for group in cost_totals:
+		for label in cost_totals[group]:
+			var row=cost_totals[group][label]
+			table.store_line("%s\t%s\t%d\t%.4f\t%.4f"%[group,label,row[0],row[1],row[2]])
+	table.close()

@@ -30,7 +30,8 @@ static func show_in(c):
 	var inset=MarginContainer.new(); c.panel_body.add_child(inset)
 	inset.add_theme_constant_override("margin_left",roundi(extent.x*.061))
 	inset.add_theme_constant_override("margin_right",roundi(extent.x*.39))
-	inset.add_theme_constant_override("margin_top",roundi(extent.y*.51))
+	var passenger=story and c.public.five_day.failure in ["false_platform","false_platform_local"]
+	inset.add_theme_constant_override("margin_top",maxi(0,mini(roundi(extent.y*.51),roundi(extent.y)-(435 if passenger else 384))))
 	var stack=VBoxContainer.new(); inset.add_child(stack)
 	stack.add_theme_constant_override("separation",15)
 	var stamp="本 层 须 知"
@@ -56,13 +57,15 @@ static func show_in(c):
 				hint=""
 			"false_platform":
 				outcome="没有这班车"
-				hint="栅栏合拢了。走进站台的人没能回来。"
+				hint=""
 			"false_platform_local":
 				outcome="回到广播之前"
 				hint="全队同意回去，找回没能走出站台的人。"
 	var title=c.label(outcome,58 if outcome.length()<12 else 35 if outcome.length()<23 else 26)
 	preload("res://scripts/horror_typography.gd").apply(title)
 	stack.add_child(title)
+	if passenger:
+		stack.add_child(preload("res://scripts/campaign/no_departure.gd").new(c.public.five_day,c.five_day.tv.cinema.reduced))
 	if story and c.vitals.team_downed() and c.public.five_day.failure.is_empty():
 		var line=preload("res://scripts/campaign/last_ring.gd").new()
 		line.chapter=c

@@ -27,6 +27,7 @@ var hooks: MeshInstance3D
 var tube: StandardMaterial3D
 var tab: Node3D
 var bank: OmniLight3D
+var receiver=preload("res://scripts/menu_receiver.gd").new()
 
 static func finish(tint: String,metal: float=0.,roughness: float=.76) -> StandardMaterial3D:
 	var mat=StandardMaterial3D.new()
@@ -119,19 +120,9 @@ func _monitor(dressing: Node3D):
 	var spill=dressing.get_node("CRTSpill")
 	spill.position=origin.transform*Vector3(-.05,.25,.285)
 	spill.look_at(to_global(Vector3(-1.44,.65,.24)))
-	box(origin,Vector3(-.052,.232,.203),Vector3(.468,.365,.032),wire)
-	var veneer=dressing.get_node("Static_TRAPPED_Door").material_override
-	box(origin,Vector3(.249,.23,.202),Vector3(.112,.365,.023),veneer)
-	for y in [.193,.321]:
-		pipe(origin,Vector3(.249,y,.213),Vector3(.249,y,.245),.035,black)
-		pipe(origin,Vector3(.249,y,.245),Vector3(.249,y,.247),.026,steel)
-		box(origin,Vector3(.25,y,.248),Vector3(.004,.035,.002),brass).rotation.z=.704 if y>.2 else -.218
-	for i in 7: box(origin,Vector3(.249,.064+i*.011,.215),Vector3(.084,.004,.006),wire)
+	receiver.install(origin)
 	for side in [-1,1]:
 		pipe(origin,Vector3(-.19,.46,-.095),Vector3(-.19+side*.134,.65,-.132),.003,steel)
-	var pilot=finish("bd3715")
-	pilot.emission_enabled=true; pilot.emission=Color("ed4415"); pilot.emission_energy_multiplier=1.95
-	pipe(origin,Vector3(.25,.384,.21),Vector3(.25,.384,.217),.008,pilot)
 
 func _archive():
 	var cabinet=preload("res://assets/menu_registry/FileCabinetTall/FileCabinetTall.obj")

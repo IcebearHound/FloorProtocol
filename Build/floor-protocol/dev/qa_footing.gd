@@ -34,6 +34,16 @@ func darkened(before: Image,after: Image,from_y:=.38):
 		for x in range(roundi(w*.22),roundi(w*.78),2):
 			if before.get_pixel(x,y).g-after.get_pixel(x,y).g>.05: pixels+=1
 	return pixels
+# Mimic a mechanic stepping into an Ik pose without changing the
+# navigation root. The unmodified idle clip must not leave a second pair.
+class StepAside extends SkeletonModifier3D:
+	var offset=Vector3.ZERO
+	func _process_modification_with_delta(_delta: float):
+		var skin=get_skeleton()
+		var pose=skin.get_bone_global_pose(0)
+		pose.origin+=offset
+		skin.set_bone_global_pose(0,pose)
+
 func play(who,key: String,t: float):
 	who.animation.play("motion/"+key,0.)
 	who.animation.seek(t,true)
@@ -80,6 +90,18 @@ func run():
 	var shade=await capture("idle")
 	check(receiver.used==3 and receiver.shapes[0]==M.BODY and receiver.shapes[2]==M.SOLE,"silent visitor uses the shared batch but not the dialogue group")
 	check(darkened(clear,shade)>400,"shoes visibly darken their support with every light shadow disabled")
+	var stance=receiver.marks[1].origin
+	var waist=receiver.marks[0].origin
+	var lean=StepAside.new()
+	var shift=Vector3(-.47,0,.13)
+	lean.offset=guest.skeleton.global_basis.inverse()*shift
+	guest.skeleton.add_child(lean)
+	await capture("lean")
+	check((receiver.marks[1].origin-stance).distance_to(shift)<.003 and (receiver.marks[0].origin-waist).distance_to(shift)<.003,"contact follows the submitted pose, not the navigation root or restored clip")
+	lean.active=false
+	await capture("release")
+	check(receiver.marks[1].origin.distance_to(stance)<.003,"leaving the modified pose returns to the same shoe print")
+	lean.queue_free()
 	var prior=receiver.marks[2]
 	guest.remove_from_group(M.GHOST); guest.add_to_group("dialogue_actors")
 	play(guest,"walk",.17)

@@ -288,7 +288,8 @@ func repel(p) -> bool:
 	s.mimic_repels+=1
 	contact.clear()
 	game.broadcast_sound("record",s.mimic)
-	game.notify_player(p.peer_id,"凝视客已被脉冲驱散。12 秒内不会重新出现。",5)
+	s["pulse_owner"]=p.peer_id
+	s["pulse_end"]=s.mimic_repel_until
 	game.log_event("驱散凝视客",p.name_tag)
 	return true
 

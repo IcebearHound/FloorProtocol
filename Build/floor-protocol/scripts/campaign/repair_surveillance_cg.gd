@@ -7,22 +7,20 @@ const EMPTY_LINE=4
 const END_LINE=8
 var c
 var layer: CanvasLayer
-var overlay: Control
+var overlay
 var view: SubViewport
 var visitor: Node3D
 var material: ShaderMaterial
-var box
+var key_zoom=false
+var side_zoom=false
 var active=false
 var finishing=false
 var dismissed=false
-var saved_ui=true
 var clock=0.0
 var fade=0.0
 var last_tick=0
 var empty=false
 var empty_clock=-1.0
-var stamp: Label
-var hint: Label
 var camera: Camera3D
 var performer
 var lever: Node3D
@@ -43,57 +41,36 @@ func on_line(entry: Dictionary,audible: bool):
 	if not active and text==str(Repair.WORK_LINES[START_LINE][2]) and audible and not dismissed: start()
 	if not active: return
 	if text==str(Repair.WORK_LINES[EMPTY_LINE][2]): empty=true; empty_clock=clock
-	box.present(str(entry.speaker),text,str(entry.id))
+
+func can_watch() -> bool:
+	if not is_instance_valid(c) or not c.active or c.paused or c.failure or c.life_view.sleeping: return false
+	if c.map_kind!="home" or c.public.get("five_day",{}).get("event","")!="D1-01": return false
+	if not c.ui.visible or c.panel.visible or not c.game.pointer.gameplay() or c.game.pointer.blocked(): return false
+	var focus=c.get_viewport().gui_get_focus_owner()
+	if focus is LineEdit or focus is TextEdit: return false
+	var p=c.game.local_player
+	if p.hidden or p.downed or p.traversing or p.inventory.bag_open: return false
+	var worker=c.five_day.actors.get("repair")
+	return is_instance_valid(worker) and worker.is_visible_in_tree() and worker.global_position.distance_squared_to(p.global_position)<=4.5*4.5
+
+func guard():
+	# Failure can stop the dialogue tick. Never leave a live monitor on top
+	# of another interaction, even if the next line will never be received.
+	if active and not can_watch(): close()
 
 func start():
-	if c==null or not c.active or c.paused or c.failure or c.panel.visible or not c.actions.talking.is_empty() or c.life_view.sleeping: return
-	var p=c.game.local_player
-	if not is_instance_valid(p) or p.hidden or p.downed or p.traversing: return
+	if active or not can_watch(): return
 	active=true; finishing=false; empty=false; empty_clock=-1; clock=0; fade=0; last_tick=Time.get_ticks_msec()
-	saved_ui=c.ui.visible; c.ui.hide(); c.game.ui_block=true; c.game.pointer.suspend()
-	layer=CanvasLayer.new(); layer.name="RepairSurveillanceCG"; layer.layer=121; c.add_child(layer)
-	overlay=Control.new(); layer.add_child(overlay); overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); overlay.mouse_filter=Control.MOUSE_FILTER_IGNORE; overlay.modulate.a=0; overlay.theme=c.game.hud.theme
-	var black=ColorRect.new(); black.color=Color.BLACK; overlay.add_child(black); black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); black.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	# The field transcript and pointer stay with the live scene.
+	layer=CanvasLayer.new(); layer.name="RepairSurveillanceCG"; layer.layer=c.ui.layer-1; c.add_child(layer)
 	view=SubViewport.new(); view.size=Vector2i(960,540); view.own_world_3d=true; view.transparent_bg=false; view.render_target_update_mode=SubViewport.UPDATE_ALWAYS; preload("res://scripts/render_quality.gd").closeup(view,Viewport.MSAA_2X); layer.add_child(view)
 	build_scene()
-	var image=TextureRect.new(); overlay.add_child(image); image.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); image.texture=view.get_texture(); image.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; image.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED; image.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	material=ShaderMaterial.new(); material.shader=preload("res://shaders/repair_surveillance.gdshader"); image.material=material
-	# Optics fill the screen. Keep the timecode on the tape when the hall
-	# jumps forward four minutes, and the spoken line on its own layer.
-	var channel=caption("CAM  01",32,Ink.INDEX)
-	channel.position=Vector2(66,42)
-	var address=caption("101  门前    /    昨夜",19,Ink.BODY)
-	address.position=Vector2(66,91)
-	stamp=caption("",36,Ink.INDEX)
-	stamp.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	stamp.offset_left=-340; stamp.offset_right=-66; stamp.offset_top=42; stamp.offset_bottom=92
-	stamp.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	hint=caption("Esc    返回现场",19,Ink.BODY)
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	hint.offset_left=-286; hint.offset_right=-66; hint.offset_top=-96; hint.offset_bottom=-52
-	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-	box=preload("res://scripts/dialogue/ev_textbox.gd").new()
-	box.voiced=false; box.silent=true; box.field_subtitles=true; overlay.add_child(box)
-	box.listen_to(c.game)
-	box.grow_vertical=Control.GROW_DIRECTION_BEGIN
-	box.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	box.offset_left=206; box.offset_right=-206; box.offset_top=-155; box.offset_bottom=-55
-	var frame=Control.new(); overlay.add_child(frame); frame.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	frame.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	frame.draw.connect(frame_marks.bind(frame))
-
-func caption(text: String,px: int,face: Font) -> Label:
-	var label=c.label(text,px)
-	overlay.add_child(label); label.autowrap_mode=TextServer.AUTOWRAP_OFF
-	Ink.type(label,face,px,Color("e2f2e9"))
-	return label
-
-func frame_marks(image: Control):
-	for corner in [Vector2.ZERO,Vector2.RIGHT,Vector2.DOWN,Vector2.ONE]:
-		var dir=Vector2.ONE-corner*2
-		var edge=corner*image.size+dir*32
-		image.draw_line(edge,edge+Vector2(42*dir.x,0),Color("d8eee4b0"),2)
-		image.draw_line(edge,edge+Vector2(0,26*dir.y),Color("d8eee4b0"),2)
+	material=ShaderMaterial.new(); material.shader=preload("res://shaders/repair_surveillance.gdshader")
+	overlay=preload("res://scripts/campaign/repair_replay_monitor.gd").new()
+	layer.add_child(overlay)
+	overlay.mount(view.get_texture(),material)
+	overlay.watching.connect(guard)
+	c.panel.visibility_changed.connect(guard)
 
 func block(at: Vector3,size: Vector3,color: Color,parent: Node3D) -> MeshInstance3D:
 	var mesh=MeshInstance3D.new(); var shape=BoxMesh.new(); shape.size=size; mesh.mesh=shape
@@ -217,50 +194,76 @@ func build_scene():
 		block(Vector3(x*.72,.003,-3),Vector3(.011,.006,12),Color("343c36"),scene)
 	for z in range(-12,5):
 		block(Vector3(0,.003,z*.72),Vector3(3.8,.006,.011),Color("343c36"),scene)
-	visitor=preload("res://scripts/staff_avatar.gd").new(); visitor.name="UnknownMeterReader"; scene.add_child(visitor); visitor.build(false,3,"characters/employee")
+	# Character_01 is the same white-shirted employee, fitted to the
+	# project's skinned head, hair and collar instead of the proxy mesh.
+	visitor=preload("res://scripts/staff_avatar.gd").new()
+	visitor.name="UnknownMeterReader"
+	scene.add_child(visitor)
+	visitor.build(false,3,"cast/psx/Character_01")
 	camera=Camera3D.new(); scene.add_child(camera); camera.position=Vector3(1.62,2.7,3.0); camera.fov=62; camera.near=.025; camera.look_at(Vector3(-.65,1.0,-2.25)); camera.current=true
 	# A short-range IR reflection from the housing catches the eyes
 	# only when the face crosses the lens, never lighting the corridor.
 	var ir=OmniLight3D.new(); camera.add_child(ir)
-	ir.position=Vector3(-.06,.055,0); ir.omni_range=.45; ir.light_energy=.007
+	ir.position=Vector3(-.108,.073,.008)
+	ir.omni_range=.46
+	ir.light_energy=.088
+	ir.light_color=Color("dbe8e6")
+	# Spill from the housing picks out the near temple, then falls across
+	# the collar. No extra shadow maps or overlays on the live game.
+	var bounce=OmniLight3D.new(); camera.add_child(bounce)
+	bounce.position=Vector3(.133,.064,-.287)
+	bounce.omni_range=.229
+	bounce.light_energy=.013
+	bounce.light_specular=.35
+	var lift=OmniLight3D.new(); camera.add_child(lift)
+	lift.position=Vector3(-.03,-.153,-.181)
+	lift.omni_range=.22
+	lift.light_energy=.0052
+	lift.light_specular=.19
 	performer=preload("res://scripts/campaign/surveillance_impostor.gd").new(); performer.setup(visitor,camera)
 
 func tick():
 	if not active: return
+	if not can_watch(): close(); return
 	var now=Time.get_ticks_msec(); var delta=clampf(float(now-last_tick)/1000.0,0,.1); last_tick=now; clock+=delta
-	var f=c.public.get("five_day",{})
-	if not c.active or c.paused or c.failure or f.get("event","")!="D1-01" or c.map_kind!="home": close(); return
-	var p=c.game.local_player
-	if not is_instance_valid(p) or p.downed or p.hidden: close(); return
-	c.ui.hide(); c.game.ui_block=true
 	if finishing:
 		fade+=delta; overlay.modulate.a=1.0-clampf(fade/.3,0,1)
 		if fade>=.3: close(); return
 	else: overlay.modulate.a=clampf(clock/.28,0,1)
 	var flash=performer.advance(clock,empty,c.game.sound)
-	behind_door(clock-empty_clock if empty else -1.)
+	var age=clock-empty_clock if empty else -1.
+	behind_door(age)
 	material.set_shader_parameter("clock",clock)
-	material.set_shader_parameter("dropout",.75 if empty and clock-empty_clock<.1 else flash)
-	stamp.text="23:17:%02d"%int(24+clock) if not empty else "23:21:%02d"%int(13+clock-empty_clock)
-	hint.modulate.a=1.-smoothstep(2.4,3.3,clock)
+	material.set_shader_parameter("dropout",.75 if empty and age<.1 else flash)
+	overlay.advance(delta,clock,age,performer.phase=="closeup",key_zoom,side_zoom)
 	# Bound the presentation if a missing/disconnected speaker suppresses the next line.
 	if clock>18 and not finishing: finishing=true; fade=0
 
 func input(event: InputEvent) -> bool:
 	if not active: return false
-	if event.is_action_pressed("fullscreen"): return false
-	if event is InputEventKey and event.pressed and not event.echo:
-		var key=event.physical_keycode if event.physical_keycode else event.keycode
-		if key in [KEY_ESCAPE,KEY_BACKSPACE]: dismissed=true; close()
+	if not (event is InputEventKey or event is InputEventMouseButton): return false
+	if not can_watch(): close(); return false
+	if event is InputEventMouseButton:
+		if event.button_index!=MOUSE_BUTTON_XBUTTON1 or not (event.pressed or side_zoom): return false
+		side_zoom=event.pressed
+		return true
+	var key=event.physical_keycode if event.physical_keycode else event.keycode
+	if key==KEY_ESCAPE and event.pressed and not event.echo:
+		dismissed=true; close(); return true
+	if key!=KEY_M: return false
+	if event.echo: return key_zoom
+	if event.pressed:
+		if event.ctrl_pressed or event.meta_pressed or event.alt_pressed: return false
+	elif not key_zoom: return false
+	key_zoom=event.pressed
 	return true
 
 func close():
 	if not active: return
-	active=false; finishing=false
-	if is_instance_valid(layer): layer.queue_free()
-	layer=null; overlay=null; view=null; visitor=null; box=null; material=null; stamp=null; hint=null; camera=null; performer=null
+	active=false; finishing=false; key_zoom=false; side_zoom=false
+	if is_instance_valid(c) and is_instance_valid(c.panel) and c.panel.visibility_changed.is_connected(guard):
+		c.panel.visibility_changed.disconnect(guard)
+	if is_instance_valid(view): view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	if is_instance_valid(layer): layer.hide(); layer.queue_free()
+	layer=null; overlay=null; view=null; visitor=null; material=null; camera=null; performer=null
 	inside.clear(); lever=null; light_band=null
-	if c!=null:
-		if is_instance_valid(c.ui): c.ui.visible=saved_ui
-		c.game.ui_block=c.paused or c.failure or c.panel.visible or c.life_view.sleeping or not c.actions.talking.is_empty()
-		if not c.game.ui_block: c.game.pointer.resume_from_ui()

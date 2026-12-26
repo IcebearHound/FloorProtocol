@@ -40,6 +40,11 @@ func perform(task_id: String):
 			await step()
 			if c.model.data.five_day.event!=event or c.model.data.five_day.done.has(task_id): break
 		if precision: precision_end()
+	elif event=="D3-02" and task_id=="extension":
+		for wrong in ["","/07","/05","/06/"]:
+			c.five_day.transact(1,"five_act","D3-02/extension"+wrong,task.station)
+			check(not c.model.data.five_day.done.has(task_id),"unmatched extension rejected: "+wrong)
+		c.five_day.transact(1,"five_act","D3-02/extension/06",task.station)
 	else: c.five_day.transact(1,"five_act",event+"/"+task_id,task.station)
 	check(c.model.data.five_day.event!=event or c.model.data.five_day.done.has(task_id),"world action "+event+"/"+task_id)
 	if c.model.data.five_day.event==event and not c.model.data.five_day.done.has(task_id): print("ACTION_DIAG ",task_id," notice=",c.notice.text," holds=",c.model.data.five_day.holds," inputs=",c.five_day.inputs)

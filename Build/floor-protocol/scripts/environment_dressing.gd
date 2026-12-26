@@ -91,7 +91,7 @@ func build():
 	prop("office/whiteboard",Vector3(8.15,1.1,10.7),1.8,0,PI)
 	sign_at("人数不符时，先按 V 测试。",Vector3(8.15,1.72,10.62),PI)
 	prop("office/file_cabinet_smaller",Vector3(8.6,0,8.85),.67,1,0,true)
-	prop("exploration/EMF_Detector",Vector3(8.6,.69,8.86),.27,-1)
+	preload("res://scripts/held_prop_factory.gd").rest_on(self,library,"detector",Vector3(8.6,.67,8.86),.27)
 	world.target("emf",Vector3(8.6,1.03,9.02),"领取感应仪 · Z 扫描附近异常")
 	equipment.emf=world.targets.emf.position
 	prop("exploration/Thermal_Camera",Vector3(4.35,.91,8.4),.32,-1)
@@ -169,7 +169,7 @@ func build():
 	prop("office/file_cabinet_smaller",Vector3(4,0,12.7),.77,1,0,true)
 	search_point("supply_6",Vector3(6.5,.81,12.65),"备用保险丝 · 按住 E 领取","scifi/Prop_HealthPack_Tube")
 	surface(Vector3(6.5,.75,12.65),Vector3(2.5,.12,.7))
-	prop("exploration/Flashlight",Vector3(5.85,.82,12.65),.35,-1)
+	preload("res://scripts/held_prop_factory.gd").rest_on(self,library,"flashlight",Vector3(5.85,.81,12.65),.35)
 	prop("exploration/Flashlight_Poquet",Vector3(7.2,.82,12.65),.24,-1)
 	sign_at("保险丝送至配电盘 / 需两枚",Vector3(6.2,2.35,12.13))
 	hide_point("hide_supply",Vector3(3.15,0,15.25))

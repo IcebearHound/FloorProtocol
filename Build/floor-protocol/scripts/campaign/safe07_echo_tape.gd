@@ -15,7 +15,7 @@ var time=0.0
 var frame=-1
 var rolling=false
 var left=false
-var cursor: ColorRect
+var kitchen=preload("res://scripts/campaign/canteen_negative.gd").new()
 
 func write(at: Vector2,copy: String,px: int) -> Label:
 	var text=Label.new(); text.position=at; text.text=copy
@@ -83,39 +83,19 @@ static func present_item(double,hands,item,left: bool,show_item: float,look: flo
 func prepare(c,f):
 	size=Vector2i(720,432)
 	own_world_3d=true; transparent_bg=false
+	msaa_3d=Viewport.MSAA_2X
+	positional_shadow_atlas_size=1024
+	positional_shadow_atlas_quad_0=Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
+	positional_shadow_atlas_quad_1=Viewport.SHADOW_ATLAS_QUADRANT_SUBDIV_1
 	render_target_update_mode=SubViewport.UPDATE_DISABLED
 	var scene=Node3D.new(); add_child(scene)
 	left=c.public.evidence.has("morning_bowl")
-	# Only rebuild the slice seen by the ceiling lens.
-	f.slab(scene,Vector3(0,-.09,0),Vector3(12,.18,14),"998d76")
-	f.slab(scene,Vector3(0,1.6,-3),Vector3(10,3.2,.1),"526365")
-	f.slab(scene,Vector3(0,1.14,-2.93),Vector3(10,.12,.04),"222926")
-	f.slab(scene,Vector3(0,2.17,-2.92),Vector3(4,.97,.06),"172928")
-	f.ink(scene,Vector3(0,2.24,-2.862),"03    /    集 中 配 餐",.238)
-	f.ink(scene,Vector3(0,1.94,-2.86),"早餐    13 份",.16)
-	f.slab(scene,Vector3(0,.45,-1.7),Vector3(3.12,.9,.84),"425758")
-	f.slab(scene,Vector3(0,.934,-1.7),Vector3(3.19,.068,.92),"d5ceb8")
-	for i in 2:
-		var x=3.44 if i else -3.44
-		f.slab(scene,Vector3(x,1.57,.12),Vector3(3,3.14,.22),"788986")
-		f.slab(scene,Vector3(x,.84,.24),Vector3(3,.082,.19),"355656")
-	var lens=Camera3D.new(); scene.add_child(lens); lens.fov=48; lens.near=.035
-	lens.position=Vector3(0,2.15,3.51); lens.look_at(Vector3(0,1.033,1.22))
-	var env=Environment.new()
-	env.background_mode=Environment.BG_COLOR; env.background_color=Color("132d31")
-	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_color=Color("e6eeeb"); env.ambient_light_energy=.35
-	lens.environment=env; lens.current=true
-	var top=OmniLight3D.new(); scene.add_child(top); top.position=Vector3(-1.34,2.59,1.54)
-	top.omni_range=5; top.light_energy=1.81
-	var rim=OmniLight3D.new(); scene.add_child(rim); rim.position=Vector3(.64,2.82,-1.35)
-	rim.light_energy=2.32; rim.omni_range=3.24
+	kitchen.prepare(scene,f,left,str(c.public.code))
 	var subject=impostor(c,f,scene,left)
 	double=subject.body; hands=subject.hands; item=subject.item
 	code=write(Vector2(23,12),"",27)
 	state=write(Vector2(539,12),"",24)
-	var rail=ColorRect.new(); add_child(rail); rail.position=Vector2(28,397); rail.size=Vector2(664,4); rail.color=Color("aab9af")
-	cursor=ColorRect.new(); add_child(cursor); cursor.size=Vector2(10,21); cursor.color=Color("ffffff")
-	write(Vector2(25,347),"03   /   配餐口",22)
+	write(Vector2(25,376),"03   /   配餐口",22)
 	restart()
 
 func restart():
@@ -136,14 +116,39 @@ func draw_frame():
 	frame=int(time*RATE)
 	state.text="回放   ×1" if rolling else "定格  %02d"%frame
 	code.text="08:20:%02d  /  %02d"%[int(time),frame%RATE]
-	cursor.position=Vector2(23+664*frame/float(LAST),388)
-	var u=clampf(time/4.,0.,1.)
-	# Same eight samples per second and identical poses in either direction.
-	# A missed frame cannot advance the record in the live world.
-	double.position=Vector3(-.89*(1-u),0,lerpf(-1.04,2.16,u))
-	double.rotation.y=.21*(1-u)
-	double.animation.seek(minf(time,4.)*.85,true)
-	var show_item=smoothstep(2.95,4.31,time)
-	var look=smoothstep(4.42,4.88,time)
+	# Fractional transport time selects the frame; it cannot alter the pose.
+	kitchen.expose(frame)
+	var u=frame/30. if frame<28 else 1.-pow(clampf(32.-frame,0.,4.),2.)/240.
+	var cycle=.355+u*2.398
+	var walking=1.-smoothstep(26.,32.,frame)
+	var sway=sin(TAU*cycle)*walking
+	var bob=cos(TAU*2.*cycle)*walking
+	double.position=Vector3(lerpf(-.751,.203,u)+.024*sway,0,lerpf(-4.104,-1.02,u))
+	double.rotation.y=.303-.108*smoothstep(24.,34.,frame)+.043*sway
+	double.animation.seek(fmod(cycle,1.),true)
+	var show_item=smoothstep(23.6,34.48,frame)
+	var look=smoothstep(35.36,39.04,frame)
 	present_item(double,hands,item,left,show_item,look)
+	var catch=smoothstep(31.,35.,frame)*(1.-smoothstep(35.,39.,frame))
+	var breath=.006*sin(frame*.43)
+	var delta=Vector3(-.025*sway,.012*bob+.021*catch+breath,-.016*walking)
+	var roll=.032*sway+.044*catch
+	if is_instance_valid(hands):
+		for side in hands.targets:
+			var grip=double.to_local(hands.targets[side])-item.position
+			if left:
+				# Keep both thumbs on the rim, not through the porcelain.
+				grip=Vector3(.159 if side=="left" else -.157,-.026-.007*show_item,-.029+.019*show_item)
+			hands.targets[side]=double.to_global(item.position+delta+grip.rotated(Vector3.BACK,roll))
+		hands.lean=.044*walking+.019*catch
+		hands.head_yaw=lerpf(-.467,.104,smoothstep(2.,11.,frame))*(1.-look)
+		hands.head_pitch=lerpf(.136+.112*show_item,-.276,look)+.016*bob
+	item.position+=delta
+	item.rotation.z+=roll
+	if is_instance_valid(double.detailed_face):
+		var eyes=smoothstep(33.,36.,frame)
+		var blink=1. if frame in [8,29] else 0.
+		var smile=.63*smoothstep(42.,47.,frame)
+		double.detailed_face.set_instance_shader_parameter("blink",blink)
+		double.detailed_face.set_instance_shader_parameter("offer",Vector4(-.59*(1.-eyes),lerpf(-1.48,.45,eyes),smile,1.-eyes))
 	render_target_update_mode=SubViewport.UPDATE_ONCE

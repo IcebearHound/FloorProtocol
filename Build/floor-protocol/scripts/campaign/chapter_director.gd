@@ -21,7 +21,7 @@ var published_revision=-1
 const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
-const LIVE_FIELDS=["five_day","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
+const LIVE_FIELDS=["five_day","exchange","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -1019,8 +1019,11 @@ func _build_content(key: String):
 			paragraph("线索按日期与来源保存。请把来访者的说法与其他记录对照。")
 			for fact in public.evidence.values(): paragraph("第 %s 天 · %s\n%s"%[fact.day,fact.source,fact.text])
 		"pantry":
-			paragraph(inventory_text())
-			option("备用供电 · 电池 ×1","ups")
+			# The portable station has its own socket and a later low-cell
+			# action. The old one-off UPS cannot be installed on the stove.
+			if not State.FiveDay.active(public):
+				paragraph(inventory_text())
+				option("备用供电 · 电池 ×1","ups")
 		"bath_storage":
 			if not actions.gathering: load("res://scripts/campaign/emergency_storage.gd").panel(self,content_station)
 		"register", "medical": pass # Ordinary E performs personal work at the physical desks.
@@ -1192,6 +1195,9 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if action=="five_exchange":
+		if _five_day!=null and active and enabled and game.authority: five_day.transact(id,action,value,station)
+		return
 	# Heartbeats only steer a live hold. Do not rebuild the entire wallet,
 	# roster and receipt history ten times a second. Vitals settles once.
 	if action in ["revive_hold","offer_echo","answer_echo"]:
@@ -1604,6 +1610,8 @@ func input(event: InputEvent) -> bool:
 	return consumed
 func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
+	if _five_day!=null and is_instance_valid(five_day.clinic.extension_view): return five_day.clinic.extension_view.key_input(event)
+	if _five_day!=null and is_instance_valid(five_day.exchange.view): return five_day.exchange.view.key_input(event)
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
 		if modal_key=="handbook" and handbook.page=="inventory" and event.is_action_pressed("pause") and handbook.phone.exit_inspection(): return true
@@ -1835,6 +1843,7 @@ func query_aim() -> String:
 	# Prefer a directly aimed, physically reachable prop behind those areas;
 	# preserve both original interactions and every solid collision.
 	if five_day.enabled():
+		hit=preload("res://scripts/campaign/physical_items.gd").at_hall_set(p,q,hit)
 		var broad=hit; var exclusions=[p.get_rid()]
 		var stock_props=preload("res://scripts/campaign/physical_items.gd").RESERVE_PROPS.get(public.five_day.event,[])
 		var inspect_stock=not stock_props.is_empty()
@@ -1858,6 +1867,8 @@ func query_aim() -> String:
 		var key=str(hit.collider.get_meta("campaign_target",hit.collider.get_meta("door_target","")))
 		if State.FiveDay.refuge_door_locked(public,key) or five_day.preparation.boarding.sealed_window(public,key): return ""
 		if Layout.base_key(key)!="visitor" and targets.has(key) and Reach.accessible(p,targets[key]): return key
+	if five_day.enabled() and five_day.dispatch.pending==p.peer_id and five_day.counter_pickup.points_at_box(five_day,q.from,q.to if hit.is_empty() else hit.position) and Reach.accessible(p,targets.parcel_desk):
+		return "parcel_desk"
 	if five_day.enabled() and five_day.preparation.boarding.blocks_assist(hit,q.from,q.to):
 		return "five_warm_print" if five_day.preparation.boarding.warm_print(hit) else ""
 	# Looking down into the loaded tote must not offer to close the door
@@ -2336,6 +2347,12 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D2-03" and public.five_day.done.has("power") and not public.five_day.done.has("charge"):
+			var outlet=five_day.fuel.charge_panel
+			if outlet.closed:
+				return "等五格灯全亮" if outlet.actor_id==game.multiplayer.get_unique_id() else "同伴正在给备用电源充电"
+			if outlet.plug and outlet.plug.visible:
+				return "接上电源，继续充电" if outlet.last_level>0. else "把电源接上墙座"
 		if public.five_day.event=="D1-03":
 			var boards=public.five_day.world.get("emergency_boards",{})
 			if boards.get("mode","")=="held" and int(boards.holder)!=game.multiplayer.get_unique_id():
@@ -2343,6 +2360,8 @@ func goal_text() -> String:
 		if public.five_day.event=="D1-02":
 			var greeting=five_day.invitation.first_question(public.five_day)
 			if not greeting.is_empty(): return greeting
+			var pickup=five_day.counter_pickup.goal(five_day)
+			if not pickup.is_empty(): return pickup
 		if public.five_day.event=="E-02" and is_instance_valid(five_day.evacuation.transfer):
 			var next=five_day.evacuation.transfer.next_step()
 			if not next.is_empty(): return next
@@ -2385,8 +2404,8 @@ func goal_text() -> String:
 				var opening=handbook.extension_opening("five_medical_phone")
 				var player=game.local_player
 				if is_instance_valid(opening) and is_instance_valid(player) and opening.to_local(player.global_position).z<0:
-					return "走药房侧通口去护士站\n用座机核对家属位置"
-				return "到护士站，用座机核对\n家属所在的隔离区"
+					return "从药房侧门绕到护士站\n按观察区门牌拨内线"
+				return "按观察区门牌拨内线\n问清家属在哪儿"
 		return State.FiveDay.objective(public,game.multiplayer.get_unique_id() if game.is_inside_tree() else 0)
 	if public.stage in SafeGuide.STAGES: return safe_guidance().text
 	return ""
@@ -2620,7 +2639,9 @@ func tick(delta: float):
 	if detail: detail.mark("fixed/elevator")
 	if trace: trace.mark("doors_cameras")
 	if paused or failure:
-		if five_day.enabled(): five_day.tv.cinema.finish(); five_day.siege.close_peek()
+		if five_day.enabled():
+			five_day.tv.cinema.finish(); five_day.siege.close_peek()
+			five_day.exchange.suspend(); five_day.clinic.close_extension()
 		access.c=self; access.tick(0); return
 	access.c=self; access.tick(delta)
 	if trace: trace.mark("access")
@@ -2746,6 +2767,7 @@ func _campaign_ready(epoch: int):
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
+	if _five_day!=null and five_day.enabled(): result["exchange"]=five_day.exchange.party
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1
 	if view.get("five_day",{}).get("event","")=="D5-06":

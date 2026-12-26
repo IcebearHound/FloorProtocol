@@ -655,6 +655,10 @@ func sync_items(final_pose: bool=false):
 			if not grip_bounds.has(key): grip_bounds[key]=library.bounds(item,item.transform.affine_inverse())
 			item.global_transform=grip_pose.mount(key,seat,grip_bounds[key])
 			if key=="powerbank": preload("res://scripts/powerbank_link.gd").sync(item,player)
+			elif key=="detector":
+				const Meter=preload("res://scripts/campaign/induction_meter.gd")
+				Meter.seat(item,grip_pose)
+				if "emf_until" in player: Meter.sense(item,player)
 			continue
 		if key=="revival":
 			if not final_pose: continue

@@ -35,6 +35,7 @@ var meters=-1
 var pin=false
 var heading=0.
 var mobile=false
+var sealed=false
 var level_only=false
 var prompt=""
 var active_key=""
@@ -85,6 +86,7 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary):
 		stage=event
 		clear_leg()
 	remaining=ceili(data.five_day.gate_remaining) if retreat else -1
+	sealed=stage=="D5-05" and chapter.State.FiveDay.platform_sealed(data.five_day)
 	minutes=CLOCK.minutes(data)
 	var intro_step=chapter.five_day.phone_intro.current(data) if residential else ""
 	prompt=intro_step if not is_instance_valid(chapter.phone_power) or chapter.phone_power.needed_dock().is_empty() else ""
@@ -141,17 +143,18 @@ func lead(player,key: String,next: Vector3,range_m: float,caption: String,custom
 	refresh()
 
 func refresh():
-	mode="service" if not service.is_empty() else "aim" if not active_key.is_empty() else "walk" if meters>=0 else "level" if level_only else "phone" if (mobile or not prompt.is_empty()) and target.is_empty() else "clock"
+	mode="sealed" if sealed else "service" if not service.is_empty() else "aim" if not active_key.is_empty() else "walk" if meters>=0 else "level" if level_only else "phone" if (mobile or not prompt.is_empty()) and target.is_empty() else "clock"
 	needle.visible=mode=="walk"
 	readout.visible=needle.visible
 	var state=[stage,mode,target,pin,meters,remaining,minutes,place,prompt,service,progress]
 	if state==previous: return
 	previous=state
-	via.visible=mode!="service" and not place.is_empty()
+	via.visible=not sealed and mode!="service" and not place.is_empty()
 	via.text=place
 	via.tooltip_text=place
 	via.add_theme_color_override("font_color",COOL if pin else WARM)
 	accessibility_name="Tab 打开手机" if mode=="phone" else ("沿路 %d 米"%meters if mode=="walk" else "瞄准目标" if mode=="aim" else "时钟")
+	if mode=="sealed": accessibility_name="栅栏已封闭"
 	if mode=="level": accessibility_name=place
 	if mode=="service": accessibility_name="办理进度 %d%%"%progress
 	needle.queue_redraw()
@@ -204,9 +207,9 @@ func draw_caption_shadow():
 	FieldInk.shade(self,Rect2(87,y,width+8.,size.y-2.*y))
 
 func _draw():
-	var tint=RED if remaining>=0 else COOL if pin or mode in ["aim","service"] else WARM
+	var tint=RED if remaining>=0 or sealed else COOL if pin or mode in ["aim","service"] else WARM
 	draw_caption_shadow()
-	var full=mode in ["clock","service","aim","level"]
+	var full=mode in ["clock","service","aim","level","sealed"]
 	FieldInk.shade(self,Rect2(MID-Vector2(18,18),Vector2(36,36)))
 	draw_circle(MID,34.,Color("0c131590"),true,-1,true)
 	var gap=0. if full else .82
@@ -241,6 +244,17 @@ func _draw():
 		body.bg_color=WARM; body.border_color=INK
 		draw_style_box(body,Rect2(MID.x-20,58,40,26))
 		draw_string(TYPE,Vector2(MID.x-18,77),"Tab",HORIZONTAL_ALIGNMENT_CENTER,36,16,INK)
+	elif mode=="sealed":
+		# The crossbar sits where the pointer and phone key used to be.
+		for i in [-2,-1,0,1,2]:
+			var x=MID.x+7*i
+			draw_line(Vector2(x,22),Vector2(x,51),Color(tint,.77),2.,true)
+			draw_line(Vector2(x,49),Vector2(x,53),tint,2.,true)
+		for y in [22,44]:
+			draw_rect(Rect2(MID.x-17,y-1,34,3),tint)
+		draw_rect(Rect2(MID.x-6,30,12,10),INK)
+		draw_rect(Rect2(MID.x-6,30,12,10),BONE,false,2.)
+		draw_circle(MID-Vector2(0,1),1.6,tint,true,-1,true)
 	elif mode=="level":
 		Signs.stamp(self,MID,Signs.symbol(target),32,tint)
 	elif mode=="aim":

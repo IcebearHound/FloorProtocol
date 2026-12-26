@@ -100,7 +100,7 @@ func setup(serial: String):
 	mouse_filter=MOUSE_FILTER_IGNORE
 	custom_minimum_size.y=126
 	code=serial
-	accessibility_name="住宅宽带报修草稿" if code.is_empty() else "物业已登记，维修单尾号 "+code+"。开门前回拨物业核对。"
+	accessibility_name="住宅宽带报修草稿" if code.is_empty() else "物业已登记，维修单尾号 "+code+"。开门前回拨物业核对，座机拨 07。"
 
 func text(at: Vector2,copy: String,px: int,col: Color):
 	draw_string(Ink.BODY,at,copy,HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
@@ -122,7 +122,7 @@ func _draw():
 	draw_line(o+Vector2(-6,6),o+Vector2(6,6),paper.bg_color,2,true)
 	text(Vector2(53,36),"槐荫里   /   物业",16,DARK)
 	text(Vector2(16,75),"住宅宽带报修",23,DARK)
-	text(Vector2(16,105),"外线断开   ·   申请上门" if draft else "开门前，回拨物业核对",16,PRINT)
+	text(Vector2(16,105),"外线断开   ·   申请上门" if draft else "物业回拨   /   座机 07",16,PRINT)
 	if draft:
 		draw_rect(Rect2(split+21,34,90,56),Color("bfb59c"),false,1.5)
 		text(Vector2(split+45,69),"草稿",20,Color("796c54"))

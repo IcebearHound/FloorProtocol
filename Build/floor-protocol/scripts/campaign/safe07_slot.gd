@@ -2,6 +2,7 @@ extends Node3D
 ## Interior face of the moving leaf. Only the chapter clock drives sound,
 ## the two rows of pilot lights and the numbered carbon copy.
 const Knock=preload("res://scripts/campaign/safe07_knock.gd")
+const Dorm=preload("res://scripts/campaign/safe07_door_cast.gd")
 var door: String
 var paper: Node3D
 var flap: Node3D
@@ -14,25 +15,18 @@ var runner: Node3D
 
 func build(c,f,key: String):
 	door=key; position=Vector3(-.075,.082,.008)
-	var body=f.group(self,Vector3.ZERO)
-	f.slab(body,Vector3.ZERO,Vector3(.745,.208,.026),"161c1e")
-	f.slab(body,Vector3(0,.004,.016),Vector3(.735,.2,.018),"897f6f")
-	f.slab(body,Vector3(0,.006,.026),Vector3(.719,.178,.008),"283637")
-	for x in [-.332,.332]:
-		for y in [-.055,.066]:
-			f.slab(body,Vector3(x,y,.033),Vector3(.014,.014,.006),"c5bca8").rotation.z=.71
-	f.ink(body,Vector3(-.202,.039,.034),"配  餐",.051,"e2d7b8")
-	f.slab(body,Vector3(-.096,.04,.034),Vector3(.004,.072,.003),"b1905e")
+	f.fit(self,"Receiver",func(die): die.hatch(true,Knock.LIMIT+1))
+	f.ink(self,Vector3(-.235,.043,.033),"配  餐",.05,"e2d7b8")
+	var lens=SphereMesh.new()
+	lens.radius=.0165; lens.height=.033; lens.radial_segments=16; lens.rings=6
 	for line in 2:
+		f.ink(self,Vector3(-.099,Dorm.pilot(line,0).y,.033),"敲" if not line else "回",.033,"ffce8a" if not line else "bcf4e6")
 		for i in Knock.LIMIT+1:
-			var x=-.035+.074*i; var y=.062-.044*line
-			f.slab(body,Vector3(x,y,.034),Vector3(.069,.034,.008),"0a1011")
-			var lamp=f.slab(body,Vector3(x,y,.039),Vector3(.054,.019,.003),"ffc078" if line==0 else "a0ffea",true)
+			var lamp=f.painted(self,Dorm.pilot(line,i)+Vector3.BACK*.012,lens,"ffc078" if line==0 else "a0ffea",true)
+			lamp.scale.z=.45
 			lamp.hide(); pilots[line].append(lamp)
-	f.slab(body,Vector3(0,-.053,.034),Vector3(.579,.059,.008),"080b0d")
-	flap=f.group(body,Vector3(0,-.026,.044))
-	f.slab(flap,Vector3(0,-.019,0),Vector3(.541,.039,.011),"544e43")
-	f.slab(flap,Vector3(0,-.036,.005),Vector3(.541,.005,.007),"c19d6b")
+	flap=f.group(self,Vector3(0,-.026,.044))
+	f.fit(flap,"Shutter",func(die): die.shutter())
 	paper=f.group(self,Vector3(0,-.056,.041))
 	var cream="f2dead"; var ink="301f17"
 	f.slab(paper,Vector3(0,-.114,0),Vector3(.456,.228,.003),cream,true)

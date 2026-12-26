@@ -8,10 +8,14 @@ const PAPER="eee1bf"
 const PLATE="203537"
 const EDGE="b3ac97"
 const Clock=preload("res://scripts/campaign/watch_clock.gd")
+const Dorm=preload("res://scripts/campaign/safe07_door_cast.gd")
+const INDEX=preload("res://scripts/registry_skin.gd").INDEX
 var hands: MeshInstance3D
 var paper: Node3D
 var levers={}
 var slots={}
+var bed_cards={}
+var castings={}
 var display: Label3D
 var breakfast: Label3D
 var intercom
@@ -24,8 +28,12 @@ func group(parent: Node3D,at: Vector3,yaw: float=0) -> Node3D:
 	return node
 
 func slab(parent: Node3D,at: Vector3,size: Vector3,tint: String,lit: bool=false) -> MeshInstance3D:
+	var shape=BoxMesh.new(); shape.size=size
+	return painted(parent,at,shape,tint,lit)
+
+func painted(parent: Node3D,at: Vector3,shape: Mesh,tint: String,lit: bool=false) -> MeshInstance3D:
 	var part=MeshInstance3D.new()
-	var shape=BoxMesh.new(); shape.size=size; part.mesh=shape
+	part.mesh=shape
 	var key=tint+str(lit)
 	if not mats.has(key):
 		var m=StandardMaterial3D.new(); m.albedo_color=Color(tint); m.roughness=.64
@@ -43,6 +51,37 @@ func ink(parent: Node3D,at: Vector3,copy: String,height: float,tint: String=PAPE
 	Wayfinding.letter(line)
 	return line
 
+# Share each machined assembly between the two bedrooms, never its
+# transform, animated lamp material or local bed assignment.
+func fit(parent: Node3D,key: String,stamp: Callable):
+	if not castings.has(key):
+		var die=Dorm.new(); stamp.call(die)
+		castings[key]=die.bake()
+	var piece=MeshInstance3D.new()
+	piece.name=key; piece.mesh=castings[key]
+	piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(piece)
+
+func nameplate(c,door: String,face: Node3D,inside: bool):
+	var sign=group(face,Vector3(0,.425,.009))
+	sign.name="BedRegister"
+	fit(sign,"Enamel",func(die): die.register_plate())
+	ink(sign,Dorm.BADGE+Vector3(0,.067,.014),"SAFE",.036,"ffdc9e").font=INDEX
+	ink(sign,Dorm.BADGE+Vector3(0,-.022,.014),"07",.131).font=INDEX
+	ink(sign,Vector3(.129,.101,.024),"西寝室" if door.ends_with("left") else "东寝室",.107)
+	ink(sign,Vector3(.129,-.133,.024),"门禁独立     请勿代开" if inside else "夜间请保持安静",.046,"eed2a7")
+	ink(sign,Vector3(-.119,-.029,.024),"床号",.043)
+	var column=0
+	for bed in c.safe07.BED_KEYS.size():
+		if c.safe07.room_for(bed)!=door: continue
+		var at=Dorm.socket(column)
+		var lens=slab(sign,at+Vector3.BACK*.011,Vector3(.096,.066,.002),"ffc566",true)
+		var number=ink(sign,at+Vector3(0,.003,.013),"%02d"%(bed+1),.064)
+		number.font=INDEX
+		if not bed_cards.has(bed): bed_cards[bed]=[]
+		bed_cards[bed].append([number,lens])
+		column+=1
+
 func install(c):
 	preload("res://scripts/campaign/shift_fittings.gd").intake(self)
 	for door in c.safe07.DOORS:
@@ -51,23 +90,23 @@ func install(c):
 		var leaf=pivot.get_node_or_null("Leaf")
 		if not is_instance_valid(leaf): continue
 		var rolled=StandardMaterial3D.new()
-		Clock.coat(rolled,Clock.IRON)
-		rolled.uv1_scale=Vector3.ONE*.89
-		rolled.albedo_color=Color(1.57,1.57,1.76)
+		Clock.coat(rolled,Clock.JADE)
+		rolled.uv1_scale=Vector3.ONE*1.48
+		rolled.albedo_color=Color(1.64,1.19,1.26)
 		leaf.material_override=rolled
 		var inside=group(leaf,Vector3(0,0,-.046),PI)
 		var outside=group(leaf,Vector3(0,0,.046))
-		var west=door.ends_with("left")
+		var feed=group(outside,Vector3(.075,.082,.008))
+		feed.name="MealChute"
+		fit(feed,"Bezel",func(die): die.hatch(false,0))
+		ink(feed,Vector3(0,.043,.044),"配餐   /   投递口",.047)
+		fit(group(feed,Vector3(0,-.026,.044)),"Shutter",func(die): die.shutter())
 		for face in [inside,outside]:
 			var side=1. if face==inside else -1.
 			var detail=Clock.new()
 			detail.stile(-side)
 			detail.attach(face,"PressedSteel")
-			var sign=group(face,Vector3(0,.425,.009))
-			Wayfinding.enamel(sign,Vector3.ZERO,Vector3(1.06,.405,.018),Wayfinding.BRONZE)
-			Wayfinding.enamel(sign,Vector3(0,.178,.012),Vector3(1.05,.022,.003),Color("dbaf72"))
-			ink(sign,Vector3(0,.045,.014),"07   /   西寝室" if west else "07   /   东寝室",.108)
-			ink(sign,Vector3(0,-.09,.014),"门禁独立     请勿代开" if face==inside else "夜间请保持安静",.047,"eed2a7")
+			nameplate(c,door,face,face==inside)
 			var latch=group(face,Vector3(-.69 if face==inside else .69,-.127,.03))
 			detail=Clock.new(); detail.faceplate(side); detail.attach(latch,"Rose")
 			slab(latch,Vector3(0,.108,.037),Vector3(.081,.017,.005),MINT,true)
@@ -105,9 +144,15 @@ func install(c):
 
 func sync(view: Dictionary):
 	var morning=view.stage=="morning"
-	var state=[morning,view.evidence.has("morning_log"),view.evidence.has("morning_stub")]
+	var row=view.get("safe07",{}).get("live",{}).get(str(multiplayer.get_unique_id()),{})
+	var assigned=int(row.get("bed",-1)) if row.get("meal",false) and not morning else -1
+	var state=[morning,view.evidence.has("morning_log"),view.evidence.has("morning_stub"),assigned]
 	if last_state==state: return
 	last_state=state
+	for bed in bed_cards:
+		for card in bed_cards[bed]:
+			card[0].modulate=Color("352113" if bed==assigned else PAPER)
+			card[1].visible=bed==assigned
 	hands.visible=morning
 	if state[1] and not paper.visible:
 		paper.scale.y=.03

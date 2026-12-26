@@ -3,6 +3,7 @@ extends RefCounted
 # Equipment retains its own depth buffer, action motion and lighting.
 # The local hand has its own skinned grip clips. World actors keep their own rigs.
 const Grip=preload("res://scripts/equipment_grip.gd")
+const Reader=preload("res://scripts/campaign/induction_meter.gd")
 const Props=preload("res://scripts/held_prop_factory.gd")
 # Keep the tail indicator above the action rail, including at a jog.
 const LIGHT_POSITION=Vector3(.249,-.178,-.504)
@@ -13,6 +14,7 @@ var view_camera: Camera3D
 var overlay: CanvasLayer
 var surface: TextureRect
 var fill: DirectionalLight3D
+var optics=preload("res://scripts/campaign/beam_optics.gd").new()
 var lighting=preload("res://scripts/held_lighting.gd").new()
 var clock=0.0
 var receiver_lift=0.
@@ -223,8 +225,10 @@ func update(delta: float,running: bool=false,speed: float=0):
 	var light_at=LIGHT_POSITION+shift+lower+Vector3(0,-.025,.01)*(1.0 if running else 0.0)
 	player.held_light.transform=Props.at_grip(player.held_light,swing*Basis.looking_at(Vector3(0,0,-7)-light_at),light_at)
 	player.held_light.visible=player.held_item.shows("flashlight") and not bag.bag_open
-	player.held_detector.transform=Transform3D(swing*Basis.from_euler(Vector3(.65,.17,-.06)),Vector3(.211,-.18,-.52)+shift+lower)
 	player.held_detector.visible=player.held_item.shows("detector") and not player.monitor and not bag.bag_open
+	if player.held_detector.visible:
+		player.held_detector.transform=Transform3D(swing*Reader.display_basis(player),Vector3(.204,-.165,-.507)+shift+lower)
+		Reader.sense(player.held_detector,player)
 	for key in item_models:
 		var model=item_models[key]
 		model.visible=player.held_item.shows(key) and not player.monitor and not bag.bag_open and not (key=="powerbank" and player.game.ui_block)
@@ -356,6 +360,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 	var hit=player.get_world_3d().direct_space_state.intersect_ray(query); light_obstructed=not hit.is_empty()
 	if light_obstructed: player.lamp.global_position=hit.position+hit.normal*.025
 	player.lamp.visible=player.effective_flashlight()
+	optics.follow(player,delta,light_obstructed)
 	if player.held_light.visible: hand.update_torch(player.held_light,player.lamp.visible,delta)
 	var pulling=item=="none" and is_instance_valid(chapter) and chapter.active and chapter.five_day.hold_event=="D4-02" and not chapter.five_day.preparation.boarding.local_work(player).is_empty()
 	if not lighting.update(player,chapter,delta,item!="none" or pulling or retreat or knock_at>=0.):

@@ -128,7 +128,7 @@ func _draw():
 	var line=Color("c9bda53b")
 	draw_line(Vector2(48,y-47),Vector2(size.x-48,y-47),line,1.)
 	var lit=hovered if hovered!=-1 else primary if not zoom else -1
-	action(55,y,"Q","回到门前" if primary==-2 else "离开",-2,lit==-2)
+	action(55,y,"Q","回到门前" if primary==-2 else "玄关座机 · 07" if primary==-4 else "离开",-2,lit==-2)
 	action(size.x-207,y,"Shift","看登记表" if is_instance_valid(register) else "对尾号" if comparing else "贴近看",-3,zoom or lit==-3)
 	var count=choices.rows.size()-1
 	if count<=0:

@@ -75,15 +75,14 @@ func step_motion(p,raised: Transform3D,motion: Vector3) -> Vector3:
 		if slide.length()<.0001: return Vector3.INF
 	return Vector3.INF
 func supported(p,at: Vector3) -> bool:
-	# Rounded stair nosings can support the capsule ahead of its center.
-	# Use the same body shape and floor normal as the physical controller.
+	# Either independent probe can certify support. Try the cheaper one first:
+	# a door detour checks the entire remaining floor at 10 cm intervals.
+	var ground=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.05,at-Vector3.UP*.14,9))
+	if not ground.is_empty() and ground.normal.y>.65: return true
+	# On stair nosings the capsule can be supported ahead of its center.
 	var pose=p.global_transform; pose.origin=at
 	var hit=KinematicCollision3D.new()
-	if p.test_move(pose,Vector3.DOWN*.14,hit) and walkable_contact(p,at,hit): return true
-	# At a floor/wall seam the first capsule contact may be the wall. A
-	# walkable floor immediately under its center still supplies support.
-	var ground=p.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(at+Vector3.UP*.05,at-Vector3.UP*.14,9))
-	return not ground.is_empty() and ground.normal.y>.65
+	return p.test_move(pose,Vector3.DOWN*.14,hit) and walkable_contact(p,at,hit)
 func walkable_contact(p,at: Vector3,hit: KinematicCollision3D) -> bool:
 	if hit.get_normal().y>.65: return true
 	# At a stair nose the capsule normal is diagonal even though the tread is

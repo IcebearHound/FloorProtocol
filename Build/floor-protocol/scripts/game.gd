@@ -2,8 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.11.0-dev.20261220"
-const NETWORK_PROTOCOL = 98
+const VERSION = "0.12.0-dev.20261226"
+# Both machines must animate the same desk line, field pulses and gate.
+const NETWORK_PROTOCOL = 99
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")

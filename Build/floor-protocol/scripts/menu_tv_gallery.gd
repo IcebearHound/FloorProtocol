@@ -2,6 +2,7 @@ extends Node
 ## Warm the screen UI with the menu; defer lazy media until after the dissolve.
 const SCREEN_SIZE=Vector2i(1152,864)
 const CENTER=Vector3(-.052,.232,.248)
+const FRAMING=Vector3(-.004,.232,.248)
 const DAMPING=5.5
 var stage
 var hud
@@ -24,10 +25,12 @@ var origin_fov=57.0
 var target: Transform3D
 var target_fov=40.0
 var last_pointer=Vector2.ZERO
+var dials=preload("res://scripts/menu_tv_dials.gd").new()
 
 func build(owner):
 	stage=owner; name="MenuTVGallery"
 	television=stage.scene.get_node("TRAPPEDDressing/TRAPPED_CRT")
+	dials.receiver=stage.office.receiver
 	screen=stage.scene.get_node("TRAPPEDDressing/Static_")
 	idle_material=screen.material_override.duplicate()
 	screen.material_override=idle_material
@@ -39,11 +42,16 @@ func open(owner):
 	if not active:
 		origin=stage.camera.global_transform; origin_fov=stage.camera.fov; blend=0.0
 		origin_aim=origin.origin-origin.basis.z*origin.origin.distance_to(stage.to_global(stage.focus))
-	var aspect=stage.get_viewport().get_visible_rect().size.aspect()
-	var distance=maxf(.326/.78,.64/aspect/.96)/(2.0*tan(deg_to_rad(target_fov)*.5))
-	target=Transform3D(television.global_basis.orthonormalized(),television.to_global(CENTER+Vector3(0,0,distance)))
+	frame_receiver()
 	active=true; opening=true; input_ready=false; drawn_frames=0
 	stage.select(""); Input.set_default_cursor_shape(Input.CURSOR_ARROW)
+
+func frame_receiver():
+	# Frame the two shafts, not just the 4:3 glass. Recalculate on resize
+	# even when the player is already watching a recording.
+	var aspect=stage.get_viewport().get_visible_rect().size.aspect()
+	var distance=maxf(.407,.66/aspect/.965)/(2.0*tan(deg_to_rad(target_fov)*.5))
+	target=Transform3D(television.global_basis.orthonormalized(),television.to_global(FRAMING+Vector3(0,0,distance)))
 
 func warmup(owner):
 	hud=owner
@@ -74,6 +82,7 @@ func close(animated: bool=true):
 		if not animated: release_cache()
 		return
 	opening=false; input_ready=false
+	dials.release()
 	if is_instance_valid(panel) and panel.scrubbing:
 		var release=InputEventMouseButton.new(); release.button_index=MOUSE_BUTTON_LEFT
 		release.position=last_pointer
@@ -107,11 +116,12 @@ func release_cache():
 
 func apply_camera(delta: float):
 	# Match menu_stage.drawer_blend, including its long-frame delta cap.
+	frame_receiver()
 	blend=lerpf(blend,1.0 if opening else 0.0,1.0-exp(-minf(delta,.05)*DAMPING))
 	if opening and blend>.99999: blend=1.0
 	if not opening and blend<.005: blend=0.0
 	stage.camera.global_position=origin.origin.lerp(target.origin,blend)
-	stage.camera.look_at(origin_aim.lerp(television.to_global(CENTER),blend))
+	stage.camera.look_at(origin_aim.lerp(television.to_global(FRAMING),blend))
 	stage.camera.fov=lerpf(origin_fov,target_fov,blend)
 	if opening and blend>.995:
 		if not is_instance_valid(viewport) or viewport.render_target_update_mode==SubViewport.UPDATE_DISABLED:
@@ -124,6 +134,9 @@ func apply_camera(delta: float):
 	elif not opening:
 		screen_mix=move_toward(screen_mix,0.0,delta/.22)
 	idle_material.set_shader_parameter("archive_mix",smoothstep(0.0,1.0,screen_mix))
+	if input_ready:
+		if not stage.game.pointer.owns_focus(): dials.release()
+		dials.follow(panel,delta)
 	if not opening and blend==0.0:
 		stage.camera.global_transform=origin
 		finish_close()
@@ -166,6 +179,7 @@ func input(event: InputEvent) -> bool:
 			hud.close_modal(); return true
 	if not input_ready or not is_instance_valid(viewport): return true
 	if event is InputEventMouse:
+		if dials.input(self,event): return true
 		var copy=event.duplicate()
 		copy.position=screen_point(event.position,panel.scrubbing)
 		copy.global_position=copy.position
@@ -173,7 +187,7 @@ func input(event: InputEvent) -> bool:
 		last_pointer=copy.position
 		viewport.push_input(copy,true)
 	elif event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
-		viewport.push_input(event,true)
+		if dials.hand==dials.NONE: viewport.push_input(event,true)
 	return true
 
 func _exit_tree():

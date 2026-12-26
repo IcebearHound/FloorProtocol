@@ -36,6 +36,8 @@ var focused_pause=false
 var lazy_preparation=false
 var media_enabled=true
 var preparing=false
+var still_frames=0
+var still_buffer=0.
 
 const WATER=Color("9df2cf")
 const BLACK=Color("0a1011")
@@ -175,12 +177,14 @@ func button(parent: Node,text: String,action: Callable,icon: Texture2D=null) -> 
 	return result
 
 func stop_playback():
+	freeze_still()
 	closing=true; media_enabled=false; set_process(false); set_process_input(false); current=-1
 	for player in players.values():
 		player.paused=true; player.volume_db=-80.0
 	video=null
 
 func suspend_playback():
+	freeze_still()
 	media_enabled=false; set_process(false); set_process_input(false)
 	if scrubbing: scrubbing=false
 	for player in players.values(): player.paused=true; player.volume_db=-80.0
@@ -192,6 +196,7 @@ func start_playback():
 
 func play_clip(index: int):
 	if closing: return
+	freeze_still()
 	if is_instance_valid(video):
 		video.paused=true; video.get_parent().hide()
 		# FFmpeg queues the rewind on its decoder thread; no decoder is destroyed.
@@ -254,16 +259,19 @@ func replay(): play_clip(current)
 func toggle_pause():
 	if error or waiting or scrubbing: return
 	if ended: replay(); return
+	freeze_still()
 	paused=not paused
 	if is_instance_valid(video): video.paused=paused
 	refresh()
 
 func finish():
+	freeze_still()
 	ended=true; clock=duration
 	refresh()
 
 func begin_scrub():
 	if error or waiting or not is_instance_valid(video): return
+	freeze_still()
 	scrubbing=true; scrub_was_paused=paused
 	video.paused=true
 
@@ -279,11 +287,29 @@ func progress_changed(value: float):
 
 func seek_to(seconds: float,keep_paused: bool=false):
 	if waiting or error or not is_instance_valid(video): return
+	freeze_still()
 	# Seek once on release. FFmpeg performs the frame search on its decode thread.
 	clock=clampf(seconds,0,maxf(0,duration-.05)); ended=false; paused=keep_paused
 	if not video.is_playing(): video.play()
-	video.stream_position=clock; video.paused=paused
+	video.stream_position=clock
+	if paused:
+		# A paused VideoStreamPlayer skips FFmpeg's upload even after a
+		# successful seek. Pump the queue at exactly zero media time, with
+		# just this decoder silent. The request, dequeue and upload need
+		# distinct process ticks, even when one tick outlasts the buffer.
+		still_buffer=.5
+		still_frames=3
+		video.set_volume(0.)
+		video.speed_scale=0.
+	video.paused=false
 	refresh()
+
+func freeze_still():
+	if still_frames==0: return
+	still_frames=0
+	video.paused=true
+	video.speed_scale=1.
+	video.volume_db=0.
 
 func refresh():
 	pause_button.text="重播" if ended else "继续" if paused else "暂停"
@@ -297,8 +323,13 @@ func refresh():
 
 func timecode(value: float) -> String: return "%02d:%02d"%[int(value)/60,int(value)%60]
 
-func _process(_delta: float):
+func _process(delta: float):
 	if current<0 or ended or error or waiting: return
+	if still_frames:
+		still_buffer-=delta
+		if still_buffer<=0.:
+			if still_frames>1: still_frames-=1
+			else: freeze_still()
 	if not hud.game.pointer.owns_focus():
 		if scrubbing:
 			scrubbing=false; seek_to(progress.value,true); focused_pause=not scrub_was_paused

@@ -291,7 +291,7 @@ func furnish():
 	panel("charge",Vector3(5.4,1.3,-1.72),"充电站 · 按住 E 充电")
 	prop("haunted/rack",Vector3(13,0,6.6),1.9,1,0)
 	prop("office/desk_phone_with_cable",Vector3(8,1,2.5),.2,1,0,false)
-	prop("exploration/EMF_Detector",Vector3(10.1,.95,2.5),.26,-1,0,false)
+	preload("res://scripts/campaign/induction_meter.gd").security_desk(prop("exploration/EMF_Detector",Vector3(10.1,.95,2.5),.26,-1,0,false))
 	world.target("emf",Vector3(10.1,1.18,2.7),"领取感应仪",Vector3(.5,.45,.4))
 	# The imported labels are inverted: "armchair" is the three-seat couch.
 	prop("haunted/armchair",Vector3(14,0,19.5),2.7,0,PI)

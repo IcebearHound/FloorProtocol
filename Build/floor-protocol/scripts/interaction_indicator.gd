@@ -6,6 +6,7 @@ const MUTED=Color("b7b2ad")
 const AMBER=Color("e3c6a6")
 const RED=Color("f07b62")
 const GREEN=Color("b9cde0")
+const COMPACT=["short","short_side","outlet"]
 var current: Dictionary={}
 var result_until=0.0
 var dial: Control
@@ -91,10 +92,10 @@ func draw_progress():
 	var center=dial.size*.5
 	var value=clampf(float(current.get("progress",0)),0,1)
 	var color=key_label.get_theme_color("font_color")
-	var radius=22 if card_layout in ["short","short_side"] else 32
+	var radius=22 if card_layout in COMPACT else 32
 	dial.draw_circle(center,radius,Color("0d1012"),true,-1,true)
 	dial.draw_arc(center,radius,-PI*.5,PI*1.5,96,Color(color,.28),3,true)
-	if value>0 and (amount_label.visible or card_layout in ["short","short_side"] or current.get("source","")=="facility"):
+	if value>0 and (amount_label.visible or card_layout in COMPACT or current.get("source","")=="facility"):
 		dial.draw_arc(center,radius,-PI*.5,-PI*.5+TAU*value,96,color,4,true)
 	else:
 		dial.draw_circle(center+Vector2(0,-radius),2.5,color,true,-1,true)
@@ -204,16 +205,26 @@ func layout_card(data: Dictionary):
 	if data.get("event","")=="D3-02" and (push or beside_care) and data.get("tip","") in ["","松键暂停 · 保持对准操作位置","可以继续下一步"]:
 		simple=true; beside_care=false
 	var layout="short_side" if simple and (slats.visible or caption_visible or push or data.get("event","") in ["D2-04","D3-02","D3-04","D3-06","D5-06"]) and not beside_care else "instrument" if data.get("source","")=="facility" else "push_side" if by_caption else "push" if push else "care" if beside_care else "short" if simple else ""
+	# The pack itself shows percent; keep the key and release cue clear
+	# of both hands. A refusal or a teammate still gets the whole explanation.
+	if data.get("event","")=="D2-03" and data.get("id","")=="charge" and data.get("status","") in ["idle","active","paused","pending","complete"]:
+		layout="outlet"
 	if layout!=card_layout:
 		card_layout=layout
-		var lean=layout in ["short","short_side"]
+		title_label.visible=layout!="outlet"
+		status_label.get_parent().alignment=BoxContainer.ALIGNMENT_CENTER if layout=="outlet" else BoxContainer.ALIGNMENT_BEGIN
+		dial.accessibility_name=""
+		var lean=layout in COMPACT
 		dial.custom_minimum_size=Vector2.ONE*(52 if lean else 74)
 		for side in ["top","bottom"]: inset.add_theme_constant_override("margin_"+side,5 if lean else 12)
 		shell.bg_color=Color("#0a0f12ba") if lean else Color("#0a0f12db")
 		shell.set_corner_radius_all(4 if lean else 0)
 		set_anchors_and_offsets_preset(Control.PRESET_CENTER_LEFT if beside_care or by_caption or layout=="short_side" else Control.PRESET_CENTER_BOTTOM)
 		grow_vertical=GROW_DIRECTION_BEGIN if layout=="short" else GROW_DIRECTION_END
-		if layout=="short_side":
+		if layout=="outlet":
+			anchor_left=.295; anchor_right=.295; anchor_top=.5; anchor_bottom=.5
+			offset_left=-88; offset_right=88; offset_top=-46; offset_bottom=16
+		elif layout=="short_side":
 			offset_left=36; offset_right=384; offset_top=-53; offset_bottom=9
 		elif lean:
 			offset_left=-174; offset_right=174; # Two lines of the licensed CJK font need 67 px, not 62.
@@ -259,7 +270,7 @@ func render(data: Dictionary):
 	status_label.add_theme_color_override("font_color",color)
 	var progress=clampf(float(data.get("progress",0)),0,1)
 	var seconds=float(data.get("seconds",0))
-	amount_label.visible=card_layout not in ["short","short_side"] and bool(data.get("show_progress",not push or data.has("progress")))
+	amount_label.visible=card_layout not in COMPACT and bool(data.get("show_progress",not push or data.has("progress")))
 	bar.visible=false # The key ring shares this value; no duplicate meter.
 	if push:
 		amount_label.text="路程 <1%" if progress>0 and progress<.01 else "路程 %d%%"%floori(progress*100)
@@ -282,7 +293,12 @@ func render(data: Dictionary):
 	tip_label.text=str(data.get("tip",""))
 	tip_label.visible=not tip_label.text.is_empty() and tip_label.text not in ["松键暂停 · 保持对准操作位置","可以继续下一步"]
 	if not tip_label.visible and status=="active" and not data.has("status_text"): status_label.text="松开暂停"
-	if card_layout in ["short","short_side"]:
+	if card_layout=="outlet":
+		status_label.text={"idle":"按住充电","active":"松开暂停","paused":"按住继续","pending":"等待确认","complete":"已充满"}[status]
+		tip_label.hide()
+		if status=="complete": key_label.text="✓"
+		dial.accessibility_name="便携电源 %d%% · %s %s"%[floori(progress*100),key_label.text,status_label.text]
+	elif card_layout in COMPACT:
 		if status=="active" and not data.has("status_text"):
 			status_label.text="松开暂停" if seconds<=0 else "松开暂停     %.1f 秒"%maxf(0,seconds*(1-progress))
 		elif status=="paused":

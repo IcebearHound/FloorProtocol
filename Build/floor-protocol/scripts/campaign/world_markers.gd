@@ -70,6 +70,9 @@ func _process(_delta):
 			active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(cue) and cue.visible))
 			# Keep the mesh and rail in view. Their own lights take over from
 			# the destination label, not from deliberate map pins.
+			# Once we have seen her, the offered hands and her voice should
+			# hold our gaze, not an offscreen arrow over the number on 101.
+			if near and key=="five_aunt" and chapter.five_day.invitation.greeted: active=true
 			if key=="five_evac_steps" and aimed: active=true
 			if near and key in ["pipe","five_wired_speaker"] and chapter.public.get("five_day",{}).get("event","")=="D5-05":
 				# The amber/green pools already identify the two inputs here.
@@ -88,7 +91,7 @@ func _process(_delta):
 				if not title.is_empty() and not title in chapter.objective.text: level_hint+="  ·  "+title
 			elif not active and not lead.is_finite() and (not ready or not route.get("staged",false)):
 				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO
-				marker(station,title,Color("ffd277"),camera,nudge,Signs.symbol(key))
+				marker(station,title,Color("ffd277"),camera,nudge,Signs.symbol(key),not ready)
 		var dial=chapter.instrument
 		if busy or not ready and not station.is_finite():
 			dial.clear_leg(route.get("mobile",false))
@@ -198,7 +201,7 @@ func label_layout(edge: Vector2,title: String,suffix: String,font: Font) -> Dict
 	if at.x+width>size.x-32: at.x=edge.x-26-width
 	at.x=clampf(at.x,32,maxf(32,size.x-32-width))
 	return {"text":label,"origin":at,"width":width}
-func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO,kind: String="flag"):
+func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO,kind: String="flag",show_range: bool=true):
 	var font=chapter.game.hud.theme.default_font
 	var behind=camera.is_position_behind(at)
 	var local=camera.to_local(at); var bearing=Vector2(local.x,-local.y)
@@ -210,7 +213,9 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	if edge.x<330: edge.y=minf(edge.y,size.y-244)
 	if edge.x>size.x-470: edge.y=minf(edge.y,size.y-164)
 	var offscreen=behind or not point.is_equal_approx(edge)
-	var suffix="" if text.is_empty() else " · %s m"%roundi(chapter.game.local_player.global_position.distance_to(at))
+	# The instrument already gives walking metres. Only show a direct
+	# range on free pins or when no route to this destination is ready.
+	var suffix="" if not show_range or text.is_empty() else " · %s m"%roundi(chapter.game.local_player.global_position.distance_to(at))
 	var label=label_layout(edge,text,suffix,font)
 	# Different objectives can share a screen edge. Keep the true destination
 	# closest to its projection; shift subsequent breadcrumbs by whole lines.

@@ -27,7 +27,9 @@ var patient: Node3D
 var kit: Node3D
 var dressing: Node3D
 var card: Node3D
-var plaque: MeshInstance3D
+var phone
+var printed
+var extension_view
 var fittings: Node3D
 var nurse: Node3D
 var care_pose=""
@@ -67,14 +69,20 @@ func setup(world):
 	c.targets.five_medical_trolley.get_child(0).shape.size=Vector3(.64,.39,.34)
 	fittings=preload("res://scripts/campaign/ward_fittings.gd").new()
 	props.add_child(fittings); fittings.build(self)
-	extension_plaque()
 
 func body(title: String,size: Vector3) -> CharacterBody3D:
 	var node=CharacterBody3D.new(); node.name=title; node.collision_layer=1; node.collision_mask=11; node.floor_snap_length=.3; props.add_child(node)
 	var collider=CollisionShape3D.new(); collider.shape=BoxShape3D.new(); collider.shape.size=size; collider.position.y=size.y/2; node.add_child(collider)
 	return node
 
-func restore(): demo.restore(); medical_card.restore(); props=null; cart=null; chair=null; bed=null; plaque=null; fittings=null; nurse=null; card=null; kit=null; dressing=null; care_pose=""
+func restore():
+	close_extension()
+	if is_instance_valid(phone): phone.restore()
+	phone=null; printed=null
+	demo.restore(); medical_card.restore()
+	props=null; cart=null; chair=null; bed=null; fittings=null; nurse=null
+	card=null; kit=null; dressing=null; care_pose=""
+
 
 func route_waypoints(key: String,start: Vector3) -> Array:
 	if c.public.five_day.event!="D3-02" or not is_instance_valid(cart): return []
@@ -135,6 +143,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D3-02": return ""
 	var s=c.model.data.five_day.world.clinic
 	if task=="trolley" and int(s.cart_leg)<CART_ROUTE.size(): return "按住把手，跟随用品车到洁净桌前。"
+	if task=="extension" and (not s.isolated or c.model.flag(DOOR+"_open")): return "先关好隔离门。"
 	if task=="lane" and not s.bed_clear: return "站在走廊侧边，让急救床完整通过。"
 	if task=="wheelchair" and int(s.chair_leg)<CHAIR_ROUTE.size(): return "扶稳轮椅，跟随病人通过已打开的隔离门。"
 	if task=="door":
@@ -306,26 +315,31 @@ func step_wheels(node: CharacterBody3D,delta: float) -> bool:
 	node.global_transform=endpoint; node.velocity.y=0
 	return true
 
-func extension_plaque():
-	# The authored Madduck landline already sits at the original target.
-	# Add a presentation-only desk card beside it, not a second phone.
-	var phone=c.map.get_node_or_null("Buildings/B01/Landline_phone")
-	if not is_instance_valid(phone): return
-	var plate=MeshInstance3D.new(); plate.name="NurseExtensionDeskCard"
-	var mesh=BoxMesh.new(); mesh.size=Vector3(.162,.123,.012); plate.mesh=mesh
-	var material=StandardMaterial3D.new()
-	material.albedo_color=Color("334b43"); material.roughness=.92; plate.material_override=material
-	props.add_child(plate)
-	plate.global_position=phone.global_position+Vector3(.16,.027,.274)
-	plate.rotation.y=PI*.5
-	# The route passes the back of the desk card before reaching the handset.
-	for face in [-1.0,1.0]:
-		var title=Label3D.new(); title.text="内线"; title.font=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
-		title.font_size=28; title.pixel_size=.0024; title.outline_size=0; title.modulate=Color("f1ebd3")
-		plate.add_child(title); title.position=Vector3(0,.001,.007*face)
-		title.rotation.y=PI if face<0 else 0.0
-	plate.hide(); plaque=plate
+func line_live() -> bool:
+	var f=c.public.get("five_day",{})
+	return f.get("event","")=="D3-02" and f.done.has("door") and not f.done.has("extension") and f.world.get("clinic",{}).get("isolated",false)
 
+func prepare_switch():
+	if is_instance_valid(phone): return
+	var source=c.map.get_node_or_null("Buildings/B01/Landline_phone")
+	if not is_instance_valid(source): return
+	phone=preload("res://scripts/campaign/observation_switch.gd").new()
+	props.add_child(phone)
+	phone.build(source)
+	printed=preload("res://scripts/campaign/visiting_hours.gd").new()
+	props.add_child(printed)
+	printed.hang(source.get_parent())
+
+func open_extension():
+	if not line_live() or is_instance_valid(extension_view): return
+	if not c.Reach.accessible(c.game.local_player,c.targets.five_medical_phone): return
+	prepare_switch()
+	if not is_instance_valid(phone): return
+	extension_view=preload("res://scripts/campaign/observation_view.gd").new()
+	extension_view.open(self)
+
+func close_extension():
+	if is_instance_valid(extension_view): extension_view.close()
 
 func door_intercept(id: int,key: String) -> bool:
 	if key==DOOR and c.model.data.five_day.world.get("clinic",{}).get("isolated",false) and not c.model.flag(DOOR+"_open"):
@@ -339,8 +353,11 @@ func visuals():
 	for node in [cart,chair,bed]: node.collision_layer=1 if props.visible else 0
 	if s.is_empty(): return
 	var f=c.public.five_day
-	var calling=f.event=="D3-02" and f.done.has("door") and not f.done.has("extension")
-	if is_instance_valid(plaque): plaque.visible=calling
+	prepare_switch()
+	if is_instance_valid(phone):
+		if not is_instance_valid(extension_view):
+			phone.set_state("calling" if line_live() else "done",0,0)
+		printed.refresh(f.event!="D3-02" or f.done.has("extension"))
 	fittings.refresh(f,s,c.door_pivot(DOOR))
 	cart.get_child(1).visible=not s.get("collected",false) or s.get("crate_loaded",false) or s.get("delivered",false)
 	for pair in [["cart",cart,"five_medical_trolley"],["chair",chair,"five_medical_wheelchair"],["bed",bed,""]]:

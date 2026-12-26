@@ -63,3 +63,19 @@ func study_room():
 	left(false); await step(15)
 	game.pointer=previous
 	check(facts==c.public.evidence and done==c.public.five_day.done and is_equal_approx(p.camera.fov,game.walking_fov),"same household record and untouched errands")
+	# Inspect the installed street at the player's feet, not a material preview.
+	# The maintenance shaft cuts a hole in LevelPaving. During a shift
+	# we walk on that cut copy instead of the hidden survey source.
+	var original=c.map.get_node("Ground/GardenLandscape/LevelPaving")
+	var path=original if original.is_visible_in_tree() else c.five_day.root.get_node_or_null("ServiceMaintenanceWell/LevelPaving")
+	if not check(path is MeshInstance3D and path.is_visible_in_tree() and path.mesh!=null,"visible public lane with the local plaza surface"): return
+	var tile=path.get_active_material(0)
+	if not check(tile is ShaderMaterial and tile.shader==preload("res://shaders/courtyard_slab.gdshader"),"walkable cut retained the surveyed slab shader"): return
+	check(tile.get_shader_parameter("aggregate")==preload("res://assets/forecourt/concrete.png") and tile.get_shader_parameter("windfall")==preload("res://assets/forecourt/sophora.png"),"installed paving has aggregate and leaf textures")
+	var start_pitch=p.pitch
+	p.apply_mouse_look(Vector2(0,(start_pitch+.72)/(game.sensitivity*p.study.scale)))
+	await step(11)
+	await capture_endpoint("stones")
+	p.apply_mouse_look(Vector2(0,(p.pitch-start_pitch)/(game.sensitivity*p.study.scale)))
+	await step(8)
+	check(absf(p.pitch-start_pitch)<.005 and p.camera.global_position.distance_to(pose)<.09,"inspect paving with mouse look and keep both feet still")

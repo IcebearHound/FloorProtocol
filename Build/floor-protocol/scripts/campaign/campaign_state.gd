@@ -312,6 +312,7 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		if not spend("parts"): return "缺少维修材料。"
 		data.reinforcement+=1; data.door+=35; return "增加一道门框固定件，破门时可多争取 14 秒。"
 	if action=="ups" and stage=="home":
+		if FiveDay.active(data): return "这里不接备用电池。"
 		if flag("ups"): return "备用电源已经接好。"
 		if not spend("battery"): return "需要一份电池。"
 		data.flags.ups=true; data.power+=180; return "备用电源已接通，监控续航增加。"

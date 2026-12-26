@@ -146,6 +146,9 @@ func draw_pickup(key_name: String) -> bool:
 		await step()
 	await step(12)
 	await capture_endpoint("hand-"+key_name)
+	if key_name=="repair_pliers" or key_name=="window_boards":
+		var boards=c.five_day.window.emergency
+		if not check(c.aim()!=boards.KEY and boards.hint(boards.KEY).is_empty() and not c.prompt.text.contains("拿起应急板"),"no ghost plank pickup on a solid stack or in occupied hands: "+key_name): return false
 	var grip=c.item_intro.grip
 	if not check(not game.ui_block and not c.panel.visible and p.inventory.equipped!=key_name and p.inventory.available(key_name,p) and is_instance_valid(grip) and grip.visible and grip.item==key_name,"single pickup keeps movement and offers only the owned item: "+key_name):
 		print("GRIP_MISSING pending=",c.item_intro.pending," ui=",c.modal_key," gear=",p.inventory.equipped," shown=",c.item_intro.shown," cue=",grip.item if is_instance_valid(grip) else "absent")
@@ -656,7 +659,7 @@ func d1_emergency_boards() -> bool:
 		if not await walk("D1 board cabinet outward clearance",rig.exit_position()+rig.global_basis*Vector3(.50,0,.55)): return false
 		if not await walk("D1 board cabinet side approach",rig.exit_position()+rig.global_basis*Vector3(0,0,.55)): return false
 		await aim(c.targets[emergency.KEY])
-	if not check(c.aim()==emergency.KEY,"normal ray selects actual emergency boards"): return false
+	if not check(c.aim()==emergency.KEY and emergency.hint(emergency.KEY).contains("拿起应急板"),"normal ray selects actual emergency boards"): return false
 	key(KEY_E); key(KEY_E,false); await step(40)
 	if not await draw_pickup("window_boards"): return false
 	return check(emergency.carrying(c.public,p.peer_id) and int(emergency.last_contact.get("holder",0))==p.peer_id and emergency.bundle.get_child_count()==emergency.COUNT,"ordinary E takes the same six boards and binds them to actual hands")
@@ -691,6 +694,13 @@ func station_callback() -> bool:
 func sample_glazing(frame: int) -> bool:
 	if frame in [35,82,161,205]: await capture_endpoint("pane-work-"+str(frame))
 	return true
+
+func ward_select() -> bool:
+	key(KEY_6); key(KEY_6,false)
+	for i in 90:
+		if not is_instance_valid(c.five_day.clinic.extension_view): break
+		await step()
+	return check(not is_instance_valid(c.five_day.clinic.extension_view) and not game.ui_block and root.get_camera_3d()==p.camera,"06 releases the desk before the nurse answers")
 
 func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.done.has(task_id): return true
@@ -868,7 +878,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	else: await aim(c.five_day.station_target(task.station))
 	if event=="D1-02" and task_id in ["parcel","store"]:
 		var item_hint=c.five_day.hint(c.aim())
-		var expected_hint="[ E ] "+("把 101 的包裹放在餐桌上" if task_id=="store" else "抱起 101 的包裹")
+		var expected_hint="[ E ] "+("把 101 的包裹放在餐桌上" if task_id=="store" else "核对取件码")
 		if not check(item_hint==expected_hint,"actual parcel hint shows only the action that works now: "+task_id): return false
 		# ReviewPointer deliberately never captures the desktop. Its disengaged
 		# HUD has the ordinary resume-click prompt, so compare the production hint
@@ -1004,6 +1014,12 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not check(not c.panel.visible,"station action closes without an extra confirm"): return false
 	else:
 		key(KEY_E,true,task.mode=="hold"); await step()
+	if event=="D3-02" and task_id=="extension":
+		key(KEY_E,false)
+		if not check(is_instance_valid(c.five_day.clinic.extension_view) and game.ui_block and not c.public.five_day.done.has("extension"),"E inspects the actual nurses' switch without approving any line"): return false
+		await step(20)
+		await capture_endpoint("observation-panel")
+		if not await ward_select(): return false
 	if event=="D5-07" and task_id in ["power_light","power_camera"]:
 		if not check(c.panel.visible and c.modal_key=="five_medical_power","normal E opens actual medical power choice"): return false
 		await step(4); await capture_endpoint("medical-selector")

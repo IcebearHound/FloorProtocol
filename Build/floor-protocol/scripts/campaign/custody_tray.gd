@@ -24,6 +24,7 @@ func fit(key: String,library):
 			if bounds.size.y>bounds.size.z: model.rotation.x=PI/2
 			if key=="lure": model.rotate_z(PI*.5)
 			settle(library,model)
+			if key=="detector": preload("res://scripts/campaign/induction_meter.gd").fit(self)
 
 func cartridge():
 	const Form=preload("res://scripts/campaign/residential_mesh.gd")

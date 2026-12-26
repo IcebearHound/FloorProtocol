@@ -49,10 +49,31 @@ static func bleed_parts(f: Dictionary,n: int) -> Array:
 	if n==1: return ["other_steps" if f.branches.get("visitors","")=="open" else "other_order"]
 	return ["below"]
 
+static func extension_cues(f: Dictionary,route: String) -> Array:
+	if route=="exchange_101":
+		return [[0.,"送到一〇一。"],[1.26,"麻烦您再说一遍。"],[3.15,"跟刚才一模一样。"]]
+	var words="尾号 "
+	var cues=[[0.,words+"····"]]
+	var at=0.
+	# Use the same per-campaign take list as the call audio. A digit
+	# must not appear in the subtitles while the operator draws breath.
+	for part in number("operator",str(f.codes.parcel).right(4)):
+		if part is int: at+=part*.001; continue
+		if part.begins_with("digit"):
+			words+=part.right(1)
+			cues.append([at,words+"·".repeat(7-words.length())])
+		elif part=="operator_tail":
+			cues.append([at,words+" 的包裹，"])
+			cues.append([at+.79,"收件人一直没挂电话。"])
+		at+=load(DIR+part+".wav").get_length()
+	return cues
+
 static func has_fact(f: Dictionary,key: String) -> bool:
-	return key=="switchboard_leak" or key.begins_with("line_") and f.get("night_line",{}).has(key.trim_prefix("line_"))
+	return key in ["switchboard_leak","exchange_carbon","exchange_101"] or key.begins_with("line_") and f.get("night_line",{}).has(key.trim_prefix("line_"))
 
 static func replay(f: Dictionary,key: String) -> AudioStreamWAV:
+	if key=="exchange_carbon": return splice(number("operator",str(f.codes.parcel).right(4)))
+	if key=="exchange_101": return splice(["other_order"])
 	if key=="switchboard_leak":
 		return splice(bleed_parts(f,0)+[440]+bleed_parts(f,1)+[590]+bleed_parts(f,2))
 	var id=key.trim_prefix("line_")

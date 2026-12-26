@@ -16,6 +16,19 @@ var show_key=false
 var rung=false
 var gripped=false
 var delay=-1.
+var startled=-1.
+var listen_side=1.
+
+# The phone is behind the closed door. Her pupils move first, the
+# shoulder follows, then she looks back at the person holding the box.
+func overhear(at: Vector3):
+	var side=actor.to_local(at).x
+	listen_side=signf(side) if absf(side)>.12 else 1.
+	startled=0.
+
+func flinch(lag=0.) -> float:
+	var t=startled-lag
+	return smoothstep(.05,.31,t)*(1.-smoothstep(.68,1.14,t))
 var pair: AudioStreamPlayer3D
 var band: MeshInstance3D
 var pendant: MeshInstance3D
@@ -103,6 +116,9 @@ func cue(toward: float,letting_go: bool,nearby: bool,phase: String,eyes:=Vector3
 
 func _process(delta: float):
 	if not is_instance_valid(pair): return
+	if startled>=0.:
+		startled+=delta
+		if startled>1.38 or released: startled=-1.
 	var returning=reach>0.
 	reach=move_toward(reach,extend_to,delta*(5.5 if released else 1.06))
 	influence=smoothstep(.0,.84,reach)
@@ -134,14 +150,15 @@ func invite():
 	var frame=actor.global_basis.orthonormalized()
 	var lead=smoothstep(.0,.74,reach)
 	var tilt=.031*sin(elapsed*1.93)
-	var body=Basis.from_euler(Vector3(.089+tilt*.34,.145,.031))
+	var turning=flinch(.076)
+	var body=Basis.from_euler(Vector3(.089+tilt*.34,.145+.28*listen_side*flinch(.151),.031))
 	orient(chest_joint,frame*body*frame.inverse()*world_pose(chest_joint).basis.orthonormalized())
 	var follow=look_down(elapsed-.16)
 	var nod=.065+.145*follow+.042*sin(elapsed*3.7)*(1.-smoothstep(.7,2.2,elapsed))
 	if listener.is_finite():
 		var offset=actor.to_local(listener)-Vector3.UP*1.69
 		nod+=clampf(-offset.y/maxf(.5,offset.z)*.46,-.09,.25)
-	var glance=Basis.from_euler(Vector3(nod,-.043+tilt,.095*lead+tilt*.5))
+	var glance=Basis.from_euler(Vector3(nod*(1.-turning),-.043+tilt+1.08*listen_side*turning,.095*lead+tilt*.5))
 	orient(head_joint,frame*glance*body.inverse()*frame.inverse()*world_pose(head_joint).basis.orthonormalized())
 
 func cup_palm(chain: Dictionary,sense: float,ask: float):
@@ -179,6 +196,7 @@ func _process_modification_with_delta(_delta: float):
 		var advance=lerpf(.244,.377,lift)-(.017*ask if lead else .047)
 		var drop=lerpf(.35,.17 if lead else .234,lift)
 		drop+=.012*cos(elapsed*2.6+sense)-(.026*ask if lead else 0.)
+		advance-=.038*flinch(.2)
 		var out=.098 if lead else .083
 		var target=shoulder+actor.global_basis*Vector3(sense*out,-drop,advance).limit_length(.418)
 		solve(side,target)
@@ -192,8 +210,11 @@ func eyes_on_carrier():
 	if listener.is_finite() and parcel.is_finite(): point=listener.lerp(parcel,look_down(elapsed))
 	var aim=mouth.affine_inverse()*point-Vector3(0,.067,-.013) if point.is_finite() else Vector3.BACK
 	var gaze=aim.normalized()*12.
+	var eye_shift=flinch()
+	gaze.x=lerpf(gaze.x,3.2*listen_side,eye_shift)
+	gaze.y=lerpf(gaze.y,.18,eye_shift)
 	var ease_in=smoothstep(.0,.8,reach)
-	var smile=smoothstep(.69,1.71,elapsed)*(.78+.1*sin(elapsed*1.4))
+	var smile=smoothstep(.69,1.71,elapsed)*(.78+.1*sin(elapsed*1.4))*(1.-.94*flinch(.09))
 	var cue=Vector4(clampf(gaze.x,-3.2,3.2),clampf(gaze.y,-2.75,1.94),smile,.39/maxf(.69,aim.length()))
 	actor.detailed_face.set_instance_shader_parameter(&"offer",cue*ease_in)
 

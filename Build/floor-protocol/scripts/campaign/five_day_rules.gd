@@ -193,7 +193,7 @@ const ACTION_WORDS={
 	"D1-02/private_call":"拨打张阿姨的原号码",
 	"D1-02/speaker":"打开免提，让她听听电话里的声音",
 	"D1-02/threshold":"站在 101 门外，看她的茶桌",
-	"D1-02/parcel":"抱起 101 的包裹",
+	"D1-02/parcel":"核对取件码",
 	"D1-02/store":"把 101 的包裹放在餐桌上",
 	"D1-03/isolate":"把人引出去，关门",
 	"D1-03/window":"看看侧窗的玻璃碎在哪一边",
@@ -219,7 +219,7 @@ const ACTION_WORDS={
 	"D2-03/empty":"在窗口转身，看黄灯下的三号位",
 	"D2-03/isolate":"拉下三号位的隔离栅",
 	"D2-03/power":"回窗口接过应急包",
-	"D2-03/charge":"回家，在备餐台给电源充电",
+	"D2-03/charge":"在家里的备餐台给电源充电",
 	"D2-04/isolate":"去后巷，检查配电箱",
 	"D2-04/module":"换上备用模块",
 	"D2-04/cover":"扣紧盖板",
@@ -235,7 +235,7 @@ const ACTION_WORDS={
 	"D3-02/trolley":"握住黄把手，推到洁净桌旁",
 	"D3-02/label":"看清桌上的签收号",
 	"D3-02/wheelchair":"推轮椅，送病人进观察区",
-	"D3-02/extension":"用内线问清家属在哪个隔离区",
+	"D3-02/extension":"按观察区门牌拨内线，核对家属位置",
 	"D3-02/record":"看她在哪儿记下受伤时间",
 	"D3-02/kit":"收好医疗包、图示卡和护士站频道",
 	"D3-03/gather":"去小满披萨，找个靠窗的座位",
@@ -324,7 +324,7 @@ const RESULTS={
 	"D1-01/ask":"门外的人自称是老周","D1-01/slip":"看清了维修单","D1-01/callback":"物业接了电话",
 	"D1-01/admit":"给周师傅开了门","D1-01/pliers":"钳子递过去了","D1-01/network":"家里重新联网了",
 	"D1-01/close":"前门关好了",
-	"D1-02/sms":"记下了取件码","D1-02/parcel":"收到了 101 的包裹","D1-02/question":"她说她回来了",
+	"D1-02/sms":"记下了取件码","D1-02/parcel":"101 的取件码对上了","D1-02/question":"她说她回来了",
 	"D1-02/pressure":"问起了短信里的交代","D1-02/excuse":"婉拒了邀请","D1-02/private_call":"张阿姨接了电话",
 	"D1-02/accuse":"当面质问了她","D1-02/speaker":"两边都能听见了","D1-02/threshold":"倒水声响起，杯子却倒扣着",
 	"D1-02/enter":"跨过了门槛","D1-02/retreat":"退回了门外","D1-02/escape":"回到家，前门关好了",
@@ -443,6 +443,7 @@ static func action_words(data: Dictionary,task: Dictionary) -> String:
 	return ACTION_WORDS.get(str(data.five_day.event)+"/"+str(task.id),task.title)
 
 static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> String:
+	if data.five_day.event=="D1-02" and task.id=="parcel": return "去驿站取 101 的包裹"
 	if data.five_day.event=="D4-01" and task.id=="slit":
 		return "留在屋里，等他们走远" if data.five_day.get("world",{}).get("group_visit",{}).get("slit",false) else "合上侧窗的观察缝"
 	if data.five_day.event=="D5-07":
@@ -491,6 +492,12 @@ static func primary(options: Array) -> Dictionary:
 		if task.required or task.has("group"): return task
 	return options[0] if not options.is_empty() else {}
 
+# An old checkpoint can already be committed with the 2.05 m leaf still
+# descending. Use its actual replicated height, not the group flag alone.
+static func platform_sealed(f: Dictionary) -> bool:
+	var platform=f.get("world",{}).get("false_platform",{})
+	return platform.get("group",false) and 2.05*(1.-float(platform.get("gate",0)))<=.025
+
 # The hatch is where the host verifies that the route has stayed closed.
 # A player choosing to wait should be directed to the receiver, not the
 # handle whose primary input is to open it.
@@ -498,6 +505,7 @@ static func guide_station(f: Dictionary,task: Dictionary) -> String:
 	# These stations identify the physical target of the live link, not
 	# a safe place for the player to stand during the fourth night.
 	if f.event=="D4-04" and task.get("id","") in ["bot","handoff","outside","distance","signal"]: return "phone"
+	if f.event=="D5-05" and platform_sealed(f): return ""
 	if f.event=="D5-05" and task.get("id","")=="wait": return "portable_radio"
 	return str(task.get("station",""))
 
@@ -534,10 +542,13 @@ static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
 		if actor.get("phase","") in ["wall","turn"]: return "看巷子尽头的第三盏灯"
 		if f.done.has("wedge"): return "别停，跑到便利店外！"
 	if f.event=="D5-05":
+		var platform=f.get("world",{}).get("false_platform",{})
+		if platform_sealed(f): return "栅栏落下了"
+		for row in platform.get("danger",{}).values():
+			if peer>0 and int(row.get("peer",0))==peer and row.phase!="caught" and (row.phase=="chase" or row.elapsed>.12): return "趁栅栏还开着，退回白线外！"
 		match refuge_goal(f):
 			"inspect": return "在白线外核对列车与批次\n也可以沿原路返回"
 			"back":
-				if f.get("world",{}).get("false_platform",{}).get("group",false): return "栅栏落下了"
 				if float(f.get("world",{}).get("underground",{}).get("gates",{}).get("metro",0))>.01: return "没有列车。沿原路返回\n最后一人关好地铁分隔闸"
 				return "沿梯道回到卫生间\n全员到齐后关好活地板"
 			"archive": return "在扩音器旁核对白天通告\n也可以打开活地板"
@@ -825,7 +836,10 @@ static func enter(model,event_id: String):
 static func apply_effects(model,event_id: String,task_id: String,who: Dictionary) -> Array:
 	var f=model.data.five_day; var items=f.items; var effects=[]; var key=event_id+"/"+task_id
 	match key:
-		"D1-01/callback": evidence(model,"repair_callback","物业登记号码回拨","维修单尾号 "+f.codes.repair+"，周师傅今天上门查宽带。")
+		"D1-01/callback":
+			var site={"five_hall_set":"玄关座机","five_bed_set":"床头分机"}.get(who.get("extension",""),"")
+			var label="物业登记号码回拨" if site.is_empty() else site+" · 总机 07"
+			evidence(model,"repair_callback",label,"维修单尾号 "+f.codes.repair+"，周师傅今天上门查宽带。")
 		"D1-01/network":
 			f.branches.network_repaired=true; model.data.funds+=20
 			if not model.data.has("wallet_log"): model.data.wallet_log=[]

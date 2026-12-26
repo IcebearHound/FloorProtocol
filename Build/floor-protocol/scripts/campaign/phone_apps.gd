@@ -459,7 +459,10 @@ func refresh_chat():
 		var tail
 		for item in messages:
 			if repair and item.get("message_id","")=="D1-01/repair_reply": c.five_day.phone_intro.reply(self,item)
-			else: tail=bubble(str(item.from)+" · "+str(item.time),str(item.text))
+			else:
+				tail=bubble(str(item.from)+" · "+str(item.time),str(item.text))
+				var carbon=preload("res://scripts/campaign/carbon_message.gd")
+				if carbon.matches(c.public,item): carbon.new().attach(tail,c.public)
 		c.services.notifications.mark_npc_sms_read(messages)
 		if c.five_day.enabled() and c.public.five_day.event=="D1-02" and contact=="npc:"+Echo.AUNT:
 			var times=Echo.stamps(c.public.five_day)

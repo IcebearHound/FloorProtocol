@@ -63,7 +63,6 @@ func setup(owner,visual_window):
 		var plank=stock_plank(holder,library,length)
 		var dimensions=Vector3(length,.28,.035)
 		var body=StaticBody3D.new(); holder.add_child(body); body.collision_layer=0; body.collision_mask=2
-		body.set_meta("campaign_target",KEY)
 		var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=dimensions; body.add_child(shape)
 		joiner.prepare(holder,plank,length,row)
 		# In the cabinet the six planks stand up. Tilt the same bundle
@@ -113,14 +112,22 @@ func live(id: int) -> bool:
 	var p=w.c.game.players[id]
 	return not p.inventory.bag_open and not p.inventory.busy(p) and not p.monitor
 
+func pickup_ready(f: Dictionary,mode: String) -> bool:
+	if f.event!="D1-03" or not f.world.get("window",{}).get("broken",false) or f.branches.get("glass_repaired",false): return false
+	if mode!="cabinet": return mode=="ground"
+	var rig=w.c.wardrobe.cabinets.rig(CABINET)
+	return is_instance_valid(rig) and rig.opening>=.92
+
+func offered() -> bool:
+	if w==null: return false
+	var f=w.c.public.five_day
+	return pickup_ready(f,f.world.get("emergency_boards",{}).get("mode",""))
+
 func pickup(id: int):
 	initialize(); var c=w.c; var s=state()
-	if not live(id) or c.model.data.five_day.event!="D1-03" or not c.model.data.five_day.world.get("window",{}).get("broken",false) or s.get("mode","") not in ["cabinet","ground"]: return
+	if not live(id) or not pickup_ready(c.model.data.five_day,s.get("mode","")): return
 	var p=c.game.players[id]
 	if p.carrying_cargo() or preload("res://scripts/campaign/five_day_repair_tool.gd").carrying(c.model.data,id) or preload("res://scripts/campaign/five_day_well_repair.gd").carrying(c.model.data,id): return
-	if s.mode=="cabinet":
-		var rig=c.wardrobe.cabinets.rig(CABINET)
-		if not is_instance_valid(rig) or rig.opening<.92: return
 	# Derive the target from host custody, never from a submitted position.
 	place_target(s)
 	if not c.Reach.accessible(p,target,2.2): return
@@ -178,13 +185,13 @@ func install(id: int) -> bool:
 func input(event: InputEvent) -> bool:
 	if w==null or not event is InputEventKey or not event.pressed or event.echo: return false
 	var c=w.c; var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code==KEY_E and c.aim()==KEY: c.request("five_window_boards","pickup",""); return true
+	if code==KEY_E and c.aim()==KEY and offered(): c.request("five_window_boards","pickup",""); return true
 	if code==KEY_J and carrying(c.public,c.game.multiplayer.get_unique_id()): c.request("five_window_boards","drop",""); return true
 	return false
 
 func hint(key: String) -> String:
 	if w==null: return ""
-	if key==KEY: return "[ E ] 拿起应急板"
+	if key==KEY and offered(): return "[ E ] 拿起应急板"
 	if key=="five_side_window" and carrying(w.c.public,w.c.game.multiplayer.get_unique_id()):
 		return "[ 按住 E ] 固定应急板" if w.c.game.local_player.inventory.equipped=="window_boards" else "[ E ] 拿出应急板"
 	return ""
@@ -309,7 +316,13 @@ func position_planks(s: Dictionary):
 	if not is_instance_valid(bundle): return
 	var f=w.c.public.five_day
 	var rows=rows_in_place(s)
-	var completed=s.get("mode","")=="installed"
+	var mode=str(s.get("mode","cabinet"))
+	var completed=mode=="installed"
+	var available=pickup_ready(f,mode)
+	target.collision_layer=4 if available else 0
+	# The solid planks also catch the reticle. An idle stack belongs to
+	# the cabinet; installed timber remains solid, not a second pickup.
+	var focus=KEY if available else (CABINET if mode=="cabinet" else "")
 	for row in COUNT:
 		var holder=bundle.get_child(row)
 		var amount=clampf(rows-row,0.,1.)
@@ -323,7 +336,9 @@ func position_planks(s: Dictionary):
 		holder.get_node("FrameFasteners").visible=amount>=.98 and not free
 		var solid=not free and not f.branches.get("glass_repaired",false) and (completed or s.get("mode","") in ["cabinet","ground"])
 		for child in holder.get_children():
-			if child is StaticBody3D: child.collision_layer=1 if solid else 0
+			if child is StaticBody3D:
+				child.collision_layer=1 if solid else 0
+				if child.get_meta("campaign_target","")!=focus: child.set_meta("campaign_target",focus)
 
 func visuals():
 	if not is_instance_valid(bundle) or w==null: return
@@ -338,8 +353,6 @@ func visuals():
 		if mode=="held": bundle.basis*=FLAT
 	ensure_hands(); position_planks(s); place_target(s)
 	sound_of_work(f,s)
-	var rig=w.c.wardrobe.cabinets.rig(CABINET)
-	target.collision_layer=4 if f.event=="D1-03" and f.world.get("window",{}).get("broken",false) and (mode=="ground" or mode=="cabinet" and is_instance_valid(rig) and rig.opening>=.92) else 0
 
 
 # This observes host-accepted progress once per presentation, not the

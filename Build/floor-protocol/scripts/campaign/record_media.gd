@@ -49,7 +49,10 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 		caption="现场近照" if row.reel.kind=="照片" else "发现时的视角"
 	else:
 		var f=c.public.get("five_day",{})
-		if row.fact=="switchboard_leak":
+		if row.fact in ["exchange_carbon","exchange_101"]:
+			still=preload("res://assets/switchboard/extension07.png")
+			caption="分机  /  07" if row.fact=="exchange_carbon" else "分机  /  101"
+		elif row.fact=="switchboard_leak":
 			still=preload("res://assets/fieldwork/exchange_night.png")
 			caption="串音  /  印象"
 		elif row.fact=="line_brake":

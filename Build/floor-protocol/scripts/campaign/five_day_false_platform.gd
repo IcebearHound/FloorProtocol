@@ -7,6 +7,7 @@ const FLOOR=-10.07639
 var WAIT:
 	get: return Space.point(c,"B10",Vector3(23,FLOOR+.025,-74))
 const LINE=28.0
+const LINE_NOTICE="platform_chain"
 const BINDINGS={"false_platform":"five_false_platform"}
 var _world: WeakRef
 var w:
@@ -18,12 +19,13 @@ var labels=[]
 var gate: AnimatableBody3D
 var screen: Node3D
 var near_line={}
-var heard_step=false
+var cues=preload("res://scripts/campaign/false_platform_cues.gd").new()
 var crowd=[]
 var prompted=false
-var retry_status: Label
+const Ballot=preload("res://scripts/campaign/retry_face.gd")
+var retry_status: Ballot
 var retry_confirm: Button
-const RETRY_CONSENT="同意全队从广播前恢复"
+const RETRY_CONSENT="同意全队回到广播前"
 var portal: MeshInstance3D
 var portal_original={}
 var platform_support: StaticBody3D
@@ -32,7 +34,15 @@ var containment
 var visuals_initialized=false
 var visuals_active=false
 var visuals_passage=false
+# Leave enough space between shoulders
+# for the person watching from WAIT to see one face turn ahead of the rest.
+const MARKS=[
+	Vector2(33.20,-73.57),Vector2(34.37,-75.63),
+	Vector2(34.93,-72.72),Vector2(36.21,-75.02),
+	Vector2(36.77,-73.94),Vector2(38.51,-75.81),
+	Vector2(39.19,-72.81),Vector2(40.04,-74.59)]
 const CROWD=8
+const FLANKS=[Vector2.ZERO,Vector2(.76,.88),Vector2(1.65,.45),Vector2(1.52,1.39),Vector2(2.38,0)]
 const WARNING=5.0
 const CHASE=12.0
 func state() -> Dictionary: return c.model.data.five_day.world.get("false_platform",{})
@@ -74,7 +84,11 @@ func setup(world):
 			var record={"node":node,"visible":node.visible,"layers":{}}
 			for body in node.find_children("*","PhysicsBody3D",true,false): record.layers[body]=body.collision_layer
 			train.append(record)
-	w.anchor("five_false_platform","二号站台 · 内侧栅栏线外",WAIT+Vector3(0,1.3,0),WAIT); targets.append("five_false_platform")
+	# Navigation ends on WAIT. Observe through the open grille at eye level,
+	# not by looking down at an invisible target between the player's feet.
+	w.anchor("five_false_platform","二号站台 · 内侧栅栏线外",WAIT+Vector3(4.,1.5,0),WAIT)
+	c.targets.five_false_platform.get_child(0).shape.size=Vector3(.22,.72,1.36)
+	targets.append("five_false_platform")
 
 	gate=AnimatableBody3D.new(); gate.name="FalsePlatformInnerGate"; gate.sync_to_physics=false; gate.collision_layer=1; gate.collision_mask=2; w.root.add_child(gate)
 	gate.position=Space.point(c,"B10",Vector3(LINE,FLOOR,-73.8))
@@ -156,7 +170,8 @@ func mount_batch_station(lib) -> Node3D:
 		batch_piece(stripe,"FadedStopMark",Vector3(0,0,(i-5.5)*.59),Vector3(.14,.0025,.43),paint)
 	return fixture
 
-func queue_point(i: int) -> Vector3: return Space.point(c,"B10",Vector3(34+(i/2)*2,FLOOR+.025,-73-(i%2)*2))
+func queue_point(i: int) -> Vector3:
+	return Space.point(c,"B10",Vector3(MARKS[i].x,FLOOR+.025,MARKS[i].y))
 
 func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); mesh.add_child(body)
@@ -304,7 +319,7 @@ func guard(task: String,id: int) -> String:
 		if not w.underground.state().get("metro_power",false): return "检修旁路尚未恢复，地下通路不能使用。"
 		if not c.Layout.in_bathroom(c,c.game.players[id].global_position): return "请在原卫生间活地板旁操作。"
 	if task=="inspect":
-		if float(state().get("seen",{}).get(c.member_tokens.get(id,""),0))<3: return "请在内侧栅栏线外停下，实际观察空轨道、空批次与无人值守的核验岗。"
+		if float(state().get("seen",{}).get(c.member_tokens.get(id,""),0))<3: return "别过白线。停下，看看核验区里的人。"
 	if task=="back":
 		if not state().get("danger",{}).is_empty(): return "仍有队员在危险区。请先撤回；已有队员遇难时请由全队选择统一重试。"
 		for p in c.game.players.values():
@@ -315,6 +330,17 @@ func guard(task: String,id: int) -> String:
 
 func effect(task: String,who: Dictionary):
 	if task=="descend":
+		# A pre-broadcast save can contain the old, unopened two-file queue.
+		# Place only these untouched extras, never a seen or pursuing body.
+		var s=state()
+		if not s.opened and not s.returned and not s.group and s.seen.is_empty() and s.danger.is_empty() and s.crowd.size()==CROWD:
+			for i in crowd.size():
+				var row=s.crowd[i]
+				var old=Space.point(c,"B10",Vector3(34+floori(i*.5)*2,FLOOR+.025,-73-(i%2)*2))
+				if row.moving or not Vector3(row.position[0],row.position[1],row.position[2]).is_equal_approx(old): continue
+				var at=queue_point(i)
+				crowd[i].position=at
+				row.position=[at.x,at.y,at.z]
 		state().opened=true
 		c.send_message(int(who.id),"横杆已移到盖板旁。对准原梯道按 E，然后按住 S 下行，W可反向返回。地铁方向分隔闸可用 E 开合。")
 	elif task=="back": state().returned=true; state().opened=false
@@ -354,7 +380,7 @@ func input(event: InputEvent) -> bool:
 func panel(key: String) -> bool:
 	if key!="five_false_retry": return false
 	if c.actions.gathering: return true
-	preload("res://scripts/campaign/retry_face.gd").new().open(self)
+	Ballot.new().open(self)
 	refresh_retry_panel()
 	return true
 
@@ -378,7 +404,7 @@ func refresh_retry_panel():
 		# Lobby and campaign messages can arrive in different frames. Wait for
 		# the already-replicated roster that votes were rebased against.
 		if online.size()!=c.game.roster.size() or not online.all(func(id): return c.game.roster.has(int(id))):
-			retry_status.text="正在同步在线名单…"
+			retry_status.tally(0,-1,false)
 			retry_confirm.disabled=true; retry_confirm.text=RETRY_CONSENT
 			return
 		total=online.size()
@@ -386,8 +412,7 @@ func refresh_retry_panel():
 		token=c.game.reconnect_token.sha256_text()
 	var voted=votes.has(token)
 	var waiting=voted and confirmed<total
-	var text="全员同意才回退    %d / %d    ·    %s"%[confirmed,total,"你已同意，等待其他在线队员。" if waiting else "你已同意。" if voted else "你尚未同意。"]
-	if retry_status.text!=text: retry_status.text=text
+	retry_status.tally(confirmed,total,voted)
 	retry_confirm.disabled=waiting
 	retry_confirm.text="已同意" if waiting else RETRY_CONSENT
 	retry_confirm.tooltip_text=retry_confirm.text
@@ -414,12 +439,11 @@ func tick(delta: float):
 		if lane.x<LINE-5 or not state().opened: near_line.erase(token)
 		if state().opened and lane.x>LINE-3.6 and lane.x<LINE and absf(lane.y-FLOOR)<1.8 and lane.z> -80 and lane.z< -70 and not near_line.has(token):
 			near_line[token]=true
-			c.send_message(int(id),"白线正上方的栅栏在响。全员过线，退路就会被封死。")
-		if at.distance_to(WAIT)<3 and at.x<LINE+Space.offset(c,"B10").x and c.game.clear_line(p.global_position+Vector3.UP*1.5,c.ORIGIN+Space.point(c,"B10",Vector3(27,FLOOR+1,-75))):
+			c.send_message(int(id),"最后一个人越过白线，身后的闸就会锁死。",LINE_NOTICE)
+		if state().opened and at.distance_squared_to(WAIT)<9 and lane.x<LINE and float(state().seen.get(token,0))<3 and w.interaction.looking(p,c.targets.five_false_platform):
 			state().seen[token]=minf(3,float(state().seen.get(token,0))+dt)
 		if state().opened and inside(p) and not state().danger.has(token):
 			state().danger[token]={"phase":"warning","elapsed":0.0,"peer":id}
-			c.send_message(int(id),"人群转过来了。趁栅栏还没落下，退回白线外！")
 	var s=state()
 	if not s.opened: return
 	# A disconnected identity keeps its existing danger; it cannot freeze a
@@ -436,8 +460,8 @@ func tick(delta: float):
 		gate.position.y=FLOOR; s.gate=1.0; s.group=true
 		for id in c.game.players:
 			var token=str(c.member_tokens.get(id,"")); s.danger[token]={"phase":"chase","elapsed":0.0,"peer":id}
-			c.send_message(int(id),"身后栅栏猛然合上。人群同时转头，朝你们扑来。")
 	var group_sealed=s.group and is_instance_valid(gate) and gate.collision_layer!=0 and gate.position.y<=FLOOR+.025
+	var new_loss=false
 	for id in c.game.players:
 		var token=str(c.member_tokens.get(id,"")); var p=c.game.players[id]
 		if not s.danger.has(token): continue
@@ -448,13 +472,13 @@ func tick(delta: float):
 		if not group_sealed and row.phase in ["warning","chase"] and not p.downed and not p.hidden and not p.traversing and Space.legacy(c,"B10",p.global_position-c.ORIGIN).x<LINE-.3:
 			s.danger.erase(token); s.votes.clear(); c.send_message(int(id),"已退回内线外。沿原路返回卫生间后仍可补听正式更正。"); continue
 		row.elapsed=minf(CHASE+WARNING,float(row.elapsed)+dt)
-		if row.phase=="warning" and row.elapsed>=WARNING: row.phase="chase"; row.elapsed=0.0; c.send_message(int(id),"深入停留过久，人群正在追来。只有你的角色进入绝境；屋内队友不受此失败伤害。")
+		if row.phase=="warning" and row.elapsed>=WARNING: row.phase="chase"; row.elapsed=0.0
 		if row.phase=="chase":
 			var contact=crowd.any(func(actor): return actor.global_position.distance_to(p.global_position)<1.05 and c.game.clear_line(actor.global_position+Vector3.UP,p.global_position+Vector3.UP))
 			# Online bodies are caught by the actual crowd, never a remote timer.
 			if row.elapsed>=2.5 and contact:
 				row.phase="caught"; c.vitals.down(p); s.votes.clear()
-				for peer in c.game.players: c.send_message(int(peer),"假站台内已有队员遇难，按 J 选择全队统一恢复。")
+				new_loss=true
 	var close_gate=s.group
 	s.gate=move_toward(float(s.gate),1.0 if close_gate else 0.0,dt*.8)
 	# Assign each living danger identity its own original queue body. Eight
@@ -472,11 +496,11 @@ func tick(delta: float):
 			# The same physical speed advantage applies after save/reconnect and
 			# to progression-enhanced sprinting. It does not depend on elapsed.
 			var sprint=5.0*target.speed_multiplier()
-			actor.travel_speed=maxf(9.0,sprint+4.0); actor.avatar.locomotion="run"
-			actor.move_direct(containment.chase_goal(i,actor,target),dt)
+			actor.travel_speed=maxf(9.0,sprint+4.0)
+			pursue(i,actor,target,chasers.size(),dt)
 		else:
 			actor.moving=false
-			if not s.danger.is_empty(): actor.rotation.y=-PI/2
+			if not s.danger.is_empty(): actor.rotation.y=rotate_toward(actor.rotation.y,-PI*.5,dt*(8.+.6*i))
 			elif i==0 and s.seen.values().any(func(t): return t>=2.0):
 				# One person breaks ranks before the rest, while there is still
 				# room to reconsider. Facing is replicated through the crowd row.
@@ -488,6 +512,34 @@ func tick(delta: float):
 	var gate_closed=is_instance_valid(gate) and gate.collision_layer!=0 and gate.position.y<=FLOOR+.025
 	if s.group and all_caught and gate_closed:
 		w.Rules.fail(c.model,"栅栏已经合实，深入站台的队员在追逐中遇难。可恢复至假广播前。","false_platform"); w.commit()
+	elif new_loss:
+		for peer in c.game.players: c.send_message(int(peer),"假站台内已有队员遇难，按 J 选择全队统一恢复。")
+
+func pursue(index: int,actor,target,count: int,dt: float):
+	var goal=containment.chase_goal(index,actor,target)
+	var offset=goal-target.global_position
+	offset.y=0
+	if offset.length_squared()>.25*.25 or not actor.near(target.global_position,3.3):
+		actor.move_direct(goal,dt)
+		return
+	# One pursuer per player still closes directly into physical reach.
+	# Flankers spread to either side only on a clear last approach; piling
+	# eight non-blocking bodies on the lens hides the very first strike.
+	var place=floori(float(index)/count)
+	if place>0:
+		var side=-1 if place%2 else 1
+		var mark=FLANKS[ceili(place*.5)]
+		var spot=goal+Vector3(mark.x,0,mark.y*side)
+		if containment.sweep(actor,actor.global_position,spot):
+			actor.move_direct(spot,dt,.12)
+			if actor.near(spot,.22):
+				var toward=target.global_position-actor.global_position
+				actor.rotation.y=rotate_toward(actor.rotation.y,atan2(toward.x,toward.z),dt*12.)
+			return
+	actor.move_direct(goal,dt,.78 if c.game.clear_line(actor.global_position+Vector3.UP,target.global_position+Vector3.UP) else .05)
+	if not actor.moving:
+		var toward=target.global_position-actor.global_position
+		actor.rotation.y=rotate_toward(actor.rotation.y,atan2(toward.x,toward.z),dt*12.)
 
 func visuals():
 	var visible=active(c.public); var f=c.public.five_day; var s=f.world.get("false_platform",{})
@@ -495,6 +547,7 @@ func visuals():
 	# The later real-platform passage still gets its own transition. Once
 	# inactive, leave the settled source geometry and colliders alone.
 	if visuals_initialized and not visible and not visuals_active and passage==visuals_passage: return
+	if visible and not visuals_active: preload("res://scripts/campaign/rainmark_sign.gd").fit(gate)
 	visuals_initialized=true; visuals_active=visible; visuals_passage=passage
 	portal_original.node.visible=not passage and portal_original.visible; portal.visible=passage
 	for body in portal_original.layers: body.collision_layer=0 if passage else portal_original.layers[body]
@@ -512,9 +565,9 @@ func visuals():
 		var actor=crowd[i]; actor.visible=visible; actor.collision_layer=2 if visible else 0
 		if visible and s.get("crowd",[]).size()==CROWD:
 			var row=s.crowd[i]; actor.position=Vector3(row.position[0],row.position[1],row.position[2]); actor.rotation.y=row.yaw; actor.moving=row.moving
-	if visible and not heard_step and not crowd.is_empty() and s.get("danger",{}).is_empty() and absf(angle_difference(crowd[0].rotation.y,PI*.5))>1.25:
-		heard_step=true
-		c.game.sound.spatial("step_scrape",crowd[0].global_position,-13)
+			actor.avatar.locomotion="run" if row.moving else "idle"
+	if visible: cues.present(self,s)
+	else: cues.reset()
 	var local_failed=visible and s.get("danger",{}).values().any(func(row): return row.phase=="caught") and not s.get("group",false)
 	if local_failed and not prompted and not c.failure:
 		prompted=true; c.open_panel("five_false_retry")
@@ -524,7 +577,7 @@ func visuals():
 		var rod=w.underground.brace.body; rod.position=w.underground.brace.STOCK; rod.rotation.z=0; rod.collision_layer=0
 
 func restore():
-	visuals_initialized=false; near_line.clear(); heard_step=false
+	visuals_initialized=false; near_line.clear(); cues.reset()
 	if containment!=null: containment.restore(); containment=null
 	preload("res://scripts/campaign/platform_collision.gd").restore(platform_shapes); platform_shapes=[]
 	if is_instance_valid(portal_original.get("node")):

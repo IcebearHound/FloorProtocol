@@ -1,6 +1,8 @@
 # 本层须知 · FLOOR PROTOCOL
 
-**07 回线** · `0.11.0-dev.20261220` · 联机协议 **98**
+**07 回线** · `0.12.0-dev.20261226` · 联机协议 **99**
+
+门外的人说他是来修宽带的。看清维修单后，拿起玄关的座机拨 **07**，或按 **Tab** 用手机回拨物业。核对过尾号，门还得你自己开。
 
 五天值守，八人以内协作。接到来电时，先比对短信、监控和原始录音，再决定要不要开门。收集证据会影响结局，但不使用回线也能撤离。
 
@@ -90,4 +92,20 @@ python Tools/game/Pack-GameRelease.py ../FloorProtocol-Windows --project Build/f
 python Tools/game/Verify-GamePackage.py ../FloorProtocol/FloorProtocol.pck --expected-feature five-day-original-v6-preview --installed
 ```
 
-先确认清单中的版本和提交号，启动解压目录里的游戏，再清理下载分卷及打包用的临时目录。
+## 发布大版本
+
+用 **GitHub CLI** 登录有发布权限的账号。每个大版本从已通过验收的提交发一次 Release；小改动正常推送，不重复打包。先把本次分卷解到空目录，复测解压出的 EXE。更新说明第一行是标题（含版本号），正文附完整提交号、改动与解压步骤，不要放入测试存档或本机路径。
+
+```powershell
+python Tools/game/Test-GamePlayer.py ../FloorProtocol/FloorProtocol.exe --case boot --output ../fp-check/installed
+$release = @("../fp-volumes", "--installed", "../FloorProtocol", "--boot", "../fp-check/installed", "--notes", "../release-zh.md")
+python Tools/game/Publish-GameRelease.py @release
+```
+
+上一步只核对本地包。确认更新说明、版本和提交号后，再执行：
+
+```powershell
+python Tools/game/Publish-GameRelease.py @release --publish
+```
+
+工具先上传到草稿，所有分卷齐备后再发布，并核对远端标签和实际下载内容。开发版本会标为预发布。上传中断时，用同一份分卷和说明重跑；它不会覆盖同名附件、移动标签或修改已发布的版本。发现未完成或不匹配的附件时，先在草稿里检查。只需复核已发布的版本可改用 `--verify`。验证通过后再清理分卷和临时目录。

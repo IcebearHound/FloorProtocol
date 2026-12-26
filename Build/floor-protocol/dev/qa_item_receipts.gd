@@ -160,12 +160,17 @@ func run():
 	# The already acknowledged set is now a passive pickup, with a live expiry.
 	intro.pending=tools.duplicate(true); intro.tick()
 	check(not c.panel.visible and intro.recent.camera.count==2 and intro.recent.size()==3,"repeated acquisitions keep the player in control")
+	check(intro.pickup_stack.get_node("Pickup_camera/Delta").text=="+2","receipt shows the gain rather than the current inventory count")
+	await capture("collected")
 	var deadline=intro.until
 	intro.retire_spent({"camera":2},{"camera":0})
 	check(not intro.recent.has("camera") and intro.recent.size()==2 and intro.until==deadline,"handoff removes only the spent row and never restarts the timer")
+	intro.until=Time.get_ticks_msec()+185; intro.tick()
+	check(intro.pickup.modulate.a>0. and intro.pickup.modulate.a<1.,"passive rail recedes before its deadline")
 	intro.until=0; intro.tick()
 	check(intro.recent.is_empty() and not intro.pickup.visible,"the passive rail retires")
 	intro.pending=[{"key":"flashlight","count":1},{"key":"journal","count":1},{"key":"camera","count":2}]; intro.tick()
+	check(intro.pickup.modulate.a==1.,"new acquisition is immediately legible")
 	check(intro.pending.size()==2 and intro.pending.front().key=="journal" and intro.recent.keys()==["flashlight"],"journal never merges with adjacent acquisitions")
 	intro.until=0; intro.pending=[{"key":"battery","count":1,"facility":true},{"key":"aid","count":1,"facility":true},{"key":"camera","count":1}]; intro.tick()
 	check(intro.recent.keys()==["battery","aid"] and intro.pending.size()==1 and intro.pending.front().key=="camera" and not c.panel.visible,"facility pickups share a rail but never merge with campaign receipts")

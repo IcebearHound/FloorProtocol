@@ -299,8 +299,9 @@ func repel(p) -> bool:
 	for m in game.state.get("monsters",[]):
 		if p.position.distance_to(m.pos)<7 and visible_to(m,p):
 			m.mode="stun"; m.until=game.state.elapsed+4; m.target=0
+			m["pulse_owner"]=p.peer_id
+			m["pulse_end"]=m.until
 			hit=true
-	if hit: game.notify_player(p.peer_id,"脉冲打断异常动作。利用这 4 秒离开。",4)
 	return hit
 
 func _process(delta):

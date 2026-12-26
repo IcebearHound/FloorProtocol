@@ -149,6 +149,19 @@ const RESERVE_PROPS={
 	"E-01":["five_evac_cargo"],
 }
 
+# A broad interaction volume at the hall table opens the portable phone.
+# Let the actual Bakelite set win a direct hit, both locally and at the host.
+# Never tunnel through a door or any other object to reach it.
+static func at_hall_set(p,query: PhysicsRayQueryParameters3D,hit: Dictionary) -> Dictionary:
+	if hit.is_empty() or not hit.collider is Area3D or hit.collider.get_meta("campaign_target","")!="phone": return hit
+	var precise=PhysicsRayQueryParameters3D.create(query.from,query.to,query.collision_mask)
+	precise.collide_with_areas=true
+	precise.exclude=[p.get_rid(),hit.collider.get_rid()]
+	var body=p.get_world_3d().direct_space_state.intersect_ray(precise)
+	if not body.is_empty() and body.collider is Area3D and body.collider.get_meta("campaign_target","")=="five_hall_set":
+		return body
+	return hit
+
 static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 	if not live(p) or not is_instance_valid(target): return false
 	var eye=p.global_position+Vector3.UP*(1.1 if p.crouching else 1.64)
@@ -163,6 +176,7 @@ static func aimed(p,target: Node3D,range_limit: float=2.5) -> bool:
 	# Match Chapter.query_aim for precise story props behind the original bath
 	# and radio areas. Never exclude a solid, a door or an unrelated area.
 	var target_key=str(target.get_meta("campaign_target",""))
+	if target_key=="five_hall_set": hit=at_hall_set(p,query,hit)
 	if target_key.begins_with("five_") and p.get("game")!=null and p.game.get("campaign")!=null:
 		var view=p.game.campaign.public
 		var care=view.get("five_day",{})

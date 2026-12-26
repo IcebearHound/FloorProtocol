@@ -5,7 +5,7 @@
       "duration": 12,
       "source": "res://dev/render_menu_cctv.gd; existing repair_surveillance_cg and surveillance_impostor",
       "file": "cctv.mp4",
-      "sha256": "7CE543EE4ADA23558B6F5BD3459452842271DF10BD4D7CDD4C0C3492E29C23C2",
+      "sha256": "031F8AC4EA0A0B95D9855FD59DC4169B4A0AADF6FE1ADB3727A2A350298EBA46",
       "operation": "H.264 CRF 24, 24 fps, GOP 24; limited-range YUV420P; faststart"
     },
     "main": {

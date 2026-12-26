@@ -104,6 +104,7 @@ func ward(east: bool):
 			rod(at+Vector3.UP*1.04,at+Vector3.UP*1.17,.009,STEEL)
 
 static func facility(parent: Node3D):
+	preload("res://scripts/campaign/induction_meter.gd").security_desk(parent.get_node_or_null("Areas/security/Props/exploration_EMF_Detector"))
 	for zone in ["Reception","Security","Stores","Elevator","Relays","Stacks"]:
 		var b=new()
 		match zone:

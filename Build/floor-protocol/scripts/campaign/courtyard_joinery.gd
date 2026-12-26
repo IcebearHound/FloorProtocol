@@ -6,6 +6,11 @@ const STRAP=Color("a5aaa3")
 const TUBE=Color("d0d2ca")
 const Quarry=preload("res://assets/fieldwork/rain_limewash.png")
 
+static func finish_paving(path: MeshInstance3D):
+	var tile=path.material_override as ShaderMaterial
+	tile.set_shader_parameter("aggregate",preload("res://assets/forecourt/concrete.png"))
+	tile.set_shader_parameter("windfall",preload("res://assets/forecourt/sophora.png"))
+
 static func fit(garden: Node3D,shade: Texture2D,region: Vector4):
 	var stones=ShaderMaterial.new()
 	stones.shader=preload("res://shaders/courtyard_curb.gdshader")
@@ -20,6 +25,7 @@ static func fit(garden: Node3D,shade: Texture2D,region: Vector4):
 	tile.set_shader_parameter("shade",shade)
 	tile.set_shader_parameter("region",region)
 	path.material_override=tile
+	finish_paving(path)
 	var humus=StandardMaterial3D.new()
 	humus.albedo_texture=preload("res://huaiyin_v6/assets/house/Grass.jpg")
 	humus.albedo_color=Color("60463c")

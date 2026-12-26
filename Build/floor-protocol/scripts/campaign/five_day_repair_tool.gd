@@ -19,7 +19,12 @@ const WORK_LINES={
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
-var visual: Node3D
+const Bench=preload("res://scripts/campaign/service_router.gd")
+const Hands=preload("res://scripts/campaign/service_hands.gd")
+var bench
+var hands
+var was_repairing=false
+var visual
 var shelf_light: OmniLight3D
 var source=Vector3.ZERO
 var work_played=false
@@ -37,7 +42,9 @@ func setup(world,at: Vector3):
 	shelf_light.light_color=Color("ffe6bf"); shelf_light.light_energy=.014
 	shelf_light.omni_range=.37; shelf_light.omni_attenuation=1.6
 	w.root.add_child(shelf_light); shelf_light.position=source+Vector3(.10,.112,0)
-	visual=w.Assets.instantiate("pliers"); visual.name="RepairPliers"; w.root.add_child(visual)
+	bench=Bench.new()
+	bench.build(w.c.wardrobe.cabinets.rig(CABINET),w.root.to_global(source))
+	visual=bench.tool
 	initialize(); visuals()
 
 func initialize():
@@ -156,19 +163,41 @@ func visuals():
 	var c=w.c; var f=c.public.get("five_day",{}); var world=f.get("world",{}); var s=world.get("repair_tool",{})
 	var active=f.get("event","")=="D1-01"; var rig=c.wardrobe.cabinets.rig(CABINET)
 	shelf_light.visible=active and is_instance_valid(rig) and rig.opening>.2
-	var in_cabinet=s.get("mode","cabinet") in ["cabinet","finished"]
-	visual.visible=active and (in_cabinet or s.get("mode","")=="repairing")
-	visual.position=source
+	var mode=s.get("mode","cabinet")
+	var ready=active and world.get("actors",{}).get("repair",{}).get("phase","")=="repairing"
+	var repairing=active and mode=="repairing"
+	var held=active and mode=="held"
+	var online=f.get("branches",{}).get("network_repaired",false)
+	visual.visible=(active and not held) or (online and mode=="finished")
 	var actor=w.actors.get("repair")
 	if is_instance_valid(actor):
 		# Centre the interaction on his torso. The animated right hand crosses
 		# the cabinet ray; it is not a second button over the empty shelf.
 		c.targets[WORKER].global_position=actor.global_position+Vector3.UP*1.25
-		if s.get("mode","")=="repairing": visual.global_transform=Transform3D(actor.global_basis,actor.global_position+actor.global_basis*Vector3(.25,1.1,.23))
+		if ready and (held or repairing) and "avatar" in actor and is_instance_valid(actor.avatar) and is_instance_valid(actor.avatar.skeleton):
+			if not is_instance_valid(hands):
+				hands=Hands.new()
+				hands.attach(actor.avatar,bench)
+	var elapsed=float(s.get("elapsed",0))*TAKE_SECONDS/SECONDS
+	if is_instance_valid(hands):
+		var eye=Vector3.INF
+		if held or repairing:
+			var person=c.game.players.get(int(s.get("holder" if held else "operator",0)))
+			if is_instance_valid(person): eye=person.global_position+Vector3.UP*1.56
+		var near=held and eye.is_finite() and is_instance_valid(actor) and actor.global_position.distance_to(eye)<3.15
+		hands.update(ready and near,ready and repairing,elapsed,eye)
+	var seat=online or (repairing and elapsed>=Hands.CONNECT_AT)
+	if not repairing and (was_repairing or online!=bench.online): bench.shelve(online)
+	was_repairing=repairing
+	bench.signal_state(online,seat,elapsed)
 	c.targets[TOOL].collision_layer=4 if active and f.done.has("admit") and s.get("mode","cabinet")=="cabinet" and is_instance_valid(rig) and rig.opening>.92 else 0
 	c.targets[WORKER].collision_layer=4 if active and s.get("mode","")=="held" and is_instance_valid(actor) and world.get("actors",{}).get("repair",{}).get("phase","")=="repairing" else 0
 
-func restore(): visual=null; shelf_light=null; work_played=false; _world=null
+func restore():
+	if is_instance_valid(hands): hands.release(); hands.queue_free()
+	if is_instance_valid(bench): bench.queue_free()
+	hands=null; bench=null; visual=null; shelf_light=null; work_played=false; was_repairing=false; _world=null
+
 static func valid(s) -> bool:
 	if not s is Dictionary or s.get("mode","") not in ["cabinet","held","repairing","finished"]: return false
 	if not s.get("holder") is float and not s.get("holder") is int: return false

@@ -51,6 +51,7 @@ const TAKE_OUT=["parcel","dirty_sheet","repair_pliers","window_boards","flashlig
 # larger TAKE_OUT list still governs every selectable item in a grouped receipt.
 const IMMEDIATE=["well_bypass","repair_pliers","window_boards","portable_power","well_toolbox","evac_toolbox","clinic_crate","parcel","dirty_sheet","alley_module","repair_stock","spiderbot","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water"]
 const PASSIVE_MS=3600
+const FOUND=Color("95dfc3")
 var c
 var pending=[]
 var current={}
@@ -85,6 +86,7 @@ func tick():
 	if is_instance_valid(pickup):
 		if now>=until: recent.clear()
 		pickup.visible=not recent.is_empty() and unobstructed()
+		if pickup.visible: pickup.modulate.a=smoothstep(0.,340.,until-now)
 	if pending.is_empty() or c.failure or c.paused or c.panel.visible or c.actions.mandatory(): return
 	var first: Dictionary=pending.front()
 	var rows=[first]
@@ -192,19 +194,21 @@ func show_passive(rows: Array,now: int):
 		recent[key]=row
 	until=now+PASSIVE_MS
 	draw_passive()
+	pickup.modulate.a=1.
 
 func draw_passive():
 	if not is_instance_valid(pickup):
 		pickup=PanelContainer.new(); pickup.name="PickupReceipt"; pickup.mouse_filter=Control.MOUSE_FILTER_IGNORE
-		var bg=receipt_surface(Color("#191c20ef"),Color("#3d3f42"))
+		var bg=receipt_surface(Color("0b1215e6"),FOUND,0)
+		bg.set_border_width_all(0); bg.border_width_right=2
 		bg.content_margin_left=10; bg.content_margin_right=10; bg.content_margin_top=6; bg.content_margin_bottom=6
 		pickup.add_theme_stylebox_override("panel",bg)
 		c.panel.get_parent().add_child(pickup)
 		pickup.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		pickup.grow_horizontal=Control.GROW_DIRECTION_BEGIN; pickup.grow_vertical=Control.GROW_DIRECTION_END
-		pickup.custom_minimum_size.x=267
+		pickup.custom_minimum_size.x=242
 		pickup.minimum_size_changed.connect(pickup.reset_size)
-		pickup.offset_left=-299; pickup.offset_right=-32; pickup.offset_top=416; pickup.offset_bottom=416
+		pickup.offset_left=-274; pickup.offset_right=-32; pickup.offset_top=416; pickup.offset_bottom=416
 		pickup_stack=VBoxContainer.new(); pickup_stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		pickup_stack.add_theme_constant_override("separation",4)
 		pickup.add_child(pickup_stack)
@@ -217,12 +221,17 @@ func draw_passive():
 		row.add_theme_constant_override("separation",9)
 		pickup_stack.add_child(row)
 		row.add_child(item_icon(entry,34))
-		var title=receipt_type(item_title(entry),15)
-		title.custom_minimum_size.x=150
+		var title=receipt_type(item_title(entry),17)
+		title.custom_minimum_size.x=128
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		row.add_child(title)
-		var quantity=receipt_type("×"+str(int(entry.get("count",1))),14,Registry.MUTED)
+		# This is the gain, not the live stock shown beside the H key.
+		var amount=int(entry.get("count",1))
+		row.accessibility_name="获得%s，增加 %d"%[title.text,amount]
+		var quantity=receipt_type("+%d"%amount,21,FOUND)
+		quantity.name="Delta"
+		quantity.add_theme_font_override("font",Registry.INDEX)
 		quantity.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; row.add_child(quantity)
 		if i==3 and keys.size()>4:
 			pickup_stack.add_child(receipt_label("另 %s 种 · 背包可查"%(keys.size()-4),14))

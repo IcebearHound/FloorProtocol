@@ -44,8 +44,25 @@ func route():
 	if not await metro_gate(): return
 	for at in station_route():
 		if not await walk_line("actual false-station route "+str(at),c.ORIGIN+at): return
+	var a=c.five_day.false_platform
+	p.yaw=PI*.5; p.pitch=0; await step(140)
+	if not check(not a.cues.turned and not c.public.five_day.done.has("inspect"),"facing away does not spend the one early turn"): return
+	p.yaw=-PI*.5; p.pitch=0; await step(3)
+	if not check(is_instance_valid(a.cues.lamp) and a.cues.lamp.is_visible_in_tree() and not a.cues.shut,"inspection light mounted, actual gate still open"): return
+	if not a.Space.active(c):
+		if not check(is_instance_valid(a.cues.tiles) and a.cues.tiles.is_visible_in_tree() and a.cues.tiles.global_position.y-c.ORIGIN.y-a.FLOOR<.005,"inspection bay receives light at floor level"): return
+	var before=a.cues.lamp.light_energy
+	print("PLATFORM_WAIT first=",a.crowd[0].position," last=",a.crowd[-1].position," light=",before," seen=",a.state().seen.values())
+	if not check(a.crowd[0].near(c.ORIGIN+a.queue_point(0),.1) and a.crowd[1].near(c.ORIGIN+a.queue_point(1),.1),"opened queue takes its marks from a pre-broadcast save"): return
+	await capture_endpoint("platform-wait")
 	await step(195)
-	if not await physical("inspect",false): return
+	if not check(a.cues.turned and a.cues.lamp.light_energy>before*2.,"single moving face catches the inspection light"): return
+	# No aim(target), no interaction key. Watch the real people straight
+	# ahead until the original automatic observation accepts the view.
+	for frame in 130:
+		if c.public.five_day.done.has("inspect"): break
+		await step()
+	if not check(c.public.five_day.done.has("inspect") and absf(p.pitch)<.02,"a level gaze from WAIT completes inspection without inspecting one's feet"): return
 	await observe_queue()
 func observe_queue():
 	await step(45)
@@ -53,10 +70,16 @@ func observe_queue():
 	if not check(c.handbook.destination()=="five_hatch" and c.goal_text().contains("分隔闸"),"after inspection, HUD and map agree on the return route and gate"): return
 	if not check(absf(angle_difference(queue[0].yaw,-PI*.5))<.17 and absf(angle_difference(queue[1].yaw,PI*.5))<.17 and c.public.five_day.world.false_platform.danger.is_empty(),"a single member looks back before crossing, no pursuit outside the line"): return
 	if not check(c.five_day.false_platform.train.all(func(record):return not record.node.visible),"actual false station has no train"): return
-	# Inspect aims at the interaction anchor below eye height. Look along the
-	# real platform before recording the visual evidence, keeping the same pose.
+	# A resumed observation save may have been looking away.
 	p.yaw=-PI*.5; p.pitch=0; await step(3)
 	await capture_endpoint("false-platform-observation")
+	var a=c.five_day.false_platform
+	if not await walk_line("hear the chain before the white line",c.ORIGIN+a.WAIT+Vector3(2.2,0,0)): return
+	if not check(a.cues.near and a.cues.chain.playing and not a.cues.impact.playing and not a.inside(p) and a.state().danger.is_empty(),"approaching the line plays the overhead chain without sealing the gate"): return
+	if not check(c.notice_kind==a.LINE_NOTICE and not c.notice.text.is_empty(),"warning reaches the player before crossing"): return
+	var source=a.cues.chain
+	if not check(source.global_position.distance_to(a.gate.global_position)<.65 and source.bus=="SFX","sound comes from the overhead grille"): return
+	await capture_endpoint("platform-line")
 	await finish_platform()
 func finish_platform():
 	var route=station_route(); route.reverse()
@@ -69,6 +92,7 @@ func finish_platform():
 		if not await walk_line("original dry branch to refuge ladder",c.ORIGIN+at): return
 	if not await rail(true): return
 	if not await physical("back"): return
+	if not check(not is_instance_valid(c.five_day.false_platform.cues.rig),"return releases the platform light and sound sources"): return
 	if not check(c.handbook.destination()=="pipe","returning from inspection points at the independent radio"): return
 	if not check(not c.public.five_day.world.false_platform.opened and c.public.five_day.branches.broadcast_choice=="wait","actual return closes refuge without failure"): return
 	await finish_refuge()

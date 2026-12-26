@@ -123,6 +123,20 @@ static func create(key: String,library) -> Node3D:
 	var print_material=StandardMaterial3D.new(); print_material.albedo_texture=Catalog.icon(key); print_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; print_material.cull_mode=BaseMaterial3D.CULL_DISABLED; label.material_override=print_material; holder.add_child(label)
 	return holder
 
+# Loose, non-colliding copies on the equipment desks use exactly the
+# same grip, case and attachments as the issued item.
+static func rest_on(parent: Node3D,library,key: String,at: Vector3,length: float):
+	var body=create(key,library)
+	var bounds=library.bounds(body)
+	var scale_by=length/bounds.size.z
+	body.scale*=scale_by
+	body.position=at-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*scale_by
+	var asset="exploration/EMF_Detector" if key=="detector" else MODELS[key]
+	body.name=asset.replace("/","_")
+	body.set_meta("asset_key",asset)
+	body.set_meta("normalized_size",bounds.size*scale_by)
+	parent.add_child(body)
+
 static func marker_transform(holder: Node3D,marker_name: String) -> Transform3D:
 	# Preserve every nested affine transform, including model scale. This also
 	# works before entering a World3D and never subtracts global coordinates.

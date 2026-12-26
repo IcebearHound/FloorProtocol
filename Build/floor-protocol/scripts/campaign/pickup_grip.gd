@@ -32,7 +32,7 @@ func offer(entry: Dictionary,label: String,icon: Texture2D,now: int):
 func clear():
 	hide(); item=""; art=null
 
-func allowed(c) -> bool:
+static func allowed(c) -> bool:
 	var p=c.game.local_player
 	return c.active and not c.failure and not c.paused and not c.panel.visible and not c.game.ui_block and c.game.pointer.gameplay() and c.actions.talking.is_empty() and not c.actions.mandatory() and is_instance_valid(p) and not (p.hidden or p.downed or p.captured or p.monitor or p.traversing) and p.revive_target==0 and p.hold_key.is_empty() and not c.nutrition_view.effects.has(p.peer_id)
 
@@ -70,6 +70,9 @@ func input(c,event: InputEvent) -> bool:
 	if not allowed(c) or elapsed+Time.get_ticks_msec()-last_tick>=LIFE: return false
 	var p=c.game.local_player
 	if p.inventory.equipped==item or not p.inventory.available(item,p): return false
+	if item=="parcel" and c.public.get("five_day",{}).get("event")=="D1-02" and c.five_day.counter_pickup.on_pan(c.five_day):
+		c.five_day.counter_pickup.draw(c.five_day)
+		return true
 	requested=true
 	c.campaign_inventory.equip(item)
 	return true

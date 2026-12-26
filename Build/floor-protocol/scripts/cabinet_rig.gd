@@ -41,7 +41,25 @@ func bake_animation():
 	for drawer in drawers: data.drawers.append({"path":animation_path(drawer.node),"rest":drawer.rest})
 	set_meta("baked_animation",data)
 
-func set_chapter(value): chapter=value
+func set_chapter(value):
+	chapter=value
+	if key!="cabinet_housea_side": return
+	var door=get_node_or_null("RightDoor/Louvres")
+	if not door: return
+	# The floor under this one fitted door rises 8.61 mm above the jamb.
+	# Keep the head and hinge fixed, fitting the mesh and solid together.
+	# Use an absolute sill so a packed rig cannot be trimmed twice.
+	var slab=door.get_parent().get_node("DoorCollision").get_child(0)
+	var height=slab.shape.size.y
+	var top=slab.position.y+height*.5
+	var cut=.012-(top-height)
+	if cut<.0001: return
+	var scale_y=(height-cut)/height
+	door.transform=Transform3D(Basis.from_scale(Vector3(1,scale_y,1)),Vector3.UP*top*(1.-scale_y))*door.transform
+	var box=slab.shape.duplicate()
+	box.size.y=height-cut
+	slab.shape=box
+	slab.position.y+=cut*.5
 
 func interior_material() -> Material:
 	# Authored atlases include clothes cutouts and must not be stretched over new interiors.
@@ -117,16 +135,21 @@ func add_drawer(mesh: MeshInstance3D):
 	drawers.append({"node":mesh,"rest":mesh.position})
 func closed_gap() -> float: return .22 if leaves.size()==1 else .12
 func eye_offset() -> float: return -(size.x/2-.10) if leaves.size()==1 else 0.0
+func leaf_angle(side: int,fraction: float) -> float:
+	# The single service door opens past the repairer's hands, stopping
+	# short of the hall table. Keep the original pivots and solid surfaces.
+	var limit=deg_to_rad(110.) if key=="cabinet_housea_side" and side>0 else PI*.53
+	return side*swing_direction*fraction*limit
 func reached_opening(goal: float) -> bool:
 	if absf(opening-goal)>.005: return false
 	for leaf in leaves:
-		var angle=leaf.side*swing_direction*goal*PI*.53
+		var angle=leaf_angle(leaf.side,goal)
 		if absf(leaf.node.rotation.y-angle)>.01: return false
 	return true
 func needs_advance(goal: float) -> bool:
 	if not is_equal_approx(opening,goal): return true
 	for leaf in leaves:
-		if not is_equal_approx(leaf.node.rotation.y,leaf.side*swing_direction*goal*PI*.53): return true
+		if not is_equal_approx(leaf.node.rotation.y,leaf_angle(leaf.side,goal)): return true
 		# A settled leaf can still owe collision-exception cleanup to a player.
 		if leaf.node.has_meta("door_separation") and not leaf.node.get_meta("door_separation").passengers.is_empty(): return true
 	for i in drawers.size():
@@ -149,7 +172,7 @@ func advance(goal: float,delta: float,occupant: int=0):
 	if preload("res://scripts/campaign/cabinet_policy.gd").network(key):
 		get_node("Interaction").collision_layer=0 if opening>.92 else 4
 	for leaf in leaves:
-		var angle=leaf.side*swing_direction*opening*PI*.53
+		var angle=leaf_angle(leaf.side,opening)
 		if is_instance_valid(chapter):
 			preload("res://scripts/campaign/door_separation.gd").advance(chapter,leaf.node,angle,delta,is_equal_approx(opening,goal))
 		elif leaf.node.rotation.y!=angle: leaf.node.rotation.y=angle

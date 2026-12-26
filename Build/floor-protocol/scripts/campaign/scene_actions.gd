@@ -348,7 +348,7 @@ func visitor_guidance() -> String:
 	if tasks.any(func(task): return task.id=="notice") and not done.has("notice"): return "玄关有张维修通知，先看登记号码。"
 	if not done.has("ask"): return ""
 	if not done.has("slip"): return "看清他手机上的维修单。"
-	if not done.has("callback"): return "单子看清了。用手机回拨物业。"
+	if not done.has("callback"): return "回拨物业：手机，或玄关座机拨 07。"
 	if not done.has("admit"): return "预约对上了。离开猫眼，按 E 开门。"
 	return "到弱电柜旁找周师傅。"
 
