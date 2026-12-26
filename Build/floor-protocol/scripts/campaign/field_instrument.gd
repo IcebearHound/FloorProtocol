@@ -11,7 +11,11 @@ const WARM=Color("ffc185")
 const BRASS=Color("bc9f79")
 const COOL=Color("86ded2")
 const RED=Color("ff8263")
-const MID=Vector2(45,46)
+const MID=Vector2(45,36)
+const FieldInk=preload("res://scripts/campaign/field_ink.gd")
+var labels=[]
+var clock_line: Label
+var last_goal=""
 var needle=Node2D.new()
 var readout=Node2D.new()
 var scale_bar=ProgressBar.new()
@@ -31,6 +35,7 @@ var meters=-1
 var pin=false
 var heading=0.
 var mobile=false
+var level_only=false
 var prompt=""
 var active_key=""
 var previous=[]
@@ -40,11 +45,11 @@ var progress=0
 
 func _init():
 	name="TaskPanel"
-	custom_minimum_size.y=94
+	custom_minimum_size.y=85
 	add_theme_constant_override("margin_left",94)
-	add_theme_constant_override("margin_top",11)
+	add_theme_constant_override("margin_top",6)
 	add_theme_constant_override("margin_right",11)
-	add_theme_constant_override("margin_bottom",12)
+	add_theme_constant_override("margin_bottom",7)
 	add_child(needle)
 	needle.position=MID
 	needle.draw.connect(draw_needle)
@@ -54,7 +59,7 @@ func _init():
 	readout.draw.connect(draw_readout)
 	via.name="RouteLeg"
 	via.add_theme_font_override("font",FACE)
-	via.add_theme_font_size_override("font_size",16)
+	via.add_theme_font_size_override("font_size",17)
 	via.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	via.hide()
 	scale_bar.custom_minimum_size.y=6
@@ -63,6 +68,17 @@ func _init():
 	scale_bar.draw.connect(draw_scale)
 
 func context(chapter,residential: bool,retreat: bool,work: Dictionary):
+	if labels.is_empty():
+		clock_line=chapter.title
+		labels=[chapter.field_heading,chapter.objective,via,chapter.task_progress]
+		for line in labels+[clock_line]:
+			line.add_theme_constant_override("outline_size",3)
+			line.add_theme_color_override("font_outline_color",Color("0a10138a"))
+			line.add_theme_color_override("font_shadow_color",Color("05090bbf"))
+			line.add_theme_constant_override("shadow_offset_y",1)
+		chapter.objective.add_theme_font_size_override("font_size",21)
+	if (remaining>=0)!=retreat:
+		clock_line.add_theme_color_override("font_color",RED if retreat else WARM)
 	var data=chapter.public
 	var event=data.five_day.event if residential else str(data.stage)
 	if event!=stage:
@@ -87,6 +103,9 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary):
 	refresh()
 
 func action_line(goal: String) -> String:
+	if last_goal!=goal:
+		last_goal=goal
+		queue_redraw()
 	# Tab is a key on the receiver, never part of the sentence.
 	if prompt=="wifi_check": return "检查住处的网络"
 	if prompt=="data_pack": return "开通临时流量，联系周师傅"
@@ -101,11 +120,13 @@ func action_line(goal: String) -> String:
 
 func clear_leg(on_phone=false):
 	mobile=on_phone
+	level_only=false
 	target=""; meters=-1; pin=false; active_key=""; place=""
 	refresh()
 
 func lead(player,key: String,next: Vector3,range_m: float,caption: String,custom=false,at_device=false):
 	mobile=false
+	level_only=not next.is_finite() and not caption.is_empty()
 	target=key
 	pin=custom
 	active_key=key if at_device else ""
@@ -120,10 +141,10 @@ func lead(player,key: String,next: Vector3,range_m: float,caption: String,custom
 	refresh()
 
 func refresh():
-	mode="service" if not service.is_empty() else "aim" if not active_key.is_empty() else "walk" if meters>=0 else "phone" if (mobile or not prompt.is_empty()) and target.is_empty() else "clock"
+	mode="service" if not service.is_empty() else "aim" if not active_key.is_empty() else "walk" if meters>=0 else "level" if level_only else "phone" if (mobile or not prompt.is_empty()) and target.is_empty() else "clock"
 	needle.visible=mode=="walk"
 	readout.visible=needle.visible
-	var state=[mode,target,pin,meters,remaining,minutes,place,prompt,service,progress]
+	var state=[stage,mode,target,pin,meters,remaining,minutes,place,prompt,service,progress]
 	if state==previous: return
 	previous=state
 	via.visible=mode!="service" and not place.is_empty()
@@ -131,6 +152,7 @@ func refresh():
 	via.tooltip_text=place
 	via.add_theme_color_override("font_color",COOL if pin else WARM)
 	accessibility_name="Tab 打开手机" if mode=="phone" else ("沿路 %d 米"%meters if mode=="walk" else "瞄准目标" if mode=="aim" else "时钟")
+	if mode=="level": accessibility_name=place
 	if mode=="service": accessibility_name="办理进度 %d%%"%progress
 	needle.queue_redraw()
 	readout.queue_redraw()
@@ -151,64 +173,76 @@ func draw_scale():
 		x+=9
 
 func draw_needle():
-	var color=COOL if pin else WARM
-	needle.draw_colored_polygon(PackedVector2Array([Vector2(0,-24),Vector2(10,10),Vector2(0,5),Vector2(-10,10)]),color)
-	needle.draw_colored_polygon(PackedVector2Array([Vector2(0,-20),Vector2(8,8),Vector2(0,4)]),color.darkened(.32))
-	needle.draw_arc(Vector2.ZERO,35.,-1.86,-1.28,12,color,3.,true)
+	var color=RED if remaining>=0 else COOL if pin else WARM
+	var tip=Vector2(0,-23)
+	needle.draw_colored_polygon(PackedVector2Array([tip,Vector2(11,13),Vector2(0,6),Vector2(-11,13)]),color)
+	needle.draw_colored_polygon(PackedVector2Array([tip,Vector2(11,13),Vector2(0,6)]),color.darkened(.28))
+	needle.draw_arc(Vector2.ZERO,32.,-1.86,-1.28,12,color,3.5,true)
 
 func draw_readout():
 	var text="%d m"%meters
 	var tint=RED if remaining>=0 else COOL if pin else WARM
-	var x=maxf(30,TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x*.5+16)
-	readout.draw_rect(Rect2(MID.x-x,70,x*2,23),INK)
-	Signs.stamp(readout,Vector2(MID.x-x+13,81),"pin" if pin else Signs.symbol(target),17,tint)
-	readout.draw_string(TYPE,Vector2(MID.x-x+21,88),text,HORIZONTAL_ALIGNMENT_CENTER,x*2-24,16,tint)
+	var x=maxf(30,TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x*.5+16)
+	FieldInk.shade(readout,Rect2(MID.x-x+3,68,x*2-6,13))
+	Signs.stamp(readout,Vector2(MID.x-x+11,75),"pin" if pin else Signs.symbol(target),18,tint)
+	readout.draw_string(TYPE,Vector2(MID.x-x+20,82),text,HORIZONTAL_ALIGNMENT_CENTER,x*2-21,18,tint)
+
+func draw_caption_shadow():
+	# No reserved rectangle over empty space or the outbound leg. Bright
+	# windows still need local contrast under the *whole* visible caption.
+	if labels.is_empty(): return
+	var width=0.
+	for line in labels:
+		if not line.visible: continue
+		var face=line.get_theme_font("font")
+		var length=face.get_multiline_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x
+		if line==labels[0]: length+=clock_line.get_combined_minimum_size().x+10.
+		width=maxf(width,length)
+	if scale_bar.visible: width=scale_bar.size.x
+	width=minf(size.x-102,width+4.)
+	var y=27. if compact else 14.
+	FieldInk.shade(self,Rect2(87,y,width+8.,size.y-2.*y))
 
 func _draw():
 	var tint=RED if remaining>=0 else COOL if pin or mode in ["aim","service"] else WARM
-	# Smoked glass leaves the apartment visible along its right edge.
-	# Fold the backing down to the date strip while the reticle owns
-	# the action. Keep the clock at the same position in both states.
-	var y0=MID.y-22 if compact else 3.
-	var y1=MID.y+22 if compact else size.y-2.
-	var vertices=PackedVector2Array([Vector2(41,y0),Vector2(size.x,y0),Vector2(size.x,y1),Vector2(41,y1)])
-	var a=Color("0b1013ec"); var b=Color("0b1013ae")
-	draw_polygon(vertices,PackedColorArray([a,b,b,a]))
-	draw_line(Vector2(55,y0),vertices[1],Color(tint,.32))
-	draw_line(Vector2(55,y1),vertices[2],Color("a5987b54"))
-	draw_circle(MID+Vector2(1,2),44,Color("07090baa"),true,-1,true)
-	draw_circle(MID,43,Color("191e20"),true,-1,true)
-	draw_arc(MID,42,0,TAU,68,Color("90836c"),1.4,true)
-	draw_circle(MID,37.5,INK,true,-1,true)
-	var ticks=60 if mode=="clock" else 32
+	draw_caption_shadow()
+	var full=mode in ["clock","service","aim","level"]
+	FieldInk.shade(self,Rect2(MID-Vector2(18,18),Vector2(36,36)))
+	draw_circle(MID,34.,Color("0c131590"),true,-1,true)
+	var gap=0. if full else .82
+	draw_arc(MID,32,PI*.5+gap,2.5*PI-gap,66,Color(tint,.7),1.4,true)
+	var ticks=60 if mode=="clock" else 16
 	var step=5 if mode=="clock" else 4
 	for i in ticks:
 		var n=Vector2.UP.rotated(i*TAU/ticks)
+		if not full and n.y>.67: continue
 		var major=i%step==0
-		draw_line(MID+n*35,MID+n*(28 if i%(ticks/4)==0 else 31 if major else 33),BRASS if major else Color("525959"),1.6 if major else 1.,true)
+		draw_line(MID+n*29,MID+n*(24 if major else 27),BRASS if major else Color("758181"),1.6 if major else 1.,true)
 	if mode=="service":
-		draw_arc(MID,40,-PI*.5,-PI*.5+TAU*progress*.01,84,COOL,4.,true)
+		draw_arc(MID,32,-PI*.5,-PI*.5+TAU*progress*.01,84,COOL,4.,true)
 		preload("res://scripts/campaign/shelter_pass.gd").stamp(self,MID,service,COOL)
 	elif remaining>=0:
-		draw_arc(MID,40,-PI*.5,-PI*.5+TAU*clampf(remaining/45.,0.,1.),72,RED,4.,true)
-	else:
-		draw_arc(MID,40,-2.75,-1.75,18,Color("daccaa85"),1.6,true)
+		draw_arc(MID,35,-PI*.5,-PI*.5+TAU*clampf(remaining/45.,0.,1.),72,RED,3.,true)
 	if mode=="phone":
 		var body=StyleBoxFlat.new()
 		body.bg_color=Color("141e24")
 		body.set_corner_radius_all(5)
 		body.set_border_width_all(2); body.border_color=BONE
-		draw_style_box(body,Rect2(MID.x-14,21,28,43))
-		draw_line(MID+Vector2(-4,-20),MID+Vector2(4,-20),BRASS,2.)
-		if prompt in ["wifi_check","data_pack"]:
+		draw_style_box(body,Rect2(MID.x-13,16,26,39))
+		draw_line(MID+Vector2(-4,-15),MID+Vector2(4,-15),BRASS,2.)
+		if prompt=="data_pack":
+			for i in 4: draw_rect(Rect2(MID.x-7+i*4,MID.y+5-i*3,2.3,3+i*3),tint)
+		elif prompt=="wifi_check":
 			for r in [7,12]: draw_arc(MID+Vector2(0,5),r,-2.38,-.76,16,tint,2.2,true)
 			draw_circle(MID+Vector2(0,4),2,tint,true,-1,true)
 		else:
 			draw_rect(Rect2(MID-Vector2(8,8),Vector2(16,12)),tint,false,1.6,true)
 			draw_polyline(PackedVector2Array([MID-Vector2(8,8),MID-Vector2(0,1),MID+Vector2(8,-8)]),tint,1.6,true)
-		draw_rect(Rect2(MID.x-19,66,38,24),INK)
-		draw_rect(Rect2(MID.x-18,67,36,22),WARM)
-		draw_string(TYPE,Vector2(MID.x-18,84),"Tab",HORIZONTAL_ALIGNMENT_CENTER,36,16,INK)
+		body.bg_color=WARM; body.border_color=INK
+		draw_style_box(body,Rect2(MID.x-20,58,40,26))
+		draw_string(TYPE,Vector2(MID.x-18,77),"Tab",HORIZONTAL_ALIGNMENT_CENTER,36,16,INK)
+	elif mode=="level":
+		Signs.stamp(self,MID,Signs.symbol(target),32,tint)
 	elif mode=="aim":
 		draw_arc(MID,15,0,TAU,32,COOL,1.6,true)
 		for side in 4:

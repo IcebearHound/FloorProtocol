@@ -64,13 +64,19 @@ func doorstep(body):
 	if not is_instance_valid(welcome): return
 	var close=is_instance_valid(p) and p.global_position.distance_squared_to(body.global_position)<17.*17.
 	var reach=0.
+	var listener=Vector3.INF
+	var parcel=Vector3.INF
 	if visible and close:
 		var carrier=c.game.players.get(int(f.world.cargo.get("holder",0)))
 		if sees(body,carrier,10.):
 			var gap=carrier.global_position.distance_to(body.global_position)
 			reach=1.-smoothstep(3.1,9.8,gap)
+			# The offer follows the visible carrier, never a spectator camera.
+			listener=carrier.global_position+Vector3.UP*(1.03 if carrier.crouching else 1.61)
+			if carrier.local and is_instance_valid(carrier.camera): listener=carrier.camera.global_position
+			if is_instance_valid(w.parcel) and w.parcel.is_visible_in_tree(): parcel=w.parcel.global_position
 	var phase=str(f.world.get("invitation",{}).get("contact_phase",""))
-	welcome.cue(reach,not visible,close,phase)
+	welcome.cue(reach,not visible,close,phase,listener,parcel)
 
 func first_question(f: Dictionary) -> String:
 	if not arriving(f) or int(f.world.get("cargo",{}).get("holder",0))==0 or f.done.has("pressure") or f.done.has("question"): return ""

@@ -22,9 +22,17 @@ void fragment() {
 	if (UV2.y > .5 && edge + .36 * (fine-.5) + .26 * smoothstep(.72,1.,t) > .97) {
 		discard;
 	}
-	ALBEDO = hair_color.rgb * variation * COLOR.r * 2.12;
-	ROUGHNESS = .54 + .16 * wide;
-	SPECULAR = .158 * variation;
+	// The silver cut has dark roots and occasional bright guard hairs.
+	// Vary along the comb as well as across it, so the swept cards do
+	// not read as parallel, uniformly outlined tubes.
+	float silver = smoothstep(.135,.23,hair_color.g);
+	float lock = sin(u*.44 + t*2.7 + .81*sin(t*3.2+.27*u));
+	float body = (.63+.37*smoothstep(.0,.36,t))*(1.-.27*edge*edge);
+	float tuft = body*(1.+.165*lock);
+	float white = smoothstep(.79,.99,fine)*.23;
+	ALBEDO = hair_color.rgb * variation * COLOR.r * 2.12 * mix(1., tuft+white, silver);
+	ROUGHNESS = .54 + .16 * wide - .027*silver;
+	SPECULAR = .158 * variation + .024*silver*body;
 	RIM = .046;
 	RIM_TINT = .82;
 }

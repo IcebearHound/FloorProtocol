@@ -14,6 +14,7 @@ uniform vec4 skin_bands = vec4(0.);
 uniform float eye_height;
 uniform float yoke_length = 67.0;
 uniform vec4 cloth_color : source_color = vec4(0.0);
+varying float palm_side;
 
 float stripe(float x, float width) {
 	return 1. - smoothstep(width-.5, width+.5, abs(x));
@@ -96,6 +97,27 @@ vec3 weathered(vec3 flesh, float back, float distal, float nail, vec2 metric, ve
 	return mix(flesh,flesh*(1.+.19*shine),nail);
 }
 
+// Recut the cardigan from its own lace panel instead of stretching the
+// flat pink FBX texels over the shoulder. UV2 is the rest pose in mm.
+// Reflect only within the unbroken knit, clear of buttons and neckline.
+vec3 lace(vec2 p) {
+	vec2 tile = abs(fract(p/vec2(168., 540.)) - .5);
+	vec2 at = vec2(-.319, .185) + vec2(.32, 1.218)*tile;
+	return texture(tailoring, panel.xy + panel.zw*at).rgb;
+}
+
+void vertex() {
+	palm_side=clamp(VERTEX.x*8.,-1.,1.);
+	if (style==0 && UV2.y>0. && COLOR.b>.5 && COLOR.g>0.) {
+		// The pushed-up cuff stands proud of the bare arm. Never move
+		// the wrist join or the contact skin at the tips of the fingers.
+		float d = (COLOR.g-.5)*284.;
+		float sleeve = smoothstep(-141.,-122.,d)*(1.-smoothstep(-12.,.0,d));
+		float fold = sin(.108*d + .046*UV2.y) + .45*sin(.17*d-.057*UV2.y);
+		VERTEX += NORMAL*sleeve*(.0027 + .0018*fold);
+	}
+}
+
 void fragment() {
 	vec2 cut = vec2(UV2.x/422., (UV2.y - drop)/486.);
 	vec2 coord = clamp(cut, vec2(-.488,.009), vec2(.488,.986));
@@ -122,6 +144,20 @@ void fragment() {
 			base = mix(base,weathered(base,back,COLOR.a,nail,UV2,UV),smoothstep(1.,17.,-UV2.y));
 			plate = nail;
 			dye = 0.;
+		}
+		if (style==0 && COLOR.r<=.05) {
+			// The palm projection reverses on the back of each hand. Compare
+			// its signed area to the surface in mm, independent of API Y flip.
+			vec2 du = dFdx(UV2);
+			vec2 dv = dFdy(UV2);
+			vec3 area = cross(dFdx(VERTEX)*1000.,dFdy(VERTEX)*1000.);
+			float projected = (du.x*dv.y - du.y*dv.x)*dot(area,NORMAL);
+			float facing = -palm_side*projected/max(.0001,dot(area,area));
+			float back = max(COLOR.a,smoothstep(-.42,.47,facing));
+			vec3 relief = weathered(base,back,COLOR.a,nail,UV2,UV);
+			base = mix(base,relief,.82*smoothstep(1.,36.,-UV2.y));
+			base *= vec3(.905,.879,.875);
+			plate = nail;
 		}
 	} else if (COLOR.b < .5) {
 		float seam = stripe(UV.y-2.4,.56) * (.62+.38*thread(UV.x*2.8));
@@ -151,6 +187,7 @@ void fragment() {
 	} else {
 		flesh *= 1. + .045*pores(UV2*.18) + .087*pores(UV2*1.52);
 		base = texture(atlas, UV).rgb * .86;
+		float pink = smoothstep(.025,.089,min(base.r,base.b)-base.g);
 		float center = 1.-smoothstep(74.,153.,abs(UV2.x));
 		float yoke = 1. - smoothstep(181.+yoke_length*center,244.+yoke_length*center,UV2.y);
 		base = mix(base, fabric.rgb, yoke);
@@ -161,6 +198,21 @@ void fragment() {
 			float behind = (1.-smoothstep(.213,.29,cut.y))*smoothstep(.07,.127,abs(cut.x));
 			valid *= 1.-behind;
 			base = mix(base, fabric.rgb, behind*COLOR.a);
+		}
+		if (style==0) {
+			float upper = smoothstep(132.,202.,abs(UV2.x))*(1.-smoothstep(496.,594.,UV2.y));
+			float coat = max(pink,upper);
+			float side = abs(UV2.x);
+			// Use the original unwrapped charts around the arm and the hip.
+			// Frontal projection is degenerate at the sides of a cylinder.
+			vec2 p = UV.yx * vec2(2020.,2110.);
+			vec3 yarn = lace(p);
+			float drape = .86+.41*min(base.r,.70);
+			base = mix(base,mix(yarn,fabric.rgb,.14)*drape,coat);
+			vec2 vest = vec2(-.04,.65) + abs(fract(p/vec2(83.,256.))-.5)*vec2(.16,.5);
+			vec3 shirt = texture(tailoring,panel.xy+panel.zw*vest).rgb;
+			float cotton = (1.-coat)*smoothstep(.15,.37,base.g)*(1.-smoothstep(48.,63.,side));
+			base = mix(base,shirt*.89,cotton);
 		}
 		base = mix(base, cloth, COLOR.a * valid * hem);
 		if (style==2) {
@@ -199,6 +251,18 @@ void fragment() {
 			if (style==2) {
 				float stripes = stripe(d+5.,1.55)+stripe(d+12.,1.35);
 				finish = mix(finish,vec3(.023,.021,.026),stripes);
+			}
+			if (style==0) {
+				vec2 p = UV.yx * vec2(2020.,2110.);
+				finish = mix(lace(p),fabric.rgb,.19);
+				float gathers = sin(.138*d+.032*p.x) -.37*sin(.28*d-.054*p.x);
+				finish *= .92+.17*gathers;
+				float rib = .8+.14*thread(p.x*1.37) + .043*thread(d*2.41);
+				vec3 cuff = fabric.rgb*vec3(.83,.77,.74)*rib;
+				finish = mix(finish,cuff,smoothstep(-37.,-34.,d));
+				finish *= 1. - .44*stripe(d+34.,1.7) - .21*stripe(d+4.,1.12);
+				finish *= .71+.29*smoothstep(0.,3.,abs(d));
+				flesh *= vec3(.924,.90,.889)*(.69+.31*smoothstep(1.,8.,d));
 			}
 			base = mix(base,finish,smoothstep(-118.,-16.,d));
 			base = mix(base, flesh*(.81+.17*smoothstep(.0,28.,d)),bare);

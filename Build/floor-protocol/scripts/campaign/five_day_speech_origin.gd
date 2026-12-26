@@ -39,4 +39,4 @@ static func resolve(c,entry: Dictionary) -> Dictionary:
 	if not is_instance_valid(node) or not node.is_inside_tree(): return {"available":false}
 	var avatar=Actor.find_avatar(node) if kind in ["actor","player","node"] else null
 	var at=Actor.eye(avatar) if is_instance_valid(avatar) else node.global_position+(Vector3.ZERO if kind=="device" else Vector3.UP*1.4)
-	return {"available":true,"remote":false,"at":at}
+	return {"available":true,"remote":false,"at":at,"avatar":avatar if kind in ["actor","node"] else null}

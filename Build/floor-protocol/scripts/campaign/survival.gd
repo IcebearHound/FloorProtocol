@@ -29,13 +29,12 @@ func setup(chapter,screen: Control):
 	screen.add_child(deprivation_overlay); screen.move_child(deprivation_overlay,0)
 	deprivation_overlay.hide()
 	health_bar=preload("res://scripts/campaign/pixel_status_bar.gd").create("health")
-	health_bar.position=Vector2(52,744); screen.add_child(health_bar)
+	screen.add_child(health_bar)
 	condition=preload("res://scripts/field_condition.gd").new()
 	condition.attach(c.game,health_bar)
-	for spec in [["hunger",52],["hydration",175]]:
-		var bar=preload("res://scripts/campaign/pixel_status_bar.gd").create(spec[0])
-		bar.position=Vector2(spec[1],808); bar.size.x=119
-		screen.add_child(bar); needs_bars[spec[0]]=bar
+	for kind in ["hunger","hydration"]:
+		var bar=preload("res://scripts/campaign/pixel_status_bar.gd").create(kind)
+		screen.add_child(bar); needs_bars[kind]=bar
 	ration=preload("res://scripts/campaign/field_ration.gd").new(); screen.add_child(ration)
 	supply_gain=preload("res://scripts/campaign/supply_gain.gd").new(); screen.add_child(supply_gain)
 	impact=ColorRect.new(); impact.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); impact.mouse_filter=Control.MOUSE_FILTER_IGNORE; impact.color=Color(0,0,0,0); screen.add_child(impact)
@@ -161,7 +160,6 @@ func refresh_hud(delta: float=0.0):
 	ration.present(c,p,shown and c.active and not c.paused and not c.failure and not p.downed)
 	supply_gain.present(delta,shown and c.active and not c.paused and not c.failure and not p.downed and not ration.visible and not close_call.visible)
 	update_deprivation(delta,shown and c.active and not c.paused and not c.failure and not p.downed)
-	health_bar.position.y=776 if c.active else 744
 	health_bar.visible=shown
 	condition.update(p,shown and not c.active,delta)
 	for key in needs_bars:

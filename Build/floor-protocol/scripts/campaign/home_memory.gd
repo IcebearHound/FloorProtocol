@@ -22,6 +22,7 @@ var ferry=ShaderMaterial.new()
 var linen={}
 var pools=[]
 var dust={}
+var apertures=preload("res://scripts/campaign/home_apertures.gd").new()
 var west: SpotLight3D
 var dining: SpotLight3D
 var patio: SpotLight3D
@@ -39,6 +40,7 @@ var minute_hand: Node3D
 var clocks=[]
 var kitchen: Label3D
 var previous_time=-1
+var previous_weather=""
 var previous_day=0
 var donated=false
 var answered=false
@@ -106,6 +108,8 @@ func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB):
 	shutter=roller
 	garage_finish(slab)
 	morning_light()
+	apertures.install(self)
+	preload("res://scripts/campaign/home_footprints.gd").new().install(self,visual)
 
 func garage_finish(bounds: AABB):
 	# The continuous outdoor paving also runs under this room. A 2 mm
@@ -315,37 +319,41 @@ func transmission(screen: String) -> float:
 	if screen=="patio": return .54 if patio_patched else 1.
 	return .09 if screens.get(screen,false) else 1.
 
-func daylight(night: bool,hour: float,windows: Array):
+func daylight(night: bool,hour: float,windows: Array,quality: int,rain: float):
 	var morning=1.-smoothstep(8.,13.,hour)
 	var late=smoothstep(14.,18.,hour)
 	var clear=0. if night else lerpf(.32,1.,smoothstep(6.,8.,hour))*(1.-.6*late)
 	var tint=Color("e2edff").lerp(Color("ffcf9e"),morning).lerp(Color("ffa367"),late)
 	var twilight=1.-smoothstep(18.,20.5,hour) if hour>=18. else 0.
 	var moon=Color("84afed").lerp(Color("e7bcc9"),twilight)
+	apertures.sync(self,quality,hour,night,clear,tint if not night else moon,rain)
+	# The interior cone is diffuse skylight, not the solar disc. Reserve
+	# the warm key for surfaces actually facing the bright part of the sky.
+	var diffuse=tint.lerp(Color("c8e2ff"),.56+rain*.36)
 	for light in windows:
 		light.visible=not night
-		light.light_energy=clear*transmission(light.get_meta("screen"))*(1.31 if light.position.y>4 else 1.13)
-		light.light_color=tint
+		light.light_energy=clear*transmission(light.get_meta("screen"))*(1.08 if light.position.y>4 else .85)
+		light.light_color=diffuse
 	# After dark the exit, dining chairs and counter catch grazing light.
 	# Keep it local: deep rooms and the garage still need their switches.
 	west.position=Vector3(-6.97,5.76,-.81) if night else Vector3(-5.81,5.98,-1.064)
 	west.look_at(to_global(Vector3(-6.32,5.18,-1.79) if night else Vector3(-7.23,5.05,.674)))
 	west.spot_range=2.75 if night else 4.07
 	west.light_energy=transmission("west")*(.135 if night else clear*(.75+.45*morning))
-	west.light_color=moon if night else tint
+	west.light_color=moon if night else diffuse
 	dining.position=Vector3(5.45,2.57,.86) if night else Vector3(4.08,1.39,1.08)
 	dining.look_at(to_global(Vector3(3.23,1.32,2.8) if night else Vector3(1.03,1.89,2.35)))
 	dining.light_energy=transmission("east")*(.36 if night else clear*.52)
 	dining.light_color=moon if night else tint
 	patio.light_energy=transmission("patio")*(.28 if night else clear*1.52)
-	patio.light_color=moon if night else tint.lerp(Color("d5e9ff"),.46)
+	patio.light_color=moon if night else diffuse
 	garage.light_color=moon if night else tint
 	spill=.44 if night else .59*clear
 	opened=-1.
 	for screen in linen:
 		linen[screen].set_shader_parameter("night",night)
 		linen[screen].set_shader_parameter("daylight",transmission(screen)*(1. if night else clear*(.41+.24*morning)))
-	var direct=clear*(.34+.66*maxf(morning,late))
+	var direct=clear*(.34+.66*maxf(morning,late))*(1.-rain*.8)
 	for screen in dust:
 		dust[screen].visible=not night and not screens.get(screen,false)
 		dust[screen].material_override.set_shader_parameter("strength",direct)
@@ -354,10 +362,12 @@ func daylight(night: bool,hour: float,windows: Array):
 		item.mesh.visible=not screens.get(item.screen,false)
 		var material=item.mesh.material_override
 		material.set_shader_parameter("light_tint",moon if night else tint)
-		material.set_shader_parameter("strength",item.amount*transmission(item.screen)*(.102 if night else direct))
+		var key=apertures.get(item.screen)
+		var leaf_light=.20 if key.visible else 1.
+		material.set_shader_parameter("strength",item.amount*transmission(item.screen)*leaf_light*(.102 if night else direct))
 		material.set_shader_parameter("hour",.72 if night else 1.-morning+.5*late)
 
-func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,player):
+func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,player,quality: int):
 	var day=clampi(int(view.get("day",1)),1,NOTES.size())
 	var saved=view.get("evidence",{}).has("line_brake")
 	var gave=view.get("five_day",{}).get("branches",{}).get("donation","")=="donate"
@@ -368,11 +378,13 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		ferry.set_shader_parameter("answered",answered)
 		page.text="%02d"%day
 		note.text="两个人，都到了。" if saved else NOTES[day-1]
-	var signature=minute*4+int(night)*2+int(powered)
+	var signature=minute*16+int(night)*8+int(powered)*4+quality
+	var event=str(view.get("five_day",{}).get("event",""))
 	var world=view.get("five_day",{}).get("world",{})
 	var fitted=world.get("preparation",{}).get("boarding",{})
 	var patched=world.get("night",{}).get("glass_fixed",false)
-	if signature!=previous_time or fitted!=screens or patched!=patio_patched:
+	if signature!=previous_time or fitted!=screens or patched!=patio_patched or event!=previous_weather:
+		previous_weather=event
 		screens=fitted.duplicate(); patio_patched=patched
 		previous_time=signature
 		var hours=minute/60; var minutes=minute%60
@@ -383,7 +395,8 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		kitchen.visible=powered
 		for led in clocks:
 			led.text=time; led.visible=powered
-		daylight(night,minute/60.,windows)
+		var weather=preload("res://scripts/campaign/street_weather.gd").FRONT.get(event,Vector2.ZERO)
+		daylight(night,minute/60.,windows,quality,weather.x)
 	var gap=float(shutter.get_meta("opening",0.))
 	if not is_equal_approx(gap,opened):
 		opened=gap

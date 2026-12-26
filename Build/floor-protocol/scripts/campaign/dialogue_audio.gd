@@ -7,6 +7,7 @@ const Actor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const Origin=preload("res://scripts/campaign/five_day_speech_origin.gd")
 const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Pace=preload("res://scripts/dialogue/dialogue_pace.gd")
+var articulation=preload("res://scripts/dialogue/articulation.gd").new()
 var replay=preload("res://scripts/campaign/repair_surveillance_cg.gd").new()
 var c
 var seen=-1
@@ -17,6 +18,7 @@ var current_voice
 var caption_until=0
 
 func reset():
+	articulation.clear()
 	replay.close(); replay.dismissed=false
 	for voice in voices.values():
 		if is_instance_valid(voice): voice.queue_free()
@@ -71,6 +73,7 @@ func entrance_invitation(entry: Dictionary) -> bool:
 	return entry.get("voice_source","")=="actor" and entry.get("source_key","")=="aunt" and entry.get("station","")=="five_aunt"
 
 func interrupt_presentation():
+	articulation.clear()
 	if is_instance_valid(current_voice): current_voice.stop()
 	var box=c.actions.textbox
 	if is_instance_valid(box) and str(box.identity)==str(current.get("id",0)) and c.actions.talking.is_empty():
@@ -119,13 +122,16 @@ func enqueue(entry: Dictionary):
 	pending.append(entry.duplicate(true))
 
 func update_origin():
-	if current.is_empty() or not is_instance_valid(current_voice) or not current.has("voice_source"): return
+	if current.is_empty() or not is_instance_valid(current_voice) or not current.has("voice_source"):
+		if not articulation.track.is_empty(): articulation.clear()
+		return
 	var origin=Origin.resolve(c,current)
 	if not origin.get("available",false):
-		current_voice.stop(); caption_until=0; return
+		articulation.clear(); current_voice.stop(); caption_until=0; return
 	if not origin.get("remote",false):
-		if not audible(current): current_voice.stop(); caption_until=0; return
+		if not audible(current): articulation.clear(); current_voice.stop(); caption_until=0; return
 		current_voice.player.global_position=origin.at
+		articulation.follow(current_voice,origin.get("avatar"))
 
 func audible(entry: Dictionary) -> bool:
 	var origin=Origin.resolve(c,entry)
@@ -196,6 +202,7 @@ func play(entry: Dictionary):
 		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),take.get_length())
 	elif voice.play_line(speaker,str(entry.text)):
 		var clip=Voice.lookup(speaker,str(entry.text))
+		articulation.begin(clip,origin.get("avatar"))
 		var duration=float(clip.get("seconds",0))*Pace.SPEECH_RATE/voice.player.pitch_scale
 		caption_until=Time.get_ticks_msec()+Pace.caption_ms(str(entry.text).length(),duration)
 	if captioned and c.actions.transcript_until>0:
@@ -204,6 +211,7 @@ func play(entry: Dictionary):
 
 func skip_current(entry_id: int) -> bool:
 	if current.is_empty() or int(current.get("id",0))!=entry_id: return false
+	articulation.clear()
 	var call_line=not str(current.get("community_call","")).is_empty() and int(current.get("actor",0))==c.game.multiplayer.get_unique_id()
 	if is_instance_valid(current_voice): current_voice.stop()
 	var box=c.actions.textbox

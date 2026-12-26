@@ -10,13 +10,31 @@ uniform vec4 iris_tint : source_color = vec4(.284,.198,.156,1.);
 instance uniform float expression = 0.0;
 instance uniform float blink = 0.0;
 instance uniform vec2 glance = vec2(0.);
+// Independent channels: scripted expressions, recorded speech and the
+// recipient's gaze (mm), half-smile and binocular convergence.
+instance uniform vec2 speech = vec2(0.);
+instance uniform vec4 offer = vec4(0.);
 
 void vertex() {
-	// The eyelid and lip displacements are stored on the anatomical mesh.
-	vec3 delta = vec3(0.0, CUSTOM0.x, CUSTOM0.y) * blink;
-	delta.y -= max(-expression, 0.0) * CUSTOM0.z;
-	delta += vec3(sign(UV2.x) * 3.4, 5.3, 1.2) * CUSTOM0.w * max(expression, 0.0);
-	VERTEX += delta * mm;
+	float cheek_pull = max(expression, offer.z);
+	float closure = max(blink, .105*cheek_pull - min(0., offer.y)*.063);
+	vec3 delta = vec3(0., CUSTOM0.x, CUSTOM0.y) * closure;
+	float opening = max(-expression, .92*speech.x);
+	delta.y -= opening * CUSTOM0.z;
+	// Move the corners and compress the lower eyelids on the same gesture.
+	float biased = cheek_pull*(1.+.14*sign(UV2.x)*offer.z);
+	delta += vec3(sign(UV2.x)*3.4, 5.3, 1.2)*CUSTOM0.w*biased;
+	if (COLOR.b < .38 && COLOR.r > .01) {
+		vec2 mouth = vec2(UV2.x, UV2.y + 69.)/vec2(32., 15.);
+		float lip = (1. - smoothstep(.30, 1.23, length(mouth)))*speech.y;
+		delta.z += lip*3.45;
+		delta.x -= lip*UV2.x*.19;
+		vec2 brow = vec2(abs(UV2.x)-30., UV2.y-23.)/vec2(25., 12.);
+		float raise = 1. - smoothstep(.15, 1.34, length(brow));
+		delta.y += raise*(offer.z*(2.6-.92*sign(UV2.x)) + speech.x*.87);
+		delta.z += .42*raise*offer.z;
+	}
+	VERTEX += delta*mm;
 }
 
 float grain(vec2 pos) {
@@ -30,24 +48,36 @@ void fragment() {
 	vec3 albedo = texture(plate, UV).rgb;
 	float eye = COLOR.b;
 	if (eye > .8) {
-		vec2 local = UV2 - vec2(0., .45) - glance;
+		// Eye sockets and lash shadows stay on the head; the iris alone
+		// follows the gaze. The two globes have the same local UV2 frame.
+		float side = sign(UV.x - cheek.x + 37.*cheek.z);
+		vec2 local = UV2 - vec2(0., .39) - glance - offer.xy + vec2(side*offer.w, 0.);
 		float radius = length(local);
-		float fibres = sin(atan(local.y, local.x) * 41. + radius * 1.32);
-		vec3 iris = iris_tint.rgb * (1.0 + .27 * fibres);
-		iris *= .79 - .36 * clamp(local.y / 5., -.9, .9);
-		iris = mix(iris, vec3(.009,.006,.006), smoothstep(4.4,5.9,radius));
-		iris = mix(vec3(.004,.003,.005), iris, smoothstep(2.1,2.8,radius));
-		vec3 white = vec3(.365,.332,.306) * (1.0 - .51 * smoothstep(4.,12.,radius));
-		white *= mix(vec3(1.),vec3(1.18,.72,.71),smoothstep(8.,12.,abs(UV2.x)));
-		albedo = mix(iris, white, smoothstep(5.55,6.55,radius));
-		float upper = local.y + .031 * local.x * local.x + blink * 6.;
-		albedo *= 1. - .72 * smoothstep(-1.7,4.2,upper);
-		albedo *= 1. - .27 * smoothstep(2.5,6.,-UV2.y);
-		albedo += vec3(.35,.39,.45) * (1. - smoothstep(.24,1.14,length(local-vec2(-1.9,1.25))));
-		ROUGHNESS = .38;
-		SPECULAR = .18;
+		float angle = atan(local.y, local.x);
+		float fibres = sin(angle*39. + sin(angle*17.) + radius*.72);
+		vec3 iris = iris_tint.rgb * (1.14 + .21*fibres + .09*sin(angle*62.));
+		iris *= 1. - .36*clamp(local.y/5., -.9, .9);
+		iris = mix(iris, vec3(.011,.006,.006), smoothstep(4.4,5.9,radius));
+		iris = mix(vec3(.003,.002,.003), iris, smoothstep(2.14,2.64,radius));
+		float wing = smoothstep(5.,12.,abs(UV2.x));
+		vec3 white = vec3(.415,.365,.329)*mix(vec3(1.),vec3(.72,.49,.46),wing);
+		albedo = mix(iris,white,smoothstep(5.62,6.62,radius));
+		float upper = UV2.y + .022*UV2.x*UV2.x + blink*6.;
+		albedo *= 1. - .70*smoothstep(-1.6,4.5,upper);
+		albedo *= 1. - .37*smoothstep(1.2,5.,-UV2.y);
+		// A narrow reflection broken into two panes rather than one painted
+		// dot. Keep its energy across a sub-pixel footprint in the hallway.
+		float pixel = clamp(fwidth(radius), .14, 3.);
+		vec2 window = local - vec2(-1.38,1.12);
+		float edge = length(window*vec2(.82,1.22));
+		float reflection = 1.-smoothstep(.20,.80+.48*pixel,edge);
+		reflection *= .66+.34*smoothstep(.02,.27,abs(window.x-.25));
+		float bounce = 1.-smoothstep(.0,.68+.28*pixel,length(local-vec2(2.26,-1.52)));
+		albedo += (vec3(.57,.64,.72)*reflection + vec3(.23,.20,.16)*bounce)/(1.+.29*pixel);
+		ROUGHNESS = .25;
+		SPECULAR = .34;
 	} else if (eye > .6) {
-		albedo = mix(vec3(.013,.004,.005),vec3(.48,.406,.35)*COLOR.g, smoothstep(.17,.72,-expression));
+		albedo = mix(vec3(.013,.004,.005),vec3(.39,.32,.255)*COLOR.g, smoothstep(.09,.69,max(-expression,speech.x)));
 		ROUGHNESS = .5;
 		SPECULAR = .1;
 	} else if (eye > .38) {
@@ -76,8 +106,18 @@ void fragment() {
 		albedo *= 1.+.19*sin(strand+2.*grain(floor(UV2*vec2(.3,1.2))))*(1.-smoothstep(1.7,3.4,fwidth(strand)))*pigment*arch;
 		float roots = min(1.,eye * 3.4) * (.72+.28*grain(floor(UV2*2.6)));
 		albedo = mix(albedo, root_tone.rgb*.5, roots);
-		ROUGHNESS = .69;
-		SPECULAR = .24;
+		// Shallow texture relief, in metres in view space. The highlights
+		// turn with the actual key light rather than with the portrait.
+		float nose = 1.-smoothstep(.24,1.,length(vec2(UV2.x,UV2.y+19.)/vec2(23.,35.)));
+		float lip = 1.-smoothstep(.2,1.,length(vec2(UV2.x,UV2.y+68.)/vec2(30.,12.)));
+		float T = max(nose,.52*(1.-smoothstep(23.,68.,abs(UV2.x)))*smoothstep(15.,37.,UV2.y));
+		float relief = dot(albedo,vec3(.36,.52,.12));
+		vec3 dx = dFdx(VERTEX);
+		vec3 dy = dFdy(VERTEX);
+		vec3 slope = dx*dFdx(relief)/max(dot(dx,dx),0.00000001) + dy*dFdy(relief)/max(dot(dy,dy),0.00000001);
+		NORMAL = normalize(NORMAL - clamp(slope*.00048,vec3(-.12),vec3(.12)));
+		ROUGHNESS = .62 - .12*T - .123*lip;
+		SPECULAR = .29 + .055*T + .075*lip;
 	}
 	ALBEDO = albedo;
 }

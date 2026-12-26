@@ -45,6 +45,7 @@ func _process(_delta):
 		var detour: Dictionary=route.get("detour",{})
 		if route.get("key","")!=key: detour={}
 		var active=false
+		var level_hint=""
 		var station=Vector3.INF
 		var manual=bool(route.get("pin",false))
 		var ready=route.get("status")=="ready"
@@ -79,14 +80,20 @@ func _process(_delta):
 			if key=="five_evac_support" and here.distance_to(station)<1.7: active=true
 			if key.begins_with("five_well_") and here.distance_to(station)<1.8: active=true
 			if key=="five_hatch" and chapter.public.get("five_day",{}).get("event","")=="D5-02" and here.distance_to(station)<2.25: active=true
-			if not active and not lead.is_finite() and (not ready or not route.get("staged",false)):
+			# While the route is being reacquired, do not project a doorway
+			# through another floor or replace walking metres with a short chord.
+			var endpoint: Vector3=route.get("final_goal",route.get("goal",station-Vector3.UP))
+			if not active and not ready and absf(endpoint.y-here.y)>2.5:
+				level_hint="楼上" if endpoint.y>here.y else "楼下"
+				if not title.is_empty() and not title in chapter.objective.text: level_hint+="  ·  "+title
+			elif not active and not lead.is_finite() and (not ready or not route.get("staged",false)):
 				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO
 				marker(station,title,Color("ffd277"),camera,nudge,Signs.symbol(key))
 		var dial=chapter.instrument
 		if busy or not ready and not station.is_finite():
 			dial.clear_leg(route.get("mobile",false))
 		else:
-			var via=""
+			var via=level_hint
 			var aim=Vector3.INF
 			if ready and not active:
 				if lead.is_finite():
@@ -200,7 +207,7 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	point+=screen_offset
 	var edge=point.clamp(Vector2(60,155),size-Vector2(160,110))
 	# Reserve the two bottom corners for personal status and quick slots.
-	if edge.x<330: edge.y=minf(edge.y,size.y-218)
+	if edge.x<330: edge.y=minf(edge.y,size.y-244)
 	if edge.x>size.x-470: edge.y=minf(edge.y,size.y-164)
 	var offscreen=behind or not point.is_equal_approx(edge)
 	var suffix="" if text.is_empty() else " · %s m"%roundi(chapter.game.local_player.global_position.distance_to(at))

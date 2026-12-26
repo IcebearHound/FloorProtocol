@@ -460,11 +460,18 @@ func _draw():
 		var y=98 if game.phase=="playing" else 31
 		if monitor_panel.visible: y=31
 		if game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and is_instance_valid(game.local_player) and game.local_player.monitor: y=22
+		var width=564.
+		var left=422.
 		var lines=ceili(notice.length()/36.0)
+		if game.phase=="playing" and is_instance_valid(game.local_player) and game.guidance.campaign_facility() and not game.local_player.monitor:
+			# Leave the fuse lights exposed and fit short reports to their contents.
+			width=clampf(font.get_string_size(notice,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+4.,164.,494.)
+			left=704.-width*.5
+			lines=ceili(notice.length()/floorf(width/16.))
 		var height=20+mini(3,lines)*24
-		rect(Rect2(422,y,596,height),Color(0.024,0.023,0.023,.86))
-		line(Vector2(422,y+5),Vector2(422,y+height-5),accent,2)
-		paragraph(Vector2(439,y+10),notice,564,16,Color("cbc9b4"))
+		rect(Rect2(left,y,width+32,height),Color(0.024,0.023,0.023,.86))
+		line(Vector2(left,y+5),Vector2(left,y+height-5),accent,2)
+		paragraph(Vector2(left+17,y+10),notice,width,16,Color("cbc9b4"))
 
 func _draw_menu():
 	if is_instance_valid(game.menu_stage): return
@@ -581,4 +588,3 @@ func _draw_closeout_row(row: Array,y: float,point: int):
 	text(Vector2(780,y),row[0],18,muted)
 	canvas.draw_string(font,Vector2(992,y+1),row[1],HORIZONTAL_ALIGNMENT_RIGHT,280,point,pale)
 	line(Vector2(780,y+14),Vector2(1275,y+14),Adwit.RULE)
-

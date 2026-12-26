@@ -164,8 +164,10 @@ func prepare_surfaces(node: Node,materials: Dictionary,meshes: Dictionary,separa
 func prepare_surface(mesh: MeshInstance3D,materials: Dictionary,meshes: Dictionary,separate_outside: bool):
 	if not mesh.mesh: return
 	if PatioReceivers.panel(mesh): PatioReceivers.split(mesh,c.map.get_node("Buildings/HouseA"),LAYER)
-	# Preserve receiver PBR/culling; double-sided home shadows are GL-only.
-	if RenderingServer.get_current_rendering_method()=="gl_compatibility" and str(mesh.get_meta("source_node",mesh.name)).begins_with("Home"):
+	# The plaster and cladding use different receiving layers. Through
+	# a reveal the shadow lens sees the back of the plaster, not its
+	# street-facing cladding. Keep the visible material single-sided.
+	if str(mesh.get_meta("source_node",mesh.name)).begins_with("Home"):
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	var outside=outdoor_portal(mesh)
 	if separate_outside and not outside and not mesh.has_meta("home_portal_side"): outside=separate_shell(mesh,materials)
@@ -517,7 +519,8 @@ func tick():
 		# Same-day time changes don't need another city-wide quality pass.
 		if c.environment: c.neighborhood_environment.sync_clock(c,minute,night)
 	# Release all daylight slots after sunset, including on Compatibility.
-	if is_instance_valid(memory): memory.sync(c.public,minute,night,powered(c.public),windows,c.game.local_player)
+	if is_instance_valid(memory):
+		memory.sync(c.public,minute,night,powered(c.public),windows,c.game.local_player,c.game.graphics_quality)
 	var active=[]
 	var supply=powered(c.public)
 	for key in fixtures:

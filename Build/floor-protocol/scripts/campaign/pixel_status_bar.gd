@@ -8,7 +8,8 @@ static func create(kind: String) -> TextureProgressBar:
 	bar.name=kind.capitalize()+"PixelBar"
 	bar.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	bar.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	bar.size=Vector2(242,27)
+	bar.position=Strip.LAYOUT[kind].position
+	bar.size=Strip.LAYOUT[kind].size
 	bar.fill_mode=TextureProgressBar.FILL_LEFT_TO_RIGHT
 	bar.step=0.0
 	bar.configure()
@@ -26,4 +27,13 @@ static func update_stamina(bar: TextureProgressBar,p):
 	bar.set_rearm(capacity*p.SPRINT_REARM if p.sprint_exhausted else 0.0)
 	bar.set_low_stance(p.crouching and p.free_look_presented)
 	bar.set_rhythm(0 if bar.low else 2 if p.pace.locked else 1 if p.view_running and (p.pace.latched or p.pace.settled>0) else 0)
-	bar.tooltip_text=("蹲行 · " if bar.low else "")+"体力 %d / %d · 完整上限 %d · 灰色斜纹部分暂不可用"%[p.stamina,p.stamina_limit(),p.max_stamina()]
+	bar.set_run(p.view_running)
+	var posture="蹲行" if bar.low else "保持跑步" if bar.rhythm==2 else "奔跑" if bar.running else ""
+	var limit=p.stamina_limit()
+	var state="体力 %d / %d"%[roundi(p.stamina),roundi(limit)]
+	if capacity<1.: state+=" · 完整上限 %d · 灰色斜纹部分暂不可用"%roundi(p.max_stamina())
+	if p.sprint_exhausted and limit>0.: state+=" · 恢复到 %d 可跑"%ceili(limit*p.SPRINT_REARM)
+	if not posture.is_empty(): state=posture+" · "+state
+	if bar.accessibility_name!=state:
+		bar.tooltip_text=state
+		bar.accessibility_name=state

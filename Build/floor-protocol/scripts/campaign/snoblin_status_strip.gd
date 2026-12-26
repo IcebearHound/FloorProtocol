@@ -2,10 +2,19 @@ extends TextureProgressBar
 ## A status glyph plus an honest continuous scale. Empty track, depleted
 ## health and unavailable stamina remain visually distinct on light scenery.
 const Registry=preload("res://scripts/registry_skin.gd")
-const COLORS={"health":Color("#eee8de"),"hunger":Color("#d5ab83"),"hydration":Color("#a1b5c9"),"stamina":Color("#c9c5c0")}
-const TRACK=Rect2(58,12,136,4)
-const STATUS_MARK=Rect2(17,3.5,20,20)
-const STATUS_INK=Color("#e8e3db")
+const Ink=preload("res://scripts/campaign/field_ink.gd")
+const Low=preload("res://scripts/campaign/nutrition_rules.gd").LOW_THRESHOLD
+const COLORS={"health":Color("fff1dc"),"hunger":Color("ffcb91"),"hydration":Color("a8dbf2"),"stamina":Color("e2ded5")}
+const NAMES={"health":"生命","hunger":"饱食","hydration":"水分"}
+const LAYOUT={
+	"health":Rect2(50,800,66,66),
+	"hunger":Rect2(129,800,76,32),
+	"hydration":Rect2(216,800,76,32),
+	"stamina":Rect2(129,837,163,29),
+}
+const TRACK=Rect2(41,12,86,5)
+const SIGNAL=Color("ff795d")
+const MINT=Color("91e7ce")
 # State marks deliberately do not share action identifiers or input handlers.
 const STATUS_PATHS={
 	"health":'<path d="M10 17s-7-3.7-7-8.2C3 5.1 7.4 3.2 10 6.4c2.6-3.2 7-1.3 7 2.4 0 4.5-7 8.2-7 8.2Z"/><path d="M6.7 10.5h1.4l1.2-2 1.4 3.8 1.1-1.8h1.5"/>',
@@ -20,6 +29,12 @@ var status_glyph: Texture2D
 var animation_time=0.0
 var damage_flash=false
 var previous_ratio=-1.0
+var changed_from=0.
+var running=false
+func set_run(next: bool):
+	if running==next: return
+	running=next; queue_redraw()
+
 var rearm=0.0
 var low=false
 func set_low_stance(next: bool):
@@ -40,6 +55,7 @@ func set_rearm(next: float):
 func configure():
 	status_glyph=_status_texture(kind)
 	value_changed.connect(_value_changed); changed.connect(queue_redraw)
+	visibility_changed.connect(_reset_trail)
 	set_process(false)
 
 static func _status_texture(key: String) -> Texture2D:
@@ -53,37 +69,80 @@ static func _status_texture(key: String) -> Texture2D:
 		status_textures[key]=ImageTexture.create_from_image(image)
 	return status_textures[key] as Texture2D
 
+func _reset_trail():
+	# Never animate a previous session's final sample on entering a room.
+	previous_ratio=-1.; animation_time=0.; set_process(false)
+	queue_redraw()
+
 func _value_changed(_amount: float):
-	if kind=="health" and previous_ratio>=0 and is_visible_in_tree() and absf(ratio-previous_ratio)>.005:
-		damage_flash=ratio<previous_ratio; animation_time=.25; set_process(true)
+	if kind!="stamina" and previous_ratio>=0. and is_visible_in_tree():
+		var loss=ratio<previous_ratio
+		# Food and water drain continuously. Only a discrete change earns
+		# an afterimage; neither walking nor a held key predicts a gain.
+		if absf(ratio-previous_ratio)>(.004 if kind=="health" else .025):
+			if animation_time<.4 or loss!=damage_flash: changed_from=previous_ratio
+			damage_flash=loss
+			animation_time=1.05
+			set_process(true)
 	previous_ratio=ratio; queue_redraw()
+
 func _process(delta: float):
-	animation_time=maxf(0.0,animation_time-delta) if is_visible_in_tree() else 0.0
+	animation_time=maxf(0.,animation_time-delta)
 	queue_redraw()
 	if animation_time<=0: set_process(false)
+
 func _draw():
-	var pigment: Color=COLORS[kind]
-	var need=kind in ["hunger","hydration"]
-	var low_need=need and value<preload("res://scripts/campaign/nutrition_rules.gd").LOW_THRESHOLD
-	if low_need or kind=="health" and ratio<=.25 or animation_time>0 and damage_flash: pigment=Registry.RED
-	elif animation_time>0: pigment=Color.WHITE
-	draw_rect(Rect2(Vector2.ZERO,size),Color("#131417c9"))
-	if rearm>0.0: pigment=Color("ee9d70")
-	elif rhythm>0:
-		pigment=Color("8adebf") if rhythm>1 else Color("efc69c")
-		for n in rhythm:
-			var at=Vector2(39+n*7,14)
-			draw_polyline(PackedVector2Array([at+Vector2(0,-4),at+Vector2(4,0),at+Vector2(0,4)]),pigment,1.65,true)
-	var track=Rect2(34,12,39,4) if need else TRACK
-	var mark=Rect2(7,3.5,20,20) if need else STATUS_MARK
+	if kind=="stamina":
+		draw_stride()
+		return
+	if previous_ratio<0.: previous_ratio=ratio
+	var health=kind=="health"
+	var low_value=ratio<=.35 if health else value<Low
+	var tone=SIGNAL if low_value else COLORS[kind]
+	var at=Vector2(33,33) if health else Vector2(16,16)
+	var radius=29. if health else 14.
+	var weight=3.7 if health else 2.3
+	var span=TAU-.52
+	var begin=PI*.5+.26
+	Ink.shade(self,Rect2(Vector2(9,9),size-Vector2(18,18)))
+	draw_arc(at,radius,begin,begin+span,50,Color("071013bd"),weight+3.,true)
+	draw_arc(at,radius,begin,begin+span,50,Color("666560"),weight,true)
+	if ratio>0.: draw_arc(at,radius,begin,begin+ratio*span,50,tone,weight,true)
+	if animation_time>0.:
+		var before=lerpf(ratio,changed_from,smoothstep(.1,.8,animation_time))
+		var ghost=Color(SIGNAL if damage_flash else MINT,smoothstep(.1,.48,animation_time))
+		draw_arc(at,radius,begin+minf(ratio,before)*span,begin+maxf(ratio,before)*span,36,Color(ghost,ghost.a*.62),weight*.69,true)
+		tone=tone.lerp(ghost,ghost.a*.74)
+	if low_value:
+		draw_colored_polygon(PackedVector2Array([at+Vector2(-4,radius+2),at+Vector2(0,radius-5),at+Vector2(4,radius+2)]),SIGNAL)
+	var text=str(roundi(value))
+	var line=NAMES[kind]+" %s / %d"%[text,max_value]
+	if accessibility_name!=line: accessibility_name=line
+	draw_texture_rect(status_glyph,Rect2(21,10,24,24) if health else Rect2(5,5,22,22),false,tone)
+	numeral(Vector2(8,50) if health else Vector2(32,23),text,50 if health else 42,20 if health else 18,tone)
+
+func draw_stride():
+	var tone=COLORS.stamina
+	if low: tone=Color("a9dfde")
+	elif rearm>0 or ratio<=.01: tone=SIGNAL
+	elif rhythm>1: tone=MINT
+	elif running: tone=COLORS.hunger
+	Ink.shade(self,Rect2(5,7,size.x-10,15))
+	draw_texture_rect(status_glyph,Rect2(0,1,26,26),false,tone)
 	if low:
-		var quiet=Color("9dd8d6")
-		draw_texture_rect(status_glyph,mark.grow(2.),false,quiet)
-		draw_line(Vector2(39,7),Vector2(48,7),quiet,1.5)
-		draw_polyline(PackedVector2Array([Vector2(39,13),Vector2(43.5,17),Vector2(48,13)]),quiet,1.8,true)
-	elif status_glyph: draw_texture_rect(status_glyph,mark,false,pigment if need or rearm>0.0 else STATUS_INK)
-	draw_rect(track,Color("#575456"))
-	if ratio>0: draw_rect(Rect2(track.position,Vector2(track.size.x*ratio,track.size.y)),pigment)
-	if rearm>0.0:
-		draw_rect(Rect2(TRACK.position.x+TRACK.size.x*rearm-1,8,2,12),Color("ffcb96"))
-	draw_string(Registry.INDEX,Vector2(size.x-42,20),str(roundi(value)),HORIZONTAL_ALIGNMENT_RIGHT,32,17,pigment)
+		draw_line(Vector2(26,8),Vector2(35,8),tone,1.5)
+		draw_polyline(PackedVector2Array([Vector2(26,14),Vector2(30.5,18),Vector2(35,14)]),tone,1.8,true)
+	else:
+		for n in rhythm:
+			var at=Vector2(26+n*6,14)
+			draw_polyline(PackedVector2Array([at+Vector2(0,-4),at+Vector2(4,0),at+Vector2(0,4)]),tone,1.65,true)
+	draw_rect(TRACK.grow(1),Color("0a1017"))
+	draw_rect(TRACK,Color("595753"))
+	if ratio>0: draw_rect(Rect2(TRACK.position,Vector2(TRACK.size.x*ratio,TRACK.size.y)),tone)
+	if rearm>0.:
+		draw_rect(Rect2(TRACK.position.x+TRACK.size.x*rearm-1,8,2,13),Color("ffddb3"))
+	numeral(Vector2(131,21),str(roundi(value)),31,18,tone,HORIZONTAL_ALIGNMENT_RIGHT)
+
+func numeral(at: Vector2,text: String,width: int,pt: int,tone: Color,align=HORIZONTAL_ALIGNMENT_CENTER):
+	draw_string_outline(Registry.INDEX,at,text,align,width,pt,4,Color("081114b8"))
+	draw_string(Registry.INDEX,at,text,align,width,pt,tone)

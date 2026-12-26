@@ -232,7 +232,7 @@ static func cue(id: StringName,key: String="",label: String="",value: String="")
 static func _footer_backing(row: HBoxContainer):
 	var width=row.get_combined_minimum_size().x
 	if width<=0: return
-	row.draw_rect(Rect2(row.size.x-width-8,-3,width+16,row.size.y+6),Color("0e1115c9"))
+	preload("res://scripts/campaign/field_ink.gd").shade(row,Rect2(row.size.x-width,3,width,row.size.y-6))
 
 static func draw_footer(footer: Label,cues: Array):
 	# Keep the existing Label and readback text interface for callers, but only
@@ -253,14 +253,19 @@ static func draw_footer(footer: Label,cues: Array):
 	for node in row.get_children():
 		row.remove_child(node); node.queue_free()
 	for data in cues:
-		var part=hint(data.id,data.get("key",""),data.label,19)
+		var part=hint(data.id,data.get("key",""),data.label,22)
+		for control in part.get_children():
+			if control is Label and control.has_theme_stylebox_override("normal"):
+				control.add_theme_font_size_override("font_size",14)
+				control.custom_minimum_size.x=22
+			elif control is TextureRect and data.has("tint"):
+				control.modulate=data.tint
 		var value=str(data.get("value",""))
 		if not value.is_empty():
 			var label=Label.new(); label.text=value
 			label.mouse_filter=Control.MOUSE_FILTER_IGNORE
 			label.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-			Registry.type(label,Registry.BODY,15,KEY_COLOR)
+			Registry.type(label,Registry.BODY,16,data.get("tint",KEY_COLOR))
 			part.add_child(label)
 		row.add_child(part)
 	row.queue_redraw()
-

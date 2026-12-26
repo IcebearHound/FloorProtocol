@@ -30,7 +30,9 @@ static func fit(holder: Node3D,layer: int,row: Dictionary,entry: Dictionary,cach
 		if not row.has("diffuser"):
 			var opal=shell.mesh.surface_get_material(1).duplicate()
 			opal.emission_enabled=true; opal.emission=Color("ffddb3")
-			opal.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
+			# Unlike the imported CFL there is no painted emission mask
+			# on the pressed glass. Multiplying by it made the bowl black.
+			opal.emission_operator=BaseMaterial3D.EMISSION_OP_ADD
 			opal.emission_energy_multiplier=0.
 			row.materials.append(opal)
 			row.diffuser=opal

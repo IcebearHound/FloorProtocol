@@ -23,7 +23,7 @@ static func furnishing(mat: BaseMaterial3D):
 	if not mat.albedo_texture or not mat.albedo_texture.resource_path.begins_with("res://huaiyin_v6/assets/house/"): return
 	if key.begins_with("Wood"):
 		var siding=key.begins_with("WoodPlanks")
-		mat.roughness=.76 if siding else .51 if key=="Wood" else .61
+		mat.roughness=.76 if siding and key!="WoodPlanks_01" else .51 if key=="Wood" else .61
 		mat.metallic_specular=.30
 		relief(mat,OAK,.19 if siding else .11)
 	elif key.begins_with("Metal") or key=="Cutlery":
@@ -38,7 +38,10 @@ static func furnishing(mat: BaseMaterial3D):
 	elif key in ["PlasterWhite","ConcreteBare","RooftilesSlate","Ceiling"]:
 		mat.roughness=.91
 		mat.metallic_specular=.16
-		relief(mat,PLASTER,.13 if key in ["PlasterWhite","Ceiling"] else .34)
+		if key=="PlasterWhite":
+			# Limewash stays a warm white in the cool sky return.
+			mat.albedo_color*=Color("fff7e8")
+		relief(mat,PLASTER,.20 if key in ["PlasterWhite","Ceiling"] else .34)
 	elif key in ["Marble","Plates"] or key.begins_with("TilesSmall"):
 		mat.roughness=.31
 		mat.metallic_specular=.32

@@ -2,7 +2,6 @@ extends Control
 ## Anchored to the campaign health strip. Read the local replicated condition;
 ## never predict a successful use from a keystroke.
 const Care=preload("res://scripts/campaign/facility_care.gd")
-const Track=preload("res://scripts/campaign/snoblin_status_strip.gd")
 const Icons=preload("res://scripts/item_icons.gd")
 const PAPER=Color("fff1de")
 const MINT=Color("87e2c5")
@@ -25,7 +24,8 @@ func attach(game,strip):
 	g=game
 	name="FieldCondition"
 	mouse_filter=MOUSE_FILTER_IGNORE
-	size=Vector2(242,82)
+	position=Vector2(0,-87)
+	size=Vector2(242,114)
 	strip.add_child(self)
 	hide()
 
@@ -62,16 +62,9 @@ func _draw():
 	if flash>0.:
 		var color=MINT if change>=0 else WARNING
 		var fade=minf(1.,flash*3.)
-		var track=Track.TRACK
-		var ratio=get_parent().ratio
-		var old=clampf(ratio-change/get_parent().max_value,0.,1.)
-		var edge=lerpf(ratio,old,smoothstep(.2,1.,flash))
-		if change!=0.:
-			var start=track.position+Vector2.RIGHT*(minf(edge,ratio)*track.size.x)
-			draw_rect(Rect2(start,Vector2(absf(edge-ratio)*track.size.x,track.size.y)),Color(color,fade))
 		var note=("%+d"%roundi(change)) if change!=0. else "暴露 −%d"%identity
-		draw_rect(Rect2(246,0,97,27),Color(DIM,DIM.a*fade))
-		word(Vector2(246,20),note,Color(color,fade),17,97)
+		draw_rect(Rect2(80,88,98,26),Color(DIM,DIM.a*fade))
+		word(Vector2(80,108),note,Color(color,fade),17,98)
 	if mode.is_empty(): return
 	var ink=MINT if mode=="return" else WARNING if urgent else PAPER
 	draw_rect(Rect2(0,32,242,43),DIM)

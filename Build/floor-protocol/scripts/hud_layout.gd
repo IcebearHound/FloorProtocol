@@ -100,9 +100,8 @@ static func draw(h):
 		h.text(Vector2(608,611),"移开视线" if p.gaze>2.5 else "它停下来了",19,color,true)
 		h.line(Vector2(606,627),Vector2(834,627),Color(0.479,0.468,0.476,.22),2)
 		h.line(Vector2(606,627),Vector2(606+228*minf(1,p.gaze/3),627),color,2)
-	if p.detector and p.emf_until>0 and not p.monitor:
-		h.text(Vector2(1270,731),"EMF",13,FADED)
-		for i in range(3): h.rect(Rect2(1270+i*19,750-i*5,11,12+i*5),RED if i<p.emf_signal else Color(0.479,0.468,0.476,.22))
+	if p.detector and not (p.monitor or p.badge or g.ui_block or h.rules_visible or h.backpack.visible):
+		if p.emf_until>0 or p.inventory.equipped=="detector": draw_receiver(h,p)
 	var part=fmod(float(s.get("elapsed",0)),48)
 	if g.guidance.campaign_facility() and not p.monitor:
 		preload("res://scripts/facility_signals.gd").draw(h,g,p)
@@ -124,6 +123,29 @@ static func draw(h):
 	elif not g.pointer.blocked():
 		var hint=controls_hint(g,s)
 		if not hint.text.is_empty(): h.text(hint.position,hint.text,14,FADED)
+
+# A scan is one sampled result, not a live range finder. The three
+# signal lamps expire with the replicated cooldown, even if the player
+# switched away. It spends terminal power, never the phone's battery.
+static func draw_receiver(h,p):
+	var field=preload("res://scripts/campaign/field_ink.gd")
+	var typeface=preload("res://scripts/registry_skin.gd").INDEX
+	var live=p.emf_until>0.
+	var level=clampi(p.emf_signal,0,3) if live else 0
+	var ink=RED if level==3 else Color("ffd18d") if level else Color("91e7ce")
+	var charge=RED if p.battery<5. else PAPER
+	var row=Rect2(1153,116,235,23)
+	field.shade(h.canvas,row)
+	h.canvas.draw_string(typeface,row.position+Vector2(0,18),"EMF",HORIZONTAL_ALIGNMENT_LEFT,-1,18,ink)
+	for i in 3:
+		var height=8+i*6
+		h.rect(Rect2(row.position+Vector2(43+i*10,21-height),Vector2(6,height)),ink if i<level else Color("666c6d"))
+	var status="冷却 %d s"%ceili(p.emf_until) if live else "电量不足" if p.battery<5. else "就绪"
+	h.text(row.position+Vector2(82,17),status,16,RED if not live and p.battery<5. else PAPER)
+	h.rect(Rect2(row.position+Vector2(161,5),Vector2(23,13)),Color.TRANSPARENT,charge)
+	h.rect(Rect2(row.position+Vector2(185,9),Vector2(2,5)),charge)
+	if p.battery>0.: h.rect(Rect2(row.position+Vector2(164,8),Vector2(maxf(1.,.17*p.battery),7)),charge)
+	h.canvas.draw_string(typeface,row.position+Vector2(192,18),"%d%%"%floori(p.battery),HORIZONTAL_ALIGNMENT_RIGHT,43,17,charge)
 
 static func controls_hint(g,s: Dictionary) -> Dictionary:
 	var intro=float(s.get("elapsed",0))<12
