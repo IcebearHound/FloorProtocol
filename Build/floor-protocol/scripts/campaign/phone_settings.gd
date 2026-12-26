@@ -19,7 +19,7 @@ const SEARCH_ITEMS=[
 ]
 var phone
 var section=""
-var rows=[]
+var summaries={}
 var groups=[]
 var bindings=[]
 var energy: Control
@@ -50,7 +50,7 @@ func reveal_setting(title: String):
 func back(): navigate("general" if section=="about" else "")
 func clear_view():
 	if phone!=null: phone.lock.security.reset()
-	bindings.clear(); rows.clear(); groups.clear(); energy=null; circuit=null; probe=null; primary=null; primary_action=""; target_title=""
+	bindings.clear(); summaries.clear(); groups.clear(); energy=null; circuit=null; probe=null; primary=null; primary_action=""; target_title=""
 func skin():
 	phone.apps.skin()
 static func box(color: Color,radius: int,padding: int) -> StyleBoxFlat:
@@ -74,7 +74,7 @@ func caption(parent: Control,title: String,subtitle: String="") -> VBoxContainer
 	text(body,title,16)
 	if not subtitle.is_empty(): text(body,subtitle,12,MUTED)
 	return body
-func link(parent: Control,title: String,value: String,callback: Callable) -> Button:
+func link(parent: Control,title: String,value: String,callback: Callable,summary: bool=false) -> Button:
 	if parent.get_child_count()>0: parent.add_child(HSeparator.new())
 	var b=Button.new(); b.name="Settings_"+title; b.set_meta("setting_title",title); b.custom_minimum_size.y=48; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND; b.pressed.connect(callback); parent.add_child(b)
 	for state in ["normal","hover","pressed","focus"]: b.add_theme_stylebox_override(state,box(Color("ffffff",.04) if state in ["hover","focus"] else Color("000000",0),10,0))
@@ -84,7 +84,14 @@ func link(parent: Control,title: String,value: String,callback: Callable) -> But
 	var detail=text(r,value,13,MUTED); detail.size_flags_horizontal=Control.SIZE_EXPAND_FILL; detail.size_flags_stretch_ratio=.75; detail.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT; detail.autowrap_mode=TextServer.AUTOWRAP_OFF; detail.clip_text=true; detail.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	var chevron=text(r,"›",24,Color("636366")); chevron.size_flags_horizontal=Control.SIZE_SHRINK_END; chevron.autowrap_mode=TextServer.AUTOWRAP_OFF; chevron.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	for child in b.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	b.tooltip_text=title+(" · "+value if not value.is_empty() else ""); rows.append([b,title]); return b
+	b.tooltip_text=title+(" · "+value if not value.is_empty() else "")
+	if summary:
+		# The short, fixed title needs no wrapping. Leave the remaining width
+		# for the changing connection status, including the offline message.
+		label.autowrap_mode=TextServer.AUTOWRAP_OFF
+		label.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		summaries[title]=[b,detail]
+	return b
 func live_label(parent: Control,read: Callable,size: int=13,color: Color=MUTED) -> Label:
 	var label=text(parent,str(read.call()),size,color); bindings.append({"control":label,"read":read}); return label
 func value_row(parent: Control,title: String,value: String,read: Callable=Callable()) -> Label:
@@ -138,36 +145,49 @@ func choices(parent: Control,title: String,names: Array,read: Callable,callback:
 		var b=Button.new(); b.text=names[i]; b.tooltip_text=title+" · "+str(names[i]); b.custom_minimum_size.y=44; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.toggle_mode=true; b.button_group=selection; b.set_pressed_no_signal(i==int(read.call())); r.add_child(b)
 		b.add_theme_stylebox_override("pressed",phone.apps.Glass.style("selected",8)); b.pressed.connect(func(): callback.call(i))
 		bindings.append({"control":b,"read":func(): return int(read.call())==i})
+func filter_results(results: VBoxContainer,links: Dictionary,query: String) -> bool:
+	# Build only matches. Keep earlier results on this page so backspacing
+	# never has to recreate icons, text, styles or signal connections.
+	var slot=0
+	var seen=false
+	for item in SEARCH_ITEMS:
+		var title=item[0]
+		var hit=not query.is_empty() and (title+" "+item[2]).to_lower().contains(query)
+		var button: Button=links.get(title)
+		if not button:
+			if not hit: continue
+			button=link(results,title,TITLES[item[1]],navigate.bind(item[1],title))
+			links[title]=button
+			if slot<button.get_index():
+				# link appends a divider and a button. Move both to keep
+				# catalogue order even when an earlier match is added later.
+				results.move_child(results.get_child(-2),slot)
+				results.move_child(button,slot)
+		button.visible=hit
+		if slot>0: results.get_child(slot-1).visible=seen and hit
+		seen=seen or hit
+		slot+=2
+	return seen
 func search_home(search: LineEdit):
 	var normal=phone.c.panel_body.get_children().filter(func(node): return node!=search and node is Control and not node is HBoxContainer and not node is HSeparator and not (node is Label and node.text==TITLES[section]))
 	var results=group(); var result_panel=results.get_parent(); result_panel.hide()
-	var matches=[]
-	for item in SEARCH_ITEMS:
-		var b=link(results,item[0],TITLES[item[1]],navigate.bind(item[1],item[0])); matches.append([b,item])
+	var links={}
 	var empty=note("没有匹配的设置。可试试“Wi-Fi”“背景音乐”或“亮度”。"); empty.hide()
 	search.text_changed.connect(func(query):
 		query=query.strip_edges().to_lower()
 		for node in normal: node.visible=query.is_empty()
-		result_panel.visible=not query.is_empty(); var count=0
-		for item in matches:
-			item[0].visible=not query.is_empty() and (str(item[1][0])+" "+str(item[1][2])).to_lower().contains(query)
-			if item[0].visible: count+=1
-		var seen=false
-		for i in results.get_child_count():
-			var node=results.get_child(i)
-			if node is HSeparator: node.visible=seen and results.get_child(i+1).visible
-			elif node.visible: seen=true
-		empty.visible=not query.is_empty() and count==0)
+		result_panel.visible=not query.is_empty()
+		empty.visible=not query.is_empty() and not filter_results(results,links,query))
 func page():
-	skin(); rows=[]; groups=[]; bindings=[]; energy=null; circuit=null; probe=null; primary=null; primary_action=""
+	skin(); summaries={}; groups=[]; bindings=[]; energy=null; circuit=null; probe=null; primary=null; primary_action=""
 	var c=phone.c; var g=c.game; var p=c.panel_body
 	if section not in ["","network"]: text(p,TITLES.get(section,"设置"),26)
 	match section:
 		"":
 			var search=LineEdit.new(); search.name="PhoneSettingsSearch"; search.placeholder_text="搜索设置"; search.custom_minimum_size.y=44; search.clear_button_enabled=true; p.add_child(search)
 			link(group(),"槐荫居民",str(g.display_name),func(): phone.open("character"))
-			link(group(),"网络与连接","",navigate.bind("network")).set_meta("summary",true)
-			var hardware=group(); link(hardware,"电池","",navigate.bind("battery")).set_meta("summary",true); link(hardware,"显示与亮度","",navigate.bind("display")); link(hardware,"声音","",navigate.bind("sound"))
+			link(group(),"网络与连接","",navigate.bind("network"),true)
+			var hardware=group(); link(hardware,"电池","",navigate.bind("battery"),true); link(hardware,"显示与亮度","",navigate.bind("display")); link(hardware,"声音","",navigate.bind("sound"))
 			var system=group(); link(system,"密码与安全","",navigate.bind("security")); link(system,"操作与辅助","",navigate.bind("controls")); link(system,"通用","",navigate.bind("general"))
 			search_home(search)
 		"security": phone.lock.security.page()
@@ -263,10 +283,13 @@ func update():
 			if not control.get_meta("dragging",false) and not control.has_focus(): control.set_value_no_signal(float(value)); binding.display.call(control.value)
 		elif control is Button: control.set_pressed_no_signal(bool(value))
 	if section=="" and phone.c.handbook.page=="settings":
-		for item in rows:
-			if not is_instance_valid(item[0]) or not item[0].get_meta("summary",false): continue
-			var value=network_summary() if item[1]=="网络与连接" else str(phone.c.phone_power.shown_percent())+"%"
-			var labels=item[0].find_children("*","Label",true,false); labels[1].text=value; item[0].tooltip_text=item[1]+" · "+value
+		for title in summaries:
+			var item=summaries[title]
+			if not is_instance_valid(item[0]): continue
+			var value=network_summary() if title=="网络与连接" else str(phone.c.phone_power.shown_percent())+"%"
+			if item[1].text!=value:
+				item[1].text=value
+				item[0].tooltip_text=title+" · "+value
 	if is_instance_valid(energy): energy.pull()
 	if is_instance_valid(circuit): sync_link()
 
