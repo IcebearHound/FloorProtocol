@@ -112,8 +112,9 @@ static func apply(map: Node3D):
 static func prepare_house(map: Node3D,group: Node3D,house: String):
 	var home=map.get_node("Buildings/"+house); var visual=map.get_node("Buildings/"+str(home.get_meta("visual_building")))
 	var prefix="cabinet_"+house.to_lower()+"_"
-	var foyer=builtin(group,prefix+"foyer",[visual.get_node("closet_door"),visual.get_node("closet_door_01")],Vector3.FORWARD,1.15)
-	foyer.approach.z=.5; foyer.pocket.z=-.79; foyer.swing_direction=-1
+	# The foyer opens south (+Z), opposite the upstairs closet. Its back
+	# wall is about 90 cm behind the front; keep the capsule midway inside.
+	builtin(group,prefix+"foyer",[visual.get_node("closet_door"),visual.get_node("closet_door_01")],Vector3.BACK,.90)
 	builtin(group,prefix+"side",[visual.get_node("closet_door_02")],Vector3.RIGHT,.9)
 	builtin(group,prefix+"upper",[visual.get_node("closet_door_03")],Vector3.FORWARD,1.0)
 	for i in 2:
