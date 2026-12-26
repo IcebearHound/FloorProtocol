@@ -2,6 +2,14 @@ extends Control
 
 var game: Node
 var cells=[]
+
+func use_uniform():
+	game.custom_skin=false
+	game.select_post(game.selected_role)
+	game.save_settings()
+	var entries=game.cast.employees()
+	for i in cells.size(): cells[i].button_pressed=entries[i].key==game.selected_skin
+
 const ATLAS="res://assets/textures/staff-grid.png"
 
 func _ready():
@@ -24,6 +32,7 @@ func _ready():
 			button.expand_icon=true
 		else: button.text="%02d" % (i+1)
 		button.pressed.connect(func():
+			game.custom_skin=true
 			game.selected_skin=entry.key
 			game.save_settings()
 			for j in range(cells.size()): cells[j].button_pressed=j==i

@@ -60,7 +60,7 @@ DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
-         'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay',
+         'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay'}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
         for n in range(1, count + 1)] + ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
@@ -134,7 +134,7 @@ def arguments(options, log, side):
     # whole street twice on a single laptop adapter. Keep separate profiles,
     # identical match settings and the normal arrival deadlines.
     adapter = options.guest_gpu if side == 'guest' and options.guest_gpu is not None else options.gpu
-    if side == 'host' and options.headless_host:
+    if side == 'third' or (side == 'host' and options.headless_host):
         args += ['--headless']
     elif adapter is not None:
         args += ['--gpu-index', str(adapter)]
@@ -145,6 +145,8 @@ def arguments(options, log, side):
         args += ['--development', '--five-day-dev', '--prepared']
     if side != 'run':
         args += ['--relay-' + side]
+        if side == 'third':
+            args += ['--relay-guest']
     if options.case == 'menu':
         args += ['--exercise-exits', '--controls', '--profile-loading']
         if options.optics:
@@ -223,12 +225,15 @@ def exercise(options, tmp):
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
     try:
-        for side in (['host', 'guest'] if relay else ['run']):
+        sides = ['host', 'guest'] if relay else ['run']
+        if options.case == 'crew':
+            sides.append('third')
+        for side in sides:
             user = tmp / side
             profile, cache = user / 'profile', user / 'local'
             profile.mkdir(parents=True)
             cache.mkdir()
-            env = dict(environment, APPDATA=str(profile), LOCALAPPDATA=str(cache))
+            env = dict(environment, APPDATA=str(profile), LOCALAPPDATA=str(cache), TEMP=str(cache), TMP=str(cache))
             args = arguments(options, output / (side + '.log'), side)
             with (user / 'stdout').open('wb') as out, (user / 'stderr').open('wb') as err:
                 started = datetime.now(timezone.utc)
@@ -314,7 +319,7 @@ def main():
         parser.error('--gpu requires Forward+ and a nonnegative adapter index')
     if options.guest_gpu is not None and (options.renderer != 'forward_plus' or options.guest_gpu < 0
                                           or not CASES.get(options.case, '').endswith('_relay')):
-        parser.error('--guest-gpu requires Forward+, a nonnegative index and a two-player case')
+        parser.error('--guest-gpu requires Forward+, a nonnegative index and a multiplayer case')
     if options.profile_loading and options.case == DIRECT:
         parser.error('Use --profile-loading with a QA driver, not standalone boot')
     if options.optics and options.case != 'menu':
@@ -322,7 +327,7 @@ def main():
     if options.quality is not None and options.case != 'route':
         parser.error('--quality requires --case route')
     if options.headless_host and not CASES.get(options.case, '').endswith('_relay'):
-        parser.error('--headless-host requires a two-player case')
+        parser.error('--headless-host requires a multiplayer case')
     if options.captures and not options.output:
         parser.error('Select a new --output directory for captured frames')
     if options.save:

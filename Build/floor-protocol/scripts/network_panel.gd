@@ -183,7 +183,7 @@ func build_entry():
 	status.mouse_filter=MOUSE_FILTER_STOP; status.tooltip_text=status.text
 
 func select_role(which: int):
-	game.selected_role=which
+	game.select_post(which)
 	for i in game.ROLES.size():
 		var b=get_node("Role"+str(i))
 		coat(b,"green" if which==i else "dark")

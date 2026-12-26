@@ -15,6 +15,26 @@ static func pool(kind: String) -> Array:
 static func employees() -> Array:
 	return catalog().filter(func(item): return item.kind=="staff" and item.key.begins_with("cast/psx/") and not "_HM" in item.key and not item.key.ends_with("Character_Female_01")).slice(0,81)
 
+# Full model keys, not positions in the staff sheet. The first four photos
+# are just two uniforms with different faces. Use visibly different clothes
+# even when the entire eight-person crew picks the same post.
+const POSTS=["Male_37","17_Police","21_Female_Firefighter","20_Female_Police"]
+const RELIEF=["Female_04","08","35_Female","Male_34","Female_15","30_Female","12","Male_36"]
+const PREFIX="cast/psx/Character_"
+
+static func uniform(role: int) -> String:
+	return PREFIX+POSTS[clampi(role,0,POSTS.size()-1)]
+
+static func seat_skin(role: int,requested: String,used: Array) -> String:
+	if requested not in used and allowed(requested): return requested
+	var preferred=uniform(role)
+	if preferred not in used and allowed(preferred): return preferred
+	for code in RELIEF:
+		if PREFIX+code not in used and allowed(PREFIX+code): return PREFIX+code
+	for entry in employees():
+		if entry.key not in used: return entry.key
+	return preferred
+
 static func allowed(key: String,kind: String="staff") -> bool:
 	for item in employees() if kind=="staff" else catalog():
 		if item.key==key and item.kind==kind: return true

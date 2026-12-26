@@ -68,6 +68,7 @@ func owner_route():
 
 func guest_route():
 	if not await wait_for(func():return marked("lobby"),"local server",40.): return
+	game.custom_skin=true
 	game.selected_skin=game.cast.pool("staff")[17].key
 	game.selected_role=2
 	if not await dial(): return

@@ -163,7 +163,8 @@ func open_modal(kind: String):
 		var grid=load("res://scripts/employee_grid.gd").new()
 		grid.game=game
 		modal_controls.add_child(grid)
-		button(modal_controls,Rect2(378,813,678,43),"确认外观 · 返回",close_modal)
+		button(modal_controls,Rect2(378,813,315,43),"按岗位自动选装",grid.use_uniform)
+		button(modal_controls,Rect2(703,813,353,43),"确认外观 · 返回",close_modal,true)
 		return
 	if kind==CAMPAIGN_OVERWRITE: return
 	if kind=="settings": preload("res://scripts/settings_ui.gd").build(self)

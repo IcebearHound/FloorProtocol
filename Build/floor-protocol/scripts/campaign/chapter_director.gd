@@ -127,7 +127,8 @@ const SAFE07_RECORD_NOTICE="safe07_record:"
 var net_clock=0.0
 var autosave_clock=0.0
 var ambient_clock=0.0
-var pose_times={}
+# Look down a clear aisle from each bed, not into the chair by the third desk.
+const ARRIVAL_YAW=[1.02,1.02,-PI/2,PI/8,5*PI/8,-3*PI/8,-PI/8,PI/8]
 var npc: Node3D
 var life_view=preload("res://scripts/campaign/life_presentation.gd").new()
 var furniture=preload("res://scripts/campaign/furniture_interaction.gd").new()
@@ -257,6 +258,9 @@ static func resume_story_cargo(data: Dictionary,tokens: Dictionary):
 func _boot(view: Dictionary):
 	milestones.reset()
 	task_focus.reset()
+	for p in game.players.values():
+		p.trail_revision=0; p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
+		p.campaign_pose_history.clear()
 	if game.authority:
 		session_clock_epoch+=1; session_clock_sequence=0
 		ready_peers.clear()
@@ -2169,7 +2173,8 @@ func update_stage(force: bool=false):
 			if Layout.active(self):
 				p.position=arrival_position(game.players.keys()[i]); p.target_pos=p.position; p.last_safe=p.position
 				if public.get("five_day",{}).get("event","")=="D1-01" and public.five_day.done.is_empty():
-					p.yaw=1.02; p.target_yaw=p.yaw; p.pitch=-.09
+					p.yaw=ARRIVAL_YAW[int(Layout.assignment(self,p.peer_id).slot)]
+					p.target_yaw=p.yaw; p.pitch=-.09
 	if stage_seen!=stage:
 		stage_seen=stage
 		if stage=="safe_night": message("门禁已锁好，走廊有值守人员。今晚安全，可以整理记录后休息。",12,SAFE07_NIGHT_NOTICE)
@@ -2683,7 +2688,7 @@ func tick(delta: float):
 		net_clock=0
 		if game.authority: sync_state(false)
 		elif is_instance_valid(game.local_player):
-			var p=game.local_player; _pose.rpc_id(1,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history)
+			send_pose(game.local_player)
 	if trace: trace.mark("network_state")
 
 func update_doors(delta: float):
@@ -2907,13 +2912,19 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	elif old_stage!=public.stage or old_day!=int(public.day): close_panel()
 	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key!="handbook": open_panel(modal_key)
 
-@rpc("any_peer","call_remote","unreliable_ordered")
-func _pose(pos: Vector3,yaw: float,pitch: float,flashlight: bool,crouch: bool,history: PackedVector3Array=PackedVector3Array()):
-	if game.quitting: return
-	if not game.authority or not active or paused or failure: return
+func send_pose(p):
+	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history)
+
+# Keep the same channel for successive trails, separate from actions and voice.
+@rpc("any_peer","call_remote","unreliable_ordered",1)
+func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashlight: bool,crouch: bool,history: PackedVector3Array):
+	if game.quitting or not game.authority or not active or paused or failure: return
 	var id=multiplayer.get_remote_sender_id()
-	if not game.players.has(id) or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
-	var p=game.players[id]; var now=Time.get_ticks_msec()/1000.0; var dt=clampf(now-float(pose_times.get(id,now-.1)),.01,.5)
+	if epoch!=session_clock_epoch or not ready_peers.has(id) or not game.players.has(id): return
+	var p=game.players[id]
+	if revision!=p.trail_revision or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
+	var now=Time.get_ticks_msec()/1000.0
+	var dt=clampf(now-p.trail_accepted_at,.01,.5) if p.trail_accepted_at>=0 else .1
 	# A passenger may turn their head, never translate the moving seat.
 	if p.traversing and five_day.evacuation.ride.active(public) and five_day.evacuation.ride.slot(public,id)>=0:
 		p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
@@ -2928,12 +2939,31 @@ func _pose(pos: Vector3,yaw: float,pitch: float,flashlight: bool,crouch: bool,hi
 	var held=five_day.enabled() and is_finite(five_day.invitation.speed(id))
 	var accepted_start=p.target_pos if held else p.position
 	if not residential_space.contains(self,pos) or not accept_pose_path(p,pos,history,dt,speed,now,accepted_start):
+		# A single delayed sample can catch up. A broken trail cannot: the
+		# client predicts locally and normally ignores its own position in snapshots.
+		if p.trail_rejected_at<0: p.trail_rejected_at=now
+		elif now-p.trail_rejected_at>=.2:
+			p.trail_rejected_at=-1.; p.trail_accepted_at=-1.
+			p.trail_revision+=1
+			if not held: p.velocity=Vector3.ZERO
+			_correct_trail.rpc_id(id,epoch,p.trail_revision,accepted_start)
 		return
-	pose_times[id]=now
+	p.trail_rejected_at=-1.; p.trail_accepted_at=now
 	if not held:
 		p.velocity=(pos-p.position)/dt
 		p.position=pos
 	p.target_pos=pos; p.yaw=yaw; p.target_yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4); p.flashlight=flashlight; p.crouching=crouch
+
+@rpc("authority","call_remote","reliable")
+func _correct_trail(epoch: int,revision: int,pos: Vector3):
+	if not active or epoch!=session_clock_epoch or not is_instance_valid(game.local_player): return
+	var p=game.local_player
+	if revision<=p.trail_revision: return
+	p.trail_revision=revision
+	p.campaign_pose_history.clear()
+	if p.downed or p.hidden or p.traversing or p.lift_riding or life_view.sleeping or not furniture.session(p.peer_id).is_empty() or fence_vault.pose(p): return
+	p.position=pos; p.target_pos=pos; p.last_safe=pos; p.velocity=Vector3.ZERO
+	send_pose(p)
 
 func accept_pose_path(p,pos: Vector3,history: PackedVector3Array,dt: float,speed: float,now: float,accepted_start: Vector3=Vector3.INF) -> bool:
 	var origin=accepted_start if accepted_start.is_finite() else p.position

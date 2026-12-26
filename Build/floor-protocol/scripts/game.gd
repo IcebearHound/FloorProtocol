@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.12.0-dev.20261226"
+const VERSION = "0.13.0-dev.20261227"
 # Both machines must animate the same desk line, field pulses and gate.
-const NETWORK_PROTOCOL = 99
+const NETWORK_PROTOCOL = 100
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
@@ -75,6 +75,7 @@ var render_quality_ticket
 var neighborhood_shadows = 0
 var selected_role = 3
 var selected_skin=""
+var custom_skin=false
 var selected_difficulty=1
 var cast=load("res://scripts/cast.gd")
 var display_name = "夜班员工"
@@ -397,20 +398,26 @@ func _load_settings(path: String="user://preferences.cfg"):
 		game_brightness=clampf(float(config.get_value("graphics","brightness",1.0)),.65,1.5)
 		graphics_quality=clampi(int(config.get_value("graphics","quality",RenderQuality.first_tier())),0,2)
 		neighborhood_shadows=clampi(int(config.get_value("graphics","neighborhood_shadows",[2,1,0][graphics_quality])),0,2)
+		selected_role=clampi(int(config.get_value("identity","role",3)),0,ROLES.size()-1)
 		selected_skin=config.get_value("identity","skin","")
+		# Builds before the room wardrobe always saved the same initial photo.
+		custom_skin=bool(config.get_value("identity","custom_skin",selected_skin!=cast.uniform(3))) and cast.allowed(selected_skin)
 		join_address=str(config.get_value("network","last_address",""))
 		display_name=str(config.get_value("identity","name",display_name)).strip_edges().left(16)
 		if display_name.is_empty(): display_name="夜班员工"
-		if not cast.allowed(selected_skin): selected_skin=""
 		AudioServer.set_bus_volume_db(0,linear_to_db(config.get_value("audio","volume",.8)))
 	else: AudioServer.set_bus_volume_db(0,linear_to_db(.8))
 	for bus in ["Music","SFX","UI","Voice"]:
 		var bus_volume=clampf(float(config.get_value("audio",bus.to_lower(),1.0)),0.0,1.0)
 		AudioServer.set_bus_volume_db(AudioServer.get_bus_index(bus),linear_to_db(bus_volume))
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"),not bool(config.get_value("audio","music_enabled",true)))
-	if not cast.allowed(selected_skin): selected_skin=cast.pool("staff")[selected_role].key
+	select_post(selected_role)
 	if is_instance_valid(world): apply_render_quality()
 	if is_instance_valid(display_adjustment): display_adjustment.set_brightness(game_brightness)
+
+func select_post(role: int):
+	selected_role=clampi(role,0,ROLES.size()-1)
+	if not custom_skin: selected_skin=cast.uniform(selected_role)
 
 func save_settings(path: String="user://preferences.cfg"):
 	if path=="user://preferences.cfg" and OS.has_feature("five-day-original-v6-preview"): path="user://preferences-five-day-v6-preview.cfg"
@@ -429,6 +436,8 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("graphics","brightness",game_brightness)
 	config.set_value("graphics","quality",graphics_quality)
 	config.set_value("graphics","neighborhood_shadows",neighborhood_shadows)
+	config.set_value("identity","role",selected_role)
+	config.set_value("identity","custom_skin",custom_skin)
 	config.set_value("identity","skin",selected_skin)
 	config.set_value("identity","name",display_name)
 	config.set_value("identity","reconnect_token",reconnect_token)
@@ -547,7 +556,9 @@ func _connected():
 	# disabled. Configure the server endpoint explicitly before its cold boot.
 	if multiplayer.multiplayer_peer is ENetMultiplayerPeer:
 		multiplayer.multiplayer_peer.get_peer(1).set_timeout(32,120000,120000)
-	if boot_args.has("--join-test"): selected_skin=cast.pool("staff")[OS.get_process_id()%81].key
+	if boot_args.has("--join-test"):
+		selected_skin=cast.pool("staff")[OS.get_process_id()%81].key
+		reconnect_token=Crypto.new().generate_random_bytes(24).hex_encode()
 	_register_employee.rpc_id(1,display_name,selected_role,NETWORK_PROTOCOL,selected_skin,reconnect_token)
 
 func _connection_failed():
@@ -619,6 +630,15 @@ func _peer_disconnected(id):
 func _refresh_campaign_housing():
 	if authority and is_instance_valid(campaign) and campaign.enabled: campaign.rebalance_team()
 
+# Only the host assigns clothes. A new arrival never changes an occupied
+# seat, and the fallback belongs to the room, not to the local preferences.
+func seat_employee(id: int):
+	var used=[]
+	for other in roster:
+		if other!=id: used.append(roster[other].get("skin",""))
+	var member=roster[id]
+	member.skin=cast.seat_skin(int(member.role),str(member.get("skin","")),used)
+
 func _sync_lobby():
 	if not authority or not multiplayer.has_multiplayer_peer() or multiplayer.get_peers().is_empty(): return
 	var state_name=phase
@@ -642,7 +662,7 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 	if roster.size()>=8:
 		_message.rpc_id(id,"房间已满（8 / 8）。请等待空位后重试。",8)
 		return
-	if is_instance_valid(campaign) and campaign.enabled and not campaign.token_available(id,resume_token):
+	if resume_token==reconnect_token or resume_token in connection_tokens.values() or (is_instance_valid(campaign) and campaign.enabled and not campaign.token_available(id,resume_token)):
 		_message.rpc_id(id,"该战役身份仍在线，或缺少有效重连凭证。请使用独立客户端身份。",8)
 		return
 	if is_instance_valid(campaign) and campaign.enabled and not load("res://scripts/campaign/neighborhood_layout.gd").night_admission(campaign,resume_token):
@@ -653,6 +673,7 @@ func _register_employee(employee_name: String,role: int,protocol_version: int=1,
 	if is_instance_valid(campaign) and campaign.enabled:
 		var saved=campaign.member_identity(resume_token)
 		if not saved.is_empty(): roster[id]=saved
+	seat_employee(id)
 	_sync_lobby()
 	if phase=="playing":
 		_spawn_player(id)
@@ -689,7 +710,7 @@ func _spawn_player(id: int):
 	p.role=int(roster[id].role)
 	p.skin=roster[id].get("skin","")
 	if not cast.allowed(p.skin):
-		p.skin=cast.pool("staff")[p.role].key
+		p.skin=cast.uniform(p.role)
 		roster[id].skin=p.skin
 	p.name_tag=roster[id].name
 	p.position=(subway.refs.arrival.global_position if is_instance_valid(subway) and subway.active() else world.layout.SPAWN)+Vector3((players.size()%4-1.5)*.65,0,floorf(players.size()/4.0)*1.1)
@@ -767,6 +788,14 @@ func start_round(round_seed: int=0,residential_entry: bool=false,campaign_facili
 	for p in players.values(): p.queue_free()
 	players.clear()
 	local_player=null
+	# A continued pre-wardrobe save may contain several copies of the old
+	# default. Resolve once before the reliable round boot builds any rigs.
+	if not practice:
+		var used=[]
+		for id in roster:
+			var member=roster[id]
+			member.skin=cast.seat_skin(int(member.role),str(member.get("skin","")),used)
+			used.append(member.skin)
 	for id in roster: _spawn_player(id)
 	_apply_round_start()
 	if not practice: _round_boot.rpc(roster,state,practice)

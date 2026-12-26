@@ -2,6 +2,10 @@ extends CharacterBody3D
 var step_floor_normal=Vector3.UP
 var step_supported=false
 var campaign_pose_history=PackedVector3Array()
+# Owned by this body, never by the room's most recent sender.
+var trail_revision=0
+var trail_accepted_at=-1.0
+var trail_rejected_at=-1.0
 var avatar_shadow_model=0
 var avatar_shadow_enabled=true
 var free_look_presented=false

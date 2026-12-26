@@ -60,7 +60,9 @@ func _identity():
 	field.text_changed.connect(func(value): game.display_name=value if value!="" else "夜班员工")
 	_label("值班岗位",Vector2(310,270),19,PENCIL)
 	var roles=_choice("Post",Rect2(310,307,394,55),game.ROLES,game.selected_role)
-	roles.item_selected.connect(func(i): game.selected_role=i)
+	roles.item_selected.connect(func(i):
+		game.select_post(i)
+		_refresh_photo())
 
 func _refresh_photo():
 	if not is_visible_in_tree(): return
