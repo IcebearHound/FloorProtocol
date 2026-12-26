@@ -1,5 +1,11 @@
 # 资产与许可
 
+## 2026-12-27 槐荫里巡线
+
+铁艺围墙、槐叶标记、平衡车、双人坐垫、后座扶手、脚踏、转把、指示灯与开源版勤务车架均由本项目在 Godot 中建模。商店图是游戏内实物的渲染。墙体沿用住宅材质库的表面贴图。
+
+Windows 可玩包另使用项目方提供的 Bikes v1.0（Night Riders Pack）的虚构车型 Kodiak Heritage。按随包许可在游戏内改装：拆分车轮和转向总成，去除原支架、车座和握把，转换坐标、材质及索引，装配双人骑乘部件。许可原文见 `licenses/Night-Riders-Bikes-v1.0.txt`。该车型只随完整游戏打包，公开仓库不提供压缩包、GLB 或改装后的独立模型。源码版默认使用原创勤务车；持有素材许可的开发者可按开发版说明本机烘焙。
+
 ## 2026-09-30 主界面索引模型精细化
 
 主界面保留 16 件交互物品。桌子、椅子、电话、茶杯、钢笔、文件夹、文件盘、挂钟与实体画框来自索引 `AssetPack/Scene/ModernOfficePack`；对讲机从 `AssetPack/Object/HorrorKit-V2.0/Mesh/OBJ/HorrorKit-V2.0.obj` 的 Radio 系列对象提取，使用同包 RadioBake-V2.0_1024.png（作者 3Dexter，https://3dexter.itch.io/retrohorrorkit）。出口门已移除，保留初版混凝土走廊尽头墙体。告示板使用 PictureFrame 原始框体与索引 BACKROOMS/Concrete033 的污旧混凝土贴图，身份档案与末班时刻使用同包 Binder 模型，放入索引 Hospital_assets/hospital.blend 的 Cabinet_3 第一层抽屉；柜体保留 2,712 三角面及原始圆角、把手与 Chairs_tables_1 四张 PBR 贴图。第一层前板及把手按作者原始连通部件分离，仅用于动画；内部使用索引 ModernOfficePack/PaperTray 的原网格与原贴图，保留各自 UV。文件正常厚度 1.8cm，点击抽屉后移近俯视，Esc 合上并返回。原先增加的木质书柜已移除。出口标牌只保留 PictureFrame 原始画面正面的四个三角形，移除实体框体。

@@ -469,6 +469,7 @@ func valid(value: Variant) -> bool:
 	if not value is Dictionary or value.get("schema",0)!=SCHEMA or value.get("stage","") not in STAGES: return false
 	if not preload("res://scripts/campaign/physical_items.gd").valid(value): return false
 	if not Accounts.valid(value): return false
+	if not preload("res://scripts/campaign/watch_round.gd").valid(value): return false
 	if not value.has("five_day") or not FiveDay.valid(value.five_day): return false
 	if value.get("five_day",{}).has("delivery") and not preload("res://scripts/campaign/five_day_delivery.gd").valid(value.five_day.delivery): return false
 	if not preload("res://scripts/campaign/emergency_storage.gd").valid(value): return false

@@ -21,7 +21,7 @@ var published_revision=-1
 const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
-const LIVE_FIELDS=["five_day","exchange","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions"]
+const LIVE_FIELDS=["five_day","exchange","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -134,6 +134,7 @@ var npc: Node3D
 var life_view=preload("res://scripts/campaign/life_presentation.gd").new()
 var furniture=preload("res://scripts/campaign/furniture_interaction.gd").new()
 var fence_vault=preload("res://scripts/campaign/fence_vault.gd").new()
+var rides=preload("res://scripts/campaign/ride_control.gd").new()
 var camera_install=preload("res://scripts/campaign/camera_install.gd").new()
 var dialogue_times={}
 var dialogue_audio=preload("res://scripts/campaign/dialogue_audio.gd").new()
@@ -261,7 +262,8 @@ static func resume_story_cargo(data: Dictionary,tokens: Dictionary):
 
 @rpc("authority","call_remote","reliable")
 func _boot(view: Dictionary):
-	fence_vault.sessions.clear()
+	rides.c=self; rides.reset()
+	fence_vault.reset()
 	milestones.reset()
 	task_focus.reset()
 	for p in game.players.values():
@@ -350,6 +352,8 @@ func _boot(view: Dictionary):
 		five_day.hatch_struggle.begin_attempt()
 		for p in game.players.values(): face_treadle(p)
 	if map_kind=="home" and is_instance_valid(map): load("res://scripts/campaign/static_shadow_batches.gd").apply(map)
+	rides.reconcile()
+	if not game.authority: rides.receive({})
 	for actor in game.players.values():
 		if actor.inventory.equipped=="flashlight" and actor.inventory.amount("flashlight",actor)==0: actor.inventory.equipped="none"
 	trace.mark("update_stage")
@@ -407,7 +411,8 @@ func boot_failed():
 	game.hud.notify("街区读取失败，请检查游戏文件后重新连接。",8)
 
 func stop():
-	fence_vault.sessions.clear()
+	rides.reset()
+	fence_vault.reset()
 	receiving_boot=false; received_clock_sequence=-1
 	home_lighting.reset()
 	if _handbook!=null and _handbook.phone.camera_app: _handbook.phone.camera_app.release_sensors()
@@ -608,13 +613,14 @@ func _restore_pose(pos: Vector3,ready_epoch: int=-1):
 	# safe spawn fallbacks. It is an acknowledgement, not a restore notice.
 	if sealed_refuge(): face_treadle(p)
 
-func remember_member(id: int):
+func remember_member(id: int,persist: bool=true):
 	if not enabled or not game.authority or not member_tokens.has(id) or not game.players.has(id): return
 	var p=game.players[id]
 	vitals.remember(p)
 	if not model.data.has("members"): model.data.members={}
 	var saved_position=access.saved_position(id,p.hide_return if wardrobe.hidden(p) else elevator.save_position(p))
 	if fence_vault.sessions.has(id): saved_position=fence_vault.sessions[id].start
+	if rides.riders.has(id): saved_position=rides.saved_position(id)
 	if five_day.enabled(): saved_position=five_day.underground.lift.saved_position(id,saved_position)
 	model.data.members[member_tokens[id]]={"identity":game.roster[id].duplicate(true),"stage":public.stage,"position":[saved_position.x,saved_position.y,saved_position.z],"outfit":p.home_outfit,"layout_revision":Layout.REVISION if Layout.active(self) else ""}
 	if access.riders.has(id): model.data.members[member_tokens[id]]["access_landing"]=true
@@ -625,13 +631,14 @@ func remember_member(id: int):
 	if active and is_instance_valid(map) and load("res://scripts/campaign/huaiyin_metro_layout.gd").contains(map,saved_position): model.data.members[member_tokens[id]]["metro_landing"]=true
 	if Layout.active(self): model.data.members[member_tokens[id]].home=Layout.assignment(self,id).duplicate()
 	if not active and is_instance_valid(facility_story): facility_story.remember_player(id)
-	model.save_game()
+	if persist: model.save_game()
 
-func remember_members():
-	for id in member_tokens: remember_member(id)
+func remember_members(persist: bool=true):
+	for id in member_tokens: remember_member(id,persist)
 
 func release_cargo(id: int):
 	if not enabled or not active or not game.authority: return
+	rides.leave(id)
 	if five_day.enabled() and five_day.window.emergency.release(id,model.data):
 		public=model.public_view(); model.save_game(); sync_state()
 	if five_day.enabled() and five_day.evacuation.route.release(id):
@@ -1221,6 +1228,10 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 
 func perform(id: int,action: String,value: String,station: String):
 	if fence_vault.sessions.has(id) and action not in ["retry","save","menu","pause_vote"]: return
+	if rides.riders.has(id) and action not in ["ride_park","retry","save","menu","pause_vote","leave"]: return
+	if action in ["ride_order","ride_mount","ride_park"]:
+		rides.transact(id,action,value,station)
+		return
 	if action=="five_exchange":
 		if _five_day!=null and active and enabled and game.authority: five_day.transact(id,action,value,station)
 		return
@@ -1636,6 +1647,7 @@ func input(event: InputEvent) -> bool:
 	return consumed
 func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
+	if not rides.vehicles.is_empty() and rides.input(event): return true
 	if not game.ui_block and is_instance_valid(game.local_player) and fence_vault.sessions.has(game.local_player.peer_id) and fence_vault.input(event,game.local_player): return true
 	if _five_day!=null and is_instance_valid(five_day.clinic.extension_view): return five_day.clinic.extension_view.key_input(event)
 	if _five_day!=null and is_instance_valid(five_day.exchange.view): return five_day.exchange.view.key_input(event)
@@ -2524,6 +2536,14 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
+			var seated=rides.riders.has(player.peer_id)
+			var vehicle_hint="" if seated else rides.hint(player)
+			if seated or not vehicle_hint.is_empty():
+				five_day.refresh_hold_attempt("")
+				interaction_indicator.reset()
+				if seated: crosshair.hide()
+				prompt.text=vehicle_hint
+				return
 			var climbing=fence_vault.sessions.has(player.peer_id)
 			var rail_hint="" if climbing else fence_vault.hint(player)
 			if climbing or not rail_hint.is_empty():
@@ -2685,12 +2705,14 @@ func tick(delta: float):
 	if detail: detail.mark("fixed/elevator")
 	if trace: trace.mark("doors_cameras")
 	if paused or failure:
+		rides.suspend()
 		if five_day.enabled():
 			five_day.tv.cinema.finish(); five_day.siege.close_peek()
 			five_day.exchange.suspend(); five_day.clinic.close_extension()
 		access.c=self; access.tick(0); return
 	access.c=self; access.tick(delta)
 	fence_vault.tick(delta)
+	rides.tick(delta)
 	if trace: trace.mark("access")
 	safe07.c=self; safe07.tick(delta)
 	if trace: trace.mark("safe07")
@@ -2814,6 +2836,7 @@ func _campaign_ready(epoch: int):
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
+	result["ride_frames"]=rides.snapshot()
 	if _five_day!=null and five_day.enabled(): result["exchange"]=five_day.exchange.party
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1
@@ -2836,6 +2859,7 @@ func sync_state(reliable: bool=true):
 	for id in game.players:
 		var p=game.players[id]; positions[id]=[p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.velocity,p.grounded,-1,wardrobe.hidden(p),p.hide_return,p.hide_yaw,p.home_outfit,p.lift_riding,p.lift_offset,p.health,p.downed,p.revive_target,p.revive_progress,access.snapshot(id),p.inventory.snapshot(),wardrobe.cabinets.snapshot(id),p.revive_echo]
 		positions[id].append(fence_vault.sessions.get(id,{}))
+		positions[id].append(p.trail_revision)
 	# Each peer receives a baseline in _campaign_ready. If a revision
 	# changed outside an explicit action, publish that baseline first too.
 	if reliable or published_revision!=int(public.get("revision",0)):
@@ -2949,15 +2973,24 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		if pose.size()>19: p.inventory.apply(pose[19])
 		if pose.size()>20: wardrobe.cabinets.receive(p,pose[20],pose[0])
 		if pose.size()>22: fence_vault.receive(p,pose[22],pose[0])
+		if pose.size()>23 and rides.riders.has(id): p.trail_revision=maxi(p.trail_revision,pose[23])
 		if not p.local: p.target_pos=pose[0]; p.target_yaw=pose[1]; p.pitch=pose[2]; p.flashlight=pose[3]; p.crouching=pose[4]; p.velocity=pose[5]; p.grounded=pose[6]; p.yaw=pose[1]
 	update_stage()
+	rides.receive(positions)
 	if public.stage=="facility" and active: enter_facility()
 	if failure and modal_key!="failure": open_panel("failure")
 	elif old_stage!=public.stage or old_day!=int(public.day): close_panel()
 	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key!="handbook": open_panel(modal_key)
 
 func send_pose(p):
+	if rides.riders.has(p.peer_id): return
 	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history)
+
+@rpc("any_peer","call_remote","unreliable_ordered",1)
+func _ride_command(epoch: int,generation: int,move: Vector2,sprint: bool,brake: bool):
+	var id=multiplayer.get_remote_sender_id()
+	if not active or paused or failure or not ready_peers.has(id): return
+	rides.accept(id,epoch,generation,move,sprint,brake)
 
 # Keep the same channel for successive trails, separate from actions and voice.
 @rpc("any_peer","call_remote","unreliable_ordered",1)

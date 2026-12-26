@@ -1,0 +1,249 @@
+extends RefCounted
+## One authoritative chassis and one rigid display assembly per purchase.
+## Historic save data never contains nodes, peer IDs or wheel speeds.
+const Motion=preload("res://scripts/campaign/ride_motion.gd")
+const FLEET="res://assets/rides/community_set.scn"
+const HERITAGE="res://assets/rides/watch_round.scn"
+var key=""
+var motor=false
+var body: StaticBody3D
+var footprint: AABB
+var model: Node3D
+var frame: Transform3D
+var next_frame: Transform3D
+var target_age=0.
+var motion=Motion.new()
+var seats=[0]
+var generation=0
+var input_age=1.
+var stick=Vector2.ZERO
+var boost=false
+var holding=true
+var parking=false
+var meters=0.
+var clean=true
+var bump=0.
+var light: SpotLight3D
+var reflection: OmniLight3D
+var pad: MeshInstance3D
+var head: StandardMaterial3D
+var tail: StandardMaterial3D
+var engine: AudioStreamPlayer3D
+var front: MeshInstance3D
+var rear: MeshInstance3D
+var steering: Node3D
+var stand: Node3D
+var warm=-1
+var dismount=[false,false]
+
+static func kit_path() -> String:
+	# Original municipal chassis in the public checkout; the optional
+	# purchased assembly is present in the packaged Windows build.
+	return HERITAGE if ResourceLoader.exists(HERITAGE) else FLEET
+
+func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
+	key=kind; motor=kind=="motorcycle"; motion.motor=motor
+	if motor: seats=[0,0]
+	body=StaticBody3D.new()
+	body.name="PatrolBike" if motor else "PatrolBoard"
+	body.collision_mask=0; body.collision_layer=1
+	chapter.map.add_child(body)
+	var collision=CollisionShape3D.new()
+	collision.shape=BoxShape3D.new()
+	collision.shape.size=Vector3(.61,1.16,2.26) if motor else Vector3(.804,.268,.337)
+	collision.position.y=collision.shape.size.y*.5+.013
+	body.add_child(collision)
+	footprint=AABB(collision.position-collision.shape.size*.5,collision.shape.size)
+	model=kit.get_node("Motorcycle" if motor else "Board")
+	model.owner=null
+	for child in model.find_children("*","Node",true,false): child.owner=model
+	kit.remove_child(model)
+	body.add_child(model)
+	if motor:
+		steering=model.get_node("Steering")
+		front=steering.get_node("Front"); rear=model.get_node("Rear")
+		stand=model.get_node("Stand")
+	else:
+		steering=model; front=model.get_node("Left"); rear=model.get_node("Right")
+	head=lens(steering.get_node("Head"),Color("ffe1ab") if motor else Color("91faeb"))
+	tail=lens(model.get_node("Tail"),Color("ff3515"))
+	light=SpotLight3D.new()
+	steering.add_child(light)
+	light.position=Vector3(0,.78,-.732)-steering.position if motor else Vector3(0,.168,-.189)
+	light.rotation.x=-.105 if motor else -.033
+	light.spot_range=19. if motor else 7.; light.spot_angle=29. if motor else 43.
+	light.light_energy=4.3 if motor else 1.9
+	light.light_color=head.emission
+	light.light_cull_mask=1
+	if DisplayServer.get_name()!="headless":
+		# A little light bounced off the fairing / deck keeps the rider's
+		# posture readable at dusk without brightening the entire road.
+		reflection=OmniLight3D.new()
+		reflection.position=Vector3(.39,1.28,-.81) if motor else Vector3(.37,1.02,-.78)
+		reflection.light_color=Color("ffddbd") if motor else Color("bcfaff")
+		reflection.light_energy=.39 if motor else .46
+		reflection.omni_range=2.32; reflection.light_cull_mask=5
+		model.add_child(reflection)
+		mark_bay(chapter)
+		engine=AudioStreamPlayer3D.new()
+		engine.stream=drive_loop(); engine.bus="SFX"
+		engine.max_distance=32. if motor else 10.
+		engine.unit_size=3.5; engine.attenuation_filter_cutoff_hz=3500
+		body.add_child(engine)
+	relocate(initial)
+
+# One draw for the painted corner brackets and the short chevron showing
+# the safe direction out of the garage. Stays put when the vehicle moves.
+func mark_bay(chapter):
+	var builder=SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.set_normal(Vector3.UP)
+	var depth=1.38 if motor else .69
+	var span=.66 if motor else .63
+	for s in [-1.,1.]:
+		for t in [-1.,1.]:
+			var corner=Vector2(s*span,t*depth)
+			stroke(builder,corner,corner-Vector2(s*.27,0.))
+			stroke(builder,corner,corner-Vector2(0.,t*.38))
+		stroke(builder,Vector2(.23*s,-depth+.105),Vector2(0.,-depth-.036))
+	var paint=StandardMaterial3D.new()
+	paint.albedo_color=Color("e2bc81") if motor else Color("96c7c1")
+	paint.roughness=.92
+	pad=MeshInstance3D.new(); pad.name="BayPaint"
+	pad.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pad.mesh=builder.commit(); pad.material_override=paint
+	chapter.map.add_child(pad)
+	var route=preload("res://scripts/campaign/watch_round.gd")
+	pad.global_transform=Transform3D(Basis(Vector3.UP,route.YAW),chapter.ORIGIN+route.INFO[key].bay)
+
+static func stroke(builder: SurfaceTool,from: Vector2,to: Vector2):
+	var line=(to-from).normalized().orthogonal()*.026
+	for at in [from-line,from+line,to+line,from-line,to+line,to-line]:
+		builder.add_vertex(Vector3(at.x,0.,at.y))
+
+func lens(node: MeshInstance3D,tint: Color) -> StandardMaterial3D:
+	var material=node.mesh.surface_get_material(0).duplicate()
+	material.emission_enabled=true; material.emission=tint
+	node.material_override=material
+	return material
+
+func under_gate(leaf: Transform3D,size: Vector3) -> bool:
+	var box=(leaf.affine_inverse()*frame)*footprint
+	return AABB(-size*.5,size).intersects(box)
+
+func relocate(at: Transform3D):
+	frame=at; next_frame=at; target_age=0.
+	motion.yaw=atan2(frame.basis.z.x,frame.basis.z.z); motion.stop()
+	# Opening a gate on foot must not reset the odometer or clear a
+	# collision. A new trip begins at delivery, recovery or recall.
+	meters=0.; clean=true
+	park_inputs()
+	body.global_transform=frame
+	display(false)
+
+func park_inputs():
+	stick=Vector2.ZERO; boost=false; input_age=1.; holding=true
+	parking=false; bump=0.; dismount=[false,false]
+
+func command(move: Vector2,sprinting: bool,braking: bool):
+	input_age=0.; stick=move.clamp(Vector2(-1,-1),Vector2.ONE)
+	boost=sprinting; holding=braking
+
+func advance(road,dt: float):
+	bump=maxf(0.,bump-dt)
+	input_age+=dt
+	var forced=parking or input_age>.34
+	var count=maxi(1,ceili(dt*60.-.0001))
+	var step=dt/count
+	var ignore=road.except(self)
+	for i in count:
+		var old_speed=absf(motion.speed)
+		var yaw=motion.yaw
+		var roll=motion.roll
+		var distance=motion.integrate(step,Vector2.ZERO if forced else stick,boost,forced or holding,motor and seats[1]!=0)
+		if motion.cut>0.: clean=false
+		if absf(distance)<.000001 and yaw==motion.yaw: continue
+		var at=frame.origin+Vector3.FORWARD.rotated(Vector3.UP,motion.yaw)*distance
+		var result=road.candidate(motor,at,motion.yaw,ignore,frame.origin)
+		if not result.origin.is_finite():
+			# Near a wall the other steering direction or a straight reverse
+			# may still fit. Never pivot through a blocked front wheel.
+			if absf(distance)>.0001 and yaw!=motion.yaw:
+				at=frame.origin+Vector3.FORWARD.rotated(Vector3.UP,yaw)*distance
+				result=road.candidate(motor,at,yaw,ignore,frame.origin)
+			motion.yaw=yaw
+			if not result.origin.is_finite():
+				if old_speed>3.: clean=false
+				motion.stop(); motion.roll=roll; bump=.84
+				break
+		frame=result
+		meters=minf(9999.,meters+absf(distance))
+
+func snapshot() -> Array:
+	return [frame,seats.duplicate(),generation,motion.speed,motion.steer,motion.bank,motion.pitch,motion.tilt,motion.brake,motion.cut,meters,clean,bump,parking]
+
+func receive(row: Array):
+	next_frame=row[0]; target_age=0.
+	if generation!=row[2] or frame.origin.distance_to(next_frame.origin)>4. or row[1][0]==0: frame=next_frame
+	seats=row[1].duplicate(); generation=row[2]
+	motion.speed=row[3]; motion.steer=row[4]; motion.bank=row[5]; motion.pitch=row[6]
+	motion.tilt=row[7]; motion.brake=row[8]; motion.cut=row[9]
+	meters=row[10]; clean=row[11]; bump=row[12]; parking=row[13]
+
+func interpolate(dt: float):
+	# Follow the existing ordered campaign clock. Allow at most one small
+	# extrapolation step on a lost packet, then hold the last contact plane.
+	target_age+=dt
+	var sample=next_frame
+	sample.origin-=sample.basis.z*motion.speed*minf(.073,target_age)
+	frame=frame.interpolate_with(sample,1.-exp(-17.*dt))
+	motion.yaw=atan2(frame.basis.z.x,frame.basis.z.z)
+	motion.roll+=motion.speed*dt
+
+func display(suspended: bool):
+	body.global_transform=frame
+	var active=seats[0]!=0
+	if motor:
+		model.rotation.z=-motion.bank
+		steering.basis=Basis(Vector3(0,.86,.51).normalized(),-motion.steer*lerpf(.36,.065,smoothstep(0.,10.,absf(motion.speed))))
+		stand.visible=not active
+		front.rotation.x=-motion.roll/.33; rear.rotation.x=-motion.roll/.32
+	else:
+		model.rotation.x=-motion.pitch*.75
+		front.rotation.x=-motion.roll/.132+motion.yaw*2.55; rear.rotation.x=-motion.roll/.132-motion.yaw*2.55
+	var brightness=1 if active else 0
+	if active and (motion.brake or parking): brightness=2
+	if brightness!=warm:
+		warm=brightness
+		head.emission_energy_multiplier=2.2 if active else .015
+		tail.emission_energy_multiplier=[.07,.63,4.1][warm]
+		light.visible=active
+		if is_instance_valid(reflection): reflection.visible=active
+	if not is_instance_valid(engine): return
+	if not active or suspended:
+		if engine.playing: engine.stop()
+		return
+	if not engine.playing: engine.play()
+	var rate=clampf(absf(motion.speed)/Motion.SPRINT[int(motor)],0.,1.)
+	engine.pitch_scale=.82+rate*1.35 if motor else .67+rate*.79
+	engine.volume_db=(-25. if motor else -42.)+rate*8.
+
+# A seamless mechanical loop: uneven exhaust pulses or an electric whine,
+# pitched by wheel speed and spatialized at the chassis through the SFX bus.
+func drive_loop() -> AudioStreamWAV:
+	var sound=AudioStreamWAV.new()
+	var rate=16000
+	var samples=PackedByteArray(); samples.resize(rate*2)
+	for i in rate:
+		var t=TAU*i/rate
+		var wave=0.
+		if motor:
+			var pulse=fposmod(t*31.,TAU)
+			var beat=sin(t*62.+.31*sin(t*31.))
+			wave=beat*.58+sin(t*124.)*.21+sin(t*188.)*.08+exp(-pulse)*sin(t*310.)*.13
+		else:
+			wave=sin(t*334.)*.37+sin(t*158.)*.4+sin(t*522.)*.08
+		samples.encode_s16(i*2,roundi(wave*30000.))
+	sound.data=samples; sound.mix_rate=rate; sound.format=AudioStreamWAV.FORMAT_16_BITS
+	sound.loop_mode=AudioStreamWAV.LOOP_FORWARD; sound.loop_end=rate
+	return sound

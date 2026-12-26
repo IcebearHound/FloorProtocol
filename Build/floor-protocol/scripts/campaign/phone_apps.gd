@@ -199,7 +199,10 @@ func shop():
 	var online=phone.online()
 	if not online: store_section="蜂窝时长"
 	tabs(c.panel_body,["商城","宠物寄养","蜂窝时长"],store_section,func(value): store_section=value; phone.open("shop",false),["商城","宠物寄养"] if not online else [])
-	if store_section=="蜂窝时长": cellular_store(); return
+	if store_section=="蜂窝时长":
+		if c.five_day.enabled() and preload("res://scripts/campaign/watch_round.gd").available(c.public,"board"):
+			preload("res://scripts/campaign/watch_desk.gd").new().setup(self)
+		cellular_store(); return
 	if not online: offline(); return
 	if store_section=="宠物寄养": pets(); return
 	if c.five_day.enabled(): c.five_day.phone.render(self,"shop"); return

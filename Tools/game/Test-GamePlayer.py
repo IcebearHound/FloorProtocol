@@ -59,6 +59,7 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
 DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry',
+         'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay'}
@@ -155,6 +156,8 @@ def arguments(options, log, side):
         args += ['--profile-loading']
     if options.case == 'train':
         args += ['--check-legacy', '--check-new']
+    if options.captures and options.case in ('rides', 'rail'):
+        args += ['--photos']
     return args
 
 
@@ -339,7 +342,8 @@ def main():
     if options.case in ('route', 'danger') and options.save and not options.resume:
         parser.error('Set --resume to the actual start event')
     options.resume = options.resume or {'doors': 'D1-03', 'false': 'D5-05', 'source': 'D5-05'}.get(options.case, '')
-    options.end = options.end or {'doors': 'D1-04', 'false': 'D5-06', 'danger': 'D1-03', 'source': 'D5-06'}.get(options.case, 'facility')
+    options.end = options.end or {'doors': 'D1-04', 'false': 'D5-06', 'danger': 'D1-03', 'source': 'D5-06',
+                                  'rail': 'D1-01', 'rides': 'D1-01'}.get(options.case, 'facility')
     options.project = options.project.resolve(strict=True)
     options.player = exe = options.player.resolve(strict=True)
     if exe.name != 'FloorProtocol.exe' or not exe.with_suffix('.pck').is_file():

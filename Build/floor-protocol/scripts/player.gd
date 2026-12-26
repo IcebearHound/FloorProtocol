@@ -198,6 +198,7 @@ func _process(delta):
 		if camera.far!=view_far: camera.far=view_far
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.fence_vault.sessions.has(peer_id): return
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.rides.riders.has(peer_id): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.ride.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return
@@ -259,7 +260,7 @@ func _process(delta):
 func update_avatar_shadows():
 	if not local or not is_instance_valid(avatar.model): return
 	var c=game.campaign
-	var enabled=dev_third_person or not (is_instance_valid(c) and c.active and c.Layout.active(c))
+	var enabled=dev_third_person or not (is_instance_valid(c) and c.active and c.Layout.active(c)) or c.rides.riders.has(peer_id)
 	if avatar_shadow_model==avatar.model.get_instance_id() and avatar_shadow_enabled==enabled: return
 	avatar_shadow_model=avatar.model.get_instance_id(); avatar_shadow_enabled=enabled
 	# The first-person body is camera-masked, but its animated shadow invalidates
@@ -467,6 +468,7 @@ func choose_fall_angle() -> float:
 	return best
 
 func _physics_process(delta):
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.rides.riders.has(peer_id): return
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_player_physics",false) else null
 	if local and (study.held or study.phase>0.): study.unwind(self)
 	free_look_presented=false

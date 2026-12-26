@@ -1,0 +1,118 @@
+extends RefCounted
+## Authoritative road contacts. The two tyre probes can straddle a curb;
+## the tall swept hull still sees a closed gate, a rider or a low awning.
+const Round=preload("res://scripts/campaign/watch_round.gd")
+const STEP=.218
+var c
+var space: PhysicsDirectSpaceState3D
+var query=PhysicsShapeQueryParameters3D.new()
+var ray=PhysicsRayQueryParameters3D.new()
+var chassis=BoxShape3D.new()
+
+func setup(chapter):
+	c=chapter
+	space=c.game.get_world_3d().direct_space_state
+	query.shape=chassis; query.collision_mask=11; query.margin=.003
+	ray.collision_mask=9
+
+func except(vehicle) -> Array[RID]:
+	var ids: Array[RID]=[]
+	if vehicle:
+		ids.append(vehicle.body.get_rid())
+		for id in vehicle.seats:
+			if c.game.players.has(id): ids.append(c.game.players[id].get_rid())
+	return ids
+
+func ground(at: Vector3) -> Vector3:
+	ray.from=at+Vector3.UP*.29; ray.to=at-Vector3.UP*.33
+	var hit=space.intersect_ray(ray)
+	if hit.is_empty() or hit.normal.y<.87: return Vector3.INF
+	var floor_y=hit.position.y
+	if absf(floor_y-at.y)>STEP or floor_y<-.42 or floor_y>.64: return Vector3.INF
+	return hit.position+Vector3.UP*.004
+
+# The shop pavement has a narrow expansion joint between two slabs.
+# A tyre spans it only with support on BOTH sides of its contact patch.
+# The station joint also straddles a 15 cm curb. Both road heights must
+# still be within the same step limit; a shaft or wall stays impassable.
+func contact(at: Vector3) -> Vector3:
+	var middle=ground(at)
+	if middle.is_finite() and middle.y>=at.y-.152: return middle
+	for span in [Vector3.BACK*.092,Vector3.RIGHT*.092]:
+		var a=ground(at+span)
+		if not a.is_finite(): continue
+		var b=ground(at-span)
+		if not b.is_finite() or absf(a.y-b.y)>STEP: continue
+		if not middle.is_finite() or minf(a.y,b.y)>middle.y+.05: return (a+b)*.5
+	return middle
+
+func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF) -> Transform3D:
+	var blocked=Transform3D(Basis.IDENTITY,Vector3.INF)
+	if not c.residential_space.contains(c,at) or c.residential_space.inside_home(c,at): return blocked
+	var facing=Basis(Vector3.UP,angle)
+	var axle=facing.z*.825 if motor else facing.x*.337
+	ray.exclude=ignore
+	var front=contact(at-axle)
+	var back=contact(at+axle)
+	if not front.is_finite() or not back.is_finite() or absf(front.y-back.y)>.24: return blocked
+	var center=contact(at)
+	if not center.is_finite(): return blocked
+	at.y=(front.y+back.y)*.5
+	if absf(center.y-at.y)>.195: return blocked
+	# Substeps bound angular tip travel. Sweep translation and also check
+	# the final rotated hull (cast_motion alone skips initial penetrations).
+	chassis.size=Vector3(.94,1.85,2.36) if motor else Vector3(.87,1.85,.68)
+	query.exclude=ignore
+	var raised=Vector3.UP*1.155
+	query.transform=Transform3D(facing,at+raised)
+	query.motion=Vector3.ZERO
+	if not space.intersect_shape(query,1).is_empty(): return blocked
+	if from.is_finite() and from.distance_squared_to(at)>.000001:
+		query.transform.origin=from+raised
+		query.motion=at-from
+		var sweep=space.cast_motion(query)
+		if sweep.size()!=2 or sweep[0]<.999: return blocked
+	var slope=atan2(back.y-front.y,axle.length()*2.)
+	var slope_axis=Vector3.LEFT if motor else Vector3.BACK
+	return Transform3D(facing*Basis(slope_axis,slope),at)
+
+func bay(key: String,vehicle=null) -> Transform3D:
+	var info=Round.INFO[key]
+	var result=Transform3D(Basis.IDENTITY,Vector3.INF)
+	for offset in [Vector3.ZERO,Vector3.BACK*1.64,Vector3.BACK*3.2,Vector3.BACK*4.7]:
+		result=candidate(key=="motorcycle",c.ORIGIN+info.bay+offset,Round.YAW,except(vehicle))
+		if result.origin.is_finite(): break
+	return result
+
+func restore(key: String,park: Array) -> Transform3D:
+	var start=candidate(key=="motorcycle",c.ORIGIN+Round.decode(park),park[3],except(null))
+	if not start.origin.is_finite(): start=bay(key)
+	return start
+
+func visible(p,vehicle) -> bool:
+	var start=p.global_position+Vector3.UP*1.1
+	var end=vehicle.body.global_position+Vector3.UP*(.79 if vehicle.motor else .17)
+	ray.from=start; ray.to=end; ray.exclude=[p.get_rid(),vehicle.body.get_rid()]
+	return space.intersect_ray(ray).is_empty()
+
+func exit_for(p,vehicle,seat: int) -> Vector3:
+	var at=vehicle.body.global_position
+	var face=Basis(Vector3.UP,vehicle.motion.yaw)
+	var avoid: Array[RID]=[p.get_rid(),vehicle.body.get_rid()]
+	var side=-1. if seat==0 else 1.
+	var seat_at=at+face.z*(.72 if seat==1 else .24) if vehicle.motor else at
+	var q=c.residential_space.query(seat_at); q.exclude=avoid
+	for local in [Vector2(side,0),Vector2(-side,0),Vector2(side,-.59),Vector2(-side,-.59),Vector2(side,.59),Vector2(-side,.59),Vector2(0,1.64),Vector2(0,-1.64)]:
+		var target=at+face*Vector3(local.x*.96,0,local.y)
+		ray.exclude=avoid
+		var spot=ground(target)
+		if not spot.is_finite() or not c.residential_space.contains(c,spot): continue
+		spot+=Vector3.UP*.028
+		q.collision_mask=11; q.exclude=[p.get_rid()]; q.motion=Vector3.ZERO
+		q.transform.origin=spot+Vector3.UP*.89
+		if not space.intersect_shape(q,1).is_empty(): continue
+		q.exclude=avoid; q.collision_mask=9
+		q.transform.origin=seat_at+Vector3.UP*1.08; q.motion=spot-seat_at
+		var sweep=space.cast_motion(q)
+		if sweep.size()==2 and sweep[0]>=.999: return spot
+	return Vector3.INF

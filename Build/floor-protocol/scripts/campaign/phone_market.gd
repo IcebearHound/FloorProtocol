@@ -19,6 +19,7 @@ static func header(apps,f: Dictionary):
 	sign.accessibility_name="槐荫到家 · 槐荫驿站"
 	owners.add_child(sign)
 	var wallet=apps.text(owners,"零钱  "+apps.c.social.formatted(),17)
+	wallet.name="MarketWallet"
 	wallet.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; wallet.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 	for key in ["order","local_order"]:
 		if not f.has(key): continue

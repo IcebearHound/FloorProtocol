@@ -521,6 +521,8 @@ func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
 	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.fence_vault.hands(self):
 		current_item=""; carrying=false; sync_items(); return
+	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.rides.pose(self):
+		current_item=""; carrying=false; sync_items(); return
 	if push.pose(self):
 		current_item=""; carrying=false; sync_items(); return
 	if player.traversing and actor.locomotion=="seated":

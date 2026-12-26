@@ -821,8 +821,10 @@ static func enter(model,event_id: String):
 	match event_id:
 		"D1-05":
 			if "D1-04" in f.history and model.data.home_tasks.get("evening_blackout",false): publish_story_sms(model,"D1-05/zhou_blackout","周师傅 · 通讯录","街区低压线路出了故障，抢修时间还没定。便利店正用应急电源营业，需要照明可以去那里。")
+			publish_story_sms(model,"D1-05/watch_light","社区值守","想请你顺路看看，北门外还有哪盏灯亮着。商店里点「社区用车」，到 101 车库前取平衡车，骑到便利店前停稳。回执算一趟巡线费。")
 		"D2-03":
 			if "D2-02" in f.history: publish_story_sms(model,"D2-03/community_power_forecast","社区值守","今晚可能再次停电。加油站设有临时应急用品领取点，凭社区预约登记领取便携电源。")
+			publish_story_sms(model,"D2-03/watch_power","社区值守","西门到加油站这段还没人跑过。商店有双座摩托车，愿意探路的话在外场停稳回个信。单人也能走，有同伴就捎一程。")
 		"D3-05":
 			if "D3-04" in f.history: publish_story_sms(model,"D3-05/community_tomorrow_local_stock","社区值守","明日可预约领取本地应急设备")
 		"D5-02":

@@ -1,0 +1,79 @@
+extends RefCounted
+## The registry is part of the story checkpoint. Input, occupied seats,
+## animation phase and unfinished journeys are deliberately session-only.
+const KEYS=["board","motorcycle"]
+const INFO={
+	"board":{"name":"平衡车","title":"一线余光","to":"便利店前停车场","price":2,"pay":6,"distance":32.,"goal":Vector3(5.,.37,-65.),"bay":Vector3(-16.1,.165,-17.1)},
+	"motorcycle":{"name":"双座摩托车","title":"西线送电","to":"加油站外场","price":6,"pay":9,"distance":64.,"goal":Vector3(-102.,.01,18.6),"bay":Vector3(-18.55,.165,-17.1)}
+}
+const YAW=PI*.87
+const RADIUS=5.8
+const ROUTES={
+	"board":[Vector2(-18.4,-14.45),Vector2(-27.1,-14.15),Vector2(-27.1,-41.),Vector2(-28.,-53.),Vector2(4.8,-54.),Vector2(5.,-65.)],
+	"motorcycle":[Vector2(-20.4,-13.9),Vector2(-26.,-9.),Vector2(-28.,-3.1),Vector2(-44.,-.3),Vector2(-61.,0.),Vector2(-86.,-1.34),Vector2(-101.,-1.34),Vector2(-102.,18.6)]
+}
+const TURNS={
+	"board":["驶出车位","前往北门路口","沿路向北","穿过北门","沿街向东","便利店前停车场"],
+	"motorcycle":["驶出车位","前往西门路口","前往西门路口","沿路向西","穿过西门","沿井盖右侧行驶","前往加油站路口","加油站外场"]
+}
+
+# Follow the nearest street segment instead of pointing through houses.
+# Projection rather than a sequence of triggers also works after a detour,
+# a change of driver or a save made half way to the destination.
+static func guide(key: String,at: Vector3) -> Dictionary:
+	var point=Vector2(at.x,at.z)
+	var route=ROUTES[key]
+	var bay=INFO[key].bay
+	var start=Vector2(bay.x,bay.z)
+	var next=0
+	var best=INF
+	for i in route.size():
+		var nearest=Geometry2D.get_closest_point_to_segment(point,start,route[i])
+		var distance=point.distance_squared_to(nearest)
+		if distance<=best:
+			best=distance; next=i
+		start=route[i]
+	var margin=2.8 if key=="motorcycle" else 1.46
+	if next<route.size()-1 and point.distance_to(route[next])<margin: next+=1
+	var goal=route[next]
+	return {"text":TURNS[key][next],"offset":Vector3(goal.x-at.x,0,goal.y-at.z)}
+
+static func available(data: Dictionary,key: String) -> bool:
+	if not INFO.has(key) or not data.has("five_day") or int(data.get("day",0)) not in [1,2,3,4]: return false
+	var f=data.five_day
+	return f.has("order") and f.event!="D1-04" and (key=="board" or int(data.day)>1)
+
+static func assignment(data: Dictionary,key: String) -> bool:
+	if not available(data,key): return false
+	var f=data.five_day
+	return not data.get("watch_round",{}).get(key,{}).get("paid",false) and (key=="board" or f.event=="D2-03" or "D2-03" in f.history or int(data.day)>2)
+
+static func due(data: Dictionary,key: String,balance: float) -> int:
+	# The price is fixed. The community advances any shortfall until the
+	# first signed receipt; even a broken-window run can buy the flashlight.
+	var reserve=3 if data.five_day.event=="D1-05" and not data.five_day.done.has("flashlight") else 0
+	return clampi(floori(balance)-reserve,0,INFO[key].price)
+
+static func payout(data: Dictionary,key: String) -> int:
+	return INFO[key].pay-int(data.watch_round[key].advance)
+
+static func decode(value: Array) -> Vector3:
+	return Vector3(value[0],value[1],value[2])
+
+static func parking(at: Vector3,yaw: float) -> Array:
+	return [snappedf(at.x,.001),snappedf(at.y,.001),snappedf(at.z,.001),wrapf(yaw,-PI,PI)]
+
+static func valid(data: Dictionary) -> bool:
+	var fleet=data.get("watch_round",{})
+	if not fleet is Dictionary or fleet.size()>2: return false
+	for key in fleet:
+		if not INFO.has(key): return false
+		var rec=fleet[key]
+		if not rec is Dictionary or rec.size()!=3 or not rec.get("paid") is bool: return false
+		if not preload("res://scripts/campaign/phone_accounts.gd").integer(rec.get("advance")) or rec.advance<0 or rec.advance>INFO[key].price: return false
+		if not rec.get("park") is Array or rec.park.size()!=4: return false
+		for n in rec.park:
+			if not (n is float or n is int) or not is_finite(n): return false
+		var at=decode(rec.park)
+		if absf(at.x)>260 or absf(at.z)>260 or at.y<-.6 or at.y>1. or absf(rec.park[3])>PI+.001: return false
+	return true

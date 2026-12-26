@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.13.0-dev.20261227"
+const VERSION = "0.14.0-dev.20261227"
 # Both machines must animate the same desk line, field pulses and gate.
-const NETWORK_PROTOCOL = 100
+const NETWORK_PROTOCOL = 101
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
@@ -860,6 +860,8 @@ func _input(event):
 			campaign_loading.back_out()
 		return
 	if not is_instance_valid(hud): return
+	if is_instance_valid(campaign) and campaign.active and is_instance_valid(local_player) and campaign.rides.riders.has(local_player.peer_id) and campaign.rides.input(event):
+		get_viewport().set_input_as_handled(); return
 	if hud.modal==hud.CAMPAIGN_OVERWRITE:
 		if hud.input_campaign_overwrite(event): get_viewport().set_input_as_handled()
 		return # Leave native buttons/focus navigation to the modal's Controls only.

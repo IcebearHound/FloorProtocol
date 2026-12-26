@@ -1,0 +1,344 @@
+extends RefCounted
+## Chapter-owned vehicles. Only the host can take payment, assign a seat,
+## move the chassis or sign a route. A client sends axes, never coordinates.
+const Vehicle=preload("res://scripts/campaign/duty_vehicle.gd")
+const Round=preload("res://scripts/campaign/watch_round.gd")
+const Accounts=preload("res://scripts/campaign/phone_accounts.gd")
+const Rider=preload("res://scripts/campaign/ride_pose.gd")
+const Display=preload("res://scripts/campaign/ride_display.gd")
+var c
+var road=preload("res://scripts/campaign/ride_space.gd").new()
+var vehicles={}
+var riders={}
+var gauge
+var timer=0.
+var open_desk=false
+var dispatch=0
+
+func reset():
+	if is_instance_valid(gauge): gauge.queue_free()
+	gauge=null; timer=0.; open_desk=false
+	for id in riders.keys():
+		var rec=riders[id]
+		riders.erase(id)
+		if c.game.players.has(id): Rider.restore(c.game.players[id],rec,rec.start)
+	for v in vehicles.values():
+		if is_instance_valid(v.pad): v.pad.free()
+		if is_instance_valid(v.body): v.body.free()
+	vehicles.clear()
+
+func ready() -> bool:
+	return is_instance_valid(c) and c.active and c.map_kind=="home" and is_instance_valid(c.map) and c.Layout.active(c) and c.five_day.enabled() and int(c.public.day)<5
+
+func create(key: String,at: Transform3D):
+	var kit=load(Vehicle.kit_path()).instantiate()
+	var v=Vehicle.new()
+	v.build(c,key,at,kit)
+	kit.free()
+	vehicles[key]=v
+	return v
+
+func reconcile():
+	var fleet=c.public.get("watch_round",{})
+	if fleet.is_empty() or not ready():
+		if not vehicles.is_empty() or not riders.is_empty(): reset()
+		return
+	if not c.game.authority: return
+	road.setup(c)
+	for key in fleet:
+		if vehicles.has(key): continue
+		var at=road.restore(key,fleet[key].park)
+		if not at.origin.is_finite(): continue
+		var v=create(key,at)
+		park_record(v)
+
+func snapshot() -> Dictionary:
+	var out={}
+	for key in vehicles: out[key]=vehicles[key].snapshot()
+	return out
+
+func receive(positions: Dictionary):
+	if c.game.authority: return
+	var rows=c.public.get("ride_frames",{})
+	if rows.is_empty() or not ready():
+		if not vehicles.is_empty() or not riders.is_empty(): reset()
+		return
+	road.setup(c)
+	var occupied={}
+	for key in rows:
+		var row=rows[key]
+		var v=vehicles.get(key)
+		if v==null: v=create(key,row[0])
+		v.receive(row)
+		for i in v.seats.size():
+			var id=int(v.seats[i])
+			if id>0 and c.game.players.has(id): occupied[id]=[v,i]
+	for id in riders.keys():
+		var rec=riders[id]
+		if occupied.has(id) and rec.v==occupied[id][0] and rec.seat==occupied[id][1]: continue
+		if c.game.players.has(id):
+			var end=positions[id][0] if positions.has(id) else rec.start
+			Rider.restore(c.game.players[id],rec,end)
+		riders.erase(id)
+	for id in occupied:
+		if not riders.has(id): attach(c.game.players[id],occupied[id][0],occupied[id][1])
+	for v in vehicles.values(): v.display(c.paused)
+
+func park_record(v):
+	if not c.game.authority: return
+	var info=c.model.data.get("watch_round",{}).get(v.key,{})
+	if not info.is_empty(): info.park=Round.parking(v.frame.origin-c.ORIGIN,v.motion.yaw)
+
+func saved_position(id: int) -> Vector3:
+	var rec=riders[id]
+	park_record(rec.v)
+	var exit=road.exit_for(c.game.players[id],rec.v,rec.seat)
+	return exit if exit.is_finite() else rec.start
+
+func transact(id: int,action: String,key: String,detail: String):
+	if not ready() or not c.game.authority or not c.game.players.has(id) or not c.member_tokens.has(id) or c.failure or c.life_view.sleeping: return
+	var p=c.game.players[id]
+	if p.downed or p.captured: return
+	if action=="ride_order":
+		if riders.has(id) or not Round.available(c.model.data,key): return
+		c.phone_power.ensure(id)
+		if c.phone_power.docked(id) or not c.phone_power.voice_online(id):
+			c.send_message(id,"拿起手机并关闭飞行模式，值守台也接受短信调车。"); return
+		order(id,key,detail)
+		return
+	if c.paused: return
+	if action=="ride_park":
+		if not riders.has(id): return
+		var rec=riders[id]
+		var v=rec.v
+		if key!=v.key or detail!=str(v.generation): return
+		if absf(v.motion.speed)>.15:
+			v.parking=true; v.dismount[rec.seat]=true
+			c.send_message(v.seats[0],"同伴要下车，正在减速。" if rec.seat==1 else "正在靠停，停稳后下车。")
+		else:
+			drop(id,false); c.sync_state()
+		return
+	if action!="ride_mount" or riders.has(id) or not vehicles.has(key): return
+	var v=vehicles[key]
+	if detail!=str(v.generation) or nearest(p)!=v: return
+	var why=blocked(p,v)
+	if not why.is_empty(): c.send_message(id,why); return
+	var seat=0 if v.seats[0]==0 else 1
+	if seat==0:
+		dispatch+=1; v.generation=dispatch
+	v.seats[seat]=id
+	attach(p,v,seat)
+	v.display(false)
+	c.sync_state()
+
+func order(id: int,key: String,detail: String):
+	var data=c.model.data
+	var owned=data.get("watch_round",{}).has(key)
+	var v=vehicles.get(key)
+	if owned and detail!="recall": c.send_message(id,"小队已经有这辆车了。"); return
+	if owned and v!=null and v.seats[0]!=0: c.send_message(id,"有人在车上，暂时不能调回。"); return
+	road.setup(c)
+	var at=road.bay(key,v)
+	if not at.origin.is_finite(): c.send_message(id,"车库前有障碍，腾出车位再试。"); return
+	var info=Round.INFO[key]
+	if not owned:
+		var token=c.member_tokens[id]
+		var due=Round.due(data,key,Accounts.ensure(data,token).cents/100.)
+		if detail!="buy:"+str(due):
+			c.send_message(id,"价格或余额有变，请重新打开商店核对。"); return
+		if due>0 and not Accounts.credit(data,token,-100*due,"槐荫值守 · "+info.name):
+			c.send_message(id,"扣款未完成，车辆尚未发出。"); return
+		if not data.has("watch_round"): data.watch_round={}
+		data.watch_round[key]={"advance":info.price-due,"paid":false,"park":[]}
+	if v!=null: v.relocate(at)
+	else: v=create(key,at)
+	park_record(v)
+	data.revision+=1
+	c.sync_state()
+	c.remember_members(false)
+	if not c.model.save_game(): c.send_message(id,c.model.error)
+	else: c.send_message(id,"%s已停在 101 车库前。靠近按 E 上车。"%info.name)
+
+func nearest(p):
+	if vehicles.is_empty() or p.traversing or p.hidden or p.lift_riding or p.dev_flying or p.downed or p.captured: return null
+	var best=null
+	var distance=2.05
+	var forward=Vector3.FORWARD.rotated(Vector3.UP,p.yaw if p.local else p.target_yaw)
+	for v in vehicles.values():
+		var gap=v.frame.origin-p.global_position
+		if absf(gap.y)>.51: continue
+		gap.y=0.
+		if gap.length()>distance or gap.normalized().dot(forward)<.38: continue
+		if road.visible(p,v):
+			best=v; distance=gap.length()
+	return best
+
+func blocked(p,v) -> String:
+	if v.seats[0]!=0:
+		if not v.motor or v.seats[1]!=0: return "座位已满"
+		if absf(v.motion.speed)>.15 or v.parking: return "等驾驶员停稳再坐后座"
+	if p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return "先放下货物再上车"
+	if p.inventory.busy(p) or p.revive_target!=0 or not c.furniture.session(p.peer_id).is_empty() or not p.hold_key.is_empty() or is_instance_valid(c.five_day.clinic.pushed_by(p.peer_id)): return "先结束手上的操作"
+	for hold in c.public.five_day.get("holds",{}).values():
+		if int(hold.get("actor",0))==p.peer_id: return "先松手再上车"
+	if not c.residential_space.supported(c,p.global_position): return "先站稳再上车"
+	return ""
+
+func hint(p) -> String:
+	var v=nearest(p)
+	if v==null: return ""
+	var why=blocked(p,v)
+	if not why.is_empty(): return why
+	if v.seats[0]!=0: return "[ E ] 坐上摩托车后座"
+	return "[ E ] 驾驶"+Round.INFO[v.key].name
+
+func attach(p,v,seat: int):
+	var rec=Rider.start(p,v,seat)
+	riders[p.peer_id]=rec
+	if p.local:
+		p.update_avatar_shadows()
+		timer=0.
+		c.game.sound.effect("step_metal",-18.,.93 if v.motor else 1.3)
+		if not is_instance_valid(gauge):
+			gauge=Display.new(); gauge.prepare(c)
+	Rider.place(p,rec,0.)
+
+func leave(id: int):
+	if not riders.has(id): return
+	drop(id,true)
+	if c.active and c.game.authority: c.sync_state()
+
+func drop(id: int,forced: bool) -> bool:
+	if not riders.has(id): return false
+	var rec=riders[id]
+	var v=rec.v
+	var leaving=[id]
+	if rec.seat==0 and v.motor and v.seats[1]!=0: leaving.append(v.seats[1])
+	var exits={}
+	for who in leaving:
+		if not c.game.players.has(who): continue
+		var p=c.game.players[who]
+		var dest=road.exit_for(p,v,riders[who].seat)
+		if not dest.is_finite() or (exits.has(id) and dest.distance_to(exits[id])<.59):
+			if not forced:
+				v.parking=false; v.dismount=[false,false]
+				c.send_message(id,"旁边太窄，挪到空地再下车。")
+				return false
+			dest=c.residential_space.restore_position(c,riders[who].start,p.last_safe)
+		exits[who]=dest
+	if rec.seat==0:
+		v.motion.stop()
+		v.park_inputs()
+		park_record(v)
+	for who in leaving:
+		var current=riders[who]
+		v.seats[current.seat]=0; riders.erase(who)
+		if c.game.players.has(who):
+			var p=c.game.players[who]
+			Rider.restore(p,current,exits[who])
+			if not p.local:
+				p.trail_revision+=1; p.trail_accepted_at=-1.
+			if p.local and is_instance_valid(gauge): gauge.hide()
+	v.dismount=[false,false]; v.parking=false
+	v.display(false)
+	return true
+
+func input(event: InputEvent) -> bool:
+	if not is_instance_valid(c.game.local_player) or c.game.ui_block or not c.game.pointer.gameplay() or c.paused or c.failure: return false
+	var p=c.game.local_player
+	if riders.has(p.peer_id):
+		var rec=riders[p.peer_id]
+		if event.is_action_pressed("interact"):
+			c.request("ride_park",rec.v.key,str(rec.v.generation))
+		if event is InputEventMouseMotion and Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:
+			Rider.look(p,rec,event.screen_relative); return true
+		if event.is_action("pause") or event.is_action("fullscreen"): return false
+		return event is InputEventKey or event is InputEventMouseButton
+	if not event.is_action_pressed("interact") or not c.actions.talking.is_empty() or c.vitals.target(p)!=null: return false
+	var v=nearest(p)
+	if v==null: return false
+	var why=blocked(p,v)
+	if why.is_empty(): c.request("ride_mount",v.key,str(v.generation))
+	else: c.message(why,2.)
+	return true
+
+func accept(id: int,epoch: int,generation: int,move: Vector2,sprint: bool,brake: bool):
+	if not c.game.authority or epoch!=c.session_clock_epoch or not riders.has(id) or not move.is_finite(): return
+	var rec=riders[id]
+	if rec.seat!=0 or generation!=rec.v.generation: return
+	rec.v.command(move,sprint,brake)
+
+func drive(p,rec,dt: float):
+	var interrupted=c.game.ui_block or not c.game.pointer.gameplay() or not c.actions.talking.is_empty()
+	var move=Vector2.ZERO if interrupted else Vector2(Input.get_axis("left","right"),Input.get_axis("back","forward"))
+	var braking=interrupted or Input.is_action_pressed("jump")
+	var sprint=not interrupted and Input.is_action_pressed("sprint")
+	if c.game.authority: rec.v.command(move,sprint,braking); return
+	timer-=dt
+	if timer<=0. or braking!=rec.brake:
+		timer=.043; rec.brake=braking
+		c._ride_command.rpc_id(1,c.session_clock_epoch,rec.v.generation,move,sprint,braking)
+
+func sign_receipt(v):
+	var data=c.model.data
+	if not Round.assignment(data,v.key): return
+	var info=Round.INFO[v.key]
+	if absf(v.motion.speed)>.14 or v.meters<info.distance or v.frame.origin.distance_to(c.ORIGIN+info.goal)>Round.RADIUS: return
+	var id=v.seats[0]
+	if not c.member_tokens.has(id): return
+	var pay=Round.payout(data,v.key)+(1 if v.clean else 0)
+	if not Accounts.credit(data,c.member_tokens[id],pay*100,info.title+" · 巡线回执"): return
+	data.watch_round[v.key].paid=true
+	park_record(v)
+	var words="便利店的灯还亮着。值守台已在停电图上标出这条路。记得进店核对手电和小票。" if not v.motor else "西线能走。电源要进站登记，领到后用推车运，别绑在后座上。"
+	if (not v.motor and data.five_day.event!="D1-05") or (v.motor and data.five_day.event!="D2-03"):
+		words="值守台收到了你的复查回执，已把通路标在值班图上。"
+	preload("res://scripts/campaign/five_day_rules.gd").publish_story_sms(c.model,"watch_round/"+v.key,"社区值守",words)
+	data.revision+=1
+	c.sync_state()
+	c.remember_members(false)
+	if not c.model.save_game(): c.send_message(id,c.model.error)
+	else: c.send_message(id,"%s · 回执已收，到账 ¥%d%s"%[info.title,pay,"（含平稳奖 ¥1）" if v.clean else ""])
+
+func tick(dt: float):
+	if vehicles.is_empty(): return
+	if not ready(): reset(); return
+	var local_id=c.game.multiplayer.get_unique_id()
+	for id in riders.keys():
+		if not riders.has(id): continue
+		var rec=riders[id]
+		var p=c.game.players.get(id)
+		if not is_instance_valid(p) or p.captured or p.downed:
+			if c.game.authority: leave(id)
+			continue
+		if p.local and rec.seat==0: drive(p,rec,dt)
+	for v in vehicles.values():
+		if v.seats[0]==0: continue
+		if c.game.authority:
+			for id in v.seats:
+				if riders.has(id) and riders[id].time<.39: v.command(Vector2.ZERO,false,true)
+			v.advance(road,dt)
+			v.display(false)
+			sign_receipt(v)
+			if v.parking and absf(v.motion.speed)<.1:
+				var seat=0 if v.dismount[0] else 1
+				drop(v.seats[seat],false); c.sync_state()
+		else:
+			v.interpolate(dt); v.display(false)
+	for id in riders:
+		if not c.game.players.has(id): continue
+		var p=c.game.players[id]
+		Rider.place(p,riders[id],dt)
+		if p.local and is_instance_valid(gauge): gauge.present(riders[id])
+	if is_instance_valid(gauge) and not riders.has(local_id): gauge.hide()
+
+func suspend():
+	for v in vehicles.values():
+		if v.seats[0]!=0 and v.warm!=-1:
+			v.display(true); v.input_age=1.; v.warm=-1
+	if is_instance_valid(gauge): gauge.hide()
+
+func pose(e) -> bool:
+	if not riders.has(e.player.peer_id): return false
+	Rider.bind_body(e,riders[e.player.peer_id])
+	return true

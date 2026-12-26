@@ -3,6 +3,7 @@ const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
 const Receiver=preload("res://scripts/campaign/handset_call.gd")
 const Print=preload("res://scripts/campaign/archive_print.gd")
+const WatchDesk=preload("res://scripts/campaign/watch_desk.gd")
 const STATIONS=["phone","phone_shop","phone_map","bedroom_monitor"]
 var c
 var work_zone=""
@@ -16,6 +17,7 @@ func render(apps,page: String):
 	if page in ["messages","shop"] and not apps.phone.online(): apps.text(c.panel_body,"手机离线 · 可以查看已有记录；联网操作需在设置中恢复连接。",15,apps.MUTED)
 	if page=="tasks" and str(f.event) in Workflow.WORK_EVENTS:
 		next_sheet(apps,f)
+		WatchDesk.errands(apps)
 	elif page=="tasks":
 		apps.heading(Rules.field_title(c.public),"第 %d 天 · 行动记录"%int(c.public.day))
 		var choices={}
@@ -28,6 +30,7 @@ func render(apps,page: String):
 				continue
 			task_row(apps,c.panel_body,f,task,false)
 		apps.line_page.shortcut(apps)
+		WatchDesk.errands(apps)
 	elif page=="records":
 		records(apps,f)
 	elif page=="shop":
@@ -46,6 +49,7 @@ func render(apps,page: String):
 		actions(apps,c.panel_body,"phone_shop")
 		if f.event=="D1-04": return
 		if not f.has("order"): apps.text(c.panel_body,"核对社区回拨后开放首单。"); return
+		WatchDesk.new().setup(apps)
 		c.five_day.delivery.render_shop(apps)
 
 func records(apps,f: Dictionary):

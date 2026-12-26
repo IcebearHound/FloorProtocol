@@ -1,0 +1,144 @@
+extends RefCounted
+## Use the live avatar's skinned skeleton after its normal animation pass.
+## Attachments are in vehicle space, so both seats bank with the same frame,
+## but only the driver's hands follow the rotating fork.
+static func start(p,v,seat: int) -> Dictionary:
+	var rec={"v":v,"seat":seat,"start":p.global_position,"time":0.,"orbit":0.,"pitch":-.268,"delay":0.,"brake":false,"bones":{},"foot_error":0.,"view_mask":0,"avatar":p.avatar.visible,"flash":p.flashlight}
+	var approach=v.frame.affine_inverse()*p.global_position
+	rec.side=-1. if approach.x<0. else 1.
+	rec.approach=clampf(absf(approach.x),.46,1.15)*rec.side
+	p.traversing=true; p.collision_mask=0; p.velocity=Vector3.ZERO
+	p.campaign_pose_history.clear(); p.consume_jump()
+	p.crouching=false; p.grounded=true; p.flashlight=false
+	p.avatar.visible=true; p.avatar.locomotion="idle"; p.avatar.moving=false
+	if p.local:
+		rec.view_mask=p.camera.cull_mask
+		p.arm_motion.conceal(); p.lamp.visible=false; p.pace.reset()
+	return rec
+
+static func restore(p,rec: Dictionary,at: Vector3):
+	p.global_position=at; p.target_pos=p.position; p.last_safe=at
+	p.velocity=Vector3.ZERO; p.traversing=false; p.collision_mask=9
+	p.grounded=true; p.motion_guard.air_since=-1; p.campaign_pose_history.clear()
+	p.avatar.locomotion="idle"; p.avatar.visible=rec.avatar if p.local else true
+	p.pitch=-.09; p.face_yaw(p.yaw); p.flashlight=rec.flash
+	if p.local:
+		p.consume_jump(); p.camera.cull_mask=rec.view_mask
+		p.camera.position=Vector3.UP*1.61; p.camera.rotation=Vector3(p.pitch,0,0)
+		p.game.sound.effect("step",-21.,1.06)
+		p.update_avatar_shadows()
+
+static func look(p,rec: Dictionary,motion: Vector2):
+	rec.orbit=wrapf(rec.orbit-motion.x*p.game.sensitivity,-PI,PI)
+	rec.pitch=clampf(rec.pitch-motion.y*p.game.sensitivity,-.72,.09)
+	rec.delay=1.55
+
+static func place(p,rec: Dictionary,dt: float):
+	var v=rec.v
+	rec.time+=dt
+	p.global_position=v.frame.origin+v.frame.basis.z*(.72 if rec.seat==1 else .26 if v.motor else 0.)
+	p.target_pos=p.position; p.yaw=v.motion.yaw; p.target_yaw=p.yaw
+	p.face_yaw(p.yaw); p.velocity=Vector3.ZERO; p.collision_mask=0
+	p.traversing=true; p.avatar.visible=true
+	if not p.local: return
+	p.update_stamina(dt,false)
+	p.arm_motion.conceal(); p.lamp.visible=false
+	rec.delay=maxf(0.,rec.delay-dt)
+	if rec.delay<=0. and absf(v.motion.speed)>1.:
+		rec.orbit=lerp_angle(rec.orbit,0.,1.-exp(-4.6*dt))
+		rec.pitch=lerpf(rec.pitch,-.268,1.-exp(-2.5*dt))
+	var face=Basis(Vector3.UP,p.yaw+rec.orbit)*Basis(Vector3.RIGHT,rec.pitch)
+	var anchor=v.frame.origin+Vector3.UP*(1.16 if v.motor else 1.13)
+	var gap=(4.23 if v.motor else 3.41)+absf(v.motion.speed)*.03
+	var ids: Array[RID]=[v.body.get_rid()]
+	for id in v.seats:
+		if p.game.players.has(id): ids.append(p.game.players[id].get_rid())
+	var q=PhysicsRayQueryParameters3D.new(); q.collision_mask=9; q.exclude=ids
+	var space=p.get_world_3d().direct_space_state
+	for margin in [Vector3.ZERO,face.x*.17,-face.x*.17,face.y*.106,-face.y*.106]:
+		q.from=anchor+margin; q.to=q.from+face.z*gap
+		var hit=space.intersect_ray(q)
+		if not hit.is_empty(): gap=maxf(.1,q.from.distance_to(hit.position)-.15)
+	p.camera.cull_mask=1048573 if gap>1.14 else 1048569
+	if gap<=1.14:
+		var eye=p.global_position+Vector3.UP*(1.46 if v.motor else 1.73)
+		p.camera.global_transform=Transform3D(face,eye)
+	else: p.camera.global_transform=Transform3D(face,anchor+face.z*gap)
+
+static func bind_body(e,rec: Dictionary):
+	var rig=e.rig
+	var v=rec.v
+	var bike=v.motor
+	var back=rec.seat==1
+	var bones=rec.bones
+	e.push.active=false
+	if bones.get("rig")!=rig.get_instance_id():
+		bones.clear(); bones.rig=rig.get_instance_id()
+		for i in rig.get_bone_count():
+			var tag=e.actor.Motion.tag(rig.get_bone_name(i))
+			if tag in ["hips","spine","head"]: bones[tag]=i
+	if not bones.has("hips") or not bones.has("spine"): return
+	var base=v.model.global_transform.orthonormalized()
+	var m=v.motion
+	var cruise=smoothstep(0.,4.,absf(m.speed))
+	var mount=smoothstep(0.,.44,rec.time)
+	var leaning=(.13 if back else .31)+.094*cruise+m.pitch if bike else m.pitch*1.25+.061*cruise
+	var shift=(.95 if back else .866) if bike else 1.202-.08*cruise-.055*absf(m.tilt)
+	var seat=Vector3(0,shift,.717 if back else .267) if bike else Vector3(m.bank*.39,shift,.025+m.pitch*.13)
+	# Shift over the planted foot before drawing the other leg over the
+	# saddle. Solve the free knee above the bench, not through the tank.
+	seat.x+=rec.approach*(1.-mount)
+	seat.y=lerpf(1.075,seat.y,mount)+sin(PI*mount)*(.146 if bike else .045)
+	var hips=bones.hips
+	var parent=rig.get_bone_parent(hips)
+	var frame=rig.global_basis if parent<0 else e.world_pose(parent).basis
+	rig.set_bone_pose_position(hips,rig.get_bone_pose_position(hips)+frame.inverse()*(base*seat-e.world_pose(hips).origin))
+	var roll=0. if bike else -m.bank*.83
+	var from=e.player.global_basis.orthonormalized()
+	var posture=base.basis*Basis(Vector3.BACK,roll)*from.inverse()
+	e.orient(hips,posture*e.world_pose(hips).basis.orthonormalized())
+	e.orient(bones.spine,Basis(base.basis.x,-leaning)*e.world_pose(bones.spine).basis.orthonormalized())
+	if bones.has("head"):
+		e.orient(bones.head,Basis(base.basis.x,leaning*.74)*Basis(base.basis.z,m.bank*.7)*e.world_pose(bones.head).basis.orthonormalized())
+	e.hand_error=0.; rec.foot_error=0.
+	for side in e.chains:
+		var arm=e.chains[side]
+		var s=-1. if side=="left" else 1.
+		if arm.has("foot") and arm.has("shin") and arm.has("thigh"):
+			var ankle=Vector3(s*.255,.477,.477) if back else Vector3(s*.252,.366,-.065)
+			if not bike: ankle=Vector3(s*.155,.247,.057)
+			elif not back and s<0:
+				var plant=1.-smoothstep(.18,1.42,absf(m.speed))
+				ankle=ankle.lerp(Vector3(-.382,.085,.204),plant)
+			if mount<1.:
+				var outside=rec.side==s
+				var travel=smoothstep(.48,1.,mount) if outside else smoothstep(.0,.90,mount)
+				var step=Vector3(rec.approach+s*.108,.085,seat.z)
+				ankle=step.lerp(ankle,travel)
+				var lift=sin(PI*travel)
+				if not outside and bike:
+					ankle.y+=lift*.778; ankle.z+=lift*.225
+				else: ankle.y+=lift*.155
+			var goal=base*ankle
+			e.bend(arm.thigh,arm.shin,arm.foot,goal,base.basis*Vector3(s*(.44 if bike else .15),.48,-1))
+			var flat=(rig.global_basis*rig.get_bone_global_rest(arm.foot).basis).orthonormalized()
+			e.orient(arm.foot,base.basis*Basis(Vector3.UP,-s*.09)*from.inverse()*flat)
+			rec.foot_error=maxf(rec.foot_error,e.world_pose(arm.foot).origin.distance_to(goal))
+		if not bike:
+			var reach=absf(m.tilt)*.186+cruise*.06
+			var loose=base*(seat+Vector3(s*(.321+reach),.018+reach-s*m.bank*.55,-.156+s*m.steer*.13))
+			e.solve(side,loose)
+			continue
+		if not e.palms.has(side): continue
+		var rail=base*Vector3(s*.207,.965,.744) if back else v.steering.get_node("GripL" if s<0 else "GripR").global_position
+		var orientation=base.basis if back else v.steering.global_basis.orthonormalized()
+		var palm_x=Vector3.DOWN
+		var palm_y=Vector3.LEFT*s if back else Vector3.FORWARD
+		var palm=orientation*Basis(palm_x,palm_y,palm_x.cross(palm_y))
+		var reach=smoothstep(.0,.89,mount)
+		var pad=e.push.over_rail(e,side,reach,.018 if back else .019)
+		var wrist=rail-palm.x*pad.x-palm.y*pad.y
+		if reach<1.: wrist=(base*(seat+Vector3(s*.28,.04,-.27))).lerp(wrist,reach)
+		e.reach_with_clavicle(arm,wrist)
+		e.solve(side,wrist)
+		e.orient(arm.hand,palm*e.palms[side].frame.inverse())

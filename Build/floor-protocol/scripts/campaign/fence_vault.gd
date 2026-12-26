@@ -7,6 +7,11 @@ const DURATION=1.72
 const REACH=1.48
 var sessions={}
 
+func reset():
+	for id in sessions.keys():
+		if c.game.players.has(id): finish(c.game.players[id],sessions[id].start)
+	sessions.clear()
+
 static func point(row: Dictionary,t: float) -> Vector3:
 	var near=row.rail-row.forward*.46
 	near.y=row.start.y
@@ -41,6 +46,8 @@ func fence_hit(p) -> Dictionary:
 func reason(p) -> String:
 	if p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return "先放下手里的货物"
 	if p.inventory.busy(p) or p.revive_target!=0 or not c.furniture.session(p.peer_id).is_empty(): return "先结束手上的操作"
+	for hold in c.public.get("five_day",{}).get("holds",{}).values():
+		if int(hold.get("actor",0))==p.peer_id: return "先松手再攀爬"
 	if p.stamina<COST: return "翻墙需要 %d 点体力"%int(COST)
 	if not c.residential_space.supported(c,p.global_position): return "先站稳再攀爬"
 	return ""
@@ -114,7 +121,10 @@ func begin(p,row: Dictionary):
 	p.stamina=maxf(0.,p.stamina-COST)
 	p.consume_jump(); p.velocity=Vector3.ZERO; p.crouching=false
 	p.campaign_pose_history.clear(); p.traversing=true
-	if p.local: c.game.sound.effect("step_metal",-23.,.83)
+	if p.local:
+		if c.notice.text in ["上方或落点有障碍，换一段翻。","墙外高低不平，换一段试试。","等同伴落地再翻。","翻墙需要 %d 点体力"%int(COST)]:
+			c.notice.text=""; c.notice_time=0.
+		c.game.sound.effect("step_metal",-23.,.83)
 
 func finish(p,at: Vector3):
 	sessions.erase(p.peer_id)

@@ -1,0 +1,112 @@
+extends "res://dev/qa_bedside_relay.gd"
+## Two native clients over loopback ENet. The fixture skips to the garage;
+## actual phone requests, seat ownership, steering and exits cross the wire.
+func expected_event(): return "D1-01"
+
+func owner_route():
+	game.listen_port=port
+	game.boot_args.append("--host-test"); game.host_game(); game.boot_args.remove_at(game.boot_args.size()-1)
+	if not check(game.phase=="lobby","real host lobby"): return
+	write("lobby")
+	if not await wait_for(func():return game.roster.size()==2,"guest admitted",160.): return
+	await game.campaign_loading.begin()
+	if not await wait_for(func():return ready() and c.ready_peers.size()==1,"both ready on home map",620.): return
+	await play_scene()
+
+func guest_route():
+	if not await wait_for(func():return marked("lobby"),"room open",160.): return
+	game.join_game("127.0.0.1:"+str(port))
+	if not await wait_for(ready,"guest sees the home map",620.): return
+	await play_scene()
+
+func joined(label: String) -> bool:
+	write(side+"-"+label)
+	return await wait_for(func(): return marked(("guest-" if host else "host-")+label),"both: "+label,105.)
+
+func play_scene():
+	p=game.local_player; game.pointer.engaged=true
+	await step(14)
+	if not await joined("ready"): return
+	c.actions.finish(true); c.close_panel(); game.ui_block=false; c.paused=false
+	var guest_id=0
+	for id in game.players:
+		if int(id)!=1: guest_id=int(id)
+	if host:
+		var story=c.model.data.five_day
+		story.branches.network_repaired=true
+		story.order={"number":story.codes.order,"camera":2,"glass":false,"due_day":2,"delivery":"door","status":"paid"}
+		story.history=["D1-01","D1-02","D1-03","D1-04","D1-05","D2-01","D2-02"]
+		preload("res://scripts/campaign/five_day_rules.gd").enter(c.model,"D2-03")
+		c.model.data.revision+=1
+		c.phone_power.ensure(guest_id).cellular_seconds=600.
+		c.sync_state()
+	if not await wait_for(func(): return c.public.five_day.event=="D2-03","west route available",60.): return
+	if not host: c.request("ride_order","motorcycle","buy:6")
+	if not await wait_for(func(): return c.rides.vehicles.has("motorcycle"),"real guest order delivered",60.): return
+	var v=c.rides.vehicles.motorcycle
+	if host:
+		check(c.social.account(guest_id).cents==400 and c.social.cents()==1000,"charged only the sender")
+		for id in game.players:
+			var pickup=v.frame.origin+v.frame.basis.x*(1.45 if id==1 else -1.45)+Vector3.UP*.055
+			var peer=game.players[id]
+			peer.global_position=pickup; peer.last_safe=pickup; peer.target_pos=pickup; peer.velocity=Vector3.ZERO
+			peer.campaign_pose_history.clear()
+			if id!=1: c._restore_pose.rpc_id(id,pickup)
+	if not await wait_for(func():return p.position.distance_to(v.frame.origin)<1.7,"positioned beside bike",60.): return
+	p.yaw=wrapf(v.motion.yaw+(1. if host else -1.)*PI*.5,-PI,PI); p.face_yaw(p.yaw); p.pitch=-.3
+	await step(30)
+	if not await joined("aim"): return
+	if not host: await take()
+	if not await wait_for(func(): return v.seats[0]==guest_id,"guest drives",34.): return
+	if host: await take()
+	if not await wait_for(func(): return v.seats==[guest_id,1],"host is passenger",34.): return
+	await step(32)
+	for id in [guest_id,1]:
+		var passenger=game.players[id]
+		var role=c.rides.riders[id]
+		print("RELAY_RIDE ",side," ",role.seat," feet=",role.foot_error," hands=",passenger.equipment.hand_error)
+		check(passenger.traversing and role.bones.has("hips") and role.foot_error<.05 and passenger.equipment.hand_error<.05,"two fitted skeletons at "+side)
+	var at=v.frame.origin
+	if not await joined("seated"): return
+	if host: key(KEY_W)
+	await step(32)
+	if host: key(KEY_W,false)
+	check(v.frame.origin.distance_to(at)<.06,"rear seat cannot drive")
+	if not await joined("passive"): return
+	if not host: key(KEY_W)
+	if not await wait_for(func(): return v.frame.origin.distance_to(at)>1.,"guest input travels via server",30.): return
+	if not host: key(KEY_W,false); key(KEY_SPACE)
+	if not await wait_for(func(): return v.frame.origin.distance_to(at)>1. and absf(v.motion.speed)<.1,"braking replicated",20.): return
+	if not host: key(KEY_SPACE,false)
+	if not await joined("arrived"): return
+	check(p.global_position.distance_to(v.frame.origin)<.91,"local rider attached through movement")
+	if host: await take()
+	if not await wait_for(func(): return v.seats==[guest_id,0],"host steps off without evicting guest",24.): return
+	if not await joined("passenger-off"): return
+	if not host: await take()
+	if not await wait_for(func(): return v.seats==[0,0] and c.rides.riders.is_empty(),"client steps down",24.): return
+	check(not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571,"walking view restored")
+	if not await joined("walking"): return
+	var end=game.players[guest_id].global_position
+	if not host: key(KEY_S)
+	if not await wait_for(func():return game.players[guest_id].global_position.distance_to(end)>.25,"new post-ride trail accepted",15.): return
+	if not host: key(KEY_S,false)
+	if not await joined("walked"): return
+	# Remount from the real exits. If the remote pilot drops, the local
+	# passenger must regain first-person control without a phantom driver.
+	var to_bike=v.frame.origin-p.global_position
+	p.yaw=atan2(-to_bike.x,-to_bike.z); p.face_yaw(p.yaw); p.pitch=-.42
+	await step(24)
+	if not await joined("returning"): return
+	if not host: await take()
+	if not await wait_for(func():return v.seats[0]==guest_id,"remote driver remounts",30.): return
+	if host: await take()
+	if not await wait_for(func():return v.seats==[guest_id,1],"two-up again",30.): return
+	if not await joined("departing"): return
+	if not host:
+		game.return_menu()
+		if not await wait_for(func():return marked("safe"),"server has released seats",40.): return
+		return
+	if not await wait_for(func(): return not game.players.has(guest_id),"pilot disconnected",30.): return
+	check(v.seats==[0,0] and c.rides.riders.is_empty() and v.motion.speed==0. and not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571,"disconnect parks bike and releases the remaining rider")
+	write("safe")

@@ -97,6 +97,8 @@ func obstructed(row: Dictionary,opening: float) -> bool:
 		var query=PhysicsShapeQueryParameters3D.new(); query.shape=BoxShape3D.new(); query.shape.size=Vector3(span+.3,1.65,.65); query.collision_mask=2
 		query.transform=row.node.global_transform*Transform3D(Basis.IDENTITY,Vector3(leaf.anchor+leaf.sign*span*.5,.85,0))
 		if not row.node.get_world_3d().direct_space_state.intersect_shape(query,1).is_empty(): return true
+		for vehicle in c.rides.vehicles.values():
+			if vehicle.under_gate(query.transform,query.shape.size): return true
 	return false
 
 func request(id: int,station: String):
