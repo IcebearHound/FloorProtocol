@@ -197,6 +197,7 @@ func _process(delta):
 		var view_far=preload("res://scripts/campaign/campaign_space.gd").view_distance(game.campaign,camera)
 		if camera.far!=view_far: camera.far=view_far
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self): return
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.fence_vault.sessions.has(peer_id): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.ride.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return

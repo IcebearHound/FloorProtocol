@@ -1,64 +1,193 @@
 extends RefCounted
+## A vault belongs to the running session, never to a save or checkpoint.
+## Physics approves the whole swept capsule before either hand takes weight.
 var c
-const COST=60.0
-const DURATION=3.6
-const CLIMB_END=.5
-static func point(start: Vector3,end: Vector3,t: float) -> Vector3:
-	t=clampf(t,0,1)
-	if t<.15: return start.lerp(start.lerp(end,.25),smoothstep(0,.15,t))
-	if t<CLIMB_END: return start.lerp(end,.25)+Vector3.UP*lerpf(0,2.6,smoothstep(.15,CLIMB_END,t))
-	# The second half pushes off the fence, clears it in an arc, then lands.
-	var takeoff=start.lerp(end,.25)+Vector3.UP*2.6
-	var jump=(t-CLIMB_END)/(1.0-CLIMB_END)
-	var at=takeoff.lerp(end,smoothstep(0,1,jump))
-	at.y=lerpf(takeoff.y,end.y,jump*jump)+2.0*jump*(1.0-jump)
+const COST=60.
+const DURATION=1.72
+const REACH=1.48
+var sessions={}
+
+static func point(row: Dictionary,t: float) -> Vector3:
+	var near=row.rail-row.forward*.46
+	near.y=row.start.y
+	var top=near
+	top.y=row.rail.y+.18
+	var far=top+row.forward*1.01
+	if t<.16: return row.start.lerp(near,smoothstep(0.,.16,t))
+	if t<.49: return near.lerp(top,smoothstep(.16,.49,t))
+	if t<.73:
+		var across=smoothstep(.49,.73,t)
+		return top.lerp(far,across)+Vector3.UP*.11*sin(across*PI)
+	var drop=smoothstep(.73,1.,t)
+	var at=far.lerp(row.end,drop)
+	at.y=lerpf(far.y,row.end.y,drop*drop)
 	return at
+
 func fence_hit(p) -> Dictionary:
-	var from=p.global_position+Vector3.UP*.95
+	if not is_instance_valid(p) or not c.Layout.active(c) or p.traversing or p.hidden or p.lift_riding or p.downed or p.captured or p.dev_flying: return {}
+	var plan: Rect2=c.map.get_meta("compound_bounds",Rect2())
+	var at=c.map.to_local(p.global_position)
+	var foot=Vector2(at.x,at.z)
+	if absf(at.y)>.75 or not plan.grow(1.7).has_point(foot) or plan.grow(-1.7).has_point(foot): return {}
+	var eye=p.global_position+Vector3.UP*1.02
 	var forward=Vector3.FORWARD.rotated(Vector3.UP,p.yaw if p.local else p.target_yaw)
-	var query=PhysicsRayQueryParameters3D.create(from,from+forward*1.5,9); query.exclude=[p.get_rid()]
-	var hit=c.game.get_world_3d().direct_space_state.intersect_ray(query)
+	var query=PhysicsRayQueryParameters3D.create(eye,eye+forward*REACH,9,[p.get_rid()])
+	var hit=p.get_world_3d().direct_space_state.intersect_ray(query)
 	if hit.is_empty() or not hit.collider.get_meta("vault_fence",false): return {}
+	# The ends at the retracting gates are not traversable faces.
+	if hit.normal.dot(forward)>-.58 or absf(hit.normal.dot(hit.collider.global_basis.z))<.95: return {}
 	return hit
+
+func reason(p) -> String:
+	if p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id): return "先放下手里的货物"
+	if p.inventory.busy(p) or p.revive_target!=0 or not c.furniture.session(p.peer_id).is_empty(): return "先结束手上的操作"
+	if p.stamina<COST: return "翻墙需要 %d 点体力"%int(COST)
+	if not c.residential_space.supported(c,p.global_position): return "先站稳再攀爬"
+	return ""
+
+func hint(p) -> String:
+	if fence_hit(p).is_empty(): return ""
+	var why=reason(p)
+	return why if not why.is_empty() else "[ 空格 ] 攀过围墙  ·  体力 −%d"%int(COST)
+
+func input(event: InputEvent,p) -> bool:
+	if sessions.has(p.peer_id):
+		return event is InputEventKey and not event.is_action("pause") and not event.is_action("fullscreen")
+	if not event.is_action_pressed("jump") or not c.actions.talking.is_empty() or fence_hit(p).is_empty(): return false
+	var why=reason(p)
+	if why.is_empty(): c.request("fence_vault")
+	else: c.message(why,2.)
+	return true
+
+func free_landing(p,at: Vector3) -> bool:
+	if not c.residential_space.clear_position(c,at): return false
+	var body=c.residential_space.query(at)
+	body.collision_mask=2; body.exclude=[p.get_rid()]
+	return p.get_world_3d().direct_space_state.intersect_shape(body,1).is_empty()
+
+func clear_arc(p,row: Dictionary) -> bool:
+	var space=p.get_world_3d().direct_space_state
+	var query=c.residential_space.query(row.start)
+	query.exclude=[p.get_rid()]; query.collision_mask=11
+	var prev=row.start
+	for i in range(1,25):
+		var at=point(row,i/24.)
+		query.transform.origin=prev+Vector3.UP*.89
+		query.motion=at-prev
+		var swept=space.cast_motion(query)
+		if swept.is_empty() or swept[0]<.999: return false
+		prev=at
+	return true
+
 func request(id: int):
 	var p=c.game.players.get(id)
-	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or p.lift_riding or p.carrying_cargo() or c.life_view.sleeping: return
-	var existing=c.model.data.get("vaults",{}).get(str(id),{})
-	if not existing.is_empty() and float(c.model.data.total_time)-float(existing.start)<DURATION+.2: return
-	if p.stamina<COST: c.send_message(id,"攀爬围栏需要 60 点体力，请先休息。"); return
+	if not c.game.authority or c.paused or c.failure or c.life_view.sleeping or sessions.has(id): return
 	var hit=fence_hit(p)
 	if hit.is_empty(): return
-	var forward=-hit.normal; forward.y=0; forward=forward.normalized()
-	var destination=hit.position+forward*1.25
-	var floor_hit=c.game.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(destination+Vector3.UP*2,destination-Vector3.UP*3,9))
-	if floor_hit.is_empty() or floor_hit.normal.y<.7: return
-	destination=floor_hit.position+Vector3.UP*.02
-	if absf(destination.y-p.global_position.y)>.65: c.send_message(id,"围栏另一侧高度差过大，无法安全落地。"); return
-	if not c.residential_space.clear_position(c,destination): c.send_message(id,"围栏另一侧没有安全落脚点。"); return
-	var skip=[p.get_rid()]
-	for node in c.map.get_node("Ground/Compound").find_children("*","StaticBody3D",true,false): skip.append(node.get_rid())
-	for i in range(1,15):
-		var t=i/14.0; var at=point(p.position,destination,t)
-		var shape=c.residential_space.query(at); shape.exclude=skip
-		if not c.game.get_world_3d().direct_space_state.intersect_shape(shape,1).is_empty(): c.send_message(id,"上方或落点有障碍，无法翻越。"); return
-	if not c.model.data.has("vaults"): c.model.data.vaults={}
-	c.model.data.vaults[str(id)]={"from":[p.position.x,p.position.y,p.position.z],"to":[destination.x,destination.y,destination.z],"start":float(c.model.data.total_time)}
-	c.public=c.model.public_view(); c.sync_state()
-func pose(p) -> bool:
-	var row=c.public.get("vaults",{}).get(str(p.peer_id),{})
-	if row.is_empty(): return false
-	var time=(float(c.public.total_time)-float(row.start))/DURATION
-	if time<0: return false
-	if time>=1 and c.game.authority:
-		var truth=c.model.data.get("vaults",{}).get(str(p.peer_id),{})
-		if not truth.get("charged",false):
-			p.stamina=maxf(0,p.stamina-COST); truth.charged=true; row.charged=true; c.sync_state()
-	if time>1.15: return false
-	var start=Vector3(row.from[0],row.from[1],row.from[2]); var end=Vector3(row.to[0],row.to[1],row.to[2])
-	var t=clampf(time,0,1); p.position=point(start,end,t); p.target_pos=p.position; p.velocity=Vector3.ZERO
-	p.avatar.locomotion="climb" if t<CLIMB_END else "jump" if t<1.0 else "idle"; p.avatar.moving=false
-	var direction=end-start; p.rotation.y=atan2(-direction.x,-direction.z); p.yaw=p.rotation.y; p.target_yaw=p.yaw
+	var why=reason(p)
+	if not why.is_empty(): c.send_message(id,why); return
+	var body=hit.collider
+	var shape=body.get_child(0)
+	var half=shape.shape.size.x*.5
+	var grip=body.to_local(p.global_position)
+	grip.x=clampf(grip.x,-half+.42,half-.42)
+	grip.y=shape.position.y+shape.shape.size.y*.5-.026; grip.z=0.
+	var forward=-hit.normal.normalized()
+	var rail=body.to_global(grip)
+	var destination=rail+forward*1.07
+	var probe=PhysicsRayQueryParameters3D.create(destination-Vector3.UP*.82,destination-Vector3.UP*2.65,9)
+	var floor_hit=p.get_world_3d().direct_space_state.intersect_ray(probe)
+	if floor_hit.is_empty() or floor_hit.normal.y<.78 or absf(floor_hit.position.y-p.global_position.y)>.45:
+		c.send_message(id,"墙外高低不平，换一段试试。"); return
+	destination=floor_hit.position+Vector3.UP*.024
+	var row={"start":p.global_position,"rail":rail,"forward":forward,"end":destination,"elapsed":0.}
+	for other in sessions.values():
+		if other.rail.distance_to(rail)<.83:
+			c.send_message(id,"等同伴落地再翻。"); return
+	if not free_landing(p,destination) or not clear_arc(p,row):
+		c.send_message(id,"上方或落点有障碍，换一段翻。"); return
+	begin(p,row)
+	c.sync_state()
+
+func begin(p,row: Dictionary):
+	sessions[p.peer_id]=row
+	p.stamina=maxf(0.,p.stamina-COST)
+	p.consume_jump(); p.velocity=Vector3.ZERO; p.crouching=false
+	p.campaign_pose_history.clear(); p.traversing=true
+	if p.local: c.game.sound.effect("step_metal",-23.,.83)
+
+func finish(p,at: Vector3):
+	sessions.erase(p.peer_id)
+	p.traversing=false; p.collision_mask=9; p.target_pos=at; p.global_position=at
+	p.last_safe=at; p.motion_guard.air_since=-1; p.grounded=true
+	p.campaign_pose_history.clear(); p.velocity=Vector3.ZERO
+	p.avatar.locomotion="idle"
 	if p.local:
-		p.camera.position=Vector3(0,1.52,0); p.camera.rotation=Vector3(p.pitch+sin(t*PI)*.18,0,sin(t*TAU)*.035); p.arm_motion.conceal()
-	if time>=1: p.last_safe=end; p.motion_guard.air_since=-1; p.campaign_pose_history.clear()
+		p.camera.position=Vector3.UP*1.59; p.camera.rotation=Vector3(p.pitch,0,0)
+		c.game.sound.effect("step",-18.,.87)
+
+func receive(p,remote: Dictionary,pos: Vector3):
+	if remote.is_empty():
+		if sessions.has(p.peer_id): finish(p,pos)
+	elif not sessions.has(p.peer_id): begin(p,remote.duplicate())
+	else:
+		var local=sessions[p.peer_id]
+		local.elapsed=maxf(local.elapsed,remote.elapsed)
+
+func tick(delta: float):
+	if c.game.authority and not c.game.practice:
+		for p in c.game.players.values():
+			if not p.local and not sessions.has(p.peer_id) and p.stamina<p.stamina_limit():
+				p.update_stamina(delta,false)
+	for id in sessions.keys():
+		var p=c.game.players.get(id)
+		if not is_instance_valid(p): sessions.erase(id); continue
+		var row=sessions[id]
+		row.elapsed=minf(DURATION,row.elapsed+delta)
+		if not c.game.authority: continue
+		var interrupted=p.downed or p.captured
+		if row.elapsed<DURATION and not interrupted: continue
+		var place=row.end if not interrupted or row.elapsed>DURATION*.6 else row.start
+		if not free_landing(p,place):
+			place=c.residential_space.restore_position(c,row.start,p.last_safe)
+			c.send_message(id,"落点被挡，已退回原处。")
+		finish(p,place)
+		c.sync_state()
+
+func pose(p) -> bool:
+	if not sessions.has(p.peer_id): return false
+	var row=sessions[p.peer_id]
+	var t=row.elapsed/DURATION
+	p.global_position=point(row,t); p.target_pos=p.position; p.velocity=Vector3.ZERO
+	p.avatar.locomotion="climb" if t<.49 else "jump"; p.avatar.moving=false
+	p.yaw=atan2(-row.forward.x,-row.forward.z); p.face_yaw(p.yaw); p.target_yaw=p.yaw
+	if p.local:
+		var bend=smoothstep(.18,.5,t)*(1.-smoothstep(.65,.93,t))
+		p.camera.position=Vector3.UP*(1.57-.58*bend-.1*sin(PI*smoothstep(.91,1.,t)))
+		p.camera.rotation=Vector3(lerpf(p.pitch,-.46*bend,smoothstep(.0,.18,t)*(1.-smoothstep(.78,1.,t))),0.,.032*sin(TAU*t) if c.game.head_bob else 0.)
+		p.arm_motion.conceal(); p.lamp.visible=false
+	return true
+
+# Use the very same post-animation bones, finger curl and skinned sleeves
+# as the freight trolley. First person and observers grip one world rail.
+func hands(e) -> bool:
+	var id=e.player.peer_id
+	if not sessions.has(id): return false
+	var row=sessions[id]
+	var t=row.elapsed/DURATION
+	var grip=smoothstep(.0,.16,t)*(1.-smoothstep(.32,.43,t))
+	e.push.active=grip>.001 and e.palms.has("left") and e.palms.has("right")
+	if not e.push.active: return true
+	var palm=Basis(Vector3.DOWN,row.forward,Vector3.DOWN.cross(row.forward))
+	e.push.narrow=false; e.hand_error=0.
+	for side in ["left","right"]:
+		var x=-1. if side=="left" else 1.
+		var pad=e.push.over_rail(e,side,grip,.026)
+		var wrist=row.rail+e.player.global_basis.x*x*.218-palm.x*pad.x-palm.y*pad.y
+		var loose=e.player.to_global(Vector3(x*.29,1.,-.21))
+		var goal=loose.lerp(wrist,grip)
+		e.push.targets[side]=goal
+		e.reach_with_clavicle(e.chains[side],goal)
+		e.solve(side,goal)
+		e.orient(e.chains[side].hand,palm*e.palms[side].frame.inverse())
 	return true

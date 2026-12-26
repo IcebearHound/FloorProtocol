@@ -175,7 +175,7 @@ func hints(key: String) -> String:
 
 func input(event: InputEvent) -> bool:
 	if c.life_view.sleeping: return true
-	if event.is_action_pressed("jump") and not c.game.ui_block and c.Layout.active(c) and not c.fence_vault.fence_hit(c.game.local_player).is_empty(): c.request("fence_vault"); return true
+	if not c.game.ui_block and c.game.pointer.gameplay() and c.fence_vault.input(event,c.game.local_player): return true
 	if not talking.is_empty():
 		if not c.game.pointer.focused: return true
 		if event.is_action_pressed("fullscreen"): return false

@@ -256,6 +256,7 @@ static func resume_story_cargo(data: Dictionary,tokens: Dictionary):
 
 @rpc("authority","call_remote","reliable")
 func _boot(view: Dictionary):
+	fence_vault.sessions.clear()
 	milestones.reset()
 	task_focus.reset()
 	for p in game.players.values():
@@ -401,6 +402,7 @@ func boot_failed():
 	game.hud.notify("街区读取失败，请检查游戏文件后重新连接。",8)
 
 func stop():
+	fence_vault.sessions.clear()
 	receiving_boot=false; received_clock_sequence=-1
 	home_lighting.reset()
 	if _handbook!=null and _handbook.phone.camera_app: _handbook.phone.camera_app.release_sensors()
@@ -607,6 +609,7 @@ func remember_member(id: int):
 	vitals.remember(p)
 	if not model.data.has("members"): model.data.members={}
 	var saved_position=access.saved_position(id,p.hide_return if wardrobe.hidden(p) else elevator.save_position(p))
+	if fence_vault.sessions.has(id): saved_position=fence_vault.sessions[id].start
 	if five_day.enabled(): saved_position=five_day.underground.lift.saved_position(id,saved_position)
 	model.data.members[member_tokens[id]]={"identity":game.roster[id].duplicate(true),"stage":public.stage,"position":[saved_position.x,saved_position.y,saved_position.z],"outfit":p.home_outfit,"layout_revision":Layout.REVISION if Layout.active(self) else ""}
 	if access.riders.has(id): model.data.members[member_tokens[id]]["access_landing"]=true
@@ -1199,6 +1202,7 @@ func _nutrition_effect(id: int,item: String,station: String,mode: String):
 	nutrition_view.play(self,id,item,station,mode)
 
 func perform(id: int,action: String,value: String,station: String):
+	if fence_vault.sessions.has(id) and action not in ["retry","save","menu","pause_vote"]: return
 	if action=="five_exchange":
 		if _five_day!=null and active and enabled and game.authority: five_day.transact(id,action,value,station)
 		return
@@ -1614,6 +1618,7 @@ func input(event: InputEvent) -> bool:
 	return consumed
 func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
+	if not game.ui_block and is_instance_valid(game.local_player) and fence_vault.sessions.has(game.local_player.peer_id) and fence_vault.input(event,game.local_player): return true
 	if _five_day!=null and is_instance_valid(five_day.clinic.extension_view): return five_day.clinic.extension_view.key_input(event)
 	if _five_day!=null and is_instance_valid(five_day.exchange.view): return five_day.exchange.view.key_input(event)
 	if dialogue_audio.replay.input(event): return true
@@ -2491,6 +2496,14 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not panel.visible and actions.talking.is_empty() and not paused and not failure and not game.ui_block and game.pointer.gameplay():
 		var player=game.local_player
 		if is_instance_valid(player) and not player.downed and not player.captured:
+			var climbing=fence_vault.sessions.has(player.peer_id)
+			var rail_hint="" if climbing else fence_vault.hint(player)
+			if climbing or not rail_hint.is_empty():
+				five_day.refresh_hold_attempt("")
+				interaction_indicator.reset()
+				if climbing: crosshair.hide()
+				prompt.text=rail_hint
+				return
 			if not furniture.session(player.peer_id).is_empty():
 				five_day.refresh_hold_attempt("")
 				interaction_indicator.reset()
@@ -2649,6 +2662,7 @@ func tick(delta: float):
 			five_day.exchange.suspend(); five_day.clinic.close_extension()
 		access.c=self; access.tick(0); return
 	access.c=self; access.tick(delta)
+	fence_vault.tick(delta)
 	if trace: trace.mark("access")
 	safe07.c=self; safe07.tick(delta)
 	if trace: trace.mark("safe07")
@@ -2793,6 +2807,7 @@ func sync_state(reliable: bool=true):
 	var snapshot_view=network_view(public)
 	for id in game.players:
 		var p=game.players[id]; positions[id]=[p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.velocity,p.grounded,-1,wardrobe.hidden(p),p.hide_return,p.hide_yaw,p.home_outfit,p.lift_riding,p.lift_offset,p.health,p.downed,p.revive_target,p.revive_progress,access.snapshot(id),p.inventory.snapshot(),wardrobe.cabinets.snapshot(id),p.revive_echo]
+		positions[id].append(fence_vault.sessions.get(id,{}))
 	# Each peer receives a baseline in _campaign_ready. If a revision
 	# changed outside an explicit action, publish that baseline first too.
 	if reliable or published_revision!=int(public.get("revision",0)):
@@ -2905,6 +2920,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		if pose.size()>18: access.c=self; access.receive(id,pose[18],pose[0])
 		if pose.size()>19: p.inventory.apply(pose[19])
 		if pose.size()>20: wardrobe.cabinets.receive(p,pose[20],pose[0])
+		if pose.size()>22: fence_vault.receive(p,pose[22],pose[0])
 		if not p.local: p.target_pos=pose[0]; p.target_yaw=pose[1]; p.pitch=pose[2]; p.flashlight=pose[3]; p.crouching=pose[4]; p.velocity=pose[5]; p.grounded=pose[6]; p.yaw=pose[1]
 	update_stage()
 	if public.stage=="facility" and active: enter_facility()

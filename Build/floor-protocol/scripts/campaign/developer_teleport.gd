@@ -55,10 +55,7 @@ func busy(c) -> bool:
 	var p=c.game.local_player
 	if not is_instance_valid(p): return true
 	if p.hidden or p.traversing or p.lift_riding or p.downed or p.captured or p.death_until>float(c.game.state.get("elapsed",0)): return true
-	if c.active:
-		if c.life_view.sleeping: return true
-		var vault=c.public.get("vaults",{}).get(str(p.peer_id),{})
-		if not vault.is_empty() and float(c.public.get("total_time",0))-float(vault.get("start",0))<1.25: return true
+	if c.active and c.life_view.sleeping: return true
 	return false
 func landing(c,at: Vector3) -> Vector3:
 	if not at.is_finite(): return Vector3.INF

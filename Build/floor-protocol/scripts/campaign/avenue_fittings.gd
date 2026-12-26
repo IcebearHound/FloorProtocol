@@ -54,6 +54,24 @@ static func install(map: Node3D):
 		if not feet.has(pole.mesh): feet[pole.mesh]=pole.to_local(LAMP.pole_base(pole))
 		var base=map.to_local(pole.to_global(feet[pole.mesh]))
 		base.y=0.
+		# The original wire screen passed through several lamp bases. Keep
+		# the entire casting, its collider and its light clear of the coping.
+		var ring: Rect2=map.get_meta("compound_bounds")
+		var axis=0 if absf(front.x)>.5 else 1
+		var plan=Vector2(base.x,base.z)
+		var edge=ring.end[axis] if front.x+front.z>0. else ring.position[axis]
+		var gap=(plan[axis]-edge)*signf(front.x+front.z)
+		if absf(gap)<.44 and plan[1-axis]>=ring.position[1-axis] and plan[1-axis]<=ring.end[1-axis]:
+			var shift=front*(.48-gap)
+			var nearest=null; var range2=16.
+			for light in map.get_node("StreetLights").get_children():
+				if not light is OmniLight3D: continue
+				var bulb=map.to_local(light.global_position)
+				var d=Vector2(bulb.x,bulb.z).distance_squared_to(plan)
+				if d<range2: nearest=light; range2=d
+			if nearest: nearest.global_position+=map.global_basis*shift
+			pole.global_position+=map.global_basis*shift
+			base+=shift
 		var post=MeshInstance3D.new(); post.name="Post%d"%total; post.mesh=foot
 		post.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		post.visibility_range_end=46.; post.visibility_range_end_margin=4.
