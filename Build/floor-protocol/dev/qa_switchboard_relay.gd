@@ -109,6 +109,7 @@ func play_scene():
 	c.handbook.phone.open("network",false)
 	await step(45)
 	if not check(c.panel.visible and c.handbook.page=="network","in-game group on handset"): return
+	check(is_instance_valid(c.panel_body.find_child("NetworkMap",true,false))==host,"only the host has SakuraFrp controls")
 	await shot("roster")
 	for id in game.roster:
 		var player=c.panel_body.find_child("NetworkPlayer_"+str(id),true,false)

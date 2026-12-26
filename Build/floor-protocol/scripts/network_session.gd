@@ -9,6 +9,7 @@ var generation=0
 var removing={}
 var invitation_address=""
 var local_choice=""
+var tunnel=preload("res://scripts/sakura_tunnel.gd").new()
 var revision=0
 # A voluntary roll call, scoped to one lobby. Never part of a saved member
 # identity or the campaign loading barrier (ready_peers).
@@ -17,12 +18,33 @@ var changed=false
 
 func setup(owner):
 	game=owner; name="NetworkSession"
+	tunnel.load_settings()
 	var config=ConfigFile.new()
 	if config.load(ban_path)==OK:
 		var saved=config.get_value("moderation","bans",{})
 		if saved is Dictionary: bans=saved
 
+func can_map() -> bool:
+	return is_instance_valid(game) and game.authority and not game.practice and game.phase in ["lobby","playing"] and multiplayer.get_remote_sender_id()==0 and multiplayer.multiplayer_peer is ENetMultiplayerPeer
+
+func setup_mapping():
+	if not can_map() or tunnel.running() or has_node("SakuraSetup"): return
+	var dialog=preload("res://scripts/sakura_setup.gd").new()
+	dialog.theme=game.hud.theme
+	add_child(dialog); dialog.open(self)
+
+func toggle_mapping():
+	if not can_map(): return
+	if tunnel.running(): tunnel.stop()
+	elif not tunnel.configured(): setup_mapping()
+	else: tunnel.start(game.listen_port)
+
+func _exit_tree():
+	tunnel.stop()
+
 func reset():
+	tunnel.stop()
+	if has_node("SakuraSetup"): get_node("SakuraSetup").queue_free()
 	generation+=1; statuses.clear(); removing.clear(); invitation_address=""; local_choice=""; clock=0; revision+=1
 	checked.clear(); changed=false
 
@@ -47,13 +69,15 @@ func open_session() -> bool:
 
 func invite_addresses() -> Array[String]:
 	var result: Array[String]=[]
-	if not invitation_address.is_empty(): result.append(invitation_address)
+	if game.authority and not tunnel.address.is_empty(): result.append(tunnel.address)
+	if not invitation_address.is_empty() and invitation_address not in result: result.append(invitation_address)
 	if game.authority:
 		if not local_choice.is_empty() and local_choice not in result: result.append(local_choice)
 		if not game.boot_args.has("--host-test"):
 			for address in preload("res://scripts/network_panel.gd").local_endpoints(game.listen_port):
 				if address not in result: result.append(address)
-		result.append("127.0.0.1:"+str(game.listen_port))
+		var loopback="127.0.0.1:"+str(game.listen_port)
+		if loopback not in result: result.append(loopback)
 	elif not game.connecting_endpoint.is_empty(): result.append(game.connecting_endpoint)
 	return result
 
@@ -154,6 +178,7 @@ func _status(data: Dictionary):
 	statuses=data; revision+=1
 
 func _process(delta: float):
+	if tunnel.running(): tunnel.poll()
 	if not is_instance_valid(game) or game.phase not in ["playing","lobby","result"]: return
 	clock+=delta
 	# Coalesce a burst of button presses, then repeat on the normal status

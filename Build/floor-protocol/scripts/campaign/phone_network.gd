@@ -12,6 +12,9 @@ var pending_id=0
 var pending_ban=false
 var invite_field: LineEdit
 var address_choice: OptionButton
+var map_key: Button
+var settings_key: Button
+var mapping_state=[]
 
 func signature() -> int:
 	var g=phone.c.game
@@ -20,7 +23,7 @@ func signature() -> int:
 func panel_size() -> Vector2:
 	var g=phone.c.game
 	var extended=g.roster.size()>2 or pending_id>1 or (g.authority and not g.network_session.bans.is_empty())
-	return Vector2(1288 if g.roster.size()>1 else 978,806 if extended else 610 if g.authority else 538)
+	return Vector2(1288 if g.roster.size()>1 else 978,806 if extended else 680 if g.authority and not g.practice else 610 if g.authority else 538)
 
 func page():
 	var c=phone.c; var g=c.game; var ui=phone.apps; var session=g.network_session
@@ -143,32 +146,56 @@ func invitation(parent: Control):
 	address_choice=OptionButton.new(); address_choice.name="NetworkInviteAddress"
 	address_choice.custom_minimum_size.y=42; address_choice.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	address_choice.fit_to_longest_item=false; address_choice.clip_text=true
-	for address in session.invite_addresses():
-		address_choice.add_item(address)
-		address_choice.get_popup().set_item_tooltip(address_choice.item_count-1,address)
 	local_row.add_child(address_choice)
 	var copy=action_key(local_row,"复制",copy_invite)
 	copy.name="NetworkCopyInvite"; copy.size_flags_horizontal=Control.SIZE_SHRINK_END; copy.custom_minimum_size.x=86
 	local_hint=ui.text(invite,"",15,ui.MUTED)
 	address_choice.item_selected.connect(hint)
-	hint(address_choice.selected)
-	if g.authority:
+	if not g.authority:
+		fill_addresses()
+	else:
+		var controls=ui.row(invite)
+		map_key=action_key(controls,"",session.toggle_mapping)
+		map_key.name="NetworkMap"
+		settings_key=action_key(controls,"配置",session.setup_mapping)
+		settings_key.name="NetworkMapSetup"; settings_key.size_flags_horizontal=Control.SIZE_SHRINK_END
 		var remote_row=ui.row(invite)
 		invite_field=LineEdit.new(); invite_field.name="NetworkPublicAddress"; invite_field.placeholder_text="UDP 域名:外网端口"
 		invite_field.custom_minimum_size.y=42; invite_field.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		invite_field.text=session.invitation_address; remote_row.add_child(invite_field)
 		var public_copy=action_key(remote_row,"复制",copy_public)
 		public_copy.name="NetworkCopyPublicInvite"; public_copy.size_flags_horizontal=Control.SIZE_SHRINK_END; public_copy.custom_minimum_size.x=86
-		remote_hint=ui.text(invite,"远程联机需要 UDP 映射",15,ui.MUTED)
+		remote_hint=ui.text(invite,"",15,ui.MUTED)
+		mapping_state=[]
+		sync_mapping()
 		invite_field.text_changed.connect(func(_value):
 			remote_hint.text="远程联机需要 UDP 映射"
 			remote_hint.add_theme_color_override("font_color",ui.MUTED))
 
+func sync_mapping():
+	var session=phone.c.game.network_session; var tunnel=session.tunnel
+	var state=tunnel.ui_state()
+	if mapping_state==state: return
+	mapping_state=state
+	map_key.text="SakuraFrp  "+tunnel.button_text()
+	settings_key.disabled=tunnel.running()
+	remote_hint.text=tunnel.message if not tunnel.message.is_empty() else "也可以手动填写已有的公网地址"
+	remote_hint.add_theme_color_override("font_color",Color("ff9e89") if tunnel.phase=="error" else phone.apps.MUTED)
+	fill_addresses()
+
+func fill_addresses():
+	address_choice.clear()
+	for address in phone.c.game.network_session.invite_addresses():
+		address_choice.add_item(address)
+		address_choice.get_popup().set_item_tooltip(address_choice.item_count-1,address)
+	if address_choice.item_count>0: address_choice.select(0); hint(0)
+
 func hint(index: int):
-	if index<0: return
+	if index<0 or index>=address_choice.item_count: return
 	var address=address_choice.get_item_text(index)
 	address_choice.tooltip_text=address
 	local_hint.text="仅供本机测试" if address.begins_with("127.") else "房主地址" if not phone.c.game.authority else "远程地址" if address==phone.c.game.network_session.invitation_address else "局域网地址"
+	if address==phone.c.game.network_session.tunnel.address: local_hint.text="SakuraFrp  /  公网地址"
 	local_hint.add_theme_color_override("font_color",phone.apps.MUTED)
 
 func confirm(id: int,ban: bool):
@@ -206,6 +233,7 @@ func copy_public():
 
 func update_stats():
 	var c=phone.c; var g=c.game
+	if g.authority and not g.practice and is_instance_valid(map_key): sync_mapping()
 	for id in stat_labels:
 		if not is_instance_valid(stat_labels[id]): continue
 		var s=g.network_session.statuses.get(id,{})

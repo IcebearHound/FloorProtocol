@@ -5,7 +5,8 @@ param(
     [switch]$Play,
     [ValidateSet('gl_compatibility','forward_plus')][string]$Renderer = 'gl_compatibility',
     [ValidateRange(0,2147483647)][int]$GpuIndex,
-    [switch]$Loading
+    [switch]$Loading,
+    [switch]$Mapping
 )
 $ErrorActionPreference = 'Stop'
 $pinAdapter = $PSBoundParameters.ContainsKey('GpuIndex')
@@ -46,6 +47,16 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
     }
     $prior = @{}
     try {
+        if ($Name -in @('sakura_tunnel','sakura_desk')) {
+            # A disposable, offline stand-in. Never run a player's installed
+            # client, read their profile or open a public tunnel during QA.
+            $compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+            & $compiler /nologo /target:exe "/out:$bakeLogs\frpc.exe" (Join-Path $PSScriptRoot 'FrpcFixture.cs')
+            if ($LASTEXITCODE -ne 0) { throw 'Could not compile offline frpc fixture' }
+            $probe = [Net.Sockets.UdpClient]::new([Net.IPEndPoint]::new([Net.IPAddress]::Loopback,0))
+            try { $settings.FLOOR_RELAY_PORT = [string]$probe.Client.LocalEndPoint.Port }
+            finally { $probe.Dispose() }
+        }
         foreach ($key in $settings.Keys) {
             $prior[$key] = [Environment]::GetEnvironmentVariable($key)
             [Environment]::SetEnvironmentVariable($key,$settings[$key])
@@ -67,6 +78,10 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
 
 Test-Scene 'animation_import' 'ANIMATION_IMPORT sampled=8 failures=\[\]'
 Test-Scene 'loader_handoff' 'LOADER_HANDOFF stages=8 reads=\d+ failures=0'
+if ($Mapping) {
+    Test-Scene 'sakura_tunnel' 'SAKURA_FRP [1-9]\d* checks; failures=0'
+    Test-Scene 'sakura_desk' 'RELAY_END side=host checks=[1-9]\d* failures=0' -Window -GameArgs '--relay-host'
+}
 if ($Play) {
     Test-Scene 'registry_entry' 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]' -Window
     Test-Scene 'deposit_imprint' 'IMPRINT \d+ failures=0' -Window

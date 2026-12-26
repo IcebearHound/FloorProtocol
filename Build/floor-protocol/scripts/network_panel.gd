@@ -9,6 +9,9 @@ var join_button: Button
 var mode=""
 var ready_key: Button
 var copy_key: Button
+var map_key: Button
+var mapping_state=[]
+var local_addresses: Array[String]=[]
 var endpoint: Label
 var endpoints: Array[String]=[]
 var selected=0
@@ -30,7 +33,7 @@ func build(owner,entry_mode: String=""):
 	if lobby: heading="值班室"
 	elif connecting: heading="正在拨号"
 	elif mode!="": heading="加入房间" if mode=="join" else "创建房间"
-	tag("NetworkTitle",heading,Rect2(462,29,342,67),37,BONE,Appearance.DISPLAY)
+	tag("NetworkTitle",heading,Rect2(462,29,145 if lobby else 342,67),37,BONE,Appearance.DISPLAY)
 	key("NetworkBack","取消连接" if connecting else "离开房间" if lobby else "返回",Rect2(910,44,138,44),leave,"dark",18)
 	ready_key=key("NetworkReady","按铃报到" if lobby else "试铃",Rect2(53,491,323,61),on_bell,"amber",22)
 	ready_key.tooltip_text="告知同伴你已就绪，房主也可以直接开始" if lobby else "试一下总机铃声"
@@ -67,7 +70,7 @@ func tag(id: String,value: String,r: Rect2,px=18,tint=BONE,face=Appearance.BODY,
 		strip.border_width_left=3; strip.content_margin_left=12
 		strip.expand_margin_top=-7; strip.expand_margin_bottom=-7
 		l.add_theme_stylebox_override("normal",strip)
-		px=18; tint=Color("d8d9c9")
+		px=18; tint=Color("dbdfe6")
 	Appearance.type(l,face,px,tint)
 	l.clip_text=true; l.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
 	l.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -86,27 +89,27 @@ func key(id: String,value: String,r: Rect2,callback: Callable,kind="ivory",px=20
 	return b
 
 func coat(button: Button,kind: String):
-	var fill={"dark":Color("425453"),"ivory":Color("ded6bd"),"amber":Color("efb576"),"green":Color("98dfbd")}[kind]
+	var fill={"dark":Color("45566c"),"ivory":Color("ded6bd"),"amber":Color("efb576"),"green":Color("98dfbd")}[kind]
 	var ink=BONE if kind=="dark" else TYPE
 	var lip=fill.darkened(.38)
 	button.add_theme_stylebox_override("normal",plate(fill,6,lip,6))
 	button.add_theme_stylebox_override("hover",plate(fill.lightened(.16),6,lip,6))
 	button.add_theme_stylebox_override("pressed",plate(fill.darkened(.18),5,lip,1))
-	button.add_theme_stylebox_override("disabled",plate(Color("304141"),5,WELL,4))
+	button.add_theme_stylebox_override("disabled",plate(Color("313d4f"),5,WELL,4))
 	var rim=plate(Color.TRANSPARENT,7); rim.border_color=Color("fff0c6"); rim.set_border_width_all(2)
 	rim.expand_margin_left=3; rim.expand_margin_right=3; rim.expand_margin_top=3; rim.expand_margin_bottom=3
 	button.add_theme_stylebox_override("focus",rim)
 	for prop in ["font_color","font_pressed_color","font_hover_color","font_focus_color","font_hover_pressed_color"]:
 		button.add_theme_color_override(prop,ink)
-	button.add_theme_color_override("font_disabled_color",Color("94a09b"))
+	button.add_theme_color_override("font_disabled_color",Color("9eabbc"))
 
 func _draw():
 	super._draw()
-	stamp("Esc",858,73,16,DULL)
+	stamp("Esc",869,73,15,DULL)
 	if mode=="" and game.phase=="menu":
 		for i in 2:
 			var x=467+301*i
-			emboss(Rect2(x-6,176,287,357),Color("0d1718"),12)
+			emboss(Rect2(x-6,176,287,357),Color("0e1520"),12)
 	elif connecting:
 		for i in 6:
 			lamp(Vector2(514+i*96,219),BRASS,i==int(Time.get_ticks_msec()/210)%6)
@@ -142,7 +145,7 @@ func build_choices():
 func field(id: String,value: String,placeholder: String,y: float) -> LineEdit:
 	var f=LineEdit.new(); f.name=id; f.text=value; f.placeholder_text=placeholder
 	for state in ["normal","focus"]:
-		var box=plate(Color("101e1d"),4,LIME if state=="focus" else Color("526762"),2)
+		var box=plate(Color("101924"),4,LIME if state=="focus" else Color("586a80"),2)
 		box.content_margin_left=14; box.content_margin_right=14
 		f.add_theme_stylebox_override(state,box)
 	f.add_theme_font_override("font",Appearance.BODY); f.add_theme_font_size_override("font_size",21)
@@ -241,7 +244,7 @@ func build_session():
 	for i in 8:
 		var slot=Panel.new(); members.add_child(slot)
 		slot.position=Vector2(462+298*(i%2),265+59*floori(i*.5)); slot.size=Vector2(288,51)
-		slot.add_theme_stylebox_override("panel",plate(WELL,4,Color("445550"),2))
+		slot.add_theme_stylebox_override("panel",plate(WELL,4,Color("435165"),2))
 		if i>=ids.size():
 			slot.draw.connect(empty_socket.bind(slot,i))
 			continue
@@ -253,7 +256,7 @@ func build_session():
 		var role=game.ROLES[clampi(int(member.role),0,game.ROLES.size()-1)]
 		var who="房主" if id==1 else ""
 		if id==game.multiplayer.get_unique_id(): who+=" · 你" if who!="" else "你"
-		var title=tag("Seat"+str(i),role,Rect2(194,0,78,49),16,Color("3b453e"),Appearance.BODY,slot)
+		var title=tag("Seat"+str(i),role,Rect2(194,0,78,49),16,Color("344051"),Appearance.BODY,slot)
 		title.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 		if who!="":
 			label.position.y=1.; label.size.y=26
@@ -262,11 +265,11 @@ func build_session():
 		slot.draw.connect(occupied_socket.bind(slot,id))
 		sockets[id]=slot
 	if game.authority:
-		if not game.boot_args.has("--host-test"):
-			endpoints=local_endpoints(game.listen_port)
-			var chosen=game.network_session.local_choice
-			if chosen in endpoints: selected=endpoints.find(chosen)
-		endpoints.append("127.0.0.1:"+str(game.listen_port))
+		var session=game.network_session
+		if not game.boot_args.has("--host-test"): local_addresses=local_endpoints(game.listen_port)
+		local_addresses.append("127.0.0.1:"+str(game.listen_port))
+		map_key=key("NetworkMap","",Rect2(610,44,177,44),session.toggle_mapping,"ivory",16)
+		key("NetworkMapSetup","配置",Rect2(796,44,55,44),session.setup_mapping,"dark",16)
 		key("NetworkStartCampaign","新剧情",Rect2(462,520,190,56),func(): hud.request_new_campaign(func(): game.campaign_loading.begin()),"amber")
 		var resume=key("NetworkResume","继续存档",Rect2(661,520,188,56),hud.request_resume_campaign)
 		resume.disabled=not preload("res://scripts/shift_archive.gd").scan(game).any(func(r):return r.ready)
@@ -276,19 +279,19 @@ func build_session():
 		endpoints.append(game.connecting_endpoint)
 		var wait=tag("AwaitHost","等待房主开始",Rect2(462,511,586,60),20,BONE)
 		wait.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	endpoint=tag("NetworkAddresses","",Rect2(462,152,351,51),20,LIME)
+	endpoint=tag("NetworkAddresses","",Rect2(462,152,351,51),20,Color("b1d9ff"))
 	tag("LineType","",Rect2(462,119,586,34),16,DULL)
-	if endpoints.size()>1:
-		key("NetworkCycle","换地址",Rect2(824,149,108,54),cycle,"dark",17)
+	key("NetworkCycle","换地址",Rect2(824,149,108,54),cycle,"dark",17).hide()
 	copy_key=key("NetworkCopy","复制",Rect2(942,149,106,54),copy_address,"ivory",17)
-	show_address()
+	if game.authority: sync_mapping()
+	else: show_address()
 	sync_lamps()
 	ready_key.grab_focus()
 
 func empty_socket(slot: Panel,i: int):
-	slot.draw_circle(Vector2(21,24),9,Color("4c564b"))
-	slot.draw_circle(Vector2(21,24),7,Color("0a0f0e"))
-	slot.draw_string(Appearance.INDEX,Vector2(42,31),"%02d"%(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("6a786f"))
+	slot.draw_circle(Vector2(21,24),9,Color("4e5768"))
+	slot.draw_circle(Vector2(21,24),7,Color("0a1019"))
+	slot.draw_string(Appearance.INDEX,Vector2(42,31),"%02d"%(i+1),HORIZONTAL_ALIGNMENT_LEFT,-1,18,Color("8490a1"))
 	slot.draw_line(Vector2(76,24),Vector2(267,24),Color("30413c"))
 
 func occupied_socket(slot: Panel,id: int):
@@ -299,17 +302,41 @@ func occupied_socket(slot: Panel,id: int):
 	if active:
 		slot.draw_polyline(PackedVector2Array([Vector2(13,24),Vector2(16,27),Vector2(21,21)]),TYPE,2,true)
 
+func sync_mapping():
+	var session=game.network_session; var tunnel=session.tunnel
+	var state=tunnel.ui_state()
+	if state==mapping_state: return
+	mapping_state=state
+	endpoints=local_addresses.duplicate()
+	selected=maxi(0,endpoints.find(session.local_choice))
+	if not tunnel.address.is_empty():
+		endpoints.push_front(tunnel.address)
+		selected=0
+	get_node("NetworkCycle").visible=endpoints.size()>1
+	map_key.text="SakuraFrp  "+tunnel.button_text()
+	map_key.tooltip_text=tunnel.message if not tunnel.message.is_empty() else "把本房间的 UDP 端口映射到公网"
+	coat(map_key,"amber" if tunnel.running() else "ivory")
+	get_node("NetworkMapSetup").disabled=tunnel.running()
+	show_address()
+
 func cycle():
 	selected=(selected+1)%endpoints.size()
-	game.network_session.local_choice=endpoints[selected] if selected<endpoints.size()-1 else ""
+	if endpoints[selected] in local_addresses: game.network_session.local_choice="" if endpoints[selected].begins_with("127.") else endpoints[selected]
 	show_address()
 
 func show_address():
 	endpoint.text=endpoints[selected]; endpoint.tooltip_text=endpoint.text; endpoint.mouse_filter=MOUSE_FILTER_STOP
+	endpoint.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	endpoint.clip_text=true
+	endpoint.size.x=351 if endpoints.size()>1 else 460
 	var kind="房主地址"
 	if game.authority:
 		kind="本机测试" if endpoint.text.begins_with("127.") else "局域网  /  复制给同网段的同伴"
+		var tunnel=game.network_session.tunnel
+		if endpoint.text==tunnel.address: kind="SakuraFrp 已连接  /  复制公网地址给同伴"
 		if endpoints.size()>1: kind+="      %s / %s"%[selected+1,endpoints.size()]
+		if tunnel.phase in ["starting","error"]: kind=tunnel.message
+		get_node("LineType").add_theme_color_override("font_color",STOP if tunnel.phase=="error" else BONE)
 	get_node("LineType").text=kind
 	copied=0; copy_key.text="复制"
 
@@ -346,6 +373,7 @@ func _process(delta):
 		status.text="等待房主应答    /    %d 秒"%ceili(remaining*.001)
 		queue_redraw()
 	elif not sockets.is_empty():
+		if game.authority: sync_mapping()
 		if copied>0:
 			copied-=delta
 			if copied<=0: copy_key.text="复制"
