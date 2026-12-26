@@ -1,6 +1,18 @@
 # Run with pwsh. Use tiny synthetic products, never a project or player profile.
 $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
+# Shared renderer queues must not turn a stuck wrapper into a long wait.
+if ((Get-EngineFenceSeconds '' '') -ne 8 -or
+    (Get-EngineFenceSeconds '' '900') -ne 900 -or
+    (Get-EngineFenceSeconds 'test.log' '900') -ne 8) { throw 'Incorrect renderer wait policy' }
+foreach ($value in '0','7','14401','-8','9.5','abc') {
+    $rejected=$false
+    try { Get-EngineFenceSeconds '' $value } catch {
+        if ($_.Exception.Message -notlike 'FLOOR_PROTOCOL_PREPARE_WAIT_SECONDS*') { throw }
+        $rejected=$true
+    }
+    if (!$rejected) { throw "Invalid timeout accepted: $value" }
+}
 function New-TestFolder {
     $path=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-'+[guid]::NewGuid().ToString('N'))
     return [IO.Directory]::CreateDirectory($path).FullName

@@ -1,7 +1,20 @@
+# On a shared build machine, let a running game finish between the
+# preparation passes. Opt in per shell, e.g. $env:FLOOR_PROTOCOL_PREPARE_WAIT_SECONDS='900'.
+# This never extends the short retirement check for our own wrapper.
+function Get-EngineFenceSeconds([string]$OwnedLog, [string]$Requested) {
+    if ($OwnedLog -or !$Requested) { return 8 }
+    if ($Requested -notmatch '^[0-9]{1,5}$' -or [int]$Requested -lt 8 -or [int]$Requested -gt 14400) {
+        throw 'FLOOR_PROTOCOL_PREPARE_WAIT_SECONDS must be 8 to 14400 seconds.'
+    }
+    return [int]$Requested
+}
+
 function Wait-EngineFence([string]$OwnedLog,[int]$WrapperId) {
     # On Windows the console wrapper can return while the child is still
     # retiring. Wait briefly, but never terminate or overlap another engine.
-    $deadline=[DateTime]::UtcNow.AddSeconds(8)
+    $seconds=Get-EngineFenceSeconds $OwnedLog $env:FLOOR_PROTOCOL_PREPARE_WAIT_SECONDS
+    $deadline=[DateTime]::UtcNow.AddSeconds($seconds)
+    $announced=$false
     $engine='^(Godot.*|windows_release_x86_64|FloorProtocol.*)\.exe$'
     do {
         # Most launches have no engine. Use the local process table first:
@@ -20,7 +33,15 @@ function Wait-EngineFence([string]$OwnedLog,[int]$WrapperId) {
         if ([DateTime]::UtcNow -ge $deadline) {
             throw "Need exclusive preparation; running engine PIDs: $($present.ProcessId -join ', '). No process was stopped."
         }
-        Start-Sleep -Milliseconds 250
+        if ($seconds -gt 8) {
+            if (!$announced) {
+                Write-Host "Waiting up to $seconds seconds for the renderer; active PIDs: $($present.ProcessId -join ', ')."
+                $announced=$true
+            }
+            # Large CIM inventories are not free on a shared workstation.
+            $remaining=($deadline-[DateTime]::UtcNow).TotalMilliseconds
+            Start-Sleep -Milliseconds ([int][Math]::Clamp($remaining,1.0,4000.0))
+        } else { Start-Sleep -Milliseconds 250 }
     } while ($true)
 }
 
