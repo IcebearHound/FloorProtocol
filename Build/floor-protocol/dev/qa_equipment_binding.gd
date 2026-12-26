@@ -80,7 +80,17 @@ func shot(label: String,player):
 	root.get_texture().get_image().save_png(output.path_join(label+".png"))
 func settle():
 	await process_frame; await process_frame; await process_frame
+func check_contact_weights():
+	var equipment=preload("res://scripts/actor_equipment.gd")
+	var members=PackedByteArray([0,1,1])
+	var bones=PackedInt32Array([1,0,2,0, 0,1,0,2, 0,2,0,1])
+	var weights=PackedFloat32Array([.25,.5,.25,0., .6,.2,0.,.2, 0.,.25,.25,.5])
+	check(equipment.contact_vertices(bones,weights,4,members)==PackedInt32Array([0,2]),"hand accepts combined half weight in source order")
+	check(equipment.contact_vertices(bones,weights,4,members,false)==PackedInt32Array([2]),"arm triangle extraction requires more than half weight")
+	var wide=PackedInt32Array([0,0,0,0,0,0,1,2])
+	check(equipment.contact_vertices(wide,PackedFloat32Array([.5,0.,0.,0.,0.,0.,.25,.25]),8,members)==PackedInt32Array([0]),"hand counts all eight influence slots")
 func run():
+	check_contact_weights()
 	if OS.has_environment("FLOOR_PROTOCOL_QA_DIR"): output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	DirAccess.make_dir_recursive_absolute(output)
 	camera=Camera3D.new(); root.add_child(camera); camera.current=true

@@ -70,9 +70,11 @@ func well_arm_visible() -> bool:
 	return player.local and repair!=null and repair.presenting(player) and current_item=="well_bypass" and not well_module_pose.is_empty() and Time.get_ticks_msec()-int(well_module_pose.ticks)<=120 and not player.dev_third_person and player.get_viewport().get_camera_3d()==player.camera and actor.is_visible_in_tree()
 
 func arm_bone(bone: int,side: String="right") -> bool:
-	if not chains.has(side): return false
+	return chains.has(side) and belongs_to(bone,chains[side].arm)
+
+func belongs_to(bone: int,root: int) -> bool:
 	while bone>=0:
-		if bone==int(chains[side].arm): return true
+		if bone==root: return true
 		bone=rig.get_bone_parent(bone)
 	return false
 
@@ -84,11 +86,11 @@ func arm_surface_count(mesh: Mesh) -> int:
 	return mesh.get_surface_count()
 
 func build_well_arm_mesh(source: MeshInstance3D,side: String="right") -> Dictionary:
-	var result=ArrayMesh.new(); var surfaces=[]; var allowed={}
+	var result=ArrayMesh.new(); var surfaces=[]; var allowed=PackedByteArray()
 	for bind in source.skin.get_bind_count():
 		var bone=source.skin.get_bind_bone(bind)
 		if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
-		if bone>=0 and bone<rig.get_bone_count() and arm_bone(bone,side): allowed[bind]=true
+		allowed.append(int(bone>=0 and bone<rig.get_bone_count() and arm_bone(bone,side)))
 	for surface in arm_surface_count(source.mesh):
 		if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
 		var arrays=source.mesh.surface_get_arrays(surface)
@@ -96,21 +98,16 @@ func build_well_arm_mesh(source: MeshInstance3D,side: String="right") -> Diction
 		if vertices==null or vertices.is_empty() or bones==null or weights==null: continue
 		var stride=int(bones.size()/vertices.size())
 		if stride not in [4,8] or weights.size()!=bones.size(): continue
-		var keep={}
-		for vertex in vertices.size():
-			var amount=0.0
-			for influence in stride:
-				var slot=vertex*stride+influence
-				if allowed.has(int(bones[slot])): amount+=float(weights[slot])
-			if amount>.5: keep[vertex]=true
-		var indices=arrays[Mesh.ARRAY_INDEX]
-		if indices==null or indices.is_empty():
-			indices=PackedInt32Array()
+		var keep=PackedByteArray(); keep.resize(vertices.size())
+		for vertex in contact_vertices(bones,weights,stride,allowed,false): keep[vertex]=1
+		var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+		if indices.is_empty():
 			for vertex in vertices.size(): indices.append(vertex)
 		var selected=PackedInt32Array()
-		for triangle in int(indices.size()/3):
-			var a=int(indices[triangle*3]); var b=int(indices[triangle*3+1]); var c=int(indices[triangle*3+2])
-			if keep.has(a) and keep.has(b) and keep.has(c): selected.append_array(PackedInt32Array([a,b,c]))
+		for i: int in range(0,indices.size()-2,3):
+			var a:=indices[i]; var b:=indices[i+1]; var c:=indices[i+2]
+			if keep[a] and keep[b] and keep[c]:
+				selected.append(a); selected.append(b); selected.append(c)
 		if selected.is_empty(): continue
 		# Keep source vertices, weights, bind indices, UVs and outfit colors.
 		# Only the triangle index list changes; no replacement hand geometry.
@@ -185,11 +182,15 @@ func cache_well_palm_skin():
 	var sources=[]; actor.Motion.collect_meshes(actor.model,sources)
 	for source in sources:
 		if not source.mesh or not source.skin or source.get_node_or_null(source.skeleton)!=rig: continue
-		var binds=[]
+		var binds=PackedInt32Array(); var members=PackedByteArray()
 		for bind in source.skin.get_bind_count():
 			var bone=source.skin.get_bind_bone(bind)
 			if bone<0: bone=rig.find_bone(source.skin.get_bind_name(bind))
+			if bone>=rig.get_bone_count(): bone=-1
 			binds.append(bone)
+			# The arm needs every positive influence; the palm needs exact
+			# skin points, even at the half-weight boundary.
+			members.append(int(arm_bone(bone)) | (int(belongs_to(bone,chains.right.hand))<<1))
 		for surface in arm_surface_count(source.mesh):
 			if source.mesh.surface_get_primitive_type(surface)!=Mesh.PRIMITIVE_TRIANGLES: continue
 			var arrays=source.mesh.surface_get_arrays(surface)
@@ -197,21 +198,20 @@ func cache_well_palm_skin():
 			if vertices==null or vertices.is_empty() or bones==null or weights==null: continue
 			var stride=int(bones.size()/vertices.size()); var captured=[]
 			if stride not in [4,8] or weights.size()!=bones.size(): continue
-			var used={}; var indices=arrays[Mesh.ARRAY_INDEX]
+			var used=PackedByteArray(); var indices=arrays[Mesh.ARRAY_INDEX]
 			if indices!=null and not indices.is_empty():
-				for index in indices: used[int(index)]=true
-			for vertex in vertices.size():
-				if not used.is_empty() and not used.has(vertex): continue
+				used.resize(vertices.size())
+				for index in indices: used[index]=1
+			for vertex in contact_vertices(bones,weights,stride,members):
+				if not used.is_empty() and not used[vertex]: continue
 				var amount=0.0; var arm_amount=0.0; var parts=[]; var valid=true
 				for influence in stride:
 					var index=vertex*stride+influence; var weight=float(weights[index]); var bind=int(bones[index])
 					if weight<=0: continue
-					if bind<0 or bind>=binds.size() or int(binds[bind])<0 or int(binds[bind])>=rig.get_bone_count(): valid=false; break
-					var bone=int(binds[bind]); var ancestor=bone
-					while ancestor>=0 and ancestor!=int(chains.right.hand): ancestor=rig.get_bone_parent(ancestor)
-					if ancestor==int(chains.right.hand): amount+=weight
-					if arm_bone(bone): arm_amount+=weight
-					parts.append([bone,source.skin.get_bind_pose(bind)*vertices[vertex],weight,bind])
+					if bind<0 or bind>=binds.size() or binds[bind]<0: valid=false; break
+					if members[bind]&2: amount+=weight
+					if members[bind]&1: arm_amount+=weight
+					parts.append([binds[bind],source.skin.get_bind_pose(bind)*vertices[vertex],weight,bind])
 				if valid and arm_amount>.5:
 					for part in parts: well_capture_bones[part[0]]=true
 				if valid and amount>=.5: captured.append(parts)
@@ -302,7 +302,32 @@ func capture_final_pose():
 	repair.sync_module_hand(player,palm)
 	update_well_arm()
 
-func cache_palms():
+# Keep the decoded streams only for this fitting. Both hands (and the
+# visitor's forearm) share them without retaining a mesh readback per actor.
+func grip_surfaces(mesh: Mesh,cache: Dictionary) -> Array:
+	if not cache.has(mesh):
+		var streams=[]
+		for i in arm_surface_count(mesh): streams.append(mesh.surface_get_arrays(i))
+		cache[mesh]=streams
+	return cache[mesh]
+
+# Bone ancestry belongs to a bind slot, not to each vertex. Select the
+# contact patch before constructing per-influence transforms and arrays.
+static func contact_vertices(bones: PackedInt32Array,weights: PackedFloat32Array,stride: int,members: PackedByteArray,inclusive: bool=true) -> PackedInt32Array:
+	var selected=PackedInt32Array()
+	if stride<=0: return selected
+	var count:=members.size()
+	for vertex: int in int(bones.size()/stride):
+		var first:=vertex*stride; var amount:=0.0
+		for i: int in stride:
+			var slot:=bones[first+i]
+			if slot>=0 and slot<count and members[slot]: amount+=weights[first+i]
+		if amount>.5 or (inclusive and amount==.5): selected.append(vertex)
+	return selected
+
+func cache_palms(surface_cache: Dictionary={}):
+	if chains.is_empty(): return
+	var meshes=[]; actor.Motion.collect_meshes(actor.model,meshes)
 	for side in chains:
 		var hand=chains[side].hand; var pose=world_pose(hand); var forward=Vector3.ZERO
 		for word in ["middle","index"]:
@@ -321,35 +346,33 @@ func cache_palms():
 			var depth=0; var ancestor=bone
 			while ancestor>=0 and ancestor!=hand: ancestor=rig.get_bone_parent(ancestor); depth+=1
 			if ancestor==hand and depth<=3: palms[side].fingers.append([bone,depth])
-		var meshes=[]; actor.Motion.collect_meshes(actor.model,meshes)
 		for mesh in meshes:
 			if not mesh.skin or mesh.get_node_or_null(mesh.skeleton)!=rig: continue
-			var binds=[]; var indices=[]
+			var binds=[]; var indices=[]; var members=PackedByteArray()
 			for bind in mesh.skin.get_bind_count():
 				var bone=mesh.skin.get_bind_bone(bind)
 				if bone<0: bone=rig.find_bone(mesh.skin.get_bind_name(bind))
+				members.append(int(belongs_to(bone,hand)))
 				indices.append(bone); binds.append(pose.affine_inverse()*world_pose(bone)*mesh.skin.get_bind_pose(bind) if bone>=0 else Transform3D.IDENTITY)
-			for surface in arm_surface_count(mesh.mesh):
-				var arrays=mesh.mesh.surface_get_arrays(surface); var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
+			if not members.has(1): continue
+			var streams=grip_surfaces(mesh.mesh,surface_cache)
+			for surface in streams.size():
+				var arrays=streams[surface]; var vertices=arrays[Mesh.ARRAY_VERTEX]; var bones=arrays[Mesh.ARRAY_BONES]; var weights=arrays[Mesh.ARRAY_WEIGHTS]
 				if bones==null or weights==null or vertices.is_empty(): continue
 				var stride=int(bones.size()/vertices.size())
 				# Keep only the indices belonging to this hand. A transverse rail
 				# can cut the long edges of a mitten without touching any vertex.
 				var panel={}
-				for v in vertices.size():
-					var weight=0.0; var point=Vector3.ZERO; var parts=[]
+				for v in contact_vertices(bones,weights,stride,members):
+					var point=Vector3.ZERO; var parts=[]
 					for j in stride:
 						var slot=bones[v*stride+j]; var part=weights[v*stride+j]
 						if slot>=binds.size(): continue
 						point+=(binds[slot]*vertices[v])*part
 						if part>.0001 and indices[slot]>=0: parts.append([indices[slot],mesh.skin.get_bind_pose(slot)*vertices[v],part])
-						var ancestor=indices[slot]
-						while ancestor>=0 and ancestor!=hand: ancestor=rig.get_bone_parent(ancestor)
-						if ancestor==hand: weight+=part
-					if weight>=.5:
-						panel[v]=palms[side].skin.size()
-						palms[side].points.append(point)
-						palms[side].skin.append(parts)
+					panel[v]=palms[side].skin.size()
+					palms[side].points.append(point)
+					palms[side].skin.append(parts)
 				if not panel.is_empty(): palms[side].panels.append([mesh.mesh,surface,panel])
 		# Generated rigs without separate hand weights still get a palm surface.
 		if palms[side].points.is_empty():
@@ -441,8 +464,11 @@ func palm_points(side: String,basis: Basis) -> PackedVector3Array:
 	return points
 
 func palm_bounds(side: String,basis: Basis) -> AABB:
+	return contact_bounds(palm_points(side,basis))
+
+static func contact_bounds(points: PackedVector3Array) -> AABB:
 	var result=AABB(); var first=true
-	for point in palm_points(side,basis):
+	for point in points:
 		if first: result=AABB(point,Vector3.ZERO); first=false
 		else: result=result.expand(point)
 	return result
