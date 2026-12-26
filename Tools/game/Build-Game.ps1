@@ -24,7 +24,14 @@ if ($ReleaseBundle) {
 }
 if (Test-Path -LiteralPath $OutputExecutable) { throw 'Use a new output directory; this build command does not overwrite playable releases.' }
 . (Join-Path $PSScriptRoot 'Prepare-Game.ExportTemplate.ps1')
-$releaseTemplate=Resolve-GameReleaseTemplate $ProjectRoot $Godot $ExportPreset
+$identity = @{}
+if ($ReleaseBundle) {
+    $source = Get-Content -LiteralPath (Join-Path $ProjectRoot 'scripts/game.gd') -Raw -Encoding UTF8
+    if ($source -notmatch '(?m)^const VERSION = "((\d+\.\d+\.\d+)(?:-[a-zA-Z0-9.]+)?)"\s*$') { throw 'Missing release version in game.gd.' }
+    $identity.Version = $Matches[1]
+    $windowsVersion = $Matches[2]+'.0'
+}
+$releaseTemplate=Resolve-GameReleaseTemplate $ProjectRoot $Godot $ExportPreset @identity
 $prepare = @{}
 if ($PSBoundParameters.ContainsKey('GpuIndex')) { $prepare.GpuIndex = $GpuIndex }
 & (Join-Path $PSScriptRoot 'Prepare-Game.ps1') -ProjectRoot $ProjectRoot -Godot $Godot -ReleaseTemplate $releaseTemplate @prepare
@@ -65,6 +72,10 @@ if ($ExportPreset -eq 'Five Day Original v6 Preview') {
     if ($LASTEXITCODE -ne 0) { throw 'Exported campaign could not be verified.' }
 }
 if ($ReleaseBundle) {
+    $pe = [Diagnostics.FileVersionInfo]::GetVersionInfo($OutputExecutable)
+    if ($pe.FileVersion -ne $windowsVersion -or $pe.ProductVersion -ne $windowsVersion) {
+        throw "Wrong Windows version: file '$($pe.FileVersion)', product '$($pe.ProductVersion)'; expected '$windowsVersion'."
+    }
     $engineRoot = Split-Path -Parent (Split-Path -Parent $Godot)
     & $Python (Join-Path $PSScriptRoot 'Write-GameNotices.py') $ProjectRoot $engineRoot $outputDir
     if ($LASTEXITCODE -ne 0) { throw 'Cannot assemble the player notices.' }

@@ -2,7 +2,7 @@ extends SceneTree
 
 func _initialize():
 	var args=OS.get_cmdline_user_args()
-	if args.size()!=1: reject("Pass exactly one Windows export preset."); return
+	if args.size()!=1 and not (args.size()==3 and args[1]=="--release-version"): reject("Pass exactly one Windows export preset."); return
 	var config=ConfigFile.new()
 	if config.load("res://export_presets.cfg")!=OK: reject("Could not read export presets."); return
 	var chosen=""
@@ -16,6 +16,15 @@ func _initialize():
 	if chosen.is_empty() or config.get_value(chosen,"platform","")!="Windows Desktop":
 		reject("Expected the selected Windows Desktop export preset: "+args[0]); return
 	var options=chosen+".options"
+	# Check the selected preset before the first expensive world bake.
+	# Ordinary template lookups, including the preparation tests, need no version.
+	if args.size()==3:
+		if args[2]!=ProjectSettings.get_setting("application/config/version",""):
+			reject("Game and project versions differ: expected "+args[2]); return
+		var windows=args[2].get_slice("-",0)+".0"
+		for key in ["application/file_version","application/product_version"]:
+			if config.get_value(options,key,"")!=windows:
+				reject("%s: set %s to %s in export_presets.cfg"%[args[0],key,windows]); return
 	var path=str(config.get_value(options,"custom_template/release","")).strip_edges()
 	if path.is_empty():
 		var architecture=str(config.get_value(options,"binary_format/architecture","x86_64"))
