@@ -79,12 +79,13 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 		# A little light bounced off the fairing / deck keeps the rider's
 		# posture readable at dusk without brightening the entire road.
 		reflection=OmniLight3D.new()
-		reflection.position=Vector3(.39,1.28,-.81) if motor else Vector3(.37,1.02,-.78)
+		reflection.position=Vector3(.39,1.28,-.81) if motor else Vector3(.54,1.23,.82)
 		reflection.light_color=Color("ffddbd") if motor else Color("bcfaff")
-		reflection.light_energy=.39 if motor else .46
+		reflection.light_energy=.39 if motor else .32
 		reflection.omni_range=2.32; reflection.light_cull_mask=5
 		model.add_child(reflection)
 		mark_bay(chapter)
+		ground_shadow()
 		engine=AudioStreamPlayer3D.new()
 		engine.stream=drive_loop(); engine.bus="SFX"
 		engine.max_distance=32. if motor else 10.
@@ -120,6 +121,37 @@ static func stroke(builder: SurfaceTool,from: Vector2,to: Vector2):
 	var line=(to-from).normalized().orthogonal()*.026
 	for at in [from-line,from+line,to+line,from-line,to+line,to-line]:
 		builder.add_vertex(Vector3(at.x,0.,at.y))
+
+# Wheel contacts must still read when the district sun atlas is disabled.
+# One small radial texture and one draw for both tyres and the chassis.
+func ground_shadow():
+	var falloff=GradientTexture2D.new()
+	falloff.width=64; falloff.height=64
+	falloff.fill=GradientTexture2D.FILL_RADIAL
+	falloff.fill_from=Vector2(.5,.5); falloff.fill_to=Vector2(1.,.5)
+	falloff.gradient=Gradient.new()
+	falloff.gradient.offsets=PackedFloat32Array([0.,.25,.65,1.])
+	falloff.gradient.colors=PackedColorArray([Color.WHITE,Color(1,1,1,.85),Color(1,1,1,.28),Color(1,1,1,0)])
+	var mat=StandardMaterial3D.new()
+	mat.albedo_texture=falloff; mat.vertex_color_use_as_albedo=true
+	mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+	var builder=SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES); builder.set_normal(Vector3.UP)
+	patch(builder,Vector2.ZERO,Vector2(1.34,2.86) if motor else Vector2(1.14,.62),.32)
+	for s in [-1.,1.]:
+		var at=Vector2(0.,.825*s) if motor else Vector2(.337*s,0.)
+		patch(builder,at,Vector2(.44,.65) if motor else Vector2(.29,.35),.63)
+	var shadow=MeshInstance3D.new()
+	shadow.name="TyreContacts"; shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shadow.visibility_range_end=30.; shadow.mesh=builder.commit(); shadow.material_override=mat
+	body.add_child(shadow)
+
+static func patch(builder: SurfaceTool,at: Vector2,size: Vector2,opacity: float):
+	builder.set_color(Color(.024,.026,.03,opacity))
+	for uv in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+		var p=at+(uv-Vector2(.5,.5))*size
+		builder.set_uv(uv); builder.add_vertex(Vector3(p.x,.008,p.y))
 
 func lens(node: MeshInstance3D,tint: Color) -> StandardMaterial3D:
 	var material=node.mesh.surface_get_material(0).duplicate()

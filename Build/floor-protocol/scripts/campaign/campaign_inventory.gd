@@ -320,7 +320,7 @@ func tick():
 	if not inventory_ready(): slots.hide(); return
 	if contents()!=cached_contents or context!=("layout" if c.active else "facility"): reconcile()
 	elif phone_task_reminder()!=cached_phone_task: refresh_slots()
-	slots.visible=c.camera_install.key.is_empty() and not c.panel.visible and c.actions.talking.is_empty()
+	slots.visible=c.camera_install.key.is_empty() and not c.panel.visible and c.actions.talking.is_empty() and not c.rides.riders.has(c.game.local_player.peer_id)
 	if quiet_layout!=c.enabled:
 		quiet_layout=c.enabled
 		if quiet_layout:

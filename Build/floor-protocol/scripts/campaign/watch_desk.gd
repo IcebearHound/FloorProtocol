@@ -96,7 +96,7 @@ func refresh():
 		elif busy: action="小队使用中"
 		elif v!=null and v.frame.origin.distance_to(c.ORIGIN+item.bay)<1.1:
 			action="已在车库前"; busy=true
-		apps.text(desk,"低速自动扶正。高速急转时松开方向或轻点刹车。" if key=="board" else "驾驶员先上车，队友再按 E 坐后座。双载要提早刹车。",16)
+		apps.text(desk,"低速自动扶正。高速急转时松方向或点刹。" if key=="board" else "停稳后队友按 E 坐后座。双载要早刹车。",16)
 		if Round.assignment(c.public,key):
 			apps.text(desk,"%s  ·  骑满 %d m，在%s停稳。回执 ¥%d，平稳到达另加 ¥1。"%[item.title,int(item.distance),item.to,item.pay],16,apps.MUTED)
 		elif owned and fleet[key].paid: apps.text(desk,item.title+"   ✓  已结算",16,MINT)

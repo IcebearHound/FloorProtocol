@@ -13,6 +13,7 @@ static func start(p,v,seat: int) -> Dictionary:
 	p.avatar.visible=true; p.avatar.locomotion="idle"; p.avatar.moving=false
 	if p.local:
 		rec.view_mask=p.camera.cull_mask
+		if v.motor: rec.pitch=-.36
 		p.arm_motion.conceal(); p.lamp.visible=false; p.pace.reset()
 	return rec
 
@@ -46,24 +47,37 @@ static func place(p,rec: Dictionary,dt: float):
 	rec.delay=maxf(0.,rec.delay-dt)
 	if rec.delay<=0. and absf(v.motion.speed)>1.:
 		rec.orbit=lerp_angle(rec.orbit,0.,1.-exp(-4.6*dt))
-		rec.pitch=lerpf(rec.pitch,-.268,1.-exp(-2.5*dt))
+		rec.pitch=lerpf(rec.pitch,-.345 if v.motor else -.268,1.-exp(-2.5*dt))
 	var face=Basis(Vector3.UP,p.yaw+rec.orbit)*Basis(Vector3.RIGHT,rec.pitch)
-	var anchor=v.frame.origin+Vector3.UP*(1.16 if v.motor else 1.13)
-	var gap=(4.23 if v.motor else 3.41)+absf(v.motion.speed)*.03
+	var anchor=v.frame.origin+Vector3.UP*(1.31 if v.motor else 1.13)
+	var length=(4.23 if v.motor else 3.41)+absf(v.motion.speed)*.03
 	var ids: Array[RID]=[v.body.get_rid()]
 	for id in v.seats:
 		if p.game.players.has(id): ids.append(p.game.players[id].get_rid())
 	var q=PhysicsRayQueryParameters3D.new(); q.collision_mask=9; q.exclude=ids
 	var space=p.get_world_3d().direct_space_state
-	for margin in [Vector3.ZERO,face.x*.17,-face.x*.17,face.y*.106,-face.y*.106]:
-		q.from=anchor+margin; q.to=q.from+face.z*gap
-		var hit=space.intersect_ray(q)
-		if not hit.is_empty(): gap=maxf(.1,q.from.distance_to(hit.position)-.15)
+	var gap=clearance(space,q,anchor,face,length)
+	# At pickup the garage is immediately behind the pillion. Start on
+	# the open shoulder rather than inside a backpack. Only on mount:
+	# never override mouse input when passing other walls on the road.
+	if rec.time==0. and v.motor and gap<3.35:
+		for angle in [-.63,.63]:
+			var side=Basis(Vector3.UP,p.yaw+angle)*Basis(Vector3.RIGHT,rec.pitch)
+			var room=clearance(space,q,anchor,side,length)
+			if room>gap+.21:
+				gap=room; face=side; rec.orbit=angle
 	p.camera.cull_mask=1048573 if gap>1.14 else 1048569
 	if gap<=1.14:
 		var eye=p.global_position+Vector3.UP*(1.46 if v.motor else 1.73)
 		p.camera.global_transform=Transform3D(face,eye)
 	else: p.camera.global_transform=Transform3D(face,anchor+face.z*gap)
+
+static func clearance(space,q,anchor: Vector3,face: Basis,gap: float) -> float:
+	for margin in [Vector3.ZERO,face.x*.17,-face.x*.17,face.y*.106,-face.y*.106]:
+		q.from=anchor+margin; q.to=q.from+face.z*gap
+		var hit=space.intersect_ray(q)
+		if not hit.is_empty(): gap=maxf(.1,q.from.distance_to(hit.position)-.15)
+	return gap
 
 # Uniforms normalize total height, not limb proportions. Measure each
 # two-link chain on the live rig; never scale an arm or move a footpad.
@@ -179,5 +193,10 @@ static func bind_body(e,rec: Dictionary):
 		var wrist=rail-palm.x*pad.x-palm.y*pad.y
 		if reach<1.: wrist=(base*(seat+Vector3(s*.28,.04,-.27))).lerp(wrist,reach)
 		e.reach_with_clavicle(arm,wrist)
-		e.solve(side,wrist)
+		if back:
+			# Let the elbows point back along the rails rather than
+			# forcing the passenger into the driver's wide steering pose.
+			e.bend(arm.arm,arm.forearm,arm.hand,wrist,base.basis*Vector3(s*.43,-.18,.92))
+			e.hand_error=maxf(e.hand_error,e.world_pose(arm.hand).origin.distance_to(wrist))
+		else: e.solve(side,wrist)
 		e.orient(arm.hand,palm*e.palms[side].frame.inverse())

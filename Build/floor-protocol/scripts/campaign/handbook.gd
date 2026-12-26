@@ -380,7 +380,7 @@ func tick():
 	if not is_instance_valid(p): return
 	preload("res://scripts/campaign/pixel_status_bar.gd").update_stamina(stamina,p)
 	stamina.visible=c.camera_install.key.is_empty() and not c.panel.visible and c.actions.talking.is_empty()
-	quickbar.visible=stamina.visible and not p.hidden
+	quickbar.visible=stamina.visible and not p.hidden and not c.rides.riders.has(p.peer_id)
 	if c.Layout.active(c): return
 	if c.public.stage=="intake" and c.public.get("safe07",{}).get("activities",{}).has(str(p.peer_id)):
 		c.instrument.clear_leg()

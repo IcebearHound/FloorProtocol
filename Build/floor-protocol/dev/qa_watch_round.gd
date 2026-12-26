@@ -9,12 +9,16 @@ var baseline
 var origin
 var shots=false
 
-func photo(label: String,angle=0.,elevation=-.222):
+func photo(label: String,angle=NAN,elevation=-.222):
 	if not shots: return
-	if rides.riders.has(1):
-		var rec=rides.riders[1]; rec.orbit=angle; rec.pitch=elevation; rec.delay=10.
+	var rec=rides.riders.get(1)
+	var saved=[]
+	if rec!=null and is_finite(angle):
+		saved=[rec.orbit,rec.pitch,rec.delay]
+		rec.orbit=angle; rec.pitch=elevation; rec.delay=10.
 	await step(3); await process_frame; await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join("ride-"+label+".png"))
+	if not saved.is_empty(): rec.orbit=saved[0]; rec.pitch=saved[1]; rec.delay=saved[2]
 
 func approach(actor,v,side: float):
 	actor.global_position=v.frame.origin+v.frame.basis.x*side*1.31+Vector3.UP*.04
@@ -79,6 +83,8 @@ func exercise_motorcycle():
 	await step(30)
 	if not check(v.seats==[1,2],"second player occupies only the rear seat"): return
 	inspect_pose(p,0); inspect_pose(guest,1)
+	check(not c.campaign_inventory.slots.visible and not c.handbook.quickbar.visible and c.instrument.mode!="walk","pedestrian hints yield to the ride dial")
+	check(p.camera.global_position.distance_to(v.frame.origin)>3.15,"chase view clears both riders at the garage")
 	await photo("pair",1.46,-.1)
 	await photo("front",2.51,-.086)
 	await photo("chase")
