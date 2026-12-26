@@ -300,6 +300,11 @@ func physical_route_path(label: String,parameters: NavigationPathQueryParameters
 	if label=="hospital_phone": return c.handbook.extension_navigation_path(parameters,"five_medical_phone",native_path)
 	return native_path
 
+func release_night_view():
+	var night=c.five_day.night
+	check(night.protected_scene() and not night.saved_cameras.is_empty(),"C is pressed while the crossing still owns the camera")
+	key(KEY_C); key(KEY_C,false)
+
 func walk(label: String,to: Vector3) -> bool:
 	if not await acknowledge_items(): return false
 	if game.ui_block: print("CONTINUOUS_UI_BLOCK modal=",c.modal_key," paused=",c.paused," failure=",c.failure," talking=",c.actions.talking," hud=",game.hud.modal)
@@ -343,8 +348,16 @@ func walk(label: String,to: Vector3) -> bool:
 				if not check(c.prompt.text.is_empty() and not c.objective_hud.visible,"no use prompt or objective covers the crossing"): return false
 				if not check(c.five_day.night.door_intercept(p.peer_id,"hall_door"),"the inner leaf cannot close on the crossing body"): return false
 				if not check(c.notice.is_visible_in_tree() and c.notice.text.contains("自由转头"),"a short caption still shows the free-look key"): return false
-				night_scene_captured=true; await capture_endpoint("night-chicken-entry")
-				key(KEY_C); key(KEY_C,false); await step()
+				# Capture the lit crossing, but send C as soon as that frame is
+				# drawn. Encoding both WebPs can outlast the three-second shot.
+				night_scene_captured=true
+				RenderingServer.frame_post_draw.connect(release_night_view,CONNECT_ONE_SHOT)
+				await capture_endpoint("night-chicken-entry")
+				if RenderingServer.frame_post_draw.is_connected(release_night_view):
+					# No capture requested, or no rendered viewport.
+					RenderingServer.frame_post_draw.disconnect(release_night_view)
+					release_night_view()
+				await process_frame; await step()
 				if not check(c.five_day.night.skip_camera and c.five_day.night.saved_cameras.is_empty() and not c.notice.text.contains("自由转头"),"C returns free look and releases the caption during the crossing"): return false
 			await step(); count+=1; still=0; previous=p.position; continue
 		var delta=path[index]-p.position; delta.y=0
