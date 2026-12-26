@@ -65,6 +65,29 @@ static func place(p,rec: Dictionary,dt: float):
 		p.camera.global_transform=Transform3D(face,eye)
 	else: p.camera.global_transform=Transform3D(face,anchor+face.z*gap)
 
+# Uniforms normalize total height, not limb proportions. Measure each
+# two-link chain on the live rig; never scale an arm or move a footpad.
+static func span(e,a: int,b: int,d: int) -> float:
+	var joint=e.world_pose(b).origin
+	return joint.distance_to(e.world_pose(a).origin)+joint.distance_to(e.world_pose(d).origin)
+
+static func footpad(s: float) -> Vector3:
+	return Vector3(s*.155,.247,.057)
+
+static func board_height(e,bones: Dictionary,seat: Vector3,base: Basis) -> float:
+	var cap=seat.y
+	var hip=e.world_pose(bones.hips).origin
+	for side in e.chains:
+		var chain=e.chains[side]
+		if not chain.has("thigh") or bones[side].leg<=0.: continue
+		var offset=base.inverse()*(e.world_pose(chain.thigh).origin-hip)
+		var target=footpad(-1. if side=="left" else 1.)
+		var delta=seat+offset-target
+		var length=bones[side].leg-.013
+		var rise=sqrt(maxf(0.,length*length-delta.x*delta.x-delta.z*delta.z))
+		cap=minf(cap,target.y+rise-offset.y)
+	return cap
+
 static func bind_body(e,rec: Dictionary):
 	var rig=e.rig
 	var v=rec.v
@@ -77,6 +100,11 @@ static func bind_body(e,rec: Dictionary):
 		for i in rig.get_bone_count():
 			var tag=e.actor.Motion.tag(rig.get_bone_name(i))
 			if tag in ["hips","spine","head"]: bones[tag]=i
+		for side in e.chains:
+			var chain=e.chains[side]
+			bones[side]={"arm":span(e,chain.arm,chain.forearm,chain.hand),"leg":0.}
+			if chain.has("thigh") and chain.has("shin") and chain.has("foot"):
+				bones[side].leg=span(e,chain.thigh,chain.shin,chain.foot)
 	if not bones.has("hips") or not bones.has("spine"): return
 	var base=v.model.global_transform.orthonormalized()
 	var m=v.motion
@@ -85,18 +113,19 @@ static func bind_body(e,rec: Dictionary):
 	var leaning=(.13 if back else .31)+.094*cruise+m.pitch if bike else m.pitch*1.25+.061*cruise
 	var shift=(.95 if back else .866) if bike else 1.202-.08*cruise-.055*absf(m.tilt)
 	var seat=Vector3(0,shift,.717 if back else .267) if bike else Vector3(m.bank*.39,shift,.025+m.pitch*.13)
-	# Shift over the planted foot before drawing the other leg over the
-	# saddle. Solve the free knee above the bench, not through the tank.
-	seat.x+=rec.approach*(1.-mount)
-	seat.y=lerpf(1.075,seat.y,mount)+sin(PI*mount)*(.146 if bike else .045)
 	var hips=bones.hips
 	var parent=rig.get_bone_parent(hips)
 	var frame=rig.global_basis if parent<0 else e.world_pose(parent).basis
-	rig.set_bone_pose_position(hips,rig.get_bone_pose_position(hips)+frame.inverse()*(base*seat-e.world_pose(hips).origin))
 	var roll=0. if bike else -m.bank*.83
 	var from=e.player.global_basis.orthonormalized()
 	var posture=base.basis*Basis(Vector3.BACK,roll)*from.inverse()
 	e.orient(hips,posture*e.world_pose(hips).basis.orthonormalized())
+	if not bike: seat.y=board_height(e,bones,seat,base.basis)
+	# Shift over the planted foot before drawing the other leg over the
+	# saddle. Solve the free knee above the bench, not through the tank.
+	seat.x+=rec.approach*(1.-mount)
+	seat.y=lerpf(1.075,seat.y,mount)+sin(PI*mount)*(.146 if bike else .045)
+	rig.set_bone_pose_position(hips,rig.get_bone_pose_position(hips)+frame.inverse()*(base*seat-e.world_pose(hips).origin))
 	e.orient(bones.spine,Basis(base.basis.x,-leaning)*e.world_pose(bones.spine).basis.orthonormalized())
 	if bones.has("head"):
 		e.orient(bones.head,Basis(base.basis.x,leaning*.74)*Basis(base.basis.z,m.bank*.7)*e.world_pose(bones.head).basis.orthonormalized())
@@ -106,10 +135,19 @@ static func bind_body(e,rec: Dictionary):
 		var s=-1. if side=="left" else 1.
 		if arm.has("foot") and arm.has("shin") and arm.has("thigh"):
 			var ankle=Vector3(s*.255,.477,.477) if back else Vector3(s*.252,.366,-.065)
-			if not bike: ankle=Vector3(s*.155,.247,.057)
+			if not bike: ankle=footpad(s)
 			elif not back and s<0:
 				var plant=1.-smoothstep(.18,1.42,absf(m.speed))
-				ankle=ankle.lerp(Vector3(-.382,.085,.204),plant)
+				if plant>0.:
+					# Shorter riders put the boot closer to the engine at a stop
+					# instead of hovering above the street or leaving the saddle.
+					var rest=Vector3(-.382,.085,.204)
+					var thigh=base.affine_inverse()*e.world_pose(arm.thigh).origin
+					var vertical=thigh.y-rest.y; var along=thigh.z-rest.z
+					var length=bones[side].leg-.006
+					var spread=sqrt(maxf(0.,length*length-vertical*vertical-along*along))
+					rest.x=clampf(thigh.x-spread,-.382,-.28)
+					ankle=ankle.lerp(rest,plant)
 			if mount<1.:
 				var outside=rec.side==s
 				var travel=smoothstep(.48,1.,mount) if outside else smoothstep(.0,.90,mount)
@@ -127,7 +165,8 @@ static func bind_body(e,rec: Dictionary):
 		if not bike:
 			var reach=absf(m.tilt)*.186+cruise*.06
 			var loose=base*(seat+Vector3(s*(.321+reach),.018+reach-s*m.bank*.55,-.156+s*m.steer*.13))
-			e.solve(side,loose)
+			var shoulder=e.world_pose(arm.arm).origin
+			e.solve(side,shoulder+(loose-shoulder).limit_length(bones[side].arm*.948))
 			continue
 		if not e.palms.has(side): continue
 		var rail=base*Vector3(s*.207,.965,.744) if back else v.steering.get_node("GripL" if s<0 else "GripR").global_position
