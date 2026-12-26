@@ -55,6 +55,7 @@ var windows=[]
 var memory: Node3D
 var receivers: Moving
 var environment_signature=[]
+var circuit_signature=[]
 var shadow_signature=[]
 var shadow_order=[]
 var warming=false
@@ -123,6 +124,7 @@ func setup_async(chapter,loading,ticket: int) -> bool:
 	return ticket==loading.generation
 
 func finish_setup():
+	circuit_signature=[]
 	var home=c.map.get_node("Buildings/HouseA"); var visual=c.map.get_node("Buildings/A02")
 	var holder=home.get_node("HomeLighting")
 	preload("res://scripts/campaign/washing_up.gd").fit(c,visual,LAYER)
@@ -519,10 +521,15 @@ func tick():
 		# Same-day time changes don't need another city-wide quality pass.
 		if c.environment: c.neighborhood_environment.sync_clock(c,minute,night)
 	# Release all daylight slots after sunset, including on Compatibility.
-	if is_instance_valid(memory):
-		memory.sync(c.public,minute,night,powered(c.public),windows,c.game.local_player,c.game.graphics_quality)
-	var active=[]
 	var supply=powered(c.public)
+	if is_instance_valid(memory):
+		memory.sync(c.public,minute,night,supply,windows,c.game.local_player,c.game.graphics_quality)
+	# Clocks, shutter and flashlight above stay live. Only a change to the
+	# switches or supply affects the fixed paddles, pilots, bulbs and shadows.
+	var circuits=[supply,c.public.get("flags",{}).get("home_lights",{})]
+	if circuits==circuit_signature: return
+	circuit_signature=circuits.duplicate(true)
+	var active=[]
 	for key in fixtures:
 		if not operable(key): continue
 		var closed=switched(c.public,key)
@@ -585,7 +592,7 @@ func reset():
 	if is_instance_valid(receivers): receivers.free()
 	receivers=null
 	fixtures.clear(); windows.clear(); memory=null; c=null; map_id=0
-	environment_signature=[]; shadow_signature=[]; shadow_order=[]
+	environment_signature=[]; circuit_signature=[]; shadow_signature=[]; shadow_order=[]
 	warming=false; warmed_map_id=0; warmup_draws=0
 
 func _warmup_owned(ctx,tree,world_map,instance_id: int,epoch: int,run_id: int) -> bool:
@@ -699,6 +706,7 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	shadow_signature=previous_shadow_signature; shadow_order=previous_shadow_order
 	set_shadows(shadow_order.slice(0,3))
 	for row in fixtures.values(): row.on=null
+	circuit_signature=[]
 	tick()
 	if complete and _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket): warmed_map_id=instance_id
 	return complete and ticket_current

@@ -28,6 +28,7 @@ var aim_key=""
 var aim_queries=0
 var presenting_aim=false
 var aim_near_shape=SphereShape3D.new()
+var aim_near_query=PhysicsShapeQueryParameters3D.new()
 const CameraMount=preload("res://scripts/campaign/camera_mount.gd")
 const Progression=preload("res://scripts/campaign/progression.gd")
 var survival=preload("res://scripts/campaign/survival.gd").new()
@@ -174,6 +175,10 @@ var safe07=preload("res://scripts/campaign/safe07_intake.gd").new()
 var district_view=preload("res://scripts/campaign/district_view.gd").new()
 
 func _init():
+	aim_near_query.shape=aim_near_shape
+	aim_near_query.collision_mask=0xffffffff
+	aim_near_query.collide_with_areas=true; aim_near_query.collide_with_bodies=false
+	aim_near_query.margin=.05
 	if OS.has_feature("five-day-original-v6-preview"): model.save_path="user://campaign-five-day-v2-v6-preview.json"
 	elif "--five-day-v8" in OS.get_cmdline_user_args(): model.save_path="user://campaign-five-day-v8.json"
 	elif "--five-day-dev" in OS.get_cmdline_user_args(): model.save_path="user://campaign-five-day-v2-dev.json"
@@ -1904,29 +1909,29 @@ func query_aim() -> String:
 	# A door can still be pulled shut from the side. At the bedside, keep
 	# proximity for story rests, not a permanent Q prompt over the scenery.
 	var best=""; var score=INF
-	var broad_range=Reach.RANGE+camera.global_position.distance_to(p.global_position+Vector3(0,1.5,0))
+	var eye: Vector3=camera.global_position
+	var broad_range=Reach.RANGE+eye.distance_to(p.global_position+Vector3(0,1.5,0))
 	var forward=-camera.global_basis.z
 	var candidates=nearby_aim_keys(camera,broad_range) if presenting_aim and not handling_input else targets.keys()
 	for key in candidates:
 		var target=targets[key]
 		if target is Area3D and target.collision_layer==0: continue
-		if not Reach.may_be_near(target,camera.global_position,broad_range): continue
+		if not Reach.may_be_near(target,eye,broad_range): continue
 		var base_key=Layout.base_key(key)
-		if base_key=="visitor" or State.FiveDay.refuge_door_locked(public,key) or five_day.preparation.boarding.sealed_window(public,key): continue
-		if base_key=="portable_radio" and Domestic.radio_location(public,Layout.house_for_key(key))!="living": continue
-		var at=Reach.nearest(target,camera.global_position); var distance=camera.global_position.distance_to(at)
-		var alignment=forward.dot((at-camera.global_position).normalized())
+		if base_key=="visitor": continue
+		var at=Reach.nearest(target,eye); var distance=eye.distance_to(at)
+		var alignment=forward.dot((at-eye).normalized())
 		var nearby=false
 		var side_pull=false
 		if door_nodes.has(key):
 			# Direct hits have already won. Don't reach through a closer counter
 			# or let a door three metres away win a 24 degree near miss.
 			if distance>=1.9:
-				if alignment<.996 or (not hit.is_empty() and camera.global_position.distance_to(hit.position)+.16<distance): continue
+				if alignment<.996 or (not hit.is_empty() and eye.distance_to(hit.position)+.16<distance): continue
 			elif public.flags.get(key+"_open",false):
 				# Pull a leaf from the side, or behind you *while escaping*.
 				# A stationary player looking into a room isn't facing the exit.
-				var away=(camera.global_position-at).normalized()
+				var away=(eye-at).normalized()
 				nearby=alignment>.15 or p.velocity.dot(away)>.66
 				side_pull=nearby and alignment<=.91
 		if base_key=="bed" and distance<2.0:
@@ -1944,11 +1949,14 @@ func query_aim() -> String:
 		# The speakers sit a palm apart. Keep a direct hit, but don't let
 		# the nearer cabinet steal a glance above the rack or at its twin.
 		if key in ["pipe","five_wired_speaker"] and public.get("five_day",{}).get("event","")=="D5-05":
-			var facing=forward.dot(camera.global_position.direction_to(target.global_position))
+			var facing=forward.dot(eye.direction_to(target.global_position))
 			if facing<.996: continue
 			candidate_score=distance+(1.-facing)*22.
-		# LOS is only needed for a candidate that can replace the current best.
-		if (nearby or alignment>.91) and candidate_score<score and Reach.accessible(p,target):
+		# Only a contender needs the story locks and the final LOS test.
+		if not ((nearby or alignment>.91) and candidate_score<score): continue
+		if State.FiveDay.refuge_door_locked(public,key) or five_day.preparation.boarding.sealed_window(public,key): continue
+		if base_key=="portable_radio" and Domestic.radio_location(public,Layout.house_for_key(key))!="living": continue
+		if Reach.accessible(p,target):
 			best=key; score=candidate_score
 	return best
 
@@ -1956,21 +1964,21 @@ func nearby_aim_keys(camera: Camera3D,range_limit: float) -> Array:
 	# The physics broad phase already tracks live Area3D shapes, including the
 	# moving secondary surfaces of doors. Keep the original exact scoring and
 	# line-of-sight tests below, without scanning the entire district each draw.
-	aim_near_shape.radius=range_limit
-	var query=PhysicsShapeQueryParameters3D.new(); query.shape=aim_near_shape
-	query.transform=Transform3D(Basis.IDENTITY,camera.global_position)
-	query.collision_mask=0xffffffff; query.collide_with_areas=true; query.collide_with_bodies=false; query.margin=.05
+	if aim_near_shape.radius!=range_limit: aim_near_shape.radius=range_limit
+	aim_near_query.transform=Transform3D(Basis.IDENTITY,camera.global_position)
 	var limit=maxi(128,targets.size()*4)
-	var hits=camera.get_world_3d().direct_space_state.intersect_shape(query,limit)
-	var order=targets.keys()
-	if hits.size()>=limit: return order # Never lose a candidate through truncation.
+	var hits=camera.get_world_3d().direct_space_state.intersect_shape(aim_near_query,limit)
+	if hits.size()>=limit: return targets.keys() # Never lose a candidate through truncation.
 	var found={}
 	for hit in hits:
 		var key=str(hit.collider.get_meta("campaign_target",""))
 		if targets.has(key): found[key]=true
-	var keys=found.keys()
-	# Coincident surfaces retain the dictionary's original tie-breaking order.
-	keys.sort_custom(func(a,b): return order.find(a)<order.find(b))
+	if found.size()<2: return found.keys()
+	# A single pass preserves tie order even after a live target is removed
+	# and reinserted. Don't search all district keys on each sort comparison.
+	var keys=[]
+	for key in targets:
+		if found.has(key): keys.append(str(key)) # Dot assignments can register a StringName.
 	return keys
 
 func presentation_aim() -> String:
@@ -2499,6 +2507,13 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		return
 	icon_hints.sites=[]
 	icon_hints.handle=null
+	# No world prompt is displayed behind a panel. Still invalidate a held
+	# action immediately, and query the live pose again as soon as it closes.
+	if panel.visible:
+		five_day.refresh_hold_attempt("")
+		interaction_indicator.reset()
+		prompt.text=""
+		return
 	# Regaining focus is not a click. While the pointer is released, don't
 	# expose the door, held-item or installation action behind the cursor.
 	if not panel.visible and actions.talking.is_empty() and not game.pointer.gameplay() and not game.pointer.blocked() and not paused and not failure and not game.local_player.downed:

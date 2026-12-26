@@ -12,6 +12,7 @@ var lamps=[]
 var apartment_lamps=[]
 var blackout_seen=false
 var cargo_audio={}
+var job_signature=[]
 const Tasks=preload("res://scripts/campaign/household_tasks.gd")
 
 func panel(key: String):
@@ -154,7 +155,16 @@ func update_jobs():
 	var c=chapter; var jobs=c.map.get_node_or_null("NeighborhoodJobs")
 	if not jobs: return
 	var service_open=c.State.Jobs.open(c.public)
-	for n in jobs.get_children():
+	var ready_at=float(c.State.Jobs.state(c.public,"laundry").get("ready_at",0))
+	var remaining=ceili(maxf(0.,ready_at-float(c.public.get("total_time",0))))
+	# The authored props are static. Rescan their collision subtrees only
+	# when a row changes, its service opens/closes or a displayed second ticks.
+	# Snapshot nested progress: the host can append to completed in place.
+	var rows=jobs.get_children()
+	var signature=[rows,c.public.get("neighbor_jobs",{}),service_open,remaining]
+	if signature==job_signature: return
+	job_signature=signature.duplicate(true)
+	for n in rows:
 		if not n.has_meta("job"): continue
 		var key=str(n.get_meta("job")); var step=int(n.get_meta("step"))
 		var job=c.State.Jobs.state(c.public,key); var accepted=job.get("accepted",false)
@@ -177,7 +187,7 @@ func update_jobs():
 			action_layer=4 if accepted and step==next and service_open else 0
 			if complete and step==1:
 				complete.visible=next==2
-				complete.text="清洗 %s 秒"%ceili(maxf(0,float(job.get("ready_at",0))-float(c.public.total_time))) if float(job.get("ready_at",0))>float(c.public.total_time) else "清洗完成 · E 取回"
+				complete.text="清洗 %s 秒"%remaining if remaining>0 else "清洗完成 · E 取回"
 		# Resolve the action override before notifying physics. A completed or
 		# suspended job must not briefly re-enable its interaction every frame.
 		layers[area]=action_layer
