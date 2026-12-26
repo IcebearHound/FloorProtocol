@@ -78,6 +78,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
 
 Test-Scene 'animation_import' 'ANIMATION_IMPORT sampled=8 failures=\[\]'
 Test-Scene 'loader_handoff' 'LOADER_HANDOFF stages=8 reads=\d+ failures=0'
+Test-Scene 'route_bearing' 'ROUTE_BEARING [1-9]\d* checks; failures=0'
 if ($Mapping) {
     Test-Scene 'sakura_tunnel' 'SAKURA_FRP [1-9]\d* checks; failures=0'
     Test-Scene 'sakura_desk' 'RELAY_END side=host checks=[1-9]\d* failures=0' -Window -GameArgs '--relay-host'

@@ -1,4 +1,5 @@
 extends MarginContainer
+const Bearing=preload("res://scripts/travel_bearing.gd")
 ## The neighborhood map and the shelter itinerary own navigation. This
 ## instrument only projects their next leg, relative to the player's gaze.
 const CLOCK=preload("res://scripts/campaign/phone_clock.gd")
@@ -34,6 +35,7 @@ var remaining=-1
 var meters=-1
 var pin=false
 var heading=0.
+var turn=""
 var mobile=false
 var sealed=false
 var level_only=false
@@ -137,23 +139,24 @@ func lead(player,key: String,next: Vector3,range_m: float,caption: String,custom
 	if next.is_finite() and not at_device:
 		var delta=next-player.global_position
 		if Vector2(delta.x,delta.z).length_squared()>.0225:
-			heading=wrapf(player.yaw-atan2(-delta.x,-delta.z),-PI,PI)
+			heading=Bearing.turn(Bearing.planar(delta,player.yaw))
 			needle.rotation=heading
 			meters=maxi(1,roundi(range_m))
 	refresh()
 
 func refresh():
 	mode="sealed" if sealed else "service" if not service.is_empty() else "aim" if not active_key.is_empty() else "walk" if meters>=0 else "level" if level_only else "phone" if (mobile or not prompt.is_empty()) and target.is_empty() else "clock"
-	needle.visible=mode=="walk"
-	readout.visible=needle.visible
-	var state=[stage,mode,target,pin,meters,remaining,minutes,place,prompt,service,progress]
+	turn=Bearing.instruction(heading) if mode=="walk" else ""
+	needle.visible=mode=="walk" and turn!="直行"
+	readout.visible=mode=="walk"
+	var state=[stage,mode,target,pin,meters,remaining,minutes,place,prompt,service,progress,turn]
 	if state==previous: return
 	previous=state
 	via.visible=not sealed and mode!="service" and not place.is_empty()
 	via.text=place
 	via.tooltip_text=place
 	via.add_theme_color_override("font_color",COOL if pin else WARM)
-	accessibility_name="Tab 打开手机" if mode=="phone" else ("沿路 %d 米"%meters if mode=="walk" else "瞄准目标" if mode=="aim" else "时钟")
+	accessibility_name="Tab 打开手机" if mode=="phone" else ("%s，沿路 %d 米"%[turn,meters] if mode=="walk" else "瞄准目标" if mode=="aim" else "时钟")
 	if mode=="sealed": accessibility_name="栅栏已封闭"
 	if mode=="level": accessibility_name=place
 	if mode=="service": accessibility_name="办理进度 %d%%"%progress
@@ -185,6 +188,14 @@ func draw_needle():
 func draw_readout():
 	var text="%d m"%meters
 	var tint=RED if remaining>=0 else COOL if pin else WARM
+	# A vertical pointer is ambiguous in first person. Show a lane in
+	# perspective and the actual instruction when W takes the next leg.
+	if turn=="直行":
+		for side in [-1,1]:
+			readout.draw_line(MID+Vector2(7*side,-17),MID+Vector2(15*side,-6),tint,2.,true)
+		readout.draw_line(MID+Vector2(0,-16),MID+Vector2(0,-12),tint,1.6,true)
+		readout.draw_line(MID+Vector2(0,-10),MID+Vector2(0,-5),tint,1.8,true)
+		readout.draw_string(FACE,MID+Vector2(-23,15),"直行",HORIZONTAL_ALIGNMENT_CENTER,46,16,tint)
 	var x=maxf(30,TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x*.5+16)
 	FieldInk.shade(readout,Rect2(MID.x-x+3,68,x*2-6,13))
 	Signs.stamp(readout,Vector2(MID.x-x+11,75),"pin" if pin else Signs.symbol(target),18,tint)

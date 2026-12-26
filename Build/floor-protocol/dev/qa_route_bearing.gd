@@ -1,0 +1,82 @@
+extends SceneTree
+## Camera-space projection using the engine's actual yaw, pitch and -Z
+## forward conventions. No map fixture, network, save or window required.
+const Bearing=preload("res://scripts/travel_bearing.gd")
+const Markers=preload("res://scripts/campaign/world_markers.gd")
+const Instrument=preload("res://scripts/campaign/field_instrument.gd")
+var failures=0
+var checks=0
+
+func check(ok: bool,label: String):
+	checks+=1
+	if not ok:
+		failures+=1
+		print("FAIL ",label)
+
+func _initialize(): call_deferred("run")
+
+func run():
+	var view=SubViewport.new()
+	view.size=Vector2i(1280,800)
+	view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+	root.add_child(view)
+	var camera=Camera3D.new()
+	view.add_child(camera)
+	var marks=Markers.new()
+	var dial=Instrument.new()
+	dial.add_child(dial.via); dial.add_child(dial.scale_bar)
+	marks.size=Vector2(view.size)
+	var theme=Theme.new()
+	theme.default_font=ThemeDB.fallback_font
+	var here=Vector3(20,3,-10)
+	var player={"global_position":here,"yaw":0.}
+	marks.chapter={"game":{"hud":{"theme":theme},"local_player":player}}
+	camera.global_position=here+Vector3.UP*1.64
+	for yaw in [0.,PI*.5,-PI*.5,PI,.63,-2.41]:
+		player.yaw=yaw
+		var body=Basis(Vector3.UP,yaw)
+		var front=body*Vector3.FORWARD
+		var right=body*Vector3.RIGHT
+		for test in [[front,"直行",Vector2.UP],[right,"右转",Vector2.RIGHT],[-right,"左转",Vector2.LEFT],[-front,"回头",Vector2.DOWN]]:
+			var direction=Bearing.planar(test[0],yaw)
+			check(direction.is_equal_approx(test[2]),"body to HUD: "+test[1])
+			dial.lead(player,"door",here+test[0]*8,9.7,"")
+			check(dial.mode=="walk" and dial.turn==test[1] and dial.readout.visible and dial.needle.visible==(test[1]!="直行"),"dial: "+test[1])
+		for pitch in [-1.22,0.,1.22]:
+			camera.global_basis=body*Basis(Vector3.RIGHT,pitch)
+			for high in [-2.,.6,5.]:
+				marks.marker_labels.clear()
+				marks.marker(here-front*8+Vector3.UP*high,"同伴",Color.WHITE,camera,Vector2.ZERO,"pin")
+				var ring=marks.marker_shapes[0]
+				var arrow=ring.get_child(0)
+				check(arrow.visible and Vector2.from_angle(arrow.rotation).is_equal_approx(Vector2.DOWN) and ring.position.y>400,"behind never swings to the top")
+			marks.marker_labels.clear()
+			marks.marker(here+front*7+Vector3.UP*.6,"楼门",Color.WHITE,camera)
+			var ahead=marks.marker_shapes[0]
+			check(not ahead.get_child(0).visible and ahead.position.y>400,"level forward never requires looking up")
+			check(("前方" in marks.marker_labels[0].text)==(pitch!=0.),"only clipped forward target needs a caption")
+			for side in [-1,1]:
+				marks.marker_labels.clear()
+				marks.marker(here+right*side*7+Vector3.UP*.55,"远处",Color.WHITE,camera)
+				var ring=marks.marker_shapes[0]
+				var arrow=ring.get_child(0)
+				check(arrow.visible and Vector2.from_angle(arrow.rotation).is_equal_approx(Vector2.RIGHT*side),"pitch cannot flip a lateral pin")
+		camera.global_basis=body
+		var bend=here+front*4
+		for next in [front,right,-right]:
+			var path=PackedVector3Array([here,bend,bend+next*3])
+			var tangent=Markers.leg_tangent(path,here,bend)
+			var ink=Markers.project_leg(camera,bend+Vector3.UP*.18,tangent)
+			check(ink.dot(Bearing.planar(next,yaw))>.98,"painted chevrons follow the outgoing leg")
+	# Genuine height guidance and deliberate overhead mounting retain
+	# their own semantics rather than becoming false walking directions.
+	dial.lead(player,"door",Vector3.INF,0,"楼上")
+	check(dial.mode=="level" and not dial.readout.visible and dial.via.text=="楼上","other floor without a walkable leg")
+	camera.global_basis=Basis.IDENTITY
+	marks.marker_labels.clear()
+	marks.marker(here+Vector3(0,3.4,-.7),"机位",Color.WHITE,camera)
+	var high_arrow=marks.marker_shapes[0].get_child(0)
+	check(high_arrow.visible and Vector2.from_angle(high_arrow.rotation).y<-.9,"nearby overhead target stays above")
+	dial.free(); marks.free(); view.free()
+	print("ROUTE_BEARING ",checks," checks; failures=",failures)
+	quit(1 if failures>0 else 0)

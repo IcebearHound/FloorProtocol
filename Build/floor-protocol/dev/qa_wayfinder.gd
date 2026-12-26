@@ -42,6 +42,14 @@ func drill():
 	if not check(absf(wrapf(original-.95-dial.heading,-PI,PI))<.02,"bearing rotates against actual free look"): return
 	p.apply_mouse_look(Vector2(-.95,0)/game.sensitivity)
 	await step_frames(3)
+	p.apply_mouse_look(Vector2(dial.heading,0)/game.sensitivity)
+	await step_frames(4)
+	check(dial.turn=="直行" and not dial.needle.visible and dial.readout.visible,"forward is an instruction, not an upward pointer")
+	await floor_test.shot("straight")
+	for look_pitch in [1.1,-1.1,pitch]:
+		p.apply_mouse_look(Vector2(0,p.pitch-look_pitch)/game.sensitivity)
+		await step_frames(3)
+		check(dial.turn=="直行","looking up or down leaves the walk direction alone")
 	await walk_downstairs(dial)
 	game.set_physics_process(false); p.set_physics_process(false); c.set_physics_process(false)
 	p.global_position=at
@@ -75,10 +83,17 @@ func drill():
 		await settle("partial")
 		check(c.interaction_indicator.title_label.is_visible_in_tree() and not c.objective.visible and c.task_progress.visible,"hold title shown once; physical counts stay visible")
 		f.holds.erase("board_west")
-		f.world.preparation.boarding.west=true
-		f.done.board_west=true
+		# This is one bank of three blinds. The current workflow reports
+		# completion on the held action, not in a second milestone row.
+		for id in boards.Flow.circuit("board_west"):
+			f.world.preparation.boarding[id.trim_prefix("board_")]=true
+			f.done[id]=true
+			f.world.preparation.board_kits-=1
+		await step_frames(2)
+		check(c.interaction_indicator.current.get("status")=="complete" and not c.milestone_receipt.visible,"one completion on the active hold")
+		await create_timer(1.05).timeout
 		await settle("shut")
-		check(c.milestone_receipt.visible and c.objective.visible and not c.interaction_indicator.visible,"a single completion receipt frees the reticle")
+		check(c.objective.visible and not c.interaction_indicator.visible and dial.stops==[[5,8],[1,2]],"completed circuit clears the reticle and advances the count")
 		check(dial.place.is_empty() and "北窗" in c.objective.text,"the next pane is named only once")
 		check(not boards.labels.west.visible and c.targets.five_board_west.collision_layer==0 and boards.boards.west.get_child(0).get_child(1).collision_layer==1,"fitted timber takes over; the action leaves the ray")
 	c.handbook.tracked_place=""

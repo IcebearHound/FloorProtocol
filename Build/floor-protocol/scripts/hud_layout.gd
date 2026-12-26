@@ -1,4 +1,5 @@
 extends RefCounted
+const Bearing=preload("res://scripts/travel_bearing.gd")
 
 const Readout=preload("res://scripts/facility_readout.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
@@ -186,8 +187,8 @@ static func team_marks(h,g,p,s):
 		var mark=marks[i]
 		if s.get("elapsed",0)>=mark.until: continue
 		var d=mark.pos-p.position
-		var angle=wrapf(atan2(-d.x,-d.z)-p.yaw,-PI,PI)
-		var bearing="↑ 前方" if absf(angle)<.7 else "↓ 身后" if absf(angle)>2.4 else "← 左侧" if angle>0 else "→ 右侧"
+		var angle=Bearing.turn(Bearing.planar(d,p.yaw))
+		var bearing="前方" if absf(angle)<.7 else "身后" if absf(angle)>2.4 else "← 左侧" if angle<0 else "→ 右侧"
 		var y=644+i*37
 		var color=RED if mark.danger else AMBER
 		h.rect(Rect2(465,y,510,31),Color(0.021,0.02,0.02,.76))

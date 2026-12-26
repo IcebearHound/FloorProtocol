@@ -1,9 +1,11 @@
 extends Control
+const Bearing=preload("res://scripts/travel_bearing.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 var chapter
 var marker_shapes=[]
 var marker_labels=[]
 var bend=Vector2.INF
+var bend_direction=Vector2.UP
 func _ready(): mouse_filter=Control.MOUSE_FILTER_IGNORE
 func available() -> bool:
 	if is_instance_valid(chapter) and is_instance_valid(chapter.actions.textbox) and chapter.actions.textbox.is_visible_in_tree(): return false
@@ -104,7 +106,9 @@ func _process(_delta):
 					var ground=lead+Vector3.UP*.18
 					if not camera.is_position_behind(ground):
 						var screen=camera.unproject_position(ground)
-						if Rect2(size*Vector2(.15,.23),size*Vector2(.70,.52)).has_point(screen): bend=screen
+						if Rect2(size*Vector2(.15,.23),size*Vector2(.70,.52)).has_point(screen):
+							bend=screen
+							bend_direction=project_leg(camera,ground,leg_tangent(route.path,here,lead))
 				elif station.is_finite() and not route.get("staged",false): aim=station
 				else: aim=route.goal
 				if not detour.is_empty(): via=str(detour.title)
@@ -148,6 +152,27 @@ static func next_leg(path: PackedVector3Array,here: Vector3) -> int:
 		if absf(delta.y)>.75 or Vector2(delta.x,delta.z).length()>.21: break
 		index+=1
 	return index
+
+# The dial points to the corner. The two painted marks on the floor
+# face along the outgoing leg, not back along the player's approach.
+static func leg_tangent(path: PackedVector3Array,here: Vector3,lead: Vector3) -> Vector3:
+	var direction=lead-here
+	var index=next_leg(path,here)
+	if index<path.size() and path[index].distance_squared_to(lead)<.01:
+		for i in range(index+1,path.size()):
+			var after=path[i]-lead
+			if Vector2(after.x,after.z).length_squared()>.01:
+				direction=after; break
+	direction.y=0
+	return direction.normalized()
+
+static func project_leg(camera: Camera3D,at: Vector3,heading: Vector3) -> Vector2:
+	var end=at+heading*.4
+	if at.y<camera.global_position.y-.1 and not camera.is_position_behind(end):
+		var line=camera.unproject_position(end)-camera.unproject_position(at)
+		if line.length_squared()>.01: return line.normalized()
+	var view=camera.global_basis.z
+	return Bearing.planar(heading,atan2(view.x,view.z)) if not heading.is_zero_approx() else Vector2.UP
 
 static func detour_marker(route: Dictionary,here: Vector3,detour: Dictionary) -> Vector3:
 	var path: PackedVector3Array=route.path
@@ -201,18 +226,40 @@ func label_layout(edge: Vector2,title: String,suffix: String,font: Font) -> Dict
 	if at.x+width>size.x-32: at.x=edge.x-26-width
 	at.x=clampf(at.x,32,maxf(32,size.x-32-width))
 	return {"text":label,"origin":at,"width":width}
-func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO,kind: String="flag",show_range: bool=true):
-	var font=chapter.game.hud.theme.default_font
-	var behind=camera.is_position_behind(at)
-	var local=camera.to_local(at); var bearing=Vector2(local.x,-local.y)
-	if bearing.length_squared()<.001: bearing=Vector2.DOWN
-	var point=camera.unproject_position(at) if not behind else size*.5+bearing.normalized()*size.length()
-	point+=screen_offset
+func clamp_marker(point: Vector2) -> Vector2:
 	var edge=point.clamp(Vector2(60,155),size-Vector2(160,110))
 	# Reserve the two bottom corners for personal status and quick slots.
 	if edge.x<330: edge.y=minf(edge.y,size.y-244)
 	if edge.x>size.x-470: edge.y=minf(edge.y,size.y-164)
+	return edge
+
+func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO,kind: String="flag",show_range: bool=true):
+	var font=chapter.game.hud.theme.default_font
+	var here=chapter.game.local_player.global_position
+	var delta=at-here
+	var facing=camera.global_basis.z
+	var heading=Bearing.planar(delta,atan2(facing.x,facing.z))
+	var behind=camera.is_position_behind(at)
+	var point=camera.unproject_position(at)+screen_offset if not behind else Vector2.INF
+	var edge=clamp_marker(point)
 	var offscreen=behind or not point.is_equal_approx(edge)
+	var direction_to_point=Vector2.DOWN if behind else (point-size*.5).normalized()
+	var straight=false
+	# Off-camera feet use the ground plane, never the reflected camera Y.
+	# Keep true screen projection for a nearby high socket or low pickup.
+	var walking=Vector2(delta.x,delta.z).length_squared()>4.84 or kind=="pin"
+	if offscreen and not heading.is_zero_approx() and (walking or heading.y>=0.):
+		direction_to_point=heading
+		straight=absf(Bearing.turn(heading))<=Bearing.FORWARD_CONE
+		if straight:
+			edge=clamp_marker(size*Vector2(.5+heading.x*.55,.69))
+			text="前方" if text.is_empty() else "前方  ·  "+text
+		else:
+			# Intersect a ray with the HUD, rather than pinning a
+			# diagonal direction to the wrong corner as the view pitches.
+			var safe_size=size*.5-Vector2(110,132)
+			var reach=minf(safe_size.x/maxf(.001,absf(heading.x)),safe_size.y/maxf(.001,absf(heading.y)))
+			edge=clamp_marker(size*.5+heading*maxf(0.,reach))
 	# The instrument already gives walking metres. Only show a direct
 	# range on free pins or when no route to this destination is ready.
 	var suffix="" if not show_range or text.is_empty() else " · %s m"%roundi(chapter.game.local_player.global_position.distance_to(at))
@@ -227,16 +274,18 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	label.bounds=box
 	var ring=shape(marker_labels.size()); ring.position=edge; ring.modulate=color
 	ring.get_child(1).texture=Signs.icon(kind)
-	var arrow=ring.get_child(0); arrow.visible=offscreen
-	if offscreen: arrow.rotation=(point-size*.5).angle()
+	var arrow=ring.get_child(0); arrow.visible=offscreen and not straight
+	if arrow.visible: arrow.rotation=direction_to_point.angle()
 	label.color=color; marker_labels.append(label)
 func _draw():
 	if not is_instance_valid(chapter) or not is_instance_valid(chapter.game.local_player): return
 	if not available(): return
 	if bend.is_finite():
+		var wing=bend_direction.orthogonal()*9.
 		for offset in [0,8]:
-			var pos=bend+Vector2(0,offset)
-			var path=PackedVector2Array([pos+Vector2(-9,-6),pos,pos+Vector2(9,-6)])
+			var pos=bend-bend_direction*offset
+			var base=pos-bend_direction*6.
+			var path=PackedVector2Array([base-wing,pos,base+wing])
 			draw_polyline(path,Color("0f1315bf"),5.,true)
 			draw_polyline(path,Color("86ded2") if chapter.instrument.pin else Color("ffc185"),2.3,true)
 	var font=chapter.game.hud.theme.default_font

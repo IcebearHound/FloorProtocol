@@ -98,7 +98,7 @@ static func find_task(data: Dictionary,task_id: String) -> Dictionary:
 				var count=Work.count_left(data.five_day,task_id)
 				if count>1:
 					board.title=("客厅" if task_id in Work.FRONT else "卧室")+"联动帘 · 拉下 %d 扇"%count
-				elif task_id=="board_west_front": board.title="手动拉下西卧北窗的木帘"
+				elif task_id=="board_west_front": board.title="手动拉下西卧室北窗的木帘"
 				return board
 			if data.five_day.event=="D4-04" and task_id.begins_with("sweep_"):
 				var check_room=task.duplicate()

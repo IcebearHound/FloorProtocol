@@ -1,4 +1,5 @@
 extends Node
+const Bearing=preload("res://scripts/travel_bearing.gd")
 
 var game
 var selected=""
@@ -349,8 +350,8 @@ func draw(h):
 	if selected=="exit" and game.director.Car.called(game.state) and game.world.layout.at(p.position).id=="elevator": return
 	var ink=Color("f07b62") if selected=="rescue" else Color("e3c6a6")
 	var delta=waypoint-p.position
-	var angle=wrapf(atan2(-delta.x,-delta.z)-p.yaw,-PI,PI)
-	var bearing="↑" if absf(angle)<.65 else "↓" if absf(angle)>2.45 else "←" if angle>0 else "→"
+	var direction=Bearing.planar(delta,p.yaw)
+	var bearing=Bearing.instruction(Bearing.turn(direction)) if direction!=Vector2.ZERO else "已到达"
 	if not campaign_facility() and not game.state.get("metro",{}).has("escort"):
 		h.text(Vector2(55,172),bearing+"  "+job.label.left(27),17,ink)
 		h.text(Vector2(55,197),"%dm  ·  %s  ·  [ / ] 切换目标" % [int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"],13,Color("b7b2ad"))
