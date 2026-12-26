@@ -34,6 +34,8 @@ func setup(world):
 	props=Node3D.new(); props.name="FiveDayDeliveries"; w.root.add_child(props)
 	peek.setup(self)
 	shop_sequence.setup(self)
+	if DisplayServer.get_name()!="headless" and c.map.has_node("Buildings/HouseA"):
+		preload("res://scripts/campaign/ceiling_listener.gd").new().install(world)
 	# Simulate daylight bouncing off the pale front siding, not a camera flash.
 	porch_fill=OmniLight3D.new(); props.add_child(porch_fill)
 	porch_fill.position=c.Layout.home_point(c,"Visitor")-c.ORIGIN+Vector3(-.44,2.12,.44)
@@ -85,6 +87,8 @@ func effect(event: String,task: String,who: Dictionary):
 			if not who.get("owns_flashlight",false): player.flashlight=false
 		"D1-05/refuse":
 			var visitor=actors.shop_customer; visitor.phase="window_shift"; visitor["flicker_at"]=float(c.model.data.total_time); visitor["shift_from"]=visitor.position.duplicate()
+		"D1-05/store":
+			w.Rules.publish_story_sms(c.model,"D1-05/zhou_upstairs","周师傅 · 通讯录","有件事白天没敢说。你去打电话以后，猫眼里还有只眼睛。眨眼的时候，下眼皮往上合。\n刚翻到你家的旧工单，背面写着：上楼见红线，手电照脸，别晃。")
 		"D2-01/reject": actors.fake_courier.phase="leaving"
 		"D2-01/open": actors.fake_courier.chasing=true; actors.fake_courier.target=int(who.id); actors.fake_courier.until=float(c.model.data.total_time)+1; w.set_door("home_door",true)
 		"D2-01/escape": actors.fake_courier.chasing=false; actors.fake_courier.phase="leaving"
@@ -92,6 +96,9 @@ func effect(event: String,task: String,who: Dictionary):
 			# Collecting the box cannot bring an already departed body back.
 			if actors.real_courier.phase=="waiting": actors.real_courier.phase="leaving"
 			f.world.delivery_received=true
+		"D5-02/folder":
+			var tail=str(f.codes.repair)
+			w.Rules.publish_story_sms(c.model,"D5-02/other_flat","周师傅 · 通讯录","尾号 "+tail+" 的单子又派给我了，还是你家。报修的人说你们在他楼上走了一宿，问能不能轻点。他发来两张照片。\n你家那盏吊扇，是我装的。")
 
 func delivery_wait(state: Dictionary,delta: float):
 	var world=c.model.data.five_day.world

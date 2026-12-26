@@ -62,18 +62,22 @@ func setup(world):
 	var m=echo_minute%60
 	crease.material_override.set_shader_parameter("clock_digits",Vector4(h/10,h%10,m/10,m%10))
 
+static func residue(spot: int) -> ShaderMaterial:
+	var coat=ShaderMaterial.new()
+	coat.shader=FILM
+	coat.set_shader_parameter("kind",spot)
+	coat.set_shader_parameter("fogged",preload("res://assets/fieldwork/carriage_condensation.png"))
+	coat.set_shader_parameter("palm",preload("res://assets/ui/registry/rain/palm.png"))
+	if spot==1: coat.set_shader_parameter("tenant",preload("res://assets/fieldwork/listener.png"))
+	return coat
+
 func piece(spot: int,mesh: Mesh) -> MeshInstance3D:
 	var mark=MeshInstance3D.new()
 	mark.mesh=mesh
 	mark.name="Residue%d_%d"%[spot,marks[spot].size()]
 	mark.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mark.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
-	var coat=ShaderMaterial.new()
-	coat.shader=FILM
-	coat.set_shader_parameter("kind",spot)
-	coat.set_shader_parameter("fogged",preload("res://assets/fieldwork/carriage_condensation.png"))
-	coat.set_shader_parameter("palm",preload("res://assets/ui/registry/rain/palm.png"))
-	mark.material_override=coat
+	mark.material_override=residue(spot)
 	mark.hide()
 	add_child(mark)
 	marks[spot].append(mark)

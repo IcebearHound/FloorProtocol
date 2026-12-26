@@ -7,10 +7,13 @@ uniform float beam = 0.;
 uniform float wet = 0.;
 uniform float footfall = 0.;
 uniform float toe = 1.;
+uniform bool overhead = false;
 uniform vec3 dent;
 uniform vec4 clock_digits;
 uniform sampler2D fogged : repeat_enable, filter_linear_mipmap;
 uniform sampler2D palm : repeat_disable, filter_linear_mipmap;
+uniform sampler2D tenant : source_color, repeat_disable, filter_linear_mipmap;
+uniform float reflection = 0.;
 varying vec3 world;
 
 void vertex() {
@@ -99,6 +102,24 @@ void fragment() {
 		float gleam=.018+.312*edge+(.081+.33*wave)*vein+.052*dust;
 		ink=mix(deep,silver,clamp(gleam*bright,0.,1.));
 		opacity=(fill*.683+.181*edge)*stamp*(.54+.423*dust);
+		if (overhead) {
+			// The same bare foot first appeared on the *underside* of the slab.
+			// Raking light catches cold water at the rim, not a luminous shoe.
+			float pool=smoothstep(.03,.19,age)*(1.-smoothstep(.32,.94,age));
+			float stain=field+.21*(grit-.261)+.027*sin(uv.x*51.+uv.y*37.);
+			float press=smoothstep(-.014,.066,age-.115*(1.-uv.y));
+			float print_rim=exp(-13.*abs(stain-.031*pool));
+			float salt=.5+.5*sin(print_at.y*31.+grain*83.+10.*grit);
+			float fleck=smoothstep(.28,.73,salt+.42*dust);
+			float gel=1.-smoothstep(-.143,.121,stain-.051*pool);
+			float bead=oval(print_at,vec2(.397,.657),vec2(.055,.024));
+			bead=min(bead,oval(print_at,vec2(.173,.738),vec2(.024,.012)));
+			bead=min(bead,oval(print_at,vec2(-.657,.528),vec2(.042,.019)));
+			gel=max(gel,1.-smoothstep(-.12,.18,bead));
+			ink=mix(vec3(.012,.016,.019),vec3(.061,.092,.114),.254*fleck+.43*pool);
+			ink+=silver*(.074+.28*beam+.24*pool)*print_rim*fleck;
+			opacity=gel*press*(.45+.42*fleck+.09*pool)*(1.-smoothstep(4.2,6.3,age+.5*dust));
+		}
 	} else if (kind==1) {
 		// A hand on the wrong side of an unpowered screen. The wiping
 		// motion reveals a darker edge and the room evaporates again.
@@ -117,6 +138,21 @@ void fragment() {
 		ink=mix(ink,vec3(.007,.012,.012)+.016*dust,hand);
 		opacity=max(body*(.65+.206*source),hand*.981);
 		opacity*=1.-.54*smoothstep(2.,5.65,age);
+		if (reflection>0.) {
+			// The wipe admits a view of someone hanging behind the viewer.
+			// Its depth moves against the glass as the player sidesteps.
+			vec2 q=p+vec2(.046+.148*VIEW.x,.134-.14*reflection+.088*VIEW.y);
+			q.x+=.122*q.y+.016*(grit-.25);
+			vec2 at=vec2(.5)+q*vec2(2.85,-1.23);
+			vec4 face=texture(tenant,at);
+			vec3 wax=OUTPUT_IS_SRGB ? pow(face.rgb,vec3(2.2)) : face.rgb;
+			float glint=1.-smoothstep(.007,.02,length(at-vec2(.311,.403)));
+			float glaze=.55+.27*dust+.14*wipe;
+			vec3 ghost=vec3(.44,.72,.77)*(wax*glaze+glint*smoothstep(1.56,1.74,age));
+			float seen=body*reflection*(1.-.61*hand);
+			ink=mix(ink,deep*.44+ghost*face.a+.016*glare,seen);
+			opacity=max(opacity,seen*.978);
+		}
 	} else if (kind==2) {
 		float flood=smoothstep(.0,1.117,age);
 		float rim=length((p+vec2(.045,.22-.097*flood))*vec2(1.2,1.1))-.281-.067*flood+.058*(dust-.52)+.038*sin(p.x*24.+p.y*11.);

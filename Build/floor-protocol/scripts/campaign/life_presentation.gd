@@ -1,4 +1,6 @@
 extends RefCounted
+const Dream=preload("res://scripts/campaign/listener_dream.gd")
+var dream: Dream
 var c
 var sleep_serial=-1.0
 var sleeping=false
@@ -31,6 +33,9 @@ func start_sleep(scene: Dictionary):
 	sleep_camera=Camera3D.new(); sleep_camera.near=.04; sleep_camera.far=240; sleep_camera.fov=74; sleep_camera.environment=c.environment; c.add_child(sleep_camera); sleep_camera.global_transform=source_camera; sleep_camera.current=true
 	sleep_layer=CanvasLayer.new(); sleep_layer.layer=120; c.add_child(sleep_layer)
 	sleep_fade=ColorRect.new(); sleep_fade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); sleep_fade.mouse_filter=Control.MOUSE_FILTER_IGNORE; sleep_fade.color=Color(0,0,0,0); sleep_layer.add_child(sleep_fade)
+	if DisplayServer.get_name()!="headless" and not p.dev_third_person and Dream.first_sleep(c.public,scene):
+		dream=Dream.new()
+		dream.begin(c,sleep_camera,sleep_fade)
 	c.game.sound.effect("cloth",-24)
 func bed_point(p) -> Vector3:
 	if c.map_kind=="intake" and c.public.get("sleep_scene",{}).has("safe07_points"): return c.safe07.sleep_point(p)
@@ -86,6 +91,9 @@ func sleep_frame(scene: Dictionary,t: float):
 		target=Transform3D(Basis.looking_at((focus-wanted).normalized()),wanted)
 	sleep_camera.global_transform=source_camera.interpolate_with(target,smoothstep(.2,2.4,t))
 	sleep_camera.current=true
+	if dream:
+		dream.frame(t)
+		return
 	var black=smoothstep(2.5,3.6,t)*(1-smoothstep(6.1,7.2,t))
 	sleep_fade.color=Color(.005,.008,.012,black)
 	if bool(scene.nightmare) and t>3.8 and t<5.8:
@@ -138,6 +146,7 @@ func finish_sleep():
 			p.avatar.top_level=saved_avatars[id].top_level; p.avatar.transform=saved_avatars[id].transform; p.avatar.visible=saved_avatars[id].visible; p.avatar.locomotion="idle"
 	for node in [sleep_camera,sleep_layer,nightmare]:
 		if is_instance_valid(node): node.queue_free()
+	dream=null
 	sleep_camera=null; sleep_fade=null; sleep_layer=null; nightmare=null; bedside_bounce=null; saved_avatars.clear(); sleeping=false
 	if is_instance_valid(c.ui): c.ui.visible=saved_ui_visible
 	if is_instance_valid(c.game.local_player):

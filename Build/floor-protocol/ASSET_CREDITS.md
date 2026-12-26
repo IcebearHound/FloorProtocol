@@ -379,3 +379,5 @@ SAFE-07 值守电话的机身、听筒、滑梭及按键由本项目建模。ass
 住宅厨房的门框、嵌板、五金件为本项目建模。assets/scullery/lacquer.png（漆木）、gabbro.png（磨面石）与 swallow.png（双燕瓷砖）是 OpenAI ImageGen 生成的原创材质。
 
 槐荫里院路使用 OpenAI ImageGen 原创材质 assets/forecourt/concrete.png（水洗混凝土）与 sophora.png（落叶），沿用场地测绘中的接缝和植被遮阴。
+
+「楼上还有一户」的面部纹理由 OpenAI ImageGen 生成（assets/fieldwork/listener.png）。头部、发束、外衣和手由本项目的 dev/bake_ceiling_listener.gd 建模。巨信中的两张客厅照（assets/fieldwork/upstairs_01.webp、upstairs_02.webp）由 dev/bake_listener_stills.gd 用住宅、餐桌吊扇和上述模型渲染。两套资源已随工程提供；重做照片时用 Forward+、960×600 窗口，把 FLOOR_PROTOCOL_QA_DIR 指向独立输出目录。

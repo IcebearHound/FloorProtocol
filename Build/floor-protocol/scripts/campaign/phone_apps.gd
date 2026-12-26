@@ -5,6 +5,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const Avatar=preload("res://scripts/campaign/phone_avatar.gd")
 const Echo=preload("res://scripts/campaign/crossed_minutes.gd")
+const Prints=preload("res://scripts/campaign/listener_prints.gd")
 const INK=Glass.INK
 const MUTED=Glass.MUTED
 const ACCENT=Glass.BLUE
@@ -445,13 +446,18 @@ func bubble(speaker: String,body: String,emoji: String="",own: bool=false,peer: 
 	if own: Avatar.add(line,c,key,speaker,38)
 	return column
 
+func incoming_sms(item: Dictionary):
+	var column=bubble(str(item.from)+" · "+str(item.time),str(item.text))
+	if item.get("message_id","")==Prints.KEY: Prints.new().attach(column,c)
+	return column
+
 func refresh_chat():
 	if not is_instance_valid(chat_body): return
 	var at_bottom=chat_scroll.scroll_vertical>=chat_scroll.get_v_scroll_bar().max_value-chat_scroll.get_v_scroll_bar().page-12
 	for child in chat_body.get_children(): chat_body.remove_child(child); child.queue_free()
 	if contact=="notice":
 		var messages=c.public.get("five_day",{}).get("messages",[])
-		for item in messages: bubble(str(item.from)+" · "+str(item.time),str(item.text))
+		for item in messages: incoming_sms(item)
 		c.services.notifications.mark_npc_sms_read(messages)
 	elif contact=="delivery":
 		for order in c.public.get("phone_orders",[]): bubble("槐荫配送",Catalog.title(order.item)+" ×1\n"+c.Delivery.status(order)+" · 实付 ¥%s"%order.price)
@@ -463,7 +469,7 @@ func refresh_chat():
 		for item in messages:
 			if repair and item.get("message_id","")=="D1-01/repair_reply": c.five_day.phone_intro.reply(self,item)
 			else:
-				tail=bubble(str(item.from)+" · "+str(item.time),str(item.text))
+				tail=incoming_sms(item)
 				var carbon=preload("res://scripts/campaign/carbon_message.gd")
 				if carbon.matches(c.public,item): carbon.new().attach(tail,c.public)
 		c.services.notifications.mark_npc_sms_read(messages)
