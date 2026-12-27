@@ -123,9 +123,15 @@ func present(s: Dictionary,delta: float):
 	var dt=minf(delta,.1)
 	elapsed+=dt
 	var goal=Ground.read(s.at)
-	var k=1. if c.game.authority or coat.position.distance_squared_to(goal)>6.25 else 1.-exp(-18.*dt)
-	coat.position=coat.position.lerp(goal,k)
-	coat.rotation.y=lerp_angle(coat.rotation.y,s.yaw,1.-exp(-15.*dt))
+	# A held snapshot is a foot plant, not the next point on the route.
+	# Even if a turn skipped a few frames, never slide a frozen stride.
+	if s.mode=="held":
+		coat.position=goal
+		coat.rotation.y=s.yaw
+	else:
+		var k=1. if c.game.authority or coat.position.distance_squared_to(goal)>6.25 else 1.-exp(-18.*dt)
+		coat.position=coat.position.lerp(goal,k)
+		coat.rotation.y=lerp_angle(coat.rotation.y,s.yaw,1.-exp(-15.*dt))
 	var runner=c.game.players.get(int(s.peer))
 	var gap=coat.global_position.distance_to(runner.global_position) if is_instance_valid(runner) else 64.
 	var moved=mode!=s.mode

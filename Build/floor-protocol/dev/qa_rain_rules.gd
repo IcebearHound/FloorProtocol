@@ -42,6 +42,7 @@ class Runner extends Node3D:
 
 class Block extends Node3D:
 	var ORIGIN=Vector3.ZERO
+	var authority=false
 	var chase_lanes={}
 	var players={}
 	var ui_block=false
@@ -205,6 +206,30 @@ func guest_turn():
 	runner.shoulder.applied=false
 	runner.pitch=0.; runner.yaw=PI
 	walk.free()
+
+func guest_footing():
+	# A slow turn can deliver a stop as the first snapshot after a gap.
+	# The observer hasn't seen all the steps between here and the stop.
+	var stage=Walk.Stage.new()
+	var s=Rules.route(Rules.INK,133)
+	s.peer=runner.peer_id; s.at=[0.,0.,-10.]; s.yaw=0.; s.mode="closing"
+	stage.start(site,s)
+	stage.present(s,DT)
+	s.at[2]=-9.74
+	stage.present(s,DT)
+	var stride=stage.coat.phase
+	s.at=[.08,0.,-9.31]; s.yaw=.24; s.mode="held"; s.time=.96
+	stage.present(s,DT)
+	var mark=Walk.Ground.read(s.at)
+	var boot=stage.coat.limbs[0].boot.global_position
+	expect(stage.coat.position.is_equal_approx(mark),"a late held packet plants the first visible frame on the host's mark")
+	expect(stage.coat.phase==stride and is_zero_approx(angle_difference(stage.coat.rotation.y,s.yaw)),"the planted stride and heading are final")
+	for i in 8: stage.present(s,DT)
+	expect(boot.distance_to(stage.coat.limbs[0].boot.global_position)<.001,"no foot slides between held snapshots")
+	s.at[2]+=.38; s.mode="closing"; s.time=.1
+	stage.present(s,DT)
+	expect(stage.coat.position.z>mark.z and stage.coat.position.z<s.at[2] and stage.coat.phase!=stride,"ordinary interpolated strides resume on release")
+	stage.free()
 
 func run(day: String,control: String):
 	site.hits=0
@@ -405,6 +430,7 @@ func exercise():
 	site.players[runner.peer_id]=runner; site.local_player=runner
 	await physics_frame
 	await guest_turn()
+	guest_footing()
 	await kerb()
 	await wick_lane()
 	for trial in ["walk","sprint","glance","wall","ride","resume","resume_road","buddy"]: await run(Rules.INK,trial)
