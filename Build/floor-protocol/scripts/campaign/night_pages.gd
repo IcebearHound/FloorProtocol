@@ -105,8 +105,7 @@ static func options(c) -> Array:
 	for task in c.task_focus.ordered(c):
 		var station=Rules.guide_station(f,task)
 		var key=c.five_day.physical_key(station) if not station in c.five_day.phone.STATIONS and station!="" else ""
-		var needed=Physical.REQUIRED.get(str(f.event)+"/"+str(task.id),"")
-		if f.event=="D1-01" and task.id=="pliers": needed="repair_pliers"
+		var needed=Physical.errand_item(str(f.event),str(task.id))
 		var gear=""
 		var have=false
 		if not needed.is_empty():
@@ -120,7 +119,8 @@ static func options(c) -> Array:
 			location={"phone":"手机","phone_shop":"手机商店","phone_map":"手机地图","bedroom_monitor":"卧室监控"}.get(station,"")
 		elif is_instance_valid(c.targets.get(key)):
 			location=str(c.targets[key].get_meta("title","")).get_slice("/",0)
-		result.append({"id":task.id,"title":str(goal).strip_edges().replace("\n","　"),"route":route,
+		var placed=not route.is_empty() and not have and not Physical.loose(view,peer,needed).is_empty()
+		result.append({"id":task.id,"placed":placed,"title":str(goal).strip_edges().replace("\n","　"),"route":route,
 			"place":location,"phone":station in ["phone","phone_shop","phone_map"],
 			"tracked":route!="" and c.handbook.tracked_place==route and c.handbook.tracked_event==f.event,
 			"label":gear,"gear":needed,"have":have,"busy":reserved,"choice":task.has("group")})

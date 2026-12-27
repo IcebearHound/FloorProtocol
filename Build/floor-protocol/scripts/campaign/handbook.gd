@@ -162,6 +162,23 @@ func marker_title(key: String) -> String:
 	if key=="pipe" and c.public.get("five_day",{}).get("event","")=="D5-05": return "电池收音机"
 	return str(c.targets[key].get_meta("title","任务目的地")).get_slice("/",0)
 
+# A pinned job keeps its real station identity. A loose required item changes
+# only the approach, not task state, the map pin or the authority to use it.
+func missing_item(key: String) -> Dictionary:
+	if key=="" or tracked_place!=key or tracked_event.is_empty() or tracked_event!=c.public.get("five_day",{}).get("event","") or map_route_mode=="pin": return {}
+	if c.public.get("physical_items",{}).get("ground",{}).is_empty(): return {}
+	var player=c.game.local_player
+	if not is_instance_valid(player): return {}
+	var gear=preload("res://scripts/campaign/physical_items.gd")
+	if key==c.State.Civic.Archive.DESK:
+		return gear.loose(c.public,player.peer_id,c.State.Civic.Archive.FILE,player.global_position)
+	for task in c.State.FiveDay.available_rows(c.public):
+		var needed=gear.errand_item(tracked_event,str(task.id))
+		if needed.is_empty() or not task_uses_route_key(task,key): continue
+		var drop=gear.loose(c.public,player.peer_id,needed,player.global_position)
+		if not drop.is_empty(): return drop
+	return {}
+
 func navigation_destination() -> Dictionary:
 	# The platform closes behind the last entrant. No street pin or
 	# handheld action can open it. Keep the pin for a genuine return.
@@ -185,6 +202,9 @@ func navigation_destination() -> Dictionary:
 		var mobile=c.five_day.enabled() and not c.State.FiveDay.available_rows(c.public).is_empty()
 		return {"mobile":mobile,"title":"当前任务在手机中操作 · 请打开任务查看" if mobile else "选择任务或点击地图标点"}
 	if not is_instance_valid(c.targets.get(key)): return {"title":"选择任务或点击地图标点"}
+	var fallen=missing_item(key)
+	if not fallen.is_empty():
+		return {"key":key,"pin":false,"recover":fallen.id,"goal":fallen.at,"title":"捡回"+c.campaign_inventory.item_title(fallen.item)}
 	var target=c.targets[key]
 	var point=target.global_position-Vector3.UP
 	if target.has_meta("approach"): point=target.get_parent().to_global(target.get_meta("approach"))
@@ -340,16 +360,17 @@ func navigation_route() -> Dictionary:
 	if iteration==0: output.status="waiting"; return output
 	var start=c.game.local_player.global_position
 	var goal: Vector3=selection.goal
+	var route_to_station=not selection.pin and not selection.has("recover")
 	var clear_exit=false
-	if not selection.pin and selection.key in ["five_garage_release","five_board_release"] and c.public.flags.get("home_door_open",false):
+	if route_to_station and selection.key in ["five_garage_release","five_board_release"] and c.public.flags.get("home_door_open",false):
 		var leaf=c.door_pivot("home_door")
 		clear_exit=is_instance_valid(leaf) and absf(leaf.rotation.y-float(leaf.get_meta("closed_angle",0)))>deg_to_rad(75)
-	var signature=[c.map.get_instance_id(),nav,iteration,map_route_mode,selection.key,goal,c.public.get("five_day",{}).get("event",""),clear_exit,extension_isolation_locked(str(selection.key))]
+	var signature=[c.map.get_instance_id(),nav,iteration,map_route_mode,selection.key,selection.get("recover",""),goal,c.public.get("five_day",{}).get("event",""),clear_exit,extension_isolation_locked(str(selection.key))]
 	# A bend or a doorway can advance the current leg within one player step.
 	# Never reuse a route to a point the player has just passed.
-	var stops=c.five_day.route_waypoints(selection.key,start) if c.five_day.enabled() and not selection.pin else []
+	var stops=c.five_day.route_waypoints(selection.key,start) if c.five_day.enabled() and route_to_station else []
 	if not stops.is_empty(): signature.append(stops)
-	var opening=extension_opening(str(selection.key)) if not selection.pin else null
+	var opening=extension_opening(str(selection.key)) if route_to_station else null
 	if is_instance_valid(opening): signature.append(opening.to_local(start).z<0)
 	var now=Time.get_ticks_msec()
 	if signature==map_route_signature and now-map_route_cached_at<750 and start.distance_to(map_route_cached_start)<.65: return map_route_cache
@@ -357,7 +378,7 @@ func navigation_route() -> Dictionary:
 	# Preserve task-owned door, lift and staged approaches. Pins use their real
 	# landing directly and never pass through task-key height quantization.
 	var onward=[]
-	if c.five_day.enabled() and not selection.pin:
+	if c.five_day.enabled() and route_to_station:
 		goal=c.five_day.navigation_goal(selection.key,start,goal)
 		if not stops.is_empty():
 			# A shut door or lift is an operation point, not a walkable link.
@@ -371,12 +392,12 @@ func navigation_route() -> Dictionary:
 	map_route_query.start_position=start; map_route_query.target_position=goal
 	var path=PackedVector3Array()
 	if c.five_day.enabled():
-		if selection.key in c.State.Civic.Archive.PLACES:
+		if route_to_station and selection.key in c.State.Civic.Archive.PLACES:
 			path=c.State.Civic.Archive.lane(selection.key,start,goal,c.ORIGIN)
 		if path.is_empty(): path=c.five_day.underground.well.navigation_path(map_route_query)
 	else:
 		NavigationServer3D.query_path(map_route_query,map_route_result); path=map_route_result.path
-	if c.five_day.enabled() and not selection.pin: path=extension_navigation_path(map_route_query,str(selection.key),path)
+	if c.five_day.enabled() and route_to_station: path=extension_navigation_path(map_route_query,str(selection.key),path)
 	# Match the world guide's strict arrival tolerance; never draw a direct
 	# fallback from a partial path to a pin or through an unavailable door.
 	if path.is_empty() or path[-1].distance_to(goal)>.65:

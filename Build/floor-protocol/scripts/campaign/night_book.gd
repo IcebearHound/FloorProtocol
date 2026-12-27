@@ -45,6 +45,7 @@ func bind(entries: Array,options: Array,note: Dictionary,at_source: bool,dark: b
 
 func sheet() -> Dictionary: return pages[leaf]
 func current() -> Dictionary: return jobs[job] if not jobs.is_empty() else {}
+func receipt() -> bool: return sheet().live and current().has("receipt")
 func entering() -> bool: return not slip.is_empty() and slip.state=="read" and nearby
 
 func tab(key: String,caption: String,box: Rect2,fn: Callable,accent=false,pt=17):
@@ -94,6 +95,9 @@ func rebuild():
 	var last=pages.size()-1
 	var page=sheet()
 	accessibility_name="值夜簿，第 %d 天，%s，%s。%s。%s。%s"%[page.day,page.heading,page.body,slip.heading,slip.body,slip.hint]
+	if receipt():
+		accessibility_name="值夜簿，%s。%s。槐荫照相馆，交接凭条。%s"%[current().side,current().receipt.body,current().receipt.postscript]
+		if nearby: accessibility_name+="。"+slip.heading+"。"+slip.hint
 	if page.live and not jobs.is_empty(): accessibility_name+="。眼下要做："+current().title
 	if entering(): accessibility_name+="。水表黑字："+"，".join(slip.number.split(""))+"。红字："+str(slip.tenth)
 	# Only live leaves and already reached days get a tab.
@@ -282,24 +286,24 @@ func draw_leaf():
 	var page=sheet()
 	var y=79
 	letter(Vector2(82,y),"值 夜 簿",24,LIVE,Type.DISPLAY)
-	letter(Vector2(198,y),"槐荫里    /    A02",16,PALE)
+	letter(Vector2(198,y),"槐荫里    /    A04" if receipt() else "槐荫里    /    A02",16,PALE)
 	letter(Vector2(391,y),"DAY   %02d     %s"%[page.day,page.clock],20,BLUE,Type.INDEX,140,HORIZONTAL_ALIGNMENT_RIGHT)
 	rule(80,535,99,BLUE,1.5); rule(80,535,104)
-	letter(Vector2(82,163),page.heading,38,TEXT,Type.DISPLAY,458)
+	letter(Vector2(82,163),current().side if receipt() else page.heading,38,TEXT,Type.DISPLAY,458)
 	for i in 2: rule(83,534,218+i*34)
-	draw_multiline_string(Type.BODY,Vector2(84,211),page.body,HORIZONTAL_ALIGNMENT_LEFT,455,20,3,BLUE,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
+	draw_multiline_string(Type.BODY,Vector2(84,211),current().receipt.body if receipt() else page.body,HORIZONTAL_ALIGNMENT_LEFT,455,20,3,BLUE,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
 	if page.live: draw_tasks()
 	else:
 		letter(Vector2(86,289),"当日记事",18,LIVE,Type.DISPLAY)
 		letter(Vector2(210,289),page.choice,17,BLUE,Type.BODY,310,HORIZONTAL_ALIGNMENT_RIGHT)
 	rule(80,535,574)
-	if page.live and page.get("done",0)>0: letter(Vector2(208,616),"已办完  %d  件"%int(page.done),16,PALE)
+	if not receipt() and page.live and page.get("done",0)>0: letter(Vector2(208,616),"已办完  %d  件"%int(page.done),16,PALE)
 	letter(Vector2(420,654),"—    %02d  /  %02d    —"%[leaf+1,pages.size()],15,PALE,Type.INDEX,106,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func draw_tasks():
 	var page=sheet()
 	var task=current()
-	letter(Vector2(85,305),("支线  /  "+task.side) if task.has("side") else "眼下要做",21,LIVE,Type.DISPLAY)
+	letter(Vector2(85,305),"支线  /  旧屋看护人" if receipt() else ("支线  /  "+task.side) if task.has("side") else "眼下要做",21,LIVE,Type.DISPLAY)
 	if jobs.size()>1: letter(Vector2(439,305),"%d / %d"%[job+1,jobs.size()],17,BLUE,Type.INDEX,53,HORIZONTAL_ALIGNMENT_CENTER)
 	if task.is_empty():
 		letter(Vector2(86,369),"听听周围的动静。",22)
@@ -311,16 +315,20 @@ func draw_tasks():
 	var clue=task.get("place","")
 	if task.choice: clue="到场后自己决定，先别急着答应。"
 	if task.busy: clue="同伴正在办这件事。"
+	elif task.get("placed",false): clue=task.label+"    /    落在地上，沿路找回"
 	elif task.label!="": clue=task.label+("    /    已随身带好" if task.have else "    /    未带在身上")
 	elif task.tracked: clue="追踪中    /    "+clue
 	var rows=Type.BODY.get_multiline_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,415,s,3,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE).y
 	draw_multiline_string(Type.BODY,Vector2(114,minf(447.,382.+rows)),clue,HORIZONTAL_ALIGNMENT_LEFT,414,17,2,BLUE,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
-	var saved=page.get("previous","")
+	var saved=task.receipt.last if receipt() else page.get("previous","")
 	if saved!="":
 		path([Vector2(83,546),Vector2(88,552),Vector2(100,538)],BLUE,2.)
 		letter(Vector2(113,553),saved,16,PALE,Type.BODY,412)
 
 func draw_insert():
+	if receipt() and not nearby:
+		preload("res://scripts/campaign/contact_copy.gd").draw(self,current().receipt)
+		return
 	var state=slip.state
 	letter(Vector2(667,80),"随身夹页",20,BLUE,Type.DISPLAY)
 	letter(Vector2(784,80),slip.title,17,PALE)

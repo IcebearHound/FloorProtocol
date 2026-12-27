@@ -88,6 +88,14 @@ func recover_case() -> bool:
 		if rows[k].item==Archive.FILE: id=k
 	if not check(not id.is_empty() and p.inventory.amount(Archive.FILE,p)==0,"G leaves one case, not the 101 parcel, on the paving"): return false
 	check(Archive.state(c.public).step==1 and p.inventory.amount("parcel",p)==1,"no work credit for a drop")
+	var ticket=c.handbook.navigation_destination()
+	if not check(ticket.get("recover","")==id and ticket.goal.distance_to(game.ground.position(rows[id]))<.01,"errand turns back to the dropped case"): return false
+	check(c.field_heading.text==Archive.TITLE and c.objective.text.contains("捡回"),"the active errand remains on the clock")
+	await keytap(KEY_J)
+	var page=c.five_day.carbon.page
+	if not check(page.receipt() and not page.current().have and page.current().tracked,"lost case has a slip, not an equip shortcut"): return false
+	await capture_endpoint("lost-note")
+	await keytap(KEY_J)
 	var delta=game.ground.position(rows[id])+Vector3.UP*.09-p.camera.global_position
 	p.yaw=atan2(-delta.x,-delta.z); p.pitch=atan2(delta.y,Vector2(delta.x,delta.z).length())
 	await step(9)
@@ -95,6 +103,7 @@ func recover_case() -> bool:
 	await capture_endpoint("dropped")
 	await keytap(KEY_E,49)
 	if not check(not game.ground.ledger(true).ground.has(id) and p.inventory.amount(Archive.FILE,p)==1,"E recovers the only case"): return false
+	if not check(c.handbook.destination()==Archive.DESK and not c.handbook.navigation_destination().has("recover"),"resume delivery on pickup"): return false
 	await aim(c.targets[Archive.DESK])
 	if p.inventory.equipped!=Archive.FILE: await keytap(KEY_E,51)
 	return check(p.inventory.equipped==Archive.FILE and p.held_item.shows(Archive.FILE),"recovered case seats in hand at the desk")

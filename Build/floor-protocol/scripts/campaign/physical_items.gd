@@ -99,6 +99,30 @@ static func bag(data: Dictionary,token: String) -> Dictionary:
 	if not data.has("physical_items"): data.physical_items={"bags":{},"members":{}}
 	if not data.physical_items.bags.has(token): data.physical_items.bags[token]={}
 	return data.physical_items.bags[token]
+static func errand_item(event: String,task_id: String) -> String:
+	if event=="D1-01" and task_id=="pliers": return "repair_pliers"
+	return REQUIRED.get(event+"/"+task_id,"")
+
+# A live errand can lead to an item that has been put down. Reuse the same
+# public ledger as the G/E transfer, never add a second pickup or a station.
+static func loose(view: Dictionary,peer: int,item: String,from=Vector3.ZERO) -> Dictionary:
+	var ledger=view.get("physical_items",{})
+	var rows=ledger.get("ground",{})
+	if item.is_empty() or rows.is_empty(): return {}
+	var token=ledger.get("members",{}).get(str(peer),"")
+	if token.is_empty() or int(ledger.get("bags",{}).get(token,{}).get(item,0))>0: return {}
+	var best={}
+	var d=INF
+	for id in rows:
+		var row=rows[id]
+		if row.item!=item or row.region!="home" or row.get("owner",token)!=token: continue
+		var point=Vector3(row.at[0],row.at[1],row.at[2])
+		var distance=from.distance_squared_to(point)
+		if distance<d:
+			d=distance
+			best={"id":id,"at":point,"item":item}
+	return best
+
 static func sources(w):
 	# The scene owns each grant. Do not build a second instance at the
 	# interaction ray (for example a loose pane above a sealed carton).

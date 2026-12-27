@@ -536,7 +536,7 @@ func _draw():
 	var key=chapter.handbook.destination()
 	var goal=Vector3.INF
 	if chapter.handbook.map_route_mode!="pin" and is_instance_valid(chapter.targets.get(key)):
-		goal=chapter.map.to_local(chapter.targets[key].global_position)
+		goal=chapter.map.to_local(live_route.goal if live_route.has("recover") and key==live_route.key else chapter.targets[key].global_position)
 	var point=screen_point(Vector2(goal.x,goal.z)) if goal.is_finite() else Vector2.INF
 	var close_goal=goal.is_finite() and (goal.y<-.5)==(local.y<-.5) and point.distance_to(here)<24
 	if goal.is_finite() and not close_goal:

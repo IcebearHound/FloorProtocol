@@ -90,7 +90,7 @@ static func act(s,action: String,value: String,who: Dictionary,spec: Dictionary)
 		job.step=2
 	else: return ""
 	job.actor=actor
-	return "回头看看。里头好像又有动静。" if job.step==2 else "档案箱收好了。放到门外的木桌上。"
+	return "回头看看。里头好像又有动静。" if job.step==2 else "出门往左看。交接桌在壁灯下面。"
 
 static func final_line(view: Dictionary) -> String:
 	if proven(view): return "我还没敲门，里头就有人说了声“请进”。用的是我的嗓子。"
@@ -112,7 +112,7 @@ static func follow(view: Dictionary,peer: int) -> String:
 	var job=state(view)
 	if job.is_empty() or not open(view): return ""
 	if job.step==0: return ROOM
-	if job.step==1: return DESK if int(Shift.owned(view,peer).get(FILE,0))==1 else ""
+	if job.step==1: return DESK if int(Shift.owned(view,peer).get(FILE,0))==1 or not Shift.loose(view,peer,FILE).is_empty() else ""
 	if not job.paid: return KEEP
 	return "" if proven(view) else ROOM
 
@@ -120,6 +120,7 @@ static func goal(view: Dictionary,peer: int) -> String:
 	var job=state(view)
 	if job.step==0: return "到红灯下取出 07 号箱"
 	if job.step==1:
+		if not Shift.loose(view,peer,FILE).is_empty(): return "捡回档案箱，再到廊下交接"
 		if follow(view,peer).is_empty(): return direction(view,peer)
 		return "把档案箱放在廊下的木桌上"
 	if not job.paid: return "拿照片问问看护人" if proven(view) else "找看护人结账，或回红灯下看看"
@@ -134,9 +135,27 @@ static func add_note(c,entries: Array,peer: int):
 	if job.is_empty() or not open(c.public) or (job.paid and proven(c.public)): return
 	if c.public.five_day.event in ["D4-03","D4-04","D5-05","D5-06","D5-07","E-01","E-02"]: return
 	var route=follow(c.public,peer)
-	var carrying=route==DESK
+	var down=job.step==1 and not Shift.loose(c.public,peer,FILE).is_empty()
+	var carrying=route==DESK and not down
 	var clue="A04  /  廊下交接桌" if carrying else "A04  /  照相馆后门" if route==KEEP else "A04  /  暗房红灯"
-	entries.append({"id":"A04","title":goal(c.public,peer),"route":route,"place":clue,
+	var line="红灯下有只绿箱子。看护人嘱咐了两遍，别碰红绳上的蜡。"
+	var last="接下了照相馆的活"
+	var footnote="麻烦出门的时候，回头看一眼。"
+	if job.step==1:
+		line="箱子轻得出奇。绳结还硌手，标签上写的却是我家的门牌。"
+		last="核对了箱号，封口还在"
+		if down: clue="找回落在地上的 07 号箱"
+	elif job.step==2:
+		line="放下箱子时，屋里也咚地响了一下。两张桌子隔着一堵墙。"
+		last="已放上廊下的交接桌"
+		footnote="只交了一箱。"
+		if proven(c.public):
+			line="两个人，隔着我家的窗户。就差一秒，他怎么进去的？"
+			last="在暗房里留下两张底片"
+			footnote="甲片背后还有一行字。"
+		elif job.paid: last="领了报酬，红灯还亮着"
+	var receipt={"step":job.step,"paid":job.paid,"body":line,"last":last,"postscript":footnote}
+	entries.append({"id":"A04","title":goal(c.public,peer),"route":route,"place":clue,"receipt":receipt,
 		"side":TITLE,"phone":false,"tracked":not route.is_empty() and pinned(c),
 		"label":"封存档案箱" if carrying else "","gear":FILE if carrying else "",
 		"have":carrying,"busy":false,"choice":false})

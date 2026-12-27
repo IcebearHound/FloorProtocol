@@ -75,6 +75,11 @@ func _process(_delta):
 				station=chapter.five_day.fuel.inspection_point(); title="三号位"
 			var near=here.distance_squared_to(station)<21.16
 			var aimed=(bay or near) and chapter.presentation_aim()==key
+			if route.has("recover"):
+				station=route.goal+Vector3.UP*.17
+				title=route.title
+				near=here.distance_squared_to(station)<21.16
+				aimed=near and chapter.game.ground.target(chapter.game.local_player)==route.recover
 			active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(cue) and cue.visible))
 			# Keep the mesh and rail in view. Their own lights take over from
 			# the destination label, not from deliberate map pins.

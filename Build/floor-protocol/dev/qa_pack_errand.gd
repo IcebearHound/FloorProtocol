@@ -6,6 +6,37 @@ func hit_key(code):
 	for frame in 6: await process_frame
 	await step(12)
 
+func dropped_tool(key_name: String,work: Dictionary) -> bool:
+	var station=c.handbook.navigation_destination()
+	if not check(station.get("key","")==work.route and not station.has("recover"),"pliers travel with me before the drop"): return false
+	await hit_key(KEY_G)
+	await step(35)
+	if not check(not c.campaign_inventory.contents().has(key_name),"place just the tool on the ground"): return false
+	await hit_key(KEY_ESCAPE)
+	var route=c.handbook.navigation_route()
+	var id=route.get("recover","")
+	if not check(id!="" and route.title.contains("钳") and route.key==work.route,"the marked job points to my own loose tool"): return false
+	var target=game.ground.position(game.ground.ledger(true).ground[id])
+	check(route.goal.distance_to(target)<.01,"dropped tool retains floor height")
+	check(c.objective.text.contains("捡回"),"HUD identifies the missing pliers")
+	await capture_endpoint("turn-back")
+	await hit_key(KEY_J)
+	var task=c.five_day.carbon.page.current()
+	check(task.tracked and task.placed and not task.have,"ledger distinguishes a dropped part from an unsourced one")
+	await capture_endpoint("on-floor")
+	await hit_key(KEY_J)
+	var d=target+Vector3.UP*.09-p.camera.global_position
+	p.yaw=atan2(-d.x,-d.z); p.pitch=atan2(d.y,Vector2(d.x,d.z).length())
+	await step(10)
+	if not check(game.ground.target(p)==id,"recover using the normal aim ray"): return false
+	await hit_key(KEY_E)
+	await step(35)
+	route=c.handbook.navigation_destination()
+	if not check(not route.has("recover") and route.get("key","")==station.key and route.goal.distance_to(station.goal)<.02,"E returns to the unchanged handoff without completing it"): return false
+	if not check(c.campaign_inventory.contents().has(key_name) and not c.public.five_day.done.has("pliers"),"one recovered tool and no free repair"): return false
+	await hit_key(KEY_B)
+	return true
+
 func d1_repair_tool() -> bool:
 	var inv=c.campaign_inventory
 	var phone=c.handbook.phone
@@ -41,6 +72,7 @@ func d1_repair_tool() -> bool:
 	check(p.inventory.equipped==hand and not c.public.five_day.done.has("pliers") and before==inv.contents(),"route selection never equips or spends anything")
 	await hit_key(KEY_B)
 	check(slip.is_visible_in_tree() and slip.assignment.tracked,"reopened to tracked job")
+	if "--recover" in OS.get_cmdline_user_args() and not await dropped_tool(pliers,work): return false
 	if not await opening_click(slip,"remove manual tracking"): return false
 	check(c.handbook.tracked_place.is_empty() and c.handbook.tracked_event.is_empty() and not c.panel.visible,"tracking cleared")
 	inv.assign("bag",old,{"item":pliers})

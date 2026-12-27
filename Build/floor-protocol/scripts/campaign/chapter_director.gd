@@ -775,6 +775,9 @@ func refresh_objective_hud(delta: float=0.0):
 			side_goal=State.Civic.Archive.goal(public,game.local_player.peer_id)
 			field_heading.text=State.Civic.Archive.TITLE
 			work={}
+	if home_story and side_goal.is_empty() and not retreat and not handbook.tracked_place.is_empty():
+		var lost=handbook.missing_item(handbook.tracked_place)
+		if not lost.is_empty(): side_goal="先捡回"+campaign_inventory.item_title(lost.item)
 	var on_tester=false
 	if home_story and side_goal.is_empty() and public.five_day.event=="D4-02" and not public.five_day.done.has("cameras"):
 		var coverage=five_day.preparation.surveillance.marked_progress()
