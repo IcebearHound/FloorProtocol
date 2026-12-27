@@ -33,7 +33,7 @@ func attach(parent: Control,g,small=false):
 		entries.append_array([["鼠标左键","按住细看"],["Q","猫眼 / 躲藏"]])
 		if not handset:
 			entries.append(["F1","释放鼠标"])
-			stride=42.
+			stride=57.
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	custom_minimum_size.y=ceilf(float(entries.size())/(2. if handset else 3.))*stride
 	cap.bg_color=Color("34383d"); cap.border_color=Color("616366")
@@ -84,7 +84,7 @@ func key(at: Vector2,key_name: String,w: float,h: float):
 	var active=held.has(KEYS[key_name])
 	var rect=Rect2(at+Vector2(0,2 if active else 0),Vector2(w,h-(2 if active else 0)))
 	draw_style_box(down if active else cap,rect)
-	var px=13 if h<24 else 16
+	var px=(13 if h<24 else 16) if handset else (16 if h<24 else 20)
 	draw_string(Ink.INDEX,rect.position+Vector2(0,h*.5+px*.33-1.),key_name,HORIZONTAL_ALIGNMENT_CENTER,w,px,BLACK if active else Ink.INK)
 
 func mouse(mid: Vector2):
@@ -117,7 +117,7 @@ func _draw():
 				var place=mid+Vector2(0,-10) if n==0 else mid+Vector2((n-2)*20,10)
 				key(place-Vector2(9,9),"WASD"[n],18,19)
 		else:
-			var width=52. if pair[0].length()>3 else 38. if pair[0].length()>1 else 30.
+			var width=60. if pair[0].length()>3 else 38. if pair[0].length()>1 else 30.
 			key(mid-Vector2(width/2.,14.),pair[0],width,29.)
-		var at=mid+Vector2(35 if handset else 42,6)
-		draw_string(Ink.BODY,at,verb(pair),HORIZONTAL_ALIGNMENT_LEFT,-1,15 if handset else 17,Glass.INK if handset else Ink.INK)
+		var at=mid+Vector2(35 if handset else 42,6 if handset else 8)
+		draw_string(Ink.BODY,at,verb(pair),HORIZONTAL_ALIGNMENT_LEFT,-1,15 if handset else 22,Glass.INK if handset else Ink.INK)

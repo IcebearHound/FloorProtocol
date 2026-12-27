@@ -4,10 +4,9 @@ extends VBoxContainer
 const Ink=preload("res://scripts/registry_skin.gd")
 const Plate=preload("res://scripts/settings_skin.gd")
 var lens=ColorRect.new()
-var title=Label.new()
+var tag=Label.new()
 var copy=Label.new()
 var meter=Label.new()
-var cost=Label.new()
 var instruments=VBoxContainer.new()
 var elapsed=0.
 var zoomed=false
@@ -43,8 +42,8 @@ func recenter():
 
 func mount(parent: Control):
 	name="FieldMonitor"
-	custom_minimum_size.x=386
-	add_theme_constant_override("separation",10)
+	custom_minimum_size.x=462
+	add_theme_constant_override("separation",14)
 	parent.add_child(self)
 	var sample=BackBufferCopy.new()
 	sample.copy_mode=BackBufferCopy.COPY_MODE_VIEWPORT
@@ -52,46 +51,39 @@ func mount(parent: Control):
 	add_child(sample)
 	var top=HBoxContainer.new()
 	add_child(top)
-	var tag=Label.new()
-	tag.text="●   实时取景"
+	tag.text="●   预览"
 	tag.size_flags_horizontal=SIZE_EXPAND_FILL
-	Ink.type(tag,Ink.BODY,16,Plate.MINT)
+	Ink.type(tag,Ink.BODY,23,Plate.MINT)
 	top.add_child(tag)
-	Ink.type(meter,Ink.INDEX,17,Ink.INK)
+	Ink.type(meter,Ink.INDEX,24,Ink.INK)
 	top.add_child(meter)
 	lens.name="LiveView"
-	lens.custom_minimum_size.y=192
+	lens.custom_minimum_size.y=268
 	lens.material=ShaderMaterial.new()
 	lens.material.shader=preload("res://shaders/settings_scope.gdshader")
 	add_child(lens)
 	var inspect=Button.new()
 	inspect.name="InspectDetail"
-	inspect.text="放大细节"
+	inspect.text="放大"
 	inspect.accessibility_name="切换取景放大"
 	inspect.toggle_mode=true
 	Plate.button(inspect)
-	inspect.add_theme_font_size_override("font_size",15)
+	inspect.add_theme_font_size_override("font_size",22)
 	inspect.mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	lens.add_child(inspect)
 	inspect.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	inspect.offset_left=-100; inspect.offset_right=-12; inspect.offset_top=-46; inspect.offset_bottom=-12
+	inspect.offset_left=-100; inspect.offset_right=-12; inspect.offset_top=-60; inspect.offset_bottom=-12
 	inspect.toggled.connect(func(on):
 		zoomed=on
-		inspect.text="恢复取景" if on else "放大细节"
+		inspect.text="还原" if on else "放大"
 		frame())
 	lens.resized.connect(frame)
 	visibility_changed.connect(sync)
 	sync()
 	add_child(instruments)
-	var heading=HBoxContainer.new()
-	add_child(heading)
-	title.size_flags_horizontal=SIZE_EXPAND_FILL
-	Ink.type(title,Ink.BODY,21,Plate.AMBER)
-	heading.add_child(title)
-	Ink.type(cost,Ink.BODY,15,Ink.MUTED)
-	heading.add_child(cost)
 	copy.size_flags_vertical=SIZE_EXPAND_FILL
-	Ink.type(copy,Ink.BODY,17,Color("d0d3cc"))
+	copy.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+	Ink.type(copy,Ink.BODY,23,Color("d0d3cc"))
 	copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	copy.add_theme_constant_override("line_spacing",4)
 	add_child(copy)
@@ -117,15 +109,19 @@ func frame():
 	var internal=Vector2i(resolution*view.scaling_3d_scale)
 	meter.text="3D   %d × %d     /     %d FPS"%[internal.x,internal.y,Engine.get_frames_per_second()]
 
-func explain(subject: String,details: String,load_hint: String=""):
-	title.text=subject
+func page(index: int,hint: String):
+	meter.visible=index in [1,4,5]
+	explain(hint)
+
+func explain(details: String,load_hint: String=""):
+	tag.text="●   "+("预览" if load_hint.is_empty() else load_hint)
 	copy.text=details
-	cost.text=load_hint
 
 func guide(control: Control,subject: String,details: String,load_hint: String=""):
-	var show_hint=explain.bind(subject,details,load_hint)
+	var show_hint=explain.bind(details,load_hint)
 	control.mouse_entered.connect(show_hint)
 	control.focus_entered.connect(show_hint)
+	if control.accessibility_name.is_empty(): control.accessibility_name=subject
 	control.accessibility_description=details
 	if control is OptionButton:
 		for part in control.get_parent().get_children():

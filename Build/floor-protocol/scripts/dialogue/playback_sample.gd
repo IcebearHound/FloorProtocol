@@ -17,12 +17,12 @@ func mount(game,trigger: Button):
 	key=trigger
 	key.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
 	key.offset_left=-121; key.offset_right=-14
-	key.offset_top=12; key.offset_bottom=58
+	key.offset_top=12; key.offset_bottom=68
 	key.name="HearCaption"
 	key.accessibility_name="试听字幕"
 	key.set_meta("ui_cue","")
 	mouse_filter=MOUSE_FILTER_IGNORE
-	custom_minimum_size.y=207
+	custom_minimum_size.y=324
 	clip_contents=true
 	caption=Textbox.new()
 	caption.name="SubtitleSample"
@@ -35,8 +35,8 @@ func mount(game,trigger: Button):
 	mark=Label.new()
 	mark.text="07    /    留言"
 	mark.add_theme_color_override("font_color",Color("e8d4b6"))
-	mark.add_theme_font_size_override("font_size",16)
-	mark.position=Vector2(37,22)
+	mark.add_theme_font_size_override("font_size",22)
+	mark.position=Vector2(37,17)
 	add_child(mark)
 	sample=AudioStreamPlayer.new(); sample.name="Line"; sample.bus="Voice"; sample.volume_db=-3.
 	sample.process_mode=Node.PROCESS_MODE_ALWAYS

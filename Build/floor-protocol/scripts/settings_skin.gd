@@ -2,35 +2,38 @@ extends RefCounted
 ## Control panels on the desk and in the field share the receiver's materials.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Glyphs=preload("res://scripts/campaign/phone_settings_icons.gd")
-const Rubber=preload("res://assets/fieldwork/vulcanite.png")
 const Zinc=preload("res://assets/fieldwork/old_zinc.png")
 const AMBER=Color("ffc486")
 const MINT=Color("8fd5bc")
 
 static func panel(in_field=false) -> StyleBox:
-	var face=Shell.new()
-	# The campaign already has a padded margin around its ScrollContainer.
-	face.set_content_margin_all(9. if in_field else 34.)
-	return face
+	var shade=StyleBoxFlat.new()
+	shade.bg_color=Color("060d11dc")
+	# Cover the extra canvas on wide displays; keep controls in the central safe area.
+	shade.set_expand_margin_all(3000)
+	shade.content_margin_left=30 if in_field else 56
+	shade.content_margin_right=shade.content_margin_left
+	shade.content_margin_top=20 if in_field else 40
+	shade.content_margin_bottom=shade.content_margin_top
+	return shade
 
-class Shell extends StyleBox:
-	const Brass=preload("res://assets/fieldwork/old_brass.png")
-	func _draw(item: RID,rect: Rect2):
-		var rs=RenderingServer
-		var edge=rect.grow(-3.)
-		var lip=rect.grow(-6.)
-		rs.canvas_item_add_rect(item,rect,Color("100e0d"))
-		Zinc.draw_rect(item,edge,false,Color("746c66"))
-		Brass.draw_rect(item,lip,false,Color("d4c1ad"))
-		rs.canvas_item_add_rect(item,lip.grow(-2.),Color("0c0b0b"))
-		Rubber.draw_rect(item,rect.grow(-13.),false,Color("414f52"))
-		rs.canvas_item_add_rect(item,rect.grow(-13.),Color("0a171ba6"))
-		for x in [rect.position.x+19,rect.end.x-19]:
-			for y in [rect.position.y+19,rect.end.y-19]:
-				var at=Vector2(x,y)
-				rs.canvas_item_add_circle(item,at+Vector2(0,1),5.,Color("0d0d0e"))
-				rs.canvas_item_add_circle(item,at,3.6,Color("95867a"))
-				rs.canvas_item_add_line(item,at-Vector2(2,1),at+Vector2(2,1),Color("211d18"),1.6,true)
+class SettingLine extends HBoxContainer:
+	func _ready():
+		custom_minimum_size.y=68
+		mouse_filter=MOUSE_FILTER_PASS
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+		get_viewport().gui_focus_changed.connect(focus_changed)
+
+	func focus_changed(_widget):
+		queue_redraw()
+
+	func _draw():
+		var focus=get_viewport().gui_get_focus_owner()
+		var hot=Rect2(Vector2.ZERO,size).has_point(get_local_mouse_position()) or (focus and is_ancestor_of(focus))
+		var area=Rect2(Vector2.ZERO,size)
+		draw_rect(area,Color("624834e6") if hot else Color("1d292ee6"))
+		if hot: draw_rect(Rect2(0,0,5,size.y),AMBER)
 
 class Exposure extends Control:
 	const Print=preload("res://assets/fieldwork/behind_glass.png")
@@ -82,7 +85,7 @@ class Sweep extends Control:
 		reference=tan(deg_to_rad(default_angle)*.5)
 		angle.value_changed.connect(func(_value): queue_redraw())
 		flip.toggled.connect(func(_down): queue_redraw())
-		custom_minimum_size=Vector2(130,124); slider=fader
+		custom_minimum_size=Vector2(130,134); slider=fader
 		mouse_default_cursor_shape=CURSOR_CROSS
 		tabs.add_child(self)
 		page.visibility_changed.connect(func(): visible=page.is_visible_in_tree())
@@ -134,7 +137,7 @@ class Sweep extends Control:
 		var label="移动鼠标试瞄"
 		if focusable and hovering: label="按住左键细看"
 		if phase>0.: label="× %.2f"%zoom
-		draw_string(Ink.BODY,Vector2(0,119),label,HORIZONTAL_ALIGNMENT_CENTER,size.x,15,AMBER if phase>0. else Ink.MUTED)
+		draw_string(Ink.BODY,Vector2(0,124),label,HORIZONTAL_ALIGNMENT_CENTER,size.x,21,AMBER if phase>0. else Ink.MUTED)
 
 static func rib(on: bool,fill: Color,focus=false):
 	var s=StyleBoxFlat.new()
@@ -160,25 +163,26 @@ static func button(b: Button,primary=false):
 	b.add_theme_color_override("font_color",Ink.INK if not primary else Color("1c1714"))
 	for state in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
 		b.add_theme_color_override(state,AMBER if not primary else Color("191411"))
-	b.add_theme_font_size_override("font_size",18)
+	b.add_theme_font_size_override("font_size",24)
 
 static func instrument(b: Button,icon: String):
 	b.icon=Glyphs.icon(icon)
-	b.add_theme_color_override("icon_normal_color",Ink.MUTED)
-	b.add_theme_color_override("icon_pressed_color",AMBER)
-	b.add_theme_color_override("icon_hover_pressed_color",AMBER)
-	b.add_theme_color_override("icon_hover_color",Ink.INK)
-	b.add_theme_constant_override("h_separation",13)
+	b.add_theme_constant_override("h_separation",14)
+	b.add_theme_font_size_override("font_size",28)
 	for state in ["normal","hover","pressed","hover_pressed"]:
 		var face=StyleBoxFlat.new()
 		var selected="pressed" in state
-		face.bg_color=Color("46372a") if selected else Color("253538") if state=="hover" else Color("192326")
-		face.content_margin_left=49
-		face.border_width_bottom=3 if selected else 1
-		face.border_color=AMBER if selected else Color("435155")
+		face.bg_color=AMBER if selected else Color("425054ab") if state=="hover" else Color("111b20aa")
+		face.content_margin_left=62
+		face.border_width_bottom=2
+		face.border_color=AMBER if selected else Color("7a817e")
 		b.add_theme_stylebox_override(state,face)
+		var color=Color("181511") if selected else Ink.INK
+		b.add_theme_color_override("icon_"+state+"_color",color)
+		b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",color)
+	b.add_theme_color_override("font_focus_color",Ink.INK)
+	b.custom_minimum_size.y=68
 	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size.y=56
 	b.set_meta("ui_cue","tab")
 
 static func fader(slider: HSlider):
@@ -226,14 +230,18 @@ class Fader extends Control:
 static func stepper(picker: OptionButton):
 	var line=picker.get_parent()
 	line.add_theme_constant_override("separation",6)
-	line.get_child(0).custom_minimum_size.x=152
+	line.get_child(0).custom_minimum_size.x=254
 	picker.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	picker.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	button(picker)
 	for state in ["normal","hover","pressed","hover_pressed"]:
 		var face=picker.get_theme_stylebox(state)
-		face.bg_color=Color("1a2529") if state=="normal" else Color("314045")
-		face.border_color=Color("364448")
+		face.bg_color=Color.TRANSPARENT
+		face.set_border_width_all(0)
+		face.shadow_size=0
+	picker.add_theme_icon_override("arrow",ImageTexture.create_from_image(Image.create(1,1,false,Image.FORMAT_RGBA8)))
+	picker.add_theme_font_size_override("font_size",26)
+	picker.get_popup().add_theme_font_size_override("font_size",23)
 	var advance=func(delta: int):
 		if picker.disabled: return
 		var next=clampi(picker.selected+delta,0,picker.item_count-1)
@@ -250,12 +258,13 @@ static func stepper(picker: OptionButton):
 		var left=delta<0
 		arrow.name="Previous" if left else "Next"
 		arrow.accessibility_name=picker.accessibility_name+("上一档" if left else "下一档")
-		arrow.custom_minimum_size.x=44
+		arrow.custom_minimum_size.x=62
 		arrow.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		arrow.focus_mode=Control.FOCUS_NONE
 		arrow.icon=Glyphs.vector(arrow.name,'<path d="M14 6l-6 6 6 6"/>' if left else '<path d="M10 6l6 6-6 6"/>')
 		arrow.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		button(arrow)
+		arrow.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 		arrow.add_theme_color_override("icon_normal_color",Ink.WARM)
 		arrow.add_theme_color_override("icon_hover_color",AMBER)
 		arrow.pressed.connect(advance.bind(delta))
