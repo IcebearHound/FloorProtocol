@@ -16,6 +16,8 @@ var note=""
 var lead=""
 var chapter=""
 var followup=""
+var bill
+var nav=[]
 
 func install(h,page: Dictionary):
 	hud=h
@@ -36,7 +38,6 @@ func install(h,page: Dictionary):
 		for i in followup.length():
 			if followup[i] in ["，","。","："] and absf(i-middle)<absf(pause-middle): pause=i
 		if pause>=0: followup=followup.insert(pause+1,"\n")
-	var nav=[]
 	if ACTIONS.has(set_piece.kind):
 		target=h.button(h.menu_controls,area(),"",inspect)
 		target.name="InspectKeepsake"
@@ -53,6 +54,13 @@ func install(h,page: Dictionary):
 		var again=choice("开始新旅程…",2,func(): h.request_new_campaign(h.game.campaign.start if h.game.campaign.enabled else h.game.campaign_loading.begin))
 		again.name="NewCampaignFromResult"
 		nav.append(again)
+	if page.has("water_bill"):
+		var jump=choice("",nav.size()-int(is_instance_valid(target)),ledger)
+		jump.name="LastWaterBill"
+		nav.append(jump)
+		bill=preload("res://scripts/campaign/last_water_bill.gd").new()
+		bill.install(h,page.water_bill,jump)
+		bill.closed.connect(put_away)
 	for i in nav.size():
 		var b=nav[i]
 		b.focus_neighbor_top=b.get_path_to(nav[i-1])
@@ -60,6 +68,30 @@ func install(h,page: Dictionary):
 		b.focus_neighbor_bottom=b.get_path_to(nav[(i+1)%nav.size()])
 		b.focus_next=b.focus_neighbor_bottom
 	nav[0].grab_focus.call_deferred()
+
+func ledger():
+	if bill==null or hud.closeout_expanded or not hud.modal.is_empty(): return
+	if bill.visible: bill.leave(); return
+	for control in nav: control.hide()
+	set_piece.details=true
+	bill.open()
+	hud.canvas.queue_redraw()
+
+func put_away():
+	for control in nav: control.show()
+	set_piece.details=false
+	bill.jump.grab_focus()
+	hud.canvas.queue_redraw()
+
+func reading() -> bool: return is_instance_valid(bill) and bill.visible
+
+func ledger_input(event: InputEventKey) -> bool:
+	if bill==null or hud.game.phase!="result" or hud.closeout_expanded or not hud.modal.is_empty() or not hud.menu_controls.is_visible_in_tree(): return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if code==KEY_J and event.pressed and not event.alt_pressed and not event.is_command_or_control_pressed():
+		if not event.echo: ledger()
+		return true
+	return reading() and bill.key(event)
 
 func choice(words: String,slot: int,callback: Callable) -> Button:
 	var b=hud.button(hud.menu_controls,Rect2(111,621+slot*55,234,47),words,callback)
@@ -86,7 +118,7 @@ func area() -> Rect2:
 	return Rect2(845,330,372,440)
 
 func inspect():
-	if not is_instance_valid(target) or hud.game.phase!="result" or not hud.modal.is_empty() or hud.closeout_expanded: return
+	if not is_instance_valid(target) or hud.game.phase!="result" or not hud.modal.is_empty() or hud.closeout_expanded or reading(): return
 	set_piece.examining=not set_piece.examining
 	target.position=area().position; target.size=area().size
 	target.accessibility_name=ACTIONS[set_piece.kind][int(set_piece.examining)]
@@ -108,6 +140,9 @@ func draw(page: Dictionary):
 	var screen=Rect2(0,0,1440,900)
 	hud.canvas.draw_texture_rect(set_piece.view.get_texture(),screen,false)
 	hud.canvas.draw_texture_rect(gradient,screen,false)
+	if reading():
+		hud.rect(screen,Color("070b0c9a"))
+		return
 	var details=hud.closeout_expanded
 	set_piece.details=details
 	if details: hud.rect(screen,Color("070b0cdd"))

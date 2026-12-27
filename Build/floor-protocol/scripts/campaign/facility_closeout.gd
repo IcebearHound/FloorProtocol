@@ -51,6 +51,8 @@ static func present(data: Dictionary) -> Dictionary:
 	if neighbors>=0: archived.append("互助邻居 %d 位"%neighbors)
 	if data.get("evidence") is Dictionary: archived.append("留存证据 %d 条"%data.evidence.size())
 	var page={"overview":overview,"details":details,"grade":grade,"summary":" · ".join(archived)}
+	var copy=preload("res://scripts/campaign/meter_record.gd").closing_copy(data)
+	if not copy.is_empty(): page["water_bill"]=copy
 	var line=preload("res://scripts/campaign/night_line.gd")
 	var note=line.postscript(data)
 	if not note.is_empty(): page["keepsake"]=line.keepsake(data)

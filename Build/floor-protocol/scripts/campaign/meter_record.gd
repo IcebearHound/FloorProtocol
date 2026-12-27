@@ -21,6 +21,13 @@ static func digits(view: Dictionary) -> String:
 static func tenth(view: Dictionary) -> int:
 	return posmod(int(view.get("seed",0)),7)+2
 
+# Never infer a final reading from a partial contact, clock or old save.
+static func closing_copy(view: Dictionary) -> Dictionary:
+	if view.get("stage","")!="complete" or not view.has("seed"): return {}
+	var e=view.get("evidence",{})
+	if not e is Dictionary or not e.has_all([SLIP,COPY,KNOCK]) or e.has(SEAL)==e.has(PARTS): return {}
+	return {"black":digits(view),"red":tenth(view),"sealed":e.has(SEAL)}
+
 static func phase(view: Dictionary) -> String:
 	var f=view.get("five_day",{})
 	var past=f.get("history",[])

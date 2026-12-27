@@ -341,13 +341,18 @@ func facility_recovery_action() -> Dictionary:
 
 func toggle_closeout_details():
 	if not is_instance_valid(closeout_more) or game.phase!="result" or not modal.is_empty(): return
+	if carriage and carriage.reading(): return
 	closeout_expanded=not closeout_expanded
 	if carriage and is_instance_valid(carriage.target): carriage.target.visible=not closeout_expanded
+	if carriage and is_instance_valid(carriage.bill): carriage.bill.jump.disabled=closeout_expanded
 	var title="交接详情" if facility_failure.is_empty() else "值班详情"
 	closeout_more.text="收起"+title if closeout_expanded else title
 	canvas.queue_redraw()
 
 func _unhandled_key_input(event: InputEvent):
+	if carriage and carriage.ledger_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if carriage and is_instance_valid(carriage.target) and carriage.target.is_visible_in_tree() and event.is_action_pressed("interact"):
 		carriage.inspect()
 		get_viewport().set_input_as_handled()

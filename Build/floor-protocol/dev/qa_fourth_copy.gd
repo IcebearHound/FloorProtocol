@@ -1,0 +1,108 @@
+extends "res://dev/qa_maintenance.gd"
+## Receipts are fixtures. Exercise the real result canvas, unhandled keys,
+## mouse capture on the wet fold, details, focus and both original endings.
+const Record=preload("res://scripts/campaign/meter_record.gd")
+const Result=preload("res://scripts/campaign/facility_closeout.gd")
+
+func run():
+	root.unfocusable=true
+	dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
+	if dir.is_empty(): quit(2); return
+	game=preload("res://dev/qa_isolated_game.gd").new(); game.name="FloorProtocol"
+	root.add_child(game)
+	await process_frame; await process_frame
+	c=game.campaign
+	for probe in [rail,floor_test]:
+		probe.game=game; probe.output_dir=dir; root.add_child(probe)
+	game.pointer=TestPointer.new(); game.pointer.game=game; game.pointer.focused=true
+	game.phase="result"; game.hud.canvas.show()
+	await journey("seal","seam")
+	await journey("strip","bowl")
+	await journey("","bowl")
+	game.hud.clear_menu()
+	await process_frame; await process_frame
+	print("FOURTH_COPY ",floor_test.checks.size()," checks ",floor_test.failed," failures")
+	game.request_quit()
+
+func photo(label: String):
+	if DisplayServer.get_name()=="headless": return
+	await process_frame; await RenderingServer.frame_post_draw
+	check(root.get_texture().get_image().save_webp(dir.path_join(label+".webp"),false,.95)==OK,"render "+label)
+
+func drag_paper(card: Control):
+	var from=card.get_global_transform_with_canvas()*Vector2(236,209)
+	var to=from-Vector2(0,185)
+	for i in 8:
+		var where=from.lerp(to,clampf((i-1.)/5.,0.,1.))
+		var e
+		if i in [0,7]:
+			e=InputEventMouseButton.new(); e.button_index=MOUSE_BUTTON_LEFT; e.pressed=i==0
+		else:
+			e=InputEventMouseMotion.new(); e.button_mask=MOUSE_BUTTON_MASK_LEFT
+		e.position=where; e.global_position=where
+		root.push_input(e,true)
+		await process_frame
+		if i==4: await photo("crease")
+	await process_frame
+
+func journey(verb: String,kind: String):
+	var book=c.State.new(); book.begin(1000043)
+	book.data.stage="complete"
+	book.data.route="elevator"
+	book.data.outcome="末班车驶离站台。所有乘客均已完成交接。"
+	book.data.facility_closeout={"train_checks":3,"registered_aboard":1,"transfer_aboard":0,"grade":"A / 可靠员工","facility_seconds":875}
+	if kind=="bowl": book.fact("morning_bowl","SAFE-07","早餐")
+	else:
+		book.data.five_day.branches.donation="donate"
+		book.fact("line_receipt","SAFE-07","夏禾")
+		book.fact("line_brake","07 回线","接通")
+	check(not Result.present(book.data).has("water_bill"),"no invented bill on an older shift")
+	for action in ["take","copy","heard",verb]:
+		if action.is_empty(): break
+		var receipt=Record.receipt(book.data,action)
+		book.fact(receipt[0],receipt[1],receipt[2])
+	var original=book.data.duplicate(true)
+	c.apply_completed_result(book.data)
+	var h=game.hud
+	h.show_result()
+	await process_frame; await process_frame
+	var stage=h.carriage.set_piece
+	var paper=h.carriage.bill
+	check(stage.kind==kind and is_instance_valid(h.carriage.target),"the other keepsake still belongs to this carriage")
+	if verb=="":
+		await tap(KEY_J)
+		check(not is_instance_valid(paper) and not h.carriage.reading() and not h.menu_controls.has_node("LastWaterBill"),"an abandoned slip has no fourth copy")
+		return
+	if not check(is_instance_valid(paper),"both finished decisions supply a copy"): return
+	check(paper.old.black=="0256" and paper.old.red==Record.tenth(original) and paper.old.sealed==(verb=="seal"),"same four drums, red tenth and choice as the house")
+	var broken=original.duplicate(true); broken.stage="home"
+	check(Record.closing_copy(broken).is_empty(),"no end receipt during a shift")
+	broken.stage="complete"
+	broken.evidence[Record.SEAL if verb=="strip" else Record.PARTS]={}
+	check(Record.closing_copy(broken).is_empty(),"contradictory finishes produce no epilogue")
+	await tap(KEY_E)
+	await create_timer(.93).timeout
+	check(stage.examining,"original prop opened")
+	await photo("carriage-"+verb)
+	if verb=="seal": await tap(KEY_J)
+	else: await click(paper.jump)
+	if not check(h.carriage.reading() and paper.turn.has_focus() and not h.carriage.target.visible and stage.details,"only the copy receives input"): return
+	check(not paper.opened and not paper.turn.accessibility_name.contains("一百升"),"no hidden text announced before lifting")
+	await photo("receipt-"+verb)
+	if verb=="strip": await drag_paper(paper.tug)
+	else: await tap(KEY_E)
+	await create_timer(.79).timeout
+	check(paper.opened and paper.depth==1. and paper.turn.accessibility_name.contains("一百升"),"the fourth copy and its spoken text agree")
+	check(paper.reply()[0].contains("铜") and stage.examining,"no click through the paper")
+	await photo("reveal-"+verb)
+	await click(paper.turn)
+	await create_timer(.75).timeout
+	check(not paper.opened and paper.depth==0.,"a second lift puts the carbon back")
+	await tap(KEY_ESCAPE)
+	check(not h.carriage.reading() and paper.jump.has_focus() and stage.examining and h.carriage.target.visible,"escape restores focus and the exact prop")
+	await click(h.closeout_more); await tap(KEY_J); await tap(KEY_E)
+	check(h.closeout_expanded and not h.carriage.reading() and stage.examining,"no spill into the existing details")
+	await tap(KEY_ESCAPE)
+	await tap(KEY_J); await tap(KEY_J)
+	check(not h.closeout_expanded and not h.carriage.reading() and not h.menu_controls.get_node("LastWaterBill").disabled,"J can reopen and close the final page")
+	check(book.data==original,"presentation never rewrites evidence or the frozen grade")
