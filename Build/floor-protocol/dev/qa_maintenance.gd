@@ -183,7 +183,12 @@ func originals() -> bool:
 	if not check(p.inventory.equipped=="tapes" and p.inventory.tape_ids==originals_held and not p.inventory.busy(p) and not p.inventory.bag_open and not p.has_meta("physical_container"),"restore tapes and hand, retire stale interaction"): return false
 	for number in [1,2,1]:
 		c.phone_facility.use_item("tapes")
-		if not check(game.hud.notice.begins_with("录音 %02d"%number),"play back tape %02d"%number): return false
+		# A belt replay no longer writes a HUD toast. Verify the actual
+		# local stream and side rather than the retired text notification.
+		var deck=game.hud.recorder
+		var side=number-1
+		var audible=deck.selected==side and deck.voice.playing and not deck.voice.stream_paused
+		if not check(audible and deck.voice.stream.resource_path==deck.Tapes.SOURCES[side] and not deck.transmission and not deck.open,"play back tape %02d"%number): return false
 	return true
 
 func drill():

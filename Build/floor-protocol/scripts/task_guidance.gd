@@ -9,6 +9,7 @@ var refresh_at=0.0
 var last_stock=-1
 var last_dispatch=-1
 var route_at=0.0
+var turns=preload("res://scripts/route_compass.gd").new()
 var waypoint=Vector3.ZERO
 var route_points=PackedVector2Array()
 var routed=false
@@ -200,7 +201,7 @@ func presentation_signature() -> int:
 
 func point_at(key: String):
 	if selected==key: return
-	selected=key; route_at=0; routed=false; route_points.clear()
+	selected=key; route_at=0; routed=false; route_points.clear(); turns.clear()
 	if game.world.targets.has(key): waypoint=game.world.targets[key].position
 
 func track(key: String):
@@ -282,8 +283,12 @@ func _process(_delta):
 			if manual_target==Care.KEY: manual_target=""
 			refresh_at=0.
 	if now>=refresh_at: refresh(); refresh_at=now+.3
-	if now>=route_at and selected!="" and is_instance_valid(game.local_player) and not game.local_player.captured:
-		update_route(); route_at=now+1.0
+	if selected=="" or not is_instance_valid(game.local_player) or game.local_player.captured: return
+	if now>=route_at: update_route()
+	elif routed and game.world.targets.has(selected) and turns.due(now,self,game.local_player):
+		var subject=game.world.targets[selected].position
+		if subject.distance_squared_to(turns.focus)>.04 or in_reach(game.local_player,selected,3.) or not turns.steer(self,game.local_player,now):
+			update_route()
 
 func in_reach(p,key: String,distance: float) -> bool:
 	var target=game.world.targets[key].position
@@ -301,6 +306,9 @@ func can_aim(pos: Vector3,key: String) -> bool:
 	return not hit.is_empty() and hit.collider==target.area
 
 func update_route():
+	var now=Time.get_ticks_msec()*.001
+	route_at=now+turns.REPLAN
+	turns.clear()
 	route_points.clear()
 	routed=false
 	if not game.world.targets.has(selected): return
@@ -332,20 +340,16 @@ func update_route():
 		if campaign_facility() and not can_aim(Vector3(candidate.cell.x*.5,0,candidate.cell.y*.5),selected): continue
 		var path=game.nav.get_id_path(from,candidate.cell)
 		if path.is_empty(): continue
-		if campaign_facility():
-			for cell in path: route_points.append(Vector2(cell)*.5)
-		if path.size()>1:
-			waypoint=Vector3(path[1].x*.5,1.25,path[1].y*.5); routed=true
-		for i in range(1,mini(path.size(),15)):
-			var pos=Vector3(path[i].x*.5,1.25,path[i].y*.5)
-			if not game.clear_line(p.position+Vector3(0,1.25,0),pos): break
-			waypoint=pos; routed=true
+		turns.build(game,path,target)
+		if campaign_facility(): route_points=turns.steps
+		if path.size()>1: turns.steer(self,p,now)
 		return
 
 func draw(h):
 	var p=game.local_player
 	if game.ui_block or p.monitor or p.hidden or p.captured or h.modal!="" or h.rules_visible or h.backpack.visible: return
 	if selected=="" or not game.world.targets.has(selected): return
+	if campaign_facility(): return # The field instrument draws an occlusion-safe marker.
 	var job={}
 	for entry in entries:
 		if entry.key==selected: job=entry; break

@@ -8,6 +8,10 @@ const MINT=Color("89e2ce")
 const RED=Color("ff8063")
 const SMOKE=Color("0a1014db")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const NUM=preload("res://assets/fonts/Oswald-Variable.ttf")
+const Ink=preload("res://scripts/campaign/field_ink.gd")
+const Bearing=preload("res://scripts/travel_bearing.gd")
+const Pin=preload("res://scripts/shift_strip.gd")
 const EDGE=Color("56605f")
 
 static func keycap(h,at: Vector2,key: String):
@@ -15,49 +19,66 @@ static func keycap(h,at: Vector2,key: String):
 	h.rect(Rect2(at,Vector2(23,23)),Color("101519ed"),Color("998f81"))
 	h.canvas.draw_string(h.font,at+Vector2(0,17),key,HORIZONTAL_ALIGNMENT_CENTER,23,16,PAPER)
 
-static func needle(h,guide,p,job: Dictionary,ink: Color):
-	var center=Vector2(85,83)
+static func needle(h,guide,p,job: Dictionary,ink: Color,center:=Vector2(85,83)):
 	var destination: Vector3=guide.waypoint if guide.routed else job.pos
-	var v=destination-p.position
-	var angle=wrapf(atan2(-v.x,-v.z)-p.yaw,-PI,PI)
-	var tip=Vector2.UP.rotated(-angle)
-	var dot=h.canvas
-	dot.draw_circle(center,35.,Color("0a1014"))
-	dot.draw_arc(center,34.,0,TAU,52,EDGE,1.4,true)
-	for i in 12:
-		var ray=Vector2.UP.rotated(i*PI/6)
-		h.line(center+ray*27,center+ray*31,DIM if i%3==0 else EDGE,1.3)
-	dot.draw_arc(center,34.,-PI/2-angle-.32,-PI/2-angle+.32,12,ink,3.4,true)
+	var tip=Bearing.planar(destination-p.position,p.yaw)
+	var c=h.canvas
+	c.draw_circle(center,35.,Color("071013bc"),true,-1.,true)
+	c.draw_circle(center,34.5,Color("d2e1de8a"),false,1.15,true)
+	for i in 24:
+		var ray=Vector2.UP.rotated(i*PI/12)
+		h.line(center+ray*(26 if i%6==0 else 30),center+ray*32,PAPER if i%6==0 else Color("a0b3b8af"),1.35)
+	if tip==Vector2.ZERO:
+		Signs.stamp(c,center,Signs.symbol(job.key),25,ink)
+		return
 	var side=tip.orthogonal()
-	dot.draw_colored_polygon(PackedVector2Array([center+tip*22.,center-tip*13.+side*12.,center-tip*6.,center-tip*13.-side*12.]),ink)
-	if not guide.routed: dot.draw_circle(center-tip*12.,2.,ink)
+	c.draw_arc(center,34.5,tip.angle()-.31,tip.angle()+.31,17,ink,3.5,true)
+	for i in [-1.,1.]:
+		var facet=PackedVector2Array([center+tip*23.,center-tip*13.+side*(11.6*i),center-tip*5.])
+		c.draw_colored_polygon(facet,ink if i>0 else ink.darkened(.24))
+	if not guide.routed: c.draw_circle(center-tip*13.,2.3,ink,true,-1.,true)
 
 static func fuse(h,x: float,y: float,ready: bool,installed: bool):
-	var color=MINT if installed else AMBER if ready else EDGE
-	h.rect(Rect2(x+3,y+4,12,30),Color(color,.16),color)
-	for dy in [0,31]: h.rect(Rect2(x,dy+y,18,7),color)
+	var c=h.canvas
+	var color=MINT if installed else AMBER if ready else Color("c0ccc5ae")
+	c.draw_rect(Rect2(x+2.,y+4.,10.,24.),Color("0a1519bb"))
+	c.draw_rect(Rect2(x+2.,y+4.,10.,24.),color,false,1.3)
+	for dy in [0,26]: c.draw_rect(Rect2(x,dy+y,14,6),color)
 	if ready:
-		h.line(Vector2(x+9,y+6),Vector2(x+9,y+32),color,3)
-		h.line(Vector2(x+9,y+11),Vector2(x+9,y+27),PAPER,1.)
+		h.line(Vector2(x+7,y+6),Vector2(x+7,y+26),color,4.)
+		h.line(Vector2(x+7,y+10),Vector2(x+7,y+22),PAPER,1.25)
+	if installed:
+		h.line(Vector2(x+2,y+36),Vector2(x+12,y+36),color,2.)
+
+static func number(c: CanvasItem,at: Vector2,value: String,px: int,ink: Color):
+	c.draw_string(NUM,at,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ink)
 
 static func clock(h,remaining: float):
 	var ink=RED if remaining<90 else PAPER
-	var center=Vector2(1277,59)
+	var center=Vector2(1257,54)
 	var seconds=ceili(maxf(0.,remaining))
-	h.rect(Rect2(1248,34,150,50),SMOKE)
-	h.canvas.draw_arc(center,13.,0,TAU,28,EDGE,2.,true)
-	h.canvas.draw_arc(center,13.,-PI/2,-PI/2+TAU*clampf(remaining/1800.,0.,1.),40,ink,2.,true)
+	var emergency=h.game.state.get("blackout",false) and h.game.guidance.campaign_facility()
+	var c=h.canvas
+	Ink.corner(c,Rect2(1440,0,-292,160 if emergency else 120))
+	Ink.shade(c,Rect2(1250,44,140,23))
+	c.draw_circle(center,13.,Color("728181"),false,2.25,true)
+	c.draw_arc(center,13.,-PI/2,-PI/2+TAU*clampf(remaining/1800.,0.,1.),42,ink,2.3,true)
 	h.line(center,center+Vector2(0,-8),ink,2)
-	h.line(center,center+Vector2(6,4),ink,2)
-	h.text(Vector2(1304,68),"%02d:%02d"%[seconds/60,seconds%60],24,ink)
+	h.line(center,center+Vector2(5,3),ink,2)
+	h.text(Vector2(1280,60),"封楼",17,ink)
+	number(c,Vector2(1326,65),"%02d:%02d"%[seconds/60,seconds%60],27,ink)
+	if emergency:
+		Ink.shade(c,Rect2(1305,80,80,13))
+		Signs.stamp(c,Vector2(1310,86),"power",18,RED)
+		h.text(Vector2(1326,92),"应急供电",16,RED)
 
 static func dispatch(h,guide,p,job: Dictionary,objective: String):
 	var g=h.game; var s=g.state; var car=g.director.Car
 	var waiting=s.elapsed<s.elevator_ready_at
 	var ink=AMBER if waiting else MINT
 	var full=car.aboard(s,p)
-	h.rect(Rect2(42,34,349,98),SMOKE)
-	h.line(Vector2(42,34),Vector2(42,132),ink,3.)
+	Ink.corner(h.canvas,Rect2(0,0,541,249))
+	Ink.shade(h.canvas,Rect2(123,49,231,61))
 	if not full:
 		needle(h,guide,p,job,ink)
 	else:
@@ -89,6 +110,49 @@ static func dispatch(h,guide,p,job: Dictionary,objective: String):
 	if full and s.has("lift_full_at"):
 		h.rect(Rect2(42,129,349*clampf((s.elapsed-s.lift_full_at)/car.DWELL,0.,1.),3),ink)
 
+static func mode(guide,job: Dictionary) -> String:
+	if job.key=="medical_station": return "急救路线"
+	if job.key=="rescue": return "紧急救援"
+	if job.optional: return "支线"
+	if job.key in ["campaign_manifest","campaign_service","facility_inlet","facility_outlet","relay_pump"]: return "泵房维护道"
+	if job.key in ["reception","archive","order_console_5","exit","dossier"]: return "正门电梯"
+	return "泵房维护道" if guide.prefer_maintenance else "正门电梯"
+
+static func landmark(h,g,p,job,ink):
+	# Bare route cells are not objects. Pin only the visible face of a
+	# doorway or an actual usable target, never a floating point in a wall.
+	var guide=g.guidance
+	var door=guide.turns.threshold
+	if p.task_hold or h.interaction_indicator.visible or p.hidden or p.captured: return
+	if door=="" and (guide.routed or p.position.distance_squared_to(job.pos)>36.): return
+	var target=guide.waypoint if not door.is_empty() else job.pos
+	var screen=Pin.projection(p.camera,target,h.canvas.scale,false)
+	if screen==Vector2.INF: return
+	var key=door if not door.is_empty() else job.key
+	if not guide.can_aim(p.position,key): return
+	var c=h.canvas
+	Ink.shade(c,Rect2(screen-Vector2(8,12),Vector2(16,10)))
+	for d in [-1.,1.]:
+		var point=screen+Vector2(d*8,-7.)
+		c.draw_line(point,screen,Color("071014"),4.5,true)
+		c.draw_line(point,screen,ink,2.4,true)
+
+static func route(h,guide,p,job,ink):
+	var c=h.canvas
+	var door=guide.turns.threshold
+	var show_gate=not door.is_empty() and not h.game.world.doors[door].opened
+	var label=mode(guide,job)
+	Signs.stamp(c,Vector2(138,47),Signs.symbol(job.key),19,ink)
+	h.text(Vector2(155,53),label,16,DIM)
+	var edge=168+h.font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+	var meters=roundi(p.position.distance_to(job.pos))
+	number(c,Vector2(edge,54),"%d m"%meters,18,ink)
+	if show_gate:
+		edge+=61
+		h.line(Vector2(edge-8,39),Vector2(edge-8,54),Color("91989391"))
+		Signs.stamp(c,Vector2(edge+10,47),"door",17,MINT)
+		h.text(Vector2(edge+26,53),guide.turns.passage,16,MINT)
+
 static func draw(h,objective: String):
 	var g=h.game; var guide=g.guidance; var state=g.state; var p=g.local_player
 	clock(h,state.remaining)
@@ -97,32 +161,33 @@ static func draw(h,objective: String):
 	if job.key=="exit" and g.director.Car.called(state):
 		dispatch(h,guide,p,job,objective)
 		return
-	var ink=RED if job.key=="rescue" else Color("87e2c5") if job.key=="medical_station" else AMBER
-	var fuse_job=job.get("cue",{}).get("fuses",false) and not state.fuses_installed
-	var width=clampf(h.font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x+124,344,644)
-	var right=42.+width
-	h.rect(Rect2(42,34,width+(68 if fuse_job else 0),98),SMOKE)
-	h.line(Vector2(42,34),Vector2(42,132),ink,3.)
-	needle(h,guide,p,job,ink)
-	var meters=roundi(p.position.distance_to(job.pos))
-	Signs.stamp(h.canvas,Vector2(145,63),Signs.symbol(job.key),20,ink)
-	h.text(Vector2(162,69),"急救路线" if job.key=="medical_station" else "泵房维护道" if guide.prefer_maintenance else "正门电梯",16,DIM)
-	h.text(Vector2(264,69),"%d m"%meters,18,ink)
-	h.text(Vector2(136,106),objective,20,PAPER)
-	if fuse_job:
-		h.line(Vector2(right-6,52),Vector2(right-6,114),EDGE)
+	var ink=RED if job.key=="rescue" else MINT if job.key=="medical_station" else AMBER
+	var tubes=job.get("cue",{}).get("fuses",false) and not state.fuses_installed
+	var c=h.canvas
+	var size=h.font.get_string_size(objective,HORIZONTAL_ALIGNMENT_LEFT,-1,21)
+	var right=roundf(132.+size.x)
+	var width=maxf(422.,right+(76 if tubes else 15))
+	var advice=not h.interaction_indicator.visible and not p.task_hold and (state.elapsed<12. or p.velocity.length_squared()<.13)
+	Ink.corner(c,Rect2(0,0,width*1.42,236 if advice or p.exposure>=20 else 190))
+	Ink.shade(c,Rect2(124,37,maxf(188.,width-146.),58))
+	needle(h,guide,p,job,ink,Vector2(77,71))
+	route(h,guide,p,job,ink)
+	h.text(Vector2(129,90),objective,21,PAPER)
+	if tubes:
 		var fitted=int(state.get("fuses_inserted",0))
 		var ready=fitted+int(state.get("team_fuses",0))
-		for i in 2: fuse(h,right+10+i*27,64,i<ready,i<fitted)
+		h.line(Vector2(right+14,67),Vector2(right+14,97),Color("9dada587"))
+		for i in 2: fuse(h,right+31+i*22,66,i<ready,i<fitted)
 	if p.exposure>=20:
 		var alert=RED if p.exposure>=65 else AMBER
-		h.rect(Rect2(42,136,width,35),SMOKE)
-		h.text(Vector2(53,159),"身份暴露" if p.exposure>=65 else "正在被留意",16,alert)
-		h.line(Vector2(164,153),Vector2(right-18,153),EDGE,4)
-		h.line(Vector2(164,153),Vector2(164+(right-182)*clampf(p.exposure/100.,0.,1.),153),alert,4)
-	elif not h.interaction_indicator.visible and not p.task_hold:
-		h.rect(Rect2(42,136,222,35),SMOKE)
-		keycap(h,Vector2(50,142),"R")
-		h.text(Vector2(80,159),"路线图",15,PAPER)
-		keycap(h,Vector2(140,142),"["); keycap(h,Vector2(167,142),"]")
-		h.text(Vector2(196,159),"切目标",15,DIM)
+		Ink.shade(c,Rect2(53,121,255,15))
+		h.text(Vector2(48,133),"身份暴露" if p.exposure>=65 else "正在被留意",16,alert)
+		h.line(Vector2(143,127),Vector2(305,127),EDGE,4)
+		h.line(Vector2(143,127),Vector2(143+162*clampf(p.exposure/100.,0.,1.),127),alert,4)
+	elif advice:
+		Ink.shade(c,Rect2(55,121,204,14))
+		keycap(h,Vector2(47,115),"R")
+		h.text(Vector2(77,132),"路线图",15,PAPER)
+		keycap(h,Vector2(142,115),"["); keycap(h,Vector2(169,115),"]")
+		h.text(Vector2(201,132),"切换目标",15,DIM)
+	landmark(h,g,p,job,ink)

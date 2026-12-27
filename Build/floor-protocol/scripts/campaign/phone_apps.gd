@@ -133,7 +133,7 @@ func tasks():
 		var layout=grid(c.panel_body,440)
 		for job in c.game.guidance.catalogue():
 			var body=card(layout,job.label,"可选任务" if job.optional else "撤离主线")
-			action(body,"追踪这项任务",func(): c.game.guidance.selected=job.key; c.game.guidance.route_at=0; c.close_panel(),"track")
+			action(body,"追踪这项任务",func(): c.game.guidance.refresh(); c.game.guidance.track(job.key); c.close_panel(),"track")
 		return
 	tabs(c.panel_body,["进行中","已完成","全部"],task_filter,func(value): task_filter=value; phone.open("tasks",false))
 	var layout=grid(c.panel_body,460)

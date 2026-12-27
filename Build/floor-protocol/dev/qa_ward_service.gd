@@ -65,11 +65,12 @@ func pupil(eye: Camera3D,ref: Node3D,side: float):
 	var from=ref.global_position+Vector3(side*.704,-.033,1.06)
 	floor_test.pose(Vector3(from.x,0,from.z),at)
 	var shot=await take(eye,from,at-Vector3.UP*.037,"left" if side<0 else "right")
+	var raster=Vector2(shot.get_size())/root.get_visible_rect().size
 	var stripe: Array[float]=[]
 	for i in range(-33,34):
 		var color=0.
 		for dy in [-2.,0.,2.]:
-			var xy=Vector2i(eye.unproject_position(at+Vector3(i,dy,0)*factor))
+			var xy=Vector2i(raster*eye.unproject_position(at+Vector3(i,dy,0)*factor))
 			color+=shot.get_pixelv(xy).get_luminance()/3.
 		stripe.append(color)
 	var threshold=lerpf(stripe.min(),stripe.max(),.46)

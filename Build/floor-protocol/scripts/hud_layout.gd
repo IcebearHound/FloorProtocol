@@ -130,7 +130,7 @@ static func draw(h):
 	elif g.is_yellow(): h.text(Vector2(651,200),"关闭手电",20,AMBER,true)
 	elif s.get("rules",[]).has("quiet") and fmod(s.get("elapsed",0),72)>=52:
 		h.text(Vector2(658,200),"静默时段",17,FADED,true)
-	if s.get("blackout",false): h.text(Vector2(1237,93),"应急供电",14,RED)
+	if s.get("blackout",false) and not g.guidance.campaign_facility(): h.text(Vector2(1237,93),"应急供电",14,RED)
 	if p.badge and not p.monitor:
 		h.rect(Rect2(1102,586,258,153),Color("e7dcc7"),Color("545356"))
 		h.text(Vector2(1120,620),"夜间临时工作证",19,Color("302924"))

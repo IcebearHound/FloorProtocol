@@ -63,10 +63,12 @@ static func shift(h,g,p):
 
 static func paint(h,p,alerts: Array,icons: Dictionary,intro=false):
 	if alerts.is_empty(): return
-	var x=720-alerts.size()*98
+	var x=724-alerts.size()*111
 	for a in alerts:
 		var at=Vector2(x+28,62); var color=a[2]
-		h.rect(Rect2(x,36,188,52),Color("0a0e12ed"))
+		var panel=Rect2(x,36,214,52)
+		h.rect(panel,Color("0a1014eb"))
+		h.rect(Rect2(x,86,214,2),Color(color,.55))
 		h.canvas.draw_arc(at,20.,0,TAU,36,Color("434743"),2.,true)
 		if a[4]>0: h.canvas.draw_arc(at,20.,-PI/2,-PI/2+TAU*a[3]/a[4],36,color,2.35,true)
 		h.canvas.draw_texture_rect(icons[a[0]],Rect2(at-Vector2(13,13),Vector2(26,26)),false,color)
@@ -81,5 +83,7 @@ static func paint(h,p,alerts: Array,icons: Dictionary,intro=false):
 				h.rect(Rect2(x+56,49,width,26),color)
 				h.canvas.draw_string(h.font,Vector2(x+56,68),key,HORIZONTAL_ALIGNMENT_CENTER,width,17,Color("111719"))
 			h.text(Vector2(x+63+width,69),"蹲下" if key=="Ctrl" else "关手电",17,color)
-		if a[4]>0: h.text(Vector2(x+151,69),"%02d"%ceili(a[3]),18,color)
-		x+=196
+		if a[4]>0:
+			h.line(Vector2(x+171,52),Vector2(x+171,72),Color(color,.44))
+			h.canvas.draw_string(preload("res://assets/fonts/Oswald-Variable.ttf"),Vector2(x+172,70),"%02d"%ceili(a[3]),HORIZONTAL_ALIGNMENT_CENTER,40,20,color)
+		x+=222

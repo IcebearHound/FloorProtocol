@@ -96,7 +96,8 @@ func _draw():
 			center.y+=9
 		draw_string(Ink.BODY,center+Vector2(-26,5),ROOMS[kind],HORIZONTAL_ALIGNMENT_CENTER,52,13,tint)
 	if guide.routed and guide.route_points.size()>1:
-		var trace: PackedVector2Array=transform*guide.route_points
+		var trace: PackedVector2Array=transform*guide.route_points.slice(guide.turns.start)
+		trace[0]=start
 		draw_polyline(trace,Color("151e25b0"),5.,true)
 		draw_polyline(trace,HONEY,2.,true)
 	# Paint the selected job last; a nearby optional stop can never hide it.
