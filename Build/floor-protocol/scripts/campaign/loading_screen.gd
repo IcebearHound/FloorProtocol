@@ -490,7 +490,7 @@ func queue_surfaces(prime_visibility: bool=false):
 	if not is_instance_valid(staging_view): return
 	var renderer=RenderingServer.get_current_rendering_method()
 	if renderer!="forward_plus" and not (prime_visibility and renderer=="gl_compatibility" and game.get_viewport().use_occlusion_culling): return
-	if load("res://scripts/campaign/startup_scene_cache.gd").recording: return
+	if Cache.recording: return
 	# Give the shared occluders one empty draw to start building while we
 	# fit the lamps. Otherwise GLES compiles the hidden street in room one.
 	if renderer=="gl_compatibility": staging_view.use_occlusion_culling=true
@@ -527,7 +527,9 @@ func warm_startup_map(ticket: int) -> bool:
 		# the first live frame forces a large pipeline flush. Spread the
 		# static pass over shadow preparation. The normal bind still covers
 		# new objects and any settings changes during the loading screen.
-		if RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").recording:
+		if RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless" and not Cache.recording:
+			# Submit changed receivers before the first real room view.
+			queue_surfaces()
 			if game.render_quality_ticket==null or game.render_quality_ticket.done:
 				game.render_quality_ticket=game.DeferredQuality.scene_deferred(staged,game.graphics_quality,5000,game.graphics_detail)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
@@ -988,6 +990,13 @@ func prepare_neighborhood(ticket: int):
 	trace.mark("shell/instantiate")
 	prepared_map.hide(); prepared_map.process_mode=Node.PROCESS_MODE_DISABLED
 	staging_parent().add_child(prepared_map)
+	# The shared round builds its facility just before handoff. Request
+	# its dual-paraboloid shadow variant before the first street batch so
+	# Forward+ won't revisit the entire city when the fixtures arrive.
+	if is_instance_valid(staging_view) and not game.facility_ready and not Cache.recording and RenderingServer.get_current_rendering_method()=="forward_plus":
+		var fixture=RenderingServer.omni_light_create()
+		RenderingServer.light_omni_set_shadow_mode(fixture,RenderingServer.LIGHT_OMNI_SHADOW_DUAL_PARABOLOID)
+		RenderingServer.free_rid(fixture)
 	trace.mark("shell/attach")
 	await get_tree().process_frame
 	if ticket!=generation: return

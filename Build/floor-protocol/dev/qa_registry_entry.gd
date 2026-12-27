@@ -198,6 +198,7 @@ func enter(loader,ticket: int,at: int):
 	var span=-1
 	var reveal=false
 	var ready_floor=false
+	var before_facility=-1
 	var shared_visibility=false
 	var misses=0
 	var cuts=preload("res://scripts/campaign/vent_geometry_cut.gd")
@@ -215,6 +216,7 @@ func enter(loader,ticket: int,at: int):
 				check(street!=null and not street.pages.is_empty() and loader.resources.has_all(Array(street.pages)),"thermal load follows all street pages")
 		if loader.progress.value>=98. and not ready_floor:
 			ready_floor=true
+			before_facility=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))
 			misses=cuts.cache_misses
 		if game.phase=="playing" and loader.busy:
 			shift=true
@@ -249,6 +251,8 @@ func enter(loader,ticket: int,at: int):
 	measurements.play_ms=rendered-started
 	measurements.start_ms=rendered-at
 	measurements.longest_frame_ms=longest_draw
+	if before_facility>=0:
+		measurements.handoff_surface_compiles=int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE))-before_facility
 	# A blocking final draw can overshoot the deadline after the last poll.
 	check(measurements.start_ms<=ENTRY_BUDGET_MS,"first playable draw within the entry budget")
 	measurements.cache=loader.startup_package_path
