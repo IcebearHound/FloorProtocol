@@ -349,9 +349,17 @@ func drop_selected() -> bool:
 	return true
 
 func input(event: InputEvent) -> bool:
-	if c.active and is_instance_valid(belt):
+	var night=not c.active and c.game.guidance.campaign_facility()
+	if (c.active or night) and is_instance_valid(belt):
+		if night and event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_N:
+			return belt.advance(self,1,1.,Time.get_ticks_msec())
 		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-			return belt.turn(self,event,Time.get_ticks_msec())
+			return belt.turn(self,event,Time.get_ticks_msec()) or night
+		if night and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+			var carrier=c.game.local_player
+			if carrier.inventory.equipped=="tapes" and belt.allowed(c,carrier):
+				use("tapes")
+				return true
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not c.game.ui_block and c.game.pointer.gameplay() and is_instance_valid(c.game.local_player):
 		var held=c.game.local_player.inventory.equipped
 		if held!="none" and held!="phone" and c.game.local_player.inventory.available(held,c.game.local_player):
@@ -419,6 +427,12 @@ func quick_hint(held: String) -> String:
 func use_target(held: String) -> String:
 	# An item from the main pocket is not bound to the last numbered slot.
 	# T and the HUD must agree, especially when that slot contains medicine.
+	if not c.active:
+		# Nothing in the hand means nothing to use. Tab, H, X and Z
+		# remain explicit actions even when an old slot still has stock.
+		if held in ["","none"]: return ""
+		var p=c.game.local_player
+		return held if is_instance_valid(p) and p.inventory.available(held,p) else ""
 	if c.active and held=="rattle": return held
 	if c.active and held not in ["none","phone"] and not quick.has(held):
 		return held if has_inventory_use(held) or held=="flashlight" else ""
@@ -445,7 +459,10 @@ func quick_cue(held: String) -> Dictionary:
 		var title=item_title(item)
 		if not c.active:
 			if not has_inventory_use(item): return Action.cue(&"held","",title,title)
-			if held==item and item in ["aid","lure","battery","tool","detector","case"]:
+			if item=="fuse": return Action.cue(&"equip","T","T 收起保险丝","收起保险丝")
+			if item=="tapes": return Action.cue(&"use","LMB|T","左键 / T 回放原带","回放原带")
+			if item=="badge": return Action.cue(&"use","Q","按住 Q 出示工作证","出示证件")
+			if held==item and item in ["aid","lure","battery","tool","detector"]:
 				return Action.cue(&"use","LMB|T","左键 / T 使用 "+title,title)
 			return Action.cue(&"use","T","T 使用 "+title,title)
 		if allows_food_right_click(item) and has_inventory_use(item):
@@ -456,6 +473,7 @@ func quick_cue(held: String) -> Dictionary:
 	# The held object name is real state, not a function label.
 	if held not in ["none","blueprint"] and not quick.has(held) and cached_contents.get(held,0)>0:
 		return Action.cue(&"held","","手中 · "+item_title(held),item_title(held))
+	if not c.active and item.is_empty(): return Action.cue(&"")
 	return Action.cue(&"empty_slot") if item.is_empty() else Action.cue(&"","",item_title(item),item_title(item))
 func attach_backpacks():
 	for p in c.game.players.values():

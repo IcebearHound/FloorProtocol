@@ -270,6 +270,7 @@ func line(text: String,size: int=18):
 	var l=c.label(text,size); l.add_theme_color_override("font_color",apps.INK); c.panel_body.add_child(l); return l
 func reset_layout(reset_theme: bool=true):
 	juxin.clear_chrome()
+	c.panel.material=null
 	c.panel.modulate=Color.WHITE
 	if reset_theme or device.raised: device.dismiss(false)
 	camera_app.stop(); c.panel.scale=Vector2.ONE; c.panel.rotation=0
@@ -359,7 +360,8 @@ func open(page: String,sound: bool=true):
 	apps.entry=null; apps.chat_body=null; apps.shop_search=null
 	lock.field=null; lock.dots=null; lock.message=null; lock.pin_submit=Callable()
 	c.actions.finish(); c.handbook.page=page; c.modal_key="handbook"; c.clear_panel(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
-	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot"],c.panel,c.game.campaign_loading)
+	c.panel.material=null
+	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot"],c.panel,c.game.campaign_loading,page=="inventory")
 	trace_response("clear_and_show")
 	var bag=page in ["inventory","fridge"]
 	var screen=c.panel.get_parent().size

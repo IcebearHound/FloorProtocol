@@ -56,7 +56,11 @@ func install(sheet,holder: HBoxContainer):
 		tabs.append(b); add_child(b)
 
 func refresh_device():
-	if is_instance_valid(wheel): wheel.visible=not Pad.active and phone.c.active and phone.c.public.get("stage","")=="home"
+	if not is_instance_valid(wheel): return
+	var c=phone.c
+	var night=not c.active and c.game.guidance.campaign_facility()
+	wheel.visible=night or (not Pad.active and c.active and c.public.get("stage","")=="home")
+	wheel.text="十字↓ 换手　· " if night and Pad.active else "滚轮换手　· "
 
 func choose(index: int):
 	if not is_visible_in_tree() or index==current or tabs[index].disabled or get_viewport().gui_is_dragging(): return

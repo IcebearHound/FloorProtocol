@@ -8,6 +8,9 @@ const SETTLE=112
 const FADE=1040
 const AMBER=Color("ffca88")
 const MINT=Color("93dccc")
+# The archive viewer owns the wheel when aimed at the live negative.
+# A phone has its own key; a quest item can be pocketed without dropping it.
+const NIGHT=["flashlight","fuse","case","aid","detector","lure","battery","tapes","tool","powerbank"]
 const SUGGESTED=["flashlight","repair_pliers","powerbank","bandage","aid","medicine","water","bread","food","paper_map"]
 var detents=[]
 var icons=[]
@@ -31,17 +34,17 @@ func mount(screen: Control):
 	offset_left=-371; offset_right=-52
 	offset_top=-209; offset_bottom=-134
 
-static func ring(quick: Array,stock: Dictionary) -> Array:
+static func ring(quick: Array,stock: Dictionary,night:=false) -> Array:
 	# A deliberately assigned belt wins. With just the factory Tab slot,
 	# offer a few useful objects without editing anyone's saved layout.
 	var items=["none"]
 	for key in quick:
 		if key not in ["","phone"] and int(stock.get(key,0))>0 and key not in items: items.append(key)
 	if items.size()==1:
-		for key in SUGGESTED:
+		for key in (NIGHT if night else SUGGESTED):
 			if int(stock.get(key,0))>0:
 				items.append(key)
-				if items.size()==7: break
+				if not night and items.size()==7: break
 	return items
 
 static func next(items: Array,from: String,step: int) -> String:
@@ -50,10 +53,16 @@ static func next(items: Array,from: String,step: int) -> String:
 	return items[posmod(start+step,items.size())]
 
 static func allowed(c,p) -> bool:
-	if not c.active or not c.enabled or c.game.phase!="playing" or c.public.get("stage","")!="home" or not is_instance_valid(p): return false
+	if not c.enabled or c.game.phase!="playing" or not is_instance_valid(p): return false
 	if c.game.ui_block or c.paused or c.failure or c.panel.visible or not c.game.pointer.gameplay() or not c.actions.talking.is_empty() or not c.camera_install.key.is_empty(): return false
 	if p.hidden or p.captured or p.downed or p.traversing or p.monitor or p.lift_riding or p.revive_target!=0 or p.inventory.bag_open: return false
 	if p.inventory.busy(p) and p.inventory.action not in ["bag","equip"]: return false
+	if not c.active:
+		var g=c.game
+		if not g.guidance.campaign_facility() or g.hud.grabbed() or g.hud.rules_visible or g.hud.backpack.visible or g.hud.modal!="": return false
+		if g.speech.is_open() or g.reception.talking or g.field_devices.inspecting() or g.field_devices.pulling(): return false
+		return p.turn_phase>=1. and p.hold_key.is_empty() and not Input.is_action_pressed("interact") and p.death_until<=g.state.elapsed
+	if c.public.get("stage","")!="home": return false
 	if p.carrying_cargo() or c.Household.carrying(c.public,p.peer_id) or c.nutrition_view.effects.has(p.peer_id) or c.rides.riders.has(p.peer_id): return false
 	if c.life_view.sleeping or c.game.speech.is_open() or c.survival.close_call.visible or not c.furniture.session(p.peer_id).is_empty(): return false
 	var f=c.public.get("five_day",{})
@@ -65,13 +74,14 @@ static func allowed(c,p) -> bool:
 
 func turn(inv,event: InputEventMouseButton,now: int) -> bool:
 	if not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed: return false
+	return advance(inv,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1,event.factor if event.factor>0. else 1.,now)
+
+func advance(inv,step: int,clicks: float,now: int) -> bool:
 	var p=inv.c.game.local_player
 	if not allowed(inv.c,p) or not inv.inventory_ready(): return false
 	var stock=inv.contents()
-	var items=ring(inv.quick,stock)
+	var items=ring(inv.quick,stock,not inv.c.active)
 	if items.size()<2: return false
-	var step=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
-	var clicks=event.factor if event.factor>0. else 1.
 	fraction=clampf(fraction+step*clicks,-4.,4.)
 	var ticks=int(fraction)
 	if ticks==0: return true
@@ -93,6 +103,22 @@ func turn(inv,event: InputEventMouseButton,now: int) -> bool:
 	inv.c.game.sound.ui("tab",&"inventory")
 	return true
 
+func input_during_turn(inv,event: InputEvent) -> bool:
+	if not visible: return false
+	if event is InputEventKey and event.pressed and not event.echo:
+		var code=event.physical_keycode if event.physical_keycode else event.keycode
+		if code==KEY_N: return false
+		# Never spend or drop an item that has already vanished from
+		# the preview. Finish changing the hand; require a fresh edge.
+		if deadline and code in [KEY_T,KEY_G]:
+			tick(inv,Time.get_ticks_msec(),true)
+			return true
+	if deadline and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		tick(inv,Time.get_ticks_msec(),true)
+		return true
+	interrupt(event)
+	return false
+
 func interrupt(event: InputEvent):
 	if not visible: return
 	if event is InputEventKey and event.pressed and not event.echo:
@@ -105,7 +131,7 @@ func cancel():
 	deadline=0; hide_at=0; fraction=0.; choice=""
 	hide()
 
-func tick(inv,now: int):
+func tick(inv,now: int,confirm:=false):
 	if not visible: return
 	var p=inv.c.game.local_player
 	if now>=hide_at or not allowed(inv.c,p):
@@ -113,9 +139,9 @@ func tick(inv,now: int):
 	if deadline:
 		# A phone, a scene action, a teammate or a new key may have taken
 		# the hand or moved the stack between the wheel and its last tick.
-		if p.inventory.equipped!=origin or not choice in ring(inv.quick,inv.cached_contents):
+		if p.inventory.equipped!=origin or choice not in ring(inv.quick,inv.cached_contents,not inv.c.active):
 			cancel(); return
-		if now>=deadline:
+		if confirm or now>=deadline:
 			deadline=0
 			if choice!=origin:
 				if choice!="none" and not p.inventory.available(choice,p):

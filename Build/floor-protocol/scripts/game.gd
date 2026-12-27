@@ -928,6 +928,11 @@ func _input(event):
 			campaign_loading.back_out()
 		return
 	if not is_instance_valid(hud): return
+	if is_instance_valid(campaign) and campaign.enabled and not campaign.active:
+		var bag=campaign.campaign_inventory
+		if is_instance_valid(bag.belt) and bag.belt.input_during_turn(bag,event):
+			get_viewport().set_input_as_handled()
+			return
 	if hud.grabbed():
 		var from_panel=ui_block or hud.backpack.visible
 		if from_panel: campaign.phone_facility.break_away()
@@ -977,6 +982,7 @@ func _input(event):
 	if p.hidden or p.captured or p.monitor or p.death_until>state.get("elapsed",0) or hud.rules_visible: return
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			if guidance.campaign_facility(): return # the campaign belt or an in-world control owns the wheel
 			var choices=p.inventory.ORDER.filter(func(k): return k not in ["fuse","tapes","case","terminal","badge"] and p.inventory.available(k,p))
 			if choices.is_empty(): return
 			var index=choices.find(p.inventory.equipped)

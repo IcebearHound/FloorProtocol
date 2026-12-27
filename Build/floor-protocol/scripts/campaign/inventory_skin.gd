@@ -51,6 +51,9 @@ static func canvas_case() -> StyleBoxTexture:
 static func open_case(panel: PanelContainer):
 	panel.theme=Registry.THEME
 	panel.add_theme_stylebox_override("panel",canvas_case())
+	var edge=ShaderMaterial.new()
+	edge.shader=preload("res://shaders/satchel_seam.gdshader")
+	panel.material=edge
 
 # Dispatch device changes to mounted nodes. The inventory is reused, even
 # when the player swaps a mouse for the controller while it is open.

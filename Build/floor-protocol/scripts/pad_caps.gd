@@ -109,7 +109,7 @@ static func glyph(surface: CanvasItem,box: Rect2,button: String,ink: Color,lit=f
 	if button.begins_with("View·"):
 		var screen=Rect2(at-Vector2(.76,.76)*r,Vector2(1.63,1.74)*r)
 		surface.draw_polyline(PackedVector2Array([at+Vector2(.42,-1.)*r,at-Vector2.ONE*r,at+Vector2(-1.,.56)*r]),ink,1.5,true)
-		surface.draw_rect(screen,ink,lit,1.5,true)
+		surface.draw_rect(screen,ink,lit,-1. if lit else 1.5,true)
 		mark(surface,screen.get_center(),r*1.64,button.right(1),fg)
 	elif DIRECTIONS.has(button.right(1)):
 		if lit: surface.draw_circle(at,r,ink,true,-1.,true)

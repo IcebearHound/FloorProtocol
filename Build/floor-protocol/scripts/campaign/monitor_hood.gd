@@ -6,6 +6,7 @@ const RAIL=Color("232729")
 const EDGE=Color("474949")
 const GASKET=Color("0a0c0e")
 var enclosed=false
+var bag=false
 var face: Control
 var transition
 var suspended: Viewport
@@ -13,7 +14,7 @@ var suspended: Viewport
 func _ready():
 	visibility_changed.connect(reconcile)
 
-func present(large: bool,panel: Control,loader):
+func present(large: bool,panel: Control,loader,open_bag:=false):
 	# Restore the ordinary scrim before another app borrows it (QR scanner).
 	if face!=panel:
 		if is_instance_valid(face):
@@ -23,6 +24,9 @@ func present(large: bool,panel: Control,loader):
 		face.visibility_changed.connect(reconcile)
 		face.item_rect_changed.connect(reframe)
 	transition=loader
+	if open_bag!=bag:
+		bag=open_bag
+		queue_redraw()
 	if large!=enclosed:
 		enclosed=large
 		color=GASKET if large else DIM
@@ -31,9 +35,12 @@ func present(large: bool,panel: Control,loader):
 	reconcile()
 
 func reframe():
-	if enclosed: queue_redraw()
+	if enclosed or bag: queue_redraw()
 
 func reconcile():
+	if not visible and bag:
+		bag=false
+		queue_redraw()
 	var full=enclosed and is_inside_tree() and is_visible_in_tree() and is_instance_valid(face) and face.is_visible_in_tree()
 	if full:
 		var target=get_viewport()
@@ -61,8 +68,18 @@ func rim(area: Rect2,grow: float,radius: int,tint: Color):
 	draw_style_box(wrap,area.grow(grow))
 
 func _draw():
-	if not enclosed or not is_instance_valid(face): return
+	if not is_instance_valid(face): return
 	var area=face.get_rect()
+	if bag:
+		draw_rect(Rect2(Vector2.ZERO,size),Color("070b0d5a"))
+		var shadow=StyleBoxFlat.new()
+		shadow.bg_color=Color("151510")
+		shadow.set_corner_radius_all(65)
+		shadow.shadow_size=39
+		shadow.shadow_color=Color("000000d8")
+		shadow.shadow_offset=Vector2(3,17)
+		draw_style_box(shadow,area.grow(5))
+	if not enclosed: return
 	# The phone screen always holds a 24 px top/bottom inset. Draw inside
 	# the available lip, including when the parent resizes during a rebuild.
 	var width=minf(minf(area.position.x,area.position.y),minf(size.x-area.end.x,size.y-area.end.y))
