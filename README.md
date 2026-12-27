@@ -12,7 +12,11 @@
 
 ## 在 Windows 上试玩
 
-从 [Releases](https://github.com/IcebearHound/FloorProtocol/releases) 获取 Windows 预览时，把该版所有 `.zip.001`、`.zip.002` 等分卷放在同一目录，用 7-Zip 打开第一卷，解压整个文件夹，运行 **FloorProtocol.exe**，不用另装引擎。GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试玩时，本机配好下方的引擎后，双击 **本层须知开发预览.cmd**。两种入口分开存档。联机时请使用同一个版本，点值班桌上的电话创建或加入房间。
+推荐用[冰熊启动器](https://github.com/IcebearHound/icebear-launcher/releases/latest)选择《本层须知》，点「安装游戏」。以后可直接检查更新、校验与修复。已有离线包时，将同一版的 `floor.json` 和全部 `.ibp` 放在一起，点「导入安装包」选择清单。
+
+也可在 [Releases](https://github.com/IcebearHound/FloorProtocol/releases) 选择 **v 开头**的 Windows 版，把该版所有 `.zip.001`、`.zip.002` 等分卷放在同一目录，用 7-Zip 打开第一卷，解压整个文件夹，运行 **FloorProtocol.exe**。两种安装方式共用游戏存档，不用另装引擎。更新前请先保存并退出。
+
+GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试玩时，本机配好下方的引擎后，双击 **本层须知开发预览.cmd**，开发预览的存档与发行包分开。联机时请使用同一个游戏版本，点值班桌上的电话创建或加入房间。
 
 跨网联机时，房主可用 [SakuraFrp 设置映射](Build/floor-protocol/回线开发版.md#房主用-sakurafrp-邀请外网同伴)。首次选择官方 frpc 和指向 `127.0.0.1:24572` 的单条 UDP 隧道 INI，之后点「启动映射」即可。只把公网地址发给队友。
 
@@ -108,7 +112,7 @@ python Tools/game/Verify-GamePackage.py ../FloorProtocol/FloorProtocol.pck --exp
 
 ## 发布大版本
 
-用 **GitHub CLI** 登录有发布权限的账号。每个大版本从已通过验收的提交发一次 Release；小改动正常推送，不重复打包。先把本次分卷解到空目录，复测解压出的 EXE。更新说明第一行是标题（含版本号），正文附完整提交号、改动与解压步骤，不要放入测试存档或本机路径。
+用 **GitHub CLI** 登录有发布权限的账号。大版本从同一份验收成品发布 ZIP 和[冰熊启动器渠道](Tools/game/icebear/README.md)；小改动正常推送，不重复打包。先把本次分卷解到空目录，复测解压出的 EXE。ZIP 更新说明第一行是标题（含版本号），正文附完整提交号、改动与解压步骤，不要放入测试存档或本机路径。
 
 ```powershell
 python Tools/game/Test-GamePlayer.py ../FloorProtocol/FloorProtocol.exe --case boot --output ../fp-check/installed
@@ -122,4 +126,6 @@ python Tools/game/Publish-GameRelease.py @release
 python Tools/game/Publish-GameRelease.py @release --publish
 ```
 
-工具先上传到草稿，所有分卷齐备后再发布，并核对远端标签和实际下载内容。开发版本会标为预发布。上传中断时，用同一份分卷和说明重跑；它不会覆盖同名附件、移动标签或修改已发布的版本。发现未完成或不匹配的附件时，先在草稿里检查。只需复核已发布的版本可改用 `--verify`。验证通过后再清理分卷和临时目录。
+工具先上传到草稿，所有分卷齐备后再发布，并核对远端标签和实际下载内容。开发版本会标为预发布。上传中断时，用同一份分卷和说明重跑；它不会覆盖同名附件、移动标签或修改已发布的版本。发现未完成或不匹配的附件时，先在草稿里检查。只需复核已发布的版本可改用 `--verify`。
+
+**保留分卷、解压目录和启动报告**，用 [Publish-Launcher.py](Tools/game/Publish-Launcher.py) 按[接入指南](Tools/game/icebear/README.md)完成启动器打包、草稿验收与发布。两边都验证通过后再清理临时目录。

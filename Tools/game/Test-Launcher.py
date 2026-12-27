@@ -1,0 +1,141 @@
+"""Offline Icebear integration tests. No real player, GitHub writes or shared caches."""
+import importlib.util
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("channel", Path(__file__).with_name("Publish-Launcher.py"))
+channel = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(channel)
+release = channel.release
+VERSION = "2026.12.27.14"
+GAME = {"version": "0.14.0-dev.20261227", "protocol": 101}
+NOTES = "本层须知 · 0.14.0-dev.20261227\n开发预览版 · 联机协议 101。巡线。"
+
+
+class LauncherTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory(prefix="fp-channel-test-")
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+
+    def test_versions_and_notes(self):
+        self.assertGreater(channel.version_key(VERSION), channel.version_key("2026.12.27.9"))
+        for bad in ["2026.1.02.3", "2026.2.29.1", "2026.12.27.0", "2026.12.27"]:
+            with self.subTest(bad), self.assertRaises(ValueError):
+                channel.version_key(bad)
+        channel.check_notes(NOTES, GAME, False)
+        for bad in [NOTES.replace("101", "1010"), NOTES.replace("101", "10"),
+                    NOTES.replace("1227", "12270"), NOTES.replace("开发预览版", ""), NOTES + "\nC:\\tmp"]:
+            with self.subTest(bad), self.assertRaises(ValueError):
+                channel.check_notes(bad, GAME, False)
+        with self.assertRaises(ValueError):
+            channel.check_notes(NOTES.replace("开发预览版", "正式版"), GAME, True)
+
+    def test_kit_roundtrip_and_corruption(self):
+        source = self.root / "独立 成品"
+        source.mkdir()
+        notes = self.root / "说明.md"
+        notes.write_bytes(NOTES.replace("\n", "\r\n").encode("utf-8-sig"))
+        inventory = {}
+        for name in ["FloorProtocol.exe", "FloorProtocol.pck", "ASSET_CREDITS.md", "licenses/许可.txt"]:
+            path = source / name
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(bytes(range(256)) * (18000 if name.endswith("pck") else 1))
+            inventory[name] = path.stat().st_size
+        data = dict(files=[dict(file=k, bytes=v) for k, v in inventory.items()])
+        (source / "build-manifest.json").write_bytes(b"{}")
+        inventory["build-manifest.json"] = 2
+        dest = self.root / ("floor-" + VERSION)
+        args = source, data, dest, VERSION, notes, NOTES
+        extra = source / ".icebear.json"
+        extra.touch()
+        with self.assertRaisesRegex(ValueError, "clean ZIP"):
+            channel.package(*args)
+        extra.unlink()
+        paths, _ = channel.package(*args)
+        self.assertEqual(set(paths), {"floor.json", "part-0000.ibp"})
+        exe = source / "FloorProtocol.exe"
+        exe.write_bytes(b"x" * inventory[exe.name])
+        with self.assertRaisesRegex(ValueError, "Data differs"):
+            channel.verify(dest, source, inventory, VERSION, NOTES)
+        part = paths["part-0000.ibp"]
+        with part.open("r+b") as stream:
+            stream.write(b"X")
+        with self.assertRaisesRegex(ValueError, "Damaged volume"):
+            channel.verify(dest, source, inventory, VERSION, NOTES)
+        part.unlink()
+        with self.assertRaisesRegex(ValueError, "Missing"):
+            channel.verify(dest, source, inventory, VERSION, NOTES)
+
+    def test_newer_draft_blocks_stage(self):
+        newer = dict(tag_name="floor-2026.12.27.15", draft=True)
+        with patch.object(release, "request", return_value=[newer]):
+            with self.assertRaisesRegex(ValueError, "higher version"):
+                channel.find_channel("floor-" + VERSION, "stage")
+
+    def test_draft_only_upload_and_idempotent_publish(self):
+        paths = {name: self.root / name for name in ("floor.json", "part-0000.ibp")}
+        for p in paths.values():
+            p.write_bytes(b"data")
+        hashes = {name: channel.digest(path) for name, path in paths.items()}
+        info = channel.details(VERSION, "a" * 40, NOTES, 1, hashes["floor.json"], False)
+        row = dict(id=25, html_url="test", assets=[])
+        history = []
+
+        def api(method, url, **payload):
+            if method == "POST":
+                history.append("draft")
+                row.update(payload)
+            elif method == "PATCH":
+                self.assertEqual(payload["tag_name"], info["tag_name"])
+                self.assertEqual(payload["target_commitish"], info["target_commitish"])
+                history.append("publish")
+                row.update(payload, published_at="today")
+            elif url == "repos/" + release.REPO:
+                return dict(id=1494105286, private=False, permissions=dict(push=True), full_name=release.REPO)
+            elif "?per_page" in url:
+                return [row.copy()] if history else []
+            return row.copy()
+
+        def upload(cmd, check):
+            self.assertTrue(check)
+            self.assertNotIn("--clobber", cmd)
+            self.assertTrue(row["draft"])
+            name = cmd[4].name
+            history.append(name)
+            row["assets"].append(dict(name=name, size=4, state="uploaded", digest="sha256:" + hashes[name]))
+
+        def run(mode):
+            channel.deliver(info, paths, hashes, mode, 1)
+
+        with patch.object(release, "request", side_effect=api) as remote, \
+                patch.object(release, "check_refs", return_value=None), \
+                patch.object(channel.subprocess, "run", side_effect=upload):
+            run("check")
+            remote.assert_not_called()
+            with self.assertRaises(ValueError):
+                run("publish")
+            run("stage")
+            row["assets"].pop()
+            with self.assertRaises(ValueError):
+                run("publish")
+            run("stage")
+            self.assertEqual(history, ["draft", "floor.json", "part-0000.ibp", "part-0000.ibp"])
+            item = row["assets"][0]
+            item["digest"] = "wrong"
+            for mode in ["stage", "publish"]:
+                with self.assertRaisesRegex(ValueError, "Different remote"):
+                    run(mode)
+            item["digest"] = "sha256:" + hashes[item["name"]]
+            run("publish")
+            run("verify")
+            run("publish")
+            with self.assertRaisesRegex(ValueError, "public release"):
+                run("stage")
+            self.assertEqual(history.count("publish"), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
