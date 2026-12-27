@@ -1,39 +1,45 @@
 extends VBoxContainer
-## Tap the existing world pass before this canvas draws its controls.
-## No second camera, readback, or persistent HUD render target.
+## Calibration tools and short hints sit above the animated landing. The
+## material belongs to the panel surface only, never to the controls.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Plate=preload("res://scripts/settings_skin.gd")
-var lens=ColorRect.new()
-var tag=Label.new()
+const Quality=preload("res://scripts/render_quality.gd")
 var caption=HBoxContainer.new()
 var symbol=TextureRect.new()
-var previewing=false
 var copy=Label.new()
-var meter=Label.new()
 var instruments=VBoxContainer.new()
+var surface=ShaderMaterial.new()
 var elapsed=0.
-var zoomed=false
 var panel: Control
 var field=false
 var previous_z=0
+var previous_material: Material
+var game
+var current=-1
+var transition: Tween
 
 func fit_panel(shell: Control,in_field: bool):
 	panel=shell
 	field=in_field
 	previous_z=panel.z_index
-	panel.z_index=10
+	previous_material=panel.material
 	recenter()
 	get_viewport().size_changed.connect(recenter)
 	visibility_changed.connect(recenter)
 	tree_exiting.connect(restore_panel)
 
 func restore_panel():
-	if is_instance_valid(panel): panel.z_index=previous_z
+	if is_instance_valid(panel) and panel.material==surface:
+		panel.material=previous_material
+		panel.z_index=previous_z
 
 func recenter():
+	set_process(is_visible_in_tree())
 	if not is_visible_in_tree():
 		restore_panel()
 		return
+	panel.z_index=10
+	panel.material=surface
 	var extent=get_viewport_rect().size
 	var hall=panel.get_theme_stylebox("panel")
 	if hall is Plate.Landing:
@@ -42,74 +48,21 @@ func recenter():
 	if field:
 		panel.position=((extent-panel.size)*.5).round()
 	else:
-		# The legacy HUD stretches its 1440x900 canvas to fill wide screens.
-		# Undo that nonuniform stretch for the receiver and its hit targets.
+		# Undo the legacy HUD's nonuniform stretch for the art and hit targets.
 		panel.pivot_offset=panel.size*.5
 		panel.scale=Vector2(1440,900)/extent
+	sync_quality()
 
-func mount(parent: Control,actions: HBoxContainer):
-	name="FieldMonitor"
+func mount(parent: Control,session):
+	game=session
+	name="SettingsGuide"
+	surface.shader=preload("res://shaders/settings_scope.gdshader")
 	custom_minimum_size.x=550
 	add_theme_constant_override("separation",8)
 	parent.add_child(self)
-	var sample=BackBufferCopy.new()
-	sample.copy_mode=BackBufferCopy.COPY_MODE_DISABLED
-	sample.z_index=-100
-	add_child(sample)
 	var gap=Control.new()
 	gap.size_flags_vertical=SIZE_EXPAND_FILL
-	var top=HBoxContainer.new()
-	top.hide()
-	top.custom_minimum_size.y=36
-	add_child(top)
-	tag.size_flags_horizontal=SIZE_EXPAND_FILL
-	Ink.type(tag,Ink.BODY,23,Plate.MINT)
-	top.add_child(tag)
-	Ink.type(meter,Ink.INDEX,24,Ink.INK)
-	top.add_child(meter)
-	lens.name="LiveView"
-	lens.custom_minimum_size.y=220
-	lens.material=ShaderMaterial.new()
-	lens.material.shader=preload("res://shaders/settings_scope.gdshader")
-	var bezel=PanelContainer.new()
-	var trim=Plate.Console.new()
-	trim.set_content_margin_all(14.)
-	bezel.add_theme_stylebox_override("panel",trim)
-	bezel.hide()
-	add_child(bezel)
-	bezel.add_child(lens)
 	add_child(gap)
-	var zoom=Button.new()
-	zoom.name="ZoomDetail"
-	zoom.text="放大"
-	zoom.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-	zoom.toggle_mode=true
-	Plate.button(zoom)
-	lens.add_child(zoom)
-	zoom.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
-	zoom.offset_left=-100; zoom.offset_right=-12; zoom.offset_top=-60; zoom.offset_bottom=-12
-	zoom.toggled.connect(func(on):
-		zoomed=on
-		zoom.text="还原" if on else "放大"
-		frame())
-	var inspect=Button.new()
-	inspect.name="InspectDetail"
-	inspect.text="实景预览"
-	inspect.toggle_mode=true
-	Plate.button(inspect)
-	Plate.keycap(inspect,"V",KEY_V)
-	inspect.mouse_default_cursor_shape=CURSOR_POINTING_HAND
-	actions.add_child(inspect)
-	inspect.toggled.connect(func(on):
-		previewing=on
-		sample.copy_mode=BackBufferCopy.COPY_MODE_VIEWPORT if on else BackBufferCopy.COPY_MODE_DISABLED
-		top.visible=on
-		bezel.visible=on
-		inspect.text="收起预览" if on else "实景预览"
-		frame())
-	lens.resized.connect(frame)
-	visibility_changed.connect(sync)
-	sync()
 	add_child(instruments)
 	add_child(caption)
 	caption.add_theme_constant_override("separation",18)
@@ -132,46 +85,65 @@ func mount(parent: Control,actions: HBoxContainer):
 	copy.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 	caption.add_child(copy)
 
-func sync():
-	set_process(is_visible_in_tree())
-	if is_visible_in_tree(): frame()
-
 func _process(dt):
 	elapsed+=dt
-	if elapsed>.35:
-		elapsed=0.
-		frame()
+	surface.set_shader_parameter("elapsed",elapsed)
 
-func frame():
-	if not is_inside_tree(): return
-	var view=get_viewport()
-	# With canvas_items stretch the window is the 3D output. ViewportTexture
-	# size also applies the UI stretch, counting it twice at non-design sizes.
-	var resolution=Vector2(view.size)
-	if resolution.x<1 or resolution.y<1: return
-	var internal=Vector2i(resolution*view.scaling_3d_scale)
-	meter.text="3D   %d × %d     /     %d FPS"%[internal.x,internal.y,Engine.get_frames_per_second()]
-	if not previewing or lens.size.x<1: return
-	var aspect=(get_global_transform_with_canvas().get_scale()*lens.size).aspect()/resolution.aspect()
-	var region=Vector2(minf(aspect,1.),minf(1./aspect,1.))
-	lens.material.set_shader_parameter("region",region*(.32 if zoomed else 1.))
+func grade():
+	var display=game.display_settings
+	surface.set_shader_parameter("grade",Vector3(game.game_brightness,display.contrast,display.saturation))
 
-func page(index: int,hint: String):
-	meter.visible=index in [1,4,5]
+func setting(key: String):
+	return Quality.value(game.graphics_quality,game.graphics_detail,key)
+
+func sharpness(value: float):
+	surface.set_shader_parameter("sharpen",value*.94)
+
+func sync_quality():
+	grade()
+	var viewport=game.get_viewport()
+	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
+	var temporal=viewport.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2
+	var spatial=viewport.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR
+	surface.set_shader_parameter("render_scale",viewport.scaling_3d_scale)
+	if temporal: sharpness(game.fsr2.sharpness)
+	elif spatial: sharpness(1.-viewport.fsr_sharpness*.5)
+	else: sharpness(0.)
+	var aa=setting("aa" if forward else "msaa")
+	surface.set_shader_parameter("edge_filter",.30 if temporal else [0.,.24,.40][aa])
+	surface.set_shader_parameter("floor_filter",setting("filter")*.25)
+	surface.set_shader_parameter("far_detail",setting("lod")*.5)
+	surface.set_shader_parameter("shadow",Vector3([1.,.54,0.][game.neighborhood_shadows],[.32,.64,1.28][setting("atlas")],setting("softness")/3.))
+	const EFFECTS={"ao":"occlusion","indirect":"bounce","glow":"bloom","fog":"mist"}
+	for key in EFFECTS:
+		surface.set_shader_parameter(EFFECTS[key],float(setting(key)) if forward else 0.)
+	surface.set_shader_parameter("interference",game.horror_fx)
+
+func page(index: int,hint: String,pages: Control):
+	if current==index: return
+	if current>=0:
+		# Fade the ink, not the hit targets. A second switch takes over
+		# immediately even if the previous stroke hasn't finished.
+		if transition: transition.kill()
+		transition=create_tween().set_parallel().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		transition.tween_property(pages,"modulate:a",1.,.17).from(.48)
+		transition.tween_property(caption,"modulate:a",1.,.21).from(.32)
+		game.sound.ui("tab",&"settings")
+	current=index
 	symbol.texture=Plate.Glyphs.icon(["声音","显示与亮度","操作与辅助","字幕大小","画质","街区阴影"][index])
 	explain(hint,"","")
 
 func explain(details: String,load_hint: String,subject: String):
 	caption.visible=not details.is_empty()
 	caption.accessibility_name=subject
-	tag.text="●   "+("实时取景" if load_hint.is_empty() else load_hint)
 	copy.text=details
+	copy.accessibility_description=load_hint
 
 func guide(control: Control,subject: String,details: String,load_hint: String=""):
 	var show_hint=explain.bind(details,load_hint,subject)
 	control.mouse_entered.connect(show_hint)
 	control.focus_entered.connect(show_hint)
 	if control.accessibility_name.is_empty(): control.accessibility_name=subject
-	control.accessibility_description=details
+	control.accessibility_description=details+" "+load_hint if not load_hint.is_empty() else details
 	if control is OptionButton or control is HSlider:
 		control.get_parent().mouse_entered.connect(show_hint)

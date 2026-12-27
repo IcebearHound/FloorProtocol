@@ -192,6 +192,7 @@ static func display_page(page: Control,g,scope: Monitor,bar: HBoxContainer):
 	var strip=Appearance.Exposure.new()
 	strip.contrast=display.contrast
 	strip.attach(scope.instruments,page.get_parent(),brightness)
+	brightness.value_changed.connect(func(_v): scope.grade())
 	var colors=[brightness]
 	scope.guide(brightness,"游戏亮度",INTRO[1])
 	for spec in [["对比度","contrast",.7,1.3,"暗处细节不清时，试着调低。"],["饱和度","saturation",0.,1.5,"调到零，场景会变为黑白。"]]:
@@ -200,6 +201,7 @@ static func display_page(page: Control,g,scope: Monitor,bar: HBoxContainer):
 			strip.contrast=display.contrast
 			strip.queue_redraw()
 			g.apply_color())
+		fader.value_changed.connect(func(_v): scope.grade())
 		colors.append(fader)
 		scope.guide(fader,spec[0],spec[4])
 	var reset=action(bar,"重置色彩",func():
@@ -266,7 +268,7 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 			var setting=g.RenderQuality.value(g.graphics_quality,g.graphics_detail,key)
 			binding[key].select(g.RenderQuality.SCALES.find(float(setting)) if key in ["scale","gl_scale"] else setting)
 		if forward: sync_resolution(g,resolution,binding)
-		scope.frame()
+		scope.sync_quality()
 		revert.disabled=initial==snapshot.call()
 	var commit=func():
 		refresh.call()
@@ -292,6 +294,7 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 			commit.call(),scope,"提高帧率可选质量档，保留原始像素可选原生抗锯齿。","FSR 2.2")
 		var strength=slider_row(g,image,"锐化强度",0.,1.,g.fsr2.sharpness,Callable())
 		resolution.strength=strength
+		strength.value_changed.connect(scope.sharpness)
 		# Changing fsr_sharpness rebuilds render buffers. Update the readout
 		# continuously but rebuild only on release (or a keyboard step).
 		strength.on_commit=func(v):
@@ -331,7 +334,8 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 			commit.call(),scope,spec[3],spec[4])
 	if not forward: label(light,"兼容模式仅支持阴影调整。",23,true)
 	var film=toggle_row(image,"恐怖画面滤镜",g,"horror_fx")
-	scope.guide(film,"恐怖画面滤镜","控制监控干扰等恐怖特效。")
+	film.toggled.connect(func(_on): scope.sync_quality())
+	scope.guide(film,"恐怖画面滤镜","关闭后停用红灯闪动和监控干扰。")
 	refresh.call()
 
 static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxContainer:
@@ -370,7 +374,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 	back.name="SettingsBack"
 	Appearance.keycap(back,"Esc")
 	var scope=Monitor.new()
-	scope.mount(columns,bar)
+	scope.mount(columns,g)
 	scope.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var tab_buttons={}
 	var tab_pages={}
@@ -391,10 +395,11 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 		scroll.visible=i==0
 		tab_pages[i]=scroll
 		var tab=action(tabs,TABS[i],func():
+			if scope.current==i: return
 			for j in tab_pages:
 				tab_pages[j].visible=i==j
 				tab_buttons[j].set_pressed_no_signal(i==j)
-			scope.page(i,INTRO[i])
+			scope.page(i,INTRO[i],pages)
 			for child in tab_pages[i].get_child(0).get_children():
 				if child is Appearance.SettingLine:
 					child.mark()
@@ -405,7 +410,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 		tab.button_group=group
 		tab.set_pressed_no_signal(i==0)
 		tab_buttons[i]=tab
-	scope.page(0,INTRO[0])
+	scope.page(0,INTRO[0],pages)
 	display_page(tab_pages[1].get_child(0),g,scope,bar)
 	detail_pages(tab_pages[4].get_child(0),tab_pages[5].get_child(0),g,scope,bar)
 	var space=Control.new()
@@ -534,7 +539,7 @@ static func campaign(c):
 	if c.active and c.public.stage=="home":
 		context="第 %d 天   /   %s   ·   %s"%[c.public.day,c.handbook.phone.time_text(),context]
 	var footer=content(c.panel_body,c.game,resume,context)
-	var scope=footer.get_parent().find_child("FieldMonitor",true,false)
+	var scope=footer.get_parent().find_child("SettingsGuide",true,false)
 	scope.fit_panel(c.panel,true)
 	var actions=HBoxContainer.new()
 	actions.add_theme_constant_override("separation",10)
@@ -558,7 +563,7 @@ static func build(h):
 	panel.add_theme_stylebox_override("panel",Appearance.panel())
 	h.modal_controls.add_child(panel)
 	var footer=content(panel,h.game,h.close_modal,"")
-	footer.get_parent().find_child("FieldMonitor",true,false).fit_panel(panel,false)
+	footer.get_parent().find_child("SettingsGuide",true,false).fit_panel(panel,false)
 	if play:
 		var actions=HBoxContainer.new()
 		footer.add_child(actions)

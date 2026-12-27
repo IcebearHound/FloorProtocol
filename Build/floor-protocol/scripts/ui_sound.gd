@@ -3,6 +3,14 @@ extends Node
 signal cue_accepted(key: String,group: StringName)
 signal cue_played(key: String)
 const LEVELS={"hover":-18.0,"confirm":-10.0,"cancel":-12.0,"open":-9.0,"close":-10.0,"tab":-16.0,"adjust":-20.0,"notify":-10.0,"error":-14.0,"move":-12.0,"success":-9.0}
+# Settings use the existing UI bus, pool and action arbitration. A paper
+# sweep, switch closure and fader detent need different transient lengths.
+const REGISTRY={
+	"tab":preload("res://assets/ui/registry/register_leaf.wav"),
+	"confirm":preload("res://assets/ui/registry/register_latch.wav"),
+	"hover":preload("res://assets/ui/registry/register_tick.wav"),
+	"adjust":preload("res://assets/ui/registry/register_tick.wav")
+}
 var game: Node
 var samples={}
 var pool: Array[AudioStreamPlayer]=[]
@@ -46,14 +54,14 @@ func _bind(node: Node):
 		# Defer generic clicks so open/close/error feedback from the action wins.
 		node.pressed.connect(func(): _pressed.call_deferred(node.get_instance_id(),Engine.get_process_frames(),str(node.get_meta("ui_cue","confirm"))))
 		if node is OptionButton:
-			node.item_selected.connect(func(_index): play("confirm"))
-			node.get_popup().id_focused.connect(func(_id): play("hover"))
+			node.item_selected.connect(func(_index): play("confirm",node.get_meta("ui_group",&"")))
+			node.get_popup().id_focused.connect(func(_id): play("hover",node.get_meta("ui_group",&"")))
 	elif node is Slider or node is ScrollBar:
 		node.gui_input.connect(func(event):
 			if event is InputEventKey or event is InputEventMouseButton or (event is InputEventMouseMotion and event.button_mask!=0):
 				node.set_meta("ui_audio_input_at",Time.get_ticks_msec()))
 		node.value_changed.connect(func(_value):
-			if node.is_visible_in_tree() and Time.get_ticks_msec()-int(node.get_meta("ui_audio_input_at",-1000))<150: play("adjust"))
+			if node.is_visible_in_tree() and Time.get_ticks_msec()-int(node.get_meta("ui_audio_input_at",-1000))<150: play("adjust",node.get_meta("ui_group",&"")))
 	elif node is LineEdit:
 		node.focus_entered.connect(_hover.bind(node))
 		# Validation may reject Enter just as a button action can. Let its
@@ -65,6 +73,7 @@ func _bind(node: Node):
 func _hover(control: Control):
 	if not control.is_visible_in_tree() or control.mouse_filter==Control.MOUSE_FILTER_IGNORE: return
 	if control is BaseButton and control.disabled: return
+	if control.get_meta("ui_group",&"")==&"settings": return # One cue per row, not one per arrow.
 	# Screen rebuilds beneath a stationary pointer must remain silent.
 	if not control.has_focus() and Input.get_last_mouse_velocity().length_squared()<1: return
 	play("hover")
@@ -80,7 +89,7 @@ func _pressed(control_id: int,frame: int,fallback: String):
 		if not control.has_meta("ui_cue"):
 			for word in ["返回","关闭","收起","取消","继续游戏","完成","×"]:
 				if word in control.text or word in control.tooltip_text: key="cancel"; break
-	play(key)
+	play(key,control.get_meta("ui_group",&"") if is_instance_valid(control) else &"")
 
 func _submitted(frame: int,key: String):
 	if semantic_frame<frame: play(key)
@@ -102,7 +111,11 @@ func play(key: String,group: StringName=&""):
 	last_times[time_key]=now
 	if pool.is_empty(): return
 	var player=pool[cursor]; cursor=(cursor+1)%pool.size()
-	player.stop(); player.stream=samples[key]; player.volume_db=LEVELS[key]; player.play()
+	var registry=group==&"settings" and REGISTRY.has(key)
+	player.stop()
+	player.stream=REGISTRY[key] if registry else samples[key]
+	player.volume_db=LEVELS[key]
+	player.play()
 	if wallet_notify:
 		last_times.notify=now
 		wallet_notify_frame=Engine.get_process_frames()

@@ -55,6 +55,7 @@ func exercise_fsr2():
 			check(is_zero_approx(root.fsr_sharpness),"drag does not rebuild render buffers mid-frame")
 		await process_frame
 	check(game.writes==writes+1 and slider.value>.65 and slider.value<.75 and is_equal_approx(root.fsr_sharpness,2.*(1.-slider.value)),"sharpness drag applies and saves once")
+	check(is_equal_approx(find_item("SettingsGuide").surface.get_shader_parameter("sharpen"),.94*slider.value),"temporal sharpness reaches the landing")
 	await shot("fsr2")
 	game.fsr2.sharpness=0.
 	game.set_fsr2_mode(0)
@@ -78,6 +79,9 @@ func exercise():
 	check(Engine.max_fps==60 and not game.display_settings.vsync,"pacing")
 	find_item("Slider_对比度").value=1.15
 	find_item("Slider_饱和度").value=.73
+	var surface=find_item("SettingsGuide").surface
+	check(not find_item("InspectDetail") and not find_item("LiveView"),"no separate scene preview")
+	check(surface.get_shader_parameter("grade").is_equal_approx(Vector3(1.,1.15,.73)),"landing tracks the display grade")
 	var mat=game.display_adjustment.material
 	check(is_equal_approx(mat.get_shader_parameter("saturation"),.73) and is_equal_approx(mat.get_shader_parameter("contrast"),1.15),"world grade")
 	await shot("display")
@@ -112,11 +116,12 @@ func exercise():
 	check(is_equal_approx(root.scaling_3d_scale,.85) and root.mesh_lod_threshold==2. and root.anisotropic_filtering_level==Viewport.ANISOTROPY_16X,"independent scene detail")
 	check(root.msaa_3d==Viewport.MSAA_DISABLED and root.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA if forward else root.msaa_3d==Viewport.MSAA_2X,"renderer-specific AA")
 	check(game.custom_quality() and not find_item("Quality2").button_pressed,"custom state")
-	await click(find_item("InspectDetail"))
-	await frames()
-	check(find_item("LiveView").is_visible_in_tree(),"open the live view over the landing")
-	await click(find_item("ZoomDetail"))
-	check(find_item("FieldMonitor").zoomed,"inspect pixels")
+	check(is_equal_approx(surface.get_shader_parameter("render_scale"),.85),"landing tracks internal resolution")
+	check(is_equal_approx(surface.get_shader_parameter("far_detail"),0.),"detail step reaches the misty corridor")
+	await click(find_item("Toggle_horror_fx"))
+	check(not surface.get_shader_parameter("interference"),"disable lamp flicker")
+	await click(find_item("Toggle_horror_fx"))
+	check(surface.get_shader_parameter("interference"),"restore lamp flicker")
 	var right=InputEventKey.new()
 	right.keycode=KEY_RIGHT
 	right.pressed=true
@@ -144,6 +149,8 @@ func exercise():
 	if game.render_quality_ticket and not game.render_quality_ticket.done: await game.render_quality_ticket.finished
 	var env=game.menu_stage.camera.environment
 	check(not env.ssao_enabled and not env.ssil_enabled and env.glow_enabled==forward,"deferred environment")
+	check(is_zero_approx(surface.get_shader_parameter("shadow").x),"shadow range reaches the landing")
+	check(is_zero_approx(surface.get_shader_parameter("occlusion")),"occlusion reaches the landing")
 	await shot("light")
 	var edits=game.graphics_detail.duplicate()
 	await click(find_item("RevertDetail"))
@@ -181,11 +188,11 @@ func exercise():
 	check(find_item("Select_"+scale_key).selected==game.RenderQuality.SCALES.find(85.),"shared selections")
 	check(c.panel.get_global_rect().get_center().distance_to(root.get_visible_rect().get_center())<2.,"center on wide display")
 	await shot("pause")
-	var meter=find_item("FieldMonitor").meter
-	check("1088 × 612" in meter.text,"85% of 1280x720 without applying UI stretch twice")
+	surface=find_item("SettingsGuide").surface
+	check(Vector2i(Vector2(root.size)*surface.get_shader_parameter("render_scale"))==Vector2i(1088,612),"85% of 1280x720 without applying UI stretch twice")
 	if forward:
 		await choose("fsr2",3)
-		check("752 × 423" in meter.text,"balanced input resolution updates with the selection")
+		check(Vector2i(Vector2(root.size)*surface.get_shader_parameter("render_scale"))==Vector2i(752,423),"balanced input resolution updates with the selection")
 		check(not find_item("Select_upscale").is_visible_in_tree() and not find_item("Select_aa").is_visible_in_tree(),"temporal mode replaces spatial controls")
 		await shot("pause-fsr2")
 		await choose("fsr2",0)
@@ -193,6 +200,7 @@ func exercise():
 		await click(find_item("RevertDetail"))
 		check(root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR and is_equal_approx(root.fsr_sharpness,.6) and is_equal_approx(root.scaling_3d_scale,.85),"undo restores manual spatial scaling")
 	c.close_panel()
+	check(c.panel.material!=surface,"leaving settings releases the landing material")
 	check(not c.panel.visible and c.panel.z_index==0,"closed panel releases HUD priority")
 	c.ui.hide()
 	game.practice=true

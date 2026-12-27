@@ -34,20 +34,23 @@ func exercise():
 	game._load_settings()
 	check(game.subtitle_size==2 and game.dark_subtitles and view.letter_size==35,"isolated preferences restore without a campaign save")
 	var pages=preload("res://scripts/settings_ui.gd").PAGES
-	var live=area.find_child("LiveView",true,false)
-	check(not live.is_visible_in_tree(),"landing artwork is clear on entry")
-	for pressed in [true,false]:
-		var v=InputEventKey.new()
-		v.keycode=KEY_V
-		v.pressed=pressed
-		root.push_input(v,true)
-		await process_frame
-	await frames()
-	check(live.is_visible_in_tree(),"V reveals the live monitor")
-	var frame=live.get_global_rect()
+	var guide=area.find_child("SettingsGuide",true,false)
+	var surface=guide.surface
+	var cues=[]
+	var listen=func(key,group):
+		if group==&"settings": cues.append(key)
+	game.sound.ui_audio.cue_accepted.connect(listen)
+	var clock=guide.elapsed
+	var frame=area.find_child("SettingsPages",true,false).get_global_rect()
 	for i in pages.size():
 		await click(area.find_child("SettingsTab"+str(i),true,false)); await frames()
-		check(root.get_visible_rect().encloses(area.find_child("BloodlinesSettings",true,false).get_global_rect()),"monitor under the tab strip fits page "+str(i))
+		check(root.get_visible_rect().encloses(area.find_child("BloodlinesSettings",true,false).get_global_rect()),"landing and controls fit page "+str(i))
 		var tab=area.find_child(pages[i],true,false)
 		check(tab.is_visible_in_tree() and not tab.get_v_scroll_bar().visible,"all controls fit on page "+str(i))
-		check(frame.is_equal_approx(live.get_global_rect()),"preview stays in place on page "+str(i))
+		check(frame.is_equal_approx(tab.get_global_rect()),"controls stay in place on page "+str(i))
+		check(guide.surface==surface and guide.elapsed>clock,"motion continues across tabs")
+		clock=guide.elapsed
+	await create_timer(.26).timeout
+	check(cues.has("tab"),"settings page has its own sound")
+	check(is_equal_approx(area.find_child("SettingsPages",true,false).modulate.a,1.),"rapid page changes settle at full opacity")
+	game.sound.ui_audio.cue_accepted.disconnect(listen)

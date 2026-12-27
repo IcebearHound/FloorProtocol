@@ -2,7 +2,6 @@ extends RefCounted
 ## Control panels on the desk and in the field share the receiver's materials.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Glyphs=preload("res://scripts/campaign/phone_settings_icons.gd")
-const Rubber=preload("res://assets/fieldwork/vulcanite.png")
 const Zinc=preload("res://assets/fieldwork/old_zinc.png")
 const AMBER=Color("ffc486")
 const MINT=Color("8fd5bc")
@@ -23,16 +22,9 @@ class Landing extends StyleBox:
 	const Hall=preload("res://assets/ui/registry/landing13.png")
 	var width=1600.
 	func _draw(item: RID,rect: Rect2):
-		var rs=RenderingServer
-		rs.canvas_item_add_rect(item,rect.grow(3000.),Color("070707"))
 		var w=maxf(width,rect.size.x)
 		var scene=Rect2(rect.get_center()-Vector2(w,rect.size.y)*.5,Vector2(w,rect.size.y))
 		Hall.draw_rect(item,scene,false)
-		# Darken just the floor behind the key prompts.
-		var low=scene.end.y
-		var a=Color("03040400")
-		var b=Color("030404bc")
-		rs.canvas_item_add_polygon(item,PackedVector2Array([Vector2(scene.position.x,low-240),Vector2(scene.end.x,low-240),scene.end,Vector2(scene.position.x,low)]),PackedColorArray([a,a,b,b]))
 
 static func panel(in_field=false) -> StyleBox:
 	var shade=Landing.new()
@@ -42,29 +34,18 @@ static func panel(in_field=false) -> StyleBox:
 	shade.content_margin_bottom=shade.content_margin_top
 	return shade
 
-class Console extends StyleBox:
-	const Brass=preload("res://assets/fieldwork/old_brass.png")
-	func _draw(item: RID,rect: Rect2):
-		var rs=RenderingServer
-		var edge=rect.grow(-3.)
-		var lip=rect.grow(-6.)
-		rs.canvas_item_add_rect(item,rect,Color("100e0d"))
-		Zinc.draw_rect(item,edge,false,Color("746c66"))
-		Brass.draw_rect(item,lip,false,Color("b1a08e"))
-		rs.canvas_item_add_rect(item,lip.grow(-2.),Color("0c0b0b"))
-		Rubber.draw_rect(item,rect.grow(-13.),false,Color("526061"))
-		rs.canvas_item_add_rect(item,rect.grow(-13.),Color("0a171ba6"))
-		for x in [rect.position.x+19,rect.end.x-19]:
-			for y in [rect.position.y+19,rect.end.y-19]:
-				var at=Vector2(x,y)
-				rs.canvas_item_add_circle(item,at+Vector2(0,1),5.,Color("0d0d0e"))
-				rs.canvas_item_add_circle(item,at,3.6,Color("95867a"))
-				rs.canvas_item_add_line(item,at-Vector2(2,1),at+Vector2(2,1),Color("211d18"),1.6,true)
-
 class Brush extends StyleBox:
+	var progress=1.
+	var stroke: Tween
+	func sign(b: Button):
+		if not b.button_pressed: return
+		if stroke: stroke.kill()
+		stroke=b.create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		stroke.tween_method(func(v): progress=v; b.queue_redraw(),.16,1.,.19)
 	func _draw(item: RID,rect: Rect2):
 		var rand=RandomNumberGenerator.new()
 		rand.seed=1307
+		rect.size.x*=progress
 		var mid=Vector2(rect.get_center().x,rect.end.y-5)
 		for i in 34:
 			var x=rand.randf_range(-.48,.28)
@@ -93,10 +74,13 @@ class Masthead extends Control:
 # A single marked slip follows pointer or keyboard focus within each page.
 class SettingLine extends HBoxContainer:
 	const Slip=preload("res://assets/fieldwork/waybill.png")
+	signal audio_feedback(key: String,group: StringName)
 	var marked=false
+	var slide=0.
+	var movement: Tween
 	func _ready():
 		mouse_filter=MOUSE_FILTER_PASS
-		mouse_entered.connect(mark)
+		mouse_entered.connect(func(): mark(Input.get_last_mouse_velocity().length_squared()>1.))
 		get_viewport().gui_focus_changed.connect(focus_changed)
 		call_deferred("setup")
 
@@ -109,6 +93,8 @@ class SettingLine extends HBoxContainer:
 			add_child(end)
 		for part in get_children():
 			if part is Button:
+				part.set_meta("ui_group",&"settings")
+				if part.toggle_mode and not part.has_meta("ui_cue"): part.set_meta("ui_cue","confirm")
 				part.add_theme_font_override("font",get_child(0).get_theme_font("font"))
 				for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
 					var face=StyleBoxFlat.new()
@@ -121,18 +107,26 @@ class SettingLine extends HBoxContainer:
 		paint(marked)
 
 	func focus_changed(widget):
-		if widget and is_ancestor_of(widget): mark()
+		if widget and is_ancestor_of(widget): mark(true)
 
-	func mark():
+	func mark(feedback=false):
 		var page=get_parent()
 		while page and not page is ScrollContainer: page=page.get_parent()
 		if not page: return
 		var last=page.get_meta("selected_line",self)
+		if last==self and marked: return
 		if last!=self: last.paint(false)
+		if feedback and is_visible_in_tree(): audio_feedback.emit("hover",&"settings")
 		page.set_meta("selected_line",self)
 		paint(true)
 
 	func paint(on: bool):
+		if marked!=on:
+			if movement: movement.kill()
+			slide=0.
+			if on and is_visible_in_tree():
+				movement=create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+				movement.tween_method(func(v): slide=v; queue_redraw(),-18.,0.,.145)
 		marked=on
 		var color=DARK if on else PAPER
 		for part in get_children():
@@ -150,6 +144,7 @@ class SettingLine extends HBoxContainer:
 
 	func _draw():
 		if not marked: return
+		draw_set_transform(Vector2(slide,0))
 		var p=PackedVector2Array([Vector2.ZERO,Vector2(size.x,0),size-Vector2(29,0),Vector2(0,size.y)])
 		var uv=PackedVector2Array([Vector2(.09,.03),Vector2(.96,.03),Vector2(.92,.25),Vector2(.09,.25)])
 		draw_polygon(p,PackedColorArray([Color.WHITE]),uv,Slip)
@@ -288,12 +283,14 @@ static func button(b: Button,primary=false):
 static func instrument(b: Button):
 	b.add_theme_font_override("font",bold())
 	b.add_theme_font_size_override("font_size",29)
+	var brush=Brush.new()
+	b.pressed.connect(brush.sign.bind(b))
 	for state in ["normal","hover","pressed","hover_pressed","focus"]:
-		b.add_theme_stylebox_override(state,Brush.new() if "pressed" in state else StyleBoxEmpty.new())
+		b.add_theme_stylebox_override(state,brush if "pressed" in state else StyleBoxEmpty.new())
 		var color=Color("bdb5a8") if state=="normal" else Color.WHITE
 		b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",color)
 	b.custom_minimum_size=Vector2(98,59)
-	b.set_meta("ui_cue","tab")
+	b.set_meta("ui_audio_bound",true)
 
 class KeyFace extends StyleBox:
 	var key=""
@@ -337,6 +334,7 @@ static func keycap(b: Button,key: String,code: Key=KEY_NONE,accent=false):
 static func fader(slider: HSlider):
 	# Keep all pointer, keyboard, focus and accessibility behaviour on the
 	# native slider. Only its face is replaced.
+	slider.set_meta("ui_group",&"settings")
 	var grip=PlaceholderTexture2D.new()
 	grip.size=Vector2(24,32)
 	slider.add_theme_icon_override("grabber",grip)
@@ -413,6 +411,8 @@ static func stepper(picker: OptionButton):
 		arrow.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
 		arrow.add_theme_color_override("icon_normal_color",Ink.WARM)
 		arrow.add_theme_color_override("icon_hover_color",AMBER)
+		# The picker emits the only sound, and only when its value changes.
+		arrow.set_meta("ui_cue","")
 		arrow.pressed.connect(advance.bind(delta))
 		line.add_child(arrow)
 		if left: line.move_child(arrow,picker.get_index())
