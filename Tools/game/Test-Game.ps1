@@ -85,6 +85,7 @@ if ($HotPaths) {
     # Verify the work we can skip without relying on machine-specific clocks.
     Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
     Test-Scene 'door_motion' 'DOOR_MOTION [1-9]\d* checks 0 failures'
+    Test-Scene 'lift_landings' 'LIFT_LANDINGS [1-9]\d* checks 0 failures'
     Test-Scene 'well_idle' 'WELL_IDLE [1-9]\d* checks 0 failures'
     Test-Scene 'task_workflow' 'TASK_WORKFLOW_RESULT [1-9]\d* checks; 0 failures'
     Test-Scene 'settings_search' 'SETTINGS_SEARCH [1-9]\d* checks 0 failures'

@@ -16,6 +16,8 @@ var c
 var predicted_y=0.0
 var sample_y=INF
 var last_phase=""
+var landing_view=[]
+var landing_opening=-1.
 func heights() -> Array:
 	var rig=c.map.get_node_or_null("ResidentialElevator") if is_instance_valid(c.map) else null
 	return rig.get_meta("floor_heights",HEIGHTS) if rig else HEIGHTS
@@ -54,6 +56,7 @@ static func recover_inactive_legacy_stop(data: Dictionary):
 func reset():
 	for p in c.game.players.values(): p.lift_riding=false
 	sample_y=INF; last_phase=""
+	landing_view.clear()
 func present() -> bool: return c.active and c.map_kind=="home" and is_instance_valid(c.map) and c.map.has_node("ResidentialElevator")
 func inside(p,margin: float=0) -> bool:
 	if not present(): return false
@@ -194,12 +197,24 @@ func tick(delta: float):
 		landing_door.tick(c,delta)
 	var caption=str(labels()[passing]).get_slice(" ",0)
 	if s.phase=="moving": caption+=" ↑" if levels[int(s.target)]>float(s.y) else " ↓"
+	sync_landings(rig,car,levels.size(),current,float(s.door),caption)
+	for p in c.game.players.values():
+		if not p.lift_riding: continue
+		p.position=c.ORIGIN+center()+cabin_basis()*(Vector3(0,y,0)+p.lift_offset); p.target_pos=p.position; p.grounded=true
+
+func sync_landings(rig: Node3D,car: Node3D,count: int,current: int,opening: float,caption: String):
+	# Between floor changes only the cabin and the aligned landing can
+	# move. A fresh rig, reset or replicated floor jump needs every gate.
+	var view=[rig,car,count,current,caption]
+	var same=view==landing_view
+	if same and opening==landing_opening: return
+	landing_view=view; landing_opening=opening
 	# The same index names the landing, its button and its authored height.
 	# Do not walk trim, light fittings and labels to rediscover the doors.
-	for floor_id in range(-1,levels.size()):
+	for floor_id in ([-1,current] if same else range(-1,count)):
 		var node=car if floor_id<0 else rig.get_node_or_null("Landing"+str(floor_id))
 		if not node: continue
-		var door=float(s.door) if floor_id<0 or floor_id==current else 0.
+		var door=opening if floor_id<0 or floor_id==current else 0.
 		for side in [-1,1]:
 			# Compare positions at the transform's precision. A double scalar
 			# compared to a float component dirtied idle doors every fixed tick.
@@ -211,9 +226,6 @@ func tick(delta: float):
 		if gate.collision_layer!=layer: gate.collision_layer=layer
 		var display=node.get_node_or_null("Display")
 		if display and display.text!=caption: display.text=caption
-	for p in c.game.players.values():
-		if not p.lift_riding: continue
-		p.position=c.ORIGIN+center()+cabin_basis()*(Vector3(0,y,0)+p.lift_offset); p.target_pos=p.position; p.grounded=true
 var controls
 func options():
 	if c.actions.gathering: return
