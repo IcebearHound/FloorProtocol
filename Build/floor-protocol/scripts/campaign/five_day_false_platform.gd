@@ -57,23 +57,26 @@ func setup(world):
 	portal_original={"node":original,"visible":original.visible,"layers":{}}
 	for body in original.find_children("*","PhysicsBody3D",true,false): portal_original.layers[body]=body.collision_layer
 	portal=original.duplicate(); portal.name="FalsePlatformPassage"; w.root.add_child(portal); portal.global_transform=original.global_transform
-	# Open the cap down through its toe, not 3.5 cm above the floor. That
-	# residual lip catches the returning capsule; the standing slab below
-	# supplies the floor removed by this narrow doorway cut.
-	preload("res://scripts/campaign/vent_geometry_cut.gd").cut(self,portal,AABB(c.ORIGIN+Space.point(c,"B10",Vector3(28.8,FLOOR-.025,-79.1)),Vector3(.7,3.18,8.5)),false,true)
+	# Open the cap through its toe, not through the tiles, tactile strip
+	# and platform edge underneath the doorway.
+	var wall="" if Space.active(c) else "tile_tile"
+	preload("res://scripts/campaign/vent_geometry_cut.gd").cut(self,portal,AABB(c.ORIGIN+Space.point(c,"B10",Vector3(28.8,FLOOR-.025,-79.1)),Vector3(.7,3.18,8.5)),false,true,wall)
 	if not Space.active(c):
 		# The native flat platform is rendered at FLOOR. Its coplanar thin
 		# triangle seams can recover the capsule below the one-sided surface.
 		# Support only that measured standing slab, ending before the rail lip;
 		# keep the source walls, sloped edge, end cap and track collisions.
+		const Grades=preload("res://scripts/campaign/huaiyin_underground_grades.gd")
+		var slab=AABB(Vector3(Grades.PLATFORM_START,FLOOR-.2,-78.55),Vector3(Grades.PLATFORM_END-Grades.PLATFORM_START,.2,78.55-70.185))
 		platform_support=StaticBody3D.new(); platform_support.name="NativeStandingPlatformSupport"; w.root.add_child(platform_support)
-		platform_support.position=Vector3((23.9873+70.7658)*.5,FLOOR-.1,(-78.55-70.185)*.5)
+		platform_support.position=slab.get_center()
 		var support_shape=CollisionShape3D.new(); platform_support.add_child(support_shape)
-		support_shape.shape=BoxShape3D.new(); support_shape.shape.size=Vector3(70.7658-23.9873,.2,78.55-70.185)
+		support_shape.shape=BoxShape3D.new(); support_shape.shape.size=slab.size
 		platform_support.collision_layer=0
-		var cut=AABB(c.ORIGIN+Vector3(23.9873,FLOOR-.02,-78.55),Vector3(70.7658-23.9873,.04,78.55-70.185))
+		var cut=AABB(c.ORIGIN+slab.position+Vector3.UP*.18,Vector3(slab.size.x,.04,slab.size.z))
 		platform_shapes=[]
-		for floor_mesh in [portal,station.get_node("St_02"),station.get_node("St_01"),station.get_node("St"),station.get_node("St_03"),c.map.get_node("Underground/MetroEnclosure/UnusedBayFloor")]:
+		var enclosure=c.map.get_node("Underground/MetroEnclosure")
+		for floor_mesh in [portal,station.get_node("St_02"),station.get_node("St_01"),station.get_node("St"),station.get_node("St_03"),enclosure.get_node("UnusedBayFloor"),enclosure.get_node("MaintenanceLanding")]:
 			platform_shapes.append_array(preload("res://scripts/campaign/platform_collision.gd").replace(floor_mesh,cut))
 		platform_support.collision_layer=1
 	var box=lib.bounds(station.get_node("subway_car"),station.global_transform).grow(.08)

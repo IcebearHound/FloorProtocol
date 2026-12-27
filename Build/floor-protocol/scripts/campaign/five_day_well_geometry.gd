@@ -4,6 +4,7 @@ extends RefCounted
 const Cut=preload("res://scripts/campaign/vent_geometry_cut.gd")
 const Library=preload("res://scripts/asset_library.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Sewer=preload("res://scripts/campaign/huaiyin_sewer_layout.gd")
 var CENTER:
 	get: return Space.point(c,"A02",Vector3(-20.4,.175,-27.93884))
 var BANK:
@@ -165,9 +166,7 @@ func extend_legacy_branch():
 	var branch=c.map.get_node("Underground/HouseBathroomBranches")
 	original_cap=branch.get_node("ServiceEndWall_3"); cap_position=original_cap.position
 	original_cap.position.x=-22.45
-	for key in ["AuthoredCutPart4","AuthoredCutPart5"]:
-		var source=branch.get_node(key); var extension=source.duplicate()
-		root.add_child(extension); extension.global_transform=source.global_transform; extension.position.x-=6.67
+	for extension in preload("res://scripts/campaign/huaiyin_underground_grades.gd").well_extension(c.map,root,branch):
 		for node in extension.find_children("*","Node",true,false): node.owner=null
 		cut_mesh(extension,AABB(c.ORIGIN+CENTER+Vector3(-.54,BOTTOM-CENTER.y+2.4,-.54),Vector3(1.08,CENTER.y-BOTTOM,1.08)))
 
@@ -226,20 +225,33 @@ func fitted(source: Node3D,parent: Node3D,size: Vector3,at: Vector3):
 	var stretch=size/box.size; model.transform=Transform3D(Basis.from_scale(stretch),at-box.position*stretch)*model.transform
 	return model
 
+func build_landing(asset: Node3D):
+	var deck=StaticBody3D.new(); deck.name="MaintenanceLanding"; root.add_child(deck)
+	if not Space.active(c):
+		# The bottom slice of the cabin includes its wall lips. Its walking
+		# face sat 57 mm below the box. Seat one plate on the actual shoulders.
+		var size=Vector3(2.2,.06,2*Sewer.SHOULDER)
+		var plate=MeshInstance3D.new(); plate.name="SteelDeck"; deck.add_child(plate)
+		var block=BoxMesh.new(); block.size=size
+		var steel=StandardMaterial3D.new()
+		steel.albedo_texture=preload("res://assets/fieldwork/old_zinc.png")
+		steel.uv1_triplanar=true; steel.uv1_scale=Vector3.ONE*.6; steel.roughness=.72
+		block.material=steel; plate.mesh=block; plate.position=Vector3(CENTER.x,BANK-.03,CENTER.z)
+		body_shape(deck,plate.position,size)
+		return
+	var landing=asset.find_child("cabin",true,false).duplicate(); root.add_child(landing); landing.global_transform=asset.find_child("cabin",true,false).global_transform
+	var landing_bounds=Library.new().bounds(landing,landing.get_parent().global_transform)
+	var slab=landing_bounds; slab.size.y=.06; Cut.cut(self,landing,slab,true,false)
+	if is_instance_valid(landing):
+		fitted(landing,deck,Vector3(2.2,.06,2.4),Vector3(CENTER.x-1.1,BANK-.06,CENTER.z-1.2))
+		body_shape(deck,Vector3(CENTER.x,BANK-.03,CENTER.z),Vector3(2.2,.06,2.4)); landing.free()
+
 func build_cabin():
 	var asset=Library.new().instantiate("neighborhood/elevator"); root.add_child(asset)
 	cabin=AnimatableBody3D.new(); cabin.name="SinglePersonCabin"; cabin.sync_to_physics=false; cabin.collision_layer=1; cabin.collision_mask=2; root.add_child(cabin)
 	# Source parts are normalized in their asset coordinate space, not map space.
 	asset.global_transform=Transform3D.IDENTITY
-	# Reuse the authored steel cabin floor as a fixed landing bridging the dry
-	# channel to both banks. The lift stops flush with this bank-height deck.
-	var landing=asset.find_child("cabin",true,false).duplicate(); root.add_child(landing); landing.global_transform=asset.find_child("cabin",true,false).global_transform
-	var landing_bounds=Library.new().bounds(landing,landing.get_parent().global_transform)
-	var slab=landing_bounds; slab.size.y=.06; Cut.cut(self,landing,slab,true,false)
-	if is_instance_valid(landing):
-		var deck=StaticBody3D.new(); deck.name="MaintenanceLanding"; root.add_child(deck)
-		fitted(landing,deck,Vector3(2.2,.06,2.4),Vector3(CENTER.x-1.1,BANK-.06,CENTER.z-1.2))
-		body_shape(deck,Vector3(CENTER.x,BANK-.03,CENTER.z),Vector3(2.2,.06,2.4)); landing.free()
+	build_landing(asset)
 	fitted(asset.find_child("cabin",true,false),cabin,Vector3(.96,2.3,.96),Vector3(-.48,-.012,-.48))
 	for row in [[Vector3(0,-.025,0),Vector3(.96,.05,.96)],[Vector3(-.455,1.13,0),Vector3(.05,2.3,.96)],[Vector3(.455,1.13,0),Vector3(.05,2.3,.96)],[Vector3(0,1.13,-.455),Vector3(.96,2.3,.05)],[Vector3(0,2.275,0),Vector3(.96,.05,.96)]]: body_shape(cabin,row[0],row[1])
 	door=shutter.construct(self,asset.find_child("door",true,false))

@@ -119,6 +119,8 @@ static func decorate_second_home(map: Node3D):
 	for path in ["Entrances/A03_Bathroom","AccessShafts/A03_Bathroom"]:
 		var node=map.get_node_or_null(path)
 		if node: node.free()
+	if map.has_meta("metro_layout_revision"):
+		preload("res://scripts/campaign/huaiyin_underground_grades.gd").close_house_b_shaft(map)
 static func make_decoration(node: Node):
 	for child in node.get_children():
 		if child is Area3D or child is Marker3D or child is AnimationPlayer or child is NavigationLink3D or child is NavigationRegion3D:

@@ -4,6 +4,7 @@ extends RefCounted
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const Shape=preload("res://scripts/campaign/huaiyin_landscape.gd")
 const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
+const Grades=preload("res://scripts/campaign/huaiyin_underground_grades.gd")
 const GEOMETRY_PATH="res://assets/huaiyin-v6-metro-geometry.res"
 var geometry: Resource
 const NAVIGATION="res://assets/huaiyin-v6-navigation-metro.res"
@@ -70,10 +71,12 @@ func ground_hole(hole: Rect2):
 	for child in body.get_children(): child.free()
 	for row in geometry.get_meta("paving"):
 		var shape=CollisionShape3D.new(); shape.shape=row.shape; shape.transform=row.transform; body.add_child(shape)
-func tube(name: String,a: Vector3,b: Vector3,width=2.8,height=3.1,ends=false):
+func tube(name: String,a: Vector3,b: Vector3,width=2.8,height=3.1,ends=false,floor_inset=0.):
 	var group=Node3D.new(); group.name=name; addition.add_child(group); group.position=(a+b)*.5; group.rotation.y=atan2(-(b-a).z,(b-a).x)
 	var length=a.distance_to(b)
-	box("Floor",Vector3(0,-.10,0),Vector3(length,.20,width),concrete,true,group)
+	# Keep the walls long enough to enclose each turn. Only one leg owns
+	# the pavement in the intersection, including the public hall landing.
+	box("Floor",Vector3(-floor_inset*.5,-.10,0),Vector3(length-floor_inset,.20,width),concrete,true,group)
 	box("Roof",Vector3(0,height+.1,0),Vector3(length,.2,width+.3),concrete,true,group)
 	for side in [-1,1]: box("Wall"+str(side),Vector3(0,height*.5,side*(width*.5+.075)),Vector3(length,height,.15),tile,true,group)
 	if ends:
@@ -82,7 +85,7 @@ func service_connection():
 	# The relocated station crosses the old northern sewer tail. Trim that
 	# dead end and join the WEST bank to the concourse through an enclosed elbow.
 	var sewer=map.get_node("Underground/SewerRefinement")
-	sewer.get_node("NorthTunnelCap").position.z=-59.75
+	sewer.get_node("NorthTunnelCap").position.z=Grades.NORTH_CAP
 	var north_cut=AABB(Vector3(-4,-12,-150),Vector3(8,9,90.25))
 	var portal_cut=AABB(Vector3(-5,BANK+.015,-57.1),Vector3(2.5,3.135,3.2))
 	# Generated names contain process-global counters; cached cuts need stable keys
@@ -106,8 +109,9 @@ func service_connection():
 	for node in sewer.get_children():
 		if node is StaticBody3D and str(node.name).begins_with("WallPipeCollision") and node.position.z<-58.6: node.free()
 	box("SouthSewerEnd",Vector3(0,-6.87639,59.9),Vector3(6.7,6.5,.25),tile)
-	tube("ServiceGallery",Vector3(-3.1,BANK,-55.5),Vector3(-31.4,BANK,-55.5))
-	box("SewerPortalThreshold",Vector3(-2.8,BANK-.1,-55.5),Vector3(.64,.2,2.8),concrete)
+	tube("ServiceGallery",Vector3(-3.1,BANK,-55.5),Vector3(-31.4,BANK,-55.5),2.8,3.1,false,2.8)
+	var curb=preload("res://scripts/campaign/huaiyin_sewer_layout.gd").OUTER
+	box("SewerPortalThreshold",Vector3(-(3.1+curb)*.5,BANK-.1,-55.5),Vector3(3.1-curb,.2,2.8),concrete)
 	for side in [-1,1]: box("SewerPortalJamb",Vector3(-2.8,BANK+1.55,-55.5+side*1.5),Vector3(.7,3.1,.2),tile)
 	box("SewerPortalLintel",Vector3(-2.8,BANK+3.1,-55.5),Vector3(.7,.2,3.2),concrete)
 	box("GalleryWestEnd",Vector3(-31.4,BANK+1.55,-55.5),Vector3(.15,3.1,2.8),tile)
@@ -127,7 +131,9 @@ func service_connection():
 	for side in [-1,1]:
 		var rail=box("StairHandrail"+str(side),Vector3(start+run*.5,(BANK+HALL)*.5+.95,-74+side*1.34),Vector3(sqrt(run*run+rise*rise),.065,.065),metal); rail.rotation.z=atan2(rise,run)
 		for i in [0,6,12,18,24]: box("RailPost",Vector3(start+run*i/count,BANK+rise*i/count+.47,-74+side*1.34),Vector3(.045,.94,.045),metal)
-	tube("ServiceLanding",Vector3(-16.6,HALL,-74),Vector3(-12.5,HALL,-74),2.8,3.1)
+	var stairs=map.get_node("Underground/B10/Stairs")
+	var hall_edge=(Frame.relative(map,stairs)*stairs.get_aabb()).position.x
+	tube("ServiceLanding",Vector3(-16.6,HALL,-74),Vector3(-12.5,HALL,-74),2.8,3.1,false,-12.5-hall_edge)
 	var portal=AABB(Vector3(-14.3,HALL+.015,-75.4),Vector3(2.6,2.85,2.8))
 	for station_root in [map.get_node("Underground/B10"),map.get_node("Underground/MetroEnclosure")]:
 		for mesh in station_root.find_children("*","MeshInstance3D",true,false): cut(mesh,portal)
@@ -223,6 +229,11 @@ func build(world: Node3D):
 	for x in [28,44,60]: light("PlatformLamp"+str(x),Vector3(x,-5.6,-74.2),12)
 	map.set_meta("metro_connection_kind","enclosed_staff_concourse_access")
 	finish_geometry()
+	Grades.apply(map)
+	# The four skins are paper thin. Recess a non-walkable bed inside the
+	# platform lip. Sample the same world-aligned finish through subpixel
+	# cracks between independently transformed panels at the 3 km origin.
+	box("PlatformBed",Vector3(41.1,Grades.FLOOR-.105,-74.5),Vector3(59.2,.18,8.6),source.get_active_material(0),false)
 	map.set_meta("metro_layout_revision",REVISION)
 	map.set_meta("metro_layout_build_ms",(Time.get_ticks_usec()-started)/1000.0)
 	map.set_meta("metro_layout_candidate",{"relocation":relocation,"hole":hole,"changes":changes})

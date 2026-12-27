@@ -20,7 +20,7 @@ static func install(host: Node3D,station: Node3D,layer: int):
 	m.baffles()
 	m.mouth()
 	m.lining()
-	m.edge(host)
+	m.edge()
 	m.track()
 	var iron=m.mount(host,"PlatformHardware",layer,0.)
 	iron.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -228,17 +228,7 @@ func lining():
 		box(torch,Vector3(.48,.185,.082),Color.WHITE,IRON)
 		box(torch+Vector3.BACK*.037,Vector3(.406,.087,.016),Color("fcac62").darkened(.19*i),FIXTURES)
 
-func edge(host: Node3D):
-	# The original ramp went 33 cm through the passing coach. The
-	# station was built before the coach could leave its starting bay.
-	# Offset the full 1.20 m surface and its actual collision as one.
-	var enclosure=host.get_parent().get_node("Underground/MetroEnclosure")
-	for name in ["MaintenanceLanding","ServiceToPlatformGrade","TunnelServiceLedge"]:
-		var item: MeshInstance3D=enclosure.get_node(name)
-		var local=host.global_transform.affine_inverse()*item.global_transform
-		var bound=local*item.get_aabb()
-		local.origin.z+=maxf(0.,-79.276-bound.position.z)
-		item.global_transform=host.global_transform*local
+func edge():
 	# The access hatch is narrow and set behind the tactile strip.
 	# Zinc drain, worn paint, fixed bolts and the corners of the drop.
 	var lip=Vector3(70.229,FLOOR,-79.245)

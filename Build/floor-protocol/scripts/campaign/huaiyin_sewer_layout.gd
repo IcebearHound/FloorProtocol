@@ -4,10 +4,19 @@ const NAVIGATION="res://assets/huaiyin-v6-navigation-sewer.res"
 const HARDWARE="res://scenes/neighborhood/sewer_hardware.scn"
 const FLOOR=-10.07639
 const BANK=-9.305532
+const CHANNEL=.97846
+const SHOULDER=1.1563
+const OUTER=2.6469
+const BRANCH_Z=-27.93884
+const BRANCH_CUT=2.8
+const STEP_RUN=.375
+const HALF_CROSSING=CHANNEL+2*STEP_RUN
+const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 var map: Node3D
 var addition: Node3D
 var brick: StandardMaterial3D
+var concrete: StandardMaterial3D
 var metal: StandardMaterial3D
 var removed=[]
 var placements=[]
@@ -48,7 +57,7 @@ func box(name: String,at: Vector3,size: Vector3,mat: Material,solid=true) -> Mes
 	return visual
 func label(text: String,at: Vector3):
 	var node=Label3D.new(); node.text=text; node.font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf"); node.font_size=28; node.pixel_size=.008
-	node.position=at; node.rotation.y=PI; node.outline_size=2; addition.add_child(node)
+	node.position=at; node.rotation.y=PI; node.outline_size=2; node.double_sided=false; addition.add_child(node)
 func shelf(name: String,center: Vector3,width: float,depth: float,tops: Array):
 	var posts=[]; var boards=[]; var height=float(tops[-1])+(.65 if tops.size()>1 else 0.0)
 	for x in [-width*.5,width*.5]:
@@ -100,16 +109,73 @@ func enclosure(props: Node):
 	for z in [4.65,9.55]: box("StoreDivider",Vector3(-44.5,FLOOR+2.15,z),Vector3(5,4.3,.2),brick)
 	label("地下检修间",Vector3(-55,FLOOR+3.1,.0))
 	label("备件 · 工具",Vector3(-55.5,FLOOR+3.6,14.5))
-	# The source map cuts the raised banks for the bathroom branches, leaving
-	# holes beside their narrow floors and a 77cm unclimbable ledge. Complete
-	# the junction floor and descend in two 26cm steps on each side. Keep the
-	# middle of the junction at channel level for the bathroom approaches.
-	for x in [-2.15,2.15]:
-		box("BranchJunctionFloor",Vector3(x,FLOOR-.1,-28),Vector3(2.1,.2,3.6),brick)
-		for z in [-29.58,-26.42]: box("BankCutFace",Vector3(x,(FLOOR+BANK)*.5,z),Vector3(2.1,BANK-FLOOR,.16),brick)
-		for row in [[-29.4,2],[-28.95,1],[-27.05,1],[-26.6,2]]:
-			var height=(BANK-FLOOR)*float(row[1])/3.0
-			box("BankJunctionStep",Vector3(x,FLOOR+height*.5,float(row[0])),Vector3(2.1,height,.45),brick)
+
+# Keep the full channel open. Only the strips between the toes of the
+# through drain and the branch mouths need paving.
+func branch_landing(faces):
+	var width=BRANCH_CUT-CHANNEL
+	for side in [-1,1]:
+		var x=side*(CHANNEL+width*.5)
+		bank_block("BranchJunctionFloor",Vector3(x,FLOOR-.1,BRANCH_Z),Vector3(width,.2,2*CHANNEL))
+		for end in [-1,1]:
+			var z=BRANCH_Z+end*HALF_CROSSING
+			# Both cut banks used to be open underneath. Meet their sloping
+			# noses exactly; the return fills the narrow slot between the walls.
+			bank_end(faces,Vector3(0,FLOOR,z),Vector3.RIGHT*side,Vector3.FORWARD*end,OUTER)
+			bank_end(faces,Vector3(side*BRANCH_CUT,FLOOR,BRANCH_Z),Vector3.BACK*end,Vector3.LEFT*side,HALF_CROSSING)
+			var depth=OUTER-HALF_CROSSING
+			bank_block("BankCutFace",Vector3(side*(OUTER+BRANCH_CUT)*.5,(FLOOR+BANK)*.5,z+end*depth*.5),Vector3(BRANCH_CUT-OUTER,BANK-FLOOR,depth))
+			bank_steps("BankJunctionStep",x,z,-end,width,STEP_RUN)
+
+func bank_steps(label_text: String,x: float,z: float,direction: int,width: float,depth: float):
+	for i in 2:
+		var height=(BANK-FLOOR)*(2-i)/3.
+		bank_block(label_text,Vector3(x,FLOOR+height*.5,z+direction*depth*(i+.5)),Vector3(width,height,depth))
+
+# The sewer atlas has black waterlines along its top and bottom. Use the
+# clean middle of the same concrete at a consistent scale on dry steps.
+func bank_block(label_text: String,at: Vector3,size: Vector3):
+	var node=box(label_text,at,size,concrete)
+	var arrays=node.mesh.surface_get_arrays(0)
+	var uv: PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV]
+	for i in uv.size():
+		var v: Vector3=arrays[Mesh.ARRAY_VERTEX][i]
+		var n: Vector3=arrays[Mesh.ARRAY_NORMAL][i]
+		var p=at+v
+		if absf(n.y)>.5:
+			uv[i]=Vector2(p.x,v.z) if size.x>size.z else Vector2(p.z,v.x)
+		else:
+			uv[i]=Vector2(p.z if absf(n.x)>.5 else p.x,-v.y)
+		uv[i]=uv[i]*.35+Vector2(0,.5)
+	arrays[Mesh.ARRAY_TEX_UV]=uv
+	var mesh=ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+	mesh.surface_set_material(0,concrete); node.mesh=mesh
+
+func bank_end(faces,origin: Vector3,axis: Vector3,outward: Vector3,length: float):
+	var a=origin+axis*CHANNEL
+	var b=origin+axis*length
+	var c=b+Vector3.UP*(BANK-FLOOR)
+	var d=origin+axis*SHOULDER+Vector3.UP*(BANK-FLOOR)
+	if Vector3.UP.cross(axis).dot(outward)>0:
+		faces.triangle(a,b,c)
+		if length>SHOULDER: faces.triangle(a,c,d)
+	else:
+		faces.triangle(c,b,a)
+		if length>SHOULDER: faces.triangle(d,c,a)
+
+func workshop_landing():
+	# The workshop tiles begin at the doorway. Keep the two raised walkways
+	# at their navigable length, but end the arch and drain at that first tile.
+	const END=2.63693
+	var faces=Paving.new()
+	for side in [-1,1]:
+		var x=-55+side*(OUTER+SHOULDER)*.5
+		var width=OUTER-SHOULDER
+		bank_block("WorkshopPier",Vector3(x,(BANK+FLOOR)*.5,(END-.25)*.5),Vector3(width,BANK-FLOOR,END+.25))
+		bank_steps("WorkshopStep",x,END,1,width,.4)
+		box("WorkshopReveal",Vector3(-55+side*(OUTER+3.4)*.5,FLOOR+2.15,-.25),Vector3(3.4-OUTER,4.3,.25),brick)
+		bank_end(faces,Vector3(-55,FLOOR,-.25),Vector3.RIGHT*side,Vector3.BACK,SHOULDER)
+	faces.build(addition,"WorkshopBankEnds",brick)
 func furnish(mine: Node,props: Node):
 	retire(mine,["TNT","TNT_01","Detonator","Detonator_M","Cables_Detonator","Fence_03_Door"],"Unrelated mine showroom explosive kit and loose spare gate")
 	move(mine,["Locker","Locker_D"],Vector3(-51.2,FLOOR+.002,14.1))
@@ -204,7 +270,12 @@ func build(world: Node3D):
 	brick=map.get_node("Underground/Serwers_001").get_active_material(0).duplicate(); brick.uv1_triplanar=true; brick.uv1_world_triplanar=true; brick.uv1_scale=Vector3.ONE*.5
 	metal=StandardMaterial3D.new(); metal.albedo_color=Color("556562"); metal.roughness=.85
 	var props=map.get_node("Underground/SewerProps"); var mine=map.get_node("Underground/MineWorkshop/CompleteMineAssets")
-	enclosure(props); pipes(props); furnish(mine,props)
+	var faces=Paving.new()
+	concrete=map.get_node("Underground/Serwers_001").get_active_material(0)
+	enclosure(props); branch_landing(faces); pipes(props); furnish(mine,props)
+	# Cached pipe cuts are keyed to their sibling order in the source kit.
+	faces.build(addition,"BranchBankEnds",brick)
+	workshop_landing()
 	for x in [-63.0,-55.0,-46.0]:
 		var lamp=OmniLight3D.new(); lamp.name="WorkshopLight"; lamp.position=Vector3(x,FLOOR+3.85,7); lamp.light_color=Color("dfcda1"); lamp.light_energy=.85; lamp.omni_range=9; lamp.shadow_enabled=false; addition.add_child(lamp)
 		box("CeilingFixture",Vector3(x,FLOOR+4.16,7),Vector3(.7,.12,.3),metal,false)
@@ -216,9 +287,29 @@ static func prepare_navigation(world: Node3D):
 	if world.get_meta("layout_revision","")!="huaiyin-v6": return
 	var region=world.get_node_or_null("Navigation")
 	if region and ResourceLoader.exists(NAVIGATION): region.navigation_mesh=load(NAVIGATION)
+static func seat_crossing(region: NavigationRegion3D):
+	# The last district bake still has the narrower drain and longer treads.
+	# Keep polygon connectivity and the normal clearance above the substrate.
+	if region.navigation_mesh.has_meta("branch_grades"): return
+	var nav=region.navigation_mesh.duplicate()
+	var points=nav.vertices
+	for i in points.size():
+		var p=points[i]
+		var x=absf(p.x); var z=absf(p.z-BRANCH_Z)
+		if p.y<FLOOR or p.y>BANK+.1 or x>3.3 or z>HALF_CROSSING: continue
+		var height=FLOOR
+		if x>CHANNEL and z>CHANNEL:
+			if x>BRANCH_CUT:
+				height=lerpf(FLOOR,BANK,clampf(inverse_lerp(CHANNEL,SHOULDER,z),0.,1.))
+			else:
+				height=lerpf(FLOOR,BANK,1./3. if z<CHANNEL+STEP_RUN else 2./3.)
+		p.y=height+.06; points[i]=p
+	nav.vertices=points; nav.set_meta("branch_grades",true)
+	region.navigation_mesh=nav
 static func connect_navigation(world: Node3D):
 	if not world.has_meta("sewer_layout_revision"): return
 	var region=world.get_node("Navigation"); var addition=world.get_node("Underground/SewerRefinement")
+	seat_crossing(region)
 	for i in 3:
 		var pivot=addition.get_node("StorageDoor"+str(i))
 		if pivot.has_meta("passage_link"): continue

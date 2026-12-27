@@ -1,0 +1,270 @@
+extends RefCounted
+## Finish the cut v6 tunnel kit in map space. Never edit a shared imported
+## resource: the shaft, platform passage and well all reuse these parts.
+const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
+const Sewer=preload("res://scripts/campaign/huaiyin_sewer_layout.gd")
+const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
+const NORTH_CAP=-60.375 # inside face meets the back of shaft N, behind the ladder
+const FLOOR=Sewer.FLOOR
+const BANK=Sewer.BANK
+const HALL=-5.88637
+const PLATFORM_START=23.98725
+const PLATFORM_END=70.78607
+const BAY_END=29.1037
+const BAY_SIDE=-76.0752
+const X=Vector3.AXIS_X
+const Z=Vector3.AXIS_Z
+const LAP=.0005
+var map: Node3D
+var base: Node3D
+
+static func apply(world: Node3D):
+	var builder=new()
+	builder.map=world
+	builder.base=world.get_node("Underground")
+	builder.drainage()
+	builder.station()
+
+func bounds(node: MeshInstance3D) -> AABB:
+	return Frame.relative(map,node)*node.get_aabb()
+
+# These shells have a matching triangle body in a different, unscaled frame.
+# Write both from the same vertices; undo the imported B10 reflection only
+# for physics. Preserve the existing body, layers, surface order, UVs and
+# cut materials. Zero-area remnants at the toes of the old cuts are omitted.
+func fit(node: MeshInstance3D,adjust: Callable):
+	var pose=Frame.relative(map,node)
+	var inverse=pose.affine_inverse()
+	var collider: CollisionShape3D=node.find_children("*","CollisionShape3D",true,false)[0]
+	var local=Frame.relative(map,collider).affine_inverse()
+	var flip=(local*pose).basis.determinant()<0
+	var faces=PackedVector3Array()
+	var mesh=ArrayMesh.new()
+	for surface in node.mesh.get_surface_count():
+		var arrays=node.mesh.surface_get_arrays(surface)
+		var vertices: PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+		var indices: PackedInt32Array=arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX]!=null else PackedInt32Array()
+		if indices.is_empty(): indices=PackedInt32Array(range(vertices.size()))
+		var support=PackedVector3Array()
+		for i in vertices.size():
+			var point=pose*vertices[i]
+			vertices[i]=inverse*adjust.call(point,surface,0.)
+			support.append(local*adjust.call(point,surface,LAP))
+		var kept=PackedInt32Array()
+		for i in range(0,indices.size(),3):
+			var a=indices[i]; var b=indices[i+1]; var c=indices[i+2]
+			if (vertices[b]-vertices[a]).cross(vertices[c]-vertices[a]).length_squared()<1e-14: continue
+			kept.append(a); kept.append(b); kept.append(c)
+			faces.append(support[a]); faces.append(support[c if flip else b]); faces.append(support[b if flip else c])
+		arrays[Mesh.ARRAY_INDEX]=kept; arrays[Mesh.ARRAY_VERTEX]=vertices
+		var material=node.mesh.surface_get_material(surface)
+		if material.resource_name in ["concrete_base","brick_modern_01"]: arrays=ring_faces(arrays)
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+		mesh.surface_set_material(surface,material)
+	node.mesh=mesh
+	var shape=ConcavePolygonShape3D.new()
+	shape.backface_collision=collider.shape.backface_collision
+	shape.set_faces(faces); collider.shape=shape
+
+# Imported normals blend across the 77 cm bevel into the flat bank. The
+# lime shader then projects the foot of a wall like a floor, stretching
+# one texel over the whole panel. Crease the kit at its actual folds.
+static func ring_faces(arrays: Array) -> Array:
+	var builder=SurfaceTool.new()
+	builder.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.set_smooth_group(-1)
+	for i in arrays[Mesh.ARRAY_INDEX]:
+		builder.set_uv(arrays[Mesh.ARRAY_TEX_UV][i])
+		if arrays[Mesh.ARRAY_COLOR]!=null: builder.set_color(arrays[Mesh.ARRAY_COLOR][i])
+		builder.add_vertex(arrays[Mesh.ARRAY_VERTEX][i])
+	builder.generate_normals(); builder.generate_tangents()
+	return builder.commit_to_arrays()
+
+# The two mirrored halves of one bore overlap by 2 mm. Its junction pieces
+# also have slightly different bevels. Match every ring to the same profile.
+static func ring(value: float,center: float) -> float:
+	var offset=value-center
+	if absf(offset)<.003: return center
+	for radius in [Sewer.CHANNEL,Sewer.SHOULDER,Sewer.OUTER,1.4686,3.3009]:
+		if absf(absf(offset)-radius)<.003: return center+signf(offset)*radius
+	return value
+
+static func tee(p: Vector3,_surface: int,_lap: float,x: float) -> Vector3:
+	p.x=ring(p.x,x); p.z=ring(p.z,-6.75)
+	if absf(p.y-FLOOR)<.001: p.y=FLOOR
+	if absf(p.y-BANK)<.001: p.y=BANK
+	return p
+
+static func bore(p: Vector3,surface: int,lap: float,axis: int,center: float,span: Vector2,source: Vector2,side: int,lift: float) -> Vector3:
+	var across=Z if axis==X else X
+	p.y+=lift
+	if absf(p[axis]-source.x)<.0002: p[axis]=span.x
+	elif absf(p[axis]-source.y)<.0002: p[axis]=span.y
+	else: p[axis]=clampf(p[axis],span.x,span.y)
+	if absf(p[axis]-span.x)<.0001: p[axis]=span.x-lap
+	elif absf(p[axis]-span.y)<.0001: p[axis]=span.y+lap
+	p[across]=ring(p[across],center)
+	if absf(p[across]-center)<.0001: p[across]-=side*lap
+	if absf(p.y-BANK)<.0002: p.y=BANK
+	if absf(p.y-FLOOR)<.0002: p.y=FLOOR
+	# The bathroom saw cut stopped 20 mm above the channel. Terminate its
+	# low strip at the toe, not across the perpendicular paving.
+	if absf(p.y-FLOOR-.02)<.0002:
+		p.y=FLOOR; p[across]=center+side*Sewer.CHANNEL
+	if axis==Z and center==0 and absf(p.y-BANK-.015)<.0002 and absf(p.z+55.5)<1.601:
+		p.y=BANK-.002
+	# Mitre the two curved walls to one another. A straight saw cut leaves
+	# the sloping spring of the main arch protruding through the flat return.
+	if axis==Z and center==0 and absf(absf(p.z-Sewer.BRANCH_Z)-1.5)<.001:
+		var radius=absf(p.x) if surface==1 else Sewer.HALF_CROSSING
+		p.z=Sewer.BRANCH_Z+signf(p.z-Sewer.BRANCH_Z)*radius
+	if center==Sewer.BRANCH_Z and surface==1 and absf(absf(p.x)-Sewer.BRANCH_CUT)<.001 and p.y<=-6.256:
+		p.x=signf(p.x)*absf(p.z-center)
+	return p
+
+func section(node: MeshInstance3D,axis: int,center: float,span: Vector2,lift=0.):
+	var old=bounds(node)
+	var side=signf(old.get_center()[Z if axis==X else X]-center)
+	fit(node,bore.bind(axis,center,span,Vector2(old.position[axis],old.end[axis]),int(side),lift))
+
+# Assign one seam per adjoining pair rather than laying another floor over
+# several metres of overlap. Only the end rows move; shaft cuts stay fixed.
+func run(parent: String,axis: int,center: float,start: float,finish: float):
+	var pieces=[]
+	for node in base.get_node(parent).get_children():
+		if not node is MeshInstance3D or node.mesh.get_surface_count()!=2: continue
+		var box=bounds(node)
+		if box.end[axis]<=start or box.position[axis]>=finish: continue
+		pieces.append([box.position[axis],box.end[axis],node])
+	pieces.sort_custom(func(a,b): return a[0]<b[0])
+	assert(pieces.size()%2==0)
+	var edge=start
+	for i in range(0,pieces.size(),2):
+		var next=finish if i+2==pieces.size() else (pieces[i][1]+pieces[i+2][0])*.5
+		if axis==Z and pieces[i][0]<Sewer.BRANCH_Z and pieces[i][1]>Sewer.BRANCH_Z:
+			# Keep the whole mitred arch on this panel.
+			next=Sewer.BRANCH_Z+3.8
+		for k in [i,i+1]:
+			section(pieces[k][2],axis,center,Vector2(edge,next))
+		edge=next
+
+func drainage():
+	var junction=base.get_node("Serwers_001")
+	var workshop=base.get_node("AuthoredCutPart12")
+	var middle=bounds(junction); var spur=bounds(workshop)
+	fit(junction,tee.bind(0.)); fit(workshop,tee.bind(-55.))
+	# Both west runs already reach the workshop tee. The four short
+	# adapters were entirely inside them, including their walls and roofs.
+	for i in range(13,17): base.get_node("AuthoredCutPart"+str(i)).free()
+	var west=bounds(base.get_node("AuthoredCutPart10")).position.x
+	var north=bounds(base.get_node("Serwers_008")).position.z
+	var south=bounds(base.get_node("AuthoredCutPart8")).end.z
+	for key in ["AuthoredCutPart10","AuthoredCutPart11"]:
+		section(base.get_node(key),X,-6.75,Vector2(west,middle.position.x),-.005)
+	for key in ["Serwers_008","AuthoredCutPart7"]:
+		section(base.get_node(key),Z,0.,Vector2(north,middle.position.z),-.005)
+	for key in ["AuthoredCutPart8","AuthoredCutPart9"]:
+		section(base.get_node(key),Z,0.,Vector2(middle.end.z,south),-.005)
+	run("ue0",X,-6.75,-137.65,spur.position.x)
+	run("ue0",X,-6.75,spur.end.x,west)
+	run("ue1",Z,0.,NORTH_CAP,north)
+	run("ue3",Z,0.,south,59.9)
+	for key in ["Serwers_009","AuthoredCutPart47"]:
+		section(base.get_node("MineWorkshop/"+key),Z,-55.,Vector2(spur.end.z,-.25))
+	var bath=base.get_node("HouseBathroomBranches")
+	var first=bounds(bath.get_node("AuthoredCutPart4")).position.x
+	var last=bounds(bath.get_node("AuthoredCutPart13")).end.x
+	run("HouseBathroomBranches",X,Sewer.BRANCH_Z,first,-Sewer.BRANCH_CUT)
+	run("HouseBathroomBranches",X,Sewer.BRANCH_Z,Sewer.BRANCH_CUT,last)
+
+# Retiring House B removes its shaft, not the accessible tunnel below.
+# Fit the adjoining uncut profile to these same two nodes and their bodies.
+static func close_house_b_shaft(world: Node3D):
+	var builder=new(); builder.map=world
+	var branch=world.get_node("Underground/HouseBathroomBranches")
+	for i in [13,14]:
+		var end=branch.get_node("AuthoredCutPart"+str(i))
+		var box=builder.bounds(end)
+		end.mesh=branch.get_node("AuthoredCutPart"+str(i-2)).mesh
+		builder.section(end,X,Sewer.BRANCH_Z,Vector2(box.position.x,box.end.x))
+
+# Start from the straight pair, not the adjacent A02 shaft: copying that
+# pair left a second hole through the vault, 1.82 m short of the lift.
+static func well_extension(world: Node3D,parent: Node3D,branch: Node3D) -> Array:
+	var builder=new(); builder.map=world
+	var end=builder.bounds(branch.get_node("AuthoredCutPart4")).position.x
+	var span=Vector2(end-6.67,end)
+	var panels=[]
+	for key in ["AuthoredCutPart2","AuthoredCutPart3"]:
+		var source=branch.get_node(key)
+		var part=source.duplicate()
+		parent.add_child(part); part.global_transform=source.global_transform
+		part.position.x+=(span.x+span.y)*.5-builder.bounds(part).get_center().x
+		builder.section(part,X,Sewer.BRANCH_Z,span)
+		panels.append(part)
+	return panels
+
+static func threshold(p: Vector3,_surface: int,_lap: float) -> Vector3:
+	# The cached wall cuts leave a 15 mm tile sill plus the whole underside
+	# of each wall coplanar with the passage.
+	if p.y<BANK+.016: p.y=BANK-.005
+	return p
+
+static func platform(p: Vector3,surface: int,lap: float,left: float,right: float,last: bool) -> Vector3:
+	if absf(p.x-left)<.001: p.x=left-lap
+	if absf(p.x-right)<.021: p.x=right+lap
+	if absf(p.x-BAY_END)<.001: p.x=BAY_END
+	if absf(p.z-BAY_SIDE)<.001: p.z=BAY_SIDE
+	if absf(p.y-FLOOR)<.0002: p.y=FLOOR
+	if absf(p.z+77.7661)<.0003: p.z=-77.7661
+	if absf(p.z+78.529)<.0003: p.z=-78.529
+	if absf(p.y-HALL-.015)<.0003 and p.x< -11.69 and absf(p.z+74)<1.401:
+		p.y=HALL-.003
+	# Recess just the last metre of the rail lip and warning strip for
+	# the service landing. Leave the rest of the platform and cap intact.
+	if last and p.x>70.3 and (surface==1 or (surface==0 and p.z< -78.52)):
+		p.x-=1.1
+	return p
+
+func station():
+	var service=base.get_node("MetroLayoutStudy")
+	for leg in ["ServiceGallery","StairApproach"]:
+		fit(service.get_node(leg+"/Wall1"),threshold)
+	var enclosure=base.get_node("MetroEnclosure")
+	var station_root=base.get_node("B10")
+	# St_03 already reaches the bottom riser. The second slab covered its
+	# tiles, and the spare bay was larger than the rectangular opening.
+	enclosure.get_node("StairArrivalFloor").free()
+	var bay=enclosure.get_node("UnusedBayFloor")
+	Paving.align_edges(map,bay,{23.9872:PLATFORM_START,29.4185:BAY_END},{-76.28:BAY_SIDE})
+	Paving.lap_support(map,bay)
+	# Double-sided shading on these reflected imports flips the normal on
+	# the visible side. Light the tread and the infill from the same side.
+	var stairs=station_root.get_node("Stairs").get_active_material(0).duplicate()
+	stairs.cull_mode=BaseMaterial3D.CULL_BACK
+	for name in ["Stairs","Stairs_01"]: station_root.get_node(name).set_surface_override_material(0,stairs)
+	var warning=station_root.get_node("St").get_active_material(1).duplicate()
+	warning.cull_mode=BaseMaterial3D.CULL_BACK
+	var deck=stairs.duplicate()
+	deck.uv1_triplanar=true; deck.uv1_world_triplanar=true
+	deck.uv1_scale=Vector3.ONE*.5
+	bay.material_override=deck
+	var names=["St_03","St_02","St_01","St"]
+	var seams=[-INF,PLATFORM_START,41.6056,54.10754,PLATFORM_END]
+	for i in names.size():
+		var piece=station_root.get_node(names[i])
+		fit(piece,platform.bind(seams[i],seams[i+1],i==3))
+		piece.set_surface_override_material(0,deck)
+		piece.set_surface_override_material(1,warning)
+
+	# Fit the full 1.20 m track-side walk outside the coach's swept gauge
+	# before any story, culling or decoration pass takes its measurements.
+	for key in ["MaintenanceLanding","ServiceToPlatformGrade","TunnelServiceLedge"]:
+		var item=enclosure.get_node(key)
+		var pose=Frame.relative(map,item)
+		pose.origin.z+=-79.276-bounds(item).position.z
+		item.transform=Frame.relative(map,enclosure).affine_inverse()*pose
+	var landing=enclosure.get_node("MaintenanceLanding")
+	Paving.align_edges(map,landing,{bounds(landing).end.x:PLATFORM_END},{bounds(landing).end.z:-77.7661})
+	Paving.lap_support(map,landing)
+	landing.material_override=service.get_node("ServiceGallery/Floor").get_active_material(0)

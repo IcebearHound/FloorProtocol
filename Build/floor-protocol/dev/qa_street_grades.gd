@@ -17,6 +17,7 @@ var space: PhysicsDirectSpaceState3D
 var checks=0
 var failures=[]
 var samples=0
+var report_name="STREET_GRADES"
 
 func _initialize(): run.call_deferred()
 
@@ -48,7 +49,7 @@ func run():
 	space=map.get_world_3d().direct_space_state
 	inspect_grades()
 	if game: await travel()
-	print("STREET_GRADES checks=",checks," samples=",samples," failures=",failures)
+	print(report_name," checks=",checks," samples=",samples," failures=",failures)
 	if game and failures.is_empty(): game.request_quit()
 	else:
 		if game: game.free()

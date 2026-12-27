@@ -52,40 +52,8 @@ func setup_base(world):
 	setup_hatch_fittings(entry)
 	fittings=preload("res://scripts/campaign/survey_fittings.gd").new()
 	props.add_child(fittings); fittings.build(self,cabinet)
-	close_east_bank_seams()
 	for key in GATES: build_gate(key,(-34.0 if key=="metro" else -20.0) if Space.active(c) else float(GATES[key]))
 
-func close_east_bank_seams():
-	if Space.active(c): return
-	# The source cut at x=2.8 left the underside of each raised east-bank
-	# slab open to the sky. Close only their missing vertical edges, above
-	# the two surveyed stair lips and clear of the center drainage channel.
-	var branch: Node3D=c.map.get_node("Underground/HouseBathroomBranches")
-	var concrete: Material=branch.get_node("AuthoredCutPart8").get_active_material(0)
-	add_bank_fascia("EastBankSouthFascia",PackedVector2Array([
-		Vector2(-29.48,-9.562),Vector2(-29.48,-9.306),Vector2(-29.092,-9.306),Vector2(-29.008,-9.683),
-		Vector2(-29.008,-9.819),Vector2(-29.172,-9.819),Vector2(-29.172,-9.562)]),concrete)
-	add_bank_fascia("EastBankNorthFascia",PackedVector2Array([
-		Vector2(-26.857,-9.819),Vector2(-26.857,-9.627),Vector2(-26.782,-9.306),Vector2(-26.528,-9.306),
-		Vector2(-26.528,-9.562),Vector2(-26.824,-9.562),Vector2(-26.824,-9.819)]),concrete)
-func add_bank_fascia(label_text: String,profile: PackedVector2Array,material: Material):
-	const FRONT=2.796
-	const INNER=2.848
-	var shapes=SurfaceTool.new(); shapes.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var triangles=Geometry2D.triangulate_polygon(profile)
-	for k in range(0,triangles.size(),3):
-		for x in [FRONT,INNER]:
-			for i in ([2,1,0] if x==FRONT else [0,1,2]):
-				var yz=profile[triangles[k+i]]
-				shapes.set_uv(yz); shapes.add_vertex(Vector3(x,yz.y,yz.x))
-	for i in profile.size():
-		var a=profile[i]; var b=profile[(i+1)%profile.size()]
-		for p in [Vector3(FRONT,a.y,a.x),Vector3(INNER,a.y,a.x),Vector3(INNER,b.y,b.x),
-			Vector3(FRONT,a.y,a.x),Vector3(INNER,b.y,b.x),Vector3(FRONT,b.y,b.x)]:
-			shapes.set_uv(Vector2(p.x+p.z,p.y)); shapes.add_vertex(p)
-	shapes.generate_normals()
-	var fascia=MeshInstance3D.new(); fascia.name=label_text; fascia.mesh=shapes.commit(); fascia.material_override=material
-	w.root.add_child(fascia)
 func setup_hatch_fittings(entry: Node3D):
 	var at: Vector3=entry.get_meta("shaft_center")
 	# Keep the original three inspection volumes; attach only the metal

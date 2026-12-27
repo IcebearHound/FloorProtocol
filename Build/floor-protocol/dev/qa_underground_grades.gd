@@ -1,0 +1,182 @@
+extends "res://dev/qa_street_grades.gd"
+## Run with --layout-only for the source kit, without it for the five-day
+## well, gates, platform swap and the player's real swept stair controller.
+const FLOOR=-10.07639
+const BANK=-9.305532
+const HALL=-5.88637
+const BRANCH=-27.93884
+var skins=[]
+
+func collect(root_node: Node3D):
+	var meshes=[root_node] if root_node is MeshInstance3D else root_node.find_children("*","MeshInstance3D",true,false)
+	for node in meshes:
+		if not node.mesh or not node.is_visible_in_tree() or node.cast_shadow==GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY: continue
+		var pose=map.global_transform.affine_inverse()*node.global_transform
+		var box=pose*node.get_aabb()
+		if box.position.y>-.13 or box.size.x*box.size.z<.04: continue
+		var triangles=TriangleMesh.new()
+		if triangles.create_from_faces(pose*node.mesh.get_faces()):
+			skins.append([box.grow(.003),triangles,node])
+
+# Count surfaces, not just the highest hit. Coplanar slabs can flicker even
+# when every physics ray reports the requested elevation.
+func strip(label: String,a: Vector3,b: Vector3,count: int=47):
+	var route=AABB(a,Vector3.ZERO).expand(b).grow(.004)
+	var nearby=skins.filter(func(row): return row[0].intersects(route))
+	var bad=0; var detail=""
+	for i in count:
+		var at=a.lerp(b,(i+.371)/count)
+		var actual=support(at); var names=[]
+		for row in nearby:
+			if not row[0].has_point(at) or not row[2].is_visible_in_tree(): continue
+			var hit=row[1].intersect_segment(at+Vector3.UP*.003,at-Vector3.UP*.003)
+			if not hit.is_empty(): names.append(row[2].name)
+		if names.size()!=1 or absf(actual-at.y)>.004:
+			bad+=1
+			if detail=="": detail=" at "+str(at)+" physics="+str(actual)+" meshes="+str(names)
+	check(bad==0,label+" bad="+str(bad)+"/"+str(count)+detail)
+
+func inspect_grades():
+	report_name="UNDERGROUND_GRADES"
+	var underground=map.get_node("Underground")
+	collect(underground)
+	if game: collect(game.campaign.five_day.underground.well.root)
+	var cuts=load("res://assets/huaiyin-v6-metro-geometry.res").get_meta("cuts")
+	check(map.get_meta("metro_geometry_patches_applied",-1)==cuts.size(),"all authored wall and shaft cuts applied")
+	var entrances=["H","P","N","A02_Bathroom","M"]
+	if not game: entrances.append("A03_Bathroom")
+	for key in entrances:
+		var entrance=map.get_node("Entrances/"+key)
+		var at=entrance.get_meta("tunnel_position")
+		check(absf(support(at)-at.y+.08)<.003,"ladder or hall landing: "+key)
+	var shaft=map.get_node("Entrances/N").get_meta("shaft_center")
+	var down=Vector3(shaft.x,FLOOR+.5,shaft.z)
+	var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(map.to_global(down),map.to_global(Vector3(shaft.x,-.1,shaft.z)),1))
+	check(hit.is_empty() and absf(support(Vector3(0,FLOOR,-60.12))-FLOOR)<.003,"north wall behind ladder; shaft open to drain")
+	for dx in [-.673,.056,.752]:
+		strip("main channel",Vector3(dx,FLOOR,-60.16),Vector3(dx,FLOOR,59.71),939)
+		strip("west channel",Vector3(-137.31,FLOOR,-6.75+dx),Vector3(.07,FLOOR,-6.75+dx),1057)
+		strip("bathroom passage",Vector3(-22.3 if game else -15.6,FLOOR,BRANCH+dx),Vector3(22.95,FLOOR,BRANCH+dx),457)
+		strip("workshop threshold",Vector3(-55+dx,FLOOR,-6.78),Vector3(-55+dx,FLOOR,8.4),239)
+	for side in [-1,1]:
+		var x=side*1.95
+		strip("north bank",Vector3(x,BANK,-60.1),Vector3(x,BANK,-29.72),303)
+		strip("central bank",Vector3(x,BANK,-26.14),Vector3(x,BANK,-7.97),203)
+		strip("south bank",Vector3(x,BANK,-5.49),Vector3(x,BANK,59.62),647)
+		strip("workshop pier",Vector3(-55+x,BANK,-4.74),Vector3(-55+x,BANK,2.63))
+		for step in 2:
+			var y=FLOOR+(BANK-FLOOR)*(2-step)/3.
+			var z=2.63693+step*.4
+			strip("workshop stair",Vector3(-55+x,y,z+.005),Vector3(-55+x,y,z+.395),13)
+		for end in [-1,1]:
+			for step in 2:
+				var y=FLOOR+(BANK-FLOOR)*(step+1)/3.
+				var z=BRANCH+end*(.97846+.375*(step+.5))
+				strip("bank stair",Vector3(side*.986,y,z),Vector3(side*2.794,y,z),41)
+			var z=BRANCH+end*.932
+			strip("open branch toe",Vector3(.88*side,FLOOR,z),Vector3(3.52*side,FLOOR,z))
+			strip("bank return",Vector3(2.58*side,BANK,BRANCH+end*1.81),Vector3(2.92*side,BANK,BRANCH+end*1.81),19)
+	strip("dry west bank",Vector3(-137.21,BANK,-8.58),Vector3(-1.21,BANK,-8.58),1239)
+	for z in [-56.73,-55.87,-54.5]:
+		strip("service elbow to portal",Vector3(-31.26,BANK,z),Vector3(-1.53,BANK,z),373)
+	strip("service approach",Vector3(-29.16,BANK,-54.4),Vector3(-29.16,BANK,-75.14),213)
+	for i in 24:
+		var y=BANK+(HALL-BANK)*(i+1)/24.
+		var x=-28.6+.5*i
+		strip("service tread "+str(i),Vector3(x+.01,y,-73.82),Vector3(x+.49,y,-73.82),9)
+	strip("station hall",Vector3(-16.59,HALL,-73.3),Vector3(3.06,HALL,-73.3),303)
+	flight(Vector3(-11,-.16,-60.88),Vector3(-11,HALL,-71.41),41)
+	flight(Vector3(2.99,HALL,-73.52),Vector3(10.25,FLOOR,-73.52),30)
+	strip("stair arrival",Vector3(9.968,FLOOR,-73.53),Vector3(16.75,FLOOR,-73.53),231)
+	for z in [-77.988,-76.21,-75.34,-73.43,-72.23]:
+		strip("platform "+str(z),Vector3(11.77,FLOOR,z),Vector3(70.71,FLOOR,z),789)
+	strip("track landing",Vector3(70.06,FLOOR,-79.2),Vector3(70.06,FLOOR,-77.11))
+	strip("service grade",Vector3(70.78607,FLOOR,-78.72),Vector3(75.91264,-11.35328,-78.72))
+	strip("service ledge",Vector3(75.91264,-11.35328,-78.61),Vector3(80.37,-11.35328,-78.61))
+	# Random samples along a run can miss an exact body-to-body boundary.
+	for x in [23.98725,41.6056,54.10754,69.68607,70.78607]:
+		check(absf(support(Vector3(x,FLOOR,-78.32))-FLOOR)<.003,"platform joint "+str(x))
+	var retired=map.to_global(Vector3(19.678,-5.62,BRANCH+.06))
+	var vault=space.intersect_ray(PhysicsRayQueryParameters3D.create(retired,retired+Vector3.UP*3.,1))
+	check(vault.is_empty()==(not game),"A03 bore follows the active shaft")
+	var aligned=0; var missed=0
+	for at in map.get_node("Navigation").navigation_mesh.vertices:
+		if at.y<FLOOR or at.y>BANK+.1 or absf(at.x)>3.3 or absf(at.z-BRANCH)>1.72846: continue
+		if absf(at.y-support(at)-.06)>.004: missed+=1
+		else: aligned+=1
+	check(aligned>25 and missed==0,"junction navigation seated="+str(aligned)+" missed="+str(missed))
+	if game:
+		strip("maintenance well bridge",Vector3(-20.18,BANK,BRANCH-1.6),Vector3(-20.18,BANK,BRANCH+1.6),101)
+		for x in [-20.4,-18.58,-11.91]:
+			var at=map.to_global(Vector3(x,-5.62,BRANCH+.06))
+			var roof=space.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.UP*3.,1))
+			check(roof.is_empty()==(x!=-18.58),"vault only open at the real shafts: "+str(x))
+
+func flight(a: Vector3,b: Vector3,steps: int):
+	var last=a.y; var drops=0; var ok=true
+	for i in 481:
+		var at=a.lerp(b,i/480.); at.y=last
+		var y=support(at)
+		if not is_finite(y) or y>last+.005 or y<last-.155: ok=false; break
+		if y<last-.09: drops+=1
+		last=y
+	check(ok and drops==steps and absf(last-b.y)<.004,"public stairs: "+str(drops)+" risers to "+str(last))
+
+func travel():
+	Engine.physics_ticks_per_second=240; Engine.time_scale=4
+	var c=game.campaign; var platform=c.five_day.false_platform
+	var previous=c.public.five_day.event
+	var from=map.to_global(Vector3(28,FLOOR+1,-74))
+	var to=map.to_global(Vector3(30,FLOOR+1,-74))
+	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1)).is_empty(),"platform closed before evacuation")
+	c.public.five_day.event="E-01"; platform.visuals()
+	await physics_frame
+	check(space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1)).is_empty(),"evacuation opens the original cap")
+	collect(platform.portal)
+	strip("open platform passage",Vector3(28.5,FLOOR,-74),Vector3(30.07,FLOOR,-74),87)
+	check(absf(support(Vector3(29.1037,FLOOR,-74))-FLOOR)<.003,"support at open door joint")
+	for route in [
+		[Vector3(-11,-.16,-60.85),Vector3(-11,HALL,-73.1)],
+		[Vector3(-11,HALL,-73.2),Vector3(17,FLOOR,-73.2)],
+		[Vector3(17,FLOOR,-73.52),Vector3(63,FLOOR,-73.52)],
+		[Vector3(-30,BANK,-74),Vector3(-10.5,HALL,-74)],
+		[Vector3(-30,BANK,-74),Vector3(-30,BANK,-55.5)],
+		[Vector3(-30,BANK,-55.5),Vector3(-1.92,BANK,-55.5)],
+		[Vector3(-1.9,BANK,-58.76),Vector3(-1.9,BANK,-32.3)],
+		[Vector3(-10.8,FLOOR,BRANCH),Vector3(18.3,FLOOR,BRANCH)],
+		[Vector3(-55,FLOOR,-6.75),Vector3(-55,FLOOR,6)],
+		[Vector3(-59,FLOOR,-6.75),Vector3(0,FLOOR,-6.75)],
+		[Vector3(-20.35,BANK,BRANCH-1.83),Vector3(-20.35,BANK,BRANCH+1.83)],
+		[Vector3(-19.1,BANK,BRANCH+1.72),Vector3(-9.87,BANK,BRANCH+1.72)]
+	]:
+		await both(route[0],route[1])
+	for side in [-1,1]:
+		var x=side*1.81
+		await both(Vector3(x,BANK,-30.45),Vector3(x,BANK,-25.1))
+		for end in [-1,1]:
+			var z=BRANCH+end*2.07
+			await both(Vector3(x,BANK,z),Vector3(side*5.6,BANK,z))
+		await both(Vector3(-55+x,BANK,-3.88),Vector3(-55+x,FLOOR,5.03))
+	c.public.five_day.event=previous; platform.visuals()
+	await physics_frame
+	check(not space.intersect_ray(PhysicsRayQueryParameters3D.create(from,to,1)).is_empty(),"leaving evacuation restores the cap")
+
+func both(a: Vector3,b: Vector3):
+	await walk(a,b)
+	await walk(b,a)
+
+func walk(start: Vector3,goal: Vector3):
+	player.global_position=map.to_global(start+Vector3.UP*.025)
+	player.velocity=Vector3.ZERO; player.step_supported=false
+	var reached=false; var max_jump=0.
+	for i in int(start.distance_to(goal)*25)+100:
+		var offset=map.to_global(goal)-player.global_position
+		offset.y=0
+		if offset.length()<.115: reached=true; break
+		var y=player.global_position.y
+		player.velocity=offset.normalized()*2.85+Vector3.DOWN*2
+		player.move_with_steps(1./60.)
+		await physics_frame
+		max_jump=maxf(max_jump,absf(y-player.global_position.y))
+		if player.global_position.y<FLOOR-.4: break
+	check(reached and max_jump<.30 and absf(player.global_position.y-goal.y)<.08,"walk "+str(start)+" to "+str(goal)+" ended at "+str(map.to_local(player.global_position))+" max step %.3f m"%max_jump)
