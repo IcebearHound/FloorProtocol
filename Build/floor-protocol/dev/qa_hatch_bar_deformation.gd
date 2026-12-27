@@ -51,6 +51,11 @@ var h=Hatch.new()
 var p=Player.new()
 var checks=0
 var failures=[]
+class Probe extends Node3D:
+	var changed=false
+	func _ready(): set_notify_transform(true)
+	func _notification(what):
+		if what==NOTIFICATION_TRANSFORM_CHANGED: changed=true
 func _initialize():
 	create_timer(25).timeout.connect(func(): print("HATCH_BAR_DEFORMATION watchdog"); quit(2))
 	call_deferred("run")
@@ -94,7 +99,22 @@ func run():
 	var source_vertices=untouched_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].duplicate()
 	var source_material=untouched_mesh.surface_get_material(0)
 	c.model.begin_five_day(84512); Rules.enter(c.model,"D5-06"); c.model.data.five_day["world"]={}; c.public=c.model.public_view()
-	h.setup(w); h.initialize(); sync_visuals()
+	h.setup(w)
+	var pending=c.public
+	c.public=pending.duplicate(true); c.public.five_day.event="D5-02"
+	h.visuals()
+	check(not h.rod.visible and not h.pin_visual.visible and not c.targets.five_final_pin.collision_layer,"no final brace or active pin during the earlier survey")
+	var probes=[]
+	for part in [h.rod,h.sliding_pin,h.handle,h.fittings.stem]:
+		var probe=Probe.new(); part.add_child(probe); probe.force_update_transform()
+		probe.changed=false; probes.append(probe)
+	loaded_lock_pin.position.x+=.04
+	var axial=loaded_lock_pin.position
+	h.visuals()
+	for probe in probes: probe.force_update_transform()
+	check(probes.all(func(probe):return not probe.changed) and loaded_lock_pin.position==axial,"parked hardware stays still and lets the earlier pin slide")
+	loaded_lock_pin.transform=lock_pin_rest
+	c.public=pending; h.initialize(); sync_visuals()
 	var fixed_seats=h.rod_supports
 	var fixed_seat_pose=fixed_seats.transform
 	check(fixed_seats.visible and fixed_seats.get_parent()==w.root and fixed_seats.get_child_count()==2 and fixed_seats.find_children("*","CollisionObject3D",true,false).is_empty(),"two stationary original-frame sockets do not add collision or move with cover")

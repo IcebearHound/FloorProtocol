@@ -11,6 +11,7 @@ var local_edge=""
 var planted_at=Vector3.ZERO
 var pulse=0.0
 var last_knock=-1
+var fittings_parked=false
 var peers=[]
 # One bounded assembly window for the lobby roster only. A late join cannot
 # stop an ongoing struggle. Neither the roster nor its deadline is saved.
@@ -57,6 +58,7 @@ func required() -> int:
 	var f=c.model.data.five_day if c.game.authority else c.public.five_day
 	return w.Rules.required_pressers(participants().size(),f.branches.get("extra_bar",false))
 func setup(world):
+	fittings_parked=false
 	_world=weakref(world); c=w.c; pressers={}; local_edge=""; peers=participants()
 	escape.setup(self)
 	at=c.map.get_node("Entrances/A02_Bathroom").get_meta("shaft_center")
@@ -387,6 +389,11 @@ func hint(key: String) -> String:
 func visuals():
 	if not is_instance_valid(rod): return
 	var f=c.public.five_day; var s=f.world.get("hatch_struggle",{}); var active=f.event=="D5-06"
+	# Hide and reset the unused hardware once. Earlier survey tasks still
+	# slide their own pin. A saved brace, even after dawn, remains live.
+	var unused=not active and s.is_empty()
+	if unused and fittings_parked and escape.poses.is_empty(): return
+	fittings_parked=unused
 	if not active: last_knock=-1
 	elif float(f.event_seconds)<2.0 and c.public.evidence.has("line_brake"):
 		# The first three knocks are below the cover, not in the UI. Time
