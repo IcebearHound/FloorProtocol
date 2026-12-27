@@ -20,6 +20,7 @@ var owner_ref: WeakRef
 var ticket: Ticket
 var generation := 0
 var level := 0
+var edits: Dictionary
 var budget_usec := 2500
 var started_usec := 0
 var phase := 0
@@ -36,7 +37,7 @@ var visited := 0
 var collection_rows: Array = []
 var slices: Array = []
 
-static func scene_deferred(owner: Node, quality_level: int, slice_budget_usec: int = 2500) -> Ticket:
+static func scene_deferred(owner: Node, quality_level: int, slice_budget_usec: int = 2500, detail: Dictionary = {}) -> Ticket:
 	var requested_at := Time.get_ticks_usec()
 	var receipt := Ticket.new()
 	if not is_instance_valid(owner) or not owner.is_inside_tree() or owner.is_queued_for_deletion():
@@ -50,6 +51,7 @@ static func scene_deferred(owner: Node, quality_level: int, slice_budget_usec: i
 	job.owner_ref = weakref(owner)
 	job.ticket = receipt
 	job.level = clampi(quality_level, 0, 2)
+	job.edits = detail.duplicate()
 	job.budget_usec = maxi(1, slice_budget_usec)
 	job.started_usec = requested_at
 	job.generation = int(owner.get_meta(GENERATION_META, 0)) + 1
@@ -137,14 +139,15 @@ func next_walk_node(owner: Node) -> Node:
 
 func apply_node(node: Node):
 	if node is WorldEnvironment or node is Camera3D:
-		Quality.environment(node.environment, level)
+		Quality.environment(node.environment, level, edits)
 	elif node is GeometryInstance3D:
-		Quality.material(node.material_override, level, seen)
-		Quality.material(node.material_overlay, level, seen)
+		var filtering: int = Quality.value(level, edits, "filter")
+		Quality.material(node.material_override, filtering, seen)
+		Quality.material(node.material_overlay, filtering, seen)
 		if node is MeshInstance3D and node.mesh:
-			for surface in node.mesh.get_surface_count(): Quality.material(node.get_active_material(surface), level, seen)
+			for surface in node.mesh.get_surface_count(): Quality.material(node.get_active_material(surface), filtering, seen)
 		elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
-			for surface in node.multimesh.mesh.get_surface_count(): Quality.material(node.multimesh.mesh.surface_get_material(surface), level, seen)
+			for surface in node.multimesh.mesh.get_surface_count(): Quality.material(node.multimesh.mesh.surface_get_material(surface), filtering, seen)
 
 func finish(status: String):
 	if ticket == null or ticket.done: return

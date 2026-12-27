@@ -2230,8 +2230,8 @@ func update_stage(force: bool=false):
 	if environment_signature!=signature:
 		environment_signature=signature
 		update_environment(); district_view.update(self); neighborhood_environment.update(self)
-		game.RenderQuality.environment(environment,game.graphics_quality)
-		game.RenderQuality.scene(map,game.graphics_quality)
+		game.RenderQuality.environment(environment,game.graphics_quality,game.graphics_detail)
+		game.RenderQuality.scene(map,game.graphics_quality,game.graphics_detail)
 	refresh_shop_shift()
 	home_lighting.tick()
 	if stage_trace: stage_trace.mark("environment")

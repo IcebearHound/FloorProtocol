@@ -23,7 +23,8 @@ class Shell extends StyleBox:
 		Zinc.draw_rect(item,edge,false,Color("746c66"))
 		Brass.draw_rect(item,lip,false,Color("d4c1ad"))
 		rs.canvas_item_add_rect(item,lip.grow(-2.),Color("0c0b0b"))
-		Rubber.draw_rect(item,rect.grow(-13.),false,Color("484b57"))
+		Rubber.draw_rect(item,rect.grow(-13.),false,Color("414f52"))
+		rs.canvas_item_add_rect(item,rect.grow(-13.),Color("0a171ba6"))
 		for x in [rect.position.x+19,rect.end.x-19]:
 			for y in [rect.position.y+19,rect.end.y-19]:
 				var at=Vector2(x,y)
@@ -33,10 +34,10 @@ class Shell extends StyleBox:
 
 class Exposure extends Control:
 	const Print=preload("res://assets/fieldwork/behind_glass.png")
-	const Dial=preload("res://assets/fieldwork/tuning_glass.png")
 	var level: float
+	var contrast=1.
 	func attach(tabs: Control,page: Control,slider: HSlider):
-		name="Exposure"; custom_minimum_size=Vector2(130,131)
+		name="Exposure"; custom_minimum_size=Vector2(130,68)
 		mouse_filter=MOUSE_FILTER_IGNORE
 		tabs.add_child(self)
 		level=slider.value
@@ -47,19 +48,14 @@ class Exposure extends Control:
 		level=v
 		queue_redraw()
 	func _draw():
-		var rect=Rect2(Vector2(0,12),size-Vector2(0,12))
-		draw_texture_rect(Dial,rect,false)
-		# World brightness is applied below the HUD. Reproduce its multiply
-		# on this dark print and strip, never on the settings labels.
-		var pane=rect.grow(-6.)
-		draw_rect(pane,Color("090a0a"))
-		var side=pane.size.y-22.
-		var square=Rect2(pane.get_center().x-side*.5,pane.position.y+2,side,side)
-		draw_texture_rect(Print,square,false,Color(.75*level,.82*level,.82*level))
-		var w=floorf((pane.size.x-8.)/6.)
-		for i in 6:
-			var gray=[.032,.070,.11,.18,.38,.8][i]*level
-			draw_rect(Rect2(pane.position.x+4+i*w,pane.end.y-15,w-1.,10),Color(gray,gray,gray))
+		var rect=Rect2(Vector2.ZERO,size)
+		draw_rect(rect,Color("0a1012"))
+		var pane=rect.grow(-5.)
+		draw_texture_rect(Print,Rect2(pane.position,Vector2.ONE*pane.size.y),false,Color(.75*level,.82*level,.82*level))
+		var w=(pane.size.x-pane.size.y-8.)/8.
+		for i in 8:
+			var gray=maxf(0.,([.02,.045,.075,.115,.18,.32,.52,.8][i]-.18)*contrast+.18)*level
+			draw_rect(Rect2(pane.position.x+pane.size.y+8+i*w,pane.position.y,w-2.,pane.size.y),Color(gray,gray,gray))
 
 class Sweep extends Control:
 	const Dial=preload("res://assets/fieldwork/tuning_glass.png")
@@ -142,24 +138,24 @@ class Sweep extends Control:
 
 static func rib(on: bool,fill: Color,focus=false):
 	var s=StyleBoxFlat.new()
-	s.bg_color=fill; s.set_corner_radius_all(4)
+	s.bg_color=fill; s.set_corner_radius_all(2)
 	s.set_border_width_all(1)
-	s.border_width_bottom=3
-	s.border_color=AMBER if focus else Color("151411")
-	s.border_width_left=4 if on else 1
+	s.border_width_bottom=2 if on else 1
+	s.border_color=AMBER if focus else Color("495056")
+	s.border_width_left=1
 	s.set_content_margin_all(6)
 	s.content_margin_left=12; s.content_margin_right=12
 	s.shadow_color=Color("00000052"); s.shadow_size=1; s.shadow_offset=Vector2(0,1)
 	return s
 
 static func button(b: Button,primary=false):
-	var off=Color("373737") if not primary else Color("d9a46d")
+	var off=Color("252d30") if not primary else Color("d9a46d")
 	b.add_theme_stylebox_override("normal",rib(false,off))
-	b.add_theme_stylebox_override("hover",rib(false,Color("494644") if not primary else AMBER))
+	b.add_theme_stylebox_override("hover",rib(false,Color("394348") if not primary else AMBER))
 	for state in ["pressed","hover_pressed"]:
-		b.add_theme_stylebox_override(state,rib(true,Color("533d2e") if not primary else Color("c99663"),true))
-	var focus=StyleBoxFlat.new(); focus.draw_center=false; focus.border_color=AMBER
-	focus.set_border_width_all(2); focus.set_corner_radius_all(4)
+		b.add_theme_stylebox_override(state,rib(true,Color("4c392a") if not primary else Color("c99663"),true))
+	var focus=StyleBoxFlat.new(); focus.draw_center=false; focus.border_color=MINT
+	focus.set_border_width_all(2); focus.set_corner_radius_all(2)
 	b.add_theme_stylebox_override("focus",focus)
 	b.add_theme_color_override("font_color",Ink.INK if not primary else Color("1c1714"))
 	for state in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
@@ -170,8 +166,18 @@ static func instrument(b: Button,icon: String):
 	b.icon=Glyphs.icon(icon)
 	b.add_theme_color_override("icon_normal_color",Ink.MUTED)
 	b.add_theme_color_override("icon_pressed_color",AMBER)
+	b.add_theme_color_override("icon_hover_pressed_color",AMBER)
 	b.add_theme_color_override("icon_hover_color",Ink.INK)
 	b.add_theme_constant_override("h_separation",13)
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		var face=StyleBoxFlat.new()
+		var selected="pressed" in state
+		face.bg_color=Color("46372a") if selected else Color("253538") if state=="hover" else Color("192326")
+		face.content_margin_left=49
+		face.border_width_bottom=3 if selected else 1
+		face.border_color=AMBER if selected else Color("435155")
+		b.add_theme_stylebox_override(state,face)
+	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
 	b.custom_minimum_size.y=56
 	b.set_meta("ui_cue","tab")
 
@@ -214,3 +220,44 @@ class Fader extends Control:
 		draw_rect(Rect2(x-10,y-2,20,4),Color("252423"))
 		draw_rect(Rect2(x-10,y-1,20,2),AMBER if active else Color("9f481f"))
 		if active: draw_rect(Rect2(x-12,y-16,24,33),AMBER,false,1.)
+
+# Retain the native popup for direct selection. The flanking keys let
+# players compare adjacent values without opening and closing it.
+static func stepper(picker: OptionButton):
+	var line=picker.get_parent()
+	line.add_theme_constant_override("separation",6)
+	line.get_child(0).custom_minimum_size.x=152
+	picker.alignment=HORIZONTAL_ALIGNMENT_CENTER
+	picker.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	button(picker)
+	for state in ["normal","hover","pressed","hover_pressed"]:
+		var face=picker.get_theme_stylebox(state)
+		face.bg_color=Color("1a2529") if state=="normal" else Color("314045")
+		face.border_color=Color("364448")
+	var advance=func(delta: int):
+		if picker.disabled: return
+		var next=clampi(picker.selected+delta,0,picker.item_count-1)
+		if next!=picker.selected:
+			picker.select(next)
+			picker.item_selected.emit(next)
+		picker.grab_focus()
+	picker.gui_input.connect(func(event):
+		if event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right"):
+			picker.accept_event()
+			advance.call(-1 if event.is_action_pressed("ui_left") else 1))
+	for delta in [-1,1]:
+		var arrow=Button.new()
+		var left=delta<0
+		arrow.name="Previous" if left else "Next"
+		arrow.accessibility_name=picker.accessibility_name+("上一档" if left else "下一档")
+		arrow.custom_minimum_size.x=44
+		arrow.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		arrow.focus_mode=Control.FOCUS_NONE
+		arrow.icon=Glyphs.vector(arrow.name,'<path d="M14 6l-6 6 6 6"/>' if left else '<path d="M10 6l6 6-6 6"/>')
+		arrow.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+		button(arrow)
+		arrow.add_theme_color_override("icon_normal_color",Ink.WARM)
+		arrow.add_theme_color_override("icon_hover_color",AMBER)
+		arrow.pressed.connect(advance.bind(delta))
+		line.add_child(arrow)
+		if left: line.move_child(arrow,picker.get_index())

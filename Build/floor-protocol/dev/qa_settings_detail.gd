@@ -1,0 +1,129 @@
+extends "res://dev/qa_mixer.gd"
+## Run with an isolated APPDATA and FLOOR_PROTOCOL_QA_DIR. Uses the real
+## desk, renderer and campaign panel, without starting a save slot.
+var area: Control
+
+func find_item(key: String) -> Control:
+	return area.find_child(key,true,false)
+
+func choose(key: String,i: int):
+	var picker=find_item("Select_"+key)
+	check(picker.is_visible_in_tree() and not picker.disabled,"available: "+key)
+	picker.select(i)
+	picker.item_selected.emit(i)
+	await frames(2)
+
+func exercise():
+	area=game.hud.modal_controls
+	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
+	var scale_key="scale" if forward else "gl_scale"
+	var aa_key="aa" if forward else "msaa"
+	var tier=game.graphics_quality
+	var original=root.scaling_3d_scale
+	await click(find_item("SettingsTab1"))
+	await frames()
+	await choose("fps",game.display_settings.LIMITS.find(60))
+	await choose("vsync",0)
+	check(Engine.max_fps==60 and not game.display_settings.vsync,"pacing")
+	find_item("Slider_对比度").value=1.15
+	find_item("Slider_饱和度").value=.73
+	var mat=game.display_adjustment.material
+	check(is_equal_approx(mat.get_shader_parameter("saturation"),.73) and is_equal_approx(mat.get_shader_parameter("contrast"),1.15),"world grade")
+	await shot("display")
+	await click(find_item("ResetGrade"))
+	check(is_equal_approx(game.display_settings.saturation,1.) and is_equal_approx(game.display_settings.contrast,1.),"reset color")
+	find_item("Slider_饱和度").value=.73
+	await click(find_item("SettingsTab4"))
+	await frames()
+	await click(find_item("Quality2"))
+	check(game.graphics_quality==2 and not game.custom_quality() and game.neighborhood_shadows==0,"preset")
+	await choose(scale_key,game.RenderQuality.SCALES.find(85.))
+	if forward:
+		await choose("upscale",2)
+		check(root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR and is_equal_approx(root.fsr_sharpness,.6),"spatial upscale and sharpness")
+		await choose(scale_key,game.RenderQuality.SCALES.find(100.))
+		check(find_item("Select_upscale").disabled and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_BILINEAR,"no upscaler at native")
+		await choose(scale_key,game.RenderQuality.SCALES.find(85.))
+		check(root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR,"recover low-resolution preference")
+	await choose(aa_key,1)
+	await choose("filter",4)
+	var lod=find_item("Select_lod")
+	await click(lod.get_parent().get_node("Previous"))
+	check(lod.selected==0,"stepper reduces detail")
+	check(is_equal_approx(root.scaling_3d_scale,.85) and root.mesh_lod_threshold==2. and root.anisotropic_filtering_level==Viewport.ANISOTROPY_16X,"independent scene detail")
+	check(root.msaa_3d==Viewport.MSAA_DISABLED and root.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA if forward else root.msaa_3d==Viewport.MSAA_2X,"renderer-specific AA")
+	check(game.custom_quality() and not find_item("Quality2").button_pressed,"custom state")
+	await click(find_item("InspectDetail"))
+	check(find_item("FieldMonitor").zoomed,"inspect pixels")
+	var right=InputEventKey.new()
+	right.keycode=KEY_RIGHT
+	right.pressed=true
+	lod.grab_focus()
+	root.push_input(right,true)
+	right.pressed=false
+	root.push_input(right,true)
+	await frames()
+	check(lod.selected==1 and root.mesh_lod_threshold==1.,"keyboard steps the focused value")
+	check(find_item("DetailPage").get_global_rect().encloses(find_item("Toggle_horror_fx").get_global_rect()),"all graphics options visible")
+	await shot("detail")
+	await click(find_item("SettingsTab5"))
+	await frames()
+	await click(find_item("Shadows2"))
+	await choose("atlas",0)
+	await choose("softness",0)
+	check(root.positional_shadow_atlas_size==1024 and game.neighborhood_shadows==2,"local shadows independent of sun")
+	if forward:
+		await choose("ao",0)
+		await choose("indirect",0)
+		await choose("glow",1)
+		await choose("fog",0)
+	else:
+		check(not find_item("Select_ao"),"no unavailable effects")
+	if game.render_quality_ticket and not game.render_quality_ticket.done: await game.render_quality_ticket.finished
+	var env=game.menu_stage.camera.environment
+	check(not env.ssao_enabled and not env.ssil_enabled and env.glow_enabled==forward,"deferred environment")
+	await shot("light")
+	var edits=game.graphics_detail.duplicate()
+	await click(find_item("RevertDetail"))
+	check(not game.custom_quality() and game.graphics_quality==tier and is_equal_approx(root.scaling_3d_scale,original),"undo to entry values")
+	check(is_equal_approx(game.display_settings.saturation,.73),"undo preserves display")
+	game.set_graphics_quality(2)
+	for key in edits: game.set_graphics_detail(key,edits[key])
+	game.save_settings()
+	game.set_graphics_quality(0)
+	game._load_settings()
+	check(game.graphics_detail==edits and game.graphics_quality==2 and is_equal_approx(root.scaling_3d_scale,.85) and not env.ssao_enabled,"preferences restored")
+	check(Engine.max_fps==60 and is_equal_approx(mat.get_shader_parameter("saturation"),.73),"display saved")
+	await click(find_item("SettingsBack"))
+	await frames()
+	root.size=Vector2i(1280,720)
+	var c=game.campaign
+	if not is_instance_valid(c.panel): c.build_ui()
+	c.wardrobe.cabinets.c=c
+	c.public={"stage":"home"}
+	# No player, world or CCTV entities are spawned in this panel fixture.
+	game.monitoring.set_process(false)
+	game.set_physics_process(false)
+	game.hud.hide()
+	game.phase="playing"
+	game.practice=false
+	c.ui.show()
+	c.open_panel("pause")
+	area=c.panel_body
+	await frames()
+	await click(find_item("SettingsTab4"))
+	await frames()
+	check(c.panel.get_global_rect().encloses(find_item("SettingsActions").get_global_rect()),"co-op controls fit")
+	check(root.get_visible_rect().encloses(c.panel.get_global_rect()),"pause fits at 720p")
+	check(find_item("DetailPage").is_visible_in_tree(),"campaign click opens graphics")
+	check(find_item("Select_"+scale_key).selected==game.RenderQuality.SCALES.find(85.),"shared selections")
+	check(c.panel.get_global_rect().get_center().distance_to(root.get_visible_rect().get_center())<2.,"center on wide display")
+	await shot("pause")
+	c.close_panel()
+	check(not c.panel.visible and c.panel.z_index==0,"closed panel releases HUD priority")
+	c.ui.hide()
+	game.practice=true
+	game.phase="menu"
+	game.hud.show()
+	game.set_physics_process(true)
+	game.monitoring.set_process(true)

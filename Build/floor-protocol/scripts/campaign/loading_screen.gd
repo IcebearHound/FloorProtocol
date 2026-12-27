@@ -464,7 +464,7 @@ func staging_parent() -> Node:
 		staging_view.world_3d=game.get_viewport().find_world_3d(); staging_view.size=Vector2i(320,200)
 		staging_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		game.campaign.add_child(staging_view)
-		game.RenderQuality.viewport(staging_view,game.graphics_quality)
+		game.RenderQuality.viewport(staging_view,game.graphics_quality,game.graphics_detail)
 	return game.campaign
 
 # Submit dirty surface batches as the neighbourhood enters the tree.
@@ -509,7 +509,7 @@ func warm_startup_map(ticket: int) -> bool:
 		# new objects and any settings changes during the loading screen.
 		if RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless" and not load("res://scripts/campaign/startup_scene_cache.gd").recording:
 			if game.render_quality_ticket==null or game.render_quality_ticket.done:
-				game.render_quality_ticket=game.DeferredQuality.scene_deferred(staged,game.graphics_quality,5000)
+				game.render_quality_ticket=game.DeferredQuality.scene_deferred(staged,game.graphics_quality,5000,game.graphics_detail)
 		setup_complete=await load("res://scripts/campaign/static_shadow_batches.gd").apply_async(staged,self,ticket)
 	trace.mark("shadow_batches")
 	var complete=false

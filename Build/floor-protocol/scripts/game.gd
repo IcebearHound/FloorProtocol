@@ -71,6 +71,7 @@ var tap_to_run=false
 var tap_to_crouch=false
 var horror_fx = true
 var graphics_quality = 1
+var graphics_detail := {}
 var render_quality_ticket
 var neighborhood_shadows = 0
 var selected_role = 3
@@ -169,7 +170,7 @@ func _ready():
 	_register_inputs()
 	preload("res://scripts/sound.gd").ensure_buses()
 	_load_settings()
-	RenderQuality.viewport(get_viewport(),graphics_quality)
+	RenderQuality.viewport(get_viewport(),graphics_quality,graphics_detail)
 	boot_trace.mark("settings")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("打开值班室",87)
 	world=load("res://scripts/world.gd").new()
@@ -225,7 +226,7 @@ func _ready():
 	film.shader=load("res://shaders/film.gdshader")
 	rect.material=film
 	fx.add_child(rect)
-	display_adjustment=preload("res://scripts/display_adjustment.gd").new(); add_child(display_adjustment); display_adjustment.set_brightness(game_brightness)
+	display_adjustment=preload("res://scripts/display_adjustment.gd").new(); add_child(display_adjustment); apply_color()
 	boot_trace.mark("effects")
 	hud=load("res://scripts/hud.gd").new()
 	hud.game=self
@@ -397,6 +398,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 		horror_fx=config.get_value("graphics","horror_fx",true)
 		game_brightness=clampf(float(config.get_value("graphics","brightness",1.0)),.65,1.5)
 		graphics_quality=clampi(int(config.get_value("graphics","quality",RenderQuality.first_tier())),0,2)
+		graphics_detail=RenderQuality.read(config,graphics_quality)
 		neighborhood_shadows=clampi(int(config.get_value("graphics","neighborhood_shadows",[2,1,0][graphics_quality])),0,2)
 		selected_role=clampi(int(config.get_value("identity","role",3)),0,ROLES.size()-1)
 		selected_skin=config.get_value("identity","skin","")
@@ -413,7 +415,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 	AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"),not bool(config.get_value("audio","music_enabled",true)))
 	select_post(selected_role)
 	if is_instance_valid(world): apply_render_quality()
-	if is_instance_valid(display_adjustment): display_adjustment.set_brightness(game_brightness)
+	if is_instance_valid(display_adjustment): apply_color()
 
 func select_post(role: int):
 	selected_role=clampi(role,0,ROLES.size()-1)
@@ -423,6 +425,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	if path=="user://preferences.cfg" and OS.has_feature("five-day-original-v6-preview"): path="user://preferences-five-day-v6-preview.cfg"
 	var config=ConfigFile.new()
 	display_settings.write(config)
+	for key in graphics_detail: config.set_value("detail",key,graphics_detail[key])
 	config.set_value("control","sensitivity",sensitivity)
 	config.set_value("control","walking_fov",walking_fov)
 	config.set_value("control","invert_y",invert_y)
@@ -448,24 +451,45 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("audio","music_enabled",not AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")))
 	return config.save(path)
 
+func apply_color():
+	display_adjustment.set_brightness(game_brightness)
+	display_adjustment.material.set_shader_parameter("contrast",display_settings.contrast)
+	display_adjustment.material.set_shader_parameter("saturation",display_settings.saturation)
+
 func set_game_brightness(value: float):
 	game_brightness=clampf(value,.65,1.5)
-	if is_instance_valid(display_adjustment): display_adjustment.set_brightness(game_brightness)
+	if is_instance_valid(display_adjustment): apply_color()
 
 func set_graphics_quality(value: int):
 	graphics_quality=clampi(value,0,2)
+	graphics_detail.clear()
 	neighborhood_shadows=[2,1,0][graphics_quality]
 	apply_render_quality(true)
+
+func custom_quality() -> bool:
+	return not graphics_detail.is_empty() or neighborhood_shadows!=2-graphics_quality
+
+func set_graphics_detail(key: String,value):
+	RenderQuality.edit(graphics_quality,graphics_detail,key,value)
+	if key in ["ao","indirect","glow","fog","filter"]:
+		# Show the current camera immediately while other environments and
+		# imported material samplers catch up in the budgeted traversal.
+		var camera=get_viewport().get_camera_3d()
+		if camera: RenderQuality.environment(camera.environment,graphics_quality,graphics_detail)
+		RenderQuality.environment(get_viewport().find_world_3d().environment,graphics_quality,graphics_detail)
+		apply_render_quality(true)
+	else:
+		RenderQuality.viewport(get_viewport(),graphics_quality,graphics_detail)
 
 func apply_render_quality(defer_scene: bool=false):
 	if render_quality_ticket!=null:
 		render_quality_ticket.cancel()
 		render_quality_ticket=null
-	RenderQuality.viewport(get_viewport(),graphics_quality)
+	RenderQuality.viewport(get_viewport(),graphics_quality,graphics_detail)
 	if defer_scene:
-		render_quality_ticket=DeferredQuality.scene_deferred(self,graphics_quality)
+		render_quality_ticket=DeferredQuality.scene_deferred(self,graphics_quality,2500,graphics_detail)
 	else:
-		RenderQuality.scene(self,graphics_quality)
+		RenderQuality.scene(self,graphics_quality,graphics_detail)
 	apply_neighborhood_graphics()
 
 func set_neighborhood_shadows(value: int):

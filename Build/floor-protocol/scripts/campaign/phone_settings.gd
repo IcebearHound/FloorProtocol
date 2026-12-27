@@ -218,9 +218,9 @@ func page():
 			note("屏幕亮度越低，手机耗电越少。")
 			preload("res://scripts/settings_ui.gd").display_rows(group("显示"),g)
 			slider(group("游戏画面"),"游戏亮度",.65,1.5,g.game_brightness,g.set_game_brightness,"%",func(): return g.game_brightness).persist(g)
-			var body=group(); choices(body,"画质",g.RenderQuality.NAMES,func(): return g.graphics_quality,func(i): g.set_graphics_quality(i); g.save_settings())
+			var body=group(); choices(body,"画质",g.RenderQuality.NAMES,func(): return -1 if g.custom_quality() else g.graphics_quality,func(i): g.set_graphics_quality(i); g.save_settings())
 			choices(body,"街区阴影",["完整","近景","关闭"],func(): return g.neighborhood_shadows,func(i): g.set_neighborhood_shadows(i); g.save_settings())
-			game_toggle(body,"恐怖画面滤镜","horror_fx"); note("游戏亮度改变场景显示；手机亮度改变随身屏幕。F11 切换全屏。")
+			game_toggle(body,"恐怖画面滤镜","horror_fx"); note("自定义画质请在暂停菜单中微调。选择档次会重置图形与光影选项，不改变屏幕校色。")
 		"sound":
 			var music_bus=AudioServer.get_bus_index("Music")
 			var playback=group()

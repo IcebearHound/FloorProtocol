@@ -10,21 +10,58 @@ static func first_tier() -> int:
 		return 0
 	return 1
 
-# Forward+ precompiles pipelines for the project's sample count. A second
-# sample count can force the first live CCTV frame to compile the whole
-# street synchronously. Use the sensors' single sample on every 3D pass.
-# Only the spatial resolution and screen filter change between tiers.
-static func viewport(view: Viewport, level: int):
+# Only store departures from a preset. Separate AA keys keep a fallback
+# launch from overwriting the player's Forward+ preference.
+const SCALES = [60., 67., 75., 80., 85., 90., 95., 100., 105., 110., 112.5, 115., 120., 125., 150.]
+const PRESETS = {
+	"scale": [80., 100., 112.5], "gl_scale": [80., 100., 100.],
+	"upscale": [0, 0, 0], "aa": [1, 2, 2], "msaa": [0, 1, 2], "filter": [0, 2, 3],
+	"lod": [1, 1, 1], "atlas": [0, 1, 2], "softness": [0, 1, 2],
+	"ao": [0, 1, 2], "indirect": [0, 0, 1], "glow": [0, 1, 2], "fog": [0, 0, 1]
+}
+const COUNTS = {"upscale":4, "aa":3, "msaa":3, "filter":5, "lod":3, "atlas":3, "softness":4,
+	"ao":3, "indirect":2, "glow":3, "fog":2}
+
+static func value(level: int, edits: Dictionary, key: String):
+	return edits.get(key, PRESETS[key][level])
+
+static func edit(level: int, edits: Dictionary, key: String, setting):
+	var original = PRESETS[key][level]
+	if key in COUNTS:
+		if not setting is int or setting < 0 or setting >= COUNTS[key]: return
+	elif not (setting is float or setting is int) or not SCALES.has(float(setting)):
+		return
+	if original == setting: edits.erase(key)
+	else: edits[key] = setting
+
+static func read(config: ConfigFile, level: int) -> Dictionary:
+	var edits := {}
+	for key in PRESETS:
+		if config.has_section_key("detail", key):
+			edit(level, edits, key, config.get_value("detail", key))
+	return edits
+
+# Keep Forward+ on the single sample used by CCTV. Switching MSAA on
+# the street can otherwise stall the first live camera frame.
+static func viewport(view: Viewport, level: int, edits: Dictionary = {}):
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
-	view.scaling_3d_scale = [.8, 1., 1.125][level] if forward else (.8 if level == 0 else 1.)
-	view.msaa_3d = Viewport.MSAA_DISABLED if forward else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][level]
-	var edge_filter := Viewport.SCREEN_SPACE_AA_FXAA if level == 0 else Viewport.SCREEN_SPACE_AA_SMAA
-	view.screen_space_aa = edge_filter if forward else Viewport.SCREEN_SPACE_AA_DISABLED
+	var scale: float = value(level, edits, "scale" if forward else "gl_scale") * .01
+	var upscale: int = value(level, edits, "upscale") if forward and scale < 1. else 0
+	# Spatial FSR keeps single-sample camera feeds and requires no motion vectors.
+	if not upscale: view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	view.scaling_3d_scale = scale
+	if upscale:
+		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+		view.fsr_sharpness = [0., 1.3, .6, .1][upscale]
+	view.msaa_3d = Viewport.MSAA_DISABLED if forward else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][value(level, edits, "msaa")]
+	view.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][value(level, edits, "aa")] if forward else Viewport.SCREEN_SPACE_AA_DISABLED
 	view.use_taa = false
-	view.anisotropic_filtering_level = [Viewport.ANISOTROPY_DISABLED, Viewport.ANISOTROPY_4X, Viewport.ANISOTROPY_8X][level]
-	view.positional_shadow_atlas_size = [1024, 2048, 4096][level]
-	RenderingServer.directional_shadow_atlas_set_size([1024, 2048, 4096][level], true)
-	var shadow_filter = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM][level]
+	view.mesh_lod_threshold = [2., 1., .5][value(level, edits, "lod")]
+	view.anisotropic_filtering_level = value(level, edits, "filter")
+	var atlas: int = [1024, 2048, 4096][value(level, edits, "atlas")]
+	view.positional_shadow_atlas_size = atlas
+	RenderingServer.directional_shadow_atlas_set_size(atlas, true)
+	var shadow_filter = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][value(level, edits, "softness")]
 	RenderingServer.directional_soft_shadow_filter_set_quality(shadow_filter)
 	RenderingServer.positional_soft_shadow_filter_set_quality(shadow_filter)
 
@@ -40,40 +77,42 @@ static func closeup(view: SubViewport, samples: Viewport.MSAA, live_hands: bool 
 	else:
 		view.scaling_3d_scale = 1.5 if samples == Viewport.MSAA_4X else 1.25
 
-static func environment(env: Environment, level: int):
+static func environment(env: Environment, level: int, edits: Dictionary = {}):
 	if not env: return
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
+	var ao: int = value(level, edits, "ao")
+	var glow: int = value(level, edits, "glow")
 	if not env.has_meta("quality_volumetric_source"):
 		env.set_meta("quality_volumetric_source", env.volumetric_fog_enabled)
-	env.ssao_enabled = forward and level > 0
-	env.ssao_radius = .45 if level == 1 else .60
-	env.ssao_intensity = .85 if level == 1 else 1.1
+	env.ssao_enabled = forward and ao > 0
+	env.ssao_radius = .45 if ao == 1 else .60
+	env.ssao_intensity = .85 if ao == 1 else 1.1
 	env.ssao_light_affect = .08
 	env.ssao_detail = .5
-	env.ssil_enabled = forward and level == 2
+	env.ssil_enabled = forward and value(level, edits, "indirect") == 1
 	env.ssil_radius = 2.0
 	env.ssil_intensity = .45
 	env.ssil_sharpness = .8
-	env.glow_enabled = forward and level > 0
-	env.glow_intensity = .22 if level == 1 else .35
+	env.glow_enabled = forward and glow > 0
+	env.glow_intensity = .22 if glow == 1 else .35
 	env.glow_bloom = 0.0
 	env.glow_hdr_threshold = 1.6
-	env.volumetric_fog_enabled = forward and level == 2 and bool(env.get_meta("quality_volumetric_source"))
+	env.volumetric_fog_enabled = forward and value(level, edits, "fog") == 1 and bool(env.get_meta("quality_volumetric_source"))
 	if env.get_meta("district_lighting",false):
 		# Keep short creases under feet, chair legs and countertop objects
 		# even on a directly lit surface. Avoid a broad dark halo on walls.
-		env.ssao_radius = .35 if level == 1 else .44
-		env.ssao_intensity = 1.32 if level == 1 else 1.48
+		env.ssao_radius = .35 if ao == 1 else .44
+		env.ssao_intensity = 1.32 if ao == 1 else 1.48
 		env.ssao_detail = .78
 		env.ssao_light_affect = .32
 	if env.get_meta("menu_lighting",false):
 		# Small props need tight contact shading; broad AO muddies the wall joints.
-		env.ssao_radius = .30 if level == 1 else .42
-		env.ssao_intensity = .75 if level == 1 else .95
+		env.ssao_radius = .30 if ao == 1 else .42
+		env.ssao_intensity = .75 if ao == 1 else .95
 		env.ssao_light_affect = .02
 		env.ssil_radius = 1.2
 		env.ssil_intensity = .28
-		env.glow_intensity = .18 if level == 1 else .24
+		env.glow_intensity = .18 if glow == 1 else .24
 		env.glow_hdr_threshold = 1.8
 
 static func material(mat: Material, level: int, seen: Dictionary):
@@ -106,14 +145,15 @@ static func material(mat: Material, level: int, seen: Dictionary):
 		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC if level > 0 and original == BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS else original
 	material(mat.next_pass, level, seen)
 
-static func scene(owner: Node, level: int):
+static func scene(owner: Node, level: int, edits: Dictionary = {}):
+	var filtering: int = value(level, edits, "filter")
 	var seen := {}
-	for node in owner.find_children("*", "WorldEnvironment", true, false): environment(node.environment, level)
-	for node in owner.find_children("*", "Camera3D", true, false): environment(node.environment, level)
+	for node in owner.find_children("*", "WorldEnvironment", true, false): environment(node.environment, level, edits)
+	for node in owner.find_children("*", "Camera3D", true, false): environment(node.environment, level, edits)
 	for node in owner.find_children("*", "GeometryInstance3D", true, false):
-		material(node.material_override, level, seen)
-		material(node.material_overlay, level, seen)
+		material(node.material_override, filtering, seen)
+		material(node.material_overlay, filtering, seen)
 		if node is MeshInstance3D and node.mesh:
-			for surface in node.mesh.get_surface_count(): material(node.get_active_material(surface), level, seen)
+			for surface in node.mesh.get_surface_count(): material(node.get_active_material(surface), filtering, seen)
 		elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
-			for surface in node.multimesh.mesh.get_surface_count(): material(node.multimesh.mesh.surface_get_material(surface), level, seen)
+			for surface in node.multimesh.mesh.get_surface_count(): material(node.multimesh.mesh.surface_get_material(surface), filtering, seen)
