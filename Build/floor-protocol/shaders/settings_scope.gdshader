@@ -36,17 +36,6 @@ float voltage(float t) {
 		-0.32*step(0.58,seed)*dip(dt-0.47,0.105);
 }
 
-// Interpolate neighbouring low-resolution samples instead of snapping UVs.
-// This keeps the damp floor moving smoothly even at 60% render scale.
-vec3 sample_plate(sampler2D plate, vec2 uv, vec2 cell) {
-	vec2 grid = uv/cell-0.5;
-	vec2 origin = (floor(grid)+0.5)*cell;
-	vec2 w = fract(grid);
-	vec3 a = mix(texture(plate,origin).rgb,texture(plate,origin+vec2(cell.x,0.0)).rgb,w.x);
-	vec3 b = mix(texture(plate,origin+vec2(0.0,cell.y)).rgb,texture(plate,origin+cell).rgb,w.x);
-	return mix(a,b,w.y);
-}
-
 void fragment() {
 	vec2 p = UV;
 	float t = elapsed;
@@ -80,9 +69,18 @@ void fragment() {
 	float distant = hall*spot(p,vec2(0.705,0.464),vec2(0.092,0.22));
 	float blur = (1.0-far_detail)*distant + (1.0-floor_filter)*pool;
 	vec2 stride = px*(1.0+0.62*blur)/render_scale;
-	vec3 base = texture(TEXTURE,uv).rgb;
+	vec3 base;
 	if (render_scale<0.995) {
-		base = sample_plate(TEXTURE,uv,stride);
+		// Interpolate low-resolution samples without passing the built-in
+		// TEXTURE as a custom sampler (unsupported by the headless renderer).
+		vec2 grid = uv/stride-0.5;
+		vec2 origin = (floor(grid)+0.5)*stride;
+		vec2 w = fract(grid);
+		vec3 a = mix(texture(TEXTURE,origin).rgb,texture(TEXTURE,origin+vec2(stride.x,0.0)).rgb,w.x);
+		vec3 b = mix(texture(TEXTURE,origin+vec2(0.0,stride.y)).rgb,texture(TEXTURE,origin+stride).rgb,w.x);
+		base = mix(a,b,w.y);
+	} else {
+		base = texture(TEXTURE,uv).rgb;
 	}
 	vec2 dx = vec2(stride.x,0.0);
 	vec2 dy = vec2(0.0,stride.y);
