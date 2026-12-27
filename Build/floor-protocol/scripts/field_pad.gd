@@ -321,7 +321,8 @@ func edge(k: int,pressed: bool):
 		else:
 			disarm()
 			rumble.stop()
-			receiver.open(mode,news(),on_route(),facility())
+			var pranks=mode=="field" and on_route() and game.campaign.active and game.campaign.paper_ghost.reported
+			receiver.open(mode,news(),on_route(),facility(),pranks)
 		return
 	if receiver.opened:
 		match k:

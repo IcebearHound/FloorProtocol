@@ -47,7 +47,7 @@ static func effects(ids: Array) -> Dictionary:
 		paths["alien_%03d" % id]="res://assets/library/sfx/%03d.wav" % id
 	for kind in preload("res://scripts/campaign/night_uniform.gd").DYES:
 		paths["porter_"+kind]="res://assets/audio/porter_%s.wav"%kind
-	for key in ["attack_grab","attack_hit","attack_fall","attack_breath"]:
+	for key in ["attack_grab","attack_hit","attack_fall","attack_breath","cheek_slap","sleeve_swish"]:
 		paths[key]="res://assets/audio/%s.wav" % key
 	for key in ["bag_open","bag_close","cloth","switch","battery_insert","bandage","recorder_arm","scanner","pickup","work","step_metal","step_heavy","step_scrape"]:
 		paths[key]="res://assets/audio/%s.wav" % key

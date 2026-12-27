@@ -375,6 +375,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 	if retreat: pull_line(chapter,item)
 	if pulling:
 		chapter.five_day.preparation.boarding.draw_hand(player,self)
+	elif is_instance_valid(chapter) and chapter.active and is_instance_valid(chapter.paper_ghost.palm) and chapter.paper_ghost.palm.visible:
+		chapter.paper_ghost.palm.sleeve(self)
 
 # The stock stays in the right hand. Reuse its dressed, skinned rig
 # reflected about the centre of the equipment lens for the free hand.
@@ -535,6 +537,7 @@ func carry_hand(equipment,key: String,shown: Node3D):
 
 func prepare_hand(equipment):
 	if not is_instance_valid(hand.model): hand.build(player)
+	hand.model.show()
 	hand.dress(equipment)
 
 func reach_hand(equipment,age: float,handle: Vector3=Vector3.INF,overhand: bool=false):

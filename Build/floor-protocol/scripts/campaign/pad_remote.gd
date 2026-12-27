@@ -27,6 +27,7 @@ var mode=""
 var news=false
 var route=true
 var below=false
+var social=false
 var remote_hint=0.
 
 func _ready():
@@ -43,8 +44,9 @@ func _process(delta):
 	remote_hint-=delta
 	if remote_hint<=0.: close()
 
-func open(key: String,bulletin: bool,story: bool,facility=false):
+func open(key: String,bulletin: bool,story: bool,facility=false,pranks=false):
 	below=facility
+	social=pranks
 	mode=key; news=bulletin; route=story
 	remote_hint=0.; set_process(false)
 	page=0; choice=0; opened=true; stick_gate=true
@@ -79,6 +81,7 @@ func line(at: Vector2,message: String,px: int,ink: Color,font: Font=Ink.BODY):
 	draw_string(font,at-Vector2(roundf(width*.5),0),message,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ink)
 
 func name_at(i: int) -> String:
+	if social and HOT[i]==KEY_Z: return "扇巴掌"
 	if i==0 and news: return "快报"
 	if i==4 and mode=="pin": return "换模式"
 	if (not route or below) and i==4: return "急救"
@@ -88,6 +91,7 @@ func name_at(i: int) -> String:
 	return TAGS[i]
 
 func extras(i: int) -> String:
+	if social and EXTRAS[i]==KEY_X: return "扮纸面鬼"
 	if i==0: return "背包"
 	if i==1: return "拒绝" if route else "诱饵"
 	if i in [2,3]: return "上一项" if i==2 else "下一项"

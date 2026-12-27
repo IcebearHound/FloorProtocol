@@ -106,11 +106,12 @@ func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false)
 		if appearance==WatchGlass.KEY: WatchGlass.fit(self)
 		weapon=load("res://scripts/actor_weapon.gd").new(); add_child(weapon); weapon.build(self)
 
-func install_detail():
+func install_detail(include_headless: bool=false):
 	# Keep the original fit, bone binds, clips and gameplay anchors. Both
 	# prepacked residents and dynamically built visitors use this same mesh.
 	detailed_face=null
-	if DisplayServer.get_name()=="headless" or not appearance.begins_with("cast/psx/Character_"): return
+	if not appearance.begins_with("cast/psx/Character_"): return
+	if not include_headless and DisplayServer.get_name()=="headless": return
 	var path="res://assets/cast_detail/"+appearance.get_file().trim_prefix("Character_")+".res"
 	var detailed=ResourceLoader.exists(path)
 	for body in model.find_children("*","MeshInstance3D",true,false):

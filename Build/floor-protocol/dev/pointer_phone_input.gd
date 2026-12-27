@@ -8,7 +8,9 @@ func setup(owner):
 	owner.get_window().focus_entered.disconnect(gain_focus)
 	focused=true
 func owns_focus() -> bool: return focused
-func gameplay() -> bool: return focused and engaged
+# As in PointerPolicy, taking over with a pad releases the desktop pointer
+# but not gameplay. Keep explicit focus and F1 meaningful even headless.
+func gameplay() -> bool: return focused and (engaged or PadMotion.active)
 func refresh():
 	if resume_pending and focused and not blocked(): engaged=true; resume_pending=false
 	Input.mouse_mode=Input.MOUSE_MODE_VISIBLE

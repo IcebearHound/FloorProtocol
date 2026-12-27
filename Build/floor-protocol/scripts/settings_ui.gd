@@ -594,6 +594,15 @@ static func campaign(c):
 		stamp.listen(c)
 	action(actions,"继续游戏",resume,true)
 	if c.game.authority: action(actions,"保存进度",func(): c.request("save","","pause"))
+	# Consent must remain reachable when the handset is on a charger or on the floor.
+	if c.paper_ghost.offered(c):
+		var prank=action(actions,c.paper_ghost.option_label(c.game),Callable())
+		prank.name="PaperGhostToggle"
+		prank.tooltip_text="切换是否参与扇巴掌和纸面鬼。退出后双方都不能对彼此使用。"
+		prank.pressed.connect(func():
+			c.paper_ghost.toggle(c.game)
+			prank.text=c.paper_ghost.option_label(c.game)
+			footer.get_parent().find_child("KeyDeck",true,false).refresh())
 	if not c.game.practice: action(actions,"全体暂停投票" if not c.paused else "恢复世界",func(): c.request("pause_vote","","pause"))
 	action(actions,"保存并返回主菜单" if c.game.authority else "离开房间",func(): c.request("menu" if c.game.authority else "leave","","pause"))
 

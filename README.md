@@ -12,6 +12,8 @@
 
 **用手柄玩**：在值班桌上拨左摇杆，**A** 点击，**B** 返回。进屋后 **RT** 动手、**LT** 细看、**LB** 手机、**RB** 背包。电视和电话需要的数字键在 **View** 随身遥控里。[全部手柄操作](Build/floor-protocol/回线开发版.md#用手柄值班)
 
+**队友互坑**（开发预览）：在槐荫里自由活动时，面对面靠近，对准队友按 **Z** 扇一巴掌。出手消耗 30 点体力，蹲下或后退就能躲。绕到背后按 **X** 则会戴上纸面具；听见身后多了一步，按住 **Alt 或鼠标中键** 回头盯住笑脸，就能反吓。想安静调查，按 **Esc → 退出互坑**。
+
 第一晚停电后，在 **Tab → 商店 → 社区用车** 领平衡车，去便利店前报个亮灯点。第二天能买双座摩托车；接到备用电源通知后，可从西门去加油站探路。两趟都是支线，停稳自动签回执，不代替进店办事。
 
 车停在 101 车库前。靠近按 **E** 上车，**W/S** 前进或倒车，**A/D** 转向，**Shift** 加速，**空格** 刹车。再按 **E** 靠停下车。摩托车停稳后，第二位队员按 **E** 坐后座。步行时正对围栏按 **空格** 攀过，消耗 60 体力。
@@ -103,6 +105,8 @@ python Tools/game/Test-GamePlayer.py $exe --case menu --optics
 python Tools/game/Test-GamePlayer.py $exe --case route --output ../fp-check/route
 python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobby
 ```
+
+验收队友互坑时，在包含新玩法的玩家包上用 `--case mask --headless-host` 检查退出与重新参加、回头反吓和冷却拦截。用 `--case slap --headless-host` 检查双向出掌、闪避、动作和体力结算。源码工程的 `-HotPaths` 还会量取角色掌心与脸颊的接触距离。
 
 用 `--case pad` 和 `--case night` 分别检查手柄接管及特别值班。要查五天流程的耗时，在 `--case route` 命令末尾加 `--scopes`，与帧表一起查看 `scopes.tsv`。
 

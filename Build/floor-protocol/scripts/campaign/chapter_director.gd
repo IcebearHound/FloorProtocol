@@ -13,6 +13,7 @@ var five_day:
 	set(value): _five_day=value
 var access=preload("res://scripts/campaign/huaiyin_access.gd").new()
 var ready_peers={}
+var paper_ghost=preload("res://scripts/campaign/paper_ghost.gd").new()
 var boot_generation=0
 var session_clock_epoch=0
 var session_clock_sequence=0
@@ -21,7 +22,7 @@ var published_revision=-1
 const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
-const LIVE_FIELDS=["five_day","exchange","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames"]
+const LIVE_FIELDS=["five_day","exchange","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","paper_ghost"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -265,6 +266,7 @@ static func resume_story_cargo(data: Dictionary,tokens: Dictionary):
 
 @rpc("authority","call_remote","reliable")
 func _boot(view: Dictionary):
+	paper_ghost.reset()
 	rides.c=self; rides.reset()
 	fence_vault.reset()
 	milestones.reset()
@@ -413,6 +415,7 @@ func boot_failed():
 	game.hud.notify("街区读取失败，请检查游戏文件后重新连接。",8)
 
 func stop():
+	paper_ghost.reset()
 	rides.reset()
 	fence_vault.reset()
 	receiving_boot=false; received_clock_sequence=-1
@@ -1206,6 +1209,10 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	if not game.authority: return
 	var id=multiplayer.get_remote_sender_id()
 	if not game.players.has(id): return
+	# A social cue must never rewrite the avatar's pose or enter a wallet transaction.
+	if action=="paper_ghost":
+		if epoch==session_clock_epoch: paper_ghost.receive(self,id,value,station,revision,look)
+		return
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
@@ -1772,6 +1779,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not failure and (game.pointer.gameplay() or (modal_key=="handbook" and panel.visible)) and campaign_inventory.input(event): return true
 	if is_instance_valid(game.local_player) and (game.local_player.downed or vitals.target(game.local_player)!=null) and event.is_action("interact"): return true
 	if not failure and game.pointer.focused and (game.pointer.gameplay() or not actions.talking.is_empty()) and actions.input(event): return true
+	if paper_ghost.input(self,event): return true
 	if failure:
 		if not panel.visible or modal_key!="failure": open_panel("failure")
 		elif game.authority and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
@@ -2545,6 +2553,7 @@ func _process(delta: float):
 	# Select the prompt after this frame's physics steps. Slow frames can run
 	# several fixed ticks; only the final camera pose is ever displayed.
 	update_interaction_prompt(receipt)
+	paper_ghost.present(self,delta)
 	# While the player is actually working, print the operation once,
 	# beside the key. The counter remains visible above the room.
 	var cue=interaction_indicator
@@ -2705,6 +2714,10 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		icon_hints.cell=five_day.preparation.offer(key)
 	if key=="five_camera_console" and five_day.enabled() and not prompt.text.is_empty() and prompt.text==five_day.preparation.surveillance.hint(key):
 		icon_hints.sites=five_day.preparation.surveillance.coverage()
+	# Keep the furniture key and the social action visible together.
+	if interaction_indicator.current.is_empty() and not prompt.text.contains("[ X ]") and not prompt.text.contains("[ Z ]") and not prompt.text.contains("\n"):
+		var prank=paper_ghost.hint(self)
+		if not prank.is_empty(): prompt.text+=("\n" if not prompt.text.is_empty() else "")+prank
 
 func update_interaction_indicator(key: String,receipt: Dictionary={}):
 	if not is_instance_valid(interaction_indicator): return
@@ -2761,6 +2774,7 @@ func tick(delta: float):
 	elevator.tick(delta)
 	if detail: detail.mark("fixed/elevator")
 	if trace: trace.mark("doors_cameras")
+	paper_ghost.tick(self,delta)
 	if paused or failure:
 		rides.suspend()
 		if five_day.enabled():
@@ -2893,6 +2907,7 @@ func _campaign_ready(epoch: int):
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
+	if State.FiveDay.active(view): result["paper_ghost"]=paper_ghost.snapshot(self)
 	result["ride_frames"]=rides.snapshot()
 	if _five_day!=null and five_day.enabled(): result["exchange"]=five_day.exchange.party
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()

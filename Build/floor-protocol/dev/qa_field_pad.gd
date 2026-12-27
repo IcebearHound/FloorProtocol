@@ -36,6 +36,7 @@ class Chapter extends Node:
 	var modal_key=""
 	var life_view={"sleeping":false}
 	var public={"five_day":{"event":"D1-01"}}
+	var paper_ghost={"reported":false}
 	var handbook={"page":"home","phone":{"camera_app":null}}
 	var rides={"riders":{}}
 	var dialogue_audio={"replay":{"active":false}}
@@ -225,6 +226,18 @@ func run():
 	check(game.taps.slice(-2)==[KEY_B,KEY_B],"RB opens the right pack, never spends a battery")
 	tap(JOY_BUTTON_DPAD_RIGHT); await settle()
 	check(game.taps[-1]==KEY_G,"field drop uses the physical item action")
+	game.campaign.paper_ghost.reported=true
+	tap(JOY_BUTTON_BACK); tap(JOY_BUTTON_DPAD_DOWN); tap(JOY_BUTTON_DPAD_RIGHT); tap(JOY_BUTTON_DPAD_RIGHT)
+	check(pad.receiver.name_at(pad.receiver.choice)=="扇巴掌" and pad.receiver.current()==KEY_Z,"View Z names the slap")
+	tap(JOY_BUTTON_A); await settle()
+	tap(JOY_BUTTON_BACK); tap(JOY_BUTTON_RIGHT_SHOULDER); tap(JOY_BUTTON_RIGHT_SHOULDER); tap(JOY_BUTTON_DPAD_RIGHT)
+	check(pad.receiver.extras(pad.receiver.choice)=="扮纸面鬼" and pad.receiver.current()==KEY_X,"View X names the mask")
+	tap(JOY_BUTTON_A); await settle()
+	check(game.taps.slice(-2)==[KEY_Z,KEY_X] and pad.held.is_empty(),"each social action gets one press and releases")
+	game.campaign.paper_ghost.reported=false
+	tap(JOY_BUTTON_BACK)
+	check(pad.receiver.name_at(7)=="切换" and pad.receiver.extras(1)=="拒绝","ordinary labels return on opt-out")
+	tap(JOY_BUTTON_B)
 	edge(JOY_BUTTON_RIGHT_STICK,true); await settle()
 	check(Input.is_physical_key_pressed(KEY_ALT) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT),"R3 looks back in the neighbourhood")
 	edge(JOY_BUTTON_RIGHT_STICK,false); await settle()

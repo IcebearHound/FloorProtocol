@@ -52,6 +52,8 @@ func page():
 	var ids=g.roster.keys(); ids.sort()
 	for id in ids:
 		resident(grid,id)
+	if c.paper_ghost.offered(c):
+		mask_option(roster)
 	if c.active and c.Layout.active(c):
 		var supply=ui.card(desk,"过夜储备")
 		var needs=c.public.get("team_requirements",{})
@@ -78,6 +80,29 @@ func page():
 			ui.action(row,"解除封禁",func():
 				if session.unban(key): g.hud.notify("已解除封禁。",4); phone.open("network",false),"open").name="NetworkUnban_"+key
 	member_signature=signature(); update_stats()
+
+func mask_option(parent: Control):
+	var g=phone.c.game; var ui=phone.apps
+	var row=ui.row(ui.card(parent))
+	var icon=TextureRect.new()
+	icon.texture=load(preload("res://scripts/campaign/paper_ghost_cue.gd").ART)
+	icon.custom_minimum_size=Vector2(56,70)
+	icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	row.add_child(icon)
+	var body=VBoxContainer.new(); body.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(body)
+	ui.text(body,"队友互坑  ·  "+("参与中" if g.paper_pranks else "已退出"),20,MINT if g.paper_pranks else ui.MUTED)
+	var controls="面对面按 Z 扇巴掌（−%d 体力），蹲下能躲。\n绕到背后按 X 扮鬼，按住 Alt 或中键回头反吓。"%int(phone.c.paper_ghost.SLAP_COST)
+	if preload("res://scripts/pad_caps.gd").active:
+		controls="面对面用 View·Z 扇巴掌（−%d 体力），B 蹲下。\n绕到背后用 View·X 扮鬼，按住 R3 回头反吓。"%int(phone.c.paper_ghost.SLAP_COST)
+	ui.text(body,controls if g.paper_pranks else "你和队友不能互扇巴掌或扮鬼吓人。\n不影响剧情里的异响和追逐。",16,ui.MUTED)
+	var toggle=action_key(row,phone.c.paper_ghost.option_label(g),func():
+		phone.c.paper_ghost.toggle(g)
+		phone.open("network",false))
+	toggle.name="PaperGhostToggle"
+	toggle.size_flags_horizontal=Control.SIZE_SHRINK_END
+	toggle.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	toggle.custom_minimum_size.x=124
 
 func action_key(parent: Control,caption: String,handler: Callable,icon="") -> Button:
 	var b=phone.apps.action(parent,caption,handler,icon)

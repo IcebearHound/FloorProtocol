@@ -5,7 +5,7 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const AMBER=Color("ffc489")
 const BLACK=Color("16191b")
-const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"G":KEY_G,"F1":KEY_F1,"Q":KEY_Q}
+const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"G":KEY_G,"F1":KEY_F1,"Q":KEY_Q,"X":KEY_X,"Z":KEY_Z}
 var game
 var handset=false
 var route=false
@@ -34,6 +34,7 @@ func attach(parent: Control,g,small=false):
 		if not handset:
 			entries.append(["F1","释放鼠标"])
 			stride=46.
+		if g.campaign.paper_ghost.offered(g.campaign): entries.append(["X / Z","扮鬼 / 扇巴掌"])
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	custom_minimum_size.y=ceilf(float(entries.size())/(2. if handset else 3.))*stride
 	cap.bg_color=Color("34383d"); cap.border_color=Color("616366")
@@ -52,11 +53,13 @@ func sync():
 func refresh():
 	var words=PackedStringArray()
 	for pair in entries:
-		words.append(str(pair[0])+" "+verb(pair))
+		if pair[0]=="X / Z" and game.paper_pranks: words.append("X 扮纸面鬼，Z 扇巴掌")
+		else: words.append(str(pair[0])+" "+verb(pair))
 	accessibility_name="，".join(words)
 	queue_redraw()
 
 func verb(pair: Array) -> String:
+	if pair[0]=="X / Z" and not game.paper_pranks: return "互坑已关"
 	if pair[0]=="鼠标左键" and held.has(KEY_ALT) and entries.has(["Alt","回头看"]): return "转向身后"
 	if pair[0]=="Ctrl": return "点按蹲下" if game.tap_to_crouch else "按住蹲下"
 	if pair[0]=="Shift": return "点按奔跑" if game.tap_to_run else "按住奔跑"
@@ -112,6 +115,9 @@ func _draw():
 		var mid=corner+Vector2(37 if handset else 46,floorf(stride*.5))
 		if pair[0]=="鼠标左键":
 			mouse(mid)
+		elif pair[0]=="X / Z":
+			key(mid-Vector2(28,14),"X",26,29)
+			key(mid+Vector2(2,-14),"Z",26,29)
 		elif pair[0]=="WASD":
 			for n in 4:
 				var place=mid+Vector2(0,-10) if n==0 else mid+Vector2((n-2)*20,10)

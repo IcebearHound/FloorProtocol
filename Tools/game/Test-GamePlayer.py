@@ -67,7 +67,7 @@ CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
-         'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk',
+         'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk', 'mask': 'paper_ghost_relay', 'slap': 'slap_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay',
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
@@ -152,6 +152,9 @@ def arguments(options, log, side):
     args += ['--', '--skip-helper-digest']
     if options.case != 'route':
         args += ['--development', '--five-day-dev', '--prepared']
+    if options.case == 'slap' and '--headless' in args:
+        # This relay listens for separate wind and contact streams on both peers.
+        args += ['--audio-qa']
     if options.case == 'mapping':
         args += ['--relay-host']
     if side != 'run':

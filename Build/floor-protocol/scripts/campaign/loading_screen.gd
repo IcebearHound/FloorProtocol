@@ -702,6 +702,7 @@ func first_sight(ticket: int):
 	# A post-draw signal alone can still belong to the previous frame.
 	await get_tree().process_frame
 	if ticket!=generation: return
+	game.campaign.paper_ghost.prepare(game.campaign,get_viewport().get_camera_3d())
 	await RenderingServer.frame_post_draw
 	if ticket!=generation: return
 	var openness=0.

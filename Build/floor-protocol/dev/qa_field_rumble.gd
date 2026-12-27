@@ -136,6 +136,13 @@ func survival():
 
 func contacts():
 	start()
+	p.set_meta(&"slap_contact",1); step(); settle()
+	check(pulses==[[4,Rumble.SLAP]],"one short contact, no sustained vibration")
+	p.set_meta(&"slap_contact",2); p.set_meta("community_impact",1); step(); settle()
+	check(pulses==[[4,Rumble.SLAP],[4,Rumble.HURT]],"real damage takes priority over a slap")
+	p.set_meta(&"slap_contact",3); step(.016,0.); step()
+	check(pulses.size()==2,"muted palm contact never replays")
+	start()
 	for trial in ["gentle","no_floor","vault","teleport","real"]:
 		p.grounded=false; p.velocity.y=-2. if trial=="gentle" else -6.
 		p.traversing=trial=="vault"; step()

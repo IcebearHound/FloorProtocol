@@ -574,6 +574,11 @@ func _process_modification_with_delta(_delta: float):
 		reach_with_clavicle(chains.right,target.position)
 		solve("right",target.position); orient_grip("right",target.frame)
 		sync_items(); return
+	# The social swing uses the free left arm. Let the normal right-hand
+	# solver finish the actual equipped item on this modified torso.
+	var chapter=player.game.campaign
+	if is_instance_valid(chapter) and chapter.active and is_instance_valid(chapter.paper_ghost.palm) and chapter.paper_ghost.palm.visible:
+		chapter.paper_ghost.palm.pose(self)
 	var state=player.game.state; var bag=player.inventory
 	carrying=player.held_item.shows("cargo")
 	current_item=player.held_item.current if player.held_item.lowered<.999 else ""

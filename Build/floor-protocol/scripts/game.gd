@@ -55,6 +55,7 @@ var invert_y=false
 var pad_speed=1.0
 var pad_rumble=.65
 var noise_cues=false
+var paper_pranks=true
 signal captions_changed
 var subtitle_size=0:
 	set(value):
@@ -399,6 +400,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 		pad_speed=clampf(float(config.get_value("control","pad_speed",1.0)),.4,1.8)
 		pad_rumble=clampf(float(config.get_value("control","pad_rumble",.65)),0.,1.)
 		noise_cues=bool(config.get_value("control","noise_cues",false))
+		paper_pranks=bool(config.get_value("network","paper_pranks",true))
 		subtitle_size=int(config.get_value("accessibility","subtitle_size",0))
 		dark_subtitles=bool(config.get_value("accessibility","dark_subtitles",false))
 		head_bob=config.get_value("control","head_bob",true)
@@ -443,6 +445,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("control","pad_speed",pad_speed)
 	config.set_value("control","pad_rumble",pad_rumble)
 	config.set_value("control","noise_cues",noise_cues)
+	config.set_value("network","paper_pranks",paper_pranks)
 	config.set_value("accessibility","subtitle_size",subtitle_size)
 	config.set_value("accessibility","dark_subtitles",dark_subtitles)
 	config.set_value("control","head_bob",head_bob)
@@ -644,6 +647,8 @@ func _peer_disconnected(id):
 	if is_instance_valid(campaign): campaign.release_fridges(id)
 	if is_instance_valid(campaign): campaign.ready_peers.erase(id)
 	if is_instance_valid(campaign):
+		campaign.paper_ghost.set_ready(id,false)
+		campaign.paper_ghost.spent.erase(id)
 		var facility=campaign.facility_story
 		if campaign.enabled and not campaign.active and is_instance_valid(facility) and facility.should_keep_departure_live(id):
 			facility.keep_departure_live(id)
