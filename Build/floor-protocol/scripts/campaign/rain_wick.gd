@@ -25,6 +25,7 @@ var slack=false
 var hold=-1.
 var leaving=-1.
 var last_sound=0.
+var footfalls=0
 var travelled=0.
 
 func route(start: Vector3,eye: Vector3,heading: Vector3,span: float) -> Vector3:
@@ -117,23 +118,27 @@ func advance(p,dt: float) -> bool:
 			speed=move_toward(speed,target,dt*(14. if lit else 17.))
 			if gap<=STOP+.04 or not move_on_street(dt,gap):
 				speed=0.; hold=age
-				c.game.sound.spatial("step_wet",guest.global_position,-10.)
+				c.game.sound.spatial(Ground.splash(footfalls),guest.global_position,-10.)
+				footfalls+=1
 		if racing and not slack and speed<.12 and travelled>1.:
 			slack=true
 			Guest.friction(guest,Vector3.UP*.86,LOOSE,4.6,-12.,.94)
 		var cooling=drawn and dark>2.31 or hold>=0. and age-hold>1.51
 		if cooling or lost>1.72 or age>11.86:
 			leaving=age
-			c.game.sound.spatial("bed_drip",guest.global_position,-12.)
+			c.game.sound.spatial(Ground.splash(footfalls),guest.global_position,-16.)
 	if leaving>=0.: speed=move_toward(speed,0.,dt*17.)
 	var fade=1.-smoothstep(.29,1.48,age)
 	if leaving>=0.: fade=smoothstep(.0,1.64,age-leaving)
 	# Even with the torch off, a player can sprint up to the place where
 	# it stopped. Let the water break up before the camera reaches it.
 	fade=maxf(fade,1.-smoothstep(2.66,STOP,gap))
+	guest.rainfall(guest,Vector3.UP*.13,1.-fade,5.2,-20.5)
 	guest.show()
-	if guest.animate(dt,age,speed,beam,normal,fade) and age-last_sound>.138:
+	if guest.animate(dt,age,speed,beam,normal,fade) and age-last_sound>.138 and hold<0. and leaving<0.:
 		last_sound=age
 		var heel=guest.to_global(guest.heels[guest.wet_step])
-		c.game.sound.spatial("step_heavy" if speed>2.5 else "step_wet",heel,-10. if racing else -13.)
+		var cue="step_heavy" if speed>2.5 and footfalls%2 else Ground.splash(footfalls)
+		c.game.sound.spatial(cue,heel,-10. if racing else -13.)
+		footfalls+=1
 	return leaving>=0. and age-leaving>1.66

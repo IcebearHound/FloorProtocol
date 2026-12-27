@@ -81,6 +81,12 @@ func bedroom():
 		var contact=guest.guest.hands.filter(func(hand): return hand.global_position.y>guest.global_position.y-.079)
 		check(guest.head.y<0. and contact.size()==1,"one hand first")
 		check(is_instance_valid(guest.friction) and guest.friction.stream==guest.PRESS,"the wet contact begins at that pane")
+		var hiss=guest.guest.shower
+		check(hiss.get_parent()==guest and hiss.global_position.distance_to(guest.global_position)<.46,"rain starts on the glass")
+		c.paused=true
+		play_for(.13)
+		check(hiss.volume_db<= -80.,"no rain loop while paused")
+		c.paused=false
 		if key=="west_front": await photograph("sill-touch")
 		var target=guest.to_global(Vector3(0,.44,.18))
 		frame_at(feet,target)
@@ -112,6 +118,7 @@ func bedroom():
 		play_for(1.68)
 		check(guest.friction.stream==guest.SLIP,"release uses the downward slide, not another knock")
 		check(not guest.guest.visible and guest.glass.visible,"wet prints remain after the last finger slips")
+		check(hiss.volume_db< -24. and hiss.volume_db> -55.,"the hiss stays on the pane and fades with the prints")
 		if key=="west_front": await photograph("sill-trace")
 		play_for(3.32)
 		check(not rain.active,"no leaked glass, body or lighting")

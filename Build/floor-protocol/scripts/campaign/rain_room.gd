@@ -2,6 +2,9 @@ extends Node3D
 ## Nothing answers this call. Nobody is holding this handle.
 ## Never seize a phone, open a leaf, or compete with a real operator.
 const Trace=preload("res://scripts/campaign/rain_trace.gd")
+const Guest=preload("res://scripts/campaign/rain_guest.gd")
+const PRESS=preload("res://assets/audio/field/rain_glass.wav")
+const DRAG=preload("res://assets/audio/field/rain_slide.wav")
 const Desk=preload("res://scripts/campaign/desk_exchange.gd")
 const Line=preload("res://scripts/campaign/exchange_line.gd")
 const Hardware=preload("res://scripts/world_interaction_audio.gd")
@@ -130,7 +133,9 @@ func climb() -> bool:
 		var born=wet_at[i]
 		marks[i].advance(age-born)
 		if prior<born and age>=born:
-			c.game.sound.spatial("rain_tap" if i<4 else "step_wet",marks[i].global_position,-16.+i*.72)
+			if i<4: c.game.sound.spatial("rain_tap",marks[i].global_position,-16.+i*.72)
+			elif i==4: Guest.friction(marks[i],Vector3.ZERO,PRESS,2.4,-15.,1.31)
+			else: Guest.friction(marks[i],Vector3.ZERO,DRAG,2.4,-13.,.83)
 	if prior<wet_at[2]+.54 and age>=wet_at[2]+.54:
 		var latch=leaf.get_node("Latch")
 		if latch.test_bolt(): Hardware.play(c,latch,"lock_cam",0.,.81)

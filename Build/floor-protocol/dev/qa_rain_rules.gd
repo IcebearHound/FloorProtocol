@@ -332,8 +332,10 @@ func wick_lane():
 		for i in 35: event.advance(runner,DT)
 		var final=person.position-point
 		expect(event.speed==0. and final.length()<.93 and final.dot(along)>.39 and final.cross(along).length()<.001,"a diverted beam leaves exactly one straight braking step")
-		var fabric=person.get_children().filter(func(node): return node is AudioStreamPlayer3D)
+		var fabric=person.get_children().filter(func(node): return node is AudioStreamPlayer3D and node!=person.shower)
 		expect(fabric.size()==2 and fabric[0].stream==event.TAUT and fabric[1].stream==event.LOOSE and fabric[1].global_position.distance_to(point)<1.29,"both cloth cues travel with the visitor")
+		var rainfall=person.shower
+		expect(rainfall.get_parent()==person and rainfall.global_position.distance_to(person.global_position)<.14 and rainfall.volume_db>-21.,"rain hangs over the moving puddle")
 		runner.lamp.rotation.y=0.
 		for i in 67: event.advance(runner,DT)
 		expect(event.speed>4.9 and event.hold<0.,"the same light can call again")
@@ -345,6 +347,13 @@ func wick_lane():
 		print("RAIN behind shutter beam=",event.beam," hold=",event.hold," clearance=",clearance)
 		expect(event.beam==0.,"the closing shutter conceals the beam")
 		expect(event.hold>0. and clearance>.24 and (point-person.position).dot(along)>0.,"the last stride stops before the shutter")
+		var soles=[]
+		for cue in site.cues:
+			if cue[0].begins_with("step_water_") and not soles.has(cue[0]): soles.append(cue[0])
+		expect(soles.size()>=3 and rainfall==person.shower,"the stride changes shoes without restacking rain loops")
+		for i in 220:
+			if event.advance(runner,DT): break
+		expect(rainfall.volume_db< -60.,"rain drains away with the shadow")
 		shutter.queue_free()
 	else: expect(false,"reopening the lane admits a distant visitor")
 	event.queue_free()

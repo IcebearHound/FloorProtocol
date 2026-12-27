@@ -176,7 +176,10 @@ func advance(p,dt: float) -> bool:
 				friction=Climber.friction(self,guest.position+guest.hands[hand_at].position,SLIP,2.4,-11. if scare else -14.,1.28 if scare else .96)
 	var previous=heard
 	pose(eye)
-	if prior<.203 and age>=.203: c.game.sound.spatial("bed_drip",to_global(Vector3(.28*side,-.31,0)),-12.)
+	var after=age-release if release>=0. else 0.
+	var runoff=smoothstep(.0,1.4,age)*(1.-smoothstep(.7,4.71,after))
+	guest.rainfall(self,Vector3(0,.45,-.06),runoff,2.6,-24.)
+	if prior<.203 and age>=.203: c.game.sound.spatial("step_water_1",to_global(Vector3(.28*side,-.31,0)),-19.)
 	for s in [-1.,1.]:
 		if prior<contact(s) and age>=contact(s): c.game.sound.spatial("rain_tap",to_global(knuckle(s)),-13.)
 	if prior<CONTACT+.07 and age>=CONTACT+.07:
@@ -188,6 +191,5 @@ func advance(p,dt: float) -> bool:
 	if prior<knock and age>=knock and release<0.: c.game.sound.spatial("rain_tap",to_global(knuckle(-side)+Vector3.UP*.354),-15.)
 	if not previous and heard: c.game.sound.spatial("five_reverse_breath",to_global(guest.mouth),-15.)
 	if release<0.: return false
-	var after=age-release
-	if prior<release+1.39 and after>=1.39: c.game.sound.spatial("step_wet",to_global(Vector3(-side*.2,-1.3,-.23)),-16.)
+	if prior<release+1.39 and after>=1.39: c.game.sound.spatial("step_water_2",to_global(Vector3(-side*.2,-1.3,-.23)),-16.)
 	return after>=4.92

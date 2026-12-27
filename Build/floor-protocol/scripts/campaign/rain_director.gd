@@ -90,7 +90,12 @@ func _process(delta: float):
 	if not is_instance_valid(c) or not c.active:
 		cancel()
 		return
-	if c.paused: return
+	if c.paused:
+		# A newly queued 3D stream may not be playing until the next
+		# physics tick. Mute it now; advance restores the wetness gain.
+		if (active is Sill or active is Wick) and is_instance_valid(active.guest.shower):
+			active.guest.shower.volume_db=-80.
+		return
 	var dt=minf(delta,.1)
 	var f=c.public.get("five_day",{})
 	var p=c.game.local_player

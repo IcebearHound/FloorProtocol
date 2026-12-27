@@ -75,7 +75,7 @@ func signal_mode(s: Dictionary):
 		"listen": fx.spatial("attack_breath",at,-9.)
 		"lost":
 			wave=0.
-			fx.spatial("step_wet",at-Vector3.UP*.91,-15.)
+			fx.spatial(Ground.splash(step_count+1),at-Vector3.UP*.91,-15.)
 		"snatch":
 			if white: ring(.413,-7.)
 			fx.spatial("porter_stalker" if white else "alien_013",at,-12.)
@@ -129,7 +129,7 @@ func present(s: Dictionary,delta: float):
 		step_count+=1
 		last_foot=elapsed
 		var foot=coat.limbs[step_count%2].boot
-		c.game.sound.spatial("step_heavy" if step_count%3==0 else "step_wet",foot.global_position,-9.-2.*float(white))
+		c.game.sound.spatial("step_heavy" if step_count%3==0 else Ground.splash(step_count),foot.global_position,-9.-2.*float(white))
 	# When the red umbrella freezes, only the wrapped head follows you.
 	# Do not pivot the planted feet or telegraph a silent runner's position.
 	var turn=0.

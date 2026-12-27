@@ -61,8 +61,8 @@ func observe(c,lens,home: Node3D,asked: bool,verified: bool,dt: float):
 	elapsed+=dt
 	var then=inside
 	if asked: inside+=dt
-	if then<.37 and inside>=.37: c.game.sound.spatial("step_wet",home.to_global(Vector3(.13,3.56,2.56)),-17.)
-	if then<1.03 and inside>=1.03: c.game.sound.spatial("step_wet",home.to_global(Vector3(-.92,3.56,4.26)),-13.)
+	if then<.37 and inside>=.37: c.game.sound.spatial("step_water_3",home.to_global(Vector3(.13,3.56,2.56)),-17.)
+	if then<1.03 and inside>=1.03: c.game.sound.spatial("step_water_0",home.to_global(Vector3(-.92,3.56,4.26)),-13.)
 	if far_step==Vector3.ZERO: return
 	if not moved and asked and lens.zoom and near_step!=Vector3.ZERO and off_glass(cam,far_step) and off_glass(cam,near_step):
 		global_position=near_step

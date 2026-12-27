@@ -18,6 +18,7 @@ var ahead: Vector3
 var side=1.
 var pale=false
 var tread=0.
+var footfalls=0
 var next=.51
 var watched=0.
 var unobserved=0.
@@ -78,7 +79,7 @@ func wait_for_eyes(p,dt: float) -> bool:
 	var distance=p.global_position.distance_to(point)
 	if leaving<0.:
 		if age<.33:
-			sound(.04,"bed_drip",point,-8.)
+			sound(.04,"step_water_2",point,-8.)
 			return false
 		coat.show()
 		if age<1.34: coat.dissolve(1.-smoothstep(.33,1.34,age))
@@ -100,7 +101,7 @@ func wait_for_eyes(p,dt: float) -> bool:
 	if away>.24: coat.dissolve(smoothstep(.24,1.31,away))
 	if distance<2.35 or away>1.32: coat.hide()
 	sound(leaving+.94,"rain_tap",point+Vector3.UP*.17,-12.)
-	sound(leaving+1.28,"step_wet",p.global_position-right*side*1.22,-18.)
+	sound(leaving+1.28,"step_water_1",p.global_position-right*side*1.22,-18.)
 	return away>1.45
 
 func footprints(p,rng,inside: bool) -> bool:
@@ -164,7 +165,7 @@ func oncoming(p) -> bool:
 		else:
 			stamped.append(age)
 			steps[i].show()
-			c.game.sound.spatial("step_wet",at,-13. if not quick else -10.)
+			c.game.sound.spatial(Ground.splash(i),at,-13. if not quick else -10.)
 			next=age+(.214 if quick else tread-.015*i)
 	for i in stamped.size():
 		var film=steps[i].material_override
@@ -172,7 +173,7 @@ func oncoming(p) -> bool:
 		film.set_shader_parameter("beam",.89 if p.effective_flashlight() else .07)
 	if stamped.size()==steps.size():
 		var where=steps[-1].global_position+Vector3.UP*.22
-		sound(next+.37,"bed_drip",where,-14.)
+		sound(next+.37,Ground.splash(stamped.size()),where,-16.)
 		sound(next+1.37,"step_scrape",where+Vector3.UP*1.4,-17.)
 		return age>next+5.8
 	return false
@@ -186,7 +187,8 @@ func borrowed(p,dt: float) -> bool:
 	var wet=smoothstep(.17,1.62,age)*(1.-smoothstep(5.43,6.95,age))
 	sheet.project(c,ahead,forward,pale,age,4.8+.78*sin(age*.89)+1.23*float(passed),.56,wet,0.)
 	if age>next and age<6.2:
-		c.game.sound.spatial("step_wet",ahead+forward*1.6,-16. if not passed else -11.)
+		c.game.sound.spatial(Ground.splash(footfalls),ahead+forward*1.6,-16. if not passed else -11.)
+		footfalls+=1
 		next=age+(tread if not passed else .32)
 	sound(6.54,"rain_tap",ahead+Vector3.UP*1.56,-12.)
 	return age>7.
