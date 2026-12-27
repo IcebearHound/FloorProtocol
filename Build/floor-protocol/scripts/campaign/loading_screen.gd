@@ -394,6 +394,7 @@ func prepare_activation(ticket: int) -> bool:
 	var chapter=game.campaign
 	var staged=prepared_map
 	if not await load("res://scripts/campaign/huaiyin_render_budget.gd").prepare_city_async(staged,self,ticket): return false
+	if not await preload("res://scripts/campaign/city_detail_batches.gd").mount(staged,self,ticket): return false
 	var initial=load("res://scripts/campaign/preparation_state.gd").new()
 	var seed_value=int(Time.get_unix_time_from_system())%2147483647
 	initial.begin_five_day(seed_value)

@@ -81,6 +81,110 @@ func run():
 				inspected[mm.mesh]=true
 			all_valid=all_valid and mm==(row[2] if level==0 else row[1]) and mm.buffer==original[row[0]][1]
 		check(all_valid,"quality "+str(level)+" selects the right preloaded base and retains all lens-dependent tiers")
+	await check_batches(map)
 	map.free()
 	print("SKYLINE_LODS ",checks," checks ",failures," failures")
 	quit(1 if failures else 0)
+
+func all_instances(full: MultiMesh,cells: Array) -> bool:
+	var seen=PackedByteArray(); seen.resize(full.instance_count)
+	var data=full.buffer
+	var stride=int(data.size()/full.instance_count)
+	if stride<12: return false
+	for node in cells:
+		var indices=node.get_meta("source_instance_indices",PackedInt32Array())
+		var chunk=node.multimesh.buffer
+		if indices.size()!=node.multimesh.instance_count or chunk.size()!=indices.size()*stride: return false
+		for i in indices.size():
+			var source=int(indices[i])
+			if source<0 or source>=seen.size() or seen[source]: return false
+			if data.slice(source*stride,(source+1)*stride)!=chunk.slice(i*stride,(i+1)*stride): return false
+			seen[source]=1
+	return not seen.has(0)
+
+func same_surfaces(mesh: ArrayMesh,body: ArrayMesh,extras: ArrayMesh) -> bool:
+	var indexed=mesh.get("_surfaces")
+	var kept=body.get("_surfaces")
+	var detail=extras.get("_surfaces")
+	if detail.is_empty() or kept.is_empty() or kept.size()+detail.size()!=indexed.size(): return false
+	for extra in detail:
+		if not extra.get("lods",[]).is_empty(): return false
+		var at=indexed.find(extra)
+		if at<0: return false
+		indexed.remove_at(at)
+	return indexed==kept
+
+class Loader:
+	extends Node
+	var generation=1
+	var FRAME_BUDGET_US=1
+
+func check_batches(map: Node3D):
+	const Batches=preload("res://scripts/campaign/city_detail_batches.gd")
+	Budget.select_spatial_batches(map)
+	var groups={}
+	var before={}
+	for n in map.get_node("Backdrop/ContinuousNeighborhood").get_children():
+		if not n is MultiMeshInstance3D: continue
+		before[n]=[n.visible,n.multimesh,n.multimesh.mesh,n.multimesh.buffer,n.transform,n.material_override,n.material_overlay,n.layers,n.cast_shadow]
+		if not n.has_meta("spatial_chunk_source"): continue
+		var source=map.get_node(n.get_meta("spatial_chunk_source"))
+		if not groups.has(source): groups[source]=[]
+		groups[source].append(n)
+	var initial={}
+	for row in map.get_meta("native_city_rows"): initial[row[0]]=[row[1].mesh,row[2].mesh]
+	# A hidden or locally edited cell must not reappear in the complete batch.
+	var facade=initial.keys().filter(func(n): return n.has_meta("spatially_partitioned")).front()
+	var leaf=groups[facade][0]; leaf.hide()
+	check(not Batches.coherent(facade,groups[facade]),"hidden cell prevents assembling the family")
+	leaf.show()
+	var local_rows={}
+	for row in map.get_meta("native_city_rows"): local_rows[row[0]]=row
+	leaf.multimesh=leaf.multimesh.duplicate()
+	check(Batches.split_family(facade,groups[facade],local_rows).is_empty(),"a local instance replacement prevents assembling the family")
+	leaf.multimesh=before[leaf][1]
+	var loader=Loader.new(); root.add_child(loader)
+	var previous=map.get_meta("native_city_rows").duplicate(true)
+	loader.set_deferred("generation",2)
+	var completed=await Batches.mount(map,loader,1)
+	check(not completed and previous==map.get_meta("native_city_rows") and before.keys().all(func(n):return n.multimesh==before[n][1] and n.visible==before[n][0]),"interrupted activation changes neither switches nor visible nodes")
+	loader.FRAME_BUDGET_US=2500
+	check(await Batches.mount(map,loader,2),"a new activation after cancellation finishes")
+	loader.free()
+	var facades=0; var paving=0; var unchanged=true; var attached=true
+	var original_surfaces=0; var live_surfaces=0
+	for n in before:
+		var row=before[n]
+		if row[0]: original_surfaces+=row[2].get_surface_count()
+		if n.visible: live_surfaces+=n.multimesh.mesh.get_surface_count()
+		unchanged=unchanged and row[1].mesh==row[2] and row[1].buffer==row[3] and row[3]==n.multimesh.buffer
+		unchanged=unchanged and row[1].physics_interpolation_quality==n.multimesh.physics_interpolation_quality
+		attached=attached and row.slice(4)==[n.transform,n.material_override,n.material_overlay,n.layers,n.cast_shadow]
+	for source in groups:
+		var cells=groups[source]
+		if not source.visible:
+			unchanged=unchanged and cells.all(func(n):return n.visible and n.multimesh==before[n][1])
+			continue
+		check(all_instances(before[source][1],cells),str(source.name)+" original and cells cover every instance exactly once")
+		if initial.has(source):
+			facades+=1
+			check(cells.all(func(n):return n.visible),"complex facades stay in visible spatial cells")
+		else:
+			paving+=1
+			check(source.multimesh==before[source][1] and cells.all(func(n):return not n.visible),"flat surface uses only its authored complete batch")
+	check(unchanged and attached,"shared meshes, buffers, transforms, overlays, layers and shadow settings are untouched")
+	check(facades==3 and paving==7 and live_surfaces<original_surfaces,"all reviewed families reduce material submissions")
+	var ready=map.get_meta("native_city_rows").duplicate(true)
+	Batches.mount(map)
+	for level in [0,1,2,0,1]:
+		Budget.set_quality(map,level)
+		var exact=true
+		for source in initial:
+			if not groups.has(source): continue
+			var cells=groups[source]; var facade_mesh=cells[0].multimesh.mesh
+			exact=exact and same_surfaces(initial[source][1 if level==0 else 0],facade_mesh,source.multimesh.mesh)
+			exact=exact and cells.all(func(n):return n.multimesh.mesh==facade_mesh and n.visible)
+		for row in ready:
+			exact=exact and row[0].multimesh==row[2 if level==0 else 1]
+		check(exact,"quality "+str(level)+" reuses the exact packed geometry, tiers, materials and transforms")
+	print("SKYLINE_BATCHES ",original_surfaces," -> ",live_surfaces," visible surface groups")

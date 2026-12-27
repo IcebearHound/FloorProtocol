@@ -56,6 +56,8 @@ func update_v6(c):
 		var world=c.map.get_node("Atmosphere/WorldEnvironment")
 		c.environment=world.environment.duplicate(false)
 		load("res://scripts/campaign/neighborhood_preparation.gd").apply_render(c.map)
+		# Direct entry and restored maps can bypass the staging viewport.
+		preload("res://scripts/campaign/city_detail_batches.gd").mount(c.map)
 		# Keep the prepared map's seamless noise; don't start new generators
 		# or edit the Sky shared with another instance or the editor.
 		var source=c.environment.sky.sky_material
