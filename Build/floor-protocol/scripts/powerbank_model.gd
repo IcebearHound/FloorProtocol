@@ -17,6 +17,10 @@ static func readout(bank: Node3D,power,id: int) -> bool:
 	var profile=power.state(id)
 	var left=clampi(int(profile.get("bank_uses",0)),0,2)
 	if left==0 and profile.get("source","")!="bank": left=2
+	return show_charge(bank,left)
+
+# A dropped unit belongs to its ground record, not the viewer's phone.
+static func show_charge(bank: Node3D,left: int) -> bool:
 	var cell=bank.get_node("Aluminium")
 	if cell.get_meta("bars",2)==left: return false
 	if not glass.has(left):

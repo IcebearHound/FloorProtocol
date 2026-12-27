@@ -8,8 +8,7 @@ const Props=preload("res://scripts/held_prop_factory.gd")
 const Text=preload("res://scripts/registry_skin.gd")
 # The lens is a separate 3D world. Inspection copies never own a gameplay
 # body or consume a carried stack; documents keep their live printed face.
-const TASKS=["window_boards","replacement_glass","dirty_sheet","cloth","alley_module","contaminated_parcel","dirty_canvas"]
-const MODELS=["flashlight","water","battery","parts","repair_pliers","powerbank","camera","radio","tester","wedge","well_bypass","portable_power","well_toolbox","evac_toolbox","fixed_alarm","strap","hatch_bar","hatch_brace","repair_stock","water_cargo","medical_kit","clinic_crate","care_kit","care_water","care_dressing","parcel","pizza","defibrillator","bandage","medicine","phone"]+preload("res://scripts/campaign/counter_meals.gd").MENU+TASKS+["revival","spiderbot","aid","lure","detector","tool","fuse"]
+static var MODELS=Props.inventory_keys()
 const MAT=Color("202d41")
 var surface: SubViewport
 var rig: Node3D
@@ -52,9 +51,9 @@ func _init():
 	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	art.offset_top=15; art.offset_bottom=-15
 	lens=tool_button(self,"InspectItem","查看","fit",func():request_lens.emit(true))
-	lens.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	lens.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	lens.grow_horizontal=Control.GROW_DIRECTION_BEGIN
-	lens.offset_top=9; lens.offset_right=-9; lens.offset_left=-90; lens.offset_bottom=45
+	lens.offset_top=-44; lens.offset_right=-9; lens.offset_left=-90; lens.offset_bottom=-8
 	tools()
 	lens.hide(); toolbar.hide(); legend.hide()
 	visibility_changed.connect(func():
@@ -72,7 +71,7 @@ func _draw():
 		for dir in [Vector2.RIGHT,Vector2.DOWN]:
 			draw_line(a,a+signv*dir*14,Color("96b8e1"),2.)
 	if is_instance_valid(rig) and not enlarged:
-		var base=Vector2(size.x*.5,size.y-18)
+		var base=Vector2((size.x-82.)*.5,size.y-25)
 		draw_rect(Rect2(base-Vector2(51,12),Vector2(102,24)),Color("0e1827ea"))
 		draw_arc(base-Vector2(31,0),7,-.55,4.6,20,Color("afccef"),1.5,true)
 		draw_polyline(PackedVector2Array([base-Vector2(36,10),base-Vector2(31,7),base-Vector2(35,3)]),Color("afccef"),1.4,true)
@@ -88,6 +87,9 @@ func stage():
 	camera=Camera3D.new(); surface.add_child(camera)
 	camera.projection=Camera3D.PROJECTION_ORTHOGONAL
 	camera.position=Vector3(0,0,3)
+	# Orthographic precision spans the entire near/far range. A kilometre
+	# frustum makes the LCD and paper printing fight with the shell.
+	camera.near=.05; camera.far=8.
 	var world=Environment.new()
 	world.background_mode=Environment.BG_COLOR
 	world.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
@@ -109,23 +111,17 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 		surface.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	mouse_default_cursor_shape=Control.CURSOR_ARROW
-	art.offset_bottom=-15
+	art.offset_top=15; art.offset_bottom=-15
 	art.texture=texture
 	queue_redraw()
-	lens.visible=item in MODELS or Docs.supports(item)
+	lens.visible=Props.Gear.kind(item) in MODELS
 	if not lens.visible: return
 	if surface==null: stage()
 	var library=chapter.game.world.library
-	if item=="window_boards":
-		var kit=preload("res://scripts/campaign/five_day_emergency_boards.gd")
-		var measured=chapter.five_day.window.emergency.length if chapter is Node else chapter.board_length
-		rig=kit.inspection(library,measured)
-	elif item=="well_bypass":
-		rig=preload("res://scripts/campaign/five_day_assets.gd").instantiate("bypass_module")
-		rig.get_node("ModuleID").text=("BP-%d"%number if number in [1,2,3] else "")+"\n24V"
-		preload("res://scripts/campaign/five_day_bp_face.gd").install(rig)
-	else:
-		rig=Props.create(item,library)
+	var length=1.58
+	if item=="window_boards": length=chapter.five_day.window.emergency.length if chapter is Node else chapter.board_length
+	rig=Props.create(item,library,number,length)
+	if item=="case" and chapter is Node: rig.mark(chapter.game)
 	paper_record=[]
 	if Docs.supports(item) and chapter is Node: update_paper(chapter)
 	if item=="phone" and chapter is Node: update_phone(chapter)
@@ -136,7 +132,10 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	bounds.position=-bounds.size*.5
 	spin.add_child(rig)
 	yaw=.59; pitch=.44
-	match item:
+	match Props.Gear.kind(item):
+		"terminal","tapes","resident_key": yaw=-.28; pitch=.22
+		"case","badge": yaw=-.31; pitch=.14
+		"dirty_laundry","clean_laundry": yaw=-.43; pitch=.55
 		"flashlight","strap": yaw=1.15
 		"parts","pizza": pitch=.95
 		"parcel": yaw=.19; pitch=1.11
@@ -166,7 +165,7 @@ func examine(chapter,item: String,texture: Texture2D,number:=0):
 	if Docs.supports(item): yaw=-.13; pitch=.075
 	initial_pose=Vector2(yaw,pitch)
 	reset_lens()
-	art.offset_bottom=-32
+	art.offset_top=8; art.offset_bottom=-46
 	art.texture=surface.get_texture()
 	mouse_filter=Control.MOUSE_FILTER_STOP
 	mouse_default_cursor_shape=Control.CURSOR_DRAG
@@ -246,7 +245,7 @@ func focus_on(value: bool,title: String):
 	turning=false; pulling=false
 	item_name.text=title
 	lens.visible=not value; toolbar.visible=value; legend.visible=value
-	art.offset_top=52 if value else 15; art.offset_bottom=-42 if value else -32
+	art.offset_top=52 if value else 8; art.offset_bottom=-42 if value else -46
 	mouse_force_pass_scroll_events=not value
 	surface.size=Vector2i(1536,792) if value else Vector2i(520,344)
 	reset_lens()

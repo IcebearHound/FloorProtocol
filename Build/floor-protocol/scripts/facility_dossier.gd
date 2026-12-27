@@ -15,16 +15,21 @@ func build():
 	plate(self,Vector3(.008,.105,.006),Vector3(.172,.03,.002),WIRE)
 	print_on(self,Vector3(.008,.104,.0075),"07   /   隔 离 区",.016)
 	print_on(self,Vector3(.008,.065,.0065),"出楼档案",.027,INK)
-	serial=print_on(self,Vector3(-.03,.025,.0065),"",.017,INK)
+	serial=print_on(self,Vector3(-.03,.025,.0065),"07",.017,INK)
 	for i in 13:
 		plate(self,Vector3(.014+i*.0054,.025,.0065),Vector3(.0014+.0011*(i%2),.021,.001),INK)
 	for y in [.11,-.11]:
 		plate(self,Vector3(-.088,y,.004),Vector3(.01,.007,.002),TRIM)
 	plate(self,Vector3(0,-.064,.005),Vector3(.234,.014,.004),INK)
 
+func mark(game):
+	var c=game.campaign
+	var code=str(c.public.get("code","")) if is_instance_valid(c) and c.enabled else ""
+	var number="07" if code.is_empty() else "S-"+code
+	if serial.text!=number: serial.text=number
+
 func pose(p,offset: Vector3):
-	var c=p.game.campaign
-	serial.text="S-"+str(c.public.code) if is_instance_valid(c) and c.enabled else "07"
+	mark(p.game)
 	var reach=smoothstep(0.,p.game.director.filing_time(),p.hold_progress) if p.hold_key=="exit" else 0.
 	rotation=Vector3(-.39+reach*.17,-.21,-.13+reach*.21)
-	position=Vector3(-.235,-.261,-.545)+offset+Vector3(.041,.045,-.082)*reach
+	position=Vector3(-.238,-.163,-.668)+offset+Vector3(.041,.045,-.082)*reach

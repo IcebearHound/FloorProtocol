@@ -91,11 +91,6 @@ func build(p):
 	player.held_light=Props.create("flashlight",library); stage.add_child(player.held_light)
 	player.held_detector=Props.create("detector",library); stage.add_child(player.held_detector)
 	for model in [player.held_light,player.held_detector]: prepare_held(model)
-	for pair in [["badge","scifi/Prop_KeyCard",.12],["terminal","exploration/Thermal_Camera",.23]]:
-		var holder=Node3D.new(); stage.add_child(holder)
-		var mesh=library.place(holder,pair[1],Vector3.ZERO,pair[2],-1)
-		mesh.position-=library.bounds(mesh).get_center()
-		player.prepare_viewmodel(holder); holder.hide(); item_models[pair[0]]=holder
 	var bank=preload("res://scripts/powerbank_model.gd").create(); stage.add_child(bank); prepare_held(bank); bank.hide(); item_models.powerbank=bank
 	last_look=Vector2(player.yaw,player.pitch)
 	update(0)
@@ -191,8 +186,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 		prop.hide(); item_models[item]=prop
 	var filing=item=="cargo" and player.game.state.get("case_carrier",0)==player.peer_id
 	if filing and not item_models.has("cargo"):
-		var folder=preload("res://scripts/facility_dossier.gd").new()
-		stage.add_child(folder); folder.build(); player.prepare_viewmodel(folder)
+		var folder=Props.create("case",player.game.world.library)
+		stage.add_child(folder); prepare_held(folder)
 		item_models.cargo=folder
 	var scanning=item=="detector"
 	clock+=delta
@@ -241,6 +236,9 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.transform=preload("res://scripts/story_document_model.gd").first_person_pose()
 			model.position+=shift+lower+Vector3(.02,.015,-.035)*reach
 			if is_instance_valid(chapter) and chapter.active: preload("res://scripts/story_document_model.gd").update(model,chapter.public)
+		if model.visible and Props.Gear.supports(key):
+			var center=Vector3(.204,-.158,-.457) if key!="terminal" else Vector3(.237,-.147,-.582)
+			model.transform=Transform3D(Basis.from_euler(Vector3(-.24,-.25,.09)),center+shift+lower)
 		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
 		if model.visible and key in Props.Meals.MENU:
 			Props.Meals.tasted(model,key,false)
@@ -299,7 +297,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 				preload("res://scripts/campaign/five_day_charge_panel.gd").readout(face,chapter.public)
 			var basis=Basis.from_euler(Vector3(.14,-.03,-.075))*Basis(Vector3.UP,PI)
 			model.transform=Transform3D(basis,Vector3(.303,-.198,-.71)+shift+lower)
-		if key=="cloth" and model.visible:
+		if key in ["cloth","dirty_laundry","clean_laundry"] and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.38,-.21,-.075)),Vector3(.25,-.182,-.67)+shift+lower)
 		if key=="dirty_sheet" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.26,-.18,-.09)),Vector3(.205,-.164,-.51)+shift+lower+Vector3(-.035,.023,-.093)*reach)
@@ -453,7 +451,20 @@ func pull_line(c,item: String):
 func bind_sleeve(equipment,serving: String="",portion: Node3D=null):
 	if not is_instance_valid(stage) or not overlay.visible or not player.local or player.captured or player.death_until>player.game.state.get("elapsed",0): return
 	var key=equipment.current_item if serving.is_empty() else serving
-	if key not in Props.SLEEVED and not preload("res://scripts/story_document_model.gd").supports(key): return
+	if key=="cargo":
+		var folder=item_models.get(key)
+		if is_instance_valid(folder) and folder.visible:
+			# The binder opens towards the right. Grip the spine from the
+			# left without reflecting its cover or any of the serial text.
+			prepare_hand(equipment)
+			var reflect=Transform3D(Basis.FLIP_X,Vector3.ZERO)
+			var pose=(reflect*folder.global_transform*reflect).translated_local(Vector3(.105,-.05,-.002))
+			pose.basis*=Basis.from_euler(Vector3(.12,-.51,0))
+			grip_error=hand.place(pose,"Paper",.70)
+			hand.model.global_transform=reflect*hand.model.global_transform
+			player.held_arms.show()
+		return
+	if key not in Props.SLEEVED and not Props.Docs.supports(key) and not Props.Gear.supports(key): return
 	var item=equipment.items.get(key) if serving.is_empty() else portion
 	if not is_instance_valid(item): return
 	var shown=player.held_light if key=="flashlight" else player.held_detector if key=="detector" else item_models.get(key)

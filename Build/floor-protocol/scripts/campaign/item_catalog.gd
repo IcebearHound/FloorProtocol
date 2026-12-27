@@ -34,9 +34,17 @@ const DEFINITIONS={
 	"parcel":{"name":"待送包裹","icon":"parcel"},
 	"water_cargo":{"name":"搬运饮水箱","icon":"water"}
 }
+# Original door IDs survive in saves; use the apartment numbers on the
+# current door plaques and in the neighbours' handoff dialogue.
+const UNITS={"npc_302":101,"npc_303":102,"npc_a_401":103,"npc_a_201":201,"npc_a_402":202,"npc_b_301":203}
+static func unit(key: String) -> String:
+	var door=key.trim_suffix("_key")
+	if door=="resident": return ""
+	return str(UNITS.get(door,door.trim_prefix("npc_").to_upper()))
+
 static func title(key: String) -> String:
 	if Physical.TITLES.has(key): return Physical.TITLES[key]
-	if key.begins_with("npc_") and key.ends_with("_key"): return key.trim_prefix("npc_").trim_suffix("_key").to_upper()+" 房门钥匙"
+	if key.ends_with("_key"): return unit(key)+" 房门钥匙" if key!="resident_key" else "房门钥匙"
 	return DEFINITIONS.get(key,{}).get("name",key)
 static func _shared_contents(view: Dictionary) -> Dictionary:
 	var out={}

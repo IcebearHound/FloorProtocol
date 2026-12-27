@@ -12,6 +12,33 @@ var fittings={}
 func prop(key: String,pos: Vector3,size: float=1,axis: int=1,rot: float=0,solid: bool=false) -> Node3D:
 	return library.place(self,key,pos,size,axis,rot,solid)
 
+# Preserve the editor's supply anchor, including its rotation. On older
+# floor scenes it held the same recorder as a lure, not the tape inside.
+func recording(key: String,at: Vector3):
+	var anchor=collected_nodes.get(key)
+	if not is_instance_valid(anchor):
+		anchor=Node3D.new()
+		add_child(anchor); anchor.position=at
+		collected_nodes[key]=anchor
+	var tape=preload("res://scripts/campaign/issued_gear.gd").create("tapes")
+	anchor.add_child(tape)
+	tape.rotation.x=-PI*.5; tape.scale=Vector3.ONE*1.85
+	tape.position.y=.019
+	var point=tape.global_position+Vector3.UP*.095
+	if world.targets.has(key): world.targets[key].area.global_position=point
+	else: world.target(key,point,"原始录音 · 按住 E 封存",Vector3(.5,.5,.5))
+
+func upgrade_recordings():
+	for key in collected_nodes:
+		var anchor=collected_nodes[key]
+		if not key.begins_with("tape_") or anchor.get_meta("asset_key","")!="exploration/Voice_Recorder": continue
+		anchor.get_node("Voice_Recorder").free()
+		anchor.remove_meta("asset_key")
+		anchor.remove_meta("normalized_size")
+		# The initial reception tape shared the phone's exact origin.
+		if key=="tape_0": anchor.position+=Vector3(.24,-.03,.14)
+		recording(key,anchor.position)
+
 func sign_at(text: String,pos: Vector3,angle: float=0):
 	world.text3(text,pos,25,Color("c0bea1"),angle,.0045)
 
@@ -198,8 +225,7 @@ func build():
 	# Recoverable field recordings: investigate side rooms to suppress replay pollution.
 	var tape_spots=[Vector3(-7.95,1.39,6.45),Vector3(-8.1,.92,-4.10),Vector3(7.3,1.52,-15.25),Vector3(-5.6,.72,13.55),Vector3(7.35,.81,12.7)]
 	for i in range(tape_spots.size()):
-		collected_nodes["tape_"+str(i)]=prop("exploration/Voice_Recorder",tape_spots[i],.24,-1)
-		world.target("tape_"+str(i),tape_spots[i]+Vector3(0,.13,.10),"交接录音 · 按住 E 封存",Vector3(.35,.35,.35))
+		recording("tape_"+str(i),tape_spots[i])
 	prop("devices/radio",Vector3(-9.1,.92,12.72),.32,0)
 	prop("exploration/Spirit_Box",Vector3(7.6,.82,12.65),.24,-1)
 	prop("horror/lock",Vector3(-2.09,1.0,-3.35),.16,-1,PI/2)

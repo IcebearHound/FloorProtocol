@@ -31,6 +31,7 @@ func bind(world):
 	world.wing.relays=data.relays
 	world.order_labels=data.get("order_labels",{})
 	for key in data.dressing_data: world.dressing.set(key,data.dressing_data[key])
+	world.dressing.upgrade_recordings()
 	for key in world.targets:
 		var target=world.targets[key]
 		var delta=target.area.global_position-target.position

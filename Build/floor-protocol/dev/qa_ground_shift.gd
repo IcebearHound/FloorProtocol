@@ -68,11 +68,24 @@ func run():
 		ground.transact(a,"ground_take",id)
 		check(rows.is_empty() and b.inventory.amount(item,b)==1 and a.inventory.amount(item,a)==0,"exactly one receiver: "+item)
 	check(g.state.team_fuses==1 and b.inventory.tape_ids==["tape_7"],"fuse count and recording ID")
+	# The centre at 83 cm is clear, but a flat object would cross this wall.
+	var wall=StaticBody3D.new()
+	var face=CollisionShape3D.new(); face.shape=BoxShape3D.new(); face.shape.size=Vector3(3,2,.1)
+	wall.add_child(face); g.add_child(wall); wall.position=Vector3(0,1,-.91)
+	a.yaw=0.
+	await physics_frame; await physics_frame
+	var clear=ground.landing(a,{})
+	check(not clear.is_empty() and clear[2]<-.4 and clear[2]-Ground.MAX_EXTENT*.5>-.86,"the entire item clears the wall")
 	var bank={"item":"powerbank","region":"home","at":[0,0,0],"charge":1}
 	var saved={"ground":{"1":bank},"ground_serial":1}
 	for uses in [0,1,2,.5,-1,3,"1"]:
 		bank.charge=uses
 		check(Ground.valid(JSON.parse_string(JSON.stringify(saved)))==(uses is int and uses>=0 and uses<=2),"bank save "+str(uses))
+	bank.charge=1
+	check(Ground.valid(saved),"legacy drop without rotation")
+	for facing in [0.,-.67,NAN,INF,"x"]:
+		bank.yaw=facing
+		check(Ground.valid(saved)==(facing is float and is_finite(facing)),"ground rotation "+str(facing))
 	print("GROUND SHIFT ",count," checks; ",failed," failures")
 	g.free()
 	quit(1 if failed else 0)

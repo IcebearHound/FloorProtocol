@@ -40,7 +40,7 @@ var well_palm_cached=false
 var well_capture_bones={}
 var library=preload("res://scripts/asset_library.gd").new()
 
-const STARTING_GEAR=[["flashlight","exploration/Flashlight",.20],["badge","scifi/Prop_KeyCard",.12],["terminal","exploration/Thermal_Camera",.23]]
+const STARTING_GEAR=["flashlight","badge","terminal","powerbank"]
 
 func build(p,skeleton: Skeleton3D):
 	player=p; actor=p.avatar; rig=skeleton; name="EquipmentPose"
@@ -50,16 +50,9 @@ func build(p,skeleton: Skeleton3D):
 			var tag=actor.Motion.tag(rig.get_bone_name(i))
 			if tag.begins_with(side+"_"): indices[tag.trim_prefix(side+"_")]=i
 		if indices.has("arm") and indices.has("forearm") and indices.has("hand"): chains[side]=indices
-	for spec in STARTING_GEAR:
-		var holder: Node3D
-		if spec[0]=="flashlight":
-			holder=Props.create("flashlight",library); actor.add_child(holder)
-		else:
-			holder=Node3D.new(); holder.name="Held_"+spec[0]; actor.add_child(holder)
-			var model=library.place(holder,spec[1],Vector3.ZERO,spec[2],-1)
-			model.position-=library.bounds(model).get_center()
-		holder.hide(); items[spec[0]]=holder
-	var bank=preload("res://scripts/powerbank_model.gd").create(); actor.add_child(bank); bank.hide(); items.powerbank=bank
+	for key in STARTING_GEAR:
+		var holder=Props.create(key,library)
+		actor.add_child(holder); holder.hide(); items[key]=holder
 	cache_palms()
 	if chains.has("right"): grip_pose.fit(self)
 	rig.skeleton_updated.connect(capture_final_pose)
@@ -262,7 +255,7 @@ func capture_final_pose():
 	if not is_inside_tree(): return
 	push.present(self)
 	sync_items(true)
-	if player.local and (current_item in Props.SLEEVED or Document.supports(current_item)) and is_instance_valid(player.held_arms):
+	if player.local and is_instance_valid(player.held_arms):
 		player.arm_motion.bind_sleeve(self)
 	var repair=well_repair()
 	if repair==null or not repair.presenting(player) or current_item!="well_bypass":
@@ -580,7 +573,7 @@ func _process_modification_with_delta(_delta: float):
 	carrying=player.held_item.shows("cargo")
 	current_item=player.held_item.current if player.held_item.lowered<.999 else ""
 	if not items.has(current_item) and current_item not in ["","none","phone","nutrition","cargo","well_bypass"]:
-		var prop=preload("res://scripts/held_prop_factory.gd").create(current_item,library); actor.add_child(prop); prop.hide(); items[current_item]=prop
+		var prop=Props.create(current_item,library); actor.add_child(prop); prop.hide(); items[current_item]=prop
 		if player.local and player.game.campaign.enabled: player.game.campaign.mesh_layers(prop,4)
 	if not items.has(current_item) and not carrying: sync_items(); return
 	hand_error=0

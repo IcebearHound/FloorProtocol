@@ -355,10 +355,9 @@ func furnish():
 	# Supplies belong to storage surfaces; no arbitrary piles in travel lanes.
 	var loot=[Vector3(-15,0,13),Vector3(13,0,6),Vector3(-22,0,-5),Vector3(17,0,-6.4),Vector3(-25.1,0,.9),Vector3(4,0,-27.4),Vector3(22,1,8.7),Vector3(10,0,13.2),Vector3(-19,0,-27),Vector3(23,0,-19)]
 	for i in range(loot.size()): world.dressing.search_point("supply_"+str(i),loot[i],"物资箱 · 按住 E 搜索")
-	var tapes=[Vector3(-6,1.4,6),Vector3(16,0,18),Vector3(-19,0,-16),Vector3(22,0,-44),Vector3(13,0,-58)]
+	var tapes=[Vector3(-5.76,1.37,6.14),Vector3(16,0,18),Vector3(-19,0,-16),Vector3(22,0,-44),Vector3(13,0,-58)]
 	for i in range(tapes.size()):
-		world.dressing.collected_nodes["tape_"+str(i)]=prop("exploration/Voice_Recorder",tapes[i],.22,-1,0,false)
-		world.target("tape_"+str(i),tapes[i]+Vector3(0,.3,.05),"原始录音 · 按住 E 封存",Vector3(.5,.5,.5))
+		world.dressing.recording("tape_"+str(i),tapes[i])
 	for item in [["hide_supply",Vector3(20.3,0,9.1)],["hide_archive",Vector3(-13,0,-4)],["hide_medical",Vector3(11,0,-27.1)],["hide_office",Vector3(-19.5,0,-26)],["hide_pump",Vector3(2,0,-47)]]:
 		world.dressing.hide_point(item[0],item[1])
 	# Local atmospheric landmarks stay against walls; main passage clearance >= 2.4 m.

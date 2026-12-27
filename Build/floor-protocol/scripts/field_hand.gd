@@ -4,6 +4,7 @@ extends RefCounted
 const MODEL=preload("res://assets/fieldwork/field_hand.glb")
 const FINISH=preload("res://shaders/field_hand.gdshader")
 const Document=preload("res://scripts/story_document_model.gd")
+const Gear=preload("res://scripts/campaign/issued_gear.gd")
 const GRIPS={
 	"flashlight":"Torch", "battery":"Cell", "fuse":"Fuse", "water":"Bottle",
 	"detector":"Reader", "powerbank":"Bottle", "phone":"Paper", "lure":"Recorder", "tool":"Meter", "repair_pliers":"Pliers",
@@ -20,6 +21,7 @@ const SUPPORTS={
 	"spiderbot":[-.06268,-1.23,"Carry"], "camera":[-.0544,.63,"Carry"], "fixed_alarm":[-.105,.39,"Carry"], "radio":[-.07937,.56,"Carry"],
 	"strap":[-.057,-.555,"Carry"], "clinic_crate":[-.118,-.57,"Carry"],
 	"repair_stock":[-.039,-.30,"Carry"], "dirty_sheet":[-.0437,-.29,"Carry"],
+	"dirty_laundry":[-.069,-.26,"Carry"], "clean_laundry":[-.059,-.26,"Carry"],
 	"cloth":[-.043,-.26,"Carry"], "portable_power":[-.13,PI-.44,"Carry"]
 }
 
@@ -38,7 +40,7 @@ var curl=-1.
 var slider=0.
 
 func supports(key: String) -> bool:
-	return GRIPS.has(key) or SUPPORTS.has(key) or Document.supports(key)
+	return GRIPS.has(key) or SUPPORTS.has(key) or Document.supports(key) or Gear.supports(key)
 
 func build(player):
 	model=MODEL.instantiate()
@@ -85,6 +87,9 @@ func carry(key: String,shown: Node3D,lowered: float) -> float:
 		target=target.orthonormalized()
 		if target.basis.z.z<0.: target.basis*=Basis(Vector3.UP,PI)
 		target*=Transform3D(Basis.from_euler(Vector3(.01,-.016,.035)),Vector3(.0364,-.0745,.0014))
+	elif Gear.supports(key):
+		target=target.translated_local(Gear.GRIP[Gear.kind(key)])
+		grip="Paper"
 	elif Document.supports(key):
 		var size=Document.Medical.SIZE if key in ["medical_card","medical_record"] else Vector2(.22,.28)
 		target=target.translated_local(Vector3(size.x,-size.y,0)*.5)
@@ -100,6 +105,8 @@ func carry(key: String,shown: Node3D,lowered: float) -> float:
 	if key=="flashlight": squeeze*=(2.+smoothstep(0.,1.,slider))/3.
 	if key=="powerbank": squeeze*=.935
 	if key=="phone": squeeze*=.83
+	if key=="terminal": squeeze*=.66
+	if key=="tapes": squeeze*=.86
 	return place(target,grip,squeeze)
 
 func reach(age: float,handle: Vector3,overhand: bool) -> float:

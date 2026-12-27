@@ -9,10 +9,37 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
 const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
 const ON_PALM=Meals.MENU+SUPPLIES+["strap","clinic_crate","revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio","spiderbot"]
-const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","cloth","portable_power","water"]
-const MODELS={"flashlight":"exploration/Flashlight","tapes":"exploration/Voice_Recorder","radio":"devices/radio"}
-static func create(key: String,library) -> Node3D:
-	if preload("res://scripts/story_document_model.gd").supports(key): return preload("res://scripts/story_document_model.gd").create(key,library)
+const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","cloth","dirty_laundry","clean_laundry","portable_power","water"]
+const MODELS={"flashlight":"exploration/Flashlight","radio":"devices/radio"}
+const Gear=preload("res://scripts/campaign/issued_gear.gd")
+const Docs=preload("res://scripts/story_document_model.gd")
+const Laundry=preload("res://scripts/campaign/household_laundry.gd")
+
+# Enumerate the actual sources of inventory, not a second lens whitelist.
+static func inventory_keys() -> Array:
+	var keys={}
+	for key in Catalog.DEFINITIONS.keys()+Catalog.Physical.TITLES.keys()+preload("res://scripts/inventory.gd").ORDER+["resident_key","revival"]:
+		keys[key]=true
+	return keys.keys()
+
+static func create(key: String,library,number:=0,board_length:=1.58) -> Node3D:
+	if Docs.supports(key): return Docs.create(key,library)
+	if Gear.supports(key):
+		return Gear.create(Gear.kind(key),Catalog.unit(key) if key.ends_with("_key") else "")
+	if key in ["dirty_laundry","clean_laundry"]: return Laundry.create(key)
+	if key=="case":
+		var folder=preload("res://scripts/facility_dossier.gd").new()
+		folder.name="Held_case"; folder.build()
+		return folder
+	# These are inert copies. During the task the original timber and
+	# module stay with the scene and its hand controller.
+	if key=="window_boards":
+		return preload("res://scripts/campaign/five_day_emergency_boards.gd").inspection(library,board_length)
+	if key=="well_bypass":
+		var unit=preload("res://scripts/campaign/five_day_assets.gd").instantiate("bypass_module")
+		unit.get_node("ModuleID").text=("BP-%d"%number if number in [1,2,3] else "")+"\n24V"
+		preload("res://scripts/campaign/five_day_bp_face.gd").install(unit)
+		return unit
 	if key in SUPPLIES:
 		var supply=preload("res://scripts/campaign/custody_tray.gd").new()
 		supply.name="Held_"+key
@@ -60,10 +87,6 @@ static func create(key: String,library) -> Node3D:
 	if key in Meals.MENU:
 		holder.add_child(Meals.serve(key))
 		return holder
-	if key.ends_with("_key"):
-		var model=library.instantiate("scifi/Prop_KeyCard"); holder.add_child(model)
-		var bounds=library.bounds(model); var factor=.23/maxf(.001,maxf(bounds.size.x,maxf(bounds.size.y,bounds.size.z)))
-		model.scale*=factor; model.position=-bounds.get_center()*factor; return holder
 	if key=="care_water": holder.free(); return create("water",library)
 	if physical.ASSETS.has(key):
 		var model=preload("res://scripts/campaign/five_day_assets.gd").instantiate(physical.ASSETS[key]); holder.add_child(model)
@@ -117,10 +140,19 @@ static func create(key: String,library) -> Node3D:
 			for spec in [["Lens",FLASHLIGHT_LENS],["Grip",FLASHLIGHT_GRIP]]:
 				var marker=Marker3D.new(); marker.name=spec[0]; marker.position=spec[1]; holder.add_child(marker)
 		return holder
-	var solid=MeshInstance3D.new(); var block=BoxMesh.new(); block.size=Vector3(.18,.13,.065); solid.mesh=block
-	var body=StandardMaterial3D.new(); body.albedo_color=Color("d2b185") if key in ["dirty_laundry","clean_laundry"] else Color("e0e1df"); body.roughness=.8; solid.material_override=body; holder.add_child(solid)
-	var label=MeshInstance3D.new(); var face=QuadMesh.new(); face.size=Vector2(.13,.10); label.mesh=face; label.position.z=.034
-	var print_material=StandardMaterial3D.new(); print_material.albedo_texture=Catalog.icon(key); print_material.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; print_material.cull_mode=BaseMaterial3D.CULL_DISABLED; label.material_override=print_material; holder.add_child(label)
+	# Foreign save IDs must remain recoverable. No shipped item uses this
+	# path: the model audit rejects every catalog entry marked unregistered.
+	push_warning("Unregistered inventory item: "+key)
+	holder.set_meta("unregistered",key)
+	var bag=preload("res://scripts/tailor_folds.gd").new()
+	var canvas=Color("507275"); var hem=Color("9cb6ac")
+	bag.roll(canvas,Vector3.ZERO,Vector3(.218,.048,.162),0.,1.1,hem)
+	bag.panel(canvas.lightened(.1),[Vector3(-.096,.02,-.073),Vector3(.096,.02,-.073),Vector3(.071,.027,-.019),Vector3(-.071,.027,-.019)],.006,hem)
+	for x in [-.064,.064]: bag.stud(Vector3(x,.028,-.031),.007)
+	bag.panel(Color("f0e1bf"),[Vector3(-.068,.026,-.01),Vector3(.068,.026,-.01),Vector3(.068,.023,.051),Vector3(-.068,.023,.051)],.0014,canvas)
+	bag.finish(holder,"PropertyPouch")
+	Gear.printed(holder,"Property","物 品 暂 存",Vector3(0,29,10),12,Color("2d4448"))
+	holder.get_node("Property").rotation.x=-PI*.5
 	return holder
 
 # Loose, non-colliding copies on the equipment desks use exactly the

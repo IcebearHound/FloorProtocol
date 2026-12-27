@@ -63,11 +63,17 @@ func drill():
 	await look(game.ground.position(rows.values()[0])+Vector3.UP*.08)
 	await tap(KEY_E); await settle()
 	check(bag.repair_pliers==1 and rows.is_empty(),"pliers recover")
-	for key in ["flashlight","phone","paper_map","powerbank","spiderbot"]:
-		if key=="paper_map": bag[key]=1
+	for key in ["flashlight","phone","paper_map","powerbank","spiderbot","npc_302_key","dirty_laundry","clean_laundry"]:
+		var inspect=key in ["npc_302_key","dirty_laundry","clean_laundry"]
+		if key=="paper_map" or inspect: bag[key]=1
 		if key=="powerbank": c.phone_power.ensure(id).bank_uses=1
 		if key=="spiderbot": data.spiderbot.merge({"owned":true,"packed":true,"inventory_holder":token},true)
 		c.sync_state(); c.equip_owned_item(id,key)
+		if inspect:
+			await settle()
+			var model=p.arm_motion.item_models.get(key)
+			if not check(is_instance_valid(model) and model.is_visible_in_tree() and p.arm_motion.hand.visible(),"real grip "+key): return
+			await capture(key+"-held")
 		if key=="flashlight": p.flashlight=true
 		await tap(KEY_G); await settle()
 		if not check(rows.size()==1 and p.inventory.equipped=="none" and not p.inventory.available(key,p),"drop "+key): return
@@ -76,7 +82,20 @@ func drill():
 			await tap(KEY_TAB)
 			check(not c.panel.visible,"phone cannot open from floor")
 		if key=="flashlight": check(not p.flashlight,"dropped flashlight is not still lit in hand")
+		if key=="powerbank":
+			var lamp=game.ground.visuals.values()[0].get_node("Aluminium")
+			check(lamp.get_meta("bars",2)==1,"floor lights show actual charge")
 		await look(game.ground.position(rows.values()[0])+Vector3.UP*.08)
+		if inspect:
+			var placed=game.ground.visuals.values()[0]
+			check(placed.get_child(0).mesh==p.arm_motion.item_models[key].get_child(0).mesh,"matching floor mesh "+key)
+			var visible_edges=true
+			var floor_at=game.ground.position(rows.values()[0])
+			for corner in [Vector3(.12,.05,.10),Vector3(.12,.05,-.10),Vector3(-.12,.05,.10),Vector3(-.12,.05,-.10)]:
+				if not game.ground.line(p,p.camera.global_position,floor_at+corner).is_empty(): visible_edges=false
+			check(visible_edges,"entry wall clears "+key)
+			if key=="npc_302_key": check(placed.get_node("Unit").text=="101","actual unit on floor")
+			await capture(key+"-ground")
 		await tap(KEY_E); await settle()
 		check(rows.is_empty() and p.inventory.available(key,p),"recover "+key)
 		if key=="powerbank": check(c.phone_power.state().bank_uses==1,"bank keeps remaining charge")

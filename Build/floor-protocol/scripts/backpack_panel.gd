@@ -10,7 +10,16 @@ var storage_view=preload("res://scripts/storage_panel.gd").new()
 var container=""
 var storage_seen=-1
 var hud
-var visible=false
+const Inspector=preload("res://scripts/campaign/pack_inspector.gd")
+const DETAIL=Rect2(924,266,298,222)
+const LENS=Rect2(220,195,1002,580)
+const CLOSE=Rect2(1138,116,92,51)
+var inspection: Inspector
+var visible=false:
+	set(value):
+		visible=value
+		if not visible and is_instance_valid(inspection):
+			inspection.hide(); inspection.queue_free(); inspection=null
 var selected=0
 var tape_index=0
 
@@ -34,6 +43,23 @@ func sync_storage():
 		storage_seen=p.storage_serial
 		open(); container=p.storage_key; storage_view.panel=self
 		storage_view.present()
+	if not visible: return
+	if container!="":
+		if is_instance_valid(inspection): inspection.hide()
+		return
+	if not is_instance_valid(inspection):
+		inspection=Inspector.new()
+		hud.canvas.add_child(inspection)
+		inspection.position=DETAIL.position; inspection.size=DETAIL.size
+		inspection.request_lens.connect(focus_item)
+	var key=Items.ORDER[selected]
+	if inspection.current!=key:
+		inspection.examine({"game":hud.game},key,null)
+
+func focus_item(large: bool):
+	var area=LENS if large else DETAIL
+	inspection.position=area.position; inspection.size=area.size
+	inspection.focus_on(large,Items.NAMES[Items.ORDER[selected]])
 
 func open():
 	var g=hud.game; var p=g.local_player
@@ -87,8 +113,22 @@ func input(event: InputEvent) -> bool:
 					g.request_action("container_open",key)
 					return true
 		return false
-	if event.is_action_pressed("pause"): close(); return true
+	if event.is_action_pressed("pause"):
+		if is_instance_valid(inspection) and inspection.enlarged: focus_item(false)
+		else: close()
+		return true
 	if container!="": storage_view.input(event); return true
+	if is_instance_valid(inspection):
+		# Let the Control receive drags and releases, including outside its
+		# bounds. Never dispatch a click through the lens to a hidden slot.
+		if event is InputEventMouseMotion: return false
+		if event is InputEventMouseButton:
+			if not event.pressed or inspection.turning or inspection.pulling: return false
+			var at=event.position/hud.canvas.scale
+			if inspection.get_rect().has_point(at): return false
+			if inspection.enlarged and event.button_index==MOUSE_BUTTON_LEFT and CLOSE.has_point(at):
+				close(); return true
+		if inspection.enlarged: return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		match event.physical_keycode if event.physical_keycode else event.keycode:
 			KEY_LEFT,KEY_A: choose(selected-1)
@@ -104,27 +144,31 @@ func input(event: InputEvent) -> bool:
 		if event.button_index==MOUSE_BUTTON_LEFT:
 			for i in range(Items.ORDER.size()):
 				if cell(i).has_point(mouse): choose(i)
-			if Rect2(936,538,270,43).has_point(mouse): equip()
-			if Rect2(936,591,270,43).has_point(mouse): use()
-			if Rect2(936,644,270,43).has_point(mouse): g.request_action("inventory_give",Items.ORDER[selected])
-			if Rect2(1145,171,75,45).has_point(mouse): close()
+			if action_box(0).has_point(mouse): equip()
+			if action_box(1).has_point(mouse): use()
+			if action_box(2).has_point(mouse): g.request_action("inventory_give",Items.ORDER[selected])
+			if CLOSE.has_point(mouse): close()
 	return true
 
 func cell(i: int) -> Rect2:
-	return Rect2(220+(i%4)*170,289+(i/4)*133,156,116)
+	return Rect2(220+(i%4)*170,226+(i/4)*125,156,114)
+
+func action_box(i: int) -> Rect2:
+	return Rect2(924,609+i*51,298,43)
 
 func draw():
 	if not visible: return
 	if container!="": storage_view.draw(); return
 	var h=hud; var p=h.game.local_player; var bag=p.inventory; var key=Items.ORDER[selected]
 	h.rect(Rect2(0,0,1440,900),Color(0.009,0.009,0.009,.66))
-	h.canvas.draw_style_box(InventorySkin.slot("panel"),Rect2(188,160,1064,589))
-	h.text(Vector2(220,211),"随 身 配 给",30,INK)
-	h.text(Vector2(451,209),"07 / PERSONAL EFFECTS",13,DIM)
-	h.text(Vector2(1158,205),"B 收起",15,GOLD)
-	h.line(Vector2(220,229),Vector2(1214,229),DIM)
-	h.text(Vector2(220,263),"物资每类 3 份   /   任务物品单独登记",15,DIM)
-	h.text(Vector2(945,263),"终端电量  %03d%%" % p.battery,16,GOLD)
+	h.canvas.draw_style_box(InventorySkin.slot("panel"),Rect2(188,96,1064,708))
+	h.text(Vector2(220,149),"随 身 配 给",30,INK)
+	h.text(Vector2(451,147),"07 / PERSONAL EFFECTS",13,DIM)
+	h.text(Vector2(1158,146),"B 收起",15,GOLD)
+	h.line(Vector2(220,170),Vector2(1222,170),DIM)
+	if is_instance_valid(inspection) and inspection.enlarged: return
+	h.text(Vector2(220,205),"物资每类 3 份   /   任务物品单独登记",15,DIM)
+	h.text(Vector2(924,205),"终端电量  %03d%%" % p.battery,16,GOLD)
 	for i in range(Items.ORDER.size()):
 		var item=Items.ORDER[i]; var r=cell(i); var count=bag.amount(item,p)
 		var ink=INK if count>0 else DIM
@@ -134,14 +178,14 @@ func draw():
 		h.text(r.position+Vector2(112,67),str(count),23,ink)
 		h.text(r.position+Vector2(12,102),Items.NAMES[item],17,ink)
 		if item==bag.equipped: h.text(r.position+Vector2(79,22),"已装备",12,GOLD)
-	h.line(Vector2(909,289),Vector2(909,688),Color("4d4c4f"))
-	h.text(Vector2(936,324),Items.NAMES[key],25,INK)
-	h.text(Vector2(936,359),"任务携带位" if key=="case" else "个人物品",13,GOLD)
-	h.paragraph(Vector2(936,385),Items.DESCRIPTIONS[key],266,18,DIM)
+	h.line(Vector2(902,226),Vector2(902,755),Color("4d4c4f"))
+	h.text(Vector2(924,252),Items.NAMES[key],25,INK)
+	h.text(Vector2(1140,248),"任务携带位" if key=="case" else "个人物品",13,GOLD)
+	h.paragraph(Vector2(924,503),Items.DESCRIPTIONS[key],298,17,DIM)
 	var verbs=["收起" if key==bag.equipped else "装备","使用 / 查看","交给身边同事"]
 	for i in range(3):
 		var enabled=bag.available(key,p) and (i!=0 or key!="case") and (i!=2 or key in ["battery","aid","lure","fuse","tapes","case"])
-		var r=Rect2(936,538+i*53,270,43)
+		var r=action_box(i)
 		var hover=r.has_point(h.canvas.get_local_mouse_position())
 		preload("res://scripts/field_prompt.gd").paint(h.canvas,r.position,["Space","Enter","T"][i],verbs[i],hover and enabled,enabled)
-	h.text(Vector2(220,725),"G 放下一件    /    对准地上的物品按 E 捡起",15,GOLD)
+	h.text(Vector2(220,755),"G 放下一件    /    对准地上的物品按 E 捡起",15,GOLD)

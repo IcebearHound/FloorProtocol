@@ -13,9 +13,8 @@ const APPOINTMENTS=["041 / 配电检修", "072 / 档案移交", "116 / 医务复
 
 func build():
 	game.world.target("dossier",Vector3(0,-10,0),"遗落档案 · 按住 E 接手",Vector3(.8,.7,.8))
-	dossier=Node3D.new()
+	dossier=preload("res://scripts/held_prop_factory.gd").create("case",game.world.library)
 	game.world.add_child(dossier)
-	game.world.library.place(dossier,"office/file_binder_alt2",Vector3.ZERO,.42,-1)
 	case_label=game.world.text3("出 楼 档 案",Vector3.ZERO,24,Color("e6cea0"),0,.006)
 	case_label.billboard=BaseMaterial3D.BILLBOARD_ENABLED
 
@@ -425,13 +424,22 @@ func _process(_delta):
 		return
 	update_case_target()
 	var s=game.state
-	dossier.visible=s.get("case_ground",false) or s.get("case_carrier",0)!=0
-	dossier.position=s.get("case_pos",Vector3.ZERO)+Vector3(0,.08,0)
 	if s.get("case_carrier",0)!=0 and game.players.has(s.case_carrier):
+		case_label.hide()
 		var p=game.players[s.case_carrier]
 		var feeding=s.get("campaign_mode",false) and p.hold_key=="exit" and p.hold_progress>0.
 		dossier.visible=not feeding and p.held_item.shows("cargo") and (not p.local or p.dev_third_person)
-		dossier.global_position=p.avatar.to_global(Vector3(0,.89 if p.crouching else 1.25,.45)); dossier.rotation.y=p.rotation.y
+		if not dossier.visible: return
+		dossier.global_position=p.avatar.to_global(Vector3(0,.89 if p.crouching else 1.25,.45))
+		dossier.rotation=Vector3(-.29,p.rotation.y,0)
 		dossier.position.y-=.4*p.held_item.lowered
-	case_label.visible=s.get("case_ground",false)
-	case_label.position=dossier.position+Vector3(0,.7,0)
+	elif s.get("case_ground",false):
+		dossier.show()
+		dossier.position=s.get("case_pos",Vector3.ZERO)+Vector3(0,.036,0)
+		dossier.rotation=Vector3(-PI*.5,.18,0)
+		# At arm's length the pickup prompt replaces the distant beacon.
+		case_label.visible=not is_instance_valid(game.local_player) or game.local_player.global_position.distance_to(dossier.global_position)>2.65
+		case_label.position=dossier.position+Vector3(0,.7,0)
+	else:
+		dossier.hide(); case_label.hide(); return
+	dossier.mark(game)

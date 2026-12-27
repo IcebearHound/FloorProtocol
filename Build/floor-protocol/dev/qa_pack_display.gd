@@ -10,15 +10,34 @@ func run():
 	var chapter={"game":{"world":{"library":library}},"board_length":1.58}
 	var failed=[]
 	var props=preload("res://scripts/campaign/physical_items.gd")
-	for key in props.TITLES.keys()+props.REQUIRED.values()+Mat.Props.SUPPLIES:
-		if key not in Mat.MODELS and not Mat.Docs.supports(key):
+	var icons=preload("res://scripts/item_icons.gd")
+	for key in props.TITLES.keys()+props.REQUIRED.values()+Mat.Props.SUPPLIES+icons.FIELD_IDS+icons.FIELD_ART_ALIASES.keys()+Mat.Docs.TYPES.keys():
+		if key not in Mat.MODELS:
 			failed.append("missing inspection: "+key)
 	var mat=Mat.new()
 	root.add_child(mat); mat.position=Vector2(220,100); mat.size=Vector2(298,222)
-	var sheet=Image.create_empty(298*5,222*ceili(Mat.MODELS.size()/5.),false,Image.FORMAT_RGB8)
-	for i in Mat.MODELS.size():
-		var key=Mat.MODELS[i]
+	var items=Mat.MODELS.duplicate()
+	# The authoring order in build_campaign_neighborhood_v090 is independent
+	# of the catalog mapping. Check both the visible card and the bag title.
+	var doors=["npc_302","npc_303","npc_a_401","npc_a_201","npc_a_402","npc_b_301"]
+	for door in doors: items.append(door+"_key")
+	var sheet=Image.create_empty(298*5,222*ceili(items.size()/5.),false,Image.FORMAT_RGB8)
+	for i in items.size():
+		var key=items[i]
 		mat.examine(chapter,key,null,2 if key=="well_bypass" else 0)
+		if not is_instance_valid(mat.rig) or not mat.lens.visible or mat.rig.has_meta("unregistered") or mat.rig.has_meta("missing_asset"):
+			failed.append(key+" missing 3D model"); continue
+		if mat.rig.find_children("*","MeshInstance3D",true,false).is_empty() or mat.bounds.size.length()<=.01: failed.append(key+" no mesh")
+		if not mat.rig.find_children("*","CollisionObject3D",true,false).is_empty(): failed.append(key+" inspector is not inert")
+		if key.begins_with("npc_"):
+			var slot=doors.find(key.trim_suffix("_key"))
+			var code=str(101+slot if slot<3 else 201+slot-3)
+			if mat.rig.get_node("Unit").text!=code or not Mat.Props.Catalog.title(key).begins_with(code): failed.append(key+" door mismatch")
+		if key in ["badge","resident_key","terminal","tapes"]:
+			var casting=mat.rig.get_node("Casting").mesh
+			if casting!=Mat.Props.Gear.castings[key] or casting.get_surface_count()<2: failed.append(key+" casting")
+		if key=="dirty_laundry" and mat.rig.get_node("Laundry").mesh.get_surface_count()!=2: failed.append("shirt snaps")
+		if key=="clean_laundry" and not mat.rig.get_node("Laundry").mesh.surface_get_material(0).detail_enabled: failed.append("woven stripes")
 		if key=="well_bypass" and mat.rig.get_node("ModuleID").text!="BP-2": failed.append("serial")
 		if key in ["repair_pliers","strap","tester","wedge"]:
 			var finish=mat.rig.find_child("FoldedWovenBand" if key=="strap" else "Detail",true,false)
@@ -75,7 +94,52 @@ func run():
 				failed.append(key)
 			print("MAT ",key," extent ",coverage)
 	sheet.save_png(dir.path_join("tools.png"))
-	print("PACK MODELS ",Mat.MODELS.size()," failed ",failed)
 	mat.queue_free()
 	for frame in 3: await process_frame
+	await floor_models(items,library,failed,dir)
+	print("PACK MODELS ",items.size()," failed ",failed)
 	quit(0 if failed.is_empty() else 1)
+
+func floor_models(items: Array,library,failed: Array,dir: String):
+	# The inspector centres every rig independently. Check the actual drop
+	# path too: none of its feet, crumpled hems or tool edges may sink.
+	const Ground=preload("res://scripts/ground_items.gd")
+	var ground=Ground.new()
+	var stage=Node3D.new()
+	var rows={}
+	for i in items.size():
+		var item=items[i]
+		var record={"item":item,"region":"facility","at":[.57*(i%10-4.5),0.,.59*(floori(i/10.)-3.5)]}
+		if i%2: record.yaw=.21
+		if item=="tapes": record.tape="tape_0"
+		if item=="powerbank": record.charge=1
+		rows[str(i+1)]=record
+	var ledger={"ground":rows,"ground_serial":items.size()}
+	if not Ground.valid(ledger): failed.append("invalid floor records")
+	ground.game={"world":stage,"campaign":null,"state":ledger}
+	ground.library=library
+	root.add_child(stage)
+	ground.sync()
+	for id in rows:
+		var body=ground.visuals.get(id)
+		var item=rows[id].item
+		if not is_instance_valid(body) or body.has_meta("unregistered") or not body.is_visible_in_tree():
+			failed.append(item+" missing on floor"); continue
+		if item=="powerbank" and body.get_node("Aluminium").get_meta("bars",2)!=1: failed.append("dropped charge")
+		var box=library.bounds(body)
+		if absf(box.position.y)>.002 or box.size.length()<.10: failed.append(item+" floor fit")
+		if Mat.Props.Gear.supports(item) or Mat.Docs.supports(item):
+			if body.global_basis.z.normalized().dot(Vector3.UP)<.99: failed.append(item+" face down")
+	var camera=Camera3D.new(); camera.projection=Camera3D.PROJECTION_ORTHOGONAL
+	camera.size=4.89; camera.far=12.
+	stage.add_child(camera); camera.position=Vector3(0,5,1.79); camera.look_at(Vector3.ZERO)
+	var env=Environment.new(); env.background_mode=Environment.BG_COLOR
+	env.background_color=Color("243141")
+	env.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; env.ambient_light_energy=.7
+	camera.environment=env
+	var light=DirectionalLight3D.new(); light.rotation_degrees=Vector3(-50,-28,0); light.light_energy=1.4; stage.add_child(light)
+	for j in 4: await RenderingServer.frame_post_draw
+	var shot=root.get_texture().get_image()
+	shot.save_webp(dir.path_join("floor.webp"),true,.95)
+	stage.queue_free()
+	await process_frame

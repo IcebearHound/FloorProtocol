@@ -8,6 +8,7 @@ const Storage=preload("res://scripts/storage.gd")
 const Native=preload("res://scripts/campaign/cargo_release.gd")
 const REACH=2.65
 const LIMIT=512
+const MAX_EXTENT=.48
 var game
 var visuals={}
 var library
@@ -38,6 +39,8 @@ static func valid(store: Dictionary) -> bool:
 		if not id is String or not id.is_valid_int() or int(id)<=0 or int(id)>serial or not row is Dictionary: return false
 		if not row.get("item") is String or not row.item.is_valid_identifier() or row.item.length()>80 or row.item=="none": return false
 		if not row.get("region") in ["home","intake","facility"] or not row.get("at") is Array or row.at.size()!=3: return false
+		var yaw=row.get("yaw",0.)
+		if not (yaw is int or yaw is float) or not is_finite(yaw): return false
 		for n in row.at:
 			if not (n is int or n is float) or not is_finite(n) or absf(n)>100000: return false
 		if row.has("owner") and (not row.owner is String or row.owner.length()!=64): return false
@@ -66,12 +69,23 @@ func sync():
 		if row.region!=region() or visuals.has(id): continue
 		if not library: library=preload("res://scripts/asset_library.gd").new()
 		var body=Props.create(row.item,library)
+		# Stand bottles upright, but lay printed faces and screens face-up.
+		if Props.Docs.supports(row.item) or Props.Gear.supports(row.item) or row.item in ["phone","powerbank","case","replacement_glass"]:
+			body.rotation.x=-PI*.5
+		if row.item=="powerbank" and row.has("charge"):
+			preload("res://scripts/powerbank_model.gd").show_charge(body,int(row.charge))
+		if story():
+			if Props.Docs.supports(row.item): Props.Docs.update(body,game.campaign.public)
+			if row.item=="portable_power": preload("res://scripts/campaign/five_day_charge_panel.gd").readout(body.get_child(0),game.campaign.public)
 		var bounds=library.bounds(body)
 		var extent=bounds.size[bounds.size.max_axis_index()]
-		var scale_by=clampf(extent,.21,.48)/maxf(.001,extent)
-		body.scale*=scale_by
+		var scale_by=clampf(extent,.21,MAX_EXTENT)/maxf(.001,extent)
+		# Centre and measure before turning. A diagonal drop must not resize
+		# the prop, and anyone who joins later sees the same printed face.
+		var facing=Basis(Vector3.UP,float(row.get("yaw",0.)))
+		body.basis=facing*body.basis.scaled(Vector3.ONE*scale_by)
 		parent.add_child(body)
-		body.global_position=position(row)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*scale_by
+		body.global_position=position(row)-facing*Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*scale_by
 		visuals[id]=body
 
 func line(p,from: Vector3,to: Vector3) -> Dictionary:
@@ -82,17 +96,29 @@ func landing(p,rows: Dictionary) -> Array:
 	# Stay on this floor and on this side of a wall. Try the next free
 	# spot before stacking; a cramped landing must not destroy an item.
 	var start=p.global_position+Vector3.UP*.65
+	# The centre ray alone can land a key halfway through a skirting board.
+	# Reserve the largest loose prop at its rendered yaw, just off the floor.
+	var space=p.get_world_3d().direct_space_state
+	var shape=BoxShape3D.new()
+	shape.size=Vector3.ONE*MAX_EXTENT
+	var test=PhysicsShapeQueryParameters3D.new()
+	test.shape=shape; test.collision_mask=9; test.exclude=[p.get_rid()]
+	var facing=Basis(Vector3.UP,p.yaw)
 	var fallback=[]
 	for offset in [0.,-.5,.5,-1.,1.,-1.5,1.5,PI]:
-		var above=start+Vector3.FORWARD.rotated(Vector3.UP,p.yaw+offset)*.83
-		if not line(p,start,above).is_empty(): continue
-		var hit=line(p,above,above-Vector3.UP*1.15)
-		if hit.is_empty() or hit.normal.y<.72: continue
-		var at=hit.position+Vector3.UP*.014
-		if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
-		var point=[at.x,at.y,at.z]
-		if not rows.values().any(func(r): return r.region==region() and position(r).distance_squared_to(at)<.12): return point
-		if fallback.is_empty(): fallback=point
+		var direction=Vector3.FORWARD.rotated(Vector3.UP,p.yaw+offset)
+		for reach in [.83,.52]:
+			var above=start+direction*reach
+			if not line(p,start,above).is_empty(): continue
+			var hit=line(p,above,above-Vector3.UP*1.15)
+			if hit.is_empty() or hit.normal.y<.72: continue
+			var at=hit.position+Vector3.UP*.014
+			if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
+			test.transform=Transform3D(facing,at+Vector3.UP*(MAX_EXTENT*.5+.012))
+			if not space.intersect_shape(test,1).is_empty(): continue
+			var point=[at.x,at.y,at.z]
+			if not rows.values().any(func(r): return r.region==region() and position(r).distance_squared_to(at)<.12): return point
+			if fallback.is_empty(): fallback=point
 	return fallback
 
 func target(p) -> String:
@@ -184,7 +210,7 @@ func transact(p,action: String,value: String):
 		var at=landing(p,rows)
 		if at.is_empty() or rows.size()>=LIMIT:
 			notify(id,"这里放不下，换个空位。"); return
-		var row={"at":at,"region":region(),"item":item}
+		var row={"at":at,"region":region(),"item":item,"yaw":wrapf(p.yaw,-PI,PI)}
 		if not remove(p,row): return
 		rows[str(serial)]=row
 		if p.inventory.equipped==item: p.inventory.equipped="none"
