@@ -1,6 +1,7 @@
 extends Node3D
 
 const Motion=preload("res://scripts/actor_motion.gd")
+const WatchGlass=preload("res://scripts/watch_glass.gd")
 var weapon: Node3D
 var moving=false
 var uncanny=false
@@ -102,6 +103,7 @@ func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false)
 	animation.seek(0,true)
 	install_detail()
 	if threat:
+		if appearance==WatchGlass.KEY: WatchGlass.fit(self)
 		weapon=load("res://scripts/actor_weapon.gd").new(); add_child(weapon); weapon.build(self)
 
 func install_detail():
