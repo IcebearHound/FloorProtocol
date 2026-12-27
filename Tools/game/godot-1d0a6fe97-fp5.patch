@@ -1,0 +1,90 @@
+diff --git a/modules/gdscript/gdscript_analyzer.cpp b/modules/gdscript/gdscript_analyzer.cpp
+index 4130f06..21ca377 100644
+--- a/modules/gdscript/gdscript_analyzer.cpp
++++ b/modules/gdscript/gdscript_analyzer.cpp
+@@ -4729 +4729,4 @@ void GDScriptAnalyzer::reduce_preload(GDScriptParser::PreloadNode *p_preload) {
+-		if (!ResourceLoader::exists(p_preload->resolved_path)) {
++		// Keep get_depended_shallow_script() below: even on a hit the
++		// current owner must record its dependency on the loaded script.
++		const bool loaded_script = GDScriptCache::get_reusable_script(p_preload->resolved_path).is_valid();
++		if (!loaded_script && !ResourceLoader::exists(p_preload->resolved_path)) {
+@@ -4742 +4745 @@ void GDScriptAnalyzer::reduce_preload(GDScriptParser::PreloadNode *p_preload) {
+-			const String &res_type = ResourceLoader::get_resource_type(p_preload->resolved_path);
++			const String res_type = loaded_script ? String("GDScript") : ResourceLoader::get_resource_type(p_preload->resolved_path);
+diff --git a/modules/gdscript/gdscript_cache.cpp b/modules/gdscript/gdscript_cache.cpp
+index 9d8d650..420cd80 100644
+--- a/modules/gdscript/gdscript_cache.cpp
++++ b/modules/gdscript/gdscript_cache.cpp
+@@ -37,0 +38,2 @@
++#include "core/config/engine.h"
++#include "core/config/project_settings.h"
+@@ -69 +71 @@ GDScriptAnalyzer *GDScriptParserRef::get_analyzer() {
+-Error GDScriptParserRef::raise_status(Status p_new_status) {
++Error GDScriptParserRef::raise_status(Status p_new_status, const Ref<GDScript> &p_source) {
+@@ -84,3 +86,6 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+-				String remapped_path = ResourceLoader::path_remap(path);
+-				if (remapped_path.has_extension("gdc")) {
+-					Vector<uint8_t> tokens = GDScriptCache::get_binary_tokens(remapped_path);
++				// Parser refs expire sooner than loaded scripts. Borrow the same
++				// input, not an old syntax tree or its dependency state.
++				const Ref<GDScript> script = p_source.is_valid() ? p_source : GDScriptCache::get_reusable_script(path);
++				const String remapped_path = script.is_valid() ? String() : ResourceLoader::path_remap(path);
++				if (script.is_valid() ? !script->get_binary_tokens_source().is_empty() : remapped_path.has_extension("gdc")) {
++					Vector<uint8_t> tokens = script.is_valid() ? script->get_binary_tokens_source() : GDScriptCache::get_binary_tokens(remapped_path);
+@@ -90 +95 @@ Error GDScriptParserRef::raise_status(Status p_new_status) {
+-					String source = GDScriptCache::get_source_code(remapped_path);
++					String source = script.is_valid() ? script->get_source_code() : GDScriptCache::get_source_code(remapped_path);
+@@ -212,0 +218,14 @@ void GDScriptCache::remove_script(const String &p_path) {
++bool GDScriptCache::_can_reuse_source(const String &p_path) {
++	return singleton->reuse_loaded_sources && !Engine::get_singleton()->is_editor_hint() && p_path.begins_with("res://") && p_path.ends_with(".gd") && !p_path.contains("::");
++}
++
++Ref<GDScript> GDScriptCache::get_reusable_script(const String &p_path) {
++	if (_can_reuse_source(p_path)) {
++		const Ref<GDScript> script = get_cached_script(p_path);
++		if (script.is_valid() && script->is_script_valid()) {
++			return script;
++		}
++	}
++	return Ref<GDScript>();
++}
++
+@@ -213,0 +233,4 @@ Ref<GDScriptParserRef> GDScriptCache::get_parser(const String &p_path, GDScriptP
++	return _get_parser(p_path, p_status, r_error, p_owner, Ref<GDScript>());
++}
++
++Ref<GDScriptParserRef> GDScriptCache::_get_parser(const String &p_path, GDScriptParserRef::Status p_status, Error &r_error, const String &p_owner, const Ref<GDScript> &p_fresh_script) {
+@@ -227,2 +250 @@ Ref<GDScriptParserRef> GDScriptCache::get_parser(const String &p_path, GDScriptP
+-		String remapped_path = ResourceLoader::path_remap(p_path);
+-		if (!FileAccess::exists(remapped_path)) {
++		if (p_fresh_script.is_null() && get_reusable_script(p_path).is_null() && !FileAccess::exists(ResourceLoader::path_remap(p_path))) {
+@@ -236 +258 @@ Ref<GDScriptParserRef> GDScriptCache::get_parser(const String &p_path, GDScriptP
+-	r_error = ref->raise_status(p_status);
++	r_error = ref->raise_status(p_status, p_fresh_script);
+@@ -332 +354,4 @@ Ref<GDScript> GDScriptCache::get_shallow_script(const String &p_path, Error &r_e
+-	Ref<GDScriptParserRef> parser_ref = get_parser(p_path, GDScriptParserRef::PARSED, r_error);
++	// We just read the source. Pass it directly without publishing a
++	// partially constructed script to other users of the cache.
++	const bool reuse = _can_reuse_source(p_path) && (remapped_path.ends_with(".gd") || remapped_path.ends_with(".gdc"));
++	Ref<GDScriptParserRef> parser_ref = _get_parser(p_path, GDScriptParserRef::PARSED, r_error, String(), reuse ? script : Ref<GDScript>());
+@@ -366,2 +390,0 @@ Ref<GDScript> GDScriptCache::get_full_script(const String &p_path, Error &r_erro
+-	const String remapped_path = ResourceLoader::path_remap(p_path);
+-
+@@ -368,0 +392 @@ Ref<GDScript> GDScriptCache::get_full_script(const String &p_path, Error &r_erro
++		const String remapped_path = ResourceLoader::path_remap(p_path);
+@@ -500,0 +525 @@ GDScriptCache::GDScriptCache() {
++	reuse_loaded_sources = GLOBAL_DEF_RST("application/run/reuse_gdscript_source", false);
+diff --git a/modules/gdscript/gdscript_cache.h b/modules/gdscript/gdscript_cache.h
+index 7a96442..1474056 100644
+--- a/modules/gdscript/gdscript_cache.h
++++ b/modules/gdscript/gdscript_cache.h
+@@ -74 +74 @@ public:
+-	Error raise_status(Status p_new_status);
++	Error raise_status(Status p_new_status, const Ref<GDScript> &p_source = Ref<GDScript>());
+@@ -102,0 +103,4 @@ class GDScriptCache {
++	bool reuse_loaded_sources = false;
++
++	static bool _can_reuse_source(const String &p_path);
++	static Ref<GDScriptParserRef> _get_parser(const String &p_path, GDScriptParserRef::Status p_status, Error &r_error, const String &p_owner, const Ref<GDScript> &p_fresh_script);
+@@ -126,0 +131 @@ public:
++	static Ref<GDScript> get_reusable_script(const String &p_path);

@@ -1,10 +1,10 @@
-# Windows 开发引擎 · 4.9.dev.floorprotocol4.1d0a6fe97
+# Windows 开发引擎 · 4.9.dev.floorprotocol5.1d0a6fe97
 
 本工程使用 [Godot master 的 1d0a6fe97 源码](https://github.com/godotengine/godot/commit/1d0a6fe97e8e19781f4915dafa6f745f795ce73e)，Windows x86-64。场景里仍有旧版动画库字段。该提交的[Windows CI](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/.github/workflows/windows_builds.yml) 中，标为 `Editor w/o deprecated code` 的 MSVC 编辑器关闭了[读取旧动画库的兼容分支](https://github.com/godotengine/godot/blob/1d0a6fe97e8e19781f4915dafa6f745f795ce73e/scene/animation/animation_mixer.cpp)。编辑器和发布模板都要用 `deprecated=yes`，否则地图能加载，部分角色和门却不动。
 
 ## 已有同事编好的版本
 
-把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp4/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol4.1d0a6fe97`。下面是首次构建方法。
+把整个 `Build/tools/godot-4.9-dev-1d0a6fe97-fp5/` 放到新检出目录的同一位置。仅打开工程需要 `windows-editor`；打包还需要 `windows-template`。不要把旧版的引擎缓存拷到新电脑。两个 EXE 的 `--version` 均应为 `4.9.dev.floorprotocol5.1d0a6fe97`。下面是首次构建方法。
 
 ## 并行加载：不再应用 FP1
 
@@ -12,7 +12,7 @@
 
 ## 导出 3D 标牌时只读取材质属性
 
-`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。标牌和 FP2 补丁沿用首次引入时的文件名。四份补丁均须在下方锁定的提交上应用。编辑器和模板要成套更新。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
+`godot-1c20993ef-shader-export.patch` 只改编辑器的着色器烘焙器，发布模板不变。导出时，Label3D 和 Sprite3D 还没进入场景树；读全局坐标会产生 `!is_inside_tree()` 错误。按烘焙器原有的材质属性表取值，保留透明度、双面、纹理过滤、广告牌和距离场字形等变体。标牌和 FP2 补丁沿用首次引入时的文件名。五份补丁均须在下方锁定的提交上应用。编辑器和模板要成套更新。用带 `-ReleaseBundle` 的整包导出验收：日志不得有引擎报错，包内应存在两类 Vulkan 着色器缓存。
 
 ## FP2 同时准备街区分页和图形管线
 
@@ -37,10 +37,18 @@
 - `engine_ms`、`play_ms`、`start_ms` 分别从引擎启动、启动场景加载和点击“开始”算到首个可操作画面。`start_ms` 包含最后一次绘制，限时 180 秒。
 - `room_lights_ms` 和 `entry_light_ms` 分别记录点击后室内离屏预热和切换到玩家视角的灯光绘制时间。
 - `room_lights_peak_ms` 和 `entry_light_peak_ms` 记录各阶段最长的单帧等待，`room_lights_frames` 和 `entry_light_frames` 统计实际渲染帧数。GL 在加载画面下分批预热，仍完成原有 8 个完整视角后才交还控制。
+- `handoff_surface_compiles` 统计从准备设施（98%）到首个可操作画面新增的表面管线编译。Forward+ 在街区提交第一批表面前就请求设施灯的阴影模式，避免交接时重新扫描整张地图。
+- `cache` 为空表示现场组装街区。`thermal_read` 表示加载器是否读取了热成像预处理文件。开发预览发现已校验的街区清单与静态输入不符时，会使用现场生成的热成像数据，不再上传依赖旧街区的网格。可在保留旧预处理文件的源码工程中给 `qa_registry_entry.gd` 追加 `--stale-pages` 检查这条路径。
+
+## FP5 减少菜单和入住前的脚本读取
+
+本工程用 `application/run/reuse_gdscript_source=true` 开启。运行游戏时，依赖分析和编译可能多次解析同一个脚本。解析器优先使用这次刚读入或已编译脚本持有的源码（导出后为二进制令牌），不另存一份缓存。每个调用方仍登记自己的依赖，显式从磁盘重载会重新读取文件。仅处理项目内的独立 GDScript；编辑器内编辑和默认未开启此项的其他工程沿用原路径。
+
+用 `./Tools/game/Test-Game.ps1 -HotPaths` 检查工作线程与主线程之间的脚本复用、继承、静态引用和强制重载。
 
 ## 从原始源码编译
 
-在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP4 验证使用 Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
+在独立的新工作目录中准备 Git、64 位 Python 3.12、PowerShell 7。FP5 验证使用 Python 3.12.13、SCons 4.11.1、zstandard 0.26.0、[WinLibs GCC 16.2.0 / MinGW-w64 14.0.0 UCRT POSIX SEH r3](https://github.com/brechtsanders/winlibs_mingw/releases/tag/16.2.0posix-23.1.3-14.0.0-ucrt-r3)。使用 x86_64 的 [GCC 压缩包](https://github.com/brechtsanders/winlibs_mingw/releases/download/16.2.0posix-23.1.3-14.0.0-ucrt-r3/winlibs-x86_64-posix-seh-gcc-16.2.0-mingw-w64ucrt-14.0.0-r3.zip)，在工作目录下解压出 `mingw64`。工具链要与官方 ANGLE 依赖用的线程运行库匹配。
 
 从游戏仓库根目录打开 PowerShell，先保存仓库路径，再切换到新工作目录。依次执行，任何一步报错先停下来处理：
 
@@ -60,7 +68,9 @@ git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp3.patch"
 if ($LASTEXITCODE) { throw 'FP3 补丁不匹配' }
 git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp4.patch"
 if ($LASTEXITCODE) { throw 'FP4 补丁不匹配' }
-$env:BUILD_NAME = 'floorprotocol4'
+git -C godot apply --unidiff-zero "$repo/Tools/game/godot-1d0a6fe97-fp5.patch"
+if ($LASTEXITCODE) { throw 'FP5 补丁不匹配' }
+$env:BUILD_NAME = 'floorprotocol5'
 py -3.12 -m venv engine-env
 $python = (Resolve-Path engine-env/Scripts/python.exe).Path
 & $python -m pip install SCons==4.11.1 zstandard==0.26.0
@@ -82,7 +92,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 
 ## 放到游戏仓库并检查
 
-在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp4/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
+在游戏仓库新建 `Build/tools/godot-4.9-dev-1d0a6fe97-fp5/`，下表右列以此为起点。把引擎的 `LICENSE.txt` 和 `COPYRIGHT.txt` 一并保留。编译产物留在本地。
 
 | 引擎源码 `bin/` 中的文件 | 目标文件 |
 |---|---|
@@ -94,7 +104,7 @@ $common = 'platform=windows','arch=x86_64','use_mingw=yes','deprecated=yes','ang
 从游戏仓库根目录运行。首次导入会花一些时间。
 
 ```powershell
-$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp4'
+$engine = 'Build/tools/godot-4.9-dev-1d0a6fe97-fp5'
 $editor = "$engine/windows-editor/godot.windows.editor.x86_64.exe"
 & $editor --version
 & "$engine/windows-template/godot.windows.template_release.x86_64.console.exe" --version

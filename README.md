@@ -59,7 +59,7 @@ GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试�
    git lfs pull
    ```
 
-2. 把同版编辑器放到 `Build/tools/godot-4.9-dev-1d0a6fe97-fp4/`。本工程使用 [Godot 4.9.dev.1d0a6fe97 源码](https://github.com/godotengine/godot/commit/1d0a6fe97e8e19781f4915dafa6f745f795ce73e)编译，保留旧动画库兼容支持，采用上游资源加载修正，保留 FP2 街区并行预热和 FP3 按需编译，FP4 让兼容模式下的点光和聚光共用着色器程序；编译编辑器时还需加上标牌烘焙补丁。可从团队已有环境复制整个目录，或按[引擎编译与检查](Tools/game/GodotDevelopment.md)准备。
+2. 把同版编辑器放到 `Build/tools/godot-4.9-dev-1d0a6fe97-fp5/`。本工程使用 [Godot 4.9.dev.1d0a6fe97 源码](https://github.com/godotengine/godot/commit/1d0a6fe97e8e19781f4915dafa6f745f795ce73e)编译，保留旧动画库兼容支持，采用上游资源加载修正、街区并行预热和兼容模式灯光合并编译，FP5 复用已读取的脚本源码；编译编辑器时还需加上标牌烘焙补丁。可从团队已有环境复制整个目录，或按[引擎编译与检查](Tools/game/GodotDevelopment.md)准备。
 3. 双击 **打开本层须知工程.cmd**，等待首次资源导入完成，再用开发预览启动。地图和地铁场景分别用根目录的两个编辑入口打开。
 
 [操作、剧情与回归检查](Build/floor-protocol/回线开发版.md) · [工程配置](Build/floor-protocol/project.godot) · [素材来源与许可](Build/floor-protocol/ASSET_CREDITS.md)
@@ -68,7 +68,7 @@ GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试�
 
 工程根目录是 `Build/floor-protocol/`，入口场景是 `scenes/startup.tscn`。请保留 `.uid`、`.import`、场景包和项目内的转换资源。仓库只收录游戏工程使用的资源，不含独立素材库、引擎、个人存档、旧试玩包或本机验收目录。第三方素材的使用和再分发遵循各自许可。请勿将它们另打包成素材库分发。
 
-编辑器和 Windows 发布模板都应报告 `4.9.dev.floorprotocol4.1d0a6fe97`。不要用官方 CI 标为 `Editor w/o deprecated code` 的编辑器替换，它关闭了旧动画兼容支持。首次导入完成后，关掉编辑器，在仓库根目录用 PowerShell 运行：
+编辑器和 Windows 发布模板都应报告 `4.9.dev.floorprotocol5.1d0a6fe97`。不要用官方 CI 标为 `Editor w/o deprecated code` 的编辑器替换，它关闭了旧动画兼容支持。首次导入完成后，关掉编辑器，在仓库根目录用 PowerShell 运行：
 
 ```powershell
 ./Tools/game/Test-Game.ps1 -Play
@@ -82,7 +82,7 @@ GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试�
 
 `SKYLINE_BATCHES` 输出的是合批前后的可见表面组数。要看实际绘制调用数，用下方的 `--case route`，再查看 `frames.tsv` 的 `draws` 列。
 
-仅运行源码不需要导出模板。更改地图或准备发布时，关闭游戏和编辑器后，在有 GPU 的 Windows 环境运行 `Tools/game/Prepare-Game.ps1` 重建两种渲染后端的预处理资源。完整导出使用 `Tools/game/Build-Game.ps1`，另需 Python 3 和同次构建的发布模板 `Build/tools/godot-4.9-dev-1d0a6fe97-fp4/windows-template/godot.windows.template_release.x86_64.exe`。选择新的输出目录，不覆盖已有发布物。
+仅运行源码不需要导出模板。更改地图或准备发布时，关闭游戏和编辑器后，在有 GPU 的 Windows 环境运行 `Tools/game/Prepare-Game.ps1` 重建两种渲染后端的预处理资源。完整导出使用 `Tools/game/Build-Game.ps1`，另需 Python 3 和同次构建的发布模板 `Build/tools/godot-4.9-dev-1d0a6fe97-fp5/windows-template/godot.windows.template_release.x86_64.exe`。选择新的输出目录，不覆盖已有发布物。
 
 重建后，用 `./Tools/game/Test-Game.ps1 -Loading -Renderer forward_plus` 检查读图中关闭、首次入住、接待区和设施区续档，以及转运至地铁站台。切图使用独立的剧情阶段样例，不必跑完五天。对比同一设备的 `LOAD_METRICS`：总时长、绘制间隔的第 95 百分位和最大值均以毫秒计，`over100` 是超过 100 毫秒的次数。两次 `grid_` 是全图导航对照检查，不计入切图耗时。
 

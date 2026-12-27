@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
-    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp4/windows-editor/godot.windows.editor.x86_64.exe'),
+    [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp5/windows-editor/godot.windows.editor.x86_64.exe'),
     [switch]$Play,
     [ValidateSet('gl_compatibility','forward_plus')][string]$Renderer = 'gl_compatibility',
     [ValidateRange(0,2147483647)][int]$GpuIndex,
@@ -85,6 +85,7 @@ Test-Scene 'loader_handoff' 'LOADER_HANDOFF stages=8 reads=\d+ failures=0'
 Test-Scene 'route_bearing' 'ROUTE_BEARING [1-9]\d* checks; failures=0'
 if ($HotPaths) {
     # Verify the work we can skip without relying on machine-specific clocks.
+    Test-Scene 'script_reuse' 'SCRIPT_REUSE passes=2 failures=0'
     Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
     Test-Scene 'paper_ghost' 'PAPER_GHOST [1-9]\d* checks 0 failures'
     Test-Scene 'slap_pose' 'SLAP_POSE [1-9]\d* checks 0 failures'

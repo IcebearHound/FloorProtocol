@@ -12,6 +12,7 @@ config_version=5
 
 config/name="本层须知 · FLOOR PROTOCOL"
 run/main_scene="res://scenes/startup.tscn"
+run/reuse_gdscript_source=true
 config/features=PackedStringArray("4.9", "Forward Plus")
 config/icon="res://assets/icon.svg"
 config/version="0.16.0-dev.20261227"
