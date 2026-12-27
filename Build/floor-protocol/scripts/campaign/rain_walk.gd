@@ -34,6 +34,7 @@ func install(world):
 func prepare(camera: Camera3D):
 	if not is_instance_valid(camera) or RenderingServer.get_current_rendering_method()!="gl_compatibility": return
 	var event=c.public.five_day.event
+	if event=="D1-01": Director.Seconds.prepare(camera,c.home_lighting.memory)
 	if not (event.begins_with("D1-") or event.begins_with("D2-")): return
 	var sample=Stage.Keeper.new()
 	sample.set_meta("optical_only",true)

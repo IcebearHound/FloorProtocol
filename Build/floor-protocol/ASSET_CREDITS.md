@@ -86,6 +86,7 @@ BACKROOMS 包的两张表面贴图用于新翼区；该用户提供的本地归�
 
 - `assets/audio/enemy/`：36 段敌人发声，包括巡游吐息、寻人低语、舌响、发现目标时的呼号、冲刺嘶吼、凝视客的复调喉音和受惊退缩。使用 OpenAI Sound 生成的非语言音源，分层变调、剪辑并加入短反射，混为单声道供场景空间定位。夜班预警、手铃与对白仍使用各自的独立音轨。
 - `assets/audio/field/`：锁具、卷帘、储物柜、抽屉和货物的 13 种动作；门把回弹与触底、轻敲与撞门、柜内动静、电梯到站、电话、收音机、录音、判定提示和值班室桌面拟音。
+- `assets/audio/field/clock_*.wav`：一楼挂钟的两声擒纵、餐厅吊扇与楼板受力声。用 OpenAI Sound 生成三段原始拟音，剪成四条 24 kHz 单声道素材；吊扇做了交叠循环，转速跟随实际扇叶。
 - `assets/audio/desk/`：通用 UI 的 11 种反馈；`assets/ui/registry/register_*.wav`：设置页的翻纸、扣合与刻度。背包开合复用 `bag_open`、`bag_close`，在 UI 总线上播放。
 - `assets/audio/`：室内底噪、脚步、心跳、规则铃、门、点击、成功、设备操作、袭击、四类夜班预警、地铁和侦察机器人损毁（`robot_break.wav`）。`assets/treads/`、`assets/audio/registry_rain/`、`assets/steep/dry_cup.wav`、`assets/landing-*.res` 及第三夜倒放呼吸见各场景条目。
 

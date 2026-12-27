@@ -13,6 +13,7 @@ const NOTES=["出门记得收衣服","衣服收进来了","谁的白衬衫？","
 const INK=Color("282823")
 const OXIDE=Color("ae3423")
 const CREAM=Color("ffefd0")
+const CLOCK_RADIUS=.265
 
 var layer: int
 var wood=paint(Color("543729"))
@@ -44,6 +45,10 @@ var page: Label3D
 var note: Label3D
 var hour_hand: Node3D
 var minute_hand: Node3D
+var second_hand: Node3D
+var bezel: Array[MeshInstance3D]=[]
+var enamel=ShaderMaterial.new()
+var dial_marks=Vector2i(-1,-1)
 var clocks=[]
 var kitchen: Label3D
 var previous_time=-1
@@ -117,6 +122,11 @@ func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB):
 	garage_finish(slab)
 	morning_light()
 	apertures.install(self)
+	# The dial has its own cast shadows under the glass. Give the
+	# fallback contact pass only the fine relief of the clock case.
+	var contacts=apertures.contact
+	var hub=contacts.to_local(bezel[0].global_position)
+	contacts.material_override.set_shader_parameter("fine_detail",Vector4(hub.x,hub.y,hub.z,CLOCK_RADIUS+.03))
 	preload("res://scripts/campaign/home_footprints.gd").new().install(self,visual)
 
 func garage_finish(bounds: AABB):
@@ -168,9 +178,10 @@ func hang_page():
 
 func hang_clock():
 	var rim=pivot(self,"TelephoneClock",Vector3(1.101,2.381,1.537),PI/2)
-	disc(rim,.047,.265,.093,wood)
-	disc(rim,.095,.24,.013,brass)
-	disc(rim,.103,.228,.009,paper)
+	bezel=[disc(rim,.047,CLOCK_RADIUS,.093,wood),disc(rim,.095,.24,.013,brass)]
+	enamel.shader=preload("res://shaders/hall_dial.gdshader")
+	enamel.set_shader_parameter("paper",CREAM)
+	disc(rim,.103,.228,.009,enamel)
 	var ticks=MultiMesh.new()
 	ticks.transform_format=MultiMesh.TRANSFORM_3D
 	var mark=BoxMesh.new(); mark.size=Vector3(.004,.016,.003)
@@ -189,7 +200,35 @@ func hang_clock():
 	minute_hand=pivot(rim,"Minute",Vector3(0,0,.134))
 	box(hour_hand,Vector3(0,.04,0),Vector3(.017,.144,.008),ink)
 	box(minute_hand,Vector3(0,.072,0),Vector3(.011,.21,.008),ink)
+	second_hand=pivot(rim,"Second",Vector3(0,0,.142))
+	var lacquer=paint(Color("de3825"),.41)
+	lacquer.emission_enabled=true; lacquer.emission=Color("c72d12")
+	lacquer.emission_energy_multiplier=.082
+	box(second_hand,Vector3(0,.075,0),Vector3(.006,.248,.003),lacquer)
+	var counterweight=TorusMesh.new()
+	counterweight.inner_radius=.008; counterweight.outer_radius=.014
+	counterweight.rings=24; counterweight.ring_segments=8
+	part(second_hand,counterweight,Vector3(0,-.059,0),lacquer).rotation.x=PI*.5
 	disc(rim,.145,.019,.016,red)
+	disc(rim,.154,.008,.003,brass)
+
+func points_at_clock(eye: Vector3,limit: Vector3) -> bool:
+	# End the ray at the first real obstacle. A turn of the second hand
+	# changes neither the local face plane nor its circular outline.
+	if not is_instance_valid(second_hand): return false
+	var a=second_hand.to_local(eye)
+	if a.z<=0.: return false
+	var b=second_hand.to_local(limit)
+	if b.z>0.: return false
+	return a.lerp(b,a.z/(a.z-b.z)).length_squared()<=CLOCK_RADIUS*CLOCK_RADIUS
+
+func set_seconds(needle: int,shade: int):
+	# Keep long saves in one revolution. Normally the two marks advance
+	# together; a held needle need not dirty its transform every frame.
+	var marks=Vector2i(posmod(needle,60),posmod(shade,60))
+	if marks.x!=dial_marks.x: second_hand.rotation.z=-TAU*marks.x/60.
+	if marks.y!=dial_marks.y: enamel.set_shader_parameter("shadow_angle",-TAU*marks.y/60.)
+	dial_marks=marks
 
 func clock_display(mesh: MeshInstance3D,flat: bool):
 	var tr=global_transform.affine_inverse()*mesh.global_transform
@@ -398,6 +437,10 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		note.text="两个人，都到了。" if saved else NOTES[day-1]
 	var signature=minute*16+int(night)*8+int(powered)*4+quality
 	var event=str(view.get("five_day",{}).get("event",""))
+	if event.is_empty():
+		# Older households have no five-day perception director.
+		var elapsed=floori(view.get("total_time",0.))
+		set_seconds(elapsed,elapsed)
 	var world=view.get("five_day",{}).get("world",{})
 	var fitted=world.get("preparation",{}).get("boarding",{})
 	var patched=world.get("night",{}).get("glass_fixed",false)
@@ -409,6 +452,7 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 		var time="%02d:%02d"%[hours,minutes]
 		hour_hand.rotation.z=-TAU*(hours+minutes/60.)/12.
 		minute_hand.rotation.z=-TAU*minutes/60.
+		enamel.set_shader_parameter("hands",Vector2(hour_hand.rotation.z,minute_hand.rotation.z))
 		kitchen.text=time
 		kitchen.visible=powered
 		for led in clocks:

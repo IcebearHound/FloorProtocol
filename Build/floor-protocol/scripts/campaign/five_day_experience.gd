@@ -40,6 +40,18 @@ static func pacing(view: Dictionary) -> Dictionary:
 	if f.get("failed",false): spec=[.2,"dark",-36.0]; danger=false
 	return {"tension":.86 if danger else float(spec[0]),"track":"tense" if danger else str(spec[1]),"db":-28.0 if danger else float(spec[2]),"cue":"story_danger" if danger else "story_"+event}
 
+# Optional distractions share a veto. A windup or a contested invitation
+# already needs the player's attention, even before a chase begins.
+static func undisturbed(view: Dictionary) -> bool:
+	if pacing(view).get("cue")=="story_danger": return false
+	var world=view.five_day.get("world",{})
+	var invite=world.get("invitation",{})
+	if int(invite.get("pending",0))>0 or int(invite.get("grabbed",0))>0: return false
+	if world.get("rain",{}).get("mode","gone")!="gone": return false
+	for actor in world.get("actors",{}).values():
+		if actor.get("chasing",false) or actor.has("tell") or actor.get("phase")=="pursuit": return false
+	return true
+
 static func progress(view: Dictionary) -> Dictionary:
 	if not Rules.active(view): return {}
 	var f=view.five_day; var event=Rules.current(view)

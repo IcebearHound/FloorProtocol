@@ -65,14 +65,7 @@ func reset():
 static func quiet(view: Dictionary) -> bool:
 	var f=view.get("five_day",{})
 	if view.get("stage")!="home" or f.get("event","") not in OUTINGS or f.get("failed",false): return false
-	if Experience.pacing(view).get("cue")=="story_danger": return false
-	var world=f.get("world",{})
-	var invite=world.get("invitation",{})
-	if int(invite.get("pending",0))>0 or int(invite.get("grabbed",0))>0: return false
-	if world.get("rain",{}).get("mode","gone")!="gone": return false
-	for actor in world.get("actors",{}).values():
-		if actor.get("chasing",false) or actor.has("tell") or actor.get("phase")=="pursuit": return false
-	return true
+	return Experience.undisturbed(view)
 
 static func exploring(c) -> bool:
 	var g=c.game
@@ -93,10 +86,12 @@ static func free_to_play(c,p) -> bool:
 		if int(hold.get("actor",0))==id: return false
 	return true
 
-# A private window visitor or upstairs sighting isn't in the host's
+# A private window, clock or upstairs sighting isn't in the host's
 # threat list. Only the resident seeing it goes busy, like opening a bag.
 static func local_scare(rain) -> bool:
 	if not is_instance_valid(rain) or not is_instance_valid(rain.weather): return false
+	var clock=rain.weather.clock
+	if is_instance_valid(clock) and clock.stop_at>=0: return true
 	var upstairs=rain.weather.upstairs
 	return is_instance_valid(rain.weather.active) or (is_instance_valid(upstairs) and upstairs.shot!=upstairs.QUIET)
 

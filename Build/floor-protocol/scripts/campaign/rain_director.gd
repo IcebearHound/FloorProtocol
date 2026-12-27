@@ -8,8 +8,10 @@ const Room=preload("res://scripts/campaign/rain_room.gd")
 const Street=preload("res://scripts/campaign/rain_street.gd")
 const Sill=preload("res://scripts/campaign/rain_sill.gd")
 const Wick=preload("res://scripts/campaign/rain_wick.gd")
+const Seconds=preload("res://scripts/campaign/borrowed_seconds.gd")
 var c
 var upstairs
+var clock: Seconds
 var active
 var last=""
 var episode=""
@@ -88,9 +90,11 @@ func pursued(f: Dictionary) -> bool:
 
 func _process(delta: float):
 	if not is_instance_valid(c) or not c.active:
+		if clock: clock.cancel()
 		cancel()
 		return
 	if c.paused:
+		if clock: clock.air.silence()
 		# A newly queued 3D stream may not be playing until the next
 		# physics tick. Mute it now; advance restores the wetness gain.
 		if (active is Sill or active is Wick) and is_instance_valid(active.guest.shower):
@@ -99,19 +103,38 @@ func _process(delta: float):
 	var dt=minf(delta,.1)
 	var f=c.public.get("five_day",{})
 	var p=c.game.local_player
-	if not Score.eligible(f) or not stable(p):
+	var free=not f.is_empty() and not f.get("failed",false) and stable(p)
+	var dealing=free and Score.eligible(f)
+	if not dealing:
 		cancel()
-		return
-	if episode!=f.event:
+	elif episode!=f.event:
 		cancel()
 		episode=f.event
 		wait=maxf(wait,2.2)
+	# The deliberate sighting shares the existing recovery, never a roll
+	# in the rain deck. A real pursuit or an authored scene owns the room.
+	var occupied=is_instance_valid(active)
+	if free and not occupied: wait=maxf(0.,wait-dt)
+	if not clock and not f.is_empty() and is_instance_valid(c.home_lighting.memory):
+		clock=Seconds.new()
+		add_child(clock)
+		clock.fit(c)
+	if clock:
+		var held=clock.stop_at>=0
+		clock.advance(p,f,dt,free and not occupied,wait<=0.)
+		if held and clock.stop_at<0: wait=Score.RECOVERY
+	# Peering at a detail should draw nearby room sounds into focus. This
+	# follows input, not the location or identity of a hidden enemy.
+	if free and p.study.phase>0.: c.game.sound.hold_breath(.32*p.study.phase)
+	if is_instance_valid(upstairs) and upstairs.shot!=upstairs.QUIET:
+		c.game.sound.hold_breath(.67)
+	if not dealing: return
 	if is_instance_valid(active):
 		if pursued(f) or active.advance(p,dt): cancel()
+		else: c.game.sound.hold_breath(.49)
 		return
-	wait=maxf(0.,wait-dt)
 	still=still+dt if Ground.flat(p.velocity).length()<.26 else 0.
-	if wait>0.: return
+	if wait>0. or (clock and (clock.focus>0. or clock.stop_at>=0)): return
 	scan-=dt
 	if scan>0.: return
 	scan=.31

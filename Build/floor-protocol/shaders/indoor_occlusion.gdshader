@@ -6,11 +6,14 @@ render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_fro
 // buffer, frame history or player position (including in a CCTV feed).
 uniform sampler2D scene_depth : hint_depth_texture, repeat_disable, filter_nearest;
 uniform int spokes = 8;
+uniform vec4 fine_detail; // centre in the box, radius in metres
 varying flat vec3 centre;
+varying flat vec3 detail;
 varying flat mat3 to_unit;
 
 void vertex() {
 	centre = MODELVIEW_MATRIX[3].xyz;
+	detail = (MODELVIEW_MATRIX * vec4(fine_detail.xyz, 1.)).xyz;
 	to_unit = inverse(mat3(MODELVIEW_MATRIX));
 }
 
@@ -64,6 +67,10 @@ void fragment() {
 		// CCTV and at sub-native render scale. Round to depth texels,
 		// otherwise a sloping surface appears to occlude itself.
 		float radius = clamp(.077 * optical_scale / max(.01, -view.z), 7., 46.);
+		// Room-sized taps stamp a row of false hands across the dial.
+		// Keep the contacts at their roots, even through a zoom lens.
+		float span = smoothstep(0., .22, length(view - detail) - fine_detail.w);
+		radius = mix(3.5, radius, span);
 		vec2 direction = vec2(.924, .383);
 		float shade = 0.;
 		for (int i = 0; i < spokes; i++) {

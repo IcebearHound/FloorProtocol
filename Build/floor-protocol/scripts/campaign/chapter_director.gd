@@ -2026,6 +2026,10 @@ func query_aim() -> String:
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
+		# Don't pull E down to the switch or handset while reading the clock.
+		# A direct hit on either has already won above.
+		if key in ["home_light_living","phone"] and is_instance_valid(home_lighting.memory):
+			if home_lighting.memory.points_at_clock(eye,q.to if hit.is_empty() else hit.position): continue
 		# Aimed items beat the optional shoulder pull. A direct ray to
 		# the door or its moving peer is handled before the assist pass.
 		var candidate_score:=distance+(broad_range if side_pull else -.4 if nearby else 0.)

@@ -19,6 +19,8 @@ var ambient_clock=12.0
 var music_paths={}
 var music_streams={}
 var music_duck_left=0.0
+var hush=0.
+var requested_hush=0.
 var ui_audio: Node
 var pending_music=""
 var pending_time=0.0
@@ -274,9 +276,19 @@ func mark_spatial_cue(key: String,pos: Vector3,volume: float):
 		bearings.mount(game,layer)
 	bearings.sounded(glyph,pos,volume)
 
+# Perception only: thin out the two continuous beds, never the SFX bus,
+# voices or warnings. A scene asks again each frame; deletion, UI and
+# interruptions release the mix without needing a matching "restore".
+func hold_breath(weight: float):
+	requested_hush=maxf(requested_hush,clampf(weight,0.,1.))
+
 func _process(delta):
 	clock+=delta
 	if game: enemies.update(self)
+	if game and game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.active:
+		hush=move_toward(hush,requested_hush,delta*(1.65 if requested_hush>hush else .42))
+	else: hush=0.
+	requested_hush=0.
 	music_clock+=delta
 	if is_instance_valid(music_a): update_music(delta)
 	if is_instance_valid(drone):
@@ -284,7 +296,8 @@ func _process(delta):
 		elif game.phase!="playing" and drone.playing: drone.stop()
 	if not game or game.phase!="playing" or not is_instance_valid(game.local_player): return
 	if is_instance_valid(game.campaign) and game.campaign.active:
-		drone.volume_db=lerpf(drone.volume_db,-39 if game.campaign.public.stage in ["intake","safe_night"] else -30,delta)
+		var bed=-39. if game.campaign.public.stage in ["intake","safe_night"] else -30.
+		drone.volume_db=lerpf(drone.volume_db,bed-12.*hush,minf(delta,1.))
 		return
 	var player=game.local_player
 	movement_audio()
@@ -431,6 +444,7 @@ func update_music(delta: float):
 	if game.phase=="menu" and is_instance_valid(game.hud) and game.hud.modal=="cg": target=-55.0
 	if game.phase=="playing" and game.ui_block: target-=7.0
 	if chapter:
+		target-=14.*hush
 		if not game.ui_block and not c.actions.talking.is_empty(): target-=7.0
 		if c.paused: target=-55.0
 	if is_instance_valid(game.reception) and game.reception.talking: target-=7.0
