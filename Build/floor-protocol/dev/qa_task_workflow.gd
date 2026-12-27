@@ -138,6 +138,7 @@ func run():
 	check(Protection.sealed_window(at_work,"bath_window") and not Protection.sealed_window(at_work,"interior_Door_005"),"only the sealed leaf loses its normal interaction")
 	for event in Rules.catalog():
 		view=model_for(event).public_view()
+		check(Rules.objective(view,1)==Rules.instruction(view,Rules.tasks(view),1),"HUD and full task sheet agree: "+event)
 		var ids={}
 		for row in Rules.current(view).tasks:
 			check(not ids.has(row.id) and not row.station.is_empty(),"unique task and nonempty station: "+event+"/"+row.id)
@@ -217,7 +218,9 @@ func run():
 	check(north==Rules.tasks(chapter.public,"five_board_north") and north.size()==1 and north[0].title.contains("2 扇"),"physical and notebook tasks share the current linked-blind count")
 	for spec in [["five_board_east",2],["five_board_north",5],["five_board_entry_side",8],["five_board_south",1]]:
 		var node=Node3D.new(); runtime.add_child(node); node.position.x=spec[1]; chapter.targets[spec[0]]=node
-	chapter.handbook.tracked_place="five_board_east"; chapter.handbook.tracked_event="D4-02"
+	chapter.handbook.tracked_place="five_board_north"; chapter.handbook.tracked_event="D4-02"
+	check(chapter.task_focus.current(chapter)==north[0],"an exact pin keeps the live linked-blind title and hold time")
+	chapter.handbook.tracked_place="five_board_east"
 	work.holds.board_north={"actor":2,"progress":1}
 	check(chapter.handbook.unscoped_destination()=="five_board_entry_side" and chapter.task_focus.current(chapter).id=="board_entry_side","completed floor point skips occupied neighbour and nearer off-floor work")
 	work.done.board_entry_side=true

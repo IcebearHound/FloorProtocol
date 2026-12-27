@@ -62,12 +62,25 @@ func current(c) -> Dictionary:
 	if sample_signature==signature: return selected
 	sample_signature=signature
 	if event!=id: station=""; event=id
-	var tasks=Rules.tasks(c.public); var positions={}
+	var row=preferred_row(c,id)
+	selected=Rules.resolve_task(c.public,row) if not row.is_empty() else {}
+	station=str(selected.get("station",""))
+	return selected
+
+# Route choice only needs authored IDs and stations. Resolve the live title,
+# action mode and hold duration once, after choosing the actual work item.
+func preferred_row(c,id: String) -> Dictionary:
+	var f=c.public.five_day
+	var tasks=Rules.available_rows(c.public)
+	if c.handbook.tracked_event==id:
+		for task in tasks:
+			if c.handbook.task_uses_route_key(task,c.handbook.tracked_place): return task
+	var positions={}
 	var p=c.game.local_player
 	var peer=int(p.peer_id) if is_instance_valid(p) else 0
 	# A work-sheet destination is a route through one chosen area, not a
-	# request to reopen the phone after every pane. Exact selections win
-	# below; when the area is finished or claimed, resume ordinary guidance.
+	# request to reopen the phone after every pane. When the area is
+	# finished or claimed, resume ordinary guidance.
 	var zone=tracked_zone(c.handbook.tracked_event,c.handbook.tracked_place,id)
 	var candidates=tasks
 	if not zone.is_empty():
@@ -75,21 +88,16 @@ func current(c) -> Dictionary:
 		if not nearby.is_empty(): candidates=nearby
 	# Collecting equipment first opens the installation jobs. On the
 	# street finish nearby errands before recommending a return indoors.
-	# A player's explicit map selection below still takes priority.
 	if id=="D4-02" and f.done.has("pickup") and is_instance_valid(p):
 		var stops=candidates.filter(func(t): return t.id in ["food","water"])
 		if not stops.is_empty() and not c.Layout.contains_home(c,p.global_position): candidates=stops
-	if is_instance_valid(p):
+	if id in Workflow.WORK_EVENTS and is_instance_valid(p):
 		for task in candidates:
+			if positions.has(task.station): continue
 			var target=c.five_day.station_target(str(task.station))
 			if is_instance_valid(target):
 				positions[task.station]=target.get_parent().to_global(target.get_meta("approach",target.position)) if target.get_parent() is Node3D else target.global_position
-	selected=choose(c.public,candidates,positions,p.global_position if is_instance_valid(p) else Vector3.ZERO,peer,station)
-	if c.handbook.tracked_event==id:
-		for task in tasks:
-			if c.handbook.task_uses_route_key(task,c.handbook.tracked_place): selected=task; break
-	station=str(selected.get("station",""))
-	return selected
+	return choose(c.public,candidates,positions,p.global_position if is_instance_valid(p) else Vector3.ZERO,peer,station)
 
 static func tracked_zone(tracked_event: String,place: String,id: String) -> String:
 	return Workflow.zone(id,place.trim_prefix("five_")) if id=="D4-02" and tracked_event==id and place.begins_with("five_board_") else ""

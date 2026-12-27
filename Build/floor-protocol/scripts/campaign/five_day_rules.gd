@@ -530,7 +530,9 @@ static func refuge_goal(f: Dictionary) -> String:
 	return "correction" if f.correction_published else "wait"
 
 static func instruction(data: Dictionary,options: Array,peer: int=0) -> String:
-	var task=primary(options)
+	return task_instruction(data,primary(options),peer)
+
+static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> String:
 	var f=data.five_day
 	if f.event=="D1-02" and f.done.has("parcel") and not f.branches.has("invitation") and not f.done.has("pressure") and not f.done.has("question"):
 		var holder=int(f.get("world",{}).get("cargo",{}).get("holder",0))
@@ -576,7 +578,7 @@ static func field_title(data: Dictionary) -> String:
 	var event=current(data)
 	if event.get("id","")=="D4-04" and data.five_day.done.has("signal"):
 		return "屋里还有谁" if data.five_day.done.has("close") else "赶在它们回来前"
-	return {
+	const TITLES={
 		"D1-01":"断线","D1-02":"101 的委托","D1-03":"门外的人","D1-04":"第二通电话","D1-05":"最后一支手电",
 		"D2-01":"另一张面单","D2-02":"洗衣房","D2-03":"备用电源","D2-04":"后巷的三盏灯",
 		"D3-01":"染血的领条","D3-02":"门的两边","D3-03":"趁热吃","D3-04":"最后过门的人","D3-05":"四道门","D3-06":"车库异响",
@@ -584,10 +586,13 @@ static func field_title(data: Dictionary) -> String:
 		"D5-01":"紧急插播","D5-02":"蓝色文件夹","D5-03":"失电区段","D5-04":"最后一间房",
 		"D5-05":"提前到站","D5-06":"脚下的敲门声","D5-07":"等天亮",
 		"E-01":"黄线以外","E-02":"末班车"
-	}.get(event.get("id",""),event.get("title",""))
+	}
+	return TITLES.get(event.get("id",""),event.get("title",""))
 
 static func objective(data: Dictionary,peer: int=0) -> String:
-	return instruction(data,tasks(data),peer) if active(data) else ""
+	if not active(data): return ""
+	var row=primary(available_rows(data))
+	return task_instruction(data,resolve_task(data,row) if not row.is_empty() else {},peer)
 
 static func minute(data: Dictionary) -> int:
 	var base=int(current(data).get("minute",480))
@@ -596,12 +601,12 @@ static func minute(data: Dictionary) -> int:
 	# while we watch the same pedestrian cross a single pane of glass.
 	if f.get("event")=="D3-03" and f.get("done",{}).has("share"):
 		return int(catalog()["D3-04"].minute)-(1 if f.done.has("pack") else 2)
-	var ready=load("res://scripts/campaign/five_day_broadcast_media.gd").matches(f.get("codes",{}))
-	if f.get("event")=="D5-05" and float(f.get("wire_finished_at",-1))>=0:
+	if f.get("event")!="D5-05": return base
+	var ready=preload("res://scripts/campaign/five_day_broadcast_media.gd").matches(f.get("codes",{}))
+	if float(f.get("wire_finished_at",-1))>=0:
 		var delay=Film.correction_delay(f)
 		return (8 if ready else 1428)+mini(3,int((float(f.elapsed)-float(f.wire_finished_at))/(delay*.5)))
-	if ready and f.get("event")=="D5-05": return 8
-	return base
+	return 8 if ready else base
 
 static func result(ok: bool,text: String,effects: Array=[]) -> Dictionary:
 	return {"ok":ok,"text":text,"effects":effects}

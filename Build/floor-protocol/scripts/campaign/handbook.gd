@@ -80,7 +80,7 @@ func unscoped_destination() -> String:
 			return "" if c.five_day.invitation.at_threshold(c.game.local_player) else "door_302"
 	if not tracked_place.is_empty() and c.targets.has(tracked_place):
 		if c.five_day.enabled() and not tracked_event.is_empty():
-			var current=tracked_event==str(c.public.five_day.event) and c.State.FiveDay.tasks(c.public).any(func(task): return task_uses_route_key(task,tracked_place))
+			var current=tracked_event==str(c.public.five_day.event) and c.State.FiveDay.available_rows(c.public).any(func(task): return task_uses_route_key(task,tracked_place))
 			if current: return tracked_place
 			var id=str(c.public.five_day.event)
 			var zone=c.task_focus.tracked_zone(tracked_event,tracked_place,id)
@@ -117,7 +117,7 @@ func unscoped_destination() -> String:
 			var story=c.public.five_day
 			var job=c.State.FiveDay.find_task(c.public,c.State.FiveDay.refuge_goal(story))
 			return c.five_day.physical_key(c.State.FiveDay.guide_station(story,job))
-		var tasks=c.State.FiveDay.tasks(c.public)
+		var tasks=c.State.FiveDay.available_rows(c.public)
 		if c.public.five_day.event=="D4-01" and c.State.FiveDay.primary(tasks).get("id")=="callback":
 			return "" # The first call is on the handset, not the upstairs monitor.
 		if c.public.five_day.event=="D3-04":
@@ -173,7 +173,7 @@ func navigation_destination() -> Dictionary:
 			if not pickup.is_empty(): return {"title":pickup}
 		if c.five_day.enabled() and c.five_day.invitation.offered(c.public.five_day):
 			return {"title":c.goal_text()}
-		var mobile=c.five_day.enabled() and not c.State.FiveDay.tasks(c.public).is_empty()
+		var mobile=c.five_day.enabled() and not c.State.FiveDay.available_rows(c.public).is_empty()
 		return {"mobile":mobile,"title":"当前任务在手机中操作 · 请打开任务查看" if mobile else "选择任务或点击地图标点"}
 	if not is_instance_valid(c.targets.get(key)): return {"title":"选择任务或点击地图标点"}
 	var target=c.targets[key]
@@ -196,7 +196,7 @@ func select_current_approach():
 	if key.is_empty(): return
 	var task=c.task_focus.current(c)
 	if not task_uses_route_key(task,key):
-		for option in c.State.FiveDay.tasks(c.public):
+		for option in c.State.FiveDay.available_rows(c.public):
 			if task_uses_route_key(option,key): task=option; break
 	if task_uses_route_key(task,key):
 		approach_intent=[c.boot_generation,str(c.public.five_day.event),str(task.id),key]
@@ -207,7 +207,7 @@ func wants_staged_approach(key: String) -> bool:
 	# The task sheet already records an explicit, event-bound tracking target.
 	# A standard landmark has no tracked event and must not enable this hint.
 	if not tracked_place.is_empty():
-		return tracked_place==key and tracked_event==event and c.State.FiveDay.tasks(c.public).any(func(task): return task_uses_route_key(task,key))
+		return tracked_place==key and tracked_event==event and c.State.FiveDay.available_rows(c.public).any(func(task): return task_uses_route_key(task,key))
 	if approach_intent.size()!=4 or approach_intent[0]!=c.boot_generation or approach_intent[1]!=event or approach_intent[3]!=key: return false
 	var task=c.State.FiveDay.find_task(c.public,approach_intent[2])
 	return task_uses_route_key(task,key) and c.State.FiveDay.available(c.public,task)
