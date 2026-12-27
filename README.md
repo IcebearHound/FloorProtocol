@@ -130,4 +130,4 @@ python Tools/game/Publish-GameRelease.py @release --publish
 
 工具先上传到草稿，所有分卷齐备后再发布，并核对远端标签和实际下载内容。开发版本会标为预发布。上传中断时，用同一份分卷和说明重跑；它不会覆盖同名附件、移动标签或修改已发布的版本。发现未完成或不匹配的附件时，先在草稿里检查。只需复核已发布的版本可改用 `--verify`。
 
-**保留分卷、解压目录和启动报告**，用 [Publish-Launcher.py](Tools/game/Publish-Launcher.py) 按[接入指南](Tools/game/icebear/README.md)完成启动器打包、草稿验收与发布。两边都验证通过后再清理临时目录。
+保留原 ZIP 分卷和解压目录，按[冰熊启动器接入指南](Tools/game/icebear/README.md)部署同版游戏文件。
