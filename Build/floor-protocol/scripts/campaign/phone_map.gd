@@ -7,6 +7,8 @@ const PAPER=Color("f9f3e7")
 const INK=Color("25383c")
 const DEST=Color("b34523")
 const Apartment=preload("res://scripts/campaign/huaiyin_apartment.gd")
+const Lodges=preload("res://scripts/campaign/park_lodges.gd")
+var street_blocks=[]
 var badges=[]
 var hover_name=""
 var pointer=Vector2.INF
@@ -123,12 +125,14 @@ func badge(at: Vector2,kind: String,caption: String,show_name: bool=true,radius:
 func landmarks(lower: bool):
 	# The live gate assemblies include the shifted north and south passages.
 	if not lower:
-		for b in atlas.buildings:
+		# Keep the single garden symbol at district scale. Split it into
+		# a paw and tree once both can fit at their actual locations.
+		for b in (street_blocks if factor()>=4. else atlas.buildings):
 			if not Signs.SITES.has(b.id): continue
 			if b.id=="A02" and stop_marks.any(func(mark):return mark.stop=="home"): continue
 			if b.id=="B05" and stop_marks.any(func(mark):return mark.stop=="shop"): continue
 			var at=Vector2(b.bounds_min[0]+b.bounds_size[0]*.5,b.bounds_min[2]+b.bounds_size[2]*.5)
-			var detail=b.id in ["A07","A08"]
+			var detail=b.id in ["A07","A08","BoardingHouse","PottingHouse"]
 			badge(screen_point(at),Signs.SITES[b.id],b.title,not detail or zoom>=1.5,10 if detail else 13)
 		for key in Signs.GATES:
 			var gate=chapter.compound_gates.gates.get("compound_"+key)
@@ -276,6 +280,10 @@ func _ready():
 	fit_on_open=chapter.handbook.map_frame_request
 	chapter.handbook.map_frame_request=false
 	if below() and zoom<2 and not fit_on_open: locate()
+	street_blocks=atlas.buildings
+	if chapter.map.has_node("Buildings/ParkLodges"):
+		street_blocks=atlas.buildings.filter(func(b):return b.id!="A05")
+		street_blocks.append_array(Lodges.SITES)
 	sheet_bounds=Rect2(Vector2.ZERO,Vector2.ZERO)
 	# Retain only cartographic land use / road shapes, never object silhouettes.
 	for group in [[atlas.surfaces,surfaces],[atlas.get("underground",[]),underground]]:
@@ -394,6 +402,12 @@ func legend() -> Array:
 		if b.id!="A03": rows.append([b.id,b.title])
 	return rows
 static func location(at: Vector3) -> String:
+	if at.y>=-.5:
+		for lodge in Lodges.SITES:
+			var roof=Rect2(lodge.bounds_min[0],lodge.bounds_min[2],lodge.bounds_size[0],lodge.bounds_size[2])
+			# Include the apron where the dogs wait, not the lane between houses.
+			var apron=2.6 if lodge.id=="BoardingHouse" else .7
+			if roof.grow_individual(.1,.1,apron,.1).has_point(Vector2(at.x,at.z)): return lodge.title
 	for b in atlas.buildings:
 		if b.id=="A03": continue
 		var rect=Rect2(b.bounds_min[0],b.bounds_min[2],b.bounds_size[0],b.bounds_size[2])
@@ -477,7 +491,7 @@ func _draw():
 	hover_name=""
 	pointer=get_local_mouse_position()
 	stop_marks.clear()
-	Print.draw_ground(self,lower,factor(),screen_point(Vector2.ZERO),atlas.buildings)
+	Print.draw_ground(self,lower,factor(),screen_point(Vector2.ZERO),street_blocks)
 	draw_route(lower)
 	var me=chapter.game.local_player
 	var local=chapter.map.to_local(me.global_position)

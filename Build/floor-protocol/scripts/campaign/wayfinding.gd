@@ -58,7 +58,7 @@ const SHAFTS={"access_H_down":"西侧检修井","access_N_down":"北侧检修井
 const SITES={
 	"A01":"apartment","A02":"home","A04":"old_house","A05":"park","A07":"power","A08":"water","A09":"guard",
 	"B01":"medical","B02":"fuel","B03":"meal","B04":"laundry","B05":"shop","B06":"pizza","B07":"parcel",
-	"B08":"park","B09":"camp","bus_stop":"bus"
+	"B08":"park","B09":"camp","bus_stop":"bus","BoardingHouse":"dog","PottingHouse":"park"
 }
 const TARGETS={
 	"records":"guard","parcel_desk":"parcel","hospital_pharmacy":"medical","home_door":"home","transport":"bus",

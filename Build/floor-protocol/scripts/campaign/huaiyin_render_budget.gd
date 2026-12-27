@@ -239,8 +239,10 @@ static func apply(map: Node3D):
 	if backdrop:
 		for geometry in backdrop.find_children("*","GeometryInstance3D",true,false): geometry.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for mesh in map.find_children("*","MeshInstance3D",true,false):
-		if not mesh.mesh or str(map.get_path_to(mesh)).begins_with("Backdrop/"): continue
-		if str(map.get_path_to(mesh)).begins_with("Ground/CourtyardPlanters/") or str(map.get_path_to(mesh)).begins_with("Ground/GardenLandscape/"):
+		var path=str(map.get_path_to(mesh))
+		# Preserve the authored distances for the batched flowers, tools and tiles.
+		if not mesh.mesh or path.begins_with("Backdrop/") or path.begins_with("Buildings/ParkLodges/"): continue
+		if path.begins_with("Ground/CourtyardPlanters/") or path.begins_with("Ground/GardenLandscape/"):
 			mesh.visibility_range_end=200; mesh.visibility_range_end_margin=10; continue
 		if mesh.ignore_occlusion_culling: continue # Authored indoor furniture.
 		var bounds: AABB=mesh.global_transform*mesh.mesh.get_aabb()

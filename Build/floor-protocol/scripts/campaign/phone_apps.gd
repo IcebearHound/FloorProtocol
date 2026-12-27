@@ -100,8 +100,8 @@ func map_search(parent: Control=null,include_navigation: bool=true):
 	if c.Layout.active(c):
 		locations.append_array([
 			["邻里餐馆","diner_service","饭店 餐厅"],["洗衣店","laundry_service","自助洗衣房"],["加油站","gas_service","加油"],
-			["中心花园","civic_park","园艺"],["设备间","power_home","配电箱"],["公交站","transport","槐荫里站"],
-			["公寓","lift_call_0","槐荫公寓 电梯"],["宠物照护","pet_keeper","寄养"],["小满披萨","pizza_entry_0","披萨店 披萨店入口"],
+			["园艺值班室","civic_park","中心花园 园艺管理员 公园"],["设备间","power_home","配电箱"],["公交站","transport","槐荫里站"],
+			["公寓","lift_call_0","槐荫公寓 电梯"],["宠物寄养","pet_keeper","宠物照护 寄养员 阿岚 领养"],["小满披萨","pizza_entry_0","披萨店 披萨店入口"],
 			["水塔","civic_water","供水 设备管理员"],["空置旧宅","civic_abandoned","旧屋 看护人"]
 		])
 		for gate in Signs.GATES: locations.append([Signs.GATES[gate],"compound_"+gate,"小区"+Signs.GATES[gate]])

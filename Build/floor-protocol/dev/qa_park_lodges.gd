@@ -1,0 +1,214 @@
+extends SceneTree
+## Headless first-person walk, in an empty QA profile. Use -- --development
+## --five-day-dev and optionally --loader for the paged scene loader.
+class Pointer extends "res://scripts/pointer_policy.gd":
+	func owns_focus() -> bool: return true
+	func _desktop_capture_allowed() -> bool: return false
+	func gameplay() -> bool: return true
+
+const SAVE="user://qa-park-lodges.json"
+const Jobs=preload("res://scripts/campaign/neighborhood_jobs.gd")
+const Civic=preload("res://scripts/campaign/civic_jobs.gd")
+const Items=preload("res://scripts/campaign/physical_items.gd")
+const Chart=preload("res://scripts/campaign/phone_map.gd")
+var game
+var c
+var p
+var nav: RID
+var failures=[]
+
+func _initialize(): run.call_deferred()
+
+func check(ok: bool,what: String) -> bool:
+	if ok: print("PASS ",what)
+	else:
+		failures.append(what)
+		push_error(what)
+	return ok
+
+func approach(key: String) -> Vector3:
+	var area=c.targets[key]
+	return area.get_parent().to_global(area.get_meta("approach"))
+
+func target(key: String) -> bool:
+	var n=c.targets[key]
+	var eye=p.global_position+Vector3.UP*1.64
+	var dir=(n.global_position-eye).normalized()
+	p.yaw=atan2(-dir.x,-dir.z)
+	p.pitch=asin(dir.y)
+	p.camera.global_position=eye
+	p.camera.look_at(n.global_position)
+	var hit=c.aim()
+	var aimed=Items.aimed(p,n,c.Reach.RANGE)
+	if not aimed:
+		var query=PhysicsRayQueryParameters3D.create(eye,eye+dir*c.Reach.RANGE,13)
+		query.collide_with_areas=true
+		query.exclude=[p.get_rid()]
+		var ray=p.get_world_3d().direct_space_state.intersect_ray(query)
+		print("AIM ",dir," from ",eye-c.ORIGIN," live=",Items.live(p)," collider=",ray.collider.get_path() if not ray.is_empty() else "none")
+	return check(hit==key and aimed and c.Reach.accessible(p,n),"aim and reach "+key+" (hit "+hit+")")
+
+func walk(label: String,goal: Vector3) -> bool:
+	var path=NavigationServer3D.map_get_path(nav,p.global_position,goal,true)
+	if path.is_empty() or path[-1].distance_to(goal)>.24:
+		print("ROUTE ",label," to ",goal-c.ORIGIN," path=",path)
+		return check(false,"route to "+label)
+	var previous=p.position
+	var still=0
+	var i=1
+	p.pitch=0.
+	for frame in 750:
+		if i==path.size(): break
+		var delta=path[i]-p.global_position
+		delta.y=0
+		if delta.length()<.086: i+=1; continue
+		p.yaw=atan2(-delta.x,-delta.z)
+		Input.action_press("forward")
+		await physics_frame
+		still=still+1 if p.position.distance_to(previous)<.001 else 0
+		previous=p.position
+		if still>30: break
+	Input.action_release("forward")
+	for frame in 5: await physics_frame
+	var reached=p.global_position.distance_to(goal)<.255
+	if not reached:
+		print("WALK ",label," at ",p.global_position-c.ORIGIN," to ",goal-c.ORIGIN," leg ",i,"/",path.size())
+		for hit in p.get_slide_collision_count(): print("CONTACT ",p.get_slide_collision(hit).get_collider().get_path())
+	return check(reached and c.residential_space.supported(c,p.global_position),"walk to "+label)
+
+func press(code: Key) -> bool:
+	var event=InputEventKey.new()
+	event.physical_keycode=code
+	event.pressed=true
+	return c.input(event)
+
+func order(key: String,action: String,value: String) -> bool:
+	if not target(key): return false
+	var handled=press(KEY_E)
+	if not check(handled and c.actions.talking==key and is_instance_valid(c.actions.camera) and c.actions.camera.current,"E opens "+key): return false
+	var speaker="寄养员 · 阿岚" if key=="pet_keeper" else "园艺管理员"
+	check(c.actions.speaker.text==speaker and not c.actions.textbox.source_text.is_empty(),"counter greeting from "+speaker)
+	var chosen=""
+	for option in c.actions.collect(key,true):
+		if option.action==action and option.value==value:
+			chosen=c.actions.choice_id(option)
+			break
+	if not chosen.is_empty(): c.actions.submit_choice(chosen)
+	else: print("CHOICES ",key," ",c.actions.options)
+	c.actions.finish()
+	return check(not chosen.is_empty(),"choose "+action+" "+value)
+
+func arrive(key: String) -> bool:
+	c.handbook.tracked_place=key
+	var route=c.handbook.navigation_route()
+	check(route.status=="ready" and route.goal.distance_to(approach(key))<.01 and route.path[-1].distance_to(route.goal)<.24,"phone route ends at "+key+" queue")
+	c.handbook.tracked_place=""
+	return await walk(key,approach(key))
+
+func garden_job():
+	if not await arrive("civic_park") or not order("civic_park","civic_visit","park"): return
+	if not check(not Civic.state(c.public,"park").is_empty(),"accept park clean-up"): return
+	for i in 2:
+		var key=Civic.target("park",i)
+		if not await walk(key,approach(key)) or not target(key): return
+		if not check(press(KEY_E) and Civic.state(c.public,"park").step==i+1,"collect leaves "+str(i)): return
+	if not await arrive("civic_park") or not order("civic_park","civic_visit","park"): return
+	check(Civic.state(c.public,"park").paid,"turn in park clean-up")
+
+func feeding_stations():
+	# Neighbour errands are gated by the five-day story. Exercise the physical
+	# stations with an accepted job, without changing the campaign's rules.
+	c.model.data.home_tasks.parcel_done=true
+	c.model.data.neighbor_jobs={}
+	for key in Jobs.ORDER:
+		if key=="feeding": break
+		c.model.data.neighbor_jobs[key]={"accepted":true,"completed":range(Jobs.JOBS[key].steps),"paid":true}
+	Jobs.visit(c.model,"feeding")
+	c.public=c.model.public_view()
+	c.household_view.update_jobs()
+	for i in 2:
+		var key=Jobs.target("feeding",i)
+		if not await walk(key,approach(key)) or not target(key): return
+		var area=c.targets[key]
+		var allowed=c.Layout.job_space(c,key,p.global_position)
+		Jobs.work(c.model,key,{"id":1,"layout_revision":c.Layout.REVISION,"job_room_valid":allowed})
+		c.public=c.model.public_view()
+		c.household_view.update_jobs()
+		check(area.collision_layer==0 and area.get_parent().get_node("Complete").is_visible_in_tree(),"fill "+key)
+
+func exercise(lodges: Node3D):
+	var kennel=lodges.get_node("BoardingHouse")
+	var office=lodges.get_node("PottingHouse")
+	for pair in [[kennel,c.companions.keeper],[office,c.map.get_node("District/PocketPark/园艺管理员")]]:
+		var clerk=pair[1]
+		var queue=pair[0].get_node("Queue")
+		check(Chart.location(c.map.to_local(queue.global_position))==pair[0].get_node("ShopName").text.replace(" ",""),"map names "+str(pair[0].name))
+		check(clerk.global_position.distance_to(pair[0].get_node("Staff").global_position)<.01 and clerk.global_basis.z.dot(clerk.global_position.direction_to(queue.global_position))>.98,str(pair[0].name)+" staffed and facing customer")
+		check(not c.residential_space.clear_position(c,clerk.global_position),"counter blocks walking through staff")
+		var restored=c.residential_space.restore_position(c,clerk.global_position,queue.global_position)
+		check(c.residential_space.clear_position(c,restored),"old plaza saves recover outside "+str(pair[0].name)+" furniture")
+	var lamps=c.neighborhood_environment.lamps
+	c.neighborhood_environment.sync_clock(c,660,false)
+	var day=lamps.opal.emission_energy_multiplier
+	c.neighborhood_environment.sync_clock(c,1220,true)
+	check(lamps.lodges.size()==4 and lamps.opal.emission_energy_multiplier>day and lamps.lodges[0].light_energy>1.,"porch and room lights follow dusk")
+	c.neighborhood_environment.sync_clock(c,660,false)
+	await garden_job()
+	await walk("potting shed",office.get_node("Interior").global_position)
+	await walk("glasshouse",office.get_node("Seedlings").global_position)
+	await walk("passage",c.ORIGIN+Vector3(-50.82,.19,20.93))
+	if not await arrive("pet_keeper") or not order("pet_keeper","pet","intro"): return
+	var log_entries=c.public.get("dialogue_log",[])
+	check(not log_entries.is_empty() and log_entries.back().speaker=="寄养员 · 阿岚","keeper transcript")
+	var wallet=c.State.Accounts.ensure(c.model.data,c.member_tokens[1])
+	wallet.cents=4000
+	if not order("pet_keeper","pet","buy:hound"): return
+	if not check(c.public.get("companions",{}).has("hound") and wallet.cents==2200,"adopt hound at new counter"): return
+	await feeding_stations()
+	if not target("pet_hound"): return
+	var hound=c.companions.animals.hound
+	check(press(KEY_Q) and c.model.data.companions.hound.mode=="follow","follow command")
+	await walk("sleeping bays",kennel.get_node("Interior").global_position)
+	for i in 240:
+		c.companions.tick(1./60.)
+		await physics_frame
+		if kennel.to_local(hound.global_position).z<-.15: break
+	check(kennel.to_local(hound.global_position).z<-.15,"hound follows through door")
+	await walk("shared yard",c.ORIGIN+Vector3(-41.48,.18,21.28))
+	for i in 240:
+		c.companions.tick(1./60.)
+		await physics_frame
+		if kennel.to_local(hound.global_position).z>2.: break
+	check(kennel.to_local(hound.global_position).z>2.,"hound returns to yard")
+
+func run():
+	var args=OS.get_cmdline_user_args()
+	if "--development" not in args or OS.get_environment("FLOOR_PROTOCOL_QA_DIR").is_empty() or FileAccess.file_exists(SAVE):
+		quit(2); return
+	root.unfocusable=true
+	game=load("res://scenes/main.tscn").instantiate()
+	root.add_child(game)
+	while not game.boot_ready: await process_frame
+	game.pointer=Pointer.new(); game.pointer.setup(game); game.pointer.focused=true
+	c=game.campaign
+	c.model.save_path=SAVE
+	if "--loader" in args: await game.campaign_loading.begin(false)
+	else: game.start_campaign(false)
+	p=game.local_player
+	game.set_process(false); game.set_physics_process(false); c.set_process(false)
+	p.process_mode=Node.PROCESS_MODE_ALWAYS; game.ui_block=false
+	p.position=c.ORIGIN+Vector3(-40.7,.19,21.4)
+	p.target_pos=p.position; p.velocity=Vector3.ZERO
+	nav=c.map.get_node("Navigation").neighborhood_map
+	# The first iteration can publish an empty map before the region worker
+	# commits its polygons. Wait for a projected point on this very plaza.
+	for i in 600:
+		await physics_frame
+		if i%12==0 and NavigationServer3D.map_get_iteration_id(nav)>0:
+			if NavigationServer3D.map_get_closest_point(nav,p.global_position).distance_to(p.global_position)<.3: break
+	print("PARK_NAV iteration=",NavigationServer3D.map_get_iteration_id(nav)," at=",p.global_position-c.ORIGIN," closest=",NavigationServer3D.map_get_closest_point(nav,p.global_position)-c.ORIGIN)
+	var lodges=c.map.get_node_or_null("Buildings/ParkLodges")
+	if check(is_instance_valid(lodges),"park lodges loaded"): await exercise(lodges)
+	print("PARK_LODGES failures=",failures)
+	if failures.is_empty(): game.request_quit()
+	else: quit(1)

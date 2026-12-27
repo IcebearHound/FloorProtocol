@@ -10,6 +10,9 @@ func home(kind: String) -> Vector3:
 	return c.map.to_local(Layout.companion_anchor(c,kind)) if Layout.active(c) else Rules.HOMES[kind]
 func care_point(key: String,legacy: Vector3) -> Vector3:
 	return c.map.to_local(Layout.anchor(c,"PetBoarding/"+key)) if Layout.active(c) else legacy
+func care_yaw(key: String,legacy: float) -> float:
+	if not c.map.has_node("Buildings/ParkLodges"): return legacy
+	return c.map.get_node("PetBoarding/"+key).rotation.y
 func reset(): map_id=0; animals.clear(); butterflies.clear()
 func setup(chapter):
 	c=chapter
@@ -25,15 +28,16 @@ func setup(chapter):
 	var previous=c.map.get_node_or_null("CompanionLife")
 	if previous: c.map.remove_child(previous); previous.queue_free()
 	var root=Node3D.new(); root.name="CompanionLife"; c.map.add_child(root)
-	keeper=load("res://scripts/staff_avatar.gd").new(); keeper.name="PetKeeper"; root.add_child(keeper); keeper.build(false,0,"cast/psx/Character_30_Female"); keeper.position=Vector3(-5.55,-6.4,-42.8); keeper.rotation.y=.4
-	keeper.position=care_point("KeeperPosition",keeper.position)
+	keeper=load("res://scripts/staff_avatar.gd").new(); keeper.name="PetKeeper"; root.add_child(keeper); keeper.build(false,0,"cast/psx/Character_30_Female")
+	keeper.position=care_point("KeeperPosition",Vector3(-5.55,-6.4,-42.8))
+	keeper.rotation.y=care_yaw("KeeperPosition",.4)
 	for kind in Rules.KINDS:
 		var animal=load("res://scripts/campaign/animal_actor.gd").new(); animal.name="Companion_"+kind; root.add_child(animal); animal.build(kind)
 		var saved=c.public.get("companions",{}).get(kind,{})
 		animal.position=Vector3(saved.position[0],saved.position[1],saved.position[2]) if not saved.is_empty() else home(kind)
-		animal.rotation.y=float(saved.get("yaw",0)); animals[kind]=animal; c.targets["pet_"+kind]=animal.area
+		animal.rotation.y=float(saved.get("yaw",care_yaw(kind,0.))); animals[kind]=animal; c.targets["pet_"+kind]=animal.area
 	var lib=preload("res://scripts/asset_library.gd").new()
-	var cat=lib.place(root,"animals/cat",Vector3(-5.8,-6.40,-41.0),.34,1,.8,false); cat.name="PorchCat"
+	var cat=lib.place(root,"animals/cat",Vector3(-5.8,-6.40,-41.0),.34,1,care_yaw("Cat",.8),false); cat.name="PorchCat"
 	cat.position=care_point("Cat",cat.position)
 	for i in 3:
 		var moth=lib.place(root,"animals/butterfly",Vector3(-1+i*.5,-5.2,-32.8),.16,0,0,false); moth.name="GardenButterfly"+str(i)

@@ -73,7 +73,10 @@ func add(text: String,action: String,value: String,station: String):
 	var physical=preload("res://scripts/campaign/physical_items.gd")
 	if action=="five_act" and (physical.GRANTS.has(value) or physical.REQUIRED.has(value)): return
 	if action in ["job_work","radio","help"]: return
-	if action=="civic_visit" and station not in c.State.Civic.SALES: return
+	if action=="civic_visit" and station not in c.State.Civic.SALES:
+		# In the five-day street, E opens the gardener's conversation instead
+		# of performing a legacy handoff. Keep the park job on that counter.
+		if station!="civic_park" or not c.five_day.enabled() or not c.State.Civic.open(c.public): return
 	if action=="job_visit" and not c.five_day.enabled(): return
 	options.append({"text":text,"action":action,"value":value,"station":station if not station.is_empty() else cached_key})
 
@@ -377,7 +380,9 @@ func begin(key: String):
 	speaker.text=str(c.targets[key].get_meta("title","交谈")) if c.targets.has(key) else "交谈"
 	if base=="phone": speaker.text="社区值守台 · 通话中"
 	var character_name=c.State.Voice.speaker(base)
-	if c.five_day.enabled():
+	# The keeper is on duty independently of the active visitor or phone call.
+	var event_dialogue=c.five_day.enabled() and base!="pet_keeper"
+	if event_dialogue:
 		if c.civic_view.SPEAKERS.has(base) and c.five_day.tasks_for(key).is_empty():
 			character_name=str(c.civic_view.SPEAKERS[base]).get_file()
 		else:character_name=c.five_day.speaker(str(c.public.five_day.event))
@@ -386,7 +391,7 @@ func begin(key: String):
 	if not character_name.is_empty(): speaker.text=character_name
 	collect(key,true)
 	var greeting=c.State.Voice.greeting(base,c.public)
-	if c.five_day.enabled(): greeting=""
+	if event_dialogue: greeting=""
 	textbox.present(speaker.text,greeting if not greeting.is_empty() else str(descriptions[0]) if not descriptions.is_empty() else "",key); textbox.show()
 	if not c.five_day.enabled(): c.request("dialogue_begin","",key)
 	refresh_choices()

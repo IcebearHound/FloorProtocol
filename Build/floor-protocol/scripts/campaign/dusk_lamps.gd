@@ -6,6 +6,8 @@ const STREET_GLASS="Lights_01"
 const STREET_EMISSION=2.35
 var road: Array[OmniLight3D]=[]
 var garden: Array[OmniLight3D]=[]
+var lodges: Array[OmniLight3D]=[]
+var opal: StandardMaterial3D
 var lenses: Dictionary={}
 var halos: MultiMeshInstance3D
 var towers: Array[MeshInstance3D]=[]
@@ -28,6 +30,14 @@ func install(map: Node3D,indoor_layer: int):
 			bind_lens(map,mesh,"lantern_lightMAT",1.85,mounts,centers)
 	configure(road,indoor_layer,Color("ffcc8d"))
 	configure(garden,indoor_layer,Color("ffdcaa"))
+	var park=map.get_node_or_null("Buildings/ParkLodges")
+	if park:
+		for lamp in park.find_children("*","OmniLight3D",true,false): lodges.append(lamp)
+		configure(lodges,indoor_layer,Color("ffda9d"))
+		# One local glass material per map. Porch lights have no street halo.
+		for bulbs in park.find_children("Opal","MeshInstance3D",true,false):
+			if not opal: opal=bulbs.get_active_material(0).duplicate()
+			bulbs.set_surface_override_material(0,opal)
 	var batch=MultiMesh.new()
 	batch.transform_format=MultiMesh.TRANSFORM_3D
 	var quad=QuadMesh.new(); quad.size=Vector2.ONE
@@ -100,6 +110,8 @@ func set_level(level: float):
 	previous=level
 	dim(road,level*1.42)
 	dim(garden,level*.74)
+	dim(lodges,lerpf(.52,1.58,level))
+	if opal: opal.emission_energy_multiplier=lerpf(.16,2.7,level)
 	for key in lenses:
 		lenses[key].emission_energy_multiplier=level*(STREET_EMISSION if key==STREET_GLASS else 1.65)
 	halos.visible=level>0.
