@@ -6,7 +6,8 @@ param(
     [ValidateSet('gl_compatibility','forward_plus')][string]$Renderer = 'gl_compatibility',
     [ValidateRange(0,2147483647)][int]$GpuIndex,
     [switch]$Loading,
-    [switch]$Mapping
+    [switch]$Mapping,
+    [switch]$HotPaths
 )
 $ErrorActionPreference = 'Stop'
 $pinAdapter = $PSBoundParameters.ContainsKey('GpuIndex')
@@ -47,6 +48,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
     }
     $prior = @{}
     try {
+        if ($Name -eq 'task_workflow') { $settings.FLOOR_WORKFLOW_QA = $bakeLogs }
         if ($Name -in @('sakura_tunnel','sakura_desk')) {
             # A disposable, offline stand-in. Never run a player's installed
             # client, read their profile or open a public tunnel during QA.
@@ -62,7 +64,7 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
             [Environment]::SetEnvironmentVariable($key,$settings[$key])
         }
         Invoke-Preparation $Name $options $Expected
-        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^PASS grid_' | ForEach-Object Line
+        Select-String -LiteralPath (Join-Path $bakeLogs "$Name.stdout.log") -Pattern $Expected,'^LOAD_METRICS ','^PASS grid_','^SKYLINE_BATCHES ' | ForEach-Object Line
     } catch {
         Get-ChildItem -LiteralPath $bakeLogs -Filter '*.log' |
             Select-String -Pattern 'ERROR:|FAIL|Assertion failed|RID allocations|leaked at exit' |
@@ -79,6 +81,16 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
 Test-Scene 'animation_import' 'ANIMATION_IMPORT sampled=8 failures=\[\]'
 Test-Scene 'loader_handoff' 'LOADER_HANDOFF stages=8 reads=\d+ failures=0'
 Test-Scene 'route_bearing' 'ROUTE_BEARING [1-9]\d* checks; failures=0'
+if ($HotPaths) {
+    # Verify the work we can skip without relying on machine-specific clocks.
+    Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
+    Test-Scene 'task_workflow' 'TASK_WORKFLOW_RESULT [1-9]\d* checks; 0 failures'
+    Test-Scene 'settings_search' 'SETTINGS_SEARCH [1-9]\d* checks 0 failures'
+    Test-Scene 'inventory_projection' 'INVENTORY_PROJECTION [1-9]\d* checks 0 failures'
+    Test-Scene 'equipment_binding' 'BINDING_COMPLETE checks=[1-9]\d* samples=[1-9]\d* failures=0'
+    Test-Scene 'replay_motion' 'REPLAY_MOTION [1-9]\d* frames 0 failures'
+    Test-Scene 'skyline_lods' 'SKYLINE_LODS [1-9]\d* checks 0 failures'
+}
 if ($Mapping) {
     Test-Scene 'sakura_tunnel' 'SAKURA_FRP [1-9]\d* checks; failures=0'
     Test-Scene 'sakura_desk' 'RELAY_END side=host checks=[1-9]\d* failures=0' -Window -GameArgs '--relay-host'
