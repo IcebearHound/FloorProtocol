@@ -153,7 +153,10 @@ func _exit_tree():
 	if not quitting: load("res://scripts/resource_cache_lifecycle.gd").release()
 
 func startup_preparation_allowed() -> bool:
-	return get_tree().current_scene==self and DisplayServer.get_name()!="headless" and not Array(boot_args).any(func(arg): return "-qa" in arg or "-test" in arg or "-net-" in arg or arg in ["--performance","--solo","--metro-demo","--facilities"])
+	return get_tree().current_scene==self and supports_background_loading()
+
+func supports_background_loading() -> bool:
+	return DisplayServer.get_name()!="headless" and not Array(boot_args).any(func(arg): return "-qa" in arg or "-test" in arg or "-net-" in arg or arg in ["--performance","--solo","--metro-demo","--facilities"])
 
 func _ready():
 	ground.game=self

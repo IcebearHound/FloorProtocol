@@ -1,6 +1,9 @@
 extends CanvasLayer
-## Paint the loading plate before compiling scripts or requesting content.
+## Paint the launcher card before compiling scripts or requesting content.
 signal completed(game: Node)
+const Card=preload("res://scripts/menu_preload.gd")
+const READ_END=62.
+const LIGHTS_START=82.
 const MAIN="res://scenes/main.tscn"
 # Room and audio stream through one IO request while a dedicated thread
 # prepares the script graph. Only the main thread builds the scene tree.
@@ -40,6 +43,7 @@ const MEDIA=[
 	"res://assets/prepared/interactions.res"
 ]
 var resources={}
+var card
 var caption: Label
 var progress: ProgressBar
 var closing=false
@@ -59,11 +63,10 @@ func _ready():
 	get_viewport().disable_3d=true
 	get_tree().set_auto_accept_quit(false)
 	get_window().close_requested.connect(close)
-	var panel=ColorRect.new(); panel.color=Color("100e10")
+	var panel=ColorRect.new(); panel.color=Card.BACK
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(panel)
-	var plate=preload("res://scripts/registry_loading_plate.gd").new(); panel.add_child(plate)
-	plate.present("boot")
-	caption=plate.caption; progress=plate.progress; caption.text="读取值班室"
+	card=Card.new(); panel.add_child(card)
+	caption=card.caption; progress=card.progress; caption.text="预加载值班室"
 	start.call_deferred()
 
 func close():
@@ -74,7 +77,10 @@ func close():
 	if DisplayServer.get_name()!="headless": get_window().mode=Window.MODE_MINIMIZED
 
 func step(text: String,value: float):
-	caption.text=text; progress.value=value
+	# The existing desk builders report milestones 85..99. Leave space
+	# after assembly for first-use rendering instead of camping at 99%.
+	caption.text=text
+	progress.value=remap(value,85.,99.,READ_END,LIGHTS_START)
 	await get_tree().process_frame
 
 func read_content() -> String:
@@ -132,20 +138,25 @@ func read_content() -> String:
 				pending=""; media_done+=1
 				continue
 		var done=scripts.count()
-		caption.text="读取值班室" if media_done==0 else "整理值班记录" if done<SCRIPTS.size()/2 else "装订住户档案"
+		if media_done==0: caption.text="预加载值班室"
+		elif done==0: caption.text="读取声音和广播"
+		elif done<SCRIPTS.size()/2: caption.text="整理值班记录"
+		elif not compiled: caption.text="装订住户档案"
+		else: caption.text="读取值班室音效"
 		var room=clampf(media_done+fraction,0.,1.)
 		var media=(maxf(0.,media_done-1.+fraction)/(files.size()-1)) if queued_streams else 0.
-		progress.value=maxf(progress.value,72.*done/SCRIPTS.size()+7.*room+6.*media)
+		progress.value=maxf(progress.value,(READ_END-12.)*done/SCRIPTS.size()+6.*room+6.*media)
 		await get_tree().process_frame
 	if validation>=0:
-		caption.text="核对物件清单"; progress.value=85.
+		caption.text="核对物件清单"; progress.value=READ_END
 		while not WorkerThreadPool.is_task_completed(validation): await get_tree().process_frame
 		WorkerThreadPool.wait_for_task_completion(validation)
 	return fault
 
 func start():
-	# The first sheet must reach a real draw before any heavy work begins.
-	await get_tree().process_frame
+	if DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled:
+		await RenderingServer.frame_post_draw
+	else: await get_tree().process_frame
 	if closing: get_tree().quit(); return
 	var fault=await read_content()
 	if closing: get_tree().quit(); return
@@ -161,6 +172,8 @@ func start():
 	# otherwise retain nodes/resources through engine teardown).
 	while not game.boot_ready: await get_tree().process_frame
 	if closing: close_game(); return
+	if game.phase=="menu" and game.supports_background_loading():
+		game.campaign_loading.preload_common()
 	await step("点亮值班室",99)
 	await warm_menu()
 	# Keep the curtain until the final batch has actually drawn.
@@ -191,8 +204,9 @@ func warm_menu():
 	for i in visuals.size():
 		visuals[i].show()
 		if (i+1)%batch==0:
-			progress.value=99.+.9*(i+1)/visuals.size()
+			progress.value=lerpf(LIGHTS_START,99.,float(i+1)/visuals.size())
 			await get_tree().process_frame
+			if closing: return
 
 func close_game():
 	game.remove_meta("boot_loader")
@@ -200,8 +214,7 @@ func close_game():
 
 func failed(path: String):
 	if closing: get_tree().quit(); return
-	caption.text="启动资源读取失败，请重新启动游戏。"
-	set_process(false)
+	card.fail("启动资源读取失败，请关闭游戏后重试。")
 	push_error("Startup resource failed: "+path)
 	# No pending worker remains, so the error screen can close immediately.
 	get_window().close_requested.disconnect(close)

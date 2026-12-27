@@ -181,6 +181,21 @@ func receive_round(path: String,assemble: bool) -> bool:
 	if ticket!=generation: return false
 	return await prepare_resources(path,ticket,assemble)
 
+func preload_common():
+	# Start after the boot script and media workers have retired. Overlap
+	# the desk's first GPU draws with the inventory check and a single
+	# ordered read of shared types, then their two packed scenes. No save
+	# selection, map instances or chapter state belong to this phase.
+	Cache.begin_check()
+	var paths=Runtime.SHARED.duplicate()
+	if ResourceLoader.exists(FLOOR): paths.append(FLOOR)
+	paths.append(PLATFORM)
+	var job=ScriptBatch.new()
+	# Never hold the menu for speculative work. The normal drain on
+	# entry/quit joins this job; any missing resource is retried on demand.
+	if job.start(paths,"--profile-loading" in OS.get_cmdline_user_args())==OK:
+		script_job=job
+
 func prime(owner):
 	game=owner
 	if early_started_us>0: return

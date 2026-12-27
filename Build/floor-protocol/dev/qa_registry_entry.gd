@@ -82,12 +82,28 @@ func run():
 		if not check(not boot.game,"close before Main while room worker is active"): quit(1); return
 		root.close_requested.emit()
 		return
+	await RenderingServer.frame_post_draw
+	check(not boot.game and boot.card.is_visible_in_tree() and boot.card.progress==boot.progress and boot.progress.value==0.,"launcher card draws before the first read")
+	check(boot.progress.size==boot.card.TRACK.size,"preload track keeps its height above the hint")
+	if "--capture-preload" in args:
+		while boot.progress.value<28.: await process_frame
+		await shot("preload")
+		check(boot.card.amount.text=="%d%%"%floori(boot.progress.value),"preload shows actual resource progress")
+	if "--close-during-preload" in args:
+		while not boot.game or not boot.game.campaign_loading.script_job: await process_frame
+		check(boot.card.is_visible_in_tree() and not boot.game.campaign.active,"closing during shared preload")
+		root.close_requested.emit()
+		return
 	game=await boot.completed
 	measurements.menu_ms=Time.get_ticks_msec()-started
 	check(not root.disable_3d and game.boot_ready and game.menu_stage.camera.current and current_scene==game,"menu owns the rendered scene")
 	check(backwards.is_empty() and last_value==100.,"boot progress completes without a jump back")
 	last_value=-1.
 	var loader=game.campaign_loading
+	var shared=loader.script_job
+	check(shared!=null and (loader.Cache.checked or loader.Cache.task>=0) and not loader.preloading,"shared reads and cache check started before menu handoff")
+	if shared: measurements.shared_at_menu=shared.count()
+	var warm_room=ResourceLoader.get_cached_ref(loader.FLOOR)
 	loader.progress.value_changed.connect(measure)
 	game.pointer=MenuPointer.new(); game.pointer.game=game
 	await process_frame
@@ -103,6 +119,8 @@ func run():
 	RenderingServer.frame_post_draw.connect(observe_draw)
 	if check(is_instance_valid(button) and button.is_visible_in_tree() and press(button),"real Start button accepted a click"):
 		check(await enter(loader,ticket,at)==true,"complete entry inspection")
+		check(shared!=null and not shared.thread.is_started() and shared.fault.is_empty() and loader.resources.has_all([loader.FLOOR,loader.PLATFORM]),"shared job joined and both rooms retained")
+		if warm_room: check(loader.resources.get(loader.FLOOR)==warm_room,"entry reuses the exact floor from preload")
 	RenderingServer.frame_post_draw.disconnect(observe_draw)
 	print("REGISTRY_ENTRY ",JSON.stringify({"times":measurements,"errors":failures,"regressions":backwards.slice(0,5)}))
 	game.request_quit()
