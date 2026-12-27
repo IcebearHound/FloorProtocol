@@ -129,12 +129,6 @@ func reception():
 	files(Vector3(-2.756,.015,-.106),7,2)
 	book(Vector3(-2.032,.015,.048),CLAY,-.154,1.25)
 	mug(Vector3(2.749,.015,-.113),IVORY)
-	# Raised, service-bell profile at the front edge.
-	var p=Vector3(.249,0,.351)
-	turn(p,[Vector2(.115,0),Vector2(.115,.026),Vector2(.092,.04),Vector2(0,.04)],RUBBER)
-	turn(p,[Vector2(.099,.047),Vector2(.096,.085),Vector2(.077,.116),Vector2(.042,.134),Vector2(0,.135)],BRASS,METAL)
-	rod(p+Vector3.UP*.13,p+Vector3.UP*.163,.009,STEEL)
-	rod(p+Vector3.UP*.163,p+Vector3.UP*.173,.036,BRASS)
 	for y in [-.183,-1.27]:
 		box(Vector3(0,y,.444),Vector3(5.996,.049,.043),BRASS,METAL)
 	for i in 9:
