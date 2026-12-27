@@ -2671,7 +2671,12 @@ func fourth_day_lure_route():
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.handbook.page=="monitor" and c.channel=="yard","handoff opens the actual yard camera"): return
 		if not check(c.public.five_day.done.has("handoff"),"actual remote phone hands fixed source to deployed sounding robot"): return
-		if not check(not c.switchboard.takeover.is_visible_in_tree() and c.switchboard.reading[0]=="机载警报","yard monitor waits for actual crossings with the outdoor source live"): return
+		var yard_board=c.switchboard
+		if not check(not yard_board.takeover.is_visible_in_tree() and yard_board.receiver.is_visible_in_tree(),"yard monitor waits for actual crossings with the outdoor source live"): return
+		# The receiver shows separate wall and robot batteries. Only the robot should still sound.
+		var alarm_reading=yard_board.reading
+		if not check(alarm_reading.size()==2 and alarm_reading[0]==-1 and alarm_reading[1]>0 and alarm_reading[1]<=100 and c.public.five_day.world.lure.source=="bot","handoff silences the wall speaker and keeps the charged robot live"): return
+		if not check(yard_board.receiver.accessibility_name=="机载警报 %d%%"%alarm_reading[1],"yard monitor names the active alarm and reports its battery"): return
 		await capture_endpoint("lure-robot-handoff")
 		var recall=c.five_day.lure.fixed_alarm_switch
 		recall.pressed.emit(); recall.pressed.emit()
