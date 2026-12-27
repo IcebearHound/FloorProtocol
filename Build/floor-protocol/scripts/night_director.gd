@@ -159,7 +159,7 @@ func spawn_mimic() -> bool:
 	path.clear()
 	path_clock=1
 	contact.clear()
-	game.broadcast_sound("threat",chosen)
+	game.broadcast_sound("enemy_gaze_find",chosen+Vector3.UP*1.47)
 	game.log_event("凝视客出现",target.name_tag)
 	return true
 

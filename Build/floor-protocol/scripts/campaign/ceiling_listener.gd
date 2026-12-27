@@ -194,7 +194,7 @@ func lintel(p):
 	cue(.73,"rain_tap",anchor*Vector3(.02,.03,0),-8.)
 	cue(1.04,"rain_tap",anchor.origin,-11.)
 	cue(1.59,"bed_drip",anchor*Vector3(-.13,.46,0),-18.)
-	cue(2.39,"alien_077",anchor*Vector3(.07,1.12,.12),-18.)
+	cue(2.39,"enemy_attic_lintel",anchor*Vector3(.07,1.12,.12),-13.)
 	cue(3.18,"step_wet",anchor*Vector3(-.6,1.48,-1.5),-17.)
 	if before<.73 and age>=.73:
 		var pivot=c.door_pivot("home_door")
@@ -240,7 +240,7 @@ func slit(p):
 	cue(.68,"step_wet",anchor*Vector3(-.67,0,-1.4),-17.)
 	cue(1.81,"step_wet",anchor*Vector3(-.37,0,-.86),-14.)
 	cue(3.47,"locker_tap",anchor.origin,-10.)
-	cue(4.04,"five_reverse_breath",anchor.origin,-22.)
+	cue(4.04,"enemy_attic_slit",anchor.origin,-15.)
 	cue(5.16,"step_scrape",anchor*Vector3(.44,.34,-.31),-16.)
 	cue(6.32,"rain_tap",anchor*Vector3(.36,.41,.16),-11.)
 	if age<.96 or age>5.36: puppet.hide(); return
@@ -304,7 +304,7 @@ func hang(p,dt: float):
 	var steady=Vector3(.027*sin(age*2.01),.032*sin(age*2.4)+(1.-fall)*(1.92 if stair else 1.43),.06*fall)
 	var at=anchor*steady
 	if stair:
-		cue(.01,"alien_013",anchor*Vector3(-.07,.58,1.21),-15.)
+		cue(.01,"enemy_attic_draw",anchor*Vector3(-.07,.58,1.21),-12.)
 		cue(.55,"step_wet",anchor*Vector3(.24,.79,.13),-12.)
 	else:
 		cue(.14,"step_scrape",anchor.origin,-15.)
@@ -331,7 +331,7 @@ func hang(p,dt: float):
 			approach=eye+toward*(.397 if c.game.head_bob else .56)
 			if decision=="dart" and not c.game.clear_line(launch,approach): decision="passed"
 			var hit=decision=="dart"
-			c.game.sound.spatial("alien_079" if hit else "cloth",launch,-12. if hit else -13.)
+			c.game.sound.spatial("cloth",launch,-10. if hit else -13.)
 	var snap=0.
 	var retreat=0.
 	if not decision.is_empty():
@@ -339,14 +339,14 @@ func hang(p,dt: float):
 		var dart=decision=="dart"
 		if dart:
 			snap=smoothstep(.0,.186 if c.game.head_bob else .39,since)
-			cue(decided+.16,"alien_071",approach,-11.)
+			cue(decided+.16,"enemy_attic_dart",approach,-10.)
 			cue(decided+.23,"attack_breath",approach,-18.)
 		var pause=.55 if dart else .18
 		retreat=smoothstep(pause,pause+.39,since)
 		at=launch.lerp(approach,snap*(1.-retreat))+Vector3.UP*retreat*3.7
 		if dart and retreat==0. and (at-eye).dot((launch-approach).normalized())<.28:
 			end(); return
-		cue(decided+pause+.14,"alien_077",launch+Vector3.UP*.6,-16.)
+		cue(decided+pause+.14,"enemy_attic_flee",launch+Vector3.UP*.6,-13.)
 		cue(decided+pause+.83,"rain_tap",launch+Vector3.UP*1.14,-12.)
 		if since>pause+.97:
 			end(); return

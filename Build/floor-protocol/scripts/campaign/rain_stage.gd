@@ -18,6 +18,7 @@ var elapsed=0.
 var step_count=0
 var white=false
 var second=false
+var last_hold=-10.
 var anchor=Vector3.ZERO
 var across=Vector3.ZERO
 var wave=0.
@@ -68,18 +69,26 @@ func signal_mode(s: Dictionary):
 		"wake":
 			fx.spatial("step_scrape",at,-10.)
 			if not white: ring(.426,-10.)
-		"held": fx.spatial("cloth",at+Vector3.UP*.88,-9.)
+		"held":
+			fx.spatial("cloth",at+Vector3.UP*.88,-9.)
+			if elapsed-last_hold>3.:
+				last_hold=elapsed
+				fx.spatial("enemy_umbrella_hold",coat.head.global_position,-13.,coat.head)
 		"call":
 			second=false; wave=.001
 			ring(.655,-6.)
-		"listen": fx.spatial("attack_breath",at,-9.)
+		"listen": fx.spatial("enemy_keeper_listen",coat.head.global_position,-8.,coat.head)
 		"lost":
 			wave=0.
 			fx.spatial(Ground.splash(step_count+1),at-Vector3.UP*.91,-15.)
 		"snatch":
-			if white: ring(.413,-7.)
-			fx.spatial("porter_stalker" if white else "alien_013",at,-12.)
-		"rush": fx.spatial("step_scrape",at,-9.)
+			if white:
+				ring(.413,-7.)
+				fx.spatial("porter_stalker",at,-12.)
+			else: fx.spatial("enemy_umbrella_draw",coat.head.global_position,-10.,coat.head)
+		"rush":
+			fx.spatial("step_scrape",at,-9.)
+			fx.spatial("enemy_keeper_rush" if white else "enemy_umbrella_rush",coat.head.global_position,-9.,coat.head)
 		"miss": fx.spatial("attack_fall",at,-12.)
 		"hit": fx.spatial("attack_grab",at,-15.)
 		"retreat":

@@ -107,7 +107,7 @@ func advance(p,dt: float) -> bool:
 			Guest.friction(guest,Vector3.UP*1.36,TAUT,6.,-8.,1.48/run_at)
 		if glare>run_at-.38 and not racing:
 			racing=true
-			c.game.sound.spatial("attack_breath",chest,-15.)
+			c.game.sound.spatial("enemy_wick_draw",chest,-10.,guest)
 		if hold<0.:
 			if lit:
 				bearing=toward.normalized()

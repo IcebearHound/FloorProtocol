@@ -2,6 +2,8 @@ extends Node
 signal skill_check_cue(kind: String)
 const Hearing=preload("res://scripts/nearby_sounds.gd")
 var bearings: Control
+const EnemyVoices=preload("res://scripts/enemy_voices.gd")
+var enemies=EnemyVoices.new()
 
 var game: Node
 var samples={}
@@ -59,6 +61,7 @@ static func effects(ids: Array) -> Dictionary:
 	for key in field+preload("res://scripts/world_interaction_audio.gd").CUES.keys():
 		paths[key]="res://assets/audio/field/%s.wav"%key
 	paths.merge(preload("res://scripts/shoe_contact.gd").paths())
+	paths.merge(EnemyVoices.paths())
 	return paths
 
 static func tracks() -> Dictionary:
@@ -173,12 +176,14 @@ func prepare_effect_pools():
 		player.finished.connect(finish_effect_voice.bind(player))
 
 func finish_effect_voice(player):
+	enemies.attached.erase(player)
 	voices.erase(player)
 	if is_instance_valid(player):
 		player.stream=null
 		player.set_meta("sfx_key",""); player.set_meta("sfx_priority",-1)
 
 static func effect_priority(key: String) -> int:
+	if key.begins_with("enemy_"): return 2 if EnemyVoices.urgent(key) else 1
 	if key.begins_with("step") or key in ["work","cloth","click"]: return 0
 	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","handset","lift_chime","door_pound","metro_arrival","metro_chime","metro_depart"]: return 2
 	return 1
@@ -228,11 +233,13 @@ func skill_check_sound(kind: String):
 	if kind in ["warning","good","great","miss"]:
 		effect("skill_check_"+kind,-13 if kind=="warning" else -18)
 
-func spatial(key: String,pos: Vector3,volume: float=-10):
+func spatial(key: String,pos: Vector3,volume: float=-10,source: Node3D=null):
 	var priority=effect_priority(key)
 	if key=="threat":
 		key="alien_%03d" % sfx_ids.pick_random()
 		volume-=7
+	elif key.begins_with("enemy_") and EnemyVoices.Voice.active_players>0:
+		volume-=4. if priority==2 else 6.
 	if not samples.has(key): return
 	# Inaudible sources do not consume a voice or displace nearby feedback.
 	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)>22: return
@@ -244,6 +251,9 @@ func spatial(key: String,pos: Vector3,volume: float=-10):
 	p.pitch_scale=.65 if key.begins_with("locker_") else 1.0
 	p.volume_db=volume
 	p.global_position=pos
+	if key.begins_with("enemy_"):
+		p.pitch_scale=1.+.017*float(voice_serial%5-2)
+		enemies.attach(self,p,source)
 	p.play()
 	if p.playing: mark_spatial_cue(key,pos,volume)
 
@@ -265,6 +275,7 @@ func mark_spatial_cue(key: String,pos: Vector3,volume: float):
 
 func _process(delta):
 	clock+=delta
+	if game: enemies.update(self)
 	music_clock+=delta
 	if is_instance_valid(music_a): update_music(delta)
 	if is_instance_valid(drone):
@@ -345,7 +356,7 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
-	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_"):
+	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 
 static func chapter_music(view: Dictionary) -> Dictionary:

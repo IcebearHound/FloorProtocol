@@ -256,7 +256,9 @@ func tick(delta: float):
 				m.heading=(p.position-m.pos).normalized(); m.yaw=atan2(m.heading.x,m.heading.z)
 				if s.get("campaign_mode",false) and Porter.Uniform.DYES.has(m.kind):
 					game.broadcast_sound("porter_"+m.kind,m.pos+Vector3.UP*1.4)
-				else: game.broadcast_sound("threat",m.pos)
+				else:
+					var call_key="enemy_brute_draw" if m.kind=="brute" else "enemy_"+m.kind+"_strike"
+					game.broadcast_sound(call_key,m.pos+Vector3.UP*1.47)
 			else:
 				m.mode="run"
 				move_actor(slot,m,p.position,3.5 if m.kind=="listener" else 2.7,delta)

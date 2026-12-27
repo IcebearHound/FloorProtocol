@@ -59,8 +59,8 @@ class Block extends Node3D:
 	var hits=0
 	func _ready():
 		root=self; c=self; game=self; five_day=self; vitals=self; sound=self
-	func spatial(key: String,point: Vector3,_volume: float):
-		cues.append([key,point])
+	func spatial(key: String,point: Vector3,_volume: float,source: Node3D=null):
+		cues.append([key,point,source])
 	func approach(id: String) -> Vector3:
 		return Vector3(0,0,94) if id=="home_door" else Vector3.ZERO
 	func clear_line(a: Vector3,b: Vector3) -> bool:
@@ -326,6 +326,7 @@ func wick_lane():
 		runner.camera.look_at(event.origin+Vector3.UP*1.39)
 		for i in ceili((event.run_at+1.96)/DT): event.advance(runner,DT)
 		expect(event.racing and event.speed>4.9 and not site.cues.is_empty(),"an actual cone starts the run and its footfalls")
+		expect(site.cues.filter(func(cue): return cue[0]=="enemy_wick_draw" and cue[2]==person).size()==1,"one intake from the figure, not the lamp")
 		var point=person.position
 		var along=event.bearing
 		runner.lamp.rotation.y=PI*.34

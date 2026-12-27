@@ -22,7 +22,15 @@ class Game extends Node3D:
 	var state={"elapsed":0.0}
 	var sound=self
 	var cues=[]
-	func spatial(key,pos,_level): cues.append([key,pos])
+	var game=self
+	var campaign
+	var phase="playing"
+	var clock=0.
+	var throats=preload("res://scripts/enemy_voices.gd").new()
+	var calls=[]
+	func spatial(key,pos,_level,source=null):
+		if source!=null: calls.append([key,source])
+		else: cues.append([key,pos])
 	func clear_line(a: Vector3,b: Vector3) -> bool:
 		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,9)).is_empty()
 class Health extends RefCounted:
@@ -55,6 +63,7 @@ func branch(server: bool):
 	game.process_mode=Node.PROCESS_MODE_DISABLED; root.add_child(game)
 	var api=SceneMultiplayer.new(); set_multiplayer(api,game.get_path())
 	var c=Chapter.new(); c.name="Chapter"; c.game=game; game.add_child(c)
+	game.campaign=c; c.rides.c=c
 	c.enabled=true; c.active=true; c.furniture.c=c; c.wardrobe.c=c; c.wardrobe.reset()
 	c.five_day.c=c; c.vitals=Health.new()
 	c.panel=PanelContainer.new(); c.add_child(c.panel); c.panel.hide()
@@ -85,6 +94,8 @@ func sync(reliable=false):
 	for c in [host,guest]:
 		var b=c.five_day.actors.visitor
 		b.pursuit.present(c,b,c.public.five_day.world.actors.visitor)
+		c.game.clock=maxf(c.game.clock+.01,c.public.total_time)
+		c.game.throats.update(c.game)
 		c.survival.close_call.present(c,c.game.local_player,true)
 
 func act(now: float):
@@ -114,6 +125,9 @@ func run():
 	check(guest.five_day.actors.visitor.actions==["windup"] and guest.game.cues.size()==1,"guest hears and sees one buildup")
 	await sync()
 	check(guest.game.cues.size()==1,"repeated snapshots do not repeat the breath")
+	for c in [host,guest]:
+		var actor=c.five_day.actors.visitor
+		check(c.game.calls==[["enemy_visitor_find",actor],["enemy_visitor_strike",actor]],"one cry per transition, attached to this peer's visitor")
 	host.game.players[remote].position.z=3
 	act(10.6); await sync()
 	check(guest.game.local_player.health==100 and guest.public.five_day.world.actors.visitor.tell.phase=="miss","defender leaves reach; miss arrives without damage")
