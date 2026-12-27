@@ -138,7 +138,10 @@ func run():
 	check(Protection.sealed_window(at_work,"bath_window") and not Protection.sealed_window(at_work,"interior_Door_005"),"only the sealed leaf loses its normal interaction")
 	for event in Rules.catalog():
 		view=model_for(event).public_view()
+		var ids={}
 		for row in Rules.current(view).tasks:
+			check(not ids.has(row.id) and not row.station.is_empty(),"unique task and nonempty station: "+event+"/"+row.id)
+			ids[row.id]=true
 			var expected=.8 if event=="D3-05" and row.id in Workflow.INSPECTIONS else .9 if event=="D4-04" and row.id in ["patch_back","patch_side"] else 0.0
 			check(is_equal_approx(Workflow.inspection_seconds(view,row.id),expected),"observation simplification is scoped: "+event+"/"+row.id)
 	model=model_for("D4-04"); model.data.five_day.world={"night":{"broken":false,"glass_fixed":false},"window":{"broken":false,"boarded":false}}
@@ -209,12 +212,17 @@ func run():
 	check(chapter.handbook.unscoped_destination()=="" and chapter.goal_text().contains("订购社区现货"),"phone reservation is shown in HUD without pointing at community landline")
 	var work=chapter.public.five_day
 	for id in ["order","pickup","food","water","board_east"]: work.done[id]=true
+	check(chapter.five_day.tasks_for("").is_empty() and chapter.five_day.tasks_for("five_board_east").is_empty(),"no physical prompt on empty aim or finished work")
+	var north=chapter.five_day.tasks_for("five_board_north")
+	check(north==Rules.tasks(chapter.public,"five_board_north") and north.size()==1 and north[0].title.contains("2 扇"),"physical and notebook tasks share the current linked-blind count")
 	for spec in [["five_board_east",2],["five_board_north",5],["five_board_entry_side",8],["five_board_south",1]]:
 		var node=Node3D.new(); runtime.add_child(node); node.position.x=spec[1]; chapter.targets[spec[0]]=node
 	chapter.handbook.tracked_place="five_board_east"; chapter.handbook.tracked_event="D4-02"
 	work.holds.board_north={"actor":2,"progress":1}
 	check(chapter.handbook.unscoped_destination()=="five_board_entry_side" and chapter.task_focus.current(chapter).id=="board_entry_side","completed floor point skips occupied neighbour and nearer off-floor work")
 	work.done.board_entry_side=true
+	var remaining=chapter.five_day.tasks_for("five_board_north")
+	check(remaining==Rules.tasks(chapter.public,"five_board_north") and remaining.size()==1 and remaining!=north,"same-frame progress updates the targeted row without mutating its previous result")
 	check(chapter.handbook.unscoped_destination()=="five_board_south" and chapter.handbook.tracked_place.is_empty(),"no free work on selected floor releases it without stealing another player's job")
 	chapter.handbook.tracked_place="five_board_east"; chapter.handbook.tracked_event=""
 	check(chapter.handbook.unscoped_destination()=="five_board_east","ordinary map landmark is not converted into construction tracking")

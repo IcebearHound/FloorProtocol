@@ -379,14 +379,15 @@ func approach(station: String) -> Vector3:
 
 func tasks_for(key: String) -> Array:
 	var list=[]
-	if not enabled(): return list
+	# Empty aim is not a wildcard here: every physical task has a station.
+	if key.is_empty() or not enabled(): return list
 	if c.public.five_day.event in ["D3-05","D3-06","D4-02","D4-03","D4-04"] and key in preparation.sleep.BEDS: key="bed"
-	for task in Rules.tasks(c.public):
+	for task in Rules.available_rows(c.public):
 		if task.station in phone.STATIONS: continue
 		if c.public.five_day.event=="D5-04" and task.id=="bar":
 			var brace=c.public.five_day.world.get("hatch_brace",{})
 			if brace.get("mode","")!="carried" or int(brace.holder)!=c.game.local_player.peer_id: continue
-		if physical_key(task.station)==key: list.append(task)
+		if physical_key(task.station)==key: list.append(Rules.resolve_task(c.public,task))
 	return list
 
 func narrative_station(key: String) -> bool:

@@ -89,44 +89,51 @@ static func boarding_seconds(f: Dictionary) -> float:
 
 static func find_task(data: Dictionary,task_id: String) -> Dictionary:
 	for task in current(data).get("tasks",[]):
-		if task.id==task_id:
-			# Keep the first installation tactile. Once a resident has done
-			# one pane, repeat fittings take a single short deliberate hold.
-			if data.five_day.event=="D4-02" and task_id.begins_with("board_"):
-				var board=task.duplicate()
-				board.seconds=boarding_seconds(data.five_day)
-				var count=Work.count_left(data.five_day,task_id)
-				if count>1:
-					board.title=("客厅" if task_id in Work.FRONT else "卧室")+"联动帘 · 拉下 %d 扇"%count
-				elif task_id=="board_west_front": board.title="手动拉下西卧室北窗的木帘"
-				return board
-			if data.five_day.event=="D4-04" and task_id.begins_with("sweep_"):
-				var check_room=task.duplicate()
-				check_room.seconds=.75
-				return check_room
-			if data.five_day.event=="D4-04" and task_id in ["patch_back","patch_side"] and not Work.patch_needed(data,task_id.trim_prefix("patch_")):
-				var inspection=task.duplicate(true)
-				inspection.mode="interact"
-				inspection.title="确认后门原封板完整" if task_id=="patch_back" else "确认侧窗原封板完整"
-				return inspection
-			if data.five_day.event=="D1-03" and task_id=="board":
-				var physical=task.duplicate(true)
-				var mode=data.five_day.get("world",{}).get("emergency_boards",{}).get("mode","cabinet")
-				physical.title="固定侧窗应急板" if mode=="held" else "捡回应急板" if mode=="ground" else "去玄关柜拿应急板"
-				return physical
-			if data.five_day.event=="D3-06" and task_id in ["breach","chicken"]:
-				var physical=task.duplicate(true); var night=data.five_day.get("world",{}).get("night",{})
-				physical.title=("查看后门玻璃与加固框" if night.get("broken",false) else "留意后门附近的动静") if task_id=="breach" else "留意车库内的动静" if night.get("started",false) else "和队友留在屋内，查看车库内门"
-				return physical
-			if data.five_day.event=="D4-02" and task_id=="water" and Run.parts_missing(data)>0:
-				var quote=task.duplicate()
-				var shortage=Run.parts_missing(data)
-				quote.title="便利店补货 · 维修件 ×%d"%shortage
-				return quote
-			if data.five_day.event=="D1-05" and task_id=="flashlight" and int(data.supplies.get("flashlight",0))>0:
-				var owned=task.duplicate(true); owned.title="请店长检查现有手电并现场试亮"; return owned
-			return task
+		if task.id==task_id: return resolve_task(data,task)
 	return {}
+
+# The catalog is immutable. Only project a copy for rows whose presentation
+# or interaction really depends on this snapshot.
+static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
+	var event: String=data.five_day.event
+	var task_id: String=task.id
+	# Keep the first installation tactile. Once a resident has done
+	# one pane, repeat fittings take a single short deliberate hold.
+	if event=="D4-02" and task_id.begins_with("board_"):
+		var board=task.duplicate()
+		board.seconds=boarding_seconds(data.five_day)
+		var count=Work.count_left(data.five_day,task_id)
+		if count>1:
+			board.title=("客厅" if task_id in Work.FRONT else "卧室")+"联动帘 · 拉下 %d 扇"%count
+		elif task_id=="board_west_front": board.title="手动拉下西卧室北窗的木帘"
+		return board
+	if event=="D4-04" and task_id.begins_with("sweep_"):
+		var check_room=task.duplicate()
+		check_room.seconds=.75
+		return check_room
+	if event=="D4-04" and task_id in ["patch_back","patch_side"] and not Work.patch_needed(data,task_id.trim_prefix("patch_")):
+		var inspection=task.duplicate(true)
+		inspection.mode="interact"
+		inspection.title="确认后门原封板完整" if task_id=="patch_back" else "确认侧窗原封板完整"
+		return inspection
+	if event=="D1-03" and task_id=="board":
+		var physical=task.duplicate(true)
+		var mode=data.five_day.get("world",{}).get("emergency_boards",{}).get("mode","cabinet")
+		physical.title="固定侧窗应急板" if mode=="held" else "捡回应急板" if mode=="ground" else "去玄关柜拿应急板"
+		return physical
+	if event=="D3-06" and task_id in ["breach","chicken"]:
+		var physical=task.duplicate(true); var night=data.five_day.get("world",{}).get("night",{})
+		physical.title=("查看后门玻璃与加固框" if night.get("broken",false) else "留意后门附近的动静") if task_id=="breach" else "留意车库内的动静" if night.get("started",false) else "和队友留在屋内，查看车库内门"
+		return physical
+	if event=="D4-02" and task_id=="water":
+		var shortage=Run.parts_missing(data)
+		if shortage<=0: return task
+		var quote=task.duplicate()
+		quote.title="便利店补货 · 维修件 ×%d"%shortage
+		return quote
+	if event=="D1-05" and task_id=="flashlight" and int(data.supplies.get("flashlight",0))>0:
+		var owned=task.duplicate(true); owned.title="请店长检查现有手电并现场试亮"; return owned
+	return task
 
 static func applicable(data: Dictionary,task: Dictionary) -> bool:
 	var branches=data.five_day.branches
@@ -134,8 +141,9 @@ static func applicable(data: Dictionary,task: Dictionary) -> bool:
 	# return to a vanished visitor or pretend the player observed that clue.
 	if data.five_day.event=="D1-02" and task.id in ["question","pressure","threshold"] and branches.has("invitation"): return false
 	if data.five_day.event=="D2-01" and task.id=="label" and branches.get("courier","")=="open": return false
-	for key in task.get("when",{}):
-		if branches.get(key)!=task.when[key]: return false
+	if task.has("when"):
+		for key in task.when:
+			if branches.get(key)!=task.when[key]: return false
 	return true
 
 static func available(data: Dictionary,task: Dictionary) -> bool:
@@ -153,17 +161,23 @@ static func available(data: Dictionary,task: Dictionary) -> bool:
 	if f.event=="D5-05" and task.id=="correction" and not f.correction_published: return false
 	return true
 
-static func tasks(data: Dictionary,station: String="") -> Array:
+# Filter and order once, without looking up every matching ID again. World
+# prompts can select their physical station before building dynamic titles.
+static func available_rows(data: Dictionary,station: String="") -> Array:
 	if not active(data): return []
 	var result=[]
 	for task in current(data).tasks:
 		if (not station.is_empty() and task.station!=station) or not available(data,task): continue
-		var entry=find_task(data,str(task.id))
 		# A teammate can still make the call. Don't send someone who has
 		# just opened the door upstairs to the computer during the chase.
 		if station.is_empty() and data.five_day.event=="D4-01" and task.id in ["escape","slit"]:
-			result.push_front(entry)
-		else: result.append(entry)
+			result.push_front(task)
+		else: result.append(task)
+	return result
+
+static func tasks(data: Dictionary,station: String="") -> Array:
+	var result=available_rows(data,station)
+	for i in result.size(): result[i]=resolve_task(data,result[i])
 	return result
 
 # A decision is one situation, not two instructions to obey in succession.
