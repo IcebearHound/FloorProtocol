@@ -44,14 +44,9 @@ func build(gate: Node3D):
 		var anchor=left if side<0 else right
 		var leaf=Node3D.new(); leaf.name="FoldingLeft" if side<0 else "FoldingRight"; gate.add_child(leaf)
 		var span=absf(middle-anchor)
-		var parts={"node":leaf,"anchor":anchor,"sign":-side,"span":span,"posts":[],"bars":[]}
-		for i in CELLS+1:
-			parts.posts.append(box(leaf,Vector3(.055,1.5,.07),metal))
-		for i in CELLS:
-			for z in [-.16,.16]:
-				for diagonal in [-1,1]:
-					var bar=box(leaf,Vector3(.035,1,.035),metal)
-					parts.bars.append({"mesh":bar,"cell":i,"z":z,"diagonal":diagonal})
+		var parts={"node":leaf,"anchor":anchor,"sign":-side,"span":span}
+		parts.posts=lattice(leaf,"Uprights",Vector3(.055,1.5,.07),metal,CELLS+1)
+		parts.bars=lattice(leaf,"Crossbars",Vector3(.035,1,.035),metal,CELLS*4)
 		var head=box(leaf,Vector3(.23,1.55,.52),metal); parts.head=head
 		var body=AnimatableBody3D.new(); body.name="GateBarrier"; body.collision_layer=1; body.collision_mask=0; body.sync_to_physics=false; body.set_meta("compound_gate",key); leaf.add_child(body)
 		var collider=CollisionShape3D.new(); collider.shape=BoxShape3D.new(); body.add_child(collider); parts.body=body; parts.collider=collider
@@ -74,19 +69,39 @@ func build(gate: Node3D):
 func box(parent: Node3D,size: Vector3,material: Material) -> MeshInstance3D:
 	var mesh=MeshInstance3D.new(); mesh.mesh=BoxMesh.new(); mesh.mesh.size=size; mesh.material_override=material; parent.add_child(mesh); return mesh
 
+# The moving lattice cannot use a static shadow batch: it breaks apart
+# on the first motion. Keep two instance streams per hinged half, and
+# leave the drive, barrier, signs and switches on their original nodes.
+func lattice(parent: Node3D,label: String,size: Vector3,metal: Material,count: int) -> MultiMesh:
+	var mesh=BoxMesh.new(); mesh.size=size
+	var copies=MultiMesh.new(); copies.transform_format=MultiMesh.TRANSFORM_3D
+	copies.mesh=mesh; copies.instance_count=count
+	var node=MultiMeshInstance3D.new(); node.name=label
+	node.multimesh=copies; node.material_override=metal; parent.add_child(node)
+	return copies
+
 func pose(row: Dictionary,opening: float):
 	if row.get("last_opening",-1.0)==opening: return
 	row.last_opening=opening
 	for leaf in row.leaves:
 		var span=lerpf(float(leaf.span),.65,opening); var step=span/CELLS
-		for i in CELLS+1: leaf.posts[i].position=Vector3(leaf.anchor+leaf.sign*step*i,.8,0)
+		var posts: MultiMesh=leaf.posts; var bars: MultiMesh=leaf.bars
+		var start: float=leaf.anchor; var stride: float=leaf.sign*step
+		for i in CELLS+1:
+			posts.set_instance_transform(i,Transform3D(Basis.IDENTITY,Vector3(start+stride*i,.8,0)))
 		# Crossed rigid bars pivot as the wheeled uprights draw together.
 		var length=sqrt(pow(float(leaf.span)/CELLS,2)+.72*.72)
 		var height=sqrt(maxf(.01,length*length-step*step))
-		for bar in leaf.bars:
-			bar.mesh.position=Vector3(leaf.anchor+leaf.sign*step*(bar.cell+.5),.8,bar.z)
-			bar.mesh.scale.y=length
-			bar.mesh.rotation.z=-atan2(leaf.sign*step,bar.diagonal*height)
+		var stretch=Basis.from_scale(Vector3(1,length,1))
+		var down=Basis(Vector3.BACK,-atan2(stride,-height))*stretch
+		var up=Basis(Vector3.BACK,-atan2(stride,height))*stretch
+		for i in CELLS:
+			var at=Vector3(start+stride*(i+.5),.8,-.16)
+			bars.set_instance_transform(i*4,Transform3D(down,at))
+			bars.set_instance_transform(i*4+1,Transform3D(up,at))
+			at.z=.16
+			bars.set_instance_transform(i*4+2,Transform3D(down,at))
+			bars.set_instance_transform(i*4+3,Transform3D(up,at))
 		leaf.head.position=Vector3(leaf.anchor+leaf.sign*span,.8,0)
 		leaf.body.position=Vector3(leaf.anchor+leaf.sign*span*.5,.8,0)
 		leaf.collider.shape.size=Vector3(span+.23,1.6,.52)

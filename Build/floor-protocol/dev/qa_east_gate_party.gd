@@ -104,6 +104,33 @@ func add_player(id,at):
 	c.game.players[id]=p; c.member_tokens[id]=str(id).repeat(64); return p
 func reset_gate():
 	var f=c.model.data.five_day; f.holds={}; w.inputs={}; c.compound_gates.state(w.camp.KEY).opening=1; view(); w.camp.visuals()
+
+func check_lattice():
+	var gate=c.compound_gates
+	var row=gate.gates[w.camp.KEY]
+	for opening in [0.,.375,1.]:
+		gate.pose(row,opening)
+		for leaf in row.leaves:
+			var span=lerpf(leaf.span,.65,opening)
+			var stride=leaf.sign*span/gate.CELLS
+			var posts=leaf.node.get_node("Uprights").multimesh
+			var bars=leaf.node.get_node("Crossbars").multimesh
+			check(posts.instance_count==gate.CELLS+1 and bars.instance_count==4*gate.CELLS,"two streams retain every upright and brace")
+			check(is_equal_approx(leaf.head.position.x,leaf.anchor+leaf.sign*span) and is_equal_approx(leaf.collider.shape.size.x,span+.23),"moving drive and blocking width agree")
+			# The dummy renderer has no instance transform readback.
+			if DisplayServer.get_name()=="headless": continue
+			var joined=true
+			for i in gate.CELLS:
+				var left=posts.get_instance_transform(i).origin
+				var right=posts.get_instance_transform(i+1).origin
+				if not is_equal_approx(right.x-left.x,stride): joined=false
+				for j in 4:
+					var bar=bars.get_instance_transform(4*i+j)
+					var at=(left+right)*.5+Vector3.BACK*(-.16 if j<2 else .16)
+					if not bar.origin.is_equal_approx(at) or not is_equal_approx(bar.basis.y.x,stride) or (bar.basis.y.y>0)!=(j%2==1): joined=false
+			check(joined,"both crossed pairs still meet each pair of uprights")
+	gate.pose(row,gate.state(w.camp.KEY).opening)
+
 func run():
 	w.c=c; w.root=Node3D.new(); root.add_child(w.root); c.map=Node3D.new(); w.root.add_child(c.map)
 	c.model.begin_five_day(81432); Rules.enter(c.model,"D3-04"); c.model.data.five_day.world={"actors":{},"cargo":{}}; view()
@@ -117,6 +144,7 @@ func run():
 	var gate=Node3D.new(); gate.name="G-E"; gate.position=Vector3(35.2,0,0); gate.rotation.y=PI/2; c.map.add_child(gate)
 	var source=MeshInstance3D.new(); source.mesh=BoxMesh.new(); source.mesh.size=Vector3(12,1.6,.52); source.position.y=.8; gate.add_child(source); c.compound_gates.build(gate)
 	w.camp.setup(w); w.camp.initialize("D3-04")
+	check_lattice()
 	var f=c.model.data.five_day; var state=f.world.camp; f.done={"arrive":true,"track":true}; state.started=true; state.cleared=true; view()
 	var p1=add_player(1,Vector3(33,0,1.7)); var p2=add_player(2,Vector3(33,0,2.5))
 	await physics_frame; await physics_frame
