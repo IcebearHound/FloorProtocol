@@ -108,6 +108,8 @@ if ($Mapping) {
 if ($Play) {
     if ($Renderer -eq 'gl_compatibility') {
         Test-Scene 'local_light_sets' 'LOCAL_LIGHT_SETS 40 checks 0 failures' -Window
+    } else {
+        Test-Scene 'shadow_reuse' 'SHADOW_REUSE 7 checks 0 failures' -Window
     }
     Test-Scene 'registry_entry' 'REGISTRY_ENTRY .*"errors":\[\].*"regressions":\[\]' -Window
     Test-Scene 'deposit_imprint' 'IMPRINT \d+ failures=0' -Window

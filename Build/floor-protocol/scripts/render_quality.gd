@@ -63,6 +63,10 @@ static func read(config: ConfigFile, level: int) -> Dictionary:
 			edit(level, edits, key, config.get_value("detail", key))
 	return edits
 
+# The renderer owns one global shadow kernel. In Forward+, even setting
+# the current filter again waits for and clears every scene pipeline.
+static var forward_shadow_filter := -1
+
 # Keep Forward+ on the single sample used by CCTV. Switching MSAA on
 # the street can otherwise stall the first live camera frame.
 static func viewport(view: Viewport, level: int, edits: Dictionary = {}, fsr2: Fsr2 = null):
@@ -92,8 +96,10 @@ static func viewport(view: Viewport, level: int, edits: Dictionary = {}, fsr2: F
 	view.positional_shadow_atlas_size = atlas
 	RenderingServer.directional_shadow_atlas_set_size(atlas, true)
 	var shadow_filter = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][value(level, edits, "softness")]
-	RenderingServer.directional_soft_shadow_filter_set_quality(shadow_filter)
-	RenderingServer.positional_soft_shadow_filter_set_quality(shadow_filter)
+	if not forward or forward_shadow_filter != shadow_filter:
+		RenderingServer.directional_soft_shadow_filter_set_quality(shadow_filter)
+		RenderingServer.positional_soft_shadow_filter_set_quality(shadow_filter)
+		if forward: forward_shadow_filter = shadow_filter
 
 # Close-ups have an independent transparent or composited image. Keep
 # their silhouette clean without changing sample count or scaling 2D text.
