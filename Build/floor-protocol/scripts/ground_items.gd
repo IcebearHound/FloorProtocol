@@ -21,7 +21,7 @@ static func span(item: String) -> float:
 	match item:
 		"window_boards","hatch_bar","hatch_brace","contaminated_parcel","dirty_canvas": return .56
 		"clinic_crate","well_toolbox","evac_toolbox","parcel","replacement_glass","spiderbot": return .48
-		"portable_power","water_cargo","care_kit","medical_kit","case": return .42
+		"sealed_file","portable_power","water_cargo","care_kit","medical_kit","case": return .42
 		"terminal","tester","wedge","fixed_alarm","radio","strap": return .37
 		"flashlight","camera","water","rattle","care_water","defibrillator": return .34
 		"battery","fuse","medicine","bandage","muffin": return .24

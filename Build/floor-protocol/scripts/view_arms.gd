@@ -264,6 +264,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.transform=Transform3D(Basis.from_euler(turn),rest+shift+lower+Vector3(-.022,.022,-.049)*reach)
 		if key=="strap" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.36,.21,-.12)),Vector3(.231,-.17,-.505)+shift+lower)
+		if key=="sealed_file" and model.visible:
+			model.transform=Transform3D(Basis.from_euler(Vector3(.21,-.195,-.035)),Vector3(.245,-.142,-.718)+shift+lower)
 		if key=="clinic_crate" and model.visible:
 			model.transform=Transform3D(Basis.from_euler(Vector3(.19,.25,-.058)),Vector3(.312,-.168,-.722)+shift+lower)
 		if key=="radio" and model.visible:

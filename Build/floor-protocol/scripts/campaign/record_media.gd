@@ -38,6 +38,8 @@ func prepare(c,row: Dictionary,picture: Texture2D):
 		var site=row.fact.trim_prefix(ticket.NAME)
 		if ticket.SITES.has(site):
 			still=ticket.print_for(site)
+	elif row.has("plate"):
+		photo=true; still=picture; caption="07 号   /   槐荫照相馆"
 	elif row.entry.has("registration"):
 		# Local identity is intentional. The person who verifies the glass
 		# sees their own duplicate, even if a teammate released the latch.

@@ -59,7 +59,7 @@ func conversation(key: String) -> bool:
 
 func collect(key: String,force: bool=false) -> Array:
 	var revision=int(c.public.get("revision",0)); var time=int(c.public.get("clock",0))
-	if not force and key==cached_key and revision==cached_revision and time==cache_time: return options
+	if not force and key!=c.State.Civic.Archive.DESK and key==cached_key and revision==cached_revision and time==cache_time: return options
 	cached_key=key; cached_revision=revision; cache_time=time; options=[]; descriptions=[]
 	if key.is_empty(): return options
 	gathering=true
@@ -74,9 +74,8 @@ func add(text: String,action: String,value: String,station: String):
 	if action=="five_act" and (physical.GRANTS.has(value) or physical.REQUIRED.has(value)): return
 	if action in ["job_work","radio","help"]: return
 	if action=="civic_visit" and station not in c.State.Civic.SALES:
-		# In the five-day street, E opens the gardener's conversation instead
-		# of performing a legacy handoff. Keep the park job on that counter.
-		if station!="civic_park" or not c.five_day.enabled() or not c.State.Civic.open(c.public): return
+		# These counters offer their work in conversation in the five-day street.
+		if station not in ["civic_park",c.State.Civic.Archive.KEEP] or not c.five_day.enabled() or not c.State.Civic.open(c.public): return
 	if action=="job_visit" and not c.five_day.enabled(): return
 	options.append({"text":text,"action":action,"value":value,"station":station if not station.is_empty() else cached_key})
 
@@ -308,6 +307,10 @@ func choose_action(station: String,identity: String):
 
 func execute(index: int):
 	var action=options[index].duplicate()
+	if action.action=="archive_hand":
+		c.campaign_inventory.equip(c.State.Civic.Archive.FILE); return
+	if action.action=="archive_scope":
+		c.open_panel(c.State.Civic.Archive.MODAL); return
 	if action.action=="pet_profile": open_choices(action.station,[]); return
 	if action.action=="civic_info": counter_answers.append(action.value)
 	if action.action=="install": c.camera_install.c=c; c.camera_install.begin(action.station); return

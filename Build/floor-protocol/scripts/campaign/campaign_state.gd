@@ -228,7 +228,14 @@ func act(action: String,value: String="",who: Dictionary={}) -> String:
 			var person=int(Jobs.JOBS[value].person); speaker="驿站小方" if person<0 else RESIDENTS[person][0]
 			if Jobs.JOBS[value].has("speaker"): speaker=Jobs.JOBS[value].speaker
 		if action=="pet": speaker="寄养员 · 阿岚"
-		if action=="civic_visit" and Civic.JOBS.has(value): speaker=Civic.JOBS[value].speaker
+		if action=="civic_visit" and Civic.JOBS.has(value):
+			# The keeper is not one of the scripted visitors. Anchor both
+			# spoken receipts to his station, including on other clients.
+			speaker=Civic.JOBS[value].speaker
+			var contact=Civic.JOBS[value].giver
+			if not body.is_empty() and who.get("station","")==contact: record_dialogue(speaker,body,int(who.get("id",1)),contact)
+			elif not body.is_empty(): record_dialogue(speaker,body,int(who.get("id",1)))
+			return body
 		if action=="civic_info":
 			var station=str(who.get("station",""))
 			speaker=Civic.Ticket.STAFF.get(station,["药师陈姐"])[0]

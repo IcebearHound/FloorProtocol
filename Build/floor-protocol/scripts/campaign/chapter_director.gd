@@ -769,8 +769,14 @@ func refresh_objective_hud(delta: float=0.0):
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
+	var side_goal=""
+	if home_story and not retreat and State.Civic.Archive.pinned(self) and is_instance_valid(game.local_player):
+		if not State.Civic.Archive.follow(public,game.local_player.peer_id).is_empty():
+			side_goal=State.Civic.Archive.goal(public,game.local_player.peer_id)
+			field_heading.text=State.Civic.Archive.TITLE
+			work={}
 	var on_tester=false
-	if home_story and public.five_day.event=="D4-02" and not public.five_day.done.has("cameras"):
+	if home_story and side_goal.is_empty() and public.five_day.event=="D4-02" and not public.five_day.done.has("cameras"):
 		var coverage=five_day.preparation.surveillance.marked_progress()
 		if not coverage.is_empty():
 			work=coverage
@@ -786,7 +792,7 @@ func refresh_objective_hud(delta: float=0.0):
 	instrument.modulate.a=1.-detail_focus
 	crosshair.modulate.a=1.-.84*detail_focus
 	instrument.context(self,home_story,retreat,work)
-	objective.text=instrument.action_line(goal_text())+("\n世界已暂停" if paused else "")
+	objective.text=instrument.action_line(side_goal if not side_goal.is_empty() else goal_text())+("\n世界已暂停" if paused else "")
 	var status=work.get("text","")
 	var holding=home_story and public.five_day.event=="D5-06"
 	# The bite can land several physics ticks before the next render.
@@ -931,7 +937,7 @@ func close_panel(teardown: bool=false):
 		# End voluntary time lapse on input, not on the next rendered frame.
 		five_day.refuge_radio.pulse=0.
 		request("five_refuge_radio","stop","")
-	if modal_key in [Till.KEY,"five_ledger"] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
+	if modal_key in [Till.KEY,"five_ledger",State.Civic.Archive.MODAL] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
 	if modal_key=="five_broadcast_record":
 		# Hiding the panel alone leaves a playing decoder and a muted room.
 		clear_panel()
@@ -970,7 +976,7 @@ func open_panel(key: String):
 	if key=="item_intro": item_intro.build(); return
 	if Layout.base_key(key)=="journal": item_intro.show_journal(); return
 	if key=="evidence": handbook.open("evidence"); return
-	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package","five_ledger"] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
+	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package","five_ledger",State.Civic.Archive.MODAL] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
 		if actions.conversation(key): actions.begin(key)
 		else: actions.collect(key,true)
 		return
@@ -988,6 +994,8 @@ func open_panel(key: String):
 	field_panel.finish(self)
 
 func build_content(key: String):
+	if key==State.Civic.Archive.MODAL:
+		preload("res://scripts/campaign/registry_loupe.gd").new().install(self); return
 	var previous=content_station; content_station=key
 	if five_day.panel(Layout.base_key(key)): content_station=previous; return
 	if is_instance_valid(wardrobe.cabinets.rig(key)):
@@ -1626,6 +1634,10 @@ func _perform_action(id: int,action: String,value: String,station: String):
 	var local_pos=p.position-ORIGIN
 	var old_day=int(model.data.day)
 	var response=model.act(action,value,{"id":id,"station":station,"token":member_tokens.get(id,""),"position":[local_pos.x,local_pos.y,local_pos.z],"house":Layout.house_for_key(station),"layout_revision":Layout.REVISION if Layout.active(self) else "","job_room_valid":Layout.active(self) and Layout.job_space(self,station,game.players[id].global_position)})
+	if action=="civic_work" and value==State.Civic.Archive.DESK and p.inventory.equipped==State.Civic.Archive.FILE and State.Civic.Archive.state(model.data).get("step",0)==2:
+		p.inventory.equipped="none"
+		p.inventory.begin(p,"interact")
+		remember_member(id,false)
 	if sale:
 		# Persist the buyer's physical stack, not just the aggregate.
 		load("res://scripts/campaign/physical_items.gd").reconcile(self,id)
@@ -1717,6 +1729,9 @@ func dispatch_input(event: InputEvent) -> bool:
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
 		if modal_key=="five_ledger" and five_day.carbon.key_input(event): return true
+		if modal_key==State.Civic.Archive.MODAL:
+			var bench=panel_body.get_node_or_null("PhotoBench")
+			if bench and bench.key_input(event): return true
 		if campaign_inventory.drop_selection(event): return true
 		if modal_key=="handbook" and handbook.page=="inventory" and event.is_action_pressed("pause") and handbook.phone.exit_inspection(): return true
 		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true

@@ -1,4 +1,5 @@
 extends RefCounted
+const Archive=preload("res://scripts/campaign/registry_job.gd")
 const Ticket=preload("res://scripts/campaign/carbon_ticket.gd")
 const Voice=preload("res://scripts/campaign/narrative_voice.gd")
 ## Public-building work is independent of the residents' introduction chain.
@@ -22,6 +23,7 @@ static func parse_target(key: String) -> Array:
 			if key==target(job,step): return [job,step]
 	return []
 static func permitted(action: String,value: String,station: String) -> bool:
+	if action==Archive.ACTION: return Archive.request_ok(value,station)
 	if action=="civic_ticket":return value.is_empty() and Ticket.SITES.has(station)
 	if action=="civic_info":
 		return station in Ticket.STAFF and value=="counter" or station=="hospital_pharmacy" and value.is_empty()
@@ -45,6 +47,8 @@ static func verb(key: String,step: int) -> String:
 	return ("提起" if step==0 else "放入交接处 · ")+JOBS[key].parcel if JOBS[key].mode=="carry" else "收进回收筐" if JOBS[key].mode=="clean" else "检查控制开关" if key=="water" else "检修门禁接点"
 static func act(s,action: String,value: String,who: Dictionary) -> String:
 	if not open(s.data): return "社区服务已暂停。已领取的物资保留在背包中。"
+	if Archive.handles(action,value) and (action==Archive.ACTION or not s.data.get("five_day",{}).get("event","").is_empty()):
+		return Archive.act(s,action,value,who,JOBS[Archive.NAME])
 	if action=="civic_ticket":
 		var site=str(who.get("station",""))
 		if Ticket.SITES.has(site):Ticket.file(s,site)

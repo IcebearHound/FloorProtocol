@@ -38,7 +38,7 @@ func bind(entries: Array,options: Array,note: Dictionary,at_source: bool,dark: b
 	nearby=at_source; torch=not dark; can_phone=phone
 	job=0
 	for i in jobs.size():
-		if jobs[i].id==focus: job=i
+		if jobs[i].id==focus or (focus.is_empty() and jobs[i].get("side","")!="" and jobs[i].tracked): job=i
 	if changed:
 		pending=""; value=""; correction=""; caret=0; waiting=false
 	rebuild()
@@ -299,7 +299,7 @@ func draw_leaf():
 func draw_tasks():
 	var page=sheet()
 	var task=current()
-	letter(Vector2(85,305),"眼下要做",21,LIVE,Type.DISPLAY)
+	letter(Vector2(85,305),("支线  /  "+task.side) if task.has("side") else "眼下要做",21,LIVE,Type.DISPLAY)
 	if jobs.size()>1: letter(Vector2(439,305),"%d / %d"%[job+1,jobs.size()],17,BLUE,Type.INDEX,53,HORIZONTAL_ALIGNMENT_CENTER)
 	if task.is_empty():
 		letter(Vector2(86,369),"听听周围的动静。",22)

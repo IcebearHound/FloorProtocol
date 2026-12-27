@@ -19,7 +19,7 @@ const SUPPORTS={
 	"aid":[.0043,-.265,"Carry"], "revival":[0.,-.30,"Carry"], "defibrillator":[-.03,-.35,"Carry"],
 	"parts":[-.019,-.65,"Carry"], "tester":[-.048,.43,"Carry"], "wedge":[-.0366,.43,"Carry"],
 	"spiderbot":[-.06268,-1.23,"Carry"], "camera":[-.0544,.63,"Carry"], "fixed_alarm":[-.105,.39,"Carry"], "radio":[-.07937,.56,"Carry"],
-	"strap":[-.057,-.555,"Carry"], "clinic_crate":[-.118,-.57,"Carry"],
+	"sealed_file":[-.096,-.23,"Carry"], "strap":[-.057,-.555,"Carry"], "clinic_crate":[-.118,-.57,"Carry"],
 	"repair_stock":[-.039,-.30,"Carry"], "dirty_sheet":[-.0437,-.29,"Carry"],
 	"dirty_laundry":[-.069,-.26,"Carry"], "clean_laundry":[-.059,-.26,"Carry"],
 	"cloth":[-.043,-.26,"Carry"], "portable_power":[-.13,PI-.44,"Carry"]
@@ -97,6 +97,7 @@ func carry(key: String,shown: Node3D,lowered: float) -> float:
 	elif SUPPORTS.has(key):
 		var seat=SUPPORTS[key]
 		var contact=Vector3.UP*seat[0]
+		if key=="sealed_file": contact+=Vector3(.066,0,.064)
 		if preload("res://scripts/held_prop_factory.gd").BUNDLES.has(key):
 			contact=shown.get_child(0).transform*contact
 		target=target.translated_local(contact)

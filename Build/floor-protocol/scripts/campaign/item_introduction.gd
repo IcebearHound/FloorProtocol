@@ -38,6 +38,7 @@ const STORY_DESCRIPTIONS={
 	"hatch_bar":"最终横杆。由取杆者拿在手里，对准活地板低沿按住 E 插入最终销；随后按现场提示脱离，再扣好止退扣。",
 	"camera":"摄像头。拿在手里，对准已有安装座按 E 安装，再用手机或家用电脑查看画面。",
 	"medical_kit":"密封医疗用品。受伤时按护士图示卡处理；可预先存入一楼卫生间的应急储备。",
+	"sealed_file":"槐荫里影像室的旧底片。蜡封完好。\n放到旧屋门外的木桌上，记得回头看看。",
 	"clinic_crate":"密封医疗用品箱。拿在手里，对准医院用品车按 E 放上车；箱子放稳后，再按住 E 握把推送。",
 	"medical_card":"护士随包交付的图示卡。保留原卡，处理伤口时核对步骤并记录伤情。",
 	"dirty_canvas":"对准红筐按 E 放下帆布。",
@@ -46,7 +47,7 @@ const STORY_DESCRIPTIONS={
 	"care_water":"照料时对准伤者按 E 递水，也可以先放在台面上。",
 	"paper_map":"纸质街区简图已收入记录。手机没电时仍可查看，核对商铺与回家路线。"
 }
-const TAKE_OUT=["parcel","dirty_sheet","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
+const TAKE_OUT=["sealed_file","parcel","dirty_sheet","repair_pliers","window_boards","flashlight","portable_power","repair_stock","camera","alley_module","tester","strap","wedge","cloth","clinic_crate","medical_kit","medical_card","blueprint","plate_rubbing","spiderbot","well_bypass","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water","well_toolbox","evac_toolbox"]
 # First-time handoffs which need an explicit equip choice on arrival. The
 # larger TAKE_OUT list still governs every selectable item in a grouped receipt.
 const IMMEDIATE=["well_bypass","repair_pliers","window_boards","portable_power","well_toolbox","evac_toolbox","clinic_crate","parcel","dirty_sheet","alley_module","repair_stock","spiderbot","hatch_brace","hatch_bar","dirty_canvas","care_kit","care_dressing","care_water"]
@@ -208,9 +209,10 @@ func draw_passive():
 		c.panel.get_parent().add_child(pickup)
 		pickup.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 		pickup.grow_horizontal=Control.GROW_DIRECTION_BEGIN; pickup.grow_vertical=Control.GROW_DIRECTION_END
-		pickup.custom_minimum_size.x=242
+		# At least nine 18 px characters beside the icon and the change.
+		pickup.custom_minimum_size.x=272
 		pickup.minimum_size_changed.connect(pickup.reset_size)
-		pickup.offset_left=-274; pickup.offset_right=-32; pickup.offset_top=416; pickup.offset_bottom=416
+		pickup.offset_left=-pickup.custom_minimum_size.x-32; pickup.offset_right=-32; pickup.offset_top=416; pickup.offset_bottom=416
 		pickup_stack=VBoxContainer.new(); pickup_stack.mouse_filter=Control.MOUSE_FILTER_IGNORE
 		pickup_stack.add_theme_constant_override("separation",4)
 		pickup.add_child(pickup_stack)
@@ -223,8 +225,8 @@ func draw_passive():
 		row.add_theme_constant_override("separation",9)
 		pickup_stack.add_child(row)
 		row.add_child(item_icon(entry,34))
-		var title=receipt_type(item_title(entry),17)
-		title.custom_minimum_size.x=128
+		var title=receipt_type(item_title(entry),18)
+		title.custom_minimum_size.x=162
 		title.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
 		title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		row.add_child(title)

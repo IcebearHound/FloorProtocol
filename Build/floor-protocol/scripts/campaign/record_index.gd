@@ -9,7 +9,9 @@ const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 # a second time just because a resident answered their phone.
 const CALLS=["five_repair_callback","five_aunt_callback","five_community_callback",
 	"five_group_callback","five_hospital_callback","five_courier_station","five_evac_answer"]
-const ORIGINALS=CALLS+["exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
+const PRINT=preload("res://scripts/campaign/registry_job.gd").PROOF
+const WITNESS="plate:yard"
+const ORIGINALS=CALLS+[PRINT,"exchange_carbon","exchange_101","line_brake","switchboard_leak","five_blueprint","five_group_camera",
 	"five_tv_baseline","five_wire_notice","five_radio_standby","five_dawn_broadcast",
 	"five_correction","five_plate","five_aunt_sms"]
 const LABELS={
@@ -55,7 +57,8 @@ func collect(c):
 		var title=LABELS.get(key,source.get_slice(" · ",0))
 		if person in range(6): title=c.State.RESIDENTS[person][0]
 		var kind="记录"
-		if key.begins_with("carbon:"): kind="小票"
+		if key==PRINT: kind="底片"
+		elif key.begins_with("carbon:"): kind="小票"
 		elif key in ["switchboard_leak","exchange_carbon","exchange_101"]: kind="串音"
 		elif key.begins_with("line_") and LABELS.has(key): kind="底带"
 		elif key=="five_plate": kind="拓印"
@@ -71,6 +74,14 @@ func collect(c):
 		var id="fact:"+key
 		var reel={"title":title,"day":int(f.day),"kind":kind,"mode":"facts","ids":[id]}
 		rows[id]={"reel":reel,"source":source,"fact":key,"entry":f}
+		if key==PRINT:
+			# Two original plates form a single piece of evidence. The earlier
+			# exposure lives only in the left-hand slot when comparing it.
+			rows[id]["plate"]="pane"
+			rows[id].source="乙片  /  16:04:21"
+			var witness=f.duplicate()
+			witness.text="甲片背面有一行铅笔字：我还没敲门，里头就有人说了声“请进”。用的是我的嗓子。"
+			rows[WITNESS]={"reel":reel,"source":"甲片  /  16:04:20","fact":key,"entry":witness,"plate":"yard"}
 		reels.facts.append(id)
 		if kind=="检修": work_orders.append(id)
 	add_log(c.public.get("dialogue_log",[]),false)

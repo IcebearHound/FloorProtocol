@@ -81,6 +81,11 @@ func unscoped_destination() -> String:
 			return "" if c.five_day.invitation.at_threshold(c.game.local_player) else "door_302"
 	if not tracked_place.is_empty() and c.targets.has(tracked_place):
 		if c.five_day.enabled() and not tracked_event.is_empty():
+			if tracked_place in c.State.Civic.Archive.PLACES and c.State.Civic.Archive.pinned(c):
+				var next_stop=c.State.Civic.Archive.follow(c.public,c.game.local_player.peer_id)
+				if not next_stop.is_empty() and is_instance_valid(c.targets.get(next_stop)):
+					tracked_place=next_stop
+					return tracked_place
 			var current=tracked_event==str(c.public.five_day.event) and c.State.FiveDay.available_rows(c.public).any(func(task): return task_uses_route_key(task,tracked_place))
 			if current: return tracked_place
 			var id=str(c.public.five_day.event)
@@ -145,6 +150,9 @@ func map_pin_position(pin) -> Vector3:
 	return c.map.to_global(point) if point.is_finite() else Vector3.INF
 
 func marker_title(key: String) -> String:
+	if key in c.State.Civic.Archive.PLACES and c.five_day.enabled():
+		if key==c.State.Civic.Archive.KEEP: return "A04 · 旧屋看护人"
+		return "A04 · 红灯下" if key==c.State.Civic.Archive.ROOM else "A04 · 廊下木桌"
 	if key.begins_with("compound_G-"):
 		var gate=key.get_slice("_",1)
 		if Signs.GATES.has(gate): return "槐荫里 · "+Signs.GATES[gate]
@@ -362,7 +370,10 @@ func navigation_route() -> Dictionary:
 	map_route_query.map=nav; map_route_query.path_search_max_polygons=32768
 	map_route_query.start_position=start; map_route_query.target_position=goal
 	var path=PackedVector3Array()
-	if c.five_day.enabled(): path=c.five_day.underground.well.navigation_path(map_route_query)
+	if c.five_day.enabled():
+		if selection.key in c.State.Civic.Archive.PLACES:
+			path=c.State.Civic.Archive.lane(selection.key,start,goal,c.ORIGIN)
+		if path.is_empty(): path=c.five_day.underground.well.navigation_path(map_route_query)
 	else:
 		NavigationServer3D.query_path(map_route_query,map_route_result); path=map_route_result.path
 	if c.five_day.enabled() and not selection.pin: path=extension_navigation_path(map_route_query,str(selection.key),path)

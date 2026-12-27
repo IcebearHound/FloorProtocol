@@ -1,7 +1,7 @@
 extends RefCounted
 ## Custody adapters share the existing quest objects; loose items use saved token bags.
 const CatalogPath="res://scripts/campaign/item_catalog.gd"
-const TITLES={"evac_toolbox":"撤离工具箱","clinic_crate":"密封医疗用品箱","repair_pliers":"电线钳","window_boards":"应急板束","well_bypass":"低压旁路模块","well_toolbox":"侧院工具箱","hatch_brace":"备用横杆","hatch_bar":"最终横杆","contaminated_parcel":"封好的污染包","cloth":"干净帆布","laundry_ticket":"4号取衣票","dirty_sheet":"待洗外套","paper_map":"纸质地图","portable_power":"便携电源","tester":"测电笔","strap":"固定带","wedge":"门楔","medical_kit":"密封医疗包","medical_card":"医疗记录卡","medical_record":"已填写伤情记录","blueprint":"旧检修图纸","plate_rubbing":"铭牌拓印","repair_stock":"四门固定配件","alley_module":"备用线路模块","replacement_glass":"替换玻璃","fixed_alarm":"固定警报器","care_kit":"床边医疗包","care_dressing":"密封敷料","care_water":"床边饮水","dirty_canvas":"污染帆布"}
+const TITLES={"sealed_file":"封存档案箱","evac_toolbox":"撤离工具箱","clinic_crate":"密封医疗用品箱","repair_pliers":"电线钳","window_boards":"应急板束","well_bypass":"低压旁路模块","well_toolbox":"侧院工具箱","hatch_brace":"备用横杆","hatch_bar":"最终横杆","contaminated_parcel":"封好的污染包","cloth":"干净帆布","laundry_ticket":"4号取衣票","dirty_sheet":"待洗外套","paper_map":"纸质地图","portable_power":"便携电源","tester":"测电笔","strap":"固定带","wedge":"门楔","medical_kit":"密封医疗包","medical_card":"医疗记录卡","medical_record":"已填写伤情记录","blueprint":"旧检修图纸","plate_rubbing":"铭牌拓印","repair_stock":"四门固定配件","alley_module":"备用线路模块","replacement_glass":"替换玻璃","fixed_alarm":"固定警报器","care_kit":"床边医疗包","care_dressing":"密封敷料","care_water":"床边饮水","dirty_canvas":"污染帆布"}
 const ASSETS={"evac_toolbox":"well_toolbox","clinic_crate":"insulated_box","cloth":"canvas","dirty_sheet":"canvas","dirty_canvas":"canvas","laundry_ticket":"medical_card","paper_map":"blue_folder","portable_power":"portable_power","tester":"power_tester","strap":"fixed_strap","wedge":"door_wedge","medical_kit":"medical_kit","medical_card":"medical_card","medical_record":"medical_card","blueprint":"blue_folder","plate_rubbing":"blue_folder","repair_stock":"frame_bolt","alley_module":"lighting_module","replacement_glass":"replacement_glass","fixed_alarm":"fixed_alarm","well_toolbox":"well_toolbox","hatch_brace":"hatch_brace_pipe","hatch_bar":"hatch_brace_pipe","care_kit":"medical_kit","care_dressing":"sealed_dressing","care_water":"water","contaminated_parcel":"insulated_box"}
 const GRANTS={"D1-02/parcel":{},"D1-05/flashlight":{},"D3-03/pack":{},"D4-02/food":{},"D1-05/paper_map":{"paper_map":1},"D2-01/receive":{"replacement_glass":1},"D2-02/ticket":{"laundry_ticket":1,"dirty_sheet":1},"D2-02/cloth":{"cloth":1},"D2-02/wedge":{"wedge":2},"D2-03/power":{"portable_power":1,"tester":1,"strap":1,"alley_module":1},"D3-02/cargo":{"clinic_crate":1},"D3-02/kit":{"medical_kit":1,"medical_card":1},"D3-05/materials":{"repair_stock":4},"D4-02/pickup":{"fixed_alarm":1},"D5-02/folder":{"blueprint":1},"D5-03/rubbing":{"plate_rubbing":1},"D5-07/record":{"medical_record":1}}
 const REQUIRED={"D2-01/entry_camera":"camera","D2-01/side_camera":"camera","D4-04/repair_shutter":"parts","D4-04/repair_inner":"parts","D1-03/board":"window_boards","D5-03/module":"well_bypass","D1-02/store":"parcel","D2-01/glass":"replacement_glass","D2-02/load":"dirty_sheet","D2-04/module":"alley_module","D2-04/wedge":"wedge","D2-03/charge":"portable_power","D3-01/place":"cloth","D3-02/trolley":"clinic_crate","D3-05/front_fit":"repair_stock","D3-05/back_fit":"repair_stock","D3-05/shutter_fit":"repair_stock","D3-05/inner_fit":"repair_stock","D3-06/dispose":"contaminated_parcel","D4-02/power":"portable_power","D4-02/alarm":"fixed_alarm","D5-04/bar":"hatch_brace","D5-06/pin":"hatch_bar","E-02/route":"blueprint","E-02/medical":"medical_record"}
@@ -13,7 +13,7 @@ const CARE={"medical_kit":"care_kit","dressing":"care_dressing","water":"care_wa
 # Loose story parts with a mandatory handoff or reserve slot. Not a list of
 # all rewards: food, tools, consumables and personal equipment stay put.
 const STORY_CUSTODY=[
-	"replacement_glass","laundry_ticket","dirty_sheet","cloth","wedge","alley_module","portable_power",
+	"sealed_file","replacement_glass","laundry_ticket","dirty_sheet","cloth","wedge","alley_module","portable_power",
 	"clinic_crate","medical_kit","medical_card","repair_stock","fixed_alarm","radio",
 	"blueprint","plate_rubbing","medical_record",
 ]
@@ -134,10 +134,27 @@ static func owned(view: Dictionary,id: int) -> Dictionary:
 		for document in ["blueprint","plate_rubbing","medical_card"]:
 			if world.get("reserve",EMPTY).get("gear",EMPTY).get(document,false): out[document]=1
 	return out
+# Prior five-day saves shared this optional commission's carrier with the
+# courier. Move the one archived roll, never the current 101 parcel. A box
+# left outside the old table boundaries is returned to the staffed shelf.
+static func archive_custody(data: Dictionary):
+	var cargo=data.get("cargo",{})
+	if cargo.get("item","")!="civic:abandoned" or str(data.get("five_day",{}).get("event","")).is_empty(): return
+	var job=data.get("civic_jobs",{}).get("abandoned",{})
+	if job.get("step",0)!=1: return
+	var token=str(cargo.get("token",""))
+	if token.length()==64 and int(cargo.get("holder",0))>0:
+		bag(data,token)["sealed_file"]=1
+	else:
+		job.step=0
+	data.cargo={}
+	data.revision=int(data.get("revision",0))+1
+
 static func reconcile(c,actor: int=0):
 	if not c.game.authority or c.member_tokens.is_empty(): return
 	var token=str(c.member_tokens.get(actor,c.member_tokens.values()[0])); var data=c.model.data
 	if actor==0 and not c.model.wallet_actor.is_empty(): token=c.model.wallet_actor
+	if not data.get("cargo",{}).is_empty(): archive_custody(data)
 	var inventory=bag(data,token); var ledger=data.physical_items
 	var robot=data.get("spiderbot",{})
 	if robot.get("owned",false) and robot.get("packed",false) and str(robot.get("inventory_holder","")).is_empty(): robot.inventory_holder=token
@@ -492,6 +509,12 @@ static func legacy_action(c,station: String) -> Array:
 	return []
 static func legacy_guard(c,id: int,action: String,value: String,station: String) -> String:
 	var key=""
+	var archive=c.State.Civic.Archive
+	if archive.handles(action,value) and c.five_day.enabled():
+		var desk=c.targets.get(station)
+		if not live(c.game.players.get(id)) or not is_instance_valid(desk) or not desk.is_visible_in_tree() or desk.collision_layer==0 or not aimed(c.game.players[id],desk,4.6): return "请靠近档案交接处。"
+		if action=="civic_work" and value==archive.DESK and not held(c,id,archive.FILE): return "拿稳档案箱再放上去。"
+		return ""
 	if action=="help" and value.is_valid_int() and int(value)>=0 and int(value)<c.State.NEIGHBOR_REQUESTS.size(): key=c.State.NEIGHBOR_REQUESTS[int(value)][2]
 	if action=="home_delivery": key="parcel"
 	if action in ["home_unload","home_donate"]: key="water_cargo"

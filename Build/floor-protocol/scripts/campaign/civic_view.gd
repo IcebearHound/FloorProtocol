@@ -1,5 +1,6 @@
 extends RefCounted
 const Rules=preload("res://scripts/campaign/civic_jobs.gd")
+const Fittings=preload("res://scripts/campaign/registry_fittings.gd")
 const SPEAKERS={"hospital_reception":"Buildings/Hospital/接诊护士","hospital_pharmacy":"Buildings/Hospital/药师陈姐","diner_service":"Buildings/Diner/餐厅老板","laundry_service":"Buildings/Laundry/洗衣房店员","gas_service":"Buildings/GasStation/加油站值班员","civic_security":"Buildings/SecurityBooth/门卫老许","civic_water":"Buildings/UtilityRoom/设备管理员","civic_abandoned":"Buildings/AbandonedHouse/旧屋看护人","civic_park":"District/PocketPark/园艺管理员"}
 var map_id=0
 var props=[]
@@ -23,6 +24,9 @@ func reset():
 			if is_instance_valid(tween): tween.kill()
 	map_id=0; props.clear(); seen.clear(); signature=[]
 func panel(c,key: String) -> bool:
+	if c.five_day.enabled() and key in [Rules.Archive.KEEP,Rules.Archive.ROOM,Rules.Archive.DESK]:
+		Rules.Archive.options(c,key)
+		return true
 	var handled=false
 	if c.five_day.enabled() and Rules.Ticket.STAFF.has(key):
 		var person=Rules.Ticket.STAFF[key]
@@ -64,6 +68,7 @@ func update(c):
 		map_id=c.map.get_instance_id(); props.clear(); seen.clear()
 		var root=c.map.get_node_or_null("CivicJobs")
 		if root: props=root.get_children()
+		if c.five_day.enabled(): Fittings.open_shop(c)
 		# People introduce themselves during approach/dialogue. Leave physical
 		# lettering (opening hours, clinic signs and door numbers) in place.
 		for path in SPEAKERS.values():
@@ -76,6 +81,9 @@ func update(c):
 					child.hide()
 	for holder in props:
 		var key=str(holder.get_meta("job")); var index=int(holder.get_meta("step")); var mode=Rules.JOBS[key].mode
+		if key==Rules.Archive.NAME and c.five_day.enabled():
+			Fittings.sync(c,holder,index==0)
+			continue
 		var accepted=not Rules.state(c.public,key).is_empty()
 		holder.visible=accepted
 		for collider in holder.find_children("*","CollisionObject3D",true,false):

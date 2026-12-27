@@ -93,6 +93,8 @@ func line_step(dir: int):
 func pin():
 	if not fixed.is_empty():
 		fixed=""; zoom=""; render(); return
+	if book.rows[selected].get("plate","")=="pane":
+		fixed=Index.WITNESS; zoom=""; render(); return
 	var list=book.reels[mode]
 	if list.size()<2: return
 	fixed=selected
@@ -166,8 +168,10 @@ func render():
 	var i=list.find(book.rows[selected].reel.ids[0])
 	var title={"facts":"线索","speech":"交谈","activity":"行动"}[mode]
 	hint(tools,"A  /  D    选检修端    ·    "+book.rows[selected].source if rack else "%s    %02d / %02d"%[title,i+1,list.size()],18)
-	if list.size()>1 or not fixed.is_empty():
-		var compare=control(tools,"PinRecord","Q    并排对照" if fixed.is_empty() else "Q    结束对照",pin,184)
+	var plate=book.rows[selected].get("plate","")=="pane"
+	if list.size()>1 or not fixed.is_empty() or plate:
+		var action="结束对照" if not fixed.is_empty() else "对照甲片" if plate else "并排对照"
+		var compare=control(tools,"PinRecord","Q    "+action,pin,184)
 		compare.theme_type_variation=&"PhonePrimary"
 	if not rack or list.size()!=book.work_orders.size(): rail(list,i)
 	on_air=false
@@ -178,7 +182,9 @@ func render():
 func picture(id: String) -> Texture2D:
 	if not captures.has(id):
 		var key=book.rows[id].fact
-		if key.begins_with("carbon:"):
+		if book.rows[id].has("plate"):
+			captures[id]=load("res://assets/cast_detail/registry/"+book.rows[id].plate+".res")
+		elif key.begins_with("carbon:"):
 			var carbon=preload("res://scripts/campaign/carbon_ticket.gd")
 			var site=key.trim_prefix(carbon.NAME)
 			captures[id]=carbon.print_for(site) if carbon.SITES.has(site) else null
@@ -205,7 +211,7 @@ func exhibit(host: Control,id: String,held: bool):
 	if media is Trace:
 		media.setup(c,row.entry)
 	else:
-		media.prepare(c,row,null if original else picture(id))
+		media.prepare(c,row,null if original and not row.has("plate") else picture(id))
 	media.custom_minimum_size.y=264 if pair else 456
 	media.size_flags_stretch_ratio=1.48
 	var lines=VBoxContainer.new()
@@ -233,7 +239,7 @@ func exhibit(host: Control,id: String,held: bool):
 	var buttons=apps.row(lines)
 	var prefix="Left" if held else "Right"
 	if picture(id):
-		var photo_text="放大小票" if row.fact.begins_with("carbon:") else "查看现场" if original or media is Trace else "放大照片"
+		var photo_text="放大底片" if row.has("plate") else "放大小票" if row.fact.begins_with("carbon:") else "查看现场" if original or media is Trace else "放大照片"
 		control(buttons,prefix+"Photo",photo_text if held else "F    "+photo_text,toggle_zoom.bind(id))
 	if not held and book.quotes.has(row.fact):
 		control(buttons,"FindQuote","找到原话",open_quote.bind(book.quotes[row.fact]))

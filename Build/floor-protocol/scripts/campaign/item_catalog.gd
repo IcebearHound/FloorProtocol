@@ -98,6 +98,7 @@ static func ui_icon(key: String) -> Texture2D:
 	return field if field!=null else icon(key)
 
 static func icon(key: String) -> Texture2D:
+	if key=="sealed_file": return preload("res://scripts/campaign/sealed_file.gd").icon()
 	if key=="rattle": return preload("res://scripts/campaign/rattle_bottle.gd").stamp_icon()
 	if key in STORY_ICONS:
 		var story="story_prop:"+key

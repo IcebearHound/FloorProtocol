@@ -171,6 +171,8 @@ func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
 	air.set_shader_parameter("intensity",conditions.x)
 	air.set_shader_parameter("lamp_power",street)
 	for finish in cladding: finish.set_shader_parameter("wetness",conditions.y)
+	c.map.set_meta("wall_wet",conditions.y)
+	if c.map.has_meta("kiln_wall"): c.map.get_meta("kiln_wall").set_shader_parameter("wetness",conditions.y)
 	for tile in paving:
 		tile.set_shader_parameter("wetness",conditions.y)
 		tile.set_shader_parameter("shower",conditions.x)

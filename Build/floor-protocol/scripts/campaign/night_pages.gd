@@ -124,4 +124,5 @@ static func options(c) -> Array:
 			"place":location,"phone":station in ["phone","phone_shop","phone_map"],
 			"tracked":route!="" and c.handbook.tracked_place==route and c.handbook.tracked_event==f.event,
 			"label":gear,"gear":needed,"have":have,"busy":reserved,"choice":task.has("group")})
+	preload("res://scripts/campaign/registry_job.gd").add_note(c,result,peer)
 	return result
