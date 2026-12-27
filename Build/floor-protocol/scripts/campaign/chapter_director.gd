@@ -1682,6 +1682,7 @@ func _notice(text: String,kind: String=""):
 var handling_input=false
 var input_aim_cache={}
 func input(event: InputEvent) -> bool:
+	if active and is_instance_valid(campaign_inventory.belt): campaign_inventory.belt.interrupt(event)
 	if event is InputEventKey and not event.echo:
 		var hold_code=event.physical_keycode if event.physical_keycode else event.keycode
 		if hold_code==KEY_E: five_day.clear_hold_attempt()
@@ -2449,6 +2450,11 @@ func safe_guidance() -> Dictionary:
 
 func goal_text() -> String:
 	if State.FiveDay.active(public):
+		if public.five_day.event=="D1-01" and public.five_day.done.has("admit") and not public.five_day.done.has("pliers"):
+			var tool=public.five_day.get("world",{}).get("repair_tool",{})
+			if tool.get("mode","")!="repairing" and public.flags.get("cabinets",{}).get("cabinet_housea_side",{}).get("open",false) and is_instance_valid(game.local_player):
+				if game.local_player.inventory.equipped=="repair_pliers": return "把电线钳递给周师傅"
+				if game.local_player.inventory.amount("repair_pliers",game.local_player)>0: return "对准周师傅，取出电线钳"
 		if public.five_day.event=="D2-03" and public.five_day.done.has("power") and not public.five_day.done.has("charge"):
 			var outlet=five_day.fuel.charge_panel
 			if outlet.closed:
@@ -2557,7 +2563,9 @@ func _process(delta: float):
 	# While the player is actually working, print the operation once,
 	# beside the key. The counter remains visible above the room.
 	var cue=interaction_indicator
-	var repeated=is_instance_valid(cue) and cue.title_label.is_visible_in_tree() and cue.current.get("source","")=="five_day" and cue.current.get("event","")==instrument.stage and cue.title_label.text==objective.text
+	var repeated=not paused and is_instance_valid(cue) and cue.title_label.is_visible_in_tree() and cue.current.get("source","")=="five_day" and cue.current.get("event","")==instrument.stage and cue.title_label.text in [objective.text,instrument.last_goal]
+	if not repeated and instrument.stage=="D1-01" and not paused and not failure and prompt.text.ends_with("递给周师傅") and objective.text=="把电线钳递给周师傅":
+		repeated=true
 	objective.visible=not repeated
 	instrument.compact=repeated and not task_progress_bar.visible and not instrument.via.visible and instrument.remaining<0
 	if trace: trace.mark("presentation/interaction_prompt")

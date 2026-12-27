@@ -18,6 +18,8 @@ const FieldInk=preload("res://scripts/campaign/field_ink.gd")
 var labels=[]
 var clock_line: Label
 var last_goal=""
+var last_prompt=""
+var field_line=""
 var needle=Node2D.new()
 var readout=Node2D.new()
 var scale_bar=ProgressBar.new()
@@ -120,20 +122,38 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary):
 	refresh()
 
 func action_line(goal: String) -> String:
-	if last_goal!=goal:
-		last_goal=goal
-		queue_redraw()
+	if last_goal==goal and last_prompt==prompt: return field_line
+	last_goal=goal
+	last_prompt=prompt
+	field_line=wrap_action(goal,prompt)
+	queue_redraw()
+	return field_line
+
+# Match the 253 px column at 21 px, not a count of Unicode codepoints.
+# Retain the source line for the journal, action reconciliation and speech.
+static func wrap_action(goal: String,phone_step="") -> String:
 	# Tab is a key on the receiver, never part of the sentence.
-	if prompt=="wifi_check": return "检查住处的网络"
-	if prompt=="data_pack": return "开通临时流量，联系周师傅"
-	if goal.begins_with("Tab　"): return goal.trim_prefix("Tab　")
-	if not "\n" in goal and goal.length()>12:
-		# Keep the two parts of a longer instruction together.
-		for cut in ["，","。","；"]:
-			var split=goal.find(cut)
-			if split>=3 and split<12 and goal.length()-split<=13:
-				return goal.insert(split+1,"\n")
-	return goal
+	if phone_step=="wifi_check": return "检查住处的网络"
+	if phone_step=="data_pack": return "开通临时流量，联系周师傅"
+	var line=goal.trim_prefix("Tab　")
+	if line.length()<=11 or "\n" in line: return line
+	const WIDTH=253.
+	var width=FACE.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
+	if width<=WIDTH or width>WIDTH*2.: return line
+	# Prefer a clause or verb boundary; keep floor numbers, names and keys intact.
+	var best=INF; var split=-1
+	for i in range(3,line.length()-2):
+		if line[i] in "，。；：、？！）】” %°" or line[i-1] in "（【“": continue
+		if line.unicode_at(i)<128 and line.unicode_at(i-1)<128: continue
+		var left=FACE.get_string_size(line.left(i),HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
+		var right=width-left
+		if maxf(left,right)>WIDTH: continue
+		var cost=absf(left-right)
+		if line[i-1] in "，。；：": cost-=210.
+		elif line[i] in "把拿装向看问转在等走给从去到拉用找推听先回按跟换" or line[i-1] in "旁里侧后上边": cost-=75.
+		if line[i-1] in "把向在拿用第给对到去从" or line[i] in "的了上里边号层": cost+=130.
+		if cost<best: best=cost; split=i
+	return line.insert(split,"\n") if split>0 else line
 
 func clear_leg(on_phone=false):
 	mobile=on_phone

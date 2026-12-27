@@ -22,6 +22,7 @@ var layout_path="user://inventory-layout.cfg"
 var initialized=false
 var quiet_hud: RefCounted
 var quiet_layout=false
+var belt: Control
 func setup(chapter,screen: Control):
 	c=chapter; settings.load(layout_path)
 	context="layout" if c.active else "facility"
@@ -31,6 +32,8 @@ func setup(chapter,screen: Control):
 		if not quick[i] is String: quick[i]=""
 	order=order.filter(func(x): return x is String)
 	slots=HBoxContainer.new(); slots.position=Vector2(908,782); slots.add_theme_constant_override("separation",6); screen.add_child(slots)
+	belt=preload("res://scripts/campaign/field_belt.gd").new()
+	belt.mount(screen)
 	for i in range(6):
 		var b=make_slot("",0,i,"quick",Vector2(72,72)); b.mouse_filter=Control.MOUSE_FILTER_IGNORE; slots.add_child(b); buttons.append(b)
 func contents() -> Dictionary:
@@ -257,6 +260,8 @@ func refresh_slots():
 			var item=items[b.slot_index] if b.slot_index<items.size() else ""
 			set_slot(b,item,int(cached_contents.get(item,0)),b.slot_index,b.kind)
 			if b.kind=="bag": b.visible=b.slot_index<maxi(18 if b.pocket else 24,ceili(order.size()/6.0)*6)
+	if not bag_buttons.is_empty() and is_instance_valid(c.handbook.phone.dividers):
+		c.handbook.phone.dividers.apply(self)
 func make_slot(item: String,count: int,index: int,kind: String,dimensions: Vector2,lined:=false) -> Button:
 	var b=Slot.new(); b.inventory=self; b.item=item; b.slot_index=index; b.kind=kind; b.custom_minimum_size=dimensions
 	b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
@@ -327,6 +332,9 @@ func drop_selected() -> bool:
 	return true
 
 func input(event: InputEvent) -> bool:
+	if c.active and is_instance_valid(belt):
+		if event is InputEventMouseButton and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+			return belt.turn(self,event,Time.get_ticks_msec())
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not c.game.ui_block and c.game.pointer.gameplay() and is_instance_valid(c.game.local_player):
 		var held=c.game.local_player.inventory.equipped
 		if held!="none" and held!="phone" and c.game.local_player.inventory.available(held,c.game.local_player):
@@ -342,13 +350,18 @@ func input(event: InputEvent) -> bool:
 		equip("none" if quick[selected].is_empty() else quick[selected])
 		return true
 	if code==KEY_T:
-		if not quick[selected].is_empty() and quick[selected]!="powerbank": use(quick[selected])
+		var key=use_target(c.game.local_player.inventory.equipped)
+		if not key.is_empty() and key!="powerbank": use(key)
 		return true
 	return false
 func tick():
-	if not inventory_ready(): slots.hide(); return
+	if not inventory_ready():
+		slots.hide()
+		if is_instance_valid(belt): belt.cancel()
+		return
 	if contents()!=cached_contents or context!=("layout" if c.active else "facility"): reconcile()
 	elif phone_task_reminder()!=cached_phone_task: refresh_slots()
+	if is_instance_valid(belt) and belt.visible: belt.tick(self,Time.get_ticks_msec())
 	slots.visible=c.camera_install.key.is_empty() and not c.panel.visible and c.actions.talking.is_empty() and not c.rides.riders.has(c.game.local_player.peer_id)
 	if quiet_layout!=c.enabled:
 		quiet_layout=c.enabled
@@ -386,8 +399,15 @@ func tick():
 func quick_hint(held: String) -> String:
 	return str(quick_cue(held).label)
 
+func use_target(held: String) -> String:
+	# An item from the main pocket is not bound to the last numbered slot.
+	# T and the HUD must agree, especially when that slot contains medicine.
+	if c.active and held not in ["none","phone"] and not quick.has(held):
+		return held if has_inventory_use(held) or held=="flashlight" else ""
+	return quick[selected]
+
 func quick_cue(held: String) -> Dictionary:
-	var item: String=quick[selected]
+	var item=use_target(held)
 	var player=c.game.local_player
 	if held=="blueprint" and player.inventory.amount(held,player)>0: return Action.cue(&"read","RMB","右键展开旧检修图纸")
 	if held=="powerbank":

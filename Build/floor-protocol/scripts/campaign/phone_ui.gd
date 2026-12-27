@@ -58,6 +58,7 @@ var inventory_use: Button
 var inventory_equip: Button
 var inventory_give: Button
 var inventory_view: VBoxContainer
+var dividers: HBoxContainer
 var inventory_count: Label
 var inventory_bag_slots=[]
 var inventory_quick_slots=[]
@@ -219,6 +220,9 @@ func warmup(loading,ticket: int,quiet: bool=false):
 	if is_instance_valid(surface): surface.queue_free()
 	if ticket!=loading.generation: return
 func closed(teardown: bool=false):
+	if is_instance_valid(dividers) and is_instance_valid(dividers.scroll):
+		dividers.current=0
+		dividers.scroll.scroll_vertical=0
 	var restore=return_gear
 	return_gear=""
 	var p=c.game.local_player
@@ -703,9 +707,11 @@ func build_inventory_view(loading=null,ticket: int=0):
 	var right=VBoxContainer.new(); right.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(right)
 	right.add_theme_constant_override("separation",9)
 	var head=HBoxContainer.new(); right.add_child(head)
-	var compartment=c.label("主袋",21); compartment.autowrap_mode=TextServer.AUTOWRAP_OFF; compartment.size_flags_horizontal=Control.SIZE_EXPAND_FILL; head.add_child(compartment)
+	dividers=preload("res://scripts/campaign/pack_dividers.gd").new()
+	dividers.install(self,head)
 	inventory_count=c.label("",17); inventory_count.autowrap_mode=TextServer.AUTOWRAP_OFF; registry.type(inventory_count,registry.INDEX,20,registry.MUTED); head.add_child(inventory_count)
 	var storage_scroll=ScrollContainer.new(); storage_scroll.custom_minimum_size=Vector2(0,262); storage_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; storage_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(storage_scroll)
+	dividers.scroll=storage_scroll
 	var grid=GridContainer.new(); grid.columns=6; grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_theme_constant_override("h_separation",6); grid.add_theme_constant_override("v_separation",6); storage_scroll.add_child(grid)
 	for i in range(60):
 		var slot=inv.make_slot("",0,i,"bag",Vector2(74,82),true); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_child(slot)
@@ -732,6 +738,10 @@ func build_inventory_view(loading=null,ticket: int=0):
 	right.add_child(HSeparator.new())
 	var belt=HBoxContainer.new(); right.add_child(belt)
 	var heading=c.label("快捷栏",20); heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL; belt.add_child(heading)
+	dividers.wheel=c.label("滚轮换手  / ",16)
+	dividers.wheel.autowrap_mode=TextServer.AUTOWRAP_OFF
+	dividers.wheel.add_theme_color_override("font_color",Color("cec3ac"))
+	belt.add_child(dividers.wheel)
 	pocket_hint=InventorySkin.BeltLegend.new()
 	pocket_hint.add_theme_font_size_override("font_size",16)
 	pocket_hint.autowrap_mode=TextServer.AUTOWRAP_OFF

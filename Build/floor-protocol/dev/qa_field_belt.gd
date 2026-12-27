@@ -1,0 +1,76 @@
+extends "res://dev/qa_field_instruments.gd"
+## Native input over the first six real stacks, without generating supplies.
+func wheel(direction: int,amount=1.):
+	var down=InputEventMouseButton.new()
+	down.button_index=MOUSE_BUTTON_WHEEL_DOWN if direction>0 else MOUSE_BUTTON_WHEEL_UP
+	down.factor=amount; down.pressed=true
+	root.push_input(down,true)
+	var up=down.duplicate(); up.pressed=false; root.push_input(up,true)
+
+func settled(target: String):
+	# Render readback can take longer than a whole equip. The belt runs on
+	# real input time, not the accumulated physics delta of the previous frame.
+	var b=c.campaign_inventory.belt
+	var preview=b.choice
+	var limit=Time.get_ticks_msec()+1300
+	while (b.deadline or p.inventory.equipped!=target) and Time.get_ticks_msec()<limit:
+		await process_frame
+	if p.inventory.equipped!=target:
+		print("BELT wanted ",target," preview ",preview," hand ",p.inventory.equipped," action ",p.inventory.action," busy ",p.inventory.busy(p)," allowed ",b.allowed(c,p)," quick ",c.campaign_inventory.quick)
+
+func drill():
+	await create_timer(.75).timeout
+	var inv=c.campaign_inventory
+	var phone=c.handbook.phone
+	var stock=inv.contents().duplicate()
+	var packed=inv.order.duplicate()
+	var quick=inv.quick.duplicate()
+	var original=p.inventory.serial
+	wheel(1); wheel(1)
+	check(inv.belt.visible and inv.belt.choice=="aid" and p.inventory.serial==original,"fast flick previews two detents, no intermediate equip")
+	await settled("aid")
+	check(p.inventory.equipped=="aid" and p.inventory.serial==original+1,"one equip at rest")
+	await capture("field-aid")
+	wheel(-1)
+	await settled("repair_pliers")
+	check(p.inventory.equipped=="repair_pliers","wheel selects personal cutters")
+	wheel(-1)
+	await tap(KEY_B)
+	await create_timer(.32).timeout
+	check(c.panel.visible and not inv.belt.visible and p.inventory.equipped=="repair_pliers","opening B cancels pending stow")
+	check(not phone.dividers.tabs[1].disabled and phone.dividers.tabs[4].disabled,"cannot filter to absent story pieces")
+	await capture("dividers")
+	await click(phone.dividers.tabs[1])
+	await capture("supplies")
+	var shown=inv.bag_buttons.filter(func(b):return b.is_visible_in_tree())
+	check(shown.size()==2 and shown.all(func(b): return b.item in ["water","food"]),"only food and water are projected")
+	var water=inv.bag_buttons[packed.find("water")]
+	await click(water)
+	check(phone.selected_item=="water","click uses original slot index")
+	await tap(KEY_4)
+	check(inv.quick[3]=="water" and not water.visible and phone.selected_item=="water","binding a filtered pocket promotes its stack")
+	await click(phone.inventory_quick_slots[3])
+	check(water.visible and water.item=="water" and inv.order==packed,"return restores exact cell in filter")
+	await click(phone.dividers.tabs[2])
+	check(phone.selected_item=="aid" and phone.inventory_bag_slots.filter(func(b): return b.visible).size()==1,"selected item follows filter")
+	await tap(KEY_5)
+	check(inv.quick[4]=="aid" and phone.dividers.current==0,"empty section returns to all")
+	await tap(KEY_ESCAPE)
+	await create_timer(.3).timeout
+	wheel(1)
+	await settled("aid")
+	check(p.inventory.equipped=="aid" and inv.selected==4,"custom belt wins over automatic kit")
+	wheel(-1)
+	await settled("none")
+	check(p.inventory.equipped=="none","empty hands without dropping")
+	await tap(KEY_B)
+	await create_timer(.3).timeout
+	await click(phone.inventory_quick_slots[4])
+	check(inv.order==packed and inv.quick==quick and inv.contents()==stock,"no consumed, reordered or duplicated items")
+	await tap(KEY_ESCAPE)
+	await create_timer(.2).timeout
+	p.hidden=true
+	wheel(1)
+	check(not inv.belt.visible,"hiding cannot start a change")
+	p.hidden=false
+	print("FIELD_BELT checks=",floor_test.checks.size()," failures=",floor_test.failed)
