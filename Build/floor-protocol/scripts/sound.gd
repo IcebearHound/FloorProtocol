@@ -50,6 +50,15 @@ static func effects(ids: Array) -> Dictionary:
 	for key in ["bag_open","bag_close","cloth","switch","battery_insert","bandage","recorder_arm","scanner","pickup","work","step_metal","step_heavy","step_scrape"]:
 		paths[key]="res://assets/audio/%s.wav" % key
 	for key in ["metro_arrival","metro_chime","metro_depart"]: paths[key]="res://assets/audio/"+key+".wav"
+	var field=[
+		"spindle_stop","spindle_return","door_knock","door_pound","locker_tap","locker_rattle",
+		"lift_chime","handset","radio","record",
+		"skill_check_warning","skill_check_good","skill_check_great","skill_check_miss",
+		"desk_paper","desk_mug","desk_pen","desk_knock","desk_chair"
+	]
+	for key in field+preload("res://scripts/world_interaction_audio.gd").CUES.keys():
+		paths[key]="res://assets/audio/field/%s.wav"%key
+	paths.merge(preload("res://scripts/shoe_contact.gd").paths())
 	return paths
 
 static func tracks() -> Dictionary:
@@ -70,7 +79,7 @@ static func tracks() -> Dictionary:
 
 static func startup_streams() -> Array:
 	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"): return []
-	return effects(DEFAULT_SFX_IDS).values()+tracks().values()
+	return effects(DEFAULT_SFX_IDS).values()+preload("res://scripts/ui_sound.gd").paths().values()+tracks().values()
 
 func _ready():
 	ensure_buses()
@@ -82,16 +91,11 @@ func _ready():
 		return
 	var paths=effects(sfx_ids)
 	for key in paths: samples[key]=load(paths[key])
-	preload("res://scripts/shoe_contact.gd").bank(samples)
 	samples["dry_cup"]=preload("res://assets/steep/dry_cup.wav")
 	samples["step_wet"]=preload("res://assets/landing-step_wet.res")
 	samples["bed_drip"]=preload("res://assets/landing-bed_drip.res")
 	samples["bed_ring"]=preload("res://assets/landing-bed_ring.res")
-	samples["locker_tap"]=samples.click
 	samples["rain_tap"]=preload("res://assets/audio/registry_rain/knuckle.ogg")
-	samples["locker_rattle"]=samples.door
-	samples["radio"]=samples.alien_078
-	samples["record"]=samples.alien_021
 	prepare_effect_pools()
 	music_paths=tracks()
 	# Cache library tracks before gameplay so a breach never loads a WAV on demand.
@@ -176,7 +180,7 @@ func finish_effect_voice(player):
 
 static func effect_priority(key: String) -> int:
 	if key.begins_with("step") or key in ["work","cloth","click"]: return 0
-	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","metro_arrival","metro_chime","metro_depart"]: return 2
+	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","handset","lift_chime","door_pound","metro_arrival","metro_chime","metro_depart"]: return 2
 	return 1
 
 func take_effect_voice(pool: Array,key: String,priority: int):
@@ -217,50 +221,18 @@ func effect(key: String,volume: float=-15,pitch: float=1.0):
 	p.play()
 
 func handset_ring():
-	if effect_pool.is_empty(): return
-	if not samples.has("handset"):
-		# Two short, slightly detuned metal tines over the buzz of the case.
-		var rate=22050
-		var data=PackedByteArray()
-		data.resize(int(rate*.62)*2)
-		for i in data.size()/2:
-			var t=float(i)/rate
-			var beat=t if t<.28 else t-.28
-			var hz=754. if t<.28 else 906.
-			var tone=.43*sin(TAU*hz*beat)+.13*sin(TAU*(hz*2+.9)*beat)
-			var buzz=.15*sin(TAU*144*beat+sin(TAU*8*beat))
-			var decay=minf(1.,beat*180.)*exp(-beat*13.)*clampf((.248-beat)/.055,0.,1.)
-			data.encode_s16(i*2,int((tone+buzz)*decay*32767))
-		var stream=AudioStreamWAV.new()
-		stream.format=AudioStreamWAV.FORMAT_16_BITS; stream.mix_rate=rate; stream.data=data
-		samples["handset"]=stream
 	effect("handset",-14)
 
 func skill_check_sound(kind: String):
 	skill_check_cue.emit(kind)
-	if DisplayServer.get_name()=="headless": return
-	var key="skill_check_"+kind
-	if not samples.has(key):
-		# Short original tones distinguish the warning from the result without
-		# loading a library clip during a timing-sensitive interaction.
-		var duration=.26 if kind=="warning" else .18
-		var data=PackedByteArray(); var rate=22050
-		for i in int(duration*rate):
-			var t=float(i)/rate; var frequency=880.0 if kind=="warning" else 1046.5 if kind=="great" else 698.5 if kind=="good" else 220.0
-			var envelope=sin(PI*minf(1,t/duration))*exp(-t*8)
-			if kind=="warning": envelope*=0.0 if t>.10 and t<.14 else 1.0
-			var sample=int(sin(TAU*frequency*t)*envelope*16000)
-			data.append(sample & 255); data.append((sample >> 8) & 255)
-		var stream=AudioStreamWAV.new(); stream.format=AudioStreamWAV.FORMAT_16_BITS; stream.mix_rate=rate; stream.data=data
-		samples[key]=stream
-	effect(key,-13 if kind=="warning" else -18)
+	if kind in ["warning","good","great","miss"]:
+		effect("skill_check_"+kind,-13 if kind=="warning" else -18)
 
 func spatial(key: String,pos: Vector3,volume: float=-10):
 	var priority=effect_priority(key)
 	if key=="threat":
 		key="alien_%03d" % sfx_ids.pick_random()
 		volume-=7
-	if key.begins_with("porter_"): volume-=4 if key=="porter_brute" else 2
 	if not samples.has(key): return
 	# Inaudible sources do not consume a voice or displace nearby feedback.
 	if is_instance_valid(game.local_player) and game.local_player.global_position.distance_to(pos)>22: return
@@ -373,7 +345,7 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
-	if key in ["door","locker_tap","rain_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_"):
+	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_"):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 
 static func chapter_music(view: Dictionary) -> Dictionary:

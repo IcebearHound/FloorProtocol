@@ -222,33 +222,4 @@ func jewel(family: String):
 # The latch bottoms before the visitor raises an arm. Send the click from
 # the real spindle so a second player can hear the correct side of the hall.
 static func latch(sound,at: Vector3,release: bool):
-	var key="spindle_return" if release else "spindle_stop"
-	if not sound.samples.has(key):
-		var sample_rate=24000
-		var data=PackedByteArray()
-		data.resize(2*roundi(sample_rate*(.141 if release else .237)))
-		var grain=RandomNumberGenerator.new(); grain.seed=1289
-		var low=0.
-		for i in data.size()/2:
-			var t=float(i)/sample_rate
-			var rub=grain.randf_range(-1.,1.)
-			low=lerpf(low,rub,.19)
-			var value=0.
-			if not release:
-				# Bolt dragging in its mortice, two teeth crossing a spring.
-				var friction=smoothstep(0.,.063,t)*(1.-smoothstep(.071,.117,t))
-				value=friction*(low*.58+.079*sin(TAU*(479.+341.*t)*t))
-			var age=t-(.004 if release else .103)
-			if age>0.:
-				var tap=age-(.028 if release else .043)
-				var body=sin(TAU*(263. if release else 186.)*age)*.48+sin(TAU*472.*age)*.16
-				var ring=sin(TAU*2278.*age)*.196+sin(TAU*1531.*age)*.215
-				value+=.28*rub*exp(-282.*age)+body*exp(-72.*age)+ring*exp(-42.*age)
-				if tap>0.: value+=(low*.79+.27*sin(TAU*914.*tap)+.19*sin(TAU*381.*tap))*exp(-78.*tap)
-			value*=1.-smoothstep(.092,.129,age)
-			data.encode_s16(2*i,roundi(tanh(value*1.32)*31900.))
-		var wave=AudioStreamWAV.new()
-		wave.format=AudioStreamWAV.FORMAT_16_BITS
-		wave.mix_rate=sample_rate; wave.data=data
-		sound.samples[key]=wave
-	sound.spatial(key,at,-14 if release else -11)
+	sound.spatial("spindle_return" if release else "spindle_stop",at,-14 if release else -11)

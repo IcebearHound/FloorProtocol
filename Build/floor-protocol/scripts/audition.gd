@@ -13,7 +13,7 @@ class Bank extends AudioStreamPlayer:
 		"Master":preload("res://assets/audio/metro_chime.wav"),
 		"SFX":preload("res://assets/audio/battery_insert.wav"),
 		"Voice":PHRASE,
-		"UI":preload("res://assets/ui/bloodlines/Audio/Click Button SFX.wav")
+		"UI":preload("res://assets/audio/desk/confirm.wav")
 	}
 	var trigger: Button
 	var buttons={}

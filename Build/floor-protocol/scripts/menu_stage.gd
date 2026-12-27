@@ -200,11 +200,11 @@ func _label(parent: Control,text: String,at: Vector2,font_size: int,color: Color
 func _backdrop(parent: Control):
 	atmosphere=preload("res://scripts/menu_atmosphere.gd").new(); parent.add_child(atmosphere)
 
-func select(key: String):
+func select(key: String,audible:=true):
 	if hover==key and props.selected==key: return
 	hover=key; props.highlight(key)
 	navigation.follow(key)
-	if key!="": game.sound.ui("hover")
+	if audible and key!="": game.sound.ui("hover")
 
 func choose(key: String,hud):
 	if not room_interactive(): return
@@ -215,8 +215,8 @@ func choose(key: String,hud):
 		_knock(passage if key=="glass" else door,Vector2(.5,.48))
 		return
 	if not props.activate(key): return
-	select(key)
-	game.sound.ui("confirm")
+	select(key,false)
+	if key in PRIMARY: game.sound.ui("confirm")
 	match key:
 		"tv":
 			hud.open_modal("cg")
@@ -488,7 +488,7 @@ func input(event: InputEvent) -> bool:
 	if tv_gallery.active: return tv_gallery.input(event)
 	if page=="" and game.hud.modal=="" and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		if drawer_inspecting and drawer_blend<.995:
-			set_drawer_inspection(false); game.sound.effect("door",-19.0); return true
+			set_drawer_inspection(false); return true
 		if drawer_returning:
 			finish_drawer_return(); return true
 	if game.phase in ["lobby","connecting"] and event.is_action_pressed("pause"):
@@ -497,14 +497,14 @@ func input(event: InputEvent) -> bool:
 		else: game.return_menu()
 		return true
 	if drawer_inspecting and page=="" and game.hud.modal=="" and (event.is_action_pressed("pause") or event.is_action_pressed("verify") or event.is_action_pressed("ui_focus_next")):
-		set_drawer_inspection(false); game.sound.effect("door",-19.0); return true
+		set_drawer_inspection(false); return true
 	if drawer_inspecting and page=="" and game.hud.modal=="" and event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 		var on_document_name=false
 		for key in ["identity","modes"]:
 			var button=room_buttons.get(key)
 			if is_instance_valid(button) and button.contains(event.position): on_document_name=true
 		if not on_document_name and not props.drawer_contains(event.position):
-			set_drawer_inspection(false); game.sound.effect("door",-19.0); return true
+			set_drawer_inspection(false); return true
 	if game.phase=="menu" and page!="" and game.hud.modal=="" and event.is_action_pressed("pause"):
 		game.sound.ui("cancel")
 		if page in ["network_join","network_host"]:

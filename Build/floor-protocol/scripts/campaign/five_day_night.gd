@@ -478,7 +478,7 @@ func visuals():
 		if heard==4:
 			c.game.sound.spatial("work",c.targets.five_frame_inner.global_position,-14)
 		else:
-			c.game.sound.spatial("five_glass" if heard==3 else "door",c.ORIGIN+Space.point(c,"A02",Vector3(-9,1.5,-31)),-19)
+			c.game.sound.spatial("five_glass" if heard==3 else "door_knock",c.ORIGIN+Space.point(c,"A02",Vector3(-9,1.5,-31)),-19)
 	if s.face_started and not heard_face:
 		heard_face=true; c.game.sound.spatial("five_reverse_breath",c.ORIGIN+Space.point(c,"A02",Vector3(-18.9,5.4,-25.25)),-25)
 	for p in c.game.players.values():

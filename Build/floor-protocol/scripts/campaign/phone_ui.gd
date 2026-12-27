@@ -332,7 +332,7 @@ func open(page: String,sound: bool=true):
 	elif page not in ["setup","lock"]: apps.record_target=""
 	if page!="tasks" or not was_open or previous_page!="tasks": task_sheet.reset()
 	if previous_page=="settings" and page!="settings": settings.section=""; settings.version_taps.reset(); settings.clear_view()
-	var was_bag=c.panel.visible and c.modal_key=="handbook" and c.handbook.page in ["inventory","fridge"]
+	var was_bag=was_open and c.modal_key=="handbook" and previous_page=="inventory"
 	trace_response("open_guards")
 	if not c.active and is_instance_valid(c.game.local_player):
 		if page!="monitor": c.game.local_player.monitor=false; c.game.local_player.stationary_monitor=false
@@ -438,8 +438,8 @@ func open(page: String,sound: bool=true):
 	network_seen=device_online(page)
 	if c.five_day.enabled(): c.five_day.phone_intro.render(self)
 	content_signature=signature(); scroll.set_deferred("scroll_vertical",previous_scroll)
-	if bag and not was_bag and sound: c.campaign_inventory.play("open")
-	elif was_bag and not bag and sound: c.campaign_inventory.play("close")
+	if page=="inventory" and not was_bag and sound: c.campaign_inventory.play("open")
+	elif was_bag and page!="inventory" and sound: c.campaign_inventory.play("close")
 	elif sound and (not was_open or previous_page!=page): c.game.sound.ui("tab" if was_open else "open")
 	trace_response("signature_and_sound"); response_mark=0
 

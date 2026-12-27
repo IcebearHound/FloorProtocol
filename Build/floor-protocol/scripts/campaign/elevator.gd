@@ -182,7 +182,7 @@ func tick(delta: float):
 		if sample_y!=y or last_phase!=s.phase: predicted_y=y; sample_y=y
 		if s.phase=="moving" and not c.paused and not c.failure: predicted_y=move_toward(predicted_y,heights()[int(s.target)],SPEED*delta)
 		y=predicted_y
-	if s.phase=="opening" and last_phase!="opening": c.game.sound.spatial("metro_chime",c.ORIGIN+center()+Vector3(0,y+2,0),-26)
+	if s.phase=="opening" and last_phase!="opening": c.game.sound.spatial("lift_chime",c.ORIGIN+center()+Vector3(0,y+2,0),-26)
 	last_phase=s.phase
 	var rig=c.map.get_node("ResidentialElevator"); var car=rig.get_node("Car")
 	var cabin_pos: Vector3=car.position

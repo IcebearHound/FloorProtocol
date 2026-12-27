@@ -1,6 +1,6 @@
 extends SceneTree
-## Original, mono field effects. Store PCM resources for positional playback;
-## no generation, extra processing thread or sound library during a game.
+## Legacy prototype for comparisons in a QA folder. The game ships edited
+## Sound recordings in the three landing resources instead.
 const RATE=32000
 var dice=RandomNumberGenerator.new()
 var bed=0.

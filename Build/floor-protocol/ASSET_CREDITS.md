@@ -56,7 +56,7 @@ Windows 可玩包另使用项目方提供的 Bikes v1.0（Night Riders Pack）�
 | Sci-Fi Essentials、Modular SciFi MegaKit 的设备道具 | Quaternius，用户 Library 中 Standard 包 | 包内 `License_Standard.txt` 明确 CC0；保存在 `assets/licenses/library` |
 | 7 首情境音乐 | Clément Panchout，用户 Library/Music | 用户已确认可商用；按原文件名保留作者署名 |
 | 33 个异响音效 | ROHHSA，VOL4PT2-FREE | 用户已确认可商用；按包内 README 署名，原 README 随包保留。工程中的 006、008、040、055、071、095 仅去除 RIFF 声明结束位置之后的文件尾，所有 PCM 采样和格式信息原样保留 |
-| 基础环境低音、规则铃、脚步、设备声、心跳 | `generate_assets.py` 原创程序化合成 | 与新增第三方音乐、异响共同构成运行时声音 |
+| 基础环境低音、规则铃、脚步、设备声、心跳 | OpenAI Sound 生成并剪辑，替代早期 `generate_assets.py` 合成版 | 见下方「现场拟音与交互反馈」 |
 | 地砖材质 | `generate_assets.py` 原创生成 | 无第三方素材依赖 |
 
 下载的 CC0 与 OFL 资源允许商业使用。再分发字体时保留 OFL 许可，分发引擎时保留 MIT 与第三方依赖通知。本工程没有将第三方素材重新声明为自制。
@@ -80,12 +80,22 @@ BACKROOMS 包的两张表面贴图用于新翼区；该用户提供的本地归�
 
 55 个候选道具 key 包含同源派生；当前地图采用数量见 LIBRARY_CATALOG.md。抽取保留源节点与材质依赖，姿态、尺寸和碰撞修正不改变原素材许可。12 张表面材质中泥地作为备选。积水着色器、建筑分段、铁网、碰撞和路线由项目代码生成。
 
-## 0.7.1 原创合成音效
+## 现场拟音与交互反馈（2026-12-27）
+
+以下成品使用 OpenAI Sound 生成的音源，经离线选段、分层、均衡及电平调整后入库。游戏直接读取成品，不依赖生成服务。
+
+- `assets/audio/field/`：锁具、卷帘、储物柜、抽屉和货物的 13 种动作；门把回弹与触底、轻敲与撞门、柜内动静、电梯到站、电话、收音机、录音、判定提示和值班室桌面拟音。
+- `assets/audio/desk/`：通用 UI 的 11 种反馈；`assets/ui/registry/register_*.wav`：设置页的翻纸、扣合与刻度。背包开合复用 `bag_open`、`bag_close`，在 UI 总线上播放。
+- `assets/audio/`：室内底噪、脚步、心跳、规则铃、门、点击、成功、设备操作、袭击、四类夜班预警、地铁和侦察机器人损毁（`robot_break.wav`）。`assets/treads/`、`assets/audio/registry_rain/`、`assets/steep/dry_cup.wav`、`assets/landing-*.res` 及第三夜倒放呼吸见各场景条目。
+
+早期版本的合成工具只作历史参考。第三方音乐、33 个异响、值班室惊吓音轨与对白沿用各自来源和署名。
+
+## 0.7.1 原创合成音效（历史版本）
 
 assets/audio/attack_grab.wav、attack_hit.wav、attack_fall.wav、attack_breath.wav 由本工程 dev/generate_attack_audio.py 生成。使用确定性的噪声、滤波及正弦振荡合成衣物摩擦、重击和呼吸层，没有使用外部录音样本。沿用现有怪物、双臂和 Survival 手电模型及其原始来源记录。
 
 
-## 0.7.2 背包与动作拟音
+## 0.7.2 背包与动作拟音（历史版本）
 
 复用已入库 scifi/Prop_HealthPack、scifi/Prop_KeyCard、exploration/Voice_Recorder 和 EMF_Detector。Survival 手电及 WRAD 双臂保持原有来源。小型双电池网格、背包 HUD 图标由工程代码生成。dev/generate_inventory_audio.py 使用确定性噪声、滤波和振荡生成 13 个原创单声道 WAV，未使用外部采样；文件为 assets/audio 下的 bag_open、bag_close、cloth、switch、battery_insert、bandage、recorder_arm、scanner、pickup、work、step_metal、step_heavy、step_scrape。四个处决合成音效继续沿用。
 
@@ -105,7 +115,7 @@ assets/audio/attack_grab.wav、attack_hit.wav、attack_fall.wav、attack_breath.
 
 关门 / 滑移控制、站台建筑、轨道、标牌、灯组回显、异常人影、活体核验及悬浮对话框由本工程实现。列车玻璃使用透明材质覆盖，避免导入源 transmission 参数后遮住内部视线。
 
-assets/audio/metro_arrival.wav、metro_chime.wav、metro_depart.wav 是本次程序化合成的原创音效，分别用于进站、门铃和发车；使用噪声、滤波及振荡合成，没有外部录音样本。列车同行者继续使用现有 Character 人类外观和工程骨骼动画，来源见 CHARACTER_CATALOG.md。
+assets/audio/metro_arrival.wav、metro_chime.wav、metro_depart.wav 分别用于进站、门铃和发车。当前版本为 OpenAI Sound 生成并剪辑，替代原程序合成版。列车同行者继续使用现有 Character 人类外观和工程骨骼动画，来源见 CHARACTER_CATALOG.md。
 
 
 ## 0.8.3 街区、夜间登记处与装备
@@ -230,7 +240,7 @@ HUD 的鸡腿、水滴、闪电为本工程自制 SVG 像素图标，与原包�
 
 ## UI 音效与地下配乐（2026-09-26）
 
-UI 反馈使用 Nathan Gibson 的 **Universal UI Soundpack**：https://nathangibson.myportfolio.com 。来源为用户资产索引中的 `Library/SoundFX/UI Soundpack/WAV/`，选取 Minimalist1–5、Modern1–4、Retro3。许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。复制原始 WAV，无裁剪、重采样或内容修改，仅在游戏中调整增益。原许可保存在 `assets/audio/indexed/UI_LICENSE.txt`，随包副本为 `licenses/UI-Soundpack-CC-BY-4.0.txt`。
+早期 UI 反馈使用 Nathan Gibson 的 **Universal UI Soundpack**：https://nathangibson.myportfolio.com 。来源为用户资产索引中的 `Library/SoundFX/UI Soundpack/WAV/`，选取 Minimalist1–5、Modern1–4、Retro3。许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。复制原始 WAV，无裁剪、重采样或内容修改，仅在游戏中调整增益。原许可保存在 `assets/audio/indexed/UI_LICENSE.txt`，随包副本为 `licenses/UI-Soundpack-CC-BY-4.0.txt`。
 
 转运与地铁使用 SimonPeter 的 **Sounds From The Underground** 中 Terminal、Platform 1 完整混音，来源 `Library/Music/Sounds_From_The_Underground/Sounds From The Underground/`。作者：@SimonPeter.wav / https://SimonPeter.co.uk 。原始 WAV 不改动，运行时循环、调节增益及淡入淡出。原 Thank You.rtf 保留为 `assets/audio/indexed/MUSIC_SOURCE.rtf`，随包副本为 `licenses/Sounds-From-The-Underground-Source.rtf`。该本地说明没有独立许可条款，按用户提供素材记录来源，不推定 CC0 或套用 UI 音效的 CC BY 许可。
 
@@ -254,7 +264,7 @@ Source: `Library/AssetPack/Inventory_Phone/Humble Gift - Smart UI v1.0/Sprites/3
 - **Comida low poly** — pizza extracted from the `Plane` mesh using `Pizza.png` in `Library/AssetPack/Mini Market/Comida low poly/Comida low poly.dae`. Converted to GLB, centered and scaled to 42cm. No explicit license was found by the local resource index; no CC0 or commercial-use status is asserted. Source is retained in the user-provided library.
 - **Classic 64 Asset Pack 0.6** — one loose wooden board extracted from `Wood/Wood_Pallet.blend` (`Pallet.002` after separation). Original mesh, UVs and `wood_pallet.png` retained; axes normalized and material converted for GLB. The package's CC0 statement is copied to `licenses/Five-Day-Classic64-Readme.txt`. This replaces the visibly bent fence beam in emergency window boarding.
 - **URBAN / Metal trashcan** — original `metaltrashcan_open.glb` and `metaltrashcan_lid.glb` from `Library/AssetPack/Scene/URBAN/Litter/Metal trashcan/`, imported as separate packed scenes with original material. Runtime removes authored layout offset and animates the lid. Source remains in the user-provided library; no additional licensing status is asserted.
-- **Third-night reversed breath** — `assets/five-day/reversed_breath.wav` reverses the existing project-generated `assets/audio/attack_breath.wav` by PCM frames. Reproducible via `dev/build_five_day_night_audio.py`; no external recording added.
+- **Third-night reversed breath** — `assets/five-day/reversed_breath.wav` reverses the edited OpenAI Sound effect `assets/audio/attack_breath.wav` by PCM frames.
 
 ## Main-menu exit sign and requested table lamp (2026-09-30)
 
@@ -281,7 +291,7 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 ## 07 号夜班与检修灯（2026-12-14）
 
-设施区的夜班服、面罩、听筒、票根和工牌由本项目建模，布面复用住宅的 Fabric028 贴图。四段预警音 assets/audio/porter_*.wav 由 dev/generate_porter_audio.py 用波形与滤波噪声合成，无外部录音。检修灯沿用本地 Exploration 包的 Flashlight.fbx（assets/library/manifest.json），加装本项目制作的护圈、握片、滑动开关和灯尾指示盘。
+设施区的夜班服、面罩、听筒、票根和工牌由本项目建模，布面复用住宅的 Fabric028 贴图。四段预警音 assets/audio/porter_*.wav 使用 OpenAI Sound 生成的重踏与吸气、听筒、镜头电机和翻票声剪辑而成。检修灯沿用本地 Exploration 包的 Flashlight.fbx（assets/library/manifest.json），加装本项目制作的护圈、握片、滑动开关和灯尾指示盘。
 
 ## 七楼值班室 · 雨窗与 07 号门（2026-12-15）
 
@@ -295,7 +305,7 @@ The giant head is extracted and sculpted from the previously imported `Character
 
 `assets/ui/registry/rain/` 中的美术由同一工具生成。正面雨窗将七楼雨廊 `passage.png`、伞下访客 `visitor.png` 和湿手印遮罩 `palm.png` 合成在一块玻璃上，窗边贴着 `notice.png`。读档楼窗共用湿手印遮罩。首日去驿站时，街角高楼的窗后沿用红伞访客和这张湿手印。菜单沿用干刷朱砂笔触 `stroke.png` 和横向旧档案纸 `docket.png`。
 
-环境音和拟音由 [generate_registry_rain.py](dev/generate_registry_rain.py) 合成，未使用外部录音。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 用于值班室雨窗、加载画面的楼窗和首日街角的回声。
+檐雨和叩击拟音使用 OpenAI Sound 生成并剪辑。`assets/audio/registry_rain/` 下的 `eaves.ogg` 是立体声檐下雨声，`door.ogg` 和 `latch.ogg` 分别用于叩门与金属颤响；`knuckle.ogg` 用于值班室雨窗、加载画面的楼窗和首日街角的回声。
 
 ## 槐荫里 · 住宅与随身物品
 
@@ -358,7 +368,7 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 101 走廊留存录像：室内的喝止声用虚构音色描述和原创短句经上述 Qwen3-TTS VoiceDesign 离线合成，门外三种声音由工程已有的角色台词片段剪辑。双声道门闩、脚步与撞击声由 dev/make_corridor_tape.py 合成。画面为实时布景，通讯录沿用 waybill、hammertone、everyday、provisions 等 ImageGen 底图。
 
-六种路面各四个落脚声（assets/treads），由 dev/make_footfalls.py 使用 NumPy 2.3.5 合成。木板、瓷砖、干路、积水、泥地、隧道的跟趾碰撞、回声和飞溅均为原创，无外部采样。
+木板、瓷砖、干路、积水、泥地、隧道各四个落脚声（assets/treads），从 OpenAI Sound 生成的步行声中分离各步，按地面调整鞋跟、擦地声及飞溅。
 
 4.9 版修复了住宅、便利店、餐馆、拖车区、野营道具、花池和登记室门的原模型贴图路径。抽屉柜与床铺等旧版分离遮罩改用同一材质的原图透明通道；住宅源包缺失的 Fabric_15、Wood_15、Plastic_03、Plaster_02 保留原材质参数，不用其他来源的贴图替换。
 
@@ -366,11 +376,11 @@ assets/after_hours/ 的便利店与披萨店台词用原创文本和虚构人物
 
 assets/coda/ 的末班车留言和听筒回音由本项目原创台词经 Qwen3-TTS VoiceDesign 离线合成（版本同上），另制按键音、听筒落座和线路底噪。车窗的回忆与物件重新使用 exchange_night、behind_glass、carriage_condensation、night_seats、clinic_linen、folded_linen、shelter_tag、vulcanite 与 old_brass 等原画。
 
-101 的杯身和茶具使用既有的 china_ware 等原创材质，杯耳保留自本项目的 office/mug；assets/steep/dry_cup.wav 为水流、气泡与陶瓷共鸣的原创合成音效。
+101 的杯身和茶具使用既有的 china_ware 等原创材质，杯耳保留自本项目的 office/mug；assets/steep/dry_cup.wav 由 OpenAI Sound 生成的斟茶、水滴与瓷杯声分层剪辑而成。
 
 庭院雪松由本项目在 dev/bake_courtyard_cedar.gd 中建模，沿用原庭院种植点的朝向与尺寸。树身使用本地 trailer 的 BarkDecidious.jpg 与本项目 ash、rain_limewash 纹理，针叶和风动为原创着色。
 
-第四夜的脚印、电视水汽、床边积水和枕上压痕共用本项目的 carriage_condensation 与 palm 纹理。assets/landing-*.res 为 dev/bake_damp_foley.gd 原创合成的湿脚步、滴水和振动声。
+第四夜的脚印、电视水汽、床边积水和枕上压痕共用本项目的 carriage_condensation 与 palm 纹理。assets/landing-*.res 为 OpenAI Sound 生成并剪辑的湿脚步、滴水和振动声。
 
 住宅的胶木座机、听筒、线圈和孔盘由本项目建模。assets/switchboard/ 中的胶木纹与总机号签使用 OpenAI ImageGen 生成，摘挂机、铃声、拨盘和棘轮音效使用 OpenAI Sound 生成。话筒中的对白沿用本项目角色和报号录音；拨号音由运行时合成。手部动作沿用本项目 fieldwork 手模及服装采样。
 

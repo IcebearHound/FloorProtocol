@@ -169,7 +169,7 @@ func equip(key: String):
 	if c.active: c.request("equip_item",key)
 	else: c.game.request_action("inventory_equip",key)
 func play(key: String):
-	c.game.sound.ui(key)
+	c.game.sound.ui(key,&"inventory")
 func inventory_ready() -> bool:
 	if c.game.phase!="playing" or not is_instance_valid(c.game.local_player): return false
 	# A guest can receive the chapter before its identity-to-bag snapshot.

@@ -1,6 +1,6 @@
-"""Original close-miked shoe foley, synthesized with NumPy 2.3.5.
+"""Legacy prototype shoe foley, synthesized with NumPy 2.3.5.
 
-Regenerate from the project root with python dev/make_footfalls.py.
+Use --out for a scratch folder, not the Sound masters in assets/treads.
 One heel and one rolling toe per sample, not a second walker. No recordings.
 """
 import argparse
@@ -125,7 +125,7 @@ def step(kind, index):
 
 def main():
     args = argparse.ArgumentParser()
-    args.add_argument("--out", type=Path, default=Path("assets/treads"))
+    args.add_argument("--out", type=Path, required=True)
     output = args.parse_args().out
     output.mkdir(parents=True, exist_ok=True)
     for material in SURFACES:

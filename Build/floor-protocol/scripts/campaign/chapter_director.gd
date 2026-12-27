@@ -924,7 +924,7 @@ func close_panel(teardown: bool=false):
 	var fridge_key=modal_key if panel.visible and Layout.base_key(modal_key)=="fridge" else ""
 	spiderbot.leave()
 	actions.finish()
-	if was_open: game.sound.ui("close")
+	if was_open: game.sound.ui("close",&"inventory" if modal_key=="handbook" and handbook.page=="inventory" else &"")
 	handbook.phone.closed(teardown)
 	modal_key=""; panel.hide(); game.ui_block=game.campaign_loading.busy
 	if not teardown and not storage_key.is_empty(): request("cabinet","storage_close",storage_key)

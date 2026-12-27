@@ -10,11 +10,17 @@ var phase=.32
 var contacts=0
 var rng=RandomNumberGenerator.new()
 
-static func bank(samples: Dictionary):
+static func paths() -> Dictionary:
+	var files={}
 	for kind in FLOORS:
 		for variant in 4:
 			var code=kind+"_"+str(variant)
-			samples[PREFIX+code]=load("res://assets/treads/"+code+".wav")
+			files[PREFIX+code]="res://assets/treads/"+code+".wav"
+	return files
+
+static func bank(samples: Dictionary):
+	var files=paths()
+	for key in files: samples[key]=load(files[key])
 
 static func pavement(c,at: Vector3) -> bool:
 	if not is_instance_valid(c.map): return false

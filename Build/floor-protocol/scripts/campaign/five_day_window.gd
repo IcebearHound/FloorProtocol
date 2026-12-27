@@ -67,7 +67,7 @@ func update():
 	var fresh=ready_audio and broken and not heard_break
 	edges.update(broken and press.progress<.426,state.get("clean",false),fresh,Edges.FALL if state.get("face",false) else float(state.get("elapsed",0)))
 	var hits=int(state.get("hits",0))
-	if ready_audio and hits>heard_hits: c.game.sound.spatial("door",c.five_day.station_target("home_door").global_position,-21+hits*2)
+	if ready_audio and hits>heard_hits: c.game.sound.spatial("door_knock",c.five_day.station_target("home_door").global_position,-21+hits*2)
 	if fresh: c.game.sound.spatial("five_glass",edges.impact,-17)
 	if ready_audio and state.get("face",false) and not heard_face: c.game.sound.spatial("attack_breath",edges.impact,-18)
 	heard_hits=hits; heard_break=state.get("broken",false); heard_face=state.get("face",false)

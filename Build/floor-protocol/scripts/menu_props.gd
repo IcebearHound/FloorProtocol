@@ -163,8 +163,18 @@ func activate(key: String) -> bool:
 	interactions[key]=int(interactions.get(key,0))+1
 	if key=="keys": return true
 	animate(key)
-	var cue="cloth" if key in ["new","continue","notice","identity","modes"] else "door" if key in ["exit","cabinet","chair"] else "switch" if key in ["lamp","settings","sign"] else "bell" if key in ["network","clock"] else "click"
-	stage.game.sound.effect(cue,-19.0,1.15 if key=="mug" else 1.0)
+	var cue="click"
+	match key:
+		"new","continue","notice","identity","modes": cue="desk_paper"
+		"lamp","sign": cue="switch"
+		"settings": cue="recorder_arm"
+		"network": cue="handset"
+		"clock": cue="bell"
+		"chair","mug","pen": cue="desk_"+key
+		"desk": cue="desk_knock"
+		"exit": cue="door"
+		"cabinet": return true # The drawer sounds when it really moves.
+	stage.game.sound.effect(cue,-19.0)
 	if key=="lamp":
 		lamp_on=not lamp_on
 		items.lamp.hint="关灯" if lamp_on else "开灯"
@@ -197,6 +207,8 @@ func _sync_document_collision():
 				if body is StaticBody3D: body.collision_layer=LAYER if enabled and drawer_open else 0
 
 func set_drawer_open(value: bool,animated: bool=true):
+	if animated and value!=drawer_open:
+		stage.game.sound.effect("drawer_open" if value else "drawer_close",-19.0)
 	drawer_open=value
 	if is_instance_valid(drawer_tween): drawer_tween.kill()
 	if animated:

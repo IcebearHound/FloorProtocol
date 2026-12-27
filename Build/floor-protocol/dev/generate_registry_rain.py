@@ -1,15 +1,14 @@
-"""Synthesize the rain bed, loading-screen knuckle and duty room door.
+"""Legacy rain prototype. Use --out for a scratch folder, not the Sound masters.
 Requires NumPy and imageio-ffmpeg. No external audio samples.
 """
 
+import argparse
 import subprocess
 from pathlib import Path
 
 import imageio_ffmpeg
 import numpy as np
 
-out = Path(__file__).resolve().parents[1] / "assets/audio/registry_rain"
-out.mkdir(parents=True, exist_ok=True)
 rng = np.random.default_rng(231707)
 SR = 32_000
 
@@ -22,7 +21,7 @@ def noise(size, low, high, order=2):
     return samples / np.std(samples)
 
 
-def write(name, samples, peak):
+def write(out: Path, name, samples, peak):
     samples = samples * peak / np.max(np.abs(samples))
     if samples.ndim == 1:
         samples = samples[:, None]
@@ -169,7 +168,11 @@ def latch():
 
 
 if __name__ == "__main__":
-    write("eaves", rain(), 0.84)
-    write("knuckle", knock(), 0.93)
-    write("door", door(), .87)
-    write("latch", latch(), .79)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--out", type=Path, required=True)
+    out = parser.parse_args().out
+    out.mkdir(parents=True, exist_ok=True)
+    write(out, "eaves", rain(), 0.84)
+    write(out, "knuckle", knock(), 0.93)
+    write(out, "door", door(), .87)
+    write(out, "latch", latch(), .79)

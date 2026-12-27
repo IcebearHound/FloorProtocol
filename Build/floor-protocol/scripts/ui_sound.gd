@@ -2,7 +2,11 @@ extends Node
 ## Local-only feedback. Dynamically created controls join the same bounded pool.
 signal cue_accepted(key: String,group: StringName)
 signal cue_played(key: String)
-const LEVELS={"hover":-18.0,"confirm":-10.0,"cancel":-12.0,"open":-9.0,"close":-10.0,"tab":-16.0,"adjust":-20.0,"notify":-10.0,"error":-14.0,"move":-12.0,"success":-9.0}
+# Leave room for an opening cabinet, a step, or an approaching warning.
+const LEVELS={
+	"hover":-19.0, "confirm":-14.0, "cancel":-14.0, "open":-13.0, "close":-14.0,
+	"tab":-17.0, "adjust":-20.0, "notify":-13.0, "error":-14.0, "move":-14.0, "success":-14.0
+}
 # Settings use the existing UI bus, pool and action arbitration. A paper
 # sweep, switch closure and fader detent need different transient lengths.
 const REGISTRY={
@@ -15,18 +19,23 @@ var game: Node
 var samples={}
 var pool: Array[AudioStreamPlayer]=[]
 var cursor=0
+var zipper: AudioStreamPlayer
 var last_times={}
 var semantic_frame=-1
 var wallet_notify_frame=-1
 var last_notice=""
 var notice_at=-2000
 
+static func paths() -> Dictionary:
+	var files={}
+	for key in LEVELS: files[key]="res://assets/audio/desk/%s.wav"%key
+	return files
+
 func _ready():
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	if DisplayServer.get_name()!="headless" or OS.get_cmdline_user_args().has("--audio-qa"):
-		for key in LEVELS: samples[key]=load("res://assets/audio/indexed/ui_"+key+".wav")
-		samples["hover"]=preload("res://assets/ui/bloodlines/Audio/Hover Button SFX.wav")
-		samples["confirm"]=preload("res://assets/ui/bloodlines/Audio/Click Button SFX.wav")
+		var files=paths()
+		for key in files: samples[key]=load(files[key])
 		for i in 8:
 			var player=AudioStreamPlayer.new(); player.bus="UI"; add_child(player); pool.append(player)
 	get_tree().node_added.connect(_added)
@@ -111,10 +120,19 @@ func play(key: String,group: StringName=&""):
 	last_times[time_key]=now
 	if pool.is_empty(): return
 	var player=pool[cursor]; cursor=(cursor+1)%pool.size()
-	var registry=group==&"settings" and REGISTRY.has(key)
 	player.stop()
-	player.stream=REGISTRY[key] if registry else samples[key]
+	if player==zipper: zipper=null
 	player.volume_db=LEVELS[key]
+	if group==&"inventory" and key in ["open","close"]:
+		# Reverse a zipper without cutting unrelated UI feedback.
+		if is_instance_valid(zipper): zipper.stop()
+		zipper=player
+		player.stream=game.sound.samples["bag_"+key]
+		player.volume_db=-15. if key=="open" else -16.
+	elif group==&"settings" and REGISTRY.has(key):
+		player.stream=REGISTRY[key]
+	else:
+		player.stream=samples[key]
 	player.play()
 	if wallet_notify:
 		last_times.notify=now

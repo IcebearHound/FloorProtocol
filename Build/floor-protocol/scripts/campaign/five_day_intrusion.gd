@@ -148,7 +148,7 @@ func break_door(key: String):
 	var s=f.world.get("reinforcement",{}).get("doors",{}).get(key,{})
 	if not s.is_empty(): s.locked=false
 	w.set_door(w.reinforcement.DOORS[key],true)
-	c.game.sound.spatial("door",c.door_pivot(w.reinforcement.DOORS[key]).global_position,-14)
+	c.game.sound.spatial("door_pound",c.door_pivot(w.reinforcement.DOORS[key]).global_position,-14)
 
 func door_intercept(id: int,key: String) -> bool:
 	if c.model.data.five_day.event!="D4-03": return false
@@ -315,7 +315,7 @@ func visuals(delta: float):
 		var seconds=float(s.get("damage_seconds" if key=="shutter" else "inner_seconds",0))
 		var beat=int(seconds/1.5)
 		if beat>int(sound_marks.get(key,0)):
-			sound_marks[key]=beat; c.game.sound.spatial("door",c.door_pivot(w.reinforcement.DOORS[key]).global_position,-18)
+			sound_marks[key]=beat; c.game.sound.spatial("door_pound",c.door_pivot(w.reinforcement.DOORS[key]).global_position,-18)
 			for actor_key in w.actors:
 				if owns_actor(str(actor_key)) and c.public.five_day.world.actors[actor_key].phase==key: w.actors[actor_key].play_action("attack",.7)
 	for room in lamps:
@@ -363,5 +363,5 @@ func visuals(delta: float):
 		if actor.get("phase","")=="looking" and not sound_marks.get("light"+str(room),false):
 			sound_marks["light"+str(room)]=true; c.game.sound.spatial("switch",lamps[room].global_position,-20)
 		if int(actor.get("hits",0))>int(sound_marks.get(str(room),0)):
-			sound_marks[str(room)]=int(actor.hits); c.game.sound.spatial("door",c.door_pivot(DOORS[room]).global_position,-15)
+			sound_marks[str(room)]=int(actor.hits); c.game.sound.spatial("door_pound",c.door_pivot(DOORS[room]).global_position,-15)
 	tick_replay(s,delta)

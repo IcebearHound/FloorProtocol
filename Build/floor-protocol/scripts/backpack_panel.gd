@@ -23,7 +23,7 @@ func close(audible: bool=true):
 	visible=false; hud.game.ui_block=hud.game.phase!="playing" or hud.modal!=""
 	if is_instance_valid(hud.game.local_player):
 		hud.game.request_action("inventory_bag","close")
-	if audible: hud.game.sound.ui("close")
+	if audible: hud.game.sound.ui("close",&"inventory")
 	if audible: hud.game.pointer.resume_from_ui()
 
 func sync_storage():
@@ -41,7 +41,7 @@ func open():
 	visible=true; g.ui_block=true; p.monitor=false; p.badge=false
 	hud.rules_visible=false; p.task_hold=false
 	g.request_action("inventory_bag","open")
-	g.sound.ui("open")
+	g.sound.ui("open",&"inventory")
 	g.pointer.suspend()
 
 func choose(index: int):

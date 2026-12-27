@@ -1,6 +1,6 @@
 """Synthesize the four 07 night shift tells, mono PCM at 32 kHz.
 
-Run with an output directory. Set it to assets/audio to replace the cues.
+Legacy prototype. Use a scratch directory, not the Sound masters in assets/audio.
 One seeded generator feeds all four voices in sequence.
 """
 import argparse
