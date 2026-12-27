@@ -2,8 +2,8 @@ extends RefCounted
 ## The score is keyed to *saved* story time. Loading never rolls new odds
 ## every frame or changes a code, inventory roll or other resident's RNG.
 const Rules=preload("res://scripts/campaign/rain_rules.gd")
-const STREET=["crossing","soles","borrow"]
-const HOUSE=["dial","climb","soles"]
+const STREET=["crossing","soles","borrow","wick"]
+const HOUSE=["dial","climb","soles","sill"]
 const PERIOD=47.
 const RECOVERY=27.
 const SCENES=["D1-02","D1-04","D1-05","D2-01","D2-02","D3-02","D3-03","D3-05","D4-02","D5-02","D5-03"]
@@ -39,7 +39,8 @@ static func window(seed_value: int,slot: int) -> Vector2:
 	return Vector2(when,when+rng.randf_range(19.2,28.3))
 
 static func options(seed_value: int,slot: int,inside: bool,previous: String) -> Array:
-	var choices=hand(seed_value,floori(slot/3.),inside)
-	for i in slot%3: choices.push_back(choices.pop_front())
+	var count=HOUSE.size() if inside else STREET.size()
+	var choices=hand(seed_value,floori(float(slot)/count),inside)
+	for i in slot%count: choices.push_back(choices.pop_front())
 	if choices.front()==previous: choices.push_back(choices.pop_front())
 	return choices

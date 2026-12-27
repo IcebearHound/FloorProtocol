@@ -35,6 +35,162 @@ func cast_card(card: String,inside: bool) -> bool:
 		print("CARD ",card," feet=",p.global_position-c.ORIGIN," inside=",inside," event=",c.public.five_day.event)
 	return ok
 
+# Enter one opening through the normal scheduler. The shuffled lead is
+# known, but the position, visibility, clock and fallback rules stay live.
+func on_clock(card: String,inside: bool) -> bool:
+	var f=c.public.five_day
+	rain.cancel()
+	for slot in 24:
+		if Score.options(int(c.public.seed),slot,inside,"")[0]!=card: continue
+		rain.episode=f.event; rain.slot=-1; rain.last=""
+		rain.scan=0.; rain.wait=0.; rain.still=0.
+		f.elapsed=slot*Score.PERIOD+Score.window(int(c.public.seed),slot).x+.05
+		rain._process(DT)
+		if rain.scene==card:
+			print("CARD clock ",card," slot=",slot," first=",rain.choices[0]," event=",f.event)
+			return true
+		rain.cancel()
+	return false
+
+func use_beam(on: bool):
+	p.flashlight=on
+	# Use the hand rig's real lens and let the view settle after a cut.
+	p.arm_motion.conceal()
+	for i in 8: p.arm_motion.update(DT)
+	# The actor's skeleton_updated callback is frozen with the world.
+	p.arm_motion.carry_hand(p.equipment,"flashlight",p.held_light)
+	check(p.held_arms.is_visible_in_tree() and p.arm_motion.grip_error<.004,"the inspection lamp is held by the skinned hand")
+	check(p.held_light.visible and p.lamp.visible==on,"the inspection light obeys the held-item contract")
+
+func bedroom():
+	var family=c.five_day.preparation.boarding
+	for key in ["west_front","west","north_room"]:
+		var row=family.WINDOWS[key]
+		var glass=c.map.get_node("Buildings/A02/"+row[0])
+		var box=glass.global_transform*glass.mesh.get_aabb()
+		var feet=c.five_day.approach("five_board_"+key)+row[1]*1.23
+		feet=Ground.floor_at(c,feet,.27,.37)
+		if not check(feet.is_finite() and c.residential_space.clear_position(c,feet+Vector3.UP*.044),"actual bedroom approach: "+key): continue
+		frame_at(feet,box.get_center())
+		var appeared=on_clock("sill",true) if key=="west_front" else cast_card("sill",true)
+		if not check(appeared,"found a clear pane: "+key): continue
+		var guest=rain.active
+		check(guest.pane==key and guest.screen==family.boards[key],"used only the visible bedroom window")
+		check(absf(guest.global_position.y-box.position.y)<.002,"measured the real sill")
+		play_for(1.64)
+		var contact=guest.guest.hands.filter(func(hand): return hand.global_position.y>guest.global_position.y-.079)
+		check(guest.head.y<0. and contact.size()==1,"one hand first")
+		check(is_instance_valid(guest.friction) and guest.friction.stream==guest.PRESS,"the wet contact begins at that pane")
+		if key=="west_front": await photograph("sill-touch")
+		var target=guest.to_global(Vector3(0,.44,.18))
+		frame_at(feet,target)
+		play_for(guest.offset+1.48)
+		if key=="west_front": await photograph("sill-wait")
+		if key=="west":
+			var world=c.public.five_day.world
+			var fitted=world.get("preparation")
+			world["preparation"]={"boarding":{key:true}}
+			play_for(.1)
+			check(not rain.active and not cast_card("sill",true),"a teammate securing the blind ends the event and bars a second appearance")
+			if fitted==null: world.erase("preparation")
+			else: world.preparation=fitted
+			continue
+		play_for(guest.pause+2.12)
+		if not check(is_instance_valid(rain.active) and guest.heard and guest.head.y>.52,"the face reaches the pane before breath condenses"): continue
+		await photograph("sill-"+key)
+		if key=="north_room":
+			frame_at(feet,guest.to_global(Vector3(guest.head.x,guest.head.y,.18)))
+			use_beam(true)
+			play_for(.21)
+			check(not guest.scare and guest.lit_time>.0,"brief light is not a forced dismissal")
+			play_for(.59)
+			check(guest.scare and guest.release>0.,"sustained light dislodges the climber")
+			use_beam(false)
+		else:
+			play_for(2.96)
+			check(guest.release>0. and not guest.scare,"the visitor can also leave on its own")
+		play_for(1.68)
+		check(guest.friction.stream==guest.SLIP,"release uses the downward slide, not another knock")
+		check(not guest.guest.visible and guest.glass.visible,"wet prints remain after the last finger slips")
+		if key=="west_front": await photograph("sill-trace")
+		play_for(3.32)
+		check(not rain.active,"no leaked glass, body or lighting")
+		if key=="west_front":
+			# Walk in to read the wet glass. At this range the lens is
+			# visibly off-axis even with the face in the centre of the view.
+			frame_at(feet,box.get_center())
+			if not check(on_clock("sill",true),"near-field torch inspection"): continue
+			guest=rain.active
+			play_for(4.2)
+			for i in 23:
+				var step_at=feet-row[1]*.055
+				if not c.residential_space.valid_motion(c,feet+Vector3.UP*.05,step_at+Vector3.UP*.05): break
+				feet=step_at
+			check(guest.to_local(feet).z<1.62,"the actual bedside approach reaches the near field")
+			frame_at(feet,guest.to_global(Vector3(0,.66,.12)))
+			play_for(guest.offset+guest.pause+1.42)
+			use_beam(true)
+			play_for(.39)
+			await photograph("sill-close")
+			play_for(.32)
+			check(guest.scare,"light falling across a nearby face also releases the hands")
+			use_beam(false)
+			rain.cancel()
+
+func beam_chase():
+	var f=c.public.five_day
+	f.event="D3-05"; f.done={}
+	rain.episode=f.event
+	c.home_lighting.tick()
+	var start=Vector3.INF
+	var target=Vector3.ZERO
+	for guess in [Vector3(24,.16,-60),Vector3(24,.16,-74),Vector3(-32,.16,-59),Vector3(-30,.16,-37),Vector3(-27,.16,-13)]:
+		var step_at=Ground.road(c,c.ORIGIN+guess)
+		if not step_at.is_finite(): continue
+		for direction in [Vector3.FORWARD,Vector3.BACK,Vector3.RIGHT,Vector3.LEFT]:
+			frame_at(step_at,step_at+direction*10.+Vector3.UP*1.4)
+			if not on_clock("wick",false): continue
+			start=step_at
+			target=rain.active.origin+Vector3.UP*1.37
+			break
+		if start.is_finite(): break
+	if not check(start.is_finite(),"a swept, open lane on the actual street"): return
+	frame_at(start,target)
+	var shadow=rain.active
+	var health=p.health
+	play_for(2.3)
+	check(shadow.travelled==.0 and not shadow.drawn,"looking without a beam cannot bring it closer")
+	await photograph("wick-wait")
+	use_beam(true)
+	play_for(shadow.run_at+.86)
+	check(shadow.racing and shadow.speed>4. and shadow.travelled>3.,"the illuminated body walks before sprinting")
+	await photograph("wick-run")
+	var stop=shadow.travelled
+	use_beam(false)
+	play_for(.49)
+	check(shadow.speed==.0 and shadow.travelled>stop and shadow.travelled-stop<.93,"last stride brakes on its old heading")
+	stop=shadow.travelled
+	play_for(.42)
+	check(is_equal_approx(stop,shadow.travelled),"no invisible movement in the dark")
+	use_beam(true)
+	for i in 320:
+		rain._process(DT)
+		if shadow.hold>=0.: break
+	check(shadow.hold>0. and shadow.guest.global_position.distance_to(start)>=shadow.STOP-.01,"a second beam draws the same guest from its stop, never into the lens")
+	await photograph("wick-near")
+	use_beam(false)
+	play_for(3.4)
+	check(not rain.active and p.health==health,"a private apparition cannot damage or capture a player")
+	frame_at(start,target)
+	if not check(cast_card("wick",false),"a second visitor for the pursuit handover"): return
+	play_for(.87)
+	var old_rain=f.world.get("rain")
+	f.world["rain"]={"mode":"wake"}
+	play_for(.04)
+	check(not rain.active and not rain.pursued({"world":{}}),"a real pursuit clears the private lane immediately")
+	if old_rain==null: f.world.erase("rain")
+	else: f.world.rain=old_rain
+
 func hall():
 	var leaf=c.door_pivot("home_door")
 	var door=leaf.get_node("Door")
@@ -227,6 +383,10 @@ func route():
 	var visible=c.ui.visible
 	var blocked=game.ui_block
 	var moving=p.velocity
+	var equipped=p.inventory.equipped
+	var flashlight=p.flashlight
+	var lit=p.lamp.visible
+	var lens=p.lamp.transform
 	var leaf=c.door_pivot("home_door")
 	var entry=leaf.rotation.y
 	c.public=original.duplicate(true)
@@ -244,6 +404,23 @@ func route():
 	dealer()
 	rain.cancel()
 	p.velocity=Vector3.ZERO
+	c.public.supplies.flashlight=1
+	if c.public.has("physical_items"):
+		var bag=c.public.physical_items
+		bag.bags[bag.members[str(p.peer_id)]]["flashlight"]=1
+	p.inventory.equipped="flashlight"
+	p.held_item.update(p,1.); p.held_item.update(p,1.)
+	use_beam(false)
+	await bedroom()
+	rain.cancel()
+	await beam_chase()
+	rain.cancel()
+	p.inventory.equipped=equipped
+	p.held_item.update(p,1.); p.held_item.update(p,1.)
+	p.arm_motion.conceal()
+	p.flashlight=flashlight; p.lamp.visible=lit; p.lamp.transform=lens
+	c.public.five_day.event="D1-05"
+	c.home_lighting.tick()
 	await keeper()
 	c.public=original
 	c.home_lighting.tick()

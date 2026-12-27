@@ -32,6 +32,12 @@ class Runner extends Node3D:
 	var health=100.
 	var velocity=Vector3.ZERO
 	var camera=Camera3D.new()
+	var lamp: SpotLight3D
+	var torch=false
+	var inventory
+	func _ready(): inventory=self
+	func amount(item: String,_player) -> int: return int(torch and item=="flashlight")
+	func effective_flashlight() -> bool: return torch and lamp.visible
 
 class Block extends Node3D:
 	var ORIGIN=Vector3.ZERO
@@ -48,9 +54,13 @@ class Block extends Node3D:
 	var five_day
 	var root
 	var c
+	var sound
+	var cues=[]
 	var hits=0
 	func _ready():
-		root=self; c=self; game=self; five_day=self; vitals=self
+		root=self; c=self; game=self; five_day=self; vitals=self; sound=self
+	func spatial(key: String,point: Vector3,_volume: float):
+		cues.append([key,point])
 	func approach(id: String) -> Vector3:
 		return Vector3(0,0,94) if id=="home_door" else Vector3.ZERO
 	func clear_line(a: Vector3,b: Vector3) -> bool:
@@ -76,18 +86,21 @@ func cards():
 	for indoor in [false,true]:
 		var first={}
 		var plans={}
-		for seed_value in 96:
+		var deck=Score.HOUSE if indoor else Score.STREET
+		var orders=1
+		for n in deck.size(): orders*=n+1
+		for seed_value in 256:
 			var choices=Score.hand(seed_value,5,indoor)
 			first[choices.front()]=true
 			plans[str(choices)]=true
 			expect(choices==Score.hand(seed_value,5,indoor),"a reload preserves the hand")
-			for n in 3:
-				var slot=15+n
+			for n in deck.size():
+				var slot=5*deck.size()+n
 				var window=Score.window(seed_value,slot)
 				expect(window.x>5. and window.y<Score.PERIOD and window.y>window.x+18.,"rest on both sides of the active window")
 				var lead=Score.options(seed_value,slot,indoor,"")
 				expect(lead[0]==choices[n] and Score.options(seed_value,slot,indoor,lead[0])[0]!=lead[0],"rotating lead; no immediate repeat")
-		expect(first.size()==3 and plans.size()==6,"every encounter and every order can lead")
+		expect(first.size()==deck.size() and plans.size()==orders,"every encounter and every order can lead")
 	for tag in ["D1-01","D1-03","D2-03","D2-04","D4-04","D5-06","E-01"]:
 		expect(not Score.eligible({"event":tag,"done":{}}),"do not compete with "+tag)
 	expect(not Score.eligible({"event":"D1-05","done":{"flashlight":true}}),"quiet at the counter and on the chase")
@@ -286,6 +299,60 @@ func kerb():
 	pavement.queue_free(); wall.queue_free(); shadow.queue_free()
 	await physics_frame
 
+func wick_lane():
+	var event=Walk.Director.Wick.new()
+	site.add_child(event)
+	runner.position=Vector3(0,0,32)
+	runner.camera.position.y=1.64
+	runner.lamp=SpotLight3D.new()
+	runner.camera.add_child(runner.lamp)
+	runner.lamp.spot_range=19.; runner.lamp.spot_angle=38.
+	var roll=Rules.random_stream(733,5)
+	expect(not event.offer(site,runner,"wick",roll,false),"the lane waits for an obtainable light")
+	runner.torch=true
+	var lens=runner.lamp.global_position
+	var near=lens+Vector3(.327,0.,-.74)
+	var focus=Walk.Director.Wick.Guest
+	var wet=Walk.Director.Sill.WET_RADIUS
+	expect(not focus.lit(site,runner,near) and focus.lit(site,runner,near,wet),"at arm's length the edge of the core catches a damp face, not a distant point")
+	expect(not focus.lit(site,runner,near+Vector3.RIGHT*.3,wet),"the light must actually touch the pane at the face")
+	var shutter=site.box(Vector3(0,1.2,29),Vector3(8,2.4,.16))
+	await physics_frame
+	expect(not event.offer(site,runner,"wick",roll,false),"a shutter across all three routes bars a spawn")
+	shutter.queue_free()
+	await physics_frame
+	if event.offer(site,runner,"wick",roll,false):
+		var person=event.guest
+		runner.camera.look_at(event.origin+Vector3.UP*1.39)
+		for i in ceili((event.run_at+1.96)/DT): event.advance(runner,DT)
+		expect(event.racing and event.speed>4.9 and not site.cues.is_empty(),"an actual cone starts the run and its footfalls")
+		var point=person.position
+		var along=event.bearing
+		runner.lamp.rotation.y=PI*.34
+		for i in 35: event.advance(runner,DT)
+		var final=person.position-point
+		expect(event.speed==0. and final.length()<.93 and final.dot(along)>.39 and final.cross(along).length()<.001,"a diverted beam leaves exactly one straight braking step")
+		var fabric=person.get_children().filter(func(node): return node is AudioStreamPlayer3D)
+		expect(fabric.size()==2 and fabric[0].stream==event.TAUT and fabric[1].stream==event.LOOSE and fabric[1].global_position.distance_to(point)<1.29,"both cloth cues travel with the visitor")
+		runner.lamp.rotation.y=0.
+		for i in 67: event.advance(runner,DT)
+		expect(event.speed>4.9 and event.hold<0.,"the same light can call again")
+		point=person.position+event.bearing*.77
+		shutter=site.box(point+Vector3.UP*1.2,Vector3(8,2.4,.16))
+		await physics_frame
+		for i in 36: event.advance(runner,DT)
+		var clearance=absf(point.z-person.position.z)-.08
+		print("RAIN behind shutter beam=",event.beam," hold=",event.hold," clearance=",clearance)
+		expect(event.beam==0.,"the closing shutter conceals the beam")
+		expect(event.hold>0. and clearance>.24 and (point-person.position).dot(along)>0.,"the last stride stops before the shutter")
+		shutter.queue_free()
+	else: expect(false,"reopening the lane admits a distant visitor")
+	event.queue_free()
+	runner.lamp.queue_free()
+	runner.torch=false
+	runner.camera.transform=Transform3D.IDENTITY
+	await physics_frame
+
 func exercise():
 	cards(); saves(); timers()
 	site=Block.new()
@@ -296,6 +363,7 @@ func exercise():
 	site.players[runner.peer_id]=runner; site.local_player=runner
 	await physics_frame
 	await kerb()
+	await wick_lane()
 	for trial in ["walk","sprint","glance","wall","ride","resume","resume_road","buddy"]: await run(Rules.INK,trial)
 	for trial in ["walk","sprint","still","quiet","dodge"]: await run(Rules.ASH,trial)
 	site.queue_free()

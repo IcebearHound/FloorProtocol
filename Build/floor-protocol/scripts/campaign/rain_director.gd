@@ -6,6 +6,8 @@ const Score=preload("res://scripts/campaign/rain_score.gd")
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
 const Room=preload("res://scripts/campaign/rain_room.gd")
 const Street=preload("res://scripts/campaign/rain_street.gd")
+const Sill=preload("res://scripts/campaign/rain_sill.gd")
+const Wick=preload("res://scripts/campaign/rain_wick.gd")
 var c
 var upstairs
 var active
@@ -49,7 +51,12 @@ func stable(p) -> bool:
 	return true
 
 func try_card(card: String,p,inside: bool,roll):
-	var trial=Room.new() if card in ["dial","climb"] else Street.new()
+	var trial
+	match card:
+		"dial","climb": trial=Room.new()
+		"sill": trial=Sill.new()
+		"wick": trial=Wick.new()
+		_: trial=Street.new()
 	add_child(trial)
 	if not trial.offer(c,p,card,roll,inside):
 		trial.queue_free()
@@ -73,6 +80,12 @@ func deal(f: Dictionary,p):
 		if card==last or card=="borrow" and still>1.: continue
 		if try_card(card,p,inside,roll): return
 
+func pursued(f: Dictionary) -> bool:
+	if f.world.get("rain",{}).get("mode","gone")!="gone": return true
+	for actor in f.world.get("actors",{}).values():
+		if actor.get("chasing",false): return true
+	return false
+
 func _process(delta: float):
 	if not is_instance_valid(c) or not c.active:
 		cancel()
@@ -89,7 +102,7 @@ func _process(delta: float):
 		episode=f.event
 		wait=maxf(wait,2.2)
 	if is_instance_valid(active):
-		if active.advance(p,dt): cancel()
+		if pursued(f) or active.advance(p,dt): cancel()
 		return
 	wait=maxf(0.,wait-dt)
 	still=still+dt if Ground.flat(p.velocity).length()<.26 else 0.
@@ -104,7 +117,4 @@ func _process(delta: float):
 		spent=false
 		slot=index
 	if spent or beat<window.x or beat>window.y: return
-	if f.world.get("rain",{}).get("mode","gone")!="gone": return
-	for actor in f.world.get("actors",{}).values():
-		if actor.get("chasing",false): return
-	deal(f,p)
+	if not pursued(f): deal(f,p)
