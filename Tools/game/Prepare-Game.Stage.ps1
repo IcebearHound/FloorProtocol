@@ -22,7 +22,8 @@ function Wait-EngineFence([string]$OwnedLog,[int]$WrapperId) {
         # If one is present, still require a successful ownership/mode check.
         $running=@(Get-Process -ErrorAction Stop | Where-Object { ($_.ProcessName+'.exe') -match $engine })
         if (!$running.Count) { return }
-        $present=@(Get-CimInstance Win32_Process -ErrorAction Stop | Where-Object {
+        $filter="Name LIKE 'Godot%' OR Name LIKE 'FloorProtocol%' OR Name = 'windows_release_x86_64.exe'"
+        $present=@(Get-CimInstance Win32_Process -Filter $filter -Property Name,ProcessId,ParentProcessId,CommandLine -ErrorAction Stop | Where-Object {
             if ($_.Name -notmatch $engine) { return $false }
             if ($OwnedLog) {
                 return $_.ParentProcessId -eq $WrapperId -or ($_.CommandLine -and $_.CommandLine.Replace('/','\').Contains($OwnedLog.Replace('/','\')))
@@ -38,9 +39,15 @@ function Wait-EngineFence([string]$OwnedLog,[int]$WrapperId) {
                 Write-Host "Waiting up to $seconds seconds for the renderer; active PIDs: $($present.ProcessId -join ', ')."
                 $announced=$true
             }
-            # Large CIM inventories are not free on a shared workstation.
+            # A new pair of clients can start in the four seconds between
+            # polls. Wake on exit, then recheck all renderers, not just this PID.
             $remaining=($deadline-[DateTime]::UtcNow).TotalMilliseconds
-            Start-Sleep -Milliseconds ([int][Math]::Clamp($remaining,1.0,4000.0))
+            $delay=[int][Math]::Clamp($remaining,1.0,4000.0)
+            $active=$running | Where-Object Id -eq $present[0].ProcessId | Select-Object -First 1
+            if (!$active) { continue }
+            try { $null=$active.WaitForExit($delay) }
+            catch [System.InvalidOperationException] { continue } # exited during the lookup
+            catch [System.ComponentModel.Win32Exception] { Start-Sleep -Milliseconds $delay }
         } else { Start-Sleep -Milliseconds 250 }
     } while ($true)
 }

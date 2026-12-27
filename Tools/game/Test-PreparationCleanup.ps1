@@ -13,6 +13,40 @@ foreach ($value in '0','7','14401','-8','9.5','abc') {
     }
     if (!$rejected) { throw "Invalid timeout accepted: $value" }
 }
+# Two renderers hand off to one another; neither is allowed to hide the
+# next one. A remaining headless worker must not delay the next pass.
+& {
+    $calls=[Collections.Generic.List[int]]::new()
+    $state=@{ round=0 }
+    function Get-Process {
+        foreach ($id in 11,12,13) {
+            $proc=[pscustomobject]@{ Id=$id; ProcessName='FloorProtocol' }
+            $proc | Add-Member ScriptMethod WaitForExit {
+                param($delay)
+                if ($delay -lt 1 -or $delay -gt 4000) { throw 'Unbounded retirement wait' }
+                $calls.Add($this.Id)
+                return $true
+            }
+            $proc
+        }
+    }
+    function Get-CimInstance {
+        param($ClassName,$Filter,$Property)
+        if (++$state.round -gt 3) { throw 'Renderer fence did not retire' }
+        foreach ($id in 11,12,13) {
+            if ($id -lt 10+$state.round) { continue }
+            $line=if ($id -eq 13) { 'FloorProtocol.exe --headless' } else { 'FloorProtocol.exe' }
+            [pscustomobject]@{ Name='FloorProtocol.exe'; ProcessId=$id; CommandLine=$line }
+        }
+    }
+    function Start-Sleep { throw 'Renderer exits should wake the fence' }
+    $previous=$env:FLOOR_PROTOCOL_PREPARE_WAIT_SECONDS
+    try {
+        $env:FLOOR_PROTOCOL_PREPARE_WAIT_SECONDS='60'
+        Wait-EngineFence
+        if (($calls -join ',') -ne '11,12') { throw 'Missed renderer or waited on headless work' }
+    } finally { $env:FLOOR_PROTOCOL_PREPARE_WAIT_SECONDS=$previous }
+}
 function New-TestFolder {
     $path=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-'+[guid]::NewGuid().ToString('N'))
     return [IO.Directory]::CreateDirectory($path).FullName
