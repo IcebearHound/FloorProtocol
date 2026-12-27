@@ -4,7 +4,8 @@ const RANGE=4.6
 static func may_be_near(target: Node3D,point: Vector3,range_limit: float=RANGE) -> bool:
 	# A swung-open leaf can be reachable when its fixed frame is far away.
 	if surface_may_be_near(target,point,range_limit): return true
-	for path in target.get_meta("interaction_peers",[]):
+	if not target.has_meta(&"interaction_peers"): return false
+	for path in target.get_meta(&"interaction_peers"):
 		var peer=target.get_node_or_null(path) as Node3D
 		if is_instance_valid(peer) and surface_may_be_near(peer,point,range_limit): return true
 	return false
@@ -13,35 +14,43 @@ static func surface_may_be_near(target: Node3D,point: Vector3,range_limit: float
 	# Bound their current surface as well: sending every distant runtime prop
 	# straight to the exact inverse-transform/LOS path defeats the broad phase.
 	# Derive this bound live so resized or repositioned child shapes stay valid.
-	if not target.has_meta("reach_extent") or not target.has_meta("reach_basis_scale"):
-		for child in target.get_children():
-			if child is CollisionShape3D and child.shape is BoxShape3D:
-				var half=child.shape.size*.5; var basis=child.global_basis
-				var extent=basis.x.length()*half.x+basis.y.length()*half.y+basis.z.length()*half.z
-				var radius=range_limit+extent
-				return child.global_position.distance_squared_to(point)<=radius*radius
+	if not target.has_meta(&"reach_extent") or not target.has_meta(&"reach_basis_scale"):
+		var child:=first_box(target)
+		if child:
+			var half:=(child.shape as BoxShape3D).size*.5; var basis:=child.global_basis
+			var extent:=basis.x.length()*half.x+basis.y.length()*half.y+basis.z.length()*half.z
+			var radius:=range_limit+extent
+			return child.global_position.distance_squared_to(point)<=radius*radius
 		return target.global_position.distance_squared_to(point)<=range_limit*range_limit
-	var basis=target.global_basis
-	if not Vector3(basis.x.length(),basis.y.length(),basis.z.length()).is_equal_approx(target.get_meta("reach_basis_scale")): return true
-	var radius=range_limit+float(target.get_meta("reach_extent"))
+	var basis:=target.global_basis
+	if not Vector3(basis.x.length(),basis.y.length(),basis.z.length()).is_equal_approx(target.get_meta(&"reach_basis_scale")): return true
+	var radius:=range_limit+float(target.get_meta(&"reach_extent"))
 	return target.global_position.distance_squared_to(point)<=radius*radius
 static func nearest(target: Node3D,point: Vector3) -> Vector3:
-	var result=nearest_surface(target,point)
-	for path in target.get_meta("interaction_peers",[]):
+	var result:=nearest_surface(target,point)
+	if not target.has_meta(&"interaction_peers"): return result
+	for path in target.get_meta(&"interaction_peers"):
 		var peer=target.get_node_or_null(path) as Node3D
 		if not is_instance_valid(peer): continue
-		var candidate=nearest_surface(peer,point)
+		var candidate:=nearest_surface(peer,point)
 		if point.distance_squared_to(candidate)<point.distance_squared_to(result): result=candidate
 	return result
+static func first_box(target: Node3D) -> CollisionShape3D:
+	# Most targets lead with their box. Stop there without copying the rest
+	# of the child list; moving and resized colliders are still read live.
+	for i in target.get_child_count():
+		var child:=target.get_child(i) as CollisionShape3D
+		if child and child.shape is BoxShape3D: return child
+	return null
 static func nearest_surface(target: Node3D,point: Vector3) -> Vector3:
-	for child in target.get_children():
-		if child is CollisionShape3D and child.shape is BoxShape3D:
-			var local_point=child.to_local(point); var half=child.shape.size*.5
-			return child.to_global(local_point.clamp(-half,half))
-	return target.global_position
+	var child:=first_box(target)
+	if not child: return target.global_position
+	var local_point:=child.to_local(point); var half:=(child.shape as BoxShape3D).size*.5
+	return child.to_global(local_point.clamp(-half,half))
 static func accessible(player,target: Node3D,range_limit: float=RANGE) -> bool:
 	if accessible_surface(player,target,range_limit): return true
-	for path in target.get_meta("interaction_peers",[]):
+	if not target.has_meta(&"interaction_peers"): return false
+	for path in target.get_meta(&"interaction_peers"):
 		var peer=target.get_node_or_null(path) as Node3D
 		if is_instance_valid(peer) and accessible_surface(player,peer,range_limit): return true
 	return false

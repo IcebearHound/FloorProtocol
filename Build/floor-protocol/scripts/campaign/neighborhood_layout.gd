@@ -9,7 +9,7 @@ const CAMERA_NAMES={"entry":"门前","living":"客厅","elevator":"房屋北侧"
 static func active(c) -> bool:
 	return c.map_kind=="home" and is_instance_valid(c.map) and c.map.get_meta("layout_revision","") in ["v090-neighborhood","huaiyin-v6",REVISION]
 static func base_key(key: String) -> String:
-	if key in ["bed_room_1","bed_room_2"]: return "bed"
+	if key=="bed_room_1" or key=="bed_room_2": return "bed"
 	return key.get_slice(":",1) if key.begins_with("HouseB:") or key.begins_with("HouseA:") else key
 static func scoped(house: String,key: String) -> String:
 	return key if house=="HouseA" else house+":"+key

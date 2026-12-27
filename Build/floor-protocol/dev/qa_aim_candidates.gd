@@ -33,6 +33,18 @@ func run():
 	chapter.targets={"door":a,"seat":b,"shelf":far,"hidden":hidden}
 	await physics_frame; await physics_frame
 	check(chapter.nearby_aim_keys(camera,2.)==["door","seat"],"a moving leaf contributes its key, duplicates and inactive areas do not")
+	var resizes=[0]
+	chapter.aim_near_shape.changed.connect(func(): resizes[0]+=1)
+	chapter.nearby_aim_keys(camera,4.6)
+	var changed=resizes[0]
+	for draw in 8: chapter.nearby_aim_keys(camera,4.6)
+	check(changed>0 and resizes[0]==changed,"identical fractional reach does not resize the physics shape every draw")
+	a.set_meta("interaction_peers",[a.get_path_to(leaf)])
+	var eye=Vector3(2,0,0)
+	check(chapter.Reach.may_be_near(a,eye,2.) and chapter.Reach.nearest(a,eye)==Vector3(.5,0,0),"the nearby leaf beats its distant fixed frame")
+	var extra=Node3D.new(); leaf.add_child(extra); leaf.move_child(extra,0)
+	leaf.get_child(1).shape.size=Vector3(2,1,1)
+	check(chapter.Reach.nearest(a,eye)==Vector3(1,0,0),"live box size and child order are not cached")
 	chapter.targets.erase("door"); chapter.targets.door=a
 	check(chapter.nearby_aim_keys(camera,2.)==["seat","door"],"coincident surfaces follow the live registration order")
 	check(chapter.nearby_aim_keys(camera,9.)==["seat","shelf","door"],"growing the query includes the far shelf in order")
@@ -43,6 +55,7 @@ func run():
 	leaf.position=Vector3(12,0,0); camera.position=Vector3.ZERO
 	await physics_frame; await physics_frame
 	check(chapter.nearby_aim_keys(camera,2.)==["seat"],"a moving leaf leaves the selection without re-registration")
+	check(not chapter.Reach.may_be_near(a,eye,2.) and chapter.Reach.nearest(a,eye)==Vector3(11,0,0),"the moved peer and its frame are both outside reach")
 	for i in 132: area("extra",Vector3.ZERO)
 	await physics_frame; await physics_frame
 	check(chapter.nearby_aim_keys(camera,2.)==chapter.targets.keys(),"a saturated overlap query falls back to all targets")
