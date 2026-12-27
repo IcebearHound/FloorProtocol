@@ -25,7 +25,7 @@ func exercise():
 	check(game.writes==writes+3,"only three changed settings were persisted")
 	var rect=sample.get_global_rect()
 	check(rect.grow(1).encloses(view.get_global_rect()) and view.body.get_content_height()<=view.body.size.y+2,"the sample wraps within the monitor")
-	check(root.get_visible_rect().encloses(area.find_child("BloodlinesSettings",true,false).get_global_rect()),"receiver fits the viewport with four tabs")
+	check(root.get_visible_rect().encloses(area.find_child("BloodlinesSettings",true,false).get_global_rect()),"receiver fits the viewport on the caption tab")
 	await shot("large")
 	await click(area.find_child("SettingsTab0",true,false))
 	await frames(9)
@@ -33,6 +33,12 @@ func exercise():
 	game.subtitle_size=0; game.dark_subtitles=false
 	game._load_settings()
 	check(game.subtitle_size==2 and game.dark_subtitles and view.letter_size==35,"isolated preferences restore without a campaign save")
-	for i in [1,2]:
+	var pages=preload("res://scripts/settings_ui.gd").PAGES
+	var live=area.find_child("LiveView",true,false)
+	var frame=live.get_global_rect()
+	for i in pages.size():
 		await click(area.find_child("SettingsTab"+str(i),true,false)); await frames()
 		check(root.get_visible_rect().encloses(area.find_child("BloodlinesSettings",true,false).get_global_rect()),"monitor under the tab strip fits page "+str(i))
+		var tab=area.find_child(pages[i],true,false)
+		check(tab.is_visible_in_tree() and not tab.get_v_scroll_bar().visible,"all controls fit on page "+str(i))
+		check(frame.is_equal_approx(live.get_global_rect()),"preview stays in place on page "+str(i))

@@ -11,11 +11,11 @@ static func label(parent: Control,text: String,size: int=26,muted: bool=false) -
 
 static func row(parent: Control,title: String,phone=false) -> HBoxContainer:
 	var r=HBoxContainer.new() if phone else Appearance.SettingLine.new()
-	r.custom_minimum_size.y=44 if phone else 68
+	r.custom_minimum_size.y=44 if phone else 52
 	r.add_theme_constant_override("separation",20)
 	parent.add_child(r)
-	var caption=label(r,title if phone else "   "+title,18 if phone else 26)
-	caption.custom_minimum_size.x=138 if phone else 240
+	var caption=label(r,title if phone else "   "+title,18 if phone else 25)
+	caption.custom_minimum_size.x=138 if phone else 212
 	caption.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	return r
 
@@ -103,7 +103,8 @@ static func slider_row(g,parent: Control,title: String,low: float,high: float,cu
 
 static func toggle_row(parent: Control,title: String,g,key: String):
 	var r=row(parent,title); var spacer=Control.new(); spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL; r.add_child(spacer)
-	var toggle=Button.new(); toggle.toggle_mode=true; toggle.name="Toggle_"+key; toggle.button_pressed=g.get(key); toggle.text="开启" if toggle.button_pressed else "关闭"; toggle.custom_minimum_size=Vector2(90,41); r.add_child(toggle)
+	var toggle=Button.new(); toggle.toggle_mode=true; toggle.name="Toggle_"+key; toggle.button_pressed=g.get(key); toggle.text="开启" if toggle.button_pressed else "关闭"; toggle.custom_minimum_size=Vector2(98,48); r.add_child(toggle)
+	toggle.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	Appearance.button(toggle)
 	toggle.accessibility_name=title; toggle.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	toggle.toggled.connect(func(on): toggle.text="开启" if on else "关闭"; g.set(key,on); g.save_settings())
@@ -154,7 +155,7 @@ const INTRO=[
 	"调到刚好能辨认暗部掌纹。",
 	"",
 	"试听来电，检查字幕是否清晰。",
-	"切换预设会重置图形和光影。FSR 2.2 独立设置，仅支持 Forward+。",
+	"切换预设会重置图形和光影，不影响 FSR 2.2。",
 	"室外掉帧时，先缩短阴影距离。"
 ]
 
@@ -174,6 +175,7 @@ static func selector(parent: Control,title: String,key: String,items: Array,sele
 
 static func display_page(page: Control,g,scope: Monitor):
 	var display=g.display_settings
+	Appearance.section(page,"屏幕输出")
 	display_rows(page,g,true)
 	scope.guide(page.find_child("DisplayMode",true,false),"显示模式","按 F11 切换全屏与窗口。")
 	scope.guide(page.find_child("DisplayResolution",true,false),"屏幕分辨率","无边框全屏使用桌面分辨率。")
@@ -187,6 +189,7 @@ static func display_page(page: Control,g,scope: Monitor):
 		display.vsync=i==1
 		display.sync_window(g.get_window())
 		g.save_settings(),scope,"减少画面撕裂，可能增加操作延迟。")
+	Appearance.section(page,"色彩校准")
 	var brightness=slider_row(g,page,"游戏亮度",.65,1.5,g.game_brightness,g.set_game_brightness)
 	var strip=Appearance.Exposure.new()
 	strip.contrast=display.contrast
@@ -201,16 +204,16 @@ static func display_page(page: Control,g,scope: Monitor):
 			g.apply_color())
 		colors.append(fader)
 		scope.guide(fader,spec[0],spec[4])
-	var reset=action(scope,"重置色彩",func():
+	var reset=action(scope.caption,"重置色彩",func():
 		for fader in colors: fader.value=1.)
 	reset.name="ResetGrade"
-	reset.custom_minimum_size.y=56
+	reset.size_flags_horizontal=Control.SIZE_SHRINK_END
 	reset.visible=page.is_visible_in_tree()
 	page.visibility_changed.connect(func(): reset.visible=page.is_visible_in_tree())
 
 static func segmented(parent: Control,title: String,prefix: String,items: Array,select: Callable,scope: Monitor,description: String,cost: String="") -> Array:
 	var line=row(parent,title)
-	line.get_child(0).custom_minimum_size.x=252
+	line.get_child(0).custom_minimum_size.x=185
 	var buttons=[]
 	var group=ButtonGroup.new()
 	line.add_theme_constant_override("separation",8)
@@ -253,9 +256,9 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 	var shadows=[]
 	var snapshot=func(): return [g.graphics_quality,g.neighborhood_shadows,g.graphics_detail,g.fsr2.mode,g.fsr2.sharpness]
 	var initial=snapshot.call().duplicate(true)
-	var revert=action(scope,"撤销画质调整",Callable())
+	var revert=action(scope.caption,"撤销画质调整",Callable())
 	revert.name="RevertDetail"
-	revert.custom_minimum_size.y=56
+	revert.size_flags_horizontal=Control.SIZE_SHRINK_END
 	var refresh=func():
 		quality[0].get_parent().get_child(0).text="   自定义画质" if g.custom_quality() else "   画质预设"
 		for i in 3:
@@ -282,7 +285,8 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 	image.visibility_changed.connect(show_revert)
 	light.visibility_changed.connect(show_revert)
 	show_revert.call()
-	quality.append_array(segmented(image,"画质档次","Quality",["流畅","均衡","精细"],func(i):
+	Appearance.section(image,"渲染与抗锯齿")
+	quality.append_array(segmented(image,"画质预设","Quality",["流畅","均衡","精细"],func(i):
 		g.set_graphics_quality(i)
 		commit.call(),scope,INTRO[4]))
 	if forward:
@@ -309,6 +313,7 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 	]
 	if forward:
 		image_options.insert(1,["画面放大","upscale",["双线性","FSR 1.0   ·   柔和","FSR 1.0   ·   标准","FSR 1.0   ·   锐利"],"放大后出现白边时，试试柔和档。","开销低"])
+	Appearance.section(light,"日光与阴影")
 	shadows.append_array(segmented(light,"街区阴影","Shadows",["完整  55 m","近景  30 m","关闭"],func(i):
 		g.set_neighborhood_shadows(i)
 		commit.call(),scope,"只影响室外日光，不影响手电筒。","开销高"))
@@ -325,55 +330,54 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 	for spec in image_options+light_options+(effects if forward else []):
 		var key=spec[1]
 		var page=image if spec in image_options else light
+		if key=="filter": Appearance.section(image,"场景细节")
+		if key=="ao": Appearance.section(light,"环境与光效")
 		binding[key]=selector(page,spec[0],key,spec[2],0,func(i):
 			g.set_graphics_detail(key,g.RenderQuality.SCALES[i] if key in ["scale","gl_scale"] else i)
 			commit.call(),scope,spec[3],spec[4])
 	if not forward: label(light,"兼容模式仅支持阴影调整。",23,true)
-	if forward:
-		for line in image.get_children(): line.custom_minimum_size.y=60
 	var film=toggle_row(image,"恐怖画面滤镜",g,"horror_fx")
 	scope.guide(film,"恐怖画面滤镜","控制监控干扰等恐怖特效。")
 	refresh.call()
 
-static func content(parent: Control,g,close: Callable,subtitle: String,archive=null) -> VBoxContainer:
+static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxContainer:
 	var root=VBoxContainer.new()
 	root.name="SettingsContent"
 	root.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	root.theme=g.hud.menu_theme() if g.phase in ["menu","lobby","connecting"] else g.hud.theme
 	root.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
-	root.add_theme_constant_override("separation",18)
+	root.add_theme_constant_override("separation",22)
+	root.alignment=BoxContainer.ALIGNMENT_CENTER
 	parent.add_child(root)
 	var header=HBoxContainer.new()
 	header.add_theme_constant_override("separation",24)
 	root.add_child(header)
 	var identity=VBoxContainer.new()
-	identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	identity.add_theme_constant_override("separation",0)
+	identity.custom_minimum_size.x=236
+	identity.add_theme_constant_override("separation",-4)
 	header.add_child(identity)
-	Bloodlines.type(label(identity,"游戏设置"),Bloodlines.DISPLAY,54,Bloodlines.INK)
-	if not subtitle.is_empty():
-		var context=label(header,subtitle,23,true)
-		context.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	if archive!=null:
-		var stamp=preload("res://scripts/deposit_imprint.gd").new()
-		header.add_child(stamp)
-		stamp.listen(archive)
+	var context=label(identity,"07    /    FLOOR PROTOCOL" if subtitle.is_empty() else subtitle)
+	context.clip_text=true
+	context.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	Bloodlines.type(context,Bloodlines.INDEX if subtitle.is_empty() else Bloodlines.BODY,20,Appearance.AMBER)
+	Bloodlines.type(label(identity,"游戏设置"),Bloodlines.DISPLAY,49,Bloodlines.INK)
+	var tabs=HBoxContainer.new()
+	tabs.name="SettingsTabs"
+	tabs.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	tabs.add_theme_constant_override("separation",14)
+	header.add_child(tabs)
 	var back=action(header,"Esc   返回",close)
 	back.name="SettingsBack"
 	back.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	back.size_flags_horizontal=Control.SIZE_SHRINK_END
-	var tabs=HBoxContainer.new()
-	tabs.name="SettingsTabs"
-	tabs.add_theme_constant_override("separation",3)
-	root.add_child(tabs)
 	var columns=HBoxContainer.new()
-	columns.add_theme_constant_override("separation",44)
+	columns.add_theme_constant_override("separation",42)
 	root.add_child(columns)
 	var pages=Control.new()
 	pages.name="SettingsPages"
-	pages.custom_minimum_size.y=550
+	pages.custom_minimum_size.y=558
 	pages.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	columns.add_child(pages)
+	Appearance.console(columns).add_child(pages)
 	var scope=Monitor.new()
 	scope.mount(columns)
 	var tab_buttons={}
@@ -388,7 +392,9 @@ static func content(parent: Control,g,close: Callable,subtitle: String,archive=n
 		pages.add_child(scroll)
 		var page=VBoxContainer.new()
 		page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-		page.add_theme_constant_override("separation",[18,10,10,20,8,10][i])
+		page.size_flags_vertical=Control.SIZE_EXPAND_FILL
+		if i!=4: page.alignment=BoxContainer.ALIGNMENT_CENTER
+		page.add_theme_constant_override("separation",[12,10,4,22,5,10][i])
 		scroll.add_child(page)
 		scroll.visible=i==0
 		tab_pages[i]=scroll
@@ -425,21 +431,23 @@ static func content(parent: Control,g,close: Callable,subtitle: String,archive=n
 	var audio=tab_pages[0].get_child(0)
 	var monitor=preload("res://scripts/audition.gd").new()
 	monitor.attach(scope.instruments,tab_pages[0])
-	audio.add_theme_constant_override("separation",18)
+	Appearance.section(audio,"混音台")
 	for spec in [["主音量","Master"],["背景音乐","Music"],["环境与动作音效","SFX"],["界面音效","UI"],["对话与配音","Voice"]]:
 		var bus=AudioServer.get_bus_index(spec[1])
 		var fader=slider_row(g,audio,spec[0],0,1,db_to_linear(AudioServer.get_bus_volume_db(bus)),func(v):
 			AudioServer.set_bus_volume_db(bus,linear_to_db(v))
 			if spec[1]!="Music": AudioServer.set_bus_mute(bus,false))
+		scope.guide(fader,spec[0],"音乐可单独静音，音量设置会保留。" if spec[1]=="Music" else INTRO[0])
 		if spec[1]=="Voice": fader.name="Slider_对话提示音"
 		var bar=fader.get_parent()
 		bar.add_theme_constant_override("separation",12)
-		bar.custom_minimum_size.y=74
+		bar.custom_minimum_size.y=64
 		if spec[1]=="Music": music_toggle(bar,g)
 		else: monitor.player.watch(fader,spec[0],spec[1])
 		bar.get_child(-1).custom_minimum_size=Vector2(98,56)
+	Appearance.section(audio,"听觉辅助")
 	var subtitle_switch=toggle_row(audio,"声音方位",g,"noise_cues")
-	subtitle_switch.tooltip_text="用短弧提示附近的声音。上方是面前，下方是身后。"
+	scope.guide(subtitle_switch,"声音方位","弧线标出附近的声源，上方代表前方。")
 	subtitle_switch.custom_minimum_size.x=98
 	var legend=subtitle_switch.get_parent().get_child(1)
 	var strip=HBoxContainer.new()
@@ -459,6 +467,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String,archive=n
 		title_key.custom_minimum_size.x=48
 		title_key.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	var controls=tab_pages[2].get_child(0)
+	Appearance.section(controls,"视角与移动")
 	var response=slider_row(g,controls,"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v,"×")
 	var view=slider_row(g,controls,"垂直视野",g.VIEW_MIN,g.VIEW_MAX,g.walking_fov,func(v): g.walking_fov=v,"°")
 	var options=GridContainer.new()
@@ -473,8 +482,10 @@ static func content(parent: Control,g,close: Callable,subtitle: String,archive=n
 		var block=switch.get_parent(); block.add_theme_constant_override("separation",4)
 		block.get_child(0).custom_minimum_size.x=158
 		switch.custom_minimum_size.x=104
+	Appearance.section(controls,"常用按键")
 	var deck=preload("res://scripts/key_deck.gd").new()
 	deck.attach(controls,g)
+	deck.bed.draw_center=false
 	Appearance.Sweep.new().attach(scope.instruments,tab_pages[2],response,view,options.find_child("Toggle_invert_y",true,false),g.VIEW_DEFAULT,deck.entries.any(func(row): return row[0]=="鼠标左键"))
 	for movement in ["Toggle_tap_to_run","Toggle_tap_to_crouch"]:
 		options.find_child(movement,true,false).toggled.connect(func(_on): deck.refresh())
@@ -523,12 +534,16 @@ static func campaign(c):
 	var context=str(c.TITLES.get(c.public.stage,"本层须知"))
 	if c.active and c.public.stage=="home":
 		context="第 %d 天   /   %s   ·   %s"%[c.public.day,c.handbook.phone.time_text(),context]
-	var footer=content(c.panel_body,c.game,resume,context,c if c.game.authority else null)
+	var footer=content(c.panel_body,c.game,resume,context)
 	var scope=footer.get_parent().find_child("FieldMonitor",true,false)
 	scope.fit_panel(c.panel,true)
 	var actions=HBoxContainer.new()
 	actions.add_theme_constant_override("separation",10)
 	footer.add_child(actions)
+	if c.game.authority:
+		var stamp=preload("res://scripts/deposit_imprint.gd").new()
+		actions.add_child(stamp)
+		stamp.listen(c)
 	action(actions,"继续游戏",resume,true)
 	if c.game.authority: action(actions,"保存进度",func(): c.request("save","","pause"))
 	if not c.game.practice: action(actions,"全体暂停投票" if not c.paused else "恢复世界",func(): c.request("pause_vote","","pause"))
