@@ -1870,6 +1870,7 @@ func route():
 		if not await leave_landing_footage(): return
 		if c.public.five_day.event=="D1-01" and not await physical("close"): return
 		check(c.public.five_day.event=="D1-02","continuous repair event reaches parcel story")
+		if not await boundary_checkpoint("D1-02"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D1-02": return
 	if c.public.five_day.event=="D1-02":
 		if not await phone("sms"): return
@@ -1905,6 +1906,7 @@ func route():
 			if task=="callback" and OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")=="community_callback":
 				check(c.public.five_day.done.has("incoming") and c.public.five_day.done.has("callback") and not c.public.five_day.done.has("checkout") and c.public.five_day.world.community_call.phase=="complete","actual calls finish before independent checkout")
 				return
+		if not await boundary_checkpoint("D1-05"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D1-05": return
 	if c.public.five_day.event=="D1-05":
 		if not await phone("map"): return
@@ -1966,6 +1968,7 @@ func route():
 	if not await wait_actor("laundry_admin","outside"): return
 	if not await physical("wedge"): return
 	if not check(c.public.five_day.event=="D2-03","continuous laundry route finishes actual machine cycle and exits with administrator"): return
+	if not await boundary_checkpoint("D2-03"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D2-03": return
 	await fuel_route()
 func fuel_route():

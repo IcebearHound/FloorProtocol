@@ -62,7 +62,7 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
 DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry',
-         'rain': 'rain_cards',
+         'rain': 'rain_cards', 'rainwalk': 'rain_route',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
@@ -412,12 +412,17 @@ def main():
         options.save = options.save.resolve(strict=True)
     if not options.save and (options.case in ('lens', 'front', 'facility', 'train', 'retry', 'doors', 'false', 'source', 'records') or options.resume):
         parser.error('This case requires a QA --save')
-    if options.resume and options.case not in ('route', 'danger', 'doors', 'false', 'source', 'rain'):
+    if options.resume and options.case not in ('route', 'danger', 'doors', 'false', 'source', 'rain', 'rainwalk'):
         parser.error('Only a continuous route accepts --resume')
     if options.case == 'rain':
         if not options.save or options.resume not in ('', 'D1-02') or options.end not in (None, 'D1-02'):
             parser.error('The rain case requires a D1-02 QA --save and ends at the same checkpoint')
         options.resume = options.end = 'D1-02'
+    if options.case == 'rainwalk':
+        next_stop = {'D1-05': 'D2-01', 'D2-03': 'D2-04'}.get(options.resume)
+        if not options.save or not next_stop or options.end not in (None, next_stop):
+            parser.error('Use --save with --resume D1-05 or D2-03 for one complete walk home')
+        options.end = next_stop
     if options.case in ('route', 'danger') and options.save and not options.resume:
         parser.error('Set --resume to the actual start event')
     options.resume = options.resume or {'doors': 'D1-03', 'false': 'D5-05', 'source': 'D5-05'}.get(options.case, '')
