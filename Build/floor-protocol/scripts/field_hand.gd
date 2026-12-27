@@ -63,7 +63,7 @@ func bone_pose(bone: int) -> Transform3D:
 	return mesh.global_transform*rig.get_bone_global_pose(bone)
 
 # Only the local prop interpolates. Its light and tail indicator still answer
-# the input immediately; the index pad travels the slider's 6 mm in sync.
+# the input immediately; the thumb pad travels the slider's 6 mm in sync.
 func update_torch(shown: Node3D,lit: bool,delta: float):
 	preload("res://scripts/campaign/inspection_light.gd").indicate(shown,lit)
 	var goal=1. if lit else 0.
@@ -96,7 +96,7 @@ func carry(key: String,shown: Node3D,lowered: float) -> float:
 		grip=seat[2]
 	# The fingers finish closing as the hand comes up, even if the draw reverses.
 	var squeeze=1.-smoothstep(.02,.87,lowered)
-	# Torch: 0–200 ms closes the grip; 200–300 ms slides just the index.
+	# Torch: 0–200 ms closes from below; 200–300 ms slides just the thumb.
 	if key=="flashlight": squeeze*=(2.+smoothstep(0.,1.,slider))/3.
 	if key=="powerbank": squeeze*=.935
 	if key=="phone": squeeze*=.83
@@ -123,6 +123,11 @@ func place(target: Transform3D,grip: String,squeeze: float) -> float:
 	model.global_transform=target
 	if grip!=clip or not is_equal_approx(curl,squeeze):
 		if grip!=clip:
+			# This corrective restores volume lost as the palm cups the barrel.
+			# Its contact shading is baked for this pose only, not the open hand.
+			var power_grip=1. if grip=="Torch" else 0.
+			mesh.set_blend_shape_value(mesh.find_blend_shape_by_name("PowerGrip"),power_grip)
+			finish.set_shader_parameter("grip",power_grip)
 			poses.play(grip)
 			clip=grip
 		curl=squeeze
@@ -133,7 +138,7 @@ func place(target: Transform3D,grip: String,squeeze: float) -> float:
 	# fixed. Fold the upper sleeve back out of frame on high/central reaches.
 	var aim=target*rig.get_bone_global_pose(socket)
 	var forward=aim.basis.y
-	var rest=Vector3(-.44,.71,-.55).normalized()
+	var rest=(Vector3(-.23,.91,-.38) if grip=="Torch" else Vector3(-.44,.71,-.55)).normalized()
 	var direction=forward.slerp(rest,minf(.7,.42/maxf(.001,forward.angle_to(rest))))
 	var bend=Quaternion(Vector3.UP,aim.basis.inverse()*direction)
 	rig.set_bone_pose_position(forearm,bend*rig.get_bone_rest(forearm).origin)

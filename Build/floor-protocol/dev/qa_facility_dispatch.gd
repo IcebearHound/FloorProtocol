@@ -135,7 +135,7 @@ func touches(hand,shown: Node3D,item: String) -> bool:
 	var prop=TriangleMesh.new()
 	if faces.is_empty() or not prop.create_from_faces(faces): return false
 	var held=hand.mesh as MeshInstance3D
-	var baked=held.bake_mesh_from_current_skeleton_pose()
+	var baked=bake_hand(held)
 	if not baked: return false
 	var skin=baked.surface_get_arrays(0)
 	var points=mm*held.global_transform*skin[Mesh.ARRAY_VERTEX]

@@ -6,6 +6,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 uniform vec3 skin : source_color = vec3(0.8, 0.588, 0.48);
 uniform vec3 jacket : source_color = vec3(0.26, 0.32, 0.30);
 uniform float glove = 0.0;
+uniform float grip = 0.0;
 
 float speckle(vec3 p) {
 	p = fract(p * vec3(.1031, .1030, .0973));
@@ -46,11 +47,16 @@ void fragment() {
 		hand *= 1. + .115 * tone + .156 * grain_fine * detail;
 		hand *= 1. - edge * (.28 + .24 * tone);
 		hand = mix(hand, skin * (1.15 * ink.g + .45) * (1. + .46 * wear), glove);
-		ALBEDO = hand;
-		ROUGHNESS = mix(.64 + .25 * wear + .17 * grain_fine, .36, nail);
-		SPECULAR = .32 + nail * .14;
+		// Short-range occlusion under the thumb, between the fingers and
+		// against the barrel. Leave the backs of the knuckles open to the key.
+		float cavity = grip * (1. - COLOR.a);
+		ALBEDO = hand * (1. - vec3(.30, .46, .51) * cavity);
+		AO = 1. - .82 * cavity;
+		AO_LIGHT_AFFECT = .54;
+		ROUGHNESS = mix(.64 - .06 * grip + .25 * wear + .17 * grain_fine, .36, nail);
+		SPECULAR = (.32 + nail * .14) * (1. - .58 * cavity);
 		NORMAL = normalize(NORMAL + vec3(perturb * (.085 - .043 * nail), 0.));
-		BACKLIGHT = vec3(.14, .041, .02) * (1. - glove);
+		BACKLIGHT = vec3(.14, .041, .02) * (1. - glove) * (1. - cavity);
 	} else {
 		float cloth = 1. - smoothstep(2., 2.5, part);
 		float brass = 1. - smoothstep(.01, .35, abs(part - 4.));

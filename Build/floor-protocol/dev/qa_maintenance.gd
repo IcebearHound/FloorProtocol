@@ -22,6 +22,22 @@ func _initialize(): call_deferred("run")
 func check(ok: bool,detail: String) -> bool:
 	floor_test.check(ok,detail)
 	return ok
+
+# The engine's skeleton-only bake reads the bind mesh. Apply the same
+# corrective as the renderer first, without changing the visible instance.
+func bake_hand(held: MeshInstance3D) -> ArrayMesh:
+	if held.get_blend_shape_count()==0 or held.get_blend_shape_value(0)==0.:
+		return held.bake_mesh_from_current_skeleton_pose()
+	var probe=MeshInstance3D.new()
+	probe.hide()
+	probe.mesh=held.bake_mesh_from_current_blend_shape_mix()
+	probe.skin=held.skin
+	probe.skeleton=held.skeleton
+	held.get_parent().add_child(probe)
+	var pose=probe.bake_mesh_from_current_skeleton_pose()
+	probe.free()
+	return pose
+
 func run():
 	root.unfocusable=true
 	dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")

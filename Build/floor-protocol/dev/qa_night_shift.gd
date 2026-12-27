@@ -33,8 +33,10 @@ func drill():
 	check(p.held_arms.visible and p.arm_motion.hand.visible() and p.arm_motion.grip_error<.003,"local sleeve holds the real lamp with avatar hidden")
 	check(p.held_light.get_node("Power").visible and p.equipment.items.flashlight.get_node("Power").visible,"tail indicators light on both props")
 	var hand=p.arm_motion.hand
-	var tip=hand.rig.find_bone("IndexTip")
-	var lit_index=p.held_light.to_local(hand.bone_pose(tip).origin)
+	var tip=hand.rig.find_bone("ThumbTip")
+	var lit_thumb=p.held_light.to_local(hand.bone_pose(tip).origin)
+	var index=hand.rig.find_bone("IndexTip")
+	var brace=p.held_light.to_local(hand.bone_pose(index).origin)
 	var slider=p.held_light.get_node("Slider")
 	var lit_z=slider.position.z
 	for role in ["watcher","brute","listener","stalker"]:
@@ -58,7 +60,8 @@ func drill():
 			await floor_test.shot("lost")
 			check(not p.held_light.get_node("Power").visible and not p.equipment.items.flashlight.get_node("Power").visible,"tail indicators follow switch off")
 			var released=p.held_light.to_local(hand.bone_pose(tip).origin)
-			check(is_equal_approx(slider.position.z-lit_z,.006) and released.z-lit_index.z>.003,"index follows the moving slide switch")
+			check(is_equal_approx(slider.position.z-lit_z,.006) and released.z-lit_thumb.z>.003,"thumb follows the moving slide switch")
+			check(p.held_light.to_local(hand.bone_pose(index).origin).distance_to(brace)<.001,"index keeps holding the barrel")
 			game.monsters.automatic=false
 			await tap(KEY_F)
 			slot.mode="idle"; slot.target=0; slot.yaw=0.

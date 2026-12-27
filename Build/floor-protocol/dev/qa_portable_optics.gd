@@ -42,7 +42,8 @@ func contact(model,key: String):
 	var hand=p.arm_motion.hand
 	var skin_node=hand.mesh
 	var mm=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*1000.),Vector3.ZERO)*model.global_transform.affine_inverse()
-	var baked=skin_node.bake_mesh_from_current_skeleton_pose()
+	var baked=bake_hand(skin_node)
+	if not check(baked!=null,key+" posed skin available"): return
 	var skin=baked.surface_get_arrays(0)
 	var points=mm*skin_node.global_transform*skin[Mesh.ARRAY_VERTEX]
 	var normals=skin[Mesh.ARRAY_NORMAL]
@@ -70,6 +71,38 @@ func contact(model,key: String):
 	print("TOUCH ",key," ",JSON.stringify(optics_checks[key+"_hand"]))
 	check(p.arm_motion.grip_error<.003 and hits.has("Thumb") and count>=3,key+" thumb and three fingers meet the housing")
 	check(intrusions==0,key+" scale is clear of all fingers")
+	if model==p.held_light:
+		check(count==4 and hits.has("Wrist"),key+" all four fingers and palm support the barrel")
+		power_grip(model,key,points,bones,stride)
+
+func power_grip(model: Node3D,key: String,points: PackedVector3Array,bones: PackedInt32Array,stride: int):
+	var hand=p.arm_motion.hand
+	var slider=model.get_node("Slider")
+	var button=model.to_local(slider.to_global(Vector3.UP*slider.get_aabb().end.y))*1000.
+	var wrist=model.global_transform.affine_inverse()*hand.bone_pose(hand.wrist)
+	var pad_gap=INF
+	var high=-INF; var low=INF
+	for i in points.size():
+		var bind=hand.mesh.skin.get_bind_name(bones[i*stride])
+		if bind=="ThumbTip":
+			pad_gap=minf(pad_gap,points[i].distance_to(button))
+		elif bind=="Wrist":
+			# Measure through the middle of the actual cupped palm, not
+			# across the fan of separated fingers or the sleeve.
+			var local=wrist.basis.inverse()*(points[i]-wrist.origin*1000.)
+			if absf(local.x)<12. and absf(local.y-35.)<5.:
+				low=minf(low,local.z); high=maxf(high,local.z)
+	var last_z=-INF
+	for digit in ["Index","Middle","Ring","Little"]:
+		var joint=model.to_local(hand.bone_pose(hand.rig.find_bone(digit+"Base")).origin)
+		check(joint.y<-.020 and joint.z>last_z,key+" "+digit+" curls up from beneath, index toward lens")
+		last_z=joint.z
+	var arm=hand.bone_pose(hand.wrist).origin-hand.bone_pose(hand.forearm).origin
+	var bend=rad_to_deg(arm.angle_to(hand.bone_pose(hand.wrist).basis.y))
+	check(bend<30. and wrist.origin.x>0.,key+" right wrist follows forearm")
+	check(pad_gap<1.5,key+" thumb pad meets centre ridge of switch")
+	check(high-low>32.,key+" palm retains depth in the closed grip")
+	optics_checks[key+"_hand"].merge({"pad_mm":pad_gap,"depth_mm":high-low,"bend_deg":bend})
 
 func room_detail(item: Node3D,label: String,offset: Vector3):
 	# A test observer is not the player. Don't superimpose the player's
@@ -181,6 +214,7 @@ func lamp_bench():
 	if not check(axis!=Vector3.ZERO,"flat wall in the actual facility"): return
 	p.camera.look_at(wall)
 	await photograph("dark")
+	contact(p.held_light,"torch_off")
 	await tap(KEY_F)
 	await create_timer(.42).timeout
 	await photograph("beam")
@@ -207,6 +241,7 @@ func lamp_bench():
 	await tap(KEY_F)
 	await create_timer(.3).timeout
 	await detail(p.held_light,"heel",Vector3(-.187,.12,.245))
+	await detail(p.held_light,"grip",Vector3(-.30,.04,.035))
 	await room_detail(p.equipment.items.flashlight,"world-lamp",Vector3(-.24,.18,-.23))
 	var fixture=game.world.find_child("exploration_EMF_Detector",true,false)
 	if check(is_instance_valid(fixture) and fixture.has_node("BenchGauge/Needle") and fixture.has_node("BenchCradle"),"security desk includes a rested meter on original source"):

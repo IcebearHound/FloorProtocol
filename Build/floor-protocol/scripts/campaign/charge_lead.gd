@@ -142,7 +142,7 @@ func _process(delta: float):
 		# grip in its own parent, with the thumb tracking the rotating lock.
 		hand.dress(p.equipment)
 		var grip=body.global_transform.translated_local(Vector3(0,0,.105)).orthonormalized()
-		grip_error=hand.place(Mirror*grip*Mirror,"Torch",.63+.37*seat)
+		grip_error=hand.place(Mirror*grip*Mirror,"Plug",.63+.37*seat)
 		hand.model.global_transform=Mirror*hand.model.global_transform
 	var end=body.transform*Vector3(0,0,.24)
 	var tail=body.basis.z.normalized()

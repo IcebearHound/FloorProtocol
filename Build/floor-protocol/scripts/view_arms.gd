@@ -6,7 +6,7 @@ const Grip=preload("res://scripts/equipment_grip.gd")
 const Reader=preload("res://scripts/campaign/induction_meter.gd")
 const Props=preload("res://scripts/held_prop_factory.gd")
 # Keep the tail indicator above the action rail, including at a jog.
-const LIGHT_POSITION=Vector3(.249,-.178,-.504)
+const LIGHT_POSITION=Vector3(.224,-.168,-.475)
 var player: Node3D
 var viewport: SubViewport
 var stage: Node3D
