@@ -114,6 +114,7 @@ func install_air(map: Node3D) -> ShaderMaterial:
 	veil.extra_cull_margin=1000.
 	veil.set_meta("optical_only",true)
 	map.get_node("Atmosphere").add_child(veil)
+	preload("res://scripts/campaign/city_veil.gd").install(map,mist)
 	return mist
 
 func sync_clock(c,minute: int,night: bool):

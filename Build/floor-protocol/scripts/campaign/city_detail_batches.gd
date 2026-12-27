@@ -78,7 +78,7 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 		var path=node.get_meta("spatial_chunk_source")
 		if not groups.has(path): groups[path]=[]
 		groups[path].append(node)
-	var reveal=[]; var hide=[]; var changes=[]
+	var reveal=[]; var hide=[]; var changes=[]; var air_groups=[]
 	var clock=Time.get_ticks_usec()
 	for path in groups:
 		var source=map.get_node_or_null(path) as MultiMeshInstance3D
@@ -92,6 +92,7 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 		if not rows.has(source) or not coherent(source,cells): continue
 		var parts=split_family(source,cells,rows)
 		if parts.is_empty(): continue
+		air_groups.append([source,parts,rows[source][1].mesh.get_aabb()])
 		var trim=variant(rows[source][1],parts[2],rows[source][1].buffer)
 		changes.append([rows[source],trim,trim])
 		reveal.append(source)
@@ -112,5 +113,6 @@ static func mount(map: Node3D,loading=null,ticket: int=0) -> bool:
 		row[1]=change[1]; row[2]=change[2]
 	for node in hide: node.hide()
 	for node in reveal: node.show()
+	if not air_groups.is_empty(): map.set_meta("city_air_groups",air_groups)
 	map.set_meta("city_detail_batches",true)
 	return true

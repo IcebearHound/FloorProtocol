@@ -8,6 +8,8 @@ uniform vec4 horizon : source_color;
 uniform vec3 glow_direction;
 uniform float density;
 uniform float afterglow;
+uniform sampler2D urban_roofs : repeat_disable, filter_nearest;
+uniform bool urban_veil = false;
 // Above-grade road strips and the actual positions of the municipal bulbs.
 uniform sampler2D pavement : repeat_disable, filter_nearest;
 uniform sampler2D posts : repeat_disable, filter_nearest;
@@ -52,6 +54,18 @@ void fragment() {
 		ALPHA = min(haze, 0.88) * smoothstep(-1.7, 0.0, ground);
 	}
 	vec3 here = CAMERA_POSITION_WORLD - district_origin + offset;
+	// The three solid city blocks previously had a second translucent
+	// haze pass per surface. Compose it after street air, at receiver depth.
+	if (urban_veil && z > 0. && d2 > 7225. && here.y > .1 && here.y < 32.) {
+		float roof = textureLod(urban_roofs,here.xz/2048.+.5,0.).r * 31.875;
+		if (here.y < roof) {
+			float outer = max(smoothstep(85.,850.,length(offset.xz)),
+				smoothstep(650.,1040.,length(here.xz)));
+			float total = ALPHA + (1.-ALPHA)*outer;
+			ALBEDO = mix(ALBEDO,horizon.rgb,outer/max(.00001,total));
+			ALPHA = total;
+		}
+	}
 	// Resolve only the shallow ground band, never the player's hands, a
 	// basement, a distant skyline or an upper storey. The receiver mask
 	// excludes interiors that happen to share the street's elevation.
