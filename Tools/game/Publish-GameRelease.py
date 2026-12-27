@@ -127,17 +127,35 @@ def inspect_local(root, boot, folder):
 
 
 def read_back(asset, file):
+    """Resume a truncated response at the first byte we have not compared."""
     url = f"{API}/assets/{int(asset['id'])}"
+    command = ["gh", "api", url, "--hostname", "github.com", "-H", "Accept: application/octet-stream"]
+    size = file.stat().st_size
     print("Checking download:", file.name, flush=True)
-    with subprocess.Popen(["gh", "api", url, "--hostname", "github.com", "-H",
-                           "Accept: application/octet-stream"], stdout=subprocess.PIPE) as response:
-        try:
-            compare(response.stdout, file)
-        except BaseException:
-            response.terminate()
-            raise
-        require(response.wait() == 0, f"Failed download: {file.name}")
-    print("Matched", file.name, file.stat().st_size, flush=True)
+    with file.open("rb") as expected:
+        for attempt in range(4):
+            start = expected.tell()
+            headers = []
+            if start:
+                print("Resuming", file.name, "at", start, flush=True)
+                headers = ["-H", f"Range: bytes={start}-"]
+            with subprocess.Popen(command + headers, stdout=subprocess.PIPE) as response:
+                try:
+                    while block := response.stdout.read(CHUNK):
+                        require(len(block) <= size - expected.tell(), f"Unexpected trailing data: {file.name}")
+                        require(expected.read(len(block)) == block, f"Data differs: {file.name} before {expected.tell()}")
+                except BaseException:
+                    response.terminate()
+                    raise
+                status = response.wait()
+            if expected.tell() == size:
+                require(status == 0, f"Failed download: {file.name}")
+                break
+            # Never skip errors, restart a failed request without progress, or
+            # assume a server honoured Range. Compare every returned byte.
+            require(expected.tell() > start and attempt < 3,
+                    f"Incomplete download: {file.name} at {expected.tell()} of {size} bytes")
+    print("Matched", file.name, size, flush=True)
 
 
 def check_refs(tag, commit, existing=False):

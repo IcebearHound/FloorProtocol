@@ -56,6 +56,48 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "trailing"):
             release.compare(io.BytesIO(self.file.read_bytes() + b"!"), self.file)
 
+    def check_stream(self, replies):
+        offsets = []
+
+        class Download:
+            def __init__(self, args, stdout):
+                offsets.append(next((v for v in args if v.startswith("Range:")), ""))
+                data, self.status = replies.pop(0)
+                self.stdout = io.BytesIO(data)
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                self.stdout.close()
+
+            def wait(self):
+                return self.status
+
+            def terminate(self):
+                self.status = -1
+
+        with patch.object(release.subprocess, "Popen", Download), contextlib.redirect_stdout(io.StringIO()):
+            release.read_back({"id": 17}, self.file)
+        self.assertFalse(replies)
+        return offsets
+
+    def test_resume_interrupted_readback(self):
+        data = self.file.read_bytes()
+        self.assertEqual(self.check_stream([(data[:103], 1), (data[103:901], 0), (data[901:], 0)]),
+                         ["", "Range: bytes=103-", "Range: bytes=901-"])
+
+    def test_reject_bad_resume(self):
+        data = self.file.read_bytes()
+        for reason, replies in [
+                ("Data differs", [(data[:107], 1), (data[:100], 0)]),
+                ("trailing", [(data[:93], 1), (data[93:] + b"!", 0)]),
+                ("Incomplete", [(data[:3], 1), (b"", 1)]),
+                ("Incomplete", [(data[i:i+1], 1) for i in range(4)]),
+                ("Failed", [(data, 1)])]:
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                self.check_stream(replies)
+
     def test_partial_draft_and_public_retry(self):
         parts = {p.name: p for p in self.write()}
         history = []
