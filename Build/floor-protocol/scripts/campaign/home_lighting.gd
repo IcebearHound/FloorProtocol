@@ -60,6 +60,7 @@ var shadow_signature=[]
 var shadow_order=[]
 var warming=false
 var warmed_map_id=0
+var entry_pending=false
 var warmup_draws=0
 var lifecycle_epoch=0
 var warmup_generation=0
@@ -600,7 +601,7 @@ func reset():
 	receivers=null
 	fixtures.clear(); windows.clear(); memory=null; c=null; map_id=0
 	environment_signature=[]; circuit_signature=[]; shadow_signature=[]; shadow_order=[]
-	warming=false; warmed_map_id=0; warmup_draws=0
+	warming=false; warmed_map_id=0; entry_pending=false; warmup_draws=0
 
 func _warmup_owned(ctx,tree,world_map,instance_id: int,epoch: int,run_id: int) -> bool:
 	return lifecycle_epoch==epoch and warmup_generation==run_id and c==ctx and is_instance_valid(ctx) and not ctx.is_queued_for_deletion() and ctx.is_inside_tree() and is_instance_valid(tree) and ctx.get_tree()==tree and is_instance_valid(world_map) and not world_map.is_queued_for_deletion() and world_map.is_inside_tree() and ctx.map==world_map and world_map.get_instance_id()==instance_id and map_id==instance_id
@@ -617,6 +618,7 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	if not is_instance_valid(ctx) or not ctx.is_inside_tree() or not is_instance_valid(ctx.map): return false
 	if not _warmup_loading(loading) or ticket!=loading.generation: return false
 	if DisplayServer.get_name()=="headless" or fixtures.is_empty() or warmed_map_id==map_id: return true
+	if entry_pending and is_instance_valid(background_view): return true
 	var tree=ctx.get_tree(); var world_map=ctx.map; var instance_id=map_id
 	var epoch=lifecycle_epoch
 	warmup_generation+=1
@@ -627,9 +629,25 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	var previous_camera=main_view.get_camera_3d()
 	var previous_disable=main_view.disable_3d
 	var previous_update_mode=background_view.render_target_update_mode if is_instance_valid(background_view) else SubViewport.UPDATE_DISABLED
+	var gl=RenderingServer.get_current_rendering_method()=="gl_compatibility"
+	var stage_gl=gl and is_instance_valid(background_view)
+	var camera=Camera3D.new(); camera.environment=ctx.environment
+	if gl:
+		camera.near=.06
+		if stage_gl:
+			# The chapter has not bound its sky yet. GLES specializes room
+			# materials for the sky and for shadowed window and bulb light
+			# together, not just for a room bulb in an empty environment.
+			var world=world_map.get_node("Atmosphere/WorldEnvironment")
+			camera.environment=load("res://scripts/campaign/neighborhood_environment.gd").surface_environment(world.environment)
+			# Activation changes imported texture samplers. Warm the room
+			# materials with that same filter, without walking the whole city.
+			if not load("res://scripts/campaign/startup_scene_cache.gd").recording:
+				for group in surface_groups():
+					ctx.game.RenderQuality.scene(group[0],ctx.game.graphics_quality,ctx.game.graphics_detail)
+			tick()
 	var previous_shadow_signature=shadow_signature.duplicate()
 	var previous_shadow_order=shadow_order.duplicate()
-	var camera=Camera3D.new(); camera.cull_mask=LAYER|1; camera.environment=ctx.environment
 	main_view.add_child(camera); camera.current=true
 	# This invocation only restores shared draw state while it owns its tokens.
 	main_view.disable_3d=false
@@ -640,9 +658,18 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	# the arrival, tiled, garage and upper-floor materials in both states.
 	# Rendering both sides of all 14 switches kept the whole city alive for
 	# 88 frames before the player could move.
-	camera.far=18.0
+	# GLES specializes the first switched light against the active map's
+	# receivers and full-size shadow atlas. Reserve just that view for the
+	# handoff under the curtain. A direct join still runs all eight here.
+	var total_views=0
 	for i in [0,2,3,7]:
-		samples.append([circuits[i],WARM_VIEWS[i][0],WARM_VIEWS[i][1]])
+		var states=[false,true]
+		if entry_pending:
+			if i!=0: continue
+			states=[false]
+		elif stage_gl and i==0: states=[true]
+		samples.append([circuits[i],WARM_VIEWS[i][0],WARM_VIEWS[i][1],states])
+		total_views+=states.size()
 	var glyphs=Label.new(); glyphs.position=Vector2(32,32); glyphs.size=Vector2(900,120)
 	if is_instance_valid(ctx.notice):
 		glyphs.add_theme_font_override("font",ctx.notice.get_theme_font("font"))
@@ -658,17 +685,25 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	for sample in samples:
 		if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(home):
 			complete=false; break
-		for all_on in [false,true]:
+		for all_on in sample[3]:
 			if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket):
 				complete=false; break
 			var eye=home.to_global(sample[1])
 			var look=home.to_global(sample[2])
-			# The original living-room sweep faced away from the entry.
-			# On GLES use the single-circuit draw to cover the reverse view,
-			# including the latch, switch and fittings at the first toggle.
-			if not all_on and sample[0]==circuits[0] and RenderingServer.get_current_rendering_method()=="gl_compatibility":
-				look=fixtures[sample[0]].target.global_position
-				eye=look+home.global_basis*Vector3(.22,.42,-1.28)
+			camera.far=18.; camera.cull_mask=LAYER|1
+			if gl: camera.fov=ctx.game.walking_fov
+			# Stand within reach on the accessible side of the entry panel.
+			# The all-on sweep still covers the far side of the living room.
+			if gl and not all_on and sample[0]==circuits[0]:
+				if is_instance_valid(previous_camera):
+					camera.far=previous_camera.far
+					camera.cull_mask=previous_camera.cull_mask|LAYER
+				# A small head turn or a step towards the panel reveals the
+				# neighbouring trim. Include those materials in the same draw.
+				camera.fov=minf(110.,camera.fov+16.)
+				var flange=fixtures[sample[0]].rockers[0].get_parent()
+				look=flange.global_position
+				eye=look+flange.global_basis.z*.7+Vector3.UP*.36
 			camera.global_position=eye
 			camera.look_at(look)
 			var active=circuits if all_on else [sample[0]]
@@ -689,7 +724,7 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 				complete=false; break
 			warmup_draws+=1
 			completed_views+=1
-			if report.is_valid(): report.call(completed_views,samples.size()*2)
+			if report.is_valid(): report.call(completed_views,total_views)
 		if not complete: break
 	var restore_camera=is_instance_valid(camera) and is_instance_valid(main_view) and main_view.get_camera_3d()==camera
 	# Even stale work owns these two local temporary nodes, never new caches.
@@ -715,7 +750,9 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	for row in fixtures.values(): row.on=null
 	circuit_signature=[]
 	tick()
-	if complete and _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket): warmed_map_id=instance_id
+	if complete and _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket):
+		entry_pending=stage_gl
+		if not entry_pending: warmed_map_id=instance_id
 	return complete and ticket_current
 
 func operable(key: String) -> bool:

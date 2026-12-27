@@ -632,6 +632,10 @@ func begin(resume: bool=false):
 		game.ui_block=true
 		await get_tree().process_frame
 		if ticket!=generation: return
+		# The GL entry view needs the live receivers and the player's
+		# shadow atlas. Other backends already finished offscreen.
+		if game.campaign.map_kind=="home" and game.campaign.home_lighting.entry_pending:
+			if not await game.campaign.home_lighting.warmup(self,ticket): return
 		if not await finish_sensors(ticket): return
 		if ticket==generation: await first_sight(ticket)
 		if ticket==generation: finish(game.phase=="playing")
@@ -726,8 +730,13 @@ func prepare_entry_session(ticket: int,restoring_facility: bool=false) -> bool:
 	# Equipment is instantiated inside the synchronous roster transaction.
 	# Hold its imported models before that frame, including on a direct resume.
 	var manifest=game.world.library.manifest
+	var prop_models=load("res://scripts/held_prop_factory.gd").MODELS
 	for spec in load("res://scripts/actor_equipment.gd").STARTING_GEAR:
-		var path=manifest.models[manifest.get("map_replacements",{}).get(spec[1],spec[1])]
+		# Explicit fittings specify a model; keyed props can instead be
+		# built entirely by the factory, with no file to request.
+		var model=prop_models.get(spec,"") if spec is String else spec[1]
+		if model.is_empty(): continue
+		var path=manifest.models[manifest.get("map_replacements",{}).get(model,model)]
 		if not resources.has(path) and not await read_resources([path],ticket): return false
 	caption.text="检查随身物品"
 	progress.value=maxf(progress.value,98.)

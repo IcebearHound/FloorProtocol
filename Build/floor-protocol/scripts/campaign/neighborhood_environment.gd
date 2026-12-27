@@ -49,12 +49,21 @@ func update(c):
 		material.set_shader_parameter("cloud_density",.48 if dawn else .58 if home else .79)
 	c.environment.fog_density=.003 if dawn else .0035 if c.public.stage=="home" else .008
 
+# The staging camera and player must compile the same diffuse, reflection
+# and fog paths. Leave the packed world (and the menu's world) untouched.
+static func surface_environment(source: Environment) -> Environment:
+	var environment=source.duplicate(false)
+	environment.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+	environment.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+	environment.fog_enabled=false
+	return environment
+
 func update_v6(c):
 	c.game.apply_neighborhood_graphics()
 	if map_id!=c.map.get_instance_id():
 		map_id=c.map.get_instance_id()
 		var world=c.map.get_node("Atmosphere/WorldEnvironment")
-		c.environment=world.environment.duplicate(false)
+		c.environment=surface_environment(world.environment)
 		load("res://scripts/campaign/neighborhood_preparation.gd").apply_render(c.map)
 		# Direct entry and restored maps can bypass the staging viewport.
 		preload("res://scripts/campaign/city_detail_batches.gd").mount(c.map)
@@ -70,14 +79,11 @@ func update_v6(c):
 		# The reflection pass contains only broad lighting, not the visible
 		# disc or animated clouds. Dark varnish can pick up a window without
 		# reflecting a second, unoccluded sun through the roof.
-		c.environment.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
-		c.environment.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
 		c.environment.set_meta("district_lighting",true)
 		var sun=c.map.get_node("Sun") as DirectionalLight3D
 		sun.shadow_bias=.038
 		sun.shadow_normal_bias=.83
 		sun.shadow_blur=.91
-		c.environment.fog_enabled=false
 		world.environment=c.environment
 		air=install_air(c.map)
 		lamps=Lamps.new()
