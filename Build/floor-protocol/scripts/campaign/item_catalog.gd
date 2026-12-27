@@ -38,7 +38,7 @@ static func title(key: String) -> String:
 	if Physical.TITLES.has(key): return Physical.TITLES[key]
 	if key.begins_with("npc_") and key.ends_with("_key"): return key.trim_prefix("npc_").trim_suffix("_key").to_upper()+" 房门钥匙"
 	return DEFINITIONS.get(key,{}).get("name",key)
-static func contents(view: Dictionary,peer: int=1) -> Dictionary:
+static func _shared_contents(view: Dictionary) -> Dictionary:
 	var out={}
 	if view.get("spiderbot",{}).get("owned",true) and view.get("spiderbot",{}).get("packed",false): out.spiderbot=1
 	for key in view.get("supplies",{}):
@@ -54,19 +54,34 @@ static func contents(view: Dictionary,peer: int=1) -> Dictionary:
 		if house.get("radio_location","")=="packed": out.radio=int(out.get("radio",0))+1
 	for key in flags:
 		if key.begins_with("npc_") and key.ends_with("_key") and flags[key]: out[key]=1
+	return out
+
+static func contents(view: Dictionary,peer: int=1) -> Dictionary:
+	# Physical saves already assign supplies, keys and laundry to individual
+	# bags. Don't project the shared stocks only to erase them every frame.
+	var physical=view.has("physical_items")
+	var out={} if physical else _shared_contents(view)
 	var cargo=view.get("cargo",{})
-	if int(cargo.get("holder",0))==peer and not cargo.is_empty(): out["parcel" if cargo.get("item")=="parcel" or str(cargo.get("item","")).begins_with("civic:") else "water_cargo"]=1
-	if view.has("physical_items"):
-		out.erase("spiderbot")
-		for key in view.get("supplies",{}): out.erase(key)
-		for key in out.keys():
-			if key in ["dirty_laundry","clean_laundry","radio"] or key.ends_with("_key"): out.erase(key)
+	if int(cargo.get("holder",0))==peer and not cargo.is_empty():
+		var item="parcel" if cargo.get("item")=="parcel" or str(cargo.get("item","")).begins_with("civic:") else "water_cargo"
+		# A supply with the same name is reserved for its actual bag owner.
+		if not physical or not view.get("supplies",{}).has(item): out[item]=1
 	var owned=Physical.owned(view,peer)
 	for key in owned:
 		var quantity=int(owned[key])
 		if quantity>0: out[key]=quantity
 		else: out.erase(key)
 	return out
+
+static func amount(view: Dictionary,peer: int,key: String) -> int:
+	# The rig checks its equipped key every tick, even empty hands ("none").
+	# No story rule adds these keys outside the bag. Read the live ledger:
+	# ownership may change between two queries in the same frame.
+	if view.has("physical_items") and key in ["none","flashlight","repair_pliers"]:
+		var ledger=view.physical_items
+		var token=str(ledger.get("members",{}).get(str(peer),""))
+		return maxi(0,int(ledger.get("bags",{}).get(token,{}).get(key,0)))
+	return int(contents(view,peer).get(key,0))
 # The existing icon also feeds world billboards and held-prop prints.
 # Keep that contract; only explicitly 2D item consumers opt into the new art.
 static func ui_icon(key: String) -> Texture2D:

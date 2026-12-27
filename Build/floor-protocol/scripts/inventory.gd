@@ -42,7 +42,7 @@ func amount(key: String,p) -> int:
 			return int(items.get("powerbank",0))+(1 if power.get("bank_uses",0)>0 or power.get("source","")=="bank" else 0)
 		return int(c.public.get("supplies",{}).get("powerbank",0))+(1 if power.get("bank_uses",0)>0 or power.get("source","")=="bank" else 0)
 	if is_instance_valid(chapter) and chapter.active:
-		return int(preload("res://scripts/campaign/item_catalog.gd").contents(chapter.public,p.peer_id).get(key,0))
+		return preload("res://scripts/campaign/item_catalog.gd").amount(chapter.public,p.peer_id,key)
 	var s=p.game.state
 	match key:
 		"fuse": return int(counts.get("fuse",0))

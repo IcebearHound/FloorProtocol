@@ -62,32 +62,35 @@ static func sources(w):
 	for node in w.physical_sources.values():
 		if is_instance_valid(node) and node.visible and not shown.has(node): node.hide()
 static func owned(view: Dictionary,id: int) -> Dictionary:
-	var state=view.get("physical_items",{}); var token=str(state.get("members",{}).get(str(id),""))
-	var out=state.get("bags",{}).get(token,{}).duplicate()
-	var robot=view.get("spiderbot",{})
+	# Reuse read-only defaults. Only the returned inventory must be mutable.
+	const EMPTY={}
+	const CARRIED=[["emergency_boards","held","window_boards"],["well_tools","taken","well_toolbox"],["hatch_brace","carried","hatch_brace"]]
+	var state=view.get("physical_items",EMPTY); var token=str(state.get("members",EMPTY).get(str(id),""))
+	var out=state.get("bags",EMPTY).get(token,EMPTY).duplicate()
+	var robot=view.get("spiderbot",EMPTY)
 	if robot.get("owned",false) and robot.get("packed",false) and robot.get("inventory_holder","")==token and not token.is_empty(): out.spiderbot=1
-	var phone=view.get("phone_profiles",{}).get(token,{})
-	if int(phone.get("bank_uses",0))>0 or phone.get("source","")=="bank" or (not view.has("phone_profiles") and state.get("charged_banks",{}).get(str(id),false)): out.powerbank=int(out.get("powerbank",0))+1
-	var world=view.get("five_day",{}).get("world",{})
-	for spec in [["emergency_boards","held","window_boards"],["well_tools","taken","well_toolbox"],["hatch_brace","carried","hatch_brace"]]:
-		var row=world.get(spec[0],{})
+	var phone=view.get("phone_profiles",EMPTY).get(token,EMPTY)
+	if int(phone.get("bank_uses",0))>0 or phone.get("source","")=="bank" or (not view.has("phone_profiles") and state.get("charged_banks",EMPTY).get(str(id),false)): out.powerbank=int(out.get("powerbank",0))+1
+	var world=view.get("five_day",EMPTY).get("world",EMPTY)
+	for spec in CARRIED:
+		var row=world.get(spec[0],EMPTY)
 		if row.get("mode","")==spec[1] and int(row.get("holder",0))==id: out[spec[2]]=1
-	var cargo=world.get("cargo",{}) if view.has("five_day") else view.get("cargo",{})
+	var cargo=world.get("cargo",EMPTY) if view.has("five_day") else view.get("cargo",EMPTY)
 	if int(cargo.get("holder",0))==id and not cargo.get("stored",false): out["parcel" if cargo.get("item","parcel")!="water" else "water_cargo"]=1
-	var night=world.get("night",{})
+	var night=world.get("night",EMPTY)
 	if int(night.get("carrier",0))==id and night.get("wrapped",false) and not night.get("disposed",false): out.contaminated_parcel=1
-	var bar=world.get("hatch_struggle",{})
+	var bar=world.get("hatch_struggle",EMPTY)
 	if bar.get("bar","")=="carried" and int(bar.get("holder",0))==id: out.hatch_bar=1
-	var well=world.get("well_repair",{}); var lift=world.get("well_lift",{})
+	var well=world.get("well_repair",EMPTY); var lift=world.get("well_lift",EMPTY)
 	if int(well.get("holder",lift.get("owner",0)))==id and int(well.get("selected",0))>0 and not well.get("inserted",false): out.well_bypass=1
-	for item in world.get("medical_care",{}).get("supplies",{}):
+	for item in world.get("medical_care",EMPTY).get("supplies",EMPTY):
 		var row=world.medical_care.supplies[item]
 		if row.get("mode","")=="held" and row.get("holder","")==token and not token.is_empty(): out[CARE[item]]=1
-	var evacuation=world.get("evacuation",{}).get("route",{}).get("cargo",{})
+	var evacuation=world.get("evacuation",EMPTY).get("route",EMPTY).get("cargo",EMPTY)
 	if evacuation.get("mode","")=="held" and evacuation.get("holder","")==token and not token.is_empty():
 		out.evac_toolbox=1
 		for document in ["blueprint","plate_rubbing","medical_card"]:
-			if world.get("reserve",{}).get("gear",{}).get(document,false): out[document]=1
+			if world.get("reserve",EMPTY).get("gear",EMPTY).get(document,false): out[document]=1
 	return out
 static func reconcile(c,actor: int=0):
 	if not c.game.authority or c.member_tokens.is_empty(): return
