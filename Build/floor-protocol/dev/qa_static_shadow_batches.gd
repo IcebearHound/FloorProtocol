@@ -82,7 +82,39 @@ func mixed(plus_normals: bool):
 				if stream[i].dot(normal_stream[i])<.999: match_normals=false; break
 		check(match_normals,"normal bias follows rotation and nonuniform stretch, or stays absent")
 	f.map.free()
+func residence():
+	# Three opaque slabs on one storey, spanning separate outdoor cells.
+	# No other room, floor, transparent material or animated door joins them.
+	var map=Node3D.new(); root.add_child(map)
+	var buildings=Node3D.new(); buildings.name="Buildings"; map.add_child(buildings)
+	var block=Node3D.new(); block.name="NPCResidence"; buildings.add_child(block)
+	var terrazzo=ShaderMaterial.new(); terrazzo.shader=preload("res://assets/materials/apartment_terrazzo.gdshader")
+	var stone=ShaderMaterial.new(); stone.shader=preload("res://shaders/landing_stone.gdshader")
+	var pane=ShaderMaterial.new(); pane.shader=preload("res://shaders/building_window.gdshader")
+	var overlays=terrazzo.duplicate(); overlays.next_pass=StandardMaterial3D.new()
+	var finishes=[terrazzo,stone,stone,terrazzo,pane,overlays]
+	var slabs=[]
+	for i in finishes.size():
+		var node=MeshInstance3D.new(); node.mesh=BoxMesh.new(); node.visibility_range_end=75
+		node.position=Vector3(1+(i%3)*6,5 if i==3 else 1,2)
+		node.material_override=finishes[i]
+		block.add_child(node); slabs.append(node)
+	var report=Batches.build(map)
+	check(report.sources==3 and report.batches==1,"slabs in one quadrant share a guarded shadow")
+	check(slabs.slice(3).all(func(n):return n.cast_shadow==1),"another storey, transparent glass and a second pass stay separate")
+	if report.batches==1:
+		var batch=block.get_child(-1)
+		var expected=PackedVector3Array()
+		for node in slabs.slice(0,3):
+			expected.append_array(node.transform*node.mesh.get_faces())
+			check(node.visible and node.material_override==finishes[node.get_index()] and node.cast_shadow==0,"retain the visible floor and its material")
+		check(batch.transform*batch.mesh.get_faces()==expected and batch.get_active_material(0).cull_mode==BaseMaterial3D.CULL_BACK,"retain the opaque slab silhouette and winding")
+		check(batch.visibility_range_end>=81.,"retain range out to the outermost slab")
+		slabs[0].hide(); await process_frame
+		check(not batch.visible and slabs.all(func(n):return n.cast_shadow==1),"a hidden slab restores the other shadows")
+	map.free()
 func run():
+	await residence()
 	mixed(false); mixed(true)
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000)
 	var f=fixture(); var before=[]

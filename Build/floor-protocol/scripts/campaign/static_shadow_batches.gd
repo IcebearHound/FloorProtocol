@@ -2,6 +2,10 @@ extends RefCounted
 ## Exact opaque shadow triangles, grouped spatially under the SAME parent.
 ## Render meshes, materials, collisions, doors and interaction nodes stay intact.
 const CELL=Vector3(6,4,6)
+# Each residence floor spans about 21 × 27 metres. Its short, fixed
+# wall and floor sections can share a shadow draw per quadrant. Keep
+# the original storey height and all of the smaller outdoor cells.
+const FLAT_CELL=Vector3(16,4,16)
 const Watch=preload("res://scripts/campaign/shadow_batch_watch.gd")
 const CabinetRig=preload("res://scripts/cabinet_rig.gd")
 static func geometry(node: MeshInstance3D) -> Mesh:
@@ -59,7 +63,7 @@ static func validate_batch(reference: WeakRef):
 		var source=row[0].get_ref()
 		if not is_instance_valid(source) or source.get_parent()!=batch.get_parent() or source.transform!=row[1] or not source.visible:
 			disable_batch(reference); return
-static func eligible(node: MeshInstance3D,map: Node3D) -> bool:
+static func eligible(node: MeshInstance3D,map: Node3D,residence: bool=false) -> bool:
 	if not node.mesh or node.skin or node.top_level or not node.is_visible_in_tree() or not node.visible: return false
 	if not node.mesh is ArrayMesh and not node.mesh is PrimitiveMesh: return false
 	if node.cast_shadow!=GeometryInstance3D.SHADOW_CASTING_SETTING_ON or node.material_overlay or node.transparency!=0 or node.visibility_range_begin!=0: return false
@@ -82,11 +86,17 @@ static func eligible(node: MeshInstance3D,map: Node3D) -> bool:
 	for i in node.mesh.get_surface_count():
 		if node.mesh is ArrayMesh and node.mesh.surface_get_primitive_type(i)!=Mesh.PRIMITIVE_TRIANGLES: return false
 		var material=node.get_active_material(i)
+		# The original slabs and the finished masonry use colour-only
+		# projections. No vertex displacement, alpha or custom culling.
+		if residence and node.mesh is BoxMesh and material is ShaderMaterial and not material.next_pass and material.shader in [
+				preload("res://assets/materials/apartment_terrazzo.gdshader"),preload("res://shaders/landing_stone.gdshader")]:
+			cull=BaseMaterial3D.CULL_BACK
+			continue
 		if not material is StandardMaterial3D or material.next_pass or material.no_depth_test or material.transparency!=BaseMaterial3D.TRANSPARENCY_DISABLED or material.grow or material.billboard_mode!=BaseMaterial3D.BILLBOARD_DISABLED or material.proximity_fade_enabled or material.distance_fade_mode!=BaseMaterial3D.DISTANCE_FADE_DISABLED: return false
 		if cull>=0 and cull!=material.cull_mode: return false
 		cull=material.cull_mode
-	# Inspect only the surface descriptors here. Many meshes never reach
-	# four compatible surfaces; reading those buffers would stall the GPU.
+	# Inspect only the surface descriptors here. Many meshes never form a
+	# viable group; reading those buffers would stall the GPU.
 	var shadow=geometry(node)
 	if shadow.get_surface_count()==0 or shadow is PointMesh: return false
 	if shadow is ArrayMesh:
@@ -109,22 +119,25 @@ static func candidates_for(map: Node3D) -> Array:
 		if root: candidates.append_array(root.find_children("*","MeshInstance3D",true,false))
 	return candidates
 
-static func group_candidate(node: MeshInstance3D,map: Node3D,groups: Dictionary):
-	if not eligible(node,map): return
+static func group_candidate(node: MeshInstance3D,map: Node3D,groups: Dictionary,flats: Node3D=null):
+	var indoor=flats!=null and flats.is_ancestor_of(node)
+	if not eligible(node,map,indoor): return
 	var bounds: AABB=node.transform*node.mesh.get_aabb()
-	var cell=(bounds.get_center()/CELL).floor()
+	var size=FLAT_CELL if indoor else CELL
+	var center=(bounds.get_center()/size).floor()*size+size*.5
 	var material=node.get_active_material(0)
+	var cull=material.cull_mode if material is StandardMaterial3D else BaseMaterial3D.CULL_BACK
 	var target=geometry(node)
 	var normals=not target is ArrayMesh or bool(target.surface_get_format(0)&Mesh.ARRAY_FORMAT_NORMAL)
-	var key=[node.get_parent(),cell,node.layers,material.cull_mode,node.visibility_range_end,node.visibility_range_end_margin,node.visibility_range_fade_mode,node.ignore_occlusion_culling,node.extra_cull_margin,normals]
+	var key=[node.get_parent(),center,node.layers,cull,node.visibility_range_end,node.visibility_range_end_margin,node.visibility_range_fade_mode,node.ignore_occlusion_culling,node.extra_cull_margin,normals,indoor]
 	if not groups.has(key): groups[key]=[]
 	groups[key].append(node)
 
 static func merge_group(key: Array,groups: Dictionary,inputs: Dictionary) -> Array:
 	var nodes: Array=groups[key]; var original_surfaces=0
 	for node in nodes: original_surfaces+=node.mesh.get_surface_count()
-	if original_surfaces<4: return [0,0,0,0]
-	var center: Vector3=key[1]*CELL+CELL*.5
+	if original_surfaces<(3 if key[10] else 4): return [0,0,0,0]
+	var center: Vector3=key[1]
 	var sources=[]
 	var positions=PackedVector3Array()
 	var normals=PackedVector3Array()
@@ -207,7 +220,8 @@ static func complete(map: Node3D,totals: Array,start: int) -> Dictionary:
 static func build(map: Node3D) -> Dictionary:
 	if map.has_meta("static_shadow_batches"): return map.get_meta("static_shadow_batches")
 	var groups={}; var inputs={}; var start=Time.get_ticks_usec()
-	for node in candidates_for(map): group_candidate(node,map,groups)
+	var flats=map.get_node_or_null("Buildings/NPCResidence")
+	for node in candidates_for(map): group_candidate(node,map,groups,flats)
 	var totals=[0,0,0,0]
 	for key in groups:
 		var row=merge_group(key,groups,inputs)
@@ -218,12 +232,12 @@ static func apply_async(map: Node3D,loading,ticket: int) -> bool:
 	if ticket!=loading.generation or not is_instance_valid(map): return false
 	if not supported() or map.has_meta("static_shadow_batches"): return true
 	var groups={}; var inputs={}; var start=Time.get_ticks_usec(); var clock=start
-	# Collect cheap descriptors first. Read geometry only for groups
-	# large enough to replace at least four draw calls.
+	# Collect cheap descriptors first. Read geometry only for viable groups.
+	var flats=map.get_node_or_null("Buildings/NPCResidence")
 	var scanned=0
 	var candidates=candidates_for(map)
 	for node in candidates:
-		group_candidate(node,map,groups)
+		group_candidate(node,map,groups,flats)
 		scanned+=1
 		if (scanned%32==0 or scanned==candidates.size()) and Time.get_ticks_usec()-clock>=loading.FRAME_BUDGET_US:
 			await loading.get_tree().process_frame
