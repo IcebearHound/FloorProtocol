@@ -52,6 +52,7 @@ func bind(world):
 		var compatibility=RenderingServer.get_current_rendering_method()=="gl_compatibility"
 		light.shadow_enabled=i in ([0,6] if compatibility else [0,3,6,12,20,26])
 		light.omni_shadow_mode=OmniLight3D.SHADOW_CUBE if compatibility else OmniLight3D.SHADOW_DUAL_PARABOLOID
+	load("res://scripts/ward_finish.gd").fit(self,world)
 	world.reception_npc=load("res://scripts/staff_avatar.gd").new(); world.add_child(world.reception_npc)
 	world.reception_npc.build(false,0); world.reception_npc.global_transform=data.reception_spawn.global_transform
 	world.spawn_threat_views()

@@ -1,0 +1,118 @@
+extends "res://dev/qa_maintenance.gd"
+## Bound shutter/fixture audit and controlled lighting comparison, not a
+## campaign speedrun. The walk tests exercise both exits with these meshes.
+const Slide=preload("res://scripts/sliding_door.gd")
+const Tags=preload("res://scripts/ward_routes.gd")
+const Ward=preload("res://scripts/ward_finish.gd")
+
+func doors():
+	var w=game.world
+	var plates=0
+	var strokes=0
+	for portal in w.layout.portals:
+		var key=portal.key
+		var pair=Tags.faces(portal)
+		var door=w.doors[key]
+		for leaf in door.leaves:
+			var grip=leaf.get_node_or_null("PlatedPull")
+			var mat=leaf.material_override
+			var move=leaf.get_meta("slide_offset")
+			var closed=leaf.get_meta("closed_position")
+			var clear=is_instance_valid(grip) and grip.get_aabb().size.x<=.312 and grip.get_aabb().size.z<=leaf.get_aabb().size.z
+			var ink=mat is ShaderMaterial and mat.get_shader_parameter("route")==pair and minf(pair.x,pair.y)>=0.
+			if clear and ink and mat.get_shader_parameter("travel")==signf(move.z): plates+=1
+			var run={"opened":true,"amount":0.,"leaves":[leaf]}
+			var before=leaf.position
+			Slide.tick(run,.8)
+			var at_end=leaf.position.is_equal_approx(closed+move)
+			run.opened=false
+			Slide.tick(run,.8)
+			if at_end and leaf.position.is_equal_approx(closed): strokes+=1
+			leaf.position=before
+	check(plates==34 and w.layout.portals.size()==33,"34 signed moving plates in original shutter envelope (%d)"%plates)
+	check(strokes==34,"all handles travel with their original leaf and return")
+	for k in ["entry","reception","supply_link","hub_north","medical_north","pump_south"]:
+		var faces=Tags.faces(w.layout.portals.filter(func(d): return d.key=="door_"+k).front())
+		check(Tags.PLATES.keys()[int(faces.y)]=={"entry":"reception","reception":"hub","supply_link":"supply","hub_north":"medical","medical_north":"pump","pump_south":"medical"}[k],"direction of travel: "+k)
+
+func surfaces():
+	var floors=0; var walls=0; var roofs=0
+	for part in game.world.find_children("*","MeshInstance3D",true,false):
+		var m=part.material_override
+		if not m is ShaderMaterial: continue
+		if m.shader==Ward.Terrazzo: floors+=1
+		if m.shader==Ward.Wash:
+			if m.get_shader_parameter("finish")==4: roofs+=1
+			elif part.has_meta("wall_segment"): walls+=1
+	check(floors==60 and roofs==60 and walls==230,"bound floor plate / roof / walls (%d,%d,%d)"%[floors,roofs,walls])
+
+func circuit(bank):
+	var on=0
+	var affected=0
+	for trial in [true,false]:
+		game.state.blackout=trial
+		for i in 5: await process_frame
+		var correct=0
+		for unit in bank.circuits:
+			var fixture=unit.fixture
+			var lamp=fixture.light
+			var red=game.world.layout.at(fixture.pos).ch==0 and trial
+			if red: affected+=1
+			if not trial and lamp.shadow_enabled: on+=1
+			var seen=unit.bulb.emission_energy_multiplier/(1.02 if bank.gl else 2.21)
+			if unit.bulb.emission.is_equal_approx(lamp.light_color) and is_equal_approx(seen,lamp.light_energy/fixture.base):
+				if not red or is_equal_approx(seen,.14): correct+=1
+		check(correct==50,"all tubes follow their actual ballast %d / emergency=%s"%[correct,trial])
+	check(affected>20 and affected<44,"blackout follows sector circuit only (%d)"%affected)
+	check(on<=bank.maximum,"shadow budget (%d)"%on)
+
+func take(eye: Camera3D,at: Vector3,target: Vector3,title: String):
+	eye.position=at
+	eye.look_at(target,Vector3.UP)
+	await floor_test.wait(.67)
+	await RenderingServer.frame_post_draw
+	var photo=root.get_texture().get_image()
+	check(eye.current and photo and not photo.is_empty() and photo.save_webp(dir.path_join(title+".webp"),true,.94)==OK,title)
+	return photo
+
+func exposure(frame: Image) -> float:
+	# Exclude the compass, clock, hand strip and status fields.
+	var sum=0.; var count=0; var clipped=0
+	for y in range(frame.get_height()/5,frame.get_height()*4/5,13):
+		for x in range(frame.get_width()/8,frame.get_width()*7/8,13):
+			var level=frame.get_pixel(x,y).get_luminance()
+			sum+=level; count+=1
+			if level>.957: clipped+=1
+	print("WARD_CLIP ",float(clipped)/maxi(1,count))
+	check(clipped<count*.014,"whitewash detail next to the shutter")
+	return sum/maxi(1,count)
+
+func drill():
+	p=game.local_player
+	await floor_test.wait(.55)
+	var bank=game.world.find_child("WardBallasts",true,false)
+	if not check(is_instance_valid(bank),"bound night circuit"): return
+	doors()
+	surfaces()
+	var faded=game.state.get("blackout",false)
+	await circuit(bank)
+	if DisplayServer.get_name()!="headless":
+		var eye=Camera3D.new()
+		eye.environment=p.camera.environment
+		eye.fov=71.
+		eye.cull_mask=p.camera.cull_mask
+		root.add_child(eye); eye.make_current()
+		await take(eye,Vector3(.617,1.58,12.14),Vector3(.786,1.346,10.78),"jamb")
+		await take(eye,Vector3(.74,1.59,7.4),Vector3(3.1,1.34,4.1),"crossing")
+		await take(eye,Vector3(8.43,1.55,6.33),Vector3(11.12,1.3,.25),"security")
+		await take(eye,Vector3(3.5,1.55,-50.75),Vector3(7.1,1.3,-55.23),"pressure")
+		var from=Vector3(.21,1.624,16.8)
+		var to=Vector3(0,1.42,10.9)
+		var ordinary=exposure(await take(eye,from,to,"day"))
+		game.state.blackout=true
+		var dark=exposure(await take(eye,from,to,"outage"))
+		print("WARD_METER ",ordinary," emergency ",dark)
+		check(dark>.025 and ordinary>.245 and ordinary<.48 and dark<ordinary*.81,"emergency lighting retains silhouettes, not normal exposure")
+		p.camera.make_current()
+		eye.queue_free()
+	game.state.blackout=faded
