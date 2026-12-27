@@ -65,6 +65,7 @@ CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
+         'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay'}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)
         for n in range(1, count + 1)] + ['E-01', 'E-02', 'intake', 'safe_night', 'morning', 'facility']
@@ -138,15 +139,18 @@ def arguments(options, log, side):
     # whole street twice on a single laptop adapter. Keep separate profiles,
     # identical match settings and the normal arrival deadlines.
     adapter = options.guest_gpu if side == 'guest' and options.guest_gpu is not None else options.gpu
-    if side == 'third' or (side == 'host' and options.headless_host):
+    offline_mapping = options.case == 'tunnel' or (options.case == 'mapping' and not options.captures)
+    if offline_mapping or side == 'third' or (side == 'host' and options.headless_host):
         args += ['--headless']
     elif adapter is not None:
         args += ['--gpu-index', str(adapter)]
-    if options.case == DIRECT:
+    if options.case in (DIRECT, 'tunnel'):
         return args
     args += ['--', '--skip-helper-digest']
     if options.case != 'route':
         args += ['--development', '--five-day-dev', '--prepared']
+    if options.case == 'mapping':
+        args += ['--relay-host']
     if side != 'run':
         args += ['--relay-' + side]
         if side == 'third':
@@ -171,6 +175,10 @@ def validate(options, side, code, log, folder, sent):
         return sent and 'FLOOR_PROTOCOL_READY ' in log
     if 'RELEASE_ENTRY true true ' not in log:
         return False
+    if options.case == 'tunnel':
+        return bool(re.search(r'^SAKURA_FRP [1-9]\d* checks; failures=0\b', log, re.M))
+    if options.case == 'mapping':
+        return bool(re.search(r'^RELAY_END side=host checks=[1-9]\d* failures=0\b', log, re.M))
     if side != 'run':
         return bool(re.search(rf'RELAY_END side={side} checks=[1-9]\d* failures=0\b', log))
     if options.case == 'menu':
@@ -260,7 +268,7 @@ def exercise(options, tmp):
             local = tmp / 'checkpoint.json'
             shutil.copyfile(options.save, local)
             environment.update(FLOOR_RELAY_SAVE=local.as_posix(), FLOOR_PROTOCOL_CONTINUOUS_FILE=local.as_posix())
-        if relay:
+        if relay or options.case == 'mapping':
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.bind(('127.0.0.1', 0))
                 environment['FLOOR_RELAY_PORT'] = str(sock.getsockname()[1])
@@ -285,6 +293,13 @@ def exercise(options, tmp):
             env = dict(environment, APPDATA=str(profile), LOCALAPPDATA=str(cache), TEMP=str(cache), TMP=str(cache))
             if link and side == 'third':
                 env['FLOOR_RELAY_PORT'] = str(link.sock.getsockname()[1])
+            if options.case in ('mapping', 'tunnel'):
+                # Only this offline fixture may run. Isolate compiler temp files, too.
+                env = {k: v for k, v in env.items() if not k.startswith('NATFRP_')}
+                compiler = Path(os.environ['WINDIR']) / 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+                subprocess.run([compiler, '/nologo', '/target:exe', '/out:' + str(output / 'frpc.exe'),
+                                Path(__file__).with_name('FrpcFixture.cs').resolve()],
+                               cwd=user, env=env, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
             args = arguments(options, output / (side + '.log'), side)
             with (user / 'stdout').open('wb') as out, (user / 'stderr').open('wb') as err:
                 started = datetime.now(timezone.utc)
@@ -331,7 +346,7 @@ def exercise(options, tmp):
         (output / (side + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         for line in log.splitlines():
             if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'FIVE_DAY_CONTINUOUS ',
-                                                   'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ')):
+                                                   'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ')):
                 print(line[:420])
         if not valid:
             print(log[-700:])
