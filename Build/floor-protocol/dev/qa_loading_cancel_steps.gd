@@ -47,6 +47,27 @@ func check_handset(game):
 	catalog.icon_cache["phone"]=original
 	gate.free()
 
+func check_optical_probe():
+	var sensor=preload("res://scripts/campaign/phone_thermal_scene.gd").new()
+	var world=Node3D.new(); root.add_child(world)
+	var preview=Node3D.new(); preview.set_meta("optical_only",true)
+	world.add_child(preview)
+	var arm=Node3D.new(); preview.add_child(arm)
+	sensor.reset([world],true)
+	node_added.connect(sensor.added)
+	var prop=MeshInstance3D.new(); prop.mesh=BoxMesh.new()
+	arm.add_child(prop)
+	check(sensor.pending.is_empty(),"a temporary optical rig cannot dirty a prepared thermal view")
+	var real=MeshInstance3D.new(); real.mesh=prop.mesh
+	world.add_child(real)
+	node_added.disconnect(sensor.added)
+	check(sensor.pending.size()==1 and sensor.pending[0].get_ref()==real,"a real attachment beside the probe still registers")
+	sensor.reset([world])
+	while not sensor.pending.is_empty(): sensor.pump_registry()
+	check(sensor.entries.size()==1 and sensor.entries.has(real.get_instance_id()),"cold traversal and live additions exclude the same optical branch")
+	sensor.clear()
+	world.free()
+
 func reached(game,phase: String) -> bool:
 	var loading=game.campaign_loading
 	if phase=="imports":
@@ -58,6 +79,9 @@ func reached(game,phase: String) -> bool:
 		"cabinets": return progress>=79 and progress<82 and not loading.static_ready
 		"render": return progress>=82 and progress<86 and not loading.prepared_map.get_meta("prepared_runtime_render",false)
 		"platform": return loading.static_ready and loading.pending_requests.has(PLATFORM)
+		"room_probe":
+			var lighting=game.campaign.home_lighting
+			return is_instance_valid(loading.staging_view) and lighting.warming and lighting.warmup_draws==0 and progress>94.
 		"quality":
 			var work=game.render_quality_ticket
 			return work!=null and not work.done and work.report.get("work_started",false) and loading.prepared_map.has_meta("quality_job")
@@ -72,6 +96,7 @@ func run():
 		quit(2); return
 	DirAccess.make_dir_recursive_absolute(out)
 	root.unfocusable=true; root.position=Vector2i(-12000,-12000)
+	check_optical_probe()
 	var game=TestGame.new(); root.add_child(game)
 	await process_frame; await process_frame
 	game.campaign.model.save_path="user://qa-loading-cancel.json"
@@ -102,6 +127,8 @@ func run():
 					phases.append("platform")
 				if RenderingServer.get_current_rendering_method()=="forward_plus" and DisplayServer.get_name()!="headless":
 					phases.append("quality")
+				elif RenderingServer.get_current_rendering_method()=="gl_compatibility" and DisplayServer.get_name()!="headless" and RenderingServer.render_loop_enabled:
+					phases.append("room_probe")
 		var work=game.render_quality_ticket if phase=="quality" else null
 		game.return_menu()
 		await loading.drain_requests()
@@ -110,6 +137,9 @@ func run():
 		for i in 4: await process_frame
 		if phase=="platform":
 			check(loading.resources.get(PLATFORM) is PackedScene,"retired platform request collected for restart")
+		if phase=="room_probe":
+			var light=game.campaign.home_lighting
+			check(not light.warming and not light.entry_pending and light.warmup_draws==0,"cancelled room probe leaves no full view or pending handoff")
 		if phase=="quality":
 			check(work!=null and work.done and work.report.status=="owner_exit" and work.report.retained_nodes==0 and work.report.retained_materials==0,"quality work releases staged nodes and materials on map exit")
 		check(loading.generation!=ticket and not loading.preloading and not loading.foreground_claimed and not loading.busy and loading.pending_requests.is_empty(),"old ticket and reads retired: "+phase)

@@ -22,8 +22,11 @@ func observe_draw():
 	var now=Time.get_ticks_msec()
 	longest_draw=maxi(longest_draw,now-last_draw)
 	if game.campaign.home_lighting.warming:
-		var key="entry_light_ms" if game.phase=="playing" else "room_lights_ms"
-		measurements[key]=measurements.get(key,0)+now-last_draw
+		var key="entry_light" if game.phase=="playing" else "room_lights"
+		var elapsed=now-last_draw
+		measurements[key+"_ms"]=measurements.get(key+"_ms",0)+elapsed
+		measurements[key+"_peak_ms"]=maxi(measurements.get(key+"_peak_ms",0),elapsed)
+		measurements[key+"_frames"]=measurements.get(key+"_frames",0)+1
 	last_draw=now
 	if game.phase=="playing" and not root.disable_3d and not measurements.has("first_visible_draws"):
 		var calls=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
@@ -218,6 +221,8 @@ func enter(loader,ticket: int,at: int):
 	var c=game.campaign
 	if "--prepared" in OS.get_cmdline_user_args():
 		print("FIRST_SIGHT live_frames=",drawn," reveal=",fades," covered_ms=",span," lock=",protected)
+		var lighting=c.home_lighting
+		check(lighting.warmed_map_id==lighting.map_id and not lighting.entry_pending and not lighting.warming and lighting.warmup_draws==8,"all eight complete light views precede control")
 		check(shared_visibility and measurements.get("first_visible_primitives",0)>0,"room warmup uses the player's world and occlusion setting before the first full-size view")
 		check(drawn>=3 and fades>=2 and span>=0 and protected and loader.panel.modulate.a==1.,"first full-size draw behind the desk, gradual reveal, ready for next load")
 	check(inspected and backwards.is_empty() and last_value==100.,"preparation progress stays monotonic across ownership change")

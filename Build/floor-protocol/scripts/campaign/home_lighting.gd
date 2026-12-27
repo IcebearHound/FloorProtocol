@@ -12,6 +12,11 @@ const Surface=preload("res://scripts/campaign/surface_finish.gd")
 const Moving=preload("res://scripts/campaign/moving_receivers.gd")
 const Held=preload("res://scripts/held_lighting.gd")
 const GLOW=.7
+# Desktop GL links new materials synchronously. Reveal each dense set in
+# smaller draws behind the curtain. Limits are FOV (degrees), far (metres).
+const GL_ROOM_PROBES=[Vector2(4.,1.5),Vector2(16.,4.),Vector2(30.,6.),Vector2(42.,12.),Vector2(54.,18.)]
+const GL_BATH_PROBES=[Vector2(28.,5.),Vector2(56.,11.)]
+const GL_ENTRY_PROBES=[Vector2(INF,38.),Vector2(INF,56.)]
 const WARM_VIEWS=[
 	[Vector3(-.25,2.15,4.6),Vector3(4,1.45,1.3)],
 	[Vector3(4.3,2.15,-5.7),Vector3(1.8,1.5,-2)],
@@ -661,15 +666,21 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	# GLES specializes the first switched light against the active map's
 	# receivers and full-size shadow atlas. Reserve just that view for the
 	# handoff under the curtain. A direct join still runs all eight here.
-	var total_views=0
+	var total_draws=0
 	for i in [0,2,3,7]:
 		var states=[false,true]
 		if entry_pending:
 			if i!=0: continue
 			states=[false]
 		elif stage_gl and i==0: states=[true]
-		samples.append([circuits[i],WARM_VIEWS[i][0],WARM_VIEWS[i][1],states])
-		total_views+=states.size()
+		for all_on in states:
+			var probes=[]
+			if RenderingServer.render_loop_enabled:
+				if gl and entry_pending: probes=GL_ENTRY_PROBES
+				elif stage_gl and i==0: probes=GL_ROOM_PROBES
+				elif stage_gl and i==2 and not all_on: probes=GL_BATH_PROBES
+			samples.append({"room":i,"all_on":all_on,"probes":probes})
+			total_draws+=1+probes.size()
 	var glyphs=Label.new(); glyphs.position=Vector2(32,32); glyphs.size=Vector2(900,120)
 	if is_instance_valid(ctx.notice):
 		glyphs.add_theme_font_override("font",ctx.notice.get_theme_font("font"))
@@ -681,36 +692,39 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 	if is_instance_valid(background_view): background_view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	warming=true
 	var complete=true
-	var completed_views=0
+	var drawn=0
 	for sample in samples:
 		if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(home):
 			complete=false; break
-		for all_on in sample[3]:
-			if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket):
-				complete=false; break
-			var eye=home.to_global(sample[1])
-			var look=home.to_global(sample[2])
-			camera.far=18.; camera.cull_mask=LAYER|1
-			if gl: camera.fov=ctx.game.walking_fov
-			# Stand within reach on the accessible side of the entry panel.
-			# The all-on sweep still covers the far side of the living room.
-			if gl and not all_on and sample[0]==circuits[0]:
-				if is_instance_valid(previous_camera):
-					camera.far=previous_camera.far
-					camera.cull_mask=previous_camera.cull_mask|LAYER
-				# A small head turn or a step towards the panel reveals the
-				# neighbouring trim. Include those materials in the same draw.
-				camera.fov=minf(110.,camera.fov+16.)
-				var flange=fixtures[sample[0]].rockers[0].get_parent()
-				look=flange.global_position
-				eye=look+flange.global_basis.z*.7+Vector3.UP*.36
-			camera.global_position=eye
-			camera.look_at(look)
-			var active=circuits if all_on else [sample[0]]
-			set_shadows(active.slice(0,3))
-			for row in fixtures.values(): present(row,row.circuit in active)
-			# One automatic draw per light configuration, returning to the event
-			# loop instead of synchronously drawing every viewport a second time.
+		var circuit=circuits[sample.room]
+		var eye=home.to_global(WARM_VIEWS[sample.room][0])
+		var look=home.to_global(WARM_VIEWS[sample.room][1])
+		camera.far=18.; camera.cull_mask=LAYER|1
+		if gl: camera.fov=ctx.game.walking_fov
+		# Stand within reach on the accessible side of the entry panel.
+		# The all-on sweep still covers the far side of the living room.
+		if gl and not sample.all_on and circuit==circuits[0]:
+			if is_instance_valid(previous_camera):
+				camera.far=previous_camera.far
+				camera.cull_mask=previous_camera.cull_mask|LAYER
+			# A small head turn or a step towards the panel reveals the
+			# neighbouring trim. Include those materials in the same draw.
+			camera.fov=minf(110.,camera.fov+16.)
+			var flange=fixtures[circuit].rockers[0].get_parent()
+			look=flange.global_position
+			eye=look+flange.global_basis.z*.7+Vector3.UP*.36
+		camera.global_position=eye
+		camera.look_at(look)
+		var active=circuits if sample.all_on else [circuit]
+		set_shadows(active.slice(0,3))
+		for row in fixtures.values(): present(row,row.circuit in active)
+		# Only the final, unmodified projection counts toward the eight views.
+		var full=Vector2(camera.fov,camera.far)
+		var count=sample.probes.size()
+		for step in count+1:
+			if count:
+				var lens=full.min(sample.probes[step]) if step<count else full
+				camera.fov=lens.x; camera.far=lens.y
 			if RenderingServer.render_loop_enabled:
 				if is_instance_valid(background_view): background_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 				await RenderingServer.frame_post_draw
@@ -722,9 +736,12 @@ func warmup(loading,ticket: int,background_view: SubViewport=null,report: Callab
 			# force_draw emits callbacks which may also reset this lifecycle.
 			if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket):
 				complete=false; break
-			warmup_draws+=1
-			completed_views+=1
-			if report.is_valid(): report.call(completed_views,total_views)
+			if step==count: warmup_draws+=1
+			drawn+=1
+			if report.is_valid():
+				report.call(drawn,total_draws)
+				if not _warmup_current(ctx,tree,world_map,instance_id,epoch,run_id,loading,ticket) or not is_instance_valid(camera) or not is_instance_valid(main_view):
+					complete=false; break
 		if not complete: break
 	var restore_camera=is_instance_valid(camera) and is_instance_valid(main_view) and main_view.get_camera_3d()==camera
 	# Even stale work owns these two local temporary nodes, never new caches.

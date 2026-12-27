@@ -136,7 +136,9 @@ func added(node: Node):
 		if not is_instance_valid(source_root) or not source_root.is_ancestor_of(node) or node.get_viewport()!=source_root.get_viewport(): continue
 		var ancestor=node
 		while ancestor:
-			if ancestor.name in [&"Backdrop",&"BakedOcclusion"]: return
+			# The covered arrival can attach a whole optical rig for one draw.
+			# Its parts must never become pending work for the thermal camera.
+			if ancestor.name in [&"Backdrop",&"BakedOcclusion"] or ancestor.get_meta(&"optical_only",false): return
 			ancestor=ancestor.get_parent()
 		pending.append(weakref(node)); return
 
@@ -232,7 +234,7 @@ func pump_registry():
 		counters.visited+=1
 		if not roots.is_empty() and node==roots[0]: counters.map_walks+=1
 		if node is SubViewport or node is CanvasLayer or node is Control: continue
-		if node.name in [&"Backdrop",&"BakedOcclusion"]: continue
+		if node.name in [&"Backdrop",&"BakedOcclusion"] or node.get_meta(&"optical_only",false): continue
 		if node is GeometryInstance3D or node is OccluderInstance3D: register(node)
 		for child in node.get_children(): pending.append(weakref(child))
 

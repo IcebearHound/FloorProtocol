@@ -36,6 +36,7 @@
 
 - `engine_ms`、`play_ms`、`start_ms` 分别从引擎启动、启动场景加载和点击“开始”算到首个可操作画面。`start_ms` 包含最后一次绘制，限时 180 秒。
 - `room_lights_ms` 和 `entry_light_ms` 分别记录点击后室内离屏预热和切换到玩家视角的灯光绘制时间。
+- `room_lights_peak_ms` 和 `entry_light_peak_ms` 记录各阶段最长的单帧等待，`room_lights_frames` 和 `entry_light_frames` 统计实际渲染帧数。GL 在加载画面下分批预热，仍完成原有 8 个完整视角后才交还控制。
 
 ## 从原始源码编译
 
