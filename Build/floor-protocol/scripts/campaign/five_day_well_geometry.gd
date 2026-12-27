@@ -247,12 +247,18 @@ func build_cabin():
 	cabin.position=Vector3(CENTER.x,PARKED,CENTER.z); asset.free()
 
 func pose(height: float,opening: float):
-	cabin.position.y=height
+	# The shutter can move while the cage is parked. Don't dirty the
+	# whole cabin (including its collision bodies) to move just the slats.
+	var at=cabin.position
+	at.y=height
+	if cabin.position!=at: cabin.position=at
 	shutter.pose(opening)
-	handwheel.rotation.z=(height-CENTER.y)*PI
-	depth.sync(CENTER.y-height)
+	var drop=CENTER.y-height
+	if depth.previous_drop==drop: return
+	handwheel.rotation.z=-drop*PI
+	depth.sync(drop)
 	# Lid stays up while the cabin intersects ground, then closes over the hole.
-	var fraction=clampf((height-CENTER.y+2.55)/.25,0,1)
+	var fraction=clampf((2.55-drop)/.25,0,1)
 	cover.rotation.z=float(cover.get_meta("open_angle"))*fraction
 
 func restore():

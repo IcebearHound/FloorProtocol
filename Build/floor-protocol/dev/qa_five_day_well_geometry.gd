@@ -1,5 +1,39 @@
 extends "res://dev/qa_five_day_world.gd"
 
+class MotionProbe:
+	extends Node3D
+	var changed=false
+	func _ready(): set_notify_transform(true)
+	func _notification(what):
+		if what==NOTIFICATION_TRANSFORM_CHANGED: changed=true
+
+func check_parked(well):
+	var underground=c.five_day.underground
+	var gate=underground.gates.metro
+	var cage_probe=MotionProbe.new(); well.depth.add_child(cage_probe)
+	var gate_probe=MotionProbe.new(); gate.add_child(gate_probe)
+	await frames()
+	cage_probe.changed=false; gate_probe.changed=false
+	underground.visuals()
+	await frames()
+	check(not cage_probe.changed and not gate_probe.changed,"parked cage and gate keep their child transforms clean")
+	var opening=c.public.five_day.world.underground.gates.metro
+	var parked=gate.position
+	c.public.five_day.world.underground.gates.metro=1.0 if opening<.5 else 0.0
+	underground.visuals()
+	await frames()
+	check(gate_probe.changed and gate.position!=parked,"a real change in the gate fraction still moves the gate")
+	c.public.five_day.world.underground.gates.metro=opening
+	underground.visuals()
+	await frames()
+	check(gate.position==parked,"restoring the snapshot restores the exact gate transform")
+	await place_cage(well.CENTER.y,1)
+	check(cage_probe.changed and well.shutter.barrier.disabled,"the moving cage reaches the surface and the door opens")
+	cage_probe.changed=false
+	await place_cage(well.CENTER.y,0)
+	check(not cage_probe.changed and not well.shutter.barrier.disabled,"closing the door at the same floor moves only the shutter")
+	cage_probe.free(); gate_probe.free()
+
 # Place the cage through its public state. The next world tick must see the same
 # height and door position as the colliders, including while the player walks.
 func place_cage(height: float,opening: float):
@@ -44,6 +78,7 @@ func run():
 	c.five_day.update_visuals(0)
 	await frames()
 	var well=c.five_day.underground.well; var p=game.local_player
+	await check_parked(well)
 	check(well.original_surfaces.size()>0,"service well has real opening in existing ground surfaces")
 	var space=c.map.get_world_3d().direct_space_state
 	var shape=CapsuleShape3D.new(); shape.radius=.26; shape.height=1.72

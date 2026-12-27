@@ -371,7 +371,13 @@ func visuals():
 	if s.is_empty(): return
 	archive.visible=not c.public.five_day.items.get("blueprint",false)
 	fittings.sync(self,s)
-	for key in gates: gates[key].position.y=(-10.0 if Space.active(c) else FLOOR+.02)+float(s.gates[key])*(3.0 if Space.active(c) else 4.7)
+	var compact=Space.active(c)
+	for key in gates:
+		# Compare at transform precision; the resting heights are fractional.
+		var gate: AnimatableBody3D=gates[key]
+		var at=gate.position
+		at.y=(-10.0 if compact else FLOOR+.02)+float(s.gates[key])*(3.0 if compact else 4.7)
+		if gate.position!=at: gate.position=at
 	for key in lock_anchors: c.targets[key].collision_layer=4 if c.public.five_day.event=="D5-02" and c.public.five_day.done.has("route") else 0
 	# The broad original ladder trigger must not cover the three lid fittings.
 	c.targets["access_"+SHAFT+"_down"].collision_layer=0 if c.public.five_day.event in ["D5-02","D5-04","D5-06"] or (c.public.five_day.event=="D5-05" and not c.public.five_day.world.get("false_platform",{}).get("opened",false)) else original_access_layer
