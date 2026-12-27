@@ -209,7 +209,7 @@ func resource_label(asset: String) -> String:
 	if not runtime_ready: return "准备入住"
 	if asset==PACKAGE or asset==startup_package_path: return "街区地图"
 	if "/page_" in asset: return "街道"
-	if asset.ends_with("courtyard_garden.scn") or asset.ends_with("courtyard-cedar.res") or asset.ends_with("park_lodges.scn"): return "庭院"
+	if asset.ends_with("courtyard_garden.scn") or asset.contains("/huaiyin-v6-courtyard-") or asset.ends_with("park_lodges.scn"): return "庭院"
 	if asset.ends_with("hospital_upper.scn"): return "医院"
 	if "resident_" in asset: return "邻居"
 	return "生活设施"
@@ -831,7 +831,9 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 			paths.append(load("res://scripts/campaign/huaiyin_hospital.gd").ADDITION)
 			paths.append(load("res://scripts/campaign/huaiyin_courtyard.gd").ADDITION)
 			paths.append(load("res://scripts/campaign/park_lodges.gd").HOUSES)
-			paths.append(load("res://scripts/campaign/courtyard_sedge.gd").CEDAR)
+			var plot=load("res://scripts/campaign/courtyard_sedge.gd")
+			paths.append(plot.CEDAR)
+			paths.append_array(plot.GROVE.values())
 			paths.append(load("res://scripts/campaign/huaiyin_sewer_layout.gd").HARDWARE)
 			if RenderingServer.get_current_rendering_method() in ["forward_plus","gl_compatibility"]: paths.append(load("res://scripts/campaign/huaiyin_render_budget.gd").TREE_LOD)
 		var cuts=load("res://scripts/campaign/vent_geometry_cut.gd").CACHE_PATH

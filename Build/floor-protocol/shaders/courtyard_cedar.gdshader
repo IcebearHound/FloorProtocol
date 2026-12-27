@@ -3,6 +3,7 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_schlick_ggx;
 
 uniform vec3 foot;
 uniform float meter;
+uniform int cultivar = 0;
 uniform sampler2D bark : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grain : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D wash : source_color, filter_linear_mipmap, repeat_enable;
@@ -15,17 +16,32 @@ varying float offset;
 void vertex() {
 	pos=(VERTEX-foot)/meter;
 	facing=abs(NORMAL);
+	if (cultivar==1) {
+		pos=vec3(pos.x,pos.z,-pos.y);
+		facing=facing.xzy;
+	}
 	offset=dot(MODEL_MATRIX[3].xz,vec2(.37,.219));
 	float pulse=.69*sin(offset+TIME*1.318)+.31*sin(offset*1.89+TIME*3.29);
 	float flutter=sin(dot(pos,vec3(-4.37,2.782,.08))+offset+TIME*4.3);
 	float tip=COLOR.b;
-	VERTEX+=meter*tip*(vec3(.046,0.,-.017)*pulse+vec3(.009,.005,.008)*tip*flutter);
+	vec3 drift=meter*tip*(vec3(.046,0.,-.017)*pulse+vec3(.009,.005,.008)*tip*flutter);
+	VERTEX+=cultivar==1 ? vec3(drift.x,-drift.z,drift.y) : drift;
 	float summer=.5+.5*sin(2.57*offset);
 	vec3 dark=mix(vec3(.014,.032,.023),vec3(.094,.156,.065),summer*.24);
 	vec3 light=mix(vec3(.122,.224,.129),vec3(.218,.226,.076),COLOR.g*.59+summer*.31);
 	needle=mix(dark,light,COLOR.r*COLOR.r);
 	// Warm a few of last year's inner shoots without tinting the entire tree.
 	needle=mix(needle,vec3(.176,.084,.033),smoothstep(.89,1.,COLOR.g)*(1.-COLOR.r));
+	if (cultivar>0) {
+		vec3 shade=vec3(.015,.029,.012);
+		vec3 vivid=cultivar==1 ? vec3(.191,.235,.069) : (cultivar==2 ? vec3(.125,.203,.057) : vec3(.139,.196,.099));
+		float season=COLOR.g*.54+summer*.46;
+		vivid=mix(vivid,vec3(.316,.172,.049),.73*smoothstep(.72,.926,season));
+		needle=mix(shade,vivid,COLOR.r*COLOR.r);
+		if (COLOR.a>.52 && COLOR.a<.82) {
+			needle=mix(vec3(.38,.297,.13),vec3(.91,.872,.715),COLOR.r);
+		}
+	}
 	normal=MODEL_NORMAL_MATRIX*NORMAL;
 }
 
@@ -51,7 +67,8 @@ void fragment() {
 		paint=mix(paint,vec3(.028,.048,.021)*(.48+fibre.g),moss*.84);
 	} else {
 		float spine=1.-smoothstep(.014,.112,abs(UV.x));
-		float vane=sin(UV.y*78.-abs(UV.x)*5.26);
+		float veins=cultivar==0 ? 78. : (COLOR.a<.82 ? 4. : 31.);
+		float vane=sin(UV.y*veins-abs(UV.x)*5.26);
 		paint=needle*(1.+(.24*spine+.153*vane)*window);
 	}
 	NORMAL=normalize(mat3(VIEW_MATRIX)*normal);

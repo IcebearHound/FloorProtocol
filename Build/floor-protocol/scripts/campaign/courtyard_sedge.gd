@@ -8,15 +8,21 @@ const FIELD=Rect2(-56,-48,96,100)
 const RES=Vector2i(960,1000)
 const Branch=preload("res://shaders/courtyard_frond.gdshader")
 const CEDAR="res://assets/huaiyin-v6-courtyard-cedar.res"
+const GROVE={
+	"Canopy0":"res://assets/huaiyin-v6-courtyard-plane.res",
+	"Canopy1":"res://assets/huaiyin-v6-courtyard-locust.res",
+	"Canopy2":"res://assets/huaiyin-v6-courtyard-poplar.res"
+}
 static var fan: ArrayMesh
 static var fern: ArrayMesh
 static var shrub: ArrayMesh
 
-static func cedar_boughs(cedar: ArrayMesh) -> ShaderMaterial:
+static func boughs(tree: ArrayMesh) -> ShaderMaterial:
 	var coat=ShaderMaterial.new()
 	coat.shader=preload("res://shaders/courtyard_cedar.gdshader")
-	coat.set_shader_parameter("foot",cedar.get_meta("foot"))
-	coat.set_shader_parameter("meter",cedar.get_meta("scale"))
+	coat.set_shader_parameter("foot",tree.get_meta("foot"))
+	coat.set_shader_parameter("meter",tree.get_meta("scale"))
+	coat.set_shader_parameter("cultivar",tree.get_meta("cultivar",0))
 	coat.set_shader_parameter("bark",preload("res://huaiyin_v6/assets/trailer/BarkDecidious.jpg"))
 	coat.set_shader_parameter("grain",preload("res://assets/fieldwork/ash.png"))
 	coat.set_shader_parameter("wash",preload("res://assets/fieldwork/rain_limewash.png"))
@@ -44,13 +50,24 @@ static func apply(garden: Node3D):
 		fern=make_fronds(false)
 		shrub=make_fronds(true)
 	var cedar: ArrayMesh=load(CEDAR)
-	var needles=cedar_boughs(cedar)
+	var needles=boughs(cedar)
+	var trees={}; var leaves={}; var canopies=0
+	for key in GROVE:
+		trees[key]=load(GROVE[key])
+		leaves[key]=boughs(trees[key])
 	var conifers=0
 	var tiles=0; var count=0; var ferns=0; var hedges=0
 	for tile in garden.get_node("PlantBatches").get_children():
 		if not tile is MultiMeshInstance3D: continue
 		var mesh: ArrayMesh
-		match str(tile.name).get_slice("_",0):
+		var kind=str(tile.name).get_slice("_",0)
+		match kind:
+			"Canopy0","Canopy1","Canopy2":
+				mesh=trees[kind]
+				tile.material_override=leaves[kind]
+				tile.visibility_range_end=0.
+				tile.visibility_range_end_margin=0.
+				canopies+=tile.multimesh.instance_count
 			"Tree":
 				if not str(tile.name).begins_with("Tree_Type2__1_"): continue
 				mesh=cedar
@@ -76,7 +93,7 @@ static func apply(garden: Node3D):
 	for child in garden.get_children():
 		if child is MeshInstance3D and child.mesh==old_bush:
 			child.mesh=shrub
-	garden.set_meta("sedge",{"conifers":conifers,"tiles":tiles,"banks":banks,"fans":count,"ferns":ferns,"hedges":hedges,"ms":(Time.get_ticks_usec()-started)*.001})
+	garden.set_meta("sedge",{"conifers":conifers,"canopies":canopies,"tiles":tiles,"banks":banks,"fans":count,"ferns":ferns,"hedges":hedges,"ms":(Time.get_ticks_usec()-started)*.001})
 
 static func shade_map(garden: Node3D) -> ImageTexture:
 	# UV on the original terrain is in surveyed metres, independent of camera
