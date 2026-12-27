@@ -2,7 +2,7 @@ extends RefCounted
 ## Retain the original restaurant block and give it a usable north frontage.
 const NAVIGATION="res://assets/huaiyin-v6-navigation-pizza.res"
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
-const Landscape=preload("res://scripts/campaign/huaiyin_landscape.gd")
+const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
 static func apply(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6" or map.has_meta("pizza_layout_revision"): return
 	var pizza=map.get_node("Buildings/B06"); var tower=map.get_node("Buildings/T04")
@@ -26,8 +26,12 @@ static func apply(map: Node3D):
 	var ground=Node3D.new(); ground.name="PizzaLayout"; map.get_node("Ground").add_child(ground)
 	var material=map.get_node("Ground/Sidewalks/SIDEWALK_3/ContinuousPaving").get_active_material(0)
 	# The ramp rises from the store's original floor to the 15cm street walk.
-	ramp(ground,material)
-	Landscape.slab(ground,"RelocatedApartmentEntry",Rect2(57.86,62.31,2.4,2.45),material,.15)
+	ramp(ground,material,map.get_node("Ground/Ground_ResidentialBrick").material_override)
+	# The old freestanding treads straddle the new incline. Retain their art
+	# with the imported building, but not as a second floor through the walk.
+	for key in ["metal_tread","metal_tread_001"]:
+		var tread=pizza.get_node(key); tread.hide()
+		for body in tread.find_children("*","StaticBody3D",true,false): body.collision_layer=0
 	doors(map,pizza)
 	map.set_meta("pizza_layout_revision",1)
 	map.set_meta("pizza_layout",{"pizza_shift":shift,"tower_shift":tower_shift,"retired":retired})
@@ -82,21 +86,34 @@ static func connect_navigation(map: Node3D):
 		var link=NavigationLink3D.new(); link.name="EntryPassage"+str(i); link.enabled=false; link.bidirectional=true; pizza.add_child(link)
 		link.start_position=pivot.get_meta("passage_start"); link.end_position=pivot.get_meta("passage_end"); link.set_navigation_map(region.neighborhood_map)
 		pivot.set_meta("passage_link",pivot.get_path_to(link))
-static func ramp(parent: Node3D,material: Material):
-	var corners=[Vector3(56.8,.02,-61.84),Vector3(68.3,.02,-61.84),Vector3(68.3,.15,-58.46),Vector3(56.8,.15,-58.46)]
-	var low=[]
-	for p in corners: low.append(Vector3(p.x,-.16,p.z))
-	var st=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for quad in [[corners[0],corners[3],corners[2],corners[1]],[corners[0],low[0],low[3],corners[3]],[corners[3],low[3],low[2],corners[2]],[corners[2],low[2],low[1],corners[1]],[corners[1],low[1],low[0],corners[0]]]:
-		for i in [0,1,2,0,2,3]: st.add_vertex(quad[i])
-	# The shipped paving uses a map-space ShaderMaterial. Keep its shader
-	# parameters intact; only StandardMaterial3D exposes triplanar toggles.
-	var surface=material.duplicate()
-	if surface is StandardMaterial3D: surface.uv1_triplanar=true; surface.uv1_world_triplanar=true; surface.uv1_scale=Vector3.ONE*.5
-	st.generate_normals(); var mesh=MeshInstance3D.new(); mesh.name="ShopWalkRamp"; mesh.mesh=st.commit(); mesh.material_override=surface; parent.add_child(mesh)
-	# One convex prism avoids the contact seam between the former landing
-	# box and a separate concave ramp; the visible and solid slopes match.
-	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); var solid=ConvexPolygonShape3D.new(); solid.points=PackedVector3Array(corners+low); shape.shape=solid; body.add_child(shape)
+static func ramp(parent: Node3D,material: Material,brick: Material):
+	const STORE=.02765
+	const TOP=-61.64
+	const ROAD=-58.46
+	const W=56.8
+	const E=68.3
+	const BACK=-81.12
+	# The tile ends 20 cm behind the level start of the incline. Keep one
+	# convex solid on the slope, with no smoothed or inward-facing sides.
+	var walk=Paving.new()
+	walk.along_z(W,E,TOP,ROAD,STORE,Paving.WALK)
+	walk.skirt(Vector3(W,STORE,TOP),Vector3(E,STORE,TOP))
+	walk.skirt(Vector3(E,Paving.WALK,ROAD),Vector3(W,Paving.WALK,ROAD))
+	walk.build(parent,"ShopWalkRamp",material,true)
+	var edge=Paving.new()
+	edge.along_z(W,E,-61.833,TOP,STORE,STORE)
+	edge.along_x(46.06,49,BACK,TOP,Paving.WALK,STORE)
+	edge.along_z(49,W,BACK,TOP,STORE,STORE)
+	edge.along_z(W,57.5,BACK,-61.833,STORE,STORE)
+	edge.along_z(67.1,E,BACK,-61.833,STORE,STORE)
+	edge.along_x(E,70.3,BACK,TOP,STORE,Paving.BASE)
+	edge.quad(Vector3(46.06,Paving.WALK,TOP),Vector3(49,STORE,TOP),Vector3(49,Paving.WALK,ROAD),Vector3(46.06,Paving.WALK,ROAD))
+	edge.along_z(49,W,TOP,ROAD,STORE,Paving.WALK)
+	edge.quad(Vector3(E,STORE,TOP),Vector3(70.3,Paving.BASE,TOP),Vector3(70.3,Paving.WALK,ROAD),Vector3(E,Paving.WALK,ROAD))
+	edge.quad(Vector3(46.06,Paving.BASE,BACK-2),Vector3(49,Paving.BASE,BACK-2),Vector3(49,STORE,BACK),Vector3(46.06,Paving.WALK,BACK))
+	edge.along_z(49,E,BACK-2,BACK,Paving.BASE,STORE)
+	edge.triangle(Vector3(E,Paving.BASE,BACK-2),Vector3(70.3,Paving.BASE,BACK),Vector3(E,STORE,BACK))
+	edge.build(parent,"ShopSurround",brick)
 
 static func prepare_navigation(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return

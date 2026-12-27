@@ -2,7 +2,7 @@ extends RefCounted
 ## Keep the stop, pedestrian waiting area and emergency curb lane separate.
 const SHELTER="res://scenes/neighborhood/bus_shelter_variant.scn"
 const NAVIGATION="res://assets/huaiyin-v6-navigation-bus-stop.res"
-const Landscape=preload("res://scripts/campaign/huaiyin_landscape.gd")
+const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 static func apply(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6" or map.has_meta("bus_stop_revision"): return
@@ -21,14 +21,13 @@ static func apply(map: Node3D):
 	for i in 3: stop.get_node("Vehicle"+str(i)).position=Vector3(7+i*7-stop.position.x,-.15,-5.3)
 	for i in 6: stop.get_node("Resident"+str(i)).position=Vector3(3.1+(i%3)*.8,.04,-.5-floorf(i/3.0)*.9)
 	for i in 8: stop.get_node("Player"+str(i)).position=Vector3(-1.8+(i%4)*1.2,.04,-3.0+floorf(i/4.0)*.9)
-	# The two existing sidewalk slabs leave a narrow 31cm-deep seam. Bridge
-	# only the actual gap, matching their top and material without coplanar faces.
+	# Fit the entire south walk, not just the eleven metres under the shelter.
 	var front=map.get_node("Ground/Sidewalks/SIDEWALK_11/ContinuousPaving")
 	var rear=map.get_node("Ground/Walkways/PATH_10/ContinuousPaving")
 	var a=Frame.relative(map,front)*front.mesh.get_aabb(); var b=Frame.relative(map,rear)*rear.mesh.get_aabb()
-	var gap=Rect2(stop.position.x-4,a.end.z,11,b.position.z-a.end.z)
+	var gap=Rect2(b.position.x,a.end.z,b.size.x,b.position.z-a.end.z)
 	assert(gap.size.y>0 and gap.size.y<.1)
-	Landscape.slab(map.get_node("Ground"),"BusStopPavingJoin",gap,front.get_active_material(0),a.end.y)
+	Paving.align_edges(map,rear,{},{b.position.z:a.end.z,b.end.z:64.76})
 	map.set_meta("bus_stop_revision",1)
 	map.set_meta("bus_stop_refinement",{"old_position":before,"position":stop.position,"asset":shelter.get_meta("source_asset"),"size":shelter.get_meta("authored_size"),"paving_gap":gap})
 static func prepare_navigation(map: Node3D):

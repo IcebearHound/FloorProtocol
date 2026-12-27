@@ -33,7 +33,7 @@ static func layout_steps(map: Node3D) -> Array:
 		preload("res://scripts/campaign/offline_preparation.gd").run.bind(map,"huaiyin_grass_apply",preload("res://scripts/campaign/huaiyin_grass.gd").apply.bind(map)),
 		preload("res://scripts/campaign/huaiyin_courtyard.gd").apply.bind(map),
 		preload("res://scripts/campaign/huaiyin_courtyard.gd").prepare_navigation.bind(map),
-		preload("res://scripts/campaign/huaiyin_shop_finish.gd").prepare_navigation.bind(map),
+		preload("res://scripts/campaign/huaiyin_street_grades.gd").apply.bind(map),
 		preload("res://scripts/campaign/bathroom_refinement.gd").apply.bind(map),
 		preload("res://scripts/campaign/psx_case.gd").apply.bind(map),
 		preload("res://scripts/campaign/door_interactions.gd").apply.bind(map),

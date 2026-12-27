@@ -1,0 +1,253 @@
+extends SceneTree
+## The same joins on the source scene (--layout-only) and on a playable
+## campaign. Check actual physics; a covering decal cannot pass these probes.
+const Prep=preload("res://scripts/campaign/neighborhood_preparation.gd")
+const Grades=preload("res://scripts/campaign/huaiyin_street_grades.gd")
+const Shop=preload("res://scripts/campaign/huaiyin_shop_finish.gd")
+const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
+class ReviewPointer extends "res://scripts/pointer_policy.gd":
+	func gameplay(): return true
+	func owns_focus(): return true
+	func _desktop_capture_allowed(): return false
+
+var game
+var map: Node3D
+var player: CharacterBody3D
+var space: PhysicsDirectSpaceState3D
+var checks=0
+var failures=[]
+var samples=0
+
+func _initialize(): run.call_deferred()
+
+func check(ok: bool,label: String):
+	checks+=1
+	if not ok: failures.append(label)
+	print("PASS " if ok else "FAIL ",label)
+
+func run():
+	root.unfocusable=true
+	if "--layout-only" in OS.get_cmdline_user_args():
+		map=load("res://scenes/neighborhood/huaiyin_v6.scn").instantiate()
+		map.position=Vector3(3000,0,0); root.add_child(map)
+		Prep.apply_layout(map)
+	else:
+		game=preload("res://dev/qa_isolated_game.gd").new(); game.name="FloorProtocol"
+		root.add_child(game); await process_frame; await process_frame
+		game.pointer=ReviewPointer.new(); game.pointer.game=game; game.pointer.focused=true
+		var c=game.campaign; c.model.save_path="user://qa-street-grades.json"
+		c.model.begin_five_day(26141001); c.model.save_game()
+		await game.campaign_loading.begin(true)
+		if not c.active or not is_instance_valid(game.local_player):
+			push_error("Street failed to load"); quit(1); return
+		map=c.map; player=game.local_player
+		for body in game.find_children("*","CollisionObject3D",true,false):
+			body.disable_mode=CollisionObject3D.DISABLE_MODE_KEEP_ACTIVE
+		game.process_mode=Node.PROCESS_MODE_DISABLED
+	await physics_frame; await physics_frame
+	space=map.get_world_3d().direct_space_state
+	inspect_grades()
+	if game: await travel()
+	print("STREET_GRADES checks=",checks," samples=",samples," failures=",failures)
+	if game and failures.is_empty(): game.request_quit()
+	else:
+		if game: game.free()
+		else: map.free()
+		await process_frame; quit(0 if failures.is_empty() else 1)
+
+func support(at: Vector3) -> float:
+	samples+=1
+	var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(map.to_global(at+Vector3.UP*.18),map.to_global(at-Vector3.UP*.65),1))
+	return INF if hit.is_empty() else map.to_local(hit.position).y
+
+func line(label: String,a: Vector3,b: Vector3,steps: int=80):
+	var worst=-1.; var where=Vector3.ZERO
+	for i in steps+1:
+		var at=a.lerp(b,float(i)/steps)
+		var delta=absf(support(at)-at.y)
+		if delta>worst: worst=delta; where=at
+	check(worst<.008,label+" max error %.4f m at "%worst+str(where))
+
+func opening(label: String,panel: MeshInstance3D,at: Vector3):
+	# Test below the removable cover, independently of whether it's open.
+	var mesh=TriangleMesh.new()
+	mesh.create_from_faces(Frame.relative(map,panel)*panel.mesh.get_faces())
+	var clear=mesh.intersect_segment(at+Vector3.UP,at-Vector3.UP).is_empty()
+	var shapes=panel.find_children("*","CollisionShape3D",true,false)
+	for shape in shapes:
+		var solid=TriangleMesh.new()
+		solid.create_from_faces(Frame.relative(map,shape)*shape.shape.get_faces())
+		if not solid.intersect_segment(at+Vector3.UP,at-Vector3.UP).is_empty(): clear=false
+	check(clear and not shapes.is_empty(),label+" open in both mesh and collision")
+
+func inspect_grades():
+	for x in [3.,21.8,24.]:
+		line("B05 forecourt",Vector3(x,.15,-60.9),Vector3(x,.697071,-73.65334),260)
+	line("B05 lot to entrance",Vector3(.53,.59799,-71.34364),Vector3(24.93,.59799,-71.34364),400)
+	line("B05 corner return",Vector3(24,.697071,-73.65334),Vector3(24,.15,-78.25))
+	line("B05 alley",Vector3(26,.15,-78.3),Vector3(26,.15,-90.5))
+	line("B05 tree path",Vector3(32,.15,-60.9),Vector3(32,.15,-93))
+	line("B02 east entry",Vector3(-92.56,0,-1.34),Vector3(-91.31,.15,-1.34))
+	line("B02 east turn",Vector3(-92.56,0,1.5),Vector3(-91.31,.15,1.5))
+	line("B02 north entry",Vector3(-102,.15,-5.55),Vector3(-102,0,-4))
+	line("B02 south entry",Vector3(-102,0,48.934),Vector3(-102,.15,51.4))
+	line("B02 west verge",Vector3(-131.2,-.16,15),Vector3(-129.5,0,15))
+	line("B02 east passage",Vector3(-92.56,0,15),Vector3(-89.6,0,15))
+	line("B02 east verge",Vector3(-92.56,0,39),Vector3(-90.29,-.16,39))
+	line("B02 tree strip",Vector3(-88,.15,2.43),Vector3(-88,0,4))
+	line("B02 north bank",Vector3(-88,-.16,-4.53),Vector3(-88,.15,-2.43))
+	line("B01 hospital lobby",Vector3(-80.65,.15,-47.6),Vector3(-80.65,0,-46.412))
+	line("B03 diner",Vector3(-93,-.0033,-61.2),Vector3(-93,.15,-58.46))
+	line("B04 laundry",Vector3(-47.25,.1344,-67),Vector3(-47.25,.15,-60.9))
+	line("B04 door sill",Vector3(-47.25,.1344,-68.93),Vector3(-47.25,.1344,-68.89),40)
+	line("B06 pizza sill",Vector3(60,.02765,-61.83),Vector3(60,.02765,-61.64),20)
+	line("B06 pizza",Vector3(60,.02765,-61.64),Vector3(60,.15,-58.46))
+	line("B06 walk joint",Vector3(56.8,.15,-58.46),Vector3(68.3,.15,-58.46),188)
+	line("T04 south frontage",Vector3(59.06,.15,62.26),Vector3(59.06,.0012,64.74))
+	line("T05-06 brick walk",Vector3(72,.15,-58.46),Vector3(72,-.16,-61.64))
+	line("T16 west frontage",Vector3(-68.54,.0012,17.5),Vector3(-66.06,.15,17.5))
+	line("T16 north frontage",Vector3(-76,.15,2.43),Vector3(-76,.0019,3.98))
+	line("T16 lane",Vector3(-90.29,0,4),Vector3(-90.29,0,31.75),310)
+	line("Station grove",Vector3(-29,.04,-67),Vector3(-29,.15,-60.9))
+	line("B07 parcel entrance",Vector3(-38.8,.15,64.76),Vector3(-38.8,-.16,66.76))
+	line("Metro top tread",Vector3(-11.1,-.16,-61.55),Vector3(-11.1,-.16,-60.802))
+	line("Metro approach",Vector3(-11.1,-.16,-60.802),Vector3(-11.1,.15,-58.46),180)
+	# Sample along, not just across, each previously open 4–5 cm seam.
+	line("North sidewalk",Vector3(-54,.15,-58.48),Vector3(34,.15,-58.48),440)
+	line("South sidewalk",Vector3(-53,.15,62.285),Vector3(33,.15,62.285),430)
+	line("Northwest lane",Vector3(-66.085,.15,-96),Vector3(-66.085,.15,-60),180)
+	line("Park sidewalk",Vector3(46.085,.15,2.5),Vector3(46.085,.15,46.8),222)
+	line("West gate walk",Vector3(-67,.15,-1.34),Vector3(-64,.15,-1.34))
+	line("East gate walk",Vector3(44,.15,-1.34),Vector3(48,.15,-1.34))
+	line("North gate walk",Vector3(-30,.15,-49.9),Vector3(-30,.15,-47.55))
+	line("South gate walk",Vector3(0,.15,51.35),Vector3(0,.15,53.8))
+	for x in [-57.63,37.63]:
+		var at=Vector3(x,.075,-1.34); var side=Vector3.RIGHT*signf(x)*.3
+		var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(map.to_global(at+side),map.to_global(at-side),1))
+		check(not hit.is_empty() and absf(map.to_local(hit.position).x-x)<.002,"gate curb closed facing the road at "+str(x))
+	var paths=map.get_node("Ground/Walkways")
+	opening("North manhole",paths.get_node("PATH_2/ContinuousPaving"),Vector3(0,0,-59.7))
+	opening("Central manhole",paths.get_node("PATH_6/ContinuousPaving"),Vector3(0,0,-.54))
+	opening("B02 manhole",paths.get_node("PATH_7/ContinuousPaving"),Vector3(-130.695,0,-6.75))
+	var ramp=map.get_node("Underground/MetroLayoutStudy/StreetToStairRamp")
+	opening("Stairwell",ramp,Vector3(-11,0,-62))
+	var panels=map.get_node("Ground/StreetGrades").get_children()+map.get_node("Ground/ShopForecourt").get_children()
+	panels.append(map.get_node("Ground/PizzaLayout/ShopWalkRamp"))
+	panels.append(map.get_node("Ground/PizzaLayout/ShopSurround"))
+	panels.append(map.get_node("Buildings/B05/Parking_lot"))
+	panels.append(ramp)
+	for id in [1,2,8,9]: panels.append(paths.get_node("PATH_%d/ContinuousPaving"%id))
+	var runs=map.get_node("Ground/Sidewalks")
+	for row in Grades.CORNERS:
+		panels.append(runs.get_node("SIDEWALK_%d/ContinuousPaving"%row[0]))
+		var h=runs.get_node("SIDEWALK_%d/ContinuousPaving"%row[1]).get_aabb()
+		var v=runs.get_node("SIDEWALK_%d/ContinuousPaving"%row[2]).get_aabb()
+		var x=h.end.x if h.get_center().x<v.get_center().x else h.position.x
+		var z=v.end.z if v.get_center().z<h.get_center().z else v.position.z
+		line("Bend %d x"%row[0],Vector3(x-.65,.15,h.get_center().z),Vector3(x+.65,.15,h.get_center().z),32)
+		line("Bend %d z"%row[0],Vector3(v.get_center().x,.15,z-.65),Vector3(v.get_center().x,.15,z+.65),32)
+	for panel in panels:
+		var vertices=Frame.relative(map,panel)*panel.mesh.get_faces(); var upward=0; var sides=0
+		for i in range(0,vertices.size(),3):
+			var a=vertices[i]; var b=vertices[i+1]; var c=vertices[i+2]
+			var n=(c-a).cross(b-a).normalized()
+			if absf(n.y)<.01:
+				if not n.is_zero_approx(): sides+=1
+				continue
+			if n.y<.9: upward=-1; break
+			upward+=1
+		if panel.name=="FuelCurbs": check(sides==3 and upward==0,"three outer curb ends capped")
+		elif panel.name=="GateKerbs": check(sides==4 and upward==0,"two road-facing gate curbs")
+		elif panel.name=="BlockFootings": check(sides>0 and upward==0,"facade footings have no raised floor")
+		else: check(upward>0,str(map.get_path_to(panel))+" has visible, walkable top faces")
+	var shop=map.get_node("Buildings/B05")
+	for row in [["Grass",25.12,28.1,.33],["Plants",-.896,.361,.65]]:
+		var plant=shop.get_node(row[0]); var planted=true; var low=INF
+		for at in Frame.relative(map,plant)*plant.mesh.get_faces():
+			var gap=at.y-support(at)
+			low=minf(low,gap)
+			if at.x<row[1] or at.x>row[2] or gap<-.015 or gap>row[3]: planted=false
+		check(planted and low<.004 and plant.find_children("*","StaticBody3D",true,false).is_empty(),row[0]+" rooted outside the bays without colliders")
+	for child in shop.get_children():
+		if str(child.name).begins_with("Dry_leaves"):
+			check(child.find_children("*","StaticBody3D",true,false).is_empty(),str(child.name)+" is not a second floor")
+	var nav=map.get_node("Navigation").navigation_mesh; var grounded=0; var bad=0
+	for v in nav.vertices:
+		if v.y<-.25 or v.y>.95: continue
+		if v.x>23.5 and v.x<24.75 and v.z>-73.6 and v.z<-61:
+			grounded+=1
+			if absf(v.y-Shop.height_at(v.z)-.04)>.006: bad+=1
+		if v.x>24 and v.x<27.6 and v.z>-94 and v.z<-79:
+			grounded+=1
+			if absf(v.y-.19)>.006: bad+=1
+	check(grounded>0 and bad==0,"parking and alley route heights: %d/%d"%[grounded-bad,grounded])
+	var count=map.get_node("Ground").get_child_count()
+	Shop.apply(map); Grades.apply(map); Shop.prepare_navigation(map)
+	check(count==map.get_node("Ground").get_child_count() and nav==map.get_node("Navigation").navigation_mesh,"re-entry preserves geometry and route mesh")
+
+func travel():
+	var doors=map.get_node("Buildings/SixTwelve/AutomaticDoors")
+	doors.get_node("Left").position.x=-1.14; doors.get_node("Right").position.x=1.14
+	await physics_frame
+	if DisplayServer.get_name()=="headless":
+		Engine.physics_ticks_per_second=240; Engine.time_scale=4
+	for route in [
+		[Vector3(11.8,.15,-57),Vector3(11.8,.697,-76)],
+		[Vector3(24,.15,-57),Vector3(24,.15,-79)],
+		[Vector3(-88,.15,-1.34),Vector3(-101,0,-1.34)],
+		[Vector3(-102,.15,-7),Vector3(-102,0,1)],
+		[Vector3(-102,0,47),Vector3(-102,.15,53)],
+		[Vector3(-80.65,.15,-48.7),Vector3(-80.65,0,-44.5)],
+		[Vector3(-93,.15,-57),Vector3(-93,0,-65)],
+		[Vector3(-47.25,.15,-58),Vector3(-47.25,.134,-68)],
+		[Vector3(60,.15,-57),Vector3(60,.043,-61.24)],
+		[Vector3(-38.8,.15,61),Vector3(-38.8,-.16,67.2)],
+		[Vector3(-11.1,-.16,-61.36),Vector3(-11.1,.15,-57)],
+	]:
+		await walk(route[0],route[1]); await walk(route[1],route[0])
+	var road=preload("res://scripts/campaign/ride_space.gd").new()
+	road.setup(game.campaign)
+	for motor in [false,true]:
+		var at=map.to_global(Vector3(-87,.154,-1.34)); var ok=true
+		for i in 140:
+			var next=road.candidate(motor,at+Vector3.LEFT*.1,PI*.5,road.except(null),at)
+			if not next.origin.is_finite(): ok=false; break
+			at=next.origin
+		check(ok,("motorcycle" if motor else "board")+" crosses the station entrance to "+str(map.to_local(at)))
+	var nav=preload("res://scripts/campaign/residential_navigation.gd").new()
+	var c=game.campaign
+	nav.waypoint(c,"shop",c.Layout.home_point(c,"Visitor")-c.ORIGIN,map.get_node("Buildings/SixTwelve/Shopkeeper").global_position-c.ORIGIN)
+	check(nav.native_reachable,"house-to-shop route remains connected")
+	var trail=shop_footprints()
+	trail.free()
+
+func shop_footprints():
+	var trail=preload("res://scripts/campaign/rain_street.gd").new()
+	map.add_child(trail)
+	player.global_position=map.to_global(Vector3(24,.15,-60)); player.velocity=Vector3.ZERO
+	player.yaw=0; player.pitch=-.33
+	player.camera.global_transform=Transform3D(Basis(Vector3.RIGHT,player.pitch),player.global_position+Vector3.UP*1.64)
+	var rng=preload("res://scripts/campaign/rain_rules.gd").random_stream(4703,5)
+	var seated=trail.offer(game.campaign,player,"soles",rng,false)
+	var inclined=0
+	for mark in trail.steps:
+		var at=map.to_local(mark.global_position)
+		if at.z> -61.3 or at.x>24.5: continue
+		inclined+=1
+		for end in [-.33,.33]:
+			var edge=map.to_local(mark.to_global(Vector3(0,end,0)))
+			if absf(edge.y-support(edge)-.013)>.002: seated=false
+	check(seated and inclined>=5,"wet footprints follow the parking slope to both ends of each ripple")
+	return trail
+
+func walk(start: Vector3,goal: Vector3):
+	player.global_position=map.to_global(start+Vector3.UP*.03); player.velocity=Vector3.ZERO
+	var reached=false; var biggest_step=0.
+	for i in 430:
+		var offset=map.to_global(goal)-player.global_position; offset.y=0
+		if offset.length()<.15: reached=true; break
+		var y=player.global_position.y
+		player.velocity=offset.normalized()*4+Vector3.DOWN*2
+		player.move_and_slide(); await physics_frame
+		biggest_step=maxf(biggest_step,absf(y-player.global_position.y))
+	check(reached and biggest_step<.09,"walk "+str(start)+" to "+str(goal)+" ended at "+str(map.to_local(player.global_position))+" max step %.3f m"%biggest_step)

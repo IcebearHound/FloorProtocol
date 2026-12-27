@@ -3,6 +3,7 @@ extends RefCounted
 ## Mesh cuts and ground batches are authored offline with a real renderer.
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
 const Shape=preload("res://scripts/campaign/huaiyin_landscape.gd")
+const Paving=preload("res://scripts/campaign/huaiyin_paving.gd")
 const GEOMETRY_PATH="res://assets/huaiyin-v6-metro-geometry.res"
 var geometry: Resource
 const NAVIGATION="res://assets/huaiyin-v6-navigation-metro.res"
@@ -177,7 +178,7 @@ func build(world: Node3D):
 	ground_hole(hole)
 	var paving=map.get_node("Ground/Sidewalks/SIDEWALK_3/ContinuousPaving").get_active_material(0)
 	Shape.slab(addition,"OldEntranceInfill",old_hole.grow(.02),map.get_node("Ground/MetroEntrancePlaza/ContinuousPaving").get_active_material(0),-.15)
-	# A north-block public forecourt leaves the carriageway and sidewalk intact.
+	# Keep the station yard below the approach and the public stairs open.
 	for r in subtract(Rect2(-19.5,-74,16,15.54),hole): Shape.slab(addition,"StationForecourt",r,paving,-.15)
 	entry_ramp(paving,hole)
 	box("StationSignPanel",Vector3(-11,3.25,-60.3),Vector3(5.9,.65,.18),metal,false)
@@ -277,15 +278,36 @@ func close_track_return():
 		box("ShaftMarker"+str(i),foot+Vector3.FORWARD*.05,Vector3(.16,.052,.018),strip,false)
 
 func entry_ramp(material: Material,hole: Rect2):
-	var x0=hole.position.x; var x1=hole.end.x; var z0=hole.end.y; var z1=-58.46
-	var points=[Vector3(x0,-.16,z0),Vector3(x1,-.16,z0),Vector3(x1,.15,z1),Vector3(x0,.15,z1)]
-	var lower=[]
-	for v in points: lower.append(Vector3(v.x,-.4,v.z))
-	var st=SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for q in [[points[0],points[3],points[2],points[1]],[points[0],lower[0],lower[3],points[3]],[points[3],lower[3],lower[2],points[2]],[points[2],lower[2],lower[1],points[1]]]:
-		for i in [0,1,2,0,2,3]: st.add_vertex(q[i])
-	st.generate_normals(); var mesh=MeshInstance3D.new(); mesh.name="StreetToStairRamp"; mesh.mesh=st.commit(); mesh.material_override=material; addition.add_child(mesh)
-	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); var solid=ConvexPolygonShape3D.new(); solid.points=PackedVector3Array(points+lower); shape.shape=solid; body.add_child(shape)
+	# The cut includes a 15 cm margin beyond the last tread. Start on that
+	# tread, not on the cut, and replace the strip that used to bury the ramp.
+	const WALK=Paving.WALK
+	const STREET=-58.46
+	var x0=hole.position.x; var x1=hole.end.x; var start=hole.end.y-.15
+	var ramp=Paving.new()
+	ramp.along_z(x0,x1,start,STREET,Paving.BASE,WALK)
+	var yard=lerpf(start,STREET,inverse_lerp(Paving.BASE,WALK,-.15))
+	var left=Vector3(x0,-.15,yard); var right=Vector3(x1,-.15,yard)
+	var west=Vector3(-19.5,WALK,-60.9); var east=Vector3(-3.5,WALK,-60.9)
+	ramp.quad(west,left,Vector3(x0,WALK,STREET),Vector3(west.x,WALK,STREET))
+	ramp.quad(east,Vector3(east.x,WALK,STREET),Vector3(x1,WALK,STREET),right)
+	ramp.triangle(Vector3(west.x,-.15,-63.4),left,west)
+	ramp.triangle(right,Vector3(east.x,-.15,-63.4),east)
+	ramp.build(addition,"StreetToStairRamp",material)
+
+	var path=map.get_node("Ground/Walkways/PATH_2")
+	var original=path.get_node("ContinuousPaving")
+	var bounds=Frame.relative(map,original)*original.get_aabb()
+	original.free()
+	var runs=subtract(Rect2(bounds.position.x,west.z,bounds.size.x,STREET-west.z),Rect2(west.x,west.z,east.x-west.x,STREET-west.z))
+	# The north manhole is part of this same walk. Preserve the opening in
+	# both the visible surface and its collision even with the cover removed.
+	for opening in map.get_meta("surface_openings"):
+		var pieces=[]
+		for run in runs: pieces.append_array(subtract(run,opening))
+		runs=pieces
+	var walk=Paving.new()
+	for run in runs: walk.along_z(run.position.x,run.end.x,run.position.y,run.end.y,WALK,WALK)
+	walk.build(path,"ContinuousPaving",material)
 static func apply(world: Node3D):
 	if world.get_meta("layout_revision","")!="huaiyin-v6": return
 	new().build(world)

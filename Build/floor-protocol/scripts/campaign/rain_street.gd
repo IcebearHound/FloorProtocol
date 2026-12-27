@@ -115,10 +115,14 @@ func footprints(p,rng,inside: bool) -> bool:
 		var first=start+right*lateral*(.45 if inside else .84)+forward*(.72 if inside else 1.09)
 		for i in count:
 			var lean=(.106 if i%2 else -.106)+.048*sin(i*1.31)
-			var point=Ground.floor_at(c,first+forward*(stride*i)+right*lean,.29,.32)
-			if not point.is_finite() or not c.game.clear_line(p.camera.global_position,point+Vector3.UP*.12): break
-			if not lane.is_empty() and absf(point.y-lane.back().y)>.17: break
-			lane.append(point)
+			# Follow a continuous grade beyond the initial ray's height
+			# window, but still stop at an actual step or obstruction.
+			var guess=first+forward*(stride*i)+right*lean
+			if not lane.is_empty(): guess.y=lane.back().position.y
+			var hit=Ground.floor_hit(c,guess,.29,.32)
+			if hit.is_empty() or not c.game.clear_line(p.camera.global_position,hit.position+Vector3.UP*.12): break
+			if not lane.is_empty() and absf(hit.position.y-guess.y)>.17: break
+			lane.append(hit)
 		if lane.size()>floorplan.size(): floorplan=lane
 		if floorplan.size()==count: break
 	if floorplan.size()<5: return false
@@ -140,7 +144,11 @@ func footprints(p,rng,inside: bool) -> bool:
 		ink_wet.set_shader_parameter("splash",.16 if inside else 1.)
 		foot.material_override=ink_wet
 		add_child(foot)
-		foot.global_transform=Transform3D(Basis(-right,-forward,Vector3.UP).rotated(Vector3.UP,toe*.118),floorplan[i]+Vector3.UP*.013)
+		# A horizontal 78 cm ripple clips the uphill side of even a gentle
+		# parking slope. Tilt both the sole and its halo onto the contact plane.
+		var normal: Vector3=floorplan[i].normal
+		var pose=Basis(Quaternion(Vector3.UP,normal))*Basis(-right,-forward,Vector3.UP)
+		foot.global_transform=Transform3D(pose.rotated(normal,toe*.118),floorplan[i].position+normal*.013)
 		steps.append(foot)
 		foot.hide()
 	tread=rng.randf_range(.42,.57)

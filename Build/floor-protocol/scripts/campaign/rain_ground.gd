@@ -1,10 +1,13 @@
 extends RefCounted
 ## Ground queries are shared by the footfall, the shadow and the pursuer.
 ## All parameters here are global metres. Only saved points use map space.
-static func floor_at(c,guess: Vector3,top=.54,bottom=.67) -> Vector3:
+static func floor_hit(c,guess: Vector3,top=.54,bottom=.67) -> Dictionary:
 	var ray=PhysicsRayQueryParameters3D.create(guess+Vector3.UP*top,guess-Vector3.UP*bottom,9)
 	var hit=c.game.get_world_3d().direct_space_state.intersect_ray(ray)
-	return hit.position if not hit.is_empty() and hit.normal.y>.86 else Vector3.INF
+	return hit if not hit.is_empty() and hit.normal.y>.86 else {}
+
+static func floor_at(c,guess: Vector3,top=.54,bottom=.67) -> Vector3:
+	return floor_hit(c,guess,top,bottom).get("position",Vector3.INF)
 
 static func road(c,guess: Vector3) -> Vector3:
 	var pos=floor_at(c,guess)
