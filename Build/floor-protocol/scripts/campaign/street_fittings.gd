@@ -12,6 +12,9 @@ static func steps(map: Node3D) -> Array:
 		["water-pump","PumpHead"]
 	]:
 		if not map.has_node(row[1]): jobs.append(build.bind(map,row[0],row[1]))
+	var booth=map.get_node_or_null("Buildings/SecurityBooth")
+	if booth and booth.has_node("ServiceDoor/SideLeaf") and not booth.has_node("SentryTrim"):
+		jobs.append(preload("res://scripts/campaign/sentry_house.gd").install.bind(booth))
 	if map.has_node("Dispatch/Counter") and not map.has_node("Dispatch/Counter/WeighPlaten"):
 		jobs.append(refit_dispatch.bind(map.get_node("Dispatch")))
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and map.has_node("Underground/B10/Vending_machine") and not map.has_node("B10Concourse"):
@@ -156,11 +159,7 @@ func checkout():
 	for i in 5:
 		var at=Vector3(.116+.034*i,.019,.019+.029*(i%2))
 		rod(at,at+Vector3.UP*.005,.016,BRASS if i%2 else STEEL,METAL,14)
-	soft(Vector3(-.156,.092,-.001),Vector3(.226,.184,.246),.037,NAVY,PAINT,Basis.IDENTITY,.021)
-	soft(Vector3(-.156,.18,-.005),Vector3(.216,.03,.232),.028,STEEL)
-	box(printer.SLOT-Vector3.UP*.001,Vector3(.163,.005,.022),INK)
-	box(Vector3(-.156,.113,.124),Vector3(.143,.039,.013),INK)
-	for i in 3: box(Vector3(-.202+i*.041,.113,.132),Vector3(.026,.018,.007),[JADE,IVORY,SAFFRON][i])
+	printer.fit_press(self)
 	locate(Vector3(3.736,1.878,-78.07),-PI/2)
 	for y in [-.094,-.156,-1.067]:
 		box(Vector3(0,y,.006),Vector3(7.5,.034,.023),BRASS if y==-.156 else ENAMEL)

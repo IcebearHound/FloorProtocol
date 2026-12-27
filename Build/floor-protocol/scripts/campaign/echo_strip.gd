@@ -2,6 +2,7 @@ extends Control
 ## The three lobes are thirds of the host's actual hold. The patient can
 ## answer each once. Misses cost time only; there is no extra fail state.
 const Ink=preload("res://scripts/registry_skin.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 const WHITE=Color("f6ead4")
 const AMBER=Color("ffc283")
 const CORAL=Color("ff9176")
@@ -30,6 +31,7 @@ var guide=null
 
 func _init():
 	name="EchoStrip"
+	Pad.watch(queue_redraw)
 	mouse_filter=MOUSE_FILTER_IGNORE
 	hide()
 
@@ -108,8 +110,13 @@ func short(value: String) -> String:
 	return value if value.length()<=8 else value.left(7)+"…"
 
 func keycap(key: String,x: float,y: float,tint: Color):
+	if Pad.draw(self,Rect2(x,y,33,33),key,tint,true): return
 	draw_rect(Rect2(x,y,33,33),tint)
 	draw_string(Ink.INDEX,Vector2(x,y+25),key,HORIZONTAL_ALIGNMENT_CENTER,33,22,BASE)
+
+func offer_text() -> String:
+	if Pad.active and not Pad.cursor: return "View 选 H，按住 A 分出 %d 生命"%cost
+	return "按住 · 分出 %d 生命"%cost
 
 func plus(pos: Vector2,tint: Color):
 	draw_rect(Rect2(pos-Vector2(3,10),Vector2(6,20)),tint)
@@ -160,6 +167,7 @@ func _draw():
 	if mode=="choice":
 		var both=can_offer and stock>0
 		var w=458 if both else 312
+		if can_offer and Pad.active and not Pad.cursor: w=542 if both else 342
 		tray(w,115,y,CORAL)
 		plus(Vector2(30,29),CORAL)
 		text_at(short(other),55,37,21,WHITE)
@@ -171,7 +179,7 @@ func _draw():
 		if can_offer:
 			var x=223 if both else 23
 			keycap("H",x,68,AMBER)
-			text_at("按住 · 分出 %d 生命"%cost,x+45,92,18,AMBER)
+			text_at(offer_text(),x+45,92,18,AMBER)
 		elif not stock: text_at("需要起搏器或超过 %d 生命"%cost,25,91,18,DIM)
 		return
 	if mode!="active": return

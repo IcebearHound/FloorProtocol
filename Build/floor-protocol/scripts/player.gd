@@ -1,4 +1,5 @@
 extends CharacterBody3D
+const PadMotion=preload("res://scripts/pad_motion.gd")
 var step_floor_normal=Vector3.UP
 var step_supported=false
 var campaign_pose_history=PackedVector3Array()
@@ -341,7 +342,7 @@ func pocket_for_torch() -> bool:
 	if inventory.busy(self) and inventory.action!="equip": return false
 	return held_item.desired(self)=="phone" and inventory.available("flashlight",self)
 
-func toggle_flashlight():
+func toggle_flashlight(from_bag=false):
 	if downed or revive_target!=0: return
 	var c=game.campaign
 	if carrying_cargo() or (is_instance_valid(c) and c.active and c.nutrition_view.effects.has(peer_id)):
@@ -361,7 +362,9 @@ func toggle_flashlight():
 		else: game.request_action("inventory_equip","flashlight")
 		flashlight=true
 		return
-	if held_item.desired(self)!="flashlight":
+	# A guest may still see the previous open-bag snapshot on this frame.
+	var closing=from_bag and inventory.bag_open and inventory.equipped=="flashlight" and not game.hud.backpack.visible
+	if not closing and held_item.desired(self)!="flashlight":
 		if local: game.hud.notify("手上有东西。用快捷栏切换到手电，或先收起物品再按 F。",3)
 		return
 	flashlight=not flashlight
@@ -374,10 +377,8 @@ func _unhandled_input(event):
 	if is_instance_valid(game.campaign) and game.campaign.active:
 		if event.is_action_pressed("flashlight") and not game.ui_block: toggle_flashlight()
 		return
-	if (event.is_action_pressed("left") or event.is_action_pressed("right")) and can_pivot():
-		var direction=-1 if event.is_action_pressed("left") else 1
-		var warning=preload("res://scripts/pursuit_cue.gd").mark(game,self)
-		if direction in warning.get("options",[]): sidestep.start(self,direction)
+	if event.is_action_pressed("left") or event.is_action_pressed("right"):
+		try_sidestep(-1 if event.is_action_pressed("left") else 1)
 	var pivot=event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_C
 	if pivot and can_pivot():
 		if turn_phase==1.:
@@ -406,8 +407,13 @@ func _unhandled_input(event):
 		if event.is_action_pressed("verify"):
 			game.request_action("verify",str(channel))
 
+func try_sidestep(direction: int):
+	if not local or not can_pivot() or death_until>game.state.get("elapsed",0): return
+	var warning=preload("res://scripts/pursuit_cue.gd").mark(game,self)
+	if direction in warning.get("options",[]): sidestep.start(self,direction)
+
 func can_pivot() -> bool:
-	return not monitor and not hidden and not downed and not captured and not game.ui_block and not game.hud.rules_visible and game.hud.modal.is_empty() and not inventory.bag_open and game.pointer.gameplay() and game.guidance.campaign_facility()
+	return not monitor and not hidden and not downed and not captured and not game.ui_block and not game.hud.rules_visible and game.hud.modal.is_empty() and (not inventory.bag_open or game.hud.grabbed()) and game.pointer.gameplay() and game.guidance.campaign_facility()
 
 func step_pivot(delta: float):
 	if not can_pivot():
@@ -541,7 +547,7 @@ func _physics_process(delta):
 		arm_motion.conceal(); lamp.visible=false
 		return
 	if lift_riding:
-		var walk_input=Input.get_vector("left","right","forward","back") if game.pointer.gameplay() and not game.ui_block else Vector2.ZERO
+		var walk_input=PadMotion.walk() if game.pointer.gameplay() and not game.ui_block else Vector2.ZERO
 		game.campaign.elevator.move_passenger(self,walk_input,delta)
 		face_yaw(yaw); camera.rotation=Vector3(pitch,0,0); camera.position=Vector3(0,1.64,0); camera.cull_mask=1048571
 		lamp.visible=effective_flashlight(); arm_motion.update(delta,false,walk_input.length()); update_locomotion(); return
@@ -565,7 +571,7 @@ func _physics_process(delta):
 	var partner=route.pair.partner(self) if route else null
 	crouching=stance.wants(self,can_move,guided,partner!=null)
 	badge = can_move and not monitor and inventory.available("badge",self) and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
-	var input = Input.get_vector("left","right","forward","back") if can_move else Vector2.ZERO
+	var input = PadMotion.walk() if can_move else Vector2.ZERO
 	var request_run=pace.wants(game.tap_to_run,can_move and not crouching and not monitor and not badge,input,delta)
 	var run=request_run and not sprint_exhausted and stamina>0
 	var speed = 5.0 if run else 2.85
@@ -772,6 +778,7 @@ func retry_step_from_above(motion: Vector3,height: float) -> bool:
 func aim_target() -> String:
 	if not local or not camera or captured or death_until>game.state.get("elapsed",0): return ""
 	if not game.ground.target(self).is_empty(): return ""
+	if preload("res://scripts/campaign/physical_items.gd").facility_give_target(self,inventory.equipped)>0: return ""
 	var from=camera.global_position
 	var to=from-camera.global_basis.z*4.6
 	var query=PhysicsRayQueryParameters3D.create(from,to,13)
@@ -784,7 +791,7 @@ func aim_target() -> String:
 
 func debug_flight(delta: float):
 	face_yaw(yaw); camera.rotation=Vector3(pitch,0,0)
-	var input=Input.get_vector("left","right","forward","back") if not game.ui_block and game.pointer.gameplay() else Vector2.ZERO
+	var input=PadMotion.walk() if not game.ui_block and game.pointer.gameplay() else Vector2.ZERO
 	var direction=camera.global_basis*Vector3(input.x,0,input.y)
 	if not game.ui_block and game.pointer.gameplay(): direction.y+=float(Input.is_action_pressed("jump"))-float(Input.is_action_pressed("crouch"))
 	velocity=direction.limit_length()*5.0*dev_speed

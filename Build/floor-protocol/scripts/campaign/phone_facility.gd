@@ -2,9 +2,6 @@ extends RefCounted
 ## Adapts the phone to the existing authoritative second-act systems.
 var c
 var refresh_clock=0.0
-var observed_inventory={}
-var inventory_initialized=false
-var last_record=""
 var receiver: Control
 var station: Control
 const Dispatch=preload("res://scripts/campaign/dispatch_console.gd")
@@ -37,10 +34,21 @@ func input(event: InputEvent) -> bool:
 		if key==KEY_ESCAPE and c.modal_key in ["handbook","item_intro"]: c.close_panel(); return true
 	if c.modal_key in ["handbook","item_intro"]: return false # Let Control receive mouse and scrolling.
 	return c.campaign_inventory.input(event)
+# The countdown is live on the host, even while a guest is inspecting a
+# tape or holding a box lid. Give the camera back before the next pivot.
+func break_away():
+	var g=c.game
+	var viewport=g.get_viewport()
+	if viewport.gui_is_dragging(): viewport.gui_cancel_drag()
+	if g.hud.recorder.open: g.hud.recorder.close_case(false)
+	if g.hud.backpack.visible: g.hud.backpack.close()
+	if is_instance_valid(station): leave_station()
+	if c.panel.visible and c.modal_key in ["handbook","item_intro"]: c.close_panel()
+
 func tick(delta: float):
 	var p=c.game.local_player
 	if is_instance_valid(station) and (not active() or not is_instance_valid(p) or not p.monitor or not c.game.monitoring.fixed(p) or p.captured or p.downed or p.death_until>c.game.state.get("elapsed",0)): leave_station()
-	if not active(): inventory_initialized=false; observed_inventory={}; return
+	if not active(): return
 	if not is_instance_valid(p): return
 	if p.captured or p.death_until>c.game.state.get("elapsed",0):
 		if c.modal_key in ["handbook","item_intro"]: c.close_panel()
@@ -48,19 +56,8 @@ func tick(delta: float):
 	c.ui.show()
 	for n in [c.objective_hud,c.prompt,c.notice,c.crosshair,c.stamina_status]: n.hide()
 	c.handbook.phone.tick(); c.campaign_inventory.tick()
-	var held=c.campaign_inventory.contents()
-	if inventory_initialized:
-		# A handoff or installation retires the old pickup immediately,
-		# even when the same item is collected again within one toast.
-		var redraw=false
-		for key in observed_inventory:
-			if int(held.get(key,0))<int(observed_inventory[key]) and c.item_intro.recent.erase(key): redraw=true
-		if redraw and not c.item_intro.recent.is_empty():
-			c.item_intro.show_passive([],Time.get_ticks_msec())
-		for key in held:
-			var gained=int(held[key])-int(observed_inventory.get(key,0))
-			if gained>0: c.item_intro.pending.append({"key":key,"count":gained,"facility":true})
-	observed_inventory=held.duplicate(); inventory_initialized=true
+	# Pickups, handoffs and stowing share one signed ticket. Diffing the
+	# next inventory snapshot would announce the same item a second time.
 	c.item_intro.tick()
 	c.campaign_inventory.slots.visible=not c.game.ui_block and not p.monitor and not p.hidden and not c.game.field_devices.inspecting() and not c.game.field_devices.pulling()
 	c.handbook.quickbar.visible=c.campaign_inventory.slots.visible
@@ -78,12 +75,7 @@ func use_item(key: String):
 		c.campaign_inventory.equip("none" if p.inventory.equipped=="fuse" else "fuse")
 		return
 	if key=="tapes":
-		var tapes=p.inventory.tape_ids
-		if not tapes.is_empty():
-			last_record=tapes[(tapes.find(last_record)+1)%tapes.size()]
-			if c.panel.visible: c.close_panel()
-			g.sound.effect("record",-23)
-			g.hud.notify(g.expedition.RECORDS[int(last_record.trim_prefix("tape_"))],8)
+		g.hud.recorder.review()
 		return
 	if c.panel.visible: c.close_panel()
 	if key=="flashlight": g.request_action("inventory_equip","none" if p.inventory.equipped==key else key)

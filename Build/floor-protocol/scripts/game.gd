@@ -2,9 +2,9 @@ extends Node3D
 
 const PORT = 24572
 var listen_port=PORT
-const VERSION = "0.15.0-dev.20261227"
-# The host sends the pursuer pose and the current rule on both walks home.
-const NETWORK_PROTOCOL = 102
+const VERSION = "0.16.0-dev.20261227"
+# The host owns viewing receipts, route recordings and parcel shares.
+const NETWORK_PROTOCOL = 103
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
@@ -23,6 +23,7 @@ var facility_ready=false
 var hud: CanvasLayer
 var sound: Node
 var campaign: Node
+var field_pad
 var pointer=preload("res://scripts/pointer_policy.gd").new()
 var display_settings=preload("res://scripts/display_settings.gd").new()
 var campaign_loading=preload("res://scripts/campaign/loading_screen.gd").new()
@@ -51,6 +52,8 @@ const VIEW_MAX=92.
 const VIEW_DEFAULT=79.
 var walking_fov=VIEW_DEFAULT
 var invert_y=false
+var pad_speed=1.0
+var pad_rumble=.65
 var noise_cues=false
 signal captions_changed
 var subtitle_size=0:
@@ -130,6 +133,7 @@ func request_quit():
 		get_meta("boot_loader").close()
 		return
 	if quitting: return
+	if field_pad: field_pad.stop()
 	var previous_phase=phase
 	var previous_process_mode=process_mode
 	quitting=true; phase="closing"; process_mode=Node.PROCESS_MODE_DISABLED
@@ -392,6 +396,8 @@ func _load_settings(path: String="user://preferences.cfg"):
 		sensitivity=clampf(config.get_value("control","sensitivity",.00185),.0006,.004)
 		walking_fov=clampf(roundf(float(config.get_value("control","walking_fov",VIEW_DEFAULT))),VIEW_MIN,VIEW_MAX)
 		invert_y=bool(config.get_value("control","invert_y",false))
+		pad_speed=clampf(float(config.get_value("control","pad_speed",1.0)),.4,1.8)
+		pad_rumble=clampf(float(config.get_value("control","pad_rumble",.65)),0.,1.)
 		noise_cues=bool(config.get_value("control","noise_cues",false))
 		subtitle_size=int(config.get_value("accessibility","subtitle_size",0))
 		dark_subtitles=bool(config.get_value("accessibility","dark_subtitles",false))
@@ -434,6 +440,8 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("control","sensitivity",sensitivity)
 	config.set_value("control","walking_fov",walking_fov)
 	config.set_value("control","invert_y",invert_y)
+	config.set_value("control","pad_speed",pad_speed)
+	config.set_value("control","pad_rumble",pad_rumble)
 	config.set_value("control","noise_cues",noise_cues)
 	config.set_value("accessibility","subtitle_size",subtitle_size)
 	config.set_value("accessibility","dark_subtitles",dark_subtitles)
@@ -534,7 +542,7 @@ func host_game():
 	_reset_network()
 	network_error=""
 	var peer=ENetMultiplayerPeer.new()
-	if boot_args.has("--host-test") or OS.get_environment("FLOOR_PROTOCOL_TEST_LOCAL_ONLY")=="1" and (boot_args.has("--shift-net-host") or boot_args.has("--field-devices-net-host") or boot_args.has("--metro-net-host")):
+	if boot_args.has("--host-test") or OS.get_environment("FLOOR_PROTOCOL_TEST_LOCAL_ONLY")=="1" and (boot_args.has("--inventory-net-host") or boot_args.has("--shift-net-host") or boot_args.has("--field-devices-net-host") or boot_args.has("--metro-net-host")):
 		peer.set_bind_ip("127.0.0.1")
 	var error=peer.create_server(listen_port,7)
 	if error!=OK:
@@ -853,6 +861,8 @@ func _round_boot(data: Dictionary,initial: Dictionary,is_practice: bool):
 
 func _apply_round_start():
 	guidance.prefer_maintenance=false; guidance.manual_target=""
+	guidance.point_at(""); guidance.page=0; guidance.refresh_at=0.; guidance.had_rescue=false
+	hud.journal_page=0
 	var residential=state.get("residential_entry",false)
 	world.visible=not residential
 	subway.clear_views(); speech.close()
@@ -876,7 +886,7 @@ func _apply_round_start():
 	pointer.refresh()
 	if not state.get("facility_entry",false) and not state.get("campaign_mode",false):
 		sound.effect("bell",-18,.8)
-		hud.notify("R 展开车票。别把签章交给和你同名的人。" if subway.active() else "交接完成。R 随时查阅本层须知；先到接待处开始工作。",9)
+		if subway.active(): hud.notify("R 展开车票。别把签章交给和你同名的人。",9)
 	_refresh_round_navigation.call_deferred()
 	if boot_args.has("--join-test"):
 		local_player.monitor=true
@@ -890,6 +900,18 @@ func _input(event):
 		# Returning alone still lets background events reach GUI and player nodes.
 		get_viewport().set_input_as_handled()
 		return
+	if not field_pad and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
+		# Don't load a texture and a pointer scene on the first idle-stick
+		# sample. A controller needs an intentional edge, like mouse capture.
+		var neutral=not event.pressed if event is InputEventJoypadButton else absf(event.axis_value)<.32
+		if neutral or not is_instance_valid(hud):
+			get_viewport().set_input_as_handled()
+			return
+		field_pad=load("res://scripts/field_pad.gd").new()
+		field_pad.name="FieldPad"; add_child(field_pad); field_pad.setup(self)
+	if field_pad and field_pad.input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if campaign_loading.busy or campaign_loading.foreground_claimed:
 		# Only the visible exit key may reach the sheet's real Button.
 		if campaign_loading.plate.targets_exit(event): return
@@ -898,6 +920,15 @@ func _input(event):
 			campaign_loading.back_out()
 		return
 	if not is_instance_valid(hud): return
+	if hud.grabbed():
+		var from_panel=ui_block or hud.backpack.visible
+		if from_panel: campaign.phone_facility.break_away()
+		if (from_panel and not ui_block and event is InputEventMouseButton) or event.is_action_pressed("inventory") or event.is_action_pressed("terminal") or event.is_action_pressed("rules"):
+			get_viewport().set_input_as_handled()
+			return
+	if hud.recorder.open:
+		if hud.recorder.intercept(event): get_viewport().set_input_as_handled()
+		return
 	if is_instance_valid(campaign) and campaign.active and is_instance_valid(local_player) and campaign.rides.riders.has(local_player.peer_id) and campaign.rides.input(event):
 		get_viewport().set_input_as_handled(); return
 	if hud.modal==hud.CAMPAIGN_OVERWRITE:
@@ -969,7 +1000,7 @@ func _unhandled_input(event):
 			local_player.stationary_monitor=false
 		else: hud.toggle_pause()
 	if event.is_action_pressed("interact") and phase=="playing" and not ui_block and is_instance_valid(local_player) and not local_player.captured:
-		if load("res://scripts/campaign/physical_items.gd").peer_target(campaign,local_player)>0:
+		if preload("res://scripts/campaign/physical_items.gd").facility_give_target(local_player,local_player.inventory.equipped)>0:
 			request_action("inventory_give",local_player.inventory.equipped); return
 		if local_player.monitor:
 			if local_player.stationary_monitor: toggle_monitor()
@@ -1421,6 +1452,7 @@ func _action(id: int,action: String,value: String):
 			if p.inventory.counts.fuse==0: p.inventory.equipped="none"
 			state.fuses_installed=state.fuses_inserted>=2; p.inventory.begin(p,"interact")
 			broadcast_sound("battery_insert",world.targets.power.position)
+			campaign.introduce_items(id,[{"key":"fuse","flow":"fit","n":state.fuses_inserted}])
 		"repair_digit":
 			if not state.fuses_installed or state.power_done or state.elapsed<state.repair_next: return
 			if value not in ["1","2","3"] or p.monitor or p.inventory.bag_open: return
@@ -1458,8 +1490,9 @@ func _action(id: int,action: String,value: String):
 					notify_player(id,"视线内没有可驱散的异常。",4)
 					return
 			else:
+				if p.battery>=100.: return
 				p.battery=minf(100,p.battery+40)
-				notify_player(id,"备用电池已接入。终端恢复 40% 电量。",4)
+			campaign.introduce_items(id,[{"key":"tool","flow":"repel" if p.role==1 else "charge","n":roundi(p.battery)}])
 			p.tool_charges-=1
 			p.inventory.begin(p,"tool")
 
@@ -1702,6 +1735,14 @@ func _message(message: String,duration: float):
 
 func _connection_rejected(message: String):
 	if phase=="connecting": _network_failed(message)
+
+func tape_found(key: String,bonus: bool):
+	_tape_report(key,bonus)
+	if not practice: _tape_report.rpc(key,bonus)
+
+@rpc("authority","call_remote","reliable")
+func _tape_report(key: String,bonus: bool):
+	hud.recorder.receive(key,bonus)
 
 func broadcast_sound(key: String,pos: Vector3):
 	sound.spatial(key,pos)

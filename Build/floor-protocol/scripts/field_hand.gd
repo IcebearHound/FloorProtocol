@@ -129,7 +129,7 @@ func reach(age: float,handle: Vector3,overhand: bool) -> float:
 		squeeze=smoothstep(.04,.105,age)*(1.-smoothstep(.20,.29,age))
 	return place(Transform3D(Basis(normal.cross(direction),direction,-normal),pos),grip,squeeze)
 
-func place(target: Transform3D,grip: String,squeeze: float) -> float:
+func place(target: Transform3D,grip: String,squeeze: float,braced: bool=false) -> float:
 	model.global_transform=target
 	if grip!=clip or not is_equal_approx(curl,squeeze):
 		if grip!=clip:
@@ -149,7 +149,11 @@ func place(target: Transform3D,grip: String,squeeze: float) -> float:
 	var aim=target*rig.get_bone_global_pose(socket)
 	var forward=aim.basis.y
 	var rest=(Vector3(-.23,.91,-.38) if grip=="Torch" else Vector3(-.44,.71,-.55)).normalized()
-	var direction=forward.slerp(rest,minf(.7,.42/maxf(.001,forward.angle_to(rest))))
+	# A loaded ratchet needs room to swing the elbow out, not just a
+	# change of wrist angle. All carrying and open-hand poses stay relaxed.
+	if braced: rest=Vector3(-.64,.66,-.42).normalized()
+	var bend_limit=.60 if braced else .42
+	var direction=forward.slerp(rest,minf(.82 if braced else .7,bend_limit/maxf(.001,forward.angle_to(rest))))
 	var bend=Quaternion(Vector3.UP,aim.basis.inverse()*direction)
 	rig.set_bone_pose_position(forearm,bend*rig.get_bone_rest(forearm).origin)
 	rig.set_bone_pose_rotation(forearm,bend)

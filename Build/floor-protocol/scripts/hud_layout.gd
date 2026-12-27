@@ -1,8 +1,13 @@
 extends RefCounted
 const Bearing=preload("res://scripts/travel_bearing.gd")
 
+const ShiftLog=preload("res://scripts/shift_log.gd")
+const Strip=preload("res://scripts/shift_strip.gd")
 const Readout=preload("res://scripts/facility_readout.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
+const Physical=preload("res://scripts/campaign/physical_items.gd")
+const Icons=preload("res://scripts/item_icons.gd")
 const PAPER=Color("f1ede6")
 const FADED=Color("b7b2ad")
 const AMBER=Color("e3c6a6")
@@ -51,7 +56,8 @@ static func draw(h):
 			var center=Vector2(720,809)
 			h.canvas.draw_circle(center,28.,Color("090e11e6"))
 			h.canvas.draw_arc(center,23.,-PI/2,-PI/2+TAU*clampf(p.hold_progress/2.,0.,1.),48,AMBER,3.,true)
-			h.canvas.draw_string(h.font,center+Vector2(-20,7),"E",HORIZONTAL_ALIGNMENT_CENTER,40,20,PAPER)
+			if not Pad.draw(h.canvas,Rect2(center-Vector2(15,13),Vector2(30,26)),"E",PAPER):
+				h.canvas.draw_string(h.font,center+Vector2(-20,7),"E",HORIZONTAL_ALIGNMENT_CENTER,40,20,PAPER)
 		if g.guidance.campaign_facility():
 			# Keep the live corridor image and the slot unobstructed.
 			if g.field_devices.filing(): h.canvas.draw_set_transform(Vector2(-441,130))
@@ -59,10 +65,17 @@ static func draw(h):
 			if g.field_devices.filing(): h.canvas.draw_set_transform(Vector2.ZERO)
 			preload("res://scripts/facility_signals.gd").draw(h,g,p)
 		return
-	g.guidance.draw(h)
+	var shift=ShiftLog.standalone(g)
+	if shift and h.rules_visible and h.modal=="" and not p.monitor:
+		journal(h,g,p,s)
+		return
+	var aiming=not p.downed and not p.monitor and not g.ui_block and h.modal=="" and not h.rules_visible and s.get("grip",{}).get(p.peer_id,0.)<=0.
+	var target=p.aim_target() if aiming else ""
+	if shift: Strip.draw(h,objective(g,s),target)
+	else: g.guidance.draw(h)
 	if g.guidance.campaign_facility():
 		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))
-	elif not s.get("metro",{}).has("escort"):
+	elif not shift and not s.get("metro",{}).has("escort"):
 		var time=int(s.get("remaining",720))
 		var section="07   /   末班车站" if g.subway.active() else "07   /   NIGHT SHIFT"
 		h.text(Vector2(55,56),section,14,FADED)
@@ -75,24 +88,26 @@ static func draw(h):
 			h.text(Vector2(56,117),title,15,color)
 			h.line(Vector2(56,130),Vector2(180,130),Color(0.479,0.468,0.476,.25),2)
 			h.line(Vector2(56,130),Vector2(56+124*p.exposure/100,130),color,2)
-	if not p.downed and not p.monitor and not g.ui_block and h.modal=="" and not h.rules_visible and s.get("grip",{}).get(p.peer_id,0.)<=0.:
-		var target=p.aim_target()
+	if aiming:
 		h.canvas.draw_circle(Vector2(720,450),1.4,Color(0.876,0.855,0.87,.65))
-		var pickup=g.ground.hint(p)
-		if not pickup.is_empty() and g.pointer.gameplay(): h.text(Vector2(720,534),pickup,20,AMBER,true)
-		elif target!="" and g.pointer.gameplay():
-			if g.field_devices.handles(target): Readout.draw(h,target)
-			elif not h.interaction_indicator.visible: Readout.aim(h,target)
+		if g.pointer.gameplay() and not h.backpack.visible:
+			var pickup=g.ground.hint(p)
+			var to=Physical.facility_give_target(p,p.inventory.equipped) if pickup.is_empty() else 0
+			if not pickup.is_empty(): Prompt.aim(h.canvas,"E",pickup.trim_prefix("[ E ] "),510.)
+			elif to>0: handoff(h,p,g.players[to])
+			elif target!="":
+				if g.field_devices.handles(target): Readout.draw(h,target)
+				elif not h.interaction_indicator.visible: Readout.aim(h,target)
 	if not h.rules_visible and not p.monitor: team_marks(h,g,p,s)
-	if not h.rules_visible and not p.monitor and not (is_instance_valid(g.campaign) and g.campaign.enabled):
+	if not shift and not h.rules_visible and not p.monitor and not (is_instance_valid(g.campaign) and g.campaign.enabled):
 		for i in range(3): slot(h,Vector2(55+i*65,807),i,int(p.supplies.get(["battery","aid","lure"][i],0)),["电池","H","X"][i])
-		h.text(Vector2(330,842),"B  背包",15,FADED)
+		h.text(Vector2(330,842),"RB  背包" if Pad.active else "B  背包",15,FADED)
 		h.text(Vector2(440,842),p.inventory.NAMES.get(p.inventory.equipped,"手电筒"),15,AMBER)
-		h.text(Vector2(269,845),"工具",14,FADED)
+		h.text(Vector2(254,845),"工具",14,FADED)
 		h.canvas.draw_circle(Vector2(294,839),3,AMBER if p.tool_charges>0 else Color(0.338,0.33,0.336,.5))
-		if not g.subway.active(): h.text(Vector2(1267,842),"R  值班簿",15,FADED)
+		if not g.subway.active(): h.text(Vector2(1267,842),Pad.label("R")+"  值班簿",15,FADED)
 		if s.get("case_carrier",0)==p.peer_id:
-			h.text(Vector2(1130,801),"▱  携带档案   G 放下",16,AMBER)
+			h.text(Vector2(1130,801),"携带档案   十字→ 放下" if Pad.active else "▱  携带档案   G 放下",16,AMBER)
 	if p.stamina<p.max_stamina()-4 and not (is_instance_valid(g.campaign) and g.campaign.enabled):
 		h.line(Vector2(650,840),Vector2(790,840),Color(0.423,0.413,0.42,.2),2)
 		h.line(Vector2(650,840),Vector2(650+140*p.stamina/p.max_stamina(),840),Color(0.796,0.777,0.791,.65),2)
@@ -106,7 +121,9 @@ static func draw(h):
 	if not (p.downed or p.captured or p.monitor or p.badge or g.ui_block or h.modal!="" or h.rules_visible or h.backpack.visible):
 		preload("res://scripts/pulse_readout.gd").draw(h,p,s)
 	var part=fmod(float(s.get("elapsed",0)),48)
-	if g.guidance.campaign_facility() and not p.monitor:
+	if shift:
+		if not p.monitor and not h.backpack.visible and not g.ui_block: preload("res://scripts/facility_signals.gd").shift(h,g,p)
+	elif g.guidance.campaign_facility() and not p.monitor:
 		preload("res://scripts/facility_signals.gd").draw(h,g,p)
 	elif s.get("rules",[]).has("bell") and part>=36 and part<44:
 		h.text(Vector2(635,200),"准备静止" if part<40 else "保 持 静 止",23,AMBER,true)
@@ -123,9 +140,31 @@ static func draw(h):
 	if p.monitor: terminal(h,g,p,s)
 	elif h.rules_visible and h.modal=="":
 		if not g.subway.active(): journal(h,g,p,s)
-	elif not g.pointer.blocked():
+	elif not shift and not g.pointer.blocked():
 		var hint=controls_hint(g,s)
 		if not hint.text.is_empty(): h.text(hint.position,hint.text,14,FADED)
+
+static func handoff_verb(p,recipient) -> String:
+	var item=p.inventory.equipped
+	var title=p.inventory.NAMES[item]
+	if item=="tapes":
+		# Passing uses the first original, not the LCD playback cursor.
+		title+=" %02d"%(int(str(p.inventory.tape_ids.front()).trim_prefix("tape_"))+1)
+	var who=recipient.name_tag.strip_edges().replace("\n"," ").replace("\r"," ")
+	return "把%s递给%s"%[title,"同事" if who.is_empty() else who]
+
+static func handoff(h,p,recipient):
+	var verb=handoff_verb(p,recipient)
+	var icon=Icons.field_texture(p.inventory.equipped)
+	var span=Prompt.width("E",verb)
+	var at=Vector2(roundf(720.-(span+(42. if icon else 0.))*.5),510.)
+	Prompt.paint(h.canvas,at,"E",verb)
+	if icon:
+		var edge=at+Vector2(span,0)
+		var dims=icon.get_size()
+		dims*=minf(36./dims.x,36./dims.y)
+		h.canvas.draw_rect(Rect2(edge,Vector2(42,46)),Color("090c0fda"))
+		h.canvas.draw_texture_rect(icon,Rect2((edge+Vector2(18,23)-dims*.5).round(),dims),false)
 
 static func controls_hint(g,s: Dictionary) -> Dictionary:
 	var intro=float(s.get("elapsed",0))<12
@@ -135,6 +174,8 @@ static func controls_hint(g,s: Dictionary) -> Dictionary:
 		return {"position":Vector2(52,890),"text":""}
 	# Equipment controls and onboarding share one row instead of overlapping
 	# two baselines. Backpack/journal keys remain beside their own HUD entries.
+	if Pad.active and not Pad.cursor:
+		return {"position":Vector2(440,878),"text":"LT 使用"+("   |   左摇杆移动 · A 跳跃 · RT 交互 · LB 监控" if intro else "")}
 	return {"position":Vector2(440,878),"text":"滚轮切换 · 左键使用"+("   |   WASD 移动 · 空格跳跃 · E 交互 · Tab 监控" if intro else "")}
 
 static func objective(g,s: Dictionary) -> String:
@@ -154,7 +195,7 @@ static func objective(g,s: Dictionary) -> String:
 			return str(job.label)
 	if s.get("elevator_called",false):
 		var wait=ceili(maxf(0,s.elevator_ready_at-s.elapsed))
-		return "电梯抵达 · %02d" % wait if wait>0 else "全员进入电梯 · 长按 E 核验"
+		return "电梯抵达 · %02d" % wait if wait>0 else "全员进入电梯 · 长按 "+Pad.label("E")+" 核验"
 	if s.get("case_ground",false): return "找回档案 · "+g.director.room_name(s.case_pos)
 	if s.get("archive_done",false) and g.objectives_done(): return "护送档案至电梯"
 	if not s.get("reception_done",false): return "核验访客 · %s / %s" % [s.get("visitor_index",0),s.get("visitor_required",2)]
@@ -177,7 +218,8 @@ static func slot(h,pos: Vector2,kind: int,count: int,key: String):
 		h.canvas.draw_circle(pos+Vector2(8,15),3,ink,false,1,true)
 		h.canvas.draw_circle(pos+Vector2(20,15),3,ink,false,1,true)
 	h.text(pos+Vector2(35,22),str(count),16,ink)
-	h.text(pos+Vector2(8,45),key,12,FADED)
+	if not Pad.draw(h.canvas,Rect2(pos+Vector2(1,29),Vector2(24,20)),key,FADED):
+		h.text(pos+Vector2(8,45),key,12,FADED)
 
 static func terminal(h,g,p,s):
 	h.rect(Rect2(0,128,1440,738),Color(0.01,0.01,0.01,.48))
@@ -199,52 +241,4 @@ static func team_marks(h,g,p,s):
 		h.text(Vector2(874,y+22),"CH-%02d" % (mark.ch+1),13,color)
 
 static func journal(h,g,p,s):
-	h.rect(Rect2(0,0,1440,900),Color(0.014,0.014,0.014,.72))
-	h.rect(Rect2(290,155,860,620),Color("1f1e21"),Color("74716e"))
-	h.text(Vector2(327,204),"夜 班 值 班 簿",28,AMBER,true)
-	h.text(Vector2(1055,199),"R 收起",15,FADED)
-	h.line(Vector2(327,224),Vector2(1115,224),FADED)
-	if h.journal_page==2:
-		g.guidance.journal(h)
-		return
-	if h.journal_page==1:
-		orders_page(h,g,s)
-		return
-	h.text(Vector2(327,262),"本层须知",17,AMBER,true)
-	var row=0
-	for rule in s.get("rules",[]):
-		h.text(Vector2(327,302+row*91),"0%s  %s" % [row+1,g.RULES[rule][0]],18,PAPER,true)
-		h.paragraph(Vector2(327,318+row*91),g.RULES[rule][1],448,15,FADED,true)
-		row+=1
-	h.line(Vector2(814,257),Vector2(814,711),Color(0.475,0.463,0.471,.35))
-	h.text(Vector2(843,262),"交接清单",17,AMBER)
-	var items=[["reception_done","双重核验 %s 位访客" % s.get("visitor_required",2)],["power_done","收集保险丝并校准"],["case_delivered","档案送入电梯保管柜"]]
-	for i in range(items.size()):
-		var done=s.get(items[i][0],false)
-		h.rect(Rect2(844,291+i*44,10,10),FADED if done else Color.TRANSPARENT,FADED)
-		h.text(Vector2(866,301+i*44),items[i][1],16,FADED if done else PAPER)
-	h.text(Vector2(843,421),"检修工单 %s / %s" % [s.get("orders_done",0),s.get("orders_required",0)],16,AMBER)
-	h.paragraph(Vector2(843,451),g.director.case_status(),260,16,FADED)
-	h.text(Vector2(843,520),"保险丝  %s / 2" % (2 if s.get("fuses_installed",false) else s.get("team_fuses",0)),16,PAPER)
-	h.text(Vector2(843,554),"翼区中继  %s / 3" % s.get("wing_relays",{}).values().count(true),16,PAPER)
-	h.text(Vector2(843,605),g.ROLES[p.role]+" · "+p.name_tag,16,PAPER)
-	h.text(Vector2(843,638),"工具  "+["补签","警戒闪光","备用电池","备用电池"][p.role]+" ×%s" % p.tool_charges,16,FADED)
-	h.text(Vector2(327,509),"遇到凝视客",17,AMBER,true)
-	h.paragraph(Vector2(327,530),"短暂直视使显形的凝视客停步。隐身时用监控雷达扫描，再发显形脉冲。久躲储物柜会引来查看，门把手转动时立即离开。",445,17,PAPER)
-	h.text(Vector2(327,650),"B 背包   ·   H 急救   ·   X 诱饵",16,FADED)
-	h.text(Vector2(327,685),"空格跳跃   F 手电   Ctrl 低姿   G 放下档案",16,FADED)
-	h.text(Vector2(327,742),"1 本层须知     2 检修工单     3 任务导向     /     查阅时夜班继续。",14,AMBER)
-
-static func orders_page(h,g,s):
-	h.text(Vector2(327,263),"本班检修  %s / %s" % [s.get("orders_done",0),s.get("orders_required",0)],18,AMBER)
-	var row=0
-	for i in range(6):
-		var job=s.orders[i]
-		if not job.active: continue
-		var y=301+row*66
-		h.text(Vector2(327,y),"%02d / %s" % [i+1,"档案冲印" if s.has("double_entry") else g.orders.NAMES[i]],18,FADED if job.done else PAPER)
-		h.text(Vector2(327,y+25),"接待台回执 → 档案室" if s.has("double_entry") else "记录："+g.orders.NOTE_ROOMS[i]+" → 操作："+g.orders.ROOMS[i],14,FADED)
-		h.text(Vector2(741,y+6),"已完成" if job.done else g.orders.clue(i) if job.seen else "等待交档回执" if s.has("double_entry") else "尚未找到检修记录",17,FADED if job.done else AMBER)
-		h.line(Vector2(327,y+38),Vector2(1114,y+38),Color(0.475,0.463,0.471,.22))
-		row+=1
-	h.text(Vector2(327,742),"1 本层须知     2 检修工单     3 任务导向     /     队友可查记录并协助读数。",14,AMBER)
+	ShiftLog.draw(h,g,p,s)

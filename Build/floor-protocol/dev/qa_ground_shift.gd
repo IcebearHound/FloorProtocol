@@ -68,6 +68,22 @@ func run():
 		ground.transact(a,"ground_take",id)
 		check(rows.is_empty() and b.inventory.amount(item,b)==1 and a.inventory.amount(item,a)==0,"exactly one receiver: "+item)
 	check(g.state.team_fuses==1 and b.inventory.tape_ids==["tape_7"],"fuse count and recording ID")
+	var filled={}
+	# 24 cm batteries fit eight on the outer ring and four in between.
+	for i in 12:
+		var slot=ground.landing(a,filled,"battery")
+		if slot.is_empty(): break
+		for previous in filled.values():
+			check(Ground.position(previous).distance_to(Ground.position({"at":slot}))>=.265,"each battery clears all earlier drops")
+		filled[str(i+1)]={"region":"facility","at":slot,"item":"battery"}
+	if filled.size()==12:
+		g.state.ground=filled
+		a.inventory.counts.battery=1; a.inventory.equipped="battery"
+		g.state.elapsed+=1.
+		var serial=g.state.ground_serial
+		ground.transact(a,"ground_drop","battery")
+		check(g.state.ground_serial==serial and filled.size()==12 and a.inventory.equipped=="battery" and a.inventory.counts.battery==1,"full landing keeps held stock and sequence unchanged")
+	check(filled.size()==12 and ground.landing(a,filled,"battery").is_empty(),"twelve separate landing sites, then no stacking")
 	# The centre at 83 cm is clear, but a flat object would cross this wall.
 	var wall=StaticBody3D.new()
 	var face=CollisionShape3D.new(); face.shape=BoxShape3D.new(); face.shape.size=Vector3(3,2,.1)

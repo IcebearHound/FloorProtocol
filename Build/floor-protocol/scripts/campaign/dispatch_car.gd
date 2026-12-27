@@ -16,6 +16,24 @@ const IVORY=Color("cabfa7")
 const COPPER=Color("b48a4b")
 const DARK=Color("172426")
 
+# Advance the latch by its recorded roller run-in, not by a frame count.
+# Use the shift clock: no timers to outlive recovery or pending passengers.
+const CONTACT=.3434
+const THRESHOLD=Vector3(0,1.19,19.32)
+
+static func travel_sound(sound,previous: float,now: float,start: float,closing_time: float):
+	if now<=previous or now-previous>.4 or now<start: return
+	if previous<start:
+		sound.spatial("lift_drive",THRESHOLD,-13.)
+	if closing_time<=0.: return
+	var strike=start+closing_time-CONTACT
+	if previous<strike and now>=strike: sound.spatial("lift_seal",THRESHOLD,-6.)
+
+static func called_sound(sound,s: Dictionary,previous: float):
+	if not called(s): return
+	travel_sound(sound,previous,s.elapsed,s.elevator_ready_at-OPEN,0.)
+	if s.has("lift_full_at"): travel_sound(sound,previous,s.elapsed,s.lift_full_at+DWELL,CLOSE)
+
 static func called(s: Dictionary) -> bool:
 	return s.get("campaign_mode",false) and s.get("elevator_called",false) and s.get("case_delivered",false)
 
@@ -64,7 +82,6 @@ var count_text: Label3D
 var marker: Node3D
 var car_body: StaticBody3D
 var car_lights: StandardMaterial3D
-var was_closing=false
 var stamps=[]
 var reflection=false
 var last_display=""
@@ -229,8 +246,6 @@ func motor(g,stop,back,leaves):
 		count_text.modulate=RUST if extra else PAPER
 		channel.text=display
 	channel.visible=not echo
-	if closing>=0. and not was_closing: g.sound.spatial("door",DEST,-9)
-	was_closing=closing>=0.
 	for i in board_lights.size():
 		var lamp=board_lights[i]
 		lamp.emission=GREEN if i<n.x else RUST if extra else GOLD

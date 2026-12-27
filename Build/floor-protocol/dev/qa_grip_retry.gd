@@ -9,13 +9,25 @@ func drill():
 	await floor_test.wait(.5)
 	floor_test.pose(Vector3(20.3,0,6.6),game.world.targets.hide_supply.position)
 	await floor_test.wait(.28)
-	if not check(game.director.spawn_mimic(),"spawn"): return
 	var s=game.state
+	# A live grab must pull the camera out of a real inventory and deck,
+	# with no additional escape key or time granted by the fixture.
+	if p.inventory.tape_ids.is_empty():
+		p.inventory.tape_ids.append("tape_0")
+		if "tape_0" not in s.tapes: s.tapes.append("tape_0")
+	await tap(KEY_B)
+	if not check(c.panel.visible and c.handbook.page=="inventory","opened the field bag"): return
+	c.handbook.phone.selected_item="tapes"; c.handbook.phone.refresh_inventory_detail()
+	await click(c.handbook.phone.inventory_use)
+	if not check(game.hud.recorder.open and game.hud.recorder.playing,"listening before the threat"): return
+	await floor_test.shot("field-tape")
+	if not check(game.director.spawn_mimic(),"spawn"): return
 	s.mimic=Vector3(20.3,0,5.05)
 	var until=s.elapsed+4.
 	while s.get("grip",{}).get(p.peer_id,0.)<1.16 and s.elapsed<until:
 		await physics_frame
 	if not check(not p.downed and s.grip.has(p.peer_id),"danger in progress"): return
+	if not check(not c.panel.visible and not game.hud.recorder.open and not game.hud.recorder.playing and p.can_pivot(),"grab interrupts the tape and gives the camera back"): return
 	var at=s.elapsed
 	var threat=s.mimic
 	var kit=p.supplies.duplicate(true)

@@ -1,0 +1,106 @@
+extends SceneTree
+## In-memory custody regression. No player save, game world or network session.
+const Physical=preload("res://scripts/campaign/physical_items.gd")
+const Ground=preload("res://scripts/ground_items.gd")
+
+class Team:
+	var active=true
+	var game={"authority":true,"players":{}}
+	var member_tokens={}
+	var model={"wallet_actor":"","data":{}}
+
+var host="a".repeat(64)
+var guest="b".repeat(64)
+var other="c".repeat(64)
+var checks=0
+var failed=0
+
+func check(ok: bool,label: String):
+	checks+=1
+	if not ok:
+		failed+=1
+		push_error(label)
+
+func sample():
+	var c=Team.new()
+	c.member_tokens={1:host,7:guest,8:other}
+	c.model.data={"stage":"home","revision":20,"members":{},"supplies":{},"phone_profiles":{},
+		"five_day":{"event":"D3-05","items":{},"world":{}}}
+	Physical.reconcile(c,1)
+	return c
+
+func _initialize():
+	var c=sample()
+	var data=c.model.data
+	var ledger=data.physical_items
+	var floor_items=Ground.new()
+	floor_items.game={"campaign":c}
+	Physical.effect({"c":c},"D3-05","materials",1)
+	data.five_day.items={"repair_stock":4}
+	var row={"at":[1,0,1],"item":"repair_stock","region":"home"}
+	check(floor_items.remove({"peer_id":1},row),"G removes one part from the host")
+	ledger.ground={"1":row}; ledger.ground_serial=1
+	check(floor_items.restore({"peer_id":7},row),"E credits the visiting player")
+	ledger.ground.erase("1")
+	check(ledger.bags[host].repair_stock==3 and ledger.bags[guest].repair_stock==1,"the four parts are split 3+1")
+	data.members[guest]={"personal_inventory":{"equipped":"repair_stock"}}
+	data.members[host]={"personal_inventory":{"equipped":"phone"}}
+	data.phone_profiles[guest]={"bank_uses":1}
+	data.supplies={"water":2,"powerbank":1}
+	ledger.bags[guest].merge(data.supplies)
+	ledger.bags[other]["medical_card"]=1
+	var interrupted=JSON.parse_string(JSON.stringify(data))
+	c.member_tokens.erase(7)
+	var returned=[]
+	check(Physical.reclaim_story_items(c,returned),"departure releases the existing part")
+	check(returned==[{"key":"repair_stock","count":1,"flow":"return"}],"the custody receipt excludes the offline peer's personal stock")
+	check(ledger.bags[host].repair_stock==4 and not ledger.bags[guest].has("repair_stock"),"host can finish all four doors")
+	check(data.members[guest].personal_inventory.equipped=="none" and data.members[host].personal_inventory.equipped=="phone","only the departed hand is cleared")
+	check(ledger.bags[guest]=={"water":2,"powerbank":1,"repair_pliers":1} and data.phone_profiles[guest].bank_uses==1,"ordinary and personal property retained")
+	check(Physical.owned(data,8).medical_card==1 and not Physical.owned(data,1).has("medical_card"),"online teammate keeps custody")
+	check(not Physical.reclaim_story_items(c) and data.revision==21,"repeat is a no-op")
+	c.model.data=JSON.parse_string(JSON.stringify(data))
+	c.member_tokens[77]=guest
+	Physical.reconcile(c,77)
+	check(Physical.valid(c.model.data) and Physical.owned(c.model.data,77).get("repair_stock",0)==0,"reconnect cannot resurrect transferred parts")
+	for door in ["front","back","shutter","inner"]:
+		check(Physical.owned(c.model.data,1).repair_stock>0,"part ready: "+door)
+		Physical.effect({"c":c},"D3-05",door+"_fit",1)
+	check(Physical.owned(c.model.data,1).repair_stock==0,"four installations spend exactly four parts")
+
+	# A pre-fix save or checkpoint still records the old peer ids.
+	c.model.data=interrupted.duplicate(true)
+	c.member_tokens={1:host,77:guest,7:other}
+	check(not Physical.reclaim_story_items(c) and Physical.owned(c.model.data,77).repair_stock==1,"full lobby remaps by identity, not old id")
+	c.model.data=interrupted.duplicate(true)
+	c.member_tokens={1:host}
+	check(Physical.reclaim_story_items(c) and Physical.owned(c.model.data,1).repair_stock==4 and Physical.owned(c.model.data,1).medical_card==1,"solo continue releases both offline bags")
+	check(Physical.valid(c.model.data) and interrupted.physical_items.bags[guest].repair_stock==1,"save is valid and its checkpoint remains independent")
+
+	c.model.data=interrupted
+	interrupted.physical_items.erase("migrated")
+	interrupted.five_day.items.merge({"plate_rubbing":true,"medical_kit":true,"blueprint":true})
+	interrupted.five_day.world={"reserve":{"gear":{"medical_kit":true}}}
+	interrupted.physical_items.ground["1"]={"at":[1,0,1],"item":"plate_rubbing","region":"home"}
+	interrupted.spiderbot={"owned":true,"packed":true,"inventory_holder":guest}
+	Physical.reclaim_story_items(c)
+	var bag=Physical.owned(interrupted,1)
+	check(bag.repair_stock==4 and bag.blueprint==1 and bag.spiderbot==1,"mixed save restores flag-only gear and remaps packed robot once")
+	check(not bag.has("medical_kit") and not bag.has("plate_rubbing") and Physical.grants(interrupted,"D5-03/rubbing").is_empty(),"reserved and dropped gear are not reissued")
+	interrupted.spiderbot.inventory_holder="ground"
+	check(not Physical.reclaim_story_items(c) and not Physical.owned(interrupted,1).has("spiderbot"),"robot on the ground is not in a bag")
+
+	c=sample()
+	c.model.data.physical_items.bags[guest]["medical_record"]=1
+	c.member_tokens={1:host}
+	for stage in ["intake","facility"]:
+		c.model.data.stage=stage
+		check(not Physical.reclaim_story_items(c),"no changes after transition to "+stage)
+	c.model.data.stage="home"; c.model.data.five_day.world={"evacuation":{"boarded":true}}
+	check(not Physical.reclaim_story_items(c),"boarded passengers retain custody")
+	c.model.data.five_day.world={}; c.game.authority=false
+	check(not Physical.reclaim_story_items(c),"clients never mutate ownership")
+	c.game.authority=true; c.member_tokens={8:other}
+	check(not Physical.reclaim_story_items(c) and c.model.data.physical_items.bags[guest].medical_record==1,"incomplete bindings never take an item")
+	print("QA_STORY_RECLAIM ",checks," checks; ",failed," failures")
+	quit(0 if failed==0 else 1)

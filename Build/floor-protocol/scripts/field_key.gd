@@ -2,12 +2,14 @@ extends Button
 ## One clickable verb and its real binding. Keep the action name on the
 ## button for assistive technology; its children only draw the key legend.
 const Registry=preload("res://scripts/registry_skin.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 var ink=Registry.WARM
 var legend: String
 var caption: String
 
 func configure(key: String,verb: String,action: Callable,tint: Color=Registry.WARM):
 	ink=tint; legend=key
+	Pad.watch(queue_redraw)
 	flat=true; mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	for state in ["normal","hover","pressed","focus","disabled"]:
 		add_theme_stylebox_override(state,StyleBoxEmpty.new())
@@ -30,5 +32,13 @@ func _draw():
 	if hot: draw_rect(Rect2(Vector2.ZERO,size),Color(ink,.078))
 	draw_rect(k,ink if hot else Color("111719ed"))
 	if not hot: draw_rect(k,Color(Registry.MUTED,.76),false,1.)
-	draw_string(Registry.INDEX,Vector2(12,size.y*.5+7),legend,HORIZONTAL_ALIGNMENT_CENTER,k.size.x,19,Color("191918") if hot else color)
+	var tone=Color("191918") if hot else color
+	if Pad.active and Pad.cursor:
+		if hot:
+			draw_circle(k.get_center(),12,tone,false,1.6,true)
+			draw_string(Registry.INDEX,k.position+Vector2(0,23),"A",HORIZONTAL_ALIGNMENT_CENTER,k.size.x,19,tone)
+		else:
+			draw_circle(k.get_center(),4,Color(tone,.55),false,1.5,true)
+	elif not Pad.draw(self,k,legend,tone,hot):
+		draw_string(Registry.INDEX,Vector2(12,size.y*.5+7),legend,HORIZONTAL_ALIGNMENT_CENTER,k.size.x,19,tone)
 	draw_string(Registry.BODY,Vector2(k.end.x+12,size.y*.5+7),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,19,color)

@@ -2,6 +2,7 @@ extends RefCounted
 ## Semantic action glyphs, separate from item illustration and gameplay signals.
 ## Presentations call bind with explicit IDs; never infer function from localized text.
 const Registry=preload("res://scripts/registry_skin.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 const Paths=preload("res://scripts/action_glyph_paths.gd")
 const KEY_COLOR=Color("#eee8de")
 const GLYPH_TINT=Color("#e8e3db")
@@ -171,13 +172,49 @@ static func _key_surface(horizontal: int=4,vertical: int=1) -> StyleBoxFlat:
 	face.content_margin_top=vertical; face.content_margin_bottom=vertical
 	return face
 
+# Cached footers, the cup and the map's gesture legend can remain on screen
+# across a device change. Only these controls change; the cue records do not.
+class HintRow extends HBoxContainer:
+	# The rain-walk cue has two desktop shortcuts for one shoulder look.
+	# Keep both in the source and restore the pair on a device change.
+	var desktop_alias: Array[Control]=[]
+	var title: String
+	var binding: String
+	func refresh():
+		var printed=Pad.label(binding)
+		accessibility_name=printed+title.substr(binding.length()) if not binding.is_empty() and title.begins_with(binding+" ") else title
+		var field_pad=Pad.active and not Pad.cursor
+		for control in desktop_alias: control.visible=not field_pad
+		if field_pad:
+			if not desktop_alias.is_empty():
+				accessibility_name=title.replace("中键或 Alt"," R3") if "中键或 Alt" in title else "按住 R3 "+title.trim_prefix("按住")
+			elif binding=="中键" and get_meta("action_id")==&"look_back": accessibility_name="按住 R3 回望"
+			elif binding=="Ctrl": accessibility_name=Pad.instruction(accessibility_name)
+		tooltip_text=accessibility_name
+
+class LiveCap extends MarginContainer:
+	var binding: String
+	var source: String
+	var keyboard: Control
+	func _ready():
+		Pad.watch(refresh)
+		refresh()
+	func refresh():
+		keyboard.visible=Pad.token(binding).is_empty()
+		custom_minimum_size=Vector2.ZERO if keyboard.visible else Vector2(28,25)
+		accessibility_name=source if keyboard.visible else Pad.label(binding)
+		queue_redraw()
+	func _draw():
+		Pad.draw(self,Rect2(Vector2.ZERO,size),binding,KEY_COLOR)
+
 static func hint(id: StringName,key: String="",label: String="",glyph_px: int=20) -> HBoxContainer:
-	var row=HBoxContainer.new()
+	var row=HintRow.new()
 	row.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	row.add_theme_constant_override("separation",5)
 	row.set_meta("action_id",id)
-	row.accessibility_name=label if not label.is_empty() else name_for(id)
-	row.tooltip_text=row.accessibility_name
+	row.title=label if not label.is_empty() else name_for(id)
+	row.binding=key
+	if not key.is_empty(): Pad.watch(row.refresh)
 	if not key.is_empty():
 		var joiner="+" if key.contains("+") else "|" if key.contains("|") else ""
 		var keys=key.split(joiner,false) if not joiner.is_empty() else PackedStringArray([key])
@@ -189,7 +226,14 @@ static func hint(id: StringName,key: String="",label: String="",glyph_px: int=20
 				separator.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 				Registry.type(separator,Registry.BODY,11,GLYPH_TINT)
 				row.add_child(separator)
-			row.add_child(keycap(keys[index]))
+			var cap=keycap(keys[index])
+			# This one action really accepts either MMB or Alt. Do not
+			# globally reinterpret MMB (e.g. a map gesture) as R3.
+			if id==&"look_back" and keys[index]=="中键": cap.binding="Alt"
+			row.add_child(cap)
+		if id==&"look_back" and key=="中键|Alt":
+			row.desktop_alias.assign([row.get_child(1),row.get_child(2)])
+	row.refresh()
 	var texture=glyph(id)
 	if texture!=null:
 		var image=TextureRect.new()
@@ -204,6 +248,16 @@ static func hint(id: StringName,key: String="",label: String="",glyph_px: int=20
 	return row
 
 static func keycap(key: String) -> Control:
+	var cap=LiveCap.new()
+	cap.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	cap.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	cap.binding=key
+	cap.source=key
+	cap.keyboard=_keyboard_cap(key)
+	cap.add_child(cap.keyboard)
+	return cap
+
+static func _keyboard_cap(key: String) -> Control:
 	if key in ["LMB","RMB"]:
 		var icon=TextureRect.new()
 		icon.texture=glyph(&"mouse_left" if key=="LMB" else &"mouse_right")
@@ -255,9 +309,11 @@ static func draw_footer(footer: Label,cues: Array):
 	for data in cues:
 		var part=hint(data.id,data.get("key",""),data.label,22)
 		for control in part.get_children():
-			if control is Label and control.has_theme_stylebox_override("normal"):
-				control.add_theme_font_size_override("font_size",14)
-				control.custom_minimum_size.x=22
+			if control is LiveCap:
+				if control.keyboard is Label:
+					control.keyboard.add_theme_font_size_override("font_size",14)
+					control.keyboard.custom_minimum_size.x=22
+				elif data.has("tint"): control.keyboard.modulate=data.tint
 			elif control is TextureRect and data.has("tint"):
 				control.modulate=data.tint
 		var value=str(data.get("value",""))

@@ -11,6 +11,8 @@ const RED=Color("ff7145")
 const NUM=preload("res://assets/fonts/Oswald-Variable.ttf")
 const EDGE=Color("58655f")
 const Pair=preload("res://scripts/campaign/double_entry.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
+const WIND_HINT="View → RB　选数字按 A，移片对齐红线"
 
 static func word(h,x,y,text,pt,ink,width=-1,numeric=false):
 	h.canvas.draw_string(NUM if numeric else h.font,Vector2(x,y),text,HORIZONTAL_ALIGNMENT_CENTER if width>0 else HORIZONTAL_ALIGNMENT_LEFT,width,pt,ink)
@@ -70,9 +72,13 @@ static func draw(h,job: Dictionary):
 		var time=clampf(1.-(job.next-s.elapsed)/Pair.WIND,0.,1.)
 		h.rect(Rect2(964,634,324*time,2),tint)
 	if aligned:
-		h.rect(Rect2(1047,650,34,32),EDGE if busy else SKY)
-		word(h,1047,675,"E",20,INK,34)
+		var tone=EDGE if busy else SKY
+		if not Pad.draw(c,Rect2(1047,650,34,32),"E",tone,true):
+			h.rect(Rect2(1047,650,34,32),tone)
+			word(h,1047,675,"E",20,INK,34)
 		word(h,1095,674,"冲印留样",20,SKY)
+	elif Pad.active:
+		word(h,955,673,WIND_HINT,18,AMBER,342)
 	else:
 		word(h,960,673,"对齐红线",20,PAPER,142)
 		h.line(Vector2(1115,650),Vector2(1115,677),EDGE,1.4)

@@ -360,7 +360,8 @@ func on_hold(p,key: String,delta: float) -> bool:
 		s.case_pos=p.position
 		s.polluted_channel=3
 		s["surge_until"]=s.elapsed+8
-		if not s.get("campaign_mode",false): game.broadcast("档案已封存。携带时无法快跑；从背包拿出，对准队友按 E 递交。请护送至电梯。",7)
+		game.campaign.introduce_items(p.peer_id,[{"key":"case","flow":"seal"}])
+		if not s.get("campaign_mode",false) and game.players.size()>1: game.broadcast(p.name_tag+"取出了档案。一起送到电梯。",4)
 		cue("档案柜关上的声音，比你晚了一拍")
 		game.log_event("档案封存",p.name_tag)
 	elif key=="dossier" and s.case_ground and p.hold_progress>=.8:
@@ -369,7 +370,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 		if s.case_last_owner!=p.peer_id: s.case_handoffs+=1
 		s.case_last_owner=p.peer_id
 		update_case_target()
-		game.notify_player(p.peer_id,"已接手档案。送回电梯；拿在手里按 G 放下。",4)
+		game.campaign.introduce_items(p.peer_id,[{"key":"case","flow":"take"}])
 	elif key=="exit" and p.hold_progress>=filing_time():
 		p.hold_progress=0
 		if not game.objectives_done():
@@ -381,7 +382,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 				game.notify_player(p.peer_id,"档案尚未送抵电梯："+case_status(),5)
 				return true
 			s.case_delivered=true
-			if s.get("campaign_mode",false): p.inventory.equipped="none"
+			if p.inventory.equipped=="case": p.inventory.equipped="none"
 			s.case_carrier=0
 			s.case_ground=false
 		if not s.elevator_called:

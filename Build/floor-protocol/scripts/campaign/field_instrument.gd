@@ -1,4 +1,5 @@
 extends MarginContainer
+const Pad=preload("res://scripts/pad_caps.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
 ## The neighborhood map and the shelter itinerary own navigation. This
 ## instrument only projects their next leg, relative to the player's gaze.
@@ -21,6 +22,10 @@ var needle=Node2D.new()
 var readout=Node2D.new()
 var scale_bar=ProgressBar.new()
 var stops=[]
+const FrameGauge=preload("res://scripts/campaign/frame_gauge.gd")
+var frames=PackedByteArray()
+const Jobs=preload("res://scripts/campaign/job_gauge.gd")
+var jobs=[]
 var via=Label.new()
 var mode="clock"
 var compact=false:
@@ -100,6 +105,14 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary):
 			service=activity.action
 			var elapsed=float(data.total_time)-float(activity.started)
 			progress=clampi(roundi(100.*elapsed/chapter.safe07.DURATIONS[service]),0,100)
+	var next_frames=FrameGauge.states(data) if stage=="D3-05" and not work.is_empty() else PackedByteArray()
+	var next_jobs=work.get("jobs",[])
+	if frames!=next_frames or jobs!=next_jobs:
+		frames=next_frames
+		jobs=next_jobs
+		scale_bar.custom_minimum_size.y=34 if has_diagram() else 6
+		scale_bar.accessibility_name=FrameGauge.reading(frames) if jobs.is_empty() else Jobs.reading(jobs)
+		scale_bar.queue_redraw()
 	var bars=work.get("bars",[])
 	if bars!=stops:
 		stops=bars
@@ -149,14 +162,14 @@ func refresh():
 	turn=Bearing.instruction(heading) if mode=="walk" else ""
 	needle.visible=mode=="walk" and turn!="直行"
 	readout.visible=mode=="walk"
-	var state=[stage,mode,target,pin,meters,remaining,minutes,place,prompt,service,progress,turn]
+	var state=[stage,mode,target,pin,meters,remaining,minutes,place,prompt,service,progress,turn,Pad.active]
 	if state==previous: return
 	previous=state
 	via.visible=not sealed and mode!="service" and not place.is_empty()
 	via.text=place
 	via.tooltip_text=place
 	via.add_theme_color_override("font_color",COOL if pin else WARM)
-	accessibility_name="Tab 打开手机" if mode=="phone" else ("%s，沿路 %d 米"%[turn,meters] if mode=="walk" else "瞄准目标" if mode=="aim" else "时钟")
+	accessibility_name=Pad.label("Tab")+" 打开手机" if mode=="phone" else ("%s，沿路 %d 米"%[turn,meters] if mode=="walk" else "瞄准目标" if mode=="aim" else "时钟")
 	if mode=="sealed": accessibility_name="栅栏已封闭"
 	if mode=="level": accessibility_name=place
 	if mode=="service": accessibility_name="办理进度 %d%%"%progress
@@ -164,7 +177,16 @@ func refresh():
 	readout.queue_redraw()
 	queue_redraw()
 
+func has_diagram() -> bool:
+	return not frames.is_empty() or not jobs.is_empty()
+
 func draw_scale():
+	if not jobs.is_empty():
+		Jobs.draw(scale_bar,FACE,jobs)
+		return
+	if not frames.is_empty():
+		FrameGauge.draw(scale_bar,FACE,frames)
+		return
 	var total=0
 	for pair in stops: total+=pair[1]
 	if total<=0: return
@@ -254,7 +276,7 @@ func _draw():
 			draw_polyline(PackedVector2Array([MID-Vector2(8,8),MID-Vector2(0,1),MID+Vector2(8,-8)]),tint,1.6,true)
 		body.bg_color=WARM; body.border_color=INK
 		draw_style_box(body,Rect2(MID.x-20,58,40,26))
-		draw_string(TYPE,Vector2(MID.x-18,77),"Tab",HORIZONTAL_ALIGNMENT_CENTER,36,16,INK)
+		draw_string(TYPE,Vector2(MID.x-18,77),Pad.label("Tab"),HORIZONTAL_ALIGNMENT_CENTER,36,16,INK)
 	elif mode=="sealed":
 		# The crossbar sits where the pointer and phone key used to be.
 		for i in [-2,-1,0,1,2]:

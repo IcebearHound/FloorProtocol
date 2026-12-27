@@ -2,6 +2,7 @@ extends "res://scripts/campaign/legacy_phone_map.gd"
 ## Geometry is baked from the playable scene; no per-frame scene scans.
 static var atlas: Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://assets/huaiyin-v6-cartography.json"))
 const Print=preload("res://scripts/campaign/survey_sheet.gd")
+const Forecourt=preload("res://scripts/campaign/forecourt_plan.gd")
 const HEADER=36.
 const PAPER=Color("f9f3e7")
 const INK=Color("25383c")
@@ -9,6 +10,7 @@ const DEST=Color("b34523")
 const Apartment=preload("res://scripts/campaign/huaiyin_apartment.gd")
 const Lodges=preload("res://scripts/campaign/park_lodges.gd")
 var street_blocks=[]
+var station_survey=false
 var badges=[]
 var hover_name=""
 var pointer=Vector2.INF
@@ -104,11 +106,12 @@ func map_label(font,at: Vector2,value: String,color: Color=INK,radius: float=12)
 
 # Reserve symbols first. A leader keeps a displaced sign connected to its
 # real location. Only the two stamped errands snap to their own captions.
-func badge(at: Vector2,kind: String,caption: String,show_name: bool=true,radius: float=12,force_color: Color=Color.TRANSPARENT,hollow: bool=false):
+func badge(at: Vector2,kind: String,caption: String,show_name: bool=true,radius: float=12,force_color: Color=Color.TRANSPARENT,hollow: bool=false,lead: Vector2=Vector2.ZERO):
 	if not Rect2(Vector2.ZERO,size).has_point(at) or at.y<HEADER: return
 	var ink=Signs.ink(kind) if force_color==Color.TRANSPARENT else force_color
 	var span=Vector2.ONE*(radius+2)
 	var shifts=[Vector2.ZERO,Vector2.UP,Vector2.DOWN,Vector2.LEFT,Vector2.RIGHT,Vector2(-1,-1),Vector2(1,1),Vector2(-1,1),Vector2(1,-1)]
+	if lead!=Vector2.ZERO: shifts.push_front(lead)
 	if kind=="cctv": shifts.append_array([2*Vector2.DOWN,2*Vector2.UP,2*Vector2.LEFT,2*Vector2.RIGHT])
 	for shift in shifts:
 		var pos=(at+shift*(radius+16)).round()
@@ -122,7 +125,7 @@ func badge(at: Vector2,kind: String,caption: String,show_name: bool=true,radius:
 		badges.append({"point":pos,"kind":kind,"title":caption,"ink":ink,"radius":radius,"caption":show_name,"hollow":hollow})
 		return
 
-func landmarks(lower: bool):
+func landmarks(lower: bool,apron: bool=false):
 	# The live gate assemblies include the shifted north and south passages.
 	if not lower:
 		# Keep the single garden symbol at district scale. Split it into
@@ -132,6 +135,7 @@ func landmarks(lower: bool):
 			if b.id=="A02" and stop_marks.any(func(mark):return mark.stop=="home"): continue
 			if b.id=="B05" and stop_marks.any(func(mark):return mark.stop=="shop"): continue
 			var at=Vector2(b.bounds_min[0]+b.bounds_size[0]*.5,b.bounds_min[2]+b.bounds_size[2]*.5)
+			if apron and b.id=="B02": at=Forecourt.SHOP.get_center()
 			var detail=b.id in ["A07","A08","BoardingHouse","PottingHouse"]
 			badge(screen_point(at),Signs.SITES[b.id],b.title,not detail or zoom>=1.5,10 if detail else 13)
 		for key in Signs.GATES:
@@ -169,7 +173,7 @@ func draw_badges(font):
 		draw_circle(point,mark.radius,mark.ink,not mark.hollow,1.8 if mark.hollow else -1,true)
 		Signs.stamp(self,point,mark.kind,mark.radius*1.55,mark.ink if mark.hollow else PAPER)
 
-func draw_route(lower: bool):
+func draw_route(lower: bool) -> Vector2:
 	# A continuous stroke avoids a white seam at each navmesh vertex.
 	var leg=PackedVector2Array()
 	for p in route_points:
@@ -188,6 +192,8 @@ func draw_route(lower: bool):
 			var at=screen_point(Vector2(last.x,last.z))
 			draw_circle(at,9,DEST,true,-1,true)
 			draw_circle(at,5,PAPER,true,-1,true)
+			return at
+	return Vector2.INF
 
 func draw_leg(leg: PackedVector2Array):
 	if leg.size()<2: return
@@ -246,6 +252,10 @@ func heading(at: Vector2,ahead: Vector2,tint: Color):
 	var wing=ahead.orthogonal()*7
 	draw_colored_polygon(PackedVector2Array([at+ahead*11,at+wing-ahead*7,at-ahead*3,at-wing-ahead*7]),tint)
 
+func draw_sight(here: Vector2,ahead: Vector2):
+	var wing=ahead.orthogonal()*17.
+	draw_colored_polygon([here,here+ahead*39+wing,here+ahead*46,here+ahead*39-wing],Color("16839459"))
+
 func draw_key(font,lower: bool):
 	draw_rect(Rect2(0,0,size.x,HEADER),INK)
 	Signs.stamp(self,Vector2(20,18),"north",20,PAPER)
@@ -280,6 +290,7 @@ func _ready():
 	fit_on_open=chapter.handbook.map_frame_request
 	chapter.handbook.map_frame_request=false
 	if below() and zoom<2 and not fit_on_open: locate()
+	station_survey=Forecourt.surveyed(chapter.map)
 	street_blocks=atlas.buildings
 	if chapter.map.has_node("Buildings/ParkLodges"):
 		street_blocks=atlas.buildings.filter(func(b):return b.id!="A05")
@@ -358,6 +369,9 @@ func collect_stops() -> bool:
 	stop_points={"home":Vector2(home.x,home.z-2.),"shop":Vector2(shop.x,shop.z)}
 	return true
 
+func fuel_visit() -> bool:
+	return station_survey and chapter.public.get("five_day",{}).get("event","")=="D2-03"
+
 func frame_route():
 	fit_on_open=false
 	var origin=chapter.map.to_local(chapter.game.local_player.global_position)
@@ -375,10 +389,13 @@ func frame_route():
 		for point in route_points: bounds=bounds.expand(Vector2(point.x,point.z))
 	# Fit both ends, every computed bend and the badges, not a guessed
 	# fraction of a route. Never override a subsequent manual pan or zoom.
+	# The street-scale cap hides a three-metre approach under two symbols.
+	# Only an on-site leg gets the full existing zoom; keep the homeward fit.
+	var near_station=fuel_visit() and origin.y>=-.5 and Forecourt.local_leg(live_route,bounds)
 	bounds=bounds.grow(8.)
 	center=bounds.get_center()
 	var room=Vector2(size.x-138,size.y-HEADER-124)
-	zoom=clampf(minf(room.x/bounds.size.x,room.y/bounds.size.y)/print_scale(),1.,3.25)
+	zoom=clampf(minf(room.x/bounds.size.x,room.y/bounds.size.y)/print_scale(),1.,8. if near_station else 3.25)
 	clamp_center()
 	persist(); refresh_readback()
 
@@ -496,13 +513,22 @@ func _draw():
 	occupied_labels.clear()
 	badges.clear()
 	hover_name=""
-	pointer=get_local_mouse_position()
+	pointer=preload("res://scripts/pad_caps.gd").pointer_at(self)
 	stop_marks.clear()
 	Print.draw_ground(self,lower,factor(),screen_point(Vector2.ZERO),street_blocks)
-	draw_route(lower)
 	var me=chapter.game.local_player
 	var local=chapter.map.to_local(me.global_position)
 	var here=screen_point(Vector2(local.x,local.z))
+	var look=chapter.map.global_basis.inverse()*(-me.global_basis.z)
+	var ahead=Vector2(look.x,look.z).normalized()
+	var apron=false
+	var state={}
+	if not lower and local.y>=-.5 and factor()>=10. and fuel_visit() and Forecourt.APRON.has_point(Vector2(local.x,local.z)):
+		state=chapter.public.five_day.world.get("fuel",{})
+		apron=Forecourt.print_apron(self,factor(),state)
+	if apron: draw_sight(here,ahead)
+	var stop=draw_route(lower)
+	if apron and stop.is_finite(): occupied_labels.append(Rect2(stop-Vector2(10,10),Vector2(20,20)))
 	occupied_labels.append(Rect2(here-Vector2(15,15),Vector2(30,30)))
 	occupied_labels.append(Rect2(8,size.y-45,Print.scale_m(factor())*factor()+23,38))
 	draw_stops()
@@ -517,7 +543,12 @@ func _draw():
 		# Flattening the floors can put the destination directly under the player.
 		# Keep the real point, but give the floor callout its own space.
 		var title="目标" if (goal.y<-.5)==lower else ("目标 · 地下" if goal.y<-.5 else "目标 · 地面")
-		badge(point,"flag",title,true,14,DEST)
+		var lead=Vector2.ZERO
+		if apron and key==live_route.get("key","") and key.begins_with("five_fuel_"):
+			title="收款窗" if key=="five_fuel_counter" else live_route.title
+			# Stand the flag west of the crate; the handle approach is east.
+			if key=="five_fuel_cart": lead=Vector2.LEFT
+		badge(point,"flag",title,true,14,DEST,false,lead)
 	for id in chapter.map_pins:
 		var pin=chapter.map_pins[id]
 		var world=chapter.handbook.map_pin_position(pin)
@@ -539,13 +570,12 @@ func _draw():
 		var at=pets[kind].position
 		if (at[1]<-.5)==lower: badge(screen_point(Vector2(at[0],at[2])),"dog",chapter.State.Companions.NAMES[kind],true,10,Color("764984"))
 	draw_alarm_coverage(font)
-	landmarks(lower)
+	landmarks(lower,apron)
 	camera_marks(lower)
+	if apron: Forecourt.notes(self,font,stop,state)
 	draw_badges(font)
-	var look=chapter.map.global_basis.inverse()*(-me.global_basis.z)
-	var ahead=Vector2(look.x,look.z).normalized()
-	var wing=ahead.orthogonal()*17.
-	draw_colored_polygon([here,here+ahead*39+wing,here+ahead*46,here+ahead*39-wing],Color("16839459"))
+	if apron: Forecourt.legends(self,font,state)
+	else: draw_sight(here,ahead)
 	draw_circle(here,15,DEST if close_goal else PAPER,true,-1,true)
 	draw_circle(here,12,Color("132d3e"),true,-1,true)
 	heading(here,ahead,Color("8feaff"))

@@ -2,6 +2,7 @@ extends Control
 ## The same foam insert on the case and HUD. A tick means the host accepted
 ## the transfer. The ring tracks only what the player's hands are doing now.
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 const POCKET=preload("res://assets/fieldwork/foam_tray.png")
 const LABEL=preload("res://assets/fieldwork/shelter_tag.png")
 const CREAM=Color("f2e9cf")
@@ -36,7 +37,8 @@ func _draw():
 	draw_circle(center,21,INK,true,-1,true)
 	draw_arc(center,22,-PI*.5,1.5*PI,64,Color("4d5869"),3,true)
 	if data.fraction>0: draw_arc(center,22,-PI*.5,TAU*data.fraction-PI*.5,64,AMBER,3.5,true)
-	draw_string(get_theme_default_font(),center+Vector2(-19,8),"E",HORIZONTAL_ALIGNMENT_CENTER,38,22,AMBER)
+	if not Pad.draw(self,Rect2(center-Vector2(15,13),Vector2(30,26)),"E",AMBER):
+		draw_string(get_theme_default_font(),center+Vector2(-19,8),"E",HORIZONTAL_ALIGNMENT_CENTER,38,22,AMBER)
 	var entry=data.tray[data.index]
 	var what=entry.info if entry.key=="radio" else entry.title+" ×"+str(entry.amount)
 	text(Vector2(69,27),213,what,20,CREAM)

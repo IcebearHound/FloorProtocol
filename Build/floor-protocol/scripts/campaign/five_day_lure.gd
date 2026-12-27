@@ -72,7 +72,7 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 	if not repair_reason.is_empty(): return repair_reason
 	if task=="signal" and not loss.ended(): return "机器狗仍在线，继续观察它的画面。"
 	if task=="distance":
-		if int(s.get("away_index",0))<AWAY.size() or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(AWAY[-1])>1.5: return "沿已演练的北侧通道驶到最后标记，不能直接穿过西侧建筑。"
+		if int(s.get("away_index",0))<AWAY.size() or not is_instance_valid(c.spiderbot.actor) or c.spiderbot.actor.position.distance_to(AWAY[-1])>1.5: return "沿北巷走到最后一个路标。"
 		if not outside() or w.intrusion.members().any(func(key): return w.actors[key].position.distance_to(w.preparation.ALARM)<=w.preparation.ALARM_RADIUS): return "保持机器狗发声，等它们全部跟上、远离住宅。"
 	if task=="close":
 		if not outside(): return "还有威胁在住宅内，先通过车库出口全部引出。"
@@ -184,6 +184,9 @@ func robot_action(id: int,action: String) -> bool:
 	if not active(): return false
 	if not c.spiderbot.controls(id): return true
 	var f=c.model.data.five_day
+	if action=="inspect":
+		w.preparation.robot.toggle_follow(id,f)
+		return true
 	if action=="alarm":
 		if not f.done.has("clear"): c.send_message(id,"先通过卧室画面与楼下声音确认安全窗口。"); return true
 		f.world.preparation.bot_alarm=not f.world.preparation.get("bot_alarm",false)

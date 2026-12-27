@@ -19,6 +19,51 @@ func capture(tag: String):
 	var image=root.get_texture().get_image()
 	check(image.save_webp(dir.path_join(tag+".webp"),false,.95)==OK,"rendered "+tag)
 
+# Exercise the same rendered controls used by MouseButton and DeskCursor;
+# the preview and the two reversible moves must not duplicate ownership.
+func pack_drill():
+	var inv=c.campaign_inventory
+	var phone=c.handbook.phone
+	var held=inv.contents().duplicate(true)
+	var pocket=phone.inventory_quick_slots[3]
+	if not check(pocket.item.is_empty() and phone.selected_item in inv.order,"a spare loop and a selected stack"): return
+	var selected=phone.selected_item
+	var original=inv.quick.duplicate()
+	var packed=inv.order.duplicate()
+	var count=phone.inventory_count.text
+	var shell=phone.inventory_view
+	var selected_icon=inv.item_icon(selected)
+	var motion=InputEventMouseMotion.new()
+	motion.position=pocket.get_global_rect().get_center()
+	motion.global_position=motion.position
+	root.push_input(motion,true)
+	await process_frame
+	check(pocket.previewing() and pocket.preview_icon==selected_icon and not pocket.item_image.visible and not pocket.quantity.visible,"rollover previews without inventing a stack")
+	await capture("pack-offer")
+	await click(pocket,Vector2.INF,MOUSE_BUTTON_RIGHT)
+	check(inv.quick==original and held==inv.contents(),"right button on empty loop does not use the selection")
+	await click(pocket)
+	check(pocket.item==selected and not pocket.previewing() and pocket.highlighted and selected not in inv.order and inv.quick.count(selected)==1,"one tap moves, not copies, the selected stack")
+	check(phone.inventory_count.text!=count and phone.pocket_hint.index==3,"detail and load update on release")
+	await capture("pack-set")
+	await tap(KEY_6)
+	check(pocket.item.is_empty() and inv.quick[5]==selected and phone.pocket_hint.index==5,"keys and pointer share one slot map")
+	await click(phone.inventory_quick_slots[5])
+	check(inv.quick==original and inv.order==packed and phone.inventory_count.text==count and phone.inventory_view==shell,"click occupied loop to put back in the same bag")
+	check(held==inv.contents() and inv.settings.get_value(inv.context,"quick",[])==original and inv.settings.get_value(inv.context,"bag",[])==packed,"return persists without affecting supplies")
+	var food=inv.order.find("food")
+	if food>=0:
+		await click(phone.inventory_bag_slots[food])
+		await capture("pack-food")
+		var box=Rect2(Vector2.ZERO,c.panel.get_parent().size)
+		check(phone.field_benefit.visible and box.encloses(phone.inventory_use.get_global_rect()) and box.encloses(pocket.get_global_rect()),"benefits and both actions fit")
+		await click(phone.inventory_bag_slots[packed.find(selected)])
+		await click(phone.inventory_inspection.lens)
+		await capture("pack-lens")
+		check(phone.inventory_inspection.enlarged and phone.inventory_inspection.visible,"selected prop enlarged on the work mat")
+		await click(phone.inventory_inspection.close_lens)
+		check(not phone.inventory_inspection.enlarged and shell.is_visible_in_tree(),"return to same view")
+
 func drill():
 	await create_timer(.65).timeout
 	var inv=c.campaign_inventory
@@ -37,6 +82,7 @@ func drill():
 	await create_timer(.3).timeout
 	check(c.panel.visible and bars.all(func(bar): return not bar.is_visible_in_tree()) and not inv.slots.visible,"inventory suppresses field controls")
 	await capture("pack")
+	await pack_drill()
 	await tap(KEY_ESCAPE)
 	await create_timer(.7).timeout
 	check(bars.all(func(bar): return bar.is_visible_in_tree()),"inventory dismissal restores field controls")
@@ -89,6 +135,9 @@ func drill():
 	c.public.nutrition[str(p.peer_id)]={"hunger":50.,"hydration":5.}
 	p.stamina=15.; p.sprint_exhausted=true; p.health=31.
 	await capture("hurt")
+	var finder=inv.quiet_hud.finder
+	check(finder.is_visible_in_tree() and finder.value==12 and finder.target.begins_with("charger_"),"low handset finds a live bedside pad, without a notice")
+	check(not c.notice.text.contains("请及时充电") and not c.notice.text.contains("已低至"),"the finder never overwrites dialogue")
 	check(pulse.value==31. and pulse.damage_flash and pulse.animation_time>0,"confirmed damage leaves a transient arc")
 	check(pace.rearm>0. and is_equal_approx(pace.get_node("UnavailableCapacity").available,.5),"capacity and rearm threshold are distinct")
 	await create_timer(1.2).timeout
@@ -97,13 +146,29 @@ func drill():
 	c.public.nutrition[str(p.peer_id)].hydration=58.; p.health=71.
 	await capture("restored")
 	check(not pulse.damage_flash and pulse.animation_time>0 and not c.survival.ration.visible,"positive readback retires urgent ration hint")
+	var pad=finder.target
+	var power=c.phone_power
+	power.set_process(false)
+	power.peers[924]={"level":15.,"source":pad}
+	await capture("next-pad")
+	check(finder.target!=pad and finder.target.begins_with("charger_"),"a pad taken by a teammate is skipped")
+	power.peers.erase(924)
+	power.state().bank_uses=1
+	await capture("in-pack")
+	check(finder.target=="powerbank" and finder.lead.contains("1 次"),"the last portable charge is usable without a spare pack")
+	power.state().source="bank"
+	await capture("on-lead")
+	check(not finder.is_visible_in_tree(),"charging dismisses the finder")
+	power.state().source=""; power.state().bank_uses=0
+	power.set_process(true)
 	c.handbook.tracked_place=""
 	c.public.day=4
 	var f=c.public.five_day
 	f.event="D4-02"; f.done={"pickup":true,"board_latch":true,"board_east":true,"board_north":true}
 	f.world.preparation={"boarding":{"latch":true,"east":true,"north":true},"board_kits":7}
 	await capture("repairs")
-	check(c.task_progress.visible and c.instrument.stops==[[2,8],[1,2]],"separate real counts for windows and latches")
+	check(c.task_progress_bar.visible and not c.task_progress.visible and c.instrument.stops==[[2,8],[1,2]],"separate real counts for windows and latches")
+	check(c.instrument.jobs==[["window","一楼",2,3],["window","二楼",0,5],["lock","锁件",1,2]],"show the floor of the fitted windows and the two catches")
 	c.public.day=3; f.event="D3-04"; f.done={"arrive":true}; f.gate_remaining=18.8
 	await capture("gate")
 	check(c.instrument.remaining==19 and c.title.text.ends_with("00:19"),"the gate counts up to the next second")

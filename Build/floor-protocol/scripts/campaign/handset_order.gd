@@ -25,6 +25,8 @@ func prepare(c):
 		caption="社区应急借用"
 		stamp="免费"
 		footer="驿站自取　·　补齐四节电池、六组维修件"
+		var loaves=preload("res://scripts/campaign/last_supply_run.gd").at_desk(c.public,c.game.players.size())
+		if loaves>0: goods.append(["bread","面包 × %d"%loaves])
 	else:
 		goods=[["camera","门前"],["camera","侧院"]]
 		caption="家用摄像头 × 2"

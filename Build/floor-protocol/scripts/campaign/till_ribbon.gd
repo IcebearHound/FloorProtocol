@@ -52,6 +52,109 @@ func install(c,parent: Node3D):
 	transform=Transform3D(Basis(Vector3.UP,PI*.5),Space.point(c,"B05",COUNTER)).translated_local(SLOT)
 	hide()
 
+# The stationary parts share the till's existing paint and metal batches.
+# Work from the paper nip. +Z is the customer's side; the laminate surface
+# sits a millimetre above the original COUNTER anchor.
+const WIDTH=.137
+const ARC=WIDTH*PAGE.y/PAGE.x
+const ENTRY=15.*PI/180.
+const EXIT=56.*PI/180.
+const ROLLER=.0065
+
+static func fit_press(b):
+	var old=b.pose
+	b.pose=old.translated_local(SLOT)
+	var shell=Color("c0bba9")
+	var graphite=Color("47585a")
+	var slot=Color("172227")
+	var lever=Color("bf6e3c")
+	b.soft(Vector3(0,-.186,-.027),Vector3(.212,.020,.225),.019,b.RUBBER)
+	b.soft(Vector3(0,-.12,-.027),Vector3(.224,.126,.242),.022,shell,b.PAINT,Basis.IDENTITY,.010)
+	b.soft(Vector3(0,-.053,-.027),Vector3(.221,.011,.239),.020,slot)
+	b.soft(Vector3(0,-.041,-.027),Vector3(.225,.014,.244),.021,graphite)
+	# Hinged roll cover, rear pivot, vents and side release.
+	b.soft(Vector3(0,-.021,-.079),Vector3(.221,.054,.136),.018,graphite,b.PAINT,Basis.IDENTITY,.014)
+	for side in [-1,1]:
+		var x=side*.112
+		b.rod(Vector3(x*.88,-.030,-.120),Vector3(x,-.030,-.120),.012,b.RUBBER,b.PAINT,12)
+		b.rod(Vector3(x,-.030,-.120),Vector3(x+side*.001,-.030,-.120),.006,b.STEEL,b.METAL,10)
+		for i in 7:
+			b.box(Vector3(x,-.099,-.108+i*.012),Vector3(.002,.036,.005),graphite)
+		b.box(Vector3(x,-.081,.029),Vector3(.003,.025,.055),b.RUBBER)
+		b.box(Vector3(x+side*.0017,-.081,.029),Vector3(.002,.017,.042),lever)
+	# Dark open throat, side guides, rubber platen tangent to the sheet.
+	b.box(Vector3(0,-.018,0),Vector3(.190,.033,.027),slot)
+	for side in [-1,1]:
+		b.box(Vector3(.085*side,-.010,0),Vector3(.023,.024,.034),graphite)
+		b.box(Vector3(.075*side,-.005,0),Vector3(.005,.014,.023),b.STEEL,b.METAL)
+	var axle=-Vector3(0,sin(ENTRY),cos(ENTRY))*ROLLER
+	b.rod(axle-Vector3.RIGHT*.074,axle+Vector3.RIGHT*.074,ROLLER,b.RUBBER,b.PAINT,24)
+	b.box(Vector3(0,-.004,.005),Vector3(.146,.009,.009),b.STEEL,b.METAL)
+	b.box(Vector3(0,-.002,.006),Vector3(.145,.008,.004),b.INK)
+	# Inclined console: sink the feed switch and two indicator lenses into
+	# the panel rather than drawing a row of floating squares on the body.
+	b.pose=b.pose*Transform3D(Basis(Vector3.RIGHT,.35),Vector3(0,-.034,.052))
+	b.soft(Vector3.ZERO,Vector3(.221,.034,.084),.014,graphite,b.PAINT,Basis.IDENTITY,.007)
+	b.box(Vector3(0,.017,0),Vector3(.185,.003,.052),slot)
+	b.soft(Vector3(.059,.020,0),Vector3(.048,.009,.034),.006,lever)
+	for i in 3: b.box(Vector3(.059,.0245,-.006+i*.006),Vector3(.031,.0015,.002),b.SAFFRON)
+	for i in 2:
+		var lens=Vector3(-.074+i*.026,.018,0)
+		b.rod(lens,lens+Vector3.UP*.003,.0075,graphite,b.PAINT,12)
+		b.rod(lens,lens+Vector3.UP*.004,.0046,Color("7fe2b3") if not i else Color("8e6744"),b.GLAZE,12)
+	b.pose=old.translated_local(SLOT)
+	# Under-cut for the roll-door catch on the customer face.
+	b.box(Vector3(0,-.088,.094),Vector3(.132,.026,.003),graphite)
+	b.box(Vector3(0,-.083,.097),Vector3(.114,.016,.007),shell)
+	b.box(Vector3(0,-.139,.094),Vector3(.056,.009,.003),b.ENAMEL)
+	b.pose=old
+
+# Circular arc, constant print pitch. The old forward curl turned the
+# entire printed side away from the counter light. Feed towards the roll;
+# the paper faces the customer and picks up the overhead pool.
+static func stock_point(u: float,t: float) -> Vector3:
+	var angle=lerpf(ENTRY,EXIT,t)
+	var radius=ARC/(EXIT-ENTRY)
+	return Vector3((u-.5)*WIDTH,radius*(sin(angle)-sin(ENTRY)),radius*(cos(angle)-cos(ENTRY)))
+
+static func sheet(texture: Texture2D) -> ArrayMesh:
+	var face=StandardMaterial3D.new()
+	face.albedo_texture=texture
+	face.albedo_color=Color("d1cfca")
+	face.roughness=.96; face.metallic_specular=.06
+	face.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	face.texture_repeat=false
+	# A weak, ink-masked return like the breakfast chits. Never add a
+	# uniform white floor to dark type, even in the backlit shop.
+	face.emission_enabled=true; face.emission_operator=BaseMaterial3D.EMISSION_OP_MULTIPLY
+	face.emission_texture=texture; face.emission=Color("fffcf6")
+	face.emission_energy_multiplier=.28
+	var paper=SurfaceTool.new()
+	paper.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var start=0
+	for rear in [false,true]:
+		for i in 13:
+			# The fine teeth only subdivide the last strip. The reverse
+			# samples blank stock at the margin, never mirrored evidence.
+			var cuts=48 if i==12 else 1
+			for j in range(cuts+1):
+				var u=float(j)/cuts
+				for edge in 2:
+					var t=(i+edge)/13.
+					if i==12 and edge and j%2: t-=.006
+					var angle=lerpf(ENTRY,EXIT,t)
+					var normal=Vector3(0,sin(angle),cos(angle))
+					paper.set_uv(Vector2(.017,.5) if rear else Vector2(u,1.-t))
+					paper.set_normal(-normal if rear else normal)
+					paper.add_vertex(stock_point(u,t))
+				if j:
+					for v in ([0,2,1,2,3,1] if rear else [0,1,2,2,1,3]):
+						paper.add_index(start-2+v)
+				start+=2
+	paper.set_material(face)
+	return paper.commit()
+
+
 func make_copy(c):
 	roll=SubViewport.new(); roll.name="Counterfoil"
 	roll.size=Vector2i(PAGE*2); roll.disable_3d=true
@@ -60,25 +163,8 @@ func make_copy(c):
 	var ticket=Inked.new()
 	ticket.size=PAGE; ticket.scale=Vector2.ONE*2
 	roll.add_child(ticket)
-	var face=StandardMaterial3D.new()
-	face.albedo_texture=roll.get_texture()
-	face.roughness=.92; face.metallic_specular=.09
-	face.cull_mode=BaseMaterial3D.CULL_DISABLED
-	face.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR
-	var paper=SurfaceTool.new()
-	paper.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for i in 13:
-		var t=i/12.
-		for side in 2:
-			paper.set_uv(Vector2(side,1.-t))
-			paper.set_normal(Vector3(0,-.61*t,1).normalized())
-			paper.add_vertex(Vector3((side-.5)*.137,.157*t,.048*t*t))
-		if i>0:
-			var k=(i-1)*2
-			for v in [k,k+2,k+1,k+1,k+2,k+3]: paper.add_index(v)
-	paper.set_material(face)
 	stand=MeshInstance3D.new()
-	stand.name="Curl"; stand.mesh=paper.commit()
+	stand.name="Curl"; stand.mesh=sheet(roll.get_texture())
 	stand.set_meta("optical_only",true)
 	stand.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(stand)
@@ -105,7 +191,7 @@ func update(visitor,story: Dictionary,customer: Dictionary):
 	var c=visitor.c
 	var now=float(c.public.total_time)
 	if not is_instance_valid(stand): make_copy(c)
-	if print_time<0.:
+	if print_time<0. or now<print_time:
 		print_time=now-(.5 if story.done.has("receipt") else 0.)
 	if now-print_time<=.5 or stand.scale.y<.999:
 		var fraction=lerpf(.035,1.,smoothstep(0.,.4,now-print_time))
@@ -116,7 +202,7 @@ func update(visitor,story: Dictionary,customer: Dictionary):
 	reading=reading and visitor.shop_sequence.inside(p) and visitor.w.interaction.looking(p,c.targets.five_shop_register)
 	display.visible=reading
 	if not reading: revealed=-1.; return
-	if revealed<0.: revealed=now
+	if revealed<0. or now<revealed: revealed=now
 	var amount=smoothstep(0.,.16,now-revealed)
 	if amount==1. and display.modulate.a==1.: return
 	display.offset_left=-PAGE.x-54.+(1.-amount)*27.

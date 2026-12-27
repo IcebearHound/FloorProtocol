@@ -54,7 +54,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 					if snapshot.event=="D4-02" and task.id in ["food","water"]:
 						# Having enough at home isn't a transaction.
 						if snapshot.sale>previous.sale and sale.task==task.id: added.append(sale.text)
-					else: added.append(Rules.task_receipt(snapshot.event,task))
+					else: added.append(Rules.task_receipt(snapshot.event,task,f))
 					if count<added.size(): recent=task.id
 				if added.size()==1:
 					record={"event":snapshot.event,"id":recent,"title":str(added.front())}

@@ -402,3 +402,55 @@ SAFE-07 值守电话的机身、听筒、滑梭及按键由本项目建模。ass
 二楼窗外的攀附者沿用 Characters_psx_01 的 `Character_Monster_03` 躯干和原材质。头脸与双手在上述 Dan Ulrich 的 CC0 人体局部网格上改形，重新绑定肩、肘和腕，湿发由工程生成。街上的追光人沿用 Codyanka 的 The Wrapped V2（CC0）`MonsterPSX` 模型、骨架与三段原生动作，工程重做缠布、红绳、流苏和足底支撑。两者都取自工程已有角色库。`assets/fieldwork/rain_drowned.png` 为 OpenAI ImageGen 生成的面部与织物图集；`dev/bake_rain_guests.gd` 和 `dev/cast/rain_*.py` 将改形网格及权重存入 `assets/fieldwork/rain_drowned.res`。玻璃上的水汽和手印沿用 carriage_condensation 与 palm。 `assets/audio/field/rain_glass.wav`、`rain_slide.wav`（按压与下滑）和 `rain_taut.wav`、`rain_loose.wav`（布结收紧与松脱）使用 OpenAI Sound 生成的拟音，离线剪辑、叠层并调整音高与电平。
 
 「雨巷归途」用 dev/bake_rain_echo.gd 在 Compatibility 下以 512×512 正交渲染两套雨衣，生成双幅轮廓 assets/fieldwork/rain_echo.res。路面的水纹和倒影由 shaders/rain_backwash.gdshader 根据行走方向、实地坡度和场景深度绘制，沿用本项目的 assets/fieldwork/carriage_condensation.png。手铃沿用项目音效 assets/five-day/authored/supper-bell.wav，座机沿用 assets/switchboard/ 下的拨盘和摘挂机音效。
+
+槐荫里南门沿用 A09 原建筑；雨棚标牌、值班窗、金属包边及挂板由本项目建模。assets/sentry/ceramic.png（釉面马赛克）、two.png 和 alone.png（出入平安海报的两幅印样）为 OpenAI ImageGen 生成的原创美术。清晨手抄联的槐树与列车水印纸 assets/platform_stub/morning.png 也由 OpenAI ImageGen 原创生成，时间、口令、段号和车厢由游戏内本局记录绘制。锁屏印画 assets/last_landing/courtyard.png 与 upstairs.png 由 OpenAI ImageGen 为本项目生成，楼道灯、信号和电量随本局进程变化。
+
+06 床柜上的旧合影（assets/bay_six/anniversary.png）为本项目使用 OpenAI ImageGen 原创生成的虚构人物照片。
+
+隔离病房床头的折纸鹤纹样（assets/night_round/lucky_paper.png）为本项目使用 OpenAI ImageGen 原创生成的朱红槐花印纸。
+
+手柄快捷面板（assets/dispatch_pad/field_remote.png）为本项目使用 OpenAI ImageGen 原创生成的复古搪瓷键盘底图。
+
+西卧室等房间的窗帘织物（assets/night_round/swallow_linen.png）为本项目使用 OpenAI ImageGen 原创生成的槐枝与飞燕的棉麻印花。
+
+固定警报外放器表面与共用电池检查面板（assets/night_round/pa_02.png）为本项目使用 OpenAI ImageGen 原创生成的锤纹钢质面板、穿孔喇叭罩与表玻璃。
+
+住宅关机电视的反光层（assets/night_round/oxide_glass.png）为本项目使用 OpenAI ImageGen 原创生成的微尘、指纹和擦痕蒙版。
+
+SAFE-07 食堂宣传画（assets/night_round/one_each.png）为本项目使用 OpenAI ImageGen 原创生成的纸本套色图《一人一份》。
+
+洗衣房的收衣篮和搭巾（assets/night_round/cane.png、terry.png）为本项目使用 OpenAI ImageGen 原创生成的柳编纹理和燕子纹毛圈布。
+
+机器狗搬运的双面 SP-4 备用电池铭牌（assets/night_round/sp4.png）为本项目使用 OpenAI ImageGen 原创生成的检验贴、齿轮闪电图标与磨损警示纹。
+
+隔离区电梯钢门的拉丝、擦痕与旧胶渍底色（assets/night_round/lift_leaf.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+07 隔离梯滑轮起动与门锁咬合（assets/night_round/lift_drive.wav、lift_seal.wav）由本项目通过 OpenAI Sound 生成，经分段、单声道混音与动态调整。
+
+旁路检修台的双色搪瓷铭牌底纹（assets/night_round/bypass_badge.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+设施夜班交接台的旧漆外壳与显示玻璃（assets/night_round/shift_log.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+B02 旧收费站的墨绿色锈蚀搪瓷铁皮（assets/night_round/petrol_enamel.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+周师傅四门箱内盖的门框固定件装配图（依游戏内实物重绘，assets/night_round/latch_etch.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+值班室抽屉里特别值班的走廊与末班车照片（assets/night_round/night_choices.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+末班车乘车凭证的旧防伪票纸（assets/night_round/ferry_stock.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+加油站抽屉送出和回扣、维修箱弹簧锁及车票按压的拟音（assets/night_round/drawer_slide.wav、drawer_catch.wav、case_clasp.wav、foil_press.wav）由本项目使用 OpenAI Sound 原创生成，经剪辑、变速及单声道混音。
+
+特别值班的八个监控通道空场底片（assets/night_round/glass_hall.png、glass_ward.png）为本项目通过 OpenAI ImageGen 原创生成。人员、姿态、工作证、异常及回灯信号均由游戏运行时重建。
+
+SAFE-07 寝室的敲门、回响、额外一击和餐票活页（assets/night_round/room_knock.wav、room_answer.wav、room_extra.wav、paper_throat.wav）由本项目使用 OpenAI Sound 原创生成，经单声道剪辑、变速与隔门滤波。
+
+住宅楼梯转角的《晒衣绳》四张相纸底片（assets/last_landing/line_shirt.png、line_bare.png、line_door.png、line_close.png）由本项目使用 OpenAI ImageGen 原创生成。画面由观察角度和日历进度共同决定。
+
+随身背包的蜡布内衬和物品查看用的皮革工作垫（assets/night_round/duck_case.png、inspect_hide.png）由本项目使用 OpenAI ImageGen 原创生成。
+
+设施区老程的五盘原始录音（assets/night_round/watch_01.wav、watch_02.wav、watch_03.wav、watch_04.wav、watch_05.wav）为本项目编写和制作的虚构语音，使用 OpenAI Sound 合成中文干声，经剪辑、对白均衡、动态与磁带质感处理。随身录音机的磁带壳（assets/night_round/field_tape.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+设施区磁带机的冲压金属面板与窗口（assets/night_round/reel_bridge.png）为本项目使用 OpenAI ImageGen 原创生成。
+
+设施物资箱的六格搪瓷内胆（assets/night_round/supply_drawer.png）由本项目使用 OpenAI ImageGen 原创生成。物品、数量和选中标记由游戏按实时库存绘制。

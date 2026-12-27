@@ -112,10 +112,14 @@ func run():
 	check(not r.deck.dispatch_note.visible and not r.deck.script_text.visible,"the answer is not visible over the opening chime")
 	check(is_instance_valid(r.deck.replay_audio) and r.deck.replay_audio.playing,"late arrival plays the morning recording")
 	check(tap(KEY_C) and r.deck.script_text.visible and r.deck.dispatch_note.visible,"deliberate transcript includes the session slip")
+	var note=r.deck.dispatch_note
+	check(not note.copied and note.entry.section=="M-53" and code.answer in note.accessibility_name,"reading the slip does not claim the verification")
 	await snap("morning-text")
 	check(r.deck.script_text.get_rect().end.y<r.deck.dispatch_note.position.y and r.deck.dispatch_note.get_rect().end.y<750,"morning transcript, slip and controls do not overlap")
-	check(tap(KEY_C) and not r.deck.dispatch_note.visible,"transcript closes without accepting the dispatch")
+	check(tap(KEY_C) and not note.visible and note.accessibility_name.is_empty(),"transcript closes without accepting or leaving the answer in the accessibility tree")
 	check(tap(KEY_E) and f.done.has("radio"),"E copies a dispatch directly")
+	await create_timer(.25).timeout
+	check(note.copied and note.pressed==1. and code.answer in note.accessibility_name and "SAFE-07" in note.accessibility_name,"the recorded copy retains this session's answer")
 	await snap("morning-saved")
 	check(r.deck.dispatch_note.visible and not tap(KEY_E),"acknowledgement leaves codes on the slip without repeated submissions")
 	c.close_panel()

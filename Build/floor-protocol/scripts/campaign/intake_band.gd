@@ -175,10 +175,11 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 	var up=held or serve or signing
 	var extension=smoothstep(.0,.23,age) if not action.is_empty() else smoothstep(0.,.44,settle)
 	var reach=Vector3(-.312,.103-.32*(1.-extension),-.044)
+	var offer=0.
 	if signing:
 		# Turn the carbon copy towards the clerk and pull it back when
 		# the host returns the signed number. Keep the eyes free to look.
-		var offer=smoothstep(.39,.80,t) if action=="register" else smoothstep(.84,1.34,settle)
+		offer=smoothstep(.39,.80,t) if action=="register" else smoothstep(.84,1.34,settle)
 		reach=Vector3(.012,.042,-.023)+Vector3(-.158,.065,-.159)*offer
 		reach.y-=.409*(1.-extension)
 	elif up:
@@ -200,7 +201,7 @@ func sync(c,task: Dictionary,row: Dictionary,dish: Node3D,injured: bool,delta: f
 		if is_instance_valid(arm.local_cloth):
 			var fresh=1. if row.get("medical",false) else smoothstep(.47,.77,t) if action=="medical" else 0.
 			arm.local_cloth.material_override.set_shader_parameter("tint",Color("ac8565").lerp(Color("dbd9c9"),fresh))
-	if signing: papers.registration(c,arm,row)
+	if signing: papers.registration(c,arm,row,offer,1.34-settle if action=="" else -1.)
 	if row.get("register",false) or action=="register" and t>.27:
 		seal.visible=row.get("medical",false)
 		reader.visible=action=="medical"

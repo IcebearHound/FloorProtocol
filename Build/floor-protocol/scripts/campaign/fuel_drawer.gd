@@ -1,0 +1,239 @@
+extends RefCounted
+## One sliding transfer pan for the four D2-03 grants. Distances are
+## in the +Z customer frame of the actual sash, in both street layouts.
+const SILL=preload("res://scripts/campaign/fuel_service_window.gd").SILL
+const Assets=preload("res://scripts/campaign/five_day_assets.gd")
+const LOWER=preload("res://scripts/held_item_state.gd").LOWER_TIME
+const DETAIL="res://assets/cast_detail/09.res"
+const HOME=-.034
+const OFFER=.158
+const BAR=Vector3(0,.231,-.35)
+const HAND_X={"right":-.124,"left":.093}
+var base: Node3D
+var pan: MeshInstance3D
+var loadout: Node3D
+var duty
+var sent=-INF
+var taken=-INF
+var position_at_pickup=HOME
+var previous=-1.
+
+class Press extends "res://scripts/campaign/casting_surface.gd":
+	const IRONWORK=Color("c9c8b5")
+	const GRIP=Color("473e31")
+
+	func tracks():
+		# The guide shoes fasten to the bare steel either side of the
+		# change tray. A 10 mm gap above its rim lets coins stay in it.
+		for x in [-.393,.155]:
+			soft(Vector3(x,.008,.125),Vector3(.069,.016,.479),.012,Color.WHITE,RUBBER)
+			soft(Vector3(x,.024,.078),Vector3(.052,.019,.576),.007,IRONWORK,ZINC)
+			soft(Vector3(x,.039,.078),Vector3(.043,.014,.561),.006,Color.WHITE,RUBBER)
+			for z in [-.192,.335]: box(Vector3(x,.037,z),Vector3(.055,.01,.009),BELT)
+
+	func tray():
+		var middle=-.1195
+		soft(Vector3(middle,-.012,0),Vector3(.709,.016,.382),.018,IRONWORK,ZINC)
+		soft(Vector3(middle,-.002,0),Vector3(.697,.004,.371),.013,Color("68604a"),RUBBER)
+		for edge in [-.471,.232]:
+			soft(Vector3(edge,.007,0),Vector3(.006,.036,.356),.003,IRONWORK,ZINC)
+		for z in [-.188,.188]:
+			soft(Vector3(middle,0,z),Vector3(.682,.024,.006),.003,Color.WHITE,JADE)
+		# Tip seats for the actual red and black leads; the strap lies
+		# across a low rubber rib beside its loose end.
+		for at in [Vector3(-.066,.005,.163),Vector3(.094,.005,.153)]:
+			soft(at,Vector3(.018,.010,.013),.004,Color.WHITE,RUBBER)
+		soft(Vector3(-.338,.0075,.133),Vector3(.034,.015,.042),.006,Color.WHITE,RUBBER)
+		for side in [-.199,.193]:
+			var foot=Vector3(side,0,-.188)
+			tube([foot,foot+Vector3(0,.034,-.003),Vector3(side,.197,-.35),BAR+Vector3.RIGHT*side],.009,IRONWORK,ZINC)
+		rod(BAR+Vector3.LEFT*.209,BAR+Vector3.RIGHT*.199,.012,IRONWORK,ZINC,16)
+		for x in HAND_X.values():
+			var at=BAR+Vector3.RIGHT*x
+			rod(at-Vector3.RIGHT*.077,at+Vector3.RIGHT*.077,.018,GRIP,RUBBER,20)
+			for end in [-1.,1.]:
+				rod(at+Vector3.RIGHT*.072*end,at+Vector3.RIGHT*.078*end,.019,BELT,PAINT,16)
+
+func mount(parent: Node3D,at: Vector3):
+	var guides=Press.new(); guides.tracks()
+	base=guides.attach(parent,"CounterRails")
+	base.position=at
+	var slide=Press.new(); slide.tray()
+	pan=slide.attach(base,"TransferPan")
+	pan.position=Vector3(0,.066,HOME)
+	loadout=Node3D.new(); loadout.name="CounterKit"; pan.add_child(loadout)
+	# Original metre-scale bodies. Both probes point along the pan, and
+	# the folded strap sits in front, clear of the pack's rubber feet.
+	for pair in [["portable_power",Vector3(-.264,0,-.052)],
+			["power_tester",Vector3(.014,.004,-.057)],
+			["fixed_strap",Vector3(-.277,.05,.133)],
+			["lighting_module",Vector3(.164,0,.051)]]:
+		var part=Assets.instantiate(pair[0])
+		part.name=pair[0]
+		if pair[0]=="portable_power": part.rotation.y=PI
+		if pair[0]=="lighting_module":
+			preload("res://scripts/campaign/alley_switchgear.gd").new().cartridge(part,false)
+		part.position=pair[1]; loadout.add_child(part)
+	base.hide()
+
+func dismiss():
+	if is_instance_valid(duty): duty.active=false; duty.queue_free()
+	duty=null; sent=-INF; taken=-INF; previous=-1.
+	if is_instance_valid(base): base.hide()
+
+func approaching(players: Dictionary) -> bool:
+	for p in players.values():
+		if not is_instance_valid(p): continue
+		var local=base.to_local(p.global_position)
+		if local.z>.32 and local.z<3.94 and absf(local.x)<2.5 and absf(local.y)<2.: return true
+	return false
+
+func sync(body,view: Dictionary,players: Dictionary,nearby: bool,audio=null,sound=null):
+	var f=view.five_day
+	if not nearby or f.event!="D2-03" or not is_instance_valid(body) or not body.visible:
+		if previous>=0.: dismiss()
+		return
+	var now=float(view.total_time)
+	if now<previous or is_instance_valid(duty) and duty.rig!=body.avatar.skeleton: dismiss()
+	var picked=f.world.fuel.collected
+	if not f.done.has("isolate"): sent=-INF
+	elif sent==-INF and not picked and absf(body.rotation.y)<.08 and approaching(players):
+		sent=now-1. if previous<0. else now
+	if not picked: taken=-INF
+	elif taken==-INF:
+		position_at_pickup=pan.position.z
+		taken=now-2. if previous<0. else now
+	var time=now-taken
+	if picked:
+		# The recipient's original equipment driver owns the hand. Keep
+		# the load supported while their preceding prop lowers, never
+		# replaying it on a late join, or after they put the pack away.
+		if loadout.visible:
+			loadout.visible=time<LOWER and not players.values().any(func(p): return is_instance_valid(p) and p.held_item.current=="portable_power")
+		var release=smoothstep(.0,LOWER,time)
+		var start=position_at_pickup+.019*release
+		pan.position.z=lerpf(start,HOME,smoothstep(.27,.92,time))
+	else:
+		loadout.show()
+		pan.position.z=lerpf(HOME,OFFER,smoothstep(.07,.71,now-sent)) if sent!=-INF else HOME
+	# The slide includes its own end stop. Start it under the attendant's
+	# push, not at dialogue end or when a remote player receives the item.
+	if sound and previous>=0. and now-previous<.25:
+		if not picked and previous<sent+.34 and now>=sent+.34:
+			sound.spatial("drawer_slide",pan.global_position,-12.)
+		elif picked and previous<taken+.86 and now>=taken+.86:
+			sound.spatial("drawer_catch",pan.global_position,-13.)
+	previous=now
+	base.show()
+	if not is_instance_valid(body.avatar.skeleton): return
+	if not is_instance_valid(duty):
+		duty=Attendant.new()
+		duty.attach(body.avatar,pan)
+	duty.read(audio)
+
+class Attendant extends "res://scripts/campaign/linen_grip.gd":
+	var drawer: Node3D
+	var head=-1
+	var spine=-1
+	var chest=-1
+	var reply=0.
+	var jolt=0.
+	var intercom=false
+	var fitted=false
+
+	func attach(avatar,station):
+		bind(avatar); name="WindowDuty03"
+		drawer=station
+		for i in rig.get_bone_count():
+			match actor.Motion.tag(rig.get_bone_name(i)):
+				"head": head=i
+				"spine": spine=i
+				"chest": chest=i
+		# Character_09 uses the same Index chain on both skins. The fitted
+		# palm is thicker and its finger pads curl back over the old target.
+		for skin in avatar.model.find_children("*","MeshInstance3D",true,false):
+			if skin.skin and skin.mesh and skin.get_node_or_null(skin.skeleton)==rig and skin.mesh.resource_path==DETAIL:
+				fitted=true
+				break
+		for side in chains:
+			var normal=Vector3.FORWARD if side=="right" else Vector3.BACK
+			var arm=chains[side]
+			arm.frame=Basis(normal,Vector3.UP,normal.cross(Vector3.UP))
+			# Measured across each posed palm, before rolling the hand into
+			# the grip. Keep the outside fingers clear of the brass ferrules.
+			if side=="right":
+				arm.pad=Vector3(.0546,.061,-.010) if fitted else Vector3(.0395,.0615,-.006)
+				arm.roll=Basis(Vector3.RIGHT,.09 if fitted else .06)*Basis(Vector3.DOWN,-.135)
+			else:
+				arm.pad=Vector3(.059,.063,.014) if fitted else Vector3(.0433,.065,.012)
+				arm.roll=Basis(Vector3.RIGHT,-.09)*Basis(Vector3.DOWN,.06) if fitted else Basis(Vector3.DOWN,.1)
+			arm.fingers=[]
+			for i in rig.get_bone_children(arm.hand):
+				if not "Index1" in rig.get_bone_name(i): continue
+				for j in 3:
+					arm.fingers.append(i)
+					var rest=rig.get_bone_children(i)
+					if rest.is_empty(): break
+					i=rest[0]
+
+	func read(audio):
+		reply=0.; jolt=0.; intercom=false
+		if not audio or not is_instance_valid(audio.current_voice): return
+		var voice=audio.current_voice
+		if not voice.active or not voice.player.playing: return
+		var t=voice.player.get_playback_position()
+		match audio.current.get("source_key",""):
+			"fuel_staff": reply=smoothstep(.05,.27,t)*(1.-smoothstep(.31,.65,t))
+			"fuel_intercom","fuel_inspection":
+				intercom=audio.current.source_key=="fuel_intercom"
+				jolt=smoothstep(.04,.20,t)*(1.-smoothstep(.29,.75,t))
+
+	func wrist(side: String,pose: Transform3D,curl: float):
+		var arm=chains[side]
+		var goal=pose.origin-pose.basis*arm.pad
+		pose.basis*=arm.roll
+		var outward=1. if side=="left" else -1.
+		reach_with_clavicle(arm,goal)
+		bend(arm.arm,arm.forearm,arm.hand,goal,drawer.global_basis*Vector3(.09*outward,-1.,-.19))
+		var elbow=world_pose(arm.forearm)
+		var palm=world_pose(arm.hand)
+		var axis=(palm.origin-elbow.origin).normalized()
+		var old=palm.basis.orthonormalized()*arm.frame.x
+		var twist=old.slide(axis).signed_angle_to(pose.basis.x.slide(axis),axis)
+		orient(arm.forearm,Basis(axis,twist*.64)*elbow.basis.orthonormalized())
+		orient(arm.hand,pose.basis*arm.frame.inverse())
+		for i in arm.fingers.size():
+			var bone=arm.fingers[i]
+			rig.reset_bone_pose(bone)
+			orient(bone,Basis(-pose.basis.z,[.17,.66,.38][i]*curl)*world_pose(bone).basis.orthonormalized())
+		hand_error=maxf(hand_error,palm.origin.distance_to(goal))
+
+	func _process_modification_with_delta(_delta: float):
+		if not is_instance_valid(drawer): return
+		var axes=drawer.global_basis.orthonormalized()
+		var yaw=(axes.inverse()*actor.global_basis.orthonormalized()).get_euler().y
+		var turn=smoothstep(.0,.96,absf(yaw))
+		var out=clampf(inverse_lerp(HOME,OFFER,drawer.position.z),0.,1.)
+		var face=world_pose(head).basis.orthonormalized()
+		var lean=.193+.34*out-.056*turn-.035*jolt+.012*sin(actor.clock*2.2)
+		orient(spine,Basis(axes.x,lean)*world_pose(spine).basis.orthonormalized())
+		orient(chest,Basis(axes.x,lean*.14)*world_pose(chest).basis.orthonormalized())
+		# The authoritative body still turns towards bay three. The eyes
+		# break first on the actual shout, then drop to the dead intercom.
+		var pitch=.07+.066*reply+(.17 if intercom else -.14)*jolt-.13*out
+		var glance=Basis.from_euler(Vector3(pitch,.17*jolt+.08*turn,-.082*turn))
+		orient(head,axes*glance*axes.inverse()*face)
+		hand_error=0.
+		for side in chains:
+			var right=side=="right"
+			var across=Basis(Vector3.DOWN,Vector3.BACK,Vector3.LEFT)
+			var contact=drawer.global_transform*Transform3D(Basis(Vector3.RIGHT,-.12)*across,BAR+Vector3.RIGHT*HAND_X[side])
+			if not right:
+				wrist(side,contact,1.)
+				continue
+			var grip=axes*Basis(Vector3.UP,.74+yaw*.41)*Basis(Vector3.RIGHT,-.53)*across
+			# Keep the rising fingers on this side of the planted left hand.
+			var stop=actor.global_position+axes*Vector3(-.052,1.455,.374)
+			var reach=contact.interpolate_with(Transform3D(grip,stop),turn)
+			reach.origin+=axes.y*(.095*sin(PI*turn)+.033*turn*jolt)
+			wrist(side,reach,1.-.56*turn)

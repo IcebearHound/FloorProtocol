@@ -2,6 +2,7 @@ extends RefCounted
 ## Printed inventory copies describe the existing documents; never grant facts.
 const Blueprint=preload("res://scripts/campaign/five_day_blueprint.gd")
 const Medical=preload("res://scripts/campaign/five_day_medical_card.gd")
+const Stock=preload("res://scripts/station_papers.gd")
 const TYPES={"paper_map":"纸质街区简图","blueprint":"旧检修图纸","plate_rubbing":"区段铭牌拓印","medical_card":"医院图示卡","medical_record":"伤情交接记录","laundry_ticket":"4 号取衣票"}
 static var textures={}
 static func prepare(loading,ticket: int):
@@ -59,9 +60,8 @@ static func art(key: String) -> Texture2D:
 	var ink="#36535a"; var marks=""
 	match key:
 		"blueprint":
-			# Same junctions as the production five_day_blueprint control. These
-			# are a schematic, with no invented metric distances or identifiers.
-			marks='<path d="M65 230H415V140H535M65 230V140M415 230V330"/><rect x="54" y="129" width="22" height="22"/><rect x="455" y="130" width="12" height="22"/><rect x="404" y="285" width="22" height="12"/><circle cx="110" cy="230" r="12"/><circle cx="415" cy="230" r="8"/><g stroke-width="3.8" transform="translate(98 380) scale(2.05)">'+Blueprint.HATCH_VIEW_MARKS+'</g>'
+			textures[key]=Stock.blueprint(Blueprint.HATCH_VIEW_MARKS)
+			return textures[key]
 		"paper_map":
 			marks=street_print()
 		"plate_rubbing":
@@ -73,15 +73,8 @@ static func art(key: String) -> Texture2D:
 	var stock='<rect width="600" height="760" fill="#d9d1b8"/><path d="M0 380H600V760H0Z" fill="#d4caae"/>'
 	if key=="paper_map":
 		stock='<rect width="600" height="760" fill="#f2ecdc"/><rect x="20" y="22" width="560" height="714" fill="none" stroke="#446260" stroke-width="4"/>'
-	elif key=="blueprint":
-		ink="#1e495a"
-		stock='<rect width="600" height="760" fill="#c0cebf"/><path d="M0 380H600V760H0Z" fill="#b3c4b9"/>'
-		var grid=""
-		for u in range(30,580,30): grid+="M%d 30V730"%u
-		for v in range(30,740,30): grid+="M30 %dH570"%v
-		stock+='<path d="'+grid+'" stroke="#8faca9" stroke-width="1"/><rect x="21" y="22" width="558" height="712" fill="none" stroke="#537477" stroke-width="4"/><path d="M38 55H137V97H38ZM470 55H556V65H470ZM470 78H526V88H470Z" fill="#35595f"/>'
 	stock+='<path d="M289 0L301 760M0 377L600 379" stroke="#483d32" opacity=".15" stroke-width="6"/><path d="M293 0L305 760M0 381L600 383" stroke="#fff8dd" opacity=".53" stroke-width="4"/><path d="M600 0L545 0L600 59Z" fill="#a9a48d"/>'
-	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="600" height="760" viewBox="0 0 600 760">'+stock+'<path d="M38 112H562M38 '+('645' if key=="blueprint" else '570')+'H562" stroke="#a4afa5" stroke-width="3"/><g fill="none" stroke="'+ink+'" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">'+marks+'</g>'+('' if key=="blueprint" else '<path d="M60 650H540M60 680H420" fill="none" stroke="#b3b9ad" stroke-width="4"/>')+'</svg>'
+	var svg='<svg xmlns="http://www.w3.org/2000/svg" width="600" height="760" viewBox="0 0 600 760">'+stock+'<path d="M38 112H562M38 570H562" stroke="#a4afa5" stroke-width="3"/><g fill="none" stroke="'+ink+'" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">'+marks+'</g><path d="M60 650H540M60 680H420" fill="none" stroke="#b3b9ad" stroke-width="4"/></svg>'
 	var image=Image.new(); var error=image.load_svg_from_string(svg)
 	if error!=OK: push_error("Cannot rasterize printed document: "+key); return null
 	image.generate_mipmaps()
@@ -92,22 +85,28 @@ static func create(key: String,library) -> Node3D:
 		var provider=Medical.new(); provider.setup(root); provider.paper.rotation.x=PI/2
 		provider.paper.name="OriginalIllustratedMedicalCard"; root.set_meta("medical_document_provider",provider)
 		root.set_meta("asset_source","res://assets/library/office/paper_single_sheet.glb")
-		if key=="medical_record": provider.labels[0].text=TYPES[key]
+		if key=="medical_record": Stock.record(provider,TYPES[key])
 		return root
-	# Preserve the indexed sheet's authored vertices, folds and material.
-	# Only its orientation/footprint and the functional print decal are fitted.
+	# All copies retain the indexed office sheet underneath the print.
 	var source=library.instantiate("office/paper_single_sheet"); source.name="OriginalPaperSheet"
 	var body=Node3D.new(); body.name="PaperAssetFit"; root.add_child(body); body.add_child(source)
+	root.set_meta("asset_source","res://assets/library/office/paper_single_sheet.glb")
+	var face=MeshInstance3D.new(); face.name="PrintedFace"; root.add_child(face)
+	if key=="blueprint":
+		Stock.dress(root,face,Vector2(.22,.28),art(key),true)
+		Stock.title_block(label(root,"DocumentTitle",TYPES[key],Vector3.ZERO),
+			label(root,"SegmentMark","",Vector3.ZERO),
+			label(root,"HatchOrientation","卫生间盖板 · 从门口看",Vector3.ZERO),
+			label(root,"DocumentDetail","线路示意 · 非等比例",Vector3.ZERO))
+		return root
 	var bounds=library.bounds(source)
 	body.scale=Vector3(.22/maxf(.001,bounds.size.x),.0015/maxf(.001,bounds.size.y),.28/maxf(.001,bounds.size.z))
 	body.rotation.x=PI/2; source.position-=bounds.get_center()
-	root.set_meta("asset_source","res://assets/library/office/paper_single_sheet.glb")
-	var face=MeshInstance3D.new(); face.name="PrintedFace"; root.add_child(face)
 	var plane=QuadMesh.new(); plane.size=Vector2(.215,.275); face.mesh=plane; face.position.z=.0011
 	var print_material=StandardMaterial3D.new()
 	print_material.albedo_texture=art(key)
 	print_material.roughness=.96
-	print_material.detail_enabled=key in ["paper_map","blueprint"]
+	print_material.detail_enabled=key=="paper_map"
 	print_material.detail_albedo=preload("res://assets/fieldwork/folded_linen.png")
 	print_material.detail_blend_mode=BaseMaterial3D.BLEND_MODE_MUL
 	print_material.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
@@ -115,12 +114,8 @@ static func create(key: String,library) -> Node3D:
 	# The ticket is its own front print. Do not set another title on top.
 	if key=="laundry_ticket": return root
 	label(root,"DocumentTitle",TYPES[key],Vector3(0,.11,.0015),.00048)
-	if key=="blueprint":
-		var stamp=label(root,"SegmentMark","",Vector3(-.043,.034,.0015),.00079)
-		stamp.modulate=Color("993d27"); stamp.rotation.z=.09
-		label(root,"HatchOrientation","卫生间盖板 · 从门口看",Vector3(0,.007,.0015),.00036)
-	var note={"paper_map":"六一二便利店   /   A 栋住所","blueprint":"线路示意 · 非等比例","plate_rubbing":"检修段号   /   旁路模块"}
-	label(root,"DocumentDetail",note.get(key,"原件"),Vector3(0,-.112 if key=="blueprint" else -.081,.0015),.00033)
+	var note={"paper_map":"六一二便利店   /   A 栋住所","plate_rubbing":"检修段号   /   旁路模块"}
+	label(root,"DocumentDetail",note.get(key,"原件"),Vector3(0,-.081,.0015),.00033)
 	if key=="plate_rubbing":
 		var section=label(root,"SectionIdentifier","区段 / 旁路",Vector3(0,0,.0015),.00078)
 		section.modulate=Color("302e30"); section.rotation.z=-.017
@@ -130,7 +125,12 @@ static func update(root: Node3D,view: Dictionary):
 	if key in ["medical_card","medical_record"]:
 		var provider=root.get_meta("medical_document_provider",null)
 		var record=view.get("five_day",{}).get("world",{}).get("medical_care",{}).get("record",{})
-		if provider!=null and not record.is_empty(): provider.update_record(record)
+		if provider==null or record==provider.record: return
+		if not record.is_empty(): provider.update_record(record)
+		elif key=="medical_record":
+			provider.record={}
+			provider.demo_record(false)
+		if key=="medical_record": Stock.fit(provider.record_label,.014,.213)
 	elif key=="blueprint":
 		var story=view.get("five_day",{})
 		root.get_node("SegmentMark").text=str(story.get("codes",{}).get("section","")) if story.get("items",{}).get("plate_rubbing",false) else ""

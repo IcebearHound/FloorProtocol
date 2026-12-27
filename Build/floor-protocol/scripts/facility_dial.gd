@@ -11,6 +11,7 @@ const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const EDGE=Color("56605f")
 
 static func keycap(h,at: Vector2,key: String):
+	if preload("res://scripts/pad_caps.gd").draw(h.canvas,Rect2(at-Vector2.ONE,Vector2(25,25)),key,PAPER): return
 	h.rect(Rect2(at,Vector2(23,23)),Color("101519ed"),Color("998f81"))
 	h.canvas.draw_string(h.font,at+Vector2(0,17),key,HORIZONTAL_ALIGNMENT_CENTER,23,16,PAPER)
 

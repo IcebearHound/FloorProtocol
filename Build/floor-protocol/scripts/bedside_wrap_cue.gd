@@ -2,6 +2,7 @@ extends Control
 ## Six passes of cloth correspond to the visible wraps on the patient's
 ## forearm. Progress comes from the shared hold, never a local countdown.
 const FACE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Pad=preload("res://scripts/pad_caps.gd")
 const CLOTH=Color("f2efde")
 const ACCENT=Color("ffca8b")
 const MINT=Color("a4dec9")
@@ -18,6 +19,7 @@ func words(x: float,y: float,value: String,color: Color,px: int=19):
 
 func keycap(x: float,letter: String,pressed: bool):
 	var box=Rect2(x,60,28,28)
+	if Pad.draw(self,box,letter,ACCENT,pressed): return
 	draw_rect(box,ACCENT,pressed,-1. if pressed else 1.3,true)
 	draw_string(FACE,Vector2(x,81),letter,HORIZONTAL_ALIGNMENT_CENTER,28,18,DARK if pressed else ACCENT)
 

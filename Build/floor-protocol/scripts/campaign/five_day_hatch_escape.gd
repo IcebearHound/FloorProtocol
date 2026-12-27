@@ -141,6 +141,7 @@ func local_tick(delta: float):
 
 static func mode_instruction(hold_mode: bool,progress: float) -> String:
 	var action="H 改回方向键" if hold_mode else "H 改用长按 E"
+	if preload("res://scripts/pad_caps.gd").active: action="Y 改回左摇杆" if hold_mode else "Y 改用长按 RT"
 	return action+(" · 本段进度会重来" if progress>0 else "")
 func hint() -> String:
 	var f=h.c.public.five_day; var s=f.world.get("hatch_struggle",{}); var e=s.get("escape",{})

@@ -83,8 +83,9 @@ func _draw():
 	draw_texture_rect_region(Rubber,face,Rect2(22,90,size.x*1.5,69),Color(.66,.68,.73,.56))
 	var ink=LIT if primary else Color("dbd8ce")
 	var box=Rect2(8,7,33,32)
-	draw_rect(box,ink,primary, -1. if primary else 1.)
-	draw_string(Ink.BODY,Vector2(8,29),binding,HORIZONTAL_ALIGNMENT_CENTER,33,17,Color("1b1614") if primary else ink)
+	if not Pad.draw(self,box,binding,ink,primary):
+		draw_rect(box,ink,primary, -1. if primary else 1.)
+		draw_string(Ink.BODY,Vector2(8,29),binding,HORIZONTAL_ALIGNMENT_CENTER,33,17,Color("1b1614") if primary else ink)
 	draw_string(Ink.BODY,Vector2(84,30),text,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK)
 	draw_line(Vector2(0,.5),Vector2(size.x,.5),Color(ink,.39),1.)
 	draw_set_transform(Vector2(63,23))

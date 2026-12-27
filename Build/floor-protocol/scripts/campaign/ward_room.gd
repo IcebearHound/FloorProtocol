@@ -5,6 +5,8 @@ const Factory=preload("res://scripts/campaign/ward_joinery.gd")
 const Timekeeper=preload("res://scripts/campaign/phone_clock.gd")
 const Counter=preload("res://shaders/ward_counter.gdshader")
 const Index=preload("res://scripts/registry_skin.gd").INDEX
+const Observation=preload("res://scripts/campaign/bay_six.gd")
+var bay: Observation
 var chapter: Node
 var table: MeshInstance3D
 var counter: ShaderMaterial
@@ -75,6 +77,9 @@ func install(ward,rig):
 	# entire wall behind the nurse; the clock belongs on the far return.
 	clock(rig)
 	lighting(rig)
+	if hospital.has_node("HospitalUpper/Floor3"):
+		bay=Observation.new()
+		bay.install(self,hospital,rig,ward.chair)
 	visibility_changed.connect(func(): display(is_visible_in_tree()))
 	display(is_visible_in_tree())
 
@@ -131,6 +136,7 @@ func isolation(panel: MeshInstance3D,shutter: Node3D,width: float):
 
 func sync(f: Dictionary,s: Dictionary):
 	if not is_instance_valid(table): return
+	if bay and is_visible_in_tree(): bay.follow(get_process_delta_time())
 	var tick=int(chapter.public.total_time)
 	if second!=tick or shift!=f.event:
 		second=tick; shift=f.event
@@ -151,5 +157,6 @@ func sync(f: Dictionary,s: Dictionary):
 		diffuser.emission_energy_multiplier=power
 		work.light_energy=1.08*power
 		landing.light_energy=.53*power
+		if bay: bay.reading.light_energy=.76*power
 	var shadow=supported_shadows and chapter.game.neighborhood_shadows!=2 and day<=3
 	if work.shadow_enabled!=shadow: work.shadow_enabled=shadow

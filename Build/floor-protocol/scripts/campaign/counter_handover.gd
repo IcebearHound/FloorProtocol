@@ -5,6 +5,10 @@ const Actor=preload("res://scripts/dialogue/dialogue_actor.gd")
 const Shift=preload("res://scripts/campaign/dispatch_shift.gd")
 const Carton=preload("res://scripts/campaign/post_carton.gd")
 const Balance=preload("res://scripts/campaign/dispatch_balance.gd")
+const Run=preload("res://scripts/campaign/last_supply_run.gd")
+const Sack=preload("res://scripts/campaign/bakery_sack.gd")
+var gift: Node3D
+var second: Node3D
 var balance=Balance.new()
 var clerk
 var counter: Node3D
@@ -16,6 +20,8 @@ var release=-1.
 var last_slide=0.
 
 func reset():
+	if is_instance_valid(gift): gift.queue_free()
+	gift=null; second=null
 	if is_instance_valid(clerk): clerk.close_shift()
 	clerk=null
 	counter=null
@@ -66,6 +72,30 @@ func timing(holder: int,ready: bool,nearby: bool,equipped: bool,delta: float):
 		release+=delta
 		if release>1.53: release=-1.
 
+func hold_for_pickup(c,extra) -> bool:
+	# Only a placed order reaches the counter. Read the live receipt again
+	# on rejoin, and after any purchase at the restaurant.
+	var f=c.public.five_day
+	var count=Run.at_desk(c.public,c.game.players.size()) if Run.waiting(f) else 0
+	if count<=0:
+		if is_instance_valid(gift): gift.hide()
+		return false
+	if not is_instance_valid(gift) or gift.get_parent()!=counter:
+		if is_instance_valid(gift): gift.queue_free()
+		gift=Node3D.new()
+		gift.name="LinenReturn"
+		counter.add_child(gift)
+		second=Sack.pack(gift,true)
+	gift.show()
+	second.visible=count>1
+	# An additional parcel might arrive at the same time. Sit the sack on
+	# its lid without stealing that parcel's pickup or contact patch.
+	var base=Balance.CENTER+Vector3.UP*.24
+	if is_instance_valid(extra) and extra.visible:
+		base=counter.to_local(extra.global_position)+Vector3.UP*(extra.get_meta("contact_size").y+.003)
+	gift.position=base+Vector3.UP*.344
+	return true
+
 func sync(c,ready: bool,cargo: Dictionary,delta: float):
 	shift(c)
 	var holder=int(cargo.get("holder",0))
@@ -77,10 +107,13 @@ func sync(c,ready: bool,cargo: Dictionary,delta: float):
 	timing(holder,ready,here,is_instance_valid(owner) and owner.inventory.equipped=="parcel",delta)
 	if not is_instance_valid(clerk): return
 	var extra=c.five_day.delivery.station_parcel
+	var loaded=hold_for_pickup(c,extra)
 	if ready or pending!=0:
 		balance.weigh(Balance.AUNT,last_slide,delta)
 	elif is_instance_valid(extra) and extra.visible:
 		balance.weigh(Balance.SUPPLEMENT,0.,delta)
+	elif loaded:
+		balance.weigh(Balance.BREAD,0.,delta)
 	else:
 		balance.weigh(Balance.EMPTY,0.,delta)
 	var eye=customer(c.game.players.values(),owner) if clerk.courier.visible else Vector3.INF

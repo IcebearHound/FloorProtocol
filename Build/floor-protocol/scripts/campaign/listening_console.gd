@@ -5,6 +5,7 @@ const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const Echo=preload("res://scripts/campaign/crossed_minutes.gd")
 const Registry=preload("res://scripts/registry_skin.gd")
 const KeyHint=preload("res://scripts/field_key.gd")
+const Caps=preload("res://scripts/pad_caps.gd")
 const ART=preload("res://scripts/campaign/listening_prop.gd")
 const BARS=preload("res://scripts/campaign/broadcast_levels.gd").BARS
 var radio
@@ -35,7 +36,7 @@ var stored_db=0.
 var dimmed=false
 var timer=0.
 var current_caption=""
-var dispatch_note: Label
+var dispatch_note: Control
 var comparison
 var clock_pair
 var memory: TextureRect
@@ -116,9 +117,10 @@ func build(owner):
 	if page=="dawn":
 		var record=c.public.five_day.world.evacuation.sources.radio
 		timestamp.text="A-02     /     "+record.time+"     ·     FM"
-		dispatch_note=label_at(Vector2(698,636),662,21,accent)
-		dispatch_note.add_theme_constant_override("line_spacing",5)
-		dispatch_note.text="第%s批    /    维护段 %s    /    %s · %s 车厢\n黄线后核验    ·    %s"%[record.batch,record.section,record.destination,record.carriage,record.answer]
+		dispatch_note=preload("res://scripts/campaign/dispatch_copy.gd").new()
+		add_child(dispatch_note)
+		dispatch_note.position=Vector2(696,636)
+		dispatch_note.setup(record)
 	if page=="archive" and approval:
 		comparison=preload("res://scripts/campaign/refuge_comparison.gd").new()
 		add_child(comparison); comparison.build(self)
@@ -307,7 +309,7 @@ func refresh(view: Dictionary):
 		saved=f.done.has("radio") or f.event!="E-01"
 		# No answer printed over the opening chime. Listen through the call,
 		# take the slip immediately, or deliberately open the transcript.
-		dispatch_note.visible=saved or script_text.visible or seconds>=duration
+		dispatch_note.reveal(saved,script_text.visible or seconds>=duration)
 		if shortcuts.has(KEY_E): shortcuts[KEY_E].visible=not saved
 	var suffix="  ·  已收录" if saved else ""
 	stamp.text=indicator+suffix
@@ -336,7 +338,7 @@ func recall(dt: float):
 	var band=radio.band
 	var active=band.visible and band.seen<band.COUNT
 	if not active: turning=false
-	near_knob=active and get_local_mouse_position().distance_to(prop.knob())<52*prop.scale.x
+	near_knob=active and Caps.pointer_at(self).distance_to(prop.knob())<52*prop.scale.x
 	mouse_default_cursor_shape=CURSOR_DRAG if turning else CURSOR_POINTING_HAND if near_knob else CURSOR_ARROW
 	prop.turn_to(band.dial,active and not band.watching,dt)
 	var count=band.seen
@@ -374,7 +376,7 @@ func _process(dt: float):
 	if page=="dawn": refresh(radio.c.public)
 	age+=dt
 	if memory and is_instance_valid(radio.band): recall(dt)
-	var cursor=get_local_mouse_position()/size*2.-Vector2.ONE
+	var cursor=Caps.pointer_at(self)/size*2.-Vector2.ONE
 	prop.inspect(age,cursor.limit_length(),level())
 	if is_instance_valid(film): film.paused=radio.c.paused or radio.c.failure
 	if is_instance_valid(replay_audio): replay_audio.stream_paused=radio.c.paused or radio.c.failure

@@ -10,6 +10,7 @@ const Gap = 8
 const RailWidth = 6 * SlotSide + 5 * Gap
 
 var toast_pin: PanelContainer
+var finder: Control
 var reveal_until := 0
 var occupied := InventorySkin.slot("normal").duplicate() as StyleBoxFlat
 var equipped := InventorySkin.slot("normal").duplicate() as StyleBoxFlat
@@ -69,9 +70,12 @@ func install(rail: HBoxContainer, buttons: Array, footer: Label):
 		b.quantity.offset_right = -4
 		b.quantity.offset_bottom = -1
 	layout_footer(footer)
+	finder=preload("res://scripts/campaign/power_finder.gd").new()
+	footer.add_child(finder)
 
 func uninstall(rail: HBoxContainer, buttons: Array, footer: Label):
 	reveal_until = 0
+	if is_instance_valid(finder): finder.queue_free(); finder=null
 	if is_instance_valid(toast_pin): toast_pin.queue_free(); toast_pin=null
 	rail.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	rail.alignment=BoxContainer.ALIGNMENT_BEGIN
@@ -155,7 +159,9 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	var diner=inv.c.game.local_player.peer_id
 	var sitting=inv.c.active and inv.c.five_day.pizza.seated(diner)
 	if not sitting and is_instance_valid(toast_pin): toast_pin.hide()
-	if inv.c.active and not inv.c.five_day.camp.operating(diner).is_empty():
+	var on_watch=inv.c.active and not inv.c.five_day.camp.operating(diner).is_empty()
+	if sitting or on_watch: finder.hide()
+	if on_watch:
 		for button in inv.buttons: button.hide()
 		inv.c.handbook.quickbar.text=""
 		Action.draw_footer(inv.c.handbook.quickbar,[])
@@ -213,7 +219,7 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	elif held_slot < 0 and held != "none" and inv.cached_contents.get(held,0) > 0:
 		pass # The actual item in hand retains precedence over selected slot help.
 	elif inv.quick[inv.selected] == "phone":
-		context = Action.cue(&"phone","T","T 手机主页","主页") if has_banner and expanded and not power.docked() else Action.cue(&"")
+		context = Action.cue(&"phone","T","T 手机主页","主页") if has_banner and expanded and power.carried() else Action.cue(&"")
 	elif inv.quick[inv.selected].is_empty():
 		context = Action.cue(&"empty_hand","","空手","空手") if held == "none" and expanded else Action.cue(&"")
 	if held=="none" and not expanded and free_hint and context.label.is_empty() and inv.cached_contents.get("flashlight",0)>0 and player.free_for_torch():
@@ -230,7 +236,7 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 		phone="Tab "+withdraw
 		phone_hint=Action.cue(&"phone","Tab",phone,withdraw)
 	if power.dropped():
-		phone="手机已放下"; phone_hint=Action.cue(&"phone","",phone,phone)
+		phone="Tab 找手机"; phone_hint=Action.cue(&"phone","Tab",phone,"找手机")
 	elif power.docked():
 		if power.can_pickup():
 			phone="Tab 取回手机"
@@ -267,17 +273,21 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	# Keep readback and the key bindings intact. Don't print Tab twice
 	# when the instrument is already teaching it beside the actual goal.
 	var on_dial=ordinary and inv.c.active and inv.c.instrument.mode=="phone" and inv.c.instrument.is_visible_in_tree() and inv.c.instrument.modulate.a>.9
-	if inv.c.active and held!="powerbank" and (expanded or power.level()<=20. or power.docked()):
+	var busy=held=="powerbank" or consuming or pushing or has_banner or inv.c.paused or inv.c.failure
+	var finding=finder.offer(power,player,expanded,busy)
+	if inv.c.active and not power.dropped() and not finding and held!="powerbank" and (expanded or power.level()<=20. or power.docked()):
 		var percent=power.shown_percent()
 		phone_hint.value+=" %d%%"%percent
 		phone_hint.label+="，电量 %d%%"%percent
-		if power.level()<=20.: phone_hint.tint=Color("ff9075")
+		if power.level()<=20.:
+			var charging=power.state().source=="bank" or (power.docked() and power.chargers_powered(inv.c.public))
+			phone_hint.tint=Color("8ad7cf") if charging else Color("ff9075")
 		cues.append(phone_hint)
 	elif expanded or not on_dial:
 		if ordinary and not expanded: phone_hint.value=""
 		cues.append(phone_hint)
 	cues.append(Action.cue(&"bag","B","B 背包","背包" if expanded else ""))
-	if held not in ["","none"] and player.inventory.available(held,player) and context.get("id","")!=&"drop" and not consuming and not pushing and held!="parcel":
+	if held not in ["","none"] and player.inventory.available(held,player) and context.get("id","")!=&"drop" and not consuming and not pushing and held!="parcel" and inv.can_drop(held):
 		cues.push_front(Action.cue(&"drop","G","G 放下一件","放下" if expanded else ""))
 		footer.text="G 放下   ·   "+footer.text
 	Action.draw_footer(footer,cues)

@@ -1,4 +1,5 @@
 extends RefCounted
+const PadMotion=preload("res://scripts/pad_motion.gd")
 const Rules=preload("res://scripts/campaign/spiderbot_rules.gd")
 var c
 var actor
@@ -110,7 +111,9 @@ func mix_inputs():
 		var entry=sessions[id]; var motion: Vector3=entry.motion
 		input_vector+=motion
 		display[str(id)]={"motion":[motion.x,motion.y,motion.z],"action":entry.action if now<float(entry.action_until) else ""}
-		if entry.has("pilot"): display[str(id)].returning=true
+		if entry.has("pilot"):
+			if entry.pilot.get("north",false): display[str(id)].following=true
+			else: display[str(id)].returning=true
 	input_vector=Vector3(clampf(input_vector.x,-1,1),clampf(input_vector.y,-1,1),clampf(input_vector.z,-1,1))
 	var s=c.model.data.spiderbot; s["inputs"]=display
 	# Retain the legacy field only as a presence indicator for old saved data.
@@ -361,7 +364,10 @@ func update_controls() -> Dictionary:
 						if route.can_return(practice,actor) or route.returning(s):
 							available["inspect"]=true; available["return"]=true
 				elif c.five_day.enabled() and f.event=="D4-04":
-					var yard=c.five_day.preparation.robot.ROUTE
+					var course=c.five_day.preparation.robot
+					if course.can_follow(f) or course.following(s):
+						available["inspect"]=true; available["follow"]=true
+					var yard=course.ROUTE
 					var at_yard=int(f.world.lure.get("route_index",0))>=yard.size() and actor.position.distance_to(yard[-1])<=1.5
 					if f.done.has("clear") and (at_yard or practice.get("bot_alarm",false) or f.done.has("handoff")): available["alarm"]=true
 					if f.done.has("bot") and not f.done.has("handoff") and practice.get("alarm_on",false) and practice.get("bot_alarm",false) and actor.position.distance_to(c.five_day.preparation.robot.ROUTE[-1])<=1.5: available["handoff"]=true
@@ -376,10 +382,15 @@ func update_controls() -> Dictionary:
 		if not button.visible: continue
 		var title=""
 		if action=="lamp": title="关灯" if state().lamp else "开灯"
-		elif action=="alarm": title="停警报" if c.public.five_day.world.get("preparation",{}).get("bot_alarm",false) else "试响" if c.public.five_day.event=="D4-02" else "响警报"
+		elif action=="alarm": title="停止鸣笛" if c.public.five_day.world.get("preparation",{}).get("bot_alarm",false) else "试鸣" if c.public.five_day.event=="D4-02" else "鸣笛"
 		elif action=="inspect":
 			title="装载电池" if c.five_day.enabled() and c.public.five_day.event=="D4-02" else "检修"
-			if available.has("return"): title="手动接管" if c.five_day.preparation.robot.returning(state()) else "自动回充"
+			if available.has("follow"):
+				title="手动接管" if c.five_day.preparation.robot.following(state()) else "沿线行驶"
+			elif available.has("return"):
+				var trip=c.public.five_day.world.preparation
+				title="直接回充" if trip.get("lure_tested",false) and not c.five_day.preparation.robot.going_home(trip) else "自动回充"
+				if c.five_day.preparation.robot.returning(state()): title="手动接管"
 		if not title.is_empty() and title!=button.caption: button.rename_verb(title)
 	return available
 
@@ -406,7 +417,7 @@ func tick(delta: float):
 			send_clock-=delta
 			# Sample before physics. A short tap or release cannot wait for
 			# the next network keepalive, even on the local host.
-			var vector=Vector3(float(Input.is_physical_key_pressed(KEY_D))-float(Input.is_physical_key_pressed(KEY_A)),float(Input.is_physical_key_pressed(KEY_S))-float(Input.is_physical_key_pressed(KEY_W)),float(Input.is_physical_key_pressed(KEY_LEFT))-float(Input.is_physical_key_pressed(KEY_RIGHT)))
+			var vector=PadMotion.pilot()
 			if vector!=sent_motion or send_clock<=0:
 				sent_motion=vector; send_clock=.08
 				if c.game.authority: submit(local,vector)

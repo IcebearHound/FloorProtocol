@@ -1,12 +1,16 @@
 # 本层须知 · FLOOR PROTOCOL
 
-**07 回线 · 雨巷归途** · `0.15.0-dev.20261227` · 联机协议 **102**
+**07 回线 · 楼上那扇窗** · `0.16.0-dev.20261227` · 联机协议 **103**
 
 从便利店步行回家，别只顾看地图。要是地上的影子多了一把伞，按住 **鼠标中键或 Alt** 回头看。第二天带电源回来，听见铃响就停步，或按住 **Ctrl** 蹲行。
 
 门外的人说他是来修宽带的。看清维修单后，拿起玄关的座机拨 **07**，或按 **Tab** 用手机回拨物业。核对过尾号，门还得你自己开。
 
 五天值守，八人以内协作。接到来电时，先比对短信、监控和原始录音，再决定要不要开门。收集证据会影响结局，但不使用回线也能撤离。
+
+去驿站的路上，贴近值班亭的海报，按住鼠标左键细看。听到身后有脚步，再回头。第二天醒来，看看手机上那把红伞还在不在。
+
+**用手柄玩**：在值班桌上拨左摇杆，**A** 点击，**B** 返回。进屋后 **RT** 动手、**LT** 细看、**LB** 手机、**RB** 背包。电视和电话需要的数字键在 **View** 随身遥控里。[全部手柄操作](Build/floor-protocol/回线开发版.md#用手柄值班)
 
 第一晚停电后，在 **Tab → 商店 → 社区用车** 领平衡车，去便利店前报个亮灯点。第二天能买双座摩托车；接到备用电源通知后，可从西门去加油站探路。两趟都是支线，停稳自动签回执，不代替进店办事。
 
@@ -98,6 +102,14 @@ python Tools/game/Test-GamePlayer.py $exe --case boot --output ../fp-check/boot
 python Tools/game/Test-GamePlayer.py $exe --case menu --optics
 python Tools/game/Test-GamePlayer.py $exe --case route --output ../fp-check/route
 python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobby
+```
+
+用 `--case pad` 和 `--case night` 分别检查手柄接管及特别值班。要查五天流程的耗时，在 `--case route` 命令末尾加 `--scopes`，与帧表一起查看 `scopes.tsv`。
+
+启动器导入后，用 ZIP 解压版开房、同版本启动器安装版加入并重连。把下面两条路径换成各自的 EXE；两个游戏目录都不写入测试文件。
+
+```powershell
+python Tools/game/Test-GamePlayer.py ../FloorProtocol/FloorProtocol.exe --case lobby --guest-player ../LauncherLibrary/FloorProtocol/FloorProtocol.exe --output ../fp-check/cross-channel
 ```
 
 验收小区巡线时，分别用 `--case rail` 检查翻墙和落脚，用 `--case rides` 从商店购车并跑完两条支线，用 `--case riders --headless-host` 检查客机驾驶、房主坐后座及掉线停车。需要看实机图时，前两项可以加 `--captures --output` 并指定各自的新目录。

@@ -75,7 +75,7 @@ func link_live(tv,toggle: Callable,record: Callable):
 	record_key=verb("R","选段",record)
 	verbs.move_child(record_key,2)
 	if tv.Media.matches(tv.c.public.five_day.codes):
-		bulletin_key=verb("V","看快报",tv.read_headlines)
+		bulletin_key=verb("V","快报 · 约 75 秒",tv.read_headlines)
 		verbs.move_child(bulletin_key,2)
 	inset.texture=tv.viewport.get_texture()
 	inset.expand_mode=TextureRect.EXPAND_IGNORE_SIZE

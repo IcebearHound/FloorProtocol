@@ -20,6 +20,33 @@ var handle: Marker3D
 var shown_serial=0
 var fold: AudioStreamPlayer3D
 
+static func pack(parent: Node3D,marked=false) -> Node3D:
+	var cut=Cook.Tailor.new()
+	cut.sack()
+	if marked:
+		# Tear-off from the same H03-17 lot, pinned under the right cord.
+		var label=Vector3(.007,-.14,.104)
+		var angle=Basis(Vector3.BACK,-.065)
+		cut.box(label,Vector3(.207,.073,.002),Color("ffe9bf"),cut.PAINT,angle)
+		cut.box(label+angle*Vector3(-.086,0,.0015),Vector3(.017,.073,.001),Color("18675e"),cut.PAINT,angle)
+		cut.box(label+angle*Vector3(.012,-.028,.0015),Vector3(.16,.004,.001),Color("a43723"),cut.PAINT,angle)
+		cut.rod(Vector3(.076,-.15,.085),Vector3(.076,-.15,.109),.003,cut.BRONZE,cut.PAINT,10)
+		cut.rod(Vector3(.076,-.15,.105),Vector3(.076,-.15,.109),.005,cut.BRONZE,cut.PAINT,10)
+		var kit=preload("res://scripts/campaign/field_hardware.gd").new()
+		var tag=kit.print_on(parent,label+angle*Vector3(.001,.002,.0027),"H03-17",.046,Color("25362f"))
+		tag.basis=angle
+		kit.free()
+	cut.mount(parent,"PaperAndTwine",1,33.)
+	var second: Node3D
+	for side in [-1,1]:
+		var loaf=Meals.serve("bread")
+		parent.add_child(loaf)
+		if side==1: second=loaf
+		loaf.position=Vector3(.057*side,-.164+side*.021,0)
+		loaf.rotation=Vector3(.43,0,side*1.35)
+		loaf.scale=Vector3(1.26,1.,.96)
+	return second
+
 func setup(c):
 	hide()
 	process_priority=120
@@ -33,16 +60,7 @@ func setup(c):
 		wrist=cook.chains.right.hand
 		baker.skeleton.skeleton_updated.connect(on_hook)
 		break
-	var cut=Cook.Tailor.new()
-	cut.sack()
-	cut.mount(self,"PaperAndTwine",1,33.)
-	for side in [-1,1]:
-		var loaf=Meals.serve("bread")
-		add_child(loaf)
-		if side==1: spare=loaf
-		loaf.position=Vector3(.057*side,-.164+side*.021,0)
-		loaf.rotation=Vector3(.43,0,side*1.35)
-		loaf.scale=Vector3(1.26,1.,.96)
+	spare=pack(self)
 	handle=Marker3D.new()
 	add_child(handle)
 	handle.position.x=-.037

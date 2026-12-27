@@ -1,6 +1,9 @@
 extends Control
 ## The preview is the real lens; clicks and keys address the same controls.
 const Ink=preload("res://scripts/registry_skin.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
+const KEYS={KEY_Q:"Q",KEY_E:"E",KEY_ESCAPE:"Esc",KEY_ENTER:"Enter"}
+const BUTTONS={KEY_Q:"LB",KEY_E:"RB",KEY_ESCAPE:"B",KEY_ENTER:"RT"}
 const WHITE=Color("fcf5e9")
 const GOLD=Color("ffc187")
 const DARK=Color("111619")
@@ -15,6 +18,10 @@ var hover=0
 func _init():
 	name="MountFinder"; mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	Pad.watch(queue_redraw)
+
+func cap(code: int) -> String:
+	return (BUTTONS if Pad.active else KEYS)[code]
 
 func present(title: String,fixed: bool,angle: float,lens: float):
 	site=title; locked=fixed; yaw=roundi(angle); fov=roundi(lens)
@@ -51,7 +58,7 @@ func label(words: String,center: Vector2,pt: int,tone: Color,font=Ink.BODY):
 	var width=font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x
 	draw_string(font,center+Vector2(-width*.5,pt*.36),words,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,tone)
 
-func action(code: int,cap: String,verb: String):
+func action(code: int,verb: String):
 	var rect=rect_for(code)
 	var face=GOLD if code==KEY_ENTER else GLASS
 	var fg=DARK if code==KEY_ENTER else WHITE
@@ -60,7 +67,7 @@ func action(code: int,cap: String,verb: String):
 	var pos=rect.position+Vector2(12,10)
 	var w=56 if code==KEY_ENTER else 39
 	draw_rect(Rect2(pos,Vector2(w,29)),Color(fg,.58),false,1.4)
-	label(cap,pos+Vector2(w*.5,14),17,fg,Ink.INDEX)
+	label(cap(code),pos+Vector2(w*.5,14),17,fg,Ink.INDEX)
 	label(verb,rect.end-Vector2(46 if code==KEY_ENTER else 34,25),17,fg)
 
 func dial():
@@ -79,7 +86,7 @@ func dial():
 		draw_rect(rect,GOLD if hover==code else GLASS)
 		var at=rect.get_center()+Vector2(sign*14,0)
 		draw_polyline(PackedVector2Array([at+Vector2(-sign*6,-7),at,at+Vector2(-sign*6,7)]),tint,2,true)
-		label("Q" if sign<0 else "E",rect.get_center()-Vector2(sign*8,0),20,tint,Ink.INDEX)
+		label(cap(code),rect.get_center()-Vector2(sign*8,0),20,tint,Ink.INDEX)
 
 func _draw():
 	var mid=size*.5
@@ -109,5 +116,5 @@ func _draw():
 		label("视野",head+Vector2(120,-1),16,WHITE)
 		label(str(fov)+"°",head+Vector2(169,-1),19,WHITE,Ink.INDEX)
 		dial()
-	action(KEY_ESCAPE,"Esc","取消")
-	action(KEY_ENTER,"Enter","安装")
+	action(KEY_ESCAPE,"取消")
+	action(KEY_ENTER,"安装")

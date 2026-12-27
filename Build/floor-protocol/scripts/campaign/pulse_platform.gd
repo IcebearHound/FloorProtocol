@@ -178,31 +178,19 @@ static func jobs(guide,out,m):
 	for a in candidates:
 		guide.add_task(out,key(a.id),"测脉搏  ·  林护士 "+SEATS[a.id])
 
-# One real paper tag in the scene, seen by everyone, not a screen marker.
+# Use only public hold progress and ticket ownership for the performance.
 func present(s,a,view,dt: float):
 	var m=s.game.state.metro
-	if not view.has_node("TransferStub"):
-		var tag=Node3D.new(); view.add_child(tag); tag.name="TransferStub"; tag.visible=false
-		var b=preload("res://scripts/campaign/residential_mesh.gd").new()
-		b.box(Vector3.ZERO,Vector3(.115,.17,.006),Color("f6e2ad"))
-		b.box(Vector3(0,.054,.004),Vector3(.114,.026,.002),Color("b83925"))
-		b.box(Vector3(0,.083,0),Vector3(.05,.032,.012),Color("858073"),b.METAL)
-		for k in 6: b.box(Vector3((k-2.5)*.016,-.054,.004),Vector3(.008,.003,.0015),Color("544136"))
-		b.mount(tag,"Stub")
-		var num=Label3D.new(); tag.add_child(num); num.text="07 "+SEATS[a.id]
-		num.position=Vector3(0,0,.006); num.font_size=50; num.pixel_size=.0009; num.modulate=Color("562b24")
-		var light=OmniLight3D.new(); view.add_child(light); light.name="GateLight"
-		light.position=Vector3(0,1.83,.83); light.omni_range=1.95
-		light.light_color=Color("b0d1c6"); light.light_energy=.42
-	var tag=view.get_node("TransferStub")
-	if not tag.visible and m.escort==a.id and a.mode=="waiting": view.play_action("offer",1.15)
-	tag.visible=m.escort==a.id
-	tag.scale=Vector3.ONE*.73
-	tag.position=Vector3(-.088,1.376,.151)
-	tag.rotation_degrees=Vector3(-7,0,5+sin(s.game.state.elapsed*3.3)*3)
-	var light=view.get_node("GateLight")
-	light.light_energy=lerpf(light.light_energy,.66 if tag.visible else .42,1.-exp(-dt*4.))
-	if m.stage=="ambush": light.light_color=Color("fc503c")
+	var sleeve=view.skeleton.get_node_or_null("PulseSleeve")
+	if not sleeve:
+		sleeve=preload("res://scripts/campaign/pulse_sleeve.gd").new()
+		sleeve.attach(view,SEATS[a.id])
+	var raised=false
+	if a.mode=="waiting" and m.stage=="docked":
+		for p in s.game.players.values():
+			if p.hold_key==key(a.id) and p.hold_progress>0.:
+				raised=true; break
+	sleeve.present(m.escort==a.id,raised,a.mode,m.stage,dt)
 
 func end_shot():
 	if is_instance_valid(interior):

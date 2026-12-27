@@ -27,7 +27,9 @@ var acknowledge=0.
 var package_error=INF
 var wrist_error=INF
 var wipe_error=INF
+var wipe_lift=-1.
 var other_error=INF
+var reception=preload("res://scripts/campaign/ward_reception.gd").new()
 
 func prepare():
 	if not palms.is_empty(): return
@@ -101,10 +103,17 @@ func clear_surface():
 	look_at_work(cloth.lerp(card+Vector3.LEFT*.24,release),tilt)
 	var start=actor.to_global(Vector3(.206,1.172,.19))
 	var close=card+Vector3(-.28,.086,.166)
-	var wipe=cloth+Vector3(.041,.066,.088)
+	var wipe=cloth+Vector3(.041,wipe_lift if wipe_lift>0. else .066,.088)
 	var contact=start.lerp(wipe,forward).lerp(close,release)
 	contact.y+=.087*(sin(PI*forward)+sin(PI*release))
-	wipe_error=cradle("left",contact,Vector3(-.293,-.106,-.95).normalized(),Vector3.DOWN)
+	var along=Vector3(-.293,-.106,-.95).normalized()
+	wipe_error=cradle("left",contact,along,Vector3.DOWN)
+	if forward>=1. and release<=0. and wipe_lift<0.:
+		# The palm is now cached on arrival, not on the first wiping frame.
+		# Recover the contact from the posed skin rather than the idle roll.
+		wipe_lift=-palm_bounds("left",Basis.IDENTITY).position.y
+		contact.y=cloth.y+wipe_lift
+		wipe_error=cradle("left",contact,along,Vector3.DOWN)
 	var ready=actor.to_global(Vector3(-.19,1.254,.257))
 	var hold=ready.lerp(card+Vector3(.156,.048,.108),forward*(1.-release))
 	other_error=cradle("right",hold,Vector3(-.572,-.071,-.817).normalized(),Vector3.DOWN)
@@ -175,7 +184,7 @@ func attend():
 	other_error=cradle("left",idle,actor.global_basis*Vector3(-.275,-.72,.638).normalized(),-actor.global_basis.x)
 
 func _process_modification_with_delta(_delta: float):
-	if not studying and not seated and attention<=0.: return
+	if not studying and not seated and attention<=0. and not reception.active: return
 	for digit in digits: rig.reset_bone_pose(digit)
 	if seated: passenger()
 	elif attention>0.: attend()
@@ -183,6 +192,7 @@ func _process_modification_with_delta(_delta: float):
 	elif opening: separate()
 	elif writing: record()
 	elif offering: offer()
+	elif reception.active: reception.pose(self)
 	else:
 		lean(.116)
 		look_at_work(card,.116)

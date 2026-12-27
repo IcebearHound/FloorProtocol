@@ -3,7 +3,8 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const REAR_FRAME="five_frame_back"
 const REAR_PHOTO_HINT="[ Q ] 拍下锁扣"
 const BINDINGS={"front_frame":"five_frame_front","back_door":"five_frame_back","garage_shutter":"five_frame_shutter","garage_inner":"five_frame_inner","repair_crate":"five_repair_crate","garage_release":"five_garage_release"}
-const DOORS={"front":"home_door","back":"garden_door_left","shutter":"garage_front","inner":"hall_door"}
+const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+const DOORS=Workflow.DOORS
 var _world: WeakRef
 var w:
 	get: return _world.get_ref() if _world else null
@@ -16,6 +17,7 @@ var previous_latches={}
 var clip_light: SpotLight3D
 const Items=preload("res://scripts/campaign/physical_items.gd")
 const SEAT_TIME=.42
+const Chest=preload("res://scripts/campaign/fitting_chest.gd")
 var crate: Node3D
 var hardware={}
 const Receivers=preload("res://scripts/campaign/frame_receivers.gd")
@@ -41,10 +43,10 @@ func setup(world):
 	clip_light.light_color=Color("ffd9ab"); clip_light.light_energy=1.65
 	clip_light.spot_range=2.4; clip_light.spot_angle=27; clip_light.spot_angle_attenuation=1.25
 	clip_light.light_cull_mask=1|c.home_lighting.LAYER; clip_light.hide()
-	w.anchor("five_repair_crate","周师傅预留维修箱 · 四门材料",Space.point(c,"A02",Vector3(-17.2,1.1,-23)),Space.point(c,"A02",Vector3(-17.8,.35,-23)))
+	w.anchor("five_repair_crate","周师傅预留维修箱 · 四门材料",Space.point(c,"A02",Chest.DECK+Vector3.UP*.095),Space.point(c,"A02",Vector3(-17.14,.35,-23.04)))
+	c.targets.five_repair_crate.get_child(0).shape.size=Vector3(.385,.36,.49)
 	w.anchor("five_garage_release","外部紧急释放机构 · 旧锁罩",Space.point(c,"A02",Vector3(-18.43,1.15,-18.87)),Space.point(c,"A02",Vector3(-18.2,.05,-17.9)))
 	inserts.install(w)
-	crate=w.visitors.asset("district/CopyPaperBox",.5); props.add_child(crate); crate.position=Space.point(c,"A02",Vector3(-17.2,.35,-23))
 	var tool=Driver.driver_mesh()
 	for key in DOORS:
 		var driver=Driver.new()
@@ -130,7 +132,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task in DOORS and (not s.doors[task].tested or opening(task)>.025): return "等锁扣弹回原位。"
 	if task=="rest":
 		for door in DOORS:
-			if not s.doors[door].locked or opening(door)>.025: return "四处门都必须合实落锁。"
+			if not s.doors[door].locked or opening(door)>.025: return "先"+Workflow.CLOSE[door]+"，等锁扣弹回去。"
 		if not w.preparation.sleep.ready(): return "请让全队回到各自分配的楼上卧室床边。"
 	return ""
 
@@ -275,10 +277,20 @@ func visuals():
 		for station in BINDINGS:
 			c.targets[BINDINGS[station]].collision_layer=4 if sites.has(station) else 0
 	var s=c.public.five_day.get("world",{}).get("reinforcement",{}); props.visible=not s.is_empty()
+	if work_event=="D3-05" and not s.is_empty():
+		if not is_instance_valid(crate):
+			crate=Chest.new()
+			crate.set_up(props,Space.point(c,"A02",Chest.DECK))
+		crate.sync(s.materials,float(c.public.total_time),c.game.sound)
+		var layer=0 if s.materials else 4
+		if c.targets.five_repair_crate.collision_layer!=layer: c.targets.five_repair_crate.collision_layer=layer
+	elif is_instance_valid(crate):
+		props.remove_child(crate)
+		crate.queue_free()
+		crate=null
 	if s.is_empty():
 		inserts.clear()
 		return
-	crate.visible=not s.materials
 	var player=c.game.local_player
 	var lighting=c.public.five_day.event=="D3-05" and Items.live(player) and player.camera.current and player.inventory.equipped=="repair_stock" and not c.game.ui_block
 	clip_light.visible=false

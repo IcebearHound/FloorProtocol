@@ -6,7 +6,7 @@ const Dorm=preload("res://scripts/campaign/safe07_door_cast.gd")
 var door: String
 var paper: Node3D
 var flap: Node3D
-var feet: Node3D
+var feet: MeshInstance3D
 var pilots=[[],[]]
 var lit=[0,0]
 var glow: OmniLight3D
@@ -27,42 +27,35 @@ func build(c,f,key: String):
 			lamp.hide(); pilots[line].append(lamp)
 	flap=f.group(self,Vector3(0,-.026,.044))
 	f.fit(flap,"Shutter",func(die): die.shutter())
-	paper=f.group(self,Vector3(0,-.056,.041))
-	var cream="f2dead"; var ink="301f17"
-	f.slab(paper,Vector3(0,-.114,0),Vector3(.456,.228,.003),cream,true)
-	f.slab(paper,Vector3(-.148,-.114,.002),Vector3(.133,.228,.001),"a73424",true)
-	f.ink(paper,Vector3(-.148,-.112,.004),"13",.112,"fff0c4")
-	f.ink(paper,Vector3(.061,-.058,.004),"早 餐    /    0 7",.033,ink)
-	f.ink(paper,Vector3(.061,-.134,.004),"S-"+str(c.public.code),.083,ink)
-	for i in 19:
-		f.slab(paper,Vector3(-.209+.023*i,-.208,.003),Vector3(.014,.005,.001),"644a39",true)
+	paper=preload("res://scripts/campaign/breakfast_chit.gd").install(self,f.castings,str(c.public.code))
 	paper.hide()
-	feet=f.group(self,Vector3(.075,-1.287,.002))
-	for pair in [[-.59,.48],[.042,.193],[.627,.392]]:
-		f.slab(feet,Vector3(pair[0],0,.002),Vector3(pair[1],.011,.002),"ffd496",true)
+	feet=MeshInstance3D.new()
+	feet.name="UnderDoor"
+	feet.mesh=light_wedge()
+	feet.material_override=ShaderMaterial.new()
+	feet.material_override.shader=preload("res://shaders/morning_sill.gdshader")
+	feet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(feet)
+	feet.position=Vector3(.075,-1.302,.002)
 	feet.hide()
 	glow=OmniLight3D.new(); add_child(glow)
 	glow.position=Vector3(0,.044,.24); glow.omni_range=1.05; glow.light_energy=0.
 	var sounds=c.game.sound.samples
-	if not sounds.has("room_knock"):
-		sounds.room_knock=impact(162.,.042)
-		sounds.room_answer=impact(117.,.073)
-		sounds.room_extra=impact(79.,.104)
+	sounds.room_knock=preload("res://assets/night_round/room_knock.wav")
+	sounds.room_answer=preload("res://assets/night_round/room_answer.wav")
+	sounds.room_extra=preload("res://assets/night_round/room_extra.wav")
+	sounds.paper_throat=preload("res://assets/night_round/paper_throat.wav")
 
-# A sharp knuckle attack, followed by the hollow panel's decaying modes.
-static func impact(hz: float,decay: float) -> AudioStreamWAV:
-	var wave=AudioStreamWAV.new(); var bytes=PackedByteArray()
-	wave.format=AudioStreamWAV.FORMAT_16_BITS; wave.mix_rate=24000
-	var rng=RandomNumberGenerator.new(); rng.seed=1213
-	var frames=mini(12000,ceili(7.*decay*wave.mix_rate))
-	bytes.resize(2*frames)
-	for i in frames:
-		var t=float(i)/wave.mix_rate; var phase=TAU*t*hz
-		var wood=.57*sin(phase)+.247*sin(phase*2.36)+.117*sin(phase*5.56)
-		var v=wood*exp(-t/decay)+rng.randf_range(-.32,.32)*exp(-t/.005)
-		bytes.encode_s16(i*2,roundi(clampf(v,-1.,1.)*31000))
-	wave.data=bytes
-	return wave
+static func light_wedge() -> ArrayMesh:
+	var data=[]; data.resize(Mesh.ARRAY_MAX)
+	data[Mesh.ARRAY_VERTEX]=PackedVector3Array([
+		Vector3(-.85,.014,0),Vector3(.85,.014,0),
+		Vector3(-.85,0,0),Vector3(.85,0,0),
+		Vector3(-1.29,0,1.18),Vector3(1.29,0,1.18)])
+	data[Mesh.ARRAY_INDEX]=PackedInt32Array([0,2,1,1,2,3,2,4,3,3,4,5])
+	var mesh=ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,data)
+	return mesh
 
 func beat(c,at: float,now: float,kind: int) -> float:
 	if now<at: return 0.
@@ -93,14 +86,20 @@ func sync(c):
 			pulse=maxf(pulse,beat(c,t,now,0))
 			pulse=maxf(pulse,beat(c,at,now,1))
 		if slipped:
-			if last_time<extra: c.game.sound.spatial("cloth",global_position,-8)
+			if last_time<extra and now-extra<.29: c.game.sound.spatial("paper_throat",global_position,-8)
 			pulse=maxf(pulse,beat(c,extra,now,2))
 			color="ff5331"; lit[1]=taps.size()+1
 			paper.show()
 			var fall=smoothstep(0.,.36,now-extra)
-			paper.scale.y=maxf(.001,fall)
-			paper.rotation.x=-.184-.41*sin(PI*fall)
-			paper.rotation.z=-.056*fall
+			paper.transform=preload("res://scripts/campaign/breakfast_chit.gd").feed(fall)
+	# The figure shifts weight each time it answers. This follows the
+	# recorded rhythm, including after pause, without a free-running clock.
+	if feet.visible:
+		var lean=.21*sin(now*1.37)
+		if lit[1]>0:
+			var after=now-Knock.reply(taps)-float(taps[lit[1]-1])+float(taps.front())
+			lean+=(-.73 if lit[1]%2 else .73)*(1.-smoothstep(.015,.64,after))
+		feet.material_override.set_shader_parameter("weight",lean)
 	for line in 2:
 		for i in pilots[line].size():
 			var lamp=pilots[line][i]

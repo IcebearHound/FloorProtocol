@@ -97,6 +97,11 @@ static func find_task(data: Dictionary,task_id: String) -> Dictionary:
 static func resolve_task(data: Dictionary,task: Dictionary) -> Dictionary:
 	var event: String=data.five_day.event
 	var task_id: String=task.id
+	if event=="D4-02" and task_id=="lure":
+		# The historical heading is still needed for old activity logs.
+		var drill=task.duplicate()
+		drill.title="试响侧院警报，把机器狗送回充电座"
+		return drill
 	# Keep the first installation tactile. Once a resident has done
 	# one pane, repeat fittings take a single short deliberate hold.
 	if event=="D4-02" and task_id.begins_with("board_"):
@@ -191,6 +196,13 @@ const DECISIONS={
 	"broadcast_choice":"在收音机旁守听，或打开活地板",
 	"power_priority":"拨动分电器：照亮床边，还是守着监控？"
 }
+# The same wrapped prop becomes reachable again after G or a downed carrier.
+# Keep the physical disposal task on the bin; only the directions change.
+static func bundle_lost(f: Dictionary) -> bool:
+	if f.get("event","")!="D3-06": return false
+	var s=f.get("world",{}).get("night",{})
+	return s.get("wrapped",false) and not s.get("disposed",false) and int(s.get("carrier",0))==0
+
 static func parcel_lost(data: Dictionary) -> bool:
 	var f=data.get("five_day",{})
 	if f.get("event","")!="D1-02" or not f.done.has("parcel") or f.done.has("store"): return false
@@ -270,7 +282,7 @@ const ACTION_WORDS={
 	"D4-02/power":"去厨房接上备用电源",
 	"D4-02/alarm":"让楼下的警报响满三秒",
 	"D4-02/fetch":"开机器狗去取电池，带回充电座",
-	"D4-02/lure":"到侧院试警报，再走一趟北巷",
+	"D4-02/lure":"让机器狗在侧院试响三秒",
 	"D4-03/wake":"睁开眼睛",
 	"D4-03/record":"看看车库断线前拍到了什么",
 	"D4-03/live":"看看每间住人的卧室门外",
@@ -392,7 +404,7 @@ const RESULTS={
 	"D4-02/board_north":"客厅北窗已封","D4-02/board_entry_side":"玄关侧窗已封","D4-02/board_north_room":"北卧室外窗已封",
 	"D4-02/board_bath":"二楼卫生间外窗已封","D4-02/board_latch":"后门锁片扣紧了","D4-02/board_release":"外面的锁罩换好了",
 	"D4-02/windows":"最后一处也固定好了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
-	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座","D4-02/lure":"北巷演练结束，机器狗已归位",
+	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座","D4-02/lure":"试响完毕，机器狗已归位",
 	"D4-02/cache":"封好储备箱","D4-02/rest":"睡下了",
 	"D4-03/wake":"床边的影子不见了","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",
 	"D4-04/fixed":"楼下的警报响了","D4-04/clear":"脚步声下楼了","D4-04/bot":"侧院响了",
@@ -422,22 +434,32 @@ const RESULTS={
 	"E-01/steps":"它没跟过来","E-01/sign":"段号对上了","E-01/bridge":"过桥了",
 	"E-02/batch":"批次相符","E-02/route":"段号对上了","E-02/answer":"社区确认了人数",
 	"E-02/terminal":"车次已记下","E-02/medical":"伤情卡已交接","E-02/train":"车厢相符",
-	"E-02/board":"全员到齐","E-02/arrive":"已在 SAFE-07 登记"
+	"E-02/board":"全员到齐","E-02/arrive":"抵达 SAFE-07"
 }
 
-static func task_receipt(event: String,task: Dictionary) -> String:
+static func task_receipt(event: String,task: Dictionary,story: Dictionary={}) -> String:
+	if event=="D4-02" and task.id=="lure" and story.get("event","")==event:
+		var prep=story.get("world",{}).get("preparation",{})
+		if prep.get("lure_tested",false):
+			var turns=int(prep.get("escape_index",0))
+			return "机器狗已归位 · 记住 %d 段路"%turns if turns>0 else "机器狗已归位 · 今晚手动驾驶"
 	return RESULTS.get(event+"/"+str(task.id),task.title)
 
 static func action_words(data: Dictionary,task: Dictionary) -> String:
 	if data.five_day.event=="D4-02":
+		if task.id=="pickup" and Run.waiting(data.five_day) and not data.five_day.done.has("food"):
+			return "到驿站领设备包和面包"
 		if task.id=="fetch" and data.get("spiderbot",{}).get("packed",false): return "到车库充电座放下机器狗"
 		if task.id=="lure":
 			var s=data.five_day.get("world",{}).get("preparation",{})
-			if s.get("escape_practiced",false): return "把机器狗开回充电座"
-			if s.get("lure_tested",false): return "沿北巷走完五个路标"
+			if s.get("escape_practiced",false) or s.has("turn_back"): return "把机器狗开回充电座"
+			if s.get("lure_tested",false): return "回充，或沿北巷录制夜间路线"
 			if s.get("fetch_returned",false) and not data.get("flags",{}).get("garage_front_open",false) and int(s.get("route_index",0))<2: return "升起车库卷帘，给机器狗让路"
 		if task.id=="board_bath" and data.get("flags",{}).get("bath_window_open",false): return "合上二楼卫生间外窗"
 		if task.id=="board_latch" and data.get("flags",{}).get("garden_door_left_open",false): return "合上后门"
+	if data.five_day.event=="D3-05" and task.id=="rest":
+		var door=Work.waiting_latch(data.five_day)
+		if not door.is_empty(): return Work.CLOSE[door]+"，再上楼休息"
 	if data.five_day.event=="D3-05" and str(task.id).ends_with("_fit"):
 		var frame=str(task.id).get_slice("_",0)
 		var door=data.five_day.get("world",{}).get("reinforcement",{}).get("doors",{}).get(frame,{})
@@ -469,6 +491,7 @@ static func field_action(data: Dictionary,task: Dictionary,peer: int=0) -> Strin
 			if not care.get("lamp_fixed",false): return "睡前把手电架好"
 			if float(care.get("light_seconds",0))<=0: return "给手电换电池"
 			if care.get("rotation",{}).get("active",false): return "守到天亮"
+	if task.id=="dispose" and bundle_lost(data.five_day): return "捡回地上的污染包裹"
 	if task.id=="store" and parcel_lost(data): return "包裹掉了。循标记找回，按 E 捡起"
 	if data.five_day.event=="D1-02" and task.id=="escape":
 		var scene=data.five_day.get("world",{})
@@ -513,6 +536,10 @@ static func platform_sealed(f: Dictionary) -> bool:
 # A player choosing to wait should be directed to the receiver, not the
 # handle whose primary input is to open it.
 static func guide_station(f: Dictionary,task: Dictionary) -> String:
+	if task.get("id","")=="dispose" and bundle_lost(f): return "chicken"
+	if f.event=="D3-05" and task.get("id","")=="rest":
+		var leaf=Work.waiting_latch(f)
+		if not leaf.is_empty(): return Work.DOORS[leaf]
 	# These stations identify the physical target of the live link, not
 	# a safe place for the player to stand during the fourth night.
 	if f.event=="D4-04" and task.get("id","") in ["bot","handoff","outside","distance","signal"]: return "phone"
@@ -735,7 +762,7 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	if task.has("group"): f.branches[task.group]=task_id
 	f.holds.erase(task_id)
 	var effects=apply_effects(model,event_id,task_id,who)
-	var message=task_receipt(event_id,task)
+	var message=task_receipt(event_id,task,f)
 	if event_id=="D4-02" and task_id in ["food","water"]:
 		message=f.counter_sale.text
 	model.record_activity(current(model.data).title,task.title,int(who.id),str(task.station))
@@ -913,8 +940,12 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-01/camera": evidence(model,"group_camera","门前摄像头录像","登记表上写着「侧巷，同行：无」。录像里，三人在同一条路上。")
 		"D4-02/route": Run.refresh(model.data,who.get("online",[1]).size())
 		"D4-02/food","D4-02/water": Run.checkout(model,task_id,who.get("online",[1]).size(),int(who.id))
-		"D4-02/order": f["local_order"]={"status":"reserved","fulfillment":"community_stock","day":4}
-		"D4-02/pickup": f.local_order.status="received"; items.spiderbot=true; items.fixed_alarm=true
+		"D4-02/order":
+			if Run.reserve_case(model.data,who.get("online",[1]).size())>0:
+				publish_story_sms(model,"D4-02/linen_return","林护士","昨天那块帆布，刚好够做一副担架。食堂多烤了些面包，我托车捎到驿站了。跟设备一起拿，袋上写着 H03-17。")
+		"D4-02/pickup":
+			Run.collect_case(model.data,who.get("online",[1]).size())
+			items.spiderbot=true; items.fixed_alarm=true
 		"D4-02/cache","D4-04/cache","D5-04/cache": items.bathroom_stock=true
 		"D4-04/signal": f.branches.bot_destroyed=true; items.spiderbot=false
 		"D4-04/repair": f.branches.safe_repair_complete=true
@@ -1006,6 +1037,9 @@ static func valid(value: Variant) -> bool:
 	if not load("res://scripts/campaign/five_day_visitors.gd").valid(value.get("world",{})): return false
 	if value.get("world",{}).has("community_call") and not load("res://scripts/campaign/five_day_community_call.gd").valid(value.world.community_call): return false
 	if value.get("world",{}).has("reserve") and not load("res://scripts/campaign/five_day_reserve.gd").valid(value.world.reserve): return false
+	var prep=value.get("world",{}).get("preparation",{})
+	if not prep is Dictionary: return false
+	if prep.has("turn_back") and not load("res://scripts/campaign/five_day_robot_practice.gd").valid_turn(prep): return false
 	if value.get("world",{}).has("broadcast") and not load("res://scripts/campaign/five_day_tv.gd").valid(value.world.broadcast): return false
 	if value.get("world",{}).has("siege") and not load("res://scripts/campaign/five_day_siege.gd").valid(value.world.siege): return false
 	if value.get("world",{}).has("underground") and not load("res://scripts/campaign/five_day_underground.gd").valid(value.world.underground): return false

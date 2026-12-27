@@ -77,28 +77,9 @@ func setup(world):
 	alarm_model=w.Assets.instantiate("fixed_alarm"); w.root.add_child(alarm_model); alarm_model.name="FixedAlarmBeacon"; alarm_model.position=ALARM-Vector3.UP*.105
 	alarm_model.fit_floor_stand(1.6-.105-.57)
 	alarm_sound=AudioStreamPlayer3D.new(); w.root.add_child(alarm_sound); alarm_sound.position=ALARM; alarm_sound.stream=load("res://assets/audio/bell.wav"); alarm_sound.max_distance=ALARM_RADIUS; alarm_sound.unit_size=7; alarm_sound.volume_db=-13; alarm_sound.bus="SFX"
-	beacon=preload("res://scripts/campaign/field_hardware.gd").new()
+	beacon=preload("res://scripts/campaign/pa_box.gd").new()
 	w.root.add_child(beacon); beacon.position=ALARM; beacon.rotation.y=PI/2
-	# Keep the battery and mounting post in the room before the lamp
-	# is raised. Both poses use the same floor contact and stem.
-	var post=Node3D.new()
-	post.name="EmptyStand"
-	beacon.add_child(post)
-	post.position.y=-.105
-	for part in ["StandStem","StandFoot"]: post.add_child(alarm_model.get_node(part).duplicate())
-	beacon.plate(beacon,Vector3(0,-.2,0),Vector3(.28,.19,.19),beacon.CAST)
-	beacon.plate(beacon,Vector3(0,-.102,0),Vector3(.29,.018,.2),beacon.TRIM)
-	beacon.plate(beacon,Vector3(0,-.292,0),Vector3(.29,.018,.2),beacon.INK)
-	beacon.plate(beacon,Vector3(0,-.17,.096),Vector3(.132,.051,.003),beacon.TEAL)
-	for side in [-1,1]:
-		for n in 4: beacon.plate(beacon,Vector3(.098*side,-.156-n*.012,.098),Vector3(.045,.006,.006),beacon.INK)
-		beacon.plate(beacon,Vector3(.132*side,-.124,.097),Vector3(.01,.01,.005),beacon.GOLD)
-	beacon.print_on(beacon,Vector3(0,-.17,.098),"外  放",.035)
-	beacon.plate(beacon,Vector3(0,-.235,.097),Vector3(.22,.036,.01),beacon.INK)
-	for i in 5:
-		var bar=beacon.plate(beacon,Vector3(-.08+i*.04,-.235,.107),Vector3(.031,.024,.012),beacon.GREEN)
-		beacon.lit(bar,beacon.GREEN); bar.name="Cell"+str(i)
-	beacon.light(beacon,Vector3(.08,.27,.35),Color("ffd698"),.48,1.2)
+	beacon.build(alarm_model)
 	var box=preload("res://scripts/campaign/reserve_case.gd").new()
 	w.root.add_child(box); box.position=Space.point(c,"A02",Vector3(-11.74,.477,-28.73)); box.build()
 	w.anchor("five_lower_stock","一楼卫生间 · 应急储备",box.position+Vector3(.08,.53,0),Space.point(c,"A02",Vector3(-11.95,.57,-28.5)))
@@ -138,7 +119,7 @@ func guard(event: String,task: String,_who: Dictionary) -> String:
 	if task=="pickup" and c.model.data.five_day.local_order.get("fulfillment","")!="community_stock": return "这是社区当天现货领取点，请先在手机中预约本地应急设备。"
 	if task=="alarm" and float(c.model.data.five_day.world.preparation.get("alarm_seconds",0))<2.95: return "按住测试键，听完警报声。"
 	if task in ["cache","rest"]:
-		if not c.model.data.five_day.world.preparation.get("escape_practiced",false): return "先用机器狗走通北侧诱导通道并驶回充电座，再核对储备与休息。"
+		if not robot.completed(c.model.data.five_day.world.preparation): return "先在侧院试响，再把机器狗开回充电座。"
 		for key in ["bread","water"]:
 			if reserve.total(c.model.data,key)<c.game.players.size()*2: return "队伍人数或库存已变化，请先按每人两份补足面包和饮水。"
 		var storage=reserve.guard()
@@ -225,7 +206,7 @@ func tick(delta: float):
 	if f.event=="D4-04": reserve.refresh(); sleep.tick()
 	if f.event!="D4-02": return
 	if f.done.has("windows") and not boarding.guard("windows").is_empty(): f.done.erase("windows")
-	if f.done.has("lure") and not f.world.preparation.get("escape_practiced",false): f.done.erase("lure"); f.done.erase("cache")
+	if f.done.has("lure") and not robot.completed(f.world.preparation): f.done.erase("lure"); f.done.erase("cache")
 	robot.tick(delta)
 	Rules.Run.refresh(c.model.data,c.game.players.size())
 	reserve.refresh()
@@ -261,12 +242,8 @@ func visuals():
 	last_cell=energy
 	beacon.visible=s.get("stock_received",false)
 	if beacon.visible:
-		beacon.get_node("EmptyStand").visible=not installed
 		var remote=f.world.get("well_aid",{}).get("alarm_on",false)
-		var lamp=beacon.get_child(-1)
-		lamp.light_color=Color("ff572b") if remote else Color("ffd698")
-		lamp.light_energy=.57+.23*sin(c.public.total_time*7.) if remote else .48
-		for i in 5: beacon.get_node("Cell"+str(i)).visible=float(s.get("alarm_energy",100))>20*i
+		beacon.display(installed,remote,float(s.get("alarm_energy",100)),float(c.public.total_time))
 	if powered:
 		if not alarm_sound.playing: alarm_sound.play()
 	elif alarm_sound.playing: alarm_sound.stop()

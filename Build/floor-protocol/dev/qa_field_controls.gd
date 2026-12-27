@@ -120,6 +120,15 @@ func run():
 	c.public.five_day.world.preparation.alarm_energy=77.
 	c.public.five_day.world.well_aid.alarm_on=false; await create_timer(.35).timeout
 	check(control_named("开外放")!=null and not control_named("更换备用电池").visible,"live alarm state removes the battery key when the level recovers")
+	check(c.field_panel.keys[KEY_1]==control_named("开外放") and c.field_panel.keys[KEY_2]==control_named("更换备用电池"),"the keys operate the physical controls, never a duplicate list")
+	await capture_view("alarm-full")
+	c.public.five_day.world.preparation.alarm_energy=0.
+	c.public.supplies.battery=0
+	await create_timer(.35).timeout
+	check(not c.field_panel.keys[KEY_1].visible and not c.field_panel.keys[KEY_2].visible,"no offer without power or a spare")
+	await capture_view("alarm-empty")
+	await press(KEY_1); await press(KEY_2)
+	check(c.panel.visible and c.modal_key=="five_fixed_alarm","inactive keys cannot close the unit or send an action")
 	await press(KEY_ESCAPE); check(not c.panel.visible,"return to view after checking the alarm")
 	check(await inserts(),"all interactive inserts reached their final inspection")
 	c.model.data.five_day.event="D5-07"

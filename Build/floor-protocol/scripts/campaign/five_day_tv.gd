@@ -21,6 +21,7 @@ var replay_kind="main"
 var bindings=[]
 var screens=[]
 var sessions={}
+var consenting_party={}
 var pulse=0.0
 var record_page=0
 var reading=false
@@ -33,6 +34,7 @@ var record_complete_view=false
 var cinema=preload("res://scripts/campaign/five_day_tv_camera.gd").new()
 var cinema_sessions={}
 var south_tv: MeshInstance3D
+var silver=preload("res://scripts/campaign/television_silver.gd").new()
 
 static func screen_surfaces(node: MeshInstance3D) -> Array:
 	var cached=node.get_meta("startup_tv_surfaces",{})
@@ -50,6 +52,9 @@ static func screen_surfaces(node: MeshInstance3D) -> Array:
 func setup(world):
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("television")
 	w=world; c=w.c; sessions={}
+	silver.fitted=0
+	consenting_party.clear()
+	if c.game.authority: c.model.tv_lamps=[]
 	# Reuse the indexed A02 television mesh; the third bedroom lacked a set.
 	south_tv=c.map.get_node("Buildings/A02/TV_04").duplicate(0)
 	south_tv.name="TV_FiveDaySouth"; w.root.add_child(south_tv)
@@ -97,6 +102,9 @@ func programme_shots() -> Array: return Film.shots(c.model.data.five_day.codes)
 
 func initialize(event: String):
 	if event!="D5-01": return
+	sessions.clear()
+	consenting_party.clear()
+	c.model.tv_lamps=[]
 	c.model.data.five_day.world["broadcast"]={"elapsed":0.0,"receipts":{},"finished":false}
 	c.model.data.power=100.0
 
@@ -122,18 +130,70 @@ func watching_tv(id: int) -> bool:
 			if forward.dot((at-eye).normalized())>.75: return true
 	return false
 
+# Consenting to sign off lives on a current reading session, never on
+# the saved recording. A new viewer inherits neither a lamp nor a vote.
+func live_reader(id: int) -> bool:
+	var session=sessions.get(id,{})
+	var p=c.game.players.get(id)
+	if session.is_empty() or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return false
+	if session.token!=c.member_tokens.get(id,"!") or session.token.is_empty(): return false
+	return float(c.model.data.total_time)-float(session.at)<=.65
+
+func panel_lights() -> Array:
+	var on=[]
+	for id in c.game.players:
+		if sessions.get(id,{}).get("signoff",false) and live_reader(id) and qualified(id): on.append(int(id))
+	return on
+
+# The numbers printed on a set of remotes must agree. A change of
+# audience never promotes an earlier minority vote into a unanimous one.
+func refresh_lamps():
+	if consenting_party.is_empty(): return
+	var changed=consenting_party.size()!=c.game.players.size()
+	for id in consenting_party:
+		if not c.game.players.has(id) or c.member_tokens.get(id,"")!=consenting_party[id]:
+			changed=true
+			break
+	if changed or state().get("finished",true) or c.model.data.five_day.event!="D5-01":
+		for seat in sessions.values(): seat.erase("signoff")
+		c.model.tv_lamps=[]
+	else:
+		c.model.tv_lamps=panel_lights()
+	if c.model.tv_lamps.is_empty(): consenting_party.clear()
+
+func agree(id: int,on: bool):
+	# An early cut is distinct from solo playback. Do not end a shared
+	# screening on a disconnect, a timeout, or a single viewer's last cue.
+	var s=state()
+	if c.model.data.five_day.event!="D5-01" or s.finished or c.model.data.five_day.done.has("broadcast"): return
+	refresh_lamps()
+	if not live_reader(id) or c.game.players.size()<2 or not qualified(id): return
+	if bool(sessions[id].get("signoff",false))==on: return
+	if on and consenting_party.is_empty():
+		for peer in c.game.players: consenting_party[peer]=c.member_tokens.get(peer,"")
+	sessions[id].signoff=on
+	refresh_lamps()
+	if on and c.model.tv_lamps.size()==c.game.players.size(): sign_off(id)
+
+func sign_off(id: int):
+	state().elapsed=LEAD+duration()
+	state().finished=true
+	refresh_lamps()
+	request(id,"confirm","")
+
 func request(id: int,action: String,value: String):
 	if state().is_empty(): return
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
+	if action=="signoff":
+		if value in ["yes","no"]: agree(id,value=="yes")
+		return
 	if action=="end_reading":
 		# Only a local solo reader with all twelve genuine receipts can
 		# dismiss the remaining film. A private page never advances a lobby.
 		if id!=1 or not solo_reading() or not qualified(id) or state().finished: return
 		if c.model.data.five_day.event!="D5-01" or c.model.data.five_day.done.has("broadcast"): return
-		state().elapsed=LEAD+duration()
-		state().finished=true
-		request(id,"confirm","")
+		sign_off(id)
 		return
 	if action=="cinema_stop": cinema_sessions.erase(id); return
 	if action=="cinema":
@@ -149,11 +209,19 @@ func request(id: int,action: String,value: String):
 		var held=time<duration() or lens.get("window",false)
 		lens.window=value=="window" and time>=0 and held and not sessions.has(id)
 		return
-	if action=="stop": sessions.erase(id); return
-	if action=="read":
+	if action=="stop":
+		sessions.erase(id)
+		refresh_lamps()
+		return
+	if action=="pulse" and live_reader(id):
+		sessions[id].at=float(c.model.data.total_time)
+		return
+	if action=="read" or action=="pulse":
+		# A stalled client can resume the current panel on its next heartbeat.
+		# Waiting time and earlier consent never count towards that fresh read.
 		if not value.is_valid_int() or int(value)<0 or int(value)>=programme_shots().size(): return
 		sessions[id]={"token":c.member_tokens.get(id,""),"page":int(value),"at":float(c.model.data.total_time)}
-	elif action=="pulse" and sessions.has(id) and sessions[id].token==c.member_tokens.get(id,"!"): sessions[id].at=float(c.model.data.total_time)
+		refresh_lamps()
 	elif action=="confirm":
 		if c.model.data.five_day.event!="D5-01" or c.model.data.five_day.done.has("broadcast"): return
 		var reason=guard()
@@ -195,20 +263,21 @@ func tick(delta: float):
 	if c.model.data.five_day.event=="D5-01":
 		s.elapsed=minf(LEAD+duration()+TAIL,float(s.elapsed)+delta); s.finished=float(s.elapsed)>=LEAD+duration()
 		if not s.finished: c.model.data.power=maxf(2,float(c.model.data.power))
+	if not sessions.is_empty():
+		for peer in sessions.keys():
+			if not live_reader(peer): sessions.erase(peer)
 	for id in c.game.players:
 		var p=c.game.players[id]
-		if p.downed or p.hidden or p.traversing: sessions.erase(id); continue
+		if p.downed or p.hidden or p.traversing: continue
 		var r=receipt(int(id))
 		if r.is_empty(): continue
 		var session=sessions.get(id,{})
 		if not session.is_empty():
-			if session.token!=c.member_tokens.get(id,"!") or float(c.model.data.total_time)-float(session.at)>.65: sessions.erase(id)
-			else:
-				var key=str(session.page); var shot=programme_shots()[int(session.page)]
-				r.reading[key]=minf(60,float(r.reading.get(key,0))+clampf(delta,0,.25))
-				if float(r.reading[key])>=read_time(shot) and int(shot.id) not in r.seen: r.seen.append(int(shot.id)); w.commit()
-				# A tuner covers the live set. Credit only the displayed preset.
-				continue
+			var key=str(session.page); var shot=programme_shots()[int(session.page)]
+			r.reading[key]=minf(60,float(r.reading.get(key,0))+clampf(delta,0,.25))
+			if float(r.reading[key])>=read_time(shot) and int(shot.id) not in r.seen: r.seen.append(int(shot.id)); w.commit()
+			# A tuner covers the live set. Credit only the displayed preset.
+			continue
 		if c.model.data.five_day.event!="D5-01" or float(s.elapsed)<LEAD or float(s.elapsed)>LEAD+duration() or not (watching_tv(int(id)) or cinematic_viewer(int(id))): continue
 		# Split boundary frames between the sections actually shown. A stalled
 		# rendering frame cannot grant several seconds of unobserved material.
@@ -218,6 +287,7 @@ func tick(delta: float):
 			if overlap<=0: continue
 			var key=str(int(shot.id)); r.seconds[key]=float(r.seconds.get(key,0))+overlap
 			if float(r.seconds[key])>=float(shot.end)-float(shot.start)-.3 and int(shot.id) not in r.seen: r.seen.append(int(shot.id)); w.commit()
+	refresh_lamps()
 	# The programme and each real viewing/reading receipt are the evidence.
 	# Once everyone has received it, the existing guarded submission finishes
 	# the narrative task without asking players to register the same fact.
@@ -292,8 +362,14 @@ func read_headlines():
 	if is_instance_valid(tuner) and tuner.is_inside_tree(): tuner.play_digest()
 
 func finish_reading():
-	c.request("five_broadcast","end_reading","")
-	if c.public.five_day.done.has("broadcast") and c.modal_key=="five_broadcast_record": c.close_panel()
+	var party=c.game.players.size()>=2
+	if not party:
+		c.request("five_broadcast","end_reading","")
+		if c.public.five_day.done.has("broadcast") and c.modal_key=="five_broadcast_record": c.close_panel()
+		return
+	if not is_instance_valid(tuner) or not tuner.finish.visible or c.modal_key!="five_broadcast_record": return
+	tuner.closing=not tuner.agreed
+	c.request("five_broadcast","signoff","yes" if tuner.closing else "no")
 
 func browse_complete_record():
 	record_complete_view=true
@@ -362,6 +438,7 @@ func visuals():
 	cinema.visuals()
 	var s=c.public.five_day.world.get("broadcast",{})
 	set_signal(not s.is_empty() and float(c.public.power)>0,s.get("finished",false))
+	if last_signal=="off": silver.sync(c.home_lighting,bindings)
 	if s.is_empty(): return
 	if last_signal=="live":
 		var elapsed=float(s.elapsed)-LEAD
@@ -374,7 +451,10 @@ func visuals():
 				elif absf(ready_video.stream_position-elapsed)>.4: ready_video.stream_position=elapsed
 			ready_video.paused=c.paused or c.failure or elapsed<0 or elapsed>=duration()
 	if c.modal_key=="five_broadcast_record" and c.panel.visible:
-		if reading and float(c.public.total_time)>=pulse: pulse=float(c.public.total_time)+.2; c.request("five_broadcast","pulse","")
+		if is_instance_valid(tuner) and tuner.closing and s.get("finished",false) and c.public.five_day.done.has("broadcast"):
+			c.close_panel()
+			return
+		if reading and float(c.public.total_time)>=pulse: pulse=float(c.public.total_time)+.2; c.request("five_broadcast","pulse",str(record_page))
 		update_record_controls(s,Film.shots(c.public.five_day.codes))
 	elif reading: reading=false; c.request("five_broadcast","stop","")
 

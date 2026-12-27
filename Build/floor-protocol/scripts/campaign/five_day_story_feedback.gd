@@ -119,6 +119,10 @@ static func record(model,event: String,task: String,narrative: String,who: Dicti
 	var key=event+"/"+task
 	if key in ["D1-04/incoming","D1-04/callback"]: return {"activity":"","speech":[]}
 	var speech=SPOKEN.get(key,[])
+	# Only the resident who phoned from the box already heard this line.
+	# Keep the receipt and a different operator's first chance to hear it.
+	if key=="D2-04/onsite": speech=SPOKEN["D2-04/isolate"]
+	if key=="D2-04/isolate" and who.get("token","") in model.data.five_day.world.get("alley",{}).get("callbacks",[]): speech=[]
 	if key=="D3-03/share":
 		var memory=model.data.five_day.world.get("pizza",{}).get("souvenir")
 		var album=preload("res://scripts/campaign/booth_album.gd")

@@ -51,6 +51,7 @@ static func effects(ids: Array) -> Dictionary:
 		paths[key]="res://assets/audio/%s.wav" % key
 	for key in ["bag_open","bag_close","cloth","switch","battery_insert","bandage","recorder_arm","scanner","pickup","work","step_metal","step_heavy","step_scrape"]:
 		paths[key]="res://assets/audio/%s.wav" % key
+	for key in ["lift_drive","lift_seal","drawer_slide","drawer_catch","case_clasp","foil_press"]: paths[key]="res://assets/night_round/"+key+".wav"
 	for key in ["metro_arrival","metro_chime","metro_depart"]: paths[key]="res://assets/audio/"+key+".wav"
 	var field=[
 		"spindle_stop","spindle_return","door_knock","door_pound","locker_tap","locker_rattle",
@@ -356,7 +357,7 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
-	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
+	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","lift_seal","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 
 static func chapter_music(view: Dictionary) -> Dictionary:

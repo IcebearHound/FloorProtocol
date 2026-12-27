@@ -933,7 +933,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await capture_endpoint("counter-pass")
 		if task_id=="train" and OS.get_environment("FLOOR_PROTOCOL_PLATE_CLOSEUP")=="1":
 			await step(195)
-			if not check(c.public.five_day.done.has("train") and c.modal_key=="five_evac_record","reading the real plate through F is enough to verify it"): return false
+			if not check(c.public.five_day.done.has("train") and c.modal_key=="five_evac_record","reading the real plate through Q is enough to verify it"): return false
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)
 			return check(not c.panel.visible,"finishing the inspection returns to the doorway")
 		insert=task_id=="answer"
@@ -999,6 +999,19 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not check(c.five_day.hint(aimed).contains(bill.price),"the E prompt quotes the real split before taking the sack"): return false
 		if task_id=="pickup":
 			if not check(gear.stock.is_visible_in_tree() and gear.stock.ticket.text==str(c.public.five_day.local_order.number).trim_prefix("LOCAL-"),"the open case bears this household's pickup number"): return false
+			var dispatch=c.five_day.dispatch
+			var owed=c.State.FiveDay.Run.at_desk(c.public,game.players.size())
+			var bag=dispatch.gift
+			var ready=is_instance_valid(bag) and bag.is_visible_in_tree()
+			if not check(ready==(owed>0),"bread is on the desk only for an outstanding H03-17 reservation"): return false
+			if not check(c.five_day.hint(aimed).contains("面包")==ready,"the pickup label matches the actual bag on the pan"): return false
+			if ready:
+				var charge=dispatch.balance
+				var tag=bag.find_children("*","Label3D",true,false)
+				var extra=c.five_day.delivery.station_parcel
+				var base=dispatch.counter.to_local(extra.global_position).y+extra.get_meta("contact_size").y+.003 if is_instance_valid(extra) and extra.visible else .24
+				if not check(tag.size()==1 and tag[0].text=="H03-17" and dispatch.second.visible==(owed>1),"paper label and loaves match this order"): return false
+				if not check(absf(bag.position.y-base-.344)<.001 and charge.reading>.1 and charge.pan.position.y==0.,"paper sack rests on the loaded scale, above any other parcel"): return false
 		await capture_endpoint("counter-"+task_id)
 	if event=="D3-06" and task_id=="face" and OS.get_environment("FLOOR_PROTOCOL_WINDOW_E")!="1":
 		if not check(p.effective_flashlight() and not c.public.five_day.world.night.face_started,"first glance alone cannot reveal the window"): return false
@@ -1589,12 +1602,13 @@ func boundary_checkpoint(event: String) -> bool:
 	var selected=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false)
 	if event not in selected and "all" not in selected: return true
 	if not check(current_endpoint()==event,"optional real checkpoint is at natural boundary: "+event): return false
-	await save_checkpoint(event)
+	var saved=await save_checkpoint(event)
+	if not check(saved,"requested route checkpoint exists: "+event): return false
 	return check(not c.paused and not game.ui_block and not c.failure,"actual pause save returns to playable boundary: "+event)
-func save_checkpoint(tag: String=""):
+func save_checkpoint(tag: String="") -> bool:
 	# Use the real pause menu so partial route recovery retains the actual pose
 	# and personal inventory, as well as the task progress already autosaved.
-	if not await acknowledge_items(): return
+	if not await acknowledge_items(): return false
 	# Preparation sleep immediately starts the next night's visible dream.
 	# Let that real scene finish before requesting a playable pause save.
 	for i in 600:
@@ -1604,26 +1618,31 @@ func save_checkpoint(tag: String=""):
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if c.panel.visible and c.modal_key!="pause" and not c.failure:
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	if c.failure or not c.actions.talking.is_empty(): return
-	if game.ui_block and not (c.panel.visible and c.modal_key=="pause"): return
+	if c.failure or not c.actions.talking.is_empty(): return false
+	if game.ui_block and not (c.panel.visible and c.modal_key=="pause"): return false
 	if not (c.panel.visible and c.modal_key=="pause"):
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
-	if not check(c.panel.visible and c.modal_key=="pause","normal pause menu opens for route checkpoint"): return
+	if not check(c.panel.visible and c.modal_key=="pause","normal pause menu opens for route checkpoint"): return false
 	var save_button: Button
 	for button in c.panel_body.find_children("*","Button",true,false):
 		if button.text=="保存进度": save_button=button; break
-	if not check(is_instance_valid(save_button) and not save_button.disabled,"actual pause menu exposes Save"): return
+	if not check(is_instance_valid(save_button) and not save_button.disabled,"actual pause menu exposes Save"): return false
 	save_button.pressed.emit(); await step(3)
 	var data=JSON.parse_string(FileAccess.get_file_as_string(c.model.save_path))
 	var token=c.member_tokens.get(1,"")
 	check(data is Dictionary and data.get("members",{}).has(token) and data.five_day.event==c.public.five_day.event,"actual saved route contains host identity, pose and current event")
+	var wrote=false
 	if data is Dictionary:
 		var prefix="continuous-checkpoint-" if failures.is_empty() else "continuous-failed-checkpoint-"
 		var own_result=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
-		if own_result.is_empty(): FileAccess.open("res://qa/"+prefix+current_endpoint()+".json",FileAccess.WRITE).store_string(JSON.stringify(data))
-		if not own_result.is_empty():
-			FileAccess.open(own_result.get_basename()+("-"+tag if not tag.is_empty() else "")+"-save.json",FileAccess.WRITE).store_string(JSON.stringify(data))
+		var path="res://qa/"+prefix+current_endpoint()+".json" if own_result.is_empty() else own_result.get_basename()+("-"+tag if not tag.is_empty() else "")+"-save.json"
+		var snapshot=FileAccess.open(path,FileAccess.WRITE)
+		if check(snapshot!=null,"can open route checkpoint: "+path):
+			wrote=snapshot.store_string(JSON.stringify(data))
+			snapshot.close()
+			check(wrote,"wrote real route checkpoint: "+path)
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	return wrote
 func capture_endpoint(tag: String="endpoint"):
 	if DisplayServer.get_name()=="headless": return
 	var result_path=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
@@ -1715,6 +1734,9 @@ func capture_medical_processing(original_token: String) -> bool:
 func train_ride_assertions(with_card: bool=false) -> bool:
 	await process_frame
 	var e=c.five_day.evacuation; var ride=e.ride; var s=c.public.five_day.world.evacuation
+	var gear=e.keepsake
+	if not check(is_instance_valid(gear.umbrella) and gear.umbrella.get_parent()==e.train_frame and gear.umbrella.is_visible_in_tree(),"the red umbrella moves with the occupied train, not the decoy on the platform"): return false
+	if with_card and not check(not gear.lamp.emission_enabled and e.door_open==0.,"release lamp is out once both real leaves have closed"): return false
 	var ok=check(ride.seats.size()==8 and s.get("seats",{}).size()==s.manifest.size(),"actual original carriage assigns an existing cushion to each boarded identity")
 	for id in game.players:
 		var passenger=game.players[id]; var index=ride.slot(c.public,int(id))
@@ -1950,6 +1972,7 @@ func route():
 			if not check(c.public.five_day.branches.get("glass_repaired",false),"a broken side window must be repaired before leaving"): return
 		elif not check(not c.public.five_day.branches.get("glass_repaired",false),"the intact window needs no shards or replacement glass"): return
 		if not check(c.public.five_day.event=="D2-02","continuous route reaches laundry after actual delivery and angle-preview installation"): return
+		if not await boundary_checkpoint("D2-02"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D2-02": return
 	# The normal walk to Laundry can be long after the original courier work.
 	# Use carried rations and water via the existing backpack, before departure.
@@ -1999,6 +2022,7 @@ func fuel_route():
 			if not check(model.has_node("FoldedFixedStrap/ShortFreeEnd") and p.arm_motion.hand.visible() and p.arm_motion.grip_error<.002,"loose end passes through the buckle and the rolled band rests on a palm"): return
 			await capture_endpoint("fuel-held-strap")
 	if not check(c.public.five_day.event=="D2-04","continuous fuel route physically moves crate, isolates inspection area and charges received power"): return
+	if not await boundary_checkpoint("D2-04"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D2-04": await alley_route()
 func secure_alley() -> bool:
 	return await physical("wedge",false)
@@ -2025,6 +2049,7 @@ func alley_route():
 	if not await physical("escape",false): return
 	if not await physical("rest"): return
 	if not check(c.public.five_day.event=="D3-01","actual repair, reveal, sprint and safe road lead into third day"): return
+	if not await boundary_checkpoint("D3-01"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D3-01": await hospital_route()
 func hospital_route():
 	if c.public.five_day.event=="D3-01":
@@ -2050,6 +2075,7 @@ func hospital_route():
 		if not check(not c.model.flag("home_door_open"),"real door closes with donating player indoors"): return
 		if c.public.five_day.event=="D3-01" and not await physical("close",false): return
 		if not check(c.public.five_day.event=="D3-02","actual hospital callback and canvas handover start hospital supply story"): return
+		if not await boundary_checkpoint("D3-02"): return
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D3-02": return
 	if not await drink_water(): return
 	for task in ["cargo","trolley","lane","label","wheelchair","door","extension","surface","supplies","record","kit"]:
@@ -2057,6 +2083,7 @@ func hospital_route():
 		if task=="kit" and not await Survival.hospital_fill(self): return
 		if not await physical(task): return
 	if not check(c.public.five_day.event=="D3-03","actual hospital supply trolley, wheelchair, isolation and nurse demonstration finish third-day hospital"): return
+	if not await boundary_checkpoint("D3-03"): return
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D3-03": await third_day_route()
 func switch_on_workroom(room: String,standing: Vector3) -> bool:
 	var lighting=c.home_lighting; var key_name=lighting.PREFIX+room
@@ -2171,6 +2198,7 @@ func third_day_route():
 					if not p.flashlight: dispatched_key(KEY_F); dispatched_key(KEY_F,false); await step(3)
 			if not await physical(task): return
 		if not check(c.public.five_day.event=="D4-01","actual night breach, wrapped cargo, repairs, sleep and window reveal reach fourth day"): return
+		if not await boundary_checkpoint("D4-01"): return
 		if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")!="D4-01": await fourth_day_visit_route()
 func fourth_day_visit_route():
 	if not check(DisplayServer.get_name()!="headless","fourth-day independent camera evidence requires actual rendering"): return
@@ -2186,14 +2214,17 @@ func fourth_day_visit_route():
 		await exit_dialogue()
 	if not await physical("slit"): return
 	check(c.public.five_day.event=="D4-02","actual group callback, stored optical replay, rejection and physical departure unlock procurement")
+	if not await boundary_checkpoint("D4-02"): return
 	if wants_after("D4-02"): await fourth_day_procurement_route()
 func pin_supply_stop() -> bool:
 	var f=c.public.five_day
 	var first=""
 	for stop in ["food","water","pickup"]:
 		var button=c.panel_body.find_child("Supply_"+stop,true,false)
-		if not check(is_instance_valid(button)!=f.done.has(stop),"home shows only outstanding stop: "+stop): return false
-		if first.is_empty() and not f.done.has(stop): first=stop
+		var included=stop=="food" and c.State.FiveDay.Run.covers_food(c.public,game.players.size())
+		var open=not f.done.has(stop) and not included
+		if not check(is_instance_valid(button)==open,"home shows only outstanding stop: "+stop): return false
+		if first.is_empty() and open: first=stop
 	var target=func(): return c.panel_body.find_child("Supply_"+first,true,false)
 	var station=c.five_day.physical_key(c.State.FiveDay.find_task(c.public,first).station)
 	if not await opening_click(target.call(),"pin "+first,target): return false
@@ -2207,7 +2238,7 @@ func pin_supply_stop() -> bool:
 	return true
 
 func fourth_day_procurement_route():
-	if c.public.five_day.done.has("lure") and c.public.five_day.world.preparation.get("escape_practiced",false):
+	if c.public.five_day.done.has("lure") and c.five_day.preparation.robot.completed(c.public.five_day.world.preparation):
 		await fourth_day_storage_and_sleep(); return
 	if not c.public.five_day.done.has("route") and not await phone("route"): return
 	var gate=c.public.five_day.world.get("camp",{})
@@ -2222,12 +2253,32 @@ func fourth_day_procurement_route():
 			if not await walk_line("inside House Wi-Fi range for community reservation",point("home_door")+Vector3(0,0,-.9)): return
 		if not check(c.phone_power.online(),"actual network permits community reservation"): return
 		if not await phone("order"): return
-	if not c.public.five_day.done.has("food"):
+	var delivered=c.State.FiveDay.Run.covers_food(c.public,game.players.size()) and OS.get_environment("FLOOR_PROTOCOL_BAKERY_ONLY")!="1"
+	if delivered:
+		for source in c.targets:
+			if str(source).begins_with("water_HouseA_") and not c.Nutrition.drawn(c.model.data,p.peer_id,source):
+				if not await Survival.fill(self,source,"household bottle before taking the short route to dispatch"): return
+				break
+	elif not c.public.five_day.done.has("food"):
 		if not await physical("food"): return
 		if not await Survival.diner_fill(self): return
 	if not await Survival.bottle(self,"original bottle before community equipment collection",45,false): return
 	if not c.public.five_day.done.has("water") and not await physical("water"): return
-	if not c.public.five_day.done.has("pickup") and not await physical("pickup"): return
+	if not c.public.five_day.done.has("pickup"):
+		var gift=c.State.FiveDay.Run.at_desk(c.public,game.players.size())
+		var paid=c.social.money()
+		var packed=int(c.model.data.supplies.get("bread",0))
+		if not await physical("pickup"): return
+		if not check(int(c.model.data.supplies.get("bread",0))==packed+gift and c.social.money()==paid,"hardware counter hands over reserved bread exactly once at no charge"): return
+		if gift>0:
+			var dispatch=c.five_day.dispatch
+			if not check(not dispatch.gift.visible and c.public.five_day.local_order.loaves_received==gift,"parcel and receipt agree after E"): return
+			if not c.five_day.delivery.station_parcel.visible:
+				for i in 63:
+					if dispatch.balance.elapsed>=dispatch.balance.DAMP: break
+					await step()
+				if not check(is_zero_approx(dispatch.balance.reading) and is_equal_approx(dispatch.balance.pan.position.y,dispatch.balance.REST),"empty scale and spring return to zero after the bread pickup"): return
+				await capture_endpoint("bread-removed")
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_TASK_STOP")=="pickup":
 		check(c.public.five_day.world.preparation.stock_received,"actual community procurement and same-day pickup completed"); return
 	if int(c.model.data.supplies.get("food",0))>0 and not await preparation_meal(): return
@@ -2552,6 +2603,7 @@ func fourth_day_intrusion_route():
 	if not await wait_story_fact("D4-03","live"): return
 	if not check(c.public.five_day.event=="D4-04","actual nightmare, entrance replay and door optics lead to lure night"): return
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	if not await boundary_checkpoint("D4-04"): return
 	if wants_after("D4-04"): await fourth_day_lure_route()
 
 func remote_robot() -> bool:
@@ -2641,7 +2693,11 @@ func fourth_day_lure_route():
 		await capture_endpoint("lure-yard-outside")
 	if not c.public.five_day.done.has("distance"):
 		if not await remote_robot(): return
-		for i in c.five_day.lure.AWAY.size():
+		var start_at=0
+		if OS.get_environment("FLOOR_PROTOCOL_NIGHT_ASSIST")=="1":
+			if not await use_recorded_turns(): return
+			start_at=int(c.public.five_day.world.lure.get("away_index",0))
+		for i in range(start_at,c.five_day.lure.AWAY.size()):
 			if not await robot_drive("night north lure point "+str(i+1),c.five_day.lure.AWAY[i],i==c.five_day.lure.AWAY.size()-1): return
 		for i in 2400:
 			if c.five_day.lure.guard("D4-04","distance",{"id":1}).is_empty(): break
@@ -2838,7 +2894,7 @@ func fifth_day_blueprint_route():
 		if not await walk_target("original lower tool cabinet",c.five_day.underground.CABINET,point("blue_folder")): return
 		await aim(c.targets[c.five_day.underground.CABINET]); key(KEY_E); key(KEY_E,false); await step(120)
 		var u=c.five_day.underground
-		if not check(not c.panel.visible and u.drawer_ready(),"normal F slides out the real lower drawer with no menu"): return
+		if not check(not c.panel.visible and u.drawer_ready(),"normal E slides out the real lower drawer with no menu"): return
 		await aim(u.archive.get_node("FolderFront"))
 		if not check(c.aim()==u.CABINET,"the protruding blue file is itself reachable"): return
 		key(KEY_E); key(KEY_E,false); await step(15)
@@ -3186,16 +3242,21 @@ func fifth_day_refuge_route():
 		await process_frame
 		if DisplayServer.get_name()!="headless": await RenderingServer.frame_post_draw
 		if not check(c.ui.visible and not threshold.visible and not threshold.glass.playing,"first rendered standing view restores HUD and stops the light and steps"): return
-		if "rest" in OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false): await save_checkpoint("rest")
+		if "rest" in OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS").split(",",false):
+			var saved_rest=await save_checkpoint("rest")
+			if not check(saved_rest,"requested checkpoint after rising from watch"): return
 		await aim(c.five_day.station_target("bath")); key(KEY_E); key(KEY_E,false); await step(240)
 		if not check(watch.sleeping() and watch.overlay.visible and not c.crosshair.visible and not c.objective_hud.visible and c.prompt.text.is_empty(),"rest projection replaces the task and interaction prompts"): return
+		var grip=c.door_pivot("bath_door").get_node("ReturnSpring")
+		if not check(threshold.spring==grip and grip.material_overlay==threshold.reflection and grip.held>0. and absf(grip.held-threshold.pressure(threshold.last))<.0004,"the real inside spindle dips against its stop on the shared watch beat"): return
 		await capture_endpoint("watch-midnight")
 		key(KEY_F,true,true); await step(15)
 		await capture_endpoint("watch-shadow")
 		await step(118)
+		if not check(is_zero_approx(grip.held),"the spindle springs back before the water starts again"): return
 		await capture_endpoint("watch-empty")
 		key(KEY_F,false,true); await step(167)
-		if not check(c.ui.visible and not watch.overlay.visible and not threshold.visible and not c.five_day.media.drip.playing,"dawn extinguishes the threshold, eyelids and bedside sound and restores the HUD"): return
+		if not check(c.ui.visible and not watch.overlay.visible and not threshold.visible and not c.five_day.media.drip.playing and grip.material_overlay==null and not is_instance_valid(threshold.spring),"dawn extinguishes the threshold, eyelids and bedside sound and restores the HUD"): return
 		if not check(c.public.five_day.event=="E-01" and c.public.five_day.injury.treated,"actual medical supplies, stable dressing, record, comfort and consent rotation reach dawn"): return
 		if not await boundary_checkpoint("E-01"): return
 		if wants_after("E-01"): await dawn_evacuation_route()
@@ -3359,10 +3420,17 @@ func dawn_evacuation_route():
 			if not textbox_after_action("board"): return
 			if not await train_ride_assertions(): return
 			await capture_endpoint("train-boarded")
+		var cabin_inspect=OS.get_environment("FLOOR_PROTOCOL_QA_CARRIAGE")=="1"
+		var cabin_phases=[2.5,12.,33.]
 		var card_captured=false
 		for i in 2400:
 			if c.public.stage=="intake" or c.failure: break
 			await step()
+			if cabin_inspect and c.public.stage=="home" and not cabin_phases.is_empty() and float(c.public.five_day.world.evacuation.ride_seconds)>=cabin_phases[0]:
+				var mark=cabin_phases.pop_front()
+				if mark==12.: p.apply_mouse_look(Vector2(175,0)); await step(3)
+				await capture_endpoint("carriage-"+str(int(mark)))
+				if mark==12.: p.apply_mouse_look(Vector2(-175,0))
 			if c.public.stage=="home" and not card_captured and float(c.public.five_day.world.evacuation.ride_seconds)>=6:
 				card_captured=true
 				if not await train_ride_assertions(true): return
@@ -3530,6 +3598,7 @@ func safe07_observe(tag: String,phase: String,id: int,token: String) -> Dictiona
 func safe_intake_route():
 	var safe=c.safe07; var id=game.multiplayer.get_unique_id(); var token=str(c.member_tokens.get(id,""))
 	if not check(game.local_player==p and p.peer_id==id and c.map_kind=="intake" and c.public.stage=="intake" and token.length()==64,"actual local arrival owns stable SAFE-07 profile"): return
+	if not check(not safe.fittings.spare.is_visible_in_tree() and safe.fittings.breakfast.text.contains("12"),"one chipped cup at dinner"): return
 	var arrival_injury=c.model.data.get("five_day",{}).get("injury",{}).duplicate(true)
 	safe07_evidence={"schema":1,"arrival_stage":str(c.public.stage),"id":id,"token":token,"arrival_injury":arrival_injury,"arrival_health":p.health,"arrival_nutrition":c.model.data.get("nutrition",{}).get(str(id),{}).duplicate(true),"actions":[]}
 	if not check(not safe07_read_profile(token).is_empty(),"original SAFE-07 live assignment creates this identity's personal profile"): return
@@ -3672,6 +3741,7 @@ func safe_intake_route():
 	var moved=p.global_position.distance_to(wake_position)>.2
 	if not check(moved and c.public.stage=="morning" and game.local_player==p and c.member_tokens.get(id,"")==token and not game.ui_block,"ordinary movement responds after SAFE-07 natural wake for same original player"): return
 	safe07_evidence["morning"]={"stage":str(c.public.stage),"model_time":float(c.model.data.total_time),"wake_age":wake_age,"sleep_duration":float(scene.duration),"sleeping":c.life_view.sleeping,"ui_block":game.ui_block,"camera_current":p.camera.current,"same_token":c.member_tokens.get(id,"")==token,"actual_movement_restored":moved,"failure":c.failure}
+	if not await boundary_checkpoint("morning"): return
 	# Top-level run() now reaches morning and keeps its ordinary pause-menu save
 	# and endpoint screenshot. Do not invoke save_checkpoint() while sleeping.
 
@@ -3747,11 +3817,11 @@ func morning_to_facility():
 	if not c.public.evidence.has("morning_list"):
 		if not await safe07_walk_anchor("breakfast",Vector3(0,0,-1)): return
 		if not await walk_line("morning counter",c.map.to_global(Vector3(0,0,-3.76))): return
-		if not check(safe.serving_bowls[0].visible,"the extra breakfast is still on the rack"): return
+		if not check(safe.serving_bowls[0].visible and safe.fittings.spare.is_visible_in_tree(),"the extra breakfast is still on the rack and a second chipped cup appeared behind it"): return
 		var choice="withdraw" if OS.get_environment("FLOOR_PROTOCOL_BREAKFAST")=="withdraw" else "list"
 		if not check(not safe.actors[1].is_visible_in_tree() and not safe.actors[0].is_visible_in_tree() and not c.actions.conversation("medical"),"no overnight doctor or clerk visible or able to greet players from a closed desk"): return
 		if not await morning_conversation("meal",choice): return
-		if not check(c.public.evidence.has("morning_list") and safe.serving_bowls[0].visible==(choice=="list"),"chosen meal and visible serving agree"): return
+		if not check(c.public.evidence.has("morning_list") and safe.serving_bowls[0].visible==(choice=="list") and safe.fittings.spare.is_visible_in_tree()==(choice=="list"),"chosen meal, count and visible serving agree"): return
 		if not await walk_line("return to lobby",c.map.to_global(Vector3(0,0,-1))): return
 	if not c.public.evidence.has("morning_log"):
 		var reader=c.map.to_local(c.targets.morning_log.global_position); reader.y=0; reader.z=-.72
@@ -4066,11 +4136,35 @@ func robot_drive(label: String,to: Vector3,allow_completed_loss: bool=false) -> 
 			var hit=bot.get_slide_collision(i); print("ROBOT_BLOCKER ",hit.get_collider().get_path()," at=",hit.get_position()-c.ORIGIN," normal=",hit.get_normal())
 		print("ROBOT_STATE ",c.model.data.spiderbot," preparation=",c.public.five_day.world.preparation)
 	return check(reached,"physical robot drove: "+label)
+func use_recorded_turns() -> bool:
+	var p=c.five_day.preparation.robot
+	var screen=c.spiderbot.console
+	var s=c.public.five_day.world
+	var limit=p.recorded(s.preparation)
+	await step(4)
+	if not limit: return check(not screen.buttons.inspect.visible,"no steering prompt without any recorded turns")
+	if not check(screen.buttons.inspect.visible and screen.buttons.inspect.caption=="沿线行驶" and screen.nav.get("recorded",0)==limit,"live recording available only after the yard is clear"): return false
+	key(KEY_E); key(KEY_E,false); await step(6)
+	if not check(p.following(c.public.spiderbot) and screen.buttons.inspect.caption=="手动接管","E engages night guidance"): return false
+	key(KEY_S,true,true); await step(4); key(KEY_S,false,true); await step(5)
+	if not check(not p.following(c.public.spiderbot),"reversing briefly returns control without losing the track"): return false
+	key(KEY_E); key(KEY_E,false); await step(14)
+	if not check(p.following(c.public.spiderbot),"manual cancellation permits a fresh start"): return false
+	await capture_endpoint("night-following")
+	for i in 3600:
+		if c.failure or not p.following(c.public.spiderbot): break
+		await step()
+	await step(5)
+	var reached=int(c.public.five_day.world.lure.get("away_index",0))
+	if not check(reached==limit and not p.following(c.public.spiderbot),"guidance returns control at the last recorded bend (%d/%d)"%[reached,limit]): return false
+	return check(not screen.buttons.inspect.visible,"finished steering no longer advertises E")
+
 func robot_home(cargo: bool) -> bool:
 	var practice=c.five_day.preparation.robot
 	var bot=c.spiderbot.actor
 	var panel=c.spiderbot.console
-	if not check(panel.buttons.inspect.visible and panel.buttons.inspect.caption=="自动回充","live E keycap changes to assisted return"): return false
+	var brief=not cargo and not practice.going_home(c.public.five_day.world.preparation)
+	if not check(panel.buttons.inspect.visible and panel.buttons.inspect.caption==("直接回充" if brief else "自动回充"),"live E keycap changes to assisted return"): return false
 	key(KEY_E); key(KEY_E,false); await step(6)
 	if not check(practice.returning(c.public.spiderbot),"operator engaged physical return via E"): return false
 	for i in (600 if cargo else 3600):
@@ -4081,7 +4175,7 @@ func robot_home(cargo: bool) -> bool:
 	var f=c.public.five_day
 	if not check(bot.position.distance_to(practice.DOCK)<.7 and bot.grounded() and c.public.spiderbot.speed<.1,"automatic return physically stopped on charging contacts"): return false
 	if cargo: return check(f.world.preparation.get("fetch_returned",false),"delivery unloaded on contact")
-	return check(int(f.world.preparation.get("return_index",0))==practice.return_route().size(),"actual automatic return passed every north and garage marker")
+	return check(int(f.world.preparation.get("return_index",0))==practice.return_route(f.world.preparation).size() and practice.completed(f.world.preparation),"actual automatic return passed all recorded turns and garage markers")
 
 func open_actual_practice_robot() -> bool:
 	# The original charger and parked robot overlap. Use the charger's
@@ -4160,9 +4254,18 @@ func preparation_robot_route() -> bool:
 		await capture_endpoint("yard-test")
 		await step(150)
 		if not check(c.public.five_day.world.preparation.get("lure_tested",false),"actual robot alarm sounds for three seconds at side-yard point"): return false
-		for i in c.five_day.lure.AWAY.size():
+		var turns=c.five_day.lure.AWAY.size()
+		var request=OS.get_environment("FLOOR_PROTOCOL_NORTH_TURNS")
+		if not request.is_empty():
+			if not check(request.is_valid_int() and int(request)>=0 and int(request)<=turns,"choose a daylight turn count within the route"): return false
+			turns=int(request)
+		var first=int(c.public.five_day.world.preparation.get("escape_index",0))
+		if not check(c.spiderbot.console.buttons.inspect.visible and c.spiderbot.console.buttons.inspect.caption=="直接回充","after siren the player can choose to come home now"): return false
+		await capture_endpoint("yard-choice")
+		for i in range(first,turns):
 			if not await robot_drive("north escape practice point "+str(i+1),c.five_day.lure.AWAY[i]): return false
-		if not check(c.public.five_day.world.preparation.get("escape_practiced",false),"actual robot passes all five north escape points"): return false
+		var prep=c.public.five_day.world.preparation
+		if not check(practice.recorded(prep)==turns and prep.get("escape_practiced",false)==(turns==c.five_day.lure.AWAY.size()),"only visited north turns recorded: "+str(turns)): return false
 	if not await robot_home(false): return false
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if not c.public.five_day.done.has("lure") and not await physical("lure"): return false

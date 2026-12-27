@@ -3,11 +3,13 @@ extends Node3D
 ## quest flags, recorded inputs or save migration for a visual discovery.
 const PRINT=preload("res://shaders/home_ferry.gdshader")
 const LINEN=preload("res://shaders/home_linen.gdshader")
+const SPRIGS=preload("res://assets/night_round/swallow_linen.png")
+const Ties=preload("res://scripts/campaign/curtain_ties.gd")
 const SUNPRINT=preload("res://shaders/home_sunprint.gdshader")
 const MOTES=preload("res://shaders/window_dust.gdshader")
 const TYPE=preload("res://assets/fonts/汇文明朝体.otf")
 const DIGITS=preload("res://assets/fonts/Oswald-Variable.ttf")
-const NOTES=["出门记得收衣服","衣服收进来了","谁的白衬衫？","拿灯照照那幅画","船还在等我。","别回头。"]
+const NOTES=["出门记得收衣服","衣服收进来了","谁的白衬衫？","拿灯照照槐荫渡","船还在等我。","别回头。"]
 const INK=Color("282823")
 const OXIDE=Color("ae3423")
 const CREAM=Color("ffefd0")
@@ -19,7 +21,12 @@ var paper=paint(CREAM)
 var red=paint(OXIDE)
 var ink=paint(INK)
 var ferry=ShaderMaterial.new()
+var landing=preload("res://scripts/campaign/clothesline.gd").new()
+var photograph: MeshInstance3D
 var linen={}
+var mirrors={}
+var sky_in_glass=Vector3.ZERO
+var sky_revision=0
 var pools=[]
 var dust={}
 var apertures=preload("res://scripts/campaign/home_apertures.gd").new()
@@ -94,6 +101,7 @@ func install(mask: int,visual: Node3D,roller: Node3D,slab: AABB):
 	hang_clock()
 	kitchen=preload("res://scripts/campaign/home_range.gd").minute_dial(self)
 	stair_edges()
+	photograph=landing.mount(self,layer)
 	for mesh in visual.find_children("*","MeshInstance3D",true,false):
 		var key=str(mesh.get_meta("source_node",mesh.name))
 		if key.begins_with("Alarm_clock"): clock_display(mesh,key=="Alarm_clock_01_001")
@@ -220,12 +228,18 @@ func stair_edges():
 
 func curtains(screen: String,at: Vector3,yaw: float,width: float,height: float,panel: float):
 	var cloth=ShaderMaterial.new(); cloth.shader=LINEN
+	cloth.set_shader_parameter("sprigs",SPRIGS)
+	cloth.set_shader_parameter("lengths",height/.81)
 	linen[screen]=cloth
+	# Shared with offline glass. A moved curtain also moves its reflection.
+	mirrors[screen]={"centre":Vector4(at.x,at.y-height*.5,at.z,width*.5),
+		"weave":Vector4(height*.5,panel,cos(yaw),-sin(yaw))}
 	var rod=pivot(self,"Linen",at,yaw)
 	var length=width+.071
 	var pole=CylinderMesh.new()
 	pole.top_radius=.021; pole.bottom_radius=.021; pole.height=length; pole.radial_segments=12; pole.rings=0
 	part(rod,pole,Vector3.ZERO,wood).rotation.z=PI/2
+	Ties.install(rod,width,height,panel,layer)
 	for direction in [-1,1]:
 		var edge=direction*length*.5
 		var finial=SphereMesh.new(); finial.radius=.033; finial.height=.066; finial.radial_segments=12; finial.rings=6
@@ -247,7 +261,7 @@ func curtains(screen: String,at: Vector3,yaw: float,width: float,height: float,p
 				var y=-height*t-.013+.012*cos(phase*.53)*t
 				var z=.018+.028*fold*(1.-.41*gather)+.042*sin(t*PI)+t*.026*u
 				surface.set_uv(Vector2(u,t))
-				surface.set_color(Color(.57+.43*fold,1,1))
+				surface.set_color(Color(.57+.43*fold,1. if direction>0 else 0.,1.))
 				surface.set_normal(Vector3(-direction*.76*sin(phase),.08,1).normalized())
 				surface.add_vertex(Vector3(x,y,z))
 				if col==0 or row==0: continue
@@ -330,6 +344,9 @@ func daylight(night: bool,hour: float,windows: Array,quality: int,rain: float):
 	# The interior cone is diffuse skylight, not the solar disc. Reserve
 	# the warm key for surfaces actually facing the bright part of the sky.
 	var diffuse=tint.lerp(Color("c8e2ff"),.56+rain*.36)
+	var sky=moon if night else diffuse
+	sky_in_glass=Vector3(sky.r,sky.g,sky.b)*(.074 if night else (.17+.245*clear)*(1.-.28*rain))
+	sky_revision+=1
 	for light in windows:
 		light.visible=not night
 		light.light_energy=clear*transmission(light.get_meta("screen"))*(1.08 if light.position.y>4 else .85)
@@ -372,6 +389,7 @@ func sync(view: Dictionary,minute: int,night: bool,powered: bool,windows: Array,
 	var saved=view.get("evidence",{}).has("line_brake")
 	var gave=view.get("five_day",{}).get("branches",{}).get("donation","")=="donate"
 	if day!=previous_day or gave!=donated or saved!=answered:
+		if day!=previous_day or saved!=answered: landing.expose(day,saved)
 		previous_day=day; donated=gave; answered=saved
 		ferry.set_shader_parameter("day",day)
 		ferry.set_shader_parameter("canvas",donated)

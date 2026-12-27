@@ -34,6 +34,8 @@ func drill():
 	var rows=data.physical_items.get("ground",{})
 	print("GROUND ",rows," hand=",p.inventory.equipped," water=",bag.water," note=",c.notice.text)
 	if not check(rows.size()==1 and bag.water==2 and data.supplies.water==2 and p.inventory.equipped=="none","G debits one from the right stack and clears hand"): return
+	await process_frame
+	check(is_instance_valid(c.stock_slip) and c.stock_slip.is_visible_in_tree() and c.stock_slip.flow=="drop" and c.stock_slip.item=="water" and c.stock_slip.amount==1 and c.stock_slip.icon!=null and "已放下" not in c.notice.text,"signed drop ticket replaces a line of activity text")
 	var first=rows.keys()[0]
 	var at=game.ground.position(rows[first])
 	Physical.reconcile(c,id)
@@ -44,6 +46,12 @@ func drill():
 	check(rows.size()==1 and bag.water==2,"empty hand is safe")
 	await look(at+Vector3.UP*.08)
 	check(game.ground.target(p)==first and "捡起" in c.prompt.text,"physical E prompt")
+	var water=rows[first]
+	rows.clear()
+	rows["99"]={"item":"phone","region":water.region,"at":water.at,"owner":"a".repeat(64) if token!="a".repeat(64) else "b".repeat(64)}
+	rows[first]=water
+	check(game.ground.target(p)==first,"a teammate's phone cannot mask the bottle underneath in a legacy stack")
+	rows.erase("99")
 	await capture("floor-pickup")
 	p.yaw+=PI
 	game.ground.transact(p,"ground_take",first)
@@ -52,6 +60,9 @@ func drill():
 	await tap(KEY_E); await settle()
 	game.ground.transact(p,"ground_take",first)
 	check(rows.is_empty() and data.supplies.water==3 and bag.water==3 and game.ground.visuals.is_empty(),"E and replay yield exactly one bottle")
+	check(is_instance_valid(c.stock_slip) and c.stock_slip.flow=="take" and c.stock_slip.amount==1 and "已捡起" not in c.notice.text,"opposite transfers never cancel each other or double count")
+	check(-p.camera.global_basis.z.y<-.68 and "猫眼" not in c.prompt.text,"the lens is above the dropped bottle, not on the floor")
+	await capture("stock-take")
 	await tap(KEY_B); await settle()
 	c.handbook.phone.selected_item="repair_pliers"; c.handbook.phone.refresh_inventory_detail()
 	await process_frame
@@ -63,6 +74,20 @@ func drill():
 	await look(game.ground.position(rows.values()[0])+Vector3.UP*.08)
 	await tap(KEY_E); await settle()
 	check(bag.repair_pliers==1 and rows.is_empty(),"pliers recover")
+	await tap(KEY_B); await settle()
+	var phone=c.handbook.phone
+	phone.selected_item="water"; phone.refresh_inventory_detail()
+	await process_frame; await process_frame
+	var drop=phone.inventory_drop
+	if not check(drop.is_visible_in_tree() and c.panel.get_global_rect().encloses(drop.get_global_rect()),"drop is a visible, reachable button"): return
+	await click(drop); await settle()
+	check(is_instance_valid(c.stock_slip) and c.stock_slip.is_visible_in_tree() and c.stock_slip.compact and c.stock_slip.flow=="drop" and phone.inventory_count.get_parent().get_global_rect().encloses(c.stock_slip.get_global_rect()) and not phone.inventory_count.get_global_rect().intersects(c.stock_slip.get_global_rect()),"in-bag receipt fits the header and does not cover capacity")
+	await capture("stock-bag")
+	if not check(rows.size()==1 and bag.water==2 and data.supplies.water==2 and c.panel.visible,"one click drops exactly one from the selected stack"): return
+	await tap(KEY_ESCAPE); await settle()
+	await look(game.ground.position(rows.values()[0])+Vector3.UP*.08)
+	await tap(KEY_E); await settle()
+	if not check(rows.is_empty() and bag.water==3 and data.supplies.water==3,"click and G use the same recovery path"): return
 	for key in ["flashlight","phone","paper_map","powerbank","spiderbot","npc_302_key","dirty_laundry","clean_laundry"]:
 		var inspect=key in ["npc_302_key","dirty_laundry","clean_laundry"]
 		if key=="paper_map" or inspect: bag[key]=1
@@ -83,8 +108,13 @@ func drill():
 		if not check(rows.size()==1 and p.inventory.equipped=="none" and not p.inventory.available(key,p),"drop "+key): return
 		check(Physical.valid(JSON.parse_string(JSON.stringify(data))),"saved "+key)
 		if key=="phone":
-			await tap(KEY_TAB)
+			var finder=c.campaign_inventory.quiet_hud.finder
+			finder.remaining=0.; finder.hide()
+			var goal=c.handbook.tracked_place
+			await tap(KEY_TAB); await settle()
 			check(not c.panel.visible,"phone cannot open from floor")
+			check(finder.target=="handset" and finder.is_visible_in_tree() and finder.remaining>0. and c.handbook.tracked_place==goal,"Tab points to the dropped phone instead of a charger without replacing a pin")
+			await capture("phone-bearing")
 		if key=="flashlight": check(not p.flashlight,"dropped flashlight is not still lit in hand")
 		if key=="powerbank":
 			var lamp=game.ground.visuals.values()[0].get_node("Aluminium")
@@ -107,7 +137,27 @@ func drill():
 			await capture(key+"-ground")
 		await tap(KEY_E); await settle()
 		check(rows.is_empty() and p.inventory.available(key,p),"recover "+key)
+		if key=="phone": check(c.campaign_inventory.quiet_hud.finder.target!="handset","phone marker retires on pickup")
 		if key=="powerbank": check(c.phone_power.state().bank_uses==1,"bank keeps remaining charge")
+	var profile=c.phone_power.ensure(id)
+	var before=bag.get("powerbank",0)
+	var stock=data.supplies.get("powerbank",0)
+	bag.powerbank=0; data.supplies.powerbank=0
+	profile.source="bank"; profile.level=34.
+	c.sync_state()
+	for uses in [1,0]:
+		profile.bank_uses=uses
+		for device in ["powerbank","phone"]:
+			check(not c.campaign_inventory.can_drop(device) and not game.ground.remove(p,{"item":device}),"connected pair stays together: "+device+" / "+str(uses))
+		check(profile.source=="bank" and profile.bank_uses==uses and not c.phone_power.dropped(),"active charge cannot be moved or repeated")
+	bag.powerbank=1; data.supplies.powerbank=1
+	c.sync_state()
+	var spare={"item":"powerbank"}
+	check(c.campaign_inventory.can_drop("powerbank") and game.ground.remove(p,spare) and not spare.has("charge") and bag.powerbank==0 and profile.source=="bank","only a sealed spare can leave while charging")
+	profile.source=""; profile.bank_uses=1
+	bag.powerbank=before; data.supplies.powerbank=stock
+	c.sync_state()
+	check(c.campaign_inventory.can_drop("powerbank") and c.campaign_inventory.can_drop("phone"),"disconnect restores both drop actions")
 	# Exercise the common stock path for every grant, including props not
 	# present on day one, and a future item with no dedicated drop branch.
 	var ordinary={"future_item":1}

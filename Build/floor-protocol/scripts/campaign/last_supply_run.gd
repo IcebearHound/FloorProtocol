@@ -6,6 +6,58 @@ const Reserve=preload("res://scripts/campaign/five_day_reserve.gd")
 const NAMES={"bread":"面包","water":"水","parts":"维修件"}
 const PRICES={"bread":3,"water":2,"parts":2}
 
+# H03-17 comes back on the parcel desk, not as a remote inventory grant.
+# Fix the kitchen's offer at reservation. A late arrival can still shop;
+# an early purchase, a smaller team or a repaired save never adds surplus.
+static func bread_gap(data: Dictionary,people: int) -> int:
+	return maxi(0,people*2-Reserve.total(data,"bread"))
+
+static func waiting(f: Dictionary) -> bool:
+	var order=f.get("local_order",{})
+	return order.get("status","")=="reserved" and order.has("loaves_reserved") and not order.has("loaves_received")
+
+static func at_desk(data: Dictionary,people: int) -> int:
+	var f=data.get("five_day",{})
+	if f.get("event","")!="D4-02" or f.get("failed",false) or not f.get("done",{}).has("route"): return 0
+	if not f.get("world",{}).get("hospital_visit",{}).get("donated",false): return 0
+	var order=f.get("local_order",{})
+	if order.is_empty(): return bread_gap(data,people)
+	if not waiting(f): return 0
+	return mini(bread_gap(data,people),int(order.loaves_reserved))
+
+static func pickup_text(data: Dictionary,people: int) -> String:
+	var f=data.five_day
+	var cameras=int(f.world.preparation.get("supplement",0))
+	if cameras>0: return "补领摄像头 ×%d"%cameras
+	var count=at_desk(data,people)
+	var ticket=str(f.local_order.number).trim_prefix("LOCAL-")
+	if count>0: return "领设备包和面包 ×%d　%s"%[count,ticket]
+	return "领设备包　"+ticket
+
+static func covers_food(data: Dictionary,people: int) -> bool:
+	var waiting=at_desk(data,people)
+	return waiting>0 and waiting==bread_gap(data,people)
+
+static func reserve_case(data: Dictionary,people: int) -> int:
+	var count=at_desk(data,people)
+	var order={"status":"reserved","fulfillment":"community_stock","day":4}
+	if count>0: order.loaves_reserved=count
+	data.five_day.local_order=order
+	return count
+
+static func collect_case(data: Dictionary,people: int):
+	var f=data.five_day
+	var order=f.local_order
+	var count=at_desk(data,people)
+	order.status="received"
+	# Even when nothing was missing, close this particular offer. A camera
+	# supplement can reopen the same local_order after somebody joins.
+	if order.has("loaves_reserved") and not order.has("loaves_received"):
+		order.loaves_received=count
+	if count<=0: return
+	data.supplies.bread=int(data.supplies.get("bread",0))+count
+	if bread_gap(data,people)==0: f.done.food=true
+
 static func parts_missing(data: Dictionary) -> int:
 	var f=data.five_day
 	var prep=f.world.get("preparation",{})
@@ -26,7 +78,7 @@ static func refresh(data: Dictionary,people: int):
 static func quote(data: Dictionary,task: String,people: int,wallet: int) -> Dictionary:
 	var key="bread" if task=="food" else "water"
 	var needs={}
-	needs[key]=maxi(0,people*2-Reserve.total(data,key))
+	needs[key]=bread_gap(data,people) if task=="food" else maxi(0,people*2-Reserve.total(data,key))
 	if task=="water": needs.parts=parts_missing(data)
 	var total=0
 	var lines=[]

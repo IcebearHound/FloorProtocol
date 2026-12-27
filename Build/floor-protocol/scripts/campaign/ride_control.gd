@@ -1,4 +1,5 @@
 extends RefCounted
+const PadMotion=preload("res://scripts/pad_motion.gd")
 ## Chapter-owned vehicles. Only the host can take payment, assign a seat,
 ## move the chassis or sign a route. A client sends axes, never coordinates.
 const Vehicle=preload("res://scripts/campaign/duty_vehicle.gd")
@@ -270,7 +271,7 @@ func accept(id: int,epoch: int,generation: int,move: Vector2,sprint: bool,brake:
 
 func drive(p,rec,dt: float):
 	var interrupted=c.game.ui_block or not c.game.pointer.gameplay() or not c.actions.talking.is_empty()
-	var move=Vector2.ZERO if interrupted else Vector2(Input.get_axis("left","right"),Input.get_axis("back","forward"))
+	var move=Vector2.ZERO if interrupted else PadMotion.wheel()
 	var braking=interrupted or Input.is_action_pressed("jump")
 	var sprint=not interrupted and Input.is_action_pressed("sprint")
 	if c.game.authority: rec.v.command(move,sprint,braking); return

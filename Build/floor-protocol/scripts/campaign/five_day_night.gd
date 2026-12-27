@@ -1,6 +1,7 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const BINDINGS={"chicken":"five_night_chicken","contaminated_bin":"five_night_bin","bedroom_window":"five_night_window"}
+const UNWRAPPED_TITLE="地面污染物 · 包裹并移走"
 var BIN:
 	get: return Space.point(c,"A02",Vector3(-10.6,.1,-33.5))
 var START:
@@ -41,6 +42,7 @@ var trace: Node3D
 var heard_face=false
 var mist: MeshInstance3D
 var street_glow: SpotLight3D
+var west
 var threshold: SpotLight3D
 var beam_time={}
 
@@ -49,7 +51,7 @@ var feathers: Node3D
 
 func setup(world):
 	w=world; c=w.c; props=Node3D.new(); props.name="ThirdNight"; w.root.add_child(props)
-	w.anchor("five_night_chicken","地面污染物 · 包裹并移走",END+Vector3(0,.65,0),Space.point(c,"A02",Vector3(-11.1,.57,-25.55)))
+	w.anchor("five_night_chicken",UNWRAPPED_TITLE,END+Vector3(0,.65,0),Space.point(c,"A02",Vector3(-11.1,.57,-25.55)))
 	c.targets.five_night_chicken.collision_layer=0
 	w.anchor("five_night_bin","院内带盖容器",BIN+Vector3(0,1,0),BIN+Vector3(0,0,1.1))
 	w.anchor("five_night_window","卧室西窗 · 气声",Space.point(c,"A02",Vector3(-18.5,5.4,-25.25)),Space.point(c,"A02",Vector3(-17.6,3.85,-25.25)))
@@ -74,17 +76,10 @@ func setup(world):
 	bin_body.reparent(receiver.parent,false); bin_body.position-=BIN
 	build_glass(lib)
 	face=load("res://scripts/staff_avatar.gd").new(); props.add_child(face); face.build(false,3,"cast/psx/Character_07"); face.scale=Vector3(7,5.5,6); face.rotation.y=PI/2; face.set_process(false); face.animation.stop()
-	# Imported skinned meshes have a sideways bind AABB. Anchor the visible
-	# forehead to the window using evaluated skin bounds in avatar space.
+	# Keep the evaluated height for scene diagnostics; the imported bind
+	# AABB is sideways. WestWindow places the actual nose at the pane.
 	var fb=preload("res://scripts/cast.gd").posed_bounds(face.model,face); face_height=(fb.end.y-.13)*5.5
-	mist=MeshInstance3D.new(); mist.name="Condensation"; props.add_child(mist)
-	var sheet=QuadMesh.new(); sheet.size=Vector2(1.55,1.25); mist.mesh=sheet
-	var vapor=ShaderMaterial.new(); vapor.shader=preload("res://shaders/window_breath.gdshader")
-	vapor.render_priority=5; mist.material_override=vapor; mist.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mist.position=Space.point(c,"A02",Vector3(-18.74,5.18,-25.25)); mist.rotation.y=PI/2
-	mist.hide(); beam_time.clear()
-	# Graze one side of the face from the street, even if the observer
-	# left the torch downstairs. A narrow cone stays outside the bedroom.
+	beam_time.clear()
 	# Cold reflected light under the open garage shutter stays on the
 	# threshold even with the torch switched off. It cannot follow the bird.
 	threshold=SpotLight3D.new(); props.add_child(threshold)
@@ -94,15 +89,10 @@ func setup(world):
 	threshold.spot_angle_attenuation=1.
 	threshold.light_color=Color("cadffc"); threshold.light_energy=.87
 	threshold.hide()
-	street_glow=SpotLight3D.new(); street_glow.name="StreetReflection"; props.add_child(street_glow)
-	street_glow.position=Space.point(c,"A02",Vector3(-18.94,5.92,-26.62))
-	street_glow.look_at(props.to_global(Space.point(c,"A02",Vector3(-19.22,5.49,-25.28))))
-	street_glow.light_color=Color("a5cffa"); street_glow.spot_range=2.85
-	street_glow.spot_angle=24; street_glow.spot_angle_attenuation=1.7; street_glow.hide()
-	trace=Node3D.new(); props.add_child(trace)
-	var smudge=StandardMaterial3D.new(); smudge.albedo_color=Color(.37,.39,.35,.7); smudge.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA; smudge.cull_mode=BaseMaterial3D.CULL_DISABLED
-	for i in 4:
-		var scratch=MeshInstance3D.new(); scratch.mesh=BoxMesh.new(); scratch.mesh.size=Vector3(.003,.19+i*.025,.009); scratch.material_override=smudge; trace.add_child(scratch); scratch.position=Space.point(c,"A02",Vector3(-18.802,5.35,-25.6+i*.055)); scratch.rotation.x=.13
+	var glass=c.map.get_node("Buildings/A02/Glass_003")
+	west=preload("res://scripts/campaign/west_window.gd").new()
+	west.attach(face,props.global_transform.affine_inverse()*glass.global_transform*glass.mesh.get_aabb())
+	mist=west.mist; trace=west.trace; street_glow=west.street
 	heard=int(c.public.five_day.get("world",{}).get("night",{}).get("sound",0))
 	heard_face=bool(c.public.five_day.get("world",{}).get("night",{}).get("face_started",false))
 	if DisplayServer.get_name()!="headless": c.game.sound.samples["five_reverse_breath"]=load("res://assets/five-day/reversed_breath.wav")
@@ -135,6 +125,9 @@ func build_glass(lib):
 		var node=MeshInstance3D.new(); node.mesh=PrismMesh.new(); node.mesh.size=Vector3(.12,.015,.16); node.material_override=original.get_active_material(1); fragments.add_child(node); node.position=Space.point(c,"A02",Vector3(-9.15+(i%3)*.26,.58,-30.45+floorf(i/3.0)*.17)); node.rotation.y=i*2.1
 
 func restore():
+	if west:
+		west.clear()
+		west=null
 	clear_contacts()
 	cinch=0.; wrap_seconds=0.
 	ground=Vector3.INF; receiver=null; pedal_down=false; seated=false
@@ -416,9 +409,9 @@ func visuals():
 	pane.visible=not s.get("broken",false); glass_body.collision_layer=1 if pane.visible else 0
 	boards.visible=s.get("glass_fixed",false)
 	for body in boards.find_children("*","StaticBody3D",true,false): body.collision_layer=1 if boards.visible else 0
+	west.present(s,c.game.players)
 	if not present: c.targets.five_night_chicken.collision_layer=0; return
 	if not seated: stand_on_deck()
-	trace.visible=s.trace
 	threshold.visible=s.broken and not s.shutter_fixed
 	fragments.visible=s.broken and not s.glass_fixed
 	chicken.position=Vector3(s.chicken[0],s.chicken[1],s.chicken[2])
@@ -452,7 +445,11 @@ func visuals():
 	receiver.follow(c,s,package)
 	var target=c.targets.five_night_chicken
 	target.position=(package.position if s.wrapped else fold)+Vector3.UP*.107
-	var approach=target.position+Vector3(.7,0,0)
+	# The bird always lies in the same place. A released bundle can be
+	# beside a wall, where its original east-side approach would be inside it.
+	var approach=target.position if s.wrapped else target.position+Vector3(.7,0,0)
+	var title="封好的污染包裹" if s.wrapped else UNWRAPPED_TITLE
+	if target.get_meta("title")!=title: target.set_meta("title",title)
 	# The aim surface is above the bird; walking guidance belongs at its feet.
 	# Raising the approach with the target made a valid floor arrival fail.
 	approach.y=package.position.y if s.wrapped else chicken.position.y
@@ -461,18 +458,6 @@ func visuals():
 	# Otherwise its area sits in front of the camera and steals the bin's ray.
 	# The visible parcel and physical world stay intact, matching D1 cargo.
 	target.collision_layer=4 if s.fallen and not s.disposed and int(s.carrier)==0 else 0
-	var t=float(s.face_time); face.visible=s.face_started and not s.face_finished
-	mist.visible=face.visible
-	street_glow.visible=face.visible
-	if face.visible:
-		street_glow.light_energy=.54*smoothstep(.74,1.39,t)*(1-smoothstep(2.93,3.58,t))
-		mist.material_override.set_shader_parameter("elapsed",t)
-		var rise=smoothstep(.23,1.2,t)*(1-smoothstep(3.06,3.92,t))
-		var lean=smoothstep(1.63,2.45,t)
-		var twist=Basis(Vector3.RIGHT,-.18*lean)
-		var pivot=Space.point(c,"A02",Vector3(-19.8+.11*lean,5.5-2.2*(1-rise),-25.25+.08*lean))
-		face.basis=twist*Basis(Vector3.UP,PI/2)*Basis.from_scale(Vector3(7,5.5,6))
-		face.position=pivot-twist*Vector3.UP*face_height
 	if int(s.sound)>heard:
 		heard=int(s.sound)
 		if heard==4:
@@ -488,7 +473,7 @@ func dialogue(task: String) -> String:
 	match task:
 		"breach": return "后门玻璃破裂，锁扣被从缺口够到。加固的门框还在。车库外部释放机构的锁罩被撬坏，卷帘门停在半开处。"
 		"chicken": return "车库内门的插销崩裂。门缝里只有一只鸡摇晃着走出来，倒在灯下，没看到把它送来的人。"
-		"wrap": return "用车库应急包装布包好污染物。双手搬运到院内带盖容器，不能放入食物背包；J可放下，队友可接手。"
+		"wrap": return "用车库应急包装布包好污染物。双手抱到院内带盖容器，不能放入食物背包。抱着时按 G 放下，队友可按 E 接手。"
 		"dispose": return "污染包裹已放入院内容器，盖子合上。共享食物未受影响。"
 		"shutter": return "卷帘门已收到底，加上内侧止挡。外部释放机构明日仍需更换锁罩。"
 		"glass": return "后门缺口已用应急木板封堵，门框加固保留。"

@@ -105,12 +105,13 @@ func tick():
 	if not facility:
 		var event=c.public.get("five_day",{}).get("event","")
 		if event=="D5-07":
-			rows=rows.filter(func(row): return row.key not in ["dirty_canvas","care_kit","care_dressing","care_water","medical_card"])
+			rows=rows.filter(func(row): return row.get("reserve",false) or row.key not in ["dirty_canvas","care_kit","care_dressing","care_water","medical_card"])
 		elif event in ["E-01","E-02"] and rows.any(func(row): return row.key=="evac_toolbox"):
 			rows=rows.filter(func(row): return row.key not in ["evac_toolbox","blueprint","plate_rubbing","medical_card"])
 		if rows.is_empty():
 			for _i in count: pending.pop_front()
 			return
+	if rows.any(func(row): return row.get("reserve",false)): c.game.sound.ui("move")
 	# A single playable prop goes straight into custody. No panel, mouse
 	# capture or default equip. Mixed deliveries retain their selection tray.
 	if rows.size()==1 and not facility and rows[0].key in IMMEDIATE and not rows[0].get("stowed",false) and is_instance_valid(c.game.local_player) and c.game.local_player.inventory.equipped!=rows[0].key:
@@ -118,6 +119,7 @@ func tick():
 		if not is_instance_valid(grip):
 			grip=preload("res://scripts/campaign/pickup_grip.gd").new()
 			c.panel.get_parent().add_child(grip)
+			if is_instance_valid(c.icon_hints): c.icon_hints.take_receipt=grip
 		grip.offer(rows[0],item_title(rows[0]),Catalog.ui_icon(rows[0].key),now)
 		grip.refresh(c,now)
 		if is_instance_valid(pickup): pickup.hide()
@@ -228,7 +230,7 @@ func draw_passive():
 		row.add_child(title)
 		# This is the gain, not the live stock shown beside the H key.
 		var amount=int(entry.get("count",1))
-		row.accessibility_name="获得%s，增加 %d"%[title.text,amount]
+		row.accessibility_name=("从储备箱取回%s，增加 %d" if entry.get("reserve",false) else "获得%s，增加 %d")%[title.text,amount]
 		var quantity=receipt_type("+%d"%amount,21,FOUND)
 		quantity.name="Delta"
 		quantity.add_theme_font_override("font",Registry.INDEX)

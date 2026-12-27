@@ -57,6 +57,7 @@ var push_clock=0.0
 var loading_trace_ticks=0
 var stamina_status: Label
 var item_intro=preload("res://scripts/campaign/item_introduction.gd").new()
+var stock_slip: Control
 var actions=preload("res://scripts/campaign/scene_actions.gd").new()
 const Till=preload("res://scripts/campaign/neighborhood_till.gd")
 var counter: Till
@@ -228,6 +229,7 @@ func start(resume: bool=false, recover_facility_entry: bool=false, local_facilit
 		load("res://scripts/campaign/five_day_repair_tool.gd").recover(model.data)
 		five_day.window.emergency.recover(model.data)
 		resume_story_cargo(model.data,member_tokens)
+		preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self)
 	trace.mark("state")
 	game.start_round(int(model.data.seed),model.data.stage not in ["facility","complete"],model.data.stage=="facility")
 	trace.mark("start_round")
@@ -290,7 +292,6 @@ func _boot(view: Dictionary):
 	dialogue_audio.reset()
 	life_view.reset()
 	item_intro.pending.clear(); item_intro.current={}
-	phone_facility.inventory_initialized=false; phone_facility.observed_inventory={}
 	boot_generation+=1
 	var generation=boot_generation
 	var remote_loading=null
@@ -426,7 +427,6 @@ func stop():
 	life_view.reset()
 	if is_instance_valid(services): services.notifications.reset()
 	item_intro.pending.clear(); item_intro.current={}
-	phone_facility.inventory_initialized=false; phone_facility.observed_inventory={}
 	boot_generation+=1
 	if is_instance_valid(game.campaign_loading): game.campaign_loading.cancel()
 	# Tear down the actual modal before freeing its optical views. Hiding only
@@ -639,6 +639,10 @@ func remember_members(persist: bool=true):
 
 func release_cargo(id: int):
 	if not enabled or not active or not game.authority: return
+	var returned=[]
+	if not member_tokens.has(id) and preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self,returned):
+		public=model.public_view(); model.save_game()
+		introduce_items(1,returned)
 	rides.leave(id)
 	if five_day.enabled() and five_day.window.emergency.release(id,model.data):
 		public=model.public_view(); model.save_game(); sync_state()
@@ -762,9 +766,14 @@ func refresh_objective_hud(delta: float=0.0):
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
+	var on_tester=false
 	if home_story and public.five_day.event=="D4-02" and not public.five_day.done.has("cameras"):
 		var coverage=five_day.preparation.surveillance.marked_progress()
-		if not coverage.is_empty(): work=coverage
+		if not coverage.is_empty():
+			work=coverage
+			# At the tester the socket diagram is already beside the keys.
+			# Keep the heading and bearing; take the strip along when leaving.
+			on_tester=is_instance_valid(icon_hints) and icon_hints.is_visible_in_tree() and not icon_hints.drawn_sites.is_empty()
 	# Keep pressure, escape timers and new evidence independent of the lens.
 	# Only the wayfinding instrument and centre dot recede with it.
 	detail_focus=0.
@@ -787,10 +796,10 @@ func refresh_objective_hud(delta: float=0.0):
 		objective_hud.hide()
 	hatch_meter.visible=holding
 	if holding: hatch_meter.show_load(self)
-	task_progress.visible=not holding and not status.is_empty()
+	task_progress_bar.visible=not holding and not on_tester and not status.is_empty()
+	task_progress.visible=task_progress_bar.visible and not instrument.has_diagram()
 	task_progress.text=status
-	task_progress_bar.visible=task_progress.visible
-	if task_progress.visible: task_progress_bar.value=100.0*work.fraction
+	if task_progress_bar.visible: task_progress_bar.value=100.0*work.fraction
 	var can_present=objective_hud.visible and not paused and not failure and not game.ui_block
 	var wallet=social.wallet_receipt_context() if is_instance_valid(social) else {}
 	var lines=milestones.tick(public,0.0 if paused else delta,can_present,wallet)
@@ -1299,14 +1308,16 @@ func perform(id: int,action: String,value: String,station: String):
 			# A conserved box changing hands on the ground isn't a new item.
 			# Keep the original counter introduction; don't freeze movement
 			# with that modal again while carrying it out of 101.
-			if key=="parcel" and action=="five_cargo" and value=="pickup":
-				equip_owned_item(id,"parcel")
-				send_message(id,"已接手包裹","activity"); continue
+			if value=="pickup" and ((key=="parcel" and action=="five_cargo") or (key=="contaminated_parcel" and action=="five_night_cargo")):
+				equip_owned_item(id,key)
+				send_message(id,"已接手包裹" if key=="parcel" else "已接手污染包","activity"); continue
 			var entry={"key":key,"count":int(after[key])-int(held.get(key,0)),"cargo":model.data.get("cargo",{}).get("item","")}
 			# Picking the case off the moving guide stows it. Leave the player's
 			# hands free for the lift, not a second take-or-stow question.
 			if key=="well_toolbox" and action=="five_well_tools" and value=="take": entry["stowed"]=true
 			if action in ["buy","civic_buy"]:entry["stowed"]=true
+			if action in ["physical_reserve","five_reserve"] and value.get_slice(":",0) in ["take","gear_take"]:
+				entry["reserve"]=true
 			entries.append(entry)
 	if not baseline and model.data.get("evidence",{}).has("resident_0"): entries.append({"key":"journal","count":1})
 	if entries.is_empty(): return
@@ -1327,6 +1338,17 @@ func introduce_items(id: int,entries: Array):
 
 @rpc("authority","call_remote","reliable")
 func _introduce_items(entries: Array):
+	if not entries.is_empty() and entries[0].has("flow"):
+		# A transfer changes possession, not discovery. It must never open
+		# a modal or take the key the player is already holding.
+		if game.phase!="playing" or not is_instance_valid(game.local_player): return
+		var layer=panel.get_parent() if enabled and is_instance_valid(panel) else game.hud.canvas
+		if not is_instance_valid(stock_slip) or stock_slip.is_queued_for_deletion() or stock_slip.get_parent()!=layer:
+			if is_instance_valid(stock_slip): stock_slip.queue_free()
+			stock_slip=preload("res://scripts/stock_receipt.gd").new()
+			layer.add_child(stock_slip)
+		stock_slip.issue(self,entries)
+		return
 	item_intro.pending.append_array(entries)
 
 func equip_owned_item(id: int,value: String):
@@ -1408,6 +1430,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"]
 		if well_retry: ready_peers.clear()
 		model.restore_checkpoint()
+		preload("res://scripts/campaign/physical_items.gd").reclaim_story_items(self)
 		# Ordinary retries keep the existing player nodes. Rewind their hands
 		# with the stored items, never the parcel dropped in the failed run.
 		# Well checkpoints restore full member records via attach_member below.
@@ -2527,7 +2550,7 @@ func _process(delta: float):
 	var cue=interaction_indicator
 	var repeated=is_instance_valid(cue) and cue.title_label.is_visible_in_tree() and cue.current.get("source","")=="five_day" and cue.current.get("event","")==instrument.stage and cue.title_label.text==objective.text
 	objective.visible=not repeated
-	instrument.compact=repeated and not task_progress.visible and not instrument.via.visible and instrument.remaining<0
+	instrument.compact=repeated and not task_progress_bar.visible and not instrument.via.visible and instrument.remaining<0
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):

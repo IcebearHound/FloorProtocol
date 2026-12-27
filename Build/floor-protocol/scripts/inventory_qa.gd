@@ -1,9 +1,42 @@
 extends Node
 
+## Exercise the ordinary night shift, including the same E command and
+## authoritative custody checks used by players. Reports stay in the QA profile.
+const Physical=preload("res://scripts/campaign/physical_items.gd")
+const Ground=preload("res://scripts/ground_items.gd")
+const Tapes=preload("res://scripts/shift_tapes.gd")
+
+# An offscreen visual check must never acquire the user's desktop cursor.
+class InventoryPointer extends "res://scripts/pointer_policy.gd":
+	func _window_has_focus() -> bool: return true
+	func _desktop_capture_allowed() -> bool: return false
+	func gameplay() -> bool: return owns_focus()
+
+# A cold client can apply several snapshots in one multiplayer poll. Observe
+# the real inventory immediately after apply, before another snapshot can
+# replace both the item and the server clock. Never extend an action window.
+class ObservedInventory extends "res://scripts/inventory.gd":
+	var holder
+	var first={}
+
+	func apply(data: Dictionary):
+		super.apply(data)
+		if not is_instance_valid(holder) or first.has(serial): return
+		var g=holder.game
+		first[serial]={"seq":g.last_snapshot_sequence,"at":g.state.elapsed,"busy":busy(holder),
+			"action":action,"key":equipped,"start":action_started,"end_at":action_until}
+
+	func live_snapshot(id: int,after: int,verb: String,key: String) -> bool:
+		var seen=first.get(id,{})
+		return not seen.is_empty() and seen.seq>after and seen.action==verb and seen.key==key \
+			and seen.busy and seen.start<=seen.at and seen.at<seen.end_at \
+			and is_equal_approx(seen.end_at-seen.start,ACTION_LENGTHS[verb]) \
+			and serial==id and action_started==seen.start and action_until==seen.end_at
+
 var game
 var checks=[]
 var failed=0
-var output_dir="res://qa/release-v073/inventory-source"
+var output_dir="user://qa/inventory"
 var acks={}
 var done=false
 
@@ -14,6 +47,14 @@ func check(ok: bool,name: String,detail: Variant=""):
 
 func wait(t: float=.06): await get_tree().create_timer(t).timeout
 
+func sync_floor():
+	# A QA boot caches navigation, then hides the facility and disables
+	# its physics. A cached grid does not mean the new round's Areas are
+	# in space yet. In headless mode shot() yields no frames at all.
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	await get_tree().process_frame
+
 func shot(name: String):
 	if DisplayServer.get_name()=="headless": return
 	await get_tree().process_frame
@@ -22,37 +63,137 @@ func shot(name: String):
 	get_viewport().get_texture().get_image().save_png(output_dir.path_join(name+".png"))
 
 func finish(name: String="inventory-report"):
-	var data={"release":"0.7.3","renderer":RenderingServer.get_current_rendering_method(),"headless":DisplayServer.get_name()=="headless","checks":checks,"failed":failed}
-	FileAccess.open(output_dir.path_join(name+".json"),FileAccess.WRITE).store_string(JSON.stringify(data,"  "))
+	var data={"release":game.VERSION,"renderer":RenderingServer.get_current_rendering_method(),"headless":DisplayServer.get_name()=="headless","checks":checks,"failed":failed}
+	var file=FileAccess.open(output_dir.path_join(name+".json"),FileAccess.WRITE)
+	if file:
+		file.store_string(JSON.stringify(data,"  "))
+		file.close()
+	else: check(false,"report_write",FileAccess.get_open_error())
 	print("INV_COMPLETE ",checks.size()," checks; ",failed," failures")
 	get_tree().quit(0 if failed==0 else 1)
 
-func _ready():
-	if OS.has_environment("FLOOR_PROTOCOL_QA_DIR"): output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
-	DirAccess.make_dir_recursive_absolute(output_dir)
-	await wait(.4)
-	if game.boot_args.has("--inventory-net-host") or game.boot_args.has("--inventory-net-client"): await network(); return
-	game.start_solo(); game.set_physics_process(false)
-	game.director.automatic=false; game.director.set_physics_process(false); game.monsters.automatic=false
-	var p=game.local_player; var s=game.state; var bag=p.inventory
-	p.set_physics_process(false); p.position=Vector3(0,0,16); p.last_safe=p.position
-	p.yaw=0; p.pitch=0; p.rotation=Vector3.ZERO; p.camera.rotation=Vector3.ZERO
-	s.rules=[]; s.elapsed=20; s.mimic_active=false
-	await wait(.5)
-	check(bag.amount("flashlight",p)==1 and bag.amount("terminal",p)==1 and bag.amount("badge",p)==1,"issued_equipment_in_backpack")
-	check(bag.amount("battery",p)==0 and not bag.available("detector",p),"empty_consumables_and_uncollected_detector")
-	s.containers.supply_0.items={"battery":1}; p.supplies.battery=3
-	p.position=Vector3(-15,0,11.5); p.last_safe=p.position
-	game.expedition.on_hold(p,"supply_0",2.1)
-	game.storage.action(p,"container_transfer","take:supply_0:battery:1")
-	check(s.containers.supply_0.items.battery==1 and p.supplies.battery==3,"full_stack_leaves_world_supply_available")
+func tap(code: int):
+	for pressed in [true,false]:
+		var event=InputEventKey.new()
+		event.keycode=code; event.physical_keycode=code; event.pressed=pressed
+		Input.parse_input_event(event)
+		await get_tree().process_frame
+
+func pose(pos: Vector3,look: Vector3):
+	var p=game.local_player
+	p.position=pos; p.last_safe=pos; p.target_pos=pos; p.velocity=Vector3.ZERO
+	var d=look-pos-Vector3.UP*1.64
+	p.yaw=atan2(-d.x,-d.z); p.target_yaw=p.yaw
+	p.pitch=atan2(d.y,Vector2(d.x,d.z).length())
+	p.rotation=Vector3(0,p.yaw,0)
+	p.camera.position=Vector3.UP*1.64; p.camera.rotation=Vector3(p.pitch,0,0)
+
+func on_floor():
+	var at=game.world.layout.SPAWN
+	pose(at,at+Vector3.FORWARD+Vector3.UP*1.64)
+
+func approach(key: String) -> bool:
+	if not game.world.targets.has(key):
+		print("INV_MISSING_TARGET ",key)
+		return false
+	var target=game.world.targets[key].area
+	var at=target.global_position
+	var walkable=0; var nearby=0; var visible_hits=0
+	var p=game.local_player
+	for x in range(-5,6):
+		for z in range(-5,6):
+			var pos=Vector3(roundf(at.x*2)*.5+x*.5,0,roundf(at.z*2)*.5+z*.5)
+			var cell=Vector2i(roundi(pos.x*2),roundi(pos.z*2))
+			if not game.nav.is_in_boundsv(cell) or game.nav.is_point_solid(cell): continue
+			if game.world.layout.at(pos).id=="holding": continue
+			walkable+=1
+			pose(pos,at)
+			if not game._near(p,key,3.): continue
+			nearby+=1
+			if p.aim_target()!=key: continue
+			visible_hits+=1
+			if Physical.aimed(p,target,4.6): return true
+	print("INV_RAY_MISS ",key," at=",at," walkable=",walkable," near=",nearby," reticle=",visible_hits," live=",Physical.live(p)," world=",game.world.visible)
+	return false
+
+# Solo time is stepped explicitly. Never reset the action or its cooldown.
+func settle():
+	var s=game.state
+	s.elapsed=maxf(s.elapsed,game.local_player.inventory.action_until)+.02
+
+func hold(seconds: float):
+	var p=game.local_player
+	for frame in ceili(seconds/.05):
+		game._accept_input(p.peer_id,{"pos":p.position,"yaw":p.yaw,"pitch":p.pitch,"hold":true,"target":p.aim_target()})
+		game._tick_players(.05)
+		game.state.elapsed+=.05
+	game._accept_input(p.peer_id,{"pos":p.position,"yaw":p.yaw,"pitch":p.pitch,"hold":false,"target":""})
+	game._tick_players(0.)
+
+func receipt(flow: String,item: String) -> bool:
+	var slip=game.campaign.stock_slip
+	return is_instance_valid(slip) and slip.flow==flow and slip.item==item and slip.amount==1
+
+func search_box(key: String) -> bool:
+	settle()
+	if not approach(key):
+		check(false,"storage_reachable_"+key)
+		return false
+	hold(2.1)
+	game.hud.backpack.sync_storage()
+	var p=game.local_player
+	var opened=game.state.searched.has(key) and p.storage_key==key and game.hud.backpack.container==key and p.inventory.bag_open
+	check(opened,"hold_opens_"+key,p.aim_target())
+	return opened
+
+func choose_stock(choice: String):
+	game.request_action("container_transfer",choice)
+	game.hud.backpack.sync_storage()
+
+func test_storage():
+	var p=game.local_player; var bag=p.inventory; var s=game.state
+	var box=s.containers.supply_0
+	box.items={"battery":1}; p.supplies.battery=3
+	if not search_box("supply_0"): return
+	choose_stock("take:supply_0:battery:1")
+	check(box.items.battery==1 and p.supplies.battery==3 and bag.bag_open and not p.has_meta("physical_container"),"full_stack_leaves_world_supply_available")
 	p.supplies.battery=2
-	game.storage.action(p,"container_transfer","take:supply_0:battery:1")
-	game.storage.action(p,"container_transfer","take:supply_0:battery:1")
-	check(p.supplies.battery==3 and s.searched.has("supply_0"),"pickup_enters_inventory_exactly_once")
-	game.storage.close(p); game.hud.backpack.close(false)
-	p.position=Vector3(0,0,16); p.last_safe=p.position
-	s.elapsed+=2
+	choose_stock("take:supply_0:battery:1")
+	check(p.has_meta("physical_container") and not bag.bag_open and not game.ui_block and box.items.battery==1 and p.supplies.battery==2,"selection_only_arms_pickup")
+	var eye=p.camera.global_position; var target=game.world.targets.supply_0.area.global_position
+	pose(p.position,eye+(eye-target))
+	game.request_action("container_collect","supply_0")
+	check(box.items.battery==1 and p.supplies.battery==2 and p.has_meta("physical_container"),"cannot_collect_while_looking_away")
+	pose(p.position,target)
+	await tap(KEY_E)
+	check(p.supplies.battery==3 and box.items.battery==0 and box.revision==1 and not p.has_meta("physical_container") and receipt("pull","battery"),"pickup_enters_inventory_exactly_once")
+	var serial=bag.serial
+	await tap(KEY_E)
+	check(bag.serial==serial and bag.busy(p) and bag.action=="interact" and p.storage_key=="" and box.revision==1,"second_E_cannot_cancel_transfer_cooldown")
+	settle()
+	await tap(KEY_E)
+	game.hud.backpack.sync_storage()
+	choose_stock("put:supply_0:battery:1")
+	await tap(KEY_E)
+	check(bag.equipped=="battery" and bag.busy(p) and p.supplies.battery==3 and box.items.battery==0,"put_first_draws_the_item")
+	game.request_action("container_collect","supply_0")
+	check(box.items.battery==0 and p.has_meta("physical_container"),"equip_cooldown_blocks_early_deposit")
+	settle()
+	await tap(KEY_E)
+	check(p.supplies.battery==2 and box.items.battery==1 and box.revision==2 and receipt("put","battery"),"deposit_returns_one_to_the_same_box")
+	settle()
+	game.request_action("inventory_equip","flashlight"); settle()
+	p.battery=40
+	game.request_action("use_supply","battery")
+	serial=bag.serial
+	await tap(KEY_E)
+	game.request_action("use_supply","battery")
+	check(bag.serial==serial and bag.action=="battery" and p.battery==85 and p.supplies.battery==1 and not bag.bag_open and p.storage_key=="","searched_box_does_not_override_use_cooldown")
+	settle()
+	on_floor()
+
+func supplies():
+	var p=game.local_player; var bag=p.inventory; var s=game.state
 	game.request_action("inventory_equip","detector")
 	check(bag.equipped=="flashlight","cannot_equip_unowned_item")
 	p.supplies.battery=2; p.battery=40
@@ -82,33 +223,144 @@ func _ready():
 	check(p.emf_until==0,"unowned_scanner_cannot_be_used")
 	p.detector=true; p.battery=50; game.request_action("scan")
 	check(p.battery==45 and p.emf_until==6 and bag.action=="scan","scanner_owned_charge_and_action")
-	await wait(.35)
-	check(p.held_detector.basis.y.normalized().dot((-p.held_detector.position).normalized())>.6,"scanner_display_still_faces_player")
+	p.held_item.update(p,.20); p.held_item.update(p,.24); p.arm_motion.update(.06)
+	check(p.held_detector.visible and p.held_detector.basis.y.normalized().dot((-p.held_detector.position).normalized())>.6,"scanner_display_still_faces_player")
 	p.emf_until=0; s.elapsed+=2
 	game.request_action("inventory_equip","aid")
 	check(bag.equipped=="aid" and bag.action=="equip","equipment_switch_authoritative")
 	s.elapsed+=.3; p.arm_motion.update(.1); await shot("equip-aid")
 	s.elapsed+=2
-	s.team_fuses=2; s.tapes=["tape_0","tape_3"]; s.case_carrier=p.peer_id
-	check(bag.amount("fuse",p)==2 and bag.amount("tapes",p)==2 and bag.amount("case",p)==1,"quest_inventory_uses_live_team_and_carrier_state")
-	game.request_action("drop_case")
-	check(bag.amount("case",p)==0 and s.case_ground,"unique_case_dropped_from_inventory")
-	game.director.on_hold(p,"dossier",1)
-	check(bag.amount("case",p)==1 and not s.case_ground,"dropped_case_can_be_recovered")
-	var other=load("res://scripts/player.gd").new()
-	other.game=game; other.peer_id=999; other.local=false
-	game.add_child(other); other.build(); other.position=p.position+Vector3(.8,0,0); other.target_pos=other.position
-	game.players[999]=other
-	p.supplies.aid=2; game.request_action("inventory_give","aid")
-	check(p.supplies.aid==1 and other.supplies.aid==1,"nearby_handoff_conserves_item_count")
-	s.elapsed+=2; other.supplies.aid=3; game.request_action("inventory_give","aid")
-	check(p.supplies.aid==1 and other.supplies.aid==3,"cannot_overfill_teammate")
-	other.supplies.aid=0; other.position+=Vector3(10,0,0); other.target_pos=other.position
+
+func drop_and_recover(key: String):
+	var p=game.local_player; var bag=p.inventory; var s=game.state
+	var amount=bag.amount(key,p); var fuses=s.team_fuses
+	var archive=s.tapes.duplicate(); var originals=bag.tape_ids.duplicate()
+	on_floor(); settle()
+	game.request_action("inventory_equip",key); settle()
+	await tap(KEY_G)
+	var id=str(s.get("ground_serial",0))
+	var row=s.get("ground",{}).get(id,{})
+	check(row.get("item","")==key and bag.amount(key,p)==amount-1 and bag.equipped=="none" and receipt("drop",key),"G_drops_one_"+key)
+	if row.is_empty(): return
+	if key=="tapes":
+		check(row.get("tape","")==originals.back() and bag.tape_ids==[originals.front()] and s.tapes==archive,"dropping_last_original_keeps_all_team_evidence")
+	else:
+		check(s.team_fuses==fuses-1,"ground_fuse_is_not_a_carried_fuse")
+	pose(p.position,Ground.position(row)+Vector3.UP*.09)
+	check(game.ground.target(p)==id and p.aim_target()=="","loose_item_wins_reticle_"+key)
+	game.request_action("ground_take",id)
+	check(s.ground.has(id) and bag.amount(key,p)==amount-1,"drop_cooldown_blocks_instant_retake_"+key)
+	settle()
+	await tap(KEY_E)
+	settle()
+	game.request_action("ground_take",id)
+	check(not s.ground.has(id) and bag.amount(key,p)==amount and bag.tape_ids==originals and s.tapes==archive and s.team_fuses==fuses and receipt("take",key),"recovered_once_without_changing_originals_"+key)
+
+func quest_items():
+	var p=game.local_player; var bag=p.inventory; var s=game.state
+	for key in ["supply_6","supply_9"]:
+		if not search_box(key): continue
+		var before=bag.amount("fuse",p)
+		choose_stock("take:"+key+":fuse:1")
+		await tap(KEY_E)
+		check(bag.amount("fuse",p)==before+1 and s.team_fuses==before+1 and s.containers[key].items.fuse==0,"personal_and_team_fuses_"+key)
+	settle()
+	for key in Tapes.KEYS.slice(0,2):
+		settle()
+		if not approach(key):
+			check(false,"tape_reachable_"+key)
+			continue
+		hold(2.9)
+		check(key in s.tapes and key in bag.tape_ids,"physical_original_archived_"+key)
+	check(bag.amount("fuse",p)==2 and s.team_fuses==2 and bag.amount("tapes",p)==2 and bag.tape_ids==s.tapes and s.tapes==Tapes.KEYS.slice(0,2),"quest_inventory_tracks_physical_fuses_and_originals",[bag.amount("fuse",p),s.team_fuses,bag.tape_ids,s.tapes])
+	if bag.amount("fuse",p)>0: await drop_and_recover("fuse")
+	if bag.tape_ids.size()==2: await drop_and_recover("tapes")
+	on_floor(); settle()
+	s.archive_done=true; s.case_carrier=p.peer_id; s.case_last_owner=p.peer_id
+	game.request_action("inventory_equip","case"); settle()
+	await get_tree().process_frame
+	check(bag.amount("case",p)==1 and bag.equipped=="case" and not bag.busy(p) and not s.case_ground,"unique_case_is_in_hand_before_drop")
+	await tap(KEY_G)
+	check(bag.amount("case",p)==0 and s.case_ground and s.case_carrier==0 and s.case_pos.is_equal_approx(p.position) and bag.equipped=="none","unique_case_dropped_from_inventory",[s.case_carrier,s.case_ground,bag.equipped,game.pointer.gameplay(),game.ui_block])
+	await sync_floor()
+	var found=approach("dossier")
+	if found: hold(.9)
+	check(found and bag.amount("case",p)==1 and not s.case_ground,"dropped_case_can_be_recovered")
+
+func reject_give(other,label: String):
+	var p=game.local_player
+	var before=[p.supplies.aid,other.supplies.aid,p.inventory.serial]
+	var eligible=Physical.facility_give_target(p,"aid")
+	# Send a stale client command even though the reticle has no offer.
 	game.request_action("inventory_give","aid")
-	check(p.supplies.aid==1 and other.supplies.aid==0,"distant_handoff_rejected")
-	game.players.erase(999); other.queue_free()
-	s.elapsed+=2
-	p.inventory.equipped="flashlight"; p.emf_until=0
+	check(eligible==0 and before==[p.supplies.aid,other.supplies.aid,p.inventory.serial],label)
+
+func place_other(other,at: Vector3):
+	other.position=at; other.target_pos=at; other.last_safe=at
+	await get_tree().physics_frame
+
+func handoffs():
+	var p=game.local_player; var bag=p.inventory; var s=game.state
+	on_floor()
+	game.roster[999]={"name":"周岚","role":3,"skin":p.skin}
+	game._spawn_player(999)
+	var other=game.players[999]
+	other.set_physics_process(false)
+	var near=p.position+Vector3.RIGHT*1.65
+	await place_other(other,near)
+	p.supplies.aid=2
+	game.request_action("inventory_equip","aid"); settle()
+	await tap(KEY_E)
+	check(p.supplies.aid==2 and other.supplies.aid==0,"nearby_is_not_aimed")
+	reject_give(other,"server_rejects_unaimed_handoff")
+
+	pose(p.position,near+Vector3.UP*1.15)
+	check(Physical.peer_target(game.campaign,p)==999,"real_employee_capsule_in_sight")
+	other.supplies.aid=3
+	reject_give(other,"cannot_overfill_teammate")
+	other.supplies.aid=0
+	await place_other(other,p.position+Vector3.FORWARD*3.3)
+	pose(p.position,other.position+Vector3.UP*1.15)
+	check(game.clear_line(p.camera.global_position,other.position+Vector3.UP*1.15),"distant_employee_has_clear_sightline")
+	reject_give(other,"distant_handoff_rejected")
+
+	await place_other(other,near)
+	pose(p.position,near+Vector3.UP*1.15)
+	var wall=StaticBody3D.new(); wall.collision_layer=1
+	var slab=CollisionShape3D.new(); slab.shape=BoxShape3D.new()
+	slab.shape.size=Vector3(.10,2.,1.5); wall.add_child(slab)
+	wall.position=p.position.lerp(near,.5)+Vector3.UP; game.add_child(wall)
+	await get_tree().physics_frame
+	check(not game.clear_line(p.camera.global_position,near+Vector3.UP*1.15),"test_partition_blocks_the_ray")
+	reject_give(other,"wall_blocks_handoff")
+	wall.queue_free()
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	check(Physical.facility_give_target(p,"aid")==999 and p.aim_target()=="","reticle_offers_aimed_held_pack")
+	await shot("handoff")
+	await tap(KEY_E)
+	check(p.supplies.aid==1 and other.supplies.aid==1 and bag.equipped=="none" and receipt("give","aid"),"nearby_handoff_conserves_item_count")
+	settle()
+	reject_give(other,"stowed_second_pack_requires_drawing_again")
+	if bag.tape_ids.size()==2:
+		var archive=s.tapes.duplicate(); var originals=bag.tape_ids.duplicate()
+		game.request_action("inventory_equip","tapes"); settle()
+		await tap(KEY_E)
+		check(other.inventory.tape_ids==[originals.front()] and bag.tape_ids==[originals.back()] and s.tapes==archive,"E_hands_over_first_original_without_changing_the_archive")
+		settle()
+	if bag.amount("fuse",p)>0:
+		game.request_action("inventory_equip","fuse"); settle()
+		await tap(KEY_E)
+		check(bag.amount("fuse",p)==1 and other.inventory.amount("fuse",other)==1 and s.team_fuses==2,"handed_fuse_keeps_team_total")
+		settle()
+	var snapshot=game._player_snapshots()[999].inventory
+	check(snapshot.tape_ids==other.inventory.tape_ids and snapshot.counts==other.supplies,"recipient_snapshot_includes_exact_physical_items")
+	game.players.erase(999); game.roster.erase(999); other.queue_free()
+	on_floor()
+	game.request_action("inventory_equip","flashlight"); settle()
+
+func bag_and_motion():
+	var p=game.local_player; var bag=p.inventory; var s=game.state
 	game.hud.backpack.open(); await wait(.15)
 	check(game.hud.backpack.visible and game.ui_block and p.inventory.bag_open,"backpack_opens_without_pausing_round")
 	game.hud.notice_until=0; await shot("backpack")
@@ -118,13 +370,14 @@ func _ready():
 	check(copy.snapshot()==bag.snapshot(),"inventory_snapshot_roundtrip")
 	game.hud.backpack.close(); s.elapsed+=2
 	check(not game.ui_block and not bag.bag_open,"backpack_closes_and_releases_controls")
-	var key_event=InputEventKey.new(); key_event.physical_keycode=KEY_B; key_event.pressed=true
-	Input.parse_input_event(key_event); await wait(.05)
+	await tap(KEY_B)
 	check(game.hud.backpack.visible,"B_input_opens_backpack")
-	key_event=InputEventKey.new(); key_event.physical_keycode=KEY_ESCAPE; key_event.pressed=true
-	Input.parse_input_event(key_event); await wait(.05)
+	await tap(KEY_ESCAPE)
 	check(not game.hud.backpack.visible and game.hud.modal=="","escape_closes_bag_without_opening_pause")
 	for action in ["bag","equip","battery","aid","lure","scan","tool","interact","walk","run"]:
+		if not p.avatar.animation.has_animation("motion/"+action):
+			check(false,"missing_motion_"+action)
+			continue
 		var clip=p.avatar.animation.get_animation("motion/"+action)
 		var changes=false
 		for track in range(clip.get_track_count()):
@@ -133,16 +386,28 @@ func _ready():
 			for index in [5,11,19]:
 				if first.angle_to(clip.rotation_track_interpolate(track,clip.length*index/32.))>.03: changes=true
 		check(changes,"real_skeletal_movement_"+action)
+
+	# Advance the held-item switch before sampling the action. The scanner
+	# uses its own model; measuring the hidden torch would give a false pass.
 	for action in ["bag","equip","battery","aid","lure","scan","interact"]:
-		bag.begin(p,action); var start=s.elapsed; var wrists=[]
-		for fraction in [.02,.45,.90]:
-			s.elapsed=start+bag.ACTION_LENGTHS.get(action,.6)*fraction
+		bag.begin(p,action)
+		p.held_item.update(p,.20); p.held_item.update(p,.24)
+		var start=s.elapsed; var poses=[]
+		for fraction in [.02,.45]:
+			s.elapsed=start+bag.ACTION_LENGTHS[action]*fraction
 			p.arm_motion.update(.06)
-			wrists.append(p.arm_motion.item_models.get(action,p.held_light).position)
-		check(wrists[0].distance_to(wrists[1])>.004,"first_person_action_moves_equipment_"+action)
-		var arm=p.arm_motion
-		check(not p.held_arms.visible and p.held_arms.get_child_count()==0,"action_keeps_first_person_arms_removed_"+action)
-		s.elapsed+=2
+			var prop=p.held_detector if action=="scan" else p.arm_motion.item_models.get(action,p.held_light)
+			if prop.visible: poses.append(prop.position)
+		check(poses.size()==2 and poses[0].distance_to(poses[1])>.004,"first_person_action_moves_equipment_"+action)
+		# arm_motion.update hides the sleeve; skeleton_updated binds the real
+		# skinned hand to the final prop pose later that frame. Observe that
+		# callback, never manually call it or sample only the hidden interval.
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var hand=p.arm_motion.hand
+		var attached=p.held_arms.get_child_count()==1 and p.held_arms.get_child(0)==hand.model
+		check(attached and hand.rig is Skeleton3D and p.held_arms.visible and hand.visible() and p.arm_motion.grip_error<.003,"single_skinned_grip_"+action,[p.held_item.current,p.held_arms.get_child_count(),p.held_arms.visible,hand.visible(),p.arm_motion.grip_error])
+		settle()
 	var audio=game.sound
 	check(not audio.moved("test",Vector3.ZERO,.6) and not audio.moved("test",Vector3.ZERO,.6),"stationary_actor_has_no_steps")
 	check(not audio.moved("test",Vector3(.3,0,0),.6) and audio.moved("test",Vector3(.7,0,0),.6),"steps_follow_distance_travelled")
@@ -152,57 +417,150 @@ func _ready():
 			check(audio.samples.has(key) and audio.samples[key].get_length()>.05,"audio_loaded_"+key)
 	game.hud.backpack.open()
 	var m=s.monsters[0]; p.safe_until=0
-	game.monsters.begin_execution(p,p.position+Vector3(0,0,-1),m); p.execution.update(.016)
+	check(game.monsters.begin_execution(p,p.position+Vector3(0,0,-1),m),"execution_accepts_the_open_bag_target")
+	p.execution.update(.016)
 	check(not game.hud.backpack.visible and not game.ui_block and not bag.bag_open,"execution_forcibly_closes_backpack")
 	s.elapsed+=.4; p.execution.update(.016)
 	check(p.arm_motion.view_camera.fov<45 and p.camera.fov<55,"execution_still_forces_zoom_after_inventory")
+
+func _ready():
+	name="InventoryQA"
+	print("INV_FIXTURE_250B_SNAPSHOT_EDGE")
+	if OS.has_environment("FLOOR_PROTOCOL_QA_DIR"): output_dir=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(output_dir))
+	if DisplayServer.get_name()!="headless":
+		game.pointer=InventoryPointer.new()
+		game.pointer.game=game; game.pointer.focused=true
+	await wait(.4)
+	if game.boot_args.has("--inventory-net-host") or game.boot_args.has("--inventory-net-client"):
+		await network()
+		return
+	game.start_solo(); game.set_physics_process(false)
+	game.director.automatic=false; game.director.set_physics_process(false); game.monsters.automatic=false
+	game.local_player.set_physics_process(false)
+	game.state.rules=[]; game.state.elapsed=20.; game.state.mimic_active=false
+	await sync_floor()
+	on_floor()
+	var deadline=Time.get_ticks_msec()+20000
+	while not game.nav_ready and Time.get_ticks_msec()<deadline: await wait()
+	if not game.nav_ready:
+		check(false,"facility_navigation_timeout"); finish(); return
+	var p=game.local_player; var bag=p.inventory
+	check(bag.amount("flashlight",p)==1 and bag.amount("terminal",p)==1 and bag.amount("badge",p)==1,"issued_equipment_in_backpack")
+	check(bag.amount("battery",p)==0 and not bag.available("detector",p),"empty_consumables_and_uncollected_detector")
+	await test_storage()
+	await supplies()
+	await quest_items()
+	await handoffs()
+	await bag_and_motion()
 	game.start_solo(); await wait(.1)
 	check(game.local_player.supplies.aid==0 and game.local_player.inventory.equipped=="flashlight" and not game.hud.backpack.visible,"restart_resets_backpack_and_actions")
 	finish()
 
 @rpc("any_peer","call_remote","reliable")
 func acknowledge(stage: String):
-	if game.authority: acks[stage]=true
+	if game.authority and game.players.has(multiplayer.get_remote_sender_id()): acks[stage]=true
 
 @rpc("authority","call_remote","reliable")
 func stop_client(): done=true
 
-func network():
-	if game.boot_args.has("--inventory-net-client"):
-		game.join_game("127.0.0.1"); var deadline=Time.get_ticks_msec()+45000; var stage=0
-		while not done and Time.get_ticks_msec()<deadline:
-			await wait(.04)
-			if not is_instance_valid(game.local_player) or game.state.is_empty(): continue
-			var p=game.local_player
-			if stage==0 and game.state.get("inventory_test",false) and p.supplies.aid==2:
-				game.request_action("inventory_equip","aid"); stage=1
-			elif stage==1 and p.inventory.equipped=="aid" and p.inventory.action=="equip":
-				check(p.inventory.busy(p),"remote_equipment_action_replication"); acknowledge.rpc_id(1,"equip"); stage=2
-			elif stage==2 and not p.inventory.busy(p):
-				game.request_action("use_supply","aid"); stage=3
-			elif stage==3 and p.supplies.aid==1:
-				check(p.exposure<=35 and p.inventory.action=="aid","remote_use_effect_count_and_animation")
-				acknowledge.rpc_id(1,"used"); stage=4
-			elif stage==4 and not p.inventory.busy(p):
-				game.request_action("inventory_give","aid"); stage=5
-			elif stage==5 and p.supplies.aid==0:
-				check(p.inventory.action=="interact","remote_handoff_replicates_action")
-				acknowledge.rpc_id(1,"give"); stage=6
-		if not done: check(false,"network_timeout")
-		finish("inventory-client-report"); return
-	game.host_game(); var deadline=Time.get_ticks_msec()+30000
-	while game.roster.size()<2 and Time.get_ticks_msec()<deadline: await wait(.1)
+func until(test: Callable,label: String,ms: int=20000) -> bool:
+	var deadline=Time.get_ticks_msec()+ms
+	while not test.call():
+		if Time.get_ticks_msec()>=deadline:
+			check(false,"timeout_"+label,game.state.get("inventory_test",game.phase))
+			return false
+		await wait(.025)
+	return true
+
+func client():
+	game.join_game("127.0.0.1:"+str(game.listen_port))
+	if not await until(func(): return game.state.get("inventory_test","")=="equip" and is_instance_valid(game.local_player) and game.local_player.supplies.aid==2,"initial_snapshot",90000): return
+	var p=game.local_player
+	p.set_physics_process(false)
+	await sync_floor()
+	pose(p.position,p.position+Vector3.FORWARD+Vector3.UP*1.64)
+	var bag=ObservedInventory.new()
+	# Seed before attaching the observer: only new, received frames count.
+	bag.apply(p.inventory.snapshot())
+	p.inventory=bag; bag.holder=p
+	var draw=bag.serial+1; var before=game.last_snapshot_sequence
+	game.request_action("inventory_equip","aid")
+	if not await until(func(): return bag.equipped=="aid" and bag.action=="equip","draw"): return
+	check(bag.live_snapshot(draw,before,"equip","aid") and p.supplies.aid==2,"remote_equipment_action_replication",bag.first.get(draw,{}))
+	acknowledge.rpc_id(1,"equip")
+	if not await until(func(): return not bag.busy(p),"draw_ready"): return
+	check(game.last_snapshot_sequence>bag.first.get(draw,{}).get("seq",-1) and game.state.elapsed>=bag.action_until and bag.serial==draw and bag.equipped=="aid","remote_draw_unlocks_on_later_server_frame",game.state.elapsed)
+	before=game.last_snapshot_sequence
+	game.request_action("use_supply","aid")
+	if not await until(func(): return p.supplies.aid==1,"aid_use"): return
+	check(p.exposure<=35 and bag.action=="aid" and bag.live_snapshot(draw+1,before,"aid","aid"),"remote_use_effect_count_and_animation",bag.first.get(draw+1,{}))
+	acknowledge.rpc_id(1,"used")
+	if not await until(func(): return not bag.busy(p),"aid_ready"): return
+
+	# The stale command and this acknowledgement share reliable channel 0.
+	# The host checks both bags before authorizing a change of aim.
+	check(Physical.facility_give_target(p,"aid")==0,"client_looks_away")
+	game.request_action("inventory_give","aid")
+	acknowledge.rpc_id(1,"away")
+	if not await until(func(): return game.state.get("inventory_test")=="aim","aim_permission"): return
+	var receiver=game.players[1]
+	pose(p.position,receiver.position+Vector3.UP*1.15)
+	if not await until(func(): return Physical.facility_give_target(p,"aid")==1,"local_teammate_ray"): return
+	acknowledge.rpc_id(1,"aimed")
+	if not await until(func(): return game.state.get("inventory_test")=="pass","host_teammate_ray"): return
+	before=game.last_snapshot_sequence
+	await tap(KEY_E)
+	if not await until(func(): return p.supplies.aid==0 and receiver.supplies.aid==1 and receipt("give","aid"),"handoff_snapshot_and_receipt"): return
+	check(bag.action=="interact" and bag.equipped=="none" and receiver.inventory.equipped=="flashlight" and bag.live_snapshot(draw+2,before,"interact","none"),"remote_handoff_replicates_action",bag.first.get(draw+2,{}))
+	game.request_action("inventory_give","aid")
+	acknowledge.rpc_id(1,"give")
+	await until(func(): return done,"host_finished")
+
+func host():
+	# Opt this QA process into the same loopback-only path as the shift tests.
+	OS.set_environment("FLOOR_PROTOCOL_TEST_LOCAL_ONLY","1")
+	game.host_game()
+	if game.phase!="lobby":
+		check(false,"host_listening",game.network_error)
+		return
+	if not await until(func(): return game.roster.size()==2,"two_inventory_peers_connected",90000): return
 	check(game.roster.size()==2,"two_inventory_peers_connected")
-	if game.roster.size()!=2: finish("inventory-host-report"); return
-	game.start_round(7272); game.director.automatic=false; game.director.set_physics_process(false); game.monsters.automatic=false; game.state.rules=[]
-	await wait(1)
-	var p
-	for id in game.players:
-		if id!=1: p=game.players[id]
-	game.local_player.position=p.position+Vector3(.8,0,0); game.local_player.last_safe=game.local_player.position
-	p.supplies.aid=2; p.exposure=75; game.state.inventory_test=true
-	deadline=Time.get_ticks_msec()+12000
-	while not acks.has("give") and Time.get_ticks_msec()<deadline: await wait(.05)
-	check(acks.has("equip") and acks.has("used"),"host_accepts_remote_equip_and_use")
-	check(acks.has("give") and game.local_player.supplies.aid==1 and p.supplies.aid==0,"network_transfer_conserves_remaining_item")
-	stop_client.rpc_id(p.peer_id); await wait(.3); finish("inventory-host-report")
+	game.start_round(7272)
+	game.director.automatic=false; game.director.set_physics_process(false)
+	game.monsters.automatic=false; game.state.rules=[]
+	var id=game.players.keys().filter(func(peer): return peer!=1)[0]
+	var p=game.players[id]; var receiver=game.local_player
+	receiver.set_physics_process(false)
+	await sync_floor()
+	var origin=game.world.layout.SPAWN
+	pose(origin+Vector3.RIGHT*.85,origin+Vector3.UP*1.15)
+	p.position=origin-Vector3.RIGHT*.85; p.last_safe=p.position; p.target_pos=p.position
+	p.position_revision+=1
+	p.supplies.aid=2; p.exposure=75
+	game.state.inventory_test="equip"
+	if not await until(func(): return acks.has("away"),"remote_equip_use_and_rejection",90000): return
+	check(acks.has("equip") and acks.has("used") and p.exposure<=35,"host_accepts_remote_equip_and_use")
+	check(p.inventory.equipped=="aid" and not p.inventory.busy(p) and Physical.peer_target(game.campaign,p)==0 and p.supplies.aid==1 and receiver.supplies.aid==0,"server_rejects_off_axis_request")
+	game.state.inventory_test="aim"
+	# Wait for the actual client input packet, not just the reliable RPC.
+	# A fast press can otherwise race an older yaw on the movement channel.
+	if not await until(func(): return acks.has("aimed") and Physical.facility_give_target(p,"aid")==1,"accepted_aim_packet"): return
+	game.state.inventory_test="pass"
+	if not await until(func(): return receiver.supplies.aid==1 and p.supplies.aid==0,"authoritative_handoff"): return
+	check(receipt("receive","aid"),"host_receives_single_graphical_receipt")
+	if not await until(func(): return acks.has("give"),"one_handoff"): return
+	check(receiver.supplies.aid==1 and p.supplies.aid==0 and p.inventory.equipped=="none","network_transfer_conserves_remaining_item")
+	stop_client.rpc_id(id)
+	await wait(.35)
+
+func network():
+	var joining=game.boot_args.has("--inventory-net-client")
+	var port=OS.get_environment("FLOOR_PROTOCOL_INVENTORY_PORT")
+	if not port.is_empty():
+		if not port.is_valid_int() or int(port)<1024 or int(port)>65535:
+			check(false,"invalid_inventory_test_port",port); finish(); return
+		game.listen_port=int(port)
+	if joining: await client()
+	else: await host()
+	finish("inventory-client-report" if joining else "inventory-host-report")

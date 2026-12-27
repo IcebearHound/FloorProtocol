@@ -34,6 +34,24 @@ func remote_view():
 	data.event="D4-02"
 	check(not act.settled(w.c) and act.goal(w).is_empty(),"later equipment pickups do not share this story receipt")
 
+func verify_pair() -> bool:
+	await aim(box)
+	await step(4)
+	var cue=c.item_intro.grip
+	var strip=c.icon_hints
+	if not check(cue.visible and cue.docked and strip.is_visible_in_tree() and strip.get_child_count()==1 and strip.get_child(0).accessibility_name=="E 或 T  抱起包裹","both working keys share one carton, one action, one strip"): return false
+	await capture_endpoint("counter-both")
+	var before=cue.elapsed
+	var yaw=p.yaw
+	p.yaw+=1.63
+	await step(6)
+	if not check(cue.visible and not cue.docked and c.aim()!="parcel_desk" and cue.elapsed>before,"looking away restores only the T receipt without restarting its clock"): return false
+	await capture_endpoint("counter-glance")
+	p.yaw=yaw
+	await aim(box)
+	await step(6)
+	return check(cue.visible and cue.docked and strip.get_child_count()==1 and cue.elapsed>before,"looking back merges the two keys for the remaining time")
+
 func draw_after_timeout() -> bool:
 	var cue=c.item_intro.grip
 	if not check(is_instance_valid(cue) and cue.visible and cue.item=="parcel","start with the usual T shortcut"): return false
@@ -43,7 +61,7 @@ func draw_after_timeout() -> bool:
 	await aim(box)
 	await step(5)
 	await capture_endpoint("counter-expired")
-	if not check(c.aim()=="parcel_desk" and c.prompt.text=="[ E ] 抱起包裹" and not "路口" in c.goal_text(),"aim at the actual slid carton after timeout and still get E"): return false
+	if not check(not cue.docked and not is_instance_valid(c.icon_hints.pair) and c.icon_hints.get_child_count()==1 and c.aim()=="parcel_desk" and c.prompt.text=="[ E ] 抱起包裹" and not "路口" in c.goal_text(),"aim at the actual slid carton after timeout and still get E"): return false
 	var before=p.inventory.serial
 	key(KEY_E);key(KEY_E,false)
 	key(KEY_E);key(KEY_E,false)
@@ -95,6 +113,7 @@ func draw_pickup(key_name: String) -> bool:
 	if not check(is_instance_valid(spring.pan) and spring.reading>.6 and absf(spring.pan.position.y)<.001 and spring.advance>.90,"custody and the offer still bear on the spring scale"): return false
 	if not check(is_instance_valid(box) and box==c.five_day.parcel and box.visible and box.global_position.distance_to(counter.to_global(pan.origin))>.08,"the original box slides toward the customer without vanishing"): return false
 	both_touch()
+	if not await verify_pair(): return false
 	physics_frame.connect(transfer)
 	var raised=await draw_after_timeout() if expired else await super.draw_pickup(key_name)
 	physics_frame.disconnect(transfer)
@@ -165,6 +184,8 @@ func route():
 	if not check(c.aim()=="parcel_desk" and c.five_day.counter_box.get_parent()==c.targets.parcel_desk,"original carton still aims at the physical counter"): return
 	await capture_endpoint("counter-101")
 	if not await physical("parcel",false): return
+	key(KEY_J); key(KEY_J,false); await step(3)
+	if not check(c.five_day.carrying(c.public,p.peer_id) and p.inventory.equipped=="parcel","the former drop key cannot release the parcel"): return
 	key(KEY_G); key(KEY_G,false); await step(14)
 	if not check(c.public.five_day.world.cargo.holder==0 and box.visible and c.five_day.moving_parcel.collision_layer==4 and c.five_day.dispatch.pending==0,"G sets down the same box and exposes only the actual pickup"): return
 	check(c.handbook.destination()=="five_cargo" and "捡起" in c.goal_text(),"G routes to the single ground pickup")

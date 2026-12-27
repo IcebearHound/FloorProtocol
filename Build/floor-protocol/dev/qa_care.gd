@@ -54,6 +54,8 @@ func drill():
 	await tap(KEY_H); await tap(KEY_H); await floor_test.wait(.3)
 	await floor_test.shot("used")
 	check(p.health==100 and p.supplies.aid==0 and s.supplies_used==uses+1 and s.medical_uses==1 and meter.flash>0.,"personal use and repeat")
+	var slip=c.stock_slip
+	check(is_instance_valid(slip) and slip.flow=="treat" and slip.item=="aid" and slip.amount==1 and slip.legend=="生命 100  暴露 0","one receipt for the player's own dressing, with both readings")
 	check_saved(100,1,0)
 	await floor_test.wait(1.4)
 	check(not meter.visible,"hint clears on recovery")

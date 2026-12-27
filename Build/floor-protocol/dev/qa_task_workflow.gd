@@ -64,6 +64,38 @@ func check_provisions():
 	Rules.Run.issue_cells(legacy)
 	check(legacy.supplies.battery==2,"older zero-bottle shop visit already granted its free batteries")
 
+func check_return_trip():
+	var reservation={"id":1,"station":"phone_shop","online":[1,2]}
+	var desk={"id":2,"station":"parcel_desk","online":[1,2]}
+	for kind in ["offered","placed","bought","late","stocked"]:
+		var m=model_for("D4-02")
+		var d=m.data; var f=d.five_day
+		f.branches.donation="donate"
+		f.world.hospital_visit={"donated":kind!="offered"}
+		f.world.reserve={"goods":{"bread":1,"water":4}}
+		d.supplies.bread=3 if kind=="stocked" else 1
+		d.funds=13
+		check(Rules.act(m,"D4-02","route",{"id":1,"station":"phone","online":[1,2]}).ok,"patrol clears a new route: "+kind)
+		var prior=d.duplicate(true)
+		var expected=0 if kind in ["offered","stocked"] else 2
+		check(Rules.Run.at_desk(d,2)==expected and d==prior,"no kitchen credit before the cloth is really handed over or when already stocked: "+kind)
+		check(Rules.act(m,"D4-02","order",reservation).ok and d.funds==13 and d.supplies==prior.supplies,"reservation never grants food: "+kind)
+		check(Rules.Run.waiting(f)==(expected>0) and f.get("messages",[]).filter(func(v):return v.get("message_id","")=="D4-02/linen_return").size()==int(expected>0),"notice matches the actual offer: "+kind)
+		if expected==0: continue
+		if kind=="bought":
+			check(Rules.act(m,"D4-02","food",{"id":1,"station":"restaurant","online":[1,2]}).ok and d.funds==7,"a real early purchase stays valid")
+		var current=desk.duplicate(true)
+		if kind=="late": current.online.append(3)
+		check(Rules.Run.covers_food(d,current.online.size())==(kind=="placed"),"offer covers only the original shortage: "+kind)
+		check(not Rules.act(m,"D4-02","pickup",reservation).ok and Rules.Run.waiting(f),"the phone never dispenses the bag")
+		check(Rules.act(m,"D4-02","pickup",current).ok and d.supplies.bread==3 and not Rules.Run.waiting(f),"desk fills only the remaining reserved deficit: "+kind)
+		check(f.done.has("food")== (kind!="late") and d.funds==(7 if kind=="bought" else 13) and not f.get("shopping_credit",0),"team change and wallet after collection: "+kind)
+		check(not Rules.act(m,"D4-02","pickup",current).ok,"no second handoff")
+		# The actual bedroom reconciliation may reopen this exact order.
+		f.done.erase("pickup"); f.done.erase("food"); f.local_order.status="reserved"
+		d.supplies.bread=1
+		check(Rules.Run.at_desk(d,2)==0 and Rules.act(m,"D4-02","pickup",desk).ok and d.supplies.bread==1,"supplement never replenishes bread: "+kind)
+
 func check_springs():
 	var sample=model_for("D3-05")
 	var f=sample.data.five_day
@@ -96,6 +128,7 @@ func run():
 	DirAccess.make_dir_recursive_absolute(output)
 	check_springs()
 	check_provisions()
+	check_return_trip()
 	var model=model_for("D3-05"); var view=model.public_view(); view.five_day.done.materials=true
 	var tasks=Rules.tasks(view); var positions={"front_frame":Vector3(20,0,0),"back_door":Vector3(1,0,0),"garage_shutter":Vector3(8,0,0),"garage_inner":Vector3(6,0,0)}
 	check(Focus.choose(view,tasks,positions,Vector3.ZERO,1,"").station=="back_door","work chooses nearby back door instead of authored first front door")
@@ -209,7 +242,23 @@ func run():
 	check(chapter.handbook.unscoped_destination()!="five_frame_front" and chapter.handbook.tracked_place.is_empty(),"completed station pin clears within the same event")
 	chapter.handbook.tracked_place="five_frame_front"; chapter.handbook.tracked_event=""
 	check(chapter.handbook.unscoped_destination()=="five_frame_front","manually chosen map landmark survives task completion")
-	chapter.handbook.tracked_place=""; chapter.public=model_for("D4-02").public_view(); chapter.public.five_day.done.route=true
+	chapter.handbook.tracked_place=""
+	var relatch=chapter.public.five_day
+	relatch.world={"reinforcement":{"doors":{}}}
+	for id in Workflow.DOOR_KEYS:
+		for suffix in ["_check","_fit","_test",""]: relatch.done[id+suffix]=true
+		relatch.world.reinforcement.doors[id]={"locked":true}
+	relatch.done.weakness=true; relatch.done.release=true
+	chapter.five_day.interaction.setup(chapter.five_day)
+	var sleep_job=Rules.find_task(chapter.public,"rest")
+	for id in Workflow.DOOR_KEYS:
+		relatch.world.reinforcement.doors[id].locked=false
+		check(chapter.handbook.unscoped_destination()==Workflow.DOORS[id] and Workflow.CLOSE[id] in chapter.goal_text(),"return to the working handle, not the completed installation: "+id)
+		check(chapter.five_day.interaction.primary("bed").is_empty() and Workflow.work_progress(chapter.public).is_empty(),"no wrong bed action or reinstall gauge: "+id)
+		check(sleep_job.station=="bed" and Rules.field_action(chapter.public,sleep_job)==chapter.goal_text(),"HUD and phone agree without changing the actual sleep station")
+		relatch.world.reinforcement.doors[id].locked=true
+	check(chapter.handbook.unscoped_destination()=="bed" and chapter.five_day.interaction.primary("bed").get("id","")=="rest","last spring releases the bed, no second installation or manual refresh")
+	chapter.public=model_for("D4-02").public_view(); chapter.public.five_day.done.route=true
 	check(chapter.handbook.unscoped_destination()=="" and chapter.goal_text().contains("订购社区现货"),"phone reservation is shown in HUD without pointing at community landline")
 	var work=chapter.public.five_day
 	for id in ["order","pickup","food","water","board_east"]: work.done[id]=true

@@ -2,14 +2,16 @@ extends HBoxContainer
 ## These are switches, not thumbnails. Only looking through the selected
 ## *live* lens can register a visitor, a clear room or a crossing.
 const Registry=preload("res://scripts/registry_skin.gd")
+const Bank=preload("res://scripts/campaign/lens_bank.gd")
 const ONLINE=Color("9fdfcc")
 const OFFLINE=Color("e49576")
 var c
 var switches={}
 var channels=[]
-var bank: VBoxContainer
+var bank: Bank
+var dropout: Bank.Dropout
 var stage: VBoxContainer
-var power: Label
+var power: Bank.Supply
 var hint: Label
 var next_sample=0.
 var robot_view: Button
@@ -24,20 +26,15 @@ func build(chapter):
 	var rail=VBoxContainer.new(); rail.custom_minimum_size.x=250; add_child(rail)
 	var scroll=ScrollContainer.new(); scroll.size_flags_vertical=SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; scroll.follow_focus=true; rail.add_child(scroll)
-	bank=VBoxContainer.new(); bank.size_flags_horizontal=SIZE_EXPAND_FILL
-	bank.add_theme_constant_override("separation",5); scroll.add_child(bank)
+	bank=Bank.new(); scroll.add_child(bank)
+	scroll.resized.connect(bank.fit.bind(scroll))
 	for key in c.public.cameras:
 		var title=c.Layout.camera_label(key) if c.Layout.active(c) else {"entry":"玄关","elevator":"楼道","living":"客厅"}.get(key,key)
-		var b=Button.new(); b.name="Lens_"+key; b.flat=true; b.accessibility_name=title
-		b.mouse_default_cursor_shape=CURSOR_POINTING_HAND; b.custom_minimum_size.y=54
-		for state in ["normal","focus","hover","pressed"]: b.add_theme_stylebox_override(state,StyleBoxEmpty.new())
+		var b=Bank.Switch.new(title,channels.size()+1); b.name="Lens_"+key
 		b.pressed.connect(select.bind(key))
-		b.draw.connect(draw_key.bind(b,key,title,channels.size()+1))
-		b.focus_entered.connect(b.queue_redraw); b.focus_exited.connect(b.queue_redraw)
-		b.mouse_entered.connect(b.queue_redraw); b.mouse_exited.connect(b.queue_redraw)
 		channels.append(key); switches[key]=b; bank.add_child(b)
 		if key==c.channel: scroll.ensure_control_visible.call_deferred(b)
-	power=c.label("",17); rail.add_child(power); power.add_theme_color_override("font_color",Registry.MUTED)
+	power=Bank.Supply.new(); rail.add_child(power)
 	stage=VBoxContainer.new(); stage.size_flags_horizontal=SIZE_EXPAND_FILL; add_child(stage)
 	hint=c.label("",19); hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER; hint.size_flags_horizontal=SIZE_EXPAND_FILL
 	hint.custom_minimum_size.x=420
@@ -46,30 +43,31 @@ func build(chapter):
 func _process(delta: float):
 	if not is_visible_in_tree(): return
 	if is_instance_valid(receiver): refresh_relay()
+	refresh_signal()
 	next_sample-=delta
 	if next_sample>0: return
 	next_sample=.25
 	var state=c.public.get("five_day",{}).get("world",{}).get("preparation",{})
-	if c.five_day.enabled() and state.get("backup_connected",false):
-		var remaining=int(float(state.get("backup_seconds",0))/maxf(.001,c.five_day.preparation.surveillance.backup_load(state)))
-		power.text="备用电源    %02d : %02d"%[remaining/60,remaining%60]
+	power.visible=c.five_day.enabled() and state.get("backup_connected",false)
+	if power.visible:
+		power.read(float(state.get("backup_seconds",0)),c.five_day.preparation.surveillance.backup_load(state))
 	else: power.text=""
-	for b in switches.values(): b.queue_redraw()
+	for key in switches:
+		switches[key].indicate(key==c.channel,c.Household.camera_online(c.public,key),was_seen(key))
 
-func draw_key(b: Button,key: String,title: String,number: int):
-	var active=key==c.channel
-	var lit=b.has_focus() or b.is_hovered()
-	var live=c.Household.camera_online(c.public,key)
-	var ink=ONLINE if live else OFFLINE
-	var rect=Rect2(Vector2.ZERO,b.size)
-	if active or lit: b.draw_rect(rect,Color(ink,.13 if active else .07))
-	if active: b.draw_rect(Rect2(0,0,3,b.size.y),ink)
-	b.draw_string(Registry.INDEX,Vector2(15,34),"%02d"%number,HORIZONTAL_ALIGNMENT_LEFT,-1,18,ink if active or lit else Registry.MUTED)
-	b.draw_string(Registry.BODY,Vector2(58,34),title,HORIZONTAL_ALIGNMENT_LEFT,b.size.x-91,19,Registry.INK if active or lit else Registry.MUTED)
-	var at=Vector2(b.size.x-15,27)
-	if live: b.draw_circle(at,4,ink,active,-1.0 if active else 1.5,true)
-	else: b.draw_line(at-Vector2(5,0),at+Vector2(5,0),ink,2)
-	if was_seen(key): b.draw_polyline(PackedVector2Array([at+Vector2(-25,0),at+Vector2(-21,4),at+Vector2(-15,-4)]),ONLINE,1.7,true)
+func refresh_signal():
+	# build_monitor attaches the feed after building the selector.
+	if not is_instance_valid(dropout):
+		if not is_instance_valid(c.camera_feed) or c.camera_feed.get_parent()!=stage: return
+		dropout=Bank.Dropout.new(); c.camera_feed.add_child(dropout)
+		dropout.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var replay=is_instance_valid(c.optical_archive) and c.optical_archive.selected>=0
+	var loss=""
+	if not replay and not c.Household.camera_online(c.public,c.channel):
+		loss="断线" if c.Household.cameras_online(c.public) else "断电"
+		if c.public.get("five_day",{}).get("world",{}).get("preparation",{}).get("care_camera_paused",false):
+			loss="暂停"
+	dropout.indicate(loss,c.optical_samples.has(c.channel))
 
 func was_seen(key: String) -> bool:
 	if not c.five_day.enabled(): return false
@@ -115,25 +113,34 @@ func refresh_relay():
 	var moving=prep.get("bot_alarm",false)
 	receiver.visible=f.event=="D4-04" and (fixed or moving)
 	if not receiver.visible: return
-	var charge=ceili(float(prep.alarm_energy if fixed else c.public.spiderbot.battery))
-	var source="双声源" if fixed and moving else "楼下警报" if fixed else "机载警报"
-	var state=[source,charge,fixed]
-	if state==reading: return
-	reading=state
-	receiver.accessibility_name="%s %d%%"%[source,charge]
+	# The fixed speaker and the robot drain different packs. During
+	# takeover report both, even if one drops and the other stays put.
+	var wall=ceili(float(prep.alarm_energy)) if fixed else -1
+	var bot=ceili(float(c.public.spiderbot.battery)) if moving else -1
+	if reading==[wall,bot]: return
+	reading=[wall,bot]
+	var names=[]
+	if fixed: names.append("楼下警报 %d%%"%wall)
+	if moving: names.append("机载警报 %d%%"%bot)
+	receiver.accessibility_name="，".join(names)
 	receiver.queue_redraw()
 
 func draw_receiver():
 	if reading.is_empty(): return
-	var color=OFFLINE if reading[2] else ONLINE
-	var center=Vector2(24,receiver.size.y*.5)
-	receiver.draw_circle(center,4,color)
-	for angle in [0.,PI]:
-		for radius in [11,18]:
-			receiver.draw_arc(center,radius,angle-.86,angle+.86,16,color,2,true)
-	receiver.draw_string(Registry.BODY,center+Vector2(31,7),reading[0],HORIZONTAL_ALIGNMENT_LEFT,-1,19,color)
-	receiver.draw_string(Registry.INDEX,center+Vector2(124,7),"%d%%"%reading[1],HORIZONTAL_ALIGNMENT_RIGHT,51,20,color)
-	receiver.draw_line(center+Vector2(188,-13),center+Vector2(188,13),Color(ONLINE,.35),1)
+	var both=reading[0]>=0 and reading[1]>=0
+	var mid=receiver.size.y*.5
+	for i in 2:
+		if reading[i]<0: continue
+		var color=OFFLINE if i==0 else ONLINE
+		var center=Vector2(21,mid+(-12. if i==0 else 12.) if both else mid)
+		receiver.draw_circle(center,3. if both else 4.,color)
+		for angle in [0.,PI]:
+			for radius in [7,12] if both else [11,18]:
+				receiver.draw_arc(center,radius,angle-.78,angle+.78,14,color,1.8,true)
+		var label="楼下警报" if i==0 else "机载警报"
+		receiver.draw_string(Registry.BODY,center+Vector2(29,6),label,HORIZONTAL_ALIGNMENT_LEFT,-1,16 if both else 19,color)
+		receiver.draw_string(Registry.INDEX,center+Vector2(122,6),"%d%%"%reading[i],HORIZONTAL_ALIGNMENT_RIGHT,51,18 if both else 20,color)
+	receiver.draw_line(Vector2(211,mid-19),Vector2(211,mid+19),Color(ONLINE,.35),1)
 
 func select(key: String):
 	if is_visible_in_tree() and c.public.cameras.has(key):

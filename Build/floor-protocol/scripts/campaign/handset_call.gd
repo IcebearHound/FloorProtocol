@@ -16,6 +16,7 @@ const CONTACTS={
 	"D1-04/callback":["社区值守","通讯录 · 原号码","社区值守"],
 	"D2-01/station":["槐荫快递站","配送单号","配送"],
 	"D2-04/call":["周师傅","来电 · 103 室","周师傅"],
+	"D2-04/onsite":["周师傅","后巷照明 · 103 室","周师傅"],
 	"D3-01/hospital":["医院总机","转护士站","林护士"],
 	"D4-01/callback":["社区值守","入户检查","社区值守"],
 	"D4-02/route":["社区值守","巡查路线","社区值守"]
@@ -73,7 +74,7 @@ func setup(handset,entry: String,task: Dictionary,expanded: bool):
 		var image=Image.new()
 		if image.load_svg_from_string(RECEIVER)==OK: glyph=ImageTexture.create_from_image(image)
 	var busy=live and not mine and c.five_day.community_call.connected(int(call.owner))
-	verb="接听" if ringing else "回拨" if waiting else "拨打"
+	verb="接听" if ringing else "回拨" if waiting or key=="D2-04/onsite" else "拨打"
 	if live: verb="返回通话" if mine else "通话中" if busy else "接续"
 	if complete: verb="去商店"
 	elif not online: verb="无信号"

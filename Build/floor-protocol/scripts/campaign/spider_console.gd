@@ -1,6 +1,7 @@
 extends Control
 ## Drive and spectate through the same instrument. Only the active action gets
 ## the E position; the video never moves when the set of verbs changes.
+const Drive=preload("res://scripts/campaign/spider_drive.gd")
 const Keycap=preload("res://scripts/field_key.gd")
 const Registry=preload("res://scripts/registry_skin.gd")
 const ICE=Color("a7e1d7")
@@ -11,8 +12,8 @@ var status: Label
 var team: Label
 var route: Label
 var badge: Label
-var strip: HBoxContainer
-var legends: Label
+var strip: Container
+var legends: Drive.Steering
 var horizon: Control
 var buttons={}
 var dead=false
@@ -41,25 +42,32 @@ func build(bot):
 	team=readout(feed,"",Vector2(34,66),440,17,Registry.INK)
 	route=readout(feed,"",Vector2.ZERO,960,22,Registry.INK,HORIZONTAL_ALIGNMENT_CENTER)
 	route.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM,PRESET_MODE_KEEP_SIZE,24)
-	strip=HBoxContainer.new(); add_child(strip); strip.alignment=BoxContainer.ALIGNMENT_CENTER
-	strip.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); strip.offset_top=-BAR
-	strip.add_theme_constant_override("separation",10)
 	var c=bot.c
 	dead=bot.state().get("destroyed",false)
+	if dead:
+		var recorder=HBoxContainer.new()
+		recorder.alignment=BoxContainer.ALIGNMENT_CENTER
+		recorder.add_theme_constant_override("separation",10)
+		strip=recorder
+	else:
+		strip=Drive.new()
+	add_child(strip)
+	strip.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE); strip.offset_top=-BAR
 	if not dead:
-		legends=readout(strip,"WASD  移动     ← →  转向",Vector2.ZERO,0,18,Registry.MUTED)
-		legends.custom_minimum_size.x=232
-		for item in [["Space","接入","connect"],["Space","小跳","jump"],["F","开灯","lamp"],["R","鸣笛","alarm"],["E","检修","inspect"],["Q","放手","release"]]:
+		legends=Drive.Steering.new()
+		strip.add_child(legends); legends.hide()
+		for item in [["Space","接入","connect"],["Space","小跳","jump"],["F","开灯","lamp"],["R","鸣笛","alarm"],["E","检修","inspect"],["Q","旁观","release"]]:
 			if item[2]=="alarm" and not c.five_day.enabled(): continue
 			add_key(item[0],item[1],item[2],c.request.bind("spider",item[2],""))
 		if c.five_day.enabled() and c.public.five_day.event=="D4-04":
-			var relay=add_key("E","停固定警报 · 看侧院","handoff",c.five_day.lure.handoff_and_watch)
+			var relay=add_key("E","关楼内警报 · 看侧院","handoff",c.five_day.lure.handoff_and_watch)
 			relay.name="WatchRelay"; relay.accessibility_name="关闭固定警报，查看侧院"
 			strip.move_child(relay,strip.get_child_count()-2)
 	else:
 		badge=readout(strip,"",Vector2.ZERO,0,19,Registry.INK)
 		badge.custom_minimum_size.x=452
 	if c.five_day.enabled(): c.five_day.lure.loss.page(self)
+	if strip is Drive: strip.prepare(feed,buttons,legends)
 	horizon.queue_redraw()
 
 func add_key(key: String,verb: String,action: String,callback: Callable) -> Button:
@@ -77,6 +85,9 @@ var chassis: Node3D
 
 func steer(bot,s: Dictionary,online: bool,joined: bool):
 	var c=bot.c
+	if is_instance_valid(legends):
+		if not online or not joined: legends.hide()
+		legends.sample(bot.sent_motion if legends.visible and c.game.pointer.focused else Vector3.ZERO)
 	charge=ceili(s.battery)
 	status.text="操控中" if joined else "旁观"
 	if not online: status.text="已收起" if s.packed else "电量耗尽" if s.battery<=0 else "断线"
@@ -94,6 +105,8 @@ func steer(bot,s: Dictionary,online: bool,joined: bool):
 			else:
 				nav={"mode":"wait","title":"等待通电" if f.event=="D4-02" else "先看卧室门前的监控"}
 	horizon.accessibility_name=nav.get("title","")
+	if nav.has("recorded"):
+		horizon.accessibility_name+="，夜间循迹已录 %d 段，共 %d 段"%[nav.recorded,nav.points.size()]
 	horizon.queue_redraw()
 
 func line(a: Vector2,b: Vector2,color: Color,width:=2.):
@@ -185,6 +198,30 @@ func locator(area: Vector2,range_m: float,bearing: float,tint: Color):
 					line(corner,corner+along*15,INSTRUMENT,5)
 					line(corner,corner+along*15,tint,3)
 
+# Each slot represents a turn the pilot actually reached in daylight.
+# Day: record as you travel. Night: only the lit section can steer for you.
+func track_memory(area: Vector2):
+	if not nav.has("recorded"): return
+	var night=nav.get("night",false)
+	var known=int(nav.recorded)
+	if night and known==0: return
+	var origin=area-Vector2(230,218)
+	var count=nav.points.size()
+	horizon.draw_rect(Rect2(origin,Vector2(210,42)),INSTRUMENT)
+	var live=nav.get("auto",false)
+	var label="循迹结束" if night and nav.index>=known and not live else "夜间循迹"
+	var hue=ICE if night else AMBER
+	caption(origin+Vector2(10,28),label,hue,17)
+	for i in count:
+		var x=origin+Vector2(103+i*21,21)
+		var passed=night and i<nav.index
+		if i>0: line(x-Vector2(16,0),x-Vector2(6,0),Color(hue,.42),2.)
+		if passed: horizon.draw_circle(x,3.,Color(ICE,.47),true,-1,true)
+		elif i<known:
+			horizon.draw_circle(x,5.,hue,true,-1,true)
+			if live and i==nav.index: horizon.draw_circle(x,8.,hue,false,1.5,true)
+		else: horizon.draw_circle(x,4.,Color(Registry.INK,.64),false,1.6,true)
+
 func guidance(area: Vector2):
 	var driving=nav.mode=="road"
 	var tint=ICE if nav.get("auto",false) or nav.mode in ["home","lift"] else AMBER
@@ -203,6 +240,7 @@ func guidance(area: Vector2):
 		triangle(center,bearing,19,tint)
 		if nav.points.size()>1:
 			strip_map(area,tint)
+			track_memory(area)
 			for i in nav.points.size():
 				var width=minf(23.,139./nav.points.size())
 				horizon.draw_rect(Rect2(origin+Vector2(92+width*i,76),Vector2(width-4,3)),tint if i<=nav.index else Color(ICE,.25))

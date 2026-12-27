@@ -18,6 +18,20 @@ var green=[]
 var rolls=[]
 var water=[]
 
+# Generator light on the back wall is a broad bounce, not a point
+# reflected through the solid worktop into every cooler shelf.
+static func generator(parent: Node3D,c) -> OmniLight3D:
+	var lamp=OmniLight3D.new()
+	lamp.name="EmergencyWash"
+	parent.add_child(lamp)
+	lamp.position=preload("res://scripts/campaign/campaign_space.gd").point(c,"B05",Vector3(4.2,2.65,-76))
+	lamp.light_color=Color("ffd6a0")
+	lamp.light_energy=2.4
+	lamp.light_specular=.035
+	lamp.omni_range=7
+	lamp.hide()
+	return lamp
+
 static func install(map: Node3D,host: Node3D):
 	var shop=map.get_node("Buildings/B05")
 	for name in ["Candys","Candys_01","Candys_02"]:

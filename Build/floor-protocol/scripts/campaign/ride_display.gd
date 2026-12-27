@@ -1,4 +1,5 @@
 extends Control
+const Caps=preload("res://scripts/pad_caps.gd")
 const Round=preload("res://scripts/campaign/watch_round.gd")
 const AMBER=Color("ffca80")
 const GREEN=Color("89e4cb")
@@ -64,6 +65,8 @@ func _draw():
 	draw_circle(needle,3,INK,true,-1,true)
 	var keys="W/S 行驶    A/D 转向    Shift 加速    空格 刹车    E 下车"
 	if passenger: keys="鼠标环顾    ·    E 请驾驶员靠停并下车"
+	if Caps.active:
+		keys="右摇杆环顾   ·   RT 请驾驶员靠停并下车" if passenger else "左摇杆行驶与转向    L3 加速    A 刹车    RT 下车"
 	caption(base+Vector2(95,76),keys,DIM,15,423)
 	if Round.assignment(c.public,vehicle.key): direction()
 
@@ -75,7 +78,7 @@ func direction():
 	var goal=here.distance_to(info.goal)<=Round.RADIUS
 	var more=ceili(info.distance-vehicle.meters)
 	var text=guide.text+"  %d m"%roundi(diff.length())
-	if goal: text="空格停稳 · 签收回执" if more<=0 else "巡线还差 %d 米"%more
+	if goal: text=Caps.label("空格")+" 停稳 · 签收回执" if more<=0 else "巡线还差 %d 米"%more
 	var view=c.game.local_player.camera.global_basis.inverse()*diff
 	var dir=atan2(view.x,-view.z)
 	var at=Vector2(size.x*.5-144.,35.)

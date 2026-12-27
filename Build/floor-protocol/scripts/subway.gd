@@ -5,6 +5,7 @@ const FACTS=Pass.FIELDS
 const Pulse=preload("res://scripts/campaign/pulse_platform.gd")
 const Slip=preload("res://scripts/campaign/pulse_ticket.gd")
 var pulse=Pulse.new()
+var foil=preload("res://scripts/campaign/ticket_foil.gd").new()
 var press=preload("res://scripts/campaign/platform_press.gd").new()
 var game
 var scene
@@ -122,6 +123,10 @@ func arrive(pos: Vector3):
 	if game.state.get("campaign_mode",false): game.campaign_loading.crossing("metro","设施区")
 	game.pointer.resume_from_ui()
 
+func _notification(what: int):
+	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT,NOTIFICATION_APPLICATION_FOCUS_OUT] and foil:
+		foil.release(0.)
+
 func ticket_input(event: InputEvent) -> bool:
 	if not active() or frozen() or game.phase!="playing" or game.ui_block or game.hud.modal!="" or game.hud.backpack.visible: return false
 	var p=game.local_player
@@ -129,6 +134,10 @@ func ticket_input(event: InputEvent) -> bool:
 	if game.state.metro.has("escort") and not game.hud.rules_visible and Pulse.input(self,p,event): return true
 	if event.is_action_pressed("rules") or game.hud.rules_visible and event.is_action_pressed("pause"):
 		game.hud.toggle_rules()
+		if game.state.metro.has("escort"): foil.unfold(game.state.metro,p)
+		return true
+	if game.hud.rules_visible and game.state.metro.has("escort") and not event.is_action_pressed("fullscreen"):
+		foil.input(game,event)
 		return true
 	return game.hud.rules_visible and not event.is_action_pressed("fullscreen")
 

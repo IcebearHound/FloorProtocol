@@ -34,8 +34,26 @@ static func spread(parent: Node3D,title: String,mesh: Mesh,places: Array):
 	optical(member)
 	parent.add_child(member)
 
+static func furnish(block: Node3D) -> MeshInstance3D:
+	# Permanent trim belongs to the building, not to a task or avatar.
+	# Never hide a collision, a pickup, the folding counter, or a drum.
+	var existing=block.get_node_or_null("Washhouse")
+	if existing: return existing
+	var kit=MeshInstance3D.new()
+	kit.name="Washhouse"
+	kit.mesh=preload("res://assets/night_round/washhouse.res")
+	kit.visibility_range_end=38.
+	kit.visibility_range_end_margin=2.
+	kit.layers=block.get_node("basket").layers
+	kit.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
+	block.add_child(kit)
+	for key in kit.mesh.get_meta("shells"):
+		block.get_node(key).hide()
+	return kit
+
 func fit(panels: Dictionary):
 	var block=panels.washer.parent
+	furnish(block)
 	var inverse=global_transform.affine_inverse()
 	var banks={WASH:[],DRY:[]}
 	var controls=[]

@@ -1,4 +1,5 @@
 extends RefCounted
+const PadMotion=preload("res://scripts/pad_motion.gd")
 ## Shoulder crossing. The token is the shared intent, not proof of contact:
 ## the original two skinned hands still have to land and stay on the patient.
 var owner: WeakRef
@@ -79,7 +80,7 @@ func guide(p) -> Dictionary:
 	if c.game.players.size()==1:
 		if not r.solo_rail(p): return {}
 		var along=clampf(inverse_lerp(r.start.x,r.end.x,p.global_position.x-c.ORIGIN.x),0.,1.)
-		var grip={"solo":true,"linked":r.gripping_rail(p),"axis":Input.get_axis("forward","back")}
+		var grip={"solo":true,"linked":r.gripping_rail(p),"axis":-PadMotion.forward()}
 		return {"id":"rail","source":"crossing","status":"active","event":"E-01","title":"扶栏过桥","progress":along,"crossing":grip}
 	var mate=partner(p)
 	var helper=token!=f.injury.token
@@ -89,7 +90,7 @@ func guide(p) -> Dictionary:
 	var linked=not s.support.is_empty()
 	var mine=p.global_position-c.ORIGIN
 	var theirs=mate.global_position-c.ORIGIN
-	var axis=Input.get_axis("forward","back")
+	var axis=-PadMotion.forward()
 	var ahead=(mine.x-theirs.x)*signf(axis)>.16
 	var title="扶住伤者" if not linked else "等同伴跟上" if ahead else "并肩过桥"
 	var hand={"helper":helper,"linked":linked,"mate":clampf(inverse_lerp(r.start.x,r.end.x,theirs.x),0.,1.),"axis":axis}

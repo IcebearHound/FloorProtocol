@@ -2,6 +2,7 @@ extends RefCounted
 ## Near-eye instruments. Only repeat what has been seen or physically fitted;
 ## balance jobs compare pair sums, never the three hidden dial positions.
 const Prompt=preload("res://scripts/field_prompt.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 const INK=Color("f2e8d9")
 const GOLD=Color("ffbf83")
 const MINT=Color("97dec5")
@@ -120,6 +121,15 @@ static func cooldown(h,left: float,span: float):
 	if left<=0: return
 	h.line(Vector2(568,517),Vector2(568+304*clampf(left/span,0.,1.),517),GOLD,2.)
 
+# The receiver opens on its auxiliary bank. The next bank contains
+# the physical 1–3 keys used by both the sequencer and the dials.
+static func panel_hint(left: float,rotary=false,aligned=false) -> String:
+	if left>0: return "接点冷却"
+	if not rotary:
+		return "View → RB　选数字，按 A 接通" if Pad.active else "按顺序接通"
+	if aligned: return Pad.label("E")+"  确认配平"
+	return "View → RB　选数字按 A　RT 提交" if Pad.active else "1 / 2 / 3  调旋钮      E  提交"
+
 static func sequence(h,digits: Array,step: int,left: float):
 	h.rect(Rect2(568,517,304,88),CASE)
 	for i in 3:
@@ -129,7 +139,7 @@ static func sequence(h,digits: Array,step: int,left: float):
 		h.rect(Rect2(at-Vector2(21,17),Vector2(42,36)),color if live else Color.TRANSPARENT,color)
 		centered(h,at+Vector2(0,8),str(digits[i]),22,CASE if live else color)
 		if i<2: h.line(at+Vector2(27,0),at+Vector2(49,0),color,1.5)
-	centered(h,Vector2(720,591),"接点冷却" if left>0 else "按顺序接通",16,DIM if left>0 else INK)
+	centered(h,Vector2(720,591),panel_hint(left),16,DIM if left>0 else INK)
 	cooldown(h,left,1.)
 
 static func balance(h,job: Dictionary,left: float):
@@ -150,5 +160,5 @@ static func balance(h,job: Dictionary,left: float):
 		aligned=aligned and ok
 		centered(h,at+Vector2(0,83),"%s  %d/%d"%[["AB","BC","AC"][i],value,goal],16,MINT if ok else INK)
 	h.line(Vector2(591,655),Vector2(849,655),Color("37494b"))
-	centered(h,Vector2(720,679),"接点冷却" if left>0 else "E  确认配平" if aligned else "1 / 2 / 3  调旋钮      E  提交",16,MINT if aligned else INK)
+	centered(h,Vector2(720,679),panel_hint(left,true,aligned),16,MINT if aligned else INK)
 	cooldown(h,left,.55)

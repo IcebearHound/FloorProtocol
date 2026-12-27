@@ -14,6 +14,9 @@ func valid(p,key: String) -> bool:
 
 func open(p,key: String):
 	if not valid(p,key) or not game.state.searched.has(key): return
+	# A quick E on a searched box must not replace treatment, a cell
+	# change or a pending scan with the shorter, cancellable bag pose.
+	if p.inventory.busy(p) and p.inventory.action!="bag": return
 	# Reopening the lid cancels a previously armed pickup, never the stock.
 	if p.has_meta("physical_container"): p.remove_meta("physical_container")
 	p.storage_key=key; p.storage_serial+=1
@@ -108,7 +111,7 @@ func transfer(p,key: String,item: String,quantity: int,direction: String) -> boo
 	if held+delta==0 and p.inventory.equipped==item: p.inventory.equipped="none"
 	if item=="fuse": game.state.team_fuses+=delta
 	container.revision+=1
-	if item=="fuse" and not game.state.get("campaign_mode",false): game.notify_player(p.peer_id,"已取出保险丝 · 个人 %s / 2" % p.inventory.amount("fuse",p) if direction=="take" else "保险丝已存回此箱，任务导向已更新。",4)
+	game.campaign.introduce_items(p.peer_id,[{"key":item,"count":amount,"flow":"pull" if delta>0 else "put"}])
 	game.broadcast_sound("pickup",game.world.targets[key].position)
 	p.inventory.begin(p,"interact")
 	game.log_event("物资转移",p.name_tag+" / "+key+" / "+item+" / "+str(delta))

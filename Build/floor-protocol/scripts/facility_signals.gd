@@ -1,6 +1,8 @@
 extends RefCounted
 ## The badges on the landing are the same four pictograms used in play.
 ## Only the two rules actually drawn for the shift appear on the wall.
+const Pad=preload("res://scripts/pad_caps.gd")
+static var painted={}
 const LABELS={"bell":["二次铃响","走廊止步"],"light":["走廊黄灯","关闭手电"],"quiet":["静默时段","禁用有声设备"],"crouch":["红框通道","低姿通过"]}
 const PATHS={
 	"bell":'M7 23h18l-2-4v-6a7 7 0 0 0-14 0v6z M14 27q2 3 4 0 M16 3v3 M3 13q0-5 3-8 M29 13q0-5-3-8',
@@ -45,7 +47,21 @@ static func signals(g,p) -> Array:
 static func draw(h,g,p):
 	var landing=g.campaign.facility_story
 	if not is_instance_valid(landing) or not is_instance_valid(landing.landing): return
+	paint(h,p,signals(g,p),landing.landing.icons)
+
+# Standalone shifts have no campaign landing. Show the same warning signs
+# for the first six seconds, then only display live warnings.
+static func shift(h,g,p):
 	var alerts=signals(g,p)
+	var intro=alerts.is_empty() and g.state.elapsed<6.
+	if intro:
+		for key in g.state.rules:
+			alerts.append([key,LABELS[key][1],WAIT,0.,0.])
+	for a in alerts:
+		if not painted.has(a[0]): painted[a[0]]=icon(a[0])
+	paint(h,p,alerts,painted,intro)
+
+static func paint(h,p,alerts: Array,icons: Dictionary,intro=false):
 	if alerts.is_empty(): return
 	var x=720-alerts.size()*98
 	for a in alerts:
@@ -53,16 +69,17 @@ static func draw(h,g,p):
 		h.rect(Rect2(x,36,188,52),Color("0a0e12ed"))
 		h.canvas.draw_arc(at,20.,0,TAU,36,Color("434743"),2.,true)
 		if a[4]>0: h.canvas.draw_arc(at,20.,-PI/2,-PI/2+TAU*a[3]/a[4],36,color,2.35,true)
-		h.canvas.draw_texture_rect(landing.landing.icons[a[0]],Rect2(at-Vector2(13,13),Vector2(26,26)),false,color)
+		h.canvas.draw_texture_rect(icons[a[0]],Rect2(at-Vector2(13,13),Vector2(26,26)),false,color)
 		# In a chase the bearing already gives the input. Keep the location
 		# and the rule's own countdown, never two copies of the same key.
 		var key="Ctrl" if a[0]=="crouch" and not p.crouching else "F" if a[0]=="light" and p.effective_flashlight() else ""
-		if key.is_empty() or key==h.pursuit_key:
-			h.text(Vector2(x+56,69),a[1] if key.is_empty() else LABELS[a[0]][0],17,color)
+		if intro or key.is_empty() or key==h.pursuit_key:
+			h.text(Vector2(x+56,69),a[1] if intro or key.is_empty() else LABELS[a[0]][0],17,color)
 		else:
 			var width=44 if key=="Ctrl" else 24
-			h.rect(Rect2(x+56,49,width,26),color)
-			h.canvas.draw_string(h.font,Vector2(x+56,68),key,HORIZONTAL_ALIGNMENT_CENTER,width,17,Color("111719"))
+			if not Pad.draw(h.canvas,Rect2(x+56,49,width,26),key,color,true):
+				h.rect(Rect2(x+56,49,width,26),color)
+				h.canvas.draw_string(h.font,Vector2(x+56,68),key,HORIZONTAL_ALIGNMENT_CENTER,width,17,Color("111719"))
 			h.text(Vector2(x+63+width,69),"蹲下" if key=="Ctrl" else "关手电",17,color)
 		if a[4]>0: h.text(Vector2(x+151,69),"%02d"%ceili(a[3]),18,color)
 		x+=196

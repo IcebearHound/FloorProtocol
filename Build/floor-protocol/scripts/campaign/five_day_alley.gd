@@ -1,6 +1,12 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Street=preload("res://scripts/campaign/dusk_lamps.gd")
+const Saddle=preload("res://scripts/campaign/alley_saddle.gd")
+const PAD="five_alley_pad"
+const ONSITE="D2-04/onsite"
+const TIP_ID="D2-04/zhou_fence"
+var pad: MeshInstance3D
+var focus: Area3D
 ## One host clock owns the reveal, collision gate and pursuit. All transforms
 ## are persisted in world state; a late client only presents that state.
 const BINDINGS={"alley_panel":"five_alley_panel","alley_gate":"five_alley_gate","shop_safe":"five_shop_safe"}
@@ -34,6 +40,13 @@ func setup(world):
 	w=world; c=w.c
 	props=Node3D.new(); props.name="AlleyRepairAndEscape"; w.root.add_child(props)
 	w.anchor("five_alley_panel","后巷配电箱",PANEL,Space.point(c,"B05",Vector3(25.2,.16,-85.9)))
+	if c.map.get_meta("layout_revision","")=="huaiyin-v6":
+		w.anchor(PAD,"检修护垫",Saddle.MARK+Vector3.DOWN*.43,Saddle.MARK+Vector3(0,.15-Saddle.MARK.y,1.16))
+		focus=c.targets[PAD]
+		# Only the sight ray uses this area. It must protrude on both faces
+		# of the 26 cm solid bay; the vault itself queries solids only.
+		focus.get_child(0).shape.size=Vector3(Saddle.WIDTH*2.,.7,.32)
+		focus.collision_layer=0
 	# Imported leaf piles are decoration, not invisible walls across the lane.
 	for node in c.map.get_node("Buildings/B05").get_children():
 		if str(node.name).begins_with("Dry_leaves"):
@@ -83,6 +96,7 @@ func setup(world):
 		var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); collision.shape.size=Vector3(3.35,2.25,.12); collision.position=Vector3(sign*1.675,1.125,0); body.add_child(collision)
 
 func restore():
+	pad=null; focus=null
 	lenses.clear()
 	for item in decoration_collisions:
 		if is_instance_valid(item[0]): item[0].collision_layer=item[1]
@@ -91,6 +105,38 @@ func restore():
 func initialize(event: String):
 	if event!="D2-04": return
 	c.model.data.five_day.world["alley"]={"step":0,"light_at":-1.0,"lamps":0,"gate":0.0,"wedged_until":-1.0,"closing":false,"escaped":false,"clear_seconds":0.0}
+
+# A caller can reach Zhou from the box, not from the kitchen. The physical
+# task stays independent, including when the phone has no charge or signal.
+func can_call(f: Dictionary,p,member: String) -> bool:
+	if f.event!="D2-04" or f.failed or not f.done.has("call") or f.done.has("isolate"): return false
+	if member.is_empty() or member in f.world.get("alley",{}).get("callbacks",[]): return false
+	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or p.captured or p.lift_riding: return false
+	var panel=c.targets.get("five_alley_panel")
+	return is_instance_valid(panel) and c.Reach.accessible(p,panel)
+
+func offer() -> bool:
+	var id=c.game.multiplayer.get_unique_id()
+	var member=c.public.get("physical_items",{}).get("members",{}).get(str(id),"")
+	return can_call(c.public.five_day,c.game.local_player,member)
+
+func call_from_box(who: Dictionary):
+	var f=c.model.data.five_day
+	if not c.phone_power.voice_online(who.id) or c.phone_power.docked(who.id): return
+	if not can_call(f,c.game.players.get(who.id),who.token): return
+	var state=f.world.alley
+	if not state.has("callbacks"): state.callbacks=[]
+	state.callbacks.append(who.token)
+	preload("res://scripts/campaign/five_day_story_feedback.gd").record(c.model,f.event,"onsite","",who,"phone")
+	w.commit()
+
+func pad_hint() -> String:
+	var p=c.game.local_player
+	if not is_instance_valid(focus) or focus.collision_layer==0: return ""
+	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or p.captured or p.lift_riding or p.dev_flying: return ""
+	# The director already handles the actionable Space prompt, refusals
+	# and the in-flight session. This marker only guides a distant approach.
+	return "靠近黄垫，正对围墙" if p.stamina>=c.fence_vault.COST else "体力不足，也可以走北门"
 
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D2-04": return ""
@@ -117,6 +163,9 @@ func effect(event: String,task: String,who: Dictionary):
 	if event!="D2-04": return
 	var f=c.model.data.five_day; var s=f.world.alley
 	match task:
+		"call":
+			if is_instance_valid(focus):
+				w.Rules.publish_story_sms(c.model,TIP_ID,"周师傅 · 通讯录","嫌北门远就走你家后门。便利店对面，绑黄垫的铁栏能翻。")
 		"isolate": s.step=1
 		"module": s.step=2
 		"cover": s.step=3
@@ -278,6 +327,12 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 func visuals():
 	if not is_instance_valid(props): return
 	var s=c.public.five_day.world.get("alley",{})
+	if is_instance_valid(focus):
+		var active=c.public.five_day.event=="D2-04" and not s.is_empty()
+		if active and not is_instance_valid(pad): pad=Saddle.new().build(props)
+		if is_instance_valid(pad): pad.visible=active
+		var layer=4 if active else 0
+		if focus.collision_layer!=layer: focus.collision_layer=layer
 	props.visible=not s.is_empty()
 	for hinge in hinges: hinge.get_child(0).collision_layer=1 if props.visible else 0
 	if s.is_empty(): return

@@ -1,0 +1,213 @@
+extends "res://scripts/dialogue/ev_textbox.gd"
+## A skin for the live campaign textbox, never a second transcript. Paragraph
+## tags shape separate baselines but add zero characters to Ev's reveal clock.
+const ROUTE=preload("res://scripts/campaign/five_day_story_feedback.gd").SPOKEN["D4-02/route"][0][1]
+var receiver=PackedVector2Array([
+	Vector2(1,3),Vector2(5,1),Vector2(8,7),Vector2(6,10),Vector2(9,14),
+	Vector2(13,17),Vector2(16,15),Vector2(22,18),Vector2(20,22),
+	Vector2(15,21),Vector2(9,17),Vector2(4,12),Vector2(1,6),Vector2(1,3)])
+var on_line=false
+var phrases=PackedStringArray()
+var marks=PackedFloat32Array()
+var paragraph_starts=PackedInt32Array()
+var typeset_width=-1.
+var focus_phrase=0
+var progress=0.
+var next_sample=0
+var accent: Color
+var footer: HBoxContainer
+var track: Control
+
+func beside(audio,until: int,left_edge: float) -> bool:
+	var entry: Dictionary=audio.current
+	var reply=entry.get("voice_source","")=="player" and not str(entry.get("community_call","")).is_empty()
+	if str(entry.get("id",""))!=identity or decorated or source_text.is_empty() or not (reply or audio.remote_call(entry)):
+		leave_handset()
+		return false
+	var now=Time.get_ticks_msec()
+	if not on_line:
+		on_line=true
+		accent=Color("ffbc85") if reply else Color("97ddc3")
+		split_at_stops()
+		if not footer:
+			footer=HBoxContainer.new()
+			footer.mouse_filter=MOUSE_FILTER_IGNORE
+			footer.add_theme_constant_override("separation",20)
+			mast.get_parent().add_child(footer)
+			track=Control.new()
+			track.mouse_filter=MOUSE_FILTER_IGNORE
+			track.custom_minimum_size.y=14
+			track.size_flags_horizontal=SIZE_EXPAND_FILL
+			footer.add_child(track)
+			track.draw.connect(draw_track)
+		hints.reparent(footer,false)
+		footer.show()
+		progress=0.; focus_phrase=0
+		# transcript() precedes audio binding on the very first frame.
+		next_sample=now+80 if reveal and elapsed==0 else now
+		style_call()
+		track.queue_redraw()
+	if now>=next_sample:
+		next_sample=now+80
+		update_progress(audio.current_voice,until,now)
+
+	bottom_limit=0.
+	var width=minf(left_edge-48.,610.)
+	size=Vector2(width,get_combined_minimum_size().y)
+	var height=get_parent().size.y
+	var top=minf(height*.56-size.y*.5,height-size.y-34.)
+	position=Vector2((left_edge-size.x)*.5,maxf(16.,top)).round()
+	return true
+
+func leave_handset():
+	if not on_line: return
+	on_line=false
+	hints.reparent(mast,false)
+	footer.hide()
+	speaker.get_parent().add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+	body.remove_theme_constant_override("paragraph_separation")
+	body.add_theme_constant_override("outline_size",4)
+	if not decorated:
+		var count=body.visible_characters
+		body.text=escaped(source_text)
+		body.visible_characters=count
+	subtitle_style(reply_height>0)
+	measure_band()
+
+func reflow():
+	if on_line:
+		if source_text==ROUTE and typeset_width!=body.size.x: typeset()
+		queue_redraw()
+		return
+	super()
+
+func subtitle_style(live: bool):
+	super(live)
+	if on_line: style_call()
+
+func style_call():
+	var casing=StyleBoxFlat.new()
+	casing.bg_color=Color("040606fa") if dark_backing else Color("111a1bf2")
+	casing.set_corner_radius_all(18)
+	casing.set_border_width_all(1)
+	casing.border_color=Color("91b1ac55")
+	casing.shadow_color=Color("02050655"); casing.shadow_size=12
+	casing.content_margin_left=25; casing.content_margin_right=19
+	casing.content_margin_top=13; casing.content_margin_bottom=12
+	add_theme_stylebox_override("panel",casing)
+	var name_inset=StyleBoxEmpty.new()
+	name_inset.content_margin_left=34
+	speaker.get_parent().add_theme_stylebox_override("panel",name_inset)
+	speaker.add_theme_color_override("font_color",accent)
+	speaker.add_theme_font_size_override("font_size",21+roundi((letter_size-25)*.6))
+	hints.add_theme_font_size_override("font_size",16+roundi((letter_size-25)*.4))
+	mast.size_flags_horizontal=SIZE_SHRINK_BEGIN
+	mast.get_parent().add_theme_constant_override("separation",9)
+	body.add_theme_constant_override("outline_size",0)
+	body.add_theme_constant_override("paragraph_separation",5)
+	body.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
+	typeset()
+
+func split_at_stops():
+	phrases.clear()
+	var start=0
+	for i in source_text.length():
+		if i+1<source_text.length() and (source_text[i] not in "。；！？" or source_text[i+1] in "」』”’！？…"): continue
+		var sentence=source_text.substr(start,i-start+1)
+		if not phrases.is_empty() and phrases[-1].length()+sentence.length()<=24:
+			phrases[-1]+=sentence
+		else:
+			phrases.append(sentence)
+		start=i+1
+	marks=PackedFloat32Array([0.])
+	var used=0
+	for phrase in phrases:
+		used+=phrase.length()
+		marks.append(float(used)/source_text.length())
+	# Original 21.12 s take. Change emphasis in the pauses before the next
+	# attack (2.37–3.38, 8.67–9.55, 16.69–17.47), not at the typing rate.
+	if route_take():
+		marks=PackedFloat32Array([0.,3.24/21.12,9.40/21.12,17.31/21.12,1.])
+
+func route_take() -> bool:
+	return source_text==ROUTE and source_text.length()==78 and phrases.size()==4
+
+# Soft wraps in the four sentences of the patrol notice. The natural 11-cell
+# setting stranded “开。” and “收回。”; at 13 cells “才到。” sat on its own.
+# Keep the characters and the four transport cues independent of these rows.
+func route_rows() -> Array:
+	if not route_take(): return []
+	var columns=floori(typeset_width/letter_size)
+	if columns>=25 or columns<9: return []
+	if columns>=13: return [[],[13],[12],[7] if columns<16 else []]
+	if columns>=11: return [[7],[9,19],[9,20],[7]]
+	return [[7],[9,16],[9,16],[7]]
+
+func typeset():
+	typeset_width=body.size.x
+	var rows=route_rows()
+	paragraph_starts=PackedInt32Array([0])
+	var count=body.visible_characters
+	if row_break>0 and count>row_break: count-=1
+	row_break=-1
+	var markup=""
+	for i in phrases.size():
+		var tint="#fffdf5" if i==focus_phrase else ("#c8d1d0" if dark_backing else "#a3b3b1")
+		var ends=rows[i] if not rows.is_empty() else []
+		ends.append(phrases[i].length())
+		var start=0
+		for end in ends:
+			markup+="[p][color="+tint+"]"+escaped(phrases[i].substr(start,end-start))+"[/color][/p]"
+			start=end
+		paragraph_starts.append(paragraph_starts[-1]+ends.size())
+	body.text=markup
+	body.visible_characters=count
+	queue_redraw()
+
+func update_progress(clip,until: int,now: int):
+	# Missing recordings use the text-only reading window. A pending load
+	# stays at its start; neither case starts or seeks any audio.
+	var amount=1.-float(until-now)/Pace.caption_ms(source_text.length())
+	if is_instance_valid(clip):
+		var player=clip.player
+		if is_instance_valid(player) and player.stream:
+			var duration=player.stream.get_length()-clip.in_point
+			if not clip.active: amount=1.
+			elif duration>0.: amount=(player.get_playback_position()-clip.in_point)/duration
+		elif clip.active: amount=0.
+	amount=clampf(amount,0.,1.)
+	if is_equal_approx(amount,progress): return
+	progress=amount
+	var index=0
+	while index+1<phrases.size() and progress>=marks[index+1]: index+=1
+	if index!=focus_phrase:
+		focus_phrase=index
+		typeset()
+	track.queue_redraw()
+
+func draw_track():
+	var y=roundf(track.size.y*.5)
+	for i in phrases.size():
+		var x0=marks[i]*track.size.x
+		var x1=marks[i+1]*track.size.x-(5. if i+1<phrases.size() else 0.)
+		if x1<=x0: continue
+		var end=lerpf(x0,x1,clampf(inverse_lerp(marks[i],marks[i+1],progress),0.,1.))
+		track.draw_line(Vector2(x0,y),Vector2(x1,y),Color("475755"),3.)
+		if end>x0: track.draw_line(Vector2(x0,y),Vector2(end,y),accent,3.)
+
+func _draw():
+	if not on_line:
+		super()
+		return
+	var origin=mast.get_parent().position
+	var handset=Transform2D(0.,origin+Vector2(0,roundf((mast.size.y-23)*.5)))
+	draw_polyline(handset*receiver,accent,2.6,true)
+	if phrases.size()<2 or body.get_paragraph_count()!=paragraph_starts[-1]: return
+	var y=origin.y+body.position.y
+	var span=focus_span()
+	draw_line(Vector2(12,y+span.x+6),Vector2(12,y+span.y-8),accent,3.)
+
+func focus_span() -> Vector2:
+	var first=paragraph_starts[focus_phrase]
+	var after=paragraph_starts[focus_phrase+1]
+	return Vector2(body.get_paragraph_offset(first),body.get_paragraph_offset(after) if after<body.get_paragraph_count() else body.get_content_height())

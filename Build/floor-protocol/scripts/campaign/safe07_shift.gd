@@ -40,6 +40,8 @@ const BED=preload("res://assets/five-day/bed.scn")
 func build(f,c):
 	var map=c.map
 	var glazing=Piping.ceiling(self)
+	var cranes=preload("res://scripts/campaign/bed_cranes.gd").new()
+	cranes.name="GoodNight"; add_child(cranes); cranes.hang(c.safe07.BED_POINTS)
 	var skim={}
 	var band
 	for i in range(572,576):
@@ -78,6 +80,8 @@ func build(f,c):
 		Wayfinding.enamel(node,Vector3.ZERO,Vector3(1.87,.325,.06),Wayfinding.LIMESTONE)
 		Wayfinding.enamel(node,Vector3(0,.136,.034),Vector3(1.84,.022,.01),Wayfinding.BRONZE)
 		f.ink(node,Vector3(0,-.012,.036),["西 寝 室","公 共 餐 厅","东 寝 室"][i],.148,"31251d")
+	var battens=preload("res://scripts/campaign/ward_batten.gd").new()
+	var linen=preload("res://scripts/campaign/ward_linen.gd").new()
 	for i in c.safe07.BED_POINTS.size():
 		var at=c.safe07.BED_POINTS[i]
 		var bed=BED.instantiate()
@@ -86,6 +90,7 @@ func build(f,c):
 		# Keep the head end clear of the wall and the pillow below the sleep pose.
 		bed.position=Vector3(at.x,0,at.z+.05)
 		bed.scale=Vector3(.82,.81,.64)
+		linen.fit(bed,i)
 		# Clip the number to the solid part of the rail facing the aisle.
 		var pin=f.group(self,bed.position+Vector3(.587,.518,.341),PI*.5)
 		pin.rotation.x=-.11
@@ -97,6 +102,7 @@ func build(f,c):
 		# independently of the amber indicator for the player's assigned bed.
 		if at.z< -6:
 			var fixture=Vector3(at.x,1.997,-7.706)
+			battens.fit(self,fixture)
 			lamps_on.append(f.slab(self,fixture,Vector3(.726,.024,.168),"fff2d8",true))
 			var light=SpotLight3D.new(); add_child(light)
 			light.position=fixture+Vector3(0,-.035,.044)
@@ -197,6 +203,7 @@ func build(f,c):
 	for child in get_parent().get_children():
 		if child is SpotLight3D: ward_light.append(child)
 	set_shift(c)
+	preload("res://scripts/campaign/safe07_aidbay.gd").install(self)
 
 func set_shift(c):
 	resting.clear(); dimmed.clear(); complete.clear()

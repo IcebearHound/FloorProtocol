@@ -58,6 +58,29 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await capture_endpoint(task_id)
 	return true
 
+# The same cabin can change hands between input devices without a UI reset.
+func left_stick(value: float):
+	var motion=InputEventJoypadMotion.new()
+	motion.device=11; motion.axis=JOY_AXIS_LEFT_Y; motion.axis_value=value
+	root.push_input(motion,true)
+
+func drive_with_stick(lift) -> bool:
+	var before=lift.state().height
+	left_stick(.94); await step(22)
+	var down=lift.state().height
+	if not check(down<before-.3 and lift.sent_axis==-1 and p.traversing and absf(p.position.y-c.ORIGIN.y-down)<.002,"live stick lowers the cabin with the operator after a keyboard stop"): return false
+	left_stick(.0); await step(2)
+	var stopped=lift.state().height
+	await step(12)
+	if not check(absf(lift.state().height-stopped)<.001 and lift.sent_axis==0,"centering the stick holds depth on the actual line"): return false
+	left_stick(-.95); await step(17)
+	if not check(lift.state().height>stopped+.21 and lift.sent_axis==1,"the same stick reverses the moving wheel"): return false
+	await capture_endpoint("shaft-pad")
+	game.field_pad.connection(11,false); await step(2)
+	stopped=lift.state().height
+	await step(20)
+	return check(absf(lift.state().height-stopped)<.001 and lift.sent_axis==0,"disconnect brakes before a host heartbeat expires")
+
 func lift_drive(label: String,code: int,height: float) -> bool:
 	var u=c.five_day.underground
 	var gauge=u.well.depth
@@ -82,6 +105,10 @@ func lift_drive(label: String,code: int,height: float) -> bool:
 		await step(32)
 		if not check(absf(stopped-u.lift.state().height)<.001 and gauge.grip.global_position.distance_to(contact)<.001 and absf(gauge.needle.position.y)<.145,"let go halfway: both cabin and gauge stop between landings"): return false
 		await capture_endpoint("shaft")
+		if not await drive_with_stick(u.lift): return false
+		stopped=u.lift.state().height
+		await RenderingServer.frame_post_draw
+		contact=gauge.grip.global_position
 		key(KEY_W,true,true); await step(17)
 		await RenderingServer.frame_post_draw
 		var reversed=u.lift.state().height

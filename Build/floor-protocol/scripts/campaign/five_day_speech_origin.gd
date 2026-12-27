@@ -39,4 +39,10 @@ static func resolve(c,entry: Dictionary) -> Dictionary:
 	if not is_instance_valid(node) or not node.is_inside_tree(): return {"available":false}
 	var avatar=Actor.find_avatar(node) if kind in ["actor","player","node"] else null
 	var at=Actor.eye(avatar) if is_instance_valid(avatar) else node.global_position+(Vector3.ZERO if kind=="device" else Vector3.UP*1.4)
+	# The marker remains the sole audible source. Only articulation follows
+	# the resident actually staffing this window; no nearest-actor fallback.
+	if kind=="node" and key=="shop_staff" and c.public.get("five_day",{}).get("event","")=="D1-05":
+		var shift=c.five_day.visitors.clerk.shift
+		if is_instance_valid(shift) and shift.active and is_instance_valid(shift.actor) and shift.actor.is_visible_in_tree():
+			avatar=shift.actor
 	return {"available":true,"remote":false,"at":at,"avatar":avatar if kind in ["actor","node"] else null}

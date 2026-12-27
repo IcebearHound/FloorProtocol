@@ -43,7 +43,7 @@ func run():
 	settled(r,line,probes,"before maintenance")
 	c.public.five_day.codes.section="M-12"
 	r.visuals()
-	check(r.plate.text.ends_with("BP-1") and r.paper_text.text=="M-12","a new section refreshes the unpowered bench")
+	check(r.plate.section.text=="M-12" and r.plate.bypass.text=="BP-1" and r.plate.count==1 and r.paper_text.text=="M-12","a new section refreshes the unpowered bench")
 	w.Rules.enter(c.model,"D5-03"); r.initialize(); line.initialize()
 	c.public=c.model.public_view()
 	var f=c.public.five_day

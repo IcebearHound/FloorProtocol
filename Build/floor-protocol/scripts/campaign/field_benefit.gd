@@ -4,12 +4,14 @@ extends Control
 const Care=preload("res://scripts/campaign/facility_care.gd")
 const INK=Color("eee8db")
 const GOOD=Color("8edccb")
+const Caps=preload("res://scripts/pad_caps.gd")
 const RISK=Color("ee8b69")
 var rows=[]
 var rescue=false
 var font: Font
 
 func _ready():
+	Caps.watch(queue_redraw)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	hide()
 
@@ -55,8 +57,11 @@ func display(game,item: String):
 
 func _draw():
 	if rescue:
-		draw_rect(Rect2(0,4,27,27),GOOD)
-		draw_string(font,Vector2(0,24),"E",HORIZONTAL_ALIGNMENT_CENTER,27,17,Color("13201f"))
+		# This is the rescue binding out in the hall, not the backpack click.
+		if Caps.active: Caps.glyph(self,Rect2(0,4,27,27),"RT",GOOD,true)
+		else:
+			draw_rect(Rect2(0,4,27,27),GOOD)
+			draw_string(font,Vector2(0,24),"E",HORIZONTAL_ALIGNMENT_CENTER,27,17,Color("13201f"))
 		draw_string(font,Vector2(37,24),"按住 %d 秒"%preload("res://scripts/campaign/vitals.gd").REVIVE_TIME,HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
 		draw_string(font,Vector2(size.x-142,24),"同伴生命",HORIZONTAL_ALIGNMENT_LEFT,-1,16,INK)
 		draw_rect(Rect2(size.x-65,13,64,9),Color("485150"))

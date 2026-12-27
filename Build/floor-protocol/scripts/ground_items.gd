@@ -108,7 +108,7 @@ func line(p,from: Vector3,to: Vector3) -> Dictionary:
 
 func landing(p,rows: Dictionary,item: String) -> Array:
 	# Stay on this floor and on this side of a wall. Try the next free
-	# spot before stacking; a cramped landing must not destroy an item.
+	# spot, or keep it in hand. Stacked props can hide a quest item.
 	var start=p.global_position+Vector3.UP*.65
 	# The centre ray alone can land a key halfway through a skirting board.
 	# Reserve this item at its rendered yaw, just off the floor.
@@ -119,7 +119,6 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 	var test=PhysicsShapeQueryParameters3D.new()
 	test.shape=shape; test.collision_mask=9; test.exclude=[p.get_rid()]
 	var facing=Basis(Vector3.UP,p.yaw)
-	var fallback=[]
 	for offset in [0.,-.5,.5,-1.,1.,-1.5,1.5,PI]:
 		var direction=Vector3.FORWARD.rotated(Vector3.UP,p.yaw+offset)
 		for reach in [.83,.52]:
@@ -140,8 +139,16 @@ func landing(p,rows: Dictionary,item: String) -> Array:
 				if position(other).distance_squared_to(at)<gap*gap:
 					occupied=true; break
 			if not occupied: return point
-			if fallback.is_empty(): fallback=point
-	return fallback
+	return []
+
+func owns(p,row: Dictionary) -> bool:
+	if not row.has("owner"): return true
+	var c=game.campaign
+	if not is_instance_valid(c): return false
+	var token=c.member_tokens.get(p.peer_id,"")
+	if not game.authority:
+		token=c.public.get("physical_items",{}).get("members",{}).get(str(p.peer_id),token)
+	return token==row.owner
 
 func target(p) -> String:
 	var rows=ledger(game.authority).get("ground",{})
@@ -152,7 +159,8 @@ func target(p) -> String:
 	var best=""; var d=INF
 	for id in rows:
 		var row=rows[id]
-		if row.region!=region(): continue
+		# Old saves can have a teammate's private prop on top of shared loot.
+		if row.region!=region() or not owns(p,row): continue
 		var point=position(row)+Vector3.UP*.09
 		var to=point-eye
 		if to.dot(aim)<=0 or to.length_squared()>REACH*REACH: continue
@@ -216,8 +224,6 @@ func transact(p,action: String,value: String):
 		if not rows.has(value) or target(p)!=value: return
 		var row=rows[value]
 		item=row.item
-		if row.has("owner") and row.owner!=c.member_tokens.get(id,""):
-			notify(id,"这是队友的随身物品。"); return
 		if not restore(p,row): return
 		rows.erase(value)
 	else:
@@ -246,12 +252,13 @@ func transact(p,action: String,value: String):
 		c.remember_member(id); c.model.save_game(); c.sync_state()
 	elif is_instance_valid(c) and c.enabled and is_instance_valid(c.facility_story):
 		c.facility_story.checkpoint()
-	notify(id,("已捡起：" if taking else "已放下：")+title(item))
+	if is_instance_valid(c):
+		c.introduce_items(id,[{"key":item,"flow":"take" if taking else "drop"}])
 
 func remove(p,row: Dictionary) -> bool:
 	var item=row.item; var c=game.campaign; var id=p.peer_id
 	if item=="phone":
-		if not c.phone_power.carried(id): return false
+		if not c.phone_power.carried(id) or c.phone_power.ensure(id).get("source","")=="bank": return false
 		row.owner=c.member_tokens[id]
 		c.phone_power.ensure(id)["on_ground"]=region()
 		c.phone_power.modes[id]="standby"; c.social.perform(id,"pose",""); c.phone_power.publish()
@@ -272,9 +279,10 @@ func remove(p,row: Dictionary) -> bool:
 	if item=="repair_pliers": row.owner=token
 	if item=="powerbank" and int(bag.get(item,0))==0:
 		var phone=c.phone_power.ensure(id)
-		if phone.bank_uses<=0 and phone.source!="bank": return false
+		# The connected pack is already spending its charge; a sealed
+		# spare, if any, follows the ordinary stock path below.
+		if phone.source=="bank" or phone.bank_uses<=0: return false
 		row.charge=phone.bank_uses; phone.bank_uses=0
-		if phone.source=="bank": phone.source=""
 		c.phone_power.publish()
 		return true
 	if int(bag.get(item,0))<=0:

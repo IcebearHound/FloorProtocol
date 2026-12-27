@@ -31,6 +31,8 @@ var above_hands=false
 var resting=false
 var grip={}
 var wrist: Control
+var take_receipt: Control
+var pair: Control
 
 func _ready():
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -44,9 +46,13 @@ func _ready():
 
 func rebuild(value: String):
 	drawn_cell=cell; drawn_tap=tap
-	signature=value; use_chips=false; drawn_sites=[]; meter=null; door_chip=null; wrist=null
+	signature=value; use_chips=false; drawn_sites=[]; meter=null; door_chip=null; wrist=null; pair=null
 	for child in get_children(): remove_child(child); child.queue_free()
 	if value.is_empty(): return
+	if is_instance_valid(take_receipt) and take_receipt.docked:
+		pair=take_receipt.counter_keys()
+		add_child(pair); use_chips=true
+		return
 	if not grip.is_empty():
 		wrist=preload("res://scripts/campaign/wrist_cue.gd").new()
 		add_child(wrist)
@@ -115,6 +121,7 @@ func rattle():
 func _process(_delta):
 	if not is_instance_valid(source): return
 	var value=source.text
+	var combined=is_instance_valid(take_receipt) and take_receipt.join_offer(value)
 	var current=leaf.get_instance_id() if is_instance_valid(leaf) else 0
 	var switched=leaf_id!=current
 	leaf_id=current
@@ -124,8 +131,9 @@ func _process(_delta):
 	elif is_instance_valid(wrist) or (not grip.is_empty() and value==grip.hint): rebuild(value)
 	elif is_instance_valid(meter) and pad and not value.is_empty():
 		meter.update_dial()
-	elif switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites or cell!=drawn_cell or tap!=drawn_tap: rebuild(value)
+	elif combined!=is_instance_valid(pair) or switched or is_instance_valid(meter) or pad or value!=signature or sites!=drawn_sites or cell!=drawn_cell or tap!=drawn_tap: rebuild(value)
 	elif is_instance_valid(door_chip): door_chip.watch(leaf,requested_open)
+	if is_instance_valid(pair): pair.queue_redraw()
 	if not is_notice: source.visible=false
 	visible=use_chips and (not is_notice or source.visible) and not (is_instance_valid(modal) and modal.visible)
 	if not visible: return

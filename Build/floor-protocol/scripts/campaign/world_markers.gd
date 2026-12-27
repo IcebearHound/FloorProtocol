@@ -4,6 +4,7 @@ const Signs=preload("res://scripts/campaign/wayfinding.gd")
 var chapter
 var marker_shapes=[]
 var marker_labels=[]
+var reserved=Rect2()
 var bend=Vector2.INF
 var bend_direction=Vector2.UP
 func _ready(): mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -28,6 +29,7 @@ func _process(_delta):
 	if not visible:
 		if is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter): chapter.instrument.clear_leg()
 		return
+	reserve_panel(chapter.objective_hud)
 	var camera=chapter.game.get_viewport().get_camera_3d()
 	if camera and is_instance_valid(chapter.game.local_player):
 		# Taking the rod means stepping off the pedal. Guide the free
@@ -128,10 +130,11 @@ func _process(_delta):
 		for id in chapter.map_pins:
 			# A saved pin stays on the map. Only show its bearing when it
 			# actually leads along our route. Other players keep their calls.
-			if ready and str(id)==str(chapter.game.multiplayer.get_unique_id()) and (not manual or lead.is_finite()): continue
+			var own=str(id)==str(chapter.game.multiplayer.get_unique_id())
+			if own and (not manual or lead.is_finite()): continue
 			var pin=chapter.map_pins[id]
 			var point=chapter.handbook.map_pin_position(pin)
-			if point.is_finite(): marker(point+Vector3.UP*.55,str(pin.get("name","队友"))+" 标点",Color("8bc9ff"),camera,Vector2.ZERO,"pin")
+			if point.is_finite(): marker(point+Vector3.UP*.55,"我的标点" if own else str(pin.get("name","队友"))+" 标点",Color("8bc9ff"),camera,Vector2.ZERO,"pin")
 	while marker_shapes.size()>marker_labels.size(): marker_shapes.pop_back().queue_free()
 	queue_redraw()
 # A map query may be reused across .65 m of walking. Project onto
@@ -237,6 +240,46 @@ func clamp_marker(point: Vector2) -> Vector2:
 	if edge.x>size.x-470: edge.y=minf(edge.y,size.y-164)
 	return edge
 
+# The dial, progress bar and latest receipt form one live obstacle. A pin
+# can point off-screen without covering either line of the current objective.
+func reserve_panel(panel: Control):
+	reserved=Rect2()
+	if is_instance_valid(panel) and panel.is_visible_in_tree():
+		var local=get_global_transform_with_canvas().affine_inverse()*panel.get_global_transform_with_canvas()
+		reserved=(local*Rect2(Vector2.ZERO,panel.size.max(panel.get_combined_minimum_size()))).grow(7.)
+
+# Keep the bearing and avoid changing sides as neighbouring pins enter
+# the frame. Try the nearest free row above and below the projected one.
+func free_row(box: Rect2,sign_y: int) -> float:
+	for attempt in marker_labels.size()+2:
+		var obstacle=Rect2()
+		if reserved.has_area() and box.intersects(reserved):
+			obstacle=reserved
+		else:
+			for other in marker_labels:
+				if box.intersects(other.bounds):
+					obstacle=other.bounds
+					break
+		if not obstacle.has_area(): return box.position.y
+		box.position.y=ceilf(obstacle.end.y+3.) if sign_y>0 else floorf(obstacle.position.y-box.size.y-3.)
+		if box.position.y<28. or box.end.y>size.y-95.: break
+	return INF
+
+func place_label(edge: Vector2,label: Dictionary,arrow: bool) -> Vector2:
+	var dx=24. if arrow else 16.
+	var box=Rect2(edge-Vector2(dx,dx),Vector2.ONE*dx*2.)
+	if not label.text.is_empty():
+		box=box.merge(Rect2(label.origin-Vector2(4,18),Vector2(label.width+9,26)))
+	var down=free_row(box,1)
+	if down!=box.position.y:
+		var up=free_row(box,-1)
+		var row=up if is_finite(up) and (not is_finite(down) or box.position.y-up<down-box.position.y) else down
+		if is_finite(row):
+			var shift=row-box.position.y
+			edge.y+=shift; label.origin.y+=shift; box.position.y=row
+	label.bounds=box
+	return edge
+
 func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO,kind: String="flag",show_range: bool=true):
 	var font=chapter.game.hud.theme.default_font
 	var here=chapter.game.local_player.global_position
@@ -268,14 +311,7 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	# range on free pins or when no route to this destination is ready.
 	var suffix="" if not show_range or text.is_empty() else " · %s m"%roundi(chapter.game.local_player.global_position.distance_to(at))
 	var label=label_layout(edge,text,suffix,font)
-	# Different objectives can share a screen edge. Keep the true destination
-	# closest to its projection; shift subsequent breadcrumbs by whole lines.
-	var box=Rect2(Vector2(minf(edge.x-22,label.origin.x),edge.y-15),Vector2(label.width+48,30))
-	var direction=1 if edge.y<size.y*.5 else -1
-	for _i in marker_labels.size():
-		if not marker_labels.any(func(previous): return box.intersects(previous.bounds)): break
-		box.position.y+=direction*32; edge.y+=direction*32; label.origin.y+=direction*32
-	label.bounds=box
+	edge=place_label(edge,label,offscreen and not straight)
 	var ring=shape(marker_labels.size()); ring.position=edge; ring.modulate=color
 	ring.get_child(1).texture=Signs.icon(kind)
 	var arrow=ring.get_child(0); arrow.visible=offscreen and not straight
@@ -295,5 +331,6 @@ func _draw():
 	var font=chapter.game.hud.theme.default_font
 	for label in marker_labels:
 		if label.text.is_empty(): continue
-		draw_string_outline(font,label.origin,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,14,4,Color("101715"))
+		draw_rect(Rect2(label.origin-Vector2(4,17),Vector2(label.width+9,24)),Color("0a1116c4"))
+		draw_string_outline(font,label.origin,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,14,2,Color("101715"))
 		draw_string(font,label.origin,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,14,label.color)

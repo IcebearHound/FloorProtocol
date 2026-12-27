@@ -61,13 +61,48 @@ func approach_cell(motion: Vector3,bot: Node3D,delta: float) -> Vector3:
 	planar-=inward*maxf(0,planar.dot(inward))
 	return Vector3(planar.x,planar.y,motion.z)
 
+# Only the markers already crossed in daylight may drive the night run.
+# A short return never sets escape_practiced or invents an outbound leg.
+static func valid_turn(s: Dictionary) -> bool:
+	if not s.has("turn_back"): return true
+	for field in ["turn_back","escape_index","route_index","return_index"]:
+		var n=s.get(field,0)
+		if not (n is float or n is int) or not is_finite(float(n)) or n!=floor(n) or n<0: return false
+	if s.turn_back>=5 or s.turn_back!=s.get("escape_index",0) or s.get("route_index",0)!=3: return false
+	if s.get("return_index",0)>4+s.turn_back or s.get("escape_practiced",false): return false
+	for field in ["fetch_returned","lure_tested"]:
+		if not s.get(field) is bool or not s[field]: return false
+	return true
+
+static func going_home(s: Dictionary) -> bool:
+	return s.get("escape_practiced",false) or s.has("turn_back")
+
 func can_return(s: Dictionary,bot: Node3D) -> bool:
 	if s.get("bot_alarm",false): return false
 	if s.get("cargo",false): return true
-	return s.get("escape_practiced",false) and (bot.position.distance_to(DOCK)>.7 or int(s.get("return_index",0))<return_route().size())
+	if not s.get("lure_tested",false) or not s.get("fetch_returned",false): return false
+	return bot.position.distance_to(DOCK)>.7 or int(s.get("return_index",0))<return_route(s).size()
 
-func return_route() -> Array:
-	var route=w.lure.AWAY.duplicate(); route.reverse(); route.append_array([ROUTE[2],ROUTE[1],ROUTE[0],DOCK]); return route
+func return_route(s: Dictionary={}) -> Array:
+	var lane=w.lure.AWAY
+	var route=lane.slice(0,int(s.get("turn_back",lane.size())))
+	route.reverse()
+	route.append_array([ROUTE[2],ROUTE[1],ROUTE[0],DOCK])
+	return route
+
+func completed(s: Dictionary) -> bool:
+	# Existing five-marker runs predate the optional turn-back point.
+	return s.get("escape_practiced",false) or (s.has("turn_back") and valid_turn(s) and int(s.get("return_index",0))>=return_route(s).size())
+
+func recorded(s: Dictionary) -> int:
+	if not s.get("lure_tested",false) or not s.get("fetch_returned",false): return 0
+	return clampi(int(s.get("escape_index",0)),0,w.lure.AWAY.size())
+
+func can_follow(f: Dictionary) -> bool:
+	if f.event!="D4-04" or not f.done.has("outside") or f.done.has("distance"): return false
+	var prep=f.world.preparation
+	var pursuit=f.world.lure
+	return pursuit.get("source","")=="bot" and prep.get("bot_alarm",false) and int(pursuit.get("away_index",0))<recorded(prep)
 
 # Assistance exists only in a live operator session. It never sets a
 # checkpoint: tick() observes the same physical crossings as a manual drive.
@@ -76,26 +111,56 @@ static func returning(state: Dictionary) -> bool:
 		if input.get("returning",false): return true
 	return false
 
-func toggle_return(id: int,s: Dictionary):
+static func following(state: Dictionary) -> bool:
+	for input in state.get("inputs",{}).values():
+		if input.get("following",false): return true
+	return false
+
+func disengage() -> bool:
 	var spider=c.spiderbot
 	for operator in spider.sessions:
 		if spider.sessions[operator].erase("pilot"):
-			spider.mix_inputs(); return
-	if not can_return(s,spider.actor): return
-	var next=0 if s.get("cargo",false) else mini(int(s.get("return_index",0)),return_route().size()-1)
+			spider.mix_inputs()
+			return true
+	return false
+
+func toggle_return(id: int,s: Dictionary):
+	var spider=c.spiderbot
+	if disengage() or not can_return(s,spider.actor): return
+	var turning=not s.get("cargo",false) and not going_home(s)
+	if turning:
+		s["turn_back"]=int(s.get("escape_index",0))
+		s["return_index"]=0
+	var next=0 if s.get("cargo",false) else mini(int(s.get("return_index",0)),return_route(s).size()-1)
 	spider.sessions[id].pilot={"next":next,"best":INF,"stall":0.0}
 	spider.mix_inputs()
+	if turning: w.commit()
 
-func assist(delta: float,entry: Dictionary,id: int,bot: Node3D) -> Vector3:
+func toggle_follow(id: int,f: Dictionary):
+	var spider=c.spiderbot
+	if not spider.controls(id) or disengage() or not can_follow(f): return
+	spider.sessions[id].pilot={"next":int(f.world.lure.get("away_index",0)),"best":INF,"stall":0.0,"north":true}
+	spider.mix_inputs()
+
+func assist(delta: float,entry: Dictionary,_id: int,bot: Node3D) -> Vector3:
 	var f=c.model.data.five_day; var s=f.world.get("preparation",{})
-	if f.event!="D4-02" or not (s.get("escape_practiced",false) or s.get("cargo",false)) or s.get("bot_alarm",false):
+	var pilot=entry.pilot; var north=pilot.get("north",false)
+	var route: Array
+	if north:
+		if not can_follow(f):
+			entry.erase("pilot"); return Vector3.ZERO
+		route=w.lure.AWAY.slice(0,recorded(s))
+	else:
+		if f.event!="D4-02" or not (going_home(s) or s.get("cargo",false)) or s.get("bot_alarm",false):
+			entry.erase("pilot"); return Vector3.ZERO
+		route=[DOCK] if s.get("cargo",false) else return_route(s)
+	if pilot.next<0 or pilot.next>=route.size():
 		entry.erase("pilot"); return Vector3.ZERO
-	var pilot=entry.pilot; var route=[DOCK] if s.get("cargo",false) else return_route()
 	var offset: Vector3=route[pilot.next]-bot.position; offset.y=0
 	var distance=offset.length()
 	# Only the last leg needs contact precision. At the other waypoints
 	# keep the original allowance for turning through the shutter.
-	if distance<(.055 if pilot.next==route.size()-1 else .16):
+	if distance<(.055 if not north and pilot.next==route.size()-1 else .16):
 		if pilot.next==route.size()-1:
 			entry.erase("pilot")
 		else:
@@ -108,7 +173,7 @@ func assist(delta: float,entry: Dictionary,id: int,bot: Node3D) -> Vector3:
 		pilot.stall+=delta
 	if pilot.stall>1.25:
 		entry.erase("pilot")
-		c.send_message(0,"回充路线受阻，已停车。接管后可再按 E。")
+		c.send_message(0,"路上有东西，循迹中断。" if north else "回充路线受阻，已停车。接管后可再按 E。")
 		return Vector3.ZERO
 	return Vector3(0,-1.0 if absf(angle)<.12 else 0.0,clampf(angle*5.0,-1,1))
 
@@ -163,13 +228,18 @@ func build_cell():
 			m.casting(Vector3(x,.043,side*.078),Vector3(.029,.035,.007),.004,m.ZINC)
 			m.box(Vector3(x,.042,side*.082),Vector3(.02,.008,.003),rubber)
 			m.rod(Vector3(x-.012,.032,.083*side),Vector3(x+.012,.032,.083*side),.004,Color.WHITE,m.COPPER)
-		# Duplicated legend, read from either end. Keep + at its post.
+		# Recessed, twin ivory bezels. Poles stay on their physical straps
+		# when the pack approaches the camera from the other side.
 		var z=side*.074
-		m.casting(Vector3(0,.084,z),Vector3(.131,.085,.004),.006,m.PAINT,ivory)
-		for i in 12: m.box(Vector3(-.053+i*.005,.063,z+side*.0025),Vector3(.001+i%3*.001,.021,.002),rubber)
-		m.box(Vector3(.036,.088,z+side*.0025),Vector3(.029,.006,.002),rubber)
-		m.box(Vector3(.036,.088,z+side*.0025),Vector3(.006,.029,.002),rubber)
-		m.box(Vector3(-.022,.103,z+side*.0025),Vector3(.065,.009,.002),rubber)
+		m.casting(Vector3(0,.084,z),Vector3(.136,.092,.004),.006,m.RUBBER)
+		m.casting(Vector3(0,.084,z+side*.0015),Vector3(.129,.087,.003),.004,m.PAINT,ivory)
+		for x in [-.093,.093]:
+			var paint=Color("c44b2d") if x>0 else rubber
+			var face=Basis(Vector3.RIGHT,side*PI*.5)
+			m.turn(Vector3(x,.112,.077*side),[Vector2(.014,0),Vector2(.014,.001),Vector2(.012,.002),Vector2(0,.002)],paint,m.PAINT,18,face)
+			m.box(Vector3(x,.112,.0791*side),Vector3(.015,.003,.0008),ivory)
+			if x>0: m.box(Vector3(x,.112,.0791*side),Vector3(.003,.015,.0008),ivory)
+			m.stud(Vector3(x,.076,.077*side),.41,face)
 		var hinge=Vector3(side*.057,.165,0)
 		m.rod(hinge,hinge+Vector3.UP*.041,.006,Color.WHITE,m.COPPER,14)
 		m.rod(hinge-Vector3.BACK*.012,hinge+Vector3.BACK*.012,.011,Color.WHITE,m.ZINC,14)
@@ -179,7 +249,23 @@ func build_cell():
 	m.rod(Vector3(-.052,.206,0),Vector3(.052,.206,0),.012,Color.WHITE,m.RUBBER,18)
 	for i in range(-4,5):
 		m.rod(Vector3(i*.011-.002,.206,0),Vector3(i*.011+.002,.206,0),.0127,rubber,m.PAINT,18)
-	m.mount(item,"CarryPack")
+	var shell=m.mount(item,"CarryPack")
+	# One surface, normal and reading direction reversed together. Never
+	# mirror the type, or put a second copy into the robot's viewport.
+	var stamp=SurfaceTool.new()
+	stamp.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for side in [-1.,1.]:
+		for uv in [Vector2.ZERO,Vector2.RIGHT,Vector2.ONE,Vector2.ZERO,Vector2.ONE,Vector2.DOWN]:
+			stamp.set_normal(Vector3.BACK*side)
+			stamp.set_uv(uv)
+			stamp.add_vertex(Vector3((uv.x-.5)*.123*side,.084+(.5-uv.y)*.082,side*.0773))
+	var film=StandardMaterial3D.new()
+	film.albedo_texture=preload("res://assets/night_round/sp4.png")
+	film.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	film.texture_repeat=false
+	film.roughness=.41
+	stamp.set_material(film)
+	stamp.commit(shell.mesh)
 
 func restore():
 	for row in moved:
@@ -198,8 +284,7 @@ func robot_action(id: int,action: String) -> bool:
 	if not c.spiderbot.controls(id): return true
 	if not f.done.has("power"): c.send_message(id,"先接好备用供电，再按顺序完成取物与诱导演练。"); return true
 	if action=="inspect":
-		if s.get("cargo",false) or s.get("escape_practiced",false): toggle_return(id,s); return true
-		if s.get("lure_tested",false): c.send_message(id,"警报测试已完成。继续沿北侧五个路点，走通远距离诱导通道，再原路返回。"); return true
+		if s.get("cargo",false) or s.get("lure_tested",false): toggle_return(id,s); return true
 		if s.get("fetch_returned",false): c.send_message(id,"取物已完成。打开车库卷帘，走通侧院标记路线，再按 R 测试机载警报。"); return true
 		if not can_lift(s,bot): return true
 		s["cargo"]=true; c.spiderbot.mark_action(id,"取回电池"); w.commit(); return true
@@ -228,14 +313,18 @@ func tick(delta: float):
 		var index=int(s.get("route_index",0))
 		if index<ROUTE.size() and bot.position.distance_to(ROUTE[index])<.9:
 			s["route_index"]=index+1; w.commit()
-	if s.get("lure_tested",false):
+	if s.get("lure_tested",false) and not f.done.has("lure"):
 		var index=int(s.get("escape_index",0))
 		if index<w.lure.AWAY.size() and bot.position.distance_to(w.lure.AWAY[index])<.9:
+			# A rider can take back the wheel and record another bend.
+			if s.erase("turn_back"):
+				s["return_index"]=0
+				disengage()
 			s["escape_index"]=index+1
 			if index+1==w.lure.AWAY.size(): s["escape_practiced"]=true
 			w.commit()
-	if s.get("escape_practiced",false):
-		var route=return_route(); var index=int(s.get("return_index",0))
+	if going_home(s):
+		var route=return_route(s); var index=int(s.get("return_index",0))
 		if index<route.size() and bot.position.distance_to(route[index])<.9: s["return_index"]=index+1
 	if s.get("bot_alarm",false):
 		robot.battery=maxf(0,robot.battery-delta*ALARM_DRAIN)
@@ -253,7 +342,7 @@ func packed():
 	for entry in c.spiderbot.sessions.values(): entry.erase("pilot")
 	if not f.done.has("lure"):
 		s["route_index"]=0; s["bot_alarm_seconds"]=0.0; s.lure_tested=false
-		s["escape_index"]=0; s["escape_practiced"]=false
+		s["escape_index"]=0; s["escape_practiced"]=false; s.erase("turn_back")
 		s["return_index"]=0
 
 func guard(task: String) -> String:
@@ -261,8 +350,8 @@ func guard(task: String) -> String:
 	if task=="fetch" and not s.get("fetch_returned",false): return "把机器狗放上充电座，接入镜头取回电池。"
 	if task=="lure":
 		if not s.get("lure_tested",false): return "打开车库卷帘，把机器狗驶到侧院标记点，按 R 测试警报。"
-		if not s.get("escape_practiced",false): return "沿北侧五个标记走通远距离诱导通道，再原路驶回充电座。"
-		if int(s.get("return_index",0))<return_route().size(): return "沿已经走通的北侧通道原路返回车库，保持观察转角。"
+		if not going_home(s): return "按 E 直接回充，或往北巷开。走过的路，夜里可以循迹。"
+		if int(s.get("return_index",0))<return_route(s).size(): return "带机器狗沿原路回到车库。"
 		if c.model.data.spiderbot.packed or c.spiderbot.actor.position.distance_to(DOCK)>.85: return "把机器狗驶回充电座。"
 	return ""
 
@@ -281,7 +370,7 @@ func navigation() -> Dictionary:
 	var bot=c.spiderbot.actor
 	var night=f.event=="D4-04"
 	var sounding=s.get("bot_alarm",false)
-	var auto=returning(c.public.spiderbot)
+	var auto=following(c.public.spiderbot) if night else returning(c.public.spiderbot)
 	var guide={"mode":"road","alarm":sounding,"auto":auto,"night":night}
 	if not night and not s.get("fetch_returned",false):
 		if s.get("cargo",false):
@@ -289,8 +378,8 @@ func navigation() -> Dictionary:
 			return waypoint(guide,"运送电池" if auto else "送回充电座",[DOCK],0)
 		if can_lift(s,bot): return {"mode":"lift","title":"电池就位"}
 		return waypoint(guide,"备用电池",[FETCH],0)
-	if not night and s.get("escape_practiced",false):
-		var progress=int(s.get("return_index",0)); var home=return_route()
+	if not night and going_home(s):
+		var progress=int(s.get("return_index",0)); var home=return_route(s)
 		if progress>=home.size() and bot.position.distance_to(DOCK)<.7 and c.public.spiderbot.speed<.1:
 			return {"mode":"home","title":"已停靠","alarm":sounding}
 		return waypoint(guide,"自动回充" if auto else "返回车库",home,progress)
@@ -298,7 +387,9 @@ func navigation() -> Dictionary:
 	if (night and f.done.has("outside")) or (not night and s.get("lure_tested",false)):
 		var i=int(state.get("away_index" if night else "escape_index",0))
 		if night and i>=w.lure.AWAY.size(): return {"mode":"stay","title":"留在巷尾","alarm":sounding}
-		return waypoint(guide,"北巷",w.lure.AWAY,i)
+		guide.recorded=recorded(s)
+		var title="循迹中" if auto else "北巷" if night else "录制夜间路线"
+		return waypoint(guide,title,w.lure.AWAY,i)
 	var index=int(state.get("route_index",0))
 	if not night and index<2:
 		var key=w.reinforcement.DOORS.shutter

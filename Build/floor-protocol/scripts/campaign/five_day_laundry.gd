@@ -27,6 +27,8 @@ var observed={}
 var listened={}
 var tap_pending=-1.
 var stride=preload("res://scripts/campaign/second_stride.gd").new()
+const Pocket=preload("res://scripts/campaign/laundry_pocket.gd")
+var pocket: Pocket
 
 func setup(world):
 	w=world; c=w.c
@@ -35,7 +37,7 @@ func setup(world):
 	w.anchor("five_laundry_back","员工间",Space.point(c,"B04",Vector3(-48.53,1.4,-73.62)),Space.point(c,"B04",Vector3(-47.65,.17,-73.62)))
 	c.targets.five_laundry_back.set_meta("door_proxy",BACK)
 	c.targets.five_laundry_back.get_child(0).shape.size=Vector3(.37,.48,.93)
-	w.anchor("five_laundry_exit","洗衣房门外集合",Space.point(c,"B04",Vector3(-47.25,1.35,-67.3)),Space.point(c,"B04",Vector3(-47.25,.17,-66.5)),"door_wedge")
+	w.anchor("five_laundry_exit","洗衣房门外集合",Space.point(c,"B04",Vector3(-47.25,1.35,-67.3)),Space.point(c,"B04",Vector3(-47.25,.17,-66.5)))
 	original_admin=c.map.get_node("Buildings/Laundry/洗衣房店员")
 	for pair in [["washer","Laundry_cover_009"],["dryer","Laundry_S_conver_02_003"]]:
 		var mesh=c.map.get_node("Buildings/B04/"+pair[1]); var parent=mesh.get_parent(); var original=mesh.transform
@@ -56,6 +58,8 @@ func setup(world):
 
 func restore():
 	stride.reset()
+	if is_instance_valid(pocket): pocket.retire()
+	pocket=null
 	for panel in panels.values():
 		if is_instance_valid(panel.mesh) and is_instance_valid(panel.parent): panel.mesh.reparent(panel.parent,true); panel.mesh.transform=panel.transform
 		if is_instance_valid(panel.hinge): panel.hinge.queue_free()
@@ -264,7 +268,9 @@ func visuals(delta: float):
 	if is_instance_valid(original_admin): original_admin.visible=not f.world.actors.has("laundry_admin")
 	var player=c.game.local_player
 	stride.tick(w,player,delta)
-	if state.is_empty() or not is_instance_valid(player) or player.global_position.distance_squared_to(c.targets.five_laundry_back.global_position)>24.*24.:
+	var nearby=not state.is_empty() and is_instance_valid(player) and player.global_position.distance_squared_to(c.targets.five_laundry_back.global_position)<=24.*24.
+	pocket=Pocket.follow(pocket,w.actors.get("laundry_admin"),c.public,nearby,c.dialogue_audio)
+	if not nearby:
 		if is_instance_valid(fittings):
 			fittings.queue_free(); fittings=null
 			for panel in panels.values(): panel.hinge.rotation.y=0.

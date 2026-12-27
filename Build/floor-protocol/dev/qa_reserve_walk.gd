@@ -91,6 +91,10 @@ func route():
 	if not await physical("cache",false): return
 	if interrupt:
 		if not await reserve_pickup("取出一份饮水","water"): return
+		await process_frame; await process_frame
+		var bottle=c.item_intro.pickup_stack.get_node_or_null("Pickup_water") if is_instance_valid(c.item_intro.pickup_stack) else null
+		if not check(is_instance_valid(bottle) and bottle.is_visible_in_tree() and bottle.accessibility_name.begins_with("从储备箱取回") and bottle.get_node("Delta").text=="+1" and not c.notice.text.contains("已取回"),"one illustrated receipt for a physical bottle, with no duplicate notice"): return
+		await capture_endpoint("withdrawal")
 		if not check(not c.public.five_day.done.has("cache") and box.state().goods.water==1 and box.total(c.public,"water")==bottles,"taking required water reopens the check without creating or losing a bottle"): return
 		if not await sheet(): return
 		if not await actual_button("拿出饮水"): return

@@ -11,7 +11,8 @@ var w:
 	get: return _world.get_ref() if _world else null
 var c
 var props: Node3D
-var plate: Label3D
+const Badge=preload("res://scripts/campaign/bypass_badge.gd")
+var plate: Badge
 var status: StatusPanel
 var fittings: Node3D
 var lever: Node3D
@@ -78,9 +79,8 @@ func setup(world):
 	plaque.rotation.y=PI
 	plaque.scale=Vector3.ONE*1.5
 	plaque.position=BENCH+Vector3(-.52,1.50-.075*plaque.scale.y,-.22)
-	plate=plaque.get_node("PlateLegend")
-	plate.font_size=36; plate.pixel_size=.00094; plate.outline_size=3
-	plate.modulate=Color("fff5da"); plate.outline_modulate=Color("2a2a2a")
+	plate=Badge.new()
+	plate.fit(plaque)
 	status=StatusPanel.new(); status.install(props,BENCH)
 	fittings=preload("res://scripts/campaign/well_fittings.gd").new()
 	props.add_child(fittings); fittings.build(self)
@@ -462,7 +462,7 @@ func visuals():
 	# section legend. Still apply the first snapshot and any reset to idle.
 	if s.is_empty() and idle_section==f.codes.section: return
 	idle_section=f.codes.section if s.is_empty() else null
-	plate.text="维护段 "+str(f.codes.section)+"\n旁路 BP-"+str(expected(c.public))
+	plate.stamp(str(f.codes.section),expected(c.public))
 	var enabled=f.event=="D5-03" and not s.is_empty()
 	module_visuals_update(f,s)
 	const TASKS={"well_plate":"plate","well_module":"module","well_mark":"mark","well_crank":"crank","well_rubbing":"rubbing"}

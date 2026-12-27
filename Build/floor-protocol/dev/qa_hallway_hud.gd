@@ -112,7 +112,17 @@ func drill():
 	check(rows.size()==service.required().size() and rows[0][2] and rows[1][3],"installed, marked and vacant are distinct")
 	check(c.instrument.target=="camera_garage" and c.instrument.mode=="walk" and "车库" in c.objective.text,"diagram, objective and first turn agree")
 	check(c.instrument.stops==[[1,3]] and c.task_progress.text=="已装镜头 1 / 3","camera guidance replaces unrelated window counts")
+	var jobs=c.instrument.jobs
+	check(jobs.size()==3 and jobs[0][2]==1 and jobs[1][1]=="garage" and jobs[1][4] and not jobs[2][4] and jobs[2][2]==0 and not c.task_progress.visible,"socket rail and compass show the same installation, target and vacancy")
 	check("已标记" not in c.notice.text,"no duplicate placement paragraph")
+	check(c.icon_hints.visible and not c.task_progress_bar.visible and c.objective.is_visible_in_tree(),"only one rail at the console; keep the next turn")
+	p.apply_mouse_look(Vector2(1.35,0.)/game.sensitivity)
+	await create_timer(.32).timeout
+	check(c.aim()!="five_camera_console" and c.icon_hints.drawn_sites.is_empty(),"turn away without changing the destination")
+	check(c.task_progress_bar.is_visible_in_tree() and c.instrument.jobs==jobs and c.instrument.target=="camera_garage","carry the same socket state on the compass")
+	await floor_test.shot("carry")
+	await aim_at(hall,"five_camera_console")
+	check(not c.task_progress_bar.visible and not c.icon_hints.drawn_sites.is_empty(),"looking back hands the strip to the tester")
 	for key in service.required(): c.public.cameras[key]={"online":true}
 	service.sync_sites()
 	check(service.channels.multimesh.visible_instance_count==9,"the last camera lights the last bank")

@@ -20,7 +20,7 @@ var props: Node3D
 var stage: Node3D
 var gate_query=PhysicsShapeQueryParameters3D.new()
 var original_staff: Node3D
-var collection_props=[]
+var drawer
 var previous_gate=-1.0
 
 
@@ -49,8 +49,8 @@ func setup(world):
 		part.position=Vector3(-1.65+i*1.1,-1.1,0)-bounds.position*part.scale; gate.add_child(part)
 	var blocker=CollisionShape3D.new(); blocker.shape=BoxShape3D.new(); blocker.shape.size=Vector3(3.3,2.2,.12); gate.add_child(blocker)
 	gate_query.shape=blocker.shape; gate_query.collision_mask=2; gate_query.exclude=[gate.get_rid()]
-	for pair in [["portable_power",Vector3(-110.8,1.234,15.33)],["power_tester",Vector3(-110.46,1.234,15.33)]]:
-		var slot=preload("res://scripts/campaign/five_day_assets.gd").instantiate(pair[0]); props.add_child(slot); slot.position=Space.point(c,"B02",pair[1]); slot.rotation.y=PI; collection_props.append(slot)
+	drawer=preload("res://scripts/campaign/fuel_drawer.gd").new()
+	drawer.mount(props,Space.point(c,"B02",drawer.SILL))
 	stage=preload("res://scripts/campaign/fuel_forecourt.gd").new()
 	props.add_child(stage); stage.setup(self)
 
@@ -63,7 +63,8 @@ func initialize(event: String):
 func restore():
 	if is_instance_valid(original_staff): original_staff.show()
 	original_staff=null; props=null; cart=null; gate=null; radio=null
-	collection_props=[]; previous_gate=-1.0; stage=null
+	if drawer: drawer.dismiss()
+	drawer=null; previous_gate=-1.0; stage=null
 
 func guard(event: String,task: String,_who: Dictionary) -> String:
 	if event!="D2-03": return ""
@@ -258,9 +259,9 @@ func visuals():
 	if is_instance_valid(original_staff): original_staff.visible=state.is_empty()
 	props.visible=not state.is_empty()
 	cart.collision_layer=1 if props.visible and not state.get("collected",false) else 0; gate.collision_layer=1 if props.visible else 0
-	if state.is_empty(): return
+	if state.is_empty():
+		drawer.dismiss(); return
 	cart.position=Vector3(state.cart[0],state.cart[1],state.cart[2]); cart.visible=not state.collected
-	for node in collection_props: node.visible=not state.collected
 	var target=c.targets.five_fuel_cart; target.position=cart.position+Vector3(0,.8,.35); target.set_meta("approach",cart.position+Vector3(0,0,1.2))
 	gate.position=GATE_AT+Vector3(0,1.1+(1-float(state.gate))*2.35,0)
 	if previous_gate>=0 and previous_gate<.99 and float(state.gate)>=.99: c.game.sound.spatial("door",gate.global_position,-22)
@@ -268,6 +269,7 @@ func visuals():
 	var p=c.game.local_player
 	var near=is_instance_valid(p) and p.global_position.distance_squared_to(cart.global_position)<38.*38.
 	stage.visible=near
+	drawer.sync(w.actors.get("fuel_staff"),c.public,c.game.players,near,c.dialogue_audio,c.game.sound)
 	if near: stage.refresh(self,state,float(c.public.total_time))
 
 func dialogue(task: String) -> String:

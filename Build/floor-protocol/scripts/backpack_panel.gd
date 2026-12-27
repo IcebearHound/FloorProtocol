@@ -1,10 +1,18 @@
 extends RefCounted
 
+const Caps=preload("res://scripts/pad_caps.gd")
 const Items=preload("res://scripts/inventory.gd")
 const InventorySkin=preload("res://scripts/campaign/inventory_skin.gd")
-const INK=Color("eeeeee")
-const DIM=Color("999999")
-const GOLD=Color("cccccc")
+const Prompt=preload("res://scripts/field_prompt.gd")
+const INK=Color("eee9db")
+const DIM=Color("b7bdb0")
+const GOLD=Color("efbd78")
+const BINDINGS=["Space","Enter","G"]
+const ShiftUse=preload("res://scripts/shift_use.gd")
+const USE={"flashlight":"开关手电","terminal":"查看监控","badge":"出示证件","tool":"使用工具","detector":"扫描附近","battery":"换电池","aid":"使用急救包","lure":"放置录音机","tapes":"选带回放"}
+# Keep the actual catalogue index for saves, storage and the equipped mark.
+# The independent shift never issues the story handset or its power bank.
+var slots: Array[int]=[]
 const Icons=preload("res://scripts/item_icons.gd")
 var storage_view=preload("res://scripts/storage_panel.gd").new()
 var container=""
@@ -21,7 +29,6 @@ var visible=false:
 		if not visible and is_instance_valid(inspection):
 			inspection.hide(); inspection.queue_free(); inspection=null
 var selected=0
-var tape_index=0
 
 func close(audible: bool=true):
 	if not visible: return
@@ -52,6 +59,7 @@ func sync_storage():
 		hud.canvas.add_child(inspection)
 		inspection.position=DETAIL.position; inspection.size=DETAIL.size
 		inspection.request_lens.connect(focus_item)
+	inspection.show()
 	var key=Items.ORDER[selected]
 	if inspection.current!=key:
 		inspection.examine({"game":hud.game},key,null)
@@ -64,6 +72,11 @@ func focus_item(large: bool):
 func open():
 	var g=hud.game; var p=g.local_player
 	if not is_instance_valid(p) or p.captured or p.hidden or p.death_until>g.state.get("elapsed",0) or hud.modal!="": return
+	slots.clear()
+	for i in Items.ORDER.size():
+		if Items.ORDER[i] in ["phone","powerbank"] and not (is_instance_valid(g.campaign) and g.campaign.enabled): continue
+		slots.append(i)
+	if selected not in slots: selected=slots[0]
 	visible=true; g.ui_block=true; p.monitor=false; p.badge=false
 	hud.rules_visible=false; p.task_hold=false
 	g.request_action("inventory_bag","open")
@@ -71,26 +84,27 @@ func open():
 	g.pointer.suspend()
 
 func choose(index: int):
-	var next=clampi(index,0,Items.ORDER.size()-1)
+	if slots.is_empty(): return
+	var next=slots[clampi(index,0,slots.size()-1)]
 	if next==selected: return
 	selected=next
 	hud.game.sound.ui("tab")
 
 func equip():
-	hud.game.sound.ui("tab")
 	var key=Items.ORDER[selected]
+	if not hud.game.local_player.inventory.available(key,hud.game.local_player):
+		hud.game.sound.ui("error"); return
+	hud.game.sound.ui("confirm")
 	hud.game.request_action("inventory_equip","none" if key==hud.game.local_player.inventory.equipped else key)
 
 func use():
 	var g=hud.game; var p=g.local_player; var key=Items.ORDER[selected]
 	if not p.inventory.available(key,p): g.sound.ui("error"); return
-	if key=="fuse": g.hud.notify("拿出保险丝，对准配电面板按 E 安装。",3); return
-	if key=="tapes":
-		var tapes=p.inventory.tape_ids
-		var id=int(str(tapes[tape_index%tapes.size()]).trim_prefix("tape_")); tape_index+=1
-		g.hud.notify(g.expedition.RECORDS[id],8); g.sound.effect("record",-23); return
+	if key not in USE: equip(); return
+	if key=="tapes": g.hud.recorder.review(); return
+	if verb(1).is_empty(): return
 	close()
-	if key=="flashlight": p.toggle_flashlight(); g.sound.effect("switch",-25)
+	if key=="flashlight": p.toggle_flashlight(true); g.sound.effect("switch",-25)
 	elif key=="terminal": g.toggle_monitor()
 	elif key=="badge": p.badge_until=g.state.elapsed+2.5; g.sound.effect("cloth",-25)
 	elif Items.USE_ACTIONS.has(key): g.request_action(Items.USE_ACTIONS[key],key if key in ["battery","aid","lure"] else "")
@@ -124,68 +138,120 @@ func input(event: InputEvent) -> bool:
 		if event is InputEventMouseMotion: return false
 		if event is InputEventMouseButton:
 			if not event.pressed or inspection.turning or inspection.pulling: return false
-			var at=event.position/hud.canvas.scale
+			var at=hud.canvas.get_global_transform_with_canvas().affine_inverse()*event.position
 			if inspection.get_rect().has_point(at): return false
 			if inspection.enlarged and event.button_index==MOUSE_BUTTON_LEFT and CLOSE.has_point(at):
 				close(); return true
 		if inspection.enlarged: return true
 	if event is InputEventKey and event.pressed and not event.echo:
+		var index=slots.find(selected)
 		match event.physical_keycode if event.physical_keycode else event.keycode:
-			KEY_LEFT,KEY_A: choose(selected-1)
-			KEY_RIGHT,KEY_D: choose(selected+1)
-			KEY_UP,KEY_W: choose(selected-4)
-			KEY_DOWN,KEY_S: choose(selected+4)
+			KEY_G:
+				if not event.is_command_or_control_pressed() and not event.alt_pressed: put_down()
+			KEY_LEFT,KEY_A: choose(index-1)
+			KEY_RIGHT,KEY_D: choose(index+1)
+			KEY_UP,KEY_W: choose(index-columns())
+			KEY_DOWN,KEY_S: choose(index+columns())
 			KEY_ENTER,KEY_E: use()
 			KEY_SPACE: equip()
-			KEY_G: g.ground.send("ground_bag",Items.ORDER[selected])
-			KEY_T: g.request_action("inventory_give",Items.ORDER[selected])
-	if event is InputEventMouseButton and event.pressed:
-		var mouse=event.position/hud.canvas.scale
-		if event.button_index==MOUSE_BUTTON_LEFT:
-			for i in range(Items.ORDER.size()):
-				if cell(i).has_point(mouse): choose(i)
-			if action_box(0).has_point(mouse): equip()
-			if action_box(1).has_point(mouse): use()
-			if action_box(2).has_point(mouse): g.request_action("inventory_give",Items.ORDER[selected])
-			if CLOSE.has_point(mouse): close()
+	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+		var mouse=hud.canvas.get_global_transform_with_canvas().affine_inverse()*event.position
+		for i in slots:
+			if cell(i).has_point(mouse):
+				choose(slots.find(i))
+				return true
+		for i in BINDINGS.size():
+			if command_rect(i).has_point(mouse):
+				match i:
+					0: equip()
+					1: use()
+					2: put_down()
+				return true
+		if CLOSE.has_point(mouse): close()
 	return true
 
-func cell(i: int) -> Rect2:
-	return Rect2(220+(i%4)*170,226+(i/4)*125,156,114)
+func put_down():
+	var p=hud.game.local_player
+	var key=Items.ORDER[selected]
+	if p.inventory.available(key,p): hud.game.ground.send("ground_bag",key)
 
-func action_box(i: int) -> Rect2:
-	return Rect2(924,609+i*51,298,43)
+func columns() -> int: return 4 if slots.size()<=12 else 5
+
+func cell(i: int) -> Rect2:
+	var spot=slots.find(i)
+	if spot<0: return Rect2()
+	var n=columns()
+	var step=680/n
+	return Rect2(220+spot%n*step,226+spot/n*125,step-14,114)
+
+func verb(i: int) -> String:
+	var player=hud.game.local_player
+	var key=Items.ORDER[selected]
+	if not player.inventory.available(key,player): return ""
+	match i:
+		0: return "收起" if player.inventory.equipped==key else "拿在手里"
+		1:
+			if key=="tapes": return "选带回放"
+			var effect=ShiftUse.verb(player,key)
+			if effect.is_empty(): return ""
+			return effect if key in ["tool","flashlight"] else USE.get(key,"")
+		_: return "放下一件"
+
+func command_rect(i: int) -> Rect2:
+	var title=verb(i)
+	if title.is_empty(): return Rect2()
+	# A spent charge or a fading injury may retire Use mid-click.
+	# Never slide Drop under the waiting mouse pointer.
+	var key="LMB" if Caps.active else BINDINGS[i]
+	return Rect2(924,609+i*52,Prompt.width(key,title),46)
+
+func description(item: String) -> String:
+	var line=Items.DESCRIPTIONS[item]
+	if item=="tapes": return "选一盘原带戴耳机听。拿在手里时，朝同事按 E 递出最先封存的一盘。"
+	if not Caps.active: return line
+	# These are field actions. Pointer mode would turn E and LMB into desk clicks.
+	for key in ["X","Q","F","Tab","H","Z","G","E"]:
+		var field="View·"+key if key in Caps.BANK else Caps.COMMON.get(key,Caps.WORLD.get(key,key))
+		line=line.replace(key+" ",field+" ")
+	return line
 
 func draw():
 	if not visible: return
 	if container!="": storage_view.draw(); return
 	var h=hud; var p=h.game.local_player; var bag=p.inventory; var key=Items.ORDER[selected]
 	h.rect(Rect2(0,0,1440,900),Color(0.009,0.009,0.009,.66))
-	h.canvas.draw_style_box(InventorySkin.slot("panel"),Rect2(188,96,1064,708))
+	h.canvas.draw_style_box(InventorySkin.canvas_case(),Rect2(188,96,1064,708))
 	h.text(Vector2(220,149),"随 身 配 给",30,INK)
 	h.text(Vector2(451,147),"07 / PERSONAL EFFECTS",13,DIM)
-	h.text(Vector2(1158,146),"B 收起",15,GOLD)
+	h.text(Vector2(1158,146),"RB 收起" if Caps.active else "B 收起",15,GOLD)
 	h.line(Vector2(220,170),Vector2(1222,170),DIM)
 	if is_instance_valid(inspection) and inspection.enlarged: return
 	h.text(Vector2(220,205),"物资每类 3 份   /   任务物品单独登记",15,DIM)
 	h.text(Vector2(924,205),"终端电量  %03d%%" % p.battery,16,GOLD)
-	for i in range(Items.ORDER.size()):
+	h.text(Vector2(1110,205),"暴露  %02d"%ceili(p.exposure),16,Color("ff9476") if p.exposure>=65. else DIM)
+	var pointer=Caps.pointer_at(h.canvas)
+	for i in slots:
 		var item=Items.ORDER[i]; var r=cell(i); var count=bag.amount(item,p)
 		var ink=INK if count>0 else DIM
-		h.canvas.draw_style_box(InventorySkin.slot("selected" if i==selected else "normal"),r)
-		h.text(r.position+Vector2(12,23),"%02d" % (i+1),12,GOLD if i==selected else DIM)
-		Icons.draw(h.canvas,item,Rect2(r.position+Vector2(24,18),Vector2(83,74)),count>0)
-		h.text(r.position+Vector2(112,67),str(count),23,ink)
+		h.canvas.draw_style_box(InventorySkin.slot("mark" if i==selected else "rollover" if r.has_point(pointer) else "pocket"),r)
+		h.text(r.position+Vector2(12,23),"%02d" % (slots.find(i)+1),13,GOLD if i==selected else DIM)
+		Icons.draw(h.canvas,item,Rect2(r.position+Vector2(18,17),Vector2(minf(83.,r.size.x-55.),74)),count>0)
+		if count>0: h.text(r.position+Vector2(r.size.x-38,67),str(count),23,ink)
 		h.text(r.position+Vector2(12,102),Items.NAMES[item],17,ink)
-		if item==bag.equipped: h.text(r.position+Vector2(79,22),"已装备",12,GOLD)
+		if item==bag.equipped: h.text(r.position+Vector2(r.size.x-53,22),"已装备",12,GOLD)
 	h.line(Vector2(902,226),Vector2(902,755),Color("4d4c4f"))
 	h.text(Vector2(924,252),Items.NAMES[key],25,INK)
-	h.text(Vector2(1140,248),"任务携带位" if key=="case" else "个人物品",13,GOLD)
-	h.paragraph(Vector2(924,503),Items.DESCRIPTIONS[key],298,17,DIM)
-	var verbs=["收起" if key==bag.equipped else "装备","使用 / 查看","交给身边同事"]
-	for i in range(3):
-		var enabled=bag.available(key,p) and (i!=0 or key!="case") and (i!=2 or key in ["battery","aid","lure","fuse","tapes","case"])
-		var r=action_box(i)
-		var hover=r.has_point(h.canvas.get_local_mouse_position())
-		preload("res://scripts/field_prompt.gd").paint(h.canvas,r.position,["Space","Enter","T"][i],verbs[i],hover and enabled,enabled)
-	h.text(Vector2(220,755),"G 放下一件    /    对准地上的物品按 E 捡起",15,GOLD)
+	var category="任务携带位" if key=="case" else "个人物品"
+	if key=="tool" and bag.available(key,p): category="本班剩余  ×%d"%p.tool_charges
+	if key=="tapes" and bag.available(key,p):
+		category="原带  ×%d" % bag.tape_ids.size()
+		if bag.tape_ids.size()>1:
+			h.text(Vector2(220,656),"递交  %02d    /    放下  %02d"%[int(str(bag.tape_ids.front()).trim_prefix("tape_"))+1,int(str(bag.tape_ids.back()).trim_prefix("tape_"))+1],17,GOLD)
+	h.text(Vector2(1093,249),category,15,GOLD)
+	h.paragraph(Vector2(924,503),description(key),298,17,DIM)
+	if not bag.available(key,p):
+		h.text(Vector2(924,636),"未携带",18,DIM)
+		return
+	for i in BINDINGS.size():
+		var r=command_rect(i)
+		if r.has_area(): Prompt.paint(h.canvas,r.position,"LMB" if Caps.active else BINDINGS[i],verb(i),r.has_point(pointer))

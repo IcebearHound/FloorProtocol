@@ -44,6 +44,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 		jobs.append(porch.bind(home))
 		jobs.append(preload("res://scripts/campaign/patrol_lens.gd").mounted.bind(home,layer))
 		jobs.append(network_shelf.bind(map,layer))
+	jobs.append_array(preload("res://scripts/campaign/walnut_cases.gd").steps(map,visual,layer))
 	var chest=map.get_node_or_null("Cabinets/cabinet_housea_tools")
 	if chest and not chest.has_node("SidePressings"):
 		jobs.append(preload("res://scripts/campaign/tool_chest.gd").fit.bind(chest,visual,layer))
@@ -126,6 +127,7 @@ static func north_pillow(b,side: int) -> Vector3:
 	return at+Vector3(.012,.116,0.)
 
 static func bedrooms(home,visual,layer):
+	preload("res://scripts/campaign/walnut_bed.gd").fit(visual)
 	# Clear the front corners for the charging pads before HomeLighting
 	# binds the lamps. Move the original anchors and their colliders together.
 	visual.get_node("Desk_lamp_001").global_position+=home.global_basis*Vector3(0,0,-.135)

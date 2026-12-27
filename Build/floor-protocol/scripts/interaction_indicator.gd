@@ -1,6 +1,7 @@
 extends PanelContainer
 ## A passive view: progress and outcomes always come from the interaction owner.
 const Chrome=preload("res://scripts/registry_skin.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 const PAPER=Color("f1ede6")
 const MUTED=Color("b7b2ad")
 const AMBER=Color("e3c6a6")
@@ -85,7 +86,11 @@ func _ready():
 	crossing_cue=preload("res://scripts/bridge_crossing_cue.gd").new()
 	crossing_cue.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	add_child(crossing_cue); crossing_cue.hide()
+	Pad.watch(refresh_caps)
 	hide()
+
+func refresh_caps():
+	if visible and not current.is_empty(): render(current)
 
 func draw_progress():
 	if current.is_empty(): return
@@ -99,6 +104,9 @@ func draw_progress():
 		dial.draw_arc(center,radius,-PI*.5,-PI*.5+TAU*value,96,color,4,true)
 	else:
 		dial.draw_circle(center+Vector2(0,-radius),2.5,color,true,-1,true)
+	if not key_label.visible:
+		var half=Vector2(15,13) if card_layout in COMPACT else Vector2(21,18)
+		Pad.draw(dial,Rect2(center-half,half*2.),str(current.get("key","E")),color)
 
 func make_label(parent: Node,font_size: int,color: Color) -> Label:
 	var label=Label.new(); label.add_theme_font_size_override("font_size",font_size); label.add_theme_color_override("font_color",color); parent.add_child(label); return label
@@ -261,7 +269,10 @@ func render(data: Dictionary):
 	show()
 	var status=str(data.get("status","idle"))
 	var color=RED if status in ["wrong","blocked","failed","retry"] else GREEN if status in ["complete","secured"] else AMBER
-	key_label.text=str(data.get("key","E")); key_label.add_theme_color_override("font_color",color)
+	var key=str(data.get("key","E"))
+	key_label.text=Pad.label(key); key_label.add_theme_color_override("font_color",color)
+	key_label.visible=Pad.token(key).is_empty()
+	dial.accessibility_name=key_label.text if not key_label.visible else ""
 	key_label.add_theme_font_size_override("font_size",17 if key_label.text.length()>3 else 25)
 	dial.queue_redraw()
 	title_label.text=str(data.get("title","持续交互"))
@@ -284,7 +295,7 @@ func render(data: Dictionary):
 		var keys=data.get("step_keys",["←","↑","→"])
 		for i in 3:
 			var symbol=str(keys[i]); var marker="✓ " if i<phase else "▶ " if i==phase else ""
-			var label=steps.get_child(i); label.text=marker+(symbol if not symbol.is_empty() else "第%d段"%(i+1))
+			var label=steps.get_child(i); label.text=marker+(Pad.label(symbol) if not symbol.is_empty() else "第%d段"%(i+1))
 			label.add_theme_color_override("font_color",GREEN if i<phase else color if i==phase else MUTED)
 	pressure_row.visible=data.has("pressure") and status not in ["complete","failed"]
 	if pressure_row.visible:
@@ -296,7 +307,7 @@ func render(data: Dictionary):
 	if card_layout=="outlet":
 		status_label.text={"idle":"按住充电","active":"松开暂停","paused":"按住继续","pending":"等待确认","complete":"已充满"}[status]
 		tip_label.hide()
-		if status=="complete": key_label.text="✓"
+		if status=="complete": key_label.text="✓"; key_label.show()
 		dial.accessibility_name="便携电源 %d%% · %s %s"%[floori(progress*100),key_label.text,status_label.text]
 	elif card_layout in COMPACT:
 		if status=="active" and not data.has("status_text"):
@@ -309,4 +320,7 @@ func render(data: Dictionary):
 		var amount="%d / 6"%floori(progress*6.)
 		if status=="active" and not data.has("status_text"): status_label.text=amount+"    松开暂停"
 		elif status=="paused" and not data.has("status_text"): status_label.text=amount+"    按住继续"
+	if Pad.active:
+		status_label.text=Pad.instruction(status_label.text)
+		tip_label.text=Pad.instruction(tip_label.text)
 	skill_circle.present(data.get("skill_check",{}) if status not in ["complete","failed"] else {})

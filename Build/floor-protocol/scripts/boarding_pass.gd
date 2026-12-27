@@ -2,6 +2,7 @@ extends RefCounted
 ## The perforations belong to this train, not the next one. Only copy a
 ## physical observation onto the ticket after the host records the check.
 const STOCK=Color("e6d8b9")
+const Pad=preload("res://scripts/pad_caps.gd")
 const INK=Color("242621")
 const STAMP=Color("943f2d")
 const FADE=Color("776d58")
@@ -30,6 +31,11 @@ static func stamp_for(m,key: String,p) -> String:
 	if not m.verified.has(person): return ""
 	return "签章有效" if m.verified[person] else "签章无效"
 
+# The full ticket suspends mouse look. Both ticket variants accept Pause
+# to close in that state; don't send a desk user looking for R.
+static func ticket_button(open: bool) -> String:
+	return Pad.token("Esc" if open and Pad.cursor else "R")
+
 static func draw(h,m):
 	var p=h.game.local_player
 	if h.game.ui_block or p.monitor or h.modal!="" or m.stage=="ambush": return
@@ -37,7 +43,9 @@ static func draw(h,m):
 		var ready=m.verified.get("p"+str(p.peer_id),false)
 		h.rect(Rect2(1057,84,331,83),Color("080e12cc"))
 		h.text(Vector2(1071,110),"末班车  %02d    /    "%m.cycle+("已登记" if ready else "未登记"),16,WHITE)
-		h.text(Vector2(1300,110),"R   车票",16,STOCK)
+		if Pad.glyph(h.canvas,Rect2(1292,89,25,25),ticket_button(false),STOCK):
+			h.text(Vector2(1325,110),"车票",16,STOCK)
+		else: h.text(Vector2(1300,110),"R   车票",16,STOCK)
 		for i in 3:
 			var word=observed(m,FIELDS[i])
 			var color=Color("ffa07c") if not word.is_empty() and word!=VALID[i] else WHITE
@@ -74,4 +82,6 @@ static func draw(h,m):
 	h.text(Vector2(1032,434),"已登记" if own else "待登记",24,STAMP,true)
 	h.text(Vector2(998,532),"通过    %02d"%m.verified.values().count(true),18,INK)
 	h.text(Vector2(998,569),"拒绝    %02d"%m.verified.values().count(false),18,STAMP)
-	h.text(Vector2(1000,628),"R   收起",17,INK)
+	if Pad.glyph(h.canvas,Rect2(998,605,28,28),ticket_button(true),INK):
+		h.text(Vector2(1035,628),"收起",17,INK)
+	else: h.text(Vector2(1000,628),"R   收起",17,INK)

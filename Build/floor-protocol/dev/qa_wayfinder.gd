@@ -81,7 +81,7 @@ func drill():
 		check(boards.labels.west.visible and not boards.labels.west is Label3D and not boards.labels.east.visible,"only unfinished panes carry tape")
 		f.holds.board_west={"actor":p.peer_id,"progress":.58,"station":"board_west"}
 		await settle("partial")
-		check(c.interaction_indicator.title_label.is_visible_in_tree() and not c.objective.visible and c.task_progress.visible,"hold title shown once; physical counts stay visible")
+		check(c.interaction_indicator.title_label.is_visible_in_tree() and not c.objective.visible and c.task_progress_bar.is_visible_in_tree() and c.instrument.has_diagram(),"hold title shown once; physical counts stay visible")
 		f.holds.erase("board_west")
 		# This is one bank of three blinds. The current workflow reports
 		# completion on the held action, not in a second milestone row.

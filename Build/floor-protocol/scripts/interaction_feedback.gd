@@ -1,4 +1,5 @@
 extends RefCounted
+const PadMotion=preload("res://scripts/pad_motion.gd")
 ## Campaign/night-shift adapters; only local attempt presentation may invalidate.
 const HatchEscape=preload("res://scripts/campaign/five_day_hatch_escape.gd")
 static func hold(id: String,title: String,seconds: float,progress: float,active: bool,source: String) -> Dictionary:
@@ -167,6 +168,9 @@ static func campaign(c,key: String) -> Dictionary:
 	elif matching and not owns_hold:
 		data.erase("skill_check"); data.status="pending"; data.status_text="操作已接受 · 等待进度同步"
 		data.tip="保持 E · 进度以现场记录为准"
+	if f.event=="D2-04" and task.id=="isolate" and data.status=="idle" and w.local_hold.is_empty():
+		if c.phone_power.voice_online() and not c.phone_power.docked() and w.alley.offer():
+			data.status_text="按住 E　·　Tab 回拨周师傅"
 	if f.event=="D5-07" and task.id=="dress": w.medical_care.dress_feedback(data)
 	return data
 
@@ -180,8 +184,8 @@ static func ladder(c,p,rail: Dictionary) -> Dictionary:
 			var ratio=clampf((p.position-start).dot(segment)/maxf(.001,segment.length_squared()),0,1)
 			var gap=p.position.distance_squared_to(start+segment*ratio)
 			if gap<nearest: nearest=gap; distance=float(rail.lengths[i-1])+segment.length()*ratio
-	var up=Input.get_axis("back","forward")>0
-	var held=absf(Input.get_axis("back","forward"))>.001 and rail.phase=="climbing"
+	var up=PadMotion.forward()>0
+	var held=absf(PadMotion.forward())>.001 and rail.phase=="climbing"
 	var initial_down=bool(c.targets[str(rail.key)].get_meta("descending",true)) if c.targets.has(str(rail.key)) else true
 	if not held: up=not initial_down
 	var travelled=distance if up else total-distance

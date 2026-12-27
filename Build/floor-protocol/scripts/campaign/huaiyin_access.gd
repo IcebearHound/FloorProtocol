@@ -1,4 +1,5 @@
 extends RefCounted
+const PadMotion=preload("res://scripts/pad_motion.gd")
 ## Covers animate independently. Only held input advances the host-owned rail.
 var c
 var riders={}
@@ -117,7 +118,7 @@ func local_input(p,delta: float):
 	if not riders.has(p.peer_id): return
 	var s=riders[p.peer_id]
 	var allowed=c.active and not c.paused and not c.failure and c.game.pointer.gameplay() and not c.game.ui_block and not p.inventory.bag_open
-	var axis=Input.get_axis("back","forward") if allowed else 0.0
+	var axis=PadMotion.forward() if allowed else 0.0
 	if c.game.authority: set_input(p.peer_id,int(s.token),axis,p.yaw,p.pitch); return
 	s.send_clock+=delta
 	if not is_equal_approx(axis,s.sent_axis) or s.send_clock>=.1:

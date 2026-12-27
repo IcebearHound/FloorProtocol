@@ -12,6 +12,7 @@ const BLACK=Color("0b0a09cc")
 const EYE="eye"
 const KEYS={"F  关手电":["F","关手电"],"Ctrl  蹲下":["Ctrl","蹲下"],"C   回头":["C","回头"],"C   回身":["C","回身"],"C   抽回":["C","抽回转身"]}
 const Rush=preload("res://scripts/campaign/rush_line.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 
 static func heading(p,at: Vector3) -> Vector2:
 	var v=at-p.position
@@ -19,7 +20,7 @@ static func heading(p,at: Vector3) -> Vector2:
 
 static func mark(g,p) -> Dictionary:
 	var s=g.state
-	if p.hidden or p.downed or p.captured or p.monitor or g.ui_block or g.hud.rules_visible or g.hud.modal!="" or p.inventory.bag_open: return {}
+	if p.hidden or p.downed or p.captured or p.monitor or g.ui_block or g.hud.rules_visible or g.hud.modal!="" or (p.inventory.bag_open and s.get("grip",{}).get(p.peer_id,0.)<=0.): return {}
 	var paused=g.director.second_bell_active(s)
 	var focus={}
 	if s.get("mimic_active",false) and not g.monitoring.mimic_cloaked() and g.director.can_pursue(p):
@@ -137,16 +138,22 @@ static func draw(h,g,p):
 	if not options.is_empty():
 		var left=x+13.
 		for side_key in options:
-			h.rect(Rect2(left,255,29,29),color)
-			c.draw_string(h.font,Vector2(left,277),"A" if side_key==-1 else "D",HORIZONTAL_ALIGNMENT_CENTER,29,20,DIM)
+			var key="A" if side_key==-1 else "D"
+			var box=Rect2(left,255,29,29)
+			if not Pad.draw(c,box,key,color):
+				h.rect(box,color)
+				c.draw_string(h.font,Vector2(left,277),key,HORIZONTAL_ALIGNMENT_CENTER,29,20,DIM)
 			left+=37.
-		c.draw_string(h.font,Vector2(left,277),focus.text,HORIZONTAL_ALIGNMENT_CENTER,x+width-left-9,21,PAPER)
+		var cue="横推侧闪" if Pad.active and not Pad.cursor else focus.text
+		c.draw_string(h.font,Vector2(left,277),cue,HORIZONTAL_ALIGNMENT_CENTER,x+width-left-9,21,PAPER)
 	elif KEYS.has(focus.text):
 		var help=KEYS[focus.text]
 		h.pursuit_key=help[0]
-		var key_width=47 if help[0]=="Ctrl" else 30
-		h.rect(Rect2(x+12,255,key_width,29),color)
-		c.draw_string(h.font,Vector2(x+12,277),help[0],HORIZONTAL_ALIGNMENT_CENTER,key_width,19,DIM)
+		var key_width=47 if help[0]=="Ctrl" and Pad.token(help[0]).is_empty() else 30
+		var box=Rect2(x+12,255,key_width,29)
+		if not Pad.draw(c,box,help[0],color,true):
+			h.rect(box,color)
+			c.draw_string(h.font,Vector2(x+12,277),help[0],HORIZONTAL_ALIGNMENT_CENTER,key_width,19,DIM)
 		var center=Vector2(x+key_width+36,269)
 		if focus.kind==EYE: eye(c,center,color)
 		elif help[0]=="C":
@@ -162,6 +169,10 @@ static func draw(h,g,p):
 				var start=center+Vector2(4*(i-2),0)
 				h.line(start+Vector2.UP*bar,start+Vector2.DOWN*bar,color,2.)
 		c.draw_string(h.font,Vector2(center.x+17,277),help[1],HORIZONTAL_ALIGNMENT_CENTER,width-key_width-61,21,PAPER)
+	elif focus.text=="推开" and Pad.active and not Pad.cursor:
+		# Facility counter uses the right stick click, not LT (use).
+		Pad.glyph(c,Rect2(x+13,254,31,31),"R3",color,true)
+		c.draw_string(h.font,Vector2(x+44,276),"按下推开",HORIZONTAL_ALIGNMENT_CENTER,120,19,PAPER)
 	elif focus.text=="推开":
 		c.draw_arc(at-Vector2(0,4),10,PI,TAU,16,PAPER,2.,true)
 		c.draw_arc(at+Vector2(0,4),10,0,PI,16,PAPER,2.,true)

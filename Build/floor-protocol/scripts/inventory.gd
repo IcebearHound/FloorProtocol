@@ -16,10 +16,10 @@ const DESCRIPTIONS={
 	"aid":"H 使用急救包，降低 40 点身份暴露。暴露低于 10 时不会消耗。",
 	"lure":"X 放置录音机，3 秒后播放并吸引异常。静默时段使用会违反规则。",
 	"fuse":"个人实物。先从背包拿出，对准配电面板按 E 安装；也可递给队友。",
-	"tapes":"个人持有的原始录音。拿出并对准队友按 E 传递；使用可重听。",
+	"tapes":"戴上耳机，选一盘原带回放。拿在手里时，对准队友按 E 递出最早收入背包的一盘。",
 	"case":"唯一任务档案。持有者无法快跑，拿出并对准队友按 E 递交；G 放在脚下；被捕会掉落。"
 }
-const USE_ACTIONS={"battery":"use_supply","aid":"use_supply","lure":"use_supply","detector":"scan","tool":"tool","case":"drop_case"}
+const USE_ACTIONS={"battery":"use_supply","aid":"use_supply","lure":"use_supply","detector":"scan","tool":"tool"}
 const ACTION_LENGTHS={"bag":.65,"equip":.46,"battery":.95,"aid":1.25,"lure":.75,"scan":.55,"tool":.7,"interact":.6}
 var counts={"flashlight":1,"terminal":1,"badge":1,"tool":1,"detector":0,"battery":0,"aid":0,"lure":0}
 var tape_ids=[]
@@ -86,29 +86,16 @@ func handle(p,request: String,key: String) -> bool:
 		bag_open=key=="open"
 		if bag_open and not busy(p): begin(p,"bag")
 		return true
-	if busy(p) and action!="bag" and not (request=="inventory_equip" and action=="equip"): return true
-	if request=="inventory_equip" and key=="none":
+	if busy(p) and action not in ["bag","equip"]: return true
+	if key=="none":
 		p.monitor=false; p.stationary_monitor=false; bag_open=false
 		if is_instance_valid(p.game.campaign) and p.game.campaign.enabled: p.game.campaign.social.perform(p.peer_id,"pose","")
 		if equipped!="none":
 			equipped="none"; begin(p,"equip")
 		return true
 	if not available(key,p): return true
-	if request=="inventory_equip":
-		p.monitor=false; p.stationary_monitor=false; bag_open=false
-		if key!="phone" and is_instance_valid(p.game.campaign) and p.game.campaign.enabled: p.game.campaign.social.perform(p.peer_id,"pose","")
-		if equipped==key: return true
-		equipped=key; begin(p,"equip")
-		return true
-	if key not in ["battery","aid","lure"]: return true
-	var ally=null; var distance=2.5
-	for other in p.game.players.values():
-		if other==p or other.captured or other.hidden or other.death_until>p.game.state.elapsed or other.supplies.get(key,0)>=3: continue
-		var d=p.position.distance_to(other.position)
-		if d<distance and p.game.clear_line(p.position+Vector3.UP,other.position+Vector3.UP): ally=other; distance=d
-	if ally==null:
-		p.game.notify_player(p.peer_id,"靠近 2.5 米内的同事，且对方同类物资未满。",3); return true
-	counts[key]-=1; ally.inventory.counts[key]+=1; begin(p,"interact")
-	p.game.notify_player(p.peer_id,"已交给 "+ally.name_tag+"："+NAMES[key],3)
-	p.game.notify_player(ally.peer_id,p.name_tag+" 交给你："+NAMES[key],3)
+	p.monitor=false; p.stationary_monitor=false; bag_open=false
+	if key!="phone" and is_instance_valid(p.game.campaign) and p.game.campaign.enabled: p.game.campaign.social.perform(p.peer_id,"pose","")
+	if equipped==key: return true
+	equipped=key; begin(p,"equip")
 	return true

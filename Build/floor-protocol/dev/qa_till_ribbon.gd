@@ -13,6 +13,11 @@ func trace_window():
 	var file=sound.Voice.recording(sound.Voice.lookup(talk.speaker,talk.text))
 	if source.at.distance_to(voice.player.global_position)<.15 and voice.player.stream.resource_path==file:
 		print("GLASS_VOICE ",talk.source_key," ",file," at ",voice.player.global_position-c.ORIGIN)
+		if talk.source_key=="shop_staff":
+			var shift=c.five_day.visitors.clerk.shift
+			var marker=c.map.get_node("Buildings/SixTwelve/Shopkeeper")
+			check(source.at.is_equal_approx(marker.global_position+Vector3.UP*1.4),"a talking cashier retains the authored acoustic origin")
+			check(is_instance_valid(shift) and source.avatar==shift.actor and is_instance_valid(sound.articulation.current) and sound.articulation.current==shift.actor.detailed_face,"the reply reaches Xu's face, not the guest or a marker")
 		heard.append(talk.text)
 func route():
 	if not check(current_endpoint()=="D1-05" and c.public.five_day.done.has("flashlight") and not c.public.five_day.done.has("receipt"),"resume at the counter, no sales evidence"): return

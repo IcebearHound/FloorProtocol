@@ -20,7 +20,12 @@ static func collect_inputs(folder: String,inputs: Dictionary):
 	for file in directory.get_files():
 		if file.ends_with(".uid"): continue
 		var full=folder.path_join(file)
-		inputs[full]=[FileAccess.get_modified_time(full),FileAccess.get_sha256(full) if file.ends_with(".import") else ""]
+		# A first editor import can rewrite the same sidecar. Its existing
+		# content signature, not the save time, identifies the import settings.
+		if file.ends_with(".import"):
+			inputs[full]=[0,FileAccess.get_sha256(full)]
+		else:
+			inputs[full]=[FileAccess.get_modified_time(full),""]
 	for child in directory.get_directories(): collect_inputs(folder.path_join(child),inputs)
 static func available() -> bool:
 	if disabled: return false

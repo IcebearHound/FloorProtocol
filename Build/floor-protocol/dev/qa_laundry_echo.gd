@@ -118,6 +118,9 @@ func route():
 	if not check(current_endpoint()=="D2-02" and c.public.five_day.done.is_empty(),"unplayed laundry checkpoint"): return
 	var bank=c.five_day.laundry.machines
 	if not check(is_instance_valid(bank) and bank.is_inside_tree() and bank.covers==32 and not is_instance_valid(c.five_day.laundry.fittings),"all doors fitted before entering earshot"): return
+	var shop=c.map.get_node("Buildings/B04")
+	var kit=shop.get_node_or_null("Washhouse")
+	if not check(is_instance_valid(kit) and kit.is_visible_in_tree() and kit.mesh.get_surface_count()==5 and kit.mesh.get_meta("shells").size()==6,"baskets and bins installed before entering the shop"): return
 	process_frame.connect(observe)
 	await super.route()
 	process_frame.disconnect(observe)

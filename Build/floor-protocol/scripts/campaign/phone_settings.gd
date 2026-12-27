@@ -6,7 +6,7 @@ const BLUE=Glass.BLUE
 const GROUP=Glass.BACKGROUND
 const Icons=preload("res://scripts/campaign/phone_settings_icons.gd")
 const Switch=preload("res://scripts/campaign/phone_settings_switch.gd")
-const TITLES={"":"设置","network":"网络与连接","battery":"电池","display":"显示与亮度","sound":"声音","controls":"操作与辅助","security":"密码与安全","general":"通用","about":"关于本机"}
+const TITLES={"":"设置","network":"网络与连接","battery":"电池","display":"显示与亮度","sound":"声音","controls":"操作与辅助","pad":"手柄","security":"密码与安全","general":"通用","about":"关于本机"}
 const SEARCH_ITEMS=[
 	["网络与连接","network","Wi-Fi wifi House 联网 互联网"],["飞行模式","network","无线"],["蜂窝数据","network","4G 流量 网络"],
 	["Wi-Fi","network","wifi House 互联网"],["House Wi-Fi","network","wifi House 住宅 路由器"],
@@ -14,6 +14,7 @@ const SEARCH_ITEMS=[
 	["显示与亮度","display","屏幕 画面"],["屏幕亮度","display","手机 耗电"],["游戏亮度","display","画面"],["画质","display","图像 性能"],["街区阴影","display","渲染"],["恐怖画面滤镜","display","效果"],
 	["声音","sound","音频 音量"],["字幕大小","sound","文字 字号 大字 对白"],["加深字幕底色","sound","对比度 背景"],["声音方位","sound","辅助 听障 脚步 声源 方向"],["播放背景音乐","sound","BGM 配乐"],["主音量","sound","声音"],["背景音乐","sound","BGM 配乐 音量"],["环境与动作","sound","音效"],["界面音效","sound","声音"],["对话与配音","sound","语音"],["勿扰模式","sound","通知 静音"],
 	["操作与辅助","controls","按键 控制"],["鼠标灵敏度","controls","操作"],["垂直视野","controls","镜头 FOV 视角"],["反转纵轴","controls","反转 Y 鼠标 上下"],["镜头起伏","controls","晃动"],["点按切换奔跑","controls","Shift 切换 跑步 冲刺"],["点按切换蹲下","controls","Ctrl 低姿 蹲行 轻声"],
+	["手柄","pad","控制器 按键 图鉴 gamepad xbox"],["右摇杆灵敏度","pad","手柄 镜头 转向 速度"],["震动强度","pad","手柄 振动 反馈 rumble"],
 	["密码与安全","security","密码 安全 PIN Face ID 人脸"],["更改密码","security","password pin 修改密码"],["录入人脸","security","Face ID 人脸识别 扫描"],["删除人脸","security","Face ID 人脸识别"],
 	["通用","general","系统"],["关于本机","about","名称 版本 机型"],["系统版本号","about","开发者 调试"],["名称","about","手机"],["机型","about","手机"],["游戏版本","about","版本"]
 ]
@@ -47,7 +48,7 @@ func reveal_setting(title: String):
 		# Reveal the complete setting, including the slider or choices below its label.
 		if target.get_parent().get_parent() is PanelContainer: target=target.get_parent().get_parent()
 		body.get_parent().ensure_control_visible(target)
-func back(): navigate("general" if section=="about" else "")
+func back(): navigate({"about":"general","pad":"controls"}.get(section,""))
 func clear_view():
 	if phone!=null: phone.lock.security.reset()
 	bindings.clear(); summaries.clear(); groups.clear(); energy=null; circuit=null; probe=null; primary=null; primary_action=""; target_title=""
@@ -247,10 +248,27 @@ func page():
 			var sprint=game_toggle(assist,"点按切换奔跑","tap_to_run")
 			game_toggle(assist,"反转纵轴","invert_y")
 			var crouch=game_toggle(assist,"点按切换蹲下","tap_to_crouch")
+			link(group(),"手柄","按键与震动",navigate.bind("pad"))
 			var deck=preload("res://scripts/key_deck.gd").new()
 			deck.attach(group("常用按键"),g,true)
 			sprint.toggled.connect(func(_on): deck.refresh())
 			crouch.toggled.connect(func(_on): deck.refresh())
+		"pad":
+			var tuning=group()
+			var speed=slider(tuning,"右摇杆灵敏度",.4,1.8,g.pad_speed,func(v): g.pad_speed=v,"%",func(): return g.pad_speed)
+			speed.persist(g)
+			var rumble=slider(tuning,"震动强度",0,1,g.pad_rumble,func(v): g.pad_rumble=v,"%",func(): return g.pad_rumble)
+			rumble.persist(g)
+			rumble.tooltip_text="调到 0% 关闭震动"
+			var station=preload("res://scripts/pad_station.gd").new()
+			station.attach(group(),g,true)
+			text(p,"面板内：左杆移动指针，右杆滚动。A 或 RT 点按，B 返回。",15,MUTED)
+			var assist=group("与键鼠共用")
+			game_toggle(assist,"反转纵轴","invert_y")
+			var run_switch=game_toggle(assist,"点按切换奔跑","tap_to_run")
+			var low_switch=game_toggle(assist,"点按切换蹲下","tap_to_crouch")
+			run_switch.toggled.connect(func(_on): station.refresh())
+			low_switch.toggled.connect(func(_on): station.refresh())
 		"general":
 			link(group(),"关于本机","槐荫 Phone",navigate.bind("about")); note("设备设置随个人手机存档；画面、声音和操作偏好自动保存在本机。")
 		"about":

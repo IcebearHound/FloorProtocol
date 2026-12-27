@@ -7,6 +7,8 @@ const INK=Color("faf8f2")
 const GOLD=Color("ffcd73")
 const NIGHT=Color("101114")
 const HEAT=[Color("101747"),Color("49306c"),Color("a52a64"),Color("e45038"),Color("ffb34e"),Color("ffffd5")]
+const Pad=preload("res://scripts/pad_caps.gd")
+const LENS_PAD={"Esc":"B","Tab":"LB","T":"X","Z":"Y","P":"RT","C":"←","G":"→"}
 const KEYS={KEY_ESCAPE:["Esc","返回"],KEY_TAB:["Tab","收起"],KEY_T:["T","热成像"],KEY_Z:["Z","变焦"],KEY_P:["P","拍摄"],KEY_C:["C","翻转"],KEY_G:["G","相册"]}
 var sensor
 var buttons={}
@@ -15,6 +17,7 @@ var clock=""
 var aim=false
 var calibrating=false
 var thumb: Texture2D
+var contact=preload("res://scripts/campaign/contact_flag.gd").new()
 var message=""
 var problem=false
 var expires=0
@@ -22,6 +25,7 @@ var shade=GradientTexture2D.new()
 
 func setup(owner_camera):
 	sensor=owner_camera
+	Pad.watch(queue_redraw)
 	name="ViewfinderControls"
 	mouse_filter=MOUSE_FILTER_IGNORE
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -49,6 +53,7 @@ func setup(owner_camera):
 		button.mouse_entered.connect(queue_redraw); button.mouse_exited.connect(queue_redraw)
 		button.button_down.connect(queue_redraw); button.button_up.connect(queue_redraw)
 	resized.connect(layout)
+	contact.attach(self)
 	layout()
 	if not sensor.photos.is_empty():
 		var path=sensor.album.path_join(str(sensor.photos.front().file))
@@ -72,6 +77,7 @@ func layout():
 	queue_redraw()
 
 func ui_hit(point: Vector2) -> bool:
+	if contact.visible and contact.get_global_rect().has_point(point): return true
 	for button in buttons.values():
 		if button.get_global_rect().has_point(point): return true
 	return false
@@ -84,6 +90,12 @@ func thumbnail(photo: Image):
 	thumb=ImageTexture.create_from_image(square)
 	queue_redraw()
 
+func saved(photo: Image):
+	message=""
+	var previous=thumb
+	thumbnail(photo)
+	contact.expose(previous)
+
 func notify(text: String,error: bool=false):
 	message=text; problem=error
 	expires=Time.get_ticks_msec()+(3700 if error else 1900)
@@ -93,6 +105,7 @@ func refresh():
 	clock=sensor.phone.time_text()
 	aim=sensor.phone.c.game.pointer.gameplay()
 	calibrating=sensor.thermal and not sensor.thermal_scene.is_ready()
+	contact.sample()
 	queue_redraw()
 
 func _process(_delta):
@@ -101,6 +114,7 @@ func _process(_delta):
 		message=""; queue_redraw()
 	if sensor.phone.time_text()!=clock or sensor.phone.c.game.pointer.gameplay()!=aim or (sensor.thermal and not sensor.thermal_scene.is_ready())!=calibrating:
 		refresh()
+	contact.tick()
 	if calibrating: queue_redraw()
 
 func text(at: Vector2,value: String,px: int,tint=INK,font=Ink.BODY):
@@ -116,6 +130,7 @@ func panel(at: Vector2,extent: Vector2,ink: Color,radius: int=8,stroke: Color=Co
 	draw_style_box(box,Rect2((at-extent*.5).round(),extent))
 
 func shortcut(at: Vector2,key: String,title: String,ink: Color):
+	if Pad.active: key=LENS_PAD.get(key,key)
 	var w=Ink.BODY.get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
 	var width=38. if key.length()>1 else 25.
 	var badge=at-Vector2((w+8)*.5,0)
@@ -204,7 +219,8 @@ func _draw():
 	text(origin+Vector2(32,-10),"%02d / 60"%count,20,Ink.RED if count>=60 else INK,Ink.INDEX)
 	text(origin+Vector2(88,-9),"张",15)
 	for i in 12: draw_rect(Rect2(origin+Vector2(-4+10*i,12),Vector2(7,5)),GOLD if count>i*5 else Color(INK,.32))
-	if aim: shortcut(Vector2(size.x-120,size.y-69),"F1","释放鼠标",INK)
+	if Pad.active: shortcut(Vector2(size.x-120,size.y-69),"RS","取景",INK)
+	elif aim: shortcut(Vector2(size.x-120,size.y-69),"F1","释放鼠标",INK)
 	else: preload("res://scripts/field_prompt.gd").paint(self,Vector2(size.x-192,size.y-92),"鼠标左键","继续取景")
 	if sensor.thermal:
 		var loc=Vector2(size.x-90,mid.y)

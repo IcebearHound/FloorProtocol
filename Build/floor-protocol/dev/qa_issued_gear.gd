@@ -69,8 +69,34 @@ func backpack():
 	var mat=bag.inspection
 	for i in p.inventory.ORDER.size():
 		var item=p.inventory.ORDER[i]
+		if item in ["phone","powerbank"] and not game.campaign.enabled:
+			check(not bag.cell(i).has_area() and not p.inventory.available(item,p),"not issued this shift: "+item)
+			continue
 		await click(game.hud.canvas,bag.cell(i).get_center())
 		check(mat.current==item and is_instance_valid(mat.rig) and not mat.rig.has_meta("unregistered"),"preview "+item)
+		if item=="aid":
+			var old=p.supplies.get("aid",0)
+			var exposure=p.exposure
+			p.supplies.aid=1; p.exposure=20.
+			var use_area=bag.command_rect(1)
+			var drop=bag.command_rect(2)
+			p.exposure=0.
+			check(use_area.has_area() and not bag.command_rect(1).has_area() and drop==bag.command_rect(2) and not drop.intersects(use_area),"cancelled verb cannot turn into drop")
+			await click(game.hud.canvas,use_area.get_center())
+			check(game.state.get("ground",{}).is_empty() and p.supplies.aid==1,"click through retiring verb")
+			p.supplies.aid=old; p.exposure=exposure
+		if item=="tapes":
+			var deck=game.hud.recorder
+			await shot("bag-tapes")
+			await click(game.hud.canvas,bag.command_rect(1).get_center())
+			if check(deck.open and deck.voice.playing and deck.selected==0 and bag.visible,"play the original without closing the bag"):
+				await shot("tape-tray")
+				await click(deck.face.run)
+				check(deck.held and deck.voice.stream_paused,"physical Pause key")
+				await key(KEY_G)
+				check(p.inventory.tape_ids==["tape_0"] and game.state.get("ground",{}).is_empty(),"deck catches drop key")
+				await key(KEY_ESCAPE)
+				check(not deck.open and bag.visible and not deck.playing and game.ui_block,"Esc closes only the deck")
 		if item=="terminal":
 			await shot("backpack")
 			await rotate_item(mat)
@@ -120,6 +146,7 @@ func run():
 	for key_id in ["badge","terminal","tapes","case"]:
 		if key_id=="case":
 			game.state.case_carrier=p.peer_id
+			check(not p.inventory.USE_ACTIONS.has("case"),"only G and the explicit bag command put down a file")
 			game.state.archive_done=true
 		p.pitch=0.
 		p.yaw=.79 if key_id=="terminal" else -.31 if key_id=="tapes" else 0.

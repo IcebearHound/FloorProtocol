@@ -4,13 +4,8 @@ var game: Node
 const Care=preload("res://scripts/campaign/facility_care.gd")
 var cabinets=preload("res://scripts/facility_cabinets.gd").new()
 const LOOT_NAMES={"battery":"电池","aid":"急救包","lure":"诱饵录音机","fuse":"保险丝"}
-const RECORDS=[
-	"录音 01 · 接待值班：昨晚人数不对。名单少一个，我又数了一遍，现场还是多一个。屏幕上没报错。",
-	"录音 02 · 巡查交接：到红框前把终端收起来，抬头看灯。别边看屏幕边往前走，颜色得亲眼确认。",
-	"录音 03 · 储物间：我把柜门关了，屏着气。外头还在喘……等一下，好像在柜子里面。",
-	"录音 04 · 设备备注：这台收音机按下去不会马上响，有三秒延迟。开机就离开房间，别留着等声音。",
-	"录音 05 · 巡查补记：别当着它的面进柜子。它看见了就记得，关上门也没用。"
-]
+const Tapes=preload("res://scripts/shift_tapes.gd")
+var RECORDS=Tapes.descriptions()
 
 func reset():
 	cabinets.sessions.clear()
@@ -76,15 +71,15 @@ func on_hold(p,key: String,delta: float) -> bool:
 		if tube and game.storage.transfer(p,key,"fuse",1,"take"): return true
 		game.storage.open(p,key)
 	elif key.begins_with("tape_"):
-		if s.tapes.has(key) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area"),4.6): return true
+		if key not in Tapes.KEYS or s.tapes.has(key) or not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area"),4.6): return true
 		s.tapes.append(key); p.inventory.tape_ids.append(key)
-		game.broadcast(RECORDS[int(key.trim_prefix("tape_"))],8)
+		var bonus=s.tapes.size()>=3 and not s.rescued_tapes
 		game.broadcast_sound("record",game.world.targets[key].position)
-		if s.tapes.size()>=3 and not s.rescued_tapes:
+		if bonus:
 			s.rescued_tapes=true
 			s.clean_until=s.elapsed+95
 			s.remaining+=45
-			game.broadcast("封存了三份原始录音。监控净化 95 秒，交接延长 45 秒。",8)
+		game.tape_found(key,bonus)
 		game.log_event("封存录音",key)
 	elif key=="valve":
 		if not s.overheat:
@@ -140,7 +135,8 @@ func action(p,action_name: String,key: String) -> bool:
 		p.inventory.begin(p,key)
 		p.supplies[key]-=1
 		s.supplies_used+=1
-		game.notify_player(p.peer_id,LOOT_NAMES[key]+("将在 3 秒后播放，立即离开。" if key=="lure" else "已使用。"),4)
+		var flow={"battery":"charge","aid":"treat","lure":"arm"}[key]
+		game.campaign.introduce_items(p.peer_id,[{"key":key,"flow":flow,"n":roundi(p.battery) if key=="battery" else ceili(p.exposure),"deadline":s.noise_at}])
 		return true
 	if action_name=="scan":
 		if p.hidden: return true
@@ -192,7 +188,7 @@ func action(p,action_name: String,key: String) -> bool:
 		if p.detector: return true
 		p.detector=true
 		p.inventory.begin(p,"interact")
-		game.notify_player(p.peer_id,"感应仪已领取。Z 扫描，消耗 5% 电量，冷却 6 秒。",6)
+		game.campaign.introduce_items(p.peer_id,[{"key":"detector","flow":"issue"}])
 	elif key=="coffee":
 		if s.elapsed<s.coffee_next:
 			game.notify_player(p.peer_id,"咖啡机正在复位。",3)

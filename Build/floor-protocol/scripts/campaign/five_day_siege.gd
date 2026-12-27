@@ -15,6 +15,8 @@ const Sound=preload("res://scripts/world_interaction_audio.gd")
 const REPLIES=[.16,.78,1.68]
 var last_time=-INF
 const Answer=preload("res://scripts/campaign/porch_answer.gd")
+var footing=preload("res://scripts/campaign/street_footing.gd").new()
+var neighbours=preload("res://scripts/campaign/street_hesitation.gd").new()
 var sessions={}
 var next_pulse=0.0
 var saved_ui=true
@@ -33,6 +35,8 @@ func available() -> bool:
 	return c.public.five_day.world.get("siege",{}).get("deployed",false)
 
 func restore():
+	footing.clear()
+	neighbours.clear()
 	close_peek(); sessions={}; last_time=-INF
 
 func initialize(event: String):
@@ -156,6 +160,8 @@ func open_peek():
 
 func close_peek():
 	if not is_instance_valid(peek): return
+	footing.clear()
+	neighbours.clear()
 	peek.queue_free(); peek=null
 	if is_instance_valid(layer): layer.queue_free()
 	layer=null; finder=null
@@ -204,9 +210,12 @@ func visuals():
 	if is_instance_valid(target) and target.collision_layer!=mask: target.collision_layer=mask
 	var age=street_turn()
 	var on_air=c.public.five_day.event=="D5-01" and is_finite(age)
+	var watching=footing.watching(c,peek,w.tv.cinema)
+	var residents=c.public.five_day.world.actors if watching else null
 	for key in w.actors:
 		if not owns(key): continue
 		var actor=w.actors[key]
+		if watching: footing.seat(c,actor,residents.get(key))
 		if actor.avatar.appearance==c.RESIDENT_SKINS[0]:
 			var echo=actor.avatar.skeleton.get_node_or_null("Answer101")
 			if not echo and on_air:
@@ -242,6 +251,7 @@ func visuals():
 				animation.track_set_key_value(track,key,value*Quaternion(Vector3.BACK,.22))
 			changed=true
 		listener.set_meta("listening_pose",changed)
+	if watching or neighbours.lens: neighbours.frame(footing,w.actors,residents,age,view_origin)
 	if not is_instance_valid(peek): return
 	var p=c.game.local_player
 	if c.paused or c.failure or p.downed or p.global_position.distance_to(c.ORIGIN+Space.point(c,"A02",Vector3(-8.75,.57,-17.6)))>2: close_peek(); return

@@ -1,4 +1,5 @@
 extends RefCounted
+const PadMotion=preload("res://scripts/pad_motion.gd")
 
 var game
 var focused=false
@@ -83,6 +84,7 @@ func blocked() -> bool:
 
 func refresh():
 	var focus=owns_focus()
+	if PadMotion.active and focus: return
 	if not _desktop_capture_allowed():
 		release()
 		return
@@ -95,14 +97,14 @@ func refresh():
 	if Input.mouse_mode!=wanted: Input.mouse_mode=wanted
 
 func gameplay() -> bool:
-	return owns_focus() and (engaged or DisplayServer.get_name()=="headless")
+	return owns_focus() and (engaged or PadMotion.active or DisplayServer.get_name()=="headless")
 
 func input(event: InputEvent) -> bool:
 	if not owns_focus(): return false
 	if event.is_action_pressed("pause") or (event is InputEventKey and event.pressed and event.physical_keycode==KEY_F1):
 		if event is InputEventKey and event.physical_keycode==KEY_F1: release(); return true
 		suspend(); return false
-	if focused and not engaged and not blocked() and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+	if focused and not engaged and not PadMotion.active and not blocked() and event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		engaged=true
 		refresh()
 		return true # The click resumes camera control without consuming an item.

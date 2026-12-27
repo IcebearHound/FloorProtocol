@@ -4,6 +4,8 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 var FLANKS:
 	get: return [Space.point(c,"A02",Vector3(-51,.15,-5)),Space.point(c,"A02",Vector3(-47,.15,2))]
 const CUT_TIME=3.8
+const Watch=preload("res://scripts/campaign/under_watch.gd")
+var inspector
 const PREFS="user://five-day-camera.cfg"
 var _world: WeakRef
 var w:
@@ -27,7 +29,9 @@ func setup(world):
 	if config.load(PREFS)==OK: reduced=bool(config.get_value("camera","reduced_robot_roll",false))
 	impact=AudioStreamPlayer3D.new(); w.root.add_child(impact); impact.stream=load("res://assets/audio/robot_break.wav"); impact.bus="SFX"; impact.volume_db=-18; impact.max_distance=45; impact.unit_size=7
 	channel_impact=AudioStreamPlayer.new(); w.root.add_child(channel_impact); channel_impact.stream=impact.stream; channel_impact.bus="SFX"; channel_impact.volume_db=-18
-func restore(): feed=null; loss_label=null; effect=null; heard=-1; wreck_id=0; impact=null; channel_impact=null; witness=false
+func restore():
+	Watch.release(inspector); inspector=null
+	feed=null; loss_label=null; effect=null; heard=-1; wreck_id=0; impact=null; channel_impact=null; witness=false
 func owns(key: String) -> bool: return key.begins_with("lure_flank_")
 func members() -> Array: return c.model.data.five_day.world.actors.keys().filter(func(key): return owns(str(key)))
 func initialize():
@@ -54,8 +58,9 @@ func move(body: CharacterBody3D,state: Dictionary,delta: float):
 		body.pursuit.present_target(c,body,p,1.45)
 
 func resume_actor(body: CharacterBody3D,state: Dictionary):
-	body.avatar.locomotion="walk"
+	# "idle" selects the actual walk cycle while moving and stops it at the wreck.
 	state.phase="wreck_wait" if c.model.data.spiderbot.get("destroyed",false) else "flank_wait"
+	body.avatar.locomotion="idle" if state.phase=="wreck_wait" else "walk"
 
 func ready() -> bool:
 	var f=c.model.data.five_day; var bot=c.spiderbot.actor
@@ -124,9 +129,11 @@ func fall(camera: Camera3D,bot: Node3D,yaw: float,age: float):
 	var wobble=sin(clampf((age-.49)*PI/.236,0.,PI))
 	var bounce=wobble*.051
 	var tilt=turn*1.263-wobble*.127+.047*smoothstep(.67,.85,age)
-	var pitch=.256*turn+sin(minf(age,.49)*PI/.49)*.342+wobble*.072
+	var pitch=.491*turn+sin(minf(age,.49)*PI/.49)*.342+wobble*.072
 	var height=.28-.129*drop+.153*sin(clampf(age/.49,0.,1.)*PI)+bounce
-	if reduced: turn=1.; tilt=.28; pitch=.205; height=.212
+	# Static tilt has much less vertical coverage than the sideways lens.
+	# Give the approaching eyes clearance without a second camera move.
+	if reduced: turn=1.; tilt=.28; pitch=.874; height=.212
 	var bearing=lerp_angle(yaw,impact_bearing,turn)
 	var forward=Vector3.FORWARD.rotated(Vector3.UP,bearing)
 	camera.global_position=bot.global_position+Vector3.UP*height+forward*lerpf(.245,.306,turn)
@@ -149,6 +156,10 @@ func wreck_tick(_delta: float,s: Dictionary):
 			var damage=w.Assets.instantiate(key)
 			if key=="spiderbot_wreck_shell": bot.Walker.wreck(damage)
 			bot.add_child(damage)
+	# The figure is in the alley, not in the phone. Observers and returning
+	# peers see the same moment even when they never opened this feed.
+	if is_instance_valid(inspector) or not lost:
+		inspector=Watch.follow(inspector,w.actors.get("lure_flank_0"),c.public.five_day,bot,impact_bearing,CUT_TIME if lost else age,CUT_TIME)
 	var viewing=c.spiderbot.viewing()
 	var console=c.spiderbot.console
 	if viewing and is_instance_valid(console) and console.is_visible_in_tree() and not console.dead:

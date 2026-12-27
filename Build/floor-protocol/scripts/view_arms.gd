@@ -386,14 +386,66 @@ func drive_fastener(chapter,delta: float):
 		driver_age=0.
 		return
 	var uv=player.camera.unproject_position(handle.global_position)/player.camera.get_viewport().get_visible_rect().size
-	var at=view_camera.project_position(uv*Vector2(viewport.size),.615)
 	var outfit=player.equipment
 	if not is_instance_valid(driver_hand.model): driver_hand.build(player)
 	driver_hand.dress(outfit)
 	driver_hand.model.show()
 	driver_age=minf(driver_age+delta,.14)
-	driver_error=driver_hand.reach(driver_age,Basis.FLIP_X*at,true)
+	if handle is Marker3D:
+		driver_error=ratchet_clutch(handle,uv)
+	else:
+		# The last inner-door action slides a pin, not a ratchet.
+		var at=view_camera.project_position(uv*Vector2(viewport.size),.615)
+		driver_error=driver_hand.reach(driver_age,Basis.FLIP_X*at,true)
 	driver_hand.model.global_transform=Transform3D(Basis.FLIP_X,Vector3.ZERO)*driver_hand.model.global_transform
+
+func ratchet_clutch(handle: Marker3D,uv: Vector2) -> float:
+	# Match both the centre and the axis of the Clutch bore to the moving
+	# grip. The equipment lens is fixed at 58 degrees; the world lens isn't.
+	var camera=player.camera as Camera3D
+	var local=camera.get_camera_transform().affine_inverse()*handle.global_transform
+	var lens=view_camera.get_camera_projection().y.y
+	var ratio=camera.get_camera_projection().y.y/lens
+	# Keep the grip on its sightline, but take up only half the travel from
+	# the ready position. The low garage rails can be two metres from the
+	# eyes. Their world socket stays seated; the arm never grows to meet it.
+	var eye=view_camera.global_position
+	var matched=-local.origin.z/(ratio*1.42) # 27 mm finger bore / 38 mm grip
+	var depth=lerpf(.54,maxf(.54,matched),.5)
+	var at=Basis.FLIP_X*view_camera.project_position(uv*Vector2(viewport.size),depth)
+	var seat=eye+(at-eye).limit_length(1.)
+	# Project the lever tangent, not its foreshortened 3D rotation. In the
+	# closer lens this keeps the knuckles clear of the moving socket head.
+	var axis=local.basis.x-local.origin*(local.basis.x.z/local.origin.z)
+	var across=Vector3(axis.x,-axis.y,0).normalized()
+	if across.is_zero_approx(): across=Vector3.RIGHT
+	var push=Vector3(-.32,.76+.07*across.y,-.58+.15*across.y).slide(across)
+	var reach=push.normalized()
+	var basis=Basis(across,reach,across.cross(reach))
+	var pos=Vector3(.27,-.46,-.36).lerp(seat,smoothstep(0.,.08,driver_age))
+	var error=driver_hand.place(Transform3D(basis,pos),"Clutch",smoothstep(.04,.105,driver_age),true)
+	tuck_sleeve(eye,Vector3(0,1,-1./lens).normalized())
+	return error
+
+func tuck_sleeve(eye: Vector3,normal: Vector3):
+	# The sleeve is 345 mm long and open at the shoulder. Keep its last
+	# 10 mm and the whole 60 mm radius below the bottom frustum plane.
+	const LENGTH=.335
+	const RADIUS=.067
+	var upper=driver_hand.bone_pose(driver_hand.sleeve)
+	var back=-upper.basis.y
+	var height=normal.dot(upper.origin-eye)+RADIUS
+	if height+normal.dot(back)*LENGTH<=0.: return
+	# Turn the upper arm about the elbow, keeping a component towards
+	# the body. For a high aim, shorten the reach along the same ray.
+	var drop=minf(.94,height/LENGTH)
+	var shoulder=back.slide(normal).normalized()*sqrt(1.-drop*drop)-normal*drop
+	var elbow=driver_hand.bone_pose(driver_hand.forearm)
+	driver_hand.rig.set_bone_pose_rotation(driver_hand.sleeve,Quaternion(Vector3.DOWN,elbow.basis.inverse()*shoulder))
+	var excess=height-LENGTH*drop
+	if excess>0.:
+		var ray=driver_hand.model.global_position-eye
+		driver_hand.model.global_position-=ray*(excess/maxf(.001,normal.dot(ray)))
 
 # Anchor the palm to the granted moving part. A paused latch keeps
 # its throw, not the operator's hand; watching a teammate never stows gear.

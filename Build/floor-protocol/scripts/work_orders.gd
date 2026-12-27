@@ -2,19 +2,23 @@ extends Node
 
 var game: Node
 var labels={}
+var stations=preload("res://scripts/campaign/order_station.gd").new()
+var shown={}
+var covered=[]
 const Pair=preload("res://scripts/campaign/double_entry.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const NAMES=["旁路信号", "安保频段", "接待电锁", "医疗冷链", "物资通风", "档案气压"]
 const ROOMS=["配电室", "安保室", "接待处", "医务室", "设备间", "档案室"]
 const NOTE_ROOMS=["接待处", "设备间", "医务室", "休息室", "档案室", "待核验室门外"]
 const NOTES=[Vector3(-15,1.55,2.25),Vector3(23.5,1.55,9.7),Vector3(4,1.55,-35.7),Vector3(11,1.55,20.7),Vector3(-23.7,1.55,-9),Vector3(-27.2,1.55,-1.3)]
-const CONSOLES=[Vector3(15,1.5,-20.7),Vector3(14.7,1.5,3),Vector3(-16.7,1.5,8),Vector3(8,1.5,-35.7),Vector3(24.7,1.5,7.8),Vector3(-12.3,1.5,-14)]
+const CONSOLES=[Vector3(15,1.5,-20.7),Vector3(14.7,1.5,3),Vector3(-16.7,1.5,8),Vector3(5.7,1.5,-35.7),Vector3(24.7,1.5,7.8),Vector3(-12.3,1.5,-14)]
 const NOTE_ROT=[0.0,PI,0.0,PI,PI/2,PI/2]
 const CONSOLE_ROT=[0.0,-PI/2,PI/2,0.0,-PI/2,-PI/2]
 
 func build():
 	if not game.world.order_labels.is_empty():
 		labels=game.world.order_labels
+		_align_cold_chain()
 		return
 	for i in range(6):
 		for kind in ["note","console"]:
@@ -129,21 +133,53 @@ func clue(index: int) -> String:
 	if index%2==0: return "%s → %s → %s" % code
 	return "A+B = %s   B+C = %s   A+C = %s" % [code[0]+code[1],code[1]+code[2],code[0]+code[2]]
 
+# The original cold-chain plate was hung in the centre of the sliding
+# north door. Move the stock triplet before FieldDevices adds its dials.
+# An editor-moved label, target or plate is no longer the stock triplet.
+func _align_cold_chain():
+	const key="order_console_3"
+	const original=Vector3(8,1.5,-35.7)
+	var label=labels[key]
+	var target=game.world.targets[key]
+	var plate=label.get_node_or_null("../../Props/MeshInstance3D_027")
+	if not plate is MeshInstance3D or not plate.mesh is BoxMesh: return
+	if not plate.mesh.size.is_equal_approx(Vector3(.58,.58,.065)): return
+	if not plate.global_position.is_equal_approx(original): return
+	if not label.global_position.is_equal_approx(original+Vector3.BACK*.045): return
+	if not target.area.global_position.is_equal_approx(original+Vector3.BACK*.1): return
+	for part in [plate,label,target.area]:
+		part.global_position+=CONSOLES[3]-original
+	target.position=target.area.global_position
+
 func _process(_delta):
-	if game.state.is_empty() or not game.state.has("orders"): return
+	if labels.is_empty() or not game.state.has("orders"): return
+	if Pair.active(game.state):
+		# A camera restore can return directly from a normal shift. Suppress
+		# only labels we own; a hidden station must stay hidden on return.
+		shown.clear()
+		for label in labels.values():
+			if label.visible:
+				covered.append(label)
+				label.text=""
+				label.hide()
+		return
+	for label in covered: label.show()
+	covered.clear()
+	var controls=game.field_devices.switches
 	for i in range(6):
+		var device="order_console_"+str(i)
+		if not controls.has(device): continue
 		var job=game.state.orders[i]
+		var cooling=job.active and job.seen and not job.done and game.state.elapsed<job.next
+		var previous=shown.get(i)
+		if previous and previous.cooling==cooling and previous.job==job: continue
+		shown[i]={"cooling":cooling,"job":job.duplicate(true)}
 		for kind in ["note","console"]:
 			var key="order_"+kind+"_"+str(i)
-			if game.state.has("double_entry"):
-				if labels[key].visible: labels[key].hide()
-				continue
-			elif not labels[key].visible: labels[key].show()
-			labels[key].modulate=Color("5c6e61") if not job.active else Color("80a18b") if job.done else Color("d4c396")
-			labels[key].font_size=22; labels[key].pixel_size=.0025
+			stations.update(labels[key],i,kind=="note",job,cooling,controls[device])
 			var readout="本班免检" if not job.active else "检修完成" if job.done else ("已抄录" if job.seen else "待抄录") if kind=="note" else "缺少检修记录" if not job.seen else "已接通 %s / 3"%job.step if i%2==0 else "A %s  B %s  C %s"%job.values
 			labels[key].text="%02d %s\n%s"%[i+1,"检修记录" if kind=="note" else NAMES[i],readout]
 			if job.active and not job.done:
 				if kind=="note" and job.seen: labels[key].text+="\n"+clue(i).replace("   ","\n")
-				elif kind=="console" and job.seen and game.state.elapsed<job.next: labels[key].text+="\n复位中"
+				elif kind=="console" and cooling: labels[key].text+="\n复位中"
 			game.world.targets[key].title="%02d %s · %s" % [i+1,NAMES[i],"免检" if not job.active else "已完成" if job.done else "检修记录" if kind=="note" else "校准端"]

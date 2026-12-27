@@ -18,6 +18,7 @@ var bed_cards={}
 var castings={}
 var display: Label3D
 var breakfast: Label3D
+var spare: MeshInstance3D
 var intercom
 var ward
 var last_state=[]
@@ -131,6 +132,7 @@ func install(c):
 	paper.rotation.x=-.193
 	var light=OmniLight3D.new(); reader.add_child(light); light.position=Vector3(0,.065,.19); light.light_color=Color(MINT); light.light_energy=.22; light.omni_range=1.05
 	# Hang the canteen ledger where the player can see it behind the server.
+	spare=preload("res://scripts/campaign/twelve_cups.gd").install(self,false)
 	var ledger=group(self,Vector3(0,2.255,-7.81))
 	Wayfinding.enamel(ledger,Vector3.ZERO,Vector3(3.7,.872,.038),Color("603526"))
 	Wayfinding.enamel(ledger,Vector3(0,.39,.023),Vector3(3.69,.04,.005),Color("e7b376"))
@@ -160,6 +162,7 @@ func sync(view: Dictionary):
 		create_tween().tween_property(paper,"scale:y",1.,.31).set_trans(Tween.TRANS_SINE)
 	elif not state[1]: paper.hide()
 	display.text=("08:20   陈医生\n隔离区    已签入" if state[1] else "08:20\n新记录") if morning else "隔离区   ·   在线"
+	spare.visible=morning and not state[2]
 	breakfast.text=("早餐     ·     12 份    撤 1 份" if state[2] else "早餐     ·     本批 13 份") if morning else "晚餐     ·     本批 12 份"
 	breakfast.modulate=Color("ffb586" if morning else "ffde9e")
 

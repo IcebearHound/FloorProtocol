@@ -394,6 +394,11 @@ func cache_palms(surface_cache: Dictionary={}):
 func sharing_phone() -> bool:
 	return current_item=="phone" and not str(player.game.campaign.social.views.get(player.peer_id,{}).get("kind","")).is_empty()
 
+func portrait_lens():
+	if not player.local or sharing_phone(): return null
+	var app=player.game.campaign.handbook.phone.camera_app
+	return app.portrait if is_instance_valid(app) and app.live and app.front else null
+
 func orient_grip(side: String,frame_override: Variant=null):
 	if not palms.has(side) or carrying: return
 	if side=="right" and frame_override==null and (current_item in Props.ON_PALM or (current_item=="pizza" and pizza_equipment_pose())): orient_pizza_grip(); return
@@ -586,7 +591,12 @@ func _process_modification_with_delta(_delta: float):
 		var at=Vector3(sign_x*(.22 if carrying else .23),1.10 if carrying else 1.19,.32 if carrying else .33)
 		at.y-=.36 if player.crouching else 0.0
 		at.y-=.45*smoothstep(0,1,player.held_item.lowered)
-		if current_item=="phone": at+=Vector3(0,.25+(.05 if sharing_phone() else 0),-.08)*(1-player.held_item.lowered)
+		if current_item=="phone":
+			at+=Vector3(0,.25+(.05 if sharing_phone() else 0),-.08)*(1-player.held_item.lowered)
+			var portrait=portrait_lens()
+			if portrait!=null:
+				portrait.pose(self,at)
+				continue
 		if current_item in ["revival","defibrillator"]: at+=Vector3(0,-.12,.13)
 		if bag.busy(player): at+=Vector3(0,.04,-.035)*sin(bag.progress(player)*PI)
 		solve(side,actor.to_global(at))
@@ -733,6 +743,9 @@ func sync_items(final_pose: bool=false):
 			# outside the handset instead of burying an open palm in its glass.
 			var contact=palm_contact("right",basis,0,-1)-Vector3(bounds.end.x-.0005,bounds.position.y+.035,bounds.get_center().z)
 			item.global_transform=Transform3D(basis,hand+basis*contact)
+			if final_pose:
+				var portrait=portrait_lens()
+				if portrait!=null: portrait.frame(self,item)
 			if player.local and not chapter.handbook.phone.juxin.world_show and not chapter.handbook.phone.camera_app.live and not chapter.spiderbot.viewing(): item.hide()
 		else:
 			var grip=Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)

@@ -353,10 +353,16 @@ func marked_goal() -> String:
 	return "装镜头 · "+str(SITES[site][3])
 
 func marked_progress() -> Dictionary:
-	if guided_key().is_empty(): return {}
+	var goal=guided_key()
+	if goal.is_empty(): return {}
 	var sites=required()
-	var count=sites.filter(func(key):return c.public.cameras.has(key)).size()
-	return {"text":"已装镜头 %d / %d"%[count,sites.size()],"fraction":float(count)/sites.size(),"bars":[[count,sites.size()]]}
+	var count=0
+	var jobs=[]
+	for site in sites:
+		var fitted=int(c.public.cameras.has(site))
+		count+=fitted
+		jobs.append(["lens",site,fitted,1,goal=="camera_"+site])
+	return {"text":"已装镜头 %d / %d"%[count,sites.size()],"fraction":float(count)/sites.size(),"bars":[[count,sites.size()]],"jobs":jobs}
 
 func mark_next():
 	var missing=required().filter(func(site):return not c.public.cameras.has(site))

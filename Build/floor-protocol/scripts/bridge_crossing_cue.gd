@@ -2,6 +2,7 @@ extends Control
 ## The ten planks correspond to the walkable geometry; dots follow the two
 ## bodies independently, not a timer or a target movement packet.
 const FACE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Pad=preload("res://scripts/pad_caps.gd")
 const BONE=Color("f4eee3")
 const ME=Color("ffca8b")
 const MATE=Color("93e2c5")
@@ -16,6 +17,7 @@ func label(x: float,y: float,value: String,px: int=18,color: Color=BONE):
 	draw_string(FACE,Vector2(x,y),value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
 func key(x: float,letter: String,active: bool,y: float=72):
+	if Pad.draw(self,Rect2(x,y,28,26),letter,ME,active): return
 	draw_rect(Rect2(x,y,28,26),ME,active,-1 if active else 1.3,true)
 	draw_string(FACE,Vector2(x,y+20),letter,HORIZONTAL_ALIGNMENT_CENTER,28,17,INK if active else ME)
 

@@ -86,6 +86,10 @@ func preferred_row(c,id: String) -> Dictionary:
 	if not zone.is_empty():
 		var nearby=tasks.filter(func(t):return Workflow.zone(id,t.id)==zone and int(f.holds.get(t.id,{}).get("actor",0)) in [0,peer])
 		if not nearby.is_empty(): candidates=nearby
+	# A reserved hospital bag can cover the bakery leg. Do not mark it
+	# paid or done from here: the handoff only happens at the real desk.
+	if id=="D4-02" and f.done.has("order") and not f.done.has("pickup") and Rules.Run.covers_food(c.public,c.game.players.size()):
+		candidates=candidates.filter(func(task):return task.id!="food")
 	# Collecting equipment first opens the installation jobs. On the
 	# street finish nearby errands before recommending a return indoors.
 	if id=="D4-02" and f.done.has("pickup") and is_instance_valid(p):

@@ -73,6 +73,9 @@ func cabinet():
 	casting(Vector3(.52,1.5,.206),Vector3(.399,.258,.016),.022,COPPER)
 	casting(Vector3(.52,1.5,.214),Vector3(.381,.242,.008),.016,JADE)
 	casting(Vector3(.52,1.5,.221),Vector3(.361,.226,.013),.012,IRON,GRAPHITE)
+	for side in [-1.,1.]:
+		for y in [-1.,1.]:
+			stud(Vector3(.52+side*.1605,1.5+y*.093,.228),.76,Basis(Vector3.BACK,side*.63+y)*FACE)
 
 func tray():
 	# Steel cradle. No raised front sill: the undersides are the
@@ -83,7 +86,9 @@ func tray():
 		casting(Vector3(x,.846,.196),Vector3(.064,.052,.209),.01,ZINC)
 	soft(Vector3(.47,1.263,.214),Vector3(.705,.026,.222),.008,SHADE,ZINC)
 	casting(Vector3(.47,1.266,.321),Vector3(.7,.02,.01),.005,IRON)
-	for x in [.24,.47,.70]:
+	for i in 3:
+		# Module 1 is at world X -0.70; this casting is turned to face the player.
+		var x=.70-.23*i
 		soft(Vector3(x,1.278,.219),Vector3(.192,.004,.205),.011,Color.WHITE,RUBBER)
 		for side in [-1,1]:
 			var k=x+side*.091
@@ -93,8 +98,8 @@ func tray():
 		casting(Vector3(x,1.306,.107),Vector3(.158,.06,.017),.014,IRON)
 		for n in 4:
 			casting(Vector3(x-.03+n*.02,1.324,.117),Vector3(.009,.023,.004),.003,COPPER)
-		for n in 3:
-			box(Vector3(x-.025+n*.023,1.266,.327),Vector3(.012,.017,.002),STRAW,PAINT,Basis(Vector3.BACK,-.46))
+		for n in i+1:
+			box(Vector3(x+(n-i*.5)*.023,1.266,.327),Vector3(.012,.017,.002),STRAW,PAINT,Basis(Vector3.BACK,-.46))
 
 func power():
 	# The stamped fuse drawer, witness latch and print slot have the

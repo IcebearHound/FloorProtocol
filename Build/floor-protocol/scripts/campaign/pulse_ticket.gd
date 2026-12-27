@@ -2,6 +2,7 @@ extends RefCounted
 ## Double-entry ticket, shared by both exits. The punched cells and samples
 ## are drawn exclusively from the team's observations, not the host ledger.
 const Pass=preload("res://scripts/boarding_pass.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 const Pulse=preload("res://scripts/campaign/pulse_platform.gd")
 const Dial=preload("res://scripts/facility_dial.gd")
 const Index=preload("res://scripts/registry_skin.gd").INDEX
@@ -23,10 +24,11 @@ static func center(h,at: Vector2,t: String,size: int,c: Color,number=false):
 	h.canvas.draw_string(Index if number else h.font,at-Vector2(225,0),t,HORIZONTAL_ALIGNMENT_CENTER,450,size,c)
 
 static func cap(h,x,y,k: String,c: Color):
+	if k=="R" and Pad.glyph(h.canvas,Rect2(x,y,28,28),Pass.ticket_button(h.rules_visible),c): return
 	h.rect(Rect2(x,y,28,28),c)
 	center(h,Vector2(x+14,y+21),k,18,Night)
 
-static func samples(h,a: Vector2,width: float,peaks: Array,ink: Color,height: float):
+static func samples(h,a: Vector2,width: float,peaks: Array,ink: Color,height: float,weight: float=1.85):
 	var points=PackedVector2Array([a])
 	for j in peaks.size():
 		var x=float(peaks[j])
@@ -36,7 +38,7 @@ static func samples(h,a: Vector2,width: float,peaks: Array,ink: Color,height: fl
 		for offset in [Vector2(-4,0),Vector2(-3,-.13),Vector2(-2,0),Vector2(-.9,.22),Vector2(0,-1),Vector2(.85,.53),Vector2(1.8,0),Vector2(3,-.24),Vector2(4,0)]:
 			points.append(top+Vector2(offset.x*step,offset.y*size))
 	points.append(a+Vector2.RIGHT*width)
-	h.canvas.draw_polyline(points,ink,1.85,true)
+	h.canvas.draw_polyline(points,ink,weight,true)
 
 static func icon(h,i: int,at: Vector2,c: Color):
 	if i==0:
@@ -62,77 +64,235 @@ static func train(h,at: Vector2,c: Color):
 		h.canvas.draw_circle(at+Vector2(x,34),3.5,Stock)
 		h.line(at+Vector2(x,42),at+Vector2(x+(-6 if x<15 else 6),49),c,4.)
 
-static func boarding(h,s,m):
-	h.rect(Rect2(0,0,1440,900),Color("00060895"))
-	var offset=Vector2(9,13)
-	for r in [Rect2(199,205,713,484),Rect2(916,205,325,484)]:
-		h.rect(Rect2(r.position+offset,r.size),Color("04040364"))
-		h.rect(r,Stock)
-	for end in [199,1241]:
-		for i in 32:
-			h.canvas.draw_circle(Vector2(end,215+i*15),3.,Night)
-	for y in [205,689]: h.canvas.draw_circle(Vector2(914,y),13.,Night)
-	h.rect(Rect2(211,218,687,458),Color.TRANSPARENT,Pine)
-	h.rect(Rect2(927,218,302,458),Color.TRANSPARENT,Pine)
-	h.rect(Rect2(211,218,687,45),Pine)
-	h.text(Vector2(235,249),"槐荫里    /    夜间转乘",20,Stock)
-	h.text(Vector2(676,248),"07    LAST  SERVICE     %02d"%m.cycle,17,Stock)
-	train(h,Vector2(241,289),Pine)
-	h.text(Vector2(315,328),"07 层",34,Ink)
-	h.line(Vector2(442,310),Vector2(560,310),Pine,3)
-	h.line(Vector2(540,298),Vector2(560,310),Pine,3)
-	h.text(Vector2(592,329),"南 出 口",38,Ink,true)
-	for i in 3:
-		var word=Pass.observed(m,Pass.FIELDS[i])
-		var x=334+218*i
-		var good=word==Pass.VALID[i]
-		var colour=Rule if word.is_empty() else Pine if good else Stamp
-		if i>0:
-			for j in 12: h.rect(Rect2(x-108,371+j*13,1,7),Rule)
-		icon(h,i,Vector2(x,391),Pine)
-		center(h,Vector2(x,441),Pass.VALID[i],23,Ink)
-		h.rect(Rect2(x-83,467,166,48),Color.TRANSPARENT,colour)
-		if word.is_empty():
-			center(h,Vector2(x,498),"未核对",18,Ink)
-		else:
-			h.canvas.draw_circle(Vector2(x-62,491),8,colour)
-			h.canvas.draw_circle(Vector2(x-62,491),5,Circle)
-			center(h,Vector2(x+12,498),word,21,colour)
-	h.rect(Rect2(233,355,643,2),Pine)
-	h.rect(Rect2(233,539,643,1),Rule)
-	var info="对准车头、灯组和空车窗，等票孔打穿。"
-	if Pass.mismatch(m): info="有一处对不上。回调度台换车。"
-	elif m.inspected.size()==3: info="三处都对。把副票交给林护士。" if m.escort<0 else "三处都对。带林护士上车。"
-	center(h,Vector2(557,582),info,22,Stamp if Pass.mismatch(m) else Pine)
-	for j in 72:
-		h.rect(Rect2(240+j*5,611,1+(j*j+3*j+7)%3,40 if j%11 else 47),Ink)
-	var signed_in=Pulse.signed_in(m,s.game.local_player)
-	var origin=Vector2(802,312)
-	for r in [48,53]: h.canvas.draw_arc(origin,r,0,TAU,66,Stamp,2.,true)
-	for y in [-21,21]: h.line(origin+Vector2(-36,y),origin+Vector2(36,y),Stamp,1.4)
-	center(h,origin+Vector2(0,8),"已登记" if signed_in else "待登记",21,Stamp)
-	center(h,Vector2(738,643),"凭本人签章乘车",18,Ink)
-	h.rect(Rect2(927,218,302,45),Stamp)
-	center(h,Vector2(1078,249),"同行副票     /     限一人",20,Stock)
-	h.text(Vector2(947,301),"登记样本",17,Pine)
+const Foil=preload("res://scripts/campaign/ticket_foil.gd")
+const TICKET=preload("res://assets/night_round/ferry_stock.png")
+const Sea=Color("0f4949")
+const Cinnabar=Color("ab3423")
+const Perf=Color("27241b8f")
+
+# Draw one continuous watermark through both halves. The die cuts are
+# transparent: the station, not a row of dark dots, shows through.
+static func sheet(h,r: Rect2,offset: Vector2,shade: Color,printed=true):
+	var left=r.position.x
+	var top=r.position.y
+	var right=r.end.x
+	var bottom=r.end.y
+	var points=PackedVector2Array([Vector2(left,top),Vector2(right,top)])
+	var dz=r.size.y/31.
+	for i in 31:
+		var y=top+(i+.5)*dz
+		points.append(Vector2(right,y-3))
+		points.append(Vector2(right-3,y))
+		points.append(Vector2(right,y+3))
+	points.append(Vector2(right,bottom))
+	points.append(Vector2(left,bottom))
+	for i in 31:
+		var y=bottom-(i+.5)*dz
+		points.append(Vector2(left,y+3))
+		points.append(Vector2(left+3,y))
+		points.append(Vector2(left,y-3))
+	var uv=PackedVector2Array()
+	for i in points.size():
+		if printed: uv.append((points[i]-Vector2(170,182))/Vector2(1100,511))
+		points[i]+=offset
+	h.canvas.draw_colored_polygon(points,shade,uv,TICKET if printed else null)
+
+static func imprint(h,at: Vector2,tilt: float,word: String,signed_in: bool):
+	var ink=Color(Cinnabar,.90) if signed_in else Color(Sea,.48)
+	h.canvas.draw_set_transform(at,tilt)
+	for r in [46.,41.]:
+		h.canvas.draw_arc(Vector2.ZERO,r,.19,TAU+.09,72,ink,2.4 if r>45. else 1.2,true)
+	for dy in [-15,15]: h.line(Vector2(-40,dy),Vector2(40,dy),ink,1.35)
+	for sign in [-1,1]:
+		h.canvas.draw_circle(Vector2(sign*30,0),2.,ink)
+	center(h,Vector2(0,-21),"0 7",15,ink,true)
+	center(h,Vector2(0,7),word,21,ink)
 	if signed_in:
-		for peak in m.reference:
-			var x=roundf(986.+2.19*peak)
-			for j in 2+m.actors.size()*5: h.rect(Rect2(x,318+j*10,1,6),Color("ad956d91"))
-		samples(h,Vector2(986,340),219,m.reference,Pine,17)
-	else: center(h,Vector2(1078,345),"去电梯旁登记",19,Ink)
+		samples(h,Vector2(-21,28),42,[19,46,67,81],ink,8)
+	else:
+		h.line(Vector2(-21,26),Vector2(21,26),ink,1.)
+	h.canvas.draw_set_transform(Vector2.ZERO)
+
+static func route(h,x: int,y: int):
+	# Inset printer's mark: a narrow-body coach on twin rails.
+	var at=Vector2(x,y)
+	for i in 2:
+		var shift=at+Vector2(10+37*i,45)
+		h.line(shift,shift+Vector2(12 if i else -12,17),Sea,4)
+	h.rect(Rect2(x-1,y+56,60,3),Sea)
+	h.rect(Rect2(x+8,y,41,49),Sea)
+	h.rect(Rect2(x,y+7,57,41),Sea)
+	h.rect(Rect2(x+5,y+2,47,45),Sea)
+	h.rect(Rect2(x+19,y+4,19,4),Stock)
+	for j in 2:
+		h.rect(Rect2(x+5+25*j,y+12,22,18),Stock)
+		h.canvas.draw_circle(at+Vector2(11+j*35,39),4.,Stock)
+	h.rect(Rect2(x+23,y+37,11,4),Stock)
+
+static func punch(h,m,i: int,x: int):
+	var word=Pass.observed(m,Pass.FIELDS[i])
+	var good=word==Pass.VALID[i]
+	var ink=Sea if word.is_empty() or good else Cinnabar
+	var at=Vector2(x,411)
+	icon(h,i,at,ink)
+	center(h,Vector2(x,465),Pass.VALID[i],22,Ink)
+	var hole=Vector2(x,510)
+	if word.is_empty():
+		for t in 13:
+			h.canvas.draw_arc(hole,14.,t*TAU/13.,(t+.56)*TAU/13.,4,Color(Sea,.7),1.1,true)
+		for dx in [-1,1]: h.line(hole+Vector2(21*dx,0),hole+Vector2(34*dx,0),Rule,1.2)
+		return
+	# The punch has physical depth. An invalid observation leaves the
+	# printed condition legible, with the actual reading across its stub.
+	if good:
+		h.canvas.draw_circle(hole+Vector2(0,1.8),15,Color("fffae6"))
+		h.canvas.draw_circle(hole,15,Color("92784e"))
+		h.canvas.draw_circle(hole+Vector2(0,-1),13.5,Circle)
+		h.line(hole+Vector2(-6,0),hole+Vector2(-1,5),Mint,2)
+		h.line(hole+Vector2(-1,5),hole+Vector2(7,-5),Mint,2)
+	else:
+		h.canvas.draw_set_transform(hole,-.092)
+		h.rect(Rect2(-74,-20,148,40),Color("efbc8d4a"),Cinnabar)
+		h.rect(Rect2(-71,-17,142,34),Color.TRANSPARENT,Cinnabar)
+		center(h,Vector2(0,7),word,21,Cinnabar)
+		h.canvas.draw_set_transform(Vector2.ZERO)
+
+static func main_section(h,m,signed_in: bool):
+	h.rect(Rect2(185,197,633,481),Color.TRANSPARENT,Sea)
+	h.rect(Rect2(185,197,633,47),Sea)
+	h.text(Vector2(202,229),"槐荫里    夜间转乘券",21,Stock)
+	h.canvas.draw_string(Index,Vector2(583,228),"LAST  SERVICE     /     %02d"%m.cycle,HORIZONTAL_ALIGNMENT_RIGHT,218,20,Stock)
+	route(h,211,277)
+	h.canvas.draw_string(Index,Vector2(292,326),"07",HORIZONTAL_ALIGNMENT_LEFT,-1,48,Ink)
+	h.text(Vector2(345,323),"层",29,Ink)
+	h.line(Vector2(400,303),Vector2(491,303),Sea,2.8)
+	h.line(Vector2(472,292),Vector2(491,303),Sea,2.8)
+	h.text(Vector2(514,324),"南出口",42,Ink)
+	imprint(h,Vector2(745,306),-.157 if signed_in else 0.,"登记" if signed_in else "待签",signed_in)
+	h.rect(Rect2(204,366,594,2),Sea)
+	for i in 3:
+		var x=303+i*198
+		if i>0:
+			for j in 14: h.rect(Rect2(x-99,384+11*j,1,6),Perf)
+		punch(h,m,i,x)
+	h.rect(Rect2(204,552,594,1),Perf)
+	var bad=Pass.mismatch(m)
+	var advice="盯住车头、灯组和空窗，等车票打孔。"
+	if bad: advice="车次不符，去调度台换车。"
+	elif m.inspected.size()==3: advice="把副票交给林护士。" if m.escort<0 else "带林护士上车。"
+	if not signed_in and not bad: advice="到电梯旁的登记机，留下你的脉搏。"
+	center(h,Vector2(500,594),advice,22,Cinnabar if bad else Sea)
+	h.rect(Rect2(204,615,594,1),Perf)
+	for j in 69:
+		h.rect(Rect2(209+j*4,631,1+(j*j+5*j+11)%3,31 if j%10 else 35),Ink)
+	h.canvas.draw_string(Index,Vector2(671,659),"%02d  /  03"%m.inspected.size(),HORIZONTAL_ALIGNMENT_RIGHT,113,31,Sea)
+	h.text(Vector2(557,657),"已核对",18,Sea)
+
+static func ink_trace(h,at: Vector2,peaks: Array,ink: Color,thick: float):
+	samples(h,at,275.,peaks,ink,17.,thick)
+
+static func stub(h,s,m,signed_in: bool):
+	var foil=s.foil
+	var now=s.game.state.elapsed
+	var count=m.actors.size()
+	var ids=foil.ready(m,s.game.local_player)
+	var active=not ids.is_empty()
+	var hot=foil.focus if ids.has(foil.focus) else ids[0] if active else -1
+	h.rect(Rect2(854,197,401,481),Color.TRANSPARENT,Sea)
+	h.rect(Rect2(854,197,401,47),Cinnabar)
+	h.text(Vector2(872,229),"同行副票",22,Stock)
+	h.text(Vector2(1108,229),"102   /   林护士",17,Stock)
+	var ref_y=foil.y(now)
+	var reference_at=Vector2(948,Foil.REFERENCE)
+	var fold=active and (foil.held or absf(ref_y-Foil.REFERENCE)>.01)
+	h.text(Vector2(877,302),"本人",18,Sea)
+	if not signed_in:
+		h.line(reference_at,reference_at+Vector2(275,0),Rule,1.1)
+		center(h,reference_at+Vector2(136,-8),"尚未登记",17,Sea)
+	elif fold:
+		ink_trace(h,reference_at,m.reference,Color(Cinnabar,.28),1.7)
+	h.rect(Rect2(871,340,366,1),Perf)
+	for i in 29:
+		var x=948.+275.*i/28.
+		h.rect(Rect2(x,353,1,214),Color(Sea,.17 if i%4==0 else .065))
 	for a in m.actors:
-		var y=386+a.id*50
-		if a.id==m.escort: h.rect(Rect2(941,y-21,274,42),Pine)
-		var color=Stock if a.id==m.escort else Ink
-		center(h,Vector2(960,y+8),Pulse.SEATS[a.id],22,color,true)
-		if a.sample.is_empty(): center(h,Vector2(1094,y+6),"未采样",17,Rule)
-		else: samples(h,Vector2(986,y),219,a.sample,color,15.)
-	h.rect(Rect2(943,568,270,1),Rule)
-	center(h,Vector2(1078,608),WHY,17,Stamp)
-	center(h,Vector2(1078,650),"未交票" if m.escort<0 else "同行   林护士  "+Pulse.SEATS[m.escort],21,Pine)
-	cap(h,663,716,"R",Stock)
-	h.text(Vector2(702,738),"收起车票",18,Milk)
+		var y=Foil.row(a.id,count)
+		var selected=a.id==hot
+		var sent=a.id==m.escort
+		if selected:
+			h.rect(Rect2(868,y-23,373,46),Color(Sea,.092))
+			h.rect(Rect2(868,y-23,3,46),Sea)
+		if sent:
+			h.canvas.draw_circle(Vector2(901,y),20,Sea)
+			h.canvas.draw_arc(Vector2(901,y),17,0.,TAU,42,Stock,1.3,true)
+		center(h,Vector2(901,y+8),Pulse.SEATS[a.id],25,Stock if sent else Ink,true)
+		var base=Vector2(948,y)
+		if a.sample.is_empty():
+			for j in 31: h.rect(Rect2(948+j*9,y,5,1),Color(Sea,.45))
+			h.rect(Rect2(1041,y-14,90,28),Color("efe5c9da"))
+			center(h,Vector2(1086,y+6),"待测",17,Sea)
+		else:
+			ink_trace(h,base,a.sample,Ink,3.55 if selected and fold else 2.2)
+	if signed_in:
+		var y=ref_y if active else Foil.REFERENCE
+		h.rect(Rect2(933,y-22,300,48),Color("2a1b111c"))
+		h.rect(Rect2(931,y-25,300,47),Color("ffbea235"),Color(Cinnabar,.63))
+		h.rect(Rect2(932,y-24,298,1),Color("fffdfab4"))
+		for x in [939,1225]:
+			for i in [-1,1]: h.line(Vector2(x,y+10*i),Vector2(x,y+16*i),Cinnabar,1.4)
+		ink_trace(h,Vector2(948,y),m.reference,Cinnabar,1.95)
+	h.rect(Rect2(871,580,366,1),Perf)
+	center(h,Vector2(1055,616),WHY,20,Cinnabar)
+	var tip="靠近她，按住 E 测脉搏。" if not active else "副票在手"
+	if Pad.active and not active: tip="靠近她，按住 RT 测脉搏。"
+	if m.escort>=0: tip="已交给   "+Pulse.SEATS[m.escort]+"   号腕带"
+	elif not signed_in: tip="限一人同行"
+	elif active: tip="副票在手   ·   靠近后按 "+("X" if Pad.active else "Q")+" 递出"
+	center(h,Vector2(1055,654),tip,17,Sea)
+
+static func key_label(h,x,y,k: String,ink: Color):
+	var box=Rect2(x,y,32,30)
+	if Pad.active and Pad.glyph(h.canvas,box,k,ink): return
+	h.rect(box,Color("151916dc"),ink)
+	center(h,box.get_center()+Vector2(0,6),k,18,ink)
+
+static func controls(h,s,m):
+	var foil=s.foil
+	var finger=Pad.pointer_at(h.canvas)
+	var close_ink=Sun if Foil.CLOSE.has_point(finger) else Stock
+	h.rect(Foil.CLOSE,Night)
+	key_label(h,1126,733,"B" if Pad.active else "R",close_ink)
+	h.text(Vector2(1171,756),"收起车票",18,close_ink)
+	var ready=foil.ready(m,s.game.local_player)
+	if ready.is_empty(): return
+	if ready.size()>1:
+		h.rect(Rect2(179,721,213,53),Night)
+		key_label(h,189,733,"LB" if Pad.active else "←",Sun if Foil.PREVIOUS.has_point(finger) else Stock)
+		key_label(h,235,733,"RB" if Pad.active else "→",Sun if Foil.NEXT.has_point(finger) else Stock)
+		h.text(Vector2(286,756),"换腕带",18,Stock)
+	var ink=Sun if foil.held or Foil.COMPARE.has_point(finger) else Stock
+	h.rect(Foil.COMPARE,Color("162120f2") if not foil.held else Color("82321ef5"))
+	key_label(h,668,733,"RT" if Pad.active else "E",ink)
+	h.text(Vector2(714,756),"松开还原" if foil.held else "按住，重叠脉搏",18,ink)
+
+static func boarding(h,s,m):
+	h.rect(Rect2(0,0,1440,900),Color("000709a6"))
+	var main=Rect2(170,182,665,511)
+	var slip=Rect2(837,182,433,511)
+	for r in [main,slip]:
+		h.rect(Rect2(r.position+Vector2(7,11),r.size),Color("02030268"))
+		sheet(h,r,Vector2.ZERO,Color.WHITE if r==main else Color("fffafa"))
+	h.rect(Rect2(814,182,21,511),Color("754f2210"))
+	h.rect(Rect2(837,182,10,511),Color("754f2222"))
+	var signed_in=Pulse.signed_in(m,s.game.local_player)
+	main_section(h,m,signed_in)
+	stub(h,s,m,signed_in)
+	controls(h,s,m)
+	var left=maxi(0,ceili(s.game.state.remaining))
+	var c=Red if left<60 else Milk
+	h.rect(Rect2(1099,123,170,41),Night)
+	h.text(Vector2(1114,150),"末班车",17,Dim)
+	h.canvas.draw_string(Index,Vector2(1190,152),"%02d:%02d"%[left/60,left%60],HORIZONTAL_ALIGNMENT_RIGHT,63,23,c)
 
 static func trace(h,s,m,a,p):
 	var signed_in=Pulse.signed_in(m,p)
@@ -223,7 +383,7 @@ static func cancelled(h,m):
 	var a=m.actors[m.escort]
 	var echo=a.sample==m.reference
 	h.rect(Rect2(786,313,494,274),Color("00000066"))
-	h.rect(Rect2(780,304,494,274),Stock)
+	h.canvas.draw_texture_rect(TICKET,Rect2(780,304,494,274),false)
 	h.rect(Rect2(792,316,470,250),Color.TRANSPARENT,Pine)
 	h.rect(Rect2(792,316,470,47),Pine)
 	h.text(Vector2(813,347),"07    /    末班车    %02d"%m.cycle,19,Stock)

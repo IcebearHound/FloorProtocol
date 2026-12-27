@@ -78,6 +78,14 @@ func drill():
 		await floor_test.shot("trace"+str(a.id))
 	if not check(real>=0 and echo>=0 and m.actors[real].skin==m.actors[echo].skin,"two identical faces but one independent pulse"): return
 	await tap(KEY_R); await floor_test.wait(.25); await floor_test.shot("comparison")
+	var foil=s.foil
+	for who in [echo,real]:
+		await tap(KEY_1+who)
+		await key_event(KEY_E,true); await floor_test.wait(.26)
+		check(foil.held==KEY_E and foil.focus==who and foil.y(game.state.elapsed)==foil.row(who,m.actors.size()),"slide across the full trace on the selected row")
+		await floor_test.shot("overlap" if who==echo else "gap")
+		await key_event(KEY_E,false); await floor_test.wait(.22)
+		check(foil.held==0 and foil.y(game.state.elapsed)==foil.REFERENCE and m.escort==-1 and not m.issued,"lift strip without sharing the pass or making a choice")
 	await tap(KEY_ESCAPE)
 	var old=Pulse.serial(m,echo)
 	if not await look(Pulse.key(echo),m.actors[echo].pos+Vector3.RIGHT*1.62): return

@@ -1,5 +1,11 @@
 extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Motion=preload("res://scripts/pad_motion.gd")
+# These thresholds are after the stick's radial dead zone. A sideways
+# nudge should not start the cage; relaxing a held direction should brake
+# without oscillating around the same electrical detent.
+const ENGAGE=.42
+const RELEASE=.20
 ## Host-owned, held-input manual cage. Geometry prevents shared occupancy;
 ## ownership is additionally identity-bound so reconnects cannot steal controls.
 var _world: WeakRef
@@ -158,7 +164,12 @@ func local_tick(delta: float):
 		return
 	var axis=0
 	if c.game.pointer.gameplay() and not c.game.ui_block:
-		axis=int(Input.is_physical_key_pressed(KEY_W))-int(Input.is_physical_key_pressed(KEY_S))
+		if Motion.active:
+			var travel=Motion.forward()
+			var direction=int(signf(travel))
+			if absf(travel)>=(RELEASE if direction==sent_axis else ENGAGE): axis=direction
+		else:
+			axis=int(Input.is_physical_key_pressed(KEY_W))-int(Input.is_physical_key_pressed(KEY_S))
 	pulse-=delta
 	# Direction changes and braking are immediate. Renew only a live drive
 	# or a neutral claim after re-entering the lower car and sealing it.

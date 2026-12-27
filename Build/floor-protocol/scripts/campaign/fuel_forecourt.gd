@@ -44,6 +44,7 @@ func lens(root: Node3D,at: Vector3,radius: float,length: float,glass: Color,fron
 
 func setup(fuel):
 	name="BayThree"
+	preload("res://scripts/campaign/petrol_eaves.gd").install(fuel.c.map)
 	assemble_station(fuel.radio.position)
 	bogie.fit(fuel.cart.get_child(1),"fuel")
 	assemble_cart()

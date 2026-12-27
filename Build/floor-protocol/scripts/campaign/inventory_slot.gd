@@ -38,6 +38,7 @@ func keycap(index: int):
 # refrigerator and storage containers also use this slot script.
 func line_pocket():
 	pocket=true
+	mouse_default_cursor_shape=CURSOR_POINTING_HAND
 	item_image.offset_top=6; item_image.offset_bottom=-25
 	item_image.offset_left=12; item_image.offset_right=-12
 	quantity.vertical_alignment=VERTICAL_ALIGNMENT_TOP
@@ -58,24 +59,46 @@ func mark(selected: bool):
 	add_theme_stylebox_override("normal",Pocket.slot("mark" if selected else "belt" if kind=="quick" else "pocket"))
 	queue_redraw()
 
+# Preview the selected object without painting its real icon/count into a
+# second slot. A click still goes through Inventory.assign() at release.
+var offered=""
+var preview_icon: Texture2D
+func offer(key: String):
+	if offered==key: return
+	offered=key
+	preview_icon=inventory.item_icon(key) if not key.is_empty() else null
+	if item.is_empty():
+		accessibility_name="空快捷格 "+str(slot_index+1)
+		if preview_icon: accessibility_name+="  ·  放入"+inventory.item_title(key)
+	queue_redraw()
+
+func previewing() -> bool:
+	return item.is_empty() and preview_icon!=null and is_hovered() and not get_viewport().gui_is_dragging()
+
 func _draw():
 	if not pocket: return
-	var amber=Color("f3bd7e")
-	var ice=Color("adcff6")
+	var brass=Color("efbd78")
+	var mint=Color("b4d7bd")
+	var strap=kind=="quick"
 	if item.is_empty():
-		var mid=(size*.5).round()
-		for dir in [Vector2.UP,Vector2.RIGHT]:
-			draw_line(mid-dir*5,mid+dir*5,Color("46546a"),1.5)
+		if previewing():
+			var box=preview_icon.get_size()
+			box*=minf((size.y-26.)/box.y,(size.x-28.)/box.x)
+			draw_texture_rect(preview_icon,Rect2(((size-box-Vector2(0,14))*.5).round(),box),false,Color(1.,1.,1.,.58))
+			draw_string(Registry.BODY,Vector2(2,size.y-7),"放入",HORIZONTAL_ALIGNMENT_CENTER,size.x-4,15,mint)
+		else:
+			# A stitched mouth, not another control labelled "+".
+			var seam=Vector2(7,size.y-10)
+			draw_dashed_line(seam,Vector2(size.x-7,seam.y),Color("c2c3a944" if strap else "b8c2af26"),1.,3.)
 	else:
-		var ink=Color("e6dfd2")
-		if highlighted:
-			draw_rect(Rect2(0,size.y-24,size.x,24),amber)
-			ink=Color("201e1b")
+		var ink=Color("f2ecdb")
+		draw_rect(Rect2(1,size.y-24,size.x-2,23),brass if highlighted else Color("0e1514a1"))
+		if highlighted: ink=Color("201e1b")
 		draw_string(Registry.BODY,Vector2(2,size.y-6),tag,HORIZONTAL_ALIGNMENT_CENTER,size.x-4,16,ink)
-	if kind=="quick":
-		draw_rect(Rect2(1,1,21,23),amber if highlighted else ice if not item.is_empty() else Color("72819b"))
+	if strap:
+		draw_rect(Rect2(1,1,21,23),brass if highlighted else mint if not item.is_empty() or previewing() else Color("a2ae9d"))
 	if get_meta("in_hand",false):
-		draw_rect(Rect2(size.x*.5-10,0,20,3),ice)
+		draw_rect(Rect2(size.x*.5-10,0,20,3),mint)
 
 func show_item(texture: Texture2D,count: int):
 	if pocket:
@@ -113,7 +136,10 @@ func _get_drag_data(_at: Vector2):
 	var preview=TextureRect.new(); preview.texture=inventory.item_icon(item); preview.custom_minimum_size=Vector2(60,60); preview.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; preview.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; preview.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR; set_drag_preview(preview)
 	return {"item":item,"kind":kind,"index":slot_index}
 func _gui_input(event: InputEvent):
-	if not event is InputEventMouseButton or not event.pressed or item.is_empty() or kind not in ["bag","quick"]: return
+	if not event is InputEventMouseButton or not event.pressed or kind not in ["bag","quick"]: return
+	if item.is_empty():
+		if event.button_index==MOUSE_BUTTON_LEFT: was_dragged=event.shift_pressed
+		return
 	if event.button_index==MOUSE_BUTTON_RIGHT:
 		was_dragged=true
 		if not pocket or inventory.has_inventory_use(item): inventory.use(item)

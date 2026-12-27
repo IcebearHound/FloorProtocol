@@ -7,7 +7,7 @@ var c
 var puppet: Puppet
 var lens: Camera3D
 var shade: ColorRect
-var hint: Label
+var hint: Eyelid
 var shut=0.
 var last=-1.
 var missed=false
@@ -25,20 +25,9 @@ func begin(chapter,camera: Camera3D,fade: ColorRect):
 	lens.add_child(puppet)
 	shade.material=ShaderMaterial.new()
 	shade.material.shader=Lids
-	hint=Label.new()
-	hint.text="按住右键　闭眼"
-	hint.mouse_filter=Control.MOUSE_FILTER_IGNORE
-	hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-	hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	hint.add_theme_font_size_override("font_size",22)
-	hint.add_theme_color_override("font_color",Color("e2d9c6"))
-	hint.add_theme_color_override("font_outline_color",Color("0c1011"))
-	hint.add_theme_constant_override("outline_size",5)
+	hint=Eyelid.new()
 	hint.modulate.a=0.
 	shade.add_sibling(hint)
-	hint.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	hint.offset_top=-132.
-	hint.offset_bottom=-62.
 
 func sound(at: float,name: String,side: Vector3,level: float,t: float):
 	# Skip past cues on resume rather than firing them as a burst.
@@ -47,7 +36,8 @@ func sound(at: float,name: String,side: Vector3,level: float,t: float):
 
 func frame(t: float):
 	var dt=clampf(t-last,0.,.14) if last>=0. else 0.
-	var closed=c.game.pointer.focused and Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT)
+	var pad=c.game.field_pad
+	var closed=c.game.pointer.focused and (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or (pad and pad.lids_down()))
 	shut=move_toward(shut,1. if closed else 0.,dt*(7.5 if closed else 4.3))
 	var opening=1.-smoothstep(1.84,2.67,t)+smoothstep(2.87,3.52,t)*(1.-smoothstep(5.63,5.99,t))+smoothstep(6.23,7.2,t)
 	opening*=1.-shut*smoothstep(2.28,2.75,t)*(1.-smoothstep(5.99,6.22,t))
@@ -56,7 +46,7 @@ func frame(t: float):
 	shade.material.set_shader_parameter("warmth",smoothstep(2.2,3.,t)*(1.-smoothstep(5.9,6.6,t)))
 	# Only a closed lid picks up the moving shadows, never the room or face.
 	shade.material.set_shader_parameter("touch",smoothstep(3.13,4.28,t)*(1.-smoothstep(4.89,5.41,t))*shut)
-	hint.modulate.a=smoothstep(1.6,2.16,t)*(1.-smoothstep(4.10,4.65,t))*(1.-shut)
+	hint.pose(t,shut)
 	sound(1.81,"bed_drip",Vector3(-.55,.25,-1.04),-17.,t)
 	sound(2.62,"rain_tap",Vector3(.39,.17,-.71),-12.,t)
 	sound(2.92,"rain_tap",Vector3(-.26,.19,-.55),-17.,t)
@@ -91,3 +81,55 @@ func frame(t: float):
 		sound(5.29,"attack_grab",Vector3(-.33,-.11,-.35),-17.,t)
 	else: puppet.hide()
 	last=t
+
+# Both marks live on the fade layer; no desktop pointer and no readable
+# text remains once the player's lids meet. Match the actual grip to the lid.
+class Eyelid extends Control:
+	const Pad=preload("res://scripts/pad_caps.gd")
+	const Ink=preload("res://scripts/registry_skin.gd")
+	var travel=0.
+	func _ready():
+		mouse_filter=MOUSE_FILTER_IGNORE
+		set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		offset_left=-103.; offset_right=103.
+		offset_top=-127.; offset_bottom=-73.
+		Pad.watch(queue_redraw)
+	func pose(t: float,shut: float):
+		modulate.a=smoothstep(1.42,2.02,t)*(1.-smoothstep(4.24,4.84,t))*(1.-shut*shut)
+		if not is_equal_approx(shut,travel):
+			travel=shut; queue_redraw()
+	func mouse(at: Vector2):
+		var rim=PackedVector2Array()
+		for i in 33:
+			var a=TAU*i/32.
+			var v=Vector2(cos(a),sin(a))
+			rim.append(at+Vector2(signf(v.x)*pow(absf(v.x),.76)*10.6,signf(v.y)*pow(absf(v.y),.84)*15.))
+		draw_polyline(rim,Ink.INK,1.55,true)
+		draw_line(at+Vector2(-10,-2),at+Vector2(10,-2),Ink.INK,1.25,true)
+		draw_line(at+Vector2(0,-15),at+Vector2(0,-2),Ink.INK,1.25,true)
+		# End before the arc crosses the horizontal divider. Sample 31 is
+		# already below the inset edge and made the polygon self-intersect.
+		var pressed=PackedVector2Array([at+Vector2(1.5,-3.6),at+Vector2(1.5,-12.46)])
+		for i in range(25,31): pressed.append(at.lerp(rim[i],.85))
+		pressed.append(at+Vector2(8.8,-3.6))
+		draw_colored_polygon(pressed,Ink.RED)
+	func _draw():
+		# A dark centre only; fade each end into the shot.
+		for x in range(0,206,2):
+			var u=absf(x-102.)/103.
+			draw_rect(Rect2(x,3,2,48),Color(.035,.039,.047,.83*(1.-smoothstep(.72,1.,u))))
+		var warm=Ink.WARM.lerp(Ink.RED,travel)
+		if Pad.active: Pad.glyph(self,Rect2(24,11,32,32),"LT",warm,travel>.15)
+		else: mouse(Vector2(40,27))
+		draw_string(Ink.BODY,Vector2(64,34),"按住",HORIZONTAL_ALIGNMENT_LEFT,-1,17,Ink.MUTED)
+		draw_string(Ink.BODY,Vector2(104,35),"闭眼",HORIZONTAL_ALIGNMENT_LEFT,-1,20,Ink.INK)
+		var upper=PackedVector2Array()
+		var lower=PackedVector2Array()
+		for i in 21:
+			var x=i*.1-1.
+			var h=1.-x*x
+			upper.append(Vector2(166.+13.*x,27.+lerpf(-7.,4.,travel)*h))
+			lower.append(Vector2(166.+13.*x,27.+lerpf(7.,4.,travel)*h))
+		draw_polyline(lower,warm,1.45,true)
+		if travel<.7: draw_circle(Vector2(166,27+travel*4.),4.*(1.-travel),Ink.WARM,true,-1.,true)
+		draw_polyline(upper,warm,2.,true)

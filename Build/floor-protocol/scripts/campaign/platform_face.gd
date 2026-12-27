@@ -6,6 +6,7 @@ var station: String
 var camera: Camera3D
 var clock=0.
 var inspect=0.
+var excerpt: Control
 
 func open(owner,source: String):
 	optics(owner,source)
@@ -13,7 +14,16 @@ func open(owner,source: String):
 	if not task.is_empty():
 		var b=action(KEY_E,reader.verb(task.id),submit.bind(task))
 		c.field_panel.keys[KEY_1]=b
+	if station in ["five_evac_receiver","five_evac_terminal","five_evac_train"]: show_copy()
 	set_process(station in ["five_evac_train","five_evac_receiver"])
+
+func show_copy():
+	if not c.public.evidence.has("five_dawn_broadcast"): return
+	var record=c.public.five_day.world.evacuation.sources.radio
+	excerpt=preload("res://scripts/campaign/dispatch_copy.gd").new()
+	excerpt.setup(record,station)
+	dock.add_child(excerpt)
+	dock.move_child(excerpt,-2)
 
 func optics(owner,source: String,split: bool=false):
 	station=source; reader=owner.transfer

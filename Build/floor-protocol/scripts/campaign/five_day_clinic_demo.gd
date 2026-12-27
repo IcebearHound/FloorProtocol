@@ -142,11 +142,14 @@ func visuals():
 	clinic.kit.visible=present
 	clinic.dressing.visible=seal.visible
 	hands.attention=0.
+	var greeting=present and phase=="idle" and s.get("delivered",false) and is_instance_valid(clinic.phone)
+	if not greeting: hands.reception.active=false
 	if present and phase!="idle":
 		clinic.nurse.locomotion="interact" if phase in ["surface","supplies","record"] else "idle"
 		var step=smoothstep(0.,.205,progress) if phase=="surface" else 1.
 		clinic.nurse.position=homes.nurse.lerp(work_at,step)
-		clinic.nurse.rotation.y=lerp_angle(homes.yaw,PI,step)
+		var initial=hands.reception.yaw if hands.reception.cue=="teach" else homes.yaw
+		clinic.nurse.rotation.y=lerp_angle(initial,PI,step)
 		place_pen(progress if phase=="record" else 0.)
 		package(progress if phase=="supplies" else 1. if s.get("supplies",false) else 0.)
 	elif s.get("kit",false):
@@ -156,6 +159,7 @@ func visuals():
 		clinic.nurse.locomotion="idle"
 		clinic.nurse.position=homes.nurse
 		clinic.nurse.rotation.y=homes.yaw
+		if greeting: hands.reception.observe(clinic,f,s,homes.yaw)
 	if present:
 		clinic.medical_card.place("clinic",clinic.props,origin,s.get("surface",false) or phase=="surface")
 		clinic.card.rotation.y=PI*.5
@@ -169,7 +173,7 @@ func visuals():
 	hands.peel=progress
 	hands.card=clinic.props.to_global(origin)
 	hands.table=hands.card.y-.011
-	if hands.studying or hands.attention>0.: hands.prepare()
+	if greeting or hands.studying or hands.attention>0.: hands.prepare()
 
 func restore():
 	if is_instance_valid(hands): hands.queue_free()

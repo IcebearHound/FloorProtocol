@@ -131,6 +131,7 @@ static func transfer(parent: Node3D,offset: Vector3):
 
 static func platform(scene: Node3D,train: Node3D):
 	carriage(train,Vector3(0,1.472,0),PI/2)
+	preload("res://scripts/campaign/route_drum.gd").install(train)
 	var b=new()
 	# Tactile linear tiles, interrupted before the platform's three gates.
 	for bay in 28:

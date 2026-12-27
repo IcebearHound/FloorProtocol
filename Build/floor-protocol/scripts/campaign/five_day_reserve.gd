@@ -117,7 +117,7 @@ func request(id: int,value: String):
 		hand=row.item; count=row.amount
 		if hand!="none" and not Physical.held(c,id,hand): return
 		value="radio" if key=="radio" else ("put:" if key in GOODS else "gear_put:")+key
-	var taking=false
+	var disconnected=false
 	if value=="store_all":
 		c.send_message(id,"对准储备箱，按住 E 补货，或按 Q 选一件。"); return
 	elif value.begins_with("gear_put:"):
@@ -133,7 +133,7 @@ func request(id: int,value: String):
 		transfer(key,true,count)
 	elif value.begins_with("take:"):
 		if key not in GOODS or int(s.goods.get(key,0))<=0: c.send_message(id,"柜里已经没有这件物品了。"); return
-		transfer(key,false); taking=true
+		transfer(key,false)
 	elif value.begins_with("gear_take:"):
 		if key not in gear_names() or not s.gear.get(key,false): return
 		if key=="well_tools":
@@ -141,8 +141,9 @@ func request(id: int,value: String):
 			if tools.get("mode","")!="stored" or str(c.member_tokens.get(id,"")).is_empty(): return
 			tools.mode="taken"; tools.holder=id; tools.token=c.member_tokens[id]
 		else: Physical.bag(data,c.member_tokens[id])[key]=1
-		s.gear.erase(key); taking=true
+		s.gear.erase(key)
 		if key=="portable_power":
+			disconnected=data.five_day.world.preparation.get("backup_connected",false)
 			data.five_day.world.preparation["backup_connected"]=false
 			data.five_day.done.erase("power")
 	elif value=="radio":
@@ -163,9 +164,9 @@ func request(id: int,value: String):
 	Physical.reconcile(c,id)
 	if hand!="" and player.inventory.equipped==hand and (guided or int(Physical.owned(data,id).get(hand,0))==0): player.inventory.equipped="none"
 	refresh(); w.commit()
-	if taking:
-		var name=GOODS.get(key,gear_names().get(key,key))
-		c.send_message(id,"已取回"+name+(" · 备用供电已断开" if key=="portable_power" else ""),"activity")
+	# Inventory changes already get one addressed, illustrated receipt.
+	# Only a separate consequence belongs in the action lane.
+	if disconnected: c.send_message(id,"备用供电已断开","activity")
 
 func targets(view: Dictionary) -> Dictionary:
 	var f=view.five_day; var portions=2*c.game.players.size()

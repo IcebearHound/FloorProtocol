@@ -9,6 +9,33 @@ var gaps=0.
 var showed=false
 var framed=false
 
+const PORCH_BEATS=[["siege_9",.88],["siege_1",1.71],["siege_2",2.43]]
+var frames=[]
+var fits={}
+
+func neighbours(gap,t: float):
+	if not c.five_day.tv.cinema.at_window or not is_instance_valid(gap.neighbours.lens): return
+	for role in PORCH_BEATS:
+		var pose=gap.neighbours.poses.get(role[0])
+		if is_instance_valid(pose) and pose.active and not pose.joints.is_empty() and pose.bend[0].get_angle()>.05:
+			fits[role[0]]=true
+	if frames.size()>=PORCH_BEATS.size() or t<PORCH_BEATS[frames.size()][1]: return
+	# Keep three snapshots uncompressed until the real-time key sequence ends.
+	await RenderingServer.frame_post_draw
+	frames.append(root.get_texture().get_image())
+	print("STREET_HANDS ",t," fits=",fits.keys())
+
+func review_neighbours():
+	var path=OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_RESULT")
+	if not check(fits.size()==3 and frames.size()==3,"same live broadcast reached three stationary, distinct neighbours"): return
+	for i in frames.size():
+		var img=frames[i]
+		if not check(img and not img.is_empty(),"north-window frame "+str(i)): continue
+		if not path.is_empty():
+			check(img.save_webp(path.get_basename()+"-hesitate-"+PORCH_BEATS[i][0]+".webp",false,.93)==OK,"write north-window frame")
+	frames.clear()
+	check(c.five_day.siege.neighbours.poses.is_empty(),"no arm tracks survive returning indoors")
+
 func receiver_fixture():
 	var tv=c.five_day.tv
 	if not check(tv.screens.size()==4 and tv.bindings.size()==4,"four original glass surfaces remain connected after fitting the bezels"):return
@@ -69,6 +96,7 @@ func route():
 	check(response_times.size()==3 and response_times[2]-response_times[0]>.95,"three answers follow three knocks on the same programme")
 	check(mismatch==0 and gaps<.009,"no early offer and physically reachable hand pose")
 	check(retired,"no extra grips or brass when play returns to the survey")
+	review_neighbours()
 
 func step(count: int=1):
 	await super.step(count)
@@ -88,6 +116,7 @@ func step(count: int=1):
 			if not response_times.has(answer.chorus): response_times[answer.chorus]=t
 			gaps=maxf(gaps,answer.hand_error)
 			if c.five_day.tv.cinema.at_window and c.five_day.tv.cinema.camera.is_position_in_frustum(answer.pendant.global_position): showed=true
+	await neighbours(gap,t)
 	if not framed and showed and t>5. and c.five_day.tv.cinema.focused:
 		framed=true
 		await capture_endpoint("street-keys")

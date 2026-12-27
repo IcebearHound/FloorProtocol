@@ -20,6 +20,7 @@ func open(owner,source: String):
 	redial=action(KEY_R,"挂断，回拨社区",send.bind("dial"),"",MINT)
 	register=action(KEY_Q,"补登记",send.bind("register"))
 	confirm=action(KEY_E,"确认人数",verify,"",MINT)
+	show_copy()
 	refresh()
 
 func send(value: String):
@@ -61,6 +62,7 @@ func refresh():
 	if answered and phase=="accepted" and clock>1.36:
 		answered=false
 		c.game.sound.effect("door",-20,.75)
+	if is_instance_valid(excerpt): excerpt.visible=phase=="reply"
 	invite.visible=phase=="incoming"
 	redial.visible=phase in ["incoming","accepted"]
 	register.visible=phase=="reply" and not cb.registry.get(reader.e.identity(c.public,c.game.local_player.peer_id),false)

@@ -1,10 +1,11 @@
 extends Control
 ## A local TV and its twelve presets. The host owns the programme clock,
-## each listener's progress and the decision to release a solo viewer.
+## each listener's progress and consent to sign off together.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Film=preload("res://scripts/campaign/five_day_broadcast.gd")
 const Legacy=preload("res://scripts/campaign/five_day_broadcast_screen.gd")
 const Key=preload("res://scripts/field_key.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 const MINT=Color("a5dfc8")
 const AMBER=Color("ffbf78")
 const LEGENDS=["插播","拟态","敲门","回拨","单据","辨认","门窗","物资","伤员","撤离","核验","联络"]
@@ -38,6 +39,10 @@ var priming=0
 var last_cue=""
 var stamp=[]
 var finish: Button
+var agreed=false
+var closing=false
+var lamps=0
+var party_size=1
 var more: Button
 var missed: Button
 var chain: Button
@@ -90,6 +95,7 @@ func setup(owner_tv):
 	route_card.draw.connect(draw_route)
 	room=tv.w.media.speech
 	captions=RichTextLabel.new(); captions.name="Teletext"; add_child(captions)
+	Pad.watch(waiting_caption)
 	captions.position=Vector2(40,500); captions.size=Vector2(718,116)
 	captions.add_theme_font_override("normal_font",Ink.BODY)
 	captions.add_theme_font_size_override("normal_font_size",23)
@@ -163,12 +169,20 @@ func tune(index: int):
 	if index<0 or index>=available or index==segment: return
 	tv.show_record_page(index)
 
+func waiting_caption():
+	if segment>=0: return # Never overwrite a live transcript on device change.
+	captions.text="按 "+Pad.label("F")+" 或点屏幕，调出完整通告。"
+
 func refresh(s: Dictionary,r: Dictionary,count: int,gaps: Array):
 	if count==0:
 		var left=maxi(0,ceili(tv.LEAD+float(shots[0].end)-float(s.get("elapsed",0))))
 		if countdown!=left:
 			countdown=left; route_card.queue_redraw()
-	var cycle=[tv.record_page,count,tv.record_complete_view,r.get("seen",[]).size(),s.get("finished",false),tv.solo_reading()]
+	party_size=tv.c.game.players.size()
+	var ready=s.get("lamps",[])
+	var local=tv.c.game.local_player
+	var voted=is_instance_valid(local) and local.peer_id in ready
+	var cycle=[tv.record_page,count,tv.record_complete_view,r.get("seen",[]).size(),s.get("finished",false),tv.solo_reading(),party_size,ready.size(),voted]
 	if cycle==stamp:
 		update_meter(r)
 		return
@@ -177,7 +191,14 @@ func refresh(s: Dictionary,r: Dictionary,count: int,gaps: Array):
 	sequence=gaps.duplicate()
 	more.visible=not s.get("finished",false)
 	if more.visible: more.rename_verb("仅已播" if tv.record_complete_view else "全部段落")
-	finish.visible=tv.record_complete_view and more.visible and gaps.is_empty() and tv.solo_reading()
+	lamps=ready.size()
+	agreed=voted
+	finish.visible=tv.record_complete_view and more.visible and gaps.is_empty() and (tv.solo_reading() or party_size>1)
+	if finish.visible:
+		finish.rename_verb("结束收看" if party_size<2 else "撤回同意" if voted else "一起收机")
+		if party_size>1: finish.accessibility_description="全员收齐十二段并同意后结束直播，已有 %d 人同意，共 %d 人"%[lamps,party_size]
+		else: finish.accessibility_description=""
+	if not s.get("finished",false) and (not finish.visible or (closing and not voted)): closing=false
 	missed.visible=not finish.visible and tv.next_record_gap(gaps)>=0
 	buttons[KEY_LEFT].disabled=tv.record_page<=0
 	buttons[KEY_RIGHT].disabled=tv.record_page+1>=available
@@ -192,7 +213,7 @@ func refresh(s: Dictionary,r: Dictionary,count: int,gaps: Array):
 	if segment<0:
 		route_card.show()
 		title.text="等待第一段播完"
-		captions.text="按 F 或点屏幕，调出完整通告。"
+		waiting_caption()
 		if tv.reading: tv.c.request("five_broadcast","stop",""); tv.reading=false
 	else: update_meter(r)
 	queue_redraw()
@@ -284,6 +305,7 @@ func load_segment(index: int,brief=false):
 	route_card.visible=index==shots.size()-1
 	route_card.queue_redraw()
 	tv.record_page=index
+	closing=false
 	title.text=shot.title
 	cursor=shot.start
 	if brief or advancing:
@@ -395,6 +417,20 @@ func slab(rect: Rect2,color: Color,radius: int):
 func text_at(at: Vector2,words: String,px: int,tint: Color,face: Font=Ink.BODY):
 	draw_string(face,at,words,HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
 
+# Each pilot lamp is one current consent, not a tally of saved pages.
+func group_indicator():
+	if not finish.visible or party_size<2 or chain.visible: return
+	var tone=MINT if agreed else Ink.INK
+	text_at(Vector2(838,628),"同意收机  %d/%d"%[lamps,party_size],18,tone)
+	for i in party_size:
+		var lens=Vector2(844+i*19,647)
+		draw_circle(lens,6,Color("10191c"),true,-1,true)
+		if i<lamps:
+			draw_circle(lens,9,Color(MINT,.14),true,-1,true)
+			draw_circle(lens,4,MINT,true,-1,true)
+		else:
+			draw_circle(lens,3.6,Color("8d9796"),false,1.4,true)
+
 func draw_route():
 	var board=route_card
 	if segment<0:
@@ -459,6 +495,7 @@ func _draw():
 			draw_circle(lamp,9,Color(MINT,.1),true,-1,true)
 			draw_circle(lamp,4,MINT,true,-1,true)
 		elif here: draw_circle(lamp,4,AMBER,false,1.5,true)
+	group_indicator()
 	if not missed.visible and not finish.visible:
 		text_at(Vector2(836,577),"已收齐" if credited.size()==shots.size() else "同步播出中" if not available else "本段已收录" if fraction==1 else "正在收录",19,MINT)
 	for i in 4:

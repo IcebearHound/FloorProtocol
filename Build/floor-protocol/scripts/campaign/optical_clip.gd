@@ -218,8 +218,10 @@ func track_input(event: InputEvent):
 	if event is InputEventMouseButton:
 		match event.button_index:
 			MOUSE_BUTTON_LEFT: dragging=event.pressed
-			MOUSE_BUTTON_WHEEL_UP: select(index-1)
-			MOUSE_BUTTON_WHEEL_DOWN: select(index+1)
+			MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN:
+				if event.pressed: select(index+(-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1))
+				track.accept_event()
+				return
 		track.accept_event()
 	if dragging and (event is InputEventMouseButton or event is InputEventMouseMotion):
 		if event is InputEventMouseMotion and not (event.button_mask&MOUSE_BUTTON_MASK_LEFT):

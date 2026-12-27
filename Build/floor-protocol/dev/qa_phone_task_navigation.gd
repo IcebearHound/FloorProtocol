@@ -93,6 +93,17 @@ func run():
 		c.refresh_objective_hud()
 		markers._process(0)
 		check(c.instrument.mode=="phone" and markers.marker_labels.is_empty(),"aunt SMS shows the handset instead of a world marker")
+		# A parked map pin used to reappear over the receipt during any
+		# task with no walking route, including the train boarding signal.
+		var own=str(game.multiplayer.get_unique_id())
+		var feet=c.map.to_local(game.local_player.global_position)
+		var before=c.map_pins
+		c.map_pins={own:{"x":feet.x,"z":feet.z,"name":"自己的旧标点"},"3":{"x":feet.x,"z":feet.z+1.,"name":"提示员"}}
+		markers._process(0)
+		check(markers.marker_labels.size()==1 and "提示员" in markers.marker_labels[0].text,"only a teammate calls across an open handset task")
+		c.handbook.map_route_mode="pin"; markers._process(0)
+		check(c.map_pins.has(own) and (markers.marker_labels.any(func(row): return "我的标点" in row.text) or c.instrument.pin),"manual guidance restores the parked pin or its active leg")
+		c.handbook.map_route_mode="task"; c.map_pins=before; markers._process(0)
 	else: check(false,"production world markers found")
 	phone.open("home",false)
 	await create_timer(.65).timeout

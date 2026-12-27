@@ -4,6 +4,14 @@ const Bloodlines=preload("res://scripts/registry_skin.gd")
 const Speech=preload("res://scripts/speech.gd")
 const Action=preload("res://scripts/action_ui.gd")
 
+const Caps=preload("res://scripts/pad_caps.gd")
+
+class ReturnKey extends Button:
+	func _ready():
+		Caps.watch(refresh)
+		refresh()
+	func refresh(): Appearance.keycap(self,Caps.label("Esc"))
+
 static func label(parent: Control,text: String,size: int=26,muted: bool=false) -> Label:
 	var l=Label.new(); l.text=text; l.add_theme_font_size_override("font_size",size)
 	if muted: l.add_theme_color_override("font_color",Bloodlines.MUTED)
@@ -20,8 +28,9 @@ static func row(parent: Control,title: String,phone=false) -> HBoxContainer:
 	caption.size_flags_vertical=Control.SIZE_SHRINK_CENTER
 	return r
 
-static func action(parent: Control,text: String,callback: Callable,primary: bool=false) -> Button:
-	var b=Button.new(); b.text=text; b.custom_minimum_size.y=56; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+static func action(parent: Control,text: String,callback: Callable,primary: bool=false,button: Button=null) -> Button:
+	var b=button if button else Button.new()
+	b.text=text; b.custom_minimum_size.y=56; b.size_flags_horizontal=Control.SIZE_EXPAND_FILL; b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	if primary: b.theme_type_variation="BloodlinesPrimary"
 	Appearance.button(b,primary)
 	parent.add_child(b)
@@ -148,15 +157,16 @@ static func display_rows(parent: Control,g,compact=false):
 	if not compact: label(parent,"窗口化全屏使用桌面分辨率 · F11 切换全屏 / 窗口",14,true)
 
 const Monitor=preload("res://scripts/settings_monitor.gd")
-const TABS=["声音","显示","控制","字幕","画面","光影"]
-const PAGES=["AudioPage","GraphicsPage","ControlsPage","SubtitlesPage","DetailPage","LightingPage"]
+const TABS=["声音","显示","控制","字幕","画面","光影","手柄"]
+const PAGES=["AudioPage","GraphicsPage","ControlsPage","SubtitlesPage","DetailPage","LightingPage","PadPage"]
 const INTRO=[
 	"试听只在本机播放。",
 	"调到刚好能辨认暗部掌纹。",
 	"",
 	"试听来电，检查字幕是否清晰。",
 	"切换预设会重置图形和光影，不影响 FSR 2.2。",
-	"室外掉帧时，先缩短阴影距离。"
+	"室外掉帧时，先缩短阴影距离。",
+	"按键试亮。也可以用鼠标拖动摇杆。"
 ]
 
 static func selector(parent: Control,title: String,key: String,items: Array,selected: int,callback: Callable,scope: Monitor,hint: String,cost: String="") -> OptionButton:
@@ -338,6 +348,40 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 	scope.guide(film,"恐怖画面滤镜","关闭后停用红灯闪动和监控干扰。")
 	refresh.call()
 
+static func pad_page(scroll: ScrollContainer,instruments: VBoxContainer,options: Control,g):
+	var panel=scroll.get_child(0)
+	panel.add_theme_constant_override("separation",12)
+	const Controller=preload("res://scripts/pad_station.gd")
+	var station=Controller.new()
+	station.attach(panel,g)
+	var guide=Controller.PanelKeys.new()
+	guide.attach(station,instruments)
+	guide.visible=scroll.visible
+	scroll.visibility_changed.connect(func(): guide.visible=scroll.is_visible_in_tree())
+	var faders=VBoxContainer.new()
+	faders.add_theme_constant_override("separation",10)
+	panel.add_child(faders)
+	slider_row(g,faders,"右摇杆灵敏度",.4,1.8,g.pad_speed,func(v): g.pad_speed=v)
+	var buzz=slider_row(g,faders,"震动强度",0.,1.,g.pad_rumble,func(v): g.pad_rumble=v)
+	buzz.tooltip_text="调到 0% 关闭震动"
+	# A second view of the exact same switches, not a second saved value
+	# or callback. The keyboard deck and sight glass still observe these.
+	var switches=HBoxContainer.new()
+	switches.add_theme_constant_override("separation",10)
+	panel.add_child(switches)
+	for choice in [["反转纵轴","invert_y"],["点按奔跑","tap_to_run"],["点按蹲下","tap_to_crouch"]]:
+		var original=options.find_child("Toggle_"+choice[1],true,false)
+		var b=action(switches,choice[0],func(): original.button_pressed=not original.button_pressed)
+		b.name="PadToggle_"+choice[1]; b.toggle_mode=true
+		b.custom_minimum_size.y=60
+		b.tooltip_text=choice[0]+" · 与键鼠共用"
+		var sync=func(on):
+			b.set_pressed_no_signal(on)
+			b.text=choice[0]+("  ·  开" if on else "  ·  关")
+			station.refresh()
+		original.toggled.connect(sync)
+		sync.call(original.button_pressed)
+
 static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxContainer:
 	var root=VBoxContainer.new()
 	root.name="SettingsContent"
@@ -370,16 +414,15 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 	var bar=HBoxContainer.new()
 	bar.add_theme_constant_override("separation",46)
 	root.add_child(bar)
-	var back=action(bar,"返回",close)
+	var back=action(bar,"返回",close,false,ReturnKey.new())
 	back.name="SettingsBack"
-	Appearance.keycap(back,"Esc")
 	var scope=Monitor.new()
 	scope.mount(columns,g)
 	scope.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	var tab_buttons={}
 	var tab_pages={}
 	var group=ButtonGroup.new()
-	for i in [4,1,5,0,2,3]:
+	for i in [4,1,5,0,2,6,3]:
 		var scroll=ScrollContainer.new()
 		scroll.name=PAGES[i]
 		scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -390,7 +433,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 		page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		page.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		if i==3: page.alignment=BoxContainer.ALIGNMENT_CENTER
-		page.add_theme_constant_override("separation",[12,8,5,22,5,8][i])
+		page.add_theme_constant_override("separation",[12,8,5,22,5,8,12][i])
 		scroll.add_child(page)
 		scroll.visible=i==0
 		tab_pages[i]=scroll
@@ -493,6 +536,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 	Appearance.Sweep.new().attach(scope.instruments,tab_pages[2],response,view,options.find_child("Toggle_invert_y",true,false),g.VIEW_DEFAULT,deck.entries.any(func(row): return row[0]=="鼠标左键"))
 	for movement in ["Toggle_tap_to_run","Toggle_tap_to_crouch"]:
 		options.find_child(movement,true,false).toggled.connect(func(_on): deck.refresh())
+	pad_page(tab_pages[6],scope.instruments,options,g)
 	var key_guide=VBoxContainer.new(); key_guide.add_theme_constant_override("separation",3); controls.add_child(key_guide)
 	key_guide.hide()
 	if is_instance_valid(g.guidance) and g.guidance.campaign_facility():

@@ -1,4 +1,5 @@
 extends Node3D
+const PadMotion=preload("res://scripts/pad_motion.gd")
 ## A temporary look at the physical face. The original player stays put:
 ## both the client and the authority check the same unmodified aim ray.
 const Hardware=preload("res://scripts/campaign/field_hardware.gd")
@@ -50,7 +51,7 @@ func sync(age: float):
 	var s=game.state
 	if s.fuses_installed or p.inventory.amount("fuse",p)>0: exit_at=-1.
 	elif exit_at<0.: exit_at=s.elapsed+.58
-	if age>1.6 or (exit_at>=0. and s.elapsed>=exit_at) or s.get("grip",{}).get(p.peer_id,0.)>0. or Input.get_vector("left","right","forward","back").length()>.15:
+	if age>1.6 or (exit_at>=0. and s.elapsed>=exit_at) or s.get("grip",{}).get(p.peer_id,0.)>0. or PadMotion.walk().length()>.15:
 		dismiss()
 
 func fit():

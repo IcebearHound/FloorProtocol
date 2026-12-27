@@ -6,11 +6,13 @@ const Signs=preload("res://scripts/campaign/wayfinding.gd")
 var enamel: Texture2D
 var total=-2
 var confirmed=0
+const Caps=preload("res://scripts/pad_caps.gd")
 var mine=false
 var vote: Button
 
 func open(owner):
 	mount(owner.c,287)
+	Caps.watch(queue_redraw)
 	name="PlatformVotes"
 	enamel=load(Sign.TEX)
 	dock.get_child(1).rename_verb("留在这里")
@@ -74,7 +76,9 @@ func _draw():
 	draw_circle(mid,8,PAPER,true,-1,true)
 	draw_circle(mid,4,PEN)
 	rule(25,234,size.x-50,Color("a28c7e77"))
-	draw_rect(Rect2(27,245,24,23),Color("ada198"),false,1.)
-	word(27,263,"J",17,PAPER,24,HORIZONTAL_ALIGNMENT_CENTER,Ink.INDEX)
+	if Caps.active: Caps.glyph(self,Rect2(27,245,24,23),"View·J",PAPER)
+	else:
+		draw_rect(Rect2(27,245,24,23),Color("ada198"),false,1.)
+		word(27,263,"J",17,PAPER,24,HORIZONTAL_ALIGNMENT_CENTER,Ink.INDEX)
 	word(60,263,"关闭后可重开",16,Ink.MUTED)
 	word(size.x-278,263,"换人需重新投票",16,Ink.MUTED,250,HORIZONTAL_ALIGNMENT_RIGHT)

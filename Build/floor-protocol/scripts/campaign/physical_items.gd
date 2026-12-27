@@ -3,14 +3,75 @@ extends RefCounted
 const CatalogPath="res://scripts/campaign/item_catalog.gd"
 const TITLES={"evac_toolbox":"撤离工具箱","clinic_crate":"密封医疗用品箱","repair_pliers":"电线钳","window_boards":"应急板束","well_bypass":"低压旁路模块","well_toolbox":"侧院工具箱","hatch_brace":"备用横杆","hatch_bar":"最终横杆","contaminated_parcel":"封好的污染包","cloth":"干净帆布","laundry_ticket":"4号取衣票","dirty_sheet":"待洗外套","paper_map":"纸质地图","portable_power":"便携电源","tester":"测电笔","strap":"固定带","wedge":"门楔","medical_kit":"密封医疗包","medical_card":"医疗记录卡","medical_record":"已填写伤情记录","blueprint":"旧检修图纸","plate_rubbing":"铭牌拓印","repair_stock":"四门固定配件","alley_module":"备用线路模块","replacement_glass":"替换玻璃","fixed_alarm":"固定警报器","care_kit":"床边医疗包","care_dressing":"密封敷料","care_water":"床边饮水","dirty_canvas":"污染帆布"}
 const ASSETS={"evac_toolbox":"well_toolbox","clinic_crate":"insulated_box","cloth":"canvas","dirty_sheet":"canvas","dirty_canvas":"canvas","laundry_ticket":"medical_card","paper_map":"blue_folder","portable_power":"portable_power","tester":"power_tester","strap":"fixed_strap","wedge":"door_wedge","medical_kit":"medical_kit","medical_card":"medical_card","medical_record":"medical_card","blueprint":"blue_folder","plate_rubbing":"blue_folder","repair_stock":"frame_bolt","alley_module":"lighting_module","replacement_glass":"replacement_glass","fixed_alarm":"fixed_alarm","well_toolbox":"well_toolbox","hatch_brace":"hatch_brace_pipe","hatch_bar":"hatch_brace_pipe","care_kit":"medical_kit","care_dressing":"sealed_dressing","care_water":"water","contaminated_parcel":"insulated_box"}
-const PICKUPS={"D1-05/flashlight":"flashlight","D3-03/pack":"pizza"}
 const GRANTS={"D1-02/parcel":{},"D1-05/flashlight":{},"D3-03/pack":{},"D4-02/food":{},"D1-05/paper_map":{"paper_map":1},"D2-01/receive":{"replacement_glass":1},"D2-02/ticket":{"laundry_ticket":1,"dirty_sheet":1},"D2-02/cloth":{"cloth":1},"D2-02/wedge":{"wedge":2},"D2-03/power":{"portable_power":1,"tester":1,"strap":1,"alley_module":1},"D3-02/cargo":{"clinic_crate":1},"D3-02/kit":{"medical_kit":1,"medical_card":1},"D3-05/materials":{"repair_stock":4},"D4-02/pickup":{"fixed_alarm":1},"D5-02/folder":{"blueprint":1},"D5-03/rubbing":{"plate_rubbing":1},"D5-07/record":{"medical_record":1}}
 const REQUIRED={"D2-01/entry_camera":"camera","D2-01/side_camera":"camera","D4-04/repair_shutter":"parts","D4-04/repair_inner":"parts","D1-03/board":"window_boards","D5-03/module":"well_bypass","D1-02/store":"parcel","D2-01/glass":"replacement_glass","D2-02/load":"dirty_sheet","D2-04/module":"alley_module","D2-04/wedge":"wedge","D2-03/charge":"portable_power","D3-01/place":"cloth","D3-02/trolley":"clinic_crate","D3-05/front_fit":"repair_stock","D3-05/back_fit":"repair_stock","D3-05/shutter_fit":"repair_stock","D3-05/inner_fit":"repair_stock","D3-06/dispose":"contaminated_parcel","D4-02/power":"portable_power","D4-02/alarm":"fixed_alarm","D5-04/bar":"hatch_brace","D5-06/pin":"hatch_bar","E-02/route":"blueprint","E-02/medical":"medical_record"}
 # A first press can ready the player's own part. A second press (or hold)
 # still has to pass the normal physical handoff/installation checks.
-const READY_HERE=["D1-02/store","D1-03/board","D2-01/glass","D2-02/load","D2-03/charge","D3-01/place","D3-02/trolley","D4-02/power","D4-02/alarm","D5-03/module"]
+const READY_HERE=["D1-02/store","D1-03/board","D2-01/glass","D2-02/load","D2-03/charge","D3-01/place","D3-02/trolley","D3-06/dispose","D4-02/power","D4-02/alarm","D5-03/module"]
 const CONSUME=["D2-01/glass","D2-02/load","D2-04/module","D2-04/wedge","D3-01/place","D3-02/trolley","D3-05/front_fit","D3-05/back_fit","D3-05/shutter_fit","D3-05/inner_fit","D4-02/power","D4-02/alarm","E-02/medical"]
 const CARE={"medical_kit":"care_kit","dressing":"care_dressing","water":"care_water","dirty_canvas":"dirty_canvas"}
+# Loose story parts with a mandatory handoff or reserve slot. Not a list of
+# all rewards: food, tools, consumables and personal equipment stay put.
+const STORY_CUSTODY=[
+	"replacement_glass","laundry_ticket","dirty_sheet","cloth","wedge","alley_module","portable_power",
+	"clinic_crate","medical_kit","medical_card","repair_stock","fixed_alarm","radio",
+	"blueprint","plate_rubbing","medical_record",
+]
+
+static func _clear_saved_hand(data: Dictionary,owner: String,item: String):
+	var hand=data.get("members",{}).get(owner,{}).get("personal_inventory",{})
+	if hand.get("equipped","")==item: hand.equipped="none"
+
+# Call only with the full host roster, never while binding individual peers.
+# A numeric slot in an old checkpoint can now belong to someone else.
+static func reclaim_story_items(c,returned=null) -> bool:
+	if not c.game.authority or not c.member_tokens.has(1): return false
+	var data=c.model.data
+	if data.get("stage","")!="home" or not data.has("five_day"): return false
+	var day=data.five_day
+	if day.get("event","").is_empty() or day.get("world",{}).get("evacuation",{}).get("boarded",false): return false
+	var online=c.member_tokens.values()
+	for token in online:
+		if not token is String or token.length()!=64: return false
+	# Bind live ids and finish any one-time flag migration before moving
+	# existing counts. Never regenerate stock from the number of open tasks.
+	reconcile(c,1)
+	var host=c.member_tokens[1]
+	var bags=data.physical_items.bags
+	var destination=bags[host]
+	var moved=false
+	for owner in bags:
+		if owner in online: continue
+		var source=bags[owner]
+		for item in STORY_CUSTODY:
+			var count=int(source.get(item,0))
+			if count<=0: continue
+			destination[item]=int(destination.get(item,0))+count
+			source.erase(item)
+			_clear_saved_hand(data,owner,item)
+			if returned!=null: returned.append({"key":item,"count":count,"flow":"return"})
+			moved=true
+	# The garage drill requires the one packed robot. A deployed robot or
+	# the special "ground" holder belongs to the world, not a departed peer.
+	var robot=data.get("spiderbot",{})
+	var holder=str(robot.get("inventory_holder",""))
+	if robot.get("owned",false) and robot.get("packed",false) and holder.length()==64 and holder not in online:
+		robot.inventory_holder=host
+		_clear_saved_hand(data,holder,"spiderbot")
+		if returned!=null: returned.append({"key":"spiderbot","count":1,"flow":"return"})
+		moved=true
+	if moved: data.revision=int(data.get("revision",0))+1
+	return moved
+
+# A mixed legacy save can already contain a bag or a ground record.
+# Those are stronger evidence than a flag, including an exhausted stack.
+static func _restore_flag_item(ledger: Dictionary,inventory: Dictionary,item: String,count: int=1):
+	for saved in ledger.bags.values():
+		if saved.has(item): return
+	for row in ledger.get("ground",{}).values():
+		if row.item==item: return
+	inventory[item]=count
+
 static func grants(view: Dictionary,path: String) -> Dictionary:
 	# The paid order owns this optional line in presentation, handoff and
 	# flag-only save migration. The receipt itself still grants two cameras.
@@ -29,6 +90,8 @@ static func grants(view: Dictionary,path: String) -> Dictionary:
 		# retained the original rubbing in another member's saved custody.
 		var reserve=view.get("five_day",{}).get("world",{}).get("reserve",{}).get("gear",{})
 		if reserve.get("plate_rubbing",false): return {}
+		for row in view.get("physical_items",{}).get("ground",{}).values():
+			if row.item=="plate_rubbing": return {}
 		for inventory in view.get("physical_items",{}).get("bags",{}).values():
 			if int(inventory.get("plate_rubbing",0))>0: return {}
 	return GRANTS.get(path,{})
@@ -37,32 +100,9 @@ static func bag(data: Dictionary,token: String) -> Dictionary:
 	if not data.physical_items.bags.has(token): data.physical_items.bags[token]={}
 	return data.physical_items.bags[token]
 static func sources(w):
-	if not is_instance_valid(w.root): return
-	var event=str(w.c.public.five_day.event)
-	var shown={}; var library=null
-	for path in GRANTS:
-		# These grants already have a scene-owned source. A second handheld
-		# proxy would float over the moving drawer or mask the printed number.
-		if path.get_slice("/",0)!=event or path in ["D1-02/parcel","D2-02/cloth","D3-02/cargo","D3-02/kit","D3-03/pack","D4-02/food","D4-02/pickup","D5-02/folder","D5-03/rubbing","D5-07/record"]: continue
-		var task=w.Rules.find_task(w.c.public,path.get_slice("/",1))
-		if task.is_empty() or not w.Rules.available(w.c.public,task): continue
-		var target=w.station_target(str(task.station))
-		if not is_instance_valid(target): continue
-		var index=0
-		for item in ([PICKUPS[path]] if PICKUPS.has(path) else grants(w.c.public,path).keys()):
-			var name=path+"/"+item; var node=w.physical_sources.get(name)
-			if not is_instance_valid(node):
-				if library==null: library=load("res://scripts/asset_library.gd").new()
-				node=load("res://scripts/held_prop_factory.gd").create(item,library); w.root.add_child(node); w.physical_sources[name]=node
-			var at=target.global_position+Vector3((index-.5)*.22,.035,.035)
-			if node.global_position!=at: node.global_position=at
-			shown[node]=true
-			if not node.visible: node.show()
-			index+=1
-	# Preserve event/availability transitions without hiding and showing the
-	# same complete prop hierarchy on every settled presentation frame.
-	for node in w.physical_sources.values():
-		if is_instance_valid(node) and node.visible and not shown.has(node): node.hide()
+	# The scene owns each grant. Do not build a second instance at the
+	# interaction ray (for example a loose pane above a sealed carton).
+	preload("res://scripts/campaign/till_handoff.gd").sync(w)
 static func owned(view: Dictionary,id: int) -> Dictionary:
 	# Reuse read-only defaults. Only the returned inventory must be mutable.
 	const EMPTY={}
@@ -135,20 +175,22 @@ static func reconcile(c,actor: int=0):
 			var five=data.get("five_day",{}); var world=five.get("world",{})
 			var stored=world.get("reserve",{}).get("gear",{}).get(key,false)
 			var installed=(key=="portable_power" and world.get("preparation",{}).get("backup_connected",false)) or (key=="fixed_alarm" and world.get("preparation",{}).get("alarm_tested",false))
-			if five.get("items",{}).get(key,false) and not stored and not installed: inventory[key]=1
+			if five.get("items",{}).get(key,false) and not stored and not installed: _restore_flag_item(ledger,inventory,key)
 		var stock=int(data.get("five_day",{}).get("items",{}).get("repair_stock",0))
-		if stock>0: inventory.repair_stock=stock
+		if stock>0: _restore_flag_item(ledger,inventory,"repair_stock",stock)
 		var five=data.get("five_day",{}); var world=five.get("world",{})
-		if five.get("order",{}).get("status","")=="received" and grants(data,"D2-01/receive").has("replacement_glass") and not five.get("branches",{}).get("glass_repaired",false): inventory.replacement_glass=1
-		if five.get("event","")=="D2-02" and five.get("done",{}).has("ticket") and not five.done.has("load"): inventory.laundry_ticket=1; inventory.dirty_sheet=1
-		if world.get("clinic",{}).get("collected",false) and not world.clinic.get("delivered",false) and not world.clinic.get("crate_loaded",false): inventory.clinic_crate=1
+		if five.get("order",{}).get("status","")=="received" and grants(data,"D2-01/receive").has("replacement_glass") and not five.get("branches",{}).get("glass_repaired",false): _restore_flag_item(ledger,inventory,"replacement_glass")
+		if five.get("event","")=="D2-02" and five.get("done",{}).has("ticket") and not five.done.has("load"):
+			_restore_flag_item(ledger,inventory,"laundry_ticket")
+			_restore_flag_item(ledger,inventory,"dirty_sheet")
+		if world.get("clinic",{}).get("collected",false) and not world.clinic.get("delivered",false) and not world.clinic.get("crate_loaded",false): _restore_flag_item(ledger,inventory,"clinic_crate")
 		for key in data.get("flags",{}):
 			if key.ends_with("_key") and data.flags[key]: inventory[key]=1
 		var laundry=data.get("neighbor_jobs",{}).get("laundry",{})
 		if not laundry.get("paid",false):
 			if laundry.get("completed",[]).size()==1: inventory.dirty_laundry=1
 			if laundry.get("completed",[]).size()==3: inventory.clean_laundry=1
-		if data.get("flags",{}).get("radio_location","")=="packed": inventory.radio=1
+		if data.get("flags",{}).get("radio_location","")=="packed": _restore_flag_item(ledger,inventory,"radio")
 	# One story crate is either carried, loaded or delivered. Repair old saves
 	# which already persisted a duplicate before the migration guard existed.
 	var clinic_state=data.get("five_day",{}).get("world",{}).get("clinic",{})
@@ -338,7 +380,7 @@ static func transfer(c,id: int,to: int,key: String) -> bool:
 		for task in c.model.data.five_day.holds.keys():
 			if task!="dress" and int(c.model.data.five_day.holds[task].get("actor",0))==id: c.model.data.five_day.holds.erase(task)
 	c.model.data.revision=int(c.model.data.get("revision",0))+1; c.public=c.model.public_view(); c.model.save_game(); c.sync_state()
-	c.send_message(id,"已递出："+load(CatalogPath).title(key),"activity")
+	c.introduce_items(id,[{"key":key,"flow":"give"}])
 	c.introduce_items(to,[{"key":key,"count":1}])
 	return true
 static func give_target(c,p) -> int:
@@ -476,22 +518,41 @@ static func legacy_effect(c,id: int,before: Dictionary):
 	if steps!=old.get("completed",[]).size():
 		inventory.dirty_laundry=1 if steps==1 else 0; inventory.clean_laundry=1 if steps==3 else 0
 	if next.get("paid",false): inventory.clean_laundry=0
+# The reticle, E dispatch and the host's second ray use the very same gate.
+# Don't call aim_target() here: that ray looks past employees at the scenery.
+static func facility_give_target(p,key: String) -> int:
+	if key not in ["case","tapes","battery","aid","lure","fuse"]: return 0
+	if not live(p) or p.monitor or p.revive_target or p.inventory.bag_open: return 0
+	var g=p.game; var c=g.campaign
+	if not is_instance_valid(c) or c.active or g.phase!="playing" or g.players.size()<2: return 0
+	if p.inventory.equipped!=key or p.inventory.busy(p) or p.inventory.amount(key,p)<1: return 0
+	if p.death_until>g.state.elapsed or g.subway.frozen() or g.state.get("grip",{}).get(p.peer_id,0.)>0.: return 0
+	var to=peer_target(c,p)
+	if to<=0: return 0
+	var other=g.players[to]
+	if other.death_until>g.state.elapsed: return 0
+	if key not in ["case","tapes"] and other.inventory.amount(key,other)>=(2 if key=="fuse" else 3): return 0
+	if c.enabled and c.vitals.target(p)!=null: return 0
+	return to
+
 static func facility_give(p,key: String) -> bool:
-	if not live(p) or p.inventory.equipped!=key or p.inventory.busy(p) or p.inventory.bag_open or p.monitor: return false
-	var c=p.game.campaign; var to=peer_target(c,p)
+	if not live(p) or not p.game.authority: return false
+	var to=facility_give_target(p,key)
 	if to<=0: return false
+	var c=p.game.campaign
 	var other=p.game.players[to]
-	if key=="case" and int(p.game.state.get("case_carrier",0))==p.peer_id:
+	if key=="case":
 		p.game.state.case_carrier=to
 		p.game.state.case_last_owner=to; p.game.state.case_handoffs=int(p.game.state.get("case_handoffs",0))+1
-	elif key=="tapes" and not p.inventory.tape_ids.is_empty():
+	elif key=="tapes":
 		other.inventory.tape_ids.append(p.inventory.tape_ids.pop_front())
-	elif key in ["battery","aid","lure","fuse"] and p.inventory.amount(key,p)>0 and other.inventory.amount(key,other)<(2 if key=="fuse" else 3):
+	else:
 		p.inventory.counts[key]-=1; other.inventory.counts[key]=int(other.inventory.counts.get(key,0))+1
-	else: return false
 	p.inventory.equipped="none"; p.inventory.begin(p,"interact")
-	p.game.notify_player(p.peer_id,"已递给队友："+p.inventory.NAMES.get(key,key),3)
-	p.game.notify_player(to,"收到物品："+p.inventory.NAMES.get(key,key)+" · 从背包选中拿出。",3)
+	# Save both inventories and the shared case in one rolling snapshot.
+	if c.enabled and is_instance_valid(c.facility_story): c.facility_story.checkpoint()
+	c.introduce_items(p.peer_id,[{"key":key,"flow":"give"}])
+	c.introduce_items(to,[{"key":key,"flow":"receive"}])
 	return true
 static func valid(data: Dictionary) -> bool:
 	if not data.has("physical_items"): return true

@@ -234,6 +234,13 @@ func footsteps():
 		await picture("08d-passage")
 	advance(7.)
 
+func squeeze(value: float):
+	# This fixture freezes the SceneTree, so deliver the same device edge
+	# at the game's input boundary without unpausing the story.
+	var axis=InputEventJoypadMotion.new()
+	axis.axis=JOY_AXIS_TRIGGER_LEFT; axis.axis_value=value; axis.device=13
+	game._input(axis)
+
 func night():
 	var life=c.life_view
 	var sample=c.State.new()
@@ -249,13 +256,25 @@ func night():
 	check(scene.duration==7.2 and Dream.first_sleep(c.public,scene),"the real pre-breach sleep projects to the first-person shot")
 	var bed=home.to_local(life.bed_point(p))
 	look_from(bed+Vector3(1.7,-.46,0),bed)
-	for pass_id in 3:
+	for pass_id in 4:
+		var held_on=pass_id==1 or pass_id==3
 		scene.serial+=1.
 		life.start_sleep(scene)
 		if not check(life.dream!=null,"only the first sleep has eyelids"): break
 		for i in 145:
 			var t=i*.05
-			if i==45 and pass_id!=0: button(true)
+			if pass_id==3:
+				if i==34:
+					squeeze(.44)
+					check(game.field_pad and game.field_pad.mode=="sleep" and not game.field_pad.desk.active,"a soft trigger can change the hint without raising a pointer")
+				if i==43: await picture("09-pad")
+				if i==45: squeeze(.88)
+				if i==80: squeeze(.38)
+				if i==106:
+					check(life.dream.covered and not life.dream.puppet.visible,"LT also keeps the visitor away")
+					squeeze(0.)
+				if i==112: check(life.dream.shut<.01 and not life.dream.puppet.visible,"LT release after the cloth leaves the room empty")
+			elif i==45 and pass_id!=0: button(true)
 			if i==85 and pass_id==2: button(false)
 			life.sleep_frame(scene,t)
 			if pass_id==0 and i in [43,65,83,109]: await picture("09-bed-%03d"%i)
@@ -271,8 +290,10 @@ func night():
 			if i==94 and pass_id==2:
 				check(life.dream.missed and life.dream.shut<.01 and life.dream.puppet.position.z>-.43,"opening early reveals it closer")
 				await picture("11-open")
-		check(life.dream.covered==(pass_id==1) and life.dream.caught!=(pass_id==1),"sleep response follows the held button, pass "+str(pass_id))
-		button(false)
+		check(life.dream.covered==held_on and life.dream.caught!=held_on,"sleep response follows the held button, pass "+str(pass_id))
+		if pass_id==3:
+			if game.field_pad: game.field_pad.connection(13,false)
+		else: button(false)
 		life.finish_sleep()
 		await process_frame
 		check(p.camera.current and not game.ui_block and not life.dream,"the normal camera and input return")

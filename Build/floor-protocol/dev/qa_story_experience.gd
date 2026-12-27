@@ -164,18 +164,34 @@ func run():
 	check(chapter.visible_completion_receipt().get("title","")=="饮水  ×2   −¥4.00","the vendor's live amount takes priority over the static result")
 	var workflow=preload("res://scripts/campaign/five_day_workflow.gd")
 	var frames=view("D3-05")
+	var gauge=preload("res://scripts/campaign/frame_gauge.gd")
+	chapter.public=frames
+	chapter.refresh_objective_hud(.1)
+	check(not chapter.task_progress_bar.visible and gauge.states(frames).is_empty(),"no fixation meter on the way to the garage")
+	frames.five_day.done={"materials":true,"front_check":true,"back_fit":true,"shutter":true}
+	frames.five_day.world={"reinforcement":{"doors":{"front":{"work":{"stage":1}},"shutter":{"locked":true}}}}
+	chapter.refresh_objective_hud(.1)
+	check(not chapter.task_progress.visible and chapter.task_progress_bar.visible and chapter.task_progress_bar.value==25,"four silhouettes replace the status sentence; count only tested doors")
+	check(chapter.instrument.frames==PackedByteArray([gauge.FIRST,gauge.FITTED,gauge.SEATED,gauge.FIND]),"show a half-fitted front, an unlatched back, a seated shutter and an unseen inner frame")
+	frames.five_day.world.reinforcement.doors.shutter.locked=false
+	frames.five_day.done.inner_check=true
+	chapter.refresh_objective_hud(.1)
+	check(chapter.instrument.frames[2]==gauge.RELEASED and chapter.instrument.frames[3]==gauge.READY and chapter.task_progress_bar.value==25,"opening a secured leaf releases the pin, not the plate")
 	frames.five_day.done={"front":true,"back":true,"shutter":true}
 	check(workflow.work_progress(frames).bars==[[3,4]],"count seated frames rather than future jobs")
 	frames.five_day.done.inner=true
 	check(workflow.work_progress(frames).is_empty(),"no reinforcement meter after last frame")
+	chapter.refresh_objective_hud(.1)
+	check(not chapter.task_progress_bar.visible and chapter.instrument.frames.is_empty(),"clear instrument on fourth installation")
 	chapter.public=view("D4-04")
 	var f=chapter.public.five_day
 	for id in ["fixed","clear","bot","handoff","outside","distance","signal","close"]: f.done[id]=true
 	chapter.refresh_objective_hud(.1)
-	check(chapter.task_progress.visible and chapter.task_progress_bar.value==0,"completed lure gives no advance credit for repair or search")
+	check(chapter.task_progress_bar.visible and not chapter.task_progress.visible and chapter.task_progress_bar.value==0,"completed lure gives no advance credit for repair or search")
 	for id in ["repair_shutter","repair_inner","sweep_lower"]: f.done[id]=true
 	chapter.refresh_objective_hud(.1)
 	check(chapter.task_progress.text.contains("1 / 4") and chapter.task_progress_bar.value==50,"two doors and one of four rooms are half the physical work")
+	check(chapter.instrument.jobs==[["repair","修门",2,2],["search","搜查",1,4]],"a fixed lock is not evidence of a finished search")
 	f.done.sweep_0=true; chapter.refresh_objective_hud(.1)
 	check(chapter.milestone_receipt.visible and chapter.milestone_receipt.text.contains("手印在玻璃里面"),"the result of a search replaces its instruction")
 	chapter.paused=true; chapter.refresh_objective_hud(20)

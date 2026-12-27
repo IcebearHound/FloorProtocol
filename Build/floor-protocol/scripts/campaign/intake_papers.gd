@@ -2,6 +2,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## Local copies, not another inventory. The station owns the numbers and
 ## quantities. A reconnect gets its counterfoil from the same meal record.
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Carbon=preload("res://scripts/campaign/counterfoil_stock.gd")
+const Palm=preload("res://scripts/campaign/ward_push.gd")
 const RECEIPT=Vector2(.246,.145)
 const SLIP=Vector2(.179,.077)
 const TONGUE=Vector3(.065,.032,0)
@@ -21,14 +23,17 @@ var slip_home: Transform3D
 var clipped=false
 var last_task=""
 var previous=0.
+var contact_rig: Skeleton3D
+var links=[]
 
 func setup(code: String):
 	copy=mount(self,Vector3.ZERO)
 	copy.name="B07Counterfoil"
-	plate(copy,Vector3.ZERO,Vector3(RECEIPT.x,RECEIPT.y,.0016),Color("d2d0b7"))
-	plate(copy,Vector3(0,.05,.001),Vector3(.237,.035,.0007),BLUE)
+	var leaves=Carbon.new()
+	leaves.build(RECEIPT,BLUE)
+	leaves.mount(copy,"Carbon",2,0.)
 	print_on(copy,Vector3(-.072,.05,.002),"B-07",.029)
-	print_on(copy,Vector3(.049,.051,.002),"保 管 副 联",.019)
+	print_on(copy,Vector3(.049,.051,.002),"保 管 副 联",.021)
 	for i in 3:
 		var x=(i-1)*.076
 		var icon=Sprite3D.new()
@@ -36,17 +41,16 @@ func setup(code: String):
 		icon.pixel_size=.037/float(icon.texture.get_width())
 		icon.position=Vector3(x-.014,.002,.002)
 		copy.add_child(icon)
-		counts.append(print_on(copy,Vector3(x+.017,.002,.002),"",.024,INK))
-		if i!=2: plate(copy,Vector3(x+.037,.003,.001),Vector3(.001,.041,.0006),Color("7b9182"))
-	for i in 17:
-		plate(copy,Vector3(-.112+.014*i,-.027,.001),Vector3(.009,.0015,.0005),BLUE)
-	assigned=print_on(copy,Vector3(-.064,-.048,.002),"",.019,INK)
+		counts.append(print_on(copy,Vector3(x+.019,.002,.002),"",.026,INK))
+	assigned=print_on(copy,Vector3(-.054,-.048,.002),"",.021,INK)
 	stamp=mount(copy,Vector3(.05,-.047,.002))
 	stamp.rotation.z=.049
 	for side in [-1,1]:
 		plate(stamp,Vector3(0,.016*side,0),Vector3(.117,.0016,.0009),SEAL)
 		plate(stamp,Vector3(.058*side,0,0),Vector3(.0016,.033,.0009),SEAL)
-	print_on(stamp,Vector3(0,0,.001),code,.026,SEAL)
+	print_on(stamp,Vector3(-.037,0,.001),"已核",.017,SEAL)
+	plate(stamp,Vector3(-.016,0,0),Vector3(.0016,.032,.0009),SEAL)
+	print_on(stamp,Vector3(.021,0,.001),code,.024,SEAL)
 	ticket=mount(self,Vector3.ZERO)
 	ticket.name="SupperTwelve"
 	plate(ticket,Vector3.ZERO,Vector3(SLIP.x,SLIP.y,.0016),STOCK)
@@ -109,13 +113,46 @@ func hold(arm,piece: Node3D,size: Vector2,offset: Vector2):
 	piece.global_transform=Transform3D(basis,wrist+basis*center)
 	piece.show()
 
-func registration(c,arm,row: Dictionary):
+# Only the right edge crosses the palm. Interpolate the actual skin
+# edges there: the broad triangles of a mitten can pass through the
+# paper even when all their in-bounds vertices are behind it.
+func present_copy(arm,offer: float,kick: float):
+	var solver=arm.view_solver
+	if contact_rig!=solver.rig:
+		contact_rig=solver.rig
+		links=Palm.edges(solver.palms.right)
+	var basis=arm.palm_pose.basis*Basis(Vector3.RIGHT,-.57+.132*offer+.114*kick)
+	basis=basis*Basis(Vector3.UP,-.238-.12*offer)*Basis(Vector3.BACK,-.218-.05*offer-.042*kick)
+	var points=solver.palm_points("right",basis)
+	# Leave the heel of the hand exposed. Only the last three centimetres
+	# of these fingers carry paper, not a fixed offset from the wrist.
+	var edge=solver.contact_bounds(points).position.x+.031
+	var height=-INF; var bottom=INF; var top=-INF
+	for v in points:
+		if v.x>edge: continue
+		height=maxf(height,v.z); bottom=minf(bottom,v.y); top=maxf(top,v.y)
+	for pair in links:
+		var a=points[pair.x]; var b=points[pair.y]
+		if (a.x<=edge)==(b.x<=edge): continue
+		var v=a.lerp(b,(edge-a.x)/(b.x-a.x))
+		height=maxf(height,v.z); bottom=minf(bottom,v.y); top=maxf(top,v.y)
+	var wrist=solver.world_pose(solver.chains.right.hand).origin
+	var center=Vector3(edge-RECEIPT.x*.5,clampf(.076,top-.066,bottom+.066),height+Carbon.HALF+Carbon.CARBON+.0001)
+	copy.global_transform=Transform3D(basis,wrist+basis*center)
+	copy.show()
+
+func registration(c,arm,row: Dictionary,offer:=0.,since:=-1.):
 	for i in 3:
-		counts[i].text=str(int(c.public.custody.get(["aid","battery","parts"][i],0)))
+		var amount=str(int(c.public.custody.get(["aid","battery","parts"][i],0)))
+		counts[i].text=amount
+		counts[i].pixel_size=minf(.026,.055/amount.length())/56.
 	var done=row.get("register",false)
 	stamp.visible=done
 	assigned.text="%02d  床"%(int(row.bed)+1) if done else "待 核"
-	hold(arm,copy,RECEIPT,Vector2(-.073,.025))
+	# The signed return is already cued by the host. Let the free corner
+	# spring back once at that click, without re-timing the receipt or arm.
+	var kick=sin(since*31.)*exp(-since*10.) if done and since>=0. else 0.
+	present_copy(arm,offer,kick)
 
 func compare(arm):
 	hold(arm,ticket,SLIP,Vector2(-.048,.018))

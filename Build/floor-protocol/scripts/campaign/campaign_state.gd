@@ -32,8 +32,11 @@ signal deposit_changed
 var deposit={}
 var save_path=SAVE
 var projection_cache={}
+# Lights on the current tuner are session state, not evidence or a saved vote.
+var tv_lamps=[]
 
 func begin(seed_value: int):
+	tv_lamps=[]
 	deposit={}
 	var rng=RandomNumberGenerator.new(); rng.seed=seed_value
 	var candidates=[0,1,2,3,4,5]; var replaced=[]
@@ -154,6 +157,9 @@ func public_view() -> Dictionary:
 	repair_tool.erase("token"); repair_tool.erase("operator_token")
 	for pet in view.get("companions",{}).values(): pet.erase("leader")
 	if view.has("spiderbot"): view.spiderbot.erase("token")
+	if not tv_lamps.is_empty() and view.get("five_day",{}).get("event","")=="D5-01":
+		var live_set=view.five_day.world.get("broadcast",{})
+		if not live_set.get("finished",true): live_set.lamps=tv_lamps.duplicate()
 	if view.get("five_day",{}).has("delivery"):
 		view.five_day.delivery=preload("res://scripts/campaign/five_day_delivery.gd").public_ledger(view.five_day.delivery)
 	return view

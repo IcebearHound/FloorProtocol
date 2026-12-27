@@ -26,7 +26,8 @@ var wide_clock: Label
 var wide_status: Control
 var revision=-1
 var selected_item=""
-var backdrop: ColorRect
+const MonitorHood=preload("res://scripts/campaign/monitor_hood.gd")
+var backdrop: MonitorHood
 var content_signature=0
 var network_seen=false
 var pickup_page=""
@@ -40,9 +41,10 @@ var inventory_preview_box: Control
 var inventory_heading: Label
 var inventory_rule: HSeparator
 var inventory_inspection
-var pocket_hint: Label
+var pocket_hint: InventorySkin.BeltLegend
 var quick_legend: HBoxContainer
 var context_use: HBoxContainer
+var inventory_drop: Button
 var field_benefit: Control
 var inventory_actions: HBoxContainer
 var inventory_quiet_action: StyleBoxFlat
@@ -73,6 +75,7 @@ static func prepare_inventory_preview():
 	backpack_preview_bounds=preload("res://scripts/asset_library.gd").new().bounds(model)
 	model.free()
 func dispose():
+	if is_instance_valid(backdrop): backdrop.hide()
 	juxin.clear_chrome()
 	# RefCounted applications point back to this owner. Break those cycles
 	# when the chapter is destroyed, after its child views leave the tree.
@@ -121,7 +124,7 @@ func setup(chapter,handbook):
 	for app in APPS: app_icons[app[0]]=apps.Glass.glyph(app[0],true)
 	device=preload("res://scripts/campaign/phone_device.gd").new(); c.panel.get_parent().add_child(device); c.panel.get_parent().move_child(device,c.panel.get_index()); device.setup(self)
 	prepare_camera(c)
-	backdrop=ColorRect.new(); backdrop.color=Color(0,0,0,.18); backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); backdrop.mouse_filter=Control.MOUSE_FILTER_STOP; c.panel.get_parent().add_child(backdrop); c.panel.get_parent().move_child(backdrop,device.get_index()); backdrop.hide()
+	backdrop=MonitorHood.new(); backdrop.color=MonitorHood.DIM; backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); backdrop.mouse_filter=Control.MOUSE_FILTER_STOP; c.panel.get_parent().add_child(backdrop); c.panel.get_parent().move_child(backdrop,device.get_index()); backdrop.hide()
 
 func prepare_camera(chapter):
 	c=chapter
@@ -275,7 +278,9 @@ func reset_layout(reset_theme: bool=true):
 func open(page: String,sound: bool=true):
 	response_profile={}; response_mark=Time.get_ticks_usec() if OS.get_environment("FLOOR_PROTOCOL_RESPONSE_PROBE")=="1" else 0
 	if page not in ["inventory","fridge"] and c.phone_power.dropped():
-		if sound: c.message("手机已放下。对准它按 E 捡起。")
+		var quiet=c.campaign_inventory.quiet_hud
+		if quiet and is_instance_valid(quiet.finder): quiet.finder.recall()
+		elif sound: c.message("手机已放下。对准它按 E 捡起。")
 		return
 	if page not in ["inventory","fridge"] and c.phone_power.docked():
 		if not c.phone_power.can_pickup():
@@ -349,13 +354,13 @@ func open(page: String,sound: bool=true):
 	apps.entry=null; apps.chat_body=null; apps.shop_search=null
 	lock.field=null; lock.dots=null; lock.message=null; lock.pin_submit=Callable()
 	c.actions.finish(); c.handbook.page=page; c.modal_key="handbook"; c.clear_panel(); c.panel.show(); c.game.ui_block=true; c.game.pointer.suspend()
-	c.ui.show(); backdrop.show()
+	c.ui.show(); backdrop.present(c.active and page in ["monitor","spiderbot"],c.panel,c.game.campaign_loading)
 	trace_response("clear_and_show")
 	var bag=page in ["inventory","fridge"]
 	var screen=c.panel.get_parent().size
 	if screen.x<100: screen=Vector2(1440,900)
 	var wide=page in WIDE_APPS
-	var desired=Vector2(1096,730) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
+	var desired=Vector2(1096,646 if page=="inventory" else 730) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
 	if page=="network": desired=network.panel_size()
 	desired=desired.min(screen-Vector2(32,32))
 	c.panel.position=(screen-desired)*.5
@@ -364,7 +369,8 @@ func open(page: String,sound: bool=true):
 	status=null; wide_status=null; wide_clock=null
 	if bag:
 		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0
-		preload("res://scripts/campaign/inventory_skin.gd").apply(c.panel)
+		if page=="inventory": InventorySkin.open_case(c.panel)
+		else: InventorySkin.apply(c.panel)
 	elif wide or page=="camera":
 		device.dismiss(false); c.panel.scale=Vector2.ONE; c.panel.rotation=0; apps.skin()
 	else:
@@ -637,7 +643,6 @@ func inventory():
 	c.panel_body.move_child(inventory_view,c.panel_body.get_child_count()-1)
 	inventory_view.show()
 	trace_response("inventory_attach")
-	inventory_count.text="%02d  /  60"%inv.order.filter(func(item): return not str(item).is_empty()).size()
 	if selected_item.is_empty() or selected_item not in held:
 		var first=inv.order.filter(func(item): return item in held)
 		selected_item=str(first[0]) if not first.is_empty() else ""
@@ -700,7 +705,7 @@ func build_inventory_view(loading=null,ticket: int=0):
 	var head=HBoxContainer.new(); right.add_child(head)
 	var compartment=c.label("主袋",21); compartment.autowrap_mode=TextServer.AUTOWRAP_OFF; compartment.size_flags_horizontal=Control.SIZE_EXPAND_FILL; head.add_child(compartment)
 	inventory_count=c.label("",17); inventory_count.autowrap_mode=TextServer.AUTOWRAP_OFF; registry.type(inventory_count,registry.INDEX,20,registry.MUTED); head.add_child(inventory_count)
-	var storage_scroll=ScrollContainer.new(); storage_scroll.custom_minimum_size=Vector2(0,350); storage_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; storage_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(storage_scroll)
+	var storage_scroll=ScrollContainer.new(); storage_scroll.custom_minimum_size=Vector2(0,262); storage_scroll.size_flags_horizontal=Control.SIZE_EXPAND_FILL; storage_scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED; right.add_child(storage_scroll)
 	var grid=GridContainer.new(); grid.columns=6; grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_theme_constant_override("h_separation",6); grid.add_theme_constant_override("v_separation",6); storage_scroll.add_child(grid)
 	for i in range(60):
 		var slot=inv.make_slot("",0,i,"bag",Vector2(74,82),true); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; grid.add_child(slot)
@@ -727,7 +732,8 @@ func build_inventory_view(loading=null,ticket: int=0):
 	right.add_child(HSeparator.new())
 	var belt=HBoxContainer.new(); right.add_child(belt)
 	var heading=c.label("快捷栏",20); heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL; belt.add_child(heading)
-	pocket_hint=c.label("",16)
+	pocket_hint=InventorySkin.BeltLegend.new()
+	pocket_hint.add_theme_font_size_override("font_size",16)
 	pocket_hint.autowrap_mode=TextServer.AUTOWRAP_OFF
 	pocket_hint.add_theme_color_override("font_color",Color("a3d5c7"))
 	pocket_hint.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -737,14 +743,37 @@ func build_inventory_view(loading=null,ticket: int=0):
 		var slot=inv.make_slot("",0,i,"quick",Vector2(74,82),true); slot.size_flags_horizontal=Control.SIZE_EXPAND_FILL; bar.add_child(slot)
 		inventory_quick_slots.append(slot)
 		slot.pressed.connect(func():
-			if not slot.was_dragged: inv.return_to_bag(slot.slot_index))
+			if slot.was_dragged or c.handbook.page!="inventory" or c.get_viewport().gui_is_dragging(): return
+			if slot.item.is_empty():
+				if slot.offered.is_empty() or slot.offered!=selected_item: return
+				inv.assign("quick",slot.slot_index,{"item":selected_item})
+			else:
+				inv.return_to_bag(slot.slot_index)
+			refresh_inventory_detail())
 	var legend=HBoxContainer.new(); legend.name="InventoryShortcutIcons"
 	legend.mouse_filter=Control.MOUSE_FILTER_PASS
 	legend.add_theme_constant_override("separation",16)
 	right.add_child(legend)
-	quick_legend=shortcut(legend,"LMB","点快捷格收回")
-	shortcut(legend,"Shift+LMB","移到另一栏")
+	quick_legend=shortcut(legend,"LMB","放入 / 收回")
+	pocket_hint.alternate=shortcut(legend,"Shift+LMB","快速转移")
 	context_use=shortcut(legend,"RMB","使用")
+	var spacer=Control.new()
+	spacer.size_flags_horizontal=Control.SIZE_EXPAND_FILL; spacer.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	legend.add_child(spacer)
+	inventory_drop=Button.new(); inventory_drop.name="InventoryDrop"
+	inventory_drop.custom_minimum_size=Vector2(132,38)
+	inventory_drop.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+	inventory_drop.accessibility_name="放下一件"
+	for state in ["normal","hover","pressed","focus"]:
+		inventory_drop.add_theme_stylebox_override(state,InventorySkin.slot("tool" if state=="normal" else state))
+	inventory_drop.pressed.connect(inv.drop_selected)
+	legend.add_child(inventory_drop)
+	var center=CenterContainer.new(); center.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	inventory_drop.add_child(center); center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var command=shortcut(center,"G","放下一件")
+	command.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	command.get_child(-1).mouse_filter=Control.MOUSE_FILTER_IGNORE
+	command.get_child(-1).add_theme_color_override("font_color",Color("e7dfd2"))
 
 func shortcut(parent: Control,key: String,title: String) -> HBoxContainer:
 	var row=apps.row(parent)
@@ -791,10 +820,10 @@ func refresh_inventory_detail():
 		inventory_count.text="%02d  /  60"%occupied
 	for slots in [inventory_bag_slots,inventory_quick_slots]:
 		for slot in slots: slot.mark(available and slot.item==selected_item)
-	quick_legend.visible=inv.quick.any(func(item):return not item.is_empty())
-	var pocket=inv.quick.find(selected_item) if available else -1
-	pocket_hint.visible=available
-	pocket_hint.text=("1 – 6 指定快捷格" if pocket<0 else "%d 号格 · 1 – 6 换位"%(pocket+1))+"    G 放下一件"
+	for slot in inventory_quick_slots:
+		slot.offer(selected_item if inspect and available and slot.item.is_empty() else "")
+	quick_legend.visible=available or inv.quick.any(func(item):return not item.is_empty())
+	pocket_hint.stock(available,inv.quick.find(selected_item) if available else -1)
 	inventory_detail.text=inv.receipt_title(selected_item)+"  ×"+str(held[selected_item]) if available else "选择物品"
 	if available and selected_item=="powerbank": inventory_detail.text="充电宝  ×"+str(held[selected_item])
 	inventory_use.visible=available and inv.has_inventory_use(selected_item)
@@ -806,6 +835,7 @@ func refresh_inventory_detail():
 		waiting=maxf(0.,float(end)-float(c.public.total_time))
 	inventory_use.disabled=waiting>0
 	context_use.visible=inventory_use.visible and not inventory_use.disabled
+	inventory_drop.visible=inspect and available and inv.can_drop(selected_item)
 	var player=c.game.local_player
 	var equipped: String=player.inventory.equipped if is_instance_valid(player) else ""
 	var use_id: StringName=&"use"
@@ -822,11 +852,11 @@ func refresh_inventory_detail():
 		"lure" when not c.active: use_label="放置录音机"
 		"detector" when not c.active: use_label="扫描附近"
 		"badge" when not c.active: use_label="出示工作证"
-		"case" when not c.active: use_label="放到脚下"
+		"tool" when not c.active: use_label="驱散异常" if player.role==1 else "为终端补电"
 		"fuse" when not c.active:
 			use_id=&"stow" if equipped=="fuse" else &"equip"
 			use_label="收起保险丝" if equipped=="fuse" else "拿出保险丝"
-		"tapes" when not c.active: use_id=&"read"; use_label="回放下一盘" if c.game.local_player.inventory.tape_ids.size()>1 else "回放录音"
+		"tapes" when not c.active: use_id=&"read"; use_label="选带回放"
 		"flashlight":
 			use_id=&"stow" if equipped=="flashlight" else &"equip"
 			use_label="收起手电筒" if equipped=="flashlight" else "拿出手电筒"

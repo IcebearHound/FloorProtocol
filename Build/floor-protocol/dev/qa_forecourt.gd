@@ -8,6 +8,29 @@ var sounds={}
 var choices=false
 var popup=false
 
+# Measure the actual phone after its navigation button has framed the
+# walked leg. A close-up must separate the approach from the player;
+# on the way home the whole long route must still fit on one sheet.
+func capture_endpoint(tag: String="endpoint"):
+	await super.capture_endpoint(tag)
+	if not (tag.begins_with("fuel-leg-") and tag.ends_with("-map") or tag in ["fuel-map-cart","fuel-map-charge"]): return
+	var view
+	for child in c.panel_body.find_children("*","Control",true,false):
+		if child.get_script()==preload("res://scripts/campaign/phone_map.gd"): view=child; break
+	if not check(is_instance_valid(view) and view.is_visible_in_tree() and not view.route_points.is_empty(),"live forecourt map: "+tag): return
+	var feet=c.map.to_local(p.global_position)
+	var goal=view.route_points[-1]
+	var here=view.screen_point(Vector2(feet.x,feet.z))
+	var there=view.screen_point(Vector2(goal.x,goal.z))
+	var area=Rect2(Vector2(14,view.HEADER+14),view.size-Vector2(28,view.HEADER+28))
+	print("FOREFRAME ",tag," zoom=",view.zoom," start=",here," goal=",there," separation=",here.distance_to(there))
+	check(area.has_point(here) and area.has_point(there),"both ends visible: "+tag)
+	if tag=="fuel-map-charge":
+		check(view.zoom<=3.25,"return trip uses the street sheet")
+	else:
+		check(view.fuel_visit() and view.zoom>3.25 and view.factor()>=10.,"local plan is drawn: "+tag)
+		check(here.distance_to(there)>32.,"two leg symbols have clearance: "+tag)
+
 func snap(tag: String):
 	if not shots.has(tag):
 		shots[tag]=true; capture_endpoint(tag)

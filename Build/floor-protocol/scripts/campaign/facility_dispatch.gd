@@ -1,6 +1,7 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## A live landing, not a cutscene. The visitor occupies only the shallow
 ## recess behind the leaves. The actual call station and exit checks stay put.
+const Leaf=preload("res://scripts/campaign/dispatch_leaf.gd")
 const Car=preload("res://scripts/campaign/dispatch_car.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 var cabin=Car.new()
@@ -13,6 +14,7 @@ const Tape=preload("res://scripts/campaign/safe07_echo_tape.gd")
 const Signals=preload("res://scripts/facility_signals.gd")
 const STOP=Color("ff734c")
 const BRASS=Color("ad8962")
+const PULL_SHUT=1.57
 const JAM=2.25
 var chapter
 var leaves=[]
@@ -51,25 +53,14 @@ func build(c):
 	backing=plate(self,Vector3(0,1.37,-.39),Vector3(3.05,2.74,.11),INK)
 	plate(self,Vector3(0,.025,.014),Vector3(3.14,.05,.41),TRIM)
 	for i in 4: plate(self,Vector3(0,.052,-.083+i*.071),Vector3(2.99,.007,.019),INK)
-	var steel=world.mat("788586",.36,.52)
-	steel.albedo_texture=preload("res://assets/textures/plaster.jpg")
 	var jamb=world.mat("465353",.52,.55)
 	for side in [-1,1]:
 		var leaf=mount(self,Vector3(.69*side,1.37,.012))
 		leaves.append(leaf)
-		var panel=plate(leaf,Vector3.ZERO,Vector3(1.37,2.68,.074),CAST); panel.material_override=steel
-		plate(leaf,Vector3(-side*.66,0,.044),Vector3(.034,2.68,.027),INK)
-		plate(leaf,Vector3(-side*.619,0,.043),Vector3(.016,2.68,.015),TRIM)
-		for y in [-1.066,.83]:
-			plate(leaf,Vector3(0,y,.044),Vector3(1.21,.017,.015),INK)
+		Leaf.fit(leaf,side)
 		Wayfinding.enamel(leaf,Vector3(0,-.185,.046),Vector3(1.217,.224,.019),Color("a32f23"))
-		plate(leaf,Vector3(0,-.308,.046),Vector3(1.217,.016,.017),BRASS)
 		print_on(leaf,Vector3(-side*.274,-.191,.059),"隔 离 区" if side<0 else "严 禁 进 入",.109,Color("e1d9b8"))
 		Wayfinding.emblem(leaf,Vector3(side*.095,-.185,.06),"lock" if side<0 else "no_entry",.161,Color("e1d9b8"))
-		for i in 4:
-			plate(leaf,Vector3(side*(.258+i*.083),-.186,.059),Vector3(.036,.146,.007),BRASS).rotation.z=side*.41
-		for line in 7:
-			plate(leaf,Vector3(0,-.87+.052*line,.045),Vector3(.54,.018,.008),INK)
 		# The sleeves occlude the sliding leaves when the cab is visible.
 		var post=plate(self,Vector3(side*1.608,1.38,.014),Vector3(.46,2.76,.34),CAST)
 		post.material_override=jamb
@@ -79,8 +70,7 @@ func build(c):
 			var lamp=plate(self,Vector3(side*1.417,y,.223),Vector3(.022,.318,.014),PAPER)
 			lamps.append(lit(lamp,STOP))
 		plate(self,Vector3(side*2.372,1.38,.119),Vector3(1.088,2.76,.069),CAST).material_override=jamb
-		for j in 4:
-			plate(self,Vector3(side*2.37,.19+j*.043,.158),Vector3(.878,.018,.016),INK)
+	Leaf.kick_grilles(self)
 	plate(self,Vector3(0,2.76,.009),Vector3(3.7,.302,.362),INK)
 	plate(self,Vector3(0,2.62,.154),Vector3(3.42,.031,.092),TRIM)
 	car=print_on(self,Vector3(.14,2.768,.203),"07",.189,STOP)
@@ -190,7 +180,7 @@ func reveal(t: float):
 		pocket.show(); inside.show()
 	var lift=smoothstep(.22,1.04,t)
 	var turn=smoothstep(.85,1.55,t)
-	var gap=.418*(1.-smoothstep(1.57,JAM,t))
+	var gap=.418*(1.-smoothstep(PULL_SHUT,JAM,t))
 	leaves[0].position.x=-.69-gap; leaves[1].position.x=.69+gap
 	visitor.body.rotation.y=lerpf(.39,.055,turn)
 	visitor.body.animation.seek(3.4,true)
@@ -224,11 +214,12 @@ func _process(_delta):
 	var fresh=chapter.public.get("evidence",{}).has("morning_return") and t<JAM and is_instance_valid(pocket)
 	if fresh and elapsed<0 and t<.4: game.sound.spatial("switch",global_position,-11)
 	if fresh:
+		if elapsed>=0.: Car.travel_sound(game.sound,elapsed,t,PULL_SHUT,JAM-PULL_SHUT)
 		reveal(t)
 	elif not visitor.is_empty():
 		leaves[0].position.x=-.69; leaves[1].position.x=.69
 		visitor.clear(); pocket.hide(); pocket.queue_free(); inside.hide()
-		if t<JAM+.28: game.sound.spatial("locker_rattle",global_position,-9)
+	if elapsed>=0.: Car.called_sound(game.sound,s,elapsed)
 	update_sign(s)
 	sync_car(s)
 	beam.light_energy=.37 if working else .46+1.68*maxf(0.,1.-absf(t-JAM)*3.)+.11*sin(t*4.2)

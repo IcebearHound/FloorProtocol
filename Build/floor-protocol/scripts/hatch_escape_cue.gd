@@ -2,6 +2,7 @@ extends Control
 ## A physical direction and two faint upcoming grips. The meter follows
 ## replicated effort, not the local key timer, including a partner’s help.
 const FACE=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Pad=preload("res://scripts/pad_caps.gd")
 const DONE=Color("92e3c5")
 const NOW=Color("ffd193")
 const DIM=Color("a8b4ae")
@@ -22,9 +23,10 @@ func aid_key(key: String,y: float,action: String,cost: bool=false):
 	var ink=DONE if pressed else NOW
 	draw_rect(Rect2(0,y,295 if cost else 226,51),DARK)
 	var cap=Rect2(10,y+8,35,35)
-	if pressed: draw_rect(cap,ink)
-	else: draw_rect(cap,ink,false,1.5,true)
-	draw_string(FACE,Vector2(10,y+33),key,HORIZONTAL_ALIGNMENT_CENTER,35,20,DARK if pressed else ink)
+	if not Pad.draw(self,cap,key,ink,pressed):
+		if pressed: draw_rect(cap,ink)
+		else: draw_rect(cap,ink,false,1.5,true)
+		draw_string(FACE,Vector2(10,y+33),key,HORIZONTAL_ALIGNMENT_CENTER,35,20,DARK if pressed else ink)
 	draw_string(FACE,Vector2(59,y+32),action,HORIZONTAL_ALIGNMENT_LEFT,-1,19,ink if pressed else Color("edece3"))
 	if cost:
 		preload("res://scripts/item_icons.gd").draw(self,"parts",Rect2(217,y+8,35,35))
@@ -32,12 +34,15 @@ func aid_key(key: String,y: float,action: String,cost: bool=false):
 
 func switch_mode(cx: float,hold: bool,started: bool):
 	var label="换成方向键" if hold else "换成长按 E"
+	if Pad.active and not Pad.cursor: label="换成左摇杆" if hold else "换成长按 RT"
 	if started: label+=" · 重来这一步"
 	var width=FACE.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x
 	var x=cx-(width+36.)*.5
 	draw_rect(Rect2(x,123,25,23),DARK)
 	draw_rect(Rect2(x,123,25,23),DIM,false,1.,true)
-	draw_string(FACE,Vector2(x,141),"H",HORIZONTAL_ALIGNMENT_CENTER,25,17,Color.WHITE)
+	if Pad.active and not Pad.cursor: Pad.glyph(self,Rect2(x,123,25,23),"Y",Color.WHITE)
+	else:
+		draw_string(FACE,Vector2(x,141),"H",HORIZONTAL_ALIGNMENT_CENTER,25,17,Color.WHITE)
 	words(Vector2(cx+18,141),label,17,Color("d4d9cf"))
 
 func load_gauge(cx: float):
@@ -87,6 +92,8 @@ func _draw():
 		if i<phase:
 			draw_polyline(PackedVector2Array([center+Vector2(-9,0),center+Vector2(-3,6),center+Vector2(10,-7)]),ink,3.4,true)
 		elif hold:
+			var half=radius*.65
+			if Pad.draw(self,Rect2(center-Vector2.ONE*half,Vector2.ONE*half*2.),"E",ink): continue
 			words(center+Vector2(0,9 if i==phase else 6),"E",27 if i==phase else 18,ink)
 		else:
 			var to=[Vector2.LEFT,Vector2.UP,Vector2.RIGHT][i]
@@ -99,6 +106,11 @@ func _draw():
 	if wrong: instruction="只按一个方向" if data.get("conflict",false) else "换方向"
 	elif data.status=="active": instruction=data.title
 	elif data.status=="paused": instruction="继续按住 E" if hold else "继续按住方向键"
+	if Pad.active and not Pad.cursor:
+		if hold: instruction="按住 RT 不放" if data.status!="active" else instruction
+		else:
+			var to=["向左","向上","向右"][phase]
+			instruction=("松开后，" if wrong else "")+"左摇杆"+to+"推住"
 	words(Vector2(cx,110),instruction,22,color)
 	switch_mode(cx,hold,t>0.)
 	load_gauge(cx)

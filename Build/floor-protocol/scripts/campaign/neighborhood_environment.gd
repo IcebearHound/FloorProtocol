@@ -90,6 +90,9 @@ func update_v6(c):
 		lamps.install(c.map,c.home_lighting.LAYER)
 		weather=preload("res://scripts/campaign/street_weather.gd").new()
 		weather.mount(c)
+		var booth=c.map.get_node_or_null("Buildings/SecurityBooth")
+		if booth and booth.has_node("ServiceDoor/SideLeaf") and not booth.has_node("SecondVisitor"):
+			preload("res://scripts/campaign/second_visitor.gd").new().mount(c,booth)
 		var tower=c.map.get_node_or_null("Buildings/T08/flat_Lshape_vertical_stripes")
 		if tower:
 			preload("res://scripts/campaign/seventh_window.gd").new().mount(c,tower)
@@ -201,4 +204,3 @@ func noise(seed_value: int,frequency: float,size: int) -> NoiseTexture2D:
 	var n=FastNoiseLite.new(); n.seed=seed_value; n.frequency=frequency
 	var t=NoiseTexture2D.new(); t.width=size; t.height=size; t.seamless=true; t.noise=n
 	return t
-

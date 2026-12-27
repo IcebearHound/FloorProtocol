@@ -288,6 +288,36 @@ func motion():
 	print("ENEMY_MIX channel power left=",left," right=",right)
 	stop()
 
+func behind_the_deck():
+	# Play the actual first line, not pink noise. A stereo fold-down of the
+	# voice must not replace the close warning behind the right shoulder.
+	var deck=preload("res://scripts/shift_recorder.gd").new()
+	deck.install(c)
+	var taps={}
+	for name in ["Master","Voice","SFX"]:
+		var bus=AudioServer.get_bus_index(name)
+		var tap=AudioEffectCapture.new()
+		tap.buffer_length=3.
+		AudioServer.add_bus_effect(bus,tap)
+		taps[name]=tap
+	var source=body(1.65)
+	source.position.z=1.2
+	deck.load_side(0,true)
+	deck.locate(.35)
+	fx.spatial("enemy_listener_strike",source.global_position+Cast.HEIGHT,-10.,source)
+	var both=await sample(taps.Master,.54)
+	var speech=await sample(taps.Voice,.48)
+	var behind=await sample(taps.SFX,.48)
+	check(deck.voice.playing and speech.x>.0001 and speech.x>speech.y*.99 and speech.y>speech.x*.99,"original speech stays centered during the attack")
+	check(behind.y>behind.x*1.75 and behind.y>speech.y*.0125,"near strike still carries direction over the recording")
+	check(both.y>both.x and both.x>speech.x*.5,"the two signals reach the listener together")
+	print("DECK_MIX original=",speech," strike=",behind," master=",both)
+	for name in taps:
+		var bus=AudioServer.get_bus_index(name)
+		AudioServer.remove_bus_effect(bus,AudioServer.get_bus_effect_count(bus)-1)
+	deck.free()
+	stop()
+
 func run():
 	Engine.max_fps=60
 	root.audio_listener_enable_3d=true
@@ -306,6 +336,7 @@ func run():
 		ward()
 		weather()
 		await motion()
+		await behind_the_deck()
 	room.monitoring.free()
 	room.free()
 	await process_frame

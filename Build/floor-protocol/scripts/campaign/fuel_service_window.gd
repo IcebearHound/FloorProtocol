@@ -13,6 +13,7 @@ static func install(map: Node3D,offset: Vector3):
 	b.glazing(map,host)
 	b.counter(map,host)
 	b.workstation(map,host)
+	preload("res://scripts/campaign/till_boom.gd").install(map,host)
 
 # Reuse imported vertices, atlases and finishes, never the donor's collision,
 # scripts or shop-specific visibility. Centre before fitting to a new rebate.

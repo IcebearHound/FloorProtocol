@@ -130,7 +130,7 @@ func page(index: int,hint: String,pages: Control):
 		transition.tween_property(caption,"modulate:a",1.,.21).from(.32)
 		game.sound.ui("tab",&"settings")
 	current=index
-	symbol.texture=Plate.Glyphs.icon(["声音","显示与亮度","操作与辅助","字幕大小","画质","街区阴影"][index])
+	symbol.texture=Plate.Glyphs.icon(["声音","显示与亮度","操作与辅助","字幕大小","画质","街区阴影","手柄"][index])
 	explain(hint,"","")
 
 func explain(details: String,load_hint: String,subject: String):

@@ -16,6 +16,7 @@ var photos=[]
 var selected=""
 var avatar_was_visible=false
 var selfie_actor: Node3D
+var portrait=preload("res://scripts/campaign/phone_portrait.gd").new()
 var heat_pairs=[]
 var thermal_stage: Node3D
 var thermal_materials={}
@@ -105,6 +106,7 @@ func command(key: Key):
 			thermal=not thermal; switch_mode(); phone.c.game.sound.ui("tab")
 		KEY_C:
 			generation+=1; busy=false; front=not front; bearing=Vector2.ZERO
+			if not front: portrait.clear()
 			update_fov(); update_camera(); phone.c.game.sound.ui("tab")
 		KEY_Z:
 			generation+=1; busy=false
@@ -115,7 +117,7 @@ func command(key: Key):
 
 func update_fov():
 	# A wider front lens fits a face at arm's length.
-	camera.fov=(88.0 if front else 65.0)/zoom
+	camera.fov=(72.0 if front else 65.0)/zoom
 
 func resize_sensor():
 	if not is_instance_valid(view): return
@@ -341,7 +343,7 @@ func update_camera():
 		if is_instance_valid(handset):
 			camera.global_transform=handset.front_camera_pose()
 			# Frame the face from the lens, not the forward axis of the wrist.
-			var target=source.global_position+Vector3.UP*.012
+			var target=portrait.focus if portrait.focus.is_finite() else source.global_position+Vector3.UP*.012
 			var to_face=target-camera.global_position
 			if to_face.length_squared()>.01 and to_face.normalized().dot(-camera.global_basis.z)>.72:
 				camera.look_at(target,Vector3.UP)
@@ -357,6 +359,7 @@ func _process(delta):
 		var c=phone.c; var p=c.game.local_player
 		if not c.enabled or c.game.phase!="playing" or not is_instance_valid(p) or p.captured or p.downed or p.death_until>c.game.state.get("elapsed",0) or c.game.ui_block or not c.actions.talking.is_empty():
 			stop(); return
+		if front: portrait.advance(p,delta)
 		resize_sensor()
 		if scanning:
 			if not phone.online(): phone.open("juxin",false); return
@@ -386,6 +389,7 @@ func _process(delta):
 	update_camera()
 
 func stop():
+	portrait.clear()
 	if is_instance_valid(scan_ui):
 		scan_ui.dismiss()
 		phone.device.dismiss(false); phone.backdrop.hide()
@@ -407,6 +411,14 @@ func release_sensors():
 		if is_instance_valid(sensor.view): sensor.view.queue_free()
 	sensors.clear(); source_world=null; source_roots.clear(); thermal_materials.clear(); pair_revision=Vector2i(-1,-1)
 
+func rear_frame() -> Array:
+	var frame=[]
+	if not front:
+		var pose=camera.get_camera_transform()
+		for axis in [pose.origin,pose.basis.z,pose.basis.y]:
+			frame.append_array([axis.x,axis.y,axis.z])
+	return frame
+
 func capture():
 	if busy or scanning or not is_instance_valid(finder) or not is_instance_valid(view): return
 	if photos.size()>=60: finder.notify("相册已满，请先删除照片",true); phone.c.game.sound.ui("error"); return
@@ -427,17 +439,12 @@ func capture():
 	if token!=generation or not is_instance_valid(view): return
 	var picture=captured_view.get_texture().get_image()
 	# Record the actual sensor (including free look), not the player's feet.
-	var frame=[]
-	if not front:
-		var pose=camera.get_camera_transform()
-		for axis in [pose.origin,pose.basis.z,pose.basis.y]:
-			frame.append_array([axis.x,axis.y,axis.z])
-	var problem=store_picture(picture,"前置" if front else "后置",thermal,zoom,frame)
+	var problem=store_picture(picture,"前置" if front else "后置",thermal,zoom,rear_frame())
 	if not problem.is_empty():
 		finder.notify(problem,true); phone.c.game.sound.ui("error")
 	else:
-		finder.thumbnail(picture)
-		finder.notify("已存入相册  ·  "+str(photos.front().time)); phone.c.game.sound.ui("confirm")
+		finder.saved(picture)
+		phone.c.game.sound.ui("confirm")
 		saved_flash.color.a=.58; saved_flash.create_tween().tween_property(saved_flash,"color:a",0.0,.18)
 	busy=false; finder.refresh()
 

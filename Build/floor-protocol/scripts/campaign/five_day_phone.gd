@@ -128,6 +128,8 @@ func contact(phone,full: bool=false,standalone: bool=false) -> bool:
 		if key in Receiver.CONTACTS and not c.five_day.interaction.automatic(f.event,task):
 			chosen=task; break
 	var done=full and f.event=="D1-04" and call.get("phase","")=="complete"
+	if f.event=="D2-04" and chosen.is_empty() and c.five_day.alley.offer():
+		chosen={"id":"onsite","title":"回拨周师傅，询问如何验电"}
 	if chosen.is_empty() and not done: return false
 	var receiver=Receiver.new()
 	c.panel_body.add_child(receiver)
@@ -212,6 +214,9 @@ func next_sheet(apps,f: Dictionary):
 	for task in options: task_row(apps,detail,f,task,false)
 
 func task_row(apps,parent: Control,f: Dictionary,task: Dictionary,compact: bool):
+	if (f.event=="D3-05" and task.id=="rest") or (f.event=="D3-06" and task.id=="dispose"):
+		task=task.duplicate()
+		task.station=Rules.guide_station(f,task)
 	var words=Rules.field_action(c.public,task,c.game.multiplayer.get_unique_id())
 	var notes=[]
 	var button=func(label: String,callback: Callable):

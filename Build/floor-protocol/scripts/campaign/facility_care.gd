@@ -34,6 +34,7 @@ static func use_pack(g,p):
 	if p.supplies.aid==0 and p.inventory.equipped=="aid": p.inventory.equipped="none"
 	g.state.supplies_used+=1
 	apply(g,p,PACK)
+	g.campaign.introduce_items(p.peer_id,[{"key":"aid","flow":"treat","health":ceili(p.health),"n":ceili(p.exposure)}])
 
 static func apply(g,p,amount: int):
 	p.health=minf(p.max_health(),p.health+amount)

@@ -2,6 +2,7 @@ extends Control
 ## Optical rim and physical shortcuts for the real door camera. Selection,
 ## disabled entries and submission stay with the same dialogue choices.
 const GOLD=Color("ffcf91")
+const Pad=preload("res://scripts/pad_caps.gd")
 const WHITE=Color("f1ecdf")
 const QUIET=Color("b8b6ac")
 var camera: Camera3D
@@ -27,6 +28,7 @@ signal phone_requested
 
 func _ready():
 	name="DoorLens"
+	Pad.watch(queue_redraw)
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	frame=ColorRect.new()
@@ -100,10 +102,21 @@ func _process(delta):
 		entry=minf(1.,entry+delta*6.)
 		frame.material.set_shader_parameter("aperture",entry)
 
+func response_cap(index: int) -> String:
+	if not Pad.active: return "E" if choices.rows.size()==2 else str(index+1)
+	if choices.rows[index].get("disabled",false): return "—"
+	if choices.selected==index or choices.rows.size()==2: return "RT"
+	return "十字←" if index<choices.selected else "十字→"
+
+func key_width(cap: String,index: int) -> float:
+	# Changing the selection must not move the neighbouring mouse targets.
+	if Pad.active and index>=0 and choices.rows.size()>2: cap="十字→"
+	return maxf(34.,get_theme_default_font().get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+17.)
+
 func action(x: float,y: float,cap: String,words: String,index: int,active: bool,disabled: bool=false):
 	var font=get_theme_default_font()
 	var fs=23 if index>=0 else 19
-	var keyw=maxf(34.,font.get_string_size(cap,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+17.)
+	var keyw=key_width(cap,index)
 	var width=keyw+13.+font.get_string_size(words,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).x
 	var hit=Rect2(x-14,y-29,width+28.,58.)
 	hitboxes.append([hit,index])
@@ -126,19 +139,24 @@ func _draw():
 	var line=Color("c9bda53b")
 	draw_line(Vector2(48,y-47),Vector2(size.x-48,y-47),line,1.)
 	var lit=hovered if hovered!=-1 else primary if not zoom else -1
-	action(55,y,"Q","回到门前" if primary==-2 else "玄关座机 · 07" if primary==-4 else "离开",-2,lit==-2)
-	action(size.x-207,y,"Shift","看登记表" if is_instance_valid(register) else "对尾号" if comparing else "贴近看",-3,zoom or lit==-3)
+	action(55,y,"X" if Pad.active else "Q","回到门前" if primary==-2 else "玄关座机 · 07" if primary==-4 else "离开",-2,lit==-2)
+	action(size.x-207,y,"LT" if Pad.active else "Shift","看登记表" if is_instance_valid(register) else "对尾号" if comparing else "贴近看",-3,zoom or lit==-3)
 	var count=choices.rows.size()-1
 	if count<=0:
-		if phone: action(size.x*.5-85.,y,"Tab","查物业号码" if primary==-4 else "拿出手机",-4,lit==-4)
+		if phone: action(size.x*.5-85.,y,"LB" if Pad.active else "Tab","查物业号码" if primary==-4 else "拿出手机",-4,lit==-4)
 		return
 	var total=0.
-	for i in count: total+=47.+font.get_string_size(choices.rows[i].text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
-	var x=(size.x-total-70.*(count-1))*.5
+	var widths=[]
+	for i in count:
+		var width=key_width(response_cap(i),i)+13.+font.get_string_size(choices.rows[i].text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
+		widths.append(width)
+		total+=width
+	var gap=clampf((size.x-total-464.)/maxi(1,count-1),30.,70.)
+	var x=(size.x-total-gap*(count-1))*.5
 	for i in count:
 		var row=choices.rows[i]
-		action(x,y,"E" if count==1 else str(i+1),row.text,i,i==choices.selected and hovered>=-1,row.get("disabled",false))
-		x+=117.+font.get_string_size(row.text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
+		action(x,y,response_cap(i),row.text,i,i==choices.selected and hovered>=-1,row.get("disabled",false))
+		x+=widths[i]+gap
 
 func activate(index: int):
 	if index>=0 and index<choices.rows.size() and not choices.rows[index].get("disabled",false):

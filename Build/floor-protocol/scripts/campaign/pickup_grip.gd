@@ -2,6 +2,7 @@ extends Control
 ## One contextual shortcut, never a second inventory. Only the authoritative
 ## equipment change turns the amber key into a check.
 const Ink=preload("res://scripts/registry_skin.gd")
+const Pad=preload("res://scripts/pad_caps.gd")
 const LIFE=5400
 const SETTLE=780
 const GOLD=Color("ffbf83")
@@ -16,13 +17,59 @@ var ready_once=false
 var raised=false
 var requested=false
 
+# When the reticle is on the very same carton, keep the persistent E
+# key and its temporary T alternate under one verb. T's clock keeps
+# running both here and when the player looks away from the scales.
+const CARTON="抱起包裹"
+var docked=false
+
+func join_offer(value: String) -> bool:
+	var next=visible and item=="parcel" and not raised and not requested and value=="[ E ] "+CARTON
+	if next!=docked:
+		docked=next
+		queue_redraw()
+	return docked
+
+class CounterKeys extends Control:
+	var ticket
+	func _init(offer):
+		ticket=offer
+		custom_minimum_size=Vector2(238,52)
+		mouse_filter=MOUSE_FILTER_IGNORE
+		Pad.watch(refresh_keys)
+		refresh_keys()
+	func refresh_keys():
+		accessibility_name=Pad.label("E")+" 或 "+Pad.label("T")+"  "+CARTON
+		queue_redraw()
+	func _draw():
+		if not is_instance_valid(ticket): return
+		draw_rect(Rect2(0,0,238,52),Color("0c1014ed"))
+		if ticket.art:
+			var side=ticket.art.get_size()
+			side*=41./maxf(side.x,side.y)
+			draw_texture_rect(ticket.art,Rect2(Vector2(26,26)-side*.5,side),false)
+		if not Pad.draw(self,Rect2(53,10,32,32),"E",GOLD,true):
+			draw_rect(Rect2(53,10,32,32),GOLD)
+			draw_string(Ink.BODY,Vector2(53,32),"E",HORIZONTAL_ALIGNMENT_CENTER,32,17,Color("1b1614"))
+		draw_line(Vector2(91,33),Vector2(98,19),Color(Ink.MUTED,.72),1.3,true)
+		if not Pad.draw(self,Rect2(104,10,32,32),"T",Ink.INK):
+			draw_rect(Rect2(104,10,32,32),Color(Ink.MUTED,.8),false,1.)
+			draw_string(Ink.BODY,Vector2(104,32),"T",HORIZONTAL_ALIGNMENT_CENTER,32,17,Ink.INK)
+		draw_rect(Rect2(104,40,32.*(1.-float(ticket.elapsed)/LIFE),2),GOLD)
+		draw_string(Ink.BODY,Vector2(148,33),CARTON,HORIZONTAL_ALIGNMENT_LEFT,-1,19,Ink.INK)
+
+func counter_keys() -> Control:
+	return CounterKeys.new(self)
+
 func _init():
 	name="PickupGrip"
+	Pad.watch(queue_redraw)
 	mouse_filter=MOUSE_FILTER_IGNORE
 	hide()
 
 func offer(entry: Dictionary,label: String,icon: Texture2D,now: int):
 	hide()
+	docked=false
 	item=entry.key; title=label; art=icon; quantity=int(entry.count)
 	elapsed=0; last_tick=now; ready_once=false; raised=false; requested=false
 	set_anchors_preset(Control.PRESET_CENTER_RIGHT)
@@ -30,7 +77,7 @@ func offer(entry: Dictionary,label: String,icon: Texture2D,now: int):
 	offset_top=-50; offset_bottom=46
 
 func clear():
-	hide(); item=""; art=null
+	hide(); item=""; art=null; docked=false
 
 static func allowed(c) -> bool:
 	var p=c.game.local_player
@@ -78,6 +125,7 @@ func input(c,event: InputEvent) -> bool:
 	return true
 
 func _draw():
+	if docked: return
 	var accent=MINT if raised else GOLD
 	var dark=Color("121619")
 	draw_rect(Rect2(0,0,292,96),Color("101418ed"))
@@ -96,9 +144,9 @@ func _draw():
 	if quantity>1: draw_string(Ink.INDEX,Vector2(67,81),"×"+str(quantity),HORIZONTAL_ALIGNMENT_LEFT,-1,16,accent)
 	if raised:
 		draw_polyline(PackedVector2Array([Vector2(106,63),Vector2(113,70),Vector2(128,54)]),accent,3,true)
-	elif not requested:
+	elif not requested and not Pad.draw(self,Rect2(103,48,28,28),"T",accent,true):
 		draw_rect(Rect2(103,48,28,28),accent)
 		draw_string(Ink.INDEX,Vector2(103,69),"T",HORIZONTAL_ALIGNMENT_CENTER,28,19,dark)
-	var verb="抱起包裹" if item=="parcel" else "拿在手里"
+	var verb=CARTON if item=="parcel" else "拿在手里"
 	draw_string(Ink.BODY,Vector2(141,69),"已拿起" if raised else ("拿取中" if requested else verb),HORIZONTAL_ALIGNMENT_LEFT,-1,16,accent)
 	if not raised: draw_rect(Rect2(3,94,289*(1.0-float(elapsed)/LIFE),2),GOLD)

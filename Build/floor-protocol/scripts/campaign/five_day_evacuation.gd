@@ -33,6 +33,7 @@ var bar: StaticBody3D
 var threshold: MeshInstance3D
 var train_frame: Node3D
 var windows
+var keepsake
 var transit_masks={}
 var train_parts=[]
 var last_offset=0.0
@@ -225,6 +226,8 @@ func build_train():
 	preload("res://scripts/campaign/line_fittings.gd").carriage(train_frame,center,0.)
 	windows=preload("res://scripts/campaign/rain_carriage.gd").new()
 	windows.install(self,center)
+	keepsake=preload("res://scripts/campaign/carriage_keepsake.gd").new()
+	keepsake.install(train_frame,center)
 func collision_for(mesh: MeshInstance3D):
 	var body=StaticBody3D.new(); mesh.add_child(body); var shape=CollisionShape3D.new(); body.add_child(shape); shape.shape=mesh.mesh.create_trimesh_shape()
 	return body
@@ -522,6 +525,7 @@ func visuals(delta: float=0):
 	var opening=1.0 if Checks.boarding_cleared(c.public.five_day) and not s.get("boarded",false) else 0.0
 	if not doors_initialized: door_open=opening; doors_initialized=true
 	elif not c.paused: door_open=move_toward(door_open,opening,maxf(0,delta)*1.25)
+	if visible: keepsake.sync(float(s.get("ride_seconds",0.)),door_open)
 	for leaf in train_doors:
 		var door_position=leaf.closed+Vector3(leaf.side*.74*door_open if leaf.boarding else 0.0,0,0)
 		if leaf.node.position!=door_position: leaf.node.position=door_position
@@ -572,7 +576,7 @@ func restore():
 	if is_instance_valid(stranger): stranger.queue_free()
 	stranger=null
 	if is_instance_valid(windows): windows.stop()
-	windows=null
+	windows=null; keepsake=null
 	lane=null; transfer=null
 	receiver.restore()
 	ride.restore()

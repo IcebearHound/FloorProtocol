@@ -74,8 +74,14 @@ func receipt_title(key: String) -> String:
 	return item_title(key)+(" · BP-"+str(number) if number else "")
 func has_inventory_use(key: String) -> bool:
 	if not c.active:
+		# Drop has its own button and G. Secondary fire must never strand
+		# the mission case when a player means to examine it.
+		if key=="case": return false
+		var player=c.game.local_player
+		if not is_instance_valid(player): return false
+		if key=="terminal": return player.battery>0.
+		if key=="tool": return player.role==1 or player.battery<100.
 		if c.game.guidance.campaign_facility():
-			var player=c.game.local_player
 			if key=="aid": return preload("res://scripts/campaign/facility_care.gd").needed(player)
 			if key=="battery": return player.battery<=85
 			if key=="lure": return c.game.state.noise_at<=0 and not c.game.state.noise_active
@@ -250,7 +256,7 @@ func refresh_slots():
 			var items=quick if b.kind=="quick" else order
 			var item=items[b.slot_index] if b.slot_index<items.size() else ""
 			set_slot(b,item,int(cached_contents.get(item,0)),b.slot_index,b.kind)
-			if b.kind=="bag": b.visible=b.slot_index<maxi(24,ceili(order.size()/6.0)*6)
+			if b.kind=="bag": b.visible=b.slot_index<maxi(18 if b.pocket else 24,ceili(order.size()/6.0)*6)
 func make_slot(item: String,count: int,index: int,kind: String,dimensions: Vector2,lined:=false) -> Button:
 	var b=Slot.new(); b.inventory=self; b.item=item; b.slot_index=index; b.kind=kind; b.custom_minimum_size=dimensions
 	b.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
@@ -299,12 +305,25 @@ func bind_pocket(event: InputEventKey) -> bool:
 	return true
 
 func drop_selection(event: InputEvent) -> bool:
-	if c.modal_key!="handbook" or c.handbook.page!="inventory" or not c.panel.visible: return false
 	if not event is InputEventKey or event.echo or not event.pressed or event.alt_pressed or event.is_command_or_control_pressed(): return false
 	if (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_G: return false
+	return drop_selected()
+
+func can_drop(item: String) -> bool:
+	if item not in ["phone","powerbank"]: return true
+	var linked=c.phone_power.state().get("source","")=="bank"
+	if item=="phone": return c.phone_power.carried() and not linked
+	var p=c.game.local_player
+	return not linked or (is_instance_valid(p) and p.inventory.amount(item,p)>1)
+
+func drop_selected() -> bool:
+	if c.modal_key!="handbook" or c.handbook.page!="inventory" or not c.panel.visible: return false
+	var view=c.get_viewport()
+	if view.gui_get_focus_owner() is LineEdit: return false
 	var phone=c.handbook.phone
-	if c.get_viewport().gui_get_focus_owner() is LineEdit or phone.inventory_inspection.enlarged: return false
-	if contents().has(phone.selected_item): c.game.ground.send("ground_bag",phone.selected_item)
+	if view.gui_is_dragging() or phone.inventory_inspection.enlarged: return true
+	var item=phone.selected_item
+	if can_drop(item) and contents().has(item): c.game.ground.send("ground_bag",item)
 	return true
 
 func input(event: InputEvent) -> bool:

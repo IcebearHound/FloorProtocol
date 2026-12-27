@@ -9,6 +9,7 @@ const RecaptureMouse=preload("res://scripts/action_glyph_paths.gd")
 const FACILITY_RECAPTURE_AREA=Rect2(645,764,150,48)
 
 var backpack=preload("res://scripts/backpack_panel.gd").new()
+var recorder=preload("res://scripts/shift_recorder.gd").new()
 var game: Node
 var canvas: Control
 var pursuit_key: String = ""
@@ -45,6 +46,7 @@ var facility_release_texture: Texture2D
 
 func _ready():
 	backpack.hud=self
+	recorder.install(self)
 	layer=4
 	survival_overlay=preload("res://scripts/survival_overlay.gd").new()
 	survival_overlay.game=game
@@ -112,6 +114,7 @@ func menu_theme() -> Theme:
 	return theme
 
 func show_menu():
+	recorder.clear()
 	clear_menu()
 	close_modal(false)
 	feed.visible=false
@@ -123,6 +126,7 @@ func show_menu():
 	if is_instance_valid(game.menu_stage): game.menu_stage.present(self)
 
 func show_game():
+	recorder.clear()
 	clear_menu()
 	close_modal(false)
 	feed.visible=false
@@ -131,7 +135,12 @@ func toggle_rules():
 	rules_visible=not rules_visible
 	game.sound.ui("open" if rules_visible else "close")
 	rules_until=0
-	if rules_visible: game.pointer.suspend()
+	if rules_visible:
+		game.pointer.suspend()
+		var shift=preload("res://scripts/shift_log.gd")
+		if shift.standalone(game):
+			game.guidance.refresh()
+			shift.follow(game.guidance)
 	else: game.pointer.resume_from_ui()
 
 func toggle_pause():
@@ -355,9 +364,13 @@ func notify(message: String,duration: float=4):
 	notice_until=Time.get_ticks_msec()/1000.0+duration
 
 
+func grabbed() -> bool:
+	return game.phase=="playing" and game.state.has("grip") and is_instance_valid(game.local_player) and game.state.grip.get(game.local_player.peer_id,0.)>0. and is_instance_valid(game.campaign) and game.campaign.phone_facility.active()
+
 func _process(_delta):
 	sync_interaction_indicator()
 	backpack.sync_storage()
+	if (game.ui_block or backpack.visible) and grabbed(): game.campaign.phone_facility.break_away()
 	if backpack.visible and (game.phase!="playing" or not is_instance_valid(game.local_player) or game.local_player.captured or game.local_player.death_until>game.state.get("elapsed",0)): backpack.close(false)
 	now=Time.get_ticks_msec()/1000.0
 	canvas.scale=get_viewport().get_visible_rect().size/Vector2(1440,900)
@@ -407,7 +420,7 @@ func paragraph(pos: Vector2,value: String,width: float,font_size: int=18,color: 
 	p.draw(canvas.get_canvas_item(),pos,color)
 
 func facility_recapture_available() -> bool:
-	if game.phase!="playing" or not game.pointer.focused or game.pointer.engaged or game.pointer.blocked(): return false
+	if game.phase!="playing" or not game.pointer.focused or game.pointer.engaged or game.pointer.blocked() or preload("res://scripts/pad_motion.gd").active: return false
 	if not is_instance_valid(game.guidance) or not (game.guidance.campaign_facility() or game.state.get("metro",{}).has("escort")): return false
 	if game.campaign_loading.foreground_claimed or game.campaign.paused or game.campaign.failure: return false
 	var player=game.local_player
@@ -460,6 +473,7 @@ func _draw():
 	if now<notice_until and modal!=CAMPAIGN_OVERWRITE and not phone_up and not (game.phase=="playing" and is_instance_valid(game.reception) and game.reception.talking):
 		var y=98 if game.phase=="playing" else 31
 		if monitor_panel.visible: y=31
+		elif rules_visible and preload("res://scripts/shift_log.gd").standalone(game): y=744
 		if game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and is_instance_valid(game.local_player) and game.local_player.monitor: y=22
 		var width=564.
 		var left=422.

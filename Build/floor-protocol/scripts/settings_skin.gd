@@ -352,7 +352,7 @@ static func fader(slider: HSlider):
 class Fader extends Control:
 	var owner_slider: HSlider
 	func _draw():
-		var active=owner_slider.has_focus() or owner_slider.get_global_rect().has_point(get_global_mouse_position())
+		var active=owner_slider.has_focus() or get_viewport().gui_get_hovered_control()==owner_slider
 		var y=floorf(size.y*.5)
 		var gap=12.
 		var length=maxf(1.,size.x-gap*2.)

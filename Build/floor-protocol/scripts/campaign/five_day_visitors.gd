@@ -21,6 +21,7 @@ var repair_grip: SkeletonModifier3D
 var peek=preload("res://scripts/campaign/five_day_delivery_peek.gd").new()
 var shop_sequence=preload("res://scripts/campaign/five_day_shop_sequence.gd").new()
 var receipt: Node3D
+var clerk=preload("res://scripts/campaign/window_clerk.gd").new()
 var missing=[]
 var emergency_lamp: OmniLight3D
 var porch_fill: OmniLight3D
@@ -47,7 +48,7 @@ func setup(world):
 	c.targets.five_delivered_parcel.get_child(0).shape.size=Vector3(.663,.45,.44)
 	receipt=preload("res://scripts/campaign/till_ribbon.gd").new()
 	receipt.install(c,props)
-	emergency_lamp=OmniLight3D.new(); props.add_child(emergency_lamp); emergency_lamp.position=Space.point(c,"B05",Vector3(4.2,2.65,-76)); emergency_lamp.light_color=Color("ffd6a0"); emergency_lamp.light_energy=2.4; emergency_lamp.omni_range=7; emergency_lamp.hide()
+	emergency_lamp=preload("res://scripts/campaign/display_stock.gd").generator(props,c)
 
 func asset(key: String,length: float) -> Node3D:
 	var library=preload("res://scripts/asset_library.gd").new(); var object=library.instantiate(key); var b=library.bounds(object)
@@ -226,6 +227,7 @@ func visuals():
 	# neighbouring-window movement remain available at reduced light change.
 	emergency_lamp.light_energy=2.4*(1.0-.45*sin(PI*clampf(age/.55,0,1))) if age>=0 and age<.55 else 2.4
 	receipt.update(self,f,customer)
+	clerk.update(self,customer)
 	for key in ["shop_customer","fake_courier"]:
 		var actor=w.actors.get(key)
 		if not is_instance_valid(actor): continue

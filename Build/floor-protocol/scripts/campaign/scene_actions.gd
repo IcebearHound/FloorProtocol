@@ -34,7 +34,7 @@ var cache_time=-1
 
 func setup(chapter,screen: Control):
 	c=chapter
-	textbox=preload("res://scripts/dialogue/ev_textbox.gd").new(); textbox.name="EvMeshProCampaign"
+	textbox=preload("res://scripts/campaign/handset_caption.gd").new(); textbox.name="EvMeshProCampaign"
 	textbox.silent=true; textbox.voiced=false; textbox.field_subtitles=true
 	textbox.position=Vector2(200,575); textbox.size=Vector2(1040,0); textbox.bottom_limit=865; screen.add_child(textbox)
 	textbox.listen_to(c.game)
@@ -93,8 +93,10 @@ func offer_peephole(key: String) -> bool:
 	if not c.near_peephole(): return false
 	if not c.five_day.enabled(): return true
 	if c.public.flags.get("home_door_open",false): return false
-	if key=="home_door" or not c.five_day.visitor_gate(c.public,"home_door").is_empty(): return true
+	if not c.five_day.visitor_gate(c.public,"home_door").is_empty(): return true
 	var eye=c.game.local_player.camera
+	if -eye.global_basis.z.y<-.68: return false
+	if key=="home_door": return true
 	return -eye.global_basis.z.dot(eye.global_position.direction_to(c.targets.visitor.global_position))>.65
 
 func context_hints(key: String) -> String:
@@ -337,7 +339,7 @@ func response(option: Dictionary) -> String:
 		if option.value=="D4-02/water":
 			var quote=c.State.FiveDay.Run.quote(c.public,"water",c.game.players.size(),int(c.social.money()))
 			return "买"+quote.items+"　"+quote.price
-		if option.value=="D4-02/pickup": return "取设备包　"+str(c.public.five_day.local_order.number)
+		if option.value=="D4-02/pickup": return c.State.FiveDay.Run.pickup_text(c.public,c.game.players.size())
 		return REPLIES.get(option.value,option.text)
 	return option.text
 
@@ -665,6 +667,7 @@ func layout_handset_caption(community: bool):
 		handset_caption_layer={"z":textbox.z_index,"position":textbox.position,"size":textbox.size,"bottom":textbox.bottom_limit}
 	textbox.z_index=c.panel.z_index+1
 	if raised:
+		if textbox.beside(c.dialogue_audio,transcript_until,c.handbook.phone.device.rest.x): return
 		var call=c.handbook.page=="call"
 		var x=56. if call else 24.
 		var width=c.handbook.phone.device.rest.x-x-24.
@@ -672,6 +675,7 @@ func layout_handset_caption(community: bool):
 		textbox.size=Vector2(width,textbox.get_combined_minimum_size().y)
 		textbox.position=Vector2(x,minf(549. if call else 522.,textbox.get_parent().size.y-textbox.size.y-48.))
 	else:
+		textbox.leave_handset()
 		textbox.bottom_limit=handset_caption_layer.bottom
 		textbox.position=handset_caption_layer.position
 		textbox.size=handset_caption_layer.size
@@ -679,6 +683,7 @@ func layout_handset_caption(community: bool):
 func restore_handset_caption_layer():
 	if handset_caption_layer.is_empty(): return
 	if is_instance_valid(textbox):
+		textbox.leave_handset()
 		textbox.z_index=int(handset_caption_layer.z)
 		textbox.bottom_limit=handset_caption_layer.bottom
 		textbox.position=handset_caption_layer.position

@@ -77,6 +77,33 @@ func run():
 	marks.marker(here+Vector3(0,3.4,-.7),"机位",Color.WHITE,camera)
 	var high_arrow=marks.marker_shapes[0].get_child(0)
 	check(high_arrow.visible and Vector2.from_angle(high_arrow.rotation).y<-.9,"nearby overhead target stays above")
+	# Reproduce a pin at the train doorway as the completed-task receipt
+	# expands beneath the compass, then closes. Neither the camera nor
+	# the player's bearing has changed.
+	var hud=Control.new()
+	view.add_child(hud)
+	hud.position=Vector2(36,32); hud.size=Vector2(358,85)
+	var fixed=Markers.new()
+	fixed.set_process(false)
+	fixed.hide()
+	fixed.size=marks.size; fixed.chapter=marks.chapter
+	view.add_child(fixed)
+	var point=camera.project_position(Vector2(67,159),1.25)
+	for lines in [0,1,3,0]:
+		hud.size.y=85+lines*58
+		fixed.marker_labels.clear()
+		fixed.reserve_panel(hud)
+		for i in 4:
+			fixed.marker(point,"同伴 "+str(i),Color.SKY_BLUE,camera,Vector2.ZERO,"pin")
+			var badge=fixed.marker_labels[i]
+			var icon=fixed.marker_shapes[i]
+			check(not badge.bounds.intersects(hud.get_global_rect()),"pin clears dial, route and receipt")
+			check(badge.bounds.encloses(Rect2(icon.position-Vector2.ONE*14,Vector2.ONE*28)) and badge.bounds.end.y<fixed.size.y-110,"plate includes glyph and stays on screen")
+			for j in i: check(not badge.bounds.intersects(fixed.marker_labels[j].bounds),"independent pins at the same location")
+			if i==0 and lines==0: check(icon.position.distance_to(Vector2(67,159))<.01,"receipt clears without permanent empty space")
+	hud.hide(); fixed.reserve_panel(hud)
+	check(not fixed.reserved.has_area(),"hidden dial gives screen back")
+	fixed.free()
 	dial.free(); marks.free(); view.free()
 	print("ROUTE_BEARING ",checks," checks; failures=",failures)
 	quit(1 if failures>0 else 0)

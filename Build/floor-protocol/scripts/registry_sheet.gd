@@ -15,6 +15,7 @@ func build(owner,key: String):
 	game=owner
 	name="DeskForm"
 	size=Vector2(900,534) if key=="notice" else Vector2(756,504)
+	if key=="modes": size=Vector2(960,640)
 	_fit()
 	get_viewport().size_changed.connect(_fit)
 	if key=="notice": _notice()
@@ -29,6 +30,7 @@ func build(owner,key: String):
 			"exit": _leave()
 			"cabinet": _archive()
 	var back_rect=Rect2(52,403,652,54)
+	if key=="modes": back_rect=Rect2(365,573,230,46)
 	if key=="notice": back_rect=Rect2(471,459,385,52)
 	if key=="exit": back_rect=Rect2(52,382,262,56)
 	var back_text="返回抽屉" if game.menu_stage.drawer_inspecting else "返回主菜单"
@@ -77,13 +79,30 @@ func _refresh_photo():
 	portrait.modulate=Color("dfd1bd")
 
 func _modes():
-	_label("设施难度",Vector2(52,168),19,PENCIL)
-	var options=["实习   /   18 分钟  ·  2 项检修","正式   /   15 分钟  ·  4—6 项检修","封楼   /   12 分钟  ·  6 项检修"]
-	var difficulty=_choice("Difficulty",Rect2(182,155,522,52),options,game.selected_difficulty)
-	difficulty.item_selected.connect(func(i): game.selected_difficulty=i)
-	_action("Solo","设施夜班 · 独自值守",Rect2(52,227,652,58),game.start_solo,true)
-	_rule(52,308,652)
-	_action("Metro","末班列车 · 快速体验",Rect2(52,329,652,54),game.start_metro_demo)
+	var photo=preload("res://scripts/shift_posts.gd")
+	for i in range(2):
+		var button=photo.new()
+		var title=photo.TITLE[i]+" · "+photo.CAPTION[i]
+		button.install(self,"Solo" if i==0 else "Metro",Rect2(52+442*i,154,414,287),title,i)
+		button.pressed.connect(game.start_solo if i==0 else game.start_metro_demo)
+	_label("设施难度",Vector2(52,457),17,PENCIL)
+	_rule(144,472,322)
+	var bank=ButtonGroup.new()
+	for i in range(3):
+		var stamp=photo.new()
+		var title="%s · %d 分钟 · 检修 %s"%[photo.GRADES[i],photo.TIME[i],photo.JOBS[i]]
+		stamp.install(self,"Difficulty"+str(i),Rect2(52+i*141,490,132,70),title,i,bank)
+		stamp.button_pressed=i==game.selected_difficulty
+		stamp.pressed.connect(func(): game.selected_difficulty=i)
+	_label("乘车须知",Vector2(494,457),17,PENCIL)
+	_rule(586,472,322)
+	# A five-minute transfer, unaffected by the facility grade selection.
+	_block(Rect2(494,490,414,70),Color("76532b21"))
+	_label("核对班次，查验同行者",Vector2(510,509),19,INK)
+	_block(Rect2(747,498,1,54),Color("80512f96"))
+	_label("限时",Vector2(761,512),16,PENCIL)
+	var time=_label("05:00",Vector2(807,498),32,RED)
+	time.add_theme_font_override("font",Visual.INDEX)
 
 func _leave():
 	var hour=preload("res://scripts/menu_clock.gd").display_at(game.menu_stage.time)

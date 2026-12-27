@@ -69,8 +69,9 @@ func _draw():
 	var ink=MINT if mode=="return" else WARNING if urgent else PAPER
 	draw_rect(Rect2(0,32,242,43),DIM)
 	draw_rect(Rect2(0,32,3,43),ink)
-	draw_rect(Rect2(11,40,27,27),ink)
-	word(Vector2(11,60),"H",DIM,17,27)
+	if not preload("res://scripts/pad_caps.gd").draw(self,Rect2(11,40,27,27),"H",ink,true):
+		draw_rect(Rect2(11,40,27,27),ink)
+		word(Vector2(11,60),"H",DIM,17,27)
 	if mode=="kit":
 		Icons.draw(self,"aid",Rect2(46,35,39,36))
 		word(Vector2(87,60),"×%d"%count,PAPER)

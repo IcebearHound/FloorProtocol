@@ -443,6 +443,7 @@ func panel(key: String) -> bool:
 	return true
 
 func hint(key: String) -> String:
+	if key==alley.PAD: return alley.pad_hint()
 	if key=="parcel_desk" and counter_pickup.settled(c):
 		return "[ E ] 抱起包裹" if counter_pickup.can_draw(self) else ""
 	if key in exchange.Desk.SETS: return exchange.hint(key)
@@ -478,6 +479,7 @@ func _interaction_hint(key: String) -> String:
 	var survey=underground.field_hint(key)
 	if not survey.is_empty(): return survey
 	if key=="five_lower_stock": return preparation.reserve.hint()
+	if key=="five_night_chicken" and Rules.bundle_lost(c.public.five_day): return "[ E ] 接手污染包裹"
 	if key=="five_night_window" and c.public.five_day.event=="D3-06" and c.public.five_day.done.has("rest"):
 		if night.at_window(c.public) or c.game.local_player.effective_flashlight(): return ""
 		return "[ E ] 凑近窗户  ·  也可以用手电照"
@@ -590,8 +592,7 @@ func _interaction_hint(key: String) -> String:
 			var count=Rules.Work.count_left(c.public.five_day,path.get_slice("/",1))
 			return "[ 按住 E ] 联动落帘 × %d"%count if count>1 else "[ 按住 E ] 拉下木帘"
 		if path=="D4-02/pickup":
-			var supplement=int(c.public.five_day.world.preparation.get("supplement",0))
-			return "[ E ] 补领摄像头 ×%d"%supplement if supplement>0 else "[ E ] 领设备包　"+str(c.public.five_day.local_order.number).trim_prefix("LOCAL-")
+			return "[ E ] "+Rules.Run.pickup_text(c.public,c.game.players.size())
 		if path=="D4-02/food":
 			var quote=Rules.Run.quote(c.public,"food",c.game.players.size(),int(c.social.money()))
 			return "[ E ] 买"+quote.items+"　"+quote.price if not quote.goods.is_empty() else ""
@@ -615,6 +616,8 @@ func _interaction_hint(key: String) -> String:
 				if runner.inventory.busy(runner): return ""
 				return "[ E ] 拉绳关门 · 用一枚门楔"
 			return "[ 按住 E ] 换上备用模块"
+		if path=="D3-06/dispose" and not night.carrying(c.game.local_player.peer_id):
+			return "先捡回污染包裹" if Rules.bundle_lost(c.public.five_day) else "让抱着包裹的同伴来"
 		if path in physical.READY_HERE:
 			var part=physical.REQUIRED[path]
 			var p=c.game.local_player
@@ -729,7 +732,7 @@ func input(event: InputEvent) -> bool:
 			if preparation.robot.link_ready(): c.request("spider","connect","")
 			return true
 		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true
-		if code==KEY_E and c.aim()=="five_night_chicken" and c.public.five_day.world.get("night",{}).get("wrapped",false): c.request("five_night_cargo","pickup"); return true
+		if code==KEY_E and c.aim()=="five_night_chicken" and Rules.bundle_lost(c.public.five_day): c.request("five_night_cargo","pickup"); return true
 		var aimed=c.aim()
 		if code==KEY_Q and reinforcement.rear_photo_offered(c.public,aimed):
 			c.request("five_rear_photo","D3-05","back_door"); return true
@@ -970,6 +973,8 @@ func transact(id: int,action: String,value: String,station: String):
 		if not is_instance_valid(player) or player.downed or player.hidden or player.traversing or float(c.phone_power.state(id).get("level",100))<=0: return
 		who={"id":id,"online":c.game.players.keys(),"station":station,"all_here":false,"token":c.member_tokens.get(id,"")}
 	if who.is_empty(): task_refusal(id,action,event,task,attempt,"请到现场，在无遮挡的操作位置继续。"); return
+	if action=="five_phone" and value==alley.ONSITE and station=="phone":
+		alley.call_from_box(who); return
 	if event=="D5-07" and task=="rest" and action in ["five_hold","five_act"]: medical_care.rest.request(id,true); return
 	var rule_check=Rules.guard(c.model,event,task,who)
 	if not rule_check.ok: task_refusal(id,action,event,task,attempt,rule_check.text); return

@@ -2,6 +2,7 @@ extends Control
 ## Pick the evidence, not a line of dialogue. The existing choice model still
 ## owns the selected ID, shortcuts and authority checks. No extra inventory.
 const FONT=preload("res://assets/fonts/NotoSansCJKsc-Regular.otf")
+const Pad=preload("res://scripts/pad_caps.gd")
 const GOLD=Color("ffc186")
 const WHITE=Color("f1ede2")
 const SHADOW=Color("0b110ffc")
@@ -22,6 +23,7 @@ var captions=[]
 
 func _ready():
 	name="CounterEvidence"
+	Pad.watch(queue_redraw)
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	process_priority=6
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -121,14 +123,20 @@ func _process(delta):
 func local_point(node: Node3D) -> Vector2:
 	return get_global_transform_with_canvas().affine_inverse()*camera.unproject_position(node.global_position)
 
+# This shot has a free pointer. A clicks the actual bowl, ticket or
+# receiver, rather than dispatching a number to the selected row.
+static func badge_key(key: String) -> String:
+	return "鼠标左键" if Pad.active and Pad.cursor and key!="Esc" else key
+
 func label_box(center: Vector2,cap: String,copy: String,selected: bool) -> Rect2:
 	var width=FONT.get_string_size(copy,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x+70.
 	var box=Rect2(Vector2(clampf(center.x-width*.5,18.,size.x-width-18.),center.y-24.),Vector2(width,48.))
 	var accent=GOLD if selected else WHITE
 	draw_rect(box,Color("101611eb"))
 	var badge=Rect2(box.position+Vector2(8,8),Vector2(34,32))
-	draw_rect(badge,accent,selected,-1. if selected else 1.)
-	draw_string(FONT,badge.position+Vector2(0,24),cap,HORIZONTAL_ALIGNMENT_CENTER,34,20,SHADOW if selected else WHITE)
+	if not Pad.draw(self,badge,badge_key(cap),accent,selected):
+		draw_rect(badge,accent,selected,-1. if selected else 1.)
+		draw_string(FONT,badge.position+Vector2(0,24),cap,HORIZONTAL_ALIGNMENT_CENTER,34,20,SHADOW if selected else WHITE)
 	draw_string(FONT,box.position+Vector2(52,32),copy,HORIZONTAL_ALIGNMENT_LEFT,-1,23,accent)
 	return box
 

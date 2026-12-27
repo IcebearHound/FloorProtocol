@@ -71,6 +71,9 @@ func key(at: Vector2,letter: String,label: String,held=false):
 	var w=46. if letter=="空格" else 28.
 	var tint=AMBER if held else Ink.INK
 	var box=Rect2(at,Vector2(w,27.))
+	if preload("res://scripts/pad_caps.gd").draw(self,Rect2(at,Vector2(28,28)),letter,tint,held):
+		word(at+Vector2(37,20),label,18,tint)
+		return
 	draw_rect(box,tint if held else CASE)
 	draw_rect(box,tint,false,1.,true)
 	draw_string(Ink.BODY,at+Vector2(0,20),letter,HORIZONTAL_ALIGNMENT_CENTER,w,17,CASE if held else tint)

@@ -1,4 +1,5 @@
 extends Node
+const ShiftLog=preload("res://scripts/shift_log.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
 
 var game
@@ -133,6 +134,8 @@ func catalogue() -> Array:
 		return out
 	if game.players.values().any(func(ally): return ally.captured): add_task(out,"rescue","紧急 · 解救收容同事")
 	var expedition=campaign_facility()
+	var desk_first=not s.get("campaign_mode",false) and not s.has("double_entry")
+	if desk_first and not s.reception_done: add_task(out,"reception","访客双重核验 · %s/%s" % [s.visitor_index,s.visitor_required])
 	if expedition: fuse_steps(out,s,p)
 	else:
 		if s.get("campaign_mode",false): campaign_alternatives(out,s)
@@ -143,7 +146,7 @@ func catalogue() -> Array:
 			else: add_task(out,"power","安装保险丝 / 校准主配电")
 	if s.has("double_entry"):
 		return handover(out,s)
-	if not s.reception_done: add_task(out,"reception","访客双重核验 · %s/%s" % [s.visitor_index,s.visitor_required])
+	if not desk_first and not s.reception_done: add_task(out,"reception","访客双重核验 · %s/%s" % [s.visitor_index,s.visitor_required])
 	for i in range(s.get("orders",[]).size()):
 		var job=s.orders[i]
 		if job.active and not job.done: add_task(out,("order_console_" if job.seen else "order_note_")+str(i),("检修 · " if job.seen else "查阅记录 · ")+game.orders.NAMES[i])
@@ -207,7 +210,7 @@ func track(key: String):
 		if key!="rescue": manual_target=key
 		refresh()
 	else:
-		selected=key; route_at=0
+		point_at(key)
 
 func refresh():
 	entries=catalogue()
@@ -225,12 +228,16 @@ func refresh():
 		point_at("rescue" if rescue else target)
 	else:
 		manual_target=""
+		# If a teammate reads our paper, follow its controls rather than
+		# sending the whole group back to the first unrelated pickup.
+		if selected.begins_with("order_note_"):
+			var station="order_console_"+selected.trim_prefix("order_note_")
+			if entries.any(func(job): return job.key==station): point_at(station)
 		if not entries.any(func(job): return job.key==selected):
-			selected=entries[0].key if not entries.is_empty() else ""
-			route_at=0
-		if rescue and not had_rescue: selected="rescue"; route_at=0
+			point_at(entries[0].key if not entries.is_empty() else "")
+		if rescue and not had_rescue: point_at("rescue")
 	had_rescue=rescue
-	page=clampi(page,0,maxi(0,(entries.size()-1)/9))
+	page=clampi(page,0,ShiftLog.pages(self)-1)
 
 
 func cycle(direction: int):
@@ -243,15 +250,11 @@ func input(event: InputEvent) -> bool:
 	if game.phase!="playing" or not is_instance_valid(game.local_player) or game.local_player.captured or game.ui_block or game.local_player.monitor: return false
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
-		if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]: cycle(-1 if key==KEY_BRACKETLEFT else 1); return true
-		if game.hud.rules_visible and key==KEY_3: game.hud.journal_page=2; return true
-		if game.hud.rules_visible and game.hud.journal_page==2 and key in [KEY_PAGEUP,KEY_PAGEDOWN]:
-			page=clampi(page+(-1 if key==KEY_PAGEUP else 1),0,maxi(0,(entries.size()-1)/9)); return true
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and game.hud.rules_visible and game.hud.journal_page==2:
-		var point=event.position/game.hud.canvas.scale
-		for i in range(9):
-			var index=page*9+i
-			if index<entries.size() and Rect2(327,273+i*46,786,43).has_point(point): track(entries[index].key); return true
+		if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT]:
+			cycle(-1 if key==KEY_BRACKETLEFT else 1)
+			if game.hud.rules_visible and ShiftLog.standalone(game): ShiftLog.follow(self)
+			return true
+	if game.hud.rules_visible and ShiftLog.shown(game): return ShiftLog.input(game,event)
 	return false
 
 func _process(_delta):
@@ -364,15 +367,3 @@ func draw(h):
 			h.line(screen+Vector2(0,7),screen+Vector2(-7,0),ink)
 			h.line(screen+Vector2(-7,0),screen+Vector2(0,-7),ink)
 			if not campaign_facility() and not game.state.get("metro",{}).has("escort"): h.text(screen+Vector2(13,5),"路线" if routed else "任务",12,ink)
-
-func journal(h):
-	h.text(Vector2(327,260),"任务导向 · 点击追踪目标",19,Color("e3c6a6"))
-	for i in range(9):
-		var index=page*9+i
-		if index>=entries.size(): break
-		var job=entries[index]; var y=300+i*46
-		var color=Color("e3c6a6") if job.key==selected else Color("b7b2ad") if job.optional else Color("f1ede6")
-		h.text(Vector2(327,y),("◆ " if job.key==selected else "◇ ")+job.label,17,color)
-		h.text(Vector2(960,y),"%dm" % int(game.local_player.position.distance_to(job.pos)),16,color)
-	h.text(Vector2(327,729),"PgUp / PgDn 翻页  %s / %s     [ / ] 切换追踪     R 收起" % [page+1,maxi(1,ceili(entries.size()/9.0))],14,Color("e3c6a6"))
-	h.text(Vector2(327,754),"1 规则    2 工单    3 任务导向    ·    灰色为可选任务",14,Color("b7b2ad"))

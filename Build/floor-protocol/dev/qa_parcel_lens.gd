@@ -1,6 +1,31 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## From D1-05 (or a D2-01 morning checkpoint) through both couriers.
 ## Keep the base runner's actual phone call, pickup and camera installations.
+var looking_at_parcel=false
+var inspected_carton=false
+
+func aim(target: Node3D):
+	await super.aim(target)
+	if not looking_at_parcel or inspected_carton or target!=c.targets.five_delivered_parcel: return
+	var doorstep=c.five_day.visitors
+	var one=doorstep.delivery.is_visible_in_tree() and not (is_instance_valid(c.five_day.delivery.parcel) and c.five_day.delivery.parcel.is_visible_in_tree())
+	for loose in c.five_day.physical_sources.values():
+		if is_instance_valid(loose) and loose.is_visible_in_tree(): one=false
+	if not check(one and doorstep.delivery_label.text==c.public.five_day.codes.order,"one sealed consignment at the door, no loose replacement pane"): return
+	await capture_endpoint("doorstep")
+	inspected_carton=true
+
+func physical(task_id: String,move_to_station: bool=true) -> bool:
+	looking_at_parcel=task_id=="receive"
+	var ok=await super.physical(task_id,move_to_station)
+	looking_at_parcel=false
+	if not ok or task_id!="receive": return ok
+	await step(4)
+	var visitor_box=c.five_day.visitors.delivery
+	if not check(inspected_carton and not visitor_box.visible and c.targets.five_delivered_parcel.collision_layer==0,"parcel and action leave together"): return false
+	var inventory=preload("res://scripts/campaign/physical_items.gd").owned(c.public,p.peer_id)
+	return check(int(inventory.get("replacement_glass",0))==int(c.public.five_day.order.get("glass",false)),"no separate pick-up for the sealed glass")
+
 func visitor(id: String) -> bool:
 	if id=="label" or id=="real_label":
 		if id=="real_label":

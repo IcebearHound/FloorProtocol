@@ -86,6 +86,9 @@ static func set_display(body: Node3D,mode: int,level: float=0.):
 	var pixels=body.get_node("HandsetOLED") as MeshInstance3D
 	var surface=pixels.material_override as ShaderMaterial
 	surface.set_shader_parameter("mode",mode)
+	if mode in [Display.STANDBY,Display.HOME,Display.CALL]:
+		surface.set_shader_parameter("courtyard",preload("res://assets/last_landing/courtyard.png"))
+		surface.set_shader_parameter("upstairs",preload("res://assets/last_landing/upstairs.png"))
 	surface.set_shader_parameter("charge",clampf(level*.01,0.,1.))
 
 static func build_portable(holder: Node3D,code_name: String) -> MeshInstance3D:
@@ -110,22 +113,61 @@ static func build_portable(holder: Node3D,code_name: String) -> MeshInstance3D:
 	code.hide(); holder.add_child(code)
 	return code
 
-static func sync_portable(code: MeshInstance3D,chapter,id: int,payload: String):
+# Same little print in the hand, the open phone and the bag. Count the
+# nights from the replicated day, not the local clock or the number of loads.
+static func sync_print(body: Node3D,view: Dictionary) -> bool:
+	var floors=0 if view.get("five_day",{}).is_empty() else clampi(int(view.get("day",1))-1,0,4)
+	if body.get_meta("dark_floors",-1)==floors: return false
+	body.set_meta("dark_floors",floors)
+	body.get_node("HandsetOLED").material_override.set_shader_parameter("dark_floors",floors)
+	return true
+
+enum Link { OFFLINE, LOCAL, WIFI, CELL }
+static func wireless_state(power,id: int) -> int:
+	if power.wifi_online(id): return Link.WIFI
+	if power.cellular_online(id): return Link.CELL
+	return Link.LOCAL if power.wifi_connected(id) else Link.OFFLINE
+
+# Portable phones can be seen in more than one rig. Avoid querying house
+# coverage for every handset every frame. Power and the clock stay immediate.
+static func sync_status(body: Node3D,power,id: int,force: bool) -> bool:
+	var now=Time.get_ticks_msec()
+	if not force and body.get_meta("signal_at",0)>now: return false
+	body.set_meta("signal_at",now+225)
+	var wireless=wireless_state(power,id)
+	var source=power.state(id).get("source","")
+	var stage=2 if not source.is_empty() else (1 if power.preference("low_power",id) else 0)
+	var status=Vector2i(wireless,stage)
+	if body.get_meta("phone_status",Vector2i(-1,-1))==status: return false
+	body.set_meta("phone_status",status)
+	var ink=body.get_node("HandsetOLED").material_override
+	ink.set_shader_parameter("wireless",wireless)
+	ink.set_shader_parameter("power_stage",stage)
+	return true
+
+static func sync_portable(code: MeshInstance3D,chapter,id: int,payload: String) -> bool:
 	var body=code.get_parent().get_node("PhoneShell")
 	var clock=body.get_node("StandbyClock") as Label3D
 	var level=chapter.phone_power.shown_percent(id)
 	var mode=Display.CODE if not payload.is_empty() else (Display.STANDBY if level>0 else Display.SLEEP)
+	var dirty=body.get_meta("mode",-1)!=mode or body.get_meta("battery",-1)!=level
+	if dirty:
+		body.set_meta("mode",mode); body.set_meta("battery",level)
+		clock.visible=mode==Display.STANDBY
+		set_display(body,mode,level)
 	if mode==Display.STANDBY:
 		var now=chapter.handbook.phone.time_text()
-		if clock.text!=now: clock.text=now
+		if clock.text!=now:
+			clock.text=now
+			dirty=true
+		if sync_print(body,chapter.public): dirty=true
+		if sync_status(body,chapter.phone_power,id,dirty): dirty=true
 	if code.get_meta("payload","")!=payload:
 		code.set_meta("payload",payload)
 		code.material_override.albedo_texture=chapter.social.QR.texture(payload) if not payload.is_empty() else null
 		code.visible=not payload.is_empty()
-	if body.get_meta("mode",-1)!=mode or body.get_meta("battery",-1)!=level:
-		body.set_meta("mode",mode); body.set_meta("battery",level)
-		clock.visible=mode==Display.STANDBY
-		set_display(body,mode,level)
+		dirty=true
+	return dirty
 
 func present(animate: bool):
 	# A new page, a message, or an authoritative power update can repaint
@@ -139,6 +181,7 @@ func present(animate: bool):
 	var background=screen_background.get_theme_stylebox("panel")
 	background.bg_color=Color(0,0,0,.08) if home else preload("res://scripts/campaign/phone_glass_theme.gd").BACKGROUND
 	if home:
+		sync_print(handset,phone.c.public)
 		var clear=panel.get_theme_stylebox("panel").duplicate()
 		clear.bg_color=Color.TRANSPARENT
 		panel.add_theme_stylebox_override("panel",clear)

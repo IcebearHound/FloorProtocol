@@ -3,6 +3,7 @@ extends Control
 signal watching
 const Ink=preload("res://scripts/registry_skin.gd")
 const Field=preload("res://scripts/campaign/field_ink.gd")
+const Caps=preload("res://scripts/pad_caps.gd")
 const PAD=7.
 const BAR=41.
 const LIGHT=Color("e1eee6")
@@ -18,6 +19,7 @@ var mouse=false
 
 func mount(tape: Texture2D,optics: ShaderMaterial):
 	name="LandingMonitor"
+	Caps.watch(queue_redraw)
 	process_mode=Node.PROCESS_MODE_ALWAYS
 	mouse_filter=MOUSE_FILTER_IGNORE
 	modulate.a=0
@@ -105,8 +107,11 @@ func _draw():
 	for x in range(162,int(size.x-286),5):
 		draw_line(Vector2(x,y-6),Vector2(x,y+6),Color("0c1314"),2)
 		draw_line(Vector2(x+1,y-6),Vector2(x+1,y+6),Color("424a48"))
-	keycap(size.x-274,"M",keyboard)
-	keycap(size.x-230,"侧键",mouse)
+	if Caps.active:
+		Caps.glyph(self,Rect2(size.x-228,y-15,31,30),"LT",AMBER if held else LIGHT,held)
+	else:
+		keycap(size.x-274,"M",keyboard)
+		keycap(size.x-230,"侧键",mouse)
 	draw_string(Ink.BODY,Vector2(size.x-185,y+6),"松开缩回" if held else "按住放大",HORIZONTAL_ALIGNMENT_LEFT,-1,16,AMBER if held else LIGHT)
-	keycap(size.x-96,"Esc",false)
+	if not Caps.draw(self,Rect2(size.x-95,y-14,35,28),"Esc",LIGHT): keycap(size.x-96,"Esc",false)
 	draw_string(Ink.BODY,Vector2(size.x-51,y+6),"关闭",HORIZONTAL_ALIGNMENT_LEFT,-1,16,LIGHT)

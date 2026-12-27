@@ -9,7 +9,7 @@ const FACE=Basis(Vector3.RIGHT,-.322)
 const DIAL=Vector3(-.049,.098,.227)
 const AXIS=DIAL+FACE*Vector3(0,-.042,.008)
 const DAMP=.82
-enum { EMPTY, AUNT, SUPPLEMENT }
+enum { EMPTY, AUNT, SUPPLEMENT, BREAD }
 var pan: MeshInstance3D
 var pointer: MeshInstance3D
 var reading=0.
@@ -37,11 +37,11 @@ func weigh(kind: int,slide: float,delta: float):
 		elapsed=0. if returned else DAMP
 		if not returned:
 			pan.position.y=REST if kind==EMPTY else 0.
-			indicate([0.,.665,.418][kind])
+			indicate([0.,.665,.418,.208][kind])
 		advance=-1.
 	if advance!=slide:
 		advance=slide
-		pan.set_instance_shader_parameter(&"waybill",Vector2(0. if kind==EMPTY else 1.,advance))
+		pan.set_instance_shader_parameter(&"waybill",Vector2(2. if kind==BREAD else (0. if kind==EMPTY else 1.),advance))
 	if elapsed>=DAMP: return
 	elapsed=minf(DAMP,elapsed+delta)
 	# Dashpot under the platter; the lighter pointer kicks against the stop

@@ -7,6 +7,7 @@ uniform float beam = 0.;
 uniform float wet = 0.;
 uniform float footfall = 0.;
 uniform float toe = 1.;
+uniform float dry : hint_range(0.,1.) = 0.;
 uniform bool overhead = false;
 uniform vec3 dent;
 uniform vec4 clock_digits;
@@ -101,7 +102,7 @@ void fragment() {
 		float vein=pow(abs(sin(61.*p.y+7.*grain+4.*p.x)),17.);
 		float gleam=.018+.312*edge+(.081+.33*wave)*vein+.052*dust;
 		ink=mix(deep,silver,clamp(gleam*bright,0.,1.));
-		opacity=(fill*.683+.181*edge)*stamp*(.54+.423*dust);
+		opacity=(fill*.683+.181*edge)*stamp*(.54+.423*dust)*(1.-dry);
 		if (overhead) {
 			// The same bare foot first appeared on the *underside* of the slab.
 			// Raking light catches cold water at the rim, not a luminous shoe.

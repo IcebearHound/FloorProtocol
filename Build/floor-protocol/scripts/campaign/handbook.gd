@@ -125,7 +125,7 @@ func unscoped_destination() -> String:
 			var required=c.State.FiveDay.primary(tasks)
 			if not required.is_empty(): return c.five_day.physical_key(required.station)
 		for task in tasks:
-			if task.station not in c.five_day.phone.STATIONS: return c.five_day.physical_key(task.station)
+			if task.station not in c.five_day.phone.STATIONS: return c.five_day.physical_key(c.State.FiveDay.guide_station(c.public.five_day,task))
 		# These actions happen in the handheld UI. The world target "phone"
 		# is the community landline and must never be an automatic fallback.
 		return ""

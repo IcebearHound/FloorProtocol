@@ -195,6 +195,7 @@ func photograph(scene: Node3D):
 
 func prepare(scene: Node3D,f,bowl: bool,number: String):
 	room_slice(scene,f)
+	preload("res://scripts/campaign/twelve_cups.gd").install(scene,bowl)
 	breakfast(scene,f,bowl,number)
 	photograph(scene)
 	server=preload("res://scripts/staff_avatar.gd").new()
