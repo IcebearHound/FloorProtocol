@@ -51,9 +51,11 @@ static func validate(cache_path: String,result: Dictionary):
 		var verified=not expected.is_empty() and data.get("fingerprint","")==JSON.stringify(expected,"",true).sha256_text()
 		result.valid=verified and not origin.is_empty() and data.get("static_origin","")==origin and static_fingerprint(expected)==static_fingerprint(result.inputs)
 		var thermal_path=preload("res://scripts/campaign/thermal_preparation.gd").path()
-		# A source edit invalidates the static map, but cannot revive an
-		# already rejected thermal bake. Do not upload it just to reject it.
-		result.skip_thermal=verified and data.get("thermal_valid",true)==false and int(data.get("thermal_modified",-1))==FileAccess.get_modified_time(thermal_path)
+		# The thermal baker requires these exact street pages. A staged
+		# build writes the thermal file AFTER this manifest, so its mtime
+		# alone cannot tell us when a source edit invalidated both.
+		var rejected=data.get("thermal_valid",true)==false and int(data.get("thermal_modified",-1))==FileAccess.get_modified_time(thermal_path)
+		result.skip_thermal=verified and (not result.valid or rejected)
 static func begin_check():
 	if not recording and not checked and task<0:
 		task=WorkerThreadPool.add_task(validate.bind(path(),result),false,"Validate startup scene inputs")

@@ -256,6 +256,10 @@ func enter(loader,ticket: int,at: int):
 	# A blocking final draw can overshoot the deadline after the last poll.
 	check(measurements.start_ms<=ENTRY_BUDGET_MS,"first playable draw within the entry budget")
 	measurements.cache=loader.startup_package_path
+	measurements.thermal_read=observed_heat
+	if "--stale-pages" in OS.get_cmdline_user_args():
+		check(OS.has_feature("editor") and measurements.cache.is_empty() and ResourceLoader.exists(heat_path),"source fallback with an existing thermal bake")
+		check(loader.Cache.skip_thermal and not observed_heat and not ResourceLoader.has_cached(heat_path),"stale pages reject dependent thermal data before GPU upload")
 	var c=game.campaign
 	if "--prepared" in OS.get_cmdline_user_args():
 		print("FIRST_SIGHT live_frames=",drawn," reveal=",fades," covered_ms=",span," lock=",protected)
