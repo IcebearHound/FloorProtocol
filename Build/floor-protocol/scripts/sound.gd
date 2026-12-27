@@ -273,7 +273,12 @@ func spatial(key: String,pos: Vector3,volume: float=-10):
 	p.volume_db=volume
 	p.global_position=pos
 	p.play()
-	if not game.get("noise_cues") or not p.playing or game.phase!="playing": return
+	if p.playing: mark_spatial_cue(key,pos,volume)
+
+# A prop with its own moving/pitched source (the hand bell, for example)
+# should put the same one-shot bearing on the optional hearing ring.
+func mark_spatial_cue(key: String,pos: Vector3,volume: float):
+	if not game.get("noise_cues") or game.phase!="playing": return
 	var glyph=Hearing.kind(key)
 	if glyph<0: return
 	var layer=game.campaign.ui if is_instance_valid(game.campaign) and game.campaign.active else game.hud

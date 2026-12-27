@@ -91,6 +91,8 @@ var root: Node3D
 var map_id=0
 var physical_sources={}
 var actors={}
+const RainWalk=preload("res://scripts/campaign/rain_walk.gd")
+var rain: RainWalk
 var chase_lanes={}
 var inputs={}
 var local_hold=""
@@ -167,6 +169,8 @@ func prepared_for(scene: Node3D) -> bool:
 func begin_structure(chapter):
 	c=chapter; reset(); map_id=c.map.get_instance_id()
 	root=Node3D.new(); root.name="FiveDayStory"; c.map.add_child(root)
+	rain=RainWalk.new()
+	rain.install(self)
 
 func structure_steps() -> Array:
 	return [interaction.setup.bind(self),skill_checks.setup.bind(self),prepare_anchors,
@@ -309,6 +313,7 @@ func reset():
 		root.queue_free()
 	remove_counter_box()
 	dispatch.reset()
+	rain=null
 	counter_pickup.sent_until=0
 	root=null; actors={}; inputs={}; map_id=0; local_hold=""; hold_event=""; last_event=""; parcel=null; moving_parcel=null
 
@@ -1403,6 +1408,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 			if c.model.data.five_day.failure=="camp": camp.tick(delta)
 			commit(); update_visuals(delta); return
 		move_actors(delta)
+		rain.tick(minf(delta,.1))
 		if trace: trace.mark("world/move_actors")
 		repair_tool.tick(delta)
 		community_call.tick(delta)
@@ -1866,6 +1872,7 @@ func isolated() -> bool:
 func apply_world_effect(event: String,task: String,who: Dictionary):
 	if event in ["E-01","E-02"]: evacuation.effect(event,task,int(who.id))
 	var f=c.model.data.five_day; var world=f.world; var id=int(who.id)
+	if event+"/"+task in ["D1-05/paper_map","D2-03/power"]: rain.collect(event,id)
 	if event=="D5-06": hatch_struggle.effect(task,who)
 	if event=="D5-07": medical_care.effect(task,who)
 	if event=="D5-05": false_platform.effect(task,who)
@@ -1987,6 +1994,7 @@ func update_visuals(delta: float):
 	invitation.visuals()
 	repair_tool.visuals()
 	var world=c.public.five_day.get("world",{})
+	rain.present(c.public.five_day,delta)
 	window.update()
 	if trace: trace.mark("visuals/physical_sources_window")
 	for key in world.get("actors",{}):

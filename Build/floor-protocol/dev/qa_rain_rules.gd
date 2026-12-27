@@ -1,0 +1,304 @@
+extends SceneTree
+## --headless --fixed-fps 60 --script res://dev/qa_rain_rules.gd
+## The same body, friction, step and sight queries as the host, in a small
+## collision fixture. No user://, campaign save, rendering or network.
+const Walk=preload("res://scripts/campaign/rain_walk.gd")
+const Rules=Walk.Rules
+const Score=Walk.Director.Score
+const Campaign=preload("res://scripts/campaign/campaign_state.gd")
+const Story=preload("res://scripts/campaign/five_day_rules.gd")
+const DT=1./60.
+var failures=[]
+var assertions=0
+var site: Block
+var walk: Walk
+var runner: Runner
+
+class Yard extends "res://scripts/campaign/residential_space.gd":
+	func bounds(_chapter) -> AABB: return AABB(Vector3(-21,-2,-20),Vector3(42,7,170))
+	func inside_home(_chapter,_pos: Vector3) -> bool: return false
+
+class Runner extends Node3D:
+	var hidden=false
+	var captured=false
+	var downed=false
+	var traversing=false
+	var lift_riding=false
+	var dev_flying=false
+	var yaw=PI
+	var pitch=0.
+	var crouching=false
+	var peer_id=17
+	var health=100.
+	var velocity=Vector3.ZERO
+	var camera=Camera3D.new()
+
+class Block extends Node3D:
+	var ORIGIN=Vector3.ZERO
+	var chase_lanes={}
+	var players={}
+	var ui_block=false
+	var rides={"riders":{}}
+	var compound_gates={"gates":{}}
+	var residential_space=Yard.new()
+	var local_player
+	var model={"data":{}}
+	var game
+	var vitals
+	var five_day
+	var root
+	var c
+	var hits=0
+	func _ready():
+		root=self; c=self; game=self; five_day=self; vitals=self
+	func approach(id: String) -> Vector3:
+		return Vector3(0,0,94) if id=="home_door" else Vector3.ZERO
+	func clear_line(a: Vector3,b: Vector3) -> bool:
+		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,9)).is_empty()
+	func damage(p,amount: float):
+		hits+=1
+		p.health-=amount
+	func box(at: Vector3,size: Vector3) -> StaticBody3D:
+		var obj=StaticBody3D.new()
+		var shape=CollisionShape3D.new()
+		shape.shape=BoxShape3D.new(); shape.shape.size=size
+		obj.add_child(shape); add_child(obj); obj.position=at
+		return obj
+
+func expect(value: bool,detail: String):
+	assertions+=1
+	if not value: failures.append(detail); print("FAIL ",detail)
+
+func _initialize():
+	exercise.call_deferred()
+
+func cards():
+	for indoor in [false,true]:
+		var first={}
+		var plans={}
+		for seed_value in 96:
+			var choices=Score.hand(seed_value,5,indoor)
+			first[choices.front()]=true
+			plans[str(choices)]=true
+			expect(choices==Score.hand(seed_value,5,indoor),"a reload preserves the hand")
+			for n in 3:
+				var slot=15+n
+				var window=Score.window(seed_value,slot)
+				expect(window.x>5. and window.y<Score.PERIOD and window.y>window.x+18.,"rest on both sides of the active window")
+				var lead=Score.options(seed_value,slot,indoor,"")
+				expect(lead[0]==choices[n] and Score.options(seed_value,slot,indoor,lead[0])[0]!=lead[0],"rotating lead; no immediate repeat")
+		expect(first.size()==3 and plans.size()==6,"every encounter and every order can lead")
+	for tag in ["D1-01","D1-03","D2-03","D2-04","D4-04","D5-06","E-01"]:
+		expect(not Score.eligible({"event":tag,"done":{}}),"do not compete with "+tag)
+	expect(not Score.eligible({"event":"D1-05","done":{"flashlight":true}}),"quiet at the counter and on the chase")
+	expect(not Score.eligible({"event":"D1-02","done":{"parcel":true}}),"no ambient scare during the original parcel pursuit")
+
+func saves():
+	var model=Campaign.new()
+	model.begin_five_day(26141001)
+	var f=model.data.five_day
+	f.world={"actors":{}}
+	expect(Story.valid(f),"an earlier save needs no walk or weather key")
+	Story.enter(model,Rules.INK)
+	f.done.paper_map=true
+	var s=Rules.route(Rules.INK,133)
+	expect(Rules.valid(s),"unstarted route")
+	s.first=[0.,0.,NAN]
+	expect(not Rules.valid(s),"non-finite first footprint")
+	s.first=[.3,.1,-21.]
+	s.at=[6,4]
+	expect(not Rules.valid(s),"no premade runner on an unstarted leg")
+	s.mode="wake"; s.yaw=0.; s.echo=[1.,2.,3.]
+	expect(not Rules.valid(s),"incomplete placement")
+	s.at=[0,0,0]
+	expect(Rules.valid(s),"ordinary placed runner")
+	s.mode="listen"
+	expect(not Rules.valid(s),"red cannot enter the bell sequence")
+	s.mode="rush"
+	expect(not Rules.valid(s),"no strike without locked direction")
+	s.lock=[3.,0.,7.]
+	expect(Rules.valid(JSON.parse_string(JSON.stringify(s))),"primitive network coordinates")
+	f.world.rain=s
+	var copy=model.public_view().five_day
+	expect(Story.valid(JSON.parse_string(JSON.stringify(copy))) and copy.world.rain.mode=="rush","a peer sees the same windup")
+	copy.world.rain.lock[0]=97.
+	expect(s.lock[0]==3.,"a client presentation cannot steer the authoritative strike")
+	s.at=[0.,0.,INF]
+	expect(not Rules.valid(s) and not Story.valid(f),"non-finite placement")
+
+func timers():
+	var profiles={}
+	for day in [Rules.INK,Rules.ASH]:
+		for seed_value in 256:
+			var s=Rules.route(day,seed_value)
+			expect(s==Rules.route(day,seed_value),"seed replay")
+			profiles[[s.exit,s.lead,s.pace]]=true
+			# The worst roll must still admit an ordinary running escape
+			# across 66 m of open road, without looking back or attacking.
+			Rules.change(s,"wake")
+			var gap=float(s.lead)
+			var closest=gap
+			var saw=false
+			for i in 264:
+				var pace=Rules.step(s,.05,gap,true,false,true)
+				if s.mode=="snatch": s.rush=minf(26.,gap+8.7)/11.65
+				if s.mode=="rush": saw=true
+				gap+=.05*(5.-pace)
+				closest=minf(closest,gap)
+				if s.mode=="gone": break
+			expect(closest>Rules.REACH,"escape margin seed %s / %d"%[day,seed_value])
+			if day==Rules.ASH: expect(saw,"the bell is not bypassed by straight sprinting")
+	expect(profiles.size()==512,"different thresholds on both streets")
+	var s=Rules.route(Rules.INK,174)
+	s.peer=17
+	Rules.change(s,"snatch")
+	s.time=.64
+	expect(Rules.step(s,DT,2.,true,true,true)==0. and s.mode=="held","a late look cancels a raised arm")
+	s.time=33.
+	expect(Rules.hint(s,31).is_empty(),"no command on a bystander's HUD")
+	s=Rules.route(Rules.ASH,48)
+	Rules.change(s,"listen")
+	for i in 65: Rules.step(s,DT,4.,false,false,true)
+	expect(s.mode=="listen" and s.noted==0.,"could not mark through a wall")
+
+func run(day: String,control: String):
+	site.hits=0
+	runner.position=Vector3.ZERO; runner.yaw=PI; runner.health=100.; runner.crouching=false
+	site.rides.riders.clear()
+	var f={"event":day,"done":{"paper_map":true,"power":true},"world":{}}
+	site.model.data={"five_day":f,"seed":26141001}
+	walk=Walk.new(); walk.install(site)
+	walk.collect(day,runner.peer_id)
+	var s=f.world.rain
+	var states=[]
+	var sidestep=0.
+	var wall: StaticBody3D
+	var touched_wall=false
+	var resumed=false
+	var buddy: Runner
+	if control=="buddy":
+		buddy=Runner.new()
+		buddy.peer_id=23
+		site.add_child(buddy); buddy.add_child(buddy.camera)
+		site.players[buddy.peer_id]=buddy
+		runner.hidden=true
+		walk.tick(DT)
+		expect(s.peer==runner.peer_id and s.mode=="track","cover never transfers the pickup to a bystander")
+		runner.hidden=false
+	var closest=INF
+	var passed=false
+	var started=0.
+	var last_noise=Vector3.INF
+	var fixed_yaw=INF
+	var checked=false
+	for i in 2800:
+		var velocity=Vector3.BACK*2.85
+		if control in ["sprint","resume_road"]: velocity.z=5.
+		if control=="buddy":
+			buddy.position=runner.position+Vector3.RIGHT*1.77
+			buddy.yaw=PI if s.mode=="track" and runner.position.z>32. else 0.
+		if control=="resume_road" and runner.position.z>s.exit+7. and not resumed:
+			s=JSON.parse_string(JSON.stringify(s))
+			expect(Rules.valid(s) and s.has("first") and s.mode=="track","remember leaving the shop before a keeper appears")
+			f.world.rain=s
+			walk.free(); walk=Walk.new(); walk.install(site)
+			resumed=true
+		if s.mode!="track" and started==0.: started=runner.position.z
+		if control=="glance":
+			runner.yaw=0. if s.mode=="snatch" or s.mode=="held" and s.time<.58 else PI
+		if control=="quiet":
+			runner.crouching=s.mode in ["listen","call"]
+			if runner.crouching: velocity.z=1.45
+			if runner.crouching and not walk.prints.is_empty() and not last_noise.is_finite():
+				last_noise=walk.prints[-1]
+		if control=="buddy" and s.mode=="held" and not is_finite(fixed_yaw):
+			fixed_yaw=s.yaw
+		if control=="buddy" and s.mode=="held" and s.time<.65: velocity.x=1.12
+		if control=="still" and s.mode in ["listen","call"]: velocity.z=0.
+		if control=="ride" and s.mode=="closing": site.rides.riders[runner.peer_id]={}
+		if control=="dodge" and s.mode=="snatch" and s.time<.05:
+			sidestep=1.26
+		if sidestep>0.:
+			sidestep-=DT
+			velocity=Vector3.RIGHT*4.97*(1. if s.attempt<1 or runner.position.x<1. else -1.) if s.mode=="snatch" else Vector3.BACK*4.9
+		if control=="wall" and s.mode=="snatch" and not is_instance_valid(wall):
+			wall=site.box(walk.body.position+Vector3(0,1.37,1.97),Vector3(11.,2.8,.24))
+			await physics_frame
+		if control=="resume" and s.mode=="rush" and not resumed:
+			var pos=walk.body.position
+			s=JSON.parse_string(JSON.stringify(s))
+			f.world.rain=s
+			walk.free(); walk=Walk.new(); walk.install(site)
+			walk.tick(DT)
+			resumed=true
+			expect(s.mode=="miss" and walk.body.position.distance_to(pos)<.01,"restore the street position but no pending strike")
+			runner.yaw=0.
+		runner.velocity=velocity
+		runner.position+=velocity*DT
+		walk.tick(DT)
+		if control=="quiet" and not checked and last_noise.is_finite() and s.mode=="listen" and s.time>1.:
+			expect(walk.prints.is_empty() or last_noise.distance_to(walk.prints[-1])<.01,"silent steps never enter the detour planner")
+			checked=true
+		if control=="buddy" and not checked and is_finite(fixed_yaw) and s.mode=="held" and s.time>1.:
+			expect(absf(angle_difference(fixed_yaw,s.yaw))<.00001,"turn the head, not the feet")
+			checked=true
+		if is_instance_valid(walk.body):
+			closest=minf(closest,walk.body.position.distance_to(runner.position))
+			if walk.body.position.z>runner.position.z: passed=true
+			if wall and walk.body.position.z>=wall.position.z-.45: touched_wall=true
+		if states.is_empty() or states[-1]!=s.mode:
+			states.append(s.mode)
+			expect(Rules.valid(JSON.parse_string(JSON.stringify(s))),"save state "+day+"/"+s.mode)
+		if s.mode=="gone" or wall and s.mode=="miss": break
+		if i%48==0: await physics_frame
+	print("RAIN ",control," ",day," ",states," outcome=",s.outcome," hits=",site.hits," min=",snappedf(closest,.01)," start=",snappedf(started,.01))
+	expect(states.has("wake") and started>s.exit,"appears on existing street only: "+control)
+	if control=="walk":
+		expect(s.outcome=="caught" and site.hits==1 and runner.health>=88.,"ignoring the threat risks one limited hit: "+day)
+	else: expect(site.hits==0,"unfair contact: "+control)
+	if control=="wall": expect(touched_wall and states.has("miss"),"closed barrier consumes a charge")
+	if control=="glance": expect(states.has("held") and s.outcome=="gate","hold gaze to reach the gate")
+	if control in ["quiet","still"]: expect(s.outcome=="silence" and s.quiet==2,"two silent replies lose the listener")
+	if control=="dodge": expect("rush" in states and passed,"a sidestep lets the blind rush pass")
+	if control=="ride": expect(s.outcome=="ride","a ride breaks pursuit")
+	if control=="resume": expect(resumed,"tested interrupted charge")
+	if control=="resume_road": expect(resumed and started<s.lead+s.exit+1.3,"restoring the trail keeps the same approach distance")
+	if control=="buddy":
+		expect(started>32. and "held" in states and s.outcome=="distance","a teammate can cover the runner and never sees a spawn")
+		site.players.erase(buddy.peer_id); buddy.queue_free()
+	if control=="sprint": expect(s.outcome in ["gate","distance","sidestep"],"sprint escaped")
+	if control in ["quiet","buddy"]: expect(checked,"exercised observation while moving: "+control)
+	if is_instance_valid(wall): wall.queue_free()
+	walk.queue_free()
+	await physics_frame
+
+func kerb():
+	# Reproduce the recessed planting strip at the D2 fuel stop. The
+	# shadow has to cross the kerb onto the pavement, not cross the wall.
+	var shadow=Walk.Stage.Ink.new()
+	site.add_child(shadow)
+	var pavement=site.box(Vector3(14.,.102,4.),Vector3(4.,.204,3.))
+	var wall=site.box(Vector3(14.,1.25,7.53),Vector3(4.,2.5,.26))
+	await physics_frame
+	shadow.project(site,Vector3(14.,0,0),Vector3.BACK,true,1.,7.6,1.,1.,.65)
+	expect(shadow.visible and shadow.depth==7,"bell shadow crosses a 20 cm kerb and stops at a wall")
+	expect(shadow.grade[3]>.20 and shadow.grade[6]<.01,"the projection samples both street levels")
+	pavement.queue_free(); wall.queue_free(); shadow.queue_free()
+	await physics_frame
+
+func exercise():
+	cards(); saves(); timers()
+	site=Block.new()
+	root.add_child(site)
+	site.box(Vector3(0,-.1,55),Vector3(60,.2,154))
+	runner=Runner.new()
+	site.add_child(runner); runner.add_child(runner.camera); runner.camera.current=true
+	site.players[runner.peer_id]=runner; site.local_player=runner
+	await physics_frame
+	await kerb()
+	for trial in ["walk","sprint","glance","wall","ride","resume","resume_road","buddy"]: await run(Rules.INK,trial)
+	for trial in ["walk","sprint","still","quiet","dodge"]: await run(Rules.ASH,trial)
+	site.queue_free()
+	await process_frame
+	print("RAIN fixture checks=",assertions," failures=",failures.size())
+	quit(0 if failures.is_empty() else 1)

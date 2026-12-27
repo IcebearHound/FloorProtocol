@@ -1,0 +1,110 @@
+extends Node3D
+## Private perceptions share the campaign clock, not an input lock. The two
+## actual pursuers are separate and server-owned. Rejoining an old interval
+## skips its opening instead of replaying a scare from the start.
+const Score=preload("res://scripts/campaign/rain_score.gd")
+const Ground=preload("res://scripts/campaign/rain_ground.gd")
+const Room=preload("res://scripts/campaign/rain_room.gd")
+const Street=preload("res://scripts/campaign/rain_street.gd")
+var c
+var upstairs
+var active
+var last=""
+var episode=""
+var wait=0.
+var scan=0.
+var slot=-1
+var spent=false
+var choices=[]
+var window=Vector2.ZERO
+var scene=""
+var still=0.
+var deal_count=0
+
+func install(world,listener):
+	c=world.c
+	upstairs=listener
+	name="BorrowedRain"
+	var f=c.public.five_day
+	slot=floori(f.elapsed/Score.PERIOD)
+	window=Score.window(int(c.public.seed),slot)
+	spent=f.elapsed-slot*Score.PERIOD>window.x
+	world.root.add_child(self)
+
+func cancel():
+	if is_instance_valid(active):
+		if active is Room: active.handover()
+		active.hide(); active.queue_free()
+		active=null
+		wait=Score.RECOVERY
+	scene=""
+
+func stable(p) -> bool:
+	if c.game.phase!="playing" or not c.active or c.game.ui_block or c.failure or c.public.get("stage","")!="home": return false
+	if c.life_view.sleeping or not is_instance_valid(p) or not p.camera.current or c.game.campaign_loading.busy: return false
+	if p.downed or p.captured or p.hidden or p.traversing or p.lift_riding or p.monitor or p.dev_flying or p.dev_third_person: return false
+	if c.rides.riders.has(p.peer_id) or p.inventory.bag_open: return false
+	if not c.actions.talking.is_empty() or not c.five_day.local_hold.is_empty(): return false
+	if is_instance_valid(upstairs) and (upstairs.shot!=upstairs.QUIET or upstairs.rest>0.): return false
+	return true
+
+func try_card(card: String,p,inside: bool,roll):
+	var trial=Room.new() if card in ["dial","climb"] else Street.new()
+	add_child(trial)
+	if not trial.offer(c,p,card,roll,inside):
+		trial.queue_free()
+		return false
+	scene=card; active=trial; last=card; spent=true; deal_count+=1
+	return true
+
+func deal(f: Dictionary,p):
+	var seed_value=int(c.public.seed)
+	var inside=c.residential_space.inside_home(c,p.global_position)
+	if not inside and not Ground.road(c,p.global_position).is_finite(): return
+	if not inside and p.global_position.distance_to(c.five_day.approach("home_door"))<8.: return
+	# Leave the actors at the shop and the diagnostic counter alone.
+	if f.event=="D1-05" and p.global_position.distance_to(c.five_day.approach("shop"))<22.: return
+	if f.event=="D2-02" and p.global_position.distance_to(c.five_day.approach("laundry_counter"))<16.: return
+	if inside and not c.Layout.contains_home(c,p.global_position,"HouseA"): return
+	var roll=Score.Rules.random_stream(seed_value,1369+slot*7)
+	choices=Score.options(seed_value,slot,inside,last)
+	if inside and f.event in ["D5-02","D5-03"]: choices.erase("dial")
+	for card in choices:
+		if card==last or card=="borrow" and still>1.: continue
+		if try_card(card,p,inside,roll): return
+
+func _process(delta: float):
+	if not is_instance_valid(c) or not c.active:
+		cancel()
+		return
+	if c.paused: return
+	var dt=minf(delta,.1)
+	var f=c.public.get("five_day",{})
+	var p=c.game.local_player
+	if not Score.eligible(f) or not stable(p):
+		cancel()
+		return
+	if episode!=f.event:
+		cancel()
+		episode=f.event
+		wait=maxf(wait,2.2)
+	if is_instance_valid(active):
+		if active.advance(p,dt): cancel()
+		return
+	wait=maxf(0.,wait-dt)
+	still=still+dt if Ground.flat(p.velocity).length()<.26 else 0.
+	if wait>0.: return
+	scan-=dt
+	if scan>0.: return
+	scan=.31
+	var index=floori(f.elapsed/Score.PERIOD)
+	var beat=f.elapsed-index*Score.PERIOD
+	if slot!=index:
+		window=Score.window(int(c.public.seed),index)
+		spent=false
+		slot=index
+	if spent or beat<window.x or beat>window.y: return
+	if f.world.get("rain",{}).get("mode","gone")!="gone": return
+	for actor in f.world.get("actors",{}).values():
+		if actor.get("chasing",false): return
+	deal(f,p)

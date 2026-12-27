@@ -386,4 +386,6 @@ SAFE-07 值守电话的机身、听筒、滑梭及按键由本项目建模。ass
 
 「楼上还有一户」的面部纹理由 OpenAI ImageGen 生成（assets/fieldwork/listener.png）。头部、发束、外衣和手由本项目的 dev/bake_ceiling_listener.gd 建模。巨信中的两张客厅照（assets/fieldwork/upstairs_01.webp、upstairs_02.webp）由 dev/bake_listener_stills.gd 用住宅、餐桌吊扇和上述模型渲染。两套资源已随工程提供；重做照片时用 Forward+、960×600 窗口，把 FLOOR_PROTOCOL_QA_DIR 指向独立输出目录。
 
-车道上的两套雨衣、缠面、收折纸伞和手铃由项目内 dev/bake_watchman.gd 使用夜班服装建模工具制作，网格库为 assets/fieldwork/rain_watch.res。雨伞骨架与伞面由 shaders/rain_paper.gdshader 一起展开。门内水痕沿用本项目的 assets/ui/registry/rain/palm.png。
+车道上的两个人由本项目建模。assets/fieldwork/ 下的 rain_veils.png（缠面）、rain_shrouds.png（衣片与签纸）、rain_brocade.png（暗花、麻布、铜和皮革）和 rain_plum.png（油纸伞面）为 OpenAI ImageGen 原创纹理。dev/bake_watchman.gd 调用 rain_atelier、rain_masks、rain_couture 和 rain_relics，生成含蒙皮权重的网格库 assets/fieldwork/rain_watch.res。伞骨与伞面由 shaders/rain_paper.gdshader 一起展开，衣料和湿发分别由 rain_weave、rain_locks 着色。门内水痕沿用本项目的 assets/ui/registry/rain/palm.png。
+
+「雨巷归途」用 dev/bake_rain_echo.gd 在 Compatibility 下以 512×512 正交渲染两套雨衣，生成双幅轮廓 assets/fieldwork/rain_echo.res。路面的水纹和倒影由 shaders/rain_backwash.gdshader 根据行走方向、实地坡度和场景深度绘制，沿用本项目的 assets/fieldwork/carriage_condensation.png。手铃沿用项目音效 assets/five-day/authored/supper-bell.wav，座机沿用 assets/switchboard/ 下的拨盘和摘挂机音效。

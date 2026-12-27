@@ -1,0 +1,154 @@
+extends RefCounted
+## The two walks home share an escape contract, not a detection rule.
+## All choices live in JSON primitives. No frame RNG, path or camera reads.
+const INK="D1-05"
+const ASH="D2-03"
+const LINGER=2.48
+const REACH=1.32
+
+static func leg(f: Dictionary) -> String:
+	match f.get("event",""):
+		INK:
+			if f.done.has("paper_map") and not f.done.has("store"): return INK
+		ASH:
+			if f.done.has("power") and not f.done.has("charge"): return ASH
+	return ""
+
+static func random_stream(seed_value: int,index: int) -> RandomNumberGenerator:
+	var rng=RandomNumberGenerator.new()
+	rng.seed=(seed_value*9631+index*60317+11177)
+	return rng
+
+static func route(event: String,seed_value: int) -> Dictionary:
+	var white=event==ASH
+	var rng=random_stream(seed_value,402 if white else 207)
+	return {
+		"event":event,"peer":0,"mode":"track","time":0.,"age":0.,
+		"exit":rng.randf_range(9.,12.5),"lead":rng.randf_range(11.1,14.1),
+		"pace":rng.randf_range(6.94,7.81) if white else rng.randf_range(5.45,5.92),
+		"bell":rng.randf_range(9.76,12.66),"warning":rng.randf_range(1.21,1.59),
+		"delay":rng.randf_range(.68,.96) if white else rng.randf_range(.88,1.12),"quiet":0,"noted":0.,
+		"stare":0.,"force":0.,"rush":0.,"attempt":0,"outcome":""
+	}
+
+static func change(s: Dictionary,state: String):
+	s.mode=state
+	s.time=0.
+
+static func finish(s: Dictionary,why: String):
+	if s.mode in ["gone","retreat","hit"]: return
+	s.outcome=why
+	change(s,"gone" if s.mode=="track" else "hit" if why=="caught" else "retreat")
+
+static func miss(s: Dictionary):
+	s.force=0.
+	change(s,"miss")
+
+static func running(s: Dictionary) -> bool:
+	return not s.is_empty() and s.mode not in ["track","gone","retreat","hit"]
+
+# Speed request in metres/second. Collision, targets, capture and escape
+# are resolved by the authoritative walk in the actual street.
+static func step(s: Dictionary,dt: float,gap: float,clear: bool,watched: bool,noisy: bool) -> float:
+	if s.mode in ["gone","track"]: return 0.
+	s.time+=dt; s.age+=dt
+	var t=float(s.time)
+	if s.mode in ["retreat","hit"]:
+		if t>=LINGER: change(s,"gone")
+		return 0.
+	if s.age>46. or gap>32. and s.mode not in ["snatch","rush"]:
+		finish(s,"distance")
+		return 0.
+	if s.mode=="wake":
+		if t>s.delay: change(s,"closing")
+		return 0.
+	if s.mode=="rush":
+		if t>s.rush:
+			miss(s)
+			return 0.
+		return 11.65 if s.event==ASH else 9.6
+	if s.mode=="miss":
+		if t>1.42:
+			if s.attempt>=2: finish(s,"sidestep")
+			else: change(s,"closing")
+		return 0.
+	if s.event==INK:
+		# Eye contact can cancel the reach up to the instant the foot
+		# leaves the ground. A longer glance buys time to turn back.
+		if watched and clear:
+			s.stare=minf(1.,s.stare+dt*1.56)
+			if s.mode!="held": change(s,"held")
+			s.force=maxf(0.,s.force-dt*3.)
+			return 0.
+		if s.mode=="held":
+			s.stare=maxf(0.,s.stare-dt*.56)
+			if s.stare<=0.: change(s,"closing")
+			return 0.
+	if s.mode=="snatch":
+		if t>=(.98 if s.event==ASH else .86):
+			s.attempt+=1
+			change(s,"rush")
+		return 0.
+	if s.event==INK:
+		if gap<3.46 and clear:
+			change(s,"snatch")
+			return 0.
+		s.force=minf(1.,s.force+dt*.8)
+		var pace=s.pace+2.71*smoothstep(6.,14.,gap)
+		return lerpf(2.46,pace,smoothstep(.0,1.,s.force))
+	if s.mode=="call":
+		if t>=s.warning:
+			s.noted=0.
+			change(s,"listen")
+			return 0.
+		return 3.82*(1.-smoothstep(.23,s.warning,t)) if gap>5.6 else 0.
+	if s.mode=="listen":
+		s.noted=move_toward(s.noted,1. if noisy and clear else 0.,dt*(1. if noisy and clear else 2.))
+		if s.noted>=.21:
+			s.quiet=0
+			change(s,"snatch")
+		elif t>1.88:
+			s.quiet+=1
+			if s.quiet>=2: finish(s,"silence")
+			else: change(s,"lost")
+		return 0.
+	if s.mode=="lost":
+		if t>1.33: change(s,"closing")
+		return 0.
+	# Late bell for a quiet crossing, or early if the runner is gaining.
+	if clear and (gap<s.bell or t>=3.13 and gap<21.):
+		change(s,"call")
+		return 0.
+	return s.pace*smoothstep(.04,.8,t)
+
+static func hint(s: Dictionary,peer: int) -> String:
+	if not running(s) or int(s.peer)!=peer: return ""
+	if s.mode in ["snatch","rush"]: return "向侧面闪开" if s.event==ASH or s.mode=="rush" else "回头盯住红伞"
+	if s.event==INK:
+		if s.mode in ["closing","wake"]: return "按住中键或 Alt 回望红伞"
+	elif s.mode in ["call","listen"]: return "铃在响，停步或按 Ctrl 蹲行"
+	return ""
+
+static func point_ok(point: Variant) -> bool:
+	if not point is Array or point.size()!=3: return false
+	for n in point:
+		if not (n is float or n is int) or not is_finite(n) or absf(n)>512.: return false
+	return true
+
+static func valid(s: Variant) -> bool:
+	if not s is Dictionary or s.get("event","") not in [INK,ASH]: return false
+	if s.get("mode","") not in ["track","wake","closing","held","call","listen","lost","snatch","rush","miss","hit","retreat","gone"]: return false
+	if s.event==INK and s.mode in ["call","listen","lost"] or s.event==ASH and s.mode=="held": return false
+	if s.get("outcome") not in ["","gate","ride","caught","distance","safe","cover","silence","sidestep"]: return false
+	for key in ["peer","age","time","exit","lead","pace","bell","warning","delay","noted","quiet","stare","force","rush","attempt"]:
+		var n=s.get(key)
+		if (not n is float and not n is int) or not is_finite(n) or n<0.: return false
+	if s.pace<5. or s.pace>8. or s.rush>2.4 or s.force>1. or s.stare>1.: return false
+	if s.exit>13. or s.lead>15. or s.warning>1.6 or s.delay>1.2 or s.bell>13.: return false
+	if s.has("first") and not point_ok(s.first): return false
+	if s.mode=="track": return not s.has("at")
+	if s.mode=="gone": return true
+	if s.mode in ["rush","snatch"] and not point_ok(s.get("lock")): return false
+	var yaw=s.get("yaw")
+	if not (yaw is float or yaw is int) or not is_finite(yaw): return false
+	return point_ok(s.get("at")) and point_ok(s.get("echo"))
