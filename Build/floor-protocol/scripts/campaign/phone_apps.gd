@@ -101,7 +101,7 @@ func map_search(parent: Control=null,include_navigation: bool=true):
 		locations.append_array([
 			["邻里餐馆","diner_service","饭店 餐厅"],["洗衣店","laundry_service","自助洗衣房"],["加油站","gas_service","加油"],
 			["园艺值班室","civic_park","中心花园 园艺管理员 公园"],["设备间","power_home","配电箱"],["公交站","transport","槐荫里站"],
-			["公寓","lift_call_0","槐荫公寓 电梯"],["宠物寄养","pet_keeper","宠物照护 寄养员 阿岚 领养"],["小满披萨","pizza_entry_0","披萨店 披萨店入口"],
+			["公寓","lift_call_0","槐荫公寓 电梯"],["宠物寄养","pet_keeper","宠物照护 寄养员 阿岚 领养 寄养屋 小黑 斑斑 阿牧"],["小满披萨","pizza_entry_0","披萨店 披萨店入口"],
 			["水塔","civic_water","供水 设备管理员"],["空置旧宅","civic_abandoned","旧屋 看护人"]
 		])
 		for gate in Signs.GATES: locations.append([Signs.GATES[gate],"compound_"+gate,"小区"+Signs.GATES[gate]])
@@ -254,29 +254,64 @@ func shop():
 func filter_products():
 	for key in product_cards: product_cards[key].visible=shop_query.is_empty() or Catalog.title(key).contains(shop_query)
 
+const KENNEL_NOTES={
+	"dog":"最喜欢那只黄白相间的小球。",
+	"hound":"总把红圈藏在自己的小床里。",
+	"shepherd":"爱追红球的德国牧羊犬。"
+}
+
+func pet_map_button(parent: Control,caption: String,kind: String,width: int):
+	var button=action(parent,caption,locate_pet.bind(kind),"map")
+	button.size_flags_horizontal=Control.SIZE_SHRINK_END
+	button.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	button.custom_minimum_size.x=width
+
 func pets():
-	heading("毛孩子", "宠物档案 · 今日照护 · 位置查找")
 	var rules=preload("res://scripts/campaign/companion_rules.gd")
-	var layout=grid(c.panel_body,430)
+	var open=c.active and rules.on_duty(c.public) and is_instance_valid(c.targets.get("pet_keeper"))
+	var header=row(c.panel_body)
+	var title=VBoxContainer.new(); title.size_flags_horizontal=Control.SIZE_EXPAND_FILL; header.add_child(title)
+	text(title,"毛孩子",26)
+	text(title,"中心花园 · 寄养员阿岚" if open else "暂停寄养 · 仅前两天办理",16,MUTED)
+	if open: pet_map_button(header,"导航到寄养屋","",168)
 	for kind in rules.KINDS:
 		var pet=c.public.get("companions",{}).get(kind,{})
-		var body=card(layout); var top=row(body); UI.image(top,"pets",56); text(top,rules.NAMES[kind],25)
+		var line=row(card(c.panel_body))
+		var face=TextureRect.new(); face.texture=Avatar.pet(kind); face.custom_minimum_size=Vector2(62,62)
+		face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.mouse_filter=Control.MOUSE_FILTER_IGNORE; line.add_child(face)
+		var details=VBoxContainer.new(); details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+		details.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(details)
+		var name_row=row(details)
+		var nickname=text(name_row,rules.NAMES[kind],22)
+		nickname.autowrap_mode=TextServer.AUTOWRAP_OFF; nickname.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+		var state="已回家" if not pet.is_empty() else "等待领养" if open else "未领养"
+		text(name_row,state,16,ACCENT if not pet.is_empty() else MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 		if pet.is_empty():
-			text(body,"等待领养",16,ACCENT); text(body,"到公园照护角见见它，领养费用 ¥%s。"%rules.PRICES[kind])
-			action(body,"查看公园位置",locate_pet.bind({}),"map"); continue
+			if open:
+				var price=text(line,"¥%s"%rules.PRICES[kind],22,ACCENT)
+				price.autowrap_mode=TextServer.AUTOWRAP_OFF; price.size_flags_horizontal=Control.SIZE_SHRINK_END
+				price.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+			text(details,KENNEL_NOTES[kind],16,MUTED)
+			continue
 		var fed=int(pet.fed_day)==int(c.public.day)
-		text(body,"已加入家庭",16,ACCENT); text(body,"今日喂食："+("已完成" if fed else "待喂食"),21)
-		text(body,"当前位置\n"+phone.pet_location(pet.position),17,MUTED)
-		text(body,"陪伴状态："+str({"stay":"原地等候","follow":"跟随主人"}.get(pet.get("mode",""),"陪伴中")),17)
-		action(body,"在地图中寻找",locate_pet.bind(pet),"map")
-	var care=card(c.panel_body,"面对宠物时","靠近后进行照护，让互动真实发生在它身边。")
-	text(care,"E 抚摸    Q 跟随    C 等待    V 喂食",19)
+		var activity="跟随主人" if pet.mode=="follow" else "原地等待"
+		text(details,activity+" · "+("今日已喂食" if fed else "今日待喂食"),16)
+		text(details,phone.pet_location(pet.position),16,MUTED)
+		pet_map_button(line,"找它",kind,100)
+	text(c.panel_body,rules.CARE_KEYS+"（跟随、等待、喂食）",17)
 
-func locate_pet(pet: Dictionary):
-	if not pet.is_empty(): c.handbook.map_center=Vector2(pet.position[0],pet.position[2]); c.handbook.map_zoom=3
+func locate_pet(kind: String):
+	if kind.is_empty() and c.Layout.active(c):
+		track_place("pet_keeper",true); return
+	if not kind.is_empty():
+		var at=c.public.companions[kind].position
+		if c.Layout.active(c): c.handbook.map_focus_request=Vector3(at[0],at[1],at[2])
+		else: c.handbook.map_center=Vector2(at[0],at[2]); c.handbook.map_zoom=3
 	elif c.targets.has("pet_keeper") and is_instance_valid(c.map):
 		var at=c.map.to_local(c.targets.pet_keeper.global_position); c.handbook.map_center=Vector2(at.x,at.z); c.handbook.map_zoom=3
 	phone.open("map")
+	c.handbook.map_focus_request=Vector3.INF
 
 func contacts() -> Array:
 	var result=[{"key":"team","name":"队伍群聊","note":"%s 人在线"%c.game.players.size()},{"key":"notice","name":"社区值守","note":"社区通知与停供提醒"},{"key":"delivery","name":"槐荫配送","note":"订单与送达回执"}]

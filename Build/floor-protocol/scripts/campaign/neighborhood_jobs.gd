@@ -81,7 +81,7 @@ static func visit(s,key: String) -> String:
 	if key=="feeding": preload("res://scripts/campaign/companion_rules.gd").grant(s.data,"dog")
 	if j.person>=0 and j.person not in s.data.saved_neighbors: s.data.saved_neighbors.append(j.person)
 	s.fact("job_"+key,"邻里委托 / "+j.title,"现场作业已核验，已支付 ¥%s 和一份%s。"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)])
-	return Voice.JOBS[key].done+"\n[获得] ¥%s · %s ×1"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)]+("\n[小黑] 靠近后按 Q 跟随，C 等待。" if key=="feeding" else "")
+	return Voice.JOBS[key].done+"\n[获得] ¥%s · %s ×1"%[j.reward,preload("res://scripts/campaign/item_catalog.gd").title(j.item)]+("\n[小黑] "+preload("res://scripts/campaign/companion_rules.gd").TAKE_HOME if key=="feeding" else "")
 static func work(s,value: String,who: Dictionary={}) -> String:
 	var parsed=parse_target(value)
 	if parsed.is_empty(): return "没有这个作业点。"

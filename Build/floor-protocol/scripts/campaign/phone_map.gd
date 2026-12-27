@@ -301,6 +301,13 @@ func _ready():
 	if not Print.streets: Print.streets=Print.print_layer(surfaces)
 	if not Print.tunnels: Print.tunnels=Print.print_layer(underground)
 	if collect_stops(): fit_on_open=true
+	# Looking up a companion frames its floor without replacing a tracked
+	# errand, route or shared pin. Subsequent map opens follow the player.
+	var focus: Vector3=chapter.handbook.map_focus_request
+	if focus.is_finite():
+		layer=1 if focus.y<-.5 else 0
+		center=Vector2(focus.x,focus.z); zoom=6.
+		persist()
 
 func _process(delta):
 	route_clock+=delta
@@ -527,8 +534,10 @@ func _draw():
 		if p==me:
 			if label!="你": map_label(font,here,label,INK,15)
 		else: badge(screen_point(Vector2(at.x,at.z)),"person",label,true,11,Color("395c83"))
-	for pet in chapter.public.get("companions",{}).values():
-		if (pet.position[1]<-.5)==lower: badge(screen_point(Vector2(pet.position[0],pet.position[2])),"dog","犬",true,10,Color("764984"))
+	var pets=chapter.public.get("companions",{})
+	for kind in pets:
+		var at=pets[kind].position
+		if (at[1]<-.5)==lower: badge(screen_point(Vector2(at[0],at[2])),"dog",chapter.State.Companions.NAMES[kind],true,10,Color("764984"))
 	draw_alarm_coverage(font)
 	landmarks(lower)
 	camera_marks(lower)

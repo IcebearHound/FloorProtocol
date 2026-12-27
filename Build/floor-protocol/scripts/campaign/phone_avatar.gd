@@ -3,6 +3,33 @@ extends RefCounted
 const Portrait=preload("res://scripts/campaign/person_portrait.gd")
 static var player_views={}
 
+# The same three faces as the pinned cards at the kennel. Rasterize each
+# once at 2x; opening the shop never needs a live animal or a 3D viewport.
+static var pet_faces={}
+static func pet(kind: String) -> Texture2D:
+	if pet_faces.has(kind): return pet_faces[kind]
+	var paper={"dog":"9cbdb2","hound":"edb27f","shepherd":"8fc0bf"}[kind]
+	var fur={"dog":"45404a","hound":"fff1d8","shepherd":"d08b49"}[kind]
+	var ear="26212a" if kind=="dog" else "453134"
+	var muzzle="ae9071" if kind=="dog" else "ffe6b7"
+	var art='<rect width="80" height="80" rx="13" fill="#%s"/>'%paper
+	var ears="M12 8L33 24 17 42Z M68 8L47 24 63 42Z" if kind=="shepherd" else "M31 19C10 13 0 49 11 56Q21 63 27 37Z M49 19C70 13 80 49 69 56Q59 63 53 37Z"
+	art+='<path d="%s" fill="#%s"/><circle cx="40" cy="39" r="25" fill="#%s"/>'%[ears,ear,fur]
+	match kind:
+		"dog": art+='<path d="M26 30l6-2m16 0 6 2" stroke="#c39976" stroke-width="3.5" stroke-linecap="round"/>'
+		"hound": art+='<path d="M17 31Q21 16 36 14C48 24 34 50 23 48Q14 46 17 31" fill="#453134"/>'
+		"shepherd": art+='<path d="M30 16Q40 12 50 16C51 48 29 48 30 16" fill="#453134"/>'
+	art+='<rect x="24" y="60" width="32" height="5" rx="2" fill="#95412b"/><circle cx="40" cy="66" r="3.6" fill="#f6bb5b"/>'
+	art+='<rect x="36" y="52" width="8" height="11" rx="4" fill="#d45843"/>'
+	for x in [29,51]:
+		art+='<ellipse cx="%s" cy="38" rx="3.7" ry="4.4" fill="#211e24"/><circle cx="%s" cy="36.5" r="1.4" fill="#ffedc9"/>'%[x,x-1]
+		art+='<ellipse cx="%s" cy="51" rx="9" ry="7.5" fill="#%s"/>'%[34 if x==29 else 46,muzzle]
+	art+='<path d="M34 46C34 41 46 41 46 46Q40 55 34 46" fill="#211e24"/>'
+	var image=Image.new()
+	image.load_svg_from_string('<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160" viewBox="0 0 80 80">'+art+'</svg>')
+	pet_faces[kind]=ImageTexture.create_from_image(image)
+	return pet_faces[kind]
+
 static func player_texture(c,p) -> Texture2D:
 	for old in player_views.keys():
 		if not is_instance_valid(player_views[old]): player_views.erase(old)

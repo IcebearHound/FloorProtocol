@@ -2,6 +2,8 @@ extends RefCounted
 const KINDS=["dog","hound","shepherd"]
 const NAMES={"dog":"小黑","hound":"斑斑","shepherd":"阿牧"}
 const PRICES={"dog":24,"hound":18,"shepherd":24}
+const CARE_KEYS="E 抚摸　Q 更多操作"
+const TAKE_HOME="靠近它，按 Q 选择「跟随我」。"
 const HOMES={"dog":Vector3(-2,-6.4,-31.5),"hound":Vector3(1,-6.4,-31.5),"shepherd":Vector3(-.5,-6.4,-30)}
 static func on_duty(view: Dictionary) -> bool:
 	return view.stage=="home" and int(view.day)<=2
@@ -21,7 +23,11 @@ static func permitted(value: String,station: String) -> bool:
 	return pair[0] in ["pet","follow","stay","feed"] and station=="pet_"+pair[1]
 static func act(s,value: String,who: Dictionary) -> String:
 	if s.data.stage!="home": return "寄养服务暂时关闭，已经接回的宠物会保留在寄养记录中。"
-	if value=="intro": return "我叫阿岚，寄养点就在公园北边。先帮我照看一次小黑吧，你要愿意养，手续我免费替你办。也可以付照护费直接接回。撤离时它们由我们安置，你放心。\n[靠近宠物] E 抚摸 · Q 跟随 · C 等待 · V 喂食"
+	if value=="intro":
+		var offer="哪只跟你投缘，交了照护费就能带它回家。" if s.data.get("companions",{}).size()<KINDS.size() else "它们仨都有家了。"
+		if not s.FiveDay.active(s.data) and not s.data.get("companions",{}).has("dog"):
+			offer="办完「小黑的晚饭」能免费领养小黑，也可以付照护费直接接回。"
+		return "我叫阿岚。柜台上这三张画像，从左到右是小黑、斑斑和阿牧。"+offer+"撤离时它们由我们安置，你放心。\n[靠近已领养的宠物] "+CARE_KEYS
 	var pair=value.split(":")
 	if pair.size()!=2 or pair[1] not in KINDS: return "没有这只宠物。"
 	var action=pair[0]; var kind=pair[1]; var owned=s.data.get("companions",{})
@@ -29,7 +35,8 @@ static func act(s,value: String,who: Dictionary) -> String:
 		if not on_duty(s.data): return "这两天不办新的接回手续了，先安顿好已经领回去的吧。"
 		if owned.has(kind): return NAMES[kind]+"已经登记在你们名下了，不用再付钱。"
 		if s.data.funds<PRICES[kind]: return "照护费是 ¥%s，你们带的钱还不够。先不急，再考虑一下。"%PRICES[kind]
-		s.data.funds-=PRICES[kind]; grant(s.data,kind); return "¥%s 收到了，%s 的手续也办好了。慢慢带它熟悉新家，有事回来找我。\n[靠近宠物按 Q 跟随]"%[PRICES[kind],NAMES[kind]]
+		s.data.funds-=PRICES[kind]; grant(s.data,kind)
+		return "¥%s 收到了，%s 的手续也办好了。慢慢带它熟悉新家，有事回来找我。\n%s"%[PRICES[kind],NAMES[kind],TAKE_HOME]
 	if not owned.has(kind): return "先与阿岚完成领养或接回手续。"
 	var pet=owned[kind]
 	match action:

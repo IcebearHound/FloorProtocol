@@ -1010,10 +1010,15 @@ func _build_content(key: String):
 		option("连接手机遥控","spider","connect",key); option("收进背包","spider","pack",key); option("更换备用电池","spider","battery",key); return
 	if key=="pet_keeper":
 		option("聊聊寄养服务","pet","intro",key)
-		option("问问小黑的照护委托","job_visit","feeding",key)
-		option("接回小黑 · ¥24（照护委托可免费领养）","pet","buy:dog",key)
-		option("接回斑斑 · ¥18","pet","buy:hound",key)
-		option("接回阿牧 · 德国牧羊犬 · ¥24","pet","buy:shepherd",key)
+		# The five-day story blocks the old neighbour job chain at the host.
+		if not five_day.enabled(): option("问问小黑的照护委托","job_visit","feeding",key)
+		for species in State.Companions.KINDS:
+			if public.get("companions",{}).has(species): continue
+			var caption="接回"+State.Companions.NAMES[species]
+			if species=="shepherd": caption+=" · 德国牧羊犬"
+			caption+=" · ¥%s"%State.Companions.PRICES[species]
+			if species=="dog" and not five_day.enabled(): caption+="（照护委托可免费领养）"
+			option(caption,"pet","buy:"+species,key)
 		return
 	if key.trim_prefix("pet_") in State.Companions.KINDS:
 		var kind=key.trim_prefix("pet_")

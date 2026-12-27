@@ -82,10 +82,68 @@ func press(code: Key) -> bool:
 	event.pressed=true
 	return c.input(event)
 
+func capture(label: String):
+	if DisplayServer.get_name()=="headless" or "--photos" not in OS.get_cmdline_user_args(): return
+	for frame in 16: await process_frame
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(OS.get_environment("FLOOR_PROTOCOL_QA_DIR").path_join(label+".png"))
+
+func panel_button(caption: String) -> Button:
+	for button in c.panel_body.find_children("*","Button",true,false):
+		if button.text==caption and button.is_visible_in_tree() and not button.disabled: return button
+	return null
+
+func register_desk():
+	var power=c.phone_power.ensure(1)
+	power.level=80; power.settings.cellular=true; power.cellular_seconds=600
+	c.phone_power.publish()
+	c.handbook.open("pets",false)
+	await capture("park-directory")
+	var go=panel_button("导航到寄养屋")
+	if check(go!=null,"online pet directory offers the desk"):
+		go.pressed.emit()
+		check(c.handbook.page=="map" and c.handbook.destination()=="pet_keeper","directory starts a route to the keeper")
+	c.close_panel()
+
+func find_hound():
+	c.handbook.tracked_place="civic_park"
+	c.handbook.open("pets",false)
+	await capture("park-family")
+	await check_location(false)
+	# A teammate leads the dog underground while the directory is open.
+	# A click should use the new position, not the old card's snapshot.
+	c.handbook.open("pets",false)
+	var live=c.public
+	var at: Vector3=c.map.get_node("Entrances/M").get_meta("tunnel_position")
+	c.public=live.duplicate(true)
+	c.public.companions.hound.position=[at.x,at.y,at.z]
+	await check_location(true)
+	c.public=live
+	check(c.handbook.destination()=="civic_park","finding a dog preserves the active task")
+	c.close_panel()
+	c.handbook.tracked_place=""
+
+func check_location(below: bool):
+	var find_pet=panel_button("找它")
+	if not check(find_pet!=null,"adopted hound can be located from the phone"): return
+	var at=c.public.companions.hound.position
+	find_pet.pressed.emit()
+	if not below: await capture("park-find")
+	var maps=c.panel_body.find_children("*","Control",true,false).filter(func(node):return node.get_script()==Chart)
+	check(c.handbook.page=="map" and maps.size()==1 and maps[0].below()==below and maps[0].center.distance_to(Vector2(at[0],at[2]))<.01,"find on "+("metro platform" if below else "street"))
+
+func command_hound(code: Key,expected: String) -> bool:
+	if not check(press(KEY_Q) and c.modal_key=="field_choices","Q opens pet commands"): return false
+	if not check(panel_button("跟随我") and panel_button("原地等待") and panel_button("喂食 · 食物 ×1"),"follow, stay and feed are accessible"): return false
+	if code==KEY_2: await capture("park-commands")
+	return check(press(code) and not c.panel.visible and c.model.data.companions.hound.mode==expected,"pet command: "+expected)
+
 func order(key: String,action: String,value: String) -> bool:
 	if not target(key): return false
 	var handled=press(KEY_E)
-	if not check(handled and c.actions.talking==key and is_instance_valid(c.actions.camera) and c.actions.camera.current,"E opens "+key): return false
+	if not check(handled and c.actions.talking==key and is_instance_valid(c.actions.camera) and c.actions.camera.current,"E opens "+key):
+		print("INPUT handled=",handled," focus=",game.pointer.focused," blocked=",game.ui_block," modal=",c.modal_key," talking=",c.actions.talking," camera=",root.get_camera_3d())
+		return false
 	var speaker="寄养员 · 阿岚" if key=="pet_keeper" else "园艺管理员"
 	check(c.actions.speaker.text==speaker and not c.actions.textbox.source_text.is_empty(),"counter greeting from "+speaker)
 	var chosen=""
@@ -173,9 +231,11 @@ func exercise(lodges: Node3D):
 	await walk("potting shed",office.get_node("Interior").global_position)
 	await walk("glasshouse",office.get_node("Seedlings").global_position)
 	await walk("passage",c.ORIGIN+Vector3(-50.82,.19,20.93))
+	await register_desk()
 	if not await arrive("pet_keeper") or not order("pet_keeper","pet","intro"): return
 	var log_entries=c.public.get("dialogue_log",[])
 	check(not log_entries.is_empty() and log_entries.back().speaker=="寄养员 · 阿岚","keeper transcript")
+	check(not c.actions.collect("pet_keeper",true).any(func(row):return row.action=="job_visit" or "免费领养" in row.text),"five-day keeper only offers available services")
 	var wallet=c.State.Accounts.ensure(c.model.data,c.member_tokens[1])
 	wallet.cents=4000
 	var card=kennel.get_node("Record_hound")
@@ -184,10 +244,15 @@ func exercise(lodges: Node3D):
 	if not check(c.public.get("companions",{}).has("hound") and wallet.cents==2200,"adopt hound at new counter"): return
 	c.civic_view.update(c)
 	check(card.text=="斑斑已回家" and kennel.get_node("Record_dog").text=="小黑" and kennel.get_node("Record_shepherd").text=="阿牧","mark just the adopted dog")
+	var offers=c.actions.collect("pet_keeper",true).map(func(row):return row.value)
+	check("buy:hound" not in offers and "buy:dog" in offers and "buy:shepherd" in offers,"no duplicate offer for the dog we took home")
+	await find_hound()
 	await feeding_stations()
 	if not target("pet_hound"): return
 	var hound=c.companions.animals.hound
-	check(press(KEY_Q) and c.model.data.companions.hound.mode=="follow","follow command")
+	if not await command_hound(KEY_1,"follow"): return
+	if not await command_hound(KEY_2,"stay"): return
+	if not await command_hound(KEY_1,"follow"): return
 	await walk("sleeping bays",kennel.get_node("Interior").global_position)
 	for i in 240:
 		c.companions.tick(1./60.)
@@ -206,6 +271,10 @@ func exercise(lodges: Node3D):
 	c.public.day=3; c.public.companions={}
 	c.civic_view.update(c)
 	check(kennel.get_node("KeeperName").text=="暂停寄养" and card.text=="斑斑","closed counter and fresh household")
+	c.handbook.open("pets",false)
+	check(c.handbook.page=="shop" and c.handbook.phone.apps.store_section=="宠物寄养" and not panel_button("导航到寄养屋"),"phone does not route to an unstaffed desk")
+	await capture("park-closed")
+	c.close_panel()
 	c.public=live
 	c.civic_view.update(c)
 	check(kennel.get_node("KeeperName").text=="寄养员  阿岚" and card.text=="斑斑已回家","restored household and staff plate")
@@ -218,7 +287,9 @@ func run():
 	game=load("res://scenes/main.tscn").instantiate()
 	root.add_child(game)
 	while not game.boot_ready: await process_frame
-	game.pointer=Pointer.new(); game.pointer.setup(game); game.pointer.focused=true
+	# Synthetic input only: the off-screen window must not compete for
+	# desktop focus or subscribe this pointer to native focus changes.
+	game.pointer=Pointer.new(); game.pointer.game=game; game.pointer.focused=true
 	c=game.campaign
 	c.model.save_path=SAVE
 	if "--loader" in args: await game.campaign_loading.begin(false)

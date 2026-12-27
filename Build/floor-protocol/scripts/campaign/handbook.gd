@@ -17,6 +17,7 @@ var map_route_result=NavigationPathQueryResult3D.new()
 var tracked_event=""
 var map_zoom=1.0
 var map_frame_request=false
+var map_focus_request=Vector3.INF
 var map_center=Vector2(10,-2.5)
 var navigation=preload("res://scripts/campaign/residential_navigation.gd").new()
 var phone=preload("res://scripts/campaign/phone_ui.gd").new()
