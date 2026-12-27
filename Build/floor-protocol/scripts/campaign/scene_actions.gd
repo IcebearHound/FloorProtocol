@@ -89,11 +89,13 @@ static func has_shortcut(text: String,shortcut: String) -> bool:
 
 # Q remains a nearby shortcut when there is someone to answer. Otherwise
 # only advertise the lens when looking at the closed door, not at the room.
-func offer_peephole(key: String) -> bool:
+func offer_peephole(key: String,for_hint=false) -> bool:
 	if not c.near_peephole(): return false
 	if not c.five_day.enabled(): return true
 	if c.public.flags.get("home_door_open",false): return false
-	if not c.five_day.visitor_gate(c.public,"home_door").is_empty(): return true
+	# During a visit Q is deliberately forgiving, even when retreating.
+	# Do not print a door command over unrelated furniture behind us.
+	if (not for_hint or key in ["home_door","visitor"]) and not c.five_day.visitor_gate(c.public,"home_door").is_empty(): return true
 	var eye=c.game.local_player.camera
 	if -eye.global_basis.z.y<-.68: return false
 	if key=="home_door": return true
@@ -106,7 +108,7 @@ func context_hints(key: String) -> String:
 		if not activity.is_empty() or key=="meal" and c.safe07.live_row(id).get("meal_taken",false): return ""
 	var text=hints(key) if c.targets.has(key) else ""
 	# The aimed interaction owns its keys; nearby peephole is only a fallback.
-	if not has_shortcut(text,"Q") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and offer_peephole(key):
+	if not has_shortcut(text,"Q") and not is_instance_valid(c.wardrobe.cabinets.rig(key)) and offer_peephole(key,true):
 		text+=("\n" if not text.is_empty() else "")+"[ Q ] 看猫眼"
 	return text
 

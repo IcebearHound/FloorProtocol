@@ -28,6 +28,7 @@ var news=false
 var route=true
 var below=false
 var social=false
+var journal=false
 var remote_hint=0.
 
 func _ready():
@@ -44,9 +45,10 @@ func _process(delta):
 	remote_hint-=delta
 	if remote_hint<=0.: close()
 
-func open(key: String,bulletin: bool,story: bool,facility=false,pranks=false):
+func open(key: String,bulletin: bool,story: bool,facility=false,pranks=false,notebook=false):
 	below=facility
 	social=pranks
+	journal=notebook
 	mode=key; news=bulletin; route=story
 	remote_hint=0.; set_process(false)
 	page=0; choice=0; opened=true; stick_gate=true
@@ -81,6 +83,7 @@ func line(at: Vector2,message: String,px: int,ink: Color,font: Font=Ink.BODY):
 	draw_string(font,at-Vector2(roundf(width*.5),0),message,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ink)
 
 func name_at(i: int) -> String:
+	if journal and HOT[i]==KEY_J: return "值夜簿"
 	if social and HOT[i]==KEY_Z: return "扇巴掌"
 	if i==0 and news: return "快报"
 	if i==4 and mode=="pin": return "换模式"

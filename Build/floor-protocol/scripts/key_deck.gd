@@ -5,7 +5,8 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const AMBER=Color("ffc489")
 const BLACK=Color("16191b")
-const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"G":KEY_G,"F1":KEY_F1,"Q":KEY_Q,"X":KEY_X,"Z":KEY_Z}
+const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"G":KEY_G,"F1":KEY_F1,"Q":KEY_Q,"X":KEY_X,"Z":KEY_Z,"J":KEY_J}
+const MOUSE={MOUSE_BUTTON_LEFT:"鼠标左键",MOUSE_BUTTON_RIGHT:"鼠标右键",MOUSE_BUTTON_WHEEL_UP:"滚轮",MOUSE_BUTTON_WHEEL_DOWN:"滚轮"}
 var game
 var handset=false
 var route=false
@@ -30,10 +31,10 @@ func attach(parent: Control,g,small=false):
 	]
 	if entries[-1][0]!="Esc": entries.append(["Esc","收起" if handset else "返回"])
 	if route and (not g.campaign.active or g.campaign.five_day.enabled()):
-		entries.append(["鼠标左键","按住细看"])
+		entries.append_array([["J","值夜簿"],["鼠标左键","按住细看"],["鼠标右键","使用物品"],["滚轮","换手"]])
+		stride=45. if handset else 42.
 		if not handset:
 			entries.append(["F1","释放鼠标"])
-			stride=46.
 		if g.campaign.paper_ghost.offered(g.campaign): entries.append(["X / Z","扮鬼 / 扇巴掌"])
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	custom_minimum_size.y=ceilf(float(entries.size())/(2. if handset else 3.))*stride
@@ -66,9 +67,14 @@ func verb(pair: Array) -> String:
 	return pair[1]
 
 func _input(event):
-	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-		if event.pressed: held["鼠标左键"]=true
-		else: held.erase("鼠标左键")
+	if event is InputEventMouseButton and MOUSE.has(event.button_index):
+		var action=MOUSE[event.button_index]
+		if action=="滚轮":
+			if not event.pressed: return
+			held[action]=Time.get_ticks_msec()+145
+			set_process(true)
+		elif event.pressed: held[action]=true
+		else: held.erase(action)
 		queue_redraw()
 		return
 	if not event is InputEventKey or event.echo: return
@@ -77,6 +83,12 @@ func _input(event):
 	else: held.erase(code)
 	if code==KEY_ALT: refresh()
 	else: queue_redraw()
+
+func _process(_dt):
+	if Time.get_ticks_msec()<held.get("滚轮",0): return
+	held.erase("滚轮")
+	set_process(false)
+	queue_redraw()
 
 func _notification(what):
 	if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:
@@ -90,8 +102,8 @@ func key(at: Vector2,key_name: String,w: float,h: float):
 	var px=(13 if h<24 else 16) if handset else (16 if h<24 else 20)
 	draw_string(Ink.INDEX,rect.position+Vector2(0,h*.5+px*.33-1.),key_name,HORIZONTAL_ALIGNMENT_CENTER,w,px,BLACK if active else Ink.INK)
 
-func mouse(mid: Vector2):
-	var active=held.has("鼠标左键")
+func mouse(mid: Vector2,part: String):
+	var active=held.has(part)
 	var p=mid+Vector2(0,2 if active else 0)
 	var ink=Glass.BLUE if handset else AMBER
 	draw_rect(Rect2(p-Vector2(10,4),Vector2(20,8)),cap.bg_color)
@@ -100,10 +112,19 @@ func mouse(mid: Vector2):
 		draw_line(p+Vector2(10*side,-4),p+Vector2(10*side,4),Ink.INK,1.4,true)
 	draw_line(p-Vector2(0,13),p,Ink.INK,1.2,true)
 	draw_line(p-Vector2(10,0),p+Vector2(10,0),Ink.INK,1.2,true)
-	for i in 8:
-		var h=4.+sqrt(81.-i*i)
-		draw_line(p-Vector2(1+i,1),p-Vector2(1+i,h-1.),ink if active else Color(ink,.64),1.1)
-	draw_circle(p-Vector2(0,6),1.8,Ink.INK,true,-1,true)
+	var highlight=ink if active else Color(ink,.64)
+	if part=="滚轮":
+		draw_line(p-Vector2(0,9),p-Vector2(0,3),highlight,5.,true)
+		for sign_y in [-1,1]:
+			var tip=p+Vector2(17,sign_y*8)
+			for arm in [-1,1]:
+				draw_line(tip,tip+Vector2(arm*3.5,-4*sign_y),highlight,1.6,true)
+	else:
+		var side=-1 if part=="鼠标左键" else 1
+		for i in 8:
+			var h=4.+sqrt(81.-i*i)
+			draw_line(p+Vector2((1+i)*side,-1),p+Vector2((1+i)*side,1.-h),highlight,1.1)
+		draw_circle(p-Vector2(0,6),1.8,Ink.INK,true,-1,true)
 
 func _draw():
 	var cols=2 if handset else 3
@@ -113,8 +134,8 @@ func _draw():
 		var corner=Vector2((i%cols)*w,(i/cols)*stride)
 		draw_style_box(bed,Rect2(corner+Vector2(3,1),Vector2(w-6,stride-3.)))
 		var mid=corner+Vector2(37 if handset else 46,floorf(stride*.5))
-		if pair[0]=="鼠标左键":
-			mouse(mid)
+		if pair[0] in ["鼠标左键","鼠标右键","滚轮"]:
+			mouse(mid,pair[0])
 		elif pair[0]=="X / Z":
 			key(mid-Vector2(28,14),"X",26,29)
 			key(mid+Vector2(2,-14),"Z",26,29)

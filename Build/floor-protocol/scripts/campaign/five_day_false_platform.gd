@@ -360,10 +360,13 @@ func request(id: int,value: String,key: String):
 	w.Rules.fail(c.model,"深入者已遇难。全体在线队员同意从假广播前恢复人员与物资。","false_platform_local")
 	w.commit(); c.call_deferred("perform",1,"retry","","")
 
+func can_vote(view: Dictionary) -> bool:
+	return active(view) and view.five_day.world.get("false_platform",{}).get("danger",{}).values().any(func(row): return row.phase=="caught")
+
 func input(event: InputEvent) -> bool:
 	if not active(c.public) or not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code==KEY_J and c.public.five_day.world.get("false_platform",{}).get("danger",{}).values().any(func(row): return row.phase=="caught"):
+	if code==KEY_J and can_vote(c.public):
 		c.open_panel("five_false_retry"); return true
 	if code==KEY_E and c.aim() in ["five_gate_metro_near","five_gate_metro_far"]:
 		c.request("five_false_platform","gate",c.aim()); return true

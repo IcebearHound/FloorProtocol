@@ -18,6 +18,7 @@ func render(apps,page: String):
 	if page=="tasks" and str(f.event) in Workflow.WORK_EVENTS:
 		next_sheet(apps,f)
 		WatchDesk.errands(apps)
+		night_notes(apps)
 	elif page=="tasks":
 		apps.heading(Rules.field_title(c.public),"第 %d 天 · 行动记录"%int(c.public.day))
 		var choices={}
@@ -31,6 +32,7 @@ func render(apps,page: String):
 			task_row(apps,c.panel_body,f,task,false)
 		apps.line_page.shortcut(apps)
 		WatchDesk.errands(apps)
+		night_notes(apps)
 	elif page=="records":
 		records(apps,f)
 	elif page=="shop":
@@ -181,6 +183,14 @@ func reveal_medical_original(paper: Control,disclosure: Button):
 		scroll.scroll_vertical+=roundi(top.y)
 	else:
 		scroll.ensure_control_visible(paper)
+
+func night_notes(apps):
+	var story=c.five_day.carbon
+	if c.public.five_day.event=="D5-06": return
+	var prompt=story.Record.marker(story.Record.phase(c.public))
+	var title="值夜簿    /    "+(prompt if prompt!="" else "翻看手记")
+	var b=apps.action(c.panel_body,title,story.open.bind(true),"records")
+	b.name="NightNotes"
 
 func next_sheet(apps,f: Dictionary):
 	var root: Control=c.panel_body

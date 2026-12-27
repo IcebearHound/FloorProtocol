@@ -114,6 +114,7 @@ var window=preload("res://scripts/campaign/five_day_window.gd").new()
 var phone=preload("res://scripts/campaign/five_day_phone.gd").new()
 var visitors=preload("res://scripts/campaign/five_day_visitors.gd").new()
 var delivery=preload("res://scripts/campaign/five_day_delivery.gd").new()
+var carbon=preload("res://scripts/campaign/carbon_story.gd").new()
 var laundry=preload("res://scripts/campaign/five_day_laundry.gd").new()
 var fuel=preload("res://scripts/campaign/five_day_fuel.gd").new()
 var alley=preload("res://scripts/campaign/five_day_alley.gd").new()
@@ -182,7 +183,7 @@ func structure_steps() -> Array:
 		hatch_struggle.setup.bind(self),medical_care.setup.bind(self),evacuation.setup.bind(self),
 		media.setup.bind(self),wound_visuals.setup.bind(self),prepare_resident_policy]
 func finishing_steps() -> Array:
-	return [invitation.setup.bind(self),exchange.setup.bind(self),community_call.setup.bind(self),prepare_window,visitors.setup.bind(self),delivery.setup.bind(self)]
+	return [invitation.setup.bind(self),exchange.setup.bind(self),community_call.setup.bind(self),prepare_window,visitors.setup.bind(self),delivery.setup.bind(self),carbon.setup.bind(self)]
 
 func prepare_anchors():
 	setup_router()
@@ -273,6 +274,7 @@ func reset():
 	physical_sources.clear()
 	chase_lanes.clear()
 	prepared_structure=false
+	carbon.restore()
 	delivery.restore()
 	invitation.restore()
 	repair_tool.restore()
@@ -423,6 +425,7 @@ func owns(key: String) -> bool:
 	return key in [underground.lift.CONTROL,underground.lift.DOOR] or (key=="pantry" and c.public.five_day.world.get("preparation",{}).get("backup_connected",false)) or not preparation.surveillance.hint(key).is_empty() or not tasks_for(key).is_empty() or narrative_station(key)
 
 func panel(key: String) -> bool:
+	if enabled() and key==carbon.MODAL: carbon.panel(); return true
 	if enabled() and delivery.panel(key): return true
 	if enabled() and evacuation.panel(key): return true
 	if enabled() and medical_care.panel(key): return true
@@ -696,6 +699,7 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
 		if code in [KEY_W,KEY_S] and underground.lift.riders.has(c.game.local_player.peer_id): return true
+		if code==KEY_J and not event.alt_pressed and not event.is_command_or_control_pressed(): return carbon.open()
 		if code not in [KEY_E,KEY_Q,KEY_C,KEY_R,KEY_SPACE]: return false
 		if code==KEY_E and c.aim()=="five_medical_phone" and clinic.line_live():
 			clinic.open_extension(); return true
@@ -871,6 +875,9 @@ func task_refusal(id: int,action: String,event: String,task: String,attempt: Str
 
 func transact(id: int,action: String,value: String,station: String):
 	if not enabled() or not c.game.authority or c.failure or c.paused: return
+	if action==carbon.ACTION:
+		carbon.request(id,value,station)
+		return
 	if action==exchange.ACTION:
 		exchange.request(id,value,station)
 		return
@@ -1362,6 +1369,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 		for id in hold_feedback_sent.keys():
 			if not c.game.players.has(id): hold_feedback_sent.erase(id)
 		window.emergency.tick()
+		if not carbon.watch.is_empty(): carbon.tick()
 		hatch_struggle.tick(delta)
 		medical_care.tick(delta)
 		evacuation.tick(delta)
@@ -1994,6 +2002,7 @@ func update_visuals(delta: float):
 	preload("res://scripts/campaign/physical_items.gd").sources(self)
 	invitation.visuals()
 	repair_tool.visuals()
+	carbon.visuals(delta)
 	var world=c.public.five_day.get("world",{})
 	rain.present(c.public.five_day,delta)
 	window.update()

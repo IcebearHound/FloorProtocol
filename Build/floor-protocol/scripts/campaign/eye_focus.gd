@@ -2,6 +2,7 @@ extends RefCounted
 ## A resident peering at a distant detail. Project through the *same*
 ## walking camera: no second view, auto-aim, marked evidence or extra reach.
 const POWER=2.75
+const STUDY_PACE=.54
 const IN_TIME=.24
 const OUT_TIME=.16
 var held=false
@@ -25,6 +26,11 @@ func press(p,event: InputEventMouseButton) -> bool:
 
 func hint(p,verb="按住细看") -> String:
 	return "[ 鼠标左键 ] "+verb if is_instance_valid(p) and not held and phase==0. and allowed(p) else ""
+
+# Step lightly at full magnification. Use the optical travel itself: no
+# second toggle or deceleration timer left behind on sprint or pause.
+func footing() -> float:
+	return lerpf(STUDY_PACE,1.,inverse_lerp(1./POWER,1.,scale))
 
 func reset():
 	held=false

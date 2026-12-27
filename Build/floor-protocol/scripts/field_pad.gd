@@ -322,7 +322,11 @@ func edge(k: int,pressed: bool):
 			disarm()
 			rumble.stop()
 			var pranks=mode=="field" and on_route() and game.campaign.active and game.campaign.paper_ghost.reported
-			receiver.open(mode,news(),on_route(),facility(),pranks)
+			var journal=false
+			if mode=="field" and on_route() and game.campaign.active and game.campaign.five_day.enabled():
+				var view=game.campaign.public
+				journal=view.five_day.event!="D5-06" and not game.campaign.five_day.false_platform.can_vote(view)
+			receiver.open(mode,news(),on_route(),facility(),pranks,journal)
 		return
 	if receiver.opened:
 		match k:

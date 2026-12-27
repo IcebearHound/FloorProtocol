@@ -253,6 +253,8 @@ func run():
 	await click(panel.find_child("SettingsTab2",true,false))
 	check(not guide.is_visible_in_tree(),"desktop legend clears on tab change")
 	var deck=panel.find_child("KeyDeck",true,false)
+	check(deck.accessibility_name.contains("J 值夜簿") and deck.accessibility_name.contains("滚轮 换手") and deck.accessibility_name.contains("鼠标右键 使用物品"),"journal and mouse controls are discoverable")
+	await picture("keyboard")
 	check(not deck.accessibility_name.contains("互坑") and not deck.accessibility_name.contains("扇巴掌"),"no prank controls in the main menu")
 	check(deck.is_visible_in_tree() and deck.accessibility_name.contains("点按蹲下") and not station.is_processing_input() and station.held.is_empty(),"old keyboard page stays live")
 	await click(panel.find_child("Toggle_tap_to_run",true,false))
@@ -271,6 +273,7 @@ func run():
 	handset.section="controls"; handset.page(); await settle()
 	var link=g.panel_body.find_child("Settings_手柄",true,false)
 	check(link and g.panel_body.find_child("PhoneSlider_鼠标灵敏度",true,false) and g.panel_body.find_child("KeyDeck",true,false),"handset retains mouse and keyboard and links pad")
+	check(g.panel_body.find_child("KeyDeck",true,false).accessibility_name.contains("J 值夜簿"),"keyboard help also exposes the journal on the handset")
 	link.pressed.emit()
 	check(handset.section=="pad" and g.opened=="settings","new link navigates to pad")
 	for child in g.panel_body.get_children():

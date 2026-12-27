@@ -22,7 +22,7 @@ var published_revision=-1
 const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
-const LIVE_FIELDS=["five_day","exchange","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","paper_ghost"]
+const LIVE_FIELDS=["five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","paper_ghost"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -924,7 +924,7 @@ func close_panel(teardown: bool=false):
 		# End voluntary time lapse on input, not on the next rendered frame.
 		five_day.refuge_radio.pulse=0.
 		request("five_refuge_radio","stop","")
-	if modal_key==Till.KEY or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
+	if modal_key in [Till.KEY,"five_ledger"] or (modal_key=="item_intro" and panel_body.has_node("ResidentRegister")): clear_panel()
 	if modal_key=="five_broadcast_record":
 		# Hiding the panel alone leaves a playing decoder and a muted room.
 		clear_panel()
@@ -963,7 +963,7 @@ func open_panel(key: String):
 	if key=="item_intro": item_intro.build(); return
 	if Layout.base_key(key)=="journal": item_intro.show_journal(); return
 	if key=="evidence": handbook.open("evidence"); return
-	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package"] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
+	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package","five_ledger"] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
 		if actions.conversation(key): actions.begin(key)
 		else: actions.collect(key,true)
 		return
@@ -1216,6 +1216,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
+	if action=="five_letter" and epoch<0: return
 	if epoch>=0:
 		var p=game.players[id]
 		if epoch!=session_clock_epoch or not ready_peers.has(id) or not look.is_finite(): return
@@ -1703,6 +1704,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if _five_day!=null and is_instance_valid(five_day.exchange.view): return five_day.exchange.view.key_input(event)
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
+		if modal_key=="five_ledger" and five_day.carbon.key_input(event): return true
 		if campaign_inventory.drop_selection(event): return true
 		if modal_key=="handbook" and handbook.page=="inventory" and event.is_action_pressed("pause") and handbook.phone.exit_inspection(): return true
 		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true
@@ -2594,6 +2596,13 @@ func update_interaction_prompt(receipt: Dictionary={}):
 		interaction_indicator.reset()
 		prompt.text=""
 		return
+	if _five_day!=null and five_day.carbon.listening():
+		# The paper itself is moving. Don't cover the fingertips with the
+		# ordinary open/peek tips; the door and its keys remain live.
+		crosshair.hide()
+		interaction_indicator.reset()
+		prompt.text=""
+		return
 	# Regaining focus is not a click. While the pointer is released, don't
 	# expose the door, held-item or installation action behind the cursor.
 	if not panel.visible and actions.talking.is_empty() and not game.pointer.gameplay() and not game.pointer.blocked() and not paused and not failure and not game.local_player.downed:
@@ -2917,7 +2926,9 @@ func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
 	if State.FiveDay.active(view): result["paper_ghost"]=paper_ghost.snapshot(self)
 	result["ride_frames"]=rides.snapshot()
-	if _five_day!=null and five_day.enabled(): result["exchange"]=five_day.exchange.party
+	if _five_day!=null and five_day.enabled():
+		result["exchange"]=five_day.exchange.party
+		result["slot_watch"]=five_day.carbon.watch
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1
 	if view.get("five_day",{}).get("event","")=="D5-06":

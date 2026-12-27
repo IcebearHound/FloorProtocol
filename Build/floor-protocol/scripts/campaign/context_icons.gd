@@ -122,7 +122,9 @@ func _process(_delta):
 	if not is_instance_valid(source): return
 	var value=source.text
 	var combined=is_instance_valid(take_receipt) and take_receipt.join_offer(value)
-	var current=leaf.get_instance_id() if is_instance_valid(leaf) else 0
+	# A room can disappear one frame before its prompt on a network exit.
+	if not is_instance_valid(leaf): leaf=null
+	var current=leaf.get_instance_id() if leaf!=null else 0
 	var switched=leaf_id!=current
 	leaf_id=current
 	if is_instance_valid(wrist) and not grip.is_empty() and value==grip.hint:

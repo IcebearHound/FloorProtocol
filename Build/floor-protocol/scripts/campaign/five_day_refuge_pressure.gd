@@ -4,6 +4,7 @@ const Space=preload("res://scripts/campaign/campaign_space.gd")
 const DOORS={"front":"home_door","garage":"garage_front"}
 const ACTORS={"siege_0":"front","well_watcher":"garage"}
 const Echo=preload("res://scripts/campaign/refuge_echo.gd")
+const Carbon=preload("res://scripts/campaign/meter_record.gd")
 const Household=preload("res://scripts/campaign/household_tasks.gd")
 const FEEDS=["entry","yard"]
 const LIVE_SECONDS=2.0
@@ -49,7 +50,20 @@ func door_action(id: int,key: String):
 	var s=state().doors[key]
 	if s.breached or s.charge>0: return
 	if c.model.flag(DOORS[key]+"_open") or w.reinforcement.opening("front" if key=="front" else "shutter")>.025: c.send_message(id,"门还没合上。"); return
+	if key=="front" and s.uses==0 and c.model.has_fact(Carbon.SEAL):
+		s["washer"]=3
+		c.model.record_activity("空户联 · 前门","铜片刚好卡进了插销。头三次撞击，铜片先受力。",id,"home_door")
 	s.charge=30.0; s.uses+=1; s["pressed_by"]=id; w.commit()
+
+# Keep the standard 30-point stop and the normal blow rhythm. This is
+# a one-use part with a physical cost, not extra charge on every reset.
+static func absorb(s: Dictionary):
+	if s.charge<=0 or s.fraction<.98:
+		s.strength=maxf(0,s.strength-2)
+	elif s.get("washer",0)>0:
+		s.washer-=1
+	else:
+		s.charge=maxf(0,s.charge-2)
 func stopped(station: String) -> bool:
 	if station not in DOORS.values() or c.public.five_day.event not in ["D5-04","D5-05","D5-06","D5-07"]: return false
 	var door=c.public.five_day.world.get("refuge_pressure",{}).get("doors",{}).get(DOORS.find_key(station),{})
@@ -272,8 +286,7 @@ func move(key: String,body,actor: Dictionary,delta: float) -> bool:
 				if age-delta<beat and age>=beat: body.play_action("attack",.33)
 		elif float(c.model.data.total_time)-float(s.hit_at)>=Echo.interval(s,side=="garage"):
 			s.hit_at=c.model.data.total_time; body.play_action("attack",.7)
-			if s.charge>0 and s.fraction>=.98: s.charge=maxf(0,s.charge-2)
-			else: s.strength=maxf(0,s.strength-2)
+			absorb(s)
 			if s.strength<=0:
 				s.breached=true; w.set_door(DOORS[side],true)
 				if side=="front": c.model.data.flags.home_door_angle=preload("res://scripts/campaign/door_swing.gd").opening_angle(c.door_pivot("home_door"),c.targets.home_door,body.global_position)
@@ -388,6 +401,10 @@ static func valid(s: Variant) -> bool:
 			if d.has(field) and (not (d[field] is int or d[field] is float) or not is_finite(float(d[field]))): return false
 		if d.has("pressed_by") and (d.pressed_by<=0 or d.pressed_by!=floor(d.pressed_by)): return false
 		if d.has("reply_at") and (key!="front" or (d.reply_at<0 and d.reply_at!=-1)): return false
+		if d.has("washer"):
+			var n=d.washer
+			if key!="front" or not (n is int or n is float) or not is_finite(n) or n!=floor(n) or n<0 or n>3: return false
+			if d.uses<1 or (n>0 and (d.uses!=1 or d.charge!=30)): return false
 		if d.strength<0 or d.strength>100 or d.charge<0 or d.charge>30 or d.fraction<0 or d.fraction>1 or d.uses<0 or d.uses!=floor(d.uses): return false
 		if d.charge>0 and d.uses==0 or d.strength==0 and not d.breached: return false
 	for key in s.repelled:

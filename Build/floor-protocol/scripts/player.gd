@@ -590,6 +590,8 @@ func _physics_process(delta):
 	# Carrying or escorting someone below walking speed is not a sprint.
 	if pace.latched and (loaded or working or (request_run and speed<=2.85 and (not sprint_exhausted or speed<2.85))): pace.reset()
 	run=run and speed>2.85
+	if study.phase>0. and not (run or guided or partner or loaded or working or badge or monitor):
+		speed*=study.footing()
 	speed*=speed_multiplier()*(dev_speed if game.practice else 1.0)
 	var dir=transform.basis*Vector3(input.x,0,input.y)
 	var planar=Vector2(velocity.x,velocity.z)
@@ -618,6 +620,7 @@ func _physics_process(delta):
 	step_vertical(delta,can_move and not monitor and not inventory.bag_open and not inventory.busy(self) and not skill_block,can_move and not skill_block and jump_pressed())
 	if trace: trace.mark("player/vertical")
 	var foot_start=global_position
+	var supported_before=grounded
 	var fall_velocity=velocity.y
 	if game.phase=="playing":
 		if dev_noclip and game.practice: position+=velocity*delta
@@ -654,8 +657,11 @@ func _physics_process(delta):
 	if game.head_bob and not (crouching or dev_third_person or monitor) and is_instance_valid(game.campaign) and game.campaign.map_kind=="intake":
 		lean=game.campaign.safe07.table_lean(self)
 		target_height+=lean.y
-	var shake = sin(bob)*.022*minf(horizontal/3,1) if game.head_bob else 0.0
-	var camera_position=camera.position; camera_position.y=lerpf(camera_position.y,target_height+shake,minf(delta*12,1))
+	var shake = sin(bob)*.022*minf(horizontal/3,1)*study.scale if game.head_bob else 0.0
+	var camera_position=camera.position
+	if supported_before and grounded and fall_velocity<=0. and travel>.0005 and can_move and not (dev_third_person or monitor or guided or partner):
+		camera_position.y=tread_eye(camera_position.y,target_height,global_position.y-foot_start.y)
+	camera_position.y=lerpf(camera_position.y,target_height+shake,minf(delta*12,1))
 	if camera.position!=camera_position: camera.position=camera_position
 	camera.fov=lerpf(camera.fov,game.walking_fov+(3.0 if run and game.head_bob else 0.),1.0-exp(-delta*7.0))
 	study.apply(self,delta,run)
@@ -664,10 +670,18 @@ func _physics_process(delta):
 	debug_view()
 	if lean!=Vector3.ZERO: camera.position=Vector3(lean.x,camera.position.y,lean.z)
 	var impact_age=(Time.get_ticks_msec()-int(get_meta("community_impact",-10000)))/1000.0
-	if impact_age<.48:
-		var strength=pow(1-impact_age/.48,2)
+	if game.head_bob and impact_age<.48:
+		var strength=pow(1-impact_age/.48,2)*study.scale
 		camera.rotation.x+=sin(impact_age*63)*.045*strength; camera.rotation.z+=sin(impact_age*47)*.035*strength
 	if trace: trace.mark("player/view_feedback")
+
+# Body sweeps own a step immediately. Let the existing eye spring catch
+# up instead of moving the camera by the entire riser in a single frame.
+# The downward allowance is smaller to keep the lens inside headroom.
+static func tread_eye(height: float,target: float,rise: float) -> float:
+	if absf(rise)<.009 or absf(rise)>.39: return height
+	if rise>0.: return height-minf(rise,maxf(0.,height-target+.32))
+	return height+minf(-rise,maxf(0.,minf(target+.12,1.735)-height))
 
 # Accepting a viewport event doesn't consume Input's next physics edge.
 # Bind the exclusion to the same tick as Godot, including a tap delivered

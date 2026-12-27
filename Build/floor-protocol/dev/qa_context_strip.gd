@@ -68,4 +68,8 @@ func doors(strip,label,c):
 	check(not c.five_day.night.crossing(view,"hall_door"),"old closed-door save can still open")
 	day.event="D3-05"; day.world.reinforcement={"active":true}
 	check(c.five_day.reinforcement.stowed(day,"garage_rear") and not c.five_day.reinforcement.stowed(day,"garage_front"),"only the rear curtain is stowed")
-	pivot.free(); strip.leaf=null
+	label.text="[ E ] 开关门  [ Q ] 看猫眼"
+	await process_frame; await process_frame
+	pivot.free()
+	await process_frame; await process_frame
+	check(strip.leaf==null and strip.door_chip==null and strip.get_child_count()==2 and strip.get_child(1).motion=="iris","room unload detaches a freed door without losing the lens shortcut")

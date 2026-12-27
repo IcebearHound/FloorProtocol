@@ -16,6 +16,7 @@ static func interval(door: Dictionary,garage: bool) -> float:
 	# A pair of blows, then the weight comes off the panel. Each group
 	# still takes six seconds. Spent catches already encode the phase.
 	var blows=roundi((100.-door.strength-door.charge)*.5)+15*int(door.uses)
+	if door.has("washer"): blows+=3-int(door.washer)
 	return ([2.4,2.16,1.44] if garage else [2.08,1.04,2.88])[posmod(blows,3)]
 
 # Different resonances for a fingertip, solid door and loose steel slats.

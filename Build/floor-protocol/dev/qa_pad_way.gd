@@ -101,6 +101,9 @@ func run():
 	check(rescue.offer_text().contains("按住 A") and rescue.offer_text().contains("20 生命") and span(rescue.offer_text(),18)<=264,"both rescue choices fit and retain the life cost")
 	remote.choice=8
 	check(remote.current()==KEY_J and remote.name_at(8)=="重议" and remote.extras(0)=="背包","J reopens the platform vote; pack is never a battery hotkey")
+	remote.open("field",false,true,false,false,true)
+	remote.choice=8
+	check(remote.current()==KEY_J and remote.name_at(8)=="值夜簿","spare remote labels the field journal outside a rescue")
 	remote.flip(1)
 	for n in 3:
 		check(remote.current()==KEY_1+n,"View > RB digit "+str(n+1))
