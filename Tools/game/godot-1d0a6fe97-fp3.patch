@@ -1,0 +1,341 @@
+diff --git a/drivers/gles3/rasterizer_scene_gles3.cpp b/drivers/gles3/rasterizer_scene_gles3.cpp
+index 1fe7319..707f4a6 100644
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -4775 +4775,8 @@ RasterizerSceneGLES3::RasterizerSceneGLES3() {
+-		material_storage->shaders.scene_shader.initialize(global_defines);
++		const bool compile_on_demand = GLOBAL_GET("rendering/renderer/gl_compatibility/compile_scene_on_demand");
++		if (compile_on_demand && RasterizerUtilGLES3::is_gles_over_gl()) {
++			// The packed accessors use the same std140 rows as the original blocks.
++			static_assert(sizeof(LightData) == 7 * 16);
++			static_assert(sizeof(ShadowData) == 6 * 16);
++			global_defines += "\n#define USE_FLAT_LIGHT_BUFFERS\n";
++		}
++		material_storage->shaders.scene_shader.initialize(global_defines, 0, compile_on_demand);
+diff --git a/drivers/gles3/shader_gles3.cpp b/drivers/gles3/shader_gles3.cpp
+index 968cd15..89a523d 100644
+--- a/drivers/gles3/shader_gles3.cpp
++++ b/drivers/gles3/shader_gles3.cpp
+@@ -721,0 +722,7 @@ void ShaderGLES3::_initialize_version(Version *p_version) {
++	if (compile_on_demand) {
++		// The bind path compiles and caches a missing (variant, specialization)
++		// pair before use. Don't link a full lighting pass for every variant
++		// when the first draw only needs depth or a specialized light set.
++		p_version->variants.resize(variant_count);
++		return;
++	}
+@@ -781 +788,2 @@ ShaderGLES3::ShaderGLES3() {
+-void ShaderGLES3::initialize(const String &p_general_defines, int p_base_texture_index) {
++void ShaderGLES3::initialize(const String &p_general_defines, int p_base_texture_index, bool p_compile_on_demand) {
++	compile_on_demand = p_compile_on_demand;
+diff --git a/drivers/gles3/shader_gles3.h b/drivers/gles3/shader_gles3.h
+index d7155a7..944c86b 100644
+--- a/drivers/gles3/shader_gles3.h
++++ b/drivers/gles3/shader_gles3.h
+@@ -142,0 +143 @@ private:
++	bool compile_on_demand = false;
+@@ -255 +256 @@ public:
+-	void initialize(const String &p_general_defines = "", int p_base_texture_index = 0);
++	void initialize(const String &p_general_defines = "", int p_base_texture_index = 0, bool p_compile_on_demand = false);
+diff --git a/drivers/gles3/shaders/scene.glsl b/drivers/gles3/shaders/scene.glsl
+index bb064fb..55acf00 100644
+--- a/drivers/gles3/shaders/scene.glsl
++++ b/drivers/gles3/shaders/scene.glsl
+@@ -258,11 +258 @@ prev_scene_data_block;
+-struct PositionalShadowData {
+-	highp mat4 shadow_matrix;
+-	highp vec3 light_position;
+-	highp float shadow_normal_bias;
+-	vec3 pad;
+-	highp float shadow_atlas_pixel_size;
+-};
+-
+-layout(std140) uniform PositionalShadows { // ubo:10
+-	PositionalShadowData positional_shadows[MAX_LIGHT_DATA_STRUCTS];
+-};
++#include "scene_positional_shadow_inc.glsl"
+@@ -333,21 +323 @@ layout(std140) uniform DirectionalLights { // ubo:8
+-struct LightData { // This structure needs to be as packed as possible.
+-	highp vec3 position;
+-	highp float inv_radius;
+-
+-	mediump vec3 direction;
+-	highp float size;
+-
+-	mediump vec3 color;
+-	mediump float attenuation;
+-
+-	mediump float cone_attenuation;
+-	mediump float cone_angle;
+-	mediump float specular_amount;
+-	mediump float shadow_opacity;
+-
+-	lowp vec3 pad;
+-	lowp uint bake_mode;
+-
+-	mediump vec4 area_width;
+-	mediump vec4 area_height;
+-};
++#include "scene_local_lights_inc.glsl"
+@@ -356,3 +325,0 @@ struct LightData { // This structure needs to be as packed as possible.
+-layout(std140) uniform OmniLightData { // ubo:5
+-	LightData omni_lights[MAX_LIGHT_DATA_STRUCTS];
+-};
+@@ -366,3 +332,0 @@ uniform uint omni_light_count;
+-layout(std140) uniform SpotLightData { // ubo:6
+-	LightData spot_lights[MAX_LIGHT_DATA_STRUCTS];
+-};
+@@ -448 +412,2 @@ void light_process_omni(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, float
+-	vec3 light_rel_vec = omni_lights[idx].position - vertex;
++	LightData light_data = read_omni_light(idx);
++	vec3 light_rel_vec = light_data.position - vertex;
+@@ -450,2 +415,2 @@ void light_process_omni(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, float
+-	float omni_attenuation = get_omni_spot_attenuation(light_length, omni_lights[idx].inv_radius, omni_lights[idx].attenuation);
+-	vec3 color = omni_lights[idx].color * omni_attenuation; // No light shaders here, so combine.
++	float omni_attenuation = get_omni_spot_attenuation(light_length, light_data.inv_radius, light_data.attenuation);
++	vec3 color = light_data.color * omni_attenuation; // No light shaders here, so combine.
+@@ -463 +428,2 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, float
+-	vec3 light_rel_vec = spot_lights[idx].position - vertex;
++	LightData light_data = read_spot_light(idx);
++	vec3 light_rel_vec = light_data.position - vertex;
+@@ -465,4 +431,4 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, float
+-	float spot_attenuation = get_omni_spot_attenuation(light_length, spot_lights[idx].inv_radius, spot_lights[idx].attenuation);
+-	vec3 spot_dir = spot_lights[idx].direction;
+-	float scos = max(dot(-normalize(light_rel_vec), spot_dir), spot_lights[idx].cone_angle);
+-	float spot_rim = max(0.0001, (1.0 - scos) / (1.0 - spot_lights[idx].cone_angle));
++	float spot_attenuation = get_omni_spot_attenuation(light_length, light_data.inv_radius, light_data.attenuation);
++	vec3 spot_dir = light_data.direction;
++	float scos = max(dot(-normalize(light_rel_vec), spot_dir), light_data.cone_angle);
++	float spot_rim = max(0.0001, (1.0 - scos) / (1.0 - light_data.cone_angle));
+@@ -470 +436 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, float
+-	mediump float cone_attenuation = spot_lights[idx].cone_attenuation;
++	mediump float cone_attenuation = light_data.cone_attenuation;
+@@ -473 +439 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, float
+-	vec3 color = spot_lights[idx].color * spot_attenuation;
++	vec3 color = light_data.color * spot_attenuation;
+@@ -792 +758 @@ void vertex_shader(vec4 vertex_angle_attrib_input,
+-	vec3 light_rel_vec = positional_shadows[positional_shadow_index].light_position - vertex_interp;
++	vec3 light_rel_vec = read_positional_shadow(positional_shadow_index).light_position - vertex_interp;
+@@ -795 +761 @@ void vertex_shader(vec4 vertex_angle_attrib_input,
+-	vec3 normal_offset = (1.0 - aNdotL) * positional_shadows[positional_shadow_index].shadow_normal_bias * light_length * normal_interp;
++	vec3 normal_offset = (1.0 - aNdotL) * read_positional_shadow(positional_shadow_index).shadow_normal_bias * light_length * normal_interp;
+@@ -799 +765 @@ void vertex_shader(vec4 vertex_angle_attrib_input,
+-	shadow_coord = positional_shadows[positional_shadow_index].shadow_matrix * vec4(vertex_interp + normal_offset, 1.0);
++	shadow_coord = read_positional_shadow(positional_shadow_index).shadow_matrix * vec4(vertex_interp + normal_offset, 1.0);
+@@ -1346,21 +1312 @@ uniform highp sampler2DShadow directional_shadow_atlas; // texunit:-3
+-struct LightData { // This structure needs to be as packed as possible.
+-	highp vec3 position;
+-	highp float inv_radius;
+-
+-	mediump vec3 direction;
+-	highp float size;
+-
+-	mediump vec3 color;
+-	mediump float attenuation;
+-
+-	mediump float cone_attenuation;
+-	mediump float cone_angle;
+-	mediump float specular_amount;
+-	mediump float shadow_opacity;
+-
+-	lowp vec3 pad;
+-	lowp uint bake_mode;
+-
+-	mediump vec4 area_width;
+-	mediump vec4 area_height;
+-};
++#include "scene_local_lights_inc.glsl"
+@@ -1369,3 +1314,0 @@ struct LightData { // This structure needs to be as packed as possible.
+-layout(std140) uniform OmniLightData { // ubo:5
+-	LightData omni_lights[MAX_LIGHT_DATA_STRUCTS];
+-};
+@@ -1379,3 +1321,0 @@ uniform uint omni_light_count;
+-layout(std140) uniform SpotLightData { // ubo:6
+-	LightData spot_lights[MAX_LIGHT_DATA_STRUCTS];
+-};
+@@ -1414,11 +1354 @@ uniform lowp uint spot_light_index;
+-struct PositionalShadowData {
+-	highp mat4 shadow_matrix;
+-	highp vec3 light_position;
+-	highp float shadow_normal_bias;
+-	vec3 pad;
+-	highp float shadow_atlas_pixel_size;
+-};
+-
+-layout(std140) uniform PositionalShadows { // ubo:10
+-	PositionalShadowData positional_shadows[MAX_LIGHT_DATA_STRUCTS];
+-};
++#include "scene_positional_shadow_inc.glsl"
+@@ -1807 +1737,2 @@ void light_process_omni(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	vec3 light_rel_vec = omni_lights[idx].position - vertex;
++	LightData light_data = read_omni_light(idx);
++	vec3 light_rel_vec = light_data.position - vertex;
+@@ -1809,2 +1740,2 @@ void light_process_omni(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	float omni_attenuation = get_omni_spot_attenuation(light_length, omni_lights[idx].inv_radius, omni_lights[idx].attenuation);
+-	vec3 color = omni_lights[idx].color;
++	float omni_attenuation = get_omni_spot_attenuation(light_length, light_data.inv_radius, light_data.attenuation);
++	vec3 color = light_data.color;
+@@ -1813,2 +1744,2 @@ void light_process_omni(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	if (omni_lights[idx].size > 0.0) {
+-		float t = omni_lights[idx].size / max(0.001, light_length);
++	if (light_data.size > 0.0) {
++		float t = light_data.size / max(0.001, light_length);
+@@ -1820 +1751 @@ void light_process_omni(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	light_compute(normal, normalize(light_rel_vec), eye_vec, size_A, color, false, omni_attenuation, f0, roughness, metallic, omni_lights[idx].specular_amount, albedo, alpha, screen_uv,
++	light_compute(normal, normalize(light_rel_vec), eye_vec, size_A, color, false, omni_attenuation, f0, roughness, metallic, light_data.specular_amount, albedo, alpha, screen_uv,
+@@ -2001 +1932,2 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	vec3 light_rel_vec = spot_lights[idx].position - vertex;
++	LightData light_data = read_spot_light(idx);
++	vec3 light_rel_vec = light_data.position - vertex;
+@@ -2003,4 +1935,4 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	float spot_attenuation = get_omni_spot_attenuation(light_length, spot_lights[idx].inv_radius, spot_lights[idx].attenuation);
+-	vec3 spot_dir = spot_lights[idx].direction;
+-	float scos = max(dot(-normalize(light_rel_vec), spot_dir), spot_lights[idx].cone_angle);
+-	float spot_rim = max(0.0001, (1.0 - scos) / (1.0 - spot_lights[idx].cone_angle));
++	float spot_attenuation = get_omni_spot_attenuation(light_length, light_data.inv_radius, light_data.attenuation);
++	vec3 spot_dir = light_data.direction;
++	float scos = max(dot(-normalize(light_rel_vec), spot_dir), light_data.cone_angle);
++	float spot_rim = max(0.0001, (1.0 - scos) / (1.0 - light_data.cone_angle));
+@@ -2008 +1940 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	mediump float cone_attenuation = spot_lights[idx].cone_attenuation;
++	mediump float cone_attenuation = light_data.cone_attenuation;
+@@ -2011 +1943 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	vec3 color = spot_lights[idx].color;
++	vec3 color = light_data.color;
+@@ -2015,2 +1947,2 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	if (spot_lights[idx].size > 0.0) {
+-		float t = spot_lights[idx].size / max(0.001, light_length);
++	if (light_data.size > 0.0) {
++		float t = light_data.size / max(0.001, light_length);
+@@ -2022 +1954 @@ void light_process_spot(uint idx, vec3 vertex, vec3 eye_vec, vec3 normal, vec3 f
+-	light_compute(normal, normalize(light_rel_vec), eye_vec, size_A, color, false, spot_attenuation, f0, roughness, metallic, spot_lights[idx].specular_amount, albedo, alpha, screen_uv,
++	light_compute(normal, normalize(light_rel_vec), eye_vec, size_A, color, false, spot_attenuation, f0, roughness, metallic, light_data.specular_amount, albedo, alpha, screen_uv,
+@@ -3199,3 +3131,3 @@ void main() {
+-	vec3 light_ray = ((positional_shadows[positional_shadow_index].shadow_matrix * vec4(shadow_coord.xyz, 1.0))).xyz;
+-	omni_shadow = texture(omni_shadow_texture, vec4(light_ray, 1.0 - length(light_ray) * omni_lights[omni_light_index].inv_radius));
+-	omni_shadow = mix(1.0, omni_shadow, omni_lights[omni_light_index].shadow_opacity);
++	vec3 light_ray = ((read_positional_shadow(positional_shadow_index).shadow_matrix * vec4(shadow_coord.xyz, 1.0))).xyz;
++	omni_shadow = texture(omni_shadow_texture, vec4(light_ray, 1.0 - length(light_ray) * read_omni_light(omni_light_index).inv_radius));
++	omni_shadow = mix(1.0, omni_shadow, read_omni_light(omni_light_index).shadow_opacity);
+@@ -3230,2 +3162,2 @@ void main() {
+-	spot_shadow = sample_shadow(spot_shadow_texture, positional_shadows[positional_shadow_index].shadow_atlas_pixel_size, shadow_coord);
+-	spot_shadow = mix(1.0, spot_shadow, spot_lights[spot_light_index].shadow_opacity);
++	spot_shadow = sample_shadow(spot_shadow_texture, read_positional_shadow(positional_shadow_index).shadow_atlas_pixel_size, shadow_coord);
++	spot_shadow = mix(1.0, spot_shadow, read_spot_light(spot_light_index).shadow_opacity);
+diff --git a/drivers/gles3/shaders/scene_local_lights_inc.glsl b/drivers/gles3/shaders/scene_local_lights_inc.glsl
+new file mode 100644
+index 0000000..3296506
+--- /dev/null
++++ b/drivers/gles3/shaders/scene_local_lights_inc.glsl
+@@ -0,0 +1,71 @@
++struct LightData { // This structure needs to be as packed as possible.
++	highp vec3 position;
++	highp float inv_radius;
++
++	mediump vec3 direction;
++	highp float size;
++
++	mediump vec3 color;
++	mediump float attenuation;
++
++	mediump float cone_attenuation;
++	mediump float cone_angle;
++	mediump float specular_amount;
++	mediump float shadow_opacity;
++
++	lowp vec3 pad;
++	lowp uint bake_mode;
++
++	mediump vec4 area_width;
++	mediump vec4 area_height;
++};
++
++#ifdef USE_FLAT_LIGHT_BUFFERS
++// A std140 array of structs exposes a separate active uniform for each
++// field of every light. Keep the same 7-row stride but expose one array
++// per block. Desktop drivers can link it without expanding all entries.
++LightData unpack_light(highp vec4 position_radius, highp vec4 direction_size, highp vec4 color_attenuation,
++		highp vec4 params, highp vec4 flags, highp vec4 width, highp vec4 height) {
++	return LightData(position_radius.xyz, position_radius.w, direction_size.xyz, direction_size.w,
++			color_attenuation.xyz, color_attenuation.w, params.x, params.y, params.z, params.w,
++			flags.xyz, floatBitsToUint(flags.w), width, height);
++}
++#endif
++
++#if !defined(DISABLE_LIGHT_OMNI) || defined(ADDITIVE_OMNI)
++layout(std140) uniform OmniLightData { // ubo:5
++#ifdef USE_FLAT_LIGHT_BUFFERS
++	highp vec4 omni_light_rows[MAX_LIGHT_DATA_STRUCTS * 7];
++#else
++	LightData omni_lights[MAX_LIGHT_DATA_STRUCTS];
++#endif
++};
++#ifdef USE_FLAT_LIGHT_BUFFERS
++LightData read_omni_light(uint index) {
++	uint row = index * 7u;
++	return unpack_light(omni_light_rows[row], omni_light_rows[row + 1u], omni_light_rows[row + 2u],
++			omni_light_rows[row + 3u], omni_light_rows[row + 4u], omni_light_rows[row + 5u], omni_light_rows[row + 6u]);
++}
++#else
++#define read_omni_light(index) omni_lights[index]
++#endif
++#endif
++
++#if !defined(DISABLE_LIGHT_SPOT) || defined(ADDITIVE_SPOT)
++layout(std140) uniform SpotLightData { // ubo:6
++#ifdef USE_FLAT_LIGHT_BUFFERS
++	highp vec4 spot_light_rows[MAX_LIGHT_DATA_STRUCTS * 7];
++#else
++	LightData spot_lights[MAX_LIGHT_DATA_STRUCTS];
++#endif
++};
++#ifdef USE_FLAT_LIGHT_BUFFERS
++LightData read_spot_light(uint index) {
++	uint row = index * 7u;
++	return unpack_light(spot_light_rows[row], spot_light_rows[row + 1u], spot_light_rows[row + 2u],
++			spot_light_rows[row + 3u], spot_light_rows[row + 4u], spot_light_rows[row + 5u], spot_light_rows[row + 6u]);
++}
++#else
++#define read_spot_light(index) spot_lights[index]
++#endif
++#endif
+diff --git a/drivers/gles3/shaders/scene_positional_shadow_inc.glsl b/drivers/gles3/shaders/scene_positional_shadow_inc.glsl
+new file mode 100644
+index 0000000..cf5bc27
+--- /dev/null
++++ b/drivers/gles3/shaders/scene_positional_shadow_inc.glsl
+@@ -0,0 +1,28 @@
++struct PositionalShadowData {
++	highp mat4 shadow_matrix;
++	highp vec3 light_position;
++	highp float shadow_normal_bias;
++	vec3 pad;
++	highp float shadow_atlas_pixel_size;
++};
++
++layout(std140) uniform PositionalShadows { // ubo:10
++#ifdef USE_FLAT_LIGHT_BUFFERS
++	highp vec4 positional_shadow_rows[MAX_LIGHT_DATA_STRUCTS * 6];
++#else
++	PositionalShadowData positional_shadows[MAX_LIGHT_DATA_STRUCTS];
++#endif
++};
++
++#ifdef USE_FLAT_LIGHT_BUFFERS
++PositionalShadowData read_positional_shadow(uint index) {
++	uint row = index * 6u;
++	highp mat4 transform = mat4(positional_shadow_rows[row], positional_shadow_rows[row + 1u],
++			positional_shadow_rows[row + 2u], positional_shadow_rows[row + 3u]);
++	highp vec4 position_bias = positional_shadow_rows[row + 4u];
++	highp vec4 atlas = positional_shadow_rows[row + 5u];
++	return PositionalShadowData(transform, position_bias.xyz, position_bias.w, atlas.xyz, atlas.w);
++}
++#else
++#define read_positional_shadow(index) positional_shadows[index]
++#endif
+diff --git a/servers/rendering/rendering_server.cpp b/servers/rendering/rendering_server.cpp
+index 9883103..ffe7a3f 100644
+--- a/servers/rendering/rendering_server.cpp
++++ b/servers/rendering/rendering_server.cpp
+@@ -3831,0 +3832 @@ void RenderingServer::init() {
++	GLOBAL_DEF_RST(PropertyInfo(Variant::BOOL, "rendering/renderer/gl_compatibility/compile_scene_on_demand"), false);

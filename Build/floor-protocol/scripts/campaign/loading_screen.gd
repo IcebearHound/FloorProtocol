@@ -471,9 +471,14 @@ func staging_parent() -> Node:
 # This is the same offscreen viewport used by warmup(), not a second
 # instance of the street. An empty mask lets Forward+ enqueue materials
 # without ever showing a partial map or forcing the first live draw.
-func queue_surfaces():
-	if not is_instance_valid(staging_view) or RenderingServer.get_current_rendering_method()!="forward_plus": return
+func queue_surfaces(prime_visibility: bool=false):
+	if not is_instance_valid(staging_view): return
+	var renderer=RenderingServer.get_current_rendering_method()
+	if renderer!="forward_plus" and not (prime_visibility and renderer=="gl_compatibility" and game.get_viewport().use_occlusion_culling): return
 	if load("res://scripts/campaign/startup_scene_cache.gd").recording: return
+	# Give the shared occluders one empty draw to start building while we
+	# fit the lamps. Otherwise GLES compiles the hidden street in room one.
+	if renderer=="gl_compatibility": staging_view.use_occlusion_culling=true
 	var camera=staging_view.get_node_or_null("SurfacePass")
 	if not camera:
 		camera=Camera3D.new()
@@ -498,7 +503,7 @@ func warm_startup_map(ticket: int) -> bool:
 	chapter.map=prepared_map; chapter.map_kind="home"
 	chapter.public={"stage":"home","day":1,"flags":{},"power":100.0}
 	caption.text="槐荫里 · 住户灯光"
-	queue_surfaces()
+	queue_surfaces(true)
 	var setup_complete=await chapter.home_lighting.setup_async(chapter,self,ticket)
 	trace.mark("receivers_and_fixtures")
 	if setup_complete and ticket==generation:

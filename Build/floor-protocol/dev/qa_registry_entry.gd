@@ -1,6 +1,7 @@
 extends SceneTree
 ## Start at the shipping scene, not Game.new(). Requires an empty isolated
 ## profile; never delete or overwrite an existing campaign for this check.
+const ENTRY_BUDGET_MS=180000
 class MenuPointer extends "res://scripts/pointer_policy.gd":
 	func owns_focus() -> bool: return true
 	func _desktop_capture_allowed() -> bool: return false
@@ -20,6 +21,9 @@ var longest_draw=0
 func observe_draw():
 	var now=Time.get_ticks_msec()
 	longest_draw=maxi(longest_draw,now-last_draw)
+	if game.campaign.home_lighting.warming:
+		var key="entry_light_ms" if game.phase=="playing" else "room_lights_ms"
+		measurements[key]=measurements.get(key,0)+now-last_draw
 	last_draw=now
 	if game.phase=="playing" and not root.disable_3d and not measurements.has("first_visible_draws"):
 		var calls=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
@@ -168,7 +172,7 @@ func enter(loader,ticket: int,at: int):
 					fades+=1
 			protected=protected and game.ui_block and loader.visible and not game.pointer.engaged
 		var now=Time.get_ticks_msec()
-		if now-at>180000:
+		if now-at>ENTRY_BUDGET_MS:
 			check(false,"timed out entering the residence")
 			return false
 		if not inspected and loader.visible and loader.foreground_claimed:
@@ -186,9 +190,12 @@ func enter(loader,ticket: int,at: int):
 			await shot("loading")
 	await RenderingServer.frame_post_draw
 	var rendered=Time.get_ticks_msec()
+	measurements.engine_ms=rendered
 	measurements.play_ms=rendered-started
 	measurements.start_ms=rendered-at
 	measurements.longest_frame_ms=longest_draw
+	# A blocking final draw can overshoot the deadline after the last poll.
+	check(measurements.start_ms<=ENTRY_BUDGET_MS,"first playable draw within the entry budget")
 	measurements.cache=loader.startup_package_path
 	var c=game.campaign
 	if "--prepared" in OS.get_cmdline_user_args():
