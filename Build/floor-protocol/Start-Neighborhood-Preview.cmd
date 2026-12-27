@@ -1,3 +1,3 @@
 @echo off
 cd /d "%~dp0"
-"..\tools\godot-4.9-dev-1d0a6fe97-fp3\windows-editor\godot.windows.editor.x86_64.exe" --path "%~dp0." --rendering-method gl_compatibility res://scenes/neighborhood/playtest.tscn
+"..\tools\godot-4.9-dev-1d0a6fe97-fp4\windows-editor\godot.windows.editor.x86_64.exe" --path "%~dp0." --rendering-method gl_compatibility res://scenes/neighborhood/playtest.tscn

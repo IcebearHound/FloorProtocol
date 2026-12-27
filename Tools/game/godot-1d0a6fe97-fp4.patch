@@ -1,0 +1,24 @@
+diff --git a/drivers/gles3/rasterizer_scene_gles3.cpp b/drivers/gles3/rasterizer_scene_gles3.cpp
+index 707f4a6..d5c3482 100644
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -3658 +3658,5 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
+-						if (inst->omni_light_gl_cache.is_empty()) {
++						// Both counts are uploaded on a base-pass instance change, including zero.
++						// Keep a lean unlit path, but share the two loops across lit receivers.
++						const bool no_omni = inst->omni_light_gl_cache.is_empty();
++						const bool no_spot = inst->spot_light_gl_cache.is_empty();
++						if (no_omni && (!share_local_light_variants || no_spot)) {
+@@ -3662 +3666 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
+-						if (inst->spot_light_gl_cache.is_empty()) {
++						if (no_spot && (!share_local_light_variants || no_omni)) {
+@@ -4776 +4780,2 @@ RasterizerSceneGLES3::RasterizerSceneGLES3() {
+-		if (compile_on_demand && RasterizerUtilGLES3::is_gles_over_gl()) {
++		share_local_light_variants = compile_on_demand && RasterizerUtilGLES3::is_gles_over_gl();
++		if (share_local_light_variants) {
+diff --git a/drivers/gles3/rasterizer_scene_gles3.h b/drivers/gles3/rasterizer_scene_gles3.h
+index 2919c96..8b2a529 100644
+--- a/drivers/gles3/rasterizer_scene_gles3.h
++++ b/drivers/gles3/rasterizer_scene_gles3.h
+@@ -790,0 +791 @@ protected:
++	bool share_local_light_variants = false;
