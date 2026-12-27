@@ -14,8 +14,11 @@ var clean_points={}
 var resting_bases={}
 var boxes={}
 var support_arm
+var stored=false
+var last_opening=-1.
 func setup(owner):
 	_care=weakref(owner)
+	stored=false; last_opening=-1.
 	# Use the original hospital kit already in the bathroom reserve.
 	var kit=care.w.preparation.reserve.kit
 	if is_instance_valid(kit):
@@ -243,8 +246,14 @@ func show_in_hand(p,model: Node3D,item: String):
 	support_arm.support(p,model,resting_bases[item],boxes[item],item)
 
 func visuals():
+	var f=care.c.public.five_day
+	var active=f.event=="D5-07"
+	# Put the originals back once on setup or exit. The reserve still owns
+	# the shared case's visibility on every other day.
+	if not active and stored: return
+	stored=not active
 	if is_instance_valid(support_arm): support_arm.hide()
-	var f=care.c.public.five_day; var s=f.world.get("medical_care",{}); var layout=s.get("supplies",{}); var active=f.event=="D5-07"
+	var s=f.world.get("medical_care",{}); var layout=s.get("supplies",{})
 	# Open the very same case that left the reserve; the two spring
 	# catches move before the lid. Interrupted holds also rewind visually.
 	var kit_open=0.
@@ -253,7 +262,9 @@ func visuals():
 		elif f.get("holds",{}).has("kit"):
 			var duration=care.w.Rules.find_task(care.c.public,"kit").get("seconds",1.)
 			kit_open=float(f.holds.kit.progress)/maxf(.01,duration)
-	preload("res://scripts/campaign/field_clinic.gd").open_to(care.models.medical_kit,kit_open)
+	if kit_open!=last_opening:
+		preload("res://scripts/campaign/field_clinic.gd").open_to(care.models.medical_kit,kit_open)
+		last_opening=kit_open
 	# Once care is possible, the bottle that was staged on the washer can
 	# be picked up again without enabling rays for the other staged props.
 	var water_pickup=active and not s.get("comfort",false) and layout.get("water",{}).get("mode","")=="clean" and care.comfort_ready(care.c.public)
@@ -297,14 +308,17 @@ func visuals():
 						show_in_hand(p,model,item)
 					p.avatar.play_action("carry",.3); break
 		else:
-			model.basis=resting_bases[item]; model.position=clean_points[item] if row.mode in ["clean","dirty"] else homes[item]
-			if item=="medical_kit" and row.mode=="clean": model.basis=Basis(Vector3.UP,PI/2)*model.basis
-			if row.mode=="dirty": model.basis=model.basis.scaled(Vector3.ONE*.62)
-		target.position=(homes[item] if row.mode=="held" else model.position)+Vector3(0,.10,0)
+			var pose=Transform3D(resting_bases[item],clean_points[item] if row.mode in ["clean","dirty"] else homes[item])
+			if item=="medical_kit" and row.mode=="clean": pose.basis=Basis(Vector3.UP,PI/2)*pose.basis
+			if row.mode=="dirty": pose.basis=pose.basis.scaled(Vector3.ONE*.62)
+			if model.transform!=pose: model.transform=pose
+		var at: Vector3=(homes[item] if row.mode=="held" else model.position)+Vector3(0,.10,0)
+		if target.position!=at: target.position=at
 		var selectable=model.visible and (row.mode=="stock" or item=="water" and water_pickup)
 		target.collision_layer=4 if selectable or returning or row.mode=="held" and care.c.game.authority else 0
 	care.c.targets.five_care_dirty.collision_layer=4 if active and not s.get("dirty_separated",false) else 0
 func restore():
+	stored=false; last_opening=-1.
 	homes={}; clean_points={}; resting_bases={}; boxes={}; support_arm=null
 static func valid(layout: Variant) -> bool:
 	if not layout is Dictionary or layout.size()!=KEYS.size(): return false
