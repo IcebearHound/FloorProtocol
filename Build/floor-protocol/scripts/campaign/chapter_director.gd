@@ -1878,7 +1878,7 @@ func build_peephole():
 	vent_view=SubViewport.new(); vent_view.size=Vector2i(560,300); vent_view.world_3d=game.get_world_3d(); add_child(vent_view)
 	var cam=Camera3D.new(); cam.fov=110; cam.environment=environment; cam.cull_mask=5; vent_view.add_child(cam); cam.position=ORIGIN+Vector3(0,1.59,6.14); cam.look_at(ORIGIN+Vector3(.65,1.55,8))
 	if Layout.active(self):
-		var home=Layout.house_for_key(content_station); cam.position=Layout.home_point(self,"Peephole",home); cam.look_at(Layout.home_point(self,"Visitor",home)+Vector3.UP*1.5)
+		cam.global_transform=preload("res://scripts/campaign/five_day_delivery_peek.gd").view_pose(self,Layout.house_for_key(content_station))
 	var texture=TextureRect.new(); texture.custom_minimum_size=Vector2(820,270); texture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; texture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED; texture.texture=vent_view.get_texture(); panel_body.add_child(texture)
 	var material=ShaderMaterial.new(); material.shader=load("res://shaders/peephole.gdshader"); texture.material=material
 	paragraph("猫眼 · 门外实时光学视野 / 不消耗电力。关门仍可观察；Q 查看，E 开关门。")

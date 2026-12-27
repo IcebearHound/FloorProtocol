@@ -61,11 +61,15 @@ func request(id: int,action: String,station: String):
 	if row.get("token","")!=token or row.get("task","")!=task or float(row.get("expires",-1))<=now(): remove(id)
 	sessions[id]={"token":token,"task":task,"expires":now()+LEASE_SECONDS}
 func lens_transform() -> Transform3D:
-	var c=v.c
-	var at=c.Layout.home_point(c,"Peephole","HouseA")
-	var look=c.Layout.home_point(c,"Visitor","HouseA")+Vector3.UP*1.5
+	return view_pose(v.c)
+
+# All callers look through the same physical aperture, even when there
+# is no ticket or delivery to verify (and so no optical network lease).
+static func view_pose(c,home: String="HouseA") -> Transform3D:
+	var at=c.Layout.home_point(c,"Peephole",home)
+	var look=c.Layout.home_point(c,"Visitor",home)+Vector3.UP*1.5
 	var outward=look-at; outward.y=0; outward=outward.normalized()
-	var offset=0.0; var pivot=c.door_pivot("home_door")
+	var offset=0.0; var pivot=c.door_pivot(c.Layout.scoped(home,"home_door"))
 	if is_instance_valid(pivot):
 		for mesh in pivot.find_children("*","MeshInstance3D",true,false):
 			if not mesh.is_visible_in_tree() or not mesh.mesh: continue
@@ -77,7 +81,7 @@ func lens_transform() -> Transform3D:
 	# The authored v6 anchor sits just inside the 8.6cm leaf. Put the real lens
 	# just beyond its measured exterior face, never beyond an arbitrary wall.
 	if offset<=.35: at+=outward*offset
-	return Transform3D(Basis.looking_at(look-c.Layout.home_point(c,"Peephole","HouseA"),Vector3.UP),at)
+	return Transform3D(Basis.looking_at(look-c.Layout.home_point(c,"Peephole",home),Vector3.UP),at)
 func camera_visible(camera: Camera3D,id: int,task: String="D2-01/real_label") -> bool:
 	var box=v.repair_phone if task=="D1-01/slip" else v.fake_box if task=="D2-01/label" else v.delivery
 	var label=v.repair_label if task=="D1-01/slip" else v.fake_label if task=="D2-01/label" else v.delivery_label

@@ -65,6 +65,8 @@ func setup(world):
 	dressing=preload("res://scripts/campaign/field_clinic.gd").packet(.15,false); props.add_child(dressing); dressing.position=Space.point(c,"B01",Vector3(-86.15,1.059,-39.775))
 	medical_card.setup(w.root); card=medical_card.paper; medical_card.place("clinic",props,Space.point(c,"B01",Vector3(-85.91,1.059,-39.747)),false)
 	nurse=load("res://scripts/staff_avatar.gd").new(); props.add_child(nurse); nurse.build(false,3,"cast/psx/Character_24_Female_Doctor"); nurse.position=Space.point(c,"B01",Vector3(-85.34,0,-39.23)); nurse.rotation.y=PI*.83
+	var wear=preload("res://scripts/campaign/visiting_clothes.gd")
+	wear.dress(nurse,wear.FOB)
 	demo.setup(self)
 	c.targets.five_medical_trolley.get_child(0).shape.size=Vector3(.64,.39,.34)
 	fittings=preload("res://scripts/campaign/ward_fittings.gd").new()

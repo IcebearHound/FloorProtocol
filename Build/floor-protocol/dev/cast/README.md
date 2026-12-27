@@ -27,6 +27,12 @@ $env:FLOOR_PROTOCOL_QA_DIR = "$PWD/../test-results/cast-studio"
 
 用图形后端运行 `& $godot --path . --script res://dev/qa_101_portrait.gd`。和上文一样可指定图片输出目录。比较 `address.webp` → `offer.webp` 的视线和手腕、`hands.webp` 的袖口和钥匙、`line.webp` 的开口。路口实景仍由 `qa_first_offer.gd` 从 D1-02 检查点走到 D1-03。
 
+## 路口、猫眼和医院
+
+重建 07、29_Female 或 24_Female_Doctor 后，再运行 `& $godot --headless --path . --script res://dev/bake_trades.gd`。量具按原上衣的三角面插值骨骼权重。软织带逐点贴身，别针、线缆测试仪和怀表各用一个固定点。产物在 `assets/cast_detail/trades/`。只有剧情人物佩戴这些物件；同一外观的队友不佩戴。
+
+用独立目录运行 `dev/qa_trade_fit.gd` 看三人的正面、细节和侧向行走。用连续流程的 D1-02 存档运行 `dev/qa_gardenia.gd`，终点设为 D1-03。对照路口和门外的白花，检查按住 Shift 贴近、松手、Q 离开都不替玩家作答。
+
 ## 标定与数据
 
 - [fits.json](fits.json) 的键是原文件名去掉 `Character_` 的部分。`ring` 记录原网格一侧从前到后的颈圈高度。`shape` 依次是头宽、头高缩放，下颌、面颊、鼻梁偏移，眼睑开度比例，颈部半径和眼高。站姿空间以毫米计，+Y 向上、+Z 朝前。

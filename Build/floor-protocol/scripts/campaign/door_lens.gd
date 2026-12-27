@@ -11,6 +11,8 @@ var phone=false
 var zoom=false
 var ticket: Node3D
 var counterfoil=""
+var caller: Node3D
+var still=0.
 var primary=-1
 var register: Label3D:
 	set(value):
@@ -53,6 +55,7 @@ func leave():
 	if is_instance_valid(choices):
 		choices.optic=null; choices.scroll.show()
 	camera=null; choices=null; ticket=null; counterfoil=""; register=null; waybill=false; primary=-1
+	caller=null; still=0.
 	zoom=false; phone=false; hitboxes.clear(); hide()
 
 func hint_callback(available: bool):
@@ -96,6 +99,19 @@ func _process(delta):
 			# Centre a real 148 mm screen inside the clear part of the glass.
 			target=clampf(rad_to_deg(2.*atan(.19/maxf(distance,.01))),20.,50.)
 			look=Basis.looking_at(sight-Vector3.UP*.032,Vector3.UP).get_rotation_quaternion()
+	var studying=false
+	if zoom and is_instance_valid(caller) and caller.is_visible_in_tree():
+		# Keep both cheeks and both lapels within the real lens. No
+		# tracking if she turns, leaves the doorstep or starts to run.
+		var sight=caller.global_position+Vector3.UP*1.495-camera.global_position
+		var distance=sight.length()
+		if distance>.41 and distance<2.8 and caller.global_basis.z.dot(-sight.normalized())>.71 and (normal*Vector3.FORWARD).dot(sight.normalized())>.84:
+			target=clampf(rad_to_deg(2.*atan(.357/distance)),20.,62.)
+			look=Basis.looking_at(sight,Vector3.UP).get_rotation_quaternion()
+			studying=true
+	var before=still
+	still=minf(1.1,still+minf(.1,delta)) if studying else 0.
+	if before!=still: queue_redraw()
 	camera.fov=move_toward(camera.fov,target,delta*(212. if waybill else 168.))
 	camera.quaternion=camera.quaternion.slerp(look,1.-exp(-delta*17.))
 	if entry<1.:
@@ -136,6 +152,12 @@ func _draw():
 	var comparing=is_instance_valid(ticket) and ticket.is_visible_in_tree() and not counterfoil.is_empty() and not waybill
 	if comparing and zoom:
 		preload("res://scripts/campaign/repair_ticket.gd").remembered(self,counterfoil,Vector2(50,size.y*.41))
+	if still>.72:
+		var alpha=smoothstep(.72,1.1,still)
+		var at=Vector2(54.,size.y*.42)
+		draw_line(at-Vector2(0,27),at+Vector2(128,-27),Color(GOLD,alpha*.67),1.)
+		draw_string(font,at,"取件那会儿",HORIZONTAL_ALIGNMENT_LEFT,-1,19,Color(GOLD,alpha))
+		draw_string(font,at+Vector2(0,37),"白花别在她右边。",HORIZONTAL_ALIGNMENT_LEFT,-1,22,Color(WHITE,alpha))
 	var line=Color("c9bda53b")
 	draw_line(Vector2(48,y-47),Vector2(size.x-48,y-47),line,1.)
 	var lit=hovered if hovered!=-1 else primary if not zoom else -1

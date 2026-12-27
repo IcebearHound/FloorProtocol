@@ -53,6 +53,11 @@ func doorstep(body):
 	var f=c.public.five_day
 	var p=c.game.local_player
 	var visible=roadside(f,body)
+	var returning=f.event!="D1-02"
+	if body.get_meta("returning_visitor",not returning)!=returning:
+		var clothes=preload("res://scripts/campaign/visiting_clothes.gd")
+		clothes.dress(body.avatar,clothes.RETURN if returning else clothes.FIRST)
+		body.set_meta("returning_visitor",returning)
 	if not arriving(f): greeted=false
 	elif visible and not greeted and not c.game.ui_block and sees(body,p,6.):
 		var look=body.global_position+Vector3.UP*1.49-p.camera.global_position

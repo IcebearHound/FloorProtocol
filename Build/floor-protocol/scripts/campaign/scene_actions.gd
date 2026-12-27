@@ -376,6 +376,8 @@ func refresh_choices():
 			if lens.primary!=-1:
 				textbox.details("")
 				clue=""
+		elif f.event=="D1-03":
+			lens.caller=c.five_day.actors.get("aunt")
 		elif f.event=="D2-01":
 			var doorstep=c.five_day.visitors
 			lens.parcel(doorstep.delivery_label if f.world.get("delivery_placed",false) else doorstep.fake_label)
@@ -445,8 +447,11 @@ func begin(key: String):
 		camera.look_at(c.ORIGIN+(Vector3(.65,1.55,8) if key=="visitor" else Vector3(4,1.35,.3)))
 		if c.Layout.active(c):
 			var home=c.Layout.house_for_key(key)
-			camera.global_position=c.Layout.home_point(c,"Peephole" if base=="visitor" else "VentEye",home)
-			camera.look_at(c.Layout.home_point(c,"Visitor" if base=="visitor" else "VentLook",home)+Vector3.UP*(1.5 if base=="visitor" else 0))
+			if base=="visitor":
+				camera.global_transform=preload("res://scripts/campaign/five_day_delivery_peek.gd").view_pose(c,home)
+			else:
+				camera.global_position=c.Layout.home_point(c,"VentEye",home)
+				camera.look_at(c.Layout.home_point(c,"VentLook",home))
 		camera.current=true
 		if key=="visitor" and c.five_day.enabled() and not mandatory():
 			var medical=c.public.five_day.event=="D3-01"

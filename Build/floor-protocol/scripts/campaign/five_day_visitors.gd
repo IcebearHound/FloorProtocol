@@ -198,6 +198,10 @@ func repair_display():
 	var f=c.public.five_day; var actor=w.actors.get("repair")
 	var showing=f.event=="D1-01" and f.done.has("ask") and not f.done.has("admit") and f.world.actors.get("repair",{}).get("phase","")=="waiting"
 	if not is_instance_valid(actor): return
+	if not actor.has_meta("wearing_vest"):
+		var clothes=preload("res://scripts/campaign/visiting_clothes.gd")
+		clothes.dress(actor.avatar,clothes.VEST)
+		actor.set_meta("wearing_vest",true)
 	if showing and not is_instance_valid(repair_phone):
 		repair_phone=Node3D.new(); repair_phone.name="RepairWorkOrderPhone"; actor.add_child(repair_phone)
 		var device=preload("res://scripts/campaign/phone_device.gd")
