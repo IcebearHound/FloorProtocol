@@ -144,6 +144,20 @@ var repair_tool=preload("res://scripts/campaign/five_day_repair_tool.gd").new()
 var exchange=preload("res://scripts/campaign/exchange_line.gd").new()
 var community_call=preload("res://scripts/campaign/five_day_community_call.gd").new()
 
+# Aim, task focus and the notebook all translate the same authored names.
+# Fold immutable tables once, in their original first-match order. Event
+# overrides and moving targets still use the live public view below.
+var fixed_stations=station_bindings()
+
+func station_bindings() -> Dictionary:
+	var keys={}
+	for bindings in [underground.repair.BINDINGS,underground.BINDINGS,{"living_window":"five_siege_window"},
+			BINDINGS,laundry.BINDINGS,fuel.BINDINGS,alley.BINDINGS,hospital.BINDINGS,clinic.BINDINGS,
+			pizza.BINDINGS,camp.BINDINGS,reinforcement.BINDINGS,night.BINDINGS,preparation.BINDINGS]:
+		keys.merge(bindings)
+	keys.make_read_only()
+	return keys
+
 func enabled() -> bool: return c!=null and Rules.active(c.public)
 
 var prepared_structure=false
@@ -352,25 +366,27 @@ func navigation_goal(key: String,start: Vector3,destination: Vector3) -> Vector3
 	return preparation.boarding.navigation_goal(key,start,destination)
 
 func physical_key(station: String) -> String:
-	if station=="compound_gate" and c.public.five_day.event=="D3-04" and c.public.five_day.done.has("close"): return "five_camp_latch"
 	if station=="repairer": return repair_tool.WORKER
 	if station=="delivered_parcel": return "five_delivered_parcel"
-	if station=="service_well" and c.public.five_day.event=="D5-03":
-		var lift=c.public.five_day.world.get("well_lift",{})
-		if int(lift.get("owner",0))==0 and absf(float(lift.get("height",underground.well.PARKED))-underground.well.CENTER.y)>.015: return underground.lift.CALL
-	if c.public.five_day.event in ["E-01","E-02"]:
-		if station in ["radio","portable_radio"]: return "pipe"
-		if evacuation.BINDINGS.has(station): return evacuation.BINDINGS[station]
-	if c.public.five_day.event=="D5-06" and hatch_struggle.BINDINGS.has(station): return hatch_struggle.BINDINGS[station]
-	if c.public.five_day.event=="D5-07" and medical_care.BINDINGS.has(station): return medical_care.BINDINGS[station]
-	if c.public.five_day.event=="D5-05" and false_platform.BINDINGS.has(station): return false_platform.BINDINGS[station]
-	if c.public.five_day.event=="D5-05" and refuge_radio.BINDINGS.has(station): return refuge_radio.BINDINGS[station]
-	if underground.repair.BINDINGS.has(station): return underground.repair.BINDINGS[station]
-	if underground.BINDINGS.has(station): return underground.BINDINGS[station]
-	if station=="living_window": return "five_siege_window"
-	for bindings in [BINDINGS,laundry.BINDINGS,fuel.BINDINGS,alley.BINDINGS,hospital.BINDINGS,clinic.BINDINGS,pizza.BINDINGS,camp.BINDINGS,reinforcement.BINDINGS,night.BINDINGS,preparation.BINDINGS]:
-		if bindings.has(station): return str(bindings[station])
-	return station
+	var f=c.public.five_day
+	match f.event:
+		"D3-04":
+			if station=="compound_gate" and f.done.has("close"): return "five_camp_latch"
+		"D5-03":
+			if station=="service_well":
+				var lift=f.world.get("well_lift",{})
+				if int(lift.get("owner",0))==0 and absf(float(lift.get("height",underground.well.PARKED))-underground.well.CENTER.y)>.015: return underground.lift.CALL
+		"D5-05":
+			if false_platform.BINDINGS.has(station): return false_platform.BINDINGS[station]
+			if refuge_radio.BINDINGS.has(station): return refuge_radio.BINDINGS[station]
+		"D5-06":
+			if hatch_struggle.BINDINGS.has(station): return hatch_struggle.BINDINGS[station]
+		"D5-07":
+			if medical_care.BINDINGS.has(station): return medical_care.BINDINGS[station]
+		"E-01","E-02":
+			if station in ["radio","portable_radio"]: return "pipe"
+			if evacuation.BINDINGS.has(station): return evacuation.BINDINGS[station]
+	return fixed_stations.get(station,station)
 
 func approach(station: String) -> Vector3:
 	if station in ["home_door","visitor"]: return c.Layout.home_point(c,"EntryInside")

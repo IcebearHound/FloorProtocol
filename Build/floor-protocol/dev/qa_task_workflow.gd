@@ -229,6 +229,18 @@ func run():
 	check(chapter.handbook.unscoped_destination()=="five_board_south" and chapter.handbook.tracked_place.is_empty(),"no free work on selected floor releases it without stealing another player's job")
 	chapter.handbook.tracked_place="five_board_east"; chapter.handbook.tracked_event=""
 	check(chapter.handbook.unscoped_destination()=="five_board_east","ordinary map landmark is not converted into construction tracking")
+	# One adapter spans multiple days. A lookup must not freeze the current
+	# physical target when a gate closes or the lift returns.
+	var world=chapter.five_day
+	chapter.public=model_for("D3-04").public_view()
+	check(world.physical_key("compound_gate")=="five_camp_gate","gate starts on the shared control")
+	chapter.public.five_day.done.close=true
+	check(world.physical_key("compound_gate")=="five_camp_latch","closed gate points at its latch immediately")
+	chapter.public=model_for("D5-03").public_view()
+	check(world.physical_key("service_well")==world.underground.lift.CALL,"parked cage needs the call button")
+	chapter.public.five_day.world.well_lift={"owner":0,"height":world.underground.well.CENTER.y}
+	check(world.physical_key("service_well")=="five_well_control","docked cage uses its own controls")
+	check(world.physical_key("compound_gate")=="five_camp_gate" and world.physical_key("unmapped")=="unmapped","event overrides expire without changing unrelated keys")
 	chapter.free(); runtime.queue_free(); await process_frame
 	FileAccess.open(output.path_join("rules.json"),FileAccess.WRITE).store_string(JSON.stringify({"checks":checks.size(),"failures":failures,"details":checks,"scope":"Local work recommendation, authoritative task modes/material effects, all 236 authored task scopes, actual notebook/objective integration. Not a scene playthrough."},"\t"))
 	print("TASK_WORKFLOW_RESULT ",checks.size()," checks; ",failures.size()," failures")
