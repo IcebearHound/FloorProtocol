@@ -30,6 +30,7 @@ var thumb=[]
 # First phalanx bone -> three bend angles (radians).
 var knuckles={}
 var lamp_frame: Basis
+var torch=preload("res://scripts/torch_palm.gd").new()
 var pad: Vector3
 var reach=0.
 
@@ -118,6 +119,7 @@ func barrel_frame(key: String) -> Basis:
 	return ROUND[key]*Basis(Vector3.BACK,turn)
 
 func palm_in_item(key: String) -> Basis:
+	if key=="flashlight" and torch.active: return torch.frame
 	if key in ROUND:
 		var socket=lamp_frame
 		if hand_type==Hand.PINCH:
@@ -183,17 +185,29 @@ func pose(e):
 	var front=e.flashlight_skin_to_rig()*e.actor.global_basis.orthonormalized()*Basis(Vector3.UP,PI)
 	var item=front*Basis(Vector3.RIGHT,-1.3*lower)
 	if key=="portable_power": item*=Basis(Vector3.UP,PI)
+	if torch.active: item*=Basis(Vector3.BACK,-.22)
 	var palm=item*palm_in_item(key)
 	# Keep the elbow below and outside the grip. The two source lengths
 	# stay intact even when the locomotion pose moves the shoulder.
 	var upper=front*Vector3(.37,-.78,-.5).normalized()
 	var fore=(palm.y+item*Vector3(.07,-.12,-.35)).normalized()
+	if torch.active:
+		upper=front*Vector3(.34,-.68,-.63).normalized()
+		fore=(palm.y+item*Vector3(.13,.33,-.31)).normalized()
 	var joint=shoulder+upper*shoulder.distance_to(elbow)
 	var aim=joint+fore*elbow.distance_to(wrist)
 	e.swing(c.arm,c.forearm,joint)
 	e.swing(c.forearm,c.hand,aim)
 	e.hand_error=e.world_pose(c.hand).origin.distance_to(aim)
 	align_wrist(e,c,palm*e.palms.right.frame.inverse())
+	if torch.active:
+		# This grip already contains all five curls. Cancel the locomotion
+		# clip on the finger chains instead of bending the closed hand twice.
+		for chain in digits:
+			for bone in chain: e.rig.reset_bone_pose(bone)
+		for bone in thumb: e.rig.reset_bone_pose(bone)
+		torch.seat(e)
+		return
 	var round_grip=key in ROUND
 	var barrel=item*barrel_frame(key) if round_grip else item
 	for chain in digits:

@@ -14,7 +14,12 @@ var actor: Node3D
 var rig: Skeleton3D
 var chains={}
 var items={}
-var current_item=""
+var current_item="":
+	set(key):
+		if key==current_item: return
+		current_item=key
+		if key=="flashlight" or grip_pose.torch.active:
+			grip_pose.torch.select(self,key=="flashlight")
 var hatch_contact: SkeletonModifier3D
 var carrying=false
 var hand_error=0.0
@@ -167,6 +172,7 @@ func _process(_delta: float):
 	update_well_arm()
 
 func _exit_tree():
+	if grip_pose.torch.active: grip_pose.torch.select(self,false)
 	if is_instance_valid(well_arm_root): well_arm_root.queue_free()
 	push.release()
 
@@ -602,16 +608,21 @@ func flashlight_skin_to_rig() -> Basis:
 		if count>best: best=count; primary=row.source.get_ref()
 	return (rig.global_basis*primary.global_basis.inverse()).orthonormalized() if is_instance_valid(primary) else Basis.IDENTITY
 
-func flashlight_skin_contact() -> Dictionary:
+func flashlight_skin_contact(seat_only: bool=false) -> Dictionary:
 	# Reuse the source-aware original right-palm Skin cache used by the well
 	# module. Keep its bind identities, all positive influences and source mesh.
 	ensure_palm_skin()
 	var points=PackedVector3Array(); var spans=[]; var poses={}
 	var primary: MeshInstance3D; var primary_count=0
 	var fitted=Grip.supports(current_item)
+	var closed=grip_pose.torch.active
 	for row in well_palm_surfaces:
 		var source: MeshInstance3D=row.source.get_ref()
 		var eligible=row.crease if fitted else row.palm
+		# A single digit hinge can carry even the palm crease. Find the
+		# closest vertex once on the closed mesh, then re-skin that same
+		# vertex on every skeleton_updated. Never cache a world position.
+		if closed: eligible=row.get("torch_seat",row.vertices) if seat_only else row.vertices
 		if eligible.is_empty(): continue
 		if eligible.size()>primary_count: primary=source; primary_count=eligible.size()
 		spans.append([points.size(),source,row,eligible])
@@ -628,7 +639,7 @@ func flashlight_skin_contact() -> Dictionary:
 	var selected=-1; var nearest=INF
 	if fitted:
 		basis=frame*grip_pose.palm_in_item(current_item).inverse()
-		var pad=hand.origin+frame*grip_pose.pad
+		var pad=hand.origin+frame*(grip_pose.torch.pad if closed else grip_pose.pad)
 		for index in points.size():
 			var distance=points[index].distance_squared_to(pad)
 			if distance<nearest: selected=index; nearest=distance
@@ -645,11 +656,19 @@ func flashlight_skin_contact() -> Dictionary:
 			if transverse.length_squared()<=nearest+.000144 and point.y>height: selected=index; height=point.y
 	# Build evidence only for the selected vertex, not every palm vertex.
 	var record={}
+	var remember=closed and seat_only and points.size()>1
+	if remember:
+		# Mesh or Skin changes rebuild these rows in ensure_palm_skin().
+		for span in spans: span[2].torch_seat=[]
 	for span in spans:
 		var offset=int(span[0]); var row=span[2]
 		if selected<offset or selected>=offset+span[3].size(): continue
 		var source: MeshInstance3D=span[1]
 		record={"mesh_world":source.global_transform,"skin":row.skin,"parts":span[3][selected-offset],"surface":row.surface,"mesh_id":source.get_instance_id()}
+		if remember:
+			row.torch_seat=[record.parts]
+			points=PackedVector3Array([points[selected]])
+			selected=0
 		break
 	# One real deformed original vertex, plus the existing 1 mm clearance.
 	return {"basis":basis,"contact":points[selected]+basis*Vector3(0,.001,0),"vertex":points[selected],"record":record,"bone_local":poses,"skin_hand":hand,"rig_world":rig.global_transform,"points":points}
@@ -669,7 +688,7 @@ func sync_items(final_pose: bool=false):
 			# Intermediate modifier passes set visibility only. Position and evidence
 			# come from the final skeleton_updated pose consumed by original Skin.
 			if not final_pose: continue
-			var pose=flashlight_skin_contact()
+			var pose=flashlight_skin_contact(true)
 			if pose.is_empty(): item.hide(); continue
 			item.global_transform=Props.at_grip(item,pose.basis,pose.contact)
 			pose.item_world=item.global_transform

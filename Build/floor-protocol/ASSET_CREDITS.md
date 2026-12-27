@@ -354,6 +354,8 @@ assets/fieldwork/exchange/ 的夜班接线员、总机和一〇一回话由本�
 
 手电正握动画 `Torch` 前 200 ms 四指从筒身下方收拢，200–300 ms 仅拇指推动滑钮（−14 mm 至 −20 mm）。`PowerGrip` 修形补足握紧时的掌根、虎口和指腹厚度，顶点色 A 通道记录指缝与筒身附近的接触遮蔽。两者只在持手电时使用。充电接头原有的旋锁动作独立保留在 `Plug`。
 
+旁观视角的 `torch_palm.res` 将同一握姿拟合到上文两套 CC0 人物手模，保留 81 套外观各自的袖口、肤色与骨骼权重。四套早期工作服沿用原前臂，由[袖口烘焙工具](dev/bake_torch_sleeves.gd)生成 `torch_sleeves.res`，把掌根接到各自的衣袖上。
+
 101 走廊留存录像：室内的喝止声用虚构音色描述和原创短句经上述 Qwen3-TTS VoiceDesign 离线合成，门外三种声音由工程已有的角色台词片段剪辑。双声道门闩、脚步与撞击声由 dev/make_corridor_tape.py 合成。画面为实时布景，通讯录沿用 waybill、hammertone、everyday、provisions 等 ImageGen 底图。
 
 六种路面各四个落脚声（assets/treads），由 dev/make_footfalls.py 使用 NumPy 2.3.5 合成。木板、瓷砖、干路、积水、泥地、隧道的跟趾碰撞、回声和飞溅均为原创，无外部采样。

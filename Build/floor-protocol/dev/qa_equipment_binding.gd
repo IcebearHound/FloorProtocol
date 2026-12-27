@@ -72,7 +72,42 @@ func observe(equipment):
 	if key=="flashlight":
 		var pose=equipment.flashlight_pose
 		observed.seated=pose.get("source","")=="skeleton_updated" and pose.grip_world.origin.distance_to(pose.vertex)<.0015
-		if observed.seated: observed.seat=inverse*pose.skin_hand.origin
+		if observed.seated:
+			observed.seat=inverse*pose.skin_hand.origin
+			# The CPU rig returns to its animation pose after this signal.
+			var whole=equipment.flashlight_skin_contact()
+			observed.seat_error=whole.vertex.distance_to(pose.vertex)
+
+# Measure the actual skinned hand, including rigs that have just one shared
+# digit joint. In lamp coordinates Z increases from reflector to tail cap.
+func check_wrap(equipment,label: String):
+	var grip=equipment.grip_pose.torch
+	if not grip.active:
+		check(false,label+" fitted hand"); return
+	var lamp=equipment.items.flashlight
+	var hand=grip.body
+	check(observed.seat_error<.001,label+" cached seat matches full posed skin")
+	var surface=equipment.flashlight_pose.record.surface
+	var drawn=hand.bake_mesh_from_current_skeleton_pose().surface_get_arrays(surface)
+	var points=lamp.global_transform.affine_inverse()*hand.global_transform*drawn[Mesh.ARRAY_VERTEX]
+	var uv=drawn[Mesh.ARRAY_TEX_UV2]
+	var slide=lamp.get_node("Slider")
+	var button=lamp.to_local(slide.to_global(Vector3.UP*slide.get_aabb().end.y))
+	var thumb=INF; var radius=INF
+	var pads=0
+	for i in points.size():
+		if uv[i].y>=0.: continue
+		var v=points[i]
+		thumb=minf(thumb,v.distance_to(button))
+		if v.z<-.023 or v.z>.055: continue
+		var r=Vector2(v.x,v.y).length()
+		radius=minf(radius,r)
+		if v.x>-.016 or absf(v.y)>.013 or r>.0235: continue
+		for j in 4:
+			if absf(v.z-[-.014,.004,.021,.039][j])<.006: pads|=1<<j
+	check(pads==15 and thumb<.005,label+" four pads on left wall and thumb over slide ("+str(pads)+", "+str(thumb)+")")
+	check(radius>.0165,label+" clear of the barrel core ("+str(radius)+")")
+
 func shot(label: String,player):
 	if DisplayServer.get_name()=="headless": return
 	camera.position=player.to_global(Vector3(-.85,1.42,1.05)); camera.look_at(player.to_global(Vector3(-.17,1.23,.28)))
@@ -96,7 +131,13 @@ func run():
 	camera=Camera3D.new(); root.add_child(camera); camera.current=true
 	var light=DirectionalLight3D.new(); root.add_child(light); light.rotation_degrees=Vector3(-40,-30,0); light.light_energy=1.4
 	var env=WorldEnvironment.new(); env.environment=Environment.new(); env.environment.background_mode=Environment.BG_COLOR; env.environment.background_color=Color("333940"); env.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; env.environment.ambient_light_color=Color.WHITE; env.environment.ambient_light_energy=.5; root.add_child(env)
-	for skin in SKINS:
+	var torch_cast="--torch-cast" in OS.get_cmdline_user_args()
+	var skins=SKINS
+	if torch_cast:
+		skins=preload("res://scripts/cast.gd").employees().map(func(entry): return entry.key)
+		skins.append_array(["characters/receptionist","characters/technician","characters/security","characters/employee"])
+		check(skins.size()==85,"81 cast appearances and four work uniforms")
+	for skin in skins:
 		var player=PlayerStub.new(); root.add_child(player); player.position=Vector3(4,0,7)
 		var avatar=preload("res://scripts/staff_avatar.gd").new(); player.add_child(avatar); player.avatar=avatar
 		avatar.build(false,3,skin); avatar.set_process(false); avatar.animation.pause()
@@ -113,7 +154,7 @@ func run():
 			for i in near.size(): drift=maxf(drift,near[i].distance_to(far[i]))
 			check(not near.is_empty() and drift<.001,skin+" "+side+" hand stays within 1 mm at apartment origin")
 		avatar.skeleton.skeleton_updated.connect(observe.bind(equipment))
-		for key in ITEMS:
+		for key in (["flashlight"] if torch_cast else ITEMS):
 			player.hold(key)
 			var seat=Vector3.INF
 			for pose in [["idle",0.0,0.0],["walk",.3,.7],["run",.4,-1.1],["crouch",.2,PI],["idle",.5,.2]]:
@@ -128,6 +169,7 @@ func run():
 				if key=="flashlight":
 					check(observed.seated,label+" barrel grip meets the final skinned palm")
 					if observed.seated:
+						if DisplayServer.get_name()!="headless": check_wrap(equipment,label)
 						if not seat.is_finite(): seat=observed.seat
 						check(seat.distance_to(observed.seat)<.003,label+" wrist stays on the same part of the barrel")
 				if observed.sheet:
@@ -141,6 +183,16 @@ func run():
 				samples.append({"label":label,"contact_distance":observed.distance,"hand_error":observed.error})
 		# Simulate a later modifier rolling the wrist after the equipment pose.
 		player.hold("water"); player.held_item.lowered=0; await settle()
+		var torch=equipment.grip_pose.torch
+		check(not torch.active and (not torch.original or torch.body.mesh==torch.original),skin+" release restores the original hand")
+		if torch_cast:
+			var fitted=torch.closed
+			player.hold("flashlight"); await settle()
+			check(torch.active and torch.body.mesh==fitted and observed.get("seated",false),skin+" re-equip seats the existing grip")
+			avatar.set_meta("sleep_pose",true); await settle()
+			check(not torch.active and (not torch.original or torch.body.mesh==torch.original) and not equipment.items.flashlight.visible,skin+" no closed fist while asleep")
+			player.free(); await process_frame
+			continue
 		equipment.active=false; equipment._process_modification_with_delta(0.); equipment.sync_items()
 		var old_basis=equipment.items.water.global_basis
 		var old_hand=equipment.world_pose(equipment.chains.right.hand)
