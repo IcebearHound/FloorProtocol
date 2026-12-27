@@ -63,7 +63,7 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
 DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry',
-         'rain': 'rain_cards', 'rainwalk': 'rain_route',
+         'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
@@ -452,7 +452,7 @@ def main():
         parser.error('Select a new --output directory for captured frames')
     if options.save:
         options.save = options.save.resolve(strict=True)
-    if not options.save and (options.case in ('lens', 'front', 'facility', 'train', 'retry', 'doors', 'false', 'source', 'records', 'digest') or options.resume):
+    if not options.save and (options.case in ('lens', 'front', 'facility', 'train', 'retry', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay') or options.resume):
         parser.error('This case requires a QA --save')
     if options.resume and options.case not in ('route', 'danger', 'doors', 'false', 'source', 'rain', 'rainwalk'):
         parser.error('Only a continuous route accepts --resume')

@@ -7,6 +7,7 @@ const Actor=preload("res://scripts/campaign/five_day_actor.gd")
 const Sight=preload("res://scripts/campaign/five_day_pursuit.gd")
 const Stage=preload("res://scripts/campaign/rain_stage.gd")
 const Director=preload("res://scripts/campaign/rain_director.gd")
+const GAZE=.843
 var c
 var body: Actor
 var scene: Stage
@@ -20,11 +21,29 @@ var blocked=0.
 var blind=0.
 var last_peer=0
 var leg=""
+var reported_turn=false
 
 func install(world):
 	c=world.c
 	name="WalkHome"
 	world.root.add_child(self)
+
+# GLES builds the coat, wet hair and paper variants on their first draw.
+# A guest joining after the front door has never seen them. Use the single
+# opaque arrival frame, not the first playable turn. No actor, AI or audio.
+func prepare(camera: Camera3D):
+	if not is_instance_valid(camera) or RenderingServer.get_current_rendering_method()!="gl_compatibility": return
+	var event=c.public.five_day.event
+	if not (event.begins_with("D1-") or event.begins_with("D2-")): return
+	var sample=Stage.Keeper.new()
+	sample.set_meta("optical_only",true)
+	camera.add_child(sample)
+	sample.dress(event.begins_with("D2-"))
+	sample.scale*=.034
+	sample.position=Vector3(.073,-.036,-.47)
+	for part in sample.draw_parts:
+		part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	RenderingServer.frame_post_draw.connect(sample.queue_free,CONNECT_ONE_SHOT)
 
 func reset_trail():
 	prints.clear()
@@ -136,7 +155,7 @@ func observed(at: Vector3) -> bool:
 		if not available(friend) or c.rides.riders.has(friend.peer_id): continue
 		if friend.global_position.distance_squared_to(at)>27.*27.: continue
 		if friend==c.game.local_player and (not friend.camera.current or c.game.ui_block): continue
-		if Ground.watching(c,friend,at+Vector3.UP*1.47,.843): return true
+		if Ground.watching(c,friend,at+Vector3.UP*1.47,GAZE): return true
 	return false
 
 func aim(s: Dictionary,p):
@@ -256,6 +275,19 @@ func tick(dt: float):
 	footprint(s,p,dt)
 	if is_instance_valid(body): follow(s,p,dt)
 
+# The normal 10 Hz pose can still describe the middle of the turn when
+# the first rear view goes to the renderer. Send the actual eye pose once
+# on contact. The host still checks the trail, angle, distance and walls.
+func share_turn(s: Dictionary):
+	var p=c.game.local_player
+	if not is_instance_valid(p) or not p.shoulder.applied:
+		reported_turn=false
+		return
+	if reported_turn or not p.camera.current or c.game.ui_block: return
+	if not Ground.watching(c,p,to_global(Ground.read(s.at))+Vector3.UP*1.47,GAZE): return
+	reported_turn=true
+	c.send_pose(p)
+
 func present(f: Dictionary,delta: float):
 	if DisplayServer.get_name()=="headless" or c.paused: return
 	if not is_instance_valid(weather) and c.five_day.root.has_node("Upstairs"):
@@ -265,7 +297,10 @@ func present(f: Dictionary,delta: float):
 	var live=not c.failure and not f.get("failed",false) and s.has("at") and s.mode!="gone" and s.event==Rules.leg(f)
 	if is_instance_valid(scene) and (not live or scene.white!=(s.event==Rules.ASH)):
 		scene.hide(); scene.queue_free(); scene=null
-	if not live: return
+	if not live:
+		reported_turn=false
+		return
+	if not c.game.authority and s.event==Rules.INK and Rules.running(s): share_turn(s)
 	if not is_instance_valid(scene):
 		scene=Stage.new()
 		scene.start(c.five_day,s)

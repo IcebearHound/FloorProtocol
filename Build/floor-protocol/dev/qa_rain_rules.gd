@@ -32,6 +32,7 @@ class Runner extends Node3D:
 	var health=100.
 	var velocity=Vector3.ZERO
 	var camera=Camera3D.new()
+	var shoulder={"applied":false}
 	var lamp: SpotLight3D
 	var torch=false
 	var inventory
@@ -57,6 +58,8 @@ class Block extends Node3D:
 	var sound
 	var cues=[]
 	var hits=0
+	var eyes=[]
+	func send_pose(p): eyes.append(Vector2(p.yaw,p.pitch))
 	func _ready():
 		root=self; c=self; game=self; five_day=self; vitals=self; sound=self
 	func spatial(key: String,point: Vector3,_volume: float,source: Node3D=null):
@@ -173,6 +176,35 @@ func timers():
 	Rules.change(s,"listen")
 	for i in 65: Rules.step(s,DT,4.,false,false,true)
 	expect(s.mode=="listen" and s.noted==0.,"could not mark through a wall")
+
+func guest_turn():
+	walk=Walk.new(); walk.install(site)
+	var s={"at":[0.,0.,-10.]}
+	runner.yaw=PI
+	runner.shoulder.applied=true
+	walk.share_turn(s)
+	expect(site.eyes.is_empty(),"pressing Alt alone cannot invent a view")
+	runner.yaw=.12; runner.pitch=-.03
+	var wall=site.box(Vector3(0,1.4,-3.),Vector3(3.,3.,.2))
+	await physics_frame
+	walk.share_turn(s)
+	expect(site.eyes.is_empty(),"a closed wall hides the visitor")
+	wall.queue_free()
+	await physics_frame
+	site.ui_block=true
+	walk.share_turn(s)
+	expect(site.eyes.is_empty(),"menu focus is not eye contact")
+	site.ui_block=false
+	for i in 18: walk.share_turn(s)
+	expect(site.eyes==[Vector2(.12,-.03)],"one early pose per turn with the real eye direction")
+	runner.shoulder.applied=false
+	walk.share_turn(s)
+	runner.shoulder.applied=true
+	walk.share_turn(s)
+	expect(site.eyes.size()==2,"releasing the key permits the next glance")
+	runner.shoulder.applied=false
+	runner.pitch=0.; runner.yaw=PI
+	walk.free()
 
 func run(day: String,control: String):
 	site.hits=0
@@ -372,6 +404,7 @@ func exercise():
 	site.add_child(runner); runner.add_child(runner.camera); runner.camera.current=true
 	site.players[runner.peer_id]=runner; site.local_player=runner
 	await physics_frame
+	await guest_turn()
 	await kerb()
 	await wick_lane()
 	for trial in ["walk","sprint","glance","wall","ride","resume","resume_road","buddy"]: await run(Rules.INK,trial)
