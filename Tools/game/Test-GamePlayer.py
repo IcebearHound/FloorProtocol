@@ -8,10 +8,13 @@ import argparse
 import ctypes as ct
 from ctypes import wintypes
 from datetime import datetime, timezone
+import heapq
 import json
 import os
 from pathlib import Path
+import random
 import re
+import select
 import shutil
 import socket
 import subprocess
@@ -189,6 +192,45 @@ def validate(options, side, code, log, folder, sent):
             and route['resume_checkpoint'] == options.resume)
 
 
+class ThirdLink:
+    """A loopback-only detour for one guest. The ordinary runner pumps both directions."""
+    def __init__(self, host):
+        self.host = host
+        self.guest = None
+        self.inflight = []
+        self.rng = random.Random(409)
+        self.total = self.lost = 0
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.bind(('127.0.0.1', 0))
+
+    def pump(self):
+        now = time.monotonic()
+        while self.inflight and self.inflight[0][0] <= now:
+            _, _, payload, address = heapq.heappop(self.inflight)
+            self.sock.sendto(payload, address)
+        timeout = max(0, self.inflight[0][0] - now) if self.inflight else .1
+        if not select.select([self.sock], [], [], timeout)[0]:
+            return
+        try:
+            payload, sender = self.sock.recvfrom(65535)
+        except ConnectionResetError:
+            return  # Windows can report a closed port as one side exits.
+        if sender[0] != '127.0.0.1':
+            return
+        if not self.guest and sender != self.host:
+            self.guest = sender
+        if not self.guest or sender not in (self.guest, self.host):
+            return
+        self.total += 1
+        # Let the initial handshake through; impair the actual game traffic.
+        if self.total > 16 and self.rng.random() < .02:
+            self.lost += 1
+            return
+        target = self.guest if sender == self.host else self.host
+        due = time.monotonic() + self.rng.uniform(.030, .060)
+        heapq.heappush(self.inflight, (due, self.total, payload, target))
+
+
 def exercise(options, tmp):
     exe = options.player
     # Tie retained results to exactly this local export, not its disposable links.
@@ -198,6 +240,7 @@ def exercise(options, tmp):
     output.mkdir()
     case = CASES.get(options.case, '')
     relay = case.endswith('_relay')
+    link = None
     environment = {k: v for k, v in os.environ.items()
                    if not k.startswith(('FLOOR_', 'FIVE_DAY_', 'FP_ISOLATED_'))}
     if case:
@@ -221,6 +264,9 @@ def exercise(options, tmp):
             with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sock:
                 sock.bind(('127.0.0.1', 0))
                 environment['FLOOR_RELAY_PORT'] = str(sock.getsockname()[1])
+                if options.lag_third:
+                    # Reserve the host's port until the delayed link owns a different one.
+                    link = ThirdLink(sock.getsockname())
 
     jobs = {}
     ok = True
@@ -237,6 +283,8 @@ def exercise(options, tmp):
             profile.mkdir(parents=True)
             cache.mkdir()
             env = dict(environment, APPDATA=str(profile), LOCALAPPDATA=str(cache), TEMP=str(cache), TMP=str(cache))
+            if link and side == 'third':
+                env['FLOOR_RELAY_PORT'] = str(link.sock.getsockname()[1])
             args = arguments(options, output / (side + '.log'), side)
             with (user / 'stdout').open('wb') as out, (user / 'stderr').open('wb') as err:
                 started = datetime.now(timezone.utc)
@@ -248,8 +296,15 @@ def exercise(options, tmp):
         while any(proc.poll() is None for _, proc, _ in jobs.values()):
             if relay and any(proc.poll() not in (None, 0) for _, proc, _ in jobs.values()):
                 (output / 'abort').touch(exist_ok=True)
-            time.sleep(.5)
+            if link:
+                link.pump()
+            else:
+                time.sleep(.5)
     finally:
+        if link:
+            link.sock.close()
+            print(f'Third client, 30–60 ms each way: {link.lost}/{link.total} datagrams dropped')
+            ok = link.lost > 0
         for _, proc, _ in jobs.values():
             if proc.poll() is None:
                 request_close(proc)
@@ -309,6 +364,8 @@ def main():
     parser.add_argument('--optics', action='store_true', help='In menu case, also exercise album, sensors and quality profiles')
     parser.add_argument('--quality', type=int, choices=range(3), help='Test a saved quality preset on a route (default: first launch)')
     parser.add_argument('--headless-host', action='store_true')
+    parser.add_argument('--lag-third', action='store_true',
+                        help='Crew/kit: simulate 30-60 ms one-way delay and 2%% packet loss for the third player')
     parser.add_argument('--save', type=Path, help='Use only a checkpoint made by the matching test')
     parser.add_argument('--resume', choices=ENDS, default='')
     parser.add_argument('--end', choices=ENDS)
@@ -329,6 +386,8 @@ def main():
         parser.error('--optics requires --case menu')
     if options.quality is not None and options.case != 'route':
         parser.error('--quality requires --case route')
+    if options.lag_third and options.case not in ('crew', 'kit'):
+        parser.error('--lag-third requires --case crew or kit')
     if options.headless_host and not CASES.get(options.case, '').endswith('_relay'):
         parser.error('--headless-host requires a multiplayer case')
     if options.captures and not options.output:
