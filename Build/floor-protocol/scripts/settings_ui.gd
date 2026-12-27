@@ -33,6 +33,8 @@ class Tuning extends HSlider:
 	var dragging=false
 	var changed_in_drag=false
 	var write: Callable
+	var on_commit: Callable
+	var output: Label
 	var unit: String
 	func tune(low: float,high: float,current: float,symbol: String):
 		unit=symbol
@@ -44,6 +46,14 @@ class Tuning extends HSlider:
 		if unit=="×": return "%.2f×"%(v/.00185)
 		if unit=="°": return str(roundi(v))+"°"
 		return str(roundi(v*100))+unit
+	func restore(v: float):
+		set_value_no_signal(v)
+		output.text=readout(value)
+		get_node("Fader").queue_redraw()
+	func commit():
+		if not write.is_valid(): return
+		if on_commit.is_valid(): on_commit.call(value)
+		write.call()
 	func persist(game):
 		write=game.save_settings
 		drag_started.connect(func(): dragging=true)
@@ -53,10 +63,10 @@ class Tuning extends HSlider:
 		tree_exiting.connect(flush)
 		value_changed.connect(func(_value):
 			if dragging: changed_in_drag=true
-			elif write.is_valid(): write.call())
+			else: commit())
 	func flush():
 		dragging=false
-		if changed_in_drag and write.is_valid(): write.call()
+		if changed_in_drag: commit()
 		changed_in_drag=false
 	func _notification(what):
 		if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT: flush()
@@ -72,7 +82,7 @@ class ModeChoice extends OptionButton:
 		for arrow in sizes.get_parent().get_children():
 			if arrow is Button and arrow!=sizes: arrow.disabled=sizes.disabled
 
-static func slider_row(g,parent: Control,title: String,low: float,high: float,current: float,callback: Callable,unit: String="%") -> HSlider:
+static func slider_row(g,parent: Control,title: String,low: float,high: float,current: float,callback: Callable,unit: String="%") -> Tuning:
 	var r=row(parent,title); var slider=Tuning.new(); slider.name="Slider_"+title
 	slider.tune(low,high,current,unit)
 	slider.size_flags_horizontal=Control.SIZE_EXPAND_FILL; slider.size_flags_vertical=Control.SIZE_SHRINK_CENTER; slider.custom_minimum_size.y=42; r.add_child(slider)
@@ -83,8 +93,11 @@ static func slider_row(g,parent: Control,title: String,low: float,high: float,cu
 	var inset=StyleBoxEmpty.new()
 	inset.content_margin_right=16
 	value.add_theme_stylebox_override("normal",inset)
-	var display=func(v): value.text=slider.readout(v)
-	display.call(slider.value); slider.value_changed.connect(func(v): display.call(v); callback.call(v))
+	slider.output=value
+	value.text=slider.readout(slider.value)
+	slider.value_changed.connect(func(v):
+		value.text=slider.readout(v)
+		if callback.is_valid(): callback.call(v))
 	slider.persist(g)
 	return slider
 
@@ -141,7 +154,7 @@ const INTRO=[
 	"调到刚好能辨认暗部掌纹。",
 	"",
 	"试听来电，检查字幕是否清晰。",
-	"切换预设会重置图形和光影选项。",
+	"切换预设会重置图形和光影。FSR 2.2 独立设置，仅支持 Forward+。",
 	"室外掉帧时，先缩短阴影距离。"
 ]
 
@@ -211,12 +224,35 @@ static func segmented(parent: Control,title: String,prefix: String,items: Array,
 		buttons.append(b)
 	return buttons
 
+static func sync_resolution(g,controls: Dictionary,binding: Dictionary):
+	var temporal=g.fsr2.mode>0
+	var scale=g.RenderQuality.value(g.graphics_quality,g.graphics_detail,"scale")
+	var spatial=not temporal and scale<100.
+	# Old presets and manual scaling are not 1:1. Keep the five choices,
+	# with no selection until the player explicitly chooses one of them.
+	if not temporal and scale!=100.:
+		controls.mode.select(-1)
+		controls.mode.text="使用下方渲染比例"
+	else:
+		controls.mode.select(g.fsr2.mode)
+	var strength: Tuning=controls.strength
+	strength.get_parent().visible=not spatial
+	strength.editable=temporal
+	strength.get_parent().modulate.a=1. if temporal else .55
+	if not is_equal_approx(strength.value,g.fsr2.sharpness): strength.restore(g.fsr2.sharpness)
+	binding.scale.get_parent().visible=not temporal
+	binding.aa.get_parent().visible=not temporal
+	binding.upscale.get_parent().visible=spatial
+	binding.upscale.disabled=not spatial
+
 static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
 	var binding={}
+	var resolution={}
 	var quality=[]
 	var shadows=[]
-	var initial=[g.graphics_quality,g.neighborhood_shadows,g.graphics_detail.duplicate()]
+	var snapshot=func(): return [g.graphics_quality,g.neighborhood_shadows,g.graphics_detail,g.fsr2.mode,g.fsr2.sharpness]
+	var initial=snapshot.call().duplicate(true)
 	var revert=action(scope,"撤销画质调整",Callable())
 	revert.name="RevertDetail"
 	revert.custom_minimum_size.y=56
@@ -228,14 +264,9 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 		for key in binding:
 			var setting=g.RenderQuality.value(g.graphics_quality,g.graphics_detail,key)
 			binding[key].select(g.RenderQuality.SCALES.find(float(setting)) if key in ["scale","gl_scale"] else setting)
-		if forward:
-			var upscale=binding.upscale
-			var native=g.RenderQuality.value(g.graphics_quality,g.graphics_detail,"scale")>=100.
-			for item in upscale.get_parent().get_children():
-				if item is Button: item.disabled=native
-			if native: upscale.text="低于 100% 时可用"
-			else: upscale.text=upscale.get_item_text(upscale.selected)
-		revert.disabled=initial==[g.graphics_quality,g.neighborhood_shadows,g.graphics_detail]
+		if forward: sync_resolution(g,resolution,binding)
+		scope.frame()
+		revert.disabled=initial==snapshot.call()
 	var commit=func():
 		refresh.call()
 		g.save_settings()
@@ -243,6 +274,8 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 		g.graphics_quality=initial[0]
 		g.neighborhood_shadows=initial[1]
 		g.graphics_detail=initial[2].duplicate()
+		g.fsr2.mode=initial[3]
+		g.fsr2.sharpness=initial[4]
 		g.apply_render_quality(true)
 		commit.call())
 	var show_revert=func(): revert.visible=image.is_visible_in_tree() or light.is_visible_in_tree()
@@ -252,6 +285,19 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 	quality.append_array(segmented(image,"画质档次","Quality",["流畅","均衡","精细"],func(i):
 		g.set_graphics_quality(i)
 		commit.call(),scope,INTRO[4]))
+	if forward:
+		resolution.mode=selector(image,"AMD FSR","fsr2",g.fsr2.MODES,0,func(i):
+			g.set_fsr2_mode(i)
+			commit.call(),scope,"原生抗锯齿保留全部像素。想提高帧率，先试质量，再试平衡或性能。","FSR 2.2")
+		var strength=slider_row(g,image,"锐化强度",0.,1.,g.fsr2.sharpness,Callable())
+		resolution.strength=strength
+		# Changing fsr_sharpness rebuilds render buffers. Update the readout
+		# continuously but rebuild only on release (or a keyboard step).
+		strength.on_commit=func(v):
+			g.fsr2.sharpness=v
+			if g.fsr2.mode>0: g.fsr2.apply_sharpness(g.get_viewport())
+			revert.disabled=initial==snapshot.call()
+		scope.guide(strength,"锐化强度","开启 FSR 2.2 后向右拖动，松开查看效果。0% 关闭锐化。")
 	var scales=[]
 	for value in g.RenderQuality.SCALES:
 		scales.append("100%   原生" if value==100. else "112.5%" if value==112.5 else "%d%%"%value)
@@ -283,6 +329,8 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor):
 			g.set_graphics_detail(key,g.RenderQuality.SCALES[i] if key in ["scale","gl_scale"] else i)
 			commit.call(),scope,spec[3],spec[4])
 	if not forward: label(light,"兼容模式仅支持阴影调整。",23,true)
+	if forward:
+		for line in image.get_children(): line.custom_minimum_size.y=60
 	var film=toggle_row(image,"恐怖画面滤镜",g,"horror_fx")
 	scope.guide(film,"恐怖画面滤镜","控制监控干扰等恐怖特效。")
 	refresh.call()

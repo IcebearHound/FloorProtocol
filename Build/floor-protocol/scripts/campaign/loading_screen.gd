@@ -464,7 +464,7 @@ func staging_parent() -> Node:
 		staging_view.world_3d=game.get_viewport().find_world_3d(); staging_view.size=Vector2i(320,200)
 		staging_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
 		game.campaign.add_child(staging_view)
-		game.RenderQuality.viewport(staging_view,game.graphics_quality,game.graphics_detail)
+		game.apply_viewport_quality(staging_view)
 	return game.campaign
 
 # Submit dirty surface batches as the neighbourhood enters the tree.

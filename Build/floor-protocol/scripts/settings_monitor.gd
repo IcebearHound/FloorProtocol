@@ -101,7 +101,9 @@ func _process(dt):
 func frame():
 	if not is_inside_tree() or lens.size.x<1: return
 	var view=get_viewport()
-	var resolution=Vector2(view.get_texture().get_size())
+	# With canvas_items stretch the window is the 3D output. ViewportTexture
+	# size also applies the UI stretch, counting it twice at non-design sizes.
+	var resolution=Vector2(view.size)
 	if resolution.x<1 or resolution.y<1: return
 	var aspect=(get_global_transform_with_canvas().get_scale()*lens.size).aspect()/resolution.aspect()
 	var region=Vector2(minf(aspect,1.),minf(1./aspect,1.))

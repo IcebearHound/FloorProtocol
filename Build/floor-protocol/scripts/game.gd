@@ -72,6 +72,7 @@ var tap_to_crouch=false
 var horror_fx = true
 var graphics_quality = 1
 var graphics_detail := {}
+var fsr2 := RenderQuality.Fsr2.new()
 var render_quality_ticket
 var neighborhood_shadows = 0
 var selected_role = 3
@@ -170,7 +171,7 @@ func _ready():
 	_register_inputs()
 	preload("res://scripts/sound.gd").ensure_buses()
 	_load_settings()
-	RenderQuality.viewport(get_viewport(),graphics_quality,graphics_detail)
+	apply_viewport_quality(get_viewport())
 	boot_trace.mark("settings")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("打开值班室",87)
 	world=load("res://scripts/world.gd").new()
@@ -399,6 +400,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 		game_brightness=clampf(float(config.get_value("graphics","brightness",1.0)),.65,1.5)
 		graphics_quality=clampi(int(config.get_value("graphics","quality",RenderQuality.first_tier())),0,2)
 		graphics_detail=RenderQuality.read(config,graphics_quality)
+		fsr2.read(config)
 		neighborhood_shadows=clampi(int(config.get_value("graphics","neighborhood_shadows",[2,1,0][graphics_quality])),0,2)
 		selected_role=clampi(int(config.get_value("identity","role",3)),0,ROLES.size()-1)
 		selected_skin=config.get_value("identity","skin","")
@@ -425,6 +427,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	if path=="user://preferences.cfg" and OS.has_feature("five-day-original-v6-preview"): path="user://preferences-five-day-v6-preview.cfg"
 	var config=ConfigFile.new()
 	display_settings.write(config)
+	fsr2.write(config)
 	for key in graphics_detail: config.set_value("detail",key,graphics_detail[key])
 	config.set_value("control","sensitivity",sensitivity)
 	config.set_value("control","walking_fov",walking_fov)
@@ -469,6 +472,15 @@ func set_graphics_quality(value: int):
 func custom_quality() -> bool:
 	return not graphics_detail.is_empty() or neighborhood_shadows!=2-graphics_quality
 
+func apply_viewport_quality(view: Viewport):
+	RenderQuality.viewport(view,graphics_quality,graphics_detail,fsr2)
+
+func set_fsr2_mode(mode: int):
+	fsr2.mode=mode
+	# Explicit native output means 1:1 even on the 80% and 112.5% tiers.
+	if mode==0: RenderQuality.edit(graphics_quality,graphics_detail,"scale",100.)
+	apply_viewport_quality(get_viewport())
+
 func set_graphics_detail(key: String,value):
 	RenderQuality.edit(graphics_quality,graphics_detail,key,value)
 	if key in ["ao","indirect","glow","fog","filter"]:
@@ -479,13 +491,13 @@ func set_graphics_detail(key: String,value):
 		RenderQuality.environment(get_viewport().find_world_3d().environment,graphics_quality,graphics_detail)
 		apply_render_quality(true)
 	else:
-		RenderQuality.viewport(get_viewport(),graphics_quality,graphics_detail)
+		apply_viewport_quality(get_viewport())
 
 func apply_render_quality(defer_scene: bool=false):
 	if render_quality_ticket!=null:
 		render_quality_ticket.cancel()
 		render_quality_ticket=null
-	RenderQuality.viewport(get_viewport(),graphics_quality,graphics_detail)
+	apply_viewport_quality(get_viewport())
 	if defer_scene:
 		render_quality_ticket=DeferredQuality.scene_deferred(self,graphics_quality,2500,graphics_detail)
 	else:

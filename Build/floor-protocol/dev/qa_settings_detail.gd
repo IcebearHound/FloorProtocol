@@ -13,6 +13,57 @@ func choose(key: String,i: int):
 	picker.item_selected.emit(i)
 	await frames(2)
 
+func exercise_fsr2():
+	var picker=find_item("Select_fsr2")
+	var slider=find_item("Slider_锐化强度")
+	var labels=["原生分辨率","FSR 2.2 原生抗锯齿","FSR 2.2 质量","FSR 2.2 平衡","FSR 2.2 性能"]
+	check(picker.item_count==labels.size() and picker.selected==-1,"112.5% is not labelled native")
+	var size=root.get_texture().get_size()
+	for i in labels.size():
+		await click(picker.get_parent().get_node("Next"))
+		await frames()
+		check(picker.selected==i and picker.text==labels[i],"mode: "+labels[i])
+		var mode=Viewport.SCALING_3D_MODE_BILINEAR if i==0 else Viewport.SCALING_3D_MODE_FSR2
+		check(root.scaling_3d_mode==mode and is_equal_approx(root.scaling_3d_scale,[1.,1.,1./1.5,1./1.7,.5][i]) and root.get_texture().get_size()==size,"internal scale only: "+labels[i])
+		check(slider.editable==(i>0) and find_item("Select_scale").is_visible_in_tree()==(i==0),"one active scale control")
+		if i==0:
+			await shot("native")
+			continue
+		check(not root.use_taa and root.screen_space_aa==Viewport.SCREEN_SPACE_AA_DISABLED and root.msaa_3d==Viewport.MSAA_DISABLED,"single temporal AA pass")
+	await choose("fsr2",2)
+	await click(find_item("Quality0"))
+	check(picker.selected==2 and is_equal_approx(root.scaling_3d_scale,1./1.5) and not game.custom_quality(),"FSR independent of quality")
+	slider.value=0.
+	check(is_equal_approx(root.fsr_sharpness,2.),"0% bypasses sharpening")
+	slider.value=1.
+	check(is_zero_approx(root.fsr_sharpness),"100% maximum sharpening")
+	var writes=game.writes
+	var point=slider.get_global_rect().get_center()
+	for down in [true,false]:
+		var button=InputEventMouseButton.new()
+		button.button_index=MOUSE_BUTTON_LEFT
+		button.pressed=down
+		button.position=point; button.global_position=point
+		root.push_input(button,true)
+		if down:
+			var motion=InputEventMouseMotion.new()
+			motion.button_mask=MOUSE_BUTTON_MASK_LEFT
+			motion.relative=Vector2(slider.size.x*.2,0)
+			point+=motion.relative
+			motion.position=point; motion.global_position=point
+			root.push_input(motion,true)
+			check(is_zero_approx(root.fsr_sharpness),"drag does not rebuild render buffers mid-frame")
+		await process_frame
+	check(game.writes==writes+1 and slider.value>.65 and slider.value<.75 and is_equal_approx(root.fsr_sharpness,2.*(1.-slider.value)),"sharpness drag applies and saves once")
+	await shot("fsr2")
+	game.fsr2.sharpness=0.
+	game.set_fsr2_mode(0)
+	game._load_settings()
+	check(game.fsr2.mode==2 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2 and is_equal_approx(game.fsr2.sharpness,slider.value),"reload temporal preferences")
+	await click(find_item("RevertDetail"))
+	check(game.fsr2.mode==0 and not slider.editable and slider.value==.5 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_BILINEAR,"undo mode and sharpness")
+	await click(find_item("Quality2"))
+
 func exercise():
 	area=game.hud.modal_controls
 	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
@@ -37,6 +88,14 @@ func exercise():
 	await frames()
 	await click(find_item("Quality2"))
 	check(game.graphics_quality==2 and not game.custom_quality() and game.neighborhood_shadows==0,"preset")
+	if forward:
+		await exercise_fsr2()
+	else:
+		check(not find_item("Select_fsr2") and not find_item("Slider_锐化强度"),"no temporal controls on Compatibility")
+		game.fsr2.mode=3
+		game.save_settings()
+		game._load_settings()
+		check(game.fsr2.mode==3 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_BILINEAR,"fallback preserves Forward+ choice without using it")
 	await choose(scale_key,game.RenderQuality.SCALES.find(85.))
 	if forward:
 		await choose("upscale",2)
@@ -119,6 +178,17 @@ func exercise():
 	check(find_item("Select_"+scale_key).selected==game.RenderQuality.SCALES.find(85.),"shared selections")
 	check(c.panel.get_global_rect().get_center().distance_to(root.get_visible_rect().get_center())<2.,"center on wide display")
 	await shot("pause")
+	var meter=find_item("FieldMonitor").meter
+	check("1088 × 612" in meter.text,"85% of 1280x720 without applying UI stretch twice")
+	if forward:
+		await choose("fsr2",3)
+		check("752 × 423" in meter.text,"balanced input resolution updates with the selection")
+		check(not find_item("Select_upscale").is_visible_in_tree() and not find_item("Select_aa").is_visible_in_tree(),"temporal mode replaces spatial controls")
+		await shot("pause-fsr2")
+		await choose("fsr2",0)
+		check(is_equal_approx(root.scaling_3d_scale,1.) and root.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA,"native restores the chosen edge filter at 100%")
+		await click(find_item("RevertDetail"))
+		check(root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR and is_equal_approx(root.fsr_sharpness,.6) and is_equal_approx(root.scaling_3d_scale,.85),"undo restores manual spatial scaling")
 	c.close_panel()
 	check(not c.panel.visible and c.panel.z_index==0,"closed panel releases HUD priority")
 	c.ui.hide()

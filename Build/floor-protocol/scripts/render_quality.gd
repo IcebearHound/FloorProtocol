@@ -5,6 +5,28 @@ const DESCRIPTIONS = ["优先流畅 · 精简远景城市，保留手电阴影",
 const DIELECTRICS = ["Dark_Wood", "Medium_Wood", "Fabric_3", "Fabric_5", "Fabric_6"]
 const STREET_AIR_PRIORITY = -80
 
+# The temporal reconstruction choice is independent of scene quality. Keep
+# it even on a Compatibility launch, without touching that renderer's scale.
+class Fsr2:
+	const MODES = ["原生分辨率", "FSR 2.2 原生抗锯齿", "FSR 2.2 质量", "FSR 2.2 平衡", "FSR 2.2 性能"]
+	const SCALES = [1., 1., 1. / 1.5, 1. / 1.7, .5]
+	var mode := 0
+	var sharpness := .5
+
+	func read(config: ConfigFile):
+		var saved = config.get_value("graphics", "fsr2_mode", 0)
+		mode = saved if saved is int and saved >= 0 and saved < MODES.size() else 0
+		var strength = config.get_value("graphics", "fsr2_sharpness", .5)
+		sharpness = clampf(strength, 0., 1.) if (strength is float or strength is int) and is_finite(strength) else .5
+
+	func write(config: ConfigFile):
+		config.set_value("graphics", "fsr2_mode", mode)
+		config.set_value("graphics", "fsr2_sharpness", sharpness)
+
+	func apply_sharpness(view: Viewport):
+		# Godot converts this back to 1 - sharpness / 2 for FSR2's RCAS.
+		view.fsr_sharpness = 2. * (1. - sharpness)
+
 static func first_tier() -> int:
 	if RenderingServer.get_current_rendering_method() == "forward_plus" and RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
 		return 0
@@ -43,19 +65,27 @@ static func read(config: ConfigFile, level: int) -> Dictionary:
 
 # Keep Forward+ on the single sample used by CCTV. Switching MSAA on
 # the street can otherwise stall the first live camera frame.
-static func viewport(view: Viewport, level: int, edits: Dictionary = {}):
+static func viewport(view: Viewport, level: int, edits: Dictionary = {}, fsr2: Fsr2 = null):
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
-	var scale: float = value(level, edits, "scale" if forward else "gl_scale") * .01
-	var upscale: int = value(level, edits, "upscale") if forward and scale < 1. else 0
-	# Spatial FSR keeps single-sample camera feeds and requires no motion vectors.
-	if not upscale: view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
-	view.scaling_3d_scale = scale
-	if upscale:
-		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
-		view.fsr_sharpness = [0., 1.3, .6, .1][upscale]
+	var temporal := forward and fsr2 != null and fsr2.mode > 0 and RenderingServer.get_rendering_device() != null
 	view.msaa_3d = Viewport.MSAA_DISABLED if forward else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][value(level, edits, "msaa")]
-	view.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][value(level, edits, "aa")] if forward else Viewport.SCREEN_SPACE_AA_DISABLED
 	view.use_taa = false
+	# Leave supersampling before enabling FSR, and leave FSR before
+	# restoring any scale above 100%. Both setters reconfigure the viewport.
+	if temporal:
+		view.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		view.scaling_3d_scale = Fsr2.SCALES[fsr2.mode]
+		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+		fsr2.apply_sharpness(view)
+	else:
+		var scale: float = value(level, edits, "scale" if forward else "gl_scale") * .01
+		var upscale: int = value(level, edits, "upscale") if forward and scale < 1. else 0
+		if not upscale: view.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+		view.scaling_3d_scale = scale
+		if upscale:
+			view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
+			view.fsr_sharpness = [0., 1.3, .6, .1][upscale]
+		view.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][value(level, edits, "aa")] if forward else Viewport.SCREEN_SPACE_AA_DISABLED
 	view.mesh_lod_threshold = [2., 1., .5][value(level, edits, "lod")]
 	view.anisotropic_filtering_level = value(level, edits, "filter")
 	var atlas: int = [1024, 2048, 4096][value(level, edits, "atlas")]
