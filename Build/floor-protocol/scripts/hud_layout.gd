@@ -75,6 +75,7 @@ static func draw(h):
 	else: g.guidance.draw(h)
 	if g.guidance.campaign_facility():
 		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))
+		if aiming and not h.backpack.visible: preload("res://scripts/campaign/ninth_notice.gd").tag(h,p,s)
 	elif not shift and not s.get("metro",{}).has("escort"):
 		var time=int(s.get("remaining",720))
 		var section="07   /   末班车站" if g.subway.active() else "07   /   NIGHT SHIFT"

@@ -4,6 +4,7 @@ var game
 var power_display: Label3D
 var switches={}
 var seal
+var spare
 const Pair=preload("res://scripts/campaign/double_entry.gd")
 var refills={}
 var cabinet
@@ -37,6 +38,8 @@ func build():
 
 	seal=preload("res://scripts/campaign/archive_seal.gd").new()
 	game.world.add_child(seal); seal.build(game)
+	spare=preload("res://scripts/campaign/ninth_bench.gd").new()
+	game.world.add_child(spare); spare.build(game,switches)
 
 func build_switches(key: String,at: Vector3,angle: float):
 	var housing=Node3D.new(); housing.name="Switches_"+key; game.world.add_child(housing); housing.position=at; housing.rotation.y=angle
@@ -133,6 +136,8 @@ func _process(delta):
 	for key in switches:
 		switches[key].root.visible=power_display.visible and (key=="power" or not game.state.has("double_entry"))
 	for stand in refills.values(): stand.visible=power_display.visible
+	spare.visible=power_display.visible and Pair.active(game.state)
+	if spare.visible: spare.sync(game,delta)
 	if not power_display.visible:
 		cabinet.inspection.dismiss()
 		for stand in refills.values(): stand.release()

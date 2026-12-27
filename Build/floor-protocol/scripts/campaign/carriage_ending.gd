@@ -49,6 +49,8 @@ func install(h,page: Dictionary):
 	if not page.get("overview",[]).is_empty() or not page.get("details",[]).is_empty() or not str(page.get("summary","")).is_empty():
 		h.closeout_more=choice("交接详情",1,h.toggle_closeout_details)
 		h.closeout_more.name="CampaignCloseoutDetails"
+		if page.has("ninth"):
+			h.closeout_more.accessibility_description=preload("res://scripts/campaign/ninth_stub.gd").readout(page.ninth)
 		nav.append(h.closeout_more)
 	if h.game.authority:
 		var again=choice("开始新旅程…",2,func(): h.request_new_campaign(h.game.campaign.start if h.game.campaign.enabled else h.game.campaign_loading.begin))
@@ -155,6 +157,7 @@ func draw(page: Dictionary):
 		hud.paragraph(Vector2(111,383),reason,512,23,PAPER)
 		hud.text(Vector2(780,183),"交接详情",30,WARM)
 		hud._draw_campaign_closeout(page)
+		if page.has("ninth"): preload("res://scripts/campaign/ninth_stub.gd").draw(hud.canvas,page.ninth)
 		hud.text(Vector2(781,753),"Esc    回到车厢",18,hud.muted)
 		return
 	if not has_prop:

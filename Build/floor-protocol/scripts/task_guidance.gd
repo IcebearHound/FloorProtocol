@@ -174,6 +174,9 @@ func handover(out: Array,s: Dictionary) -> Array:
 	var pump=maintenance_target(s)
 	if pump=="relay_pump": add_task(out,pump,"泵房 · 合上旁路")
 	elif pump in game.facilities.VALVES: add_task(out,pump,game.facilities.JOBS[pump].title)
+	var clock=preload("res://scripts/campaign/ninth_shift.gd").nearest(game,game.local_player,manual_target)
+	if not clock.is_empty():
+		add_task(out,clock,"给九号打卡 · "+game.world.layout.at(game.world.targets[clock].position).title,true,"九号灯亮时松手。它能替全队挡一次凝视客。")
 	return extras(out,s,game.local_player)
 
 func extras(out: Array,s: Dictionary,p) -> Array:

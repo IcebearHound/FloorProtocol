@@ -273,6 +273,9 @@ func tick_mimic(delta: float):
 			contact[p.peer_id]=float(contact.get(p.peer_id,0))+delta if touching and not watched and not forced_still and s.elapsed>=s.get("mimic_attack_after",0.0) else 0.0
 			caught=contact[p.peer_id]>=game.monsters.Timeline.MIMIC_CONTACT
 		if caught and game.monsters.eligible(p):
+			if story and preload("res://scripts/campaign/ninth_shift.gd").substitute(game,p):
+				contact.clear()
+				break
 			game.monsters.begin_execution(p,s.mimic)
 			game.world.mimic.play_action("kill_grab",game.monsters.Timeline.DURATION)
 			s.mimic_active=false

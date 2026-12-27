@@ -1317,10 +1317,14 @@ func _apply_snapshot(payload: PackedByteArray):
 			net_test_stage=3
 			_test_monitor_ack.rpc_id(1,monitor_channel,true,probe.result)
 
+const RosterClock=preload("res://scripts/campaign/ninth_shift.gd")
+
 func _tick_players(delta):
 	var alive=0
 	for id in players:
 		var p=players[id]
+		if p.hold_key in RosterClock.PRESS and (p.captured or p.hidden or p.death_until>state.elapsed):
+			RosterClock.reset(p)
 		if p.captured: continue
 		alive+=1
 		if p.death_until>state.elapsed or p.hidden: continue
@@ -1353,6 +1357,7 @@ func _tick_players(delta):
 		elif distance>7 and p.exposure<65:
 			p.exposure=maxf(0,p.exposure-delta*1.9)
 		p.current_violation=breaking
+		if RosterClock.step(self,p,delta): continue
 		if p.task_hold and _near(p,p.task_target,4.6):
 			var key=p.task_target
 			if p.hold_key!=key:

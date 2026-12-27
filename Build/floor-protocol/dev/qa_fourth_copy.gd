@@ -51,6 +51,16 @@ func journey(verb: String,kind: String):
 	book.data.route="elevator"
 	book.data.outcome="末班车驶离站台。所有乘客均已完成交接。"
 	book.data.facility_closeout={"train_checks":3,"registered_aboard":1,"transfer_aboard":0,"grade":"A / 可靠员工","facility_seconds":875}
+	check(not Result.present(book.data).has("ninth"),"older shifts have no duplicate")
+	if not verb.is_empty():
+		var attendance={"at":73.44,"signed":"房主"}
+		if verb=="seal": attendance["spent"]=371.65
+		var finish={"spare_09":attendance,"elapsed":875.3,"shift_grade":book.data.facility_closeout.grade}
+		book.data.facility_closeout=Result.at_completion(book.data.facility_closeout,finish)
+		var stub=Result.present(book.data).get("ninth",{})
+		check(stub.get("on")==73 and (stub.get("off")==371 if verb=="seal" else not stub.has("off")) and not stub.has("signed"),"two punched times without staff names")
+		var broken_stamp={"ninth_start":68,"ninth_end":54,"facility_seconds":72}
+		check(not Result.sanitize(broken_stamp).has("ninth_start"),"reject out-of-order signatures")
 	if kind=="bowl": book.fact("morning_bowl","SAFE-07","早餐")
 	else:
 		book.data.five_day.branches.donation="donate"
@@ -102,6 +112,8 @@ func journey(verb: String,kind: String):
 	check(not h.carriage.reading() and paper.jump.has_focus() and stage.examining and h.carriage.target.visible,"escape restores focus and the exact prop")
 	await click(h.closeout_more); await tap(KEY_J); await tap(KEY_E)
 	check(h.closeout_expanded and not h.carriage.reading() and stage.examining,"no spill into the existing details")
+	check(h.closeout_more.accessibility_description.contains("01:13"),"attendance stub also reaches accessibility text")
+	await photo("stub-"+verb)
 	await tap(KEY_ESCAPE)
 	await tap(KEY_J); await tap(KEY_J)
 	check(not h.closeout_expanded and not h.carriage.reading() and not h.menu_controls.get_node("LastWaterBill").disabled,"J can reopen and close the final page")

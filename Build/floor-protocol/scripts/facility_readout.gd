@@ -1,6 +1,7 @@
 extends RefCounted
 ## Near-eye instruments. Only repeat what has been seen or physically fitted;
 ## balance jobs compare pair sums, never the three hidden dial positions.
+const Ninth=preload("res://scripts/campaign/ninth_shift.gd")
 const Prompt=preload("res://scripts/field_prompt.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const INK=Color("f2e8d9")
@@ -100,6 +101,9 @@ static func draw(h,key: String):
 		return
 	var index=int(key.get_slice("_",2)); var job=s.orders[index]
 	if s.has("double_entry"):
+		if key in Ninth.NOTES or key in Ninth.PRESS:
+			preload("res://scripts/campaign/ninth_notice.gd").draw(h,key)
+			return
 		if not job.active or key.begins_with("order_note_"): return
 		if not s.power_done or not s.reception_done:
 			stamp(h,"等待交档回执" if s.power_done else "断电",DIM)

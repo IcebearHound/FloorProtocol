@@ -15,6 +15,12 @@ static func sanitize(raw: Variant) -> Dictionary:
 	for key in FIELDS:
 		var value=count(raw.get(key),3 if key=="train_checks" else 2147483647)
 		if value>=0 and (key!="facility_seconds" or value>0): receipt[key]=value
+	var start=count(raw.get("ninth_start"))
+	if start>0 and start<=receipt.get("facility_seconds",0):
+		var end=count(raw.get("ninth_end"))
+		if not raw.has("ninth_end") or (end>=start and end<=receipt.facility_seconds):
+			receipt.ninth_start=start
+			if end>=0: receipt.ninth_end=end
 	if raw.get("grade") in GRADES: receipt.grade=raw.grade
 	return receipt
 
@@ -27,6 +33,10 @@ static func at_completion(departure: Dictionary,state: Dictionary) -> Dictionary
 	var supplies=count(state.get("supplies_used"))
 	if supplies>=0: receipt.supplies_used=supplies
 	receipt.grade=state.get("shift_grade")
+	if state.has("spare_09"):
+		var stub: Dictionary=state.spare_09
+		receipt.ninth_start=floor(stub.at)
+		if stub.has("spent"): receipt.ninth_end=floor(stub.spent)
 	return sanitize(receipt)
 
 static func present(data: Dictionary) -> Dictionary:
@@ -51,6 +61,9 @@ static func present(data: Dictionary) -> Dictionary:
 	if neighbors>=0: archived.append("互助邻居 %d 位"%neighbors)
 	if data.get("evidence") is Dictionary: archived.append("留存证据 %d 条"%data.evidence.size())
 	var page={"overview":overview,"details":details,"grade":grade,"summary":" · ".join(archived)}
+	if receipt.has("ninth_start"):
+		page["ninth"]={"on":receipt.ninth_start}
+		if receipt.has("ninth_end"): page.ninth["off"]=receipt.ninth_end
 	var copy=preload("res://scripts/campaign/meter_record.gd").closing_copy(data)
 	if not copy.is_empty(): page["water_bill"]=copy
 	var line=preload("res://scripts/campaign/night_line.gd")
