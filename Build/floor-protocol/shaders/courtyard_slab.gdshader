@@ -1,4 +1,5 @@
 shader_type spatial;
+#include "res://shaders/wet_walk.gdshaderinc"
 
 // The pavement and the root contact sheet share the survey origin, not the
 // camera's shifted origin. Texture gradients are taken before reindexing slabs.
@@ -10,8 +11,10 @@ uniform sampler2D shade : repeat_disable, filter_linear_mipmap;
 uniform vec4 region;
 varying vec3 across;
 varying vec3 along;
+varying vec3 here;
 
 void vertex(){
+	here=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz-map_origin;
 	across = normalize(MODELVIEW_MATRIX[0].xyz);
 	along = normalize(MODELVIEW_MATRIX[2].xyz);
 }
@@ -73,7 +76,30 @@ void fragment() {
 		coverage=flake.a;
 		slab=mix(slab*(1.-foot*.64),flake.rgb*(.91-.56*ao),coverage);
 	}
-	NORMAL=normalize(NORMAL+.43*(across*slope.x+along*slope.y)*(1.-coverage));
+	vec2 flake_slope=.43*slope;
+	float rough=mix(.74+.18*pit+.09*tide,.51,coverage);
+	if (dressed) {
+		vec2 cut=textureGrad(relief,uv,dFdx(g),dFdy(g)).rg*2.-1.;
+		vec2 pores=textureGrad(mineral,uv,dFdx(g),dFdy(g)).rg;
+		vec2 grain=texture(flecks,p*.632).rg-vec2(.608,.641);
+		float bleed=texture(flecks,p.yx*vec2(.083,.071)).r-.608;
+		// Cool repairs and yellowed older stone, green silt along the
+		// joints. Let the leaf colour and the root shadows read through.
+		vec3 cast=mix(vec3(.81,.94,1.),vec3(1.05,.99,.85),seed.x);
+		cast*=clamp(1.+bleed*2.1+grain.x*.97,.58,1.29)*(.79+.21*pores.x);
+		cast*=mix(vec3(1.),vec3(.48,.61,.39),tide*smoothstep(-.056,.063,bleed+grain.y*.41));
+		slab*=mix(cast,vec3(1.),coverage);
+		flake_slope+=cut*vec2(.34,-.34)+grain*.48;
+		float level=bleed+grain.x*.31+.048*(seed.z-.5)+.052*tide;
+		vec4 pools=rain_pool(here,CAMERA_POSITION_WORLD-map_origin,grain,level);
+		float film=pools.a*(1.-coverage*.79);
+		slab*=1.-film*.48;
+		rough=mix(rough*.75+.23*pores.y,.195,film);
+		flake_slope*=1.-film*.57;
+		EMISSION=pools.rgb*(1.-coverage);
+	}
+	NORMAL=normalize(NORMAL+(across*flake_slope.x+along*flake_slope.y)*(1.-coverage));
 	ALBEDO=OUTPUT_IS_SRGB ? .929*sqrt(slab) : slab;
-	ROUGHNESS=mix(.74+.18*pit+.09*tide,.51,coverage);
+	ROUGHNESS=rough;
+	SPECULAR=.37;
 }

@@ -34,6 +34,16 @@ func check_street(lighting):
 	var sun=c.map.get_node("Sun")
 	var sky=c.environment.sky
 	var lamps=c.neighborhood_environment.lamps
+	var paving=c.neighborhood_environment.weather.paving
+	var cladding=c.neighborhood_environment.weather.cladding
+	var gallery=home.get_node("RainGallery")
+	check(gallery.get_meta("optical_only",false) and gallery.find_children("*","CollisionObject3D",true,false).is_empty() and gallery.mesh.get_surface_count()<=5,"batched porch fittings leave the active approach clear")
+	check(cladding.size()==2 and cladding.all(func(m):return m.get_shader_parameter("home").is_equal_approx(home.global_position)),"paint and threshold follow the real house datum")
+	var entrance=c.map.get_node("Ground/SiteLandscape/AccessRoutes/A02_DoorWalk")
+	var plaza=c.map.get_node("Ground/GardenLandscape/LevelPaving")
+	if not plaza.is_visible_in_tree(): plaza=c.five_day.root.get_node("ServiceMaintenanceWell/LevelPaving")
+	check(plaza.is_visible_in_tree() and plaza.get_active_material(0) in paving,"weather reaches the actual court after the maintenance cut")
+	check(entrance.material_override in paving and paving.all(func(m): return m.get_shader_parameter("dressed") and m.get_shader_parameter("relief")!=null and m.get_shader_parameter("mineral")!=null),"the entrance and cell meshes use the concrete atlas and both of its surface maps")
 	var goods=c.map.get_node("Buildings").find_children("RainGoods","MultiMeshInstance3D",true,false)
 	check(goods.size()==18 and goods.all(func(g):return g.get_parent() in lamps.towers and g.get_parent().material_override.shader==preload("res://shaders/tenement.gdshader")),"only the eighteen sealed blocks carry the new skins and fittings")
 	var pipes=c.map.get_node("Buildings/T18/flat_square_concrete/Discharge")
@@ -50,6 +60,12 @@ func check_street(lighting):
 	for event in ["E-01","D1-01","D1-02","D1-04","D1-05","D3-06"]:
 		visit(event)
 		var at=Clock.text(c.public)
+		var weather=c.neighborhood_environment.weather
+		var front=weather.forecast()
+		check(cladding.all(func(m):return is_equal_approx(m.get_shader_parameter("wetness"),front.y)),at+" sills and step are on the same rain front")
+		check(paving.all(func(m):return is_equal_approx(m.get_shader_parameter("wetness"),front.y) and is_equal_approx(m.get_shader_parameter("shower"),front.x)),at+" paving follows the weather, including a dry save after a wet one")
+		if front.y>0.:
+			check(weather.lanterns!=null and weather.lanterns!=weather.pools and paving.all(func(m):return m.get_shader_parameter("posts")==weather.lanterns and m.get_shader_parameter("exposed")==weather.surface),"low courtyard lamps share the rain mask but not the road height")
 		var direction=sun.global_basis.z
 		directions[event]=direction
 		levels[event]=sun.light_energy
@@ -60,6 +76,7 @@ func check_street(lighting):
 		if event=="D1-04":
 			check(sun.light_color.b<.65 and lamps.previous>0. and lamps.previous<1.,"same-day afternoon has warmer side light and dimming controls")
 		if event=="D3-06":
+			check(lamps.towers.all(func(f):return f.get_instance_shader_parameter("floor_plan").x==f.material_override.get_shader_parameter("block")),"each lit window uses the block that carries it")
 			check(municipal.all(func(lamp):return lamp.visible and lamp.light_energy>0) and lamps.halos.visible and lamps.lenses.values().all(func(m):return m.emission_energy_multiplier>0),"night restores both kinds of lamp and their lenses")
 			check(lamps.towers.all(func(f):return f.material_overlay==lamps.flats) and lamps.residences.size()==5,"only the decorative blocks gain lit windows")
 			var camera_env=c.device_optical_environment()

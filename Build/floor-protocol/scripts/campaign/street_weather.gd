@@ -30,6 +30,9 @@ var patter: AudioStreamPlayer
 var exposed: Image
 var surface: Texture2D
 var pools: Texture2D
+var paving=[]
+var cladding=[]
+var lanterns: Texture2D
 var lamp_height=0.
 var rain=0.
 var grade=-1
@@ -43,6 +46,21 @@ func mount(chapter):
 	name="PassingShower"
 	c.map.get_node("Atmosphere").add_child(self)
 	origin=c.map.global_position
+	paving=c.map.get_meta("paving_materials",[]).duplicate()
+	var home=c.map.get_node_or_null("Buildings/HouseA")
+	if home: cladding=home.get_meta("rain_finishes",[])
+	# LevelPaving and the visible copy cut around the service shaft
+	# share this material, including on cached map pages.
+	var level=c.map.get_node_or_null("Ground/GardenLandscape/LevelPaving")
+	if level and level.material_override is ShaderMaterial and level.material_override.shader==preload("res://shaders/courtyard_slab.gdshader"):
+		paving.append(level.material_override)
+	for tile in paving:
+		tile.set_shader_parameter("relief",load("res://huaiyin_v6/assets/downtown/T_MetalConcrete_Normal.png"))
+		tile.set_shader_parameter("mineral",load("res://huaiyin_v6/assets/downtown/T_MetalConcrete_ORM.png"))
+		tile.set_shader_parameter("flecks",load("res://assets/fieldwork/old_zinc.png"))
+		tile.set_shader_parameter("map_origin",origin)
+		tile.set_shader_parameter("dressed",true)
+		tile.set_shader_parameter("wetness",0.)
 	set_process(false)
 
 func forecast() -> Vector2:
@@ -97,6 +115,20 @@ func install(air: ShaderMaterial,lights):
 	pools=ImageTexture.create_from_image(bulbs)
 	air.set_shader_parameter("posts",pools)
 	air.set_shader_parameter("lamp_height",lamp_height)
+	# The low court lights and tall road poles sit at different heights.
+	# Store the former only on the concrete, never mirror them in the turf.
+	if not paving.is_empty() and not lights.garden.is_empty():
+		bulbs.fill(Color(0.,0.,0.,0.))
+		var height=0.
+		for lamp in lights.garden:
+			var point=lamp.global_position-origin
+			height+=point.y
+			mark(bulbs,Rect2(point.x,point.z,0.,0.).grow(4.),Color(point.x,point.z,point.y,1.),1.)
+		lanterns=ImageTexture.create_from_image(bulbs)
+		for tile in paving:
+			tile.set_shader_parameter("exposed",surface)
+			tile.set_shader_parameter("posts",lanterns)
+			tile.set_shader_parameter("lantern_height",height/lights.garden.size())
 	grid_ms=(Time.get_ticks_usec()-start)*.001
 
 func make_rain():
@@ -138,6 +170,11 @@ func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
 	air.set_shader_parameter("wetness",conditions.y)
 	air.set_shader_parameter("intensity",conditions.x)
 	air.set_shader_parameter("lamp_power",street)
+	for finish in cladding: finish.set_shader_parameter("wetness",conditions.y)
+	for tile in paving:
+		tile.set_shader_parameter("wetness",conditions.y)
+		tile.set_shader_parameter("shower",conditions.x)
+		tile.set_shader_parameter("street",street)
 	rain=conditions.x
 	if rain>0. and not is_instance_valid(batch): make_rain()
 	if not is_instance_valid(batch): return

@@ -12,6 +12,12 @@ static func bind(map: Node3D) -> Array:
 			for surface in node.mesh.get_surface_count(): visit(node.get_active_material(surface),map.global_position,seen,bound)
 		elif node is MultiMeshInstance3D and node.multimesh and node.multimesh.mesh:
 			for surface in node.multimesh.mesh.get_surface_count(): visit(node.multimesh.mesh.surface_get_material(surface),map.global_position,seen,bound)
+	# Both the cell batches and the entrance strips have a copy of
+	# this atlas. Keep the material handles, never rescan the city at dusk.
+	var paving=[]
+	for material in bound:
+		if material.shader.resource_path.get_file()=="downtown_paving.gdshader": paving.append(material)
+	map.set_meta("paving_materials",paving)
 	return bound
 static func visit(material: Material,origin: Vector3,seen: Dictionary,bound: Array):
 	if not material or seen.has(material): return

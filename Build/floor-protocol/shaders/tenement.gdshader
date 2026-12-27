@@ -13,16 +13,7 @@ uniform bool elbow;
 varying vec3 here;
 varying vec3 bearing;
 
-float fill(vec2 at, vec2 radius, vec2 pixel) {
-	vec2 box = 1.0 - smoothstep(radius - pixel, radius + pixel, abs(at));
-	return box.x * box.y;
-}
-
-vec3 occupants(vec3 bay) {
-	vec3 h = fract(bay * vec3(.1031,.11369,.13787));
-	h += dot(h,h.yzx + 19.19);
-	return fract((h.xxy+h.yzz)*h.zyx);
-}
+#include "res://shaders/tenement_bay.gdshaderinc"
 
 void vertex() {
 	here=VERTEX;
@@ -36,19 +27,12 @@ void fragment() {
 	vec2 px=clamp(fwidth(wall)*.55,vec2(.004),vec2(.18));
 	vec3 base=texture(atlas,UV).rgb;
 	vec3 patina=texture(lime,(wall+block*3.2)*vec2(.215,-.111)).rgb;
-	float floor_no=floor(wall.y*.25);
-	float local_y=wall.y-floor_no*4.;
+	float local_y=mod(wall.y,4.);
 	float top=height-here.y;
-	float interval=elbow ? 6. : 3.;
-	// Two sides of the L return three metres off the primary grid.
-	float first=elbow ? (side ? -7.5 : 1.5) : 2.5;
-	if(elbow && !side && bearing.z<-.7 && here.z< -8.) first=10.5;
-	float bay=floor((span-first)/interval+.5);
-	vec2 pane=vec2(span-(first+bay*interval),local_y-2.38);
+	vec3 seed;
+	bool has_pane;
+	vec2 pane=locate_bay(here,bearing,elbow,block,seed,has_pane);
 	bool end_wall=!elbow && !side;
-	bool has_pane=!end_wall || abs(wall.x-8.5)<2.;
-	if(end_wall) pane.x=span-8.5;
-	vec3 seed=occupants(vec3(bay+47.0,floor_no+21.0,block+dot(bearing,vec3(13.,0.,5.))));
 	float rough=.89;
 	vec3 paint=mix(base,wash.rgb,.42);
 	float face=step(abs(bearing.y),.1);
@@ -72,13 +56,11 @@ void fragment() {
 	vec3 shade=vec3(.032,.055,.072)*(.48+seed.x*1.2);
 	vec3 cloth=mix(vec3(.46,.32,.214),vec3(.4,.51,.53),seed.z);
 	// A curtain hangs on one side; the opposite room reflects sky or brick.
-	float blind=step(.48,seed.x)*(1.-smoothstep(.01,.12,pane.x*sign(seed.y-.5)+.76-seed.y*.89));
-	float pleat=.78+.18*cos(pane.x*41.)*(1.-smoothstep(.02,.083,px.x));
+	float blind=drape(pane,seed);
+	float pleat=pleat_at(pane,px);
 	vec3 room=mix(shade,cloth*pleat,blind*.77);
 	room*=.52+.48*smoothstep(-.98,.85,pane.y);
-	float transom=1.-smoothstep(.028,.045+px.y,abs(pane.y-.48));
-	float mullion=1.-smoothstep(.027,.041+px.x,abs(pane.x-.42));
-	float frame=max(mullion,transom);
+	float frame=sash_at(pane,px);
 	vec3 iron=vec3(.21,.214,.18);
 	vec3 sash=vec3(.027,.039,.037);
 	if (OUTPUT_IS_SRGB) {

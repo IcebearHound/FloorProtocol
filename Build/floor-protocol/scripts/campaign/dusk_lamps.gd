@@ -12,8 +12,11 @@ var lenses: Dictionary={}
 var halos: MultiMeshInstance3D
 var towers: Array[MeshInstance3D]=[]
 var residences: Array[ShaderMaterial]=[]
-var flats: ShaderMaterial
+var flats:=ShaderMaterial.new()
 var previous=-1.0
+
+func _init():
+	flats.shader=preload("res://shaders/tenement_light.gdshader")
 
 func install(map: Node3D,indoor_layer: int):
 	var mounts: Array[Transform3D]=[]
@@ -51,8 +54,6 @@ func install(map: Node3D,indoor_layer: int):
 	map.get_node("Atmosphere").add_child(halos)
 	# The T blocks are sealed scenery. Never project a false window onto
 	# HouseA, A01's walkable apartments or the shops on the blackout circuit.
-	flats=ShaderMaterial.new(); flats.shader=preload("res://huaiyin_v6/map/backdrop_haze.gdshader")
-	flats.set_shader_parameter("windows_only",true)
 	preload("res://scripts/campaign/ward_veil.gd").new().mount(map)
 	var roof=preload("res://scripts/campaign/tenement_roof.gd").new()
 	for block in map.get_node("Buildings").get_children():
@@ -71,7 +72,12 @@ func windows(hour: float,night: bool):
 	if night:
 		fraction=lerpf(.23,.065,smoothstep(19.,24.,hour)) if hour>=18. else .045
 	for facade in towers:
-		if night!=(facade.material_overlay==flats): facade.material_overlay=flats if night else null
+		if night==(facade.material_overlay==flats): continue
+		facade.material_overlay=flats if night else null
+		if night:
+			var skin=facade.material_override
+			var plan=Vector3(skin.get_shader_parameter("block"),skin.get_shader_parameter("height"),float(skin.get_shader_parameter("elbow")))
+			facade.set_instance_shader_parameter("floor_plan",plan)
 	flats.set_shader_parameter("lit_fraction",fraction)
 	for haze in residences: haze.set_shader_parameter("lit_fraction",fraction)
 

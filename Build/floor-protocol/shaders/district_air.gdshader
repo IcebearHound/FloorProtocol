@@ -18,19 +18,7 @@ uniform float wetness;
 uniform float lamp_power;
 uniform float intensity;
 
-// Short, expanding crowns stop moving as the front passes. Vary the
-// centre and interval, so a single patch of water never pulses in sync.
-float drop_rings(vec2 position) {
-	vec2 tile = position * 2.35;
-	vec3 grain = fract(floor(tile).xyx * vec3(.1031, .1030, .0973));
-	grain += dot(grain, grain.yxz + 33.33);
-	vec3 seed = fract((grain.xxy + grain.yzz) * grain.zyx);
-	float time = TIME * (.86 + .72 * seed.z) + seed.x;
-	float t = fract(time) * 2.88;
-	vec2 centre = .31 + .38 * fract(seed.xy + floor(time) * vec2(.618, .41));
-	float gap = abs(length(fract(tile) - centre) - t * .27);
-	return (1. - smoothstep(.002, .034, gap)) * max(0., 1. - t);
-}
+#include "res://shaders/puddle.gdshaderinc"
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -52,7 +40,13 @@ void fragment() {
 	if (z > 0.0 && d2 > 144.0 && ground > -1.7) {
 		float d = sqrt(d2);
 		float depth = d - 12.0;
-		float haze = (1.0 - exp(-depth * density)) * smoothstep(0.0, 26.0, depth);
+		// The suspended water hangs low. Keep roof lines readable over
+		// the first two streets and lose the outer city into the horizon.
+		float rise = max(0., ground + abs(offset.y)*.42 - 1.8);
+		float low = 1. / (1. + rise*.17);
+		float nearby = mix(.32,.84,low) + .085*intensity;
+		float column = mix(nearby,1.,smoothstep(105.,226.,d));
+		float haze = (1.0 - exp(-depth * density * column)) * smoothstep(0.0, 26.0, depth);
 		float toward = max(dot(offset / d, glow_direction), 0.0);
 		ALBEDO += afterglow * vec3(0.86, 0.27, 0.10) * pow(toward, 4.0);
 		ALPHA = min(haze, 0.88) * smoothstep(-1.7, 0.0, ground);

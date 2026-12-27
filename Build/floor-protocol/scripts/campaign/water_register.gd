@@ -6,7 +6,9 @@ const Type=preload("res://scripts/registry_skin.gd")
 const PATINA=preload("res://assets/fieldwork/old_brass.png")
 const OIL=preload("res://assets/fieldwork/foyer_oil.png")
 const FACE=Basis(Vector3.RIGHT,PI*.5)
-const MOUNT=Vector3(-2.593,1.339,5.249)
+# The siding is at 5.251 m. Seat the compression collars against it;
+# the backboard, seals and pipe clamps must sit outside that plane.
+const MOUNT=Vector3(-2.593,1.339,5.341)
 const RUST=Color("be4a30")
 const COAT=Color("579c94")
 const BLACK=Color("1a2224")

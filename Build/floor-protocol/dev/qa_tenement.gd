@@ -78,5 +78,36 @@ func run():
 	await photo("street",Vector3(14,1.65,-76),Vector3(14,11,0))
 	await photo("sill",Vector3(23,4,-17),Vector3(18,8,-9))
 	await photo("side",Vector3(104,1.6,-13),Vector3(120,11,3))
+	# Compare the same pixel in two exposures. A light painted onto
+	# the original atlas instead of the replacement frame fails this.
+	env.ambient_light_energy=.075
+	env.background_color=Color("243040")
+	sun.light_energy=.08
+	var lamps=preload("res://scripts/campaign/dusk_lamps.gd").new()
+	lamps.towers=row
+	lamps.windows(19.,true)
+	await photo("evening",near_eye,near_aim)
+	lamps.windows(23.9,true)
+	await photo("late",near_eye,near_aim)
+	lamps.flats.set_shader_parameter("lit_fraction",1.)
+	for point in [Vector3(32.5,6.38,0.),Vector3(16.5,6.38,-9.),Vector3(16.5,10.38,-9.)]:
+		camera.global_position=point+Vector3(0,0,-6.5)
+		camera.look_at(point)
+		var values=[]
+		for rate in [0.,1.]:
+			lamps.flats.set_shader_parameter("lit_fraction",rate)
+			await process_frame; await process_frame; await RenderingServer.frame_post_draw
+			var img=root.get_texture().get_image()
+			var light=[]
+			for offset in [0.,1.96]:
+				var pixel=camera.unproject_position(point+Vector3(offset,0.,0.))
+				light.append(img.get_pixelv(Vector2i(pixel)).get_luminance())
+			values.append(Vector2(light[0],light[1]))
+		var change=values[1]-values[0]
+		print("LAMP_DELTA ",point," ",change)
+		check(absf(change.y)<.02,"render next to the pane stays dark")
+		check(absf(change.x)<.02 if point.y>9. else change.x>.04,"glazing follows this plan except the story window")
+	lamps.windows(10.,false)
+	check(row.all(func(mesh):return mesh.material_overlay==null),"daylight removes every lit overlay")
 	print("TENEMENT_RESULT failures=",failures)
 	quit(0 if not failures else 1)
