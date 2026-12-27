@@ -85,15 +85,13 @@ void fragment() {
 		ROUGHNESS = .67;
 		SPECULAR = .14;
 	} else {
-		// Extend the cheek's fine colour variation to the temples and
-		// neck without repeating the strong shapes of the portrait.
+		// Extend the cheek to the temples, ears and neck. The folds
+		// already have occlusion; a second tint leaves a red seam.
 		vec2 offset = abs(fract(UV2 / 47.) - .5) * 44. - 11.;
 		vec3 pores = texture(plate, cheek.xy + offset * cheek.zw).rgb;
 		vec3 average = textureLod(plate, cheek.xy, 4.).rgb;
 		vec3 blur = textureLod(plate, cheek.xy + offset * cheek.zw, 2.5).rgb;
 		tone = mix(tone, average, .64) + clamp(pores-blur,vec3(-.092),vec3(.092)) * .52;
-		float ear = smoothstep(94.,119.,abs(UV2.x)) * (1. - smoothstep(144.,167.,abs(UV2.x))) * (1. - smoothstep(30.,58.,abs(UV2.y+22.)));
-		tone *= mix(vec3(1.), vec3(1.12,.81,.72), ear);
 		albedo = mix(tone, albedo, COLOR.r);
 		albedo *= COLOR.g * (.97 + .06 * grain(floor(UV2 * 1.6)));
 		albedo = mix(albedo, vec3(.018,.004,.007), min(1.,COLOR.a*1.7));
