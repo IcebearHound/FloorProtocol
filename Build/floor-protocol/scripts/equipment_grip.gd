@@ -119,6 +119,7 @@ func barrel_frame(key: String) -> Basis:
 	return ROUND[key]*Basis(Vector3.BACK,turn)
 
 func palm_in_item(key: String) -> Basis:
+	if key=="rattle": key="water"
 	if key=="flashlight" and torch.active: return torch.frame
 	if key in ROUND:
 		var socket=lamp_frame
@@ -176,7 +177,7 @@ static func align_wrist(e,c: Dictionary,target: Basis):
 	e.orient(c.hand,target)
 
 func pose(e):
-	var key=e.current_item
+	var key="water" if e.current_item=="rattle" else e.current_item
 	var c=e.chains.right
 	var shoulder=e.world_pose(c.arm).origin
 	var elbow=e.world_pose(c.forearm).origin
@@ -231,6 +232,7 @@ func pose(e):
 			e.orient(bone,Basis(palm.z,.6)*e.world_pose(bone).basis.orthonormalized())
 
 func mount(key: String,skin: Dictionary,box: AABB) -> Transform3D:
+	if key=="rattle": key="water"
 	var basis=skin.basis
 	var wrist=skin.skin_hand.origin
 	var palm=palm_in_item(key)

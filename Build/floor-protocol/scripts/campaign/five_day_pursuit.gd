@@ -15,9 +15,11 @@ var swing={}
 var last_cue=""
 var listening=false
 var scrape_until=-1.0
+var clink=Vector3.INF
+var clink_until=-1.
 
 func reset():
-	origin=Vector3.INF; trail=Vector3.INF
+	origin=Vector3.INF; trail=Vector3.INF; clink=Vector3.INF
 	heard_at=-100.0; seen_at=-100.0; step_at=-100.0
 	last_cue=""; offer={}; swing={}; listening=false; scrape_until=-1.0
 
@@ -36,6 +38,15 @@ static func sees(c,body,p,alert: bool=false) -> bool:
 func watching(c,body,p,state: Dictionary) -> bool:
 	return state.get("chasing",false) and state.phase!="left" and swing.get("phase","") not in ["miss","hit"] and sees(c,body,p)
 
+# Only an exposed pursuer samples a clatter. Door scripts, searches with
+# fixed routes and committed blows own their bodies until they are done.
+func hear(c,body,at: Vector3):
+	if not swing.is_empty() or not offer.is_empty(): return
+	var ear=body.global_position+Vector3.UP*1.45
+	if ear.distance_to(at)>12. or absf(ear.y-at.y)>2.1 or not c.game.clear_line(ear,at): return
+	clink=at
+	clink_until=float(c.model.data.total_time)+.24
+
 func follow(w,body,state: Dictionary,delta: float):
 	var c=w.c; var now=float(c.model.data.total_time)
 	state.erase("listening")
@@ -45,7 +56,7 @@ func follow(w,body,state: Dictionary,delta: float):
 		# Do not turn after committing, even when somebody else runs past.
 		present_target(c,body,c.game.players.get(swing.id),1.6)
 		return
-	var best=INF; var target=null; var seen=false
+	var best=INF; var target=null; var seen=false; var running=false
 	for p in c.game.players.values():
 		if not exposed(p): continue
 		var distance=body.global_position.distance_to(p.global_position)
@@ -57,11 +68,21 @@ func follow(w,body,state: Dictionary,delta: float):
 		var speed=Vector2(p.velocity.x,p.velocity.z).length()
 		if not visible:
 			# Sample footsteps, not the player's exact position every frame.
+			if speed>3.3 and distance<=16.: running=true
 			if now<step_at or speed<.65 or (p.crouching and speed<1.9): continue
 			if distance>(16.0 if speed>3.3 else 6.5): continue
 		var score=distance-(2.0 if tracked else 0.0)+(25.0 if not visible else 0.0)
 		if score<best:
 			best=score; target=p; seen=visible
+	if clink.is_finite():
+		if now<=clink_until and not first and not seen and not running and now>=float(state.until):
+			target=null
+			trail=clink
+			heard_at=now
+			step_at=now+.56
+			var turn=trail-body.global_position
+			bearing=atan2(turn.x,turn.z)
+		clink=Vector3.INF
 	if target!=null:
 		state.target=target.peer_id; trail=target.global_position
 		bearing=body.rotation.y

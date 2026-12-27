@@ -17,6 +17,7 @@ class Eyes extends Node:
 	var captured=false
 	var death_until=0.
 	var peer_id=1
+	var inventory={"equipped":"none"}
 	var steps=[]
 	func try_sidestep(direction): steps.append(direction)
 	var rotation_sum=Vector2.ZERO
@@ -28,7 +29,11 @@ class Gate extends RefCounted:
 	func _desktop_capture_allowed(): return false
 	func release(): pass
 	func blocked(): return desktop
+class RouteDay extends RefCounted:
+	var false_platform=preload("res://scripts/campaign/five_day_false_platform.gd").new()
+	func enabled(): return true
 class Chapter extends Node:
+	var five_day=RouteDay.new()
 	var active=true
 	var enabled=true
 	var paused=false
@@ -236,6 +241,7 @@ func run():
 	check(game.taps.slice(-2)==[KEY_Z,KEY_X] and pad.held.is_empty(),"each social action gets one press and releases")
 	game.campaign.paper_ghost.reported=false
 	tap(JOY_BUTTON_BACK)
+	check(pad.receiver.name_at(8)=="值夜簿" and pad.receiver.HOT[8]==KEY_J,"journal in the field action bank")
 	check(pad.receiver.name_at(7)=="切换" and pad.receiver.extras(1)=="拒绝","ordinary labels return on opt-out")
 	tap(JOY_BUTTON_B)
 	edge(JOY_BUTTON_RIGHT_STICK,true); await settle()
@@ -261,7 +267,13 @@ func run():
 	check(not Input.is_physical_key_pressed(KEY_M) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),"last frame cannot strand zoom or study")
 	axis(JOY_AXIS_TRIGGER_LEFT,.85); await settle()
 	check(Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT) and not Input.is_physical_key_pressed(KEY_M),"fresh LT returns to field inspection")
+	game.local_player.inventory.equipped="rattle"
+	axis(JOY_AXIS_TRIGGER_RIGHT,.88); await settle()
+	check(Input.is_physical_key_pressed(KEY_T) and not Input.is_physical_key_pressed(KEY_E),"study + operate casts a drawn rattle without opening the door")
+	game.local_player.inventory.equipped="none"
 	axis(JOY_AXIS_TRIGGER_LEFT,0.)
+	axis(JOY_AXIS_TRIGGER_RIGHT,0.); await settle()
+	check(not Input.is_physical_key_pressed(KEY_T) and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT),"changing hand in the throw releases both edges")
 	edge(JOY_BUTTON_Y,true); await settle()
 	check(Input.is_physical_key_pressed(KEY_F),"hold Y opens the resting player's eyes")
 	edge(JOY_BUTTON_Y,false); await settle()

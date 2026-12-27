@@ -853,6 +853,9 @@ func refresh_inventory_detail():
 	match selected_item:
 		"phone": use_id=&"phone"
 		"blueprint": use_id=&"read"; use_label="展开图纸"
+		"rattle" when c.active:
+			use_id=&"stow" if equipped=="rattle" else &"equip"
+			use_label="收起响瓶" if equipped=="rattle" else "拿出响瓶"
 		"terminal" when not c.active: use_id=&"open"; use_label="打开值守台"
 		"aid" when not c.active: use_label="包扎伤口" if player.health<player.max_health() else "稳定身份"
 		"aid","bandage" when c.active: use_label="包扎伤口"

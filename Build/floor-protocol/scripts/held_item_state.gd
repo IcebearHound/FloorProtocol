@@ -50,5 +50,10 @@ func update(p,delta: float):
 	elif phase=="raising":
 		lowered=maxf(0,lowered-delta/RAISE_TIME)
 		if lowered<=0: phase="ready"
+# A released projectile must not also spend the next 180 ms in the hand.
+func release(key: String):
+	if current!=key: return
+	current="none"; target="none"; lowered=1.; phase="ready"
+
 func shows(key: String) -> bool: return current==key and lowered<.999
 func beam_allowed() -> bool: return target=="flashlight" and shows("flashlight") and lowered<.15

@@ -136,6 +136,10 @@ func survival():
 
 func contacts():
 	start()
+	p.set_meta(&"cast_release_ms",500); step(); settle()
+	p.remove_meta(&"cast_release_ms"); step()
+	check(pulses==[[4,Rumble.CAST]],"one light release, never a second cue as the hand falls")
+	start()
 	p.set_meta(&"slap_contact",1); step(); settle()
 	check(pulses==[[4,Rumble.SLAP]],"one short contact, no sustained vibration")
 	p.set_meta(&"slap_contact",2); p.set_meta("community_impact",1); step(); settle()

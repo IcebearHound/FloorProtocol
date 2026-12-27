@@ -16,6 +16,7 @@ const DEFINITIONS={
 	"spiderbot":{"name":"SpiderBot 检修机器狗","icon":"spiderbot","price":12},
 	"food":Food.DEFINITIONS.food,
 	"water":Food.DEFINITIONS.water,
+	"rattle":{"name":"响瓶","icon":"rattle"},
 	"parts":{"name":"维修材料","icon":"parts","price":2},
 	"battery":{"name":"电池","icon":"battery","price":2},
 	"aid":{"name":"急救用品","icon":"aid","price":2,"heal":35},
@@ -97,6 +98,7 @@ static func ui_icon(key: String) -> Texture2D:
 	return field if field!=null else icon(key)
 
 static func icon(key: String) -> Texture2D:
+	if key=="rattle": return preload("res://scripts/campaign/rattle_bottle.gd").stamp_icon()
 	if key in STORY_ICONS:
 		var story="story_prop:"+key
 		if not icon_cache.has(story): icon_cache[story]=load("res://assets/phone/icons/five_"+key+".res")

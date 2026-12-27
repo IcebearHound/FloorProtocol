@@ -12,6 +12,7 @@ const LAND=Vector3(.045,.19,.066)
 const BUMP=Vector3(.29,.35,.092)
 const SOCKET=Vector3(.255,.046,.041)
 const SLAP=Vector3(.39,.085,.052)
+const CAST=Vector3(.15,.055,.042)
 
 var _device=-1
 var _sent=Vector3.ZERO
@@ -63,6 +64,7 @@ func _sample(game,p,c) -> Dictionary:
 		"step":int(pin.get("escape",{}).get("phase",0)),
 		"contacts":p.soles.contacts,"ground":walking and p.grounded,
 		"slap":int(p.get_meta(&"slap_contact",0)),
+		"cast":int(p.get_meta(&"cast_release_ms",0)),
 		"detent":int(p.get_meta(&"frame_detent",0)) if walking and f.get("event","")=="D3-05" else -1,
 		"fall":-p.velocity.y if walking and not p.grounded else 0.,
 		"vehicle":ride.get_instance_id() if ride else 0,"trip":ride.generation if ride else 0,
@@ -90,6 +92,7 @@ func _cue(a: Dictionary,b: Dictionary) -> Vector3:
 	if a.detent>=0 and b.detent==a.detent+1: return SOCKET
 	# A local palm contact, never the wind-up, a miss or a bystander's cue.
 	if b.slap>a.slap: return SLAP
+	if b.cast>a.cast: return CAST
 	return Vector3.ZERO
 
 func tick(game,device: int,intensity: float,dt: float):

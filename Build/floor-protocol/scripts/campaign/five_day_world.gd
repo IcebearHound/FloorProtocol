@@ -114,6 +114,7 @@ var window=preload("res://scripts/campaign/five_day_window.gd").new()
 var phone=preload("res://scripts/campaign/five_day_phone.gd").new()
 var visitors=preload("res://scripts/campaign/five_day_visitors.gd").new()
 var delivery=preload("res://scripts/campaign/five_day_delivery.gd").new()
+var clinks=preload("res://scripts/campaign/bottle_cast.gd").new()
 var carbon=preload("res://scripts/campaign/carbon_story.gd").new()
 var laundry=preload("res://scripts/campaign/five_day_laundry.gd").new()
 var fuel=preload("res://scripts/campaign/five_day_fuel.gd").new()
@@ -274,6 +275,7 @@ func reset():
 	physical_sources.clear()
 	chase_lanes.clear()
 	prepared_structure=false
+	clinks.restore()
 	carbon.restore()
 	delivery.restore()
 	invitation.restore()
@@ -875,6 +877,9 @@ func task_refusal(id: int,action: String,event: String,task: String,attempt: Str
 
 func transact(id: int,action: String,value: String,station: String):
 	if not enabled() or not c.game.authority or c.failure or c.paused: return
+	if action=="five_cast":
+		if value.is_empty() and station.is_empty(): clinks.request(self,id)
+		return
 	if action==carbon.ACTION:
 		carbon.request(id,value,station)
 		return
@@ -1343,6 +1348,7 @@ func tick(delta: float,chapter_owns_snapshot: bool=false):
 	if c.paused or c.failure:
 		clear_hold_attempt()
 		tv.cinema.finish(); siege.close_peek(); underground.watch.clear(); return
+	clinks.tick(self,delta)
 	underground.lift.local_tick(delta)
 	hatch_struggle.local_tick(delta)
 	var pressing=c.game.pointer.gameplay() and not c.game.ui_block and Input.is_physical_key_pressed(KEY_E)

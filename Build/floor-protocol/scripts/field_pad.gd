@@ -284,6 +284,11 @@ func binding(k: int) -> int:
 	# edge until release, even if the worker finishes in the meantime.
 	if k==LT and mode=="field" and on_route() and game.campaign.active and game.campaign.dialogue_audio.replay.active:
 		return KEY_M
+	# Study is already held before the second edge. An ordinary RT
+	# still operates the world, even with a bottle drawn.
+	if mode=="field" and k==RT and held.get(LT,0)==STUDY and on_route() and game.campaign.active:
+		var actor=game.local_player
+		if is_instance_valid(actor) and actor.inventory.equipped=="rattle": return KEY_T
 	if mode=="field" and k==JOY_BUTTON_RIGHT_STICK and facility(): return SHOVE
 	if mode=="pin" and k==JOY_BUTTON_Y: return KEY_H
 	return FIELD.get(k,0)

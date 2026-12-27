@@ -9,7 +9,7 @@ const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Meals=preload("res://scripts/campaign/counter_meals.gd")
 const SUPPLIES=preload("res://scripts/storage.gd").ITEMS
 const ON_PALM=Meals.MENU+SUPPLIES+["strap","clinic_crate","revival","defibrillator","parts","repair_pliers","tester","wedge","camera","fixed_alarm","radio","spiderbot"]
-const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","cloth","dirty_laundry","clean_laundry","portable_power","water"]
+const SLEEVED=ON_PALM+["flashlight","phone","powerbank","repair_stock","dirty_sheet","cloth","dirty_laundry","clean_laundry","portable_power","water","rattle"]
 const MODELS={"flashlight":"exploration/Flashlight","radio":"devices/radio"}
 const Gear=preload("res://scripts/campaign/issued_gear.gd")
 const Docs=preload("res://scripts/story_document_model.gd")
@@ -61,6 +61,7 @@ static func create(key: String,library,number:=0,board_length:=1.58) -> Node3D:
 	if key=="bandage": return preload("res://scripts/campaign/field_clinic.gd").bandage()
 	if key=="medicine": return preload("res://scripts/campaign/field_clinic.gd").medicine()
 	if key=="water_cargo": return preload("res://scripts/campaign/spring_trio.gd").new().fill()
+	if key=="rattle": return preload("res://scripts/campaign/rattle_bottle.gd").make()
 	if key=="water": return preload("res://scripts/campaign/spring_bottle.gd").make()
 	if key=="revival": return preload("res://scripts/campaign/echo_charm.gd").make()
 	if key=="defibrillator": return preload("res://scripts/campaign/relay_monitor.gd").make()

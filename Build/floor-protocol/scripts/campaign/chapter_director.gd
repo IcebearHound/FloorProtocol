@@ -867,6 +867,13 @@ func refresh_loaded_hud():
 
 func message(text: String,duration: float=7,kind: String=""):
 	if modal_key==Till.KEY and is_instance_valid(counter) and counter.receive(text,kind):return
+	if kind=="bottle_blocked":
+		# A rejected cast belongs to the sight. Never replace a story
+		# message or keep a seven-second warning over a valid throw.
+		var guide=five_day.clinks.guide
+		if is_instance_valid(guide): guide.blocked(text)
+		game.sound.ui("error")
+		return
 	if kind.begins_with(SupplyGain.PREFIX):
 		survival.supply_gain.start(kind.trim_prefix(SupplyGain.PREFIX),text)
 		game.sound.ui_notice(text)
@@ -1216,7 +1223,7 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
-	if action=="five_letter" and epoch<0: return
+	if action in ["five_letter","five_cast"] and epoch<0: return
 	if epoch>=0:
 		var p=game.players[id]
 		if epoch!=session_clock_epoch or not ready_peers.has(id) or not look.is_finite(): return
@@ -1307,6 +1314,9 @@ func perform(id: int,action: String,value: String,station: String):
 	var entries=[]; var after=catalog.contents(model.data,id)
 	for key in after:
 		if int(after[key])>int(held.get(key,0)):
+			if key=="rattle":
+				introduce_items(id,[{"key":key,"flow":"make","count":1}])
+				continue
 			# The counter hands the coat directly to the operator. Pack the
 			# ticket with it; do not make them hunt in the bag one step later.
 			if key=="dirty_sheet" and action=="five_act" and value=="D2-02/ticket":
@@ -1534,6 +1544,8 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		elif campaign_inventory.Catalog.DEFINITIONS.get(value,{}).has("heal"): response=vitals.heal(user,value)
 		else: response=campaign_inventory.use_item(model,value)
 		if int(model.data.supplies.get(value,0))<stock:
+			if value=="water" and State.FiveDay.active(model.data):
+				preload("res://scripts/campaign/rattle_bottle.gd").save_empty(model.data,id)
 			preload("res://scripts/campaign/physical_items.gd").reconcile(self,id)
 			nutrition_feedback(id,value)
 			var gain=SupplyGain.change(before,SupplyGain.readings(model.data,user,value))
@@ -2929,6 +2941,7 @@ func network_view(view: Dictionary) -> Dictionary:
 	if _five_day!=null and five_day.enabled():
 		result["exchange"]=five_day.exchange.party
 		result["slot_watch"]=five_day.carbon.watch
+		if not five_day.clinks.throwing.is_empty(): result["bottle_cast"]=five_day.clinks.throwing
 	result["window_transfer_active"]=_spiderbot!=null and not _spiderbot.window_transfer.is_empty()
 	session_clock_sequence+=1
 	if view.get("five_day",{}).get("event","")=="D5-06":
@@ -3042,6 +3055,9 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	public_revision=int(view.get("revision",0))
 	var previous_furniture=public.get("furniture_sessions",{})
 	public=view; paused=is_paused; failure=failed
+	if view.has("bottle_cast"):
+		if _five_day!=null and five_day.enabled(): five_day.clinks.launch(five_day,view.bottle_cast)
+		public.erase("bottle_cast")
 	for id in positions:
 		# Unreliable motion can arrive after the reliable roster has removed a
 		# disconnected member. It must not recreate an unregistered player.

@@ -171,6 +171,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if not latch.is_empty():
 			operate(latch.part,latch.age,delta)
 			return
+	if player.has_meta(&"cast_release_ms"):
+		var flight=(Time.get_ticks_msec()-player.get_meta(&"cast_release_ms"))*.001
+		if flight<.32 and not player.downed and player.inventory.equipped=="none" and is_instance_valid(player.equipment) and player.equipment.palms.has("right"):
+			follow_through(flight,delta)
+			return
+		player.remove_meta(&"cast_release_ms")
 	var bag=player.inventory; var acting=bag.busy(player); var progress=bag.progress(player)
 	var action=bag.action if acting else ""
 	var item=player.held_item.current; shown_item=item
@@ -243,8 +249,8 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if model.visible and key in Props.Meals.MENU:
 			Props.Meals.tasted(model,key,false)
 			model.transform=ration_pose(key,0.,shift+lower)
-		elif model.visible and (key in Props.ON_PALM or key=="water") and key not in Props.SUPPLIES:
-			var pitch=.12 if key=="water" else .25
+		elif model.visible and (key in Props.ON_PALM or key in ["water","rattle"]) and key not in Props.SUPPLIES:
+			var pitch=.12 if key in ["water","rattle"] else .25
 			var turn=-.9 if key in ["tester","wedge"] else .18
 			var angles=Vector3(.42,-.69,.025) if key=="repair_pliers" else Vector3(pitch,turn,-.05)
 			model.transform=Transform3D(Basis.from_euler(angles),Vector3(.245,-.213,-.51)+shift+lower)
@@ -471,6 +477,20 @@ func work_grip(chapter) -> Node3D:
 		if day.local_hold=="cart" and int(f.world.fuel.cart_owner)==player.peer_id: return bay.cart_grip
 		if day.local_hold=="isolate" and f.world.fuel.gate<1.: return bay.slide_grip
 	return null
+
+func follow_through(age: float,delta: float):
+	for model in item_models.values(): model.hide()
+	player.held_light.hide(); player.held_detector.hide()
+	shown_item="none"
+	prepare_hand(player.equipment)
+	var open=smoothstep(0.,.087,age)
+	var fall=smoothstep(.102,.32,age)
+	var pos=Vector3(.245,-.213,-.51).lerp(Vector3(.122,-.093,-.655),open)
+	pos=pos.lerp(Vector3(.287,-.615,-.33),fall)
+	var wrist=Vector3(.12,.18,-.05)+Vector3(-.5,-.35,.30)*open*(1.-fall)
+	grip_error=hand.place(Transform3D(Basis.from_euler(wrist),pos),"Bottle",.64*(1.-open))
+	if not lighting.update(player,player.game.campaign,delta,true): fill.light_energy=.53
+	player.held_arms.show()
 
 # Stow the model, not the inventory slot. Match the rotating pin even
 # when the player changes their gaze, aspect ratio or field of view.

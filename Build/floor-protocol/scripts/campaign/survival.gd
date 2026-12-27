@@ -51,7 +51,7 @@ func input(event: InputEvent) -> bool:
 		# equipment and facility melee keep their original route.
 		if is_instance_valid(p):
 			var item=p.inventory.equipped
-			if ((item=="blueprint" and c.active) or c.campaign_inventory.allows_food_right_click(item)) and c.campaign_inventory.input(event): return true
+			if ((item in ["blueprint","rattle"] and c.active) or c.campaign_inventory.allows_food_right_click(item)) and c.campaign_inventory.input(event): return true
 		c.request("melee"); return true
 	return false
 func clock() -> float: return float(c.model.data.get("total_time",0)) if c.active and c.game.authority else float(c.public.get("total_time",0)) if c.active else float(c.game.state.get("elapsed",0))

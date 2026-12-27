@@ -30,6 +30,9 @@ func drill():
 	c.equip_owned_item(id,"water"); await settle()
 	await tap(KEY_J)
 	check(p.inventory.equipped=="water" and bag.water==3,"J no longer drops")
+	if not check(c.panel.visible and c.modal_key==c.five_day.carbon.MODAL,"J opens the notebook without moving the held bottle"): return
+	await tap(KEY_J)
+	if not check(not game.ui_block and not c.panel.visible and p.inventory.equipped=="water","close the notebook before dropping"): return
 	await tap(KEY_G)
 	var rows=data.physical_items.get("ground",{})
 	print("GROUND ",rows," hand=",p.inventory.equipped," water=",bag.water," note=",c.notice.text)
@@ -82,6 +85,7 @@ func drill():
 	if not check(drop.is_visible_in_tree() and c.panel.get_global_rect().encloses(drop.get_global_rect()),"drop is a visible, reachable button"): return
 	await click(drop); await settle()
 	check(is_instance_valid(c.stock_slip) and c.stock_slip.is_visible_in_tree() and c.stock_slip.compact and c.stock_slip.flow=="drop" and phone.inventory_count.get_parent().get_global_rect().encloses(c.stock_slip.get_global_rect()) and not phone.inventory_count.get_global_rect().intersects(c.stock_slip.get_global_rect()),"in-bag receipt fits the header and does not cover capacity")
+	check(is_instance_valid(c.stock_slip) and phone.dividers.tabs.all(func(button): return not c.stock_slip.get_global_rect().intersects(button.get_global_rect())),"a drop ticket never covers a category tab")
 	await capture("stock-bag")
 	if not check(rows.size()==1 and bag.water==2 and data.supplies.water==2 and c.panel.visible,"one click drops exactly one from the selected stack"): return
 	await tap(KEY_ESCAPE); await settle()

@@ -704,7 +704,7 @@ func sync_items(final_pose: bool=false):
 			pose.source="skeleton_updated"; pose.frame=Engine.get_process_frames()
 			flashlight_pose=pose; continue
 		if Grip.supports(key):
-			if not final_pose and key!="water": continue
+			if not final_pose and key not in ["water","rattle"]: continue
 			var seat=flashlight_skin_contact()
 			if seat.is_empty(): item.hide(); continue
 			if key=="portable_power" and is_instance_valid(player.game.campaign) and player.game.campaign.active:

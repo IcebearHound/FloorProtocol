@@ -5,6 +5,9 @@ extends "res://scripts/campaign/casting_surface.gd"
 ## into the motor. The scan and network origin are still on the live body.
 const HIPS=[3,7,11,15]
 static var hull: ArrayMesh
+# All unlit lenses use the same immutable glass. Keep it with the
+# shared hull when a carried copy becomes a world pickup or vice versa.
+static var unlit: StandardMaterial3D
 var scale_to_metres=1.
 var bone_ids=PackedInt32Array([0,0,0,0])
 var weight=PackedFloat32Array([1.,0.,0.,0.])
@@ -294,9 +297,11 @@ static func assemble(model: Node3D,lib) -> Trot:
 			drive.call.emission=Color("ff7627")
 		if lamp.resource_name=="PilotGlass":
 			drive.glass=i
-			drive.off=lamp.duplicate()
-			drive.off.emission_enabled=false
-			drive.off.albedo_color=Color("426366")
+			if not unlit:
+				unlit=lamp.duplicate()
+				unlit.emission_enabled=false
+				unlit.albedo_color=Color("426366")
+			drive.off=unlit
 	drive.settle()
 	return drive
 

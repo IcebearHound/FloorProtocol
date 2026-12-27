@@ -96,6 +96,7 @@ func has_inventory_use(key: String) -> bool:
 	if c.public.get("stage","")!="home": return false
 	var p=c.game.local_player
 	if not is_instance_valid(p) or p.downed or c.Household.carrying(c.public,p.peer_id) or c.nutrition_view.effects.has(p.peer_id): return false
+	if key=="rattle": return true
 	if Catalog.Food.DEFINITIONS.has(key):
 		return c.Nutrition.useful(c.public.get("nutrition",{}).get(str(p.peer_id),{}),key)
 	if key=="battery": return float(c.public.power)<POWER_LIMIT
@@ -103,7 +104,7 @@ func has_inventory_use(key: String) -> bool:
 func use_places_in_hand(key: String) -> bool:
 	# The same dedicated Use action opens the phone or toggles these items in
 	# both modes. A second equip control never adds a distinct item effect.
-	return key in ["flashlight","powerbank","phone"] or not c.active and key=="fuse"
+	return key in ["flashlight","powerbank","phone","rattle"] or not c.active and key=="fuse"
 func notes_caption(key: String) -> String:
 	if c.active:
 		var spec=Catalog.DEFINITIONS.get(key,{})
@@ -131,9 +132,10 @@ func inventory_notes(key: String) -> String:
 		if c.phone_power.docked(): return left+"\n手机留在了底座上。"
 		if c.phone_power.level()>=99.9: return left+"\n手机已充满。"
 		return left+"\n拿在手里，按 E 给手机充电。"
+	if key=="rattle": return "空瓶里装了两颗螺母。先绕过墙角，再朝别处扔；趁追来的人循声转头，蹲下走。"
 	if Catalog.DEFINITIONS.get(key,{}).has("heal"): return "受伤后右键使用。生命已满时，留给下次。"
 	if Catalog.Food.DEFINITIONS.has(key):
-		if key=="water": return "右键喝掉一瓶。口渴时再喝，没喝完的水带不走。"
+		if key=="water": return "口渴时喝掉一瓶。喝空的瓶子可以做成响瓶，身上已有时不再多做。"
 		return "右键喝一碗。饱食和水分分别计算，多余的部分不保留。" if key=="food" else "右键吃掉一份。吃饱后，多余的部分不会储存。"
 	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"
 	var cargo=str(c.public.get("cargo",{}).get("item",""))
@@ -155,6 +157,13 @@ func item_icon(key: String) -> Texture2D:
 func use(key: String):
 	if not c.active and not has_inventory_use(key): return
 	if key=="phone": c.handbook.phone.select_phone(); return
+	if key=="rattle" and c.active:
+		var holder=c.game.local_player
+		if not is_instance_valid(holder): return
+		if c.panel.visible: equip("none" if holder.inventory.equipped==key else key)
+		elif holder.inventory.equipped!=key: equip(key)
+		else: c.request("five_cast")
+		return
 	if key=="blueprint" and c.active:
 		var reader=c.game.local_player
 		if not c.failure and not c.paused and is_instance_valid(reader) and not reader.downed and not reader.captured and not reader.hidden and not reader.traversing and reader.inventory.amount(key,reader)>0:
@@ -402,6 +411,7 @@ func quick_hint(held: String) -> String:
 func use_target(held: String) -> String:
 	# An item from the main pocket is not bound to the last numbered slot.
 	# T and the HUD must agree, especially when that slot contains medicine.
+	if c.active and held=="rattle": return held
 	if c.active and held not in ["none","phone"] and not quick.has(held):
 		return held if has_inventory_use(held) or held=="flashlight" else ""
 	return quick[selected]
@@ -409,6 +419,11 @@ func use_target(held: String) -> String:
 func quick_cue(held: String) -> Dictionary:
 	var item=use_target(held)
 	var player=c.game.local_player
+	if item=="rattle":
+		if held==item:
+			if Action.Pad.active and not Action.Pad.cursor: return Action.cue(&"use","LMB+E","LT + RT 掷出响瓶","掷响瓶")
+			return Action.cue(&"use","RMB|T","右键 / T 掷出响瓶","掷响瓶")
+		return Action.cue(&"equip","T","T 拿出响瓶","拿出响瓶")
 	if held=="blueprint" and player.inventory.amount(held,player)>0: return Action.cue(&"read","RMB","右键展开旧检修图纸")
 	if held=="powerbank":
 		# The dial owns both connection and countdown. E returns to the scene

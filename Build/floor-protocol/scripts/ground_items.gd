@@ -23,7 +23,7 @@ static func span(item: String) -> float:
 		"clinic_crate","well_toolbox","evac_toolbox","parcel","replacement_glass","spiderbot": return .48
 		"portable_power","water_cargo","care_kit","medical_kit","case": return .42
 		"terminal","tester","wedge","fixed_alarm","radio","strap": return .37
-		"flashlight","camera","water","care_water","defibrillator": return .34
+		"flashlight","camera","water","rattle","care_water","defibrillator": return .34
 		"battery","fuse","medicine","bandage","muffin": return .24
 		"badge","powerbank","tapes","detector": return .27
 	if Props.Docs.supports(item): return .35

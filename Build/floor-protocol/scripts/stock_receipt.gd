@@ -5,11 +5,11 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const Catalog=preload("res://scripts/campaign/item_catalog.gd")
 const Caps=preload("res://scripts/pad_caps.gd")
 const Verbs={
-	"drop":"放下","take":"捡起","give":"递出","receive":"接过","return":"代管",
+	"make":"制成","drop":"放下","take":"捡起","give":"递出","receive":"接过","return":"代管",
 	"pull":"取出","put":"存回","fit":"装入","issue":"领取","seal":"封存",
 	"charge":"补电","treat":"急救","repel":"驱散","arm":"布置",
 }
-const ARRIVALS=["take","receive","return","pull","issue","seal"]
+const ARRIVALS=["make","take","receive","return","pull","issue","seal"]
 const IN=Color("9adecb")
 const OUT=Color("ffc188")
 var c
@@ -36,7 +36,7 @@ func issue(chapter,entries: Array):
 	if now-issued>1450 or first.key!=item or first.flow!=flow or first.flow=="return" or owner_generation!=chapter.boot_generation: amount=0
 	owner_generation=c.boot_generation
 	issued=now; item=first.key; flow=first.flow
-	lifetime=4000 if flow in ["arm","issue","seal"] else 3500 if flow=="return" else 2040
+	lifetime=4000 if flow in ["arm","issue","seal","make"] else 3500 if flow=="return" else 2040
 	deadline=float(first.get("deadline",0.))
 	legend=""
 	match flow:
@@ -45,6 +45,7 @@ func issue(chapter,entries: Array):
 			legend="暴露 %d"%first.n
 			if first.has("health"): legend="生命 %d  "%first.health+legend
 		"fit": legend="回路  %d / 2"%first.n
+		"make": legend="躲好再往别处扔"
 		"issue": legend=Caps.label("Z")+"  扫描 · 5% 电量"
 		"seal": legend="送到电梯"
 		"take" when item=="case": legend="送到电梯"
@@ -92,12 +93,16 @@ func _process(_delta):
 			hide(); return
 		var counter=phone.inventory_count.get_global_rect()
 		var head=phone.inventory_count.get_parent().get_global_rect()
-		var width=minf(254.,counter.position.x-head.position.x-86.)
+		var start=head.position.x+74.
+		if is_instance_valid(phone.dividers) and phone.dividers.visible:
+			start=phone.dividers.tabs.back().get_global_rect().end.x+8.
+		var width=minf(254.,counter.position.x-start-12.)
 		if width<166.: hide(); return
 		size=Vector2(width,minf(head.size.y-2.,32.))
 		global_position=Vector2(counter.position.x-size.x-12.,roundf(head.get_center().y-size.y*.5))
 	else:
-		size=Vector2(248,58)
+		var hint_width=Ink.BODY.get_string_size(legend,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+		size=Vector2(maxf(248.,116.+ceilf(hint_width)),58)
 		var edge=get_parent().size
 		var top=roundf(edge.y*.48)
 		var other=c.item_intro.pickup
@@ -136,4 +141,4 @@ func _draw():
 		while word.length()>1 and Ink.BODY.get_string_size(word+"…",HORIZONTAL_ALIGNMENT_LEFT,-1,pt).x>label_w: word=word.left(-1)
 		word+="…"
 	draw_string(Ink.BODY,Vector2(left,dy if compact else 45.),word,HORIZONTAL_ALIGNMENT_LEFT,-1,pt,Ink.INK)
-	draw_string(Ink.INDEX,Vector2(w-50,cy+(6 if compact else 8)),("+" if positive else "-")+str(amount),HORIZONTAL_ALIGNMENT_RIGHT,38,18 if compact else 22,ink)
+	draw_string(Ink.INDEX,Vector2(w-50,cy+6 if compact else 45. if not legend.is_empty() else cy+8),("+" if positive else "-")+str(amount),HORIZONTAL_ALIGNMENT_RIGHT,38,18 if compact else 22,ink)
