@@ -30,6 +30,8 @@ func setup(chapter,screen: Control):
 	deprivation_overlay.hide()
 	health_bar=preload("res://scripts/campaign/pixel_status_bar.gd").create("health")
 	screen.add_child(health_bar)
+	# One gradient under all four dials; draw it before the stamina line.
+	screen.move_child(health_bar,c.handbook.stamina.get_index())
 	condition=preload("res://scripts/field_condition.gd").new()
 	condition.attach(c.game,health_bar)
 	for kind in ["hunger","hydration"]:

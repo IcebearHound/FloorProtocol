@@ -68,15 +68,20 @@ func _draw():
 	var center=mode=="inspect"
 	var w=Type.BODY.get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+72.
 	var x=roundf((size.x-w)*.5) if center else 0.
-	Ink.shade(self,Rect2(x+6,8,w-12,22))
+	if center: Ink.shade(self,Rect2(x+6,8,w-12,22))
 	var color=SALT if center else IVORY
 	if center:
 		draw_rect(Rect2(x,0,w,38),Color("111e20d7"))
 		draw_rect(Rect2(x,0,3,38),SALT)
 	var key=Rect2(x+8,6,25,25)
 	if not Pad.draw(self,key,"J",color,true):
-		draw_rect(key,color)
+		var cap=StyleBoxFlat.new()
+		cap.bg_color=color; cap.border_color=Color("10191c")
+		cap.set_corner_radius_all(4); cap.set_border_width_all(1)
+		draw_style_box(cap,key.grow(1.))
 		draw_string(Type.INDEX,Vector2(x+8,25),"J",HORIZONTAL_ALIGNMENT_CENTER,25,17,Type.BASE)
+	if not center:
+		draw_string_outline(Type.BODY,Vector2(x+43,25),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17,3,Color("050a0caa"))
 	draw_string(Type.BODY,Vector2(x+43,25),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,17,color)
 	if caption!="值夜簿": draw_circle(Vector2(x+w-16,18),3.,color,true,-1,true)
 

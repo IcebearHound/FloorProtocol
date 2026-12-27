@@ -1,6 +1,7 @@
 extends RefCounted
 const Records=preload("res://scripts/campaign/record_index.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
+const Caps=preload("res://scripts/pad_caps.gd")
 const TOAST_MSEC=2800
 const TOAST_GAP_MSEC=600
 const ENTER_SECONDS=.14
@@ -157,7 +158,6 @@ func push(key: String,title: String,body: String,page: String,person: String="�
 			pending=pending.filter(func(row): return row[2]!="wallet")
 			if toast_page=="wallet" and not toast_fading and is_instance_valid(toast):
 				toast_messages=[body]
-				toast_until=Time.get_ticks_msec()+TOAST_MSEC
 				update_toast_copy()
 				dirty=true
 				return
@@ -283,6 +283,9 @@ func update_toast_copy():
 	toast_title.text=toast_person+(" · %s 条"%toast_messages.size() if toast_messages.size()>1 else "")
 	# Show the latest message; a burst must not turn the overlay into a chat log.
 	toast_preview.text=str(toast_messages.back()).replace("\n"," ").left(180)
+	# Read the preview without racing the next banner. Longer threads
+	# stay in the phone; never queue a whole paragraph over the sight.
+	toast_until=Time.get_ticks_msec()+TOAST_MSEC+clampi(toast_preview.text.length()-17,0,31)*80
 	fit_toast.call_deferred()
 	toast.reset_size.call_deferred()
 	toast.tooltip_text=toast_person+"\n"+"\n".join(toast_messages)
@@ -305,14 +308,16 @@ func show_toast(title: String,body: String,page: String,person: String,identity:
 	if is_instance_valid(portrait): portrait.size_flags_vertical=Control.SIZE_SHRINK_BEGIN
 	var content=VBoxContainer.new(); content.add_theme_constant_override("separation",4); content.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(content)
 	var header=HBoxContainer.new(); header.add_theme_constant_override("separation",8); content.add_child(header)
-	var apps=c.handbook.phone.apps; toast_title=apps.text(header,toast_person,16)
+	var apps=c.handbook.phone.apps; toast_title=apps.text(header,toast_person,17)
 	toast_title.autowrap_mode=TextServer.AUTOWRAP_OFF; toast_title.clip_text=true; toast_title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
-	toast_skip=Button.new(); toast_skip.name="SkipPhoneNotification"; toast_skip.text="跳过 · ⌫"; toast_skip.tooltip_text="跳过当前通知（Backspace），完整内容仍保留在通知中心。"
+	toast_skip=Button.new(); toast_skip.name="SkipPhoneNotification"; toast_skip.tooltip_text="只收起这条预览，通知仍会保留。"
 	toast_skip.add_theme_font_size_override("font_size",13); toast_skip.custom_minimum_size=Vector2(76,26); toast_skip.focus_mode=Control.FOCUS_NONE; header.add_child(toast_skip)
 	toast_skip.pressed.connect(skip_toast)
-	toast_preview=apps.text(content,"",14,apps.INK); toast_preview.max_lines_visible=3; toast_preview.clip_text=true; toast_preview.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; toast_preview.custom_minimum_size.y=20
+	toast_preview=apps.text(content,"",16,apps.INK); toast_preview.max_lines_visible=3; toast_preview.clip_text=true; toast_preview.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS; toast_preview.custom_minimum_size.y=20
 	toast_preview.resized.connect(fit_toast)
-	var hint=apps.text(content,"TAB 打开",12,apps.MUTED); hint.name="OpenPhoneNotificationHint"; hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var hint=apps.text(content,"",14,apps.MUTED); hint.name="OpenPhoneNotificationHint"; hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	Caps.watch(notification_keys)
+	notification_keys()
 	update_toast_copy()
 	for child in toast.find_children("*","Control",true,false): child.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	toast_skip.mouse_filter=Control.MOUSE_FILTER_STOP
@@ -321,8 +326,15 @@ func show_toast(title: String,body: String,page: String,person: String,identity:
 			open_toast())
 	var animation=new_toast_tween(); animation.set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	animation.tween_property(toast,"modulate:a",1.0,ENTER_SECONDS)
-	toast_started=Time.get_ticks_msec(); toast_until=toast_started+TOAST_MSEC
+	toast_started=Time.get_ticks_msec()
 	c.game.sound.ui("notify",&"wallet" if page=="wallet" else &"")
+
+func notification_keys():
+	if not is_instance_valid(toast) or not is_instance_valid(toast_skip): return
+	var hint=toast.find_child("OpenPhoneNotificationHint",true,false)
+	if not hint: return
+	hint.text=Caps.label("Tab")+"  打开"
+	toast_skip.text="收起" if Caps.active else "退格  收起"
 
 func facility_toast_layout() -> bool:
 	var g=services.c.game
@@ -344,8 +356,9 @@ func layout_toast():
 func fit_toast():
 	if not is_instance_valid(toast) or not is_instance_valid(toast_preview): return
 	var lines=clampi(toast_preview.get_line_count(),1,3)
-	var height=lines*toast_preview.get_line_height()
-	if facility_toast_layout(): height+=(lines-1)*toast_preview.get_theme_constant("line_spacing")
+	# With clipping, omitting the interline advance makes Godot replace
+	# the entire second line with an ellipsis even though its space is reserved.
+	var height=lines*toast_preview.get_line_height()+(lines-1)*toast_preview.get_theme_constant("line_spacing")+2
 	if not is_equal_approx(toast_preview.custom_minimum_size.y,height):
 		toast_preview.custom_minimum_size.y=height; toast.reset_size()
 func open_notification(page_key: String,person: String,identity: String="") -> bool:

@@ -256,15 +256,18 @@ func draw_caption_shadow():
 		width=maxf(width,length)
 	if scale_bar.visible: width=scale_bar.size.x
 	width=minf(size.x-102,width+4.)
-	var y=27. if compact else 14.
-	FieldInk.shade(self,Rect2(87,y,width+8.,size.y-2.*y))
+	var origin=get_parent().position+position
+	var right=origin.x+94.+maxf(157.,width)
+	var end_y=origin.y+size.y
+	FieldInk.corner(self,Rect2(-origin,Vector2(right+115.,end_y+(55. if compact else 94.))))
 
 func _draw():
 	var tint=RED if remaining>=0 or sealed else COOL if pin or mode in ["aim","service"] else WARM
 	draw_caption_shadow()
 	var full=mode in ["clock","service","aim","level","sealed"]
-	FieldInk.shade(self,Rect2(MID-Vector2(18,18),Vector2(36,36)))
-	draw_circle(MID,34.,Color("0c131590"),true,-1,true)
+	draw_circle(MID+Vector2.DOWN*1.5,35.,Color("05080a80"),true,-1,true)
+	draw_circle(MID,34.,Color("10191ce0"),true,-1,true)
+	draw_arc(MID,34.,PI*.95,PI*1.79,36,Color("fff0d338"),1.25,true)
 	var gap=0. if full else .82
 	draw_arc(MID,32,PI*.5+gap,2.5*PI-gap,66,Color(tint,.7),1.4,true)
 	var ticks=60 if mode=="clock" else 16
@@ -273,7 +276,7 @@ func _draw():
 		var n=Vector2.UP.rotated(i*TAU/ticks)
 		if not full and n.y>.67: continue
 		var major=i%step==0
-		draw_line(MID+n*29,MID+n*(24 if major else 27),BRASS if major else Color("758181"),1.6 if major else 1.,true)
+		draw_line(MID+n*29,MID+n*(24 if major else 27),Color("d2b994") if major else Color("758181"),1.6 if major else 1.,true)
 	if mode=="service":
 		draw_arc(MID,32,-PI*.5,-PI*.5+TAU*progress*.01,84,COOL,4.,true)
 		preload("res://scripts/campaign/shelter_pass.gd").stamp(self,MID,service,COOL)
@@ -294,7 +297,7 @@ func _draw():
 		else:
 			draw_rect(Rect2(MID-Vector2(8,8),Vector2(16,12)),tint,false,1.6,true)
 			draw_polyline(PackedVector2Array([MID-Vector2(8,8),MID-Vector2(0,1),MID+Vector2(8,-8)]),tint,1.6,true)
-		body.bg_color=WARM; body.border_color=INK
+		body.bg_color=tint; body.border_color=INK
 		draw_style_box(body,Rect2(MID.x-20,58,40,26))
 		draw_string(TYPE,Vector2(MID.x-18,77),Pad.label("Tab"),HORIZONTAL_ALIGNMENT_CENTER,36,16,INK)
 	elif mode=="sealed":

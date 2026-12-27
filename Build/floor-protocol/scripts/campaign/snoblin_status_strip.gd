@@ -104,7 +104,7 @@ func _draw():
 	var weight=3.7 if health else 2.3
 	var span=TAU-.52
 	var begin=PI*.5+.26
-	Ink.shade(self,Rect2(Vector2(9,9),size-Vector2(18,18)))
+	if health: Ink.corner(self,Rect2(-50,-72,401,172),true)
 	draw_arc(at,radius,begin,begin+span,50,Color("071013bd"),weight+3.,true)
 	draw_arc(at,radius,begin,begin+span,50,Color("666560"),weight,true)
 	if ratio>0.: draw_arc(at,radius,begin,begin+ratio*span,50,tone,weight,true)
@@ -127,7 +127,6 @@ func draw_stride():
 	elif rearm>0 or ratio<=.01: tone=SIGNAL
 	elif rhythm>1: tone=MINT
 	elif running: tone=COLORS.hunger
-	Ink.shade(self,Rect2(5,7,size.x-10,15))
 	draw_texture_rect(status_glyph,Rect2(0,1,26,26),false,tone)
 	if low:
 		draw_line(Vector2(26,8),Vector2(35,8),tone,1.5)
