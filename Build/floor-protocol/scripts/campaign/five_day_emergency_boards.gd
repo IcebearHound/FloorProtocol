@@ -27,6 +27,7 @@ var seated=-1
 var reply_at=-1.
 var vibration_at=-1.
 var joiner
+var parked=[]
 
 func state() -> Dictionary: return w.c.model.data.five_day.world.get("emergency_boards",{}) if w!=null else {}
 static func carrying(view: Dictionary,id: int) -> bool:
@@ -39,6 +40,7 @@ static func recover(view: Dictionary):
 		f.get("holds",{}).erase("board")
 
 func setup(owner,visual_window):
+	parked=[]
 	_world=weakref(owner); window=visual_window
 	var c=w.c; var rig=c.wardrobe.cabinets.rig(CABINET)
 	if not is_instance_valid(rig): return
@@ -257,7 +259,7 @@ func bind_hands(p,equipment):
 	if not equipment.chains.has("left") or not equipment.palms.has("left"): return
 	bundle.global_transform=supported_pose(p,equipment)
 	last_contact={"holder":p.peer_id,"position":w.root.to_local(bundle.global_position),"basis":p.avatar.global_basis.orthonormalized()}
-	position_planks(w.c.public.five_day.world.get("emergency_boards",{}))
+	position_planks(w.c.public.five_day.world.get("emergency_boards",{}),false)
 
 # Ease the leading edge out of the pile before turning it upright. Both
 # wrists and the final skinned mesh use this curve at the same hold time.
@@ -304,6 +306,7 @@ static func destination(view: Dictionary) -> String:
 
 func place_target(s: Dictionary):
 	if not is_instance_valid(target): return
+	parked=[] # A host pickup may refresh the target before the public view changes.
 	if s.get("mode","cabinet")=="cabinet":
 		target.global_transform=source
 		target.set_meta("approach",pickup_at)
@@ -311,14 +314,15 @@ func place_target(s: Dictionary):
 	else: target.transform=Transform3D(Basis(Vector3.UP,float(s.get("yaw",0))),Vector3(s.position[0],s.position[1],s.position[2]))
 	target.set_meta("approach",target.position-Vector3(0,.65,0))
 
-func position_planks(s: Dictionary):
+func position_planks(s: Dictionary,available: bool):
 	if not is_instance_valid(bundle): return
+	parked=[]
 	var f=w.c.public.five_day
 	var rows=rows_in_place(s)
 	var mode=str(s.get("mode","cabinet"))
 	var completed=mode=="installed"
-	var available=pickup_ready(f,mode)
-	target.collision_layer=4 if available else 0
+	var layer=4 if available else 0
+	if target.collision_layer!=layer: target.collision_layer=layer
 	# The solid planks also catch the reticle. An idle stack belongs to
 	# the cabinet; installed timber remains solid, not a second pickup.
 	var focus=KEY if available else (CABINET if mode=="cabinet" else "")
@@ -336,22 +340,41 @@ func position_planks(s: Dictionary):
 		var solid=not free and not f.branches.get("glass_repaired",false) and (completed or s.get("mode","") in ["cabinet","ground"])
 		for child in holder.get_children():
 			if child is StaticBody3D:
-				child.collision_layer=1 if solid else 0
+				var solid_layer=1 if solid else 0
+				if child.collision_layer!=solid_layer: child.collision_layer=solid_layer
 				if child.get_meta("campaign_target","")!=focus: child.set_meta("campaign_target",focus)
 
 func visuals():
 	if not is_instance_valid(bundle) or w==null: return
-	var f=w.c.public.five_day; var s=f.world.get("emergency_boards",{}); var mode=s.get("mode","cabinet")
-	bundle.visible=not f.branches.get("glass_repaired",false)
+	var f=w.c.public.five_day; var s=f.world.get("emergency_boards",{})
+	ensure_hands()
+	arrange(f,s)
+	sound_of_work(f,s)
+
+func arrange(f: Dictionary,s: Dictionary):
+	var mode=s.get("mode","cabinet")
+	var available=pickup_ready(f,mode)
+	var repaired=f.branches.get("glass_repaired",false)
+	var at=s.get("position",[0,0,0])
+	var pose=Vector3(at[0],at[1],at[2])
+	# The hands and glass press animate independently of the public position.
+	# A resting kit, by contrast, should not wake six static bodies every frame.
+	var key=[]
+	if mode!="held" and (mode!="installed" or window.press.progress<=0.):
+		key=[s.get("mode",""),pose,s.get("yaw",0),available,repaired,w.root.global_transform]
+		if parked==key:
+			if mode=="installed" and not repaired: window.press.hitch(bundle.get_child(2).global_transform)
+			return
+	bundle.visible=not repaired
 	if mode=="held":
 		var owner=w.c.game.players.get(int(s.get("holder",0)))
 		bundle.visible=bundle.visible and is_instance_valid(owner) and owner.inventory.equipped=="window_boards"
 	if mode=="cabinet": bundle.global_transform=source
 	elif mode=="ground" or mode=="held":
-		bundle.transform=Transform3D(Basis(Vector3.UP,float(s.get("yaw",0))),Vector3(s.get("position",[0,0,0])[0],s.get("position",[0,0,0])[1],s.get("position",[0,0,0])[2]))
+		bundle.transform=Transform3D(Basis(Vector3.UP,float(s.get("yaw",0))),pose)
 		if mode=="held": bundle.basis*=FLAT
-	ensure_hands(); position_planks(s); place_target(s)
-	sound_of_work(f,s)
+	position_planks(s,available); place_target(s)
+	parked=key
 
 
 # This observes host-accepted progress once per presentation, not the
@@ -385,6 +408,7 @@ func sound_of_work(f: Dictionary,s: Dictionary):
 			joiner.flex(.013*exp(-age*10.)*cos(age*45.))
 
 func restore():
+	parked=[]
 	seated=-1; reply_at=-1.; vibration_at=-1.; joiner=null
 	for modifier in modifiers.values():
 		if is_instance_valid(modifier): modifier.queue_free()

@@ -93,6 +93,7 @@ if ($HotPaths) {
     Test-Scene 'static_shadow_batches' 'SHADOW_BATCH_QA checks=[1-9]\d* failures=0'
     Test-Scene 'lift_landings' 'LIFT_LANDINGS [1-9]\d* checks 0 failures'
     Test-Scene 'well_idle' 'WELL_IDLE [1-9]\d* checks 0 failures'
+    Test-Scene 'board_idle' 'BOARD_IDLE [1-9]\d* checks 0 failures'
     Test-Scene 'task_workflow' 'TASK_WORKFLOW_RESULT [1-9]\d* checks; 0 failures'
     Test-Scene 'settings_search' 'SETTINGS_SEARCH [1-9]\d* checks 0 failures'
     Test-Scene 'inventory_projection' 'INVENTORY_PROJECTION [1-9]\d* checks 0 failures'
