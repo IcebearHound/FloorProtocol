@@ -66,7 +66,9 @@ GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试�
 
 这会检查动画和场景切换、试存档案、模拟备份写入失败，再开一局走到第一天取件前。每项测试退出后都会清理临时存档、截图和着色器缓存。只检查动画和加载时，去掉 `-Play`。
 
-改动交互提示、门和柜门、手机设置、背包、手持物、维修回放或街景后，运行 `./Tools/game/Test-Game.ps1 -HotPaths`。这组无窗口检查会比对瞄准顺序、门扇停稳后的碰撞和位置、任务提示、搜索结果、物品归属、手持物绑定、回放姿态和各档画质的街景几何。输出的 `SKYLINE_BATCHES` 是合批前后的可见表面组数。要看实际绘制调用数，用下方的 `--case route`，再查看 `frames.tsv` 的 `draws` 列。
+改动交互、检修井、手机、背包、手持物、维修回放或街景后，运行 `./Tools/game/Test-Game.ps1 -HotPaths`。这组无窗口检查会比对瞄准顺序、任务提示、搜索结果、物品归属、手持物绑定、回放姿态和各档画质的街景几何。它还会检查门扇、检修台和工具箱是否在停稳后停止刷新位置，并在再次操作时正确响应。
+
+`SKYLINE_BATCHES` 输出的是合批前后的可见表面组数。要看实际绘制调用数，用下方的 `--case route`，再查看 `frames.tsv` 的 `draws` 列。
 
 仅运行源码不需要导出模板。更改地图或准备发布时，关闭游戏和编辑器后，在有 GPU 的 Windows 环境运行 `Tools/game/Prepare-Game.ps1` 重建两种渲染后端的预处理资源。完整导出使用 `Tools/game/Build-Game.ps1`，另需 Python 3 和同次构建的发布模板 `Build/tools/godot-4.9-dev-1d0a6fe97-fp2/windows-template/godot.windows.template_release.x86_64.exe`。选择新的输出目录，不覆盖已有发布物。
 

@@ -19,7 +19,10 @@ const Gantry=preload("res://scripts/campaign/yard_tackle.gd")
 var trolley: Node3D
 var sling: MeshInstance3D
 var badge: StandardMaterial3D
+var idle=false
+var last_jam=null
 func setup(world):
+	idle=false; last_jam=null
 	_world=weakref(world); c=w.c
 	body=AnimatableBody3D.new(); body.name="GuidedToolbox"; body.sync_to_physics=false; body.collision_layer=1; body.collision_mask=0; w.root.add_child(body)
 	body.set_meta("campaign_target",KEY)
@@ -94,29 +97,45 @@ func tick(delta: float):
 		s.progress=next
 		if next==0: s.mode="ready"
 		elif next==1: s.mode="at_well"
-	body.position=START.lerp(END,float(s.progress))
+	var at=to if clear else from
+	if body.position!=at: body.position=at
 func visuals():
 	if not is_instance_valid(body): return
 	var f=c.public.five_day; var s=f.world.get("well_tools",{})
+	# No guide yet. Apply the hidden, non-solid state once, including
+	# when a checkpoint moves the case back out of the world.
+	if idle and s.is_empty(): return
+	idle=s.is_empty()
 	var installed=not s.is_empty() and (f.event.begins_with("D5-") or f.items.get("fixed_alarm",false))
 	var evacuated=f.world.get("evacuation",{}).get("route",{}).get("source","")=="well_tools"
 	body.visible=installed and s.get("mode","")!="taken" and not evacuated; guide.visible=installed
-	trolley.position=Vector3.BACK*START.distance_to(END)*float(s.get("progress",0))
-	sling.visible=body.visible and s.get("mode","")!="stored"
-	body.collision_layer=1 if body.visible else 0; c.targets[KEY].collision_layer=4 if body.visible and s.get("mode","")!="stored" and f.event in ["D5-03","D5-04"] else 0
+	var start: Vector3=START; var end: Vector3=END
+	var progress=float(s.get("progress",0)); var stored=s.get("mode","")=="stored"
+	var along=Vector3.BACK*start.distance_to(end)*progress
+	if trolley.position!=along: trolley.position=along
+	sling.visible=body.visible and not stored
+	var solid=1 if body.visible else 0
+	var layer=4 if body.visible and not stored and f.event in ["D5-03","D5-04"] else 0
+	if body.collision_layer!=solid: body.collision_layer=solid
+	var target: Area3D=c.targets[KEY]
+	if target.collision_layer!=layer: target.collision_layer=layer
 	# Keep the physical case solid, but relinquish the direct ray to the
 	# stock interaction once the tool line no longer owns this object.
-	var desired="five_lower_stock" if s.get("mode","")=="stored" else KEY
+	var desired="five_lower_stock" if stored else KEY
 	if body.get_meta("campaign_target")!=desired: body.set_meta("campaign_target",desired)
-	body.position=STORED if s.get("mode","")=="stored" else START.lerp(END,float(s.get("progress",0)))
+	var at: Vector3=STORED if stored else start.lerp(end,progress)
+	if body.position!=at: body.position=at
 	if body.visible:
 		# Approach from the wide end of the lane, on the paving rather than
 		# at a constant offset below a descending carrier.
-		c.targets[KEY].set_meta("approach",Vector3(0,w.underground.well.CENTER.y-body.position.y,.82))
+		var approach=Vector3(0,w.underground.well.CENTER.y-body.position.y,.82)
+		if target.get_meta("approach")!=approach: target.set_meta("approach",approach)
 		var jam=s.get("blocked",false)
-		badge.albedo_color=Color("ff875f") if jam else Color("ffbd41")
-		badge.emission=badge.albedo_color
-		badge.emission_energy_multiplier=.6 if jam else .26
+		if jam!=last_jam:
+			last_jam=jam
+			badge.albedo_color=Color("ff875f") if jam else Color("ffbd41")
+			badge.emission=badge.albedo_color
+			badge.emission_energy_multiplier=.6 if jam else .26
 func restore(): body=null; shape=null; guide=null; badge=null; trolley=null; sling=null
 static func valid(s: Variant) -> bool:
 	if not s is Dictionary or s.get("mode") not in ["ready","outbound","at_well","taken","returning","stored","evacuated"] or not s.get("blocked") is bool or not s.get("token") is String: return false

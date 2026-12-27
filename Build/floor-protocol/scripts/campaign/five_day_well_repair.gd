@@ -18,6 +18,7 @@ var lever: Node3D
 var wheel: Node3D
 var paper: Node3D
 var paper_text: Label3D
+var idle_section=null
 var slots=[]
 var module_visuals=[]
 var module_rest=[]
@@ -232,18 +233,24 @@ func sync_module_hand(p,_final_palm: Variant=null):
 func module_visuals_update(f: Dictionary,s: Dictionary):
 	var selected=int(s.get("selected",0)); var owner=int(s.get("holder",f.world.get("well_lift",{}).get("owner",0))); var p=c.game.players.get(owner)
 	for i in module_visuals.size():
-		var module=module_visuals[i]
-		module.show()
+		var module: Node3D=module_visuals[i]
 		if selected!=i+1:
-			module.transform=module_rest[i]; continue
+			module.show()
+			if module.transform!=module_rest[i]: module.transform=module_rest[i]
+			continue
 		if s.get("inserted",false):
-			module.global_transform=module_socket.global_transform; continue
+			module.show()
+			var seat=module_socket.global_transform
+			if module.global_transform!=seat: module.global_transform=seat
+			continue
 		if presenting(p):
+			module.show()
 			if module_pose_ready(p): sync_module_hand(p)
 		elif not pickup_attached:
 			# Selected custody can be pending physical pickup. A bag/modal pause
 			# must not make its still-supported original object disappear.
-			module.transform=module_rest[i]
+			module.show()
+			if module.transform!=module_rest[i]: module.transform=module_rest[i]
 		else: module.hide()
 	if selected==0 or s.get("inserted",false):
 		shown_module=0; shown_owner=0; module_work_active=false; pickup_contact_ready=false; pickup_attached=false
@@ -451,22 +458,34 @@ func reset_attempt():
 func visuals():
 	if not is_instance_valid(props): return
 	var f=c.public.five_day; var s=f.world.get("well_repair",{})
+	# Before maintenance there is no moving mechanism, only the seeded
+	# section legend. Still apply the first snapshot and any reset to idle.
+	if s.is_empty() and idle_section==f.codes.section: return
+	idle_section=f.codes.section if s.is_empty() else null
 	plate.text="维护段 "+str(f.codes.section)+"\n旁路 BP-"+str(expected(c.public))
 	var enabled=f.event=="D5-03" and not s.is_empty()
 	module_visuals_update(f,s)
+	const TASKS={"well_plate":"plate","well_module":"module","well_mark":"mark","well_crank":"crank","well_rubbing":"rubbing"}
 	for station in BINDINGS:
-		var task={"well_plate":"plate","well_module":"module","well_mark":"mark","well_crank":"crank","well_rubbing":"rubbing"}[station]
-		c.targets[BINDINGS[station]].collision_layer=4 if enabled and not f.done.has(task) and w.Rules.available(c.public,w.Rules.find_task(c.public,task)) else 0
+		var task=TASKS[station]
+		var target: Area3D=c.targets[BINDINGS[station]]
+		var layer=4 if enabled and not f.done.has(task) and w.Rules.available(c.public,w.Rules.find_task(c.public,task)) else 0
+		if target.collision_layer!=layer: target.collision_layer=layer
 	for i in slots.size():
 		var empty=pickup_attached and shown_module==i+1
-		c.targets[slots[i]].collision_layer=4 if enabled and f.done.has("plate") and not s.inserted and not empty else 0
-	lever.rotation.x=lerpf(-1.0,0,float(s.get("return_age",0))/3.0)
-	wheel.rotation.z=-float(s.get("turn",0))*TAU*2
+		var target: Area3D=c.targets[slots[i]]
+		var layer=4 if enabled and f.done.has("plate") and not s.inserted and not empty else 0
+		if target.collision_layer!=layer: target.collision_layer=layer
+	var handle=lever.rotation; handle.x=lerpf(-1.0,0,float(s.get("return_age",0))/3.0)
+	var crank=wheel.rotation; crank.z=-float(s.get("turn",0))*TAU*2
+	if lever.rotation!=handle: lever.rotation=handle
+	if wheel.rotation!=crank: wheel.rotation=crank
 	status.update_state(s)
 	paper.visible=s.get("latched",false) and not f.items.get("plate_rubbing",false); paper_text.visible=paper.visible; paper_text.text=str(f.codes.section)
 	fittings.sync(s,enabled,paper.visible)
 
 func restore():
+	idle_section=null
 	props=null; plate=null; status=null; fittings=null; lever=null; wheel=null; paper=null; paper_text=null; slots=[]
 	module_visuals=[]; module_rest=[]; module_socket=null; shown_module=0; shown_owner=0; module_work_active=false
 	pickup_contact_ready=false; pickup_attached=false; pickup_lift_started=0

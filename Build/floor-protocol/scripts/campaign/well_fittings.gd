@@ -65,17 +65,20 @@ func build(r):
 	bezel.shaded=true
 
 func sync(s,enabled,has_paper):
-	lamp.light_energy=.96 if enabled else 0.
+	if enabled!=initialized: lamp.light_energy=.96 if enabled else 0.
 	var level=clampf(float(s.get("return_age",0.))/3.,0.,1.)
 	var arrived=level>=1.
-	pointer.position.y=lerpf(-.063,.115,level)
+	var at=pointer.position; at.y=lerpf(-.063,.115,level)
+	if pointer.position!=at: pointer.position=at
 	flag.text="到\n位" if arrived else "回\n位"
 	flag.modulate=GREEN if arrived else GOLD
 	var powered=s.get("inserted",false)
 	station.text="井 口\n延 时 ≥ 2 秒" if powered else "井 口\n离 线"
 	station.modulate=GREEN if powered else GOLD
-	station_light.emission=GREEN if powered else WIRE
-	station_light.albedo_color=station_light.emission
+	var color=GREEN if powered else WIRE
+	if station_light.emission!=color:
+		station_light.emission=color
+		station_light.albedo_color=color
 	var step=floori(float(s.get("turn",0.))*8.)
 	if initialized and enabled:
 		if step>progress: wheel_tick.play()
