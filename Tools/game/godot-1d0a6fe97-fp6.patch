@@ -1,0 +1,174 @@
+diff --git a/drivers/gles3/rasterizer_scene_gles3.cpp b/drivers/gles3/rasterizer_scene_gles3.cpp
+index d5c3482..80927e0 100644
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -3488,0 +3489,8 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
++					// A masked-out directional light contributes black in an
++					// additive-only pass. Keep the base draw, alpha-writing
++					// backgrounds, stencil operations and custom depth draws.
++					if (share_local_light_variants && p_pass_mode == PASS_MODE_COLOR && !p_render_data->transparent_bg &&
++							!shader->stencil_enabled && shader->depth_draw != GLES3::SceneShaderData::DEPTH_DRAW_ALWAYS &&
++							!(scene_state.directional_lights[shadow_id].mask & inst->layer_mask)) {
++						continue;
++					}
+@@ -3642,0 +3651 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
++			bool share_shadow_pass = false;
+@@ -3752 +3761,7 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
+-						if (inst->light_passes[pass].is_omni) {
++						// Without a lightmap its unit (-4) is available for the cube
++						// sampler. Keep the 2D sampler on -3; GL requires distinct
++						// units even for samplers in mutually exclusive branches.
++						share_shadow_pass = share_local_light_variants && (spec_constants & SceneShaderGLES3::DISABLE_LIGHTMAP) && material_data->get_texture_unit_count() <= config->max_texture_image_units - 4;
++						if (share_shadow_pass) {
++							spec_constants |= SceneShaderGLES3::ADDITIVE_OMNI | SceneShaderGLES3::ADDITIVE_SPOT;
++						} else if (inst->light_passes[pass].is_omni) {
+@@ -3834 +3849,4 @@ void RasterizerSceneGLES3::_render_list_template(RenderListParameters *p_params,
+-							glActiveTexture(GL_TEXTURE0 + config->max_texture_image_units - 3);
++							if (share_shadow_pass) {
++								material_storage->shaders.scene_shader.version_set_uniform(SceneShaderGLES3::POSITIONAL_IS_OMNI, int32_t(is_omni), shader->version, instance_variant, spec_constants);
++							}
++							glActiveTexture(GL_TEXTURE0 + config->max_texture_image_units - ((share_shadow_pass && is_omni) ? 4 : 3));
+diff --git a/drivers/gles3/shaders/scene.glsl b/drivers/gles3/shaders/scene.glsl
+index 55acf00..07fb535 100644
+--- a/drivers/gles3/shaders/scene.glsl
++++ b/drivers/gles3/shaders/scene.glsl
+@@ -764,2 +764,4 @@ void vertex_shader(vec4 vertex_angle_attrib_input,
+-	// Calculate coord here so we can take advantage of prefetch.
+-	shadow_coord = read_positional_shadow(positional_shadow_index).shadow_matrix * vec4(vertex_interp + normal_offset, 1.0);
++	if (!positional_is_omni) {
++		// Calculate coord here so we can take advantage of prefetch.
++		shadow_coord = read_positional_shadow(positional_shadow_index).shadow_matrix * vec4(vertex_interp + normal_offset, 1.0);
++	}
+@@ -769,2 +771,4 @@ void vertex_shader(vec4 vertex_angle_attrib_input,
+-	// Can't interpolate unit direction nicely, so forget about prefetch.
+-	shadow_coord = vec4(vertex_interp + normal_offset, 1.0);
++	if (positional_is_omni) {
++		// Can't interpolate unit direction nicely, so forget about prefetch.
++		shadow_coord = vec4(vertex_interp + normal_offset, 1.0);
++	}
+@@ -880,2 +884,4 @@ void vertex_shader(vec4 vertex_angle_attrib_input,
+-	light_process_omni(omni_light_index, vertex_interp, view, normal_interp, roughness,
+-			additive_diffuse_light_interp.rgb, additive_specular_light_interp.rgb);
++	if (positional_is_omni) {
++		light_process_omni(omni_light_index, vertex_interp, view, normal_interp, roughness,
++				additive_diffuse_light_interp.rgb, additive_specular_light_interp.rgb);
++	}
+@@ -885,2 +891,4 @@ void vertex_shader(vec4 vertex_angle_attrib_input,
+-	light_process_spot(spot_light_index, vertex_interp, view, normal_interp, roughness,
+-			additive_diffuse_light_interp.rgb, additive_specular_light_interp.rgb);
++	if (!positional_is_omni) {
++		light_process_spot(spot_light_index, vertex_interp, view, normal_interp, roughness,
++				additive_diffuse_light_interp.rgb, additive_specular_light_interp.rgb);
++	}
+@@ -1344,0 +1353,4 @@ uniform uint area_light_count;
++#ifdef ADDITIVE_SPOT
++uniform highp samplerCubeShadow shared_omni_shadow_texture; // texunit:-4
++#define omni_shadow_texture shared_omni_shadow_texture
++#else
+@@ -1345,0 +1358 @@ uniform highp samplerCubeShadow omni_shadow_texture; // texunit:-3
++#endif
+@@ -1379 +1392 @@ uniform lowp uint directional_shadow_index;
+-#if !defined(ADDITIVE_OMNI)
++#if !defined(ADDITIVE_OMNI) || defined(ADDITIVE_SPOT)
+@@ -1423 +1436 @@ float sample_shadow(highp sampler2DShadow shadow, float shadow_pixel_size, vec4
+-#endif //!defined(ADDITIVE_OMNI)
++#endif // !defined(ADDITIVE_OMNI) || defined(ADDITIVE_SPOT)
+@@ -3129 +3142,2 @@ void main() {
+-	float omni_shadow = 1.0f;
++	if (positional_is_omni) {
++		float omni_shadow = 1.0f;
+@@ -3131,3 +3145,3 @@ void main() {
+-	vec3 light_ray = ((read_positional_shadow(positional_shadow_index).shadow_matrix * vec4(shadow_coord.xyz, 1.0))).xyz;
+-	omni_shadow = texture(omni_shadow_texture, vec4(light_ray, 1.0 - length(light_ray) * read_omni_light(omni_light_index).inv_radius));
+-	omni_shadow = mix(1.0, omni_shadow, read_omni_light(omni_light_index).shadow_opacity);
++		vec3 light_ray = ((read_positional_shadow(positional_shadow_index).shadow_matrix * vec4(shadow_coord.xyz, 1.0))).xyz;
++		omni_shadow = texture(omni_shadow_texture, vec4(light_ray, 1.0 - length(light_ray) * read_omni_light(omni_light_index).inv_radius));
++		omni_shadow = mix(1.0, omni_shadow, read_omni_light(omni_light_index).shadow_opacity);
+@@ -3137 +3151 @@ void main() {
+-	light_process_omni(omni_light_index, vertex, view, normal, f0, roughness, metallic, omni_shadow, albedo, alpha, screen_uv,
++		light_process_omni(omni_light_index, vertex, view, normal, f0, roughness, metallic, omni_shadow, albedo, alpha, screen_uv,
+@@ -3139 +3153 @@ void main() {
+-			backlight,
++				backlight,
+@@ -3142,2 +3156,2 @@ void main() {
+-			rim,
+-			rim_tint,
++				rim,
++				rim_tint,
+@@ -3146 +3160 @@ void main() {
+-			clearcoat, clearcoat_roughness, geo_normal,
++				clearcoat, clearcoat_roughness, geo_normal,
+@@ -3149 +3163 @@ void main() {
+-			binormal, tangent, anisotropy,
++				binormal, tangent, anisotropy,
+@@ -3151 +3165 @@ void main() {
+-			diffuse_light, specular_light);
++				diffuse_light, specular_light);
+@@ -3153,3 +3167,3 @@ void main() {
+-	// Just apply shadows to vertex lighting.
+-	diffuse_light *= omni_shadow;
+-	specular_light *= omni_shadow;
++		// Just apply shadows to vertex lighting.
++		diffuse_light *= omni_shadow;
++		specular_light *= omni_shadow;
+@@ -3156,0 +3171 @@ void main() {
++	}
+@@ -3160 +3175,2 @@ void main() {
+-	float spot_shadow = 1.0f;
++	if (!positional_is_omni) {
++		float spot_shadow = 1.0f;
+@@ -3162,2 +3178,2 @@ void main() {
+-	spot_shadow = sample_shadow(spot_shadow_texture, read_positional_shadow(positional_shadow_index).shadow_atlas_pixel_size, shadow_coord);
+-	spot_shadow = mix(1.0, spot_shadow, read_spot_light(spot_light_index).shadow_opacity);
++		spot_shadow = sample_shadow(spot_shadow_texture, read_positional_shadow(positional_shadow_index).shadow_atlas_pixel_size, shadow_coord);
++		spot_shadow = mix(1.0, spot_shadow, read_spot_light(spot_light_index).shadow_opacity);
+@@ -3167 +3183 @@ void main() {
+-	light_process_spot(spot_light_index, vertex, view, normal, f0, roughness, metallic, spot_shadow, albedo, alpha, screen_uv,
++		light_process_spot(spot_light_index, vertex, view, normal, f0, roughness, metallic, spot_shadow, albedo, alpha, screen_uv,
+@@ -3169 +3185 @@ void main() {
+-			backlight,
++				backlight,
+@@ -3172,2 +3188,2 @@ void main() {
+-			rim,
+-			rim_tint,
++				rim,
++				rim_tint,
+@@ -3176 +3192 @@ void main() {
+-			clearcoat, clearcoat_roughness, geo_normal,
++				clearcoat, clearcoat_roughness, geo_normal,
+@@ -3179 +3195 @@ void main() {
+-			binormal, tangent, anisotropy,
++				binormal, tangent, anisotropy,
+@@ -3181 +3197 @@ void main() {
+-			diffuse_light, specular_light);
++				diffuse_light, specular_light);
+@@ -3183,3 +3199,3 @@ void main() {
+-	// Just apply shadows to vertex lighting.
+-	diffuse_light *= spot_shadow;
+-	specular_light *= spot_shadow;
++		// Just apply shadows to vertex lighting.
++		diffuse_light *= spot_shadow;
++		specular_light *= spot_shadow;
+@@ -3187 +3203 @@ void main() {
+-
++	}
+diff --git a/drivers/gles3/shaders/scene_positional_shadow_inc.glsl b/drivers/gles3/shaders/scene_positional_shadow_inc.glsl
+index cf5bc27..0c2eda1 100644
+--- a/drivers/gles3/shaders/scene_positional_shadow_inc.glsl
++++ b/drivers/gles3/shaders/scene_positional_shadow_inc.glsl
+@@ -0,0 +1,9 @@
++// A shared program still processes exactly one shadow light per pass.
++#if defined(ADDITIVE_OMNI) && defined(ADDITIVE_SPOT)
++uniform bool positional_is_omni;
++#elif defined(ADDITIVE_OMNI)
++const bool positional_is_omni = true;
++#else
++const bool positional_is_omni = false;
++#endif
++
+diff --git a/drivers/gles3/storage/material_storage.h b/drivers/gles3/storage/material_storage.h
+index cdd3516..e6446f9 100644
+--- a/drivers/gles3/storage/material_storage.h
++++ b/drivers/gles3/storage/material_storage.h
+@@ -364,0 +365 @@ struct SceneMaterialData : public MaterialData {
++	int get_texture_unit_count() const { return texture_cache.size(); }

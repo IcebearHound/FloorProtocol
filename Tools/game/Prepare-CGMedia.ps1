@@ -3,7 +3,7 @@
 重制 CAM 01 监控录像，或沿用旧流程从授权母版制作广播。
 .DESCRIPTION
 Windows x64、PowerShell 7，以下命令在仓库根目录执行。
-只更新监控：按 Tools/game/GodotDevelopment.md 安装并首次导入 4.9.dev.floorprotocol5.1d0a6fe97；
+只更新监控：按 Tools/game/GodotDevelopment.md 安装并首次导入 4.9.dev.floorprotocol6.1d0a6fe97；
 确认 assets/menu_cg/cctv.mp4 已从 LFS 取回（复用其中 12 秒 AAC 原声）。首次安装命令行编码器：
   py -3.12 -m pip install --only-binary=:all: --no-deps --target Tools/broadcast-video/vendor imageio-ffmpeg==0.6.0
 关闭游戏和编辑器，在有图形设备的桌面运行：
@@ -27,7 +27,7 @@ $ErrorActionPreference='Stop'
 . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
 $repo=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../..'))
 $ProjectRoot=(Resolve-Path -LiteralPath $ProjectRoot).Path
-$Godot=Join-Path $repo 'Build/tools/godot-4.9-dev-1d0a6fe97-fp5/windows-editor/godot.windows.editor.x86_64.exe'
+$Godot=Join-Path $repo 'Build/tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'
 $ffmpeg=Join-Path $repo 'Tools/broadcast-video/vendor/imageio_ffmpeg/binaries/ffmpeg-win-x86_64-v7.1.exe'
 $assets=Join-Path $ProjectRoot 'assets'
 $current=Join-Path $assets 'menu_cg/cctv.mp4'
