@@ -573,7 +573,7 @@ func _process_modification_with_delta(_delta: float):
 	carrying=player.held_item.shows("cargo")
 	current_item=player.held_item.current if player.held_item.lowered<.999 else ""
 	if not items.has(current_item) and current_item not in ["","none","phone","nutrition","cargo","well_bypass"]:
-		var prop=Props.create(current_item,library); actor.add_child(prop); prop.hide(); items[current_item]=prop
+		var prop=Props.carried(current_item,library); actor.add_child(prop); prop.hide(); items[current_item]=prop
 		if player.local and player.game.campaign.enabled: player.game.campaign.mesh_layers(prop,4)
 	if not items.has(current_item) and not carrying: sync_items(); return
 	hand_error=0

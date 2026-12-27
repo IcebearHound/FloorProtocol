@@ -128,6 +128,10 @@ func floor_models(items: Array,library,failed: Array,dir: String):
 		if item=="powerbank" and body.get_node("Aluminium").get_meta("bars",2)!=1: failed.append("dropped charge")
 		var box=library.bounds(body)
 		if absf(box.position.y)>.002 or box.size.length()<.10: failed.append(item+" floor fit")
+		var unturned=Transform3D(Basis(Vector3.UP,-float(rows[id].get("yaw",0.))),Vector3.ZERO)
+		var size=library.bounds(body,unturned).size
+		if absf(size[size.max_axis_index()]-Ground.span(item))>.002: failed.append(item+" floor size")
+		if item in ["dirty_sheet","cloth","dirty_laundry","clean_laundry"] and size.x<.43: failed.append(item+" miniature fabric")
 		if Mat.Props.Gear.supports(item) or Mat.Docs.supports(item):
 			if body.global_basis.z.normalized().dot(Vector3.UP)<.99: failed.append(item+" face down")
 	var camera=Camera3D.new(); camera.projection=Camera3D.PROJECTION_ORTHOGONAL

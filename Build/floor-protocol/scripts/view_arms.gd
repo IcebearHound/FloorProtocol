@@ -180,7 +180,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 		if not fx.is_empty() and fx.station.is_empty() and fx.item!="pizza" and fx.item in chapter.Nutrition.FOODS:
 			meal=fx; item=meal.item
 	if item not in ["none","flashlight","detector","nutrition","cargo","well_bypass","window_boards"] and not item_models.has(item):
-		var prop=Props.create(item,player.game.world.library); stage.add_child(prop)
+		var prop=Props.carried(item,player.game.world.library); stage.add_child(prop)
 		if hand.supports(item): prepare_held(prop)
 		else: player.prepare_viewmodel(prop)
 		prop.hide(); item_models[item]=prop
@@ -237,7 +237,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 			model.position+=shift+lower+Vector3(.02,.015,-.035)*reach
 			if is_instance_valid(chapter) and chapter.active: preload("res://scripts/story_document_model.gd").update(model,chapter.public)
 		if model.visible and Props.Gear.supports(key):
-			var center=Vector3(.204,-.158,-.457) if key!="terminal" else Vector3(.237,-.147,-.582)
+			var center=Vector3(.176,-.14,-.395) if key!="terminal" else Vector3(.209,-.133,-.505)
 			model.transform=Transform3D(Basis.from_euler(Vector3(-.24,-.25,.09)),center+shift+lower)
 		if key=="water": Props.Meals.open_bottle(model,not meal.is_empty() and item=="water")
 		if model.visible and key in Props.Meals.MENU:
@@ -297,10 +297,12 @@ func update(delta: float,running: bool=false,speed: float=0):
 				preload("res://scripts/campaign/five_day_charge_panel.gd").readout(face,chapter.public)
 			var basis=Basis.from_euler(Vector3(.14,-.03,-.075))*Basis(Vector3.UP,PI)
 			model.transform=Transform3D(basis,Vector3(.303,-.198,-.71)+shift+lower)
-		if key in ["cloth","dirty_laundry","clean_laundry"] and model.visible:
-			model.transform=Transform3D(Basis.from_euler(Vector3(.38,-.21,-.075)),Vector3(.25,-.182,-.67)+shift+lower)
-		if key=="dirty_sheet" and model.visible:
-			model.transform=Transform3D(Basis.from_euler(Vector3(.26,-.18,-.09)),Vector3(.205,-.164,-.51)+shift+lower+Vector3(-.035,.023,-.093)*reach)
+		if model.visible and Props.BUNDLES.has(key):
+			var pile=key=="dirty_laundry"
+			var pose=Vector3(.20 if pile else .31,-.20,-.055)
+			var rest=Vector3(.335,-.194,-.91) if pile else Vector3(.303,-.199,-.81)
+			if key=="dirty_sheet": rest=Vector3(.253,-.178,-.69)+Vector3(-.035,.023,-.093)*reach
+			model.transform=Transform3D(Basis.from_euler(pose),rest+shift+lower)
 		if key=="repair_stock" and model.visible:
 			drive_fastener(chapter,delta)
 			var turn=0.0

@@ -8,12 +8,26 @@ const Storage=preload("res://scripts/storage.gd")
 const Native=preload("res://scripts/campaign/cargo_release.gd")
 const REACH=2.65
 const LIMIT=512
-const MAX_EXTENT=.48
 var game
 var visuals={}
 var library
 var rendered=-1
 var scene: Node3D
+
+# The inspector and tool grips use close-up sizes. Give loose objects
+# their own readable longest edge in metres, shared by placement and aim.
+static func span(item: String) -> float:
+	if Props.BUNDLES.has(item): return Props.BUNDLES[item]
+	match item:
+		"window_boards","hatch_bar","hatch_brace","contaminated_parcel","dirty_canvas": return .56
+		"clinic_crate","well_toolbox","evac_toolbox","parcel","replacement_glass","spiderbot": return .48
+		"portable_power","water_cargo","care_kit","medical_kit","case": return .42
+		"terminal","tester","wedge","fixed_alarm","radio","strap": return .37
+		"flashlight","camera","water","care_water","defibrillator": return .34
+		"battery","fuse","medicine","bandage","muffin": return .24
+		"badge","powerbank","tapes","detector": return .27
+	if Props.Docs.supports(item): return .35
+	return .28 if item.ends_with("_key") else .30
 
 func story() -> bool:
 	return is_instance_valid(game.campaign) and game.campaign.active
@@ -79,7 +93,7 @@ func sync():
 			if row.item=="portable_power": preload("res://scripts/campaign/five_day_charge_panel.gd").readout(body.get_child(0),game.campaign.public)
 		var bounds=library.bounds(body)
 		var extent=bounds.size[bounds.size.max_axis_index()]
-		var scale_by=clampf(extent,.21,MAX_EXTENT)/maxf(.001,extent)
+		var scale_by=span(row.item)/maxf(.001,extent)
 		# Centre and measure before turning. A diagonal drop must not resize
 		# the prop, and anyone who joins later sees the same printed face.
 		var facing=Basis(Vector3.UP,float(row.get("yaw",0.)))
@@ -92,15 +106,16 @@ func line(p,from: Vector3,to: Vector3) -> Dictionary:
 	var ray=PhysicsRayQueryParameters3D.create(from,to,9,[p.get_rid()])
 	return p.get_world_3d().direct_space_state.intersect_ray(ray)
 
-func landing(p,rows: Dictionary) -> Array:
+func landing(p,rows: Dictionary,item: String) -> Array:
 	# Stay on this floor and on this side of a wall. Try the next free
 	# spot before stacking; a cramped landing must not destroy an item.
 	var start=p.global_position+Vector3.UP*.65
 	# The centre ray alone can land a key halfway through a skirting board.
-	# Reserve the largest loose prop at its rendered yaw, just off the floor.
+	# Reserve this item at its rendered yaw, just off the floor.
+	var width=span(item)
 	var space=p.get_world_3d().direct_space_state
 	var shape=BoxShape3D.new()
-	shape.size=Vector3.ONE*MAX_EXTENT
+	shape.size=Vector3.ONE*width
 	var test=PhysicsShapeQueryParameters3D.new()
 	test.shape=shape; test.collision_mask=9; test.exclude=[p.get_rid()]
 	var facing=Basis(Vector3.UP,p.yaw)
@@ -114,10 +129,17 @@ func landing(p,rows: Dictionary) -> Array:
 			if hit.is_empty() or hit.normal.y<.72: continue
 			var at=hit.position+Vector3.UP*.014
 			if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
-			test.transform=Transform3D(facing,at+Vector3.UP*(MAX_EXTENT*.5+.012))
+			test.transform=Transform3D(facing,at+Vector3.UP*(width*.5+.012))
 			if not space.intersect_shape(test,1).is_empty(): continue
 			var point=[at.x,at.y,at.z]
-			if not rows.values().any(func(r): return r.region==region() and position(r).distance_squared_to(at)<.12): return point
+			var occupied=false
+			for id in rows:
+				var other=rows[id]
+				if other.region!=region(): continue
+				var gap=.5*(width+span(other.item))+.025
+				if position(other).distance_squared_to(at)<gap*gap:
+					occupied=true; break
+			if not occupied: return point
 			if fallback.is_empty(): fallback=point
 	return fallback
 
@@ -127,7 +149,7 @@ func target(p) -> String:
 	if story() and game.campaign.vitals.target(p)!=null: return ""
 	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
 	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	var best=""; var d=.22
+	var best=""; var d=INF
 	for id in rows:
 		var row=rows[id]
 		if row.region!=region(): continue
@@ -135,7 +157,7 @@ func target(p) -> String:
 		var to=point-eye
 		if to.dot(aim)<=0 or to.length_squared()>REACH*REACH: continue
 		var off=to.cross(aim).length()
-		if off<d and line(p,eye,point).is_empty():
+		if off<d and off<=maxf(.22,span(row.item)*.60) and line(p,eye,point).is_empty():
 			best=id; d=off
 	return best
 
@@ -207,7 +229,7 @@ func transact(p,action: String,value: String):
 			game.director.drop_case(p)
 			if p.inventory.equipped==item: p.inventory.equipped="none"
 			return
-		var at=landing(p,rows)
+		var at=landing(p,rows,item)
 		if at.is_empty() or rows.size()>=LIMIT:
 			notify(id,"这里放不下，换个空位。"); return
 		var row={"at":at,"region":region(),"item":item,"yaw":wrapf(p.yaw,-PI,PI)}

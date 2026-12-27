@@ -34,7 +34,7 @@ const SKINS=["cast/psx/Character_23_Female_Doctor","cast/psx/Character_24_Female
 	"cast/psx/Character_20_Female_Police","cast/psx/Character_41_Female","cast/psx/Character_Male_34",
 	"cast/psx/Character_19_Police","cast/psx/Character_43_Female","cast/psx/Character_Male_40"]
 const ITEMS=["water","flashlight","detector","badge","aid","battery","lure","tool","terminal","powerbank","phone","camera","radio","repair_pliers","blueprint","paper_map","plate_rubbing","laundry_ticket","medical_card","medical_record",
-	"fuse","parts","bread","cloth","portable_power","tapes","npc_302_key","dirty_laundry","clean_laundry"]
+	"fuse","parts","bread","cloth","portable_power","tapes","npc_302_key","dirty_laundry","clean_laundry","dirty_sheet"]
 func _initialize(): call_deferred("run")
 func check(ok: bool,label: String):
 	checks.append({"name":label,"passed":ok})

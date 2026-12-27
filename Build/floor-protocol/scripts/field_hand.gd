@@ -96,7 +96,10 @@ func carry(key: String,shown: Node3D,lowered: float) -> float:
 		grip="Paper"
 	elif SUPPORTS.has(key):
 		var seat=SUPPORTS[key]
-		target=target.translated_local(Vector3(0,seat[0],0))
+		var contact=Vector3.UP*seat[0]
+		if preload("res://scripts/held_prop_factory.gd").BUNDLES.has(key):
+			contact=shown.get_child(0).transform*contact
+		target=target.translated_local(contact)
 		target.basis*=Basis(Vector3.UP,seat[1])
 		grip=seat[2]
 	# The fingers finish closing as the hand comes up, even if the draw reverses.

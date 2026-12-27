@@ -74,8 +74,17 @@ func run():
 	wall.add_child(face); g.add_child(wall); wall.position=Vector3(0,1,-.91)
 	a.yaw=0.
 	await physics_frame; await physics_frame
-	var clear=ground.landing(a,{})
-	check(not clear.is_empty() and clear[2]<-.4 and clear[2]-Ground.MAX_EXTENT*.5>-.86,"the entire item clears the wall")
+	var clear=ground.landing(a,{},"dirty_laundry")
+	check(not clear.is_empty() and clear[2]<-.4 and clear[2]-Ground.span("dirty_laundry")*.5>-.86,"the entire item clears the wall")
+	var first={"item":"dirty_laundry","at":clear,"region":"facility"}
+	var adjacent=ground.landing(a,{"1":first},"clean_laundry")
+	check(not adjacent.is_empty() and Ground.position(first).distance_to(Ground.position({"at":adjacent}))>.54,"two bundles spread out")
+	g.state.ground={"1":first}
+	var edge=Ground.position(first)+Vector3(.25,.09,0)-Vector3.UP*1.64
+	a.yaw=atan2(-edge.x,-edge.z); a.pitch=atan2(edge.y,Vector2(edge.x,edge.z).length())
+	check(ground.target(a)=="1","aim at the cuff, not only the centre")
+	first.item="badge"
+	check(ground.target(a).is_empty(),"small items do not inherit the wider aim")
 	var bank={"item":"powerbank","region":"home","at":[0,0,0],"charge":1}
 	var saved={"ground":{"1":bank},"ground_serial":1}
 	for uses in [0,1,2,.5,-1,3,"1"]:

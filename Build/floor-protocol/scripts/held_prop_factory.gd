@@ -22,6 +22,17 @@ static func inventory_keys() -> Array:
 		keys[key]=true
 	return keys.keys()
 
+# Width in metres outside the tote. Resize the fabric and its sewn-on
+# tag together, never the wrist, the shared mesh or the washer insert.
+const BUNDLES={"dirty_laundry":.56,"clean_laundry":.52,"dirty_sheet":.44,"cloth":.48}
+
+static func carried(key: String,library) -> Node3D:
+	var prop=create(key,library)
+	if BUNDLES.has(key):
+		var fit=Vector3.ONE*(BUNDLES[key]/library.bounds(prop).size.x)
+		for part in prop.get_children(): part.transform=part.transform.scaled(fit)
+	return prop
+
 static func create(key: String,library,number:=0,board_length:=1.58) -> Node3D:
 	if Docs.supports(key): return Docs.create(key,library)
 	if Gear.supports(key):

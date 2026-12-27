@@ -73,6 +73,10 @@ func drill():
 			await settle()
 			var model=p.arm_motion.item_models.get(key)
 			if not check(is_instance_valid(model) and model.is_visible_in_tree() and p.arm_motion.hand.visible(),"real grip "+key): return
+			if key.ends_with("_laundry"):
+				var held=p.arm_motion
+				var local_box=game.ground.library.bounds(model,model.transform.affine_inverse())
+				check(local_box.size.x>=.50 and held.hand.model.global_basis.get_scale().is_equal_approx(Vector3.ONE),"full bundle and unscaled hand "+key)
 			await capture(key+"-held")
 		if key=="flashlight": p.flashlight=true
 		await tap(KEY_G); await settle()
@@ -91,8 +95,13 @@ func drill():
 			check(placed.get_child(0).mesh==p.arm_motion.item_models[key].get_child(0).mesh,"matching floor mesh "+key)
 			var visible_edges=true
 			var floor_at=game.ground.position(rows.values()[0])
-			for corner in [Vector3(.12,.05,.10),Vector3(.12,.05,-.10),Vector3(-.12,.05,.10),Vector3(-.12,.05,-.10)]:
-				if not game.ground.line(p,p.camera.global_position,floor_at+corner).is_empty(): visible_edges=false
+			var facing=Basis(Vector3.UP,rows.values()[0].yaw)
+			var box=game.ground.library.bounds(placed,Transform3D(facing.inverse(),Vector3.ZERO))
+			check(box.size.x>=(.50 if key.ends_with("_laundry") else .27),"readable floor size "+key)
+			for side in [-1.,1.]:
+				for end in [-1.,1.]:
+					var corner=facing*Vector3(box.size.x*side*.5,.05,box.size.z*end*.5)
+					if not game.ground.line(p,p.camera.global_position,floor_at+corner).is_empty(): visible_edges=false
 			check(visible_edges,"entry wall clears "+key)
 			if key=="npc_302_key": check(placed.get_node("Unit").text=="101","actual unit on floor")
 			await capture(key+"-ground")
