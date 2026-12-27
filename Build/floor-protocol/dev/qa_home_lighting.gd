@@ -39,6 +39,7 @@ func shot(name: String,at: Vector3,look: Vector3):
 		for x in range(200,1200,8):
 			var color=img.get_pixel(x,y); total+=color.r*.2126+color.g*.7152+color.b*.0722; count+=1
 	shots[name]=total/count
+	return img
 func run():
 	root.unfocusable=true; root.mode=Window.MODE_MINIMIZED
 	process_frame.connect(draw)

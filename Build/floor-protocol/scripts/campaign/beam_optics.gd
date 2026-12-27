@@ -18,19 +18,29 @@ static func reflector() -> Texture2D:
 			var uv=(Vector2(x+.5,y+.5)*2.-Vector2.ONE*size)/size
 			var r=uv.length()
 			var fluted=r*(1.+.014*cos(uv.angle()*6.))
-			var hot=exp(-16.*r*r)
+			var hot=exp(-12.*r*r)
 			var spill=1.-smoothstep(.18,.96,fluted)
 			var edge=exp(-pow((fluted-.425)*19.,2.))
-			var power=.55*hot+.45*spill+.07*edge
+			var power=.50*hot+.50*spill+.055*edge
 			film.set_pixel(x,y,Color(1.,.98+.02*hot,.95+.05*hot,power))
 	film.generate_mipmaps()
 	image=ImageTexture.create_from_image(film)
 	return image
 
+static func output(travel_fraction: float,projected: bool) -> float:
+	# A blocked lens stays dim. Once clear (about 35 cm), keep enough
+	# light to read a dark door up close without bleaching white paint.
+	var clear=smoothstep(0.,.014,travel_fraction)
+	if not projected: return lerpf(lerpf(.118,.32,clear),1.43,travel_fraction)
+	# The reflector absorbs light at the shoulder. Open the iris more
+	# gradually through mid-range, where pale materials clip first.
+	var aperture=travel_fraction*lerpf(.55,1.,travel_fraction)
+	return lerpf(lerpf(.118,.43,clear),2.48,aperture)
+
 static func setup(lamp: SpotLight3D):
 	var cookie=RenderingServer.get_current_rendering_method()=="forward_plus"
 	lamp.light_color=Color("fff4e3")
-	lamp.light_energy=1.38
+	lamp.light_energy=output(1.,cookie)
 	lamp.light_specular=.19
 	lamp.spot_attenuation=.65
 	lamp.spot_angle_attenuation=1.08 if cookie else 3.5
@@ -80,7 +90,7 @@ func follow(player,delta: float,blocked: bool):
 	if travel<0. or aim<travel: travel=aim
 	else: travel=lerpf(travel,aim,1.-exp(-delta*9.))
 	if absf(travel-aim)<.001: travel=aim
-	lamp.light_energy=lerpf(.118,1.38,travel)
+	lamp.light_energy=output(travel,lamp.light_projector!=null)
 	lamp.spot_attenuation=lerpf(.11,.65,travel)
 	# Keep the original range and angular envelope used by encounters.
 	# Only the distribution changes: broad close inspection, tight throw.

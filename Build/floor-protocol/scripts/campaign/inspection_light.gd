@@ -46,10 +46,11 @@ func reflector():
 	# inward normals. Small changes of slope catch the six facet returns.
 	turn(Vector3.ZERO,[Vector2(0,-80),Vector2(7,-80),Vector2(10,-81),
 		Vector2(13,-83),Vector2(16,-86),Vector2(19,-90),Vector2(21,-94),
-		Vector2(22,-98),Vector2(23,-99)],Color("ccd5d6"),METAL,48,AXIS)
+		Vector2(22,-98),Vector2(23,-99)],Color.WHITE,GLAZE,48,AXIS)
 	collar(-99.3,-98.1,23.5,BLACK,PAINT,.23)
 	collar(-100,-98.4,26.6,RIM,OXIDE,.36)
-	turn(Vector3.ZERO,[Vector2(0,-82),Vector2(4.6,-82),Vector2(5.6,-81),Vector2(5.6,-80)],IVORY,PAINT,18,AXIS)
+	# Alpha marks the ceramic LED seat instead of the aluminium cup.
+	turn(Vector3.ZERO,[Vector2(0,-82),Vector2(4.6,-82),Vector2(5.6,-81),Vector2(5.6,-80)],Color(1,1,1,0),GLAZE,18,AXIS)
 	box(Vector3(0,0,-82.1),Vector3(5,5,.32),OCHRE)
 	for i in 6:
 		var t=Basis(Vector3.BACK,PI*(i+.5)/3.)
@@ -160,6 +161,11 @@ static func fit(holder: Node3D,model: Node3D):
 	if shells.is_empty():
 		var factory=load("res://scripts/campaign/inspection_light.gd")
 		var s=factory.new(); s.machine(); shells.trim=s.bake()
+		# Just the inside of the reflector returns light from the die. The
+		# outside trim and the thin cover still take their light from the room.
+		var cup=ShaderMaterial.new()
+		cup.shader=preload("res://shaders/torch_reflector.gdshader")
+		shells.trim.surface_set_material(s.sections.keys().find(GLAZE),cup)
 		s=factory.new(); s.focus_ring(); shells.focus=s.bake()
 		s=factory.new(); s.optical_blank(); shells.glass=s.glazing()
 		shells.barrel=bore(barrel,holder)
@@ -181,8 +187,10 @@ static func fit(holder: Node3D,model: Node3D):
 static func indicate(holder: Node3D,on: bool,seconds: float=-1.):
 	var level=-1 if seconds<0. else clampi(ceili(seconds/300.),0,4)
 	var index=level if on or seconds>=0. else -2
-	if holder.get_meta("lamp_index",-3)==index: return
+	if holder.get_meta("lamp_index",-3)==index and holder.get_meta("lamp_on",false)==on: return
 	holder.set_meta("lamp_index",index)
+	holder.set_meta("lamp_on",on)
+	holder.get_node("Ferrule").set_instance_shader_parameter("die_on",1. if on else 0.)
 	var indicator=holder.get_node("Power")
 	indicator.visible=index!=-2
 	indicator.mesh=shells[level]

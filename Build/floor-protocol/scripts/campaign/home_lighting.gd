@@ -135,6 +135,10 @@ func finish_setup():
 	fixtures[PREFIX+"garage"].bench=preload("res://scripts/campaign/bench_wall.gd").strip(holder,LAYER)
 	bind_wall_switches(holder,home,visual)
 	for mesh in visual.find_children("*","MeshInstance3D",true,false):
+		# Joinery, sink, china and water are fitted after the original
+		# receiver pass. Set visibility before shadow groups inherit it.
+		if mesh.layers & LAYER and not mesh.ignore_occlusion_culling:
+			keep_visible(mesh)
 		var name=str(mesh.get_meta("source_node",mesh.name))
 		if name.begins_with("Desk_lamp") or name=="Lamp_01": desk(holder,home,mesh,name)
 		if name.begins_with("Window_frame"):
@@ -236,11 +240,14 @@ func prepare_camera(node: Node3D,key: String):
 	if key in ["living","room0","room1","room2","garage"] or key=="entry" and not c.State.FiveDay.active(c.public):
 		prepare_surfaces(node,{},{})
 
-func prepare_receiver(mesh: MeshInstance3D,meshes: Dictionary):
+func keep_visible(mesh: MeshInstance3D):
 	# Close interior views and optical cameras retain full authored geometry.
 	mesh.visibility_range_begin=0; mesh.visibility_range_end=0
 	mesh.visibility_range_begin_margin=0; mesh.visibility_range_end_margin=0
 	mesh.ignore_occlusion_culling=true
+
+func prepare_receiver(mesh: MeshInstance3D,meshes: Dictionary):
+	keep_visible(mesh)
 	if mesh.mesh is ArrayMesh and not mesh.skin and mesh.mesh.get_blend_shape_count()==0 and (not mesh.has_meta("home_receiver_mesh") or mesh.get_meta("home_receiver_mesh")!=mesh.mesh):
 		var source=mesh.mesh
 		if not meshes.has(source): meshes[source]=StableMesh.without_lods(source)

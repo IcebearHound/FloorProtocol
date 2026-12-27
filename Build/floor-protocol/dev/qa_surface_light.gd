@@ -35,14 +35,18 @@ func rendering_checks(lighting):
 	var coat=visitor.avatar.model.find_children("*","MeshInstance3D",true,false)[0]
 	var box=parcel.get_node("SealedCarton")
 	visitor.hide(); parcel.hide(); mobile.sync()
-	var original_count=mobile.used
+	var before_contacts=mobile.shapes.slice(0,mobile.used)
 	visitor.global_position=home.to_global(Vector3(1.48,.49,1.9))
 	parcel.global_position=visitor.global_position+Vector3(.67,.145,.2)
 	p.global_position=home.to_global(EYE)-Vector3.UP*1.5
 	p.target_pos=p.position
 	visitor.show(); parcel.show(); mobile.sync()
 	check(not sun.shadow_enabled and not (sun.light_cull_mask & 4) and coat.layers==lighting.LAYER and box.layers==lighting.LAYER,"no shadowless sun on the indoor player, visitor or parcel")
-	check(mobile.used==original_count+2,"a visible visitor and a carton get separate ground contacts")
+	# The moving character now casts one body contact and a smaller one
+	# per sole. Count the active shapes, not unused capacity in the batch.
+	var contacts=mobile.shapes.slice(0,mobile.used)
+	check(contacts.count(mobile.BODY)==before_contacts.count(mobile.BODY)+1 and contacts.count(mobile.SOLE)==before_contacts.count(mobile.SOLE)+2,"the visitor casts a body contact and two distinct sole contacts")
+	check(contacts.count(mobile.PARCEL)==before_contacts.count(mobile.PARCEL)+1 and mobile.used==before_contacts.size()+4,"the carton retains its own ground contact")
 	var tag=MeshInstance3D.new()
 	tag.mesh=BoxMesh.new(); tag.hide(); parcel.add_child(tag)
 	await process_frame
@@ -75,7 +79,9 @@ func rendering_checks(lighting):
 	var bounce=lighting.fixtures.home_light_garage.bounce
 	check(not bounce.visible and bounce.light_energy==0. and not bounce.shadow_enabled,"outage leaves no residual ceiling return")
 	check(hands.active and unlit<.17 and hands.fill.light_color.b>hands.fill.light_color.r,"unlit equipment takes only a dim cool fill")
-	await shot("garage-outage",EYE,AIM)
+	var samples={}
+	var targets={"face":visitor.global_position+Vector3.UP*1.67,"shirt":visitor.global_position+Vector3.UP*1.25,"parcel":box.to_global(box.get_aabb().get_center())}
+	samples.outage=sample_subjects(await shot("garage-outage",EYE,AIM),targets)
 	# Crossing the sill updates receivers on frame_pre_draw, not on a
 	# hand pose update. Headless runs don't draw a frame here.
 	if DisplayServer.get_name()=="headless": mobile.sync()
@@ -84,7 +90,7 @@ func rendering_checks(lighting):
 	p.flashlight=true; settle_hands()
 	check(p.lamp.visible and hands.rim.light_color.r>hands.rim.light_color.b,"the active beam warms the leading edge of the held model")
 	check((p.lamp.light_projector!=null)==(RenderingServer.get_current_rendering_method()=="forward_plus"),"beam roll-off uses a projector only on Forward+")
-	await shot("garage-beam",EYE,AIM)
+	samples.beam=sample_subjects(await shot("garage-beam",EYE,AIM),targets)
 	var lit_palm=held_luma()
 	p.flashlight=false; c.public.power=120; lighting.tick(); settle_hands()
 	check(bounce.visible and bounce.light_energy>0 and not bounce.shadow_enabled,"restored power brings back the same ceiling return without a shadow slot")
@@ -93,9 +99,13 @@ func rendering_checks(lighting):
 	var levels=[fixture.light.light_energy,bounce.light_energy,lighting.memory.garage.light_energy]
 	c.district_view.update(c); c.neighborhood_environment.update(c); lighting.tick()
 	check(levels==[fixture.light.light_energy,bounce.light_energy,lighting.memory.garage.light_energy],"refreshing the district cannot dim the room circuit or overwrite the shutter spill")
-	await shot("garage-mains",EYE,AIM)
+	samples.mains=sample_subjects(await shot("garage-mains",EYE,AIM),targets)
 	if not shots.is_empty():
 		var dark=shots["garage-outage"]
+		rendering.garage=samples
+		for zone in targets:
+			check(samples.beam[zone]>samples.outage[zone]*1.35 and samples.mains[zone]>samples.outage[zone]*1.25,"the beam and ceiling light each reveal the "+zone)
+		check(absf(samples.beam.shelf-samples.outage.shelf)<.015,"the shelf outside the cone stays in shadow")
 		check(dark>.03 and dark<.14,"blackout keeps structure without lifting deep night into daylight")
 		check(shots["garage-beam"]>dark*1.8 and shots["garage-mains"]>dark*1.5,"torch and room light each recover the subject from the blackout")
 		check(palm>0. and lit_palm>palm*1.15,"visible equipment responds to the beam, not just the world camera")
@@ -115,6 +125,22 @@ func rendering_checks(lighting):
 	p.camera.transform=previous[2]; p.camera.fov=previous[3]
 	p.inventory.equipped=previous[4]; p.flashlight=previous[5]
 	settle_hands()
+
+# Sample the rendered subject, not just the wall behind it. The shelf at
+# frame left is outside the cone and guards against a global exposure lift.
+func sample_subjects(img: Image,targets: Dictionary) -> Dictionary:
+	if not img: return {}
+	var zones={"shelf":Vector2(.077,.45)}
+	for key in targets: zones[key]=p.camera.unproject_position(targets[key])/view.get_visible_rect().size
+	var sampled={}
+	for key in zones:
+		var centre=Vector2i(zones[key]*Vector2(img.get_size()))
+		var total=0.
+		for y in range(centre.y-12,centre.y+12):
+			for x in range(centre.x-12,centre.x+12):
+				total+=img.get_pixel(x,y).get_luminance()
+		sampled[key]=total/(24.*24.)
+	return sampled
 
 func held_luma() -> float:
 	if DisplayServer.get_name()=="headless": return 0.
