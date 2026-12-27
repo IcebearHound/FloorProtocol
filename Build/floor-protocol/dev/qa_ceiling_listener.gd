@@ -8,6 +8,7 @@ const Dream=preload("res://scripts/campaign/listener_dream.gd")
 var director: Director
 var home: Node3D
 var witnessed=false
+var on_brass=false
 var heard_above=false
 var heard_reply=false
 var saw_print=false
@@ -29,40 +30,75 @@ func wait_frame(which: int,t: float) -> bool:
 	return false
 
 func visitor(task_id: String) -> bool:
+	if task_id=="ask" and current_endpoint()=="D1-01" and not c.public.five_day.done.has("ask"):
+		if not await walk("unanswered peep",point("visitor")): return false
+		await aim(c.targets.home_door)
+		key(KEY_Q); key(KEY_Q,false); await step(12)
+		check(c.actions.talking=="visitor","Q alone can inspect the visitor")
+		await super.exit_dialogue()
+		await step(28)
+		check(director.shot==Director.QUIET and not director.spent.has(Director.LINTEL),"peeking without checking the ticket leaves the inside latch untouched")
 	var ok=await super.visitor(task_id)
 	if not ok or task_id!="ask" or c.public.five_day.event!="D1-01": return ok
 	var lens=c.actions.lens
 	for i in 180:
-		if director.lens_time>=1.46 or not lens.visible: break
+		if director.lens_time>=1.2 or not lens.visible: break
 		await process_frame
-	check(lens.visible and director.inspected and lens.frame.material.get_shader_parameter("inside_glass")>.8,"the second eye is on the live inner rim")
-	await picture("01-rim")
-	for i in 90:
-		if director.lens_time>=1.69 or not lens.visible: break
+	var coat=director.umbrella
+	if not check(lens.visible and director.inspected and is_instance_valid(coat),"the first question opens the actual street view"): return false
+	print("ATTIC porch from=",home.to_local(lens.camera.global_position)," far=",home.to_local(coat.far_step)," near=",home.to_local(coat.near_step)," fov=",lens.camera.fov)
+	check(not "inner_face" in lens.frame.material.shader.code and not "inside_glass" in lens.frame.material.shader.code,"no second face in the peephole shader")
+	check(coat.visible and not coat.moved and lens.camera.is_position_in_frustum(coat.head.global_position) and game.clear_line(lens.camera.global_position,coat.head.global_position),"an unobstructed figure stands in the street behind the work order")
+	await picture("01-street")
+	key(KEY_SHIFT)
+	for i in 120:
+		if lens.camera.fov<=23. and coat.moved: break
 		await process_frame
-	check(lens.visible and lens.frame.material.get_shader_parameter("reverse_blink")>.9,"the eye on the rim blinks from below, as Zhou describes")
-	await picture("01b-blink")
-	key(KEY_SHIFT); await step(22)
-	check(lens.zoom and is_zero_approx(lens.frame.material.get_shader_parameter("inside_glass")),"zoom clears the rim for the ticket")
+	check(lens.zoom and coat.moved and coat.off_glass(lens.camera,coat.global_position),"it changes position out of sight while the visitor holds up the ticket")
 	await picture("02-ticket")
 	key(KEY_SHIFT,false)
+	for i in 140:
+		if lens.camera.fov>=lens.resting_fov-.05: break
+		await process_frame
+	var eye=lens.camera.global_position
+	check(coat.global_position==coat.near_step and eye.distance_to(coat.global_position)>4. and eye.distance_to(coat.far_step)>eye.distance_to(coat.near_step)+3. and lens.camera.is_position_in_frustum(coat.head.global_position),"a second look finds the coat closer but never up against the glass")
+	await picture("02b-closer")
 	return true
 
+func monitor_brass():
+	# Inspect the pooled voice in its actual drawing frame, before audio
+	# completion can recycle a short tap on a slower GL machine.
+	if director.shot==Director.LINTEL and director.age<1.04:
+		for voice in game.sound.spatial_pool:
+			if voice.stream==game.sound.samples.rain_tap and voice.global_position.distance_to(director.anchor.origin)<.08: on_brass=true
+
 func exit_dialogue():
+	if current_endpoint()=="D1-01": RenderingServer.frame_pre_draw.connect(monitor_brass)
 	await super.exit_dialogue()
 	if current_endpoint()!="D1-01": return
 	print("ATTIC returning eye=",home.to_local(p.camera.global_position)," gaze=",-p.camera.global_basis.z," panel=",game.ui_block," protagonist=",p.camera.current)
-	if not check(await wait_frame(Director.LINTEL,.75),"leaving the first peephole starts the double tap"):
+	var hearing=await wait_frame(Director.LINTEL,.75)
+	RenderingServer.frame_pre_draw.disconnect(monitor_brass)
+	if not check(hearing,"leaving the first peephole starts the double tap"):
 		await picture("03-miss")
 		return
-	check(game.sound.spatial_pool.any(func(voice): return voice.stream==game.sound.samples.rain_tap and voice.global_position.distance_to(director.anchor.origin)<.08),"the first knock plays on the room-side brass")
+	check(on_brass,"the first knock plays on the room-side brass")
+	var pivot=c.door_pivot("home_door")
+	check(not is_instance_valid(director.umbrella),"the umbrella does not cross the threshold")
 	await picture("03-touch")
 	check(await wait_frame(Director.LINTEL,1.84),"apparition descends on the room side")
 	var face=director.puppet.head.global_position
 	var screen=p.camera.unproject_position(face)/p.camera.get_viewport().get_visible_rect().size
 	check(p.camera.is_position_in_frustum(face) and screen.y>.16 and screen.y<.8,"its eyes are visible at the unaltered door inspection angle")
 	await picture("04-visitor")
-	await step(232)
+	check(await wait_frame(Director.LINTEL,2.055),"its right hand reaches for the bolt")
+	var latch=pivot.get_node("Latch")
+	check(latch.short_press and director.puppet.hands[1].global_position.distance_to(latch.cord.global_position)<.21 and not c.public.flags.get("home_door_open",false),"fingers move the real latch, but the leaf stays locked")
+	await picture("04a-grip")
+	check(await wait_frame(Director.LINTEL,3.1),"the tenant retreats towards the ceiling")
+	check(director.saw_drop and director.stain.visible and director.stain.get_parent()==pivot,"a wet handprint stays on the inside of the hinged door")
+	await picture("04b-trace")
+	await step(172)
 	check(director.shot==Director.QUIET and not director.puppet.visible and not game.ui_block and p.camera.current,"withdrawal leaves the phone and door usable")
 
 func wardrobe(room: String):

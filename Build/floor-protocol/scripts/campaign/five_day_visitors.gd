@@ -88,7 +88,7 @@ func effect(event: String,task: String,who: Dictionary):
 		"D1-05/refuse":
 			var visitor=actors.shop_customer; visitor.phase="window_shift"; visitor["flicker_at"]=float(c.model.data.total_time); visitor["shift_from"]=visitor.position.duplicate()
 		"D1-05/store":
-			w.Rules.publish_story_sms(c.model,"D1-05/zhou_upstairs","周师傅 · 通讯录","有件事白天没敢说。你去打电话以后，猫眼里还有只眼睛。眨眼的时候，下眼皮往上合。\n刚翻到你家的旧工单，背面写着：上楼见红线，手电照脸，别晃。")
+			w.Rules.publish_story_sms(c.model,"D1-05/zhou_upstairs","周师傅 · 通讯录","早上我举着手机给你看单子，门里有人照着我的敲法，回了两下。声音在门顶上。\n刚翻到你家那张旧工单。背面写着：上楼见红线，手电照脸，别晃。")
 		"D2-01/reject": actors.fake_courier.phase="leaving"
 		"D2-01/open": actors.fake_courier.chasing=true; actors.fake_courier.target=int(who.id); actors.fake_courier.until=float(c.model.data.total_time)+1; w.set_door("home_door",true)
 		"D2-01/escape": actors.fake_courier.chasing=false; actors.fake_courier.phase="leaving"

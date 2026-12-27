@@ -4,6 +4,9 @@ extends Node3D
 ## on the camera, inventory write or new action competing with E/Q/F.
 const Puppet=preload("res://scripts/campaign/listener_puppet.gd")
 const Paces=preload("res://scripts/campaign/listener_footfalls.gd")
+const Porch=preload("res://scripts/campaign/rain_porch.gd")
+const Press=preload("res://scripts/campaign/rain_trace.gd")
+const Hardware=preload("res://scripts/world_interaction_audio.gd")
 enum {QUIET, LINTEL, STAIR, SLIT, RETURN, PACES}
 var c
 var house: Node3D
@@ -28,7 +31,10 @@ var focus=0.
 var pane: ShaderMaterial
 var reflection=false
 var lens_time=0.
-var lens_surface: ShaderMaterial
+var umbrella: Porch
+var stain: Press
+var wet_age=0.
+var saw_drop=false
 
 func install(world):
 	name="Upstairs"
@@ -55,37 +61,46 @@ func end():
 	if is_instance_valid(pane): pane.set_shader_parameter("reflection",0.)
 	pane=null; reflection=false
 
-func remove_reflection():
-	if is_instance_valid(lens_surface): lens_surface.set_shader_parameter("inside_glass",0.)
-	lens_surface=null
+func clear_porch():
+	if is_instance_valid(umbrella):
+		umbrella.hide(); umbrella.queue_free(); umbrella=null
+
+func clear_mark():
+	if is_instance_valid(stain):
+		stain.hide(); stain.queue_free(); stain=null
 
 func _exit_tree():
-	remove_reflection()
+	# The trace lives on the hinged leaf, outside the encounter subtree.
+	clear_mark()
 
 func _process(delta: float):
 	if not is_instance_valid(c) or not c.active or c.game.phase!="playing" or not is_instance_valid(house):
 		if shot!=QUIET: end()
-		remove_reflection()
+		clear_porch(); clear_mark()
 		return
 	var p=c.game.local_player
 	var f=c.public.get("five_day",{})
 	if not is_instance_valid(p) or c.public.get("stage","")!="home" or c.failure or f.get("failed",false):
 		if shot!=QUIET: end()
-		remove_reflection()
+		clear_porch(); clear_mark()
 		return
 	var event=str(f.get("event",""))
 	if event!=episode:
-		end(); remove_reflection()
+		end(); clear_porch(); clear_mark()
 		episode=event; inspected=false; lens_time=0.
 	if c.paused: return
 	var dt=minf(delta,.10)
 	rest=maxf(0.,rest-dt)
+	if is_instance_valid(stain):
+		wet_age+=dt
+		stain.advance(wet_age)
+		if wet_age>=stain.dry_at or f.done.has("admit"): clear_mark()
 	if not spent.has(LINTEL) and episode=="D1-01" and not f.done.has("admit"):
 		var lens=c.actions.lens
 		if is_instance_valid(lens) and lens.visible and is_instance_valid(lens.camera) and lens.camera.current:
-			peephole(lens,dt)
+			peephole(lens,f,dt)
 			return
-	if lens_surface: remove_reflection()
+	clear_porch()
 	if p.downed or p.captured or p.traversing or p.lift_riding or p.monitor or c.life_view.sleeping or c.game.ui_block or not p.camera.current or p.dev_third_person:
 		if shot!=QUIET: end()
 		return
@@ -93,7 +108,7 @@ func _process(delta: float):
 		if rest>0.: return
 		if p.hidden:
 			check_cabinet(p,f)
-		elif episode=="D1-01" and inspected and not spent.has(LINTEL) and not f.done.has("admit"):
+		elif episode=="D1-01" and inspected and f.done.has("slip") and not f.done.has("callback") and not spent.has(LINTEL) and not f.done.has("admit"):
 			check_door(p)
 		elif episode=="D1-05" and f.done.has("store") and not spent.has(STAIR):
 			check_stairs(p)
@@ -121,18 +136,15 @@ func _process(delta: float):
 		PACES:
 			if footprints.advance(p,age,dt): end()
 
-func peephole(lens,dt: float):
-	# Never obscure an order number, nor reveal a visitor's identity.
-	# The reflection is in the inner rim, outside the clear aperture.
-	inspected=true
-	if not lens_surface:
-		lens_surface=lens.frame.material
-		lens_surface.set_shader_parameter("inner_face",Puppet.SKIN)
-	if not lens.zoom: lens_time+=dt
-	var ghost=smoothstep(.62,1.36,lens_time)*(1.-smoothstep(2.05,2.28,lens_time))
-	var blink=smoothstep(1.52,1.68,lens_time)-smoothstep(1.81,2.02,lens_time)
-	lens_surface.set_shader_parameter("reverse_blink",blink)
-	lens_surface.set_shader_parameter("inside_glass",0. if lens.zoom else ghost)
+func peephole(lens,f: Dictionary,dt: float):
+	if f.done.has("callback"): return
+	if not is_instance_valid(umbrella):
+		umbrella=Porch.new()
+		add_child(umbrella)
+		umbrella.place(c,lens.camera)
+	lens_time+=dt
+	inspected=f.done.has("ask")
+	umbrella.observe(c,lens,house,inspected,f.done.has("slip"),dt)
 
 func check_door(p):
 	var pivot=c.door_pivot("home_door")
@@ -147,6 +159,7 @@ func check_door(p):
 	if not c.game.clear_line(eye,at+frame.z*.12): return
 	if -p.camera.global_basis.z.dot((at-eye).normalized())<.47: return
 	begin(LINTEL,Transform3D(frame,at))
+	saw_drop=false
 
 func lintel(p):
 	var eye: Vector3=p.camera.global_position
@@ -167,14 +180,33 @@ func lintel(p):
 	var part=smoothstep(1.07,1.48,age)
 	var reach=Vector3(.016-.221*part,1.43-1.274*hand+.033*(1.-tap)-.127*part+1.89*flee,.038+.051*(1.-tap)+.078*part)
 	puppet.grasp(0,reach-drop,.11+.17*(1.-tap),-.08,.006)
-	puppet.grasp(1,Vector3(.215,.066+.043*cos(age*4.1),-.078),.49-.26*lower,.07,.085)
+	# After answering the caller, the other hand reaches down and actually
+	# depresses the inside handle. The upper sleeve trails back to the lintel.
+	var pull=smoothstep(1.37,1.97,age)*(1.-smoothstep(2.21,2.47,age))
+	var grip=Vector3(.215,.066+.043*cos(age*4.1),-.078)
+	var on_handle=Vector3(.257,-.449-.021*smoothstep(1.95,2.04,age),.085)
+	puppet.grasp(1,grip.lerp(on_handle-drop,pull),.49-.26*lower-.18*pull,.07-.15*pull,.085+.293*smoothstep(1.88,2.07,age)*pull)
+	if before<1.96 and age>=1.96:
+		var pivot=c.door_pivot("home_door")
+		var latch=pivot.get_node_or_null("Latch") if pivot else null
+		if latch and latch.test_bolt(): Hardware.play(c,latch,"lock_cam",0.,.85)
 	cue(.12,"cloth",anchor*Vector3(-.21,.88,0),-17.)
 	cue(.73,"rain_tap",anchor*Vector3(.02,.03,0),-8.)
 	cue(1.04,"rain_tap",anchor.origin,-11.)
 	cue(1.59,"bed_drip",anchor*Vector3(-.13,.46,0),-18.)
 	cue(2.39,"alien_077",anchor*Vector3(.07,1.12,.12),-18.)
 	cue(3.18,"step_wet",anchor*Vector3(-.6,1.48,-1.5),-17.)
+	if before<.73 and age>=.73:
+		var pivot=c.door_pivot("home_door")
+		if is_instance_valid(pivot):
+			stain=Press.new()
+			stain.press(pivot,anchor.translated_local(Vector3(.036,.144,.002)).rotated_local(Vector3.BACK,PI+.123),1.,15.)
+			wet_age=0.
+	if age>=1.34 and age<=2.36 and not saw_drop:
+		saw_drop=p.camera.is_position_in_frustum(puppet.head.global_position)
 	if age>2.7: puppet.hide()
+	if before<2.87 and age>=2.87 and saw_drop and (c.notice_time<.75 or c.notice.text=="看清了维修单"):
+		c.message("那两下，是从屋里敲的。得先确认外面真是老周。",3.7,"activity")
 
 func check_cabinet(p,f: Dictionary):
 	if spent.has(SLIT) or p.hide_cabinet.get("phase","")!="inside": return
