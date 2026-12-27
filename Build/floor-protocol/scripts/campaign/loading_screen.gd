@@ -518,6 +518,10 @@ func warm_startup_map(ticket: int) -> bool:
 		if is_instance_valid(staging_view):
 			var probe=staging_view.get_node_or_null("SurfacePass")
 			if is_instance_valid(probe): probe.free()
+			# Prime the shared world's occluders on the existing room draws,
+			# after assembly. Otherwise the first player frames submit the city
+			# behind the walls while visibility settles.
+			staging_view.use_occlusion_culling=game.get_viewport().use_occlusion_culling
 		complete=await chapter.home_lighting.warmup(self,ticket,staging_view,lighting_progress)
 	trace.mark("shader_views")
 	if complete and ticket==generation:

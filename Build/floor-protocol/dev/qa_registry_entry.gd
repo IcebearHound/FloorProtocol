@@ -21,6 +21,11 @@ func observe_draw():
 	var now=Time.get_ticks_msec()
 	longest_draw=maxi(longest_draw,now-last_draw)
 	last_draw=now
+	if game.phase=="playing" and not root.disable_3d and not measurements.has("first_visible_draws"):
+		var calls=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME)
+		if calls>0:
+			measurements.first_visible_draws=calls
+			measurements.first_visible_primitives=root.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE,Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)
 
 func _initialize(): call_deferred("run")
 
@@ -134,11 +139,15 @@ func enter(loader,ticket: int,at: int):
 	var span=-1
 	var reveal=false
 	var ready_floor=false
+	var shared_visibility=false
 	var misses=0
 	var cuts=preload("res://scripts/campaign/vent_geometry_cut.gd")
 	var heat_path=preload("res://scripts/campaign/thermal_preparation.gd").path()
 	while game.phase!="playing" or loader.busy or loader.preloading:
 		await process_frame
+		if not shared_visibility and is_instance_valid(loader.staging_view) and game.campaign.home_lighting.warming:
+			var staging=loader.staging_view
+			shared_visibility=staging.find_world_3d()==root.find_world_3d() and staging.use_occlusion_culling==root.use_occlusion_culling
 		max_requests=maxi(max_requests,loader.pending_requests.size())
 		if not observed_heat and (loader.pending_requests.has(heat_path) or loader.resources.has(heat_path)):
 			observed_heat=true
@@ -184,6 +193,7 @@ func enter(loader,ticket: int,at: int):
 	var c=game.campaign
 	if "--prepared" in OS.get_cmdline_user_args():
 		print("FIRST_SIGHT live_frames=",drawn," reveal=",fades," covered_ms=",span," lock=",protected)
+		check(shared_visibility and measurements.get("first_visible_primitives",0)>0,"room warmup uses the player's world and occlusion setting before the first full-size view")
 		check(drawn>=3 and fades>=2 and span>=0 and protected and loader.panel.modulate.a==1.,"first full-size draw behind the desk, gradual reveal, ready for next load")
 	check(inspected and backwards.is_empty() and last_value==100.,"preparation progress stays monotonic across ownership change")
 	var lookout=loader.panel.find_child("NightWindows",true,false)
