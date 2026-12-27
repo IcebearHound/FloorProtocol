@@ -6,6 +6,7 @@ import io
 from pathlib import Path
 import runpy
 import tempfile
+from threading import Barrier, Lock
 import unittest
 from unittest.mock import patch
 import zipfile
@@ -174,6 +175,68 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "target_commitish"):
                 release.deliver(self.details, parts, publish=True)
             self.assertEqual(before, history)
+
+    def test_parallel_failure_resume_and_readback(self):
+        parts = {p.name: p for p in self.write()[:3]}
+        missing = next(iter(parts))
+        info = dict(id=39, assets=[], draft=True, html_url="preview", **self.details)
+        sent, received = [], []
+        lock = Lock()
+        uploads = Barrier(3, timeout=10)
+        downloads = Barrier(3, timeout=10)
+
+        def request(method, url, **payload):
+            if method == "PATCH":
+                self.assertTrue(info["draft"])
+                self.assertCountEqual(sent, parts)
+                self.assertEqual(payload["target_commitish"], self.details["target_commitish"])
+                info.update(payload, published_at="today")
+            else:
+                self.assertEqual(method, "GET")
+            return info.copy()
+
+        def upload(args, check):
+            self.assertTrue(check)
+            self.assertNotIn("--clobber", args)
+            self.assertTrue(info["draft"])
+            part = Path(args[4])
+            if uploads:
+                uploads.wait()  # All three transfers must actually overlap.
+                if part.name == missing:
+                    raise OSError("interrupted")
+            else:
+                self.assertCountEqual(received, parts.keys() - {missing})
+            with lock:
+                sent.append(part.name)
+                info["assets"].append(dict(name=part.name, state="uploaded", size=part.stat().st_size))
+
+        def download(asset, part):
+            self.assertEqual(part.name, asset["name"])
+            if not info["draft"]:
+                downloads.wait()
+            with lock:
+                received.append(part.name)
+
+        with patch.object(release, "check_refs", return_value=None), patch.object(release, "request", request), \
+                patch.object(release, "find_release", return_value=info), patch.object(release, "read_back", download), \
+                patch.object(release.subprocess, "run", upload), contextlib.redirect_stdout(io.StringIO()):
+            with self.assertRaisesRegex(OSError, "interrupted"):
+                release.deliver(self.details, parts, publish=True, workers=3)
+            self.assertTrue(info["draft"])
+            self.assertCountEqual(sent, parts.keys() - {missing})
+            uploads = None
+            with patch.object(release, "read_back", side_effect=ValueError("Data differs")), \
+                    self.assertRaisesRegex(ValueError, "Data differs"):
+                release.deliver(self.details, parts, publish=True, workers=2)
+            self.assertTrue(info["draft"])
+            self.assertNotIn(missing, sent)
+            release.deliver(self.details, parts, publish=True, workers=3)
+            self.assertFalse(info["draft"])
+            self.assertCountEqual(received[-3:], parts)
+            with patch.object(release, "read_back", side_effect=ValueError("Incomplete download")), \
+                    self.assertRaisesRegex(ValueError, "Incomplete download"):
+                release.deliver(self.details, parts, publish=False, workers=2)
+            self.assertCountEqual(sent, parts)
 
 
 if __name__ == "__main__":

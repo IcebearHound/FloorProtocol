@@ -5,6 +5,7 @@ A second invocation never replaces a file, moves a tag or edits a public release
 """
 import argparse
 from bisect import bisect_right
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import ExitStack
 import io
 import json
@@ -131,13 +132,13 @@ def read_back(asset, file):
     url = f"{API}/assets/{int(asset['id'])}"
     command = ["gh", "api", url, "--hostname", "github.com", "-H", "Accept: application/octet-stream"]
     size = file.stat().st_size
-    print("Checking download:", file.name, flush=True)
+    print(f"Checking download: {file.name}", flush=True)
     with file.open("rb") as expected:
         for attempt in range(4):
             start = expected.tell()
             headers = []
             if start:
-                print("Resuming", file.name, "at", start, flush=True)
+                print(f"Resuming {file.name} at {start}", flush=True)
                 headers = ["-H", f"Range: bytes={start}-"]
             with subprocess.Popen(command + headers, stdout=subprocess.PIPE) as response:
                 try:
@@ -155,7 +156,7 @@ def read_back(asset, file):
             # assume a server honoured Range. Compare every returned byte.
             require(expected.tell() > start and attempt < 3,
                     f"Incomplete download: {file.name} at {expected.tell()} of {size} bytes")
-    print("Matched", file.name, size, flush=True)
+    print(f"Matched {file.name} {size}", flush=True)
 
 
 def check_refs(tag, commit, existing=False):
@@ -197,7 +198,23 @@ def check_release(row, details, parts, complete=False):
     return uploaded
 
 
-def deliver(details, parts, publish):
+def transfer(names, action, workers):
+    if workers == 1:
+        for name in names:
+            action(name)
+        return
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        tasks = [pool.submit(action, name) for name in names]
+        for task in as_completed(tasks):
+            task.result()
+    finally:
+        # Stop queued transfers on failure and wait for active gh processes.
+        pool.shutdown(cancel_futures=True)
+
+
+def deliver(details, parts, publish, workers=1):
+    require(workers in (1, 2, 3), "Choose 1 to 3 parallel transfers")
     tag, commit = details["tag_name"], details["target_commitish"]
     target = check_refs(tag, commit)
     info = find_release(tag)
@@ -206,15 +223,28 @@ def deliver(details, parts, publish):
         info = request("POST", API, draft=True, **details)
     url = f"{API}/{int(info['id'])}"
     uploaded = check_release(info, details, parts)
+
+    def download(name):
+        read_back(uploaded[name], parts[name])
+
     if info["draft"]:
         require(publish, "Release is still a draft")
-        for name, file in parts.items():
-            if name in uploaded:
-                # Size alone is insufficient when resuming a draft from a prior run.
-                read_back(uploaded[name], file)
-                continue
-            print("Uploading", name, file.stat().st_size, flush=True)
+
+        def upload(name):
+            file = parts[name]
+            print(f"Uploading {name} {file.stat().st_size}", flush=True)
             subprocess.run(["gh", "release", "upload", tag, str(file), "--repo", "github.com/" + REPO], check=True)
+
+        if workers == 1:
+            for name in parts:
+                if name in uploaded:
+                    download(name)
+                else:
+                    upload(name)
+        else:
+            # Validate the old draft's bytes before starting a new batch.
+            transfer(uploaded, download, workers)
+            transfer((name for name in parts if name not in uploaded), upload, workers)
         info = request("GET", url)
         check_release(info, details, parts, complete=True)
         require(info["draft"], "Draft changed during upload; review on GitHub")
@@ -225,8 +255,7 @@ def deliver(details, parts, publish):
     uploaded = check_release(info, details, parts, complete=True)
     require(not info["draft"] and info["published_at"], "Release was not published")
     check_refs(tag, commit, existing=True)
-    for name, file in parts.items():
-        read_back(uploaded[name], file)
+    transfer(parts, download, workers)
     print("Verified", info["html_url"], commit)
 
 
@@ -236,6 +265,8 @@ def main():
     parser.add_argument("--installed", type=Path, required=True, help="Unpacked directory containing FloorProtocol.exe")
     parser.add_argument("--boot", type=Path, required=True, help="Standalone boot report for that unpacked EXE")
     parser.add_argument("--notes", type=Path, required=True, help="Release notes; first line is the title")
+    parser.add_argument("--workers", type=int, choices=(1, 2, 3), default=1,
+                        help="Concurrent volume uploads and downloads (default: 1)")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--publish", action="store_true", help="Resume or publish the exact matching release")
     mode.add_argument("--verify", action="store_true", help="Check tag, published attachments and bytes; no writes")
@@ -249,7 +280,7 @@ def main():
                    target_commitish=data["commit"], prerelease="-" in version)
     print("Matched player and ZIP:", details["tag_name"], data["commit"], len(parts), "volumes", flush=True)
     if args.publish or args.verify:
-        deliver(details, parts, args.publish)
+        deliver(details, parts, args.publish, args.workers)
 
 
 if __name__ == "__main__":
