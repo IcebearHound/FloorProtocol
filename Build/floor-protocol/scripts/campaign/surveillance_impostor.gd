@@ -6,6 +6,8 @@ const FLASH_AT=4.25
 const VANISH_AT=5.75
 const KNOCKS=[.55,1.05,1.55]
 const DOOR_POSITION=Vector3(-1.18,0,.04)
+const APPEARANCE="cast/psx/Character_01"
+const PORTRAIT_PATH="res://assets/cast_detail/01.res"
 var actor
 var camera: Camera3D
 var face: Node3D
@@ -31,7 +33,7 @@ func setup(visitor,view_camera: Camera3D):
 	# The mouth and its two dental arches move on the sculpt's own central
 	# seam. Use the same bind-space socket even for non-rendering probes.
 	portrait=actor.detailed_face
-	var shape=portrait.mesh if portrait else load("res://assets/cast_detail/01.res")
+	var shape=portrait.mesh if portrait else load(PORTRAIT_PATH)
 	var attachment=BoneAttachment3D.new()
 	attachment.name="ImpostorExpression"
 	attachment.bone_name=rig.get_bone_name(head_bone)

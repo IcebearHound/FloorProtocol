@@ -2,6 +2,7 @@ extends RefCounted
 ## Local reenactment: a private World3D never alters the live neighbourhood.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Repair=preload("res://scripts/campaign/five_day_repair_tool.gd")
+const Performer=preload("res://scripts/campaign/surveillance_impostor.gd")
 const START_LINE=2
 const EMPTY_LINE=4
 const END_LINE=8
@@ -199,7 +200,8 @@ func build_scene():
 	visitor=preload("res://scripts/staff_avatar.gd").new()
 	visitor.name="UnknownMeterReader"
 	scene.add_child(visitor)
-	visitor.build(false,3,"cast/psx/Character_01")
+	# The recording derives its knock from idle, never walks or fights.
+	visitor.build(false,3,Performer.APPEARANCE,true)
 	camera=Camera3D.new(); scene.add_child(camera); camera.position=Vector3(1.62,2.7,3.0); camera.fov=62; camera.near=.025; camera.look_at(Vector3(-.65,1.0,-2.25)); camera.current=true
 	# A short-range IR reflection from the housing catches the eyes
 	# only when the face crosses the lens, never lighting the corridor.
@@ -220,7 +222,7 @@ func build_scene():
 	lift.omni_range=.22
 	lift.light_energy=.0052
 	lift.light_specular=.19
-	performer=preload("res://scripts/campaign/surveillance_impostor.gd").new(); performer.setup(visitor,camera)
+	performer=Performer.new(); performer.setup(visitor,camera)
 
 func tick():
 	if not active: return

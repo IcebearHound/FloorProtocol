@@ -72,7 +72,7 @@ func _ready():
 	if animation.has_animation("motion/"+locomotion):
 		animation.play("motion/"+locomotion); animation.seek(0,true)
 
-func build(threat: bool=false,role: int=0,skin: String=""):
+func build(threat: bool=false,role: int=0,skin: String="",idle_only: bool=false):
 	animation_sleeping=false
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("avatar "+skin)
 	uncanny=threat
@@ -91,7 +91,7 @@ func build(threat: bool=false,role: int=0,skin: String=""):
 		native_player.active=false
 	# Generated clips are fully in-place and share timing with server hit windows.
 	model.set_meta("equipment_rest_transform",model.transform)
-	var result=Motion.build(self)
+	var result=Motion.build(self,idle_only)
 	trace.mark("motion")
 	animation=result.player
 	animated_bones=result.bones

@@ -1,6 +1,7 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## From New Game through the real tool handoff, film and phone test.
 const Repair=preload("res://scripts/campaign/five_day_repair_tool.gd")
+const PORTRAIT=preload("res://scripts/campaign/surveillance_impostor.gd").PORTRAIT_PATH
 var heard={}
 var shots=[]
 var started=-1
@@ -74,6 +75,10 @@ func observe():
 	var current=[face.teeth.mesh,face.smile.mesh]
 	if casts.is_empty():
 		casts=current
+		var player=cut.visitor.animation
+		check(player.get_animation_list().size()==2 and player.has_animation("motion/idle") and player.has_animation("cctv/knock"),"the recording builds only idle and knock")
+		if DisplayServer.get_name()!="headless":
+			check(is_instance_valid(face.portrait) and face.portrait.mesh==game.campaign_loading.resources.get(PORTRAIT),"live monitor uses the preloaded face")
 		check(casts.all(func(mesh):return is_instance_valid(mesh) and mesh.get_blend_shape_count()==1),"two prepared expression strips before first knock")
 	if current!=casts: check(false,"smile geometry rebuilt during shot")
 	if cut.clock>=2.80 and cut.clock<3.68:
@@ -172,6 +177,7 @@ func d1_repair_tool() -> bool:
 
 func route():
 	if not check(qa_timing=="realtime" and current_endpoint()=="D1-01","start before tool handoff at normal speed"): return
+	check(game.campaign_loading.resources.has(PORTRAIT),"the recording's face is ready before the first line")
 	process_frame.connect(observe)
 	await super.route()
 	process_frame.disconnect(observe)

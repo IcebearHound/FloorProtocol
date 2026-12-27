@@ -774,6 +774,11 @@ func prepare_resources(path: String,ticket: int,assemble_neighborhood: bool=true
 		# a worker first resolves the include. Stream the meshes as usual.
 		if not resources.has(GRASS_DITHER): resources[GRASS_DITHER]=load(GRASS_DITHER)
 	if path==SCENES[0]:
+		# The first repair recording uses a separate skinned face, not part
+		# of the employee scene. Stream it before the live dialogue tick.
+		if assemble_neighborhood:
+			var portrait=load("res://scripts/campaign/surveillance_impostor.gd").PORTRAIT_PATH
+			if ResourceLoader.exists(portrait): paths.append(portrait)
 		var prepared=load("res://scripts/campaign/offline_preparation.gd").path()
 		if startup_package_path.is_empty() and ResourceLoader.exists(prepared): paths.append(prepared)
 		# The paged shell already contains the gate shapes, fitted cabinets,

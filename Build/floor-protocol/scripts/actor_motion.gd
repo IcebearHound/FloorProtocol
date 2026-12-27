@@ -123,7 +123,7 @@ static func arm_clearance(key: String) -> float:
 		"30","09","24_Firefighter": return deg_to_rad(16.)
 	return 0.
 
-static func build(avatar: Node3D) -> Dictionary:
+static func build(avatar: Node3D,idle_only: bool=false) -> Dictionary:
 	var rigs=[]
 	find_rigs(avatar.model,rigs)
 	var heavy=avatar.appearance.begins_with("cast/juggernaut/")
@@ -137,8 +137,10 @@ static func build(avatar: Node3D) -> Dictionary:
 	if splay>0.: player.set_meta("relaxed_arms",splay)
 	avatar.add_child(player)
 	player.root_node=NodePath("..")
-	var signature=cache_signature(avatar,rigs)
-	if library_cache.has(signature):
+	# An isolated recording only needs the generated idle pose. Never let
+	# its partial library replace (or evict) full gameplay animations.
+	var signature="" if idle_only else cache_signature(avatar,rigs)
+	if not idle_only and library_cache.has(signature):
 		var cached=library_cache[signature]
 		library_cache.erase(signature); library_cache[signature]=cached
 		# Each actor owns its library; immutable clips are shared. A custom pose
@@ -178,8 +180,9 @@ static func build(avatar: Node3D) -> Dictionary:
 		var chain=legs.keys()
 		chain.sort()
 		neutral[rig.get_instance_id()]={"bases":bases,"globals":globals,"soles":soles,"chain":chain,"tags":tags}
-	var rest_foot=foot_height(avatar,rigs,neutral)
+	var rest_foot=INF if idle_only else foot_height(avatar,rigs,neutral)
 	for action in DURATIONS:
+		if idle_only and action!="idle": continue
 		var clip=Animation.new()
 		var visitor=action=="windup" and avatar.get_meta("visitor_tell",false)
 		clip.length=DURATIONS[action]
@@ -232,8 +235,11 @@ static func build(avatar: Node3D) -> Dictionary:
 			if visitor: offset.z=-.07*smoothstep(.1,.6,t)+.27*smoothstep(.68,1,t)
 			clip.track_insert_key(track,t*clip.length,avatar.model.position+offset)
 		lib.add_animation(action,clip)
-	import_native(avatar,lib)
+	if not idle_only: import_native(avatar,lib)
 	player.add_animation_library("motion",lib)
+	if idle_only:
+		player.play("motion/idle"); player.seek(0,true)
+		return {"player":player,"bones":bones,"rigs":rigs.size()}
 	# Imported ankle pivots differ from the visible soles. Seat the actual
 	# skinned crouch on the cabinet floor and center its depth, without scaling.
 	player.play("motion/hide_crouch"); player.seek(.5,true)
