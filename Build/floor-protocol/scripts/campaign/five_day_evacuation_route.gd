@@ -293,7 +293,6 @@ func input(event: InputEventKey) -> bool:
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code==KEY_E and e.c.aim() in ["five_gate_metro_near","five_gate_metro_far"] and e.c.public.five_day.event in ["E-01","E-02"] and e.c.public.five_day.done.has("open") and not e.c.public.five_day.world.evacuation.get("boarded",false):
 		e.c.request("five_evac_route",e.c.aim(),""); return true
-	if code==KEY_J and carrying(e.c.public,e.c.game.local_player.peer_id): e.c.request("five_evac_route","drop",""); return true
 	if code==KEY_E and e.c.aim()=="five_evac_cargo": e.c.request("five_evac_route","take",""); return true
 	if code==KEY_Q and e.c.public.five_day.event=="E-01":
 		var token=e.identity(e.c.public,e.c.game.local_player.peer_id)
@@ -628,7 +627,7 @@ func visuals():
 		var extent=Vector3(.72,.21,.19) if solo else Vector3(.52,.61,.4)
 		if shape.size!=extent: shape.size=extent
 		if c.targets.five_evac_support.global_position!=support_target: c.targets.five_evac_support.global_position=support_target
-	# J releases the conserved case without aiming. Its interaction volume
+	# G releases the conserved case without aiming. Its interaction volume
 	# must not intercept its own carrier's ray to a hatch or station device;
 	# other players can still point at the held case or take it after a drop.
 	var local_carrier=is_instance_valid(c.game.local_player) and carrying(c.public,c.game.local_player.peer_id)

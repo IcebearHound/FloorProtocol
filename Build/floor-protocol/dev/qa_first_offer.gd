@@ -12,7 +12,7 @@ func route():
 	if not await phone("private_call"): return
 	if not check(not meeting.greeted and c.goal_text()=="抱着包裹走到回家路口","the call does not reveal who might be ahead"): return
 	await step(36)
-	key(KEY_J); key(KEY_J,false); await step(24)
+	key(KEY_G); key(KEY_G,false); await step(24)
 	if not check(c.goal_text()=="捡起 101 的包裹" and c.handbook.unscoped_destination()=="five_cargo","set-down before the invitation re-pins the real parcel"): return
 	await aim(c.targets.five_cargo)
 	if not check(c.aim()=="five_cargo","can take the dropped parcel without a menu"): return

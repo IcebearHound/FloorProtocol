@@ -33,7 +33,9 @@ func state(id: int=0) -> Dictionary:
  return peers.get(id,{"level":100.0,"bank_uses":0,"source":""})
 func docked(id: int=0) -> bool:
  return str(state(id).get("source","")).begins_with("charger_")
-func carried(id: int=0) -> bool: return not docked(id)
+func dropped(id: int=0) -> bool:
+ return state(id).get("on_ground")==("facility" if not c.active else c.map_kind)
+func carried(id: int=0) -> bool: return not docked(id) and not dropped(id)
 func can_pickup(id: int=0) -> bool:
  if id==0: id=c.game.multiplayer.get_unique_id()
  var source=str(state(id).get("source",""))
@@ -114,7 +116,7 @@ func holding_bank(p) -> bool:
  return p.inventory.equipped=="powerbank" and p.inventory.amount("powerbank",p)>0 and not (p.hidden or p.downed or p.captured or p.traversing or p.carrying_cargo())
 
 func ready_bank(p) -> bool:
- return holding_bank(p) and str(state(p.peer_id).get("source","")).is_empty() and level_for(p.peer_id)<99.9 and remaining_uses(p)>0
+ return carried(p.peer_id) and holding_bank(p) and str(state(p.peer_id).get("source","")).is_empty() and level_for(p.peer_id)<99.9 and remaining_uses(p)>0
 
 func drain_rate(id: int) -> float:
  var rate=float(RATES.get(modes.get(id,"standby"),.006))
@@ -156,14 +158,15 @@ static func boost_ceiling(view: Dictionary,charge: float) -> float:
  return minf(RAPID_LIMIT,charge+budget/RAPID_PRICE)
 
 func dock_hint(key: String) -> String:
+ if dropped(): return "先捡起手机"
  var source=str(state().get("source",""))
  var powered=chargers_powered(c.public)
  if not c.Reach.accessible(c.game.local_player,c.targets[key],PICKUP_RANGE): return "靠近床头充电座" if key!="charger_3" else "靠近充电座"
  if source==key:
   var label="已充满" if level()>=99.9 else ("充电中" if powered else "已停电")
   var pickup="[ E ] 拿回手机 · %s %d%%"%[label,shown_percent()]
-  if state().get("rapid",false): return pickup+"  [ F ] 停止快充"
-  if rapid_limit(c.public,state())>=level()+1.: return pickup+"  [ F ] 应急快充"
+  if state().get("rapid",false): return pickup+"  [ Q ] 停止快充"
+  if rapid_limit(c.public,state())>=level()+1.: return pickup+"  [ Q ] 应急快充"
   return pickup
  if docked(): return "手机在另一处充电座上"
  if not source.is_empty(): return "手机已连接充电宝"
@@ -184,6 +187,7 @@ func perform(id: int,action: String,value: String):
  if action=="mode":
   if RATES.has(value) and (carried(id) or value=="standby"): modes[id]=value
   return
+ if dropped(id): return
  if action=="setting":
   if docked(id): return
   var key=value.get_slice(":",0); var raw=value.get_slice(":",1)
@@ -330,10 +334,11 @@ func input(event: InputEvent) -> bool:
  var key=event.physical_keycode if event.physical_keycode else event.keycode
  var p=c.game.local_player
  if not is_instance_valid(p) or p.hidden or p.downed or p.captured: return false
- if key==KEY_F and docked() and can_pickup() and c.aim()==state().source:
+ if key==KEY_Q and docked() and can_pickup() and c.aim()==state().source:
   var stop=state().get("rapid",false)
   if stop or rapid_limit(c.public,state())>=level()+1.:
    request("rapid_off" if stop else "rapid_on",str(state().source))
    return true
  if key!=KEY_E or not ready_bank(p): return false
+ if not c.game.ground.target(p).is_empty(): return false
  request("bank"); return true

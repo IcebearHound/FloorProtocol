@@ -1,6 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
 ## The yellow line, on-duty staff, desk equipment and moving door have
-## separate physical sources. F frames a close-up; E works in the room.
+## separate physical sources. Q frames a close-up; E works in the room.
 const Items=preload("res://scripts/campaign/physical_items.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
 const KEYS=["five_evac_receiver","five_evac_phone","five_evac_terminal","five_evac_medic","five_evac_train"]
@@ -256,7 +256,7 @@ func sync(f: Dictionary,s: Dictionary):
 	code.text=r.plate.carriage
 	var boarded=s.get("boarded",false)
 	var go=e.Checks.boarding_cleared(f)
-	# The strip is mounted on the same leaf in normal view and under F.
+	# The strip is mounted on the same leaf in normal view and under Q.
 	# A partial reading belongs to one observer; clearance is shared.
 	var amount=1. if f.done.has("train") or boarded else 0.
 	if amount==0. and f.done.has("terminal") and is_instance_valid(e.c.game.local_player):
@@ -319,14 +319,14 @@ func hint(key: String) -> String:
 	if key not in KEYS or not on_site(): return ""
 	var c=e.c
 	if key=="five_evac_phone":
-		if c.public.five_day.done.has("answer"): return "[ F ] 重听回电"
+		if c.public.five_day.done.has("answer"): return "[ Q ] 重听回电"
 		match e.Call.phase(c.public.five_day,c.public.total_time):
 			"incoming": return "[ E ] 接起电话"
 			"accepted": return "[ E ] 拿起听筒"
 			"reply","redial": return "[ E ] 听社区回电"
 			_: return ""
 	var action=e.w.interaction.primary(key)
-	var tip="[ F ] "+LENS[KEYS.find(key)]
+	var tip="[ Q ] "+LENS[KEYS.find(key)]
 	if key=="five_evac_train": return tip
 	if action.is_empty(): return tip
 	var id=str(action.id)
@@ -350,13 +350,13 @@ func use(task: Dictionary):
 	c.request("five_act","E-02/"+task.id,task.station)
 
 func input(code_value: int) -> bool:
-	if not on_site() or code_value not in [KEY_E,KEY_F]: return false
+	if not on_site() or code_value not in [KEY_E,KEY_Q]: return false
 	var c=e.c
 	var key=c.aim()
 	if key not in KEYS: return false
 	if key=="five_evac_phone":
-		if e.Call.phase(c.public.five_day,c.public.total_time)=="" or (c.public.five_day.done.has("answer") and code_value!=KEY_F): return true
-	if code_value==KEY_F or key=="five_evac_phone":
+		if e.Call.phase(c.public.five_day,c.public.total_time)=="" or (c.public.five_day.done.has("answer") and code_value!=KEY_Q): return true
+	if code_value==KEY_Q or key=="five_evac_phone":
 		e.record_key=key
 		c.open_panel("five_evac_record")
 	elif key!="five_evac_train":

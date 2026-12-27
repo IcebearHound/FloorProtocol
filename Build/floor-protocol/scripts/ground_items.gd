@@ -1,0 +1,271 @@
+extends RefCounted
+## A drop is custody, not a second copy of an item. Only the host moves
+## stock; the world meshes, aim hint and pickup use the same saved records.
+const Props=preload("res://scripts/held_prop_factory.gd")
+const Physical=preload("res://scripts/campaign/physical_items.gd")
+const Catalog=preload("res://scripts/campaign/item_catalog.gd")
+const Storage=preload("res://scripts/storage.gd")
+const Native=preload("res://scripts/campaign/cargo_release.gd")
+const REACH=2.65
+const LIMIT=512
+var game
+var visuals={}
+var library
+var rendered=-1
+var scene: Node3D
+
+func story() -> bool:
+	return is_instance_valid(game.campaign) and game.campaign.active
+
+func ledger(host=false) -> Dictionary:
+	if not story(): return game.state
+	var c=game.campaign
+	return (c.model.data if host else c.public).get("physical_items",{})
+
+func region() -> String:
+	return game.campaign.map_kind if story() else "facility"
+
+static func position(row: Dictionary) -> Vector3:
+	return Vector3(row.at[0],row.at[1],row.at[2])
+
+static func valid(store: Dictionary) -> bool:
+	var rows=store.get("ground",{})
+	if not rows is Dictionary or rows.size()>LIMIT: return false
+	var serial=store.get("ground_serial",0)
+	if not (serial is int or serial is float) or serial<0 or not is_finite(serial) or serial!=floor(serial): return false
+	for id in rows:
+		var row=rows[id]
+		if not id is String or not id.is_valid_int() or int(id)<=0 or int(id)>serial or not row is Dictionary: return false
+		if not row.get("item") is String or not row.item.is_valid_identifier() or row.item.length()>80 or row.item=="none": return false
+		if not row.get("region") in ["home","intake","facility"] or not row.get("at") is Array or row.at.size()!=3: return false
+		for n in row.at:
+			if not (n is int or n is float) or not is_finite(n) or absf(n)>100000: return false
+		if row.has("owner") and (not row.owner is String or row.owner.length()!=64): return false
+		if row.has("charge"):
+			# JSON decodes whole numbers as floats. Array.has compares types.
+			if row.item!="powerbank" or not (row.charge is int or row.charge is float): return false
+			if row.charge!=0 and row.charge!=1 and row.charge!=2: return false
+		if row.item=="tapes" and not row.get("tape") is String: return false
+	return true
+
+func sync():
+	var parent=game.campaign.map if story() else game.world
+	var store=ledger()
+	var version=int(store.get("ground_serial",0))
+	if parent==scene and rendered==version: return
+	var rows=store.get("ground",{})
+	for id in visuals.keys():
+		if scene==parent and rows.has(id) and rows[id].region==region() and is_instance_valid(visuals[id]): continue
+		if is_instance_valid(visuals[id]): visuals[id].queue_free()
+		visuals.erase(id)
+	scene=parent; rendered=-1
+	if not is_instance_valid(parent): return
+	rendered=version
+	for id in rows:
+		var row=rows[id]
+		if row.region!=region() or visuals.has(id): continue
+		if not library: library=preload("res://scripts/asset_library.gd").new()
+		var body=Props.create(row.item,library)
+		var bounds=library.bounds(body)
+		var extent=bounds.size[bounds.size.max_axis_index()]
+		var scale_by=clampf(extent,.21,.48)/maxf(.001,extent)
+		body.scale*=scale_by
+		parent.add_child(body)
+		body.global_position=position(row)-Vector3(bounds.get_center().x,bounds.position.y,bounds.get_center().z)*scale_by
+		visuals[id]=body
+
+func line(p,from: Vector3,to: Vector3) -> Dictionary:
+	var ray=PhysicsRayQueryParameters3D.create(from,to,9,[p.get_rid()])
+	return p.get_world_3d().direct_space_state.intersect_ray(ray)
+
+func landing(p,rows: Dictionary) -> Array:
+	# Stay on this floor and on this side of a wall. Try the next free
+	# spot before stacking; a cramped landing must not destroy an item.
+	var start=p.global_position+Vector3.UP*.65
+	var fallback=[]
+	for offset in [0.,-.5,.5,-1.,1.,-1.5,1.5,PI]:
+		var above=start+Vector3.FORWARD.rotated(Vector3.UP,p.yaw+offset)*.83
+		if not line(p,start,above).is_empty(): continue
+		var hit=line(p,above,above-Vector3.UP*1.15)
+		if hit.is_empty() or hit.normal.y<.72: continue
+		var at=hit.position+Vector3.UP*.014
+		if not line(p,start,at+Vector3.UP*.07).is_empty(): continue
+		var point=[at.x,at.y,at.z]
+		if not rows.values().any(func(r): return r.region==region() and position(r).distance_squared_to(at)<.12): return point
+		if fallback.is_empty(): fallback=point
+	return fallback
+
+func target(p) -> String:
+	var rows=ledger(game.authority).get("ground",{})
+	if rows.is_empty() or not Physical.live(p) or p.monitor or p.lift_riding: return ""
+	if story() and game.campaign.vitals.target(p)!=null: return ""
+	var eye=p.global_position+Vector3.UP*(1.04 if p.crouching else 1.64)
+	var aim=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
+	var best=""; var d=.22
+	for id in rows:
+		var row=rows[id]
+		if row.region!=region(): continue
+		var point=position(row)+Vector3.UP*.09
+		var to=point-eye
+		if to.dot(aim)<=0 or to.length_squared()>REACH*REACH: continue
+		var off=to.cross(aim).length()
+		if off<d and line(p,eye,point).is_empty():
+			best=id; d=off
+	return best
+
+func title(item: String) -> String:
+	return Catalog.title(item) if story() else game.local_player.inventory.NAMES.get(item,item)
+
+func hint(p) -> String:
+	var id=target(p)
+	if id.is_empty(): return ""
+	return "[ E ] 捡起"+title(ledger(game.authority).ground[id].item)
+
+func input(event: InputEvent) -> bool:
+	if not event is InputEventKey or not event.pressed or event.echo or event.is_command_or_control_pressed() or event.alt_pressed: return false
+	var code=event.physical_keycode if event.physical_keycode else event.keycode
+	if code not in [KEY_G,KEY_E]: return false
+	var p=game.local_player
+	if game.phase!="playing" or game.ui_block or not game.pointer.gameplay() or not Physical.live(p) or p.monitor or p.revive_target or p.lift_riding: return false
+	if story():
+		var c=game.campaign
+		if c.paused or c.failure or c.panel.visible or c.life_view.sleeping or not c.actions.talking.is_empty() or not c.camera_install.key.is_empty(): return false
+	elif game.hud.rules_visible or game.hud.backpack.visible or game.hud.modal!="" or p.death_until>game.state.elapsed: return false
+	if code==KEY_G:
+		var item=p.inventory.equipped
+		if item=="none" and not story() and p.inventory.available("case",p): item="case"
+		if item=="none" and story():
+			item=Native.carried(game.campaign.public,p.peer_id)
+		if item!="none": send("ground_drop",item)
+		return true
+	var id=target(p)
+	if id.is_empty(): return false
+	send("ground_take",id)
+	return true
+
+func send(action: String,value: String):
+	if story(): game.campaign.request(action,value)
+	else: game.request_action(action,value)
+
+func notify(id: int,text: String):
+	if story(): game.campaign.send_message(id,text,"activity")
+	else: game.notify_player(id,text,3)
+
+func transact(p,action: String,value: String):
+	if not game.authority or game.phase!="playing" or not Physical.live(p) or p.monitor or p.revive_target or p.lift_riding: return
+	var c=game.campaign
+	var id=p.peer_id
+	if story() and (not c.member_tokens.has(id) or c.paused or c.failure or c.life_view.sleeping or not c.furniture.session(id).is_empty() or c.rides.riders.has(id) or c.fence_vault.sessions.has(id) or c.nutrition_view.effects.has(id)): return
+	if story() and preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(c.model.data.get("five_day",{}),id): return
+	if p.inventory.busy(p) and p.inventory.action not in ["equip","bag"]: return
+	if not story() and (p.death_until>game.state.elapsed or game.subway.frozen()): return
+	var store=ledger(true)
+	var rows=store.get("ground",{})
+	var taking=action=="ground_take"
+	var serial=int(store.get("ground_serial",0))+1
+	var item=value
+	if taking:
+		if not rows.has(value) or target(p)!=value: return
+		var row=rows[value]
+		item=row.item
+		if row.has("owner") and row.owner!=c.member_tokens.get(id,""):
+			notify(id,"这是队友的随身物品。"); return
+		if not restore(p,row): return
+		rows.erase(value)
+	else:
+		if item.is_empty() or item=="none" or not p.inventory.available(item,p): return
+		if action=="ground_drop" and item!=p.inventory.equipped:
+			if p.inventory.equipped!="none" or item!=(Native.carried(c.model.data,id) if story() else "case"): return
+		if story() and Native.release(c,p,item): return
+		if not story() and item=="case":
+			game.director.drop_case(p)
+			if p.inventory.equipped==item: p.inventory.equipped="none"
+			return
+		var at=landing(p,rows)
+		if at.is_empty() or rows.size()>=LIMIT:
+			notify(id,"这里放不下，换个空位。"); return
+		var row={"at":at,"region":region(),"item":item}
+		if not remove(p,row): return
+		rows[str(serial)]=row
+		if p.inventory.equipped==item: p.inventory.equipped="none"
+		if item=="flashlight": p.flashlight=false
+		if item=="badge": p.badge=false; p.badge_until=0.
+	store["ground"]=rows; store["ground_serial"]=serial
+	p.inventory.begin(p,"interact")
+	if story():
+		Physical.reconcile(c,id)
+		c.model.data.revision+=1; c.public=c.model.public_view()
+		c.remember_member(id); c.model.save_game(); c.sync_state()
+	elif is_instance_valid(c) and c.enabled and is_instance_valid(c.facility_story):
+		c.facility_story.checkpoint()
+	notify(id,("已捡起：" if taking else "已放下：")+title(item))
+
+func remove(p,row: Dictionary) -> bool:
+	var item=row.item; var c=game.campaign; var id=p.peer_id
+	if item=="phone":
+		if not c.phone_power.carried(id): return false
+		row.owner=c.member_tokens[id]
+		c.phone_power.ensure(id)["on_ground"]=region()
+		c.phone_power.modes[id]="standby"; c.social.perform(id,"pose",""); c.phone_power.publish()
+		return true
+	if not story() and item!="powerbank":
+		if item=="tapes": row.tape=p.inventory.tape_ids.pop_back()
+		else:
+			if p.inventory.counts.get(item,0)<1: return false
+			p.inventory.counts[item]-=1
+			if item=="fuse": game.state.team_fuses-=1
+		return true
+	var data=c.model.data; var token=c.member_tokens[id]
+	var bag=Physical.bag(data,token)
+	if item=="spiderbot":
+		if not c.spiderbot.window_transfer.is_empty() or data.spiderbot.inventory_holder!=token: return false
+		data.spiderbot.inventory_holder="ground"
+		return true
+	if item=="repair_pliers": row.owner=token
+	if item=="powerbank" and int(bag.get(item,0))==0:
+		var phone=c.phone_power.ensure(id)
+		if phone.bank_uses<=0 and phone.source!="bank": return false
+		row.charge=phone.bank_uses; phone.bank_uses=0
+		if phone.source=="bank": phone.source=""
+		c.phone_power.publish()
+		return true
+	if int(bag.get(item,0))<=0:
+		if item not in ["blueprint","plate_rubbing","medical_card"] or not Physical.owned(data,id).has("evac_toolbox"): return false
+		return data.five_day.world.reserve.gear.erase(item)
+	if data.supplies.has(item):
+		if data.supplies[item]<1: return false
+		data.supplies[item]-=1
+	bag[item]-=1
+	return true
+
+func restore(p,row: Dictionary) -> bool:
+	var item=row.item; var c=game.campaign; var id=p.peer_id
+	if item=="phone":
+		c.phone_power.ensure(id).erase("on_ground"); c.phone_power.publish()
+		return true
+	if not story() and item!="powerbank":
+		if item=="tapes": p.inventory.tape_ids.append(row.tape)
+		else:
+			var count=p.inventory.counts.get(item,0)
+			if count>=(Storage.limit(item) if item in Storage.ITEMS else 1):
+				notify(id,"背包里这类物品已满。"); return false
+			p.inventory.counts[item]=count+1
+			if item=="fuse": game.state.team_fuses+=1
+		return true
+	var data=c.model.data; var token=c.member_tokens[id]
+	if item=="spiderbot":
+		if data.spiderbot.inventory_holder!="ground": return false
+		data.spiderbot.inventory_holder=token
+		return true
+	if row.has("charge"):
+		var phone=c.phone_power.ensure(id)
+		if phone.bank_uses>0 or not phone.source.is_empty() or not c.phone_power.carried(id):
+			notify(id,"先用完手边的充电宝，再接入这一块。"); return false
+		phone.bank_uses=int(row.charge)
+		if row.charge==0: phone.source="bank"
+		c.phone_power.publish()
+		return true
+	var bag=Physical.bag(data,token)
+	bag[item]=int(bag.get(item,0))+1
+	if data.supplies.has(item): data.supplies[item]+=1
+	return true

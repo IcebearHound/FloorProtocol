@@ -214,7 +214,7 @@ func hint(key: String) -> String:
 		var s=care.c.public.five_day.world.medical_care
 		if not s.clean: return "等同伴清出台面" if layout.dirty_canvas.mode=="held" else "先拿开脏帆布"
 		if not s.opened and (layout.medical_kit.mode!="clean" or layout.dressing.mode!="clean"):
-			return "[ F ] 检查台面"
+			return "[ Q ] 检查台面"
 	if key=="five_care_dirty": return "隔离筐"
 	return ""
 func tick():

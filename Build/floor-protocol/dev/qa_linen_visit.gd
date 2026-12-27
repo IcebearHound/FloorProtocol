@@ -96,7 +96,7 @@ func visit():
 	if not await viewer(): return
 	await capture_endpoint("reply")
 	if keep:
-		key(KEY_F); key(KEY_F,false)
+		key(KEY_2); key(KEY_2,false)
 	else:
 		if not check(click_response(0),"hit the displayed answer with the mouse"): return
 	await step(35)

@@ -368,14 +368,14 @@ func clue(data: Dictionary) -> String:
 func hint(key: String) -> String:
 	if key==PICKUP and operating(c.public):
 		var boxes=c.public.five_day.get("delivery",initial()).orders.filter(func(row):return row.status=="station")
-		if boxes.is_empty(): return "[ F ] 查待取件"
-		return ("[ E ] 取柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ F ] 看取件联"
-	if key==PACKAGE and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): return "[ E ] 取门边包裹   [ F ] 核对面单"
+		if boxes.is_empty(): return "[ Q ] 查待取件"
+		return ("[ E ] 取柜台包裹" if boxes[0].get("station_examined",false) else "看清纸箱面单")+"   [ Q ] 看取件联"
+	if key==PACKAGE and not c.public.five_day.get("delivery",{}).get("visit",{}).is_empty(): return "[ E ] 取门边包裹   [ Q ] 核对面单"
 	return ""
 func input(event: InputEvent) -> bool:
 	if not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_E,KEY_F]: return false
+	if code not in [KEY_E,KEY_Q]: return false
 	var key=c.aim()
 	if key not in [PICKUP,PACKAGE] or hint(key).is_empty(): return false
 	if code==KEY_E:
@@ -384,7 +384,7 @@ func input(event: InputEvent) -> bool:
 			for row in c.public.five_day.get("delivery",initial()).orders:
 				if row.status=="station": c.request("five_delivery","pickup:"+str(row.id),PICKUP); break
 		return true
-	if code==KEY_F: c.open_panel(key); return true
+	if code==KEY_Q: c.open_panel(key); return true
 	return false
 func panel(key: String) -> bool:
 	var s=c.public.five_day.get("delivery",initial())

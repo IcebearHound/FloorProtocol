@@ -10,14 +10,14 @@ const DESCRIPTIONS={
 	"flashlight":"耐用手电。F 开关；黄灯期间务必关闭。",
 	"terminal":"Tab 查看监控与雷达。移动终端消耗电量，安保室可充电。",
 	"badge":"Q 按住出示工作证。不要把身份交给声音相同的人。",
-	"tool":"G 使用本班职业配给。安保可驱散视线内异常，其余员工补充终端电量。",
+	"tool":"使用本班职业配给。安保可驱散视线内异常，其余员工补充终端电量。",
 	"detector":"Z 扫描附近实体，消耗 5% 终端电量，冷却 6 秒。安保室领取。",
-	"battery":"B 更换终端电池，恢复 45% 电量。电量高于 85% 时不会消耗。",
+	"battery":"更换终端电池，恢复 45% 电量。电量高于 85% 时不会消耗。",
 	"aid":"H 使用急救包，降低 40 点身份暴露。暴露低于 10 时不会消耗。",
 	"lure":"X 放置录音机，3 秒后播放并吸引异常。静默时段使用会违反规则。",
 	"fuse":"个人实物。先从背包拿出，对准配电面板按 E 安装；也可递给队友。",
 	"tapes":"个人持有的原始录音。拿出并对准队友按 E 传递；使用可重听。",
-	"case":"唯一任务档案。持有者无法快跑，拿出并对准队友按 E 递交；J 放在脚下；被捕会掉落。"
+	"case":"唯一任务档案。持有者无法快跑，拿出并对准队友按 E 递交；G 放在脚下；被捕会掉落。"
 }
 const USE_ACTIONS={"battery":"use_supply","aid":"use_supply","lure":"use_supply","detector":"scan","tool":"tool","case":"drop_case"}
 const ACTION_LENGTHS={"bag":.65,"equip":.46,"battery":.95,"aid":1.25,"lure":.75,"scan":.55,"tool":.7,"interact":.6}
@@ -32,7 +32,7 @@ var bag_open=false
 
 func amount(key: String,p) -> int:
 	var chapter=p.game.campaign
-	if key=="phone": return 1 if is_instance_valid(chapter) and chapter.enabled else 0
+	if key=="phone": return 1 if is_instance_valid(chapter) and chapter.enabled and not chapter.phone_power.dropped(p.peer_id) else 0
 	if key=="powerbank":
 		var c=p.game.campaign
 		if not is_instance_valid(c) or not c.enabled or not is_instance_valid(c.phone_power): return 0

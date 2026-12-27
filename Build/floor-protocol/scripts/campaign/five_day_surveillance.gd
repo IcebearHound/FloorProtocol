@@ -189,13 +189,13 @@ func guard(task: String) -> String:
 		# pre-existing blackout would deadlock cameras -> power prerequisites.
 	if task in ["cache","rest"]:
 		if not s.get("backup_connected",false): return "请先将便携电源接回监控备用线路。"
-		if float(s.get("backup_seconds",0))<180*(.3+.08*c.model.data.cameras.size()): return "监控备用电量不足三分钟。请取一节储备电池，到厨房物资台按 F 补电后再休息。"
+		if float(s.get("backup_seconds",0))<180*(.3+.08*c.model.data.cameras.size()): return "监控备用电量不足三分钟。请取一节储备电池，到厨房物资台按 Q 补电后再休息。"
 		for key in required():
 			if not c.model.data.cameras.has(key) or key not in s.get("viewed",[]): return "请在监控中逐一查看"+str(SITES[key][3])+"的真实画面。"
 			var why=installation_guard(key)
 			if not why.is_empty(): return why
 			if not preload("res://scripts/campaign/household_tasks.gd").camera_online(c.model.data,key): return str(SITES[key][3])+"摄像头已离线。请检查机位和备用供电。"
-		if not preload("res://scripts/campaign/household_tasks.gd").cameras_online(c.model.data): return "监控供电已经耗尽。到厨房物资台按 F，用备用电池恢复监控专用电源。"
+		if not preload("res://scripts/campaign/household_tasks.gd").cameras_online(c.model.data): return "监控供电已经耗尽。到厨房物资台按 Q，用备用电池恢复监控专用电源。"
 	return ""
 
 func installation_guard(key: String) -> String:
@@ -282,7 +282,7 @@ func hint(key: String) -> String:
 	if key=="five_camera_console":
 		if not available(key): return ""
 		var missing=required().any(func(site):return not c.public.cameras.has(site))
-		var commands="[ F ] 标记下一处" if missing and installing() else ""
+		var commands="[ Q ] 标记下一处" if missing and installing() else ""
 		if not c.public.cameras.is_empty(): commands+="  [ R ] 查看监控"
 		return commands.strip_edges()
 	if not key.begins_with("camera_"): return ""

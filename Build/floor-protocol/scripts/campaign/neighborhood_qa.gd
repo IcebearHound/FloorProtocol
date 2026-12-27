@@ -67,7 +67,7 @@ func run():
 	check(p.camera.current and not game.ui_block,"ending conversation restores player view")
 	for station in ["pantry","bed","parcel_desk","door_302","portable_radio","diagram_home","power_home","camera_living"]:
 		var choices=c.actions.collect(station,true)
-		check(not c.panel.visible and choices.size()>0 and choices.size()<=c.actions.KEYS.size(),station+" accessible through individual keys")
+		check(not c.panel.visible and choices.size()>0 and (choices.size()<=c.actions.KEYS.size() or c.actions.conversation(station) or "更多操作" in c.actions.hints(station)),station+" accessible from field keys or choices")
 	c.handbook.open("terminal"); check(not c.public.flags.get("terminal_unlocked",false),"portable terminal initially locked")
 	c.close_panel(); use("camera_living","install","living",Vector3(4,0,3.8)); check(c.public.flags.get("terminal_unlocked",false),"installing camera unlocks terminal")
 	c.handbook.open("map"); await shot("map"); c.close_panel()

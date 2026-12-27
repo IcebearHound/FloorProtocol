@@ -78,19 +78,21 @@ static func draw(h):
 	if not p.downed and not p.monitor and not g.ui_block and h.modal=="" and not h.rules_visible and s.get("grip",{}).get(p.peer_id,0.)<=0.:
 		var target=p.aim_target()
 		h.canvas.draw_circle(Vector2(720,450),1.4,Color(0.876,0.855,0.87,.65))
-		if target!="" and g.pointer.gameplay():
+		var pickup=g.ground.hint(p)
+		if not pickup.is_empty() and g.pointer.gameplay(): h.text(Vector2(720,534),pickup,20,AMBER,true)
+		elif target!="" and g.pointer.gameplay():
 			if g.field_devices.handles(target): Readout.draw(h,target)
 			elif not h.interaction_indicator.visible: Readout.aim(h,target)
 	if not h.rules_visible and not p.monitor: team_marks(h,g,p,s)
 	if not h.rules_visible and not p.monitor and not (is_instance_valid(g.campaign) and g.campaign.enabled):
-		for i in range(3): slot(h,Vector2(55+i*65,807),i,int(p.supplies.get(["battery","aid","lure"][i],0)),["B","H","X"][i])
-		h.text(Vector2(330,842),"I  背包",15,FADED)
+		for i in range(3): slot(h,Vector2(55+i*65,807),i,int(p.supplies.get(["battery","aid","lure"][i],0)),["电池","H","X"][i])
+		h.text(Vector2(330,842),"B  背包",15,FADED)
 		h.text(Vector2(440,842),p.inventory.NAMES.get(p.inventory.equipped,"手电筒"),15,AMBER)
-		h.text(Vector2(269,845),"G",14,FADED)
+		h.text(Vector2(269,845),"工具",14,FADED)
 		h.canvas.draw_circle(Vector2(294,839),3,AMBER if p.tool_charges>0 else Color(0.338,0.33,0.336,.5))
 		if not g.subway.active(): h.text(Vector2(1267,842),"R  值班簿",15,FADED)
 		if s.get("case_carrier",0)==p.peer_id:
-			h.text(Vector2(1130,801),"▱  携带档案   J 放下",16,AMBER)
+			h.text(Vector2(1130,801),"▱  携带档案   G 放下",16,AMBER)
 	if p.stamina<p.max_stamina()-4 and not (is_instance_valid(g.campaign) and g.campaign.enabled):
 		h.line(Vector2(650,840),Vector2(790,840),Color(0.423,0.413,0.42,.2),2)
 		h.line(Vector2(650,840),Vector2(650+140*p.stamina/p.max_stamina(),840),Color(0.796,0.777,0.791,.65),2)
@@ -226,11 +228,11 @@ static func journal(h,g,p,s):
 	h.text(Vector2(843,520),"保险丝  %s / 2" % (2 if s.get("fuses_installed",false) else s.get("team_fuses",0)),16,PAPER)
 	h.text(Vector2(843,554),"翼区中继  %s / 3" % s.get("wing_relays",{}).values().count(true),16,PAPER)
 	h.text(Vector2(843,605),g.ROLES[p.role]+" · "+p.name_tag,16,PAPER)
-	h.text(Vector2(843,638),"G  "+["补签","警戒闪光","备用电池","备用电池"][p.role]+" ×%s" % p.tool_charges,16,FADED)
+	h.text(Vector2(843,638),"工具  "+["补签","警戒闪光","备用电池","备用电池"][p.role]+" ×%s" % p.tool_charges,16,FADED)
 	h.text(Vector2(327,509),"遇到凝视客",17,AMBER,true)
 	h.paragraph(Vector2(327,530),"短暂直视使显形的凝视客停步。隐身时用监控雷达扫描，再发显形脉冲。久躲储物柜会引来查看，门把手转动时立即离开。",445,17,PAPER)
-	h.text(Vector2(327,650),"B 电池     H 急救     X 诱饵",16,FADED)
-	h.text(Vector2(327,685),"空格跳跃   F 手电   Ctrl 低姿   J 放下档案",16,FADED)
+	h.text(Vector2(327,650),"B 背包   ·   H 急救   ·   X 诱饵",16,FADED)
+	h.text(Vector2(327,685),"空格跳跃   F 手电   Ctrl 低姿   G 放下档案",16,FADED)
 	h.text(Vector2(327,742),"1 本层须知     2 检修工单     3 任务导向     /     查阅时夜班继续。",14,AMBER)
 
 static func orders_page(h,g,s):

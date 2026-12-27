@@ -15,7 +15,7 @@ func bind(data: Dictionary):
 	mouse_filter=Control.MOUSE_FILTER_IGNORE
 	accessibility_name=stock.hint
 	if stock.cells>0:
-		action_width=Key.width("F",stock.verb)
+		action_width=Key.width("Q",stock.verb)
 		accessibility_name+="   换后 %d%%"%stock.goal
 	else: accessibility_name+="   随身没有电池"+("，储备箱还有" if stock.stored>0 else "")
 	custom_minimum_size=Vector2(204+action_width+(66 if stock.cells>0 else 144),56.)
@@ -34,7 +34,7 @@ func _draw():
 		elif stock.cells>0 and i*5<stock.goal: draw_line(pos+Vector2(1.,8.),pos+Vector2(6.,1.),GREEN,1.65,true)
 	draw_rect(Rect2(9,30,184,17),Color("90978e"),false,1.)
 	draw_rect(Rect2(193,35,3,7),Color("90978e"))
-	if stock.cells>0: Key.paint(self,Vector2(208,5),"F",stock.verb)
+	if stock.cells>0: Key.paint(self,Vector2(208,5),"Q",stock.verb)
 	var x=210.+action_width
 	draw_texture_rect(Art.field_texture("battery"),Rect2(x,10,36,36),false,Color.WHITE if stock.cells>0 else Color("a6aca9"))
 	if stock.cells>0:

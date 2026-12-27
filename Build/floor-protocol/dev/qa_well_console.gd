@@ -61,7 +61,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 func lift_drive(label: String,code: int,height: float) -> bool:
 	var u=c.five_day.underground
 	var gauge=u.well.depth
-	if code==KEY_F:
+	if code==KEY_S:
 		key(code,true,true); await step(158)
 		if not check(p.held_arms.visible and p.arm_motion.shown_item=="none" and p.arm_motion.grip_error<.003,"operator stows the phone and grips the moving wheel"): return false
 		# A rendered frame may batch multiple fixed ticks. Measure all
@@ -82,13 +82,13 @@ func lift_drive(label: String,code: int,height: float) -> bool:
 		await step(32)
 		if not check(absf(stopped-u.lift.state().height)<.001 and gauge.grip.global_position.distance_to(contact)<.001 and absf(gauge.needle.position.y)<.145,"let go halfway: both cabin and gauge stop between landings"): return false
 		await capture_endpoint("shaft")
-		key(KEY_C,true,true); await step(17)
+		key(KEY_W,true,true); await step(17)
 		await RenderingServer.frame_post_draw
 		var reversed=u.lift.state().height
 		check(reversed>stopped+.18 and gauge.grip.global_position.distance_to(contact)>.16,"reverse lifts both the car and the rotating handle")
-		key(KEY_F,true,true); await step(9)
+		key(KEY_S,true,true); await step(9)
 		check(absf(reversed-u.lift.state().height)<.001,"opposing keys brake instead of silently driving down")
-		key(KEY_F,false,true); key(KEY_C,false,true); await step(2)
+		key(KEY_S,false,true); key(KEY_W,false,true); await step(2)
 	else:
 		key(code,true,true); await step(278)
 		if not check(p.held_arms.visible and u.lift.sent_axis==1,"the returning operator takes the handwheel back"): return false
@@ -96,7 +96,7 @@ func lift_drive(label: String,code: int,height: float) -> bool:
 		key(code,false,true); await step(2)
 	if not await super.lift_drive(label,code,height): return false
 	await RenderingServer.frame_post_draw
-	return check(absf(gauge.needle.position.y-(-.163 if code==KEY_F else .163))<.002,"depth needle reaches actual landing")
+	return check(absf(gauge.needle.position.y-(-.163 if code==KEY_S else .163))<.002,"depth needle reaches actual landing")
 
 func try_spare() -> bool:
 	var r=c.five_day.underground.repair

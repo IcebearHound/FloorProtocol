@@ -153,8 +153,8 @@ func draw_pickup(key_name: String) -> bool:
 	if not check(not game.ui_block and not c.panel.visible and p.inventory.equipped!=key_name and p.inventory.available(key_name,p) and is_instance_valid(grip) and grip.visible and grip.item==key_name,"single pickup keeps movement and offers only the owned item: "+key_name):
 		print("GRIP_MISSING pending=",c.item_intro.pending," ui=",c.modal_key," gear=",p.inventory.equipped," shown=",c.item_intro.shown," cue=",grip.item if is_instance_valid(grip) else "absent")
 		return false
-	key(KEY_G); key(KEY_G,false); await step(10)
-	if not check(grip.raised and p.inventory.equipped==key_name and not game.ui_block,"G raises the real item in the world: "+key_name): return false
+	key(KEY_T); key(KEY_T,false); await step(10)
+	if not check(grip.raised and p.inventory.equipped==key_name and not game.ui_block,"T raises the real item in the world: "+key_name): return false
 	await step(30)
 	if key_name=="parcel":
 		return check(c.five_day.carrying(c.public,p.peer_id) and is_instance_valid(c.five_day.parcel) and c.five_day.parcel.visible,"same unique parcel remains in actual custody and has its world model")
@@ -731,7 +731,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if event=="E-01" and task_id=="radio":
 		if not await walk("original independent dawn radio",point("portable_radio")): return false
 		if not await aim_receiver_surface(): return false
-		if not check(c.five_day.hint(c.aim()).contains("[ E / F ]"),"actual dawn radio prompt advertises both record keys"): return false
+		if not check(c.five_day.hint(c.aim()).contains("[ E ]"),"actual dawn radio prompt advertises a single record key"): return false
 		await capture_endpoint("dawn-radio-prompt")
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.modal_key=="five_evac_record" and c.five_day.evacuation.record_key=="pipe" and c.Domestic.radio_location(c.public)=="bathroom","normal E opens dawn record and preserves placed receiver"): return false
@@ -777,8 +777,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			if not await walk_target("original stored medical card","five_lower_stock",c.five_day.approach("five_medical_surface")): return false
 			await aim(c.targets.five_lower_stock)
 			if not check(c.aim()=="five_lower_stock","normal ray selects reserve from original medical work position"): return false
-			key(KEY_F); key(KEY_F,false); await step(3)
-			if not check(c.modal_key=="five_lower_stock","normal F opens reserve for original medical card"): return false
+			key(KEY_Q); key(KEY_Q,false); await step(3)
+			if not check(c.modal_key=="five_lower_stock","normal Q opens reserve for original medical card"): return false
 			if not await actual_button("取回医疗图示卡"): return false
 			if not check(not c.panel.visible and c.get_meta("physical_pickup","")=="gear_take:medical_card","reserve selection waits for original card handoff"): return false
 			await aim(c.targets.five_lower_stock); key(KEY_E); key(KEY_E,false); await step(3)
@@ -918,8 +918,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 				if not p.inventory.busy(p): break
 				await step()
 		if task_id in ["batch","terminal","medical"]: await capture_endpoint("checkpoint-"+task_id)
-		key(KEY_F); key(KEY_F,false); await step(6)
-		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"F shows just this physical source: "+task_id): return false
+		key(KEY_Q); key(KEY_Q,false); await step(6)
+		if not check(c.panel.visible and c.modal_key=="five_evac_record" and c.field_panel.has_dock and c.five_day.evacuation.record_key==target_id,"Q shows just this physical source: "+task_id): return false
 		if task_id=="answer" and not await station_callback(): return false
 		await capture_endpoint("source-"+task_id)
 		if task_id=="batch" and OS.get_environment("FLOOR_PROTOCOL_COUNTER_PASS")=="1":
@@ -2364,8 +2364,8 @@ func charge_phone_if_low(minimum_level: float=25) -> bool:
 	var before: float=c.phone_power.level()
 	var fast=c.phone_power.rapid_limit(c.public,c.phone_power.state())>=85.
 	if fast:
-		key(KEY_F); key(KEY_F,false); await step(4)
-		if not check(c.phone_power.state().get("rapid",false),"F transfers reserve power at the actual pad"):return false
+		key(KEY_Q); key(KEY_Q,false); await step(4)
+		if not check(c.phone_power.state().get("rapid",false),"Q transfers reserve power at the actual pad"):return false
 		await capture_endpoint("emergency-charge")
 	for frame in 60*600:
 		if c.phone_power.level()>=85 or c.failure or p.downed or not c.phone_power.chargers_powered(c.public) or c.phone_power.state().get("source","")!=chosen: break
@@ -2701,7 +2701,7 @@ func fourth_day_lure_route():
 		if not await close_door(door): return
 	if not await Survival.bottle(self,"actual clear-house recovery before entrance repairs",45): return
 	if not await walk_target("retrieve real repair materials from lower storage","five_lower_stock",point("bath_storage")): return
-	await aim(c.targets.five_lower_stock); key(KEY_F); key(KEY_F,false); await step(3)
+	await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
 	for i in maxi(0,2-int(c.public.supplies.get("parts",0))):
 		if not await reserve_pickup("取出一份维修材料","parts"): return
 	if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
@@ -2821,7 +2821,7 @@ func fifth_day_blueprint_route():
 		if c.panel.visible: key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 	if c.public.five_day.event=="D5-01":
 		if not await walk("north window timber observation gap",point("living_window")): return
-		await aim(c.targets.five_siege_window); key(KEY_F); key(KEY_F,false); await step(3*60)
+		await aim(c.targets.five_siege_window); key(KEY_Q); key(KEY_Q,false); await step(3*60)
 		if not check(is_instance_valid(c.five_day.siege.peek) and c.five_day.siege.visible_count()>=3,"actual fixed timber gap sees deployed street crowd"): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		if not await wait_story_fact("D5-01","siege"): return
@@ -2833,7 +2833,7 @@ func fifth_day_blueprint_route():
 	if OS.get_environment("FLOOR_PROTOCOL_CONTINUOUS_STOP")=="D5-02": return
 	if not c.public.five_day.done.has("folder"):
 		if not await walk_target("original lower tool cabinet",c.five_day.underground.CABINET,point("blue_folder")): return
-		await aim(c.targets[c.five_day.underground.CABINET]); key(KEY_F); key(KEY_F,false); await step(120)
+		await aim(c.targets[c.five_day.underground.CABINET]); key(KEY_E); key(KEY_E,false); await step(120)
 		var u=c.five_day.underground
 		if not check(not c.panel.visible and u.drawer_ready(),"normal F slides out the real lower drawer with no menu"): return
 		await aim(u.archive.get_node("FolderFront"))
@@ -2869,7 +2869,7 @@ func fifth_day_blueprint_route():
 			if not await walk("separate lid fitting "+anchor,at): return
 			await aim(target)
 			if not check(c.aim()==anchor,"normal ray selects actual lid fitting: "+anchor): return
-			key(KEY_F); key(KEY_F,false); await step(3)
+			key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.five_day.underground.state().locks.size()==3,"actual three separate lid fittings inspected"): return
 		if c.public.five_day.event=="D5-02" and not await physical("lock"): return
 	check(c.public.five_day.event=="D5-03","actual cabinet, indicator, blueprint and three fittings lead to service-well maintenance")
@@ -2914,8 +2914,8 @@ func fifth_day_well_route():
 			if not check(c.public.five_day.items.get("well_tools",false),"normal E retrieves reachable obstruction before resumed maintenance route"): return
 		if not await home_dispenser_drink(): return
 		if not await walk("indoor service-side observation terminal",point("bypass_indicator")): return
-		await aim(c.targets.five_bypass_indicator); key(KEY_F); key(KEY_F,false); await step(3)
-		if not check(c.modal_key==u.watch.PANEL,"normal F opens actual well-mouth observation terminal"): return
+		await aim(c.targets.five_bypass_indicator); key(KEY_Q); key(KEY_Q,false); await step(3)
+		if not check(c.modal_key==u.watch.PANEL,"normal Q opens actual well-mouth observation terminal"): return
 		if not await operate_yard(u): return
 		key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 		var entry=point("home_door")
@@ -2945,7 +2945,7 @@ func fifth_day_well_route():
 		await aim(c.targets[lift.CONTROL]); key(KEY_Q); key(KEY_Q,false); await step(60)
 		if not check(lift.state().door<.01,"normal Q seals occupied maintenance cage"): return
 		if not await physical("cage",false): return
-		if not await lift_drive("surface to actual lower maintenance bank",KEY_F,geo.BOTTOM): return
+		if not await lift_drive("surface to actual lower maintenance bank",KEY_S,geo.BOTTOM): return
 		key(KEY_Q); key(KEY_Q,false); await step(60)
 		if not check(lift.state().door>.99 and not p.traversing,"normal Q opens lower seal and releases walking"): return
 		if not await walk_line("exit lower cage onto real maintenance landing",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z+1.15)): return
@@ -2980,7 +2980,7 @@ func fifth_day_well_route():
 		if not await physical(task): return
 		if task=="module": await capture_endpoint("well-module-seated")
 	if not await walk("lower well-mouth optical observation terminal",c.targets[u.watch.TARGET].get_parent().to_global(c.targets[u.watch.TARGET].get_meta("approach"))): return
-	await aim(c.targets[u.watch.TARGET]); key(KEY_F); key(KEY_F,false); await step(3)
+	await aim(c.targets[u.watch.TARGET]); key(KEY_Q); key(KEY_Q,false); await step(3)
 	if not await check_well_mouth(u): return
 	if not check(is_instance_valid(u.watch.feed) and u.watch.feed.texture!=null and float(c.public.total_time)-u.watch.displayed_at>=2,"actual lower terminal shows at least two-second-delayed optical well mouth"): return
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
@@ -2988,7 +2988,7 @@ func fifth_day_well_route():
 	if not await walk_line("re-enter lower maintenance cage",c.ORIGIN+Vector3(geo.CENTER.x,geo.BOTTOM,geo.CENTER.z)): return
 	await aim(c.targets[lift.CONTROL]); key(KEY_Q); key(KEY_Q,false); await step(60)
 	if not check(lift.state().door<.01,"normal Q reseals lower maintenance cage"): return
-	if not await lift_drive("actual lower bank to surface",KEY_C,geo.CENTER.y): return
+	if not await lift_drive("actual lower bank to surface",KEY_W,geo.CENTER.y): return
 	key(KEY_Q); key(KEY_Q,false); await step(60)
 	if not await walk_line("exit maintenance cage onto original surface lane",c.ORIGIN+geo.CENTER+Vector3(0,0,1.2)): return
 	if not c.public.five_day.items.get("well_tools",false):
@@ -3112,7 +3112,7 @@ func fifth_day_refuge_route():
 			elif c.five_day.preparation.reserve.total(c.model.data,"water")>0:
 				if int(c.model.data.supplies.get("water",0))<=0:
 					if not await walk_target("original bottle for critical dehydration","five_lower_stock",point("medical_surface")): return
-					await aim(c.targets.five_lower_stock); key(KEY_F); key(KEY_F,false); await step(3)
+					await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
 					if not await reserve_pickup("取出一份饮水","water"): return
 				if not await drink_water(65): return
 		if not await prepare_medical_supplies(): return
@@ -3148,8 +3148,8 @@ func fifth_day_refuge_route():
 				if not await walk_target("bedside care without spending water","five_patient",point("injured_player")): return
 				await aim(c.targets.five_patient)
 				if not check(c.aim()=="five_patient","normal ray selects original injured patient for posture care"): return
-				key(KEY_F); key(KEY_F,false); await step(4)
-				if not check(c.panel.visible and c.modal_key=="five_patient","normal F opens actual injury tag"): return
+				key(KEY_R); key(KEY_R,false); await step(4)
+				if not check(c.panel.visible and c.modal_key=="five_patient","normal R opens actual injury tag"): return
 				await capture_endpoint("medical-tag")
 				key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
 				if not check(not care.state().comfort and care.position_work.is_empty(),"inspecting and closing a tag never starts care"): return
@@ -3231,8 +3231,8 @@ func dawn_evacuation_route():
 			if not check(not c.five_day.underground.tools_line.body.visible and not c.public.five_day.world.reserve.gear.has("well_tools"),"dawn custody exposes only one original tool case"): return
 		if not c.public.five_day.done.has("observe"):
 			if not await walk("real double-gate hatch observation end",point("hatch_observation")): return
-			await aim(c.targets.five_evac_view); key(KEY_F); key(KEY_F,false); await step(3)
-			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2,"normal F opens two independent physical gate optics"): return
+			await aim(c.targets.five_evac_view); key(KEY_Q); key(KEY_Q,false); await step(3)
+			if not check(c.modal_key=="five_evac_record" and evacuation.observation.views.size()==2,"normal Q opens two independent physical gate optics"): return
 			await step(48)
 			var channels=evacuation.observation.channels
 			key(KEY_2); key(KEY_2,false); await step(12)
@@ -3380,8 +3380,8 @@ func medical_guidance_fallback() -> bool:
 	if not await walk("clean medical surface for interrupted nurse call",point("medical_surface")): return false
 	await aim(c.targets.five_medical_surface)
 	if not check(c.aim()=="five_medical_surface","normal ray selects real care surface for backup guidance"): return false
-	key(KEY_F); key(KEY_F,false); await step(3)
-	if not check(c.panel.visible and c.modal_key=="five_medical_surface","normal F opens actual treatment guidance panel"): return false
+	key(KEY_Q); key(KEY_Q,false); await step(3)
+	if not check(c.panel.visible and c.modal_key=="five_medical_surface","normal Q opens actual treatment guidance panel"): return false
 	if not await actual_button("通话中断，改用已带回的图示卡"): return false
 	print("GUIDANCE progress before=",progress," after=",c.model.data.five_day.holds.get("dress",{}).get("progress",0)," guidance=",care.state().guidance)
 	if not check(care.state().guidance=="card" and care.state().opened==before.opened and care.state().consumed==before.consumed and c.five_day.preparation.reserve.state().gear.get("medical_kit",false)==kit and c.public.five_day.injury.token==token and c.public.five_day.injury.get("used",[])==used and absf(float(c.model.data.five_day.holds.get("dress",{}).get("progress",0))-progress)<.001,"actual guidance button preserves same patient, partial dressing, opened kit and unspent supplies"): return false
@@ -3773,7 +3773,7 @@ func refuge_device(kind: String) -> bool:
 	if kind in ["radio","correction"]:
 		if not await aim_receiver_surface(): return false
 	else: await aim(c.five_day.station_target(station))
-	key(KEY_Q if kind=="archive" else KEY_F); key(KEY_Q if kind=="archive" else KEY_F,false); await step(3)
+	key(KEY_Q if kind=="archive" else KEY_E); key(KEY_Q if kind=="archive" else KEY_E,false); await step(3)
 	if kind=="radio" and c.modal_key=="five_refuge_radio" and c.five_day.refuge_radio.page=="correction":
 		if not await actual_button("复查先前待命记录"): return false
 	if not check(c.modal_key=="five_refuge_radio" and c.five_day.refuge_radio.page==kind,"normal key opens actual device record: "+kind): return false
@@ -3821,7 +3821,7 @@ func actual_button(text: String) -> bool:
 func reserve_pickup(text: String,item: String) -> bool:
 	if not await acknowledge_items(): return false
 	if not c.panel.visible:
-		await aim(c.targets.five_lower_stock); key(KEY_F); key(KEY_F,false); await step(3)
+		await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
 	if not check(c.panel.visible and c.modal_key=="five_lower_stock","actual reserve panel is open before selecting "+item): return false
 	var carried=int(c.public.supplies.get(item,0))
 	var stored=int(c.public.five_day.world.reserve.goods.get(item,0))
@@ -3927,8 +3927,8 @@ func refuge_alarm() -> bool:
 		if not await walk_target("bathroom stored alarm battery","five_lower_stock",point("bath_storage")): return false
 		await aim(c.targets.five_lower_stock)
 		if not check(c.aim()=="five_lower_stock","normal ray selects bathroom battery reserve"): return false
-		key(KEY_F); key(KEY_F,false); await step(3)
-		if not check(c.panel.visible and c.modal_key=="five_lower_stock","normal F opens actual alarm battery reserve"): return false
+		key(KEY_Q); key(KEY_Q,false); await step(3)
+		if not check(c.panel.visible and c.modal_key=="five_lower_stock","normal Q opens actual alarm battery reserve"): return false
 		var stored_before=int(c.five_day.preparation.reserve.state().goods.get("battery",0))
 		var carried_before=int(c.model.data.supplies.get("battery",0))
 		if not await reserve_pickup("取出一份备用电池","battery"): return false
@@ -3941,8 +3941,8 @@ func refuge_alarm() -> bool:
 		if c.public.five_day.world.well_aid.alarm_on:
 			key(KEY_E); key(KEY_E,false); await step(3)
 			if not check(not c.public.five_day.world.well_aid.alarm_on,"normal E stops exterior sound before battery replacement"): return false
-	key(KEY_F); key(KEY_F,false); await step(3)
-	if not check(c.panel.visible and c.modal_key=="five_fixed_alarm","normal F inspects actual alarm device"): return false
+	key(KEY_Q); key(KEY_Q,false); await step(3)
+	if not check(c.panel.visible and c.modal_key=="five_fixed_alarm","normal Q inspects actual alarm device"): return false
 	if float(c.public.five_day.world.preparation.get("alarm_energy",0))<=50:
 		var before=int(c.model.data.supplies.get("battery",0))
 		if not await actual_button("更换备用电池"): return false
@@ -3981,7 +3981,7 @@ func preparation_stock() -> bool:
 			print("LATCH ",p.inventory.equipped," / ",reserve.hint()," prompt ",c.prompt.text)
 			if not check(c.aim()=="five_lower_stock" and reserve.hint().begins_with("[ 按住 E ]") and c.prompt.text==reserve.hint() and not c.panel.visible,"only the stock shortage offers a direct hold"): return false
 		else:
-			key(KEY_F); key(KEY_F,false); await step(6); await process_frame
+			key(KEY_Q); key(KEY_Q,false); await step(6); await process_frame
 			var scroll=c.panel_body.get_parent()
 			if not check(c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"manifest fits all current gear without scrolling"): return false
 		await capture_endpoint("reserve-"+current_endpoint())
@@ -4023,8 +4023,8 @@ func preparation_stock() -> bool:
 		if not check(c.aim()=="five_lower_stock","normal ray selects storage with original radio in hands"): return false
 		key(KEY_E); key(KEY_E,false); await step(3)
 		if not check(c.Domestic.radio_location(c.public)=="bathroom" and c.public.five_day.world.reserve.radio_cell and reserve.total(c.public,"battery")==cells_before-1,"actual E places original radio and installs exactly one independent cell"): return false
-	await aim(c.targets.five_lower_stock); key(KEY_F); key(KEY_F,false); await step(3)
-	if not check(c.panel.visible and c.modal_key=="five_lower_stock","actual F opens lower bathroom stock panel"): return false
+	await aim(c.targets.five_lower_stock); key(KEY_Q); key(KEY_Q,false); await step(3)
+	if not check(c.panel.visible and c.modal_key=="five_lower_stock","actual Q opens lower bathroom stock panel"): return false
 	if not c.public.five_day.world.reserve.radio_cell and not await actual_button("放置收音机并装入一节独立电池"): return false
 	if not check(c.five_day.preparation.reserve.guard().is_empty(),"actual deposited goods, medical kit, portable power and independently powered radio satisfy reserve"): return false
 	await capture_endpoint("preparation-stored-reserve")
@@ -4419,8 +4419,8 @@ func inspect_station(station: String):
 			if c.aim()==c.five_day.underground.CABINET: selected=true; break
 		mark.queue_free()
 		if not check(selected,"actual ordinary ray can select original blueprint cabinet"): return
-		key(KEY_F); key(KEY_F,false); await step(120)
-		if not check(c.panel.visible and rig.opening>.9,"actual normal F opens original blueprint cabinet lower drawer"): return
+		key(KEY_E); key(KEY_E,false); await step(120)
+		if not check(c.panel.visible and rig.opening>.9,"actual normal E opens original blueprint cabinet lower drawer"): return
 		if not await actual_button("取出旧检修图纸"): return
 		check(c.public.five_day.done.has("folder") and c.public.five_day.items.get("blueprint",false),"actual lower drawer supplies old blueprint through guarded production action")
 		await capture_endpoint("blue-folder-extracted")

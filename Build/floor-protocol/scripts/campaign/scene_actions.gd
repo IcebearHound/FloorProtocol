@@ -1,8 +1,8 @@
 extends RefCounted
-## World interactions keep their shortcuts; conversations use a shared choice menu.
+## Primary actions stay on E. More than one alternate uses the existing field panel.
 const Water=preload("res://scripts/campaign/dispenser_meter.gd")
-const KEYS=[KEY_E,KEY_Q,KEY_C,KEY_V,KEY_Z,KEY_X,KEY_H,KEY_J,KEY_K,KEY_L,KEY_U,KEY_O,KEY_P,KEY_Y]
-const NAMES=["E","Q","C","V","Z","X","H","J","K","L","U","O","P","Y"]
+const KEYS=[KEY_E,KEY_Q]
+const NAMES=["E","Q"]
 var c
 var gathering=false
 var options=[]
@@ -124,8 +124,8 @@ func hints(key: String) -> String:
 	if is_instance_valid(cabinet):
 		CabinetPolicy.apply(cabinet)
 		if cabinet.can_hide and c.five_day.enabled() and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()):
-			return "[ J ] 放下包裹后可躲藏"
-		return "[ Q ] 进入躲藏" if cabinet.can_hide else "[ E / C ] 储物" if CabinetPolicy.storage(key) else "[ E ] 检修柜" if CabinetPolicy.network(key) else ""
+			return "[ G ] 放下包裹后可躲藏"
+		return "[ Q ] 进入躲藏" if cabinet.can_hide else "[ E ] 储物" if CabinetPolicy.storage(key) else "[ E ] 检修柜" if CabinetPolicy.network(key) else ""
 	if key.begins_with("access_"):
 		if c.access.shafts.has(str(c.targets[key].get_meta("shaft",""))): return "同伴正在爬梯"
 		return "[ E ] "+str(c.targets[key].get_meta("title","使用梯道"))
@@ -133,13 +133,13 @@ func hints(key: String) -> String:
 	if key=="duty_partition":
 		return "[ E ] 敲门" if is_instance_valid(c.elevator.landing_door) and c.elevator.landing_door.reachable(c,c.game.local_player) else ""
 	if key=="lift_control": return "[ E ] 选择楼层"
-	if key=="records" and talking.is_empty(): return "[ 鼠标左键 / E ] 与保安核对登记"
+	if key=="records" and talking.is_empty(): return "[ E ] 与保安核对登记"
 	if key=="bath_window":
 		match c.spiderbot.window_action(station):
 			"open": return "[ E ] 开窗"
 			"close": return "[ E ] 关窗"
 			"window_out": return "[ E ] 关窗  [ Q ] 放出机器狗"
-			"window_in": return "[ E ] 关窗  [ C ] 收回机器狗"
+			"window_in": return "[ E ] 关窗  [ Q ] 收回机器狗"
 		return ""
 	if station in c.door_keys():
 		if c.State.FiveDay.refuge_door_locked(c.public,station): return ""
@@ -156,12 +156,9 @@ func hints(key: String) -> String:
 		if key!="home_door": return "[ E ] 开关门"
 		var held=c.five_day.enabled() and c.five_day.latch_held(c.public,station)
 		var door_text="[ E ] 试门" if held else "[ E ] 开关门"
-		var house=c.Layout.house_for_key(station)
-		if c.public.get("phone_orders",[]).any(func(o):return o.get("status","")=="door" and o.get("house","HouseA")==house):
-			door_text+="  [ V ] 签收快递"
-		if offer_peephole(station):
-			door_text+="  [ Q ] 看猫眼"
-			if c.State.can_reinforce_frame(c.public,house): door_text+="  [ C ] 加固门框"
+		if offer_peephole(station): door_text+="  [ Q ] 看猫眼"
+		var extras=door_options(station)
+		if not extras.is_empty(): door_text+="  [ R ] "+(extras[0].text if extras.size()==1 else "门口事务")
 		return door_text
 	if station in c.Fruit.TARGETS: return c.Fruit.hint(c,station)
 	if key=="fridge": return "[ E ] 打开冰箱"
@@ -173,6 +170,7 @@ func hints(key: String) -> String:
 	if key=="errand_cargo": return "[ E ] 接手现场货物"
 	if conversation(key) and talking.is_empty(): return "[ E ] 交谈"
 	var actions=collect(station); var parts=[]
+	if actions.size()>KEYS.size(): return "[ E ] "+actions[0].text+"   [ Q ] 更多操作"
 	for i in range(mini(actions.size(),KEYS.size())): parts.append("[ %s ] %s"%[NAMES[i],actions[i].text])
 	return "   ".join(parts)+( "\n[ Esc ] 结束交谈" if not talking.is_empty() else "")
 
@@ -191,11 +189,9 @@ func input(event: InputEvent) -> bool:
 			elif key==KEY_SPACE:
 				if textbox.complete(): c.game.sound.ui("tab")
 		return true
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT and not c.game.ui_block and c.aim()=="records":
-		begin("records"); return true
 	if not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in KEYS: return false
+	if code not in KEYS and code!=KEY_R: return false
 	if c.game.ui_block and talking.is_empty(): return false
 	var key=talking if not talking.is_empty() else c.aim()
 	var base=c.Layout.base_key(key)
@@ -203,10 +199,10 @@ func input(event: InputEvent) -> bool:
 	var cabinet=c.wardrobe.cabinets.rig(key)
 	if is_instance_valid(cabinet):
 		CabinetPolicy.apply(cabinet)
-		if code in [KEY_E,KEY_C] and CabinetPolicy.storage(key): c.wardrobe.cabinets.open_storage(key); return true
+		if code==KEY_E and CabinetPolicy.storage(key): c.wardrobe.cabinets.open_storage(key); return true
 		if code==KEY_E and CabinetPolicy.network(key): c.request("cabinet","toggle",key); return true
 		if code==KEY_Q and cabinet.can_hide: c.request("cabinet","hide",key); return true
-		if cabinet.can_hide and code in [KEY_E,KEY_C,KEY_V]: return true
+		if cabinet.can_hide and code==KEY_E: return true
 		return false
 	if key=="duty_partition":
 		if code==KEY_E and is_instance_valid(c.elevator.landing_door) and c.elevator.landing_door.reachable(c,c.game.local_player):
@@ -216,21 +212,26 @@ func input(event: InputEvent) -> bool:
 	if key=="lift_control":
 		if code==KEY_E: c.open_panel("lift_control"); return true
 		return false
-	if code==KEY_J and c.Household.carrying(c.public,c.game.multiplayer.get_unique_id()) and talking.is_empty(): c.request("home_drop"); return true
 	if key in c.door_keys():
 		if base=="bath_window":
 			var action=c.spiderbot.window_action(key)
 			if code==KEY_E and not action.is_empty(): c.request_door(key); return true
-			if (code==KEY_Q and action=="window_out") or (code==KEY_C and action=="window_in"):
+			if code==KEY_Q and action in ["window_out","window_in"]:
 				c.request("spider",action,key); return true
 			return false
 		if code==KEY_E: c.request_door(key); return true
-		if base=="home_door" and code==KEY_V: c.request("delivery_claim","",key); return true
+		if base=="home_door" and code==KEY_R:
+			var extras=door_options(key)
+			if extras.size()>1: open_choices(key,extras)
+			elif not extras.is_empty(): c.request(extras[0].action,"",key)
+			return not extras.is_empty()
 		if code==KEY_Q and c.Layout.active(c):
 			var job=c.State.Jobs.door_job(c.public,key)
 			if not job.is_empty(): c.request("job_visit",job,key); return true
-		if base=="home_door" and code==KEY_Q and c.near_peephole(): c.open_panel(c.peephole_key()); return true
-		if base=="home_door" and code==KEY_C and c.near_peephole() and c.State.can_reinforce_frame(c.public,c.Layout.house_for_key(key)): c.request("reinforce","",key); return true
+		if base=="home_door" and code==KEY_Q and offer_peephole(key):
+			if c.five_day.enabled(): begin(c.peephole_key())
+			else: c.open_panel(c.peephole_key())
+			return true
 		return false
 	if base=="bath_storage" and code==KEY_E: c.open_panel(key); return true
 	if base=="journal" and code==KEY_E:
@@ -261,9 +262,41 @@ func input(event: InputEvent) -> bool:
 		return false
 	var index=KEYS.find(code)
 	if index>=0:
-		collect(key)
+		collect(key,true)
+		if code==KEY_Q and options.size()>KEYS.size():
+			open_choices(key,options.slice(1)); return true
 		if index<options.size(): execute(index); return true
 	return false
+
+func door_options(key: String) -> Array:
+	var house=c.Layout.house_for_key(key)
+	var rows=[]
+	if c.public.get("phone_orders",[]).any(func(o):return o.get("status","")=="door" and o.get("house","HouseA")==house):
+		rows.append({"text":"签收快递","action":"delivery_claim","station":key,"value":""})
+	if offer_peephole(key) and c.State.can_reinforce_frame(c.public,house):
+		rows.append({"text":"加固门框","action":"reinforce","station":key,"value":""})
+	return rows
+
+func open_choices(station: String,rows: Array):
+	c.open_panel("field_choices")
+	c.heading(str(c.targets[station].get_meta("title","选择操作")))
+	for row in rows:
+		c.field_panel.verb(c,row.text,row.action,choose_action.bind(station,choice_id(row)))
+	c.field_panel.finish(c)
+
+func choose_action(station: String,identity: String):
+	if not c.panel.visible or c.modal_key!="field_choices": return
+	c.close_panel()
+	if c.aim()!=station: return
+	# The host may have changed stock while the panel was open. Never
+	# substitute a different operation just because it moved up one row.
+	if c.Layout.base_key(station)=="home_door":
+		for row in door_options(station):
+			if choice_id(row)==identity: c.request(row.action,"",station); return
+		return
+	collect(station,true)
+	for index in options.size():
+		if choice_id(options[index])==identity: execute(index); return
 
 func execute(index: int):
 	var action=options[index].duplicate()

@@ -125,7 +125,7 @@ func request(id: int,action: String):
 
 func guard(id: int) -> String:
 	if state().is_empty() or not state().deployed: return "街面情况尚未看清。"
-	if float(state().observed.get(c.member_tokens.get(id,""),0))<2: return "按 F 从封板观察缝看清屋外情况。"
+	if float(state().observed.get(c.member_tokens.get(id,""),0))<2: return "按 Q 从封板观察缝看清屋外情况。"
 	return ""
 
 func tick(delta: float):

@@ -7,5 +7,5 @@ func route():
 	await capture_endpoint("stowed")
 	if not await take_out_owned("parcel"): return
 	await step(25)
-	if not check("J 放下包裹" in c.handbook.quickbar.text and "放下包裹" not in c.prompt.text and c.five_day.parcel.is_visible_in_tree(),"held HUD follows the actual visible parcel"): return
+	if not check("G 放下包裹" in c.handbook.quickbar.text and "放下包裹" not in c.prompt.text and c.five_day.parcel.is_visible_in_tree(),"held HUD follows the actual visible parcel"): return
 	await capture_endpoint("held")

@@ -55,12 +55,12 @@ static func standby(q) -> bool:
 	var c=q.c; var radio=c.five_day.refuge_radio
 	var f=c.model.data.five_day; var start=c.model.data.total_time
 	await q.step(12)
-	if not q.check(c.aim()=="pipe" and c.five_day.hint("pipe").contains("[ F ] 加速守听") and radio.signal_strip.kind=="wait" and radio.signal_strip.visible,"countdown and deliberate shortcut at the real receiver"): return false
+	if not q.check(c.aim()=="pipe" and c.five_day.hint("pipe").contains("[ Q ] 加速守听") and radio.signal_strip.kind=="wait" and radio.signal_strip.visible,"countdown and deliberate shortcut at the real receiver"): return false
 	if not q.check(c.icon_hints.is_visible_in_tree() and c.icon_hints.signature.contains("加速守听") and c.icon_hints.get_child_count()==2,"both real shortcut chips survive after the radio task disappears"):return false
 	if not q.check(c.notice.text!=c.State.FiveDay.find_task(c.public,"radio").title,"no duplicate receipt under the existing task readback"):return false
 	await q.capture_endpoint("wait-hud")
-	q.key(KEY_F); q.key(KEY_F,false); await q.step(18)
-	if not q.check(radio.band.watching and radio.sessions[1].watch and Band.parts(f)==0 and not radio.deck.memory.visible,"F commits only a wait; no hidden fragment awarded"):return false
+	q.key(KEY_Q); q.key(KEY_Q,false); await q.step(18)
+	if not q.check(radio.band.watching and radio.sessions[1].watch and Band.parts(f)==0 and not radio.deck.memory.visible,"Q commits only a wait; no hidden fragment awarded"):return false
 	var elapsed=f.elapsed
 	await q.step(34)
 	if not q.check(f.elapsed-elapsed>2.9,"public channel compresses the gap"):return false

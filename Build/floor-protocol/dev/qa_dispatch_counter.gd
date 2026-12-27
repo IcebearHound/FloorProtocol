@@ -36,7 +36,7 @@ func remote_view():
 
 func draw_after_timeout() -> bool:
 	var cue=c.item_intro.grip
-	if not check(is_instance_valid(cue) and cue.visible and cue.item=="parcel","start with the usual G shortcut"): return false
+	if not check(is_instance_valid(cue) and cue.visible and cue.item=="parcel","start with the usual T shortcut"): return false
 	var until=Time.get_ticks_msec()+8400
 	while cue.visible and Time.get_ticks_msec()<until: await step(4)
 	if not check(not cue.visible and cue.item.is_empty() and c.five_day.dispatch.pending==p.peer_id,"after the real shortcut expires the same package stays offered"): return false
@@ -47,9 +47,9 @@ func draw_after_timeout() -> bool:
 	var before=p.inventory.serial
 	key(KEY_E);key(KEY_E,false)
 	key(KEY_E);key(KEY_E,false)
-	key(KEY_G);key(KEY_G,false)
+	key(KEY_T);key(KEY_T,false)
 	await step(42)
-	return check(p.inventory.serial==before+1 and p.inventory.equipped=="parcel" and not c.panel.visible and c.actions.talking.is_empty(),"one draw through the inventory despite a second E and G; no unrelated dialogue")
+	return check(p.inventory.serial==before+1 and p.inventory.equipped=="parcel" and not c.panel.visible and c.actions.talking.is_empty(),"one draw through the inventory despite a second E and T; no unrelated dialogue")
 
 func transfer():
 	var spring=c.five_day.dispatch.balance
@@ -165,9 +165,9 @@ func route():
 	if not check(c.aim()=="parcel_desk" and c.five_day.counter_box.get_parent()==c.targets.parcel_desk,"original carton still aims at the physical counter"): return
 	await capture_endpoint("counter-101")
 	if not await physical("parcel",false): return
-	key(KEY_J); key(KEY_J,false); await step(14)
-	if not check(c.public.five_day.world.cargo.holder==0 and box.visible and c.five_day.moving_parcel.collision_layer==4 and c.five_day.dispatch.pending==0,"J sets down the same box and exposes only the actual pickup"): return
-	check(c.handbook.destination()=="five_cargo" and "捡起" in c.goal_text(),"J routes to the single ground pickup")
+	key(KEY_G); key(KEY_G,false); await step(14)
+	if not check(c.public.five_day.world.cargo.holder==0 and box.visible and c.five_day.moving_parcel.collision_layer==4 and c.five_day.dispatch.pending==0,"G sets down the same box and exposes only the actual pickup"): return
+	check(c.handbook.destination()=="five_cargo" and "捡起" in c.goal_text(),"G routes to the single ground pickup")
 	await aim(c.five_day.moving_parcel)
 	if not check(c.aim()=="five_cargo","the dropped carton can be selected next to the dispatch counter"): return
 	key(KEY_E); key(KEY_E,false); await step(12)

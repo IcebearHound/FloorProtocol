@@ -4,8 +4,6 @@ extends Control
 const GOLD=Color("ffcf91")
 const WHITE=Color("f1ecdf")
 const QUIET=Color("b8b6ac")
-const KEYS=[KEY_E,KEY_F,KEY_C,KEY_V]
-const CAPS=["E","F","C","V"]
 var camera: Camera3D
 var choices
 var phone=false
@@ -139,7 +137,7 @@ func _draw():
 	var x=(size.x-total-70.*(count-1))*.5
 	for i in count:
 		var row=choices.rows[i]
-		action(x,y,CAPS[i],row.text,i,i==choices.selected and hovered>=-1,row.get("disabled",false))
+		action(x,y,"E" if count==1 else str(i+1),row.text,i,i==choices.selected and hovered>=-1,row.get("disabled",false))
 		x+=117.+font.get_string_size(row.text,HORIZONTAL_ALIGNMENT_LEFT,-1,23).x
 
 func activate(index: int):
@@ -159,9 +157,9 @@ func input(event: InputEvent) -> bool:
 		if key==KEY_TAB and phone: activate(-4); return true
 		if key in [KEY_LEFT,KEY_RIGHT]:
 			choices.move_selection(-1 if key==KEY_LEFT else 1); return true
-		var index=KEYS.find(key)
-		if index>=0:
-			if index<choices.rows.size() and str(choices.rows[index].id)!="__end": activate(index)
+		if key==KEY_E:
+			var index=0 if choices.rows.size()==2 else choices.selected
+			if index>=0 and index<choices.rows.size() and str(choices.rows[index].id)!="__end": activate(index)
 			return true
 	if event is InputEventMouseMotion or event is InputEventMouseButton:
 		var at=get_global_transform_with_canvas().affine_inverse()*event.position

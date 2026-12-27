@@ -43,8 +43,8 @@ func route():
 		if not check(ledger.visit.checked and c.actions.textbox.speaker.text=="驿站 · 电话","E calls original station"): return
 		await capture_endpoint("callback-"+kind)
 		if kind=="food":
-			key(KEY_F); key(KEY_F,false); await step(23)
-			if not check(row.status=="station","F rejects and retains existing bill"): return
+			key(KEY_2); key(KEY_2,false); await step(23)
+			if not check(row.status=="station","2 rejects and retains existing bill"): return
 			await exit_dialogue()
 			if not await wait_actor(Module.ACTOR,"left"): return
 			await step(35)
@@ -70,7 +70,7 @@ func at_counter(del,row: Dictionary):
 	await capture_endpoint("desk")
 	if not check(row.get("station_examined",false),"physical label at the counter can be seen"): return
 	print("PICKUP ",c.aim()," offset ",del.station_label.global_position-c.targets[Module.PICKUP].global_position," facing ",del.station_label.global_basis.z.normalized().dot((p.camera.global_position-del.station_label.global_position).normalized()))
-	key(KEY_F); key(KEY_F,false); await step(18)
+	key(KEY_Q); key(KEY_Q,false); await step(18)
 	if not check(c.panel.visible and c.modal_key==Module.PICKUP,"read full slip from the actual label"): return
 	await capture_endpoint("paper")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(6)

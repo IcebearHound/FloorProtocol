@@ -488,7 +488,7 @@ func next_step() -> Dictionary:
 	if not s.dirty_separated: return preparation_step(f,layout,carrying)
 	if carrying!="" and not (carrying=="water" and comfort_ready(c.public)):
 		return {"key":"five_medical_surface","title":"把用品放在绿灯下"}
-	if s.lamp_fixed and float(s.light_seconds)<=0: return {"key":"five_medical_lamp","title":"按 F 给手电换电池"}
+	if s.lamp_fixed and float(s.light_seconds)<=0: return {"key":"five_medical_lamp","title":"按 Q 给手电换电池"}
 	if not f.done.has("light") or (not s.lamp_fixed and not s.consumed and c.game.players.size()==1):
 		return {"key":"five_medical_lamp","title":"在黄夹子上固定手电"}
 	if not s.consumed:

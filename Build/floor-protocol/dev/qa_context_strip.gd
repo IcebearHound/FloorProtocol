@@ -12,7 +12,7 @@ func run():
 	var strip=preload("res://scripts/campaign/context_icons.gd").new(); strip.source=label; screen.add_child(strip)
 	var caption=Panel.new(); caption.position=Vector2(200,575); caption.size=Vector2(1040,162); screen.add_child(caption); strip.caption=caption
 	var modal=Panel.new(); screen.add_child(modal); modal.hide(); strip.modal=modal
-	label.text="[ E ] 反向操作 · 请让开门板滑动路径  [ Q ] 猫眼 / 询问  [ C ] 加固门框"
+	label.text="[ E ] 反向操作 · 请让开门板滑动路径  [ Q ] 猫眼 / 询问  [ R ] 加固门框"
 	for i in 4: await process_frame
 	check(strip.visible and not label.visible and strip.get_child_count()==3,"three distinct key hints")
 	check(strip.get_child(0).text.contains("请让开门板滑动路径") and strip.get_child(1).text.contains("猫眼 / 询问"),"warning and alternate meaning not truncated")

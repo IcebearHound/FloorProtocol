@@ -104,7 +104,7 @@ func input(event: InputEvent) -> bool:
 	if id==int(f.injury.get("actor",0)):
 		if code==KEY_H and event.pressed and not event.echo:
 			h.c.request("five_hatch_escape","mode_direction" if s.get("escape",{}).get("mode","")=="hold" else "mode_hold","")
-		return code in CODES or code in [KEY_DOWN,KEY_H,KEY_E,KEY_Q,KEY_F,KEY_TAB,KEY_B,KEY_I,KEY_C,KEY_R,KEY_J,KEY_V,KEY_SPACE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8]
+		return code in CODES or code in [KEY_DOWN,KEY_H,KEY_E,KEY_Q,KEY_F,KEY_TAB,KEY_B,KEY_G,KEY_C,KEY_R,KEY_J,KEY_V,KEY_SPACE,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6,KEY_7,KEY_8]
 	if code not in [KEY_E,KEY_Q]: return false
 	if not event.pressed and code==aid_key:
 		aid_key=0; send_effort("",0.)

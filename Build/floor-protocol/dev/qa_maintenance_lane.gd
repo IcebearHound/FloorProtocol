@@ -57,8 +57,8 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if ok and task_id=="steps":
 		p.yaw=0.; p.pitch=-.45; await step(18)
 		check(not ev.route.phantom.visible and lane.relays.all(func(bulb): return bulb.emission==lane.GREEN),"the last knock clears the grille")
-		key(KEY_J); key(KEY_J,false); await step(10)
-		if not check(ev.route.state().cargo.mode=="ground" and p.inventory.equipped=="none" and not c.panel.visible,"J sets the original case on the dry bank and frees the hand"): return false
+		key(KEY_G); key(KEY_G,false); await step(10)
+		if not check(ev.route.state().cargo.mode=="ground" and p.inventory.equipped=="none" and not c.panel.visible,"G sets the original case on the dry bank and frees the hand"): return false
 		await aim(c.targets.five_evac_cargo)
 		if not check(absf(p.pitch)<=1.4 and c.aim()=="five_evac_cargo","the dropped case is reachable with the normal vertical look limit"): return false
 		key(KEY_E); key(KEY_E,false); await step(4)

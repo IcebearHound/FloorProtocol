@@ -564,7 +564,7 @@ func _physics_process(delta):
 	var guided=route!=null and route.solo_rail(self)
 	var partner=route.pair.partner(self) if route else null
 	crouching=stance.wants(self,can_move,guided,partner!=null)
-	badge = can_move and not monitor and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
+	badge = can_move and not monitor and inventory.available("badge",self) and (Input.is_action_pressed("badge") or game.state.get("elapsed",0)<badge_until)
 	var input = Input.get_vector("left","right","forward","back") if can_move else Vector2.ZERO
 	var request_run=pace.wants(game.tap_to_run,can_move and not crouching and not monitor and not badge,input,delta)
 	var run=request_run and not sprint_exhausted and stamina>0
@@ -771,6 +771,7 @@ func retry_step_from_above(motion: Vector3,height: float) -> bool:
 
 func aim_target() -> String:
 	if not local or not camera or captured or death_until>game.state.get("elapsed",0): return ""
+	if not game.ground.target(self).is_empty(): return ""
 	var from=camera.global_position
 	var to=from-camera.global_basis.z*4.6
 	var query=PhysicsRayQueryParameters3D.create(from,to,13)

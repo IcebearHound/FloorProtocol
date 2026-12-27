@@ -170,7 +170,7 @@ func build(box):
 	label(self,"避难储备",Vector2(91,24),Vector2(112,40),23,INK,HORIZONTAL_ALIGNMENT_CENTER)
 	label(self,"一楼   /   %d 人"%c.game.players.size(),Vector2(224,24),Vector2(139,40),18,ASH)
 	label(self,"物资   %02d  /  %d"%[used,box.CAPACITY],Vector2(476,24),Vector2(186,40),18,PAPER,HORIZONTAL_ALIGNMENT_RIGHT)
-	keycap("合上    F",Vector2(689,24),Vector2(105,42),c.close_panel)
+	keycap("合上    Q",Vector2(689,24),Vector2(105,42),c.close_panel)
 	detail=label(self,"",Vector2(48,extent.y-83),Vector2(566,47),20,PAPER)
 	hint=label(self,"",Vector2(607,extent.y-83),Vector2(190,47),18,OCHRE,HORIZONTAL_ALIGNMENT_RIGHT)
 	var latch=ORIGIN+Vector2(3,tiers-1)*PITCH

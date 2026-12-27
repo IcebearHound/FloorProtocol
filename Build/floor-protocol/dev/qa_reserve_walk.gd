@@ -5,10 +5,10 @@ const Items=preload("res://scripts/campaign/physical_items.gd")
 func sheet() -> bool:
 	await aim(c.targets.five_lower_stock)
 	if not check(c.aim()=="five_lower_stock","reserve selected by ordinary camera ray"): return false
-	key(KEY_F); key(KEY_F,false); await step(6); await process_frame
+	key(KEY_Q); key(KEY_Q,false); await step(6); await process_frame
 	var scroll=c.panel_body.get_parent()
 	print("SHEET_LAYOUT ",c.panel.size," body=",c.panel_body.size," visible=",scroll.size," v=",scroll.get_v_scroll_bar().visible)
-	return check(c.panel.visible and c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"F shows the entire storage manifest in one view")
+	return check(c.panel.visible and c.modal_key=="five_lower_stock" and not scroll.get_v_scroll_bar().visible and c.panel_body.size.x<=scroll.size.x+1,"Q shows the entire storage manifest in one view")
 
 func fill(stop_after: int=0) -> bool:
 	var box=c.five_day.preparation.reserve; var seen=[]; var captured=false
@@ -46,7 +46,7 @@ func route():
 	if direct:
 		await aim(c.targets.five_lower_stock); await step(4)
 		print("LATCH ",p.inventory.equipped," / ",box.hint()," prompt ",c.prompt.text)
-		if not check(c.aim()=="five_lower_stock" and box.hint().begins_with("[ 按住 E ]") and c.prompt.text==box.hint() and not c.panel.visible,"physical latch offers direct hold and F before opening the manifest"): return
+		if not check(c.aim()=="five_lower_stock" and box.hint().begins_with("[ 按住 E ]") and c.prompt.text==box.hint() and not c.panel.visible,"physical latch offers direct hold and Q before opening the manifest"): return
 		await capture_endpoint("latch")
 		var untouched=box.state().duplicate(true); var held=p.inventory.equipped
 		key(KEY_E,true,true); key(KEY_E,false,true); await step(30)
@@ -87,7 +87,7 @@ func route():
 	if not check(not c.panel.visible and c.get_meta("physical_pickup","")=="take:water" and s.goods.water==2,"Enter stages the bottle without consuming stock"): return
 	if not await sheet(): return
 	if not check(not c.has_meta("physical_pickup"),"reopening the case cancels the pickup"): return
-	key(KEY_F); key(KEY_F,false); await step(4)
+	key(KEY_Q); key(KEY_Q,false); await step(4)
 	if not await physical("cache",false): return
 	if interrupt:
 		if not await reserve_pickup("取出一份饮水","water"): return

@@ -138,15 +138,15 @@ func missing_skin_release_regression() -> bool:
 	if not check(route.case.get_instance_id()==case_instance and route.carrying(c.public,id) and route.live_player(p,true) and hands.fresh() and route.cargo_acquire>0 and hitch_stock_snapshot()==stock,"ordinary E restores the same original box with a fresh hand receipt"):
 		store_hitch_release_evidence(evidence); return false
 	# Changing slots packs the box, it is not a drop. The holder must still
-	# explicitly use J to release it, even while an original is in hand.
+	# explicitly use G to release it, even while an original is in hand.
 	if not await take_out_owned("blueprint"):
 		store_hitch_release_evidence(evidence); return false
 	await step(35)
 	var packed=route.state().cargo
 	ok=check(p.inventory.equipped=="blueprint" and route.carrying(c.public,id) and not route.case.visible and packed.holder==token and route.case.get_instance_id()==case_instance and hitch_stock_snapshot()==stock,"equipping the original drawing keeps the same conserved box packed") and ok
-	key(KEY_J); key(KEY_J,false); await step(6)
+	key(KEY_G); key(KEY_G,false); await step(6)
 	var dropped=route.state().cargo
-	ok=check(dropped.mode=="ground" and str(dropped.holder).is_empty() and route.case.visible and route.case.get_instance_id()==case_instance and hitch_stock_snapshot()==stock,"explicit J still puts down the same toolbox and supplies") and ok
+	ok=check(dropped.mode=="ground" and str(dropped.holder).is_empty() and route.case.visible and route.case.get_instance_id()==case_instance and hitch_stock_snapshot()==stock,"explicit G still puts down the same toolbox and supplies") and ok
 	if ok: ok=await reclaim_evacuation_case()
 	evidence["final"]={"holder":hitch_actual_holder(route),"cargo":route.state().cargo.duplicate(true),"capture_connected":rig.skeleton_updated.is_connected(callback),"stock":hitch_stock_snapshot()}
 	store_hitch_release_evidence(evidence)

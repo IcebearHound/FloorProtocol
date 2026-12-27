@@ -176,12 +176,13 @@ func votes() -> int:
 func input(event: InputEvent) -> bool:
 	if c.public.five_day.event!="D5-05" or not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if code not in [KEY_E,KEY_F,KEY_Q]: return false
+	if code not in [KEY_E,KEY_Q]: return false
 	if c.aim()=="five_wired_speaker": open("archive" if code==KEY_Q else "wire"); return true
 	if c.aim()=="pipe":
 		var f=c.public.five_day
+		if code==KEY_Q and (f.correction_published or not powered(c.public) or not Band.can_wait(f)): return true
 		open("correction" if f.correction_published else "radio")
-		if code==KEY_F and powered(c.public) and Band.can_wait(f) and is_instance_valid(band):
+		if code==KEY_Q and powered(c.public) and Band.can_wait(f) and is_instance_valid(band):
 			band.toggle_watch()
 		return true
 	return false

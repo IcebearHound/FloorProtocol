@@ -1,11 +1,11 @@
 extends Control
-## Mirrors the current play space, not both conflicting keyboard layouts.
+## Show the same field keys on desktop and on the handset.
 ## Light a key when pressed without swallowing or replaying its input.
 const Ink=preload("res://scripts/registry_skin.gd")
 const Glass=preload("res://scripts/campaign/phone_glass_theme.gd")
 const AMBER=Color("ffc489")
 const BLACK=Color("16191b")
-const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"I":KEY_I,"G":KEY_G,"F1":KEY_F1,"Q":KEY_Q}
+const KEYS={"W":KEY_W,"A":KEY_A,"S":KEY_S,"D":KEY_D,"Shift":KEY_SHIFT,"Ctrl":KEY_CTRL,"Space":KEY_SPACE,"Alt":KEY_ALT,"C":KEY_C,"Tab":KEY_TAB,"Esc":KEY_ESCAPE,"E":KEY_E,"F":KEY_F,"B":KEY_B,"G":KEY_G,"F1":KEY_F1,"Q":KEY_Q}
 var game
 var handset=false
 var route=false
@@ -23,17 +23,17 @@ func attach(parent: Control,g,small=false):
 	route=is_instance_valid(g.campaign) and (g.campaign.active or g.phase=="menu")
 	entries=[
 		["WASD","移动"],["Shift","奔跑"],["Ctrl","蹲下"],
-		["E","互动"],["F","手电"],["B" if route else "I","背包"],
+		["E","主操作"],["Q","次操作" if route else "工作证"],["G","放下物品"],
+		["F","手电"],["B","背包"],
 		["Tab","手机" if route else "终端"],["Space","跳跃"],
 		["Alt","回头看"] if route and (not g.campaign.active or g.campaign.public.stage=="home") else (["Esc","返回"] if route else ["C","转身"])
 	]
-	if handset:
-		entries.append(["Esc","收起"] if entries[-1][0]!="Esc" else ["G","拿取"])
+	if entries[-1][0]!="Esc": entries.append(["Esc","收起" if handset else "返回"])
 	if route and (not g.campaign.active or g.campaign.five_day.enabled()):
-		entries.append_array([["鼠标左键","按住细看"],["Q","猫眼 / 躲藏"]])
+		entries.append(["鼠标左键","按住细看"])
 		if not handset:
 			entries.append(["F1","释放鼠标"])
-			stride=57.
+			stride=46.
 	size_flags_horizontal=SIZE_EXPAND_FILL
 	custom_minimum_size.y=ceilf(float(entries.size())/(2. if handset else 3.))*stride
 	cap.bg_color=Color("34383d"); cap.border_color=Color("616366")

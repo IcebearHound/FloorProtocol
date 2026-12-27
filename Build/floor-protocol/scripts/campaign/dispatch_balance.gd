@@ -1,6 +1,6 @@
 extends RefCounted
 ## Local spring mechanism only. No animation timer, duplicated parcel, or
-## simulated physics body: E hands custody over, G takes weight off the pan.
+## simulated physics body: E hands custody over, T takes weight off the pan.
 const CENTER=Vector3(-.7,0,.05)
 const REST=.024
 const ZERO=-1.19

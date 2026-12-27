@@ -1,5 +1,5 @@
 extends RefCounted
-## E at the scales and the short-lived G receipt are two ways to draw
+## E at the scales and the short-lived T receipt are two ways to draw
 ## the same owned parcel. This seam never grants, transfers or drops it.
 const Grip=preload("res://scripts/campaign/pickup_grip.gd")
 var sent_until=0

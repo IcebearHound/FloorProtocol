@@ -59,9 +59,9 @@ func run():
 	check(w.wound_visuals.dressing.visible and sample.get("error",INF)<.02,"partial dressing follows actual remote patient's forearm bone")
 	await capture_view("original-care-two-body-bandage")
 	helper.camera.look_at(c.targets.five_patient.global_position)
-	check(c.aim()=="five_patient" and w.hint("five_patient").contains("[ F ]"),"actual patient ray and readable F hint expose the care panel")
-	var key_event=InputEventKey.new(); key_event.physical_keycode=KEY_F; key_event.pressed=true
-	check(c.input(key_event) and c.panel.visible and c.modal_key=="five_patient","normal F input opens actual care panel instead of collecting hidden options")
+	check(c.aim()=="five_patient" and w.hint("five_patient").contains("[ R ]"),"actual patient ray and readable R hint expose the care panel")
+	var key_event=InputEventKey.new(); key_event.physical_keycode=KEY_R; key_event.pressed=true
+	check(c.input(key_event) and c.panel.visible and c.modal_key=="five_patient","normal R input opens actual care panel instead of collecting hidden options")
 	await frames()
 	var buttons=c.panel_body.find_children("*","Button",true,false)
 	check(buttons.any(func(b): return b.accessibility_name=="保留进度，将处理交给同伴"),"reachable patient panel presents explicit caregiver handoff")

@@ -206,8 +206,8 @@ func field_hint(key: String) -> String:
 	if key==CABINET:
 		if f.items.get("blueprint",false): return "[ E ] 展开蓝图"
 		if drawer_ready():
-			return "[ E ] 拿走蓝图   [ F ] 推回去" if f.event=="D5-02" else "[ F ] 合上抽屉"
-		return "[ E / F ] 拉开下层抽屉"
+			return "[ E ] 拿走蓝图   [ Q ] 推回去" if f.event=="D5-02" else "[ E ] 合上抽屉"
+		return "[ E ] 拉开下层抽屉"
 	if f.event!="D5-02": return ""
 	if key=="five_bypass_indicator":
 		if not f.done.has("folder"): return ""
@@ -218,16 +218,17 @@ func field_hint(key: String) -> String:
 	if key in lock_anchors:
 		var index=lock_anchors.find(key)
 		if index in f.world.underground.locks: return "锁销滑出来了" if index==2 else "扣紧了"
-		return "[ E / F ] 试试锁座" if index==2 else "[ E / F ] 扳一下"
+		return "[ E ] 试试锁座" if index==2 else "[ E ] 扳一下"
 	return ""
 
 func field_input(key: String,code: int) -> bool:
-	if code not in [KEY_E,KEY_F,KEY_R]: return false
+	if code not in [KEY_E,KEY_Q,KEY_R]: return false
 	var f=c.public.five_day
-	if key==CABINET and code in [KEY_E,KEY_F]:
+	if key==CABINET and code in [KEY_E,KEY_Q]:
+		if code==KEY_Q and (f.items.get("blueprint",false) or not drawer_ready() or f.event!="D5-02"): return false
 		if f.items.get("blueprint",false): open_archive()
 		elif not drawer_ready(): c.request("cabinet","archive_open",CABINET)
-		elif code==KEY_F or f.event!="D5-02": c.request("cabinet","toggle",CABINET)
+		elif code==KEY_Q or f.event!="D5-02": c.request("cabinet","toggle",CABINET)
 		else: c.request("five_act","D5-02/folder","blue_folder")
 		return true
 	if f.event!="D5-02" or not f.items.get("blueprint",false): return false
@@ -235,7 +236,7 @@ func field_input(key: String,code: int) -> bool:
 		open_archive(); return true
 	if code==KEY_E and key=="five_hatch" and f.done.has("indicator") and not f.done.has("route") and not knows_route():
 		open_archive(); return true
-	if key in lock_anchors and code in [KEY_E,KEY_F]:
+	if key in lock_anchors and code==KEY_E:
 		c.request("five_archive","lock_"+str(lock_anchors.find(key)),"")
 		return true
 	return false

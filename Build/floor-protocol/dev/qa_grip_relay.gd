@@ -27,7 +27,7 @@ func play_scene():
 		await take()
 	if not await wait_for(func():return Stock.owned(c.public,guest).get(PART,0)==1 and Stock.owned(c.public,1).get(PART,0)==0,"E moves, never copies, one original",10.): return
 	if host:
-		await take(KEY_G)
+		await take(KEY_T)
 		check(not is_instance_valid(c.item_intro.grip) and p.inventory.equipped!=PART,"giver has no stale shortcut")
 		if not await wait_for(func():return marked("returning"),"guest drew item and used phone",26.): return
 	else:
@@ -35,7 +35,7 @@ func play_scene():
 		await step(15)
 		await shot("received")
 		if not check(p.inventory.equipped!=PART and not game.ui_block,"receiving does not force equip or open UI"): return
-		await take(KEY_G)
+		await take(KEY_T)
 		if not await wait_for(func():return p.inventory.equipped==PART and c.item_intro.grip.raised,"guest receives confirmed equip",4.): return
 		await step(35)
 		await take(KEY_TAB)
@@ -50,9 +50,9 @@ func play_scene():
 	if host:
 		if not await wait_for(func():return is_instance_valid(c.item_intro.grip) and c.item_intro.grip.visible,"return offer visible on host",4.): return
 		if not await wait_for(func():return c.item_intro.grip.item.is_empty(),"unanswered offer expires",9.): return
-		await take(KEY_G)
-		check(p.inventory.equipped!=PART and not game.ui_block and p.inventory.available(PART,p),"expired G does nothing; original still in bag")
+		await take(KEY_T)
+		check(p.inventory.equipped!=PART and not game.ui_block and p.inventory.available(PART,p),"expired T does nothing; original still in bag")
 	else:
-		await take(KEY_G)
+		await take(KEY_T)
 		check(p.inventory.equipped!=PART and not p.inventory.available(PART,p),"no stale equip on guest after handoff")
 	await join_at("finish")

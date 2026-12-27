@@ -13,7 +13,7 @@ func test_drawer() -> bool:
 	if not await walk_target("original lower tool cabinet",u.CABINET,point("blue_folder")): return false
 	var cabinet=c.wardrobe.cabinets.rig(u.CABINET)
 	await aim(c.targets[u.CABINET])
-	if not check(c.aim()==u.CABINET and c.five_day.hint(c.aim()).contains("E / F"),"both drawer bindings are actually shown"): return false
+	if not check(c.aim()==u.CABINET and c.five_day.hint(c.aim()).contains("[ E ]"),"only the primary drawer action is shown"): return false
 	await capture_endpoint("cabinet")
 	c.request("five_act","D5-02/folder","blue_folder")
 	await step(3)
@@ -21,9 +21,9 @@ func test_drawer() -> bool:
 	tap(KEY_E); await step(99)
 	if not check(u.drawer_ready() and not game.ui_block and not c.panel.visible,"E opens the real drawer without a menu"): return false
 	check(cabinet.drawers[0].node.position.distance_to(cabinet.drawers[0].rest)>.30 and cabinet.drawers[1].node.position.is_equal_approx(cabinet.drawers[1].rest),"only bottom drawer slides")
-	tap(KEY_F); await step(103)
-	if not check(not u.drawer_ready() and u.fittings.tray.collision_layer==0 and not c.public.five_day.done.has("folder"),"F closes it without taking a document"): return false
-	tap(KEY_F); await step(101)
+	tap(KEY_Q); await step(103)
+	if not check(not u.drawer_ready() and u.fittings.tray.collision_layer==0 and not c.public.five_day.done.has("folder"),"Q closes it without taking a document"): return false
+	tap(KEY_E); await step(101)
 	await aim(u.archive.get_node("FolderFront"))
 	if not check(c.aim()==u.CABINET and u.drawer_ready(),"ordinary F reopens, reticle finds folder on moving tray"): return false
 	check(not c.five_day.physical_sources.has("D5-02/folder/blueprint"),"no unmoving duplicate on the shelf")
@@ -73,7 +73,7 @@ func test_catches() -> bool:
 		var k=u.lock_anchors[i]
 		await aim(c.targets[k])
 		if not check(c.aim()==k,"actual independent aim on fitting "+str(i+1)): return false
-		tap(KEY_F if i==0 else KEY_E); await step(24)
+		tap(KEY_E); await step(24)
 		if i==2:
 			check(u.state().locks.size()==1 and u.fittings.tests[2].pin.position.x>u.fittings.tests[2].x+.04,"old lock slides loose, duplicate inspection does not count twice")
 		if i==0:

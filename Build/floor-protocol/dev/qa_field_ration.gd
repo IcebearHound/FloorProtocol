@@ -27,7 +27,7 @@ func route():
 	if not check(cue.visible and cue.item=="water" and not cue.urgent,"advance warning offers only the carried spare"): return
 	await press_n(15); await release_n()
 	if not check(Physical.owned(c.public,1).water==1 and n.hydration<18 and cue.held.is_empty(),"release before full hold consumes nothing"): return
-	await press_n(12); key(KEY_F); key(KEY_F,false); await step(42)
+	await press_n(12); key(KEY_Q); key(KEY_Q,false); await step(42)
 	if not check(c.modal_key=="five_lower_stock" and cue.held.is_empty() and Physical.owned(c.public,1).water==1,"switching to storage cancels hold and releases input"): return
 	key(KEY_N,false,true); key(KEY_ESCAPE); key(KEY_ESCAPE,false); await advance_hud()
 	n.hydration=7.0; await advance_hud(10)
@@ -72,7 +72,7 @@ func route():
 	if not check(cue.item=="food" and Offer.held_back(c.public,1,"water"),"quick action reserves the last two fourth-night bottles"): return
 	c.request("field_ration","water")
 	if not check(Physical.owned(c.public,1).water==1 and box.state().goods.water==1,"host protects planned stock from stale quick request"): return
-	key(KEY_F); key(KEY_F,false); await step(6)
+	key(KEY_Q); key(KEY_Q,false); await step(6)
 	if not check(c.modal_key=="five_lower_stock","actual sheet ready to put back the borrowed bottle"): return
 	key(KEY_E,true,true)
 	for tick in 85:

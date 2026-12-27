@@ -205,7 +205,7 @@ func d1_emergency_boards() -> bool:
 	if not await super.d1_emergency_boards(): return false
 	if not check(c.handbook.destination()=="five_side_window","new destination after physical pickup"): return false
 	if "--recover-kit" in OS.get_cmdline_user_args():
-		key(KEY_J); key(KEY_J,false); await step(35)
+		key(KEY_G); key(KEY_G,false); await step(35)
 		if not check(stack.state().mode=="ground" and c.handbook.destination()==stack.KEY and c.handbook.navigation_destination().title=="应急板","lost bundle is the next waypoint"): return false
 		if not check(p.inventory.equipped!="window_boards" and not p.inventory.available("window_boards",p),"dropping the kit clears physical selection"): return false
 		await capture_endpoint("recover-board")

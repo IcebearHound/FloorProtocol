@@ -247,7 +247,7 @@ func tasks(ch: int) -> Array:
 	if is_instance_valid(game.facilities):
 		for key in game.facilities.JOBS:
 			if not s.get("facility_done",{}).get(key,false): add_task(result,ch,key,game.facilities.JOBS[key].title,"先恢复主配电" if not s.power_done else "现场长按 E 完成检修")
-	if not s.get("archive_done",false): add_task(result,ch,"archive","封存出楼档案","携带者不能奔跑 · J 可交接")
+	if not s.get("archive_done",false): add_task(result,ch,"archive","封存出楼档案","携带者不能奔跑 · G 放下交接")
 	if s.get("case_ground",false): add_task(result,ch,"dossier","回收遗落档案","按住 E 取回")
 	if game.players.values().any(func(p): return p.captured): add_task(result,ch,"rescue","营救被收容同事","到门外长按 E 复核")
 	if game.objectives_done():

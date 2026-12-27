@@ -43,7 +43,8 @@ func contents() -> Dictionary:
 			var count=player.inventory.amount("powerbank",player)
 			if count>0: stock.powerbank=count
 			else: stock.erase("powerbank")
-		stock.phone=1; return stock
+		if not c.phone_power.dropped(): stock.phone=1
+		return stock
 	var out={}; var p=c.game.local_player
 	if is_instance_valid(p):
 		for key in p.inventory.ORDER:
@@ -128,7 +129,7 @@ func inventory_notes(key: String) -> String:
 	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"
 	var cargo=str(c.public.get("cargo",{}).get("item",""))
 	if key=="parcel" and cargo.begins_with("civic:"):
-		return c.State.Civic.JOBS[cargo.trim_prefix("civic:")].brief+" 搬运途中按 E 可放下。"
+		return c.State.Civic.JOBS[cargo.trim_prefix("civic:")].brief+" 搬运途中按 G 可放下。"
 	return load("res://scripts/campaign/item_introduction.gd").description(key,c.public)
 func item_icon(key: String) -> Texture2D:
 	var cache_key=context+":"+key
@@ -297,6 +298,15 @@ func bind_pocket(event: InputEventKey) -> bool:
 	c.handbook.phone.refresh_inventory_detail()
 	return true
 
+func drop_selection(event: InputEvent) -> bool:
+	if c.modal_key!="handbook" or c.handbook.page!="inventory" or not c.panel.visible: return false
+	if not event is InputEventKey or event.echo or not event.pressed or event.alt_pressed or event.is_command_or_control_pressed(): return false
+	if (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_G: return false
+	var phone=c.handbook.phone
+	if c.get_viewport().gui_get_focus_owner() is LineEdit or phone.inventory_inspection.enlarged: return false
+	if contents().has(phone.selected_item): c.game.ground.send("ground_bag",phone.selected_item)
+	return true
+
 func input(event: InputEvent) -> bool:
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_RIGHT and not c.game.ui_block and c.game.pointer.gameplay() and is_instance_valid(c.game.local_player):
 		var held=c.game.local_player.inventory.equipped
@@ -395,7 +405,7 @@ static func use_item(model,key: String) -> String:
 	if key=="spiderbot": return "到充电座部署机器狗，然后通过手机遥控。"
 	if key in ["dirty_laundry","clean_laundry"]: return "待洗衣物在洗衣店机器前按 E 使用；洗净衣物请面对面交还 202 小陈。"
 	if key not in Catalog.DEFINITIONS: return "这个物品需要在对应地点使用。"
-	if key in ["radio","parcel","water_cargo"]: return "对准放置点使用 E，搬运物品使用 E 放下。"
+	if key in ["radio","parcel","water_cargo"]: return "对准放置点使用 E，搬运物品使用 G 放下。"
 	if model.data.stage not in ["home"]: return "当前阶段请按现场流程交接物资。"
 	if key=="camera": return "对准底座按 E 取景，回车安装。"
 	if key=="parts": return "对准配电箱或工作台使用。"

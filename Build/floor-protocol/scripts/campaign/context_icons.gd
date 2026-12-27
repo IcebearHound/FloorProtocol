@@ -140,8 +140,8 @@ func _process(_delta):
 		# The direction keys never trade places. Show which side is
 		# engaged, and release both highlights when the brake is set.
 		for chip in get_children():
-			if not chip is Prompt or chip.binding not in ["按住 F","按住 C"]: continue
-			var active=drive_axis==(-1 if chip.binding=="按住 F" else 1)
+			if not chip is Prompt or chip.binding not in ["按住 S","按住 W"]: continue
+			var active=drive_axis==(-1 if chip.binding=="按住 S" else 1)
 			if active!=chip.primary: chip.primary=active; chip.queue_redraw()
 	# Leave the television, sight lines and centre of the screen clear.
 	# A seated player needs an exit key, not an aim reticle.

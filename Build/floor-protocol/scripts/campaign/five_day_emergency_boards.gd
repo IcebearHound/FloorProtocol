@@ -186,7 +186,6 @@ func input(event: InputEvent) -> bool:
 	if w==null or not event is InputEventKey or not event.pressed or event.echo: return false
 	var c=w.c; var code=event.physical_keycode if event.physical_keycode else event.keycode
 	if code==KEY_E and c.aim()==KEY and offered(): c.request("five_window_boards","pickup",""); return true
-	if code==KEY_J and carrying(c.public,c.game.multiplayer.get_unique_id()): c.request("five_window_boards","drop",""); return true
 	return false
 
 func hint(key: String) -> String:

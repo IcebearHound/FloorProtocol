@@ -111,7 +111,7 @@ func transact(id: int,value: String,key: String):
 	if c.five_day.watched_at_closet(p):
 		c.send_message(id,"它正看着你。先绕过墙角，再躲进柜子。"); return
 	if c.Household.carrying(c.public,id):
-		c.send_message(id,"按 J 放下包裹，再按 Q 躲进柜子。" if c.five_day.enabled() else "请先放下手提物品。"); return
+		c.send_message(id,"按 G 放下包裹，再按 Q 躲进柜子。" if c.five_day.enabled() else "请先放下手提物品。"); return
 	if not clear_exit(p,cabinet.exit_position()): c.send_message(id,"柜门前空间不足，暂时不能进入。"); return
 	p.hide_return=cabinet.exit_position(); p.hide_yaw=cabinet.view_yaw()
 	p.hide_witnessed=is_instance_valid(c.pursuer) and c.game.clear_line(c.pursuer.global_position+Vector3.UP,p.global_position+Vector3.UP)

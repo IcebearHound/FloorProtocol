@@ -416,7 +416,7 @@ func narrative_station(key: String) -> bool:
 
 func owns(key: String) -> bool:
 	# The receiver stays usable between programmes even when the only
-	# pending objective is the hatch. Its reader, not a task, owns E/F.
+	# pending objective is the hatch. Its reader, not a task, owns E/Q.
 	if key=="pipe" and enabled() and c.public.five_day.event=="D5-05": return true
 	if enabled() and (key=="spider_dock" or preparation.robot.at_shutter(key)): return true
 	if key=="home_door" and c.public.five_day.event=="D4-01" and not c.public.five_day.done.has("open"): return true
@@ -446,7 +446,7 @@ func hint(key: String) -> String:
 	if key=="parcel_desk" and counter_pickup.settled(c):
 		return "[ E ] 抱起包裹" if counter_pickup.can_draw(self) else ""
 	if key in exchange.Desk.SETS: return exchange.hint(key)
-	if key=="five_warm_print": return "[ F ] 查看掌印余温"
+	if key=="five_warm_print": return "[ Q ] 查看掌印余温"
 	if is_instance_valid(evacuation.transfer):
 		var tip=evacuation.transfer.hint(key)
 		if not tip.is_empty() or key=="five_evac_phone": return tip
@@ -501,8 +501,8 @@ func _interaction_hint(key: String) -> String:
 		if key=="five_evac_steps" or not inspect.is_empty(): return inspect
 	var evacuation_hint=evacuation.route.hint(key)
 	if key=="five_evac_support" or not evacuation_hint.is_empty(): return evacuation_hint
-	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ F ] 观察下方双闸"
-	if c.public.five_day.event=="E-01" and key=="pipe": return "[ F ] 复查清晨撤离广播 · [ E ] 收起收音机" if c.public.five_day.done.has("radio") else "[ E / F ] 核对清晨撤离广播"
+	if c.public.five_day.event=="E-01" and key=="five_evac_view": return "[ Q ] 观察下方双闸"
+	if c.public.five_day.event=="E-01" and key=="pipe": return "[ Q ] 复查清晨撤离广播 · [ E ] 收起收音机" if c.public.five_day.done.has("radio") else "[ E ] 核对清晨撤离广播"
 	if c.public.five_day.event in ["E-01","E-02"] and key=="five_hatch" and c.public.five_day.done.has("open"):
 		if c.access.shafts.has(underground.SHAFT): return "" if c.public.five_day.event=="E-01" else "同伴正在爬梯"
 		return "[ E ] 沿梯道下行 · W / S 攀爬"
@@ -510,12 +510,12 @@ func _interaction_hint(key: String) -> String:
 	if not pressure_hint.is_empty() or key in hatch_struggle.edges: return pressure_hint
 	if key=="five_final_pin" and c.public.five_day.world.get("hatch_struggle",{}).get("grabbed",false): return ""
 	if c.public.five_day.event=="D5-07" and key=="five_medical_card" and medical_care.wants_card():
-		return "[ E ] 拿起图示卡   [ F ] 看图示"
+		return "[ E ] 拿起图示卡   [ Q ] 看图示"
 	var supplies_hint=medical_care.supplies.hint(key)
 	if not supplies_hint.is_empty(): return supplies_hint
 	if c.public.five_day.event=="D5-07" and c.Layout.base_key(key)=="bath":
 		var watch=medical_care.rest.hint()
-		return watch+"\n[ F ] 看轮班表" if not watch.is_empty() else "[ F ] 看轮班表"
+		return watch+"\n[ Q ] 看轮班表" if not watch.is_empty() else "[ Q ] 看轮班表"
 	if c.public.five_day.event=="D5-05":
 		if key in ["five_gate_metro_near","five_gate_metro_far"]: return "[ E ] 开关地铁方向分隔闸"
 		if key=="five_hatch":
@@ -530,15 +530,15 @@ func _interaction_hint(key: String) -> String:
 		if key=="five_wired_speaker":
 			var f=c.public.five_day
 			var paired=f.done.has("wire") and refuge_radio.Film.Media.matches(f.codes)
-			return "[ E / F ] 听有线广播  [ Q ] "+("对照录音" if paired else "白天通告")
+			return "[ E ] 听有线广播  [ Q ] "+("对照录音" if paired else "白天通告")
 		if key=="pipe":
 			var f=c.public.five_day
-			if f.correction_published: return "[ E / F ] 收听更正通告"
+			if f.correction_published: return "[ E ] 收听更正通告"
 			if refuge_radio.powered(c.public) and refuge_radio.Band.can_wait(f):
 				var tuner=not refuge_radio.Band.can_watch(f)
-				return ("[ E ] 调谐串音" if tuner else "[ E ] 听待命记录")+"  [ F ] 加速守听"
-			if refuge_radio.Band.open_line(f): return "[ E / F ] 核对频道 · 调谐串音"
-			return "[ E / F ] 核对独立电池收音机 · 正式频道"
+				return ("[ E ] 调谐串音" if tuner else "[ E ] 听待命记录")+"  [ Q ] 加速守听"
+			if refuge_radio.Band.open_line(f): return "[ E ] 核对频道 · 调谐串音"
+			return "[ E ] 核对独立电池收音机 · 正式频道"
 	var camera_hint=preparation.surveillance.hint(key)
 	if not camera_hint.is_empty(): return camera_hint
 	var spring_hint=reinforcement.hint(key)
@@ -626,11 +626,11 @@ func _interaction_hint(key: String) -> String:
 	if conversation(key):
 		return "[ Q ] 猫眼 / 隔门询问" if key=="visitor" else "[ E ] 交谈"
 	if key=="five_patient" and c.public.five_day.event=="D5-07" and c.public.five_day.done.has("kit") and not c.public.five_day.done.has("dress"):
-		return "[ F ] 看伤情卡"
+		return "[ R ] 看伤情卡"
 	if medical_care.supports_panel(key):
-		lines.append("[ F ] "+str({"five_patient":"照看伤者","five_medical_lamp":"检查手电","five_medical_card":"看伤情卡","five_medical_surface":"检查台面"}.get(key,"查看")))
+		lines.append(("[ R ] " if key=="five_patient" else "[ Q ] ")+str({"five_patient":"照看伤者","five_medical_lamp":"检查手电","five_medical_card":"看伤情卡","five_medical_surface":"检查台面"}.get(key,"查看")))
 	var medical_hint=medical_care.hint(key)
-	if key=="five_patient" and not medical_hint.is_empty(): return medical_hint+"\n[ F ] 看伤情卡"
+	if key=="five_patient" and not medical_hint.is_empty(): return medical_hint+"\n[ R ] 看伤情卡"
 	if not medical_hint.is_empty(): lines.push_front(medical_hint)
 	if key=="five_medical_power": return "[ E ] 看分电器" if c.public.five_day.branches.has("power_priority") else "[ E ] 切换供电"
 	var task=interaction.primary(key)
@@ -642,15 +642,15 @@ func _interaction_hint(key: String) -> String:
 	if not observation_hint.is_empty(): lines.push_front(observation_hint)
 	if key=="television" and c.public.five_day.world.has("broadcast"):
 		if tv.live(): lines.append("[ E ] 看直播")
-		lines.append("[ F ] 电视回放")
-	if key=="five_siege_window" and siege.available(): lines.append("[ F ] 看窗外")
+		lines.append("[ Q ] 电视回放")
+	if key=="five_siege_window" and siege.available(): lines.append("[ Q ] 看窗外")
 	if key in underground.repair.slots:
 		var n=underground.repair.slots.find(key)+1
 		if underground.repair.pickup_attached and n==underground.repair.shown_module: return ""
 		return "[ E ] 取出 BP-"+str(n)
 	if key==underground.tools_line.KEY: return "[ E ] 收起工具箱 · 导索卡住了" if c.public.five_day.world.get("well_tools",{}).get("blocked",false) else "[ E ] 收起工具箱"
 	if key==underground.brace.KEY and underground.brace.available(c.public.five_day): lines.append("[ E ] 取横杆  ·  安装耗 1 组材料")
-	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": return "[ F ] 井口监视台" if underground.watch.online() else "[ F ] 外放和工具箱"
+	if key in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": return "[ Q ] 井口监视台" if underground.watch.online() else "[ Q ] 外放和工具箱"
 	if key=="five_router" and interaction.primary(key).is_empty():
 		var repairing_connector=c.public.five_day.event=="D1-01" and c.public.five_day.world.get("repair_tool",{}).get("mode","")=="repairing"
 		if repairing_connector:
@@ -664,10 +664,10 @@ func _interaction_hint(key: String) -> String:
 		var outer=c.public.five_day.world.well_aid.alarm_on
 		var charge=ceili(c.public.five_day.world.preparation.alarm_energy)
 		var power="[ E ] "+("关闭外放" if outer else "打开外放") if charge>0 else ""
-		return (refuge.monitor_hint(key)+"  "+power+"  [ F ] 电池  %d%%"%charge).strip_edges()
+		return (refuge.monitor_hint(key)+"  "+power+"  [ Q ] 电池  %d%%"%charge).strip_edges()
 	if key in refuge.targets.values(): return refuge.hint(refuge.targets.find_key(key))
 	if key=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"):
-		lines.append("[ F ] 停止外放" if c.public.five_day.world.get("well_aid",{}).get("alarm_on",false) else "[ F ] 试响外墙喇叭 3 秒")
+		lines.append("[ Q ] 停止外放" if c.public.five_day.world.get("well_aid",{}).get("alarm_on",false) else "[ Q ] 试响外墙喇叭 3 秒")
 	if lines.is_empty(): return "[ E ] 打开手机 · 回拨与资料" if key=="phone" else ""
 	return "\n".join(lines)
 
@@ -692,35 +692,35 @@ func input(event: InputEvent) -> bool:
 	if medical_care.input(event): return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
-		if code not in [KEY_F,KEY_E,KEY_Q,KEY_C,KEY_R,KEY_J,KEY_SPACE]: return false
+		if code in [KEY_W,KEY_S] and underground.lift.riders.has(c.game.local_player.peer_id): return true
+		if code not in [KEY_E,KEY_Q,KEY_C,KEY_R,KEY_SPACE]: return false
 		if code==KEY_E and c.aim()=="five_medical_phone" and clinic.line_live():
 			clinic.open_extension(); return true
 		if code==KEY_E and c.aim() in exchange.Desk.SETS:
 			exchange.begin(c.aim()); return true
-		if code==KEY_F and c.aim()=="five_warm_print":
+		if code==KEY_Q and c.aim()=="five_warm_print":
 			c.handbook.open("print_camera"); return true
-		if code==KEY_F and medical_care.supports_panel(c.aim()): c.open_panel(c.aim()); return true
+		if code==(KEY_R if c.aim()=="five_patient" else KEY_Q) and medical_care.supports_panel(c.aim()): c.open_panel(c.aim()); return true
 		if code==KEY_E and c.aim()==underground.tools_line.KEY: c.request("five_well_tools","take",""); return true
 		if code==KEY_E and c.aim()==underground.brace.KEY: c.request("five_hatch_brace","take",""); return true
 		if c.public.five_day.event=="D5-04":
 			if code==KEY_R and refuge.open_monitor(c.aim()): return true
 			if c.aim()=="five_fixed_alarm" and code==KEY_E: c.request("five_refuge","alarm",""); return true
-			if c.aim()=="five_fixed_alarm" and code==KEY_F: c.open_panel("five_fixed_alarm"); return true
+			if c.aim()=="five_fixed_alarm" and code==KEY_Q: c.open_panel("five_fixed_alarm"); return true
 			if code==KEY_E and c.aim() in refuge.targets.values(): c.request("five_refuge",str(refuge.targets.find_key(c.aim())),""); return true
-		if code==KEY_F and c.aim() in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": underground.watch.open(); return true
+		if code==KEY_Q and c.aim() in [underground.watch.TARGET,"five_bypass_indicator"] and c.public.five_day.event=="D5-03": underground.watch.open(); return true
 		if code==KEY_E and c.aim() in underground.repair.slots: c.request("five_well_repair",str(underground.repair.slots.find(c.aim())+1),""); return true
 		if code==KEY_Q and c.aim()==underground.lift.CALL: c.request("five_well_lift","call",""); return true
 		if code==KEY_Q and (c.aim() in [underground.lift.CONTROL,underground.lift.DOOR] or underground.lift.riders.has(c.game.local_player.peer_id)): c.request("five_well_lift","door",""); return true
-		if code in [KEY_F,KEY_C] and underground.lift.riders.has(c.game.local_player.peer_id): return true # Sample both together in lift.local_tick.
-		if code in [KEY_E,KEY_F,KEY_R] and underground.field_input(c.aim(),code): return true
-		if code==KEY_F and c.aim()=="five_siege_window" and siege.available(): siege.open_peek(); return true
+		if code in [KEY_E,KEY_Q,KEY_R] and underground.field_input(c.aim(),code): return true
+		if code==KEY_Q and c.aim()=="five_siege_window" and siege.available(): siege.open_peek(); return true
 		if code==KEY_E and c.aim()=="television" and tv.live(): tv.cinema.start(); return true
-		if code==KEY_F and c.aim()=="television" and c.public.five_day.world.has("broadcast"): tv.open_record(); return true
-		if code==KEY_F and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
-		if code==KEY_F and preparation.replace_cell(c.aim()): return true
-		if code==KEY_F and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"): c.request("five_well_aid","preview",""); return true
+		if code==KEY_Q and c.aim()=="television" and c.public.five_day.world.has("broadcast"): tv.open_record(); return true
+		if code==KEY_Q and c.aim()=="five_lower_stock": c.open_panel("five_lower_stock"); return true
+		if code==KEY_Q and preparation.replace_cell(c.aim()): return true
+		if code==KEY_Q and c.aim()=="five_fixed_alarm" and c.public.five_day.event=="D4-02" and c.public.five_day.done.has("alarm"): c.request("five_well_aid","preview",""); return true
 		if c.aim()=="five_camera_console" and preparation.surveillance.available(c.aim()):
-			if code==KEY_F and preparation.surveillance.installing() and preparation.surveillance.required().any(func(site):return not c.public.cameras.has(site)):
+			if code==KEY_Q and preparation.surveillance.installing() and preparation.surveillance.required().any(func(site):return not c.public.cameras.has(site)):
 				preparation.surveillance.mark_next(); return true
 			if code==KEY_R and not c.public.cameras.is_empty(): c.handbook.open("monitor"); return true
 		var socket=c.aim()
@@ -729,7 +729,6 @@ func input(event: InputEvent) -> bool:
 			if preparation.robot.link_ready(): c.request("spider","connect","")
 			return true
 		if code==KEY_C and not night.saved_cameras.is_empty(): night.skip_view(); return true
-		if code==KEY_J and night.carrying(c.game.multiplayer.get_unique_id()): c.request("five_night_cargo","drop"); return true
 		if code==KEY_E and c.aim()=="five_night_chicken" and c.public.five_day.world.get("night",{}).get("wrapped",false): c.request("five_night_cargo","pickup"); return true
 		var aimed=c.aim()
 		if code==KEY_Q and reinforcement.rear_photo_offered(c.public,aimed):
@@ -743,13 +742,10 @@ func input(event: InputEvent) -> bool:
 		# The ordinary interaction operates the real leaf and its linked frame.
 		if code==KEY_E and aimed in c.door_keys(): c.request_door(aimed); return true
 		if code==KEY_E and aimed=="five_medical_power": c.open_panel(aimed); return true
-		if code==KEY_Q and c.near_peephole() and not is_instance_valid(c.wardrobe.cabinets.rig(aimed)):
-			c.actions.begin(c.peephole_key()); return true
 		var item_task=interaction.primary(aimed)
 		var physical=preload("res://scripts/campaign/physical_items.gd")
 		var item_path=str(c.public.five_day.event)+"/"+str(item_task.get("id",""))
 		if code==KEY_E and conversation(aimed) and not physical.GRANTS.has(item_path) and not physical.REQUIRED.has(item_path): c.actions.begin(aimed); return true
-		if code==KEY_J and can_set_down_parcel(): c.request("five_cargo","drop"); return true
 		if code==KEY_E and c.aim()=="five_cargo": c.request("five_cargo","pickup"); return true
 		if code!=KEY_E: return false
 		var task=interaction.primary(aimed)

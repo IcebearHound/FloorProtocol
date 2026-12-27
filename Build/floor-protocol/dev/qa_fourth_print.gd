@@ -24,9 +24,9 @@ func route():
 	var sensor=c.handbook.phone.camera_app
 	sensor.storage()
 	var count=sensor.photos.size()
-	dispatched_key(KEY_F); dispatched_key(KEY_F,false)
+	dispatched_key(KEY_Q); dispatched_key(KEY_Q,false)
 	await step(8)
-	if not check(sensor.live and sensor.thermal and not sensor.front and sensor.zoom==1.,"F reaches the actual rear thermal sensor"): return
+	if not check(sensor.live and sensor.thermal and not sensor.front and sensor.zoom==1.,"Q reaches the actual rear thermal sensor"): return
 	for i in 1800:
 		if sensor.thermal_scene.is_ready(): break
 		await process_frame

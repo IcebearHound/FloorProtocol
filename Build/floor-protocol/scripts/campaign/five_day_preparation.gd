@@ -57,7 +57,7 @@ func offer(key: String) -> Dictionary:
 	var title=("共用警报" if f.event=="D5-03" else "固定警报") if alarm else "监控备用"
 	var verb="换电池" if alarm else "补电"
 	var hint=title+"  %d%%"%level
-	if spare>0: hint+="  [ F ] "+verb+" · 电池 ×1"
+	if spare>0: hint+="  [ Q ] "+verb+" · 电池 ×1"
 	return {"hint":hint,"title":title,"level":level,"goal":100 if alarm else mini(100,level+50),
 		"verb":verb,"cells":spare,"stored":box_cells()}
 

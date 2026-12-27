@@ -16,6 +16,7 @@ const RULES = {
 	"crouch": ["经过红框门时，保持低姿。", "北侧红色门框处由感应器核验姿态。用 Ctrl 蹲下再通过。"]
 }
 var world: Node3D
+var ground=preload("res://scripts/ground_items.gd").new()
 const FACILITY_STEPS=6
 var facility_step=0
 var facility_ready=false
@@ -150,6 +151,7 @@ func startup_preparation_allowed() -> bool:
 	return get_tree().current_scene==self and DisplayServer.get_name()!="headless" and not Array(boot_args).any(func(arg): return "-qa" in arg or "-test" in arg or "-net-" in arg or arg in ["--performance","--solo","--metro-demo","--facilities"])
 
 func _ready():
+	ground.game=self
 	var boot_trace=preload("res://scripts/campaign/loading_trace.gd").new("boot_ready")
 	# GL's 16-bit spot-shadow depth causes bands on distant hospital walls.
 	# Keep the real flashlight shadows and default bias; only increase depth
@@ -364,7 +366,7 @@ func _ready():
 		campaign_loading.startup.call_deferred()
 
 func _register_inputs():
-	var keys={"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"crouch":KEY_CTRL,"flashlight":KEY_F,"terminal":KEY_TAB,"rules":KEY_R,"badge":KEY_Q,"interact":KEY_E,"verify":KEY_V,"tool":KEY_G,"camera_1":KEY_1,"camera_2":KEY_2,"camera_3":KEY_3,"camera_4":KEY_4,"camera_5":KEY_5,"camera_6":KEY_6,"camera_7":KEY_7,"camera_8":KEY_8,"pause":KEY_ESCAPE,"fullscreen":KEY_F11,"battery_item":KEY_B,"aid_item":KEY_H,"lure_item":KEY_X,"scan":KEY_Z,"drop_case":KEY_J,"inventory":KEY_I}
+	var keys={"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"crouch":KEY_CTRL,"flashlight":KEY_F,"terminal":KEY_TAB,"rules":KEY_R,"badge":KEY_Q,"interact":KEY_E,"verify":KEY_V,"camera_1":KEY_1,"camera_2":KEY_2,"camera_3":KEY_3,"camera_4":KEY_4,"camera_5":KEY_5,"camera_6":KEY_6,"camera_7":KEY_7,"camera_8":KEY_8,"pause":KEY_ESCAPE,"fullscreen":KEY_F11,"scan":KEY_Z,"aid_item":KEY_H,"lure_item":KEY_X,"inventory":KEY_B}
 	for key in keys:
 		if not InputMap.has_action(key): InputMap.add_action(key)
 		var event=InputEventKey.new()
@@ -920,6 +922,7 @@ func _input(event):
 		return
 	if is_instance_valid(reception) and reception.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(subway) and subway.ticket_input(event): get_viewport().set_input_as_handled(); return
+	if ground.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(field_devices) and field_devices.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(campaign) and campaign.enabled and campaign.phone_facility.input(event): get_viewport().set_input_as_handled(); return
 	if is_instance_valid(speech):
@@ -936,6 +939,7 @@ func _input(event):
 	if event is InputEventMouseButton and event.pressed:
 		if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
 			var choices=p.inventory.ORDER.filter(func(k): return k not in ["fuse","tapes","case","terminal","badge"] and p.inventory.available(k,p))
+			if choices.is_empty(): return
 			var index=choices.find(p.inventory.equipped)
 			request_action("inventory_equip",choices[posmod(index+(1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1),choices.size())])
 			get_viewport().set_input_as_handled()
@@ -953,12 +957,9 @@ func _unhandled_input(event):
 	if phase=="playing" and not pointer.gameplay() and not event.is_action_pressed("pause") and not event.is_action_pressed("fullscreen") and not (is_instance_valid(local_player) and local_player.monitor): return
 	if phase=="playing" and is_instance_valid(local_player) and local_player.death_until>state.get("elapsed",0): return
 	if phase=="playing" and not ui_block and is_instance_valid(local_player):
-		if event.is_action_pressed("drop_case"): request_action("drop_case")
-		for pair in [["battery_item","battery"],["aid_item","aid"],["lure_item","lure"]]:
-			if event.is_action_pressed(pair[0]): request_action("use_supply",pair[1])
+		if event.is_action_pressed("aid_item"): request_action("use_supply","aid")
+		if event.is_action_pressed("lure_item"): request_action("use_supply","lure")
 		if event.is_action_pressed("scan"): request_action("scan")
-	if event.is_action_pressed("tool") and phase=="playing" and not ui_block:
-		request_action("tool")
 	if event.is_action_pressed("fullscreen"):
 		display_settings.toggle(get_window()); save_settings()
 	if event.is_action_pressed("pause") and phase=="playing":
@@ -999,6 +1000,7 @@ func toggle_monitor():
 		else: campaign.handbook.open("terminal")
 		return
 	if not is_instance_valid(local_player) or phase!="playing": return
+	if not local_player.monitor and not local_player.inventory.available("terminal",local_player): return
 	if local_player.hidden or local_player.captured or local_player.death_until>state.get("elapsed",0): return
 	hud.rules_visible=false
 	if local_player.monitor:
@@ -1016,6 +1018,7 @@ func _physics_process(delta):
 		return
 	if phase!="playing": return
 	if is_instance_valid(campaign_loading) and campaign_loading.busy: return
+	ground.sync()
 	var campaign_trace=preload("res://scripts/campaign/loading_trace.gd").new("game_fixed_tick") if is_instance_valid(campaign) and campaign.loading_trace_ticks>0 else null
 	if is_instance_valid(campaign) and campaign.enabled: campaign.survival.tick(delta)
 	if campaign_trace: campaign_trace.mark("survival")
@@ -1151,7 +1154,7 @@ func _accept_input(id: int,packet: Dictionary):
 	p.last_packet=now
 	p.pitch=clampf(float(packet.get("pitch",0)),-1.4,1.4)
 	p.focus_blocked=bool(packet.get("busy",false))
-	p.badge=bool(packet.get("badge",false))
+	p.badge=p.inventory.available("badge",p) and bool(packet.get("badge",false))
 	p.crouching=bool(packet.get("crouch",false))
 	p.flashlight=bool(packet.get("flashlight",true))
 	p.monitor=bool(packet.get("monitor",false)) and p.battery>0 and not p.captured
@@ -1387,6 +1390,9 @@ func _action(id: int,action: String,value: String):
 	if speech.action(p,action,value): return
 	if action=="ward_ticket":
 		if subway.active(): subway.Pulse.issue(subway,p,value)
+		return
+	if action in ["ground_take","ground_drop","ground_bag"]:
+		if not (is_instance_valid(campaign) and campaign.active): ground.transact(p,action,value)
 		return
 	if action=="drop_case":
 		director.drop_case(p)

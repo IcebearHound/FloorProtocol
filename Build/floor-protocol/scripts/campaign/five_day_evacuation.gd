@@ -274,12 +274,13 @@ func request(id: int,action: String):
 func input(event: InputEvent) -> bool:
 	if not active(c.public) or not event is InputEventKey or not event.pressed or event.echo: return false
 	var code=event.physical_keycode if event.physical_keycode else event.keycode
-	if transfer.input(code) or lane.input(code) or route.input(event): return true
+	if transfer.input(code) or lane.input(code): return true
 	if code==KEY_E and c.aim()=="pipe" and c.public.five_day.event=="E-01" and not c.public.five_day.done.has("radio"):
 		record_key="pipe"; c.open_panel("five_evac_record"); return true
-	if code==KEY_F and c.aim()=="pipe":
+	if code==KEY_Q and c.aim()=="pipe" and (c.public.five_day.event!="E-01" or c.public.five_day.done.has("radio")):
 		record_key=c.aim(); c.open_panel("five_evac_record"); return true
-	if code==KEY_F and c.aim()=="five_evac_view": record_key="five_evac_view"; c.open_panel("five_evac_record"); return true
+	if code==KEY_Q and c.aim()=="five_evac_view": record_key="five_evac_view"; c.open_panel("five_evac_record"); return true
+	if route.input(event): return true
 	if code==KEY_E and c.aim()=="five_hatch" and c.public.five_day.event=="E-01" and c.public.five_day.done.has("open"):
 		if c.access.shafts.has(w.underground.SHAFT): return true
 		if c.game.authority: c.access.request(1,"access_A02_Bathroom_down")
@@ -451,7 +452,7 @@ func tick(delta: float):
 			if observation.observing(id) and float(w.underground.state().gates.municipal)<.01 and float(w.underground.state().gates.metro)<.01:
 				row["clear"]=minf(3.,float(row.get("clear",0))+dt)
 		elif f.event=="E-02" and f.done.has("terminal") and not f.done.has("train"):
-			# F keeps the player's gaze fixed on the very same carriage plate.
+			# Q keeps the player's gaze fixed on the very same carriage plate.
 			# A stale close-up or an open bag cannot stand in for this ray.
 			var target=c.targets.five_evac_train
 			var focused=w.interaction.looking(p,target) or observation.observing(id,"plate")

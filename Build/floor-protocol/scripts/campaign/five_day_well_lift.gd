@@ -55,12 +55,12 @@ func hint() -> String:
 	if s.resetting: return "空舱上升中"
 	if int(s.owner) not in [0,p.peer_id]: return "舱里有人"
 	if not landing(s.height):
-		return "[ 按住 F ] 下行   [ 按住 C ] 上行"
+		return "[ 按住 S ] 下行   [ 按住 W ] 上行"
 	if absf(s.door_goal-s.door)>.015: return "正在开门" if s.door_goal>0 else "正在关门"
 	if s.door_goal>0: return "[ Q ] 关上舱门"
 	if not inside(p,s.height): return "[ Q ] 拉开舱门"
 	if int(s.owner)==0: return "[ E ] 接管梯笼   [ Q ] 开门"
-	return ("[ 按住 C ] 上行" if absf(s.height-geometry.BOTTOM)<.015 else "[ 按住 F ] 下行")+"   [ Q ] 开门"
+	return ("[ 按住 W ] 上行" if absf(s.height-geometry.BOTTOM)<.015 else "[ 按住 S ] 下行")+"   [ Q ] 开门"
 
 func call_hint() -> String:
 	return "空舱上升中，退后" if c.public.five_day.world.get("well_lift",{}).get("resetting",false) else "[ Q ] 叫回空舱"
@@ -158,7 +158,7 @@ func local_tick(delta: float):
 		return
 	var axis=0
 	if c.game.pointer.gameplay() and not c.game.ui_block:
-		axis=int(Input.is_physical_key_pressed(KEY_C))-int(Input.is_physical_key_pressed(KEY_F))
+		axis=int(Input.is_physical_key_pressed(KEY_W))-int(Input.is_physical_key_pressed(KEY_S))
 	pulse-=delta
 	# Direction changes and braking are immediate. Renew only a live drive
 	# or a neutral claim after re-entering the lower car and sealing it.

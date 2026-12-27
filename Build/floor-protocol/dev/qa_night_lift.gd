@@ -92,9 +92,9 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	await step(6)
 	await capture_endpoint("bundle-carry")
 	var at=th.package.global_position
-	dispatched_key(KEY_J); dispatched_key(KEY_J,false)
+	dispatched_key(KEY_G); dispatched_key(KEY_G,false)
 	await step(14)
-	if not check(not th.carrying(p.peer_id) and th.package.is_visible_in_tree(),"J sets the original bundle down"): return false
+	if not check(not th.carrying(p.peer_id) and th.package.is_visible_in_tree(),"G sets the original bundle down"): return false
 	var target=c.targets.five_night_chicken
 	await aim(target)
 	await capture_endpoint("bundle-down")
@@ -102,7 +102,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	cast.exclude=[p.get_rid()]
 	var hit=p.get_world_3d().direct_space_state.intersect_ray(cast)
 	var clearance=1. if hit.is_empty() else th.package.global_position.y-hit.position.y
-	if not check(absf(clearance)<.007,"the bag settles against the real floor after J"): return false
+	if not check(absf(clearance)<.007,"the bag settles against the real floor after G"): return false
 	print("DROP clearance_mm=",1000*clearance," original=",at-c.ORIGIN," grounded=",th.package.position," feet=",p.position-c.ORIGIN," aim=",c.aim())
 	# Repeat this handoff on the real D3-06 checkpoint, not a jump into
 	# an empty night.world. A stale pickup and a missing carrier used to

@@ -75,7 +75,7 @@ func request_grip(c,key: String,qty: int=1):
 	press.echo=true
 	check(not grip.input(c,press) and c.requests.size()==count,"auto-repeat cannot equip: "+key)
 	press.echo=false
-	check(grip.input(c,press) and c.requests.size()==count+1 and c.requests[-1].action=="equip_item" and c.requests[-1].value==key,"G requests only the tool held by this player: "+key)
+	check(grip.input(c,press) and c.requests.size()==count+1 and c.requests[-1].action=="equip_item" and c.requests[-1].value==key,"T requests only the tool held by this player: "+key)
 	check(not grip.input(c,press) and c.requests.size()==count+1,"no duplicate request while awaiting ownership: "+key)
 	check(c.public==before,"receipt does not move, consume or duplicate stock, change custody, flags or route: "+key)
 	c.game.local_player.inventory.equipped=key
@@ -83,10 +83,10 @@ func request_grip(c,key: String,qty: int=1):
 	check(grip.raised and not grip.input(c,press),"confirmation only after the equipment snapshot: "+key)
 	c.game.local_player.inventory.equipped=held
 	grip.refresh(c,Time.get_ticks_msec())
-	check(not grip.visible,"stowing withdraws G for "+key)
+	check(not grip.visible,"stowing withdraws T for "+key)
 
 func grip_key() -> InputEventKey:
-	var press=InputEventKey.new(); press.physical_keycode=KEY_G; press.pressed=true
+	var press=InputEventKey.new(); press.physical_keycode=KEY_T; press.pressed=true
 	return press
 
 # Medical handoffs and the evacuation toolbox go directly into the hands.

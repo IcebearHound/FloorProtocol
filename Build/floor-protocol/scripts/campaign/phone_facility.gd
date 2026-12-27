@@ -20,6 +20,7 @@ func input(event: InputEvent) -> bool:
 	if c.modal_key=="handbook" and c.handbook.page=="monitor" and is_instance_valid(receiver) and receiver.input(event): return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
+		if c.campaign_inventory.drop_selection(event): return true
 		if c.campaign_inventory.bind_pocket(event): return true
 		if key==KEY_BACKSPACE and not focus is TextEdit and route_tasks_active():
 			if not (p.downed or p.monitor or c.paused or c.failure or c.game.ui_block or c.game.hud.rules_visible or c.panel.visible or not c.modal_key.is_empty()):
@@ -27,8 +28,8 @@ func input(event: InputEvent) -> bool:
 		if key in [KEY_BRACKETLEFT,KEY_BRACKETRIGHT] and c.modal_key=="handbook" and c.handbook.page=="tasks" and route_tasks_active():
 			c.game.guidance.cycle(-1 if key==KEY_BRACKETLEFT else 1)
 			return true
-		if key in [KEY_TAB,KEY_B,KEY_I,KEY_F10,KEY_R]:
-			var page="inventory" if key in [KEY_B,KEY_I] else "debug" if key==KEY_F10 else ("tasks" if route_tasks_active() else "evidence") if key==KEY_R else "home"
+		if key in [KEY_TAB,KEY_B,KEY_F10,KEY_R]:
+			var page="inventory" if key==KEY_B else "debug" if key==KEY_F10 else ("tasks" if route_tasks_active() else "evidence") if key==KEY_R else "home"
 			if c.modal_key=="handbook" and (key==KEY_TAB or c.handbook.page==page): c.close_panel()
 			else: c.handbook.open(page)
 			return true
@@ -153,6 +154,8 @@ func leave_station():
 func terminal(phone):
 	var g=c.game; var p=g.local_player
 	receiver=null
+	if not p.inventory.available("terminal",p):
+		p.monitor=false; phone.line("请捡回随身终端，或去安保室使用固定终端。"); return
 	if p.battery<=0:
 		p.monitor=false; phone.line("终端没电了。换电池，或去安保室接入固定终端。"); return
 	p.monitor=true

@@ -267,7 +267,7 @@ func restore() -> bool:
 	var bytes=Marshalls.base64_to_raw(chapter.model.data.facility_snapshot)
 	if bytes.size()>262144: return false
 	var saved=bytes_to_var(bytes)
-	if not saved is Dictionary or not saved.get("campaign_mode",false) or not saved.has("monsters") or not saved.has("containers"): return false
+	if not saved is Dictionary or not game.ground.valid(saved) or not saved.get("campaign_mode",false) or not saved.has("monsters") or not saved.has("containers"): return false
 	# Reloading the whole scene interrupts contact, not the chase. Otherwise
 	# a late autosave can knock the player down before the first input tick.
 	# A single peer rejoining a running shift must not reset anyone's grip.

@@ -38,7 +38,7 @@ func bedroom() -> bool:
 	if host:
 		if not await walk_line("optics",c.ORIGIN+Vector3(-12.08,.47,-27.65)):return false
 		if not await focus_on("five_evac_view"):return false
-		await take(KEY_F)
+		await take(KEY_Q)
 		if not check(evac.observation.views.size()==2,"two live optics"):return false
 	if not await wait_for(func():return done("observe"),"real gates cleared",22.): return false
 	if host:

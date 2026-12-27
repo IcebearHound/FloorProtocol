@@ -2,7 +2,7 @@ extends RefCounted
 ## Grounded, short decisions. Long records, video, phone and inventory own
 ## their own layout. Never register shortcuts on the phone or on hidden pages.
 const Ink=preload("res://scripts/registry_skin.gd")
-const INSERTS=["five_medical_power","five_patient","bath","five_medical_lamp","five_medical_surface","five_medical_card",
+const INSERTS=["field_choices","five_medical_power","five_patient","bath","five_medical_lamp","five_medical_surface","five_medical_card",
 	"five_extra_pickup","five_extra_package","five_false_retry","five_fixed_alarm"]
 var keys={}
 var has_dock=false

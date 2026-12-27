@@ -90,13 +90,14 @@ func input(event: InputEvent) -> bool:
 	if event.is_action_pressed("pause"): close(); return true
 	if container!="": storage_view.input(event); return true
 	if event is InputEventKey and event.pressed and not event.echo:
-		match event.physical_keycode:
+		match event.physical_keycode if event.physical_keycode else event.keycode:
 			KEY_LEFT,KEY_A: choose(selected-1)
 			KEY_RIGHT,KEY_D: choose(selected+1)
 			KEY_UP,KEY_W: choose(selected-4)
 			KEY_DOWN,KEY_S: choose(selected+4)
 			KEY_ENTER,KEY_E: use()
 			KEY_SPACE: equip()
+			KEY_G: g.ground.send("ground_bag",Items.ORDER[selected])
 			KEY_T: g.request_action("inventory_give",Items.ORDER[selected])
 	if event is InputEventMouseButton and event.pressed:
 		var mouse=event.position/hud.canvas.scale
@@ -120,7 +121,7 @@ func draw():
 	h.canvas.draw_style_box(InventorySkin.slot("panel"),Rect2(188,160,1064,589))
 	h.text(Vector2(220,211),"随 身 配 给",30,INK)
 	h.text(Vector2(451,209),"07 / PERSONAL EFFECTS",13,DIM)
-	h.text(Vector2(1158,205),"I 收起",15,GOLD)
+	h.text(Vector2(1158,205),"B 收起",15,GOLD)
 	h.line(Vector2(220,229),Vector2(1214,229),DIM)
 	h.text(Vector2(220,263),"物资每类 3 份   /   任务物品单独登记",15,DIM)
 	h.text(Vector2(945,263),"终端电量  %03d%%" % p.battery,16,GOLD)
@@ -143,4 +144,4 @@ func draw():
 		var r=Rect2(936,538+i*53,270,43)
 		var hover=r.has_point(h.canvas.get_local_mouse_position())
 		preload("res://scripts/field_prompt.gd").paint(h.canvas,r.position,["Space","Enter","T"][i],verbs[i],hover and enabled,enabled)
-	h.text(Vector2(220,725),"留意脚步声，夜班还在继续。",15,GOLD)
+	h.text(Vector2(220,725),"G 放下一件    /    对准地上的物品按 E 捡起",15,GOLD)

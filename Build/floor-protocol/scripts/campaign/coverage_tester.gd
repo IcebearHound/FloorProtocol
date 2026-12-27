@@ -1,6 +1,6 @@
 extends "res://scripts/campaign/casting_surface.gd"
 ## An installer clips this tester to the top rail, outside the walking line.
-## The glass and lamps follow the same order as the F/R coverage strip.
+## The glass and lamps follow the same order as the Q/R coverage strip.
 const PANEL_WIDTH=.462
 const SCREEN=Vector3(-.043,.01,.073)
 const FACEPLATE=Transform3D(Basis(Vector3.RIGHT,-.35),Vector3(0,.02,.006))

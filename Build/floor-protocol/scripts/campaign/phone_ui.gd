@@ -274,6 +274,9 @@ func reset_layout(reset_theme: bool=true):
 	if reset_theme: c.panel.add_theme_stylebox_override("panel",c.game.hud.Adwit.box("panel"))
 func open(page: String,sound: bool=true):
 	response_profile={}; response_mark=Time.get_ticks_usec() if OS.get_environment("FLOOR_PROTOCOL_RESPONSE_PROBE")=="1" else 0
+	if page not in ["inventory","fridge"] and c.phone_power.dropped():
+		if sound: c.message("手机已放下。对准它按 E 捡起。")
+		return
 	if page not in ["inventory","fridge"] and c.phone_power.docked():
 		if not c.phone_power.can_pickup():
 			if sound: c.message("手机在充电座上，请靠近后按 E 或 TAB 拿起。")
@@ -791,7 +794,7 @@ func refresh_inventory_detail():
 	quick_legend.visible=inv.quick.any(func(item):return not item.is_empty())
 	var pocket=inv.quick.find(selected_item) if available else -1
 	pocket_hint.visible=available
-	pocket_hint.text="按 1 – 6  指定快捷格" if pocket<0 else "已放入 %d 号格    ·    按 1 – 6 换位"%(pocket+1)
+	pocket_hint.text=("1 – 6 指定快捷格" if pocket<0 else "%d 号格 · 1 – 6 换位"%(pocket+1))+"    G 放下一件"
 	inventory_detail.text=inv.receipt_title(selected_item)+"  ×"+str(held[selected_item]) if available else "选择物品"
 	if available and selected_item=="powerbank": inventory_detail.text="充电宝  ×"+str(held[selected_item])
 	inventory_use.visible=available and inv.has_inventory_use(selected_item)

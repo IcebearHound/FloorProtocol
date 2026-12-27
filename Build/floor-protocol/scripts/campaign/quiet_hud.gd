@@ -220,7 +220,7 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 		context=Action.cue(&"light_toggle","F","F 取出并打开手电","取手电")
 	if held=="phone" and not expanded and not has_banner and player.pocket_for_torch():
 		context=Action.cue(&"light_toggle","F","F 取出并打开手电","取手电")
-	var ordinary=not has_banner and not power.docked()
+	var ordinary=not has_banner and power.carried()
 	var phone := "Tab 查看通知" if has_banner else "Tab 打开手机"
 	var phone_hint=Action.cue(&"phone_notifications" if has_banner else &"phone","Tab",phone,"通知" if has_banner else "手机")
 	if held=="phone" and not has_banner and inv.c.handbook.phone.juxin.world_show:
@@ -229,7 +229,9 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 		var withdraw="收回"+share.CODES[share.code_kind][0]
 		phone="Tab "+withdraw
 		phone_hint=Action.cue(&"phone","Tab",phone,withdraw)
-	if power.docked():
+	if power.dropped():
+		phone="手机已放下"; phone_hint=Action.cue(&"phone","",phone,phone)
+	elif power.docked():
 		if power.can_pickup():
 			phone="Tab 取回手机"
 			phone_hint=Action.cue(&"phone","Tab",phone,"取回手机")
@@ -240,7 +242,7 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 	var walk=inv.c.public.get("five_day",{}).get("world",{}).get("rain",{}) if inv.c.active and not expanded and free_hint else {}
 	var warning=Rain.hint(walk,diner)
 	if held=="parcel" and inv.c.active and not consuming and inv.c.five_day.can_set_down_parcel():
-		context=Action.cue(&"drop","J","J 放下包裹","放下包裹")
+		context=Action.cue(&"drop","G","G 放下包裹","放下包裹")
 	elif consuming or pushing: context=Action.cue(&"")
 	elif not warning.is_empty():
 		if walk.mode in ["listen","call"]:
@@ -275,6 +277,9 @@ func update(inv, held: String, held_slot: int, at: int, has_banner: bool, base_c
 		if ordinary and not expanded: phone_hint.value=""
 		cues.append(phone_hint)
 	cues.append(Action.cue(&"bag","B","B 背包","背包" if expanded else ""))
+	if held not in ["","none"] and player.inventory.available(held,player) and context.get("id","")!=&"drop" and not consuming and not pushing and held!="parcel":
+		cues.push_front(Action.cue(&"drop","G","G 放下一件","放下" if expanded else ""))
+		footer.text="G 放下   ·   "+footer.text
 	Action.draw_footer(footer,cues)
 
 func plain_keycap(keycap: Label):

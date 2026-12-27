@@ -1,0 +1,78 @@
+extends SceneTree
+## Two real inventory components on a small physics floor. No save needed.
+class Shift extends Node:
+	var campaign=null
+	var authority=true
+	var phase="playing"
+	var state={"elapsed":20.,"team_fuses":1}
+	var local_player
+	var subway=self
+	func frozen(): return false
+	func notify_player(_id,_text,_seconds): pass
+
+const Ground=preload("res://scripts/ground_items.gd")
+const Player=preload("res://scripts/player.gd")
+var failed=0
+var count=0
+
+func check(ok: bool,label: String):
+	count+=1
+	if not ok:
+		failed+=1
+		print("FAIL ",label)
+
+func _initialize(): call_deferred("run")
+
+func run():
+	var g=Shift.new()
+	root.add_child(g)
+	var ground=Ground.new(); ground.game=g
+	var floor_body=StaticBody3D.new()
+	var hit=CollisionShape3D.new(); hit.shape=BoxShape3D.new(); hit.shape.size=Vector3(8,.2,8)
+	floor_body.add_child(hit); g.add_child(floor_body); floor_body.position.y=-.1
+	var a=Player.new(); var b=Player.new()
+	g.local_player=a
+	for p in [a,b]:
+		p.game=g; p.process_mode=Node.PROCESS_MODE_DISABLED
+		g.add_child(p)
+	b.peer_id=2
+	await physics_frame; await physics_frame
+	a.inventory.counts.fuse=1
+	a.inventory.tape_ids=["tape_7"]
+	for item in a.inventory.ORDER:
+		if item in ["phone","powerbank","case"]: continue # Separate campaign/unique case tests.
+		if item!="tapes":
+			a.inventory.counts[item]=1
+			b.inventory.counts[item]=0
+		a.inventory.equipped=item; a.flashlight=item=="flashlight"
+		g.state.elapsed+=1.
+		ground.transact(a,"ground_drop",item)
+		var rows=g.state.get("ground",{})
+		check(rows.size()==1 and not a.inventory.available(item,a) and a.inventory.equipped=="none" and not a.flashlight,"debit "+item)
+		if rows.is_empty(): continue
+		var id=rows.keys()[0]
+		if item=="fuse": check(g.state.team_fuses==0,"ground fuse is not in team stock")
+		check(Ground.valid(bytes_to_var(var_to_bytes(g.state))),"save "+item)
+		var at=Ground.position(rows[id])+Vector3.UP*.09
+		b.pitch=atan2(at.y-1.64,-at.z)
+		b.position.x=4.
+		ground.transact(b,"ground_take",id)
+		check(rows.size()==1,"distant peer denied")
+		b.position.x=0.
+		g.authority=false
+		ground.transact(b,"ground_take",id)
+		check(rows.size()==1,"client has no write path")
+		g.authority=true
+		ground.transact(b,"ground_take",id)
+		g.state.elapsed+=1.
+		ground.transact(a,"ground_take",id)
+		check(rows.is_empty() and b.inventory.amount(item,b)==1 and a.inventory.amount(item,a)==0,"exactly one receiver: "+item)
+	check(g.state.team_fuses==1 and b.inventory.tape_ids==["tape_7"],"fuse count and recording ID")
+	var bank={"item":"powerbank","region":"home","at":[0,0,0],"charge":1}
+	var saved={"ground":{"1":bank},"ground_serial":1}
+	for uses in [0,1,2,.5,-1,3,"1"]:
+		bank.charge=uses
+		check(Ground.valid(JSON.parse_string(JSON.stringify(saved)))==(uses is int and uses>=0 and uses<=2),"bank save "+str(uses))
+	print("GROUND SHIFT ",count," checks; ",failed," failures")
+	g.free()
+	quit(1 if failed else 0)

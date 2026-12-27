@@ -96,15 +96,15 @@ func drill():
 	await aim_at(hall,"five_camera_console")
 	check(c.aim()=="five_camera_console" and not c.prompt.visible and not c.icon_hints.sites.is_empty(),"coverage diagram replaces the console list")
 	c.handbook.map_route_mode="pin"; c.handbook.tracked_event="D3-05"
-	await tap(KEY_F)
-	check(c.handbook.tracked_place=="camera_"+marked and c.handbook.map_route_mode=="task" and c.handbook.tracked_event.is_empty(),"F supersedes an old pin with first empty mount")
-	await tap(KEY_F)
-	check(c.handbook.tracked_place=="camera_"+service.required()[1],"F advances even before placing the first camera")
-	await tap(KEY_F); await tap(KEY_F)
+	await tap(KEY_Q)
+	check(c.handbook.tracked_place=="camera_"+marked and c.handbook.map_route_mode=="task" and c.handbook.tracked_event.is_empty(),"Q supersedes an old pin with first empty mount")
+	await tap(KEY_Q)
+	check(c.handbook.tracked_place=="camera_"+service.required()[1],"Q advances even before placing the first camera")
+	await tap(KEY_Q); await tap(KEY_Q)
 	check(c.handbook.tracked_place=="camera_"+marked,"cycle returns to first available mount")
 	c.public.cameras[marked]={"online":true}
 	service.sync_sites()
-	await tap(KEY_F)
+	await tap(KEY_Q)
 	await create_timer(.3).timeout
 	await floor_test.shot("coverage")
 	check(is_instance_valid(service.channels) and service.channels.is_visible_in_tree() and service.channels.multimesh.visible_instance_count==6,"rail tester shows three, two and one lights below installed, marked and empty sockets")
@@ -116,7 +116,7 @@ func drill():
 	for key in service.required(): c.public.cameras[key]={"online":true}
 	service.sync_sites()
 	check(service.channels.multimesh.visible_instance_count==9,"the last camera lights the last bank")
-	check("[ F ]" not in service.hint("five_camera_console") and "[ R ]" in service.hint("five_camera_console"),"no next action once fitted")
+	check("[ Q ]" not in service.hint("five_camera_console") and "[ R ]" in service.hint("five_camera_console"),"no next action once fitted")
 
 func bathroom():
 	var key="bath_window"
@@ -156,7 +156,7 @@ func bathroom():
 	check(not bot.window_transfer.is_empty() and live.window_transfer_active and c.actions.hints(key).is_empty(),"no keys while crossing; peers receive the busy state")
 	if bot.window_transfer.is_empty(): return
 	bot.advance_window_transfer(.8)
-	check(not c.network_view(c.public).window_transfer_active and c.actions.hints(key)=="[ E ] 关窗  [ C ] 收回机器狗","outer ledge offers C instead of a second launch")
+	check(not c.network_view(c.public).window_transfer_active and c.actions.hints(key)=="[ E ] 关窗  [ Q ] 收回机器狗","outer ledge offers Q instead of a second launch")
 	await process_frame; await process_frame
 	await floor_test.shot("window-return")
 	var outside=bot.actor.global_position
@@ -165,7 +165,9 @@ func bathroom():
 	bot.actor.global_position=outside
 	s.inventory_holder="previous-operator"
 	await tap(KEY_C)
-	check(bot.window_transfer.get("pack",false),"C starts the reverse transfer")
+	check(bot.window_transfer.is_empty(),"C is not a second robot binding")
+	await tap(KEY_Q)
+	check(bot.window_transfer.get("pack",false),"Q starts the reverse transfer")
 	if not bot.window_transfer.is_empty(): bot.advance_window_transfer(.8)
 	check(s.packed and s.inventory_holder==c.member_tokens[1],"retrieval puts the robot in the retriever’s bag")
 	s.destroyed=true; c.public=c.model.public_view()

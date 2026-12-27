@@ -20,6 +20,8 @@ static func grants(view: Dictionary,path: String) -> Dictionary:
 		# alarm. Check both the installed unit and saved custody (even offline).
 		var preparation=view.get("five_day",{}).get("world",{}).get("preparation",{})
 		if preparation.get("alarm_tested",false): return {}
+		for row in view.get("physical_items",{}).get("ground",{}).values():
+			if row.item=="fixed_alarm": return {}
 		for inventory in view.get("physical_items",{}).get("bags",{}).values():
 			if int(inventory.get("fixed_alarm",0))>0: return {}
 	if path=="D5-03/rubbing":
@@ -111,7 +113,8 @@ static func reconcile(c,actor: int=0):
 			# copy is unavailable during the repair, including after reconnect.
 			var lent=loan.get("mode","")=="repairing" and loan.get("operator_token","")==owner
 			if lent: loan.operator=id
-			kit["repair_pliers"]=0 if lent else 1
+			var dropped=ledger.get("ground",{}).values().any(func(r): return r.item=="repair_pliers" and r.get("owner","")==owner)
+			kit["repair_pliers"]=0 if lent or dropped else 1
 		var phone=data.get("phone_profiles",{}).get(str(c.member_tokens[id]),{})
 		ledger.charged_banks[str(id)]=int(phone.get("bank_uses",0))>0 or phone.get("source","")=="bank"
 	# Quantities remain compatible with existing storage and quest spending.
@@ -415,7 +418,7 @@ static func hint(c) -> String:
 			if legacy[1]=="dock": return "[ E ] 放上充电座"
 			return "[ E ] 收起机器狗"+("  [ R ] 接入镜头" if c.five_day.enabled() and c.five_day.preparation.robot.link_ready() else "")
 		if legacy[0]=="radio":
-			if legacy[1]=="pack" and c.public.get("five_day",{}).get("event","")=="E-01": return "[ F ] 重听广播   [ E ] 收起收音机"
+			if legacy[1]=="pack" and c.public.get("five_day",{}).get("event","")=="E-01": return "[ Q ] 重听广播   [ E ] 收起收音机"
 			return "[ E ] 放下收音机" if legacy[1]=="place" else "[ E ] 拿起收音机"
 		return "[ E ] 领取 / 交接实体物品 · 递出前从背包选中拿出"
 	return ""
@@ -493,7 +496,7 @@ static func facility_give(p,key: String) -> bool:
 static func valid(data: Dictionary) -> bool:
 	if not data.has("physical_items"): return true
 	var ledger=data.physical_items
-	if not ledger is Dictionary or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
+	if not ledger is Dictionary or not load("res://scripts/ground_items.gd").valid(ledger) or not ledger.get("bags") is Dictionary or not ledger.get("members") is Dictionary or ledger.bags.size()>64: return false
 	for token in ledger.bags:
 		if not token is String or token.length()!=64 or not ledger.bags[token] is Dictionary or ledger.bags[token].size()>128: return false
 		for key in ledger.bags[token]:

@@ -370,7 +370,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 		if s.case_last_owner!=p.peer_id: s.case_handoffs+=1
 		s.case_last_owner=p.peer_id
 		update_case_target()
-		game.notify_player(p.peer_id,"已接手档案。送回电梯；J 可放下。",4)
+		game.notify_player(p.peer_id,"已接手档案。送回电梯；拿在手里按 G 放下。",4)
 	elif key=="exit" and p.hold_progress>=filing_time():
 		p.hold_progress=0
 		if not game.objectives_done():

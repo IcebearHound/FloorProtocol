@@ -66,7 +66,7 @@ func refresh(c,now: int):
 
 func input(c,event: InputEvent) -> bool:
 	if not visible or raised or requested or not event is InputEventKey or not event.pressed or event.echo: return false
-	if (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_G: return false
+	if (event.physical_keycode if event.physical_keycode else event.keycode)!=KEY_T: return false
 	if not allowed(c) or elapsed+Time.get_ticks_msec()-last_tick>=LIFE: return false
 	var p=c.game.local_player
 	if p.inventory.equipped==item or not p.inventory.available(item,p): return false
@@ -98,7 +98,7 @@ func _draw():
 		draw_polyline(PackedVector2Array([Vector2(106,63),Vector2(113,70),Vector2(128,54)]),accent,3,true)
 	elif not requested:
 		draw_rect(Rect2(103,48,28,28),accent)
-		draw_string(Ink.INDEX,Vector2(103,69),"G",HORIZONTAL_ALIGNMENT_CENTER,28,19,dark)
+		draw_string(Ink.INDEX,Vector2(103,69),"T",HORIZONTAL_ALIGNMENT_CENTER,28,19,dark)
 	var verb="抱起包裹" if item=="parcel" else "拿在手里"
 	draw_string(Ink.BODY,Vector2(141,69),"已拿起" if raised else ("拿取中" if requested else verb),HORIZONTAL_ALIGNMENT_LEFT,-1,16,accent)
 	if not raised: draw_rect(Rect2(3,94,289*(1.0-float(elapsed)/LIFE),2),GOLD)

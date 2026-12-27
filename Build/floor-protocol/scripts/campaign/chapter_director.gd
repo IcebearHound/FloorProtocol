@@ -256,7 +256,7 @@ static func resume_story_cargo(data: Dictionary,tokens: Dictionary):
 			if int(id)>0 and str(tokens[id])==owner: matches.append(int(id))
 	if matches.size()==1:
 		cargo.holder=matches[0]; cargo.token=owner; return
-	# No original carrier is connected. Use the same release height as J,
+	# No original carrier is connected. Use the same release height as G,
 	# rather than leaving the saved hand-height box floating in midair.
 	var at=cargo.get("position",[])
 	if at.size()==3: at[1]=float(at[1])-.55
@@ -951,7 +951,7 @@ func open_panel(key: String):
 	if key=="item_intro": item_intro.build(); return
 	if Layout.base_key(key)=="journal": item_intro.show_journal(); return
 	if key=="evidence": handbook.open("evidence"); return
-	if key not in ["pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package"] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
+	if key not in ["field_choices","pause","failure","monitor","lift_control","five_group_replay","five_intrusion_replay","five_lower_stock","five_fixed_alarm","five_broadcast_record","five_broadcast_master","five_archive","five_well_watch","five_refuge_radio","five_false_retry","five_evac_record","five_extra_pickup","five_extra_package"] and not five_day.medical_care.supports_panel(key) and Layout.base_key(key) not in ["bath_storage","fridge"] and not is_instance_valid(wardrobe.cabinets.rig(key)):
 		if actions.conversation(key): actions.begin(key)
 		else: actions.collect(key,true)
 		return
@@ -964,6 +964,7 @@ func open_panel(key: String):
 	if not panel.visible or modal_key!=key: game.sound.ui("error" if key=="failure" else "open")
 	modal_key=key; clear_panel(); panel.show(); game.ui_block=true; game.pointer.suspend()
 	field_panel.begin(self,key)
+	if key=="field_choices": return
 	build_content(key)
 	field_panel.finish(self)
 
@@ -1269,6 +1270,7 @@ func perform(id: int,action: String,value: String,station: String):
 	if personal:
 		model.end_wallet(); public=model.public_view(); social.publish()
 	if not game.authority or not active or action in ["retry","menu","save","cache","fridge","cabinet"]: return
+	if action in ["ground_take","ground_drop","ground_bag"]: return
 	if offer_linen and model.data.five_day.done.has("donate") and int(physical.owned(model.data,id).get("cloth",0))>0:
 		equip_owned_item(id,"cloth")
 	var entries=[]; var after=catalog.contents(model.data,id)
@@ -1450,6 +1452,8 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		if model.data.stage!="home" or model.data.day>5: send_message(id,"社区配送已停止。"); return
 		var response=Delivery.checkout(model,value) if action=="cart_checkout" else Delivery.remove(model,value) if action=="cart_remove" else Delivery.order(model,value,Layout.assignment(self,id).house)
 		model.data.revision=int(model.data.get("revision",0))+1; public=model.public_view(); model.save_game(); sync_state(); send_message(id,response); return
+	if action in ["ground_take","ground_drop","ground_bag"]:
+		game.ground.transact(game.players[id],action,value); return
 	if action=="physical_give":
 		load("res://scripts/campaign/physical_items.gd").transfer(self,id,int(station),value); return
 	if action=="physical_reserve" and five_day.enabled():
@@ -1600,7 +1604,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		return
 	elif modal_key!="":
 		if before!=public.stage or action=="rest": close_panel()
-		elif modal_key!="handbook" or handbook.page!="inventory": open_panel(modal_key)
+		elif modal_key!="field_choices" and (modal_key!="handbook" or handbook.page!="inventory"): open_panel(modal_key)
 	if action=="civic_ticket":return
 	var notice_source=SAFE07_RECORD_NOTICE+morning_record if new_morning_record and response==State.SAFE07_TRANSCRIBED and model.has_fact(morning_record) else ""
 	send_message(id,response if response!="FAIL" else "内门被打开了。可以从核验前恢复。",ticket if sale else notice_source)
@@ -1654,6 +1658,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	if _five_day!=null and is_instance_valid(five_day.exchange.view): return five_day.exchange.view.key_input(event)
 	if dialogue_audio.replay.input(event): return true
 	if panel.visible and game.pointer.focused:
+		if campaign_inventory.drop_selection(event): return true
 		if modal_key=="handbook" and handbook.page=="inventory" and event.is_action_pressed("pause") and handbook.phone.exit_inspection(): return true
 		if modal_key=="handbook" and handbook.page=="juxin" and event.is_action_pressed("pause") and handbook.phone.juxin.close_tools(): return true
 		if modal_key=="handbook" and five_day.enabled() and five_day.phone.call_key(self,event): return true
@@ -1680,7 +1685,7 @@ func dispatch_input(event: InputEvent) -> bool:
 		if seated_key==KEY_F:
 			if not event.echo and five_day.pizza.can_raise(game.multiplayer.get_unique_id()): request("five_meal_toast","")
 			return true
-		if seated_key in [KEY_E,KEY_Q,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J,KEY_T,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]: return true
+		if seated_key in [KEY_E,KEY_Q,KEY_G,KEY_C,KEY_V,KEY_B,KEY_TAB,KEY_R,KEY_J,KEY_T,KEY_1,KEY_2,KEY_3,KEY_4,KEY_5,KEY_6]: return true
 	# A seated gaze can cross the archive or a delivery. It cannot
 	# operate them. Give Q/Space to the seat before any of those handlers.
 	if event is InputEventKey and is_instance_valid(game.local_player) and not furniture.session(game.local_player.peer_id).is_empty():
@@ -1689,6 +1694,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	# behind the camera. Pause, full screen and chat remain available.
 	if event is InputEventKey and not game.ui_block and game.pointer.gameplay() and preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.get("five_day",{}),game.multiplayer.get_unique_id()):
 		if five_day.hatch_struggle.escape.input(event): return true
+	if game.ground.input(event): return true
 	if is_instance_valid(item_intro.grip) and item_intro.grip.input(self,event): return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
 	# Hiding owns cabinet input before story hotspots can operate a door or UI.
@@ -1699,11 +1705,11 @@ func dispatch_input(event: InputEvent) -> bool:
 		if hide_code in [KEY_E,KEY_C,KEY_V]: return true
 	if not game.ui_block and actions.talking.is_empty() and game.pointer.gameplay() and event is InputEventKey and event.pressed and not event.echo:
 		var cabinet_code=event.physical_keycode if event.physical_keycode else event.keycode
-		if cabinet_code in [KEY_Q,KEY_E,KEY_C,KEY_V]:
+		if cabinet_code in [KEY_Q,KEY_C,KEY_V]:
 			var aimed_cabinet=wardrobe.cabinets.rig(aim())
 			if is_instance_valid(aimed_cabinet) and aimed_cabinet.can_hide:
 				if cabinet_code==KEY_Q: request("cabinet","hide",aimed_cabinet.key); return true
-				if cabinet_code in [KEY_E,KEY_C,KEY_V]: return true
+				if cabinet_code in [KEY_C,KEY_V]: return true
 	if services.notifications.input(event): return true
 	if furniture.input(event): return true
 	if Till.browse(self,event):return true
@@ -1717,12 +1723,12 @@ func dispatch_input(event: InputEvent) -> bool:
 	if is_instance_valid(switchboard) and switchboard.input(event): return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
-		if panel.visible and is_instance_valid(wardrobe.cabinets.rig(modal_key)) and code in [KEY_E,KEY_C]: close_panel(); return true
+		if panel.visible and is_instance_valid(wardrobe.cabinets.rig(modal_key)) and code==KEY_E: close_panel(); return true
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_F10:
 		if modal_key=="handbook" and handbook.page=="debug": close_panel()
 		else: developer_tools.open()
 		return true
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_B and not failure:
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_B and not failure:
 		if modal_key=="handbook" and handbook.page=="inventory": close_panel()
 		else: handbook.open("inventory")
 		return true
@@ -1747,8 +1753,10 @@ func dispatch_input(event: InputEvent) -> bool:
 		if modal_key=="handbook": close_panel()
 		else: handbook.open()
 		return true
-	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode==KEY_Q and game.pointer.gameplay() and not game.ui_block:
-		if near_peephole(): open_panel(peephole_key())
+	if event is InputEventKey and event.pressed and not event.echo and (event.physical_keycode if event.physical_keycode else event.keycode)==KEY_Q and game.pointer.gameplay() and not game.ui_block:
+		if not is_instance_valid(wardrobe.cabinets.rig(aim())) and actions.offer_peephole(aim()):
+			if five_day.enabled(): actions.begin(peephole_key())
+			else: open_panel(peephole_key())
 		return true
 	if event.is_action_pressed("interact") and game.pointer.gameplay() and not game.ui_block:
 		if game.local_player.traversing: return true
@@ -2584,6 +2592,12 @@ func update_interaction_prompt(receipt: Dictionary={}):
 				icon_hints.grip=grip_hint
 				prompt.text=grip_hint.hint
 				return
+			var pickup=game.ground.hint(player)
+			if not pickup.is_empty() and player.revive_target==0:
+				five_day.refresh_hold_attempt("")
+				interaction_indicator.reset()
+				prompt.text=pickup
+				return
 	var key=actions.talking if not actions.talking.is_empty() else presentation_aim()
 	if key==five_day.underground.lift.CONTROL and public.get("five_day",{}).get("event","")=="D5-03": icon_hints.drive_axis=0
 	if key=="five_patient" and public.get("five_day",{}).get("event","")=="D5-07":
@@ -2612,13 +2626,13 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if not furniture_hint.is_empty() and not panel.visible and not prompt.text.split("\n").has(furniture_hint): prompt.text+=("\n" if not prompt.text.is_empty() else "")+furniture_hint
 	if not panel.visible and five_day.enabled() and game.local_player.peer_id==int(public.five_day.injury.get("actor",0)) and not five_day.hatch_struggle.escape.hint().is_empty(): prompt.text=five_day.hatch_struggle.escape.hint()
 	if not panel.visible and actions.talking.is_empty() and not State.FiveDay.active(public) and Household.carrying(public,game.multiplayer.get_unique_id()):
-		prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · E 放下 / 到 101 门前直接签收"
+		prompt.text+="\n手提"+("饮水箱" if public.cargo.item=="water" else "代收包裹")+" · G 放下 / 到 101 门前直接签收"
 	if not panel.visible and actions.talking.is_empty() and State.FiveDay.active(public) and key=="five_cargo": prompt.text="[ E ] 接手包裹"
 	if prompt.text.is_empty() and not panel.visible and actions.talking.is_empty() and game.players.size()==2 and public.get("five_day",{}).get("event","")=="E-01" and public.five_day.done.has("sign"):
 		var route=five_day.evacuation.route
 		var p_local=game.local_player
 		if route.pair.near(p_local) and route.carrying(public,p_local.peer_id) and p_local!=route.support_patient() and route.live_player(p_local) and p_local.inventory.equipped=="evac_toolbox":
-			prompt.text="[ J ] 放下工具箱"
+			prompt.text="[ G ] 放下工具箱"
 	var rescue_hint=vitals.hint(game.local_player)
 	if not panel.visible and not rescue_hint.is_empty(): prompt.text=rescue_hint
 	if wardrobe.hidden(game.local_player) and not panel.visible:

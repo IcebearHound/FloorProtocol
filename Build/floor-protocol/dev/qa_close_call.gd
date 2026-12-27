@@ -110,10 +110,10 @@ func route():
 	place(at); p.rotation.y=rig.view_yaw()+PI; p.yaw=p.rotation.y
 	print("CABINET_ENTRY ",key_name," open=",c.wardrobe.cabinets.clear_exit(p,at)," accessible=",c.Reach.accessible(p,c.targets[key_name],2.0))
 	check(not w.watched_at_closet(p),"solid cover breaks the visitor's sight")
-	check(c.actions.hints(key_name).contains("[ J ]"),"the cabinet explains how to free both hands")
-	key(KEY_J); key(KEY_J,false)
+	check(c.actions.hints(key_name).contains("[ G ]"),"the cabinet explains how to free both hands")
+	key(KEY_G); key(KEY_G,false)
 	await process_frame; await process_frame
-	check(not w.carrying(c.model.data,p.peer_id),"normal J sets down the parcel before hiding")
+	check(not w.carrying(c.model.data,p.peer_id),"normal G sets down the parcel before hiding")
 	key(KEY_Q); key(KEY_Q,false)
 	check(p.hidden,"ordinary Q begins the cabinet transition")
 	for i in 180:

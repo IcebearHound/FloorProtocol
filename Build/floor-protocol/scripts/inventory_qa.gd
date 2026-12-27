@@ -118,9 +118,9 @@ func _ready():
 	check(copy.snapshot()==bag.snapshot(),"inventory_snapshot_roundtrip")
 	game.hud.backpack.close(); s.elapsed+=2
 	check(not game.ui_block and not bag.bag_open,"backpack_closes_and_releases_controls")
-	var key_event=InputEventKey.new(); key_event.physical_keycode=KEY_I; key_event.pressed=true
+	var key_event=InputEventKey.new(); key_event.physical_keycode=KEY_B; key_event.pressed=true
 	Input.parse_input_event(key_event); await wait(.05)
-	check(game.hud.backpack.visible,"I_input_opens_backpack")
+	check(game.hud.backpack.visible,"B_input_opens_backpack")
 	key_event=InputEventKey.new(); key_event.physical_keycode=KEY_ESCAPE; key_event.pressed=true
 	Input.parse_input_event(key_event); await wait(.05)
 	check(not game.hud.backpack.visible and game.hud.modal=="","escape_closes_bag_without_opening_pause")

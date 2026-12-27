@@ -48,7 +48,7 @@ static func take_reserve_water(h,label: String) -> bool:
 	if not await h.walk_target("original stored bottle for "+label,"five_lower_stock",h.point("bath_storage")): return false
 	await h.aim(h.c.targets.five_lower_stock)
 	if not h.check(h.c.aim()=="five_lower_stock","normal ray reaches original bottle reserve for "+label): return false
-	h.key(KEY_F); h.key(KEY_F,false); await h.step(3)
+	h.key(KEY_Q); h.key(KEY_Q,false); await h.step(3)
 	var before=snapshot(h,label+" before conserved transfer")
 	if not await h.reserve_pickup("取出一份饮水","water"): return false
 	var after=snapshot(h,label+" after conserved transfer")
@@ -66,12 +66,12 @@ static func carry_departure_bottle(h) -> bool:
 	var carried_case=route.carrying(h.c.public,h.p.peer_id)
 	var case_id=route.case.get_instance_id() if carried_case else 0
 	if carried_case:
-		h.key(KEY_J); h.key(KEY_J,false); await h.step(3)
-		if not h.check(route.state().cargo.mode=="ground","ordinary J sets down original case before taking remaining departure water"): return false
+		h.key(KEY_G); h.key(KEY_G,false); await h.step(3)
+		if not h.check(route.state().cargo.mode=="ground","ordinary G sets down original case before taking remaining departure water"): return false
 	if not await take_reserve_water(h,"original remaining evacuation bottle"): return false
 	if carried_case:
 		if not await h.reclaim_evacuation_case(): return false
-		if not h.check(route.case.get_instance_id()==case_id and route.carrying(h.c.public,h.p.peer_id),"ordinary F restores same toolbox after taking an original departure bottle"): return false
+		if not h.check(route.case.get_instance_id()==case_id and route.carrying(h.c.public,h.p.peer_id),"ordinary E restores same toolbox after taking an original departure bottle"): return false
 	receipt(h,{"operation":"departure_water","taken":true,"before":before,"after":snapshot(h,"remaining bottle carried for actual evacuation"),"original_case_instance":case_id})
 	return true
 static func bottle(h,label: String,threshold: float=40,allow_storage: bool=true) -> bool:
@@ -87,8 +87,8 @@ static func bottle(h,label: String,threshold: float=40,allow_storage: bool=true)
 	var case_id=route.case.get_instance_id() if carried_case else 0
 	if h.c.panel.visible: h.key(KEY_ESCAPE); h.key(KEY_ESCAPE,false); await h.step(3)
 	if carried_case:
-		h.key(KEY_J); h.key(KEY_J,false); await h.step(3)
-		if not h.check(not route.carrying(h.c.public,h.p.peer_id) and route.state().cargo.mode=="ground","ordinary J sets down original toolbox before actual backpack drinking"): return false
+		h.key(KEY_G); h.key(KEY_G,false); await h.step(3)
+		if not h.check(not route.carrying(h.c.public,h.p.peer_id) and route.state().cargo.mode=="ground","ordinary G sets down original toolbox before actual backpack drinking"): return false
 	if int(h.c.model.data.supplies.get("water",0))==0:
 		if not await take_reserve_water(h,label): return false
 	if not await h.drink_water(threshold): return false
@@ -97,7 +97,7 @@ static func bottle(h,label: String,threshold: float=40,allow_storage: bool=true)
 	if not h.check(after.total_water==before.total_water-1 and after.total_water>=keep and after.token==before.token and after.boot_generation==before.boot_generation,"normal backpack Use consumes one conserved bottle and retains planned care stock"): return false
 	if carried_case:
 		if not await h.reclaim_evacuation_case(): return false
-		if not h.check(route.case.get_instance_id()==case_id and route.carrying(h.c.public,h.p.peer_id),"ordinary F retrieves the same original toolbox after real drinking"): return false
+		if not h.check(route.case.get_instance_id()==case_id and route.carrying(h.c.public,h.p.peer_id),"ordinary E retrieves the same original toolbox after real drinking"): return false
 	if remote and not h.c.public.spiderbot.destroyed:
 		if not await h.remote_robot(): return false
 	return not h.c.failure and not h.p.downed

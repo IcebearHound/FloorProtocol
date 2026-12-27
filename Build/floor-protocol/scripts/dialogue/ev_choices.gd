@@ -106,7 +106,7 @@ func input(event: InputEvent) -> bool:
 				select(index); accept()
 			return true
 		if key in [KEY_UP,KEY_DOWN]: move_selection(-1 if key==KEY_UP else 1); return true
-		if key in [KEY_ENTER,KEY_KP_ENTER]:
+		if key in [KEY_ENTER,KEY_KP_ENTER,KEY_E]:
 			if not event.echo: accept()
 			return true
 	if event is InputEventMouseMotion:

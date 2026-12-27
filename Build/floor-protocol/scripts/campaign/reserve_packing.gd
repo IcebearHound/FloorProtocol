@@ -20,7 +20,7 @@ func available(box) -> Array:
 	var c=box.c
 	return box.manifest(c.public,c.game.local_player.peer_id).filter(func(r): return r.amount>0)
 
-# Directly holding at the latch is an alternative to the full F drawer.
+# Directly holding at the latch is an alternative to the full Q drawer.
 # A tap must not change the equipped item, even before its first handoff.
 func hold_at_latch(box) -> bool:
 	var c=box.c
@@ -49,7 +49,7 @@ func input(box,e: InputEvent) -> bool:
 	if not (e is InputEventKey and not e.echo): return false
 	var code=e.physical_keycode if e.physical_keycode else e.keycode
 	if c.modal_key==TARGET and c.panel.visible and e.pressed:
-		if code==KEY_F: c.close_panel(); return true
+		if code==KEY_Q: c.close_panel(); return true
 		if code in [KEY_ENTER,KEY_KP_ENTER,KEY_SPACE,KEY_LEFT,KEY_RIGHT,KEY_UP,KEY_DOWN]:
 			var b=c.panel_body.get_viewport().gui_get_focus_owner()
 			if b is Button and c.panel_body.is_ancestor_of(b):
@@ -62,9 +62,9 @@ func input(box,e: InputEvent) -> bool:
 				return true
 		if code==KEY_E: prepare(box,true); return true
 	if not active(): return false
-	if code in [KEY_F,KEY_ESCAPE] and e.pressed:
+	if code in [KEY_Q,KEY_ESCAPE] and e.pressed:
 		cancel(c)
-		if code==KEY_F and c.aim()==TARGET: c.open_panel(TARGET)
+		if code==KEY_Q and c.aim()==TARGET: c.open_panel(TARGET)
 		return true
 	if code!=KEY_E: return false
 	if not e.pressed:
@@ -100,7 +100,7 @@ func tick(box,delta: float):
 		if p.inventory.busy(p): return
 		var fresh=box.line_for(c.public,p.peer_id,row.key)
 		if fresh.is_empty() or fresh.amount<=0 or fresh.item!=row.item:
-			cancel(c); c.message("箱里的东西变了。按 F 再看看。"); return
+			cancel(c); c.message("箱里的东西变了。按 Q 再看看。"); return
 		order[index]=fresh
 		phase="drawing"; clock=0; spent=0
 		if fresh.item!="none" and p.inventory.equipped!=fresh.item: c.request("equip_item",fresh.item)

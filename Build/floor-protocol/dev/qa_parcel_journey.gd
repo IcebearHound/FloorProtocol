@@ -42,10 +42,10 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		await capture_endpoint("grip")
 		if not check(box==w.parcel and e.push.active and e.push.targets.size()==2,"both hands take the same parcel"): return false
 		if not check(e.push.error<.036,"hand targets fit authored skeleton"): return false
-		key(KEY_J); key(KEY_J,false); await step(22)
+		key(KEY_G); key(KEY_G,false); await step(22)
 		await aim(w.moving_parcel); await step(4)
 		await capture_endpoint("dropped")
-		if not check(c.aim()=="five_cargo" and box.visible and not w.carrying(c.public,p.peer_id) and not c.handbook.quickbar.text.contains("放下包裹"),"J releases one sealed box at the real pickup area"): return false
+		if not check(c.aim()=="five_cargo" and box.visible and not w.carrying(c.public,p.peer_id) and not c.handbook.quickbar.text.contains("放下包裹"),"G releases one sealed box at the real pickup area"): return false
 		key(KEY_E); key(KEY_E,false); await step(40)
 		if not check(w.carrying(c.public,p.peer_id) and box==w.parcel and box.visible and p.inventory.equipped=="parcel","E recovers the same object"): return false
 		return true
@@ -53,7 +53,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 		if not await walk("aunt_junction",point("aunt_junction")):return false
 		p.pitch=0.; await step(6)
 		var footer=c.handbook.quickbar.get_meta("action_footer_cues",[])
-		if not check(footer.any(func(row):return row.id==&"drop" and row.key=="J") and "放下包裹" not in c.prompt.text,"J is in the equipment bar, not over the label"):return false
+		if not check(footer.any(func(row):return row.id==&"drop" and row.key=="G") and "放下包裹" not in c.prompt.text,"G is in the equipment bar, not over the label"):return false
 		await capture_endpoint("entrance")
 		p.pitch=-.53; await step(8)
 		await capture_endpoint("enamel")

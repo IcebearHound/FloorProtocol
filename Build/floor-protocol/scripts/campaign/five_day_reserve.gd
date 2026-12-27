@@ -119,7 +119,7 @@ func request(id: int,value: String):
 		value="radio" if key=="radio" else ("put:" if key in GOODS else "gear_put:")+key
 	var taking=false
 	if value=="store_all":
-		c.send_message(id,"对准储备箱，按住 E 补货，或按 F 选一件。"); return
+		c.send_message(id,"对准储备箱，按住 E 补货，或按 Q 选一件。"); return
 	elif value.begins_with("gear_put:"):
 		if s.gear.get(key,false): return
 		store_gear(key,id)
@@ -234,11 +234,11 @@ func guard() -> String:
 	if needs_connection(c.model.data.five_day): return "先把便携电源接到厨房的备用线路，再来封箱。"
 	for key in ["bread","water"]:
 		var gap=int(needs[key])-int(s.goods.get(key,0))
-		if gap>0: return "一楼储备还差 %d 份%s。对准柜子按 F 打开储备箱。"%[gap,GOODS[key]]
+		if gap>0: return "一楼储备还差 %d 份%s。对准柜子按 Q 打开储备箱。"%[gap,GOODS[key]]
 	for key in GEAR:
 		if not c.model.data.five_day.items.get(key,false) or not s.gear.get(key,false): return "请把"+str(GEAR[key])+"存入一楼卫生间储物处。"
 	var minimum=needs.parts
-	if int(s.goods.get("parts",0))<minimum: return "一楼储备还差 %d 组维修材料。按 F 打开储备箱。"%(minimum-int(s.goods.get("parts",0)))
+	if int(s.goods.get("parts",0))<minimum: return "一楼储备还差 %d 组维修材料。按 Q 打开储备箱。"%(minimum-int(s.goods.get("parts",0)))
 	if c.Domestic.radio_location(c.model.data)!="bathroom" or not s.radio_cell: return "请从客厅搬来收音机，在一楼储备面板放置并装入独立电池。"
 	if c.model.data.five_day.event=="D5-04":
 		for key in EVAC_GEAR:
@@ -256,11 +256,11 @@ func hint() -> String:
 	var pickup=str(c.get_meta("physical_pickup",""))
 	if not pickup.is_empty():
 		var key=pickup.get_slice(":",1)
-		return "[ E ] 取回"+str(GOODS.get(key,gear_names(c.public).get(key,key)))+"    [ F ] 改选"
+		return "[ E ] 取回"+str(GOODS.get(key,gear_names(c.public).get(key,key)))+"    [ Q ] 改选"
 	var p=c.game.local_player; var hand=p.inventory.equipped
 	var gear="well_tools" if hand=="well_toolbox" else hand
 	var equipped=int(Physical.owned(c.public,p.peer_id).get(hand,0))
-	var options="[ F ] 打开储备箱"
+	var options="[ Q ] 打开储备箱"
 	if equipped>0:
 		if hand in GOODS: return "[ E ] 存入"+GOODS[hand]+" × %d    "%equipped+options
 		if hand=="radio": return "[ E ] 放置收音机并装电池    "+options
@@ -269,9 +269,9 @@ func hint() -> String:
 	var task=w.interaction.primary("five_lower_stock")
 	if task.get("id","")=="cache":
 		var ready=packing.available(self).size()
-		if ready>0: return "[ 按住 E ] 补入 %d 项    [ F ] 开箱"%ready
+		if ready>0: return "[ 按住 E ] 补入 %d 项    [ Q ] 开箱"%ready
 		var gap=first_gap(c.public,p.peer_id)
-		if not gap.is_empty(): return "[ F ] 开箱    /    "+gap
+		if not gap.is_empty(): return "[ Q ] 开箱    /    "+gap
 		return "[ E ] 封箱    "+options
 	return options+" · 存取物资"
 
