@@ -210,6 +210,14 @@ func run():
 	print("LENS reduced ",framed())
 	check(eyes.distance_to(look)<.002,"same performance on both optics")
 	await photo("reduced")
+	var fit=actor.scale
+	actor.scale=fit*1.00018
+	# Sample while the modifier is applied. The rig has already returned
+	# to its unmodified clip by the next process_frame.
+	await beat(1.6,true)
+	print("LENS fitted gaze=",gaze," eye displacement=",eyes.distance_to(look))
+	check(gaze<5. and eyes.distance_to(look)<.002,"fractional avatar scale retains gaze and fitted head")
+	actor.scale=fit
 	await beat(2.2)
 	check(reduced.is_equal_approx(camera.global_transform),"static reduced lens")
 	receiver.online=false

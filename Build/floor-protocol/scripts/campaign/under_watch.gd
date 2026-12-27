@@ -125,4 +125,6 @@ func _process_modification_with_delta(_delta: float):
 	var nod=atan2(-target.y,Vector2(target.x,target.z).length())+.107
 	var yaw=clampf(atan2(target.x,target.z),-.5,.5)
 	var stare=actor.global_basis*Basis.from_euler(Vector3(nod,yaw,.054-.34*turn))*rest[joints.head].basis.orthonormalized()
-	orient(joints.head,face.basis.orthonormalized().slerp(stare,glance))
+	# A fitted or network-interpolated avatar can carry a small scale.
+	# Blend only rotations. The rig and its collision body keep their fit.
+	orient(joints.head,face.basis.orthonormalized().slerp(stare.orthonormalized(),glance))
