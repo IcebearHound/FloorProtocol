@@ -247,9 +247,10 @@ func startup(force_residential: bool=false) -> bool:
 	caption.text="槐荫里 · 准备入住"; progress.value=0
 	await get_tree().process_frame
 	if ticket!=generation: return false
-	# A cancelled ResourceLoader job cannot be interrupted. Collect it before
-	# a replacement generation requests anything, preserving the single worker.
-	if script_job!=null or not pending_requests.is_empty(): await drain_requests()
+	# Join shared or cancelled reads before replacing their owner. The
+	# inventory is independent: prepare_runtime polls the same job while
+	# compiling the story, before it chooses either source or prepared data.
+	if script_job!=null or not pending_requests.is_empty(): await _collect_reads()
 	if ticket!=generation: return false
 	var complete=await prepare_runtime(ticket)
 	if complete: complete=await prepare_startup(ticket)
@@ -301,7 +302,7 @@ func prepare_runtime(ticket: int) -> bool:
 	script_job=job
 	var pending=""
 	var checked_index=false
-	var queued_pages=false
+	var queued_geometry=false
 	var queue_rooms=not preloading and not game.facility_ready
 	var success=true
 	var scale_end=15.
@@ -333,15 +334,22 @@ func prepare_runtime(ticket: int) -> bool:
 				finish(false); game.hud.notify("读取资源失败，请重新入住。",8)
 				success=false; break
 			if not preloading: caption.text="检查设备与通道"
-			elif pending==startup_package_path: caption.text="槐荫里 · 读取街区地图"
+			elif pending==startup_package_path or pending==PACKAGE: caption.text="槐荫里 · 读取街区地图"
 			elif "/page_" in pending: caption.text="槐荫里 · 读取街道"
 			else: caption.text="槐荫里 · 准备入住"
-		if checked_index and not queued_pages and not startup_package_path.is_empty() and resources.has(startup_package_path):
-			# The first street pages dominate IO. Their data type is already
-			# pinned by the first script in RUNTIME. Leave later scripted
-			# residents to normal, ordered assembly after compilation.
-			imports=Array(resources[startup_package_path].pages.slice(0,2))+imports
-			queued_pages=true
+		if checked_index and not queued_geometry:
+			if startup_package_path.is_empty():
+				# On a cache miss, overlap the source shell with the remaining
+				# story scripts. Use the same single request and cancellation
+				# owner as the prepared pages, never a second map reader.
+				if job.count()>=Runtime.SHARED.size()+Runtime.PACKAGE_TYPES.size():
+					imports.push_front(PACKAGE)
+					queued_geometry=true
+			elif resources.has(startup_package_path):
+				# The first script in RUNTIME owns these page types. Leave
+				# scripted residents to ordered assembly after compilation.
+				imports=Array(resources[startup_package_path].pages.slice(0,2))+imports
+				queued_geometry=true
 		await get_tree().process_frame
 	if ticket!=generation or not success:
 		job.cancel()
@@ -1129,7 +1137,7 @@ func finish_neighborhood(ticket: int,trace):
 	await get_tree().physics_frame
 	if ticket!=generation: return
 	await get_tree().process_frame
-func drain_requests():
+func _collect_reads():
 	var job=script_job
 	if job:
 		while not job.collect(resources): await get_tree().process_frame
@@ -1142,6 +1150,9 @@ func drain_requests():
 			var loaded=ResourceLoader.load_threaded_get(asset)
 			if loaded!=null: resources[asset]=loaded
 		pending_requests.erase(asset)
+
+func drain_requests():
+	await _collect_reads()
 	# Early cancellation can happen before prepare_resources awaits the
 	# inventory worker. A restart or shutdown must also collect that job.
 	var cache=load("res://scripts/campaign/startup_scene_cache.gd")

@@ -45,9 +45,16 @@ const SHARED=["res://scripts/campaign/startup_scene_data.gd"]+FACILITY_TYPES+[
 	"res://scripts/campaign/thermal_preparation.gd",
 	"res://scripts/campaign/offline_preparation.gd",
 ]
+# The source shell also uses the package base and staff avatar from SHARED.
+# Compile the remaining attached scripts before its resource worker starts.
+const PACKAGE_TYPES=[
+	"res://scripts/world/neighborhood_navigation.gd",
+	"res://scripts/world/manual_door_v090.gd",
+	"res://scripts/campaign/shop_doors.gd",
+]
 # A shift restored at the facility needs the same roster, chapter and
 # inventory code, but none of the street construction or layout passes.
-const NEIGHBORHOOD=[
+const NEIGHBORHOOD=PACKAGE_TYPES+[
 	"res://scripts/campaign/compound_gate_collision.gd",
 	"res://scripts/campaign/vent_geometry_cut.gd",
 	"res://scripts/campaign/apartment_cabinet_cache.gd",
@@ -74,7 +81,6 @@ const NEIGHBORHOOD=[
 	"res://scripts/campaign/native_cabinet_layout.gd",
 	"res://scripts/campaign/interior_surface_stability.gd",
 	"res://scripts/campaign/huaiyin_manhole_paint.gd",
-	"res://scripts/world/neighborhood_navigation.gd",
 	"res://scripts/campaign/neighborhood_preparation.gd",
 	"res://scripts/campaign/preparation_state.gd",
 ]

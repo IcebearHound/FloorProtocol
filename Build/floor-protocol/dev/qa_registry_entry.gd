@@ -190,6 +190,7 @@ func enter(loader,ticket: int,at: int):
 	var inspected=false
 	var max_requests=0
 	var observed_heat=false
+	var early_source=false
 	var shift=false
 	var protected=true
 	var drawn=0
@@ -209,6 +210,8 @@ func enter(loader,ticket: int,at: int):
 			var staging=loader.staging_view
 			shared_visibility=staging.find_world_3d()==root.find_world_3d() and staging.use_occlusion_culling==root.use_occlusion_culling
 		max_requests=maxi(max_requests,loader.pending_requests.size())
+		if not loader.runtime_ready and (loader.pending_requests.has(loader.PACKAGE) or loader.resources.has(loader.PACKAGE)):
+			early_source=true
 		if not observed_heat and (loader.pending_requests.has(heat_path) or loader.resources.has(heat_path)):
 			observed_heat=true
 			if "--prepared" in OS.get_cmdline_user_args():
@@ -257,8 +260,10 @@ func enter(loader,ticket: int,at: int):
 	check(measurements.start_ms<=ENTRY_BUDGET_MS,"first playable draw within the entry budget")
 	measurements.cache=loader.startup_package_path
 	measurements.thermal_read=observed_heat
+	measurements.early_source=early_source
 	if "--stale-pages" in OS.get_cmdline_user_args():
 		check(OS.has_feature("editor") and measurements.cache.is_empty() and ResourceLoader.exists(heat_path),"source fallback with an existing thermal bake")
+		check(early_source and loader.resources.has(loader.PACKAGE),"source map shares the runtime preload queue on a miss")
 		check(loader.Cache.skip_thermal and not observed_heat and not ResourceLoader.has_cached(heat_path),"stale pages reject dependent thermal data before GPU upload")
 	var c=game.campaign
 	if "--prepared" in OS.get_cmdline_user_args():
@@ -275,6 +280,7 @@ func enter(loader,ticket: int,at: int):
 	check(loader.preparation_save_attempts==0 and loader.pending_requests.is_empty(),"no staged saves or orphan reads")
 	if "--prepared" in OS.get_cmdline_user_args():
 		check(not loader.startup_package_path.is_empty() and c.map.get_meta("prepared_runtime_layout",false),"paged map consumed")
+		check(not early_source and not loader.resources.has(loader.PACKAGE),"prepared pages never request the source shell")
 		check(observed_heat and c.handbook.phone.camera_app.thermal_scene.prepared,"thermal map bound")
 		check(ready_floor and cuts.cache_misses==misses and game.world.dressing.lockers.size()==5,"five floor lockers use prepared geometry")
 		check(shift and protected,"round binding and final sensor frame remain behind the curtain")

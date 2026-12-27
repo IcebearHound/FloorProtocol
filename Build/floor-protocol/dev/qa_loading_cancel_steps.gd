@@ -72,6 +72,8 @@ func reached(game,phase: String) -> bool:
 	var loading=game.campaign_loading
 	if phase=="imports":
 		return not loading.runtime_ready and not loading.pending_requests.is_empty()
+	if phase=="source":
+		return not loading.runtime_ready and loading.pending_requests.has(loading.PACKAGE)
 	if not is_instance_valid(loading.prepared_map): return false
 	var progress=loading.progress.value
 	match phase:
@@ -105,6 +107,8 @@ func run():
 	# Prepared maps already contain the cabinets and render batches. Interrupt
 	# their real replacement: scene pages and a partially bound thermal world.
 	var phases=["imports","pieces"]
+	var source_shell
+	if "--stale-pages" in OS.get_cmdline_user_args(): phases.insert(1,"source")
 	while not phases.is_empty():
 		var phase=phases.pop_front()
 		loading.begin(false)
@@ -135,6 +139,9 @@ func run():
 		check(loading.script_job==null,"private script thread joined: "+phase)
 		check(preload("res://scripts/campaign/startup_scene_cache.gd").task<0,"validation worker retired: "+phase)
 		for i in 4: await process_frame
+		if phase=="source":
+			source_shell=loading.resources.get(loading.PACKAGE)
+			check(source_shell!=null and source_shell==ResourceLoader.get_cached_ref(loading.PACKAGE),"retired source read collected for restart")
 		if phase=="platform":
 			check(loading.resources.get(PLATFORM) is PackedScene,"retired platform request collected for restart")
 		if phase=="room_probe":
@@ -163,6 +170,8 @@ func run():
 			await process_frame
 			check(not loading.busy and not loading.visible and not game.ui_block and game.players.is_empty() and not FileAccess.file_exists(game.campaign.model.save_path),"leaving the handoff creates no player or save")
 		await loading.begin(false)
+		if source_shell!=null:
+			check(loading.resources.get(loading.PACKAGE)==source_shell,"restart reuses the drained source shell")
 		if warm_map!=null: check(game.campaign.map==warm_map,"restart uses the same warmed map")
 		check(game.campaign.active and not loading.busy and not game.ui_block,"restart completes after mid-assembly cancellations")
 		if is_instance_valid(game.campaign.map):
