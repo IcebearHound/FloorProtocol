@@ -84,6 +84,7 @@ Test-Scene 'route_bearing' 'ROUTE_BEARING [1-9]\d* checks; failures=0'
 if ($HotPaths) {
     # Verify the work we can skip without relying on machine-specific clocks.
     Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
+    Test-Scene 'door_motion' 'DOOR_MOTION [1-9]\d* checks 0 failures'
     Test-Scene 'task_workflow' 'TASK_WORKFLOW_RESULT [1-9]\d* checks; 0 failures'
     Test-Scene 'settings_search' 'SETTINGS_SEARCH [1-9]\d* checks 0 failures'
     Test-Scene 'inventory_projection' 'INVENTORY_PROJECTION [1-9]\d* checks 0 failures'

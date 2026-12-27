@@ -64,11 +64,17 @@ static func safe_side(p,pivot: Node3D,data: Dictionary) -> Vector3:
 	return Vector3.INF
 
 static func advance(c,pivot: Node3D,angle: float,delta: float,settle: bool=true):
-	var next=move_toward(pivot.rotation.y,angle,maxf(0,delta)*2.5)
-	var moving=not is_equal_approx(pivot.rotation.y,next)
+	var pose:=pivot.rotation
+	var yaw:=pose.y
+	if yaw==angle and not pivot.has_meta("door_separation"): return
+	var next:=move_toward(yaw,angle,maxf(0,delta)*2.5)
+	var moving:=not is_equal_approx(yaw,next)
+	# Compare at Node3D precision. A resting fractional target (e.g. PI/2)
+	# can otherwise dirty the leaf and every collider on every physics tick.
+	pose.y=next
 	# Lazy cache: stationary untouched doors have no per-frame shape queries.
 	if not moving and not pivot.has_meta("door_separation"):
-		if pivot.rotation.y!=next: pivot.rotation.y=next
+		if yaw!=pose.y: pivot.rotation=pose
 		return
 	var data=geometry(pivot)
 	if moving:
@@ -77,8 +83,7 @@ static func advance(c,pivot: Node3D,angle: float,delta: float,settle: bool=true)
 			if p in data.passengers: continue
 			data.passengers.append(p)
 			for body in data.bodies: p.add_collision_exception_with(body)
-	# Unchanged assignments dirty every descendant render/physics transform.
-	if pivot.rotation.y!=next: pivot.rotation.y=next
+	if yaw!=pose.y: pivot.rotation=pose
 	if not settle: return # A caller may provide an interpolated angle each frame.
 	if moving and not is_equal_approx(next,angle): return
 	if data.passengers.is_empty(): return
