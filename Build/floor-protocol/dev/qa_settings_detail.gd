@@ -113,6 +113,9 @@ func exercise():
 	check(root.msaa_3d==Viewport.MSAA_DISABLED and root.screen_space_aa==Viewport.SCREEN_SPACE_AA_FXAA if forward else root.msaa_3d==Viewport.MSAA_2X,"renderer-specific AA")
 	check(game.custom_quality() and not find_item("Quality2").button_pressed,"custom state")
 	await click(find_item("InspectDetail"))
+	await frames()
+	check(find_item("LiveView").is_visible_in_tree(),"open the live view over the landing")
+	await click(find_item("ZoomDetail"))
 	check(find_item("FieldMonitor").zoomed,"inspect pixels")
 	var right=InputEventKey.new()
 	right.keycode=KEY_RIGHT

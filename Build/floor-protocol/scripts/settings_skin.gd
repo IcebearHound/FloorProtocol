@@ -7,14 +7,38 @@ const Zinc=preload("res://assets/fieldwork/old_zinc.png")
 const AMBER=Color("ffc486")
 const MINT=Color("8fd5bc")
 
+const RED=Color("c52018")
+const PAPER=Color("f5ead6")
+const DARK=Color("17130e")
+static var strong: FontVariation
+
+static func bold() -> Font:
+	if not strong:
+		strong=FontVariation.new()
+		strong.base_font=Ink.BODY
+		strong.variation_embolden=.65
+	return strong
+
+class Landing extends StyleBox:
+	const Hall=preload("res://assets/ui/registry/landing13.png")
+	var width=1600.
+	func _draw(item: RID,rect: Rect2):
+		var rs=RenderingServer
+		rs.canvas_item_add_rect(item,rect.grow(3000.),Color("070707"))
+		var w=maxf(width,rect.size.x)
+		var scene=Rect2(rect.get_center()-Vector2(w,rect.size.y)*.5,Vector2(w,rect.size.y))
+		Hall.draw_rect(item,scene,false)
+		# Darken just the floor behind the key prompts.
+		var low=scene.end.y
+		var a=Color("03040400")
+		var b=Color("030404bc")
+		rs.canvas_item_add_polygon(item,PackedVector2Array([Vector2(scene.position.x,low-240),Vector2(scene.end.x,low-240),scene.end,Vector2(scene.position.x,low)]),PackedColorArray([a,a,b,b]))
+
 static func panel(in_field=false) -> StyleBox:
-	var shade=StyleBoxFlat.new()
-	shade.bg_color=Color("040a0db3")
-	# Cover the extra canvas on wide displays; keep controls in the central safe area.
-	shade.set_expand_margin_all(3000)
-	shade.content_margin_left=30 if in_field else 56
+	var shade=Landing.new()
+	shade.content_margin_left=14 if in_field else 40
 	shade.content_margin_right=shade.content_margin_left
-	shade.content_margin_top=20 if in_field else 40
+	shade.content_margin_top=4 if in_field else 24
 	shade.content_margin_bottom=shade.content_margin_top
 	return shade
 
@@ -37,59 +61,99 @@ class Console extends StyleBox:
 				rs.canvas_item_add_circle(item,at,3.6,Color("95867a"))
 				rs.canvas_item_add_line(item,at-Vector2(2,1),at+Vector2(2,1),Color("211d18"),1.6,true)
 
-static func console(parent: Control) -> PanelContainer:
-	var case=PanelContainer.new()
-	var face=Console.new()
-	face.set_content_margin_all(29.)
-	case.add_theme_stylebox_override("panel",face)
-	case.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	parent.add_child(case)
-	return case
+class Brush extends StyleBox:
+	func _draw(item: RID,rect: Rect2):
+		var rand=RandomNumberGenerator.new()
+		rand.seed=1307
+		var mid=Vector2(rect.get_center().x,rect.end.y-5)
+		for i in 34:
+			var x=rand.randf_range(-.48,.28)
+			var p=mid+Vector2(x*rect.size.x,rand.randf_range(-3.,3.)-x*5.)
+			var n=rand.randf_range(.06,.39)
+			RenderingServer.canvas_item_add_line(item,p,p+Vector2(n*rect.size.x,-n*5),Color(RED,rand.randf_range(.55,1.)),rand.randf_range(.6,2.6),true)
 
-class Divider extends Control:
+class Masthead extends Control:
+	var brush=Brush.new()
+	var title_font: Font
+	var serif=FontVariation.new()
+	func _init():
+		custom_minimum_size.y=137
+		serif.base_font=preload("res://assets/fonts/NotoSerifSC-Variable.ttf")
+		serif.variation_embolden=.85
 	func _draw():
-		var y=floorf(size.y*.5)
-		draw_line(Vector2(0,y),Vector2(size.x,y),Color("8f826d88"))
-		for x in [0,5,10]:
-			draw_line(Vector2(x,y+4),Vector2(x+3,y-4),AMBER,1.5,true)
+		var x=22.
+		draw_rect(Rect2(x,9,35,34),RED)
+		for side in [-1,1]:
+			var apex=Vector2(x+17,26)
+			draw_colored_polygon(PackedVector2Array([apex+Vector2(-10,2*side),apex+Vector2(10,2*side),apex+Vector2(0,15*side)]),DARK)
+		draw_string(serif,Vector2(x+48,40),"本层须知",HORIZONTAL_ALIGNMENT_LEFT,-1,35,PAPER)
+		draw_style_box(brush,Rect2(x+105,42,136,14))
+		draw_string(title_font,Vector2(x,126),"设 置",HORIZONTAL_ALIGNMENT_LEFT,-1,67,PAPER)
 
-static func section(page: Control,title: String):
-	var strip=HBoxContainer.new()
-	strip.custom_minimum_size.y=40
-	strip.add_theme_constant_override("separation",18)
-	page.add_child(strip)
-	var heading=Label.new()
-	heading.text="  "+title
-	Ink.type(heading,Ink.BODY,22,AMBER)
-	strip.add_child(heading)
-	var rule=Divider.new()
-	rule.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	strip.add_child(rule)
-
+# A single marked slip follows pointer or keyboard focus within each page.
 class SettingLine extends HBoxContainer:
+	const Slip=preload("res://assets/fieldwork/waybill.png")
+	var marked=false
 	func _ready():
 		mouse_filter=MOUSE_FILTER_PASS
-		mouse_entered.connect(update_selection)
-		mouse_exited.connect(update_selection)
+		mouse_entered.connect(mark)
 		get_viewport().gui_focus_changed.connect(focus_changed)
+		call_deferred("setup")
 
-	func update_selection():
-		queue_redraw()
-		var focus=get_viewport().gui_get_focus_owner()
-		if focus and focus.get_parent() is SettingLine: focus.get_parent().queue_redraw()
+	func setup():
+		# Keep the final hit target clear of the torn end.
+		if get_child(-1) is Button:
+			var end=Control.new()
+			end.mouse_filter=MOUSE_FILTER_IGNORE
+			end.custom_minimum_size.x=maxf(0,32-get_theme_constant("separation"))
+			add_child(end)
+		for part in get_children():
+			if part is Button:
+				part.add_theme_font_override("font",get_child(0).get_theme_font("font"))
+				for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
+					var face=StyleBoxFlat.new()
+					face.bg_color=Color.TRANSPARENT
+					if state in ["pressed","hover_pressed"] and not part is OptionButton:
+						face.border_width_bottom=3
+						face.border_color=RED
+					if state in ["focus","hover","hover_pressed"]: face.bg_color=Color("bb19141c")
+					part.add_theme_stylebox_override(state,face)
+		paint(marked)
 
-	func focus_changed(_widget):
+	func focus_changed(widget):
+		if widget and is_ancestor_of(widget): mark()
+
+	func mark():
+		var page=get_parent()
+		while page and not page is ScrollContainer: page=page.get_parent()
+		if not page: return
+		var last=page.get_meta("selected_line",self)
+		if last!=self: last.paint(false)
+		page.set_meta("selected_line",self)
+		paint(true)
+
+	func paint(on: bool):
+		marked=on
+		var color=DARK if on else PAPER
+		for part in get_children():
+			if part is Label: part.add_theme_color_override("font_color",color)
+			if part is HSlider: part.get_node("Fader").queue_redraw()
+			if part.name=="SoundLegend": part.modulate=DARK if on else Color.WHITE
+			if part is Button:
+				part.add_theme_color_override("font_color",color)
+				part.add_theme_color_override("font_disabled_color",Color(color,.53))
+				for state in ["hover","focus","pressed","hover_pressed"]:
+					part.add_theme_color_override("font_"+state+"_color",Color("94130f") if on and "pressed" in state else color)
+				for state in ["normal","hover","pressed","focus","disabled"]:
+					part.add_theme_color_override("icon_"+state+"_color",color if on else Color.TRANSPARENT)
 		queue_redraw()
 
 	func _draw():
-		var focus=get_viewport().gui_get_focus_owner()
-		var hovered=get_viewport().gui_get_hovered_control()
-		if not (hovered and (hovered==self or is_ancestor_of(hovered))):
-			if not focus or not is_ancestor_of(focus): return
-			if hovered and (hovered is SettingLine or hovered.get_parent() is SettingLine): return
-		draw_polygon(PackedVector2Array([Vector2.ZERO,Vector2(size.x,0),size,Vector2(0,size.y)]),
-			PackedColorArray([Color("bb7b434d"),Color("bb7b4310"),Color("bb7b4310"),Color("bb7b434d")]))
-		draw_rect(Rect2(0,5,4,size.y-10),AMBER)
+		if not marked: return
+		var p=PackedVector2Array([Vector2.ZERO,Vector2(size.x,0),size-Vector2(29,0),Vector2(0,size.y)])
+		var uv=PackedVector2Array([Vector2(.09,.03),Vector2(.96,.03),Vector2(.92,.25),Vector2(.09,.25)])
+		draw_polygon(p,PackedColorArray([Color.WHITE]),uv,Slip)
+		draw_rect(Rect2(0,0,11,size.y),RED)
 
 class Exposure extends Control:
 	const Print=preload("res://assets/fieldwork/behind_glass.png")
@@ -208,39 +272,67 @@ static func rib(on: bool,fill: Color,focus=false):
 	return s
 
 static func button(b: Button,primary=false):
-	var off=Color("252d30") if not primary else Color("d9a46d")
+	var off=Color("141412cf") if not primary else RED
 	b.add_theme_stylebox_override("normal",rib(false,off))
-	b.add_theme_stylebox_override("hover",rib(false,Color("394348") if not primary else AMBER))
+	b.add_theme_stylebox_override("hover",rib(false,Color("493633") if not primary else Color("ee382e")))
 	for state in ["pressed","hover_pressed"]:
 		b.add_theme_stylebox_override(state,rib(true,Color("4c392a") if not primary else Color("c99663"),true))
 	var focus=StyleBoxFlat.new(); focus.draw_center=false; focus.border_color=MINT
 	focus.set_border_width_all(2); focus.set_corner_radius_all(2)
 	b.add_theme_stylebox_override("focus",focus)
-	b.add_theme_color_override("font_color",Ink.INK if not primary else Color("1c1714"))
+	b.add_theme_color_override("font_color",PAPER)
 	for state in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
-		b.add_theme_color_override(state,AMBER if not primary else Color("191411"))
+		b.add_theme_color_override(state,PAPER)
 	b.add_theme_font_size_override("font_size",24)
 
-static func instrument(b: Button,icon: String):
-	b.icon=Glyphs.icon(icon)
-	b.add_theme_constant_override("h_separation",10)
-	b.add_theme_font_size_override("font_size",26)
-	b.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
+static func instrument(b: Button):
+	b.add_theme_font_override("font",bold())
+	b.add_theme_font_size_override("font_size",29)
 	for state in ["normal","hover","pressed","hover_pressed","focus"]:
-		var face=StyleBoxFlat.new()
-		var selected="pressed" in state
-		face.bg_color=Color("e9af7114") if selected else Color.TRANSPARENT
-		face.border_width_bottom=3 if selected else 1
-		face.border_color=AMBER if selected else MINT if state=="focus" else Color("a89d8877")
-		face.content_margin_left=27
-		b.add_theme_stylebox_override(state,face)
-		var color=AMBER if selected or state=="hover" else Ink.INK
-		b.add_theme_color_override("icon_"+state+"_color",color)
+		b.add_theme_stylebox_override(state,Brush.new() if "pressed" in state else StyleBoxEmpty.new())
+		var color=Color("bdb5a8") if state=="normal" else Color.WHITE
 		b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",color)
-	b.custom_minimum_size.y=62
-	b.size_flags_vertical=Control.SIZE_SHRINK_CENTER
-	b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+	b.custom_minimum_size=Vector2(98,59)
 	b.set_meta("ui_cue","tab")
+
+class KeyFace extends StyleBox:
+	var key=""
+	var accent=false
+	func _draw(item: RID,rect: Rect2):
+		var box=StyleBoxFlat.new()
+		box.bg_color=Color("99130dcc") if accent else Color("09090880")
+		box.border_color=RED if accent else PAPER
+		box.set_corner_radius_all(5)
+		box.set_border_width_all(3 if accent else 2)
+		var r=Rect2(rect.position+Vector2(0,roundf((rect.size.y-36.)*.5)),Vector2(56,36))
+		box.draw(item,r)
+		if key=="↵":
+			var p=r.get_center()
+			RenderingServer.canvas_item_add_line(item,p+Vector2(12,-10),p+Vector2(12,4),PAPER,3.,true)
+			RenderingServer.canvas_item_add_line(item,p+Vector2(13,4),p+Vector2(-13,4),PAPER,3.,true)
+			RenderingServer.canvas_item_add_polygon(item,PackedVector2Array([p+Vector2(-18,4),p+Vector2(-9,-2),p+Vector2(-9,10)]),PackedColorArray([PAPER]))
+		else:
+			Ink.BODY.draw_string(item,r.position+Vector2(0,26),key,HORIZONTAL_ALIGNMENT_CENTER,56,21,PAPER)
+
+static func keycap(b: Button,key: String,code: Key=KEY_NONE,accent=false):
+	b.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
+	b.custom_minimum_size.y=54
+	b.add_theme_font_override("font",bold())
+	b.add_theme_font_size_override("font_size",25)
+	for state in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
+		var face=KeyFace.new()
+		face.key=key
+		face.accent=accent or state in ["hover","pressed","hover_pressed"]
+		face.content_margin_left=70
+		b.add_theme_stylebox_override(state,face if state!="focus" else StyleBoxEmpty.new())
+	b.add_theme_color_override("font_focus_color",AMBER)
+	b.add_theme_color_override("font_color",PAPER)
+	if code!=KEY_NONE:
+		var event=InputEventKey.new()
+		event.keycode=code
+		b.shortcut=Shortcut.new()
+		b.shortcut.events=[event]
+		b.shortcut_feedback=false
 
 static func fader(slider: HSlider):
 	# Keep all pointer, keyboard, focus and accessibility behaviour on the
@@ -267,27 +359,22 @@ class Fader extends Control:
 		var gap=12.
 		var length=maxf(1.,size.x-gap*2.)
 		var x=roundf(gap+owner_slider.ratio*length)
-		var rail=Rect2(gap-2,y-4,length+4,9)
-		draw_rect(rail,Color("0b0d0d"))
-		draw_rect(Rect2(gap,y-2,x-gap,5),AMBER if active else Color("bf9469"))
-		draw_line(Vector2(gap,y+5),Vector2(gap+length,y+5),Color("635955"))
-		for i in 21:
-			var dx=roundf(gap+i*length*.05)
-			draw_line(Vector2(dx,y-7),Vector2(dx,y-(15 if i%5==0 else 11)),Color("94867a") if dx<=x else Color("585653"))
-		draw_rect(Rect2(x-12,y-15,24,34),Color("090a0c"))
-		draw_texture_rect(Zinc,Rect2(x-10,y-14,20,29),false,Color(1.21,1.13,1.) if active else Color("d2d0cc"))
-		for dy in [-10,-7,6,9]:
-			draw_rect(Rect2(x-7,y+dy,14,1),Color("514f4d"))
-		draw_rect(Rect2(x-10,y-2,20,4),Color("252423"))
-		draw_rect(Rect2(x-10,y-1,20,2),AMBER if active else Color("9f481f"))
-		if active: draw_rect(Rect2(x-12,y-16,24,33),AMBER,false,1.)
+		var ink=DARK if owner_slider.get_parent().marked else PAPER
+		draw_rect(Rect2(gap,y-1,length,2),Color(ink,.55))
+		draw_rect(Rect2(gap,y-1,x-gap,3),ink)
+		for i in 11:
+			var h=7 if i%2==0 else 3
+			draw_rect(Rect2(roundf(gap+i*length*.1),y-h,1.5,h*2),ink)
+		draw_rect(Rect2(x-9,y-15,18,30),Color("521611"))
+		draw_texture_rect(Zinc,Rect2(x-8,y-14,16,28),false,Color(1.9,.28,.15) if active else Color(1.65,.18,.11))
+		for dy in [-4,0,4]: draw_rect(Rect2(x-5,y+dy,10,1),Color("780d09"))
 
 # Retain the native popup for direct selection. The flanking keys let
 # players compare adjacent values without opening and closing it.
 static func stepper(picker: OptionButton):
 	var line=picker.get_parent()
 	line.add_theme_constant_override("separation",6)
-	line.get_child(0).custom_minimum_size.x=278
+	line.get_child(0).custom_minimum_size.x=251
 	picker.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	picker.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 	button(picker)
@@ -297,7 +384,8 @@ static func stepper(picker: OptionButton):
 		face.set_border_width_all(0)
 		face.shadow_size=0
 	picker.add_theme_icon_override("arrow",ImageTexture.create_from_image(Image.create(1,1,false,Image.FORMAT_RGBA8)))
-	picker.add_theme_font_size_override("font_size",24)
+	picker.add_theme_font_override("font",bold())
+	picker.add_theme_font_size_override("font_size",27)
 	picker.add_theme_color_override("font_color",Ink.WARM)
 	picker.get_popup().add_theme_font_size_override("font_size",23)
 	var advance=func(delta: int):
@@ -316,10 +404,10 @@ static func stepper(picker: OptionButton):
 		var left=delta<0
 		arrow.name="Previous" if left else "Next"
 		arrow.accessibility_name=picker.accessibility_name+("上一档" if left else "下一档")
-		arrow.custom_minimum_size.x=52
+		arrow.custom_minimum_size.x=50
 		arrow.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
 		arrow.focus_mode=Control.FOCUS_NONE
-		arrow.icon=Glyphs.vector(arrow.name,'<path d="M14 6l-6 6 6 6"/>' if left else '<path d="M10 6l6 6-6 6"/>')
+		arrow.icon=Glyphs.vector("Landing"+arrow.name,'<path d="M17 4L5 12l12 8z" fill="#fff"/>' if left else '<path d="M7 4l12 8-12 8z" fill="#fff"/>')
 		arrow.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		button(arrow)
 		arrow.add_theme_stylebox_override("normal",StyleBoxEmpty.new())

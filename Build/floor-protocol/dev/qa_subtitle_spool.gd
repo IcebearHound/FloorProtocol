@@ -35,6 +35,15 @@ func exercise():
 	check(game.subtitle_size==2 and game.dark_subtitles and view.letter_size==35,"isolated preferences restore without a campaign save")
 	var pages=preload("res://scripts/settings_ui.gd").PAGES
 	var live=area.find_child("LiveView",true,false)
+	check(not live.is_visible_in_tree(),"landing artwork is clear on entry")
+	for pressed in [true,false]:
+		var v=InputEventKey.new()
+		v.keycode=KEY_V
+		v.pressed=pressed
+		root.push_input(v,true)
+		await process_frame
+	await frames()
+	check(live.is_visible_in_tree(),"V reveals the live monitor")
 	var frame=live.get_global_rect()
 	for i in pages.size():
 		await click(area.find_child("SettingsTab"+str(i),true,false)); await frames()
