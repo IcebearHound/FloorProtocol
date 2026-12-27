@@ -76,17 +76,23 @@ func travel(c,goal: Vector3,delta: float):
 	# An idle walker at a final stop used to plan a fresh doorway route
 	# sixty times a second. Recheck static support every tick: moving ground,
 	# displacement, pursuit and an active doorway lane still use normal travel.
-	if not can_jump and not hopping and not precise_steps and not moving and near(goal,.02) and absf(global_position.y-goal.y)<.38 and not c.five_day.chase_lanes.has(get_instance_id()) and preload("res://scripts/player_motion_guard.gd").idle_supported(self):
+	var stopped=not can_jump and not hopping and not precise_steps and not moving and near(goal,.02) and absf(global_position.y-goal.y)<.38 and not c.five_day.chase_lanes.has(get_instance_id())
+	if stopped and preload("res://scripts/player_motion_guard.gd").idle_supported(self):
 		velocity=Vector3.ZERO
 		hop_cooldown=maxf(0,hop_cooldown-delta)
 		if is_instance_valid(avatar): avatar.locomotion="idle"
 		c.compound_gates.contact(self)
 		return
-	var doorway=normal_door_waypoint(c,goal)
-	if doorway.is_finite(): move_direct(doorway,delta,.005); return
-	if can_jump: super.travel(c,goal,delta); return
+	# A resting capsule can touch its own floor closely enough to require
+	# a real slide. Keep that slide, but don't plan two routes back to this
+	# exact spot or run the same support query again before moving.
+	var settle=stopped and goal==global_position and velocity==Vector3.ZERO and is_on_floor() and navigator.route.is_empty()
+	if not settle:
+		var doorway=normal_door_waypoint(c,goal)
+		if doorway.is_finite(): move_direct(doorway,delta,.005); return
+		if can_jump: super.travel(c,goal,delta); return
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_actor_motion",false) else null
-	var waypoint=c.ORIGIN+navigator.waypoint(c,"pursuer",global_position-c.ORIGIN,goal-c.ORIGIN+Vector3.UP)
+	var waypoint=goal if settle else c.ORIGIN+navigator.waypoint(c,"pursuer",global_position-c.ORIGIN,goal-c.ORIGIN+Vector3.UP)
 	if trace: trace.mark("motion/"+str(name)+"/navigation")
 	var toward=waypoint-global_position; toward.y=0
 	var before=global_position
@@ -95,7 +101,7 @@ func travel(c,goal: Vector3,delta: float):
 	if not precise_steps:
 		hop_cooldown=maxf(0,hop_cooldown-delta)
 		if hopping and is_on_floor() and velocity.y<=0: hopping=false
-	if not hopping and toward.length()<=.02 and near(goal,.02) and preload("res://scripts/player_motion_guard.gd").idle_supported(self): velocity.y=0
+	if not settle and not hopping and toward.length()<=.02 and near(goal,.02) and preload("res://scripts/player_motion_guard.gd").idle_supported(self): velocity.y=0
 	else: physical_motion(delta)
 	if trace: trace.mark("motion/"+str(name)+"/travel_physics")
 	if not precise_steps: c.compound_gates.contact(self)
