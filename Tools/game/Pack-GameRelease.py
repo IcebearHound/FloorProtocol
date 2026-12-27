@@ -13,9 +13,19 @@ import runpy
 import zipfile
 
 
+DEFAULT_PART_BYTES = 1800 * 1024**2
+
+
+def part_bytes(value):
+    mib = int(value)
+    if not 1 <= mib < 2048:
+        raise argparse.ArgumentTypeError("Use 1 to 2047 MiB per volume")
+    return mib * 1024**2
+
+
 class Volumes:
     """Unseekable output: finish a part before opening its successor."""
-    def __init__(self, path, limit=1800 * 1024**2):
+    def __init__(self, path, limit=DEFAULT_PART_BYTES):
         self.path = path
         self.limit = limit
         self.part = 0
@@ -82,7 +92,7 @@ def inspect_tests(options, exe, files):
                            scope='Standalone boot; external QA drivers: solo, two local ENet clients through reconnect.')
 
 
-def assemble(options):
+def assemble(options, limit=DEFAULT_PART_BYTES):
     player = options.player.resolve(strict=True)
     exe = player / 'FloorProtocol.exe'
     pack = exe.with_suffix('.pck')
@@ -124,7 +134,7 @@ def assemble(options):
     verify['check_inventory'](pack, features, pages, manifest)
     target.mkdir(parents=True, exist_ok=False)
     name = target / f'FloorProtocol-{version}-Win64.zip'
-    with contextlib.closing(Volumes(name)) as stream:
+    with contextlib.closing(Volumes(name, limit)) as stream:
         with zipfile.ZipFile(stream, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=5) as archive:
             for path, row in zip(files, inventory):
                 archive.write(path, 'FloorProtocol/' + row['file'])
@@ -141,4 +151,7 @@ if __name__ == '__main__':
         parser.add_argument('--' + case, type=Path, required=True,
                             help=f'Test-GamePlayer.py --case {case} results')
     parser.add_argument('--output', type=Path, required=True, help='New directory for the split ZIP')
-    assemble(parser.parse_args())
+    parser.add_argument('--part-mib', type=part_bytes, dest='limit', metavar='MIB', default=DEFAULT_PART_BYTES,
+                        help='Maximum volume size in MiB (default: 1800); use smaller parts on slow links')
+    options = parser.parse_args()
+    assemble(options, options.limit)

@@ -219,7 +219,8 @@ def deliver(details, parts, publish):
         check_release(info, details, parts, complete=True)
         require(info["draft"], "Draft changed during upload; review on GitHub")
         check_refs(tag, commit)
-        request("PATCH", url, draft=False)
+        # Editing a draft without its tag can give it an untagged-* placeholder.
+        request("PATCH", url, draft=False, tag_name=tag, target_commitish=commit)
     info = request("GET", url)
     uploaded = check_release(info, details, parts, complete=True)
     require(not info["draft"] and info["published_at"], "Release was not published")

@@ -1,4 +1,5 @@
 """Local tests for the release boundary. No GitHub, editor or real player."""
+import argparse
 import contextlib
 import importlib.util
 import io
@@ -39,6 +40,19 @@ class ReleaseTests(unittest.TestCase):
                     if extra:
                         archive.writestr("FloorProtocol/player-save.json", "test")
         return sorted(self.storage.glob("Test.zip.*"))
+
+    def test_slow_link_volumes(self):
+        self.assertEqual(pack["Volumes"](self.file).limit, 1800 * 1024**2)
+        self.assertEqual(pack["part_bytes"]("456"), 478150656)
+        for size in ("0", "-1", "2048"):
+            with self.subTest(size=size), self.assertRaises(argparse.ArgumentTypeError):
+                pack["part_bytes"](size)
+        with contextlib.redirect_stdout(io.StringIO()):
+            with contextlib.closing(pack["Volumes"](self.storage / "Slow.zip", pack["part_bytes"]("1"))) as parts:
+                parts.write(b"a" * (1024**2 - 1))
+                parts.write(b"bcd")
+        self.assertEqual((self.storage / "Slow.zip.001").stat().st_size, 1024**2)
+        self.assertEqual((self.storage / "Slow.zip.002").read_bytes(), b"cd")
 
     def test_across_parts_and_tail(self):
         parts = self.write()
@@ -113,6 +127,9 @@ class ReleaseTests(unittest.TestCase):
             elif method == "PATCH":
                 self.assertEqual(url, release_url)
                 self.assertEqual(len(info["assets"]), len(parts))
+                self.assertFalse(payload["draft"])
+                self.assertEqual(payload["tag_name"], self.details["tag_name"])
+                self.assertEqual(payload["target_commitish"], self.details["target_commitish"])
                 history.append("publish")
                 info.update(payload, published_at="today")
             else:

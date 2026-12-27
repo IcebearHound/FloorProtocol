@@ -88,6 +88,8 @@ python Tools/game/Test-GamePlayer.py $exe --case route --output ../fp-check/rout
 python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobby
 ```
 
+验收小区巡线时，分别用 `--case rail` 检查翻墙和落脚，用 `--case rides` 从商店购车并跑完两条支线，用 `--case riders --headless-host` 检查客机驾驶、房主坐后座及掉线停车。需要看实机图时，前两项可以加 `--captures --output` 并指定各自的新目录。
+
 比较同一显卡、画质和存档阶段的 `frames.tsv`。分开看加载、走动、面板和读回截图的耗时；`p_draw` 是按需编译的累计次数，判断卡顿要看前后差值。Forward+ 在街区、监控和手持物件上使用同一个采样数。低档用 80% 线性分辨率和 FXAA，中档用原生分辨率和 SMAA，高档用 112.5% 和 SMAA。UI 保持原分辨率。
 
 确认当前提交就是导出用的源码后再分卷。工具核对这次导出的文件和测试记录，直接写分卷，验收清单只进 ZIP。解压复查启动后再发布。Release 正文放更新说明，附件只放可玩包分卷。测试目录含本机路径和临时存档，用完删除，不随包分发。
@@ -95,6 +97,8 @@ python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobb
 ```powershell
 python Tools/game/Pack-GameRelease.py ../FloorProtocol-Windows --project Build/floor-protocol --commit (git rev-parse HEAD) --boot ../fp-check/boot --route ../fp-check/route --lobby ../fp-check/lobby --output ../fp-volumes
 ```
+
+默认每卷最多 1800 MiB。大文件上传容易中断时，在打包命令末尾加 `--part-mib 456`，缩小单次重传量。更换分卷大小要用新的输出目录，不能和原分卷混用；发布说明中的卷数以本次输出为准。
 
 从 Release 下载并解压**带有 `build-manifest.json` 的验收包**后，可以在仓库根目录核对包内的剧情标记、两套街区分页数量、清单里的每个文件和大小。把路径改为解压后的实际位置：
 
