@@ -59,6 +59,7 @@ func update(c):
 	var next=[c.map.get_instance_id(),c.public.get("revision",0),c.public.stage,c.public.day]
 	if signature==next: return
 	signature=next
+	preload("res://scripts/campaign/park_lodges.gd").notices(c.map,c.public,Rules.state(c.public,"park"),Rules.open(c.public))
 	if map_id!=c.map.get_instance_id():
 		map_id=c.map.get_instance_id(); props.clear(); seen.clear()
 		var root=c.map.get_node_or_null("CivicJobs")

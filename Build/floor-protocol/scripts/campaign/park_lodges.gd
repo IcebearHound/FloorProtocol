@@ -3,6 +3,7 @@ extends RefCounted
 ## The packed buildings own the positions for both full and paged assembly.
 const HOUSES="res://scenes/neighborhood/park_lodges.scn"
 const Frame=preload("res://scripts/campaign/huaiyin_parcel_layout.gd")
+const Pets=preload("res://scripts/campaign/companion_rules.gd")
 # The bake and the street sheet share the two thresholds. The buildings
 # face east: their local depth runs along the map's X axis.
 const BOARDING=Vector3(-45.57,.155,18.07)
@@ -54,3 +55,37 @@ static func install(map: Node3D):
 		var station=map.get_node("NeighborhoodJobs/job_feeding_"+str(i))
 		align_to(map,station,pets.get_node("Kibble" if i==0 else "Water"))
 		station.get_node("Prop").hide()
+
+# No second clock or frame loop: the two hands get the same minute as the
+# sky and the phone. Only the meshes rotate, never the case or its dial.
+static func set_time(map: Node3D,minute: int):
+	var office=map.get_node_or_null("Buildings/ParkLodges/PottingHouse")
+	if not office: return
+	office.get_node("Minute").rotation.z=-TAU*(minute%60)/60.
+	office.get_node("Hour").rotation.z=-TAU*(minute%720)/720.
+
+static func chalk_message(job: Dictionary,open: bool) -> String:
+	if not open: return "今日休息"
+	if job.is_empty(): return "请帮忙收落叶"
+	if job.paid: return "多谢帮忙"
+	if job.step==2: return "收齐啦，来领工钱"
+	return "已收 %d / 2 袋"%job.step
+
+# The slate and photographs have no saved state of their own. Derive both
+# from the public revision, including on restore or joining someone else's run.
+static func notices(map: Node3D,view: Dictionary,job: Dictionary,open: bool):
+	var park=map.get_node_or_null("Buildings/ParkLodges")
+	if not park: return
+	var chalk=park.get_node("PottingHouse/Chalk") as Label3D
+	chalk.text=chalk_message(job,open)
+	var desk=park.get_node("BoardingHouse")
+	desk.get_node("KeeperName").text="寄养员  阿岚" if Pets.on_duty(view) else "暂停寄养"
+	var owned=view.get("companions",{})
+	for kind in Pets.KINDS:
+		var slip=desk.get_node("Record_"+kind) as Label3D
+		var home=owned.has(kind)
+		var caption=Pets.NAMES[kind]+("已回家" if home else "")
+		if slip.text==caption: continue
+		slip.text=caption
+		slip.modulate=Color("ffbc55") if home else Color("ffedc9")
+		slip.pixel_size=(.047 if home else .055)/slip.font_size

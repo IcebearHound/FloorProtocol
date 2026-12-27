@@ -105,15 +105,30 @@ func arrive(key: String) -> bool:
 	c.handbook.tracked_place=""
 	return await walk(key,approach(key))
 
-func garden_job():
+func chalk(office: Node3D,expected: String):
+	c.civic_view.update(c)
+	var message=office.get_node("Chalk").text
+	check(message==expected,"chalkboard: "+message+" (expected "+expected+")")
+
+func garden_job(office: Node3D):
+	chalk(office,"请帮忙收落叶")
 	if not await arrive("civic_park") or not order("civic_park","civic_visit","park"): return
 	if not check(not Civic.state(c.public,"park").is_empty(),"accept park clean-up"): return
+	chalk(office,"已收 0 / 2 袋")
 	for i in 2:
 		var key=Civic.target("park",i)
 		if not await walk(key,approach(key)) or not target(key): return
 		if not check(press(KEY_E) and Civic.state(c.public,"park").step==i+1,"collect leaves "+str(i)): return
+		chalk(office,"已收 1 / 2 袋" if i==0 else "收齐啦，来领工钱")
 	if not await arrive("civic_park") or not order("civic_park","civic_visit","park"): return
 	check(Civic.state(c.public,"park").paid,"turn in park clean-up")
+	chalk(office,"多谢帮忙")
+
+func check_time(office: Node3D,h: int,m: int,night: bool):
+	c.neighborhood_environment.sync_clock(c,h*60+m,night)
+	var short=Vector3.UP.rotated(Vector3.BACK,-TAU*(h+m/60.)/12.)
+	var long_hand=Vector3.UP.rotated(Vector3.BACK,-TAU*m/60.)
+	check(office.get_node("Hour").basis.y.distance_to(short)<.0001 and office.get_node("Minute").basis.y.distance_to(long_hand)<.0001,"wall clock at %02d:%02d"%[h,m])
 
 func feeding_stations():
 	# Neighbour errands are gated by the five-day story. Exercise the physical
@@ -148,12 +163,13 @@ func exercise(lodges: Node3D):
 		var restored=c.residential_space.restore_position(c,clerk.global_position,queue.global_position)
 		check(c.residential_space.clear_position(c,restored),"old plaza saves recover outside "+str(pair[0].name)+" furniture")
 	var lamps=c.neighborhood_environment.lamps
-	c.neighborhood_environment.sync_clock(c,660,false)
+	check_time(office,10,27,false)
 	var day=lamps.opal.emission_energy_multiplier
-	c.neighborhood_environment.sync_clock(c,1220,true)
+	check_time(office,20,20,true)
 	check(lamps.lodges.size()==4 and lamps.opal.emission_energy_multiplier>day and lamps.lodges[0].light_energy>1.,"porch and room lights follow dusk")
-	c.neighborhood_environment.sync_clock(c,660,false)
-	await garden_job()
+	check_time(office,0,0,true)
+	check_time(office,11,0,false)
+	await garden_job(office)
 	await walk("potting shed",office.get_node("Interior").global_position)
 	await walk("glasshouse",office.get_node("Seedlings").global_position)
 	await walk("passage",c.ORIGIN+Vector3(-50.82,.19,20.93))
@@ -162,8 +178,12 @@ func exercise(lodges: Node3D):
 	check(not log_entries.is_empty() and log_entries.back().speaker=="寄养员 · 阿岚","keeper transcript")
 	var wallet=c.State.Accounts.ensure(c.model.data,c.member_tokens[1])
 	wallet.cents=4000
+	var card=kennel.get_node("Record_hound")
+	check(card.text=="斑斑","boarding photograph before adoption")
 	if not order("pet_keeper","pet","buy:hound"): return
 	if not check(c.public.get("companions",{}).has("hound") and wallet.cents==2200,"adopt hound at new counter"): return
+	c.civic_view.update(c)
+	check(card.text=="斑斑已回家" and kennel.get_node("Record_dog").text=="小黑" and kennel.get_node("Record_shepherd").text=="阿牧","mark just the adopted dog")
 	await feeding_stations()
 	if not target("pet_hound"): return
 	var hound=c.companions.animals.hound
@@ -180,6 +200,15 @@ func exercise(lodges: Node3D):
 		await physics_frame
 		if kennel.to_local(hound.global_position).z>2.: break
 	check(kennel.to_local(hound.global_position).z>2.,"hound returns to yard")
+	# Reuse the same two houses for a later day, then restore this view.
+	var live=c.public
+	c.public=live.duplicate(true)
+	c.public.day=3; c.public.companions={}
+	c.civic_view.update(c)
+	check(kennel.get_node("KeeperName").text=="暂停寄养" and card.text=="斑斑","closed counter and fresh household")
+	c.public=live
+	c.civic_view.update(c)
+	check(kennel.get_node("KeeperName").text=="寄养员  阿岚" and card.text=="斑斑已回家","restored household and staff plate")
 
 func run():
 	var args=OS.get_cmdline_user_args()

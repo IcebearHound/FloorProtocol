@@ -1,4 +1,4 @@
-extends "res://dev/lodge_joinery.gd"
+extends "res://dev/lodge_planting.gd"
 ## Potting shed and attached cold house. The long south-facing bench and
 ## the roof lantern are visible from the path to the two leaf bags.
 const Rack=preload("res://scripts/campaign/garden_rack.gd")
@@ -17,8 +17,7 @@ const SAND=Color("e4dcb9")
 const GREEN=Color("245c4d")
 const DARK=Color("193f3b")
 const WASH_BAG=Color("e4d3ac")
-const LEAVES=[Color("668943"),Color("457e46"),Color("4f7940"),Color("789f47"),Color("92a956")]
-const BLOOM=[Color("ffbe40"),Color("f98534"),Color("f37561"),Color("ffeed4"),Color("e49caf")]
+const DIAL=Vector3(.547,2.205,.162)
 
 func build(parent: Node3D):
 	start(parent,"PottingHouse",Lodges.NURSERY)
@@ -30,12 +29,17 @@ func build(parent: Node3D):
 	floorboards(PARTY,RIGHT,REAR,1.92,Color("ab8050"))
 	shed()
 	greenhouse()
+	apron(-2.726,RIGHT,1.94,2.91,Color("b8aa8b"),Color("688374"))
+	apron(-2.726,PARTY,1.348,1.94,Color("b8aa8b"),Color("688374"),false)
 	flush("SeedHouse")
 	gutters()
 	benches()
 	counter()
+	job_board()
+	clock_case()
 	flush("PottingBenches",52.)
 	plants()
+	workbench()
 	flush("Marigolds",37.,false)
 	watering_can(Vector3(-1.017,.856,1.153))
 	signboard()
@@ -44,11 +48,12 @@ func build(parent: Node3D):
 	rake.pose=Transform3D(Basis.from_scale(Vector3(.805,.93,.93)),Vector3(.329,.043,.109))
 	rake.rack()
 	rake.mount(house,"ForksAndRakes",1,27.)
-	fixture(Vector3(.16,2.425,1.25),.687)
+	fixture(Vector3(1.142,2.428,1.25),.687)
 	fixture(Vector3(.681,2.185,-1.945),.657)
-	lamplight("PorchLight",Vector3(.282,2.038,1.71),3.86)
+	lamplight("PorchLight",Vector3(.863,2.038,1.85),3.86)
 	lamplight("RoomLight",Vector3(-.24,1.94,-1.8),4.51)
 	flush("Enamel",45.)
+	clock_hands()
 	finish()
 
 func shed():
@@ -168,6 +173,14 @@ func gutters():
 	for y in [.134,.77,.917]:
 		turn(base,[Vector2(.323,y-.018),Vector2(.341,y-.012),Vector2(.339,y+.011),Vector2(.32,y+.014)],SLATE,SEAM,28)
 	rod(base+UP*.814,base+UP*.818,.283,Color("426765"),RUBBED,24)
+	# Spigot and turn-key face the gardener, not the brickwork.
+	var tap=base+Vector3(0,.353,.315)
+	rod(tap,tap+Z*.055,.063,GREEN,RUBBED,16)
+	rod(tap+Z*.045,tap+Z*.115,.034,BRASS,RUBBED,12)
+	sweep(PackedVector3Array([tap+Z*.091,tap+Z*.161,tap+Z*.20-UP*.021,tap+Z*.2-UP*.066]),.021,SUN,RUBBED,10)
+	rod(tap+Z*.083,tap+Z*.083+UP*.093,.013,BRASS,RUBBED,10)
+	rod(tap+Vector3(-.059,.093,.083),tap+Vector3(.059,.093,.083),.016,Color("be5942"),RUBBED,10)
+	for i in 3: leaf(base+Vector3(-.086+i*.094,.819,.13*(i%2)),i*2.,.064,.003,.022,Color("af852d"))
 	block(base+UP*.47,Vector3(.679,.94,.694))
 	# The hose bracket is fixed outside the west wall.
 	var reel=Rack.new()
@@ -200,9 +213,13 @@ func benches():
 	pose=Transform3D.IDENTITY
 	# Terracotta stacks, held just above the damp floor.
 	for i in 5:
-		for j in (1+i%3): pot(Vector3(-2.228+.318*i,.214+.053*j,1.),.119,false)
+		var stack=Vector3(-2.228+.318*i,.214,1.+sin(1.68*i)*.062)
+		contact(stack,.147,.147)
+		for j in (1+i%3): pot(stack+UP*(.053*j),.119,false)
 	for i in 2:
-		for j in (3-i): pot(Vector3(.232+.407*i,.861+.063*j,-3.341),.171,false)
+		var stack=Vector3(.232+.407*i,.861,-3.341)
+		contact(stack,.215,.196)
+		for j in (3-i): pot(stack+UP*(.063*j),.171,false)
 	seed_tray(Vector3(1.518,.861,-3.235))
 	# Newspaper-wrapped bundles of potting soil on the dry bottom shelf.
 	for i in 3:
@@ -239,123 +256,137 @@ func counter():
 	box(mat,Vector3(.976,.012,.624),DARK,FIBRE)
 	box(mat+UP*.007,Vector3(.902,.005,.55),Color("d4a269"),FIBRE)
 	for z in [-.192,-.172,.172,.192]: box(mat+Vector3(0,.011,z),Vector3(.907,.004,.009),GREEN,FIBRE)
-	casting(Vector3(.292,.607,1.535),Vector3(.53,.154,.024),.023,RUBBED,CREAM)
-	letters("WorkPlate",Vector3(.292,.607,1.552),"公 园 维 护",.077,DARK)
-	var p=Vector3(.727,.952,1.213)
+	casting(Vector3(.304,.658,1.511),Vector3(.57,.151,.024),.023,RUBBED,CREAM)
+	letters("WorkPlate",Vector3(.304,.658,1.526),"公 园 维 护",.083,Color("071f17"))
+	var p=Vector3(.771,.947,1.123)
 	for i in 4:
 		var rot=Basis(UP,-.13+i*.084)
 		box(p+UP*(.02+i*.042),Vector3(.286,.033,.273),WASH_BAG,FIBRE,rot)
 		box(p+UP*(.04+i*.042),Vector3(.291,.005,.281),GREEN,PAINT,rot)
-	var stem=p+Vector3(.006,.172,.002)
+	var stem=Vector3(.513,.947,1.326)
+	contact(stem,.087,.083)
 	turn(stem,[Vector2(.04,0),Vector2(.044,.013),Vector2(.049,.102),Vector2(.043,.11),Vector2(.038,.104),Vector2(.034,.073),Vector2(0,.073)],CREAM,RUBBED,18)
+	turn(stem,[Vector2(.039,.089),Vector2(0,.089)],Color("643c24"),RUBBED,18)
+	turn(stem,[Vector2(.049,.096),Vector2(.05,.104),Vector2(.044,.111)],GREEN,RUBBED,18)
+	for s in [-1.,1.]: oval(stem+Vector3(.009*s,.056+s*.005,.049),.007,.013,GREEN,-.724*s,10)
 	sweep(PackedVector3Array([stem+Vector3(.04,.086,0),stem+Vector3(.075,.073,0),stem+Vector3(.073,.034,0),stem+Vector3(.038,.024,0)]),.007,CREAM,RUBBED)
 
-func pot(at: Vector3,r: float,full: bool) -> Vector3:
-	var color=Color("cb6c4c").darkened(rng.randf_range(.0,.21))
-	var profile=[Vector2(.602,0),Vector2(.926,1.04),Vector2(1.,1.053),Vector2(1.,1.299),Vector2(.865,1.33),Vector2(.8,.942),Vector2(.607,.19),Vector2(0,.19)]
-	for i in profile.size(): profile[i]*=r
-	turn(at,profile,color,CLAY,14)
-	if full: rod(at+UP*r,at+UP*r*1.19,.859*r,Color("3c3225"),CLAY,14)
-	return at+UP*r*1.19
+func job_board():
+	var at=Vector3(.304,.344,1.509)
+	box(at,Vector3(1.17,.347,.032),ELM,MILL)
+	box(at+Z*.016,Vector3(1.116,.285,.012),Color("244a43"),PAINT)
+	for side in [-1.,1.]:
+		# Twin sprigs of chalk leaves frame the live work tally.
+		var root=at+Vector3(.424*side,-.08,.026)
+		for j in 5:
+			var a=root+Vector3(side*.013*j,.03*j,0)
+			var b=a+Vector3(side*.013,.03,0)
+			brace(a,b,.005,.002,CREAM,PAINT)
+			var s=side*(1. if j%2 else -1.)
+			oval(b+Vector3(s*.021,.011,.001),.011,.029,Color("c3d997"),-.96*s)
+		for t in [-1.,1.]:
+			var stud_at=at+Vector3(.566*side,.153*t,.016)
+			rod(stud_at,stud_at+Z*.006,.009,BRASS,RUBBED,8)
+	letters("Chalk",at+Z*.026,"请帮忙收落叶",.089,CREAM)
 
-func leaf(at: Vector3,angle: float,span: float,rise: float,width: float,color: Color):
-	# Two folded, bowed halves share the midrib. Darken the throat instead of
-	# stacking crossed cards in the greenhouse.
-	var ray=Vector3(cos(angle),0,sin(angle))
-	var lateral=ray.cross(UP)
-	use(LEAF)
-	var base=count
-	var bend=span*.434+absf(rise)*.128
-	for j in 5:
-		var t=.25*j
-		var center=at+ray*span*t+UP*(rise*t+sin(PI*t)*bend)
-		var normal=(UP*span-ray*(rise+cos(PI*t)*PI*bend)).normalized()
-		var dye=color.darkened(.48*(1.-t)*(1.-t))
-		if j==0 or j==4:
-			point(center,normal,dye)
-		else:
-			var w=width*sin(t*PI)*1.28
-			point(center-lateral*w,normal-lateral*.22,dye)
-			point(center+normal*w*.25,normal,dye.lightened(.143))
-			point(center+lateral*w,normal+lateral*.22,dye)
+func clock_case():
+	rod(DIAL-Z*.041,DIAL+Z*.024,.234,DARK,RUBBED,44)
+	rod(DIAL+Z*.021,DIAL+Z*.036,.212,CREAM,RUBBED,44)
+	turn(DIAL,[Vector2(.227,.021),Vector2(.224,.043),Vector2(.207,.045),Vector2(.201,.031)],SUN,RUBBED,48,FACE)
+	for i in 60:
+		var axis=Basis(Z,-TAU*i/60.)
+		var tick=i%5==0
+		var length=.031 if tick else .01
+		box(DIAL+axis*UP*(.189-length*.5)+Z*.038,Vector3(.013 if tick else .004,length,.003),DARK,PAINT,axis)
+	for i in 4:
+		var p=DIAL+Basis(Z,-PI*.5*i)*UP*.124+Z*.041
+		letters("Hour"+str(i),p,["12","3","6","9"][i],.047,DARK,true).visibility_range_end=8.
+	rod(DIAL+Z*.039,DIAL+Z*.062,.015,BRASS,RUBBED,14)
+
+func clock_hands():
+	# Separate pivots; both hands only move on the street's minute signal.
 	for i in 2:
-		tri(base,base+1+i,base+2+i)
-		for r in [1,4]:
-			var p=base+r+i
-			tri(p,p+3,p+1); tri(p+1,p+3,p+4)
-		tri(base+7+i,base+10,base+8+i)
-
-func daisy(at: Vector3,axis: Vector3,r: float,tint: Color):
-	var side=axis.cross(X).normalized()
-	var ortho=axis.cross(side).normalized()
-	for i in 9:
-		var a=TAU*i/9.
-		var v=side*cos(a)+ortho*sin(a)
-		var tangent=axis.cross(v)
-		var tip=at+v*r+axis*r*.317
-		var shoulder=at+v*r*.692+axis*r*.108
-		var offset=tangent*r*.229
-		var outer=offset*.62
-		use(LEAF)
-		var first=count
-		for p in [at,shoulder+offset,tip+outer,tip-outer,shoulder-offset]: point(p,axis,tint)
-		tri(first,first+1,first+4)
-		tri(first+4,first+1,first+2); tri(first+4,first+2,first+3)
-	rod(at,at+axis*r*.239,r*.289,Color("ed9422"),LEAF,8)
-
-func plant(base: Vector3,r: float,height: float,flower: int=-1):
-	var root=pot(base,r,true)
-	var hue=LEAVES[rng.randi_range(0,LEAVES.size()-1)]
-	for j in 15:
-		var t=j/15.
-		var rise=height*(-.095+t)*rng.randf_range(.82,1.03)
-		var spread=r*(1.485-t*.86)*rng.randf_range(.73,1.2)
-		leaf(root,2.4*j+rng.randf_range(-.4,.4),spread,rise,spread*.266,hue)
-	if flower<0: return
-	for j in 5:
-		var ray=Vector3(cos(2.4*j),0,sin(2.4*j))
-		var tip=root+UP*height*rng.randf_range(.859,1.24)+ray*r*rng.randf_range(.408,1.126)
-		rod(root,tip,.0035,hue,LEAF,5)
-		daisy(tip,(ray+UP*.642).normalized(),rng.randf_range(.32,.55)*r,BLOOM[flower])
+		var length=.152 if i else .102
+		var w=.011 if i else .018
+		box(UP*(length*.5-.02),Vector3(w,length+.04,.004),Color("ac3924") if i else DARK,PAINT)
+		var hand=flush("Minute" if i else "Hour",18.,false)
+		hand.position=DIAL+Z*(.054 if i else .047)
 
 func plants():
 	for i in 8:
-		# Short varieties below: leave room for a full flower above the stem.
-		plant(Vector3(-2.231,.731,-2.62+i*.38),.137,rng.randf_range(.234,.341),i%4)
-		plant(Vector3(-2.273,SHELF+.0195,-2.62+i*.395),.103,rng.randf_range(.14,.483),(i+1)%4)
+		# Leave a hole in the upper row so the eye can see past the glass.
+		var p=Vector3(-2.268+rng.randf_range(-.026,.063),.731,-2.612+i*.38)
+		if i in [1,6]: rosette(p,.143,CREAM)
+		elif i==4: fern(p,.132,.271)
+		else: plant(p,rng.randf_range(.112,.136),rng.randf_range(.242,.347),i%4)
+		var top=Vector3(-2.287+rng.randf_range(-.025,.033),SHELF+.0195,-2.62+i*.395)
+		if i in [0,5]: rosette(top,.111,JADEITE)
+		elif i==2: fern(top,.11,.378)
+		elif i!=4: plant(top,.103,rng.randf_range(.214,.483),(i+1)%4)
 	for i in 5:
-		plant(Vector3(-2.308+i*.403,.87,-3.242),.142,.57+(i%3)*.203)
+		var at=Vector3(-2.319+i*.399,.87,-3.242)
+		if i==1: fern(at,.149,.426)
+		elif i==3: rosette(at,.17,CREAM)
+		else: plant(at,.139,.51+(i%3)*.204)
 	for i in 4:
-		plant(Vector3(-2.422+i*.335,.86,1.121),.123,.245+i%2*.098,(i+1)%5)
+		var flower=Vector3(-2.422+i*.335,.856,1.121)
+		plant(flower,.123,.245+i%2*.098,(i+1)%5)
 		var tab=Vector3(-2.43+i*.335,.893,1.318)
 		rod(tab-UP*.052,tab+UP*.067,.007,COPING,MILL,6)
 		box(tab+UP*.069,Vector3(.143,.072,.012),CREAM,RUBBED)
-		letters("PotTag"+str(i),tab+Vector3(0,.069,.008),["金盏菊","百日草","白晶菊","波斯菊"][i],.034,DARK)
+		letters("PotTag"+str(i),tab+Vector3(0,.069,.008),["金盏菊","百日草","白晶菊","波斯菊"][i],.038,Color("071f17")).visibility_range_end=7.
 	for i in 5:
-		plant(Vector3(-2.392+i*.371,.86,.796),.106,rng.randf_range(.48,.734))
+		var p=Vector3(-2.392+i*.371,.856,.796)
+		if i in [0,3]: fern(p,.11,.426)
+		else: plant(p,.106,rng.randf_range(.48,.734))
 	for i in 2:
 		plant(Vector3(-1.587+.524*i,.022,.191),.206,.76+i*.325,i)
 	block(Vector3(-1.31,.442,.19),Vector3(1.286,.883,.51))
-	# Three overgrown baskets fall in different arcs from roof hooks.
 	var bay=(FRONT-REAR)/7.
 	for spec in [Vector3(-1.676,1.934,FRONT-bay),Vector3(-1.354,2.186,REAR+bay),Vector3(2.051,1.901,-2.887)]:
-		var top=spec+UP*(2.587-spec.y)
-		for j in 3:
-			var at=spec+Vector3(cos(j*TAU/3.)*.18,.204,sin(j*TAU/3.)*.18)
-			rod(at,top,.005,SLATE,SEAM,6)
 		var hook=2.69 if spec.x>0 else APEX-absf(spec.x-MID)*(APEX-BED)/(MID-LEFT)
-		rod(top,Vector3(spec.x,hook,spec.z),.009,SLATE,SEAM,6)
-		plant(spec,.178,.174,2)
+		basket(spec,Vector3(spec.x,hook,spec.z),5,2)
+	# No dangling ivy across the entrance or over the keeper's face.
+	basket(Vector3(2.471,1.781,2.099),Vector3(2.471,2.663,2.099),5,3)
+	rod(Vector3(2.471,2.653,1.71),Vector3(2.471,2.653,2.15),.025,SLATE,SEAM,9)
+
+func workbench():
+	# A slatted box of potted cuttings underneath the rear glasshouse bench.
+	var base=Vector3(-1.529,.214,-3.232)
+	for x in [-.38,.38]: box(base+X*x+UP*.12,Vector3(.027,.24,.411),ELM,MILL)
+	for z in [-.19,.19]:
+		for h in [.052,.159]: box(base+Z*z+UP*h,Vector3(.745,.083,.024),HONEY,MILL)
+	for i in 3: plant(base+X*((i-1)*.228),.105,.17)
+	# Seed envelopes held upright by a low wooden lip.
+	var tray=Vector3(.729,.861,-3.087)
+	box(tray+UP*.029,Vector3(.435,.058,.183),ELM,MILL)
+	for i in 3:
+		pose=Transform3D(Basis(Z,-.06+i*.063)*Basis(X,-.218),tray+Vector3(.137*(i-1),.046,-.018+.021*i))
+		box(UP*.117,Vector3(.127,.228,.017),WASH_BAG,PAINT)
+		box(Vector3(0,.124,.01),Vector3(.107,.143,.006),GREEN,PAINT)
 		for k in 7:
-			var d=Vector3(cos(k*.9),0,sin(k*.9))
-			var lead=spec+UP*.208
-			for j in 6+k%3:
-				var at=spec+d*(.221+.023*sin(float(j)))+UP*(.247-.094*j)
-				rod(lead,at,.004,GREEN,LEAF,5)
-				leaf(at,k*.9+(-.84 if j%2 else .74),.097,-.083,.049,LEAVES[j%4])
-				lead=at
+			var rot=Basis(Z,k*TAU/7.)
+			oval(Vector3(0,.135,.014)+rot*UP*.025,.009,.019,BLOOM[i+1],k*TAU/7.)
+		oval(Vector3(0,.135,.015),.011,.011,SUN)
+		box(Vector3(0,.212,.009),Vector3(.088,.008,.004),SLATE,PAINT)
+		pose=Transform3D.IDENTITY
+	for i in 12:
+		var p=Vector3(.132+.283*rng.randf(),.867,-3.149+.166*rng.randf())
+		box(p,Vector3(.021,.009,.017)*rng.randf_range(.35,1.),OIL,CLAY,Basis(UP,i*.779))
+	# Hand trowel beside the pot stack, blade pointing away from the aisle.
+	pose=Transform3D(Basis(UP,.39),Vector3(.264,.875,-3.086))
+	rod(X*.014,X*.183,.021,HONEY,MILL,12)
+	rod(X*.017,-X*.077,.01,SLATE,SEAM,8)
+	var v=-X*.122
+	for s in [-1.,1.]:
+		var tip=v-X*.103
+		var arc=v+Vector3(-.042,.024,.048*s)
+		if s>0: quad(tip,v+X*.061,v+X*.047+Vector3(0,.018,.044),arc,SLATE,SEAM)
+		else: quad(arc,v+X*.047+Vector3(0,.018,-.044),v+X*.061,tip,SLATE,SEAM)
+	pose=Transform3D.IDENTITY
 
 func watering_can(at: Vector3):
+	contact(at,.199,.176)
 	turn(at,[Vector2(.141,0),Vector2(.148,.016),Vector2(.142,.249),Vector2(.154,.273),Vector2(.107,.284),Vector2(.095,.255),Vector2(0,.243)],JADEITE,RUBBED,22)
 	for y in [.025,.235]: rod(at+UP*y,at+UP*(y+.01),.155,CREAM,RUBBED,22)
 	var handle=PackedVector3Array()

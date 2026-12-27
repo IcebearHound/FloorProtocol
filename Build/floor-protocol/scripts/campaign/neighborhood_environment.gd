@@ -183,6 +183,7 @@ func sync_clock(c,minute: int,night: bool):
 	c.environment.sky.sky_material=material_now
 	lamps.set_level(street)
 	lamps.windows(hour,night)
+	preload("res://scripts/campaign/park_lodges.gd").set_time(c.map,minute)
 	var city=c.map.get_node("Backdrop/DistantCity").material_override
 	city.set_shader_parameter("daylight",0.0 if night else 1.0)
 	city.set_shader_parameter("air_horizon",horizon)

@@ -48,13 +48,13 @@ func setup(chapter):
 func tick(delta: float):
 	if not is_instance_valid(c) or not c.active or c.map_kind!="home": return
 	setup(c)
-	keeper.visible=c.public.stage=="home" and int(c.public.day)<=2
+	keeper.visible=Rules.on_duty(c.public)
 	if c.targets.has("pet_keeper"): c.targets.pet_keeper.collision_layer=4 if keeper.visible else 0
 	for i in butterflies.size():
 		var t=float(c.public.total_time)*.7+i*2; butterflies[i].position=care_point("Butterflies",Vector3(-1,-5.2,-32.8))+Vector3(cos(t)*.9,sin(t*1.7)*.18,sin(t)*.55)
 	for kind in animals:
 		var animal=animals[kind]; var pet=c.model.data.get("companions",{}).get(kind,{}) if c.game.authority else c.public.get("companions",{}).get(kind,{})
-		animal.visible=not pet.is_empty() or (c.public.stage=="home" and c.public.day<=2)
+		animal.visible=not pet.is_empty() or keeper.visible
 		animal.area.collision_layer=4 if animal.visible and c.public.stage=="home" else 0
 		if not animal.visible: continue
 		if c.game.authority and animal.needs_restore:

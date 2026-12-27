@@ -2,7 +2,7 @@ extends "res://scripts/campaign/casting_surface.gd"
 ## Shop drawings in metres. +Z is the public face, Y=0 the courtyard slab.
 ## All of this is authoring code: the game loads indexed surfaces, not a
 ## script, texture generator or object per tile / iron / flower.
-enum { LIME=20, BRICK, MILL, SEAM, TILE, CLAY, PANE, OPAL, LEAF, FIBRE, RUBBED }
+enum { LIME=20, BRICK, MILL, SEAM, TILE, CLAY, PANE, OPAL, LEAF, FIBRE, RUBBED, CONTACT }
 const CREAM=Color("ffedc9")
 const OIL=Color("473930")
 const ELM=Color("ca854a")
@@ -28,6 +28,7 @@ var house: Node3D
 var walls: StaticBody3D
 var glass=[]
 var bulbs=[]
+var contacts=[]
 var materials={}
 var rng=RandomNumberGenerator.new()
 
@@ -75,6 +76,10 @@ func surface(finish: int) -> StandardMaterial3D:
 		RUBBED:
 			m.roughness=.36
 			m.metallic=.14
+		CONTACT:
+			m.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+			m.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.render_priority=-1 # On solids, before the window glass.
 	return m
 
 func grain(m: StandardMaterial3D,source: Texture2D,repeat: Vector3,tone: Color,rough: float):
@@ -94,14 +99,29 @@ func start(parent: Node3D,title: String,origin: Vector3):
 	walls.collision_mask=0
 	house.add_child(walls)
 
-func flush(title: String,distance: float=140.,shadow: bool=true):
+func flush(title: String,distance: float=140.,shadow: bool=true) -> MeshInstance3D:
 	var node=mount(house,title,1,distance)
 	node.visibility_range_end_margin=2.
 	if not shadow: node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	sections.clear(); offsets.clear()
 	tool=null; count=0; pose=Transform3D.IDENTITY
+	return node
 
 func finish():
+	# Fixed props only. Short range, one batch per house; keep the table
+	# underneath visible through the soft edge even without sun shadows.
+	for stamp in contacts:
+		pose=stamp[0]
+		use(CONTACT)
+		var first=count
+		for i in 2:
+			var r=1. if i==0 else .51
+			for j in 14:
+				var a=j*TAU/14.
+				point(Vector3(cos(a)*stamp[1],0,sin(a)*stamp[2])*r,UP,Color(.041,.028,.012,.45 if i else 0.))
+		cap(first+14,14,true)
+		join(first,14)
+	if not contacts.is_empty(): flush("Contact",17.,false)
 	for panel in glass:
 		pose=panel[0]
 		var w=panel[1]*.5
@@ -119,6 +139,9 @@ func finish():
 		turn(Vector3.ZERO,[Vector2(0,-.164),Vector2(.064,-.15),Vector2(.087,-.108),Vector2(.09,.008),Vector2(.066,.039),Vector2(0,.04)],CREAM,OPAL,16)
 	flush("Opal",65.,false)
 
+func contact(at: Vector3,rx: float,rz: float):
+	contacts.append([pose*Transform3D(Basis.IDENTITY,at+UP*.002),rx,rz])
+
 func block(at: Vector3,size: Vector3,axis:=Basis.IDENTITY):
 	var collider=CollisionShape3D.new()
 	var shape=BoxShape3D.new()
@@ -133,7 +156,7 @@ func mark(key: String,at: Vector3,yaw:=0.):
 	pin.transform=Transform3D(Basis(UP,yaw),at)
 	house.add_child(pin)
 
-func letters(key: String,at: Vector3,caption: String,height: float,dye: Color=CREAM,book:=false):
+func letters(key: String,at: Vector3,caption: String,height: float,dye: Color=CREAM,book:=false) -> Label3D:
 	var text=Label3D.new()
 	text.name=key
 	if book:
@@ -152,6 +175,28 @@ func letters(key: String,at: Vector3,caption: String,height: float,dye: Color=CR
 	text.visibility_range_end=65 if height>.2 else 14
 	text.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	house.add_child(text)
+	return text
+
+# Thin, printed shapes. Face the visitor (+Z); rotate the drawing plane
+# rather than extruding hundreds of little cylinders as ink / inlay.
+func oval(at: Vector3,w: float,h: float,dye: Color,tilt:=0.,steps:=12):
+	use(PAINT)
+	var k=count
+	var axis=Basis(Z,tilt)
+	for j in steps:
+		var a=-TAU*j/steps
+		point(at+axis*Vector3(w*cos(a),h*sin(a),0),Z,dye)
+	for j in range(1,steps-1): tri(k,k+j,k+j+1)
+
+func print_paw(at: Vector3,span: float,dye: Color,plane: Basis):
+	var saved=pose
+	pose=pose*Transform3D(plane,at)
+	oval(Vector3.ZERO,span*.307,span*.246,dye,0.,16)
+	for s in [-1.,1.]:
+		oval(span*Vector3(.218*s,-.113,0),span*.147,span*.169,dye)
+		oval(span*Vector3(.37*s,.231,0),span*.111,span*.153,dye,-.51*s)
+		oval(span*Vector3(.137*s,.448,0),span*.116,span*.178,dye,-.19*s)
+	pose=saved
 
 func quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,dye: Color,finish: int):
 	use(finish)
@@ -162,7 +207,7 @@ func quad(a: Vector3,b: Vector3,c: Vector3,d: Vector3,dye: Color,finish: int):
 	tri(start,start+2,start+3)
 
 # Beam whose wide face lies in the plane of the facade.
-func brace(a: Vector3,b: Vector3,width: float,depth: float,dye: Color,finish:=MILL):
+func brace(a: Vector3,b: Vector3,width: float,depth: float,dye: Color,finish: int=MILL):
 	var along=(b-a).normalized()
 	box((a+b)*.5,Vector3(a.distance_to(b),width,depth),dye,finish,Basis(along,Z.cross(along),Z))
 
@@ -207,10 +252,36 @@ func planks(low: float,high: float,left: float,right: float,z: float,dye: Color)
 func floorboards(left: float,right: float,rear: float,front: float,dye: Color):
 	var courses=ceili((front-rear)/.178)
 	var pitch=(front-rear)/courses
-	box(Vector3((left+right)*.5,.005,(rear+front)*.5),Vector3(right-left-.002,.015,front-rear-.002),dye.darkened(.43),MILL)
+	box(Vector3((left+right)*.5,.005,(rear+front)*.5),Vector3(right-left-.002,.015,front-rear-.002),dye.darkened(.27),MILL)
 	for i in courses:
 		box(Vector3((left+right)*.5,.006,rear+(i+.5)*pitch),Vector3(right-left,.023,pitch-.0035),dye.darkened(rng.randf_range(.03,.19)),MILL)
 	box(Vector3((left+right)*.5,.013,front),Vector3(right-left,.017,.035),COPING,SEAM)
+
+# Level apron with staggered quarry tiles in a soldier course. Only the
+# wearing faces are split; the bed and perimeter have one shared body.
+func apron(left: float,right: float,z: float,front: float,field: Color,edge: Color,border:=true):
+	var wide=right-left
+	box(Vector3((left+right)*.5,.0005,(front+z)*.5),Vector3(wide,.013,front-z),field.darkened(.264),TILE)
+	var pitch=wide/roundf(wide/.193)
+	var depth=front-z-(.215 if border else 0.)
+	var rows=roundi(depth/.206)
+	var dz=depth/rows
+	for i in rows+int(border):
+		var hem=i==rows
+		var width=pitch if hem else pitch*2.
+		var a=z+i*dz
+		var b=front if hem else a+dz
+		var l=left
+		var col=0
+		while l<right-.001:
+			var r=minf(right,l+(pitch if col==0 and not hem and i%2==1 else width))
+			var d=(edge if hem else field).darkened(rng.randf_range(.0,.115))
+			if hem and (col==1 or is_equal_approx(right-r,pitch)): d=COPING
+			quad(Vector3(l+.006,.009,a+.006),Vector3(r-.006,.009,a+.006),Vector3(r-.006,.009,b-.006),Vector3(l+.006,.009,b-.006),d,TILE)
+			l=r; col+=1
+	if not border: return
+	var y=front-.215
+	quad(Vector3(left,.011,y-.014),Vector3(right,.011,y-.014),Vector3(right,.011,y+.014),Vector3(left,.011,y+.014),COPING,TILE)
 
 func pier(x: float,z: float,height: float,dye: Color):
 	box(Vector3(x,height*.5,z),Vector3(.128,height,.128),dye,MILL)
@@ -232,11 +303,31 @@ func desk(x: float,width: float,z: float,dye: Color):
 	box(top+Vector3(0,-.017,.366),Vector3(width-.078,.012,.005),SUN,RUBBED)
 	# The working side of the counter is staff space, not a route.
 	block(Vector3(x,.49,z+.33-(z+.38)*.5),Vector3(width-.04,.98,z+.38))
-	var ledger=top+Vector3(-width*.29,.064,.044)
-	soft(ledger,Vector3(.245,.033,.31),.012,SLATE)
-	box(ledger+UP*.017,Vector3(.223,.005,.29),CREAM)
-	for i in 6: box(ledger+Vector3(.007,.020,.078-i*.026),Vector3(.167,.0007,.002),Color("809597"))
-	rod(ledger+Vector3(.122,.025,-.09),ledger+Vector3(.105,.025,.073),.006,SLATE,PAINT)
+	# Slightly crooked clipboard, carbon slip, margin and a capped fountain pen.
+	var saved=pose
+	pose=pose*Transform3D(Basis(UP,.137),top+Vector3(-width*.279,.056,.063))
+	soft(Vector3.ZERO,Vector3(.258,.031,.334),.012,SLATE)
+	box(Vector3(.003,.016,.005),Vector3(.231,.006,.307),Color("92bab1"),PAINT,Basis(UP,-.054))
+	box(UP*.021,Vector3(.226,.004,.295),CREAM)
+	for i in 7:
+		var line_z=.098-i*.03
+		box(Vector3(.001,.0236,line_z),Vector3(.197,.0009,.0015),Color("85a19c"))
+		if i<4:
+			box(Vector3(-.046,.024,line_z-.012),Vector3(.061+.011*(i%3),.001,.004),SLATE,PAINT,Basis(UP,-.042))
+			box(Vector3(.025,.024,line_z-.012),Vector3(.034,.001,.004),SLATE)
+	for dx in [-.005,.054]:
+		box(Vector3(dx,.0236,.011),Vector3(.0016,.001,.239),Color("b0563a"))
+	box(Vector3(-.037,.024,-.105),Vector3(.11,.001,.012),SLATE)
+	box(Vector3(.065,.024,-.099),Vector3(.043,.001,.043),Color("c14934"),PAINT,Basis(UP,.11))
+	box(Vector3(.065,.025,-.099),Vector3(.034,.001,.034),CREAM,PAINT,Basis(UP,.11))
+	soft(Vector3(0,.028,.135),Vector3(.101,.014,.035),.007,BRASS,RUBBED)
+	rod(Vector3(-.045,.037,.149),Vector3(.045,.037,.149),.006,SUN,RUBBED)
+	var a=Vector3(.078,.032,-.061)
+	var pen=Vector3(.057,-.012,.157)
+	rod(a,a+pen,.006,SPRUCE,RUBBED)
+	rod(a-pen*.06,a+pen*.29,.007,Color("742920"),RUBBED)
+	for t in [.26,.89]: rod(a+pen*t,a+pen*(t+.027),.0075,SUN,RUBBED)
+	pose=saved
 
 func fixture(at: Vector3,drop: float):
 	var hinge=at+UP*drop

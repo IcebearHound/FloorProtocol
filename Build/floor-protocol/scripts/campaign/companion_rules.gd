@@ -3,6 +3,8 @@ const KINDS=["dog","hound","shepherd"]
 const NAMES={"dog":"小黑","hound":"斑斑","shepherd":"阿牧"}
 const PRICES={"dog":24,"hound":18,"shepherd":24}
 const HOMES={"dog":Vector3(-2,-6.4,-31.5),"hound":Vector3(1,-6.4,-31.5),"shepherd":Vector3(-.5,-6.4,-30)}
+static func on_duty(view: Dictionary) -> bool:
+	return view.stage=="home" and int(view.day)<=2
 static func home(data: Dictionary,kind: String) -> Vector3:
 	var at=data.get("companion_spawns",{}).get(kind,[])
 	return Vector3(at[0],at[1],at[2]) if at.size()==3 else HOMES[kind]
@@ -24,7 +26,7 @@ static func act(s,value: String,who: Dictionary) -> String:
 	if pair.size()!=2 or pair[1] not in KINDS: return "没有这只宠物。"
 	var action=pair[0]; var kind=pair[1]; var owned=s.data.get("companions",{})
 	if action=="buy":
-		if s.data.day>2: return "这两天不办新的接回手续了，先安顿好已经领回去的吧。"
+		if not on_duty(s.data): return "这两天不办新的接回手续了，先安顿好已经领回去的吧。"
 		if owned.has(kind): return NAMES[kind]+"已经登记在你们名下了，不用再付钱。"
 		if s.data.funds<PRICES[kind]: return "照护费是 ¥%s，你们带的钱还不够。先不急，再考虑一下。"%PRICES[kind]
 		s.data.funds-=PRICES[kind]; grant(s.data,kind); return "¥%s 收到了，%s 的手续也办好了。慢慢带它熟悉新家，有事回来找我。\n[靠近宠物按 Q 跟随]"%[PRICES[kind],NAMES[kind]]
