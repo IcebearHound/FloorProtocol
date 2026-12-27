@@ -63,6 +63,7 @@ class Context extends RefCounted:
 	var residential_space=Residence.new()
 	var life_view=Idle.new()
 	var compound_gates=preload("res://scripts/campaign/compound_gates.gd").new()
+	var rides={"vehicles":{}}
 	var member_tokens={}
 	var map: Node3D
 	var map_kind="home"
@@ -112,6 +113,7 @@ func run():
 	w.preparation=Preparation.new(); w.preparation.sleep.setup(w); w.night=Night.new(); w.night.c=c
 	w.reinforcement.c=c; w.reinforcement._world=weakref(w)
 	c.compound_gates.c=c
+	w.exchange.setup(w)
 	var gate=Node3D.new(); gate.name="G-E"; gate.position=Vector3(35.2,0,0); gate.rotation.y=PI/2; c.map.add_child(gate)
 	var source=MeshInstance3D.new(); source.mesh=BoxMesh.new(); source.mesh.size=Vector3(12,1.6,.52); source.position.y=.8; gate.add_child(source); c.compound_gates.build(gate)
 	w.camp.setup(w); w.camp.initialize("D3-04")
