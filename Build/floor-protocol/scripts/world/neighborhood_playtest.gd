@@ -19,6 +19,9 @@ var lift=preload("res://scripts/world/neighborhood_preview_lift.gd").new()
 var lift_panel: PanelContainer
 var target_key=""
 func _ready():
+	# Direct playtests skip the game's small Windows boot surface.
+	if OS.get_name()=="Windows" and get_tree().current_scene==self:
+		preload("res://scripts/display_settings.gd").new().apply(get_window())
 	player=Walker.new(); player.collision_layer=2; player.collision_mask=1; player.floor_snap_length=.3; add_child(player)
 	var shape=CollisionShape3D.new(); shape.shape=CapsuleShape3D.new(); shape.shape.radius=.26; shape.shape.height=1.68; shape.position.y=.87; player.add_child(shape)
 	camera=Camera3D.new(); camera.position.y=1.57; camera.far=300; player.add_child(camera); camera.current=true

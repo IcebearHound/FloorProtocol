@@ -9,7 +9,8 @@ const PANEL=Color("0d151f")
 const MINT=Color("66f3d5")
 const WHITE=Color("f3f7f9")
 const MUTED=Color("b6c1cb")
-const CARD=Vector2(880,494)
+const CARD=Vector2(880,495)
+const DESKTOP_SIZE=Vector2i(704,396)
 const TRACK=Rect2(44,411,792,7)
 
 var meter=Control.new()
@@ -52,14 +53,17 @@ func _ready():
 	progress.position=TRACK.position; progress.size=TRACK.size
 	progress.value_changed.connect(func(v): amount.text="%d%%"%floori(v))
 
+func _exit_tree():
+	# A closing native window emits one last resize after its children exit.
+	get_viewport().size_changed.disconnect(fit)
+
 func fit():
-	# The game stretches its canvas. Compensate on the card alone so the
-	# lettering, circular lamp and cover match the aspect-fitted splash.
+	# Fit the artwork itself, with no outer mat or desktop-sized canvas.
 	var view=get_viewport()
 	var area=view.get_visible_rect().size
 	var stretch=view.get_final_transform().get_scale()
 	var pixels=area*stretch
-	scale=Vector2.ONE*minf(pixels.x/1440.,pixels.y/900.)/stretch
+	scale=Vector2.ONE*minf(pixels.x/CARD.x,pixels.y/CARD.y)/stretch
 	position=(area-size*scale)*.5
 
 func _process(delta):
@@ -108,8 +112,6 @@ func _draw():
 	var shell=StyleBoxFlat.new()
 	shell.bg_color=PANEL
 	shell.set_corner_radius_all(24)
-	shell.shadow_size=58; shell.shadow_color=Color("00000080")
-	shell.shadow_offset=Vector2(0,17)
 	var rect=Rect2(Vector2.ZERO,CARD)
 	draw_style_box(shell,rect)
 	# Crop the lower reflection, retaining the floor number and red umbrella.
@@ -123,7 +125,7 @@ func _draw():
 	outline.append(Vector2(CARD.x,360)); outline.append(Vector2(0,360))
 	var tint=PackedColorArray()
 	for p in outline:
-		uv.append(p/Vector2(CARD.x,495))
+		uv.append(p/CARD)
 		tint.append(Color(BACK,.3*(1.-p.x/CARD.x)))
 	draw_polygon(outline,PackedColorArray([Color.WHITE]),uv,COVER)
 	draw_polygon(outline,tint)
@@ -132,7 +134,3 @@ func _draw():
 	bear(Vector2(60,54))
 	draw_string(FACE,Vector2(88,61),"I C E B E A R",HORIZONTAL_ALIGNMENT_LEFT,-1,17,WHITE)
 	draw_texture_rect(TITLE,Rect2(44,142,339,127),false)
-	var edge=StyleBoxFlat.new()
-	edge.draw_center=false; edge.set_corner_radius_all(24)
-	edge.set_border_width_all(1); edge.border_color=Color("b5e2ff33")
-	draw_style_box(edge,rect)

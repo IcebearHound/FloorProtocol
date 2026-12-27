@@ -56,6 +56,13 @@ func shot(label: String):
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(dir.path_join(label+".png"))
 
+func capture_preload(boot,label: String):
+	await RenderingServer.frame_post_draw
+	var image=boot.card.get_viewport().get_texture().get_image()
+	image.save_png(dir.path_join(label+".png"))
+	if boot.splash:
+		check(image.get_size()==boot.card.DESKTOP_SIZE and image.get_pixel(0,0).a<.01 and image.get_pixel(48,37).r>.68,"no matte outside the native card")
+
 func press(button: Button) -> bool:
 	var at=button.get_global_transform_with_canvas()*(button.size*.5)
 	motion(at)
@@ -74,9 +81,12 @@ func run():
 	var args=OS.get_cmdline_user_args()
 	if dir.is_empty() or DisplayServer.get_name()=="headless" or "--development" not in args or FileAccess.file_exists("user://campaign-five-day-v2-dev.json"):
 		quit(2); return
-	root.unfocusable=true
+	var desktop="--desktop-preload" in args
+	if not desktop: root.unfocusable=true
 	started=Time.get_ticks_msec()
 	var boot=load("res://scenes/startup.tscn").instantiate()
+	if desktop:
+		check(root.size==boot.Card.DESKTOP_SIZE and root.borderless and root.transparent,"small borderless engine window from frame zero")
 	root.add_child(boot); current_scene=boot
 	boot.progress.value_changed.connect(measure)
 	if "--close-during-read" in args:
@@ -88,19 +98,43 @@ func run():
 	await RenderingServer.frame_post_draw
 	check(not boot.game and boot.card.is_visible_in_tree() and boot.card.progress==boot.progress and boot.progress.value==0.,"launcher card draws before the first read")
 	check(boot.progress.size==boot.card.TRACK.size,"preload track keeps its height above the hint")
+	if OS.get_name()=="Windows":
+		var splash=boot.splash
+		check(splash!=null and splash.visible and splash.get_window_id()!=root.get_window_id() and splash.get_window_id()>=0 and splash.borderless and splash.unresizable and splash.transparent and splash.transparent_bg and boot.card.get_window()==splash,"separate frameless native splash")
+		var mask=root.mouse_passthrough_polygon
+		check(mask.size()>=3 and Array(mask).all(func(p):return p.x<0 and p.y<0),"game window clipped during reads")
 	if "--capture-preload" in args:
 		while boot.progress.value<28.: await process_frame
-		await shot("preload")
+		await capture_preload(boot,"preload")
 		check(boot.card.amount.text=="%d%%"%floori(boot.progress.value),"preload shows actual resource progress")
 	if "--close-during-preload" in args:
 		while not boot.game or not boot.game.campaign_loading.script_job: await process_frame
 		check(boot.card.is_visible_in_tree() and not boot.game.campaign.active,"closing during shared preload")
-		root.close_requested.emit()
+		boot.card.get_window().close_requested.emit()
 		return
 	game=await boot.completed
 	measurements.menu_ms=Time.get_ticks_msec()-started
 	check(not root.disable_3d and game.boot_ready and game.menu_stage.camera.current and current_scene==game,"menu owns the rendered scene")
 	check(backwards.is_empty() and last_value==100.,"boot progress completes without a jump back")
+	check(root.mouse_passthrough_polygon.is_empty() and not root.transparent and (not boot.splash or not boot.splash.visible),"splash retired and main window revealed")
+	if desktop:
+		check(not root.borderless and root.mode==Window.MODE_WINDOWED and root.size.x>boot.Card.DESKTOP_SIZE.x and not game.display_settings.defer_window,"normal game window restored")
+		# Wait for the authored rail fade, then inspect the actual desktop
+		# handoff without replacing the player's pointer policy.
+		var tween=game.menu_stage.entry_tween
+		if tween.is_running(): await tween.finished
+		await shot("desk")
+		var rail=game.hud.menu_controls.get_node("BloodlinesMenu")
+		# The Windows backend can include INVALID_WINDOW_ID (-1) after
+		# native teardown. Only valid IDs represent desktop windows.
+		var ids=Array(DisplayServer.get_window_list())
+		ids.erase(DisplayServer.INVALID_WINDOW_ID)
+		check(ids==[root.get_window_id()],"only the main window remains: %s"%str(ids))
+		check(rail.modulate.a>.99,"desk rail fade finished: %s"%rail.modulate.a)
+		check(game.menu_stage.buttons.new.is_visible_in_tree(),"start action visible")
+		print("DESKTOP_PRELOAD ",root.size," failures=",failures.size())
+		game.request_quit()
+		return
 	last_value=-1.
 	var loader=game.campaign_loading
 	var shared=loader.script_job

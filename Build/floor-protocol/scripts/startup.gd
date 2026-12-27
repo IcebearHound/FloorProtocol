@@ -44,6 +44,7 @@ const MEDIA=[
 ]
 var resources={}
 var card
+var splash: Window
 var caption: Label
 var progress: ProgressBar
 var closing=false
@@ -54,6 +55,7 @@ var profiling="--profile-loading" in OS.get_cmdline_user_args()
 func _ready():
 	# Dedicated map/bake entries intentionally bypass the game menu lifecycle.
 	if "--street-map-v8" in OS.get_cmdline_user_args():
+		preload("res://scripts/display_settings.gd").new().apply(get_window())
 		get_tree().change_scene_to_file.call_deferred("res://scenes/neighborhood/huaiyin_v8_preview.tscn")
 		return
 	if OS.has_environment("FLOOR_BAKE_MAP"):
@@ -63,14 +65,54 @@ func _ready():
 	get_viewport().disable_3d=true
 	get_tree().set_auto_accept_quit(false)
 	get_window().close_requested.connect(close)
-	var panel=ColorRect.new(); panel.color=Card.BACK
-	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(panel)
-	card=Card.new(); panel.add_child(card)
+	card=Card.new()
+	if OS.get_name()=="Windows" and DisplayServer.has_feature(DisplayServer.FEATURE_SUBWINDOWS):
+		open_splash()
+	else:
+		var panel=ColorRect.new(); panel.color=Card.BACK
+		panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); add_child(panel)
+		panel.add_child(card)
 	caption=card.caption; progress=card.progress; caption.text="预加载值班室"
 	start.call_deferred()
 
+func open_splash():
+	var root=get_window()
+	splash=Window.new()
+	splash.name="BootSplash"
+	splash.title="本层须知"
+	splash.visible=false
+	splash.force_native=true
+	splash.transient=true
+	splash.borderless=true
+	splash.unresizable=true
+	splash.unfocusable=root.unfocusable
+	splash.transparent=true
+	splash.transparent_bg=true
+	splash.disable_3d=true
+	splash.size=Card.DESKTOP_SIZE
+	splash.position=root.position+(root.size-splash.size)/2
+	splash.close_requested.connect(close)
+	splash.window_input.connect(splash_input)
+	add_child(splash)
+	splash.add_child(card)
+	# Leave the identical static print in place while Windows creates
+	# the live surface, so a slow swapchain setup won't flash the desktop.
+	splash.show()
+	# Godot's main Window cannot hide. On Windows this polygon sets the
+	# native region: clip all pixels and clicks outside the client area
+	# while the real desk renders behind the splash.
+	root.mouse_passthrough_polygon=PackedVector2Array([Vector2(-102,-102),Vector2(-100,-102),Vector2(-102,-100)])
+	root.transparent=false
+
+func splash_input(event: InputEvent):
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+		splash.start_drag()
+	elif event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
+		close()
+
 func close():
 	if closing: return
+	if card.error: get_tree().quit(); return
 	closing=true
 	# Let the in-flight worker finish before releasing its dependencies.
 	# Godot's main Window cannot be hidden; minimize it while the read drains.
@@ -164,6 +206,7 @@ func start():
 	await step("打开值班室",86)
 	game=resources[MAIN].instantiate()
 	game.set_meta("boot_loader",self)
+	game.display_settings.defer_window=splash!=null
 	# _ready still runs; partial services must not process input/ticks.
 	game.process_mode=Node.PROCESS_MODE_DISABLED
 	get_tree().root.add_child(game)
@@ -176,6 +219,11 @@ func start():
 		game.campaign_loading.preload_common()
 	await step("点亮值班室",99)
 	await warm_menu()
+	if closing: close_game(); return
+	if splash:
+		# Only now may a saved fullscreen mode take over the monitor.
+		game.display_settings.defer_window=false
+		game.display_settings.apply(get_window())
 	# Keep the curtain until the final batch has actually drawn.
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -185,6 +233,9 @@ func start():
 	get_tree().current_scene=game
 	get_window().close_requested.disconnect(close)
 	progress.value=100
+	if splash:
+		get_window().mouse_passthrough_polygon=PackedVector2Array()
+		splash.hide()
 	completed.emit(game)
 	if game.phase=="menu" and game.startup_preparation_allowed():
 		game.campaign_loading.prime(game)
@@ -216,6 +267,3 @@ func failed(path: String):
 	if closing: get_tree().quit(); return
 	card.fail("启动资源读取失败，请关闭游戏后重试。")
 	push_error("Startup resource failed: "+path)
-	# No pending worker remains, so the error screen can close immediately.
-	get_window().close_requested.disconnect(close)
-	get_window().close_requested.connect(func(): get_tree().quit())

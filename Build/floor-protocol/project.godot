@@ -15,7 +15,7 @@ run/main_scene="res://scenes/startup.tscn"
 config/features=PackedStringArray("4.9", "Forward Plus")
 config/icon="res://assets/icon.svg"
 config/version="0.16.0-dev.20261227"
-boot_splash/bg_color=Color(0.03137,0.05490,0.08235,1)
+boot_splash/bg_color=Color(0,0,0,0)
 boot_splash/image="res://assets/registry_boot.png"
 
 [display]
@@ -24,6 +24,11 @@ window/size/viewport_width=1440
 window/size/viewport_height=900
 window/size/window_width_override=1440
 window/size/window_height_override=900
+window/size/window_width_override.windows=704
+window/size/window_height_override.windows=396
+window/size/borderless.windows=true
+window/size/transparent.windows=true
+window/per_pixel_transparency/allowed.windows=true
 window/stretch/mode="canvas_items"
 
 [gui]

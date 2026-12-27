@@ -51,7 +51,7 @@ func run():
 	var boot=load("res://scenes/startup.tscn").instantiate()
 	root.add_child(boot); current_scene=boot
 	boot.progress.value_changed.connect(measure)
-	if captures: await shot("startup")
+	if captures: await capture_preload(boot,"startup")
 	game=await boot.completed
 	check(backwards.is_empty() and last_value==100.,"boot completes monotonically")
 	last_value=-1.

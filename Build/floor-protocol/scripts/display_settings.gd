@@ -7,6 +7,7 @@ var fps=0
 var vsync=true
 var contrast=1.
 var saturation=1.
+var defer_window=false
 signal mode_changed(value: int)
 var mode=1:
 	set(value):
@@ -39,6 +40,8 @@ func apply(window: Window):
 	# Expand the viewport to the actual screen aspect, including ultrawide.
 	window.content_scale_aspect=Window.CONTENT_SCALE_ASPECT_EXPAND
 	if DisplayServer.get_name()=="headless" or window!=window.get_tree().root: return
+	if defer_window: return
+	if window.transparent: window.transparent=false
 	# Background probes and embedded captures own their viewport. Reading
 	# player preferences must not restore or centre that native window.
 	if window.unfocusable or window.mode==Window.MODE_MINIMIZED: return
