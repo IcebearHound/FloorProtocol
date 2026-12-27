@@ -106,10 +106,10 @@ func check_pads():
 	await create_timer(.4).timeout
 	check(world.props.is_empty(),"handset cleared on pickup")
 
-func run():
+func prepare_residence() -> bool:
 	output=OS.get_environment("FLOOR_PROTOCOL_QA_DIR")
 	if output.is_empty() or OS.get_environment("APPDATA")!=output+"/profile" or OS.get_environment("LOCALAPPDATA")!=output+"/local" or not "--development" in OS.get_cmdline_user_args():
-		push_error("Use an isolated FLOOR_PROTOCOL_QA_DIR profile."); quit(1); return
+		push_error("Use an isolated FLOOR_PROTOCOL_QA_DIR profile."); quit(1); return false
 	root.unfocusable=true; root.mode=Window.MODE_MINIMIZED; RenderingServer.render_loop_enabled=false
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	view=SubViewport.new(); view.size=Vector2i(1280,800); view.own_world_3d=true; view.msaa_3d=Viewport.MSAA_4X
@@ -121,7 +121,7 @@ func run():
 	var deadline=Time.get_ticks_msec()+420000
 	while not c.active or game.campaign_loading.busy:
 		if Time.get_ticks_msec()>deadline:
-			push_error("campaign load timeout"); quit(1); return
+			push_error("campaign load timeout"); quit(1); return false
 		await process_frame
 		draw()
 	await frames(5)
@@ -130,6 +130,10 @@ func run():
 	c.close_panel(); c.actions.finish(true); p.avatar.hide(); c.ui.hide(); game.hud.hide()
 	home=c.map.get_node("Buildings/HouseA")
 	apartments=c.map.get_node("Buildings/NPCResidence")
+	return true
+
+func run():
+	if not await prepare_residence(): return
 	check(Finish.steps(c.map,c.home_lighting.LAYER).is_empty(),"no duplicate finish jobs")
 	check_apartments()
 	await check_pads()

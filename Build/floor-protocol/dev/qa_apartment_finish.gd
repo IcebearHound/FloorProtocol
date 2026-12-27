@@ -1,0 +1,160 @@
+extends "./qa_residential_finish.gd"
+## --script res://dev/qa_apartment_finish.gd, same disposable profile and
+## game options as qa_residential_finish. Headless skips only the captures.
+const Glaze=preload("res://shaders/apartment_glaze.gdshader")
+const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const Rules=preload("res://scripts/campaign/five_day_rules.gd")
+const VIEWS=[
+	["front",Vector3(6.18,1.74,19.15),Vector3(6.095,2.12,13.3),55],
+	["street",Vector3(2.61,1.64,17.61),Vector3(5.82,1.82,13.6),64],
+	["lobby",Vector3(6.22,1.66,10.05),Vector3(4.83,1.33,13.2),69],
+	["post",Vector3(3.416,1.57,11.373),Vector3(3.,1.22,13.15),52],
+	["board",Vector3(5.31,1.65,11.68),Vector3(5.829,1.74,9.05),62],
+	["inside",Vector3(6.1,1.67,13.85),Vector3(3.45,1.39,9.11),63],
+	["water",Vector3(5.49,1.7,12.3),Vector3(9.3,1.32,10.96),62],
+	["corridor",Vector3(-.183,1.655,11.367),Vector3(-.26,1.351,5.1),60],
+	["101",Vector3(.68,1.65,.83),Vector3(-2,1.43,.17),63],
+	["match",Vector3(-.34,1.5,3.46),Vector3(-1.88,.88,.77),64],
+	["102",Vector3(.917,1.66,7.79),Vector3(-2,1.39,7.03),65],
+	["103",Vector3(-1.57,1.65,5.78),Vector3(1.16,1.33,6.71),65],
+	["104",Vector3(5.38,1.66,-3.3),Vector3(4.8,1.43,-7.04),59],
+	["lock",Vector3(-1.1,1.46,-.27),Vector3(-2,1.25,-.53),52],
+	["reverse",Vector3(-4.32,1.65,.27),Vector3(-2,1.26,-.041),69],
+	["lift",Vector3(2.05,1.65,1.68),Vector3(1.16,1.43,-3.09),55],
+	["stairs",Vector3(5.61,1.67,2.36),Vector3(7.03,1.56,-2.74),63],
+	["turn",Vector3(7.51,2.74,-2.07),Vector3(8.52,3.02,-5.82),66],
+	["up",Vector3(8.31,3.61,-5.06),Vector3(9.27,4.32,-.368),65],
+	["window",Vector3(7.62,3.19,-3.89),Vector3(10.27,3.23,-2.612),61],
+	["201",Vector3(.82,5.67,-.78),Vector3(-2,5.36,.12),62],
+	["202",Vector3(.72,5.66,7.45),Vector3(-2,5.36,7.13),65],
+	["hall2",Vector3(-.68,5.66,3.26),Vector3(-.7,5.32,7.78),68],
+	["reserve",Vector3(-4.62,9.65,1.28),Vector3(1.88,9.3,-3.46),66],
+	["top",Vector3(5.62,25.74,2.13),Vector3(8.64,25.1,-2.8),64],
+	["room",Vector3(-2.87,1.65,2.29),Vector3(-9,1.32,-1),63],
+	["wash",Vector3(-4.25,1.67,-1.175),Vector3(-3.37,1.34,-4),68],
+	["kitchen",Vector3(-5.54,1.64,-.38),Vector3(-5.16,1.12,3.21),59],
+]
+var lift: Node3D
+
+func has_emblem(parent: Node3D,ink: String,kind: String) -> bool:
+	for plate in parent.get_children():
+		if not plate.has_meta("architectural_sign"): continue
+		var label=plate.get_node("Lettering")
+		if not label.text.begins_with(ink): continue
+		var icon=label.get_node_or_null("WayfindingIcon")
+		return icon!=null and icon.is_visible_in_tree() and icon.texture==Signs.icon(kind) and label.offset==Vector2.ZERO and is_zero_approx(icon.position.y+label.position.y)
+	return false
+
+func inspect_level(i: int):
+	var floor_node=apartments.get_node("Floor"+str(i+1))
+	check(has_emblem(floor_node,"楼　梯","stairs") and has_emblem(lift.get_node("Landing%d"%i),"电　梯","lift"),"stairs & elevator plates "+str(i+1))
+	var skirt=floor_node.get_node("Porcelain")
+	var faces=TriangleMesh.new()
+	var material=skirt.mesh.surface_get_material(0)
+	check(skirt.is_visible_in_tree() and material.shader==Glaze and is_equal_approx(skirt.position.y,i*Layout.STOREY)
+		and faces.create_from_faces(skirt.mesh.get_faces()),"floor %d visible ceramic mesh"%(i+1))
+	# Test the mesh, not the original collision boxes hidden beneath it.
+	for row in [[-10.,1.],[10.,-1.]]:
+		var x=Vector3(row[0],.51,1.26)
+		check(not faces.intersect_segment(x,x-Vector3.RIGHT*.5*row[1]).is_empty(),"side wall "+str(row[0]))
+	var landing=Vector3(1.3,.61,-3.)
+	check(faces.intersect_segment(landing+Vector3.BACK,landing+Vector3.FORWARD).is_empty(),"lift portal "+str(i+1))
+	if i<Layout.FLOORS-1:
+		check(not faces.intersect_segment(Vector3(7.,1.48,-1.9),Vector3(6.54,1.48,-1.9)).is_empty()
+			and not faces.intersect_segment(Vector3(8.56,2.61,-5.46),Vector3(8.56,2.61,-6.02)).is_empty(),"flight and half landing "+str(i+1))
+		check(faces.intersect_segment(Vector3(10.,3.05,-2.77),Vector3(10.4,3.05,-2.77)).is_empty()
+			and not faces.intersect_segment(Vector3(10.,3.486,-2.77),Vector3(10.4,3.486,-2.77)).is_empty(),"clear glass, tiled lintel "+str(i+1))
+	if i==0:
+		check(has_emblem(apartments,"饮水点","water"),"water point plate")
+		for x in [4.81,6.095,7.37]:
+			check(faces.intersect_segment(Vector3(x,.72,12.9),Vector3(x,.72,14.)).is_empty(),"clear entry at "+str(x))
+		for s in [-1,1]:
+			var leaf=apartments.get_node("WestGrille" if s<0 else "EastGrille")
+			var box=leaf.transform*leaf.get_aabb()
+			check((box.end.x<=4.705 if s<0 else box.position.x>=7.485) and leaf.find_children("*","CollisionObject3D",true,false).is_empty(),"grille pinned back "+str(s))
+	if i>=2: return
+	for index in 4:
+		var number=(i+1)*100+index+1
+		var unit=floor_node.get_node("Unit"+str(number))
+		var frame=unit.get_node("DoorFrame")
+		var across=frame.basis.z*.36
+		var at=Layout.entry(index,0)+Vector3.UP*.6
+		var tag=unit.get_node("EnamelSign/Lettering")
+		var icon=tag.get_node_or_null("WayfindingIcon")
+		check(tag.shaded and tag.offset==Vector2.ZERO and (not icon or not icon.is_visible_in_tree()),"centred number "+str(number))
+		var post=apartments.get_node("PostBoxes/Room"+str(number))
+		check(tag.text==str(number) and tag.is_visible_in_tree() and post.text==tag.text
+			and faces.intersect_segment(at-across,at+across).is_empty(),"room & post "+str(number))
+		check(unit.has_node("PorcelainApron")==Layout.occupied(i,index),"kitchen occupancy "+str(number))
+
+func doors():
+	var rest=c.public.flags.duplicate(true)
+	var units=apartments.find_children("Unit*","Node3D",true,false).filter(func(unit): return unit.has_meta("room_number"))
+	var stops={}
+	for unit in units:
+		var frame=unit.get_node("DoorFrame")
+		var pivot=frame.get_node("Door")
+		var key=pivot.get_meta("door_key")
+		p.global_position=frame.to_global(Vector3(.75,.05,1.15)); p.target_pos=p.position
+		check(c.door_pivot(key)==pivot and c.targets.has(key) and c.Reach.accessible(p,c.targets[key]),"door reach "+key)
+		stops[key]=frame.get_node("ThresholdTrim").global_transform
+		c.public.flags[key+"_open"]=true
+	c.update_doors(1.)
+	await frames()
+	for unit in units:
+		var frame=unit.get_node("DoorFrame")
+		var pivot=frame.get_node("Door")
+		var key=pivot.get_meta("door_key")
+		check(absf(pivot.rotation.y)>1.4 and pivot.get_node("Panels").global_transform.is_equal_approx(pivot.global_transform)
+			and pivot.has_node("Fittings") and pivot.has_node("Spindle") and frame.get_node("ThresholdTrim").global_transform.is_equal_approx(stops[key]),"working leaf, fixed trim "+key)
+	if DisplayServer.get_name()!="headless":
+		await photo(apartments,"swing",Vector3(.291,1.652,1.246),Vector3(-2.16,1.246,.012),68.)
+	c.public.flags=rest
+	c.update_doors(1.)
+	await frames()
+	check(units.size()==8 and units.all(func(unit): return absf(unit.get_node("DoorFrame/Door").rotation.y)<.01),"eight doors shut again")
+
+func elevator_trip():
+	c.paused=false; game.ui_block=false
+	p.position=c.ORIGIN+c.elevator.center()+Vector3.UP*float(c.public.elevator.y); p.target_pos=p.position
+	for stop in [6,1,0]:
+		c.elevator.request(1,str(stop),"lift_control")
+		for step in 240:
+			c.elevator.tick(.1)
+			if c.public.elevator.phase=="idle" and c.public.elevator.floor==stop: break
+		var state=c.public.elevator
+		check(state.floor==stop and state.door==1. and not p.lift_riding and absf(p.position.y-c.ORIGIN.y-c.elevator.heights()[stop])<.025
+			and lift.get_node("Landing%d/Display"%stop).text.begins_with(str(stop+1)+"F"),"passenger and gates stop at "+str(stop+1))
+
+func circuit():
+	var lights=apartments.find_children("*","SpotLight3D",true,false).filter(func(l): return l.name in ["LandingLight","FasciaLight"])
+	check(lights.size()>=4 and lights.all(func(l): return l in c.household_view.lamps and l in c.household_view.apartment_lamps and l.get_meta("circuit","")=="hallway"),"porch, notice board and door lamps use the hallway circuit")
+	var prior=c.public.five_day.event
+	c.public.five_day.event="D1-05"
+	check(Rules.minute(c.public)>=1080 and c.household_view.Tasks.evening(c.public),"stage evening blackout")
+	c.household_view.update()
+	var dark=lights.all(func(l): return not l.visible and is_zero_approx(l.light_energy) and (l.name!="LandingLight" or is_zero_approx(l.shade.emission_energy_multiplier)))
+	if not dark:
+		for l in lights: print(l.get_path()," visible=",l.visible," power=",l.light_energy," shade=",l.shade.emission_energy_multiplier if l.name=="LandingLight" else "-")
+	check(dark,"evening outage also extinguishes the glass")
+	c.public.five_day.event=prior
+	c.household_view.update()
+	await process_frame
+	await process_frame
+	check(lights.all(func(l): return l.visible and l.light_energy>.5 and (l.name!="LandingLight" or l.shade.emission_energy_multiplier>0.)),"hallway lighting restored")
+
+func run():
+	if not await prepare_residence(): return
+	lift=c.map.get_node("ResidentialElevator")
+	check(Finish.apartment_steps(apartments,lift).is_empty(),"no duplicate apartment fitting")
+	check_apartments()
+	for level in Layout.FLOORS: inspect_level(level)
+	p.inventory.equipped="none"
+	if DisplayServer.get_name()!="headless":
+		for shot in VIEWS: await photo(apartments,shot[0],shot[1],shot[2],shot[3])
+	await doors()
+	await circuit()
+	elevator_trip()
+	print("APARTMENT_FINISH ",checks," checks, failures=",failures)
+	if failures.is_empty(): game.request_quit()
+	else: quit(1)

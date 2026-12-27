@@ -116,6 +116,8 @@ static func street(map: Node3D):
 	map.set_meta("street_signs",true)
 	var hospital=map.get_node_or_null("Buildings/B01/HospitalUpper")
 	for label in map.find_children("*","Label3D",true,false):
+		# Hand-set plates already fit their type and pictograms to the hardware.
+		if label.has_meta("fitted_enamel"): continue
 		var holder=label.get_parent()
 		if hospital and hospital.is_ancestor_of(label):
 			reface(label,"Backing",PORCELAIN,CLINIC,Color("2868b0"))

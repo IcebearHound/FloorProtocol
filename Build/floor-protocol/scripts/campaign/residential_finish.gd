@@ -5,6 +5,9 @@ const Props=preload("res://scripts/campaign/residential_objects.gd")
 const Wardrobes=preload("res://scripts/campaign/fitted_wardrobes.gd")
 const Flats=preload("res://scripts/campaign/apartment_finish.gd")
 const Layout=preload("res://scripts/campaign/huaiyin_apartment.gd")
+const Portico=preload("res://scripts/campaign/apartment_portico.gd")
+const Lobby=preload("res://scripts/campaign/apartment_lobby.gd")
+const Landings=preload("res://scripts/campaign/apartment_landings.gd")
 
 static func steps(map: Node3D,layer: int) -> Array:
 	var jobs=[]
@@ -53,16 +56,7 @@ static func steps(map: Node3D,layer: int) -> Array:
 			jobs.append(Wardrobes.louvres.bind(rig,layer))
 	var block=map.get_node_or_null("Buildings/NPCResidence")
 	if block and block.has_node("Floor1/Unit101"):
-		var front_101=block.get_node("Floor1/Unit101/DoorFrame")
-		if not front_101.has_node("ReturnLanding"):
-			jobs.append_array(preload("res://scripts/campaign/swallow_landing.gd").steps(front_101))
-		if not block.has_node("PostBoxes"): jobs.append(Flats.public_spaces.bind(block))
-		for level in 2:
-			for i in 4:
-				var unit=block.get_node("Floor%d/Unit%d"%[level+1,(level+1)*100+i+1])
-				if not unit.has_node("DoorFrame/Door/Fittings"): jobs.append(Flats.entry.bind(unit))
-				if Layout.occupied(level,i) and not unit.has_node("Living"):
-					jobs.append(Flats.furnish.bind(unit,level,i))
+		jobs.append_array(apartment_steps(block,map.get_node("ResidentialElevator")))
 	# Also refit cached neighbourhoods whose surface predates the close-up maps.
 	var path=map.get_node_or_null("Ground/GardenLandscape/LevelPaving")
 	if path and path.material_override is ShaderMaterial and path.material_override.shader==preload("res://shaders/courtyard_slab.gdshader") and not path.material_override.get_shader_parameter("aggregate"):
@@ -75,6 +69,32 @@ static func steps(map: Node3D,layer: int) -> Array:
 		jobs.append(preload("res://scripts/campaign/parked_saloons.gd").install.bind(map))
 	if map.get_meta("layout_revision","")=="huaiyin-v6" and not map.has_node("Decoration/Roadside"):
 		jobs.append(preload("res://scripts/campaign/avenue_fittings.gd").install.bind(map))
+	return jobs
+
+static func apartment_steps(block: Node3D,lift: Node3D) -> Array:
+	var jobs=preload("res://scripts/campaign/apartment_tiling.gd").steps(block,lift)
+	var front_101=block.get_node("Floor1/Unit101/DoorFrame")
+	if not front_101.has_node("ReturnLanding"):
+		jobs.append_array(preload("res://scripts/campaign/swallow_landing.gd").steps(front_101))
+	if not block.has_node("Sills") and block.has_node("../A01/flat_Lshape_large_alt"):
+		jobs.append(Portico.elevations.bind(block))
+	if not block.has_node("Canopy"): jobs.append(Portico.street.bind(block))
+	if not block.has_node("WestGrille"): jobs.append(Portico.grille.bind(block,-1))
+	if not block.has_node("EastGrille"): jobs.append(Portico.grille.bind(block,1))
+	if not block.has_node("PostBoxes"): jobs.append(Lobby.post.bind(block))
+	if not block.has_node("CoirRunner"): jobs.append(Lobby.vestibule.bind(block))
+	if not block.has_node("NoticeBoard"): jobs.append(Lobby.notices.bind(block))
+	for level in Layout.FLOORS:
+		var floor_node=block.get_node("Floor"+str(level+1))
+		if not floor_node.has_node("LandingInlay"):
+			jobs.append(Landings.floor_finish.bind(floor_node,lift.get_node("Landing"+str(level)),level))
+	for level in 2:
+		for i in 4:
+			var unit=block.get_node("Floor%d/Unit%d"%[level+1,(level+1)*100+i+1])
+			if not unit.has_node("DoorFrame/Door/Fittings"):
+				jobs.append(preload("res://scripts/campaign/apartment_joinery.gd").install.bind(unit))
+			if Layout.occupied(level,i) and not unit.has_node("Living"):
+				jobs.append(Flats.furnish.bind(unit,level,i))
 	return jobs
 
 static func network_shelf(map: Node3D,layer: int):

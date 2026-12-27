@@ -8,7 +8,6 @@ const KEY="duty_partition"
 const RECORD="duty_fourth"
 const LAMP_STATE={"glimpse_id":-1,"foot_age":0.,"alarm":false,"power":1.}
 const SURFACE=preload("res://assets/fieldwork/rain_limewash.png")
-const TILE=preload("res://assets/fieldwork/jade_porcelain.png")
 const BACK=preload("res://assets/fieldwork/old_zinc.png")
 var door
 var target
@@ -42,10 +41,10 @@ func install(c,landing: Node3D):
 	room.back=Office.box(self,Vector3(0,1.73,-1.61),Vector3(2.11,3.46,.173),plaster)
 	for side in [-1,1]:
 		Office.box(self,Vector3(.964*side,1.73,-.78),Vector3(.193,3.46,1.65),plaster)
-		Office.box(self,Vector3(.95*side,.56,.04),Vector3(.205,1.12,.042),room.enamel)
-		Office.box(self,Vector3(1.054*side,.56,-.812),Vector3(.042,1.12,1.774),room.enamel)
+		Office.box(self,Vector3(.95*side,.525,.04),Vector3(.205,1.05,.042),room.enamel)
+		Office.box(self,Vector3(1.054*side,.525,-.812),Vector3(.042,1.05,1.774),room.enamel)
 		Office.pipe(self,Vector3(1.065*side,0,-.5),Vector3(1.065*side,3.46,-.5),.027,room.brass)
-	Office.box(self,Vector3(0,.56,-1.699),Vector3(2.129,1.12,.024),room.enamel)
+	Office.box(self,Vector3(0,.525,-1.699),Vector3(2.129,1.05,.024),room.enamel)
 	for i in 6:
 		Office.box(self,Vector3(0,2.33+i*.063,-1.714),Vector3(.684,.048,.032),room.steel)
 	Office.box(self,Vector3(0,3.378,-.74),Vector3(1.94,.188,1.59),plaster)
@@ -101,16 +100,7 @@ func fittings(room):
 			Office.pipe(self,clip,clip+Vector3.BACK*.068,.055,room.brass)
 			Office.pipe(self,clip,clip+Vector3.UP*.278,.011,room.steel)
 	# Ceramic returns at boot height catch the spill of the emergency lamp.
-	var tiles=Office.finish("98a79d",.13,.36)
-	tiles.albedo_texture=TILE
-	tiles.uv1_triplanar=true
-	tiles.uv1_scale=Vector3.ONE*.45
-	tiles.uv1_offset=Vector3(0.,.008,0.)
-	for s in [-1.,1.]:
-		Office.box(self,Vector3(.954*s,.55,.059),Vector3(.214,1.1,.039),tiles)
-		Office.box(self,Vector3(1.062*s,.55,-.809),Vector3(.038,1.1,1.78),tiles)
-		Office.box(self,Vector3(.954*s,1.101,.066),Vector3(.222,.022,.041),room.brass)
-		Office.box(self,Vector3(1.067*s,1.101,-.809),Vector3(.041,.022,1.796),room.brass)
+	preload("res://scripts/campaign/apartment_tiling.gd").night_shift(self)
 	# Three worn rounds on the door are also the input feedback.
 	var base=Vector3(.59,1.517,.061)
 	Office.box(door.hinge,base,Vector3(.304,.095,.024),room.black)

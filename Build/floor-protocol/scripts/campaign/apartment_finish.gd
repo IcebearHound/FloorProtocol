@@ -6,90 +6,6 @@ const DOOR=Color("c48855")
 const MOSS=Color("4c6761")
 const ENAMEL=Color("e6dfc8")
 
-static func entry(unit: Node3D):
-	var frame=unit.get_node("DoorFrame")
-	var door=frame.get_node("Door")
-	var b=Props.new()
-	# All hardware moves with the original hinge. The jamb and doormat
-	# belong to the frame, never to the moving hit surface.
-	for side in [-1,1]:
-		door.get_node("Handle" if side==1 else "HandleInside").hide()
-		var origin=Vector3(1.352,1.04,side*.046)
-		b.box(origin,Vector3(.095,.245,.02),b.INK)
-		b.rod(origin,origin+Vector3.BACK*.06*side,.025,b.BRASS)
-		b.rod(origin+Vector3.BACK*.06*side,origin+Vector3(-.163,.0,.06*side),.019,b.BRASS)
-		var key=origin-Vector3.UP*.072
-		b.rod(key,key+Vector3.BACK*.016*side,.02,b.BRASS)
-		b.box(key+Vector3.BACK*.017*side,Vector3(.022,.005,.003),b.INK)
-		for rect in [[.48,.64],[1.69,1.39]]:
-			for edge in [-1,1]:
-				b.box(Vector3(.75,rect[0]+edge*rect[1]*.5,.054*side),Vector3(.993,.032,.02),DOOR,b.WOOD)
-				b.box(Vector3(.75+edge*.48,rect[0],.054*side),Vector3(.033,rect[1]-.032,.02),DOOR,b.WOOD)
-	b.rod(Vector3(.75,1.59,.044),Vector3(.75,1.59,.073),.032,b.BRASS)
-	b.rod(Vector3(.75,1.59,.073),Vector3(.75,1.59,.076),.018,b.INK)
-	for y in [.275,1.205,2.255]:
-		b.rod(Vector3(.015,y,.047),Vector3(.015,y+.143,.047),.018,b.BRASS)
-	b.mount(door,"Fittings",1,14)
-	b=Props.new()
-	for x in [-.046,1.546]:
-		b.box(Vector3(x,1.296,.097),Vector3(.089,2.593,.06),MOSS)
-		b.box(Vector3(x,1.296,.13),Vector3(.01,2.593,.009),b.BRASS,b.METAL)
-	b.box(Vector3(.75,2.585,.098),Vector3(1.679,.084,.06),MOSS)
-	if unit.get_meta("occupied"):
-		var y=.022 if int(unit.get_meta("room_number"))<200 else .002
-		b.soft(Vector3(.75,y+.005,.432),Vector3(1.08,.012,.585),.064,Color("b49774"),b.CLOTH)
-		for i in 11:
-			b.box(Vector3(.75,y+.013,.232+i*.04),Vector3(.94,.004,.013),b.INK,b.CLOTH)
-	b.mount(frame,"ThresholdTrim")
-
-static func public_spaces(block: Node3D):
-	var b=Props.new()
-	# Thin folded steel canopy above the original sign; cantilevered from
-	# the existing green jambs. No posts on the entrance route.
-	b.box(Vector3(6.095,3.662,14.107),Vector3(3.734,.091,1.298),MOSS)
-	b.box(Vector3(6.095,3.593,14.742),Vector3(3.747,.101,.054),b.INK)
-	b.box(Vector3(6.095,3.58,14.772),Vector3(3.718,.014,.011),b.BRASS,b.METAL)
-	b.box(Vector3(6.095,3.307,13.588),Vector3(3.115,.493,.217),MOSS)
-	for x in [4.471,7.719]:
-		b.box(Vector3(x,1.821,13.553),Vector3(.189,3.624,.224),MOSS)
-		b.box(Vector3(x,.289,13.56),Vector3(.239,.574,.27),b.INK)
-		b.box(Vector3(x,1.923,13.665),Vector3(.042,2.476,.032),b.BRASS,b.METAL)
-		b.rod(Vector3(x,2.698,13.629),Vector3(x,3.62,14.571),.035,MOSS)
-	for j in 8: b.box(Vector3(6.095,3.602,13.768+j*.118),Vector3(3.092,.028,.086),DOOR,b.WOOD)
-	b.mount(block,"Canopy",1,47)
-	b=Props.new()
-	b.box(Vector3(3.02,1.243,13.044),Vector3(1.999,.86,.064),b.INK)
-	b.box(Vector3(3.02,1.678,13.024),Vector3(2.047,.048,.239),MOSS)
-	for row in 2:
-		for col in 4:
-			var at=Vector3(2.3+col*.48,1.05+row*.38,13.012)
-			b.box(at,Vector3(.451,.35,.032),Color("779188"))
-			b.box(at+Vector3(0,.06,-.019),Vector3(.286,.041,.017),b.INK)
-			b.box(at+Vector3(0,.089,-.03),Vector3(.316,.014,.046),MOSS)
-			b.box(at+Vector3(.047,-.068,-.019),Vector3(.136,.065,.014),b.BRASS,b.METAL)
-			b.rod(at+Vector3(-.153,-.069,0),at+Vector3(-.153,-.069,-.026),.024,b.BRASS)
-			b.box(at+Vector3(-.153,-.069,-.028),Vector3(.025,.005,.003),b.INK)
-			var number=Label3D.new()
-			number.font=preload("res://assets/fonts/Oswald-Variable.ttf")
-			number.font_size=48; number.pixel_size=.001; number.outline_size=0
-			number.text=str((row+1)*100+4-col); number.rotation.y=PI
-			number.position=at+Vector3(.047,-.068,-.028)
-			number.modulate=b.INK; number.shaded=true; number.double_sided=false
-			number.visibility_range_end=6; block.add_child(number)
-			if (row==0 and col==3) or (row==1 and col==1):
-				b.box(at+Vector3(.016,.033,-.044),Vector3(.194,.084,.005),ENAMEL,b.PAINT,Basis(Vector3.RIGHT,.69))
-	b.runner(Vector3(6.03,.022,12.484),Vector2(2.475,1.29),MOSS)
-	b.mount(block,"PostBoxes")
-	# Finish each landing, including the unassigned floors, without adding
-	# a furnished unit, powered fixture or new obstruction to a reserved floor.
-	for level in Layout.FLOORS:
-		b=Props.new()
-		var y=level*Layout.STOREY+(.02 if level==0 else 0.)
-		for i in 3:
-			b.box(Vector3(1.3,y+.003,-3.027+i*.04),Vector3(2.15,.005,.018),b.BRASS,b.METAL)
-		for side in [-1,1]:
-			b.box(Vector3(1.3+side*1.14,y+.003,-3.),Vector3(.08,.006,.272),MOSS)
-		b.mount(block.get_node("Floor"+str(level+1)),"LandingInlay")
 
 static func restore_enamel(unit: Node3D,tint: Color):
 	for node in unit.get_children():
@@ -146,8 +62,6 @@ static func furnish(unit: Node3D,level: int,i: int):
 	if seed in [0,3,5]: b.pot(table+Vector3(-.427,0,0),MOSS,.59)
 	var partition_z=z+[2.95,3.15,2.82][i]
 	b.print_frame(Vector3(x+1.65,y+2.024,partition_z+.094),1.512,tint,seed)
-	# Horizontal timber capping above the original green dado.
-	b.box(Vector3(x+1.629,y+1.056,partition_z+.106),Vector3(3.14,.033,.026),DOOR,b.WOOD)
 	b.mount(unit,"Living")
 	window_dressing(unit,i,level,tint)
 	var dresser=Vector3(x+3.8,y+.689,z+.55)
@@ -253,14 +167,7 @@ static func kitchen(unit,at: Vector3,index: int,tint: Color,seed: int):
 	b.rod(Vector3(0,.98,.246),Vector3(0,1.009,.246),.038,b.BRASS)
 	var wall=.465 if index!=1 else .5
 	b.box(Vector3(.759,.989,wall),Vector3(2.413,.296,.153),tint)
-	# Glazed splashback stops below the sill on the windowed wall.
-	for row in (2 if index==1 else 5):
-		for col in 16:
-			var p=Vector3(-.364+col*.15,.914+row*.14,wall-.082)
-			var tile=ENAMEL.lerp(tint,.39 if row%2==0 else .23)
-			b.box(p,Vector3(.146,.135,.016),tile,b.GLAZE)
-			if row==1 and col%2==0:
-				b.box(p-Vector3.BACK*.01,Vector3(.064,.064,.006),tint,b.GLAZE,Basis(Vector3.BACK,PI/4))
+	preload("res://scripts/campaign/apartment_tiling.gd").splashback(unit,at,index)
 	if index!=1:
 		b.towel(Vector3(-.927,1.626,.473),tint,PI)
 		b.box(Vector3(.759,1.325,.46),Vector3(2.413,.419,.129),MOSS)
@@ -291,7 +198,8 @@ static func bathroom(unit,at: Vector3,tint: Color):
 	b.box(Vector3(0,1.55,-.311),Vector3(.73,.627,.017),Color("9cb6b8"),b.GLAZE)
 	b.box(Vector3(0,1.163,-.294),Vector3(.819,.036,.2),DOOR,b.WOOD)
 	b.mug(Vector3(-.268,1.182,-.269),tint)
-	b.soft(Vector3(0,.886,.009),Vector3(.807,.064,.624),.024,ENAMEL,b.GLAZE)
+	# Return the enamel down to the cabinet, covering the old recessed bowl.
+	b.soft(Vector3(0,.838,.009),Vector3(.807,.16,.624),.024,ENAMEL,b.GLAZE)
 	b.turn(Vector3(0,.917,.063),[Vector2(.171,0),Vector2(.217,.066),Vector2(.207,.072),Vector2(.164,.017),Vector2(0,.01)],Color("fffaeb"),b.GLAZE,32)
 	b.rod(Vector3(0,.925,.063),Vector3(0,.934,.063),.026,b.INK)
 	b.tube([Vector3(0,.916,-.20),Vector3(0,1.078,-.20),Vector3(0,1.078,-.04),Vector3(0,1.034,-.04)],.016,b.BRASS)

@@ -1,4 +1,4 @@
-extends "res://scripts/campaign/casting_surface.gd"
+extends "res://scripts/campaign/apartment_print.gd"
 ## A01, public side of the actual 101 hinge. Looking at the door, +X goes
 ## toward the lift; +Z goes into the hall. Nothing here owns an interaction.
 const SEA=Color("39766d")
@@ -6,15 +6,6 @@ const SEAL=Color("a93325")
 const IVORY_GLAZE=Color("eee1bd")
 const WIRE=Color("654836")
 const FOLIAGE=preload("res://scripts/campaign/ink_bay.gd")
-const STONE=preload("res://shaders/landing_stone.gdshader")
-enum { PORCELAIN=11, SWALLOW, LABEL, PATINA, STAMP }
-const PRINTS={
-	PORCELAIN:preload("res://assets/fieldwork/jade_porcelain.png"),
-	SWALLOW:preload("res://assets/fieldwork/returning_swallow.png"),
-	LABEL:preload("res://assets/fieldwork/waybill.png"),
-	PATINA:preload("res://assets/fieldwork/old_zinc.png"),
-	STAMP:preload("res://assets/fieldwork/river_editions.png")
-}
 
 # Let the existing loading curtain yield between the heaviest mesh jobs.
 # Until final assembly the builders are just data, so a cancelled load
@@ -24,7 +15,7 @@ static func steps(frame: Node3D) -> Array:
 	var plant=FOLIAGE.new()
 	var keepsake=new()
 	var jobs=[]
-	for work in [fittings.waist,fittings.mat,fittings.supply,fittings.rack,
+	for work in [fittings.mat,fittings.supply,fittings.rack,
 		fittings.shoots.bind(plant),keepsake.knot]:
 		jobs.append(fittings.build.bind(work))
 	# Object-method callables hold only an ID. This final closure keeps
@@ -45,10 +36,8 @@ func install(frame: Node3D,plant,keepsake):
 	layer.name="ReturnLanding"
 	frame.add_child(layer)
 	layer.position=Vector3(.75,0,0)
-	# Plaster, lining and floor sit a few mm proud of the original surfaces.
-	# Their batches, the working leaf, door number and clear width are intact.
-	var walls=new()
-	walls.stonework(layer)
+	# The common masonry now runs past 101. Only her own belongings and
+	# the existing bracket light belong to this particular landing.
 	opal(layer)
 	mount(layer,"DryingRack",1,18.)
 	var stems=plant.mount(layer,"Cuttings",1,12.)
@@ -59,73 +48,6 @@ func install(frame: Node3D,plant,keepsake):
 	slices.append((Time.get_ticks_usec()-start)/1000.)
 	layer.set_meta("fit_ms",slices)
 
-func surface(finish: int) -> StandardMaterial3D:
-	if finish<PORCELAIN: return super.surface(finish)
-	var m=super.surface(PAINT)
-	m.albedo_texture=PRINTS[finish]
-	m.texture_filter=BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.roughness=.32 if finish in [PORCELAIN,SWALLOW] else .85
-	m.metallic_specular=.34
-	if finish==LABEL: m.cull_mode=BaseMaterial3D.CULL_DISABLED
-	if finish==PATINA:
-		m.uv1_triplanar=true; m.uv1_scale=Vector3.ONE*3.9
-		m.albedo_color=Color(1.57,1.54,1.61); m.roughness=.52
-	return m
-
-func panel(at: Vector3,span: Vector2,finish: int,angle:=Basis.IDENTITY,crop:=Rect2(0,0,1,1),tint:=Color.WHITE):
-	use(finish)
-	var k=count
-	for d in [Vector2(-1,-1),Vector2(-1,1),Vector2(1,1),Vector2(1,-1)]:
-		tool.set_uv(crop.get_center()+d*crop.size*Vector2(.5,-.5))
-		point(at+angle.x*span.x*.5*d.x+angle.y*span.y*.5*d.y,angle.z,tint)
-	tri(k,k+1,k+2); tri(k,k+2,k+3)
-
-func stonework(layer: Node3D):
-	panel(Vector3(-2.22,2.40,.084),Vector2(2.84,2.71),PAINT)
-	panel(Vector3(1.88,2.40,.084),Vector2(2.16,2.71),PAINT)
-	panel(Vector3(0,3.166,.084),Vector2(1.60,1.178),PAINT)
-	# Stop before the perpendicular unit. The brass landing strips and
-	# original rubber mat stand above the 2 mm aggregate skim.
-	panel(Vector3(-.332,.022,1.656),Vector2(6.596,3.148),METAL,Basis(Vector3.RIGHT,-PI*.5))
-	var render=mount(layer,"Terrazzo",1,22.)
-	render.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for face in 2:
-		var finish=ShaderMaterial.new()
-		finish.shader=STONE
-		finish.set_shader_parameter("mineral",preload("res://assets/library/residential_surfaces/Concrete033_2K_Color.jpg"))
-		finish.set_shader_parameter("lime",preload("res://assets/fieldwork/rain_limewash.png"))
-		finish.set_shader_parameter("oxide",preload("res://assets/fieldwork/old_zinc.png"))
-		finish.set_shader_parameter("paving",face==1)
-		render.mesh.surface_set_material(face,finish)
-
-func tiles(start: Vector3,right: Vector3,span: float,n: int):
-	var step_x=span/n
-	var out=right.cross(Vector3.UP)
-	var rot=Basis(right,Vector3.UP,out)
-	for row in 5:
-		for i in n:
-			var u=absi(hash(Vector3i(i,row,n)))
-			var slot=u%8+(8 if row<3 else 0)
-			if slot==2 and u%3: slot=4
-			var cell=Rect2((slot%4)*.25+.001,(slot>>2)*.25+.001,.248,.248)
-			var at=start+right*(i+.5)*step_x+Vector3.UP*(.195+row*.19)
-			var value=.986-(u%7)*.012-(.105 if row==0 else 0.)
-			panel(at,Vector2(step_x,.19),PORCELAIN,rot,cell,Color(value,value,value))
-	var middle=start+right*span*.5
-	for y in [.098,.67,1.053]:
-		box(middle+Vector3.UP*y,Vector3(span,.023,.017),SEA,GLAZE,rot)
-		box(middle+Vector3.UP*(y+.004)+out*.0115,Vector3(span,.006,.006),Color("ac9570"),PAINT,rot)
-	box(middle+Vector3.UP*.06,Vector3(span,.079,.012),Color("314841"),GLAZE,rot)
-
-func waist():
-	tiles(Vector3(-3.637,0,.104),Vector3.RIGHT,2.801,15)
-	tiles(Vector3(.836,0,.104),Vector3.RIGHT,2.132,11)
-	# The last segment follows the existing lift pocket, stopping short of
-	# the call area and the opening; no false wall across the doors.
-	tiles(Vector3(2.968,0,.104),Vector3.BACK,2.073,11)
-	for x in [-3.634,-.836,.836,2.963]:
-		box(Vector3(x,.571,.104),Vector3(.018,.97,.022),SEA,GLAZE)
-	box(Vector3(2.969,.571,2.175),Vector3(.023,.97,.016),SEA,GLAZE)
 
 func mat():
 	# The old ridged rubber base carries a thin red-bordered jute insert.
@@ -142,13 +64,25 @@ func mat():
 			var ends=Vector3(side*.513,.001,.426*(i/25.-.5))
 			box(at+ends,Vector3(.043+.014*sin(i*3.98),.004,.009),Color("ccc19c"),CLOTH)
 
-func supply():
+# The service chase continues above 101. Only the risers, fuse box and
+# matching lamp repeat upstairs, not the resident's rack or ornament.
+static func upstairs(frame: Node3D):
+	var chase=Node3D.new()
+	chase.name="ServiceChase"
+	chase.position.x=.75
+	frame.add_child(chase)
+	var b=new()
+	b.supply(0.)
+	b.opal(chase)
+	b.mount(chase,"Risers",1,22.)
+
+func supply(start:=.022):
 	# The two painted risers disappear into the ceiling, clear of the
 	# elevator plaque. Clips sit against the actual wall, not the wires.
 	for x in [2.621,2.746]:
 		var r=.033 if x<2.7 else .042
 		var axis=Vector3(x,0,.178)
-		rod(axis+Vector3.UP*.022,axis+Vector3.UP*3.76,r,Color("92977e"),PAINT,14)
+		rod(axis+Vector3.UP*start,axis+Vector3.UP*3.76,r,Color("92977e"),PAINT,14)
 		for y in [.135,.936,1.114,2.834,3.623]:
 			var p=axis+Vector3.UP*y
 			rod(p-Vector3.UP*.026,p+Vector3.UP*.026,r+.009,Color("778578"),ZINC,14)
@@ -177,15 +111,22 @@ func supply():
 class BracketLight extends SpotLight3D:
 	var shade: StandardMaterial3D
 	var last=-1.
+	func _ready():
+		visibility_changed.connect(sync_shade)
+		sync_shade()
+
 	func _process(_dt: float):
+		# A failing breaker can dim the light without changing visibility.
+		sync_shade()
+
+	func sync_shade():
 		var power=light_energy if is_visible_in_tree() else 0.
 		if power==last: return
 		last=power
 		shade.emission_energy_multiplier=power*2.84
 
-func opal(layer: Node3D):
-	var at=Vector3(-1.245,2.628,.391)
-	var upright=Vector3(at.x,at.y,.094)
+func opal(layer: Node3D,at:=Vector3(-1.245,2.628,.391),base_z:=.094):
+	var upright=Vector3(at.x,at.y,base_z)
 	rod(upright,upright+Vector3.BACK*.043,.119,SHADE,IRON,24)
 	rod(upright,upright+Vector3.BACK*.048,.081,SHADE,COPPER,24)
 	sweep(PackedVector3Array([upright,upright+Vector3.BACK*.119,at+Vector3(0,0,-.046),at+Vector3(0,-.012,-.011),at-Vector3.UP*.04]),.022,LIGHT,ZINC)
