@@ -138,6 +138,7 @@ func run():
 	# camp mechanism, physics and hold validation remain production code.
 	for key in ["visitors","community_call","delivery","laundry","fuel","alley","hospital","clinic","pizza","group_visit","lure","intrusion","tv","siege","underground","refuge","refuge_radio","false_platform","hatch_struggle","medical_care","evacuation","repair_tool","invitation","interaction","skill_checks"]: w.set(key,Idle.new())
 	w.preparation=Preparation.new(); w.preparation.sleep.setup(w); w.night=Night.new(); w.night.c=c
+	w.rain=w.RainWalk.new(); w.rain.install(w)
 	w.reinforcement.c=c; w.reinforcement._world=weakref(w)
 	c.compound_gates.c=c
 	w.exchange.setup(w)

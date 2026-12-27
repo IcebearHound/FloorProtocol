@@ -74,7 +74,9 @@ function Test-Scene([string]$Name, [string]$Expected, [switch]$Window, [string[]
         throw "Check failed: $Name. Expected: $Expected"
     } finally {
         foreach ($key in $prior.Keys) { [Environment]::SetEnvironmentVariable($key,$prior[$key]) }
-        try { Wait-EngineFence } finally { Remove-PreparationTemp $profileRoot }
+        # Once our own renderer exits, another session starting elsewhere
+        # must not keep this test's save and shader cache alive.
+        try { Wait-EngineFence -OwnedLog (Join-Path $bakeLogs "$Name.log") } finally { Remove-PreparationTemp $profileRoot }
     }
 }
 
@@ -85,6 +87,8 @@ if ($HotPaths) {
     # Verify the work we can skip without relying on machine-specific clocks.
     Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
     Test-Scene 'door_motion' 'DOOR_MOTION [1-9]\d* checks 0 failures'
+    Test-Scene 'east_gate_party' 'EAST_GATE_PARTY [1-9]\d* checks 0 failures'
+    Test-Scene 'static_shadow_batches' 'SHADOW_BATCH_QA checks=[1-9]\d* failures=0'
     Test-Scene 'lift_landings' 'LIFT_LANDINGS [1-9]\d* checks 0 failures'
     Test-Scene 'well_idle' 'WELL_IDLE [1-9]\d* checks 0 failures'
     Test-Scene 'task_workflow' 'TASK_WORKFLOW_RESULT [1-9]\d* checks; 0 failures'
