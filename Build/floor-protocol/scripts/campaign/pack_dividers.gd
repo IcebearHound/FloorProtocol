@@ -66,6 +66,21 @@ func choose(index: int):
 	apply(phone.c.campaign_inventory,true)
 	phone.refresh_inventory_detail()
 
+# Only a deliberate opening (for example, from the notebook) should move
+# the grid. A drag, a periodic stock refresh or the wheel must never do so.
+func reveal(inv):
+	var item=phone.selected_item
+	var index=inv.order.find(item)
+	if item.is_empty() or index<0 or index>=phone.inventory_bag_slots.size(): return
+	if current!=ALL and section(item)!=current: current=ALL
+	var cell=phone.inventory_bag_slots[index]
+	var filter=current
+	await get_tree().process_frame
+	if not is_inside_tree(): return
+	await get_tree().process_frame
+	if is_visible_in_tree() and phone.selected_item==item and current==filter and cell.is_visible_in_tree() and not get_viewport().gui_is_dragging():
+		scroll.ensure_control_visible(cell)
+
 func apply(inv,select_first=false):
 	if not is_instance_valid(phone.inventory_view) or not phone.inventory_view.visible: return
 	refresh_device()

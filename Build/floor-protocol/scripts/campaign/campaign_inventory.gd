@@ -75,7 +75,12 @@ func carried_module() -> int:
 func receipt_title(key: String) -> String:
 	var number=carried_module() if key=="well_bypass" else 0
 	return item_title(key)+(" · BP-"+str(number) if number else "")
-func has_inventory_use(key: String) -> bool:
+func handling_left() -> float:
+	if not c.active or c.nutrition_cooldowns.is_empty(): return 0.
+	var end=c.nutrition_cooldowns.get(c.game.multiplayer.get_unique_id(),0.)
+	return maxf(0.,float(end)-float(c.public.total_time))
+
+func has_inventory_use(key: String,after_handling: bool=false) -> bool:
 	if not c.active:
 		# Drop has its own button and G. Secondary fire must never strand
 		# the mission case when a player means to examine it.
@@ -95,7 +100,10 @@ func has_inventory_use(key: String) -> bool:
 	if key in ["phone","blueprint","flashlight","powerbank"]: return true
 	if c.public.get("stage","")!="home": return false
 	var p=c.game.local_player
-	if not is_instance_valid(p) or p.downed or c.Household.carrying(c.public,p.peer_id) or c.nutrition_view.effects.has(p.peer_id): return false
+	if not is_instance_valid(p) or p.downed or c.Household.carrying(c.public,p.peer_id): return false
+	# The server's timer survives an interrupted pour. The local bottle
+	# mesh can disappear early or linger until the next drawn frame.
+	if not after_handling and handling_left()>0: return false
 	if key=="rattle": return true
 	if Catalog.Food.DEFINITIONS.has(key):
 		return c.Nutrition.useful(c.public.get("nutrition",{}).get(str(p.peer_id),{}),key)

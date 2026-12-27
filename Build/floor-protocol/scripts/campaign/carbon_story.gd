@@ -173,6 +173,16 @@ func open(from_phone=false) -> bool:
 	c.open_panel(MODAL)
 	return true
 
+func open_errand(id: String):
+	if not can_read() or c.modal_key!="handbook" or c.handbook.page!="inventory" or not c.panel.visible: return
+	c.close_panel()
+	c.open_panel(MODAL)
+	if not is_instance_valid(page): return
+	for i in page.jobs.size():
+		if page.jobs[i].id==id:
+			if i!=page.job: page.move_job(i-page.job)
+			return
+
 func panel():
 	var scroll=c.panel_body.get_parent()
 	scroll.scroll_vertical=0
@@ -245,11 +255,7 @@ func command(verb: String,value: String):
 					c.handbook.phone.selected_item=work.gear
 					c.handbook.open("inventory")
 				elif verb=="track" and not work.route.is_empty():
-					c.handbook.tracked_place="" if work.tracked else work.route
-					c.handbook.tracked_event="" if work.tracked else c.public.five_day.event
-					c.handbook.map_route_mode="task"
-					c.handbook.clear_approach_intent()
-					if not work.tracked: c.handbook.select_current_approach()
+					c.handbook.track_work(work)
 					c.close_panel()
 				return
 		"take","copy","seal","strip","listen":

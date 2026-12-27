@@ -88,7 +88,9 @@ func drill():
 	await click(phone.inventory_notes_button)
 	await floor_test.shot("notes")
 	check(phone.inventory_notes_panel.visible and "35" in phone.notes_caption.text and phone.notes_icon.texture!=null and "受伤" in phone.inventory_notes_text.text and not prop.visible,"notes stay reachable without a second preview")
-	check(initial.filter(func(x):return x!="").size()==5,"new bag had only the five owned supply stacks")
+	var pockets=initial.filter(func(x):return not x.is_empty())
+	pockets.sort()
+	check(pockets==["aid","battery","food","parts","repair_pliers","water"] and before.repair_pliers==1,"five supply stacks plus the resident’s own pliers; handset on belt")
 	await click(phone.inventory_notes_button)
 	# Controlled boundary cases on the isolated profile, after the clean route.
 	var needs=c.model.data.nutrition[str(p.peer_id)]

@@ -46,6 +46,7 @@ var quick_legend: HBoxContainer
 var context_use: HBoxContainer
 var inventory_drop: Button
 var field_benefit: Control
+var errand: Button
 var inventory_actions: HBoxContainer
 var inventory_quiet_action: StyleBoxFlat
 var inventory_notes_panel: ScrollContainer
@@ -652,6 +653,8 @@ func inventory():
 		selected_item=str(first[0]) if not first.is_empty() else ""
 	inv.bag_buttons=inventory_bag_slots; inv.quick_buttons=inventory_quick_slots
 	notes_for=""
+	errand.reset()
+	dividers.reveal(inv)
 	inv.refresh_slots(); trace_response("inventory_slots_refresh")
 	refresh_inventory_detail()
 	trace_response("inventory_reuse_refresh")
@@ -705,7 +708,7 @@ func build_inventory_view(loading=null,ticket: int=0):
 	inventory_notes_panel.hide()
 	inventory_preview_viewport.render_target_update_mode=SubViewport.UPDATE_DISABLED
 	var right=VBoxContainer.new(); right.size_flags_horizontal=Control.SIZE_EXPAND_FILL; row.add_child(right)
-	right.add_theme_constant_override("separation",9)
+	right.add_theme_constant_override("separation",7)
 	var head=HBoxContainer.new(); right.add_child(head)
 	dividers=preload("res://scripts/campaign/pack_dividers.gd").new()
 	dividers.install(self,head)
@@ -735,10 +738,13 @@ func build_inventory_view(loading=null,ticket: int=0):
 	inventory_actions.add_theme_constant_override("separation",8); left.add_child(inventory_actions); inventory_actions.hide()
 	inventory_quiet_action=InventorySkin.slot("tool")
 	inventory_give=button("交给附近同伴",func(): c.game.request_action("inventory_give",selected_item)); left.add_child(inventory_give)
+	errand=preload("res://scripts/campaign/pack_errand.gd").new()
+	left.add_child(errand)
+	errand.install(self)
 	right.add_child(HSeparator.new())
 	var belt=HBoxContainer.new(); right.add_child(belt)
 	var heading=c.label("快捷栏",20); heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL; belt.add_child(heading)
-	dividers.wheel=c.label("滚轮换手  / ",16)
+	dividers.wheel=c.label("滚轮换手　· ",16)
 	dividers.wheel.autowrap_mode=TextServer.AUTOWRAP_OFF
 	dividers.wheel.add_theme_color_override("font_color",Color("cec3ac"))
 	belt.add_child(dividers.wheel)
@@ -836,14 +842,15 @@ func refresh_inventory_detail():
 	pocket_hint.stock(available,inv.quick.find(selected_item) if available else -1)
 	inventory_detail.text=inv.receipt_title(selected_item)+"  ×"+str(held[selected_item]) if available else "选择物品"
 	if available and selected_item=="powerbank": inventory_detail.text="充电宝  ×"+str(held[selected_item])
-	inventory_use.visible=available and inv.has_inventory_use(selected_item)
+	inventory_use.visible=available and inv.has_inventory_use(selected_item,true)
 	# Opening the bag can cancel the prop early, but not the host's
 	# short handling interval after filling a bottle or eating.
 	var waiting=0.
 	if c.active and inventory_use.visible and selected_item not in ["phone","blueprint","flashlight","powerbank"]:
-		var end=c.nutrition_cooldowns.get(c.game.multiplayer.get_unique_id(),0.)
-		waiting=maxf(0.,float(end)-float(c.public.total_time))
-	inventory_use.disabled=waiting>0
+		waiting=inv.handling_left()
+	if inventory_use.disabled!=(waiting>0):
+		inventory_use.disabled=waiting>0
+		if inspect: inv.refresh_slots()
 	context_use.visible=inventory_use.visible and not inventory_use.disabled
 	inventory_drop.visible=inspect and available and inv.can_drop(selected_item)
 	var player=c.game.local_player
@@ -901,6 +908,7 @@ func refresh_inventory_detail():
 		inventory_notes_text.text=notes
 	var looking=inspect and available and not opened
 	field_benefit.display(c.game,selected_item if looking else "")
+	errand.display(selected_item if looking else "")
 	if not looking or inventory_inspection.current!=selected_item: exit_inspection()
 	inventory_inspection.visible=looking
 	var number=inv.carried_module() if selected_item=="well_bypass" else 0

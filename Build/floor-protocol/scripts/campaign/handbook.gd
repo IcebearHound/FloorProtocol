@@ -190,6 +190,15 @@ func task_uses_route_key(task: Dictionary,key: String) -> bool:
 	var station=c.State.FiveDay.guide_station(c.public.five_day,task)
 	return not station.is_empty() and station not in c.five_day.phone.STATIONS and c.five_day.physical_key(station)==key
 
+# The notebook and the item slip both revalidate their live page before
+# passing the same event-bound route here. This does not start a job.
+func track_work(work: Dictionary):
+	tracked_place="" if work.tracked else work.route
+	tracked_event="" if work.tracked else c.public.five_day.event
+	map_route_mode="task"
+	clear_approach_intent()
+	if not work.tracked: select_current_approach()
+
 func select_current_approach():
 	clear_approach_intent()
 	if not c.five_day.enabled(): return

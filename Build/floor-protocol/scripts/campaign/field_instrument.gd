@@ -135,19 +135,20 @@ static func wrap_action(goal: String,phone_step="") -> String:
 	# Tab is a key on the receiver, never part of the sentence.
 	if phone_step=="wifi_check": return "检查住处的网络"
 	if phone_step=="data_pack": return "开通临时流量，联系周师傅"
-	var line=goal.trim_prefix("Tab　")
+	return balance(goal.trim_prefix("Tab　"))
+
+static func balance(line: String,limit: float=253.,font_size: int=21) -> String:
 	if line.length()<=11 or "\n" in line: return line
-	const WIDTH=253.
-	var width=FACE.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
-	if width<=WIDTH or width>WIDTH*2.: return line
+	var width=FACE.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
+	if width<=limit or width>limit*2.: return line
 	# Prefer a clause or verb boundary; keep floor numbers, names and keys intact.
 	var best=INF; var split=-1
 	for i in range(3,line.length()-2):
 		if line[i] in "，。；：、？！）】” %°" or line[i-1] in "（【“": continue
 		if line.unicode_at(i)<128 and line.unicode_at(i-1)<128: continue
-		var left=FACE.get_string_size(line.left(i),HORIZONTAL_ALIGNMENT_LEFT,-1,21).x
+		var left=FACE.get_string_size(line.left(i),HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x
 		var right=width-left
-		if maxf(left,right)>WIDTH: continue
+		if maxf(left,right)>limit: continue
 		var cost=absf(left-right)
 		if line[i-1] in "，。；：": cost-=210.
 		elif line[i] in "把拿装向看问转在等走给从去到拉用找推听先回按跟换" or line[i-1] in "旁里侧后上边": cost-=75.
