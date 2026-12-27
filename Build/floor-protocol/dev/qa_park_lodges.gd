@@ -132,11 +132,52 @@ func check_location(below: bool):
 	var maps=c.panel_body.find_children("*","Control",true,false).filter(func(node):return node.get_script()==Chart)
 	check(c.handbook.page=="map" and maps.size()==1 and maps[0].below()==below and maps[0].center.distance_to(Vector2(at[0],at[2]))<.01,"find on "+("metro platform" if below else "street"))
 
+func check_hound_card(status: String):
+	for frame in 3: await process_frame
+	var labels=c.panel_body.find_children("*","Label",true,false).map(func(node):return node.text)
+	var portrait=preload("res://scripts/campaign/phone_avatar.gd").pet("hound")
+	var faces=c.panel_body.find_children("*","TextureRect",true,false)
+	check("斑斑" in labels and status in labels and faces.any(func(face):return face.texture==portrait),"hound portrait and status: "+status)
+	var width=c.panel.get_parent().size.x
+	check(c.panel.position.x>width*.6 and c.panel.get_rect().end.x<=width,"care panel leaves the dog in view")
+
+func meet_hound() -> bool:
+	if not await walk("meet the hound",approach(Jobs.target("feeding",1))) or not target("pet_hound"): return false
+	if not check(c.actions.hints("pet_hound")=="[ E ] 认识斑斑" and press(KEY_E) and c.modal_key=="field_choices","meet a dog before adoption"): return false
+	await check_hound_card("等待领养 · 照护费 ¥18")
+	check(c.field_panel.keys.is_empty() and not panel_button("跟随我") and not c.public.get("companions",{}).has("hound"),"no care commands or adoption away from the keeper")
+	await capture("park-meet")
+	return check(press(KEY_ESCAPE) and not c.panel.visible,"Esc leaves introduction")
+
 func command_hound(code: Key,expected: String) -> bool:
 	if not check(press(KEY_Q) and c.modal_key=="field_choices","Q opens pet commands"): return false
+	await check_hound_card(("跟随中" if code==KEY_2 else "原地等待")+" · 今日待喂食")
 	if not check(panel_button("跟随我") and panel_button("原地等待") and panel_button("喂食 · 食物 ×1"),"follow, stay and feed are accessible"): return false
 	if code==KEY_2: await capture("park-commands")
 	return check(press(code) and not c.panel.visible and c.model.data.companions.hound.mode==expected,"pet command: "+expected)
+
+func feed_hound() -> bool:
+	c.model.data.supplies.food+=2
+	Items.reconcile(c,1)
+	c.public=c.model.public_view()
+	var bag=Items.bag(c.model.data,c.member_tokens[1])
+	var before=bag.food
+	if not check(press(KEY_Q) and press(KEY_3) and not c.panel.visible and bag.food==before-1,"feed from the player's bag"): return false
+	if not check(press(KEY_Q) and c.modal_key=="field_choices","reopen after feeding"): return false
+	await check_hound_card("跟随中 · 今日已喂食")
+	check(not panel_button("喂食 · 食物 ×1") and not c.field_panel.keys.has(KEY_3) and panel_button("原地等待"),"no second meal offered")
+	if not check(press(KEY_ESCAPE) and not c.panel.visible,"Esc leaves care controls"): return false
+	# Let the eating gesture finish before asking the dog to walk again.
+	c.model.data.total_time+=4.1
+	c.public=c.model.public_view()
+	var today=c.public
+	c.public=today.duplicate(true)
+	c.public.day+=1
+	var tomorrow=c.actions.collect("pet_hound",true)
+	check(tomorrow.any(func(row):return row.value=="feed:hound"),"meal returns on the next day")
+	c.public=today
+	c.actions.collect("pet_hound",true)
+	return true
 
 func order(key: String,action: String,value: String) -> bool:
 	if not target(key): return false
@@ -232,6 +273,7 @@ func exercise(lodges: Node3D):
 	await walk("glasshouse",office.get_node("Seedlings").global_position)
 	await walk("passage",c.ORIGIN+Vector3(-50.82,.19,20.93))
 	await register_desk()
+	if not await meet_hound(): return
 	if not await arrive("pet_keeper") or not order("pet_keeper","pet","intro"): return
 	var log_entries=c.public.get("dialogue_log",[])
 	check(not log_entries.is_empty() and log_entries.back().speaker=="寄养员 · 阿岚","keeper transcript")
@@ -250,9 +292,11 @@ func exercise(lodges: Node3D):
 	await feeding_stations()
 	if not target("pet_hound"): return
 	var hound=c.companions.animals.hound
+	if not check(press(KEY_E) and c.model.data.companions.hound.gesture_until>c.public.total_time,"E pets the adopted hound"): return
 	if not await command_hound(KEY_1,"follow"): return
 	if not await command_hound(KEY_2,"stay"): return
 	if not await command_hound(KEY_1,"follow"): return
+	if not await feed_hound(): return
 	await walk("sleeping bays",kennel.get_node("Interior").global_position)
 	for i in 240:
 		c.companions.tick(1./60.)

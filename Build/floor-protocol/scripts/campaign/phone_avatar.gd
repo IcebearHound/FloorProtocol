@@ -30,6 +30,15 @@ static func pet(kind: String) -> Texture2D:
 	pet_faces[kind]=ImageTexture.create_from_image(image)
 	return pet_faces[kind]
 
+static func pet_icon(kind: String) -> TextureRect:
+	var face=TextureRect.new()
+	face.texture=pet(kind)
+	face.custom_minimum_size=Vector2(62,62)
+	face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	return face
+
 static func player_texture(c,p) -> Texture2D:
 	for old in player_views.keys():
 		if not is_instance_valid(player_views[old]): player_views.erase(old)

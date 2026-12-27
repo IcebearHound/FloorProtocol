@@ -254,12 +254,6 @@ func shop():
 func filter_products():
 	for key in product_cards: product_cards[key].visible=shop_query.is_empty() or Catalog.title(key).contains(shop_query)
 
-const KENNEL_NOTES={
-	"dog":"最喜欢那只黄白相间的小球。",
-	"hound":"总把红圈藏在自己的小床里。",
-	"shepherd":"爱追红球的德国牧羊犬。"
-}
-
 func pet_map_button(parent: Control,caption: String,kind: String,width: int):
 	var button=action(parent,caption,locate_pet.bind(kind),"map")
 	button.size_flags_horizontal=Control.SIZE_SHRINK_END
@@ -277,9 +271,7 @@ func pets():
 	for kind in rules.KINDS:
 		var pet=c.public.get("companions",{}).get(kind,{})
 		var line=row(card(c.panel_body))
-		var face=TextureRect.new(); face.texture=Avatar.pet(kind); face.custom_minimum_size=Vector2(62,62)
-		face.expand_mode=TextureRect.EXPAND_IGNORE_SIZE; face.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		face.mouse_filter=Control.MOUSE_FILTER_IGNORE; line.add_child(face)
+		line.add_child(Avatar.pet_icon(kind))
 		var details=VBoxContainer.new(); details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		details.size_flags_vertical=Control.SIZE_SHRINK_CENTER; line.add_child(details)
 		var name_row=row(details)
@@ -292,11 +284,9 @@ func pets():
 				var price=text(line,"¥%s"%rules.PRICES[kind],22,ACCENT)
 				price.autowrap_mode=TextServer.AUTOWRAP_OFF; price.size_flags_horizontal=Control.SIZE_SHRINK_END
 				price.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-			text(details,KENNEL_NOTES[kind],16,MUTED)
+			text(details,rules.KENNEL_NOTES[kind],16,MUTED)
 			continue
-		var fed=int(pet.fed_day)==int(c.public.day)
-		var activity="跟随主人" if pet.mode=="follow" else "原地等待"
-		text(details,activity+" · "+("今日已喂食" if fed else "今日待喂食"),16)
+		text(details,rules.care_status(pet,c.public.day),16)
 		text(details,phone.pet_location(pet.position),16,MUTED)
 		pet_map_button(line,"找它",kind,100)
 	text(c.panel_body,rules.CARE_KEYS+"（跟随、等待、喂食）",17)

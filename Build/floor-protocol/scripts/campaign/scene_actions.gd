@@ -279,7 +279,11 @@ func door_options(key: String) -> Array:
 
 func open_choices(station: String,rows: Array):
 	c.open_panel("field_choices")
-	c.heading(str(c.targets[station].get_meta("title","选择操作")))
+	var kind=station.trim_prefix("pet_")
+	if station.begins_with("pet_") and kind in c.State.Companions.KINDS:
+		c.field_panel.companion(c,kind)
+	else:
+		c.heading(str(c.targets[station].get_meta("title","选择操作")))
 	for row in rows:
 		c.field_panel.verb(c,row.text,row.action,choose_action.bind(station,choice_id(row)))
 	c.field_panel.finish(c)
@@ -300,6 +304,7 @@ func choose_action(station: String,identity: String):
 
 func execute(index: int):
 	var action=options[index].duplicate()
+	if action.action=="pet_profile": open_choices(action.station,[]); return
 	if action.action=="civic_info": counter_answers.append(action.value)
 	if action.action=="install": c.camera_install.c=c; c.camera_install.begin(action.station); return
 	c.request(action.action,action.value,action.station)

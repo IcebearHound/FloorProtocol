@@ -2,9 +2,19 @@ extends RefCounted
 const KINDS=["dog","hound","shepherd"]
 const NAMES={"dog":"小黑","hound":"斑斑","shepherd":"阿牧"}
 const PRICES={"dog":24,"hound":18,"shepherd":24}
+const KENNEL_NOTES={
+	"dog":"最喜欢那只黄白相间的小球。",
+	"hound":"总把红圈藏在自己的小床里。",
+	"shepherd":"爱追红球的德国牧羊犬。"
+}
 const CARE_KEYS="E 抚摸　Q 更多操作"
 const TAKE_HOME="靠近它，按 Q 选择「跟随我」。"
 const HOMES={"dog":Vector3(-2,-6.4,-31.5),"hound":Vector3(1,-6.4,-31.5),"shepherd":Vector3(-.5,-6.4,-30)}
+static func fed_today(pet: Dictionary,day: int) -> bool:
+	return int(pet.fed_day)==day
+static func care_status(pet: Dictionary,day: int) -> String:
+	var activity="跟随中" if pet.mode=="follow" else "原地等待"
+	return activity+" · "+("今日已喂食" if fed_today(pet,day) else "今日待喂食")
 static func on_duty(view: Dictionary) -> bool:
 	return view.stage=="home" and int(view.day)<=2
 static func home(data: Dictionary,kind: String) -> Vector3:
@@ -48,7 +58,7 @@ static func act(s,value: String,who: Dictionary) -> String:
 			pet.mode="follow"; pet.leader=token; return NAMES[kind]+"开始跟随你；关门时会在门边等候。"
 		"stay": pet.mode="stay"; pet.leader=""; return NAMES[kind]+"在这里等候。"
 		"feed":
-			if int(pet.fed_day)==int(s.data.day): return "今天已经喂过了，不需要再消耗食物。"
+			if fed_today(pet,s.data.day): return "今天已经喂过了，不需要再消耗食物。"
 			if not s.spend("food"): return "背包里没有食物。"
 			pet.fed_day=int(s.data.day); pet.gesture_until=float(s.data.total_time)+4; return NAMES[kind]+"吃完了准备好的食物。"
 	return "请使用宠物身旁的操作提示。"

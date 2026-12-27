@@ -48,6 +48,31 @@ func begin(c,key: String):
 	owner=key
 	casing(c,676,432)
 
+func companion(c,kind: String):
+	# Leave the dog at the reticle visible, even while choosing a command.
+	casing(c,352,380)
+	var rules=c.State.Companions
+	var pet=c.public.get("companions",{}).get(kind,{})
+	var header=HBoxContainer.new()
+	header.add_theme_constant_override("separation",16)
+	c.panel_body.add_child(header)
+	header.add_child(preload("res://scripts/campaign/phone_avatar.gd").pet_icon(kind))
+	var details=VBoxContainer.new()
+	details.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+	details.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+	details.add_theme_constant_override("separation",2)
+	header.add_child(details)
+	var nickname=c.label(rules.NAMES[kind],27)
+	Ink.type(nickname,Ink.DISPLAY,27,Ink.INK)
+	details.add_child(nickname)
+	var line="等待领养 · 照护费 ¥%s"%rules.PRICES[kind] if pet.is_empty() else rules.care_status(pet,c.public.day)
+	var status=c.label(line,17)
+	Ink.type(status,Ink.BODY,17,Ink.WARM)
+	details.add_child(status)
+	if pet.is_empty():
+		c.paragraph(rules.KENNEL_NOTES[kind])
+		c.paragraph("想接它回家，去柜台找阿岚。")
+
 func verb(c,caption: String,action: String,callback: Callable,container: Container=null):
 	var binding=""
 	if owner==c.modal_key and not owner.is_empty():

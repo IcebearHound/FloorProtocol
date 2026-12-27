@@ -1020,9 +1020,18 @@ func _build_content(key: String):
 			if species=="dog" and not five_day.enabled(): caption+="（照护委托可免费领养）"
 			option(caption,"pet","buy:"+species,key)
 		return
-	if key.trim_prefix("pet_") in State.Companions.KINDS:
+	if key.begins_with("pet_") and key.trim_prefix("pet_") in State.Companions.KINDS:
 		var kind=key.trim_prefix("pet_")
-		for pair in [["抚摸","pet"],["跟随我","follow"],["原地等待","stay"],["喂食 · 食物 ×1","feed"]]: option(pair[0],"pet",pair[1]+":"+kind,key)
+		var pet=public.get("companions",{}).get(kind,{})
+		var nickname=State.Companions.NAMES[kind]
+		if pet.is_empty():
+			option("认识"+nickname,"pet_profile",kind,key)
+			return
+		option("抚摸"+nickname,"pet","pet:"+kind,key)
+		option("跟随我","pet","follow:"+kind,key)
+		option("原地等待","pet","stay:"+kind,key)
+		if not State.Companions.fed_today(pet,public.day):
+			option("喂食 · 食物 ×1","pet","feed:"+kind,key)
 		return
 	if key.begins_with("job_"):
 		var parsed=State.Jobs.parse_target(key)
