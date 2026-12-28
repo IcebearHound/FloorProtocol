@@ -503,7 +503,7 @@ func _physics_process(delta):
 		if not fall_set:
 			fall_angle=choose_fall_angle(); fall_set=true
 		return
-	if local and dev_flying and game.practice and is_instance_valid(game.campaign) and game.campaign.enabled:
+	if local and dev_flying and is_instance_valid(game.campaign) and game.campaign.enabled and not (hidden or captured or traversing or lift_riding or death_until>game.state.elapsed):
 		debug_flight(delta); return
 	if not local:
 		var next_position=position.lerp(target_pos,minf(1.0,delta*16.0))
@@ -595,7 +595,7 @@ func _physics_process(delta):
 	run=run and speed>2.85
 	if study.phase>0. and not (run or guided or partner or loaded or working or badge or monitor):
 		speed*=study.footing()
-	speed*=speed_multiplier()*(dev_speed if game.practice else 1.0)
+	speed*=speed_multiplier()*dev_speed
 	var dir=transform.basis*Vector3(input.x,0,input.y)
 	var planar=Vector2(velocity.x,velocity.z)
 	var desired=Vector2(dir.x,dir.z)*speed
@@ -626,7 +626,9 @@ func _physics_process(delta):
 	var supported_before=grounded
 	var fall_velocity=velocity.y
 	if game.phase=="playing":
-		if dev_noclip and game.practice: position+=velocity*delta
+		if dev_noclip:
+			velocity.y=0
+			position+=velocity*delta
 		else: move_with_steps(delta)
 	if trace: trace.mark("player/collision")
 	grounded=has_floor_support(); update_locomotion()
@@ -807,18 +809,31 @@ func aim_target() -> String:
 		return result.collider.get_meta("interaction")
 	return ""
 
+func accept_debug_motion(origin: Vector3,at: Vector3,dt: float) -> bool:
+	# Flags come from the host, not the input packet. Keep the travel budget
+	# even for noclip, and require clear space for ordinary flight.
+	var speed=maxf(5.0,5.6*speed_multiplier())*dev_speed
+	if not at.is_finite() or at.distance_to(origin)>speed*dt+.35: return false
+	if not dev_flying and absf(at.y-origin.y)>.01: return false
+	if dev_noclip: return true
+	var query=motion_guard.motion_query(origin,self)
+	query.motion=at-origin
+	var sweep=get_world_3d().direct_space_state.cast_motion(query)
+	return sweep.size()==2 and sweep[0]>=.995
+
 func debug_flight(delta: float):
 	face_yaw(yaw); camera.rotation=Vector3(pitch,0,0)
-	var input=PadMotion.walk() if not game.ui_block and game.pointer.gameplay() else Vector2.ZERO
+	var allowed=not game.ui_block and game.pointer.gameplay() and not game.campaign.paused and not game.campaign.failure
+	var input=PadMotion.walk() if allowed else Vector2.ZERO
 	var direction=camera.global_basis*Vector3(input.x,0,input.y)
-	if not game.ui_block and game.pointer.gameplay(): direction.y+=float(Input.is_action_pressed("jump"))-float(Input.is_action_pressed("crouch"))
+	if allowed: direction.y+=float(Input.is_action_pressed("jump"))-float(Input.is_action_pressed("crouch"))
 	velocity=direction.limit_length()*5.0*dev_speed
 	if dev_noclip: position+=velocity*delta
 	else: move_and_slide()
-	camera.position=Vector3(0,1.64,0); debug_view()
+	camera.position=Vector3(0,1.64,0); camera.cull_mask=1048571; debug_view()
 
 func debug_view():
-	if not dev_third_person or not game.practice:
+	if not dev_third_person:
 		if camera.position.x!=0: camera.position.x=0
 		if camera.position.z!=0: camera.position.z=0
 		return

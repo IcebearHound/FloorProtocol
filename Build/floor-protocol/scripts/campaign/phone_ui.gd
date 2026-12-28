@@ -18,6 +18,9 @@ var network=preload("res://scripts/campaign/phone_network.gd").new()
 var juxin=preload("res://scripts/campaign/phone_juxin.gd").new()
 var lock=preload("res://scripts/campaign/phone_lock.gd").new()
 var app_icons={}
+var debug_money: Label
+var debug_count: Label
+var debug_receipt: Label
 var device
 var camera_app
 var news=preload("res://scripts/campaign/phone_news.gd").new()
@@ -1047,14 +1050,85 @@ func backpack_preview(parent: Control):
 	cam.size=maxf(projected.size.y,projected.size.x*310.0/240.0)*1.18
 	var e=Environment.new(); e.background_mode=Environment.BG_COLOR; e.background_color=Color("141417"); e.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR; e.ambient_light_color=Color("c9c4bc"); e.ambient_light_energy=.65; cam.environment=e
 	var light=DirectionalLight3D.new(); light.rotation_degrees=Vector3(-35,-35,0); light.light_energy=1.5; view.add_child(light)
+
 func debug_page():
-	if not c.developer_tools.available():
-		line("设备诊断",24); line("开发调试工具仅在单人本地模式可用。",16)
-		line("电量 %s%% · %s"%[c.phone_power.shown_percent(),settings.network_text()],16)
-		line("游戏 "+c.game.VERSION+" · 联机协议 "+str(c.game.NETWORK_PROTOCOL),14); return
+	var tools=c.developer_tools
+	debug_money=null
+	if not tools.available():
+		apps.card(c.panel_body,"等待房主开放","房主按 F10，点「允许队员调试」后，你就可以在这里添加钱和物品、传送或调整移动。")
+		return
+	if c.game.authority and not c.game.practice:
+		var room=apps.row(c.panel_body)
+		apps.text(room,"队员调试  ·  "+("已开放" if tools.shared else "未开放"),16,apps.MUTED).vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var toggle=apps.action(room,"关闭队员调试" if tools.shared else "允许队员调试",tools.toggle_share)
+		toggle.name="DebugShare"
+	var tabs=apps.row(c.panel_body)
+	for section in ["补给","传送","角色"]:
+		var tab=apps.action(tabs,section,debug_section.bind(section))
+		tab.name="DebugTab"+section
+		if section==tools.section: tab.theme_type_variation="PhonePrimary"
+	match tools.section:
+		"补给": debug_supplies()
+		"传送": debug_travel()
+		"角色": debug_character()
+
+func debug_section(section: String):
+	c.developer_tools.section=section
+	open("debug",false)
+
+func debug_supplies():
+	var tools=c.developer_tools
+	var wallet=apps.card(c.panel_body)
+	var header=apps.row(wallet)
+	apps.text(header,"个人钱包",19)
+	debug_money=apps.text(header,"",19,apps.ACCENT)
+	debug_money.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var money=apps.row(wallet)
+	for amount in tools.CASH:
+		var cash=apps.action(money,"+ ¥"+str(amount),tools.grant.bind("money",amount))
+		cash.name="DebugCash"+str(amount)
+		cash.add_theme_stylebox_override("normal",apps.Glass.style("field",8))
+	var bag=apps.card(c.panel_body)
+	var title=apps.row(bag)
+	apps.text(title,"随身背包",19)
+	debug_count=apps.text(title,"",17,apps.ACCENT)
+	debug_count.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	var picker=OptionButton.new()
+	picker.name="DebugItem"; picker.fit_to_longest_item=false; picker.custom_minimum_size.y=44
+	picker.add_theme_stylebox_override("normal",apps.Glass.style("field",10))
+	picker.get_popup().max_size.y=400
+	var items=tools.items()
+	if tools.item not in items: tools.item=items[0]
+	for key in items:
+		picker.add_item(Catalog.title(key) if c.active else c.game.local_player.inventory.NAMES[key])
+		picker.set_item_metadata(picker.item_count-1,key)
+		if key==tools.item: picker.select(picker.item_count-1)
+	picker.item_selected.connect(func(index):
+		tools.item=picker.get_item_metadata(index)
+		tools.receipt=""
+		debug_values())
+	bag.add_child(picker)
+	var amounts=apps.row(bag)
+	for count in (tools.AMOUNTS if c.active else [1]):
+		var add=apps.action(amounts,"添加 "+str(count),debug_add.bind(count))
+		add.name="DebugAdd"+str(count)
+		add.add_theme_stylebox_override("normal",apps.Glass.style("field",8))
+	debug_receipt=apps.text(c.panel_body,"",16,apps.Glass.GREEN)
+	debug_values()
+
+func debug_add(count: int):
+	c.developer_tools.grant(c.developer_tools.item,count)
+
+func debug_values():
+	if not is_instance_valid(debug_money): return
+	var tools=c.developer_tools
+	debug_money.text=c.social.formatted()
+	debug_count.text="持有  × "+str(c.campaign_inventory.cached_contents.get(tools.item,0))
+	debug_receipt.text=tools.receipt if tools.receipt!="" else "只添加到自己的钱包和背包，随游戏进度保存。"
+
+func debug_travel():
 	var travel=c.developer_tools.teleport
-	line("地点传送",21)
-	line(travel.status,14)
+	apps.text(c.panel_body,travel.status,16)
 	var destinations=travel.destinations(c); var picker=OptionButton.new(); picker.name="TeleportDestination"; picker.custom_minimum_size.y=42; picker.size_flags_horizontal=Control.SIZE_EXPAND_FILL; picker.fit_to_longest_item=false
 	for row in destinations:
 		picker.add_item(row.title); picker.set_item_metadata(picker.item_count-1,row.key)
@@ -1065,11 +1139,17 @@ func debug_page():
 	var go=button("传送到所选地点",func(): c.developer_tools.travel(travel.selected)); go.name="TeleportGo"; go.disabled=destinations.is_empty(); c.panel_body.add_child(go)
 	for item in [["当前任务目标","task",travel.task_point(c).is_finite()],["地图标点","pin",travel.pin_point(c).is_finite()],["返回上次位置","back",travel.can_return(c)]]:
 		var b=button("传送 · "+item[0],c.developer_tools.travel.bind(item[1])); b.disabled=not item[2]; c.panel_body.add_child(b)
-	line("仅传送当前场景；地图标点按地面落点处理。",14)
-	line("飞行：WASD / Space 上升 / Ctrl 下降",16)
+	apps.text(c.panel_body,"仅限当前场景，地图标点按地面落点处理。",16,apps.MUTED)
+
+func debug_character():
 	var p=c.game.local_player
-	for item in [["飞行："+str(p.dev_flying),"fly"],["穿透："+str(p.dev_noclip),"noclip"],["移速 ×"+str(p.dev_speed),"speed"],["第三人称："+str(p.dev_third_person),"third"],["回到住所","home"],["生成 / 移除 Jacob","jacob"]]:
-		c.panel_body.add_child(button(item[0],c.developer_tools.act.bind(item[1])))
+	for item in [["飞行",p.dev_flying,"fly"],["穿墙",p.dev_noclip,"noclip"],["第三人称",p.dev_third_person,"third"]]:
+		var toggle=apps.action(c.panel_body,item[0]+"  ·  "+("开" if item[1] else "关"),c.developer_tools.act.bind(item[2]))
+		toggle.name="Debug_"+item[2]
+		if item[1]: toggle.theme_type_variation="PhonePrimary"
+	apps.action(c.panel_body,"移速  × "+str(int(p.dev_speed)),c.developer_tools.act.bind("speed")).name="Debug_speed"
+	apps.text(c.panel_body,"飞行：WASD 移动，空格上升，Ctrl 下降。",16,apps.MUTED)
+	apps.action(c.panel_body,"生成 / 移除 Jacob（仅自己可见）",c.developer_tools.act.bind("jacob"))
 func wifi_online() -> bool:
 	return c.phone_power.wifi_online()
 func wifi_connected() -> bool:
@@ -1129,6 +1209,9 @@ func tick():
 		return
 	if c.handbook.page=="shop" and is_instance_valid(apps.shop_search) and apps.shop_search.has_focus(): return
 	if is_instance_valid(status): status.text=time_text()
+	if c.handbook.page=="debug":
+		debug_values()
+		return
 	if c.handbook.page=="inventory":
 		if c.campaign_inventory.contents()!=c.campaign_inventory.cached_contents: c.campaign_inventory.reconcile()
 		refresh_inventory_detail(); return

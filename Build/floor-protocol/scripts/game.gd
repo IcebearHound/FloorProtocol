@@ -1215,10 +1215,12 @@ func _accept_input(id: int,packet: Dictionary):
 		if not candidate is Vector3 or not candidate.is_finite(): return
 		if not is_finite(float(packet.get("yaw",p.yaw))) or not is_finite(float(packet.get("pitch",0))): return
 		var dt=clampf(now-p.last_packet,.02,.2)
-		if candidate.y<-.5 or candidate.y>p.motion_guard.FLAT_MAP_TOP or not p.motion_guard.accept(p,p.last_safe,candidate,dt,5.2*p.speed_multiplier(),now):
-			_correct_position.rpc_id(id,p.last_safe)
-			return
-		if not clear_line(p.last_safe+Vector3(0,.85,0),candidate+Vector3(0,.85,0)):
+		var accepted=false
+		if p.dev_flying or p.dev_noclip:
+			accepted=p.accept_debug_motion(p.last_safe,candidate,dt)
+		elif candidate.y>=-.5 and candidate.y<=p.motion_guard.FLAT_MAP_TOP:
+			accepted=p.motion_guard.accept(p,p.last_safe,candidate,dt,5.2*p.speed_multiplier()*p.dev_speed,now) and clear_line(p.last_safe+Vector3(0,.85,0),candidate+Vector3(0,.85,0))
+		if not accepted:
 			_correct_position.rpc_id(id,p.last_safe)
 			return
 		p.velocity=(candidate-p.last_safe)/maxf(.02,dt)
@@ -1261,6 +1263,7 @@ func _player_snapshots() -> Dictionary:
 		if p.has_meta("physical_container"): data[id]["storage_intent"]=p.get_meta("physical_container")
 		data[id].merge({"storage_key":p.storage_key,"storage_serial":p.storage_serial,"health":p.health,"hurt_until":p.hurt_until,"downed":p.downed,"revive_target":p.revive_target,"revive_progress":p.revive_progress,"revive_echo":p.revive_echo})
 		data[id].merge({"gaze":p.gaze,"safe_until":p.safe_until,"hide_pressure":p.hide_pressure})
+		if id==1 and is_instance_valid(campaign) and campaign.enabled and campaign.developer_tools.shared: data[id]["debug_shared"]=true
 	return data
 
 @rpc("authority","call_remote","unreliable_ordered",2)
@@ -1290,6 +1293,7 @@ func _apply_snapshot(payload: PackedByteArray):
 		if not players.has(id): continue
 		var p=players[id]
 		var s=poses[id]
+		if id==1 and is_instance_valid(campaign) and campaign.enabled and not campaign.active: campaign.developer_tools.receive_access(s.get("debug_shared",false))
 		p.exposure=s.exposure
 		p.downed=bool(s.get("downed",false)); p.revive_target=int(s.get("revive_target",0)); p.revive_progress=float(s.get("revive_progress",0)); p.revive_echo=int(s.get("revive_echo",-1)); p.health=float(s.get("health",p.max_health())); p.hurt_until=float(s.get("hurt_until",0))
 		p.battery=s.battery

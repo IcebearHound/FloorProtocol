@@ -181,6 +181,7 @@ var safe07=preload("res://scripts/campaign/safe07_intake.gd").new()
 var district_view=preload("res://scripts/campaign/district_view.gd").new()
 
 func _init():
+	developer_tools.c=self; developer_tools.name="DeveloperTools"; add_child(developer_tools)
 	aim_near_query.shape=aim_near_shape
 	aim_near_query.collision_mask=0xffffffff
 	aim_near_query.collide_with_areas=true; aim_near_query.collide_with_bodies=false
@@ -276,6 +277,8 @@ func _send_boot():
 @rpc("authority","call_remote","reliable")
 func _boot(view: Dictionary):
 	votes.clear()
+	developer_tools.reset()
+	if not game.authority: developer_tools.shared=view.get("debug_shared",false)
 	paper_ghost.reset()
 	rides.c=self; rides.reset()
 	fence_vault.reset()
@@ -712,7 +715,7 @@ func build_ui():
 	phone_power=load("res://scripts/campaign/phone_power.gd").new(); phone_power.name="PhonePower"; phone_power.c=self; add_child(phone_power)
 	services=load("res://scripts/campaign/phone_services.gd").new(); services.name="PhoneServices"; services.c=self; add_child(services)
 	social=load("res://scripts/campaign/phone_social.gd").new(); social.name="PhoneSocial"; social.c=self; add_child(social)
-	phone_facility.c=self; actions.setup(self,screen); handbook.setup(self,screen); campaign_inventory.setup(self,screen); developer_tools.c=self
+	phone_facility.c=self; actions.setup(self,screen); handbook.setup(self,screen); campaign_inventory.setup(self,screen)
 	interaction_indicator.follow_campaign_caption(actions.textbox)
 	icon_hints.caption=actions.textbox; icon_hints.modal=panel
 	var feedback=preload("res://scripts/campaign/context_icons.gd").new()
@@ -3008,6 +3011,7 @@ func _campaign_ready(epoch: int):
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
+	if developer_tools.shared: result["debug_shared"]=true
 	result["pause_hands"]=votes.keys()
 	if State.FiveDay.active(view): result["paper_ghost"]=paper_ghost.snapshot(self)
 	result["ride_frames"]=rides.snapshot()
@@ -3128,6 +3132,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	public_revision=int(view.get("revision",0))
 	var previous_furniture=public.get("furniture_sessions",{})
 	public=view; paused=is_paused; failure=failed
+	developer_tools.receive_access(view.get("debug_shared",false))
 	if view.has("bottle_cast"):
 		if _five_day!=null and five_day.enabled(): five_day.clinks.launch(five_day,view.bottle_cast)
 		public.erase("bottle_cast")
@@ -3191,7 +3196,8 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 		elevator.accept_motion(p,pos,dt)
 		p.yaw=yaw; p.target_yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4); p.flashlight=flashlight; return
 	var speed=(3.1 if Household.carrying(public,id) else 5.6)*Progression.speed(model.data)
-	if map_kind=="home" and boundary.margin(pos)<0 and boundary.margin(p.position)<8 and pos.distance_to(p.position)<=speed*dt+.3:
+	speed*=p.dev_speed
+	if not (p.dev_flying or p.dev_noclip) and map_kind=="home" and boundary.margin(pos)<0 and boundary.margin(p.position)<8 and pos.distance_to(p.position)<=speed*dt+.3:
 		boundary.return_player(p); return
 	var held=five_day.enabled() and is_finite(five_day.invitation.speed(id))
 	var accepted_start=p.target_pos if held else p.position
@@ -3225,6 +3231,8 @@ func _correct_trail(epoch: int,revision: int,pos: Vector3):
 func accept_pose_path(p,pos: Vector3,history: PackedVector3Array,dt: float,speed: float,now: float,accepted_start: Vector3=Vector3.INF) -> bool:
 	var origin=accepted_start if accepted_start.is_finite() else p.position
 	if history.size()>32: return false
+	if p.dev_flying or p.dev_noclip:
+		return p.accept_debug_motion(origin,pos,dt)
 	if history.is_empty(): return p.motion_guard.accept(p,origin,pos,dt,speed,now)
 	# A short rolling trail retains physical corner turns and individual stair
 	# steps, including across a dropped packet. Authority still checks every
@@ -3404,6 +3412,7 @@ func enter_facility():
 	if game.authority: spiderbot.release(0)
 	if _spiderbot!=null: _spiderbot.reset()
 	survival.cooldowns.clear()
+	developer_tools.reset(true)
 	active=false; paused=false; close_panel(); ui.hide()
 	if map_kind=="intake": game.campaign_loading.crossing("facility","SAFE-07 接待区")
 	# The whole reception is retiring. Sever its thermal registry once,
