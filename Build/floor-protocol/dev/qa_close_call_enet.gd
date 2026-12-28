@@ -185,6 +185,14 @@ func run():
 	check(host.vitals.damage(owner,1),"non-enemy health debit still applies")
 	await sync()
 	check(not struck.restrained() and not owner.restrained(),"ordinary damage and repeated clocks never replay a grab")
+	var life=owner.health
+	guest.game.effects.clear()
+	host.survival.emit_feedback(owner,"grip",{"kind":"wrist","skin":""})
+	await sync()
+	check(struck.impact.kind=="wrist" and owner.restrained() and not host.game.local_player.restrained(),"wrist contact belongs to the actual receiver")
+	check(struck.health==life and owner.health==life and not struck.has_meta("counterstrike_until") and "attack_hit" not in guest.game.effects,"an actual latch is neither harm nor a counter")
+	for body in [owner,struck]: body.impact.tick(body,.67)
+	check(not owner.restrained() and not struck.restrained(),"release into the physical struggle")
 	# Late chapters retain two recorded clips. A large movement update
 	# must leave both in place, not resend the dialogue archive each tick.
 	var world=host.model.data.five_day.world

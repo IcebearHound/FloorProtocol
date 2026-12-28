@@ -1824,7 +1824,10 @@ func watched_at_closet(p) -> bool:
 		if is_instance_valid(body) and body.pursuit.watching(c,body,p,rows[key]): return true
 	return false
 
-func chase(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
+func chase(key: String,body: CharacterBody3D,state: Dictionary,delta: float):
+	if key=="fake_courier" and state.get("printing",false):
+		air.delivery.print_label(self,body,state,delta)
+		return
 	body.can_jump=true
 	body.pursuit.follow(self,body,state,delta)
 
@@ -2106,7 +2109,7 @@ func update_visuals(delta: float):
 	if trace: trace.mark("visuals/alley")
 	hospital.visuals(delta)
 	if trace: trace.mark("visuals/hospital")
-	clinic.visuals()
+	clinic.visuals(delta)
 	if trace: trace.mark("visuals/clinic")
 	pizza.visuals(delta)
 	if trace: trace.mark("visuals/pizza")
@@ -2119,6 +2122,7 @@ func update_visuals(delta: float):
 	group_visit.visuals(delta)
 	if trace: trace.mark("visuals/group_visit")
 	preparation.visuals()
+	air.after_blinds(self,delta)
 	if trace: trace.mark("visuals/preparation")
 	intrusion.visuals(delta)
 	if trace: trace.mark("visuals/intrusion")

@@ -536,7 +536,7 @@
         {
           "id": "escape",
           "station": "home_door",
-          "title": "引出并隔断错误放行的威胁",
+          "title": "全员回屋，把假快递和面单关在门外",
           "needs": [
             "open"
           ],

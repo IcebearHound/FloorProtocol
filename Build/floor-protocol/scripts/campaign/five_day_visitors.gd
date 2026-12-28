@@ -73,7 +73,8 @@ func guard(event: String,task: String,who: Dictionary) -> String:
 			if c.model.data.five_day.branches.get("broken_window",false) and not c.model.data.five_day.world.get("window",{}).get("boarded",false): return "先临时封住破窗。"
 	if event=="D2-01":
 		if task in ["ask","label","reject","open"] and actors.fake_courier.phase!="waiting": return "先等来人走到门外。"
-		if task=="escape" and not w.isolated(): return "先把假快递员引到屋外，再亲手关门隔断追击。"
+		if task=="escape" and not w.isolated():
+			return "全员退回屋里，亲手关上前门，夹断面单。" if actors.fake_courier.get("printing",false) else "先把假快递员引到屋外，再亲手关门隔断追击。"
 		if task in ["real_label","receive"]:
 			if actors.get("real_courier",{}).get("phase","") not in ["waiting","leaving","left"]: return "等快递员放下箱子并退开。"
 			if not c.model.data.five_day.world.get("delivery_placed",false) or c.model.data.five_day.world.get("delivery_received",false): return "门边还没有可领取的包裹。"
@@ -91,8 +92,20 @@ func effect(event: String,task: String,who: Dictionary):
 		"D1-05/store":
 			w.Rules.publish_story_sms(c.model,"D1-05/zhou_upstairs","周师傅 · 通讯录","早上我举着手机给你看单子，门里有人照着我的敲法，回了两下。声音在门顶上。\n刚翻到你家那张旧工单。背面写着：上楼见红线，手电照脸，别晃。")
 		"D2-01/reject": actors.fake_courier.phase="leaving"
-		"D2-01/open": actors.fake_courier.chasing=true; actors.fake_courier.target=int(who.id); actors.fake_courier.until=float(c.model.data.total_time)+1; w.set_door("home_door",true)
-		"D2-01/escape": actors.fake_courier.chasing=false; actors.fake_courier.phase="leaving"
+		"D2-01/open":
+			# Only a new handoff starts on the porch. In an interrupted older
+			# pursuit the courier may already be inside, and has to walk back.
+			actors.fake_courier["printing"]=true
+			actors.fake_courier.chasing=true
+			actors.fake_courier.target=int(who.id)
+			actors.fake_courier.until=float(c.model.data.total_time)+.84
+			w.set_door("home_door",true)
+		"D2-01/escape":
+			actors.fake_courier.chasing=false
+			actors.fake_courier.phase="leaving"
+			if actors.fake_courier.get("printing",false):
+				w.air.delivery.reset()
+				w.Rules.evidence(c.model,"cod","没有收件人的面单","他没进门。隔着门底抽回去的那张面单上，签名和我的一模一样。")
 		"D2-01/receive":
 			# Collecting the box cannot bring an already departed body back.
 			if actors.real_courier.phase=="waiting": actors.real_courier.phase="leaving"
@@ -257,6 +270,8 @@ func visuals():
 
 static func valid(world: Variant) -> bool:
 	if not world is Dictionary or not world.get("actors",{}) is Dictionary: return false
+	var fake=world.get("actors",{}).get("fake_courier",{})
+	if not fake is Dictionary or not fake.get("printing",false) is bool: return false
 	var customer=world.get("actors",{}).get("shop_customer",{})
 	if not customer is Dictionary or not preload("res://scripts/campaign/five_day_shop_sequence.gd").valid(customer): return false
 	var state=world.get("actors",{}).get("real_courier",{})

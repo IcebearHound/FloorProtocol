@@ -15,6 +15,7 @@ var rig: Skeleton3D
 var bone=-1
 var profile=""
 var hands=[]
+var company=[]
 var fill: OmniLight3D
 var edge: OmniLight3D
 var red: OmniLight3D
@@ -24,6 +25,7 @@ var focus=Vector3.ZERO
 
 static func duration(style: String) -> float:
 	match style:
+		"wrist": return .61
 		"hatch": return .68
 		"brute","platform","camp": return 1.08
 		"mist","drain": return .84
@@ -67,12 +69,21 @@ func fit(style: String,skin: String=""):
 	for side in [-1.,1.]:
 		var grip=Tenant.part(set_root,"claw")
 		grip.scale=Vector3(-side,1,1)
+		if style=="receipt": preload("res://scripts/campaign/paper_tendon.gd").impress(grip,true)
 		hands.append(grip)
+		if style=="procession":
+			var mourner=Tenant.new()
+			set_root.add_child(mourner)
+			mourner.build(2 if side<0 else 0,true)
+			company.append(mourner)
 	fill=lamp(Vector3(-.24,.21,.025),Color("b1d9cd"),.4,1.7)
 	edge=lamp(Vector3(.29,.18,-.61),Color("6fa6ba"),.65,1.4)
 	red=lamp(Vector3(.03,-.32,-.13),Color("d8452c"),.27,1.24)
 	if style in [INK,"alley","camp"]: edge.light_color=Color("e65531")
 	if style in [ASH,"hatch","mist"]: fill.light_color=Color("89c6e6")
+	if style=="watcher": edge.light_color=Color("ffc75d")
+	if style=="stalker": fill.light_color=Color("a998c9")
+	if style=="wrist": edge.light_color=Color("ffbe6b")
 	sample(0.,true)
 
 func head_at(t: float,rush: float,grasp: float) -> Vector3:
@@ -90,6 +101,7 @@ func head_at(t: float,rush: float,grasp: float) -> Vector3:
 		actor.detailed_face.set_instance_shader_parameter("thirst",grasp)
 		actor.detailed_face.set_instance_shader_parameter("expression",.62*rush-1.62*grasp)
 		actor.detailed_face.set_instance_shader_parameter("blink",-.28*grasp)
+		if profile=="receipt": actor.detailed_face.set_instance_shader_parameter("impression",grasp)
 	if bone>=0:
 		return rig.global_transform*rig.get_bone_global_pose(bone).origin+Vector3.UP*.019
 	return Vector3(0,1.65,.02)
@@ -101,20 +113,49 @@ func sample(age: float,motion: bool):
 	var grasp=smoothstep(.078,.286,t)*(1.-smoothstep(.59,.88,t))
 	var jolt=sin(t*89.)*exp(-absf(t-.222)*18.)+.33*second
 	var side=-1. if profile in ["listener",INK,"alley","procession","borrower"] else 1.
-	var low=profile in ["hatch","drain"]
+	var low=profile in ["hatch","drain","wrist"]
 	var roll=side*(.14*(1.-rush)-.087*grasp+.055*jolt)
 	var start=Vector3(.32*side,-.52 if low else .12,-1.58)
+	var twist=0.
+	var slide=0.
+	var shove=0.
+	match profile:
+		"wrist":
+			start=Vector3(-.54,-.33,-.93)
+			twist=.29*grasp
+			slide=-.035*grasp
+		"stalker":
+			# It peers down from above. The head comes off the ceiling;
+			# the player's horizon never turns upside down.
+			start=Vector3(-.26,.93,-1.33)
+			twist=PI-.37*grasp
+		"mist","alley":
+			start=Vector3(-.07,1.08,-1.63)
+			twist=-.65*(1.-rush)+.27*second
+		"listener","borrower":
+			start=Vector3(side*1.42,.04,-.65)
+			twist=.36*grasp*side
+			slide=side*.069*(grasp-1.67*second)
+		"brute","camp":
+			start=Vector3(.05,-.14,-2.08)
+			shove=.068*sin(PI*smoothstep(.21,.6,t))-.091*second
+		"receipt":
+			start=Vector3(.03,-.67,-1.28)
+			twist=.71*grasp-.56*second
+		"drain","hatch": twist=-.49*grasp
+		"umbrella","watcher": twist=.42*grasp-.54*second
+		"platform": slide=-.072*grasp+.15*second
 	var close=.38
 	if actor is Keeper: close=.46
 	elif actor is Porter: close=.55 if profile=="watcher" else .65 if profile=="brute" else .572
 	elif actor is Tenant: close=.387
 	var distance=close+.025*sin(t*16.)-.029*second
-	var aim=Vector3(.016*side*sin(t*13.),-.009+.011*jolt,-distance)
+	var aim=Vector3(.016*side*sin(t*13.)+slide,-.009+.011*jolt+shove,-distance)
 	# Sample in the origin frame. Never feed the previous camera move back
 	# into the head joint and compound a translation each rendered frame.
 	carrier.transform=Transform3D.IDENTITY
 	focus=head_at(t,rush,grasp)
-	carrier.rotation=Vector3(.055*second,side*(.38*(1.-rush)-.059*second),roll if motion else 0.)
+	carrier.rotation=Vector3(.055*second,side*(.38*(1.-rush)-.059*second),twist+(roll if motion else 0.))
 	carrier.position=start.lerp(aim,rush)-carrier.basis*focus
 	eye.fov=lerpf(61.,51.,rush)-4.*second if motion else 54.
 	eye.rotation=Vector3(.031*jolt,-.014*jolt,roll*.27) if motion else Vector3.ZERO
@@ -124,19 +165,41 @@ func sample(age: float,motion: bool):
 		var hand=hands[i]
 		hand.position=Vector3(q*lerpf(.73,.194,curl),lerpf(-.51,-.15+.027*q,curl),lerpf(-.72,-.27,curl))
 		hand.rotation=Vector3(-.33+.18*curl,.24*q,(PI+.75*q)-q*curl*.33)
+		if profile=="wrist" and i==1: hand.hide()
+		if profile=="receipt":
+			hand.material_override.set_shader_parameter("printing",t*12.)
+			hand.position.y+=.21*curl if i==1 else -.012
+			hand.rotation.z+=.58*q
+		if profile=="stalker":
+			hand.position.y=-hand.position.y
+			hand.rotation.z-=PI
+		if i<company.size():
+			var extra=company[i]
+			var follow=smoothstep(.12+.09*i,.39+.1*i,t)*(1.-smoothstep(.61,.92,t))
+			extra.transform=Transform3D.IDENTITY
+			extra.pose(t+i*.48,follow,follow*(1.-second),t*.43)
+			var head=extra.head.global_position
+			extra.rotation=Vector3(.04,-q*.44,-q*(.24+.47*follow))
+			extra.position=Vector3(q*lerpf(.83,.258,follow),.06-.038*q,-.925+.47*follow)-extra.basis*head
 	fill.light_energy=.23+.16*rush-.124*second
 	edge.light_energy=.77+.25*grasp
 	red.light_energy=.03+.175*grasp+.09*second
-	grade(t,grasp if motion else 0.,grasp,smoothstep(0.,.082,t)*(1.-smoothstep(.76,1.,t)))
+	grade(t,grasp if motion else 0.,0. if profile=="wrist" else grasp,smoothstep(0.,.082,t)*(1.-smoothstep(.76,1.,t)))
 
 func advance(game,age: float):
 	sample(age,game.head_bob)
 	var t=age/length
 	if last<0. and t<.4:
 		var pitch=.73 if profile in ["brute","camp","hatch"] else 1.17 if profile in [ASH,"mist","watcher"] else .96
-		game.sound.effect("lung_throat",-13.,pitch)
+		if profile=="wrist": game.sound.effect("attack_breath",-16.,.81)
+		elif profile=="receipt": game.sound.effect("lung_parcel",-14.,1.54)
+		elif profile=="listener": game.sound.effect("lung_draw",-13.,1.26)
+		elif profile=="stalker": game.sound.effect("lung_drag",-14.,1.37)
+		else: game.sound.effect("lung_throat",-13.,pitch)
 	if last<.19 and t>=.19 and t<.56:
-		game.sound.effect("lung_teeth",-13.,.87 if profile in ["brute","hatch"] else 1.)
+		if profile=="wrist": game.sound.effect("attack_grab",-17.,1.21)
+		elif profile in ["watcher","alley"]: game.sound.effect("lung_shutter",-14.,.87)
+		else: game.sound.effect("lung_teeth",-13.,.87 if profile in ["brute","hatch"] else 1.)
 	if last<.49 and t>=.49 and t<.74:
 		game.sound.effect("lung_spit" if profile in [INK,ASH,"mist","drain"] else "cloth",-21.,.89)
 	last=t

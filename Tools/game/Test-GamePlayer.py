@@ -63,7 +63,7 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
 DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
          'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry',
-         'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay',
+         'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
          'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
@@ -171,6 +171,8 @@ def arguments(options, log, side):
         args += ['--profile-loading']
     if options.case == 'train':
         args += ['--check-legacy', '--check-new']
+    if options.case == 'inbreath':
+        args += ['--episode=' + options.episode]
     if options.captures and options.case in ('rides', 'rail'):
         args += ['--photos']
     return args
@@ -183,6 +185,8 @@ def validate(options, side, code, log, folder, sent):
         return sent and 'FLOOR_PROTOCOL_READY ' in log
     if 'RELEASE_ENTRY true true ' not in log:
         return False
+    if options.case == 'inbreath':
+        return bool(re.search(rf'^INBREATH_MAP {options.episode} [1-9]\d* failures=\[\]\s*$', log, re.M))
     if options.case == 'tunnel':
         return bool(re.search(r'^SAKURA_FRP [1-9]\d* checks; failures=0\b', log, re.M))
     if options.case == 'mapping':
@@ -289,6 +293,8 @@ def exercise(options, tmp, guest_tmp=None):
                            FLOOR_PROTOCOL_CONTINUOUS_CHECKPOINTS=options.checkpoints)
         if options.scopes:
             environment['FLOOR_PROTOCOL_ROUTE_SCOPES'] = '1'
+        if options.danger_choice:
+            environment['FLOOR_PROTOCOL_EARLY_DANGER_CHOICE'] = options.danger_choice
         if options.quality is not None:
             environment['FP_ISOLATED_QUALITY'] = str(options.quality)
         if options.save:
@@ -379,7 +385,7 @@ def exercise(options, tmp, guest_tmp=None):
         (output / (side + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         for line in log.splitlines():
             if BAD.search(line) or line.startswith(('FLOOR_PROTOCOL_READY ', 'REGISTRY_ENTRY ', 'FIVE_DAY_CONTINUOUS ',
-                                                   'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ')):
+                                                   'SAKURA_FRP ', 'HALLWAY ', 'PHONE_GLASS ', 'RELAY_END ', 'CARRIAGE ', 'MAINTENANCE ', 'PAD_SHIFT ', 'SHIFT_LIVE ', 'INBREATH_MAP ')):
                 print(line[:420])
         if not valid:
             print(log[-700:])
@@ -404,6 +410,10 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('player', type=Path, help='Unpacked FloorProtocol.exe')
     parser.add_argument('--case', choices=[DIRECT, *CASES], default=DIRECT)
+    parser.add_argument('--episode', choices=['Blackout', 'Receipt', 'Laundry', 'Alley', 'Storm', 'Ward', 'Procession', 'Windows', 'Pulse'],
+                        help='For --case inbreath: visit one anomaly in the actual loaded neighbourhood')
+    parser.add_argument('--danger-choice', choices=['accuse', 'speaker', 'enter', 'retreat'],
+                        help='For --case danger: enter exercises the physical wrist hold and release')
     parser.add_argument('--project', type=Path, default=Path(__file__).resolve().parents[2] / 'Build/floor-protocol')
     parser.add_argument('--renderer', choices=['forward_plus', 'gl_compatibility'], default='forward_plus')
     parser.add_argument('--gpu', type=int)
@@ -427,6 +437,10 @@ def main():
     options = parser.parse_args()
     if os.name != 'nt':
         parser.error('Windows player required')
+    if bool(options.episode) != (options.case == 'inbreath'):
+        parser.error('--case inbreath requires --episode and vice versa')
+    if options.danger_choice and options.case != 'danger':
+        parser.error('--danger-choice requires --case danger')
     if options.guest_player and not CASES.get(options.case, '').endswith('_relay'):
         parser.error('--guest-player requires a multiplayer case')
     if options.gpu is not None and (options.renderer != 'forward_plus' or options.gpu < 0):

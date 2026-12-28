@@ -315,6 +315,25 @@ func watch_advert() -> bool:
 		await step()
 	return check(not p.advert.active and not c.failure and not p.downed,"sighting returns control: "+str(panel))
 
+func yield_the_road() -> bool:
+	# Answer the public warnings with normal controls. Don't confuse a
+	# deliberate halt in the road with a stalled navigation waypoint.
+	Input.action_release("forward"); Input.action_release("sprint")
+	var air=c.five_day.air
+	var hp=p.health
+	var rain=not air.weather(c).is_empty()
+	var number=air.procession(c).get("n",0)
+	if rain: Input.action_press("crouch")
+	for i in 1120:
+		if air.weather(c).is_empty() and air.procession(c).is_empty(): break
+		if i==116 and (rain or number==1):
+			await capture_endpoint("reversed-rain" if rain else "opposite-queue")
+		await step()
+	if rain: Input.action_release("crouch")
+	await step(3)
+	if not check(air.weather(c).is_empty() and air.procession(c).is_empty(),"the weather or crossing clears on the campaign clock"): return false
+	return check(not p.restrained() and p.health>=hp,"crouch under the storm or let group %d pass on foot"%number)
+
 func walk(label: String,to: Vector3) -> bool:
 	if not await acknowledge_items(): return false
 	if game.ui_block: print("CONTINUOUS_UI_BLOCK modal=",c.modal_key," paused=",c.paused," failure=",c.failure," talking=",c.actions.talking," hud=",game.hud.modal)
@@ -350,6 +369,9 @@ func walk(label: String,to: Vector3) -> bool:
 	while index<path.size() and count<12000:
 		if p.advert.active:
 			if not await watch_advert(): return false
+			still=0; previous=p.position; continue
+		if not c.five_day.air.weather(c).is_empty() or not c.five_day.air.procession(c).is_empty():
+			if not await yield_the_road(): return false
 			still=0; previous=p.position; continue
 		if c.five_day.night.protected_scene():
 			# Looking toward the inner door can naturally start its safe three-
@@ -465,6 +487,9 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	while count<1800:
 		if p.advert.active:
 			if not await watch_advert(): return false
+			still=0; previous=p.position; continue
+		if not c.five_day.air.weather(c).is_empty() or not c.five_day.air.procession(c).is_empty():
+			if not await yield_the_road(): return false
 			still=0; previous=p.position; continue
 		if label=="actual original carriage entry" and c.public.five_day.world.evacuation.boarded: break
 		var delta=to-p.position; delta.y=0

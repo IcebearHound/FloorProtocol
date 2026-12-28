@@ -5,6 +5,9 @@ render_mode unshaded, blend_add, depth_draw_never, fog_disabled, shadows_disable
 // x: house number, y: parapet, z: elbow. Same overlay on all blocks.
 instance uniform vec3 floor_plan;
 uniform float lit_fraction;
+// Clock, exterior presence, stillness. The same pane coordinates and
+// mullions as normal; the reserved seventh return stays untouched.
+uniform vec3 roll_call;
 varying vec3 here;
 varying vec3 bearing;
 
@@ -25,7 +28,7 @@ void fragment() {
 	// The seventh window belongs to the return signal, even at dusk.
 	bool reserved=floor_plan.x==8. && bearing.z<-.7 && here.z< -8. && abs(here.x-16.5)<1.4 && abs(here.y-10.38)<1.2;
 	float meter=fract(seed.x*1.37+seed.y*7.11+seed.z*3.8);
-	if(!glazed || !upstairs || reserved || meter>=lit_fraction || glass<.001) discard;
+	if(!glazed || !upstairs || reserved || glass<.001 || (meter>=lit_fraction && roll_call.y<.001)) discard;
 	float d=length(VERTEX);
 	float warmth=seed.y;
 	vec3 tube=vec3(.33,.64,.74);
@@ -47,7 +50,35 @@ void fragment() {
 	strength*=.93-.93*sash_at(pane,px);
 	// Air is drawn earlier. Lose the glow with distance as well.
 	strength*=1.-smoothstep(28.,201.,d);
-	vec3 lamp_color=tint*strength;
+	vec3 lamp_color=meter<lit_fraction ? tint*strength : vec3(0.);
+	if(roll_call.y>.001 && d<89.) {
+		vec3 center=here-vec3(0.,pane.y,0.)-(abs(bearing.x)>.7 ? vec3(0.,0.,pane.x) : vec3(pane.x,0.,0.));
+		vec3 offset=CAMERA_POSITION_WORLD-(MODEL_MATRIX*vec4(center,1.)).xyz;
+		vec3 tangent=abs(bearing.x)>.7 ? MODEL_MATRIX[2].xyz : MODEL_MATRIX[0].xyz;
+		float turned=clamp(dot(tangent,normalize(offset)),-.8,.8);
+		float near_row=1.-smoothstep(24.,78.,length(offset));
+		float held=roll_call.z*near_row;
+		float breath=cos(roll_call.x*.9239978-max(length(offset)-6.,0.)*.205+center.y*.19);
+		float on=max(smoothstep(-.41,.67,breath),held*.91);
+		float wave=roll_call.y*(1.-smoothstep(53.,89.,d));
+		vec2 q=pane-vec2((seed.y-.5)*.65*(1.-held)+turned*.21,.41*on+.27*held-.55);
+		q/=1.+.4*held;
+		q.x-=(.61-q.y)*.087*sin(seed.x*29.+breath);
+		float aa=px.y+.016;
+		float skull=length(q*vec2(.83,.71))-.165;
+		float neck=abs(q.x)-.064;
+		float shoulders=abs(q.x)-.068-.28*smoothstep(.23,.434,-q.y);
+		float shape_sdf=min(skull,max(q.y,min(neck,shoulders)));
+		float figure=1.-smoothstep(-aa,aa,shape_sdf);
+		vec2 gaze_pt=vec2(abs(q.x-.04*turned)-.075,q.y-.009);
+		float shine=1.-smoothstep(.015,.038+aa,length(gaze_pt));
+		float shutter=smoothstep(-.82,-.01,pane.y+on-1.);
+		float lit=on*(.23+.77*shutter)*(1.-.96*sash_at(pane,px));
+		vec3 wake_color=mix(vec3(1.36,.33,.116),vec3(1.07,.62,.31),seed.z)*lit;
+		wake_color*=1.-.99*figure;
+		wake_color+=vec3(1.18,.73,.39)*shine*held;
+		lamp_color=mix(lamp_color,wake_color,wave);
+	}
 	ALBEDO=OUTPUT_IS_SRGB ? sqrt(max(lamp_color,vec3(0.)))*.81 : lamp_color;
 	ALPHA=glass;
 }

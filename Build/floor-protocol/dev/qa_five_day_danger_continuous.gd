@@ -56,6 +56,14 @@ func invitation_cross_and_release() -> bool:
 	if not check(c.public.five_day.done.has("enter") and c.public.five_day.branches.get("invitation","")=="enter" and s.get("contact_phase","")=="holding" and int(s.get("grabbed",0))==p.peer_id,"actual entry waits for original rendered forearm contact before holding"): return false
 	if not check(not c.public.five_day.world.actors.aunt.chasing and not c.five_day.carrying(c.public,p.peer_id) and c.public.five_day.items.parcel,"actual grip pauses pursuit and drops the conserved parcel"): return false
 	if not check(c.goal_text().contains("往门外挣") and c.State.FiveDay.objective(c.public,p.peer_id+1).contains("让开门口"),"no errand during a hold; the other resident leaves the exit clear"): return false
+	var onset=p.health
+	if not check(p.restrained() and p.impact.kind=="wrist","confirmed wrist contact briefly holds the receiver's view"): return false
+	await step(14)
+	await capture_endpoint("101-lunge")
+	for frame in 39:
+		if not p.restrained(): break
+		await step()
+	if not check(not p.restrained() and p.health>=onset and s.contact_phase=="holding" and is_zero_approx(s.effort),"the uninjured wrist is still physically held, ready for manual release"): return false
 	await capture_endpoint("101-actual-grip")
 	if DisplayServer.get_name()!="headless":
 		var dial=c.icon_hints.wrist

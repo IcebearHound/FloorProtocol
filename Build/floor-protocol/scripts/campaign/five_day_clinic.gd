@@ -31,6 +31,7 @@ var phone
 var printed
 var extension_view
 var fittings: Node3D
+var sheet: MeshInstance3D
 var nurse: Node3D
 var care_pose=""
 var medical_card=preload("res://scripts/campaign/five_day_medical_card.gd").new()
@@ -79,6 +80,7 @@ func body(title: String,size: Vector3) -> CharacterBody3D:
 
 func restore():
 	close_extension()
+	retire_sheet()
 	if is_instance_valid(phone): phone.restore()
 	phone=null; printed=null
 	demo.restore(); medical_card.restore()
@@ -238,6 +240,10 @@ func effect(event: String,task: String,who: Dictionary):
 			# the shipment in a backpack or equips over someone else's tool.
 			s.collected=true; s.crate_loaded=true
 		"trolley": s.delivered=true; s.bed_crossing=true
+		"lane":
+			var cloth=c.model.data.five_day.world.get("hospital_visit",{}).get("donated",false)
+			var detail="我们送来的帆布还叠在桌上。可床单上有同一处缝歪的蓝边。" if cloth else "那条缝歪的蓝边，我在洗衣房见过。"
+			w.Rules.evidence(c.model,"empty_bed","分诊记录 · 空床调拨","担架从黄线前经过。床单坐了起来，底下连枕头都没有压扁。"+detail)
 		"door": s.isolated=true
 		"surface": s.surface=true; s.demo_operator=int(who.id)
 		"supplies": s.supplies=true; s.demo_operator=int(who.id)
@@ -348,13 +354,21 @@ func door_intercept(id: int,key: String) -> bool:
 		c.send_message(id,"隔离门已关。走药房侧通口，不回应门外询问。"); return true
 	return false
 
-func visuals():
+func retire_sheet():
+	if is_instance_valid(sheet):
+		sheet.hide()
+		sheet.queue_free()
+	sheet=null
+
+func visuals(delta: float=0.):
 	if not is_instance_valid(props): return
 	var s=c.public.five_day.world.get("clinic",{})
 	props.visible=not s.is_empty()
 	for node in [cart,chair,bed]: node.collision_layer=1 if props.visible else 0
-	if s.is_empty(): return
 	var f=c.public.five_day
+	var linen=f.event=="D3-02" and s.get("collected",false) and not f.done.has("extension") and not f.get("failed",false)
+	if not linen and is_instance_valid(sheet): retire_sheet()
+	if s.is_empty(): return
 	prepare_switch()
 	if is_instance_valid(phone):
 		if not is_instance_valid(extension_view):
@@ -373,6 +387,12 @@ func visuals():
 		target.position=body.position+Vector3.UP+rear*(.32 if body==cart else .525)
 		target.set_meta("approach",body.position+rear*(1.31 if body==cart else 1.6))
 	c.targets.five_medical_trolley.set_meta("title","物资车的黄把手" if s.collected else CART_PICKUP_TITLE)
+	if linen and DisplayServer.get_name()!="headless":
+		if not is_instance_valid(sheet):
+			sheet=preload("res://scripts/campaign/rising_sheet.gd").new()
+			bed.add_child(sheet)
+			sheet.mount(f)
+		sheet.present(self,s,delta)
 	demo.visuals()
 
 func dialogue(task: String) -> String:

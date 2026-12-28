@@ -16,6 +16,7 @@ instance uniform vec2 speech = vec2(0.);
 instance uniform vec4 offer = vec4(0.);
 // Only the private contact double thirsts. Shared town materials stay dry.
 instance uniform float thirst = 0.0;
+instance uniform float impression = 0.0;
 
 void vertex() {
 	float cheek_pull = max(expression, offer.z);
@@ -40,6 +41,7 @@ void vertex() {
 	if (thirst > 0.0) {
 		VERTEX.y -= CUSTOM0.z * mm * thirst * 1.58;
 		VERTEX.x += CUSTOM0.w * mm * sign(UV2.x) * 8.0 * thirst;
+		VERTEX.y -= CUSTOM0.z * mm * impression * 1.06;
 	}
 }
 
@@ -146,6 +148,20 @@ void fragment() {
 			SPECULAR *= 1.-hollow*thirst;
 			ROUGHNESS -= streak*.32*thirst;
 		}
+	}
+	if (impression > 0.) {
+		// Same courier face all the way into the lens. The machine keeps
+		// printing the missing signature across it, even across one eye.
+		vec2 tag=UV2;
+		tag.y+=tag.x*.54+2.2*sin(tag.x*.083);
+		float down=1.-smoothstep(-5.,1.,tag.y+93.-125.*impression);
+		float band=1.-smoothstep(11.,13.,abs(tag.y+24.));
+		float bar=step(.46,fract(sin(floor(tag.x*.72)*112.43)*244.59));
+		float seal=1.-smoothstep(.75,1.37,abs(length(tag-vec2(-32.,-43.))-9.));
+		float press=impression*down;
+		albedo=mix(albedo,vec3(.45,.372,.261),.74*press*band);
+		albedo=mix(albedo,vec3(.002,.001,.0006),bar*band*press);
+		albedo=mix(albedo,vec3(.49,.033,.006),seal*press);
 	}
 	ALBEDO = albedo;
 }

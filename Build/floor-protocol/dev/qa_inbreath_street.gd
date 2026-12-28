@@ -49,6 +49,116 @@ func key(code: int):
 		event.pressed=pressed
 		game._input(event)
 
+func terrace(ward,nearest: Vector3) -> Vector3:
+	var across=Marks.Ground.flat(p.global_position-nearest).normalized()
+	var side=Vector3.UP.cross(across)
+	for metres in [11.,14.6,9.,17.]:
+		for shift in [0.,4.,-4.,7.,-7.]:
+			var guess=nearest+across*metres+side*shift
+			guess.y=c.ORIGIN.y+.16
+			var at=Marks.Ground.road(c,guess)
+			if not at.is_finite(): continue
+			var bay=ward.closest(at)
+			if c.game.clear_line(at+Vector3.UP*1.44,bay+across*.4): return at+Vector3.UP*.026
+	return Vector3.INF
+
+func blackout():
+	var board=w.preparation.boarding.boards.north
+	await face(board.global_position)
+	await step(126)
+	print("INBREATH_FRONT ",p.global_position," glass=",board.global_position," side=",board.to_local(p.camera.global_position))
+	await take("street")
+	check(board.to_local(p.camera.global_position).z<-.6,"outside the north bay")
+	if visual:
+		if not check(is_instance_valid(w.air.facade),"outgoing trip after marking map"): return
+		var eye=w.air.facade.panes.north
+		check(eye.glass.visible and eye.level>.56,"the exterior is awake")
+		await step(144)
+		await take("blink")
+		var ward=w.air.facade
+		var nearest=ward.closest(p.camera.global_position)
+		print("INBREATH_WARD count=",ward.bays.size()," nearest=",nearest," night=",c.neighborhood_environment.last_night)
+		if not check(is_instance_valid(ward.block) and nearest.is_finite() and c.neighborhood_environment.last_night,"the lit T-block facades belong to this same live street"): return
+		var at=ward.block.get_shader_parameter("roll_call")
+		check(at.y>.95 and at.z>.91,"stopping outside brings the shadows up to the sashes")
+		var street=terrace(ward,nearest)
+		if not check(street.is_finite(),"a real street with sight of the T block"): return
+		c.rehouse_player(1,street)
+		await step(8)
+		nearest=ward.closest(p.camera.global_position)
+		await face(nearest+Vector3.UP*1.85)
+		await step(96)
+		print("TERRACE ",p.global_position," at ",nearest," lift=",ward.halted," choir=",ward.chorus)
+		check(p.global_position.distance_to(nearest)<21. and ward.halted>.89,"within the softly breathing windows")
+		await take("tower")
+		Input.action_press("back")
+		await step(16)
+		Input.action_release("back")
+		await take("moving")
+		check(ward.halted<.81,"walking breaks the collective hold")
+		await step(133)
+		await take("held")
+		check(ward.halted>.94,"they come back when footsteps stop")
+		c.rehouse_player(1,w.approach("five_board_north"))
+		await face(board.global_position)
+		await step(60)
+		await take("inside")
+		check(not eye.glass.visible,"on night one it is still afraid of the inside")
+	c.model.data.five_day.done.flashlight=true
+	c.public=c.model.public_view()
+	await step(17)
+	check(not is_instance_valid(w.air.facade),"original shop scene gets its own view")
+
+func receipt():
+	var door=c.targets.home_door
+	var actor=w.actors.fake_courier
+	var row=c.model.data.five_day.world.actors.fake_courier
+	for i in 360:
+		# Arrival enters "waiting" within the last stride. Measure from
+		# actual rest; the last 2 cm on the landing are not a pursuit.
+		if row.phase=="waiting" and not actor.moving: break
+		await step()
+	await face(door.global_position)
+	await face(door.global_position)
+	var feet=actor.global_position
+	print("DELIVERY_WAIT ",row," feet=",p.global_position," door=",door.global_position," aim=",c.aim())
+	if not check(row.phase=="waiting" and not actor.moving and not row.chasing,"real visitor has arrived and planted their feet"): return
+	await take("door")
+	key(KEY_E)
+	await step(42)
+	check(feet.distance_to(actor.global_position)<.015 and not actor.moving,"opening the door never starts travel")
+	var roll=w.air.delivery
+	print("DELIVERY_SENT ",row," open=",c.model.flag("home_door_open")," printing=",roll.line," aim=",c.aim()," panel=",c.modal_key)
+	if not check(row.get("printing",false) and c.model.flag("home_door_open"),"normal E opens the door and binds the printer"): return
+	await face(actor.global_position+Vector3.UP*1.39)
+	await take("opening")
+	for i in 250:
+		await step()
+		if i==42: await take("peel")
+		if row.get("tell",{}).get("phase","")=="windup": break
+	if not check(row.get("tell",{}).get("phase","")=="windup","receipt reaches across the open doorway"): return
+	await step(9)
+	await take("print")
+	check(feet.distance_to(actor.global_position)<.015,"he does not pursue the resident")
+	if visual: check(is_instance_valid(roll.stage) and roll.stage.paper.mesh.get_surface_count()==4,"four moving label strips")
+	await step(33)
+	await take("mark")
+	print("DELIVERY_STRIKE ",p.health," kind=",p.impact.kind," paper=",roll.line)
+	check(p.health==78 and p.impact.kind=="receipt","a single addressed strike")
+	await step(62)
+	await face(door.global_position)
+	await face(door.global_position)
+	print("DELIVERY_SHUT ",c.aim()," goal=",door.global_position," street=",w.outside_closed_front_entry(actor))
+	if not check(not p.restrained(),"there is time to shut it"): return
+	key(KEY_E)
+	await step(127)
+	await take("slit")
+	print("DELIVERY_ESCAPED ",c.public.five_day.done," door=",c.model.flag("home_door_open")," isolated=",w.isolated()," position=",actor.global_position)
+	check(c.public.five_day.done.has("escape") and c.model.has_fact("five_cod"),"real latch severs the receipt")
+	check(roll.line.is_empty() and not is_instance_valid(roll.stage) and p.health>=78,"no hidden collision or second through-door attack")
+	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
+	check(c.model.save_game() and copy.load_game(c.model.save_path) and copy.data.five_day.done.has("escape") and not copy.data.has("inbreath"),"escapes with no suspended arm in save")
+
 func laundry():
 	var fittings=w.laundry.machines
 	var rack=w.station_target("laundry_dryer")
@@ -202,6 +312,251 @@ func storm():
 	var saved=c.model.save_game() and copy.load_game(c.model.save_path)
 	check(saved and copy.data.five_day.world.get("updraft","")==("grounded" if sheltered else "taken") and not copy.data.has("inbreath"),"weather result survives reload without live effects")
 
+func ward():
+	var q=w.clinic
+	var row=c.model.data.five_day.world.clinic
+	var p0=q.bed.position
+	var eye=q.bed.to_global(Vector3(0,1.68,-.33))
+	await face(eye)
+	await take("empty")
+	print("INBREATH_BED ",p.global_position," trolley=",q.cart.global_position," start=",q.bed.global_position," lane=",c.targets.five_medical_lane.global_position)
+	if not check(row.bed_crossing and not row.bed_clear and row.delivered,"handoff sends the real emergency bed across the room"): return
+	if visual:
+		if not check(is_instance_valid(q.sheet) and q.sheet.get_parent()==q.bed,"a single cloth anchored to the moving bed"): return
+		check(q.sheet.lift<.01 and q.sheet.find_children("*","CollisionObject3D",true,false).is_empty(),"empty and without a second collider")
+	for i in 370:
+		if p0.distance_to(q.bed.position)>5.12: break
+		if i==164: await face(q.bed.to_global(Vector3(0,1.44,-.33)))
+		await step()
+	var person=q.bed.to_global(Vector3(0,1.58,-.33))
+	await face(person)
+	await step(13)
+	await take("shape")
+	var baseline=q.sheet.lift if visual else 0.
+	await face(p.camera.global_position+Vector3(0,0,4))
+	await step(41)
+	await face(q.bed.to_global(Vector3(0,1.54,-.33)))
+	await step(13)
+	await take("turn")
+	if visual:
+		print("INBREATH_BED_TURN ",baseline," → ",q.sheet.lift," lookaways=",q.sheet.turns," split=",q.sheet.parted," facing=",q.sheet.facing)
+		check(q.sheet.lift>baseline+.08 and q.sheet.turns>0 and q.sheet.parted>.62,"a broken gaze lets the seam open")
+	await step(58)
+	await face(q.bed.to_global(Vector3(0,1.46,-.33)))
+	await take("fall")
+	for i in 369:
+		if row.bed_clear: break
+		await step()
+	await step(23)
+	await face(q.bed.global_position+Vector3.UP*.94)
+	await take("after")
+	if visual: check(q.sheet.lift<.01 and q.sheet.parted<.01,"the empty linen drops flat")
+	check(row.bed_clear and q.bed.position.distance_to(p0)>10.45 and p.health==100,"the original open aisle endpoint still works")
+	await face(c.targets.five_medical_lane.global_position)
+	if not c.public.five_day.done.has("lane"): key(KEY_E)
+	await step(30)
+	print("INBREATH_LANE ",c.public.five_day.done," aim=",c.aim()," panel=",c.modal_key)
+	check(c.public.five_day.done.has("lane") and c.model.has_fact("five_empty_bed"),"the bed gets its own entry at the real yellow mark")
+
+func approach_wave(action: String,n: int) -> bool:
+	var wake=w.air.wake
+	Input.action_press(action)
+	for i in 428:
+		await step()
+		if wake.wave.get("n",0)==n: return true
+	Input.action_release(action)
+	print("INBREATH_NO_ROW ",p.global_position," ",wake.strides," ",wake.wave," ",c.model.data.five_day.done)
+	return false
+
+func procession():
+	var wake=w.air.wake
+	var start=p.global_position
+	await face(start+Vector3(-10,1.,0))
+	await step(43)
+	check(wake.wave.is_empty() and not c.public.five_day.world.has("procession"),"turning in place spends no footsteps")
+	if not check(await approach_wave("forward",1),"the first actual walk calls a group"): return
+	Input.action_release("forward")
+	var row=wake.wave
+	var first=row.line[0][0]
+	print("INBREATH_FIRST ",row," player=",p.global_position," start=",start)
+	check(row.line.size()>=3 and row.line.all(func(m): return (m[0]-p.global_position).dot(Vector3.LEFT)>7.),"several bodies emerge ahead, not around or on the player")
+	await step(34)
+	await take("rise")
+	await step(74)
+	await take("line")
+	if visual:
+		if not check(is_instance_valid(wake.stage) and wake.stage.cast.size()==row.line.size(),"one visible suit per body"): return
+		check(wake.stage.cast[0].step>0.,"motion drives the gait")
+	check(p.peer_id in row.quiet and w.air.guide(c)[2].contains("别动"),"standing still opens a way")
+	check(row.line[0][0].distance_to(first)>1.45 and row.line[0][0].distance_to(p.global_position)<first.distance_to(p.global_position),"after the rise they walk towards the player")
+	await step(73)
+	await take("near")
+	await step(39)
+	await take("pass")
+	var y=p.global_position.y
+	for i in 335:
+		if wake.wave.is_empty(): break
+		await step()
+	check(wake.wave.is_empty() and p.health==100 and not p.restrained() and row.line.any(func(m):return m[0].x>p.global_position.x),"the procession passes without striking a still player")
+	check(not is_instance_valid(wake.stage) and absf(p.global_position.y-y)<.09,"no invisible wall or stale cast")
+	if not check(await approach_wave("back",2),"fresh movement calls a second group"): return
+	Input.action_release("back")
+	row=wake.wave
+	check(row.way.dot(Vector3.RIGHT)>.97 and row.line[0][0].x>p.global_position.x+7.,"backing up changes the spawn side without turning the camera")
+	await face(p.global_position+Vector3(10,1.,0))
+	Input.action_press("forward")
+	for i in 245:
+		await step()
+		if i==82: await take("again")
+		if p.restrained(): break
+	Input.action_release("forward")
+	print("INBREATH_RETURN ",row," hp=",p.health," portrait=",p.impact.kind," pos=",p.global_position)
+	check(p.impact.kind=="procession" and p.health==88 and p.restrained(),"walking into the second group costs exactly one grab")
+	await step(19)
+	await take("hit")
+	await step(56)
+	check(not p.restrained() and p.health>=88 and row.taken==[p.peer_id],"let go in the middle of the line")
+	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
+	var saved=c.model.save_game() and copy.load_game(c.model.save_path)
+	check(saved and copy.data.five_day.world.get("procession",{}).get("seen")==2 and copy.data.five_day.world.procession.claimed and not copy.data.has("inbreath"),"a mid-wave save has no live actors or grab")
+
+func windows():
+	var boarding=w.preparation.boarding
+	var board=boarding.boards.east
+	var target=w.station_target("five_board_east")
+	await face(target.global_position)
+	await step(52)
+	print("INBREATH_WINDOWS ",p.global_position," aim=",c.aim()," target=",target.global_position," fixtures=",boarding.boards.size())
+	for name in boarding.boards:
+		var pane=boarding.boards[name]
+		print("PANE ",name," at=",pane.global_position," normal=",pane.global_basis.z," size=",Vector2(pane.plank_width,pane.height))
+	await take("bay")
+	var facade=w.air.facade
+	if visual:
+		if not check(is_instance_valid(facade) and facade.panes.size()==7,"all fixed exterior panes develop a film"): return
+		check(facade.panes.east.glass.visible and facade.panes.east.level>.7 and facade.panes.east.count==3.,"inside face of the three lights looks back")
+		check(facade.find_children("*","CollisionObject3D",true,false).is_empty(),"no collider replaces the blind")
+	check(c.aim()=="five_board_east","actual ray reaches the spring catch: "+c.aim())
+	var view=c.Layout.house_node(c,"HouseA").to_global(Vector3(1.03,.57,2.91))
+	if visual:
+		var previous=facade.panes.east.look
+		var next=c.residential_space.restore_position(c,view,p.global_position)
+		c.rehouse_player(1,next)
+		await face(board.global_position)
+		await step(43)
+		await take("room")
+		check(facade.panes.east.look.distance_to(previous)>.104,"pupils follow the walker across the room")
+		print("BAY_LOOK ",previous," -> ",facade.panes.east.look," at=",p.global_position)
+		c.rehouse_player(1,w.approach("five_board_east"))
+		await face(target.global_position)
+		await step(7)
+	for i in 250:
+		w.transact(1,"five_hold","D4-02/board_east","five_board_east")
+		await step()
+		if i==34:
+			await take("startle")
+			if visual: check(facade.panes.east.draw and facade.panes.east.jolt>0.,"the eye flinches at the actual hold")
+		if i==81: await take("fold")
+		if c.public.five_day.done.has("board_east"): break
+	await step(29)
+	await take("sealed")
+	var s=c.public.five_day.world.preparation
+	check(s.board_kits==7 and s.boarding.has("north") and s.boarding.has("entry_side"),"one stroke shuts the linked bank and spends three kits")
+	if visual:
+		check(not facade.panes.east.glass.visible and not facade.panes.north.glass.visible and not facade.panes.entry_side.glass.visible,"no eye leaks through sealed slats")
+		check(facade.panes.west_front.glass.visible,"the western witness is independent")
+	for k in ["west_front","south"]: boarding.effect("board_"+k)
+	await step(18)
+	check(not is_instance_valid(w.air.facade) and w.air.guide(c).is_empty(),"closing all fixed panes retires the membrane")
+	check(board.rows.all(func(r): return r.get_child(1).collision_layer==1),"ordinary closed screens are still solid")
+	var copy=preload("res://scripts/campaign/campaign_state.gd").new()
+	check(c.model.save_game() and copy.load_game(c.model.save_path) and copy.data.five_day.world.preparation.boarding.size()==7,"exactly the same seven fixed panes save")
+
+func pulse():
+	var u=w.underground
+	var t=c.targets.five_bypass_indicator
+	var home=c.Layout.house_node(c)
+	var switches=c.public.flags.duplicate(true)
+	print("INBREATH_WIRING house=",home.global_position," player=",home.to_local(p.global_position)," envelope=",home.get_meta("home_bounds",AABB())," indicator=",home.to_local(t.global_position))
+	if visual:
+		var room=w.air.circuit
+		if not check(is_instance_valid(room) and room.lamps.size()==4,"all four ground-floor circuits take root"): return
+		check(room.mark=="five_bypass_indicator","pulse converges at the real indicator")
+		for name in room.lamps:
+			print("WIRING ",name," ceiling=",home.to_local(room.lamps[name].stem.global_position))
+		var l=room.lamps.living
+		await step(80)
+		await face(l.heart.global_position)
+		await take("rise")
+		var high=0.
+		var low=INF
+		for i in 240:
+			await step()
+			high=maxf(high,l.heart.global_position.y)
+			low=minf(low,l.heart.global_position.y)
+			if i==94 or i==190:
+				await face(l.heart.global_position)
+				await take("reach"+str(i))
+		check(high-low>.32 and l.petals.size()==5,"articulated bulb descends and actually beats")
+		print("WIRING_LOOK ",p.camera.global_position," high=",high," low=",low," bulb=",l.heart.global_position," beam=",p.effective_flashlight())
+		if not p.effective_flashlight(): p.toggle_flashlight()
+		# Raising a pocketed torch is a physical equip. Count response
+		# frames only once a real beam can land on the moving bulb.
+		for frame in 50:
+			if p.effective_flashlight(): break
+			await step()
+		check(p.effective_flashlight(),"the hand has finished raising the light")
+		await face(l.heart.global_position)
+		await step(22)
+		await take("recoil")
+		print("WIRING_RECOIL withdraw=",l.withdraw," reach=",l.reach.length()," pose=",l.heart.global_position)
+		check(l.withdraw>.82 and l.reach.length()<.39,"aiming the real hand lamp makes the socket recoil")
+		if p.effective_flashlight(): p.toggle_flashlight()
+		await step(182)
+		await face(t.global_position+Vector3.DOWN*.74)
+		await take("route")
+		check(l.withdraw<.1 and room.find_children("*","CollisionObject3D",true,false).is_empty(),"the skin relaxes without blocking furniture")
+		for k in c.home_lighting.fixtures: check(switches.get(k)==c.public.flags.get(k),"did not touch "+k)
+	c.rehouse_player(1,w.approach("bypass_indicator"))
+	await step(11)
+	await face(t.global_position)
+	await face(t.global_position)
+	await take("window")
+	print("WIRING_AIM ",c.aim()," pos=",p.global_position," at=",t.global_position)
+	await step(99)
+	if not check(c.public.five_day.done.has("indicator") and c.model.has_fact("five_filament"),"observing the instrument adds field notes"): return
+	if visual: check(w.air.circuit.mark=="five_hatch","flow follows the old hatch")
+	key(KEY_R)
+	await step(12)
+	if not check(c.panel.visible,"blueprint still opens"): return
+	key(KEY_5)
+	await step(6)
+	key(KEY_1)
+	await step(9)
+	key(KEY_ESCAPE)
+	await step(13)
+	if not check(u.knows_route() and not game.ui_block,"traced the real sheet"): return
+	c.rehouse_player(1,w.approach("hatch"))
+	await step(15)
+	await face(c.targets.five_hatch.global_position)
+	await face(c.targets.five_hatch.global_position)
+	key(KEY_E)
+	await step(19)
+	if not check(c.public.five_day.done.has("route"),"matched the plan to the hatch"): return
+	for i in [1,0,2]:
+		var k=u.lock_anchors[i]
+		await face(c.targets[k].global_position)
+		await face(c.targets[k].global_position)
+		if visual:
+			check(w.air.circuit.mark==u.lock_anchors[2 if i==2 else 0],"only an untested catch has a pulse: "+k)
+			await take("lock"+str(i))
+		check(c.aim()==k,"metal catch can still be aimed at: "+k)
+		key(KEY_E)
+		await step(38)
+	await step(56)
+	check(c.public.five_day.event=="D5-03" and u.state().locks.size()==3,"all three metal catches keep their effects")
+	check(not is_instance_valid(w.air.circuit) and not p.restrained(),"the fixture lets go of the house")
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -223,9 +578,15 @@ func run():
 		Marks.place(c,episode)
 		await step(12)
 		match episode:
+			"Blackout": await blackout()
+			"Receipt": await receipt()
 			"Laundry": await laundry()
 			"Alley": await alley()
 			"Storm": await storm()
+			"Ward": await ward()
+			"Procession": await procession()
+			"Windows": await windows()
+			"Pulse": await pulse()
 			_: check(false,"unknown episode")
 	game.return_menu()
 	game.queue_free()

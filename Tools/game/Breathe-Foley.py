@@ -1,7 +1,8 @@
 """Non-musical cloth, glass, water and larynx effects for the Inhale sequence.
 
 Python 3.14, NumPy 2. Use an empty scratch folder, then pass its absolute
-path to res://dev/bake_airless.gd as --foley=... . Only .res files ship.
+path to res://dev/bake_airless.gd and res://dev/bake_filament.gd as
+--foley=... . Only .res files ship.
 """
 import argparse
 import wave
@@ -128,6 +129,39 @@ def bake(folder):
     t = clock(1.35)
     y = sum(clack(t, at, hz, .063) for at, hz in [(.013, 763), (.11, 1047), (.65, 421)])
     save(folder, "drip", y, 1)
+    # The bottom board flexes first, followed by the ceramic socket.
+    # Two irregular, dull, closely spaced blows rather than a click track.
+    t = clock(1.35)
+    thud = pipe(t, 57 + 65 * np.exp(-t * 24) + flutter(t, 39, 3))
+    y = (thud * 1.12 + air(t, 99, 56) * .57) * pulse(t, .019, .012, .143)
+    y += (.57 * thud + air(t, 155, 83) * .38) * pulse(t, .261, .019, .126)
+    y += .17 * clack(t, .327, 429, .044) + .15 * flow(t, 21) * pulse(t, .165, .056, .298)
+    save(folder, "chest", y, .27)
+    t = clock(3.37)
+    bent = (116 - 34*t + 72*np.sin(1.24*t) + flutter(t, 14, 4)).clip(58, 159)
+    stress = larynx(t, bent, .021, [(183, 120, 1.), (552, 51, .35), (1377, 106, .22)])
+    y = stress * envelope(t, (0, 0), (.27, .16), (.89, .67), (1.01, .32), (1.61, .57), (2.24, .11), (3.2, 0))
+    y += air(t, 74, 52) * pulse(t, .027, .27, 1.23)
+    for at in [.27, .33, .364, .981, 1.715, 1.824, 1.948, 2.39]:
+        y += clack(t, at, rng.uniform(128, 403), .061) * rng.uniform(.32, .89)
+    save(folder, "joists", y, .72)
+    t = clock(1.11)
+    crackle = air(t, 1968, 1549) * (.32 + flutter(t, 120, .26))
+    y = crackle * pulse(t, .084, .019, .117)
+    y += air(t, 454, 39) * pulse(t, .025, .092, .245) * .25
+    for at in [.074, .203, .217, .288, .328, .409]:
+        y += clack(t, at, rng.uniform(514, 1151), .008) * .26
+    save(folder, "filament", y, .57)
+    # A jammed label printer tears a long strip out of the lid.
+    t = clock(1.69)
+    speed = envelope(t, (0, 58), (.22, 141), (.49, 55), (.73, 146), (1.27, 165), (1.43, 49))
+    drive = pipe(t, speed + flutter(t, 44, 3.4))
+    y = (.33 * drive + air(t, 3900, 1750) * .39 + air(t, 954, 419) * .58) * np.maximum(drive, 0)**3
+    y *= envelope(t, (0, 0), (.11, 1.), (.45, .2), (.59, .36), (1.26, .93), (1.44, 0))
+    y += .26 * air(t, 4191, 2147) * pulse(t, .29, .26, .42)
+    y += .66 * clack(t, .041, 201) + .52 * clack(t, 1.347, 156)
+    y += air(t, 621, 311) * pulse(t, 1.343, .004, .05)
+    save(folder, "parcel", y, .75)
 
 
 if __name__ == "__main__":

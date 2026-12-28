@@ -246,7 +246,7 @@ const ACTION_WORDS={
 	"D1-05/map":"标出便利店和回家的路",
 	"D1-05/rest":"回自己的卧室上床休息",
 	"D2-01/station":"自己拨快递站，问包装和单号",
-	"D2-01/escape":"把人引出去，关门",
+	"D2-01/escape":"全员回屋，把假快递关在门外",
 	"D2-01/real_label":"核对灰纸箱上的单号",
 	"D2-01/glass":"拆下木板，换上新玻璃",
 	"D2-02/ticket":"去洗衣房接过外套和取衣票",
@@ -942,7 +942,8 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D1-02/accuse","D1-02/speaker","D1-02/enter": f.branches.aunt_exposed=true; effects.append("pursuit:aunt")
 		"D1-02/store": items.parcel_stored=true
 		"D1-03/refuse": f.branches.broken_window=true; effects.append("door_hits_then_window_break")
-		"D1-03/open","D2-01/open","D4-01/open": effects.append("pursuit:intrusion")
+		"D1-03/open","D4-01/open": effects.append("pursuit:intrusion")
+		"D2-01/open": effects.append("contact:receipt")
 		"D1-03/measure": f.branches.window_measured=true
 		"D1-04/callback": evidence(model,"community_callback","原登记社区号码","受理号 "+str(f.world.get("community_call",{}).get("incident",""))+"。城西有张阿姨登记，值班员刚刚通话确认其未返回。")
 		"D1-04/checkout":
@@ -999,7 +1000,14 @@ static func apply_effects(model,event_id: String,task_id: String,who: Dictionary
 		"D4-04/repair": f.branches.safe_repair_complete=true
 		"D5-01/broadcast": evidence(model,"tv_baseline","国家应急广播 · "+f.codes.notice,"预计次日00:30，正式开始另行通知。维护通道外核验区先检查，核对批次、列车和SAFE-07。保持通信。正式频道 "+f.codes.frequency)
 		"D5-02/folder": items.blueprint=true; evidence(model,"blueprint","车库里的检修图","卫生间活地板—干式支路—排水井旁步道—地铁维护通道。地铁分隔闸与市政隔离栅是两个部件。维护段 "+f.codes.section)
-		"D5-02/indicator": evidence(model,"bypass_indicator","屋内机械指示窗","地铁方向闸门失电，旁路位置与原图相符。")
+		"D5-02/indicator":
+			evidence(model,"bypass_indicator","屋内机械指示窗","地铁方向闸门失电，旁路位置与原图相符。")
+			var echo="灯丝亮了两下。地板也在跳。"
+			if f.world.get("backwash","")=="wet": echo="负一层门里的那个人，又在敲了。这回隔的是脚下这层木板。"
+			elif f.world.get("procession",{}).get("claimed",false): echo="我停下，屋里的脚步没停。这回它们都走进了墙里。"
+			elif f.world.get("updraft","")=="taken": echo="那场雨不是往天上落的。水顺着电线，倒灌进了我们家。"
+			elif f.world.get("backwash","")=="dry": echo="我认得这声音。洗衣房里，挂白布的门背后，原来也有东西在敲。"
+			evidence(model,"filament","图纸上没有的线",echo+" 拿手电照住灯泡，它就缩回去，露出一条通向活地板的蓝线。")
 		"D5-03/cage": f.cage_claim=int(who.id)
 		"D5-03/crank": f.branches.bypass_restored=true
 		"D5-03/rubbing": items.plate_rubbing=true; evidence(model,"plate","现场实体铭牌拓印","维护段 "+f.codes.section)
@@ -1081,6 +1089,7 @@ static func valid(value: Variant) -> bool:
 	if value.has("world") and not value.world is Dictionary: return false
 	if value.get("world",{}).get("backwash","") not in ["","dry","wet"]: return false
 	if value.get("world",{}).get("updraft","") not in ["","grounded","taken"]: return false
+	if not preload("res://scripts/campaign/walking_wake.gd").valid(value.get("world",{}).get("procession",{})): return false
 	var alley=value.get("world",{}).get("alley",{})
 	if not alley is Dictionary: return false
 	var cut=alley.get("cut",0)

@@ -298,6 +298,9 @@ func tick(delta: float):
 			s.grabbed=int(s.pending); s.grab_token=str(s.pending_token); s.position=[at.x,at.y,at.z]
 			s.pending=0; s.pending_token=""; s.contact_phase="holding"; aunt.phase="invitation_grab"
 			w.drop_cargo(int(s.grabbed))
+			# This latch is not a damage roll. The paired skin contact, never
+			# entering the room or restoring a save, triggers a single close-up.
+			c.survival.emit_feedback(p,"grip",{"kind":"wrist","skin":aunt.skin})
 			var line="她扣住了你的手臂。"
 			f.last_line=line; f.last_line_kind="activity"; c.model.record_activity("现场记录",line,int(s.grabbed),"door_302")
 			# The real wrist and release dial now own the notice. Retain the activity record.

@@ -34,7 +34,8 @@ func present(c,p,shown: bool):
 		var rank=seconds+(1.0 if missed else 0.0)
 		if rank>=best: continue
 		var body=c.five_day.actors.get(key)
-		if not is_instance_valid(body) or body.global_position.distance_to(p.global_position)>2.85: continue
+		var reach=preload("res://scripts/campaign/return_receipt.gd").RANGE if row.get("printing",false) else 2.85
+		if not is_instance_valid(body) or body.global_position.distance_to(p.global_position)>reach: continue
 		if not c.game.clear_line(body.global_position+Vector3.UP,p.global_position+Vector3.UP): continue
 		source=body; best=rank; end=seconds; releasing=missed
 	if source==null: hide(); return

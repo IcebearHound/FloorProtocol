@@ -56,7 +56,9 @@ func damage(p,amount: float,visitor: String="",hit: Dictionary={}) -> bool:
 		c.five_day.drop_cargo(p.peer_id)
 		if visitor=="aunt": c.five_day.community_call.note_attack_hit(p.peer_id)
 		var actor=c.model.data.five_day.world.actors.get(visitor,{})
-		hit={"kind":"alley" if visitor=="alley_figure" else "visitor","skin":actor.get("skin","")}
+		var kind="alley" if visitor=="alley_figure" else "visitor"
+		if visitor=="fake_courier" and actor.get("printing",false): kind="receipt"
+		hit={"kind":kind,"skin":actor.get("skin","")}
 	p.health=maxf(0,p.health-amount); p.hurt_until=c.survival.clock()+1.5
 	c.survival.emit_feedback(p,"hurt",hit)
 	if p.health<=0:

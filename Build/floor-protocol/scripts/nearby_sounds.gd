@@ -15,6 +15,8 @@ var marks=[]
 var preview=-1
 
 static func kind(cue: String) -> int:
+	if cue in ["lung_shutter","lung_teeth","lung_parcel","lung_joists","lung_chest","lung_filament"]: return IMPACT
+	if cue.begins_with("lung_"): return VOICE
 	if cue=="rattle": return IMPACT
 	if cue=="step" or cue.begins_with("step_"): return TREAD
 	if cue in ["door","door_knock","door_pound","spindle_stop","spindle_return","locker_tap","rain_tap","locker_rattle","lift_seal","five_glass","attack_hit"]: return IMPACT

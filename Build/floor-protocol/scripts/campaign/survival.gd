@@ -80,6 +80,9 @@ func feedback(id: int,kind: String,hit: Dictionary={}):
 	if not is_instance_valid(p): return
 	if not hit.is_empty() and (p.local or c.game.authority):
 		p.impact.begin(p,hit)
+	# The Unit 101 forearm solver still owns the two actors' real wrists.
+	# Do not replace their pose, report a counterstrike or draw blood.
+	if kind=="grip": return
 	if is_instance_valid(p.avatar): p.avatar.play_action("hurt" if kind=="hurt" else "attack",.38)
 	if p.local:
 		if kind=="hurt":

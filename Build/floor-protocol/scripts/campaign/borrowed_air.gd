@@ -3,7 +3,13 @@ extends RefCounted
 ## only the answer. Paused, late and reconnected peers cannot replay a hit.
 const Stage=preload("res://scripts/campaign/drum_descent.gd")
 const Glance=preload("res://scripts/campaign/drum_glance.gd")
+const Facade=preload("res://scripts/campaign/living_frontage.gd")
+const House=preload("res://scripts/campaign/pulsing_room.gd")
+var facade: Facade
+var circuit: House
 var storm=preload("res://scripts/campaign/updraft.gd").new()
+var wake=preload("res://scripts/campaign/walking_wake.gd").new()
+var delivery=preload("res://scripts/campaign/return_receipt.gd").new()
 var dip={}
 var occupant
 var stage: Stage
@@ -18,12 +24,19 @@ func snapshot() -> Dictionary:
 	var live={}
 	if not dip.is_empty(): live.dip=dip
 	if not storm.front.is_empty(): live.front=storm.front
+	if not wake.wave.is_empty(): live.wave=wake.wave
+	if not delivery.line.is_empty(): live.receipt=delivery.line
 	return live
 
 func weather(c) -> Dictionary:
 	return storm.front if c.game.authority else c.public.get("inbreath",{}).get("front",{})
 
+func procession(c) -> Dictionary:
+	return wake.wave if c.game.authority else c.public.get("inbreath",{}).get("wave",{})
+
 func guide(c) -> Array:
+	if c.public.five_day.event=="D2-01": return delivery.guide(c.public.five_day)
+	if c.public.five_day.event=="D4-02": return wake.guide(procession(c),c.game.local_player)
 	return storm.guide(weather(c),c.game.local_player)
 
 func end_dip():
@@ -42,6 +55,10 @@ func end_dip():
 
 func reset():
 	storm.reset()
+	wake.reset()
+	delivery.reset()
+	clear_frontage()
+	clear_circuit()
 	end_dip()
 	if is_instance_valid(glance): glance.retire()
 	glance=null
@@ -122,7 +139,9 @@ func input(c,event: InputEvent):
 	if push: c.request("five_return",str(desired))
 
 func tick(w,delta: float):
+	if not delivery.line.is_empty() and not delivery.active(w.c.model.data.five_day): delivery.reset()
 	storm.tick(w,minf(delta,.1))
+	wake.tick(w,minf(delta,.1))
 	if dip.is_empty(): return
 	var c=w.c
 	var f=c.model.data.five_day
@@ -147,6 +166,38 @@ func tick(w,delta: float):
 func veil(c):
 	if is_instance_valid(stage): stage.visible=not (c.paused or c.failure or c.panel.visible)
 
+func clear_frontage():
+	if is_instance_valid(facade):
+		facade.lower_blinds()
+		facade.hide()
+		facade.queue_free()
+	facade=null
+
+func clear_circuit():
+	if is_instance_valid(circuit):
+		circuit.hide()
+		circuit.queue_free()
+	circuit=null
+
+func after_blinds(w,delta: float):
+	if DisplayServer.get_name()=="headless": return
+	var c=w.c
+	if House.active(c.public.five_day) and is_instance_valid(c.game.local_player) and not c.home_lighting.fixtures.is_empty():
+		if not is_instance_valid(circuit):
+			circuit=House.new()
+			w.root.add_child(circuit)
+			circuit.mount(w)
+		circuit.present(w,delta)
+	elif is_instance_valid(circuit): clear_circuit()
+	if not Facade.active(c.public.five_day) or not is_instance_valid(c.game.local_player) or w.preparation.boarding.boards.is_empty():
+		if is_instance_valid(facade): clear_frontage()
+		return
+	if not is_instance_valid(facade):
+		facade=Facade.new()
+		w.root.add_child(facade)
+		facade.mount(w)
+	facade.present(c,delta)
+
 func present(w,delta: float):
 	if DisplayServer.get_name()=="headless": return
 	var c=w.c
@@ -154,6 +205,8 @@ func present(w,delta: float):
 	if not is_instance_valid(p): return
 	var f=c.public.five_day
 	storm.present(w,weather(c),delta)
+	wake.present(w,procession(c),delta)
+	delivery.present(w,delivery.line if c.game.authority else c.public.get("inbreath",{}).get("receipt",{}),delta)
 	var state=f.world.get("laundry",{})
 	var here=f.event=="D2-02" and float(state.get("loaded_at",-1))>=0. and not state.latched and is_instance_valid(w.laundry.machines) and is_instance_valid(p.camera) and is_instance_valid(w.laundry.fittings)
 	if here:
