@@ -239,6 +239,7 @@ func closed(teardown: bool=false):
 	if teardown: juxin.world_show=false
 	if not juxin.world_show: juxin.showing_code=false
 	juxin.transfer_peer=0; juxin.last_contact=""
+	juxin.book.reset()
 	juxin.unavailable_code=""
 	settings.clear_view()
 	settings.section=""; settings.version_taps.reset(); c.panel.modulate=Color.WHITE
@@ -300,12 +301,15 @@ func open(page: String,sound: bool=true):
 	if page=="terminal" and c.phone_facility.active(): page="monitor"
 	elif page=="monitor" and c.active and (c.public.get("cameras",{}).is_empty() or not c.public.flags.get("terminal_unlocked",false)): page="terminal"
 	if page in ["messages","wallet","character","upgrades"]:
+		if page!="wallet": juxin.book.reset()
 		juxin.tab={"messages":"chat","wallet":"wallet","character":"role","upgrades":"role"}[page]
 		if page=="upgrades": juxin.role_page="training"
 		page="juxin"
 	if page in ["evidence","dialogue"]: apps.records_tab="线索对照" if page=="evidence" else "对话与通话"; page="records"
 	if page=="pets": apps.store_section="宠物寄养"; page="shop"
-	if page not in ["juxin","scan"]: juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
+	if page not in ["juxin","scan"]:
+		juxin.showing_code=false; juxin.world_show=false; juxin.unavailable_code=""
+		if page not in ["lock","setup"]: juxin.book.reset()
 	page=lock.gate(page)
 	if page!="records" or apps.records_tab!=apps.line_page.TAB: apps.line_page.confirm=""
 	var paper_map=c.five_day.enabled() and c.public.five_day.items.get("paper_map",false) and page=="map"

@@ -21,6 +21,7 @@ var scanned_code=""
 var amount: LineEdit
 var error_label: Label
 var balance_label: Label
+var book=preload("res://scripts/campaign/phone_passbook.gd").new()
 var last_revision=-1
 var network_seen=false
 var chrome: Control
@@ -60,11 +61,12 @@ func build_chrome():
 			if person.key==a.contact: selected=person; break
 	var back=phone.button("",func():
 		if showing_code or not unavailable_code.is_empty() or transfer_peer!=0: go(tab)
+		elif tab=="wallet" and not book.focus.is_empty(): book.back(self)
 		elif not selected.is_empty(): a.contact=""; phone.open("juxin",false)
 		else: phone.open("home"),44)
-	back.name="JuxinBack"; a.Glass.circle(back,"back"); back.tooltip_text="返回" if showing_code or not unavailable_code.is_empty() or transfer_peer!=0 else "返回联系人" if not selected.is_empty() else "主屏幕"; header.add_child(back)
+	back.name="JuxinBack"; a.Glass.circle(back,"back"); back.tooltip_text="返回" if showing_code or not unavailable_code.is_empty() or transfer_peer!=0 or (tab=="wallet" and not book.focus.is_empty()) else "返回联系人" if not selected.is_empty() else "主屏幕"; header.add_child(back)
 	if selected.is_empty():
-		var title=a.text(header,CODES[code_kind][0] if showing_code else "巨信",22); title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+		var title=a.text(header,CODES[code_kind][0] if showing_code else "巨信钱包" if tab=="wallet" else "巨信",22); title.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
 	else:
 		var identity=HBoxContainer.new(); identity.name="JuxinChatIdentity"; identity.size_flags_horizontal=Control.SIZE_EXPAND_FILL; identity.add_theme_constant_override("separation",10); header.add_child(identity)
 		a.Avatar.add(identity,c,str(selected.key),str(selected.name),38)
@@ -150,6 +152,7 @@ func conversation_workspace() -> VBoxContainer:
 	workspace.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); workspace.offset_top=60; workspace.offset_bottom=-84
 	return workspace
 func go(value: String):
+	book.reset()
 	(c_scroll() as ScrollContainer).scroll_vertical=0
 	last_contact=""
 	tab=value; showing_code=false; world_show=false; unavailable_code=""; transfer_peer=0; phone.open("juxin",false)
@@ -196,18 +199,8 @@ func page():
 			else: c.character_panel.c=c; c.character_panel.page(phone)
 		"wallet": wallet()
 func wallet():
-	var a=phone.apps; var c=phone.c
-	var balance=a.card(c.panel_body,"我的零钱")
-	balance_label=a.text(balance,c.social.formatted(),40,a.ACCENT)
-	var buttons=a.row(balance); a.action(buttons,"支付",show_code.bind("pay")).disabled=not phone.online(); a.action(buttons,"收款",show_code.bind("receive")).disabled=not phone.online()
-	for item in c.social.pending:
-		var body=a.card(c.panel_body,item.name+" 请求收款",c.social.Accounts.money(int(item.cents)))
-		var row=a.row(body); a.action(row,"确认支付",func(): c.social.request("approve",str(item.id))); a.action(row,"拒绝",func(): c.social.request("decline",str(item.id)))
-	for item in c.social.own.get("ledger",[]):
-		var body=a.card(c.panel_body,str(item.title)); var row=a.row(body)
-		a.text(row,("＋" if int(item.delta)>0 else "−")+c.social.Accounts.money(absi(int(item.delta))),23,a.ACCENT if int(item.delta)>0 else a.INK)
-		a.text(body,"余额 "+c.social.Accounts.money(int(item.balance)),13,a.MUTED)
-	if c.social.own.get("ledger",[]).is_empty(): a.text(c.panel_body,"暂无交易记录",16,a.MUTED)
+	balance_label=book.build(self)
+
 func show_code(kind: String):
 	c_scroll().scroll_vertical=0
 	tab="role" if kind=="friend" else "wallet"

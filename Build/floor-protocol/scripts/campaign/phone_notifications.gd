@@ -1,4 +1,5 @@
 extends RefCounted
+const Passbook=preload("res://scripts/campaign/phone_passbook.gd")
 const Records=preload("res://scripts/campaign/record_index.gd")
 const Textbox=preload("res://scripts/dialogue/ev_textbox.gd")
 const Caps=preload("res://scripts/pad_caps.gd")
@@ -157,6 +158,7 @@ func push(key: String,title: String,body: String,page: String,person: String="�
 		if page=="wallet":
 			pending=pending.filter(func(row): return row[2]!="wallet")
 			if toast_page=="wallet" and not toast_fading and is_instance_valid(toast):
+				toast_sender=sender_key(person,identity)
 				toast_messages=[body]
 				update_toast_copy()
 				dirty=true
@@ -212,7 +214,7 @@ func observe():
 		var reading=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="records"
 		# The station's physical display and the HUD have already given
 		# the result. Keep the transcript, not a third, full-width popup.
-		var quiet=fact.has("registration") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in ["five_aunt_sms","five_dead_line","five_plate","five_blueprint","five_bypass_indicator","five_laundry_escape","five_train_terminal","five_train_observed","morning_knock","morning_echo","morning_return","morning_bowl","morning_stub","receipt","medic","meal"]
+		var quiet=fact.has("registration") or key in CALL_FACTS or key.begins_with("rule:") or key.begins_with("five_evac_") or key in ["east_winch","five_aunt_sms","five_dead_line","five_plate","five_blueprint","five_bypass_indicator","five_laundry_escape","five_train_terminal","five_train_observed","morning_knock","morning_echo","morning_return","morning_bowl","morning_stub","receipt","medic","meal"]
 		push("fact:"+key,"新证据 · "+str(fact.source),str(fact.text).left(90),"evidence",person,not reading and not quiet,identity)
 	var home_visible=c.panel.visible and c.modal_key=="handbook" and c.handbook.page=="terminal"
 	for key in d.get("cameras",{}):
@@ -239,14 +241,16 @@ func observe():
 	for i in range(ledger.size()-1,-1,-1):
 		var transaction=ledger[i]
 		if not transaction.has("id"): continue
-		var key="wallet:"+str(transaction.id)
-		if seen.has(key): continue
+		# A numeric id can come back from JSON with ".0". Keep the old
+		# notification, not a second receipt for the same payment.
+		var key=Passbook.receipt_key(transaction)
+		if seen.has(key) or seen.has(key+".0"): continue
 		# The physical order already shows the price, including credit.
 		# File this buyer's wallet entry without a second toast over the hands.
 		var event=d.get("five_day",{})
 		var sale=event.get("counter_sale",{})
 		var at_till=event.get("event","")=="D4-02" and int(sale.get("buyer",0))==c.game.local_player.peer_id and sale.get("wallet_title","")==transaction.title
-		push(key,"账户余额变动",str(transaction.title)+" · "+c.social.Accounts.money(int(transaction.delta))+" · 余额 "+c.social.Accounts.money(int(transaction.balance)),"wallet","巨信钱包",not at_till)
+		push(key,"零钱收入" if int(transaction.delta)>0 else "零钱支出",Passbook.preview(transaction),"wallet","巨信钱包",not at_till,key)
 	balance=c.social.cents()
 	for index in d.get("dialogue_log",[]).size():
 		var line=d.dialogue_log[index]
@@ -278,11 +282,23 @@ func mark_npc_sms_read(messages: Array):
 	if not pending.is_empty():
 		pending=pending.filter(func(row): return row[2]!="messages" or not senders.has(row[4]))
 	if changed: save(); services.revision+=1
+func read_receipt(row: Dictionary):
+	var key=Passbook.receipt_key(row)
+	if key.is_empty(): return
+	for item in entries:
+		if item.page=="wallet" and str(item.key).trim_suffix(".0")==key and not item.read and Passbook.matches(row,item.body):
+			item.read=true; save(); services.revision+=1
+			break
+	if not pending.is_empty():
+		pending=pending.filter(func(p): return p[2]!="wallet" or p.size()<5 or p[4]!=key)
+	if toast_page=="wallet" and toast_sender==key: dismiss_toast()
+
 func update_toast_copy():
 	if not is_instance_valid(toast) or not is_instance_valid(toast_preview): return
 	toast_title.text=toast_person+(" · %s 条"%toast_messages.size() if toast_messages.size()>1 else "")
 	# Show the latest message; a burst must not turn the overlay into a chat log.
-	toast_preview.text=str(toast_messages.back()).replace("\n"," ").left(180)
+	var last=str(toast_messages.back())
+	toast_preview.text=last if toast_page=="wallet" else last.replace("\n"," ").left(180)
 	# Read the preview without racing the next banner. Longer threads
 	# stay in the phone; never queue a whole paragraph over the sight.
 	toast_until=Time.get_ticks_msec()+TOAST_MSEC+clampi(toast_preview.text.length()-17,0,31)*80
@@ -374,6 +390,11 @@ func open_notification(page_key: String,person: String,identity: String="") -> b
 		if not apps.contacts().any(func(item): return str(item.key)==contact_key): contact_key=""
 		apps.contact=contact_key
 		phone.juxin.showing_code=false; phone.juxin.world_show=false; phone.juxin.unavailable_code=""; phone.juxin.transfer_peer=0
+	if page_key=="wallet":
+		var app=phone.juxin
+		app.showing_code=false; app.world_show=false; app.unavailable_code=""; app.transfer_peer=0
+		app.book.reset(identity)
+		if c.panel.visible: app.c_scroll().scroll_vertical=0
 	if page_key in ["evidence","dialogue"]:
 		phone.apps.record_target=identity
 	c.handbook.open(page_key)
@@ -424,6 +445,12 @@ func inbox() -> Array:
 			var source=key.trim_prefix("fact:")
 			title=Records.LABELS.get(source,title.trim_prefix("新证据 · "))
 			archive=not facts.has(source)
+		if item.page=="wallet":
+			target=key
+			var record=Passbook.find(services.c.social.own.get("ledger",[]),key)
+			# A branch retry can reuse an id. Do not jump from an old local
+			# receipt to a different purchase with the same serial.
+			archive=record.is_empty() or not Passbook.matches(record,item.body)
 		if item.page=="dialogue":
 			title=Textbox.display_name(str(item.person))
 			# After log eviction or a branch rewind the original alert may be
@@ -483,7 +510,7 @@ func page(phone):
 		if thread.items.size()>1: stamp=str(thread.items.size())+" 句   "+stamp
 		var date=a.text(top,stamp,14,a.MUTED)
 		date.autowrap_mode=TextServer.AUTOWRAP_OFF; date.size_flags_horizontal=Control.SIZE_SHRINK_END
-		var preview=a.text(body,str(item.body).replace("\n"," "),16,a.INK if fresh else a.MUTED)
+		var preview=a.text(body,str(item.body) if item.page=="wallet" else str(item.body).replace("\n"," "),16,a.INK if fresh else a.MUTED)
 		if unfolded:
 			button.custom_minimum_size.y=70+ceilf(str(item.body).length()/16.)*26
 		else:
