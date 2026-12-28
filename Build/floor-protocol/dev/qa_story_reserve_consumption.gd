@@ -50,7 +50,8 @@ func run():
 	for event in ["D4-04","D5-04"]:
 		var fixture_data=fixture(event); var r=fixture_data.reserve; var model=r.c.model; var f=model.data.five_day; var s=r.state()
 		Nutrition.bind(model.data,1,("reserve-consumption-"+event).sha256_text())
-		Nutrition.tick(model.data,300,r.c.game.players)
+		# Leave room for the whole +45 bottle, not just a top-up at the cap.
+		Nutrition.tick(model.data,1000,r.c.game.players)
 		check(is_equal_approx(Nutrition.state(model.data,1).hydration,50),event+" production elapsed nutrition creates real need without assigning earned hydration")
 		check(r.guard().is_empty(),event+" initial late prerequisite fixture satisfies guard")
 		model.data.supplies.bread=53; model.data.supplies.water=54

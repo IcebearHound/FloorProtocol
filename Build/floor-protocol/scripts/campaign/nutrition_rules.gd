@@ -3,11 +3,13 @@ extends RefCounted
 const FOODS=preload("res://scripts/campaign/food_catalog.gd").DEFINITIONS
 const STAGES=["home"]
 const DAY_SECONDS=1200.0
-const HUNGER_PER_DAY=100.0
-const WATER_PER_DAY=200.0
+const HUNGER_PER_DAY=40.0
+const WATER_PER_DAY=60.0
 const CAPACITY=8
 const LOW_THRESHOLD=10.0
 const DEPLETION_DAMAGE_PER_SECOND=2.0
+const RECOVERY_THRESHOLD=50.0
+const RECOVERY_HP_PER_SECOND=0.5
 static func initial() -> Dictionary: return {"hunger":100.0,"hydration":100.0}
 static func bind(data: Dictionary,id: int,token: String):
 	if not data.has("nutrition_profiles"): data.nutrition_profiles={}
@@ -28,9 +30,14 @@ static func stamina_factor(data: Dictionary,id: int) -> float:
 	return clampf(lowest/LOW_THRESHOLD,0.0,1.0)
 static func deprivation(data: Dictionary,id: int) -> float:
 	return 1.0-stamina_factor(data,id)
-static func depletion_damage(data: Dictionary,id: int) -> float:
-	var n=state(data,id)
-	return DEPLETION_DAMAGE_PER_SECOND if minf(n.hunger,n.hydration)<=0.0 else 0.0
+static func health_rate(data: Dictionary,id: int) -> float:
+	# The HUD defaults to full bars before binding. Only real needs can heal.
+	var n=data.get("nutrition",{}).get(str(id))
+	if n==null: return 0.0
+	var lowest=minf(n.hunger,n.hydration)
+	if lowest<=0.0: return -DEPLETION_DAMAGE_PER_SECOND
+	if data.stage in STAGES and lowest>=RECOVERY_THRESHOLD: return RECOVERY_HP_PER_SECOND
+	return 0.0
 static func restore_consumed(data: Dictionary,id: int,item: String):
 	# Other host mechanics may consume a stored ration before delivering it
 	# to a patient. Apply its ordinary benefit through this data owner once.

@@ -46,14 +46,21 @@ func deprivation_tick(delta: float):
 	if delta<=0 or not c.enabled or not c.active or c.game.phase!="playing" or not c.game.authority or c.paused or c.failure: return
 	if c.map_kind=="intake" and c.public.get("stage","") in ["intake","safe_night"]: return
 	if c.life_view.sleeping or c.five_day.night.protected_scene(): return
+	var now=c.survival.clock()
 	for p in c.game.players.values():
-		if p.downed or p.captured or p.death_until>c.survival.clock(): continue
+		if p.downed or p.captured or p.death_until>now: continue
 		if c.five_day.tv.cinematic_viewer(p.peer_id): continue
-		var amount=c.Nutrition.depletion_damage(c.model.data,p.peer_id)*delta
-		if amount<=0: continue
-		# Continuous metabolic loss is independent of contact-hit immunity.
-		# Do not spam impact audio, hit stun, or a disk save every physics frame.
-		p.health=maxf(0,p.health-amount)
+		var change=c.Nutrition.health_rate(c.model.data,p.peer_id)*delta
+		if change==0.0: continue
+		# Hit protection delays recovery, never starvation. The regular
+		# snapshot and autosave carry both changes without a save per frame.
+		if change>0.0:
+			if p.health<=0.0 or p.hurt_until>now: continue
+			var limit=p.max_health()
+			if p.health>=limit: continue
+			p.health=minf(limit,p.health+change)
+		else:
+			p.health=maxf(0.0,p.health+change)
 		if p.health<=0: down(p)
 		remember(p)
 func nutrition_protected_ids() -> Array:

@@ -45,6 +45,8 @@ func play_scene():
 		# Use the walked path across the guest's bedroom, clear of the TV.
 		var point=resident.position+Vector3(-.83,0,1.32)
 		p.position=point; p.target_pos=point; p.last_safe=point; p.velocity=Vector3.ZERO
+		# Keep both players below passive recovery to isolate the exact HP loan.
+		for id in game.players: c.Nutrition.state(c.model.data,id).hunger=40.0
 		c.model.data.supplies.defibrillator=0
 		c.sync_state()
 		write("placed")

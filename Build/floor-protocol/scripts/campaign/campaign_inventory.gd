@@ -148,8 +148,10 @@ func inventory_notes(key: String) -> String:
 	if key=="rattle": return "空瓶里装了两颗螺母。先绕过墙角，再朝别处扔；趁追来的人循声转头，蹲下走。"
 	if Catalog.DEFINITIONS.get(key,{}).has("heal"): return "受伤后右键使用。生命已满时，留给下次。"
 	if Catalog.Food.DEFINITIONS.has(key):
-		if key=="water": return "口渴时喝掉一瓶。喝空的瓶子可以做成响瓶，身上已有时不再多做。"
-		return "右键喝一碗。饱食和水分分别计算，多余的部分不保留。" if key=="food" else "右键吃掉一份。吃饱后，多余的部分不会储存。"
+		var recovery="饱食和水分都达到 %d 点时，\n每秒恢复 %s 点生命。"%[c.Nutrition.RECOVERY_THRESHOLD,c.Nutrition.RECOVERY_HP_PER_SECOND]
+		if key=="water": return "右键喝一瓶。身上没有响瓶时，会用空瓶做一个。\n"+recovery
+		var action="右键喝汤" if key=="food" else "右键食用"
+		return action+"，最多补到 100 点。\n"+recovery
 	if key.ends_with("_key"): return "住户交付的房门钥匙。前往对应房门使用，完成屋内委托后返回交接。"
 	var cargo=str(c.public.get("cargo",{}).get("item",""))
 	if key=="parcel" and cargo.begins_with("civic:"):
