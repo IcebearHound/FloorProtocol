@@ -87,6 +87,12 @@ func configure(lamps: Array[OmniLight3D],indoor_layer: int,tint: Color):
 		lamp.light_specular=.24
 		lamp.light_color=tint
 
+static func socket(mesh: Mesh,surface: int) -> Vector3:
+	var vertices: PackedVector3Array=mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
+	var bounds=AABB(vertices[0],Vector3.ZERO)
+	for v in vertices: bounds=bounds.expand(v)
+	return bounds.get_center()
+
 func bind_lens(map: Node3D,node: MeshInstance3D,key: String,diameter: float,mounts: Array[Transform3D],centers: Dictionary):
 	for surface in node.mesh.get_surface_count():
 		var original=node.get_active_material(surface) as BaseMaterial3D
@@ -97,11 +103,7 @@ func bind_lens(map: Node3D,node: MeshInstance3D,key: String,diameter: float,moun
 		node.set_surface_override_material(surface,lenses[key])
 		# The arm and lamp glass are offset from the pole, sometimes by
 		# more than a metre. Cache the actual light surface in mesh space.
-		if not centers.has(node.mesh):
-			var vertices: PackedVector3Array=node.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]
-			var bounds=AABB(vertices[0],Vector3.ZERO)
-			for v in vertices: bounds=bounds.expand(v)
-			centers[node.mesh]=bounds.get_center()
+		if not centers.has(node.mesh): centers[node.mesh]=socket(node.mesh,surface)
 		var at=map.to_local(node.to_global(centers[node.mesh]))
 		mounts.append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE*diameter),at))
 		break

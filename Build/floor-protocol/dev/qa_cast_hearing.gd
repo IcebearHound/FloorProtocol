@@ -14,6 +14,7 @@ class Walker extends Node3D:
 	var hopping=false
 	var velocity=Vector3.ZERO
 	var travel_speed=0.
+	func restrained() -> bool: return false
 	func near(goal: Vector3,r: float):
 		return global_position.distance_to(goal)<r
 

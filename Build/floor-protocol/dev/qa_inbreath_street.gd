@@ -99,6 +99,54 @@ func laundry():
 	await step(65)
 	check(c.public.five_day.done.has("admin"),"counter observation resumes")
 
+func alley():
+	var row=c.model.data.five_day.world.alley
+	await face(w.station_target("alley_panel").global_position)
+	await take("switch")
+	key(KEY_E)
+	await step(21)
+	print("INBREATH_SWITCH ",row," aim=",c.aim()," done=",c.model.data.five_day.done)
+	if not check(c.model.data.five_day.done.has("light"),"E throws the repaired breaker"): return
+	await face(c.ORIGIN+w.alley.START+Vector3.UP*1.32)
+	await step(155)
+	await take("turn")
+	await step(58)
+	var body=w.actors.alley_figure
+	check(row.lamps==3 and body.visible,"all lamps and the resident exposed")
+	await face(body.global_position+Vector3.UP*1.34)
+	await take("wires")
+	if "--no-light" in OS.get_cmdline_user_args():
+		var still=0
+		var hauling=0
+		for i in 375:
+			await step()
+			if not row.get("calling",false): continue
+			if body.moving: hauling+=1
+			elif body.global_position.distance_to(p.global_position)>1.6: still+=1
+			if p.restrained(): break
+		print("INBREATH_HAUL ",hauling," moving, ",still," suspended, ",row)
+		check(row.get("cut",0)==0 and hauling>12 and still>4,"the unlit attack alternates hauling with stillness")
+		check(p.health==75 and p.impact.kind=="alley","the pulled resident strikes through the normal contact window")
+		await step(63)
+		check(not p.restrained() and p.health==75,"free to flee before the next hit")
+		return
+	p.toggle_flashlight()
+	for i in 295:
+		await step()
+		if i==75: await take("holding")
+		if row.get("cut",0)==3: break
+	print("INBREATH_PULL ",row," lens=",p.effective_flashlight()," aim=",p.yaw," pos=",body.position)
+	check(row.get("cut",0)==3 and not row.get("loose",false),"sustained flashlight cuts all three wires")
+	var at=body.global_position
+	p.toggle_flashlight()
+	await step(95)
+	await take("free")
+	check(body.global_position.distance_to(at)<.07 and p.health==100,"no last hit after letting the beam go")
+	check(not w.alley.safe_team(),"recognition never substitutes for leaving the lane")
+	c.rehouse_player(1,w.approach("shop_safe"))
+	await step(118)
+	check(c.public.five_day.done.has("escape"),"the actual road clears the danger")
+
 func run():
 	root.unfocusable=true
 	visual=DisplayServer.get_name()!="headless"
@@ -121,6 +169,7 @@ func run():
 		await step(12)
 		match episode:
 			"Laundry": await laundry()
+			"Alley": await alley()
 			_: check(false,"unknown episode")
 	game.return_menu()
 	game.queue_free()

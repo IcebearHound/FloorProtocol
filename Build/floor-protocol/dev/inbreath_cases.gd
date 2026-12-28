@@ -8,7 +8,7 @@ static func place(c,episode: String):
 	w.air.reset()
 	f.world.actors={}
 	var id=c.game.local_player.peer_id
-	var event={"Laundry":"D2-02"}[episode]
+	var event={"Laundry":"D2-02","Alley":"D2-04"}[episode]
 	w.Rules.enter(c.model,event)
 	c.public=c.model.public_view()
 	w.initialize_event()
@@ -22,6 +22,11 @@ static func place(c,episode: String):
 			w.laundry.effect(event,"load",{"id":id})
 			here=w.approach("laundry_dryer")
 			facing=w.station_target("laundry_dryer").global_position
+		"Alley":
+			f.done={"call":true,"isolate":true,"module":true,"cover":true}
+			f.world.alley.step=3
+			here=w.approach("alley_panel")
+			facing=w.station_target("alley_panel").global_position
 	c.rehouse_player(id,here)
 	var p=c.game.local_player
 	var direction=facing-here-Vector3.UP*1.52

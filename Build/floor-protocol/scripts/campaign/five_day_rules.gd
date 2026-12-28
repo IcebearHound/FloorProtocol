@@ -602,7 +602,9 @@ static func task_instruction(data: Dictionary,task: Dictionary,peer: int) -> Str
 		if courier.get("phase","")=="backing_off": return "等他退到台阶外"
 	if f.event=="D2-04" and f.done.has("light") and not f.done.has("escape"):
 		var actor=f.get("world",{}).get("actors",{}).get("alley_figure",{})
+		if int(f.get("world",{}).get("alley",{}).get("cut",0))>=3: return "全员到便利店外的大路集合"
 		if actor.get("phase","") in ["wall","turn"]: return "看巷子尽头的第三盏灯"
+		if float(f.get("world",{}).get("alley",{}).get("burn",0.))>.02 and not f.world.alley.get("loose",false): return "别挪开光束！"
 		if f.done.has("wedge"): return "别停，跑到便利店外！"
 	if f.event=="D5-05":
 		var platform=f.get("world",{}).get("false_platform",{})
@@ -1078,6 +1080,12 @@ static func valid(value: Variant) -> bool:
 	if not Tape.valid(value.get("night_line",{})): return false
 	if value.has("world") and not value.world is Dictionary: return false
 	if value.get("world",{}).get("backwash","") not in ["","dry","wet"]: return false
+	var alley=value.get("world",{}).get("alley",{})
+	if not alley is Dictionary: return false
+	var cut=alley.get("cut",0)
+	var heat=alley.get("burn",0)
+	if not (cut is int or cut is float) or not is_finite(cut) or cut<0 or cut>3 or int(cut)!=cut: return false
+	if not (heat is int or heat is float) or not is_finite(heat) or heat<0 or heat>1: return false
 	if value.get("world",{}).has("rain") and not preload("res://scripts/campaign/rain_rules.gd").valid(value.world.rain): return false
 	if not preload("res://scripts/campaign/drum_rhythm.gd").valid(value.get("world",{}).get("laundry",{})): return false
 	if value.get("world",{}).has("intrusion"):

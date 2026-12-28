@@ -2,6 +2,7 @@ extends RefCounted
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 const Street=preload("res://scripts/campaign/dusk_lamps.gd")
 const Saddle=preload("res://scripts/campaign/alley_saddle.gd")
+const Strings=preload("res://scripts/campaign/lamp_strings.gd")
 const PAD="five_alley_pad"
 const ONSITE="D2-04/onsite"
 const TIP_ID="D2-04/zhou_fence"
@@ -23,6 +24,7 @@ var w:
 var c
 var props: Node3D
 var lamps=[]
+var strings=Strings.new()
 var lenses: Array[BaseMaterial3D]=[]
 var hinges=[]
 var fittings: Node3D
@@ -75,6 +77,7 @@ func setup(world):
 		for i in 3:
 			var mesh=source.duplicate(); props.add_child(mesh); mesh.global_transform=source.global_transform
 			mesh.global_position+=c.ORIGIN+Space.point(c,"B05",Vector3(29.4,.15,-83-i*4.3))-base
+			var socket=c.ORIGIN+Space.point(c,"B05",Vector3(27.7,4.8,-83-i*4.3))
 			# Prepared and direct map loads duplicate the pole at different
 			# times. The reveal needs its own switched glass either way.
 			for surface in mesh.mesh.get_surface_count():
@@ -82,9 +85,11 @@ func setup(world):
 				if lens is BaseMaterial3D and lens.resource_name==Street.STREET_GLASS:
 					lens=lens.duplicate(); lens.emission_energy_multiplier=0.
 					mesh.set_surface_override_material(surface,lens)
+					socket=mesh.to_global(Street.socket(mesh.mesh,surface))
 					lenses.append(lens)
 					break
 			var light=OmniLight3D.new(); props.add_child(light); light.position=Space.point(c,"B05",Vector3(27.7,4.8,-83-i*4.3)); light.omni_range=7; light.light_energy=2; light.light_color=Color("ffe3b5"); lamps.append(light)
+			strings.record(mesh,c.ORIGIN+Space.point(c,"B05",Vector3(29.4,.15,-83-i*4.3)),light,socket)
 	var lib=preload("res://scripts/asset_library.gd").new()
 	for side in 2:
 		var hinge=Node3D.new(); props.add_child(hinge); hinge.position=GATE+Vector3(-3.35 if side==0 else 3.35,0,0); hinges.append(hinge)
@@ -96,6 +101,7 @@ func setup(world):
 		var collision=CollisionShape3D.new(); collision.shape=BoxShape3D.new(); collision.shape.size=Vector3(3.35,2.25,.12); collision.position=Vector3(sign*1.675,1.125,0); body.add_child(collision)
 
 func restore():
+	strings.restore()
 	pad=null; focus=null
 	lenses.clear()
 	for item in decoration_collisions:
@@ -292,8 +298,10 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		body.rotation.y=lerp_angle(-PI/2,0,clampf(turning/1.2,0,1))
 		if turning>=1.8:
 			state.phase="pursuit"; state.until=now+.6
-			preload("res://scripts/campaign/five_day_story_feedback.gd").record(c.model,"D2-04","chase_call","",{"id":int(state.target)},"alley_light")
+			s["pull_at"]=now+.6
 	elif state.phase=="pursuit":
+		if body.position.z>=GATE.z-.6: s["loose"]=true
+		if not s.get("loose",false) and Strings.tick(self,body,s,now,delta): return
 		var p=c.game.players.get(int(state.target))
 		if not body.pursuit.exposed(p):
 			for candidate in c.game.players.values():
@@ -334,7 +342,13 @@ func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):
 		if body.near(corner,.4) or Space.legacy(c,"B05",body.position).z>= -73: state["exit_corner_passed"]=true
 		if not state.get("exit_corner_passed",false) and Space.legacy(c,"B05",body.position).z< -73 and Space.legacy(c,"B05",p.position-c.ORIGIN).z> -73: target=corner
 		elif Space.legacy(c,"B05",body.position).z< -63 and Space.legacy(c,"B05",p.position-c.ORIGIN).z> -63: target=c.ORIGIN+Space.point(c,"B05",Vector3(24,.16,-62))
-		body.travel_speed=3.85
+		body.travel_speed=3.85 if s.get("loose",false) else Strings.speed(s,now)
+		if body.travel_speed<.05:
+			body.pursuit.present_target(c,body,p,1.4)
+			return
+		if not s.get("calling",false):
+			s["calling"]=true
+			preload("res://scripts/campaign/five_day_story_feedback.gd").record(c.model,"D2-04","chase_call","",{"id":int(state.target)},"alley_light")
 		if Space.legacy(c,"B05",body.position).z< -63: body.move_direct(target,delta)
 		else: body.travel(c,target,delta)
 		body.pursuit.present_target(c,body,p,1.4)
@@ -393,6 +407,7 @@ func visuals():
 		# used to swing the shoes off the ground.
 		body.avatar.model.rotation.z=-.14*sin(PI*recoil)
 		fittings.passage(self,body,state,s,float(c.public.total_time))
+		strings.present(self,body,state,s,float(c.public.total_time))
 
 func dialogue(task: String) -> String:
 	match task:

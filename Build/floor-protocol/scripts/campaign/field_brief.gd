@@ -85,7 +85,13 @@ static func story(f: Dictionary,focus: String="") -> Array:
 		"D2-04":
 			if d.has("escape"): return ["回家休整","已经甩开追兵，后巷不宜久留。"]
 			if d.has("wedge"): return ["逃出后巷","铁门只能挡一会儿。"]
-			if d.has("light"): return ["离开后巷","灯亮了，巷子尽头有人影。"]
+			if d.has("light"):
+				var alley=f.get("world",{}).get("alley",{})
+				var cut=int(alley.get("cut",0))
+				if cut>=3: return ["灯线断了","她动不了了。穿过铁门去大路。"]
+				if alley.get("loose",false): return ["离开后巷","她挣开了。别让她追上！"]
+				if int(alley.get("lamps",0))<3: return ["离开后巷","灯亮了，巷子尽头有人影。"]
+				return ["路灯在牵着她走","用手电照住她，照断灯线 %d / 3\n或直接穿过铁门。"%cut]
 			if d.has("call"): return ["修复后巷路灯","周师傅走不开，只能电话指导。"]
 			return ["弄清报修情况","刚充好电，周师傅就打来电话。"]
 		"D3-01":
