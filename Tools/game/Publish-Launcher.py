@@ -1,5 +1,6 @@
 """Build the Icebear channel from the same tested Windows ZIP. Offline by default."""
 import argparse
+import base64
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from datetime import date
@@ -16,6 +17,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 KIT = HERE / "icebear"
+QQ_FEED = "repos/IcebearHound/icebear-launcher/contents/qq-flash.json?ref=main"
 spec = importlib.util.spec_from_file_location("release", HERE / "Publish-GameRelease.py")
 release = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(release)
@@ -112,6 +114,18 @@ def details(version, commit, notes, count, checksum, stable):
     return dict(tag_name="floor-" + version, name=title, body=body, target_commitish=commit, prerelease=not stable)
 
 
+def check_qq_version(version):
+    """A QQ-only build may already be installed even if it has no floor-* tag."""
+    record = release.request("GET", QQ_FEED)
+    feed = json.loads(base64.b64decode(record["content"]))
+    require(feed["schema"] == 1, "Check the launcher QQ Flash feed format")
+    floor = feed["games"].get("floor", {})
+    if floor.get("url") or (floor.get("direct") or {}).get("url"):
+        offered = floor["version"]
+        require(version_key(version) > version_key(offered),
+                f"QQ Flash already offers {offered}; choose a higher launcher version")
+
+
 def find_channel(tag, mode):
     key = version_key(tag.removeprefix("floor-"))
     page, match = 1, None
@@ -139,6 +153,8 @@ def deliver(info, paths, hashes, mode, workers):
     require(mode == "verify" or meta["permissions"]["push"], "Need repository write access")
     target = release.check_refs(tag, commit)
     row = find_channel(tag, mode)
+    if mode in ("stage", "publish") and (not row or row["draft"]):
+        check_qq_version(tag.removeprefix("floor-"))
     if not row:
         require(mode == "stage" and not target, "Stage and test a new draft first")
         row = release.request("POST", release.API, draft=True, **info)

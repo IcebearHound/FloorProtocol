@@ -1,5 +1,7 @@
 """Offline Icebear integration tests. No real player, GitHub writes or shared caches."""
+import base64
 import importlib.util
+import json
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,6 +14,11 @@ release = channel.release
 VERSION = "2026.12.27.14"
 GAME = {"version": "0.14.0-dev.20261227", "protocol": 101}
 NOTES = "本层须知 · 0.14.0-dev.20261227\n开发预览版 · 联机协议 101。巡线。"
+
+
+def qq_record(version, url="https://qfile.qq.com/test"):
+    feed = dict(schema=1, games=dict(floor=dict(version=version, url=url)))
+    return dict(content=base64.b64encode(json.dumps(feed).encode()).decode())
 
 
 class LauncherTests(unittest.TestCase):
@@ -75,6 +82,16 @@ class LauncherTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "higher version"):
                 channel.find_channel("floor-" + VERSION, "stage")
 
+    def test_qq_only_build_counts_as_installed(self):
+        with patch.object(release, "request", return_value=qq_record("2026.12.28.17")):
+            for version in ("2026.12.28.9", "2026.12.28.17"):
+                with self.assertRaisesRegex(ValueError, "QQ Flash already offers"):
+                    channel.check_qq_version(version)
+            channel.check_qq_version("2026.12.28.18")
+            channel.check_qq_version("2026.12.29.1")
+        with patch.object(release, "request", return_value=qq_record(VERSION, url="")):
+            channel.check_qq_version(VERSION)
+
     def test_draft_only_upload_and_idempotent_publish(self):
         paths = {name: self.root / name for name in ("floor.json", "part-0000.ibp")}
         for p in paths.values():
@@ -83,8 +100,12 @@ class LauncherTests(unittest.TestCase):
         info = channel.details(VERSION, "a" * 40, NOTES, 1, hashes["floor.json"], False)
         row = dict(id=25, html_url="test", assets=[])
         history = []
+        offered = VERSION
 
         def api(method, url, **payload):
+            if url == channel.QQ_FEED:
+                self.assertEqual(method, "GET")
+                return qq_record(offered)
             if method == "POST":
                 history.append("draft")
                 row.update(payload)
@@ -115,6 +136,10 @@ class LauncherTests(unittest.TestCase):
                 patch.object(channel.subprocess, "run", side_effect=upload):
             run("check")
             remote.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "QQ Flash already offers"):
+                run("stage")
+            self.assertEqual(history, [])
+            offered = "2026.12.27.9"
             with self.assertRaises(ValueError):
                 run("publish")
             run("stage")
@@ -129,7 +154,13 @@ class LauncherTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "Different remote"):
                     run(mode)
             item["digest"] = "sha256:" + hashes[item["name"]]
+            offered = VERSION
+            with self.assertRaisesRegex(ValueError, "QQ Flash already offers"):
+                run("publish")
+            self.assertTrue(row["draft"])
+            offered = "2026.12.27.9"
             run("publish")
+            offered = VERSION
             run("verify")
             run("publish")
             with self.assertRaisesRegex(ValueError, "public release"):
