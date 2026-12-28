@@ -24,6 +24,9 @@ var hud: CanvasLayer
 var sound: Node
 var campaign: Node
 var field_pad
+var field_mouse=preload("res://scripts/field_mouse.gd").new()
+var tap_to_study=false
+var reverse_belt=false
 var pointer=preload("res://scripts/pointer_policy.gd").new()
 var display_settings=preload("res://scripts/display_settings.gd").new()
 var campaign_loading=preload("res://scripts/campaign/loading_screen.gd").new()
@@ -135,6 +138,7 @@ func request_quit():
 		return
 	if quitting: return
 	if field_pad: field_pad.stop()
+	field_mouse.clear()
 	var previous_phase=phase
 	var previous_process_mode=process_mode
 	quitting=true; phase="closing"; process_mode=Node.PROCESS_MODE_DISABLED
@@ -178,6 +182,7 @@ func _ready():
 	qa_mode=boot_args.has("--qa") or boot_args.has("--net-test")
 	storage.game=self
 	pointer.setup(self)
+	get_window().focus_exited.connect(field_mouse.clear)
 	_register_inputs()
 	preload("res://scripts/sound.gd").ensure_buses()
 	_load_settings()
@@ -407,6 +412,9 @@ func _load_settings(path: String="user://preferences.cfg"):
 		subtitle_size=int(config.get_value("accessibility","subtitle_size",0))
 		dark_subtitles=bool(config.get_value("accessibility","dark_subtitles",false))
 		head_bob=config.get_value("control","head_bob",true)
+		field_mouse.load_settings(config)
+		tap_to_study=bool(config.get_value("control","tap_to_study",false))
+		reverse_belt=bool(config.get_value("control","reverse_belt",false))
 		tap_to_run=bool(config.get_value("control","tap_to_run",false))
 		tap_to_crouch=bool(config.get_value("control","tap_to_crouch",false))
 		horror_fx=config.get_value("graphics","horror_fx",true)
@@ -452,6 +460,9 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("accessibility","subtitle_size",subtitle_size)
 	config.set_value("accessibility","dark_subtitles",dark_subtitles)
 	config.set_value("control","head_bob",head_bob)
+	field_mouse.write_settings(config)
+	config.set_value("control","tap_to_study",tap_to_study)
+	config.set_value("control","reverse_belt",reverse_belt)
 	config.set_value("control","tap_to_run",tap_to_run)
 	config.set_value("control","tap_to_crouch",tap_to_crouch)
 	config.set_value("graphics","horror_fx",horror_fx)
@@ -918,6 +929,9 @@ func _input(event):
 		field_pad=load("res://scripts/field_pad.gd").new()
 		field_pad.name="FieldPad"; add_child(field_pad); field_pad.setup(self)
 	if field_pad and field_pad.input(event):
+		get_viewport().set_input_as_handled()
+		return
+	if field_mouse.input(self,event):
 		get_viewport().set_input_as_handled()
 		return
 	if campaign_loading.busy or campaign_loading.foreground_claimed:

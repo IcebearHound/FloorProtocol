@@ -6,6 +6,7 @@ const STUDY_PACE=.54
 const IN_TIME=.24
 const OUT_TIME=.16
 var held=false
+var latched=false
 var phase=0.
 var scale=1.
 var plain=0.
@@ -18,14 +19,16 @@ func press(p,event: InputEventMouseButton) -> bool:
 	if event.button_index!=MOUSE_BUTTON_LEFT: return false
 	if not event.pressed:
 		var owned=held
-		held=false
+		if not latched: held=false
 		return owned
 	if not allowed(p): return false
-	held=true
+	latched=not held and p.game.tap_to_study and not event.has_meta(&"field_pad")
+	held=latched or not p.game.tap_to_study or event.has_meta(&"field_pad")
 	return true
 
 func hint(p,verb="按住细看") -> String:
-	return "[ 鼠标左键 ] "+verb if is_instance_valid(p) and not held and phase==0. and allowed(p) else ""
+	if not is_instance_valid(p) or held or phase!=0. or not allowed(p): return ""
+	return "[ 鼠标左键 ] "+(verb.replace("按住","点按") if p.game.tap_to_study else verb)
 
 # Step lightly at full magnification. Use the optical travel itself: no
 # second toggle or deceleration timer left behind on sprint or pause.
@@ -33,7 +36,7 @@ func footing() -> float:
 	return lerpf(STUDY_PACE,1.,inverse_lerp(1./POWER,1.,scale))
 
 func reset():
-	held=false
+	held=false; latched=false
 	phase=0.; scale=1.; projected=0.
 
 # Undo only this lens before a scripted pose (chair, cabinet, rescue,
@@ -46,7 +49,7 @@ func unwind(p):
 		projected=0.
 	if not allowed(p):
 		reset(); return
-	if held and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): held=false
+	if held and not latched and not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT): held=false
 
 func apply(p,delta: float,running: bool):
 	if not held and phase==0.: return

@@ -60,6 +60,7 @@ func refresh():
 	queue_redraw()
 
 func verb(pair: Array) -> String:
+	if pair[0]=="鼠标左键" and game.tap_to_study and not held.has(KEY_ALT): return "点按细看"
 	if pair[0]=="X / Z" and not game.paper_pranks: return "互坑已关"
 	if pair[0]=="鼠标左键" and held.has(KEY_ALT) and entries.has(["Alt","回头看"]): return "转向身后"
 	if pair[0]=="Ctrl": return "点按蹲下" if game.tap_to_crouch else "按住蹲下"

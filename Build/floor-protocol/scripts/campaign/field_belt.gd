@@ -74,7 +74,8 @@ static func allowed(c,p) -> bool:
 
 func turn(inv,event: InputEventMouseButton,now: int) -> bool:
 	if not event.pressed or event.alt_pressed or event.ctrl_pressed or event.meta_pressed or event.shift_pressed: return false
-	return advance(inv,1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1,event.factor if event.factor>0. else 1.,now)
+	var step=1 if event.button_index==MOUSE_BUTTON_WHEEL_DOWN else -1
+	return advance(inv,-step if inv.c.game.reverse_belt else step,event.factor if event.factor>0. else 1.,now)
 
 func advance(inv,step: int,clicks: float,now: int) -> bool:
 	var p=inv.c.game.local_player

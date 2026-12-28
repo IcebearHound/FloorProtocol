@@ -56,6 +56,9 @@ class Session extends Node:
 	var walking_fov=VIEW_DEFAULT
 	var head_bob=true
 	var invert_y=false
+	var field_mouse=preload("res://scripts/field_mouse.gd").new()
+	var tap_to_study=false
+	var reverse_belt=false
 	var tap_to_run=false
 	var tap_to_crouch=false
 	var pad_speed=1.
@@ -171,7 +174,7 @@ func pause_layout(g):
 		Settings.action(actions,title,g.close_modal)
 	await settle()
 	check(frame.find_child("KeyDeck",true,false).accessibility_name.contains("Z 扇巴掌"),"active host's keyboard guide includes pranks")
-	for index in [0,1,2,3,4,5,6]:
+	for index in [0,1,2,3,4,5,8,6]:
 		await click(frame.find_child("SettingsTab"+str(index),true,false))
 		var pages=frame.find_child("SettingsPages",true,false)
 		var current=pages.get_node(Settings.PAGES[index])

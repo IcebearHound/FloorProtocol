@@ -391,6 +391,7 @@ func key(code: int,pressed: bool):
 
 func lens(pressed: bool,code: int):
 	var ev=InputEventMouseButton.new()
+	ev.set_meta(&"field_pad",true)
 	ev.device=DEVICE; ev.button_index=MOUSE_BUTTON_RIGHT if code==SHOVE else MOUSE_BUTTON_LEFT; ev.pressed=pressed
 	ev.position=game.get_viewport().get_visible_rect().size*.5; ev.global_position=ev.position
 	Input.parse_input_event(ev)

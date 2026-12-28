@@ -157,8 +157,8 @@ static func display_rows(parent: Control,g,compact=false):
 	if not compact: label(parent,"窗口化全屏使用桌面分辨率 · F11 切换全屏 / 窗口",14,true)
 
 const Monitor=preload("res://scripts/settings_monitor.gd")
-const TABS=["声音","显示","控制","字幕","画面","光影","手柄","现场"]
-const PAGES=["AudioPage","GraphicsPage","ControlsPage","SubtitlesPage","DetailPage","LightingPage","PadPage","DutyPage"]
+const TABS=["声音","显示","控制","字幕","画面","光影","手柄","现场","鼠标"]
+const PAGES=["AudioPage","GraphicsPage","ControlsPage","SubtitlesPage","DetailPage","LightingPage","PadPage","DutyPage","MousePage"]
 const INTRO=[
 	"试听只在本机播放。",
 	"调到刚好能辨认暗部掌纹。",
@@ -167,7 +167,8 @@ const INTRO=[
 	"切换预设会重置图形和光影，不影响 FSR 2.2。",
 	"室外掉帧时，先缩短阴影距离。",
 	"按键试亮。也可以用鼠标拖动摇杆。",
-	""
+	"",
+	"按侧键试灯。维修回放时，后侧键仍可放大。"
 ]
 
 static func selector(parent: Control,title: String,key: String,items: Array,selected: int,callback: Callable,scope: Monitor,hint: String,cost: String="") -> OptionButton:
@@ -349,6 +350,21 @@ static func detail_pages(image: Control,light: Control,g,scope: Monitor,bar: HBo
 	scope.guide(film,"恐怖画面滤镜","关闭后停用红灯闪动和监控干扰。")
 	refresh.call()
 
+static func mouse_page(parent: Control,g,scope: Monitor,deck: Control):
+	var station=preload("res://scripts/mouse_station.gd").new()
+	station.attach(parent,g.field_mouse)
+	for i in 2:
+		var change=func(selected):
+			g.field_mouse.keys[i]=g.field_mouse.KEYS[selected]
+			station.update_names()
+			g.save_settings()
+		selector(parent,["后侧键  4","前侧键  5"][i],"thumb_"+str(i),g.field_mouse.TITLES,g.field_mouse.KEYS.find(g.field_mouse.keys[i]),change,scope,"现场按住与原键等效。提示仍显示原键。")
+	var study=toggle_row(parent,"点按细看",g,"tap_to_study")
+	study.toggled.connect(func(_on): deck.refresh())
+	scope.guide(study,"点按细看","街上点一下左键拉近，再点恢复。奔跑时自动松开。")
+	var reverse=toggle_row(parent,"换手反向",g,"reverse_belt")
+	scope.guide(reverse,"换手反向","只改变滚轮切换快捷格的方向。")
+
 static func pad_page(scroll: ScrollContainer,instruments: VBoxContainer,options: Control,g):
 	var panel=scroll.get_child(0)
 	panel.add_theme_constant_override("separation",12)
@@ -424,7 +440,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	var tab_buttons={}
 	var tab_pages={}
 	var group=ButtonGroup.new()
-	var order=[4,1,5,0,2,6,3]
+	var order=[4,1,5,0,2,8,6,3]
 	var landing=7 if chapter else 0
 	if chapter: order.push_front(landing)
 	for i in order:
@@ -438,7 +454,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 		page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		page.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		if i==3: page.alignment=BoxContainer.ALIGNMENT_CENTER
-		page.add_theme_constant_override("separation",[12,8,5,22,5,8,12,0][i])
+		page.add_theme_constant_override("separation",[12,8,5,22,5,8,12,0,10][i])
 		scroll.add_child(page)
 		scroll.visible=i==landing
 		tab_pages[i]=scroll
@@ -541,6 +557,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	Appearance.Sweep.new().attach(scope.instruments,tab_pages[2],response,view,options.find_child("Toggle_invert_y",true,false),g.VIEW_DEFAULT,deck.entries.any(func(row): return row[0]=="鼠标左键"))
 	for movement in ["Toggle_tap_to_run","Toggle_tap_to_crouch"]:
 		options.find_child(movement,true,false).toggled.connect(func(_on): deck.refresh())
+	mouse_page(tab_pages[8].get_child(0),g,scope,deck)
 	pad_page(tab_pages[6],scope.instruments,options,g)
 	var key_guide=VBoxContainer.new(); key_guide.add_theme_constant_override("separation",3); controls.add_child(key_guide)
 	key_guide.hide()

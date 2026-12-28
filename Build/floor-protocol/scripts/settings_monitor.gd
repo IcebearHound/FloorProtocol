@@ -134,7 +134,7 @@ func page(index: int,hint: String,pages: Control):
 	if index==7:
 		explain("","","")
 		return
-	symbol.texture=Plate.Glyphs.icon(["声音","显示与亮度","操作与辅助","字幕大小","画质","街区阴影","手柄"][index])
+	symbol.texture=Plate.Glyphs.icon(["声音","显示与亮度","操作与辅助","字幕大小","画质","街区阴影","手柄","","操作与辅助"][index])
 	explain(hint,"","")
 
 func explain(details: String,load_hint: String,subject: String):
