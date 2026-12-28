@@ -75,5 +75,6 @@ static func valid(data: Dictionary) -> bool:
 		for n in rec.park:
 			if not (n is float or n is int) or not is_finite(n): return false
 		var at=decode(rec.park)
-		if absf(at.x)>260 or absf(at.z)>260 or at.y<-.6 or at.y>1. or absf(rec.park[3])>PI+.001: return false
+		# PlantedTerrain_01 crests at 1.1444 m plus the 4 mm wheel offset.
+		if absf(at.x)>260 or absf(at.z)>260 or at.y<-.6 or at.y>1.15 or absf(rec.park[3])>PI+.001: return false
 	return true

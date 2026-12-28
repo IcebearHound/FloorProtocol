@@ -8,6 +8,7 @@ var key=""
 var motor=false
 var body: StaticBody3D
 var footprint: AABB
+var visuals: Node3D
 var model: Node3D
 var frame: Transform3D
 var next_frame: Transform3D
@@ -58,7 +59,8 @@ func build(chapter,kind: String,initial: Transform3D,kit: Node3D):
 	model.owner=null
 	for child in model.find_children("*","Node",true,false): child.owner=model
 	kit.remove_child(model)
-	body.add_child(model)
+	visuals=Node3D.new(); visuals.name="RideVisuals"
+	body.add_child(visuals); visuals.add_child(model)
 	if motor:
 		steering=model.get_node("Steering")
 		front=steering.get_node("Front"); rear=model.get_node("Rear")
@@ -145,7 +147,7 @@ func ground_shadow():
 	var shadow=MeshInstance3D.new()
 	shadow.name="TyreContacts"; shadow.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shadow.visibility_range_end=30.; shadow.mesh=builder.commit(); shadow.material_override=mat
-	body.add_child(shadow)
+	visuals.add_child(shadow)
 
 static func patch(builder: SurfaceTool,at: Vector2,size: Vector2,opacity: float):
 	builder.set_color(Color(.024,.026,.03,opacity))
@@ -182,6 +184,7 @@ func command(move: Vector2,sprinting: bool,braking: bool):
 	boost=sprinting; holding=braking
 
 func advance(road,dt: float):
+	if dt<=0.: return
 	bump=maxf(0.,bump-dt)
 	input_age+=dt
 	var forced=parking or input_age>.34
@@ -195,21 +198,55 @@ func advance(road,dt: float):
 		var distance=motion.integrate(step,Vector2.ZERO if forced else stick,boost,forced or holding,motor and seats[1]!=0)
 		if motion.cut>0.: clean=false
 		if absf(distance)<.000001 and yaw==motion.yaw: continue
-		var at=frame.origin+Vector3.FORWARD.rotated(Vector3.UP,motion.yaw)*distance
-		var result=road.candidate(motor,at,motion.yaw,ignore,frame.origin)
+		var travel=Vector3.FORWARD.rotated(Vector3.UP,motion.yaw)*distance
+		var result=road.candidate(motor,frame.origin+travel,motion.yaw,ignore,frame.origin,frame.basis)
 		if not result.origin.is_finite():
-			# Near a wall the other steering direction or a straight reverse
-			# may still fit. Never pivot through a blocked front wheel.
-			if absf(distance)>.0001 and yaw!=motion.yaw:
-				at=frame.origin+Vector3.FORWARD.rotated(Vector3.UP,yaw)*distance
-				result=road.candidate(motor,at,yaw,ignore,frame.origin)
-			motion.yaw=yaw
+			# With feet down the corner of the box needs a few centimetres
+			# of room to rotate away from a flush wall. Walk it out by at most
+			# the tip's angular travel, without adding mileage or wheel spin.
+			if absf(distance)<.0001 and yaw!=motion.yaw:
+				if road.normal!=Vector3.ZERO:
+					var room=absf(angle_difference(yaw,motion.yaw))*(1.21 if motor else .52)
+					var at=frame.origin+road.normal*room
+					result=road.candidate(motor,at,motion.yaw,ignore,frame.origin,frame.basis)
+				if result.origin.is_finite(): frame=result
+				else: motion.yaw=yaw
+				motion.roll=roll
+				continue
+			# The fork can catch a wall even when a straight retreat fits.
+			if yaw!=motion.yaw:
+				motion.yaw=yaw
+				travel=Vector3.FORWARD.rotated(Vector3.UP,yaw)*distance
+				result=road.candidate(motor,frame.origin+travel,yaw,ignore,frame.origin,frame.basis)
+			if not result.origin.is_finite() and road.normal!=Vector3.ZERO:
+				result=glide(road,travel,signf(distance),step,ignore)
 			if not result.origin.is_finite():
 				if old_speed>3.: clean=false
-				motion.stop(); motion.roll=roll; bump=.84
+				motion.stop(); motion.roll=roll; bump=.64
 				break
+			# Never credit blocked throttle or the outward correction as travel.
+			var progress=(result.origin-frame.origin).dot(travel.normalized())
+			distance=signf(distance)*clampf(progress,0.,absf(distance))
+			motion.roll=fposmod(roll+distance,TAU*10.56)
 		frame=result
 		meters=minf(9999.,meters+absf(distance))
+		if absf(motion.speed)>1.: bump=0.
+
+func glide(road,travel: Vector3,direction: float,step: float,ignore: Array[RID]) -> Transform3D:
+	var normal=road.normal
+	var along=travel.slide(normal)
+	# A head-on impact must stop. On a scrape, ease the bars parallel to
+	# the obstacle and re-test the entire slide (including the other end).
+	if along.length_squared()<travel.length_squared()*.14: return road.BLOCKED
+	var at=frame.origin+along+normal*minf(.006,travel.length()*.3)
+	var heading=along*direction
+	var yaw=rotate_toward(motion.yaw,atan2(-heading.x,-heading.z),step*1.85)
+	var next=road.candidate(motor,at,yaw,ignore,frame.origin,frame.basis)
+	if next.origin.is_finite(): motion.yaw=yaw
+	else: next=road.candidate(motor,at,motion.yaw,ignore,frame.origin,frame.basis)
+	if next.origin.is_finite():
+		motion.speed*=exp(-step*3.5*absf(normal.dot(travel.normalized())))
+	return next
 
 func snapshot() -> Array:
 	return [frame,seats.duplicate(),generation,motion.speed,motion.steer,motion.bank,motion.pitch,motion.tilt,motion.brake,motion.cut,meters,clean,bump,parking]
@@ -233,8 +270,9 @@ func interpolate(dt: float):
 	motion.roll+=motion.speed*dt
 
 func display(suspended: bool):
-	body.global_transform=frame
+	if body.global_transform!=frame: body.global_transform=frame
 	var active=seats[0]!=0
+	if not active or suspended: visuals.transform=Transform3D.IDENTITY
 	if motor:
 		model.rotation.z=-motion.bank
 		steering.basis=Basis(Vector3(0,.86,.51).normalized(),-motion.steer*lerpf(.36,.065,smoothstep(0.,10.,absf(motion.speed))))

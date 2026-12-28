@@ -13,6 +13,13 @@ static func start(p,v,seat: int) -> Dictionary:
 	p.avatar.visible=true; p.avatar.locomotion="idle"; p.avatar.moving=false
 	if p.local:
 		rec.view_mask=p.camera.cull_mask
+		rec.ray=PhysicsRayQueryParameters3D.new()
+		# Riders are already on the player layer outside the scenery mask.
+		rec.ray.collision_mask=9
+		rec.ray.exclude=[v.body.get_rid()]
+		rec.gap=0.; rec.eye=false; rec.height=v.frame.origin.y
+		rec.chase=p.camera.global_transform; rec.sample=v.frame
+		rec.input=Vector2.ZERO; rec.sprint=false
 		if v.motor: rec.pitch=-.36
 		p.arm_motion.conceal(); p.lamp.visible=false; p.pace.reset()
 	return rec
@@ -25,6 +32,8 @@ static func restore(p,rec: Dictionary,at: Vector3):
 	p.pitch=-.09; p.face_yaw(p.yaw); p.flashlight=rec.flash
 	if p.local:
 		p.consume_jump(); p.camera.cull_mask=rec.view_mask
+		p.camera.fov=p.game.walking_fov
+		if is_instance_valid(rec.v.visuals): rec.v.visuals.transform=Transform3D.IDENTITY
 		p.camera.position=Vector3.UP*1.61; p.camera.rotation=Vector3(p.pitch,0,0)
 		p.game.sound.effect("step",-21.,1.06)
 		p.update_avatar_shadows()
@@ -37,24 +46,26 @@ static func look(p,rec: Dictionary,motion: Vector2):
 static func place(p,rec: Dictionary,dt: float):
 	var v=rec.v
 	rec.time+=dt
-	p.global_position=v.frame.origin+v.frame.basis.z*(.72 if rec.seat==1 else .26 if v.motor else 0.)
+	var seat=v.frame.origin+v.frame.basis.z*(.72 if rec.seat==1 else .26 if v.motor else 0.)
+	if p.global_position!=seat: p.global_position=seat
 	p.target_pos=p.position; p.yaw=v.motion.yaw; p.target_yaw=p.yaw
 	p.face_yaw(p.yaw); p.velocity=Vector3.ZERO; p.collision_mask=0
 	p.traversing=true; p.avatar.visible=true
 	if not p.local: return
 	p.update_stamina(dt,false)
-	p.arm_motion.conceal(); p.lamp.visible=false
 	rec.delay=maxf(0.,rec.delay-dt)
 	if rec.delay<=0. and absf(v.motion.speed)>1.:
 		rec.orbit=lerp_angle(rec.orbit,0.,1.-exp(-4.6*dt))
 		rec.pitch=lerpf(rec.pitch,-.345 if v.motor else -.268,1.-exp(-2.5*dt))
 	var face=Basis(Vector3.UP,p.yaw+rec.orbit)*Basis(Vector3.RIGHT,rec.pitch)
-	var anchor=v.frame.origin+Vector3.UP*(1.31 if v.motor else 1.13)
-	var length=(4.23 if v.motor else 3.41)+absf(v.motion.speed)*.03
-	var ids: Array[RID]=[v.body.get_rid()]
-	for id in v.seats:
-		if p.game.players.has(id): ids.append(p.game.players[id].get_rid())
-	var q=PhysicsRayQueryParameters3D.new(); q.collision_mask=9; q.exclude=ids
+	# The wheels follow the actual contact plane. The boom absorbs vertical
+	# steps, not throttle or steering; a relocation starts a fresh sample.
+	var snap=dt<=0. or rec.sample.origin.distance_squared_to(v.frame.origin)>1.
+	rec.height=v.frame.origin.y if snap else lerpf(rec.height,v.frame.origin.y,1.-exp(-10.*dt))
+	var anchor=v.frame.origin
+	anchor.y=rec.height+(1.31 if v.motor else 1.13)
+	var length=(4.45 if v.motor else 3.72)+absf(v.motion.speed)*.02
+	var q=rec.ray
 	var space=p.get_world_3d().direct_space_state
 	var gap=clearance(space,q,anchor,face,length)
 	# At pickup the garage is immediately behind the pillion. Start on
@@ -66,11 +77,38 @@ static func place(p,rec: Dictionary,dt: float):
 			var room=clearance(space,q,anchor,side,length)
 			if room>gap+.21:
 				gap=room; face=side; rec.orbit=angle
-	p.camera.cull_mask=1048573 if gap>1.14 else 1048569
-	if gap<=1.14:
-		var eye=p.global_position+Vector3.UP*(1.46 if v.motor else 1.73)
-		p.camera.global_transform=Transform3D(face,eye)
-	else: p.camera.global_transform=Transform3D(face,anchor+face.z*gap)
+	# Fold immediately in front of a wall, ease back out past a post. A
+	# dead band prevents alternating between helmet and chase every tick.
+	var close=gap<=(1.58 if rec.eye else 1.14)
+	var retract=gap<rec.gap-.04
+	if snap or gap<rec.gap: rec.gap=gap
+	elif rec.eye and not close: rec.gap=1.58
+	else: rec.gap=lerpf(rec.gap,gap,1.-exp(-6.*dt))
+	var mask=1048569 if close else 1048573
+	if p.camera.cull_mask!=mask: p.camera.cull_mask=mask
+	# The third-person lens frames the road and the rear wheel, rather
+	# than rendering the full peripheral area of the walking camera.
+	var fov=p.game.walking_fov if close else maxf(58.,p.game.walking_fov-16.)
+	if p.camera.fov!=fov: p.camera.fov=fov
+	var eye=p.global_position+Vector3.UP*(1.46 if v.motor else 1.73)
+	var chase=Transform3D(face,eye if close else anchor+face.z*rec.gap)
+	rec.previous_chase=chase if snap or retract or close!=rec.eye else rec.chase
+	rec.chase=chase; rec.eye=close
+	rec.previous_sample=v.frame if snap else rec.sample
+	rec.sample=v.frame
+	p.camera.global_transform=chase
+
+# The avatar solver reads the visual assembly after the player's render
+# callback. Never move the physics body, seats or network frame between ticks.
+static func render(p,rec: Dictionary):
+	if p.game.campaign.paused or p.game.campaign.failure: return
+	var fraction=clampf(Engine.get_physics_interpolation_fraction(),0.,1.)
+	if rec.previous_sample!=rec.sample:
+		rec.v.visuals.global_transform=rec.previous_sample.interpolate_with(rec.sample,fraction)
+	elif rec.v.visuals.transform!=Transform3D.IDENTITY:
+		rec.v.visuals.transform=Transform3D.IDENTITY
+	if rec.previous_chase!=rec.chase:
+		p.camera.global_transform=rec.previous_chase.interpolate_with(rec.chase,fraction)
 
 static func clearance(space,q,anchor: Vector3,face: Basis,gap: float) -> float:
 	for margin in [Vector3.ZERO,face.x*.17,-face.x*.17,face.y*.106,-face.y*.106]:

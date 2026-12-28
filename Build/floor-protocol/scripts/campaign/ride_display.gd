@@ -50,9 +50,10 @@ func _draw():
 	if absf(m.speed)>m.CRUISE[int(motor)]+.3: hint="高速 · 弯前收速"
 	if fill>=m.WARNING: hint="向左压或收油" if m.tilt>0 else "向右压或收油"
 	if m.cut>0.: hint="正在扶正 · 松开转向"
-	elif vehicle.bump>0.: hint="前路受阻 · 倒车转向"
+	elif vehicle.bump>0.: hint="前路受阻 · 退一点再转向"
 	elif vehicle.parking: hint="减速靠停"
 	elif passenger: hint="驾驶员控制方向"
+	elif absf(m.speed)<.12: hint="停稳后可原地转向"
 	caption(base+Vector2(286,27),hint,ink,16,228)
 	var mid=base+Vector2(307,44)
 	for i in range(-16,17):

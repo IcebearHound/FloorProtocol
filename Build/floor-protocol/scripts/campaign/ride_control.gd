@@ -276,8 +276,10 @@ func drive(p,rec,dt: float):
 	var sprint=not interrupted and Input.is_action_pressed("sprint")
 	if c.game.authority: rec.v.command(move,sprint,braking); return
 	timer-=dt
-	if timer<=0. or braking!=rec.brake:
-		timer=.043; rec.brake=braking
+	# Send key edges immediately; steady input and small stick changes
+	# still share the normal command cadence and host timeout.
+	if timer<=0. or braking!=rec.brake or sprint!=rec.sprint or move.distance_squared_to(rec.input)>.25:
+		timer=.043; rec.brake=braking; rec.input=move; rec.sprint=sprint
 		c._ride_command.rpc_id(1,c.session_clock_epoch,rec.v.generation,move,sprint,braking)
 
 func sign_receipt(v):

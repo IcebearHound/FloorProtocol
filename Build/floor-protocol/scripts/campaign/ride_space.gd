@@ -2,17 +2,30 @@ extends RefCounted
 ## Authoritative road contacts. The two tyre probes can straddle a curb;
 ## the tall swept hull still sees a closed gate, a rider or a low awning.
 const Round=preload("res://scripts/campaign/watch_round.gd")
-const STEP=.218
+# The concrete rims around the planted banks rise 25.16 cm above paving.
+# The wheel probe, centre support and bottom of the rider sweep must agree.
+const STEP=.268
+const LIFT=Vector3.UP*1.178
+const BLOCKED=Transform3D(Basis.IDENTITY,Vector3.INF)
 var c
 var space: PhysicsDirectSpaceState3D
 var query=PhysicsShapeQueryParameters3D.new()
 var ray=PhysicsRayQueryParameters3D.new()
-var chassis=BoxShape3D.new()
+var bike=BoxShape3D.new()
+var board=BoxShape3D.new()
+var normal=Vector3.ZERO
+var soil=RID()
+
+func _init():
+	# Keep the actual parked body inside the moving envelope. The old
+	# metre-wide box caught pedestrians well outside the handlebars.
+	bike.size=Vector3(.74,1.81,2.30)
+	board.size=Vector3(.84,1.81,.58)
 
 func setup(chapter):
 	c=chapter
 	space=c.game.get_world_3d().direct_space_state
-	query.shape=chassis; query.collision_mask=11; query.margin=.003
+	query.collision_mask=11; query.margin=.003
 	ray.collision_mask=9
 
 func except(vehicle) -> Array[RID]:
@@ -28,7 +41,11 @@ func ground(at: Vector3) -> Vector3:
 	var hit=space.intersect_ray(ray)
 	if hit.is_empty() or hit.normal.y<.87: return Vector3.INF
 	var floor_y=hit.position.y
-	if absf(floor_y-at.y)>STEP or floor_y<-.42 or floor_y>.64: return Vector3.INF
+	if absf(floor_y-at.y)>STEP or floor_y<-.42: return Vector3.INF
+	if floor_y>.32:
+		if str(hit.collider.get_parent().name).begins_with("PlantedTerrain_"):
+			soil=hit.rid
+		elif floor_y>.64: return Vector3.INF
 	return hit.position+Vector3.UP*.004
 
 # The shop pavement has a narrow expansion joint between two slabs.
@@ -46,35 +63,73 @@ func contact(at: Vector3) -> Vector3:
 		if not middle.is_finite() or minf(a.y,b.y)>middle.y+.05: return (a+b)*.5
 	return middle
 
-func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF) -> Transform3D:
-	var blocked=Transform3D(Basis.IDENTITY,Vector3.INF)
-	if not c.residential_space.contains(c,at) or c.residential_space.inside_home(c,at): return blocked
+func candidate(motor: bool,at: Vector3,angle: float,ignore: Array[RID],from=Vector3.INF,previous=Basis.IDENTITY) -> Transform3D:
+	normal=Vector3.ZERO
+	if not c.residential_space.contains(c,at) or c.residential_space.inside_home(c,at): return BLOCKED
 	var facing=Basis(Vector3.UP,angle)
 	var axle=facing.z*.825 if motor else facing.x*.337
+	# Measure a step against each tyre's own last height. The rear tyre
+	# may still be on a mound when the front rolls off the far kerb.
+	var rise=previous.z.y*.825 if motor else previous.x.y*.337
+	soil=RID()
 	ray.exclude=ignore
-	var front=contact(at-axle)
-	var back=contact(at+axle)
-	if not front.is_finite() or not back.is_finite() or absf(front.y-back.y)>.24: return blocked
+	var front=contact(at-axle-Vector3.UP*rise)
+	var back=contact(at+axle+Vector3.UP*rise)
+	if not front.is_finite() or not back.is_finite() or absf(front.y-back.y)>(.48 if motor else STEP): return BLOCKED
 	var center=contact(at)
-	if not center.is_finite(): return blocked
+	if not center.is_finite(): return BLOCKED
 	at.y=(front.y+back.y)*.5
-	if absf(center.y-at.y)>.195: return blocked
+	if absf(center.y-at.y)>STEP: return BLOCKED
 	# Substeps bound angular tip travel. Sweep translation and also check
 	# the final rotated hull (cast_motion alone skips initial penetrations).
-	chassis.size=Vector3(.94,1.85,2.36) if motor else Vector3(.87,1.85,.68)
-	query.exclude=ignore
-	var raised=Vector3.UP*1.155
-	query.transform=Transform3D(facing,at+raised)
+	var hull=bike if motor else board
+	if query.shape!=hull: query.shape=hull
+	# On a bank the downhill wheel still sits on paving. Don't let the
+	# upright nose box mistake the sampled soil itself for a wall. Trees,
+	# edging, poles and all other objects keep their own collision bodies.
+	if soil.is_valid():
+		var hull_ignore=ignore.duplicate()
+		hull_ignore.append(soil)
+		query.exclude=hull_ignore
+	else: query.exclude=ignore
+	query.transform=Transform3D(facing,at+LIFT)
 	query.motion=Vector3.ZERO
-	if not space.intersect_shape(query,1).is_empty(): return blocked
-	if from.is_finite() and from.distance_squared_to(at)>.000001:
-		query.transform.origin=from+raised
+	if not space.intersect_shape(query,1).is_empty():
+		if not from.is_finite() or not separating(at-from,absf(facing.x.dot(previous.z))<.00001): return BLOCKED
+	if from.is_finite() and from.distance_squared_to(at)>.0000001:
+		query.transform.origin=from+LIFT
 		query.motion=at-from
 		var sweep=space.cast_motion(query)
-		if sweep.size()!=2 or sweep[0]<.999: return blocked
+		if sweep.size()!=2 or sweep[0]<.999: return BLOCKED
 	var slope=atan2(back.y-front.y,axle.length()*2.)
 	var slope_axis=Vector3.LEFT if motor else Vector3.BACK
 	return Transform3D(facing*Basis(slope_axis,slope),at)
+
+# A walker can step inside the clearance around a parked or slow bike.
+# Only translate OUT of existing overlaps: each pair is a point on our
+# hull and the opposing surface. The sweep still vetoes new obstacles.
+func separating(travel: Vector3,straight: bool) -> bool:
+	var pairs=space.collide_shape(query,8)
+	if pairs.is_empty():
+		# At world X=3000 a grazing margin can round to zero depth. Get
+		# a direction for the retry only, never relax the original test.
+		query.margin=.012
+		var contact_info=space.get_rest_info(query)
+		query.margin=.003
+		normal=contact_info.get("normal",Vector3.ZERO)
+		normal.y=0.; normal=normal.normalized()
+		return false
+	var escape=straight and pairs.size()<16
+	var deepest=0.
+	travel.y=0.
+	for i in range(0,pairs.size(),2):
+		var push=pairs[i+1]-pairs[i]
+		push.y=0.
+		if push.dot(travel)<=0.: escape=false
+		if push.length_squared()>deepest:
+			deepest=push.length_squared()
+			normal=push.normalized()
+	return escape
 
 func bay(key: String,vehicle=null) -> Transform3D:
 	var info=Round.INFO[key]

@@ -200,7 +200,9 @@ func _process(delta):
 		if camera.far!=view_far: camera.far=view_far
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.furniture.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.fence_vault.sessions.has(peer_id): return
-	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.rides.riders.has(peer_id): return
+	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.rides.riders.has(peer_id):
+		if local: game.campaign.rides.Rider.render(self,game.campaign.rides.riders[peer_id])
+		return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.ride.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.pose(self): return
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.hatch_struggle.escape.pose(self): return

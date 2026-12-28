@@ -48,6 +48,7 @@ func exercise_board():
 	tap_e(); await step(30)
 	if not check(rides.riders.has(1),"E mounts board: "+c.notice.text): return
 	check(p.traversing and p.camera.cull_mask==1048573 and p.collision_mask==0,"chase camera shows the real body and masks first-person arms")
+	check(p.camera.fov<game.walking_fov,"separate chase lens")
 	await photo("board")
 	await photo("board-side",1.3,-.12)
 	inspect_pose(p,0)
@@ -64,8 +65,31 @@ func exercise_board():
 	var saved=c.model.data.members[c.member_tokens[1]]
 	check(Desk.decode(saved.position).distance_to(at)>.72,"save while riding projects player to an exit")
 	key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(3)
+	await bank_camera(v)
 	tap_e(); await step(6)
 	check(not rides.riders.has(1) and not p.traversing and p.collision_mask==9 and p.camera.cull_mask==1048571 and c.residential_space.clear_position(c,p.position),"safe step off and first-person restore")
+	check(is_equal_approx(p.camera.fov,game.walking_fov),"restore walking FOV")
+
+func bank_camera(v):
+	# Both board wheels reach the rim together. Measure the worst vertical
+	# step of the actual chase target across both edges, not an average.
+	var parked=v.frame
+	var start=rides.road.candidate(false,c.ORIGIN+Vector3(-13.24,.159,12),-PI*.5,rides.road.except(v))
+	if not check(start.origin.is_finite(),"board staging lane beside the garden"): return
+	v.relocate(start); await step(3)
+	var rec=rides.riders[1]
+	var peak=0.; var kick=0.
+	Input.action_press("forward")
+	for i in 95:
+		var y=rec.chase.origin.y
+		await step()
+		kick=maxf(kick,absf(rec.chase.origin.y-y))
+		peak=maxf(peak,v.frame.origin.y)
+		if v.frame.origin.x>=c.ORIGIN.x-7.44 or v.bump>0.: break
+	Input.action_release("forward")
+	check(v.frame.origin.x>=c.ORIGIN.x-7.44 and peak>.38 and v.clean,"ride over actual garden bed without braking")
+	check(kick<.065 and not rec.eye,"chase absorbs curb, peak %.3f m per tick"%kick)
+	v.relocate(parked); await step(3)
 
 func exercise_motorcycle():
 	var v=rides.vehicles.motorcycle
