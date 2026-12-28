@@ -305,6 +305,16 @@ func release_night_view():
 	check(night.protected_scene() and not night.saved_cameras.is_empty(),"C is pressed while the crossing still owns the camera")
 	key(KEY_C); key(KEY_C,false)
 
+func watch_advert() -> bool:
+	# The street lens brakes the body for longer than a real walking stall.
+	# Stop steering; the advert must release the actual controller itself.
+	Input.action_release("forward"); Input.action_release("sprint")
+	var panel=p.advert.face.get_parent().name
+	for i in ceili(p.advert.END/DT)+3:
+		if not p.advert.active: break
+		await step()
+	return check(not p.advert.active and not c.failure and not p.downed,"sighting returns control: "+str(panel))
+
 func walk(label: String,to: Vector3) -> bool:
 	if not await acknowledge_items(): return false
 	if game.ui_block: print("CONTINUOUS_UI_BLOCK modal=",c.modal_key," paused=",c.paused," failure=",c.failure," talking=",c.actions.talking," hud=",game.hud.modal)
@@ -338,6 +348,9 @@ func walk(label: String,to: Vector3) -> bool:
 		return true
 	var index=1; var still=0; var previous=p.position; var count=0; var night_scene_captured=false
 	while index<path.size() and count<12000:
+		if p.advert.active:
+			if not await watch_advert(): return false
+			still=0; previous=p.position; continue
 		if c.five_day.night.protected_scene():
 			# Looking toward the inner door can naturally start its safe three-
 			# second view before reaching this surveyed destination. Respect that
@@ -450,6 +463,9 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 	var count=0; var still=0; var previous=p.position; var ran=false
 	var bridge_sample=-1
 	while count<1800:
+		if p.advert.active:
+			if not await watch_advert(): return false
+			still=0; previous=p.position; continue
 		if label=="actual original carriage entry" and c.public.five_day.world.evacuation.boarded: break
 		var delta=to-p.position; delta.y=0
 		if delta.length()<precision: break
