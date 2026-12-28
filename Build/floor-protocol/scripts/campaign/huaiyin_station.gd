@@ -84,6 +84,7 @@ func install(c,station: Node3D,enclosure: Node3D,portal: MeshInstance3D):
 
 func fit_doors(axis: float):
 	deck.set_shader_parameter("turn",axis)
+	deck.set_shader_parameter("door_pitch",Screens.PITCH)
 	screens=Screens.install(self,axis)
 
 func finish(part: MeshInstance3D,force: Material=null):
@@ -203,7 +204,14 @@ func directories(study: Node3D):
 	Signs.fit(self,Signs.ACCESS,Vector3(-12.104,-3.43637,-74.),Vector2(2.5,.44),PI*.5)
 	# Upstand and sheet fit inside the opposite wall's 187 mm clearance.
 	for x in Mason.NAMES:
-		Signs.fit(self,Signs.NAME,Vector3(x,-8.065,-83.321),Vector2(5.644,1.707))
+		Signs.fit(self,Signs.ADJACENT,Vector3(x,-8.065,-83.321),Vector2(5.644,1.707))
+	Signs.fit(self,Signs.STAFF_ONLY,Mason.RETURN_END*Mason.RESTRICTED,Vector2(1.154,.466),-PI*.5)
+	Signs.fit(self,Signs.HYDRANT,Mason.RETURN_END*Mason.FIRE,Vector2(.535,.219),-PI*.5)
+	var spill=light(self,Mason.RETURN_END*Vector3(.551,2.381,.796),Color("e3f5eb"),.76,4.32)
+	spill.light_specular=.28
+	spill.distance_fade_enabled=true
+	spill.distance_fade_begin=18.
+	spill.distance_fade_length=5.
 
 func luminaires():
 	# Soft spill beneath the fittings. No environment, sun, or exposure

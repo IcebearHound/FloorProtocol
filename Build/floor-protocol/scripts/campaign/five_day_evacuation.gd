@@ -209,6 +209,7 @@ func build_train():
 	threshold.position=Vector3(entry.x,entry.y-.09,entry.z+.05)
 	var slab=BoxMesh.new(); slab.size=Vector3(1.36 if compact else 1.56,.12,1.0); slab.material=train_source.get_active_material(0); threshold.mesh=slab
 	collision_for(threshold)
+	if not compact: threshold.mesh=Station.Screens.tread(slab.size)
 	# Approach the real label from the public side of the closed glass.
 	var approach=entry+Vector3(0,-.04,.65 if compact else 1.96)
 	w.anchor("five_evac_train","列车车身铭牌",entry+Vector3(0,1.25,.20),approach)
@@ -521,13 +522,22 @@ func visuals(delta: float=0):
 	if visible and is_instance_valid(lane): lane.sync(c.public.five_day,s)
 	observation.visuals()
 	receiver.visuals()
-	threshold.visible=visible
+	var station=w.false_platform.architecture
+	# Once everybody is seated, lower the tread into the platform pocket
+	# during the last part of the closing bell. It must clear the train
+	# before any horizontal travel. The compact stop has a fixed slab.
+	var retract=0.
+	if is_instance_valid(station) and visible:
+		retract=smoothstep(Departure.CLOSE_SECONDS-.32,Departure.CLOSE_SECONDS,float(s.get("ride_seconds",0.)))
+		var at=entry+Vector3(0,-.09-.085*smoothstep(0.,.22,retract),.05+.86*retract)
+		if threshold.position!=at: threshold.position=at
+	threshold.visible=visible and retract<1.
 	# Resolve the final collision policy before notifying the physics server.
 	# Broad train solids include the boarding leaves and entry bar; writing
 	# their intermediate layer first would toggle them again every frame.
 	var layers={}; var solid_layer=1 if visible else 0
 	for body in threshold.get_children():
-		if body is PhysicsBody3D: layers[body]=solid_layer
+		if body is PhysicsBody3D: layers[body]=solid_layer if retract==0. else 0
 	for body in station_solids: layers[body]=solid_layer
 	var offset=travel(s)
 	if train_frame.position.x!=offset: train_frame.position.x=offset
@@ -576,9 +586,8 @@ func visuals(delta: float=0):
 		if r.is_empty(): continue
 		signs[key].text={"five_evac_receiver":str(r.staff.time)+"  接应\n"+str(r.staff.credential),"five_evac_phone":"社区电话","five_evac_terminal":"列车查询\n"+r.terminal.destination,"five_evac_medic":"医务交接\n全员点名"}[key]
 	if visible and is_instance_valid(transfer): transfer.sync(c.public.five_day,s)
-	var station=w.false_platform.architecture
 	if is_instance_valid(station):
-		station.screens.sync(station.deck,door_open,transfer.train_arrow if visible else null)
+		station.screens.sync(station.deck,door_open,transfer.train_arrow if visible else null,s.get("destination",""),offset)
 		if visible and not c.paused: station.adverts.watch(c,delta)
 	ride.visuals()
 	if visible and ride.active(c.public):

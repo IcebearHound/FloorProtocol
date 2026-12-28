@@ -8,10 +8,15 @@ const MINT=Color("819e92")
 const LIMESTONE=Color("d4c8ae")
 const STRAW=Color("e5aa48")
 const GATE=Vector3(29.103,-7.722,-74.435)
+const PIER=Vector3(47.866,FLOOR,-76.774)
+# Coordinates along the tiled return, front normal pointing into the hall.
+const RETURN_END=Transform3D(Basis(Vector3.UP,-PI*.5),Vector3(70.6826,FLOOR,-74.925))
+const RESTRICTED=Vector3(-2.39,3.128,.086)
+const FIRE=Vector3(0,1.839,.115)
 const NAMES=[20.24,49.84,65.18]
 const BORE_X=Vector2(-23.8,112.7)
 const RING_SETBACK=7.12
-enum { OPAL=11, MOSAIC, BLACK, STONE }
+enum { OPAL=11, MOSAIC, BLACK, STONE, INSPECTION_GLASS }
 const DAWN=preload("res://assets/fieldwork/huaiyin_dawn.png")
 
 static func structure(host: Node3D) -> MeshInstance3D:
@@ -27,6 +32,7 @@ static func structure(host: Node3D) -> MeshInstance3D:
 	street.mount(host,"NorthEntrance",1,75.)
 	var faces=new()
 	faces.ceramics()
+	faces.west_services()
 	faces.mount(host,"LineSeven",1,0.)
 	for west in [false,true]:
 		var bore=new()
@@ -42,6 +48,10 @@ func surface(finish: int) -> StandardMaterial3D:
 	match finish:
 		OPAL,BLACK:
 			mat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+		INSPECTION_GLASS:
+			mat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color=Color(.89,1.,.97,.18)
+			mat.roughness=.106
 		MOSAIC:
 			mat.albedo_texture=DAWN
 			mat.texture_repeat=false
@@ -293,10 +303,13 @@ func ribs():
 				box(mid-rot.y*.17,Vector3(.415,.061,d.length()+.018),GREEN,PAINT,rot)
 				box(mid-rot.y*.205,Vector3(.097,.018,d.length()+.016),STRAW,COPPER,rot)
 				prev=next
-			var socket=prev+Vector3(0,-.051,.133*side)
-			box(socket,Vector3(.58,.473,.58),DARK,IRON)
-			box(socket+Vector3.DOWN*.232,Vector3(.626,.09,.642),LIMESTONE,STONE)
-			box(socket+Vector3.DOWN*.288,Vector3(.437,.04,.398),Color("ffdb9e"),OPAL)
+			# The track-side corbel seats above the illuminated diagram,
+			# not across the station names or the direction blind.
+			var seat=.109 if side<0 else .232
+			var socket=prev+Vector3(0,.056 if side<0 else -.051,.133*side)
+			box(socket,Vector3(.58,seat*2.+.009,.58),DARK,IRON)
+			box(socket+Vector3.DOWN*seat,Vector3(.626,.09,.642),LIMESTONE,STONE)
+			box(socket+Vector3.DOWN*(seat+.056),Vector3(.437,.04,.398),Color("ffdb9e"),OPAL)
 	# Leave the high monitor cradle at X 25.88 clear in the earlier event.
 	for span in [[-78.536,11.09,70.711],[-70.602,11.09,25.369],[-70.602,26.394,70.711]]:
 		var z=span[0]; var width=span[2]-span[1]; var x=(span[2]+span[1])*.5
@@ -324,7 +337,7 @@ func ribs():
 	for dx in [-.412,.412]:
 		for dz in [-.387,.387]:
 			for ends in [Vector2(.362,.781),Vector2(1.121,2.679),Vector2(3.017,4.117)]:
-				var seam=Vector3(47.866+dx,FLOOR+(ends.x+ends.y)*.5,-76.774+dz)
+				var seam=PIER+Vector3(dx,(ends.x+ends.y)*.5,dz)
 				box(seam,Vector3(.029,ends.y-ends.x,.029),Color("b0a68a"),METAL)
 	for x in [11.837,16.741,22.493]:
 		var pilaster=Vector3(x,-7.741,-70.348)
@@ -376,6 +389,69 @@ func ceramics():
 		var at=Vector3(x,-7.88,-83.367)
 		box(at,Vector3(.19,2.413,.075),DARK,IRON)
 		box(at+Vector3.BACK*.057,Vector3(.075,2.302,.052),Color("e3ead4"),OPAL)
+
+func west_services():
+	# Use the existing service lintel, not the moving access panel below.
+	pose=RETURN_END
+	box(RESTRICTED+Vector3.FORWARD*.048,Vector3(1.263,.565,.084),DARK,IRON)
+	box(RESTRICTED+Vector3.FORWARD*.012,Vector3(1.195,.508,.017),MINT,ZINC)
+	# A recessed hose reel, isolation valve and lower locker beside door 09.
+	# Only the bezel, handles and inspection window stand proud of the wall.
+	var red=Color("d4372c")
+	var cabinet=Vector3(0,1.089,.041)
+	casting(cabinet,Vector3(.833,1.891,.117),.021,ZINC,MINT)
+	box(cabinet+Vector3.BACK*.06,Vector3(.786,1.847,.012),DARK,RUBBER)
+	for leaf in [Vector2(.501,.624),Vector2(1.414,1.175)]:
+		casting(Vector3(0,leaf.x,.109),Vector3(.758,leaf.y,.008),.009,PAINT,red)
+		for y in [-1,1]:
+			var hinge=Vector3(-.368,leaf.x+y*leaf.y*.365,.121)
+			rod(hinge-Vector3.UP*.037,hinge+Vector3.UP*.037,.012,MINT,ZINC,10)
+		var lock=Vector3(.326,leaf.x,.113)
+		rod(lock,lock+Vector3.BACK*.018,.025,LIMESTONE,ZINC,16)
+		box(lock+Vector3.BACK*.019,Vector3(.006,.026,.003),INK,RUBBER)
+	var reel=Vector3(-.014,1.267,.122)
+	casting(reel,Vector3(.613,.701,.018),.024,ZINC,MINT)
+	casting(reel+Vector3.BACK*.012,Vector3(.592,.678,.009),.016,RUBBER,Color("172329"))
+	var axis=reel+Vector3(-.015,.049,.037)
+	# One continuous canvas hose unwinds from the hub into the coupling.
+	var hose=PackedVector3Array()
+	for j in 193:
+		var a=j*TAU/32.-PI*.5
+		var radius=.078+.159*j/192.
+		hose.append(axis+Vector3(cos(a),sin(a),0)*radius)
+	hose.append(axis+Vector3(.156,-.237,0))
+	sweep(hose,.013,Color("bfab88"),PAINT,8)
+	rod(axis,axis+Vector3.BACK*.024,.074,red,PAINT,20)
+	rod(axis+Vector3.BACK*.024,axis+Vector3.BACK*.031,.029,LIMESTONE,ZINC,16)
+	for j in 4:
+		var r=Vector3(cos(TAU*j/4.+.778),sin(TAU*j/4.+.778),0)
+		rod(axis+Vector3.BACK*.019+r*.058,axis+Vector3.BACK*.019+r*.251,.011,red,PAINT,8)
+	var pipe=reel+Vector3(.263,-.291,.04)
+	rod(pipe,pipe-Vector3.RIGHT*.323,.021,MINT,ZINC,12)
+	rod(pipe,pipe+Vector3.UP*.219,.022,red,PAINT,12)
+	rod(pipe,pipe-Vector3.UP*.052,.025,red,PAINT,12)
+	for x in [-.096,-.043]:
+		var collar=pipe+Vector3.RIGHT*x
+		rod(collar,collar+Vector3.RIGHT*.021,.036,BRASS,COPPER,12)
+	box(reel+Vector3.BACK*.082,Vector3(.592,.679,.006),Color.WHITE,INSPECTION_GLASS)
+	for side in [-1.,1.]:
+		box(reel+Vector3(.295*side,0,.05),Vector3(.014,.699,.074),red,PAINT)
+		box(reel+Vector3(0,.342*side,.05),Vector3(.588,.015,.074),red,PAINT)
+	for j in 4:
+		box(Vector3(0,.311+j*.047,.119),Vector3(.427,.02,.015),DARK,RUBBER)
+	# Long intake and caged luminaire; leave the corner and floor unblocked.
+	var vent=Vector3(2.496,2.557,.038)
+	box(vent,Vector3(2.127,.787,.098),MINT,ZINC)
+	box(vent+Vector3.BACK*.052,Vector3(2.032,.714,.025),INK,RUBBER)
+	for i in 11:
+		box(vent+Vector3(0,(i-5)*.061,.088),Vector3(2.015,.019,.066),MINT,ZINC,Basis(Vector3.RIGHT,.417))
+	for x in [-.52,.52]:
+		box(vent+Vector3(x,0,.115),Vector3(.031,.726,.039),MINT,ZINC)
+	box(Vector3(.42,2.671,.064),Vector3(1.652,.175,.151),DARK,IRON)
+	box(Vector3(.42,2.66,.146),Vector3(1.551,.109,.052),Color("e5eedd"),OPAL)
+	for x in [-.21,.42,1.05]:
+		box(Vector3(x,2.66,.17),Vector3(.026,.173,.019),MINT,ZINC)
+	pose=Transform3D.IDENTITY
 
 func tunnel(west: bool):
 	# The old 200 m cap is outside the underground lens. Overlap the

@@ -7,10 +7,12 @@ const TITLES=preload("res://assets/fieldwork/huaiyin_marquee.png")
 const ENTRY=preload("res://assets/fieldwork/huaiyin_portals.png")
 const RETURN=preload("res://assets/fieldwork/huaiyin_returns.png")
 const FITTINGS=preload("res://assets/fieldwork/huaiyin_fittings.png")
+const TRACKSIDE=preload("res://assets/fieldwork/huaiyin_platform.png")
 
 enum { BOARD, TURN, RECEIVE, PLATFORM, RECEPTION, STAIRS, KEEP_OUT, MAINTENANCE,
 	NAME, DESK, CONCOURSE, EXIT_A, ARRIVAL, ACCESS, DUTY, MEDICAL, NORTH, EXIT_STREET,
-	NORTH_TURN, WALKWAY, CHECK_IN, TOOLBOX, CREST, FIRST_AID, PHONE }
+	NORTH_TURN, WALKWAY, CHECK_IN, TOOLBOX, CREST, FIRST_AID, PHONE,
+	ADJACENT, STAFF_ONLY, HYDRANT }
 const PRINTS={
 	BOARD:[ROUTE,0,313], TURN:[ROUTE,313,627],
 	RECEIVE:[ROUTE,627,940], PLATFORM:[ROUTE,940,1254],
@@ -23,6 +25,8 @@ const PRINTS={
 	NORTH_TURN:[RETURN,231,548], WALKWAY:[RETURN,548,887], CHECK_IN:[RETURN,0,231],
 	TOOLBOX:[FITTINGS,0,273], CREST:[FITTINGS,273,574,0,887],
 	FIRST_AID:[FITTINGS,273,574,887,1774], PHONE:[FITTINGS,574,887],
+	ADJACENT:[TRACKSIDE,0,524], STAFF_ONLY:[TRACKSIDE,524,887,0,887],
+	HYDRANT:[TRACKSIDE,524,887,887,1774],
 }
 
 # Printed lens, not a billboard. Plus Z is the front of the housing.

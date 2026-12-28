@@ -20,11 +20,26 @@ func route():
 		var panels=c.five_day.false_platform.architecture.screens
 		var stop=c.five_day.approach("train_door")
 		if not check(panels.gap==0. and panels.stop.collision_layer==1 and stop.z>panels.stop.global_position.z+.7,"stand in the public lane to read through locked screen doors"): return
+		if not check(e.state().destination=="SAFE-07" and points_to_express(panels,false),"the direct evacuation service replaces the ordinary destination before verification"): return
+		if not check(panels.legend.text=="%s车厢 · 核验中"%e.state().sources.plate.carriage,"07 identifies a door; the status strip identifies the actual carriage"): return
 		var body: AABB=e.train_source.global_transform*e.train_source.mesh.get_aabb()
 		if not check(absf(body.get_center().x-span[0])<.003 and absf(e.threshold.position.x-e.entry.x)<.003,"the closed pair covers the native opening, not an offset cut through a jamb"): return
 	if not check(t.badge.text==e.state().sources.staff.credential and t.section.text==e.state().sources.entrance.section,"yellow line stand belongs to this save"): return
 	await capture_endpoint("arrival")
 	await dawn_evacuation_route()
+
+func points_to_express(panels,departed: bool) -> bool:
+	const Ink=preload("res://scripts/campaign/station_waybar.gd")
+	var display=panels.displays
+	var service=Ink.DEPARTED if departed else Ink.EXPRESS
+	if display.service!=service or panels.spill.visible==departed: return false
+	for row in [[display.destination,Ink.SIGNALS,Ink.ROUTES[service]],
+			[display.to_right,Ink.PILLAR,Ink.CLOSED if departed else Ink.RIGHT_ARROW],
+			[display.to_left,Ink.PILLAR,Ink.CLOSED if departed else Ink.LEFT_ARROW]]:
+		var blind=row[0]
+		var start=row[2].position/Vector2(row[1].get_size())
+		if blind.albedo_texture!=row[1] or not Vector2(blind.uv1_offset.x,blind.uv1_offset.y).is_equal_approx(start): return false
+	return true
 
 func printed_guides() -> bool:
 	const Prints=preload("res://scripts/campaign/station_signs.gd")
@@ -53,6 +68,10 @@ func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18
 		var panels=c.five_day.false_platform.architecture.screens
 		var clear=panels.right.position.x-panels.left.position.x
 		if not check(panels.stop.collision_layer==0 and clear>1.85 and panels.gap==c.five_day.evacuation.door_open,"only the verified pair opens with the car before walking aboard"): return false
+		if not check(points_to_express(panels,false),"boarding signal stays local to the door, destination stays on the header"): return false
+		if not check(panels.legend.text.ends_with("请登车") and panels.spill.light_color.is_equal_approx(Color("80ffcc")),"green light and invitation after release"): return false
+		var pad=c.five_day.evacuation.threshold
+		if not check(pad.visible and pad.get_child(0).collision_layer==1 and absf(pad.position.z-c.five_day.evacuation.entry.z-.05)<.001,"anti-slip tread spans the physical gap through boarding"): return false
 	if label=="original station walkway and public stair":
 		turn+=1
 		if turn in [2,6,9,10]:
@@ -100,6 +119,8 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 		var panels=c.five_day.false_platform.architecture.screens
 		var berth=panels.stop.global_position.x-c.ORIGIN.x
 		if not check(panels.gap==0. and panels.stop.collision_layer==1 and absf(berth-e.entry.x)<.003 and e.train_frame.position.x>0.,"07 reseals at the platform as the actual train leaves"): return false
+		if not check(points_to_express(panels,true) and panels.legend.text=="已发车","the fixed display reports departure once the carriage has moved"): return false
+		if not check(not e.threshold.visible and e.threshold.get_child(0).collision_layer==0 and e.threshold.position.z>e.entry.z+.8,"gap filler clear of moving train"): return false
 	var ride=e.ride
 	if not check(ride.cradle and ride.cradle.patient_arm.is_visible_in_tree() and ride.cradle.dressing.is_visible_in_tree(),"the seated patient receives the page on their bandaged arm"): return false
 	var box=c.actions.textbox

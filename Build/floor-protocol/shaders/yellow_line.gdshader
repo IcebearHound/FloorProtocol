@@ -9,6 +9,7 @@ uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anis
 uniform vec2 desk = vec2(19.68,-71.95);
 uniform float aisle = -75.05;
 uniform float turn = 50.623;
+uniform float door_pitch = 7.;
 uniform float doorway = 0.0;
 uniform float staffed = 0.0;
 uniform bool inspection = false;
@@ -44,6 +45,29 @@ float contact(vec2 offset, vec2 half_size, float rate) {
 	vec2 d = max(abs(offset)-half_size,vec2(0.));
 	return exp(-dot(d,d)*rate);
 }
+
+// Solid direction stencil in metres. The point faces +Y in stamp space.
+float arrow_cut(vec2 p) {
+	float shaft = max(abs(p.x)-.065,abs(p.y+.133)-.201);
+	float head = max(.014-p.y,abs(p.x)+.674*p.y-.21);
+	return min(shaft,head);
+}
+
+// Mirrored boarding queues flank a clear exit. All colours, chips and
+// joints are in the original slab, including where the source meshes meet.
+vec3 queue_paint(vec3 floor_ink, vec2 q, float px, float deposit, bool tactile) {
+	vec2 d = q-vec2(1.188,.568);
+	float entry = arrow_cut(vec2(.8*d.x-.6*d.y,-.6*d.x-.8*d.y));
+	float exit_lane = tactile ? 1. : arrow_cut(q-vec2(0.,.692));
+	float outer = band(q.x-1.72,.024,px)*band(q.y-.771,.65,px);
+	float bar = band(q.x-1.226,.518,px)*band(q.y-.143,.026,px);
+	float divider = band(q.x-.734,.025,px)*band(q.y-.764,.621,px);
+	divider *= band(fract((q.y-.13)/.32)-.32,.309,px/.32);
+	float white = max(max(outer,bar),max(divider,1.-smoothstep(-px,px,min(exit_lane,entry-.022))));
+	vec3 pigment = mix(vec3(.922,.899,.739),vec3(.014,.233,.146),1.-smoothstep(-px,px,entry));
+	return mix(floor_ink,pigment,white*deposit);
+}
+
 void fragment() {
 	vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
 	vec3 n = normalize(cross(dx,dy));
@@ -72,6 +96,7 @@ void fragment() {
 	col = mix(col,vec3(.043,.056,.055),seam*.813);
 	float strip = 0.;
 	float light_track = 0.;
+	float diagram_glow = 0.;
 	float marks = 0.;
 	float metal = 0.;
 	float relief = -.0019*bevel-.00067*seam;
@@ -94,7 +119,7 @@ void fragment() {
 		float approach = max(0.,-p.y-77.7661);
 		float coping = smoothstep(.761-px,.764+px,approach);
 		float hazard = band(approach-.4,.294,px);
-		float safety = band(approach-.042,.039,px);
+		float safety = band(p.y+77.8081,.039,px);
 		vec2 studs = vec2(p.x-.005,approach-.10);
 		float press = length((fract(studs/.075)-.5)*.075);
 		float dots = (1.-smoothstep(.009-px,.016+px,press))*hazard*min(1.,.021/px);
@@ -104,6 +129,13 @@ void fragment() {
 		col = mix(col,terrazzo*vec3(.48,.51,.519)*polished,max(smoothstep(.064,.108,approach),coping));
 		col = mix(col,amber*(.803+.206*dots-.39*grout),hazard);
 		col = mix(col,amber,safety);
+		// The short first pocket is behind the stair return. Keep its
+		// service lane and the transverse isolation line clear of queue paint.
+		if (p.y > -77.75 && p.y < -76.24 && p.x > 11.5 && p.x < 68.) {
+			float bay = abs(mod(p.x-turn+.5*door_pitch,door_pitch)-.5*door_pitch);
+			float binder = clamp(.79+.98*wear1+.62*wear2,.48,.94);
+			col = queue_paint(col,vec2(bay,p.y+77.7661),px,binder*(1.-.71*seam),abs(p.x-turn)<1.8);
+		}
 		float groove = band(approach-.728,.011,px)+band(approach-.775,.006,px);
 		col *= 1.-.594*groove;
 		relief = mix(relief,.0038*dots-.001*grout-.0014*groove,smoothstep(.07,.106,approach));
@@ -119,6 +151,18 @@ void fragment() {
 		float screens = band(p.x-37.89,31.43,px);
 		float sill = 1.-smoothstep(.074,.425,abs(p.y+78.68));
 		col *= 1.-.57*sill*screens*(1.-band(p.x-turn,doorway,px));
+		// A broad, view-dependent reflection of the lightboxes in worn
+		// terrazzo. Project to the case height, not a fixed mark on the slab.
+		if (p.y < -72.5 && p.y > -77.77) {
+			vec3 eye = CAMERA_POSITION_WORLD-site_origin-metres;
+			vec2 hit = p-eye.xz*(2.934/max(eye.y,.25));
+			float panel = abs(mod(hit.x-turn+.5*door_pitch,door_pitch)-.5*door_pitch);
+			float glass = 1.-smoothstep(.9,2.63,panel);
+			float distance_z = abs(hit.y+78.415+wear1*.49);
+			float soft = 1.-smoothstep(.0,1.14+.28*length(eye.xz),distance_z);
+			diagram_glow = soft*glass*band(hit.x-turn+2.*door_pitch,30.,.62);
+			diagram_glow *= .023*(1.-seam)*(1.-smoothstep(.26,.65,slip));
+		}
 		float stop = band(q.y-2.21,.081,px)*band(q.x,2.158,px);
 		float hash_mark = band(q.y-2.055,.044,px)*band(q.x,2.119,px)*band(fract(6.*(q.x+q.y))-.5,.257,px*5.);
 		float across_turn=p.x-turn;
@@ -172,4 +216,5 @@ void fragment() {
 	SPECULAR = .319;
 	ROUGHNESS = mix(clamp(slip,.35,.737),.187,marks);
 	EMISSION = col*(.039+strip*.067)+vec3(.92,.48,.12)*light_track;
+	EMISSION += vec3(.956,1.,.914)*diagram_glow*(1.-max(strip,marks));
 }

@@ -281,8 +281,19 @@ func sync(f: Dictionary,s: Dictionary):
 		bulb.emission=GREEN if go else GOLD
 		bulb.emission_energy_multiplier=.09+1.69*clampf(amount*plate_lamps.size()-i,0.,1.)
 	if f.done.has("terminal") and amount==0.: plate_lamps[0].emission_energy_multiplier=.66+sin(t*5.)*.37
-	train_arrow.modulate=GREEN if go else GOLD
-	train_arrow.text="已发车" if boarded else "请 登 车" if go else "核验中    /    "+str(r.plate.carriage)
+	# The door number and the carriage number are different in B10.
+	# Do not invite boarding before both interlocks have released.
+	var can_enter=go and not boarded and e.door_open>=.99
+	if e.Space.active(e.c):
+		train_arrow.modulate=GREEN if go else GOLD
+		train_arrow.text="已发车" if boarded else "请 登 车" if go else "核验中    /    "+str(r.plate.carriage)
+	elif boarded:
+		train_arrow.modulate=GOLD
+		train_arrow.text="已发车" if e.train_frame.position.x>0. else "关门中" if e.door_open>0. else "即将发车"
+	else:
+		train_arrow.modulate=GREEN if can_enter else GOLD
+		var phase="请登车" if can_enter else "开门中" if go else "核验中"
+		train_arrow.text="%s车厢 · %s"%[r.plate.carriage,phase]
 	var target=e.c.targets.five_evac_train
 	var at=train_tag.to_global(Vector3(0,1.309,.151))
 	if not target.global_position.is_equal_approx(at): target.global_position=at

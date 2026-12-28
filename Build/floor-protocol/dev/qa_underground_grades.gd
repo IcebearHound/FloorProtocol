@@ -229,6 +229,7 @@ func station_shell(platform):
 	if not walls.create_from_faces(faces):
 		check(false,"renderable station triangle set")
 		return
+	inspect_headings(walls,glazing,layout.screens)
 	var track=Vector3(9.21,FLOOR+1.56,-79.29)
 	check(walls.intersect_segment(track,track+Vector3.FORWARD*.651).is_empty(),"upper stair skirt does not cross the east track")
 	# The last collar must not become visible through the coach roof or
@@ -260,6 +261,44 @@ func station_shell(platform):
 					missed+=1
 					if sample.is_empty(): sample=str(origin)+" → "+str(ray)
 	check(missed==0,"enclosed sightlines from stairs, platform and carriage: %d/%d"%[rays-missed,rays]+(" first leak "+sample if missed else ""))
+
+func inspect_headings(walls: TriangleMesh,glazing: Node3D,panels):
+	const Screens=preload("res://scripts/campaign/station_screens.gd")
+	const Ink=Screens.Waybar
+	var header=glazing.get_node("LineDiagrams")
+	var mesh=header.mesh
+	var chart_count=0
+	var redirects={}
+	var display=panels.displays
+	for i in mesh.get_surface_count():
+		var skin=header.get_active_material(i)
+		if skin==display.to_right or skin==display.to_left:
+			for vertex in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
+				redirects[7+roundi(vertex.x/Screens.PITCH)]=skin
+		if skin.albedo_texture!=Ink.LINE or skin==display.destination: continue
+		var uv0=Ink.DIAGRAM.position/Vector2(Ink.LINE.get_size())
+		for uv in mesh.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV]:
+			if uv.distance_to(uv0)<.001: chart_count+=1
+	check(chart_count==9 and header.is_visible_in_tree(),"one complete printed route per measured door pair")
+	check(display.service==Ink.LOCAL and display.destination.albedo_texture==Ink.LINE and not panels.spill.visible,"normal westbound direction before the special train")
+	var inward=redirects.size()==8 and not redirects.has(7)
+	for number in [1,2,3,4,5,6,8,9]:
+		inward=inward and redirects.get(number)==(display.to_right if number<7 else display.to_left)
+	check(inward,"passenger arrows on both sides lead to 07, not the departure direction")
+	# Cast from the public side against the full rendered assembly. A
+	# misplaced rib/socket must not obscure the end stops or transfer marks.
+	var blocked=[]
+	for number in range(1,10):
+		var base=glazing.position+Vector3.RIGHT*((number-7)*Screens.PITCH)
+		# 01 sits in the short return alongside the service stair.
+		var eye=base+Vector3(0,1.59,1.24 if number==1 else 3.39)
+		for x in [-1.59,-.696,.07,.82,1.59]:
+			for y in [-.173,.162]:
+				var point=base+Vector3(0,Ink.HEIGHT,Ink.FACE_Z)+Ink.TILT*Vector3(x,y,.017)
+				var hit=walls.intersect_segment(eye,point+(point-eye).normalized()*.04)
+				if hit.is_empty() or hit.position.distance_to(point)>.006:
+					blocked.append([number,x,y])
+	check(blocked.is_empty(),"clear route and interchange lettering from every passenger bay: "+str(blocked))
 
 func both(a: Vector3,b: Vector3):
 	await walk(a,b)
