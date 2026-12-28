@@ -366,8 +366,10 @@ func open(page: String,sound: bool=true):
 	var bag=page in ["inventory","fridge"]
 	var screen=c.panel.get_parent().size
 	if screen.x<100: screen=Vector2(1440,900)
-	var wide=page in WIDE_APPS
+	var atlas=page=="tasks" and c.phone_facility.route_tasks_active()
+	var wide=page in WIDE_APPS or atlas
 	var desired=Vector2(1096,646 if page=="inventory" else 730) if bag else screen-Vector2(64,48) if wide else Vector2(540,820)
+	if atlas: desired=desired.min(Vector2(1448,858))
 	if page=="network": desired=network.panel_size()
 	desired=desired.min(screen-Vector2(32,32))
 	c.panel.position=(screen-desired)*.5
@@ -1000,7 +1002,7 @@ func cellular_online() -> bool: return c.phone_power.cellular_online()
 func online() -> bool:
 	return c.phone_power.online()
 func reserves_header(page: String) -> bool:
-	return page in WIDE_APPS or page in ["call","terminal","inventory","fridge"]
+	return page in WIDE_APPS or page in ["call","terminal","inventory","fridge"] or (page=="tasks" and c.phone_facility.route_tasks_active())
 func device_online(page: String) -> bool:
 	if page=="monitor" and c.phone_facility.active(): return true # Local receiver, not a home camera
 	if page=="spiderbot": return c.spiderbot.local_link()
@@ -1052,6 +1054,14 @@ func tick():
 	if c.handbook.page=="inventory":
 		if c.campaign_inventory.contents()!=c.campaign_inventory.cached_contents: c.campaign_inventory.reconcile()
 		refresh_inventory_detail(); return
+	if c.handbook.page=="tasks" and c.phone_facility.route_tasks_active():
+		var plan=c.panel_body.get_node_or_null("EvacuationDesk")
+		if plan:
+			var version=c.game.guidance.presentation_signature()
+			if content_signature!=version:
+				plan.refresh()
+				content_signature=version
+			return
 	if c.game.get_viewport().gui_is_dragging(): return
 	if content_signature!=signature() and c.handbook.page in ["shop","inventory","fridge","tasks","records","call","terminal","notifications","home"]:
 		if c.handbook.page=="records" and c.phone_power.level()>0:

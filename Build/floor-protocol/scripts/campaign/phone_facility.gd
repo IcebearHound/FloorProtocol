@@ -85,42 +85,7 @@ func route_tasks_active() -> bool:
 	return active() and c.game.guidance.campaign_facility()
 
 func tasks(phone):
-	var guide=c.game.guidance; var apps=phone.apps
-	guide.refresh()
-	var job=guide.current()
-	var row=apps.row(c.panel_body)
-	for line in [false,true]:
-		var chosen=guide.prefer_maintenance==line
-		var tab=apps.action(row,"泵房维护道" if line else "正门电梯",route_change.bind(line))
-		preload("res://scripts/campaign/wayfinding.gd").decorate(tab,"water" if line else "lift")
-		tab.name="FacilityRouteSwitch" if not chosen else "FacilityCurrentRoute"
-		tab.toggle_mode=true; tab.set_pressed_no_signal(chosen)
-		if chosen: tab.theme_type_variation="PhonePrimary"
-	var plan=preload("res://scripts/campaign/evacuation_plan.gd").new()
-	plan.setup(c.game); c.panel_body.add_child(plan)
-	if not job.is_empty():
-		var cue: Dictionary=job.get("cue",{})
-		var step=apps.row(c.panel_body)
-		for direction in [-1,1]:
-			var change=phone.button("‹" if direction<0 else "›",guide.cycle.bind(direction),46)
-			change.icon=null; change.add_theme_font_size_override("font_size",26)
-			change.disabled=guide.entries.size()<2 or job.key=="rescue"
-			change.accessibility_name="上一个目标" if direction<0 else "下一个目标"
-			change.name="PrevTarget" if direction<0 else "NextTarget"
-			step.add_child(change)
-			if direction==1: break
-			var title=str(job.label).trim_suffix(" · 备用路线")
-			if not cue.get("progress","").is_empty(): title+="   "+cue.progress
-			var caption=apps.text(step,title,18,plan.HONEY)
-			caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-			caption.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
-	var footer=apps.row(c.panel_body)
-	apps.action(footer,"现场规则",phone.open.bind("evidence"),"records").name="FacilityEvidence"
-	phone.task_sheet.action(apps,footer,"继续行动",c.close_panel,"track",true).name="FacilityResumeAction"
-
-func route_change(maintenance: bool):
-	c.game.guidance.choose_route(maintenance)
-	c.handbook.open("tasks")
+	preload("res://scripts/campaign/evacuation_desk.gd").new().setup(phone)
 
 func enter_station():
 	var g=c.game; var p=g.local_player
