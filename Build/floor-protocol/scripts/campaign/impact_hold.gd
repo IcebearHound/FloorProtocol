@@ -16,7 +16,9 @@ func release():
 
 func begin(p,hit: Dictionary):
 	if left>0. or hit.is_empty(): return
-	kind=hit.kind
+	# The same grab packet carries a borrowed staff face or the large
+	# reverse peephole of a stare encounter. Only the latter has a bezel.
+	kind=Portrait.contact_style(hit.kind,str(hit.get("skin","")))
 	left=Portrait.duration(kind)
 	pin(p)
 	if not p.local or DisplayServer.get_name()=="headless": return

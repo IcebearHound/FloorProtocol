@@ -2,7 +2,7 @@
 
 **Windows · 楼梯转角的第七席**　[0.18.0 下载](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.18.0-dev.20261229) · [白熊启动器分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/floor-2026.12.29.19) · 联机协议 **108**
 
-**07 回线 · 回潮** · 源码预览 `0.19.0-dev.20261229` · 联机协议 **109**
+**07 回线 · 回潮** · 源码预览 `0.19.1-dev.20261229` · 联机协议 **109**
 
 停电那晚，从屋外看窗户。第四天回来拉折帘时，留意它们在看哪一边。等最后一扇窗也封死了，屋里还有东西在呼吸。
 
@@ -143,6 +143,8 @@ python Tools/game/Test-GamePlayer.py $exe --case lobby --output ../fp-check/lobb
 ```
 
 验收回潮时，给 `Test-GamePlayer.py` 传入玩家包的 EXE 和 `--case inbreath --episode Laundry`。依次可选 `Blackout`、`Receipt`、`Laundry`、`Alley`、`Storm`、`Ward`、`Procession`、`Windows`、`Pulse`。加 `--captures --output` 并指定空目录可以查看关键帧。源码快速换场检查用 `./Tools/game/Start-InbreathPreview.ps1 -Check`。
+
+设施袭击用上面实机路线生成的 `--save ../fp-check/route/transition.json`。搭配 `--case locker`，不屏息，检查破柜后扑过来的是开柜的巡逻者；搭配 `--case retry`，让凝视客在播放录音时抓住你，检查猫眼里睁开的第二只眼、读档后按 C 回头脱身和正常退出。
 
 检查 101 室的抓腕：用本版连续路线生成的 D1-02 测试存档，运行 `Test-GamePlayer.py <玩家包EXE> --case danger --danger-choice enter --resume D1-02 --save <测试存档>`，从进屋、挣脱一直走到倒地、重试。不要使用玩家存档。
 

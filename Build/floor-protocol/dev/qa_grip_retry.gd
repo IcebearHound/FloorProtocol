@@ -35,9 +35,23 @@ func drill():
 	print("RETRY save ",at," grip=",s.grip," health=",p.health)
 	c.facility_story.checkpoint()
 	await floor_test.shot("before")
+	# A patrol shares the aisle. Proximity must not change whose hands
+	# close over the camera. Restore its mark before testing the retry.
+	var patrol=s.monsters[0]
+	var prior=patrol.pos
+	patrol.pos=s.mimic
 	while not p.downed and s.elapsed<at+3: await physics_frame
+	patrol.pos=prior
 	if not check(p.downed,"first knockdown"): return
-	await floor_test.wait(.7)
+	if not check(p.restrained() and p.impact.kind=="gaze","the stare ends in the watchman's glass, not a borrowed employee's chin"): return
+	await floor_test.wait(.44)
+	if DisplayServer.get_name()!="headless":
+		var shot=p.impact.shot
+		if not check(is_instance_valid(shot) and is_instance_valid(shot.viewer),"real lens attached on knockdown"): return
+		var aim=shot.eye.unproject_position(shot.viewer.global_position)/Vector2(shot.room.size)
+		check(aim.distance_to(Vector2(.5,.5))<.17 and shot.viewer.global_position.z<-.26,"reverse viewer stays in frame")
+	await floor_test.shot("peephole")
+	await floor_test.wait(.26)
 	await floor_test.shot("knockdown")
 	await floor_test.wait(5.)
 	if not check(game.phase=="result","loss screen"): return
@@ -54,7 +68,7 @@ func drill():
 	await floor_test.wait(.46)
 	await floor_test.shot("return")
 	print("RETRY act ",s.elapsed-at," grip=",s.grip," health=",p.health," ready=",p.can_pivot())
-	if not check(p.can_pivot() and s.grip.get(p.peer_id,0.)>0. and p.health>0,"live prompt and actionable window"): return
+	if not check(p.can_pivot() and s.grip.get(p.peer_id,0.)>0. and p.health>0 and not p.restrained(),"live prompt and actionable window"): return
 	await tap(KEY_C); await floor_test.wait(.48)
 	await floor_test.shot("turn")
 	print("RETRY face ",s.elapsed-at," grip=",s.grip," health=",p.health," ready=",p.can_pivot())

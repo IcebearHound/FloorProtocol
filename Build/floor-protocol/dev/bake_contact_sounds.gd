@@ -1,5 +1,5 @@
 extends SceneTree
-## See Tools/game/Breathe-Foley.py. Only install the 12 new cues; never
+## See Tools/game/Breathe-Foley.py. Only install the contact cues; never
 ## re-encode the source library or change sounds already used in the world.
 const Sources=preload("res://scripts/campaign/strike_foley.gd")
 const DIR="res://assets/inhale/"

@@ -152,4 +152,6 @@ func watched(miss: bool,escape: bool):
 	else:
 		if not await until(func():return p.downed,3.,"no response has a real consequence"): return
 		check(free_aisle(),"a defeat leaves no occupied cabinet")
+		check(p.restrained() and p.impact.kind==m.kind,"the patrol that opened the door gets the close-up")
+		await floor_test.wait(.38)
 		await report("miss")

@@ -2,7 +2,7 @@ extends RefCounted
 ## Relative to the attacker's own contact animation, never a global clock.
 ## A hand on a sleeve, a film of water and a set of jaws have different
 ## envelopes even if they reach the camera on the same frame.
-const SOURCES=["guywire","ratchet","gulp","silk","vacuum","hush","other","rail","receiver","bolt","motor","carbon"]
+const SOURCES=["guywire","ratchet","gulp","silk","vacuum","hush","other","rail","receiver","bolt","motor","carbon","pinhole"]
 const CUES={
 	"wrist":[[0.,"attack_breath",-15.,.81],[.17,"attack_grab",-16.,1.21],[.47,"sleeve_swish",-18.,.74]],
 	"visitor":[[0.,"lung_throat",-14.,1.05],[.19,"lung_teeth",-16.,1.11],[.47,"cloth",-21.,.89]],
@@ -19,6 +19,7 @@ const CUES={
 	"listener":[[0.,"strike_receiver",-16.,.91],[.17,"lung_teeth",-18.,1.42],[.382,"lung_draw",-20.,1.37]],
 	"stalker":[[0.,"strike_carbon",-14.,.94],[.11,"lung_drag",-20.,1.63],[.382,"lung_parcel",-19.,1.33]],
 	"borrower":[[0.,"strike_other",-15.,.86],[.21,"attack_grab",-18.,1.15],[.42,"attack_breath",-17.,.72]],
+	"gaze":[[0.,"strike_pinhole",-13.,1.],[.205,"attack_grab",-18.,.72],[.424,"lung_shutter",-18.,1.29],[.632,"lung_draw",-21.,1.56]],
 	"platform":[[0.,"strike_rail",-13.,.95],[.23,"lung_throat",-19.,.71],[.49,"step_metal",-18.,.88]],
 	"camp":[[0.,"lung_throat",-14.,.69],[.11,"strike_hush",-18.,1.38],[.37,"attack_hit",-17.,.93]]
 }

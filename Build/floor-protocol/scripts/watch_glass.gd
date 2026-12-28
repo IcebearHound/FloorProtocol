@@ -2,6 +2,7 @@ extends RefCounted
 ## 07's night watchman wears a door viewer backwards, threaded through a hood.
 ## The character still owns its original skeleton, timings, hitbox and eye line.
 const KEY="cast/watcher/The Watcher of the Hollow Eye/The Watcher of the Hollow Eye"
+const SOCKET=Vector3(0,.233,.222)
 const ATLAS="res://assets/night_round/watch_glass.png"
 const PARTS=["cabeza.011","cuerpo.011","brazos.011","piernas.011"]
 static var uniform_mesh: ArrayMesh
@@ -31,7 +32,7 @@ static func fit(actor):
 	strap.add_child(viewer)
 	# Target dimensions are metres in actor space, not FBX bone units.
 	var unit=(actor.global_transform.affine_inverse()*rig.global_transform).basis.x.length()
-	viewer.transform=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE/unit),Vector3(0,.233,.222)/unit)
+	viewer.transform=Transform3D(Basis.IDENTITY.scaled(Vector3.ONE/unit),SOCKET/unit)
 
 static func finish(file: String) -> ShaderMaterial:
 	var material=ShaderMaterial.new()

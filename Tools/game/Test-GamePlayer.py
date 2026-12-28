@@ -62,7 +62,7 @@ BAD = re.compile(r'^(?:ERROR:|SCRIPT ERROR:|FAIL\b|FATAL:|FLOOR_FAIL|CrashHandle
                  r'leaked at exit|resources still in use at exit|RID allocations', re.M)
 DIRECT = 'boot'
 CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud', 'route': 'route_frames', 'front': 'front_walk',
-         'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry',
+         'facility': 'facility_walk', 'train': 'last_carriage', 'retry': 'grip_retry', 'locker': 'shelter',
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay', 'inbreath': 'inbreath_street',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
@@ -171,6 +171,8 @@ def arguments(options, log, side):
         args += ['--profile-loading']
     if options.case == 'train':
         args += ['--check-legacy', '--check-new']
+    if options.case == 'locker':
+        args += ['--miss']
     if options.case == 'inbreath':
         args += ['--episode=' + options.episode]
     if options.captures and options.case in ('rides', 'rail'):
@@ -205,7 +207,7 @@ def validate(options, side, code, log, folder, sent):
         return bool(re.search(r'^PAD_SHIFT clicks=[1-9]\d* failures=0 ok=true\s*$', log, re.M))
     if options.case in ('hand', 'hall'):
         return bool(re.search(r'^HALLWAY [1-9]\d* checks; 0 failures', log, re.M))
-    if options.case in ('front', 'facility', 'retry', 'train'):
+    if options.case in ('front', 'facility', 'retry', 'locker', 'train'):
         marker = 'CARRIAGE' if options.case == 'train' else 'MAINTENANCE'
         return bool(re.search(rf'^{marker} [1-9]\d* checks; 0 failures', log, re.M))
     if options.case == 'route' and options.scopes:
@@ -468,7 +470,7 @@ def main():
         parser.error('Select a new --output directory for captured frames')
     if options.save:
         options.save = options.save.resolve(strict=True)
-    if not options.save and (options.case in ('lens', 'front', 'facility', 'train', 'retry', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay') or options.resume):
+    if not options.save and (options.case in ('lens', 'front', 'facility', 'train', 'retry', 'locker', 'doors', 'false', 'source', 'records', 'digest', 'rainrelay') or options.resume):
         parser.error('This case requires a QA --save')
     if options.resume and options.case not in ('route', 'danger', 'doors', 'false', 'source', 'rain', 'rainwalk'):
         parser.error('Only a continuous route accepts --resume')

@@ -193,6 +193,20 @@ func run():
 	check(struck.health==life and owner.health==life and not struck.has_meta("counterstrike_until") and "attack_hit" not in guest.game.effects,"an actual latch is neither harm nor a counter")
 	for body in [owner,struck]: body.impact.tick(body,.67)
 	check(not owner.restrained() and not struck.restrained(),"release into the physical struggle")
+	var glass=preload("res://scripts/watch_glass.gd").KEY
+	host.active=false; guest.active=false
+	host.survival.emit_feedback(owner,"hurt",{"kind":"borrower","skin":glass})
+	# This is a reliable contact event. A facility has no residential
+	# snapshot stream; the lens and its timing must not wait for one.
+	for i in 150:
+		await process_frame
+		if struck.restrained(): break
+	check(struck.impact.kind=="gaze" and owner.impact.kind=="gaze","both sides recognise the reverse glass inside a borrowed-face packet")
+	for body in [owner,struck]: body.impact.tick(body,.95)
+	check(struck.restrained() and owner.restrained() and not host.game.local_player.restrained(),"the longer second blink holds only the guest")
+	for body in [owner,struck]: body.impact.tick(body,.15)
+	check(not owner.restrained() and not struck.restrained(),"both hands lift together")
+	host.active=true; guest.active=true
 	# Late chapters retain two recorded clips. A large movement update
 	# must leave both in place, not resend the dialogue archive each tick.
 	var world=host.model.data.five_day.world

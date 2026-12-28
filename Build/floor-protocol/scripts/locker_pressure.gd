@@ -106,8 +106,13 @@ func review(id: String,pos: Vector3,delta: float,paused: bool=false,interrupted:
 					p.hide_check_after=s.elapsed+20; cancel(id); return {}
 		elif s.elapsed>=c.until:
 			if c.stage=="opening":
+				var inspector={}
+				for m in s.monsters:
+					if "monster_"+str(m.serial)==id:
+						inspector=m
+						break
 				game.expedition.exit_hiding(p)
-				game.monsters.begin_execution(p,pos)
+				game.monsters.begin_execution(p,pos,inspector)
 				game.log_event("久躲被发现",p.name_tag+" / "+c.key)
 			cancel(id); return {}
 		return c

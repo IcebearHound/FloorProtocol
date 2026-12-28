@@ -135,10 +135,8 @@ func move_actor(slot: int,m,destination: Vector3,speed: float,delta: float):
 
 func begin_execution(p,source: Vector3,attacker: Dictionary={}) -> bool:
 	if not eligible(p): return false
-	# Resolve locker attackers as well as ordinary contact hits.
-	if attacker.is_empty():
-		for m in game.state.get("monsters",[]):
-			if m.pos.distance_to(source)<.35: attacker=m; break
+	# A patrol and the stare can occupy the same patch of floor. Only
+	# the stare has no patrol record; never guess by nearest position.
 	var is_mimic=attacker.is_empty()
 	if is_instance_valid(game.campaign) and game.campaign.enabled:
 		var hit={"kind":"borrower","skin":game.world.mimic.appearance} if is_mimic else {"kind":attacker.kind,"skin":attacker.get("key","")}

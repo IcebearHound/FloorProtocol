@@ -288,6 +288,21 @@ def contacts(folder):
     y += air(t, 843, 155)*.37*pulse(t, .326, .19, .142)
     save(folder, "carbon", y, .8)
 
+    # A finger against glass on the other side of the door. The turn of
+    # the brass barrel brings a much closer, breathy sound to this side.
+    t = clock(1.23)
+    y = air(t, 180, 91)*pulse(t, 0, .071, .092)
+    for at, level in [(.024, .48), (.114, .7), (.219, 1.)]:
+        y += level*(clack(t, at, 482, .033)+.44*clack(t, at+.004, 1249, .078))
+        y += level*air(t, 175, 75)*pulse(t, at+.009, .004, .064)
+    squeak = envelope(t, (0, 499), (.232, 715), (.282, 1740), (.383, 1046), (.458, 282))
+    y += pipe(t, squeak+flutter(t, 143, 71))*pulse(t, .226, .036, .083)*.69
+    throat_air = larynx(t, 51+79*t, .19, [(176, 96, .88), (620, 165, .56), (1750, 420, .41)])
+    y += throat_air[::-1]*pulse(t, .269, .155, .177)*1.74
+    y += (air(t, 84, 39)+.39*air(t, 1463, 581))*pulse(t, .457, .002, .113)
+    y += .38*clack(t, .717, 346, .081)
+    save(folder, "pinhole", y, .62)
+
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
