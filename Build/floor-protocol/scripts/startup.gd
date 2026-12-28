@@ -61,6 +61,10 @@ func _ready():
 	if OS.has_environment("FLOOR_BAKE_MAP"):
 		get_tree().change_scene_to_file.call_deferred(MAIN)
 		return
+	if OS.get_name()=="Windows" and DisplayServer.get_name()!="headless" and not claim_instance():
+		OS.alert("《本层须知》已在运行，不能重复启动。\n请切换到已打开的游戏，或退出游戏后再试。","本层须知")
+		get_tree().quit()
+		return
 	previous_disable_3d=get_viewport().disable_3d
 	get_viewport().disable_3d=true
 	get_tree().set_auto_accept_quit(false)
@@ -74,6 +78,22 @@ func _ready():
 		panel.add_child(card)
 	caption=card.caption; progress=card.progress; caption.text="预加载值班室"
 	start.call_deferred()
+
+func claim_instance() -> bool:
+	# Godot's Windows named pipe allows one server and one client. Hold both
+	# on the root window: the startup scene is freed when the menu takes over.
+	var pipe="pipe://FloorProtocol-"+str(OS.get_user_data_dir().to_lower().hash())
+	for attempt in 4:
+		var server=FileAccess.open(pipe,FileAccess.READ_WRITE)
+		if not server: return false
+		var client=FileAccess.open(pipe,FileAccess.READ_WRITE)
+		if client:
+			get_tree().root.set_meta("_instance_pipe",[server,client])
+			return true
+		# Simultaneous launches can each get one end. Release and retry.
+		server.close()
+		OS.delay_msec(randi_range(5,25))
+	return false
 
 func open_splash():
 	var root=get_window()
