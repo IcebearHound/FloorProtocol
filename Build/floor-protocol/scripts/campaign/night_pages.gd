@@ -74,8 +74,14 @@ const CHOICES={
 	"power_priority":{"power_light":"把电留给了灯","power_camera":"优先保住监控"},
 }
 
-static func pages(data: Dictionary,signal_note: String="") -> Array:
+static func pages(data: Dictionary,signal_note: String="",reader: String="") -> Array:
 	var f=data.five_day
+	var marks=0
+	var again=false
+	if not reader.is_empty():
+		var world=f.get("world",{})
+		marks=preload("res://scripts/campaign/near_callers.gd").mark(world.get("siege",{}),reader)
+		again=float(world.get("false_platform",{}).get("seen",{}).get(reader,0.))>=3.
 	var result=[]
 	for id in f.get("history",[])+[f.event]:
 		if not START.has(id) or not Rules.catalog().has(id): continue
@@ -87,6 +93,11 @@ static func pages(data: Dictionary,signal_note: String="") -> Array:
 			"body":START[id] if active else END[id]}
 		for group in definition.get("groups",[]):
 			entry.choice=CHOICES.get(group,{}).get(f.branches.get(group,""),"")
+		if marks and entry.day>=5:
+			entry["portraits"]=marks
+			entry["again"]=again
+			if id=="D5-01" and not active:
+				entry.body="那条缝只够一只眼睛往外看。\n他们倒是都看见我了。"
 		if active:
 			if id=="D2-04" and not signal_note.is_empty(): entry.body=signal_note
 			var done=f.get("done",{})

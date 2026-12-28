@@ -19,6 +19,16 @@ var correction=""
 var pending=""
 var buttons={}
 var waiting=false
+const Sketch=preload("res://scripts/campaign/street_sketch.gd")
+var show_sketch=true
+
+func has_sketch() -> bool:
+	return not pages.is_empty() and not nearby and not receipt() and sheet().get("portraits",0)>0
+
+func face_leaf(on: bool):
+	if not has_sketch() or show_sketch==on: return
+	show_sketch=on
+	rebuild()
 
 func _init():
 	name="NightBook"
@@ -51,6 +61,7 @@ func entering() -> bool: return not slip.is_empty() and slip.state=="read" and n
 func tab(key: String,caption: String,box: Rect2,fn: Callable,accent=false,pt=17):
 	var b=Button.new()
 	b.name="Note_"+key
+	if key in ["sketch","slip"]: b.clip_text=true
 	b.accessibility_name=caption
 	b.text=caption
 	b.focus_mode=FOCUS_ALL; b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
@@ -60,6 +71,9 @@ func tab(key: String,caption: String,box: Rect2,fn: Callable,accent=false,pt=17)
 	b.add_theme_color_override("font_color",fg)
 	for mode in ["normal","hover","pressed","focus"]:
 		var style=StyleBoxFlat.new()
+		if key in ["sketch","slip"]:
+			style.content_margin_left=6.
+			style.content_margin_right=6.
 		style.set_corner_radius_all(2)
 		style.bg_color=(BLUE if accent else Color("4961591b")) if mode=="normal" else (LIVE if mode=="pressed" else Color("236660"))
 		if mode=="focus":
@@ -95,6 +109,13 @@ func rebuild():
 	var last=pages.size()-1
 	var page=sheet()
 	accessibility_name="值夜簿，第 %d 天，%s，%s。%s。%s。%s"%[page.day,page.heading,page.body,slip.heading,slip.body,slip.hint]
+	if has_sketch():
+		var key=Pad.label("F")+" · "
+		tab("sketch",("" if show_sketch else key)+"北窗速写",Rect2(754,53,123,39),face_leaf.bind(true),show_sketch,16)
+		var label=slip.title if slip.title.length()<=4 else "水务联单"
+		var paper=tab("slip",(key if show_sketch else "")+label,Rect2(883,53,123,39),face_leaf.bind(false),not show_sketch,16)
+		paper.accessibility_name=slip.title
+		if show_sketch: accessibility_name="值夜簿，%s。%s。%s"%[page.heading,page.body,Sketch.describe(page.portraits,page.again)]
 	if receipt():
 		accessibility_name="值夜簿，%s。%s。槐荫照相馆，交接凭条。%s"%[current().side,current().receipt.body,current().receipt.postscript]
 		if nearby: accessibility_name+="。"+slip.heading+"。"+slip.hint
@@ -256,6 +277,9 @@ func key_input(event: InputEvent) -> bool:
 			if not pending.is_empty() and code==KEY_ESCAPE: consider("")
 			else: send("close")
 		return true
+	if code==KEY_F and has_sketch():
+		if not event.echo: face_leaf(not show_sketch)
+		return true
 	if entering():
 		if code in [KEY_ENTER,KEY_KP_ENTER]:
 			if not event.echo: submit()
@@ -329,9 +353,12 @@ func draw_insert():
 	if receipt() and not nearby:
 		preload("res://scripts/campaign/contact_copy.gd").draw(self,current().receipt)
 		return
+	if has_sketch() and show_sketch:
+		Sketch.draw(self,sheet().portraits,sheet().again)
+		return
 	var state=slip.state
 	letter(Vector2(667,80),"随身夹页",20,BLUE,Type.DISPLAY)
-	letter(Vector2(784,80),slip.title,17,PALE)
+	if not has_sketch(): letter(Vector2(784,80),slip.title,17,PALE)
 	plate(Vector2(657,108),506,state!="blank")
 	if state=="blank":
 		entry(Vector2(680,146))

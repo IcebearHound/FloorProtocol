@@ -27,6 +27,7 @@ func setup(value):
 
 func input(event: InputEvent) -> bool:
 	if not active: return false
+	if finder.scan_input(event): return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
 		if code==KEY_F: toggle_window(); return true

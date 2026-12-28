@@ -10,6 +10,7 @@ var view_origin=Vector3.ZERO
 var peek: Camera3D
 var layer: CanvasLayer
 var finder
+const Callers=preload("res://scripts/campaign/near_callers.gd")
 const Finder=preload("res://scripts/campaign/broadcast_viewfinder.gd")
 const Sound=preload("res://scripts/world_interaction_audio.gd")
 const REPLIES=[.16,.78,1.68]
@@ -122,10 +123,18 @@ func visible_count() -> int:
 func request(id: int,action: String):
 	if action=="stop": sessions.erase(id); return
 	if state().is_empty() or not state().deployed: return
+	if action.begins_with("portrait/"):
+		Callers.record(self,id,action.trim_prefix("portrait/"))
+		return
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return
 	if p.global_position.distance_to(c.ORIGIN+Space.point(c,"A02",Vector3(-8.75,.57,-17.6)))>2: return
 	if action=="pulse": sessions[id]={"token":c.member_tokens.get(id,""),"at":float(c.model.data.total_time)}
+
+func at_port(id: int,p) -> bool:
+	var s=sessions.get(id,{})
+	if s.is_empty() or s.token!=c.member_tokens.get(id,"!") or float(c.model.data.total_time)-float(s.at)>=.65: return false
+	return p.global_position.distance_to(c.ORIGIN+Space.point(c,"A02",Vector3(-8.75,.57,-17.6)))<2.
 
 func guard(id: int) -> String:
 	if state().is_empty() or not state().deployed: return "街面情况尚未看清。"
@@ -141,8 +150,8 @@ func tick(delta: float):
 	var observers=[]
 	var film=w.tv.state()
 	for id in c.game.players:
-		var p=c.game.players[id]; var session=sessions.get(id,{})
-		var observing=not session.is_empty() and session.token==c.member_tokens.get(id,"!") and float(c.model.data.total_time)-float(session.at)<.65 and p.global_position.distance_to(c.ORIGIN+Space.point(c,"A02",Vector3(-8.75,.57,-17.6)))<2
+		var p=c.game.players[id]
+		var observing=at_port(int(id),p)
 		observing=observing or (not film.is_empty() and w.tv.observing_street(int(id)))
 		if observing and not p.downed and not p.hidden and not p.traversing:
 			var token=c.member_tokens.get(id,"")
@@ -172,6 +181,7 @@ func close_peek():
 
 func input(event: InputEvent) -> bool:
 	if not is_instance_valid(peek): return false
+	if finder.scan_input(event): return true
 	if event is InputEventKey and event.pressed and not event.echo:
 		var code=event.physical_keycode if event.physical_keycode else event.keycode
 		if code in [KEY_C,KEY_ESCAPE]: close_peek(); return true
@@ -253,10 +263,18 @@ func visuals():
 			changed=true
 		listener.set_meta("listening_pose",changed)
 	if watching or neighbours.lens: neighbours.frame(footing,w.actors,residents,age,view_origin)
+	if watching:
+		var scope=w.tv.cinema.finder if w.tv.cinema.active else finder
+		if scope is Finder and scope.focused: scope.study(self,footing.camera)
 	if not is_instance_valid(peek): return
 	var p=c.game.local_player
 	if c.paused or c.failure or p.downed or p.global_position.distance_to(c.ORIGIN+Space.point(c,"A02",Vector3(-8.75,.57,-17.6)))>2: close_peek(); return
 	if float(c.public.total_time)>=next_pulse: next_pulse=float(c.public.total_time)+.2; c.request("five_siege","pulse","")
+
+func browsing_faces() -> bool:
+	if not w: return false
+	var scope=w.tv.cinema.finder if w.tv.cinema.active else finder
+	return scope is Finder and is_instance_valid(scope.closeups) and scope.closeups.is_visible_in_tree()
 
 static func valid(value: Variant) -> bool:
 	if not value is Dictionary or not value.get("deployed") is bool or not value.get("observed") is Dictionary or value.observed.size()>128: return false
@@ -264,4 +282,4 @@ static func valid(value: Variant) -> bool:
 		if not token is String or token.is_empty() or token.length()>64: return false
 		var n=value.observed[token]
 		if not (n is float or n is int) or not is_finite(float(n)) or n<0 or n>2: return false
-	return true
+	return Callers.valid(value)

@@ -21,6 +21,7 @@ var watch={}
 var member=""
 var pose=Vector3.ZERO
 var reader_event=""
+var sketch_reader=""
 var shown=[]
 var spot=""
 var probe_at=0
@@ -191,6 +192,9 @@ func panel():
 	c.panel.get_parent().add_child(veil)
 	veil.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	veil.get_parent().move_child(veil,c.panel.get_index())
+	sketch_reader=""
+	if c.public.five_day.get("world",{}).get("siege",{}).has("portraits"):
+		sketch_reader=preload("res://scripts/campaign/near_callers.gd").reader(c)
 	page=Book.new(); c.panel_body.add_child(page)
 	page.tree_exiting.connect(remove_veil)
 	page.command.connect(command)
@@ -227,7 +231,7 @@ func refresh_book():
 		if waiting_for_visitor(f) and not Record.place(state).is_empty(): slip.hint="等门前的来访处理完"
 		elif Record.place(state)==Record.DOOR and data.flags.get("home_door_open",false): slip.hint="回到屋里，合上前门再靠近投信口"
 		elif not session().is_empty(): slip.hint="同伴正在门边听"
-		page.bind(Pages.pages(data,signal_note),Pages.options(c),slip,here,not lit(p),not c.phone_power.docked() and not c.phone_power.dropped())
+		page.bind(Pages.pages(data,signal_note,sketch_reader),Pages.options(c),slip,here,not lit(p),not c.phone_power.docked() and not c.phone_power.dropped())
 	if page.waiting and Time.get_ticks_msec()>deadline and state==page.slip.state:
 		page.waiting=false
 		c.message("联单没写上。靠近一些再试。",2.5,"activity")

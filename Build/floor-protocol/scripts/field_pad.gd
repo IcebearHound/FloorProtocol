@@ -245,6 +245,11 @@ func optical_key(k: int) -> int:
 	if not on_route(): return 0
 	var c=game.campaign
 	if not c.active or c.paused or c.failure or not c.modal_key.is_empty(): return 0
+	if k in [JOY_BUTTON_DPAD_LEFT,JOY_BUTTON_DPAD_RIGHT]:
+		var days=c.get("five_day")
+		var port=days.get("siege") if days else null
+		if port and port.browsing_faces():
+			return KEY_LEFT if k==JOY_BUTTON_DPAD_LEFT else KEY_RIGHT
 	var install=c.get("camera_install")
 	if install and not install.key.is_empty():
 		if k==RT: return KEY_ENTER

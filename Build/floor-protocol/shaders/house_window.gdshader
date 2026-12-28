@@ -100,6 +100,11 @@ void fragment() {
 		vec4 flow=stream(pane,pixel,TIME,path);
 		vec4 pool=seeds(pane,pixel,1.) + seeds(pane+vec2(1.714,0.351),pixel,1.9)*.75;
 		vec4 bead=pool*(1.-path)+flow;
+		// When the eye presses up to the slat and focuses on someone
+		// several metres away, a 3 mm bead should not eclipse their face.
+		float near_pane=1.-smoothstep(.16,.43,abs(VERTEX.z));
+		float far_focus=smoothstep(1.74,4.25,abs(PROJECTION_MATRIX[1][1]));
+		bead*=1.-near_pane*mix(.45,.936,far_focus);
 		float mask=min(1.,bead.z);
 		vec3 key=mix(vec3(.71,.92,1.),vec3(.27,.478,.82),storm.z);
 		NORMAL=normalize(NORMAL+(.97*along_pane*bead.x+to_top*bead.y));

@@ -23,6 +23,16 @@ var title=""
 var progress=0.
 var knock=0.
 var track_size=12
+var closeups
+
+func scan_input(event: InputEvent) -> bool:
+	return is_instance_valid(closeups) and closeups.respond(event)
+
+func study(gap,camera: Camera3D):
+	if not closeups:
+		closeups=preload("res://scripts/campaign/slat_portraits.gd").new()
+		closeups.install(self)
+	closeups.study(gap,camera)
 
 func verb(key: String,text: String,action: Callable):
 	var button=FieldKey.new()
@@ -92,6 +102,7 @@ func place_caption():
 func apply_lens(outside: bool,close_up: bool):
 	street=outside
 	focused=close_up
+	if closeups and not (street and focused): closeups.fold()
 	focus_key.visible=street
 	focus_key.rename_verb("看全景" if focused else "看近些")
 	if window_key: window_key.rename_verb("看电视" if street else "看窗外")
@@ -139,7 +150,7 @@ func _draw():
 		draw_rect(outer.grow_individual(-5,-9,-5,-9),AMBER)
 		draw_string(Ink.BODY,Vector2(94,48),"客厅北窗",HORIZONTAL_ALIGNMENT_LEFT,-1,21,Ink.INK)
 	# A small optical guide, not an objective counter.
-	if street and focused:
+	if street and focused and (not closeups or closeups.selection<0):
 		var center=(size*.5).round()
 		for x in [-1,1]:
 			for y in [-1,1]:
