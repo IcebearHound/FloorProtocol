@@ -3,6 +3,7 @@ const Evidence=preload("res://scripts/campaign/optical_evidence.gd")
 const Space=preload("res://scripts/campaign/campaign_space.gd")
 ## Every bedroom threat starts outside and crosses two physically damaged doors.
 const Household=preload("res://scripts/campaign/household_tasks.gd")
+const Sleeper=preload("res://scripts/campaign/cinder_hand.gd")
 const FRAME_SECONDS=1.5
 const DOORS=["interior_Door_004","interior_Door_006","interior_Door_001"]
 var POSTS:
@@ -27,6 +28,9 @@ var sound_marks={}
 var chips={}
 var door_meshes={}
 var spindles={}
+var hand
+var impacts={}
+var displayed=false
 
 func setup(world):
 	w=world; c=w.c; generation+=1; capture_pending=false
@@ -54,6 +58,9 @@ func bind_leaves():
 
 func restore():
 	shower=null
+	hand=null
+	displayed=false
+	impacts.clear()
 	for handle in spindles.values():
 		if is_instance_valid(handle): handle.press(0.)
 	spindles.clear()
@@ -162,6 +169,7 @@ func tick(delta: float):
 	if f.event!="D4-03": return
 	var s=f.world.intrusion
 	s.wake_ready=float(c.model.data.total_time)>=float(s.nightmare_until)
+	if s.wake_ready: Sleeper.tick(w,s,delta)
 	var phase=str(s.phase)
 	if phase=="shutter" and float(s.damage_seconds)<2: phase=""
 	if phase=="garage":
@@ -305,6 +313,18 @@ func tick_replay(state: Dictionary,delta: float):
 
 func visuals(delta: float):
 	var s=c.public.five_day.world.get("intrusion",{})
+	# Leave ordinary indoor latches alone until a visitor actually arrives.
+	if s.is_empty() and not displayed: return
+	displayed=not s.is_empty()
+	var event=c.public.five_day.event
+	if s.has("palm") and event in ["D4-03","D4-04"] and DisplayServer.get_name()!="headless":
+		if not is_instance_valid(hand):
+			hand=load("res://scripts/campaign/cinder_residue.gd").new()
+			hand.mount(w,s.palm)
+		hand.present(c,s.palm,event=="D4-03")
+	elif is_instance_valid(hand):
+		hand.queue_free()
+		hand=null
 	# Only the visitor at the west room leaves a mark inside that room.
 	# Activated is a replicated, saved list, not a timer in the shader.
 	var touched="room0" in s.get("activated",[])
@@ -346,8 +366,12 @@ func visuals(delta: float):
 			handle.press(press)
 		var center=Vector3.ZERO; var inward=Vector3.ZERO; var sideways=Vector3.ZERO
 		if pounding:
-			var box=preload("res://scripts/asset_library.gd").new().bounds(door)
-			center=door.get_parent().to_global(box.get_center())
+			# The centre travels with the hinge. Measuring the moving splinters
+			# and shaking fittings on every frame also made the impact drift.
+			if not impacts.has(room):
+				var box=preload("res://scripts/asset_library.gd").new().bounds(door)
+				impacts[room]=door.transform.affine_inverse()*box.get_center()
+			center=door.to_global(impacts[room])
 			inward=center-(c.ORIGIN+POSTS[room]); inward.y=0; inward=inward.normalized()
 			sideways=inward.cross(Vector3.UP)
 		for row in door_meshes[room]:

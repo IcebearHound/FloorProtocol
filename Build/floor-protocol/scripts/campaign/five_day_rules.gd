@@ -406,7 +406,7 @@ const RESULTS={
 	"D4-02/windows":"最后一处也固定好了","D4-02/cameras":"镜头已装齐","D4-02/power":"监控已接上备用电源",
 	"D4-02/alarm":"楼下警报试响正常","D4-02/fetch":"电池已送回充电座","D4-02/lure":"试响完毕，机器狗已归位",
 	"D4-02/cache":"封好储备箱","D4-02/rest":"睡下了",
-	"D4-03/wake":"床边的影子不见了","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",
+	"D4-03/wake":"醒了，敲击声还在","D4-03/record":"录像断在车库里","D4-03/live":"门外有人",
 	"D4-04/fixed":"楼下的警报响了","D4-04/clear":"脚步声下楼了","D4-04/bot":"侧院响了",
 	"D4-04/handoff":"楼下的警报停了","D4-04/outside":"最后一个也出去了","D4-04/distance":"它们到了北巷",
 	"D4-04/signal":"机器狗失联","D4-04/close":"四道门都关上了","D4-04/repair_shutter":"卷帘已修好 · 维修材料 −1",
@@ -1033,7 +1033,9 @@ static func valid(value: Variant) -> bool:
 	if value.has("world") and not value.world is Dictionary: return false
 	if value.get("world",{}).has("rain") and not preload("res://scripts/campaign/rain_rules.gd").valid(value.world.rain): return false
 	if not preload("res://scripts/campaign/drum_rhythm.gd").valid(value.get("world",{}).get("laundry",{})): return false
-	if value.get("world",{}).has("intrusion") and not load("res://scripts/campaign/neighborhood_layout.gd").valid_night_snapshot(value.world.intrusion): return false
+	if value.get("world",{}).has("intrusion"):
+		if not load("res://scripts/campaign/neighborhood_layout.gd").valid_night_snapshot(value.world.intrusion): return false
+		if value.world.intrusion.has("palm") and not load("res://scripts/campaign/cinder_hand.gd").valid(value.world.intrusion.palm): return false
 	if not load("res://scripts/campaign/five_day_visitors.gd").valid(value.get("world",{})): return false
 	if value.get("world",{}).has("community_call") and not load("res://scripts/campaign/five_day_community_call.gd").valid(value.world.community_call): return false
 	if value.get("world",{}).has("reserve") and not load("res://scripts/campaign/five_day_reserve.gd").valid(value.world.reserve): return false

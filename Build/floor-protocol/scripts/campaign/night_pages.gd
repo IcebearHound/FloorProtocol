@@ -100,6 +100,12 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 			"body":START[id] if active else END[id]}
 		for group in definition.get("groups",[]):
 			entry.choice=CHOICES.get(group,{}).get(f.branches.get(group,""),"")
+		if id=="D4-03":
+			var palm=f.get("world",{}).get("intrusion",{}).get("palm",{})
+			if palm.get("released",-1.)>=0:
+				entry.body="照着它，它才松手。那节电池\n滚出来的时候，还是热的。"
+			elif active and not palm.is_empty():
+				entry.body="谁在西卧床尾敲地板？\n把手电拿来，照久一点。"
 		if id=="D3-04" and not active and reached:
 			entry.body="她过来了。路边、绞盘、铁门外，\n我见了三次那两道黑杠。"
 		if active and id=="D3-05" and Handle.available(data):
