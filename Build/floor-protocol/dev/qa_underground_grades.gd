@@ -171,6 +171,16 @@ func station_shell(platform):
 	var layout=platform.architecture
 	var evac=game.campaign.five_day.evacuation
 	check(not layout.shutter.visible and platform.portal.visible,"in service: full-height bay without a suspended wall")
+	var glazing=layout.get_node("PlatformScreens")
+	check(layout.get_node_or_null("PlatformRail")==null and absf(glazing.position.x-evac.entry.x)<.003,"the glazed line replaces both railings on the measured doorway axis")
+	var unguarded=[]
+	for height in [.21,1.46,2.08,2.74]:
+		for i in 315:
+			var x=lerpf(layout.Screens.EAST+.015,layout.Screens.WEST-.015,i/314.)
+			var at=map.to_global(Vector3(x,FLOOR+height,layout.Screens.EDGE+.34))
+			var hit=space.intersect_ray(PhysicsRayQueryParameters3D.create(at,at+Vector3.FORWARD*.64,1))
+			if hit.is_empty() or not glazing.is_ancestor_of(hit.collider): unguarded.append(at)
+	check(unguarded.is_empty(),"sealed station edge from abutment to maintenance walk; uncovered samples: "+str(unguarded.size()))
 	var deck=layout.deck
 	var same=true
 	for slab in [station.get_node("St_03"),platform.portal,station.get_node("St_01"),station.get_node("St")]:

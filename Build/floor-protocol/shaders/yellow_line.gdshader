@@ -9,6 +9,7 @@ uniform sampler2D stone : source_color, repeat_enable, filter_linear_mipmap_anis
 uniform vec2 desk = vec2(19.68,-71.95);
 uniform float aisle = -75.05;
 uniform float turn = 50.623;
+uniform float doorway = 0.0;
 uniform float staffed = 0.0;
 uniform bool inspection = false;
 uniform float onward = 0.0;
@@ -115,9 +116,9 @@ void fragment() {
 		col *= 1.-.72*contact(p-vec2(26.87,-70.77),vec2(1.317,.3),8.)*staffed;
 		col *= 1.-.53*contact(vec2(abs(q.x)-2.13,q.y-2.21),vec2(.11,.194),268.)*staffed;
 		col *= 1.-.79*contact(q-vec2(-2.32,.78),vec2(.066,.089),17.)*caller*staffed;
-		float guarded = 1.-band(p.x-50.46,12.23,px);
-		float rail = 1.-smoothstep(.03,.51,abs(p.y+78.67));
-		col *= 1.-.597*rail*guarded;
+		float screens = band(p.x-37.89,31.43,px);
+		float sill = 1.-smoothstep(.074,.425,abs(p.y+78.68));
+		col *= 1.-.57*sill*screens*(1.-band(p.x-turn,doorway,px));
 		float stop = band(q.y-2.21,.081,px)*band(q.x,2.158,px);
 		float hash_mark = band(q.y-2.055,.044,px)*band(q.x,2.119,px)*band(fract(6.*(q.x+q.y))-.5,.257,px*5.);
 		float across_turn=p.x-turn;

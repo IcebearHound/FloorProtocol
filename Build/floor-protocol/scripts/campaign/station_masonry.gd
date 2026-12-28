@@ -7,7 +7,6 @@ const DARK=Color("263c3b")
 const MINT=Color("819e92")
 const LIMESTONE=Color("d4c8ae")
 const STRAW=Color("e5aa48")
-const GUARDS=[Vector2(6.51,38.23),Vector2(62.69,69.32)]
 const GATE=Vector3(29.103,-7.722,-74.435)
 const NAMES=[20.24,49.84,65.18]
 const BORE_X=Vector2(-23.8,112.7)
@@ -28,7 +27,6 @@ static func structure(host: Node3D) -> MeshInstance3D:
 	street.mount(host,"NorthEntrance",1,75.)
 	var faces=new()
 	faces.ceramics()
-	faces.railings()
 	faces.mount(host,"LineSeven",1,0.)
 	for west in [false,true]:
 		var bore=new()
@@ -378,27 +376,6 @@ func ceramics():
 		var at=Vector3(x,-7.88,-83.367)
 		box(at,Vector3(.19,2.413,.075),DARK,IRON)
 		box(at+Vector3.BACK*.057,Vector3(.075,2.302,.052),Color("e3ead4"),OPAL)
-
-func railings():
-	for span in GUARDS:
-		var n=roundi((span.y-span.x)/1.76)
-		var step=(span.y-span.x)/n
-		var foot=Vector3(span.x,FLOOR,-78.685)
-		for i in n+1:
-			var post=foot+Vector3.RIGHT*(i*step)
-			box(post+Vector3.UP*.055,Vector3(.173,.109,.189),DARK,IRON)
-			box(post+Vector3.UP*.537,Vector3(.079,1.07,.079),GREEN)
-			box(post+Vector3.UP*.984,Vector3(.091,.086,.09),STRAW)
-			if i==n: break
-			var tile=post+Vector3(step*.5,.194,0)
-			box(tile,Vector3(step-.073,.211,.052),GREEN,IRON)
-			box(tile+Vector3(0,.082,.027),Vector3(step-.073,.017,.013),STRAW)
-			for j in range(1,7):
-				var bar=post+Vector3(step*j/7.,.299,0)
-				rod(bar,bar+Vector3.UP*.514,.011,MINT,ZINC,6)
-		for y in [.309,.803,1.082]:
-			var base=foot+Vector3.UP*y
-			rod(base,base+Vector3.RIGHT*(span.y-span.x),.038 if y>1. else .021,Color("dbb577") if y>1. else MINT,METAL,10)
 
 func tunnel(west: bool):
 	# The old 200 m cap is outside the underground lens. Overlap the

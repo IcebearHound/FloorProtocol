@@ -171,6 +171,7 @@ func build_train():
 	var compact=Space.active(c)
 	var axis=selected.get_center().x if compact and best!=INF else b.get_center().x
 	entry=Vector3(axis,-10.00145,b.end.z+.10)
+	if not compact: w.false_platform.architecture.fit_doors(axis)
 	interior=AABB(Vector3(b.position.x+.8,entry.y-.18,b.position.z+.4),Vector3(b.size.x-1.6,2.4,b.size.z-.8))
 	train_copy=train_source.duplicate(); train_frame.add_child(train_copy); train_copy.global_transform=train_source.global_transform
 	for record in w.false_platform.train:
@@ -208,7 +209,9 @@ func build_train():
 	threshold.position=Vector3(entry.x,entry.y-.09,entry.z+.05)
 	var slab=BoxMesh.new(); slab.size=Vector3(1.36 if compact else 1.56,.12,1.0); slab.material=train_source.get_active_material(0); threshold.mesh=slab
 	collision_for(threshold)
-	w.anchor("five_evac_train","列车车身铭牌",entry+Vector3(0,1.25,.20),entry+Vector3(0,-.04,.65))
+	# Approach the real label from the public side of the closed glass.
+	var approach=entry+Vector3(0,-.04,.65 if compact else 1.96)
+	w.anchor("five_evac_train","列车车身铭牌",entry+Vector3(0,1.25,.20),approach)
 	# A carriage-sized interaction contains the camera, so ordinary selection
 	# rays starting inside it never hit its surface. Keep passenger custody in
 	# the interior AABB and put the usable confirmation on the rear notice.
@@ -216,7 +219,10 @@ func build_train():
 	w.anchor("five_evac_inside","全员登车 / 乘车抵达",manifest_at,Vector3(entry.x,entry.y,interior.get_center().z))
 	c.targets.five_evac_inside.get_child(0).shape.size=Vector3(.7,.5,.18)
 	signs.five_evac_inside=preload("res://scripts/campaign/line_fittings.gd").baggage(train_frame,entry+Vector3(0,2.127,-.94))
-	for key in ["five_evac_inside","five_evac_train"]: c.targets[key].reparent(train_frame,true); c.targets[key].set_meta("approach",train_frame.to_local(c.ORIGIN+(Vector3(entry.x,entry.y,interior.get_center().z) if key=="five_evac_inside" else entry+Vector3(0,-.04,.65))))
+	for key in ["five_evac_inside","five_evac_train"]:
+		var stop=Vector3(entry.x,entry.y,interior.get_center().z) if key=="five_evac_inside" else approach
+		c.targets[key].reparent(train_frame,true)
+		c.targets[key].set_meta("approach",train_frame.to_local(c.ORIGIN+stop))
 	bar=StaticBody3D.new(); train_frame.add_child(bar); bar.position=entry+Vector3(0,1.2,0); bar.collision_layer=1
 	var shape=CollisionShape3D.new(); bar.add_child(shape); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(1.36 if compact else 1.74,2.4,.12)
 	pa_speaker=Node3D.new(); pa_speaker.name="CarriagePASpeaker"; train_frame.add_child(pa_speaker)
@@ -534,7 +540,8 @@ func visuals(delta: float=0):
 		if f.event!="E-01": layers[c.targets.five_evac_sign]=0
 	for body in train_frame.find_children("*","PhysicsBody3D",true,false): layers[body]=solid_layer
 	var opening=1.0 if Checks.boarding_cleared(c.public.five_day) and not s.get("boarded",false) else 0.0
-	if not doors_initialized: door_open=opening; doors_initialized=true
+	if not visible or offset>0.: door_open=0.; doors_initialized=false
+	elif not doors_initialized: door_open=opening; doors_initialized=true
 	elif not c.paused: door_open=move_toward(door_open,opening,maxf(0,delta)*1.25)
 	if visible: keepsake.sync(float(s.get("ride_seconds",0.)),door_open)
 	for leaf in train_doors:
@@ -570,6 +577,10 @@ func visuals(delta: float=0):
 		if r.is_empty(): continue
 		signs[key].text={"five_evac_receiver":str(r.staff.time)+"  接应\n"+str(r.staff.credential),"five_evac_phone":"社区电话","five_evac_terminal":"列车查询\n"+r.terminal.destination,"five_evac_medic":"医务交接\n全员点名"}[key]
 	if visible and is_instance_valid(transfer): transfer.sync(c.public.five_day,s)
+	var station=w.false_platform.architecture
+	if is_instance_valid(station):
+		station.screens.sync(station.deck,door_open,transfer.train_arrow if visible else null)
+		if visible and not c.paused: station.adverts.watch(c,delta)
 	ride.visuals()
 	if visible and ride.active(c.public):
 		if not is_instance_valid(stranger):

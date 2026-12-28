@@ -56,6 +56,12 @@ func contacts():
 	hands.free(); rig.free()
 
 func station():
+	const Layout=preload("res://scripts/campaign/huaiyin_station.gd")
+	var old_stop=Vector3(50.623,Layout.FLOOR+.035,-78.65)
+	var clear=Layout.clear_window(old_stop)
+	expect(clear.z>Layout.Screens.EDGE+.5 and Layout.clear_window(clear)==clear,"legacy boarding approach clears the new glazing exactly once")
+	for safe in [Vector3(50.623,-10.,-80.05),Vector3(70.06,Layout.FLOOR,-78.68)]:
+		expect(Layout.clear_window(safe)==safe,"car and maintenance walk retain saved positions")
 	var site=Site.new()
 	var map=site.map; root.add_child(map)
 	map.position=Vector3(3000,0,0); map.set_meta("layout_revision","huaiyin-v6")
@@ -75,10 +81,11 @@ func station():
 	expect(panel.visibility_range_end==65,"original distance policy restored")
 	var finish=ShaderMaterial.new()
 	panel.material_override=finish
-	for shader in [preload("res://shaders/station_enamel.gdshader"),preload("res://shaders/yellow_line.gdshader"),preload("res://shaders/consist_tube.gdshader")]:
+	var opaque=[preload("res://shaders/station_enamel.gdshader"),preload("res://shaders/yellow_line.gdshader")]
+	for shader in opaque+[preload("res://shaders/consist_tube.gdshader"),preload("res://shaders/station_glass.gdshader")]:
 		finish.shader=shader
 		var painted=Occlusion.create(map)
-		expect((painted.get_child_count()>0)==(shader!=preload("res://shaders/consist_tube.gdshader")),"station occluders limited to opaque fixed skins: "+shader.resource_path)
+		expect((painted.get_child_count()>0)==(shader in opaque),"station occluders limited to opaque fixed skins: "+shader.resource_path)
 		painted.free()
 	panel.material_override=tile
 	for key in ["St_02","Door_003","Glass_001","Train"]:

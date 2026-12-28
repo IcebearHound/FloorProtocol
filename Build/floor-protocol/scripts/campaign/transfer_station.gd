@@ -180,12 +180,16 @@ func build_plate():
 		plate_lamps.append(lit(segment,GOLD))
 	light(train_tag,Vector3(.09,1.59,.228),Color("b6ded5"),.165,1.19)
 	var target=e.c.targets.five_evac_train
-	# The closed boarding barrier sits in front of the door mesh; let the
-	# label's hit volume extend to its face, retaining the metal behind it.
-	target.get_child(0).shape.size=Vector3(.62,.48,.269)
-	target.position=start+Vector3(0,1.309,.151)
-	shots.five_evac_train=[Vector3(0,1.345,.65),Vector3(0,1.31,0),31.]
+	# Project the same small plate to the passenger face of the glazing.
+	# Both selection rays still hit the same leaf-mounted target. Nothing
+	# ignores solid walls, other panes or the boarding interlock.
 	var compact=e.Space.active(e.c)
+	var projection=0. if compact else maxf(0.,e.Station.Screens.EDGE+.133-(start.z+.2855))
+	var hit=target.get_child(0)
+	hit.shape.size=Vector3(.62,.48,.269+projection)
+	hit.position.z=projection*.5
+	target.position=start+Vector3(0,1.309,.151)
+	shots.five_evac_train=[Vector3(0,1.345,.65 if compact else 1.12),Vector3(0,1.31,0),31. if compact else 18.6]
 	if compact:
 		var stop=mount(e.train_frame,e.entry+Vector3(0,2.37,.09))
 		plate(stop,Vector3.ZERO,Vector3(1.285,.24,.087),INK)

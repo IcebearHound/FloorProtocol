@@ -3,6 +3,8 @@ extends "res://scripts/campaign/field_hardware.gd"
 ## a second deck: the inlay, grout and footprints all cross the bay joints.
 const Mason=preload("res://scripts/campaign/station_masonry.gd")
 const Signs=preload("res://scripts/campaign/station_signs.gd")
+const Screens=preload("res://scripts/campaign/station_screens.gd")
+const Lightboxes=preload("res://scripts/campaign/station_lightboxes.gd")
 const FLOOR=-10.07639
 const AISLE=-75.05
 const COUNTER=Vector3(19.68,FLOOR,-71.95)
@@ -16,6 +18,8 @@ var lettering=[]
 var upper_return={}
 var infill: MeshInstance3D
 var infill_home: Vector3
+var screens: Screens.Pair
+var adverts: Lightboxes.Reel
 
 func install(c,station: Node3D,enclosure: Node3D,portal: MeshInstance3D):
 	name="HuaiyinTerminus"
@@ -76,6 +80,11 @@ func install(c,station: Node3D,enclosure: Node3D,portal: MeshInstance3D):
 	concourse()
 	directories(study)
 	luminaires()
+	adverts=Lightboxes.install(self,station)
+
+func fit_doors(axis: float):
+	deck.set_shader_parameter("turn",axis)
+	screens=Screens.install(self,axis)
 
 func finish(part: MeshInstance3D,force: Material=null):
 	for k in part.mesh.get_surface_count():
@@ -121,6 +130,8 @@ func gate(open: bool,dawn: bool):
 static func clear_window(p: Vector3) -> Vector3:
 	var d=p-COUNTER
 	if d.y< -.55 or d.y>2.5: return p
+	if p.x>=Screens.EAST and p.x<=Screens.WEST and absf(p.z-Screens.EDGE)<.42:
+		p.z=Screens.EDGE+.75
 	if absf(d.x)<3.04 and d.z>-.58 and d.z<1.92:
 		p.z=COUNTER.z-1.34
 	elif p.x>22.857 and p.x<24.98 and p.z> -72.077 and p.z< -70.09:
@@ -165,11 +176,8 @@ func concourse():
 	for x in [13.97,26.52]:
 		var lamp=light(self,Vector3(x,-7.46,-71.519),Color("ffe6b7"),.84,4.26)
 		lamp.omni_attenuation=1.16; lamp.light_specular=.29
-	# East headwall and both lengths of the protective railing. Leave
-	# the carriage doors and the western service landing completely clear.
+	# The return closes the east end of the platform screen line.
 	solid(self,"EastAbutment",Vector3(6.27,-8.26,-77.99),Vector3(.42,6.16,1.998))
-	for span in Mason.GUARDS:
-		solid(self,"PlatformRail",Vector3((span.x+span.y)*.5,FLOOR+.54,-78.685),Vector3(span.y-span.x,1.08,.104))
 
 func directories(study: Node3D):
 	# These three boards may come from a prepared map. Keep the original

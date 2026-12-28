@@ -17,6 +17,9 @@ func route():
 	if not check(absf(span[0]-span[1])<.003 and absf(span[0]-c.ORIGIN.x-e.entry.x)<.003,"closed sliding leaves actually meet over the boarding barrier"): return
 	if not e.Space.active(c):
 		if not printed_guides(): return
+		var panels=c.five_day.false_platform.architecture.screens
+		var stop=c.five_day.approach("train_door")
+		if not check(panels.gap==0. and panels.stop.collision_layer==1 and stop.z>panels.stop.global_position.z+.7,"stand in the public lane to read through locked screen doors"): return
 		var body: AABB=e.train_source.global_transform*e.train_source.mesh.get_aabb()
 		if not check(absf(body.get_center().x-span[0])<.003 and absf(e.threshold.position.x-e.entry.x)<.003,"the closed pair covers the native opening, not an offset cut through a jamb"): return
 	if not check(t.badge.text==e.state().sources.staff.credential and t.section.text==e.state().sources.entrance.section,"yellow line stand belongs to this save"): return
@@ -46,6 +49,10 @@ func printed_guides() -> bool:
 	return check(true,"station print set fitted from street to train, including both faces of the north entrance")
 
 func walk_line(label: String,to: Vector3,sprint: bool=false,precision: float=.18) -> bool:
+	if label=="actual original carriage entry" and not c.five_day.evacuation.Space.active(c):
+		var panels=c.five_day.false_platform.architecture.screens
+		var clear=panels.right.position.x-panels.left.position.x
+		if not check(panels.stop.collision_layer==0 and clear>1.85 and panels.gap==c.five_day.evacuation.door_open,"only the verified pair opens with the car before walking aboard"): return false
 	if label=="original station walkway and public stair":
 		turn+=1
 		if turn in [2,6,9,10]:
@@ -89,6 +96,10 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 	if not await super.train_ride_assertions(with_card): return false
 	if not with_card: return true
 	var e=c.five_day.evacuation
+	if not e.Space.active(c):
+		var panels=c.five_day.false_platform.architecture.screens
+		var berth=panels.stop.global_position.x-c.ORIGIN.x
+		if not check(panels.gap==0. and panels.stop.collision_layer==1 and absf(berth-e.entry.x)<.003 and e.train_frame.position.x>0.,"07 reseals at the platform as the actual train leaves"): return false
 	var ride=e.ride
 	if not check(ride.cradle and ride.cradle.patient_arm.is_visible_in_tree() and ride.cradle.dressing.is_visible_in_tree(),"the seated patient receives the page on their bandaged arm"): return false
 	var box=c.actions.textbox
