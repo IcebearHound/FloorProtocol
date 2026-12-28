@@ -209,12 +209,15 @@ static func fit_skyline(map: Node3D):
 ## splitting only the expensive distant buildings avoids extra submissions.
 static func select_spatial_batches(map: Node3D):
 	fit_skyline(map)
+	var shapes={}
 	var split_ground=RenderingServer.get_current_rendering_method()!="gl_compatibility"
 	for node in map.find_children("*","MultiMeshInstance3D",true,false):
 		var path=str(node.get_meta("spatial_chunk_source",str(map.get_path_to(node))))
 		var enabled=split_ground or path.begins_with("Backdrop/")
 		if node.has_meta("spatially_partitioned"): node.visible=not enabled
 		elif node.has_meta("spatial_chunk_source"): node.visible=enabled
+		if node.visible and path.begins_with("Ground/Ground_"):
+			preload("res://scripts/campaign/ground_slab.gd").fit(node,shapes)
 	return "all" if split_ground else "background"
 
 static func preserve_tunnel_ends(map: Node3D) -> int:
