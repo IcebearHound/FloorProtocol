@@ -10,12 +10,13 @@ const STREET_AIR_PRIORITY = -80
 class Fsr2:
 	const MODES = ["原生分辨率", "FSR 2.2 原生抗锯齿", "FSR 2.2 质量", "FSR 2.2 平衡", "FSR 2.2 性能"]
 	const SCALES = [1., 1., 1. / 1.5, 1. / 1.7, .5]
-	var mode := 0
+	const QUALITY = 2
+	var mode := QUALITY
 	var sharpness := .5
 
 	func read(config: ConfigFile):
-		var saved = config.get_value("graphics", "fsr2_mode", 0)
-		mode = saved if saved is int and saved >= 0 and saved < MODES.size() else 0
+		var saved = config.get_value("graphics", "fsr2_mode", QUALITY)
+		mode = saved if saved is int and saved >= 0 and saved < MODES.size() else QUALITY
 		var strength = config.get_value("graphics", "fsr2_sharpness", .5)
 		sharpness = clampf(strength, 0., 1.) if (strength is float or strength is int) and is_finite(strength) else .5
 
@@ -26,6 +27,23 @@ class Fsr2:
 	func apply_sharpness(view: Viewport):
 		# Godot converts this back to 1 - sharpness / 2 for FSR2's RCAS.
 		view.fsr_sharpness = 2. * (1. - sharpness)
+
+	static func warm_up(parent: Node):
+		if RenderingServer.get_current_rendering_method() != "forward_plus" or not RenderingServer.get_rendering_device() or not RenderingServer.render_loop_enabled:
+			return
+		# The first temporal draw enables motion-vector variants for every
+		# loaded material. Request them before the room and street arrive,
+		# even if the player's main viewport starts in native mode.
+		var view := SubViewport.new()
+		view.size = Vector2i(192, 120)
+		view.render_target_update_mode = SubViewport.UPDATE_ONCE
+		view.scaling_3d_scale = SCALES[QUALITY]
+		view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+		var camera := Camera3D.new()
+		camera.cull_mask = 0
+		view.add_child(camera)
+		parent.add_child(view)
+		RenderingServer.frame_post_draw.connect(view.queue_free, CONNECT_ONE_SHOT)
 
 static func first_tier() -> int:
 	if RenderingServer.get_current_rendering_method() == "forward_plus" and RenderingServer.get_video_adapter_type() == RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU:
@@ -69,7 +87,7 @@ static var forward_shadow_filter := -1
 
 # Keep Forward+ on the single sample used by CCTV. Switching MSAA on
 # the street can otherwise stall the first live camera frame.
-static func viewport(view: Viewport, level: int, edits: Dictionary = {}, fsr2: Fsr2 = null):
+static func resolution(view: Viewport, level: int, edits: Dictionary, fsr2: Fsr2):
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
 	var temporal := forward and fsr2 != null and fsr2.mode > 0 and RenderingServer.get_rendering_device() != null
 	view.msaa_3d = Viewport.MSAA_DISABLED if forward else [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][value(level, edits, "msaa")]
@@ -90,11 +108,15 @@ static func viewport(view: Viewport, level: int, edits: Dictionary = {}, fsr2: F
 			view.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR
 			view.fsr_sharpness = [0., 1.3, .6, .1][upscale]
 		view.screen_space_aa = [Viewport.SCREEN_SPACE_AA_DISABLED, Viewport.SCREEN_SPACE_AA_FXAA, Viewport.SCREEN_SPACE_AA_SMAA][value(level, edits, "aa")] if forward else Viewport.SCREEN_SPACE_AA_DISABLED
+
+static func viewport(view: Viewport, level: int, edits: Dictionary = {}, fsr2: Fsr2 = null):
+	resolution(view, level, edits, fsr2)
 	view.mesh_lod_threshold = [2., 1., .5][value(level, edits, "lod")]
 	view.anisotropic_filtering_level = value(level, edits, "filter")
 	var atlas: int = [1024, 2048, 4096][value(level, edits, "atlas")]
 	view.positional_shadow_atlas_size = atlas
 	RenderingServer.directional_shadow_atlas_set_size(atlas, true)
+	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
 	var shadow_filter = [RenderingServer.SHADOW_QUALITY_HARD, RenderingServer.SHADOW_QUALITY_SOFT_LOW, RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM, RenderingServer.SHADOW_QUALITY_SOFT_HIGH][value(level, edits, "softness")]
 	if not forward or forward_shadow_filter != shadow_filter:
 		RenderingServer.directional_soft_shadow_filter_set_quality(shadow_filter)

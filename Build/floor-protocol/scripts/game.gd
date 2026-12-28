@@ -495,7 +495,7 @@ func set_fsr2_mode(mode: int):
 	fsr2.mode=mode
 	# Explicit native output means 1:1 even on the 80% and 112.5% tiers.
 	if mode==0: RenderQuality.edit(graphics_quality,graphics_detail,"scale",100.)
-	apply_viewport_quality(get_viewport())
+	RenderQuality.resolution(get_viewport(),graphics_quality,graphics_detail,fsr2)
 
 func set_graphics_detail(key: String,value):
 	RenderQuality.edit(graphics_quality,graphics_detail,key,value)

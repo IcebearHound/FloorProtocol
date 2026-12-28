@@ -17,6 +17,9 @@ func exercise_fsr2():
 	var picker=find_item("Select_fsr2")
 	var slider=find_item("Slider_锐化强度")
 	var labels=["原生分辨率","FSR 2.2 原生抗锯齿","FSR 2.2 质量","FSR 2.2 平衡","FSR 2.2 性能"]
+	check(picker.selected==2 and picker.text==labels[2] and slider.editable,"quality survives a preset change")
+	await choose("fsr2",0)
+	await click(find_item("Quality2"))
 	check(picker.item_count==labels.size() and picker.selected==-1,"112.5% is not labelled native")
 	var size=root.get_texture().get_size()
 	for i in labels.size():
@@ -61,8 +64,10 @@ func exercise_fsr2():
 	game.set_fsr2_mode(0)
 	game._load_settings()
 	check(game.fsr2.mode==2 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2 and is_equal_approx(game.fsr2.sharpness,slider.value),"reload temporal preferences")
+	await choose("fsr2",0)
 	await click(find_item("RevertDetail"))
-	check(game.fsr2.mode==0 and not slider.editable and slider.value==.5 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_BILINEAR,"undo mode and sharpness")
+	check(game.fsr2.mode==2 and slider.editable and slider.value==.5 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2,"undo restores quality and sharpness")
+	await choose("fsr2",0)
 	await click(find_item("Quality2"))
 
 func exercise():
@@ -72,6 +77,8 @@ func exercise():
 	var aa_key="aa" if forward else "msaa"
 	var tier=game.graphics_quality
 	var original=root.scaling_3d_scale
+	if forward:
+		check(game.fsr2.mode==2 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2 and is_equal_approx(original,1./1.5),"fresh profile starts in FSR quality")
 	await click(find_item("SettingsTab1"))
 	await frames()
 	await choose("fps",game.display_settings.LIMITS.find(60))
@@ -156,11 +163,14 @@ func exercise():
 	await click(find_item("RevertDetail"))
 	check(not game.custom_quality() and game.graphics_quality==tier and is_equal_approx(root.scaling_3d_scale,original),"undo to entry values")
 	check(is_equal_approx(game.display_settings.saturation,.73),"undo preserves display")
+	if forward: game.set_fsr2_mode(0)
 	game.set_graphics_quality(2)
 	for key in edits: game.set_graphics_detail(key,edits[key])
 	game.save_settings()
 	game.set_graphics_quality(0)
+	if forward: game.set_fsr2_mode(2)
 	game._load_settings()
+	if forward: check(game.fsr2.mode==0,"saved opt-out wins over quality default")
 	check(game.graphics_detail==edits and game.graphics_quality==2 and is_equal_approx(root.scaling_3d_scale,.85) and not env.ssao_enabled,"preferences restored")
 	check(Engine.max_fps==60 and is_equal_approx(mat.get_shader_parameter("saturation"),.73),"display saved")
 	await click(find_item("SettingsBack"))

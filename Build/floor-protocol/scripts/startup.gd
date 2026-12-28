@@ -128,6 +128,7 @@ func step(text: String,value: float):
 func read_content() -> String:
 	var scripts=ScriptBatch.new()
 	if scripts.start(SCRIPTS,profiling)!=OK: return MAIN
+	preload("res://scripts/render_quality.gd").Fsr2.warm_up(self)
 	var media_done=0
 	var fault=""
 	var pending=""

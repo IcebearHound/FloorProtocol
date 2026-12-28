@@ -81,6 +81,12 @@ func run():
 	var args=OS.get_cmdline_user_args()
 	if dir.is_empty() or DisplayServer.get_name()=="headless" or "--development" not in args or FileAccess.file_exists("user://campaign-five-day-v2-dev.json"):
 		quit(2); return
+	if "--fsr-switch" in args:
+		if RenderingServer.get_current_rendering_method()!="forward_plus" or FileAccess.file_exists("user://preferences.cfg"):
+			quit(2); return
+		var native=ConfigFile.new()
+		native.set_value("graphics","fsr2_mode",0)
+		if native.save("user://preferences.cfg")!=OK: quit(2); return
 	var desktop="--desktop-preload" in args
 	if not desktop: root.unfocusable=true
 	started=Time.get_ticks_msec()
@@ -117,6 +123,11 @@ func run():
 	check(not root.disable_3d and game.boot_ready and game.menu_stage.camera.current and current_scene==game,"menu owns the rendered scene")
 	check(backwards.is_empty() and last_value==100.,"boot progress completes without a jump back")
 	check(root.mouse_passthrough_polygon.is_empty() and not root.transparent and (not boot.splash or not boot.splash.visible),"splash retired and main window revealed")
+	if "--fsr-switch" in args:
+		await profile_fsr_switch()
+		print("FSR_SWITCH ",JSON.stringify({"times":measurements,"errors":failures}))
+		game.request_quit()
+		return
 	if desktop:
 		check(not root.borderless and root.mode==Window.MODE_WINDOWED and root.size.x>boot.Card.DESKTOP_SIZE.x and not game.display_settings.defer_window,"normal game window restored")
 		# Wait for the authored rail fade, then inspect the actual desktop
@@ -418,6 +429,28 @@ func camera_checks(c):
 	await key(KEY_TAB)
 	check(not sensor.live and not root.disable_3d,"return to residence")
 
+func profile_fsr_switch():
+	# Start with a saved opt-out: a fresh default already uses FSR, which
+	# would hide a regression in preparation of the first temporal frame.
+	check(game.fsr2.mode==0 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_BILINEAR,"saved native mode at the desk")
+	game.pointer=MenuPointer.new(); game.pointer.game=game
+	await create_timer(.7).timeout
+	if not check(press(game.menu_stage.buttons.settings),"open settings"): return
+	await create_timer(.5).timeout
+	var area=game.hud.modal_controls
+	if not check(press(area.find_child("SettingsTab4",true,false)),"open graphics"): return
+	var picker=area.find_child("Select_fsr2",true,false)
+	for mode in [2,3,4,1,0]:
+		for i in 8: await process_frame
+		var before=Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)
+		var at=Time.get_ticks_usec()
+		picker.select(mode)
+		picker.item_selected.emit(mode)
+		await RenderingServer.frame_post_draw
+		var ms=(Time.get_ticks_usec()-at)/1000.
+		measurements[str(mode)]={"draw_ms":ms,"surfaces":Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)-before}
+		check(ms<1000. and game.fsr2.mode==mode and is_equal_approx(root.scaling_3d_scale,game.fsr2.SCALES[mode]),"mode %s applied without a multi-second stall"%mode)
+
 func graphics_checks(c):
 	var forward=RenderingServer.get_current_rendering_method()=="forward_plus"
 	var integrated=RenderingServer.get_video_adapter_type()==RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
@@ -425,6 +458,10 @@ func graphics_checks(c):
 	var user_file="user://qa-apartment-profile.cfg"
 	check(initial==(0 if forward and integrated else 1),"new resident uses the correct adapter preset")
 	check(game.neighborhood_shadows==[2,1,0][initial],"first street shadow preset matches the adapter")
+	if forward:
+		check(game.fsr2.mode==2 and root.scaling_3d_mode==Viewport.SCALING_3D_MODE_FSR2 and is_equal_approx(root.scaling_3d_scale,1./1.5),"FSR quality survives the handoff to the apartment")
+		# Inspect the separate scales and edge filters that FSR normally replaces.
+		game.set_fsr2_mode(0)
 	for tier in [0,1,2]:
 		game.set_graphics_quality(tier)
 		var task=game.render_quality_ticket
