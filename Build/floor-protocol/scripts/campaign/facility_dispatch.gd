@@ -1,6 +1,6 @@
 extends "res://scripts/campaign/field_hardware.gd"
-## A live landing, not a cutscene. The visitor occupies only the shallow
-## recess behind the leaves. The actual call station and exit checks stay put.
+## A live landing, not a cutscene. The visitor stands inside the real car.
+## Neither the call station nor the collision at the threshold moves.
 const Leaf=preload("res://scripts/campaign/dispatch_leaf.gd")
 const Car=preload("res://scripts/campaign/dispatch_car.gd")
 const Wayfinding=preload("res://scripts/campaign/scene_wayfinding.gd")
@@ -25,6 +25,7 @@ var lift_mark: Sprite3D
 var status=""
 var beam: OmniLight3D
 var inside: OmniLight3D
+var rear: OmniLight3D
 var visitor={}
 var elapsed=-1.
 var tag: Label3D
@@ -108,7 +109,7 @@ func build(c):
 	for key in Signals.PATHS: icons[key]=Signals.icon(key)
 	# Start shut. A saved or reconnecting party never gets a flash of
 	# the impostor before the authoritative facility clock arrives.
-	pocket=mount(self,Vector3(0,0,-.27))
+	pocket=mount(self,Vector3(0,.003,-.86))
 	pocket.hide()
 	update_sign({})
 	inside.hide()
@@ -171,21 +172,71 @@ func clear_threshold(p):
 		at.z=.47
 		p.global_position=to_global(at)
 
+func dress_echo():
+	# Use the car's floor and light well. Mask the platform number until
+	# a real call; the old cover only left 6 cm behind the actor's hips.
+	backing.position.z=-2.83
+	cabin.car_lights.emission_energy_multiplier=.19
+	cabin.car_lights.albedo_color=Color("87938c")
+	var b=preload("res://scripts/campaign/residential_mesh.gd").new()
+	for i in 20:
+		b.box(Vector3(0,.053+i*.131,-1.904),Vector3(3.01,.124,.018),Color("263233"),b.METAL)
+		b.box(Vector3(0,.011+i*.131,-1.89),Vector3(3.01,.009,.013),Color("4d6060"),b.METAL)
+	for x in [-1.28,-.56,.56,1.28]:
+		b.box(Vector3(x,1.304,-1.882),Vector3(.048,2.62,.033),CAST,b.METAL)
+	b.mount(pocket,"ServiceShutter",1,12.)
+	var felt=preload("res://scripts/campaign/contact_felt.gd").new()
+	felt.patch(Vector3(0,.001,.01),.52,.33,.51)
+	for x in [-.13,.13]: felt.patch(Vector3(x,.001,.03),.123,.246,.84)
+	felt.lay(pocket,"Footing",1)
+	inside.light_specular=.11
+	rear=light(pocket,Vector3(-.39,1.99,-.7),Color("ff8255"),.73,2.68)
+	rear.light_specular=.19
+	if chapter.public.evidence.has("morning_bowl"):
+		var china=visitor.item.get_child(0)
+		china.material_override=china.get_active_material(0).duplicate()
+		china.material_override.roughness=.69
+		china.material_override.albedo_color=Color("c3bfae")
+		var sounds=chapter.game.sound.samples
+		if not sounds.has("supper_answer"):
+			sounds.supper_answer=preload("res://scripts/campaign/opposite_setting.gd").clink(863.)
+
 func reveal(t: float):
 	if visitor.is_empty():
 		var face=preload("res://scripts/campaign/safe07_fittings.gd").new()
 		pocket.add_child(face)
 		visitor=Tape.impostor(chapter,face,pocket,chapter.public.evidence.has("morning_bowl"))
 		visitor.body.scale=Vector3.ONE*.96
+		visitor.body.animation.play("motion/carry_idle")
+		visitor.body.animation.pause()
+		dress_echo()
 		pocket.show(); inside.show()
 	var lift=smoothstep(.22,1.04,t)
 	var turn=smoothstep(.85,1.55,t)
 	var gap=.418*(1.-smoothstep(PULL_SHUT,JAM,t))
 	leaves[0].position.x=-.69-gap; leaves[1].position.x=.69+gap
-	visitor.body.rotation.y=lerpf(.39,.055,turn)
-	visitor.body.animation.seek(3.4,true)
+	visitor.body.rotation.y=.07
+	visitor.body.animation.seek(t,true)
 	Tape.present_item(visitor.body,visitor.hands,visitor.item,chapter.public.evidence.has("morning_bowl"),lift,turn)
-	inside.light_energy=(.35+.11*turn)*(1.-smoothstep(1.67,2.12,t))
+	# Follow the person who saw the duplicate, not the lobby camera.
+	# Never swivel the hips with the neck or slide planted shoes sideways.
+	if is_instance_valid(visitor.hands):
+		var p=chapter.game.local_player
+		var gaze=pocket.to_local(p.position+Vector3.UP*(1.13 if p.crouching else 1.57))-Vector3(0,1.55,0)
+		var yaw=clampf(atan2(gaze.x,maxf(.3,gaze.z))-.07,-.56,.56)
+		var pitch=-atan2(gaze.y,maxf(.7,Vector2(gaze.x,gaze.z).length()))
+		visitor.hands.head_pitch=lerpf(.29,clampf(pitch,-.22,.28),turn)
+		visitor.hands.head_yaw=lerpf(.28,yaw,turn)
+		visitor.hands.lean=.046*turn
+	# The canteen's answering clink comes from inside the car this time.
+	# Starting a save after the beat must not play it late.
+	if elapsed>=0. and elapsed<1.13 and t>=1.13:
+		var left=chapter.public.evidence.has("morning_bowl")
+		chapter.game.sound.spatial("supper_answer" if left else "desk_paper",visitor.item.global_position,-9. if left else -11.)
+	var gone=smoothstep(1.54,2.09,t)
+	inside.light_energy=(.36+.12*turn)*(1.-gone)
+	rear.light_energy=.82*(1.-smoothstep(1.11,1.16,t))+.14*(1.-gone)
+	cabin.car_lights.emission_energy_multiplier=.22*(1.-gone)
 
 func sync_car(s):
 	var owner=chapter.game.players.get(s.get("case_carrier",0))
@@ -219,6 +270,9 @@ func _process(_delta):
 	elif not visitor.is_empty():
 		leaves[0].position.x=-.69; leaves[1].position.x=.69
 		visitor.clear(); pocket.hide(); pocket.queue_free(); inside.hide()
+		backing.position.z=-.39
+		cabin.car_lights.emission_energy_multiplier=0.
+		cabin.car_lights.albedo_color=INK
 	if elapsed>=0.: Car.called_sound(game.sound,s,elapsed)
 	update_sign(s)
 	sync_car(s)
