@@ -29,6 +29,7 @@ func owner_route():
 	game.network_session.refresh()
 	game.broadcast("应急供电。")
 	if not await join_at("received"): return
+	if not await check_walk_stream(): return
 	if not await wait_for(func():return game.roster.size()==1,"visitor left",15.): return
 	write("vacant")
 	if not await wait_for(func():return marked("pending-lock") and game.multiplayer.get_peers().size()==1,"transport opened before boarding locked",10.): return
@@ -74,6 +75,7 @@ func guest_route():
 	if not await wait_for(func():return game.hud.notice=="应急供电。","notice reaches admitted players",8.): return
 	if not await wait_for(func():return game.network_session.statuses.size()==2 and game.last_snapshot_sequence>0,"admitted guest receives status and live positions",8.): return
 	if not await join_at("received"): return
+	if not await check_walk_stream(): return
 	game.return_menu()
 	if not await wait_for(func():return marked("vacant"),"room vacant",12.): return
 	game.multiplayer.connected_to_server.disconnect(game._connected)
@@ -100,3 +102,20 @@ func guest_route():
 	game.join_game(game.join_address)
 	if not await wait_for(func():return game.phase=="lobby" and game.roster.size()==2,"join next lobby",10.): return
 	await join_at("retried")
+
+func check_walk_stream() -> bool:
+	var remote=game.players[game.multiplayer.get_peers()[0]]
+	if not await wait_for(func():return remote.remote_walk.tick>=0,"facility walk stream reaches admitted player",5.): return false
+	var tick=remote.remote_walk.tick
+	var guest=remote if host else game.local_player
+	var revision=guest.position_revision
+	var at=guest.position
+	if not await join_at("walking"): return false
+	if not host:
+		guest.set_physics_process(false)
+		guest.position+=Vector3.RIGHT*8.
+	if not await wait_for(func():return guest.position_revision>revision and guest.position.distance_to(at)<.15,"broken facility trail corrected",5.): return false
+	if not host: guest.set_physics_process(true)
+	await step(32)
+	check(remote.remote_walk.tick>tick and guest.position_revision==revision+1,"walk stream resumes without repeated corrections")
+	return await join_at("recovered")

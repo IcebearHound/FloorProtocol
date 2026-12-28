@@ -276,7 +276,7 @@ func tick(dt: float):
 	footprint(s,p,dt)
 	if is_instance_valid(body): follow(s,p,dt)
 
-# The normal 10 Hz pose can still describe the middle of the turn when
+# The periodic pose can still describe the middle of the turn when
 # the first rear view goes to the renderer. Send the actual eye pose once
 # on contact. The host still checks the trail, angle, distance and walls.
 func share_turn(s: Dictionary):

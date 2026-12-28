@@ -4,6 +4,15 @@ extends RefCounted
 var air_since=-1.0
 var takeoff_y=0.0
 var peak_y=0.0
+# Host time not used by a late packet belongs to the following burst. Also
+# debit early arrivals, so sending twice as often doesn't double the slack.
+var travel_credit=0.
+func travel_window(elapsed: float,limit: float) -> float:
+	return minf(limit,maxf(0.,elapsed)+travel_credit)
+
+func spend_travel(window: float,distance: float,speed: float):
+	travel_credit=minf(.10,window-distance/speed)
+
 const STEP_HEIGHT=.38
 const MAX_JUMP_RISE=1.35
 # Floor contact and spawn heights are not exactly zero. Keep single-storey

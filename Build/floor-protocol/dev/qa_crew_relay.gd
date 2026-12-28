@@ -41,6 +41,26 @@ func join_at(label: String) -> bool:
 	write(side+"-"+label)
 	return await wait_for(func():return SIDES.all(func(s):return marked(s+"-"+label)),"together: "+label,140.)
 
+class WalkCapture extends Node:
+	var tracks={}
+	func _process(_delta):
+		for body in tracks: tracks[body].append(body.avatar.global_position)
+
+func check_walk(id: int,track: Array):
+	# Measure the visible rig, not the authoritative capsule or just the
+	# destination. Discard the stationary lead-in and tail of the walk.
+	var moving=0
+	var still=0
+	var largest=0.
+	for i in range(1,track.size()):
+		var d=track[i].distance_to(track[i-1])
+		largest=maxf(largest,d)
+		if track[i].distance_to(track[0])<.06 or track[i].distance_to(track[-1])<.06: continue
+		moving+=1
+		if d<.001: still+=1
+	print("CREW_WALK ",side," peer=",id," frames=",moving," still=",still," peak_m=",largest)
+	check(moving>=4 and still*4<=moving and largest<.23,"continuous remote steps: "+str(id))
+
 func play_scene():
 	p=game.local_player
 	game.pointer.engaged=true
@@ -63,8 +83,19 @@ func play_scene():
 		check(body.avatar.appearance==game.roster[id].skin,"spawned the assigned costume")
 	check(skins.size()==3 and skins.count(skins[0])==1 and skins[1]!=skins[2],"three distinct costumes")
 	if not await join_at("walk"): return
+	# Sample after Player (0) and StaffAvatar (100). The tree's process_frame
+	# signal still sees the previous render's offset on the new physics pose.
+	var capture=WalkCapture.new()
+	capture.process_priority=200
+	for body in game.players.values():
+		if not body.local: capture.tracks[body]=[]
+	root.add_child(capture)
+	var revision=p.trail_revision
 	key(KEY_W); await step(68); key(KEY_W,false)
 	await step(30)
+	for body in capture.tracks: check_walk(body.peer_id,capture.tracks[body])
+	capture.free()
+	check(p.trail_revision==revision,"ordinary walk needs no correction")
 	print("CREW_LOCAL ",p.peer_id," travel=",p.position.distance_to(starts[p.peer_id])," at=",p.position-c.ORIGIN)
 	FileAccess.open(dir.path_join(str(p.peer_id)+".pos"),FileAccess.WRITE).store_var(p.position)
 	if not await join_at("walked"): return

@@ -7,6 +7,7 @@ var campaign_pose_history=PackedVector3Array()
 var trail_revision=0
 var trail_accepted_at=-1.0
 var trail_rejected_at=-1.0
+var remote_walk=preload("res://scripts/remote_walk.gd").new()
 var avatar_shadow_model=0
 var avatar_shadow_enabled=true
 var free_look_presented=false
@@ -193,6 +194,9 @@ func prepare_viewmodel(node: Node):
 		node.gi_mode=GeometryInstance3D.GI_MODE_DISABLED
 	for child in node.get_children(): prepare_viewmodel(child)
 
+func free_remote_walk() -> bool:
+	return not (hidden or captured or downed or traversing or lift_riding or death_until>game.state.get("elapsed",0)) and collision_mask==9
+
 func _process(delta):
 	# Compute the range from the final local camera for this render. The
 	# train, lift, hiding and remote-view branches can skip walking physics.
@@ -240,6 +244,15 @@ func _process(delta):
 	# sideways puts its head on local +X. Centre the curled body on the
 	# rescue test point instead of pushing it through the closest wall.
 	var avatar_position=Vector3(-.34,.254,.17).rotated(Vector3.UP,fall_angle*fallen)*fallen
+	if not local and not remote_walk.samples.is_empty():
+		if not free_remote_walk() or remote_walk.latest().distance_squared_to(target_pos)>2.25:
+			remote_walk.reset()
+		else:
+			remote_walk.advance(delta)
+			if not remote_walk.samples.is_empty():
+				# Only the visible skeleton lags. The accepted capsule, eye ray
+				# and interaction range stay at their simulation coordinates.
+				avatar_position+=basis.inverse()*(remote_walk.shown-position)
 	if avatar.position!=avatar_position: avatar.position=avatar_position
 	held_item.update(self,delta)
 	update_action_presentation(delta)
@@ -318,6 +331,7 @@ func carrying_cargo() -> bool:
 
 func update_locomotion():
 	var speed=Vector2(velocity.x,velocity.z).length()
+	if not local and not remote_walk.samples.is_empty() and free_remote_walk(): speed=remote_walk.speed
 	avatar.moving=speed>.2
 	avatar.locomotion="hide_crouch" if hidden and hide_cabinet.get("crouched",false) else "hide" if hidden else "jump" if not grounded else "bag_hold" if inventory.bag_open else "interact" if hold_progress>0 else "crouch" if crouching else "carry" if carrying_cargo() else "run" if speed>3.2 else "walk" if avatar.moving else "idle"
 	if is_instance_valid(game.campaign) and game.campaign.active:
@@ -480,6 +494,7 @@ func choose_fall_angle() -> float:
 
 func _physics_process(delta):
 	if local and advert.active: advert.unwind(self)
+	if not local and not remote_walk.samples.is_empty() and not free_remote_walk(): remote_walk.reset()
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.rides.riders.has(peer_id): return
 	var trace=preload("res://scripts/campaign/loading_trace.gd").new("first_tick") if get_meta("profile_player_physics",false) else null
 	if local and (study.held or study.phase>0.): study.unwind(self)

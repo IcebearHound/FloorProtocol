@@ -52,7 +52,7 @@ func approach(person: int,key_name: String,label: String) -> bool:
 func action(key_name: String,quick: bool=false) -> bool:
 	var target=c.targets[key_name]
 	if quick:
-		# Reproduce a press that beats the next unreliable 10 Hz pose.
+		# Reproduce a press that beats the next periodic pose.
 		await point_at(target)
 		p.yaw+=PI
 		await step(19)

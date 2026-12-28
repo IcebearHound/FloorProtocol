@@ -3,8 +3,9 @@ extends Node3D
 const PORT = 24572
 var listen_port=PORT
 const VERSION = "0.17.1-dev.20261228"
-# Clients and host must agree on daily dispenser claims and personal lights.
-const NETWORK_PROTOCOL = 105
+# Sender ticks and the independent remote walk stream require matching peers.
+const NETWORK_PROTOCOL = 106
+const Walk=preload("res://scripts/remote_walk.gd")
 const JoinEndpoint = preload("res://scripts/join_endpoint.gd")
 const RenderQuality = preload("res://scripts/render_quality.gd")
 const DeferredQuality = preload("res://scripts/render_quality_deferred.gd")
@@ -98,6 +99,7 @@ var preview_camera: Camera3D
 var menu_stage: Node3D
 var film: ShaderMaterial
 var net_clock=0.0
+var walk_clock=0.0
 var input_clock=0.0
 var history_clock=0.0
 var history: Array = []
@@ -907,6 +909,7 @@ func _apply_round_start():
 	pointer.release()
 	snapshot_sequence=0
 	last_snapshot_sequence=0
+	walk_clock=0.
 	phase="playing"
 	if authority and is_instance_valid(campaign_loading.plate): campaign_loading.plate.cancel_label=""
 	ui_block=false
@@ -1099,11 +1102,13 @@ func _physics_process(delta):
 	if campaign_trace: campaign_trace.mark("survival")
 	if is_instance_valid(campaign) and campaign.active:
 		campaign.tick(delta)
+		if authority and not practice and campaign.active and not campaign.paused and not campaign.failure:
+			_tick_walk(delta,true)
 		if campaign_trace: campaign_trace.mark("campaign")
 		return
 	if is_instance_valid(local_player):
 		input_clock+=delta
-		if input_clock>=.05:
+		if input_clock>=Walk.INTERVAL:
 			input_clock=0
 			var p=local_player
 			var packet={"grounded":p.grounded,"pos":p.position,"revision":p.position_revision,"yaw":p.yaw,"pitch":p.pitch,"busy":ui_block or hud.rules_visible or not pointer.gameplay(),"badge":p.badge,"crouch":p.crouching,"flashlight":p.flashlight,"monitor":p.monitor,"stationary":p.stationary_monitor,"channel":p.channel,"hold":pointer.gameplay() and not hud.rules_visible and Input.is_action_pressed("interact") and not ui_block and not p.inventory.busy(p),"target":p.aim_target() if not ui_block else ""}
@@ -1112,7 +1117,9 @@ func _physics_process(delta):
 				if p.turn_phase<1. and packet.target=="exit": packet.hold=false
 			if p.hidden: packet["quiet"]=not packet.busy and Input.is_action_pressed("sprint")
 			if authority: _accept_input(p.peer_id,packet)
-			else: _input_packet.rpc_id(1,packet)
+			else:
+				packet["frame"]=Engine.get_physics_frames()
+				_input_packet.rpc_id(1,packet)
 		film.set_shader_parameter("danger",local_player.exposure/100.0)
 	if not authority: return
 	state.elapsed+=delta
@@ -1138,6 +1145,7 @@ func _physics_process(delta):
 			state.replay_entities=history[history.size()-29].entities
 			state.replay_time=history[history.size()-29].time
 	if state.remaining<=0 and not subway.frozen(): finish(false,"末班车停运。站台广播开始点你的名字。" if subway.active() else "封楼时间已到。所有临时身份已失效。")
+	if not practice and not subway.frozen(): _tick_walk(delta,false)
 	net_clock+=delta
 	if net_clock>=.066:
 		net_clock=0
@@ -1199,6 +1207,61 @@ func _test_monitor_ack(ch: int,mark_seen: bool,result: String):
 	if mark_seen and result=="live" and state.monitor_marks.has(id) and probe.get("by",0)==id and probe.get("result","")=="live":
 		net_monitor_acks[id]=true
 
+# One small datagram for the entire team. No inventories, story, compression
+# or reliable backlog. Preserve the guest's sample spacing across both hops.
+func _tick_walk(delta: float,residential: bool):
+	walk_clock+=delta
+	if walk_clock<Walk.INTERVAL: return
+	walk_clock=0.
+	var peers=room_peers()
+	if peers.is_empty(): return
+	var keys=PackedInt32Array()
+	var poses=PackedVector3Array()
+	for id in players:
+		var p=players[id]
+		if not p.free_remote_walk(): continue
+		if residential and id!=1 and not campaign.ready_peers.has(id): continue
+		var frame=Engine.get_physics_frames() if p.local else p.remote_walk.tick
+		if frame<0: continue
+		keys.append(id)
+		keys.append(frame)
+		keys.append(p.trail_revision if residential else p.position_revision)
+		poses.append(p.position if p.local else p.target_pos)
+		var flags=int(p.grounded)+2*int(p.crouching)+4*int(p.flashlight)
+		poses.append(Vector3(p.yaw,p.pitch,flags))
+	if keys.is_empty(): return
+	var epoch=campaign.session_clock_epoch if residential else -1
+	var sequence=campaign.session_clock_sequence if residential else snapshot_sequence
+	for id in peers:
+		if not residential or campaign.ready_peers.has(id):
+			_walk_frame.rpc_id(id,state.seed,epoch,sequence,keys,poses)
+
+@rpc("authority","call_remote","unreliable_ordered",5)
+func _walk_frame(round_seed: int,epoch: int,sequence: int,keys: PackedInt32Array,poses: PackedVector3Array):
+	if authority or phase!="playing" or state.get("seed")!=round_seed: return
+	var residential=is_instance_valid(campaign) and campaign.active
+	if residential:
+		if campaign.receiving_boot or campaign.paused or campaign.failure or epoch!=campaign.session_clock_epoch or sequence<campaign.received_clock_sequence: return
+	elif epoch!=-1 or sequence<last_snapshot_sequence or subway.frozen(): return
+	if keys.size()%3!=0 or keys.size()>24 or poses.size()*3!=keys.size()*2: return
+	for i in range(0,keys.size(),3):
+		var id=keys[i]
+		if not roster.has(id) or not players.has(id): continue
+		var p=players[id]
+		if p.local or not p.free_remote_walk(): continue
+		var revision=p.trail_revision if residential else p.position_revision
+		if keys[i+2]!=revision: continue # Wait for the authoritative relocation.
+		var frame=keys[i+1]
+		if frame<=p.remote_walk.tick and revision==p.remote_walk.revision: continue
+		var j=i/3*2
+		var at=poses[j]; var look=poses[j+1]
+		if not at.is_finite() or not look.is_finite(): continue
+		p.remote_walk.push(frame,at,revision)
+		p.remote_walk.through=sequence
+		p.target_pos=at; p.target_yaw=look.x; p.yaw=look.x; p.pitch=look.y
+		var flags=int(look.z)
+		p.grounded=bool(flags&1); p.crouching=bool(flags&2); p.flashlight=bool(flags&4)
+
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _input_packet(packet: Dictionary):
 	if not authority: return
@@ -1214,18 +1277,35 @@ func _accept_input(id: int,packet: Dictionary):
 		var candidate=packet.get("pos",p.last_safe)
 		if not candidate is Vector3 or not candidate.is_finite(): return
 		if not is_finite(float(packet.get("yaw",p.yaw))) or not is_finite(float(packet.get("pitch",0))): return
-		var dt=clampf(now-p.last_packet,.02,.2)
+		var elapsed=now-p.last_packet
+		var dt=clampf(elapsed,.02,.2)
 		var accepted=false
 		if p.dev_flying or p.dev_noclip:
 			accepted=p.accept_debug_motion(p.last_safe,candidate,dt)
 		elif candidate.y>=-.5 and candidate.y<=p.motion_guard.FLAT_MAP_TOP:
-			accepted=p.motion_guard.accept(p,p.last_safe,candidate,dt,5.2*p.speed_multiplier()*p.dev_speed,now) and clear_line(p.last_safe+Vector3(0,.85,0),candidate+Vector3(0,.85,0))
+			var speed=5.2*p.speed_multiplier()*p.dev_speed
+			var window=p.motion_guard.travel_window(elapsed,.35)
+			var distance=Vector2(candidate.x-p.last_safe.x,candidate.z-p.last_safe.z).length()
+			if distance<=speed*window+.30 and clear_line(p.last_safe+Vector3(0,.85,0),candidate+Vector3(0,.85,0)):
+				accepted=p.motion_guard.accept(p,p.last_safe,candidate,maxf(dt,window),speed,now)
+				if accepted: p.motion_guard.spend_travel(window,distance,speed)
 		if not accepted:
-			_correct_position.rpc_id(id,p.last_safe)
+			# A burst can recover on its next sample. For a broken trail, send
+			# one revisioned correction via the existing position snapshot;
+			# never queue reliable rewinds behind subsequent valid movement.
+			if p.trail_rejected_at<0.: p.trail_rejected_at=now
+			elif now-p.trail_rejected_at>=.12:
+				p.trail_rejected_at=-1.
+				p.position_revision+=1
+				p.position=p.last_safe; p.target_pos=p.last_safe; p.velocity=Vector3.ZERO
+				p.remote_walk.reset()
+				p.motion_guard.travel_credit=0.
 			return
+		p.trail_rejected_at=-1.
 		p.velocity=(candidate-p.last_safe)/maxf(.02,dt)
 		p.last_safe=candidate
 		p.target_pos=candidate
+		p.remote_walk.push(int(packet.get("frame",-1)),candidate,p.position_revision)
 		# Render rotation interpolates to target_yaw, but authoritative physical
 		# interactions need the actual aim of the accepted packet, not spawn yaw.
 		p.target_yaw=float(packet.get("yaw",p.yaw))
@@ -1321,6 +1401,7 @@ func _apply_snapshot(payload: PackedByteArray):
 		p.gaze=s.gaze
 		p.safe_until=s.safe_until
 		if p.captured!=s.captured or p.position_revision!=s.get("revision",0):
+			p.remote_walk.reset()
 			p.position=s.pos; p.target_pos=s.pos; p.last_safe=s.pos; p.velocity=Vector3.ZERO
 			if p.local:
 				hud.backpack.close(false); hud.close_modal(); hud.rules_visible=false; pointer.release()
@@ -1333,12 +1414,13 @@ func _apply_snapshot(payload: PackedByteArray):
 		p.death_style=s.get("death_style","grab")
 		p.death_serial=s.get("death_serial",0)
 		if not p.local:
+			p.badge=s.badge
+			if p.remote_walk.through>=sequence and p.free_remote_walk(): continue
 			p.velocity=(s.pos-p.target_pos)/.066
 			p.grounded=s.get("grounded",true)
 			p.target_pos=s.pos
 			p.target_yaw=s.yaw
 			p.pitch=s.get("pitch",0.0); p.flashlight=s.get("flashlight",false)
-			p.badge=s.badge
 			p.crouching=s.crouch
 		if p.local and p.battery<=0 and not p.stationary_monitor: p.monitor=false
 	for key in state.get("doors",{}): world.doors[key].opened=state.doors[key]

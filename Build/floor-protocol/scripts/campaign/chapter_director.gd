@@ -2,6 +2,7 @@ extends Node
 const ExitGate=preload("res://scripts/campaign/house_exit_gate.gd")
 const SupplyGain=preload("res://scripts/campaign/supply_gain.gd")
 const Reach=preload("res://scripts/interaction_reach.gd")
+const Walk=preload("res://scripts/remote_walk.gd")
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
 var home_scene=Layout.SCENE
 var compound_gates=preload("res://scripts/campaign/compound_gates.gd").new()
@@ -289,6 +290,8 @@ func _boot(view: Dictionary):
 	task_focus.reset()
 	for p in game.players.values():
 		p.trail_revision=0; p.trail_accepted_at=-1.; p.trail_rejected_at=-1.
+		p.motion_guard.travel_credit=0.
+		p.remote_walk.reset()
 		p.campaign_pose_history.clear()
 	if game.authority:
 		session_clock_epoch+=1; session_clock_sequence=0
@@ -2957,11 +2960,12 @@ func tick(delta: float):
 		if detail: detail.mark("fixed/autosave")
 	if trace: trace.mark("authoritative_state")
 	net_clock+=delta
-	if net_clock>.1:
+	if game.authority and net_clock>.1:
 		net_clock=0
-		if game.authority: sync_state(false)
-		elif is_instance_valid(game.local_player):
-			send_pose(game.local_player)
+		sync_state(false)
+	elif not game.authority and net_clock>=Walk.INTERVAL:
+		net_clock=0
+		if is_instance_valid(game.local_player): send_pose(game.local_player)
 	if trace: trace.mark("network_state")
 
 func update_doors(delta: float):
@@ -3192,7 +3196,12 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 		if pose.size()>19: p.inventory.apply(pose[19])
 		if pose.size()>20: wardrobe.cabinets.receive(p,pose[20],pose[0])
 		if pose.size()>22: fence_vault.receive(p,pose[22],pose[0])
-		if pose.size()>23 and rides.riders.has(id): p.trail_revision=maxi(p.trail_revision,pose[23])
+		if pose.size()>23 and (not p.local or rides.riders.has(id)) and p.trail_revision<pose[23]:
+			p.trail_revision=pose[23]
+			p.remote_walk.reset()
+		# The independent walk channel may already be ahead of this reliable
+		# baseline. Keep the inventory and interactions, not its older stride.
+		if not p.local and p.remote_walk.through>=0 and p.remote_walk.through>=received_clock_sequence and p.free_remote_walk(): continue
 		if not p.local: p.target_pos=pose[0]; p.target_yaw=pose[1]; p.pitch=pose[2]; p.flashlight=pose[3]; p.crouching=pose[4]; p.velocity=pose[5]; p.grounded=pose[6]; p.yaw=pose[1]
 	update_stage()
 	rides.receive(positions)
@@ -3203,7 +3212,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 
 func send_pose(p):
 	if rides.riders.has(p.peer_id): return
-	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history)
+	_pose.rpc_id(1,session_clock_epoch,p.trail_revision,p.position,p.yaw,p.pitch,p.flashlight,p.crouching,p.campaign_pose_history,Engine.get_physics_frames())
 
 @rpc("any_peer","call_remote","unreliable_ordered",1)
 func _ride_command(epoch: int,generation: int,move: Vector2,sprint: bool,brake: bool):
@@ -3213,14 +3222,16 @@ func _ride_command(epoch: int,generation: int,move: Vector2,sprint: bool,brake: 
 
 # Keep the same channel for successive trails, separate from actions and voice.
 @rpc("any_peer","call_remote","unreliable_ordered",1)
-func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashlight: bool,crouch: bool,history: PackedVector3Array):
+func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashlight: bool,crouch: bool,history: PackedVector3Array,frame: int):
 	if game.quitting or not game.authority or not active or paused or failure: return
 	var id=multiplayer.get_remote_sender_id()
 	if epoch!=session_clock_epoch or not ready_peers.has(id) or not game.players.has(id): return
 	var p=game.players[id]
 	if revision!=p.trail_revision or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
 	var now=Time.get_ticks_msec()/1000.0
-	var dt=clampf(now-p.trail_accepted_at,.01,.5) if p.trail_accepted_at>=0 else .1
+	var elapsed=now-p.trail_accepted_at if p.trail_accepted_at>=0 else .1
+	var dt=clampf(elapsed,.01,.5)
+	if p.trail_accepted_at<0: p.motion_guard.travel_credit=0.
 	# A passenger may turn their head, never translate the moving seat.
 	if p.traversing and five_day.evacuation.ride.active(public) and five_day.evacuation.ride.slot(public,id)>=0:
 		p.yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4)
@@ -3235,7 +3246,7 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 		boundary.return_player(p); return
 	var held=five_day.enabled() and is_finite(five_day.invitation.speed(id))
 	var accepted_start=p.target_pos if held else p.position
-	if not residential_space.contains(self,pos) or not accept_pose_path(p,pos,history,dt,speed,now,accepted_start):
+	if not residential_space.contains(self,pos) or not accept_pose_path(p,pos,history,elapsed,speed,now,accepted_start):
 		# A single delayed sample can catch up. A broken trail cannot: the
 		# client predicts locally and normally ignores its own position in snapshots.
 		if p.trail_rejected_at<0: p.trail_rejected_at=now
@@ -3249,6 +3260,8 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 	if not held:
 		p.velocity=(pos-p.position)/dt
 		p.position=pos
+		p.remote_walk.push(frame,pos,revision)
+	else: p.remote_walk.reset()
 	p.target_pos=pos; p.yaw=yaw; p.target_yaw=yaw; p.pitch=clampf(pitch,-1.4,1.4); p.flashlight=flashlight; p.crouching=crouch
 
 @rpc("authority","call_remote","reliable")
@@ -3266,8 +3279,7 @@ func accept_pose_path(p,pos: Vector3,history: PackedVector3Array,dt: float,speed
 	var origin=accepted_start if accepted_start.is_finite() else p.position
 	if history.size()>32: return false
 	if p.dev_flying or p.dev_noclip:
-		return p.accept_debug_motion(origin,pos,dt)
-	if history.is_empty(): return p.motion_guard.accept(p,origin,pos,dt,speed,now)
+		return p.accept_debug_motion(origin,pos,clampf(dt,.01,.5))
 	# A short rolling trail retains physical corner turns and individual stair
 	# steps, including across a dropped packet. Authority still checks every
 	# capsule sweep and the total travelled distance against elapsed host time.
@@ -3280,13 +3292,17 @@ func accept_pose_path(p,pos: Vector3,history: PackedVector3Array,dt: float,speed
 	var distance=0.0; var before=origin
 	for at in trail:
 		distance+=Vector2(at.x-before.x,at.z-before.z).length(); before=at
-	if distance>speed*dt+.35: return false
-	var guard=p.motion_guard; var saved=[guard.air_since,guard.takeoff_y,guard.peak_y,p.grounded]
+	var guard=p.motion_guard
+	var window=guard.travel_window(dt,.5)
+	if distance>speed*window+.35: return false
+	dt=clampf(dt,.01,.5)
+	var saved=[guard.air_since,guard.takeoff_y,guard.peak_y,p.grounded]
 	before=origin
 	for i in trail.size():
 		if not guard.accept(p,before,trail[i],dt/trail.size(),speed,now-dt+dt*(i+1)/trail.size()):
 			guard.air_since=saved[0]; guard.takeoff_y=saved[1]; guard.peak_y=saved[2]; p.grounded=saved[3]; return false
 		before=trail[i]
+	guard.spend_travel(window,distance,speed)
 	return true
 
 @rpc("authority","call_remote","reliable")
@@ -3461,6 +3477,8 @@ func enter_facility():
 	clear_optics()
 	for i in range(game.players.size()):
 		var p=game.players.values()[i]; p.position=game.world.layout.SPAWN+Vector3((i%4-1.5)*.65,0,floorf(i/4.0)); p.target_pos=p.position; p.last_safe=p.position
+		p.remote_walk.reset()
+		p.motion_guard.travel_credit=0.; p.trail_rejected_at=-1.
 	if game.authority:
 		game.state.elapsed=0; game.state.remaining=1800
 		game.state["campaign_custody"]=public.custody.duplicate(true)
