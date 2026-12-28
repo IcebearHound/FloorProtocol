@@ -21,7 +21,7 @@ func check(condition: bool,label: String):
 func sample(e):
 	var motion=e.rest_motion
 	if not motion: return
-	for tag in ["hips","head","left_thigh","left_shin","left_foot","right_foot","left_hand","right_hand"]:
+	for tag in ["hips","head","left_thigh","left_shin","left_foot","right_foot","left_forearm","right_forearm","left_hand","right_hand"]:
 		joints[tag]=e.world_pose(motion.bones[tag]).origin
 	var head=motion.bones.head
 	joints.face=(e.world_pose(head).basis.orthonormalized()*motion.rest[head].basis.orthonormalized().inverse()).z
@@ -61,6 +61,8 @@ func exercise(p,key: String,yaw: float,bed: bool):
 		check(joints.face.y>.94 and (foot-joints.head).normalized().dot(feet)>.98,label+": face up, head against headboard")
 		check(absf(joints.left_shin.y-joints.hips.y)<.085 and absf(foot.y-joints.hips.y)<.085,label+": legs flat")
 		check(joints.head.distance_to(motion.pillow)<.09,label+": head on pillow")
+		for elbow in [joints.left_forearm,joints.right_forearm]:
+			check(absf((elbow-joints.hips).dot(motion.axis.x))<.26 and elbow.y>motion.surface+.04,label+": elbows clear of neighbour and mattress")
 		check(-view.basis.z.y>.8 and -view.basis.z.dot(feet)>.3 and view.origin.distance_to(joints.head)<.21,label+": pillow camera faces up toward toes")
 	else:
 		check(joints.face.dot(-feet)>.97 and (joints.left_shin-joints.left_thigh).dot(-feet)>.29,label+": knees clear of backrest")

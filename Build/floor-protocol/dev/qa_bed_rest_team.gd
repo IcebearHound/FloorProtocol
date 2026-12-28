@@ -49,12 +49,11 @@ func route():
 	for id in range(1,8): seats.transact(id,"rest",seats.assigned(id))
 	await step_rest(2.3)
 	if not check(not c.life_view.sleeping and "7/8" in seats.hint(""),"seven of eight wait"): return
-	var pillows=[]
+	var pillows={}
 	for id in range(1,8):
 		var motion=game.players[id].equipment.rest_motion
 		if not check(is_instance_valid(motion) and is_instance_valid(motion.phone),"waiting handset "+str(id)): return
-		for previous in pillows: check(previous.distance_to(motion.pillow)>.46,"no shared head position")
-		pillows.append(motion.pillow)
+		pillows[id]=motion.pillow
 	var power=c.phone_power.state(1)
 	var level=power.level
 	power.level=0.
@@ -72,8 +71,14 @@ func route():
 	at_bed(3); seats.transact(3,"rest",seats.assigned(3))
 	await step_rest(2.3)
 	if not check(c.life_view.sleeping and c.public.sleep_scene.get("beds",{}).size()==8,"one shot, eight people, three bedrooms"): return
-	for peer in game.players.values():
-		check(peer.avatar.global_basis.z.y>.98 and peer.equipment.rest_motion.phone==null,"face up, phone put away")
+	var occupied=[]
+	for id in game.players:
+		var peer=game.players[id]
+		var motion=peer.equipment.rest_motion
+		check(peer.avatar.global_basis.z.y>.98 and motion.phone==null,"face up, phone put away")
+		if id!=3 and pillows.has(id): check(pillows[id].distance_to(motion.pillow)<.01,"same pillow from waiting through sleep")
+		for previous in occupied: check(previous.distance_to(motion.pillow)>.54,"enough room for shoulders on a full bed")
+		occupied.append(motion.pillow)
 	await step_rest(7.3)
 	if not check(not c.life_view.sleeping and c.public.five_day.event=="D2-01","one shared morning"): return
 	for id in game.players:

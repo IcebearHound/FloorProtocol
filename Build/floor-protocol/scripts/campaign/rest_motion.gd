@@ -19,6 +19,7 @@ var floor_y: float
 var surface: float
 var seat_yaw: float
 var entry_side: float
+var middle=false
 var hip: Vector3
 var forward: Basis
 var age: float
@@ -36,6 +37,7 @@ var rest={}
 var rotations={}
 var pelvis=Vector3(0,1.03,0)
 var torso=.59
+var padding=0.
 
 func _init(origin: Vector3,initial_front: Vector3,item: Dictionary,lane: float=INF):
 	start=origin
@@ -55,6 +57,7 @@ func _init(origin: Vector3,initial_front: Vector3,item: Dictionary,lane: float=I
 		if item.key.ends_with("bed_03"): fit=Vector3(.242,.38,.856)
 		if ward: fit=Vector3(.12,0,.715)
 		var width=.52 if ward else .5*item.bounds.size.dot(axis.x.abs())
+		middle=lane==0. and not ward
 		if is_finite(lane) and lane!=0.: entry_side=signf(lane)
 		anchor=point+axis.x*(lane if is_finite(lane) else entry_side*fit.y)
 		surface=point.y-fit.x
@@ -93,6 +96,8 @@ func return_chair():
 func fit_rig(e):
 	var rig=e.rig
 	rig_id=rig.get_instance_id()
+	# Reuse the cast's fitted sleeve clearance for thick uniforms.
+	padding=smoothstep(.07,.23,e.actor.Motion.arm_clearance(e.actor.appearance))
 	bones.clear(); rest.clear(); rotations.clear()
 	var model=e.actor.model
 	var frame: Transform3D=model.get_meta("equipment_rest_transform",model.transform)
@@ -216,7 +221,8 @@ func apply(e):
 	e.orient(bones.spine,body*Basis(Vector3.RIGHT,bend)*rest[bones.spine].basis.orthonormalized())
 	if bones.has("head"):
 		var chin=lerpf(.075*sit+.14*tuck+.064*lie,.64,reading)
-		e.orient(bones.head,body*Basis(Vector3.RIGHT,chin)*rest[bones.head].basis.orthonormalized())
+		var settle=(.126 if middle else -.085*entry_side)*lie*(1.-reading)
+		e.orient(bones.head,body*Basis(Vector3.UP,settle)*Basis(Vector3.RIGHT,chin)*rest[bones.head].basis.orthonormalized())
 	for side in e.chains:
 		var chain=e.chains[side]
 		var s=1. if side=="left" else -1.
@@ -242,7 +248,8 @@ func leg(e,chain: Dictionary,s: float):
 		# Measure extension from the actual hip socket, not the pelvis:
 		# when supine the vertical joint offset runs along the mattress.
 		var socket=e.world_pose(chain.thigh).origin
-		var heel=hip+axis.x*s*.137
+		# Keep the outside boot on the narrow mattresses.
+		var heel=hip+axis.x*s*(.088 if not middle and s==entry_side else .132)
 		heel.y=surface+clampf(foot.y*.88,.068,.102)
 		var side=heel-socket
 		side=side.slide(axis.z)
@@ -266,11 +273,16 @@ func arm(e,chain: Dictionary,side: String,s: float,body: Basis):
 		var brace=smoothstep(.58,.98,age)*(1.-smoothstep(1.19,1.79,age))
 		var support=s==entry_side
 		if support: hand=hand.lerp(Vector3(s*.275,-.064,-.106),brace)
-		var rest_at=Vector3(s*.244,-.10,-.061) if support else Vector3(s*.12,.057,.144)
+		# Keep the upper arm beside the ribs. Broad-shouldered jackets
+		# need the inner wrist higher and closer to the chest.
+		var breadth=smoothstep(.16,.2,absf(rest[chain.arm].origin.x-pelvis.x))
+		var along_side=support or middle
+		var rest_at=Vector3(s*(.228+.035*maxf(breadth,.65*padding)),-.145,-.05)
+		if not along_side: rest_at=Vector3(s*(.082+.034*breadth),.056+.097*breadth,.156+.044*maxf(breadth,.83*padding))
 		hand=hand.lerp(rest_at,lie)
-		fingers=fingers.lerp(Vector3(-s*.08,-1.,.025) if support else Vector3(-s,-.18,.05),lie)
-		normal=normal.lerp(Vector3(-s*.75,0,-.55) if support else Vector3.FORWARD,lie)
-	var elbow=Vector3(s*.49,-.65,-1.).lerp(Vector3(s*.93,-.32,-.48),lie)
+		fingers=fingers.lerp(Vector3(-s*.08,-1.,.025) if along_side else Vector3(-s,-.18,.05),lie)
+		normal=normal.lerp(Vector3(-s*.75,0,-.55) if along_side else Vector3.FORWARD,lie)
+	var elbow=Vector3(s*.49,-.65,-1.).lerp(Vector3(s*.46,-.32,-.48),lie)
 	var target=hip+body*hand
 	if is_instance_valid(phone):
 		var grip=smoothstep(.01,.5,reading)
@@ -280,7 +292,7 @@ func arm(e,chain: Dictionary,side: String,s: float,body: Basis):
 		var relative=body.inverse()*phone_basis*Basis(Vector3.BACK,s*(.28-.125*tap))
 		fingers=fingers.lerp(relative*Vector3(.30*s,.84,-.47),grip)
 		normal=normal.lerp(relative*Vector3(1.*s,.075,-.32),grip)
-		elbow=elbow.lerp(Vector3(s*.74,-.8,-.43),grip)
+		elbow=elbow.lerp(Vector3(s*.54,-.8,-.43),grip)
 		e.reach_with_clavicle(chain,target)
 	e.bend(chain.arm,chain.forearm,chain.hand,target,body*elbow)
 	if e.palms.has(side):

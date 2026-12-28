@@ -136,8 +136,12 @@ func assigned(id: int) -> String:
 func lane(p,item: Dictionary) -> float:
 	# Three beds for up to eight people. Fill the two pillow sides first,
 	# then the middle. New arrivals never move someone already lying down.
-	var side=Basis(Vector3.UP,item.yaw).x.dot(p.global_position-item.point)
-	var outside=(-1. if side<0. else 1.)*.49
+	var across=Basis(Vector3.UP,item.yaw).x
+	var side=across.dot(p.global_position-item.point)
+	# Divide the actual width into thirds, staying on the pillow on
+	# the wide bed and leaving a sleeve's clearance between elbows.
+	var spacing=minf(.61,item.bounds.size.dot(across.abs())/3.)
+	var outside=(-1. if side<0. else 1.)*spacing
 	var taken=[]
 	for row in c.model.data.get("furniture_sessions",{}).values():
 		if row.key==item.key: taken.append(float(row.get("lane",0.)))
