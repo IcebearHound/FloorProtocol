@@ -31,7 +31,7 @@ float firing(vec2 cell) {
 void fragment() {
 	vec3 face = normalize(surface);
 	vec3 room = local + face*.022;
-	bool west = room.x < -2.524 && room.z > -1.842;
+	bool west = room.z > -1.842 && (room.x < -2.524 || (room.x < -.886 && room.z < -.621));
 	bool south = room.x > -.732 && (room.z < -2.105 || (room.x > 2.39 && room.z < -1.302));
 	bool north = room.x > -.402 && room.z > 2.234 && (room.x < 2.288 || room.z > 2.766);
 	bool landing = room.x > -2.41 && room.x < 2.292 && room.z >= -1.991 && room.z < 2.096;

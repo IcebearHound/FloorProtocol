@@ -40,6 +40,15 @@ func run():
 	for y in [4.54,4.552,4.565,4.577]:
 		for z in [.611,1.18,1.749]:
 			check(casing.intersect_segment(Vector3(-2.29,y,z),Vector3(-2.5,y,z)).is_empty(),"leave the original sight edge clear")
+	var seat=visual.get_node("Home_018")
+	var previous=seat.transform*seat.mesh.get_aabb()
+	var joiner=preload("res://scripts/campaign/residential_finish.gd")
+	joiner.fit_cots(visual)
+	var cover=seat.transform*seat.mesh.get_aabb()
+	var rebuilt=preload("res://dev/sill_settee.gd").new().fitted(seat)
+	check(cover.position.distance_to(previous.position)+cover.end.distance_to(previous.end)<.0001,"preserve the screen lip and step")
+	check(seat.mesh.get_faces()==rebuilt.get_faces(),"bake_settee.gd: stale seat or core")
+	check(seat.get_active_material(seat.mesh.surface_find_by_name("Seat")).normal_enabled,"linen overrides the white plaster")
 	print("WAINSCOT ",count,"/",test.samples.size()," max gap mm=",gap*1000.," failures=",failures)
 	visual.free()
 	quit(1 if failures else 0)

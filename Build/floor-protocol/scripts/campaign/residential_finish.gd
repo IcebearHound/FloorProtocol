@@ -135,13 +135,17 @@ static func north_pillow(b,side: int) -> Vector3:
 	return at+Vector3(.012,.116,0.)
 
 static func fit_cots(visual: Node3D):
-	# Preserve both original bed nodes, including their lighting, interaction
+	# Preserve the original nodes, including their lighting, interaction
 	# and thermal receiver contracts. Each new mesh carries the surveyed AABB.
-	var cots={"bed_02":preload("res://assets/after_hours/dawn_bed.res"),"bed_03":preload("res://assets/after_hours/stars_bed.res")}
+	var cots={
+		"bed_02":preload("res://assets/after_hours/dawn_bed.res"),
+		"bed_03":preload("res://assets/after_hours/stars_bed.res"),
+		"Home_018":preload("res://assets/after_hours/baize.res")
+	}
 	for key in cots:
 		var bed=visual.get_node(key)
 		if bed.mesh==cots[key]: continue
-		bed.set_surface_override_material(0,null)
+		for slot in bed.mesh.get_surface_count(): bed.set_surface_override_material(slot,null)
 		bed.material_override=null
 		bed.mesh=cots[key]
 		bed.set_meta("home_receiver_mesh",bed.mesh)
