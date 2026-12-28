@@ -30,7 +30,11 @@ func play_scene():
 		c.sync_state()
 	if not await wait_for(func():return c.public.day==2 and is_equal_approx(jug.volume,8.),"refill replicated",8.): return
 	for id in game.players:
-		check(not c.Nutrition.drawn(c.public,id,TAP) and Stock.owned(c.public,id).get("flashlight",0)==1,"fresh claim and one personal torch: "+str(id))
+		check(not c.Nutrition.drawn(c.public,id,TAP),"fresh claim: "+str(id))
+		check(Stock.owned(c.public,id).get("flashlight",0)==1,"one personal torch: "+str(id))
+	# Don't spend the host's new claim until the guest has observed the
+	# untouched jug, even if their refill animation finishes a frame later.
+	if not await join_at("refilled"): return
 	if host:
 		await point_at(c.targets[TAP])
 		check(c.icon_hints.tap.drink and c.icon_hints.tap.fill,"next day: both actions available")
