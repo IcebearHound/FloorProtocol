@@ -12,6 +12,7 @@ var pizza_face_cache={}
 var player
 var actor: Node3D
 var rig: Skeleton3D
+var rest_motion
 var chains={}
 var items={}
 var current_item="":
@@ -549,6 +550,10 @@ func solve(side: String,target: Vector3):
 
 func _process_modification_with_delta(_delta: float):
 	if not is_instance_valid(player) or not is_instance_valid(actor): return
+	if rest_motion:
+		current_item=""; carrying=false; sync_items()
+		rest_motion.apply(self)
+		return
 	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.fence_vault.hands(self):
 		current_item=""; carrying=false; sync_items(); return
 	if player.traversing and is_instance_valid(player.game.campaign) and player.game.campaign.active and player.game.campaign.rides.pose(self):

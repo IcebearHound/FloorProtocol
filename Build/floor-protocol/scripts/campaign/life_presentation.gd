@@ -1,5 +1,6 @@
 extends RefCounted
 const Dream=preload("res://scripts/campaign/listener_dream.gd")
+const Rest=preload("res://scripts/campaign/rest_motion.gd")
 var dream: Dream
 var c
 var sleep_serial=-1.0
@@ -37,59 +38,62 @@ func start_sleep(scene: Dictionary):
 		dream=Dream.new()
 		dream.begin(c,sleep_camera,sleep_fade)
 	c.game.sound.effect("cloth",-24)
-func bed_point(p) -> Vector3:
-	if c.map_kind=="intake" and c.public.get("sleep_scene",{}).has("safe07_points"): return c.safe07.sleep_point(p)
+func rest_motion(p) -> Rest:
+	if saved_avatars.has(p.peer_id): return saved_avatars[p.peer_id].motion
+	var front=-p.global_basis.z
+	if c.map_kind=="intake" and c.public.get("sleep_scene",{}).has("safe07_points"):
+		return Rest.new(p.global_position,front,{"key":"ward","point":c.safe07.sleep_point(p),"bed":true,"yaw":0.})
 	if c.Layout.active(c):
-		var house=c.Layout.house_node(c,c.Layout.assignment(c,p.peer_id).house)
-		var visual=c.map.get_node("Buildings/"+str(house.get_meta("visual_building")))
 		var assigned=c.Layout.assignment(c,p.peer_id)
-		var bed=visual.get_node_or_null("bed_0"+str(int(assigned.get("room",int(assigned.slot)%3))+1)) as MeshInstance3D
-		if bed:
-			var bounds=bed.global_transform*bed.mesh.get_aabb(); var center=bounds.get_center()
+		var room=int(assigned.room)
+		var key=c.Layout.scoped(assigned.house,"bed" if room==0 else "bed_room_"+str(room))
+		var item=c.furniture.furniture.get(key)
+		if item:
 			var occupants=[]
 			for peer in c.game.players:
-				if int(c.Layout.assignment(c,peer).room)==int(assigned.room): occupants.append(int(peer))
+				var other=c.Layout.assignment(c,peer)
+				if other.house==assigned.house and int(other.room)==room: occupants.append(int(peer))
 			occupants.sort()
-			var offset=(occupants.find(int(p.peer_id))-(occupants.size()-1)*.5)*.46
-			return Vector3(center.x,bounds.position.y+.92,center.z+offset)
-	var key=c.Layout.scoped(c.Layout.assignment(c,p.peer_id).house,"bed") if c.Layout.active(c) else "sleep"
-	var station=c.targets.get(key,c.targets.get("sleep"))
-	return station.global_position+Vector3(0,.30,0) if is_instance_valid(station) else p.global_position+Vector3.UP*.6
+			var lane=INF
+			if occupants.size()>1:
+				var spacing=.42*item.bounds.size.z if occupants.size()==2 else .53
+				lane=(occupants.find(int(p.peer_id))-(occupants.size()-1)*.5)*spacing
+			return Rest.new(p.global_position,front,item,lane)
+	var station=c.targets.get("sleep")
+	var point=station.global_position+Vector3.UP*.30 if is_instance_valid(station) else p.global_position+Vector3.UP*.6
+	return Rest.new(p.global_position,front,{"key":"sleep","point":point,"bed":true,"yaw":PI*.5,"bounds":AABB(point,Vector3(2.,1.,1.6))},0.)
+
+func bed_point(p) -> Vector3:
+	return rest_motion(p).anchor
+
 func pose(p) -> bool:
 	if not sleeping: return false
 	var scene=c.public.get("sleep_scene",{}); var age=float(c.public.total_time)-float(scene.get("started",0))
 	if scene.has("safe07_points") and not scene.safe07_points.has(str(p.peer_id)): return false
 	if age<0 or age>=float(scene.get("duration",0)): return false
-	if not saved_avatars.has(p.peer_id): saved_avatars[p.peer_id]={"transform":p.avatar.transform,"top_level":p.avatar.top_level,"visible":p.avatar.visible}
-	var settle=smoothstep(.25,2.0,age)
-	p.avatar.set_meta("sleep_pose",true)
-	p.velocity=Vector3.ZERO; p.avatar.moving=false; p.avatar.top_level=true; p.avatar.visible=true; p.avatar.locomotion="sleep" if age>1.4 else "seated"
-	var bed=bed_point(p)
-	# Shared beds have close visual poses. Hide nearby sleeping bodies only in
-	# the local first-person sleep shot, where their shoulders clip the lens.
-	if not c.game.local_player.dev_third_person and bed.distance_to(bed_point(c.game.local_player))<1.15: p.avatar.visible=false
-	# At SAFE-07 the pillows are north of the bed centres, unlike the
-	# residential beds. The resting body and the lens use the same axis.
-	var axis=Basis.IDENTITY if scene.has("safe07_points") else Basis(Vector3.UP,PI*.5)
-	p.avatar.global_position=p.global_position.lerp(bed+axis.z*.88,settle)
-	p.avatar.global_basis=axis*Basis(Vector3.RIGHT,-PI*.5*settle)
+	if not saved_avatars.has(p.peer_id):
+		saved_avatars[p.peer_id]={"transform":p.avatar.transform,"top_level":p.avatar.top_level,"visible":p.avatar.visible,"motion":rest_motion(p)}
+	var motion=saved_avatars[p.peer_id].motion
+	p.velocity=Vector3.ZERO; p.avatar.top_level=true
+	# Hide neighbouring shoulders only in the first-person sleep shot.
+	p.avatar.visible=c.game.local_player.dev_third_person or motion.anchor.distance_to(bed_point(c.game.local_player))>=1.15
+	motion.pose(p,age)
 	if p.local: p.arm_motion.conceal(); p.lamp.visible=false
 	return true
+
 func sleep_frame(scene: Dictionary,t: float):
 	c.ui.hide()
-	var p=c.game.local_player; var bed=bed_point(p)
-	var axis=Vector3.BACK if scene.has("safe07_points") else Vector3.RIGHT
-	var position=bed+Vector3.UP*.19-axis*.8
-	var up=Vector3.FORWARD if scene.has("safe07_points") else axis
-	var target=Transform3D(Basis.looking_at((Vector3.UP+axis*.45).normalized(),up),position)
+	var p=c.game.local_player; var motion=rest_motion(p); var bed=motion.anchor
 	sleep_camera.cull_mask=1048575 if p.dev_third_person else 1048571
 	if p.dev_third_person:
 		var focus=bed+Vector3.UP*.1; var wanted=bed+Vector3(1.7,1.2,1.2)
 		var ray=PhysicsRayQueryParameters3D.create(focus,wanted,9); ray.exclude=[p.get_rid()]
 		var hit=c.game.get_world_3d().direct_space_state.intersect_ray(ray)
 		if not hit.is_empty(): wanted=hit.position+(focus-wanted).normalized()*.18
-		target=Transform3D(Basis.looking_at((focus-wanted).normalized()),wanted)
-	sleep_camera.global_transform=source_camera.interpolate_with(target,smoothstep(.2,2.4,t))
+		var target=Transform3D(Basis.looking_at((focus-wanted).normalized()),wanted)
+		sleep_camera.global_transform=source_camera.interpolate_with(target,smoothstep(.2,2.4,t))
+	else:
+		sleep_camera.global_transform=motion.view(source_camera,t)
 	sleep_camera.current=true
 	if dream:
 		dream.frame(t)
@@ -142,8 +146,8 @@ func finish_sleep():
 	for id in saved_avatars:
 		var p=c.game.players.get(id)
 		if is_instance_valid(p):
-			p.avatar.set_meta("sleep_pose",false)
-			p.avatar.top_level=saved_avatars[id].top_level; p.avatar.transform=saved_avatars[id].transform; p.avatar.visible=saved_avatars[id].visible; p.avatar.locomotion="idle"
+			saved_avatars[id].motion.release(p)
+			p.avatar.top_level=saved_avatars[id].top_level; p.avatar.transform=saved_avatars[id].transform; p.avatar.visible=saved_avatars[id].visible
 	for node in [sleep_camera,sleep_layer,nightmare]:
 		if is_instance_valid(node): node.queue_free()
 	dream=null

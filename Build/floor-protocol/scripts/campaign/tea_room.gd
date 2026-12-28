@@ -19,11 +19,12 @@ static func fit(home: Node3D,visual: Node3D,layer: int):
 		var seat=visual.get_node(row[0])
 		var bbox=home.global_transform.affine_inverse()*seat.global_transform*seat.mesh.get_aabb()
 		var at=bbox.get_center(); at.y=bbox.position.y
-		wood.pose=Transform3D(Basis(Vector3.UP,row[1]),at)
-		wood.side_chair()
+		var chair=new()
+		chair.pose=Transform3D(Basis(Vector3.UP,row[1]),at)
+		chair.side_chair()
+		chair.mount(home,"Pulled"+row[0],layer)
 		seat.set_meta("fitted_seat",true)
 		seat.hide()
-	wood.pose=Transform3D.IDENTITY
 	var axle=Vector3(3.593,3.218,.07)
 	wood.brushes(axle)
 	var dining=wood.mount(home,"DiningRoom",layer)

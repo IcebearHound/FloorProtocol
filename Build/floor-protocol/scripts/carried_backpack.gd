@@ -19,6 +19,9 @@ func _process(_delta: float):
 	var next=player.avatar.skeleton as Skeleton3D
 	if next!=rig: bind_rig(next)
 	visible=is_instance_valid(rig) and bone>=0 and not player.hidden and not player.captured
+	# Resting unshoulders the bag; its harness must not pierce the
+	# backrest, or prop the sleeper up above the mattress.
+	if is_instance_valid(player.equipment) and player.equipment.rest_motion: visible=false
 	for mesh in find_children("*","MeshInstance3D",true,false):
 		preload("res://scripts/render_layers.gd").set_mask(mesh,4 if player.local else 1)
 		mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if player.local else GeometryInstance3D.SHADOW_CASTING_SETTING_ON

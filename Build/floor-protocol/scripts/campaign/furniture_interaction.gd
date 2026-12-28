@@ -1,6 +1,7 @@
 extends RefCounted
 ## Host-owned seating and reclining, fitted to the retained furniture meshes.
 const Ground=preload("res://scripts/campaign/rain_ground.gd")
+const Rest=preload("res://scripts/campaign/rest_motion.gd")
 var c
 var map_id=0
 var furniture={}
@@ -10,6 +11,7 @@ func reset(keep_layout: bool=false):
 	for id in saved:
 		var p=c.game.players.get(id) if c!=null else null
 		if is_instance_valid(p): restore(p)
+		else: saved[id].motion.return_chair()
 	# A warmed Continue keeps the measured seats, never the old peer IDs.
 	saved.clear()
 	if not keep_layout:
@@ -212,6 +214,7 @@ func release(id: int,notify: bool=true):
 	if is_instance_valid(p):
 		var at=exit_position(p,row)
 		p.position=at; p.target_pos=at; p.last_safe=at; p.velocity=Vector3.ZERO; restore(p)
+	elif saved.has(id): saved[id].motion.return_chair()
 	c.model.data.furniture_sessions.erase(str(id)); saved.erase(id)
 	c.model.data.revision+=1; c.public=c.model.public_view()
 	if notify: c.sync_state()
@@ -234,6 +237,7 @@ func publish():
 
 func restore(p):
 	if saved.has(p.peer_id):
+		saved[p.peer_id].motion.release(p)
 		p.avatar.transform=saved[p.peer_id].avatar; saved.erase(p.peer_id)
 	p.avatar.set_meta("sleep_pose",false); p.avatar.locomotion="idle"; p.collision_mask=9
 	p.step_supported=false; p.grounded=true; p.jump_buffer=0.
@@ -247,28 +251,29 @@ func pose(p,delta: float=0.0) -> bool:
 	if row.is_empty() or p.downed or c.life_view.sleeping:
 		if saved.has(p.peer_id): restore(p)
 		return false
-	if not saved.has(p.peer_id):
-		saved[p.peer_id]={"avatar":p.avatar.transform,"heading":p.yaw,"pitch":p.pitch}
-		p.yaw=float(row.yaw)
-		if p.local and not row.bed:p.pitch=0.
-	var t=smoothstep(0,.85,float(c.public.total_time)-float(row.started))
-	var at=Vector3(row.point[0],row.point[1],row.point[2]); var start=Vector3(row.exit[0],row.exit[1],row.exit[2])
-	p.position=start.lerp(at,t); p.target_pos=p.position; p.velocity=Vector3.ZERO; p.collision_mask=0
-	# Mouse deltas accumulate in an unwrapped yaw. Limit them in that
-	# same space: normalising a fast sweep first can turn the head back.
 	var axis=float(row.yaw)
-	var head=clampf(p.yaw-axis,-1.66,1.66) if p.local and not row.bed else 0.
+	var at=Vector3(row.point[0],row.point[1],row.point[2]); var start=Vector3(row.exit[0],row.exit[1],row.exit[2])
+	if not saved.has(p.peer_id):
+		var motion=Rest.new(start,p.avatar.global_basis.z,furniture[row.key])
+		motion.pull_chair(c.map,row.key)
+		saved[p.peer_id]={"avatar":p.avatar.transform,"motion":motion,"view":p.camera.global_transform if p.local else Transform3D.IDENTITY}
+		p.yaw=axis
+		if p.local: p.pitch=0.
+	var age=float(c.public.total_time)-float(row.started)
+	var state=saved[p.peer_id]
+	# The authoritative capsule keeps its original trajectory. Only the
+	# visible rig goes around the edge of the mattress or onto the pad.
+	p.position=start.lerp(at,smoothstep(0,.85,age)); p.target_pos=p.position; p.velocity=Vector3.ZERO; p.collision_mask=0
+	# Mouse deltas accumulate in an unwrapped yaw. Normalising a fast
+	# sweep first would turn the head back across the signed yaw seam.
+	var limit=.95 if row.bed else 1.66
+	var head=clampf(p.yaw-axis,-limit,limit) if p.local else 0.
 	p.face_yaw(axis)
 	p.yaw=axis+head; p.target_yaw=axis
-	p.avatar.moving=false; p.avatar.locomotion="sleep" if row.bed and t>.8 else "seated"
-	p.avatar.set_meta("sleep_pose",bool(row.bed)); p.avatar.transform=saved[p.peer_id].avatar
-	if row.bed:
-		p.avatar.position+=Vector3(0,0,.80)*t; p.avatar.basis=Basis(Vector3.RIGHT,-PI*.5*t)*p.avatar.basis
+	state.motion.pose(p,age)
 	if p.local:
-		p.camera.position=Vector3(0,lerpf(1.64,.22 if row.bed else 1.04,t),0)
-		var from=angle_difference(p.rotation.y,saved[p.peer_id].heading) if not row.bed else 0.
-		var tilt=p.pitch-.9*t if row.bed else lerpf(saved[p.peer_id].pitch,p.pitch,t)
-		p.camera.rotation=Vector3(tilt,wrapf(from*(1.-t)+head,-PI,PI),0)
+		if row.bed: p.pitch=clampf(p.pitch,-.85,.24)
+		p.camera.global_transform=state.motion.view(state.view,age,head,p.pitch)
 		p.camera.cull_mask=1048571
 		p.arm_motion.conceal(); p.lamp.visible=false; p.update_stamina(delta,false)
 	return true

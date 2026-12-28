@@ -1,0 +1,240 @@
+extends RefCounted
+## An occupied chair or bed owns the pose, not the generic seated clip used
+## by vehicles and NPCs. Everything here is in metres and +Z is the cast's
+## forward direction (the opposite of the player's camera).
+var bed: bool
+var ward: bool
+var dining: bool
+var pull=Vector3.ZERO
+var chair_mesh: Node3D
+var chair_home: Vector3
+var start: Vector3
+var from_yaw: float
+var turn: float
+var axis: Basis
+var anchor: Vector3
+var edge: Vector3
+var pillow: Vector3
+var floor_y: float
+var surface: float
+var seat_yaw: float
+var entry_side: float
+var hip: Vector3
+var forward: Basis
+var age: float
+var sit: float
+var pivot: float
+var lie: float
+var lean: float
+var rig_id=0
+var bones={}
+var rest={}
+var rotations={}
+var pelvis=Vector3(0,1.03,0)
+var torso=.59
+
+func _init(origin: Vector3,initial_front: Vector3,item: Dictionary,lane: float=INF):
+	start=origin
+	from_yaw=atan2(initial_front.x,initial_front.z)
+	bed=item.bed
+	ward=item.key=="ward"
+	turn=item.yaw if bed else item.yaw+PI
+	axis=Basis(Vector3.UP,turn)
+	var point: Vector3=item.point
+	entry_side=-1. if axis.x.dot(start-point)<0. else 1.
+	seat_yaw=turn
+	if bed:
+		# Cloth height below the interaction anchor, pillow spacing and
+		# distance from the centre to the nape. See PrintedCotton / WardLinen.
+		var fit=Vector3(.14,.432,.803)
+		if item.key.ends_with("bed_02"): fit=Vector3(.18,.335,.81)
+		if item.key.ends_with("bed_03"): fit=Vector3(.242,.38,.856)
+		if ward: fit=Vector3(.12,0,.715)
+		var width=.52 if ward else .5*item.bounds.size.dot(axis.x.abs())
+		if is_finite(lane) and lane!=0.: entry_side=signf(lane)
+		anchor=point+axis.x*(lane if is_finite(lane) else entry_side*fit.y)
+		surface=point.y-fit.x
+		pillow=anchor-axis.z*fit.z
+		pillow.y=surface+.21
+		seat_yaw+=entry_side*PI*.5
+		edge=point+axis.x*entry_side*(width-.155)-axis.z*.055
+		floor_y=point.y-(.82 if ward else .92)
+	else:
+		var chair=int(item.key.get_slice("Chair_",1)) if "Chair_" in item.key else 0
+		dining=chair in [1,2,3,4]
+		var sofa="Armchair_" in item.key
+		floor_y=point.y-(.15 if sofa else .18)
+		# The two sofas share a rug but not a cushion height. The dining
+		# chairs use the upholstered TeaRoom seat, not its hidden proxy.
+		if sofa: surface=point.y+(.358 if "Armchair_15" in item.key else .328)
+		elif dining: surface=point.y+.44
+		else: surface=point.y+(.355 if chair==11 else .264)
+		edge=point
+		if dining or chair==11: pull=-axis.z*(.39 if dining else .31)
+	edge.y=surface+.139
+
+func pull_chair(map: Node3D,key: String):
+	if pull==Vector3.ZERO: return
+	var name=key.trim_prefix("furniture_a02_")
+	chair_mesh=map.get_node_or_null(("Buildings/HouseA/Pulled" if dining else "Buildings/A02/")+name)
+	if is_instance_valid(chair_mesh):
+		chair_home=chair_mesh.global_position
+		edge+=pull
+
+func return_chair():
+	if is_instance_valid(chair_mesh):
+		chair_mesh.global_position=chair_home
+		chair_mesh=null
+
+func fit_rig(e):
+	var rig=e.rig
+	rig_id=rig.get_instance_id()
+	bones.clear(); rest.clear(); rotations.clear()
+	var model=e.actor.model
+	var frame: Transform3D=model.get_meta("equipment_rest_transform",model.transform)
+	if rig!=model: frame=frame*e.actor.Motion.local_transform(rig,model)
+	for i in rig.get_bone_count():
+		var tag=e.actor.Motion.tag(rig.get_bone_name(i))
+		if tag.is_empty(): continue
+		bones[tag]=i
+		rest[i]=frame*rig.get_bone_global_rest(i)
+		rotations[i]=rig.get_bone_rest(i).basis.orthonormalized().get_rotation_quaternion()
+	if bones.has("hips") and bones.has("head"):
+		pelvis=rest[bones.hips].origin
+		torso=rest[bones.head].origin.y-pelvis.y
+
+func pose(p,t: float):
+	if is_instance_valid(p.equipment) and p.equipment.rig.get_instance_id()!=rig_id: fit_rig(p.equipment)
+	age=maxf(0.,t)
+	var step=smoothstep(0.,.48,age)
+	sit=smoothstep(.28,.83,age)
+	pivot=smoothstep(.8,1.65,age) if bed else 0.
+	lie=smoothstep(.97,1.97,age) if bed else 0.
+	# Plant before loading the seat. The chest leads the descent and then
+	# settles back; on a bed the pelvis turns before the shoulders lower.
+	var stance=edge+Basis(Vector3.UP,seat_yaw).z*(.35 if bed else .41)
+	if is_instance_valid(chair_mesh):
+		chair_mesh.global_position=chair_home+pull*smoothstep(.01,.44,age)
+		stance=edge+axis.x*entry_side*.28+axis.z*.09
+	stance.y=floor_y
+	hip=(start.lerp(stance,step)+Vector3.UP*pelvis.y).lerp(edge,sit)
+	hip.y-=.011*sin(sit*PI)
+	var heading=lerp_angle(from_yaw,seat_yaw,step)
+	if bed:
+		var across=smoothstep(.78,1.54,age)
+		var finish=pillow+axis.z*torso
+		finish.y=surface+.112
+		hip=hip.lerp(finish,across)
+		heading-=entry_side*PI*.5*pivot
+	lean=.34*sin(sit*PI)+.065*sit+.009*sin(age*2.1)
+	forward=Basis(Vector3.UP,heading)
+	var body=forward*Basis(Vector3.RIGHT,-PI*.5*lie)
+	var root=hip-body*pelvis
+	if ward: root=root.lerp(anchor+axis.z*.88,lie)
+	p.avatar.global_transform=Transform3D(body,root)
+	p.avatar.moving=false
+	p.avatar.locomotion="sleep" if bed and age>.94 else "seated"
+	p.avatar.set_meta("sleep_pose",bed)
+	if is_instance_valid(p.equipment): p.equipment.rest_motion=self
+
+func release(p):
+	return_chair()
+	if is_instance_valid(p.equipment) and p.equipment.rest_motion==self: p.equipment.rest_motion=null
+	p.avatar.set_meta("sleep_pose",false)
+	p.avatar.locomotion="idle"
+	# Do not blend the generic clip's 58 cm model drop into standing.
+	var anim=p.avatar.animation
+	if anim and anim.current_animation in ["motion/seated","motion/sleep"]:
+		anim.play("motion/idle",0.)
+		anim.advance(0.)
+
+func view(source: Transform3D,t: float,head: float=0.,pitch: float=0.) -> Transform3D:
+	var down=smoothstep(.05,.88,t)
+	var back=smoothstep(.93,2.02,t) if bed else 0.
+	var facing=turn+PI
+	var yaw=lerp_angle(atan2(source.basis.z.x,source.basis.z.z),facing,down)+head
+	var tilt=lerpf(asin(clampf(-source.basis.z.y,-1.,1.)),pitch,down)+atan2(1.,.45)*back
+	var seated=edge+Vector3.UP*.57+Basis(Vector3.UP,seat_yaw).z*.05
+	var eye=source.origin.lerp(seated,down)
+	if bed:
+		var lens=pillow+Vector3.UP*.105
+		if ward: lens=anchor+Vector3.UP*.19-axis.z*.8
+		eye=eye.lerp(lens,back)+Vector3.UP*.105*sin(back*PI)
+	return Transform3D(Basis(Vector3.UP,yaw)*Basis(Vector3.RIGHT,tilt),eye)
+
+# The AnimationPlayer still owns clip selection, eyelids and visibility.
+# Correct only the temporary evaluated skeleton, never its bind pose.
+func apply(e):
+	if not bones.has("hips") or not bones.has("spine"): return
+	for i in rotations: e.rig.set_bone_pose_rotation(i,rotations[i])
+	var root=bones.hips
+	var parent=e.rig.get_bone_parent(root)
+	var frame=e.rig.global_basis if parent<0 else e.world_pose(parent).basis
+	e.rig.set_bone_pose_position(root,e.rig.get_bone_pose_position(root)+frame.inverse()*(hip-e.world_pose(root).origin))
+	var body=e.actor.global_basis.orthonormalized()
+	var tuck=sin(lie*PI)
+	var support=.185 if not ward else .068
+	var bend=lerpf(lean,support,lie)+.19*tuck+.008*sin(age*1.87)
+	e.orient(bones.spine,body*Basis(Vector3.RIGHT,bend)*rest[bones.spine].basis.orthonormalized())
+	if bones.has("head"):
+		var chin=.075*sit+.14*tuck+.064*lie
+		e.orient(bones.head,body*Basis(Vector3.RIGHT,chin)*rest[bones.head].basis.orthonormalized())
+	for side in e.chains:
+		var chain=e.chains[side]
+		var s=1. if side=="left" else -1.
+		if chain.has("thigh") and chain.has("shin") and chain.has("foot"): leg(e,chain,s)
+		arm(e,chain,side,s,body)
+
+func leg(e,chain: Dictionary,s: float):
+	var thigh=rest[chain.thigh].origin
+	var knee=rest[chain.shin].origin
+	var foot=rest[chain.foot].origin
+	var upper=thigh.distance_to(knee)
+	var lower=knee.distance_to(foot)
+	var step=smoothstep(.02 if s>0. else .15,.34 if s>0. else .5,age)
+	var lift=smoothstep(.79,1.47,age-.105*s*entry_side) if bed else 0.
+	var span=upper+lower
+	var offset=lerpf(upper+.04*s,span-.045,lift)
+	var at=hip+forward*Vector3(s*(.14+.015*lift),0,offset)
+	var ground=floor_y+foot.y
+	var seated=maxf(ground,edge.y+(thigh.y-pelvis.y)-lower-(.073 if bed else .128))
+	at.y=lerpf(ground,seated,sit)
+	if bed:
+		at.y=lerpf(at.y,hip.y-.034,lift)+.18*sin(lift*PI)
+		# Measure extension from the actual hip socket, not the pelvis:
+		# when supine the vertical joint offset runs along the mattress.
+		var socket=e.world_pose(chain.thigh).origin
+		var heel=hip+axis.x*s*.137
+		heel.y=surface+clampf(foot.y*.88,.068,.102)
+		var side=heel-socket
+		side=side.slide(axis.z)
+		var length=span-.0025
+		var straight=socket+side+axis.z*sqrt(maxf(0.,length*length-side.length_squared()))
+		at=at.lerp(straight,smoothstep(1.38,1.99,age))
+	var plant=Vector3(hip.x,ground,hip.z)+forward*Vector3(s*.135,0,0)
+	at=plant.lerp(at,sit)
+	at.y+=.046*sin(PI*step)
+	e.bend(chain.thigh,chain.shin,chain.foot,at,forward*Vector3(s*.13,.34+lift,1.-lift))
+	var tip=lerpf(clampf((seated-ground)*4.,0.,.53)*sit,-1.31,lift)
+	e.orient(chain.foot,forward*Basis(Vector3.RIGHT,tip)*Basis(Vector3.UP,s*(.09+.135*lift))*rest[chain.foot].basis.orthonormalized())
+
+func arm(e,chain: Dictionary,side: String,s: float,body: Basis):
+	var load=smoothstep(.17,.89,age)
+	var lap=Vector3(s*.15,.082,(.17 if dining else .228)+.018*s)
+	var hand=Vector3(s*.26,-.075,.045).lerp(lap,load)
+	var fingers=Vector3.DOWN.lerp(Vector3(-s*.34,-.21,1.),load)
+	var normal=Vector3(-s,0,0).lerp(Vector3(-s*.22,-1.,0),load)
+	if bed:
+		var brace=smoothstep(.58,.98,age)*(1.-smoothstep(1.19,1.79,age))
+		var support=s==entry_side
+		if support: hand=hand.lerp(Vector3(s*.275,-.064,-.106),brace)
+		var rest_at=Vector3(s*.244,-.10,-.061) if support else Vector3(s*.12,.057,.144)
+		hand=hand.lerp(rest_at,lie)
+		fingers=fingers.lerp(Vector3(-s*.08,-1.,.025) if support else Vector3(-s,-.18,.05),lie)
+		normal=normal.lerp(Vector3(-s*.75,0,-.55) if support else Vector3.FORWARD,lie)
+	var elbow=Vector3(s*.49,-.65,-1.).lerp(Vector3(s*.93,-.32,-.48),lie)
+	e.bend(chain.arm,chain.forearm,chain.hand,hip+body*hand,body*elbow)
+	if e.palms.has(side):
+		fingers=fingers.normalized()
+		normal=normal.slide(fingers).normalized()
+		e.orient(chain.hand,body*Basis(normal,fingers,normal.cross(fingers))*e.palms[side].frame.inverse())
