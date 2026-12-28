@@ -12,9 +12,9 @@ var arms=[]
 var tilt=0.
 var phase=0.
 
-static func part(parent: Node3D,key: String,at:=Vector3.ZERO) -> MeshInstance3D:
+static func part(parent: Node3D,key: String,at:=Vector3.ZERO,library: MeshLibrary=PARTS) -> MeshInstance3D:
 	var piece=MeshInstance3D.new()
-	piece.mesh=PARTS.get_item_mesh(PARTS.find_item_by_name(key))
+	piece.mesh=library.get_item_mesh(library.find_item_by_name(key))
 	piece.position=at
 	piece.name=key.capitalize()
 	piece.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -29,7 +29,7 @@ func assemble():
 	ink.shader=preload("res://shaders/parcel_paper.gdshader")
 	add_child(paper)
 	wrist=Suit.part(self,"wrist")
-	fingers=Suit.part(wrist,"claw",Vector3.DOWN*.414)
+	fingers=preload("res://scripts/campaign/unsealed.gd").part(wrist,"clinch",Vector3.DOWN*.414)
 	impress(wrist,false)
 	impress(fingers,true)
 

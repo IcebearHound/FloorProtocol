@@ -15,16 +15,24 @@ func run():
 		root.add_child(shot)
 		var skin={"visitor":Skins[0],"wrist":Skins[0],"receipt":Skins[1],"alley":Skins[1],"camp":Skins[2],"platform":Skins[3],"borrower":Skins[4]}.get(style,"")
 		shot.fit(style,skin)
+		assert(shot.hands.size()==2 and shot.hands[0].mesh==Portrait.Unseal.PIECES.get_item_mesh(Portrait.Unseal.PIECES.find_item_by_name("clinch")))
 		for position in [.09,.24,.46,.72,.93]:
 			shot.sample(position*shot.length,true)
 			if visual:
 				await RenderingServer.frame_post_draw
-				if not path.is_empty() and (position==.46 or style in ["visitor","receipt","procession"]):
+				if not path.is_empty() and (position==.46 or style in ["visitor","receipt","procession"] or shot.detail):
 					var frame=root.get_texture().get_image()
 					frame.save_png(path.path_join("%s-%02d.png"%[style,roundi(position*100)]))
 			assert(shot.focus.is_finite() and shot.focus.y>1.0)
 			if style=="procession": assert(shot.company.size()==2)
 			if style=="stalker" and position==.46: assert(shot.carrier.basis.y.y<-.82)
+			if style in ["stalker","brute","watcher","listener"]:
+				assert(shot.detail and shot.detail.visible==(position>.12 and position<.83))
+				assert(shot.detail.pupils.size()=={"stalker":7,"watcher":1}.get(style,0))
+				assert(shot.detail.tongues.size()=={"brute":2,"listener":5}.get(style,0))
+				if position==.46:
+					for part in shot.detail.pupils+shot.detail.tongues+shot.detail.racks:
+						assert(part.is_visible_in_tree() and part.global_position.z<-.1)
 			checks+=1
 		print("IMPACT_FIT ",style," anchor=",shot.focus," bone=",shot.bone)
 		shot.sample(.2,false)

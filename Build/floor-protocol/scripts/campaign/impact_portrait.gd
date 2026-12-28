@@ -3,6 +3,7 @@ extends "res://scripts/campaign/breath_lens.gd"
 ## every frame so a low bite, a rotated hood and a tall resident all land.
 const Tenant=preload("res://scripts/campaign/airless.gd")
 const Porter=preload("res://scripts/campaign/night_porter.gd")
+const Unseal=preload("res://scripts/campaign/unsealed.gd")
 const Keeper=preload("res://scripts/campaign/rain_keeper.gd")
 const Staff=preload("res://scripts/staff_avatar.gd")
 const REACH=.205
@@ -11,6 +12,7 @@ const INK="umbrella"
 const ASH="bell_keeper"
 var carrier: Node3D
 var actor
+var detail: Unseal
 var rig: Skeleton3D
 var bone=-1
 var profile=""
@@ -48,6 +50,8 @@ func fit(style: String,skin: String=""):
 		actor=Porter.new()
 		carrier.add_child(actor)
 		actor.fit({"kind":style,"key":skin,"home":1,"pos":Vector3.ZERO,"yaw":0.})
+		detail=Unseal.new()
+		detail.mount(actor)
 	elif not skin.is_empty():
 		actor=Staff.new()
 		actor.set_meta("visitor_tell",true)
@@ -67,7 +71,7 @@ func fit(style: String,skin: String=""):
 		carrier.add_child(actor)
 		actor.build(1 if style=="procession" else 2 if style=="hatch" else 0,true)
 	for side in [-1.,1.]:
-		var grip=Tenant.part(set_root,"claw")
+		var grip=Unseal.part(set_root,"clinch")
 		grip.scale=Vector3(-side,1,1)
 		if style=="receipt": preload("res://scripts/campaign/paper_tendon.gd").impress(grip,true)
 		hands.append(grip)
@@ -95,6 +99,7 @@ func head_at(t: float,rush: float,grasp: float) -> Vector3:
 		return actor.head.global_position+Vector3.UP*.072
 	if actor is Porter:
 		actor.pose({"mode":"attack","target":1,"until":t+.42-lerpf(.03,.25,rush),"home":1},t,.62)
+		detail.animate(t,rush,grasp)
 		return actor.head.global_position+Vector3.UP*.083
 	actor.animation.seek(actor.animation.current_animation_length*clampf(.18+t*.81,0.,1.),true)
 	if is_instance_valid(actor.detailed_face):
@@ -139,15 +144,20 @@ func sample(age: float,motion: bool):
 		"brute","camp":
 			start=Vector3(.05,-.14,-2.08)
 			shove=.068*sin(PI*smoothstep(.21,.6,t))-.091*second
+			if profile=="brute": shove+=.018*grasp+.045*second
 		"receipt":
 			start=Vector3(.03,-.67,-1.28)
 			twist=.71*grasp-.56*second
 		"drain","hatch": twist=-.49*grasp
-		"umbrella","watcher": twist=.42*grasp-.54*second
+		"umbrella","watcher":
+			twist=.42*grasp-.54*second
+			if profile=="watcher":
+				slide=.031*second
+				shove=.018*grasp+.012*second
 		"platform": slide=-.072*grasp+.15*second
 	var close=.38
 	if actor is Keeper: close=.46
-	elif actor is Porter: close=.55 if profile=="watcher" else .65 if profile=="brute" else .572
+	elif actor is Porter: close=.568 if profile=="watcher" else .665 if profile=="brute" else .654 if profile=="stalker" else .604
 	elif actor is Tenant: close=.387
 	var distance=close+.025*sin(t*16.)-.029*second
 	var aim=Vector3(.016*side*sin(t*13.)+slide,-.009+.011*jolt+shove,-distance)
@@ -200,6 +210,12 @@ func advance(game,age: float):
 		if profile=="wrist": game.sound.effect("attack_grab",-17.,1.21)
 		elif profile in ["watcher","alley"]: game.sound.effect("lung_shutter",-14.,.87)
 		else: game.sound.effect("lung_teeth",-13.,.87 if profile in ["brute","hatch"] else 1.)
+	if detail and last<.382 and t>=.382 and t<.65:
+		match profile:
+			"listener": game.sound.effect("lung_draw",-18.,.74)
+			"stalker": game.sound.effect("lung_parcel",-18.,1.32)
+			"brute": game.sound.effect("lung_teeth",-14.,.65)
+			"watcher": game.sound.effect("lung_filament",-16.,1.26)
 	if last<.49 and t>=.49 and t<.74:
 		game.sound.effect("lung_spit" if profile in [INK,ASH,"mist","drain"] else "cloth",-21.,.89)
 	last=t
