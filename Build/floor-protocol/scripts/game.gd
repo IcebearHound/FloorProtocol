@@ -1215,7 +1215,7 @@ func _accept_input(id: int,packet: Dictionary):
 		if not candidate is Vector3 or not candidate.is_finite(): return
 		if not is_finite(float(packet.get("yaw",p.yaw))) or not is_finite(float(packet.get("pitch",0))): return
 		var dt=clampf(now-p.last_packet,.02,.2)
-		if candidate.y<-.5 or candidate.y>1.2 or not p.motion_guard.accept(p,p.last_safe,candidate,dt,5.2*p.speed_multiplier(),now):
+		if candidate.y<-.5 or candidate.y>p.motion_guard.FLAT_MAP_TOP or not p.motion_guard.accept(p,p.last_safe,candidate,dt,5.2*p.speed_multiplier(),now):
 			_correct_position.rpc_id(id,p.last_safe)
 			return
 		if not clear_line(p.last_safe+Vector3(0,.85,0),candidate+Vector3(0,.85,0)):

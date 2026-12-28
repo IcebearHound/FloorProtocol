@@ -66,7 +66,8 @@ CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud
          'rain': 'rain_cards', 'rainwalk': 'rain_route', 'rainrelay': 'rain_relay',
          'rail': 'courtyard_rail', 'rides': 'watch_round', 'riders': 'patrol_seats_relay',
          'doors': 'five_day_door_loop_continuous', 'false': 'five_day_false_return_continuous',
-         'danger': 'five_day_danger_continuous', 'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
+         'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
+         'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
          'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk', 'mask': 'paper_ghost_relay', 'slap': 'slap_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay',
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}

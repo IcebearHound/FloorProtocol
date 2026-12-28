@@ -5,6 +5,10 @@ var air_since=-1.0
 var takeoff_y=0.0
 var peak_y=0.0
 const STEP_HEIGHT=.38
+const MAX_JUMP_RISE=1.35
+# Floor contact and spawn heights are not exactly zero. Keep single-storey
+# map bounds above the real 1.30 m arc; validate rise from launch separately.
+const FLAT_MAP_TOP=MAX_JUMP_RISE+.15
 var motion_shape: CapsuleShape3D
 var sweep_shape: CapsuleShape3D
 static func idle_supported(body: CharacterBody3D) -> bool:
@@ -180,17 +184,16 @@ func accept(p,from: Vector3,to: Vector3,dt: float,speed: float,now: float) -> bo
 	if not space.intersect_shape(motion_query(to,p),1).is_empty(): return false
 	var q=motion_query(from,p); q.motion=d; var sweep=space.cast_motion(q)
 	if sweep.size()!=2: return false
-	if sweep[0]<.995:
-		if not step_path(p,from,to): return false
-		air_since=-1; p.grounded=true; return true
+	# A step detour can explain a blocked sweep, not certify a landing.
+	# Its 20 cm reconstruction tolerance used to swallow the second sample
+	# of a moving jump, leaving the next sample without a takeoff point.
+	if sweep[0]<.995 and not step_path(p,from,to): return false
 	var ground=supported(p,to)
-	if not ground and d.y>0 and step_path(p,from,to):
-		air_since=-1; p.grounded=true; return true
 	if not ground:
 		var started=now if air_since<0 else air_since
 		var start_y=from.y if air_since<0 else takeoff_y
 		if air_since<0 and not supported(p,from): return false
-		if to.y>start_y+1.35 or now-started>2.2: return false
+		if to.y>start_y+MAX_JUMP_RISE or now-started>2.2: return false
 		# Once clearly falling, a second upward impulse requires a landing.
 		if air_since>=0 and from.y<peak_y-.20 and d.y>.10: return false
 		if air_since<0: air_since=started; takeoff_y=start_y; peak_y=start_y

@@ -88,4 +88,18 @@ func run():
 	fixtures.get_node("Landing").collision_layer=0
 	await physics_frame
 	check(not probe.supported(visitor,at) and not probe.changed,"no stale support after the landing disappears")
+	# A travelling jump crosses the height of a plausible step. A clear
+	# airborne sample is not a tread: the following samples must still fly.
+	for speed in [2.85,5.0]:
+		await setup()
+		fixtures.position=Vector3(3000,3.8,0)
+		await physics_frame
+		var jump=await traverse("moving jump "+str(speed),1.1,speed,true)
+		check(jump.grounded and jump.rise>1.2 and jump.rejected==0,"moving jump survives authority at "+str(speed))
+	var space=preload("res://scripts/campaign/residential_space.gd").new()
+	var apex=Vector3.UP*(samples.back().rise+.08)
+	for kind in ["intake","home"]:
+		var flat={"map_kind":kind,"map":fixtures,"ORIGIN":Vector3.ZERO}
+		check(space.contains(flat,apex) and not space.contains(flat,Vector3.UP*2.),kind+": flat bounds admit a real jump, not a flight")
+	print("MOVING_JUMP checks=",checks.size()," failures=",failures.size())
 	await super.run()

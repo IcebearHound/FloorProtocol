@@ -84,6 +84,7 @@ Test-Scene 'animation_import' 'ANIMATION_IMPORT sampled=8 failures=\[\]'
 Test-Scene 'loader_handoff' 'LOADER_HANDOFF stages=8 reads=\d+ failures=0'
 Test-Scene 'route_bearing' 'ROUTE_BEARING [1-9]\d* checks; failures=0'
 if ($HotPaths) {
+    Test-Scene 'support_order' 'MOVING_JUMP checks=[1-9]\d* failures=0'
     # Verify the work we can skip without relying on machine-specific clocks.
     Test-Scene 'script_reuse' 'SCRIPT_REUSE passes=2 failures=0'
     Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'

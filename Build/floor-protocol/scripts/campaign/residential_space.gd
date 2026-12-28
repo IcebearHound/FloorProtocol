@@ -1,8 +1,9 @@
 extends RefCounted
 const Layout=preload("res://scripts/campaign/neighborhood_layout.gd")
+const FLAT_HEIGHT=preload("res://scripts/player_motion_guard.gd").FLAT_MAP_TOP+.6
 ## Shared authoritative space rules for the authored apartment and street.
 func bounds(chapter) -> AABB:
-	if chapter.map_kind=="intake": return AABB(Vector3(-11,-.6,-8),Vector3(22,1.8,16))
+	if chapter.map_kind=="intake": return AABB(Vector3(-11,-.6,-8),Vector3(22,FLAT_HEIGHT,16))
 	if preload("res://scripts/campaign/campaign_space.gd").active(chapter):
 		return AABB(Vector3(-122,-12,-116),Vector3(244,21,232))
 	var district=chapter.map.get_node_or_null("District")
@@ -11,7 +12,7 @@ func bounds(chapter) -> AABB:
 		area.position+=district.position
 		if not Layout.active(chapter): area.position.y=-10.5; area.size.y=17.0
 		return area
-	return AABB(Vector3(-8,-.6,-8),Vector3(28,1.8,20))
+	return AABB(Vector3(-8,-.6,-8),Vector3(28,FLAT_HEIGHT,20))
 func contains(chapter,pos: Vector3) -> bool:
 	return pos.is_finite() and bounds(chapter).has_point(pos-chapter.ORIGIN)
 func query(at: Vector3) -> PhysicsShapeQueryParameters3D:
