@@ -54,6 +54,30 @@ function New-TestFolder {
 $root=New-TestFolder
 $work=New-TestFolder
 try {
+    $art=[IO.Directory]::CreateDirectory((Join-Path $root 'textures')).FullName
+    $plate=Join-Path $art 'platform [7].png.import'
+    $before='importer="texture"'+[Environment]::NewLine+'uid="uid://abc"'+"`nmipmaps/generate=true`n"
+    [IO.File]::WriteAllText($plate,$before)
+    $plan=Get-ReleaseTextures $root
+    [IO.File]::WriteAllText($plate,$before+"compress/high_quality_mode=0`n")
+    Assert-ReleaseTextures $plan
+    foreach ($bad in $before.Replace('true','false'), $before.Replace('abc','def'), '') {
+        [IO.File]::WriteAllText($plate,$bad)
+        $rejected=$false
+        try { Assert-ReleaseTextures $plan } catch {
+            if ($_.Exception.Message -notlike 'Import changed 1 protected*') { throw }
+            $rejected=$true
+        }
+        $original=Join-Path $plan.Recovery 'textures/platform [7].png.import.before'
+        if (!$rejected -or [IO.File]::ReadAllText($original) -cne $before -or [IO.File]::ReadAllText($plate) -cne $bad) { throw 'Unsafe texture recovery' }
+    }
+    $rejected=$false
+    try { Get-ReleaseTextures $root } catch {
+        if ($_.Exception.Message -notlike 'Review the original texture settings*') { throw }
+        $rejected=$true
+    }
+    if (!$rejected) { throw 'Unresolved loss accepted on retry' }
+    'PREPARATION_TEXTURES additions=true mipmaps=true uid=true recovery=true'
     $current=[IO.Directory]::CreateDirectory((Join-Path $root 'prepared')).FullName
     $stage=@{Root=$work;Prepared=[IO.Directory]::CreateDirectory((Join-Path $work 'prepared')).FullName;Recovery=Join-Path $work 'previous-products'}
     $old=@(); $new=@()

@@ -33,6 +33,10 @@ if ($ReleaseBundle) {
 }
 $releaseTemplate=Resolve-GameReleaseTemplate $ProjectRoot $Godot $ExportPreset @identity
 $prepare = @{}
+if ($ReleaseBundle) {
+    . (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
+    $prepare.ReleaseTextures = Get-ReleaseTextures $ProjectRoot
+}
 if ($PSBoundParameters.ContainsKey('GpuIndex')) { $prepare.GpuIndex = $GpuIndex }
 & (Join-Path $PSScriptRoot 'Prepare-Game.ps1') -ProjectRoot $ProjectRoot -Godot $Godot -ReleaseTemplate $releaseTemplate @prepare
 # Prepare-Game only retires the previous pages after the new pair works.
@@ -58,9 +62,13 @@ if ($ReleaseBundle) {
 }
 # A rendering or script error can still produce a PCK and exit code 0.
 $exportErrors = 0
-& $Godot @display --path $ProjectRoot --export-release $ExportPreset $OutputExecutable 2>&1 | ForEach-Object {
-    if ("$_" -match 'ERROR:|leaked at exit') { $exportErrors++ }
-    $_
+try {
+    & $Godot @display --path $ProjectRoot --export-release $ExportPreset $OutputExecutable 2>&1 | ForEach-Object {
+        if ("$_" -match 'ERROR:|leaked at exit') { $exportErrors++ }
+        $_
+    }
+} finally {
+    if ($ReleaseBundle) { Assert-ReleaseTextures $prepare.ReleaseTextures }
 }
 if ($LASTEXITCODE -ne 0 -or $exportErrors) {
     throw "Game export failed (exit $LASTEXITCODE, $exportErrors engine errors)."

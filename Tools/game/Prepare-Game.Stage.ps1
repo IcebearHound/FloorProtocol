@@ -83,6 +83,42 @@ function Invoke-Preparation([string]$Name,[string[]]$EngineArguments,[string]$Su
     }
 }
 
+# A failed parallel import can leave a valid-looking, default texture with
+# a new UID and no mipmaps. Importers may ADD new settings, never replace
+# existing art decisions. Keep originals outside the export for review.
+function Get-ReleaseTextures([string]$Root) {
+    $recovery=Join-Path $Root 'qa/offline-preparation/import-recovery'
+    if (Test-Path -LiteralPath $recovery) {
+        throw "Review the original texture settings in $recovery and move that folder aside before rebuilding."
+    }
+    $files=@{}
+    foreach ($file in Get-ChildItem -LiteralPath $Root -File -Recurse -Filter '*.import') {
+        $content=[IO.File]::ReadAllText($file.FullName)
+        if ($content -cmatch '(?m)^importer="texture"\r?$') { $files[$file.FullName]=$content }
+    }
+    return @{ Root=$Root; Recovery=$recovery; Files=$files }
+}
+
+function Assert-ReleaseTextures([hashtable]$Plan) {
+    $lost=0
+    foreach ($file in $Plan.Files.Keys) {
+        $before=$Plan.Files[$file]
+        $after=if ([IO.File]::Exists($file)) { [IO.File]::ReadAllText($file) } else { '' }
+        if ($before -ceq $after) { continue }
+        $lines=$after -split '\r?\n'
+        foreach ($line in $before -split '\r?\n') {
+            if ($line -cnotmatch '^(importer|uid|compress/mode|compress/normal_map|mipmaps/generate|detect_3d/compress_to)=' -or $lines -ccontains $line) { continue }
+            $relative=$file.Substring($Plan.Root.Length).TrimStart('\','/')
+            $backup=Join-Path $Plan.Recovery ($relative+'.before')
+            $null=[IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($backup))
+            [IO.File]::WriteAllText($backup,$before)
+            $lost++
+            break
+        }
+    }
+    if ($lost) { throw "Import changed $lost protected texture(s). Do not ship. Compare originals in $($Plan.Recovery)." }
+}
+
 function New-PreparedAssetStage([string]$SourceRoot) {
     $temp=[IO.Path]::GetFullPath([IO.Path]::GetTempPath())
     $stage=Join-Path $temp ('FloorProtocol-prepare-'+[guid]::NewGuid().ToString('N'))

@@ -3,7 +3,8 @@ param(
     [string]$ProjectRoot = (Join-Path $PSScriptRoot '../../Build/floor-protocol'),
     [string]$Godot = (Join-Path $PSScriptRoot '../../Build/tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'),
     [string]$ReleaseTemplate,
-    [ValidateRange(0,2147483647)][int]$GpuIndex
+    [ValidateRange(0,2147483647)][int]$GpuIndex,
+    [hashtable]$ReleaseTextures
 )
 $ErrorActionPreference = 'Stop'
 $ProjectRoot = (Resolve-Path -LiteralPath $ProjectRoot).Path
@@ -18,7 +19,8 @@ $forwardArgs = @()
 if ($PSBoundParameters.ContainsKey('GpuIndex')) { $forwardArgs = @('--gpu-index',[string]$GpuIndex) }
 $stage=$null
 try {
-    Invoke-Preparation 'import' @('--headless','--editor','--import') ''
+    try { Invoke-Preparation 'import' @('--headless','--editor','--import') '' }
+    finally { if ($ReleaseTextures) { Assert-ReleaseTextures $ReleaseTextures } }
     Invoke-Preparation 'scene-ownership' @('--headless','--script','res://dev/repair_scene_ownership.gd') 'SCENE_OWNERSHIP_COMPLETE.*failures=0'
     Invoke-Preparation 'gate' @('--headless','--script','res://dev/build_gate_collision.gd') ''
     Invoke-Preparation 'cuts' @('--headless','--script','res://dev/build_cabinet_cut_cache.gd') 'CUT_CACHE_BUILT.*result=0'
