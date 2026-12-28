@@ -96,6 +96,7 @@ class SettingLine extends HBoxContainer:
 			if part is Button:
 				part.set_meta("ui_group",&"settings")
 				if part.toggle_mode and not part.has_meta("ui_cue"): part.set_meta("ui_cue","confirm")
+				part.begin_bulk_theme_override()
 				part.add_theme_font_override("font",get_child(0).get_theme_font("font"))
 				for state in ["normal","hover","pressed","hover_pressed","disabled","focus"]:
 					var face=StyleBoxFlat.new()
@@ -105,6 +106,7 @@ class SettingLine extends HBoxContainer:
 						face.border_color=RED
 					if state in ["focus","hover","hover_pressed"]: face.bg_color=Color("bb19141c")
 					part.add_theme_stylebox_override(state,face)
+				part.end_bulk_theme_override()
 		paint(marked)
 
 	func focus_changed(widget):
@@ -135,12 +137,14 @@ class SettingLine extends HBoxContainer:
 			if part is HSlider: part.get_node("Fader").queue_redraw()
 			if part.name=="SoundLegend": part.modulate=DARK if on else Color.WHITE
 			if part is Button:
+				part.begin_bulk_theme_override()
 				part.add_theme_color_override("font_color",color)
 				part.add_theme_color_override("font_disabled_color",Color(color,.53))
 				for state in ["hover","focus","pressed","hover_pressed"]:
 					part.add_theme_color_override("font_"+state+"_color",Color("94130f") if on and "pressed" in state else color)
 				for state in ["normal","hover","pressed","focus","disabled"]:
 					part.add_theme_color_override("icon_"+state+"_color",color if on else Color.TRANSPARENT)
+				part.end_bulk_theme_override()
 		queue_redraw()
 
 	func _draw():
@@ -268,6 +272,7 @@ static func rib(on: bool,fill: Color,focus=false):
 	return s
 
 static func button(b: Button,primary=false):
+	b.begin_bulk_theme_override()
 	var off=Color("141412cf") if not primary else RED
 	b.add_theme_stylebox_override("normal",rib(false,off))
 	b.add_theme_stylebox_override("hover",rib(false,Color("493633") if not primary else Color("ee382e")))
@@ -280,8 +285,10 @@ static func button(b: Button,primary=false):
 	for state in ["font_hover_color","font_focus_color","font_pressed_color","font_hover_pressed_color"]:
 		b.add_theme_color_override(state,PAPER)
 	b.add_theme_font_size_override("font_size",24)
+	b.end_bulk_theme_override()
 
 static func instrument(b: Button):
+	b.begin_bulk_theme_override()
 	b.add_theme_font_override("font",bold())
 	b.add_theme_font_size_override("font_size",29)
 	b.add_theme_color_override("font_outline_color",Color("0a0604bf"))
@@ -292,6 +299,7 @@ static func instrument(b: Button):
 		b.add_theme_stylebox_override(state,brush if "pressed" in state else StyleBoxEmpty.new())
 		var color=Color("bdb5a8") if state=="normal" else Color.WHITE
 		b.add_theme_color_override("font_color" if state=="normal" else "font_"+state+"_color",color)
+	b.end_bulk_theme_override()
 	b.custom_minimum_size=Vector2(98,59)
 	b.set_meta("ui_audio_bound",true)
 
@@ -317,6 +325,7 @@ class KeyFace extends StyleBox:
 static func keycap(b: Button,key: String,code: Key=KEY_NONE,accent=false):
 	b.size_flags_horizontal=Control.SIZE_SHRINK_BEGIN
 	b.custom_minimum_size.y=54
+	b.begin_bulk_theme_override()
 	b.add_theme_font_override("font",bold())
 	b.add_theme_font_size_override("font_size",25)
 	for state in ["normal","hover","pressed","hover_pressed","focus","disabled"]:
@@ -327,6 +336,7 @@ static func keycap(b: Button,key: String,code: Key=KEY_NONE,accent=false):
 		b.add_theme_stylebox_override(state,face if state!="focus" else StyleBoxEmpty.new())
 	b.add_theme_color_override("font_focus_color",AMBER)
 	b.add_theme_color_override("font_color",PAPER)
+	b.end_bulk_theme_override()
 	if code!=KEY_NONE:
 		var event=InputEventKey.new()
 		event.keycode=code
@@ -372,22 +382,24 @@ class Fader extends Control:
 
 # Retain the native popup for direct selection. The flanking keys let
 # players compare adjacent values without opening and closing it.
+static var invisible:ImageTexture
+static func empty_arrow() -> ImageTexture:
+	if not invisible:
+		invisible=ImageTexture.create_from_image(Image.create(1,1,false,Image.FORMAT_RGBA8))
+	return invisible
+
 static func stepper(picker: OptionButton):
 	var line=picker.get_parent()
 	line.add_theme_constant_override("separation",6)
 	line.get_child(0).custom_minimum_size.x=251
 	picker.alignment=HORIZONTAL_ALIGNMENT_CENTER
 	picker.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-	button(picker)
-	for state in ["normal","hover","pressed","hover_pressed"]:
-		var face=picker.get_theme_stylebox(state)
-		face.bg_color=Color.TRANSPARENT
-		face.set_border_width_all(0)
-		face.shadow_size=0
-	picker.add_theme_icon_override("arrow",ImageTexture.create_from_image(Image.create(1,1,false,Image.FORMAT_RGBA8)))
-	picker.add_theme_font_override("font",bold())
+	# SettingLine styles every state during setup. Don't build an extra
+	# set of raised buttons and invalidate it one property at a time.
+	picker.begin_bulk_theme_override()
+	picker.add_theme_icon_override("arrow",empty_arrow())
 	picker.add_theme_font_size_override("font_size",27)
-	picker.add_theme_color_override("font_color",Ink.WARM)
+	picker.end_bulk_theme_override()
 	picker.get_popup().add_theme_font_size_override("font_size",23)
 	var advance=func(delta: int):
 		if picker.disabled: return
@@ -410,10 +422,7 @@ static func stepper(picker: OptionButton):
 		arrow.focus_mode=Control.FOCUS_NONE
 		arrow.icon=Glyphs.vector("Landing"+arrow.name,'<path d="M17 4L5 12l12 8z" fill="#fff"/>' if left else '<path d="M7 4l12 8-12 8z" fill="#fff"/>')
 		arrow.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-		button(arrow)
-		arrow.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
-		arrow.add_theme_color_override("icon_normal_color",Ink.WARM)
-		arrow.add_theme_color_override("icon_hover_color",AMBER)
+		arrow.add_theme_font_size_override("font_size",24)
 		# The picker emits the only sound, and only when its value changes.
 		arrow.set_meta("ui_cue","")
 		arrow.pressed.connect(advance.bind(delta))

@@ -12,6 +12,8 @@ func exercise_settings() -> bool:
 	var area=c.panel_body
 	var footer=area.find_child("SettingsActions",true,false)
 	if not check(area.get_parent().get_global_rect().encloses(footer.get_global_rect()),"pause actions fit without scrolling"): return false
+	if not await opening_click(area.find_child("SettingsTab0",true,false),"pause sound"): return false
+	await step(5)
 	var captions=area.find_child("Toggle_noise_cues",true,false)
 	if not check(captions and not game.noise_cues and area.find_child("AudioPage",true,false).get_global_rect().encloses(captions.get_global_rect()),"optional direction switch fits in pause screen"): return false
 	if not await opening_click(captions,"enable direction markers"): return false

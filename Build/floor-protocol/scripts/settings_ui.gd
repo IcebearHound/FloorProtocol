@@ -443,6 +443,23 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	var order=[4,1,5,0,2,8,6,3]
 	var landing=7 if chapter else 0
 	if chapter: order.push_front(landing)
+	# A field pause opens on the duty slip. Do not construct eight hidden
+	# menus and connect their devices to every short glance at that slip.
+	# Leave the standalone settings entry point fully populated.
+	var space=Control.new()
+	var prepare=func(index:int):
+		if tab_pages[index].get_child(0).get_child_count(): return
+		var before=bar.get_child_count()
+		match index:
+			0: sound_page(tab_pages[0],g,scope)
+			1: display_page(tab_pages[1].get_child(0),g,scope,bar)
+			3: subtitle_page(tab_pages[3].get_child(0),g)
+			4,5: detail_pages(tab_pages[4].get_child(0),tab_pages[5].get_child(0),g,scope,bar)
+			2,6,8: input_pages(tab_pages,g,scope)
+		# Reset/revert belong before the flexible gap, even when their
+		# owner is the last page opened in this session.
+		if bar.get_child_count()>before and space.get_parent():
+			bar.move_child(bar.get_child(-1),space.get_index())
 	for i in order:
 		var scroll=ScrollContainer.new()
 		scroll.name=PAGES[i]
@@ -460,6 +477,7 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 		tab_pages[i]=scroll
 		var tab=action(tabs,TABS[i],func():
 			if scope.current==i: return
+			prepare.call(i)
 			for j in tab_pages:
 				tab_pages[j].visible=i==j
 				tab_buttons[j].set_pressed_no_signal(i==j)
@@ -475,14 +493,22 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 		tab.set_pressed_no_signal(i==landing)
 		tab_buttons[i]=tab
 	scope.page(landing,INTRO[landing],pages)
-	display_page(tab_pages[1].get_child(0),g,scope,bar)
-	detail_pages(tab_pages[4].get_child(0),tab_pages[5].get_child(0),g,scope,bar)
-	var space=Control.new()
+	if not chapter:
+		for index in [1,4,3,0,2]: prepare.call(index)
 	space.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 	bar.add_child(space)
 	var done=action(bar,"完成",close)
 	Appearance.keycap(done,"↵",KEY_ENTER,true)
-	var captions=tab_pages[3].get_child(0)
+	var footer=VBoxContainer.new()
+	footer.name="SettingsActions"
+	root.add_child(footer)
+	if chapter:
+		var sheet=preload("res://scripts/watch_break.gd").new()
+		sheet.mount(chapter,tab_pages[landing].get_child(0),header,context,scope,done,bar)
+	if not chapter: tab_buttons[landing].grab_focus.call_deferred()
+	return footer
+
+static func subtitle_page(captions:VBoxContainer,g):
 	var spool=preload("res://scripts/dialogue/playback_sample.gd").new()
 	captions.add_child(spool)
 	var sizes=row(captions,"字幕大小")
@@ -498,9 +524,11 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 	toggle_row(captions,"加深字幕底色",g,"dark_subtitles")
 	var replay=action(spool,"试听",spool.listen)
 	spool.mount(g,replay)
-	var audio=tab_pages[0].get_child(0)
+
+static func sound_page(scroll:ScrollContainer,g,scope:Monitor):
+	var audio=scroll.get_child(0)
 	var monitor=preload("res://scripts/audition.gd").new()
-	monitor.attach(scope.instruments,tab_pages[0])
+	monitor.attach(scope.instruments,scroll)
 	for spec in [["主音量","Master"],["背景音乐","Music"],["环境与动作音效","SFX"],["界面音效","UI"],["对话与配音","Voice"]]:
 		var bus=AudioServer.get_bus_index(spec[1])
 		var fader=slider_row(g,audio,spec[0],0,1,db_to_linear(AudioServer.get_bus_volume_db(bus)),func(v):
@@ -536,6 +564,10 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 		var title_key=label(strip,Hear.ICONS[i],21,true)
 		title_key.custom_minimum_size.x=48
 		title_key.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+
+# All three input diagrams refer to the same live binding deck. Toggling a
+# control on the pad page must update the keyboard illustration and vice versa.
+static func input_pages(tab_pages:Dictionary,g,scope:Monitor):
 	var controls=tab_pages[2].get_child(0)
 	var response=slider_row(g,controls,"鼠标灵敏度",.0006,.004,g.sensitivity,func(v): g.sensitivity=v,"×")
 	var view=slider_row(g,controls,"垂直视野",g.VIEW_MIN,g.VIEW_MAX,g.walking_fov,func(v): g.walking_fov=v,"°")
@@ -584,14 +616,6 @@ static func content(parent: Control,g,close: Callable,subtitle: String,chapter=n
 		var lines=Speech.QUICK if is_instance_valid(g.subway) and g.subway.active() else Speech.FLOOR_QUOTES
 		for index in lines.size():
 			phrases.add_child(Action.hint(&"",OS.get_keycode_string(Speech.QUICK_KEYS[index]),lines[index]))
-	var footer=VBoxContainer.new()
-	footer.name="SettingsActions"
-	root.add_child(footer)
-	if chapter:
-		var sheet=load("res://scripts/watch_break.gd").new()
-		sheet.mount(chapter,tab_pages[landing].get_child(0),header,context,scope,done,bar)
-	if not chapter: tab_buttons[landing].grab_focus.call_deferred()
-	return footer
 
 static func campaign(c):
 	c.handbook.phone.backdrop.show()
@@ -625,7 +649,8 @@ static func campaign(c):
 		prank.pressed.connect(func():
 			c.paper_ghost.toggle(c.game)
 			prank.text=c.paper_ghost.option_label(c.game)
-			footer.get_parent().find_child("KeyDeck",true,false).refresh())
+			var deck=footer.get_parent().find_child("KeyDeck",true,false)
+			if deck: deck.refresh())
 	footer.get_parent().find_child("WatchBreak",true,false).place_buttons(resume_key,actions)
 	action(actions,"保存并返回主菜单" if c.game.authority else "离开房间",func(): c.request("menu" if c.game.authority else "leave","","pause"))
 
