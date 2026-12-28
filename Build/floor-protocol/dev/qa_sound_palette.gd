@@ -11,6 +11,9 @@ class Room extends Node3D:
 	var sound: Node
 	var phase="playing"
 	var noise_cues=false
+	var campaign: Node
+	var reception: Node
+	var ui_block=false
 	var local_player: Node3D
 
 class Chapter extends Node:
@@ -18,6 +21,8 @@ class Chapter extends Node:
 	var active=true
 	var paused=false
 	var failure=false
+	var public={}
+	var actions={"talking":{}}
 
 var room=Room.new()
 var sound=Sound.new()
@@ -54,6 +59,7 @@ func run():
 			await mix()
 			interactions()
 			feedback()
+			await score()
 	room.free()
 	await process_frame
 	print("SOUND_PALETTE checks=",checks," failures=",failures)
@@ -79,6 +85,11 @@ func catalogue():
 		check(sound.samples[key] is AudioStreamWAV and not sound.samples[key].stereo,"landing/tea cue: "+key)
 	for path in ["res://assets/steep/dry_cup.wav","res://assets/five-day/reversed_breath.wav","res://assets/audio/robot_break.wav"]:
 		check(load(path).get_length()>0.,"story cue: "+path)
+	for key in ["at_the_door","dead_circuit"]:
+		var loop=sound.music_streams.get(key)
+		check(loop is AudioStreamOggVorbis and loop.loop and loop.get_length()>40. and loop.resource_path in warmed,"prewarmed music loop: "+key)
+	var accent=sound.music_sting.stream
+	check(accent is AudioStreamOggVorbis and not accent.loop and accent.resource_path in warmed and sound.music_sting.bus=="Music","one-shot string accent on the music bus")
 	var rain=load("res://assets/audio/registry_rain/eaves.ogg")
 	check(rain.loop and rain.get_length()>15. and sound.drone.stream.loop_mode==AudioStreamWAV.LOOP_FORWARD,"continuous rain and room tone")
 	for key in ["latch","knuckle","door"]:
@@ -154,3 +165,50 @@ func mix():
 	for frame in frames: peak=maxf(peak,maxf(absf(frame.x),absf(frame.y)))
 	print("SOUND_MIX frames=",frames.size()," peak_db=",linear_to_db(peak)," discarded=",tap.get_discarded_frames())
 	check(frames.size()>1000 and tap.get_discarded_frames()==0 and peak>.002 and peak<.98,"mixed output silent, clipped or incomplete")
+
+func score():
+	room.campaign=chapter
+	room.local_player=null
+	sound.music_duck_left=0.
+	var f={"event":"D1-03","done":{},"version":preload("res://scripts/campaign/five_day_rules.gd").VERSION}
+	chapter.public={"stage":"home","five_day":f}
+	var accent=sound.music_sting
+	var bus=AudioServer.get_bus_index("Music")
+	var tap=AudioEffectCapture.new()
+	tap.buffer_length=1.
+	var slot=AudioServer.get_bus_effect_count(bus)
+	AudioServer.add_bus_effect(bus,tap)
+	for pair in [["D1-03","at_the_door"],["D2-04","dead_circuit"]]:
+		f.event=pair[0]
+		sound.update_music(.01); sound.update_music(2.6)
+		check(sound.music_a.stream==sound.music_streams[pair[1]] and sound.music_a.bus=="Music" and not accent.playing,"ambient deck: "+pair[1])
+		# Cross the actual decoder seam without waiting a minute per loop.
+		sound.music_a.seek(sound.music_a.stream.get_length()-.16)
+		tap.clear_buffer()
+		await mixed(tap,.40)
+		var frames=tap.get_buffer(tap.get_frames_available())
+		var peak=0.
+		for frame in frames: peak=maxf(peak,maxf(absf(frame.x),absf(frame.y)))
+		check(frames.size()>1000 and peak>.0001 and peak<.12 and sound.music_a.get_stream_playback().get_loop_count()>0,"audible bounded wrap: "+pair[1])
+	AudioServer.remove_bus_effect(bus,slot)
+	var bed=sound.music_a.volume_db
+	chapter.actions.talking={"actor":"caller"}; sound.update_music(.3)
+	check(sound.music_a.volume_db<=bed-6.9,"dialogue ducks the power loop")
+	chapter.actions.talking={}
+	f.done.light=true; sound.update_music(.01)
+	check(sound.music_mode=="tense" and sound.music_b.playing and accent.playing,"switch throws straight into the chase with one accent")
+	var level=accent.volume_db
+	sound.duck_for_cue("door_knock",.5); sound.update_music(.15)
+	check(accent.volume_db<=level-8.9,"knocks cut through the accent")
+	chapter.paused=true; sound.update_music(.1)
+	chapter.paused=false; sound.update_music(.1)
+	check(not accent.playing,"pause cancels the tail without replay")
+	f.done.escape=true; sound.update_music(.01); sound.update_music(2.6)
+	check(sound.music_mode=="exploration" and not accent.playing,"escape clears danger")
+	f.event="D2-01"; f.done={"open":true}; sound.update_music(.1)
+	check(sound.music_mode=="tense" and not accent.playing,"loading into danger is not a new scare")
+	f.event="D4-01"; f.done={}; sound.update_music(.1)
+	f.done.open=true; sound.update_music(.1)
+	check(accent.playing,"the next incident can sound")
+	chapter.failure=true; sound.update_music(.1)
+	check(not accent.playing and sound.music_mode=="dark","failure cancels the accent")

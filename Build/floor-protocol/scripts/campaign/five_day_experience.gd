@@ -5,15 +5,15 @@ const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const PACING={
 	"D1-01":[.08,"shadows",-36.0], "D1-02":[.22,"shadows",-35.0],
 	"D1-03":[.48,"dark",-32.0], "D1-04":[.12,"exploration",-36.0],
-	"D1-05":[.30,"dark",-33.0], "D2-01":[.32,"shadows",-34.0],
+	"D1-05":[.30,"dead_circuit",-31.0], "D2-01":[.32,"shadows",-34.0],
 	"D2-02":[.38,"dark",-33.0], "D2-03":[.32,"dark",-34.0],
-	"D2-04":[.40,"dark",-32.0], "D3-01":[.24,"shadows",-35.0],
+	"D2-04":[.40,"dead_circuit",-30.0], "D3-01":[.24,"shadows",-35.0],
 	"D3-02":[.28,"shadows",-35.0], "D3-03":[.10,"exploration",-37.0],
 	"D3-04":[.78,"tense",-28.0], "D3-05":[.24,"shadows",-35.0],
 	"D3-06":[.56,"dark",-32.0], "D4-01":[.44,"dark",-33.0],
 	"D4-02":[.26,"shadows",-35.0], "D4-03":[.64,"dark",-30.0],
 	"D4-04":[.56,"dark",-31.0], "D5-01":[.64,"dark",-31.0],
-	"D5-02":[.38,"shadows",-34.0], "D5-03":[.56,"dark",-32.0],
+	"D5-02":[.38,"shadows",-34.0], "D5-03":[.56,"dead_circuit",-29.0],
 	"D5-04":[.80,"tense",-29.0], "D5-05":[.44,"dark",-33.0],
 	"D5-06":[.92,"tense",-27.0], "D5-07":[.16,"exploration",-37.0],
 	"E-01":[.42,"shadows",-34.0], "E-02":[.32,"shadows",-35.0]
@@ -23,14 +23,24 @@ static func pacing(view: Dictionary) -> Dictionary:
 	if not Rules.active(view): return {}
 	var f=view.five_day; var event=str(f.event); var done=f.get("done",{})
 	var spec=PACING.get(event,[.2,"shadows",-35.0])
+	# The same motif accompanies both genuine and false callers. End it at
+	# the player's decision, never on a private identity or distance check.
+	var listening=false
 	var danger=false
 	match event:
+		"D1-01": listening=done.has("repair_sms") and not done.has("admit")
 		"D1-02": danger=(done.has("accuse") or done.has("speaker") or done.has("enter")) and not done.has("escape")
-		"D1-03": danger=done.has("open") and not done.has("isolate")
-		"D2-01","D4-01": danger=done.has("open") and not done.has("escape")
+		"D1-03":
+			listening=not done.has("refuse")
+			danger=done.has("open") and not done.has("isolate")
+		"D2-01","D4-01":
+			listening=not done.has("reject")
+			danger=done.has("open") and not done.has("escape")
+		"D3-01": listening=not done.has("donate") and not done.has("decline")
 		"D2-04": danger=done.has("light") and not done.has("escape")
 		"D4-03","D4-04": danger=bool(f.get("world",{}).get("intrusion",{}).get("tense",false))
 		"D5-05": danger=done.has("descend") and not done.has("back")
+	if listening: spec=[spec[0],"at_the_door",-29.0 if spec[0]>=.4 else -31.0]
 	# Completed escapes create a quiet valley while the player regroups.
 	if done.has("escape") or (done.has("isolate") and event=="D1-03") or (done.has("back") and event=="D5-05"):
 		spec=[.14,"exploration",-37.0]

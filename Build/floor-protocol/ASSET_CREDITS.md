@@ -240,6 +240,10 @@ HUD 的鸡腿、水滴、闪电为本工程自制 SVG 像素图标，与原包�
 训练与导航复用资产索引中的 Prinbles YetAnotherIcons（`Library/AssetPack/Inventory_Phone/Prinbles_YetAnotherIcons (beta) (9_7_2023)/RESOURCE_INDEX.md`），使用既有 `assets/ui/library_icons/` 中的 Player、Levels、SolidArrow-Right、Exclamation、Star、Podium 等；许可允许游戏内使用及修改，禁止独立再分发原素材。商品、宠物和任务图标延续各自既有来源与授权。评估了 Smart UI 与 Adwit 血条索引，本轮训练面板使用容器布局及可伸缩绘制的进度条，未引入额外图集切片。
 
 
+## 门外与停电配乐
+
+`assets/audio/behind07/` 中的《门外》（at_the_door）、《断路》（dead_circuit）和危险转场短音《崩弦》（bow_snap）由本项目使用 OpenAI Sound 原创生成。两段配乐经均衡、立体声调整和循环衔接处理，短音保留自然混响尾声，均以 32 kHz 立体声 Ogg Vorbis 收录。
+
 ## UI 音效与地下配乐（2026-09-26）
 
 早期 UI 反馈使用 Nathan Gibson 的 **Universal UI Soundpack**：https://nathangibson.myportfolio.com 。来源为用户资产索引中的 `Library/SoundFX/UI Soundpack/WAV/`，选取 Minimalist1–5、Modern1–4、Retro3。许可为 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)。复制原始 WAV，无裁剪、重采样或内容修改，仅在游戏中调整增益。原许可保存在 `assets/audio/indexed/UI_LICENSE.txt`，随包副本为 `licenses/UI-Soundpack-CC-BY-4.0.txt`。

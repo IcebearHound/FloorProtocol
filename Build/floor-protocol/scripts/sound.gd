@@ -14,6 +14,10 @@ var pulse=0.0
 var last_bell=-1
 var music_a: AudioStreamPlayer
 var music_b: AudioStreamPlayer
+const BOW_SNAP="res://assets/audio/behind07/bow_snap.ogg"
+var music_sting: AudioStreamPlayer
+var sting_event=""
+var sting_armed=false
 var music_mode=""
 var music_clock=0.0
 var ambient_clock=12.0
@@ -83,11 +87,13 @@ static func tracks() -> Dictionary:
 		else: paths.shadows=audio_paths[key]
 	paths.platform="res://assets/audio/indexed/platform.wav"
 	paths.terminal="res://assets/audio/indexed/terminal.wav"
+	paths.at_the_door="res://assets/audio/behind07/at_the_door.ogg"
+	paths.dead_circuit="res://assets/audio/behind07/dead_circuit.ogg"
 	return paths
 
 static func startup_streams() -> Array:
 	if DisplayServer.get_name()=="headless" and not OS.get_cmdline_user_args().has("--audio-qa"): return []
-	return effects(DEFAULT_SFX_IDS).values()+preload("res://scripts/ui_sound.gd").paths().values()+tracks().values()
+	return effects(DEFAULT_SFX_IDS).values()+preload("res://scripts/ui_sound.gd").paths().values()+tracks().values()+[BOW_SNAP]
 
 func _ready():
 	ensure_buses()
@@ -108,8 +114,10 @@ func _ready():
 	music_paths=tracks()
 	# Cache library tracks before gameplay so a breach never loads a WAV on demand.
 	for key in music_paths:
-		var stream=load(music_paths[key]).duplicate()
+		var stream=load(music_paths[key])
+		# Ogg loops are authored in their import settings. Only WAVs need a local edit.
 		if stream is AudioStreamWAV:
+			stream=stream.duplicate()
 			stream.loop_mode=AudioStreamWAV.LOOP_FORWARD
 			stream.loop_begin=0
 			stream.loop_end=int(stream.get_length()*stream.mix_rate)
@@ -124,6 +132,10 @@ func _ready():
 	music_b.bus="Music"
 	add_child(music_a)
 	add_child(music_b)
+	music_sting=AudioStreamPlayer.new()
+	music_sting.bus="Music"
+	music_sting.stream=load(BOW_SNAP)
+	add_child(music_sting)
 	music_a.volume_db=-70
 	music_b.volume_db=-70
 	drone=AudioStreamPlayer.new()
@@ -157,7 +169,7 @@ func _exit_tree():
 			voice.stop()
 			voice.stream=null
 	voices.clear(); effect_pool.clear(); spatial_pool.clear()
-	for player in [music_a,music_b]:
+	for player in [music_a,music_b,music_sting]:
 		if is_instance_valid(player):
 			player.stop()
 			player.stream=null
@@ -390,7 +402,8 @@ func duck_for_cue(key: String,duration: float):
 
 static func chapter_music(view: Dictionary) -> Dictionary:
 	var story=preload("res://scripts/campaign/five_day_experience.gd").pacing(view)
-	if not story.is_empty(): return {"track":story.track,"db":story.db}
+	if not story.is_empty():
+		return {"track":story.track,"db":story.db,"event":view.five_day.event,"danger":story.cue=="story_danger"}
 	var stage=str(view.get("stage","home"))
 	if stage=="home":
 		var day=int(view.get("day",1))
@@ -419,9 +432,9 @@ func music_selection() -> Dictionary:
 	var chapter=is_instance_valid(c) and c.active and game.phase=="playing"
 	if game.phase=="result": selection.track="victory" if game.state.get("result","")=="success" else "dark"
 	elif chapter:
+		if c.failure: return {"track":"dark","db":-34.0,"context":"chapter:failure"}
 		selection.merge(chapter_music(c.public),true)
 		selection.context="chapter:"+str(c.public.get("stage","home"))
-		if c.failure: selection.merge({"track":"dark","db":-34.0,"context":"chapter:failure"},true)
 	elif game.phase=="playing" and is_instance_valid(game.local_player):
 		var p=game.local_player
 		var tense=p.exposure>=55 or p.captured or game.monsters.nearest_distance(p.position)<7 or (game.state.get("mimic_active",false) and p.position.distance_to(game.state.mimic)<8)
@@ -430,6 +443,27 @@ func music_selection() -> Dictionary:
 		selection.track=facility_music(area,tense,float(game.state.get("remaining",999)),metro,metro and game.state.get("metro",{}).get("stage","")=="ambush")
 		selection.db=-26.0 if selection.track in ["tense","lockdown"] else -32.0 if metro else -30.0
 	return selection
+
+# Only accent a witnessed change in a public story beat. Loading mid-chase,
+# repeated snapshots and a second wave of the same intrusion stay silent.
+func update_sting(selection: Dictionary,paused: bool,target: float,delta: float):
+	var event=str(selection.get("event",""))
+	var danger=selection.get("danger",false)
+	if event!=sting_event:
+		sting_event=event
+		sting_armed=not event.is_empty() and not danger
+		music_sting.stop()
+	if not danger or paused:
+		if danger: sting_armed=false
+		if music_sting.playing: music_sting.stop()
+		return
+	# Share the score's voice, clue and listening attenuation, not an SFX slot.
+	if sting_armed:
+		sting_armed=false
+		music_sting.volume_db=target+7.
+		music_sting.play()
+	elif music_sting.playing:
+		music_sting.volume_db=move_toward(music_sting.volume_db,target+7.,delta*96.)
 
 func update_music(delta: float):
 	music_duck_left=maxf(0.0,music_duck_left-delta)
@@ -466,6 +500,7 @@ func update_music(delta: float):
 	if music_duck_left>0 or preload("res://scripts/dialogue/qwen_voice.gd").active_players>0: target-=9.0
 	# Let actual nearby movement cut through while the operator looks at a screen.
 	if game.phase=="playing" and is_instance_valid(game.local_player) and game.local_player.monitor: target-=5
+	update_sting(selection,chapter and c.paused,target,delta)
 	music_a.volume_db=move_toward(music_a.volume_db,target,delta*30)
 	music_b.volume_db=move_toward(music_b.volume_db,-70,delta*30)
 	if music_b.volume_db<=-69 and music_b.playing: music_b.stop()

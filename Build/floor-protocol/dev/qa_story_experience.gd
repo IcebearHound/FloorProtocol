@@ -12,6 +12,7 @@ var checks=[]
 var failures=[]
 var output="user://experience-qa"
 class Runtime extends Node:
+	var practice=true
 	var ui_block=false
 	var local_player: Node3D
 func _initialize(): call_deferred("run")
@@ -48,6 +49,16 @@ func run():
 				if Rules.applicable(data,task): data.five_day.done[task.id]=true
 			var p=Experience.progress(data)
 			check(p.done==p.total and p.ratio==1,"branch has no impossible progress: "+id+"/"+choice.id)
+	for spec in [["D1-01","admit"],["D1-03","refuse"],["D2-01","reject"],["D3-01","donate"],["D3-01","decline"],["D4-01","reject"]]:
+		var visitor=view(spec[0])
+		if spec[0]=="D1-01":
+			check(Sound.chapter_music(visitor).track=="shadows","no caller before the repair request")
+			visitor.five_day.done.repair_sms=true
+		check(Sound.chapter_music(visitor).track=="at_the_door","shared caller motif: "+spec[0])
+		visitor.five_day.done[spec[1]]=true
+		check(Sound.chapter_music(visitor).track!="at_the_door","decision ends the wait: "+spec[0]+"/"+spec[1])
+	for event in ["D1-05","D2-04","D5-03"]:
+		check(Sound.chapter_music(view(event)).track=="dead_circuit","power route: "+event)
 	var calm=view("D1-02"); var hidden=calm.duplicate(true)
 	hidden.five_day.world={"actors":{"aunt":{"chasing":true,"impostor":true,"position":[0,0,0]}}}
 	check(Experience.pacing(calm)==Experience.pacing(hidden),"hidden actor data cannot change music or screen FX")
