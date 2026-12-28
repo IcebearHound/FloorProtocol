@@ -2,15 +2,19 @@
 
 ## 离线更新
 
-白熊启动器 1.2.4 在版本检查失败时会保留本机清单。第一次离线打开时，它可能只显示 `2026.12.28.17`（游戏 0.17.0）。**0.17.1 对应 `2026.12.28.18`，联机协议 105。**
+「楼梯转角的第七席」对应游戏 **0.18.0-dev.20261229**、启动器版本 **2026.12.29.19**、联机协议 **108**。房主和队员请一起更新。
 
-已经显示 `.18` 的玩家直接看第 3 步。更高版本不要回退。
+白熊启动器 1.2.4 检查更新失败时会沿用本机清单。若已显示 `2026.12.29.19`，直接看第 3 步。版本更高时不要回退。
 
-1. 保存并退出游戏，完全退出启动器。将 [0.17.1 官方清单](https://github.com/IcebearHound/FloorProtocol/releases/download/floor-2026.12.28.18/floor.json) 另存为 `floor-latest.json`。如果无法访问 GitHub，请使用发布者提供的离线修复包中的同名文件。
-2. 按 **Win + R**，输入 `%LOCALAPPDATA%\IcebearLauncher` 并回车。将清单复制到这个文件夹。如果已有同名文件，先将旧文件备份到其他位置。重新打开启动器，选择《本层须知》，确认可用版本是 `2026.12.28.18`。
-3. 点击「导入安装包」，选择 [QQ 闪传完整游戏 ZIP](https://qfile.qq.com/q/pB3cWla4zQ)（`FloorProtocol-0.17.1-dev.20261228-Win64-QQ.zip`），点「开始导入」。这里选游戏 ZIP，不选清单或修复包。即使还显示「部分来源不可用」，也能离线导入。
+1. 保存并退出游戏，完全退出启动器。将 [0.18.0 官方清单](https://github.com/IcebearHound/FloorProtocol/releases/download/floor-2026.12.29.19/floor.json) 另存为 `floor-latest.json`。无法访问 GitHub 时，使用发布者提供的离线修复包里的同名文件。
+2. 按 **Win + R**，输入 `%LOCALAPPDATA%\IcebearLauncher` 并回车。如有同名文件，先备份到别处，再将新清单复制到这个文件夹。重开启动器，选择《本层须知》，确认可用版本为 `2026.12.29.19`。
+3. 点击「导入安装包」，按下面的说明选好游戏文件，再点「开始导入」。不要选清单修复包本身。
 
-只从官方渠道获取清单和游戏包。闪传分享失效时，可改用 [Windows 分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.17.1-dev.20261228)，下载全部分卷后选择 `.zip.001`。
+- [Windows ZIP 分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.18.0-dev.20261229)：六卷放在同一目录，打开 `.zip.001`。
+- [启动器分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/floor-2026.12.29.19)：把 `floor.json` 和全部 31 个 `.ibp` 放在一起，保留原名，打开 `floor.json`。
+- 完整游戏包：选择 `FloorProtocol-0.18.0-dev.20261229-Win64-QQ.zip`。
+
+[上一版 QQ 闪传链接](https://qfile.qq.com/q/pB3cWla4zQ) 对应 **0.17.1**（协议 105），只能在楼梯上看见喜门，还不能推门进去。
 
 ## 发布同版游戏文件
 

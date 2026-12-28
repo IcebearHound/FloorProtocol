@@ -1,5 +1,7 @@
 # 本层须知 · FLOOR PROTOCOL
 
+**Windows · 楼梯转角的第七席**　[0.18.0 下载](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.18.0-dev.20261229) · [白熊启动器分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/floor-2026.12.29.19) · 联机协议 **108**
+
 **07 回线 · 回潮** · 源码预览 `0.19.0-dev.20261229` · 联机协议 **109**
 
 停电那晚，从屋外看窗户。第四天回来拉折帘时，留意它们在看哪一边。等最后一扇窗也封死了，屋里还有东西在呼吸。
@@ -42,11 +44,11 @@
 
 ## 在 Windows 上试玩
 
-在[白熊启动器](https://github.com/IcebearHound/icebear-launcher/releases/latest)选择《本层须知》，点「安装游戏」。以后可直接检查更新、校验与修复。已有离线分卷时，将同一版的 `floor.json` 和全部 `.ibp` 放在一起，点「导入安装包」选择清单。
+三扇门都在 Windows 开发预览版 `0.18.0-dev.20261229` 中。联机时请全队使用这一版（协议 **108**），不能与「回潮」源码预览混连。
 
-**只看到旧版，提示「部分来源不可用」？** 游戏 **0.17.1** 对应启动器 **2026.12.28.18**，联机协议 **105**。可以直接下载 [0.17.1 QQ 闪传完整包](https://qfile.qq.com/q/pB3cWla4zQ)，解压到新目录运行 `FloorProtocol.exe`，不用卸载旧版。要在启动器里更新，见[离线更新步骤](Tools/game/icebear/README.md#离线更新)。
+在[白熊启动器](https://github.com/IcebearHound/icebear-launcher/releases/latest)选择《本层须知》，点「安装游戏」或「更新游戏」。0.18.0 对应启动器版本 `2026.12.29.19`。若只看到旧版或提示「部分来源不可用」，请按[离线更新步骤](Tools/game/icebear/README.md#离线更新)导入。
 
-也可在 [Releases](https://github.com/IcebearHound/FloorProtocol/releases) 选择 **v 开头**的 Windows 版，把该版所有 `.zip.001`、`.zip.002` 等分卷放在同一目录，用 7-Zip 打开第一卷，解压整个文件夹，运行 **FloorProtocol.exe**。启动器和解压版共用游戏存档，不用另装引擎。更新前请先保存并退出。
+也可以下载 [Windows 版的六个 ZIP 分卷](https://github.com/IcebearHound/FloorProtocol/releases/tag/v0.18.0-dev.20261229)，把 `.zip.001` 到 `.zip.006` 放在同一目录。用 7-Zip 打开第一卷，完整解压到新目录，运行 `FloorProtocol/FloorProtocol.exe`。启动器和解压版共用游戏存档，不用另装引擎。更新前请先保存并退出。
 
 GitHub 自动生成的 **Source code** 压缩包不是可玩版。用源码试玩时，本机配好下方的引擎后，双击 **本层须知开发预览.cmd**，开发预览的存档与发行包分开。联机时请使用同一个游戏版本，点值班桌上的电话创建或加入房间。
 
