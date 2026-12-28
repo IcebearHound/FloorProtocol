@@ -114,7 +114,7 @@ func quick_open_input(event: InputEvent) -> bool:
 	if not c.ui.visible: return false
 	var focus=c.get_viewport().gui_get_focus_owner()
 	if focus is LineEdit or focus is TextEdit: return false
-	if c.panel.visible and c.modal_key=="handbook" and c.handbook.page in ["setup","lock"]: return false
+	if c.panel.visible and (c.modal_key=="pause" or (c.modal_key=="handbook" and c.handbook.page in ["setup","lock"])): return false
 	# Keep held/repeated TAB from closing the page during the banner exit.
 	if not event.echo and not toast_fading: open_toast()
 	return true
@@ -363,7 +363,7 @@ func fit_toast():
 		toast_preview.custom_minimum_size.y=height; toast.reset_size()
 func open_notification(page_key: String,person: String,identity: String="") -> bool:
 	var c=services.c
-	if c.actions.mandatory() or c.phone_power.level()<=0: return false
+	if c.actions.mandatory() or c.phone_power.level()<=0 or (c.panel.visible and c.modal_key=="pause"): return false
 	var phone=c.handbook.phone
 	if c.phone_power.docked() and not c.phone_power.can_pickup():
 		c.message("手机在充电座上，请靠近后按 E 或 TAB 拿起。")

@@ -5,7 +5,7 @@ const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Clock=preload("res://scripts/campaign/phone_clock.gd")
 const Physical=preload("res://scripts/campaign/physical_items.gd")
 const START={
-	"D1-01":"早上八点，床头的电话没响。\n手机倒是满格。一个网页也打不开。",
+	"D1-01":"早上八点，床头的电话没响。\n信号倒是满格，一个网页也打不开。",
 	"D1-02":"周师傅走的时候，提起昨晚有人来抄表。\n楼下那位阿姨没给开门。",
 	"D1-03":"包裹放好了。我故意把面单朝下。\n她再来，我得贴着猫眼看仔细。",
 	"D1-04":"电话响了。现在连我自己报出名字，\n听起来都像在冒充谁。",

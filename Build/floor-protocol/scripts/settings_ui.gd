@@ -157,8 +157,8 @@ static func display_rows(parent: Control,g,compact=false):
 	if not compact: label(parent,"窗口化全屏使用桌面分辨率 · F11 切换全屏 / 窗口",14,true)
 
 const Monitor=preload("res://scripts/settings_monitor.gd")
-const TABS=["声音","显示","控制","字幕","画面","光影","手柄"]
-const PAGES=["AudioPage","GraphicsPage","ControlsPage","SubtitlesPage","DetailPage","LightingPage","PadPage"]
+const TABS=["声音","显示","控制","字幕","画面","光影","手柄","现场"]
+const PAGES=["AudioPage","GraphicsPage","ControlsPage","SubtitlesPage","DetailPage","LightingPage","PadPage","DutyPage"]
 const INTRO=[
 	"试听只在本机播放。",
 	"调到刚好能辨认暗部掌纹。",
@@ -166,7 +166,8 @@ const INTRO=[
 	"试听来电，检查字幕是否清晰。",
 	"切换预设会重置图形和光影，不影响 FSR 2.2。",
 	"室外掉帧时，先缩短阴影距离。",
-	"按键试亮。也可以用鼠标拖动摇杆。"
+	"按键试亮。也可以用鼠标拖动摇杆。",
+	""
 ]
 
 static func selector(parent: Control,title: String,key: String,items: Array,selected: int,callback: Callable,scope: Monitor,hint: String,cost: String="") -> OptionButton:
@@ -382,7 +383,7 @@ static func pad_page(scroll: ScrollContainer,instruments: VBoxContainer,options:
 		original.toggled.connect(sync)
 		sync.call(original.button_pressed)
 
-static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxContainer:
+static func content(parent: Control,g,close: Callable,subtitle: String,chapter=null) -> VBoxContainer:
 	var root=VBoxContainer.new()
 	root.name="SettingsContent"
 	root.size_flags_horizontal=Control.SIZE_EXPAND_FILL
@@ -396,8 +397,9 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 	header.title_font=Appearance.bold()
 	if not in_game: header.custom_minimum_size.y=144
 	root.add_child(header)
+	var context: Label
 	if not subtitle.is_empty():
-		var context=label(header,subtitle,22)
+		context=label(header,subtitle,22)
 		context.position=Vector2(290,11)
 	var tabs=HBoxContainer.new()
 	tabs.name="SettingsTabs"
@@ -422,7 +424,10 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 	var tab_buttons={}
 	var tab_pages={}
 	var group=ButtonGroup.new()
-	for i in [4,1,5,0,2,6,3]:
+	var order=[4,1,5,0,2,6,3]
+	var landing=7 if chapter else 0
+	if chapter: order.push_front(landing)
+	for i in order:
 		var scroll=ScrollContainer.new()
 		scroll.name=PAGES[i]
 		scroll.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -433,9 +438,9 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 		page.size_flags_horizontal=Control.SIZE_EXPAND_FILL
 		page.size_flags_vertical=Control.SIZE_EXPAND_FILL
 		if i==3: page.alignment=BoxContainer.ALIGNMENT_CENTER
-		page.add_theme_constant_override("separation",[12,8,5,22,5,8,12][i])
+		page.add_theme_constant_override("separation",[12,8,5,22,5,8,12,0][i])
 		scroll.add_child(page)
-		scroll.visible=i==0
+		scroll.visible=i==landing
 		tab_pages[i]=scroll
 		var tab=action(tabs,TABS[i],func():
 			if scope.current==i: return
@@ -451,9 +456,9 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 		tab.name="SettingsTab"+str(i)
 		tab.toggle_mode=true
 		tab.button_group=group
-		tab.set_pressed_no_signal(i==0)
+		tab.set_pressed_no_signal(i==landing)
 		tab_buttons[i]=tab
-	scope.page(0,INTRO[0],pages)
+	scope.page(landing,INTRO[landing],pages)
 	display_page(tab_pages[1].get_child(0),g,scope,bar)
 	detail_pages(tab_pages[4].get_child(0),tab_pages[5].get_child(0),g,scope,bar)
 	var space=Control.new()
@@ -565,10 +570,10 @@ static func content(parent: Control,g,close: Callable,subtitle: String) -> VBoxC
 	var footer=VBoxContainer.new()
 	footer.name="SettingsActions"
 	root.add_child(footer)
-	var first=tab_buttons[0]
-	var focus_tab=func():
-		if is_instance_valid(first) and first.is_visible_in_tree(): first.grab_focus()
-	focus_tab.call_deferred()
+	if chapter:
+		var sheet=load("res://scripts/watch_break.gd").new()
+		sheet.mount(chapter,tab_pages[landing].get_child(0),header,context,scope,done,bar)
+	if not chapter: tab_buttons[landing].grab_focus.call_deferred()
 	return footer
 
 static func campaign(c):
@@ -582,7 +587,7 @@ static func campaign(c):
 	var context=str(c.TITLES.get(c.public.stage,"本层须知"))
 	if c.active and c.public.stage=="home":
 		context="第 %d 天   /   %s   ·   %s"%[c.public.day,c.handbook.phone.time_text(),context]
-	var footer=content(c.panel_body,c.game,resume,context)
+	var footer=content(c.panel_body,c.game,resume,context,c)
 	var scope=footer.get_parent().find_child("SettingsGuide",true,false)
 	scope.fit_panel(c.panel,true)
 	var actions=HBoxContainer.new()
@@ -592,7 +597,8 @@ static func campaign(c):
 		var stamp=preload("res://scripts/deposit_imprint.gd").new()
 		actions.add_child(stamp)
 		stamp.listen(c)
-	action(actions,"继续游戏",resume,true)
+	var resume_key=action(actions,"继续游戏",resume,true)
+	resume_key.grab_focus.call_deferred()
 	if c.game.authority: action(actions,"保存进度",func(): c.request("save","","pause"))
 	# Consent must remain reachable when the handset is on a charger or on the floor.
 	if c.paper_ghost.offered(c):
@@ -603,7 +609,7 @@ static func campaign(c):
 			c.paper_ghost.toggle(c.game)
 			prank.text=c.paper_ghost.option_label(c.game)
 			footer.get_parent().find_child("KeyDeck",true,false).refresh())
-	if not c.game.practice: action(actions,"全体暂停投票" if not c.paused else "恢复世界",func(): c.request("pause_vote","","pause"))
+	footer.get_parent().find_child("WatchBreak",true,false).place_buttons(resume_key,actions)
 	action(actions,"保存并返回主菜单" if c.game.authority else "离开房间",func(): c.request("menu" if c.game.authority else "leave","","pause"))
 
 static func build(h):

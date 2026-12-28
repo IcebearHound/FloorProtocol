@@ -20,7 +20,51 @@ func press_pause():
 		await process_frame
 	await frames(10)
 
+func typed(code: Key):
+	for down in [true,false]:
+		var e=InputEventKey.new()
+		e.physical_keycode=code; e.keycode=code
+		e.pressed=down
+		root.push_input(e,true)
+		await process_frame
+	await frames(6)
+
+func review_slip():
+	var sheet=c.panel_body.find_child("WatchBreak",true,false)
+	if not sheet:
+		check(false,"personal field ticket present"); return
+	var incoming=c.public.total_time
+	var charge=c.phone_power.shown_percent()
+	var held=game.local_player.inventory.equipped
+	check(sheet.is_visible_in_tree() and sheet.header.heading=="已暂停" and sheet.goal==c.instrument.field_line and sheet.goal!="","same next task as the watch")
+	check(sheet.meters.size()==4 and sheet.meters[-1]==charge and sheet.meters[0]==roundi(game.local_player.health),"readings belong to this player")
+	check(not sheet.vote and sheet.resume_key and sheet.resume_key.is_visible_in_tree(),"no ballot in solo")
+	var starting=root.size
+	for extent in [Vector2i(1280,720),Vector2i(1024,768),Vector2i(1920,810)]:
+		root.size=extent
+		await frames(9)
+		var clip=c.panel_body.find_child("DutyPage",true,false)
+		check(root.get_visible_rect().grow(1.).encloses(sheet.get_global_rect()) and not clip.get_v_scroll_bar().visible and not clip.get_h_scroll_bar().visible,"no clip at "+str(extent))
+	await shot("wide")
+	root.size=starting; await frames(10)
+	await typed(KEY_E)
+	var detail=c.panel_body.find_child("DetailPage",true,false)
+	check(detail.is_visible_in_tree() and not sheet.remark.is_visible_in_tree() and sheet.header.heading=="设 置","E selects graphics instead of operating a door")
+	for code in [KEY_B,KEY_J,KEY_TAB]:
+		await typed(code)
+		check(c.modal_key=="pause" and c.paused and detail.is_visible_in_tree(),"settings cannot be replaced by field key "+OS.get_keycode_string(code))
+		if not is_instance_valid(sheet): return
+	await typed(KEY_Q)
+	check(sheet.is_visible_in_tree() and sheet.remark.is_visible_in_tree(),"Q returns to the ticket")
+	await typed(KEY_PAGEUP)
+	check(c.panel_body.find_child("SubtitlesPage",true,false).is_visible_in_tree(),"previous tab wraps")
+	await typed(KEY_PAGEDOWN)
+	check(sheet.is_visible_in_tree(),"next tab wraps")
+	check(c.paused and c.public.total_time==incoming and held==game.local_player.inventory.equipped and charge==c.phone_power.shown_percent(),"flipping through settings changes no world resources")
+
 func exercise():
+	await review_slip()
+	if failures: return
 	var reader=c.State.new()
 	var receipt=c.panel_body.find_child("SaveStamp",true,false)
 	var alarm=c.ui.find_child("SaveAlarm",true,false)

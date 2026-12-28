@@ -54,6 +54,7 @@ class Brush extends StyleBox:
 			RenderingServer.canvas_item_add_line(item,p,p+Vector2(n*rect.size.x,-n*5),Color(RED,rand.randf_range(.55,1.)),rand.randf_range(.6,2.6),true)
 
 class Masthead extends Control:
+	var heading="设 置"
 	var brush=Brush.new()
 	var title_font: Font
 	var serif=FontVariation.new()
@@ -69,7 +70,7 @@ class Masthead extends Control:
 			draw_colored_polygon(PackedVector2Array([apex+Vector2(-10,2*side),apex+Vector2(10,2*side),apex+Vector2(0,15*side)]),DARK)
 		draw_string(serif,Vector2(x+48,40),"本层须知",HORIZONTAL_ALIGNMENT_LEFT,-1,35,PAPER)
 		draw_style_box(brush,Rect2(x+105,42,136,14))
-		draw_string(title_font,Vector2(x,126),"设 置",HORIZONTAL_ALIGNMENT_LEFT,-1,67,PAPER)
+		draw_string(title_font,Vector2(x,126),heading,HORIZONTAL_ALIGNMENT_LEFT,-1,67,PAPER)
 
 # A single marked slip follows pointer or keyboard focus within each page.
 class SettingLine extends HBoxContainer:
@@ -283,6 +284,8 @@ static func button(b: Button,primary=false):
 static func instrument(b: Button):
 	b.add_theme_font_override("font",bold())
 	b.add_theme_font_size_override("font_size",29)
+	b.add_theme_color_override("font_outline_color",Color("0a0604bf"))
+	b.add_theme_constant_override("outline_size",4)
 	var brush=Brush.new()
 	b.pressed.connect(brush.sign.bind(b))
 	for state in ["normal","hover","pressed","hover_pressed","focus"]:

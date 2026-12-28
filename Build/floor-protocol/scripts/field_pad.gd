@@ -267,6 +267,8 @@ func binding(k: int) -> int:
 	if mode=="sleep": return SHUT if k==LT else KEY_ESCAPE if k in [JOY_BUTTON_START,JOY_BUTTON_B] else 0
 	if mode=="wait": return KEY_ESCAPE if k in [JOY_BUTTON_START,JOY_BUTTON_B] else 0
 	if mode=="desk":
+		if k in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER] and on_route() and game.campaign.active and game.campaign.modal_key=="pause":
+			return KEY_PAGEUP if k==JOY_BUTTON_LEFT_SHOULDER else KEY_PAGEDOWN
 		if game.phase=="playing" and game.state.get("metro",{}).has("escort") and game.hud.rules_visible:
 			if k in [JOY_BUTTON_LEFT_SHOULDER,JOY_BUTTON_RIGHT_SHOULDER]: return KEY_LEFT if k==JOY_BUTTON_LEFT_SHOULDER else KEY_RIGHT
 			if k==RT: return KEY_E

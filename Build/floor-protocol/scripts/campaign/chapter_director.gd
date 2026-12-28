@@ -22,7 +22,8 @@ var published_revision=-1
 const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
-const LIVE_FIELDS=["five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","paper_ghost"]
+const Rest=preload("res://scripts/campaign/rest_ballot.gd")
+const LIVE_FIELDS=["pause_hands","five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","paper_ghost"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -266,6 +267,7 @@ static func resume_story_cargo(data: Dictionary,tokens: Dictionary):
 
 @rpc("authority","call_remote","reliable")
 func _boot(view: Dictionary):
+	votes.clear()
 	paper_ghost.reset()
 	rides.c=self; rides.reset()
 	fence_vault.reset()
@@ -451,6 +453,7 @@ func stop():
 	wardrobe.c=self; wardrobe.reset()
 	actions.finish()
 	enabled=false; active=false; paused=false; failure=false
+	votes.clear()
 	if is_instance_valid(residential_life): residential_life.previous_day=0
 	clear_optics()
 	if is_instance_valid(facility_story): facility_story.dispose()
@@ -556,8 +559,8 @@ func attach_member(id: int,token: String):
 
 func rebalance_team():
 	if not game.authority or not enabled: return
-	for id in votes.keys():
-		if not game.players.has(id): votes.erase(id)
+	# A different crew must give fresh consent. A departure is not a vote.
+	votes.clear()
 	for id in ready_peers.keys():
 		if not game.players.has(id): ready_peers.erase(id)
 	if active and Layout.active(self): Layout.assign(self)
@@ -795,7 +798,7 @@ func refresh_objective_hud(delta: float=0.0):
 	instrument.modulate.a=1.-detail_focus
 	crosshair.modulate.a=1.-.84*detail_focus
 	instrument.context(self,home_story,retreat,work)
-	objective.text=instrument.action_line(side_goal if not side_goal.is_empty() else goal_text())+("\n世界已暂停" if paused else "")
+	objective.text=instrument.action_line(side_goal if not side_goal.is_empty() else goal_text())+Rest.stream(self)
 	var status=work.get("text","")
 	var holding=home_story and public.five_day.event=="D5-06"
 	# The bite can land several physics ticks before the next render.
@@ -1447,13 +1450,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		if not saved: return
 		if action=="menu": game.return_menu()
 		return
-	if action=="pause_vote":
-		if paused: paused=false; votes.clear()
-		else:
-			votes[id]=true; paused=game.players.keys().all(func(peer): return votes.has(peer))
-		send_message(id,"世界已暂停。任意队员可恢复。" if paused else "暂停投票已记录，等待其余队员同意。")
-		sync_state()
-		return
+	if action=="pause_vote": Rest.act(self,id,value); return
 	if action=="retry":
 		if not failure or id!=1: return
 		var well_retry=model.data.get("five_day",{}).get("event","") in ["D3-04","D5-03","D5-05","D5-06"]
@@ -1676,7 +1673,7 @@ func _perform_action(id: int,action: String,value: String,station: String):
 		return
 	elif modal_key!="":
 		if before!=public.stage or action=="rest": close_panel()
-		elif modal_key!="field_choices" and (modal_key!="handbook" or handbook.page!="inventory"): open_panel(modal_key)
+		elif modal_key not in ["field_choices","pause"] and (modal_key!="handbook" or handbook.page!="inventory"): open_panel(modal_key)
 	if action=="civic_ticket":return
 	var notice_source=SAFE07_RECORD_NOTICE+morning_record if new_morning_record and response==State.SAFE07_TRANSCRIBED and model.has_fact(morning_record) else ""
 	send_message(id,response if response!="FAIL" else "内门被打开了。可以从核验前恢复。",ticket if sale else notice_source)
@@ -1725,6 +1722,14 @@ func input(event: InputEvent) -> bool:
 	return consumed
 func dispatch_input(event: InputEvent) -> bool:
 	if not active: return false
+	# A settings tab owns the keyboard as well as the pointer. B, J and
+	# Tab must not replace the panel underneath a still-paused world.
+	if modal_key=="pause" and panel.visible and not failure:
+		if not game.pointer.focused: return false
+		if event.is_action_pressed("pause"): request("close"); return true
+		if event.is_action_pressed("fullscreen"):
+			game.display_settings.toggle(game.get_window()); game.save_settings(); return true
+		return load("res://scripts/watch_break.gd").shortcut(panel_body,event)
 	if not rides.vehicles.is_empty() and rides.input(event): return true
 	if not game.ui_block and is_instance_valid(game.local_player) and fence_vault.sessions.has(game.local_player.peer_id) and fence_vault.input(event,game.local_player): return true
 	if _five_day!=null and is_instance_valid(five_day.clinic.extension_view): return five_day.clinic.extension_view.key_input(event)
@@ -2970,6 +2975,7 @@ func _campaign_ready(epoch: int):
 
 func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
+	result["pause_hands"]=votes.keys()
 	if State.FiveDay.active(view): result["paper_ghost"]=paper_ghost.snapshot(self)
 	result["ride_frames"]=rides.snapshot()
 	if _five_day!=null and five_day.enabled():
@@ -3121,7 +3127,7 @@ func _update(view: Dictionary,positions: Dictionary,is_paused: bool,failed: bool
 	if public.stage=="facility" and active: enter_facility()
 	if failure and modal_key!="failure": open_panel("failure")
 	elif old_stage!=public.stage or old_day!=int(public.day): close_panel()
-	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key!="handbook": open_panel(modal_key)
+	elif changed and panel.visible and not get_viewport().gui_is_dragging() and modal_key not in ["handbook","pause"]: open_panel(modal_key)
 
 func send_pose(p):
 	if rides.riders.has(p.peer_id): return
