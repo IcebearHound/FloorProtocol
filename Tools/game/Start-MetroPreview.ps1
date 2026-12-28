@@ -1,0 +1,49 @@
+param(
+    [ValidateSet('Dawn','Facility')][string]$Stage='Dawn',
+    [switch]$Check
+)
+
+$ErrorActionPreference='Stop'
+. (Join-Path $PSScriptRoot 'Prepare-Game.Stage.ps1')
+$build=(Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../../Build')).Path
+$project=Join-Path $build 'floor-protocol'
+$engine=Join-Path $build 'tools/godot-4.9-dev-1d0a6fe97-fp6/windows-editor/godot.windows.editor.x86_64.exe'
+if (!(Test-Path -LiteralPath $engine)) { throw 'Install the pinned editor with Tools/game/Install-GodotDevelopment.ps1 first.' }
+if (!(Test-Path -LiteralPath "$project/.godot/imported")) { throw 'Import Build/floor-protocol in the editor first.' }
+
+# A disposable user:// also keeps the slot list, profile and settings separate.
+$profileRoot=Join-Path ([IO.Path]::GetTempPath()) ('FloorProtocol-prepare-user-'+[guid]::NewGuid().ToString('N'))
+$oldApp=$env:APPDATA
+$oldLocal=$env:LOCALAPPDATA
+$oldStage=$env:FLOOR_PROTOCOL_METRO_PREVIEW
+try {
+    $env:APPDATA=[IO.Directory]::CreateDirectory((Join-Path $profileRoot 'appdata')).FullName
+    $env:LOCALAPPDATA=[IO.Directory]::CreateDirectory((Join-Path $profileRoot 'localappdata')).FullName
+    $env:FLOOR_PROTOCOL_METRO_PREVIEW=if ($Stage -eq 'Facility') { 'Facility' } else { 'Dawn' }
+    $log=Join-Path $profileRoot 'preview.log'
+    $options='--windowed'
+    $style='Normal'
+    if ($Check) {
+        $style='Hidden'
+        $options='--headless --max-fps 120 --quit-after 24000'
+    }
+    $arguments='--log-file "'+$log+'" --path "'+$project+'" '+$options+' res://dev/preview_metro.tscn -- --development --five-day-dev'
+    if ($Check) { $arguments+=' --preview-check' }
+    $game=Start-Process -FilePath $engine -WorkingDirectory $project -ArgumentList $arguments -WindowStyle $style -Wait -PassThru
+    if ($game.ExitCode -ne 0) {
+        if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 20 }
+        throw "Metro preview exited with code $($game.ExitCode)."
+    }
+    if ($Check) {
+        if (!(Select-String -LiteralPath $log -SimpleMatch 'METRO_PREVIEW_OK') -or (Select-String -LiteralPath $log -Pattern 'ERROR:|SCRIPT ERROR|leaked at exit')) {
+            Get-Content -LiteralPath $log -Tail 30
+            throw "Failed to enter the $Stage platform."
+        }
+        Write-Host "METRO_PREVIEW_OK $Stage"
+    }
+} finally {
+    $env:APPDATA=$oldApp
+    $env:LOCALAPPDATA=$oldLocal
+    $env:FLOOR_PROTOCOL_METRO_PREVIEW=$oldStage
+    Remove-PreparationTemp $profileRoot
+}
