@@ -9,6 +9,8 @@ uniform sampler2D upstairs : source_color, filter_linear_mipmap, repeat_disable;
 uniform int dark_floors = 0;
 uniform int wireless = 0;
 uniform int power_stage = 0;
+uniform vec2 slip = vec2(0.);
+uniform sampler2D receiver_mark : filter_linear, repeat_disable;
 float line(vec2 p, vec2 size, float r) {
 	vec2 d=abs(p)-size+r;
 	return 1.-smoothstep(-.001,.001,length(max(d,vec2(.0)))+min(max(d.x,d.y),.0)-r);
@@ -60,6 +62,40 @@ vec3 battery_mark(vec2 p,vec3 white) {
 	vec3 fill=power_stage==2 ? vec3(.40,.78,1.) : (power_stage==1 ? vec3(1.,.66,.03) : (charge<=.2 ? vec3(1.,.085,.067) : white));
 	return white*(edge+pin)+fill*line(cell,vec2(.051,.019),.004)*step(cell.x,.102*max(charge,.11)-.051);
 }
+// This is the lock screen's one-line widget in the first person's hand.
+// The native panel, QR code and the phone seen by other players never use it.
+vec3 field_note(vec3 wallpaper,vec2 p) {
+	vec2 u=(p-vec2(.5,.37))*vec2(1.,1.632);
+	float plate=line(u,vec2(.451,.112),.069);
+	if(plate==0.) return wallpaper;
+	vec2 q=u+vec2(.319,0.);
+	float aa=clamp(fwidth(p.x),.003,.027);
+	vec3 mint=vec3(.309,.803,.623);
+	vec3 accent=mint;
+	float ink;
+	if(slip.x<1.5) {
+		float a=cos(slip.y);
+		float b=sin(slip.y);
+		vec2 r=vec2(a*q.x+b*q.y,-b*q.x+a*q.y);
+		float arrow=max(abs(r.x)*1.91-r.y-.094,r.y-.031-abs(r.x)*.56);
+		ink=1.-smoothstep(-aa,aa,arrow);
+	} else if(slip.x<2.5) {
+		float glyph=texture(receiver_mark,clamp(q*7.+.5,vec2(0.),vec2(1.))).a;
+		ink=(1.-glyph)*(1.-smoothstep(.081-aa,.081+aa,length(q)));
+	} else if(slip.x<3.5) {
+		accent=vec3(.985,.576,.224);
+		float edge=abs(abs(q.x+.21*q.y)-.032);
+		float bar=abs(abs(q.y)-.027);
+		ink=(1.-smoothstep(.008,.008+aa,min(edge,bar)))*line(q,vec2(.069),.011);
+	} else {
+		accent=vec3(.459,.791,.973);
+		float fold=abs(q.y+.56*abs(q.x)-.012);
+		ink=smoothstep(.005,.005+aa,fold)*line(q,vec2(.079,.053),.013);
+	}
+	vec3 well=mix(vec3(.004,.009,.014),accent,.069*(1.-p.x));
+	return mix(wallpaper,mix(well,accent,ink),plate*.97);
+}
+
 void fragment() {
 	vec2 p=UV;
 	vec2 ratio=vec2(1.,1.632);
@@ -94,7 +130,10 @@ void fragment() {
 	if(mode!=0 && mode!=6){
 		c+=white*line((p-vec2(.5,.971))*ratio,vec2(.134,.008),.007);
 	}
-	if(mode==1) c+=signal_mark(p,white)+battery_mark(p,white);
+	if(mode==1) {
+		if(slip.x>.5) c=field_note(c,p);
+		c+=signal_mark(p,white)+battery_mark(p,white);
+	}
 	// A moving reflection on black glass, separate from the emissive pixels.
 	float sweep=p.x*.77+p.y*.67 + VIEW.x*.36 - VIEW.y*.4;
 	float glare=smoothstep(.2,.48,sweep)*(1.-smoothstep(.48,.49,sweep));

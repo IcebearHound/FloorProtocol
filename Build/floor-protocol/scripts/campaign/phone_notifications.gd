@@ -32,6 +32,7 @@ var pending=[]
 var next_toast_at=0
 var dirty=false
 var ring_event=""
+var waiting=""
 var ring_count=0
 var ring_next=0
 # Keep the record and its captured photograph, but let the voice give away
@@ -40,7 +41,7 @@ const CALL_FACTS=["exchange_carbon","exchange_101","five_repair_callback","five_
 func reset():
 	inbox_filter="全部"; expanded_notice=""; entries.clear(); seen.clear(); pending.clear(); primed=false; robot_online=false
 	next_toast_at=0
-	ring_event=""; ring_count=0; ring_next=0
+	waiting=""; ring_event=""; ring_count=0; ring_next=0
 	clear_toast()
 func clear_toast():
 	if toast_tween and toast_tween.is_valid(): toast_tween.kill()
@@ -186,15 +187,20 @@ func init():
 	balance=services.c.social.cents()
 	observe(); primed=true
 func ring(c):
+	waiting=""
 	var f=c.public.get("five_day",{})
 	var event=f.get("event","")
 	if event!=ring_event: ring_count=0; ring_next=0; ring_event=event
-	if event not in ["D1-04","D2-04"] or ring_count>=2 or Time.get_ticks_msec()<ring_next: return
+	if event not in ["D1-04","D2-04"]: return
 	if c.failure or c.paused or not c.game.pointer.focused or not c.active or c.life_view.sleeping: return
 	if not c.phone_power.voice_online() or c.phone_power.preference("quiet") or c.phone_power.docked(): return
 	var target="incoming" if event=="D1-04" else "call"
 	if event=="D1-04" and f.get("world",{}).get("community_call",{}).get("phase","idle")!="idle": return
 	if not c.State.FiveDay.tasks(c.public,"phone").any(func(task): return task.id==target): return
+	# The receiver stays on the lock screen until the call is handled.
+	# Only the first two audible rings should interrupt the room.
+	waiting=event+"/"+target
+	if ring_count>=2 or Time.get_ticks_msec()<ring_next: return
 	c.game.sound.handset_ring()
 	ring_count+=1; ring_next=Time.get_ticks_msec()+4700
 
@@ -261,17 +267,46 @@ func observe():
 		# History can arrive several utterances ahead of the audible caption queue.
 		# Once audible, that line has a single presentation in the scene.
 		push("dialogue:"+str(line.get("id",index)),str(actor)+" 与 "+str(line.speaker),str(line.text),"dialogue",str(line.speaker),false)
-	for item in d.get("five_day",{}).get("messages",[]): push("npc-sms:"+str(hash(item)),"新短信 · "+str(item.from),str(item.text),"messages",str(item.from),c.phone_power.level()>0,"npc:"+str(item.from))
+	for item in d.get("five_day",{}).get("messages",[]): push(sms_key(item),"新短信 · "+str(item.from),str(item.text),"messages",str(item.from),c.phone_power.level()>0,"npc:"+str(item.from))
 	if c.phone_power.level()<=0: clear_toast()
 	if is_instance_valid(toast) and Time.get_ticks_msec()>toast_until: dismiss_toast()
 	advance_pending()
 	if dirty: dirty=false; save()
+# The three original 101 texts predate message IDs. Their live dictionary
+# order differs from JSON's sorted order, so one read receipt used to become
+# two notifications after reloading. Keep the already saved, sorted key.
+func sms_key(item:Dictionary) -> String:
+	if item.has("message_id") or not item.has("day") or not item.has("time"):
+		return "npc-sms:"+str(hash(item))
+	var day=int(item.day)
+	var key="npc-sms:"+str(hash({"day":day,"from":item.from,"text":item.text,"time":item.time}))
+	var old="npc-sms:"+str(hash({"from":item.from,"day":day,"time":item.time,"text":item.text}))
+	if old==key or not seen.has(old): return key
+	seen.erase(old)
+	seen[key]=true
+	var retained={}
+	var duplicates=[]
+	for i in entries.size():
+		var row=entries[i]
+		if row.key!=old and row.key!=key: continue
+		if retained.is_empty():
+			retained=row
+			row.key=key
+		else:
+			retained.read=retained.read or row.read
+			duplicates.append(i)
+	duplicates.reverse()
+	for i in duplicates: entries.remove_at(i)
+	services.revision+=1
+	dirty=true
+	return key
+
 func mark_npc_sms_read(messages: Array):
 	var changed=false
 	var senders={}
 	for item in messages:
 		senders["npc:"+str(item.from)]=true
-		var key="npc-sms:"+str(hash(item))
+		var key=sms_key(item)
 		# Reconcile an already stored record before marking the displayed chat read.
 		push(key,"新短信 · "+str(item.from),str(item.text),"messages",str(item.from),false)
 		for entry in entries:

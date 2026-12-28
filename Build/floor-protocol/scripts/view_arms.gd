@@ -24,6 +24,7 @@ var sway=Vector2.ZERO
 var last_look=Vector2.ZERO
 var light_obstructed=false
 var item_models={}
+var lock_slip
 var shown_item="flashlight"
 var hand=preload("res://scripts/field_hand.gd").new()
 var driver_hand=preload("res://scripts/field_hand.gd").new()
@@ -187,6 +188,9 @@ func update(delta: float,running: bool=false,speed: float=0):
 			meal=fx; item=meal.item
 	if item not in ["none","flashlight","detector","nutrition","cargo","well_bypass","window_boards"] and not item_models.has(item):
 		var prop=Props.carried(item,player.game.world.library); stage.add_child(prop)
+		if item=="phone":
+			lock_slip=preload("res://scripts/campaign/lock_slip.gd").new()
+			lock_slip.mount(prop.get_node("PhoneShell"))
 		if hand.supports(item): prepare_held(prop)
 		else: player.prepare_viewmodel(prop)
 		prop.hide(); item_models[item]=prop
@@ -333,6 +337,7 @@ func update(delta: float,running: bool=false,speed: float=0):
 			var screen=model.get_node("PhoneItemScreen") as MeshInstance3D
 			if model.visible and is_instance_valid(chapter) and chapter.enabled:
 				preload("res://scripts/campaign/phone_device.gd").sync_portable(screen,chapter,player.peer_id,code)
+				lock_slip.offer(chapter)
 			var sharing=is_instance_valid(chapter) and chapter.handbook.phone.juxin.world_show and not code.is_empty()
 			var line=chapter.dialogue_audio.current if is_instance_valid(chapter) and chapter.active else {}
 			var at_ear=not sharing and line.get("station","")=="phone" and int(line.get("actor",0))==player.peer_id and (line.get("voice_source","")=="phone" or line.has("community_call"))

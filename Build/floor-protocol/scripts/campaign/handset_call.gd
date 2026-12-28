@@ -24,6 +24,13 @@ const CONTACTS={
 const RECEIVER="""<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 40 40">
 <path fill="#112623" d="M7.2 3.6c2.4-1.7 5-1 6.1 1.4l3 6.4c.6 1.4.4 2.7-.7 3.8l-2.7 2.7c2 4 5.3 7.4 9.4 9.4l2.7-2.7c1.1-1.1 2.4-1.4 3.8-.7l6.4 3c2.3 1 2.9 3.6 1.4 6.1l-1.9 2.6c-1.5 2-4.8 2.4-8.7 1.1C15.9 33.4 6.8 24.1 3.4 14 2.1 10.2 2.5 6.8 4.6 5.4Z"/></svg>"""
 static var glyph: ImageTexture
+
+static func receiver_mark() -> ImageTexture:
+	if not glyph:
+		var image=Image.new()
+		if image.load_svg_from_string(RECEIVER)==OK: glyph=ImageTexture.create_from_image(image)
+	return glyph
+
 var phone
 var key=""
 var person: Array
@@ -70,9 +77,7 @@ func setup(handset,entry: String,task: Dictionary,expanded: bool):
 		portrait.draw.connect(mask_face)
 		var photo=Portrait.add(portrait,Portrait.skin_for(person[2]),side)
 		photo.size=portrait.size; photo.mouse_filter=MOUSE_FILTER_IGNORE
-	if not glyph:
-		var image=Image.new()
-		if image.load_svg_from_string(RECEIVER)==OK: glyph=ImageTexture.create_from_image(image)
+	receiver_mark()
 	var busy=live and not mine and c.five_day.community_call.connected(int(call.owner))
 	verb="接听" if ringing else "回拨" if waiting or key=="D2-04/onsite" else "拨打"
 	if live: verb="返回通话" if mine else "通话中" if busy else "接续"
