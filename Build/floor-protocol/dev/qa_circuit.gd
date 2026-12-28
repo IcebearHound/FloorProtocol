@@ -6,7 +6,7 @@ var closeup
 
 func click_part(node: Node3D,delta: Vector3=Vector3.ZERO):
 	var screen=closeup.lens.unproject_position(node.to_global(delta))
-	await click(game.hud.canvas,screen/game.hud.canvas.scale)
+	await click(game.hud.canvas,game.hud.local_point(screen))
 	await floor_test.wait(.12)
 
 func pull(key: String,cancel: bool):

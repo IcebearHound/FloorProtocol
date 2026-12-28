@@ -112,6 +112,7 @@ func sync(now_ms: int):
 		displayed_kind=kind
 	var action=guidance_for(kind,p,now_ms)
 	if action_line.text!=action: action_line.text=action
+	position=Vector2(CARD_X,CARD_Y)+preload("res://scripts/field_frame.gd").offset(get_parent(),Vector2(1,-1))
 	position.y=below_phone()
 	show()
 
@@ -165,11 +166,11 @@ func guidance_for(kind: String,p,now_ms: int) -> String:
 func below_phone() -> float:
 	var notifications=game.campaign.services.notifications
 	var toast=notifications.toast
-	if not is_instance_valid(toast) or not toast.is_visible_in_tree(): return CARD_Y
+	if not is_instance_valid(toast) or not toast.is_visible_in_tree(): return position.y
 	# Phone and HUD canvases can scale independently. Convert the actual
 	# animated toast rect to this HUD's 1440-based coordinates.
 	var holder=get_parent() as Control
 	var relative=holder.get_global_transform_with_canvas().affine_inverse()*toast.get_global_transform_with_canvas()
 	var origin=relative*Vector2.ZERO
 	var bottom=relative*toast.size
-	return maxf(CARD_Y,bottom.y+TOAST_GAP) if origin.x<CARD_X+CARD_WIDTH and bottom.x>CARD_X and bottom.y>0 else CARD_Y
+	return maxf(position.y,bottom.y+TOAST_GAP) if origin.x<position.x+CARD_WIDTH and bottom.x>position.x else position.y

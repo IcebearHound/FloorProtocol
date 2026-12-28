@@ -30,7 +30,7 @@ func input(event: InputEvent) -> bool:
 		var key=event.physical_keycode if event.physical_keycode else event.keycode
 		if key in [KEY_LEFT,KEY_RIGHT]: cycle(-1 if key==KEY_LEFT else 1); return true
 	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
-		var point=event.position/game.hud.canvas.scale
+		var point=game.hud.local_point(event.position)
 		if Rect2(430,795,90,60).has_point(point): cycle(-1); return true
 		if Rect2(920,795,90,60).has_point(point): cycle(1); return true
 	return false
@@ -67,8 +67,9 @@ func _process(_delta):
 
 func draw(h):
 	var ink=Color("cbb58d"); var dim=Color("82968c")
-	h.rect(Rect2(0,0,1440,75),Color(.008,.015,.013,.92))
-	h.rect(Rect2(0,781,1440,119),Color(.008,.015,.013,.94))
+	var field=preload("res://scripts/field_frame.gd").screen(h.canvas)
+	h.rect(Rect2(field.position,Vector2(field.size.x,75.-field.position.y)),Color(.008,.015,.013,.92))
+	h.rect(Rect2(field.position.x,781,field.size.x,field.end.y-781.),Color(.008,.015,.013,.94))
 	h.text(Vector2(55,45),"身份待核验  /  同事随身影像",22,ink,true)
 	var label="暂无可观战同事 · 等待应急复核" if target_id==0 else game.players[target_id].name_tag
 	h.text(Vector2(545,820),label.left(22),23,ink)
@@ -76,5 +77,5 @@ func draw(h):
 	h.text(Vector2(475,865),"← / → 切换同事    ·    获救后恢复自己的视角",16,dim)
 	h.text(Vector2(55,101),"请同事前往西侧待核验室门外，长按 E 复核。",16,dim)
 	if target_id!=0 and game.players[target_id].hidden:
-		h.rect(Rect2(0,75,1440,255),Color(.008,.013,.01,.99)); h.rect(Rect2(0,568,1440,213),Color(.008,.013,.01,.99))
+		h.rect(Rect2(field.position.x,75,field.size.x,255),Color(.008,.013,.01,.99)); h.rect(Rect2(field.position.x,568,field.size.x,213),Color(.008,.013,.01,.99))
 		h.rect(Rect2(0,330,180,238),Color(.008,.013,.01,.98)); h.rect(Rect2(1260,330,180,238),Color(.008,.013,.01,.98))

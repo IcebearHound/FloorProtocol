@@ -212,9 +212,10 @@ func _draw():
 	if not is_instance_valid(g) or not is_instance_valid(picker) or not g.state.has("double_entry"): return
 	# Feather out above the caption. The visitor, not the dialogue
 	# or the keys, is under the desk lamp.
-	draw_texture_rect_region(shade,Rect2(0,0,1440,450),Rect2(0,0,shade.width,shade.height*.5))
+	var field=preload("res://scripts/field_frame.gd").screen(self)
+	draw_texture_rect_region(shade,Rect2(field.position,Vector2(field.size.x,450.-field.position.y)),Rect2(0,0,shade.width,shade.height*.5))
 	var clear=Color(1,1,1,0)
-	draw_polygon(PackedVector2Array([Vector2(0,450),Vector2(1440,450),Vector2(1440,701),Vector2(0,701)]),
+	draw_polygon(PackedVector2Array([Vector2(field.position.x,450),Vector2(field.end.x,450),Vector2(field.end.x,701),Vector2(field.position.x,701)]),
 		PackedColorArray([Color.WHITE,Color.WHITE,clear,clear]),
 		PackedVector2Array([Vector2(0,.5),Vector2(1,.5),Vector2(1,.78),Vector2(0,.78)]),shade)
 	var s=g.state
@@ -223,7 +224,7 @@ func _draw():
 	var scan=clampf((Time.get_ticks_msec()-lit_at)/430.,0,1)
 	var shift=42.*pow(1.-z,3)
 	draw_set_transform(Vector2(103,171+shift),-.043)
-	for x in [148,180]: box(x,-255,16,265,Color("153136"))
+	for x in [148,180]: box(x,-255+field.position.y,16,265-field.position.y,Color("153136"))
 	box(7,11,345,300,Color("00000077"))
 	box(0,3,345,300,Color("7b7967"))
 	box(0,0,345,300,Color("cbc5af"))

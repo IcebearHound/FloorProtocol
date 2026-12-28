@@ -63,7 +63,7 @@ func dismiss():
 		if pick.get("amount",0)>0: chest.monitor.answer(chest.game)
 
 func project(key: String,offset: Vector3=Vector3.ZERO) -> Vector2:
-	return lens.unproject_position(wells[key].to_global(offset))/chest.game.hud.canvas.scale
+	return chest.game.hud.local_point(lens.unproject_position(wells[key].to_global(offset)))
 
 func well_rect(key: String) -> Rect2:
 	var center=project(key,Vector3(0,.025,0))

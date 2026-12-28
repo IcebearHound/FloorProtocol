@@ -18,6 +18,7 @@ var lean=0.
 var examining=false
 var elapsed=0.
 var view: SubViewport
+var camera: Camera3D
 
 func install(parent: Control,receipt: Dictionary):
 	view=SubViewport.new()
@@ -25,7 +26,9 @@ func install(parent: Control,receipt: Dictionary):
 	preload("res://scripts/render_quality.gd").closeup(view,Viewport.MSAA_2X)
 	view.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	parent.add_child(view); view.add_child(self)
-	var camera=Camera3D.new(); add_child(camera); camera.fov=52.; camera.current=true
+	camera=Camera3D.new(); add_child(camera); camera.current=true
+	parent.get_viewport().size_changed.connect(fit)
+	fit()
 	var env=Environment.new()
 	env.background_mode=Environment.BG_COLOR
 	env.background_color=Color("0b1418")
@@ -43,6 +46,16 @@ func install(parent: Control,receipt: Dictionary):
 		"voicemail","office": build_phone()
 	place()
 
+# Keep the prop and its clickable silhouette fixed relative to the
+# authored center, revealing more of the car instead of cropping it.
+func fit():
+	var pane=view.get_parent().get_viewport_rect().size
+	if pane.x<=0. or pane.y<=0.: return
+	var size=pane/minf(pane.x/1440.,pane.y/900.)
+	var budget=minf(1.,3072./maxf(size.x,size.y))
+	view.size=Vector2i((size*budget).round())
+	camera.fov=rad_to_deg(2.*atan(tan(deg_to_rad(26.))*size.y/900.))
+
 func rail(base: Node3D,at: Vector3,r: float,length: float,color: Color,across=false):
 	var rod=MeshInstance3D.new()
 	var tube=CylinderMesh.new(); tube.top_radius=r; tube.bottom_radius=r; tube.height=length
@@ -53,7 +66,24 @@ func rail(base: Node3D,at: Vector3,r: float,length: float,color: Color,across=fa
 	if across: rod.rotation.z=PI*.5
 
 func build_compartment():
-	plate(self,Vector3(0,0,-4.02),Vector3(7.6,4.4,.13),Color("334645"))
+	plate(self,Vector3(0,0,-4.02),Vector3(15.,7.6,.13),Color("334645"))
+	for side in [-1.,1.]:
+		var hinge=mount(self,Vector3(side*3.03,0,-3.885))
+		plate(hinge,Vector3.ZERO,Vector3(.16,6.95,.13),TRIM)
+		plate(hinge,Vector3(0,0,.069),Vector3(.021,6.95,.012),BRASS)
+		var hatch=mount(self,Vector3(side*4.4,0,-3.91))
+		plate(hatch,Vector3.ZERO,Vector3(2.41,5.82,.13),INK)
+		for i in [-1,1]:
+			var leaf=mount(hatch,Vector3(.598*i,0,.08))
+			plate(leaf,Vector3.ZERO,Vector3(1.144,5.79,.095),Color("3d5755"))
+			plate(leaf,Vector3(0,.68,.06),Vector3(.914,2.18,.045),TRIM)
+			plate(leaf,Vector3(0,.68,.088),Vector3(.81,2.045,.015),INK)
+			for y in [-.23,1.41]: rail(leaf,Vector3(0,y,.135),.031,1.04,TRIM,true)
+			plate(leaf,Vector3(0,-.68,.062),Vector3(1.09,.194,.034),Color("88372a"))
+			print_on(leaf,Vector3(0,-.68,.082),"请 勿 倚 靠",.079,Color("c6b992"))
+	plate(self,Vector3(0,2.09,-3.81),Vector3(14.,.22,.14),TRIM)
+	for y in [2.29,2.41,2.53]: rail(self,Vector3(0,y,-3.77),.025,14.,TRIM,true)
+	plate(self,Vector3(0,-2.19,-1.85),Vector3(14.,.2,5.),INK)
 	var frame=mount(self,Vector3(1.19,.76,-3.78))
 	for f in [[3.36,2.57,-.09,CAST],[3.31,2.52,-.07,TRIM],[3.26,2.47,-.05,INK],[3.17,2.38,-.03,BRASS],[3.15,2.36,-.01,INK]]:
 		plate(frame,Vector3(0,0,f[2]),Vector3(f[0],f[1],.035),f[3])

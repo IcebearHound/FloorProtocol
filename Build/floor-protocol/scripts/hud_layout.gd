@@ -1,4 +1,5 @@
 extends RefCounted
+const Frame=preload("res://scripts/field_frame.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
 
 const ShiftLog=preload("res://scripts/shift_log.gd")
@@ -24,10 +25,12 @@ static func draw(h):
 		var t=s.get("elapsed",0)-p.death_started
 		var hit=timeline.impact(t)
 		h.rect(Rect2(0,0,1440,900),Color(.14,.018,.012,.08+hit*.16))
+		var screen=Frame.screen(h.canvas)
 		for i in range(6):
 			var edge=18.0+i*11.0
 			var color=Color(.06,.008,.005,(.14+hit*.13)*(1-float(i)/7))
-			h.rect(Rect2(0,0,edge,900),color); h.rect(Rect2(1440-edge,0,edge,900),color)
+			h.rect(Rect2(screen.position,Vector2(edge,screen.size.y)),color)
+			h.rect(Rect2(screen.end.x-edge,screen.position.y,edge,screen.size.y),color)
 		var blink=sin(clampf((t-1.43)/.13,0,1)*PI)*.7
 		h.rect(Rect2(0,0,1440,900),Color(0,0,0,maxf(blink,timeline.blackout(t))))
 		return
@@ -75,7 +78,10 @@ static func draw(h):
 	else: g.guidance.draw(h)
 	if g.guidance.campaign_facility():
 		preload("res://scripts/facility_dial.gd").draw(h,objective(g,s))
-		if aiming and not h.backpack.visible: preload("res://scripts/campaign/ninth_notice.gd").tag(h,p,s)
+		if aiming and not h.backpack.visible:
+			Frame.dock(h.canvas,Frame.NE)
+			preload("res://scripts/campaign/ninth_notice.gd").tag(h,p,s)
+			Frame.dock(h.canvas)
 	elif not shift and not s.get("metro",{}).has("escort"):
 		var time=int(s.get("remaining",720))
 		var section="07   /   末班车站" if g.subway.active() else "07   /   NIGHT SHIFT"
@@ -120,7 +126,9 @@ static func draw(h):
 		h.line(Vector2(606,627),Vector2(834,627),Color(0.479,0.468,0.476,.22),2)
 		h.line(Vector2(606,627),Vector2(606+228*minf(1,p.gaze/3),627),color,2)
 	if not (p.downed or p.captured or p.monitor or p.badge or g.ui_block or h.modal!="" or h.rules_visible or h.backpack.visible):
+		Frame.dock(h.canvas,Frame.NE)
 		preload("res://scripts/pulse_readout.gd").draw(h,p,s)
+		Frame.dock(h.canvas)
 	var part=fmod(float(s.get("elapsed",0)),48)
 	if shift:
 		if not p.monitor and not h.backpack.visible and not g.ui_block: preload("res://scripts/facility_signals.gd").shift(h,g,p)
@@ -223,7 +231,8 @@ static func slot(h,pos: Vector2,kind: int,count: int,key: String):
 		h.text(pos+Vector2(8,45),key,12,FADED)
 
 static func terminal(h,g,p,s):
-	h.rect(Rect2(0,128,1440,738),Color(0.01,0.01,0.01,.48))
+	var screen=Frame.screen(h.canvas)
+	h.rect(Rect2(screen.position.x,128,screen.size.x,738),Color(0.01,0.01,0.01,.48))
 
 static func team_marks(h,g,p,s):
 	var marks=s.get("monitor_marks",{}).values()

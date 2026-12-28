@@ -1,4 +1,5 @@
 extends RefCounted
+const Frame=preload("res://scripts/field_frame.gd")
 ## One instrument for motion and progress. The needle follows the next
 ## traversable bend; distance always refers to the actual tracked object.
 const PAPER=Color("f6ecdf")
@@ -59,6 +60,7 @@ static func clock(h,remaining: float):
 	var seconds=ceili(maxf(0.,remaining))
 	var emergency=h.game.state.get("blackout",false) and h.game.guidance.campaign_facility()
 	var c=h.canvas
+	Frame.dock(c,Frame.NE)
 	Ink.corner(c,Rect2(1440,0,-292,160 if emergency else 120))
 	Ink.shade(c,Rect2(1250,44,140,23))
 	c.draw_circle(center,13.,Color("728181"),false,2.25,true)
@@ -71,6 +73,7 @@ static func clock(h,remaining: float):
 		Ink.shade(c,Rect2(1305,80,80,13))
 		Signs.stamp(c,Vector2(1310,86),"power",18,RED)
 		h.text(Vector2(1326,92),"应急供电",16,RED)
+	Frame.dock(c)
 
 static func dispatch(h,guide,p,job: Dictionary,objective: String):
 	var g=h.game; var s=g.state; var car=g.director.Car
@@ -126,7 +129,7 @@ static func landmark(h,g,p,job,ink):
 	if p.task_hold or h.interaction_indicator.visible or p.hidden or p.captured: return
 	if door=="" and (guide.routed or p.position.distance_squared_to(job.pos)>36.): return
 	var target=guide.waypoint if not door.is_empty() else job.pos
-	var screen=Pin.projection(p.camera,target,h.canvas.scale,false)
+	var screen=Pin.projection(p.camera,target,h.canvas.scale,false,h.canvas.position)
 	if screen==Vector2.INF: return
 	var key=door if not door.is_empty() else job.key
 	if not guide.can_aim(p.position,key): return
@@ -158,8 +161,10 @@ static func draw(h,objective: String):
 	clock(h,state.remaining)
 	var job=guide.current()
 	if job.is_empty() or p.monitor or g.ui_block or h.modal!="" or h.rules_visible or h.backpack.visible: return
+	Frame.dock(h.canvas,Frame.NW)
 	if job.key=="exit" and g.director.Car.called(state):
 		dispatch(h,guide,p,job,objective)
+		Frame.dock(h.canvas)
 		return
 	var ink=RED if job.key=="rescue" else MINT if job.key=="medical_station" else AMBER
 	var tubes=job.get("cue",{}).get("fuses",false) and not state.fuses_installed
@@ -190,4 +195,5 @@ static func draw(h,objective: String):
 		h.text(Vector2(77,132),"路线图",15,PAPER)
 		keycap(h,Vector2(142,115),"["); keycap(h,Vector2(169,115),"]")
 		h.text(Vector2(201,132),"切换目标",15,DIM)
+	Frame.dock(c)
 	landmark(h,g,p,job,ink)

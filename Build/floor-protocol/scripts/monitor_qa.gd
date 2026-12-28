@@ -27,7 +27,7 @@ func screenshot(label: String):
 
 func click(at: Vector2,key: int=MOUSE_BUTTON_LEFT):
 	var event=InputEventMouseButton.new()
-	event.position=at*get_viewport().get_visible_rect().size/Vector2(1440,900)
+	event.position=game.hud.canvas.get_global_transform_with_canvas()*at
 	event.global_position=event.position
 	event.button_index=key
 	event.pressed=true

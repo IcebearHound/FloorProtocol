@@ -139,7 +139,7 @@ func hint():
 	hud.text(Vector2(x+44,y+1),label,21,PAPER)
 
 func draw(page: Dictionary):
-	var screen=Rect2(0,0,1440,900)
+	var screen=preload("res://scripts/field_frame.gd").screen(hud.canvas)
 	hud.canvas.draw_texture_rect(set_piece.view.get_texture(),screen,false)
 	hud.canvas.draw_texture_rect(gradient,screen,false)
 	if reading():

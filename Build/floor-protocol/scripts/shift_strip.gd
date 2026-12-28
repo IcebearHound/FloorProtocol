@@ -1,4 +1,5 @@
 extends RefCounted
+const Frame=preload("res://scripts/field_frame.gd")
 ## The independent 07 shift. The field guide owns selection and routing;
 ## this is one passive instrument on the existing 1440 x 900 canvas.
 const Ink=preload("res://scripts/registry_skin.gd")
@@ -24,13 +25,18 @@ static func draw(h,objective: String,aim=null):
 	var p=g.local_player
 	var s: Dictionary=g.state
 	var blocked=g.ui_block or h.rules_visible or h.modal!="" or p.monitor or h.backpack.visible or p.downed or g.pointer.blocked()
+	Frame.dock(h.canvas,Frame.NE)
 	clock(h.canvas,p,s.get("remaining",720.),not blocked and not p.badge and p.detector and (p.emf_until>0. or p.inventory.equipped=="detector"))
+	Frame.dock(h.canvas)
 	if blocked: return
 	var guide=g.guidance
 	var job: Dictionary=guide.current()
 	if not job.is_empty() and not g.world.targets.has(job.key): job={}
 	navigator(h.canvas,p,guide,job,objective,s,aim)
-	if p.exposure>0.: exposure(h.canvas,p.exposure)
+	if p.exposure>0.:
+		Frame.dock(h.canvas,Frame.NW)
+		exposure(h.canvas,p.exposure)
+		Frame.dock(h.canvas)
 	if s.get("grip",{}).get(p.peer_id,0.)>0.: return
 	var usable=g.pointer.gameplay() and not p.hidden and not p.traversing and not p.lift_riding and not p.revive_target
 	equipment(h.canvas,p,s.get("case_carrier",0)==p.peer_id,usable)
@@ -103,16 +109,16 @@ static func dial(c: CanvasItem,direction: Vector2,ink: Color):
 
 # Reserve the whole waypoint pin, including its tip, outside the crosshair,
 # interaction card and badge. The dial remains readable when the pin yields.
-static func projection(camera: Camera3D,waypoint: Vector3,scale: Vector2,occupied=true) -> Vector2:
+static func projection(camera: Camera3D,waypoint: Vector3,scale: Vector2,occupied=true,origin:=Vector2.ZERO) -> Vector2:
 	if not is_instance_valid(camera) or camera.is_position_behind(waypoint): return Vector2.INF
-	var point=camera.unproject_position(waypoint)/scale
+	var point=(camera.unproject_position(waypoint)-origin)/scale
 	if not Rect2(198,271,1044,309).has_point(point): return Vector2.INF
 	if Rect2(650,399,140,130).has_point(point) or (occupied and Rect2(406,473,628,210).has_point(point)): return Vector2.INF
 	return point.round()
 
 static func pin(c: Control,p,job: Dictionary,waypoint: Vector3,routed: bool,ink: Color,aim):
 	if p.hold_key==job.key or aim==job.key: return
-	var point=projection(p.camera,waypoint,c.scale,aim!="" or p.hold_key!="")
+	var point=projection(p.camera,waypoint,c.scale,aim!="" or p.hold_key!="",c.position)
 	if point==Vector2.INF or (aim==null and p.aim_target()==job.key): return
 	var at=point-Vector2(0,21)
 	c.draw_colored_polygon(PackedVector2Array([point,point-Vector2(6,8),point+Vector2(6,-8)]),ink)
@@ -138,6 +144,7 @@ static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Di
 	elif label.begins_with("保险丝 · "):
 		label="取"+label
 		note="已备 %d/2"%mini(2,int(s.get("team_fuses",0))+int(s.get("fuses_inserted",0)))
+	Frame.dock(c,Frame.NW)
 	plate(c,Rect2(40,32,364,98))
 	c.draw_rect(Rect2(40,32,3,98),ink)
 	text(c,136,57,"07 夜班",15,DIM)
@@ -158,8 +165,9 @@ static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Di
 		text(c,202,115,note,15,AMBER if note=="需供电" else DIM)
 		number(c,369,117,str(roundi(p.position.distance_to(job.pos))),22,ink)
 		text(c,375,115,"m",15,ink)
-		pin(c,p,job,waypoint,routed,ink,aim)
 	dial(c,direction,ink)
+	Frame.dock(c)
+	if not key.is_empty(): pin(c,p,job,guide.waypoint if routed else job.pos,routed,ink,aim)
 
 static func exposure(c: CanvasItem,value: float):
 	var ink=ALERT if value>=65. else AMBER if value>=20. else DIM
@@ -185,6 +193,7 @@ static func shortcut(p,key: String,usable: bool) -> String:
 static func equipment(c: Control,p,carrying: bool,usable=true):
 	var key: String=p.inventory.equipped
 	if key=="case" and not carrying: key="none"
+	Frame.dock(c,Frame.SW)
 	plate(c,Rect2(40,788,560,76))
 	for i in 4:
 		var item=SLOTS[i]
@@ -222,6 +231,7 @@ static func equipment(c: Control,p,carrying: bool,usable=true):
 		cap(c,415,844,"LMB" if Pad.active and not Pad.cursor else "左键",JADE)
 		text(c,444,850,verb,15,JADE)
 	if usable and not Pad.active: text(c,506,850,"滚轮切换",15,DIM)
+	Frame.dock(c,Frame.SE)
 	plate(c,Rect2(1170,820,222,44))
 	cap(c,1194,842,"B",PAPER)
 	text(c,1216,848,"背包",16,PAPER)
@@ -237,6 +247,7 @@ static func equipment(c: Control,p,carrying: bool,usable=true):
 			text(c,1340,808,"放下",16,PAPER)
 		else:
 			text(c,1221,808,"出楼档案在背包内" if usable else "携带出楼档案",16,AMBER)
+	Frame.dock(c)
 
 static func intro(c: CanvasItem,terminal: bool):
 	var slots=4 if terminal else 3

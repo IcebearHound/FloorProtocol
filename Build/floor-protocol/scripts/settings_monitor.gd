@@ -48,9 +48,10 @@ func recenter():
 	if field:
 		panel.position=((extent-panel.size)*.5).round()
 	else:
-		# Undo the legacy HUD's nonuniform stretch for the art and hit targets.
+		# Only the title screen uses independent axis scaling. Gameplay
+		# already has a square-pixel layer centered in the viewport.
 		panel.pivot_offset=panel.size*.5
-		panel.scale=Vector2(1440,900)/extent
+		panel.scale=Vector2(1440,900)/extent if game.phase in ["menu","connecting","lobby"] else Vector2.ONE
 	sync_quality()
 
 func mount(parent: Control,session):

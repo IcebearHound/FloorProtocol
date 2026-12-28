@@ -1,5 +1,7 @@
 extends CanvasLayer
 
+const Frame=preload("res://scripts/field_frame.gd")
+
 const Adwit=preload("res://scripts/registry_skin.gd")
 const Layout=preload("res://scripts/hud_layout.gd")
 const Closeout=preload("res://scripts/campaign/facility_closeout.gd")
@@ -11,7 +13,7 @@ const FACILITY_RECAPTURE_AREA=Rect2(645,764,150,48)
 var backpack=preload("res://scripts/backpack_panel.gd").new()
 var recorder=preload("res://scripts/shift_recorder.gd").new()
 var game: Node
-var canvas: Control
+var canvas: Frame
 var pursuit_key: String = ""
 var font: Font
 var menu_controls: Control
@@ -53,13 +55,14 @@ func _ready():
 	add_child(survival_overlay)
 	font=load("res://assets/fonts/NotoSansCJKsc-Regular.otf")
 	theme=preload("res://assets/ui/registry/night_registry.tres")
-	canvas=Control.new()
-	canvas.size=Vector2(1440,900)
+	canvas=Frame.new()
+	canvas.size=Frame.REFERENCE
 	canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
 	canvas.theme=theme
 	canvas.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	canvas.draw.connect(_draw)
 	add_child(canvas)
+	get_viewport().size_changed.connect(fit_canvas)
 	interaction_indicator=preload("res://scripts/interaction_indicator.gd").new()
 	canvas.add_child(interaction_indicator)
 	monitor_panel=load("res://scripts/monitor_panel.gd").new()
@@ -113,7 +116,11 @@ func clear_menu():
 func menu_theme() -> Theme:
 	return theme
 
+func fit_canvas():
+	canvas.fit(game.phase in ["playing","result"])
+
 func show_menu():
+	fit_canvas()
 	recorder.clear()
 	clear_menu()
 	close_modal(false)
@@ -126,6 +133,7 @@ func show_menu():
 	if is_instance_valid(game.menu_stage): game.menu_stage.present(self)
 
 func show_game():
+	fit_canvas()
 	recorder.clear()
 	clear_menu()
 	close_modal(false)
@@ -256,6 +264,7 @@ func input_campaign_overwrite(event: InputEvent) -> bool:
 	return true
 
 func show_result():
+	fit_canvas()
 	# Close only the campaign's playing layer and its prior notice. This
 	# CanvasLayer is distinct from the result and its native buttons.
 	if is_instance_valid(game.campaign) and game.campaign.enabled and not game.campaign.active and is_instance_valid(game.campaign.ui):
@@ -378,7 +387,6 @@ func _process(_delta):
 	if (game.ui_block or backpack.visible) and grabbed(): game.campaign.phone_facility.break_away()
 	if backpack.visible and (game.phase!="playing" or not is_instance_valid(game.local_player) or game.local_player.captured or game.local_player.death_until>game.state.get("elapsed",0)): backpack.close(false)
 	now=Time.get_ticks_msec()/1000.0
-	canvas.scale=get_viewport().get_visible_rect().size/Vector2(1440,900)
 	if rules_until>0 and now>rules_until:
 		rules_visible=false
 		rules_until=0
@@ -410,7 +418,11 @@ func sync_interaction_indicator():
 func text(pos: Vector2,value: String,font_size: int=20,color: Color=Color("f1ede6"),horror: bool=false):
 	canvas.draw_string(preload("res://scripts/horror_typography.gd").FONT if horror else font,pos,value,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size,color)
 
+func local_point(point: Vector2) -> Vector2:
+	return canvas.get_global_transform_with_canvas().affine_inverse()*point
+
 func rect(area: Rect2,color: Color,border: Color=Color.TRANSPARENT):
+	if area==Frame.SHEET: area=Frame.screen(canvas)
 	canvas.draw_rect(area,color)
 	if border.a>0: canvas.draw_rect(area,border,false,1)
 

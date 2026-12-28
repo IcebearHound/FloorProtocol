@@ -204,7 +204,7 @@ func update_captions():
 		keys.sort_custom(func(a,b): return bubbles[a].position.distance_to(camera.global_position)<bubbles[b].position.distance_to(camera.global_position))
 		var occupied=[]
 		for key in keys.slice(0,2):
-			var anchor=camera.unproject_position(bubbles[key].position)*Vector2(1440,900)/get_viewport().get_visible_rect().size
+			var anchor=h.local_point(camera.unproject_position(bubbles[key].position))
 			if anchor.x<30 or anchor.x>1410 or anchor.y<170 or anchor.y>790: continue
 			var item=game.state.speech[key]
 			if not captions.has(key):

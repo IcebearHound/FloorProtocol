@@ -78,6 +78,13 @@ func journey(verb: String,kind: String):
 	await process_frame; await process_frame
 	var stage=h.carriage.set_piece
 	var paper=h.carriage.bill
+	var size=root.get_visible_rect().size
+	var image=Vector2(stage.view.size)
+	check(absf(size.aspect()-image.aspect())<.002,"the window in the carriage has the real display aspect")
+	var center=stage.camera.unproject_position(Vector3(.5,0,-1.5))
+	var normalized=900./minf(size.y,size.x/1.6)
+	var x=(center.x/image.x-.5)*size.x*normalized
+	check(absf(x-150./tan(deg_to_rad(26.)))<1.,"keepsake aligns with centered controls")
 	check(stage.kind==kind and is_instance_valid(h.carriage.target),"the other keepsake still belongs to this carriage")
 	if verb=="":
 		await tap(KEY_J)

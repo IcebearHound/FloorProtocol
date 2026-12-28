@@ -408,7 +408,7 @@ func draw(h):
 		h.text(Vector2(55,197),"%dm  ·  %s  ·  [ / ] 切换目标" % [int(p.position.distance_to(job.pos)),"沿通道" if routed else "目标方向"],13,Color("b7b2ad"))
 	var camera=p.camera
 	if p.hold_key!="campaign_manifest" and not camera.is_position_behind(waypoint):
-		var screen=camera.unproject_position(waypoint)/h.canvas.scale
+		var screen=h.local_point(camera.unproject_position(waypoint))
 		if Rect2(180,240,1080,370).has_point(screen) and p.aim_target()!=selected:
 			h.line(screen+Vector2(0,-7),screen+Vector2(7,0),ink)
 			h.line(screen+Vector2(7,0),screen+Vector2(0,7),ink)
