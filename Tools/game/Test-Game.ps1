@@ -87,6 +87,7 @@ if ($HotPaths) {
     # Verify the work we can skip without relying on machine-specific clocks.
     Test-Scene 'script_reuse' 'SCRIPT_REUSE passes=2 failures=0'
     Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
+    Test-Scene 'second_wind' 'SECOND_WIND [1-9]\d* checks 0 failures'
     Test-Scene 'paper_ghost' 'PAPER_GHOST [1-9]\d* checks 0 failures'
     Test-Scene 'slap_pose' 'SLAP_POSE [1-9]\d* checks 0 failures'
     Test-Scene 'door_motion' 'DOOR_MOTION [1-9]\d* checks 0 failures'

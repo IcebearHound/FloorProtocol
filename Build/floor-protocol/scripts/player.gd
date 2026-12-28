@@ -78,6 +78,7 @@ var channel = 0
 var bob = 0.0
 var foot_clock = 0.0
 var soles=preload("res://scripts/shoe_contact.gd").new()
+var lungs=preload("res://scripts/after_run.gd").new()
 var target_pos = Vector3.ZERO
 var target_yaw = 0.0
 var last_safe = Vector3.ZERO
@@ -641,6 +642,7 @@ func _physics_process(delta):
 	if is_instance_valid(game.campaign) and game.campaign.active:
 		if grounded and horizontal>.2: bob+=travel*2.7
 		soles.local(self,game.campaign,travel,fall_velocity,run)
+		lungs.contact(self,game.campaign,delta,run,travel)
 	elif horizontal>.2 and has_floor_support():
 		bob+=delta*horizontal*2.7
 		foot_clock+=delta

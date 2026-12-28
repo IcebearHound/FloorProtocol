@@ -470,4 +470,6 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 
 庭院草皮（assets/threshold_lane/couchgrass.png）由本项目使用 OpenAI ImageGen 原创生成。近景草叶和路缘石切缝由 `dev/bake_bank_edge.gd` 依据原场景的地形与路缘顶点生成。
 
+奔跑与回气的近身拟音（assets/threshold_lane/breath_push、breath_wane、breath_draw、breath_let）由本项目使用 OpenAI Sound 生成，剪辑、降噪和混音为四段 24 kHz 单声道音效。
+
 远景楼体（assets/threshold_lane/sky_006、sky_009、sky_012）由 `dev/bake_distance_blocks.gd` 从街区中的 Downtown City MegaKit 标准版原楼渲染五面外观并封装。原型作者 Quaternius，许可 CC0 1.0，见 `huaiyin_v6/assets/downtown/License_Standard.txt`。

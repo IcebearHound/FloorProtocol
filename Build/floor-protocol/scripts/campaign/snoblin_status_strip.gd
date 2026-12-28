@@ -21,6 +21,7 @@ const STATUS_PATHS={
 	"hunger":'<circle cx="8.2" cy="10" r="5.2"/><path d="M6 10.8a2.4 2.4 0 0 1 2.2-3.1m7-4.2v5.7m2.8-5.7v3.6a2.8 2.8 0 0 1-2.8 2.8v6.6"/>',
 	"hydration":'<path d="M10 2.9c-1.8 2.7-5 5.4-5 9a5 5 0 0 0 10 0c0-3.6-3.2-6.3-5-9Z"/><path d="M8 12.7c.1.9.5 1.4 1.3 1.6"/>',
 	"low":'<circle cx="13.4" cy="4.1" r="1.95"/><path d="M13 8.3 9 6.8 4.4 12l7.5.7-3.4 4h4.4M10.1 10.3l3.6.2 3.4-2.9M5 12.5l-.8 3.7-2.1.8"/>',
+	"lungs":'<path d="M10 2.2v5.3M10 7.5 6 11m4-3.5 4 3.5M7.8 6.3C6.8 4 5.2 6.6 3.9 9c-1.4 2.6-2.4 7-1.5 8.1.9.9 3.7-.5 5.9-1.9l.1-3.1M12.2 6.3c1-2.3 2.6.3 3.9 2.7 1.4 2.6 2.4 7 1.5 8.1-.9.9-3.7-.5-5.9-1.9l-.1-3.1"/>',
 	"stamina":'<path d="M3.2 5.5 6 4.6l2.6 4.8 2.4-.7 4 3 2.4.6.2 2.9H3.3l-1-3.1.9-6.6Z"/><path d="M3.2 12.5h4.1m2-2 1-.4m.8 1.5 1-.4M3.3 17.1h13.9"/>',
 }
 static var status_textures: Dictionary={}
@@ -35,6 +36,7 @@ func set_run(next: bool):
 	if running==next: return
 	running=next; queue_redraw()
 
+var reserve=0.0
 var rearm=0.0
 var low=false
 func set_low_stance(next: bool):
@@ -48,8 +50,16 @@ func set_rhythm(next: int):
 	if rhythm==next: return
 	rhythm=next; queue_redraw()
 
+func set_reserve(next: float):
+	if reserve==next: return
+	reserve=next; queue_redraw()
+
 func set_rearm(next: float):
 	if rearm==next: return
+	# Positive confirmation is a single wash on the meter, not a toast.
+	if next==0. and rearm>0. and previous_ratio>=0. and ratio+.001>=rearm and is_visible_in_tree():
+		animation_time=.63
+		set_process(true)
 	rearm=next; queue_redraw()
 
 func configure():
@@ -124,19 +134,32 @@ func _draw():
 func draw_stride():
 	var tone=COLORS.stamina
 	if low: tone=Color("a9dfde")
-	elif rearm>0 or ratio<=.01: tone=SIGNAL
+	elif rearm>0. or ratio<=.01 or ratio<=reserve: tone=SIGNAL
+	elif animation_time>0.: tone=COLORS.stamina.lerp(MINT,smoothstep(0.,.26,animation_time))
 	elif rhythm>1: tone=MINT
 	elif running: tone=COLORS.hunger
-	draw_texture_rect(status_glyph,Rect2(0,1,26,26),false,tone)
+	var emblem=_status_texture("lungs") if rearm>0. and not low else status_glyph
+	draw_texture_rect(emblem,Rect2(0,1,26,26),false,tone)
 	if low:
 		draw_line(Vector2(26,8),Vector2(35,8),tone,1.5)
 		draw_polyline(PackedVector2Array([Vector2(26,14),Vector2(30.5,18),Vector2(35,14)]),tone,1.8,true)
 	else:
-		for n in rhythm:
+		var marks=2 if animation_time>0. or rearm>0. else rhythm
+		for n in marks:
 			var at=Vector2(26+n*6,14)
-			draw_polyline(PackedVector2Array([at+Vector2(0,-4),at+Vector2(4,0),at+Vector2(0,4)]),tone,1.65,true)
+			var bright=tone
+			if rearm>0. and ratio/rearm<float(n+1)/3.: bright=Color("91827b")
+			draw_polyline(PackedVector2Array([at+Vector2(0,-4),at+Vector2(4,0),at+Vector2(0,4)]),bright,1.65,true)
 	draw_rect(TRACK.grow(1),Color("0a1017"))
 	draw_rect(TRACK,Color("595753"))
+	if rearm>0.:
+		var edge=TRACK.position.x+TRACK.size.x*rearm
+		draw_rect(Rect2(TRACK.position.x,10,edge-TRACK.position.x,9),Color("4b2621"))
+		for x in range(ceili(TRACK.position.x+3),floori(edge),4):
+			draw_line(Vector2(x-2,17),Vector2(x,12),Color("9f5942"),1.5)
+	elif reserve>0.:
+		var x=roundf(TRACK.position.x+TRACK.size.x*reserve)
+		draw_colored_polygon(PackedVector2Array([Vector2(x-3,6),Vector2(x+3,6),Vector2(x,10)]),Color("ffbd82"))
 	if ratio>0: draw_rect(Rect2(TRACK.position,Vector2(TRACK.size.x*ratio,TRACK.size.y)),tone)
 	if rearm>0.:
 		draw_rect(Rect2(TRACK.position.x+TRACK.size.x*rearm-1,8,2,13),Color("ffddb3"))

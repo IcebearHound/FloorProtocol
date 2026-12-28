@@ -9,6 +9,7 @@ var game: Node
 var samples={}
 var drone: AudioStreamPlayer
 var clock=0.0
+var own_breath: AudioStreamPlayer
 var pulse=0.0
 var last_bell=-1
 var music_a: AudioStreamPlayer
@@ -64,6 +65,7 @@ static func effects(ids: Array) -> Dictionary:
 	for key in field+preload("res://scripts/world_interaction_audio.gd").CUES.keys():
 		paths[key]="res://assets/audio/field/%s.wav"%key
 	paths.merge(preload("res://scripts/shoe_contact.gd").paths())
+	paths.merge(preload("res://scripts/after_run.gd").paths())
 	paths.merge(EnemyVoices.paths())
 	return paths
 
@@ -179,6 +181,7 @@ func prepare_effect_pools():
 		player.finished.connect(finish_effect_voice.bind(player))
 
 func finish_effect_voice(player):
+	if player==own_breath: own_breath=null
 	enemies.attached.erase(player)
 	voices.erase(player)
 	if is_instance_valid(player):
@@ -187,7 +190,7 @@ func finish_effect_voice(player):
 
 static func effect_priority(key: String) -> int:
 	if key.begins_with("enemy_"): return 2 if EnemyVoices.urgent(key) else 1
-	if key.begins_with("step") or key in ["work","cloth","click"]: return 0
+	if key.begins_with("step") or key.begins_with("breath_") or key in ["work","cloth","click"]: return 0
 	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","handset","lift_chime","door_pound","metro_arrival","metro_chime","metro_depart"]: return 2
 	return 1
 
@@ -222,6 +225,7 @@ func effect(key: String,volume: float=-15,pitch: float=1.0):
 	if not samples.has(key): return
 	var p=take_effect_voice(effect_pool,key,priority)
 	if p==null: return
+	if key.begins_with("breath_"): own_breath=p
 	duck_for_cue(key,samples[key].get_length())
 	p.stream=samples[key]
 	p.volume_db=volume
@@ -282,8 +286,19 @@ func mark_spatial_cue(key: String,pos: Vector3,volume: float):
 func hold_breath(weight: float):
 	requested_hush=maxf(requested_hush,clampf(weight,0.,1.))
 
+func conceal_breath(delta: float):
+	# The footsteps outside a hiding place must be unmistakable. Duck
+	# only the local runner; never hush a spatial or reused enemy voice.
+	var p=game.local_player
+	if is_instance_valid(p) and game.phase=="playing" and not game.ui_block and not p.hidden and not p.captured and not p.downed and hush<.09: return
+	own_breath.volume_db=move_toward(own_breath.volume_db,-55.,delta*316.)
+	if own_breath.volume_db<=-54.:
+		own_breath.stop()
+		finish_effect_voice(own_breath)
+
 func _process(delta):
 	clock+=delta
+	if is_instance_valid(own_breath) and game: conceal_breath(delta)
 	if game: enemies.update(self)
 	if game and game.phase=="playing" and is_instance_valid(game.campaign) and game.campaign.active:
 		hush=move_toward(hush,requested_hush,delta*(1.65 if requested_hush>hush else .42))
