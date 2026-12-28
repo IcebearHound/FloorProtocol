@@ -42,7 +42,8 @@ function Wait-EngineFence([string]$OwnedLog,[int]$WrapperId) {
             # A new pair of clients can start in the four seconds between
             # polls. Wake on exit, then recheck all renderers, not just this PID.
             $remaining=($deadline-[DateTime]::UtcNow).TotalMilliseconds
-            $delay=[int][Math]::Clamp($remaining,1.0,4000.0)
+            # The preview shortcut also runs under Windows PowerShell 5.1.
+            $delay=[int][Math]::Min(4000.0,[Math]::Max(1.0,$remaining))
             $active=$running | Where-Object Id -eq $present[0].ProcessId | Select-Object -First 1
             if (!$active) { continue }
             try { $null=$active.WaitForExit($delay) }
