@@ -2,6 +2,7 @@ extends RefCounted
 ## Grass_1 was a flat 2 m x 0.609585 m card tripled at 60-degree
 ## intervals. Keep its surveyed feet and tile partitions. A narrow fan of
 ## opaque, tapered stems fits in the original radius for each third.
+const PARTERRE="res://assets/threshold_lane/parterre.scn"
 const Grass=preload("res://shaders/courtyard_tuft.gdshader")
 const Soil=preload("res://shaders/courtyard_bank.gdshader")
 const FIELD=Rect2(-56,-48,96,100)
@@ -28,6 +29,44 @@ static func boughs(tree: ArrayMesh) -> ShaderMaterial:
 	coat.set_shader_parameter("wash",preload("res://assets/fieldwork/rain_limewash.png"))
 	return coat
 
+static func flowers(garden: Node3D) -> ShaderMaterial:
+	# Keep the authored scatter for independent bakes. A prepared campaign
+	# can already contain the new beds; never expose both sets of petals.
+	var bed=garden.get_node_or_null("FlowerBeds")
+	if not bed: return null
+	var row=garden.get_node_or_null("Flowering")
+	if not row:
+		row=load(PARTERRE).instantiate()
+		garden.add_child(row)
+		bed.hide()
+	return row.get_child(0).material_override
+
+static func borders(garden: Node3D,mulch: ShaderMaterial):
+	mulch.set_shader_parameter("loam",preload("res://assets/threshold_lane/loam.png"))
+	var plot=garden.get_node_or_null("Flowering")
+	if plot: mulch.set_shader_parameter("tilth",plot.get_meta("tilth"))
+
+static func in_season(garden: Node3D,coats: Array):
+	var petals=flowers(garden)
+	if not petals: return
+	# Prepared maps can be retained through a disconnect. Their material
+	# resources must not keep the last resident's rain.
+	petals=petals.duplicate()
+	for tile in garden.get_node("Flowering").get_children():
+		tile.material_override=petals
+		tile.get_node("NearShade").material_override=petals
+	coats.append(petals)
+	var damp: ShaderMaterial
+	for bed in garden.get_children():
+		if not bed is MeshInstance3D or not str(bed.name).begins_with("PlantedTerrain_"): continue
+		var skin=bed.material_override as ShaderMaterial
+		if not skin or skin.shader!=Soil: continue
+		if not damp:
+			damp=skin.duplicate()
+			borders(garden,damp)
+			coats.append(damp)
+		bed.material_override=damp
+
 static func apply(garden: Node3D):
 	if garden.has_meta("sedge") or not garden.has_node("PlantBatches"): return
 	var started=Time.get_ticks_usec()
@@ -40,6 +79,8 @@ static func apply(garden: Node3D):
 	mat.set_shader_parameter("cover",shade)
 	mat.set_shader_parameter("region",region)
 	preload("res://scripts/campaign/courtyard_joinery.gd").fit(garden,shade,region)
+	flowers(garden)
+	borders(garden,mat)
 	var banks=0
 	for child in garden.get_children():
 		if child is MeshInstance3D and str(child.name).begins_with("PlantedTerrain_"):
