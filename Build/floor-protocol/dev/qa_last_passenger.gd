@@ -73,6 +73,9 @@ func station_callback() -> bool:
 
 func look_at_passenger(e):
 	var face=c.ORIGIN+e.Stranger.feet(e,e.state())+Vector3.UP*1.56
+	turn_to(face)
+
+func turn_to(face:Vector3):
 	var sight=(face-p.camera.global_position).normalized()
 	var yaw=atan2(-sight.x,-sight.z)
 	p.apply_mouse_look(Vector2(wrapf(p.yaw-yaw,-PI,PI),p.pitch-asin(sight.y))/(game.sensitivity*p.study.scale))
@@ -92,6 +95,19 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 	var s=e.state()
 	if not check(s.get("line",{}).get("invited",false)==invited and s.manifest.size()==game.players.size(),"only the real roster gets seats"): return false
 	await capture_endpoint("card")
+	if not await ride_until(e,8.46): return false
+	var loops=e.windows.loops
+	var band=e.windows.crossing
+	var pane=1. if invited else .5
+	if not check(loops.is_visible_in_tree() and loops.pull.x==pane and loops.pull.z>.985 and band.settings.x==pane,"both impacts pull the handle under the moving print"): return false
+	var rest=Vector2(p.yaw,p.pitch)
+	study(true)
+	turn_to(loops.to_global(Vector3(2.41 if invited else -2.53,2.31,-1.21)))
+	var ok=await ride_until(e,9.64)
+	if ok: await frame_at("grip")
+	study(false)
+	p.apply_mouse_look((Vector2(p.yaw,p.pitch)-rest)/(game.sensitivity*p.study.scale))
+	if not ok or not check(band.settings.y==3. and band.is_visible_in_tree(),"the print above the palm rolls to the abandoned jetty"): return false
 	if not await ride_until(e,13.): return false
 	var figure=e.route.phantom
 	if not check(figure.is_visible_in_tree() and e.stranger.visible and not c.objective_hud.visible,"the same gate figure is visible under the dimmed cabin lamps, no destination overlay"): return false
@@ -121,7 +137,9 @@ func train_ride_assertions(with_card: bool=false) -> bool:
 	else:
 		if not await ride_until(e,31.): return false
 		if not check(not figure.visible and s.watch.gone<0.,"looking away all the way through does not falsely record recognition"): return false
+	if not check(e.windows.loops.pull==Vector3.ZERO and e.windows.crossing.settings.y==(0. if invited else 3.),"an unrecognised visitor leaves the night picture behind"): return false
 	await capture_endpoint("empty")
+	await develop()
 	return check(e.transfer.ceiling[1].bulb.light_energy>.7 and p.traversing and e.valid(s),"cab lights return before arrival; the original ride remains loadable")
 
 func study(down:bool):
@@ -137,7 +155,7 @@ func study(down:bool):
 	game.set_process_input(false)
 
 # Do not let the WebP encoder keep looking at the clerk. Retain these
-# four viewport reads until the real-time gaze check has finished.
+# viewport reads until the real-time gaze check has finished.
 var prints={}
 func frame_at(tag:String):
 	if DisplayServer.get_name()=="headless": return
@@ -192,6 +210,8 @@ func watch_clerk(e,s:Dictionary,start:float) -> bool:
 	await step(15)
 	if not check(is_equal_approx(fov,p.camera.fov) and p.traversing and is_equal_approx(base,p.rotation.y),"lens returns to the same seat and projection"): return false
 	if not check(s.watch.gone>=0. and n==3 and not actor.visible and not cutter.active,"three strokes send him back"): return false
+	if not await ride_until(e,s.watch.gone+1.72): return false
+	if not check(e.windows.loops.pull==Vector3.ZERO and e.windows.crossing.settings.y==0.,"the clasp is free and the dawn ferry is back"): return false
 	await capture_endpoint("off-duty")
 	await develop()
 	return check(s.watch.near==0. and e.valid(s) and c.model.valid(c.model.data),"no advance and no unlisted seat")

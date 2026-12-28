@@ -482,6 +482,8 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 
 槐荫渡 004 号船票（`assets/after_hours/crossing.png`）由本项目使用 OpenAI ImageGen 原创生成。窗下的铁皮船、明轮和乘客按票面的图案建模（`dev/bake_ferry.gd`）；坐垫下的暖气和木作见 `dev/bake_settee.gd`，剪票人的船帽、金属帽徽和手套见 `dev/bake_conductor.gd`。发条、出票、剪票钳和渡船汽笛（`assets/after_hours/berth_keys.wav`、`berth_ticket.wav`、`clipper_return.wav`、`berth_steam.wav`）由本项目使用 OpenAI Sound 原创生成并剪辑。
 
+车窗上方的槐荫渡「四时」卷画（`assets/after_hours/river_bands.png`）由本项目使用 OpenAI ImageGen 原创生成。卷轴灯箱、双管吊灯、扶杆和皮带吊环由项目建模。吊环母件 `assets/after_hours/car_grip.res` 由 `dev/bake_straphanger.gd` 生成。
+
 南、北卧室的菱格绗缝被面（`assets/after_hours/eider.png`）为项目使用 OpenAI ImageGen 原创生成。两套床架、床垫、被褥与抱枕由项目按原交互尺寸建模，重烘焙入口 `dev/bake_cottage.gd`。
 
 二楼卧室的芦花飞燕墙纸（`assets/after_hours/reed_roll.png`）为项目使用 OpenAI ImageGen 原创生成。压腰线、踢脚线按房间实测剖面建模，重烘焙入口 `dev/bake_bedroom.gd`，墙纸按卷宽投射，墙面和浴室共用工程现有灰泥与瓷砖。

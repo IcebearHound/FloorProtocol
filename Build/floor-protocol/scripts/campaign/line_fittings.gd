@@ -1,11 +1,15 @@
 extends "res://scripts/campaign/route_objects.gd"
 ## The evacuation and facility cars share the PSX carriage, not transforms:
 ## one slides along street X, the other along world Z. Build in car space.
+const Loops=preload("res://scripts/campaign/grab_loop.gd")
+
 static func carriage(frame: Node3D,center: Vector3,yaw: float):
 	var b=new()
 	b.locate(center,yaw)
 	b.handholds()
+	preload("res://scripts/campaign/river_bands.gd").new().mount(frame,b)
 	b.mount(frame,"StrapsAndRails",1,25.)
+	Loops.new().install(frame,center,yaw)
 
 # An actual backlit header just inside the boarding vestibule. +Z faces
 # the boarding gap. Leave the crossing slab and all train bodies alone.
@@ -25,24 +29,111 @@ static func baggage(frame: Node3D,center: Vector3) -> Node3D:
 	panel.hide()
 	return panel
 
+# The middle of the car has a deeper ribbed ceiling than the sides.
+# Set each suspension into that actual 3.085 m return. Only the three
+# luminous pairs need independent materials for the moving blackout.
+static func pendants(frame:Node3D,centre:Vector3,speaker:Node3D) -> Array:
+	var trim=new()
+	var tubes=new()
+	for side in [-1.,1.]:
+		var z=side*.042
+		tubes.rod(Vector3(-.651,-.035,z),Vector3(.651,-.035,z),.021,Color.WHITE,PAINT,14)
+	var glass=tubes.bake()
+	var pairs=[]
+	trim.yoke(speaker,centre)
+	for i in [-1,0,1]:
+		var at=centre+Vector3(i*4.32,2.172,0)
+		# The middle fitting is between the original standing poles.
+		# Their metalwork starts at -.664 and +.687, not at the door jambs.
+		var span=Vector3(.82 if i==0 else 1.,1.,1.)
+		trim.locate(at)
+		trim.pose=trim.pose.scaled_local(span)
+		trim.bracket()
+		var pair=MeshInstance3D.new()
+		pair.name="TubeLight"+str(i+2)
+		pair.mesh=glass
+		pair.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		frame.add_child(pair)
+		pair.position=at
+		pair.scale=span
+		var strip=StandardMaterial3D.new()
+		strip.albedo_color=Color("efede0")
+		strip.emission_enabled=true
+		strip.emission=Color("f5ebd1")
+		strip.emission_energy_multiplier=1.2
+		strip.roughness=.45
+		pair.material_override=strip
+		pairs.append(pair)
+	trim.mount(frame,"CarSuspensions",1,28.)
+	return pairs
+
+func yoke(speaker:Node3D,centre:Vector3):
+	# The station broadcast still comes from the wired box. Its grille
+	# tilts down on two friction studs, clear of the central fluorescent.
+	var at=centre+Vector3(0,2.6,-.485)
+	speaker.position=at
+	speaker.rotation.x=.31
+	locate(at)
+	var enamel=Color("344343")
+	for side in [-1.,1.]:
+		box(Vector3(side*.08,.084,0),Vector3(.012,.204,.044),enamel)
+		rod(Vector3(side*.064,0,0),Vector3(side*.091,0,0),.013,STEEL,METAL)
+		rod(Vector3(side*.09,0,0),Vector3(side*.094,0,0),.009,BRASS,METAL,6)
+	box(Vector3(0,.184,0),Vector3(.172,.014,.044),enamel)
+	rod(Vector3(0,.185,0),Vector3(0,.491,0),.018,STEEL,METAL,12)
+	rod(Vector3(0,.184,0),Vector3(0,.225,0),.025,RUBBER)
+	rod(Vector3(0,.459,0),Vector3(0,.49,0),.063,enamel)
+	sweep(PackedVector3Array([Vector3(-.023,0,-.061),Vector3(-.023,.023,-.134),
+		Vector3(-.023,.058,-.142),Vector3(-.023,.158,-.124),Vector3(-.023,.19,-.064),
+		Vector3(-.023,.23,-.025),Vector3(-.017,.298,0)]),.005,RUBBER,PAINT,6)
+
+func bracket():
+	const JADE_INK=Color("314447")
+	var caps=Color("97a7a5")
+	var shade=Color("536461")
+	soft(Vector3(0,.019,0),Vector3(1.436,.06,.21),.03,JADE_INK)
+	soft(Vector3(0,-.009,0),Vector3(1.413,.013,.197),.022,caps,METAL)
+	for end in [-1.,1.]:
+		var p=Vector3(.55*end,0,0)
+		rod(p,p+Vector3.UP*.916,.0165,STEEL)
+		rod(p+Vector3.UP*.856,p+Vector3.UP*.922,.034,shade)
+		rod(p+Vector3.UP*.89,p+Vector3.UP*.917,.071,JADE_INK)
+		rod(p+Vector3.UP*.04,p+Vector3.UP*.079,.044,shade)
+		rod(p+Vector3.UP*.063,p+Vector3.UP*.182,.024,STEEL)
+		rod(p+Vector3.UP*.167,p+Vector3.UP*.184,.0255,BRASS)
+		# Porcelain sockets gather both tubes at each end.
+		for side in [-1.,1.]:
+			var z=side*.042
+			rod(Vector3(.646*end,-.035,z),Vector3(.682*end,-.035,z),.027,IVORY,PAINT,12)
+			box(Vector3(.67*end,-.024,z),Vector3(.026,.034,.052),IVORY)
+		box(Vector3(.698*end,-.019,0),Vector3(.024,.061,.196),shade)
+		for slot in 8:
+			box(Vector3((.05+slot*.054)*end,.021,.105),Vector3(.033,.012,.003),RUBBER)
+			box(Vector3((.05+slot*.054)*end,.021,-.105),Vector3(.033,.012,.003),RUBBER)
+	# Formed wire safety clips. Keep a gap under the luminous glass.
+	for x in [-.512,0.,.512]:
+		sweep(PackedVector3Array([Vector3(x,-.008,-.09),Vector3(x,-.055,-.09),Vector3(x,-.071,-.076),
+			Vector3(x,-.072,-.06),Vector3(x,-.072,.06),Vector3(x,-.071,.076),
+			Vector3(x,-.055,.09),Vector3(x,-.008,.09)]),.004,STEEL,METAL,6)
+
 func handholds():
 	for side in [-1,1]:
-		for span in [[-8.86,1.54,2],[-3.44,4.62,6],[3.54,4.62,6],[8.85,1.54,2]]:
-			var at=Vector3(span[0],2.395,side*.883)
+		for span in Loops.BAYS:
+			var at=Loops.rail(span,side)
 			var w=span[1]-.106
-			rod(at-Vector3.RIGHT*w/2,at+Vector3.RIGHT*w/2,.024,STEEL)
+			rod(at-Vector3.RIGHT*w/2,at+Vector3.RIGHT*w/2,.024,STEEL,METAL,16)
 			for end in [-1,1]:
 				var p=at+Vector3.RIGHT*end*w/2
-				tube([p,p+Vector3(0,.193,0),p+Vector3(0,.312,side*.116),p+Vector3(0,.555,side*.116)],.022,STEEL)
-				rod(p-Vector3.UP*.04,p+Vector3.UP*.054,.035,SAFFRON,PAINT)
-			for i in span[2]:
-				var p=at+Vector3.RIGHT*(w*((i+.5)/span[2]-.5))
-				var tint=SAFFRON if i==0 or i==span[2]-1 else IVORY
-				rod(p-Vector3.RIGHT*.035,p+Vector3.RIGHT*.035,.039,RUBBER,PAINT,8)
-				box(p-Vector3.UP*.133,Vector3(.051,.236,.021),Color("704331"))
-				rod(p+Vector3(0,-.182,-.014),p+Vector3(0,-.182,.014),.009,STEEL)
-				tube([p+Vector3(-.014,-.23,0),p+Vector3(-.088,-.346,0),p+Vector3(-.081,-.368,0),p+Vector3(.081,-.368,0),p+Vector3(.088,-.346,0),p+Vector3(.014,-.23,0)],.016,tint,PAINT)
-				box(p+Vector3(0,-.228,0),Vector3(.055,.045,.036),tint)
+				var ceiling=p+Vector3(0,.494,side*.116)
+				sweep(PackedVector3Array([p,p+Vector3.UP*.158,p+Vector3(0,.188,side*.005),
+					p+Vector3(0,.214,side*.022),p+Vector3(0,.305,side*.099),
+					p+Vector3(0,.331,side*.112),ceiling-Vector3.UP*.137,ceiling]),.022,STEEL,METAL,12)
+				# Yellow cast elbow, inset screws and an escutcheon under the ceiling.
+				rod(p-Vector3.UP*.037,p+Vector3.UP*.047,.035,SAFFRON,PAINT,12)
+				rod(p+Vector3.UP*.038,p+Vector3.UP*.05,.0358,RUBBER)
+				rod(p+Vector3.RIGHT*end*.033,p+Vector3.RIGHT*end*.038,.011,STEEL,METAL,6)
+				rod(ceiling-Vector3.UP*.053,ceiling,.031,RUBBER)
+				rod(ceiling-Vector3.UP*.019,ceiling+Vector3.UP*.009,.055,STEEL,METAL,16)
 			# Dark kick strip and bright lip along the existing seat pedestal.
 			box(Vector3(span[0],.23,1.112*side),Vector3(w,.24,.054),NAVY)
 			box(Vector3(span[0],.325,1.08*side),Vector3(w,.039,.026),STEEL,METAL)

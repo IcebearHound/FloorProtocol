@@ -19,6 +19,8 @@ var closed_doors_receipt={}
 var seen_cycle=-1
 var seen_stage=""
 var reflection: Node3D
+const GrabLoops=preload("res://scripts/campaign/grab_loop.gd")
+var handles:GrabLoops
 var travel=0.0
 var client_travel=0.0
 var doors_amount=0.0
@@ -28,6 +30,7 @@ func setup():
 	refs=scene.decode(scene.registry)
 	press.build(refs)
 	preload("res://scripts/campaign/line_fittings.gd").platform(scene,refs.train)
+	handles=refs.train.get_node("GrabLoops")
 	collect_bodies(scene)
 	set_enabled(false)
 
@@ -380,6 +383,7 @@ func _process(delta):
 	var since=maxf(0,game.state.elapsed-m.at)
 	var offset=pow(1.0-clampf(since/7.0,0,1),2)*55 if m.stage=="arriving" else pow(since,2)*1.65 if m.stage=="departing" else 0.0
 	refs.train.position=refs.train.get_meta("docked_position")+Vector3(0,0,offset)
+	handles.platform(m.stage,since,offset)
 	if not game.authority and m.stage=="departing" and is_instance_valid(game.local_player):
 		game.local_player.position.z+=offset-client_travel; client_travel=offset
 	elif m.stage!="departing": client_travel=0

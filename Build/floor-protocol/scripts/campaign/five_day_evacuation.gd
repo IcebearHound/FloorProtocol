@@ -230,7 +230,6 @@ func build_train():
 	var speaker_bounds=Library.new().bounds(speaker)
 	speaker.position-=speaker_bounds.get_center()
 	pa_speaker.scale=Vector3.ONE*(.23/maxf(speaker_bounds.size.y,.001))
-	pa_speaker.position=Vector3(entry.x,entry.y+2.05,interior.get_center().z)
 	# Physical luminous wall fixtures stay outside the carriage. Their
 	# apparent speed rises naturally with the same smooth train displacement.
 	var housing_material=StandardMaterial3D.new(); housing_material.albedo_color=Color("363b40")

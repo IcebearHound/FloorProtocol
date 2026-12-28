@@ -209,15 +209,10 @@ func build_plate():
 		lit(plate(post,Vector3(0,1.11,.014),Vector3(.022,2.19,.012),PAINT),GOLD)
 		light(post,Vector3(0,1.987,.454),Color("ffdfba"),.45,2.8)
 	var bay=e.interior.get_center()
-	for i in [-1,0,1]:
-		var at=Vector3(bay.x+i*4.32,e.entry.y+2.172,bay.z)
-		var body=mount(e.train_frame,at)
-		for side in [-1,1]:
-			plate(body,Vector3(side*.55,.19,0),Vector3(.047,.38,.044),CAST)
-		plate(body,Vector3.ZERO,Vector3(1.41,.047,.194),CAST)
-		var strip=lit(plate(body,Vector3(0,-.027,0),Vector3(1.34,.019,.131),PAPER),PAPER)
-		var bulb=light(body,Vector3(0,-.198,0),Color("c4e3d7"),.78,3.92)
-		ceiling.append({"strip":strip,"bulb":bulb})
+	var fixtures=preload("res://scripts/campaign/line_fittings.gd").pendants(e.train_frame,Vector3(bay.x,e.entry.y,bay.z),e.pa_speaker)
+	for pair in fixtures:
+		var bulb=light(pair,Vector3(0,-.198,0),Color("c4e3d7"),.78,3.92)
+		ceiling.append({"strip":pair.material_override,"bulb":bulb})
 
 func listen(phase: String):
 	if phase==handset_phase: return

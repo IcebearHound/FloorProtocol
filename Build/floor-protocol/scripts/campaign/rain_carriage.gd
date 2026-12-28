@@ -3,6 +3,10 @@ extends Node
 ## cushion. The host's journey clock, not shader TIME, moves every pane.
 const Passenger=preload("res://scripts/campaign/last_passenger.gd")
 const Trip=preload("res://scripts/campaign/five_day_train_departure.gd")
+const Loops=preload("res://scripts/campaign/grab_loop.gd")
+var loops:Loops
+const Posters=preload("res://scripts/campaign/river_bands.gd")
+var crossing:Posters
 var glass: ShaderMaterial
 var cloth: ShaderMaterial
 var running: AudioStreamPlayer
@@ -16,6 +20,8 @@ func install(e,centre: Vector3):
 	name="ThroughTheGlass"
 	_owner=weakref(e)
 	e.train_frame.add_child(self)
+	loops=e.train_frame.get_node("GrabLoops")
+	crossing=e.train_frame.get_node("FourCrossings")
 	glass=ShaderMaterial.new()
 	glass.shader=preload("res://shaders/rolling_glass.gdshader")
 	glass.set_shader_parameter("origin",e.c.ORIGIN+centre)
@@ -58,6 +64,8 @@ func stop():
 	set_process(false)
 	last_time=-1.
 	trace=0.
+	loops.swing(Vector3.ZERO)
+	crossing.set_roll(Vector3.ZERO)
 	running.stop()
 	running.stream_paused=false
 	glass.set_shader_parameter("trace",0.)
@@ -97,5 +105,7 @@ func sync():
 	if gone>=0.: trace*=1.-smoothstep(gone,gone+.28,time)
 	glass.set_shader_parameter("trace",trace)
 	glass.set_shader_parameter("side",-1.)
-	glass.set_shader_parameter("hand_x",2.11 if near else -2.49)
+	loops.passage(time,near,trace,end)
+	crossing.journey(time,near,gone,low)
+	glass.set_shader_parameter("hand_x",Loops.NEAR_SIDE if near else Loops.FAR)
 	glass.set_shader_parameter("hand_y",1.47-.144*smoothstep(8.26,9.21,time))
