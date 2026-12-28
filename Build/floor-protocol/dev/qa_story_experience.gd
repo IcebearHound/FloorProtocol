@@ -6,6 +6,7 @@ const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 const Receipt=preload("res://scripts/campaign/story_milestones.gd")
 const Chapter=preload("res://scripts/campaign/chapter_director.gd")
+const Brief=preload("res://scripts/campaign/field_brief.gd")
 const FX=preload("res://scripts/campaign/horror_presentation.gd")
 const Sound=preload("res://scripts/sound.gd")
 var checks=[]
@@ -22,13 +23,58 @@ func check(ok: bool,detail: String):
 func view(event: String) -> Dictionary:
 	var model=State.new(); model.begin(261025); Rules.enter(model,event)
 	return model.public_view()
+
+func check_briefs():
+	var repair=view("D1-01").five_day
+	repair.done.admit=true
+	repair.world={"repair_tool":{"requested":false}}
+	check("卡扣" not in Brief.story(repair)[1],"admitting the technician does not diagnose the fault")
+	repair.world.repair_tool.requested=true
+	check("卡扣" in Brief.story(repair)[1],"the technician's diagnosis explains his request for pliers")
+	var window=view("D1-03").five_day
+	window.done={"ask":true}
+	var deciding=Brief.story(window)
+	window.world={"actors":{"aunt":{"impostor":true,"chasing":true}}}
+	check(Brief.story(window)==deciding and "玻璃" not in deciding[1],"no hidden identity or future breakage in a decision")
+	window.done.refuse=true
+	check("碎裂" not in Brief.story(window)[1],"refusal alone is not the sound of breaking glass")
+	window.world.window={"broken":true}
+	check("碎裂" in Brief.story(window)[1],"the actual break explains the inspection")
+	window.done={"ask":true,"open":true}
+	check("进屋" in Brief.story(window)[1],"alternate branch follows the intrusion instead of the window")
+	var f=view("D2-01").five_day
+	f.done.station=true
+	check("保温箱" not in Brief.story(f)[1],"the call only identifies the expected parcel")
+	f.done.label=true
+	check("保温箱" in Brief.story(f)[1],"compare the parcel with the station after seeing both")
+	f=view("D4-02").five_day
+	f.done={"route":true,"pickup":true}
+	check("监控" in Brief.story(f,"cameras")[0] and "门窗" in Brief.story(f,"board_west")[0],"simultaneous work follows the selected station")
+	f=view("D4-04").five_day
+	f.done.outside=true
+	check("失联" not in Brief.story(f,"close")[1] and "封住" in Brief.story(f,"close")[0],"doors can be closed before losing the signal")
+	f.done.signal=true
+	check("失联" in Brief.story(f,"close")[1],"an actual loss of signal explains the urgency")
+	f=view("D5-05").five_day
+	f.done.wire=true
+	check("待命" not in Brief.story(f)[1],"an unheard radio cannot contradict the wire")
+	f.done.radio=true
+	check("待命" in Brief.story(f)[1],"both reports explain the choice after listening")
+	f.branches.broadcast_choice="descend"
+	check("没有接应" not in Brief.story(f)[1],"no station verdict before observation")
+	f.done.inspect=true
+	check("没有接应" in Brief.story(f)[1],"observed empty track explains the retreat")
+
 func run():
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--qa-output="): output=arg.trim_prefix("--qa-output=")
 	DirAccess.make_dir_recursive_absolute(output)
 	check(Rules.catalog().size()==28,"all current authored events present")
+	check_briefs()
 	for id in Rules.catalog():
 		var data=view(id); var before=data.duplicate(true)
+		var brief=Brief.story(data.five_day)
+		check(not brief[0].is_empty() and not brief[1].is_empty(),"stage and reason at entry: "+id)
 		var p=Experience.progress(data); var mood=Experience.pacing(data)
 		check(p.total>0 and p.done==0 and p.ratio==0,"new event has unfinished milestones: "+id)
 		check(mood.tension>=0 and mood.tension<=1 and mood.db<=-26,"bounded atmosphere: "+id)
@@ -140,14 +186,19 @@ func run():
 	var chapter=Chapter.new(); chapter.game=runtime; chapter.public=view("D1-01")
 	chapter.five_day.preparation.surveillance.c=chapter
 	var screen=Control.new(); screen.size=Vector2(1440,900); root.add_child(screen)
-	screen.theme=load("res://assets/ui/bloodlines/theme.tres")
+	screen.theme=load("res://assets/ui/registry/night_registry.tres")
 	chapter.panel=PanelContainer.new(); chapter.panel.hide()
 	# The lens dims the screen-level aim dot independently of the route.
 	chapter.crosshair=chapter.label("",18); screen.add_child(chapter.crosshair)
 	chapter.build_objective_hud(screen); chapter.refresh_objective_hud()
+	await process_frame; await process_frame
+	var why=chapter.field_reason
+	check(chapter.field_heading.get_global_rect().end.y<=why.global_position.y and why.get_global_rect().end.y<=chapter.objective.global_position.y,"read stage, then reason, then action")
+	check("网络" in chapter.field_heading.text and "网页" in why.text and "设置" in chapter.objective.text,"opening explains the symptom before pointing to settings")
 	check(is_equal_approx(chapter.crosshair.modulate.a,1.) and is_equal_approx(chapter.instrument.modulate.a,1.),"idle sight keeps both the reticle and field instrument")
 	check(not chapter.task_progress.visible and not chapter.task_progress_bar.visible,"unseen story steps have no completion meter")
 	chapter.public.five_day.done.wifi_check=true; chapter.refresh_objective_hud(.1)
+	check("流量" in why.text and "时长包" in chapter.objective.text,"network diagnosis explains the temporary data purchase")
 	check(chapter.milestone_receipt.visible and not chapter.task_progress_bar.visible,"first confirmed action produces a receipt without spoiling later choices")
 	var handoff=chapter.visible_completion_receipt()
 	check(handoff.has("title"),"the live instrument has a named completion")
@@ -218,6 +269,7 @@ func run():
 		root.get_texture().get_image().save_png(output.path_join("task-card-"+RenderingServer.get_current_rendering_method()+".png"))
 	chapter.public.stage="intake"; chapter.refresh_objective_hud(.1)
 	check(not chapter.task_progress.visible and not chapter.milestone_receipt.visible,"SAFE-07 has no stale home progress")
+	check("床号" in why.text,"SAFE-07 replaces the previous reason while waiting for a bed")
 	chapter.panel.free(); chapter.free(); screen.queue_free(); runtime.queue_free()
 	await process_frame
 	var report={"checks":checks.size(),"failures":failures,"details":checks,"scope":"28 event projections, all choice branches, snapshot/rollback handling, production task-card widgets. Personal reward uses real State.begin_wallet/end_wallet, original Rules.act and Accounts ledger with explicit local receipt context. Chapter widgets have no live social session. Isolated fixture, not actual boot, ENet, save/Continue, full playthrough, layout with a live wallet, or listening acceptance."}

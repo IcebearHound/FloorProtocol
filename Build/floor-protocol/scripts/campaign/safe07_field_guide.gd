@@ -10,10 +10,21 @@ const CARE=[
 	["safe_meal_table","餐桌","把碗放上右侧的绿餐垫","趁热吃"]
 ]
 
-static func heading(view: Dictionary) -> String:
+static func brief(view: Dictionary,key: String) -> Array:
 	if view.get("stage","")=="morning":
-		return "第十三份早餐" if view.get("evidence",{}).has("morning_list") else "门外的医生"
-	return {"intake":"抵达接待区","safe_night":"安稳的一夜"}.get(view.get("stage",""),"")
+		if key=="alarm": return ["追查冒名者","敲门时陈医生在隔离区，\n早餐名单上却多了一个你。"]
+		if key=="morning_log": return ["核实医生行踪","有人冒用你的登记号。\n门外自称陈医生的又是谁？"]
+		if key=="meal":
+			if view.evidence.has("morning_echo"): return ["核实餐票","昨晚只有十二人，\n门下却塞进了你的十三号票。"]
+			return ["核对早餐人数","昨晚登记了十二人，\n今早也该按同一份名单配餐。"]
+		return ["辨认门外的人","陈医生这时应该在隔离区，\n门外却有人自称是他。"]
+	match key:
+		"register": return ["办理入住","行李要寄存，凭清单才能取回。"]
+		"medical": return ["接受入区体检","撤离途中有人受伤，\n医生要检查伤口。"]
+		"meal": return ["领取晚餐","体检结束了，先吃饭再去寝室。"]
+		"safe_meal_table": return ["吃完晚餐","饭领到了，吃完就能去寝室。"]
+	if view.get("sleep_scene",{}).has("safe07_points"): return ["安心过夜","门禁已锁，走廊有人值守。"]
+	return ["安顿下来","接待区按床号安排今晚的住处。"]
 
 static func point(key: String,place: String,text: String) -> Dictionary:
 	return {"key":key,"place":place,"text":text}

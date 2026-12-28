@@ -103,6 +103,7 @@ var door_nodes={}
 var ui: CanvasLayer
 var title: Label
 var field_heading: Label
+var field_reason: Label
 var objective: Label
 var objective_hud: VBoxContainer
 var detail_focus=0.
@@ -746,14 +747,19 @@ func build_objective_hud(screen: Control):
 	var heading=HBoxContainer.new()
 	heading.add_theme_constant_override("separation",10)
 	body.add_child(heading)
-	title=label("",19)
-	title.autowrap_mode=TextServer.AUTOWRAP_OFF
-	preload("res://scripts/registry_skin.gd").type(title,instrument.TYPE,19,instrument.WARM)
-	heading.add_child(title)
-	field_heading=label("",17)
+	field_heading=label("",19)
 	field_heading.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-	field_heading.add_theme_color_override("font_color",Color("ded5c8"))
+	preload("res://scripts/registry_skin.gd").type(field_heading,instrument.FACE,19,instrument.WARM)
 	heading.add_child(field_heading)
+	title=label("",17)
+	title.autowrap_mode=TextServer.AUTOWRAP_OFF
+	preload("res://scripts/registry_skin.gd").type(title,instrument.TYPE,17,instrument.BONE)
+	heading.add_child(title)
+	field_reason=label("",17)
+	field_reason.name="TaskReason"
+	preload("res://scripts/registry_skin.gd").type(field_reason,instrument.FACE,17,Color("ded5c8"))
+	field_reason.add_theme_constant_override("line_spacing",0)
+	body.add_child(field_reason)
 	objective=label("",20)
 	objective.add_theme_font_override("font",instrument.FACE)
 	objective.add_theme_color_override("font_color",Color("fff6e9"))
@@ -776,10 +782,11 @@ func build_objective_hud(screen: Control):
 	for control in objective_hud.find_children("*","Control",true,false):
 		control.mouse_filter=Control.MOUSE_FILTER_IGNORE
 
+const FieldBrief=preload("res://scripts/campaign/field_brief.gd")
+
 func refresh_objective_hud(delta: float=0.0):
 	var home_story=State.FiveDay.active(public)
 	title.text="DAY %02d    %s"%[int(public.day),preload("res://scripts/campaign/phone_clock.gd").text(public)] if home_story else "SAFE-07"
-	field_heading.text=State.FiveDay.field_title(public) if home_story else SafeGuide.heading(public)
 	var retreat=home_story and public.five_day.event=="D3-04" and float(public.five_day.gate_remaining)>=0
 	# The resident can still be speaking when the player takes the trolley.
 	if is_instance_valid(actions.textbox):
@@ -787,25 +794,29 @@ func refresh_objective_hud(delta: float=0.0):
 		actions.textbox.field_baseline=171. if five_day.evacuation.ride.active(public) else 233. if retreat else 864. if counter else 739.
 	if retreat:
 		title.text="东门   00:%02d"%ceili(public.five_day.gate_remaining)
-		field_heading.text="他们来了"
 	objective_hud.visible=camera_install.key.is_empty() and not five_day.evacuation.ride.active(public) and not five_day.night.quiet_hud(public) and not five_day.medical_care.rest.showing_clock() and not (home_story and is_instance_valid(game.local_player) and five_day.pizza.seated(game.local_player.peer_id)) and not panel.visible and actions.talking.is_empty() and not (is_instance_valid(game.local_player) and wardrobe.hidden(game.local_player))
 	# Only count things a person can count in the room. Future branching
 	# steps are not a progress meter and reveal scares before they happen.
 	var work=Workflow.work_progress(public) if home_story else {}
 	var side_goal=""
+	var brief=[]
 	if home_story and not retreat and State.Civic.Archive.pinned(self) and is_instance_valid(game.local_player):
 		if not State.Civic.Archive.follow(public,game.local_player.peer_id).is_empty():
 			side_goal=State.Civic.Archive.goal(public,game.local_player.peer_id)
-			field_heading.text=State.Civic.Archive.TITLE
+			brief=[State.Civic.Archive.TITLE,State.Civic.Archive.reason(public)]
 			work={}
 	if home_story and side_goal.is_empty() and not retreat and not handbook.tracked_place.is_empty():
 		var lost=handbook.missing_item(handbook.tracked_place)
-		if not lost.is_empty(): side_goal="先捡回"+campaign_inventory.item_title(lost.item)
+		if not lost.is_empty():
+			side_goal="先捡回"+campaign_inventory.item_title(lost.item)
+			brief=["找回任务物品","下一步要用的东西落在了地上。"]
+			work={}
 	var on_tester=false
 	if home_story and side_goal.is_empty() and public.five_day.event=="D4-02" and not public.five_day.done.has("cameras"):
 		var coverage=five_day.preparation.surveillance.marked_progress()
 		if not coverage.is_empty():
 			work=coverage
+			brief=FieldBrief.story(public.five_day,"cameras")
 			# At the tester the socket diagram is already beside the keys.
 			# Keep the heading and bearing; take the strip along when leaving.
 			on_tester=is_instance_valid(icon_hints) and icon_hints.is_visible_in_tree() and not icon_hints.drawn_sites.is_empty()
@@ -817,8 +828,22 @@ func refresh_objective_hud(delta: float=0.0):
 		if lens.projected!=0.: detail_focus=smoothstep(.05,.94,lens.phase)
 	instrument.modulate.a=1.-detail_focus
 	crosshair.modulate.a=1.-.84*detail_focus
-	instrument.context(self,home_story,retreat,work)
-	objective.text=instrument.action_line(side_goal if not side_goal.is_empty() else goal_text())+Rest.stream(self)
+	var action=side_goal
+	if home_story:
+		if brief.is_empty():
+			var focus=task_focus.current(self).get("id","") if public.five_day.event in Workflow.WORK_EVENTS else ""
+			brief=FieldBrief.story(public.five_day,focus)
+		if action.is_empty(): action=goal_text()
+	elif public.stage in SafeGuide.STAGES:
+		var step=safe_guidance()
+		brief=SafeGuide.brief(public,step.key)
+		action=step.text
+	else: brief=["",""]
+	field_heading.text=brief[0]
+	field_reason.text=brief[1]
+	field_reason.visible=not field_reason.text.is_empty()
+	instrument.context(self,home_story,retreat,work,not side_goal.is_empty())
+	objective.text=instrument.action_line(action)+Rest.stream(self)
 	var status=work.get("text","")
 	var holding=home_story and public.five_day.event=="D5-06"
 	# The bite can land several physics ticks before the next render.

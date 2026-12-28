@@ -116,6 +116,13 @@ static func follow(view: Dictionary,peer: int) -> String:
 	if not job.paid: return KEEP
 	return "" if proven(view) else ROOM
 
+static func reason(view: Dictionary) -> String:
+	var job=state(view)
+	if job.step==0: return "看护人托你转交一箱旧底片。"
+	if job.step==1: return "箱号对上了，交接点在廊下。"
+	if proven(view): return "两张底片只差一秒，\n看护人却出现在两处。"
+	return "只交了一箱，屋里却又响了。"
+
 static func goal(view: Dictionary,peer: int) -> String:
 	var job=state(view)
 	if job.step==0: return "到红灯下取出 07 号箱"

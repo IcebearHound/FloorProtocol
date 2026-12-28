@@ -85,9 +85,16 @@ static func draw(h):
 	elif not shift and not s.get("metro",{}).has("escort"):
 		var time=int(s.get("remaining",720))
 		var section="07   /   末班车站" if g.subway.active() else "07   /   NIGHT SHIFT"
-		h.text(Vector2(55,56),section,14,FADED)
-		h.line(Vector2(55,70),Vector2(78,70),AMBER,2)
-		h.text(Vector2(88,77),objective(g,s),18,PAPER)
+		if g.subway.active() and s.metro.stage in ["arriving","docked"]:
+			var brief=preload("res://scripts/boarding_pass.gd").brief(s.metro,g.guidance.current().get("key",""))
+			h.text(Vector2(55,49),brief[0],19,AMBER)
+			h.text(Vector2(206,49),section,14,FADED)
+			h.text(Vector2(55,77),brief[1],17,PAPER)
+			if s.metro.stage=="arriving": h.text(Vector2(55,162),"留在黄线内",19,PAPER)
+		else:
+			h.text(Vector2(55,56),section,14,FADED)
+			h.line(Vector2(55,70),Vector2(78,70),AMBER,2)
+			h.text(Vector2(88,77),objective(g,s),18,PAPER)
 		h.text(Vector2(1310,60),"%02d:%02d" % [time/60,time%60],23,RED if time<90 else FADED)
 		if p.exposure>=20:
 			var title="身份暴露" if p.exposure>=65 else "正在被留意"

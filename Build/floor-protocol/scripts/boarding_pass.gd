@@ -19,11 +19,31 @@ static func observed(m: Dictionary,key: String) -> String:
 		"metro_window": return "有人影" if m.facts.window_shadow else "无人影"
 	return ""
 
-static func mismatch(m: Dictionary) -> bool:
+static func discrepancy(m: Dictionary) -> String:
 	for i in FIELDS.size():
 		var word=observed(m,FIELDS[i])
-		if not word.is_empty() and word!=VALID[i]: return true
-	return false
+		if not word.is_empty() and word!=VALID[i]: return FIELDS[i]
+	return ""
+
+static func mismatch(m: Dictionary) -> bool:
+	return not discrepancy(m).is_empty()
+
+static func brief(m: Dictionary,key: String) -> Array:
+	if m.stage=="arriving": return ["等候进站","列车还没停稳，车门尚未打开。"]
+	if key in ["metro_skip","metro_depart"]:
+		match discrepancy(m):
+			"metro_destination": return ["车票不符","列车终点不是票上的南出口。"]
+			"metro_lights": return ["车票不符","应有三盏白灯，中灯却是红的。"]
+			"metro_window": return ["车票不符","本该空着的车窗里有人影。"]
+		if key=="metro_skip": return ["等下一班","全员回到站台才能换车。"]
+		return ["准备发车","车况已核对，所有人都要上车。"]
+	if key=="metro_register":
+		if m.has("escort"): return ["登记本人脉搏","得先有自己的脉搏才能比对。"]
+		return ["办理登车许可","发车前每位员工都要有签章。"]
+	if m.has("escort") and (key.begins_with("person_n") or key=="choose_nurse"):
+		return ["辨认林护士","几个人长得一样，副票只有一张。"]
+	if key.begins_with("person_"): return ["核实同行者","同名的人未必有活体签章。"]
+	return ["核对列车","终点、灯组、车窗都要和票面对上。"]
 
 static func stamp_for(m,key: String,p) -> String:
 	if key in FIELDS: return observed(m,key)

@@ -8,6 +8,7 @@ const Bearing=preload("res://scripts/travel_bearing.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
 const Items=preload("res://scripts/item_icons.gd")
 const ShiftUse=preload("res://scripts/shift_use.gd")
+const Brief=preload("res://scripts/facility_brief.gd")
 const FACE=preload("res://assets/dispatch_pad/field_remote.png")
 const PAPER=Color("f6eed9")
 const DIM=Color("b6c9be")
@@ -144,27 +145,30 @@ static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Di
 	elif label.begins_with("保险丝 · "):
 		label="取"+label
 		note="已备 %d/2"%mini(2,int(s.get("team_fuses",0))+int(s.get("fuses_inserted",0)))
+	var brief=Brief.for_job(job,s)
 	Frame.dock(c,Frame.NW)
-	plate(c,Rect2(40,32,364,98))
-	c.draw_rect(Rect2(40,32,3,98),ink)
-	text(c,136,57,"07 夜班",15,DIM)
-	text(c,205,57,mode,15,AMBER if optional else ink)
+	plate(c,Rect2(40,32,364,124))
+	c.draw_rect(Rect2(40,32,3,124),ink)
+	text(c,60,143,"07 夜班",15,DIM)
+	text(c,136,57,brief[0],17,AMBER if not urgent else ALERT)
+	text(c,249,57,mode,15,AMBER if optional else ink)
 	if guide.entries.size()>1:
 		cap(c,300,51,"[",DIM)
 		cap(c,330,51,"]",DIM)
 		text(c,352,56,"切换",14,DIM)
-	text(c,136,86,fit(label,256,19),19,PAPER)
+	text(c,136,84,brief[1],16,DIM)
+	text(c,136,113,fit(label,256,19),19,PAPER)
 	if key.is_empty():
-		text(c,136,115,"交接清单",15,DIM)
+		text(c,136,142,"交接清单",15,DIM)
 	else:
 		# Never point to a previous task while the new path is pending.
 		var waypoint: Vector3=guide.waypoint if routed else job.pos
 		direction=Bearing.planar(waypoint-p.position,p.yaw)
 		var instruction=Bearing.instruction(Bearing.turn(direction)) if direction!=Vector2.ZERO else "已到达"
-		text(c,136,115,instruction,16,ink)
-		text(c,202,115,note,15,AMBER if note=="需供电" else DIM)
-		number(c,369,117,str(roundi(p.position.distance_to(job.pos))),22,ink)
-		text(c,375,115,"m",15,ink)
+		text(c,136,142,instruction,16,ink)
+		text(c,202,142,note,15,AMBER if note=="需供电" else DIM)
+		number(c,369,144,str(roundi(p.position.distance_to(job.pos))),22,ink)
+		text(c,375,142,"m",15,ink)
 	dial(c,direction,ink)
 	Frame.dock(c)
 	if not key.is_empty(): pin(c,p,job,guide.waypoint if routed else job.pos,routed,ink,aim)
@@ -172,13 +176,13 @@ static func navigator(c: Control,p,guide,job: Dictionary,objective: String,s: Di
 static func exposure(c: CanvasItem,value: float):
 	var ink=ALERT if value>=65. else AMBER if value>=20. else DIM
 	var title="身份暴露" if value>=65. else "被留意" if value>=20. else "暴露度"
-	c.draw_rect(Rect2(40,130,247,34),GLASS)
-	c.draw_rect(Rect2(40,130,3,34),ink)
-	text(c,55,152,title,15,ink)
-	c.draw_rect(Rect2(128,144,110,6),EDGE)
-	c.draw_rect(Rect2(128,144,1.1*clampf(value,0.,100.),6),ink)
-	for dx in [22,72]: c.draw_rect(Rect2(128+dx,142,2,10),GLASS)
-	number(c,276,154,str(floori(value)),18,ink)
+	c.draw_rect(Rect2(40,156,247,34),GLASS)
+	c.draw_rect(Rect2(40,156,3,34),ink)
+	text(c,55,178,title,15,ink)
+	c.draw_rect(Rect2(128,170,110,6),EDGE)
+	c.draw_rect(Rect2(128,170,1.1*clampf(value,0.,100.),6),ink)
+	for dx in [22,72]: c.draw_rect(Rect2(128+dx,168,2,10),GLASS)
+	number(c,276,180,str(floori(value)),18,ink)
 
 # The case is only the fallback when the hands are empty. Showing its drop
 # prompt while another item is equipped would make G discard that item.

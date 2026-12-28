@@ -13,6 +13,7 @@ const NUM=preload("res://assets/fonts/Oswald-Variable.ttf")
 const Ink=preload("res://scripts/campaign/field_ink.gd")
 const Bearing=preload("res://scripts/travel_bearing.gd")
 const Pin=preload("res://scripts/shift_strip.gd")
+const Brief=preload("res://scripts/facility_brief.gd")
 const EDGE=Color("56605f")
 
 static func keycap(h,at: Vector2,key: String):
@@ -75,13 +76,19 @@ static func clock(h,remaining: float):
 		h.text(Vector2(1326,92),"应急供电",16,RED)
 	Frame.dock(c)
 
+static func summary(h,job: Dictionary,ink: Color):
+	var brief=Brief.for_job(job,h.game.state)
+	h.text(Vector2(129,52),brief[0],19,ink)
+	h.text(Vector2(129,79),brief[1],17,PAPER)
+
 static func dispatch(h,guide,p,job: Dictionary,objective: String):
 	var g=h.game; var s=g.state; var car=g.director.Car
 	var waiting=s.elapsed<s.elevator_ready_at
 	var ink=AMBER if waiting else MINT
 	var full=car.aboard(s,p)
-	Ink.corner(h.canvas,Rect2(0,0,541,249))
-	Ink.shade(h.canvas,Rect2(123,49,231,61))
+	Ink.corner(h.canvas,Rect2(0,0,541,268))
+	Ink.shade(h.canvas,Rect2(123,36,250,106))
+	summary(h,job,ink)
 	if not full:
 		needle(h,guide,p,job,ink)
 	else:
@@ -91,27 +98,27 @@ static func dispatch(h,guide,p,job: Dictionary,objective: String):
 		for x in [63.,107.-w]: h.rect(Rect2(x,57,w,52),ink)
 		h.line(Vector2(79,76),Vector2(85,84),PAPER,2.)
 		h.line(Vector2(85,84),Vector2(91,76),PAPER,2.)
-	h.text(Vector2(134,71),objective,21,PAPER)
+	h.text(Vector2(129,111),objective,21,PAPER)
 	if waiting:
 		var f=car.floor_number(s)
-		h.text(Vector2(290,71),"%02d"%f,26,ink)
-		h.text(Vector2(326,70),"/ 07",17,DIM)
+		h.text(Vector2(290,111),"%02d"%f,26,ink)
+		h.text(Vector2(326,110),"/ 07",17,DIM)
 		for i in 7:
-			h.rect(Rect2(136+32*i,94,26,8),ink if i<f else EDGE)
+			h.rect(Rect2(130+32*i,134,26,8),ink if i<f else EDGE)
 		if cos(p.yaw)<-.8 and p.can_pivot() and p.turn_phase==1. and p.position.z>14. and absf(p.position.x)<4. and preload("res://scripts/pursuit_cue.gd").mark(g,p).is_empty():
-			h.rect(Rect2(42,136,144,36),SMOKE)
-			keycap(h,Vector2(50,142),"C")
-			h.text(Vector2(82,159),"回看走廊",16,PAPER)
+			h.rect(Rect2(42,156,144,36),SMOKE)
+			keycap(h,Vector2(50,162),"C")
+			h.text(Vector2(82,179),"回看走廊",16,PAPER)
 		return
 	var n=car.passengers(g)
-	h.text(Vector2(290,70),"%d / %d"%[n.x,n.y],21,ink)
+	h.text(Vector2(290,110),"%d / %d"%[n.x,n.y],21,ink)
 	for i in n.y:
-		var pos=Vector2(144+27*i,94)
+		var pos=Vector2(138+27*i,134)
 		var tone=MINT if i<n.x else EDGE
 		h.canvas.draw_circle(pos,4.,tone)
 		h.canvas.draw_arc(pos+Vector2(0,14),7.,PI,TAU,16,tone,4.,true)
 	if full and s.has("lift_full_at"):
-		h.rect(Rect2(42,129,349*clampf((s.elapsed-s.lift_full_at)/car.DWELL,0.,1.),3),ink)
+		h.rect(Rect2(42,167,349*clampf((s.elapsed-s.lift_full_at)/car.DWELL,0.,1.),3),ink)
 
 static func mode(guide,job: Dictionary) -> String:
 	if job.key=="medical_station": return "急救路线"
@@ -145,16 +152,16 @@ static func route(h,guide,p,job,ink):
 	var door=guide.turns.threshold
 	var show_gate=not door.is_empty() and not h.game.world.doors[door].opened
 	var label=mode(guide,job)
-	Signs.stamp(c,Vector2(138,47),Signs.symbol(job.key),19,ink)
-	h.text(Vector2(155,53),label,16,DIM)
+	Signs.stamp(c,Vector2(138,135),Signs.symbol(job.key),19,ink)
+	h.text(Vector2(155,141),label,16,DIM)
 	var edge=168+h.font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
 	var meters=roundi(p.position.distance_to(job.pos))
-	number(c,Vector2(edge,54),"%d m"%meters,18,ink)
+	number(c,Vector2(edge,142),"%d m"%meters,18,ink)
 	if show_gate:
 		edge+=61
-		h.line(Vector2(edge-8,39),Vector2(edge-8,54),Color("91989391"))
-		Signs.stamp(c,Vector2(edge+10,47),"door",17,MINT)
-		h.text(Vector2(edge+26,53),guide.turns.passage,16,MINT)
+		h.line(Vector2(edge-8,127),Vector2(edge-8,142),Color("91989391"))
+		Signs.stamp(c,Vector2(edge+10,135),"door",17,MINT)
+		h.text(Vector2(edge+26,141),guide.turns.passage,16,MINT)
 
 static func draw(h,objective: String):
 	var g=h.game; var guide=g.guidance; var state=g.state; var p=g.local_player
@@ -173,27 +180,28 @@ static func draw(h,objective: String):
 	var right=roundf(132.+size.x)
 	var width=maxf(422.,right+(76 if tubes else 15))
 	var advice=not h.interaction_indicator.visible and not p.task_hold and (state.elapsed<12. or p.velocity.length_squared()<.13)
-	Ink.corner(c,Rect2(0,0,width*1.42,236 if advice or p.exposure>=20 else 190))
-	Ink.shade(c,Rect2(124,37,maxf(188.,width-146.),58))
+	Ink.corner(c,Rect2(0,0,width*1.42,303 if advice or p.exposure>=20 else 261))
+	Ink.shade(c,Rect2(124,36,maxf(238.,width-146.),108))
 	needle(h,guide,p,job,ink,Vector2(77,71))
+	summary(h,job,ink)
+	h.text(Vector2(129,111),objective,21,PAPER)
 	route(h,guide,p,job,ink)
-	h.text(Vector2(129,90),objective,21,PAPER)
 	if tubes:
 		var fitted=int(state.get("fuses_inserted",0))
 		var ready=fitted+int(state.get("team_fuses",0))
-		h.line(Vector2(right+14,67),Vector2(right+14,97),Color("9dada587"))
-		for i in 2: fuse(h,right+31+i*22,66,i<ready,i<fitted)
+		h.line(Vector2(right+14,88),Vector2(right+14,118),Color("9dada587"))
+		for i in 2: fuse(h,right+31+i*22,87,i<ready,i<fitted)
 	if p.exposure>=20:
 		var alert=RED if p.exposure>=65 else AMBER
-		Ink.shade(c,Rect2(53,121,255,15))
-		h.text(Vector2(48,133),"身份暴露" if p.exposure>=65 else "正在被留意",16,alert)
-		h.line(Vector2(143,127),Vector2(305,127),EDGE,4)
-		h.line(Vector2(143,127),Vector2(143+162*clampf(p.exposure/100.,0.,1.),127),alert,4)
+		Ink.shade(c,Rect2(53,162,255,15))
+		h.text(Vector2(48,174),"身份暴露" if p.exposure>=65 else "正在被留意",16,alert)
+		h.line(Vector2(143,168),Vector2(305,168),EDGE,4)
+		h.line(Vector2(143,168),Vector2(143+162*clampf(p.exposure/100.,0.,1.),168),alert,4)
 	elif advice:
-		Ink.shade(c,Rect2(55,121,204,14))
-		keycap(h,Vector2(47,115),"R")
-		h.text(Vector2(77,132),"路线图",15,PAPER)
-		keycap(h,Vector2(142,115),"["); keycap(h,Vector2(169,115),"]")
-		h.text(Vector2(201,132),"切换目标",15,DIM)
+		Ink.shade(c,Rect2(55,162,204,14))
+		keycap(h,Vector2(47,156),"R")
+		h.text(Vector2(77,173),"路线图",15,PAPER)
+		keycap(h,Vector2(142,156),"["); keycap(h,Vector2(169,156),"]")
+		h.text(Vector2(201,173),"切换目标",15,DIM)
 	Frame.dock(c)
 	landmark(h,g,p,job,ink)

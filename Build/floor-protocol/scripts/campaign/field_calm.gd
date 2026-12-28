@@ -9,6 +9,7 @@ var route=0.
 var hand=0.
 var vital=Vector3i.ZERO
 var previous_goal=""
+var previous_reason=""
 var stage=""
 var place=""
 var last_item=""
@@ -82,9 +83,10 @@ func advance(c,delta:float):
 		hand=HOLD+FADE
 
 	var meter=c.instrument
-	if stage!=meter.stage or previous_goal!=meter.last_goal or place!=meter.target:
+	if stage!=meter.stage or previous_goal!=meter.last_goal or previous_reason!=c.field_reason.text or place!=meter.target:
 		route=HOLD+FADE
 		previous_goal=meter.last_goal
+		previous_reason=c.field_reason.text
 		stage=meter.stage
 		place=meter.target
 	if meter.pin or meter.remaining>=0 or meter.sealed or not meter.service.is_empty() or c.hatch_meter.visible or c.task_progress_bar.visible or c.milestone_receipt.visible:

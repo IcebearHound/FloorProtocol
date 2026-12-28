@@ -341,8 +341,8 @@ static func strip(h,s,m,p):
 	var arrival=m.stage=="arriving"
 	var missed=Pass.mismatch(m)
 	var ink=Red if missed else Sun
-	h.rect(Rect2(42,34,382,98),Night)
-	h.rect(Rect2(42,34,3,98),ink)
+	h.rect(Rect2(42,34,382,120),Night)
+	h.rect(Rect2(42,34,3,120),ink)
 	var directed=not arrival and not job.is_empty() and job.key!="choose_nurse"
 	if directed: Dial.needle(h,guide,p,job,ink)
 	elif job.get("key")=="choose_nurse":
@@ -351,12 +351,16 @@ static func strip(h,s,m,p):
 		samples(h,Vector2(60,84),32,[21,49,72],Stamp,11)
 	else: train(h,Vector2(61,59),Sun)
 	var left=maxi(0,ceili(s.game.state.remaining))
-	h.text(Vector2(140,69),"末班车   %02d"%m.cycle,17,Dim)
-	h.text(Vector2(337,70),"%02d:%02d"%[left/60,left%60],19,Red if left<60 else Milk)
-	var title="进站中  ·  退回黄线内" if arrival else job.get("label","核对车票")
+	var brief=Pass.brief(m,job.get("key",""))
+	h.text(Vector2(140,63),brief[0],18,ink)
+	h.text(Vector2(140,96),brief[1],16,Dim)
+	h.text(Vector2(52,141),"末班车 %02d"%m.cycle,15,Dim)
+	h.text(Vector2(337,64),"%02d:%02d"%[left/60,left%60],19,Red if left<60 else Milk)
+	var title="退回黄线内" if arrival else job.get("label","核对车票")
+	if job.get("key")=="metro_skip" and missed: title="去调度台换车"
 	if job.get("key")=="metro_depart" and Pulse.boarded(s) and m.escort>=0 and m.actors[m.escort].mode!="boarded": title="等林护士上车"
-	h.text(Vector2(140,109),title,19,ink)
-	if directed: h.text(Vector2(248,69),"%d m"%ceili(p.position.distance_to(job.pos)),16,Dim)
+	h.text(Vector2(140,132),title,19,Milk)
+	if directed: h.text(Vector2(266,63),"%d m"%ceili(p.position.distance_to(job.pos)),16,Dim)
 	h.rect(Rect2(1038,34,360,102),Night)
 	cap(h,1053,45,"R",Stock)
 	h.text(Vector2(1094,66),"车票",18,Milk)
@@ -373,7 +377,7 @@ static func strip(h,s,m,p):
 		icon(h,i,Vector2(x,109),c)
 		h.text(Vector2(x+21,115),Pass.PARTS[i] if word.is_empty() else word,16,c)
 	if arrival:
-		h.rect(Rect2(42,130,382*clampf((s.game.state.elapsed-m.at)/7.,0,1),2),Sun)
+		h.rect(Rect2(42,152,382*clampf((s.game.state.elapsed-m.at)/7.,0,1),2),Sun)
 		if m.cycle==1:
 			h.rect(Rect2(458,659,524,76),Night)
 			center(h,Vector2(720,688),"「我只有一个人。别信另一张脸。」",20,Milk)

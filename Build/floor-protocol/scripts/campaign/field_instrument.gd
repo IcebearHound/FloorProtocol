@@ -15,7 +15,6 @@ const COOL=Color("86ded2")
 const RED=Color("ff8263")
 const MID=Vector2(45,36)
 const FieldInk=preload("res://scripts/campaign/field_ink.gd")
-var labels=[]
 var clock_line: Label
 var last_goal=""
 var last_prompt=""
@@ -77,18 +76,18 @@ func _init():
 	for style in ["background","fill"]: scale_bar.add_theme_stylebox_override(style,StyleBoxEmpty.new())
 	scale_bar.draw.connect(draw_scale)
 
-func context(chapter,residential: bool,retreat: bool,work: Dictionary):
-	if labels.is_empty():
+func context(chapter,residential: bool,retreat: bool,work: Dictionary,detour=false):
+	if not is_instance_valid(clock_line):
 		clock_line=chapter.title
-		labels=[chapter.field_heading,chapter.objective,via,chapter.task_progress]
-		for line in labels+[clock_line]:
+		for line in [chapter.field_heading,chapter.field_reason,chapter.objective,via,chapter.task_progress,clock_line]:
 			line.add_theme_constant_override("outline_size",3)
 			line.add_theme_color_override("font_outline_color",Color("0a10138a"))
 			line.add_theme_color_override("font_shadow_color",Color("05090bbf"))
 			line.add_theme_constant_override("shadow_offset_y",1)
 		chapter.objective.add_theme_font_size_override("font_size",21)
 	if (remaining>=0)!=retreat:
-		clock_line.add_theme_color_override("font_color",RED if retreat else WARM)
+		clock_line.add_theme_color_override("font_color",RED if retreat else BONE)
+		clock_line.add_theme_font_size_override("font_size",19 if retreat else 17)
 	var data=chapter.public
 	var event=data.five_day.event if residential else str(data.stage)
 	if event!=stage:
@@ -97,7 +96,7 @@ func context(chapter,residential: bool,retreat: bool,work: Dictionary):
 	remaining=ceili(data.five_day.gate_remaining) if retreat else -1
 	sealed=stage=="D5-05" and chapter.State.FiveDay.platform_sealed(data.five_day)
 	minutes=CLOCK.minutes(data)
-	var intro_step=chapter.five_day.phone_intro.current(data) if residential else ""
+	var intro_step=chapter.five_day.phone_intro.current(data) if residential and not detour else ""
 	prompt=intro_step if not is_instance_valid(chapter.phone_power) or chapter.phone_power.needed_dock().is_empty() else ""
 	service=""; progress=0
 	if stage=="intake":
@@ -133,8 +132,10 @@ func action_line(goal: String) -> String:
 # Retain the source line for the journal, action reconciliation and speech.
 static func wrap_action(goal: String,phone_step="") -> String:
 	# Tab is a key on the receiver, never part of the sentence.
-	if phone_step=="wifi_check": return "检查住处的网络"
-	if phone_step=="data_pack": return "开通临时流量，联系周师傅"
+	if phone_step=="wifi_check": return "打开手机设置，检查网络"
+	if phone_step=="data_pack": return "在手机商店买蜂窝时长包"
+	if phone_step=="repair_sms": return "在巨信里给周师傅报修"
+	if " · 维修材料 ×" in goal: return goal.replace(" · 维修材料 ×","\n需要维修材料 ×")
 	return balance(goal.trim_prefix("Tab　"))
 
 static func balance(line: String,limit: float=253.,font_size: int=21) -> String:
@@ -246,20 +247,10 @@ func draw_readout():
 	readout.draw_string(TYPE,Vector2(MID.x-x+20,82),text,HORIZONTAL_ALIGNMENT_CENTER,x*2-21,18,tint)
 
 func draw_caption_shadow():
-	# No reserved rectangle over empty space or the outbound leg. Bright
-	# windows still need local contrast under the *whole* visible caption.
-	if labels.is_empty(): return
-	var width=0.
-	for line in labels:
-		if not line.visible: continue
-		var face=line.get_theme_font("font")
-		var length=face.get_multiline_string_size(line.text,HORIZONTAL_ALIGNMENT_LEFT,-1,line.get_theme_font_size("font_size")).x
-		if line==labels[0]: length+=clock_line.get_combined_minimum_size().x+10.
-		width=maxf(width,length)
-	if scale_bar.visible: width=scale_bar.size.x
-	width=minf(size.x-102,width+4.)
+	# The time now occupies the right edge, even for a short objective.
+	if not is_instance_valid(clock_line): return
 	var origin=get_parent().position+position
-	var right=origin.x+94.+maxf(157.,width)
+	var right=origin.x+size.x-7.
 	var end_y=origin.y+size.y
 	FieldInk.corner(self,Rect2(-origin,Vector2(right+115.,end_y+(55. if compact else 94.))))
 

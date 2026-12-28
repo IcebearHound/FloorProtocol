@@ -3,6 +3,7 @@ extends SceneTree
 ## or mouse capture. Set FLOOR_PROTOCOL_QA_DIR for the optional frame review.
 const Strip=preload("res://scripts/shift_strip.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
+const Pass=preload("res://scripts/boarding_pass.gd")
 const LONG="封闭翼区 · 泵房泄压阀 · 排出滞留气体与冷却回路复检"
 const MAIN={"key":"supply_2","label":"保险丝 · 备用配电室","pos":Vector3(3,1,-26)}
 const SIDE={"key":"facility_dense","label":"密集库 · 核对封存目录","pos":Vector3(5,1,-12),"optional":true}
@@ -13,7 +14,7 @@ var p={"peer_id":7,"position":Vector3.ZERO,"camera":camera,"yaw":0.,"role":1,"mo
 	"hidden":false,"traversing":false,"lift_riding":false,"revive_target":0,
 	"inventory":{"equipped":"flashlight","NAMES":{"flashlight":"手电筒","battery":"备用电池","tool":"职业工具","lure":"诱饵录音机","fuse":"保险丝","case":"出楼档案","detector":"EMF 感应仪"}},
 	"supplies":{"battery":2,"aid":0,"lure":1,"tool":1,"terminal":1,"flashlight":1,"badge":1},"tool_charges":1}
-var state={"remaining":887.4,"elapsed":4.,"team_fuses":1}
+var state={"remaining":887.4,"elapsed":4.,"team_fuses":1,"power_done":false,"containers":{"supply_2":{"items":{"fuse":1}}}}
 var game={"local_player":p,"state":state,"world":{"targets":{"supply_2":{},"facility_dense":{},"rescue":{}}},"ui_block":false}
 var entries=[MAIN,SIDE]
 var job=MAIN
@@ -62,6 +63,23 @@ func sample(tag: String):
 
 func run():
 	p.game={"state":state}
+	check(Strip.Brief.for_job(MAIN,state)[0]=="恢复供电","a fuse pickup explains the power objective")
+	var panel={"key":"power"}
+	check("还差一枚" in Strip.Brief.for_job(panel,{"fuses_inserted":1})[1],"one socket left")
+	check("装好了" in Strip.Brief.for_job(panel,{"fuses_installed":true})[1],"switch to calibration after fitting both fuses")
+	var desk={"key":"reception"}
+	var visit={"double_entry":{},"visitor_index":0}
+	check("又出现" not in Strip.Brief.for_job(desk,visit)[1],"no second visitor spoiler")
+	visit.visitor_index=1
+	check("又出现" in Strip.Brief.for_job(desk,visit)[1],"explain why the same desk needs a second check")
+	var pump={"power_done":true,"facility_done":{}}
+	check("进水没关" in Strip.Brief.for_job({"key":"facility_inlet"},pump)[1],"isolate the pump before relieving pressure")
+	pump.facility_done.facility_inlet=true
+	check("还有压力" in Strip.Brief.for_job({"key":"facility_outlet"},pump)[1],"explain the outlet after closing the inlet")
+	var train={"stage":"docked","inspected":{},"facts":{"red_lights":true}}
+	check(not Pass.mismatch(train) and "红" not in Pass.brief(train,"metro_lights")[1],"never reveal an uninspected train")
+	train.inspected.metro_lights=true
+	check(Pass.mismatch(train) and "红" in Pass.brief(train,"metro_skip")[1],"name the observed mismatch when changing trains")
 	view.size=Vector2i(1440,900)
 	view.disable_3d=true
 	root.add_child(view)
@@ -99,6 +117,7 @@ func run():
 	check(Strip.button("H")=="View·H" and Strip.button("X")=="View·X","remote aid and lure still available")
 	check(Strip.button("[")=="View·[" and Strip.button("LMB")=="LT","track and use")
 	job=SIDE
+	state.power_done=true
 	route_at=0.
 	state.elapsed=127.
 	state.remaining=35.1
