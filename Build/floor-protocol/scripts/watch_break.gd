@@ -20,6 +20,7 @@ var context: Label
 var remark: Label
 var pager: Label
 var done: Button
+var mode_switch=FieldSwitch.new()
 var vote: Button
 var resume_key: Button
 var next_read=0.
@@ -32,6 +33,49 @@ var aside=""
 var day=1
 var meters=[]
 var ratios=[]
+
+# Goes in the spare space opposite the key legends. This is a local
+# preference, not an action to send to the host.
+class FieldSwitch extends Button:
+	const Face=preload("res://scripts/registry_skin.gd")
+	const Pad=preload("res://scripts/pad_caps.gd")
+	var hint:Label
+	func install(session,bar:HBoxContainer):
+		hint=Label.new()
+		hint.size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		Face.type(hint,Face.BODY,21,Color("d6cbb8"))
+		bar.add_child(hint)
+		name="AutoWatch"
+		custom_minimum_size=Vector2(253,54)
+		size_flags_vertical=Control.SIZE_SHRINK_CENTER
+		toggle_mode=true
+		flat=true
+		mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+		set_pressed_no_signal(session.auto_watch)
+		accessibility_name="闲时收起仪表"
+		tooltip_text="独自或联机值班时，暂时收起任务、状态和快捷栏。按 F2 或收起手柄快捷盘可以查看。受伤和换手时会自动显示。"
+		accessibility_description=tooltip_text
+		toggled.connect(func(on):
+			session.auto_watch=on
+			session.save_settings()
+			legend())
+		bar.add_child(self)
+		Pad.changes.changed.connect(legend)
+		legend()
+	func legend():
+		hint.text=("收起快捷盘查看" if Pad.active else "F2  查看仪表") if button_pressed else ""
+		queue_redraw()
+	func _draw():
+		var tint=Color("ffdbb3") if has_focus() or is_hovered() else Color("efe7d5")
+		draw_string(Face.BODY,Vector2(9,36),"闲时收起仪表",HORIZONTAL_ALIGNMENT_LEFT,160,24,tint)
+		var x=Vector2(193,27)
+		var y=x+Vector2(33,0)
+		var shell=Color("8dd2be") if button_pressed else Color("ac9f89")
+		draw_line(x,y,shell,26.,true)
+		for p in [x,y]: draw_circle(p,13,shell,true,-1,true)
+		draw_line(x,y,Color("121612"),21.,true)
+		for p in [x,y]: draw_circle(p,10.5,Color("121612"),true,-1,true)
+		draw_circle(y if button_pressed else x,8.,shell,true,-1,true)
 
 static func shortcut(body: Control,event_key: InputEvent) -> bool:
 	if not event_key is InputEventKey or not event_key.pressed or event_key.echo: return false
@@ -71,6 +115,7 @@ func mount(chapter,holder,mast,location,scope,finish,bar):
 	remark.add_theme_constant_override("line_spacing",6)
 	Ink.type(remark,Ink.DISPLAY,25,Plate.PAPER)
 	scope.instruments.add_child(remark)
+	mode_switch.install(c.game,bar)
 	visibility_changed.connect(turned)
 	turned()
 
@@ -86,6 +131,8 @@ func turned():
 	if not is_instance_valid(remark): return
 	var active=is_visible_in_tree()
 	done.visible=not active
+	mode_switch.visible=active
+	mode_switch.hint.visible=active
 	remark.visible=active
 	refresh()
 

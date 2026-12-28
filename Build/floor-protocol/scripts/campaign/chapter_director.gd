@@ -107,6 +107,7 @@ var objective: Label
 var objective_hud: VBoxContainer
 var detail_focus=0.
 var instrument
+var field_calm=preload("res://scripts/campaign/field_calm.gd").new()
 var task_progress: Label
 var task_progress_bar: ProgressBar
 var hatch_meter
@@ -418,6 +419,7 @@ func boot_failed():
 	game.hud.notify("街区读取失败，请检查游戏文件后重新连接。",8)
 
 func stop():
+	field_calm.clear(self)
 	model.finish_hand()
 	paper_ghost.reset()
 	rides.reset()
@@ -1715,6 +1717,9 @@ func input(event: InputEvent) -> bool:
 	if event is InputEventKey and not event.echo:
 		var hold_code=event.physical_keycode if event.physical_keycode else event.keycode
 		if hold_code==KEY_E: five_day.clear_hold_attempt()
+		if hold_code==KEY_F2 and event.pressed and active and game.auto_watch and not game.ui_block and game.pointer.gameplay() and not event.is_command_or_control_pressed() and not event.alt_pressed:
+			field_calm.glance()
+			return true
 	# The action chain may ask for the same target in many handlers. Each new
 	# input event starts fresh; authority never reuses the displayed HUD query.
 	var previous=handling_input; var previous_cache=input_aim_cache
@@ -2588,6 +2593,7 @@ func _process(delta: float):
 	if enabled: survival.refresh_hud(delta)
 	if trace: trace.mark("presentation/survival_hud")
 	if not active:
+		field_calm.clear(self)
 		if _five_day!=null: _five_day.clear_hold_attempt()
 		return
 	handbook.tick()
@@ -2626,6 +2632,7 @@ func _process(delta: float):
 		repeated=true
 	objective.visible=not repeated
 	instrument.compact=repeated and not task_progress_bar.visible and not instrument.via.visible and instrument.remaining<0
+	field_calm.advance(self,delta)
 	if trace: trace.mark("presentation/interaction_prompt")
 
 func update_interaction_prompt(receipt: Dictionary={}):
