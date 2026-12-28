@@ -32,6 +32,7 @@ var surface: Texture2D
 var pools: Texture2D
 var paving=[]
 var cladding=[]
+var glazing: Array[ShaderMaterial]=[]
 var lanterns: Texture2D
 var lamp_height=0.
 var rain=0.
@@ -49,6 +50,19 @@ func mount(chapter):
 	paving=c.map.get_meta("paving_materials",[]).duplicate()
 	var home=c.map.get_node_or_null("Buildings/HouseA")
 	if home: cladding=home.get_meta("rain_finishes",[])
+	# Prepared pages may have distinct copies. Resolve each source sheet
+	# once, including the intact but hidden original for the breakable bay.
+	for key in ["A02","A03"]:
+		var house=c.map.get_node_or_null("Buildings/"+key)
+		if not house: continue
+		for mesh in house.get_children():
+			if not mesh is MeshInstance3D or not mesh.mesh: continue
+			if not str(mesh.name).begins_with("Glass") and not str(mesh.name).begins_with("garden_gate"): continue
+			for i in mesh.mesh.get_surface_count():
+				var skin=mesh.get_active_material(i) as ShaderMaterial
+				if not skin or skin.shader!=preload("res://shaders/house_window.gdshader") or skin in glazing: continue
+				glazing.append(skin)
+				skin.set_shader_parameter("map_origin",origin)
 	# LevelPaving and the visible copy cut around the service shaft
 	# share this material, including on cached map pages.
 	var level=c.map.get_node_or_null("Ground/GardenLandscape/LevelPaving")
@@ -171,6 +185,7 @@ func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
 	air.set_shader_parameter("intensity",conditions.x)
 	air.set_shader_parameter("lamp_power",street)
 	for finish in cladding: finish.set_shader_parameter("wetness",conditions.y)
+	for skin in glazing: skin.set_shader_parameter("storm",Vector3(conditions.x,conditions.y,street))
 	c.map.set_meta("wall_wet",conditions.y)
 	if c.map.has_meta("kiln_wall"): c.map.get_meta("kiln_wall").set_shader_parameter("wetness",conditions.y)
 	for tile in paving:
