@@ -304,7 +304,7 @@ func _boot(view: Dictionary):
 	dialogue_audio.c=self
 	if not prepared_start: five_day.reset()
 	furniture.c=self
-	if not prepared_start: furniture.reset()
+	furniture.reset(prepared_start)
 	safe07.reset()
 	dialogue_audio.reset()
 	life_view.reset()
@@ -643,6 +643,7 @@ func remember_member(id: int,persist: bool=true,hand_only: bool=false):
 	vitals.remember(p)
 	if not model.data.has("members"): model.data.members={}
 	var saved_position=access.saved_position(id,p.hide_return if wardrobe.hidden(p) else elevator.save_position(p))
+	saved_position=furniture.saved_position(p,saved_position)
 	if fence_vault.sessions.has(id): saved_position=fence_vault.sessions[id].start
 	if rides.riders.has(id): saved_position=rides.saved_position(id)
 	if five_day.enabled(): saved_position=five_day.underground.lift.saved_position(id,saved_position)

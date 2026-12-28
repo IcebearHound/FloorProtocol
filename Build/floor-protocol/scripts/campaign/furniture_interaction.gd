@@ -1,15 +1,19 @@
 extends RefCounted
 ## Host-owned seating and reclining, fitted to the retained furniture meshes.
+const Ground=preload("res://scripts/campaign/rain_ground.gd")
 var c
 var map_id=0
 var furniture={}
 var saved={}
 
-func reset():
+func reset(keep_layout: bool=false):
 	for id in saved:
 		var p=c.game.players.get(id) if c!=null else null
 		if is_instance_valid(p): restore(p)
-	saved.clear(); furniture.clear(); map_id=0
+	# A warmed Continue keeps the measured seats, never the old peer IDs.
+	saved.clear()
+	if not keep_layout:
+		furniture.clear(); map_id=0
 	if c!=null and c.model!=null: c.model.data.erase("furniture_sessions")
 
 func begin_setup() -> Node3D:
@@ -57,9 +61,10 @@ func add_furniture(mesh: MeshInstance3D,building: String,group: Node3D):
 	if bounds.size.y<.25 or bounds.size.x<.30 or bounds.size.z<.30: return
 	var key="furniture_"+building.to_lower()+"_"+str(mesh.name)
 	var sofa=preload("res://scripts/campaign/drawing_room.gd")
+	var home=c.map.get_node("Buildings/HouseA")
+	var ground_y=home.to_global(Vector3.UP*sofa.FLOOR).y
 	if building=="A02" and str(mesh.name)==sofa.CASE: return # Archive, not a chair.
 	if building=="A02" and sofa.SEATS.has(str(mesh.name)):
-		var home=c.map.get_node("Buildings/HouseA")
 		var places=sofa.SEATS[str(mesh.name)]
 		for i in places.size():
 			var row=places[i]
@@ -70,27 +75,29 @@ func add_furniture(mesh: MeshInstance3D,building: String,group: Node3D):
 			var place=here+front*(.064 if i!=3 else .19)
 			# The seated motion puts the sole 18 cm below the root.
 			# Both couches share the rug; the thicker foam compresses.
-			place.y=home.to_global(Vector3.UP*sofa.FLOOR).y+.181
-			put(group,key+("_"+str(i+1) if i else ""),"沙发 · 坐下",cell,place,row[2],false)
+			place.y=ground_y+.181
+			put(group,key+("_"+str(i+1) if i else ""),"沙发 · 坐下",cell,place,row[2],false,ground_y)
 		return
 	var at=bounds.get_center(); at.y=bounds.position.y+(.92 if bed else .18)
 	var facing=seat_facing(mesh,bounds)
 	# Player cameras and the avatar's standing front use local -Z.
 	var yaw=atan2(facing.x,facing.z) if bed else atan2(-facing.x,-facing.z)
 	var title="床 · 躺下休息" if bed else "沙发 · 坐下" if "sofa" in name_tag else "椅子 · 坐下"
-	put(group,key,title,bounds,at,yaw,bed)
+	# Garden chair legs can start below the landscaped ground. Upstairs,
+	# use the actual feet of the bed/chair rather than the ground floor.
+	put(group,key,title,bounds,at,yaw,bed,maxf(ground_y,bounds.position.y))
 	if bed:
 		var room=int(name_tag.trim_prefix("bed_"))-1
 		var house="HouseA" if building=="A02" else "HouseB"
 		var alias=c.Layout.scoped(house,"bed" if room==0 else "bed_room_"+str(room))
 		furniture[alias]=furniture[key]
 
-func put(group: Node3D,key: String,title: String,bounds: AABB,at: Vector3,yaw: float,bed: bool):
+func put(group: Node3D,key: String,title: String,bounds: AABB,at: Vector3,yaw: float,bed: bool,floor_y: float):
 	var area=Area3D.new(); area.name=key; area.collision_layer=4; area.collision_mask=0; group.add_child(area)
 	area.global_position=bounds.get_center(); area.set_meta("campaign_target",key); area.set_meta("title",title)
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=bounds.size; area.add_child(shape)
 	c.targets[key]=area
-	furniture[key]={"point":at,"yaw":yaw,"bed":bed,"bounds":bounds,"key":key}
+	furniture[key]={"point":at,"yaw":yaw,"bed":bed,"bounds":bounds,"key":key,"floor_y":floor_y}
 
 func seat_facing(mesh: MeshInstance3D,bounds: AABB) -> Vector3:
 	# Imported assets use different forward axes. The high backrest/headboard
@@ -147,10 +154,6 @@ func transact(id: int,value: String,key: String):
 	var p=c.game.players.get(id)
 	if not is_instance_valid(p): return
 	if value=="leave":
-		var row=session(id)
-		if row.is_empty(): return
-		var at=Vector3(row.exit[0],row.exit[1],row.exit[2])
-		if not c.residential_space.clear_position(c,at): c.send_message(id,"起身位置被挡住了，请同伴让开。"); return
 		release(id); return
 	if value!="rest" or not furniture.has(key) or p.downed or p.hidden or p.traversing or p.lift_riding or p.carrying_cargo() or c.life_view.sleeping: return
 	if not c.Reach.accessible(p,c.targets[key],2.2): return
@@ -166,14 +169,48 @@ func transact(id: int,value: String,key: String):
 	c.model.data.furniture_sessions[str(id)]={"key":key,"point":[at.x,at.y,at.z],"exit":[p.position.x,p.position.y,p.position.z],"started":float(c.model.data.total_time),"yaw":item.yaw,"bed":item.bed}
 	p.velocity=Vector3.ZERO; publish()
 
+func saved_position(p,fallback: Vector3) -> Vector3:
+	var row=c.model.data.get("furniture_sessions",{}).get(str(p.peer_id),{})
+	return fallback if row.is_empty() else exit_position(p,row)
+
+func exit_position(p,row: Dictionary) -> Vector3:
+	# The animation starts at the exact press, sometimes in midair or already
+	# on the cushion. Probe the walking floor, never the top of the upholstery.
+	var start=Vector3(row.exit[0],row.exit[1],row.exit[2])
+	var item=furniture[row.key]
+	var origin=Vector3(start.x,item.floor_y,start.z)
+	var outward=atan2(start.z-item.point.z,start.x-item.point.x)
+	var space=p.get_world_3d().direct_space_state
+	var body=p.motion_guard.motion_query(origin,null,true)
+	body.collision_mask=11; body.exclude=[p.get_rid()]
+	for radius in [0.,.2,.4,.65,.95,1.25,1.55]:
+		for i in (1 if radius==0. else 16):
+			var angle=outward+i*TAU/16
+			# Allow one step down off the patio, but start below the sunken
+			# garden table and never accept its adjacent chair as the ground.
+			var at=Ground.floor_at(c,origin+Vector3(cos(angle),0,sin(angle))*radius,.16,p.motion_guard.STEP_HEIGHT)
+			if not at.is_finite() or item.bounds.has_point(at) or not c.residential_space.contains(c,at): continue
+			if radius>0. and not c.game.clear_line(origin+Vector3.UP*1.5,at+Vector3.UP*1.5): continue
+			# The standing capsule ends 2 cm above its root. Keep the original
+			# floor contact if possible and test the exact pose we will restore.
+			if radius==0. and absf(start.y-at.y)<.03: at.y=maxf(start.y,at.y-.018)
+			body.transform.origin=at+Vector3.UP*.88; body.motion=Vector3.ZERO
+			if not space.intersect_shape(body,1).is_empty(): continue
+			# An empty capsule alone can still be boxed in by chair legs.
+			for direction in [Vector3.RIGHT,Vector3.LEFT,Vector3.FORWARD,Vector3.BACK]:
+				body.motion=direction*.32
+				var sweep=space.cast_motion(body)
+				if sweep.size()!=2 or sweep[0]<.999 or not c.residential_space.supported(c,at+body.motion): continue
+				return at
+	return c.arrival_position(p.peer_id)
+
 func release(id: int,notify: bool=true):
 	if not c.game.authority: return
 	var row=c.model.data.get("furniture_sessions",{}).get(str(id),{})
 	if row.is_empty(): return
 	var p=c.game.players.get(id)
 	if is_instance_valid(p):
-		var at=Vector3(row.exit[0],row.exit[1],row.exit[2])
-		at=c.residential_space.restore_position(c,at,c.Layout.spawn(c,id))
+		var at=exit_position(p,row)
 		p.position=at; p.target_pos=at; p.last_safe=at; p.velocity=Vector3.ZERO; restore(p)
 	c.model.data.furniture_sessions.erase(str(id)); saved.erase(id)
 	c.model.data.revision+=1; c.public=c.model.public_view()
@@ -199,6 +236,7 @@ func restore(p):
 	if saved.has(p.peer_id):
 		p.avatar.transform=saved[p.peer_id].avatar; saved.erase(p.peer_id)
 	p.avatar.set_meta("sleep_pose",false); p.avatar.locomotion="idle"; p.collision_mask=9
+	p.step_supported=false; p.grounded=true; p.jump_buffer=0.
 	p.motion_guard.air_since=-1; p.campaign_pose_history.clear()
 	if p.local:
 		p.camera.position=Vector3(0,1.64,0)
