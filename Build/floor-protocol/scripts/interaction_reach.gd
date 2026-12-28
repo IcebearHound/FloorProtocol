@@ -47,6 +47,21 @@ static func nearest_surface(target: Node3D,point: Vector3) -> Vector3:
 	if not child: return target.global_position
 	var local_point:=child.to_local(point); var half:=(child.shape as BoxShape3D).size*.5
 	return child.to_global(local_point.clamp(-half,half))
+# The assist cone is just a broad phase. Small domestic props demand
+# a near miss on the actual silhouette, not on their nearest corner.
+# Pad in metres after scaling; truncate the segment at the real hit.
+static func brushes(target: Node3D,eye: Vector3,stop: Vector3,padding: float) -> bool:
+	var child:=first_box(target)
+	if not child:
+		return Geometry3D.get_closest_point_to_segment(target.global_position,eye,stop).distance_squared_to(target.global_position)<=padding*padding
+	if child.disabled: return false
+	var pose:=child.global_transform
+	var b:=pose.basis
+	var widths:=Vector3(b.x.length(),b.y.length(),b.z.length())
+	if widths[widths.min_axis_index()]<.0001: return false
+	var inv:=pose.affine_inverse()
+	var half:=(child.shape as BoxShape3D).size*.5+Vector3.ONE*padding/widths
+	return AABB(-half,2.*half).intersects_segment(inv*eye,inv*stop)!=null
 static func accessible(player,target: Node3D,range_limit: float=RANGE) -> bool:
 	if accessible_surface(player,target,range_limit): return true
 	if not target.has_meta(&"interaction_peers"): return false

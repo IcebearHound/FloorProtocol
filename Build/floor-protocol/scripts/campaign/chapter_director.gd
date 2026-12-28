@@ -2044,6 +2044,14 @@ func query_aim() -> String:
 		# The palm-sized charging pad used to capture the whole window at spawn.
 		# Keep direct hits, but only assist a deliberate glance within pickup reach.
 		if key.begins_with("charger_") and (distance>phone_power.PICKUP_RANGE or alignment<.993): continue
+		# Protect the negative space between the handset, seat, case,
+		# receiver and screen. A 24° cone can reach the receiver while
+		# reading a picture over a metre above it. Never expand direct
+		# hits, story grips, mattress rests or emergency door pulls.
+		if base_key in ["journal","phone","television","portable_radio","fridge","five_hall_set"] or key.begins_with("furniture_"):
+			var edge: Vector3=q.to if hit.is_empty() else hit.position
+			var padding:=clampf(.052+.025*distance,.067,.128)
+			if not Reach.brushes(target,eye,edge,padding): continue
 		# A switch is thumb-sized. Beyond the actual hit area let the reticle
 		# miss by at most a palm, not by 24 degrees across a wall corner.
 		if key.begins_with("home_light_") and (alignment<.982 or forward.cross(at-eye).length_squared()>.024): continue
@@ -2290,6 +2298,7 @@ func update_stage(force: bool=false):
 			if orchard: collect_targets(orchard)
 		handbook.phone.camera_app.prime_direct_map(map,path)
 		if activation.is_empty(): collect_targets(map)
+		if kind=="home": preload("res://scripts/campaign/huaiyin_home_props.gd").fit_sights(self)
 		nutrition_view.bind_water(self)
 		compound_gates.setup(self)
 		if Layout.active(self):

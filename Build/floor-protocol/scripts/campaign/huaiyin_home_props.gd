@@ -15,6 +15,38 @@ static func interaction(g: Node3D,house: String,key: String,box: AABB,approach: 
 			if shape is CollisionShape3D:
 				shape.shape=BoxShape3D.new(); shape.shape.size=box.size+Vector3(.04,.06,.04); shape.position=Vector3.ZERO
 
+# The original frame and fridge door use a common 60 cm trigger. On a
+# television it sits in front of the radio; on the fridge it misses the
+# top freezer. Resolve the authored meshes for both fresh and paged maps.
+# Leave the approach marker, station, hinge and all solid bodies intact.
+static func fit_sights(c):
+	if c.map.get_meta("layout_revision","")!="huaiyin-v6": return
+	var set_box=c.targets.get("television")
+	var screen=c.map.get_node_or_null("Buildings/A02/TV_03")
+	if set_box and screen:
+		var bounds=local_bounds(set_box,screen)
+		fit_surface(set_box,bounds.grow(.019))
+	var cold=c.targets.get("fridge")
+	var hinge=c.map.get_node_or_null("Buildings/HouseA/Gameplay/FridgeDoor")
+	if cold and hinge:
+		# This station always operates at the opening, not on a leaf
+		# that may still be swinging back from an earlier interaction.
+		var closed=hinge.get_parent().global_transform*Transform3D(Basis.IDENTITY,hinge.position)
+		var frozen: AABB
+		for door in ["Refrigerator_Door_001","Refrigerator_Door_01_001"]:
+			var leaf=hinge.get_node(door)
+			var piece=cold.global_transform.affine_inverse()*closed*leaf.transform*leaf.get_aabb()
+			frozen=piece if not frozen.has_volume() else frozen.merge(piece)
+		fit_surface(cold,frozen.grow(.044))
+
+static func fit_surface(target: Area3D,box: AABB):
+	var sensor=preload("res://scripts/interaction_reach.gd").first_box(target)
+	if not sensor: return
+	var shape=BoxShape3D.new()
+	shape.size=box.size
+	sensor.transform=Transform3D(Basis.IDENTITY,box.get_center())
+	sensor.shape=shape
+
 static func apply(map: Node3D):
 	if map.get_meta("layout_revision","")!="huaiyin-v6": return
 	for house in Layout.HOUSES:

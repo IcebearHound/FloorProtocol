@@ -59,6 +59,22 @@ func run():
 	for i in 132: area("extra",Vector3.ZERO)
 	await physics_frame; await physics_frame
 	check(chapter.nearby_aim_keys(camera,2.)==chapter.targets.keys(),"a saturated overlap query falls back to all targets")
+	var knob=area("knob",Vector3(0.,1.3,-2.5))
+	var cap=chapter.Reach.first_box(knob)
+	cap.shape.size=Vector3(.8,.14,.2)
+	knob.scale=Vector3(.5,1.,2.)
+	knob.rotation.y=.76
+	var left=-knob.global_basis.x.normalized()
+	var along=knob.global_basis.z.normalized()
+	var center=cap.global_position
+	var axis=center+left*.275
+	check(chapter.Reach.brushes(knob,axis+along*2.,axis-along,.078),"small miss is forgiven in real metres")
+	check(not chapter.Reach.brushes(knob,axis+along*2.,axis-along,.059),"thin live box does not attract beyond its tolerance")
+	check(not chapter.Reach.brushes(knob,center+along*2.,center+along*.46,.078),"a surface in front shortens the gesture")
+	cap.shape.size.x=1.28
+	check(chapter.Reach.brushes(knob,axis+along*2.,axis-along,.01),"a resized surface works without re-registration")
+	cap.disabled=true
+	check(not chapter.Reach.brushes(knob,axis+along*2.,axis-along,.078),"no invisible pull after pickup")
 	chapter.free()
 	print("AIM_CANDIDATES ",checks," checks ",failures," failures")
 	quit(1 if failures else 0)
