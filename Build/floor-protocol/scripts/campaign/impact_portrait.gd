@@ -4,6 +4,7 @@ extends "res://scripts/campaign/breath_lens.gd"
 const Tenant=preload("res://scripts/campaign/airless.gd")
 const Porter=preload("res://scripts/campaign/night_porter.gd")
 const Unseal=preload("res://scripts/campaign/unsealed.gd")
+const Foley=preload("res://scripts/campaign/strike_foley.gd")
 const Keeper=preload("res://scripts/campaign/rain_keeper.gd")
 const Staff=preload("res://scripts/staff_avatar.gd")
 const REACH=.205
@@ -37,6 +38,8 @@ func fit(style: String,skin: String=""):
 	profile=style
 	length=duration(style)
 	open("ImpactPortrait",43)
+	if style in [INK,ASH,"mist","drain"]:
+		lens.set_shader_parameter("wet",-1. if style=="mist" else 1.)
 	carrier=Node3D.new()
 	set_root.add_child(carrier)
 	if style in [INK,ASH]:
@@ -175,14 +178,46 @@ func sample(age: float,motion: bool):
 		var hand=hands[i]
 		hand.position=Vector3(q*lerpf(.73,.194,curl),lerpf(-.51,-.15+.027*q,curl),lerpf(-.72,-.27,curl))
 		hand.rotation=Vector3(-.33+.18*curl,.24*q,(PI+.75*q)-q*curl*.33)
-		if profile=="wrist" and i==1: hand.hide()
+		# Let them get hold of different parts of the viewer. A claw
+		# clamped on a chin never covers both eyes during the lunge.
+		match profile:
+			"wrist":
+				if i==1: hand.hide()
+				else:
+					hand.position.x+=.089*curl
+					hand.position.y-=.069*curl
+			"mist","stalker":
+				hand.position.y=-hand.position.y
+				hand.rotation.z-=PI
+				if profile=="mist":
+					hand.position.y-=.044*second
+					hand.rotation.z-=.37*q*curl
+			"watcher","platform":
+				hand.position.x+=q*(.072-.047*second)*curl
+				hand.position.y+=.117*curl
+				hand.rotation.z+=q*(.98-.27*second)*curl
+			"alley","camp","borrower":
+				if i==1:
+					hand.position.y=-hand.position.y
+					hand.rotation.z-=PI
+				hand.position.x+=q*(.066-.094*second)
+			"umbrella","drain":
+				hand.position.y-=.057*curl
+				hand.position.x-=q*.044*curl
+				hand.rotation.z-=.43*curl*q
+			"bell_keeper":
+				if i==0:
+					hand.position.y+=.123*curl
+					hand.rotation.z-=.81*curl
+				else: hand.position.y-=.26*second
+			"hatch","brute":
+				hand.position.x-=q*.055*second
+				hand.position.y+=(-.076+.083*second)*curl
+				hand.rotation.z-=.36*curl*q
 		if profile=="receipt":
 			hand.material_override.set_shader_parameter("printing",t*12.)
 			hand.position.y+=.21*curl if i==1 else -.012
 			hand.rotation.z+=.58*q
-		if profile=="stalker":
-			hand.position.y=-hand.position.y
-			hand.rotation.z-=PI
 		if i<company.size():
 			var extra=company[i]
 			var follow=smoothstep(.12+.09*i,.39+.1*i,t)*(1.-smoothstep(.61,.92,t))
@@ -199,23 +234,5 @@ func sample(age: float,motion: bool):
 func advance(game,age: float):
 	sample(age,game.head_bob)
 	var t=age/length
-	if last<0. and t<.4:
-		var pitch=.73 if profile in ["brute","camp","hatch"] else 1.17 if profile in [ASH,"mist","watcher"] else .96
-		if profile=="wrist": game.sound.effect("attack_breath",-16.,.81)
-		elif profile=="receipt": game.sound.effect("lung_parcel",-14.,1.54)
-		elif profile=="listener": game.sound.effect("lung_draw",-13.,1.26)
-		elif profile=="stalker": game.sound.effect("lung_drag",-14.,1.37)
-		else: game.sound.effect("lung_throat",-13.,pitch)
-	if last<.19 and t>=.19 and t<.56:
-		if profile=="wrist": game.sound.effect("attack_grab",-17.,1.21)
-		elif profile in ["watcher","alley"]: game.sound.effect("lung_shutter",-14.,.87)
-		else: game.sound.effect("lung_teeth",-13.,.87 if profile in ["brute","hatch"] else 1.)
-	if detail and last<.382 and t>=.382 and t<.65:
-		match profile:
-			"listener": game.sound.effect("lung_draw",-18.,.74)
-			"stalker": game.sound.effect("lung_parcel",-18.,1.32)
-			"brute": game.sound.effect("lung_teeth",-14.,.65)
-			"watcher": game.sound.effect("lung_filament",-16.,1.26)
-	if last<.49 and t>=.49 and t<.74:
-		game.sound.effect("lung_spit" if profile in [INK,ASH,"mist","drain"] else "cloth",-21.,.89)
+	Foley.advance(game.sound,profile,last,t)
 	last=t

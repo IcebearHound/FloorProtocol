@@ -48,6 +48,7 @@ var sfx_ids=DEFAULT_SFX_IDS.duplicate()
 # worker warms only files that _ready would synchronously open anyway.
 static func effects(ids: Array) -> Dictionary:
 	var paths={}
+	paths["rain_tap"]="res://assets/audio/registry_rain/knuckle.ogg"
 	for key in ["roomtone","bell","step","click","door","threat","heart","success"]:
 		paths[key]="res://assets/audio/%s.wav" % key
 	for id in ids:
@@ -73,6 +74,8 @@ static func effects(ids: Array) -> Dictionary:
 	paths.merge(EnemyVoices.paths())
 	for key in ["throat","teeth","wash","shutter","drag","squall","tangle","draw","spit","drip","chest","joists","filament","parcel"]:
 		paths["lung_"+key]="res://assets/inhale/"+key+".res"
+	for key in preload("res://scripts/campaign/strike_foley.gd").SOURCES:
+		paths["strike_"+key]="res://assets/inhale/"+key+".res"
 	return paths
 
 static func tracks() -> Dictionary:
@@ -111,7 +114,6 @@ func _ready():
 	samples["step_wet"]=preload("res://assets/landing-step_wet.res")
 	samples["bed_drip"]=preload("res://assets/landing-bed_drip.res")
 	samples["bed_ring"]=preload("res://assets/landing-bed_ring.res")
-	samples["rain_tap"]=preload("res://assets/audio/registry_rain/knuckle.ogg")
 	prepare_effect_pools()
 	music_paths=tracks()
 	# Cache library tracks before gameplay so a breach never loads a WAV on demand.
@@ -204,7 +206,7 @@ func finish_effect_voice(player):
 
 static func effect_priority(key: String) -> int:
 	if key=="cheek_slap": return 2
-	if key in ["lung_throat","lung_teeth","lung_squall"]: return 2
+	if key.begins_with("strike_") or key in ["lung_throat","lung_teeth","lung_squall"]: return 2
 	if key.begins_with("enemy_"): return 2 if EnemyVoices.urgent(key) else 1
 	if key.begins_with("step") or key.begins_with("breath_") or key in ["work","cloth","click"]: return 0
 	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","handset","lift_chime","door_pound","metro_arrival","metro_chime","metro_depart"]: return 2
@@ -401,7 +403,7 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
-	if key=="cheek_slap": music_duck_left=maxf(music_duck_left,duration+.25)
+	if key=="cheek_slap" or key.begins_with("strike_"): music_duck_left=maxf(music_duck_left,duration+.25)
 	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","lift_seal","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 

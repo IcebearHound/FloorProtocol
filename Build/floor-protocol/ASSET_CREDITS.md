@@ -504,5 +504,5 @@ A02 客厅木刻版画《槐荫路上》（assets/threshold_lane/crossing.png）
 
 槐荫里站 7 号线的中英站名、线路图、换乘标记、站柱立牌、前后站名牌、登车方向、门号、应急设备标贴和点阵屏字版（`assets/fieldwork/huaiyin_{line7,signals,pillar,platform}.png`）由本项目使用 OpenAI ImageGen 原创生成。站台门楣、设备箱和地面排队标线按现场尺寸制作，目的地屏随实际列车状态切换。
 
-回潮的借气人、负一层门井、灯丝心室、缝下的眼齿与钩指（`assets/inhale/{tenant,sublevel,filament_lamp,unsealed}.res`）由本项目用 `dev/bake_airless.gd`、`dev/bake_sublevel.gd`、`dev/bake_filament.gd`、`dev/bake_last_shift.gd` 构造。呼吸、牙关、逆雨、热敏纸、灯丝和地板搏动等 14 段非音乐音效由 `Tools/game/Breathe-Foley.py` 原创合成。门内的人、设施怪物和街上来客沿用本项目已有的角色与动作。
+回潮的借气人、负一层门井、灯丝心室、缝下的眼齿与钩指（`assets/inhale/{tenant,sublevel,filament_lamp,unsealed}.res`）由本项目用 `dev/bake_airless.gd`、`dev/bake_sublevel.gd`、`dev/bake_filament.gd`、`dev/bake_last_shift.gd` 构造。呼吸、牙关、逆雨、热敏纸、灯丝、地板搏动、听筒啸叫与伞骨弹开等 26 段非音乐音效由 `Tools/game/Breathe-Foley.py` 原创合成。门内的人、设施怪物和街上来客沿用本项目已有的角色与动作。
 空床调拨的变形床单由 `shaders/orderly_sheet.gdshader` 实时生成，织纹复用病床铺具已有的 Fabric028。

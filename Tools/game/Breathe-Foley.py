@@ -1,8 +1,8 @@
 """Non-musical cloth, glass, water and larynx effects for the Inhale sequence.
 
 Python 3.14, NumPy 2. Use an empty scratch folder, then pass its absolute
-path to res://dev/bake_airless.gd and res://dev/bake_filament.gd as
---foley=... . Only .res files ship.
+path to res://dev/bake_airless.gd, res://dev/bake_filament.gd and
+res://dev/bake_contact_sounds.gd as --foley=... . Only .res files ship.
 """
 import argparse
 import wave
@@ -164,9 +164,135 @@ def bake(folder):
     save(folder, "parcel", y, .75)
 
 
+def contacts(folder):
+    # Only the first few hundred milliseconds are foreground. Release
+    # tails can spill into the room, never into the next attack window.
+    def throat(t, low, high, peak, formants, rasp=.052):
+        f = envelope(t, (0, low), (.084, peak), (.21, high),
+                     (.53, low*.79), (.78, low*.58), (1, low*.96))
+        return larynx(t, f, rasp, formants)
+
+    # The lamp strings tighten unevenly. A high cry strains against three
+    # short lengths of wire; each one takes a different time to break.
+    t = clock(1.15)
+    cry = throat(t, 271, 321, 455, [(513, 197, .7), (1276, 96, .63), (2350, 377, .17)])
+    y = cry * envelope(t, (0, .04), (.109, .36), (.16, .21), (.232, .83), (.426, .33), (.722, 0))
+    for at, tension in [(.04, 595), (.126, 1262), (.328, 367)]:
+        bend = np.minimum(.9, np.maximum(0, t-at)*5)
+        y += .53 * pipe(t, tension*(1.091-bend*.63)+flutter(t, 72, 3)) * pulse(t, at, .003, .056)
+        y += clack(t, at, tension*.41, .014)
+    save(folder, "guywire", y, .85)
+
+    # A valve takes a breath through the teeth of a loose ratchet.
+    t = clock(.89)
+    y = air(t, 2050, 1180)*.44*pulse(t, .033, .063, .132)
+    for at in [.008, .095, .147, .18, .202, .223, .237, .254, .489]:
+        y += .63*clack(t, at, rng.uniform(269, 471), .028)
+        y += .29*clack(t, at+.007, rng.uniform(1211, 1532), .055)
+    y += (air(t, 94, 46) + .37*air(t, 338, 136))*pulse(t, .231, .003, .078)
+    save(folder, "ratchet", y, .73)
+
+    # Fluid inside the throat, rather than the room's external wash.
+    t = clock(1.14)
+    gullet = throat(t, 74, 153, 121, [(120, 51, 1.), (324, 75, .66), (603, 91, .56)], .106)
+    y = gullet * pulse(t, .008, .074, .249) * (1.+flutter(t, 39, .38))
+    bubbles = filter_band(flow(t, 186)[::-1], 730, 517)
+    y += bubbles * (.57*pulse(t, .012, .06, .126) + .81*pulse(t, .37, .066, .175))
+    save(folder, "gulp", y, .72)
+
+    # Rain keeper: the ribs snap open right beside the listener.
+    t = clock(1.08)
+    skin = air(t, 438, 221)+air(t, 2628, 1231)*.34
+    y = skin*envelope(t, (0, 0), (.064, .12), (.166, .8), (.194, .09), (.32, .37), (.76, 0))
+    for at in [.138, .165, .186, .189, .205, .229, .484, .61]:
+        y += clack(t, at, rng.uniform(351, 770), .026)*.69
+    y += (flow(t, 65)+air(t, 77, 61)*.86)*pulse(t, .18, .015, .169)
+    save(folder, "silk", y, .8)
+
+    # Negative gust. A fast rise falls into sudden near-silence.
+    t = clock(1.03)
+    gust = air(t, 198, 97) + air(t, 928, 517)*.49 + flow(t, 140)[::-1]
+    y = gust*envelope(t, (0, 0), (.076, .43), (.195, .88), (.27, .75), (.288, .003), (.493, .011), (.524, .47), (.86, 0))
+    y += .67*pipe(t, 150+t*1240+flutter(t, 27, 31))*pulse(t, .028, .074, .095)
+    save(folder, "vacuum", y, .22)
+
+    # Up to eight chests, each at a different distance. Neither a pitched
+    # chord nor a loop: they shush one another, almost in unison.
+    t = clock(1.34)
+    y = np.zeros_like(t)
+    for i in range(8):
+        at = rng.uniform(.0, .139)
+        f = rng.uniform(103, 313)
+        lips = [(f, f*.39, .63), (650+i*70, 310, .68), (2150+i*224, 620, .31)]
+        v = larynx(t, f+flutter(t, 13, f*.19), .236, lips)
+        y += v*pulse(t, at, rng.uniform(.03, .159), rng.uniform(.139, .333))
+    y += .54*air(t, 107, 46)*pulse(t, .075, .084, .249)
+    save(folder, "hush", y, 1.21)
+
+    # The light in a borrowed face comes on a fraction of a second late.
+    t = clock(1.01)
+    voice = throat(t, 127, 192, 89, [(384, 57, 1.), (814, 159, .64), (3090, 327, .23)], .033)
+    wide = throat(t, 123, 194, 97, [(412, 52, 1.), (781, 117, .57), (2787, 314, .18)], .042)
+    y = voice*pulse(t, .002, .038, .16) + wide*pulse(t, .168, .03, .18)
+    y *= 1+.26*flutter(t, 37, .44)
+    y += .38*air(t, 1890, 482)*pulse(t, .462, .08, .14)
+    save(folder, "other", y, .67)
+
+    # An empty platform slams shut. A screech runs down the metal seal.
+    t = clock(1.29)
+    y = (.38*air(t, 1333, 773)+.51*air(t, 138, 75))*pulse(t, 0, .067, .188)
+    squeal = pipe(t, 1270-713*t+flutter(t, 33, 84))
+    y += .29*squeal*pulse(t, .067, .01, .133) * (.5 + .4*air(t, 310, 163))
+    for at in [.171, .253]:
+        y += (air(t, 73, 39) + .29*air(t, 510, 227))*pulse(t, at, .007, .091)
+        y += clack(t, at, 181, .104)*.62
+    save(folder, "rail", y, 1.29)
+
+    # Receiver feedback: a sharp fork of static, then a breath chopped
+    # into the narrow bandwidth of a bad handset.
+    t = clock(1.13)
+    call = throat(t, 209, 121, 346, [(694, 129, 1.), (1043, 113, .41), (2107, 214, .28)], .065)
+    gate = (np.sin(t*46.+flutter(t, 23, .23))>-.61).astype(float)
+    y = np.tanh(call*1.6)*gate*pulse(t, .016, .072, .235)
+    y += air(t, 2374, 1478)*.47*pulse(t, .062, .032, .067)
+    y += .26*clack(t, .352, 1215, .046)+.32*clack(t, .482, 255, .021)
+    save(folder, "receiver", y, .56)
+
+    # The heavy coat exhales twice. First dull upholstery, then the
+    # deadbolt and a much heavier second bite.
+    t = clock(1.32)
+    grind = throat(t, 61, 66, 95, [(104, 43, .89), (228, 81, .44), (701, 153, .64), (1200, 301, .31)], .086)
+    y = grind*(pulse(t, 0, .036, .149)+.81*pulse(t, .314, .025, .218))
+    y += air(t, 112, 89)*.95*pulse(t, .414, .008, .115)
+    y += clack(t, .418, 223, .061)+clack(t, .438, 190, .048)
+    save(folder, "bolt", y, .96)
+
+    # The camera's motor racks through focus, overshoots, comes back.
+    t = clock(.97)
+    drive = envelope(t, (0, 73), (.138, 341), (.192, 271), (.243, 121), (.359, 72), (.41, 289), (.51, 160))
+    ring = pipe(t, drive+flutter(t, 61, 5.6))
+    click = np.maximum(0, ring)**7
+    y = (air(t, 1112, 545)*.82+.94*ring)*click
+    y *= envelope(t, (0, 0), (.143, .93), (.231, .01), (.305, .08), (.412, .81), (.597, 0))
+    y += .41*air(t, 170, 108)*pulse(t, .024, .054, .227)
+    save(folder, "motor", y, .58)
+
+    # Carbon paper peels away; something scratches from behind it.
+    t = clock(1.24)
+    y = air(t, 264, 95)*pulse(t, .029, .081, .21)
+    for i in range(7):
+        at = .07 + i*.031 + rng.uniform(-.011, .011)
+        tear = air(t, 2360, 1430)+air(t, 596, 391)*1.56
+        y += .65*tear*pulse(t, at, .009, .039) * (.67+flutter(t, 127, .32))
+        y += clack(t, at+.063, rng.uniform(500, 1164), .017)*.68
+    y += air(t, 843, 155)*.37*pulse(t, .326, .19, .142)
+    save(folder, "carbon", y, .8)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("folder", type=Path)
     args = parser.parse_args()
     args.folder.mkdir(parents=True, exist_ok=False)
     bake(args.folder)
+    contacts(args.folder)
