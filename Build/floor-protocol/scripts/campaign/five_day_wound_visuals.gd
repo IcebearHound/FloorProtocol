@@ -9,6 +9,7 @@ var w:
 var surface_root: Node3D
 var palm_pose:=Transform3D.IDENTITY
 var grip: Node3D
+var guard: MeshInstance3D
 var fingers
 var forearm: Node3D
 var dressing: Node3D
@@ -500,6 +501,15 @@ func visuals():
 	var progress=float(f.get("holds",{}).get("dress",{}).get("progress",0))/DRESS_SECONDS
 	if progress!=last_progress:
 		last_progress=progress; dress_stamp=Time.get_ticks_msec()/1000.0
+	if trapped and preload("res://scripts/campaign/second_handle.gd").collected(w.c.public):
+		if not is_instance_valid(guard):
+			guard=load("res://scripts/campaign/porters_cuff.gd").shell(true)
+			grip.add_child(guard)
+			guard.position.y=.007
+			guard.name="WinchCuff"
+			if local_layers: first_person_layers(true)
+		guard.show()
+	elif is_instance_valid(guard): guard.hide()
 	if not is_instance_valid(p) or (p.local and not trapped and not bedside):
 		detach_contact(); release_bottle(); return
 	var local_view: bool=p.local and (not bedside or (p.get_viewport().get_camera_3d()==p.camera and not p.dev_third_person))
@@ -564,7 +574,7 @@ func visuals():
 func restore():
 	detach_contact()
 	release_bottle()
-	surface_root=null; grip=null; fingers=null; forearm=null; dressing=null; view_light=null
+	surface_root=null; grip=null; guard=null; fingers=null; forearm=null; dressing=null; view_light=null
 	press_arm=null; press_amount=0.
 	patient_arm=null; view_rig=null; view_solver=null; source_rig=null; meshes.clear(); bend_bones.clear(); thumb_joints.clear(); pad_profiles.clear(); local_cloth=null; local_pad=null; local_layers=false; skin_mark=null; original_mark=null; original_mark_material=null
 	last_progress=-1.0; dress_stamp=-1000.0

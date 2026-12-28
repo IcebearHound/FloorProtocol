@@ -302,6 +302,10 @@ func visuals(delta: float):
 		if stamp in ["letter","read","listen","decide","carbon"]: c.game.sound.spatial("desk_paper",slot.fitting.global_position,-14)
 		elif stamp in ["sealed","salvaged"]: c.game.sound.spatial("work",slot.fitting.global_position,-15)
 	phase=stamp
+	const Guard=preload("res://scripts/campaign/second_handle.gd")
+	if data.five_day.event in ["D3-05","D4-02"] and Guard.collected(data) and not cue.get_meta("has_ticket",false):
+		cue.set_meta("has_ticket",true)
+		cue.stamp=stamp; cue.notify="东门纸牌"; cue.until=9.
 	if meter!=null and local: meter.rotate_counter(clock)
 	if slot!=null: slot.update(stamp,clock,age,delta,local)
 	cue.present(c,stamp,not spot.is_empty(),age if local else -1.,mine,delta)

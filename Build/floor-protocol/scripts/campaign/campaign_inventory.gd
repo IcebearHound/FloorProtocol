@@ -140,6 +140,8 @@ func inventory_notes(key: String) -> String:
 		if c.phone_power.docked(): return left+"\n手机留在了底座上。"
 		if c.phone_power.level()>=99.9: return left+"\n手机已充满。"
 		return left+"\n拿在手里，按 E 给手机充电。"
+	if key=="hatch_bar" and preload("res://scripts/campaign/second_handle.gd").collected(c.public):
+		return "把横杆压进亮起的销座。插销时会戴上东门的护腕，皮子厚的那面朝外。"
 	if key=="rattle": return "空瓶里装了两颗螺母。先绕过墙角，再朝别处扔；趁追来的人循声转头，蹲下走。"
 	if Catalog.DEFINITIONS.get(key,{}).has("heal"): return "受伤后右键使用。生命已满时，留给下次。"
 	if Catalog.Food.DEFINITIONS.has(key):

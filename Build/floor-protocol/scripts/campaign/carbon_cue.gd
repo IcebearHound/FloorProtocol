@@ -31,6 +31,10 @@ func present(c,state: String,near: bool,age: float,mine: bool,delta: float):
 		stamp=state
 		notify="值夜簿" if state=="blank" else Record.marker(state) if not blank else ""
 		until=9. if state=="blank" else 12.
+		# On a resume at the gate, an old letter at the house is not the
+		# thing we are looking at. Physical letterbox focus still wins.
+		if c.public.five_day.event=="D3-05" and preload("res://scripts/campaign/second_handle.gd").available(c.public):
+			notify="绞盘旁的纸牌"
 	if c.game.ui_block or c.failure or c.paused or not c.objective_hud.visible or c.public.five_day.event=="D5-06" or c.game.phase!="playing":
 		hide()
 		return

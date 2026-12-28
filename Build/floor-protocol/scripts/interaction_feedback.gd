@@ -29,6 +29,7 @@ static func campaign(c,key: String) -> Dictionary:
 				data.key=arrows[phase]
 				pressed=HatchEscape.direction()
 			data.support=escape.get("support","")
+			data.guarded=preload("res://scripts/campaign/second_handle.gd").collected(c.public)
 			data.conflict=pressed==-2
 			var held=Input.is_physical_key_pressed(KEY_E) if hold_mode else pressed==phase
 			var wrong=data.conflict or (pressed>=0 and pressed!=phase)

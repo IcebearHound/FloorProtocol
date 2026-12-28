@@ -8,6 +8,7 @@ var w:
 	get: return _world.get_ref() if _world else null
 	set(value): _world=weakref(value)
 var c
+var second_handle=preload("res://scripts/campaign/second_handle.gd").new()
 var props: Node3D
 var cart: CharacterBody3D
 var pedestrian: Node3D
@@ -38,6 +39,7 @@ func setup(world):
 	w.anchor("five_camp_gate","东门绞盘",Space.point(c,"east_gate",Vector3(34,1.1,1.7)),Space.point(c,"east_gate",Vector3(33.1,.05,1.7)))
 	w.anchor("five_camp_track","卡轨的推车",Space.point(c,"east_gate",Vector3(35,1,-1.8)),Space.point(c,"east_gate",Vector3(33.7,.05,-1.8)))
 	w.anchor("five_camp_latch","侧门插销",Space.point(c,"east_gate",SILL),Space.point(c,"east_gate",SILL+Vector3(-1.12,-.97,.21)))
+	second_handle.setup(self)
 	cart=CharacterBody3D.new(); cart.name="BlockedTrolley"; cart.collision_layer=1; cart.collision_mask=9; props.add_child(cart)
 	var shape=CollisionShape3D.new(); shape.shape=BoxShape3D.new(); shape.shape.size=Vector3(.49,.70,.65); shape.position.y=.36; cart.add_child(shape)
 	cart.add_child(w.Assets.instantiate("trolley")); cart.rotation.y=atan2(HANDLE.x,HANDLE.z)
@@ -555,6 +557,7 @@ func visuals(delta: float=0.):
 		fittings=preload("res://scripts/campaign/gate_fittings.gd").new()
 		props.add_child(fittings); fittings.build(self)
 	fittings.sync(self,s,delta)
+	second_handle.update(c)
 	sync_grips(delta)
 
 func dialogue(task: String) -> String:

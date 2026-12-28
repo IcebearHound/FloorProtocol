@@ -448,6 +448,7 @@ func panel(key: String) -> bool:
 	return true
 
 func hint(key: String) -> String:
+	if key==camp.second_handle.KEY: return "[ E ] 取下护腕和纸牌" if camp.second_handle.available(c.public) else ""
 	if key==alley.PAD: return alley.pad_hint()
 	if key=="parcel_desk" and counter_pickup.settled(c):
 		return "[ E ] 抱起包裹" if counter_pickup.can_draw(self) else ""
@@ -710,6 +711,8 @@ func input(event: InputEvent) -> bool:
 		if code==KEY_Q and c.aim()=="five_warm_print":
 			c.handbook.open("print_camera"); return true
 		if code==(KEY_R if c.aim()=="five_patient" else KEY_Q) and medical_care.supports_panel(c.aim()): c.open_panel(c.aim()); return true
+		if code==KEY_E and c.aim()==camp.second_handle.KEY:
+			c.request(camp.second_handle.ACTION,"take",camp.second_handle.KEY); return true
 		if code==KEY_E and c.aim()==underground.tools_line.KEY: c.request("five_well_tools","take",""); return true
 		if code==KEY_E and c.aim()==underground.brace.KEY: c.request("five_hatch_brace","take",""); return true
 		if c.public.five_day.event=="D5-04":
@@ -935,6 +938,9 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_well_lift": underground.lift.request(id,value); return
 	if action=="five_well_repair": underground.repair.request(id,value); return
 	if action=="five_well_aid": underground.aid.request(id,value); return
+	if action==camp.second_handle.ACTION:
+		if station==camp.second_handle.KEY and value=="take": camp.second_handle.take(self,id)
+		return
 	if action=="five_well_tools": underground.tools_line.request(id,value); return
 	if action=="five_hatch_brace": underground.brace.request(id); return
 	if action=="five_refuge":

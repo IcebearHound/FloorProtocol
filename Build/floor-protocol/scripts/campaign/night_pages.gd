@@ -82,6 +82,10 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 		var world=f.get("world",{})
 		marks=preload("res://scripts/campaign/near_callers.gd").mark(world.get("siege",{}),reader)
 		again=float(world.get("false_platform",{}).get("seen",{}).get(reader,0.))>=3.
+	const Handle=preload("res://scripts/campaign/second_handle.gd")
+	var took=Handle.collected(data)
+	var reached=Handle.home_safe(f)
+	var scored=Handle.TOOL in f.get("injury",{}).get("used",[])
 	var result=[]
 	for id in f.get("history",[])+[f.event]:
 		if not START.has(id) or not Rules.catalog().has(id): continue
@@ -93,6 +97,13 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 			"body":START[id] if active else END[id]}
 		for group in definition.get("groups",[]):
 			entry.choice=CHOICES.get(group,{}).get(f.branches.get(group,""),"")
+		if id=="D3-04" and not active and reached:
+			entry.body="她过来了。路边、绞盘、铁门外，\n我见了三次那两道黑杠。"
+		if active and id=="D3-05" and Handle.available(data):
+			entry.body="门里门外，怎么会是同一张脸？\n回去看看。副把手上拴了张纸。"
+		if took and (entry.day==4 or id in ["D3-04","D3-05","D3-06"] or (id=="D5-07" and not marks)):
+			entry["east_tag"]=true
+			entry["tooth"]=scored
 		if marks and entry.day>=5:
 			entry["portraits"]=marks
 			entry["again"]=again

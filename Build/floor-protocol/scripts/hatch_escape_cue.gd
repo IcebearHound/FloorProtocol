@@ -76,6 +76,11 @@ func _draw():
 	if not supported.is_empty():
 		draw_rect(Rect2(cx-72,-21,144,29),DARK)
 		words(Vector2(cx,0),"垫片已撑开" if supported=="tool" else "同伴在拉你",18,DONE)
+	elif data.get("guarded",false):
+		draw_rect(Rect2(cx-84,-21,168,29),DARK)
+		for y in [-12,-6]:
+			for x in [-74,61]: draw_rect(Rect2(cx+x,y,13,3),NOW)
+		words(Vector2(cx,0),"护腕没打滑" if wrong else "护腕挡住了",18,NOW)
 	draw_line(Vector2(cx-81,49),Vector2(cx+81,49),DARK,7)
 	for i in 2:
 		var x=cx+(i-1)*81

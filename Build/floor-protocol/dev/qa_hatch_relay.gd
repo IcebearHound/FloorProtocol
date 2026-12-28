@@ -1,6 +1,7 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Two copies of the full game, same ENet path as a lobby Continue. No fake
 ## pawns, scripted clock, host-side teleport, inventory or pressure changes.
+const Handle=preload("res://scripts/campaign/second_handle.gd")
 const Game=preload("res://dev/qa_isolated_game.gd")
 const Pointer=preload("res://dev/pointer_phone_input.gd")
 var host=false
@@ -22,11 +23,17 @@ func key(code: int,pressed: bool=true,_poll: bool=false):
 func wants_after(_event: String) -> bool: return false
 
 func capture_endpoint(tag: String="endpoint"):
+	# The pin is inserted on the physics tick. Headless shot() has no
+	# post-draw fence; let one complete presentation process the new injury.
+	if tag=="hatch-pin" and DisplayServer.get_name()=="headless":
+		await process_frame
+		await process_frame
 	await shot(tag)
 	if tag=="hatch-pin":
 		var arm=c.five_day.wound_visuals
 		check(arm.local_layers and not is_instance_valid(arm.contact) and arm.fingers.is_visible_in_tree(),"operator keeps the original first-person hand")
 		check(c.interaction_indicator.escape_cue.is_visible_in_tree() and not c.objective_hud.visible,"only operator receives the directional cue")
+		check((is_instance_valid(arm.guard) and arm.guard.is_visible_in_tree() and arm.guard.layers==2)==Handle.collected(c.public),"driver sees only the collected cuff in the arm layer")
 		if rescue:
 			if not await wait_for(func():return c.interaction_indicator.current.get("support","")=="shoulder","victim sees the live shoulder support",10.): return
 			await shot("shoulder"); write("shoulder-seen")
@@ -262,6 +269,7 @@ func operate():
 	await step(6)
 	check(int(c.public.five_day.world.reserve.goods.parts)==stock-1-int(rescue and stock>1),"one pin and only the requested spacer consumed")
 	check(not c.hatch_meter.is_visible_in_tree(),"no pressure gauge in medical care")
+	check(c.public.five_day.injury.get("used",[]).count(Handle.TOOL)==int(Handle.collected(c.public)),"one shared cuff follows the actual pin operator")
 	write("done")
 	await wait_for(func():return game.roster.size()==1,"client leaves cleanly",30.)
 
@@ -322,6 +330,7 @@ func observe_struggle():
 	await shot("holding")
 	check(c.hatch_meter.pads==1 and c.hatch_meter.is_visible_in_tree() and c.public.five_day.injury.actor==1,"guest keeps live pedal while host struggles")
 	check(c.hatch_meter.patient==victim.name_tag and not c.milestone_receipt.visible,"no success tick for being grabbed")
+	check((is_instance_valid(view.guard) and view.guard.is_visible_in_tree() and view.guard.layers==1)==Handle.collected(c.public),"helper sees the same cuff on the other side of the split")
 	check(not view.local_layers and view.fingers.is_visible_in_tree() and not c.interaction_indicator.escape_cue.is_visible_in_tree(),"observer sees the hand but not the operator's keys")
 	var start=me.yaw
 	var points=[]

@@ -71,7 +71,12 @@ func tick(delta: float):
 	if not fresh(id) or not h.usable(id,"five_final_pin"): return
 	var expected=DIRECTIONS[mini(2,int(s.phase))]
 	var correct=pulses[id].value==("hold" if s.mode=="hold" else expected)
-	if not correct: s.progress=maxf(0,float(s.progress)-delta*.5); return
+	if not correct:
+		# The leather stops backsliding. It can't supply effort or
+		# defeat the pressure deadline, even with another hand helping.
+		if not preload("res://scripts/campaign/second_handle.gd").collected(h.c.model.data):
+			s.progress=maxf(0,float(s.progress)-delta*.5)
+		return
 	s.progress=minf(1.5,float(s.progress)+clampf(delta,0,.25)*(1.8 if tool else 1.45 if helping else 1.0))
 	if s.progress<1.5: return
 	s.phase+=1; s.progress=0.0; pulses.erase(id)

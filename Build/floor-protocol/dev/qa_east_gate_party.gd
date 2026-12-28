@@ -45,7 +45,14 @@ class Player extends CharacterBody3D:
 	var traversing=false
 	var inventory=Bag.new()
 	var equipment
+	var pitch=0.
+	var yaw=0.
+	var revive_target=0
+	var crouching=false
+	var captured=false
+	var game
 class Game extends RefCounted:
+	var local_player
 	var players={}
 	var authority=true
 	var pointer=Idle.new()
@@ -130,6 +137,47 @@ func check_lattice():
 					if not bar.origin.is_equal_approx(at) or not is_equal_approx(bar.basis.y.x,stride) or (bar.basis.y.y>0)!=(j%2==1): joined=false
 			check(joined,"both crossed pairs still meet each pair of uprights")
 	gate.pose(row,gate.state(w.camp.KEY).opening)
+
+func face_ticket(p,point):
+	var dir=(point-p.global_position-Vector3.UP*1.64).normalized()
+	p.pitch=asin(dir.y); p.yaw=atan2(-dir.x,-dir.z)
+
+func sign_out(f,state,p1,p2):
+	var extra=w.camp.second_handle
+	f.event="D3-05"; f.holds={}; state.locked=true; state.rescued=true
+	f.world.actors.camp_survivor={"phase":"escaping"}
+	view(); extra.update(c)
+	check(not extra.available(c.public) and extra.hook.collision_layer==0,"an arm offered at the kerb is not proof the woman reached safety")
+	state.rescued=false; f.world.actors.camp_survivor.phase="left"
+	view(); check(not extra.available(c.public),"a deserted kerb after the cut promises no equipment")
+	state.rescued=true
+	view(); extra.update(c)
+	check(extra.hook.visible and extra.hook.collision_layer==4,"only the woman who reached safety could leave something on the handle")
+	var out=extra.hook.global_position
+	p1.position=out+Vector3(1.,-1.,0.)
+	p2.position=out+Vector3(-.2,-1.,1.17)
+	face_ticket(p1,out); face_ticket(p2,out)
+	await physics_frame; await physics_frame
+	w.transact(1,extra.ACTION,"take",extra.KEY)
+	check(not extra.collected(c.public),"a hand on the street side cannot reach round the winch")
+	p2.yaw+=PI
+	w.transact(2,extra.ACTION,"take",extra.KEY)
+	check(not extra.collected(c.public),"the correct range with the wrong gaze is refused")
+	face_ticket(p2,out)
+	p2.downed=true
+	w.transact(2,extra.ACTION,"take",extra.KEY)
+	p2.downed=false
+	w.transact(2,extra.ACTION,"take","compound_gate")
+	check(not extra.collected(c.public),"a downed collector and a request for the wheel cannot claim a gift")
+	var saved=f.duplicate(true)
+	f.event="D4-02"; view()
+	check(extra.available(c.public),"the morning supply run offers a second chance")
+	w.transact(2,extra.ACTION,"take",extra.KEY)
+	check(extra.collected(c.public) and not extra.available(c.public),"second peer takes the only cuff for the crew")
+	var before=c.public.evidence.duplicate(true)
+	w.transact(2,extra.ACTION,"take",extra.KEY)
+	check(c.public.evidence==before and not extra.available(c.model.data),"a stale pickup cannot create a second record")
+	check(saved.world.camp==f.world.camp,"rescue and winding history remain intact")
 
 func run():
 	w.c=c; w.root=Node3D.new(); root.add_child(w.root); c.map=Node3D.new(); w.root.add_child(c.map)
@@ -253,6 +301,7 @@ func run():
 	other.free(); await physics_frame
 	w.transact(1,"five_hold","D3-04/lock","compound_gate"); step(.1)
 	check(state.door_angle>0. and not f.holds.lock.get("jammed",false),"clearing the swing resumes the hinge")
+	await sign_out(f,state,p1,p2)
 	for p in c.game.players.values(): p.free()
 	w.camp.restore(); w.root.free(); c.compound_gates.gates.clear(); c.compound_gates.c=null
 	print("EAST_GATE_PARTY ",checks," checks ",failures.size()," failures")

@@ -1,5 +1,6 @@
 extends RefCounted
 ## Pressure is measured from held input at distinct physical edges, never task flags.
+const Handle=preload("res://scripts/campaign/second_handle.gd")
 const BINDINGS={"hatch_edge":"five_pressure_0","hatch_tools":"five_final_bar","hatch_pin":"five_final_pin"}
 var _world: WeakRef
 var w:
@@ -254,7 +255,10 @@ func effect(task: String,who: Dictionary):
 			s.bar="wedged"; s.holder=0; s.token=""
 			s.grabbed=true; s.grab_started=float(c.model.data.total_time)
 			var p=c.game.players.get(id)
-			if is_instance_valid(p): c.vitals.damage(p,minf(18,maxf(0,p.health-1)))
+			# The tool roll goes with the bar. It never depends on which
+			# connected member took it off the winch two days earlier.
+			var bite=8. if Handle.collected(c.model.data) else 18.
+			if is_instance_valid(p): c.vitals.damage(p,minf(bite,maxf(0,p.health-1)))
 			escape.start(id)
 		"release":
 			s.grabbed=false; s.released=true; s.release_seconds=maxf(0,float(c.model.data.total_time)-float(s.grab_started))
@@ -262,7 +266,9 @@ func effect(task: String,who: Dictionary):
 			c.model.data.five_day.injury["severity"]="需观察的前臂咬伤" if s.release_seconds<10 else "持续拉扯的前臂咬伤"
 			c.model.data.five_day.injury["assisted"]=s.get("escape",{}).get("assisted",false)
 			# The medical handoff retains any material used to open the grasp.
-			c.model.data.five_day.injury["used"]=["撑握垫片"] if s.get("escape",{}).get("tool_spent",false) else []
+			var spent=[Handle.TOOL] if Handle.collected(c.model.data) else []
+			if s.get("escape",{}).get("tool_spent",false): spent.append("撑握垫片")
+			c.model.data.five_day.injury["used"]=spent
 		"latch": s.latched=true; s.bar="installed"; s.holder=0; s.token=""; s.stop=false; s["settle_seconds"]=0.0; pressers={}
 func input(event: InputEvent) -> bool:
 	if c.public.five_day.event!="D5-06" or not event is InputEventKey: return false

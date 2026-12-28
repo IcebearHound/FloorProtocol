@@ -1,11 +1,15 @@
 extends "res://dev/qa_five_day_continuous.gd"
 ## Start at a real hatch boundary. No injected pressure, injury or inventory.
 const Feedback=preload("res://scripts/interaction_feedback.gd")
+const Handle=preload("res://scripts/campaign/second_handle.gd")
 const Items=preload("res://scripts/campaign/physical_items.gd")
 var current_job=""
 
 func route():
 	await fifth_day_refuge_route()
+	if c.public.five_day.event=="D5-07":
+		var spent=c.public.five_day.injury.get("used",[])
+		check(spent.count(Handle.TOOL)==int(Handle.collected(c.public)),"medical handoff notes exactly the cuff that took a bite")
 
 func aim(target: Node3D):
 	await super.aim(target)
@@ -28,6 +32,7 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 	if c.public.five_day.event!="D5-06": return await super.physical(task_id,move_to_station)
 	var w=c.five_day; var h=w.hatch_struggle
 	var before=int(w.preparation.reserve.state().goods.parts)
+	var hp=float(p.health)
 	current_job=task_id
 	var ok=await super.physical(task_id,move_to_station)
 	current_job=""
@@ -77,6 +82,11 @@ func physical(task_id: String,move_to_station: bool=true) -> bool:
 			await step(5)
 			if not check(h.state().pin_spent and int(w.preparation.reserve.state().goods.parts)==before-1 and not Items.owned(c.public,p.peer_id).has("hatch_bar"),"seat consumes one pin and removes the held prop"): return false
 			var wound=w.wound_visuals
+			var protected_arm=Handle.collected(c.public)
+			var loss=8. if protected_arm else 18.
+			print("BITE before=",hp," after=",p.health," guarded=",protected_arm)
+			if not check(is_equal_approx(p.health,maxf(1.,hp-loss)),"guarded and bare bites have different damage floors"): return false
+			if not check(protected_arm==(is_instance_valid(wound.guard) and wound.guard.is_visible_in_tree() and wound.guard.layers==2),"only a collected cuff appears on the patient's own first-person arm"): return false
 			if not check(wound.grip.visible and wound.fingers.is_visible_in_tree() and wound.patient_arm.visible and not c.panel.visible,"the trapped arm is the local player's skinned arm, not a popup"): return false
 			var cloth=wound.rolled
 			var gap_mark=h.fittings.split.global_position
@@ -150,6 +160,12 @@ func test_pull(h) -> bool:
 	partial=float(e.state().progress)
 	key(KEY_LEFT,false,true); await step(8)
 	if not check(not e.fresh(p.peer_id) and is_equal_approx(partial,e.state().progress),"key release stops movement before the heartbeat timeout"): return false
+	key(KEY_DOWN,true,true); await step(12)
+	var covered=Handle.collected(c.public)
+	var resisted=Feedback.campaign(c,c.aim())
+	if not check(resisted.status=="wrong" and resisted.guarded==covered,"wrong direction is still wrong with a cuff"): return false
+	if not check(is_equal_approx(partial,e.state().progress) if covered else e.state().progress<partial,"the leather prevents backsliding but cannot pull for the player"): return false
+	key(KEY_DOWN,false,true); await step(2)
 	if OS.get_environment("FLOOR_PROTOCOL_HATCH_HOLD")!="1": return true
 	key(KEY_H); key(KEY_H,false); await step(3)
 	if not check(e.state().mode=="hold" and e.state().progress==0. and e.state().phase==0,"H changes mode and restarts just this step"): return false
