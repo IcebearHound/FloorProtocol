@@ -287,6 +287,7 @@ func _boot(view: Dictionary):
 	rides.c=self; rides.reset()
 	fence_vault.reset()
 	milestones.reset()
+	game.hud.tasks.clear()
 	task_focus.reset()
 	for p in game.players.values():
 		p.trail_revision=0; p.trail_accepted_at=-1.; p.trail_rejected_at=-1.

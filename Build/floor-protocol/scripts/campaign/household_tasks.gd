@@ -52,6 +52,7 @@ static func act(s,action: String,value: String,who: Dictionary) -> String:
 		if t.get("lamp_fixed",false): return "照明修复已完成。停电后仍需要分配备用电力。"
 		if not t.get("isolated",false) or not t.get("replaced",false): return "必须先隔离并更换熔断片。"
 		t.lamp_fixed=true; t.isolated=false; d.supplies.parts=mini(12,d.supplies.parts+2)
+		s.task_completed.emit("修好楼道照明",id)
 		s.fact("lamp_repair","楼道配电箱 / 现场试灯","按入户配电图隔离、更换并合闸；楼道照明恢复。周师傅留下两份剩余材料。")
 		return "楼道灯亮了。周师傅留下两份余料，后续可用于加固。停电后照明仍会消耗备用电力。"
 	if action=="home_water":
@@ -66,10 +67,12 @@ static func act(s,action: String,value: String,who: Dictionary) -> String:
 		if d.cargo.get("item","")!="water" or not carrying(d,id): return "请让饮水箱的搬运者到厨房工作台入库。"
 		if d.supplies.water>9: return "库存空间不足三份；可先把饮水转入应急箱，或帮助邻居。箱子仍在你手里。"
 		d.cargo={}; t.water_done=true; d.supplies.water+=3
+		s.task_completed.emit("饮水箱已入库",id)
 		return "三份饮水已放进厨房储物架，整箱配额完成。"
 	if action=="home_donate":
 		if d.cargo.get("item","")!="water" or not carrying(d,id): return "请让饮水箱的搬运者到厨房工作台办理转交。"
 		d.cargo={}; t.water_done=true; d.funds+=1
+		s.task_completed.emit("转交社区饮水储备",id)
 		s.fact("water_donation","厨房储物台 / 社区签收","你把未拆封饮水箱转入邻里共用储备，回收 ¥1 运费。此份配额已经使用。")
 		return "饮水箱转入社区储备，¥1 运费退回。本户配额已使用。"
 	if action=="home_load":

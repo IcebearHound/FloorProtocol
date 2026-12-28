@@ -292,6 +292,7 @@ func sign_receipt(v):
 	var pay=Round.payout(data,v.key)+(1 if v.clean else 0)
 	if not Accounts.credit(data,c.member_tokens[id],pay*100,info.title+" · 巡线回执"): return
 	data.watch_round[v.key].paid=true
+	c.model.task_completed.emit(info.title,id)
 	park_record(v)
 	var words="便利店的灯还亮着。值守台已在停电图上标出这条路。记得进店核对手电和小票。" if not v.motor else "西线能走。电源要进站登记，领到后用推车运，别绑在后座上。"
 	if (not v.motor and data.five_day.event!="D1-05") or (v.motor and data.five_day.event!="D2-03"):

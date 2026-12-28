@@ -86,7 +86,7 @@ func hold(p,key: String,delta: float) -> bool:
 	if p.hold_progress>=throw_duration(key):
 		s.wing_relays[key]=true
 		p.hold_progress=0
-		world.game.broadcast(RELAY_NAMES[key]+"已恢复。",4)
+		world.game.task_complete(RELAY_NAMES[key]+"已恢复",p.peer_id)
 		world.game.broadcast_sound("power",RELAY_POS[key])
 		world.game.director.add_pressure(12)
 	return true

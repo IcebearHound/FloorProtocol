@@ -90,6 +90,13 @@ func action(p,request: String,value: String) -> bool:
 	transfer(p,key,item,quantity,direction)
 	return true
 
+func transfer_fuses(p,delta: int):
+	var s=game.state
+	s.team_fuses+=delta
+	var ready=s.team_fuses+int(s.get("fuses_inserted",0))
+	if delta>0 and ready-delta<2:
+		game.task_complete("取回保险丝  %d / 2"%mini(ready,2),p.peer_id)
+
 func transfer(p,key: String,item: String,quantity: int,direction: String) -> bool:
 	if not preload("res://scripts/campaign/physical_items.gd").aimed(p,game.world.targets.get(key,{}).get("area"),4.6) or p.inventory.busy(p) or p.inventory.bag_open: return false
 	if direction=="put" and p.inventory.equipped!=item:
@@ -109,7 +116,7 @@ func transfer(p,key: String,item: String,quantity: int,direction: String) -> boo
 	items[item]=stored-delta
 	p.inventory.counts[item]=held+delta
 	if held+delta==0 and p.inventory.equipped==item: p.inventory.equipped="none"
-	if item=="fuse": game.state.team_fuses+=delta
+	if item=="fuse": transfer_fuses(p,delta)
 	container.revision+=1
 	game.campaign.introduce_items(p.peer_id,[{"key":item,"count":amount,"flow":"pull" if delta>0 else "put"}])
 	game.broadcast_sound("pickup",game.world.targets[key].position)

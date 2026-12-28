@@ -84,6 +84,7 @@ func hold(p,key: String,delta: float) -> bool:
 	if p.hold_progress+.00001<JOBS[key].duration: return true
 	p.hold_progress=0
 	s.facility_done[key]=true
+	game.task_complete(JOBS[key].title,p.peer_id)
 	if key in VALVES and s.has("pump_detents"): s.pump_detents.erase(key)
 	game.broadcast_sound("power",game.world.targets[key].position)
 	game.director.add_pressure(5)
@@ -95,7 +96,7 @@ func hold(p,key: String,delta: float) -> bool:
 		reward=" · 监控线路净化 120 秒"
 	if key=="facility_inlet": game.broadcast("进水已关。去 02 号阀泄压。",2.6)
 	elif key=="facility_outlet": game.broadcast("压力归零。可以合闸了。",2.6)
-	else: game.broadcast(JOBS[key].title+"完成"+reward,5)
+	elif not reward.is_empty(): game.broadcast(JOBS[key].title+"完成"+reward,5)
 	game.log_event("设施任务",key)
 	return true
 

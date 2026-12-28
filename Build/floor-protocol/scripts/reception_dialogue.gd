@@ -290,9 +290,9 @@ func action(p,action_name: String,value: String) -> bool:
 			game.director.add_pressure(20)
 		else:
 			s.visitor_index+=1; game.log_event("访客核验","第 %s 位处理正确"%s.visitor_index)
+			game.task_complete("来访核验  %d / %d"%[s.visitor_index,s.visitor_required],p.peer_id)
 			if s.visitor_index>=s.visitor_required:
 				s.reception_done=true
-				if not Pair.active(s): game.broadcast("本班来访登记已完成。",6)
 		if Pair.active(s):
 			Pair.advance(s,accepted,accepted==valid)
 			if s.reception_done:

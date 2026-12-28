@@ -80,12 +80,14 @@ func on_hold(p,key: String,delta: float) -> bool:
 			s.clean_until=s.elapsed+95
 			s.remaining+=45
 		game.tape_found(key,bonus)
+		game.task_complete("封存录音  %d / %d"%[s.tapes.size(),Tapes.KEYS.size()],p.peer_id)
 		game.log_event("封存录音",key)
 	elif key=="valve":
 		if not s.overheat:
 			game.notify_player(p.peer_id,"回路温度正常。",3)
 			return true
 		s.overheat=false
+		game.task_complete("恢复冷却回路",p.peer_id)
 		s.next_overheat=s.elapsed+game.rng.randf_range(110,150)
 		game.broadcast("冷却恢复，终端耗电回到正常水平。",5)
 		game.log_event("维修完成","冷却回路")
@@ -97,6 +99,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 			game.notify_player(p.peer_id,"身份尚稳定，保留配给。",3)
 			return true
 		s.medical_uses-=1
+		game.task_complete("稳定身份",p.peer_id)
 		p.exposure=maxf(0,p.exposure-50)
 		game.notify_player(p.peer_id,"应急稳定完成。公共配给剩余 %s 份。" % s.medical_uses,4)
 	return true
@@ -187,6 +190,7 @@ func action(p,action_name: String,key: String) -> bool:
 	elif key=="emf":
 		if p.detector: return true
 		p.detector=true
+		game.task_complete("领取感应仪",p.peer_id)
 		p.inventory.begin(p,"interact")
 		game.campaign.introduce_items(p.peer_id,[{"key":"detector","flow":"issue"}])
 	elif key=="coffee":

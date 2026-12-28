@@ -758,6 +758,16 @@ static func settle_rear_photo(model) -> Dictionary:
 	if not available(model.data,task): return {}
 	return _apply_task(model,"D3-05",task,{"id":0,"station":task.station})
 
+# Label the action for teammates who didn't see the interaction. In
+# particular a tick confirms a question was asked, not a caller's identity.
+const TASK_LABELS={
+	"D1-01/wifi_check":"检查住宅网络","D1-01/data_pack":"开通报修流量","D1-01/repair_sms":"联系周师傅报修",
+	"D1-02/question":"询问张阿姨的返程时间","D1-02/pressure":"追问短信中的交代","D1-02/excuse":"婉拒进屋邀请",
+	"D2-04/call":"接听周师傅的电话","D4-02/route":"核对巡查记录和现场监控","D4-02/lure":"试响警报，收回机器狗",
+	"D4-04/signal":"把来客引离住宅","E-02/arrive":"抵达 SAFE-07"
+}
+const UNSAFE_CHOICES=["D1-02/enter","D1-02/accuse","D1-02/speaker","D1-03/open","D2-01/open","D4-01/open","D5-05/cross"]
+
 static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary) -> Dictionary:
 	var f=model.data.five_day; var task_id=str(task.id)
 	f.done[task_id]=true
@@ -768,7 +778,8 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 	if event_id=="D4-02" and task_id in ["food","water"]:
 		message=f.counter_sale.text
 	model.record_activity(current(model.data).title,task.title,int(who.id),str(task.station))
-	if not f.failed and complete(model.data):
+	var finished=not f.failed and complete(model.data)
+	if finished:
 		var next=str(current(model.data).next)
 		f.history.append(event_id)
 		if next=="intake":
@@ -782,6 +793,12 @@ static func _apply_task(model,event_id: String,task: Dictionary,who: Dictionary)
 			model.transition("intake")
 		else: enter(model,next)
 		effects.append("event:"+next)
+	# Commit, not the HUD snapshot, is the common edge for phone, physical
+	# and automatic tasks. An unsafe choice starts a chase, not a success.
+	var path=event_id+"/"+task_id
+	if not f.failed and path not in UNSAFE_CHOICES:
+		var title=catalog()[event_id].title if finished else task.title
+		model.task_completed.emit(TASK_LABELS.get(path,title),int(who.id))
 	return result(true,message,effects)
 
 static func first_order_total(data: Dictionary) -> int:

@@ -112,6 +112,7 @@ func play(key: String,group: StringName=&""):
 		semantic_frame=Engine.get_process_frames(); last_times.action=now
 	var wallet_notify=key=="notify" and group==&"wallet"
 	var time_key="wallet_notify" if wallet_notify else key
+	if group==&"task": time_key="task_complete"
 	var gap=100 if key in ["hover","adjust"] else 70
 	if now-int(last_times.get(time_key,-1000))<gap: return
 	# A slow/reentrant callback can exceed 70 ms without advancing the frame.

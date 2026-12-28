@@ -306,7 +306,7 @@ func restore(p,row: Dictionary) -> bool:
 			if count>=(Storage.limit(item) if item in Storage.ITEMS else 1):
 				notify(id,"背包里这类物品已满。"); return false
 			p.inventory.counts[item]=count+1
-			if item=="fuse": game.state.team_fuses+=1
+			if item=="fuse": game.storage.transfer_fuses(p,1)
 		return true
 	var data=c.model.data; var token=c.member_tokens[id]
 	if item=="spiderbot":

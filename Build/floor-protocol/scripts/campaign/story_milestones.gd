@@ -91,8 +91,7 @@ func tick(view: Dictionary,delta: float,can_present: bool,wallet: Dictionary={})
 		if not gains.is_empty(): text+="\n"+" · ".join(gains.slice(0,3))
 	# An unsafe choice is not an accomplishment. Leave the chase objective
 	# visible and only acknowledge getting everyone back behind the door.
-	if committed and not single.is_empty() and single.event+"/"+single.id in [
-		"D1-02/enter","D1-02/accuse","D1-02/speaker","D1-03/open","D2-01/open","D5-05/cross"]:
+	if committed and not single.is_empty() and single.event+"/"+single.id in Rules.UNSAFE_CHOICES:
 		text=""; remaining=0.
 	if committed and snapshot.event=="D4-01" and snapshot.done.has("open") and not snapshot.done.has("escape"):
 		text=""; remaining=0.

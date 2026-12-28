@@ -304,6 +304,8 @@ func finish_work(id: int,task: Dictionary):
 			p.health=minf(p.max_health(),p.health+12); p.stamina=p.max_stamina(); c.vitals.remember(p)
 			c.model.fact("meal","晚餐票 · 12","票角夹在碗沿上，印着 S-%s。和腕带上的号码一样。配餐员说，明早还得拿这张票来。"%c.model.data.code)
 			c.game.sound.spatial("cloth",p.global_position,-27)
+	var title={"register":"签收保管清单","medical":"入区体检","take":"领取晚餐","eat":"用完晚餐"}
+	c.model.task_completed.emit(title[task.action],id)
 
 func say(id: int,speaker: String,text: String,station: String):
 	c.model.record_dialogue(speaker,text,id,station)

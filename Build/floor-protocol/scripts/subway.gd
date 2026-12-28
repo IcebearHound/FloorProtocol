@@ -107,6 +107,7 @@ func begin(demo: bool=false):
 		game.state.metro.actors.append({"id":i,"skin":skin,"name":name_tag,"claim":peer,"pos":Vector3(-2.8-i*.64,0,48.5+i*2.1),"yaw":0.0,"mode":"waiting","step":0,"verified":"","wait_until":game.state.elapsed+4.0+i,"copy_action":"idle"})
 	if game.state.get("campaign_mode",false): Pulse.create(self)
 	next_train()
+	if not demo: game.task_complete("乘电梯抵达站台")
 	if not game.state.get("campaign_mode",false):
 		game.broadcast("车票背面写着：别跟和你同名的人上车。",5)
 
@@ -181,9 +182,11 @@ func hold(p,key: String,delta: float) -> bool:
 	p.hold_progress=0; p.inventory.begin(p,"interact")
 	if key in FACTS:
 		m.inspected[key]=true
+		game.task_complete("核对列车"+Pass.PARTS[FACTS.find(key)],p.peer_id)
 		game.broadcast_sound("scanner",game.world.targets[key].position)
 	elif key=="metro_register":
 		m.verified["p"+str(p.peer_id)]=true
+		game.task_complete("登记活体签章",p.peer_id)
 		if not m.has("escort"): game.speech.emit_line("p"+str(p.peer_id),p.name_tag,"我的签章办好了。上车前你再对一下。")
 		game.broadcast_sound("scanner",game.world.targets[key].position)
 	elif key.begins_with("person_"):
@@ -193,6 +196,7 @@ func hold(p,key: String,delta: float) -> bool:
 			if not ally.captured and onboard(ally.position):
 				game.notify_player(p.peer_id,"还有队友在车上。请所有人先回到站台，才能放弃本班。",5); return true
 		m.rejected+=1
+		game.task_complete("换乘下一班列车",p.peer_id)
 		game.state.remaining=maxf(0,game.state.remaining-(8 if unsafe_train() else 25))
 		for actor in m.actors:
 			if m.has("escort") or actor.mode=="gone": continue
@@ -209,6 +213,7 @@ func verify(p,speaker: String):
 		var peer=int(speaker.substr(1)); var other=game.players.get(peer)
 		if not other or other.captured or other.hidden: return
 		m.verified[speaker]=true
+		game.task_complete("核验队友签章",p.peer_id)
 		game.speech.emit_line(speaker,other.name_tag,"对，是我。名单和签章都在这儿，看清了再走。")
 		game.notify_player(p.peer_id,other.name_tag+"：活体签章与联机员工登记一致。",5)
 	elif speaker.begins_with("n"):
@@ -219,6 +224,7 @@ func verify(p,speaker: String):
 			var fake=truth.get(id,true)
 			actor.verified="invalid" if fake else "valid"
 			m.verified[speaker]=not fake
+			game.task_complete("核验同行者签章",p.peer_id)
 			game.speech.emit_line(speaker,actor.name,"别查了……我们刚才不是一直在一起吗？" if fake else "查好了？那我跟着你们走，别把我落下。")
 			if fake:
 				actor.mode="flee"; actor.step=0
@@ -267,6 +273,7 @@ func request_depart(p):
 				game.monsters.begin_execution(ally,source,{"key":skin,"kind":"borrower","serial":9000+ally.peer_id})
 	else:
 		m.stage="departing"
+		game.task_complete("全员登车，列车发车",p.peer_id)
 		if game.state.get("campaign_mode",false): closed_doors_receipt=verified_departure()
 		if m.has("escort"):
 			game.speech.emit_line("n"+str(m.escort),"林护士","手给我。绷带松了。")

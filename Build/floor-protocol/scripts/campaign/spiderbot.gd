@@ -200,6 +200,7 @@ func transact(id: int,value: String,station: String):
 			if s.paid: c.send_message(id,"检修报告已结算，不会重复领奖。"); return
 			if s.checked.size()!=2 or s.packed or actor.position.distance_to(dock())>.85: c.send_message(id,"先检修两处继电器，再把机器狗驶回充电座。"); return
 			s.paid=true; c.model.data.funds+=8; c.model.data.supplies.parts+=1
+			c.model.task_completed.emit("窗外检修报告已交付",id)
 			if not c.model.data.has("wallet_log"): c.model.data.wallet_log=[]
 			c.model.data.wallet_log.append({"day":c.public.day,"delta":8,"balance":c.model.data.funds,"title":"窗外检修报告"})
 			if c.model.data.wallet_log.size()>100: c.model.data.wallet_log.pop_front()

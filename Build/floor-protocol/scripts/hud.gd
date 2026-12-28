@@ -12,6 +12,7 @@ const FACILITY_RECAPTURE_AREA=Rect2(645,764,150,48)
 
 var backpack=preload("res://scripts/backpack_panel.gd").new()
 var recorder=preload("res://scripts/shift_recorder.gd").new()
+var tasks=preload("res://scripts/task_transition.gd").new()
 var achievements=preload("res://scripts/achievement_layer.gd").new()
 var game: Node
 var canvas: Frame
@@ -51,6 +52,7 @@ func _ready():
 	backpack.hud=self
 	recorder.install(self)
 	achievements.install(self)
+	tasks.install(self)
 	layer=4
 	survival_overlay=preload("res://scripts/survival_overlay.gd").new()
 	survival_overlay.game=game
@@ -122,6 +124,7 @@ func fit_canvas():
 	canvas.fit(game.phase in ["playing","result"])
 
 func show_menu():
+	tasks.clear()
 	fit_canvas()
 	recorder.clear()
 	clear_menu()
@@ -135,6 +138,7 @@ func show_menu():
 	if is_instance_valid(game.menu_stage): game.menu_stage.present(self)
 
 func show_game():
+	tasks.clear()
 	fit_canvas()
 	recorder.clear()
 	clear_menu()
@@ -379,6 +383,9 @@ func _unhandled_key_input(event: InputEvent):
 		get_viewport().set_input_as_handled()
 
 func notify(message: String,duration: float=4):
+	if message.begins_with(tasks.PREFIX):
+		if game.phase=="playing": tasks.enqueue(message)
+		return
 	if notice!=message or Time.get_ticks_msec()/1000.0>notice_until: game.sound.ui_notice(message)
 	notice=message
 	notice_until=Time.get_ticks_msec()/1000.0+duration

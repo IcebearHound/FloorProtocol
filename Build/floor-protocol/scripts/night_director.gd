@@ -358,6 +358,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 		return true
 	if key=="archive" and not s.archive_done and p.hold_progress>=(preload("res://scripts/campaign/double_entry.gd").DRAW_TIME if s.has("double_entry") else 3.):
 		s.archive_done=true
+		game.task_complete("取出封存档案",p.peer_id)
 		s.case_carrier=p.peer_id
 		s.case_last_owner=p.peer_id
 		s.case_pos=p.position
@@ -370,6 +371,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 	elif key=="dossier" and s.case_ground and p.hold_progress>=.8:
 		s.case_ground=false
 		s.case_carrier=p.peer_id
+		game.task_complete("找回遗落的档案",p.peer_id)
 		if s.case_last_owner!=p.peer_id: s.case_handoffs+=1
 		s.case_last_owner=p.peer_id
 		update_case_target()
@@ -390,6 +392,7 @@ func on_hold(p,key: String,delta: float) -> bool:
 			s.case_ground=false
 		if not s.elevator_called:
 			s.elevator_called=true
+			game.task_complete("档案入柜，电梯已呼叫",p.peer_id)
 			s.elevator_ready_at=s.elapsed+(Car.TRAVEL if Car.called(s) else 18.)
 			if Car.called(s): game.broadcast_sound("switch",game.world.targets.exit.position)
 			if not s.get("campaign_mode",false): game.broadcast("电梯将在 18 秒后抵达。档案已安全入柜；接回队友，准备最终核验。",7)

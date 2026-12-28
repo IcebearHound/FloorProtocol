@@ -262,6 +262,7 @@ func _ready():
 	boot_trace.mark("gameplay_services")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("核对值班记录",96)
 	campaign=load("res://scripts/campaign/chapter_director.gd").new(); campaign.name="Campaign"; campaign.game=self; add_child(campaign)
+	campaign.model.task_completed.connect(task_complete)
 	boot_trace.mark("chapter")
 	if has_meta("boot_loader"): await get_meta("boot_loader").step("准备交班",98)
 	add_child(campaign_loading); campaign_loading.setup(self)
@@ -1496,7 +1497,10 @@ func _tick_players(delta):
 			if expedition.on_hold(p,key,delta): continue
 			if key in ["charge","rescue"]:
 				p.hold_progress+=delta
-				if key=="charge": p.battery=minf(100,p.battery+delta*(24 if p.role==2 else 18))
+				if key=="charge":
+					var low=p.battery<45
+					p.battery=minf(100,p.battery+delta*(24 if p.role==2 else 18))
+					if low and p.battery>=45: task_complete("终端电量恢复至安全线",p.peer_id)
 				if key=="rescue" and p.hold_progress>=(2.5 if p.role==0 else 4):
 					for other in players.values():
 						if other.captured: release_player(other)
@@ -1589,6 +1593,7 @@ func _action(id: int,action: String,value: String):
 			p.inventory.counts.fuse-=1; state.team_fuses-=1; state["fuses_inserted"]=int(state.get("fuses_inserted",0))+1
 			if p.inventory.counts.fuse==0: p.inventory.equipped="none"
 			state.fuses_installed=state.fuses_inserted>=2; p.inventory.begin(p,"interact")
+			task_complete("安装保险丝  %d / 2"%state.fuses_inserted,id)
 			broadcast_sound("battery_insert",world.targets.power.position)
 			campaign.introduce_items(id,[{"key":"fuse","flow":"fit","n":state.fuses_inserted}])
 		"repair_digit":
@@ -1607,6 +1612,7 @@ func _action(id: int,action: String,value: String):
 				state.repair_step+=1
 				if state.repair_step>=3:
 					state.power_done=true
+					task_complete("恢复主配电",id)
 					broadcast_sound("work",world.targets.power.position)
 					log_event("任务完成","配电校准")
 			else:
@@ -1796,7 +1802,7 @@ func release_player(p):
 	p.target_pos=p.position
 	p.last_safe=p.position
 	p.velocity=Vector3.ZERO
-	broadcast("%s 的临时身份已恢复。" % p.name_tag,5)
+	task_complete("救回同伴 · "+p.name_tag)
 	log_event("救援完成",p.name_tag)
 
 func finish(success: bool,reason: String):
@@ -1859,6 +1865,14 @@ func log_event(kind: String,message: String):
 func notify_player(id: int,message: String,duration: float=4):
 	if id==multiplayer.get_unique_id(): hud.notify(message,duration)
 	elif not practice: _message.rpc_id(id,message,duration)
+
+# The reliable room message reaches admitted peers once. Keep completions
+# out of snapshots: loading a save or reconnecting must not replay old tasks.
+func task_complete(result: String,actor: int=0):
+	if not authority or phase!="playing" or result.is_empty(): return
+	var by=""
+	if roster.size()>1 and roster.has(actor): by=str(roster[actor].name)
+	broadcast(hud.tasks.message(result,by),2.)
 
 func broadcast(message: String,duration: float=5):
 	hud.notify(message,duration)

@@ -28,6 +28,7 @@ const NEIGHBOR_REQUESTS=[
 	["替 203 换一组电池","老何的收音机恢复后会记下救援联络频道。","battery","water"]]
 var data={}
 var error=""
+signal task_completed(result: String,actor: int)
 signal deposit_changed
 var deposit={}
 var save_path=SAVE:
@@ -215,7 +216,12 @@ func _record_history(kind: String,speaker: String,body: String,actor: int,statio
 
 func act(action: String,value: String="",who: Dictionary={}) -> String:
 	var before_funds=int(data.funds)
+	var job=Jobs.state(data,value) if action=="job_visit" else Civic.state(data,value) if action=="civic_visit" else {}
+	var was_paid=job.get("paid",false)
 	var response=_act(action,value,who)
+	if not was_paid and job.get("paid",false):
+		var spec=Jobs.JOBS[value] if action=="job_visit" else Civic.JOBS[value]
+		task_completed.emit(spec.title,int(who.get("id",0)))
 	if int(data.funds)!=before_funds:
 		if not data.has("wallet_log"): data.wallet_log=[]
 		data["wallet_serial"]=int(data.get("wallet_serial",0))+1
@@ -283,6 +289,7 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		if not spend(request[2]): return "共用物资里缺少所需用品。"
 		data.supplies[request[3]]+=2 if index==2 else 1
 		data.flags["help_%s"%index]=true
+		task_completed.emit("帮助"+str(profile[0]),int(who.get("id",0)))
 		if index==2:
 			Household.ready(self); data.home_tasks.lamp_fixed=true; data.home_tasks.isolated=false
 		if index not in data.saved_neighbors: data.saved_neighbors.append(index)
@@ -338,13 +345,16 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		if value not in ["register","medical","meal"]: return "请依指示前往登记、体检或餐厅。"
 		if flag(value): return "这项已经办好了，凭证请收好。"
 		data.flags[value]=true
+		task_completed.emit({"register":"入区登记","medical":"入区体检","meal":"领取晚餐"}[value],int(who.get("id",0)))
 		if value=="register": fact("receipt","SAFE-07 接待","登记号 S-%s；保管箱 B-07，清单可取回；陈医生当班，南侧为备用维护出口。"%data.code)
 		if value=="medical": data.health=Progression.health(data); fact("medic","陈医生 / 体检签名","体检完成。明日陈医生 08:00–09:00 在隔离区复诊，公共区由林护士负责。")
 		if value=="meal": fact("meal","餐厅配餐单","本批 12 人，含你们与转运邻居。明早凭同批名单核对；寝室今晚由独立门禁守护。")
 		return {"register":"登记号 S-%s，东西存 B-07，按清单可以取回。陈医生今天当班。南侧还有一道维护出口，位置先记着。"%data.code,"medical":"伤口处理好了，今晚好好休息。我明早八点到九点在隔离区复诊，公共区有事找林护士。","meal":"这一批十二个人，名单对上了。给，热的，小心烫。配餐单自己收着，明早还按这张核对。寝室今晚有独立门禁，可以睡个整觉。"}[value]
 	if action=="sleep" and stage=="intake":
 		if not flag("register") or not flag("medical") or not flag("meal"): return "先完成登记、体检和用餐，再到寝室休息。"
-		transition("safe_night"); return "门禁落了锁，走廊有人值守。今晚可以安心睡觉了。"
+		transition("safe_night")
+		task_completed.emit("全员入住寝室",0)
+		return "门禁落了锁，走廊有人值守。今晚可以安心睡觉了。"
 	if action=="wake" and stage=="safe_night":
 		var heard="我是陈医生。把门开一点，我只看一眼。" if not has_fact("line_brake") else "我是陈医生。把门开一点。夏禾，你也在里面吧？"
 		fact("morning_knock","08:20 · 寝室门外","门把手压了下去。有人贴着门说：「"+heard+"」")
@@ -355,16 +365,21 @@ func _act(action: String,value: String="",who: Dictionary={}) -> String:
 		if value in ["list","withdraw"]:
 			# This is a shared counter. A second interaction cannot change the first decision.
 			if not has_fact("morning_list"):
+				task_completed.emit("核对早餐名单",int(who.get("id",0)))
 				var left=value=="list"
 				var note="第十三份留在台上。我在碗底画了一个圈。" if left else "我请她收走第十三份，把那张餐票夹进登记副联。"
 				fact("morning_list","早餐纸质名单","配餐数从 12 改为 13，新增的人却使用了你的登记号 S-%s。"%data.code+note)
 				fact("morning_bowl" if left else "morning_stub","第十三份",note)
-		elif value=="log": fact("morning_log","独立医务门禁记录","08:20 陈医生正在隔离区内签入，与寝区门外的自我介绍冲突。")
+		elif value=="log":
+			if not has_fact("morning_log"): task_completed.emit("核对医务门禁记录",int(who.get("id",0)))
+			fact("morning_log","独立医务门禁记录","08:20 陈医生正在隔离区内签入，与寝区门外的自我介绍冲突。")
 		elif value=="alarm":
 			if not has_fact("morning_list") or not has_fact("morning_log"): return "先核对早餐名单与独立医务门禁。"
 			if has_fact("morning_bowl"): fact("morning_return","值守台 · 失物登记","08:20，我还在寝室。值守台的录像里，我已经端走了画着圈的碗。")
 			elif has_fact("morning_stub"): fact("morning_return","值守台 · 餐票存根","值守台把录像发了过来。08:20，有人拿着我的餐票。可它还夹在我的登记副联里。")
-			transition("facility"); return "收到，名单和门禁记录我都看到了。隔离区的锁已经失效，我们正组织撤离。请帮忙恢复供电，核清要走的人。你们的东西还在 B-07。"
+			transition("facility")
+			task_completed.emit("向值守台报告异常",int(who.get("id",0)))
+			return "收到，名单和门禁记录我都看到了。隔离区的锁已经失效，我们正组织撤离。请帮忙恢复供电，核清要走的人。你们的东西还在 B-07。"
 		return SAFE07_TRANSCRIBED
 	return "现在还不能这样做。"
 

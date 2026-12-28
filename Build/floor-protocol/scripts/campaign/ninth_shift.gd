@@ -89,6 +89,7 @@ static func step(g,p,delta: float) -> bool:
 	s.erase("missed_09")
 	g.broadcast_sound("foil_press",g.world.targets[key].position)
 	g.log_event("九号替班",p.name_tag)
+	g.task_complete("签下九号替班单",p.peer_id)
 	g.campaign.facility_story.checkpoint()
 	return true
 

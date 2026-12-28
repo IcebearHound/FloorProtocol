@@ -62,6 +62,7 @@ func action(p,action_name: String,value: String) -> bool:
 	if action_name=="read_order":
 		if game._near(p,"order_note_"+str(index),3):
 			p.inventory.begin(p,"interact")
+			if not job.seen: game.task_complete("抄录检修记录 · "+NAMES[index],p.peer_id)
 			job.seen=true
 			game.log_event("检修记录",NAMES[index]+" / "+p.name_tag)
 			game.notify_player(p.peer_id,NAMES[index]+" · "+clue(index)+" · 已抄入手机 / 值班簿",7)
@@ -113,7 +114,7 @@ func complete(index: int,p):
 	if job.done: return
 	job.done=true
 	game.state.orders_done+=1
-	if not game.state.has("double_entry"): game.broadcast("检修完成 / "+NAMES[index]+"。",4)
+	game.task_complete("还原 06 号底片" if Pair.active(game.state) else NAMES[index],p.peer_id)
 	game.broadcast_sound("click",CONSOLES[index])
 	game.log_event("底片冲印" if Pair.active(game.state) else "工单完成",("06 / "+game.state.double_entry.stamp if Pair.active(game.state) else NAMES[index])+" / "+p.name_tag)
 	game.director.add_pressure(7)

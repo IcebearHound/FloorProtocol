@@ -25,6 +25,7 @@ static func hold(g,p,delta: float):
 	p.hold_progress=0.
 	p.station_latched=true
 	g.state.medical_uses-=1
+	g.task_complete("急救站处置",p.peer_id)
 	apply(g,p,DOSE)
 	g.broadcast_sound("click",g.world.targets[KEY].position)
 

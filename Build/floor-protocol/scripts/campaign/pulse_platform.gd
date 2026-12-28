@@ -72,6 +72,7 @@ func observe(s,dt: float):
 		if focus(id,k,m.cycle,dt)<LOOK: continue
 		gaze.erase(id)
 		m.inspected[k]=true
+		s.game.task_complete("核对列车"+Pass.PARTS[Pass.FIELDS.find(k)],id)
 		s.game.broadcast_sound("scanner",s.game.world.targets[k].position)
 
 static func take(s,p,a,dt: float):
@@ -83,6 +84,7 @@ static func take(s,p,a,dt: float):
 	p.hold_progress=0.
 	# An echo even copies the short beat on the original registration slip.
 	a.sample=m.reference.duplicate() if s.truth[a.id] else [14,36,58,80]
+	s.game.task_complete("采集脉搏样本",p.peer_id)
 	s.game.broadcast_sound("recorder_arm",a.pos+Vector3.UP*1.26)
 	var count=m.actors.filter(func(other): return not other.sample.is_empty()).size()
 	if count<=2:
@@ -125,6 +127,7 @@ static func issue(s,p,request: String):
 		if serial(m,a.id)!=request or m.escort==a.id: continue
 		if a.sample.is_empty() or a.mode!="waiting" or not aimed(s,p,key(a.id),RANGE): return
 		m.escort=a.id; m.issued+=1
+		s.game.task_complete("交付同行票根",p.peer_id)
 		s.game.broadcast_sound("pickup",a.pos+Vector3.UP*1.24)
 		s.game.speech.emit_line("n"+str(a.id),a.name,"你先上。我跟着你。")
 		return

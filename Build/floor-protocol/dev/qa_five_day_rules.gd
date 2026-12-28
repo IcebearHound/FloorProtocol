@@ -28,7 +28,28 @@ func execute(model,task_id: String,actor: int=1) -> Dictionary:
 		for i in ceili(float(task.seconds)/.25): Rules.hold_tick(model,.25,inputs)
 	return Rules.act(model,model.data.five_day.event,task_id,who)
 
+func task_receipts():
+	var m=fresh()
+	var receipts=[]
+	m.task_completed.connect(func(label,actor): receipts.append([label,actor]))
+	for key in Rules.TASK_LABELS.keys()+Rules.UNSAFE_CHOICES:
+		var tasks=Rules.catalog()[key.get_slice("/",0)].tasks
+		check(tasks.any(func(t): return t.id==key.get_slice("/",1)),"task receipt has an authored source "+key)
+	var who={"id":2,"station":"civic_security"}
+	m.act("civic_visit","security",who)
+	m.act("civic_visit","security",who)
+	check(receipts.is_empty(),"accepting and checking an unfinished job are silent")
+	m.data.civic_jobs.security.step=2
+	m.act("civic_visit","security",who)
+	m.act("civic_visit","security",who)
+	check(receipts==[[State.Civic.JOBS.security.title,2]],"one team receipt at handoff, even on a repeat visit")
+	receipts.clear()
+	m.transition("morning")
+	for key in ["alarm","list","list","log","log","alarm"]: m.act("morning",key,who)
+	check(receipts.size()==3 and m.data.stage=="facility","only first copies and successful alarm count")
+
 func run():
+	task_receipts()
 	var m=fresh()
 	for path in Rules.ACTION_WORDS:
 		var scene=path.get_slice("/",0); var action=path.get_slice("/",1)
@@ -99,6 +120,8 @@ func run():
 
 func golden_path(branch: String,count: int):
 	var m=fresh(); var actions=0
+	var receipts=[]
+	m.task_completed.connect(func(label,actor): receipts.append([label,actor]))
 	while Rules.active(m.data) and actions<280:
 		var event=str(m.data.five_day.event); var choices=Rules.tasks(m.data)
 		var chosen={}
@@ -127,7 +150,13 @@ func golden_path(branch: String,count: int):
 			world.actors={"group_a":{"phase":"left"},"group_b":{"phase":"left"},"group_c":{"phase":"leaving"}}
 			check(not Rules.act(m,event,chosen.id,who).ok,"two of three leaving is not safe")
 			world.actors.group_c.phase="left"
+		receipts.clear()
 		var result=Rules.act(m,event,chosen.id,who)
+		var path=event+"/"+chosen.id
+		if path in Rules.UNSAFE_CHOICES:
+			check(receipts.is_empty(),"unsafe choice never earns a success cue: "+path)
+		else:
+			check(receipts.size()==1 and receipts[0][1]==who.id and not receipts[0][0].is_empty(),"one credited completion: "+path)
 		check(result.ok,"path "+branch+" n="+str(count)+" "+event+"/"+chosen.id+" "+result.text)
 		if not result.ok: break
 		var pending=str(m.data.five_day.event) in ["D1-01","D2-01","D3-01","D4-01"]

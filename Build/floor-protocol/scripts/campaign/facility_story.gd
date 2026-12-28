@@ -66,6 +66,7 @@ func hold(p,key: String,delta: float) -> bool:
 	if key=="campaign_manifest":
 		if not game.state.get("campaign_manifest",false):
 			game.state.campaign_manifest=true
+			game.task_complete("核对转运原始名单",p.peer_id)
 			var finding="转运名单核对完毕，%s 条证据已归档。"%chapter.public.evidence.size()
 			if chapter.public.evidence.has("morning_bowl"): finding="我画的圈。连衣服也和我一样。"
 			elif chapter.public.evidence.has("morning_stub"): finding="另一半餐票……连我的床号都填上了。"
@@ -75,6 +76,7 @@ func hold(p,key: String,delta: float) -> bool:
 		if game.state.get("campaign_help",false): game.notify_player(p.peer_id,"邻居已经完成这次支援，物资留在 B-07。",4); return true
 		if chapter.public.saved_neighbors.is_empty(): game.notify_player(p.peer_id,"这里没有你曾接纳的熟人。备用出口的资料仍可从档案室取得。",5); return true
 		game.state.campaign_help=true; game.state.remaining+=60+15*chapter.public.saved_neighbors.size()
+		game.task_complete("联系邻居支援",p.peer_id)
 		game.state.containers.supply_campaign.items.aid=mini(10,game.state.containers.supply_campaign.items.aid+chapter.public.saved_neighbors.size())
 		game.broadcast("邻居接通了后方，接应会多等一会儿。急救用品已放进 B-07。",8)
 	elif key=="campaign_service":
@@ -84,6 +86,7 @@ func hold(p,key: String,delta: float) -> bool:
 				game.notify_player(p.peer_id,"接应已经核实。先救回并叫齐所有同伴，在泵房维护口集合。",6); return true
 		game.state.campaign_route="maintenance"; chapter.model.data.route="maintenance"
 		game.subway.begin(true)
+		game.task_complete("从维护出口撤至站台",p.peer_id)
 	checkpoint()
 	return true
 
