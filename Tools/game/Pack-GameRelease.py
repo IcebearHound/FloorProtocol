@@ -103,6 +103,10 @@ def assemble(options, limit=DEFAULT_PART_BYTES):
     if not re.fullmatch(r'[0-9a-f]{40}', options.commit):
         raise ValueError('Use the full tested source commit')
     verify = runpy.run_path(str(Path(__file__).with_name('Verify-GamePackage.py')))
+    license_source = Path(__file__).resolve().parents[2] / 'LICENSE'
+    player_license = player / 'licenses/FloorProtocol-LICENSE.txt'
+    if not player_license.is_file() or player_license.read_bytes() != license_source.read_bytes():
+        raise ValueError('Missing or stale Floor Protocol license in the player notices')
     entries = set()
     features, embedded = verify['packed_identity'](pack, entries=entries)
     if 'five-day-original-v6-preview' not in features:

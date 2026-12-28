@@ -29,6 +29,7 @@ NOTICES = {
 
 
 def sources(project, engine):
+    yield Path(__file__).resolve().parents[2] / "LICENSE", "FloorProtocol-LICENSE.txt"
     for path, name in NOTICES.items():
         yield project / path, name
     for folder, pattern, prefix in (
