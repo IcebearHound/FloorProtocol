@@ -6,6 +6,8 @@ const FIELD=Vector2(420,300)
 const CENTRE=FIELD*.5
 const DROPS=preload("res://shaders/eaves_rain.gdshader")
 const EAVES=preload("res://assets/audio/registry_rain/eaves.ogg")
+# Stagger the samples so they cross a straight eave one at a time.
+const SKY_SAMPLES=[Vector3.ZERO,Vector3(1.6,0,.65),Vector3(-.65,0,1.6),Vector3(-1.6,0,-.65),Vector3(.65,0,-1.6)]
 # Rain intensity and residual surface water, in story time.
 const FRONT={
 	"D1-05":Vector2(.53,.81),
@@ -39,7 +41,8 @@ var rain=0.
 var grade=-1
 var drop_count=0
 var grid_ms=0.
-var listening=false
+var cover=0.
+var probe_wait=0.
 var origin=Vector3.ZERO
 
 func mount(chapter):
@@ -78,7 +81,7 @@ func mount(chapter):
 		tile.set_shader_parameter("map_origin",origin)
 		tile.set_shader_parameter("dressed",true)
 		tile.set_shader_parameter("wetness",0.)
-	set_process(false)
+	set_physics_process(false)
 
 func forecast() -> Vector2:
 	return FRONT.get(c.public.get("five_day",{}).get("event",""),Vector2.ZERO)
@@ -202,13 +205,14 @@ func set_front(air: ShaderMaterial,lights,conditions: Vector2,street: float):
 	if not batch.visible:
 		patter.stop()
 		patter.volume_db=-70.
-		set_process(false)
+		probe_wait=0.
+		set_physics_process(false)
 		return
 	grade=-1
 	set_budget()
 	batch.material_override.set_shader_parameter("evening",street)
 	if not patter.playing: patter.play()
-	set_process(true)
+	set_physics_process(true)
 
 func set_budget():
 	var value=clampi(int(c.game.graphics_quality),0,2)
@@ -222,11 +226,30 @@ func outside(at: Vector3) -> bool:
 	var cell=Vector2i(((Vector2(at.x-origin.x,at.z-origin.z)+CENTRE)*2.).floor())
 	return Rect2i(Vector2i.ZERO,exposed.get_size()).has_point(cell) and exposed.get_pixelv(cell).r>.1
 
-func _process(delta):
+func overhead_cover(at: Vector3) -> float:
+	# The visual mask includes whole garden meshes. Only solid overhead
+	# surfaces muffle the loop; one branch or a wall beside us is negligible.
+	var space=get_world_3d().direct_space_state
+	var ray=PhysicsRayQueryParameters3D.new()
+	ray.collision_mask=9
+	var hits=0
+	for offset in SKY_SAMPLES:
+		ray.from=at+Vector3.UP*1.45+offset
+		ray.to=ray.from+Vector3.UP*14.
+		if not space.intersect_ray(ray).is_empty(): hits+=1
+	return smoothstep(.2,1.,float(hits)/SKY_SAMPLES.size())
+
+func _physics_process(delta):
 	if not is_instance_valid(c) or not is_instance_valid(c.game.local_player): return
 	set_budget()
 	var at=c.game.local_player.global_position
-	listening=outside(at)
-	var silent=c.paused or c.failure or c.map_kind!="home" or at.y-origin.y< -1.7
-	var target=-70. if silent else lerpf(-18.,-10.,rain)-(0. if listening else 12.)
-	patter.volume_db=move_toward(patter.volume_db,target,delta*38.)
+	var depth=origin.y-at.y
+	var target=-70.
+	probe_wait-=delta
+	if not c.paused and not c.failure and c.map_kind=="home" and depth<1.7:
+		if probe_wait<=0.:
+			cover=overhead_cover(at)
+			probe_wait=.12
+		var level=lerpf(-30.,-23.,rain)-6.*cover
+		target=lerpf(level,-70.,smoothstep(.6,1.7,depth))
+	patter.volume_db=lerpf(patter.volume_db,target,1.-exp(-2.2*delta))
