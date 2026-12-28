@@ -12,11 +12,22 @@ func run():
 	var album=layer.album
 	if not is_instance_valid(album): push_error("album not opened"); quit(1); return
 	check(album.visible and game.hud.modal=="achievements","room covered")
+	check(not album.rows[5].visible and album.selected()=="cup","only five records on the first page")
+	await key(KEY_UP)
+	check(album.selected()=="pizza","up wraps to the last visible stamp")
+	await key(KEY_DOWN)
+	check(album.selected()=="cup","down wraps to the first stamp")
 	await shot("fresh")
 	await key(KEY_DOWN)
 	check(album.row==1 and album.label("signature")=="封存 · 值班簿","sealed before signing")
 	await click(album.tabs[1])
 	check(album.page==1 and rain_beats.is_empty(),"tab does not strike the glass")
+	check(album.rows[5].visible and album.selected()=="line","all six records available on the second page")
+	await key(KEY_LEFT)
+	await key(KEY_LEFT)
+	await key(KEY_UP)
+	check(album.selected()=="home","last page ends on the final record")
+	await click(album.tabs[1])
 	await shot("hint")
 	await key(KEY_ESCAPE)
 	check(game.hud.modal.is_empty() and stage.navigation.panel.is_visible_in_tree(),"back to rail")
@@ -66,10 +77,10 @@ func run():
 			await click(button); await frames(16)
 			album=layer.album
 			if is_instance_valid(album):
-				check(album.page==2 and album.row==0 and not album.answered,"fresh thirteenth form")
+				check(album.page==2 and album.selected()=="callback" and not album.answered,"fresh callback form")
 				await create_timer(7.2).timeout
 				await shot("operator")
-				check(album.answered and game.display_name in album.accessibility_name,"thirteenth form answers only after waiting")
+				check(album.answered and game.display_name in album.accessibility_name,"callback form answers only after waiting")
 				await key(KEY_Q)
 				check(not album.answered and game.display_name not in album.accessibility_name,"turning the page breaks the call")
 				check(album.page==1 and c.paused and c.panel_body.find_child("WatchBreak",true,false).is_visible_in_tree(),"album keeps the same pause tab")

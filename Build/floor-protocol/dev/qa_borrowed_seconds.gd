@@ -148,7 +148,7 @@ func examine():
 	frames(124)
 	print("SECONDS focus=",clock.focus," stop=",clock.stop_at," day=",f.event," seen=",air.clear," open=",air.open_air," quiet=",clock.quiet(f)," voice=",clock.Voice.active_players," duck=",fx.music_duck_left)
 	if not check(clock.stop_at>=0,"watching the real clock triggers without zoom or a task"): return
-	check(c.paper_ghost.local_scare(c.five_day.rain),"the resident is unavailable for multiplayer pranks")
+	check(c.slap.local_scare(c.five_day.rain),"the resident is unavailable for multiplayer pranks")
 	until(.12)
 	var pin=room.second_hand.rotation.z
 	var before=clock.time
@@ -180,7 +180,7 @@ func examine():
 	check(clock.returned==7 and is_equal_approx(room.second_hand.rotation.z,-TAU*(mark+7)/60.),"the hand pays back exactly seven detents")
 	until(11.8)
 	check(rain.wait>26. and clock.stop_at<0 and not clock.glass.visible,"shares recovery and leaves a dry pane")
-	check(not c.paper_ghost.local_scare(c.five_day.rain),"pranks are available again after the pane dries")
+	check(not c.slap.local_scare(c.five_day.rain),"pranks are available again after the pane dries")
 	frames(1900)
 	check(clock.stop_at<0 and clock.encountered and fx.hush<.001 and fx.drone.pitch_scale==lamp_pitch and is_equal_approx(fx.music_a.volume_db,fx.music_selection().db),"no repeat on a continuous stare or stranded mix")
 	check(still==c.public and original==Vector2(room.hour_hand.rotation.z,room.minute_hand.rotation.z),"no story, evidence, inventory, or phone time writes")
@@ -227,13 +227,13 @@ func examine():
 	game.ui_block=true; frames(145)
 	check(clock.focus==0. and air.muted,"no stare through the phone")
 	game.ui_block=false
-	var ghost=c.paper_ghost
-	var play=ghost.play
-	ghost.play={"actor":2,"mark":p.peer_id}
+	var slap=c.slap
+	var play=slap.play
+	slap.play={"actor":2,"mark":p.peer_id}
 	check(not clock.quiet(f),"a prank already aimed here gets the room first")
-	ghost.play={"actor":2,"mark":3}
+	slap.play={"actor":2,"mark":3}
 	check(clock.quiet(f),"a prank between other residents stays private")
-	ghost.play=play
+	slap.play=play
 	f.done.ask=true
 	frames(164)
 	check(clock.stop_at<0,"yield to the caller at the door")

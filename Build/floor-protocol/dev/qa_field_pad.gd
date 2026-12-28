@@ -41,7 +41,7 @@ class Chapter extends Node:
 	var modal_key=""
 	var life_view={"sleeping":false}
 	var public={"five_day":{"event":"D1-01"}}
-	var paper_ghost={"reported":false}
+	var slap={"reported":false,"suggested":false}
 	var handbook={"page":"home","phone":{"camera_app":null}}
 	var rides={"riders":{}}
 	var dialogue_audio={"replay":{"active":false}}
@@ -231,15 +231,21 @@ func run():
 	check(game.taps.slice(-2)==[KEY_B,KEY_B],"RB opens the right pack, never spends a battery")
 	tap(JOY_BUTTON_DPAD_RIGHT); await settle()
 	check(game.taps[-1]==KEY_G,"field drop uses the physical item action")
-	game.campaign.paper_ghost.reported=true
+	game.campaign.slap.reported=true
 	tap(JOY_BUTTON_BACK); tap(JOY_BUTTON_DPAD_DOWN); tap(JOY_BUTTON_DPAD_RIGHT); tap(JOY_BUTTON_DPAD_RIGHT)
 	check(pad.receiver.name_at(pad.receiver.choice)=="扇巴掌" and pad.receiver.current()==KEY_Z,"View Z names the slap")
 	tap(JOY_BUTTON_A); await settle()
 	tap(JOY_BUTTON_BACK); tap(JOY_BUTTON_RIGHT_SHOULDER); tap(JOY_BUTTON_RIGHT_SHOULDER); tap(JOY_BUTTON_DPAD_RIGHT)
-	check(pad.receiver.extras(pad.receiver.choice)=="扮纸面鬼" and pad.receiver.current()==KEY_X,"View X names the mask")
+	check(pad.receiver.extras(pad.receiver.choice)=="拒绝" and pad.receiver.current()==KEY_X,"View X keeps its ordinary action")
 	tap(JOY_BUTTON_A); await settle()
-	check(game.taps.slice(-2)==[KEY_Z,KEY_X] and pad.held.is_empty(),"each social action gets one press and releases")
-	game.campaign.paper_ghost.reported=false
+	check(game.taps.slice(-2)==[KEY_Z,KEY_X] and pad.held.is_empty(),"each remote key gets one press and releases")
+	game.campaign.slap.suggested=true
+	tap(JOY_BUTTON_BACK)
+	check(pad.receiver.current()==KEY_Z,"ready slap is preselected on View")
+	tap(JOY_BUTTON_A); await settle()
+	check(game.taps[-1]==KEY_Z and pad.held.is_empty(),"View A dispatches the physical Z action")
+	game.campaign.slap.suggested=false
+	game.campaign.slap.reported=false
 	tap(JOY_BUTTON_BACK)
 	check(pad.receiver.name_at(8)=="值夜簿" and pad.receiver.HOT[8]==KEY_J,"journal in the field action bank")
 	check(pad.receiver.name_at(7)=="切换" and pad.receiver.extras(1)=="拒绝","ordinary labels return on opt-out")

@@ -25,6 +25,7 @@ func quiet(p) -> bool:
 	if p.view_running or not p.grounded or p.crouching or p.badge or p.hold_progress>0.: return false
 	if p.turn_phase<1. or p.inventory.busy(p) or p.carrying_cargo() or p.game.hud.rules_visible: return false
 	var c=p.game.campaign
+	if is_instance_valid(c.slap.palm) and c.slap.palm.visible: return false
 	var weather=c.five_day.rain.weather
 	if not is_instance_valid(weather) or not weather.stable(p) or is_instance_valid(weather.active): return false
 	if Voice.active_players>0 or (weather.clock and weather.clock.stop_at>=0): return false

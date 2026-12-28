@@ -14,7 +14,7 @@ var five_day:
 	set(value): _five_day=value
 var access=preload("res://scripts/campaign/huaiyin_access.gd").new()
 var ready_peers={}
-var paper_ghost=preload("res://scripts/campaign/paper_ghost.gd").new()
+var slap=preload("res://scripts/campaign/team_slap.gd").new()
 var boot_generation=0
 var session_clock_epoch=0
 var session_clock_sequence=0
@@ -24,7 +24,7 @@ const MAX_LIVE_BYTES=1024*1024
 var receiving_boot=false
 var arrival_epoch=-1
 const Rest=preload("res://scripts/campaign/rest_ballot.gd")
-const LIVE_FIELDS=["pause_hands","five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","paper_ghost"]
+const LIVE_FIELDS=["pause_hands","five_day","exchange","slot_watch","hatch_waiting","radio_waiting","window_transfer_active","physical_items","compound_gates","clock","total_time","power","door","house_flags","health","nutrition","cargo","companions","spiderbot","threat_position","threat_yaw","neighborhood_threats","watch","elevator","furniture_sessions","ride_frames","team_slap"]
 var aim_frame=-1
 var aim_pose=Transform3D.IDENTITY
 var aim_key=""
@@ -283,7 +283,7 @@ func _boot(view: Dictionary):
 	votes.clear()
 	developer_tools.reset()
 	if not game.authority: developer_tools.shared=view.get("debug_shared",false)
-	paper_ghost.reset()
+	slap.reset()
 	rides.c=self; rides.reset()
 	fence_vault.reset()
 	milestones.reset()
@@ -439,7 +439,7 @@ func boot_failed():
 func stop():
 	field_calm.clear(self)
 	model.finish_hand()
-	paper_ghost.reset()
+	slap.reset()
 	rides.reset()
 	fence_vault.reset()
 	receiving_boot=false; received_clock_sequence=-1
@@ -1288,9 +1288,10 @@ func _request(action: String,value: String,station: String,epoch: int=-1,revisio
 	# A phone request from the street must not arrive as a facility move.
 	if action=="unstuck" and (epoch>=0)!=active: return
 	# A social cue must never rewrite the avatar's pose or enter a wallet transaction.
-	if action=="paper_ghost":
-		if epoch==session_clock_epoch: paper_ghost.receive(self,id,value,station,revision,look)
+	if action=="team_slap":
+		if epoch==session_clock_epoch: slap.receive(self,id,value,station,revision,look)
 		return
+	if active and slap.stunned(self,id) and action not in ["save","menu","pause_vote","leave"]: return
 	# E can beat the next motion datagram, especially on a quick turn.
 	# Use the aim at the press, but always raycast from the last validated
 	# body. The client cannot supply a hit, an owner or a pickup position.
@@ -1840,6 +1841,7 @@ func dispatch_input(event: InputEvent) -> bool:
 	# behind the camera. Pause, full screen and chat remain available.
 	if event is InputEventKey and not game.ui_block and game.pointer.gameplay() and preload("res://scripts/campaign/five_day_hatch_escape.gd").trapped(public.get("five_day",{}),game.multiplayer.get_unique_id()):
 		if five_day.hatch_struggle.escape.input(event): return true
+	if slap.input(self,event): return true
 	if game.ground.input(event): return true
 	if is_instance_valid(item_intro.grip) and item_intro.grip.input(self,event): return true
 	if load("res://scripts/campaign/physical_items.gd").input(self,event): return true
@@ -1881,7 +1883,6 @@ func dispatch_input(event: InputEvent) -> bool:
 	if not failure and (game.pointer.gameplay() or (modal_key=="handbook" and panel.visible)) and campaign_inventory.input(event): return true
 	if is_instance_valid(game.local_player) and (game.local_player.downed or vitals.target(game.local_player)!=null) and event.is_action("interact"): return true
 	if not failure and game.pointer.focused and (game.pointer.gameplay() or not actions.talking.is_empty()) and actions.input(event): return true
-	if paper_ghost.input(self,event): return true
 	if failure:
 		if not panel.visible or modal_key!="failure": open_panel("failure")
 		elif game.authority and event is InputEventKey and event.pressed and not event.echo and event.keycode in [KEY_ENTER,KEY_KP_ENTER]:
@@ -2227,6 +2228,7 @@ func _door_request(key: String,source: String=""):
 	if game.authority: door_action(multiplayer.get_remote_sender_id(),key,false,source)
 
 func door_action(id: int,key: String,push: bool=false,source: String=""):
+	if slap.stunned(self,id): return
 	if push: return # Doors only respond to deliberate interaction.
 	if not active or paused or failure or not game.players.has(id) or not targets.has(key): return
 	if key not in door_keys(): return
@@ -2677,8 +2679,8 @@ func _process(delta: float):
 	if trace: trace.mark("presentation/objective_hud")
 	# Select the prompt after this frame's physics steps. Slow frames can run
 	# several fixed ticks; only the final camera pose is ever displayed.
+	slap.present(self,delta)
 	update_interaction_prompt(receipt)
-	paper_ghost.present(self,delta)
 	# While the player is actually working, print the operation once,
 	# beside the key. The counter remains visible above the room.
 	var cue=interaction_indicator
@@ -2710,7 +2712,7 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	icon_hints.handle=null
 	# No world prompt is displayed behind a panel. Still invalidate a held
 	# action immediately, and query the live pose again as soon as it closes.
-	if panel.visible:
+	if panel.visible or (is_instance_valid(slap.palm) and slap.palm.stunned()):
 		five_day.refresh_hold_attempt("")
 		interaction_indicator.reset()
 		prompt.text=""
@@ -2862,10 +2864,6 @@ func update_interaction_prompt(receipt: Dictionary={}):
 	if key=="five_camera_console" and five_day.enabled() and not prompt.text.is_empty() and prompt.text==five_day.preparation.surveillance.hint(key):
 		icon_hints.sites=five_day.preparation.surveillance.coverage()
 	if trace: trace.mark("prompt/power")
-	# Keep the furniture key and the social action visible together.
-	if interaction_indicator.current.is_empty() and not prompt.text.contains("[ X ]") and not prompt.text.contains("[ Z ]") and not prompt.text.contains("\n"):
-		var prank=paper_ghost.hint(self)
-		if not prank.is_empty(): prompt.text+=("\n" if not prompt.text.is_empty() else "")+prank
 
 func update_interaction_indicator(key: String,receipt: Dictionary={}):
 	if not is_instance_valid(interaction_indicator): return
@@ -2922,7 +2920,7 @@ func tick(delta: float):
 	elevator.tick(delta)
 	if detail: detail.mark("fixed/elevator")
 	if trace: trace.mark("doors_cameras")
-	paper_ghost.tick(self,delta)
+	var resolved_slap=slap.tick(self)
 	if paused or failure:
 		rides.suspend()
 		if five_day.enabled():
@@ -2967,9 +2965,9 @@ func tick(delta: float):
 		if detail: detail.mark("fixed/autosave")
 	if trace: trace.mark("authoritative_state")
 	net_clock+=delta
-	if game.authority and net_clock>.1:
+	if game.authority and (resolved_slap or net_clock>.1):
 		net_clock=0
-		sync_state(false)
+		sync_state(resolved_slap)
 	elif not game.authority and net_clock>=Walk.INTERVAL:
 		net_clock=0
 		if is_instance_valid(game.local_player): send_pose(game.local_player)
@@ -3058,7 +3056,7 @@ func network_view(view: Dictionary) -> Dictionary:
 	var result=view.duplicate()
 	if developer_tools.shared: result["debug_shared"]=true
 	result["pause_hands"]=votes.keys()
-	if State.FiveDay.active(view): result["paper_ghost"]=paper_ghost.snapshot(self)
+	if State.FiveDay.active(view): result["team_slap"]=slap.snapshot(self)
 	result["ride_frames"]=rides.snapshot()
 	if _five_day!=null and five_day.enabled():
 		result["exchange"]=five_day.exchange.party
@@ -3236,6 +3234,14 @@ func _pose(epoch: int,revision: int,pos: Vector3,yaw: float,pitch: float,flashli
 	var p=game.players[id]
 	if revision!=p.trail_revision or not pos.is_finite() or not is_finite(yaw) or not is_finite(pitch): return
 	var now=Time.get_ticks_msec()/1000.0
+	if slap.stunned(self,id):
+		# Keep receiving heartbeats without banking travel time or steering
+		# the struck body from a packet already in flight at contact.
+		p.trail_accepted_at=now
+		p.motion_guard.travel_credit=0.
+		p.velocity=Vector3.ZERO
+		p.remote_walk.push(frame,p.position,revision)
+		return
 	var elapsed=now-p.trail_accepted_at if p.trail_accepted_at>=0 else .1
 	var dt=clampf(elapsed,.01,.5)
 	if p.trail_accepted_at<0: p.motion_guard.travel_credit=0.

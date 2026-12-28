@@ -651,13 +651,13 @@ static func campaign(c):
 	resume_key.grab_focus.call_deferred()
 	if c.game.authority: action(actions,"保存进度",func(): c.request("save","","pause"))
 	# Consent must remain reachable when the handset is on a charger or on the floor.
-	if c.paper_ghost.offered(c):
-		var prank=action(actions,c.paper_ghost.option_label(c.game),Callable())
-		prank.name="PaperGhostToggle"
-		prank.tooltip_text="切换是否参与扇巴掌和纸面鬼。退出后双方都不能对彼此使用。"
+	if c.slap.offered(c):
+		var prank=action(actions,c.slap.option_label(c.game),Callable())
+		prank.name="SlapToggle"
+		prank.tooltip_text="切换是否参与扇巴掌。退出后双方都不能对彼此使用。"
 		prank.pressed.connect(func():
-			c.paper_ghost.toggle(c.game)
-			prank.text=c.paper_ghost.option_label(c.game)
+			c.slap.toggle(c.game)
+			prank.text=c.slap.option_label(c.game)
 			var deck=footer.get_parent().find_child("KeyDeck",true,false)
 			if deck: deck.refresh())
 	footer.get_parent().find_child("WatchBreak",true,false).place_buttons(resume_key,actions)

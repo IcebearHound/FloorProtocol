@@ -733,7 +733,6 @@ func first_sight(ticket: int):
 	await get_tree().process_frame
 	if ticket!=generation: return
 	var camera=get_viewport().get_camera_3d()
-	game.campaign.paper_ghost.prepare(game.campaign,camera)
 	if game.campaign.public.get("stage")=="home" and game.campaign.five_day.enabled():
 		var walk=game.campaign.five_day.rain
 		if is_instance_valid(walk): walk.prepare(camera)

@@ -60,7 +60,7 @@ var pad_speed=1.0
 var pad_rumble=.65
 var noise_cues=false
 var auto_watch=false
-var paper_pranks=true
+var team_slaps=true
 signal captions_changed
 var subtitle_size=0:
 	set(value):
@@ -384,6 +384,9 @@ func _ready():
 
 func _register_inputs():
 	var keys={"forward":KEY_W,"back":KEY_S,"left":KEY_A,"right":KEY_D,"jump":KEY_SPACE,"sprint":KEY_SHIFT,"crouch":KEY_CTRL,"flashlight":KEY_F,"terminal":KEY_TAB,"rules":KEY_R,"badge":KEY_Q,"interact":KEY_E,"verify":KEY_V,"camera_1":KEY_1,"camera_2":KEY_2,"camera_3":KEY_3,"camera_4":KEY_4,"camera_5":KEY_5,"camera_6":KEY_6,"camera_7":KEY_7,"camera_8":KEY_8,"pause":KEY_ESCAPE,"fullscreen":KEY_F11,"scan":KEY_Z,"aid_item":KEY_H,"lure_item":KEY_X,"inventory":KEY_B}
+	# Z is a separate action in the residential chapter. The facility and
+	# phone viewfinder retain their own scan and zoom handlers.
+	keys["team_slap"]=KEY_Z
 	for key in keys:
 		if not InputMap.has_action(key): InputMap.add_action(key)
 		var event=InputEventKey.new()
@@ -413,7 +416,7 @@ func _load_settings(path: String="user://preferences.cfg"):
 		pad_rumble=clampf(float(config.get_value("control","pad_rumble",.65)),0.,1.)
 		noise_cues=bool(config.get_value("control","noise_cues",false))
 		auto_watch=bool(config.get_value("accessibility","auto_watch",false))
-		paper_pranks=bool(config.get_value("network","paper_pranks",true))
+		team_slaps=bool(config.get_value("network","team_slaps",config.get_value("network","paper_pranks",true)))
 		subtitle_size=int(config.get_value("accessibility","subtitle_size",0))
 		dark_subtitles=bool(config.get_value("accessibility","dark_subtitles",false))
 		head_bob=config.get_value("control","head_bob",true)
@@ -462,7 +465,7 @@ func save_settings(path: String="user://preferences.cfg"):
 	config.set_value("control","pad_rumble",pad_rumble)
 	config.set_value("control","noise_cues",noise_cues)
 	config.set_value("accessibility","auto_watch",auto_watch)
-	config.set_value("network","paper_pranks",paper_pranks)
+	config.set_value("network","team_slaps",team_slaps)
 	config.set_value("accessibility","subtitle_size",subtitle_size)
 	config.set_value("accessibility","dark_subtitles",dark_subtitles)
 	config.set_value("control","head_bob",head_bob)
@@ -667,8 +670,8 @@ func _peer_disconnected(id):
 	if is_instance_valid(campaign): campaign.release_fridges(id)
 	if is_instance_valid(campaign): campaign.ready_peers.erase(id)
 	if is_instance_valid(campaign):
-		campaign.paper_ghost.set_ready(id,false)
-		campaign.paper_ghost.spent.erase(id)
+		campaign.slap.set_ready(id,false)
+		campaign.slap.spent.erase(id)
 		var facility=campaign.facility_story
 		if campaign.enabled and not campaign.active and is_instance_valid(facility) and facility.should_keep_departure_live(id):
 			facility.keep_departure_live(id)
@@ -939,6 +942,14 @@ func _input(event):
 		# Returning alone still lets background events reach GUI and player nodes.
 		get_viewport().set_input_as_handled()
 		return
+	# Suppress gameplay edges before quick slots, melee and world actions.
+	# Releases still reach their owners. Keep pause and focus controls usable.
+	if not ui_block and is_instance_valid(local_player) and local_player.slap_stunned():
+		var locked_key=event is InputEventKey and event.pressed and event.physical_keycode!=KEY_F1 and not event.is_action("pause") and not event.is_action("fullscreen")
+		var locked_pad=event is InputEventJoypadButton and event.pressed and event.button_index!=JOY_BUTTON_START
+		if locked_key or locked_pad or event is InputEventMouseMotion or (event is InputEventMouseButton and event.pressed):
+			get_viewport().set_input_as_handled()
+			return
 	if not field_pad and (event is InputEventJoypadButton or event is InputEventJoypadMotion):
 		# Don't load a texture and a pointer scene on the first idle-stick
 		# sample. A controller needs an intentional edge, like mouse capture.

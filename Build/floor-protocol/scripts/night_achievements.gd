@@ -6,6 +6,7 @@ signal earned(id: String)
 
 const Leaf=preload("res://scripts/campaign/save_leaf.gd")
 const SECTIONS=["夜班杂事","别回头","来访登记","末班交接"]
+const FIRST=["cup","line","callback","brake"]
 const PER_PAGE=6
 # Stable key → title, exact condition, marginal note, optional hint and cover.
 const ENTRIES={
@@ -14,7 +15,6 @@ const ENTRIES={
 	"echo":["两边都在听","在值班室的雨窗和 07 号门各敲三下，\n两处都等到第四声。","我把耳朵贴在门上。\n玻璃那边，传来我挪椅子的声音。","在窗上敲三下，等它答完。\n再去找另一处也会回答的地方。","回声"],
 	"dog":["全楼最可信的住户","领养一只狗，给它喂一顿饭。","碗舔得很干净。它还是不肯背对玄关。"],
 	"pizza":["世界末日也要打包","在披萨店吃完，接过店主打包的披萨。","小票上写着：堂食一位，带走一位。"],
-	"mask":["你比鬼吓人","联机时回头盯住纸面鬼，把同伴吓回去。","纸面具掉了。\n底下那张脸，笑得还没纸上自然。"],
 
 	"line":["离线也能聊","报修前用手机测试断线，留下敲击记录。","第一个包丢了。第二个包送到了家门口。","第一天，别急着报修。试试那条断线。","断线"],
 	"mirror":["电梯限乘一人","在空层盯住轿厢镜面，直到留下目击记录。","门关上了。镜子里的门还开着。\n他替我按住了开门键。","到了空层，先别急着出电梯。","镜面"],
@@ -50,6 +50,12 @@ var path=""
 var previous=PackedByteArray()
 var unsaved=false
 var pending: Array[String]=[]
+
+func first(page: int) -> int:
+	return ids.size() if page==FIRST.size() else ids.find(FIRST[page])
+
+func count(page: int) -> int:
+	return first(page+1)-first(page)
 
 func open(development: bool):
 	path="user://night-stamps-dev.json" if development else "user://night-stamps.json"
@@ -150,8 +156,7 @@ func story(view: Dictionary,quiet=false):
 	if dirty and pending.is_empty(): save()
 	commit(quiet)
 
-func encounter(f: Dictionary,prank: Dictionary,peer: int):
-	if prank.get("result")=="caught" and prank.get("mark")==peer and not prank.get("slap",false): mark("mask")
+func encounter(f: Dictionary,peer: int):
 	var rain=f.get("world",{}).get("rain",{})
 	if not rain.is_empty() and rain.event==f.event and int(rain.peer)==peer:
 		if rain.event=="D1-05" and rain.mode=="held" and rain.stare>=1.: mark("umbrella")

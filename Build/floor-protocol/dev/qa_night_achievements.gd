@@ -21,7 +21,11 @@ func _initialize():
 		quit(2); return
 	book.open(true)
 	book.earned.connect(heard.append)
-	check(book.ids.size()==Book.SECTIONS.size()*Book.PER_PAGE,"all stamps paged")
+	var total=0
+	for page in Book.SECTIONS.size():
+		check(book.first(page)==total and book.count(page) in range(1,Book.PER_PAGE+1),"valid page "+str(page))
+		total+=book.count(page)
+	check(total==book.ids.size() and total==23,"all stamps paged")
 	check(book.unlocked.is_empty(),"blank profile")
 	book.desk("cup",true); book.desk("cup",true)
 	book.desk("glass",true); book.desk("glass",true); book.desk("pen",true)
@@ -47,7 +51,7 @@ func _initialize():
 		check(heard.count(id)==1,"single receipt: "+id)
 	var next=Book.new()
 	next.open(true)
-	check(next.unlocked==book.unlocked and next.unlocked.size()==24,"all local timestamps survive a restart")
+	check(next.unlocked==book.unlocked and next.unlocked.size()==book.ids.size(),"all local timestamps survive a restart")
 	var release=Book.new()
 	release.open(false)
 	check(release.unlocked.is_empty() and release.path!=book.path,"preview is not release")
@@ -55,9 +59,16 @@ func _initialize():
 	f.store_string("{"); f.close()
 	var recovered=Book.new()
 	recovered.open(true)
-	check(recovered.unlocked.size()==23,"torn write falls back to previous complete ledger")
+	check(recovered.unlocked.size()==book.ids.size()-1,"torn write falls back to previous complete ledger")
 	recovered.result({"result":"success","campaign_closeout":{}})
-	check(recovered.unlocked.size()==24 and recovered.unlocked.has("home"),"can add the lost entry again")
+	check(recovered.unlocked.size()==book.ids.size() and recovered.unlocked.has("home"),"can add the lost entry again")
+	var old=JSON.parse_string(FileAccess.get_file_as_string(book.path))
+	old.stamps["retired"]=old.stamps.home
+	f=FileAccess.open(book.path,FileAccess.WRITE)
+	f.store_string(JSON.stringify(old)); f.close()
+	var migrated=Book.new()
+	migrated.open(true)
+	check(migrated.unlocked==recovered.unlocked and migrated.best==recovered.best,"ignore retired stamps without losing the rest of an existing book")
 	print("NIGHT_ACHIEVEMENTS ",checks," checks; failures=",errors)
 	quit(0 if errors.is_empty() else 1)
 
@@ -95,34 +106,33 @@ func proof():
 	check(heard.size()==n and restored.unlocked.has("tracks"),"existing proof backfilled without toast storm")
 
 func chase():
-	var prank={"mark":2,"actor":1,"result":"caught"}
 	var rain=Rain.route(Rain.INK,22); rain.peer=2; rain.mode="closing"
 	var f={"event":rain.event,"world":{"rain":rain}}
 	Rain.step(rain,.15,3.,true,true,false)
-	book.encounter(f,prank,1)
-	book.encounter(f,{"mark":2,"result":"away"},2)
-	check(not book.unlocked.has("mask") and not book.unlocked.has("umbrella"),"no credit for actor, escape or fleeting glance")
+	book.encounter(f,1)
+	book.encounter(f,2)
+	check(not book.unlocked.has("umbrella"),"no credit for a fleeting glance")
 	Rain.step(rain,.6,3.,true,true,false)
-	book.encounter(f,prank,1)
+	book.encounter(f,1)
 	check(not book.unlocked.has("umbrella"),"rain target only")
-	book.encounter(f,prank,2)
-	check(book.unlocked.has("mask") and book.unlocked.has("umbrella"),"target counters both scares")
+	book.encounter(f,2)
+	check(book.unlocked.has("umbrella"),"target held the gaze")
 	for i in [1,2]:
 		rain.attempt=i; Rain.miss(rain); Rain.step(rain,1.5,3.,true,false,false)
-		book.encounter(f,{},2)
+		book.encounter(f,2)
 		check(book.unlocked.has("dodge")==(i==2),"two misses")
 	rain=Rain.route(Rain.ASH,22); rain.peer=2
 	f={"event":rain.event,"world":{"rain":rain}}
 	for i in [1,2]:
 		Rain.change(rain,"listen")
 		Rain.step(rain,1.9,4.,true,false,false)
-		book.encounter(f,{},2)
+		book.encounter(f,2)
 		check(book.unlocked.has("silence")==(i==2),"two quiet bells")
 
 func outcomes():
-	book.encounter({"event":"D5-05","world":{"false_platform":{"danger":{"target":{"phase":"caught","peer":2}}}}},{},1)
+	book.encounter({"event":"D5-05","world":{"false_platform":{"danger":{"target":{"phase":"caught","peer":2}}}}},1)
 	check(not book.unlocked.has("early"),"another passenger lost")
-	book.encounter({"failed":true,"failure":"false_platform"},{},1)
+	book.encounter({"failed":true,"failure":"false_platform"},1)
 	var state={"archive_done":true,"result":"failed","captures":0,"violations":0}
 	book.result(state)
 	state.result="success"; state.captures=1; book.result(state)

@@ -69,7 +69,7 @@ CASES = {'menu': 'registry_entry', 'hand': 'phone_in_hand', 'hall': 'hallway_hud
          'danger': 'five_day_danger_continuous', 'jump': 'jump_field_relay',
          'lobby': 'switchboard_relay', 'crew': 'crew_relay', 'kit': 'personal_kit_relay',
          'daily': 'daily_relay', 'echo': 'echo_relay',
-         'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk', 'mask': 'paper_ghost_relay', 'slap': 'slap_relay',
+         'tunnel': 'sakura_tunnel', 'mapping': 'sakura_desk', 'slap': 'slap_relay',
          'lens': 'lens_relay', 'source': 'source_pair', 'records': 'archive_relay',
          'digest': 'bulletin_relay', 'pad': 'pad_shift', 'night': 'shift_live'}
 ENDS = ['D%d-%02d' % (d, n) for d, count in enumerate([5, 4, 6, 4, 7], 1)

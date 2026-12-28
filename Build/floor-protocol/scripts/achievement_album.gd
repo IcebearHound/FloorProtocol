@@ -49,8 +49,9 @@ func mount(layer,anchor: Control):
 	source.tree_exiting.connect(dismiss)
 	if not layer.latest.is_empty():
 		var n=ledger.ids.find(layer.latest)
-		page=n/ledger.PER_PAGE
-		row=n%ledger.PER_PAGE
+		if n>=0:
+			while n>=ledger.first(page+1): page+=1
+			row=n-ledger.first(page)
 	refresh()
 	create_tween().tween_property(self,"modulate:a",1.,.17).from(0.)
 
@@ -110,7 +111,7 @@ func _input(event):
 	get_viewport().set_input_as_handled()
 
 func pick(index: int):
-	row=posmod(index,ledger.PER_PAGE)
+	row=posmod(index,ledger.count(page))
 	owner_layer.hud.game.sound.ui("tab")
 	refresh()
 
@@ -122,7 +123,7 @@ func label(id: String) -> String:
 	return "封存 · "+data[4] if not ledger.unlocked.has(id) and data.size()>3 else data[0]
 
 func selected() -> String:
-	return ledger.ids[page*ledger.PER_PAGE+row]
+	return ledger.ids[ledger.first(page)+row]
 
 func refresh():
 	owner_layer.read_stamp(selected())
@@ -131,12 +132,15 @@ func refresh():
 	set_process(not answered and ledger.unlocked.has("callback") and selected()=="callback")
 	for i in tabs.size(): tabs[i].accessibility_name=ledger.SECTIONS[i]
 	for i in rows.size():
-		var id=ledger.ids[page*ledger.PER_PAGE+i]
-		rows[i].accessibility_name="%02d  %s  %s"%[page*ledger.PER_PAGE+i+1,label(id),"已解锁" if ledger.unlocked.has(id) else "未解锁"]
+		rows[i].visible=i<ledger.count(page)
+		if not rows[i].visible: continue
+		var n=ledger.first(page)+i
+		var id=ledger.ids[n]
+		rows[i].accessibility_name="%02d  %s  %s"%[n+1,label(id),"已解锁" if ledger.unlocked.has(id) else "未解锁"]
 	queue_redraw()
 
 # A live annotation, not a new achievement or a saved name. Look away
-# from the thirteenth form and the operator loses the connection.
+# from the callback form and the operator loses the connection.
 func _process(delta: float):
 	if not owner_layer.hud.game.pointer.owns_focus(): return
 	listening+=delta
@@ -167,18 +171,18 @@ func _draw():
 			draw_rect(area,Color("49322d"))
 			draw_rect(Rect2(area.position.x,210,area.size.x,4),RUST)
 		var n=0
-		for j in ledger.PER_PAGE:
-			if ledger.unlocked.has(ledger.ids[i*ledger.PER_PAGE+j]): n+=1
+		for j in range(ledger.first(i),ledger.first(i+1)):
+			if ledger.unlocked.has(ledger.ids[j]): n+=1
 		write(area.position.x+22,191,ledger.SECTIONS[i],26,tint)
-		write(area.position.x+228,190,"%s / %s"%[n,ledger.PER_PAGE],21,tint,Ink.INDEX)
-	for i in rows.size(): draw_entry(i)
+		write(area.position.x+228,190,"%s / %s"%[n,ledger.count(i)],21,tint,Ink.INDEX)
+	for i in ledger.count(page): draw_entry(i)
 	draw_sheet()
 	var note="本机留存   ·   三卷共用" if not ledger.unsaved else "本次进度尚未写入磁盘"
 	write(96,834,note,19,RUST if ledger.unsaved else DIM)
 	write(724,834,"左右键切页      上下键或滚轮选记录",19,DIM,Ink.BODY,613,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func draw_entry(i: int):
-	var n=page*ledger.PER_PAGE+i
+	var n=ledger.first(page)+i
 	var id=ledger.ids[n]
 	var done=ledger.unlocked.has(id)
 	var title=label(id)
@@ -197,7 +201,7 @@ func draw_entry(i: int):
 	write(506,y+7,status,18,RUST if done else DIM,Ink.BODY,117,HORIZONTAL_ALIGNMENT_RIGHT)
 
 func draw_sheet():
-	var n=page*ledger.PER_PAGE+row
+	var n=ledger.first(page)+row
 	var id=ledger.ids[n]
 	var data=ledger.ENTRIES[id]
 	var done=ledger.unlocked.has(id)

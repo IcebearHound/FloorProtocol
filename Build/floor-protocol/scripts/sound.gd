@@ -201,6 +201,7 @@ func finish_effect_voice(player):
 		player.set_meta("sfx_key",""); player.set_meta("sfx_priority",-1)
 
 static func effect_priority(key: String) -> int:
+	if key=="cheek_slap": return 2
 	if key.begins_with("enemy_"): return 2 if EnemyVoices.urgent(key) else 1
 	if key.begins_with("step") or key.begins_with("breath_") or key in ["work","cloth","click"]: return 0
 	if key.begins_with("porter_") or key.begins_with("skill_check_") or key.begins_with("attack_") or key.begins_with("five_") or key in ["bell","threat","handset","lift_chime","door_pound","metro_arrival","metro_chime","metro_depart"]: return 2
@@ -397,6 +398,7 @@ func movement_audio():
 	if execution_tracks.size()>24: execution_tracks.clear()
 
 func duck_for_cue(key: String,duration: float):
+	if key=="cheek_slap": music_duck_left=maxf(music_duck_left,duration+.25)
 	if key in ["door","door_knock","door_pound","handset","skill_check_warning","lift_chime","locker_tap","rain_tap","locker_rattle","lift_seal","radio","record","bell","threat","metro_arrival","metro_chime","metro_depart"] or key.begins_with("alien_") or key.begins_with("porter_") or (key.begins_with("enemy_") and not key.ends_with("_breath")):
 		music_duck_left=maxf(music_duck_left,clampf(duration+.5,1.5,8.0))
 

@@ -30,10 +30,6 @@ static func stamp(c: Control,id: String,at: Vector2,radius: float,ink: Color,tur
 		"pizza":
 			line.call([-24,-14,-14,-22,0,-25,14,-22,24,-14,0,29,-24,-14,-10,-16,10,-16,24,-14])
 			for p in [Vector2(-7,-6),Vector2(7,-6),Vector2(0,7)]: dot.call(p.x,p.y,3.5)
-		"mask":
-			line.call([-21,-21,21,-21,18,10,0,28,-18,10,-21,-21])
-			for x in [-9,9]: dot.call(x,-6,4)
-			line.call([-12,4,0,12,12,4])
 		"line":
 			line.call([-32,0,-20,0,-14,-19,-5,15,4,-6,12,0,31,0]); line.call([18,-24,-18,25])
 		"mirror":

@@ -452,8 +452,11 @@ func screen_look(motion: Vector2):
 	elif not hide_cabinet.is_empty():
 		hide_look=(hide_look-motion*game.sensitivity).clamp(Vector2(-.44,-.26),Vector2(.44,.26))
 
+func slap_stunned() -> bool:
+	return local and is_instance_valid(game.campaign) and game.campaign.active and game.campaign.slap.stunned(game.campaign,peer_id)
+
 func apply_mouse_look(motion: Vector2):
-	if advert.active: return
+	if advert.active or slap_stunned(): return
 	# The seated view temporarily faces the locked door. Never accumulate
 	# mouse travel to be applied all at once on standing up.
 	if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.medical_care.rest.sleeping(): return
@@ -581,13 +584,18 @@ func _physics_process(delta):
 	if death_until>game.state.get("elapsed",0):
 		velocity=Vector3.ZERO; lamp.visible=false
 		return
-	free_look_presented=true
+	var stunned=slap_stunned()
+	free_look_presented=not stunned
 	face_yaw(yaw)
-	var view_rotation=shoulder.step(self,delta)
+	if stunned:
+		shoulder.reset()
+		study.reset()
+		pace.reset()
+	var view_rotation=Vector3(pitch,0,0)+game.campaign.slap.palm.kick() if stunned else shoulder.step(self,delta)
 	if camera.rotation!=view_rotation: camera.rotation=view_rotation
 	if trace: trace.mark("player/mode_camera")
 	var can_move = (game.pointer.gameplay() or (game.pointer.owns_focus() and monitor)) and game.phase=="playing" and not game.ui_block and not captured and death_until<=game.state.get("elapsed",0) and not hidden
-	if advert.active or (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
+	if stunned or advert.active or (monitor and stationary_monitor) or game.hud.rules_visible: can_move=false
 	if is_instance_valid(game.campaign) and game.campaign.active and (game.campaign.paused or game.campaign.failure): can_move=false
 	var route=game.campaign.five_day.evacuation.route if can_move and not monitor and is_instance_valid(game.campaign) and game.campaign.active else null
 	var guided=route!=null and route.solo_rail(self)
@@ -637,6 +645,7 @@ func _physics_process(delta):
 		if game.head_bob: camera.rotation.z=sidestep.lean(self)
 	if is_instance_valid(game.campaign) and game.campaign.active and not game.campaign.access.riders.is_empty():
 		horizontal_velocity=game.campaign.access.guard_lip(self,horizontal_velocity,delta)
+	if stunned: horizontal_velocity=Vector2.ZERO
 	velocity.x=horizontal_velocity.x; velocity.z=horizontal_velocity.y
 	var skill_block=guided or partner!=null or (is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.skill_checks.jump_blocked())
 	if trace: trace.mark("player/input_velocity")

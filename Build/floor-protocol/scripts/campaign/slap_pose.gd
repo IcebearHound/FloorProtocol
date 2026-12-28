@@ -5,10 +5,11 @@ const Ink=preload("res://scripts/registry_skin.gd")
 const Pad=preload("res://scripts/pad_caps.gd")
 const Relax=preload("res://scripts/campaign/parcel_hold.gd")
 const MIRROR=Transform3D(Basis.FLIP_X,Vector3.ZERO)
-const SHOW_TIME=1.12
+const SHOW_TIME=1.32
 const STRIKE=.125
 const HOLD=.064
 const FINISH=.59
+const STUN=.72
 const MINT=Color("a8e7ce")
 var last_start=-1.
 var actor
@@ -38,29 +39,32 @@ func present(c,s: Dictionary,delta: float,windup: float):
 	if not is_instance_valid(actor) or not is_instance_valid(mark) or now>=s.until:
 		hide(); return
 	if last_start!=s.start:
-		if not s.result.is_empty(): hide(); return
-		last_start=s.start; wind=0.; release=-1.; hit=false
+		# A result can be the first delivered frame. Start with the arm
+		# already raised and still present one complete contact locally.
+		last_start=s.start; wind=0. if s.result.is_empty() else windup
+		release=-1.; hit=false
 		joints.clear()
 		cheek() # fit during the draw, never on the impact frame
 		mine=g.local_player==actor
-		cost=int(c.paper_ghost.SLAP_COST)
+		cost=int(c.slap.SLAP_COST)
 		soft=not g.head_bob
 		who=str(g.roster.get(s.mark if mine else s.actor,{}).get("name","同伴")).left(8)
-		g.sound.effect("cloth",-23.,1.38)
+		if s.result.is_empty(): g.sound.effect("cloth",-23.,1.38)
 	if release<STRIKE:
 		accessibility_name="保持瞄准，准备扇巴掌" if mine else who+" 抬手了。"+dodge_hint()
 	wind=minf(wind+delta,windup)
 	remaining=0. if not s.result.is_empty() else 1. if s.pending else clampf((s.until-now)/windup,0.,1.)
 	if release>=0.:
 		var before=release
-		release+=minf(delta,.075)
+		release+=minf(delta,.075) if release<STRIKE else delta
 		if before<STRIKE and release>=STRIKE:
 			# Give even a slow display one frame of actual contact.
 			release=STRIKE
 			if hit:
 				var p=g.local_player
 				p.set_meta(&"slap_contact",int(p.get_meta(&"slap_contact",0))+1)
-				g.sound.effect("cheek_slap",-9.5 if mine else -11.,1.02 if mine else .96)
+				g.sound.effect("cheek_slap",-9.5 if mine else -5.,1.02 if mine else .96)
+				if not mine and is_instance_valid(g.field_pad) and g.field_pad.receiver.opened: g.field_pad.close_remote()
 				accessibility_name="啪！扇中了 "+who if mine else "啪！"+who+" 扇了你一巴掌"
 			else:
 				accessibility_name="挥空了" if mine else "躲开了 "+who+" 的巴掌"
@@ -69,8 +73,25 @@ func present(c,s: Dictionary,delta: float,windup: float):
 		hit=s.result=="slapped"
 		release=0.
 		g.sound.effect("sleeve_swish",-20. if hit else -16.,1.04 if hit else .9)
-	modulate.a=1.-smoothstep(.64,SHOW_TIME,release)
+	modulate.a=1.-smoothstep(STRIKE+STUN,SHOW_TIME,release)
 	show(); queue_redraw()
+
+func stunned() -> bool:
+	return visible and not mine and hit and release>=STRIKE and release<STRIKE+STUN
+
+# The lens follows the sideways snap, catches, then settles. Applied
+# relative to the walking view each tick; never feed recoil back into aim.
+func kick() -> Vector3:
+	if soft or not stunned(): return Vector3.ZERO
+	var t=release-STRIKE
+	var snap=smoothstep(0.,.075,t)*(1.-smoothstep(.12,.54,t))
+	var settle=sin(PI*smoothstep(.41,STUN,t))
+	return Vector3(.105,.46,.15)*snap-Vector3(.071,.055,.024)*settle
+
+func guard() -> float:
+	if not hit: return 0.
+	var age=release-STRIKE
+	return smoothstep(.035,.21,age)*(1.-smoothstep(.39,STUN,age))
 
 func cheek() -> Vector3:
 	var e=mark.equipment
@@ -165,7 +186,7 @@ func follow() -> float:
 func recoil() -> float:
 	if not hit or release<STRIKE: return 0.
 	var t=release-STRIKE
-	return smoothstep(0.,.083,t)*(1.-smoothstep(.09,.35,t))-.13*sin(PI*smoothstep(.29,.51,t))
+	return smoothstep(0.,.076,t)*(1.-smoothstep(.12,.49,t))-.14*sin(PI*smoothstep(.39,STUN,t))
 
 func turn(e,key: String,rotation: Basis):
 	var id=e.rig.get_instance_id()
@@ -201,7 +222,11 @@ func step_in(e,arm: Dictionary,goal: Vector3,amount: float):
 	for iteration in 6:
 		slide=clampf(flat.length()-sqrt(maxf(0.,reach*reach-pow(gap.y+drop,2.))),0.,.375)
 		drop=leg-sqrt(leg*leg-slide*slide)
-	var advance=flat.normalized()*slide*amount
+	# At longer range bring the trailing foot along for the extra stride.
+	# Keep the original planted-foot solve for close and uphill contacts.
+	var stride=flat.normalized()*maxf(0.,flat.length()-sqrt(maxf(0.,reach*reach-pow(gap.y+drop,2.)))-slide)*amount
+	var advance=flat.normalized()*slide*amount+stride
+	right.origin+=stride
 	var hip=slots.hips
 	var parent=e.rig.get_bone_parent(hip)
 	var axes=e.world_pose(parent).basis if parent>=0 else e.rig.global_basis
@@ -225,16 +250,20 @@ func step_in(e,arm: Dictionary,goal: Vector3,amount: float):
 	e.orient(slots.left_foot,left.basis.orthonormalized())
 
 func pose(e):
-	if not visible or release>=FINISH or not is_instance_valid(actor) or not is_instance_valid(mark): return
+	if not visible or not is_instance_valid(actor) or not is_instance_valid(mark): return
 	if e.player==mark:
 		var snap=recoil()
-		if not is_zero_approx(snap):
-			# Upper body only. No gameplay yaw, camera, hitbox or input changes.
-			var axes=mark.global_basis
-			turn(e,"spine",Basis(axes.x,.077*snap)*Basis(axes.y,.104*snap))
-			turn(e,"head",Basis(axes.y,.51*snap)*Basis(axes.z,.14*snap)*Basis(axes.x,.095*snap))
+		var cover=guard()
+		if is_zero_approx(snap) and cover<=0.: return
+		var axes=mark.global_basis.orthonormalized()
+		turn(e,"spine",Basis(axes.x,.17*snap-.09*cover)*Basis(axes.y,.22*snap)*Basis(axes.z,.10*snap))
+		turn(e,"head",Basis(axes.y,.61*snap)*Basis(axes.z,.19*snap)*Basis(axes.x,.12*snap-.14*cover))
+		if cover>0. and e.chains.has("left"):
+			var free=e.chains.left
+			var wrist_at=e.world_pose(free.hand).origin.lerp(cheek()+axes*Vector3(-.10,-.12,-.09),cover)
+			e.bend(free.arm,free.forearm,free.hand,wrist_at,axes*Vector3(-.75,-1.,-.18))
 		return
-	if e.player!=actor or not e.palms.has("left"): return
+	if e.player!=actor or release>=FINISH or not e.palms.has("left"): return
 	var w=weight()
 	var arm=e.chains.left
 	var frame=actor.global_basis.orthonormalized()
@@ -268,17 +297,30 @@ func pose(e):
 	e.orient(arm.hand,rest.slerp(palm,w)*e.palms.left.frame.inverse())
 
 func sleeve(view):
-	if not visible or not mine or release>=FINISH or not is_instance_valid(actor) or not is_instance_valid(mark): return
-	if not is_instance_valid(actor.equipment) or not actor.equipment.chains.has("right"): return
+	if not visible or not is_instance_valid(actor) or not is_instance_valid(mark): return
+	if (mine and release>=FINISH) or (not mine and guard()<=0.): return
+	var owner_player=actor if mine else mark
+	if not is_instance_valid(owner_player.equipment) or not owner_player.equipment.chains.has("right"): return
 	# The stock left hand shares the right-hand subviewport; never bring
 	# back a stale right grip when swiping with an empty inventory slot.
 	var left=view.driver_hand
-	if not is_instance_valid(left.model): left.build(actor)
-	left.dress(actor.equipment)
-	if is_instance_valid(view.hand.model) and not actor.held_arms.visible: view.hand.model.hide()
-	actor.held_arms.show(); left.model.show()
+	if not is_instance_valid(left.model): left.build(owner_player)
+	left.dress(owner_player.equipment)
+	if is_instance_valid(view.hand.model) and not owner_player.held_arms.visible: view.hand.model.hide()
+	owner_player.held_arms.show(); left.model.show()
 	var w=weight(); var travel=swing()
 	var home=Vector3(-.23,-.55,-.42)
+	if not mine:
+		# Bring the free hand up across the lower edge of the struck view.
+		# Keep the right hand and its actual item in their original grip.
+		var cover=guard()
+		var palm_at=home.lerp(Vector3(.065,-.108,-.36),cover)
+		var fingers=Vector3(-.64,.77,.08).normalized()
+		var inside=Vector3(.05,.02,1.).slide(fingers).normalized()
+		var cover_pose=Transform3D(Basis(-fingers,inside,inside.cross(fingers)),Basis.FLIP_X*palm_at)
+		view.driver_error=left.place(cover_pose,"Carry",.22+.55*(1.-cover))
+		left.model.global_transform=MIRROR*left.model.global_transform
+		return
 	var open=Vector3(-.344,.018+.033*smoothstep(.13,.45,wind),-.53)
 	var end=Vector3(-.03,-.05,-.61)
 	if hit and not actor.camera.is_position_behind(cheek()):
@@ -310,6 +352,16 @@ func _draw():
 		draw_string(Ink.BODY,at+Vector2(18,49),"保持瞄准  ·  体力 −%d"%cost if mine else dodge_hint(),HORIZONTAL_ALIGNMENT_LEFT,280,17,Ink.INK)
 		draw_rect(Rect2(at+Vector2(3,61),Vector2(311*remaining,2)),tone)
 		return
+	if hit and not mine:
+		var center=size*.5+Vector2(0,189)
+		var box=Rect2(center-Vector2(172,26),Vector2(344,52))
+		draw_rect(box,Color("201414f2"))
+		draw_string(Ink.BODY,box.position+Vector2(8,33),who+" 扇了你一巴掌！",HORIZONTAL_ALIGNMENT_CENTER,328,22,Ink.INK)
+		draw_rect(Rect2(box.position+Vector2(0,49),Vector2(344*clampf(1.-age/STUN,0.,1.),3)),Ink.RED)
+		if not soft and age<.36:
+			# A warm transient on the struck side, fading toward the reticle.
+			var alpha=.38*(1.-smoothstep(0.,.36,age))
+			draw_polygon(PackedVector2Array([Vector2(size.x*.57,0),Vector2(size.x,0),size,Vector2(size.x*.57,size.y)]),PackedColorArray([Color(Ink.WARM,0),Color(Ink.WARM,alpha),Color(Ink.WARM,alpha),Color(Ink.WARM,0)]))
 	if hit and not soft and age<.25:
 		# Short dry-brush rays, never a full-screen hurt flash.
 		var t=1.-pow(1.-age/.25,3)

@@ -30,10 +30,10 @@ class Session extends Node:
 	var c=self
 	var apps=self
 	var five_day=Chapter.new()
-	var paper_ghost=preload("res://scripts/campaign/paper_ghost.gd").new()
+	var slap=preload("res://scripts/campaign/team_slap.gd").new()
 	var practice=false
 	var authority=true
-	var paper_pranks=true
+	var team_slaps=true
 	var public={"stage":"home"}
 	var handbook={"page":"settings"}
 	var guidance
@@ -170,7 +170,7 @@ func pause_layout(g):
 	var footer=Settings.content(frame,g,g.close_modal,"第 3 天   /   医院")
 	var actions=HBoxContainer.new()
 	footer.add_child(actions)
-	for title in ["继续游戏","保存进度",g.paper_ghost.option_label(g),"全体暂停投票","保存并返回主菜单"]:
+	for title in ["继续游戏","保存进度",g.slap.option_label(g),"全体暂停投票","保存并返回主菜单"]:
 		Settings.action(actions,title,g.close_modal)
 	await settle()
 	check(frame.find_child("KeyDeck",true,false).accessibility_name.contains("Z 扇巴掌"),"active host's keyboard guide includes pranks")

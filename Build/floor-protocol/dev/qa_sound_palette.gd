@@ -150,6 +150,16 @@ func mix():
 	AudioServer.add_bus_effect(0,tap)
 	await mixed(tap,.08)
 	tap.clear_buffer()
+	sound.effect("cheek_slap",-5.,.96)
+	var palm=sound.voices.back()
+	check(palm.playing and palm.stream==sound.samples.cheek_slap and palm.get_meta("sfx_priority")==2 and sound.music_duck_left>0.,"slap contact has a protected voice and ducks music")
+	await mixed(tap,.32)
+	var strike=tap.get_buffer(tap.get_frames_available())
+	var hit_peak=0.
+	for sample in strike: hit_peak=maxf(hit_peak,maxf(absf(sample.x),absf(sample.y)))
+	check(hit_peak>.01 and hit_peak<.99,"victim hears a clear, unclipped impact")
+	sound.music_duck_left=0.
+	tap.clear_buffer()
 	sound.skill_check_sound("warning")
 	var warning=sound.voices.back()
 	for key in Steps.paths(): sound.effect(key,-24.)

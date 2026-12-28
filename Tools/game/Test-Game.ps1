@@ -91,7 +91,7 @@ if ($HotPaths) {
     Test-Scene 'aim_candidates' 'AIM_CANDIDATES [1-9]\d* checks 0 failures'
     Test-Scene 'second_wind' 'SECOND_WIND [1-9]\d* checks 0 failures'
     Test-Scene 'slat_record' 'SLAT_RECORD [1-9]\d* checks 0 failures'
-    Test-Scene 'paper_ghost' 'PAPER_GHOST [1-9]\d* checks 0 failures'
+    Test-Scene 'team_slap' 'TEAM_SLAP [1-9]\d* checks 0 failures'
     Test-Scene 'slap_pose' 'SLAP_POSE [1-9]\d* checks 0 failures'
     Test-Scene 'door_motion' 'DOOR_MOTION [1-9]\d* checks 0 failures'
     Test-Scene 'east_gate_party' 'EAST_GATE_PARTY [1-9]\d* checks 0 failures'

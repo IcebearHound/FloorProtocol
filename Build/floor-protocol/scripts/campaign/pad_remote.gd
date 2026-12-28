@@ -94,7 +94,6 @@ func name_at(i: int) -> String:
 	return TAGS[i]
 
 func extras(i: int) -> String:
-	if social and EXTRAS[i]==KEY_X: return "扮纸面鬼"
 	if i==0: return "背包"
 	if i==1: return "拒绝" if route else "诱饵"
 	if i in [2,3]: return "上一项" if i==2 else "下一项"

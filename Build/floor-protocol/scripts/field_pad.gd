@@ -206,6 +206,11 @@ func input(event: InputEvent) -> bool:
 	if not button and not motion:
 		if pad<0: return false
 		if event is InputEventKey and event.pressed and not event.echo:
+			# The pad owns gameplay while the desktop cursor is released.
+			# Let a physical Z use the lit shortcut without losing that focus
+			# before the chapter can recheck the target, or capturing the mouse.
+			if event.physical_keycode==KEY_Z and mode=="field" and not receiver.opened and on_route() and game.campaign.active and game.campaign.slap.suggested:
+				return false
 			stop(event.physical_keycode)
 		elif event is InputEventMouseButton and event.pressed:
 			return _mouse_takeover(event,STUDY if event.button_index==MOUSE_BUTTON_LEFT else SHOVE if event.button_index==MOUSE_BUTTON_RIGHT else 0)
@@ -333,12 +338,14 @@ func edge(k: int,pressed: bool):
 		else:
 			disarm()
 			rumble.stop()
-			var pranks=mode=="field" and on_route() and game.campaign.active and game.campaign.paper_ghost.reported
+			var pranks=mode=="field" and on_route() and game.campaign.active and game.campaign.slap.reported
 			var journal=false
 			if mode=="field" and on_route() and game.campaign.active and game.campaign.five_day.enabled():
 				var view=game.campaign.public
 				journal=view.five_day.event!="D5-06" and not game.campaign.five_day.false_platform.can_vote(view)
 			receiver.open(mode,news(),on_route(),facility(),pranks,journal)
+			if pranks and game.campaign.slap.suggested:
+				receiver.choice=receiver.HOT.find(KEY_Z)
 		return
 	if receiver.opened:
 		match k:

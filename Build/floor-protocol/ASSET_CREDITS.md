@@ -412,8 +412,6 @@ SAFE-07 值守电话的机身、听筒、滑梭及按键由本项目建模。ass
 
 「雨巷归途」用 dev/bake_rain_echo.gd 在 Compatibility 下以 512×512 正交渲染两套雨衣，生成双幅轮廓 assets/fieldwork/rain_echo.res。路面的水纹和倒影由 shaders/rain_backwash.gdshader 根据行走方向、实地坡度和场景深度绘制，沿用本项目的 assets/fieldwork/carriage_condensation.png。手铃沿用项目音效 assets/five-day/authored/supper-bell.wav，座机沿用 assets/switchboard/ 下的拨盘和摘挂机音效。
 
-联机「纸面鬼」的 07 号账纸面具纹理 assets/fieldwork/paper_ghost.png 使用 OpenAI ImageGen 生成。scripts/campaign/paper_ghost_cue.gd 将纸面折成贴合角色脸部的网格，音效沿用工程内的脚步、轻敲、衣料与呼吸声。
-
 联机扇巴掌的衣袖破风声和掌击声（assets/audio/sleeve_swish.wav、assets/audio/cheek_slap.wav）由 OpenAI Sound 生成，分别剪辑、分层混合。出掌沿用角色自身骨骼和 assets/fieldwork/field_hand.glb 手模。
 
 槐荫里南门沿用 A09 原建筑；雨棚标牌、值班窗、金属包边及挂板由本项目建模。assets/sentry/ceramic.png（釉面马赛克）、two.png 和 alone.png（出入平安海报的两幅印样）为 OpenAI ImageGen 生成的原创美术。清晨手抄联的槐树与列车水印纸 assets/platform_stub/morning.png 也由 OpenAI ImageGen 原创生成，时间、口令、段号和车厢由游戏内本局记录绘制。锁屏印画 assets/last_landing/courtyard.png 与 upstairs.png 由 OpenAI ImageGen 为本项目生成，楼道灯、信号和电量随本局进程变化。

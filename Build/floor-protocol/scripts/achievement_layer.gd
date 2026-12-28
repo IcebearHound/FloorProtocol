@@ -66,7 +66,7 @@ func _process(delta):
 			ledger.story(c.public,initial)
 			next_read=.2; initial=false
 		if c.active:
-			ledger.encounter(c.public.get("five_day",{}),c.paper_ghost.current(c),g.local_player.peer_id)
+			ledger.encounter(c.public.get("five_day",{}),g.local_player.peer_id)
 	if queue.is_empty(): return
 	if not available(g,c):
 		receipt.hide()

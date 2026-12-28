@@ -163,7 +163,7 @@ func quiet(f: Dictionary) -> bool:
 	elif f.event=="D1-05" or not preload("res://scripts/campaign/rain_score.gd").eligible(f):
 		return false
 	if not c.five_day.exchange.line().is_empty() or not Experience.undisturbed(c.public): return false
-	var prank=c.paper_ghost.current(c)
+	var prank=c.slap.current(c)
 	if not prank.is_empty() and c.game.local_player.peer_id in [prank.actor,prank.mark]: return false
 	if c.game.sound.music_duck_left>0. or Voice.active_players>0: return false
 	var east=c.five_day.preparation.boarding.boards.get("east")

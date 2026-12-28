@@ -1,4 +1,4 @@
-extends "res://dev/qa_paper_ghost.gd"
+extends "res://dev/qa_team_slap.gd"
 ## Observe original Skin in skeleton_updated, before Godot restores locomotion.
 const Cast=preload("res://scripts/cast.gd")
 const Uniform=preload("res://scripts/staff_avatar.gd")
@@ -59,7 +59,7 @@ func run():
 	room.campaign=c; c.game=room; c.survival.c=c; c.furniture.c=c
 	c.model.begin_five_day(7); c.model.data.five_day.world={"actors":{}}
 	c.public=c.model.public_view(); c.enabled=true; c.active=true
-	palm=ghost.Palm.new(); root.add_child(palm); ghost.palm=palm
+	palm=slap.Palm.new(); root.add_child(palm); slap.palm=palm
 	palm.wind=.6; palm.hit=true; palm.mine=true; palm.who="同伴"
 	lens=Camera3D.new(); root.add_child(lens); lens.position=Vector3(-1.31,1.73,.08)
 	lens.look_at(Vector3(0,1.51,.37)); lens.fov=39; lens.current=true
@@ -73,7 +73,7 @@ func run():
 		skins.append_array(["characters/receptionist","characters/technician","characters/security","characters/employee"])
 	for i in skins.size():
 		var skin=skins[i]
-		var a=resident(2,skin,.8)
+		var a=resident(2,skin,slap.SLAP_REACH)
 		var b=resident(3,skins[(i+1)%skins.size()],0.)
 		palm.actor=a; palm.mark=b
 		var target=palm.cheek()
@@ -103,7 +103,7 @@ func run():
 		await sample_pose(palm.STRIKE+.095)
 		check(head.get_rotation_quaternion().angle_to(seen[3].get_rotation_quaternion())<.01,skin+" no flinch on miss")
 		# Long, off-centre contact on opposite sides of a shallow step.
-		a.position.z=.78; a.yaw=.25; a.face_yaw(a.yaw)
+		a.position.z=1.22; a.yaw=.45; a.face_yaw(a.yaw)
 		b.position.y=.152; b.yaw=PI-.79; b.face_yaw(b.yaw)
 		palm.hit=true
 		await sample_pose(-1.)
