@@ -1170,7 +1170,7 @@ func place_map_pin(id: int,at: Vector2,remove: bool=false,pin_layer: int=0) -> b
 		var landing=map_pin_landing(at,pin_layer)
 		if not landing.is_finite(): return reject_map_pin(id,"标点未更新：所选楼层没有可站立的落脚点，或导航尚未就绪。请换个位置或稍后重试；原标点已保留。")
 		map_pins[str(id)]={"x":landing.x,"y":landing.y,"z":landing.z,"layer":pin_layer,"name":str(game.roster.get(id,{}).get("name","队友")).left(24)}
-	if not game.practice: _map_pin_view.rpc(map_pins)
+	for peer in game.room_peers(): _map_pin_view.rpc_id(peer,map_pins)
 	if not remove and pin_layer==0 and five_day.enabled(): five_day.record_map_pin(id,at)
 	return true
 
@@ -1281,7 +1281,7 @@ func permitted(action: String,value: String,station: String) -> bool:
 func nutrition_feedback(id: int,item: String,station: String="",mode: String="drink"):
 	nutrition_cooldowns[id]=float(model.data.total_time)+1.9
 	_nutrition_effect(id,item,station,mode)
-	if not game.practice: _nutrition_effect.rpc(id,item,station,mode)
+	for peer in game.room_peers(): _nutrition_effect.rpc_id(peer,id,item,station,mode)
 
 @rpc("authority","call_remote","reliable")
 func _nutrition_effect(id: int,item: String,station: String,mode: String):
@@ -2140,7 +2140,7 @@ func purchase_upgrade(id: int,offer: String):
 		if active: model.save_game(); sync_state()
 		else:
 			if is_instance_valid(facility_story): facility_story.checkpoint()
-			if not game.practice: _progression_view.rpc(public)
+			for peer in game.room_peers(): _progression_view.rpc_id(peer,public)
 	send_message(id,response)
 
 @rpc("authority","call_remote","reliable")

@@ -144,8 +144,7 @@ func accept(c,id: int):
 	if absf(hit.x)>.74 or absf(hit.y-1.31)>1.23: return
 	var uv=Vector2(hit.x/1.176+.5,(2.429-hit.y)/2.374).clamp(Vector2.ZERO,Vector2.ONE)
 	tap(uv)
-	if c.game.multiplayer.has_multiplayer_peer() and not c.game.practice:
-		c._seventh_tap.rpc(uv)
+	for peer in c.game.room_peers(): c._seventh_tap.rpc_id(peer,uv)
 
 func tap(uv: Vector2):
 	linger=9.

@@ -1141,7 +1141,8 @@ func _physics_process(delta):
 	net_clock+=delta
 	if net_clock>=.066:
 		net_clock=0
-		if not practice:
+		var recipients=room_peers()
+		if not recipients.is_empty():
 			var raw=var_to_bytes([state,_player_snapshots()])
 			var payload=PackedByteArray()
 			payload.resize(8)
@@ -1150,8 +1151,9 @@ func _physics_process(delta):
 			payload.encode_u32(4,snapshot_sequence)
 			payload.append_array(raw.compress(FileAccess.COMPRESSION_ZSTD))
 			snapshot_max_bytes=maxi(snapshot_max_bytes,payload.size())
-			if payload.size()<1150: _snapshot.rpc(payload)
-			else: _snapshot_reliable.rpc(payload)
+			for peer in recipients:
+				if payload.size()<1150: _snapshot.rpc_id(peer,payload)
+				else: _snapshot_reliable.rpc_id(peer,payload)
 	if boot_args.has("--host-test") and state.elapsed>3 and not state.get("net_supply_check",false):
 		state["net_supply_check"]=true
 		state.blackout=true
@@ -1788,7 +1790,7 @@ func _connection_rejected(message: String):
 
 func tape_found(key: String,bonus: bool):
 	_tape_report(key,bonus)
-	if not practice: _tape_report.rpc(key,bonus)
+	for peer in room_peers(): _tape_report.rpc_id(peer,key,bonus)
 
 @rpc("authority","call_remote","reliable")
 func _tape_report(key: String,bonus: bool):
@@ -1796,7 +1798,7 @@ func _tape_report(key: String,bonus: bool):
 
 func broadcast_sound(key: String,pos: Vector3):
 	sound.spatial(key,pos)
-	if not practice: _spatial_sound.rpc(key,pos)
+	for peer in room_peers(): _spatial_sound.rpc_id(peer,key,pos)
 
 @rpc("authority","call_remote","reliable")
 func _spatial_sound(key: String,pos: Vector3):

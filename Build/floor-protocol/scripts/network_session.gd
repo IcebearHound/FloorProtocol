@@ -170,7 +170,7 @@ func refresh():
 		else: next[id]={"rtt":rtt,"loss":loss,"state":state}
 		if game.phase=="lobby": next[id].checked=checked.get(id,false)
 	statuses=next; changed=false; revision+=1
-	if not game.practice and not game.multiplayer.get_peers().is_empty(): _status.rpc(statuses)
+	for peer in game.room_peers(): _status.rpc_id(peer,statuses)
 
 @rpc("authority","call_remote","unreliable_ordered")
 func _status(data: Dictionary):

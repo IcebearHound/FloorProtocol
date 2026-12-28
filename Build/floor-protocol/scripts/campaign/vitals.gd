@@ -243,7 +243,8 @@ func advance(id: int,delta: float):
 	cancel(id)
 	remember(patient); c.public=c.model.public_view(); save_completed_revival()
 	if c.active: c.sync_state()
-	elif not c.game.practice: c._progression_view.rpc(c.public)
+	else:
+		for peer in c.game.room_peers(): c._progression_view.rpc_id(peer,c.public)
 
 func save_completed_revival():
 	var facility=c.facility_story

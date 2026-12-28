@@ -15,7 +15,9 @@ func owner_route():
 		if not await wait_for(func():return marked(event) and game.multiplayer.get_peers().size()==1,"pending: "+event,25.): return
 		check(game.roster.size()==1,"transport does not reserve a seat")
 		match event:
-			"roster": game._sync_lobby()
+			"roster":
+				game._sync_lobby()
+				game.network_session.refresh()
 			"notice": game.broadcast("应急供电。")
 			"start": game.start_round(1947)
 		game.multiplayer.multiplayer_peer.host.flush()
@@ -24,6 +26,7 @@ func owner_route():
 			if not await wait_for(func():return game.multiplayer.get_peers().is_empty(),"pending connection released",10.): return
 			write(event+"-left")
 	if not await wait_for(func():return marked("playing") and game.players.size()==2,"late arrival has a seat",25.): return
+	game.network_session.refresh()
 	game.broadcast("应急供电。")
 	if not await join_at("received"): return
 	if not await wait_for(func():return game.roster.size()==1,"visitor left",15.): return
@@ -59,6 +62,7 @@ func guest_route():
 		await step(20)
 		print("PENDING ",event," phase=",game.phase," error=",game.network_error," players=",game.players.size())
 		check(game.phase=="connecting" and game.connection_deadline>0 and game.roster.is_empty() and game.state.is_empty(),"still waiting for admission: "+event)
+		check(game.network_session.statuses.is_empty(),"no status for a pending guest: "+event)
 		if event!="start":
 			game.return_menu()
 			if not await wait_for(func():return marked(event+"-left"),"can redial",10.): return
@@ -68,6 +72,7 @@ func guest_route():
 	check(game.connection_deadline==0,"mid-round admission ends the connection timer")
 	write("playing")
 	if not await wait_for(func():return game.hud.notice=="应急供电。","notice reaches admitted players",8.): return
+	if not await wait_for(func():return game.network_session.statuses.size()==2 and game.last_snapshot_sequence>0,"admitted guest receives status and live positions",8.): return
 	if not await join_at("received"): return
 	game.return_menu()
 	if not await wait_for(func():return marked("vacant"),"room vacant",12.): return

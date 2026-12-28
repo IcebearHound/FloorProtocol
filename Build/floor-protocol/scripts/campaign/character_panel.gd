@@ -40,7 +40,7 @@ func apply(id: int,payload: String):
 		if name.unicode_at(i)<32 or name.unicode_at(i)==127: return
 	name=name.replace("[","［").replace("]","］")
 	c._character_changed(id,name,int(outfit))
-	if not c.game.practice: c._character_changed.rpc(id,name,int(outfit))
+	for peer in c.game.room_peers(): c._character_changed.rpc_id(peer,id,name,int(outfit))
 	c.remember_member(id)
 	if c.active and not c.model.save_game(): c.send_message(id,"角色资料已应用，但存档写入失败，请检查保存位置。"); return
 	c.game.players[id].avatar.play_action("interact",.7)

@@ -22,7 +22,8 @@ func request(id: int,key: String):
 	var shaft=str(target.get_meta("shaft"))
 	if shafts.has(shaft): c.send_message(id,"梯道正在使用，请在盖板旁稍候。"); return
 	serial+=1; begin(id,key,serial)
-	if riders.has(id) and not c.game.practice: c._access_begin.rpc(id,key,serial)
+	if riders.has(id):
+		for peer in c.game.room_peers(): c._access_begin.rpc_id(peer,id,key,serial)
 func begin(id: int,key: String,token: int=0):
 	if not c.game.players.has(id) or not c.targets.has(key) or riders.has(id): return
 	var target=c.targets[key]; var shaft=str(target.get_meta("shaft"))

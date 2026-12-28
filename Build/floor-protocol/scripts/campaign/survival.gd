@@ -93,7 +93,7 @@ func feedback(id: int,kind: String):
 		c.game.sound.effect("threat" if kind=="hurt" else "cloth",-22 if kind=="hurt" else -26)
 func emit_feedback(p,kind: String):
 	feedback(p.peer_id,kind)
-	if not c.game.practice: c._survival_feedback.rpc(p.peer_id,kind)
+	for peer in c.game.room_peers(): c._survival_feedback.rpc_id(peer,p.peer_id,kind)
 func counter_target(p,m: Dictionary) -> bool:
 	return m.kind!="brute" and m.mode in ["windup","attack"] and m.target==p.peer_id and not c.game.director.second_bell_active(c.game.state) and reachable(p,m.pos)
 
