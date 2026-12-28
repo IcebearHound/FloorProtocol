@@ -3,7 +3,10 @@ extends RefCounted
 ## progress and other residents' cameras keep their ordinary owners.
 const Experience=preload("res://scripts/campaign/five_day_experience.gd")
 const Voice=preload("res://scripts/dialogue/qwen_voice.gd")
-const REACH={"Orange":12., "Parcel":9., "Laundry":9., "Keys":7., "Umbrella":10., "Optician":9.}
+const REACH={
+	"GardenSmile":9.5, "Landing1":6., "NorthRoad":15., "GardenWest":9., "Promenade":9.,
+	"Orange":12., "Parcel":9., "Laundry":9., "Keys":7., "Umbrella":10., "Optician":9.
+}
 const CLICK=.65
 const RELEASE=2.87 # the printing shutter runs for 2.22 s
 const END=3.34
@@ -34,7 +37,7 @@ func visible(p,panel: MeshInstance3D) -> bool:
 	var ray=panel.global_position-eye
 	var dist=ray.length()
 	var normal=panel.global_basis.z
-	if dist<1.5 or dist>13. or -normal.dot(ray)<.56*dist: return false
+	if dist<1.5 or dist>REACH[str(panel.get_parent().name)]+.6 or -normal.dot(ray)<.56*dist: return false
 	# Leave room for the last walking step while the body brakes.
 	if not active:
 		if dist>REACH[str(panel.get_parent().name)] or -normal.dot(ray)<.62*dist: return false
@@ -61,18 +64,21 @@ func unwind(p):
 	if not same_angle or not same_lens or not quiet(p): release()
 
 func step(p,dt: float):
+	if not p.free_look_presented:
+		if active: release()
+		return
 	if not active:
 		if seen.size()==REACH.size(): return
 		wait-=dt
 		if wait>0.: return
 		wait=.15
 		if not p.shoulder.allowed(p) or not is_instance_valid(p.game.campaign.map): return
-		var host=p.game.campaign.map.get_node_or_null("StreetAds")
-		if not host: return
+		var map=p.game.campaign.map
 		for key in REACH:
 			if seen.has(key): continue
-			var box=host.get_node(key)
-			if p.global_position.distance_squared_to(box.global_position)>169.: continue
+			var box=map.get_node_or_null("DistrictScreens/"+key)
+			if not box: box=map.get_node_or_null("StreetAds/"+key)
+			if not box or p.global_position.distance_squared_to(box.global_position)>pow(REACH[key]+1.,2): continue
 			var panel=box.get_node("Enamel")
 			if not visible(p,panel) or not quiet(p): continue
 			active=true
@@ -101,7 +107,9 @@ func step(p,dt: float):
 	base=eye.basis
 	plain=eye.fov
 	framed=base.slerp(Basis.looking_at(p.global_basis.inverse()*ray,Vector3.UP),turn)
-	var close=rad_to_deg(2.*atan(.62*face.mesh.size.y/ray.length()))
+	var span=eye.get_viewport().get_visible_rect().size
+	var height=maxf(face.mesh.size.y,face.mesh.size.x*span.y/span.x)
+	var close=rad_to_deg(2.*atan(.62*height/ray.length()))
 	projected=lerpf(plain,clampf(close,8.,plain),zoom)
 	eye.basis=framed
 	eye.fov=projected
