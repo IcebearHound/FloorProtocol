@@ -53,6 +53,7 @@ static func update(c,delta: float):
 	if c.map_kind!="home" or not is_instance_valid(c.map): return
 	if c.Layout.active(c):
 		c.Fruit.sync(c)
+		preload("res://scripts/campaign/return_feast.gd").sync(c,delta)
 		for house in c.Layout.HOUSES:
 			var h=c.Layout.house_node(c,house); var g=h.get_node("Gameplay"); var f=flags(c.public,house)
 			var door=g.get_node_or_null("FridgeDoor")
