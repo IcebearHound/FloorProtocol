@@ -32,6 +32,7 @@ var bell_at=-1.
 var handset_phase=""
 const STEMS={
 	"incoming":preload("res://assets/five-day/authored/platform-incoming.wav"),
+	"returned":preload("res://assets/after_hours/clipper_return.wav"),
 	"accepted":preload("res://assets/five-day/authored/platform-accepted.wav"),
 	"redial":preload("res://assets/five-day/authored/platform-redial.wav"),
 	"reply":preload("res://assets/five-day/authored/platform-reply.wav")
@@ -336,7 +337,7 @@ func hint(key: String) -> String:
 		if c.public.five_day.done.has("answer"): return "[ Q ] 重听回电"
 		match e.Call.phase(c.public.five_day,c.public.total_time):
 			"incoming": return "[ E ] 接起电话"
-			"accepted": return "[ E ] 拿起听筒"
+			"accepted","returned": return "[ E ] 拿起听筒"
 			"reply","redial": return "[ E ] 听社区回电"
 			_: return ""
 	var action=e.w.interaction.primary(key)

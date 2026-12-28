@@ -2,6 +2,7 @@ extends RefCounted
 ## One physical circuit, not a local panel timer. A stranger's invitation
 ## persists but can never add a passenger, credential or seat.
 const DIAL_SECONDS=1.32
+const Fare=preload("res://scripts/campaign/river_fare.gd")
 
 static func elapsed(f: Dictionary,now: float) -> float:
 	var at=float(f.world.evacuation.get("line",{}).get("dial_at",-1.))
@@ -14,6 +15,7 @@ static func phase(f: Dictionary,now: float) -> String:
 	var t=elapsed(f,now)
 	if t>=DIAL_SECONDS: return "reply"
 	if t>=0.: return "redial"
+	if Fare.sent(f.world.evacuation): return "returned"
 	return "accepted" if f.world.evacuation.get("line",{}).get("invited",false) else "incoming"
 
 static func available(e,id: int) -> bool:
@@ -31,9 +33,13 @@ static func request(e,id: int,value: String):
 		"invite":
 			if previous!="incoming": return
 			s.line={"invited":true,"dial_at":-1.}
+		"return":
+			if previous!="incoming" or not Fare.kept(data): return
+			s.line={"invited":false,"returned":true,"dial_at":-1.}
 		"dial":
-			if previous not in ["incoming","accepted"]: return
-			s.line={"invited":previous=="accepted","dial_at":float(data.total_time)}
+			if previous not in ["incoming","accepted","returned"]: return
+			if previous=="incoming": s.line={"invited":false}
+			s.line["dial_at"]=float(data.total_time)
 		"register":
 			if previous!="reply": return
 			var token=e.c.member_tokens[id]
@@ -47,5 +53,7 @@ static func valid(s: Dictionary) -> bool:
 	if not s.has("line"): return true
 	var line=s.line
 	if not line is Dictionary or not line.get("invited") is bool: return false
+	var given=line.get("returned",false)
+	if not given is bool or (given and line.invited): return false
 	var t=line.get("dial_at")
-	return (t is int or t is float) and is_finite(t) and (t>=0. or t==-1. and line.invited)
+	return (t is int or t is float) and is_finite(t) and (t>=0. or t==-1. and (line.invited or given))

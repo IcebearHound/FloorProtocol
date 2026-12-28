@@ -10,6 +10,9 @@ uniform vec4 panel;
 uniform float drop;
 uniform int style;
 uniform bool sleeveless;
+// The skinned hands and their duplicate cuff seams form closed index
+// islands below UV2.y = 0. A fitted glove replaces only those triangles.
+uniform bool fitted_gloves = false;
 uniform vec4 skin_bands = vec4(0.);
 uniform float eye_height;
 uniform float yoke_length = 67.0;
@@ -107,6 +110,7 @@ vec3 lace(vec2 p) {
 }
 
 void vertex() {
+	if (fitted_gloves && UV2.y < 0.) VERTEX = vec3(0.);
 	palm_side=clamp(VERTEX.x*8.,-1.,1.);
 	if (style==0 && UV2.y>0. && COLOR.b>.5 && COLOR.g>0.) {
 		// The pushed-up cuff stands proud of the bare arm. Never move

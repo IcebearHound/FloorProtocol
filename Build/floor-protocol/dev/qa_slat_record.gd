@@ -139,6 +139,41 @@ func notebook():
 	check(page.has_sketch() and not page.show_sketch,"water slip remains available")
 	page.bind(Pages.pages(data,"","local"),[],slip,true,true,true)
 	check(not page.has_sketch() and not page.buttons.has("sketch"),"door work keeps the meter page")
+	# Same fourth-day binding: both keepsakes must remain readable along
+	# with the original utility letter, and later the personal sketches.
+	f.event="E-02"
+	f.history=Pages.Rules.catalog().keys().slice(0,Pages.Rules.catalog().keys().find(f.event))
+	data.evidence.east_winch={}
+	data.evidence.ferry_return={"day":4}
+	page.bind(Pages.pages(data,"","local"),[],slip,false,true,true)
+	var branches=["fare","sketch","slip"]
+	check(page.has_fare() and page.insert()=="fare" and page.leaves()==branches,"return and personal study in the same register")
+	var previous=0.
+	for label in branches+["close"]:
+		var tab=page.buttons[label]
+		check(tab.position.x>=previous and tab.get_rect().end.x<page.size.x,"non-overlapping "+label)
+		previous=tab.get_rect().end.x
+	page.turn_ticket()
+	check("剪票的" in page.accessibility_name and page.reverse_ticket,"R reads the pencil note")
+	page.choose_insert(page.next_leaf())
+	check(page.show_sketch and not page.reverse_ticket and page.has_sketch(),"switch to the faces, not their backs")
+	await photo("all-portraits")
+	page.turn(f.history.find("D4-02"))
+	check(page.has_ticket() and page.has_fare() and page.leaves()==branches,"east gate tag and west window ticket")
+	await photo("all-tickets")
+	page.choose_insert("sketch")
+	page.turn_ticket()
+	check("你的声音" in page.accessibility_name,"the guard's reverse remains available")
+	await photo("all-guard")
+	page.choose_insert("slip")
+	check(not page.reversible() and page.next_leaf()=="fare","complete three-tab cycle")
+	f.world.evacuation={"line":{"returned":true}}
+	page.bind(Pages.pages(data,"","local"),[],slip,false,true,true)
+	page.choose_insert("fare")
+	check(not page.reversible() and "票根" in page.accessibility_name,"tear persists even on a previous page")
+	await photo("torn")
+	page.bind(Pages.pages(data,"","local"),[],slip,true,true,true)
+	check(page.leaves()==["slip"],"actual door work still exposed with all three inserts")
 	page.free()
 
 func run():

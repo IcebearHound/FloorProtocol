@@ -22,7 +22,6 @@ static func ink(page,origin: Vector2,text: String,tone: Color,angle: float,s: in
 	page.draw_set_transform(Vector2.ZERO)
 
 static func draw(page,reverse: bool,scored: bool):
-	page.letter(Vector2(668,80),"夹  页",20,page.BLUE,page.Type.DISPLAY)
 	# Slant one loose end of the tape under the paper; the two black
 	# stripes still cross both edges when reading the reverse.
 	page.draw_set_transform(Vector2(883,285),-.164)

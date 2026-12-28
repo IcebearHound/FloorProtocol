@@ -1,6 +1,8 @@
 extends "res://scripts/campaign/platform_face.gd"
 ## Keep the desk in frame. Only the physical speaker, the party tally and
 ## keys that work on this circuit are lit; no transcript or checkbox list.
+var offer
+var fare
 var invite
 var redial
 var register
@@ -18,6 +20,13 @@ func open(owner,source: String):
 	camera.fov=47.
 	invite=action(KEY_E,"算他一个",send.bind("invite"))
 	redial=action(KEY_R,"挂断，回拨社区",send.bind("dial"),"",MINT)
+	if reader.e.Call.Fare.kept(c.public):
+		fare=preload("res://scripts/campaign/handset_fare.gd").new()
+		add_child(fare)
+		fare.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		fare.anchor_right=.45
+		fare.offer.connect(send.bind("return"))
+		offer=action(KEY_Q,"递返程票",send.bind("return"),"把 004 号返程票递给黄线外那个人。",PAPER)
 	register=action(KEY_Q,"补登记",send.bind("register"))
 	confirm=action(KEY_E,"确认人数",verify,"",MINT)
 	show_copy()
@@ -64,7 +73,11 @@ func refresh():
 		c.game.sound.effect("door",-20,.75)
 	if is_instance_valid(excerpt): excerpt.visible=phase=="reply"
 	invite.visible=phase=="incoming"
-	redial.visible=phase in ["incoming","accepted"]
+	redial.visible=phase in ["incoming","accepted","returned"]
+	if is_instance_valid(offer):
+		offer.visible=phase=="incoming"
+		fare.track(phase,clock)
+		c.field_panel.keys[KEY_Q]=offer if offer.visible else register
 	register.visible=phase=="reply" and not cb.registry.get(reader.e.identity(c.public,c.game.local_player.peer_id),false)
 	confirm.visible=phase=="reply" and not f.done.has("answer") and number_ok and counted==total and total>0
 	if invite.visible: c.field_panel.keys[KEY_E]=invite
@@ -96,6 +109,7 @@ func _draw():
 	var live=phase=="reply"
 	var dial=phase=="redial"
 	var amber=phase in ["incoming","accepted"]
+	var outer=amber or phase=="returned"
 	var col=AMBER if amber or live and (not number_ok or counted!=total) else MINT
 	rule(0,0,w,Color("2a312f"),408)
 	rule(0,0,3,Color("111617"),408)
@@ -114,7 +128,7 @@ func _draw():
 	var x0=47.
 	var width=w-94.
 	draw_circle(Vector2(x0+6,97),5,col,true,-1,true)
-	word(x0+22,104,"来电  /  号码不详" if amber else "回拨  /  社区值守",19,col)
+	word(x0+22,104,"来电  /  号码不详" if outer else "回拨  /  社区值守",19,col)
 	var n=clampi(int((width-191.)/5),4,38)
 	for i in n:
 		var v=sin(1.94*i+clock*8.)*sin(.37*i-clock*6.)
@@ -126,6 +140,9 @@ func _draw():
 	match phase:
 		"incoming": msg="你数漏了。"; note="黄线外那个，也算上吧？"
 		"accepted": msg="好。我上车了。"; note="列车还没开门。"
+		"returned":
+			msg="咔嚓。".repeat(int(clock>=.203)+int(clock>=.619)+int(clock>=1.223))
+			note="剪票钳的声音。" if clock<1.47 else "这回我没把他算进去。"
 		"redial": msg="正在回拨"; note="通讯录 · 社区值守台"
 		"reply":
 			msg=reply
@@ -142,11 +159,11 @@ func _draw():
 		var split=width*.5
 		word(x0,274,"本队",17,Ink.MUTED)
 		tally(x0,309,total,Ink.INK,split,false)
-		word(x0+split,274,"已登记" if live else "对方报数",17,col)
-		tally(x0+split,309,counted if live else total+1,col,split,amber)
+		word(x0+split,274,"已登记" if live else "乘客" if phase=="returned" else "对方报数",17,col)
+		tally(x0+split,309,counted if live else total+int(amber),col,split,amber)
 	for i in 2:
 		var x=x0+width*.5*i
-		var hot=amber if i==0 else not amber
+		var hot=outer if i==0 else not outer
 		var glow=AMBER if i==0 else MINT
 		rule(x,370,21,glow if hot else Color("121c19"),10)
 		word(x+32,382,"外线" if i==0 else "通讯录",17,PAPER if hot else Color("8a928b"))

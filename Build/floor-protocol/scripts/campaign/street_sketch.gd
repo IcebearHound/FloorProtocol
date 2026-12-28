@@ -115,7 +115,6 @@ static func flower(b):
 static func draw(b,mask: int,again: bool):
 	var shown=rows(mask)
 	var n=shown.size()
-	b.letter(Vector2(663,80),"随身夹页",20,BLUE,b.Type.DISPLAY)
 	b.plate(Vector2(657,108),506,false)
 	b.letter(Vector2(686,160),"北 窗 速 写",27,INK,b.Type.DISPLAY)
 	b.letter(Vector2(887,159),"A02    /    07:00",20,PALE,b.Type.INDEX,157,HORIZONTAL_ALIGNMENT_RIGHT)

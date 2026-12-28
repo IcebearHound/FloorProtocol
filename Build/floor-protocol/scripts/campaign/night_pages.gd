@@ -84,6 +84,9 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 		again=float(world.get("false_platform",{}).get("seen",{}).get(reader,0.))>=3.
 	const Handle=preload("res://scripts/campaign/second_handle.gd")
 	var took=Handle.collected(data)
+	const Fare=preload("res://scripts/campaign/river_fare.gd")
+	var fare=Fare.kept(data)
+	var returned=Fare.sent(f.get("world",{}).get("evacuation",{}))
 	var reached=Handle.home_safe(f)
 	var scored=Handle.TOOL in f.get("injury",{}).get("used",[])
 	var result=[]
@@ -104,6 +107,11 @@ static func pages(data: Dictionary,signal_note: String="",reader: String="") -> 
 		if took and (entry.day==4 or id in ["D3-04","D3-05","D3-06"] or (id=="D5-07" and not marks)):
 			entry["east_tag"]=true
 			entry["tooth"]=scored
+		if fare and (id in ["D4-02","D4-03","D4-04","E-02"]):
+			entry["fare"]=true
+			entry["returned"]=returned
+			if id=="D4-02": entry.body="敲了三下。船上站起来三个小人。\n我来回数了两遍。票是四号。"
+			if id=="E-02" and returned: entry.body="黄线外那个人没上前。\n他看着我的脚，像在等我踮起来。"
 		if marks and entry.day>=5:
 			entry["portraits"]=marks
 			entry["again"]=again

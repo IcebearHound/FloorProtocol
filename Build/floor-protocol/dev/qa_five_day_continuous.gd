@@ -682,7 +682,9 @@ func station_callback() -> bool:
 	var line=e.Call.phase(f,c.public.total_time)
 	var roster=e.state().sources.callback.registry.duplicate(true)
 	if line=="incoming":
-		if not check(c.field_panel.keys[KEY_E].caption=="算他一个" and c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_Q].is_visible_in_tree(),"only count or call back on unverified line"): return false
+		var q=c.field_panel.keys[KEY_Q]
+		if not check(q.is_visible_in_tree()==e.Call.Fare.kept(c.public) and (not q.is_visible_in_tree() or q.caption=="递返程票"),"only an actual fare grants the third response; never registration"): return false
+		if not check(c.field_panel.keys[KEY_E].caption=="算他一个" and c.field_panel.keys[KEY_R].is_visible_in_tree(),"count and callback always available on unverified line"): return false
 		await capture_endpoint("incoming")
 		if "--invite" in OS.get_cmdline_user_args():
 			key(KEY_E); key(KEY_E,false); await step(6)
@@ -691,7 +693,7 @@ func station_callback() -> bool:
 			key(KEY_ESCAPE); key(KEY_ESCAPE,false); await step(4)
 			key(KEY_E); key(KEY_E,false); await step(5)
 			if not check(c.panel.visible and c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_E].is_visible_in_tree(),"hanging up never silently uninvites the stranger"): return false
-	if line in ["incoming","accepted"]:
+	if line in ["incoming","accepted","returned"]:
 		key(KEY_R); key(KEY_R,false)
 		if not check(e.Call.phase(c.public.five_day,c.public.total_time)=="redial","authority commits the callback at button press"): return false
 		if not check(not c.field_panel.keys[KEY_E].is_visible_in_tree() and not c.field_panel.keys[KEY_R].is_visible_in_tree() and not c.field_panel.keys[KEY_Q].is_visible_in_tree(),"no premature confirmation, re-dial or registration at dial tone"): return false

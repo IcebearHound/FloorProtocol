@@ -13,6 +13,7 @@ var plain=0.
 var projected=0.
 
 func allowed(p) -> bool:
+	if p.traversing: return p.shoulder.allowed(p,true)
 	return p.free_look_presented and p.turn_phase>=1. and not p.view_running and not p.shoulder.applied and p.shoulder.allowed(p)
 
 func press(p,event: InputEventMouseButton) -> bool:

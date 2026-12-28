@@ -12,11 +12,17 @@ var applied=false
 var rearm=false
 var turning=false
 
-func allowed(p) -> bool:
+func allowed(p,permit_seat:bool=false) -> bool:
 	var g=p.game; var c=g.campaign
 	if not is_instance_valid(c) or not c.active or not c.five_day.enabled() or c.public.get("stage","")!="home": return false
 	if g.ui_block or g.phase!="playing" or not g.pointer.gameplay() or c.paused or c.failure: return false
-	if p.captured or p.monitor or p.traversing or p.lift_riding or p.hidden or p.downed or p.dev_third_person or p.dev_flying: return false
+	if p.traversing:
+		# Only the ordinary eye lens can stay on the carriage camera. A
+		# rear-view turn would also turn the body out of its fixed seat.
+		if not permit_seat: return false
+		var ride=c.five_day.evacuation.ride
+		if not ride.poses.has(p.peer_id) or not ride.active(c.public): return false
+	if p.captured or p.monitor or p.lift_riding or p.hidden or p.downed or p.dev_third_person or p.dev_flying: return false
 	if p.inventory.bag_open or p.revive_target or p.death_until>g.state.get("elapsed",0): return false
 	return c.actions.talking.is_empty() and c.five_day.local_hold.is_empty() and p.camera.current
 

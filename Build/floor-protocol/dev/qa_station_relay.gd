@@ -2,6 +2,11 @@ extends "res://dev/qa_bedside_relay.gd"
 ## Two real games from the saved desk. Rehouse to declared mark positions to
 ## isolate the phone, shared credentials, transport and reconnect (not walking).
 var e
+var return_trip=false
+
+func same_call() -> bool:
+	if not s().has("line"): return false
+	return e.Call.Fare.sent(s())==return_trip and s().line.invited!=return_trip
 
 func expected_event(): return "E-02"
 
@@ -22,7 +27,10 @@ func stage_task(id: String,station: String,target: String) -> bool:
 		p.yaw=0.; p.pitch=-.22
 		await step(20)
 		var ghost=e.route.phantom
-		if not check(ghost.is_visible_in_tree() and ghost.position.distance_to(e.entry)<2. and e.transfer.tracks.tiles.get_shader_parameter("trail")==1.,"an invitation brings the caller and wet prints to the actual door"): return false
+		var trail=e.transfer.tracks.tiles.get_shader_parameter("trail")
+		if return_trip:
+			if not check(not ghost.is_visible_in_tree() and trail==0.,"no unlisted passenger crosses onto the boarding line"): return false
+		elif not check(ghost.is_visible_in_tree() and ghost.position.distance_to(e.entry)<2. and trail==1.,"an invitation brings the caller and wet prints to the actual door"): return false
 		await shot("boarding-line")
 	mark_player(1,c.five_day.approach(station))
 	await step(22)
@@ -51,11 +59,12 @@ func phone_test() -> bool:
 	await take()
 	if not check(c.modal_key=="five_evac_record" and c.field_panel.keys[KEY_R].is_visible_in_tree(),"incoming visible to both"): return false
 	if not await join_at("lift"): return false
-	if not host: await take()
-	if not await wait_for(func(): return s().get("line",{}).get("invited",false),"guest's invitation arrives on shared circuit",5.): return false
+	return_trip=e.Call.Fare.kept(c.public) and not "--invite" in OS.get_cmdline_user_args()
+	if not host: await take(KEY_Q if return_trip else KEY_E)
+	if not await wait_for(same_call,"guest's choice arrives on shared circuit",5.): return false
 	if not check(s().live.size()==2 and not s().boarded,"two people, no third identity"): return false
 	if not check(not e.route.phantom.visible,"the unlisted figure has left the phone on both clients"): return false
-	await shot("invited")
+	await shot("returned" if return_trip else "invited")
 	if not await join_at("invite"): return false
 	if host: await take(KEY_R)
 	if not await wait_for(func(): return e.Call.phase(c.public.five_day,c.public.total_time)=="reply","community answers both sets",6.): return false
@@ -66,7 +75,7 @@ func phone_test() -> bool:
 	if not await join_at("missing"): return false
 	if not host: await take(KEY_Q)
 	if not await wait_for(func(): return c.field_panel.keys[KEY_E].is_visible_in_tree(),"guest's own registration unlocks confirmation",6.): return false
-	if not check(s().sources.callback.registry.size()==2 and s().line.invited,"stranger stays out of the verified roster"): return false
+	if not check(s().sources.callback.registry.size()==2 and same_call(),"stranger stays out of the verified roster"): return false
 	if not await join_at("registered"): return false
 	if not host: await take()
 	if not await wait_for(func():return c.public.five_day.done.has("answer"),"guest confirms both people",5.): return false
@@ -87,7 +96,7 @@ func play_scene():
 		mark_player(c.ready_peers.keys()[0],car+Vector3(-.75,.04,0))
 		mark_player(1,car+Vector3(.42,.04,0))
 	if not await wait_for(func():return e.ride.active(c.public),"party boards automatically",50.): return
-	if not check(s().manifest.size()==2 and s().seats.size()==2 and s().line.invited,"actual pair assigned two seats, no extra seat"): return
+	if not check(s().manifest.size()==2 and s().seats.size()==2 and same_call(),"actual pair assigned two seats, no extra seat"): return
 	var index=e.ride.slot(c.public,p.peer_id)
 	if not await wait_for(func():return s().ride_seconds>=6.,"card reaches patient",12.): return
 	var received=is_instance_valid(e.ride.receiver) and e.ride.receiver.is_visible_in_tree()
@@ -114,8 +123,9 @@ func play_scene():
 	if not check(e.ride.slot(c.public,p.peer_id)==index and s().manifest.size()==2 and p.traversing and s().watch.gone<0.,"reconnected party keeps the same two seats and live stranger"): return
 	if not check(not p.camera.get_cull_mask_value(3) and not p.arm_motion.overlay.visible and p.equipment.current_item.is_empty(),"seated view excludes local limbs and equipment even after reconnect"): return
 	if not await join_at("back"): return
+	if not check(same_call(),"the choice survives reconnect"): return
 	if not host:
-		for i in 90:
+		for i in (142 if return_trip else 90):
 			if s().watch.gone>=0.: break
 			var face=c.ORIGIN+e.Stranger.feet(e,s())+Vector3.UP*1.56
 			var sight=(face-p.camera.global_position).normalized()
@@ -123,6 +133,8 @@ func play_scene():
 			await step(2)
 			if i==20: await shot("watch")
 	if not await wait_for(func():return s().watch.gone>=0. and not e.route.phantom.visible,"guest's mouse alone clears the aisle on both machines",7.): return
+	if return_trip:
+		if not check(s().watch.near==0. and e.stranger.returned,"the ticket clerk never approached the two seats"): return
 	await shot("clear")
 	if not await wait_for(func():return c.public.stage=="intake" and not p.traversing,"both clients recover controls on arrival",55.): return
 	check(s().arrived and s().manifest.size()==2 and s().watch.gone>=0.,"arrival preserves the real passenger count and outcome")

@@ -22,6 +22,8 @@ class Passenger extends CharacterBody3D:
 	var traversing=false
 	var yaw=0.0
 	var pitch=0.0
+	var study=preload("res://scripts/campaign/eye_focus.gd").new()
+	var free_look_presented=false
 	var arm_motion=Arms.new()
 	var equipment=null # this fixture covers the seat before the skin is bound
 	var lamp=OmniLight3D.new()
@@ -102,7 +104,16 @@ func run():
 	check(ride.offered and paper.get_parent()==evacuation.train_frame and is_instance_valid(ride.card_label) and ride.card_label==medical_card.record_label,"automatic medic offer moves original hospital paper with same printed face")
 	s.ride_seconds=6.0; s.card_return.returned=true; ride.visuals()
 	check(paper.global_position.distance_to(replacement.global_position)<1.1 and ride.card_label.text.contains("01 : 00") and medical_card.record==s.medical,"automatic completed offer places exact card beside original patient with actual record time")
+	var old_fov=replacement.camera.fov
+	# Release during a latched close look, not after restoring it by hand.
+	replacement.study.plain=old_fov
+	replacement.study.held=true
+	replacement.study.latched=true
+	replacement.study.phase=1.
+	replacement.study.projected=32.
+	replacement.camera.fov=32.
 	s.arrived=true; ride.pose(replacement)
+	check(is_equal_approx(replacement.camera.fov,old_fov) and not replacement.study.held and not replacement.study.latched,"control returns to the original lens even if focus remained latched")
 	check(not replacement.traversing and replacement.collision_mask==9 and replacement.camera.position.y==0,"arrival releases saved collision mask and original camera transform")
 	medical_card.place("care",frame,Vector3.ZERO); ride.visuals()
 	check(medical_card.record_label.visible and medical_card.paper.visible,"inactive train presentation cannot hide shared hospital/Day5 printed record face")

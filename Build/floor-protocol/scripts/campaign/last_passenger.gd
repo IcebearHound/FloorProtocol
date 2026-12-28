@@ -3,9 +3,14 @@ extends Control
 ## the carriage, uses only host ride time. Looking stops it; staying on the
 ## face clears the aisle for everyone. Missing it never locks the ending.
 const Ink=preload("res://scripts/registry_skin.gd")
+const Fare=preload("res://scripts/campaign/river_fare.gd")
+const Cutter=preload("res://scripts/campaign/cutters_turn.gd")
 const FIRST=11.6
 const LAST=29.5
 const HOLD=1.65
+# Keep the original normalized recognition range in the save. The clerk
+# waits between strokes, long enough to lower the lens and see the hat.
+const PUNCH_TIME=3.15
 const AMBER=Color("ffbd79")
 const MINT=Color("a5dac8")
 var previous=-1.
@@ -17,6 +22,9 @@ var voice: AudioStreamPlayer3D
 var progress=0.
 var matched=false
 var invited=false
+var returned=false
+var peek=""
+var cutter
 var angle=0.
 var party=0
 var arrival=0.
@@ -36,8 +44,14 @@ static func feet(e,s: Dictionary) -> Vector3:
 	var fraction=float(s.get("watch",{}).get("near",0.))
 	# Stay between the longitudinal benches, clear of the handrail posts.
 	pt.y=e.entry.y
-	pt.z+=.14+.31*sin(PI*fraction)
-	pt.x+=lerpf(-.87,2.14,fraction) if s.get("line",{}).get("invited",false) else lerpf(-4.38,-3.5,fraction)
+	if Fare.sent(s):
+		var steps=Cutter.retreat(float(s.get("watch",{}).get("held",0.))/HOLD)
+		# His feet slide like the boat: one step away at each notch.
+		pt.z+=.19
+		pt.x+=lerpf(-.39,-3.61,steps)
+	else:
+		pt.z+=.14+.31*sin(PI*fraction)
+		pt.x+=lerpf(-.87,2.14,fraction) if s.get("line",{}).get("invited",false) else lerpf(-4.38,-3.5,fraction)
 	return pt+Vector3(e.travel(s),0,0)
 
 static func gaze(p) -> Vector3:
@@ -62,9 +76,9 @@ static func tick(e,s: Dictionary,dt: float):
 			held=true
 			break
 	if held:
-		a.held=minf(HOLD,a.held+dt)
+		a.held=minf(HOLD,a.held+dt*(HOLD/PUNCH_TIME if Fare.sent(s) else 1.))
 		if a.held>=HOLD: a.gone=t
-	else:
+	elif not Fare.sent(s):
 		a.held=maxf(0.,a.held-dt*1.7)
 		a.near=minf(1.,a.near+dt/10.8)
 
@@ -90,6 +104,10 @@ func sync(e,s: Dictionary):
 	var end=gone if gone>=0. else LAST
 	var close=float(a.get("near",0.))
 	invited=s.get("line",{}).get("invited",false)
+	returned=Fare.sent(s)
+	if returned and not is_instance_valid(cutter):
+		cutter=Cutter.new()
+		cutter.install(figure)
 	var in_view=t>=FIRST and t<end
 	figure.visible=in_view
 	party=s.manifest.size()
@@ -98,10 +116,12 @@ func sync(e,s: Dictionary):
 	matched=gone>=0.
 	arrival=t-end
 	progress=clampf(float(a.get("held",0.))/HOLD,0.,1.)
+	if is_instance_valid(cutter): cutter.present(returned and in_view,t-FIRST,progress,c.paused or waiting>0)
 	var here=c.ORIGIN+at
 	var lamps=e.transfer.ceiling
 	for i in lamps.size():
-		var shade=smoothstep(9.8+i*.55,10.26+i*.55,t)*(1.-smoothstep(end+i*.33,end+.55+i*.33,t))
+		var offset=(lamps.size()-1-i if returned else i)*.33
+		var shade=smoothstep(9.8+i*.55,10.26+i*.55,t)*(1.-smoothstep(end+offset,end+.55+offset,t))
 		var scale=lerpf(1.,.07,shade)
 		lamps[i].bulb.light_energy=.78*scale
 		lamps[i].strip.emission_energy_multiplier=1.2*scale
@@ -114,9 +134,13 @@ func sync(e,s: Dictionary):
 			var look=gaze(player)
 			var diff=direction(player,here+Vector3.UP*1.56)
 			angle=atan2(look.cross(diff).y,look.dot(diff))
+			peek=""
+			if progress<=0. and absf(angle)<1.4 and player.study.phase==0. and player.study.allowed(player):
+				var pad=c.game.field_pad
+				peek="LT  细看" if is_instance_valid(pad) and pad.pad>=0 else "左键  细看"
 		figure.position=at
 		figure.rotation=Vector3(0.,1.56-close*.58,.088+.07*close)
-		figure.moving=progress<=0. and close<1. and waiting==0
+		figure.moving=not returned and progress<=0. and close<1. and waiting==0
 		# The live aisle fitting behind his shoulder picks out the head;
 		# looking directly at him brings out the face, not an outline HUD.
 		spill.global_position=here+Vector3(-.48,1.69,.32)
@@ -124,12 +148,17 @@ func sync(e,s: Dictionary):
 		voice.global_position=here+Vector3.UP*1.36
 		if invited and previous>=0. and previous<FIRST: voice.play()
 		var index=int(close*(8. if invited else 3.))
-		if index!=previous_step and previous>=0.: c.game.sound.spatial("step_heavy",here,-7 if invited else -13)
+		if not returned and index!=previous_step and previous>=0.: c.game.sound.spatial("step_heavy",here,-7 if invited else -13)
 		previous_step=index
 	elif t>=end and not cleared:
 		cleared=true
 		voice.stop()
-		if previous>=0.: c.game.sound.spatial("switch" if matched else "step_scrape",here+Vector3.UP,-8)
+		if returned and matched and previous>=FIRST and previous<end:
+			voice.stream=preload("res://assets/after_hours/berth_steam.wav")
+			voice.volume_db=-10.
+			voice.pitch_scale=1.
+			voice.play()
+		elif previous>=0.: c.game.sound.spatial("switch" if matched else "step_scrape",here+Vector3.UP,-8)
 	voice.stream_paused=c.paused or waiting>0
 	previous=t
 	if visible: queue_redraw()
@@ -148,6 +177,9 @@ func _draw():
 		draw_string(Ink.INDEX,Vector2(242,40),"%d / %d"%[party-waiting,party],HORIZONTAL_ALIGNMENT_LEFT,-1,23,AMBER)
 		return
 	if not after:
+		if peek!="":
+			draw_rect(Rect2(96,-36,122,35),Color("080e10df"))
+			draw_string(Ink.BODY,Vector2(96,-12),peek,HORIZONTAL_ALIGNMENT_CENTER,122,18,Ink.INK)
 		var iris=mid+Vector2(clampf(-angle*10.,-6.,6.),0)
 		for side in [-1,1]:
 			var arc=PackedVector2Array()
@@ -160,7 +192,17 @@ func _draw():
 		draw_line(mid+Vector2(-14,0),mid+Vector2(14,0),col,2.)
 	var title="盯住他的脸" if progress<=0. else "别移开视线"
 	if after: title="脚步停了" if matched else "脚步还在响"
+	if returned:
+		if after: title="他收班了" if matched else "他还在等"
+		elif progress>0.: title="看着他退回去"
 	draw_string(Ink.BODY,Vector2(70,39),title,HORIZONTAL_ALIGNMENT_LEFT,-1,21,Ink.INK)
 	draw_line(Vector2(208,15),Vector2(208,47),Color(Ink.MUTED,.33),1.)
+	if returned:
+		var punched=Cutter.count_at(progress)
+		for i in 3:
+			var at=Vector2(234+i*26,31)
+			if i<punched: draw_circle(at,6.,MINT,true,-1,true)
+			else: draw_arc(at,6.,0.,TAU,21,Color(AMBER,.83),1.5,true)
+		return
 	draw_string(Ink.INDEX,Vector2(227,40),"%02d"%party,HORIZONTAL_ALIGNMENT_LEFT,-1,26,Ink.INK)
 	if not matched: draw_string(Ink.INDEX,Vector2(263,40),"+1",HORIZONTAL_ALIGNMENT_LEFT,-1,26,AMBER)

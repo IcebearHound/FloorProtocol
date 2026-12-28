@@ -114,7 +114,10 @@ func release(p):
 	if not poses.has(p.peer_id): return
 	var old=poses[p.peer_id]; p.avatar.transform=old.avatar; p.avatar.locomotion="idle"
 	p.traversing=false; p.collision_mask=old.mask; p.velocity=Vector3.ZERO; p.rotation.y=p.yaw
-	if p.local: p.camera.transform=old.camera
+	if p.local:
+		p.study.unwind(p)
+		p.study.reset()
+		p.camera.transform=old.camera
 	poses.erase(p.peer_id)
 func patient(view: Dictionary):
 	var token=view.get("five_day",{}).get("injury",{}).get("token","")

@@ -20,14 +20,16 @@ var pending=""
 var buttons={}
 var waiting=false
 const Sketch=preload("res://scripts/campaign/street_sketch.gd")
-var show_sketch=true
+var selected_insert=""
+var show_sketch:bool:
+	get: return insert()=="sketch"
 var reverse_ticket=false
 
 func has_ticket() -> bool:
 	return not pages.is_empty() and not nearby and not receipt() and sheet().get("east_tag",false)
 
 func turn_ticket():
-	if not has_ticket() or not show_sketch: return
+	if not reversible(): return
 	reverse_ticket=not reverse_ticket
 	command.emit("turn","")
 	rebuild()
@@ -35,10 +37,35 @@ func turn_ticket():
 func has_sketch() -> bool:
 	return not pages.is_empty() and not nearby and not receipt() and sheet().get("portraits",0)>0
 
-func face_leaf(on: bool):
-	if not (has_sketch() or has_ticket()) or show_sketch==on: return
-	show_sketch=on
+func has_fare() -> bool:
+	return not pages.is_empty() and not nearby and not receipt() and sheet().get("fare",false)
+
+func leaves() -> Array:
+	var sides=[]
+	if has_fare(): sides.append("fare")
+	if has_ticket() or has_sketch(): sides.append("sketch")
+	sides.append("slip")
+	return sides
+
+func insert() -> String:
+	var sides=leaves()
+	return selected_insert if selected_insert in sides else sides.front()
+
+func reversible() -> bool:
+	return (insert()=="fare" and not sheet().returned) or (show_sketch and has_ticket())
+
+func choose_insert(what:String):
+	if what not in leaves() or insert()==what: return
+	selected_insert=what
+	reverse_ticket=false
 	rebuild()
+
+func face_leaf(on: bool):
+	choose_insert("sketch" if on else "slip")
+
+func next_leaf() -> String:
+	var sides=leaves()
+	return sides[(sides.find(insert())+1)%sides.size()]
 
 func _init():
 	name="NightBook"
@@ -55,7 +82,7 @@ func bind(entries: Array,options: Array,note: Dictionary,at_source: bool,dark: b
 	pages=entries; jobs=options; slip=note
 	if fresh:
 		leaf=pages.size()-1
-		show_sketch=true; reverse_ticket=false
+		selected_insert=""; reverse_ticket=false
 	leaf=clampi(leaf,0,pages.size()-1)
 	nearby=at_source; torch=not dark; can_phone=phone
 	job=0
@@ -73,7 +100,7 @@ func entering() -> bool: return not slip.is_empty() and slip.state=="read" and n
 func tab(key: String,caption: String,box: Rect2,fn: Callable,accent=false,pt=17):
 	var b=Button.new()
 	b.name="Note_"+key
-	if key in ["sketch","slip"]: b.clip_text=true
+	if key in ["sketch","slip","fare"]: b.clip_text=true
 	b.accessibility_name=caption
 	b.text=caption
 	b.focus_mode=FOCUS_ALL; b.mouse_default_cursor_shape=CURSOR_POINTING_HAND
@@ -83,7 +110,7 @@ func tab(key: String,caption: String,box: Rect2,fn: Callable,accent=false,pt=17)
 	b.add_theme_color_override("font_color",fg)
 	for mode in ["normal","hover","pressed","focus"]:
 		var style=StyleBoxFlat.new()
-		if key in ["sketch","slip"]:
+		if key in ["sketch","slip","fare"]:
 			style.content_margin_left=6.
 			style.content_margin_right=6.
 		style.set_corner_radius_all(2)
@@ -121,16 +148,26 @@ func rebuild():
 	var last=pages.size()-1
 	var page=sheet()
 	accessibility_name="值夜簿，第 %d 天，%s，%s。%s。%s。%s"%[page.day,page.heading,page.body,slip.heading,slip.body,slip.hint]
-	if has_sketch() or has_ticket():
+	var inserts=leaves()
+	if inserts.size()>1:
 		var key=Pad.label("F")+" · "
-		tab("sketch",("" if show_sketch else key)+("东门纸牌" if has_ticket() else "北窗速写"),Rect2(754,53,123,39),face_leaf.bind(true),show_sketch,16)
 		var label=slip.title if slip.title.length()<=4 else "水务联单"
-		var paper=tab("slip",(key if show_sketch else "")+label,Rect2(883,53,123,39),face_leaf.bind(false),not show_sketch,16)
-		paper.accessibility_name=slip.title
-		if has_ticket() and show_sketch:
-			accessibility_name="值夜簿，%s。%s。%s"%[page.heading,page.body,load("res://scripts/campaign/porters_tag.gd").read(reverse_ticket,page.tooth)]
+		var titles={"slip":label,"sketch":"东门纸牌" if has_ticket() else "北窗速写","fare":"票根" if page.get("returned",false) else "返程票"}
+		var width=116 if inserts.size()==3 else 123
+		for i in inserts.size():
+			var side=inserts[i]
+			var box=Rect2(1012-(inserts.size()-i)*(width+6),53,width,39)
+			var caption=(key if side==next_leaf() else "")+titles[side]
+			var b=tab(side,caption,box,choose_insert.bind(side),side==insert(),16)
+			if side=="slip": b.accessibility_name=slip.title
+		var head="值夜簿，%s。%s。"%[page.heading,page.body]
+		if insert()=="fare":
+			accessibility_name=head+load("res://scripts/campaign/ferry_counterfoil.gd").read(reverse_ticket,page.returned)
+		elif has_ticket() and show_sketch:
+			accessibility_name=head+load("res://scripts/campaign/porters_tag.gd").read(reverse_ticket,page.tooth)
+		elif show_sketch: accessibility_name=head+Sketch.describe(page.portraits,page.again)
+		if reversible():
 			tab("reverse",Pad.label("R")+(" · 看正面" if reverse_ticket else " · 看背面"),Rect2(951,565,146,43),turn_ticket,true)
-		elif show_sketch: accessibility_name="值夜簿，%s。%s。%s"%[page.heading,page.body,Sketch.describe(page.portraits,page.again)]
 	if receipt():
 		accessibility_name="值夜簿，%s。%s。槐荫照相馆，交接凭条。%s"%[current().side,current().receipt.body,current().receipt.postscript]
 		if nearby: accessibility_name+="。"+slip.heading+"。"+slip.hint
@@ -214,7 +251,7 @@ func index_tabs():
 
 func turn(index: int):
 	if index<0 or index>=pages.size() or index==leaf: return
-	leaf=index; pending=""
+	leaf=index; pending=""; selected_insert=""; reverse_ticket=false
 	command.emit("turn","")
 	rebuild()
 
@@ -292,11 +329,11 @@ func key_input(event: InputEvent) -> bool:
 			if not pending.is_empty() and code==KEY_ESCAPE: consider("")
 			else: send("close")
 		return true
-	if code==KEY_R and has_ticket() and show_sketch:
+	if code==KEY_R and reversible():
 		if not event.echo: turn_ticket()
 		return true
-	if code==KEY_F and (has_sketch() or has_ticket()):
-		if not event.echo: face_leaf(not show_sketch)
+	if code==KEY_F and leaves().size()>1:
+		if not event.echo: choose_insert(next_leaf())
 		return true
 	if entering():
 		if code in [KEY_ENTER,KEY_KP_ENTER]:
@@ -371,6 +408,10 @@ func draw_insert():
 	if receipt() and not nearby:
 		preload("res://scripts/campaign/contact_copy.gd").draw(self,current().receipt)
 		return
+	if leaves().size()<3: letter(Vector2(663,80),"随身夹页",20,BLUE,Type.DISPLAY)
+	if insert()=="fare":
+		load("res://scripts/campaign/ferry_counterfoil.gd").draw(self,reverse_ticket,sheet().returned)
+		return
 	if has_ticket() and show_sketch:
 		load("res://scripts/campaign/porters_tag.gd").draw(self,reverse_ticket,sheet().tooth)
 		return
@@ -378,8 +419,7 @@ func draw_insert():
 		Sketch.draw(self,sheet().portraits,sheet().again)
 		return
 	var state=slip.state
-	letter(Vector2(667,80),"随身夹页",20,BLUE,Type.DISPLAY)
-	if not has_sketch() and not has_ticket(): letter(Vector2(784,80),slip.title,17,PALE)
+	if leaves().size()==1: letter(Vector2(784,80),slip.title,17,PALE)
 	plate(Vector2(657,108),506,state!="blank")
 	if state=="blank":
 		entry(Vector2(680,146))

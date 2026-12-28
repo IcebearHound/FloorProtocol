@@ -484,6 +484,7 @@ func valid(value: Variant) -> bool:
 	if not Accounts.valid(value): return false
 	if not preload("res://scripts/campaign/watch_round.gd").valid(value): return false
 	if not value.has("five_day") or not FiveDay.valid(value.five_day): return false
+	if not preload("res://scripts/campaign/river_fare.gd").valid(value): return false
 	if value.get("five_day",{}).has("delivery") and not preload("res://scripts/campaign/five_day_delivery.gd").valid(value.five_day.delivery): return false
 	if not preload("res://scripts/campaign/emergency_storage.gd").valid(value): return false
 	if not preload("res://scripts/campaign/safe07_intake.gd").valid(value): return false

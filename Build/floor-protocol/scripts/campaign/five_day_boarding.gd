@@ -22,6 +22,7 @@ var w:
 var c
 var props: Node3D
 var boards={}
+var ferry
 var labels={}
 var locks
 var garage_bounds=AABB()
@@ -41,6 +42,8 @@ func setup(world):
 		# in the aisle where the camera can actually reach the pane.
 		if key=="west" and c.map.get_meta("layout_revision","")=="huaiyin-v6": approach.x+=.92
 		build(key,bounds,row[1],approach,row[3])
+	ferry=preload("res://scripts/campaign/tin_ferry.gd").new()
+	ferry.install(self)
 	var window=c.door_pivot("bath_window")
 	var bounds=AABB()
 	for mesh in window.find_children("*","MeshInstance3D",true,false):
@@ -73,7 +76,7 @@ func build(key: String,bounds: AABB,inward: Vector3,approach: Vector3,title: Str
 	tag.fit(group,key,c.home_lighting.LAYER)
 	tag.hide()
 
-func restore(): props=null; boards={}; labels={}
+func restore(): props=null; boards={}; labels={}; ferry=null
 
 func grant():
 	var s=c.model.data.five_day.world.preparation
@@ -237,6 +240,7 @@ func visuals():
 		var tag=labels[key]
 		tag.visible=target_layer!=0 and not complete and hold<.21
 		if tag.visible: tag.follow(hold)
+	ferry.present(c,boards.west_front)
 
 static func sealed_window(data: Dictionary,key: String) -> bool:
 	return key=="bath_window" and data.get("five_day",{}).get("world",{}).get("preparation",{}).get("boarding",{}).get("bath",false)

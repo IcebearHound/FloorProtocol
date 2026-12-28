@@ -97,6 +97,7 @@ var root: Node3D
 var map_id=0
 var physical_sources={}
 var actors={}
+const Fare=preload("res://scripts/campaign/river_fare.gd")
 const RainWalk=preload("res://scripts/campaign/rain_walk.gd")
 var rain: RainWalk
 var chase_lanes={}
@@ -459,6 +460,7 @@ func hint(key: String) -> String:
 	if key=="parcel_desk" and counter_pickup.settled(c):
 		return "[ E ] 抱起包裹" if counter_pickup.can_draw(self) else ""
 	if key in exchange.Desk.SETS: return exchange.hint(key)
+	if key==Fare.KEY: return "[ E ] 抽出返程票"
 	if key=="five_warm_print": return "[ Q ] 查看掌印余温"
 	if is_instance_valid(evacuation.transfer):
 		var tip=evacuation.transfer.hint(key)
@@ -714,6 +716,8 @@ func input(event: InputEvent) -> bool:
 			clinic.open_extension(); return true
 		if code==KEY_E and c.aim() in exchange.Desk.SETS:
 			exchange.begin(c.aim()); return true
+		if code==KEY_E and c.aim()==Fare.KEY:
+			c.request(Fare.ACTION,"take",Fare.KEY); return true
 		if code==KEY_Q and c.aim()=="five_warm_print":
 			c.handbook.open("print_camera"); return true
 		if code==(KEY_R if c.aim()=="five_patient" else KEY_Q) and medical_care.supports_panel(c.aim()): c.open_panel(c.aim()); return true
@@ -944,6 +948,9 @@ func transact(id: int,action: String,value: String,station: String):
 	if action=="five_well_lift": underground.lift.request(id,value); return
 	if action=="five_well_repair": underground.repair.request(id,value); return
 	if action=="five_well_aid": underground.aid.request(id,value); return
+	if action==Fare.ACTION:
+		if station==Fare.KEY and value=="take" and is_instance_valid(preparation.boarding.ferry): preparation.boarding.ferry.take(self,id)
+		return
 	if action==camp.second_handle.ACTION:
 		if station==camp.second_handle.KEY and value=="take": camp.second_handle.take(self,id)
 		return

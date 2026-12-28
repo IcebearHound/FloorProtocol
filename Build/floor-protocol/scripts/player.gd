@@ -529,7 +529,9 @@ func _physics_process(delta):
 	if captured:
 		velocity=Vector3.ZERO; lamp.visible=false; arm_motion.conceal(); return
 	if traversing:
-		if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.ride.pose(self): return
+		if is_instance_valid(game.campaign) and game.campaign.active and game.campaign.five_day.evacuation.ride.pose(self):
+			if local: study.apply(self,delta,false)
+			return
 		velocity=Vector3.ZERO; face_yaw(yaw)
 		if local:
 			game.campaign.access.local_input(self,delta)
