@@ -233,6 +233,7 @@ func visuals():
 			if age<3.: actor.set_meta("turning",true)
 			else: actor.remove_meta("turning")
 		if not actor.avatar.has_node("AuthoredSilentMouth"):
+			preload("res://scripts/campaign/visiting_clothes.gd").imitation(actor.avatar)
 			var face=w.Assets.instantiate("siege_mouth_animation"); face.name="AuthoredSilentMouth"; actor.avatar.add_child(face); face.bind(actor.avatar)
 	# Reuse the existing rig's idle head rotation for the nearest listener.
 	var listener=w.actors.get("siege_1")

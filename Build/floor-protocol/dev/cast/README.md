@@ -29,9 +29,9 @@ $env:FLOOR_PROTOCOL_QA_DIR = "$PWD/../test-results/cast-studio"
 
 ## 路口、猫眼和医院
 
-重建 07、29_Female 或 24_Female_Doctor 后，再运行 `& $godot --headless --path . --script res://dev/bake_trades.gd`。量具按原上衣的三角面插值骨骼权重。软织带逐点贴身，别针、线缆测试仪和怀表各用一个固定点。产物在 `assets/cast_detail/trades/`。只有剧情人物佩戴这些物件；同一外观的队友不佩戴。
+重建 07、29_Female、23_Female_Doctor 或 24_Female_Doctor 后，再运行 `& $godot --headless --path . --script res://dev/bake_trades.gd`。量具按原上衣的三角面插值骨骼权重。软织带逐点贴身，别针、线缆测试仪和怀表各用一个固定点。产物在 `assets/cast_detail/trades/`。只有剧情人物佩戴这些物件；同一外观的队友不佩戴。
 
-用独立目录运行 `dev/qa_trade_fit.gd` 看三人的正面、细节和侧向行走。用连续流程的 D1-02 存档运行 `dev/qa_gardenia.gd`，终点设为 D1-03。对照路口和门外的白花，检查按住 Shift 贴近、松手、Q 离开都不替玩家作答。
+用独立目录运行 `dev/qa_trade_fit.gd` 看四人的正面、细节和侧向行走。检查 `double_bell-detail.webp`：两枚听头共用一根墨绿软管，两端都不能有耳塞。只改这件道具时，在烘焙命令末尾加 `-- double_bell`。北窗和错误的队伍用同一副；医院里的林护士仍戴怀表。用连续流程的 D1-02 存档运行 `dev/qa_gardenia.gd`，终点设为 D1-03。对照路口和门外的白花，检查按住 Shift 贴近、松手、Q 离开都不替玩家作答。
 
 ## 标定与数据
 

@@ -553,7 +553,10 @@ func visuals():
 	# The later real-platform passage still gets its own transition. Once
 	# inactive, leave the settled source geometry and colliders alone.
 	if visuals_initialized and not visible and not visuals_active and passage==visuals_passage: return
-	if visible and not visuals_active: preload("res://scripts/campaign/rainmark_sign.gd").fit(gate)
+	if visible and not visuals_active:
+		preload("res://scripts/campaign/rainmark_sign.gd").fit(gate)
+		for body in crowd:
+			preload("res://scripts/campaign/visiting_clothes.gd").imitation(body.avatar)
 	visuals_initialized=true; visuals_active=visible; visuals_passage=passage
 	portal_original.node.visible=not passage and portal_original.visible; portal.visible=passage
 	for body in portal_original.layers: body.collision_layer=0 if passage else portal_original.layers[body]

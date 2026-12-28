@@ -63,7 +63,7 @@ func verify(body: MeshInstance3D,kit: MeshInstance3D,role: String):
 
 func run():
 	if graphics: camera_rig()
-	for row in [["07",[Kit.VEST]],["29_Female",[Kit.FIRST,Kit.RETURN]],["24_Female_Doctor",[Kit.FOB]]]:
+	for row in [["07",[Kit.VEST]],["29_Female",[Kit.FIRST,Kit.RETURN]],["24_Female_Doctor",[Kit.FOB]],["23_Female_Doctor",[Kit.LISTENER]]]:
 		var actor=Staff.new()
 		root.add_child(actor)
 		actor.set_meta("visitor_tell",true)
@@ -87,6 +87,11 @@ func run():
 			await photo(role+"-detail",Vector3(.05,1.46,.758),Vector3(0,1.334,.08))
 			actor.animation.play("motion/walk"); actor.animation.seek(.23,true); actor.animation.pause()
 			await photo(role+"-step",Vector3(1.51,1.5,.91),Vector3(0,1.195,0))
+		Kit.imitation(actor)
+		if row[0]=="24_Female_Doctor":
+			expect(face.get_node("Trade").mesh.resource_path==Kit.FOB,"a real nurse keeps the watch, not two bells")
+		else:
+			expect(face.get_node("Trade").mesh.resource_path==row[1].back(),"recognisable when copied: "+row[0])
 		actor.free()
 	print("TRADE_RESULT failures=",failures)
 	quit(1 if failures else 0)

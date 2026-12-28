@@ -5,6 +5,17 @@ const VEST="res://assets/cast_detail/trades/repair.res"
 const FOB="res://assets/cast_detail/trades/nurse.res"
 const FIRST="res://assets/cast_detail/trades/gardenia.res"
 const RETURN="res://assets/cast_detail/trades/returning.res"
+const LISTENER="res://assets/cast_detail/trades/double_bell.res"
+const RESIDENTS=preload("res://scripts/campaign/residential_cast.gd").SKINS
+
+# The same three callers wait in the wrong queue, still carrying the
+# props visible through the timber. No new bodies, skins or scene lights.
+static func imitation(actor):
+	if not is_instance_valid(actor.detailed_face): return
+	match RESIDENTS.find(actor.appearance):
+		0: dress(actor,RETURN)
+		1: dress(actor,LISTENER)
+		2: dress(actor,VEST)
 
 static func dress(actor,path: String):
 	var source: MeshInstance3D=actor.detailed_face
