@@ -68,6 +68,8 @@ const TARGETS={
 	"five_well_call":"ladder","five_gate_metro_near":"metro","five_repair_worker":"tools","five_repair_crate":"tools",
 	"five_board_latch":"lock","five_board_release":"lock","five_frame_shutter":"garage","five_garage_release":"garage",
 	"five_aunt":"person","five_patient":"medical","five_medical_phone":"phone","five_kitchen_charge":"power",
+	"five_alley_panel":"power","five_alley_gate":"gate","five_shop_safe":"route",
+	"five_shop_register":"register","five_shop_window":"search","five_fuel_window":"search",
 	"five_camp_gate":"gate","five_camp_track":"gate","five_delivered_parcel":"parcel","five_extra_pickup":"parcel",
 	"power_home":"power","spider_dock":"robot","five_fixed_alarm":"alarm","five_camera_console":"cctv",
 	"five_evac_train":"metro","five_evac_inside":"metro","five_evac_phone":"phone","five_evac_medic":"medical",

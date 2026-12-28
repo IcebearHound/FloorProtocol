@@ -184,7 +184,7 @@ func tick():
 			var player=c.game.players[id]
 			if not is_instance_valid(player) or player.downed or player.hidden or player.traversing: continue
 			if not player.effective_flashlight() or player.inventory.amount("flashlight",player)<1 or not shop_sequence.inside(player): continue
-			if not is_instance_valid(counter) or not c.Reach.accessible(player,counter): continue
+			if not is_instance_valid(counter) or not c.Reach.accessible(player,counter,w.interaction.SCENE_RANGE): continue
 			# The player tries the delivered lamp with the existing F switch.
 			Feedback.record(c.model,"D1-05","flashlight_lit","",{"id":int(id)},"shop")
 			w.spawn_actor("shop_customer",4,Space.point(c,"B05",shop_sequence.CUSTOMER),"trading")

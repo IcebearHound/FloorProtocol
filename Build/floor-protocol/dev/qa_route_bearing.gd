@@ -63,6 +63,18 @@ func run():
 				check(arrow.visible and Vector2.from_angle(arrow.rotation).is_equal_approx(Vector2.RIGHT*side),"pitch cannot flip a lateral pin")
 		camera.global_basis=body
 		var bend=here+front*4
+		var behind=here-front*4
+		marks.marker_labels.clear()
+		marks.guide_turn(camera,here,behind,PackedVector3Array([here,behind,behind+right*3]))
+		check(marks.bend.y>400 and marks.bend_direction.is_equal_approx(Vector2.DOWN),"offscreen corner means turn around, not walk along the exit leg")
+		marks.marker(behind,"后巷",Markers.AMBER,camera,Vector2.ZERO,"flag",false,Markers.Guide.BEYOND_TURN)
+		check(marks.marker_labels.is_empty(),"no second edge arrow to an unseen endpoint")
+		var prop=bend+Vector3.UP*1.5
+		marks.marker(prop,"配电箱",Markers.AMBER,camera,Vector2.ZERO,"power",false,Markers.Guide.BEYOND_TURN)
+		var badge=marks.marker_labels[0]
+		check(badge.anchor.distance_to(camera.unproject_position(prop))<.01 and badge.badge.y<badge.anchor.y-30. and badge.text=="配电箱","final point has an exact tip and no false shortcut metres")
+		var shallow=marks.steering_edge(Vector2.UP.rotated(.28))
+		check(shallow.x>640 and shallow.x<900 and shallow.y>500,"slight right stays in the forward lane")
 		for next in [front,right,-right]:
 			var path=PackedVector3Array([here,bend,bend+next*3])
 			var tangent=Markers.leg_tangent(path,here,bend)
@@ -103,6 +115,11 @@ func run():
 			if i==0 and lines==0: check(icon.position.distance_to(Vector2(67,159))<.01,"receipt clears without permanent empty space")
 	hud.hide(); fixed.reserve_panel(hud)
 	check(not fixed.reserved.has_area(),"hidden dial gives screen back")
+	hud.show(); fixed.reserve_panel(hud)
+	fixed.marker_labels.clear()
+	fixed.marker(point,"家门",Markers.AMBER,camera)
+	var shifted=fixed.marker_labels[0]
+	check(not shifted.bounds.intersects(fixed.reserved) and shifted.anchor.distance_to(Vector2(67,159))<.01,"moving the caption around the panel never moves the physical tip")
 	fixed.free()
 	dial.free(); marks.free(); view.free()
 	print("ROUTE_BEARING ",checks," checks; failures=",failures)

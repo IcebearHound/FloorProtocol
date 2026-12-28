@@ -187,7 +187,7 @@ func seeing_admin(id: int) -> bool:
 	var direction=face-eye
 	if direction.length_squared()<.01: return true
 	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	return forward.dot(direction.normalized())>.94 and c.game.clear_line(eye,face)
+	return forward.dot(direction.normalized())>preload("res://scripts/campaign/five_day_interaction.gd").SCENE_DOT and c.game.clear_line(eye,face)
 
 func ambient(task: String):
 	Feedback.record(c.model,"D2-02",task,"",{"id":0},"five_laundry_back")
@@ -198,7 +198,7 @@ func near_door(id: int) -> bool:
 	var p=c.game.players[id]
 	var to_door=w.station_target("laundry_back").global_position-p.global_position
 	to_door.y=0
-	return to_door.length()<2.65 or (to_door.length()<7 and Vector3.FORWARD.rotated(Vector3.UP,p.yaw).dot(to_door.normalized())>.77)
+	return to_door.length()<4. or (to_door.length()<9. and Vector3.FORWARD.rotated(Vector3.UP,p.yaw).dot(to_door.normalized())>.65)
 
 func tick(delta: float):
 	var f=c.model.data.five_day

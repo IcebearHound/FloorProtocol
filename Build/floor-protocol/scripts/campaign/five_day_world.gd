@@ -792,11 +792,14 @@ func input(event: InputEvent) -> bool:
 	return false
 
 func request_context(id: int,station: String) -> Dictionary:
+	return station_context(id,station,c.Reach.RANGE)
+
+func station_context(id: int,station: String,reach: float) -> Dictionary:
 	var target=station_target(station); var p=c.game.players.get(id)
 	if station=="hatch_edge" and hatch_struggle.pressers.has(id): target=c.targets.get(hatch_struggle.pressers[id].key)
 	if station=="bed" and c.model.data.five_day.event in ["D3-05","D3-06","D4-02","D4-03","D4-04"]: target=preparation.sleep.target(id)
 	if not is_instance_valid(target) or not is_instance_valid(p) or p.downed or p.hidden or p.traversing: return {}
-	if not c.Reach.accessible(p,target): return {}
+	if not c.Reach.accessible(p,target,reach): return {}
 	var f=c.model.data.five_day
 	if f.event=="D3-04" and (station=="compound_track" or station=="compound_gate" and f.done.has("track")):
 		if not camp.reach_hint(p,station).is_empty(): return {}

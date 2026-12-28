@@ -1,6 +1,7 @@
 extends RefCounted
 var charge_panel=preload("res://scripts/campaign/five_day_charge_panel.gd").new()
 const Space=preload("res://scripts/campaign/campaign_space.gd")
+const Sight=preload("res://scripts/campaign/five_day_interaction.gd")
 const BINDINGS={"fuel_counter":"five_fuel_counter","fuel_cart":"five_fuel_cart","fuel_panel":"five_fuel_panel","fuel_window":"five_fuel_window","fuel_gate":"five_fuel_gate"}
 var CART_START:
 	get: return Space.point(c,"B02",Vector3(-110,.14,24))
@@ -139,7 +140,7 @@ func observing_empty(id: int) -> bool:
 	if not is_instance_valid(p) or not is_instance_valid(window) or p.downed or p.hidden or p.traversing: return false
 	if p.get("focus_blocked")==true: return false
 	if p.local and c.game.ui_block: return false
-	if not c.Reach.accessible(p,window): return false
+	if not c.Reach.accessible(p,window,Sight.SCENE_RANGE): return false
 	# The window is the observation position, not the thing being observed.
 	# The player must actually look out toward the now-empty inspection bay.
 	var eye=p.global_position+Vector3.UP*1.5
@@ -147,7 +148,7 @@ func observing_empty(id: int) -> bool:
 	var direction=bay-eye
 	if direction.length_squared()<.01: return true
 	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	return forward.dot(direction.normalized())>.94 and c.game.clear_line(eye,bay)
+	return forward.dot(direction.normalized())>Sight.SCENE_DOT and c.game.clear_line(eye,bay)
 
 func inspection_point() -> Vector3:
 	return c.ORIGIN+Space.point(c,"B02",Vector3(-102,1.3,19.4))

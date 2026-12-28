@@ -90,11 +90,13 @@ func inside(player) -> bool:
 	# existing counter and glass anchors, before the v8 site translation.
 	return at.z< -74.1 and at.z> -86.0 and at.x> -.5 and at.x<25.0 and at.y> -.1 and at.y<2.0
 
+func evidence_bag() -> Node3D:
+	var body=v.w.actors.get("shop_customer")
+	return body.get_node_or_null("ShopEvidenceBag") if is_instance_valid(body) and body.visible else null
+
 func bag_lit(player) -> bool:
 	if not player.effective_flashlight() or not inside(player): return false
-	var c=v.c; var body=v.w.actors.get("shop_customer")
-	if not is_instance_valid(body) or not body.visible: return false
-	var bag=body.get_node_or_null("ShopEvidenceBag")
+	var c=v.c; var bag=evidence_bag()
 	if not is_instance_valid(bag): return false
 	var eye=player.global_position+Vector3.UP*1.5
 	var direction=Vector3(0,0,-1).rotated(Vector3.RIGHT,player.pitch).rotated(Vector3.UP,player.yaw)
@@ -103,7 +105,7 @@ func bag_lit(player) -> bool:
 	var offset=bag.global_position-eye
 	# Match the existing 38 degree spotlight rather than accepting a lamp
 	# switched on behind the player or currently lowered with another item.
-	return offset.length()<19.0 and offset.length()>.01 and direction.normalized().dot(offset.normalized())>cos(deg_to_rad(38.0)) and c.Reach.accessible(player,c.targets.five_shop_window) and across_glass(player,bag)
+	return offset.length()<19.0 and offset.length()>.01 and direction.normalized().dot(offset.normalized())>cos(deg_to_rad(38.0)) and c.Reach.accessible(player,c.targets.five_shop_window,v.w.interaction.SCENE_RANGE) and across_glass(player,bag)
 
 func guard(task: String,id: int) -> String:
 	var c=v.c; var row=c.model.data.five_day.world.actors.get("shop_customer",{})
@@ -113,8 +115,8 @@ func guard(task: String,id: int) -> String:
 		var player=c.game.players.get(id)
 		if not is_instance_valid(player) or not inside(player): return "先退回便利店内。"
 		if task=="refuse":
-			var guest=v.w.actors.get("shop_customer")
-			if not v.w.interaction.looking(player,c.targets.five_shop_window) or not is_instance_valid(guest) or not guest.visible or not across_glass(player,guest.get_node_or_null("ShopEvidenceBag")): return "再看一眼窗外。"
+			var bag=evidence_bag()
+			if not v.w.interaction.looking(player,c.targets.five_shop_window,true,bag) or not across_glass(player,bag): return "再看一眼窗外。"
 		if task=="bag" and not bag_lit(player): return "用手电照向玻璃外的透明袋。"
 	return ""
 

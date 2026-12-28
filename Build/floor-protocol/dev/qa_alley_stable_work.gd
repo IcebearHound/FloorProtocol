@@ -73,15 +73,21 @@ class Operator extends CharacterBody3D:
 	var crouching=false
 	var monitor=false
 	var local=false
+	var focus_blocked=false
 	var pitch=0.
 	var yaw=0.
+class Street extends Node3D:
+	var players={}
+	var ui_block=false
+	func clear_line(a: Vector3,b: Vector3) -> bool:
+		return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a,b,9)).is_empty()
 class Fixture extends RefCounted:
 	const ORIGIN=Vector3.ZERO
 	const Rules=preload("res://scripts/campaign/five_day_rules.gd")
 	var model
 	var c
 	var map
-	var game={"players":{}}
+	var game=Street.new()
 	var actors={}
 	var target
 	func station_target(_station): return target
@@ -89,6 +95,7 @@ class Fixture extends RefCounted:
 func test_gate(m):
 	const Items=preload("res://scripts/campaign/physical_items.gd")
 	var w=Fixture.new(); w.model=m; w.c=w; w.map=Node3D.new(); root.add_child(w.map)
+	w.map.add_child(w.game)
 	var a=preload("res://scripts/campaign/five_day_alley.gd").new()
 	a.w=w; a.c=w
 	var p=Operator.new(); w.map.add_child(p); w.game.players[1]=p
@@ -136,4 +143,21 @@ func test_gate(m):
 	check(not a.witnessed(),"a teammate still at home cannot trigger the actor's turn")
 	p.position=a.GATE+Vector3(0,0,-1.3)
 	check(a.witnessed(),"running from the cabinet starts the turn without a forced camera")
+	visitor.position=a.START
+	p.position=a.PANEL+Vector3(10.,-1.,0.)
+	p.yaw=atan2(p.position.x-a.START.x,p.position.z-a.START.z)+deg_to_rad(45.)
+	check(a.witnessed(),"clear oblique view outside the old cabinet bounds")
+	p.focus_blocked=true
+	check(not a.witnessed(),"no visual trigger from an open remote menu")
+	p.focus_blocked=false
+	var wall=StaticBody3D.new(); w.map.add_child(wall)
+	wall.position=p.position.lerp(a.START,.5)+Vector3.UP
+	var slab=CollisionShape3D.new(); slab.shape=BoxShape3D.new(); slab.shape.size=Vector3(.25,3,3)
+	wall.add_child(slab)
+	await physics_frame; await physics_frame
+	check(not a.witnessed(),"a solid wall still blocks both face and torso")
+	p.position=a.GATE+Vector3(2.,0.,-4.95); p.yaw=PI
+	check(a.witnessed(),"running along either side starts a turn sooner")
+	p.position=a.GATE+Vector3(-9.,0.,1.5)
+	check(not a.witnessed(),"the far side of the shop is not the exit lane")
 	w.c=null; w.map.queue_free()

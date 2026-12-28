@@ -1,5 +1,11 @@
 extends RefCounted
 const Workflow=preload("res://scripts/campaign/five_day_workflow.gd")
+const Reach=preload("res://scripts/interaction_reach.gd")
+# Scenery can be read from across the room. Never grant the same reach to
+# hands, peepholes, remote cameras, documents or timed mechanical work.
+const SCENE_RANGE=7.5
+const SCENE_DOT=.85 # about 32 degrees either side of the gaze
+const SCENES=["D1-03/window","D1-05/bag","D1-05/refuse","D2-03/tag","D2-03/empty","D3-03/window","D3-06/breach"]
 ## World facts complete from sight, movement and real door leaves. Choices
 ## still belong to the player; this adapter never decides whom to trust.
 const OBSERVE={
@@ -89,18 +95,21 @@ func primary(key: String) -> Dictionary:
 			return task
 	return {}
 
-func looking(p,target: Node3D) -> bool:
+func looking(p,target: Node3D,scene: bool=false,subject: Node3D=null) -> bool:
 	if not is_instance_valid(p) or not is_instance_valid(target) or p.downed or p.hidden or p.traversing: return false
 	# The host receives this existing busy flag for remote menus/focus loss.
 	# Checking only game.ui_block would let remote inspections finish in UI.
 	if p.get("focus_blocked")==true: return false
 	if p.local and w.c.game.ui_block: return false
-	if not w.c.Reach.accessible(p,target): return false
+	if not Reach.accessible(p,target,SCENE_RANGE if scene else Reach.RANGE): return false
 	var eye=p.global_position+Vector3.UP*1.5
 	var direction=target.global_position-eye
 	if direction.length_squared()<.01: return true
 	var forward=Vector3(0,0,-1).rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-	return forward.dot(direction.normalized())>.94
+	# At the glass the bag can be well below the window centre. The shop
+	# guard checks the actual ray through the pane in either case.
+	if scene and is_instance_valid(subject) and forward.dot(eye.direction_to(subject.global_position))>SCENE_DOT: return true
+	return forward.dot(direction.normalized())>(SCENE_DOT if scene else .94)
 
 func ready_outcome(key: String) -> bool:
 	var c=w.c
@@ -164,9 +173,10 @@ func tick(delta: float):
 		if name in OUTCOMES and not ready_outcome(name): continue
 		if spring_action(event,task): continue # Host spring, not an observation.
 		var target=w.station_target(str(task.station))
+		var scene=name in SCENES
 		for id in c.game.players:
 			var source=name+"/"+str(c.member_tokens.get(id,""))
-			var who=w.request_context(int(id),str(task.station))
+			var who=w.station_context(int(id),str(task.station),SCENE_RANGE) if scene else w.request_context(int(id),str(task.station))
 			# Optical outcomes use their authoritative camera/session evidence,
 			# including the broadcast's fixed window shot away from the avatar.
 			if name in ["D1-05/map","D4-01/escape","D4-01/slit","D4-02/windows","D4-02/cameras","D4-02/fetch","D4-02/lure","D4-03/live","D4-04/bot","D4-04/outside","D4-04/distance","D4-04/signal","D4-04/repair","D5-01/siege","D5-04/delay"] or (name=="E-02/board" and w.evacuation.all_aboard()):
@@ -176,8 +186,11 @@ func tick(delta: float):
 			if who.is_empty() or not w.world_guard(event,str(task.id),who).is_empty(): observed.erase(source); continue
 			var seconds=maxf(float(OBSERVE.get(name,0)),Workflow.inspection_seconds(c.model.data,str(task.id)))
 			if seconds>0:
-				var visible=w.visitors.peek.observing(int(id),name) if name in ["D1-01/slip","D2-01/label","D2-01/real_label"] else looking(c.game.players[id],target)
-				if name=="D2-03/empty": visible=w.fuel.observing_empty(int(id))
+				var visible: bool
+				if name in ["D1-01/slip","D2-01/label","D2-01/real_label"]: visible=w.visitors.peek.observing(int(id),name)
+				elif name=="D2-03/empty": visible=w.fuel.observing_empty(int(id))
+				elif name=="D1-05/bag": visible=looking(c.game.players[id],target,true,w.visitors.shop_sequence.evidence_bag())
+				else: visible=looking(c.game.players[id],target,scene)
 				if name=="E-02/train": visible=visible or w.evacuation.observation.observing(int(id),"plate")
 				if not visible: observed.erase(source); continue
 				observed[source]=float(observed.get(source,0))+dt

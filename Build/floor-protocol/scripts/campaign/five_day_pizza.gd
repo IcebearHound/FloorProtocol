@@ -133,7 +133,7 @@ func tick(delta: float):
 	# changes hands behind them. Pre-existing saves already sent the group.
 	if s.get("packed",false) and not s.get("crossing",true):
 		for p in c.game.players.values():
-			if w.interaction.looking(p,c.targets.five_pizza_window):
+			if w.interaction.looking(p,c.targets.five_pizza_window,true):
 				s.crossing=true; break
 	if not s.get("active",false): return
 	var ids=c.game.players.keys(); var changed=ids.size()!=s.seats.size()

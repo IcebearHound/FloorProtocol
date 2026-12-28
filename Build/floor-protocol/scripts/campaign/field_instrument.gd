@@ -61,7 +61,7 @@ func _init():
 	add_theme_constant_override("margin_right",11)
 	add_theme_constant_override("margin_bottom",7)
 	add_child(needle)
-	needle.position=MID
+	needle.position=MID+Vector2.UP*10
 	needle.draw.connect(draw_needle)
 	needle.hide()
 	# Plate stays above the moving index, even when the route doubles back.
@@ -223,10 +223,9 @@ func draw_scale():
 
 func draw_needle():
 	var color=RED if remaining>=0 else COOL if pin else WARM
-	var tip=Vector2(0,-23)
-	needle.draw_colored_polygon(PackedVector2Array([tip,Vector2(11,13),Vector2(0,6),Vector2(-11,13)]),color)
-	needle.draw_colored_polygon(PackedVector2Array([tip,Vector2(11,13),Vector2(0,6)]),color.darkened(.28))
-	needle.draw_arc(Vector2.ZERO,32.,-1.86,-1.28,12,color,3.5,true)
+	var tip=Vector2(0,-12)
+	needle.draw_colored_polygon(PackedVector2Array([tip,Vector2(9,9),Vector2(0,5),Vector2(-9,9)]),color)
+	needle.draw_colored_polygon(PackedVector2Array([tip,Vector2(9,9),Vector2(0,5)]),color.lightened(.36))
 
 func draw_readout():
 	var text="%d m"%meters
@@ -238,7 +237,9 @@ func draw_readout():
 			readout.draw_line(MID+Vector2(7*side,-17),MID+Vector2(15*side,-6),tint,2.,true)
 		readout.draw_line(MID+Vector2(0,-16),MID+Vector2(0,-12),tint,1.6,true)
 		readout.draw_line(MID+Vector2(0,-10),MID+Vector2(0,-5),tint,1.8,true)
-		readout.draw_string(FACE,MID+Vector2(-23,15),"直行",HORIZONTAL_ALIGNMENT_CENTER,46,16,tint)
+	# The needle carries the exact angle. Name the turn as well so a
+	# shallow correction can't be mistaken for a right angle or U-turn.
+	readout.draw_string(FACE,MID+Vector2(-28,18),turn,HORIZONTAL_ALIGNMENT_CENTER,56,16,tint)
 	var x=maxf(30,TYPE.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x*.5+16)
 	FieldInk.shade(readout,Rect2(MID.x-x+3,68,x*2-6,13))
 	Signs.stamp(readout,Vector2(MID.x-x+11,75),"pin" if pin else Signs.symbol(target),18,tint)

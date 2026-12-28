@@ -1,12 +1,17 @@
 extends Control
 const Bearing=preload("res://scripts/travel_bearing.gd")
 const Signs=preload("res://scripts/campaign/wayfinding.gd")
+const AMBER=Color("ffca7e")
+const INK=Color("0b1014")
+const TEXT_SIZE=16
+enum Guide { DIRECT, BEYOND_TURN, LOOK }
 var chapter
 var marker_shapes=[]
 var marker_labels=[]
 var reserved=Rect2()
 var bend=Vector2.INF
 var bend_direction=Vector2.UP
+var contact=Vector2.INF
 func _ready(): mouse_filter=Control.MOUSE_FILTER_IGNORE
 func available() -> bool:
 	if is_instance_valid(chapter) and is_instance_valid(chapter.actions.textbox) and chapter.actions.textbox.is_visible_in_tree(): return false
@@ -15,7 +20,6 @@ func available() -> bool:
 		var f=chapter.public.get("five_day",{})
 		if f.get("event","")=="D5-03" and is_instance_valid(chapter.game.local_player) and chapter.game.local_player.traversing: return false
 		if f.get("event","")=="D3-03" and f.get("world",{}).get("pizza",{}).get("active",false): return false
-		if f.get("event","")=="D2-04" and f.get("world",{}).get("actors",{}).get("alley_figure",{}).get("phase","") in ["wall","turn"]: return false
 		if chapter.five_day.preparation.reserve.packing.active(): return false
 		if chapter.five_day.night.quiet_hud(chapter.public): return false
 		if is_instance_valid(chapter.interaction_indicator) and chapter.interaction_indicator.visible and chapter.interaction_indicator.current.get("source","")=="escape": return false
@@ -25,6 +29,7 @@ func available() -> bool:
 func _process(_delta):
 	visible=available()
 	bend=Vector2.INF
+	contact=Vector2.INF
 	marker_labels.clear()
 	if not visible:
 		if is_instance_valid(chapter) and chapter.active and chapter.Layout.active(chapter): chapter.instrument.clear_leg()
@@ -45,6 +50,15 @@ func _process(_delta):
 		# draw the pedestrian shortcut, but keep explicit teammate pins.
 		var rider=chapter.rides.riders.get(chapter.game.local_player.peer_id)
 		if rider!=null and chapter.rides.Round.assignment(chapter.public,rider.v.key): busy=true
+		var story=chapter.public.get("five_day",{})
+		var reveal=not busy and story.get("event","")=="D2-04" and story.get("world",{}).get("actors",{}).get("alley_figure",{}).get("phase","") in ["wall","turn"]
+		if reveal and not chapter.five_day.alley.running_out(chapter.game.local_player):
+			# Look towards the third pool of light, don't walk into it.
+			# Let the actual turn fill the view once she's facing us.
+			busy=true
+			var face=chapter.five_day.alley.figure_point()
+			if story.world.actors.alley_figure.phase=="wall" or -camera.global_basis.z.dot(camera.global_position.direction_to(face))<.85:
+				marker(face+Vector3.UP*.51,"巷子尽头",AMBER,camera,Vector2.ZERO,"locate",false,Guide.LOOK)
 		var key="" if busy else chapter.handbook.destination()
 		if key=="five_evac_support" and chapter.game.players.size()>1 and chapter.five_day.evacuation.route.pair.near(chapter.game.local_player):
 			busy=true; key=""
@@ -61,18 +75,24 @@ func _process(_delta):
 		if not lead.is_finite():
 			var approach=staged_road_marker(route,here)
 			if approach.is_finite() and chapter.handbook.wants_staged_approach(str(route.get("key",""))): lead=approach
-		# A route is a single signal. A destination behind a wall must not
-		# compete with the first bend. Keep deliberate teammate pins separate.
-		if not manual and detour.is_empty() and is_instance_valid(chapter.targets.get(key)):
+		# The chevrons own steering. The diamond always identifies the
+		# real prop, never the navigation mesh's closest walking position.
+		if not manual and is_instance_valid(chapter.targets.get(key)):
 			var target=chapter.targets[key]
 			station=target.global_position
 			# The dial already measures walking distance to the socket.
 			# A second distance to the ceiling is not a second route.
 			var socket=key.begins_with("camera_") and chapter.public.get("five_day",{}).get("event")=="D4-02"
 			var title="" if socket else chapter.handbook.marker_title(key)
-			var bay=key=="five_fuel_window" and chapter.Reach.accessible(chapter.game.local_player,target)
+			var bay=key=="five_fuel_window" and chapter.Reach.accessible(chapter.game.local_player,target,chapter.five_day.interaction.SCENE_RANGE)
 			if bay:
-				station=chapter.five_day.fuel.inspection_point(); title="三号位"
+				station=chapter.five_day.fuel.inspection_point(); title="三号位"; lead=Vector3.INF
+			elif key=="five_alley_panel" and story.get("event","")=="D2-04":
+				station=chapter.five_day.alley.panel_point()
+			elif key=="five_shop_window" and story.get("event","")=="D1-05" and not story.done.has("bag"):
+				var bag=chapter.five_day.visitors.shop_sequence.evidence_bag()
+				if is_instance_valid(bag) and bag.is_visible_in_tree():
+					station=bag.global_position; title="透明袋"
 			var near=here.distance_squared_to(station)<21.16
 			var aimed=(bay or near) and chapter.presentation_aim()==key
 			if route.has("recover"):
@@ -81,6 +101,12 @@ func _process(_delta):
 				near=here.distance_squared_to(station)<21.16
 				aimed=near and chapter.game.ground.target(chapter.game.local_player)==route.recover
 			active=aimed and (bay or not chapter.prompt.text.is_empty() or (is_instance_valid(cue) and cue.visible))
+			if active and not camera.is_position_behind(station):
+				# The interaction prompt takes over the words. A small open
+				# diamond still locates the control without covering the hands.
+				var point=camera.unproject_position(station)
+				if Rect2(Vector2.ZERO,size).grow(-18.).has_point(point) and not reserved.has_point(point):
+					contact=point
 			# Keep the mesh and rail in view. Their own lights take over from
 			# the destination label, not from deliberate map pins.
 			# Once we have seen her, the offered hands and her voice should
@@ -102,9 +128,13 @@ func _process(_delta):
 			if not active and not ready and absf(endpoint.y-here.y)>2.5:
 				level_hint="楼上" if endpoint.y>here.y else "楼下"
 				if not title.is_empty() and not title in chapter.objective.text: level_hint+="  ·  "+title
-			elif not active and not lead.is_finite() and (not ready or not route.get("staged",false)):
-				var nudge=Vector2(80,-66)*(size.y/900.0) if aimed else Vector2.ZERO
-				marker(station,title,Color("ffd277"),camera,nudge,Signs.symbol(key),not ready)
+			elif not active:
+				var via_bend=lead.is_finite() or (ready and route.get("staged",false))
+				var rise=endpoint.y-here.y
+				if via_bend and absf(rise)>2.5: title=("楼上" if rise>0 else "楼下")+(" · "+title if not title.is_empty() else "")
+				var guide=Guide.LOOK if bay else Guide.BEYOND_TURN if via_bend else Guide.DIRECT
+				marker(station,title,AMBER,camera,Vector2.ZERO,Signs.symbol(key),not ready and not bay,guide)
+			if bay: ready=false # this is a gaze, not a walk back to the window
 		var dial=chapter.instrument
 		if busy or not ready and not station.is_finite():
 			dial.clear_leg(route.get("mobile",false))
@@ -114,12 +144,7 @@ func _process(_delta):
 			if ready and not active:
 				if lead.is_finite():
 					aim=lead
-					var ground=lead+Vector3.UP*.18
-					if not camera.is_position_behind(ground):
-						var screen=camera.unproject_position(ground)
-						if Rect2(size*Vector2(.15,.23),size*Vector2(.70,.52)).has_point(screen):
-							bend=screen
-							bend_direction=project_leg(camera,ground,leg_tangent(route.path,here,lead))
+					guide_turn(camera,here,lead,route.path)
 				elif station.is_finite() and not route.get("staged",false): aim=station
 				else: aim=route.goal
 				if not detour.is_empty(): via=str(detour.title)
@@ -142,6 +167,33 @@ func _process(_delta):
 			if point.is_finite(): marker(point+Vector3.UP*.55,"我的标点" if own else str(pin.get("name","队友"))+" 标点",Color("8bc9ff"),camera,Vector2.ZERO,"pin")
 	while marker_shapes.size()>marker_labels.size(): marker_shapes.pop_back().queue_free()
 	queue_redraw()
+
+func guide_turn(camera: Camera3D,here: Vector3,lead: Vector3,path: PackedVector3Array):
+	var ground=lead+Vector3.UP*.18
+	if not camera.is_position_behind(ground):
+		var screen=camera.unproject_position(ground)
+		if Rect2(size*Vector2(.1,.21),size*Vector2(.8,.57)).has_point(screen) and not reserved.has_point(screen):
+			bend=screen
+			bend_direction=project_leg(camera,ground,leg_tangent(path,here,lead))
+			return
+	# A corner behind us or at our feet still needs a cue. Until it's in
+	# view point AT the corner, not along the leg beyond it.
+	var facing=camera.global_basis.z
+	bend_direction=Bearing.planar(lead-here,atan2(facing.x,facing.z))
+	if bend_direction.is_zero_approx(): return
+	bend=steering_edge(bend_direction)
+
+func steering_edge(heading: Vector2) -> Vector2:
+	# Keep small corrections in the lane below the reticle. Sliding all
+	# the way to the edge at 13 degrees looked like a full side turn.
+	if heading.y<0.:
+		var scale=smoothstep(.2,.98,absf(heading.x))
+		return clamp_marker(size*.5+Vector2(heading.x*(size.x*.5-64.),size.y*.22*(1.-scale)))
+	# A clipped side street means turn, not climb. Behind the player
+	# the marker sweeps around the lower edge all the way to "回头".
+	var reach=minf((size.x*.5-64.)/maxf(.001,absf(heading.x)),size.y*.29/maxf(.001,heading.y))
+	return clamp_marker(size*.5+heading*reach)
+
 # A map query may be reused across .65 m of walking. Project onto
 # its first legs before advancing; otherwise the arrow points backwards
 # just past a bend. Do not skip a close corner beside a banister or jamb.
@@ -208,38 +260,51 @@ static func staged_road_marker(route: Dictionary,here: Vector3) -> Vector3:
 	if end.is_finite() and end.distance_to(here)>1.2 and end.distance_to(route.goal)<=.65: return end
 	return Vector3.INF
 
-func shape(index: int) -> Node2D:
-	if index<marker_shapes.size(): return marker_shapes[index]
+func shape(index: int,pin: bool=false) -> Node2D:
+	if index<marker_shapes.size():
+		var cached=marker_shapes[index]
+		if cached.get_meta("pin")!=pin:
+			cached.set_meta("pin",pin)
+			cached.queue_redraw()
+		return cached
 	# Keep these draw commands alive. Rebuilding a stroked arc every frame
 	# forces expensive native canvas geometry updates even when it is unchanged.
 	var ring=Node2D.new(); ring.show_behind_parent=true; add_child(ring)
+	ring.set_meta("pin",pin)
 	ring.draw.connect(func():
-		ring.draw_circle(Vector2.ZERO,14,Color("10171cfa"),true,-1,true)
-		ring.draw_arc(Vector2.ZERO,13,0,TAU,32,Color.WHITE,1.6,true))
+		if ring.get_meta("pin"):
+			ring.draw_circle(Vector2.ZERO,16,INK,true,-1,true)
+			ring.draw_arc(Vector2.ZERO,15,0,TAU,36,Color.WHITE,1.8,true)
+		else:
+			var rim=PackedVector2Array([Vector2(0,-21),Vector2(21,0),Vector2(0,21),Vector2(-21,0),Vector2(0,-21)])
+			ring.draw_colored_polygon(rim,Color("0f1821ed"))
+			ring.draw_polyline(rim,INK,4.5,true)
+			ring.draw_polyline(rim,Color.WHITE,2.,true))
 	var arrow=Node2D.new(); ring.add_child(arrow)
 	arrow.draw.connect(func():
-		var path=PackedVector2Array([Vector2(16,-5),Vector2(21,0),Vector2(16,5)])
-		arrow.draw_polyline(path,Color("10171c"),5,true)
-		arrow.draw_polyline(path,Color.WHITE,2.5,true))
-	var glyph=Sprite2D.new(); glyph.scale=Vector2.ONE*(18./96.)
+		var path=PackedVector2Array([Vector2(21,-9),Vector2(31,0),Vector2(21,9)])
+		arrow.draw_polyline(path,INK,7,true)
+		arrow.draw_polyline(path,Color.WHITE,3.5,true))
+	var glyph=Sprite2D.new(); glyph.scale=Vector2.ONE*(20./96.)
 	glyph.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ring.add_child(glyph)
 	marker_shapes.append(ring)
 	return ring
 func label_layout(edge: Vector2,title: String,suffix: String,font: Font) -> Dictionary:
-	var limit=maxf(1,size.x-116)
+	var limit=maxf(1,size.x-140)
 	var label=title+suffix
-	if font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>limit:
-		while not title.is_empty() and font.get_string_size(title+"…"+suffix,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x>limit:
+	if font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,TEXT_SIZE).x>limit:
+		title=title.left(ceili(limit/(TEXT_SIZE*.5)))
+		while not title.is_empty() and font.get_string_size(title+"…"+suffix,HORIZONTAL_ALIGNMENT_LEFT,-1,TEXT_SIZE).x>limit:
 			title=title.left(title.length()-1)
 		label=title+"…"+suffix
-	var width=minf(limit,font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
-	var at=edge+Vector2(26,5)
-	if at.x+width>size.x-32: at.x=edge.x-26-width
+	var width=minf(limit,ceilf(font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,TEXT_SIZE).x))
+	var at=edge+Vector2(34,6)
+	if at.x+width>size.x-32: at.x=edge.x-34-width
 	at.x=clampf(at.x,32,maxf(32,size.x-32-width))
 	return {"text":label,"origin":at,"width":width}
 func clamp_marker(point: Vector2) -> Vector2:
-	var edge=point.clamp(Vector2(60,155),size-Vector2(160,110))
+	var edge=point.clamp(Vector2(60,90),size-Vector2(60,110))
 	# Reserve the two bottom corners for personal status and quick slots.
 	if edge.x<330: edge.y=minf(edge.y,size.y-244)
 	if edge.x>size.x-470: edge.y=minf(edge.y,size.y-164)
@@ -271,10 +336,10 @@ func free_row(box: Rect2,sign_y: int) -> float:
 	return INF
 
 func place_label(edge: Vector2,label: Dictionary,arrow: bool) -> Vector2:
-	var dx=24. if arrow else 16.
+	var dx=34. if arrow else 23.
 	var box=Rect2(edge-Vector2(dx,dx),Vector2.ONE*dx*2.)
 	if not label.text.is_empty():
-		box=box.merge(Rect2(label.origin-Vector2(4,18),Vector2(label.width+9,26)))
+		box=box.merge(Rect2(label.origin-Vector2(9,21),Vector2(label.width+18,31)))
 	var down=free_row(box,1)
 	if down!=box.position.y:
 		var up=free_row(box,-1)
@@ -285,7 +350,7 @@ func place_label(edge: Vector2,label: Dictionary,arrow: bool) -> Vector2:
 	label.bounds=box
 	return edge
 
-func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO,kind: String="flag",show_range: bool=true):
+func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset: Vector2=Vector2.ZERO,kind: String="flag",show_range: bool=true,guide: Guide=Guide.DIRECT):
 	var font=chapter.game.hud.theme.default_font
 	var here=chapter.game.local_player.global_position
 	var delta=at-here
@@ -294,30 +359,35 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 	var behind=camera.is_position_behind(at)
 	var point=camera.unproject_position(at)+screen_offset if not behind else Vector2.INF
 	var edge=clamp_marker(point)
-	var offscreen=behind or not point.is_equal_approx(edge)
+	var offscreen=behind or not Rect2(Vector2.ZERO,size).grow(-10.).has_point(point)
+	# Only the next walkable leg gets an edge arrow. The final position
+	# can coexist with it in view, including on a staged or detoured route.
+	if offscreen and guide==Guide.BEYOND_TURN: return
 	var direction_to_point=Vector2.DOWN if behind else (point-size*.5).normalized()
 	var straight=false
 	# Off-camera feet use the ground plane, never the reflected camera Y.
 	# Keep true screen projection for a nearby high socket or low pickup.
-	var walking=Vector2(delta.x,delta.z).length_squared()>4.84 or kind=="pin"
-	if offscreen and not heading.is_zero_approx() and (walking or heading.y>=0.):
+	var walking=(guide!=Guide.LOOK and Vector2(delta.x,delta.z).length_squared()>4.84) or kind=="pin"
+	if offscreen and not heading.is_zero_approx() and (walking or heading.y>=0. or behind):
 		direction_to_point=heading
 		straight=absf(Bearing.turn(heading))<=Bearing.FORWARD_CONE
-		if straight:
-			edge=clamp_marker(size*Vector2(.5+heading.x*.55,.69))
-			text="前方" if text.is_empty() else "前方  ·  "+text
-		else:
-			# Intersect a ray with the HUD, rather than pinning a
-			# diagonal direction to the wrong corner as the view pitches.
-			var safe_size=size*.5-Vector2(110,132)
-			var reach=minf(safe_size.x/maxf(.001,absf(heading.x)),safe_size.y/maxf(.001,absf(heading.y)))
-			edge=clamp_marker(size*.5+heading*maxf(0.,reach))
+		edge=steering_edge(heading)
+		if straight: text="前方" if text.is_empty() else "前方  ·  "+text
+		elif heading.y<0. and absf(heading.x)>.85: direction_to_point=Vector2(signf(heading.x),0)
+		elif guide==Guide.LOOK and heading.y>.86: text="回头看 · "+text
+	var anchored=not offscreen and kind!="pin"
+	if anchored: edge.y=maxf(52.,edge.y-52.)
 	# The instrument already gives walking metres. Only show a direct
 	# range on free pins or when no route to this destination is ready.
-	var suffix="" if not show_range or text.is_empty() else " · %s m"%roundi(chapter.game.local_player.global_position.distance_to(at))
+	var suffix="" if not show_range or text.is_empty() else " · %s m"%maxi(1,roundi(delta.length()))
 	var label=label_layout(edge,text,suffix,font)
 	edge=place_label(edge,label,offscreen and not straight)
-	var ring=shape(marker_labels.size()); ring.position=edge; ring.modulate=color
+	var ring=shape(marker_labels.size(),kind=="pin"); ring.position=edge; ring.modulate=color
+	if anchored:
+		# Moving a caption around the HUD must never move its actual hit.
+		label.anchor=point
+		label.badge=edge
+		if guide==Guide.BEYOND_TURN: ring.modulate.a=.9
 	ring.get_child(1).texture=Signs.icon(kind)
 	var arrow=ring.get_child(0); arrow.visible=offscreen and not straight
 	if arrow.visible: arrow.rotation=direction_to_point.angle()
@@ -325,17 +395,32 @@ func marker(at: Vector3,text: String,color: Color,camera: Camera3D,screen_offset
 func _draw():
 	if not is_instance_valid(chapter) or not is_instance_valid(chapter.game.local_player): return
 	if not available(): return
+	if contact.is_finite():
+		var rim=PackedVector2Array([contact+Vector2.UP*12,contact+Vector2.RIGHT*12,contact+Vector2.DOWN*12,contact+Vector2.LEFT*12,contact+Vector2.UP*12])
+		draw_polyline(rim,Color("0b1014be"),4.,true)
+		draw_polyline(rim,Color("86ded2"),1.8,true)
 	if bend.is_finite():
-		var wing=bend_direction.orthogonal()*9.
-		for offset in [0,8]:
+		var wing=bend_direction.orthogonal()*14.
+		for offset in [0,11]:
 			var pos=bend-bend_direction*offset
-			var base=pos-bend_direction*6.
+			var base=pos-bend_direction*9.
 			var path=PackedVector2Array([base-wing,pos,base+wing])
-			draw_polyline(path,Color("0f1315bf"),5.,true)
-			draw_polyline(path,Color("86ded2") if chapter.instrument.pin else Color("ffc185"),2.3,true)
+			draw_polyline(path,Color("090e13e8"),7.,true)
+			var tint=Color("86ded2") if chapter.instrument.pin else AMBER
+			draw_polyline(path,tint if offset==0 else Color(tint,.76),3.6,true)
 	var font=chapter.game.hud.theme.default_font
 	for label in marker_labels:
+		if label.has("anchor"):
+			var tip: Vector2=label.anchor
+			var axis: Vector2=label.badge.direction_to(tip)
+			if label.badge.distance_to(tip)>29.:
+				var start=label.badge+axis*21.
+				draw_line(start,tip-axis*6.,INK,3.5,true)
+				draw_line(start,tip-axis*6.,label.color,1.5,true)
+			draw_circle(tip,4.5,INK,true,-1,true)
+			draw_circle(tip,3.,label.color,true,-1,true)
 		if label.text.is_empty(): continue
-		draw_rect(Rect2(label.origin-Vector2(4,17),Vector2(label.width+9,24)),Color("0a1116c4"))
-		draw_string_outline(font,label.origin,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,14,2,Color("101715"))
-		draw_string(font,label.origin,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,14,label.color)
+		var at: Vector2=label.origin.round()
+		var plate=Rect2(at-Vector2(9,20),Vector2(label.width+18,29))
+		draw_rect(plate,Color("0c1218ed"))
+		draw_string(font,at,label.text,HORIZONTAL_ALIGNMENT_LEFT,label.width,TEXT_SIZE,Color("fff4de") if label.color==AMBER else label.color)

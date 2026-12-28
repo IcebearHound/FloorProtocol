@@ -113,7 +113,7 @@ func can_call(f: Dictionary,p,member: String) -> bool:
 	if member.is_empty() or member in f.world.get("alley",{}).get("callbacks",[]): return false
 	if not is_instance_valid(p) or p.downed or p.hidden or p.traversing or p.captured or p.lift_riding: return false
 	var panel=c.targets.get("five_alley_panel")
-	return is_instance_valid(panel) and c.Reach.accessible(p,panel)
+	return is_instance_valid(panel) and c.Reach.accessible(p,panel,w.interaction.SCENE_RANGE)
 
 func offer() -> bool:
 	var id=c.game.multiplayer.get_unique_id()
@@ -214,10 +214,10 @@ func safe_team() -> bool:
 	if c.model.data.five_day.world.actors.get("alley_figure",{}).get("phase","") not in ["pursuit","leaving"]: return false
 	for p in c.game.players.values():
 		var at=Space.legacy(c,"B05",p.global_position-c.ORIGIN)
-		# Crossing the mouth of the alley establishes the safe road. Faster
-		# members may keep moving home instead of waiting on one map marker.
+		# The forecourt fans out on both sides of the corner. A runner
+		# taking the kerb or cutting across the shop front is already out.
 		if p.downed or p.traversing: return false
-		if not c.residential_space.inside_home(c,p.global_position) and (at.z< -65.5 or absf(at.y)>.9): return false
+		if not c.residential_space.inside_home(c,p.global_position) and (at.z< -69.5 or absf(at.y)>.9): return false
 		if p.global_position.distance_to(body.global_position)<11: return false
 	return not c.game.players.is_empty()
 
@@ -245,17 +245,35 @@ func tick(delta: float):
 
 func owns_actor(key: String) -> bool: return key=="alley_figure"
 
+func figure_point() -> Vector3:
+	var body=w.actors.get("alley_figure")
+	return (body.global_position if is_instance_valid(body) else c.ORIGIN+START)+Vector3.UP*1.46
+
+func panel_point() -> Vector3:
+	var step=int(c.public.five_day.world.get("alley",{}).get("step",0))
+	if not is_instance_valid(fittings) or step<0 or step>3: return c.ORIGIN+PANEL
+	var part=fittings.lever if step==3 else fittings.handle(["isolate","module","cover"][step])
+	return part.global_position
+
+func running_out(p) -> bool:
+	var at=p.global_position-c.ORIGIN-GATE
+	# A physical exit, not a sight check. Include the whole gate and the
+	# turn towards the road, but not someone in the shop behind the wall.
+	return absf(at.y)<1.6 and at.z> -5.2 and at.z<14. and at.x> -3.6 and at.x<5.4
+
 func witnessed() -> bool:
-	var face=c.ORIGIN+START+Vector3.UP*1.46
+	var face=figure_point()
 	for p in c.game.players.values():
 		if p.downed or p.hidden or p.traversing: continue
-		var at=p.global_position-c.ORIGIN-PANEL
-		if absf(at.x)>8. or absf(at.y)>3. or absf(at.z)>13.: continue
-		if at.z>1.9: return true
+		if running_out(p): return true
 		if p.get("focus_blocked")==true or (p.local and c.game.ui_block): continue
-		var eye=p.global_position+Vector3.UP*1.52
+		var eye=p.global_position+Vector3.UP*(1.02 if p.crouching else 1.52)
+		if absf(eye.y-face.y)>2.5 or eye.distance_squared_to(face)>22.*22.: continue
 		var forward=Vector3.FORWARD.rotated(Vector3.RIGHT,p.pitch).rotated(Vector3.UP,p.yaw)
-		if forward.dot(eye.direction_to(face))>.76 and c.game.clear_line(eye,face): return true
+		# Let a peripheral glimpse of either the face or the torso count
+		# from anywhere along the lane, even beside the cabinet or a pole.
+		for at in [face,face-Vector3.UP*.55]:
+			if forward.dot(eye.direction_to(at))>.62 and c.game.clear_line(eye,at): return true
 	return false
 
 func move(_key: String,body: CharacterBody3D,state: Dictionary,delta: float):

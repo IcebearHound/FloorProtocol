@@ -126,9 +126,11 @@ func unscoped_destination() -> String:
 		var tasks=c.State.FiveDay.available_rows(c.public)
 		if c.public.five_day.event=="D4-01" and c.State.FiveDay.primary(tasks).get("id")=="callback":
 			return "" # The first call is on the handset, not the upstairs monitor.
-		if c.public.five_day.event=="D3-04":
+		# An optional pull cord must not send a runner back into the chase.
+		# It remains usable in passing or explicitly trackable on the phone.
+		if c.public.five_day.event in ["D2-04","D3-04"]:
 			var required=c.State.FiveDay.primary(tasks)
-			if not required.is_empty(): return c.five_day.physical_key(required.station)
+			if not required.is_empty() and required.station not in c.five_day.phone.STATIONS: return c.five_day.physical_key(required.station)
 		for task in tasks:
 			if task.station not in c.five_day.phone.STATIONS: return c.five_day.physical_key(c.State.FiveDay.guide_station(c.public.five_day,task))
 		# These actions happen in the handheld UI. The world target "phone"
